@@ -4,6 +4,8 @@
 
 Hai Agent 是一个网页版多用户工作台。登录后可以和真实智能体协作、引用资料、审批工具操作、查看代码差异及取回产物。任务、知识、附件、记忆和个人偏好按登录账号分开。
 
+[数据结构](../../docs/usage/data/agent.md) · [配置手册](../../docs/usage/configuration/agent.md) · [功能与接口](../../docs/usage/function/agent.md)
+
 ## 快速开始
 
 需要仓库锁定的 Node.js 与 pnpm。启动真实智能体还需要 Linux cgroup v2、Docker 或 Podman、可访问的模型网关，以及预建的 Agent 镜像。开发默认使用 SQLite、LanceDB、本地文件和内存缓存，可先打开页面验证登录及资料管理。
@@ -35,6 +37,10 @@ NODE_ENV=development pnpm --filter agent preview --mode dev # 用开发配置运
 | Token 和上下文 | 长对话或切换后端时允许带上历史摘要                                                               | 对话展示估算，后端回报用量时右侧另显示实测值。过长的历史会在新原生会话中压缩为摘要                                       |
 
 对话提交响应丢失时，重新打开原任务以核对同一轮次。核对期间显示提交确认状态。取得回执后继续显示进度并可取消。缓存故障导致退出未确认时按提示重试，原 Cookie 用于完成同一会话的撤销。
+
+### ACP 交互
+
+在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
 
 ### 各执行模式
 

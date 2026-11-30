@@ -2,7 +2,9 @@
 
 [开发指南](README.md) · [ACP 接入](ai-acp.md) · [工作台示例](../../../apps/agent/README.md)
 
-`apps/agent` 是一个登录后就能提问、查资料或改代码的完整示例。左侧管理自己的任务，中间继续对话及审批，右侧打开工具结果、引用和代码差异。
+`apps/agent` 是一个登录后就能提问、查资料或改代码的完整示例。左侧管理任务，中间继续对话及审批。宽屏在右侧查看工具结果、引用和代码差异，窄屏通过顶栏打开结果抽屉。
+
+[数据结构](../data/agent.md) · [配置手册](../configuration/agent.md) · [功能与接口](../function/agent.md) · [ACP Agent 支持清单](acp-agent-compatibility.md)
 
 ## 从登录到第一次对话
 

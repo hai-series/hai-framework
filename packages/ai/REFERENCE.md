@@ -20,6 +20,7 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 - `ai.image`：需要 `ai.init()`、图像模型定义及所用平台要求的凭据。配置文件和 Store 共同提供模型清单。
 - `ai.a2a`：需要 `ai.init()`。发布服务时提供 A2A 配置并注册执行器，远端客户端可直接调用。
 - `ai.acp`：需要 `ai.init()`。低层客户端可连接现有智能体，受管会话另有工作区、执行环境和授权依赖。 [ACP 接入](../../docs/usage/function/ai.md#acp)
+- 受管 ACP 的事件订阅、配置更新与交互回复见 [受管 ACP 交互事件](../../docs/usage/development/ai-acp.md#managed-acp-interactions)。
 
 关闭必须使用 `await ai.close()`，这样才能确定释放自定义 `AIStoreProvider.close()`。
 

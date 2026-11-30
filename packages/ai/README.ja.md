@@ -31,6 +31,7 @@
 - `await ai.audio.getCapabilities(...)` で現在の一覧に登録された音声モデルの機能を確認します。 [Node の音声 API](../../docs/usage/function/ai.ja.md#audio)
 - 実行器を登録し、Serv または Kit で A2A を公開します。注文アシスタントでは `ai.a2a.getCallerIdentity(context)` から連携先の識別情報と権限を取得してから、その呼び出し元に対応する注文を検索します。 [注文アシスタントの公開と呼び出し](../../docs/usage/function/ai.ja.md#a2a-http-example)
 - ACP でエージェントに接続し、ワークスペースやセッションを管理します。 [ACP の導入](../../docs/usage/function/ai.ja.md#acp)
+- 管理対象の ACP セッションでは、ツール操作、計画、入力要求をワークベンチに配信します。 [イベントと操作](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 対応一覧](../../docs/usage/development/acp-agent-compatibility.md)
 
 ## データ構造
 

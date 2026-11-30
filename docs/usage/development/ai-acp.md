@@ -1,6 +1,6 @@
 # ACP 智能体、工作区与工程会话
 
-[AI 内容与模型](ai.md) · [ACP 配置](../configuration/ai.md#acp-接入与模型能力)
+[AI 内容与模型](ai.md) · [ACP 配置](../configuration/ai.md#acp-接入与模型能力) · [ACP Agent 支持矩阵](acp-agent-compatibility.md)
 
 ## 多用户应用的受管调用
 
@@ -130,6 +130,25 @@ const acpPolicy = {
 应用保存原会话 ID 与轮次幂等键。调用 `scoped.tasks.findSubmission(sessionId, idempotencyKey)` 可恢复 Runner 已受理的任务和查询回执，随后按该 `taskId` 读取事件、结果或请求取消。返回 `null` 时可等待后继续核对。
 
 每轮可重新选择附件、知识库、技能和记忆范围。若新增资料改变隔离要求，先重新规划或建立合适的会话。由可信绑定提供引用信息，框架保存工具进度、脱敏预览、后端报告的上下文用量及发布产物引用。Runner 有界保留事件，长期业务记录由调用应用保存。空闲 Worker 可回收，`session.status()` 返回 `active`、`closed` 或 `expired`。用有界摘要接续时开启新的原生会话。
+
+<a id="managed-acp-interactions"></a>
+
+### 受管 ACP 交互事件
+
+对话仍从 `scoped.tasks.events(taskId, after, limit)` 按序号追踪。若 Agent 提供对应数据，同一流会带来以下事件。
+
+| 事件 | 界面处理 |
+| --- | --- |
+| `thought`、`plan` | 合并同一消息的思考片段，显示 Agent 当前公布的计划与步骤状态。 |
+| `tool`、`terminal` | 按工具 ID 合并部分更新，按 `content` 内的路径预览 Diff，按终端 ID 匹配宿主输出。 |
+| `commands`、`config` | 用最新快照替换选项，命令文本经普通消息发送。 |
+| `elicitation`、`elicitation-resolved`、`elicitation-complete` | 显示待回复的受限表单或 HTTPS 地址，响应后关闭输入。URL 的接受表示同意打开链接，外部完成由完成事件单独确认。 |
+
+提供回复入口的应用在初始化时启用 `acpPolicy.interactiveElicitation`。应用从已认证主体构造 `scoped`，用 `scoped.elicitations.respond(id, { action: 'accept', content })` 提交表单。拒绝和取消分别提交 `decline` 和 `cancel`。URL 同意只提交 `accept`。框架验证请求归属、期限及原表单约束。浏览器发出的请求应使用界面收到的受管 ID。
+
+`session.setConfigOption(id, value)` 在轮次之间更新已公布的字符串或布尔选项。应用通过 `acpPolicy.allowSessionConfig` 校验目标 Agent、选项和值，以返回的完整配置更新界面。共享会话只展示配置。`apps/agent` 允许变更推理级别与速度，模型与执行权限由任务设置管理。
+
+终端日志来自可信服务端的 `acpPolicy.readTerminal`。回调按主体、会话和终端 ID 读取已经存在的输出，浏览器控件只显示日志。应用可按能力复用 [Hai UI 控件](../function/ui.md#acp-controls)，用 [Agent 支持清单](acp-agent-compatibility.md) 核对具体版本下可观察的事件。
 
 ### 受管 Git 文件快照
 

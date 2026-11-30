@@ -31,6 +31,7 @@ AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生
 - 用 `await ai.audio.getCapabilities(...)` 查询当前目录中已登记的语音模型能力。 [Node 语音接入](../../docs/usage/function/ai.md#audio)
 - 注册执行器后用 Serv 或 Kit 发布 A2A。订单助手从 `ai.a2a.getCallerIdentity(context)` 读取合作方身份和当前有效权限，再按该主体查询订单。 [发布与调用订单助手](../../docs/usage/function/ai.md#a2a-http-example)
 - 通过 ACP 连接智能体，管理工作区与会话。 [ACP 接入](../../docs/usage/function/ai.md#acp)
+- 受管 ACP 会话向工作台提供工具、计划和交互请求。 [事件与交互](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
 
 ## 数据结构
 

@@ -43,6 +43,7 @@
         { "id": "development-identity", "title": "登录、改密与退出", "titles": { "en-US": "Sign in, change passwords and sign out", "ja-JP": "ログイン・パスワード変更・ログアウト" }, "path": "development/authentication.md" },
         { "id": "development-ai", "title": "AI内容、模型与检索", "titles": { "en-US": "AI content, models and retrieval", "ja-JP": "AI コンテンツ・モデル・検索" }, "path": "development/ai.md" },
         { "id": "development-acp", "title": "ACP智能体、工作区与会话", "titles": { "en-US": "ACP agents, workspaces and sessions", "ja-JP": "ACP エージェント・ワークスペース・セッション" }, "path": "development/ai-acp.md" },
+        { "id": "development-acp-compatibility", "title": "ACP Agent 支持矩阵", "titles": { "en-US": "ACP agent compatibility", "ja-JP": "ACP エージェントの対応状況" }, "path": "development/acp-agent-compatibility.md" },
         { "id": "development-agent", "title": "多用户 Agent 工作台", "titles": { "en-US": "Multi-user agent workspace", "ja-JP": "マルチユーザーのエージェントワークスペース" }, "path": "development/agent.md" },
         { "id": "development-ui", "title": "页面布局、交互与提示", "titles": { "en-US": "Layout, interactions and feedback", "ja-JP": "レイアウト・操作・フィードバック" }, "path": "development/ui.md" },
         { "id": "development-integrations", "title": "支付与原生能力", "titles": { "en-US": "Payments and native features", "ja-JP": "決済とネイティブ機能" }, "path": "development/integrations.md" }
@@ -67,6 +68,7 @@
           ]
         },
         { "id": "configuration-ai", "title": "@h-ai/ai", "path": "configuration/ai.md" },
+        { "id": "configuration-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "configuration/agent.md" },
         { "id": "configuration-operations", "title": "反馈、通知、审计与任务", "titles": { "en-US": "Feedback, notifications, audit and jobs", "ja-JP": "フィードバック・通知・監査・ジョブ" }, "path": "configuration/operations.md" },
         { "id": "configuration-experience", "title": "页面、支付与设备", "titles": { "en-US": "Pages, payments and devices", "ja-JP": "画面・決済・デバイス" }, "path": "configuration/experience.md" },
         { "id": "configuration-delivery", "title": "构建、部署与恢复", "titles": { "en-US": "Build, deployment and recovery", "ja-JP": "ビルド・デプロイ・復旧" }, "path": "configuration/delivery.md" },
@@ -124,6 +126,7 @@
       "path": "data/README.md",
       "children": [
         { "id": "data-module-ai", "title": "@h-ai/ai", "path": "data/ai.md" },
+        { "id": "data-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "data/agent.md" },
         { "id": "data-module-api-client", "title": "@h-ai/api-client", "path": "data/api-client.md" },
         { "id": "data-module-api-contract", "title": "@h-ai/api-contract", "path": "data/api-contract.md" },
         { "id": "data-module-audit", "title": "@h-ai/audit", "path": "data/audit.md" },
@@ -157,6 +160,7 @@
       "path": "function/README.md",
       "children": [
         { "id": "function-module-ai", "title": "@h-ai/ai", "path": "function/ai.md" },
+        { "id": "function-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "function/agent.md" },
         { "id": "function-module-api-client", "title": "@h-ai/api-client", "path": "function/api-client.md" },
         { "id": "function-module-api-contract", "title": "@h-ai/api-contract", "path": "function/api-contract.md" },
         { "id": "function-module-audit", "title": "@h-ai/audit", "path": "function/audit.md" },

@@ -4,6 +4,8 @@
 
 Hai Agent is a multi-user web workspace for collaborating with real agents, citing sources, approving tools, reviewing code changes and retrieving artifacts. Tasks, knowledge, attachments, memory and preferences belong to the signed-in account.
 
+[Data structures](../../docs/usage/data/agent.en.md) · [Configuration](../../docs/usage/configuration/agent.en.md) · [Features and API](../../docs/usage/function/agent.en.md)
+
 ## Quick start
 
 Use the repository's pinned Node.js and pnpm versions. Real agents also require Linux cgroup v2, Docker or Podman, a reachable model gateway and prepared Agent images. Development defaults to SQLite, LanceDB, local files and in-memory cache, so sign-in and resource management can be tried first.
@@ -35,6 +37,10 @@ Task search covers the current account’s active or archived tasks on the serve
 | Tokens and context        | View estimates and separately reported backend usage. Long histories are compacted into a bounded summary for a new native session; original history remains visible                                                                                                       |
 
 If a chat submission response is lost, reopen the original task to recover the same turn. Progress and cancellation resume when its receipt is available. If the cache prevents sign-out from being confirmed, follow the retry message to revoke the same session.
+
+### ACP interactions
+
+Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/acp-agent-compatibility.md)
 
 ### Execution modes
 
