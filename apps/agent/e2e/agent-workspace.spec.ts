@@ -164,6 +164,88 @@ test('reopening a conversation continues tracking the original unconfirmed turn'
   expect(sends).toBe(1)
 })
 
+test('keeps one tool card through reconnect and shows its ACP file change', async ({ page }) => {
+  await signup(page, `acp-controls-${Date.now()}`)
+  let running: AgentTurn | undefined
+  let finished = false
+  await page.route(url => url.pathname === '/api/workspace', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'GET' && url.searchParams.has('task') && running?.task === url.searchParams.get('task')) {
+      const response = await route.fetch()
+      const view = await response.json() as TaskView
+      const at = Number(url.searchParams.get('after') ?? 0)
+      view.turns = [running]
+      view.events = [
+        {
+          sequence: 1,
+          createdAt: 1,
+          data: {
+            type: 'tool',
+            id: 'tool-1',
+            title: 'Update release notes',
+            status: 'in_progress',
+          },
+        },
+        {
+          sequence: 2,
+          createdAt: 2,
+          data: {
+            type: 'tool',
+            id: 'tool-1',
+            status: 'completed',
+            content: [
+              {
+                type: 'diff' as const,
+                path: 'release.md',
+                oldText: 'Draft release',
+                newText: 'Published release',
+              },
+            ],
+          },
+        },
+      ].filter(item => item.sequence > at && (finished || item.sequence === 1))
+      return route.fulfill({ response, json: view })
+    }
+    if (request.method() === 'GET' && url.searchParams.has('task')) {
+      const response = await route.fetch()
+      const view = await response.json() as TaskView
+      view.task.settings.agentId = 'fixture'
+      return route.fulfill({ response, json: view })
+    }
+    if (request.method() === 'POST' && request.headers()['content-type']?.includes('application/json')) {
+      const input = request.postDataJSON() as { type: string, task: string, turn: string, text: string }
+      if (input.type === 'send') {
+        running = {
+          id: input.turn,
+          task: input.task,
+          text: input.text,
+          status: 'running',
+          receipt: 'fixture-acp',
+          startedAt: Date.now(),
+        }
+        return route.fulfill({ json: running })
+      }
+    }
+    return route.continue()
+  })
+  await page.getByRole('button', { name: 'New task', exact: true }).click()
+  await page.getByLabel('Message').fill('Update release notes.')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  const card = page.getByText('Update release notes', { exact: true })
+  await expect(card).toHaveCount(1)
+  await expect(page.getByText('In progress', { exact: true })).toBeVisible()
+  await card.click()
+  finished = true
+  await expect(page.getByText('release.md', { exact: true })).toBeVisible()
+  await expect(card).toHaveCount(1)
+  await page.reload()
+  await expect(card).toHaveCount(1)
+  await card.click()
+  await expect(page.getByText('release.md', { exact: true })).toBeVisible()
+  await expect(page.getByText('Published release', { exact: false })).toBeVisible()
+})
+
 test('keeps settings, memory, knowledge and task history in the authenticated account', async ({ browser, page }) => {
   const a = `alice-${Date.now()}`
   await signup(page, a)

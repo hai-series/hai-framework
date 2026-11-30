@@ -7,7 +7,7 @@ import { ai, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 import { storage } from '@h-ai/storage'
-import { id } from '#lib/workspace.js'
+import { canAdjustAcpOption, id } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
 import { addResource, listResources, missing, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
@@ -130,6 +130,8 @@ export const jobFiles: MCPJobFiles = {
 export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker | undefined): ACPPlatformPolicy {
   return {
     preferUserWorker: () => true,
+    interactiveElicitation: true,
+    allowSessionConfig: (_scope, _sessionId, option) => canAdjustAcpOption(option.category),
     allowFullAccess: async scope => value(await iam.authz.getUserRoles(scope.userId)).some(role => role.code === 'admin'),
     allowWorkspace: async (scope, id) => (await projects(scope)).some(project => project.id === id),
     async resolveProject(scope, id, signal) {

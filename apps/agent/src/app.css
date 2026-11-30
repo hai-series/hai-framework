@@ -68,3 +68,327 @@ body {
   border-radius: 11px;
   box-shadow: 0 3px 10px rgb(28 55 185 / 24%);
 }
+
+.agent-shell {
+  --agent-surface: color-mix(in oklab, var(--color-base-content) 3%, var(--color-base-100));
+  --agent-quiet-surface: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
+  --agent-line: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --agent-rail: var(--agent-surface);
+  --color-primary: var(--color-base-content);
+  --color-primary-content: var(--color-base-100);
+  --hai-focus-color: color-mix(in oklab, var(--color-base-content) 73%, var(--color-base-100));
+}
+
+.agent-shell .agent-mark {
+  color: var(--color-base-100);
+  background: var(--color-base-content);
+  box-shadow: none;
+}
+
+.agent-new-task {
+  color: var(--color-base-content);
+  background: var(--color-base-100);
+  border-color: var(--agent-line);
+  border-radius: 0.625rem;
+  box-shadow: none;
+}
+
+.agent-new-task:not(:disabled):hover {
+  background: var(--agent-quiet-surface);
+}
+
+.agent-user-message {
+  background: var(--agent-quiet-surface);
+}
+
+.agent-turn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.agent-turn-status::before {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+
+.agent-turn-status[data-turn-status='running']::before {
+  background: var(--color-info);
+}
+
+.agent-turn-status[data-turn-status='succeeded']::before {
+  background: var(--color-success);
+}
+
+.agent-turn-status[data-turn-status='failed']::before {
+  background: var(--color-error);
+}
+
+.agent-acp-disclosure :where(summary) {
+  list-style: none;
+}
+
+.agent-acp-disclosure :where(summary)::-webkit-details-marker {
+  display: none;
+}
+
+.agent-acp-disclosure :where(summary)::before {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex: none;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  content: '';
+}
+
+.agent-acp-disclosure :where(details[open] > summary)::before {
+  transform: rotate(45deg) translateY(-1px);
+}
+
+.agent-acp-thought > details {
+  border: 0;
+}
+
+.agent-acp-thought > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--agent-muted);
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+}
+
+.agent-acp-thought > details > div {
+  margin-inline-start: 0.625rem;
+  padding: 0.25rem 0.85rem 0.125rem;
+  color: var(--agent-muted);
+  border-inline-start: 1px solid var(--agent-line);
+}
+
+.agent-acp-plan > section,
+.agent-acp-request > section {
+  padding: 0.875rem 1rem;
+  background: var(--agent-surface);
+  border-color: var(--agent-line);
+  border-radius: 0.875rem;
+}
+
+.agent-acp-plan ol {
+  padding-inline-start: 1rem;
+}
+
+.agent-acp-plan li::marker {
+  color: var(--agent-muted);
+  font-size: 0.75rem;
+}
+
+.agent-acp-plan :where(.badge),
+.agent-acp-tool :where(.badge) {
+  --agent-status: var(--agent-muted);
+
+  gap: 0.32rem;
+  height: auto;
+  padding-inline: 0.2rem;
+  color: var(--agent-muted);
+  background: transparent;
+  border: 0;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.agent-acp-plan :where(.badge)::before,
+.agent-acp-tool :where(.badge)::before {
+  width: 0.32rem;
+  height: 0.32rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--agent-status);
+  content: '';
+}
+
+:is(.agent-acp-plan, .agent-acp-tool) .badge-info {
+  --agent-status: var(--color-info);
+}
+
+:is(.agent-acp-plan, .agent-acp-tool) .badge-success {
+  --agent-status: var(--color-success);
+}
+
+.agent-acp-tool .badge-warning {
+  --agent-status: var(--color-warning);
+}
+
+.agent-acp-tool .badge-error {
+  --agent-status: var(--color-error);
+}
+
+.agent-acp-request > section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.agent-acp-request > section > h3::before {
+  width: 0.425rem;
+  height: 0.425rem;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  content: '';
+}
+
+.agent-acp-permission > section {
+  border-inline-start: 2px solid color-mix(in oklab, var(--color-warning) 56%, var(--agent-line));
+}
+
+.agent-acp-request :where(.btn),
+.agent-composer :where(.btn) {
+  border-radius: 0.55rem;
+  box-shadow: none;
+  font-weight: 550;
+}
+
+.agent-acp-permission button:first-child:not(.btn-ghost):enabled {
+  color: var(--color-primary-content);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.agent-acp-permission button:first-child:not(.btn-ghost):enabled:hover {
+  background: color-mix(in oklab, var(--color-primary) 87%, var(--color-base-100));
+}
+
+.agent-acp-request :where(input, select),
+.agent-acp-settings :where(select) {
+  background-color: var(--color-base-100);
+  border-color: var(--agent-line);
+  border-radius: 0.5rem;
+}
+
+.agent-composer {
+  background: var(--color-base-100);
+  border-color: var(--agent-line);
+  box-shadow: 0 5px 22px color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+
+.agent-acp-settings > summary {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--agent-muted);
+}
+
+.agent-acp-settings > summary:hover,
+.agent-acp-thought > details > summary:hover {
+  background: var(--agent-quiet-surface);
+}
+
+.agent-acp-settings fieldset {
+  padding: 0.5rem 0.5rem 0;
+  border: 0;
+}
+
+.agent-acp-settings legend {
+  @apply sr-only;
+}
+
+.agent-acp-commands ul {
+  border-color: var(--agent-line);
+  box-shadow: 0 6px 20px color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+
+.agent-acp-commands li button > :first-child > span {
+  margin-inline-start: 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+}
+
+.agent-result-tabs .btn {
+  color: var(--agent-muted);
+  border-radius: 0.5rem;
+  font-weight: 550;
+}
+
+.agent-result-tabs .btn[aria-pressed='true'] {
+  color: var(--color-base-content);
+  background: var(--agent-quiet-surface);
+  border-color: transparent;
+}
+
+.agent-result-content {
+  border-block-start: 1px solid var(--agent-line);
+}
+
+.agent-acp-tool > details {
+  background: var(--color-base-100);
+  border-color: var(--agent-line);
+  border-radius: 0.75rem;
+}
+
+.agent-acp-tool > details > summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  padding: 0.55rem 0.7rem 0.55rem 1.65rem;
+  border-radius: inherit;
+  font-size: 0.8125rem;
+}
+
+.agent-acp-tool > details > summary::before {
+  position: absolute;
+  inset-block-start: 0.9rem;
+  inset-inline-start: 0.65rem;
+  color: var(--agent-muted);
+}
+
+.agent-acp-tool > details > summary:hover {
+  background: var(--agent-surface);
+}
+
+.agent-acp-tool > details > summary > span:nth-child(2):not([role='status']) {
+  grid-row: 2;
+  margin-inline-start: 0;
+  color: var(--agent-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.6875rem;
+}
+
+.agent-acp-tool > details > summary > [role='status'] {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  margin-inline-start: 0;
+}
+
+.agent-acp-diff figure,
+.agent-acp-terminal figure {
+  border-color: var(--agent-line);
+  border-radius: 0.5rem;
+}
+
+.agent-acp-diff figure > div {
+  max-block-size: 11rem;
+  overflow: auto;
+}
+
+.agent-acp-terminal pre {
+  background: var(--agent-surface);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 39.999rem) {
+  .agent-result-tabs .btn,
+  .agent-acp-request .btn,
+  .agent-acp-tool > details > summary {
+    min-height: 2.25rem;
+  }
+}

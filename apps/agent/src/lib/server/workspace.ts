@@ -8,7 +8,7 @@ import { ai, AIConfigSchema, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { RunnerConfigSchema } from '@h-ai/runner'
 import { z } from 'zod'
-import { settingsSchema } from '#lib/workspace.js'
+import { settingsSchema, workspaceEventSchema } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
 import { activeTurn, addResource, findTask, getPrefs, insertTask, listResources, listTurns, missing, owner, publicTurn, removeResource, reserveTurn, resource, turnById, value, withTask, WorkspaceError, workspaceTime, writePrefs, writeTask, writeTurn } from './data.js'
@@ -69,26 +69,18 @@ function projectOutput(input: unknown): AgentTurn['output'] {
   }).parse(input ?? {})
 }
 
-function visibleEvent(input: unknown) {
-  const parsed = z.object({
-    type: z.string(),
-    id: z.string().optional(),
-    text: z.string().optional(),
-    title: z.string().optional(),
-    name: z.string().optional(),
-    status: z.string().optional(),
-    input: z.string().optional(),
-    kind: z.string().optional(),
-    result: z.string().optional(),
-    excerpt: z.string().optional(),
-    approvalId: z.string().optional(),
-    summary: z.string().optional(),
-    deadline: z.number().optional(),
-    used: z.number().optional(),
-    size: z.number().optional(),
-  }).safeParse(input)
-  return parsed.success ? parsed.data : undefined
-}
+const retainedEventTypes = new Set([
+  'tool',
+  'citation',
+  'artifact',
+  'usage',
+  'thought',
+  'plan',
+  'plan-removed',
+  'terminal',
+  'commands',
+  'config',
+])
 
 async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, output: AgentTurn['output']) {
   if (!turn.receipt)
@@ -100,21 +92,28 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
   const details = new Map<string, WorkspaceEntry>()
   for (let pages = 0; pages < 5 && events.length; pages++) {
     for (const row of events) {
-      const event = visibleEvent(row.data)
-      if (!event || ![
-        'tool',
-        'citation',
-        'artifact',
-        'usage',
-      ].includes(event.type)) {
+      const parsed = workspaceEventSchema.safeParse(row.data)
+      if (!parsed.success || !retainedEventTypes.has(parsed.data.type))
         continue
-      }
-      const key = `${event.type}:${event.id ?? row.sequence}`
+      const event = parsed.data
+      const key = event.type === 'plan' || event.type === 'plan-removed'
+        ? `plan:${event.planId ?? ''}`
+        : `${event.type}:${event.id ?? event.messageId ?? event.terminalId ?? ''}`
       const previous = details.get(key)
-      details.set(key, {
-        ...previous,
-        ...event,
-      })
+      if (event.type === 'thought') {
+        details.set(key, {
+          ...event,
+          text: `${previous?.text ?? ''}${event.text ?? ''}`.slice(0, 32_000),
+        })
+      }
+      else {
+        details.set(key, event.type === 'tool'
+          ? {
+              ...previous,
+              ...event,
+            }
+          : event)
+      }
     }
     if (events.length < 100)
       break
@@ -193,6 +192,10 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
           : ['task'],
       }
     }))
+    const [tts, asr] = await Promise.all([
+      ai.audio.getCapabilities({ operation: 'synthesize' }),
+      ai.audio.getCapabilities({ operation: 'transcribe' }),
+    ])
     return {
       workbench: { artifacts: config().workbench.artifacts, tools: config().workbench.tools },
       preferences: prefs,
@@ -203,8 +206,8 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
         : [],
       skills: config().skills.map(skill => ({ id: skill.id, title: skill.title })),
       speech: {
-        tts: ai.audio.getCapabilities({ operation: 'synthesize' }).success,
-        asr: ai.audio.getCapabilities({ operation: 'transcribe' }).success,
+        tts: tts.success,
+        asr: asr.success,
       },
     }
   }
@@ -221,8 +224,26 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
     : []
   return {
     task: cleanTask(current),
-    turns: all.map(publicTurn),
-    events,
+    turns: all.map((turn) => {
+      const visible = publicTurn(turn)
+      if (current.acpId && turn.submission?.sessionId === current.acpId)
+        return visible
+      return {
+        ...visible,
+        eventSummary: visible.eventSummary?.filter(event => event.type !== 'config' && event.type !== 'commands'),
+      }
+    }),
+    // 事件形状仅包含受管展示字段。无法解析时仍推进游标。
+    events: events.map(({ data, sequence, createdAt }) => {
+      const parsed = workspaceEventSchema.safeParse(data)
+      return {
+        sequence,
+        createdAt,
+        data: parsed.success
+          ? parsed.data
+          : { type: 'unknown' },
+      }
+    }),
   }
 }
 
@@ -471,6 +492,31 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
       return value(await session.tasks.cancel(turn.receipt)).status
     }
     case 'approval': return value(await session.approvals.respond(input.id, input.decision))
+    case 'acp-elicitation': return value(await session.elicitations.respond(input.id, input.response))
+    case 'acp-config': {
+      const task = await findTask(user, input.task)
+      if (!task.acpId || task.archived)
+        return missing()
+      const [latest] = await listTurns(user, task.id, 0, 1)
+      if (!latest || latest.submission?.sessionId !== task.acpId || liveStates.has(latest.status) || latest.status === 'submitting')
+        throw new WorkspaceError(409, 'busy')
+      const native = value(await session.sessions.get(task.acpId))
+      const event = workspaceEventSchema.parse(value(await native.setConfigOption(input.id, input.value)))
+      let turn = latest
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const configuration = turn.eventSummary?.findLast(item => item.type === 'config')
+        if ((configuration?.revision ?? -1) >= (event.revision ?? 0))
+          return configuration
+        const retained = turn.eventSummary?.filter(item => item.type !== 'config') ?? []
+        const saved = await writeTurn(user, turn, {
+          eventSummary: [...retained, event],
+        })
+        if (saved.updated)
+          return event
+        turn = saved.turn
+      }
+      throw new WorkspaceError(409, 'busy')
+    }
     case 'revoke': return value(await session.approvals.revoke(input.id))
     case 'personal':
       if (input.preferences.preference) {

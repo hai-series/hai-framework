@@ -88,6 +88,28 @@ export const actionSchema = z.discriminatedUnion('type', [
     decision,
   }),
   z.object({
+    type: z.literal('acp-elicitation'),
+    id,
+    response: z.object({
+      action: z.enum(['accept', 'decline', 'cancel']),
+      content: z.record(z.string(), z.union([
+        z.string(),
+        z.number(),
+        z.boolean(),
+        z.array(z.string()),
+      ])).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('acp-config'),
+    task: id,
+    id: z.string().min(1).max(200),
+    value: z.union([
+      z.string().max(1000),
+      z.boolean(),
+    ]),
+  }),
+  z.object({
     type: z.literal('revoke'),
     id: agentId,
   }),
@@ -210,23 +232,98 @@ export interface AgentTurn {
   startedAt: number
 }
 
-export interface WorkspaceEntry {
-  type: string
-  id?: string
-  text?: string
-  title?: string
-  name?: string
-  status?: string
-  input?: string
-  kind?: string
-  result?: string
-  excerpt?: string
-  approvalId?: string
-  summary?: string
-  deadline?: number
-  used?: number
-  size?: number
-  createdAt?: number
+const configBase = {
+  id: z.string(),
+  name: z.string(),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  editable: z.boolean().optional(),
+}
+
+const toolContent = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('diff'),
+    path: z.string(),
+    oldText: z.string().nullable(),
+    newText: z.string(),
+    truncated: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('terminal'),
+    terminalId: z.string(),
+  }),
+])
+
+export const workspaceEventSchema = z.object({
+  type: z.string(),
+  id: z.string().optional(),
+  text: z.string().optional(),
+  title: z.string().optional(),
+  name: z.string().optional(),
+  status: z.string().optional(),
+  input: z.string().optional(),
+  kind: z.string().optional(),
+  result: z.string().optional(),
+  excerpt: z.string().optional(),
+  approvalId: z.string().optional(),
+  summary: z.string().optional(),
+  deadline: z.number().optional(),
+  used: z.number().optional(),
+  size: z.number().optional(),
+  createdAt: z.number().optional(),
+  messageId: z.string().optional(),
+  planId: z.string().optional(),
+  markdown: z.string().optional(),
+  entries: z.array(z.object({
+    content: z.string(),
+    status: z.enum(['pending', 'in_progress', 'completed']),
+    priority: z.enum(['low', 'medium', 'high']).optional(),
+  })).optional(),
+  content: z.array(toolContent).optional(),
+  terminalId: z.string().optional(),
+  output: z.string().optional(),
+  exitCode: z.number().nullable().optional(),
+  signal: z.string().nullable().optional(),
+  truncated: z.boolean().optional(),
+  commands: z.array(z.object({
+    name: z.string(),
+    description: z.string().optional(),
+    inputHint: z.string().optional(),
+  })).optional(),
+  options: z.array(z.discriminatedUnion('type', [
+    z.object({
+      ...configBase,
+      type: z.literal('select'),
+      currentValue: z.string(),
+      options: z.array(z.object({
+        value: z.string(),
+        name: z.string(),
+        description: z.string().optional(),
+        group: z.string().optional(),
+      })),
+    }),
+    z.object({
+      ...configBase,
+      type: z.literal('boolean'),
+      currentValue: z.boolean(),
+    }),
+  ])).optional(),
+  editable: z.boolean().optional(),
+  revision: z.number().int().nonnegative().optional(),
+  mode: z.enum(['form', 'url']).optional(),
+  message: z.string().optional(),
+  url: z.string().optional(),
+  schema: z.object({
+    type: z.literal('object'),
+    properties: z.record(z.string(), z.unknown()),
+    required: z.array(z.string()).optional(),
+  }).optional(),
+})
+
+export type WorkspaceEntry = z.infer<typeof workspaceEventSchema>
+
+export function canAdjustAcpOption(category: string | null | undefined) {
+  return category === 'thought_level' || category === 'speed'
 }
 
 export interface AgentResource {
