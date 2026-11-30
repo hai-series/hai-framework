@@ -42,6 +42,12 @@ If a chat submission response is lost, reopen the original task to recover the s
 
 Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/acp-agent-compatibility.md)
 
+### Inline charts
+
+Select Task mode and text output in task settings, then enable Inline charts. Select the Data visualization skill before sending your data or asking about an authorized source. A reply can include Markdown and an interactive chart. Switching between bar and line views updates the current display. Reopening a conversation restores the original data and chart type. Enable `render_chart` in `workbench.selection.tools` and provide a reachable executor MCP broker. Skills guide authorized retrieval of external data such as weather.
+
+Try “Our sample warehouse shipped 20, 30 and 24 units from Monday to Wednesday. Show a bar chart and a detail table, then summarize the change.” Use the Line chart button to view the trend.
+
 ### Execution modes
 
 | Mode     | Isolation and intended use                                                                                                                                                                                                                                          |

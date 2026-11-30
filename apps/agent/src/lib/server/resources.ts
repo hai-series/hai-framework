@@ -11,6 +11,7 @@ import { canAdjustAcpOption, id } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
 import { addResource, listResources, missing, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
+import { openChartTurn } from './genui.js'
 import { toolHost } from './tool-host.js'
 
 export const fileLimit = 8 * 1024 * 1024
@@ -158,7 +159,7 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
         return true
       if (!config().toolUrl || !config().workbench.tools)
         return false
-      const catalog = await toolHost.catalog(scope)
+      const catalog = await toolHost.taskCatalog(scope)
       return ids.every(id => catalog.some(tool => tool.name === id))
     },
     async bindTools(scope, taskId, ids, signal) {
@@ -173,6 +174,7 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
         signal,
       }))
     },
+    openToolDisplay: openChartTurn,
     async allowContext(scope, _agent, context) {
       if (context.memory?.scope === 'space')
         return false

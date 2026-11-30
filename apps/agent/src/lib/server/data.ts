@@ -348,7 +348,7 @@ export async function turnById(user: string, id: string, sql?: DmlOperations) {
 export async function writeTurn(
   user: string,
   previous: StoredTurn,
-  changes: Partial<Pick<StoredTurn, 'status' | 'receipt' | 'output' | 'eventSummary' | 'plan' | 'estimate' | 'compressed'>>,
+  changes: Partial<Pick<StoredTurn, 'status' | 'receipt' | 'output' | 'eventSummary' | 'responseMessages' | 'plan' | 'estimate' | 'compressed'>>,
   dispatch?: { sessionId: string, retentionMs: number },
 ) {
   return withTask(user, previous.task, async (task, sql) => {

@@ -6,7 +6,19 @@ workbench:
   tools: ${HAI_AGENT_WORKBENCH_TOOLS:true}
   selection:
     groups: [documents, image, audio, web, video, analysis, mcp]
+    tools: [render_chart]
   # 通过 HAI_AGENT_WORKBENCH_ENVIRONMENTS JSON 登记固定 Runner 环境；网页工具另需 browserProxy。
   environments: {}
-skills: []
+skills:
+  - id: data-visualization
+    title: Data visualization
+    content: |
+      Use the user's data or a source available through authorized read-only capabilities.
+      Ask for missing scope, such as the city or date range. Resolve ambiguity before fetching.
+      Check dates, units and values against the source. Summarize the finding in Markdown,
+      call render_chart for a single ordered numeric series, then finish with a short interpretation.
+      Use a line for trends and bars for category comparisons. Give the unit in its own field.
+      Use a Markdown table when the user needs exact values or a row-by-row comparison. Indicate illustrative data.
+      Cite external sources in Markdown and give the source and retrieval time in the chart caption.
+      If the source or chart capability is unavailable, explain the limitation and continue in text.
 projects: []

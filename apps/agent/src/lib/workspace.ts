@@ -1,4 +1,6 @@
+import type { ResponseMessage } from './genui.js'
 import { z } from 'zod'
+import { chartSnapshotSchema } from './genui.js'
 
 export const id = z.uuid()
 export const mode = z.enum(['auto', 'shared', 'user', 'task'])
@@ -226,6 +228,7 @@ export interface AgentTurn {
   status: string
   output?: { text?: string, json?: unknown, stopReason?: string, error?: string }
   eventSummary?: WorkspaceEntry[]
+  responseMessages?: ResponseMessage[]
   plan?: { resolvedMode: string, reason: string, modelId?: string }
   estimate?: { used: number, size?: number }
   compressed?: boolean
@@ -272,6 +275,7 @@ export const workspaceEventSchema = z.object({
   size: z.number().optional(),
   createdAt: z.number().optional(),
   messageId: z.string().optional(),
+  chart: chartSnapshotSchema.optional(),
   planId: z.string().optional(),
   markdown: z.string().optional(),
   entries: z.array(z.object({
