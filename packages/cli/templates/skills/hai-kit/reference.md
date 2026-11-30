@@ -77,7 +77,12 @@ const CreateUserSchema = z.object({ name: z.string().min(1) })
 // 将这个 POST 回调包装为 SvelteKit 请求处理器，并将适用的失败转换为 HTTP 响应。
 export const POST = kit.handler(async ({ request, locals }) => {
   // 检查当前会话能否创建用户。缺少身份或权限时拒绝继续。
-  kit.guard.require(locals.session, 'user:create')
+  const session = locals.session
+  kit.guard.require(session && {
+    userId: session.userId,
+    roles: session.roles,
+    permissions: session.permissions,
+  }, 'user:create')
   // 按 CreateUserSchema 解析请求正文。校验失败时不返回已创建结果。
   const payload = await kit.validate.body(request, CreateUserSchema)
   // 用已校验数据生成 HTTP 201 成功响应。
@@ -248,7 +253,7 @@ export function load() {
 
 `kit.crud.define` 的字段支持 `colSpan: 'auto' | 1 | 2`，以及 `validation.message: string | (() => string)`。布局通过 UI 的 `CrudPage.form` 配置；客户端校验用于交互提示，服务端仍使用 Zod 验证和现有权限守卫。UI 公共契约见相邻 [hai-ui skill](../hai-ui/SKILL.md)。
 
-订单报告页由布局传入已验证会话的权限数组。页面判断是否显示报告链接，并在渲染表单时计算状态字段的文案和选项。读取报告时，服务端端点仍使用 `kit.guard.require(event, 'reports:read')` 核对当前会话。
+订单报告页由布局传入已验证会话的权限数组。页面判断是否显示报告链接，并在渲染表单时计算状态字段的文案和选项。读取报告时，服务端从 `event.locals.session` 取得已验证会话，将 `userId`、`roles` 和 `permissions` 组成对象作为 `kit.guard.require` 的第一个参数，第二个参数为 `reports:read`。会话缺失时将空值传入守卫。
 
 ```ts
 import { kit } from '@h-ai/kit/client'

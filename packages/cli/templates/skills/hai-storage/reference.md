@@ -252,14 +252,21 @@ const UploadSchema = z.object({
 // 把下方业务回调包成 SvelteKit POST 处理器，由框架处理请求和响应错误。
 export const POST = kit.handler(async ({ request, locals }) => {
   // 用宿主提供的会话检查写权限，允许时继续，无会话或权限不足时由守卫拒绝。
-  kit.guard.require(locals.session, 'storage:write')
+  const session = locals.session
+  if (!session)
+    return kit.response.unauthorized()
+  kit.guard.require({
+    userId: session.userId,
+    roles: session.roles,
+    permissions: session.permissions,
+  }, 'storage:write')
   const formData = await request.formData()
   const file = formData.get('file') as File
   if (!file)
     // 缺失上传文件时把说明包装成 HTTP 400 响应。
     return kit.response.badRequest('Missing file')
 
-  const key = `uploads/${locals.session.userId}/${file.name}`
+  const key = `uploads/${session.userId}/${file.name}`
   const buffer = new Uint8Array(await file.arrayBuffer())
   // 以当前用户的上传键和表单文件字节、MIME 写入。成功 data 是对象元数据，失败进入 500 分支。
   const result = await storage.file.put(key, buffer, { contentType: file.type })

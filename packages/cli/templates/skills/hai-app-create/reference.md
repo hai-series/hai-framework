@@ -156,7 +156,7 @@ API workspace/fullstack 读取本工程随模板交付的 `hai-api-contract` 与
 
 ```typescript
 // src/routes/api/[resource]/+server.ts
-import { kit } from '@h-ai/kit'
+import { type SessionData, kit } from '@h-ai/kit'
 import { z } from 'zod'
 
 const CreateSchema = z.object({
@@ -164,11 +164,19 @@ const CreateSchema = z.object({
   description: z.string().optional(),
 })
 
+function requireResourcePermission(session: SessionData | null | undefined, permission: string) {
+  kit.guard.require(session && {
+    userId: session.userId,
+    roles: session.roles,
+    permissions: session.permissions,
+  }, permission)
+}
+
 // GET - 列表
 // 将接受请求上下文的列表回调包装为 GET 处理器，返回应用的 HTTP 响应。
 export const GET = kit.handler(async ({ locals }) => {
   // 以请求会话检查 resource:read。通过时继续，未登录或无权限时中断请求。
-  kit.guard.require(locals.session, 'resource:read')
+  requireResourcePermission(locals.session, 'resource:read')
 
   // 调用应用服务取得记录列表。成功 data 是列表，失败交由应用映射成 HTTP 错误。
   const result = await service.list()
@@ -183,7 +191,7 @@ export const GET = kit.handler(async ({ locals }) => {
 // 用创建回调构造 POST 处理器，返回新资源或校验与服务错误的响应。
 export const POST = kit.handler(async ({ request, locals }) => {
   // 为当前会话校验 resource:create 权限，校验失败时中断请求。
-  kit.guard.require(locals.session, 'resource:create')
+  requireResourcePermission(locals.session, 'resource:create')
 
   // 解析请求 JSON 并按 CreateSchema 校验，成功返回规范化后的创建数据。
   const data = await kit.validate.body(request, CreateSchema)
@@ -201,7 +209,7 @@ export const POST = kit.handler(async ({ request, locals }) => {
 ### 要点
 
 - 使用 kit.guard.require / kit.validate.body 的 SvelteKit 端点用 `kit.handler(async ({ locals, request, ... }) => { ... })` 包裹，由 handler 统一处理 throw 的 Response；其它架构用对应运行时
-- API 权限守卫使用 `kit.guard.require(locals.session, 'xxx:yyy')`，未登录/无权限抛出 401/403 Response，由 `kit.handler` 处理，**无需**检查返回值。页面 load 使用 `kit.guard.check` 并调用 SvelteKit `error`，查询 Schema 用 safeParse 后抛原生页面错误；不能直接抛 API Response 导致页面 500。
+- API 将已验证会话的 `userId`、`roles` 和 `permissions` 传入 `kit.guard.require`，未登录或无权限时分别抛出 401 或 403 Response，由 `kit.handler` 处理。页面 load 使用 `kit.guard.check` 并调用 SvelteKit `error`，查询 Schema 用 safeParse 后抛原生页面错误。
 - 输入校验使用 `await kit.validate.body(request, Schema)`，校验失败时 throw 400 Response，**无需**手动判断 valid
 - 返回统一使用 `kit.response.*`
 - 服务层保留上游 HaiResult 错误；本例 SvelteKit HTTP 边界按安全消息和状态转换，不能把数据库失败作为 400 或空列表成功。serv/oRPC 普通 procedure 按真实 HaiResult 包络契约验收，不照搬本例状态映射

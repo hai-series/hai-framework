@@ -286,15 +286,16 @@ export function createPaymentHandler(
     const session = locals.session
     // 会话为空时无参生成 HTTP 401 响应。
     if (!session) return kit.response.unauthorized()
-    // 校验当前会话的 payment:create 权限，通过时继续，缺少权限时抛出 403 Response。
-    kit.guard.require(session, 'payment:create')
+    const { userId, roles, permissions } = session
+    // 将守卫需要的身份和权限字段从已验证会话传入，缺少 payment:create 时抛出 403 Response。
+    kit.guard.require({ userId, roles, permissions }, 'payment:create')
     // 从 request 解析 JSON 并校验只含非空 orderId。成功返回解析后的对象，无效请求交给 kit.handler。
     const input = await kit.validate.body(request, z.object({ orderId: z.string().min(1) }).strict())
     // 按客户端的 orderId 查询数据库。成功 data 是 PayableOrder 或 null，读库失败转成错误响应。
     const order = await readOrder(input.orderId)
     // 用读取失败结果生成对应 HTTP 失败响应。
     if (!order.success) return kit.response.fromError(order.error)
-    if (!order.data || order.data.ownerId !== session.userId || order.data.status !== 'pending')
+    if (!order.data || order.data.ownerId !== userId || order.data.status !== 'pending')
       // 订单不存在、不属于当前用户或不待支付时，无参返回 HTTP 403。
       return kit.response.forbidden()
     // 用数据库中的金额、币种和订单号请求 Stripe H5 支付。成功 data 含前端支付参数。
