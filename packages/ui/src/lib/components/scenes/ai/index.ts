@@ -12,6 +12,30 @@ import { highlightCode, isLanguageSupported } from './highlight.js'
 import { parseMarkdown } from './markdown-parse.js'
 import { fromMindElixirData, toMindElixirData } from './mind/mind-adapter.js'
 
+export type {
+  AcpCommand,
+  AcpConfigOption,
+  AcpElicitationField,
+  AcpElicitationRequest,
+  AcpElicitationResponse,
+  AcpElicitationValue,
+  AcpPermissionOption,
+  AcpPlanEntry,
+  AcpSessionSummary,
+  AcpToolStatus,
+} from './acp/acp-types.js'
+export { default as AcpCommandMenu } from './acp/AcpCommandMenu.svelte'
+export { default as AcpConfigOptions } from './acp/AcpConfigOptions.svelte'
+export { default as AcpDiff } from './acp/AcpDiff.svelte'
+export { default as AcpElicitation } from './acp/AcpElicitation.svelte'
+export { default as AcpPermission } from './acp/AcpPermission.svelte'
+export { default as AcpPlan } from './acp/AcpPlan.svelte'
+export { default as AcpSessionList } from './acp/AcpSessionList.svelte'
+export { default as AcpStopButton } from './acp/AcpStopButton.svelte'
+export { default as AcpTerminal } from './acp/AcpTerminal.svelte'
+export { default as AcpThought } from './acp/AcpThought.svelte'
+export { default as AcpToolCard } from './acp/AcpToolCard.svelte'
+
 export { default as AiDocumentDownloadMenu } from './AiDocumentDownloadMenu.svelte'
 export { default as AiDocumentEditor } from './AiDocumentEditor.svelte'
 

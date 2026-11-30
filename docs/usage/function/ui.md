@@ -1174,6 +1174,14 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 改写回调的 `sourceRange` 包含当前 `content` 的 UTF-16 半开区间与原文。对 `**重复** / **重复**` 选中第二处时，区间为 `[11, 13)`，原文为 `重复`。无法核对的位置不携带 `sourceRange`。提交前应用重新比对版本及当前原文片段。
 
+<a id="acp-controls"></a>
+
+### 展示与操作 ACP 会话
+
+从 `@h-ai/ui/components/scenes/ai/index` 导入。流式回答复用 `MarkdownRenderer`，可用 `remoteImages={false}` 将网络图片显示为替代文字。`AcpThought`、`AcpToolCard`、`AcpDiff`、`AcpTerminal` 和 `AcpPlan` 展示思考、工具状态、差异、终端输出和计划。
+
+`AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList` 和 `AcpStopButton` 通过回调交给宿主处理授权、信息收集、配置、命令、切换会话和取消。宿主根据协商能力和实际收到的事件提供数据，按会话和请求 ID 校验操作，再用服务端回执更新界面。 [控件参数与示例](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent 支持矩阵](../development/acp-agent-compatibility.md)
+
 <a id="tool-workspaces"></a>
 
 ### 运行工具与编辑产物：工作台组件

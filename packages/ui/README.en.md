@@ -29,6 +29,9 @@ Open the [component gallery](../../docs/usage/function/ui.en.md#component-catalo
 [Switch themes](../../docs/usage/function/ui.en.md#theme) to apply the light Liquid Glass theme (`liquid-glass`) through the existing selector and save that preference. Set `ThemeSelector`’s `themeIds` prop to limit the built-in choices.
 
 [Tool and artifact workspaces](../../docs/usage/function/ui.en.md#tool-workspaces) provide parameter forms, examples, task progress, document editing, version conflicts, and media previews. Applications connect authorized read, write, and execution callbacks.
+
+[ACP controls](../../docs/usage/function/ui.en.md#acp-controls) use the AI scene entry point to show agent thoughts, tool status, diffs, terminal output, plans, permission requests, and elicitation. The controls also let users select sessions, commands, and configuration options or stop a task. The host supplies current data, handles callbacks, and enforces permissions.
+
 Use the [image policy and Markdown source range](../../docs/usage/function/ui.en.md#private-document-media) to control image requests and map a selection to the source document.
 
 

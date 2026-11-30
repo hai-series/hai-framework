@@ -41,6 +41,7 @@
     enableHighlight = true,
     breaks = true,
     allowHtmlTags = false,
+    remoteImages = true,
     ...restProps
   }: MarkdownRendererProps & DataAttributes = $props()
 
@@ -58,6 +59,7 @@
       showCopyButton,
       breaks,
       allowHtmlTags,
+      remoteImages,
     }),
   )
 

@@ -779,6 +779,14 @@ Set `remoteImages={false}` on private documents to keep the rich text layout and
 
 The rewrite callback receives a `sourceRange` when the selection can be verified against the current `content` prop. Its offsets are half-open UTF-16 positions. The second word in `**repeat** / **repeat**` maps to `[15, 21)` with text `repeat`. Recheck the current revision and source slice before editing.
 
+<a id="acp-controls"></a>
+
+### Display and operate ACP sessions
+
+Import the components from `@h-ai/ui/components/scenes/ai/index`. Use `MarkdownRenderer` for streamed answers and set `remoteImages={false}` to display remote images as alternative text. Use `AcpThought`, `AcpToolCard`, `AcpDiff`, `AcpTerminal`, and `AcpPlan` for thoughts, tool status, file changes, terminal output, and plans.
+
+`AcpPermission`, `AcpElicitation`, `AcpConfigOptions`, `AcpCommandMenu`, `AcpSessionList`, and `AcpStopButton` pass user actions to host callbacks. The host supplies data based on negotiated capabilities and received events, validates actions against their session and request IDs, and updates the UI from server responses. [Props and example in Chinese](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent compatibility](../development/acp-agent-compatibility.md)
+
 <a id="tool-workspaces"></a>
 
 ### Run tools and edit artifacts: workspaces

@@ -1053,6 +1053,8 @@ export interface MarkdownRendererProps extends DataAttributes {
   breaks?: boolean
   /** 是否按安全白名单解析原始 HTML 标签（默认 false） */
   allowHtmlTags?: boolean
+  /** 是否加载网络图片（默认 true）。可在智能体输出中关闭。 */
+  remoteImages?: boolean
 }
 /**
  * 签名展示属性

@@ -78,6 +78,7 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 | 在线代码浏览与检查 | `CodeWorkspace` | 两个读取回调接入文件树与多标签，按需添加工作区搜索、检查面板和选区操作 |
 | 移动端页面骨架 | `SafeArea` + `AppBar` + `BottomNav` | 原生壳页面优先这一套 |
 | AI 文档/Markdown 展示 | `MarkdownRenderer` / `AiDocumentEditor` | Mermaid、代码高亮、复制/下载已内置 |
+| ACP 会话交互 | [ACP 交互控件](#acp-交互控件) | 复用工具状态、计划、差异、终端和用户操作面板，宿主接入服务 |
 | 工具运行和产物编辑 | `ToolWorkspace` / `ArtifactWorkspace` | 按 [工作台接入](tool-workspaces.md) 连接表单、回调、版本和授权媒体，不在应用重写通用编辑器 |
 
 ### 4. 最后再决定是否自定义样式
@@ -446,6 +447,48 @@ const p = ui.usePlatform()
   showToolbar
   showOutline={false}
 />
+```
+
+##### ACP 交互控件
+
+从 `@h-ai/ui/components/scenes/ai/index` 导入组件及展示类型。宿主按会话和工具调用 ID 合并流式更新，并根据 Agent 实际公布的能力、会话配置及到达的事件提供控件数据。
+
+| 交互 | 组件及宿主传入值 |
+| --- | --- |
+| 回答和思考 | `MarkdownRenderer content` 展示累计回答，可传 `remoteImages={false}` 将网络图片显示为替代文字。`AcpThought content` 默认折叠 Agent 发出的思考内容。 |
+| 工具和状态 | `AcpToolCard` 接收 `title`、`status`、`input`、`output`。宿主以最新状态更新同一张卡，可在 `children` 添加差异或终端结果。 |
+| 文件差异 | `AcpDiff` 接收 `path` 和 `oldText`、`newText`，或直接传 `patch`，并通过 `truncated` 标记有界预览。组件以只读方式展示。 |
+| 终端输出 | `AcpTerminal` 接收 `output` 及可选的 `exitCode`、`signal`、`truncated`。宿主负责终端能力协商与进程管理。 |
+| 计划 | `AcpPlan` 接收 `entries` 或 `markdown`，展示当前计划及结构化条目状态。 |
+| 授权 | `AcpPermission` 通过 `onselect(optionId)` 回传所选选项。`pending` 传等待回执的选项 ID，宿主校验当前请求与选项，再记录结果。 |
+| 信息收集 | `AcpElicitation` 接收 `request`，通过 `onrespond` 返回 `accept`、`decline` 或 `cancel`。宿主绑定原请求 ID，按原 schema 校验表单值。URL 模式显示目标地址，接受只表示同意打开链接，外部操作完成由宿主继续处理。 |
+| 模型与配置 | `AcpConfigOptions` 接收 `options`，支持选择和布尔开关。通过 `onchange(id, value)` 请求变更，宿主用服务端回执刷新配置。 |
+| 斜杠命令 | `AcpCommandMenu` 接收 Agent 公布的 `commands`，`onselect(command)` 交由宿主填入输入框。 |
+| 会话 | `AcpSessionList` 接收 `sessions`、`currentId` 和 `onselect(sessionId)`，按已支持的操作传入 `onnew` 及 `onloadmore`。 |
+| 停止 | `AcpStopButton` 通过 `onstop()` 让宿主发起取消。等待结束时传 `pending`，收到任务结局后更新轮次状态。 |
+
+下例中的 `approval` 和 `turn` 由宿主更新。`choosePermission` 的第一个参数关联原审批请求，`stopTurn` 接收宿主的任务 ID。两者通过应用已授权的服务接口操作，并将等待状态和回执反映到对应的 props。
+
+```svelte
+<script lang="ts">
+  import type { AcpPermissionOption } from '@h-ai/ui/components/scenes/ai/index'
+  import { AcpPermission, AcpStopButton } from '@h-ai/ui/components/scenes/ai/index'
+
+  const { approval, turn, choosePermission, stopTurn }: {
+    approval?: { id: string, options: readonly AcpPermissionOption[], pendingOption?: string }
+    turn?: { id: string, stopping: boolean }
+    choosePermission: (requestId: string, optionId: string) => void
+    stopTurn: (turnId: string) => void
+  } = $props()
+</script>
+
+{#if approval}
+  <AcpPermission options={approval.options} pending={approval.pendingOption}
+                 onselect={optionId => choosePermission(approval.id, optionId)} />
+{/if}
+{#if turn}
+  <AcpStopButton pending={turn.stopping} onstop={() => stopTurn(turn.id)} />
+{/if}
 ```
 
 #### Charts 图表

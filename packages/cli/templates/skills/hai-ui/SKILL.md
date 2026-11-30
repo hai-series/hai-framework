@@ -65,6 +65,8 @@ AuthPanel 的 config.captcha.enabled 开启后，复用 createAuthActions 提供
 
 浏览源码、多文件标签、工作区搜索和选区操作见[代码工作区](reference.md#代码工作区)。只需提供目录列表和文件读取回调即可开始浏览，按需添加搜索和宿主面板。
 
+对接 ACP 会话的工具、计划、授权、表单和停止操作见 [ACP 交互控件](reference.md#acp-交互控件)。
+
 按任务读取 [reference.md](reference.md) 的对应小节；签名以当前源码或安装版本的公开类型为准，不默认加载全部资料。示例中的业务变量由应用提供。
 
 - 运行环境

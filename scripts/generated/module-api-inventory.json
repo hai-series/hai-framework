@@ -48871,6 +48871,132 @@
           "exists": true,
           "symbols": [
             {
+              "name": "AcpCommand",
+              "kind": "type",
+              "declaration": "AcpCommand",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpCommandMenu",
+              "kind": "value+type",
+              "declaration": "AcpCommandMenu",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpConfigOption",
+              "kind": "type",
+              "declaration": "AcpConfigOption",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpConfigOptions",
+              "kind": "value+type",
+              "declaration": "AcpConfigOptions",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpDiff",
+              "kind": "value+type",
+              "declaration": "AcpDiff",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitation",
+              "kind": "value+type",
+              "declaration": "AcpElicitation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitationField",
+              "kind": "type",
+              "declaration": "AcpElicitationField",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationRequest",
+              "kind": "type",
+              "declaration": "AcpElicitationRequest",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationResponse",
+              "kind": "type",
+              "declaration": "AcpElicitationResponse",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationValue",
+              "kind": "type",
+              "declaration": "AcpElicitationValue",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpPermission",
+              "kind": "value+type",
+              "declaration": "AcpPermission",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPermissionOption",
+              "kind": "type",
+              "declaration": "AcpPermissionOption",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpPlan",
+              "kind": "value+type",
+              "declaration": "AcpPlan",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPlanEntry",
+              "kind": "type",
+              "declaration": "AcpPlanEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpSessionList",
+              "kind": "value+type",
+              "declaration": "AcpSessionList",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpSessionSummary",
+              "kind": "type",
+              "declaration": "AcpSessionSummary",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpStopButton",
+              "kind": "value+type",
+              "declaration": "AcpStopButton",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpTerminal",
+              "kind": "value+type",
+              "declaration": "AcpTerminal",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpThought",
+              "kind": "value+type",
+              "declaration": "AcpThought",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolCard",
+              "kind": "value+type",
+              "declaration": "AcpToolCard",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolStatus",
+              "kind": "type",
+              "declaration": "AcpToolStatus",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "AiDocumentDownloadFormat",
               "kind": "type",
               "declaration": "AiDocumentDownloadFormat",
@@ -49139,6 +49265,132 @@
           "exists": true,
           "symbols": [
             {
+              "name": "AcpCommand",
+              "kind": "type",
+              "declaration": "AcpCommand",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpCommandMenu",
+              "kind": "value+type",
+              "declaration": "AcpCommandMenu",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpConfigOption",
+              "kind": "type",
+              "declaration": "AcpConfigOption",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpConfigOptions",
+              "kind": "value+type",
+              "declaration": "AcpConfigOptions",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpDiff",
+              "kind": "value+type",
+              "declaration": "AcpDiff",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitation",
+              "kind": "value+type",
+              "declaration": "AcpElicitation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitationField",
+              "kind": "type",
+              "declaration": "AcpElicitationField",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationRequest",
+              "kind": "type",
+              "declaration": "AcpElicitationRequest",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationResponse",
+              "kind": "type",
+              "declaration": "AcpElicitationResponse",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationValue",
+              "kind": "type",
+              "declaration": "AcpElicitationValue",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpPermission",
+              "kind": "value+type",
+              "declaration": "AcpPermission",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPermissionOption",
+              "kind": "type",
+              "declaration": "AcpPermissionOption",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpPlan",
+              "kind": "value+type",
+              "declaration": "AcpPlan",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPlanEntry",
+              "kind": "type",
+              "declaration": "AcpPlanEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpSessionList",
+              "kind": "value+type",
+              "declaration": "AcpSessionList",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpSessionSummary",
+              "kind": "type",
+              "declaration": "AcpSessionSummary",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpStopButton",
+              "kind": "value+type",
+              "declaration": "AcpStopButton",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpTerminal",
+              "kind": "value+type",
+              "declaration": "AcpTerminal",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpThought",
+              "kind": "value+type",
+              "declaration": "AcpThought",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolCard",
+              "kind": "value+type",
+              "declaration": "AcpToolCard",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolStatus",
+              "kind": "type",
+              "declaration": "AcpToolStatus",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "AiDocumentDownloadFormat",
               "kind": "type",
               "declaration": "AiDocumentDownloadFormat",
@@ -49406,6 +49658,132 @@
           "target": "./dist/components/scenes/ai/index.d.ts",
           "exists": true,
           "symbols": [
+            {
+              "name": "AcpCommand",
+              "kind": "type",
+              "declaration": "AcpCommand",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpCommandMenu",
+              "kind": "value+type",
+              "declaration": "AcpCommandMenu",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpConfigOption",
+              "kind": "type",
+              "declaration": "AcpConfigOption",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpConfigOptions",
+              "kind": "value+type",
+              "declaration": "AcpConfigOptions",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpDiff",
+              "kind": "value+type",
+              "declaration": "AcpDiff",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitation",
+              "kind": "value+type",
+              "declaration": "AcpElicitation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpElicitationField",
+              "kind": "type",
+              "declaration": "AcpElicitationField",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationRequest",
+              "kind": "type",
+              "declaration": "AcpElicitationRequest",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationResponse",
+              "kind": "type",
+              "declaration": "AcpElicitationResponse",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpElicitationValue",
+              "kind": "type",
+              "declaration": "AcpElicitationValue",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "AcpPermission",
+              "kind": "value+type",
+              "declaration": "AcpPermission",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPermissionOption",
+              "kind": "type",
+              "declaration": "AcpPermissionOption",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpPlan",
+              "kind": "value+type",
+              "declaration": "AcpPlan",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpPlanEntry",
+              "kind": "type",
+              "declaration": "AcpPlanEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpSessionList",
+              "kind": "value+type",
+              "declaration": "AcpSessionList",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpSessionSummary",
+              "kind": "type",
+              "declaration": "AcpSessionSummary",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "AcpStopButton",
+              "kind": "value+type",
+              "declaration": "AcpStopButton",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpTerminal",
+              "kind": "value+type",
+              "declaration": "AcpTerminal",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpThought",
+              "kind": "value+type",
+              "declaration": "AcpThought",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolCard",
+              "kind": "value+type",
+              "declaration": "AcpToolCard",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AcpToolStatus",
+              "kind": "type",
+              "declaration": "AcpToolStatus",
+              "declarationKind": "TypeAliasDeclaration"
+            },
             {
               "name": "AiDocumentDownloadFormat",
               "kind": "type",

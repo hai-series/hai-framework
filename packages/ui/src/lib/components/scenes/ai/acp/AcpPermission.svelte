@@ -1,0 +1,57 @@
+<!--
+  @component AcpPermission
+  显示宿主提供的授权选项，并将选项 ID 返回宿主。
+
+  @example
+  ```svelte
+  <script lang="ts">
+    import { AcpPermission } from '@h-ai/ui/components/scenes/ai/index'
+    let selected = $state('')
+  </script>
+  <AcpPermission options={[{ id: 'once', label: '允许一次', kind: 'allow_once' }]} pending={selected || undefined} onselect={id => { selected = id }} />
+  ```
+-->
+<script lang='ts'>
+  import type { AcpPermissionOption } from './acp-types.js'
+  import { uiM } from '../../../../messages.js'
+  import Button from '../../../primitives/Button.svelte'
+
+  const {
+    title,
+    description,
+    options,
+    onselect,
+    pending,
+    disabled = false,
+  }: {
+    title?: string
+    description?: string
+    options: readonly AcpPermissionOption[]
+    onselect: (id: string) => void
+    pending?: string
+    disabled?: boolean
+  } = $props()
+
+  const titleId = $props.id()
+</script>
+
+<section aria-labelledby={titleId} aria-busy={pending !== undefined} class='grid gap-2 rounded-box border border-warning/40 bg-warning/5 p-3'>
+  <h3 id={titleId} class='text-sm font-semibold break-words'>{title || uiM('acp_permission')}</h3>
+  {#if description}
+    <p class='text-sm break-words whitespace-pre-wrap'>{description}</p>
+  {/if}
+  <div class='flex flex-wrap gap-2'>
+    {#each options as option (option.id)}
+      <Button size='sm'
+              variant={option.kind?.startsWith('reject_')
+                ? 'ghost'
+                : 'default'}
+              outline
+              disabled={disabled || pending !== undefined}
+              loading={pending === option.id}
+              onclick={() => onselect(option.id)}>
+        {option.label}
+      </Button>
+    {/each}
+  </div>
+</section>
