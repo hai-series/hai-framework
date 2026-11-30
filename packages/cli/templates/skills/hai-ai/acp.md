@@ -233,6 +233,8 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 `acp` 可省略：requestTimeout=30000ms、promptTimeout=600000ms、cancelTimeout=5000ms、maxContentBytes=8388608、maxPendingEvents=1024。对应 `HAI_AI_ACP_REQUESTTIMEOUT`、`HAI_AI_ACP_PROMPTTIMEOUT` 等环境变量。CLI 的 `_ai.yml` 和 `.env.example` 由公共配置目录生成这些字段；仅取消需要的配置注释不会自动启动 Agent。
 
+`session.cancel()` 等待原生确认。超时后关闭连接，再报告超时或清理错误。`ai.acp.sessions.close(id)` 对仍在启动或由其他节点占用的会话返回 `ACP_BUSY`。清理失败时由执行环境的拥有节点按原 ID 重试；恢复后的工作由新的会话句柄控制。
+
 错误码：070 Git 缺失；071 普通操作失败；072 参数；073 未登记；074 占用；075 不支持；076 取消；077 超时；078 输出无效/超限；079 状态冲突；080 多工程部分失败；081 已关闭；082 运行环境不可用；083 模型不兼容；084 清理失败。统一前缀 `hai:ai:`。错误不包含原始 stderr、凭据或完整命令行。
 
 ## 事件与恢复边界

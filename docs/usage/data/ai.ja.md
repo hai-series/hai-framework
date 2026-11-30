@@ -4,7 +4,7 @@
 
 [データ構造一覧](README.ja.md) · [設定](../configuration/ai.ja.md) · [API リファレンス](../function/ai.ja.md)
 
-ユーザーが会話を開き直すと、AI はユーザー ID とセッション ID でメタデータと履歴を読み、次の応答に必要なコンテキストを組み立てます。リレーショナルストレージを使うと記録が再起動後も残り、記憶やナレッジのベクトル索引は設定先に保存されます。
+配送サポートアプリが `user-42` の `session-42` を開くと、`ai.context.listSessions("user-42")` でタイトルを取得し、`ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })` で保存済みのやり取りを表示します。次のターンを `ai.context` で生成するときは、保存済みのメッセージ、要約、ターンを読み込みます。再起動後も同じ操作を続けるには、セッション一覧、作業中のコンテキスト、表示する呼び出し履歴を保存します。
 
 <a id="data-fields"></a>
 
@@ -12,40 +12,46 @@
 
 ## データベース
 
-組み込みの RelDB ストアは最大 30 テーブルを作成します。A2A の 3 テーブルは A2A を設定した場合に作成します。Mem0 を選ぶと組み込みの記憶用テーブルは作成しません。`ai.init(config, { storeProvider })` で独自のストアも使えます。プロセス内ストアの記録は停止時に消えます。
+組み込みのリレーショナルストアは、下表の **最大 30 テーブル** を作成します。`ai.init(config, { storeProvider })` で渡した実装は、テーブルとデータの保持期間を管理します。プロセス内ストアのデータは AI の終了時またはプロセスの停止時に解放されます。Mem0 を選択すると記憶は Mem0 が保存し、組み込み記憶用の 7 テーブルは作成されません。
 
-| テーブル | 用途 |
-| --- | --- |
-| [`hai_ai_chat_records`](#table-hai-ai-chat-records) | モデルへのリクエスト、応答、使用量を確認します。 |
-| [`hai_ai_sessions`](#table-hai-ai-sessions) | 利用者の会話を一覧にします。 |
-| [`hai_ai_context`](#table-hai-ai-context) | 次のモデル応答に使うコンテキストを復元します。 |
-| [`hai_ai_persona`](#table-hai-ai-persona) | 選べるペルソナとプロンプトを読み込みます。 |
-| [`hai_ai_llm_models`](#table-hai-ai-llm-models) | 実行時に会話モデルを登録します。 |
-| [`hai_ai_audio_models`](#table-hai-ai-audio-models) | 実行時に音声モデルを登録します。 |
-| [`hai_ai_image_models`](#table-hai-ai-image-models) | 実行時に画像モデルを登録します。 |
-| [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | 登録済みの外部ツールサービスを確認します。 |
-| [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | 検索できる情報源を確認します。 |
-| [`hai_ai_memory`](#table-hai-ai-memory) | 会話をまたいで覚えておく情報を保存します。 |
-| [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | 更新や削除が必要な記憶ベクトルを見つけます。 |
-| [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | アプリ専用の記憶ベクトルコレクションの所属を保存します。 |
-| [`hai_ai_memory_vector_scan`](#table-hai-ai-memory-vector-scan) | 前回のベクトル索引点検を再開します。 |
-| [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | ナレッジ文書の公開版を確認します。 |
-| [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | ナレッジコレクションの次元、世代、公開状態を確認します。 |
-| [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | エージェント作業の進捗、イベント、メッセージの受領記録を復元します。 |
-| [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | エージェント会話の所有者を確認します。 |
-| [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | 作業で送られたメッセージを取得します。 |
-| [`hai_ai_acp_workspaces`](#table-hai-ai-acp-workspaces) | エージェントが使えるプロジェクトとリポジトリを確認します。 |
-| [`hai_ai_acp_agents`](#table-hai-ai-acp-agents) | 起動できるコーディングエージェントと接続方法を確認します。 |
-| [`hai_ai_acp_sessions`](#table-hai-ai-acp-sessions) | 会話のプロジェクト、ネイティブ ID、実行資源を確認します。 |
-| [`hai_ai_acp_locks`](#table-hai-ai-acp-locks) | 同じ会話資源への変更を調整します。 |
-| [`hai_ai_acp_managed_sessions`](#table-hai-ai-acp-managed-sessions) | アプリの会話を実行側に紐付けます。 |
-| [`hai_ai_acp_managed_requests`](#table-hai-ai-acp-managed-requests) | 同じ提出かを照合します。 |
-| [`hai_ai_acp_managed_approvals`](#table-hai-ai-acp-managed-approvals) | 承認待ちの操作を確認します。 |
-| [`hai_ai_acp_managed_grants`](#table-hai-ai-acp-managed-grants) | 再利用できる許可範囲と期限を確認します。 |
-| [`hai_ai_acp_managed_receipts`](#table-hai-ai-acp-managed-receipts) | 復旧時に元の呼び出し側と実行側の範囲を確認します。 |
-| [`hai_ai_memory_write_gate`](#table-hai-ai-memory-write-gate) | ノード間で記憶の更新を調整します。 |
-| [`hai_ai_memory_vector_namespace_write_gate`](#table-hai-ai-memory-vector-namespace-write-gate) | ベクトルコレクションの所属の登録を調整します。 |
-| [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | ベクトル索引点検のカーソル更新を調整します。 |
+| テーブル | 作成条件 | 用途 |
+| --- | --- | --- |
+| [`hai_ai_chat_records`](#table-hai-ai-chat-records) | AI の初期化時 | モデルへのリクエスト、応答、使用量を確認します。 |
+| [`hai_ai_sessions`](#table-hai-ai-sessions) | AI の初期化時 | 利用者の会話を一覧にします。 |
+| [`hai_ai_context`](#table-hai-ai-context) | AI の初期化時 | 次のモデル応答に使うコンテキストを復元します。 |
+| [`hai_ai_persona`](#table-hai-ai-persona) | AI の初期化時 | 選べるペルソナとプロンプトを読み込みます。 |
+| [`hai_ai_llm_models`](#table-hai-ai-llm-models) | AI の初期化時 | 実行時に会話モデルを登録します。 |
+| [`hai_ai_audio_models`](#table-hai-ai-audio-models) | AI の初期化時 | 実行時に音声モデルを登録します。 |
+| [`hai_ai_image_models`](#table-hai-ai-image-models) | AI の初期化時 | 実行時に画像モデルを登録します。 |
+| [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | AI の初期化時 | 登録済みの外部ツールサービスを確認します。 |
+| [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | AI の初期化時 | 検索できる情報源を確認します。 |
+| [`hai_ai_memory`](#table-hai-ai-memory) | 組み込み記憶 | 会話をまたいで覚えておく情報を保存します。 |
+| [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | 組み込み記憶とトランザクションロック | 更新や削除が必要な記憶ベクトルを見つけます。 |
+| [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | 組み込み記憶 | アプリ専用の記憶ベクトルコレクションの所属を保存します。 |
+| [`hai_ai_memory_vector_scan`](#table-hai-ai-memory-vector-scan) | 組み込み記憶 | 前回のベクトル索引点検を再開します。 |
+| [`hai_ai_memory_write_gate`](#table-hai-ai-memory-write-gate) | 組み込み記憶とトランザクションロック | ノード間で記憶の更新を調整します。 |
+| [`hai_ai_memory_vector_namespace_write_gate`](#table-hai-ai-memory-vector-namespace-write-gate) | 組み込み記憶とトランザクションロック | ベクトルコレクションの所属の登録を調整します。 |
+| [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | 組み込み記憶とトランザクションロック | ベクトル索引点検のカーソル更新を調整します。 |
+| [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | 初回のナレッジ初期化または汎用ベクトル検索 | ナレッジ文書の公開版を確認します。 |
+| [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | 初回のナレッジ初期化または汎用ベクトル検索 | ナレッジコレクションの次元、世代、公開状態を確認します。 |
+| [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | a2a 設定時 | エージェント作業の進捗、イベント、メッセージの受領記録を復元します。 |
+| [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | a2a 設定時 | エージェント会話の所有者を確認します。 |
+| [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | a2a 設定時 | 作業で送られたメッセージを取得します。 |
+| [`hai_ai_acp_workspaces`](#table-hai-ai-acp-workspaces) | AI の初期化時 | エージェントが使えるプロジェクトとリポジトリを確認します。 |
+| [`hai_ai_acp_agents`](#table-hai-ai-acp-agents) | AI の初期化時 | 起動できるコーディングエージェントと接続方法を確認します。 |
+| [`hai_ai_acp_sessions`](#table-hai-ai-acp-sessions) | AI の初期化時 | 会話のプロジェクト、ネイティブ ID、実行資源を確認します。 |
+| [`hai_ai_acp_locks`](#table-hai-ai-acp-locks) | AI の初期化時 | 同じ会話資源への変更を調整します。 |
+| [`hai_ai_acp_managed_sessions`](#table-hai-ai-acp-managed-sessions) | AI の初期化時 | アプリの会話を実行側に紐付けます。 |
+| [`hai_ai_acp_managed_requests`](#table-hai-ai-acp-managed-requests) | AI の初期化時 | 同じ提出かを照合します。 |
+| [`hai_ai_acp_managed_approvals`](#table-hai-ai-acp-managed-approvals) | AI の初期化時 | 承認待ちの操作を確認します。 |
+| [`hai_ai_acp_managed_grants`](#table-hai-ai-acp-managed-grants) | AI の初期化時 | 再利用できる許可範囲と期限を確認します。 |
+| [`hai_ai_acp_managed_receipts`](#table-hai-ai-acp-managed-receipts) | AI の初期化時 | 復旧時に元の呼び出し側と実行側の範囲を確認します。 |
+
+### 主キー・索引・列の型
+
+各テーブルの主キーは `id` です。業務上の ID でレコードを関連付け、各操作でスコープ、版、状態を照合します。`version` 列を持つテーブルでは、書き込みごとにストアが新しい版を割り当てます。「—」はデータベースに既定値の定義がないことを示します。以下の表の `JSON` は業務データの形式を表し、PostgreSQL では `JSONB`、MySQL では `JSON`、SQLite では `TEXT` に格納します。MySQL は `id` に `VARCHAR(512)`、省略可能な所属や状態の列に `VARCHAR(255)` を使います。他のデータベースでは `TEXT` を使います。
+
+`object_id`、`session_id`、`status`、`ref_id` は列がある場合に個別の索引を持ちます。`object_id` と `session_id` の両方を持つテーブルには `(object_id, session_id)` の索引もあります。記憶ベクトルの待機キューと管理型 ACP の 5 テーブルは、一括処理に `(updated_at, id)` を使います。索引名は `idx_<テーブル名>_<接尾辞>` で、複合索引の接尾辞は `object_session` または `updated_at` です。
 
 <a id="example-data"></a>
 
@@ -72,13 +78,19 @@
 
 `user-42` の `session-42` を保存しています。更新時に `version` を照合すると、その間の変更を検出できます。
 
+<a id="conversations"></a>
+
+### 会話・履歴・ペルソナ
+
+`object_id` で所属を確認し、`session_id` で会話を特定します。呼び出しごとの使用量は履歴、次の生成に使う情報はコンテキストのスナップショット、再利用する役割の指示はペルソナから取得します。リセットするとコンテキストの世代が進みます。名前の変更、リセット、削除は公開 API から行い、保存済みのチャット本文にはアプリの保持方針を適用します。
+
 <a id="table-hai-ai-chat-records"></a>
 
-### `hai_ai_chat_records`
+#### `hai_ai_chat_records`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `chat-42` |
+| `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `chatcmpl-S42_1794873600000_0` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | 不可 | — | `request` はモデルへの入力、`response` は応答、ツール呼び出し、使用量です。 | [業務データの例](#モデル呼び出し1回の履歴) |
 | `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
@@ -88,25 +100,43 @@
 
 <a id="モデル呼び出し1回の履歴"></a>
 
-#### 例 · モデル呼び出し1回の履歴
+##### 例 · モデル呼び出し1回の履歴
 
-要求と応答を履歴や使用量確認のために保存し、現在の文脈とは分けます。
+この主体とセッションで照会すると、`ai.llm.getHistory` は保存済みの `ChatRecord` を返します。`request` と `response` は一回のモデル呼び出しを表します。同じセッション ID でタイトルと作業中のコンテキストを取得できます。
 
 ```json
 {
-  "id": "chat-42",
+  "id": "chatcmpl-S42_1794873600000_0",
   "objectId": "user-42",
   "sessionId": "session-42",
+  "request": {
+    "model": "example-small",
+    "messages": [
+      {
+        "role": "user",
+        "content": "How long does express delivery take?"
+      }
+    ]
+  },
+  "response": {
+    "content": "Express delivery takes two business days.",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 25,
+      "completion_tokens": 8,
+      "total_tokens": 33
+    }
+  },
   "createdAt": 1794873600000,
   "duration": 25
 }
 ```
 
-chat-42 は25ミリ秒で、機密になり得る本文は省略しています。
+呼び出しには 25 ミリ秒かかり、プロバイダーから 33 トークンの使用量が報告されました。最初の選択肢を保存し、ツール呼び出しがあれば `response.toolCalls` に含めます。報告がないときは使用量の 3 項目を 0 で保存します。
 
 <a id="table-hai-ai-sessions"></a>
 
-### `hai_ai_sessions`
+#### `hai_ai_sessions`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -119,7 +149,7 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 <a id="利用者の会話一覧"></a>
 
-#### 例 · 利用者の会話一覧
+##### 例 · 利用者の会話一覧
 
 既存会話を再度開けるよう、所有者・題名・時刻を保存します。
 
@@ -137,7 +167,7 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 <a id="table-hai-ai-context"></a>
 
-### `hai_ai_context`
+#### `hai_ai_context`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -151,7 +181,7 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 <a id="次の応答に使う文脈"></a>
 
-#### 例 · 次の応答に使う文脈
+##### 例 · 次の応答に使う文脈
 
 再開に必要なメッセージ・要約・ターンを保存し、リセット後の古い書き込みを防ぎます。
 
@@ -169,7 +199,7 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 <a id="table-hai-ai-persona"></a>
 
-### `hai_ai_persona`
+#### `hai_ai_persona`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -182,7 +212,7 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 <a id="繰り返し使う-ai-の役柄"></a>
 
-#### 例 · 繰り返し使う AI の役柄
+##### 例 · 繰り返し使う AI の役柄
 
 役柄の指示や口調を保存して会話で選びます。
 
@@ -199,9 +229,15 @@ chat-42 は25ミリ秒で、機密になり得る本文は省略しています�
 
 user-42 の Support 役で、保存だけではモデルを呼び出しません。
 
+<a id="resource-catalogs"></a>
+
+### 実行時のリソースカタログ
+
+一覧取得時に起動設定とデータベースの登録を ID ごとに統合します。設定由来の項目は設定元にあり、テーブルには実行時に登録した項目が入ります。実行時の登録は各カタログの `remove` で削除します。接続用の資格情報を含む場合があるため、閲覧権限はアプリが管理します。
+
 <a id="table-hai-ai-llm-models"></a>
 
-### `hai_ai_llm_models`
+#### `hai_ai_llm_models`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -213,7 +249,7 @@ user-42 の Support 役で、保存だけではモデルを呼び出しません
 
 <a id="登録した対話モデル"></a>
 
-#### 例 · 登録した対話モデル
+##### 例 · 登録した対話モデル
 
 モデル ID に対応する接続や設定を共有します。
 
@@ -227,7 +263,7 @@ chat-model は登録番号で、接続・秘密情報は省略し、ID だけで
 
 <a id="table-hai-ai-audio-models"></a>
 
-### `hai_ai_audio_models`
+#### `hai_ai_audio_models`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -239,7 +275,7 @@ chat-model は登録番号で、接続・秘密情報は省略し、ID だけで
 
 <a id="登録した音声モデル"></a>
 
-#### 例 · 登録した音声モデル
+##### 例 · 登録した音声モデル
 
 認識・合成に使えるモデルを登録します。
 
@@ -253,7 +289,7 @@ speech-model は例の ID で、対応操作や接続の詳細は省略してい
 
 <a id="table-hai-ai-image-models"></a>
 
-### `hai_ai_image_models`
+#### `hai_ai_image_models`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -265,7 +301,7 @@ speech-model は例の ID で、対応操作や接続の詳細は省略してい
 
 <a id="登録した画像モデル"></a>
 
-#### 例 · 登録した画像モデル
+##### 例 · 登録した画像モデル
 
 画像生成・編集用のモデルを登録します。
 
@@ -279,7 +315,7 @@ image-model は登録 ID で、生成済み画像や画像バイトではあり�
 
 <a id="table-hai-ai-mcp-servers"></a>
 
-### `hai_ai_mcp_servers`
+#### `hai_ai_mcp_servers`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -291,7 +327,7 @@ image-model は登録 ID で、生成済み画像や画像バイトではあり�
 
 <a id="接続する外部ツールサービス"></a>
 
-#### 例 · 接続する外部ツールサービス
+##### 例 · 接続する外部ツールサービス
 
 MCP サービスの接続先や認証設定を登録します。
 
@@ -305,7 +341,7 @@ mcp-docs はサービス ID で、秘密はツール一覧やモデルへ送り�
 
 <a id="table-hai-ai-retrieval-sources"></a>
 
-### `hai_ai_retrieval_sources`
+#### `hai_ai_retrieval_sources`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -319,7 +355,7 @@ mcp-docs はサービス ID で、秘密はツール一覧やモデルへ送り�
 
 <a id="資料を検索する信源"></a>
 
-#### 例 · 資料を検索する信源
+##### 例 · 資料を検索する信源
 
 検索する資料の信源を登録します。
 
@@ -331,9 +367,15 @@ mcp-docs はサービス ID で、秘密はツール一覧やモデルへ送り�
 
 docs-source は信源 ID で、取得済み本文ではありません。接続先は完全な記録にあります。
 
+<a id="memory-storage"></a>
+
+### 組み込み記憶と索引の調整
+
+リレーショナルの書き込みを確定した後は、待機キューがベクトル索引に反映します。記憶の検索はリレーショナルの現在版を照合します。削除した記録は直ちに検索結果から外れ、残ったベクトルは同期と点検で取り除きます。書き込みロック用の表にはそれぞれ `id = 1` の調整行があり、ストアが `marker` を `0` で初期化し、トランザクション内で反転します。
+
 <a id="table-hai-ai-memory"></a>
 
-### `hai_ai_memory`
+#### `hai_ai_memory`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -343,12 +385,13 @@ docs-source は信源 ID で、取得済み本文ではありません。接続�
 | `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
 | `object_id` | `TEXT` | 可 | — | 所有主体。主体別の検索索引があります。 | `user-42` |
+| `memory_vector_key` | `VARCHAR(512)`（MySQL のみ） | 可 | JSON から生成 | ベクトル配列がある行の索引キー。`data.vectorId` がなければ `id` を使用します。 | `memory-42` |
 
 記憶の検索には関係テーブルの現在の版が指すベクトルを使います。PostgreSQL は範囲を JSONB GIN で索引化します。MySQL は `data.vectorId` から生成する NULL 許容の `VARCHAR(512)` 列 `memory_vector_key` に索引を設定します。ベクトルがありリビジョン ID がないレコードは、記憶の業務キー `id` を使います。
 
 <a id="会話をまたいで覚える内容"></a>
 
-#### 例 · 会話をまたいで覚える内容
+##### 例 · 会話をまたいで覚える内容
 
 許可された事実や好みを保存して後の会話で使います。
 
@@ -368,7 +411,7 @@ user-42 が簡潔な回答を好む記憶で、重要度0.7、参照0回です�
 
 <a id="table-hai-ai-memory-vector-outbox"></a>
 
-### `hai_ai_memory_vector_outbox`
+#### `hai_ai_memory_vector_outbox`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -382,7 +425,7 @@ user-42 が簡潔な回答を好む記憶で、重要度0.7、参照0回です�
 
 <a id="検索索引へ同期すべき記憶"></a>
 
-#### 例 · 検索索引へ同期すべき記憶
+##### 例 · 検索索引へ同期すべき記憶
 
 本文更新と索引更新の失敗を分け、後で補完する作業を残します。
 
@@ -398,7 +441,7 @@ memory-42 は同期待ち・未試行で、記憶本文の複製ではありま�
 
 <a id="table-hai-ai-memory-vector-namespace"></a>
 
-### `hai_ai_memory_vector_namespace`
+#### `hai_ai_memory_vector_namespace`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -410,7 +453,7 @@ memory-42 は同期待ち・未試行で、記憶本文の複製ではありま�
 
 <a id="記憶を書き込むベクトル空間"></a>
 
-#### 例 · 記憶を書き込むベクトル空間
+##### 例 · 記憶を書き込むベクトル空間
 
 関係データベースにコレクションの所属を一件登録し、アプリの全インスタンスが共有します。
 
@@ -425,7 +468,7 @@ memory-42 は同期待ち・未試行で、記憶本文の複製ではありま�
 
 <a id="table-hai-ai-memory-vector-scan"></a>
 
-### `hai_ai_memory_vector_scan`
+#### `hai_ai_memory_vector_scan`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -437,7 +480,7 @@ memory-42 は同期待ち・未試行で、記憶本文の複製ではありま�
 
 <a id="索引点検の前回位置"></a>
 
-#### 例 · 索引点検の前回位置
+##### 例 · 索引点検の前回位置
 
 索引を分割点検し、毎回最初から走査しないための進捗です。
 
@@ -452,9 +495,87 @@ memory-42 は同期待ち・未試行で、記憶本文の複製ではありま�
 
 collection と cursor が再開位置で、leased 時の updatedAt は担当期限です。
 
+<a id="table-hai-ai-memory-write-gate"></a>
+
+#### `hai_ai_memory_write_gate`
+
+| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
+| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
+
+<a id="記憶書き込みを調整"></a>
+
+##### 例 · 記憶書き込みを調整
+
+各ノードはトランザクション内でこの行をロックしてから記憶の書き込みを確定します。
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
+
+<a id="table-hai-ai-memory-vector-namespace-write-gate"></a>
+
+#### `hai_ai_memory_vector_namespace_write_gate`
+
+| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
+| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
+
+<a id="索引の所属の登録を調整"></a>
+
+##### 例 · 索引の所属の登録を調整
+
+初回起動時にこの行をロックし、各ノードが同じコレクションの所属を使います。
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
+
+<a id="table-hai-ai-memory-vector-scan-write-gate"></a>
+
+#### `hai_ai_memory_vector_scan_write_gate`
+
+| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
+| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
+
+<a id="点検進捗の更新を調整"></a>
+
+##### 例 · 点検進捗の更新を調整
+
+各ノードは点検カーソルを更新する際にこの行をロックします。
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
+
+<a id="knowledge-storage"></a>
+
+### ナレッジの公開マニフェスト
+
+取り込みではチャンクのベクトルを先に書き込み、次にマニフェストの `current` を公開します。コレクションを削除すると削除済みの印が残り、古いベクトルの清掃中も Knowledge、汎用ベクトル検索、RAG の結果から除外されます。保留中の清掃は `ai.knowledge.repair({ collection })` で再開できます。
+
 <a id="table-hai-ai-knowledge-documents"></a>
 
-### `hai_ai_knowledge_documents`
+#### `hai_ai_knowledge_documents`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -468,7 +589,7 @@ collection と cursor が再開位置で、leased 時の updatedAt は担当期�
 
 <a id="知識文書の公開版"></a>
 
-#### 例 · 知識文書の公開版
+##### 例 · 知識文書の公開版
 
 本文・分割・ベクトルを同じ公開版として扱うための記録です。
 
@@ -484,7 +605,7 @@ doc-42 の世代を特定する抜粋で、行があるだけで公開済みと�
 
 <a id="table-hai-ai-knowledge-collections"></a>
 
-### `hai_ai_knowledge_collections`
+#### `hai_ai_knowledge_collections`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -496,7 +617,7 @@ doc-42 の世代を特定する抜粋で、行があるだけで公開済みと�
 
 <a id="知識文書をまとめる集合"></a>
 
-#### 例 · 知識文書をまとめる集合
+##### 例 · 知識文書をまとめる集合
 
 次元と世代で再構築前の結果や遅れた書き込みを分けます。
 
@@ -511,9 +632,15 @@ doc-42 の世代を特定する抜粋で、行があるだけで公開済みと�
 
 現在は3次元の generation-42 で、削除されていません。
 
+<a id="a2a-storage"></a>
+
+### A2A のタスクとメッセージ
+
+A2A が信頼済みの呼び出し元からメッセージを受け付けると、タスクの実行世代、応答の進捗、終了状態をジャーナルに記録します。コンテキストとメッセージの行には所属と受領情報を保存します。実行期限とジャーナルの上限がタスクの実行を制限し、保存したタスクの保持方針はホストが管理します。
+
 <a id="table-hai-ai-a2a-journal"></a>
 
-### `hai_ai_a2a_journal`
+#### `hai_ai_a2a_journal`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -531,7 +658,7 @@ A2A は共有ストアの時計で期限を判断し、イベントの保存時�
 
 <a id="エージェント作業の進捗"></a>
 
-#### 例 · エージェント作業の進捗
+##### 例 · エージェント作業の進捗
 
 切断やノード変更後も状態と配達済み情報を確認する記録です。
 
@@ -550,7 +677,7 @@ execution-42 は未完了で、担当期限と全体期限が別々にありま�
 
 <a id="table-hai-ai-a2a-contexts"></a>
 
-### `hai_ai_a2a_contexts`
+#### `hai_ai_a2a_contexts`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -562,7 +689,7 @@ execution-42 は未完了で、担当期限と全体期限が別々にありま�
 
 <a id="エージェント会話の所有者"></a>
 
-#### 例 · エージェント会話の所有者
+##### 例 · エージェント会話の所有者
 
 context を主体に結び、ID だけで他人の作業を読ませないための情報です。
 
@@ -576,7 +703,7 @@ user-42 の所有で、会話本文や他者への許可ではありません。
 
 <a id="table-hai-ai-a2a-messages"></a>
 
-### `hai_ai_a2a_messages`
+#### `hai_ai_a2a_messages`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -590,7 +717,7 @@ user-42 の所有で、会話本文や他者への許可ではありません。
 
 <a id="エージェント作業のメッセージ"></a>
 
-#### 例 · エージェント作業のメッセージ
+##### 例 · エージェント作業のメッセージ
 
 利用者やエージェントのメッセージを作業に結びます。
 
@@ -611,9 +738,15 @@ user-42 の所有で、会話本文や他者への許可ではありません。
 
 task-42 に利用者が配送方針を尋ねた例です。
 
+<a id="acp-storage"></a>
+
+### ACP セッションと実行権限
+
+管理型セッションは作業領域、エージェント、ネイティブセッション、実行リソースの関連を保持します。ターン、制御要求、対話の復旧には、保存済みの受領記録、承認、付与済み権限を使用します。ACP の保守処理が期限切れの承認と権限を取り除きます。実行イベントは Runner のタスク ID とイベント番号で続きから読めます。
+
 <a id="table-hai-ai-acp-workspaces"></a>
 
-### `hai_ai_acp_workspaces`
+#### `hai_ai_acp_workspaces`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -625,7 +758,7 @@ task-42 に利用者が配送方針を尋ねた例です。
 
 <a id="エージェントが使う作業空間"></a>
 
-#### 例 · エージェントが使う作業空間
+##### 例 · エージェントが使う作業空間
 
 許可済みの作業区とリポジトリを登録します。
 
@@ -639,7 +772,7 @@ workspace-42 は登録 ID で、会話や実行中プロセスではありませ
 
 <a id="table-hai-ai-acp-agents"></a>
 
-### `hai_ai_acp_agents`
+#### `hai_ai_acp_agents`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -651,7 +784,7 @@ workspace-42 は登録 ID で、会話や実行中プロセスではありませ
 
 <a id="起動できるコーディングエージェント"></a>
 
-#### 例 · 起動できるコーディングエージェント
+##### 例 · 起動できるコーディングエージェント
 
 種類や起動・接続方法を登録します。
 
@@ -665,7 +798,7 @@ agent-42 は定義番号で、登録だけでは実行を開始しません。
 
 <a id="table-hai-ai-acp-sessions"></a>
 
-### `hai_ai_acp_sessions`
+#### `hai_ai_acp_sessions`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -677,7 +810,7 @@ agent-42 は定義番号で、登録だけでは実行を開始しません。
 
 <a id="エージェント会話に結ぶプロジェクトと資源"></a>
 
-#### 例 · エージェント会話に結ぶプロジェクトと資源
+##### 例 · エージェント会話に結ぶプロジェクトと資源
 
 再接続時に同じ環境を見つけるための関連です。
 
@@ -694,7 +827,7 @@ agent-42 は定義番号で、登録だけでは実行を開始しません。
 
 <a id="table-hai-ai-acp-locks"></a>
 
-### `hai_ai_acp_locks`
+#### `hai_ai_acp_locks`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -706,7 +839,7 @@ agent-42 は定義番号で、登録だけでは実行を開始しません。
 
 <a id="同じ会話資源の同時変更を避ける"></a>
 
-#### 例 · 同じ会話資源の同時変更を避ける
+##### 例 · 同じ会話資源の同時変更を避ける
 
 開始・復旧・解放時の操作担当を一時保存します。
 
@@ -720,7 +853,7 @@ owner:null は操作担当なしで、利用権や削除済みの証明ではあ
 
 <a id="table-hai-ai-acp-managed-sessions"></a>
 
-### `hai_ai_acp_managed_sessions`
+#### `hai_ai_acp_managed_sessions`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -734,7 +867,7 @@ owner:null は操作担当なしで、利用権や削除済みの証明ではあ
 
 <a id="アプリ会話と実行側を結ぶ"></a>
 
-#### 例 · アプリ会話と実行側を結ぶ
+##### 例 · アプリ会話と実行側を結ぶ
 
 呼び出し側と実行側の範囲・参照を保存します。
 
@@ -749,7 +882,7 @@ worker-42 は実行側番号で shared モードですが、番号だけでは�
 
 <a id="table-hai-ai-acp-managed-requests"></a>
 
-### `hai_ai_acp_managed_requests`
+#### `hai_ai_acp_managed_requests`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -763,7 +896,7 @@ worker-42 は実行側番号で shared モードですが、番号だけでは�
 
 <a id="同じ提出かを判別"></a>
 
-#### 例 · 同じ提出かを判別
+##### 例 · 同じ提出かを判別
 
 同じ番号に別の操作を載せる再試行を検出します。
 
@@ -777,7 +910,7 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 
 <a id="table-hai-ai-acp-managed-approvals"></a>
 
-### `hai_ai_acp_managed_approvals`
+#### `hai_ai_acp_managed_approvals`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -791,7 +924,7 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 
 <a id="人の承認を待つ操作"></a>
 
-#### 例 · 人の承認を待つ操作
+##### 例 · 人の承認を待つ操作
 
 承認待ちと期限を共有し、別ノードでも判断できるようにします。
 
@@ -806,7 +939,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 <a id="table-hai-ai-acp-managed-grants"></a>
 
-### `hai_ai_acp_managed_grants`
+#### `hai_ai_acp_managed_grants`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -820,7 +953,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 <a id="後で再利用できる許可範囲"></a>
 
-#### 例 · 後で再利用できる許可範囲
+##### 例 · 後で再利用できる許可範囲
 
 継続許可の範囲を保存し、毎回主体・会話・期限を確認します。
 
@@ -837,7 +970,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 <a id="table-hai-ai-acp-managed-receipts"></a>
 
-### `hai_ai_acp_managed_receipts`
+#### `hai_ai_acp_managed_receipts`
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -851,7 +984,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 <a id="復旧時に元の呼び出し範囲を確認"></a>
 
-#### 例 · 復旧時に元の呼び出し範囲を確認
+##### 例 · 復旧時に元の呼び出し範囲を確認
 
 復旧しても元の主体を確認する関連情報です。
 
@@ -870,82 +1003,86 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 両 scope は team-1 の user-42 で、別主体は番号だけで結果を読めません。
 
-<a id="table-hai-ai-memory-write-gate"></a>
-
-### `hai_ai_memory_write_gate`
-
-| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
-| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
-
-<a id="記憶書き込みを調整"></a>
-
-#### 例 · 記憶書き込みを調整
-
-各ノードはトランザクション内でこの行をロックしてから記憶の書き込みを確定します。
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
-
-<a id="table-hai-ai-memory-vector-namespace-write-gate"></a>
-
-### `hai_ai_memory_vector_namespace_write_gate`
-
-| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
-| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
-
-<a id="索引の所属の登録を調整"></a>
-
-#### 例 · 索引の所属の登録を調整
-
-初回起動時にこの行をロックし、各ノードが同じコレクションの所属を使います。
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
-
-<a id="table-hai-ai-memory-vector-scan-write-gate"></a>
-
-### `hai_ai_memory_vector_scan_write_gate`
-
-| 項目 | 型 | NULL | 既定値 | 用途 | 例 |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | 不可 | — | 初期化で挿入する一行の固定主キー。 | `1` |
-| `marker` | `INTEGER` | 不可 | — | 初期値は `0`。書き込み時に `0` と `1` を切り替えて行をロックします。 | `0` |
-
-<a id="点検進捗の更新を調整"></a>
-
-#### 例 · 点検進捗の更新を調整
-
-各ノードは点検カーソルを更新する際にこの行をロックします。
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-id:1 の1行で、marker:0 は初期値です。本文や処理件数ではありません。
-
 <a id="vector-collections"></a>
 
 ## ベクトルコレクション
 
-ナレッジベクトルの既定の保存先は [VecDB](vecdb.ja.md) の `hai_ai_knowledge` コレクションです。検索は公開済みの文書の版だけを読みます。組み込みの記憶は通常 `hai_ai_memory`、名前空間を紐付けた場合は対応するコレクションを使います。Mem0 のベクトルは Mem0 が管理します。ACP の実行とイベントのテーブルは [Runner](runner.ja.md) が管理します。
+| 書き込み元 | 既定のコレクション | 読み込みと清掃 |
+| --- | --- | --- |
+| `ai.knowledge.ingest`、`ingestBatch` | `hai_ai_knowledge` | 検索は現在の公開版を使います。文書やコレクションの公開を取り消すと、ベクトルの清掃中も検索結果から外れます。 |
+| 組み込みの `ai.memory` | `hai_m_<namespace>_<owner>`。名前空間の既定値は `default` | データベースが小文字の 16 進数 32 桁の所有 ID を保持します。初回のベクトル書き込みで作成し、同期と点検で不要なベクトルを取り除きます。 |
+| Mem0 | `hai_ai_memory` | Mem0 が書き込み、検索、清掃を管理し、永続化は設定済みの Qdrant を使用します。 |
 
-AI は Redis キーを作成しません。モデル、ツールへの接続と実行オブジェクトはプロセス内に置き、再起動時に再作成します。ブラウザーからリアルタイム音声への接続に使うチケットは [IAM](iam.ja.md) が管理します。
+[VecDB](vecdb.ja.md) に書き込むナレッジのチャンクの抜粋です。例のコレクションは 3 次元です。実際の長さは利用する埋め込みモデルで決まります。
+
+```json
+{
+  "id": "rev42:chunk-0",
+  "vector": [0.24, -0.18, 0.42],
+  "content": "Express delivery takes two business days.",
+  "metadata": {
+    "documentId": "shipping-policy",
+    "title": "Shipping policy",
+    "url": "https://orders.example.com/help/shipping",
+    "position": "chunk:0",
+    "chunkIndex": 0,
+    "revision": "rev42"
+  }
+}
+```
+
+`revision` は取り込みごとに生成され、`documentId` はアプリが渡します。再取り込みすると新しいベクトル ID が割り当てられ、検索時には公開マニフェストを照合します。 [ベクトルの保存先を設定する](../configuration/ai.ja.md#shared-qdrant)
+
+<a id="cache-and-runtime"></a>
+
+## キャッシュ・ファイル・実行時のデータ
+
+| データ | 管理元と保持期間 |
+| --- | --- |
+| Redis のキー種別 | AI が管理するキー種別は 0 件です。ブラウザーのリアルタイム音声接続用の短期チケットは [IAM](iam.ja.md) が管理し、接続時に消費します。 |
+| 一時モデルクライアント | サーバーのプロセス内で `llm.tempModelCacheTtl` の期間だけキャッシュします。既定は 600000 ミリ秒で、期限後は必要なときに再作成し、AI の終了時に解放します。 |
+| モデルとツールへの接続、音声チャンク、実行中のタスク | リクエスト、セッション、接続の有効期間中だけ、サーバープロセスやブラウザーが保持します。再起動後は設定から接続を作り直します。 |
+| 解析用の入力と生成したメディア | アプリがファイル名と内容を渡し、解析ではテキスト、メディア処理では結果またはチャンクを受け取ります。原本と結果はアプリやプロバイダーが保存します。必要ならアプリから [Storage](storage.ja.md) にアップロードできます。 |
+| モデルサーバーの重み | ビルドツールが別途デプロイするモデルサーバー向けにスナップショットを準備します。`HAI_MODEL_OUTPUT_DIR` でキャッシュのルートを指定できます。完了記録は取得元、リビジョン、ファイル名、バイト数を保持し、読み込み前の検証に使います。 [モデルコンテナーの準備と実行](../../../packages/ai/models/README.md) |
+| ACP の作業領域と実行イベント | 作業領域の資料はエージェントとホストの方針に従います。管理型実行とイベントは Runner が保存し、アプリはタスク ID とイベント番号で読み込みます。 [Runner のテーブルと保持期間](runner.ja.md) |
+
+<a id="api-payloads"></a>
+
+## API の応答
+
+次はソース ID `shipping-docs`、コレクション `hai_ai_knowledge` を利用した `ai.retrieval.retrieve` の成功時の `data` です。`duration` はミリ秒です。
+
+```json
+{
+  "query": "How long does express delivery take?",
+  "duration": 12,
+  "items": [
+    {
+      "id": "rev42:chunk-0",
+      "content": "Express delivery takes two business days.",
+      "sourceId": "shipping-docs",
+      "score": 0.91,
+      "citation": {
+        "documentId": "shipping-policy",
+        "title": "Shipping policy",
+        "url": "https://orders.example.com/help/shipping",
+        "position": "chunk:0",
+        "chunkId": "rev42:chunk-0",
+        "collection": "hai_ai_knowledge"
+      }
+    }
+  ]
+}
+```
+
+画面では `citation.title` と `url` で出典へのリンクを作り、`documentId` と `chunkId` で文書とチャンクを特定できます。RAG の `data.citations` には回答で使った出典が入ります。ストリームでは検索コンテキスト、テキスト差分、完了イベントの順に届きます。 [検索・出典・ストリーム応答](../function/ai.ja.md#rag)
+
+`shipping.txt` を `ai.file.parse` でローカル解析した場合の `data` です。ページ数や文字数の上限で抜粋を返したときは `metadata.truncated` が立つため、画面から原本へ案内できます。
+
+```json
+{
+  "text": "Express delivery takes two business days.",
+  "method": "text",
+  "metadata": { "filename": "shipping.txt", "charCount": 41 }
+}
+```

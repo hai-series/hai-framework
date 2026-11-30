@@ -4,7 +4,7 @@
 
 [框架首页](../../README.md) · 相关模块：[@h-ai/api-contract](../api-contract/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/datapipe](../datapipe/README.md) · [@h-ai/reldb](../reldb/README.md) · [@h-ai/vecdb](../vecdb/README.md)
 
-AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生图、工具调用、MCP、Embedding、记忆、检索/RAG、知识库、上下文管理、文件解析、Rerank、语音（ASR/TTS）与 A2A。Node.js 侧通过 `ai.init()` 初始化，浏览器侧通过 API/client 代理访问。
+AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生图、工具调用、MCP、Embedding、记忆、检索/RAG、知识库、上下文管理、文件解析、Rerank、语音（ASR/TTS）、A2A 与 ACP。Node.js 侧通过 `ai.init()` 初始化，浏览器侧通过应用 API 和客户端访问。
 
 工具定义与执行由 [Tools](../tools/README.md) 统一提供；`ai.tools.adapt` 负责模型协议，`createBuiltinTools` 包装图片、语音、文档改写及可选完整网址视频，`createMcpTools/createBroker` 复用现有 MCP。工厂不立即执行模型，启用集合、资源权限与 Runner 仍由宿主装配。见 [AI 工具指南](../cli/templates/skills/hai-ai/tools.md)。
 
@@ -28,7 +28,9 @@ AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生
 私有文件可在 [Node 本地解析](../../docs/usage/function/ai.md#bounded-local-files)。模型流可预览指定 JSON 字段，[浏览器录音](../../docs/usage/function/ai.md#browser-recording)支持麦克风生命周期和有界 WAV 转换。
 
 - 用共享 HTTP 契约提供聊天流、记忆编辑、图像和语音。 [扩展 HTTP 契约](../../docs/usage/function/ai.md#http-contract-extensions)
+- 用 `await ai.audio.getCapabilities(...)` 查询当前目录中已登记的语音模型能力。 [Node 语音接入](../../docs/usage/function/ai.md#audio)
 - 注册执行器后用 Serv 或 Kit 发布 A2A。订单助手从 `ai.a2a.getCallerIdentity(context)` 读取合作方身份和当前有效权限，再按该主体查询订单。 [发布与调用订单助手](../../docs/usage/function/ai.md#a2a-http-example)
+- 通过 ACP 连接智能体，管理工作区与会话。 [ACP 接入](../../docs/usage/function/ai.md#acp)
 
 ## 数据结构
 

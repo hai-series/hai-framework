@@ -4,7 +4,7 @@
 
 [Framework home](../../README.en.md) · Related modules: [@h-ai/api-contract](../api-contract/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/datapipe](../datapipe/README.en.md) · [@h-ai/reldb](../reldb/README.en.md) · [@h-ai/vecdb](../vecdb/README.en.md)
 
-AI capabilities through a unified `ai` service: LLM chat, image generation, tools, MCP, embeddings, memory, retrieval/RAG, knowledge bases, context management, file parsing, reranking, audio (ASR/TTS), and A2A. Initialize with `ai.init()` on Node.js; browsers access it through APIs/clients.
+The unified `ai` service provides LLM chat, image generation, tools, MCP, embeddings, memory, retrieval/RAG, knowledge bases, context management, file parsing, reranking, audio (ASR/TTS), A2A, and ACP. Initialize it with `ai.init()` on Node.js. Browsers access it through application APIs and clients.
 
 [Tools](../tools/README.en.md) owns shared definitions and execution. `ai.tools.adapt` handles model protocols; `createBuiltinTools` wraps images, audio, document rewriting and an optional full website-video workflow. `createMcpTools/createBroker` reuse MCP. Factories do not call models immediately; the host configures enabled tools, resource permissions and Runner. See the [AI tools guide](../cli/templates/skills/hai-ai/tools.md) (Chinese).
 
@@ -28,6 +28,9 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 [Local parsing](../../docs/usage/function/ai.en.md#bounded-local-files) extracts private files in Node. Structured output supports a selected-field preview, and [browser recording](../../docs/usage/function/ai.en.md#browser-recording) shares microphone control and bounded WAV conversion.
 
 - Publish chat streaming, memory edits, image generation, and speech through shared HTTP contracts. [Optional HTTP contracts](../../docs/usage/function/ai.en.md#http-contract-extensions)
+- Use `await ai.audio.getCapabilities(...)` to check capabilities for speech models in the current catalog. [Node audio setup](../../docs/usage/function/ai.en.md#audio)
+- Register an executor and publish A2A through Serv or Kit. The order assistant reads the partner’s identity and permissions through `ai.a2a.getCallerIdentity(context)` before querying orders for that caller. [Publish and call the order assistant](../../docs/usage/function/ai.en.md#a2a-http-example)
+- Connect an agent through ACP and manage its workspaces and sessions. [ACP setup](../../docs/usage/function/ai.en.md#acp)
 
 ## Data Structures
 

@@ -14,7 +14,7 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 | --- | --- | --- |
 | `ai.tools.adapt` | 否 | `@h-ai/tools` 注册器 |
 | `ai.stream` | 否 | 无 |
-| `ai.llm` | 是 | OpenAI 兼容 LLM 配置 |
+| `ai.llm` | 是 | OpenAI Chat Completions、OpenAI Responses 或 Anthropic Messages 的模型配置 |
 | `ai.embedding` | 是 | LLM/Embedding 模型配置 |
 | `ai.memory` | 是 | Store + 可选 Embedding |
 | `ai.retrieval` / `ai.rag` | 是 | Embedding + Store |
@@ -24,9 +24,13 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 
 关闭必须使用 `await ai.close()`，这样才能确定释放自定义 `AIStoreProvider.close()`。
 
+重初始化先校验新配置和存储要求。校验失败时仍可使用当前实例。
+
 ## LLM
 
 当模型的 `protocol` 为 `responses` 时，`chat` 和 `chatStream` 保留用户消息中 URL 或 Base64 Data URL 图片与文本的顺序。图片 `detail` 缺省为 `auto`。`response_format` 的 `json_object` 及带 `schema` 的 `json_schema` 都会转换到 Responses 请求的 `text.format`。
+
+调用中的 `tempModel` 优先。普通调用显式传入 `model` 时优先匹配模型条目 ID。省略后按聊天场景选择模型和协议。Anthropic 和 Responses 流会报告工具调用、完成原因与供应商提供的用量，缺少终态时在迭代中抛错。历史查询与会话列表需要非空主体 ID。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -77,7 +81,7 @@ await mcp.connect(new ai.StdioServerTransport())
 
 ### `ai.mcp`
 
-这是进程内注册表，不会自动绑定独立 MCP Server 的 transport。工具注册时编译 JSON Schema、调用时校验输入；非法输入不执行 handler。资源必须恰好含 text/blob 之一；提示词必填参数必须是自身字符串属性，输出使用 SDK 消息类型（含 image/audio）。同名注册覆盖，缺失 requestId 自动补 UUID。调用接口类型为 `MCPOperations`。
+这是进程内注册表，不会自动绑定独立 MCP Server 的 transport。工具注册时编译 JSON Schema、调用时校验输入；非法输入不执行 handler。资源必须恰好含 text/blob 之一；提示词必填参数必须是自身字符串属性，输出使用 SDK 消息类型（含 image/audio）。同名注册覆盖，缺失 requestId 自动补 UUID。调用接口类型为 `MCPOperations`。处理器失败时可以在服务端用 `error.cause` 排查原始异常，公开消息使用固定本地化说明。
 
 | 方法 | 说明 |
 | --- | --- |
@@ -144,7 +148,9 @@ const result = await ai.rag.query('核心架构是什么？', {
 })
 ```
 
-`retrieve` 会并发检索目标 source 并按 score 合并排序；无 source 时返回 `RETRIEVAL_SOURCE_NOT_FOUND`。
+`retrieve` 并发检索目标来源后按分数合并排序。没有已登记的匹配来源时返回 `RETRIEVAL_SOURCE_NOT_FOUND`。
+
+对于 Knowledge 管理的集合，通用检索和 RAG 使用当前发布版本，已撤销的集合给出空匹配。普通集合直接查询向量。自定义 `KnowledgeStore` 若保留撤销集合或向量，需用可选的 `searchManagedVectors` 为已撤销的集合返回空数组，仅从未受管的集合返回 `undefined`。
 
 ## Knowledge
 
@@ -200,14 +206,14 @@ flush 对本节点后台提取的异常和失败 HaiResult 返回 MEMORY_EXTRACT
 
 ## File / Rerank / Reasoning
 
-- `ai.file.parse({ content, filename, options, signal })`：默认解析保留 OCR 回退。严格本地解析设置 `options.mode: "local"`，无需 AI 初始化，支持字节、PDF 页数、DOCX 解压、正文及超时上限。取消、超时或内容非法返回失败。
+- `ai.file.parse({ content, filename, options, signal })`：默认解析保留 OCR 回退。OCR 场景通过模型 ID 选择模型，提示词优先用请求值，其次用 `file.systemPrompt`，最后用内置提示。设置 `options.mode: "local"` 时可独立于 AI 初始化和模型目录运行，支持字节、PDF 页数、DOCX 解压、正文及超时上限。取消、超时或内容非法返回失败。
 - `ai.file.parseText(content, filename?)`：直接返回文本。
 - `ai.rerank.rerank(request)` / `rerankTexts(query, texts, topN?)`：相关性重排；模型 `timeout` 覆盖响应头与正文读取，超时返回失败结果。
 - `ai.reasoning.run(query, options?)` / `runStream(query, options?)`：`react`、`cot`、`plan-execute`。
 
 ## Audio
 
-IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch/Agent/FormData；模型 timeout 覆盖响应头与正文等待，主动取消为 AUDIO_CANCELLED、超时为 AUDIO_TIMEOUT，结束后释放独立连接。完整调用返回 HaiResult，流式降级保留迭代抛错。
+IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch、Agent 和 FormData。模型 timeout 覆盖响应头与正文等待，主动取消为 AUDIO_CANCELLED，超时为 AUDIO_TIMEOUT。按段流式降级完成整段合成后，segment_started 携带响应中的实际采样率和声道。Qwen 与豆包的完整请求使用模型 timeout，提供方拒绝时返回 AUDIO_UPSTREAM_ERROR。
 
 | 方法 | 返回 | 说明 |
 | --- | --- | --- |
@@ -215,7 +221,7 @@ IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch/Agent/FormData；模�
 | `transcribeStream(request)` | `AsyncIterable<TranscriptionEvent>` | 完整音频或 `AudioInputStream` → `speech_started` / `{type:'transcript',text,final}` / `speech_stopped`（VAD 平台产出语音起止事件） |
 | `synthesize(request)` | `Promise<HaiResult<SynthesisResult>>` | 完整文本 → 完整音频 |
 | `synthesizeStream(request)` | `AsyncIterable<SynthesisEvent>` | 带 ID 文本段 → `segment_started → audio* → segment_done`，事件均可关联 `segmentId`；`segment_started` 携带服务端解析后的真实 `format` / `sampleRate?` / `channels?` |
-| `getCapabilities({ operation, model? })` | `HaiResult<AudioModelCapabilities>` | 按模型与操作查询 `transcribe` / `synthesize` 能力分支，并拒绝操作不匹配模型 |
+| `getCapabilities({ operation, model? })` | `Promise<HaiResult<AudioModelCapabilities>>` | 从当前合并目录读取模型，按操作查询能力分支，操作不匹配时失败 |
 
 - 音频类型：`AudioContent { data: Uint8Array, format: 'pcm16'|'wav'|'mp3'|'opus', sampleRate?, channels? }`；`pcm16` 等裸音频必须传 `sampleRate`。
 - 请求可选（识别）：`contextHints?`（热词）/ `timestampGranularities?: ('segment'|'word')[]` / `vad?` / `strictCapabilities?`；结果 `TranscriptionResult { text, language?, durationMs?, segments?[{ id?, text, startMs, endMs, words?, speakerId? }] }`（词级时间戳在 `segments[].words`，毫秒整数）。
@@ -224,13 +230,13 @@ IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch/Agent/FormData；模�
 - 模型配置：`audio.models: [{ id, provider: 'openai'|'mimo'|'qwen'|'doubao'|'whisper'|'indextts', model, operations: ('transcribe'|'synthesize')[]（至少一项、不重复）, apiKey?, baseUrl?, appKey?, accessKey?, resourceId?, workspaceId? }]`。`provider` 表示调用协议而非部署位置；`whisper`（ASR）/ `indextts`（TTS）可自托管，无 canonical 端点，必须显式配置 `baseUrl`（缺失 → `CONFIGURATION_ERROR`），可无凭据（配 `apiKey` 后按 `Authorization: Bearer` 发送）；云平台缺凭据 → `CONFIGURATION_ERROR`。
 - 无原生流式的平台：`whisper` 完整音频降级为最终 `transcript`、持续音频输入 → `AUDIO_UNSUPPORTED_INPUT`；`indextts` 按段完整合成降级、`streamingAudioOutput` 保持 `false`。自托管部署参考框架同版本的 `packages/ai/models/`（优先 ModelScope 下载）。
 - 凭据优先级：模型条目 `apiKey` → 显式启用 `audio.inheritLlmApiKey` 后的 LLM `apiKey` → `HAI_AI_AUDIO_<PROVIDER>_APIKEY` 或 `OPENAI_API_KEY` / `MIMO_API_KEY` / `DASHSCOPE_API_KEY` / `VOLC_API_KEY`（豆包旧版控制台额外 `VOLC_APP_KEY` / `VOLC_ACCESS_KEY`）。
-- 资源上限：`audio.maxAudioBytes`（默 10 MiB，同时保护说话人/风格参考）、`audio.maxStreamDurationMs`（默 5 分钟）；所有请求支持 `signal: AbortSignal` 打断。
+- `audio.maxAudioBytes` 默认 10 MiB，限制完整音频、流式识别累计输入和每份参考音频。`audio.maxStreamDurationMs` 默认 5 分钟，包含等待下一段输入的时间。所有请求支持 `signal` 取消。
 - Provider 为内部实现，不从根入口导出；不支持的输入方式招 `AUDIO_UNSUPPORTED_INPUT`，不伪装实时。取消 → `AUDIO_CANCELLED`，超时 → `AUDIO_TIMEOUT`，连接失败或 `end` 前异常断连 → `AUDIO_CONNECTION_FAILED`。浏览器客户端（`@h-ai/ai/client`）严格区分正常结束 / 取消 / 异常断连：取消招 `AUDIO_CANCELLED`、`end` 前断连招 `AUDIO_CONNECTION_FAILED`、服务端 error 帧保留其领域错误码，`synthesize` 不把未完成的部分音频当作成功返回。
 
 - 轻量浏览器录音使用 `@h-ai/ai/client` 的 `ai.createAudioRecorder` 管理轨道、快照和分段，取消或页面卸载时调用 `close()`。把完整 Blob 交给 `ai.blobToWav(blob, { maxInputBytes, maxDurationSeconds, overflow: "truncate" })` 后可送现有转写 API。保留应用的转写触发、原件留存与服务端校验。
 - 播放负载：`ai.serializePlayableAudio(audio)` 返回 `HaiResult<PlayableAudio>`；`PlayableAudio` 为 `{ audioBase64, format: 'wav'|'mp3', mimeType }`。该函数将 `pcm16` 封装为 WAV，透传 WAV/MP3；`opus` 不支持转换。
 
-能力快照 `getCapabilities` 为同步读取；跨节点更新模型后，先调用异步 `ai.audio.models.get/list` 或音频操作刷新本节点，再据能力决定参数。
+用 `await ai.audio.getCapabilities({ operation: 'synthesize' })` 查询当前模型能力。其他节点提交的模型变更在下一次查询时可见。先检查 `success`，再按 `data.synthesize` 选择支持的参数。
 
 ## Image
 
@@ -241,7 +247,7 @@ IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch/Agent/FormData；模�
 - 请求：`GenerateImageRequest { prompt, model?, size?: { width, height }, referenceImages?: ReferenceImage[], signal? }`；`ReferenceImage` 为 `{ data: Uint8Array, mimeType: string }`。
 - 返回：`GenerateImageResult { images: Array<{ data: Uint8Array, mimeType, width?, height? }> }`。
 - 模型配置：`image.models: [{ id, provider: 'openai'|'google'|'qwen'|'seedream'|'pollinations', model, apiKey?, baseUrl?, workspaceId?, timeout? }]`；`image.generateModel` 选择默认模型别名。
-- `image.maxImageBytes` 默认20971520、最大104857600，限制单张输出/参考图；`image.maxImages` 默认4、范围1–16。JSON正文最多max(64KiB,两倍图片上限)，错误正文64KiB，实际解压后字节受限，URL串行下载。环境入口HAI_AI_IMAGE_MAXIMAGEBYTES / HAI_AI_IMAGE_MAXIMAGES。
+- `image.maxImageBytes` 默认 20971520、最大 104857600，限制单张输出或参考图。`image.maxImages` 默认 4、范围 1–16。JSON 成功响应预算为单张 Base64 编码长度乘以最大张数，加 64 KiB 元数据余量，并受 Node 字符串长度上限约束。错误正文最多 64 KiB，URL 串行下载。环境入口为 `HAI_AI_IMAGE_MAXIMAGEBYTES` 和 `HAI_AI_IMAGE_MAXIMAGES`。
 - 临时URL仅允许无凭证、默认443公网HTTPS，实际socket DNS候选全部校验并固定使用，私网/回环/链路本地/映射/转换/保留地址拒绝；最多3次重定向且每跳校验，不传认证头/Cookie。baseUrl为可信运维配置，厂商API不跟随重定向。模型timeout默认120000ms覆盖整次生成/下载，signal可取消。
 - 输出PNG/JPEG/GIF/WebP须MIME与魔数相符，SVG拒绝；宽高仅为请求/厂商提示，不做完整解码。地址拒绝/超限/超时分别为IMAGE_DOWNLOAD_BLOCKED/IMAGE_TOO_LARGE/IMAGE_TIMEOUT，调用方检查success后再使用。
 - 凭据优先使用模型项 `apiKey`，否则回退 `HAI_AI_IMAGE_<PROVIDER>_APIKEY` 或厂商标准环境变量。
@@ -250,7 +256,7 @@ IndexTTS 的 Node HTTP 请求使用同版本 Undici fetch/Agent/FormData；模�
 
 ## LLM 结构化输出
 
-`ai.llm.generateObject({ schema, messages, model?, systemPrompt?, responseFormat?, schemaName?, maxRepairs?, maxTokens?, preview?, signal? })` 适用于意图分类等需要结构化结果的场景。默认 `responseFormat: 'json_schema'` 向上游发送严格 Schema，仅在此模式使用 `schemaName`，默认 `result`。只支持通用 JSON 模式的 Chat 网关使用 `'json_object'`，框架将 Schema 加入提示词。两种模式都在本地用相同 Zod Schema 校验。解析或校验失败时按 `maxRepairs` 重试，默认再尝试一次。
+`ai.llm.generateObject({ schema, messages, model?, systemPrompt?, responseFormat?, schemaName?, maxRepairs?, maxTokens?, preview?, signal? })` 适用于意图分类等需要结构化结果的场景。默认 `responseFormat: 'json_schema'` 向上游发送严格 Schema，仅在此模式使用 `schemaName`，默认 `result`。只支持通用 JSON 模式的 Chat 网关使用 `'json_object'`，框架将 Schema 加入提示词。两种模式的 Schema 都需可以转换为 JSON Schema，本地会等待其中的异步校验。JSON 无效或未通过校验时按 `maxRepairs` 重试，默认再尝试一次。校验函数抛异常或拒绝时返回 `INTERNAL_ERROR`。
 
 配置 `preview: { field, onPrefix }` 时只预览指定顶层字符串，失败尝试以空字符串清除，最终仍返回校验结果。应用自行处理重试时，每次尝试用 `ai.stream.createJsonFieldPreview(field, options)` 和 `push(fragment)` 读取更新后的累计前缀。累计模型输入超限时 `push` 抛出 `RangeError`。
 
@@ -323,6 +329,8 @@ const memories = await apiClient.ai.memories.recall({ query: '偏好', topK: 5 }
 ```
 
 语音：`@h-ai/ai/client` 的 `ai.createAudioClient({ url, getTicket })` 提供 `client.transcribe/transcribeStream/synthesize/synthesizeStream`。`getTicket(request)` 接收本次操作摘要（`operation` / `model`），应通过已登录 HTTP 请求签发与本次操作严格绑定的短期、一次性 Audio ticket（推荐 `iam.ticket.issue({ grant })`）；IAM access token 不进入 WebSocket URL。
+
+把完整音频传给浏览器客户端的 `transcribeStream` 时，客户端使用缓冲识别并产出一条最终结果。异步音频分片使用持续输入。传入 `timestampGranularities`、`vad` 或 `strictCapabilities` 进行识别，或传入 `language`、`speakerReference`、`styleReference`、`styleStrength`、`speed`、`strictCapabilities`、`targetDurationMs` 或 `durationToleranceMs` 进行合成时，客户端在获取票据前抛出 `AUDIO_UNSUPPORTED_INPUT`。需要这些高级选项时在应用服务端使用 Node API。
 
 JSDoc 公开示例使用真实包入口，内部工厂示例标记“模块内部上下文”；应用使用所安装版本的公开类型，并通过本应用已有的类型检查验证使用示例。调用示例须保留 HaiResult 成功检查、受信主体范围、共享 CAS 版本与存储端期限，不将后台 flush 失败或未知外部效果当作成功重试。
 

@@ -58,7 +58,7 @@ export function registerBuiltinTools(options: BuiltinToolOptions) {
 
 输入为 HTTPS url、可选 goal、durationSeconds（6～30，默认15）、width/height（默认1280×720）、language（默认zh-CN）、voice、model（仅脚本 LLM）、brandColor。宽高为偶数，支持16:9、9:16或正方形，总像素不超过1920×1080。模板使用逻辑画布缩放，并限制各场景的标题与正文密度。
 
-固定流程依次执行网页采集、结构化脚本与分镜、逐镜配音、字幕及本地 HTML 工程组装、真实 MP4 渲染。模型仅生成经 Schema 校验的文案，不生成待执行的 HTML/Node/Python；模板会转义内容，不导入网站脚本。ZIP 在解压前检查条目、路径、链接、加密、目录与本地头一致性和大小，再限制真实展开量；截图限制解码像素。项目和视频仅引用本地素材。
+固定流程依次执行网页采集、结构化脚本与分镜、逐镜配音、字幕及本地 HTML 工程组装、真实 MP4 渲染。模型仅生成经 Schema 校验的文案，不生成待执行的 HTML/Node/Python；模板会转义内容，不导入网站脚本。ZIP 在解压前检查条目、路径、链接、加密、目录与本地头一致性和大小；解压时限制实际内容大小，并校验读取条目的 CRC-32。截图限制解码像素。项目和视频仅引用本地素材。
 
 保留 SCRIPT.md、DESIGN.md、STORYBOARD.json、可编辑 STORYBOARD.md、逐镜 WAV、SRT、封面、HTML 工程 ZIP、video-workflow.json 及 MP4。结果返回 sourceUrl、captureId、scriptId、storyboardId（Markdown）、audioIds、projectId、subtitlesId、coverId、videoId、durationSeconds 和 artifacts。`coverSource:'website-capture'` 表示封面来自网站截图。字幕为每句配音的时段，不承诺逐词时间戳。合成前读取当前语音模型的能力，仅声明 targetDuration 的模型才传入目标时长；其他模型不假定支持时长控制。时长按 WAV 实际数据计算，流式未知长度头会规范化；配音超过目标总时长时明确失败，不裁掉音频。
 

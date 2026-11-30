@@ -4,46 +4,54 @@
 
 [Data reference index](README.en.md) · [Configuration](../configuration/ai.en.md) · [API reference](../function/ai.en.md)
 
-When a user reopens a conversation, AI uses the user and session IDs to load its metadata and history, then assembles the context for the next reply. Relational storage keeps those records across restarts. The configured vector backend stores memory and knowledge indexes.
+When a shipping support app opens `session-42` for `user-42`, it gets the title from `ai.context.listSessions("user-42")` and displays the saved exchanges from `ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })`. The next `ai.context` turn reads the session’s saved messages, summaries and turns. To restore that experience after a restart, retain the session catalog, the working context and the call history you display.
 
 <a id="data-fields"></a>
 
+<a id="database"></a>
+
 ## Database
 
-The built-in RelDB store can create up to 30 tables. It creates the three A2A tables only with A2A configured. Choosing Mem0 omits the built-in memory tables. You can also supply your own store via `ai.init(config, { storeProvider })`. An in-memory store loses its records when the process stops.
+The built-in relational store creates up to **30 tables**, listed below. An implementation passed to `ai.init(config, { storeProvider })` controls its own tables and retention. An in-process store releases its data when AI closes or the process exits. With Mem0 selected, Mem0 stores memory and the seven native memory tables are omitted.
 
-| Table | Purpose |
-| --- | --- |
-| [`hai_ai_chat_records`](#table-hai-ai-chat-records) | Look up model requests, replies and usage. |
-| [`hai_ai_sessions`](#table-hai-ai-sessions) | List a user's conversations. |
-| [`hai_ai_context`](#table-hai-ai-context) | Restore context for the next model reply. |
-| [`hai_ai_persona`](#table-hai-ai-persona) | Read selectable personas and prompts. |
-| [`hai_ai_llm_models`](#table-hai-ai-llm-models) | Register chat models at runtime. |
-| [`hai_ai_audio_models`](#table-hai-ai-audio-models) | Register audio models at runtime. |
-| [`hai_ai_image_models`](#table-hai-ai-image-models) | Register image models at runtime. |
-| [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | Look up registered external tool servers. |
-| [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | Look up sources available for retrieval. |
-| [`hai_ai_memory`](#table-hai-ai-memory) | Keep information that should survive across conversations. |
-| [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | Find memory vectors that need updates or cleanup. |
-| [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | Record ownership of the app's dedicated memory vector collection. |
-| [`hai_ai_memory_vector_scan`](#table-hai-ai-memory-vector-scan) | Resume the last vector index scan. |
-| [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | Find the published version of a knowledge document. |
-| [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | Look up a knowledge collection's dimensions, generation and visibility. |
-| [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | Recover agent task progress, events and message receipts. |
-| [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | Check who owns an agent conversation. |
-| [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | Read messages submitted as part of a task. |
-| [`hai_ai_acp_workspaces`](#table-hai-ai-acp-workspaces) | Find projects and repositories available to agents. |
-| [`hai_ai_acp_agents`](#table-hai-ai-acp-agents) | Find agents that can start and how they connect. |
-| [`hai_ai_acp_sessions`](#table-hai-ai-acp-sessions) | Find session project, native ID and runtime resources. |
-| [`hai_ai_acp_locks`](#table-hai-ai-acp-locks) | Coordinate changes to the same session resources. |
-| [`hai_ai_acp_managed_sessions`](#table-hai-ai-acp-managed-sessions) | Link the application session to its worker. |
-| [`hai_ai_acp_managed_requests`](#table-hai-ai-acp-managed-requests) | Recognize repeated submissions. |
-| [`hai_ai_acp_managed_approvals`](#table-hai-ai-acp-managed-approvals) | Find operations awaiting approval. |
-| [`hai_ai_acp_managed_grants`](#table-hai-ai-acp-managed-grants) | Look up reusable permissions and their deadlines. |
-| [`hai_ai_acp_managed_receipts`](#table-hai-ai-acp-managed-receipts) | Check the original caller and worker scopes during recovery. |
-| [`hai_ai_memory_write_gate`](#table-hai-ai-memory-write-gate) | Coordinate memory writes across nodes. |
-| [`hai_ai_memory_vector_namespace_write_gate`](#table-hai-ai-memory-vector-namespace-write-gate) | Coordinate registration of vector collection ownership. |
-| [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | Coordinate updates to the vector scan cursor. |
+| Table | Created when | Purpose |
+| --- | --- | --- |
+| [`hai_ai_chat_records`](#table-hai-ai-chat-records) | AI initialization | Look up model requests, replies and usage. |
+| [`hai_ai_sessions`](#table-hai-ai-sessions) | AI initialization | List a user's conversations. |
+| [`hai_ai_context`](#table-hai-ai-context) | AI initialization | Restore context for the next model reply. |
+| [`hai_ai_persona`](#table-hai-ai-persona) | AI initialization | Read selectable personas and prompts. |
+| [`hai_ai_llm_models`](#table-hai-ai-llm-models) | AI initialization | Register chat models at runtime. |
+| [`hai_ai_audio_models`](#table-hai-ai-audio-models) | AI initialization | Register audio models at runtime. |
+| [`hai_ai_image_models`](#table-hai-ai-image-models) | AI initialization | Register image models at runtime. |
+| [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | AI initialization | Look up registered external tool servers. |
+| [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | AI initialization | Look up sources available for retrieval. |
+| [`hai_ai_memory`](#table-hai-ai-memory) | Native memory | Keep information that should survive across conversations. |
+| [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | Native memory with transaction locking | Find memory vectors that need updates or cleanup. |
+| [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | Native memory | Record ownership of the app's dedicated memory vector collection. |
+| [`hai_ai_memory_vector_scan`](#table-hai-ai-memory-vector-scan) | Native memory | Resume the last vector index scan. |
+| [`hai_ai_memory_write_gate`](#table-hai-ai-memory-write-gate) | Native memory with transaction locking | Coordinate memory writes across nodes. |
+| [`hai_ai_memory_vector_namespace_write_gate`](#table-hai-ai-memory-vector-namespace-write-gate) | Native memory with transaction locking | Coordinate registration of vector collection ownership. |
+| [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | Native memory with transaction locking | Coordinate updates to the vector scan cursor. |
+| [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | First knowledge setup or generic vector search | Find the published version of a knowledge document. |
+| [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | First knowledge setup or generic vector search | Look up a knowledge collection's dimensions, generation and visibility. |
+| [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | When a2a is configured | Recover agent task progress, events and message receipts. |
+| [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | When a2a is configured | Check who owns an agent conversation. |
+| [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | When a2a is configured | Read messages submitted as part of a task. |
+| [`hai_ai_acp_workspaces`](#table-hai-ai-acp-workspaces) | AI initialization | Find projects and repositories available to agents. |
+| [`hai_ai_acp_agents`](#table-hai-ai-acp-agents) | AI initialization | Find agents that can start and how they connect. |
+| [`hai_ai_acp_sessions`](#table-hai-ai-acp-sessions) | AI initialization | Find session project, native ID and runtime resources. |
+| [`hai_ai_acp_locks`](#table-hai-ai-acp-locks) | AI initialization | Coordinate changes to the same session resources. |
+| [`hai_ai_acp_managed_sessions`](#table-hai-ai-acp-managed-sessions) | AI initialization | Link the application session to its worker. |
+| [`hai_ai_acp_managed_requests`](#table-hai-ai-acp-managed-requests) | AI initialization | Recognize repeated submissions. |
+| [`hai_ai_acp_managed_approvals`](#table-hai-ai-acp-managed-approvals) | AI initialization | Find operations awaiting approval. |
+| [`hai_ai_acp_managed_grants`](#table-hai-ai-acp-managed-grants) | AI initialization | Look up reusable permissions and their deadlines. |
+| [`hai_ai_acp_managed_receipts`](#table-hai-ai-acp-managed-receipts) | AI initialization | Check the original caller and worker scopes during recovery. |
+
+### Primary keys, indexes and column types
+
+Every table uses `id` as its primary key. The store relates rows by their business IDs and checks scope, version and state in the corresponding operation. For tables with a `version` column, each write assigns a new version. A dash indicates that the database declares no default. In the field lists, `JSON` denotes a JSON payload. It maps to `JSONB` on PostgreSQL, `JSON` on MySQL and `TEXT` on SQLite. MySQL uses `VARCHAR(512)` for `id` and `VARCHAR(255)` for optional ownership and status columns. The other engines use `TEXT`.
+
+Optional `object_id`, `session_id`, `status` and `ref_id` columns have individual indexes. Tables with both `object_id` and `session_id` also have an `(object_id, session_id)` index. The memory vector outbox and five managed ACP tables add `(updated_at, id)` for processing batches. Index names follow `idx_<table>_<suffix>`. Composite indexes use the suffix `object_session` or `updated_at`.
 
 <a id="example-data"></a>
 
@@ -70,13 +78,19 @@ AI records share `id`, `version`, `data` and timestamps, with business content i
 
 This stores `user-42`’s `session-42`. Its `version` lets an update detect intervening changes.
 
+<a id="conversations"></a>
+
+### Conversations, history and personas
+
+Resolve ownership by `object_id` and use `session_id` to locate the conversation. Per-call usage is in call history, subsequent generation uses the context snapshot, and reusable role prompts come from Persona. Reset advances the context epoch. Use the public APIs for renaming, resets or removal, and apply the app’s retention rules to saved chat content.
+
 <a id="table-hai-ai-chat-records"></a>
 
-### `hai_ai_chat_records`
+#### `hai_ai_chat_records`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | No | — | Primary key of this record. | `chat-42` |
+| `id` | `TEXT` | No | — | Primary key of this record. | `chatcmpl-S42_1794873600000_0` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
 | `data` | `JSON` | No | — | `request` holds model input. `response` holds the reply, tool calls and usage. | [Business data example](#history-of-one-model-call) |
 | `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
@@ -86,25 +100,43 @@ This stores `user-42`’s `session-42`. Its `version` lets an update detect inte
 
 <a id="history-of-one-model-call"></a>
 
-#### Example · History of one model call
+##### Example · History of one model call
 
-Keep a model request and response for history, usage and diagnosis, separately from active context.
+`ai.llm.getHistory` returns the saved `ChatRecord` when queried for this subject and session. Its `request` and `response` describe one model call. The app uses the same session ID to locate the title and working context.
 
 ```json
 {
-  "id": "chat-42",
+  "id": "chatcmpl-S42_1794873600000_0",
   "objectId": "user-42",
   "sessionId": "session-42",
+  "request": {
+    "model": "example-small",
+    "messages": [
+      {
+        "role": "user",
+        "content": "How long does express delivery take?"
+      }
+    ]
+  },
+  "response": {
+    "content": "Express delivery takes two business days.",
+    "finishReason": "stop",
+    "usage": {
+      "prompt_tokens": 25,
+      "completion_tokens": 8,
+      "total_tokens": 33
+    }
+  },
   "createdAt": 1794873600000,
   "duration": 25
 }
 ```
 
-chat-42 belongs to user-42/session-42 and took 25 ms. Request/response contents are omitted for privacy.
+The call took 25 milliseconds and the provider reported 33 tokens. The reply records the first choice. Tool calls for that choice appear in `response.toolCalls`. With no usage reported, the three stored counters are zero.
 
 <a id="table-hai-ai-sessions"></a>
 
-### `hai_ai_sessions`
+#### `hai_ai_sessions`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -117,7 +149,7 @@ chat-42 belongs to user-42/session-42 and took 25 ms. Request/response contents 
 
 <a id="the-users-conversation-list"></a>
 
-#### Example · The user’s conversation list
+##### Example · The user’s conversation list
 
 Store ownership, title and dates so users can reopen previous conversations.
 
@@ -135,7 +167,7 @@ session-42 belongs to user-42 and is titled Shipping question. This directory en
 
 <a id="table-hai-ai-context"></a>
 
-### `hai_ai_context`
+#### `hai_ai_context`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -149,7 +181,7 @@ session-42 belongs to user-42 and is titled Shipping question. This directory en
 
 <a id="context-for-the-next-model-reply"></a>
 
-#### Example · Context for the next model reply
+##### Example · Context for the next model reply
 
 Keep active messages, summaries and turns for continuation across nodes and protection against stale writes after reset.
 
@@ -167,7 +199,7 @@ Empty arrays mean no saved context yet. epoch-42 identifies the current conversa
 
 <a id="table-hai-ai-persona"></a>
 
-### `hai_ai_persona`
+#### `hai_ai_persona`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -180,7 +212,7 @@ Empty arrays mean no saved context yet. epoch-42 identifies the current conversa
 
 <a id="a-reusable-ai-persona"></a>
 
-#### Example · A reusable AI persona
+##### Example · A reusable AI persona
 
 Store a subject’s persona instructions for authorized reuse in conversations.
 
@@ -197,9 +229,15 @@ Store a subject’s persona instructions for authorized reuse in conversations.
 
 persona-42 belongs to user-42, is named Support and asks for shipping-policy explanations. Saving it does not call a model.
 
+<a id="resource-catalogs"></a>
+
+### Runtime resource catalogs
+
+Lookups merge the startup configuration and saved registrations by ID. Entries from configuration stay in their source file. The tables hold runtime registrations, which the catalog’s `remove` method can delete. The app controls access to catalog content, which can contain provider credentials.
+
 <a id="table-hai-ai-llm-models"></a>
 
-### `hai_ai_llm_models`
+#### `hai_ai_llm_models`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -211,7 +249,7 @@ persona-42 belongs to user-42, is named Support and asks for shipping-policy exp
 
 <a id="registered-conversation-models"></a>
 
-#### Example · Registered conversation models
+##### Example · Registered conversation models
 
 Store connection settings and options behind a shared conversation-model ID.
 
@@ -225,7 +263,7 @@ chat-model is the registration ID; connection and secret fields are omitted, so 
 
 <a id="table-hai-ai-audio-models"></a>
 
-### `hai_ai_audio_models`
+#### `hai_ai_audio_models`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -237,7 +275,7 @@ chat-model is the registration ID; connection and secret fields are omitted, so 
 
 <a id="registered-speech-models"></a>
 
-#### Example · Registered speech models
+##### Example · Registered speech models
 
 Register speech recognition or synthesis models for selection by operation.
 
@@ -251,7 +289,7 @@ speech-model is an example ID. Supported operations and connection settings are 
 
 <a id="table-hai-ai-image-models"></a>
 
-### `hai_ai_image_models`
+#### `hai_ai_image_models`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -263,7 +301,7 @@ speech-model is an example ID. Supported operations and connection settings are 
 
 <a id="registered-image-models"></a>
 
-#### Example · Registered image models
+##### Example · Registered image models
 
 Register image generation or editing models for server-approved selection.
 
@@ -277,7 +315,7 @@ image-model is a registration ID, not a generated image or stored image bytes.
 
 <a id="table-hai-ai-mcp-servers"></a>
 
-### `hai_ai_mcp_servers`
+#### `hai_ai_mcp_servers`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -289,7 +327,7 @@ image-model is a registration ID, not a generated image or stored image bytes.
 
 <a id="external-tool-services-that-may-be-connected"></a>
 
-#### Example · External tool services that may be connected
+##### Example · External tool services that may be connected
 
 Register MCP endpoints whose transport and credentials are used by the server.
 
@@ -303,7 +341,7 @@ mcp-docs identifies a service. Credentials are omitted and must not be exposed w
 
 <a id="table-hai-ai-retrieval-sources"></a>
 
-### `hai_ai_retrieval_sources`
+#### `hai_ai_retrieval_sources`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -317,7 +355,7 @@ If an ID exists in startup configuration and in the database, the startup defini
 
 <a id="sources-available-for-retrieval"></a>
 
-#### Example · Sources available for retrieval
+##### Example · Sources available for retrieval
 
 Register retrieval sources used to obtain external information.
 
@@ -329,9 +367,15 @@ Register retrieval sources used to obtain external information.
 
 docs-source identifies a source, not retrieved text. Its full record holds the actual address and options.
 
+<a id="memory-storage"></a>
+
+### Native memory and index coordination
+
+Once a relational write commits, the vector outbox updates the index. Recall checks the current relational version. Deleted records disappear from recall immediately, and synchronization and scans remove leftover vectors. Each write gate has one coordination row with `id = 1`. The store seeds `marker` with `0` and flips it inside the write transaction.
+
 <a id="table-hai-ai-memory"></a>
 
-### `hai_ai_memory`
+#### `hai_ai_memory`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -341,12 +385,13 @@ docs-source identifies a source, not retrieved text. Its full record holds the a
 | `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
 | `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
 | `object_id` | `TEXT` | Yes | — | Owning subject. Indexed for subject lookup. | `user-42` |
+| `memory_vector_key` | `VARCHAR(512)` (MySQL only) | Yes | Generated from JSON | Index key for rows with a vector array. Uses `data.vectorId` or falls back to `id`. | `memory-42` |
 
 Memory search uses the vector referenced by the current relational record. PostgreSQL indexes memory scope with JSONB GIN. MySQL indexes a nullable generated `VARCHAR(512)` column, `memory_vector_key`, based on `data.vectorId`. Records with a vector but no revision ID use the memory key `id`.
 
 <a id="information-remembered-across-chats"></a>
 
-#### Example · Information remembered across chats
+##### Example · Information remembered across chats
 
 Store permitted facts or preferences for later conversations with the same subject.
 
@@ -366,7 +411,7 @@ memory-42 says user-42 prefers concise answers, with importance 0.7 and no acces
 
 <a id="table-hai-ai-memory-vector-outbox"></a>
 
-### `hai_ai_memory_vector_outbox`
+#### `hai_ai_memory_vector_outbox`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -380,7 +425,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="memories-awaiting-search-index-updates"></a>
 
-#### Example · Memories awaiting search-index updates
+##### Example · Memories awaiting search-index updates
 
 Persist index-update work when text updates and vector storage may fail separately.
 
@@ -396,7 +441,7 @@ memory-42 awaits sync with zero attempts. The work item is cleared after complet
 
 <a id="table-hai-ai-memory-vector-namespace"></a>
 
-### `hai_ai_memory_vector_namespace`
+#### `hai_ai_memory_vector_namespace`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -408,7 +453,7 @@ memory-42 awaits sync with zero attempts. The work item is cleared after complet
 
 <a id="which-vector-namespace-owns-these-memories"></a>
 
-#### Example · Which vector namespace owns these memories
+##### Example · Which vector namespace owns these memories
 
 A relational database holds one collection binding that all instances of the app reuse.
 
@@ -423,7 +468,7 @@ This record identifies the collection `hai_m_orders_688b8ef73cac470fbea1e0bfcbf0
 
 <a id="table-hai-ai-memory-vector-scan"></a>
 
-### `hai_ai_memory_vector_scan`
+#### `hai_ai_memory_vector_scan`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -435,7 +480,7 @@ This record identifies the collection `hai_m_orders_688b8ef73cac470fbea1e0bfcbf0
 
 <a id="where-index-inspection-stopped"></a>
 
-#### Example · Where index inspection stopped
+##### Example · Where index inspection stopped
 
 Save progress for bounded index inspection instead of rescanning from the beginning on every node.
 
@@ -450,9 +495,87 @@ Save progress for bounded index inspection instead of rescanning from the beginn
 
 collection and cursor locate the next page. With leased:true, updatedAt is the worker’s claim deadline, not a memory edit time.
 
+<a id="table-hai-ai-memory-write-gate"></a>
+
+#### `hai_ai_memory_write_gate`
+
+| Column | Type | Nullable | Default | Meaning | Example |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
+| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
+
+<a id="coordinate-memory-writes"></a>
+
+##### Example · Coordinate memory writes
+
+Nodes lock this row within the transaction before committing memory writes.
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
+
+<a id="table-hai-ai-memory-vector-namespace-write-gate"></a>
+
+#### `hai_ai_memory_vector_namespace_write_gate`
+
+| Column | Type | Nullable | Default | Meaning | Example |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
+| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
+
+<a id="coordinate-index-ownership-updates"></a>
+
+##### Example · Coordinate index ownership updates
+
+During first startup, instances lock this row so they reuse the same collection binding.
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
+
+<a id="table-hai-ai-memory-vector-scan-write-gate"></a>
+
+#### `hai_ai_memory_vector_scan_write_gate`
+
+| Column | Type | Nullable | Default | Meaning | Example |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
+| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
+
+<a id="coordinate-inspection-progress"></a>
+
+##### Example · Coordinate inspection progress
+
+Nodes lock this row when committing updates to the scan cursor.
+
+```json
+{
+  "id": 1,
+  "marker": 0
+}
+```
+
+There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
+
+<a id="knowledge-storage"></a>
+
+### Knowledge publication manifests
+
+Ingestion writes chunk vectors before publishing the manifest’s `current` revision. A deleted collection keeps a tombstone so Knowledge, generic vector search and RAG hide it while stale vectors are cleaned up. Use `ai.knowledge.repair({ collection })` to resume deferred cleanup.
+
 <a id="table-hai-ai-knowledge-documents"></a>
 
-### `hai_ai_knowledge_documents`
+#### `hai_ai_knowledge_documents`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -466,7 +589,7 @@ collection and cursor locate the next page. With leased:true, updatedAt is the w
 
 <a id="the-published-version-of-one-knowledge-document"></a>
 
-#### Example · The published version of one knowledge document
+##### Example · The published version of one knowledge document
 
 Track publication of text, chunks and vectors so retrieval sees one complete version.
 
@@ -482,7 +605,7 @@ This identifies doc-42 in generation-42. current/pending are omitted; row existe
 
 <a id="table-hai-ai-knowledge-collections"></a>
 
-### `hai_ai_knowledge_collections`
+#### `hai_ai_knowledge_collections`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -494,7 +617,7 @@ This identifies doc-42 in generation-42. current/pending are omitted; row existe
 
 <a id="the-collection-containing-knowledge-documents"></a>
 
-#### Example · The collection containing knowledge documents
+##### Example · The collection containing knowledge documents
 
 Keep dimensions and generation so rebuilding or deleting separates stale writes and results.
 
@@ -509,9 +632,15 @@ Keep dimensions and generation so rebuilding or deleting separates stale writes 
 
 hai_ai_knowledge is live at generation-42 with dimension 3. A new generation invalidates older results even under the same name.
 
+<a id="a2a-storage"></a>
+
+### A2A tasks and messages
+
+Once A2A accepts a message from a trusted caller, its task journal records the execution generation, reply progress and terminal state. Context and message rows retain ownership and receipt data. Execution deadlines and journal limits bound the task. The host owns retention of stored task data.
+
 <a id="table-hai-ai-a2a-journal"></a>
 
-### `hai_ai_a2a_journal`
+#### `hai_ai_a2a_journal`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -529,7 +658,7 @@ The executor reads the current key ID, scopes, and effective permissions through
 
 <a id="progress-of-an-agent-task"></a>
 
-#### Example · Progress of an agent task
+##### Example · Progress of an agent task
 
 Keep task state, delivered events and receipts for recovery without blindly repeating external actions.
 
@@ -548,7 +677,7 @@ execution-42 is unfinished; leasedUntil limits ownership and deadline limits tot
 
 <a id="table-hai-ai-a2a-contexts"></a>
 
-### `hai_ai_a2a_contexts`
+#### `hai_ai_a2a_contexts`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -560,7 +689,7 @@ execution-42 is unfinished; leasedUntil limits ownership and deadline limits tot
 
 <a id="ownership-of-an-agent-conversation"></a>
 
-#### Example · Ownership of an agent conversation
+##### Example · Ownership of an agent conversation
 
 Bind a context to a trusted subject so knowing its ID cannot expose another user’s task.
 
@@ -574,7 +703,7 @@ owner:user-42 records ownership, not chat content or permission for other users.
 
 <a id="table-hai-ai-a2a-messages"></a>
 
-### `hai_ai_a2a_messages`
+#### `hai_ai_a2a_messages`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -588,7 +717,7 @@ owner:user-42 records ownership, not chat content or permission for other users.
 
 <a id="messages-exchanged-in-an-agent-task"></a>
 
-#### Example · Messages exchanged in an agent task
+##### Example · Messages exchanged in an agent task
 
 Store user or agent messages linked to their task for processing and inspection.
 
@@ -609,9 +738,15 @@ Store user or agent messages linked to their task for processing and inspection.
 
 message-42 is a user message for task-42 asking about shipping policy. createdAt is its write time.
 
+<a id="acp-storage"></a>
+
+### ACP sessions and execution permissions
+
+Managed sessions link workspaces, agents, native sessions and runtime resources. Turn, control and interaction recovery uses saved receipts, approvals and grants. ACP maintenance removes expired approvals and grants. Clients resume execution events using the Runner task ID and event sequence.
+
 <a id="table-hai-ai-acp-workspaces"></a>
 
-### `hai_ai_acp_workspaces`
+#### `hai_ai_acp_workspaces`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -623,7 +758,7 @@ message-42 is a user message for task-42 asking about shipping policy. createdAt
 
 <a id="workspaces-an-agent-may-use"></a>
 
-#### Example · Workspaces an agent may use
+##### Example · Workspaces an agent may use
 
 Register host-approved workspaces and repositories instead of accepting arbitrary model-supplied host paths.
 
@@ -637,7 +772,7 @@ workspace-42 is a workspace ID; project settings are omitted. It is not a sessio
 
 <a id="table-hai-ai-acp-agents"></a>
 
-### `hai_ai_acp_agents`
+#### `hai_ai_acp_agents`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -649,7 +784,7 @@ workspace-42 is a workspace ID; project settings are omitted. It is not a sessio
 
 <a id="agent-definitions-that-may-be-started"></a>
 
-#### Example · Agent definitions that may be started
+##### Example · Agent definitions that may be started
 
 Store agent type and launch/connection settings for authorized server-side tasks.
 
@@ -663,7 +798,7 @@ agent-42 is a definition ID; commands are omitted. Registering it does not start
 
 <a id="table-hai-ai-acp-sessions"></a>
 
-### `hai_ai_acp_sessions`
+#### `hai_ai_acp_sessions`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -675,7 +810,7 @@ agent-42 is a definition ID; commands are omitted. Registering it does not start
 
 <a id="project-and-resources-bound-to-one-agent-session"></a>
 
-#### Example · Project and resources bound to one agent session
+##### Example · Project and resources bound to one agent session
 
 Bind an agent session to its workspace and resources for reconnecting to the same environment.
 
@@ -692,7 +827,7 @@ acp-session-42 uses agent-42 in workspace-42 at /workspace/orders. The path is i
 
 <a id="table-hai-ai-acp-locks"></a>
 
-### `hai_ai_acp_locks`
+#### `hai_ai_acp_locks`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -704,7 +839,7 @@ acp-session-42 uses agent-42 in workspace-42 at /workspace/orders. The path is i
 
 <a id="avoid-concurrent-session-resource-changes"></a>
 
-#### Example · Avoid concurrent session-resource changes
+##### Example · Avoid concurrent session-resource changes
 
 Record temporary ownership while starting, recovering or releasing a session resource.
 
@@ -718,7 +853,7 @@ owner:null means no registered operation owner, not user authorization or proof 
 
 <a id="table-hai-ai-acp-managed-sessions"></a>
 
-### `hai_ai_acp_managed_sessions`
+#### `hai_ai_acp_managed_sessions`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -732,7 +867,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="connect-an-app-session-to-its-worker"></a>
 
-#### Example · Connect an app session to its worker
+##### Example · Connect an app session to its worker
 
 Store caller/worker scopes and references so later app requests find the right execution session.
 
@@ -747,7 +882,7 @@ worker-42 is the execution-side ID in shared mode. Full records also check both 
 
 <a id="table-hai-ai-acp-managed-requests"></a>
 
-### `hai_ai_acp_managed_requests`
+#### `hai_ai_acp_managed_requests`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -761,7 +896,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="recognize-the-same-submission"></a>
 
-#### Example · Recognize the same submission
+##### Example · Recognize the same submission
 
 Store a normalized-request digest to detect retries that reuse an ID with different input.
 
@@ -775,7 +910,7 @@ fingerprint is a digest placeholder, not prompt or response text. A mismatch mus
 
 <a id="table-hai-ai-acp-managed-approvals"></a>
 
-### `hai_ai_acp_managed_approvals`
+#### `hai_ai_acp_managed_approvals`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -789,7 +924,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="an-operation-awaiting-human-approval"></a>
 
-#### Example · An operation awaiting human approval
+##### Example · An operation awaiting human approval
 
 Persist pending approval and its deadline so another node can inspect or decide it.
 
@@ -804,7 +939,7 @@ The session has no decision yet. Passing deadline does not approve anything; wai
 
 <a id="table-hai-ai-acp-managed-grants"></a>
 
-### `hai_ai_acp_managed_grants`
+#### `hai_ai_acp_managed_grants`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -818,7 +953,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="a-reusable-granted-permission"></a>
 
-#### Example · A reusable granted permission
+##### Example · A reusable granted permission
 
 Persist a scoped permission after an ongoing approval, checking subject, session and expiry on use.
 
@@ -835,7 +970,7 @@ grant-42 covers the described project-file read until expires. It is not permane
 
 <a id="table-hai-ai-acp-managed-receipts"></a>
 
-### `hai_ai_acp_managed_receipts`
+#### `hai_ai_acp_managed_receipts`
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -849,7 +984,7 @@ Background workers page by the `(updated_at, id)` index.
 
 <a id="check-original-scopes-during-recovery"></a>
 
-#### Example · Check original scopes during recovery
+##### Example · Check original scopes during recovery
 
 Keep caller and worker scope evidence so recovery still checks the original caller.
 
@@ -868,80 +1003,86 @@ Keep caller and worker scope evidence so recovery still checks the original call
 
 Both scopes are user-42 in team-1. Knowing the execution ID does not let another subject read its result.
 
-<a id="table-hai-ai-memory-write-gate"></a>
-
-### `hai_ai_memory_write_gate`
-
-| Column | Type | Nullable | Default | Meaning | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
-| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
-
-<a id="coordinate-memory-writes"></a>
-
-#### Example · Coordinate memory writes
-
-Nodes lock this row within the transaction before committing memory writes.
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
-
-<a id="table-hai-ai-memory-vector-namespace-write-gate"></a>
-
-### `hai_ai_memory_vector_namespace_write_gate`
-
-| Column | Type | Nullable | Default | Meaning | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
-| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
-
-<a id="coordinate-index-ownership-updates"></a>
-
-#### Example · Coordinate index ownership updates
-
-During first startup, instances lock this row so they reuse the same collection binding.
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
-
-<a id="table-hai-ai-memory-vector-scan-write-gate"></a>
-
-### `hai_ai_memory_vector_scan_write_gate`
-
-| Column | Type | Nullable | Default | Meaning | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
-| `marker` | `INTEGER` | No | — | Initially `0`. Writes toggle `0` and `1` to lock the row. | `0` |
-
-<a id="coordinate-inspection-progress"></a>
-
-#### Example · Coordinate inspection progress
-
-Nodes lock this row when committing updates to the scan cursor.
-
-```json
-{
-  "id": 1,
-  "marker": 0
-}
-```
-
-There is one id:1 row. marker:0 is an initial marker, not memory text or a processed-item count.
+<a id="vector-collections"></a>
 
 ## Vector collections
 
-Knowledge vectors use the `hai_ai_knowledge` [VecDB](vecdb.en.md) collection by default. Search reads only published document versions. Built-in memory defaults to `hai_ai_memory` or the collection assigned to a bound namespace. Mem0 manages its own vectors. [Runner](runner.en.md) owns ACP execution and event tables.
+| Writer | Default collection | Reads and cleanup |
+| --- | --- | --- |
+| `ai.knowledge.ingest`, `ingestBatch` | `hai_ai_knowledge` | Search uses the current published revision. Revocation hides a document or collection while its vectors are being cleaned up. |
+| Native `ai.memory` | `hai_m_<namespace>_<owner>`, with namespace `default` | The relational database holds the 32-character lowercase hex owner ID. The first vector write creates the collection. Sync and scans remove vectors that are no longer referenced. |
+| Mem0 | `hai_ai_memory` | Mem0 owns writes, recall and cleanup. Persistent deployments use the configured Qdrant backend. |
 
-AI creates no Redis keys. It rebuilds process-local model connections, tool connections and execution objects after restart. [IAM](iam.en.md) owns tickets for browser connections to live audio.
+This excerpt shows a knowledge chunk written to [VecDB](vecdb.en.md). The example collection has three dimensions. In deployment the embedding model determines the vector length.
+
+```json
+{
+  "id": "rev42:chunk-0",
+  "vector": [0.24, -0.18, 0.42],
+  "content": "Express delivery takes two business days.",
+  "metadata": {
+    "documentId": "shipping-policy",
+    "title": "Shipping policy",
+    "url": "https://orders.example.com/help/shipping",
+    "position": "chunk:0",
+    "chunkIndex": 0,
+    "revision": "rev42"
+  }
+}
+```
+
+Each ingestion generates its own `revision`. The app supplies `documentId`. Reingestion gives the chunks new vector IDs, and search checks the publication manifest. [Configure the vector backend](../configuration/ai.en.md#shared-qdrant)
+
+<a id="cache-and-runtime"></a>
+
+## Cache, files and runtime data
+
+| Data | Ownership and retention |
+| --- | --- |
+| Redis key families | AI owns zero key families. [IAM](iam.en.md) owns and redeems short-lived tickets for browser live audio. |
+| Temporary model clients | AI caches clients in server memory for `llm.tempModelCacheTtl`, which defaults to 600000 milliseconds. It recreates expired clients on demand and releases them at shutdown. |
+| Model and tool connections, audio chunks, active executions | The server process or browser holds them for the request, session or connection. AI reopens connections from configuration after a restart. |
+| File inputs and generated media | The app supplies a filename and content. Parsing returns text and media operations return results or chunks. The app or provider retains originals and outputs. Apps can upload results to [Storage](storage.en.md). |
+| Model server weights | The model build tools prepare snapshots for separately deployed model servers. `HAI_MODEL_OUTPUT_DIR` sets the cache root. The completion record contains the source, revision, filenames and byte counts. Loading verifies the snapshot. [Prepare and run model containers](../../../packages/ai/models/README.md) |
+| ACP workspaces and execution events | Agent and host policy govern workspace files. Runner stores managed executions and events, which the app reads by task ID and sequence. [Runner tables and retention](runner.en.md) |
+
+<a id="api-payloads"></a>
+
+## API responses
+
+This is the `data` from a successful `ai.retrieval.retrieve` call using source ID `shipping-docs` and collection `hai_ai_knowledge`. The `duration` is in milliseconds.
+
+```json
+{
+  "query": "How long does express delivery take?",
+  "duration": 12,
+  "items": [
+    {
+      "id": "rev42:chunk-0",
+      "content": "Express delivery takes two business days.",
+      "sourceId": "shipping-docs",
+      "score": 0.91,
+      "citation": {
+        "documentId": "shipping-policy",
+        "title": "Shipping policy",
+        "url": "https://orders.example.com/help/shipping",
+        "position": "chunk:0",
+        "chunkId": "rev42:chunk-0",
+        "collection": "hai_ai_knowledge"
+      }
+    }
+  ]
+}
+```
+
+The UI can link `citation.title` to `url` and use `documentId` with `chunkId` to locate the document and its chunk. RAG’s `data.citations` contains the citations for the answer. In streaming mode, retrieval context is followed by text deltas and a completion event. [Search, citations and streaming answers](../function/ai.en.md#rag)
+
+The following `data` comes from a local `ai.file.parse` call for `shipping.txt`. If the local parser returns an excerpt because it reached a page or character limit, `metadata.truncated` lets the UI direct readers to the original.
+
+```json
+{
+  "text": "Express delivery takes two business days.",
+  "method": "text",
+  "metadata": { "filename": "shipping.txt", "charCount": 41 }
+}
+```

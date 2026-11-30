@@ -4,7 +4,7 @@
 
 [フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/datapipe](../datapipe/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md) · [@h-ai/vecdb](../vecdb/README.ja.md)
 
-共通の `ai` サービスで LLM 対話、画像生成、ツール、MCP、Embedding、記憶、検索/RAG、知識ベース、コンテキスト管理、ファイル解析、Rerank、音声（ASR/TTS）、A2A を提供します。Node.js では `ai.init()` で初期化し、ブラウザーからは API/client を経由します。
+共通の `ai` サービスで LLM 対話、画像生成、ツール、MCP、Embedding、記憶、検索/RAG、知識ベース、コンテキスト管理、ファイル解析、Rerank、音声（ASR/TTS）、A2A、ACP を提供します。Node.js では `ai.init()` で初期化し、ブラウザーからはアプリの API とクライアントを経由します。
 
 定義と実行は [Tools](../tools/README.ja.md) に集約します。`ai.tools.adapt` はモデルのプロトコルを変換し、`createBuiltinTools` は画像・音声・文書の書き換えと任意のURL動画制作フローを提供します。`createMcpTools/createBroker` は既存MCPを利用します。ファクトリーは直ちにモデルを呼び出さず、有効化・リソース権限・Runnerはホストが設定します。[AIツールガイド](../cli/templates/skills/hai-ai/tools.md)（中国語）を参照してください。
 
@@ -28,6 +28,9 @@
 非公開ファイルは [Node のローカル解析](../../docs/usage/function/ai.ja.md#bounded-local-files)を使えます。構造化出力は指定した項目をプレビューでき、[ブラウザー録音](../../docs/usage/function/ai.ja.md#browser-recording)でマイク制御と上限付き WAV 変換を利用できます。
 
 - チャット配信、記憶の編集、画像生成、音声を共有 HTTP 契約で公開します。 [拡張 HTTP 契約](../../docs/usage/function/ai.ja.md#http-contract-extensions)
+- `await ai.audio.getCapabilities(...)` で現在の一覧に登録された音声モデルの機能を確認します。 [Node の音声 API](../../docs/usage/function/ai.ja.md#audio)
+- 実行器を登録し、Serv または Kit で A2A を公開します。注文アシスタントでは `ai.a2a.getCallerIdentity(context)` から連携先の識別情報と権限を取得してから、その呼び出し元に対応する注文を検索します。 [注文アシスタントの公開と呼び出し](../../docs/usage/function/ai.ja.md#a2a-http-example)
+- ACP でエージェントに接続し、ワークスペースやセッションを管理します。 [ACP の導入](../../docs/usage/function/ai.ja.md#acp)
 
 ## データ構造
 

@@ -2,7 +2,11 @@
 
 <!-- translation: partial -->
 
-[Chinese source](ai.md) · [Configuration](../configuration/ai.en.md) · [Data structures](../data/ai.en.md)
+[简体中文](ai.md) · [日本語](ai.ja.md)
+
+On the server, answer a support question with `ai.llm`, resume a conversation with `ai.context`, or cite a published shipping policy with `ai.knowledge` and `ai.rag`. The browser calls the app’s HTTP API. Use `@h-ai/ai/client` for live recording and playback.
+
+[Module README](../../../packages/ai/README.en.md) · [Configuration](../configuration/ai.en.md) · [Data structures](../data/ai.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -10,82 +14,99 @@
 
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
-| Model service | Generate chat responses, embeddings, images, or audio | When calling the corresponding model | Prepare the model, any endpoint, and required credentials before `ai.init()` |
-| `@h-ai/reldb`, `@h-ai/vecdb` | Provide default persistent storage | When using the default persistent store. Production requires shared storage | Initialize both modules before `ai.init()`. In production, use PostgreSQL or MySQL with a networked VecDB, or inject a shared `storeProvider` |
-| `@h-ai/runner` | Run recoverable MCP and ACP jobs | When enabling background jobs backed by Runner | Initialize Runner and pass it to `ai.init(config, { runner })` |
-| `@h-ai/core`, `@h-ai/api-contract`, `@h-ai/datapipe`, `@h-ai/tools` | Provide framework utilities, audio protocols, document processing, and tool registration | Installed with AI. Create a tool registry to integrate custom tools as needed | Initialize Core first if the app uses its configuration service. Create a tool registry when needed |
-| Application HTTP or WebSocket endpoint | Provide chat or speech access for browsers | When calling AI from a browser | Configure AI and authentication on the server first. Call the app’s HTTP API for chat. Connect the audio client to WebSocket and provide `getTicket` |
-| `pdfjs-dist`, `mammoth` | Parse PDF and DOCX natively | When using the native parser for the corresponding format | Install the package for that format before use |
+| Node.js | Host the AI singleton | Server chat, storage, tools, media and protocol operations | Use Node `^22.23.4`, `^24.22.1` or `^26.12.1` |
+| Model service | Inference for chat, embeddings, images or audio | When making the corresponding call | Register provider names, protocols, endpoints and credentials before initializing AI |
+| `@h-ai/core` | Load `config/_ai.yml` and environment overrides | Apps using Core configuration. Installed with AI. Declare it separately if importing it | Start Core and pass the loaded configuration to `ai.init` |
+| `@h-ai/reldb`, `@h-ai/vecdb` | Save history, sessions, catalogs, memory and knowledge | With the default persistent store. Production needs shared state | Start both before AI and close them after AI. Use PostgreSQL or MySQL and networked VecDB in production, or inject a shared store |
+| `@h-ai/runner` | Persist and run managed ACP and MCP container jobs | For managed operations backed by Runner | Initialize Runner, inject it into `ai.init(config, { runner })` and close it after AI |
+| `@h-ai/tools`, `zod` | Define executable tools or validate structured output | When importing these packages in an app | Declare each app dependency and prepare an authorized registry or schema |
+| `@h-ai/serv` or `@h-ai/kit`, `@h-ai/iam` | Expose app HTTP, A2A and live audio endpoints | For browsers or partner services | The host verifies identity and permissions. Serv issues tickets and hosts the live audio WebSocket |
+| `pdfjs-dist`, `mammoth` | Parse PDF and DOCX locally | When parsing the corresponding format in Node | Install the optional parser for the required format |
 
-For browser-facing chat, memory, and media HTTP calls, see the [API Client AI operations](api-client.en.md#ai-requests).
+<a id="quick-start"></a>
 
-## Quick start
+## Quick Start
 
-### Example
+Install `@h-ai/ai` in your server package. Supply a test Chat Completions key through the server environment as `HAI_AI_LLM_APIKEY`. Save this as `ai-demo.mts` and run `node ai-demo.mts`. The example uses a development in-process store. For a different gateway, set its `baseUrl` and actual model name under `llm`. [Model configuration and routing](../configuration/ai.en.md#llm)
 
-This example starts with chat. Add embeddings, tools, retrieval, and durable sessions as needed. Assign the authenticated scope on the server and apply tool authorization there.
+```sh
+pnpm add @h-ai/ai
+```
 
 ```ts
 import { ai } from '@h-ai/ai'
 
-// Initialize gpt-4o-mini with the key from the environment. Success enables LLM access; setup failure stops the request.
-const init = await ai.init({
+// Initialize once and wait for configuration and storage. Stop before sending a model request if initialization fails.
+const initialized = await ai.init({
   llm: {
     model: 'gpt-4o-mini',
     apiKey: process.env.HAI_AI_LLM_APIKEY,
   },
 })
-if (!init.success)
-  throw new Error(init.error.message)
+if (!initialized.success)
+  throw new Error(initialized.error.message)
 
 try {
-  // Send the user message below to the configured model. Success exposes the response in choices; provider failure enters the error branch.
+  // Send a test question without real order data and read the first choice.
   const result = await ai.llm.chat({
-    messages: [
-      { role: 'user', content: '你好！' }
-    ],
+    messages: [{ role: 'user', content: 'How do I find the tracking number for my order?' }],
   })
   if (!result.success)
     throw new Error(result.error.message)
-  const reply = result.data.choices[0]?.message.content ?? ''
+  const reply = result.data.choices[0]?.message.content
+  if (!reply)
+    throw new Error('No text returned by the model')
+  process.stdout.write(`${reply}\n`)
 }
 finally {
-  // Release AI-owned resources without arguments. There is no business data; the host closes any dependencies it supplied.
+  // Release model, tool and store resources before the host closes its dependencies.
   await ai.close()
 }
 ```
 
+The terminal prints a shipping support reply, with wording generated by the model. A configuration or provider failure ends the run and releases the instance. For durable conversations, initialize shared storage and access context with verified subject and session IDs. [Connect storage](#lifecycle) · [Manage sessions](#contexts)
 
 <a id="api-reference"></a>
 
-## Features
+<a id="features"></a>
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
+## API reference
 
-Import the module as in the quick start. Except for lifecycle examples, run scenarios after initialization and before closure. Each call checks HaiResult.success, returns the original failed result, and reads data only on success. Scenarios without a function declaration are fragments inside an async application function. Use isolated test data and explicit cleanup.
+Run server examples after `await ai.init` succeeds. Shorthand return types show the successful `data` unless the method returns an object or stream directly. Check `success` before reading data. Catch failures during stream iteration and handle interrupted streams as described in each section. The trusted host supplies subject and scope values.
 
+| Task | Start here |
+| --- | --- |
+| Chat, show deltas and connect business tools | [Chat](#chat) · [Streams and SSE](#streams) · [Model tools](#model-tools) |
+| Resume conversations, recall preferences and apply a role | [Sessions](#contexts) · [Memory](#memory) · [Personas](#personas) |
+| Parse content, publish knowledge and answer from sources | [Files](#files) · [Knowledge](#knowledge) · [Retrieval](#retrieval) · [Answers with citations](#rag) |
+| Transcribe recordings, synthesize speech or generate images | [Audio](#audio) · [Browser recording](#browser-recording) · [Images](#images) |
+| Connect a tool service, remote agent or coding session | [MCP](#mcp) · [A2A](#a2a) · [ACP](#acp) |
+
+The extended examples for [custom stores](ai.md#lifecycle), [manual voice-turn commits](ai.md#contexts), [provider stream options](ai.md#audio), [managed ACP recovery](ai.md#acp) and [A2A wire messages](ai.md#a2a) are currently available in Chinese.
 
 <a id="lifecycle"></a>
 
 ### Prepare models and stores: `ai`
 
-Choose models and state storage before starting in dependency order. Temporary development stores differ from shared production stores.
+Prepare storage and host dependencies before initializing AI. Configuration and shared-store preflight pass before AI replaces the active instance. Close joins an initialization already in progress and coalesces concurrent closes. A new initialization during shutdown returns `INIT_IN_PROGRESS`. Local development without persistence uses an in-process store. Production deployments need a shared store.
+
+Pure helpers under `ai.tools` and `ai.stream` can run directly. Local Node file parsing can run before initialization. Import the browser audio client from `@h-ai/ai/client`, and route chat and other HTTP calls through the app. [Browser HTTP operations](api-client.en.md#ai-requests)
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.init(config?, options?)` | 准备服务 | `config?: AIConfigInput, options?: AIInitOptions`. See [AI settings](../configuration/ai.en.md) for configuration fields. Options can supply `storeProvider`, managed execution `runner`, ACP authorization `acpPolicy` and `acpAdapters`, and MCP job file access `mcpJobFiles`. | `HaiResult<void>; validate dependencies before use` | `ai.init({ llm: { apiKey: process.env.HAI_AI_LLM_APIKEY } })` |
-| `ai.close()` | 反序释放服务 | No arguments | `Promise<void>; wait for cleanup` | `ai.close()` |
-| `ai.config` | 诊断当前配置 | `none` | `redacted AIConfig or null` | `ai.config` |
-| `ai.isInitialized` | 检查生命周期状态 | `none` | `boolean` | `ai.isInitialized` |
-| `ai.resolveModelEntry(llmConfig, scenario, explicit?, options?)` | Resolve a model entry by identifier | `llmConfig: LLMConfig, scenario: ModelScenario, explicit?: string, options?: ResolveRequiredModelEntryOptions` | `HaiResult<ResolvedModelEntry>` | `ai.resolveModelEntry(llmConfig, 'summary')` |
-| `ai.resolveModelApi(llmConfig, explicitModel?, tempApi?)` | Resolve model API capabilities | `llmConfig: LLMConfig, explicitModel?: string, tempApi?: ApiType` | `ApiType` (`'chat'`, `'responses'`, `'anthropic'`) | `ai.resolveModelApi(llmConfig, 'claude')` |
+| `ai.init(config?, options?)` | Initialize the service | `config?: AIConfigInput, options?: AIInitOptions`. See [AI settings](../configuration/ai.en.md) for configuration fields. Options can supply `storeProvider`, managed execution `runner`, ACP authorization `acpPolicy` and `acpAdapters`, and MCP job file access `mcpJobFiles`. | `HaiResult<void>` | `ai.init({ llm: { apiKey: process.env.HAI_AI_LLM_APIKEY } })` |
+| `ai.close()` | Release service resources | No arguments | `Promise<void>` resolves after cleanup | `await ai.close()` |
+| `ai.config` | Inspect the current configuration | No arguments | Redacted `AIConfig` or `null` | `ai.config` |
+| `ai.isInitialized` | Check whether initialization succeeded | No arguments | `boolean` | `ai.isInitialized` |
+| `ai.resolveModelEntry(llmConfig, scenario, explicit?, options?)` | Resolve a model entry by identifier | `llmConfig: LLMConfig, scenario: ModelScenario, explicit?: string, options?: ResolveRequiredModelEntryOptions` | `HaiResult<ResolvedModelConfig>` | `ai.resolveModelEntry(llmConfig, 'summary')` |
+| `ai.resolveModelApi(llmConfig, explicitModel?, tempApi?)` | Resolve the chat model's protocol | `llmConfig: LLMConfig, explicitModel?: string, tempApi?: ApiType`. With no explicit model, use the chat scenario, then the default scenario. | `ApiType` (`'chat'`, `'responses'`, `'anthropic'`) | `ai.resolveModelApi(llmConfig, 'claude')` |
 | `ai.resolveImageModel(imageConfig, explicit?)` | Resolve an image model | `imageConfig: ImageConfig, explicit?: string` | `HaiResult<ResolvedImageModel>` | `ai.resolveImageModel(imageConfig)` |
 | `ai.resolveAudioModel(audioConfig, operation, explicit?, llmApiKey?)` | Resolve an audio model | `audioConfig: AudioConfig, operation: 'transcribe' \| 'synthesize', explicit?: string, llmApiKey?: string` | `HaiResult<ResolvedAudioModel>` | `ai.resolveAudioModel(audioConfig, 'transcribe')` |
 | `ai.ensureAudioCredential(model)` | Check audio model credentials | `model: ResolvedAudioModel` | `HaiError or null` | `ai.ensureAudioCredential(model)` |
 
-#### Initialization dependencies and model selection arguments
+##### Initialization dependencies and model selection arguments
 
 | Method or object | Fields | Requirements, defaults, and conditions |
 | --- | --- | --- |
@@ -97,11 +118,46 @@ Choose models and state storage before starting in dependency order. Temporary d
 
 With `scenarios: { summary: 'brief' }`, `ai.resolveModelEntry(config, 'summary')` selects the brief entry. With valid credentials it returns that model’s protocol and runtime settings.
 
-#### Scenario: Prepare models and stores
+<a id="detailed-workflow"></a>
 
-The quick start covers init/close. config is a sanitized snapshot and isInitialized a boolean. Resolvers take validated settings and return resolved models or failures; ensureAudioCredential returns an error or null without calling a model.
+<a id="resource-registry"></a>
 
-[Detailed parameters and workflows](ai.md#lifecycle)
+#### Scenario: Update a retrieval source by version
+
+Use an authenticated admin request after initializing a test store. This example changes the `demo-source` catalog entry without calling a model.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function updateDemoSource() {
+  // Register a demo source in an initialized test store. An existing or file-owned ID fails.
+  const registered = await ai.retrieval.sources.register({
+    id: 'demo-source',
+    collection: 'hai_ai_knowledge',
+    topK: 3,
+  })
+  if (!registered.success)
+    return registered
+
+  // Get the database entry and its version.
+  const current = await ai.retrieval.sources.get(registered.data.value.id)
+  if (!current.success)
+    return current
+
+  // Replace the entire definition. A stale version preserves the value committed by another node.
+  const updated = await ai.retrieval.sources.update({
+    ...current.data.value,
+    topK: 5,
+  }, current.data.version)
+  if (!updated.success)
+    return updated
+
+  // Remove the catalog entry using the new version. Success has no payload.
+  return ai.retrieval.sources.remove(updated.data.value.id, updated.data.version)
+}
+```
+
+The updated source uses a limit of 5 before the sample removes it. An ID owned by config is read-only. On a concurrent update, reload the entry before deciding whether to replace it. Catalog reads return `value` and `source`. A database entry read by ID also returns `version`. [Catalog precedence](../configuration/ai.en.md#resource-catalogs)
 
 <a id="chat"></a>
 
@@ -111,25 +167,29 @@ Chat returns a complete response while streams yield chunks. Model management an
 
 When a model uses `protocol: "responses"`, `chat` and `chatStream` send text and images in the order supplied in the user message. Images accept URLs or Base64 data URLs, and an omitted `detail` defaults to `auto`. Set `response_format` on either call for structured output. Responses maps `json_object` or `json_schema` with a supplied schema to the provider request’s `text.format`.
 
+A matching configured ID takes precedence when you set `model`. Omit `model` to use the chat scenario's model and protocol. A request with `tempModel` uses that model and its protocol, falling back to the global protocol when omitted.
+
+Anthropic and Responses streams report tool calls, finish reasons, and usage supplied by the provider. Iteration throws if the stream ends before the provider's terminal event. When history saving is enabled, a fully consumed stream records choice 0 and the usage received. History and session queries require a non-blank subject ID.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.llm.chat(request)` | 单次回答 | `request: ChatCompletionRequest` | `ChatCompletionResponse: choices, model, usage?` | `ai.llm.chat({ messages: [{ role: "user", content: "你好" }] })` |
-| `ai.llm.chatStream(request)` | 逐块回答 | `request: ChatCompletionRequest` | `AsyncIterable<ChatCompletionChunk>; iteration may throw` | `ai.llm.chatStream({ messages })` |
-| `ai.llm.ask(question, options?)` | 纯文本问答 | `question: string, options?: AskOptions` | `string answer` | `ai.llm.ask("解释共享状态")` |
-| `ai.llm.askStream(question, options?)` | 纯文本流 | `question: string, options?: AskOptions` | `AsyncIterable<string>` | `ai.llm.askStream("解释共享状态")` |
-| `ai.llm.generateObject(request)` | 受 Schema 约束的答案 | `request: GenerateObjectRequest<T>` | `schema-inferred T` | `ai.llm.generateObject({ schema: AnswerSchema, messages })` |
-| `ai.llm.listModels()` | 查询模型 | No arguments | `string[] model IDs` | `ai.llm.listModels()` |
+| `ai.llm.chat(request)` | Generate a complete answer | `request: ChatCompletionRequest` | `ChatCompletionResponse: choices, model, usage?` | `ai.llm.chat({ messages: [{ role: "user", content: "Hello" }] })` |
+| `ai.llm.chatStream(request)` | Stream response chunks | `request: ChatCompletionRequest` | `AsyncIterable<ChatCompletionChunk>; iteration may throw` | `ai.llm.chatStream({ messages })` |
+| `ai.llm.ask(question, options?)` | Answer with plain text | `question: string, options?: AskOptions` | `string answer` | `ai.llm.ask("Explain shared state")` |
+| `ai.llm.askStream(question, options?)` | Stream plain text | `question: string, options?: AskOptions` | `AsyncIterable<string>` | `ai.llm.askStream("Explain shared state")` |
+| `ai.llm.generateObject(request)` | Generate a schema-validated answer | `request: GenerateObjectRequest<T>` | `schema-inferred T` | `ai.llm.generateObject({ schema: AnswerSchema, messages })` |
+| `ai.llm.listModels()` | List available models | No arguments | `string[] model IDs` | `ai.llm.listModels()` |
 | `ai.llm.getHistory(scope, options?)` | Read conversation history | `scope: InteractionScope, options?: ChatHistoryOptions`. Omit the session ID to read history for the subject across sessions. | `ChatRecord[]` | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
-| `ai.llm.listSessions(objectId)` | 列出主体会话 | `objectId: string` | `SessionInfo[]` | `ai.llm.listSessions("u1")` |
-| `ai.llm.models.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.llm.models.list()` |
-| `ai.llm.models.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.llm.models.get("coding")` |
-| `ai.llm.models.register(input)` | 登记数据库定义 | `input: z.input<typeof ModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.llm.models.register(modelDefinition)` |
-| `ai.llm.models.update(input, expectedVersion?)` | 按版本替换定义 | `input: z.input<typeof ModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.llm.models.update(modelDefinition, current.version)` |
+| `ai.llm.listSessions(objectId)` | List sessions for a subject | `objectId: string` | `SessionInfo[]` | `ai.llm.listSessions("u1")` |
+| `ai.llm.models.list()` | List configured and stored models | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.llm.models.list()` |
+| `ai.llm.models.get(id)` | Read the source and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.llm.models.get("coding")` |
+| `ai.llm.models.register(input)` | Register a stored model | `input: z.input<typeof ModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.llm.models.register(modelDefinition)` |
+| `ai.llm.models.update(input, expectedVersion?)` | Replace a model by version | `input: z.input<typeof ModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.llm.models.update(modelDefinition, current.version)` |
 | `ai.llm.models.remove(id, expectedVersion?)` | Remove a database model definition | `id: string, expectedVersion?: string`. Pass the last read version to detect concurrent updates. | `HaiResult<void>` | `ai.llm.models.remove("coding", current.version)` |
 
-#### Chat, structured output, and history arguments
+##### Chat, structured output, and history arguments
 
 | API | Fields | Behavior and defaults |
 | --- | --- | --- |
@@ -140,8 +200,8 @@ When a model uses `protocol: "responses"`, `chat` and `chatStream` send text and
 | The calls above and `generateObject` | `model`, `tempModel`, `signal` | `tempModel` selects a temporary endpoint for this call and takes precedence over `model`. Pass a request `AbortSignal` to support cancellation |
 | `tempModel` | `model`, `protocol`, `apiKey`, `baseUrl` | Required provider model name. Protocol supports `chat`, `responses`, or `anthropic`. It inherits the global setting and falls back to `chat`. Supply credentials and the address on the server. Omitted values inherit applicable global or protocol defaults |
 | `tempModel` | `maxTokens`, `temperature`, `timeout` | Override the output token limit, sampling temperature, and timeout in milliseconds. For example, `timeout: 15000` sets fifteen seconds. Explicit request budget and temperature take precedence |
-| `generateObject` | `schema`, `messages`, `systemPrompt`, `temperature` | Required Zod schema for local validation and messages. Optionally prepend a system prompt or override sampling temperature |
-| `generateObject` | `responseFormat`, `schemaName`, `maxRepairs` | `responseFormat` defaults to `json_schema` and also accepts `json_object`. `schemaName` applies to `json_schema` and defaults to `result`. A local parse or validation failure gets one repair by default. Set `maxRepairs: 0` to try only once |
+| `generateObject` | `schema`, `messages`, `systemPrompt`, `temperature` | Supply messages and a Zod schema that can be represented as JSON Schema. Local validation awaits asynchronous checks. Optionally prepend a system prompt or override sampling temperature |
+| `generateObject` | `responseFormat`, `schemaName`, `maxRepairs` | `responseFormat` defaults to `json_schema` and also accepts `json_object`. `schemaName` applies to `json_schema` and defaults to `result`. Invalid JSON or a failed check gets one repair by default. Set `maxRepairs: 0` to try only once. A validator that throws or rejects ends the request with `INTERNAL_ERROR` |
 | `generateObject` | `maxTokens`, `preview` | Cap completion tokens. An optional callback previews the requested top-level field while the final result still requires schema validation. |
 | `getHistory`, `listSessions` | `objectId`, `sessionId`, `limit`, `order` | Both require a trusted subject ID. `getHistory` optionally filters by session and takes a second object for count and time order. Default `desc` puts the newest first. `asc` puts the oldest first. `listSessions` takes the subject ID directly |
 | `models.register`, `models.update`, `models.remove` | Model definition, `expectedVersion` | Register and replace use the model configuration fields. Pass the database version from `models.get` to update or remove with a concurrent change check |
@@ -182,7 +242,6 @@ Questions are concrete, but model text varies. Structured generation validates a
 
 [Detailed parameters and workflows](ai.md#chat)
 
-
 #### Scenario: Maintain a stored definition
 
 Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
@@ -217,41 +276,6 @@ async function maintain_llm_models(definition: Parameters<typeof ai.llm.models.r
 }
 ```
 
-<a id="model-tools"></a>
-
-### Give models business tools: `ai.tools`
-
-Adapt Tools definitions to model protocols and combine built-in or remote tools under host authorization.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.tools.adapt(registry)` | 将中立工具适配给模型 | `registry: ToolRegistryOperations`. Pass the [Tools registry](tools.en.md). | `ToolRegistryOperations; no init required` | `ai.tools.adapt(registry)` |
-| `ai.tools.createBuiltinTools(options)` | 组合图片、语音、文档改写与可选网址视频 | `options: BuiltinToolOptions`. Provide context and file access. `executeJob` is optional. | `direct ToolSet; model calls run only during execution` | `ai.tools.createBuiltinTools(options)` |
-| `ai.tools.createMcpTools(options)` | 将已登记 MCP 纳入统一执行 | `options: McpToolOptions`. Provide context, MCP definitions, and an authorization callback. | `HaiResult<ToolSet>` | `ai.tools.createMcpTools(options)` |
-| `ai.tools.createBroker(options)` | 向原生 Agent 开放同一工具服务 | `options: BuiltinToolBrokerOptions`. Pass the tool service and its fixed URL. | `HaiResult<BuiltinToolBroker>` | `ai.tools.createBroker({ service, url })` |
-| `modelTools.getDefinitions()` | 传给模型的定义 | No arguments | `ToolDefinition[]` | `modelTools.getDefinitions()` |
-| `modelTools.execute(toolCall, options?)` | 执行模型工具调用 | `toolCall: ToolCall, options?: ToolExecutionOptions` | `Promise<HaiResult<ToolMessage>>` | `modelTools.execute(toolCall, { objectId: "u1" })` |
-| `modelTools.executeAll(toolCalls, options?)` | 批量执行模型工具调用 | `toolCalls: ToolCall[], options?: ToolExecutionOptions & { parallel?: boolean }` | `Promise<HaiResult<ToolMessage[]>>` | `modelTools.executeAll(toolCalls)` |
-
-#### Tool composition and execution fields
-
-| Object or method | Fields | Defaults, conditions, and effect |
-| --- | --- | --- |
-| `BuiltinToolOptions` | `context`, `files`, `executeJob` | Require trusted context and authorized artifact callbacks, as in [Tools file access](tools.en.md#artifact-jobs). Omitting optional `executeJob(request, context)` leaves URL video jobs out of the catalog |
-| `McpToolOptions` | `context`, `definitions`, `authorize` | All required. Each definition supplies the tool name, description, JSON Schema, service ID, and remote tool name. The callback authorizes the actual call |
-| `BuiltinToolBrokerOptions` | `service`, `url` | Both required. Pass the local tool service and the fixed endpoint operated by the host |
-| `modelTools.execute/executeAll` | `toolCall/toolCalls`, `options` | Require one or more model tool calls. See [Tools execution options](tools.en.md#call-options). The default batch is sequential. Use `parallel: true` for independent calls |
-
-For local composition with just `{ context, files }`, the factory returns tools such as image, audio, and document groups. Add `executeJob` to include URL video jobs.
-
-#### Scenario: Give models business tools
-
-Create modelTools, pass getDefinitions to the model and execute its calls with trusted context. Results are business outputs; model arguments cannot claim identity. Media and documents use authorized artifact references.
-
-[Detailed parameters and workflows](ai.md#model-tools)
-
 <a id="streams"></a>
 
 ### Process streams and SSE: `ai.stream`
@@ -262,12 +286,12 @@ Process chunks, collect responses and encode/decode SSE without initializing AI.
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.stream.createProcessor()` | 积累增量文本 | No arguments | `direct StreamProcessor` | `ai.stream.createProcessor()` |
-| `ai.stream.collect(stream)` | 完整消费聊天流 | `stream: AsyncIterable<ChatCompletionChunk>` | `Promise<StreamResult>; stream failure rejects` | `ai.stream.collect(ai.llm.chatStream({ messages }))` |
-| `ai.stream.createSSEDecoder()` | 跨片段解码 SSE | No arguments | `direct SSEDecoder with decode/reset` | `ai.stream.createSSEDecoder()` |
-| `ai.stream.encodeSSE(event)` | 编码事件流 | `event: SSEEvent` | `direct string; invalid metadata throws` | `ai.stream.encodeSSE({ data: "Hello" })` |
+| `ai.stream.createProcessor()` | Accumulate text deltas | No arguments | `direct StreamProcessor` | `ai.stream.createProcessor()` |
+| `ai.stream.collect(stream)` | Collect a complete chat stream | `stream: AsyncIterable<ChatCompletionChunk>` | `Promise<StreamResult>; stream failure rejects` | `ai.stream.collect(ai.llm.chatStream({ messages }))` |
+| `ai.stream.createSSEDecoder()` | Decode SSE across chunks | No arguments | `direct SSEDecoder with decode/reset` | `ai.stream.createSSEDecoder()` |
+| `ai.stream.encodeSSE(event)` | Encode SSE events | `event: SSEEvent` | `direct string; invalid metadata throws` | `ai.stream.encodeSSE({ data: "Hello" })` |
 
-#### Stream and event fields
+##### Stream and event fields
 
 `collect` consumes one `AsyncIterable<ChatCompletionChunk>` to completion, usually from `ai.llm.chatStream`. Stream failures propagate from iteration.
 
@@ -323,6 +347,435 @@ const collected = await ai.stream.collect(ai.llm.chatStream({ messages: [{ role:
 // collected contains the full stream result; text is produced by the model.
 ```
 
+<a id="model-tools"></a>
+
+### Give models business tools: `ai.tools`
+
+Adapt Tools definitions to model protocols and combine built-in or remote tools under host authorization.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.tools.adapt(registry)` | Adapt a tool registry for a model | `registry: ToolRegistryOperations`. Pass the [Tools registry](tools.en.md). | `ToolRegistryOperations; no init required` | `ai.tools.adapt(registry)` |
+| `ai.tools.createBuiltinTools(options)` | Compose image, audio, document and optional video tools | `options: BuiltinToolOptions`. Provide context and file access. `executeJob` is optional. | `direct ToolSet; model calls run only during execution` | `ai.tools.createBuiltinTools(options)` |
+| `ai.tools.createMcpTools(options)` | Integrate registered MCP services | `options: McpToolOptions`. Provide context, MCP definitions, and an authorization callback. | `HaiResult<ToolSet>` | `ai.tools.createMcpTools(options)` |
+| `ai.tools.createBroker(options)` | Expose the same tool service to a native agent | `options: BuiltinToolBrokerOptions`. Pass the tool service and its fixed URL. | `HaiResult<BuiltinToolBroker>` | `ai.tools.createBroker({ service, url })` |
+| `modelTools.getDefinitions()` | Get definitions for the model | No arguments | `ToolDefinition[]` | `modelTools.getDefinitions()` |
+| `modelTools.execute(toolCall, options?)` | Execute one model tool call | `toolCall: ToolCall, options?: ToolExecutionOptions` | `Promise<HaiResult<ToolMessage>>` | `modelTools.execute(toolCall, { objectId: "u1" })` |
+| `modelTools.executeAll(toolCalls, options?)` | Execute a batch of tool calls | `toolCalls: ToolCall[], options?: ToolExecutionOptions & { parallel?: boolean }` | `Promise<HaiResult<ToolMessage[]>>` | `modelTools.executeAll(toolCalls)` |
+
+##### Tool composition and execution fields
+
+| Object or method | Fields | Defaults, conditions, and effect |
+| --- | --- | --- |
+| `BuiltinToolOptions` | `context`, `files`, `executeJob` | Require trusted context and authorized artifact callbacks, as in [Tools file access](tools.en.md#artifact-jobs). Omitting optional `executeJob(request, context)` leaves URL video jobs out of the catalog |
+| `McpToolOptions` | `context`, `definitions`, `authorize` | All required. Each definition supplies the tool name, description, JSON Schema, service ID, and remote tool name. The callback authorizes the actual call |
+| `BuiltinToolBrokerOptions` | `service`, `url` | Both required. Pass the local tool service and the fixed endpoint operated by the host |
+| `modelTools.execute/executeAll` | `toolCall/toolCalls`, `options` | Require one or more model tool calls. See [Tools execution options](tools.en.md#call-options). The default batch is sequential. Use `parallel: true` for independent calls |
+
+For local composition with just `{ context, files }`, the factory returns tools such as image, audio, and document groups. Add `executeJob` to include URL video jobs.
+
+#### Scenario: Authorize a model’s order lookup
+
+Install `@h-ai/tools` and `zod` in the app. The server supplies an authenticated `objectId`. This example simulates a model tool call and can run before AI initialization.
+
+```ts
+import { ai } from '@h-ai/ai'
+import { tools } from '@h-ai/tools'
+import { z } from 'zod'
+
+export async function runExample(objectId: string) {
+  // Create a registry whose only permitted demo execution is order_status by orders-operator.
+  const registry = tools.createRegistry({
+    // Authorize using the subject supplied by the server.
+    authorize: ({ toolName, context }) => context.objectId === 'orders-operator'
+      && toolName === 'order_status',
+  })
+  // Register the tool. Invalid definitions throw and duplicates return an error.
+  const registered = registry.register(tools.define({
+    name: 'order_status',
+    description: 'Look up the status of an order',
+    parameters: z.object({ id: z.string().min(1) }),
+    handler: ({ id }) => ({ status: id === 'order-42' ? 'shipped' : null }),
+    timeoutMs: 10_000,
+  }))
+  if (!registered.success)
+    return registered
+
+  // Adapt the registry and its authorization for model tool calls.
+  const modelTools = ai.tools.adapt(registry)
+  // Execute a model tool call with the verified subject. Return validation and authorization failures.
+  return modelTools.execute({
+    id: 'call-order-42',
+    type: 'function',
+    function: { name: 'order_status', arguments: JSON.stringify({ id: 'order-42' }) },
+  }, { objectId })
+}
+```
+
+An invocation with `orders-operator` returns a tool message containing `{"status":"shipped"}`. Another subject sees an authorization failure. For a live model, pass `modelTools.getDefinitions()` to the completion request and check the subject when executing a returned call. Batch execution defaults to sequential.
+
+<a id="contexts"></a>
+
+### Manage sessions and turns: `ai.context`
+
+Create or restore a manager, add messages, chat and persist. Commit voice turns after confirmed delivery.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.context.createManager(options)` | Start a conversation | `options: ContextManagerOptions`. Options require `scope.objectId` and `scope.sessionId`. | `ContextManager` | `ai.context.createManager({ scope: { objectId: "u1", sessionId: "s1" } })` |
+| `ai.context.restoreManager(scope, options?)` | Restore a conversation | `scope: InteractionScope, options?: Omit<ContextManagerOptions, 'scope'>` | `ContextManager` | `ai.context.restoreManager({ objectId: "u1", sessionId: "s1" })` |
+| `ai.context.listSessions(objectId)` | List restorable sessions | `objectId: string` | `SessionInfo[]` | `ai.context.listSessions("u1")` |
+| `ai.context.renameSession(scope, title)` | Rename a session | `scope: InteractionScope, title: string` | `void` | `ai.context.renameSession({ objectId: "u1", sessionId: "s1" }, "订单讨论")` |
+| `ai.context.removeSession(scope)` | Remove a session | `scope: InteractionScope` | `void; tombstone prevents scope reuse` | `ai.context.removeSession({ objectId: "u1", sessionId: "s1" })` |
+| `manager.addMessage(message)` | Add a message | `message: ChatMessage` | `Promise<HaiResult<void>>` | `manager.addMessage({ role: "user", content: "你好" })` |
+| `manager.getMessages()` | Read the conversation snapshot | No arguments | `HaiResult<ChatMessage[]>` | `manager.getMessages()` |
+| `manager.reload()` | Reload the shared snapshot | No arguments | `Promise<HaiResult<void>>` | `manager.reload()` |
+| `manager.getTokenUsage()` | Inspect the context budget | No arguments | `HaiResult<{ current, budget }>` | `manager.getTokenUsage()` |
+| `manager.getSummaries()` | Read summaries | No arguments | `HaiResult<SummaryResult[]>` | `manager.getSummaries()` |
+| `manager.save()` | Persist the conversation | No arguments | `Promise<HaiResult<void>>` | `manager.save()` |
+| `manager.flush()` | Wait for background memory writes | No arguments | `Promise<HaiResult<void>>` | `manager.flush()` |
+| `manager.reset(options?)` | Stop and reset a conversation | `options?: ContextResetOptions` | `Promise<HaiResult<void>>` | `manager.reset({ preserveSystemPrompt: true })` |
+| `manager.getTurns()` | Read recorded turns | No arguments | `HaiResult<ConversationTurn[]>` | `manager.getTurns()` |
+| `manager.markTurnSpeaking(turnId)` | Mark the start of playback | `turnId: string` | `Promise<HaiResult<void>>` | `manager.markTurnSpeaking(turnId)` |
+| `manager.commitTurn(turnId, input?)` | Commit delivered content | `turnId: string, input?: CommitTurnInput` | `Promise<HaiResult<void>>` | `manager.commitTurn(turnId, { text: spokenText })` |
+| `manager.interruptTurn(turnId, input?)` | Commit content delivered before interruption | `turnId: string, input?: CommitTurnInput` | `Promise<HaiResult<void>>` | `manager.interruptTurn(turnId, { text: spokenText })` |
+| `manager.consolidate(options?)` | Consolidate long-term memory | `options?: ConsolidateOptions` | `Promise<HaiResult<{ summary, memories }>>` | `manager.consolidate({ scope: { personaId: "tutor" } })` |
+| `manager.chat(message, options?)` | Generate a conversation reply | `message: string, options?: ContextChatOptions` | `Promise<HaiResult<ContextChatResult>>` | `manager.chat("请继续")` |
+| `manager.chatStream(message, options?)` | Stream a conversation reply | `message: string, options?: ContextChatOptions` | `AsyncIterable<ContextStreamEvent>` | `manager.chatStream("请继续")` |
+
+##### Session scope, generation, and commit arguments
+
+| Input object or method | Fields | Defaults, conditions, and effect |
+| --- | --- | --- |
+| `createManager`, `restoreManager` | `scope`, `systemPrompt`, `model`, `temperature` | The scope requires a server-verified nonempty `objectId` and `sessionId`. Include scope in creation options or pass it separately when restoring. Creation can prepend a system prompt. Model and temperature override generation defaults |
+| `ContextManagerOptions` | `turnCommit`, `concurrency` | Default `auto` commits the full generated text. `manual` returns a pending turn. Default `reject` reports `CONTEXT_BUSY` with an active turn in the same scope. `queue` waits for the prior turn to end and supports cancellation |
+| `ContextManagerOptions` | `compress` | [Compression options](#token-summary) override defaults. `auto` defaults to `true`. Set `false` to skip automatic compression |
+| `ContextManagerOptions.memory` | `enable`, `enableExtract`, `scope`, `types`, `minImportance` | Injection and automatic extraction have separate switches, both off by default. The remaining fields apply business scope, type, and importance filters to [memory operations](#memory) |
+| `ContextManagerOptions.memory` | `topK`, `maxTokens`, `position`, `extractionModel`, `extractionSystemPrompt` | The first three control injection count, estimated token budget, and placement. The last two override the model and instruction for automatic extraction |
+| `ContextManagerOptions` | `rag`, `reasoning`, `tools`, `maxToolRounds` | RAG and reasoning are disabled by default. Set `enable` and use `sources/topK/minScore/enableRerank/rerankModel` from [RAG](#rag) or `strategy/maxRounds` from [reasoning](#reasoning). Supply an [authorized tool registry](tools.en.md#registry). The maximum number of tool rounds is a nonnegative integer and defaults to 10. After the limit, Context requests a text reply with tools disabled. Set 0 for a text-only turn |
+| `manager.chat/chatStream` | `message`, `model`, `temperature`, `enablePersist`, `signal` | Require the user text. Override the model and temperature for this turn or cancel generation. `enablePersist` defaults to off for internal LLM history while the manager owns context persistence |
+| `commitTurn/interruptTurn`, `markTurnSpeaking` | `turnId`, `input.text` | Use the current turn ID. Supply the text actually played or displayed. Omission commits the full generated text for commit and an empty string for interrupt. The speaking marker takes just the turn ID |
+| `reset` | `preserveSystemPrompt`, `cancelActiveTurn`, `waitForMemoryTasks` | Default to `true`, `true`, and `false`, respectively. With waiting enabled, a background memory failure preserves current context |
+| `consolidate` | `scope`, `types`, `model`, `extractionSystemPrompt` | Optionally set a lasting memory scope, types, summarization and extraction model, and extraction instruction. Omission uses the manager’s memory scope |
+| `listSessions/renameSession/removeSession`, `addMessage` | `objectId`, `scope`, `title`, `message` | Listing requires a trusted subject ID. Rename and remove require the full session scope, and rename also takes a new title. Append a `ChatMessage`, such as `{ role: 'user', content: 'What is the shipping fee?' }` |
+
+For example, `turnCommit: 'manual'` generates “It should arrive tomorrow. Watch for an update.” If playback stops after “It should arrive tomorrow,” call `interruptTurn(turnId, { text: 'It should arrive tomorrow' })`. A successful commit leaves the played text in context.
+
+#### Scenario: Continue a saved support conversation
+
+When the user reopens a conversation on another node, verify both IDs from authentication and the catalog. After creating and saving a turn through `ai.context.createManager`, restore it as shown. [Stored sessions and context](../data/ai.en.md#conversations)
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function continueSupportSession(objectId: string, sessionId: string) {
+  // Restore the conversation using host-verified IDs. Stop before generation if restoration fails.
+  const restored = await ai.context.restoreManager({ objectId, sessionId })
+  if (!restored.success)
+    return restored
+
+  // Send the new question and auto-commit the reply. An active turn on another node returns busy.
+  const reply = await restored.data.chat('How can I track my order?')
+  if (!reply.success)
+    return reply
+
+  // Wait for storage and background memory tasks on this instance. The host handles any failure.
+  const saved = await restored.data.save()
+  if (!saved.success)
+    return saved
+  return reply
+}
+```
+
+On success, display `reply.data.reply`. The default returns `CONTEXT_BUSY` immediately if a turn owns the scope. Create or restore with `concurrency: "queue"` to wait with cancellation.
+
+#### Scenario: Manage sessions and turns
+
+Several requests or nodes may share one scope. This shows chat generation and persistence; streamed audio uses prepareTurn / commitTurn to retain what was actually played.
+
+![Context manager: committing one turn](../images/function-ai-context-turn.en.svg)
+
+Execution ownership precedes turn mutation, and final writes still verify version and deadline. reject returns busy; queue waits. Memory extraction may continue in the background. Check save/flush results: generation completion does not prove persistence or memory success.
+
+Factories and manager methods below connect messages, budget, chat, save/flush, reload/reset and turn commits. Session listing, renaming and deletion address persisted data, not an automatically managed background service.
+
+[Detailed parameters and workflows](ai.md#contexts)
+
+<a id="personas"></a>
+
+### Maintain personas and prompts: `ai.persona`
+
+Personas define role and tone while memory stores facts. Identical persona names remain isolated by owner.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.persona.save(profile)` | Save a persona | `profile: PersonaProfileInput` | `PersonaProfile` | `ai.persona.save(personaProfile)` |
+| `ai.persona.get(id, options?)` | Read a persona | `id: string, options?: PersonaScopeOptions`. Omit the subject to read a system persona. | `PersonaProfile` | `ai.persona.get("tutor", { objectId: "u1" })` |
+| `ai.persona.update(id, updates, options?)` | Update a persona | `id: string, updates: PersonaProfileUpdate, options?: PersonaScopeOptions` | `PersonaProfile` | `ai.persona.update("tutor", updates, { objectId: "u1" })` |
+| `ai.persona.remove(id, options?)` | Remove a persona | `id: string, options?: PersonaScopeOptions` | `void` | `ai.persona.remove("tutor", { objectId: "u1" })` |
+| `ai.persona.list(options?)` | List personas for a subject | `options?: PersonaScopeOptions` | `PersonaProfile[]` | `ai.persona.list({ objectId: "u1" })` |
+| `ai.persona.compose(id, options?)` | Compose a system prompt | `id: string, options?: PersonaScopeOptions` | `string prompt` | `ai.persona.compose("tutor", { objectId: "u1" })` |
+
+##### Persona definitions, updates, and scope
+
+| Input object | Fields | Requirements, defaults, and effect |
+| --- | --- | --- |
+| `PersonaProfileInput` | `id`, `systemPrompt`, `name`, `objectId`, `traits`, `metadata` | ID and system prompt are required. Display name and metadata are optional, and traits are a string array defaulting to empty. Omit subject for system persona scope |
+| `PersonaProfileUpdate` | `name`, `systemPrompt`, `traits`, `metadata` | All optional. Pass the changed fields. Persona ID remains a separate argument |
+| `PersonaScopeOptions` | `objectId` | Optional trusted subject. `get/update/remove/list/compose` use this scope. Omission selects system personas. An explicitly blank subject fails |
+
+If a system persona and reader-1’s custom persona are both named `guide`, `get('guide', { objectId: 'reader-1' })` reads the reader’s profile. `compose` in that scope combines its system prompt and traits.
+
+#### Scenario: Maintain personas and prompts
+
+Use demo-tutor under one subject; compose returns prompt text without changing model permissions.
+
+```ts
+async function usePersona(objectId: string) {
+  const access = { objectId }
+  // Save demo-tutor with the stated prompt for this subject. Success returns the full profile; return the failed result on storage failure.
+  const saveResult = await ai.persona.save({ id: 'demo-tutor', objectId, name: 'Tutor', systemPrompt: 'Explain terms clearly.' })
+  if (!saveResult.success)
+    return saveResult
+  saveResult.data
+  // Read the profile ID in the same subject scope. A missing profile returns a failed result.
+  const getResult = await ai.persona.get('demo-tutor', access)
+  if (!getResult.success)
+    return getResult
+  getResult.data
+  // Rename this subject's demo-tutor to Order tutor and return the updated profile.
+  const updateResult = await ai.persona.update('demo-tutor', { name: 'Order tutor' }, access)
+  if (!updateResult.success)
+    return updateResult
+  updateResult.data
+  // List profiles for this subject, including the updated profile.
+  const profilesResult = await ai.persona.list(access)
+  if (!profilesResult.success)
+    return profilesResult
+  const profiles = profilesResult.data
+  // Compose the system prompt for this scoped persona ID. Success gives text; a missing profile fails.
+  const promptResult = await ai.persona.compose('demo-tutor', access)
+  if (!promptResult.success)
+    return promptResult
+  const prompt = promptResult.data
+  // Remove the example profile for this subject. Success has no data.
+  const removeResult = await ai.persona.remove('demo-tutor', access)
+  if (!removeResult.success)
+    return removeResult
+  return { profiles, prompt }
+}
+```
+
+<a id="memory"></a>
+
+### Save and recall scoped memory: `ai.memory`
+
+Bind a trusted objectId and optional topic scope before memory access; keep administrative deletion separate.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.memory.scoped(binding)` | Bind operations to a trusted subject | `binding: ScopedMemoryBinding`. Pass a trusted, nonempty `objectId` and optional scope. | Returns `ScopedMemoryOperations` directly. An invalid binding throws `TypeError`. | `ai.memory.scoped({ objectId: "u1", scope: { topicId: "orders" } })` |
+| `ai.memory.extract(messages, options?)` | Extract facts from messages | `messages: ChatMessage[], options?: MemoryExtractOptions` | `MemoryEntry[]` | `ai.memory.extract(messages, { objectId: "u1" })` |
+| `ai.memory.add(entry)` | Save a memory entry | `entry: MemoryEntryInput` | `MemoryEntry` | `ai.memory.add({ objectId: "u1", content: "Prefers Chinese replies", type: "preference" })` |
+| `ai.memory.get(memoryId, accessScope?)` | Read a memory by ID | `memoryId: string, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `MemoryEntry` | `ai.memory.get(memoryId, { objectId: "u1" })` |
+| `ai.memory.update(memoryId, updates, accessScope?)` | Update an existing memory | `memoryId: string, updates: MemoryUpdateInput, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `MemoryEntry` | `ai.memory.update(memoryId, { content: "Prefers Japanese replies" }, { objectId: "u1" })` |
+| `ai.memory.remove(memoryId, accessScope?)` | Delete a memory by ID | `memoryId: string, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `void` | `ai.memory.remove(memoryId, { objectId: "u1" })` |
+| `ai.memory.recall(query, options?)` | Find memories relevant to a query | `query: string, options?: MemoryRecallOptions` | `MemoryEntry[]` | `ai.memory.recall("language preference", { objectId: "u1" })` |
+| `ai.memory.injectMemories(messages, options?)` | Add relevant memories to a conversation | `messages: ChatMessage[], options?: MemoryInjectionOptions` | `ChatMessage[]` | `ai.memory.injectMemories(messages, { objectId: "u1" })` |
+| `ai.memory.list(options?)` | List matching memories | `options?: MemoryListOptions` | `MemoryEntry[]`. An incomplete scan fails. | `ai.memory.list({ objectId: "u1" })` |
+| `ai.memory.listPage(options?)` | Browse memories by page | `options?: MemoryListPageOptions` | `StorePage<MemoryEntry>` | `ai.memory.listPage({ objectId: "u1", offset: 0, limit: 20 })` |
+| `ai.memory.clear(options?)` | Clear memories matching a filter | `options?: MemoryClearOptions` | `void`. An empty filter returns a failure. | `ai.memory.clear({ objectId: "u1" })` |
+| `ai.memory.admin.clearAll(options)` | Clear memories for all subjects | `options: MemoryClearAllOptions`. The host must authorize an administrator. Pass `confirm: true`. | `void` | `ai.memory.admin.clearAll({ confirm: true })` |
+
+##### Memory writing, filtering, and injection options
+
+| Input object or method | Fields | Defaults, conditions, and effect |
+| --- | --- | --- |
+| `ScopedMemoryBinding`, `MemoryAccessScope` | `objectId`, `scope` | The subject ID is required and comes from server authentication. An optional scope such as `{ topicId: 'shipping' }` restricts visible entries by key and value. Pass a trusted access scope to `get/update/remove` when handling external memory IDs |
+| `MemoryEntryInput` | `content`, `type`, `importance`, `objectId`, `scope`, `metadata` | Content and type are required. Types are `fact/preference/event/entity/instruction`. Importance ranges from 0 to 1 and defaults to 0.5 with the native provider. Subject, scope, and metadata are optional. Use a bound instance for subject isolation |
+| `MemoryUpdateInput` | `content`, `type`, `importance`, `metadata` | Supply only fields to update. Changing content invalidates the old vector and triggers a vector update |
+| `MemoryExtractOptions` | `types`, `model`, `systemPrompt`, `minImportance`, `objectId`, `scope`, `tempModel`, `signal` | `extract` starts with the supplied message array. Filter types and importance, which defaults to 0. Override the extraction model or prompt, or use an LLM temporary model and cancellation signal. Subject and scope set ownership. Native memory consolidation only uses entries with the same subject and full scope. A failed write may provide affected IDs in `error.ext.memoryIds`. If `requiresEffectReconciliation` is true, check what was written before retrying |
+| `MemoryRecallOptions` | `topK`, `candidateMultiplier`, `types`, `minImportance`, `recencyWeight`, `objectId`, `scope` | `recall` uses a query string. See [AI settings](../configuration/ai.en.md) for count and candidate multiplier defaults. It expands retrieval before type, importance, and scope filtering. Recency weight ranges from 0 to 1. Omission uses `1 - recencyDecay` for the native provider and preserves retrieval order for Mem0 |
+| `MemoryInjectionOptions` | `topK`, `candidateMultiplier`, `maxTokens`, `position`, `objectId`, `scope`, `types`, `minImportance` | Extracts a query from the messages and injects up to 5 entries by default. Recall filters apply. A positive `maxTokens` caps estimated injected tokens. The default `system` appends to the system message. `before-last` inserts before the last user message, including when that is the only message |
+| `MemoryListOptions`, `MemoryListPageOptions` | `types`, `objectId`, `scope`, `limit`, page `offset` | Use the same subject and scope filters and optionally cap `list` results. Page `offset` defaults to 0 and `limit` to 20 |
+| `MemoryClearOptions`, `MemoryClearAllOptions` | `types`, `objectId`, `scope`, `confirm` | Ordinary clearing applies the subject and filters. Global clearing requires administrator authorization from the host and explicit `confirm: true` |
+
+For example, bind `ai.memory.scoped({ objectId: 'reader-1', scope: { topicId: 'shipping' } })`, then recall `'delivery preferences'` with `{ topK: 2, types: ['preference'] }`. The successful array contains at most two entries matching that subject, topic, and type.
+
+#### Scenario: Save and recall scoped memory
+
+Use a trusted session subject throughout. Add, read, update, recall and remove only the demo entry; administrator-wide clearing is a separate operation.
+
+```ts
+async function rememberPreference(objectId: string) {
+  // Bind the trusted subject and demo-preference topic to a memory instance for subsequent calls.
+  const memory = ai.memory.scoped({ objectId, scope: { topicId: 'demo-preference' } })
+  // Store the Chinese-reply preference in the bound scope. Success returns the entry and ID. Return a failed result to the caller.
+  const savedResult = await memory.add({ content: 'Prefers Chinese replies', type: 'preference' })
+  if (!savedResult.success)
+    return savedResult
+  const saved = savedResult.data
+  const access = { objectId, scope: { topicId: 'demo-preference' } }
+  // Read the saved ID in the same subject and topic. Missing or out-of-scope entries fail.
+  const getResult = await ai.memory.get(saved.id, access)
+  if (!getResult.success)
+    return getResult
+  getResult.data
+  // Change this scoped entry to Japanese replies. Success returns the updated memory. Return a failed result to the caller.
+  const updateResult = await ai.memory.update(saved.id, { content: 'Prefers Japanese replies' }, access)
+  if (!updateResult.success)
+    return updateResult
+  updateResult.data
+  // Find language preference memories in the bound scope. No match gives an empty array.
+  const recalledResult = await memory.recall('language preference')
+  if (!recalledResult.success)
+    return recalledResult
+  const recalled = recalledResult.data
+  const messages = [{ role: 'user' as const, content: 'Hello' }]
+  // Inject relevant scoped memories into a new list based on the Hello messages.
+  const enrichedResult = await ai.memory.injectMemories(messages, access)
+  if (!enrichedResult.success)
+    return enrichedResult
+  const enriched = enrichedResult.data
+  // Analyze the Hello message and persist any extracted memories in the same scope. The returned array can be empty.
+  const extractedResult = await ai.memory.extract(messages, access)
+  if (!extractedResult.success)
+    return extractedResult
+  const extracted = extractedResult.data
+  // List memories for the same subject and topic; return the failed result on read failure.
+  const allResult = await ai.memory.list(access)
+  if (!allResult.success)
+    return allResult
+  const all = allResult.data
+  // Read up to 20 scoped entries from offset 0 and their pagination information.
+  const pageResult = await ai.memory.listPage({ ...access, offset: 0, limit: 20 })
+  if (!pageResult.success)
+    return pageResult
+  const page = pageResult.data
+  // Delete the original preference using its ID and scope. Success has no data; a scope mismatch fails.
+  const removeResult = await ai.memory.remove(saved.id, access)
+  if (!removeResult.success)
+    return removeResult
+  // Clear the remaining preference entries only within the bound subject and topic. Success has no data.
+  const clearResult = await memory.clear({ types: ['preference'] })
+  if (!clearResult.success)
+    return clearResult
+  return { recalled, enriched, extracted, all, page }
+}
+```
+
+<a id="token-summary"></a>
+
+### Estimate and compress context: `ai.token`, `summary`, `compress`
+
+Estimate message budgets before summarizing or compressing. Estimates are not exact provider billing counts.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.token.estimateText(text)` | Estimate tokens for text | `text: string` | `direct number; estimate, not billing usage` | `ai.token.estimateText("Hello 世界")` |
+| `ai.token.estimateMessages(messages)` | Estimate tokens for messages | `messages: ChatMessage[]` | `direct number including protocol overhead` | `ai.token.estimateMessages(messages)` |
+| `ai.summary.generate(messages, options?)` | Generate summary text | `messages: ChatMessage[], options?: SummaryOptions` | `string` | `ai.summary.generate(messages)` |
+| `ai.summary.summarize(messages, options?)` | Summarize with coverage metadata | `messages: ChatMessage[], options?: SummaryOptions` | `{ summary, tokenCount, coveredMessages }` | `ai.summary.summarize(messages)` |
+| `ai.compress.tryCompress(messages, options?)` | Compress to a budget | `messages: ChatMessage[], options?: CompressOptions` | `CompressResult: messages and original/compressed token counts` | `ai.compress.tryCompress(messages, { maxTokens: 4000 })` |
+
+##### Summary, budget, and compression fields
+
+Estimation takes a single `text` or ordered `messages`. Summarization and compression take message arrays and use estimated counts for budgets.
+
+| Input object | Fields | Defaults and effect |
+| --- | --- | --- |
+| `SummaryOptions` | `model`, `temperature`, `systemPrompt`, `previousSummary` | The model follows the summary settings. Temperature defaults to 0.3. Override the instruction or supply a previous summary to incorporate new messages |
+| `CompressOptions` | `strategy`, `maxTokens` | Defaults come from [AI settings](../configuration/ai.en.md). `sliding-window` drops the oldest messages, `summary` summarizes older content, and `hybrid` tries windowing before summarization. The budget is in tokens. A value of 0 uses 80% of the model’s budget |
+| `CompressOptions` | `preserveSystem`, `preserveLastN`, `summaryModel` | Keep system messages by default. The recent-message count follows settings and the summary model can be overridden. Protected messages over budget return `CONTEXT_BUDGET_EXCEEDED` |
+
+With `{ strategy: 'sliding-window', maxTokens: 100, preserveLastN: 2 }`, success has an estimated `compressedTokens` no greater than 100 and protects the two latest messages.
+
+#### Scenario: Estimate and compress context
+
+```ts
+const messages = [{ role: 'user' as const, content: 'Order is pending.' }]
+// Estimate tokens for the literal text locally. The result is approximate.
+const textTokens = ai.token.estimateText('Order is pending.') // estimate number
+// Estimate the one user message above, including message overhead.
+const messageTokens = ai.token.estimateMessages(messages) // estimate including message overhead
+```
+
+Concrete text and messages produce nonnegative estimates. Summary and compression call real models; options determine summaries and preserved messages.
+
+[Detailed parameters and workflows](ai.md#token-summary)
+
+<a id="files"></a>
+
+### Parse text and files: `ai.file`
+
+Node runs installed PDF and DOCX parsers in a Worker and offloads large HTML extraction. A local parser failure can fall back to OCR. The video tool validates and unpacks captures and compresses its render project in a Worker. The managed job renders the video.
+
+Validate file type and size before extracting text; OCR formats require configured models.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.file.parse(request)` | Detect a file format and extract text | `request: FileParseRequest` (`signal` optional) | `FileParseResult; extraction is not HTML sanitization` | `ai.file.parse({ content: "<p>正文</p>", filename: "intro.html" })` |
+| `ai.file.parseText(content, filename?)` | Extract text directly | `content: Uint8Array \| string, filename?: string` | `string` | `ai.file.parseText("Hello", "intro.txt")` |
+
+##### File content and parsing options
+
+| Field | Requirements, defaults, and effect |
+| --- | --- |
+| `content`, `filename` | Content is required. Use a string for text and `Buffer` for binary data. An optional filename assists MIME detection. `parseText` takes just these two direct arguments and returns parsed text |
+| `options.mimeType`, `options.useOcr` | Set a MIME type to override detection. `useOcr: true` sends supported input to a vision model, subject to file type |
+| `options.model`, `options.systemPrompt` | Apply to OCR. The model uses the request override or the model ID configured in `llm.scenarios.ocr`. The prompt uses the request override, then `file.systemPrompt`, then the built-in prompt |
+| `options.maxPages`, `options.outputFormat` | Native PDF parsing can limit pages and defaults to all. Output defaults to `text`. Use `markdown` to retain headings and similar structure in supported parsers |
+
+For example, parse `'<h1>Title</h1><p>Body</p>'` as `guide.html` with `{ outputFormat: 'markdown' }`. Success returns `method: 'html'` and preserves the heading as Markdown.
+
+#### Scenario: Parse text and files
+
+```ts
+// Fragment inside an async application function; return failed results to its caller.
+// Parse the supplied order-status text into the common document result. Return the failed result on a parse error.
+const plainResult = await ai.file.parseText('Order status: pending.')
+if (!plainResult.success)
+  return plainResult
+const plain = plainResult.data // parsed text result
+```
+
+parse takes a file input and parseText takes text. Outputs carry text and metadata for later chunking/indexing. Unsupported formats or read failures stop ingestion.
+
+[Detailed parameters and workflows](ai.md#files)
+
+<a id="bounded-local-files"></a>
+
+For private attachments use `options.mode: "local"`. Install `pdfjs-dist` for PDF and `mammoth` for DOCX. Local parsing runs in a Node worker and is available before AI initialization. The regular mode retains OCR fallback. Local defaults are 4 MiB per file, 100 PDF pages, 512 DOCX entries and 24 MiB expanded, 12,000 UTF-16 code units of text, and 20 seconds. Page or text truncation returns an ellipsis and `metadata.truncated: true`. Oversized input, empty text, timeout, cancellation, and a busy parser return failures.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+// Parse the supplied private text in Node without AI init. Inspect the HaiResult before reading the body.
+const parsed = await ai.file.parse({
+  content: new TextEncoder().encode('Internal review'),
+  filename: 'review.txt',
+  options: { mode: 'local', maxInputBytes: 1024, timeoutMs: 5000 },
+})
+if (parsed.success) {
+  const body = parsed.data.text // "Internal review"
+}
+else {
+  const errorCode = parsed.error.code
+}
+```
+
 <a id="embeddings"></a>
 
 ### Generate text embeddings: `ai.embedding`
@@ -333,11 +786,11 @@ Use the same model and dimensions for documents and queries; batch outputs retai
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.embedding.embed(request)` | 通用向量请求 | `request: EmbeddingRequest` | `EmbeddingResponse` | `ai.embedding.embed({ input: "产品说明" })` |
-| `ai.embedding.embedText(text)` | 单段向量 | `text: string` | `number[]` | `ai.embedding.embedText("产品说明")` |
-| `ai.embedding.embedBatch(texts)` | 批量向量 | `texts: string[]` | `number[][] in input order` | `ai.embedding.embedBatch(["简介", "部署"])` |
+| `ai.embedding.embed(request)` | Submit an embedding request | `request: EmbeddingRequest` | `EmbeddingResponse` | `ai.embedding.embed({ input: "产品说明" })` |
+| `ai.embedding.embedText(text)` | Embed a single text | `text: string` | `number[]` | `ai.embedding.embedText("产品说明")` |
+| `ai.embedding.embedBatch(texts)` | Embed a batch of texts | `texts: string[]` | `number[][] in input order` | `ai.embedding.embedBatch(["简介", "部署"])` |
 
-#### Text embedding arguments
+##### Text embedding arguments
 
 | Field | Requirements, defaults, and effect |
 | --- | --- |
@@ -372,247 +825,6 @@ The inputs contain one or two texts. Values and dimensions depend on the model; 
 
 [Detailed parameters and workflows](ai.md#embeddings)
 
-<a id="mcp"></a>
-
-### Publish and call MCP: `ai.mcp`
-
-Distinguish local registrations from remote services and authorize each remote call using current identity.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.mcp.registerTool(definition, handler)` | 注册本进程工具 | `definition: MCPToolDefinition, handler: MCPToolHandler<TInput, TOutput>` | `void` | `ai.mcp.registerTool(mcpToolDefinition, toolHandler)` |
-| `ai.mcp.registerResource(resource, handler)` | 注册资源 | `resource: MCPResource, handler: () => Promise<MCPResourceContent>` | `void` | `ai.mcp.registerResource(resourceDefinition, readContent)` |
-| `ai.mcp.registerPrompt(prompt, handler)` | 注册提示词 | `prompt: MCPPrompt, handler: (args: Record<string, string>) => Promise<MCPPromptMessage[]>` | `void` | `ai.mcp.registerPrompt(promptDefinition, buildMessages)` |
-| `ai.mcp.callTool(name, args, context?)` | 调用已注册工具 | `name: string, args: unknown, context?: MCPContext`. `args` follows the registered tool’s input contract. | `unknown tool result` | `ai.mcp.callTool("search", { query: "配置" })` |
-| `ai.mcp.readResource(uri)` | 读取资源 | `uri: string` | `MCPResourceContent with exactly text or blob` | `ai.mcp.readResource("docs://intro")` |
-| `ai.mcp.getPrompt(name, args)` | 构建提示词 | `name: string, args: Record<string, string>` | `MCPPromptMessage[]` | `ai.mcp.getPrompt("review", { topic: "API" })` |
-| `ai.mcp.services.invoke(request, authorization)` | 调用授权的远程工具 | `request: MCPServiceRequest, authorization: MCPServiceAuthorization`. Send the request and authorization context containing a server-verified principal and policy callback. | `HaiResult<CallToolResult>` | `ai.mcp.services.invoke(request, authorization)` |
-| `ai.mcp.services.createBroker(options)` | 为 ACP 会话挂载工具入口 | `options: MCPServiceBrokerOptions`. Options include the fixed URL and live authorization callback. | `HaiResult<MCPServiceBroker>` | `ai.mcp.services.createBroker(brokerOptions)` |
-| `ai.mcp.servers.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.mcp.servers.list()` |
-| `ai.mcp.servers.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.mcp.servers.get("tools")` |
-| `ai.mcp.servers.register(input)` | 登记数据库定义 | `input: z.input<typeof MCPExternalServerSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.mcp.servers.register(mcpServerDefinition)` |
-| `ai.mcp.servers.update(input, expectedVersion?)` | 按版本替换定义 | `input: z.input<typeof MCPExternalServerSchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.mcp.servers.update(mcpServerDefinition, current.version)` |
-| `ai.mcp.servers.remove(id, expectedVersion?)` | 删除数据库定义 | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.mcp.servers.remove("tools", current.version)` |
-
-#### MCP registration and call arguments
-
-| Input object or method | Fields | Defaults, conditions, and effect |
-| --- | --- | --- |
-| `MCPToolDefinition` | `name`, `description`, `inputSchema` | All required. Use a unique name and a JSON Schema. The framework validates `args` against that schema before running the handler |
-| `registerTool` | `handler(input, context)` | Required. Receives validated input and request context and returns a value or Promise. Failure is reported as a tool error |
-| `MCPContext` | `requestId`, `clientInfo`, `metadata` | All optional. An omitted request ID becomes a UUID. Client information has a `name` and `version`. Metadata carries application context |
-| `MCPResource` | `uri`, `name`, `description`, `mimeType` | URI and name are required. Description and MIME type are optional. `readResource` looks up the registered URI and calls a no-argument handler that returns its URI and `text` or Base64 `blob` |
-| `MCPPrompt` | `name`, `description`, `arguments` | Name is required. Declare optional arguments as `{ name, description?, required? }` entries. `required` defaults to `false` |
-| `getPrompt` | `name`, `args` | Pass a registered name and a map of strings. Required arguments must be own properties. The registered handler then renders the prompt messages |
-| `MCPServiceRequest` | `serviceId`, `tool`, `arguments` | Service ID and tool name are required. The optional argument object follows the remote tool definition. The server-side registry supplies the address and credentials |
-| `MCPServiceAuthorization` | `principal`, `authorize`, `taskId`, `signal` | The trusted principal has `tenantId` and `userId`. The callback receives the principal, request, and cancellation signal and returns allow or deny. Optional task IDs come from server bindings and `signal` cancels the wait |
-| `MCPServiceBrokerOptions` | `url`, `authorize` | Both required. The execution environment must reach the fixed endpoint. The callback checks the principal, tool, actual arguments, and task ID for each call |
-| `servers.register/update/remove` | Server input, `id`, `expectedVersion` | See [AI settings](../configuration/ai.en.md) for server fields. `get` selects an ID. Updates and removals can use the previously read database version as a concurrency condition |
-
-For a registered prompt `explain` with `arguments: [{ name: 'topic', required: true }]`, `getPrompt('explain', { topic: 'caching' })` passes the topic to the handler, which builds the messages. Passing `{}` returns an argument error before the handler runs.
-
-#### Scenario: Publish and call MCP
-
-Register tools/resources/prompts, then call or read them. Remote server CRUD and services.invoke/createBroker have distinct inputs and authorization. Use and close returned brokers.
-
-[Detailed parameters and workflows](ai.md#mcp)
-
-
-#### Scenario: Maintain a stored definition
-
-Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
-
-```ts
-async function maintain_mcp_servers(definition: Parameters<typeof ai.mcp.servers.register>[0]) {
-  // Persist the supplied MCP server definition and get its database version. Duplicate or configuration-owned IDs fail.
-  const createdResult = await ai.mcp.servers.register(definition)
-  if (!createdResult.success)
-    return createdResult
-  const created = createdResult.data
-  // List configured and database MCP server entries without arguments. Configuration takes precedence for duplicate IDs; the newly registered entry appears here.
-  const listedResult = await ai.mcp.servers.list()
-  if (!listedResult.success)
-    return listedResult
-  const listed = listedResult.data
-  // Look up the saved MCP server ID and its database version. A missing ID fails.
-  const currentResult = await ai.mcp.servers.get(definition.id)
-  if (!currentResult.success)
-    return currentResult
-  const current = currentResult.data
-  // Replace this MCP server definition using the observed version and get the new version. Stale versions and configuration-owned entries fail.
-  const updatedResult = await ai.mcp.servers.update(definition, current.version)
-  if (!updatedResult.success)
-    return updatedResult
-  const updated = updatedResult.data
-  // Delete the example MCP server entry against its latest version. Success has no data; a conflict or config-owned entry fails.
-  const removeResult = await ai.mcp.servers.remove(definition.id, updated.version)
-  if (!removeResult.success)
-    return removeResult
-  return { created, listed, updated } // entries include value/source and database version
-}
-```
-
-<a id="retrieval"></a>
-
-### Register sources and rerank: `ai.retrieval`, `ai.rerank`
-
-Register source collections before retrieval and optionally rerank the candidates afterward.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.retrieval.addSource(source)` | 登记检索源 | `source: RetrievalSource` | `void` | `ai.retrieval.addSource({ id: "docs", collection: "manual" })` |
-| `ai.retrieval.removeSource(sourceId)` | 撤销检索源 | `sourceId: string` | `void` | `ai.retrieval.removeSource("docs")` |
-| `ai.retrieval.listSources()` | 列出可用检索源 | No arguments | `direct Promise<RetrievalSource[]>` | `ai.retrieval.listSources()` |
-| `ai.retrieval.retrieve(request)` | 向量检索 | `request: RetrievalRequest` | `RetrievalResult` | `ai.retrieval.retrieve({ query: "部署" })` |
-| `ai.rerank.rerank(request)` | 重排文档对象 | `request: RerankRequest` | `RerankResponse with model/results` | `ai.rerank.rerank({ query: "部署", documents: ["配置说明"] })` |
-| `ai.rerank.rerankTexts(query, texts, topN?)` | 重排文本候选 | `query: string, texts: string[], topN?: number` | `RerankItem[] with index/relevanceScore` | `ai.rerank.rerankTexts("部署", ["配置说明"], 1)` |
-| `ai.retrieval.sources.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.retrieval.sources.list()` |
-| `ai.retrieval.sources.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.retrieval.sources.get("docs")` |
-| `ai.retrieval.sources.register(input)` | 登记数据库定义 | `input: z.input<typeof RetrievalSourceSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.retrieval.sources.register(sourceDefinition)` |
-| `ai.retrieval.sources.update(input, expectedVersion?)` | 按版本替换定义 | `input: z.input<typeof RetrievalSourceSchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.retrieval.sources.update(sourceDefinition, current.version)` |
-| `ai.retrieval.sources.remove(id, expectedVersion?)` | Remove a database definition | `id: string, expectedVersion?: string`. Pass the last read version to detect concurrent updates. | `HaiResult<void>` | `ai.retrieval.sources.remove("docs", current.version)` |
-
-#### Source, search, and reranking arguments
-
-| API or object | Fields | Behavior and defaults |
-| --- | --- | --- |
-| `RetrievalSource` | `id`, `collection` | Both required. Requests select a source by `id`. `collection` identifies its populated vector collection |
-| `RetrievalSource` | `name`, `url` | Optional display label and source address. Citations use them when a vector record lacks its own title or address |
-| `RetrievalSource` | `topK`, `minScore`, `filter` | Fetch `5` candidates from this source by default. Optionally set a minimum similarity and a metadata filter supported by the vector backend, such as `{ category: 'deployment' }` |
-| `retrieve` | `query`, `sources` | Pass the search text and optionally source IDs such as `['docs']`. Omission and `[]` both search all registered sources |
-| `retrieve` | `topK`, `minScore` | `topK` sets both the per-source candidate count and the combined result limit. By default each source uses its own limit or `5`, and the combined result contains at most `10` items. `minScore` overrides per-source thresholds |
-| `retrieve` | `enableRerank`, `rerankModel` | Sort on vector scores by default. `enableRerank: true` uses an initialized reranker, with optional model override. Search keeps vector scores when reranking is unavailable or fails |
-| `rerank` | `query`, `documents` | Both required. Pass candidate strings or `{ text, id? }` objects to retain a business document ID |
-| `rerank` | `model`, `topN`, `returnDocuments` | Uses the configured rerank model by default. Set `topN` to limit the rankings. Omit it to request all candidates. `returnDocuments` defaults to `false`. Set it to `true` to include text |
-| `rerankTexts` | `query`, `texts`, `topN` | Required query and string array, with an optional result count. For example, `topN: 1` requests just the highest ranked candidate |
-| `sources.update`, `sources.remove` | `expectedVersion` | Use the database source version from the last `sources.get`. A supplied version that no longer matches returns a conflict |
-
-#### Scenario: Register sources and rerank
-
-Prepare a populated manual collection matching the embedding dimensions, then register docs. Scores depend on the backend; removing a source retains its documents.
-
-```ts
-// Fragment inside an async application function; return failed results to its caller.
-// Register docs for the manual vector collection. Success has no data; a duplicate ID fails.
-const addSourceResult = await ai.retrieval.addSource({ id: 'docs', collection: 'manual' })
-if (!addSourceResult.success)
-  return addSourceResult
-try {
-  // List retrieval sources without arguments. The returned array now includes docs.
-  const sources = await ai.retrieval.listSources() // direct RetrievalSource[]
-  // Find up to five deployment matches in docs, with citations. Return the failed result on missing sources or retrieval failures.
-  const foundResult = await ai.retrieval.retrieve({ query: 'deployment', sources: ['docs'], topK: 5 })
-  if (!foundResult.success)
-    return foundResult
-  const found = foundResult.data
-  // Rerank the two supplied documents for deployment relevance. The result includes ranked items and scores; return the failed result on provider errors.
-  const rankedResult = await ai.rerank.rerank({ query: 'deployment', documents: ['Deployment guide', 'Refund policy'] })
-  if (!rankedResult.success)
-    return rankedResult
-  const ranked = rankedResult.data
-  // Rerank the same texts and return only the top-ranked text.
-  const textsResult = await ai.rerank.rerankTexts('deployment', ['Deployment guide', 'Refund policy'], 1)
-  if (!textsResult.success)
-    return textsResult
-  const texts = textsResult.data
-  // found has source candidates; ranked/texts carry original indexes and relevance scores.
-}
-finally {
-  // Remove the docs source registered for this example. Success has no data; a missing source fails.
-  const removeSourceResult = await ai.retrieval.removeSource('docs')
-  if (!removeSourceResult.success)
-    return removeSourceResult
-}
-```
-
-
-#### Scenario: Maintain a stored definition
-
-Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
-
-```ts
-async function maintain_retrieval_sources(definition: Parameters<typeof ai.retrieval.sources.register>[0]) {
-  // Persist the supplied retrieval source definition and get its database version. Duplicate or configuration-owned IDs fail.
-  const createdResult = await ai.retrieval.sources.register(definition)
-  if (!createdResult.success)
-    return createdResult
-  const created = createdResult.data
-  // List configured and database retrieval source entries without arguments. Configuration takes precedence for duplicate IDs; the newly registered entry appears here.
-  const listedResult = await ai.retrieval.sources.list()
-  if (!listedResult.success)
-    return listedResult
-  const listed = listedResult.data
-  // Look up the saved retrieval source ID and its database version. A missing ID fails.
-  const currentResult = await ai.retrieval.sources.get(definition.id)
-  if (!currentResult.success)
-    return currentResult
-  const current = currentResult.data
-  // Replace this retrieval source definition using the observed version and get the new version. Stale versions and configuration-owned entries fail.
-  const updatedResult = await ai.retrieval.sources.update(definition, current.version)
-  if (!updatedResult.success)
-    return updatedResult
-  const updated = updatedResult.data
-  // Delete the example retrieval source entry against its latest version. Success has no data; a conflict or config-owned entry fails.
-  const removeResult = await ai.retrieval.sources.remove(definition.id, updated.version)
-  if (!removeResult.success)
-    return removeResult
-  return { created, listed, updated } // entries include value/source and database version
-}
-```
-
-<a id="rag"></a>
-
-### Answer with sources and citations: `ai.rag`
-
-Pass the question and registered sources to RAG, retain citations with answers and consume stream events incrementally.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.rag.query(query, options?)` | 带引用回答 | `query: string, options?: RagOptions` | `RagResult: answer, context, citations, query, model` | `ai.rag.query("如何部署？", { sources: ["docs"] })` |
-| `ai.rag.queryStream(query, options?)` | 带引用流式回答 | `query: string, options?: RagOptions` | `AsyncIterable<RagStreamEvent>` | `ai.rag.queryStream("如何部署？", { sources: ["docs"] })` |
-
-#### Question and `RagOptions`
-
-Both methods take a required `query` string and an optional `options` object.
-
-| Option | Behavior and default |
-| --- | --- |
-| `sources` | Source ID array. Omission and `[]` both search all registered sources. Pass `['docs']` to search deployment documentation after the application authorizes that source |
-| `topK`, `minScore` | `topK` defaults to `5` and limits both candidates per source and total context items. `minScore` overrides source thresholds and otherwise inherits them |
-| `enableRerank`, `rerankModel` | Enable an initialized reranker with `true` and optionally override its model. The default ranking uses vector scores |
-| `model`, `temperature` | Override the answer model or sampling temperature. Otherwise use LLM settings. For example, `temperature: 0.2` reduces sampling randomness |
-| `systemPrompt`, `messages` | Replace the built-in instruction for answering from sources. The retrieved context is still appended to it. Pass earlier chat messages in `messages`. The framework appends the current `query` |
-| `formatContext` | Convert retrieved `RagContextItem[]` into a string for the model. The default is a numbered source list. For example, `items => items.map(item => item.content).join('\n\n')` supplies only the excerpt text in the prompt |
-| `objectId`, `sessionId` | Server-selected subject and session IDs for the internal LLM's conversation history. With a subject and persistence enabled, an omitted session ID uses `default` |
-| `enablePersist` | Allows the internal LLM to save history by default. Pass `false` when the application already records the turn |
-| `signal` | Optional request `AbortSignal` to cancel LLM generation |
-
-#### Scenario: Answer with sources and citations
-
-```ts
-// Fragment inside an async application function; return failed results to its caller.
-// Retrieve deployment context from docs and ask the model. Success includes answer, context, and citations; return the failed result on retrieval or generation failure.
-const answerResult = await ai.rag.query('How do I deploy?', { sources: ['docs'] })
-if (!answerResult.success)
-  return answerResult
-const answer = answerResult.data
-// answer contains answer, context, citations, query and model
-// Stream the same deployment question over docs and consume context, text deltas, and the completion event.
-for await (const event of ai.rag.queryStream('How do I deploy?', { sources: ['docs'] })) {
-  // Render only events applicable to the UI; preserve citation events as references.
-}
-```
-
-docs must be registered and authorized. Text varies and citations refer to retrieved content. A failed stream must not become a complete successful answer.
-
-[Detailed parameters and workflows](ai.md#rag)
-
 <a id="knowledge"></a>
 
 ### Publish, search and revoke knowledge: `ai.knowledge`
@@ -623,26 +835,26 @@ Publish document revisions from text or files, then retrieve or ask questions. R
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.knowledge.setup(options?)` | 准备集合 | `options?: KnowledgeSetupOptions` | `void; collection ready for ingest` | `ai.knowledge.setup()` |
+| `ai.knowledge.setup(options?)` | Prepare a collection | `options?: KnowledgeSetupOptions` | `void; collection ready for ingest` | `ai.knowledge.setup()` |
 | `ai.knowledge.ingest(input)` | Publish a text document | `input: KnowledgeIngestInput`. `documentId` and `content` are required. `cleanOptions` and `chunkOptions` override processing settings for this document. | `KnowledgeIngestResult` with `revision` and `cleanupPending`. Cleaning or chunking failure returns `KNOWLEDGE_INGEST_FAILED` | `ai.knowledge.ingest({ documentId: "intro", content: "Getting started" })` |
 | `ai.knowledge.ingestFile(input)` | Import a server-side text file | `input: KnowledgeIngestFileInput`. `filePath` is required. Encoding, document details, cleaning, and chunking options are optional. | `KnowledgeIngestResult` | `ai.knowledge.ingestFile({ filePath: "docs/intro.md" })` |
-| `ai.knowledge.ingestBatch(inputs, onProgress?)` | 批量导入 | `inputs: KnowledgeIngestInput[], onProgress?: (progress: KnowledgeIngestBatchProgress) => void` | `KnowledgeIngestBatchResult with per-document outcomes` | `ai.knowledge.ingestBatch(documentInputs, onProgress)` |
-| `ai.knowledge.retrieve(query, options?)` | 检索发布版本 | `query: string, options?: KnowledgeRetrieveOptions` | `KnowledgeRetrieveResult` | `ai.knowledge.retrieve("部署说明")` |
-| `ai.knowledge.ask(query, options?)` | 基于知识回答 | `query: string, options?: KnowledgeAskOptions` | `KnowledgeAskResult` | `ai.knowledge.ask("如何恢复备份？")` |
-| `ai.knowledge.findByEntity(entityName, options?)` | 按实体找资料 | `entityName: string, options?: EntityQueryOptions` | `EntityDocumentResult[]` | `ai.knowledge.findByEntity("订单")` |
-| `ai.knowledge.listEntities(options?)` | 实体清单 | `options?: EntityListOptions` | `KnowledgeEntity[]` | `ai.knowledge.listEntities()` |
-| `ai.knowledge.listDocuments(options?)` | 文档清单 | `options?: KnowledgeDocumentListOptions` | `KnowledgeDocumentInfo[]` | `ai.knowledge.listDocuments()` |
-| `ai.knowledge.removeDocument(documentId, options?)` | 撤销文档 | `documentId: string, options?: KnowledgeDocumentRemoveOptions` | `void; may fail after visibility revocation if cleanup fails` | `ai.knowledge.removeDocument("intro")` |
-| `ai.knowledge.repair(options?)` | 补偿残留向量 | `options?: KnowledgeRepairOptions` | `KnowledgeRepairResult with progress` | `ai.knowledge.repair({ offset: 0, limit: 100 })` |
-| `ai.knowledge.deleteCollection(collection?)` | 撤销整个集合 | `collection?: string` | `void; cleanup tombstone remains` | `ai.knowledge.deleteCollection("retired-manual")` |
+| `ai.knowledge.ingestBatch(inputs, onProgress?)` | Ingest a batch | `inputs: KnowledgeIngestInput[], onProgress?: (progress: KnowledgeIngestBatchProgress) => void` | `KnowledgeIngestBatchResult with per-document outcomes` | `ai.knowledge.ingestBatch(documentInputs, onProgress)` |
+| `ai.knowledge.retrieve(query, options?)` | Search published revisions | `query: string, options?: KnowledgeRetrieveOptions` | `KnowledgeRetrieveResult` | `ai.knowledge.retrieve("部署说明")` |
+| `ai.knowledge.ask(query, options?)` | Answer from knowledge | `query: string, options?: KnowledgeAskOptions` | `KnowledgeAskResult` | `ai.knowledge.ask("如何恢复备份？")` |
+| `ai.knowledge.findByEntity(entityName, options?)` | Find content by entity | `entityName: string, options?: EntityQueryOptions` | `EntityDocumentResult[]` | `ai.knowledge.findByEntity("订单")` |
+| `ai.knowledge.listEntities(options?)` | List entities | `options?: EntityListOptions` | `KnowledgeEntity[]` | `ai.knowledge.listEntities()` |
+| `ai.knowledge.listDocuments(options?)` | List documents | `options?: KnowledgeDocumentListOptions` | `KnowledgeDocumentInfo[]` | `ai.knowledge.listDocuments()` |
+| `ai.knowledge.removeDocument(documentId, options?)` | Revoke a document | `documentId: string, options?: KnowledgeDocumentRemoveOptions` | `void; may fail after visibility revocation if cleanup fails` | `ai.knowledge.removeDocument("intro")` |
+| `ai.knowledge.repair(options?)` | Retry pending vector cleanup | `options?: KnowledgeRepairOptions` | `KnowledgeRepairResult with progress` | `ai.knowledge.repair({ offset: 0, limit: 100 })` |
+| `ai.knowledge.deleteCollection(collection?)` | Revoke a collection | `collection?: string` | `void; cleanup tombstone remains` | `ai.knowledge.deleteCollection("retired-manual")` |
 
-#### Collection, ingestion, and search arguments
+##### Collection, ingestion, and search arguments
 
 Set up each collection before its first ingestion or search.
 
 | API | Fields | Behavior and defaults |
 | --- | --- | --- |
-| `setup` | `collection`, `dimension` | Override `knowledge.collection` and `knowledge.dimension`, which default to `hai_ai_knowledge` and `1536`. The dimension must match the embedding model |
+| `setup` | `collection`, `dimension` | Override `knowledge.collection` and `knowledge.dimension`, which default to `hai_ai_knowledge` and `1536`. Match the embedding model's dimension. If an existing vector collection has a different dimension, setup returns `KNOWLEDGE_SETUP_FAILED` |
 | `ingest` | `documentId`, `content` | Both required. Reuse the ID within a collection to publish a new revision of the same document. Pass the source text in `content` |
 | `ingest` | `title`, `url`, `metadata` | Optional citation title and address and business metadata attached to chunks. For example, store `{ category: 'deployment' }` in `metadata` and filter on the same field when searching |
 | `ingest`, `ingestFile` | `collection`, `enableEntityExtraction` | Inherit the configured collection and entity extraction setting. `enableEntityExtraction: false` still generates embeddings for search |
@@ -650,7 +862,7 @@ Set up each collection before its first ingestion or search.
 | `ingest`, `ingestFile` | `chunkOptions` | If supplied, include `mode`. Other fields override the knowledge settings. Defaults are `markdown`, `maxSize: 1500`, `overlap: 200`. For example, `{ mode: 'paragraph', maxSize: 100, overlap: 10 }` explicitly lowers overlap to satisfy `overlap < maxSize` |
 | `ingestFile` | `filePath`, `encoding` | Required trusted path to a text file on the Node.js host. `encoding` defaults to `utf-8`. File text is ingested and the path is saved with the citation |
 | `ingestFile` | `documentId`, `title`, `metadata` | ID and title each default to the file basename. Assign distinct IDs to keep files with the same name separate. Metadata is attached to their chunks |
-| `ingestBatch` | `inputs`, `onProgress` | Array of `ingest` inputs processed in order. The optional synchronous callback receives `completed`, `total`, `currentDocumentId`, and that document's `result` or `error`. Check `data.failureCount` and `data.results` for partial failures |
+| `ingestBatch` | `inputs`, `onProgress` | Array of `ingest` inputs processed in order. The optional synchronous callback receives `completed`, `total`, `currentDocumentId`, and that document's `result` or `error`. A callback failure is logged and processing continues. Check `data.failureCount` and `data.results` for document failures |
 | `retrieve`, `ask` | `query`, `collection` | Required search text or question. The collection defaults to `knowledge.collection` |
 | `retrieve`, `ask` | `topK`, `minScore`, `enableEntityBoost` | Return up to `topK` items, default `10`. Optionally set a minimum vector score. Entity boosting defaults to `true`. Set it to `false` to rank on vector scores |
 | `retrieve`, `ask` | `filter` | Metadata condition passed to the vector backend, for example `{ category: 'deployment' }`. LanceDB accepts top-level strings, finite numbers, booleans and `null`. All keys must match and `null` matches explicitly null fields |
@@ -751,337 +963,206 @@ Once both documents have been processed, `progress` contains `1/2: startup` and 
 
 [Detailed parameters and workflows](ai.md#knowledge)
 
-<a id="memory"></a>
+<a id="retrieval"></a>
 
-### Save and recall scoped memory: `ai.memory`
+### Register sources and rerank: `ai.retrieval`, `ai.rerank`
 
-Bind a trusted objectId and optional topic scope before memory access; keep administrative deletion separate.
+Register source collections before retrieval and optionally rerank the candidates afterward.
+
+For collections managed by Knowledge, the built-in store serves only the currently published revisions to `ai.retrieval` and `ai.rag`. A revoked collection yields zero matches while physical vectors await cleanup. Ordinary collections are searched directly. See [knowledge publishing and search](#knowledge).
+
+A custom `KnowledgeStore` can serve published results for active collections through `collectionExists` and `searchVectors`. If revoked collections or vectors remain in the backing store, implement the optional `searchManagedVectors` method. Return an empty array for a revoked collection. Return `undefined` only for a collection that Knowledge has never managed so that ordinary vector search can run.
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.memory.scoped(binding)` | 绑定可信主体 | `binding: ScopedMemoryBinding`. Pass a trusted, nonempty `objectId` and optional scope. | `direct ScopedMemoryOperations; invalid binding throws TypeError` | `ai.memory.scoped({ objectId: "u1", scope: { topicId: "orders" } })` |
-| `ai.memory.extract(messages, options?)` | 提取事实记忆 | `messages: ChatMessage[], options?: MemoryExtractOptions` | `MemoryEntry[]` | `ai.memory.extract(messages, { objectId: "u1" })` |
-| `ai.memory.add(entry)` | 保存明确事实 | `entry: MemoryEntryInput` | `MemoryEntry` | `ai.memory.add({ objectId: "u1", content: "偏好中文", type: "preference" })` |
-| `ai.memory.get(memoryId, accessScope?)` | 授权读取记忆 | `memoryId: string, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `MemoryEntry` | `ai.memory.get(memoryId, { objectId: "u1" })` |
-| `ai.memory.update(memoryId, updates, accessScope?)` | 更新已有事实 | `memoryId: string, updates: MemoryUpdateInput, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `MemoryEntry` | `ai.memory.update(memoryId, { content: "偏好日文" }, { objectId: "u1" })` |
-| `ai.memory.remove(memoryId, accessScope?)` | 删除授权记忆 | `memoryId: string, accessScope?: MemoryAccessScope`. For externally supplied memory IDs, pass the access scope verified by the server from the current identity. | `void` | `ai.memory.remove(memoryId, { objectId: "u1" })` |
-| `ai.memory.recall(query, options?)` | 召回相关事实 | `query: string, options?: MemoryRecallOptions` | `MemoryEntry[]` | `ai.memory.recall("语言偏好", { objectId: "u1" })` |
-| `ai.memory.injectMemories(messages, options?)` | 补充对话上下文 | `messages: ChatMessage[], options?: MemoryInjectionOptions` | `ChatMessage[]` | `ai.memory.injectMemories(messages, { objectId: "u1" })` |
-| `ai.memory.list(options?)` | 读取完整列表 | `options?: MemoryListOptions` | `MemoryEntry[]; incomplete scan fails` | `ai.memory.list({ objectId: "u1" })` |
-| `ai.memory.listPage(options?)` | 分页浏览记忆 | `options?: MemoryListPageOptions` | `StorePage<MemoryEntry>` | `ai.memory.listPage({ objectId: "u1", offset: 0, limit: 20 })` |
-| `ai.memory.clear(options?)` | 清理指定范围 | `options?: MemoryClearOptions` | `void; empty filters are rejected` | `ai.memory.clear({ objectId: "u1" })` |
-| `ai.memory.admin.clearAll(options)` | 可信管理员全清 | `options: MemoryClearAllOptions`. The host must authorize an administrator. Pass `confirm: true`. | `void; destructive across subjects` | `ai.memory.admin.clearAll({ confirm: true })` |
+| `ai.retrieval.addSource(source)` | Register a search source | `source: RetrievalSource` | `void` | `ai.retrieval.addSource({ id: "docs", collection: "manual" })` |
+| `ai.retrieval.removeSource(sourceId)` | Remove a search source | `sourceId: string` | `void` | `ai.retrieval.removeSource("docs")` |
+| `ai.retrieval.listSources()` | List available search sources | No arguments | `direct Promise<RetrievalSource[]>` | `ai.retrieval.listSources()` |
+| `ai.retrieval.retrieve(request)` | Search vectors | `request: RetrievalRequest` | `RetrievalResult` | `ai.retrieval.retrieve({ query: "部署" })` |
+| `ai.rerank.rerank(request)` | Rerank document objects | `request: RerankRequest` | `RerankResponse with model/results` | `ai.rerank.rerank({ query: "部署", documents: ["配置说明"] })` |
+| `ai.rerank.rerankTexts(query, texts, topN?)` | Rerank text candidates | `query: string, texts: string[], topN?: number` | `RerankItem[] with index/relevanceScore` | `ai.rerank.rerankTexts("部署", ["配置说明"], 1)` |
+| `ai.retrieval.sources.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.retrieval.sources.list()` |
+| `ai.retrieval.sources.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.retrieval.sources.get("docs")` |
+| `ai.retrieval.sources.register(input)` | Register a database entry | `input: z.input<typeof RetrievalSourceSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.retrieval.sources.register(sourceDefinition)` |
+| `ai.retrieval.sources.update(input, expectedVersion?)` | Replace an entry by version | `input: z.input<typeof RetrievalSourceSchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.retrieval.sources.update(sourceDefinition, current.version)` |
+| `ai.retrieval.sources.remove(id, expectedVersion?)` | Remove a database definition | `id: string, expectedVersion?: string`. Pass the last read version to detect concurrent updates. | `HaiResult<void>` | `ai.retrieval.sources.remove("docs", current.version)` |
 
-#### Memory writing, filtering, and injection options
+##### Source, search, and reranking arguments
 
-| Input object or method | Fields | Defaults, conditions, and effect |
+| API or object | Fields | Behavior and defaults |
 | --- | --- | --- |
-| `ScopedMemoryBinding`, `MemoryAccessScope` | `objectId`, `scope` | The subject ID is required and comes from server authentication. An optional scope such as `{ topicId: 'shipping' }` restricts visible entries by key and value. Pass a trusted access scope to `get/update/remove` when handling external memory IDs |
-| `MemoryEntryInput` | `content`, `type`, `importance`, `objectId`, `scope`, `metadata` | Content and type are required. Types are `fact/preference/event/entity/instruction`. Importance ranges from 0 to 1 and defaults to 0.5 with the native provider. Subject, scope, and metadata are optional. Use a bound instance for subject isolation |
-| `MemoryUpdateInput` | `content`, `type`, `importance`, `metadata` | Supply only fields to update. Changing content invalidates the old vector and triggers a vector update |
-| `MemoryExtractOptions` | `types`, `model`, `systemPrompt`, `minImportance`, `objectId`, `scope`, `tempModel`, `signal` | `extract` starts with the supplied message array. Filter types and importance, which defaults to 0. Override the extraction model or prompt, or use an LLM temporary model and cancellation signal. Subject and scope set ownership |
-| `MemoryRecallOptions` | `topK`, `candidateMultiplier`, `types`, `minImportance`, `recencyWeight`, `objectId`, `scope` | `recall` uses a query string. See [AI settings](../configuration/ai.en.md) for count and candidate multiplier defaults. It expands retrieval before type, importance, and scope filtering. Recency weight ranges from 0 to 1. Omission uses `1 - recencyDecay` for the native provider and preserves retrieval order for Mem0 |
-| `MemoryInjectionOptions` | `topK`, `candidateMultiplier`, `maxTokens`, `position`, `objectId`, `scope`, `types`, `minImportance` | Extracts a query from the messages and injects up to 5 entries by default. Recall filters apply. A positive `maxTokens` caps estimated injected tokens. The default `system` appends to the system message. `before-last` inserts before the last user message |
-| `MemoryListOptions`, `MemoryListPageOptions` | `types`, `objectId`, `scope`, `limit`, page `offset` | Use the same subject and scope filters and optionally cap `list` results. Page `offset` defaults to 0 and `limit` to 20 |
-| `MemoryClearOptions`, `MemoryClearAllOptions` | `types`, `objectId`, `scope`, `confirm` | Ordinary clearing applies the subject and filters. Global clearing requires administrator authorization from the host and explicit `confirm: true` |
+| `RetrievalSource` | `id`, `collection` | Both required. Requests select a source by `id`. `collection` identifies its populated vector collection |
+| `RetrievalSource` | `name`, `url` | Optional display label and source address. Citations use them when a vector record lacks its own title or address |
+| `RetrievalSource` | `topK`, `minScore`, `filter` | Fetch `5` candidates from this source by default. Optionally set a minimum similarity and a metadata filter supported by the vector backend, such as `{ category: 'deployment' }` |
+| `retrieve` | `query`, `sources` | Pass the search text and optionally source IDs such as `['docs']`. Omission and `[]` both search all registered sources |
+| `retrieve` | `topK`, `minScore` | `topK` sets both the per-source candidate count and the combined result limit. By default each source uses its own limit or `5`, and the combined result contains at most `10` items. `minScore` overrides per-source thresholds |
+| `retrieve` | `enableRerank`, `rerankModel` | Sort on vector scores by default. `enableRerank: true` uses an initialized reranker, with optional model override. Search keeps vector scores when reranking is unavailable or fails |
+| `rerank` | `query`, `documents` | Both required. Pass candidate strings or `{ text, id? }` objects to retain a business document ID |
+| `rerank` | `model`, `topN`, `returnDocuments` | Uses the configured rerank model by default. Set `topN` to limit the rankings. Omit it to request all candidates. `returnDocuments` defaults to `false`. Set it to `true` to include text |
+| `rerankTexts` | `query`, `texts`, `topN` | Required query and string array, with an optional result count. For example, `topN: 1` requests just the highest ranked candidate |
+| `sources.update`, `sources.remove` | `expectedVersion` | Use the database source version from the last `sources.get`. A supplied version that no longer matches returns a conflict |
 
-For example, bind `memory.scoped({ objectId: 'reader-1', scope: { topicId: 'shipping' } })`, then recall `'delivery preferences'` with `{ topK: 2, types: ['preference'] }`. The successful array contains at most two entries matching that subject, topic, and type.
+#### Scenario: Register sources and rerank
 
-#### Scenario: Save and recall scoped memory
-
-Use a trusted session subject throughout. Add, read, update, recall and remove only the demo entry; administrator-wide clearing is a separate operation.
-
-```ts
-async function rememberPreference(objectId: string) {
-  // Bind the trusted subject and demo-preference topic to a memory instance for subsequent calls.
-  const memory = ai.memory.scoped({ objectId, scope: { topicId: 'demo-preference' } })
-  // Store the Chinese-reply preference in the bound scope. Success returns the entry and ID; return the failed result on persistence or embedding failure.
-  const savedResult = await memory.add({ content: 'Prefers Chinese replies', type: 'preference' })
-  if (!savedResult.success)
-    return savedResult
-  const saved = savedResult.data
-  const access = { objectId, scope: { topicId: 'demo-preference' } }
-  // Read the saved ID in the same subject and topic. Missing or out-of-scope entries fail.
-  const getResult = await ai.memory.get(saved.id, access)
-  if (!getResult.success)
-    return getResult
-  getResult.data
-  // Change this scoped entry to Japanese replies. Success returns the updated memory with a recalculated embedding; return the failed result on errors.
-  const updateResult = await ai.memory.update(saved.id, { content: 'Prefers Japanese replies' }, access)
-  if (!updateResult.success)
-    return updateResult
-  updateResult.data
-  // Find language preference memories in the bound scope. No match gives an empty array.
-  const recalledResult = await memory.recall('language preference')
-  if (!recalledResult.success)
-    return recalledResult
-  const recalled = recalledResult.data
-  const messages = [{ role: 'user' as const, content: 'Hello' }]
-  // Inject relevant scoped memories into a new list based on the Hello messages.
-  const enrichedResult = await ai.memory.injectMemories(messages, access)
-  if (!enrichedResult.success)
-    return enrichedResult
-  const enriched = enrichedResult.data
-  // Analyze the Hello message and persist any extracted memories in the same scope. The returned array can be empty.
-  const extractedResult = await ai.memory.extract(messages, access)
-  if (!extractedResult.success)
-    return extractedResult
-  const extracted = extractedResult.data
-  // List memories for the same subject and topic; return the failed result on read failure.
-  const allResult = await ai.memory.list(access)
-  if (!allResult.success)
-    return allResult
-  const all = allResult.data
-  // Read up to 20 scoped entries from offset 0 and their pagination information.
-  const pageResult = await ai.memory.listPage({ ...access, offset: 0, limit: 20 })
-  if (!pageResult.success)
-    return pageResult
-  const page = pageResult.data
-  // Delete the original preference using its ID and scope. Success has no data; a scope mismatch fails.
-  const removeResult = await ai.memory.remove(saved.id, access)
-  if (!removeResult.success)
-    return removeResult
-  // Clear the remaining preference entries only within the bound subject and topic. Success has no data.
-  const clearResult = await memory.clear({ types: ['preference'] })
-  if (!clearResult.success)
-    return clearResult
-  return { recalled, enriched, extracted, all, page }
-}
-```
-
-<a id="personas"></a>
-
-### Maintain personas and prompts: `ai.persona`
-
-Personas define role and tone while memory stores facts. Identical persona names remain isolated by owner.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.persona.save(profile)` | 保存角色 | `profile: PersonaProfileInput` | `PersonaProfile` | `ai.persona.save(personaProfile)` |
-| `ai.persona.get(id, options?)` | 读取角色 | `id: string, options?: PersonaScopeOptions`. Omit the subject to read a system persona. | `PersonaProfile` | `ai.persona.get("tutor", { objectId: "u1" })` |
-| `ai.persona.update(id, updates, options?)` | 更新角色 | `id: string, updates: PersonaProfileUpdate, options?: PersonaScopeOptions` | `PersonaProfile` | `ai.persona.update("tutor", updates, { objectId: "u1" })` |
-| `ai.persona.remove(id, options?)` | 删除角色 | `id: string, options?: PersonaScopeOptions` | `void` | `ai.persona.remove("tutor", { objectId: "u1" })` |
-| `ai.persona.list(options?)` | 列出主体角色 | `options?: PersonaScopeOptions` | `PersonaProfile[]` | `ai.persona.list({ objectId: "u1" })` |
-| `ai.persona.compose(id, options?)` | 生成系统提示词 | `id: string, options?: PersonaScopeOptions` | `string prompt` | `ai.persona.compose("tutor", { objectId: "u1" })` |
-
-#### Persona definitions, updates, and scope
-
-| Input object | Fields | Requirements, defaults, and effect |
-| --- | --- | --- |
-| `PersonaProfileInput` | `id`, `systemPrompt`, `name`, `objectId`, `traits`, `metadata` | ID and system prompt are required. Display name and metadata are optional, and traits are a string array defaulting to empty. Omit subject for system persona scope |
-| `PersonaProfileUpdate` | `name`, `systemPrompt`, `traits`, `metadata` | All optional. Pass the changed fields. Persona ID remains a separate argument |
-| `PersonaScopeOptions` | `objectId` | Optional trusted subject. `get/update/remove/list/compose` use this scope and select system persona scope when omitted |
-
-If a system persona and reader-1’s custom persona are both named `guide`, `get('guide', { objectId: 'reader-1' })` reads the reader’s profile. `compose` in that scope combines its system prompt and traits.
-
-#### Scenario: Maintain personas and prompts
-
-Use demo-tutor under one subject; compose returns prompt text without changing model permissions.
-
-```ts
-async function usePersona(objectId: string) {
-  const access = { objectId }
-  // Save demo-tutor with the stated prompt for this subject. Success returns the full profile; return the failed result on storage failure.
-  const saveResult = await ai.persona.save({ id: 'demo-tutor', objectId, name: 'Tutor', systemPrompt: 'Explain terms clearly.' })
-  if (!saveResult.success)
-    return saveResult
-  saveResult.data
-  // Read the profile ID in the same subject scope. A missing profile returns a failed result.
-  const getResult = await ai.persona.get('demo-tutor', access)
-  if (!getResult.success)
-    return getResult
-  getResult.data
-  // Rename this subject's demo-tutor to Order tutor and return the updated profile.
-  const updateResult = await ai.persona.update('demo-tutor', { name: 'Order tutor' }, access)
-  if (!updateResult.success)
-    return updateResult
-  updateResult.data
-  // List profiles for this subject, including the updated profile.
-  const profilesResult = await ai.persona.list(access)
-  if (!profilesResult.success)
-    return profilesResult
-  const profiles = profilesResult.data
-  // Compose the system prompt for this scoped persona ID. Success gives text; a missing profile fails.
-  const promptResult = await ai.persona.compose('demo-tutor', access)
-  if (!promptResult.success)
-    return promptResult
-  const prompt = promptResult.data
-  // Remove the example profile for this subject. Success has no data.
-  const removeResult = await ai.persona.remove('demo-tutor', access)
-  if (!removeResult.success)
-    return removeResult
-  return { profiles, prompt }
-}
-```
-
-<a id="token-summary"></a>
-
-### Estimate and compress context: `ai.token`, `summary`, `compress`
-
-Estimate message budgets before summarizing or compressing. Estimates are not exact provider billing counts.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.token.estimateText(text)` | 估算单段 Token | `text: string` | `direct number; estimate, not billing usage` | `ai.token.estimateText("Hello 世界")` |
-| `ai.token.estimateMessages(messages)` | 估算消息 Token | `messages: ChatMessage[]` | `direct number including protocol overhead` | `ai.token.estimateMessages(messages)` |
-| `ai.summary.generate(messages, options?)` | 生成摘要文本 | `messages: ChatMessage[], options?: SummaryOptions` | `string` | `ai.summary.generate(messages)` |
-| `ai.summary.summarize(messages, options?)` | 生成摘要及覆盖信息 | `messages: ChatMessage[], options?: SummaryOptions` | `{ summary, tokenCount, coveredMessages }` | `ai.summary.summarize(messages)` |
-| `ai.compress.tryCompress(messages, options?)` | 按预算压缩 | `messages: ChatMessage[], options?: CompressOptions` | `CompressResult: messages and original/compressed token counts` | `ai.compress.tryCompress(messages, { maxTokens: 4000 })` |
-
-#### Summary, budget, and compression fields
-
-Estimation takes a single `text` or ordered `messages`. Summarization and compression take message arrays and use estimated counts for budgets.
-
-| Input object | Fields | Defaults and effect |
-| --- | --- | --- |
-| `SummaryOptions` | `model`, `temperature`, `systemPrompt`, `previousSummary` | The model follows the summary settings. Temperature defaults to 0.3. Override the instruction or supply a previous summary to incorporate new messages |
-| `CompressOptions` | `strategy`, `maxTokens` | Defaults come from [AI settings](../configuration/ai.en.md). `sliding-window` drops the oldest messages, `summary` summarizes older content, and `hybrid` tries windowing before summarization. The budget is in tokens. A value of 0 uses 80% of the model’s budget |
-| `CompressOptions` | `preserveSystem`, `preserveLastN`, `summaryModel` | Keep system messages by default. The recent-message count follows settings and the summary model can be overridden. Protected messages over budget return `CONTEXT_BUDGET_EXCEEDED` |
-
-With `{ strategy: 'sliding-window', maxTokens: 100, preserveLastN: 2 }`, success has an estimated `compressedTokens` no greater than 100 and protects the two latest messages.
-
-#### Scenario: Estimate and compress context
-
-```ts
-const messages = [{ role: 'user' as const, content: 'Order is pending.' }]
-// Estimate tokens for the literal text locally. The result is approximate.
-const textTokens = ai.token.estimateText('Order is pending.') // estimate number
-// Estimate the one user message above, including message overhead.
-const messageTokens = ai.token.estimateMessages(messages) // estimate including message overhead
-```
-
-Concrete text and messages produce nonnegative estimates. Summary and compression call real models; options determine summaries and preserved messages.
-
-[Detailed parameters and workflows](ai.md#token-summary)
-
-<a id="contexts"></a>
-
-### Manage sessions and turns: `ai.context`
-
-Create or restore a manager, add messages, chat and persist. Commit voice turns after confirmed delivery.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.context.createManager(options)` | 开始多轮对话 | `options: ContextManagerOptions`. Options require `scope.objectId` and `scope.sessionId`. | `ContextManager` | `ai.context.createManager({ scope: { objectId: "u1", sessionId: "s1" } })` |
-| `ai.context.restoreManager(scope, options?)` | 恢复对话 | `scope: InteractionScope, options?: Omit<ContextManagerOptions, 'scope'>` | `ContextManager` | `ai.context.restoreManager({ objectId: "u1", sessionId: "s1" })` |
-| `ai.context.listSessions(objectId)` | 列出可恢复会话 | `objectId: string` | `SessionInfo[]` | `ai.context.listSessions("u1")` |
-| `ai.context.renameSession(scope, title)` | 修改会话标题 | `scope: InteractionScope, title: string` | `void` | `ai.context.renameSession({ objectId: "u1", sessionId: "s1" }, "订单讨论")` |
-| `ai.context.removeSession(scope)` | 删除指定会话 | `scope: InteractionScope` | `void; tombstone prevents scope reuse` | `ai.context.removeSession({ objectId: "u1", sessionId: "s1" })` |
-| `manager.addMessage(message)` | 补充对话消息 | `message: ChatMessage` | `Promise<HaiResult<void>>` | `manager.addMessage({ role: "user", content: "你好" })` |
-| `manager.getMessages()` | 读取对话快照 | No arguments | `HaiResult<ChatMessage[]>` | `manager.getMessages()` |
-| `manager.reload()` | 刷新共享快照 | No arguments | `Promise<HaiResult<void>>` | `manager.reload()` |
-| `manager.getTokenUsage()` | 观察上下文预算 | No arguments | `HaiResult<{ current, budget }>` | `manager.getTokenUsage()` |
-| `manager.getSummaries()` | 读取摘要 | No arguments | `HaiResult<SummaryResult[]>` | `manager.getSummaries()` |
-| `manager.save()` | 持久保存 | No arguments | `Promise<HaiResult<void>>` | `manager.save()` |
-| `manager.flush()` | 等待后台记忆写入 | No arguments | `Promise<HaiResult<void>>` | `manager.flush()` |
-| `manager.reset(options?)` | 终止并重置对话 | `options?: ContextResetOptions` | `Promise<HaiResult<void>>` | `manager.reset({ preserveSystemPrompt: true })` |
-| `manager.getTurns()` | 读取真实轮次 | No arguments | `HaiResult<ConversationTurn[]>` | `manager.getTurns()` |
-| `manager.markTurnSpeaking(turnId)` | 记录开始播放 | `turnId: string` | `Promise<HaiResult<void>>` | `manager.markTurnSpeaking(turnId)` |
-| `manager.commitTurn(turnId, input?)` | 提交已表达内容 | `turnId: string, input?: CommitTurnInput` | `Promise<HaiResult<void>>` | `manager.commitTurn(turnId, { text: spokenText })` |
-| `manager.interruptTurn(turnId, input?)` | 提交打断前内容 | `turnId: string, input?: CommitTurnInput` | `Promise<HaiResult<void>>` | `manager.interruptTurn(turnId, { text: spokenText })` |
-| `manager.consolidate(options?)` | 固化长期记忆 | `options?: ConsolidateOptions` | `Promise<HaiResult<{ summary, memories }>>` | `manager.consolidate({ scope: { personaId: "tutor" } })` |
-| `manager.chat(message, options?)` | 多轮回答 | `message: string, options?: ContextChatOptions` | `Promise<HaiResult<ContextChatResult>>` | `manager.chat("请继续")` |
-| `manager.chatStream(message, options?)` | 多轮流式回答 | `message: string, options?: ContextChatOptions` | `AsyncIterable<ContextStreamEvent>` | `manager.chatStream("请继续")` |
-
-#### Session scope, generation, and commit arguments
-
-| Input object or method | Fields | Defaults, conditions, and effect |
-| --- | --- | --- |
-| `createManager`, `restoreManager` | `scope`, `systemPrompt`, `model`, `temperature` | The scope requires a server-verified nonempty `objectId` and `sessionId`. Include scope in creation options or pass it separately when restoring. Creation can prepend a system prompt. Model and temperature override generation defaults |
-| `ContextManagerOptions` | `turnCommit`, `concurrency` | Default `auto` commits the full generated text. `manual` returns a pending turn. Default `reject` reports `CONTEXT_BUSY` with an active turn in the same scope. `queue` waits for the prior turn to end and supports cancellation |
-| `ContextManagerOptions` | `compress` | [Compression options](#token-summary) override defaults. `auto` defaults to `true`. Set `false` to skip automatic compression |
-| `ContextManagerOptions.memory` | `enable`, `enableExtract`, `scope`, `types`, `minImportance` | Injection and automatic extraction have separate switches, both off by default. The remaining fields apply business scope, type, and importance filters to [memory operations](#memory) |
-| `ContextManagerOptions.memory` | `topK`, `maxTokens`, `position`, `extractionModel`, `extractionSystemPrompt` | The first three control injection count, estimated token budget, and placement. The last two override the model and instruction for automatic extraction |
-| `ContextManagerOptions` | `rag`, `reasoning`, `tools`, `maxToolRounds` | RAG and reasoning are disabled by default. Set `enable` and use `sources/topK/minScore/enableRerank/rerankModel` from [RAG](#rag) or `strategy/maxRounds` from [reasoning](#reasoning). Supply an [authorized tool registry](tools.en.md#registry). Tool rounds default to 10 |
-| `manager.chat/chatStream` | `message`, `model`, `temperature`, `enablePersist`, `signal` | Require the user text. Override the model and temperature for this turn or cancel generation. `enablePersist` defaults to off for internal LLM history while the manager owns context persistence |
-| `commitTurn/interruptTurn`, `markTurnSpeaking` | `turnId`, `input.text` | Use the current turn ID. Supply the text actually played or displayed. Omission commits the full generated text for commit and an empty string for interrupt. The speaking marker takes just the turn ID |
-| `reset` | `preserveSystemPrompt`, `cancelActiveTurn`, `waitForMemoryTasks` | Default to `true`, `true`, and `false`, respectively. With waiting enabled, a background memory failure preserves current context |
-| `consolidate` | `scope`, `types`, `model`, `extractionSystemPrompt` | Optionally set a lasting memory scope, types, summarization and extraction model, and extraction instruction. Omission uses the manager’s memory scope |
-| `listSessions/renameSession/removeSession`, `addMessage` | `objectId`, `scope`, `title`, `message` | Listing requires a trusted subject ID. Rename and remove require the full session scope, and rename also takes a new title. Append a `ChatMessage`, such as `{ role: 'user', content: 'What is the shipping fee?' }` |
-
-For example, `turnCommit: 'manual'` generates “It should arrive tomorrow. Watch for an update.” If playback stops after “It should arrive tomorrow,” call `interruptTurn(turnId, { text: 'It should arrive tomorrow' })`. A successful commit leaves the played text in context.
-
-#### Scenario: Manage sessions and turns
-
-Several requests or nodes may share one scope. This shows chat generation and persistence; streamed audio uses prepareTurn / commitTurn to retain what was actually played.
-
-![Context manager: committing one turn](../images/function-ai-context-turn.en.svg)
-
-Execution ownership precedes turn mutation, and final writes still verify version and deadline. reject returns busy; queue waits. Memory extraction may continue in the background. Check save/flush results: generation completion does not prove persistence or memory success.
-
-Factories and manager methods below connect messages, budget, chat, save/flush, reload/reset and turn commits. Session listing, renaming and deletion address persisted data, not an automatically managed background service.
-
-[Detailed parameters and workflows](ai.md#contexts)
-
-<a id="files"></a>
-
-### Parse text and files: `ai.file`
-
-Node runs installed PDF and DOCX parsers in a Worker and offloads large HTML extraction. A local parser failure can fall back to OCR. The video tool validates and unpacks captures and compresses its render project in a Worker. The managed job renders the video.
-
-Validate file type and size before extracting text; OCR formats require configured models.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.file.parse(request)` | 识别文件并提取 | `request: FileParseRequest` (`signal` optional) | `FileParseResult; extraction is not HTML sanitization` | `ai.file.parse({ content: "<p>正文</p>", filename: "intro.html" })` |
-| `ai.file.parseText(content, filename?)` | 直接提取文本 | `content: Uint8Array \| string, filename?: string` | `string` | `ai.file.parseText("Hello", "intro.txt")` |
-
-#### File content and parsing options
-
-| Field | Requirements, defaults, and effect |
-| --- | --- |
-| `content`, `filename` | Content is required. Use a string for text and `Buffer` for binary data. An optional filename assists MIME detection. `parseText` takes just these two direct arguments and returns parsed text |
-| `options.mimeType`, `options.useOcr` | Set a MIME type to override detection. `useOcr: true` sends supported input to a vision model, subject to file type |
-| `options.model`, `options.systemPrompt` | Take effect for OCR. Omission uses the OCR scenario model and the configured or built-in file prompt |
-| `options.maxPages`, `options.outputFormat` | Native PDF parsing can limit pages and defaults to all. Output defaults to `text`. Use `markdown` to retain headings and similar structure in supported parsers |
-
-For example, parse `'<h1>Title</h1><p>Body</p>'` as `guide.html` with `{ outputFormat: 'markdown' }`. Success returns `method: 'html'` and preserves the heading as Markdown.
-
-#### Scenario: Parse text and files
+Prepare a populated manual collection matching the embedding dimensions, then register docs. Scores depend on the backend; removing a source retains its documents.
 
 ```ts
 // Fragment inside an async application function; return failed results to its caller.
-// Parse the supplied order-status text into the common document result. Return the failed result on a parse error.
-const plainResult = await ai.file.parseText('Order status: pending.')
-if (!plainResult.success)
-  return plainResult
-const plain = plainResult.data // parsed text result
+// Register docs for the manual vector collection. Success has no data; a duplicate ID fails.
+const addSourceResult = await ai.retrieval.addSource({ id: 'docs', collection: 'manual' })
+if (!addSourceResult.success)
+  return addSourceResult
+try {
+  // List retrieval sources without arguments. The returned array now includes docs.
+  const sources = await ai.retrieval.listSources() // direct RetrievalSource[]
+  // Find up to five deployment matches in docs, with citations. Return the failed result on missing sources or retrieval failures.
+  const foundResult = await ai.retrieval.retrieve({ query: 'deployment', sources: ['docs'], topK: 5 })
+  if (!foundResult.success)
+    return foundResult
+  const found = foundResult.data
+  // Rerank the two supplied documents for deployment relevance. The result includes ranked items and scores; return the failed result on provider errors.
+  const rankedResult = await ai.rerank.rerank({ query: 'deployment', documents: ['Deployment guide', 'Refund policy'] })
+  if (!rankedResult.success)
+    return rankedResult
+  const ranked = rankedResult.data
+  // Rerank the same texts and return only the top-ranked text.
+  const textsResult = await ai.rerank.rerankTexts('deployment', ['Deployment guide', 'Refund policy'], 1)
+  if (!textsResult.success)
+    return textsResult
+  const texts = textsResult.data
+  // found has source candidates; ranked/texts carry original indexes and relevance scores.
+}
+finally {
+  // Remove the docs source registered for this example. Success has no data; a missing source fails.
+  const removeSourceResult = await ai.retrieval.removeSource('docs')
+  if (!removeSourceResult.success)
+    return removeSourceResult
+}
 ```
 
-parse takes a file input and parseText takes text. Outputs carry text and metadata for later chunking/indexing. Unsupported formats or read failures stop ingestion.
+#### Scenario: Maintain a stored definition
 
-[Detailed parameters and workflows](ai.md#files)
+Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
 
-<a id="bounded-local-files"></a>
+```ts
+async function maintain_retrieval_sources(definition: Parameters<typeof ai.retrieval.sources.register>[0]) {
+  // Persist the supplied retrieval source definition and get its database version. Duplicate or configuration-owned IDs fail.
+  const createdResult = await ai.retrieval.sources.register(definition)
+  if (!createdResult.success)
+    return createdResult
+  const created = createdResult.data
+  // List configured and database retrieval source entries without arguments. Configuration takes precedence for duplicate IDs; the newly registered entry appears here.
+  const listedResult = await ai.retrieval.sources.list()
+  if (!listedResult.success)
+    return listedResult
+  const listed = listedResult.data
+  // Look up the saved retrieval source ID and its database version. A missing ID fails.
+  const currentResult = await ai.retrieval.sources.get(definition.id)
+  if (!currentResult.success)
+    return currentResult
+  const current = currentResult.data
+  // Replace this retrieval source definition using the observed version and get the new version. Stale versions and configuration-owned entries fail.
+  const updatedResult = await ai.retrieval.sources.update(definition, current.version)
+  if (!updatedResult.success)
+    return updatedResult
+  const updated = updatedResult.data
+  // Delete the example retrieval source entry against its latest version. Success has no data; a conflict or config-owned entry fails.
+  const removeResult = await ai.retrieval.sources.remove(definition.id, updated.version)
+  if (!removeResult.success)
+    return removeResult
+  return { created, listed, updated } // entries include value/source and database version
+}
+```
 
-For private attachments use `options.mode: "local"`. Install `pdfjs-dist` for PDF and `mammoth` for DOCX. Local parsing runs in a Node worker and is available before AI initialization. The regular mode retains OCR fallback. Local defaults are 4 MiB per file, 100 PDF pages, 512 DOCX entries and 24 MiB expanded, 12,000 UTF-16 code units of text, and 20 seconds. Page or text truncation returns an ellipsis and `metadata.truncated: true`. Oversized input, empty text, timeout, cancellation, and a busy parser return failures.
+<a id="rag"></a>
+
+### Answer with sources and citations: `ai.rag`
+
+Pass the question and registered sources to RAG, retain citations with answers and consume stream events incrementally.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.rag.query(query, options?)` | Answer using retrieved sources | `query: string, options?: RagOptions` | `Promise<HaiResult<RagResult>>`. Success includes the answer, context, and citations. | `ai.rag.query("How do I deploy?", { sources: ["docs"] })` |
+| `ai.rag.queryStream(query, options?)` | Stream an answer with its sources | `query: string, options?: RagOptions` | `AsyncIterable<RagStreamEvent>`. The `context` event carries citations. Retrieval and generation failures can end iteration with an error. | `ai.rag.queryStream("How do I deploy?", { sources: ["docs"] })` |
+
+##### Question and `RagOptions`
+
+Both methods take a required `query` string and an optional `options` object.
+
+| Option | Behavior and default |
+| --- | --- |
+| `sources` | Source ID array. Omission and `[]` both search all registered sources. Pass `['docs']` to search deployment documentation after the application authorizes that source |
+| `topK`, `minScore` | `topK` defaults to `5` and limits both candidates per source and total context items. `minScore` overrides source thresholds and otherwise inherits them |
+| `enableRerank`, `rerankModel` | Enable an initialized reranker with `true` and optionally override its model. The default ranking uses vector scores |
+| `model`, `temperature` | Override the answer model or sampling temperature. Otherwise use LLM settings. For example, `temperature: 0.2` reduces sampling randomness |
+| `systemPrompt`, `messages` | Replace the built-in instruction for answering from sources. The retrieved context is still appended to it. Pass earlier chat messages in `messages`. The framework appends the current `query` |
+| `formatContext` | Convert retrieved `RagContextItem[]` into a string for the model. The default is a numbered source list. For example, `items => items.map(item => item.content).join('\n\n')` supplies only the excerpt text in the prompt |
+| `objectId`, `sessionId` | Server-selected subject and session IDs for the internal LLM's conversation history. With a subject and persistence enabled, an omitted session ID uses `default` |
+| `enablePersist` | Allows the internal LLM to save history by default. Pass `false` when the application already records the turn |
+| `signal` | Optional request `AbortSignal` to cancel LLM generation |
+
+#### Scenario: Cite the published shipping policy
+
+Run against a dedicated test collection. Register the embedding model and `shipping-docs` source in configuration and authorize that source for the test app. [Knowledge and retrieval setup](../configuration/ai.en.md#knowledge)
 
 ```ts
 import { ai } from '@h-ai/ai'
 
-// Parse the supplied private text in Node without AI init. Inspect the HaiResult before reading the body.
-const parsed = await ai.file.parse({
-  content: new TextEncoder().encode('Internal review'),
-  filename: 'review.txt',
-  options: { mode: 'local', maxInputBytes: 1024, timeoutMs: 5000 },
-})
-if (parsed.success) {
-  const body = parsed.data.text // "Internal review"
-}
-else {
-  const errorCode = parsed.error.code
+export async function answerShippingQuestion() {
+  // Prepare the configured collection in a test store. Stop on setup failure.
+  const setup = await ai.knowledge.setup()
+  if (!setup.success)
+    return setup
+
+  // Publish the shipping policy. The client uses title and url to display its source.
+  const published = await ai.knowledge.ingest({
+    documentId: 'shipping-policy',
+    title: 'Shipping policy',
+    url: 'https://orders.example.com/help/shipping',
+    content: 'Express delivery takes two business days.',
+  })
+  if (!published.success)
+    return published
+
+  // Retrieve and generate using an authorized source. Success returns an answer with citations.
+  const answer = await ai.rag.query('How long does express delivery take?', {
+    sources: ['shipping-docs'],
+    enablePersist: false,
+  })
+  if (!answer.success)
+    return answer
+  return {
+    text: answer.data.answer,
+    citations: answer.data.citations,
+  }
 }
 ```
+
+Success yields answer text and a citation array. Check the citations for document `shipping-policy` and the configured source collection. Wording varies by model. The UI can display the citation’s `title` and `url`. [Retrieval response structure](../data/ai.en.md#api-payloads)
+
+#### Scenario: Answer with sources and citations
+
+```ts
+// Fragment inside an async application function; return failed results to its caller.
+// Retrieve deployment context from docs and ask the model. Success includes answer, context, and citations; return the failed result on retrieval or generation failure.
+const answerResult = await ai.rag.query('How do I deploy?', { sources: ['docs'] })
+if (!answerResult.success)
+  return answerResult
+const answer = answerResult.data
+// answer contains answer, context, citations, query and model
+// Stream the same deployment question over docs and consume context, text deltas, and the completion event.
+for await (const event of ai.rag.queryStream('How do I deploy?', { sources: ['docs'] })) {
+  // Keep event.citations on the context event, render delta text, and finalize on done.
+}
+```
+
+docs must be registered and authorized. Text varies and citations refer to retrieved content. A failed stream must not become a complete successful answer.
+
+[Detailed parameters and workflows](ai.md#rag)
 
 <a id="reasoning"></a>
 
@@ -1093,10 +1174,10 @@ Use an explicit reasoning request for complex tasks and consume final results or
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.reasoning.run(query, options?)` | 多步骤求解 | `query: string, options?: ReasoningOptions` | `ReasoningResult` | `ai.reasoning.run("审查方案", { strategy: "cot" })` |
-| `ai.reasoning.runStream(query, options?)` | 观察推理过程 | `query: string, options?: ReasoningOptions` | `AsyncIterable<ReasoningStreamEvent>` | `ai.reasoning.runStream("审查方案", { strategy: "react" })` |
+| `ai.reasoning.run(query, options?)` | Run multi-step reasoning | `query: string, options?: ReasoningOptions` | `ReasoningResult` | `ai.reasoning.run("审查方案", { strategy: "cot" })` |
+| `ai.reasoning.runStream(query, options?)` | Stream reasoning progress | `query: string, options?: ReasoningOptions` | `AsyncIterable<ReasoningStreamEvent>` | `ai.reasoning.runStream("审查方案", { strategy: "react" })` |
 
-#### Reasoning options
+##### Reasoning options
 
 | Field | Defaults and effect |
 | --- | --- |
@@ -1108,11 +1189,26 @@ Use an explicit reasoning request for complex tasks and consume final results or
 
 For `{ strategy: 'cot', enablePersist: false }`, the question goes through one strategy call and success contains the generated answer. This example needs no tool registry.
 
-#### Scenario: Run multi-step reasoning
+#### Scenario: Compare two delivery times
 
-run takes a problem/options and returns a reasoning result. runStream yields events; text and order depend on the model and iteration failures must be reported.
+Use the configured reasoning model to compare delivery commitments. The `cot` strategy asks the model for a solution.
 
-[Detailed parameters and workflows](ai.md#reasoning)
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function compareDeliveryDates() {
+  // Supply a calculation and a strategy. The result contains the answer or the model or strategy failure.
+  const result = await ai.reasoning.run(
+    'Express takes 2 business days and standard takes 5. How many business days earlier does express arrive?',
+    { strategy: 'cot', enablePersist: false },
+  )
+  if (!result.success)
+    return result
+  return result.data.answer
+}
+```
+
+The result is suitable for display and should say express arrives three business days earlier. Handle errors during iteration when streaming.
 
 <a id="audio"></a>
 
@@ -1124,18 +1220,18 @@ Inspect model capabilities before choosing complete or streaming audio. Browser 
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.audio.transcribe(request)` | 识别完整音频 | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
-| `ai.audio.transcribeStream(request)` | 持续语音识别 | `request: TranscriptionStreamRequest`. Provide complete audio or an audio chunk stream. | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
-| `ai.audio.synthesize(request)` | 合成完整语音 | `request: SynthesisRequest` | `SynthesisResult: audio and duration metadata` | `ai.audio.synthesize({ text: "你好" })` |
-| `ai.audio.synthesizeStream(request)` | 按段合成 | `request: SynthesisStreamRequest`. Provide text or a stream of asynchronous text segments. | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
-| `ai.audio.getCapabilities(request)` | 先检查模型能力 | `request: AudioCapabilitiesRequest`. Choose `transcribe` or `synthesize` for `operation` and optionally select a model. | `AudioModelCapabilities` | `ai.audio.getCapabilities({ operation: "synthesize" })` |
-| `ai.audio.models.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.audio.models.list()` |
-| `ai.audio.models.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.audio.models.get("speech")` |
-| `ai.audio.models.register(input)` | 登记数据库定义 | `input: z.input<typeof AudioModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.audio.models.register(audioModelDefinition)` |
-| `ai.audio.models.update(input, expectedVersion?)` | 按版本替换定义 | `input: z.input<typeof AudioModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.audio.models.update(audioModelDefinition, current.version)` |
-| `ai.audio.models.remove(id, expectedVersion?)` | 删除数据库定义 | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.audio.models.remove("speech", current.version)` |
+| `ai.audio.transcribe(request)` | Transcribe complete audio | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
+| `ai.audio.transcribeStream(request)` | Stream audio transcription | `request: TranscriptionStreamRequest`. Provide complete audio or an audio chunk stream. | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
+| `ai.audio.synthesize(request)` | Synthesize a complete audio output | `request: SynthesisRequest` | `SynthesisResult: audio and duration metadata` | `ai.audio.synthesize({ text: "你好" })` |
+| `ai.audio.synthesizeStream(request)` | Synthesize speech by segment | `request: SynthesisStreamRequest`. Provide text or a stream of asynchronous text segments. | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
+| `ai.audio.getCapabilities(request)` | Check capabilities against the current model catalog | `request: AudioCapabilitiesRequest`. Choose `transcribe` or `synthesize` for `operation` and optionally select a model. | `Promise<HaiResult<AudioModelCapabilities>>`. Reads the merged catalog without calling the model service | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
+| `ai.audio.models.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.audio.models.list()` |
+| `ai.audio.models.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.audio.models.get("speech")` |
+| `ai.audio.models.register(input)` | Register a database entry | `input: z.input<typeof AudioModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.audio.models.register(audioModelDefinition)` |
+| `ai.audio.models.update(input, expectedVersion?)` | Replace an entry by version | `input: z.input<typeof AudioModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.audio.models.update(audioModelDefinition, current.version)` |
+| `ai.audio.models.remove(id, expectedVersion?)` | Remove a database entry | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.audio.models.remove("speech", current.version)` |
 
-#### Transcription, synthesis, and capability fields
+##### Transcription, synthesis, and capability fields
 
 | Input object | Fields | Requirements, defaults, and conditions |
 | --- | --- | --- |
@@ -1152,12 +1248,49 @@ Inspect model capabilities before choosing complete or streaming audio. Browser 
 
 For example, transcribe prepared audio with `{ timestampGranularities: ['word'], strictCapabilities: true }`. A supporting model can return word times in milliseconds. An unsupported model returns a capability error before dispatch.
 
+#### Scenario: Transcribe synthesized speech
+
+Use `speech-out` and `speech-in` to test a delivery message on the initialized Node service. The two models must support WAV synthesis and transcription respectively. [Audio model settings](../configuration/ai.en.md#media)
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function voiceRoundTrip() {
+  // Look up the synthesis model capabilities. This reads the catalog to verify the entry.
+  const capabilities = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'speech-out' })
+  if (!capabilities.success)
+    return capabilities
+
+  // Synthesize the test sentence to WAV with the configured model.
+  const speech = await ai.audio.synthesize({
+    text: 'Your order has shipped.',
+    model: 'speech-out',
+    format: 'wav',
+  })
+  if (!speech.success)
+    return speech
+
+  // Test transcription with the WAV just generated. Returns text or a provider failure.
+  return ai.audio.transcribe({
+    audio: speech.data,
+    model: 'speech-in',
+  })
+}
+```
+
+Check `success` and read `data.text`. Its meaning should match the input, with case and punctuation determined by the transcription model. For browser audio and continuous input, see the recording workflow below.
+
 #### Scenario: Transcribe and synthesize audio
 
 ASR takes real audio bytes and TTS text, returning transcription or formatted audio. Stream methods yield events/bytes. Model CRUD uses stable names; credential checks are described in lifecycle.
 
-[Detailed parameters and workflows](ai.md#audio)
+Node applies `audio.maxAudioBytes` to the total bytes in a transcription stream. `audio.maxStreamDurationMs` includes time spent waiting for the next audio chunk or synthesis text segment.
 
+Qwen and Doubao apply the model `timeout` to a complete request, including the wait for provider results. An explicit provider rejection returns `AUDIO_UPSTREAM_ERROR`. When IndexTTS synthesizes a complete segment, the stream reports the actual sample rate and channel count from the response in `segment_started`. [Model services](../../../packages/ai/models/README.md)
+
+For the browser client's `transcribeStream`, a complete audio buffer uses buffered transcription and yields one final result. An asynchronous stream of audio chunks uses continuous WebSocket input. The browser client rejects transcription options `timestampGranularities`, `vad`, and `strictCapabilities`, and synthesis options `language`, `speakerReference`, `styleReference`, `styleStrength`, `speed`, `strictCapabilities`, `targetDurationMs`, and `durationToleranceMs`. These options raise `AUDIO_UNSUPPORTED_INPUT` before the client requests a ticket. Use the Node API in your application's server for advanced audio options.
+
+[Detailed parameters and workflows](ai.md#audio)
 
 <a id="browser-recording"></a>
 
@@ -1237,14 +1370,14 @@ Generate images from prompts and configured models. Successful results contain i
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.image.generate(request)` | 生成或参考图片 | `request: GenerateImageRequest` | `{ images: GeneratedImage[] } with bytes/MIME` | `ai.image.generate({ prompt: "一座灯塔" })` |
-| `ai.image.models.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.image.models.list()` |
-| `ai.image.models.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.image.models.get("poster")` |
-| `ai.image.models.register(input)` | 登记数据库定义 | `input: z.input<typeof ImageModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.image.models.register(imageModelDefinition)` |
-| `ai.image.models.update(input, expectedVersion?)` | 按版本替换定义 | `input: z.input<typeof ImageModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.image.models.update(imageModelDefinition, current.version)` |
-| `ai.image.models.remove(id, expectedVersion?)` | 删除数据库定义 | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.image.models.remove("poster", current.version)` |
+| `ai.image.generate(request)` | Generate images with optional references | `request: GenerateImageRequest` | `{ images: GeneratedImage[] } with bytes/MIME` | `ai.image.generate({ prompt: "一座灯塔" })` |
+| `ai.image.models.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.image.models.list()` |
+| `ai.image.models.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.image.models.get("poster")` |
+| `ai.image.models.register(input)` | Register a database entry | `input: z.input<typeof ImageModelEntrySchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.image.models.register(imageModelDefinition)` |
+| `ai.image.models.update(input, expectedVersion?)` | Replace an entry by version | `input: z.input<typeof ImageModelEntrySchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.image.models.update(imageModelDefinition, current.version)` |
+| `ai.image.models.remove(id, expectedVersion?)` | Remove a database entry | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.image.models.remove("poster", current.version)` |
 
-#### Image request fields
+##### Image request fields
 
 | Field | Requirements, defaults, and conditions |
 | --- | --- |
@@ -1256,12 +1389,29 @@ Generate images from prompts and configured models. Successful results contain i
 
 For `{ prompt: 'A lighthouse in black-and-white line art', size: { width: 1024, height: 1024 } }` with a supporting model, success contains the generated image bytes and MIME type.
 
-#### Scenario: Generate images and manage models
+The JSON success response budget allows the maximum number of Base64-encoded images, plus 64 KiB for metadata, subject to the Node string-length limit. The provider checks the count and the bytes in each decoded image. Error responses have a 64 KiB budget.
 
-generate takes a prompt and returns image data with model information. Format, size and storage prerequisites follow. Model management does not generate images.
+#### Scenario: Generate a parcel illustration
 
-[Detailed parameters and workflows](ai.md#images)
+Register `pictures` with its provider key and confirm that the model supports the example dimensions. [Image model settings](../configuration/ai.en.md#media)
 
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function drawParcel() {
+  // Generate one image with the configured model. Return failures and let the app display or save the output.
+  const result = await ai.image.generate({
+    prompt: 'A simple illustration of a parcel beside a delivery notice',
+    model: 'pictures',
+    size: { width: 1024, height: 1024 },
+  })
+  if (!result.success)
+    return result
+  return result.data
+}
+```
+
+On success, use bytes and MIME types from `data.images` to display previews or save them with the app’s file service. Handle configured input or output bounds as errors.
 
 #### Scenario: Maintain a stored definition
 
@@ -1297,6 +1447,231 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 }
 ```
 
+<a id="mcp"></a>
+
+### Publish and call MCP: `ai.mcp`
+
+Distinguish local registrations from remote services and authorize each remote call using current identity.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.mcp.registerTool(definition, handler)` | Register a process-local tool | `definition: MCPToolDefinition, handler: MCPToolHandler<TInput, TOutput>` | `void` | `ai.mcp.registerTool(mcpToolDefinition, toolHandler)` |
+| `ai.mcp.registerResource(resource, handler)` | Register a resource | `resource: MCPResource, handler: () => Promise<MCPResourceContent>` | `void` | `ai.mcp.registerResource(resourceDefinition, readContent)` |
+| `ai.mcp.registerPrompt(prompt, handler)` | Register a prompt | `prompt: MCPPrompt, handler: (args: Record<string, string>) => Promise<MCPPromptMessage[]>` | `void` | `ai.mcp.registerPrompt(promptDefinition, buildMessages)` |
+| `ai.mcp.callTool(name, args, context?)` | Call a registered tool | `name: string, args: unknown, context?: MCPContext`. `args` follows the registered tool’s input contract. | `unknown tool result` | `ai.mcp.callTool("search", { query: "配置" })` |
+| `ai.mcp.readResource(uri)` | Read a resource | `uri: string` | `MCPResourceContent with exactly text or blob` | `ai.mcp.readResource("docs://intro")` |
+| `ai.mcp.getPrompt(name, args)` | Build a prompt | `name: string, args: Record<string, string>` | `MCPPromptMessage[]` | `ai.mcp.getPrompt("review", { topic: "API" })` |
+| `ai.mcp.services.invoke(request, authorization)` | Invoke an authorized remote tool | `request: MCPServiceRequest, authorization: MCPServiceAuthorization`. Send the request and authorization context containing a server-verified principal and policy callback. | `HaiResult<CallToolResult>` | `ai.mcp.services.invoke(request, authorization)` |
+| `ai.mcp.services.createBroker(options)` | Provide tool access for an ACP session | `options: MCPServiceBrokerOptions`. Options include the fixed URL and live authorization callback. | `HaiResult<MCPServiceBroker>` | `ai.mcp.services.createBroker(brokerOptions)` |
+| `ai.mcp.servers.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.mcp.servers.list()` |
+| `ai.mcp.servers.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.mcp.servers.get("tools")` |
+| `ai.mcp.servers.register(input)` | Register a database entry | `input: z.input<typeof MCPExternalServerSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.mcp.servers.register(mcpServerDefinition)` |
+| `ai.mcp.servers.update(input, expectedVersion?)` | Replace an entry by version | `input: z.input<typeof MCPExternalServerSchema>, expectedVersion?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.mcp.servers.update(mcpServerDefinition, current.version)` |
+| `ai.mcp.servers.remove(id, expectedVersion?)` | Remove a database entry | `id: string, expectedVersion?: string` | `HaiResult<void>; external files/services are retained` | `ai.mcp.servers.remove("tools", current.version)` |
+
+##### MCP registration and call arguments
+
+| Input object or method | Fields | Defaults, conditions, and effect |
+| --- | --- | --- |
+| `MCPToolDefinition` | `name`, `description`, `inputSchema` | All required. Use a unique name and a JSON Schema. The framework validates `args` against that schema before running the handler |
+| `registerTool` | `handler(input, context)` | Required. Receives validated input and request context and returns a value or Promise. Failure is reported as a tool error |
+| `MCPContext` | `requestId`, `clientInfo`, `metadata` | All optional. An omitted request ID becomes a UUID. Client information has a `name` and `version`. Metadata carries application context |
+| `MCPResource` | `uri`, `name`, `description`, `mimeType` | URI and name are required. Description and MIME type are optional. `readResource` looks up the registered URI and calls a no-argument handler that returns its URI and `text` or Base64 `blob` |
+| `MCPPrompt` | `name`, `description`, `arguments` | Name is required. Declare optional arguments as `{ name, description?, required? }` entries. `required` defaults to `false` |
+| `getPrompt` | `name`, `args` | Pass a registered name and a map of strings. Required arguments must be own properties. The registered handler then renders the prompt messages |
+| `MCPServiceRequest` | `serviceId`, `tool`, `arguments` | Service ID and tool name are required. The optional argument object follows the remote tool definition. The server-side registry supplies the address and credentials |
+| `MCPServiceAuthorization` | `principal`, `authorize`, `taskId`, `signal` | The trusted principal has `tenantId` and `userId`. The callback receives the principal, request, and cancellation signal and returns allow or deny. Optional task IDs come from server bindings and `signal` cancels the wait |
+| `MCPServiceBrokerOptions` | `url`, `authorize` | Both required. The execution environment must reach the fixed endpoint. The callback checks the principal, tool, actual arguments, and task ID for each call |
+| `servers.register/update/remove` | Server input, `id`, `expectedVersion` | See [AI settings](../configuration/ai.en.md) for server fields. `get` selects an ID. Updates and removals can use the previously read database version as a concurrency condition |
+
+For a registered prompt `explain` with `arguments: [{ name: 'topic', required: true }]`, `getPrompt('explain', { topic: 'caching' })` passes the topic to the handler, which builds the messages. Passing `{}` returns an argument error before the handler runs.
+
+#### Scenario: Publish and call MCP
+
+A support app can look up an order's status and shipping policy in its server process, then prepare a prompt explaining the status. Initialize AI as shown in the [quick start](#quick-start). This example uses `order-42` as the order returned by the app and an inline policy as the resource.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+const order = { id: 'order-42', status: 'shipped' }
+const policyUri = 'docs://shipping/policy'
+
+// Register the order lookup. Stop setup if the input schema fails to compile.
+const tool = ai.mcp.registerTool({
+  name: 'order_status',
+  description: 'Look up the sample order status',
+  inputSchema: {
+    type: 'object',
+    properties: { orderId: { type: 'string', enum: [order.id] } },
+    required: ['orderId'],
+  },
+}, (input: { orderId: string }) => ({ orderId: input.orderId, status: order.status }))
+if (!tool.success) throw new Error(tool.error.message)
+
+// Register the shipping policy. The loader returns plain text for the registered URI.
+const resource = ai.mcp.registerResource({ uri: policyUri, name: 'Shipping policy' }, async () => ({
+  uri: policyUri,
+  mimeType: 'text/plain',
+  text: 'Tracking is available after shipment.',
+}))
+if (!resource.success) throw new Error(resource.error.message)
+
+// Register a prompt with a required orderId. Its handler returns one text message.
+const prompt = ai.mcp.registerPrompt({
+  name: 'explain_shipping',
+  arguments: [{ name: 'orderId', required: true }],
+}, async ({ orderId }) => [{ role: 'user', content: { type: 'text', text: `Explain the shipping status of ${orderId}.` } }])
+if (!prompt.success) throw new Error(prompt.error.message)
+
+// Look up order-42. If validation fails, the tool handler does not run.
+const status = await ai.mcp.callTool('order_status', { orderId: order.id })
+if (!status.success) throw new Error(status.error.message)
+// Read the policy using its registered URI. A failed read returns an error.
+const policy = await ai.mcp.readResource(policyUri)
+if (!policy.success) throw new Error(policy.error.message)
+// Render the prompt for the same order. Omitting orderId fails before the handler runs.
+const messages = await ai.mcp.getPrompt('explain_shipping', { orderId: order.id })
+if (!messages.success) throw new Error(messages.error.message)
+```
+
+`status.data` is `{ orderId: 'order-42', status: 'shipped' }`, `policy.data.text` contains the policy, and `messages.data` contains one user message about `order-42`. The app can show the status and policy, then decide when to send the message to its model.
+
+[Detailed parameters and workflows](ai.md#mcp)
+
+#### Scenario: Maintain a stored definition
+
+Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
+
+```ts
+async function maintain_mcp_servers(definition: Parameters<typeof ai.mcp.servers.register>[0]) {
+  // Persist the supplied MCP server definition and get its database version. Duplicate or configuration-owned IDs fail.
+  const createdResult = await ai.mcp.servers.register(definition)
+  if (!createdResult.success)
+    return createdResult
+  const created = createdResult.data
+  // List configured and database MCP server entries without arguments. Configuration takes precedence for duplicate IDs; the newly registered entry appears here.
+  const listedResult = await ai.mcp.servers.list()
+  if (!listedResult.success)
+    return listedResult
+  const listed = listedResult.data
+  // Look up the saved MCP server ID and its database version. A missing ID fails.
+  const currentResult = await ai.mcp.servers.get(definition.id)
+  if (!currentResult.success)
+    return currentResult
+  const current = currentResult.data
+  // Replace this MCP server definition using the observed version and get the new version. Stale versions and configuration-owned entries fail.
+  const updatedResult = await ai.mcp.servers.update(definition, current.version)
+  if (!updatedResult.success)
+    return updatedResult
+  const updated = updatedResult.data
+  // Delete the example MCP server entry against its latest version. Success has no data; a conflict or config-owned entry fails.
+  const removeResult = await ai.mcp.servers.remove(definition.id, updated.version)
+  if (!removeResult.success)
+    return removeResult
+  return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+<a id="a2a"></a>
+
+### Publish and call remote agents: `ai.a2a`
+
+Publish Agent Cards, register executors and handle A2A requests with host-validated addresses, identity and task ownership.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ai.a2a.createHttpHandler(options)` | Create an A2A HTTP entry point for Serv or Kit | `A2AHttpOptions.authenticate` is required. Discovery defaults to `/.well-known/agent-card.json` and RPC to `/a2a`. | `A2AHttpHandler`. Initialize AI, configure A2A and register the executor first. Invalid paths or authentication options throw `TypeError`. | `ai.a2a.createHttpHandler({ authenticate })` |
+| `ai.a2a.registerExecutor(executor)` | Register a task executor | `executor: AgentExecutor` | `HaiResult<void>` | `ai.a2a.registerExecutor(executor)` |
+| `ai.a2a.getAgentCard()` | Read the Agent Card | No arguments. Reads the configured Agent Card. | `HaiResult<A2AAgentCardDocument>` | `ai.a2a.getAgentCard()` |
+| `ai.a2a.handleRequest(requestBody, caller?)` | Handle JSON-RPC for a verified caller | `requestBody: unknown, caller?: A2AHttpIdentity` | `Promise<A2AHandleResult>` | `ai.a2a.handleRequest(body, { agentId: trustedAgentId })` |
+| `ai.a2a.getCallerIdentity(context)` | Read the trusted caller in the executor | `context: RequestContext` | `A2AHttpIdentity \| undefined` | `ai.a2a.getCallerIdentity(context)?.permissions` |
+| `ai.a2a.listMessages(filter)` | Query authorized message records | `filter: A2ATaskFilter` | `Promise<HaiResult<StorePage<A2AMessageRecord>>>` | `ai.a2a.listMessages(messageFilter)` |
+| `ai.a2a.callRemoteAgent(remoteUrl, message, options?)` | Call an approved remote agent | `remoteUrl: string, message: string, options?: A2ACallOptions` | `Promise<HaiResult<A2ACallResult>>` | `ai.a2a.callRemoteAgent("https://agent.example.com/a2a", "Analyze the orders")` |
+
+##### A2A request, page, and call arguments
+
+| Object or method | Fields | Defaults, conditions, and effect |
+| --- | --- | --- |
+| `A2AHttpOptions` | `cardPath`, `rpcPath` | Match GET Agent Card and POST JSON-RPC exactly. Supply site-root paths that include any deployment prefix. Publish the full externally reachable RPC URL in the Agent Card's `supportedInterfaces`. |
+| `A2AHttpOptions` | `authenticate` | A custom callback reads the Fetch `Request` and returns a verified `{ agentId }`. An empty result gives 401. Pass `{ verifyApiKey }` to verify the Card's configured header or query parameter, defaulting to the `x-api-key` header. Use `false` to explicitly allow anonymous callers. |
+| `A2AHttpIdentity` | `agentId`, `apiKeyId`, `scopes`, `permissions` | Effective permissions are the intersection of the current account grants and API key scopes. Use `permissions` to authorize business operations. |
+| `A2AHttpHandler` | `cardPath`, `rpcPath`, `handleRequest(request, requestId?)` | The instance exposes its mounted paths and returns a `Response` or `null` to continue host routing. RPC accepts bodies up to 2 MiB and returns JSON or SSE. Disconnecting from SSE releases the subscription. Use `CancelTask` to stop the business task. |
+| `registerExecutor`, `handleRequest` | `executor`, `requestBody`, `caller` | Supply the application executor for protocol tasks. The entry takes raw JSON-RPC and optional server-verified call context. Protocol validation errors return a protocol failure |
+| `A2ATaskFilter` | `status`, `contextId`, `callerId`, `since`, `limit`, `offset` | Filter by message role `user/agent`, context, or trusted caller. `since` is an inclusive starting timestamp in Unix milliseconds. Defaults are offset 0 and limit 50 |
+| `callRemoteAgent`, `A2ACallOptions` | `remoteUrl`, `message`, `timeout`, `headers` | The remote address and text are required. Timeout defaults to 60000 ms. Pass additional server-side headers, with case-insensitive overrides of the same name |
+
+For `{ callerId: 'docs-reader', status: 'agent', limit: 10 }`, the page contains at most ten agent messages for that caller. Task outcomes are available on their corresponding task results.
+
+<a id="a2a-http-example"></a>
+
+#### Scenario: Publish the orders assistant to a partner
+
+A partner system discovers the order backlog assistant through its Agent Card. Enable IAM `login.apikey`, grant `orders:read` to the partner account and issue a key with `scopes: [orders:read]`. In `_ai.yml`, set `a2a.agentCard.url: https://orders.example.com/partners/orders` and `a2a.security.apiKey: { in: header, name: x-api-key }`.
+
+After initializing AI and IAM, pass the application’s partner-specific order query to this factory. The executor checks effective permissions before it reads the caller’s orders.
+
+```sh
+pnpm add @h-ai/core @h-ai/iam
+```
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { ai } from '@h-ai/ai'
+import { core } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
+
+export function createPartnerA2A(loadBacklogSummary: (partnerId: string) => Promise<string>) {
+  const registered = ai.a2a.registerExecutor({
+    async execute(context, bus) {
+      const caller = ai.a2a.getCallerIdentity(context)
+      const text = caller && core.auth.matchPermission('orders:read', caller.permissions ?? [])
+        ? await loadBacklogSummary(caller.agentId)
+        : 'This partner is not authorized to read the order backlog.'
+      bus.publish(ai.AgentEvent.message(ai.Message.fromJSON({
+        messageId: randomUUID(),
+        role: 'ROLE_AGENT',
+        parts: [{ text }],
+      })))
+      bus.finished()
+    },
+    async cancelTask(_taskId, bus) {
+      bus.finished()
+    },
+  })
+  if (!registered.success)
+    throw new Error(registered.error.message)
+
+  return ai.a2a.createHttpHandler({
+    rpcPath: '/partners/orders',
+    authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) },
+  })
+}
+```
+
+Pass the result as the Serv or Kit `a2a` option. The partner reads `GET /.well-known/agent-card.json` and sends `SendMessage` with `X-API-Key` to the advertised RPC address. Invalid credentials and deactivated accounts receive 401. A verification service failure returns 503. The executor returns a denial message if the authenticated caller lacks permission. [Mount and call with Serv](serv.en.md#shared-a2a-http) · [Mount and call with Kit](kit.en.md#kit-a2a)
+
+The partner service can also make this request with the AI client. Call `ai.init()` and pass the key retrieved from the service’s secret storage.
+
+```ts
+import { ai } from '@h-ai/ai'
+import { core } from '@h-ai/core'
+
+export async function requestBacklog(rawKey: string) {
+  const result = await ai.a2a.callRemoteAgent(
+    'https://orders.example.com/partners/orders',
+    'Summarize my open orders',
+    { headers: { 'x-api-key': rawKey } },
+  )
+  return result.success ? core.ok(result.data.responseText ?? '') : result
+}
+```
+
+Sending, subscribing, and cancelling each track the execution generation selected when the request begins. If the task advances while a request waits, the request fails with a protocol error and the client can subscribe again using the same task ID. The journal reserves room for the final state. Older journals that are already full can still record interruption and deliver the final task to subscribers.
+
 <a id="acp"></a>
 
 ### Manage agents, workspaces and ACP sessions: `ai.acp`
@@ -1307,52 +1682,52 @@ Bind trusted identity, register agents/workspaces and create sessions. Verify ap
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `ai.acp.scoped(scope)` | 给当前工作区或用户创建限定范围的 Agent API | `scope: RunnerScope`. The application supplies the scope from the authenticated identity. | `plan`; `sessions`; `tasks`; `approvals` | `const agent = ai.acp.scoped(identity)` |
+| `ai.acp.scoped(scope)` | Create a subject-scoped agent API | `scope: RunnerScope`. The application supplies the scope from the authenticated identity. | `plan`; `sessions`; `tasks`; `approvals` | `const agent = ai.acp.scoped(identity)` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | Recover an accepted turn receipt | `sessionId: string, idempotencyKey: string`. Use the original session and the idempotency key from the submission. | `HaiResult<{ taskId, status }\|null>` with `null` when no execution is found | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
-| `ai.acp.agents.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
-| `ai.acp.agents.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
-| `ai.acp.agents.register(input)` | 登记数据库定义 | `input: z.input<typeof ACPAgentSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.agents.register(agentDefinition)` |
-| `ai.acp.agents.update(input, version?)` | 按版本替换定义 | `input: z.input<typeof ACPAgentSchema>, version?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.acp.agents.update(agentDefinition, current.version)` |
-| `ai.acp.agents.remove(id, version?)` | 删除数据库定义 | `id: string, version?: string`. Removal requires the agent to have no session references. | `HaiResult<void>; external files/services are retained` | `ai.acp.agents.remove("coder", current.version)` |
-| `ai.acp.workspaces.list()` | 列出合并清单 | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.workspaces.list()` |
-| `ai.acp.workspaces.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.workspaces.get("project")` |
-| `ai.acp.workspaces.register(input)` | 登记数据库定义 | `input: z.input<typeof ACPWorkspaceSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.workspaces.register(workspaceDefinition)` |
-| `ai.acp.workspaces.update(input, version?)` | 按版本替换定义 | `input: z.input<typeof ACPWorkspaceSchema>, version?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.acp.workspaces.update(workspaceDefinition, current.version)` |
-| `ai.acp.workspaces.remove(id, version?)` | 删除数据库定义 | `id: string, version?: string`. Removal requires the workspace to have no session references. | `HaiResult<void>; external files/services are retained` | `ai.acp.workspaces.remove("project", current.version)` |
-| `ai.acp.agents.initialize(id, modelId?)` | 预检适配器配置 | `id: string, modelId?: string` | `HaiResult<{ agentId, mode, modelIds }>; no credentials` | `ai.acp.agents.initialize("coder")` |
-| `ai.acp.agents.check(id, options?)` | 实际连接并握手 | `id: string, options?: ACPClientOptions & { workspaceId?: string }` | `HaiResult<native initialize response>; owned connection is closed` | `ai.acp.agents.check("coder", { workspaceId: "project" })` |
-| `ai.acp.workspaces.prepare(id)` | 准备工作目录 | `id: string` | `HaiResult<main absolute path>; dirty content is retained` | `ai.acp.workspaces.prepare("project")` |
-| `ai.acp.workspaces.importFiles(id, files)` | 导入受控文件 | `id: string, files: Array<{ path: string, content: string \| Uint8Array }>`. Each file path is relative to the workspace. | `HaiResult<{ imported: string[] }>; no overwrite` | `ai.acp.workspaces.importFiles("project", [{ path: "notes.txt", content: "需求" }])` |
-| `ai.acp.sessions.create(options)` | 启动受管开发会话 | `options: ACPCreateSessionOptions` | `HaiResult<managed session handle>` | `ai.acp.sessions.create({ agentId: "coder", workspaceId: "project", newWorktree: true })` |
-| `ai.acp.sessions.get(id)` | 读取会话句柄 | `id: string` | `HaiResult<managed session handle>; does not resume` | `ai.acp.sessions.get("task-1")` |
-| `ai.acp.sessions.list(workspaceId?)` | 查询受管会话 | `workspaceId?: string` | `HaiResult<ACPSessionInfo[]>` | `ai.acp.sessions.list("project")` |
+| `ai.acp.agents.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
+| `ai.acp.agents.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
+| `ai.acp.agents.register(input)` | Register a database entry | `input: z.input<typeof ACPAgentSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.agents.register(agentDefinition)` |
+| `ai.acp.agents.update(input, version?)` | Replace an entry by version | `input: z.input<typeof ACPAgentSchema>, version?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.acp.agents.update(agentDefinition, current.version)` |
+| `ai.acp.agents.remove(id, version?)` | Remove a database entry | `id: string, version?: string`. Removal requires the agent to have no session references. | `HaiResult<void>; external files/services are retained` | `ai.acp.agents.remove("coder", current.version)` |
+| `ai.acp.workspaces.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.workspaces.list()` |
+| `ai.acp.workspaces.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.workspaces.get("project")` |
+| `ai.acp.workspaces.register(input)` | Register a database entry | `input: z.input<typeof ACPWorkspaceSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.workspaces.register(workspaceDefinition)` |
+| `ai.acp.workspaces.update(input, version?)` | Replace an entry by version | `input: z.input<typeof ACPWorkspaceSchema>, version?: string` | `HaiResult<AIResourceEntry>; full replacement, conflict fails` | `ai.acp.workspaces.update(workspaceDefinition, current.version)` |
+| `ai.acp.workspaces.remove(id, version?)` | Remove a database entry | `id: string, version?: string`. Removal requires the workspace to have no session references. | `HaiResult<void>; external files/services are retained` | `ai.acp.workspaces.remove("project", current.version)` |
+| `ai.acp.agents.initialize(id, modelId?)` | Validate adapter configuration | `id: string, modelId?: string` | `HaiResult<{ agentId, mode, modelIds }>; no credentials` | `ai.acp.agents.initialize("coder")` |
+| `ai.acp.agents.check(id, options?)` | Connect and run the handshake | `id: string, options?: ACPClientOptions & { workspaceId?: string }` | `HaiResult<native initialize response>; owned connection is closed` | `ai.acp.agents.check("coder", { workspaceId: "project" })` |
+| `ai.acp.workspaces.prepare(id)` | Prepare the working directory | `id: string` | `HaiResult<main absolute path>; dirty content is retained` | `ai.acp.workspaces.prepare("project")` |
+| `ai.acp.workspaces.importFiles(id, files)` | Import authorized files | `id: string, files: Array<{ path: string, content: string \| Uint8Array }>`. Each file path is relative to the workspace. | `HaiResult<{ imported: string[] }>; no overwrite` | `ai.acp.workspaces.importFiles("project", [{ path: "notes.txt", content: "需求" }])` |
+| `ai.acp.sessions.create(options)` | Start a managed development session | `options: ACPCreateSessionOptions` | `HaiResult<managed session handle>` | `ai.acp.sessions.create({ agentId: "coder", workspaceId: "project", newWorktree: true })` |
+| `ai.acp.sessions.get(id)` | Get a session handle | `id: string` | `HaiResult<managed session handle>; does not resume` | `ai.acp.sessions.get("task-1")` |
+| `ai.acp.sessions.list(workspaceId?)` | Query managed sessions | `workspaceId?: string` | `HaiResult<ACPSessionInfo[]>` | `ai.acp.sessions.list("project")` |
 | `ai.acp.sessions.resume(id, options?)` | Resume or reopen the native session | `id: string, options?: ACPClientOptions & { restartNative?: boolean }`. `restartNative` defaults to `false`. | `HaiResult` with a session handle. Changed definitions, an invalid worktree or a busy session can prevent recovery | `ai.acp.sessions.resume("task-1")` |
-| `ai.acp.sessions.close(id)` | 停止拥有的执行环境 | `id: string` | `HaiResult<void>; source and native history retained` | `ai.acp.sessions.close("task-1")` |
-| `ai.acp.sessions.reclaimWorktree(id)` | 回收干净检出目录 | `id: string`. Close the session, stop its preview, and save its changes before reclaiming the worktree. | `HaiResult<void>; branch and normal files retained` | `ai.acp.sessions.reclaimWorktree("task-1")` |
-| `ai.acp.sessions.remove(id)` | 移除会话记录 | `id: string`. Pass the framework ID of a closed or failed session. | `HaiResult<void>; worktree and native history retained` | `ai.acp.sessions.remove("task-1")` |
-| `ai.acp.connect(transport, options?)` | 接入原生传输 | `transport: ACPTransport, options?: ACPClientOptions`. The transport is `stdio`, `http`, or `ws`. | `HaiResult<connection handle>` | `ai.acp.connect({ type: "http", url: "https://agent.example.com/acp" })` |
-| `ai.acp.close()` | 关闭子系统 | No arguments. Applications usually close the full lifecycle with `ai.close()`. | `Promise<void>; cleanup may throw` | `ai.acp.close()` |
-| `session.info()` | 读取受管会话 | No arguments | `Promise<HaiResult<ACPSessionInfo>>` | `session.info()` |
-| `session.prompt(content, signal?)` | 执行一轮开发 | `content: ContentBlock[], signal?: AbortSignal` | `Promise<HaiResult<{ text, stopReason, events }>>` | `session.prompt([{ type: "text", text: "检查工程" }])` |
-| `session.promptStructured(content, schema, signal?)` | 校验一份 JSON | `content: ContentBlock[], schema: z.ZodType<T>, signal?: AbortSignal` | `Promise<HaiResult<schema-inferred T>>` | `session.promptStructured(content, OutputSchema)` |
-| `session.stream(content, signal?)` | 观察原生事件 | `content: ContentBlock[], signal?: AbortSignal` | `AsyncIterable<SessionNotification>; failure throws` | `session.stream([{ type: "text", text: "检查工程" }])` |
-| `session.cancel()` | 取消当前轮次 | No arguments | `Promise<HaiResult<void>>` | `session.cancel()` |
-| `session.setMode(mode)` | 选择已公布模式 | `mode: string` | `Promise<HaiResult<native mode response>>` | `session.setMode("code")` |
-| `session.setConfigOption(key, value)` | 设置已公布选项 | `key: string, value: string` | `Promise<HaiResult<native config response>>` | `session.setConfigOption("model", "coding")` |
-| `session.updateMain()` | 仅快进更新主分支 | No arguments. Execution and preview must be stopped. | `Promise<HaiResult<ACPGitReport[]>>; partial failure reports in cause` | `session.updateMain()` |
-| `session.publish(request)` | 提交并推送 | `request: z.input<typeof ACPPublishSchema>`. Provide `mode`, `message`, and `author` from a managed isolated session. | `Promise<HaiResult<ACPGitReport[]>>` | `session.publish(publishOptions)` |
-| `session.close()` | 停止执行保留状态 | No arguments | `Promise<HaiResult<void>>` | `session.close()` |
-| `connection.authenticate(method)` | 原生认证 | `method: string`. Use an authentication method ID advertised in the handshake. | `Promise<HaiResult<native auth response>>` | `connection.authenticate("api-key")` |
-| `connection.createSession(cwd, mcpServers?)` | 创建低层原生会话 | `cwd: string, mcpServers?: McpServer[]`. `cwd` is the absolute directory visible to the peer. | `Promise<HaiResult<{ id, prompt, cancel }>>` | `connection.createSession("/workspace/project", [])` |
-| `connection.listSessions(cursor?)` | 原生分页会话 | `cursor?: string` | `Promise<HaiResult<native paginated response>>` | `connection.listSessions()` |
-| `connection.deleteSession(id)` | 删除原生会话 | `id: string` | `Promise<HaiResult<native delete response>>` | `connection.deleteSession(nativeId)` |
-| `connection.close()` | 关闭低层连接 | No arguments | `Promise<HaiResult<void>>` | `connection.close()` |
+| `ai.acp.sessions.close(id)` | Stop the execution environment owned by this node | `id: string` | `HaiResult<void>`. Returns `ACP_BUSY` during startup or while another node owns the session. Retry cleanup on the owning node | `ai.acp.sessions.close("task-1")` |
+| `ai.acp.sessions.reclaimWorktree(id)` | Reclaim a clean checkout | `id: string`. Close the session, stop its preview, and save its changes before reclaiming the worktree. | `HaiResult<void>; branch and normal files retained` | `ai.acp.sessions.reclaimWorktree("task-1")` |
+| `ai.acp.sessions.remove(id)` | Remove a session record | `id: string`. Pass the framework ID of a closed or failed session. | `HaiResult<void>; worktree and native history retained` | `ai.acp.sessions.remove("task-1")` |
+| `ai.acp.connect(transport, options?)` | Connect over a native transport | `transport: ACPTransport, options?: ACPClientOptions`. The transport is `stdio`, `http`, or `ws`. | `HaiResult<connection handle>` | `ai.acp.connect({ type: "http", url: "https://agent.example.com/acp" })` |
+| `ai.acp.close()` | Close the subsystem | No arguments. Applications usually close the full lifecycle with `ai.close()`. | `Promise<void>; cleanup may throw` | `ai.acp.close()` |
+| `session.info()` | Read managed session state | No arguments | `Promise<HaiResult<ACPSessionInfo>>` | `session.info()` |
+| `session.prompt(content, signal?)` | Run one development turn | `content: ContentBlock[], signal?: AbortSignal` | `Promise<HaiResult<{ text, stopReason, events }>>` | `session.prompt([{ type: "text", text: "检查工程" }])` |
+| `session.promptStructured(content, schema, signal?)` | Validate JSON output | `content: ContentBlock[], schema: z.ZodType<T>, signal?: AbortSignal` | `Promise<HaiResult<schema-inferred T>>` | `session.promptStructured(content, OutputSchema)` |
+| `session.stream(content, signal?)` | Stream native events | `content: ContentBlock[], signal?: AbortSignal` | `AsyncIterable<SessionNotification>; failure throws` | `session.stream([{ type: "text", text: "检查工程" }])` |
+| `session.cancel()` | Cancel the current turn | No arguments | `Promise<HaiResult<void>>`. Waits for native confirmation. If the agent does not confirm, closes the connection and reports a timeout or cleanup error | `session.cancel()` |
+| `session.setMode(mode)` | Select an advertised mode | `mode: string` | `Promise<HaiResult<native mode response>>` | `session.setMode("code")` |
+| `session.setConfigOption(key, value)` | Set an advertised option | `key: string, value: string` | `Promise<HaiResult<native config response>>` | `session.setConfigOption("model", "coding")` |
+| `session.updateMain()` | Fast-forward the main branch | No arguments. Execution and preview must be stopped. | `Promise<HaiResult<ACPGitReport[]>>; partial failure reports in cause` | `session.updateMain()` |
+| `session.publish(request)` | Commit and push changes | `request: z.input<typeof ACPPublishSchema>`. Provide `mode`, `message`, and `author` from a managed isolated session. | `Promise<HaiResult<ACPGitReport[]>>` | `session.publish(publishOptions)` |
+| `session.close()` | Stop execution and retain state | No arguments | `Promise<HaiResult<void>>`. A previous handle returns `ACP_CLOSED` while a resumed execution owns the session | `session.close()` |
+| `connection.authenticate(method)` | Authenticate with the native agent | `method: string`. Use an authentication method ID advertised in the handshake. | `Promise<HaiResult<native auth response>>` | `connection.authenticate("api-key")` |
+| `connection.createSession(cwd, mcpServers?)` | Create a low-level native session | `cwd: string, mcpServers?: McpServer[]`. `cwd` is the absolute directory visible to the peer. | `Promise<HaiResult<{ id, prompt, cancel }>>` | `connection.createSession("/workspace/project", [])` |
+| `connection.listSessions(cursor?)` | Page through native sessions | `cursor?: string` | `Promise<HaiResult<native paginated response>>` | `connection.listSessions()` |
+| `connection.deleteSession(id)` | Delete a native session | `id: string` | `Promise<HaiResult<native delete response>>` | `connection.deleteSession(nativeId)` |
+| `connection.close()` | Close the low-level connection | No arguments | `Promise<HaiResult<void>>` | `connection.close()` |
 | `ai.acp.registerManagedExecutors()` | Register managed ACP executors with Runner | No arguments. Normal initialization registers the executors. | `void` | `ai.acp.registerManagedExecutors()` |
 | `ai.acp.workspaces.readGitSnapshot(input, signal?)` | Read a workspace Git snapshot | `input: { directory: string, revision: string, maxBytes?: number }, signal?: AbortSignal`. Pass an authorized repository’s absolute directory and commit reference. `maxBytes` defaults to 16 MiB. | `Promise<HaiResult<ACPProjectSnapshot>>` | `await ai.acp.workspaces.readGitSnapshot({ directory, revision })` |
 | `ai.acp.workspaces.diffSnapshot(before, after, signal?)` | Compare workspace snapshots | `before: Record<string, string>, after: Record<string, string>, signal?: AbortSignal`. Both snapshot maps associate relative paths with Base64 file content. | `Promise<HaiResult<ACPProjectChanges>>` | `await ai.acp.workspaces.diffSnapshot(before, after)` |
 | `ai.acp.workspaces.publishSnapshot(input, signal?)` | Publish an approved workspace snapshot | `input: ACPPublishSnapshot, signal?: AbortSignal`. Input includes the source directory, remote, base commit, approved patch, task branch, date, and author. | `Promise<HaiResult<{ branch: string, commit: string }>>` | `await ai.acp.workspaces.publishSnapshot(approvedSnapshot)` |
 
-#### Connection, session, and workspace arguments
+##### Connection, session, and workspace arguments
 
 | Input object or method | Fields | Defaults, conditions, and effect |
 | --- | --- | --- |
@@ -1420,7 +1795,6 @@ async function publishApprovedChange(approvedSnapshot: ACPPublishSnapshot) {
 
 The Base64 value decodes to `hello` plus a newline. Preview returns the resolved revision, `paths: ['notes.txt']` and its Git patch. Call the second function only after rechecking authorization and obtaining approval for the exact remote, `agent/` branch and patch. Publication returns the branch and actual commit ID; on failure inspect the remote before retrying. Normal `ai.init(..., { runner })` already calls `ai.acp.registerManagedExecutors()`.
 
-
 #### Scenario: Maintain a stored definition
 
 Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
@@ -1455,100 +1829,14 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 }
 ```
 
-<a id="a2a"></a>
-
-### Publish and call remote agents: `ai.a2a`
-
-Publish Agent Cards, register executors and handle A2A requests with host-validated addresses, identity and task ownership.
-
-#### Interface list
-
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
-| --- | --- | --- | --- | --- |
-| `ai.a2a.createHttpHandler(options)` | Create an A2A HTTP entry point for Serv or Kit | `A2AHttpOptions.authenticate` is required. Discovery defaults to `/.well-known/agent-card.json` and RPC to `/a2a`. | `A2AHttpHandler`. Initialize AI, configure A2A and register the executor first. Invalid paths or authentication options throw `TypeError`. | `ai.a2a.createHttpHandler({ authenticate })` |
-| `ai.a2a.registerExecutor(executor)` | Register a task executor | `executor: AgentExecutor` | `HaiResult<void>` | `ai.a2a.registerExecutor(executor)` |
-| `ai.a2a.getAgentCard()` | Read the Agent Card | No arguments. Reads the configured Agent Card. | `HaiResult<A2AAgentCardDocument>` | `ai.a2a.getAgentCard()` |
-| `ai.a2a.handleRequest(requestBody, caller?)` | Handle JSON-RPC for a verified caller | `requestBody: unknown, caller?: A2AHttpIdentity` | `Promise<A2AHandleResult>` | `ai.a2a.handleRequest(body, { agentId: trustedAgentId })` |
-| `ai.a2a.getCallerIdentity(context)` | Read the trusted caller in the executor | `context: RequestContext` | `A2AHttpIdentity \| undefined` | `ai.a2a.getCallerIdentity(context)?.permissions` |
-| `ai.a2a.listMessages(filter)` | Query authorized message records | `filter: A2ATaskFilter` | `Promise<HaiResult<StorePage<A2AMessageRecord>>>` | `ai.a2a.listMessages(messageFilter)` |
-| `ai.a2a.callRemoteAgent(remoteUrl, message, options?)` | Call an approved remote agent | `remoteUrl: string, message: string, options?: A2ACallOptions` | `Promise<HaiResult<A2ACallResult>>` | `ai.a2a.callRemoteAgent("https://agent.example.com/a2a", "Analyze the orders")` |
-
-#### A2A request, page, and call arguments
-
-| Object or method | Fields | Defaults, conditions, and effect |
-| --- | --- | --- |
-| `A2AHttpOptions` | `cardPath`, `rpcPath` | Match GET Agent Card and POST JSON-RPC exactly. Supply site-root paths that include any deployment prefix. Publish the full externally reachable RPC URL in the Agent Card's `supportedInterfaces`. |
-| `A2AHttpOptions` | `authenticate` | A custom callback reads the Fetch `Request` and returns a verified `{ agentId }`. An empty result gives 401. Pass `{ verifyApiKey }` to verify the Card's configured header or query parameter, defaulting to the `x-api-key` header. Use `false` to explicitly allow anonymous callers. |
-| `A2AHttpIdentity` | `agentId`, `apiKeyId`, `scopes`, `permissions` | Effective permissions are the intersection of the current account grants and API key scopes. Use `permissions` to authorize business operations. |
-| `A2AHttpHandler` | `cardPath`, `rpcPath`, `handleRequest(request, requestId?)` | The instance exposes its mounted paths and returns a `Response` or `null` to continue host routing. RPC accepts bodies up to 2 MiB and returns JSON or SSE. Disconnecting from SSE releases the subscription. Use `CancelTask` to stop the business task. |
-| `registerExecutor`, `handleRequest` | `executor`, `requestBody`, `caller` | Supply the application executor for protocol tasks. The entry takes raw JSON-RPC and optional server-verified call context. Protocol validation errors return a protocol failure |
-| `A2ATaskFilter` | `status`, `contextId`, `callerId`, `since`, `limit`, `offset` | Filter by message role `user/agent`, context, or trusted caller. `since` is an inclusive starting timestamp in Unix milliseconds. Defaults are offset 0 and limit 50 |
-| `callRemoteAgent`, `A2ACallOptions` | `remoteUrl`, `message`, `timeout`, `headers` | The remote address and text are required. Timeout defaults to 60000 ms. Pass additional server-side headers, with case-insensitive overrides of the same name |
-
-For `{ callerId: 'docs-reader', status: 'agent', limit: 10 }`, the page contains at most ten agent messages for that caller. Task outcomes are available on their corresponding task results.
-
-<a id="a2a-http-example"></a>
-
-#### Scenario: Publish the orders assistant to a partner
-
-A partner system discovers the order backlog assistant through its Agent Card. Enable IAM `login.apikey`, grant `orders:read` to the partner account and issue a key with `scopes: [orders:read]`. In `_ai.yml`, set `a2a.agentCard.url: https://orders.example.com/partners/orders` and `a2a.security.apiKey: { in: header, name: x-api-key }`.
-
-After initializing AI and IAM, pass the application’s partner-specific order query to this factory. The executor checks effective permissions before it reads the caller’s orders.
-
-```ts
-import { randomUUID } from 'node:crypto'
-import { ai } from '@h-ai/ai'
-import { core } from '@h-ai/core'
-import { iam } from '@h-ai/iam'
-
-export function createPartnerA2A(loadBacklogSummary: (partnerId: string) => Promise<string>) {
-  const registered = ai.a2a.registerExecutor({
-    async execute(context, bus) {
-      const caller = ai.a2a.getCallerIdentity(context)
-      const text = caller && core.auth.matchPermission('orders:read', caller.permissions ?? [])
-        ? await loadBacklogSummary(caller.agentId)
-        : 'This partner is not authorized to read the order backlog.'
-      bus.publish(ai.AgentEvent.message(ai.Message.fromJSON({
-        messageId: randomUUID(),
-        role: 'ROLE_AGENT',
-        parts: [{ text }],
-      })))
-      bus.finished()
-    },
-    async cancelTask(_taskId, bus) {
-      bus.finished()
-    },
-  })
-  if (!registered.success)
-    throw new Error(registered.error.message)
-
-  return ai.a2a.createHttpHandler({
-    rpcPath: '/partners/orders',
-    authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) },
-  })
-}
-```
-
-Pass the result as the Serv or Kit `a2a` option. The partner reads `GET /.well-known/agent-card.json` and sends `SendMessage` with `X-API-Key` to the advertised RPC address. Invalid credentials and deactivated accounts receive 401. A verification service failure returns 503. The executor returns a denial message if the authenticated caller lacks permission. [Mount and call with Serv](serv.en.md#shared-a2a-http) · [Mount and call with Kit](kit.en.md#kit-a2a)
-
-The partner service can also make this request with the AI client. Call `ai.init()` and pass the key retrieved from the service’s secret storage.
-
-```ts
-import { ai } from '@h-ai/ai'
-import { core } from '@h-ai/core'
-
-export async function requestBacklog(rawKey: string) {
-  const result = await ai.a2a.callRemoteAgent(
-    'https://orders.example.com/partners/orders',
-    'Summarize my open orders',
-    { headers: { 'x-api-key': rawKey } },
-  )
-  return result.success ? core.ok(result.data.responseText ?? '') : result
-}
-```
-
 <a id="http-contract-extensions"></a>
 
 ### Enable optional HTTP contracts
 
 The shared HTTP contracts support chat deltas, memory editing, image generation, transcription, and speech synthesis. Before opening a voice WebSocket, obtain a 30-second, single-use ticket with `audio.issueTicket`. [Endpoints and fields](api-contract.en.md#http-contract-extensions)
+
+<a id="error-handling"></a>
+
+## Error handling
+
+Check `result.success` before reading `data`. Compare `result.error.code` with operation-specific codes such as `HaiAIError.CONTEXT_BUSY.code`. Streams can fail during iteration. After an interrupted tool, session or task, check the stored state before retrying. [Errors and results](../../../packages/ai/REFERENCE.md)

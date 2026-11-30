@@ -10,15 +10,16 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 
 - `ai.tools.adapt`：无需 `ai.init()`；接收 `@h-ai/tools` 的工具注册器。
 - `ai.stream`：无需 `ai.init()`；无外部依赖。
-- `ai.llm`：需要 `ai.init()`；依赖 OpenAI 兼容 LLM 配置。
+- `ai.llm`：需要 `ai.init()` 和所用模型的配置，支持 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。
 - `ai.embedding`：需要 `ai.init()`；依赖 LLM/Embedding 模型配置。
 - `ai.memory`：需要 `ai.init()`；依赖 Store，可选 Embedding。
 - `ai.retrieval` / `ai.rag`：需要 `ai.init()`；依赖 Embedding + Store。
 - `ai.knowledge`：需要 `ai.init()`；依赖 LLM + Embedding + Store + datapipe。
 - `ai.context`：需要 `ai.init()`；依赖 LLM + Store，可选 Memory/RAG/Reasoning。
-- `ai.audio`：需要 `ai.init()`；依赖 `audio.models` 及对应平台凭据（无需 Store）。
-- `ai.image`：需要 `ai.init()`；依赖 `image.models` 及对应平台凭据（无需 Store）。
-- `ai.a2a`：需要 `ai.init()`；依赖 A2A 配置 + executor。
+- `ai.audio`：需要 `ai.init()`、音频模型定义及所用平台要求的凭据。配置文件和 Store 共同提供模型清单。
+- `ai.image`：需要 `ai.init()`、图像模型定义及所用平台要求的凭据。配置文件和 Store 共同提供模型清单。
+- `ai.a2a`：需要 `ai.init()`。发布服务时提供 A2A 配置并注册执行器，远端客户端可直接调用。
+- `ai.acp`：需要 `ai.init()`。低层客户端可连接现有智能体，受管会话另有工作区、执行环境和授权依赖。 [ACP 接入](../../docs/usage/function/ai.md#acp)
 
 关闭必须使用 `await ai.close()`，这样才能确定释放自定义 `AIStoreProvider.close()`。
 
@@ -26,11 +27,13 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 
 模型请求格式由 `llm.protocol` 指定，每个 `llm.models[]` 或单次 `tempModel` 可用 `protocol` 覆盖。取值为 `chat`、`responses`、`anthropic`。环境变量使用 `HAI_AI_LLM_PROTOCOL` 和 `HAI_AI_LLM_MODELS_0_PROTOCOL` 等。凭据由 `apiKey` 或私有环境提供。
 
+显式模型 ID 优先于同名的供应商模型。省略 `model` 时选择聊天场景。临时模型优先使用自身的设置。Anthropic 与 Responses 的流会返回工具调用、结束原因与供应商用量，未收到终态时会抛错。历史保存第 0 个候选及已收到的用量，历史与会话查询都要求非空主体 ID。
+
 - `chat(options)`：非流式 Chat Completion。
 - `chatStream(options)`：流式 Chat Completion。
 - `ask(query, options?)`：返回纯文本的简易问答。
 - `askStream(query, options?)`：流式纯文本问答。
-- `generateObject({ schema, messages, model?, systemPrompt?, maxRepairs?, signal? })`：结构化输出。按 Zod schema 约束模型输出（json_schema response_format），解析/校验失败时自动带错误提示重试（默 1 次），多次仍失败返回 `INVALID_REQUEST`。
+- `generateObject({ schema, messages, model?, systemPrompt?, maxRepairs?, signal? })`：按可转换为 JSON Schema 的 Zod schema 约束模型输出，并等待本地异步校验。JSON 无效或未通过校验时默认修复一次，仍失败时返回 `INVALID_REQUEST`。校验函数抛异常或拒绝时结束请求，返回 `INTERNAL_ERROR`。
 - `listModels()`：查询可用模型。
 - `getHistory(scope, options?)`：查询会话历史。
 - `listSessions(objectId)`：查询主体会话。
@@ -79,7 +82,7 @@ Embedding OpenAI 客户端按 `apiKey + baseURL + timeout` 缓存；同一 key �
 - `add(entry)`：手动添加记忆。
 - `get(memoryId, accessScope?)` / `update(memoryId, updates, accessScope?)`：读取/更新。
 - `recall(query, options?)`：检索相关记忆。
-- `injectMemories(messages, options?)`：注入 system 记忆上下文。
+- `injectMemories(messages, options?)`：注入 system 记忆上下文。用 `position: "before-last"` 将记忆放在最后一条用户消息之前，包括只有一条用户消息的对话。
 - `remove(memoryId, accessScope?)` / `clear(options?)`：删除。
 - `list(options?)` / `listPage(options?)`：列表/分页。
 
@@ -99,22 +102,29 @@ Mem0 格式存储与 VecDB 的 Qdrant Provider 均使用原生 HTTP，无需额�
 
 ```ts
 // 登记 docs 文档集合及召回阈值；成功后 RAG 查询可选择该来源。
-await ai.retrieval.addSource({
+const registered = await ai.retrieval.addSource({
   id: 'docs',
   name: '产品文档',
   collection: 'doc_vectors',
   topK: 5,
   minScore: 0.7,
 })
+if (!registered.success)
+  throw new Error(registered.error.message)
 
 // 只从登记的 docs 来源检索该问题；成功返回最多 5 个匹配结果。
 const result = await ai.rag.query('核心架构是什么？', {
   sources: ['docs'],
   topK: 5,
 })
+if (!result.success)
+  throw new Error(result.error.message)
+const citations = result.data.citations
 ```
 
-`retrieve` 会并发检索目标 source 并按 score 合并排序；无 source 时返回 `RETRIEVAL_SOURCE_NOT_FOUND`。
+`retrieve` 会并发检索目标来源并按分数合并排序。没有已登记的匹配来源时返回 `RETRIEVAL_SOURCE_NOT_FOUND`。
+
+对于 Knowledge 管理的集合，通用检索和 RAG 使用当前发布版本，已撤销的集合给出空匹配。普通集合直接查询向量。自定义 `KnowledgeStore` 若保留撤销集合或向量，需用可选的 `searchManagedVectors` 为已撤销的集合返回空数组，仅从未受管的集合返回 `undefined`。
 
 ## Knowledge
 
@@ -168,7 +178,7 @@ Knowledge `retrieve/ask` 与默认 DB Store 的 filter 透传向量 Provider，�
 
 ## File / Rerank / Reasoning
 
-- `ai.file.parse({ content, filename, options })`：text/html/pdf/docx/ocr 解析。
+- `ai.file.parse({ content, filename, options })`：text/html/pdf/docx/ocr 解析。本地模式可独立于 AI 初始化和模型目录运行。OCR 场景通过模型 ID 选择条目，提示词按请求、`file.systemPrompt`、内置提示的顺序取值。
 - `ai.file.parseText(content, filename?)`：直接返回文本。
 - `ai.rerank.rerank(request)` / `rerankTexts(query, texts, topN?)`：相关性重排。
 - `ai.reasoning.run(query, options?)` / `runStream(query, options?)`：`react`、`cot`、`plan-execute`。
@@ -181,7 +191,7 @@ IndexTTS 在 Node 使用同版本 Undici fetch/Agent/FormData，模型 timeout �
 - `transcribeStream(request)`：完整音频或 `AudioInputStream` → `AsyncIterable<TranscriptionEvent>`。事件为 `speech_started` / `{ type: 'transcript', text, final, startMs?, endMs?, words? }` / `speech_stopped`（支持服务端 VAD 的平台产出语音起止事件，可据此即时反应）。无原生流式的平台（如 whisper）：完整音频降级为最终结果，持续音频输入 → `AUDIO_UNSUPPORTED_INPUT`。
 - `synthesize(request)`：完整文本 → `HaiResult<SynthesisResult>`（`AudioContent` + 可选 `durationMs` / `metadata.durationMatched` / `metadata.speed`）。
 - `synthesizeStream(request)`：`SynthesisTextSegment` 或 `AsyncIterable<SynthesisTextSegment>` → `AsyncIterable<SynthesisEvent>`；每段严格产出 `segment_started → audio* → segment_done`，音频事件携带 `segmentId`。`segment_started` 额外携带服务端解析 Provider 后的真实输出参数 `format` / `sampleRate?` / `channels?`。无原生流式的平台（如 indextts）按段完整合成降级，`streamingAudioOutput` 保持 `false`。
-- `getCapabilities({ operation, model? })`：复用统一模型解析（无需凭据），只返回 `transcribe` / `synthesize` 对应能力分支；模型操作不匹配时在厂商调用前返回 `AUDIO_UNSUPPORTED_INPUT`。
+- `ai.audio.getCapabilities({ operation, model? })` 返回 `Promise<HaiResult<AudioModelCapabilities>>`。用 `await` 等待从当前合并目录解析模型。查询无需凭据，返回 `transcribe` 或 `synthesize` 对应的能力分支，操作不匹配时返回 `AUDIO_UNSUPPORTED_INPUT`。
 
 平台：`openai` / `mimo` / `qwen` / `doubao`（云）+ `whisper`（ASR）/ `indextts`（TTS，可自托管）。`provider` 表示调用协议而非部署位置，`whisper` / `indextts` 无 canonical 端点，必须显式配置 `baseUrl`（缺失 → `CONFIGURATION_ERROR`），可无凭据。
 
@@ -189,13 +199,15 @@ IndexTTS 在 Node 使用同版本 Undici fetch/Agent/FormData，模型 timeout �
 
 错误语义：`AbortSignal` 取消 → `AUDIO_CANCELLED`（超时 → `AUDIO_TIMEOUT`），连接失败或 `end` 前异常断连 → `AUDIO_CONNECTION_FAILED`，厂商错误 → `AUDIO_UPSTREAM_ERROR`。平台不支持的输入方式 → `AUDIO_UNSUPPORTED_INPUT`（不伪装实时）。浏览器客户端严格区分正常结束、取消与异常断连：取消抛 `AUDIO_CANCELLED`、`end` 前断连抛 `AUDIO_CONNECTION_FAILED`、服务端 error 帧保留其领域错误码，`synthesize` 不返回未完成的部分音频。Provider 为内部实现，不从根入口导出。自托管模型服务镜像见 `models/`（优先 ModelScope 下载）。
 
+流式识别的字节额度按全部输入分片累计。流式操作的期限包含等待输入的时间。浏览器客户端传入完整音频时，`transcribeStream` 使用缓冲识别并给出一条最终结果。协议未承载的高级字段会在获取票据前抛出 `AUDIO_UNSUPPORTED_INPUT`，详见 [WebSocket 选项](../../docs/usage/function/ai.md#audio)。
+
 ## Image
 
 - `generate({ prompt, model?, size?, referenceImages?, signal? })`：文本提示和可选参考图生成图片，返回 `HaiResult<{ images: GeneratedImage[] }>`。
 - `ReferenceImage` 只含 `data: Uint8Array` 与 `mimeType: string`；空字节或非 `image/*` MIME 会在调用厂商前返回 `IMAGE_INVALID_REQUEST`。
 - `GeneratedImage` 仅含图片 `Uint8Array`、MIME 类型与可选宽高提示；宽高来自请求/厂商，不做图片解码核验。厂商原始响应、Provider 和临时 URL 不属于公共契约。
 - 配置：`image.models: [{ id, provider, model, apiKey?, baseUrl?, workspaceId?, timeout? }]` + `generateModel`。
-- 资源：`image.maxImageBytes` 默认 20971520（20MiB，范围1–104857600字节），限制单张输出/参考图；`image.maxImages` 默认4（1–16），限制输出/参考图数量。环境入口为 `HAI_AI_IMAGE_MAXIMAGEBYTES` / `HAI_AI_IMAGE_MAXIMAGES`。JSON响应最多 `max(64KiB, 2×maxImageBytes)`，错误正文64KiB；实际解压后字节也受限，Base64解码前校验大小，URL串行下载。
+- `image.maxImageBytes` 默认 20971520（20 MiB，范围 1–104857600 字节），限制单张输出或参考图。`image.maxImages` 默认 4（1–16），限制输出或参考图数量。环境入口为 `HAI_AI_IMAGE_MAXIMAGEBYTES` 和 `HAI_AI_IMAGE_MAXIMAGES`。JSON 成功响应预算为最大张数的 Base64 编码长度加 64 KiB，并受 Node 字符串长度上限约束。错误正文最多 64 KiB。实际解压后字节也受限，Base64 解码前校验单张大小，URL 串行下载。
 - 模型 timeout 默认120000ms，覆盖 API、每跳重定向、全部下载和响应流读取；signal 可取消整次操作。取消返回 IMAGE_CANCELLED，超时 IMAGE_TIMEOUT；超限 IMAGE_TOO_LARGE，地址拒绝 IMAGE_DOWNLOAD_BLOCKED。
 - 临时URL只允许默认443端口、无凭证公网HTTPS；实际socket lookup一次解析并校验所有DNS候选，直接使用该批地址，阻止私网/回环/链路本地/映射/转换/保留IPv4/IPv6。最多3跳重定向，每跳重新校验，下载不转发认证头或Cookie。baseUrl属可信运维配置，API请求不跟随重定向；没有放开私网下载的开关。
 - 输出须为PNG/JPEG/GIF/WebP且MIME匹配魔数，拒绝SVG；魔数不是完整图片解码或像素安全检查。应用处理图片时仍须使用合适的解码/存储策略。网络依据：[Undici Fetch](https://github.com/nodejs/undici/blob/main/docs/docs/api/Fetch.md)、[Node net](https://nodejs.org/api/net.html)、[IANA IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry)、[IANA IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry)。
@@ -228,23 +240,28 @@ Pollinations 提供免费额度的开发者 API Key，额度与可用模型以�
 
 - `hai:ai:000`：`INTERNAL_ERROR`。
 - `hai:ai:010-012`：初始化，含 `NOT_INITIALIZED` / `CONFIGURATION_ERROR` / `INIT_IN_PROGRESS`。
-- `hai:ai:020-033`：Rerank / File。
+- `hai:ai:020-021`：Rerank。
+- `hai:ai:030-036`：File，含本地解析繁忙、取消与超时。
 - `hai:ai:050-059`：Audio（`AUDIO_INVALID_REQUEST` / `MODEL_NOT_FOUND` / `PROVIDER_NOT_FOUND` / `UNSUPPORTED_INPUT` / `UPSTREAM_ERROR` / `PROTOCOL_ERROR` / `CONNECTION_FAILED` / `TIMEOUT` / `INPUT_TOO_LARGE` / `CANCELLED`）。
 - `hai:ai:060-068`：Image（`IMAGE_INVALID_REQUEST` / `MODEL_NOT_FOUND` / `PROVIDER_NOT_FOUND` / `UPSTREAM_ERROR` / `PROTOCOL_ERROR` / `CANCELLED` / `DOWNLOAD_BLOCKED` / `TOO_LARGE` / `TIMEOUT`）。
+- `hai:ai:070-084`：ACP。
+- `hai:ai:090-094`：资源清单。
 - `hai:ai:100-107`：LLM / 历史记录。
-- `hai:ai:200-204`：MCP。
+- `hai:ai:200-206`：MCP，含工具授权拒绝和取消。
 - `hai:ai:300-302`：Embedding。
-- `hai:ai:400-405`：Tool（含重复注册与授权拒绝）。
+- `hai:ai:400-401`：AI 工具协议与结果编码。注册与授权错误由 `@h-ai/tools` 返回。
 - `hai:ai:500-502`：Reasoning。
-- `hai:ai:600-701`：Retrieval / RAG。
+- `hai:ai:600-601`：Retrieval。
+- `hai:ai:700-701`：RAG。
 - `hai:ai:800-805`：Knowledge。
 - `hai:ai:900-906`：Memory。
+- `hai:ai:910-911`：Persona。
 - `hai:ai:950-971`：Context / Store / Session。
 - `hai:ai:980-984`：A2A。
 
 ## 浏览器端
 
-浏览器 HTTP 通过 `@h-ai/api-client` 的真实 typed contract 访问 AI；默认聊天补全非流式。A2A 与应用自定义流须绑定应用 contract。`@h-ai/ai/client` 只导出独立的 `ai.createAudioClient`；不存在字符串路径 HTTP 客户端或重复 SSE parser。浏览器不导出 Node 服务单例 `ai`。
+浏览器通过 `@h-ai/api-client` 的类型化契约访问 AI HTTP 接口。默认聊天补全返回完整响应，A2A 与应用自定义流使用应用契约。`@h-ai/ai/client` 提供 `ai.createAudioClient`、`ai.createAudioRecorder` 和 `ai.blobToWav`。包的浏览器根入口也提供这三个方法，以及共享配置解析和音频序列化工具。Node 服务和供应商实现由服务端入口提供。
 
 ```ts
 // 将上游 messages 交给会话补全接口，成功返回生成的补全。

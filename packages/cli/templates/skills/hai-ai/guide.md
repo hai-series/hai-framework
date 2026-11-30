@@ -300,6 +300,8 @@ const answer = await ai.rag.query('核心架构是什么？', { sources: ['docs'
 
 `tryCompress` 的成功结果一定满足 `compressedTokens <= maxTokens`。如果永久 system 指令、最近消息或最新 user 输入自身已超过预算，会返回 `HaiAIError.CONTEXT_BUDGET_EXCEEDED`；调用方应停止本次模型请求或提高预算，不能继续发送原始超长消息。
 
+给 Retrieval 或 RAG 登记 Knowledge 集合时，检索只读取当前发布版本。撤销后该来源返回空匹配，清理中的向量不会进入回答。
+
 知识库流程：
 
 ```ts
@@ -445,7 +447,7 @@ if (!playable.success)
 - 流式方法是 `AsyncIterable`，迭代期间的连接/协议/上游错误会终止迭代（抛出），不返回 `HaiResult`。
 - `segment_started` 携带服务端解析 Provider 后的真实输出参数（`format` / `sampleRate?` / `channels?`）；播放器据此解码，不按请求参数猜测格式。
 - 平台不支持的输入方式（如 OpenAI/MiMo 的持续音频输入）会抛 `AUDIO_UNSUPPORTED_INPUT`，不伪装成实时。
-- 浏览器/移动端经 `@h-ai/serv` 统一语音 WebSocket 入口访问；客户端用已登录 HTTP 请求获取短期一次性 ticket，`ai.createAudioClient({ url, getTicket })` 通过独立配置的 `getTicket` 建连，不把 IAM access token 放入 URL。浏览器客户端区分正常结束、取消（`AUDIO_CANCELLED`）与 `end` 前异常断连（`AUDIO_CONNECTION_FAILED`）；服务端 error 帧保留领域错误码，`synthesize` 不返回未完成的部分音频。
+- 浏览器经 `@h-ai/serv` 的语音 WebSocket 访问基础语音能力。`ai.createAudioClient({ url, getTicket })` 使用已登录 HTTP 请求获得的短期一次性票据，IAM access token 留在 HTTP 认证流程。完整音频经 `transcribeStream` 产出单条最终识别，异步分片持续传输。浏览器取消抛出 `AUDIO_CANCELLED`，在 `end` 前断连抛出 `AUDIO_CONNECTION_FAILED`。高级选项由应用服务端处理，详见 [WebSocket 客户端契约](reference.md#浏览器端)。
 
 ### 本地 CPU 模型服务
 
