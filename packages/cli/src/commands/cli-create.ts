@@ -16,14 +16,14 @@ import { Buffer } from 'node:buffer'
 import { execFileSync, execSync } from 'node:child_process'
 import { createECDH, randomBytes } from 'node:crypto'
 import path from 'node:path'
-import process from 'node:process'
 import chalk from 'chalk'
 import fse from 'fs-extra'
 import ora from 'ora'
 import prompts from 'prompts'
 import { cliM } from '../cli-i18n.js'
-import { detectPackageManager, fileExists, formatPromptDescription, writeCliError, writeCliMessage, writeFile } from '../cli-utils.js'
+import { detectPackageManager, formatPromptDescription, writeCliError, writeCliMessage, writeFile } from '../cli-utils.js'
 import { renderEnvironment, runtimeEnvironmentVariables } from './cli-config-environment.js'
+import { describeProject, readProjectManifest } from './cli-project-config.js'
 import { buildTemplateContext, generateFromTemplates } from './cli-template-engine.js'
 
 // =============================================================================
@@ -31,8 +31,14 @@ import { buildTemplateContext, generateFromTemplates } from './cli-template-engi
 // =============================================================================
 
 /** Git 远程地址校验 */
-const RE_HTTPS_URL = /^https:\/\/.+/
-const RE_GIT_SSH_URL = /^git@.+:.+/
+const RE_GIT_SSH_URL = /^git@(?:[\w.-]+|\[[\da-f:]+\]):\S+$/i
+
+function isGitRemote(value: string): boolean {
+  if (RE_GIT_SSH_URL.test(value))
+    return true
+  const url = URL.parse(value)
+  return /^https:\/\//i.test(value) && url?.protocol === 'https:' && !/\s/.test(value)
+}
 
 /**
  * 应用类型定义；展示字段延迟读取当前 locale，避免模块首次导入时固定语言。
@@ -350,6 +356,9 @@ const PROJECT_NAME_REGEX = /^[a-z0-9-]+$/
  */
 export async function createProject(options: CreateProjectOptions): Promise<void> {
   const spinner = ora()
+  let staging: string | undefined
+  let keepStaging = false
+  let failed = false
 
   try {
     // 交互式获取选项
@@ -362,10 +371,15 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       }))
     }
 
-    const projectPath = path.resolve(resolvedOptions.cwd ?? '.', resolvedOptions.name)
+    const destination = path.resolve(resolvedOptions.cwd, resolvedOptions.name)
 
     // 检查目录是否存在
-    if (await fileExists(projectPath)) {
+    const replace = await fse.lstat(destination).then(() => true).catch((error: unknown) => {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
+        return false
+      throw error
+    })
+    if (replace) {
       if (resolvedOptions.defaults)
         throw new Error(cliM('cli_createDirectoryExists'))
       const { overwrite } = await prompts({
@@ -383,11 +397,12 @@ export async function createProject(options: CreateProjectOptions): Promise<void
         writeCliMessage(chalk.yellow(cliM('cli_cancelled')))
         return
       }
-
-      await fse.remove(projectPath)
     }
 
     spinner.start(cliM('cli_createDirectory'))
+    await fse.ensureDir(path.dirname(destination))
+    staging = await fse.mkdtemp(path.join(path.dirname(destination), '.hai-create-'))
+    const projectPath = path.join(staging, resolvedOptions.name)
     await fse.ensureDir(projectPath)
     spinner.succeed()
 
@@ -401,7 +416,7 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       deploy: resolvedOptions.deploy,
       frontends: resolvedOptions.frontends,
       moduleConfigs: resolvedOptions.moduleConfigs,
-      packageManager: resolvedOptions.packageManager!,
+      packageManager: resolvedOptions.packageManager,
     })
 
     // 拷贝模板 + 渲染动态文件
@@ -583,14 +598,14 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       'fullstack': 'Fullstack',
     } as const)[resolvedOptions.appType]}Name`, { locale: 'zh-CN' })
     const readmeContent = resolvedOptions.appType === 'fullstack'
-      ? generateFullstackReadme(resolvedOptions.name, resolvedOptions.packageManager!, resolvedOptions.frontends, resolvedOptions.features.includes('feedback'))
+      ? generateFullstackReadme(resolvedOptions.name, resolvedOptions.packageManager, resolvedOptions.frontends, resolvedOptions.features.includes('feedback'))
       : resolvedOptions.appType === 'api'
-        ? generateApiWorkspaceReadme(resolvedOptions.name, resolvedOptions.packageManager!)
-        : generateReadme(resolvedOptions.name, appTypeLabel, resolvedOptions.packageManager!, resolvedOptions.appType)
+        ? generateApiWorkspaceReadme(resolvedOptions.name, resolvedOptions.packageManager)
+        : generateReadme(resolvedOptions.name, appTypeLabel, resolvedOptions.packageManager, resolvedOptions.appType)
     await writeFile(
       path.join(projectPath, 'README.md'),
       resolvedOptions.deploy === false
-        ? readmeContent.replace(/### 构建与部署[\s\S]*?(?=\n#{2,3} |$)/, '### 构建\n\npnpm build\npnpm build --target image\n\n本项目创建时关闭了部署工具。\n')
+        ? readmeContent.replace(/### 构建与部署[\s\S]*?(?=\n#{2,3} |$)/, `### 构建\n\n${getRunCommand(resolvedOptions.packageManager, 'build')}\n${getImageBuildCommand(resolvedOptions.packageManager)}\n\n本项目创建时关闭了部署工具。\n`)
         : readmeContent,
     )
 
@@ -601,18 +616,36 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       spinner.start(cliM('cli_createGit'))
       execSync('git init', { cwd: projectPath, stdio: 'ignore' })
       if (resolvedOptions.gitRemote) {
-        // 使用 execFileSync + 数组参数，避免 shell 注入
-        // 同时在非交互模式下补充校验（交互模式在 prompts.validate 中已校验）
-        const gitRemote = resolvedOptions.gitRemote
-        if (!RE_HTTPS_URL.test(gitRemote) && !RE_GIT_SSH_URL.test(gitRemote)) {
-          spinner.fail()
-          throw new Error(cliM('cli_createRemoteFailure', {
-            params: { remote: gitRemote },
-          }))
-        }
-        execFileSync('git', ['remote', 'add', 'origin', gitRemote], { cwd: projectPath, stdio: 'ignore' })
+        execFileSync('git', [
+          'remote',
+          'add',
+          'origin',
+          resolvedOptions.gitRemote,
+        ], { cwd: projectPath, stdio: 'ignore' })
       }
       spinner.succeed()
+    }
+
+    // 在模板和 Git 准备完成后发布；已有目标仅在获得覆盖同意后移到暂存区。
+    const previous = path.join(staging, 'previous')
+    if (replace)
+      await fse.rename(destination, previous)
+    try {
+      await fse.move(projectPath, destination, { overwrite: false })
+    }
+    catch (error) {
+      if (replace) {
+        try {
+          await fse.move(previous, destination, { overwrite: false })
+        }
+        catch (restoreError) {
+          keepStaging = true
+          throw new AggregateError([error, restoreError], cliM('cli_createRestoreFailed', {
+            params: { path: previous },
+          }))
+        }
+      }
+      throw error
     }
 
     // 安装依赖
@@ -620,7 +653,7 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       spinner.start(cliM('cli_createInstall', {
         params: { manager: resolvedOptions.packageManager },
       }))
-      installDependencies(projectPath, resolvedOptions.packageManager!)
+      installDependencies(destination, resolvedOptions.packageManager)
       spinner.succeed()
     }
 
@@ -628,9 +661,19 @@ export async function createProject(options: CreateProjectOptions): Promise<void
     printCompletionMessage(resolvedOptions)
   }
   catch (error) {
+    failed = true
     spinner.fail()
     writeCliError(chalk.red(cliM('cli_createFailed')), error)
     throw error
+  }
+  finally {
+    if (staging && !keepStaging) {
+      await fse.remove(staging).catch((error: unknown) => {
+        writeCliError(cliM('cli_createFailed'), error)
+        if (!failed)
+          throw error
+      })
+    }
   }
 }
 
@@ -650,9 +693,18 @@ async function resolveOptions(options: CreateProjectOptions): Promise<Required<C
   writeCliMessage('')
 
   const onCancel = () => {
-    writeCliMessage(chalk.red(cliM('cli_cancelledLine')))
-    process.exit(1)
+    throw new Error(cliM('cli_cancelledLine'))
   }
+
+  if (options.appType !== undefined && !Object.hasOwn(APP_TYPES, options.appType)) {
+    throw new Error(cliM('cli_createInvalidType', {
+      params: { type: options.appType },
+    }))
+  }
+  if (options.packageManager !== undefined && !['pnpm', 'npm', 'yarn'].includes(options.packageManager))
+    throw new Error(cliM('cli_createInvalidManager'))
+  if (options.git !== false && options.gitRemote && !isGitRemote(options.gitRemote))
+    throw new Error(cliM('cli_createRemoteInvalid'))
 
   // 项目名称（逐条询问，避免 prompts 数组模式在 Windows 终端重复渲染）
   let projectName = options.name
@@ -699,6 +751,11 @@ async function resolveOptions(options: CreateProjectOptions): Promise<Required<C
 
   const selectedAppType = (resolvedAppType || 'admin') as AppType
 
+  if (options.frontends && (options.frontends.length === 0
+    || options.frontends.some(target => !Object.hasOwn(FRONTEND_TARGETS, target)))) {
+    throw new Error(cliM('cli_createInvalidFrontends'))
+  }
+
   const selectedFrontends = selectedAppType === 'fullstack'
     ? await resolveFrontendTargets(options.frontends, useDefaults, onCancel)
     : []
@@ -720,7 +777,7 @@ async function resolveOptions(options: CreateProjectOptions): Promise<Required<C
       }
     : options.moduleConfigs ?? (useDefaults
       ? buildDefaultModuleConfigs(selectedFeatures, projectName!)
-      : await promptModuleConfigs(selectedFeatures, projectName!))
+      : await promptModuleConfigs(selectedFeatures, projectName!, onCancel))
 
   // 包管理器
   const detected = await detectPackageManager(options.cwd ?? '.')
@@ -801,7 +858,7 @@ async function resolveOptions(options: CreateProjectOptions): Promise<Required<C
       validate: (value: string) => {
         if (!value.trim())
           return true
-        if (RE_HTTPS_URL.test(value) || RE_GIT_SSH_URL.test(value))
+        if (isGitRemote(value.trim()))
           return true
         return cliM('cli_createRemoteInvalid')
       },
@@ -933,12 +990,8 @@ export function resolveFeatureDependencies(features: FeatureId[]): FeatureId[] {
 /**
  * 交互式收集模块配置
  */
-async function promptModuleConfigs(features: FeatureId[], projectName: string): Promise<ModuleConfigs> {
+async function promptModuleConfigs(features: FeatureId[], projectName: string, onCancel: () => void): Promise<ModuleConfigs> {
   const configs: ModuleConfigs = {}
-  const onCancel = () => {
-    writeCliMessage(chalk.red(cliM('cli_cancelledLine')))
-    process.exit(1)
-  }
 
   writeCliMessage('')
   writeCliMessage(chalk.bold(cliM('cli_createModuleConfig')))
@@ -1248,6 +1301,12 @@ function getRunCommand(pm: 'pnpm' | 'npm' | 'yarn', script: string): string {
     : `${pm} ${script}`
 }
 
+function getImageBuildCommand(pm: 'pnpm' | 'npm' | 'yarn'): string {
+  return pm === 'npm'
+    ? 'npm run build -- --target image'
+    : `${pm} build --target image`
+}
+
 function installDependencies(projectPath: string, pm: 'pnpm' | 'npm' | 'yarn'): void {
   const installCmd = getInstallCommand(pm)
   try {
@@ -1344,7 +1403,7 @@ function generateAiDevelopmentReadme(): string {
 }
 
 /** 生成各类工程共用的配置与命令说明，放在开发/部署章节之间。 */
-function generateEnvironmentReadme(): string {
+function generateEnvironmentReadme(pm: 'pnpm' | 'npm' | 'yarn'): string {
   return `### 分环境配置
 
 运行参数在 \`.env.example\` 中逐项说明用途、枚举和范围。\`.env\` 为公共基础，\`.env.dev\` / \`.env.test\` / \`.env.prod\` 为环境覆盖，均提交 Git；\`.env.local\` 为本机私有覆盖，不提交 Git。优先级为进程 > \`.env.<mode>.local\` > \`.env.local\` > \`.env.<mode>\` > \`.env\` > YAML。同来源先父 JSON 后细项，高来源整段替换先清除低来源细项。YAML 显式引用 \`HAI_<配置名>_<路径>\` 并保留本地回退，camelCase 不拆词。完整命令、加载优先级和 Provider 切换见 [环境配置](.agents/skills/hai-app-create/development.md#环境配置)。
@@ -1355,18 +1414,23 @@ function generateEnvironmentReadme(): string {
 
 | 用途 | 命令 |
 | --- | --- |
-| 开发 / 测试模式 / 生产模式预览 | \`pnpm dev\` / \`dev:test\` / \`dev:prod\` |
-| 类型检查（check 为别名） | \`pnpm typecheck\` |
-| 检查 / 自动修复格式 | \`pnpm lint\` / \`lint:fix\` |
-| 源码构建 / 镜像构建 | \`pnpm build\` / \`pnpm build --target image\` |
-| 单元测试 / 监听 / 浏览器验收 | \`pnpm test\` / \`test:watch\` / \`test:e2e\` |
-| Node 服务按环境启动（构建后） | \`pnpm start\` / \`start:test\` / \`start:prod\` |
+| 开发 / 测试模式 / 生产模式预览 | \`${getRunCommand(pm, 'dev')}\` / \`dev:test\` / \`dev:prod\` |
+| 类型检查（check 为别名） | \`${getRunCommand(pm, 'typecheck')}\` |
+| 检查 / 自动修复格式 | \`${getRunCommand(pm, 'lint')}\` / \`lint:fix\` |
+| 源码构建 / 镜像构建 | \`${getRunCommand(pm, 'build')}\` / \`${getImageBuildCommand(pm)}\` |
+| 单元测试 / 监听 / 浏览器验收 | \`${getRunCommand(pm, 'test')}\` / \`test:watch\` / \`test:e2e\` |
+| Node 服务按环境启动（构建后） | \`${getRunCommand(pm, 'start')}\` / \`start:test\` / \`start:prod\` |
 
 Vite 客户端使用 \`preview\` 预览静态产物，Node 服务使用 \`start\`；纯 contract/shared 库只提供适用的构建和质量命令。API workspace 的环境文件位于 \`apps/<name>-serv\`，fullstack 位于工程根。`
 }
 
 /** 生成与项目脚本一致的构建、离线交付和增量更新说明。 */
-function generateBuildDeploymentReadme(pm: string, appDir: string): string {
+function generateBuildDeploymentReadme(pm: 'pnpm' | 'npm' | 'yarn', appDir: string): string {
+  const hai = pm === 'npm'
+    ? 'npm exec -- hai'
+    : pm === 'yarn'
+      ? 'yarn hai'
+      : 'pnpm exec hai'
   return `### 构建与部署
 
 创建时默认包含部署工具；不需要时使用 hai create --no-deploy。
@@ -1381,15 +1445,15 @@ function generateBuildDeploymentReadme(pm: string, appDir: string): string {
 默认容器用于 CPU 运行或连接远程 AI 服务，不额外下载 GPU 运行库；需要使用部署机器上的 GPU 时，自行定制镜像和容器运行参数。
 
 \`\`\`sh
-${pm} build
-${pm} build --target image
+${getRunCommand(pm, 'build')}
+${getImageBuildCommand(pm)}
 # 构建和部署一次完成
-${pm} exec hai deploy ${appDir} --env test --build
+${hai} deploy ${appDir} --env test --build
 # 复用已有镜像；只生成完整离线包及跨平台部署脚本
-${pm} exec hai deploy ${appDir} --env prod --bundle-only
+${hai} deploy ${appDir} --env prod --bundle-only
 # 只更新前端（工程存在 web 镜像时）
-${pm} build --target image --images web
-${pm} exec hai deploy ${appDir} --env prod --services web
+${getImageBuildCommand(pm)} --images web
+${hai} deploy ${appDir} --env prod --services web
 \`\`\`
 
 源码与镜像构建不读取部署环境。产物位于 .hai/build/docker/build-<工程>-image-YYYYMMDD-HHmmss-<随机串>-<版本>，用 --artifact-dir 精确选择。latest 保存批次相对目录。
@@ -1457,7 +1521,7 @@ ${install}
 ${getRunCommand(pm, 'dev')}
 \`\`\`
 
-${generateEnvironmentReadme()}
+${generateEnvironmentReadme(pm)}
 
 ### 构建
 
@@ -1517,7 +1581,7 @@ ${pm} install
 ${pm} dev
 \`\`\`
 
-${generateEnvironmentReadme()}
+${generateEnvironmentReadme(pm)}
 
 
 ${generateBuildDeploymentReadme(pm, `apps/${name}-serv`)}
@@ -1551,7 +1615,7 @@ Apache-2.0
 `
 }
 
-function generateFullstackReadme(name: string, pm: string, frontends: FrontendTarget[], hasFeedback: boolean): string {
+function generateFullstackReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn', frontends: FrontendTarget[], hasFeedback: boolean): string {
   const enabledFrontends = frontends.map(target => FRONTEND_TARGETS[target].name).join(' / ')
   return `# ${name}
 
@@ -1624,7 +1688,7 @@ CLI 在根目录 .env.dev.local、.env.test.local、.env.prod.local 中为 admin
 
 环境变量只覆盖 YAML 已有路径，注释键须先启用，或用 \`HAI_DB\` / \`HAI_CACHE\` 等整体对象覆盖。camelCase 不拆词，例如 \`connectTimeout\` 对应 \`HAI_CACHE_CONNECTTIMEOUT\`。修改配置后重启服务；语言列表在各前端/shared 的 \`project.inlang/settings.json\` 中同步。\`**/data/\` 忽略任意层级的数据目录及 \`.gitkeep\`，运行数据不入 Git，运行时自动创建目录。
 
-${generateEnvironmentReadme()}
+${generateEnvironmentReadme(pm)}
 
 ### 开发与构建
 
@@ -1736,30 +1800,8 @@ function printCompletionMessage(options: Required<CreateProjectOptions> & { feat
  * ```
  */
 export async function detectProject(cwd: string): Promise<ProjectInfo | null> {
-  const pkgPath = path.join(cwd, 'package.json')
-
-  if (!(await fileExists(pkgPath))) {
-    return null
-  }
-
-  try {
-    const pkg = await fse.readJson(pkgPath)
-    const deps = {
-      ...pkg.dependencies,
-      ...pkg.devDependencies,
-    }
-
-    const haiPackages = Object.keys(deps).filter(name => name.startsWith('@h-ai/'))
-
-    return {
-      name: pkg.name,
-      version: pkg.version,
-      description: pkg.description,
-      isHaiProject: haiPackages.length > 0,
-      haiPackages,
-    }
-  }
-  catch {
-    return null
-  }
+  const manifest = await readProjectManifest(cwd)
+  return manifest
+    ? describeProject(cwd, manifest)
+    : null
 }

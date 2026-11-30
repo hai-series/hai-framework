@@ -1,10 +1,11 @@
 ARG HAI_NODE_IMAGE=node:24.22.1-bookworm-slim
 ARG HAI_NGINX_IMAGE=nginxinc/nginx-unprivileged:1.29.8-alpine
-{{#if isSvelteOnlyApp}}
 FROM ${HAI_NODE_IMAGE} AS build
 
+{{#if useCatalogProtocol}}
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
+{{/if}}
 ENV CI=true
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 WORKDIR /workspace
@@ -13,17 +14,30 @@ ARG HAI_NPM_REGISTRY=https://registry.npmjs.org
 ARG COREPACK_NPM_REGISTRY=$HAI_NPM_REGISTRY
 ARG npm_config_registry=$HAI_NPM_REGISTRY
 ARG pnpm_config_registry=$HAI_NPM_REGISTRY
-RUN node -e "const p=process.env.HTTPS_PROXY||process.env.HTTP_PROXY;if(p){const u=new URL(p);const s=require('node:net').connect({host:u.hostname,port:Number(u.port||(u.protocol==='https:'?443:80))});s.setTimeout(3000);s.on('connect',()=>s.end());const fail=()=>{process.stderr.write('Build proxy is unreachable from the container. Check the host address and proxy listener.\\n');process.exit(1)};s.on('error',fail);s.on('timeout',fail)}" && corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
+RUN node -e "const p=process.env.HTTPS_PROXY||process.env.HTTP_PROXY;if(p){const u=new URL(p);const s=require('node:net').connect({host:u.hostname.replace(/^\[|\]$/g,''),port:Number(u.port||(u.protocol==='https:'?443:80))});s.setTimeout(3000);s.on('connect',()=>s.end());const fail=()=>{process.stderr.write('Build proxy is unreachable from the container. Check the host address and proxy listener.\\n');process.exit(1)};s.on('error',fail);s.on('timeout',fail)}"
+{{#if useCatalogProtocol}}
+RUN corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY images/dependencies/ ./
 RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm fetch --reporter=append-only --ignore-scripts
 RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm install --reporter=append-only --offline --frozen-lockfile --ignore-scripts
+{{else}}
+{{#if_eq packageManager "npm"}}
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,id={{projectName}}-npm,target=/root/.npm npm ci --include=dev
+{{else}}
+RUN corepack enable yarn && corepack prepare {{packageManagerVersion}} --activate
+COPY package.json yarn.lock ./
+RUN --mount=type=cache,id={{projectName}}-yarn,target=/var/cache/yarn yarn install --frozen-lockfile --production=false --cache-folder /var/cache/yarn --registry "$HAI_NPM_REGISTRY"
+{{/if_eq}}
+{{/if}}
 COPY . .
 ARG HAI_BUILD_ID=
 ARG HAI_BUILD_COMMIT=unknown
 ARG PUBLIC_BASE_PATH=
-RUN HAI_BUILD_ID="$HAI_BUILD_ID" HAI_BUILD_COMMIT="$HAI_BUILD_COMMIT" PUBLIC_BASE_PATH="$PUBLIC_BASE_PATH" pnpm compile
+RUN HAI_BUILD_ID="$HAI_BUILD_ID" HAI_BUILD_COMMIT="$HAI_BUILD_COMMIT" PUBLIC_BASE_PATH="$PUBLIC_BASE_PATH" {{scriptRunner}} compile
 
+{{#if isSvelteOnlyApp}}
 FROM ${HAI_NGINX_IMAGE} AS runtime
 
 COPY --chmod=755 images/web/19-runtime-config.sh /docker-entrypoint.d/19-hai-runtime-config.sh
@@ -35,31 +49,18 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
 {{else}}
-FROM ${HAI_NODE_IMAGE} AS build
-
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-ENV CI=true
-ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
-WORKDIR /workspace
-
-ARG HAI_NPM_REGISTRY=https://registry.npmjs.org
-ARG COREPACK_NPM_REGISTRY=$HAI_NPM_REGISTRY
-ARG npm_config_registry=$HAI_NPM_REGISTRY
-ARG pnpm_config_registry=$HAI_NPM_REGISTRY
-RUN node -e "const p=process.env.HTTPS_PROXY||process.env.HTTP_PROXY;if(p){const u=new URL(p);const s=require('node:net').connect({host:u.hostname,port:Number(u.port||(u.protocol==='https:'?443:80))});s.setTimeout(3000);s.on('connect',()=>s.end());const fail=()=>{process.stderr.write('Build proxy is unreachable from the container. Check the host address and proxy listener.\\n');process.exit(1)};s.on('error',fail);s.on('timeout',fail)}" && corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
-COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY images/dependencies/ ./
-RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm fetch --reporter=append-only --ignore-scripts
-RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm install --reporter=append-only --offline --frozen-lockfile --ignore-scripts
-COPY . .
-ARG HAI_BUILD_ID=
-ARG HAI_BUILD_COMMIT=unknown
-ARG PUBLIC_BASE_PATH=
-RUN HAI_BUILD_ID="$HAI_BUILD_ID" HAI_BUILD_COMMIT="$HAI_BUILD_COMMIT" PUBLIC_BASE_PATH="$PUBLIC_BASE_PATH" pnpm compile
 # SQLite 13 的原生二进制随 npm 包交付，在构建时验证实际加载。
 RUN if [ -d node_modules/better-sqlite3 ]; then node -e "const Database=require('better-sqlite3');const db=new Database(':memory:');db.prepare('SELECT 1').get();db.close()"; fi
+{{#if useCatalogProtocol}}
 RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm pm deploy --filter {{projectName}} --prod /prod/app
+{{else}}
+RUN mkdir -p /prod/app && cp -R package.json build config /prod/app/
+{{#if_eq packageManager "npm"}}
+RUN --mount=type=cache,id={{projectName}}-npm,target=/root/.npm cp package-lock.json /prod/app/ && cd /prod/app && npm ci --omit=dev && rm package-lock.json
+{{else}}
+RUN --mount=type=cache,id={{projectName}}-yarn,target=/var/cache/yarn cp yarn.lock /prod/app/ && cd /prod/app && yarn install --frozen-lockfile --production=true --cache-folder /var/cache/yarn --registry "$HAI_NPM_REGISTRY" && rm yarn.lock
+{{/if_eq}}
+{{/if}}
 RUN rm -f /prod/app/README* && find /prod/app/build -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) -delete
 
 FROM ${HAI_NODE_IMAGE} AS runtime-base

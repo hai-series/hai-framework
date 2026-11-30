@@ -586,6 +586,20 @@ it.skipIf(process.platform !== 'win32')('windows 编译使用管道和追加式�
   })
 })
 
+it.each([
+  ['npm@11.20.0', '/tools/npm-cli.js'],
+  ['yarn@1.22.22', '/tools/yarn.js'],
+])('compile 通过工程声明的 %s 调用脚本', async (packageManager, entry) => {
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'shop', version: '1.0.0', packageManager }))
+  vi.stubEnv('npm_execpath', entry)
+  await buildCommand({ cwd: root })
+  expect(state.calls).toHaveLength(1)
+  expect(state.calls[0]).toMatchObject({
+    command: process.execPath,
+    args: [entry, 'run', 'compile'],
+  })
+})
+
 it('compile 仅投递本次生成的构建身份，外层伪造值与凭据仍被过滤', async () => {
   vi.stubEnv('HAI_BUILD_ID', 'forged-outer-build')
   vi.stubEnv('HAI_BUILD_COMMIT', 'f'.repeat(40))
@@ -1077,6 +1091,63 @@ it('web 构建失败清理半成品和镜像，不覆盖已有成功构建', asy
   expect(readdirSync(parent)).toEqual(['latest'])
   expect(state.calls.filter(call => call.args[0] === 'image' && call.args[1] === 'rm')).toHaveLength(2)
 })
+
+it.each(['image', 'desktop'] as const)('无法更新 %s 的 latest 时只清理本次制品和临时指针', async (target) => {
+  const platform = process.platform === 'win32'
+    ? 'windows'
+    : process.platform === 'darwin'
+      ? 'macos'
+      : 'linux'
+  const parent = join(root, '.hai/build', target === 'image'
+    ? 'docker'
+    : `desktop/${platform}/release`)
+  const latest = join(parent, 'latest')
+  mkdirSync(join(parent, 'previous-build'), { recursive: true })
+  writeFileSync(join(parent, 'previous-build/manifest.json'), 'previous manifest')
+  writeFileSync(latest, 'previous-build\n')
+  state.failDependencyPublish = latest
+
+  await expect(buildCommand({ cwd: root, target })).rejects.toThrow('Injected dependency publish failure')
+
+  expect(readFileSync(latest, 'utf8')).toBe('previous-build\n')
+  expect(readFileSync(join(parent, 'previous-build/manifest.json'), 'utf8')).toBe('previous manifest')
+  expect(readdirSync(parent).sort()).toEqual(['latest', 'previous-build'])
+  expect(state.calls.filter(call => call.args[0] === 'image' && call.args[1] === 'rm')).toHaveLength(target === 'image'
+    ? 2
+    : 0)
+})
+
+it.each([
+  42,
+  '',
+  'images/serv.Dockerfile',
+  'missing',
+])('镜像构建在启动工具前拒绝无效 context %s', async (context) => {
+  writeFileSync(join(root, 'hai.json'), JSON.stringify({
+    build: {
+      images: [
+        { name: 'serv', context, dockerfile: 'images/serv.Dockerfile' },
+      ],
+    },
+  }))
+
+  await expect(buildCommand({ cwd: root, target: 'image' })).rejects.toThrow('context')
+
+  expect(state.calls).toHaveLength(0)
+})
+
+it('原生项目列表中有无效目录时，不开始构建第一个项目', async () => {
+  writeFileSync(join(root, 'hai.json'), JSON.stringify({
+    build: {
+      desktop: ['apps/desktop', 'apps/missing'],
+    },
+  }))
+
+  await expect(buildCommand({ cwd: root, target: 'desktop' })).rejects.toThrow()
+
+  expect(state.calls).toHaveLength(0)
+})
+
 it('当前 pnpm 是原生可执行文件时直接启动；JS 入口继续由 Node 启动', async () => {
   for (const entry of [
     '/tools/pnpm.exe',
@@ -1249,6 +1320,7 @@ it('容器 Android 从锁文件所在 workspace 构建，只有独立签名步�
     mkdirSync(join(appDirectory, 'app/src/main/assets'), { recursive: true })
     mkdirSync(bin)
     mkdirSync(cache)
+    writeFileSync(join(workspace, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n')
     writeFileSync(join(appDirectory, 'app/src/main/assets/capacitor.config.json'), '{}')
     for (const command of ['pnpm', 'flock'])
       writeFileSync(join(bin, command), '#!/bin/bash\nexit 0\n', { mode: 0o755 })

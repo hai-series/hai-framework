@@ -324,18 +324,12 @@ async function generatePage(
   const serverContent = `/**
  * ${context.pascalCase} 页面服务端
  */
-import type { Actions, PageServerLoad } from './$types'
+import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async () => {
   return {
     // 页面数据
   }
-}
-
-export const actions: Actions = {
-  default: async () => {
-    // 表单处理
-  },
 }
 `
 

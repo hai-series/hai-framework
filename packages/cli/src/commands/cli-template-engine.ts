@@ -11,7 +11,7 @@
  * @module cli-template-engine
  */
 
-import type { AppType, FeatureId, FrontendTarget, ModuleConfigs } from '../cli-types.js'
+import type { AppType, CreateProjectOptions, FeatureId, FrontendTarget, ModuleConfigs } from '../cli-types.js'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fse from 'fs-extra'
@@ -599,7 +599,11 @@ export interface TemplateContext {
   /** 默认语言 */
   defaultLocale: string
   /** 包管理器 */
-  packageManager: string
+  packageManager: NonNullable<CreateProjectOptions['packageManager']>
+  /** 单包模板声明的包管理器版本。 */
+  packageManagerVersion: string
+  /** 单包模板内运行 package.json 脚本的命令前缀。 */
+  scriptRunner: string
   /** API workspace 专用上下文 */
   api?: ApiWorkspaceTemplateContext
   /** 前后端分离工程专用上下文 */
@@ -907,7 +911,7 @@ export function buildTemplateContext(options: {
   features: FeatureId[]
   frontends?: readonly FrontendTarget[]
   moduleConfigs?: ModuleConfigs
-  packageManager: string
+  packageManager: NonNullable<CreateProjectOptions['packageManager']>
   deploy?: boolean
 }): TemplateContext {
   const featureMap: Record<string, boolean> = {}
@@ -1001,6 +1005,14 @@ export function buildTemplateContext(options: {
     isSvelteOnlyApp,
     defaultLocale: options.moduleConfigs?.core?.defaultLocale ?? 'zh-CN',
     packageManager: options.packageManager,
+    packageManagerVersion: {
+      pnpm: 'pnpm@12.11.2',
+      npm: 'npm@11.20.0',
+      yarn: 'yarn@1.22.22',
+    }[options.packageManager],
+    scriptRunner: options.packageManager === 'npm'
+      ? 'npm run'
+      : options.packageManager,
     api: isApi
       ? buildApiWorkspaceTemplateContext(options.name, useCatalogProtocol)
       : undefined,

@@ -58,6 +58,7 @@ function createCliMock() {
     help: vi.fn(() => cli),
     outputHelp: cliState.outputHelp,
     parse: cliState.parse,
+    runMatchedCommand: vi.fn(),
     version: vi.fn(() => cli),
   }
 

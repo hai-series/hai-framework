@@ -20,7 +20,24 @@ flock 9
 variant=$1
 shift
 cd /workspace
-pnpm install --frozen-lockfile --prefer-offline --prod=false --store-dir /cache/pnpm
+# 与宿主包管理器检测保持相同的锁文件优先级。
+if [ -f pnpm-lock.yaml ]; then
+  manager=(pnpm)
+  binary=(pnpm exec)
+  pnpm install --frozen-lockfile --prefer-offline --prod=false --store-dir /cache/pnpm
+elif [ -f yarn.lock ]; then
+  manager=(corepack yarn)
+  binary=(corepack yarn run)
+  export COREPACK_HOME=/cache/corepack COREPACK_NPM_REGISTRY="$npm_config_registry"
+  "${'$'}{manager[@]}" install --frozen-lockfile --production=false --cache-folder /cache/yarn --registry "$npm_config_registry"
+elif [ -f package-lock.json ]; then
+  manager=(npm)
+  binary=(npm exec --no --)
+  npm ci --include=dev --cache /cache/npm
+else
+  printf '%s\n' 'No package manager lockfile found' >&2
+  exit 1
+fi
 mapfile -d '' gradleProxyArguments < <(node -e '
   for (const protocol of ["http", "https"]) {
     const value = process.env[protocol.toUpperCase() + "_PROXY"];
@@ -39,13 +56,15 @@ mapfile -d '' gradleProxyArguments < <(node -e '
 export GRADLE_OPTS="${'$'}{gradleProxyArguments[*]}"
 for app in "$@"; do
   cd /workspace
-  pnpm --filter "{./$app}^..." --if-present run build
+  if [ "${'$'}{manager[0]}" = pnpm ]; then
+    pnpm --filter "{./$app}^..." --if-present run build
+  fi
   cd "$app"
-  pnpm run build
+  "${'$'}{manager[@]}" run build
   if [ -d android ]; then
-    pnpm exec cap sync android
+    "${'$'}{binary[@]}" cap sync android
   else
-    pnpm exec cap add android
+    "${'$'}{binary[@]}" cap add android
     # 临时原生壳仅需 Gradle 运行文件；保留已声明校验和的分发包。
     node -e '
       const fs = require("node:fs");
@@ -124,7 +143,7 @@ interface AndroidContainerOptions {
 /** 应用可有自己的 hai.json，依赖安装仍从最近的锁文件所在目录执行。 */
 function dependencyRoot(project: string): string {
   for (let directory = project; ; directory = dirname(directory)) {
-    if (existsSync(join(directory, 'pnpm-lock.yaml')))
+    if (['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock'].some(file => existsSync(join(directory, file))))
       return directory
     if (directory === dirname(directory))
       return project

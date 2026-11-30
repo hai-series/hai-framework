@@ -1,8 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
+import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { buildProxyArguments, resolveBuildDownloads, validateDownloadDockerfile } from '../src/commands/cli-build-downloads.js'
 
@@ -125,6 +128,43 @@ it('podman 默认网络与显式 host 网络保留调用者代理地址', () => 
     ['docker', 'host'],
   ])
     expect(buildProxyArguments({ mode: 'custom', url: 'http://127.0.0.1:10808' }, runtime!, network)).toContain('HTTPS_PROXY=http://127.0.0.1:10808')
+})
+
+it('各 Dockerfile 的预检可以连接 IPv6 回环代理', async ({ skip }) => {
+  const server = createServer(socket => socket.end())
+  try {
+    try {
+      await once(server.listen(0, '::1'), 'listening')
+    }
+    catch (error) {
+      if (error instanceof Error && 'code' in error && ['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(String(error.code)))
+        skip('IPv6 loopback is unavailable')
+      throw error
+    }
+    const address = server.address()
+    if (!address || typeof address === 'string')
+      throw new Error('Missing loopback proxy address')
+    const runNode = promisify(execFile)
+    const templates = [
+      'base/images/web.Dockerfile.hbs',
+      'apps/api/images/serv.Dockerfile.hbs',
+      'apps/fullstack/images/serv.Dockerfile.hbs',
+      'apps/fullstack/images/web.Dockerfile.hbs',
+    ]
+    for (const template of templates) {
+      const dockerfile = readFileSync(new URL(`../templates/${template}`, import.meta.url), 'utf8')
+      const probe = /^RUN node -e "([^"]+)"/m.exec(dockerfile)?.[1]
+      expect(probe, template).toBeDefined()
+      await expect(runNode(process.execPath, ['-e', probe!], {
+        env: { ...process.env, HTTPS_PROXY: `http://[::1]:${address.port}` },
+        timeout: 4_000,
+      }), template).resolves.toMatchObject({ stderr: '' })
+    }
+  }
+  finally {
+    if (server.listening)
+      await new Promise<void>(resolve => server.close(() => resolve()))
+  }
 })
 
 it('旧 Dockerfile 明确报告选源不受支持', async () => {

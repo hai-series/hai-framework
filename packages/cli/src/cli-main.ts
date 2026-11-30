@@ -74,7 +74,7 @@ cli
       })
     }
     catch {
-      process.exit(1)
+      process.exitCode = 1
     }
   })
 
@@ -91,7 +91,7 @@ cli
       })
     }
     catch {
-      process.exit(1)
+      process.exitCode = 1
     }
   })
 
@@ -119,7 +119,7 @@ cli
       })
     }
     catch {
-      process.exit(1)
+      process.exitCode = 1
     }
   })
 
@@ -160,13 +160,13 @@ cli
     }
   })
 
-// 部署命令
+// 升级诊断
 cli.command('upgrade <version>', cliM('cli_help_upgrade')).action(async (version: string, options: { cwd?: string }) => {
   try {
     await upgradeCommand(version, options)
   }
   catch (error) {
-    writeCliMessage(error instanceof Error
+    writeCliError(error instanceof Error
       ? error.message
       : String(error))
     process.exitCode = 1
@@ -238,7 +238,7 @@ cli
   .command('g:page <name>', cliM('cli_help_generatePage'))
   .option('-w, --workspace <name>', cliM('cli_help_workspace'))
   .action(async (name: string, options: Record<string, unknown>) => {
-    await generate({
+    await generateShortcut({
       type: 'page',
       name,
       cwd: options.cwd as string,
@@ -254,7 +254,7 @@ cli
   .command('g:component <name>', cliM('cli_help_generateComponent'))
   .option('-w, --workspace <name>', cliM('cli_help_workspace'))
   .action(async (name: string, options: Record<string, unknown>) => {
-    await generate({
+    await generateShortcut({
       type: 'component',
       name,
       cwd: options.cwd as string,
@@ -270,7 +270,7 @@ cli
   .command('g:api <name>', cliM('cli_help_generateApi'))
   .option('-w, --workspace <name>', cliM('cli_help_workspace'))
   .action(async (name: string, options: Record<string, unknown>) => {
-    await generate({
+    await generateShortcut({
       type: 'api',
       name,
       cwd: options.cwd as string,
@@ -286,7 +286,7 @@ cli
   .command('g:model <name>', cliM('cli_help_generateModel'))
   .option('-w, --workspace <name>', cliM('cli_help_workspace'))
   .action(async (name: string, options: Record<string, unknown>) => {
-    await generate({
+    await generateShortcut({
       type: 'model',
       name,
       cwd: options.cwd as string,
@@ -298,17 +298,45 @@ cli
     })
   })
 
+async function generateShortcut(options: Parameters<typeof generate>[0]): Promise<void> {
+  try {
+    await generate(options)
+  }
+  catch {
+    process.exitCode = 1
+  }
+}
+
 // 版本和帮助
 cli.version(VERSION, '-V, --version')
 cli.help()
 
-// 解析参数
-const parsed = cli.parse()
-
-// 无命令且未请求帮助/版本时显示帮助
-if (!cli.matchedCommand && !parsed.options.help && !parsed.options.version) {
-  writeCliMessage('')
-  writeCliMessage(chalk.cyan('hai Agent Framework CLI'))
-  writeCliMessage('')
-  cli.outputHelp()
+try {
+  const parsed = cli.parse(undefined, { run: false })
+  if (cli.matchedCommand) {
+    await cli.runMatchedCommand()
+  }
+  else if (!parsed.options.help && !parsed.options.version) {
+    const [command] = parsed.args
+    if (command) {
+      throw new Error(cliM('cli_unknownCommand', {
+        params: { command },
+      }))
+    }
+    cli.globalCommand.checkUnknownOptions()
+    cli.globalCommand.checkOptionValue()
+    writeCliMessage('')
+    writeCliMessage(chalk.cyan('hai Agent Framework CLI'))
+    writeCliMessage('')
+    cli.outputHelp()
+  }
+}
+catch (error) {
+  const details = error instanceof Error
+    ? error.message
+    : String(error)
+  writeCliError(cliM('cli_invalidArguments', {
+    params: { details },
+  }))
+  process.exitCode = 1
 }

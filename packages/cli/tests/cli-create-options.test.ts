@@ -17,6 +17,7 @@ const commands = vi.hoisted(() => ({
 vi.mock('../src/commands/cli-commands.js', () => commands)
 
 const originalArgv = process.argv
+const originalExitCode = process.exitCode
 let root: string
 
 beforeEach(async () => {
@@ -26,7 +27,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   process.argv = originalArgv
+  process.exitCode = originalExitCode
   vi.clearAllMocks()
+  vi.restoreAllMocks()
   await rm(root, { recursive: true, force: true })
 })
 
@@ -56,9 +59,21 @@ describe.each(['website', 'fullstack'])('%s 创建命令参数边界', (appType)
         '--no-git',
         option,
       ]
-      await expect(import('../src/cli-main.js')).rejects.toThrow(/Unknown option/)
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+      await import('../src/cli-main.js')
+      expect(process.exitCode).toBe(1)
+      expect(stderr.mock.calls.flat().join('')).toMatch(/Unknown option/)
       expect(commands.createProject).not.toHaveBeenCalled()
       expect(await readdir(root)).toEqual([])
     },
   )
+})
+
+it('拼错命令时通过 stderr 报告错误并返回非零', async () => {
+  process.argv = [process.execPath, 'hai', 'buidl']
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  await import('../src/cli-main.js')
+  expect(process.exitCode).toBe(1)
+  expect(stderr.mock.calls.flat().join('')).toContain('buidl')
+  expect(commands.buildCommand).not.toHaveBeenCalled()
 })

@@ -65,14 +65,16 @@ export function isAppPackage(path: string, platform: 'android' | 'ios', debug: b
 export async function buildMobileApp(root: string, directories: readonly string[], platform: 'android' | 'ios', run: AppCommand, debug = false, runGradle?: (cwd: string) => Promise<void>): Promise<NativeArtifact[]> {
   if (!directories.length || (platform === 'ios' && process.platform !== 'darwin'))
     throw new Error(cliM('cli_build_app_platform'))
-  const outputs: NativeArtifact[] = []
-  for (const item of directories) {
-    const directory = nativeProjectDirectory(root, item)
+  const projects = directories.map(item => nativeProjectDirectory(root, item))
+  for (const directory of projects) {
     if (!existsSync(join(directory, platform)) || !existsSync(join(directory, 'capacitor.config.ts'))) {
       throw new Error(cliM('cli_build_app_missing', {
         params: { platform },
       }))
     }
+  }
+  const outputs: NativeArtifact[] = []
+  for (const directory of projects) {
     const output = platform === 'android'
       ? join(directory, 'android/app/build/outputs/apk')
       : join(directory, 'ios/App/output')

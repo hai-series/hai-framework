@@ -694,11 +694,10 @@ describe('admin 应用类型生成', () => {
       expect(content).toContain('from \'@h-ai/cache\'')
     })
 
-    it('hooks.server.ts 应包含 auth.verifyToken 配置', async () => {
+    it('hooks.server.ts 通过 Kit 宿主注入 IAM 验证会话', async () => {
       const content = await readGenerated(projectPath, 'src/hooks.server.ts')
-      expect(content).toContain('auth:')
-      expect(content).toContain('verifyToken:')
-      expect(content).toContain('iam.auth.verifyToken')
+      expect(content).toContain('kit.createHandle({')
+      expect(content).toMatch(/auth:\s*\{\s*iam,/)
       expect(content).toContain('import { iam } from \'@h-ai/iam\'')
     })
   })

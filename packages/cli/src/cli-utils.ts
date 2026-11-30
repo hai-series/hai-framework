@@ -269,17 +269,30 @@ export function getCliVersion(): string {
  * @returns 优先 pnpm，其次 yarn，否则 npm。
  * @example 模块内部上下文
  * ```ts
- * const manager = await detectPackageManager(process.cwd()) // pnpm-lock 优先于 yarn.lock；均不存在时使用 npm。
+ * const manager = await detectPackageManager(process.cwd()) // 优先读取现有锁文件，其次读取 packageManager。
  * ```
  */
-export async function detectPackageManager(cwd: string): Promise<'pnpm' | 'npm' | 'yarn'> {
+export async function detectPackageManager(cwd: string, fallback: 'pnpm' | 'npm' | 'yarn' = 'npm'): Promise<'pnpm' | 'npm' | 'yarn'> {
   if (await fileExists(path.join(cwd, 'pnpm-lock.yaml'))) {
     return 'pnpm'
   }
   if (await fileExists(path.join(cwd, 'yarn.lock'))) {
     return 'yarn'
   }
-  return 'npm'
+  if (await fileExists(path.join(cwd, 'package-lock.json')))
+    return 'npm'
+  const manifestPath = path.join(cwd, 'package.json')
+  if (await fileExists(manifestPath)) {
+    const manifest = await fs.readJson(manifestPath) as { packageManager?: unknown }
+    const name = typeof manifest?.packageManager === 'string'
+      ? manifest.packageManager.split('@')[0]
+      : undefined
+    if (name === 'pnpm' || name === 'npm' || name === 'yarn')
+      return name
+  }
+  return await fileExists(path.join(cwd, 'pnpm-workspace.yaml'))
+    ? 'pnpm'
+    : fallback
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { DeploymentArtifact } from '@h-ai/deploy'
+import type { BuildReceipt, DeploymentArtifact } from '@h-ai/deploy'
 /** `pnpm build` 的构建入口：源码、OCI 镜像与原生安装包。 */
 import type { StdioOptions } from 'node:child_process'
 import type { GlobalOptions } from '../cli-types.js'
@@ -6,16 +6,16 @@ import type { BuildDownloadOptions } from './cli-build-downloads.js'
 import type { NativeArtifact } from './cli-build-native.js'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { appendFileSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { deploy } from '@h-ai/deploy'
 import { nativeNameEnvironment } from '../../templates/shared/native-name.mjs'
 import { cliM } from '../cli-i18n.js'
-import { writeCliMessage } from '../cli-utils.js'
+import { detectPackageManager, writeCliMessage } from '../cli-utils.js'
 import { buildContainerAndroid } from './cli-build-android-container.js'
 import { buildMobileApp, gradleCommand } from './cli-build-app.js'
-import { createBuildId } from './cli-build-artifact.js'
+import { createBuildId, publishBuildBatch } from './cli-build-artifact.js'
 import { prepareDependencyInputs } from './cli-build-dependencies.js'
 import { buildProxyArguments, preflightDownloadProxy, resolveBuildDownloads, validateDownloadDockerfile } from './cli-build-downloads.js'
 import { nativeFiles, nativeProjectDirectory, publishNativeArtifacts } from './cli-build-native.js'
@@ -55,7 +55,7 @@ export interface BuildCommandOptions extends GlobalOptions, BuildDownloadOptions
 
 /**
  * 项目构建描述；serv/web 共用 buildId，app/desktop 单独生成原生安装包。
- * 从 hai.json 的 build 分区读取；镜像名称为 serv/web，构建命令还会校验唯一性与路径边界。
+ * 从 hai.json 的 build 分区读取；构建命令校验镜像角色唯一性、所选输入和原生工程目录。
  * @example 模块内部上下文
  * ```ts
  * const config: BuildConfig = { images: [{ name: 'serv', context: '.', dockerfile: 'images/serv.Dockerfile', containerPort: 3000 }], desktop: ['apps/shop-desktop'] }
@@ -154,6 +154,44 @@ async function pnpm(args: string[], cwd: string, identity: { buildId: string, co
     throw new Error(cliM('cli_build_use_pnpm'))
   }
   return run('pnpm', args, cwd, false, identity, compileEnvironment)
+}
+
+/** 执行项目声明的脚本或已安装的工具，旧工程缺少声明时沿用 pnpm。 */
+async function runPackageCommand(args: string[], cwd: string, identity: { buildId: string, commit: string }, environment?: Record<string, string>): Promise<void> {
+  const manager = await detectPackageManager(cwd, 'pnpm')
+  if (manager === 'pnpm')
+    return pnpm(args, cwd, identity, environment)
+  const forwarded = args[0] !== 'exec'
+    ? args
+    : manager === 'npm'
+      ? [
+          'exec',
+          '--no',
+          '--',
+          ...args.slice(1),
+        ]
+      : [
+          'run',
+          ...args.slice(1),
+        ]
+  const entry = process.env.npm_execpath
+  const filename = (entry ?? '').split(/[/\\]/).at(-1) ?? ''
+  if (entry && filename.replace(/(?:-cli)?\.[cm]?js$/i, '') === manager)
+    return run(process.execPath, [entry, ...forwarded], cwd, false, identity, environment)
+  if (process.platform === 'win32') {
+    const candidates = manager === 'npm'
+      ? ['node_modules/npm/bin/npm-cli.js']
+      : ['yarn.js', 'node_modules/yarn/bin/yarn.js', 'node_modules/corepack/dist/yarn.js']
+    for (const directory of (process.env.PATH ?? '').split(';')) {
+      for (const relative of candidates) {
+        const file = join(directory, relative)
+        if (existsSync(file))
+          return run(process.execPath, [file, ...forwarded], cwd, false, identity, environment)
+      }
+    }
+    throw new Error(cliM('cli_build_manager_missing'))
+  }
+  return run(manager, forwarded, cwd, false, identity, environment)
 }
 
 /** 网站只放行显式公开的构建控制值；镜像只接收目录参数，原生目标保持隔离。 */
@@ -309,7 +347,7 @@ async function buildRuntime(cwd: string, choice?: BuildCommandOptions['runtime']
  * compile 调用项目 compile 脚本；docker 发布完整产物清单后才更新 latest；desktop 仅允许当前主机对应平台。
  * @throws Error - 参数、构建配置、运行时探测或子进程执行失败。
  * @param options - 命令参数；对应命令的工作目录、非交互与可选功能。
- * @returns 所选目标构建完成；失败时抛出异常。
+ * @returns 镜像构建返回本次批次回执，其他目标完成后不返回制品回执。
  * @example 模块内部上下文
  * ```ts
  * // 前提：当前项目已有 compile 脚本及已安装依赖。
@@ -317,7 +355,7 @@ async function buildRuntime(cwd: string, choice?: BuildCommandOptions['runtime']
  * // 等价命令：hai build --target compile；失败抛出异常。
  * ```
  */
-export async function buildCommand(options: BuildCommandOptions): Promise<void> {
+export async function buildCommand(options: BuildCommandOptions): Promise<BuildReceipt | undefined> {
   const directory = resolve(options.cwd ?? process.cwd())
   const target = options.target ?? 'compile'
   const concurrency = Number(options.concurrency ?? 2)
@@ -338,13 +376,13 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
     throw new Error(cliM('cli_build_options_invalid'))
   }
   if (target === 'compile') {
-    await pnpm(['run', 'compile'], cwd, {
+    await runPackageCommand(['run', 'compile'], cwd, {
       buildId: randomUUID(),
       commit: sourceCommit(cwd),
     }, compileEnvironment)
     return
   }
-  const metadata: { name?: unknown, version?: unknown } = JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8'))
+  const metadata = readProjectConfig(join(cwd, 'package.json'))
   // 版本同时进入文件名和镜像标签；拒绝路径字符，保留预发布和构建元数据。
   const appVersion = metadata.version
   if (typeof appVersion !== 'string' || appVersion.length > 80 || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9a-z-]+(?:\.[0-9a-z-]+)*)?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?$/i.test(appVersion))
@@ -364,6 +402,12 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
     const platform = options.platform
     if (platform !== 'android' && platform !== 'ios')
       throw new Error(cliM('cli_build_app_platform'))
+    const apps = config.app
+    if (!Array.isArray(apps) || !apps.length || apps.some(item => typeof item !== 'string' || !item.trim())) {
+      throw new Error(cliM('cli_build_native_directories', {
+        params: { field: 'build.app' },
+      }))
+    }
     const publish = (artifacts: NativeArtifact[]): Promise<string[]> => publishNativeArtifacts(cwd, projectName, 'app', platform, debug, identity, artifacts)
     const nativeEnvironment = nativeNameEnvironment(cwd)
     let files: string[]
@@ -371,7 +415,7 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
       const runtime = await buildRuntime(cwd, options.runtime)
       const downloads = await resolveBuildDownloads(cwd, options)
       await preflightDownloadProxy(runtime, downloads.proxy)
-      files = await buildContainerAndroid(cwd, config.app ?? [], {
+      files = await buildContainerAndroid(cwd, apps, {
         runtime,
         network: options.network,
         debug,
@@ -382,7 +426,7 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
     }
     else {
       const [gradle, ...gradleArgs] = gradleCommand(debug)
-      files = await publish(await buildMobileApp(cwd, config.app ?? [], platform, (args, directory) => pnpm(args, directory, identity, nativeEnvironment), debug, directory => run(gradle, gradleArgs, directory, false, identity)))
+      files = await publish(await buildMobileApp(cwd, apps, platform, (args, directory) => runPackageCommand(args, directory, identity, nativeEnvironment), debug, directory => run(gradle, gradleArgs, directory, false, identity)))
     }
     for (const file of files) writeCliMessage(file)
     return
@@ -394,8 +438,15 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
     const arch = options.arch ?? process.arch
     if (!platform || platform !== host || !['x64', 'arm64'].includes(arch))
       throw new Error(cliM('cli_build_native_host'))
-    if (!config.desktop?.length)
+    const desktops = config.desktop
+    if (desktops === undefined || (Array.isArray(desktops) && !desktops.length))
       throw new Error(cliM('cli_build_desktop_missing'))
+    if (!Array.isArray(desktops) || desktops.some(item => typeof item !== 'string' || !item.trim())) {
+      throw new Error(cliM('cli_build_native_directories', {
+        params: { field: 'build.desktop' },
+      }))
+    }
+    const desktopDirectories = desktops.map(item => nativeProjectDirectory(cwd, item))
     const rustTarget = `${arch === 'x64'
       ? 'x86_64'
       : 'aarch64'}-${platform === 'windows'
@@ -410,8 +461,7 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
         : 'deb,appimage'
     const artifacts: NativeArtifact[] = []
     const nativeEnvironment = nativeNameEnvironment(cwd)
-    for (const item of config.desktop) {
-      const directory = nativeProjectDirectory(cwd, item)
+    for (const directory of desktopDirectories) {
       const cargo = resolve(directory, 'src-tauri', process.env.CARGO_TARGET_DIR || 'target')
       const output = join(cargo, rustTarget, debug ? 'debug' : 'release', 'bundle')
       const bundlesOnDisk = (): Map<string, string> => nativeFiles(output, (path, isDirectory) => isDirectory
@@ -467,9 +517,16 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
   if (webBasePath && !config.images.some(image => image.name === 'web'))
     throw new Error(cliM('cli_build_base_requires_web'))
   for (const image of images) {
-    if (!existsSync(resolve(cwd, image.dockerfile))) {
+    if (!statSync(resolve(cwd, image.dockerfile), { throwIfNoEntry: false })?.isFile()) {
       throw new Error(cliM('cli_build_dockerfile_missing', {
         params: { path: image.dockerfile },
+      }))
+    }
+    const context = image.context ?? '.'
+    if ((image.context !== undefined && typeof image.context !== 'string') || !context.trim()
+      || !statSync(resolve(cwd, context), { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error(cliM('cli_build_context_invalid', {
+        params: { image: image.name },
       }))
     }
   }
@@ -601,12 +658,8 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
     if (!receipt.success)
       throw new Error(receipt.error.message)
     const output = receipt.data.artifactDir
-    const batch = basename(output)
-    // 文件名固定于 manifest 同层；通过构建 ID 子目录中的清单消费，latest 仅存相对路径。
     writeFileSync(join(staging, 'manifest.json'), `${JSON.stringify(artifact, null, 2)}\n`)
-    renameSync(staging, output)
-    writeFileSync(join(parent, `latest-${buildId}`), `${batch}\n`)
-    renameSync(join(parent, `latest-${buildId}`), join(parent, 'latest'))
+    publishBuildBatch(staging, output)
     if (options.json) {
       process.stdout.write(`${JSON.stringify(receipt.data)}\n`)
     }
@@ -615,6 +668,7 @@ export async function buildCommand(options: BuildCommandOptions): Promise<void> 
         params: { path: output, runtime },
       }))
     }
+    return receipt.data
   }
   catch (error) {
     for (const imageRef of built) {

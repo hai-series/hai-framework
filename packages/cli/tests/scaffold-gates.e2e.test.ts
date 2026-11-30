@@ -234,6 +234,14 @@ describe.skipIf(!runScaffoldGates)('generated scaffold quality gates', () => {
       packageManager: 'pnpm',
       cwd: root,
     })
+    await runNode([
+      cliBin,
+      'generate',
+      'page',
+      'pricing',
+      '--cwd',
+      projectPath,
+    ])
     // 新增的图表参考必须随实际生成工程交付，且不经过模板插值改写。
     expect(await readFile(path.join(projectPath, '.agents/skills/hai-ui/charts.md'), 'utf8'))
       .toBe(await readFile(path.resolve(process.cwd(), 'templates/skills/hai-ui/charts.md'), 'utf8'))
@@ -269,6 +277,7 @@ describe.skipIf(!runScaffoldGates)('generated scaffold quality gates', () => {
       'index.html',
       'about/index.html',
       'services/index.html',
+      'pricing/index.html',
       'contact/index.html',
       '.nojekyll',
       'favicon.png',
@@ -357,7 +366,7 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
     if (request.method() === 'POST')
       posts.push(request.url())
   })
-  for (const route of ['', 'about/', 'services/', 'contact/']) {
+  for (const route of ['', 'about/', 'services/', 'pricing/', 'contact/']) {
     const response = await page.goto(\`${jsTemplateFragment(baseUrl)}\${route}\`)
     expect(response?.status()).toBe(200)
     await expect(page.locator('header')).toBeVisible()
@@ -365,6 +374,8 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
     await expect(page.locator('footer')).toBeVisible()
     expect((await page.reload())?.status()).toBe(200)
     await expect(page).toHaveURL(\`${jsTemplateFragment(baseUrl)}\${route}\`)
+    if (route === 'pricing/')
+      await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible()
   }
   const home = await (await request.get(${jsStringLiteral(baseUrl)})).text()
   const assets = [

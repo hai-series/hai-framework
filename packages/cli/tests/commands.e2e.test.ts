@@ -1800,6 +1800,68 @@ describe('ai 支持交付与回填', () => {
 })
 
 describe('addModule', () => {
+  it.each(['api', 'fullstack'] as const)('%s 从工程根补服务模块，从服务包补根部署与缺失配置', async (appType) => {
+    const name = `workspace-add-${appType}`
+    await createProject({
+      name,
+      appType,
+      defaults: true,
+      install: false,
+      git: false,
+      deploy: false,
+      frontends: appType === 'fullstack'
+        ? ['web']
+        : undefined,
+      packageManager: 'pnpm',
+      cwd: tmpRoot,
+    })
+    const root = path.join(tmpRoot, name)
+    const service = path.join(root, appType === 'api'
+      ? 'apps'
+      : 'packages', `${name}-serv`)
+    const envDir = appType === 'api'
+      ? service
+      : root
+    const environment = await readText(envDir, '.env.prod')
+    const custom = 'export HAI_VECDB_URL = \'https://vectors.example.test\'\n'
+    await fse.writeFile(path.join(envDir, '.env.prod'), environment + custom)
+
+    await addModule({ cwd: root, module: 'ai', install: false })
+    const production = await readText(envDir, '.env.prod')
+    expect(production).toContain(custom)
+    expect(production).not.toContain('HAI_VECDB_URL=')
+    expect(production).toContain('HAI_VECDB_TYPE=qdrant')
+    expect((await readJson(service, 'package.json')).dependencies['@h-ai/ai']).toBe('catalog:')
+    expect((await readJson(root, 'package.json')).dependencies?.['@h-ai/ai']).toBeUndefined()
+    expect(await exists(root, 'config/_ai.yml')).toBe(false)
+    expect(await exists(appType === 'api'
+      ? root
+      : service, '.env.prod')).toBe(false)
+
+    await addModule({ cwd: service, module: 'ai', install: false })
+    expect(await readText(envDir, '.env.prod')).toBe(production)
+    expect(await exists(service, '.agents/skills')).toBe(false)
+    await addModule({ cwd: service, module: 'deploy', install: false })
+    expect((await readJson(root, 'package.json')).devDependencies['@h-ai/deploy']).toBe('catalog:')
+    expect((await readJson(service, 'package.json')).devDependencies?.['@h-ai/deploy']).toBeUndefined()
+    const toolConfig = await readJson(root, 'hai.json')
+    expect(toolConfig.deploy).toBeDefined()
+
+    await fse.writeJson(path.join(root, 'hai.json'), {
+      build: toolConfig.build,
+      custom: { retained: true },
+    })
+    await fse.unlink(path.join(service, 'config/_feedback.yml'))
+    await initProject({ cwd: root })
+    expect(await exists(root, 'config/_deploy.yml')).toBe(false)
+    expect(await exists(root, 'config/_feedback.yml')).toBe(false)
+    expect(await exists(service, 'config/_feedback.yml')).toBe(true)
+    expect(await readJson(root, 'hai.json')).toEqual({
+      ...toolConfig,
+      custom: { retained: true },
+    })
+  })
+
   it('adds and repairs root deployment configuration while preserving build and custom fields', async () => {
     const dir = path.join(tmpRoot, 'add-deploy-config')
     await fse.ensureDir(dir)
@@ -2232,14 +2294,14 @@ describe('initProject', () => {
     expect(await exists(dir, '.agents/skills/hai-spec-implement/templates.md')).toBe(true)
   })
 
-  it('非 hai 项目不应创建 AI 支持文件', async () => {
+  it('非 hai 项目返回明确诊断且不创建文件', async () => {
     const dir = path.join(tmpRoot, 'init-plain-no-ai')
     await fse.outputJson(path.join(dir, 'package.json'), { name: 'plain-project', version: '0.1.0' })
 
-    await initProject({ cwd: dir, verbose: false })
+    await expect(initProject({ cwd: dir, verbose: false })).rejects.toThrow(cliM('cli_projectNotFound'))
+    await expect(addModule({ cwd: dir, module: 'db', install: false })).rejects.toThrow(cliM('cli_projectNotFound'))
 
-    expect(await exists(dir, 'AGENTS.md')).toBe(false)
-    expect(await exists(dir, '.agents/skills')).toBe(false)
+    expect(await fse.readdir(dir)).toEqual(['package.json'])
   })
 
   it('校验并补全缺失的 config 文件', async () => {
@@ -2284,12 +2346,11 @@ describe('initProject', () => {
     expect(content).not.toBe(original)
   })
 
-  it('无 package.json 时不崩溃', async () => {
+  it('缺少 package.json 时给出项目诊断', async () => {
     const dir = path.join(tmpRoot, 'init-no-pkg')
     await fse.ensureDir(dir)
 
-    // 应静默返回（无异常）
-    await expect(initProject({ cwd: dir, verbose: false })).resolves.toBeUndefined()
+    await expect(initProject({ cwd: dir, verbose: false })).rejects.toThrow(cliM('cli_projectNotFound'))
   })
 })
 
@@ -2463,25 +2524,40 @@ describe('generate', () => {
   })
 
   describe('generate migration', () => {
-    it('应生成带时间戳的迁移文件', async () => {
+    const databaseProject = path.join(tmpRoot, 'gen-database-project')
+    const migrationDir = path.join(databaseProject, 'migrations')
+
+    beforeAll(async () => {
+      await createProject({
+        name: 'gen-database-project',
+        appType: 'admin',
+        defaults: true,
+        install: false,
+        git: false,
+        deploy: false,
+        cwd: tmpRoot,
+      })
       await generate({
         type: 'migration',
         name: 'add-orders',
-        output: path.join(projectDir, 'migrations'),
+        output: migrationDir,
         force: false,
         verbose: false,
-        cwd: projectDir,
+        cwd: databaseProject,
       })
+    })
 
-      const files = await fse.readdir(path.join(projectDir, 'migrations'))
-      expect(files.some(f => f.endsWith('_add_orders.ts'))).toBe(true)
+    it('应生成带时间戳的迁移文件', async () => {
+      const files = await fse.readdir(migrationDir)
+      expect(files).toHaveLength(1)
+      expect(files[0]).toMatch(/^\d+_add_orders\.ts$/)
     })
 
     it('迁移文件包含 up/down 函数', async () => {
-      const files = await fse.readdir(path.join(projectDir, 'migrations'))
+      const files = await fse.readdir(migrationDir)
       const migrationFile = files.find(f => f.endsWith('_add_orders.ts'))!
       const content = await fse.readFile(
-        path.join(projectDir, 'migrations', migrationFile),
+        path.join(migrationDir, migrationFile),
         'utf-8',
       )
       expect(content).toContain('export function up')

@@ -83,7 +83,7 @@ async function render(question: PromptObject): Promise<string> {
   }
 }
 
-describe.each(['zh-CN', 'en-US', 'ja-JP'])('create/add/init locale %s', (locale) => {
+describe.each(['zh-CN', 'en-US', 'ja-JP'] as const)('create/add/init locale %s', (locale) => {
   beforeEach(() => core.i18n.setGlobalLocale(locale))
 
   it('真实创建 API 工程并本地化完成提示，目标语言配置独立保留', async () => {
@@ -128,21 +128,25 @@ describe.each(['zh-CN', 'en-US', 'ja-JP'])('create/add/init locale %s', (locale)
     await addModule({ cwd: root, module: 'cache', install: false })
     await rm(path.join(root, 'config/_cache.yml'))
     await initProject({ cwd: root, force: true })
-    await initProject({
+    const missingProject = {
+      'en-US': 'No Hai project found',
+      'ja-JP': 'Hai プロジェクトが見つかりません',
+      'zh-CN': '未检测到 Hai 项目',
+    }[locale]
+    await expect(initProject({
       cwd: path.join(root, 'missing'),
-    })
+    })).rejects.toThrow(missingProject)
+    expect(output()).toContain(missingProject)
     expect(await fse.pathExists(path.join(root, 'config/_cache.yml'))).toBe(true)
     expect(await fse.readJson(path.join(root, 'package.json'))).toHaveProperty('dependencies.@h-ai/cache')
     if (locale === 'en-US') {
       expect(output()).not.toMatch(/\p{Script=Han}/u)
       expect(output()).toContain('Module cache added')
       expect(output()).toContain('Project configuration initialized')
-      expect(output()).toContain('No project found')
     }
     else if (locale === 'ja-JP') {
       expect(output()).toContain('モジュール cache を追加しました')
       expect(output()).toContain('プロジェクト設定を初期化しました')
-      expect(output()).toContain('プロジェクトが見つかりません')
     }
     else {
       expect(output()).toContain('模块 cache 添加成功')
@@ -263,14 +267,28 @@ describe.each(['zh-CN', 'en-US', 'ja-JP'])('create/add/init locale %s', (locale)
       throw new Error('Terminal cancelled')
     })
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
-      throw new Error('Cancelled test process')
+      throw new Error('Unexpected process.exit')
     })
-    await expect(createProject({ cwd: root, name: '' })).rejects.toThrow('Cancelled test process')
-    expect(output()).toContain(locale === 'en-US'
+    const cancelled = locale === 'en-US'
       ? 'Cancelled'
       : locale === 'ja-JP'
         ? 'キャンセルしました'
-        : '已取消')
+        : '已取消'
+    await expect(createProject({ cwd: root, name: '' })).rejects.toThrow(cancelled)
+    vi.spyOn(prompts.prompts, 'select').mockImplementation(() => {
+      throw new Error('Terminal cancelled during module configuration')
+    })
+    await expect(createProject({
+      cwd: root,
+      name: 'cancelled-app',
+      appType: 'admin',
+      install: false,
+      git: false,
+      deploy: false,
+    })).rejects.toThrow(cancelled)
+    expect(exit).not.toHaveBeenCalled()
+    expect(output()).toContain(cancelled)
+    expect(await fse.readdir(root)).toEqual([])
     exit.mockRestore()
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
       name: 'locale-app',
@@ -290,7 +308,7 @@ describe.each(['zh-CN', 'en-US', 'ja-JP'])('create/add/init locale %s', (locale)
 })
 
 describe.skipIf(process.env.HAI_CLI_RUN_LOCALE_GATES !== '1')('built create/add/init locale gates', () => {
-  it.each(['zh-CN', 'en-US', 'ja-JP'])('实际 Node 入口完成创建/添加/初始化/失败并保存可消费产物 %s', async (locale) => {
+  it.each(['zh-CN', 'en-US', 'ja-JP'] as const)('实际 Node 入口完成创建/添加/初始化/失败并保存可消费产物 %s', async (locale) => {
     const root = await fixture()
     const env = { ...process.env, HAI_CORE_DEFAULTLOCALE: locale }
     const binary = path.resolve('dist/index.js')
@@ -313,11 +331,22 @@ describe.skipIf(process.env.HAI_CLI_RUN_LOCALE_GATES !== '1')('built create/add/
     expect(created.status).toBe(0)
     const target = path.join(root, 'shop')
     const service = path.join(target, 'apps/shop-serv')
-    const added = run(service, ['add', 'cache', '--no-install'])
+    const added = run(target, ['add', 'payment', '--no-install'])
     expect(added.status).toBe(0)
+    const serviceManifest = path.join(service, 'package.json')
+    const installed = await fse.readJson(serviceManifest)
+    expect(installed.dependencies).toHaveProperty('@h-ai/payment', 'catalog:')
     const initialized = run(service, ['init', '--force'])
     expect(initialized.status).toBe(0)
     const failed = run(service, ['add', 'unknown-module', '--no-install'])
+    expect(failed.status).toBe(1)
+    expect(await fse.readJson(serviceManifest)).toEqual(installed)
+    const unknownModule = {
+      'en-US': 'Unknown module: unknown-module',
+      'ja-JP': '不明なモジュール：unknown-module',
+      'zh-CN': '未知模块: unknown-module',
+    }[locale]
+    expect(failed.stderr).toContain(unknownModule)
     const invalidName = run(root, [
       'create',
       'BAD_NAME',
@@ -335,11 +364,9 @@ describe.skipIf(process.env.HAI_CLI_RUN_LOCALE_GATES !== '1')('built create/add/
     expect(await fse.pathExists(path.join(service, 'config/_cache.yml'))).toBe(true)
     if (locale === 'en-US') {
       expect(diagnostics).not.toMatch(/\p{Script=Han}/u)
-      expect(diagnostics).toContain('Unknown module: unknown-module')
     }
     else if (locale === 'ja-JP') {
       expect(diagnostics).toContain('プロジェクトを作成しました')
-      expect(diagnostics).toContain('不明なモジュール：unknown-module')
     }
     else {
       expect(diagnostics).toContain('项目创建成功')

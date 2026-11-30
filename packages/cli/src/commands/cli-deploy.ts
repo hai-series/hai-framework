@@ -291,7 +291,10 @@ async function configureDeployTarget(module: typeof import('@h-ai/deploy'), conf
   const validated = module.ProviderConfigSchema.safeParse(provider)
   if (!validated.success)
     throw new Error(cliM('cli_deploy_invalid_value'))
-  const saved = module.deploy.saveDeploymentEnvironment(environment, { HAI_DEPLOY_PROVIDER: validated.data }, { private: true })
+  const saved = module.deploy.saveDeploymentEnvironment(environment, { HAI_DEPLOY_PROVIDER: validated.data }, {
+    private: true,
+    replace: ['HAI_DEPLOY_PROVIDER'],
+  })
   if (!saved.success)
     throw new Error(saved.error.message)
   config.provider = validated.data
@@ -399,11 +402,28 @@ async function configureDeployHttps(module: typeof import('@h-ai/deploy'), confi
   })
   if (!parsed.success)
     throw new Error(cliM('cli_deploy_invalid_value'))
-  const saved = module.deploy.saveDeploymentEnvironment(environment, { HAI_DEPLOY_PROVIDER: parsed.data }, { private: true })
+  const saved = module.deploy.saveDeploymentEnvironment(environment, { HAI_DEPLOY_PROVIDER: parsed.data }, {
+    private: true,
+    replace: ['HAI_DEPLOY_PROVIDER'],
+  })
   if (!saved.success)
     throw new Error(saved.error.message)
   config.provider = parsed.data
   writeCliMessage(cliM('cli_deploy_https_saved'))
+}
+
+/** 固定本次部署所用目录；后续步骤只消费已选批次。 */
+function resolveDeployArtifactDirectory(directory: string): string {
+  const latest = resolve(directory, 'latest')
+  if (!existsSync(latest))
+    return directory
+  try {
+    const batch = readFileSync(latest, 'utf8').trim()
+    if (/^[a-z0-9][\w.+-]*$/i.test(batch))
+      return resolve(directory, batch)
+  }
+  catch { /* 统一返回制品诊断。 */ }
+  throw new Error(cliM('cli_deploy_artifact_invalid'))
 }
 
 /**
@@ -623,27 +643,24 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
       throw new Error(loadedConfig.error.message)
     const deployConfig = loadedConfig.data
     spinner.succeed(cliM('cli_deploy_config_loaded'))
-    if (!options.build && !selectedServices && configObject(deployConfig.provider).type === 'docker-ssh') {
-      let artifactDirectory = options.artifactDir
-        ? resolve(cwd, options.artifactDir)
-        : resolve(buildRoot, '.hai/build/docker')
-      if (existsSync(resolve(artifactDirectory, 'latest'))) {
-        const pointer = readFileSync(resolve(artifactDirectory, 'latest'), 'utf8').trim()
-        if (!/^[a-z0-9][\w.+-]*$/i.test(pointer))
-          throw new Error(cliM('cli_deploy_artifact_invalid'))
-        artifactDirectory = resolve(artifactDirectory, pointer)
+    let artifactDirectory = options.artifactDir
+      ? resolve(cwd, options.artifactDir)
+      : undefined
+    const defaultArtifactDirectory = resolve(buildRoot, '.hai/build/docker')
+    const selectExistingArtifact = async (): Promise<void> => {
+      artifactDirectory = resolveDeployArtifactDirectory(artifactDirectory ?? defaultArtifactDirectory)
+      if (selectedServices || !existsSync(resolve(artifactDirectory, 'manifest.json')))
+        return
+      try {
+        const artifact = await deploy.readDeploymentArtifact(artifactDirectory)
+        if (artifact.partial)
+          selectedServices = artifact.images.map(image => image.name)
       }
-      if (existsSync(resolve(artifactDirectory, 'manifest.json'))) {
-        try {
-          const artifact = await deployModule.deploy.readDeploymentArtifact(artifactDirectory)
-          if (artifact.partial)
-            selectedServices = artifact.images.map(image => image.name)
-        }
-        catch {
-          throw new Error(cliM('cli_deploy_artifact_invalid'))
-        }
-      }
+      catch { throw new Error(cliM('cli_deploy_artifact_invalid')) }
     }
+    const existingDockerTarget = configObject(deployConfig.provider).type === 'docker-ssh'
+    if (existingDockerTarget && !options.build)
+      await selectExistingArtifact()
     if (options.bundleOnly) {
       const provider = configObject(deployConfig.provider)
       if (provider.type && provider.type !== 'docker-ssh')
@@ -658,10 +675,13 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
     else {
       await configureDeployTarget(deployModule, deployConfig, environment.data, options.yes)
     }
-    if (configObject(deployConfig.provider).type !== 'docker-ssh' && (selectedServices || options.build))
+    const dockerSsh = configObject(deployConfig.provider).type === 'docker-ssh'
+    if (!dockerSsh && (selectedServices || options.build))
       throw new Error(cliM('cli_deploy_bundle_provider'))
+    if (!existingDockerTarget && dockerSsh && !options.build)
+      await selectExistingArtifact()
 
-    if (!options.yes && !selectedServices && configObject(deployConfig.provider).type === 'docker-ssh') {
+    if (!options.yes && !selectedServices && dockerSsh) {
       if (existsSync(buildFile)) {
         if (available.length > 1) {
           const choice = await prompts({
@@ -687,7 +707,7 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
       },
     }))
 
-    const downloads = configObject(deployConfig.provider).type === 'docker-ssh'
+    const downloads = dockerSsh
       ? await resolveBuildDownloads(buildRoot, options)
       : undefined
     let builtImages = false
@@ -697,8 +717,7 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
       const imageNames = selectedServices?.filter(name => ['serv', 'web'].includes(name))
       if (!selectedServices || imageNames?.length) {
         writeCliMessage(cliM('cli_deploy_build_started'))
-        builtImages = true
-        await buildCommand({
+        const receipt = await buildCommand({
           ...options,
           cwd: buildRoot,
           target: 'image',
@@ -714,6 +733,13 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
           proxyUrl: downloads?.proxy.url,
           proxyBypass: downloads?.proxy.bypass,
         })
+        if (!receipt)
+          throw new Error(cliM('cli_deploy_artifact_invalid'))
+        artifactDirectory = receipt.artifactDir
+        builtImages = true
+      }
+      else {
+        artifactDirectory = resolveDeployArtifactDirectory(defaultArtifactDirectory)
       }
     }
     if (selectedServices) {
@@ -813,9 +839,7 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
       runtime: options.runtime,
       onProgress: stage => writeCliMessage(cliM(`cli_deploy_stage_${stage}`)),
       skipMiddleware,
-      artifactDir: options.artifactDir
-        ? resolve(cwd, options.artifactDir)
-        : undefined,
+      artifactDir: artifactDirectory,
       bundleOnly: options.bundleOnly,
       output: options.output
         ? resolve(cwd, options.output)

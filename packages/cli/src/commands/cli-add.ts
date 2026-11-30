@@ -12,33 +12,12 @@ import chalk from 'chalk'
 import fse from 'fs-extra'
 import ora from 'ora'
 import prompts from 'prompts'
-import { parse, parseDocument } from 'yaml'
+import { parseDocument } from 'yaml'
 import { cliM } from '../cli-i18n.js'
 import { detectPackageManager, fileExists, getCliVersion, writeCliError, writeCliMessage, writeFile } from '../cli-utils.js'
 import { generateConfigFile, generateProductionEnvironment } from './cli-config-templates.js'
-import { detectProject, resolveFeatureDependencies } from './cli-create.js'
-import { projectConfigPath, readProjectConfig } from './cli-project-config.js'
-
-/**
- * 为部署工具补齐根配置分区，保留已有构建配置和用户字段。
- * @param cwd - 当前项目或服务目录。
- * @returns 根配置已包含 deploy 分区。
- * @example 模块内部上下文
- * ```ts
- * await ensureDeployConfig('/workspace/shop/packages/shop-serv')
- * // 已有 hai.json.build 和 deploy 自定义项保持不变。
- * ```
- */
-async function ensureDeployConfig(cwd: string): Promise<void> {
-  const configPath = projectConfigPath(cwd)
-  const project = await fileExists(configPath)
-    ? readProjectConfig(configPath)
-    : {}
-  if (project.deploy === undefined) {
-    project.deploy = parse(generateConfigFile('deploy'))
-    await fse.writeJson(configPath, project, { spaces: 2 })
-  }
-}
+import { resolveFeatureDependencies } from './cli-create.js'
+import { describeProject, ensureDeployConfig, resolveProjectLayout } from './cli-project-config.js'
 
 /**
  * add 命令选项
@@ -50,7 +29,7 @@ async function ensureDeployConfig(cwd: string): Promise<void> {
  */
 export interface AddModuleOptions extends GlobalOptions {
   /** 要添加的模块 */
-  module?: FeatureId
+  module?: string
   /** 是否安装依赖 */
   install?: boolean
 }
@@ -109,6 +88,7 @@ const MODULE_MAP: Record<string, { packages: string[], configKey?: string, descr
   },
   'kit': {
     packages: ['@h-ai/kit'],
+    configKey: 'kit',
     get description() {
       return cliM('cli_featureKitName')
     },
@@ -194,11 +174,68 @@ const MODULE_MAP: Record<string, { packages: string[], configKey?: string, descr
   },
 }
 
+/** 根据实际 catalog 说明符补齐工作区条目，保留已有 YAML 注释和固定版本。 */
+async function updateWorkspaceCatalog(workspaceDir: string, dependencies: Record<string, string>): Promise<boolean> {
+  const names = Object.keys(dependencies).filter(name => name.startsWith('@h-ai/') && dependencies[name] === 'catalog:')
+  if (names.length === 0)
+    return false
+  const workspacePath = path.join(workspaceDir, 'pnpm-workspace.yaml')
+  const document = parseDocument(await fileExists(workspacePath)
+    ? await fse.readFile(workspacePath, 'utf8')
+    : 'packages: []\n')
+  if (document.errors.length > 0) {
+    throw new Error(cliM('cli_project_config_invalid', {
+      params: { path: workspacePath },
+    }))
+  }
+  const currentVersion = document.getIn(['catalog', '@h-ai/core'])
+  const version = typeof currentVersion === 'string' && /^[~^]?\d+\.\d+\.\d+/.test(currentVersion)
+    ? currentVersion
+    : getCliVersion()
+  const missing = names.filter(name => !document.hasIn(['catalog', name]))
+  if (missing.length === 0)
+    return false
+  for (const name of missing)
+    document.setIn(['catalog', name], version)
+  await writeFile(workspacePath, document.toString())
+  return true
+}
+
+/** 补加入生产环境的新字段和说明，已有变量值及文件正文原样保留。 */
+async function updateProductionEnvironment(directory: string, features: FeatureId[]): Promise<boolean> {
+  const file = path.join(directory, '.env.prod')
+  const previous = await fileExists(file)
+    ? await fse.readFile(file, 'utf8')
+    : ''
+  const values = core.config.parseEnv(previous)
+  const existingLines = new Set(previous.split(/\r?\n/))
+  const generated = generateProductionEnvironment(features, values.HAI_DB_TYPE === 'mysql'
+    ? {
+        db: { type: 'mysql' },
+      }
+    : undefined)
+  const content = generated.trimEnd().split('\n\n').map(block => block.split('\n').filter((line) => {
+    const name = /^([A-Z][A-Z0-9_]*)=/.exec(line)?.[1]
+    return name
+      ? !Object.hasOwn(values, name)
+      : !existingLines.has(line)
+  }).join('\n')).filter(Boolean).join('\n\n')
+  if (!content)
+    return false
+  const separator = previous
+    ? (previous.endsWith('\n')
+        ? '\n'
+        : '\n\n')
+    : ''
+  await writeFile(file, `${previous}${separator}${content}\n`)
+  return true
+}
+
 /**
- * 增量添加模块到现有项目
- * 写入失败与安装失败会抛出异常；未检测到项目、未知或已安装模块等分支打印诊断后返回。
- * @param options - 命令参数；对应命令的工作目录、非交互与可选功能。
- * @returns 依赖/配置与支持文件处理结束；部分诊断分支打印提示后直接返回。
+ * 增量添加模块到现有应用。补齐声明、配置、环境和支持文件，默认重新执行包管理器安装以支持失败重试。
+ * @param options - 命令参数；对应命令的工作目录、非交互与安装选项。
+ * @returns 依赖声明、配置和支持文件完成；取消选择时不写入。
+ * @throws Error - 项目无效、模块未知、写入或安装失败。
  * @example 模块内部上下文
  * ```ts
  * // 前提：当前目录是要修改的现有 hai 项目。
@@ -208,23 +245,17 @@ const MODULE_MAP: Record<string, { packages: string[], configKey?: string, descr
  */
 export async function addModule(options: AddModuleOptions): Promise<void> {
   const spinner = ora()
-  const cwd = options.cwd ?? '.'
 
   try {
-    // 检测项目
-    const project = await detectProject(cwd)
-    if (!project) {
-      writeCliError(chalk.red(cliM('cli_projectNotFound')))
-      return
-    }
-
-    // 交互式选择模块
+    const project = await resolveProjectLayout(options.cwd ?? '.')
+    const installed = new Set(describeProject(project.packageDir, project.manifest).haiPackages)
+    const rootInstalled = new Set(describeProject(project.root, project.rootManifest).haiPackages)
     let moduleName = options.module
     if (!moduleName) {
-      // 过滤已安装的模块
-      const installed = new Set(project.haiPackages)
       const choices = Object.entries(MODULE_MAP)
-        .filter(([, def]) => !def.packages.every(p => installed.has(p)))
+        .filter(([key, def]) => !def.packages.every(p => (key === 'deploy'
+          ? rootInstalled
+          : installed).has(p)))
         .map(([key, def]) => ({
           title: `${chalk.bold(key.padEnd(10))} ${chalk.gray(def.description)}`,
           value: key,
@@ -245,233 +276,133 @@ export async function addModule(options: AddModuleOptions): Promise<void> {
 
       if (!selected)
         return
-      moduleName = selected as FeatureId
+      moduleName = String(selected)
     }
 
-    const baseDefinition = MODULE_MAP[moduleName]
-    if (!baseDefinition) {
-      writeCliError(chalk.red(cliM('cli_addUnknownModule', {
+    if (!moduleName || !Object.hasOwn(MODULE_MAP, moduleName)) {
+      throw new Error(`${cliM('cli_addUnknownModule', {
         params: { module: moduleName },
-      })))
-      writeCliMessage(cliM('cli_addAvailableModules', {
+      })}\n${cliM('cli_addAvailableModules', {
         params: {
           modules: Object.keys(MODULE_MAP).join(', '),
         },
-      }))
-      return
+      })}`)
     }
-
-    const selected = baseDefinition.configKey === 'db'
+    const definition = MODULE_MAP[moduleName]!
+    const isDeploy = moduleName === 'deploy'
+    const packageDir = isDeploy ? project.root : project.packageDir
+    const manifest = isDeploy ? project.rootManifest : project.manifest
+    const selected = definition.configKey === 'db'
       ? 'db'
-      : moduleName
-    const moduleDef = {
-      ...baseDefinition,
-      deps: resolveFeatureDependencies([selected]).filter(feature => feature !== selected),
+      : moduleName as FeatureId
+    const features = resolveFeatureDependencies([selected])
+    const packages = new Set(features.flatMap(feature => MODULE_MAP[feature]?.packages ?? []))
+    const declared = {
+      ...manifest.devDependencies,
+      ...manifest.dependencies,
     }
-
-    const { generateProjectAiSupport, resolveSkillNamesForPackages } = await import('./cli-skill-templates.js')
-
-    // 补齐所选模块的直接依赖和传递依赖。
-    const allPackages = new Set(moduleDef.packages)
-    for (const dep of moduleDef.deps) {
-      for (const name of MODULE_MAP[dep]?.packages ?? [])
-        allPackages.add(name)
-    }
-
-    const pkgPath = path.join(cwd, 'package.json')
-    const pkg = await fse.readJson(pkgPath)
-    if (!pkg.dependencies)
-      pkg.dependencies = {}
-
-    const existingHaiSpecifier = Object.entries(pkg.dependencies as Record<string, string>)
-      .find(([pkgName]) => pkgName.startsWith('@h-ai/'))?.[1]
-
-    // 已存在的 @h-ai/* 依赖若使用 catalog:，新增模块保持一致；否则固定当前 CLI 对应版本。
-    const depVersion = existingHaiSpecifier === 'catalog:'
+    const missing = [...packages].filter(name => !Object.hasOwn(declared, name))
+    const depVersion = Object.entries(declared).some(([name, version]) => name.startsWith('@h-ai/') && version === 'catalog:')
       ? 'catalog:'
       : getCliVersion()
 
-    let catalogUpdated = false
-    if (depVersion === 'catalog:') {
-      // workspace 子包的 catalog 归属根目录；保留已有条目和 YAML 注释。
-      let workspaceRoot = path.resolve(cwd)
-      while (!await fileExists(path.join(workspaceRoot, 'pnpm-workspace.yaml'))) {
-        const parent = path.dirname(workspaceRoot)
-        if (parent === workspaceRoot) {
-          workspaceRoot = path.resolve(cwd)
-          break
-        }
-        workspaceRoot = parent
-      }
-      const workspacePath = path.join(workspaceRoot, 'pnpm-workspace.yaml')
-      const document = parseDocument(await fileExists(workspacePath)
-        ? await fse.readFile(workspacePath, 'utf8')
-        : 'packages: []\n')
-      const currentVersion = document.getIn(['catalog', '@h-ai/core'])
-      const version = typeof currentVersion === 'string' && /^[~^]?\d+\.\d+\.\d+/.test(currentVersion)
-        ? currentVersion
-        : getCliVersion()
-      const dependencies: Record<string, string> = {
-        ...pkg.dependencies,
-        ...pkg.devDependencies,
-      }
-      const names = [
-        ...new Set([
-          ...allPackages,
-          ...Object.keys(dependencies).filter(name => name.startsWith('@h-ai/') && dependencies[name] === 'catalog:'),
-        ]),
-      ]
-        .filter(name => !document.hasIn(['catalog', name]))
-      for (const name of names)
-        document.setIn(['catalog', name], version)
-      if (names.length > 0) {
-        await writeFile(workspacePath, document.toString())
-        catalogUpdated = true
-      }
-    }
-
-    // 检查是否已安装
-    if (!catalogUpdated && [...allPackages].every(p => project.haiPackages.includes(p))) {
-      if (moduleName === 'deploy')
-        await ensureDeployConfig(cwd)
-      const generatedFiles = await generateProjectAiSupport(
-        cwd,
-        resolveSkillNamesForPackages(project.haiPackages),
-        {
-          overwriteSkills: false,
-          overwriteBridgeFiles: false,
-        },
-      )
-      if (generatedFiles.length > 0) {
-        writeCliMessage(chalk.yellow(cliM('cli_addSupportCompleted', {
-          params: { module: moduleName },
-        })))
-        for (const generatedFile of generatedFiles) {
-          writeCliMessage(chalk.gray(cliM('cli_addSupportFile', {
-            params: { file: generatedFile },
-          })))
-        }
+    for (const name of missing) {
+      declared[name] = depVersion
+      if (isDeploy) {
+        manifest.devDependencies ??= {}
+        manifest.devDependencies[name] = depVersion
       }
       else {
-        writeCliMessage(chalk.yellow(cliM('cli_addAlreadyInstalled', {
-          params: { module: moduleName },
-        })))
-      }
-      return
-    }
-
-    // 更新 package.json
-    spinner.start(cliM('cli_addUpdateManifest'))
-    for (const pkgName of allPackages) {
-      if (pkgName === '@h-ai/deploy') {
-        pkg.devDependencies ??= {}
-        pkg.devDependencies[pkgName] ??= depVersion
-      }
-      else if (!pkg.dependencies[pkgName]) {
-        pkg.dependencies[pkgName] = depVersion
+        manifest.dependencies ??= {}
+        manifest.dependencies[name] = depVersion
       }
     }
-    await fse.writeJson(pkgPath, pkg, { spaces: 2 })
-    spinner.succeed()
-
-    // 生成配置文件
-    if (moduleDef.configKey === 'deploy') {
-      await ensureDeployConfig(cwd)
-    }
-    else if (moduleDef.configKey) {
-      const configDir = path.join(cwd, 'config')
-      const configPath = path.join(configDir, `_${moduleDef.configKey}.yml`)
-      if (!(await fileExists(configPath))) {
-        spinner.start(cliM('cli_addConfig', {
-          params: { config: moduleDef.configKey },
-        }))
-        const content = generateConfigFile(moduleDef.configKey)
-        await writeFile(configPath, content)
-        spinner.succeed()
-      }
-      else {
-        writeCliMessage(chalk.gray(cliM('cli_addConfigExists', {
-          params: { config: moduleDef.configKey },
-        })))
-      }
-    }
-
-    // 生成依赖模块的配置文件
-    for (const dep of moduleDef.deps) {
-      const depDef = MODULE_MAP[dep]
-      if (depDef?.configKey) {
-        const depConfigPath = path.join(cwd, 'config', `_${depDef.configKey}.yml`)
-        if (!(await fileExists(depConfigPath))) {
-          const content = generateConfigFile(depDef.configKey)
-          await writeFile(depConfigPath, content)
-          writeCliMessage(chalk.gray(cliM('cli_addDependencyConfig', {
-            params: { config: depDef.configKey },
-          })))
-        }
-      }
-    }
-
-    const skillPackages = [
-      ...project.haiPackages,
-      ...allPackages,
-    ]
-    const generatedFiles = await generateProjectAiSupport(
-      cwd,
-      resolveSkillNamesForPackages(skillPackages),
-      {
-        overwriteSkills: false,
-        overwriteBridgeFiles: false,
-      },
-    )
-    if (generatedFiles.length > 0) {
-      for (const generatedFile of generatedFiles) {
-        writeCliMessage(chalk.gray(cliM('cli_addSupportFile', {
-          params: { file: generatedFile },
-        })))
-      }
-    }
-
-    // 安装依赖
-    const productionPath = path.join(cwd, '.env.prod')
-    const previousProduction = await fileExists(productionPath)
-      ? await fse.readFile(productionPath, 'utf8')
-      : ''
-    const configured = new Set([
-      ...previousProduction.matchAll(/^([A-Z][A-Z0-9_]*)=/gm),
-    ].map(match => match[1]))
-    const previousValues = core.config.parseEnv(previousProduction)
-    const production = generateProductionEnvironment([selected, ...moduleDef.deps], previousValues.HAI_DB_TYPE === 'mysql'
-      ? {
-          db: { type: 'mysql', database: previousValues.HAI_DB_DATABASE },
-        }
-      : undefined)
-      .split('\n')
-      .filter(line => !/^[A-Z][A-Z0-9_]*=/.test(line) || !configured.has(line.split('=')[0]))
-    await writeFile(productionPath, `${previousProduction.trimEnd()}\n\n${production.join('\n')}`)
-
-    const doInstall = options.install !== false
-    if (doInstall) {
-      spinner.start(cliM('cli_addInstall'))
-      const { execSync } = await import('node:child_process')
-      const pm = await detectPackageManager(cwd)
-      execSync(`${pm} install`, { cwd, stdio: 'ignore' })
+    const catalogUpdated = await updateWorkspaceCatalog(project.workspaceDir, declared)
+    if (missing.length) {
+      spinner.start(cliM('cli_addUpdateManifest'))
+      await fse.writeJson(path.join(packageDir, 'package.json'), manifest, { spaces: 2 })
       spinner.succeed()
     }
 
-    writeCliMessage('')
-    writeCliMessage(chalk.green(cliM('cli_addSuccess', {
-      params: { module: moduleName },
-    })))
-    writeCliMessage('')
-    writeCliMessage(cliM('cli_addPackages'))
-    for (const pkg of allPackages) {
-      writeCliMessage(chalk.cyan(`  ${pkg}`))
+    let configUpdated = false
+    if (isDeploy) {
+      configUpdated = await ensureDeployConfig(project.root)
     }
-    writeCliMessage('')
+    else {
+      for (const feature of features) {
+        const key = MODULE_MAP[feature]?.configKey
+        if (!key)
+          continue
+        const file = path.join(packageDir, 'config', `_${key}.yml`)
+        if (await fileExists(file))
+          continue
+        await writeFile(file, generateConfigFile(key))
+        writeCliMessage(chalk.gray(cliM(feature === selected
+          ? 'cli_addConfig'
+          : 'cli_addDependencyConfig', {
+          params: { config: key },
+        })))
+        configUpdated = true
+      }
+    }
+
+    const { generateProjectAiSupport, resolveSkillNamesForPackages } = await import('./cli-skill-templates.js')
+    const generatedFiles = await generateProjectAiSupport(
+      project.root,
+      resolveSkillNamesForPackages([
+        ...rootInstalled,
+        ...installed,
+        ...packages,
+      ]),
+      { overwriteSkills: false, overwriteBridgeFiles: false },
+    )
+
+    const envUpdated = !isDeploy && await updateProductionEnvironment(project.envDir, features)
+    if (options.install !== false) {
+      spinner.start(cliM('cli_addInstall'))
+      const { execSync } = await import('node:child_process')
+      const pm = await fileExists(path.join(project.workspaceDir, 'pnpm-workspace.yaml'))
+        ? 'pnpm'
+        : await detectPackageManager(project.workspaceDir)
+      try {
+        execSync(`${pm} install`, { cwd: project.workspaceDir, stdio: 'pipe', encoding: 'utf8' })
+      }
+      catch (error) {
+        const detail = core.sanitize.sanitizeText(error instanceof Error
+          ? error.message
+          : String(error))
+        throw new Error(`${cliM('cli_installFailed', {
+          params: { pm },
+        })}\n${detail}`)
+      }
+      spinner.succeed()
+    }
+
+    if (missing.length || catalogUpdated || configUpdated || envUpdated) {
+      writeCliMessage(chalk.green(cliM('cli_addSuccess', {
+        params: { module: moduleName },
+      })))
+      if (missing.length) {
+        writeCliMessage(cliM('cli_addPackages'))
+        for (const pkg of missing)
+          writeCliMessage(chalk.cyan(`  ${pkg}`))
+      }
+    }
+    else {
+      writeCliMessage(chalk.yellow(cliM(generatedFiles.length ? 'cli_addSupportCompleted' : 'cli_addAlreadyInstalled', {
+        params: { module: moduleName },
+      })))
+    }
+    for (const file of generatedFiles) {
+      writeCliMessage(chalk.gray(cliM('cli_addSupportFile', {
+        params: { file },
+      })))
+    }
   }
   catch (error) {
-    spinner.fail()
-    writeCliError(chalk.red(cliM('cli_addFailed')), { error })
+    if (spinner.isSpinning)
+      spinner.fail()
+    writeCliError(chalk.red(cliM('cli_addFailed')), error)
     throw error
   }
 }

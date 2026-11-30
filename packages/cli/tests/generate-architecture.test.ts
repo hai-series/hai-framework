@@ -29,7 +29,9 @@ async function create(appType: 'api' | 'fullstack' | 'website') {
   await createProject({
     name: 'generated',
     appType,
-    frontends: ['web'],
+    frontends: appType === 'fullstack'
+      ? ['web']
+      : undefined,
     cwd: root,
     defaults: true,
     install: false,
@@ -46,6 +48,7 @@ describe('architecture-aware generation', () => {
     await generate({ type: 'page', name: 'reports', cwd: project })
     await generate({ type: 'api', name: 'orders', cwd: project })
     expect(await readFile(path.join(project, 'src/routes/reports/+page.svelte'), 'utf8')).toContain('Reports')
+    expect(await readFile(path.join(project, 'src/routes/reports/+page.server.ts'), 'utf8')).not.toContain('export const actions')
     expect(await readFile(path.join(project, 'src/routes/api/orders/+server.ts'), 'utf8')).toContain('kit.handler')
     await expect(generate({ type: 'page', name: 'reports', cwd: project })).rejects.toThrow()
     await expect(generate({
@@ -55,6 +58,52 @@ describe('architecture-aware generation', () => {
       cwd: project,
     })).rejects.toThrow()
     expect(await fse.pathExists(path.join(project, 'src/unused'))).toBe(false)
+  })
+
+  it('遵循 pnpm workspace 排除模式，包括从被排除目录运行时', async () => {
+    const project = await create('website')
+    await fse.outputFile(path.join(project, 'pnpm-workspace.yaml'), 'packages:\n  - apps/**\n  - "!apps/retired/**"\n')
+    for (const name of ['current', 'retired']) {
+      await fse.outputJson(path.join(project, 'apps', name, 'shop/package.json'), {
+        name,
+        dependencies: { '@sveltejs/kit': '*' },
+      })
+    }
+    await generate({
+      cwd: project,
+      workspace: 'current',
+      name: 'reports',
+      type: 'page',
+    })
+    const retired = path.join(project, 'apps/retired/shop')
+    await expect(generate({
+      cwd: project,
+      workspace: 'retired',
+      name: 'reports',
+      type: 'page',
+    })).rejects.toThrow()
+    await expect(generate({ cwd: retired, name: 'reports', type: 'page' })).rejects.toThrow()
+    expect(await fse.pathExists(path.join(project, 'apps/current/shop/src/routes/reports/+page.svelte'))).toBe(true)
+    expect(await fse.pathExists(path.join(retired, 'src'))).toBe(false)
+  })
+
+  it.each([
+    ['model', 'zod', 'src/lib/models'],
+    ['migration', '@h-ai/reldb', 'migrations'],
+  ] as const)('%s 要求目标包声明生成文件使用的依赖 %s', async (type, dependency, output) => {
+    const project = await create('website')
+    await fse.outputJson(path.join(project, 'package.json'), {
+      name: 'generated',
+      devDependencies: { '@h-ai/cli': '*' },
+    })
+    await expect(generate({ cwd: project, name: 'order', type })).rejects.toThrow(dependency)
+    expect(await fse.pathExists(path.join(project, output))).toBe(false)
+    await fse.outputJson(path.join(project, 'package.json'), {
+      name: 'generated',
+      dependencies: { '@h-ai/core': '*', [dependency]: '*' },
+    })
+    await generate({ cwd: project, name: 'order', type })
+    expect(await fse.readdir(path.join(project, output))).toHaveLength(1)
   })
 
   it.each(['api', 'fullstack'] as const)('%s 根目录自动选择后端，真实 contract/procedure 入口均注册新领域', async (type) => {

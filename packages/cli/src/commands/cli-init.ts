@@ -5,14 +5,14 @@
  * @module cli-init
  */
 
-import type { GlobalOptions, ProjectInfo } from '../cli-types.js'
+import type { GlobalOptions } from '../cli-types.js'
 import path from 'node:path'
 import chalk from 'chalk'
 import ora from 'ora'
 import { cliM } from '../cli-i18n.js'
 import { fileExists, writeCliError, writeCliMessage, writeFile } from '../cli-utils.js'
 import { generateConfigFile } from './cli-config-templates.js'
-import { detectProject } from './cli-create.js'
+import { describeProject, ensureDeployConfig, readProjectConfig, resolveProjectLayout } from './cli-project-config.js'
 
 /**
  * init 命令选项
@@ -37,6 +37,10 @@ const MODULE_CONFIG_MAP: Record<string, { configKey: string, label: string }> = 
   '@h-ai/serv': {
     configKey: 'serv',
     get label() { return cliM('cli_serviceLabel') },
+  },
+  '@h-ai/kit': {
+    configKey: 'kit',
+    get label() { return cliM('cli_featureKitName') },
   },
   '@h-ai/reldb': {
     configKey: 'db',
@@ -66,6 +70,10 @@ const MODULE_CONFIG_MAP: Record<string, { configKey: string, label: string }> = 
     configKey: 'reach',
     get label() { return cliM('cli_featureReachName') },
   },
+  '@h-ai/feedback': {
+    configKey: 'feedback',
+    get label() { return cliM('cli_featureFeedbackName') },
+  },
   '@h-ai/scheduler': {
     configKey: 'scheduler',
     get label() { return cliM('cli_featureSchedulerName') },
@@ -78,63 +86,13 @@ const MODULE_CONFIG_MAP: Record<string, { configKey: string, label: string }> = 
     configKey: 'payment',
     get label() { return cliM('cli_featurePaymentName') },
   },
-  '@h-ai/deploy': {
-    configKey: 'deploy',
-    get label() { return cliM('cli_featureDeployName') },
-  },
 }
 
 /**
- * 校验结果
- * 项目包声明与配置文件存在性的检查结果；不表示连接可用或配置已通过模块 Schema。
- * @example 模块内部上下文
- * ```ts
- * const validation: ValidationResult = { existing: ['core'], missing: [{ pkg: '@h-ai/reldb', configKey: 'db', label: 'Database' }], project: { name: 'shop', version: '1.0.0', isHaiProject: true, haiPackages: ['@h-ai/core', '@h-ai/reldb'] } }
- * ```
- */
-interface ValidationResult {
-  /** 已存在的配置 */
-  existing: string[]
-  /** 缺失的配置 */
-  missing: Array<{ pkg: string, configKey: string, label: string }>
-  /** 项目信息 */
-  project: ProjectInfo
-}
-
-/**
- * 校验项目配置完整性
- */
-async function validateProject(cwd: string): Promise<ValidationResult | null> {
-  const project = await detectProject(cwd)
-  if (!project) {
-    return null
-  }
-
-  const existing: string[] = []
-  const missing: ValidationResult['missing'] = []
-
-  for (const pkg of project.haiPackages) {
-    const mapping = MODULE_CONFIG_MAP[pkg]
-    if (!mapping)
-      continue
-
-    const configPath = path.join(cwd, 'config', `_${mapping.configKey}.yml`)
-    if (await fileExists(configPath)) {
-      existing.push(mapping.configKey)
-    }
-    else {
-      missing.push({ pkg, configKey: mapping.configKey, label: mapping.label })
-    }
-  }
-
-  return { existing, missing, project }
-}
-
-/**
- * 初始化/校验项目配置
- * force=true 会重新生成已安装模块的配置；文件操作失败抛错，未检测到项目时打印提示并返回。
- * @param options - 命令参数；对应命令的工作目录、非交互与可选功能。
- * @returns 缺失配置补齐或 force 模式覆盖完成。
+ * 补齐现有应用的运行时 YAML、根部署分区及 AI 支持。强制模式只重建已声明模块的 YAML。
+ * @param options - 工作目录及是否覆盖现有运行时 YAML。
+ * @returns 配置与支持文件处理完成。
+ * @throws Error - 工程缺失、无效或无法写入。
  * @example 模块内部上下文
  * ```ts
  * // 前提：当前目录已有 hai 项目的 package.json。
@@ -143,133 +101,114 @@ async function validateProject(cwd: string): Promise<ValidationResult | null> {
  */
 export async function initProject(options: InitOptions): Promise<void> {
   const spinner = ora()
-  const cwd = options.cwd ?? '.'
 
   try {
-    // 检测项目
     spinner.start(cliM('cli_initDetecting'))
-    const result = await validateProject(cwd)
-
-    if (!result) {
-      spinner.fail(chalk.red(cliM('cli_projectNotFound')))
-      return
+    const layout = await resolveProjectLayout(options.cwd ?? '.')
+    const project = describeProject(layout.packageDir, layout.manifest)
+    const rootPackages = describeProject(layout.root, layout.rootManifest).haiPackages
+    const hasDeploy = [
+      ...rootPackages,
+      ...project.haiPackages,
+    ].includes('@h-ai/deploy')
+    const deployFile = path.join(layout.root, 'hai.json')
+    const hasDeployConfig = hasDeploy && await fileExists(deployFile) && readProjectConfig(deployFile).deploy !== undefined
+    const configs = []
+    for (const pkg of project.haiPackages) {
+      const def = MODULE_CONFIG_MAP[pkg]
+      if (!def)
+        continue
+      const file = path.join(layout.packageDir, 'config', `_${def.configKey}.yml`)
+      configs.push({ ...def, file, exists: await fileExists(file) })
     }
 
-    const { project, existing, missing } = result
     spinner.succeed(cliM('cli_initDetected', {
       params: {
         name: chalk.cyan(project.name),
       },
     }))
 
-    // 即使配置齐备，也补全新增 AI 参考资源；已有项目规则与 Skill 不覆盖。
-    if (project.isHaiProject) {
-      const { generateProjectAiSupport, resolveSkillNamesForPackages } = await import('./cli-skill-templates.js')
-      const generatedFiles = await generateProjectAiSupport(cwd, resolveSkillNamesForPackages(project.haiPackages), {
-        overwriteSkills: false,
-        overwriteBridgeFiles: false,
-      })
-      for (const generatedFile of generatedFiles) {
-        writeCliMessage(chalk.gray(`  + ${generatedFile}`))
-      }
-    }
+    const { generateProjectAiSupport, resolveSkillNamesForPackages } = await import('./cli-skill-templates.js')
+    const generatedFiles = await generateProjectAiSupport(layout.root, resolveSkillNamesForPackages([
+      ...rootPackages,
+      ...project.haiPackages,
+    ]), {
+      overwriteSkills: false,
+      overwriteBridgeFiles: false,
+    })
+    for (const file of generatedFiles)
+      writeCliMessage(chalk.gray(`  + ${file}`))
 
-    // 显示项目状态
     writeCliMessage('')
     writeCliMessage(chalk.bold(cliM('cli_initStatus')))
     writeCliMessage(cliM('cli_initName', {
-      params: {
-        name: chalk.cyan(project.name),
-      },
+      params: { name: project.name },
     }))
     writeCliMessage(cliM('cli_initVersion', {
       params: { version: project.version },
     }))
     writeCliMessage(cliM('cli_initModules', {
       params: {
-        modules: project.haiPackages.length > 0
-          ? project.haiPackages.map(p => chalk.cyan(p)).join(', ')
-          : chalk.gray(cliM('cli_none')),
+        modules: [
+          ...new Set([
+            ...project.haiPackages,
+            ...rootPackages,
+          ]),
+        ].join(', '),
       },
     }))
     writeCliMessage('')
 
-    // 显示配置状态
-    if (existing.length > 0) {
+    const existing = configs.filter(config => config.exists)
+    const missing = configs.filter(config => !config.exists)
+    if (existing.length || hasDeployConfig) {
       writeCliMessage(chalk.bold(cliM('cli_initExisting')))
-      for (const key of existing) {
-        writeCliMessage(chalk.green(`  ✔ config/_${key}.yml`))
-      }
+      for (const config of existing)
+        writeCliMessage(chalk.green(`  ✔ ${path.relative(layout.root, config.file)}`))
+      if (hasDeployConfig)
+        writeCliMessage(chalk.green('  ✔ hai.json (deploy)'))
     }
 
-    // 无缺失配置
-    if (missing.length === 0 && !options.force) {
-      writeCliMessage('')
-      writeCliMessage(chalk.green(cliM('cli_initReady')))
-      return
-    }
-
-    // 补全缺失配置
-    if (missing.length > 0) {
-      writeCliMessage('')
+    if (missing.length || (hasDeploy && !hasDeployConfig)) {
       writeCliMessage(chalk.bold(cliM('cli_initMissing')))
-      for (const item of missing) {
-        writeCliMessage(chalk.yellow(`  ✘ config/_${item.configKey}.yml (${item.label})`))
-      }
-      writeCliMessage('')
+      for (const config of missing)
+        writeCliMessage(chalk.yellow(`  ✘ ${path.relative(layout.root, config.file)} (${config.label})`))
+      if (hasDeploy && !hasDeployConfig)
+        writeCliMessage(chalk.yellow('  ✘ hai.json (deploy)'))
 
       spinner.start(cliM('cli_initGenerating'))
-      let generated = 0
-      for (const item of missing) {
-        const configPath = path.join(cwd, 'config', `_${item.configKey}.yml`)
-        const content = generateConfigFile(item.configKey)
-        await writeFile(configPath, content)
-        generated++
-      }
+      for (const config of missing)
+        await writeFile(config.file, generateConfigFile(config.configKey))
+      const deployGenerated = hasDeploy && !hasDeployConfig && await ensureDeployConfig(layout.root)
       spinner.succeed(cliM('cli_initGenerated', {
-        params: { count: generated },
+        params: { count: missing.length + Number(deployGenerated) },
       }))
     }
 
-    // 强制模式：重新生成所有配置
-    if (options.force && existing.length > 0) {
-      writeCliMessage('')
+    if (options.force && existing.length) {
       spinner.start(cliM('cli_initRegenerating'))
-      let regenerated = 0
-      for (const pkg of project.haiPackages) {
-        const mapping = MODULE_CONFIG_MAP[pkg]
-        if (!mapping)
-          continue
-        const configPath = path.join(cwd, 'config', `_${mapping.configKey}.yml`)
-        const content = generateConfigFile(mapping.configKey)
-        await writeFile(configPath, content)
-        regenerated++
-      }
+      for (const config of existing)
+        await writeFile(config.file, generateConfigFile(config.configKey))
       spinner.succeed(cliM('cli_initRegenerated', {
-        params: { count: regenerated },
+        params: { count: existing.length },
       }))
     }
 
-    // 检查 core 配置（始终需要）
-    const coreConfigPath = path.join(cwd, 'config', '_core.yml')
-    if (!(await fileExists(coreConfigPath))) {
-      spinner.start(cliM('cli_initCore'))
-      const content = generateConfigFile('core')
-      await writeFile(coreConfigPath, content)
-      spinner.succeed()
+    const changed = missing.length > 0 || (hasDeploy && !hasDeployConfig) || (options.force && existing.length > 0)
+    writeCliMessage('')
+    writeCliMessage(chalk.green(cliM(changed ? 'cli_initSuccess' : 'cli_initReady')))
+    if (changed) {
+      writeCliMessage('')
+      writeCliMessage(chalk.gray(cliM('cli_nextSteps')))
+      writeCliMessage(chalk.gray(cliM('cli_initEditConfig')))
+      writeCliMessage(chalk.gray(cliM('cli_initStartDev')))
     }
-
-    writeCliMessage('')
-    writeCliMessage(chalk.green(cliM('cli_initSuccess')))
-    writeCliMessage('')
-    writeCliMessage(chalk.gray(cliM('cli_nextSteps')))
-    writeCliMessage(chalk.gray(cliM('cli_initEditConfig')))
-    writeCliMessage(chalk.gray(cliM('cli_initStartDev')))
     writeCliMessage('')
   }
   catch (error) {
-    spinner.fail()
-    writeCliError(chalk.red(cliM('cli_initFailed')), { error })
+    if (spinner.isSpinning)
+      spinner.fail()
+    writeCliError(chalk.red(cliM('cli_initFailed')), error)
     throw error
   }
 }

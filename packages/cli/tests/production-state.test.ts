@@ -115,6 +115,11 @@ function runtimeHarness(source: string) {
           serverM: () => 'test',
         }
       }
+      if (name === './kit-config.js') {
+        return {
+          getKitConfig: () => ({ a2a: false }),
+        }
+      }
       if (name === '@h-ai/core') {
         return {
           core: {
@@ -326,9 +331,16 @@ describe('shared production configuration', () => {
       ? 'src/server/runtime.ts'
       : 'src/lib/server/init.ts'
     const workspace = path.resolve('..', '..')
-    const program = ts.createProgram([
+    const compileFiles = [
       path.join(service, runtimeFile),
-    ], {
+    ]
+    if (appType === 'website') {
+      // 独立类型检查只加载启动链路，补齐 svelte-kit sync 为无动态参数页面生成的声明。
+      const routeTypes = path.join(project, 'static-route-types.d.ts')
+      await writeFile(routeTypes, 'declare module \'$app/types\' { interface AppTypes { RouteParams(): Record<never, never> } }\n')
+      compileFiles.push(routeTypes)
+    }
+    const program = ts.createProgram(compileFiles, {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.NodeNext,
       moduleResolution: ts.ModuleResolutionKind.NodeNext,
@@ -355,7 +367,11 @@ describe('shared production configuration', () => {
       },
     })
     const diagnostics = ts.getPreEmitDiagnostics(program)
-    expect(diagnostics.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n'))).toEqual([])
+    expect(ts.formatDiagnosticsWithColorAndContext(diagnostics, {
+      getCanonicalFileName: filename => filename,
+      getCurrentDirectory: () => service,
+      getNewLine: () => '\n',
+    })).toBe('')
     const runtime = runtimeHarness(await readFile(path.join(service, runtimeFile), 'utf8'))
     runtime.state.vectorFailure = true
     runtime.state.cleanupFailure = true

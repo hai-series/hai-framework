@@ -80,7 +80,7 @@ Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>
 ## CLI
 
 ```sh
-# 构建当前应用并发布 prod，全量部署失败时命令返回非零。
+# 构建当前应用并使用本次批次发布 prod，全量部署失败时命令返回非零。
 pnpm run deploy --env prod --build
 # 为应用配置的容器角色构建镜像制品，构建失败返回非零。
 pnpm build --target image
@@ -96,6 +96,8 @@ pnpm run deploy --env prod --services web
 ```
 
 镜像制品统一使用格式 5，`webBasePath` 为空字符串时表示域名根目录。`primaryService` 记录主服务，`hasWeb` 记录完整 Web 拓扑。部署身份来自工程根 `package.json.name`。只有 `serv` 与 `web` 同时存在时才生成同源 API 代理。
+
+`--build` 将本次镜像构建返回的批次直接用于交付。复用旧制品时，CLI 在选定目录后使用同一个批次完成核对和交付。向导保存目标或 HTTPS 时会替换所选环境中的 `HAI_DEPLOY_PROVIDER` 整段配置。
 
 上传脚本先复用操作机密码；缺失或为空时直接隐藏输入并继续本次部署，输入不落盘；非交互调用明确失败且不等待。无效输入显示变量名和约束；SCP 上传期间通过 SSH 查询远端归档大小，显示已接收/总字节与百分比，成功后才显示 100%。增量部署先恢复已停止或 Compose down 的既有完整基线，复用本地镜像且不重建正在运行的容器，再检查依赖和更新选中服务；恢复失败须检查诊断，不能推进 current。
 

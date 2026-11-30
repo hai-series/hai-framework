@@ -32,7 +32,7 @@ node packages/cli/dist/index.js create ../template-probe --type website --defaul
 
 上下文含 `projectName/appType/features/hasUi/hasI18n/versions` 和 `api/fullstack` 形状，定义见[CLI类型](../src/cli-types.ts)。模块YAML使用 `moduleConfig` helper，字段和默认值由[配置生成器](../src/commands/cli-config-templates.ts)共同维护。
 
-输入启用模块后，输出对应依赖、有效配置及公共环境默认；未使用模块保留注释示例。新功能仍须接入校验、初始化、关闭和业务路由，不能仅取消YAML注释。`hai add/init` 补缺失项并保留自定义文件。
+输入启用模块后，输出对应依赖、有效配置及公共环境默认；未使用模块保留注释示例。新功能仍须接入校验、初始化、关闭和业务路由。`hai add/init` 从 API 或 fullstack 工程根操作服务包的依赖与运行时 YAML。API 生产环境文件位于服务包，fullstack 生产环境文件位于工程根，部署统一使用根 `hai.json.deploy`。默认保留自定义文件，`hai init --force` 重建目标包的模块 YAML。
 
 ### 构建、原生名称与部署
 

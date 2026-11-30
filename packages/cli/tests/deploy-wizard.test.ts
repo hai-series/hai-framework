@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { parse, stringify } from 'yaml'
 import { cliM } from '../src/cli-i18n.js'
 import * as cliUtils from '../src/cli-utils.js'
+import * as cliBuild from '../src/commands/cli-build.js'
 import { moduleEnvironmentVariables } from '../src/commands/cli-config-environment.js'
 import { createProject } from '../src/commands/cli-create.js'
 import { configureDeployMiddleware } from '../src/commands/cli-deploy-middleware.js'
@@ -536,6 +537,7 @@ it.each([
   'partial',
   'saved',
   'password',
+  'rootless',
 ])('离线打包最后确认 SSH，按环境保存并用于本次及后续 target：%s', async (state) => {
   const { app, service } = await fullstackFixture()
   const password = '  synthetic updated SSH password 001  '
@@ -555,6 +557,11 @@ it.each([
     expose: { hostPort: 8080 },
   }
   setDeployment(app, stringify({ provider: original }))
+  if (state === 'rootless') {
+    const privateFile = join(app, '.env.test.local')
+    const before = readFileSync(privateFile, 'utf8')
+    writeFileSync(privateFile, `${before.trimEnd()}\nHAI_DEPLOY_PROVIDER_REMOTE_RUNTIME=docker\nHAI_DEPLOY_PROVIDER_REMOTE_DOCKERMODE=rootless\n`)
+  }
   const artifacts = join(app, '.hai/build/docker/release')
   mkdirSync(artifacts, { recursive: true })
   writeFileSync(join(app, '.hai/build/docker/latest'), 'release\n')
@@ -589,6 +596,8 @@ it.each([
       return { [question.name]: true }
     if (question.message === cliM('cli_deploy_target_auth') && state === 'password')
       return { [question.name]: 'password' }
+    if (question.message === cliM('cli_deploy_target_runtime') && state === 'rootless')
+      return { [question.name]: 'docker' }
     if (question.type === 'password') {
       expect(question.initial).toBeUndefined()
       return { [question.name]: password }
@@ -634,6 +643,10 @@ it.each([
         },
       },
     })
+  }
+  if (state === 'rootless' && configuration.success) {
+    expect(configuration.data.provider).toHaveProperty('remote.runtime', 'docker')
+    expect(configuration.data.provider).not.toHaveProperty('remote.dockerMode')
   }
   expect(parseEnv(readFileSync(join(app, '.env.test'), 'utf8'))).toMatchObject(parseEnv(publicBefore))
   expect(readFileSync(join(app, '.env.test'), 'utf8')).not.toContain('new.internal')
@@ -841,6 +854,114 @@ it('rejects build concurrency without requesting a build before reading deployme
   expect(deploy.credentials.load).not.toHaveBeenCalled()
   expect(mocked.prompt).not.toHaveBeenCalled()
 })
+
+it.each([false, true])('部署固定已选镜像批次，其他构建更新 latest 时仍使用原批次 (build=%s)', async (build) => {
+  const { app, service } = await fullstackFixture()
+  const parent = join(app, '.hai/build/docker')
+  const artifactDir = join(parent, 'selected-batch')
+  const manifestPath = join(artifactDir, 'manifest.json')
+  const archive = join(artifactDir, 'serv-1.2.3.tar')
+  mkdirSync(artifactDir, { recursive: true })
+  writeFileSync(archive, 'synthetic fixture archive')
+  const manifest = {
+    version: 5,
+    webBasePath: '',
+    primaryService: 'serv',
+    hasWeb: true,
+    partial: true,
+    appVersion: '1.2.3',
+    buildId: 'selected-batch',
+    images: [
+      {
+        name: 'serv',
+        file: 'serv-1.2.3.tar',
+        imageRef: 'localhost/wizard:1.2.3',
+        sha256: await deploy.artifactChecksum(archive),
+      },
+    ],
+  } as const
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  const latest = join(parent, 'latest')
+  writeFileSync(latest, 'selected-batch\n')
+  const buildImage = vi.spyOn(cliBuild, 'buildCommand').mockImplementation(async () => ({
+    schemaVersion: 1,
+    artifactDir,
+    manifestPath,
+    manifest: {
+      ...manifest,
+      images: [...manifest.images],
+    },
+  }))
+  vi.spyOn(deploy, 'init').mockImplementation(async () => {
+    writeFileSync(latest, 'another-batch\n')
+    return { success: true, data: undefined }
+  })
+  const run = vi.spyOn(deploy, 'deployApp').mockResolvedValue({
+    success: true,
+    data: {
+      url: 'https://example.test',
+      deploymentId: 'test',
+      status: 'ready',
+      envVarsSet: [],
+    },
+  })
+
+  await deployCommand({
+    appDir: service,
+    env: 'test',
+    yes: true,
+    build,
+    services: build ? 'serv' : undefined,
+  })
+
+  expect(buildImage).toHaveBeenCalledTimes(build ? 1 : 0)
+  expect(run).toHaveBeenCalledWith(service, expect.objectContaining({
+    artifactDir,
+    selectedServices: ['serv'],
+  }))
+}, 30_000)
+
+it('关闭 HTTPS 后清除同一部署环境的旧细项并保留其他配置', async () => {
+  const { app, service } = await fullstackFixture()
+  const privateFile = join(app, '.env.test.local')
+  writeFileSync(privateFile, 'HAI_DEPLOY_PROVIDER_EXPOSE_PUBLICURL=https://old.example.test\nHAI_DEPLOY_PROVIDER_EXPOSE_HOSTADDRESS=127.0.0.1\nHAI_CORE_LOGGING_LEVEL=warn\n')
+  mocked.prompt.mockImplementation(async (question) => {
+    if (question.name === 'httpsMode')
+      return { httpsMode: 'off' }
+    return {
+      [question.name]: question.choices.map((choice: { value: string }) => choice.value),
+    }
+  })
+  vi.spyOn(deploy, 'deployApp').mockResolvedValue({
+    success: true,
+    data: {
+      url: 'http://example.test',
+      deploymentId: 'test',
+      status: 'ready',
+      envVarsSet: [],
+    },
+  })
+
+  await deployCommand({ appDir: service, env: 'test', skipMiddleware: true })
+
+  const values = parseEnv(readFileSync(privateFile, 'utf8'))
+  expect(values.HAI_DEPLOY_PROVIDER_EXPOSE_PUBLICURL).toBeUndefined()
+  expect(values.HAI_CORE_LOGGING_LEVEL).toBe('warn')
+  const environment = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: app })
+  if (!environment.success)
+    throw new Error(environment.error.message)
+  const refreshed = deploy.loadDeploymentConfig('deploy', join(app, 'hai.json'), environment.data.values)
+  expect(refreshed).toMatchObject({
+    success: true,
+    data: {
+      provider: {
+        expose: { hostPort: 18080 },
+      },
+    },
+  })
+  if (refreshed.success)
+    expect(refreshed.data.provider).not.toHaveProperty('expose.publicUrl')
+}, 30_000)
 
 it('requires the selected file before loading credentials or starting deployment', async () => {
   const { app, service } = await fullstackFixture()

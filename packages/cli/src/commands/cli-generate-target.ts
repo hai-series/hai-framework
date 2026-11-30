@@ -135,26 +135,45 @@ export async function resolveGenerateTarget(options: GenerateOptions): Promise<G
       packages.push(pkg)
   }
   await addPackage(root)
+  let cwdExcluded = false
   if (await fse.pathExists(path.join(root, 'pnpm-workspace.yaml'))) {
     const workspace: unknown = parse(await fse.readFile(path.join(root, 'pnpm-workspace.yaml'), 'utf8'))
     const patterns = workspace && typeof workspace === 'object' && 'packages' in workspace && Array.isArray(workspace.packages)
       ? workspace.packages
       : []
+    const includes: string[] = []
+    const excludes: string[] = []
     for (const pattern of patterns) {
-      if (typeof pattern !== 'string' || pattern.startsWith('!') || pattern.split(/[\\/]/).includes('..') || path.isAbsolute(pattern))
+      if (typeof pattern !== 'string')
+        throw new TypeError(cliM('cli_generateUnsupportedProject'))
+      const exclusion = pattern.startsWith('!')
+      const directory = exclusion
+        ? pattern.slice(1)
+        : pattern
+      if (!directory || directory.split(/[\\/]/).includes('..') || path.isAbsolute(directory))
         throw new Error(cliM('cli_generateUnsupportedProject'))
-      for await (const manifest of glob(`${pattern}/package.json`, {
-        cwd: root,
-        exclude: ['**/node_modules/**'],
-      }))
-        await addPackage(path.dirname(path.resolve(root, manifest)))
+      const targetPatterns = exclusion ? excludes : includes
+      targetPatterns.push(`${directory}/package.json`)
     }
+    for await (const manifest of glob(includes, {
+      cwd: root,
+      exclude: ['**/node_modules/**', ...excludes],
+    }))
+      await addPackage(path.dirname(path.resolve(root, manifest)))
+    const cwdManifest = path.relative(root, path.join(cwd, 'package.json'))
+    cwdExcluded = cwd !== root && excludes.some(pattern => path.matchesGlob(cwdManifest, pattern))
   }
-  if (cwd !== root)
+  if (cwd !== root && !cwdExcluded)
     await addPackage(cwd)
   const selected = options.workspace
     ? packages.filter(pkg => pkg.name === options.workspace || pkg.directory === path.resolve(root, options.workspace!))
     : packages.filter(pkg => pkg.directory === cwd)
+  const requiredDependency = options.type === 'model'
+    ? 'zod'
+    : options.type === 'migration'
+      ? '@h-ai/reldb'
+      : undefined
+  const usesHai = (pkg: GeneratePackage) => Object.keys(pkg.dependencies).some(name => name.startsWith('@h-ai/'))
   const applicable = (pkg: GeneratePackage) => {
     const architecture = generateArchitecture(pkg)
     return options.type === 'api'
@@ -163,11 +182,17 @@ export async function resolveGenerateTarget(options: GenerateOptions): Promise<G
         ? architecture === 'sveltekit'
         : options.type === 'component'
           ? ['sveltekit', 'svelte'].includes(architecture)
-          : Object.keys(pkg.dependencies).some(name => name.startsWith('@h-ai/'))
+          : usesHai(pkg) && Boolean(requiredDependency && pkg.dependencies[requiredDependency])
   }
-  const candidates = options.workspace || (selected.length === 1 && (cwd !== root || applicable(selected[0]!)))
-    ? selected.filter(applicable)
-    : packages.filter(applicable)
+  const scope = options.workspace || cwdExcluded || (selected.length === 1 && (cwd !== root || applicable(selected[0]!)))
+    ? selected
+    : packages
+  const candidates = scope.filter(applicable)
+  if (candidates.length === 0 && requiredDependency && scope.some(usesHai)) {
+    throw new Error(cliM('cli_generateMissingDependency', {
+      params: { dependency: requiredDependency },
+    }))
+  }
   if (candidates.length !== 1) {
     throw new Error(cliM(candidates.length > 1
       ? 'cli_generateAmbiguousWorkspace'

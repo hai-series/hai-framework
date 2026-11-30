@@ -137,7 +137,9 @@ it('发布 CLI 内联数据库 Schema，未安装依赖的目标应用也能拒�
     '  throw new Error(\'Database dependency must be absent: \' + name)',
     '}',
     'registerHooks({ resolve(specifier, context, next) {',
-    '  if (/^(?:@h-ai\\/(?:feedback|reach|storage|reldb)(?:\\/|$)|fflate$|better-sqlite3$|mysql2(?:\\/|$)|pg$)/.test(specifier)) throw new Error(\'Server runtime must not be loaded\')',
+    // Deploy 的 API 契约可以使用独立的 Storage Schema，仍禁止加载 Storage 的服务端入口。
+    '  const storageSchema = specifier === \'@h-ai/storage/schemas\' && /\\/node_modules\\/@h-ai\\/api-contract\\/dist\\//.test(context.parentURL ?? \'\')',
+    '  if (!storageSchema && /^(?:@h-ai\\/(?:feedback|reach|storage|reldb)(?:\\/|$)|fflate$|better-sqlite3$|mysql2(?:\\/|$)|pg$)/.test(specifier)) throw new Error(\'Server runtime must not be loaded: \' + specifier)',
     '  const resolved = next(specifier, context)',
     '  if (resolved.url.startsWith(\'file:\') && !realpathSync(fileURLToPath(resolved.url)).startsWith(root)) throw new Error(\'Module escaped isolated published installation\')',
     '  return resolved',

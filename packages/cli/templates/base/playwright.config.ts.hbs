@@ -7,7 +7,7 @@ export default defineConfig({
   retries: 0,
   use: { baseURL, channel: 'chrome' },
   webServer: {
-    command: 'pnpm build && pnpm preview --mode test',
+    command: '{{scriptRunner}} build && {{scriptRunner}} preview {{#if_eq packageManager "npm"}}-- {{/if_eq}}--mode test',
     url: baseURL,
     reuseExistingServer: false,
     timeout: 180_000,

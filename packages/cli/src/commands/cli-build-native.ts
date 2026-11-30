@@ -1,10 +1,10 @@
 /** 原生产物收集与批次发布；底层工具继续管理自己的构建目录。 */
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { closeSync, cpSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, cpSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { cliM } from '../cli-i18n.js'
-import { buildBatchName, nativePackageFile } from './cli-build-artifact.js'
+import { buildBatchName, nativePackageFile, publishBuildBatch } from './cli-build-artifact.js'
 
 /**
  * 原生安装包的源路径及其在发布批次中的相对路径。
@@ -99,7 +99,6 @@ export async function publishNativeArtifacts(root: string, project: string, kind
   const parent = join(root, '.hai', 'build', kind, platform, variant)
   mkdirSync(parent, { recursive: true })
   const staging = mkdtempSync(join(parent, '.building-'))
-  const latest = join(parent, `latest-${identity.buildId}`)
   const name = buildBatchName(project, [kind, platform, arch, variant].filter(Boolean).join('-'), identity.buildId)
   const batch = join(parent, name)
   try {
@@ -137,13 +136,10 @@ export async function publishNativeArtifacts(root: string, project: string, kind
       variant,
       files,
     }, null, 2)}\n`)
-    renameSync(staging, batch)
-    writeFileSync(latest, `${name}\n`)
-    renameSync(latest, join(parent, 'latest'))
+    publishBuildBatch(staging, batch)
     return files.map(({ file }) => join(batch, file))
   }
   finally {
     rmSync(staging, { recursive: true, force: true })
-    rmSync(latest, { force: true })
   }
 }
