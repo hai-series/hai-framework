@@ -39,6 +39,8 @@ Use the [image policy and Markdown source range](../../docs/usage/function/ui.en
 
 [Preview authorized files](../../docs/usage/function/ui.en.md#file-preview)
 
+Import AG-UI’s `AssistantMessage`, `ActivityMessage`, and `ActivitySnapshotEventSchema` from `@h-ai/ui/ag-ui`. The entry works on the server and in the browser. Use it to add structured charts to an existing reply stream. [AG-UI](../../docs/usage/function/ui.en.md#ag-ui-messages)
+
 ## Data Structures
 
 The module creates no database tables of its own.

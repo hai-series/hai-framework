@@ -110,6 +110,8 @@
 | @h-ai/ui | `. (import)` | 369 |
 | @h-ai/ui | `. (svelte)` | 369 |
 | @h-ai/ui | `. (types)` | 369 |
+| @h-ai/ui | `./ag-ui (import)` | 3 |
+| @h-ai/ui | `./ag-ui (types)` | 3 |
 | @h-ai/ui | `./auto-import (import)` | 1 |
 | @h-ai/ui | `./auto-import (types)` | 1 |
 | @h-ai/ui | `./guide (import)` | 10 |

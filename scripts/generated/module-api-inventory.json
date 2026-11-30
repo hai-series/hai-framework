@@ -42321,6 +42321,62 @@
           ]
         },
         {
+          "subpath": "./ag-ui",
+          "conditions": [
+            "import"
+          ],
+          "target": "./dist/ag-ui.js",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "ActivityMessage",
+              "kind": "type",
+              "declaration": "ActivityMessage",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ActivitySnapshotEventSchema",
+              "kind": "value",
+              "declaration": "ActivitySnapshotEventSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AssistantMessage",
+              "kind": "type",
+              "declaration": "AssistantMessage",
+              "declarationKind": "TypeAliasDeclaration"
+            }
+          ]
+        },
+        {
+          "subpath": "./ag-ui",
+          "conditions": [
+            "types"
+          ],
+          "target": "./dist/ag-ui.d.ts",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "ActivityMessage",
+              "kind": "type",
+              "declaration": "ActivityMessage",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ActivitySnapshotEventSchema",
+              "kind": "value",
+              "declaration": "ActivitySnapshotEventSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "AssistantMessage",
+              "kind": "type",
+              "declaration": "AssistantMessage",
+              "declarationKind": "TypeAliasDeclaration"
+            }
+          ]
+        },
+        {
           "subpath": "./auto-import",
           "conditions": [
             "import"

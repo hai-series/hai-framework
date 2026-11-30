@@ -217,6 +217,8 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 ## 交互、事件和结果
 
+可信宿主可用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次发布应用界面事件。使用回调提供的会话、执行编号和信号绑定工具投递。等 `publish(tool, content)` 成功后再确认工具结果。运行时以 Runner 的正文顺序提交 `tool-display`，结束后关闭本轮投递。
+
 受管工作台通过 `scoped.tasks.events(taskId, after, limit)` 按序号读取展示事件。原有流式文本、工具摘要和审批之上，Agent 提供内容时可出现 `thought`、`plan`、`commands`、`config` 和带 `content` 的工具更新。按工具 ID 合并更新。终端日志由可信服务端的 `acpPolicy.readTerminal` 提供，回调需核验当前主体、会话及已存在终端的归属。
 
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。

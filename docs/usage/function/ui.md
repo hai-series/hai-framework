@@ -1174,6 +1174,12 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 改写回调的 `sourceRange` 包含当前 `content` 的 UTF-16 半开区间与原文。对 `**重复** / **重复**` 选中第二处时，区间为 `[11, 13)`，原文为 `重复`。无法核对的位置不携带 `sourceRange`。提交前应用重新比对版本及当前原文片段。
 
+<a id="ag-ui-messages"></a>
+
+### AG-UI 消息与校验
+
+从 `@h-ai/ui/ag-ui` 导入 `AssistantMessage` 和 `ActivityMessage` 类型。调用 `ActivitySnapshotEventSchema.safeParse(input)` 校验 Activity 快照，成功时从 `data` 读取结构化事件，失败时由宿主保留可显示的文字并处理错误。应用根据自己的组件目录继续校验 `content`。
+
 <a id="acp-controls"></a>
 
 ### 展示与操作 ACP 会话

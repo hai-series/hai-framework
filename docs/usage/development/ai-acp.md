@@ -150,6 +150,14 @@ const acpPolicy = {
 
 终端日志来自可信服务端的 `acpPolicy.readTerminal`。回调按主体、会话和终端 ID 读取已经存在的输出，浏览器控件只显示日志。应用可按能力复用 [Hai UI 控件](../function/ui.md#acp-controls)，用 [Agent 支持清单](acp-agent-compatibility.md) 核对具体版本下可观察的事件。
 
+<a id="managed-tool-display"></a>
+
+### 轮次内的应用展示事件
+
+可信宿主可在 `ACPPlatformPolicy` 中实现 `openToolDisplay`。框架只在有授权工具的独占文字轮次调用它。输入包含可核验主体、会话和执行编号、允许的工具、取消信号及 `publish(tool, content)`。回调可返回一段本次提示、关闭函数和工具预览脱敏函数。没有可注册的展示能力时返回 `undefined`。
+
+宿主在工具调用到达时核对会话、当前轮次和参数，再等待 `publish`。框架先提交已收到的文字，再把 `{ type: 'tool-display', tool, content }` 写入同一 Runner。工具未登记、轮次结束或单个展示事件超过 8 KiB 时，`publish` 拒绝。宿主用实际写入结果答复工具，并在 `close` 回收本轮引用。展示协议由消费这些事件的应用校验。
+
 ### 受管 Git 文件快照
 
 可信服务先检查工程 ACL，通过 `workspaces.readGitSnapshot` 从登记的本地 Git 仓库和 ref 读取普通文件树。设置 `acpPolicy.resolveProject` 时，执行器把该树复制到独占容器的 `/workspace`。完成后框架比较原始和当前文件生成补丁，由 `publishProject` 保存授权产物。使用 `workspaces.publishSnapshot` 可在明确确认后普通推送独立的 `agent/` 分支。源码和案卷不会作为 Runner 队列负载发送。完整示例见 [多用户工作台](agent.md)。

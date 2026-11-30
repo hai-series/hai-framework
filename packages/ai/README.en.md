@@ -33,6 +33,8 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 - Connect an agent through ACP and manage its workspaces and sessions. [ACP setup](../../docs/usage/function/ai.en.md#acp)
 - Managed ACP sessions provide the workbench with tool activity, plans and interactive requests. [Events and interactions](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent compatibility](../../docs/usage/development/acp-agent-compatibility.md)
 
+- Trusted hosts can use `ACPPlatformPolicy.openToolDisplay` to publish ordered display events during an authorized isolated text turn. [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
+
 ## Data Structures
 
 See the [data reference](../../docs/usage/data/ai.en.md) for the built-in DB Store, vector collections and native memory namespaces.
