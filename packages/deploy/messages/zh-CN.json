@@ -48,6 +48,7 @@
   "deploy_environmentMissing": "缺少环境配置 {path}；请先创建该文件并完成配置，再重新部署。",
   "deploy_environmentReadFailed": "部署环境文件读取失败，请检查文件格式与权限。",
   "deploy_environmentWriteFailed": "部署配置写入失败，请检查文件格式与权限。",
+  "deploy_environmentRollbackIncomplete": "部署环境写入失败且未能完全恢复。请核对目标环境文件、忽略规则和保留的私有备份。",
   "deploy_multipleApplications": "发现多个服务包，请指定要部署的应用目录。",
   "deploy_purposeSqlite": "本地文件关系数据库，使用持久化卷",
   "deploy_purposeDatabase": "独立关系数据库服务，保存业务数据",

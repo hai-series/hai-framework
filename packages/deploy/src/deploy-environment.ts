@@ -8,7 +8,7 @@ import { core } from '@h-ai/core'
 import { LineCounter, parseDocument } from 'yaml'
 import configurationShapes from './deploy-config-shapes.json' with { type: 'json' }
 import { deployM } from './deploy-i18n.js'
-import { readLocalFile, writeLocalFile } from './deploy-local-file.js'
+import { readLocalFile, writeLocalFiles } from './deploy-local-file.js'
 import { HaiDeployError } from './deploy-types.js'
 
 /**
@@ -34,16 +34,23 @@ export interface DeploymentEnvironment {
 /** 结构由模块公开 Schema 自动生成；SDK 不维护模块字段解析规则。 */
 const shapes: Record<string, Record<string, unknown>> = configurationShapes
 
+const environmentName = /^(?!(?:local|example)$)[a-z0-9][\w-]*$/i
+const environmentVariable = /^[A-Z][A-Z0-9_]*$/
+
+function readEnvironmentContent(path: string): string | undefined {
+  try {
+    return readLocalFile(path).toString('utf8')
+  }
+  catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
+      return undefined
+    throw error
+  }
+}
+
 /** 读取单层 dotenv；所有错误由调用边界转换为脱敏 HaiResult。 */
 function environmentFile(path: string): Record<string, string> {
-  const values: Record<string, string> = {}
-  if (existsSync(path)) {
-    for (const [name, value] of Object.entries(core.config.parseEnv(readLocalFile(path).toString('utf8')))) {
-      if (value !== undefined)
-        values[name] = value
-    }
-  }
-  return values
+  return core.config.parseEnv(readEnvironmentContent(path) ?? '')
 }
 
 /**
@@ -217,7 +224,7 @@ export function loadDeploymentEnvironment(options: { environment: string, envDir
     : options.environment === 'development'
       ? 'dev'
       : options.environment
-  if (!/^[a-z0-9][\w-]*$/i.test(environment) || ['local', 'example'].includes(environment.toLowerCase()))
+  if (!environmentName.test(environment))
     return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_invalidEnvironment'))
   const envDir = resolve(options.envDir)
   const target = join(envDir, `.env.${environment}`)
@@ -393,13 +400,10 @@ export function generatedVariables(values: Record<string, unknown>): Record<stri
   return generated
 }
 
-/** 按原有行更新键，保留注释与其他配置；更新私有文件时要求权限 600。 */
-function updateFile(path: string, values: Record<string, string>, privateFile: boolean): void {
-  let content = existsSync(path)
-    ? readLocalFile(path).toString('utf8')
-    : '# Local private deployment configuration; do not commit.\n'
+/** 在内存中更新原有行，保留注释与其他配置。 */
+function applyEnvironmentValues(content: string, values: Record<string, string>): string {
   for (const [name, value] of Object.entries(values)) {
-    if (!/^[A-Z][A-Z0-9_]*$/.test(name))
+    if (!environmentVariable.test(name))
       throw new Error('Invalid environment variable name')
     const line = core.config.stringifyEnv({ [name]: value }).trimEnd()
     // parseEnv 支持多行引号；替换时一起消费原值，避免遗留秘密片段。
@@ -420,22 +424,19 @@ function updateFile(path: string, values: Record<string, string>, privateFile: b
       content = withoutParent.slice(0, child.index) + parent[0].replace(/\r?\n?$/, '\n') + withoutParent.slice(child.index)
     }
   }
-  writeLocalFile(path, content, privateFile)
+  return content
 }
 
 /** 明确修改的公共项必须清掉同名旧私有覆盖，避免重新加载后仍用旧后端。 */
-function removeOverrides(path: string, names: string[], privateFile = true): void {
-  if (!existsSync(path) || names.length === 0)
-    return
-  let content = readLocalFile(path).toString('utf8')
+function removeOverrides(content: string, names: string[]): string {
   for (const name of names)
     content = content.replace(new RegExp(`^[\\t ]*(?:export[\\t ]+)?${name}[\\t ]*=[\\t ]*(?:'[^']*'|"(?:[^"\\\\]|\\\\.)*"|\`[^\`]*\`|[^\\r\\n]*)[^\\r\\n]*(?:\\r?\\n|$)`, 'gm'), '')
-  writeLocalFile(path, content, privateFile)
+  return content
 }
 
 /**
  * 保存部署变量：公共值写目标环境文件，凭据写 `.env.<environment>.local`；旧共享私有文件不删除。
- * 返回实际写入的变量名，调用者只展示名称或脱敏值。
+ * 后续文件保存失败时恢复本次已替换的文件。恢复受阻时返回脱敏错误。
  * @param environment - 已加载的目标环境快照
  * @param values - 需要更新的变量；未提供的项保持原状
  * @param options - private 为 true 时所有值只保存在本机；适用于 SSH 地址、端口及密钥路径
@@ -454,6 +455,15 @@ function removeOverrides(path: string, names: string[], privateFile = true): voi
  */
 export function saveDeploymentEnvironment(environment: DeploymentEnvironment, values: Record<string, unknown>, options: { private?: boolean, replace?: readonly string[] } = {}): HaiResult<string[]> {
   try {
+    const names = Object.keys(values)
+    const replace = options.replace ?? []
+    if (!environmentName.test(environment.environment) || [
+      ...names,
+      ...replace,
+    ].some(name => !environmentVariable.test(name))) {
+      return core.err(HaiDeployError.ENV_VAR_FAILED, deployM('deploy_environmentWriteFailed'))
+    }
+
     const shared: Record<string, string> = {}
     const privateValues: Record<string, string> = {}
     // 数组保留一个公共结构，秘密仅以索引细项写私有文件，不复制完整数组。
@@ -476,12 +486,6 @@ export function saveDeploymentEnvironment(environment: DeploymentEnvironment, va
       return undefined
     }
     const generated = generatedVariables(values)
-    for (const prefix of options.replace ?? []) {
-      for (const file of [`.env.${environment.environment}`, `.env.${environment.environment}.local`]) {
-        const path = join(environment.envDir, file)
-        removeOverrides(path, Object.keys(environmentFile(path)).filter(name => name === prefix || name.startsWith(`${prefix}_`)), file.endsWith('.local'))
-      }
-    }
     for (const [name, value] of Object.entries(generated)) {
       if (options.private) {
         privateValues[name] = value
@@ -500,15 +504,22 @@ export function saveDeploymentEnvironment(environment: DeploymentEnvironment, va
         shared[name] = JSON.stringify(splitArrayValue(name, array))
       else privateValues[name] = value
     }
-    // 替换生成端负责的整段配置时清理同模式父对象，避免私有父对象遮蔽新细项。
-    const expanded = Object.keys(values).filter(name => !Object.hasOwn(generated, name))
-    removeOverrides(join(environment.envDir, `.env.${environment.environment}`), expanded, false)
-    removeOverrides(join(environment.envDir, `.env.${environment.environment}.local`), expanded)
+    const publicPath = join(environment.envDir, `.env.${environment.environment}`)
     const privatePath = join(environment.envDir, `.env.${environment.environment}.local`)
-    const privateNames = Object.keys(environmentFile(privatePath))
+    const publicOriginal = readEnvironmentContent(publicPath)
+    const privateOriginal = readEnvironmentContent(privatePath)
+    // 替换段与展开的父配置都在内存中清理；两份最终内容在任何文件写入前准备。
+    const expanded = names.filter(name => !Object.hasOwn(generated, name))
+    const removeReplaced = (content: string) => removeOverrides(content, [
+      ...expanded,
+      ...Object.keys(core.config.parseEnv(content)).filter(name => replace.some(prefix => name === prefix || name.startsWith(`${prefix}_`))),
+    ])
+    let publicContent = removeReplaced(publicOriginal ?? '')
+    let privateContent = removeReplaced(privateOriginal ?? '')
+    const privateNames = Object.keys(core.config.parseEnv(privateContent))
     const globalPrivate = environmentFile(join(environment.envDir, '.env.local'))
     const globalNames = Object.keys(globalPrivate)
-    const privateReplacements = (options.replace ?? []).filter(prefix => Object.hasOwn(generated, prefix)
+    const privateReplacements = replace.filter(prefix => Object.hasOwn(generated, prefix)
       && globalNames.some(name => name === prefix || name.startsWith(`${prefix}_`) || prefix.startsWith(`${name}_`)))
     // 保留私有父项时，新细项必须写入同一层；整体替换还须遮盖共享私有来源的旧子项。
     for (const [name, value] of Object.entries(shared)) {
@@ -519,24 +530,57 @@ export function saveDeploymentEnvironment(environment: DeploymentEnvironment, va
         delete shared[name]
       }
     }
-    if (Object.keys(shared).length)
-      updateFile(join(environment.envDir, `.env.${environment.environment}`), shared, false)
-    if (Object.keys(privateValues).length)
-      updateFile(privatePath, privateValues, true)
-    removeOverrides(join(environment.envDir, `.env.${environment.environment}`), Object.keys(privateValues).filter(name => !(name in shared)), false)
-    removeOverrides(privatePath, Object.keys(shared).filter(name => !(name in privateValues)))
-    if (Object.keys(privateValues).length) {
-      const ignorePath = join(environment.envDir, '.gitignore')
-      const ignore = existsSync(ignorePath)
-        ? readLocalFile(ignorePath).toString('utf8')
-        : ''
-      const missing = ['.env.local', '.env.*.local', '.hai/deploy/'].filter(line => !ignore.split(/\r?\n/).includes(line))
-      if (missing.length)
-        writeLocalFile(ignorePath, `${ignore.trimEnd()}\n${missing.join('\n')}\n`)
+    const sharedNames = Object.keys(shared)
+    const newPrivateNames = Object.keys(privateValues)
+    if (sharedNames.length) {
+      publicContent = applyEnvironmentValues(publicOriginal === undefined
+        ? '# Deployment configuration.\n'
+        : publicContent, shared)
     }
-    return core.ok(Object.keys(values))
+    if (newPrivateNames.length) {
+      privateContent = applyEnvironmentValues(privateOriginal === undefined
+        ? '# Local private deployment configuration; do not commit.\n'
+        : privateContent, privateValues)
+    }
+    publicContent = removeOverrides(publicContent, newPrivateNames.filter(name => !(name in shared)))
+    privateContent = removeOverrides(privateContent, sharedNames.filter(name => !(name in privateValues)))
+    const writePrivate = newPrivateNames.length > 0 || privateContent !== (privateOriginal ?? '')
+    const files = []
+    let protection: { path: string, content: string } | undefined
+    if (writePrivate) {
+      const ignorePath = join(environment.envDir, '.gitignore')
+      const ignore = readEnvironmentContent(ignorePath) ?? ''
+      const lines = ignore.split(/\r?\n/)
+      const exceptions = lines.reduce((latest, line, index) => line.startsWith('!')
+        ? index
+        : latest, -1)
+      const missing = ['.env.local', '.env.*.local', '.hai/deploy/'].filter(line => lines.lastIndexOf(line) <= exceptions)
+      if (missing.length) {
+        const previous = ignore.trimEnd()
+        const rules = `${missing.join('\n')}\n`
+        protection = {
+          path: ignorePath,
+          content: previous
+            ? `${previous}\n${rules}`
+            : rules,
+        }
+      }
+      files.push({ path: privatePath, content: privateContent, privateFile: true })
+    }
+    if (publicContent !== (publicOriginal ?? ''))
+      files.push({ path: publicPath, content: publicContent })
+    // 先发布忽略规则以保护私有临时文件。两层都准备后再按私有、公开顺序替换。
+    writeLocalFiles(files, protection)
+    return core.ok(names)
   }
-  catch {
+  catch (error) {
+    if (error instanceof AggregateError) {
+      return core.err({
+        ...HaiDeployError.ENV_VAR_FAILED,
+        message: deployM('deploy_environmentRollbackIncomplete'),
+        ext: { rollbackIncomplete: true },
+      })
+    }
     return core.err(HaiDeployError.ENV_VAR_FAILED, deployM('deploy_environmentWriteFailed'))
   }
 }

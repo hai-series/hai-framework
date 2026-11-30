@@ -48,6 +48,7 @@
   "deploy_environmentMissing": "環境ファイルがありません: {path}。デプロイ前に作成して設定してください。",
   "deploy_environmentReadFailed": "デプロイ用の環境ファイルを読み取れません。構文と権限を確認してください。",
   "deploy_environmentWriteFailed": "デプロイ設定を保存できません。ファイルの構文と権限を確認してください。",
+  "deploy_environmentRollbackIncomplete": "デプロイ環境を保存できず、復元も完了していません。対象の環境ファイル、無視ルール、および残された非公開バックアップを確認してください。",
   "deploy_multipleApplications": "サービスパッケージが複数見つかりました。アプリケーションのディレクトリを指定してください。",
   "deploy_purposeSqlite": "ボリュームに永続化するローカルリレーショナルデータベース",
   "deploy_purposeDatabase": "業務データ用のリレーショナルデータベースサービス",

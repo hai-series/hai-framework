@@ -2,7 +2,7 @@
 import type { BigIntStats } from 'node:fs'
 import { Buffer, constants as bufferConstants } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
-import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, openSync, readSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import process from 'node:process'
 
@@ -80,9 +80,242 @@ function existingFile(path: string): BigIntStats | undefined {
     return metadata
   }
   catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
+    if (missing(error))
       return undefined
     throw error
+  }
+}
+
+/**
+ * 待原子发布的一份本地文件。
+ * @example 模块内部上下文
+ * ```ts
+ * const write: LocalFileWrite = { path: '/workspace/shop/.env.prod.local', content: 'HAI_DB_HOST=db\n', privateFile: true }
+ * ```
+ */
+interface LocalFileWrite {
+  path: string
+  content: string
+  privateFile?: boolean
+}
+
+function sameDataVersion(left: BigIntStats, right: BigIntStats): boolean {
+  return sameFile(left, right) && left.mtimeNs === right.mtimeNs && left.size === right.size && left.mode === right.mode
+}
+
+function sameVersion(left?: BigIntStats, right?: BigIntStats): boolean {
+  if (!left || !right)
+    return left === right
+  return sameDataVersion(left, right) && left.ctimeNs === right.ctimeNs
+}
+
+function missing(error: unknown): boolean {
+  return error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT'
+}
+
+function stagingPath(path: string, ignored: boolean): string {
+  const name = basename(path)
+  const nonce = randomUUID()
+  return join(dirname(path), ignored && name.startsWith('.env.')
+    ? `${name.replace(/\.local$/, '')}.${nonce}.local`
+    : `.${name}.${nonce}.tmp`)
+}
+
+function discardOwned(path: string, owned: BigIntStats, remove: (path: string) => void): boolean {
+  try {
+    if (!sameFile(lstatSync(path, { bigint: true }), owned))
+      return false
+    remove(path)
+    return true
+  }
+  catch (error) {
+    return missing(error)
+  }
+}
+
+function stagingFailure(error: unknown, cleaned: boolean): never {
+  if (!cleaned)
+    throw new AggregateError([error], 'Local file preparation cleanup incomplete')
+  throw error
+}
+
+function stageFile(path: string, content: string | Buffer, mode: number) {
+  const fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600)
+  let owned: BigIntStats | undefined
+  try {
+    try {
+      owned = fstatSync(fd, { bigint: true })
+      writeFileSync(fd, content)
+      fchmodSync(fd, mode)
+      fsyncSync(fd)
+      owned = fstatSync(fd, { bigint: true })
+    }
+    finally {
+      closeSync(fd)
+    }
+  }
+  catch (error) {
+    stagingFailure(error, owned !== undefined && discardOwned(path, owned, unlinkSync))
+  }
+  const staged = owned!
+  return {
+    verify() {
+      const candidate = existingFile(path)
+      if (!candidate || !sameVersion(staged, candidate))
+        throw new Error('Local temporary file changed after staging')
+      return candidate
+    },
+    dispose: () => discardOwned(path, staged, unlinkSync),
+  }
+}
+
+function prepareBackup(path: string, previous: BigIntStats) {
+  const content = readLocalFile(path)
+  if (!sameVersion(previous, existingFile(path)))
+    throw new Error('Local destination changed while preparing rollback')
+  // 备份保持原权限，但在同一文件系统的 0700 目录中准备，以免公开暂存中的旧私有值。
+  const directory = stagingPath(path, true)
+  mkdirSync(directory, { mode: 0o700 })
+  const owned = lstatSync(directory, { bigint: true })
+  const file = join(directory, 'original')
+  const verifyDirectory = () => {
+    const current = lstatSync(directory, { bigint: true })
+    if (!current.isDirectory() || !sameFile(current, owned))
+      throw new Error('Local backup directory changed')
+  }
+  try {
+    const original = stageFile(file, content, Number(previous.mode & 0o777n))
+    return {
+      restore() {
+        verifyDirectory()
+        original.verify()
+        renameSync(file, path)
+      },
+      dispose() {
+        try {
+          verifyDirectory()
+        }
+        catch (error) {
+          return missing(error)
+        }
+        return original.dispose() && discardOwned(directory, owned, rmdirSync)
+      },
+    }
+  }
+  catch (error) {
+    stagingFailure(error, discardOwned(directory, owned, rmdirSync))
+  }
+}
+
+function prepareWrite({ path, content, privateFile }: LocalFileWrite, replaceable: boolean) {
+  const previous = existingFile(path)
+  const mode = privateFile
+    ? 0o600
+    : previous
+      ? Number(previous.mode & 0o777n)
+      : 0o644
+  const backup = replaceable && previous
+    ? prepareBackup(path, previous)
+    : undefined
+  const temporary = stagingPath(path, privateFile === true && basename(path).endsWith('.local'))
+  try {
+    const staged = stageFile(temporary, content, mode)
+    let installed: BigIntStats | undefined
+    let keepBackup = false
+    return {
+      publish() {
+        if (!sameVersion(previous, existingFile(path)))
+          throw new Error('Local destination changed after staging')
+        const candidate = staged.verify()
+        renameSync(temporary, path)
+        if (replaceable) {
+          installed = candidate
+          // rename 可能更新 ctime，先核对 inode 和数据版本，再记录发布后的版本。
+          const current = existingFile(path)
+          if (!current || !sameDataVersion(installed, current))
+            throw new Error('Local destination changed during publication')
+          installed = current
+        }
+      },
+      rollback() {
+        if (!installed)
+          return
+        try {
+          if (!sameVersion(installed, existingFile(path)))
+            throw new Error('Local destination changed before rollback')
+          if (backup)
+            backup.restore()
+          else
+            unlinkSync(path)
+        }
+        catch (error) {
+          keepBackup = true
+          throw error
+        }
+      },
+      dispose() {
+        const cleaned = staged.dispose()
+        const backupCleaned = !keepBackup && backup?.dispose() !== false
+        return cleaned && backupCleaned
+      },
+    }
+  }
+  catch (error) {
+    stagingFailure(error, backup?.dispose() !== false)
+  }
+}
+
+/**
+ * 按顺序发布已准备的文件，后续失败时逆序恢复。保护文件可先发布，使私有暂存也受忽略规则保护。
+ * @param files - 要准备并依次发布的文件。
+ * @param protection - 在准备其他文件前发布的保护文件。其他文件清理完成后才恢复它。
+ * @example 模块内部上下文
+ * ```ts
+ * writeLocalFiles([{ path: '/workspace/project/.env.prod.local', content: 'HAI_DB_HOST=db\n', privateFile: true }])
+ * ```
+ */
+export function writeLocalFiles(files: readonly LocalFileWrite[], protection?: LocalFileWrite): void {
+  const prepared: ReturnType<typeof prepareWrite>[] = []
+  let guard: ReturnType<typeof prepareWrite> | undefined
+  try {
+    if (protection) {
+      guard = prepareWrite(protection, true)
+      guard.publish()
+    }
+    for (const [index, file] of files.entries())
+      prepared.push(prepareWrite(file, index < files.length - 1))
+    for (const file of prepared)
+      file.publish()
+  }
+  catch (error) {
+    const failures: unknown[] = []
+    for (const file of prepared.reverse()) {
+      try {
+        file.rollback()
+      }
+      catch (rollbackError) {
+        failures.push(rollbackError)
+      }
+      if (!file.dispose())
+        failures.push(new Error('Local file rollback cleanup incomplete'))
+    }
+    prepared.length = 0
+    if (!failures.length && !(error instanceof AggregateError)) {
+      try {
+        guard?.rollback()
+      }
+      catch (rollbackError) {
+        failures.push(rollbackError)
+      }
+    }
+    if (failures.length)
+      throw new AggregateError([error, ...failures], 'Local file rollback incomplete')
+    throw error
+  }
+  finally {
+    for (const file of prepared)
+      file.dispose()
+    guard?.dispose()
   }
 }
 
@@ -94,42 +327,7 @@ function existingFile(path: string): BigIntStats | undefined {
  * ```
  */
 export function writeLocalFile(path: string, content: string, privateFile = false): void {
-  const previous = existingFile(path)
-  const mode = privateFile
-    ? 0o600
-    : previous
-      ? Number(previous.mode & 0o777n)
-      : 0o644
-  const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
-  let fd: number | undefined
-  let owned: BigIntStats | undefined
-  let published = false
-  try {
-    fd = openSync(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, mode)
-    owned = fstatSync(fd, { bigint: true })
-    fchmodSync(fd, mode)
-    writeFileSync(fd, content, 'utf8')
-    fsyncSync(fd)
-    closeSync(fd)
-    fd = undefined
-    existingFile(path)
-    const candidate = lstatSync(temporary, { bigint: true })
-    regular(candidate)
-    if (!sameFile(owned, candidate))
-      throw new Error('Local temporary file ownership changed')
-    renameSync(temporary, path)
-    published = true
-  }
-  finally {
-    if (fd !== undefined)
-      closeSync(fd)
-    if (!published && owned) {
-      try {
-        const candidate = lstatSync(temporary, { bigint: true })
-        if (candidate.isFile() && sameFile(owned, candidate))
-          unlinkSync(temporary)
-      }
-      catch { /* 清理失败不覆盖原始失败，也不删除身份不明的文件。 */ }
-    }
-  }
+  writeLocalFiles([
+    { path, content, privateFile },
+  ])
 }

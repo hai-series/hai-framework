@@ -4,17 +4,23 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { readLocalFile, writeLocalFile } from '../src/deploy-local-file.js'
+import { readLocalFile, writeLocalFile, writeLocalFiles } from '../src/deploy-local-file.js'
 
 const hooks = vi.hoisted(() => ({
   afterLstat: undefined as (() => void) | undefined,
   afterFstat: undefined as (() => void) | undefined,
+  failOpen: undefined as string | undefined,
   failRename: false,
 }))
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
   return {
     ...actual,
+    openSync: (path: PathLike, flags: string | number, mode?: number) => {
+      if (hooks.failOpen && String(path).includes(hooks.failOpen))
+        throw new Error('Injected staging failure')
+      return actual.openSync(path, flags, mode)
+    },
     lstatSync: (path: PathLike, options?: { bigint?: boolean }) => {
       const result = options?.bigint
         ? actual.lstatSync(path, { bigint: true })
@@ -48,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   hooks.afterLstat = undefined
   hooks.afterFstat = undefined
+  hooks.failOpen = undefined
   hooks.failRename = false
   rmSync(root, { recursive: true, force: true })
 })
@@ -104,4 +111,20 @@ it('发布失败保持原内容并只清理本次独占临时文件', () => {
   expect(() => writeLocalFile(file, 'new', true)).toThrow('Injected publication failure')
   expect(readFileSync(file, 'utf8')).toBe('old')
   expect(readdirSync(root)).toEqual(['private.env'])
+})
+
+it('后一个文件准备失败时不发布任何文件，并清理已准备的临时内容', () => {
+  const privatePath = join(root, '.env.test.local')
+  const publicPath = join(root, '.env.test')
+  writeFileSync(privatePath, 'old-private', { mode: 0o600 })
+  writeFileSync(publicPath, 'old-public')
+  hooks.failOpen = '..env.test.'
+
+  expect(() => writeLocalFiles([
+    { path: privatePath, content: 'new-private', privateFile: true },
+    { path: publicPath, content: 'new-public' },
+  ])).toThrow('Injected staging failure')
+  expect(readFileSync(privatePath, 'utf8')).toBe('old-private')
+  expect(readFileSync(publicPath, 'utf8')).toBe('old-public')
+  expect(readdirSync(root).sort()).toEqual(['.env.test', '.env.test.local'])
 })

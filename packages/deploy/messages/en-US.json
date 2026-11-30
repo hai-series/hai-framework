@@ -48,6 +48,7 @@
   "deploy_environmentMissing": "Environment file missing: {path}. Create and configure it before deploying.",
   "deploy_environmentReadFailed": "Cannot read deployment environment files; check syntax and permissions.",
   "deploy_environmentWriteFailed": "Cannot save deployment configuration; check file syntax and permissions.",
+  "deploy_environmentRollbackIncomplete": "Saving the deployment environment failed and recovery is incomplete. Check the target environment files, ignore rules, and any retained private backups.",
   "deploy_multipleApplications": "Multiple service packages found; specify the application directory.",
   "deploy_purposeSqlite": "Local relational database persisted in a volume",
   "deploy_purposeDatabase": "Relational database service for business data",

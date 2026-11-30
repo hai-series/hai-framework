@@ -1,13 +1,36 @@
-import { linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import type { PathLike } from 'node:fs'
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import process from 'node:process'
 import { parseEnv } from 'node:util'
 import { core } from '@h-ai/core'
 import { afterEach, expect, it, vi } from 'vitest'
-import { deploy, DEPLOY_MIDDLEWARE } from '../src/index.js'
+import { deploy, DEPLOY_MIDDLEWARE, HaiDeployError } from '../src/index.js'
+
+const fsHooks = vi.hoisted(() => ({
+  beforeOpen: undefined as ((path: PathLike) => void) | undefined,
+  beforeRename: undefined as ((source: PathLike, target: PathLike) => void) | undefined,
+}))
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    openSync: (path: PathLike, flags: string | number, mode?: number) => {
+      fsHooks.beforeOpen?.(path)
+      return actual.openSync(path, flags, mode)
+    },
+    renameSync: (source: PathLike, target: PathLike) => {
+      fsHooks.beforeRename?.(source, target)
+      actual.renameSync(source, target)
+    },
+  }
+})
 
 const roots: string[] = []
 afterEach(() => {
+  fsHooks.beforeOpen = undefined
+  fsHooks.beforeRename = undefined
   vi.unstubAllEnvs()
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true })
@@ -30,6 +53,177 @@ it('拒绝通过既有硬链接把私密部署值写入其他文件', () => {
   const saved = deploy.saveDeploymentEnvironment(loaded.data, { HAI_DB_PASSWORD: 'synthetic-private-value' }, { private: true })
   expect(saved.success).toBe(false)
   expect(readFileSync(outside, 'utf8')).toBe('PUBLIC_VALUE=unchanged\n')
+})
+
+it.each(['invalid-name', 'unwritable-ignore'])('保存前验证变量名和忽略文件，保留原连接与凭据（%s）', (problem) => {
+  const root = fixture()
+  const target = join(root, '.env.test')
+  const original = 'HAI_DB_HOST=existing.example.test\n'
+  writeFileSync(target, original)
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+  if (problem === 'unwritable-ignore')
+    mkdirSync(join(root, '.gitignore'))
+  const result = deploy.saveDeploymentEnvironment(loaded.data, {
+    HAI_DB_HOST: 'new.example.test',
+    HAI_DB_PASSWORD: 'fixture-private-value',
+    ...(problem === 'invalid-name'
+      ? { 'BAD-NAME': 'invalid' }
+      : {}),
+  }, {
+    replace: ['HAI_DB'],
+  })
+
+  expect(result).toMatchObject({
+    success: false,
+    error: { code: HaiDeployError.ENV_VAR_FAILED.code },
+  })
+  expect(readFileSync(target, 'utf8')).toBe(original)
+  expect(existsSync(join(root, '.env.test.local'))).toBe(false)
+})
+
+it.each([true, false])('公开环境文件发布失败后恢复本次更改，已存在私有文件与忽略规则=%s', (existing) => {
+  const root = fixture()
+  const publicPath = join(root, '.env.test')
+  const privatePath = join(root, '.env.test.local')
+  const ignorePath = join(root, '.gitignore')
+  const publicContent = '# 原注释\r\nHAI_DB_HOST=old.example.test\r\n'
+  const privateContent = '# 原私有配置\r\nHAI_DB_PASSWORD=old-fixture-value\r\n'
+  const ignoreContent = '# 原忽略规则\r\n/node_modules/\r\n'
+  writeFileSync(publicPath, publicContent)
+  if (existing) {
+    writeFileSync(privatePath, privateContent)
+    writeFileSync(ignorePath, ignoreContent)
+    chmodSync(privatePath, 0o640)
+    chmodSync(ignorePath, 0o644)
+  }
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+
+  let reachedPublic = false
+  let publishedPrivate = ''
+  let publishedIgnore = ''
+  fsHooks.beforeRename = (_source, target) => {
+    if (target === publicPath && !reachedPublic) {
+      reachedPublic = true
+      publishedPrivate = readFileSync(privatePath, 'utf8')
+      publishedIgnore = readFileSync(ignorePath, 'utf8')
+      throw new Error('Injected public publish failure')
+    }
+  }
+  const result = deploy.saveDeploymentEnvironment(loaded.data, {
+    HAI_DB_HOST: 'new.example.test',
+    HAI_DB_PASSWORD: 'new-fixture-value',
+  }, {
+    replace: ['HAI_DB'],
+  })
+
+  expect(reachedPublic).toBe(true)
+  expect(publishedPrivate).toContain('new-fixture-value')
+  expect(publishedIgnore).toContain('.env.*.local')
+  expect(result).toMatchObject({
+    success: false,
+    error: { code: HaiDeployError.ENV_VAR_FAILED.code },
+  })
+  expect(readFileSync(publicPath, 'utf8')).toBe(publicContent)
+  if (existing) {
+    expect(readFileSync(privatePath, 'utf8')).toBe(privateContent)
+    expect(readFileSync(ignorePath, 'utf8')).toBe(ignoreContent)
+    if (process.platform !== 'win32') {
+      expect(statSync(privatePath).mode & 0o777).toBe(0o640)
+      expect(statSync(ignorePath).mode & 0o777).toBe(0o644)
+    }
+    expect(readdirSync(root).sort()).toEqual(['.env.test', '.env.test.local', '.gitignore'])
+  }
+  else {
+    expect(readdirSync(root)).toEqual(['.env.test'])
+  }
+})
+
+it('准备私有环境文件失败时恢复已写入的忽略规则', () => {
+  const root = fixture()
+  const ignorePath = join(root, '.gitignore')
+  const original = '/node_modules/\n'
+  writeFileSync(ignorePath, original)
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root, requireFile: false })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+
+  let protectedWhileStaging = false
+  fsHooks.beforeOpen = (path) => {
+    const name = basename(String(path))
+    if (name.startsWith('.env.test.') && name.endsWith('.local')) {
+      protectedWhileStaging = readFileSync(ignorePath, 'utf8').includes('.env.*.local')
+      throw new Error('Injected private staging failure')
+    }
+  }
+  const result = deploy.saveDeploymentEnvironment(loaded.data, { HAI_DB_PASSWORD: 'fixture-secret' })
+
+  expect(protectedWhileStaging).toBe(true)
+  expect(result).toMatchObject({
+    success: false,
+    error: { code: HaiDeployError.ENV_VAR_FAILED.code },
+  })
+  expect(readFileSync(ignorePath, 'utf8')).toBe(original)
+  expect(readdirSync(root)).toEqual(['.gitignore'])
+})
+
+it.each(['concurrent edit', 'restore denied'])('回滚受阻时保留私有备份和忽略规则（%s）', (failure) => {
+  const root = fixture()
+  const publicPath = join(root, '.env.test')
+  const privatePath = join(root, '.env.test.local')
+  const ignorePath = join(root, '.gitignore')
+  const original = 'HAI_DB_PASSWORD=original-fixture-value\n'
+  const external = 'HAI_DB_PASSWORD=external-editor-value\n'
+  writeFileSync(publicPath, 'HAI_DB_HOST=old.example.test\n')
+  writeFileSync(privatePath, original, { mode: 0o600 })
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+
+  fsHooks.beforeRename = (source, target) => {
+    if (target === publicPath) {
+      if (failure === 'concurrent edit')
+        writeFileSync(privatePath, external)
+      throw new Error('Injected public publish failure')
+    }
+    if (failure === 'restore denied' && target === privatePath && basename(String(source)) === 'original')
+      throw new Error('Injected backup restore failure')
+  }
+  const result = deploy.saveDeploymentEnvironment(loaded.data, {
+    HAI_DB_HOST: 'new.example.test',
+    HAI_DB_PASSWORD: 'new-fixture-value',
+  }, {
+    replace: ['HAI_DB'],
+  })
+
+  expect(result).toMatchObject({
+    success: false,
+    error: {
+      code: HaiDeployError.ENV_VAR_FAILED.code,
+      ext: { rollbackIncomplete: true },
+    },
+  })
+  if (failure === 'concurrent edit')
+    expect(readFileSync(privatePath, 'utf8')).toBe(external)
+  else
+    expect(readFileSync(privatePath, 'utf8')).toContain('new-fixture-value')
+  expect(readFileSync(publicPath, 'utf8')).toBe('HAI_DB_HOST=old.example.test\n')
+  expect(readFileSync(ignorePath, 'utf8')).toContain('.env.*.local')
+  const backups = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory())
+  expect(backups).toHaveLength(1)
+  expect(backups[0]?.name).toMatch(/^\.env\.test\.[\w-]+\.local$/)
+  const backup = join(root, backups[0]!.name)
+  expect(readFileSync(join(backup, 'original'), 'utf8')).toBe(original)
+  if (process.platform !== 'win32')
+    expect(statSync(backup).mode & 0o777).toBe(0o700)
+  expect(JSON.stringify(result)).not.toMatch(/original-fixture-value|external-editor-value|new-fixture-value/)
 })
 
 it('保留连接要求目标公开或私有层显式提供 URL 或连接字段', () => {
@@ -55,6 +249,26 @@ it('保留连接要求目标公开或私有层显式提供 URL 或连接字段',
 
   writeFileSync(join(root, '.env.test.local'), `HAI_DB_URL=${dbUrl}\n`, { mode: 0o600 })
   expect(deploy.canKeepMiddleware(requirement, backend, loaded.data)).toBe(true)
+})
+
+it('清理旧私有覆盖前补齐忽略规则，并保留未更新的私密值', () => {
+  const root = fixture()
+  const privatePath = join(root, '.env.test.local')
+  const ignorePath = join(root, '.gitignore')
+  writeFileSync(join(root, '.env.test'), 'HAI_CORE_NAME=old-public\n')
+  writeFileSync(privatePath, 'HAI_CORE_NAME=old-private\nHAI_DB_PASSWORD=kept-private\n')
+  writeFileSync(ignorePath, '.env.*.local\n!.env.test.local\n')
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+
+  const result = deploy.saveDeploymentEnvironment(loaded.data, { HAI_CORE_NAME: 'new-public' })
+
+  expect(result.success).toBe(true)
+  expect(readFileSync(privatePath, 'utf8')).toBe('HAI_DB_PASSWORD=kept-private\n')
+  const ignore = readFileSync(ignorePath, 'utf8')
+  expect(ignore.lastIndexOf('.env.*.local')).toBeGreaterThan(ignore.lastIndexOf('!.env.test.local'))
 })
 
 it('loads only the named hai.json section and preserves deployment environment overrides', () => {

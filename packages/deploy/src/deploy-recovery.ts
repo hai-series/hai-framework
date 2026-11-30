@@ -103,10 +103,14 @@ export function recoveryFailure(error: HaiError, recovery: DeployRecoveryInfo): 
   const conflicts = Array.isArray(reportedConflicts)
     ? reportedConflicts.filter((key): key is string => typeof key === 'string' && /^HAI_[A-Z0-9_]{1,252}$/.test(key)).slice(0, 10)
     : []
+  const rollbackIncomplete = recovery.stage === 'save-env' && error.ext?.rollbackIncomplete === true
   let message = deployM('deploy_recoveryFailure', {
     params: { stage: recovery.stage },
   })
-  if (conflicts.length) {
+  if (rollbackIncomplete) {
+    message = deployM('deploy_environmentRollbackIncomplete')
+  }
+  else if (conflicts.length) {
     message = deployM('deploy_vercelEnvConflict', {
       params: {
         keys: conflicts.join(', '),
@@ -124,6 +128,9 @@ export function recoveryFailure(error: HaiError, recovery: DeployRecoveryInfo): 
     suggestion: deployM('deploy_recoverySuggestion'),
     ext: {
       recovery,
+      ...(rollbackIncomplete
+        ? { rollbackIncomplete }
+        : {}),
       ...(deploymentId
         ? { vercelDeploymentId: deploymentId }
         : {}),
