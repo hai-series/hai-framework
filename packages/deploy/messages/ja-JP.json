@@ -92,6 +92,7 @@
   "deploy_selectionInvalid": "{service} をデプロイできません。サービス名を確認し、先にイメージをビルドしてください。",
   "deploy_imageVersionRequired": "イメージのバージョンを指定してください。latest は使用できません：{image}",
   "deploy_bundleRuntimeRequired": "ミドルウェアイメージをエクスポートするにはローカルの Podman/Docker を起動するか、ビルド端末で完全なオフラインバンドルを作成してください。",
+  "deploy_bundleManagement": "ターゲットでのコンテナ管理\n配備に成功したら、配備に使ったアカウントで実際の配備ルートに移動します。./status.sh で状態を確認し、./logs.sh --tail 100 -f serv でログを追跡できます。serv は対象のサービス名に置き換えます。./start.sh はローカルイメージでコンテナを起動または復旧し、./stop.sh は停止、./restart.sh は既存のコンテナを再起動します。サービス名を省略すると現在のリリースに含まれる全サービスが対象となります。起動・停止・再起動は配備と .deploy.lock を共有します。",
   "deploy_bundleFailed": "パッケージの準備またはデプロイに失敗しました：{reason}",
   "deploy_configFileInvalid": "{path} の {line} 行目の YAML が無効です。インデント、コロン、引用符を確認してください。",
   "deploy_configFileUnreadable": "設定ファイル {path} を読み込めません。パスと権限を確認してください。",

@@ -408,6 +408,7 @@ export async function createDeploymentBundle(options: {
     })
     const guides = [
       runtimeGuide,
+      deployM('deploy_bundleManagement'),
       variableGuide,
       httpsGuide,
       accountGuide,
