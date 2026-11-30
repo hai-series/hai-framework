@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { core } from '@h-ai/core'
 import { afterEach, expect, it, vi } from 'vitest'
-import { deploy } from '../src/index.js'
+import { deploy, DEPLOY_MIDDLEWARE } from '../src/index.js'
 
 const roots: string[] = []
 afterEach(() => {
@@ -30,6 +30,31 @@ it('拒绝通过既有硬链接把私密部署值写入其他文件', () => {
   const saved = deploy.saveDeploymentEnvironment(loaded.data, { HAI_DB_PASSWORD: 'synthetic-private-value' }, { private: true })
   expect(saved.success).toBe(false)
   expect(readFileSync(outside, 'utf8')).toBe('PUBLIC_VALUE=unchanged\n')
+})
+
+it('保留连接要求目标公开或私有层显式提供 URL 或连接字段', () => {
+  const root = fixture()
+  const target = join(root, '.env.test')
+  writeFileSync(target, 'HAI_DB_TYPE=postgresql\nHAI_DB_DATABASE=shop\n')
+  const dbUrl = 'postgresql://db.example.test/shop'
+  const requirement = {
+    service: 'db' as const,
+    backend: 'postgresql',
+    source: '_db.yml',
+    configName: 'db',
+    configPath: [],
+    envPrefix: 'HAI_DB',
+    config: { type: 'postgresql', database: 'shop', url: dbUrl },
+  }
+  const backend = DEPLOY_MIDDLEWARE.db.find(item => item.backend === requirement.backend)!
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
+  expect(loaded.success).toBe(true)
+  if (!loaded.success)
+    return
+  expect(deploy.canKeepMiddleware(requirement, backend, loaded.data)).toBe(false)
+
+  writeFileSync(join(root, '.env.test.local'), `HAI_DB_URL=${dbUrl}\n`, { mode: 0o600 })
+  expect(deploy.canKeepMiddleware(requirement, backend, loaded.data)).toBe(true)
 })
 
 it('loads only the named hai.json section and preserves deployment environment overrides', () => {

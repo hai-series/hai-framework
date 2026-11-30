@@ -32,6 +32,7 @@
   "cli_deploy_deploying": "正在部署应用…",
   "cli_deploy_failed": "部署失败：{message}",
   "cli_deploy_success": "部署成功！",
+  "cli_deploy_building": "Vercel 仍在构建此次部署。请在 Vercel 控制台查看进度。",
   "cli_deploy_url": "  地址：{url}",
   "cli_deploy_id": "  标识：{id}",
   "cli_deploy_command_failed": "部署命令失败",

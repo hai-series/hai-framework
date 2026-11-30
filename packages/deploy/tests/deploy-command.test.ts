@@ -8,7 +8,8 @@
  */
 
 import process from 'node:process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as commandProcess from '../src/container/deploy-command-process.js'
 import { maskSecrets, runCommand } from '../src/container/deploy-command.js'
 
 describe('maskSecrets', () => {
@@ -55,4 +56,56 @@ describe('runCommand', () => {
     const result = await runCommand('hai-nonexistent-binary-xyz', ['--version'])
     expect(result.success).toBe(false)
   })
+
+  it.each(['aborted', 'timeout'])('退出核验期间保留中止原因并等待终止核验（%s）', async (reason) => {
+    const verifying = Promise.withResolvers<void>()
+    const verified = Promise.withResolvers<boolean>()
+    const terminated = Promise.withResolvers<'confirmed'>()
+    const terminate = vi.fn(() => terminated.promise)
+    const spawnCommand = commandProcess.spawnCommand
+    const controlled = vi.spyOn(commandProcess, 'spawnCommand').mockImplementationOnce((...options) => ({
+      ...spawnCommand(...options),
+      treeExited: () => {
+        verifying.resolve()
+        return verified.promise
+      },
+      terminate,
+    }))
+    try {
+      const controller = new AbortController()
+      if (reason === 'timeout') {
+        vi.useFakeTimers({
+          toFake: ['setTimeout', 'clearTimeout'],
+        })
+      }
+      const pending = runCommand(process.execPath, ['-e', ''], {
+        signal: controller.signal,
+        timeoutMs: reason === 'timeout'
+          ? 10_000
+          : undefined,
+      })
+      await verifying.promise
+      if (reason === 'aborted')
+        controller.abort()
+      else
+        await vi.advanceTimersByTimeAsync(10_000)
+      expect(terminate).toHaveBeenCalledTimes(1)
+      verified.resolve(true)
+      terminated.resolve('confirmed')
+      expect(await pending).toMatchObject({
+        success: false,
+        error: {
+          ext: {
+            commandExecution: { reason, localTermination: 'confirmed' },
+          },
+        },
+      })
+    }
+    finally {
+      verified.resolve(true)
+      terminated.resolve('confirmed')
+      controlled.mockRestore()
+      vi.useRealTimers()
+    }
+  }, 20_000)
 })

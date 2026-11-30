@@ -1,6 +1,7 @@
 /** 应用、环境文件与中间件依赖扫描；不依赖 deploy.init()，不修改进程环境。 */
 
 import type { HaiResult } from '@h-ai/core'
+import type { DeploymentEnvironment } from './deploy-environment.js'
 import type { DeployScanOptions, MiddlewareRequirement, ScanResult, ServiceType } from './deploy-types.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -112,6 +113,24 @@ function runtimeDependencies(appDir: string): { runtime: Set<string>, build: Set
  * ```
  */
 export async function scanApp(inputDir: string, options?: DeployScanOptions): Promise<HaiResult<ScanResult>> {
+  const inspected = scanDeploymentApp(inputDir, options)
+  return inspected.success
+    ? core.ok(inspected.data.scan)
+    : inspected
+}
+
+/**
+ * 部署计划和执行同时使用扫描时解析的同一份环境快照。
+ * @param inputDir - 应用包目录。
+ * @param options - 目标环境和源配置路径。
+ * @example 模块内部上下文
+ * ```ts
+ * const inspected = scanDeploymentApp('/workspace/shop', { environment: 'prod' })
+ * if (!inspected.success) throw new Error(inspected.error.message)
+ * const names = inspected.data.scan.requiredServices
+ * ```
+ */
+export function scanDeploymentApp(inputDir: string, options?: DeployScanOptions): HaiResult<{ scan: ScanResult, environment: DeploymentEnvironment }> {
   try {
     const appDir = resolve(inputDir)
     const graph = runtimeDependencies(appDir)
@@ -229,7 +248,7 @@ export async function scanApp(inputDir: string, options?: DeployScanOptions): Pr
       requiredServices: scan.requiredServices,
       serviceBackends: scan.serviceBackends,
     })
-    return core.ok(scan)
+    return core.ok({ scan, environment: loaded.data })
   }
   catch {
     // JSON/YAML 异常可能带有凭据行，不把原异常暴露到日志或用户错误。

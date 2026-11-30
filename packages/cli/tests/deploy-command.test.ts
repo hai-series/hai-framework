@@ -381,6 +381,48 @@ describe('deployCommand', () => {
     expect(mocks.close).toHaveBeenCalledTimes(1)
   })
 
+  it('shows an ongoing Vercel deployment with its ID', async () => {
+    mocks.deployApp.mockResolvedValue({
+      success: true,
+      data: {
+        status: 'building',
+        deploymentId: 'dpl_pending',
+        url: 'https://fixture.vercel.app',
+        envVarsSet: [],
+      },
+    })
+    await deployCommand({
+      env: 'prod',
+      yes: true,
+      appDir: createDeployApp(),
+      cwd: tmpRoot,
+      verbose: false,
+    })
+    const output = mocks.writeMessage.mock.calls.map(([message]) => message).join('\n')
+    expect(output).toContain('Vercel is still building the deployment')
+    expect(output).toContain('dpl_pending')
+  })
+
+  it('shows the Vercel deployment ID when status confirmation fails', async () => {
+    mocks.deployApp.mockResolvedValue({
+      success: false,
+      error: {
+        message: 'Platform status unavailable',
+        ext: { vercelDeploymentId: 'dpl_failed' },
+      },
+    })
+    await expect(deployCommand({
+      env: 'prod',
+      yes: true,
+      appDir: createDeployApp(),
+      cwd: tmpRoot,
+      verbose: false,
+    }))
+      .rejects
+      .toThrow('Platform status unavailable')
+    expect(mocks.writeMessage.mock.calls.map(([message]) => message).join('\n')).toContain('dpl_failed')
+  })
+
   it('shows packaged bundle instructions once without an environment variable summary', async () => {
     const appDir = createDeployApp()
     const bundlePath = join(tmpRoot, '.hai/deploy/prod/bundle-1.0.0.tar')

@@ -53,13 +53,14 @@ const logger = core.logger.child({ module: 'deploy', scope: 'main' })
 
 // ─── 内部状态 ───
 
-let currentConfig: DeployConfig | null = null
-let currentProvider: DeployProvider | null = null
-let currentContainerProvider: ContainerDeployProvider | null = null
-const currentProvisioners: Map<ServiceType, ServiceProvisioner> = new Map()
-
-/** 并发初始化防护标志 */
+let current: { config: DeployConfig, workflow: ReturnType<typeof createDeployWorkflow> } | null = null
+let lifecycleGeneration = 0
 let initInProgress = false
+
+const notInitialized = core.module.createNotInitializedKit(
+  HaiDeployError.NOT_INITIALIZED,
+  () => deployM('deploy_notInitialized'),
+)
 
 // ─── Provider 工厂 ───
 
@@ -136,14 +137,6 @@ const deployCredentials: DeployCredentialOperations = {
   saveAll: (entries: Record<string, string>) => saveCredentials(entries),
 }
 
-const workflow = createDeployWorkflow({
-  get config() { return currentConfig },
-  get provider() { return currentProvider },
-  get containerProvider() { return currentContainerProvider },
-  provisioners: currentProvisioners,
-  provisionAll: provisionForDeployment,
-}, logger)
-
 // ─── 模块单例 ───
 
 /**
@@ -204,18 +197,16 @@ export const deploy: DeployFunctions = {
       logger.warn('Deploy init already in progress, skipping concurrent call')
       return core.err(
         HaiDeployError.CONFIG_ERROR,
-        deployM('deploy_configError', {
-          params: { error: 'init already in progress' },
-        }),
+        deployM('deploy_initializationInProgress'),
       )
     }
     initInProgress = true
+    const generation = lifecycleGeneration
+    const initializationCancelled = () => core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_initializationCancelled'))
 
     try {
-      if (currentProvider || currentContainerProvider) {
-        logger.warn('Deploy module is already initialized, reinitializing')
-        await deploy.close()
-      }
+      if (current)
+        logger.info('Preparing replacement deploy configuration')
 
       logger.info('Initializing deploy module')
 
@@ -233,7 +224,8 @@ export const deploy: DeployFunctions = {
       const parsed = parseResult.data
 
       try {
-        // 创建部署 Provider：docker-ssh 走容器路径（无远程认证），其余走平台路径并即时认证
+        // 候选 Provider 和 Provisioner 完成认证后，再发布同一份状态。
+        const provisioners = new Map<ServiceType, ServiceProvisioner>()
         let provider: DeployProvider | null = null
         let containerProvider: ContainerDeployProvider | null = null
         if (parsed.provider.type === 'docker-ssh') {
@@ -243,12 +235,13 @@ export const deploy: DeployFunctions = {
         else {
           provider = createProviderByType(parsed.provider.type)
           const authResult = await provider.authenticate(parsed.provider.token)
+          if (generation !== lifecycleGeneration)
+            return initializationCancelled()
           if (!authResult.success)
             return core.err(authResult.error)
         }
 
         // 创建 Provisioners（两类 Provider 均可复用云资源开通）
-        currentProvisioners.clear()
         if (parsed.services) {
           const serviceEntries = Object.entries(parsed.services) as Array<[ServiceType, Record<string, unknown> | undefined]>
           for (const [serviceType, serviceConfig] of serviceEntries) {
@@ -258,6 +251,8 @@ export const deploy: DeployFunctions = {
             const provisioner = createProvisionerByName(serviceConfig.provisioner as string)
             const credentials = extractCredentials(serviceConfig as Record<string, unknown>)
             const provAuthResult = await provisioner.authenticate(credentials)
+            if (generation !== lifecycleGeneration)
+              return initializationCancelled()
             if (!provAuthResult.success) {
               logger.error('Provisioner authentication failed', {
                 service: serviceType,
@@ -265,35 +260,39 @@ export const deploy: DeployFunctions = {
                 errorCode: provAuthResult.error.code,
                 traceId: provAuthResult.error.traceId,
               })
-              currentProvisioners.clear()
               return core.err(provAuthResult.error)
             }
             logger.info('Provisioner authenticated', {
               service: serviceType,
               provisioner: provisioner.name,
             })
-            currentProvisioners.set(serviceType, provisioner)
+            provisioners.set(serviceType, provisioner)
           }
         }
 
-        currentProvider = provider
-        currentContainerProvider = containerProvider
-        currentConfig = parsed
+        if (generation !== lifecycleGeneration)
+          return initializationCancelled()
+        current = {
+          config: parsed,
+          workflow: createDeployWorkflow({
+            config: parsed,
+            provider,
+            containerProvider,
+            provisioners,
+          }, logger),
+        }
         logger.info('Deploy module initialized', {
           provider: parsed.provider.type,
           provisioners: [
-            ...currentProvisioners.keys(),
+            ...provisioners.keys(),
           ],
         })
         return core.ok(undefined)
       }
       catch (error) {
-        // 清理部分赋值的状态
-        currentProvider = null
-        currentContainerProvider = null
-        currentConfig = null
-        currentProvisioners.clear()
-        logger.error('Deploy module initialization failed', { error })
+        if (generation !== lifecycleGeneration)
+          return initializationCancelled()
+        logger.error('Deploy module initialization failed', { code: HaiDeployError.CONFIG_ERROR.code })
         return core.err(
           HaiDeployError.CONFIG_ERROR,
           deployM('deploy_configError', {
@@ -313,25 +312,18 @@ export const deploy: DeployFunctions = {
   },
 
   async close(): Promise<void> {
-    if (!currentProvider && !currentContainerProvider) {
-      logger.info('Deploy module already closed, skipping')
-      return
-    }
-
-    logger.info('Closing deploy module')
-    currentProvider = null
-    currentContainerProvider = null
-    currentConfig = null
-    currentProvisioners.clear()
+    // 已开始的操作仍使用自己的工作流，等待认证的候选状态不会在关闭后发布。
+    lifecycleGeneration++
+    current = null
     logger.info('Deploy module closed')
   },
 
   get config(): DeployConfig | null {
-    return currentConfig
+    return current?.config ?? null
   },
 
   get isInitialized(): boolean {
-    return currentProvider !== null || currentContainerProvider !== null
+    return current !== null
   },
 
   async scan(appDir: string, options?: DeployScanOptions): Promise<HaiResult<ScanResult>> {
@@ -340,10 +332,11 @@ export const deploy: DeployFunctions = {
     return scanApp(appDir, options)
   },
 
-  provisionAll: workflow.provisionAll,
-  deployApp: workflow.deployApp,
-}
+  async provisionAll(projectName, services) {
+    return current?.workflow.provisionAll(projectName, services) ?? notInitialized.result()
+  },
 
-function provisionForDeployment(projectName: string, services?: ServiceType[]) {
-  return deploy.provisionAll(projectName, services)
+  async deployApp(appDir, options) {
+    return current?.workflow.deployApp(appDir, options) ?? notInitialized.result()
+  },
 }

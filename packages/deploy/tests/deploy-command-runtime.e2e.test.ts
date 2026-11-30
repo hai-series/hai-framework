@@ -503,6 +503,12 @@ case "$*" in
   'info --format '*) printf 'fixture-daemon|/fixture/docker-store|overlay\\n';;
   *'config --services'*) printf 'serv\\n';;
   *'image inspect --format'*) printf 'amd64\\n';;
+  'ps -q --filter label=com.docker.compose.project='*' --filter label=com.docker.compose.service=serv')
+    printf '%s' "$4" | cut -d= -f3- > /fixture/service-project
+    printf 'fixture-serv\\n';;
+  *'inspect --format'*'.Config.Labels'*) printf '%s|serv|<no value>|<no value>\\n' "$(cat /fixture/service-project)";;
+  *'inspect --format'*'State.Running'*) printf 'true\\n';;
+  *'inspect --format'*'State.Health'*) printf 'none\\n';;
 esac
 if [ "$1" = load ] && [ -f /fixture/block-load ]; then
   trap '' HUP

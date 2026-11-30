@@ -32,6 +32,7 @@
   "cli_deploy_deploying": "アプリケーションをデプロイ中...",
   "cli_deploy_failed": "デプロイに失敗しました: {message}",
   "cli_deploy_success": "デプロイが完了しました！",
+  "cli_deploy_building": "Vercel でデプロイのビルドを実行中です。進捗は Vercel ダッシュボードで確認してください。",
   "cli_deploy_url": "  URL: {url}",
   "cli_deploy_id": "  ID: {id}",
   "cli_deploy_command_failed": "デプロイコマンドに失敗しました",

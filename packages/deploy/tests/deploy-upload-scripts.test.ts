@@ -1,11 +1,16 @@
+import type { SshExecutor } from '../src/container/deploy-ssh.js'
 import { Buffer } from 'node:buffer'
-import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { core } from '@h-ai/core'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { windowsTestCommand } from '../../cli/tests/helpers/startup-windows-job.js'
+import { uploadAndApplyBundle } from '../src/container/deploy-bundle-transport.js'
+import { runCommand } from '../src/container/deploy-command.js'
 import { createUploadScripts, shellArgument } from '../src/container/deploy-scripts.js'
 import { deployM } from '../src/deploy-i18n.js'
 
@@ -98,7 +103,7 @@ public static class Capture {
       else if (args.Length > 0 && args[args.Length - 1].StartsWith("wc -c < ")) Console.Out.WriteLine("6");
     }
     Console.Error.WriteLine("native command diagnostic");
-    if (args.Length > 0 && args[args.Length - 1].Contains(".contents/apply.sh") && Environment.GetEnvironmentVariable("HAI_TEST_APPLY_EXIT") != null) return int.Parse(Environment.GetEnvironmentVariable("HAI_TEST_APPLY_EXIT"));
+    if (args.Length > 0 && args[args.Length - 1].EndsWith("'apply.sh'") && Environment.GetEnvironmentVariable("HAI_TEST_APPLY_EXIT") != null) return int.Parse(Environment.GetEnvironmentVariable("HAI_TEST_APPLY_EXIT"));
     int exitCode;
     return int.TryParse(Environment.GetEnvironmentVariable("HAI_TEST_COMMAND_EXIT"), out exitCode) ? exitCode : 0;
   }
@@ -159,7 +164,7 @@ function fixture() {
   const log = join(root, 'commands.log')
   const authLog = join(root, 'auth.log')
   for (const command of ['ssh', 'scp']) {
-    writeFileSync(join(bin, command), `#!/bin/sh\nprintf '%s\\0' '${command}' "$@" >> "$HAI_TEST_COMMANDS"\nprintf '\\n' >> "$HAI_TEST_COMMANDS"\nif [ -n "\${HAI_TEST_EXPECTED_PASSWORD+x}" ]; then\n password=$("$SSH_ASKPASS") || exit 8\n test "$password" = "$HAI_TEST_EXPECTED_PASSWORD" || exit 8\n printf '%s\\n' "$SSH_ASKPASS" >> "$HAI_TEST_AUTH"\n printf '%s' "$password"\n printf '%s' "$password" >&2\nfi\nif [ "\${HAI_TEST_SLOW_UPLOAD:-}" = 1 ]; then\n if [ '${command}' = scp ]; then sleep 3.2; else case "$*" in *'wc -c < '*) printf '6\\n';; esac; fi\nfi\nprintf 'native command diagnostic\\n' >&2\nif [ -n \"\${HAI_TEST_APPLY_EXIT:-}\" ]; then case \"$*\" in *'.contents/apply.sh'*) exit \"$HAI_TEST_APPLY_EXIT\";; esac; fi\nexit "\${HAI_TEST_COMMAND_EXIT:-0}"\n`, { mode: 0o700 })
+    writeFileSync(join(bin, command), `#!/bin/sh\nprintf '%s\\0' '${command}' "$@" >> "$HAI_TEST_COMMANDS"\nprintf '\\n' >> "$HAI_TEST_COMMANDS"\nif [ -n "\${HAI_TEST_EXPECTED_PASSWORD+x}" ]; then\n password=$("$SSH_ASKPASS") || exit 8\n test "$password" = "$HAI_TEST_EXPECTED_PASSWORD" || exit 8\n printf '%s\\n' "$SSH_ASKPASS" >> "$HAI_TEST_AUTH"\n printf '%s' "$password"\n printf '%s' "$password" >&2\nfi\nif [ "\${HAI_TEST_SLOW_UPLOAD:-}" = 1 ]; then\n if [ '${command}' = scp ]; then sleep 3.2; else case "$*" in *'wc -c < '*) printf '6\\n';; esac; fi\nfi\nprintf 'native command diagnostic\\n' >&2\nif [ -n \"\${HAI_TEST_APPLY_EXIT:-}\" ]; then case \"$*\" in *'apply.sh'*) exit \"$HAI_TEST_APPLY_EXIT\";; esac; fi\nexit "\${HAI_TEST_COMMAND_EXIT:-0}"\n`, { mode: 0o700 })
   }
   if (process.platform === 'win32' && hasPowerShell) {
     const executable = createNativeCapture()
@@ -173,7 +178,7 @@ function fixture() {
 function global:ssh {
   $line = ConvertTo-Json -InputObject (@('ssh') + @($args)) -Compress
   [System.IO.File]::AppendAllText($env:HAI_TEST_COMMANDS, $line + [Environment]::NewLine)
-  $global:LASTEXITCODE = if ($env:HAI_TEST_APPLY_EXIT -and $args[-1] -match '\.contents/apply\.sh') { [int]$env:HAI_TEST_APPLY_EXIT } elseif ($env:HAI_TEST_COMMAND_EXIT) { [int]$env:HAI_TEST_COMMAND_EXIT } else { 0 }
+  $global:LASTEXITCODE = if ($env:HAI_TEST_APPLY_EXIT -and $args[-1].EndsWith("'apply.sh'")) { [int]$env:HAI_TEST_APPLY_EXIT } elseif ($env:HAI_TEST_COMMAND_EXIT) { [int]$env:HAI_TEST_COMMAND_EXIT } else { 0 }
 }
 function global:scp {
   $line = ConvertTo-Json -InputObject (@('scp') + @($args)) -Compress
@@ -290,6 +295,78 @@ if ((Test-Path -LiteralPath Env:SystemRoot) -ne $previousSystemRootExists) { thr
 
 const hasTerminalDriver = process.platform !== 'win32' && spawnSync('script', ['--version'], { stdio: 'ignore' }).status === 0
 
+it.skipIf(process.platform !== 'linux')('拒绝解析到宿主根目录的 SSH 目标，且不会创建目录或修改权限', async () => {
+  const { directory } = fixture()
+  const tools = join(directory, 'remote-tools')
+  mkdirSync(tools)
+  const called = join(directory, 'remote-write-call')
+  for (const command of ['mkdir', 'chmod'])
+    writeFileSync(join(tools, command), `#!/bin/sh\nprintf called > ${shellArgument(called)}\nexit 81\n`, { mode: 0o700 })
+  const upload = vi.fn(async () => core.ok(undefined))
+  const ssh: SshExecutor = {
+    exec: async (command, options) => runCommand(shell, ['-c', command], {
+      ...options,
+      env: {
+        PATH: [tools, process.env.PATH].join(delimiter),
+      },
+    }),
+    upload,
+    ping: async () => core.ok(undefined),
+  }
+  const alias = join(directory, 'root-alias')
+  symlinkSync('/', alias)
+  for (const destination of ['/', '/.', alias]) {
+    const { started, result } = await uploadAndApplyBundle(ssh, join(directory, 'unused.tar'), destination, 'apply.sh', {
+      bundleSha256: '0'.repeat(64),
+    })
+    expect(started).toBe(false)
+    expect(result.success).toBe(false)
+    if (!result.success)
+      expect(result.error.message).toContain('The filesystem root cannot be used as a deployment directory')
+  }
+  expect(upload).not.toHaveBeenCalled()
+  expect(existsSync(called)).toBe(false)
+})
+
+it.skipIf(process.platform !== 'linux')('同名 SSH 包独立暂存，传输损坏停在解包之前', async () => {
+  const { directory } = fixture()
+  const destination = join(directory, 'server')
+  const items = ['first', 'second', 'corrupt'].map((marker) => {
+    const source = join(directory, marker)
+    mkdirSync(source)
+    writeFileSync(join(source, 'apply.sh'), `#!/bin/sh\nprintf '%s\\n' '${marker}' > "$1/${marker}"\n`)
+    const bundle = join(source, 'release.tar')
+    execFileSync('tar', [
+      '-cf',
+      bundle,
+      '-C',
+      source,
+      'apply.sh',
+    ])
+    return bundle
+  })
+  const upload = vi.fn(async (file: string, archive: string) => {
+    copyFileSync(file, archive)
+    if (basename(dirname(file)) === 'corrupt')
+      writeFileSync(archive, 'corrupted transfer')
+    return core.ok(undefined)
+  })
+  const ssh: SshExecutor = {
+    exec: async (command, options) => runCommand(shell, ['-c', command], options),
+    upload,
+    ping: async () => core.ok(undefined),
+  }
+  const results = await Promise.all(items.map(file => uploadAndApplyBundle(ssh, file, destination, 'apply.sh')))
+  expect(results.map(({ result }) => result.success)).toEqual([true, true, false])
+  expect(new Set(upload.mock.calls.map(([, archive]) => archive)).size).toBe(3)
+  expect(readFileSync(join(destination, 'first'), 'utf8').trim()).toBe('first')
+  expect(readFileSync(join(destination, 'second'), 'utf8').trim()).toBe('second')
+  expect(existsSync(join(destination, 'corrupt'))).toBe(false)
+  const remaining = readdirSync(join(destination, 'incoming'))
+  expect(remaining).toHaveLength(1)
+  expect(readdirSync(join(destination, 'incoming', remaining[0]!))).toEqual(['release.tar'])
+})
+
 it.skipIf(!hasTerminalDriver).each(['password', 'cancel'] as const)('缺少密码时从真实终端隐藏输入并恢复终端（%s）', async (mode) => {
   const { directory, target, commands, environment } = fixture()
   const passwordEnv = 'HAI_DEPLOY_TEST_PROMPT_PASSWORD'
@@ -373,10 +450,13 @@ describe.each<Script>(['sh', 'ps1'])('deploy.%s target configuration', (script) 
       expect(call).toContain(`UserKnownHostsFile="${target.knownHostsFile.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`)
     }
     expect(calls[0]).toContain(`${target.username}@${target.host}`)
-    expect(calls[0]!.at(-1)).toContain(`'${target.directory}/incoming'`)
+    const transfer = /\/(upload-[A-Za-z0-9]+)\//.exec(calls[1]!.at(-1) ?? '')?.[1]
+    expect(transfer).toBeDefined()
+    expect(calls[0]!.at(-1)).toContain(`'${target.directory}' '${transfer}'`)
     expect(calls[1]!.at(-2)!.replaceAll('\\', '/').split('/').at(-1)).toBe(target.bundle)
-    expect(calls[1]!.at(-1)).toBe(`${target.username}@${target.host}:${target.directory}/incoming/${target.bundle}`)
-    expect(calls[2]!.at(-1)).toContain(`'${target.bundle}.contents/apply.sh' '${target.directory}'`)
+    expect(calls[1]!.at(-1)).toBe(`${target.username}@${target.host}:${target.directory}/incoming/${transfer}/${target.bundle}`)
+    const digest = createHash('sha256').update('test archive').digest('hex')
+    expect(calls[2]!.at(-1)).toContain(`'${target.directory}' '${transfer}' '${target.bundle}' '${digest}' 'apply.sh'`)
   }, 15_000)
 
   passwordTest('大包上传完成前显示远端已接收字节和百分比', () => {

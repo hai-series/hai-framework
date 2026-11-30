@@ -115,6 +115,64 @@ describe('neon provisioner', () => {
     }
   })
 
+  it('follows Neon project pagination without creating a duplicate', async () => {
+    const neon = createNeonProvisioner()
+    mockFetch.mockResolvedValueOnce(Response.json({ projects: [] }))
+    expect((await neon.authenticate({ apiKey: 'fixture-key' })).success).toBe(true)
+    mockFetch.mockResolvedValueOnce(Response.json({
+      projects: [],
+      pagination: { cursor: 'page-2' },
+    }))
+    mockFetch.mockResolvedValueOnce(Response.json({
+      projects: [
+        { id: 'project-existing', name: 'app-db' },
+      ],
+    }))
+    mockFetch.mockResolvedValueOnce(Response.json({ uri: 'postgresql://db.example.test/neondb' }))
+    expect(await neon.provision('app')).toMatchObject({
+      success: true,
+      data: { resourceStatus: 'reused' },
+    })
+    expect(mockFetch.mock.calls[2]?.[0]).toContain('?cursor=page-2')
+    expect(mockFetch.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false)
+  })
+
+  it('reads connection details by the ID returned by Neon creation', async () => {
+    const neon = createNeonProvisioner()
+    mockFetch.mockResolvedValueOnce(Response.json({ projects: [] }))
+    expect((await neon.authenticate({ apiKey: 'fixture-key' })).success).toBe(true)
+    mockFetch.mockResolvedValueOnce(Response.json({ projects: [] }))
+    mockFetch.mockResolvedValueOnce(Response.json({
+      project: { id: 'project-created' },
+    }))
+    mockFetch.mockResolvedValueOnce(Response.json({ uri: 'postgresql://db.example.test/neondb' }))
+    expect(await neon.provision('app')).toMatchObject({
+      success: true,
+      data: { resourceInfo: 'neon-project:project-created', resourceStatus: 'created' },
+    })
+    expect(mockFetch.mock.calls[3]?.[0]).toContain('/projects/project-created/connection_uri?')
+  })
+
+  it('limits a stalled Neon API response body and disallows redirects', async () => {
+    const neon = createNeonProvisioner()
+    const timeout = AbortSignal.timeout
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(5))
+    mockFetch.mockImplementationOnce(async (_url: string, options: RequestInit) => {
+      expect(options.redirect).toBe('error')
+      const signal = options.signal
+      expect(signal).toBeDefined()
+      return {
+        ok: true,
+        json: () => new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true })),
+      }
+    })
+    expect(await neon.authenticate({ apiKey: 'fixture-key' })).toMatchObject({
+      success: false,
+      error: { code: HaiDeployError.AUTH_FAILED.code },
+    })
+    expect(AbortSignal.timeout).toHaveBeenCalledWith(30_000)
+  })
+
   it('should return AUTH_REQUIRED when not authenticated', async () => {
     const neon = createNeonProvisioner()
     const result = await neon.provision('my-app')
@@ -170,12 +228,18 @@ describe('upstash provisioner', () => {
     mockFetch.mockResolvedValueOnce(mockJsonResponse([]))
     mockFetch.mockResolvedValueOnce(mockJsonResponse({
       database_id: 'db_123',
-      endpoint: 'cache.upstash.io',
+      endpoint: 'cache',
       port: 6379,
       password: 'token_abc',
     }))
 
     const result = await up.provision('my-app')
+    expect(JSON.parse(String(mockFetch.mock.calls[2]?.[1]?.body))).toEqual({
+      database_name: 'my-app-cache',
+      platform: 'aws',
+      primary_region: 'us-east-1',
+      tls: true,
+    })
     expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data.serviceType).toBe('cache')
@@ -222,7 +286,10 @@ describe('r2 provisioner', () => {
   })
 
   it('should authenticate with account_id + api_token', async () => {
-    mockFetch.mockResolvedValueOnce(mockJsonResponse({ result: [] }))
+    mockFetch.mockResolvedValueOnce(mockJsonResponse({
+      success: true,
+      result: { buckets: [] },
+    }))
     const r2 = createR2Provisioner()
     const result = await r2.authenticate({
       account_id: 'acc_123',
@@ -237,7 +304,10 @@ describe('r2 provisioner', () => {
   })
 
   it('should authenticate with camelCase keys from config', async () => {
-    mockFetch.mockResolvedValueOnce(mockJsonResponse({ result: [] }))
+    mockFetch.mockResolvedValueOnce(mockJsonResponse({
+      success: true,
+      result: { buckets: [] },
+    }))
     const r2 = createR2Provisioner()
     const result = await r2.authenticate({
       accountId: 'acc_123',
@@ -258,7 +328,10 @@ describe('r2 provisioner', () => {
   })
 
   it('should fail provision when bucket creation fails', async () => {
-    mockFetch.mockResolvedValueOnce(mockJsonResponse({ result: [] }))
+    mockFetch.mockResolvedValueOnce(mockJsonResponse({
+      success: true,
+      result: { buckets: [] },
+    }))
     const r2 = createR2Provisioner()
     await r2.authenticate({
       accountId: 'acc_123',
@@ -274,6 +347,57 @@ describe('r2 provisioner', () => {
     if (!result.success) {
       expect(result.error.code).toBe(HaiDeployError.PROVISION_FAILED.code)
     }
+  })
+
+  it.each([true, false])('confirms an R2 conflict from the owning account before reuse (%s)', async (exists) => {
+    const r2 = createR2Provisioner()
+    mockFetch.mockResolvedValueOnce(Response.json({
+      success: true,
+      result: { buckets: [] },
+    }))
+    expect((await r2.authenticate({
+      accountId: 'account',
+      apiToken: 'fixture-api',
+      accessKeyId: 'fixture-key',
+      secretAccessKey: 'fixture-secret',
+    })).success).toBe(true)
+    mockFetch.mockResolvedValueOnce(Response.json({ success: false }, { status: 409 }))
+    mockFetch.mockResolvedValueOnce(exists
+      ? Response.json({
+          success: true,
+          result: { name: 'my-app-storage' },
+        })
+      : Response.json({ success: false }, { status: 404 }))
+    const result = await r2.provision('my-app')
+    expect(mockFetch.mock.calls[2]?.[0]).toContain('/accounts/account/r2/buckets/my-app-storage')
+    expect(result).toMatchObject(exists
+      ? {
+          success: true,
+          data: { resourceStatus: 'reused' },
+        }
+      : {
+          success: false,
+          error: { code: HaiDeployError.PROVISION_FAILED.code },
+        })
+  })
+
+  it('fails when Cloudflare returns a rejected create result with HTTP 200', async () => {
+    const r2 = createR2Provisioner()
+    mockFetch.mockResolvedValueOnce(Response.json({
+      success: true,
+      result: { buckets: [] },
+    }))
+    expect((await r2.authenticate({
+      accountId: 'account',
+      apiToken: 'fixture-api',
+      accessKeyId: 'fixture-key',
+      secretAccessKey: 'fixture-secret',
+    })).success).toBe(true)
+    mockFetch.mockResolvedValueOnce(Response.json({ success: false }))
+    expect(await r2.provision('my-app')).toMatchObject({
+      success: false,
+      error: { code: HaiDeployError.PROVISION_FAILED.code },
+    })
   })
 })
 

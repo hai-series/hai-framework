@@ -1,4 +1,3 @@
-import type { ProvisionResult } from '../src/index.js'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,7 +34,23 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
     packages: Object.fromEntries(names.map(name => [`${name}@1`, {}])),
     snapshots: Object.fromEntries(names.map(name => [`${name}@1`, {}])),
   }))
-  writeFileSync(join(root, '.env.test'), 'HAI_CORE_ENV=test\n')
+  writeFileSync(join(root, '.env.test'), [
+    'HAI_CORE_ENV=test',
+    'HAI_DB_URL=postgresql://old-mode-db/hai',
+    'HAI_CACHE_URL=redis://old-mode-cache:6379',
+    'HAI_REACH_PROVIDERS_0_HOST=old-mode-smtp',
+    'HAI_CUSTOM_DEPLOY_KEY=fixture-token',
+    'HAI_NEON_MANAGEMENT_KEY=fixture-neon',
+    'HAI_APP_SAME_VALUE=fixture-token',
+  ].join('\n'))
+  writeFileSync(join(root, 'hai.json'), JSON.stringify({
+    deploy: {
+      provider: { type: 'vercel', token: `\${HAI_CUSTOM_DEPLOY_KEY}` },
+      services: {
+        db: { provisioner: 'neon', apiKey: `\${HAI_NEON_MANAGEMENT_KEY}` },
+      },
+    },
+  }))
   writeFileSync(join(root, 'config/_db.yml'), stringify({
     type: 'postgresql',
     database: 'old',
@@ -89,9 +104,41 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
   let deployed: Record<string, string> = {}
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
     const url = String(input)
+    const create = options?.method === 'POST'
+    if (url.includes('console.neon.tech')) {
+      return Response.json(create
+        ? {
+            project: { id: 'new-neon' },
+            connection_uris: [
+              { connection_uri: 'postgresql://new-user:new-password@new-db/hai' },
+            ],
+          }
+        : { projects: [] })
+    }
+    if (url.includes('api.upstash.com')) {
+      return Response.json(create
+        ? {
+            database_id: 'new-upstash',
+            endpoint: 'new-cache.example.test',
+            port: 6379,
+            password: 'new-password',
+          }
+        : [])
+    }
+    if (url.includes('api.cloudflare.com')) {
+      return Response.json({
+        success: true,
+        result: create
+          ? { name: 'retained-test-storage' }
+          : { buckets: [] },
+      })
+    }
+    if (url.endsWith('/env'))
+      return Response.json({ envs: [] })
     if (url.includes('/env?')) {
       const entries: Array<{ key: string, value: string }> = JSON.parse(String(options?.body))
       deployed = Object.fromEntries(entries.map(entry => [entry.key, entry.value]))
+      return Response.json({ failed: [] })
     }
     if (url.includes('/v2/user')) {
       return Response.json({
@@ -106,73 +153,27 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
       return Response.json({ readyState: 'READY' })
     return Response.json({})
   }))
-  const outputs: ProvisionResult[] = ([
-    {
-      serviceType: 'db',
-      provisionerName: 'neon',
-      envVars: {
-        HAI_DB: JSON.stringify({ type: 'postgresql', url: 'postgresql://new-user:new-password@new-db/hai', database: 'hai' }),
-      },
-    },
-    {
-      serviceType: 'cache',
-      provisionerName: 'upstash',
-      envVars: {
-        HAI_CACHE: JSON.stringify({ type: 'redis', url: 'rediss://default:new-password@new-cache:6379' }),
-      },
-    },
-    {
-      serviceType: 'storage',
-      provisionerName: 'r2',
-      envVars: {
-        HAI_STORAGE: JSON.stringify({
-          type: 's3',
-          endpoint: 'https://new-r2.example.test',
-          bucket: 'new-bucket',
-          region: 'auto',
-          accessKeyId: 'new-key',
-          secretAccessKey: 'new-secret',
-        }),
-      },
-    },
-    {
-      serviceType: 'email',
-      provisionerName: 'resend',
-      envVars: {
-        HAI_REACH_PROVIDERS: JSON.stringify([
-          {
-            type: 'smtp',
-            name: 'email',
-            host: 'new-email',
-            port: 465,
-            secure: true,
-            user: 'new-user',
-            pass: 'new-password',
-            from: 'new@example.test',
-          },
-        ]),
-      },
-    },
-    {
-      serviceType: 'sms',
-      provisionerName: 'aliyun',
-      envVars: {
-        HAI_REACH_PROVIDERS: JSON.stringify([
-          {
-            type: 'aliyun-sms',
-            name: 'sms',
-            accessKeyId: 'new-key',
-            accessKeySecret: 'new-secret',
-            signName: 'new-sign',
-          },
-        ]),
-      },
-    },
-  ] satisfies Array<Omit<ProvisionResult, 'resourceStatus' | 'resourceInfo'>>).map((output): ProvisionResult => ({ ...output, resourceStatus: 'reused', resourceInfo: 'fixture' }))
-  vi.spyOn(deploy, 'provisionAll').mockResolvedValue({ success: true, data: outputs })
   expect(await deploy.init({
     environment: 'test',
     provider: { type: 'vercel', token: 'fixture-token' },
+    services: {
+      db: { provisioner: 'neon', apiKey: 'fixture-neon' },
+      cache: { provisioner: 'upstash', email: 'fixture@example.test', apiKey: 'fixture-upstash' },
+      storage: {
+        provisioner: 'cloudflare-r2',
+        accountId: 'new-r2',
+        apiToken: 'fixture-cloudflare',
+        accessKeyId: 'new-key',
+        secretAccessKey: 'new-secret',
+      },
+      email: { provisioner: 'resend', apiKey: 'fixture-resend', from: 'new@example.test' },
+      sms: {
+        provisioner: 'aliyun',
+        accessKeyId: 'new-key',
+        accessKeySecret: 'new-secret',
+        signName: 'new-sign',
+      },
+    },
   })).toMatchObject({ success: true })
   const result = await deploy.deployApp(root, {
     serviceModes: {
@@ -184,7 +185,10 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
       HAI_REACH_PROVIDERS_2: 'keep',
     },
   })
-  expect(result.success).toBe(true)
+  expect(result).toMatchObject({ success: true })
+  expect(deployed).not.toHaveProperty('HAI_CUSTOM_DEPLOY_KEY')
+  expect(deployed).not.toHaveProperty('HAI_NEON_MANAGEMENT_KEY')
+  expect(deployed).toHaveProperty('HAI_APP_SAME_VALUE', 'fixture-token')
   const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: root })
   expect(loaded.success).toBe(true)
   if (!loaded.success)
@@ -216,15 +220,15 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
       publicEndpoint: 'https://files.example.test/portal/files',
       publicUrl: 'https://cdn.example.test',
       operationLog: { read: true },
-      bucket: 'new-bucket',
-      endpoint: 'https://new-r2.example.test',
+      bucket: 'retained-test-storage',
+      endpoint: 'https://new-r2.r2.cloudflarestorage.com',
     })
     expect(resolved('reach').providers).toEqual([
       expect.objectContaining({
         name: 'alerts',
-        host: 'new-email',
+        host: 'smtp.resend.com',
         from: 'new@example.test',
-        pass: 'new-password',
+        pass: 'fixture-resend',
       }),
       expect.objectContaining({ name: 'sms', endpoint: 'custom-sms.example.test', signName: 'new-sign' }),
       expect.objectContaining({

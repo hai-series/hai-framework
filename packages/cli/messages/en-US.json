@@ -32,6 +32,7 @@
   "cli_deploy_deploying": "Deploying application...",
   "cli_deploy_failed": "Deploy failed: {message}",
   "cli_deploy_success": "Deployment successful!",
+  "cli_deploy_building": "Vercel is still building the deployment. Check its status in the Vercel dashboard.",
   "cli_deploy_url": "  URL: {url}",
   "cli_deploy_id": "  ID: {id}",
   "cli_deploy_command_failed": "Deploy command failed",

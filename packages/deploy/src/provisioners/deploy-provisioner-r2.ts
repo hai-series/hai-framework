@@ -9,6 +9,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { ServiceProvisioner } from '../deploy-internal-types.js'
 import type { ProvisionResult } from '../deploy-types.js'
 import { core } from '@h-ai/core'
+import { discardCloudBody, fetchDeployCloud, readCloudJson } from '../deploy-cloud-http.js'
 import { deployM } from '../deploy-i18n.js'
 import { HaiDeployError } from '../deploy-types.js'
 
@@ -16,6 +17,26 @@ const logger = core.logger.child({ module: 'deploy', scope: 'provisioner-r2' })
 
 /** Cloudflare API 基址 */
 const CF_API = 'https://api.cloudflare.com/client/v4'
+
+/** 检查 HTTP 与 Cloudflare 回执状态，外部正文不进入诊断。 */
+async function r2Result(response: Response): Promise<unknown> {
+  if (!response.ok) {
+    await discardCloudBody(response)
+    throw new Error(deployM('deploy_apiError', {
+      params: {
+        service: 'Cloudflare',
+        status: String(response.status),
+      },
+    }))
+  }
+  const reply = await readCloudJson<{ success?: boolean, result?: unknown }>(response, 'Cloudflare')
+  if (reply?.success !== true) {
+    throw new Error(deployM('deploy_cloudResponseInvalid', {
+      params: { service: 'Cloudflare' },
+    }))
+  }
+  return reply.result
+}
 
 /**
  * 创建 Cloudflare R2 Provisioner
@@ -60,17 +81,10 @@ export function createR2Provisioner(): ServiceProvisioner {
           }))
         }
 
-        const res = await fetch(`${CF_API}/accounts/${acctId}/r2/buckets`, {
+        const response = await fetchDeployCloud(`${CF_API}/accounts/${encodeURIComponent(acctId)}/r2/buckets`, {
           headers: { Authorization: `Bearer ${apiTok}` },
         })
-        if (!res.ok) {
-          throw new Error(deployM('deploy_apiError', {
-            params: {
-              service: 'Cloudflare',
-              status: String(res.status),
-            },
-          }))
-        }
+        await r2Result(response)
 
         accountId = acctId
         token = apiTok
@@ -107,9 +121,9 @@ export function createR2Provisioner(): ServiceProvisioner {
 
       logger.debug('Provisioning R2 bucket', { appName, bucketName })
       try {
-        // 创建桶
-        const createRes = await fetch(
-          `${CF_API}/accounts/${accountId}/r2/buckets`,
+        const bucketsUrl = `${CF_API}/accounts/${encodeURIComponent(accountId)}/r2/buckets`
+        const response = await fetchDeployCloud(
+          bucketsUrl,
           {
             method: 'POST',
             headers: {
@@ -119,14 +133,20 @@ export function createR2Provisioner(): ServiceProvisioner {
             body: JSON.stringify({ name: bucketName }),
           },
         )
-
-        // 409 表示桶已存在，可继续
-        if (!createRes.ok && createRes.status !== 409) {
-          throw new Error(deployM('deploy_apiError', {
-            params: {
-              service: 'Cloudflare',
-              status: String(createRes.status),
-            },
+        const conflict = response.status === 409
+        let bucket: unknown
+        if (conflict) {
+          await discardCloudBody(response)
+          bucket = await r2Result(await fetchDeployCloud(`${bucketsUrl}/${encodeURIComponent(bucketName)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }))
+        }
+        else {
+          bucket = await r2Result(response)
+        }
+        if (!bucket || typeof bucket !== 'object' || !('name' in bucket) || bucket.name !== bucketName) {
+          throw new Error(deployM('deploy_cloudResponseInvalid', {
+            params: { service: 'Cloudflare' },
           }))
         }
 
@@ -135,9 +155,7 @@ export function createR2Provisioner(): ServiceProvisioner {
         return core.ok({
           serviceType: 'storage',
           provisionerName: 'r2',
-          resourceStatus: createRes.status === 409
-            ? 'reused'
-            : 'created',
+          resourceStatus: conflict ? 'reused' : 'created',
           envVars: {
             HAI_STORAGE: JSON.stringify({
               type: 's3',

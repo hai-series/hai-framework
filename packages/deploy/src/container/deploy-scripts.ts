@@ -1,12 +1,13 @@
 /** 在线发布与手工交付共用的服务器执行脚本。远程依赖 Linux flock、基础工具及 Compose。 */
 import { deployM } from '../deploy-i18n.js'
 import { createBackendStateScript } from './deploy-backend-state.js'
+import { applyBundleTransferArgument, prepareBundleTransferArgument } from './deploy-bundle-transport.js'
 import { createComposeContainerLookupScript } from './deploy-compose-identity.js'
 import { createManagedSecretScript } from './deploy-managed-secrets.js'
 import { createDeploymentManifestFunctions } from './deploy-manifest.js'
 import { createRuntimeConfigurationScript } from './deploy-runtime-script.js'
 import { deploymentRuntimeFunctions } from './deploy-runtime-selection.js'
-import { shellArgument } from './deploy-shell.js'
+import { deploymentRootFunction, shellArgument } from './deploy-shell.js'
 import { windowsAskpassSource } from './deploy-ssh-askpass.js'
 import { createTargetReader } from './deploy-target.js'
 
@@ -63,6 +64,7 @@ export function createApplyScript(options: {
     PARTIAL: options.partial ? 'true' : 'false',
     SELECTED: shellArgument(options.selected.join(' ')),
     ROOT: shellArgument(options.directory),
+    ROOT_FUNCTION: deploymentRootFunction,
     PORT: String(options.hostPort),
     HEALTH: options.healthPaths.map(shellArgument).join(' '),
     PRIMARY: options.primaryService ?? 'serv',
@@ -80,11 +82,12 @@ export function createApplyScript(options: {
 # 增量要求服务器已有成功的全量基线；校验失败不会开始替换服务，失败恢复保留数据卷。
 set -eu
 umask 077
-source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+source_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)
 destination=@@ROOT@@
 if [ "$#" -gt 0 ]; then destination=$1; fi
-root=$(mkdir -p -- "$destination" && CDPATH= cd -- "$destination" && pwd)
-test "$root" != / || { printf 'The filesystem root cannot be used as a deployment directory.\n' >&2; exit 1; }
+@@ROOT_FUNCTION@@
+root=$(deployment_root "$destination")
+mkdir -p -- "$root"
 id=@@ID@@
 project=@@PROJECT@@
 export HAI_DEPLOY_ENVIRONMENT=@@ENV@@
@@ -114,6 +117,9 @@ configuration_creation_started=false
 runtime_config_changed=false
 runtime_config_existed=false
 runtime_next_owned=false
+commit_attempted=false
+current_next="$root/current.next-$id"
+current_next_owned=false
 started=$(date +%s)
 step_started=$started
 @@LOOKUP@@
@@ -204,8 +210,18 @@ start_services() {
   case " $* " in *' gateway '*) compose up -d --no-deps --no-build --pull never "$recreate_option" gateway || return 1;; esac
 }
 start_renewal() {
-  case " $* " in *' certbot '*) compose up -d --no-deps --no-build --pull never --no-recreate certbot || return 1;; esac
+  renewal_recreate=$1
+  shift
+  case " $* " in *' certbot '*) compose up -d --no-deps --no-build --pull never "$renewal_recreate" certbot || return 1;; esac
 }
+stop_previous_renewal() (
+  test -n "$previous" || return 0
+  renewal_services=$(deployment_services_file "$root/releases/$previous") || return 1
+  if grep -Fxq certbot "$renewal_services"; then
+    restore=$previous
+    compose stop certbot || return 1
+  fi
+)
 read_proxy_service() {
   proxy_directory=$1
   stored_proxy=$(deployment_json read metadata.proxy-service string "$proxy_directory/manifest.json") || return 1
@@ -261,14 +277,23 @@ verify_recovery() {
   recovery_port=$(awk -F: 'NR == 1 { print $1 }' "$(deployment_metadata_file "$recovery_release" layout)") || return 1
   recovery_paths=$(cat "$(deployment_metadata_file "$recovery_release" health-paths)") || return 1
   case "$recovery_port" in ''|*[!0-9]*) return 1;; esac
+  start_renewal "$recreate_option" $recover_selected || return 1
   wait_services $recover_selected || return 1
-  start_renewal $recover_selected || return 1
   reload_retained_proxy "$recovery_release" || return 1
   wait_http "$recovery_release" "$recovery_port" $recovery_paths
 }
 finish() {
   code=$?
   trap - EXIT HUP INT TERM
+  # current 的原子替换是提交点。信号可能在 mv 完成和 shell 继续执行之间到达。
+  committed=false
+  if [ "$commit_attempted" = true ] && [ -f "$root/current" ] && [ "$(cat -- "$root/current")" = "$id" ]; then
+    committed=true
+    code=0
+  fi
+  if [ "$current_next_owned" = true ] && ! rm -f -- "$current_next"; then
+    printf 'Deployment pointer staging cleanup failed.\n' >&2
+  fi
   configuration_cleanup_ok=true
   if ! remove_runtime_preparation; then
     configuration_cleanup_ok=false
@@ -278,7 +303,7 @@ finish() {
   fi
   if [ "$runtime_next_owned" = true ]; then rm -f -- "$root/config/.env.runtime.next-$id" || code=1; fi
   runtime_restore_ready=true
-  if [ "$code" -ne 0 ]; then
+  if [ "$code" -ne 0 ] && [ "$committed" = false ]; then
     if ! restore_application_runtime; then
       runtime_restore_ready=false
       recovery_status=failed
@@ -331,8 +356,7 @@ finish() {
   fi
   if [ "$configuration_cleanup_ok" = true ] && [ "$metadata_work_owned" = true ]; then
     if ! deployment_metadata_cleanup; then
-      printf 'Deployment metadata cleanup failed.\n' >&2
-      if [ "$code" -eq 0 ]; then code=1; fi
+      printf '[WARN] Deployment metadata cleanup failed.\n' >&2
     fi
   fi
   if [ "$locked" = true ]; then
@@ -346,8 +370,8 @@ finish() {
       mv "$root/result-$id.json.next" "$root/result-$id.json"
     fi
     # 前台命令及同步恢复已结束；后台服务可继续运行，但不能使成功终态永久占锁。
-    # 中断时仍可能有活跃子命令，必须由全部描述符持有者退出后释放。
-    if [ "$interrupted" = false ]; then
+    # 提交前中断可能有活跃子命令，由全部描述符持有者退出后释放。
+    if [ "$interrupted" = false ] || [ "$committed" = true ]; then
       flock -u 9
       exec 9>&-
     fi
@@ -385,9 +409,10 @@ deployment_metadata_init
 cd "$source_dir"
 sha256sum -c .hai/SHA256SUMS
 test "$(deployment_json read bundleFormat number manifest.json)" = 2 || { printf 'Unsupported deployment bundle format.\n' >&2; exit 1; }
-if [ -f "$root/current" ]; then
+if [ -e "$root/current" ] || [ -L "$root/current" ]; then
+  test -f "$root/current" && test ! -L "$root/current" || { printf 'Invalid deployment state\n' >&2; exit 1; }
   previous=$(cat "$root/current")
-  case "$previous" in ''|*[!a-zA-Z0-9._-]*) printf 'Invalid deployment state\n' >&2; exit 1;; esac
+  case "$previous" in ''|.|..|*[!a-zA-Z0-9._-]*) printf 'Invalid deployment state\n' >&2; exit 1;; esac
   test -f "$root/releases/$previous/.hai/compose.json"
   test "$(deployment_json read bundleFormat number "$root/releases/$previous/manifest.json")" = 2 || { printf 'Unsupported installed deployment format.\n' >&2; exit 1; }
 fi
@@ -499,7 +524,10 @@ if [ "$partial" = true ]; then
     step recover 'Starting stopped services from the installed baseline'
     restore=$previous
     resolve_backend_state "$root" "$release" "$runtime" "$previous" recover
-    start_services $(cat "$(deployment_services_file "$root/releases/$previous")")
+    recovery_services=$(deployment_services_file "$root/releases/$previous")
+    recovery_services=$(cat -- "$recovery_services")
+    start_services $recovery_services
+    start_renewal "$recreate_option" $recovery_services
     restore=''
   fi
 fi
@@ -538,6 +566,7 @@ while IFS= read -r dependency; do
 done < "$dependency_file"
 step start 'Updating selected services'
 changed=true
+if [ "$partial" = false ]; then stop_previous_renewal; fi
 remove_selected $selected
 start_services $selected
 if [ -f "$release/.hai/prepare-https.sh" ] && [ "$partial" = false ]; then
@@ -548,14 +577,20 @@ if [ -f "$release/.hai/prepare-https.sh" ] && [ "$partial" = false ]; then
   compose exec -T "$tls_proxy" nginx -t
   compose exec -T "$tls_proxy" nginx -s reload
 fi
-start_renewal $selected
+start_renewal "$recreate_option" $selected
 reload_retained_proxy "$release"
-step health 'Checking HTTP access'
+step health 'Checking services and configured HTTP access'
+# 即使应用禁用 HTTP 检查，发布也必须确认本次启动的容器仍在运行。
+case " $selected " in *' @@PRIMARY@@ '*) wait_services @@PRIMARY@@;; esac
+case " $selected " in *' certbot '*) wait_services certbot;; esac
 wait_http "$release" @@PORT@@ @@HEALTH@@
 step complete 'Deployment passed all checks'
-deployment_metadata_cleanup
-printf '%s\n' "$id" > "$root/current.next"
-mv "$root/current.next" "$root/current"
+(set -C; : > "$current_next")
+current_next_owned=true
+printf '%s\n' "$id" > "$current_next"
+commit_attempted=true
+mv -T -- "$current_next" "$root/current"
+current_next_owned=false
 case " $selected " in *' @@PRIMARY@@ '*)
   if grep -q '^HAI_ADMIN_DEFAULT_PASSWORD=' "$root/config/.env.runtime"; then
     printf '[INFO] Initial administrator password source: %s/config/.env.runtime (HAI_ADMIN_DEFAULT_PASSWORD). Existing users keep their passwords.\n' "$root"
@@ -579,6 +614,23 @@ printf '[PASS] %s\n' "$id"
  * ```
  */
 export function createUploadScripts(): { sh: string, ps1: string, reader: string } {
+  const substitutions = /@@([A-Z_]+)@@/g
+  const shellValues: Record<string, string> = {
+    PASSWORD_TRIM: '$' + '{password%.}',
+    PASSWORD_NEWLINE: '$' + '{password%?}',
+    TEMP_ROOT: '$' + '{TMPDIR:-/tmp}',
+    ASKPASS_PROMPT: '$' + '{SSH_ASKPASS_PROMPT:-}',
+    CHECKSUM_HEX: '$' + '{checksum%% *}',
+    CHECKSUM_LENGTH: '$' + '{#checksum}',
+    TRANSFER_TOKEN: '$' + '{transfer_seed##*.}',
+    REMOTE_PREPARE: shellArgument(prepareBundleTransferArgument),
+    REMOTE_APPLY: shellArgument(applyBundleTransferArgument),
+  }
+  const powershellValues: Record<string, string> = {
+    WINDOWS_ASKPASS: windowsAskpassSource,
+    REMOTE_PREPARE: prepareBundleTransferArgument.replaceAll('\'', '\'\''),
+    REMOTE_APPLY: applyBundleTransferArgument.replaceAll('\'', '\'\''),
+  }
   const sh = String.raw`#!/bin/sh
 # 操作机上传入口：整个交付目录可直接复制；tar、deploy-target.json 与本脚本须放在同一目录。
 # 先修改 deploy-target.json 的服务器、用户、密钥路径；需要 sh、awk 及 OpenSSH 的 ssh/scp。
@@ -623,7 +675,24 @@ case "$bundle" in *.tar|*.tar.gz) ;; *) invalid_target;; esac
 case "$bundle" in ''|*[!a-zA-Z0-9_.+-]*) invalid_target;; esac
 case "$strict" in true) strict=accept-new;; false) strict=no;; *) invalid_target;; esac
 test -f "./$bundle" || { printf 'Bundle missing: %s\n' "$bundle" >&2; exit 1; }
-for tool in ssh scp; do command -v "$tool" >/dev/null || { printf 'Install OpenSSH (%s).\n' "$tool" >&2; exit 1; }; done
+for tool in ssh scp mktemp; do command -v "$tool" >/dev/null || { printf 'Required command missing: %s\n' "$tool" >&2; exit 1; }; done
+if command -v sha256sum >/dev/null; then
+  checksum=$(sha256sum < "./$bundle")
+elif command -v shasum >/dev/null; then
+  checksum=$(shasum -a 256 < "./$bundle")
+else
+  printf 'Install sha256sum or shasum to check the deployment archive.\n' >&2
+  exit 1
+fi
+checksum=@@CHECKSUM_HEX@@
+case "$checksum" in ''|*[!a-f0-9]*) exit 1;; esac
+test "@@CHECKSUM_LENGTH@@" -eq 64 || exit 1
+transfer_seed=$(mktemp -d -t hai-deploy-upload.XXXXXXXX)
+transfer="upload-@@TRANSFER_TOKEN@@"
+rmdir -- "$transfer_seed"
+remote_archive="$remote/incoming/$transfer/$bundle"
+prepare_script=@@REMOTE_PREPARE@@
+apply_script=@@REMOTE_APPLY@@
 temporary=''
 temporary_root=''
 upload=''
@@ -711,13 +780,13 @@ if [ -n "$known_hosts" ]; then
   set -- "$@" -o "UserKnownHostsFile=\"$known_hosts\""
 fi
 printf '[1/3] Connecting to %s\n' "$host"
-run_native ssh "$@" -p "$port" "$user@$host" "mkdir -p '$remote/incoming' && chmod 700 '$remote' '$remote/incoming'"
+run_native ssh "$@" -p "$port" "$user@$host" "sh -c $prepare_script sh '$remote' '$transfer'"
 printf '[2/3] Uploading %s\n' "$bundle"
 scp_host=$host
 case "$host" in *:*) scp_host="[$host]";; esac
 total=$(wc -c < "./$bundle" | tr -d '[:space:]')
 printf '[UPLOAD] 0%% (0/%s bytes)\n' "$total"
-run_native scp "$@" -P "$port" "./$bundle" "$user@$scp_host:$remote/incoming/$bundle" &
+run_native scp "$@" -P "$port" "./$bundle" "$user@$scp_host:$remote_archive" &
 upload=$!
 (
   pause=''
@@ -728,7 +797,7 @@ upload=$!
     wait "$pause" || exit 1
     pause=''
     kill -0 "$upload" 2>/dev/null || break
-    received=$(run_native ssh "$@" -p "$port" "$user@$host" "wc -c < '$remote/incoming/$bundle'" 2>/dev/null) || continue
+    received=$(run_native ssh "$@" -p "$port" "$user@$host" "wc -c < '$remote_archive'" 2>/dev/null) || continue
     received=$(printf '%s' "$received" | tr -d '[:space:]')
     case "$received" in ''|*[!0-9]*) continue;; esac
     LC_ALL=C awk -v done="$received" -v total="$total" 'BEGIN {percent=total>0 ? done*100/total : 0; if(percent>99) percent=99; printf "[UPLOAD] %.0f%% (%s/%s bytes)\n",percent,done,total}'
@@ -743,7 +812,7 @@ monitor=''
 if [ "$upload_code" -ne 0 ]; then printf '[FAIL] Upload failed (exit %s). Check SSH output above.\n' "$upload_code" >&2; exit "$upload_code"; fi
 printf '[UPLOAD] 100%% (%s/%s bytes)\n' "$total" "$total"
 printf '[3/3] Applying package and checking HTTP access\n'
-if run_native ssh "$@" -p "$port" "$user@$host" "cd '$remote/incoming' && mkdir -p '$bundle.contents' && tar -xf '$bundle' -C '$bundle.contents' && sh '$bundle.contents/apply.sh' '$remote' && { rm -rf -- '$bundle.contents' && rm -f -- '$bundle' || printf '[WARN] Deployment passed; incoming archive cleanup failed\\n' >&2; }"; then
+if run_native ssh "$@" -p "$port" "$user@$host" "sh -c $apply_script sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"; then
   :
 else
   code=$?
@@ -754,7 +823,7 @@ else
   fi
   exit "$code"
 fi
-`.replace('@@PASSWORD_TRIM@@', '$' + '{password%.}').replace('@@PASSWORD_NEWLINE@@', '$' + '{password%?}').replace('@@TEMP_ROOT@@', '$' + '{TMPDIR:-/tmp}').replace('@@ASKPASS_PROMPT@@', '$' + '{SSH_ASKPASS_PROMPT:-}')
+`.replace(substitutions, (placeholder, name: string) => shellValues[name] ?? placeholder)
   const ps1 = String.raw`<#
 操作机上传入口：复制整个交付目录后，先修改同目录 deploy-target.json 的服务器、用户和密钥路径。
 需要 Windows PowerShell 5+/PowerShell 及 OpenSSH 的 ssh/scp；tar 必须与本脚本放在同一目录。
@@ -806,6 +875,11 @@ $scpDestination = if ($target.host.Contains(':')) { "$($target.username)@[$($tar
 $remote = $target.directory
 $bundle = $target.bundle
 if (-not (Test-Path -LiteralPath "./$bundle" -PathType Leaf)) { throw "Bundle missing: $bundle" }
+$checksum = (Get-FileHash -LiteralPath "./$bundle" -Algorithm SHA256).Hash.ToLowerInvariant()
+$transfer = 'upload-' + [Guid]::NewGuid().ToString('N')
+$remoteArchive = "$remote/incoming/$transfer/$bundle"
+$prepareScript = '@@REMOTE_PREPARE@@'
+$applyScript = '@@REMOTE_APPLY@@'
 function ConvertTo-NativeArgument([string]$Value) {
   if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
   $escaped = [regex]::Replace($Value, '(\\*)"', '$1$1\"')
@@ -853,7 +927,7 @@ function Invoke-Step([string]$Name, [string]$Command, [string[]]$Arguments) {
           try {
             $probe = New-Object System.Diagnostics.ProcessStartInfo
             $probe.FileName = (Get-Command ssh -ErrorAction Stop).Source
-            $probeArgs = $options + @('-p', [string]$port, $destination, "wc -c < '$remote/incoming/$bundle'")
+            $probeArgs = $options + @('-p', [string]$port, $destination, "wc -c < '$remoteArchive'")
             if ($auth -eq 'password') { $probeArgs = @('--run', $probe.FileName) + $probeArgs; $probe.FileName = $env:SSH_ASKPASS }
             $probe.UseShellExecute = $false; $probe.CreateNoWindow = $true
             $probe.RedirectStandardOutput = $true; $probe.RedirectStandardError = $true
@@ -931,13 +1005,13 @@ try {
     $env:DISPLAY = 'hai-deploy:0'
     $env:HAI_DEPLOY_ASKPASS_PASSWORD = $password
   }
-  Invoke-Step '1/3 Connect' 'ssh' ($options + @('-p', [string]$port, $destination, "mkdir -p '$remote/incoming' && chmod 700 '$remote' '$remote/incoming'"))
+  Invoke-Step '1/3 Connect' 'ssh' ($options + @('-p', [string]$port, $destination, "sh -c $prepareScript sh '$remote' '$transfer'"))
   $uploadBytes = (Get-Item -LiteralPath "./$bundle").Length
   Write-Host "[UPLOAD] 0% (0/$uploadBytes bytes)"
-  Invoke-Step '2/3 Upload' 'scp' ($options + @('-P', [string]$port, "./$bundle", "$($scpDestination):$remote/incoming/$bundle"))
+  Invoke-Step '2/3 Upload' 'scp' ($options + @('-P', [string]$port, "./$bundle", "$($scpDestination):$remoteArchive"))
   Write-Host "[UPLOAD] 100% ($uploadBytes/$uploadBytes bytes)"
   $applying = $true
-  Invoke-Step '3/3 Apply and verify HTTP' 'ssh' ($options + @('-p', [string]$port, $destination, "cd '$remote/incoming' && mkdir -p '$bundle.contents' && tar -xf '$bundle' -C '$bundle.contents' && sh '$bundle.contents/apply.sh' '$remote' && { rm -rf -- '$bundle.contents' && rm -f -- '$bundle' || printf '[WARN] Deployment passed; incoming archive cleanup failed\\n' >&2; }"))
+  Invoke-Step '3/3 Apply and verify HTTP' 'ssh' ($options + @('-p', [string]$port, $destination, "sh -c $applyScript sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"))
 } catch {
   if ($applying) {
     if ($LASTEXITCODE -gt 0 -and $LASTEXITCODE -lt 128) { [Console]::Error.WriteLine("[FAIL] Remote deployment failed (exit $LASTEXITCODE). Inspect $remote/result-<deploymentId>.json (ID in README.txt) and startup diagnostics.") }
@@ -958,7 +1032,7 @@ try {
     else { [Environment]::SetEnvironmentVariable('SystemRoot', $previousSystemRoot, 'Process') }
   }
 }
-`.replace('@@WINDOWS_ASKPASS@@', windowsAskpassSource)
+`.replace(substitutions, (placeholder, name: string) => powershellValues[name] ?? placeholder)
   // Windows PowerShell 5 将无 BOM 的 UTF-8 视为 ANSI；中文注释也可能改变脚本的实际解析结果。
   const messages: Record<string, string> = {
     PROMPT: deployM('deploy_uploadPasswordPrompt'),

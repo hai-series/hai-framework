@@ -106,6 +106,24 @@ describe('deploy singleton', () => {
       }
     })
 
+    it('重新初始化失败时保留已通过认证的配置', async () => {
+      expect(await deploy.init({
+        provider: {
+          type: 'docker-ssh',
+          expose: { hostPort: 18080 },
+        },
+      })).toMatchObject({ success: true })
+      mockFetch.mockResolvedValueOnce(mockJsonResponse({}, 401))
+      expect(await deploy.init({
+        provider: { type: 'vercel', token: 'fixture-token' },
+      })).toMatchObject({
+        success: false,
+        error: { code: HaiDeployError.AUTH_FAILED.code },
+      })
+      expect(deploy.isInitialized).toBe(true)
+      expect(deploy.config?.provider.type).toBe('docker-ssh')
+    })
+
     it('应返回 AUTH_FAILED 当已配置的 provisioner 认证失败时', async () => {
       // Vercel authenticate succeeds
       mockFetch.mockResolvedValueOnce(
@@ -147,6 +165,25 @@ describe('deploy singleton', () => {
       expect(deploy.isInitialized).toBe(true)
 
       await deploy.close()
+      expect(deploy.isInitialized).toBe(false)
+      expect(deploy.config).toBeNull()
+    })
+
+    it('关闭使认证尚未完成的初始化失效', async () => {
+      const connection = Promise.withResolvers<Response>()
+      mockFetch.mockReturnValueOnce(connection.promise)
+      const pending = deploy.init({
+        provider: { type: 'vercel', token: 'fixture-token' },
+      })
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      await deploy.close()
+      connection.resolve(mockJsonResponse({
+        user: { username: 'fixture' },
+      }))
+      expect(await pending).toMatchObject({
+        success: false,
+        error: { code: HaiDeployError.CONFIG_ERROR.code },
+      })
       expect(deploy.isInitialized).toBe(false)
       expect(deploy.config).toBeNull()
     })
@@ -212,11 +249,12 @@ describe('deploy singleton', () => {
   })
 
   describe('deployApp', () => {
-    it('平台 Provider 同样使用工程名，并去除 npm scope', async () => {
+    it('平台预检在发布前拒绝坏产物，就绪部署继续使用启动时的 Provider', async () => {
       const root = mkdtempSync(join(tmpdir(), 'hai-deploy-platform-name-'))
       try {
         const service = join(root, 'packages/orders-serv')
         mkdirSync(join(service, '.vercel/output'), { recursive: true })
+        writeFileSync(join(service, '.vercel/output/config.json'), '{"version":3}')
         writeFileSync(join(root, 'package.json'), '{"name":"@example/orders"}')
         writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: \'9.0\'\nimporters:\n  .: {}\n  packages/orders-serv: {}\n')
         mockFetch.mockResolvedValueOnce(mockJsonResponse({
@@ -225,13 +263,36 @@ describe('deploy singleton', () => {
         expect(await deploy.init({
           provider: { type: 'vercel', token: 'test-token' },
         })).toMatchObject({ success: true })
-        mockFetch.mockResolvedValueOnce(mockJsonResponse({ id: 'project-id' }))
-        mockFetch.mockResolvedValueOnce(mockJsonResponse({}))
-        // 不提供构建配置，确认解析项目后在制品校验处结束，不向平台发布。
-        const result = await deploy.deployApp(service, { skipMiddleware: true })
-        expect(result).toMatchObject({
+        writeFileSync(join(service, '.vercel/output/config.json'), '{"version":2}')
+        expect(await deploy.deployApp(service)).toMatchObject({
           success: false,
-          error: { code: HaiDeployError.UPLOAD_FAILED.code },
+          error: { code: HaiDeployError.CONFIG_ERROR.code },
+        })
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+        writeFileSync(join(service, '.vercel/output/config.json'), '{"version":3}')
+        const requested = Promise.withResolvers<void>()
+        const project = Promise.withResolvers<Response>()
+        mockFetch.mockImplementationOnce(() => {
+          requested.resolve()
+          return project.promise
+        })
+        mockFetch.mockResolvedValueOnce(mockJsonResponse({ failed: [] }))
+        mockFetch.mockResolvedValueOnce(mockJsonResponse({}))
+        mockFetch.mockResolvedValueOnce(mockJsonResponse({ id: 'deployment-id', url: 'orders.vercel.app' }))
+        mockFetch.mockResolvedValueOnce(mockJsonResponse({ readyState: 'READY' }))
+        const pending = deploy.deployApp(service, { skipMiddleware: true })
+        await requested.promise
+        expect(await deploy.init({
+          provider: {
+            type: 'docker-ssh',
+            expose: { hostPort: 18080 },
+          },
+        })).toMatchObject({ success: true })
+        project.resolve(mockJsonResponse({ id: 'project-id' }))
+        const result = await pending
+        expect(result).toMatchObject({
+          success: true,
+          data: { status: 'ready', deploymentId: 'deployment-id' },
         })
         expect(mockFetch.mock.calls.some(([url]) => String(url).endsWith('/v10/projects/orders'))).toBe(true)
       }

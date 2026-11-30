@@ -95,15 +95,41 @@ export function getDeployRecovery(error: HaiError): DeployRecoveryInfo | undefin
  * ```
  */
 export function recoveryFailure(error: HaiError, recovery: DeployRecoveryInfo): HaiResult<never> {
+  const platformId = error.ext?.vercelDeploymentId
+  const deploymentId = typeof platformId === 'string' && /^[\w-]{1,128}$/.test(platformId)
+    ? platformId
+    : undefined
+  const reportedConflicts: unknown = error.ext?.vercelConflictingEnvKeys
+  const conflicts = Array.isArray(reportedConflicts)
+    ? reportedConflicts.filter((key): key is string => typeof key === 'string' && /^HAI_[A-Z0-9_]{1,252}$/.test(key)).slice(0, 10)
+    : []
+  let message = deployM('deploy_recoveryFailure', {
+    params: { stage: recovery.stage },
+  })
+  if (conflicts.length) {
+    message = deployM('deploy_vercelEnvConflict', {
+      params: {
+        keys: conflicts.join(', '),
+      },
+    })
+  }
+
   return core.err({
     code: error.code,
+    traceId: error.traceId,
     httpStatus: error.httpStatus,
     system: error.system,
     module: error.module,
-    message: deployM('deploy_recoveryFailure', {
-      params: { stage: recovery.stage },
-    }),
+    message,
     suggestion: deployM('deploy_recoverySuggestion'),
-    ext: { recovery },
+    ext: {
+      recovery,
+      ...(deploymentId
+        ? { vercelDeploymentId: deploymentId }
+        : {}),
+      ...(conflicts.length
+        ? { vercelConflictingEnvKeys: conflicts }
+        : {}),
+    },
   })
 }

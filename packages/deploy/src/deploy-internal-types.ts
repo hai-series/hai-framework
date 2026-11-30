@@ -49,8 +49,9 @@ export interface DeployProvider {
    *
    * @param projectId - 平台项目 ID
    * @param envVars - 环境变量键值对
+   * @param replacedPrefixes - 本次生成的完整连接前缀，写入前核对平台现有同前缀变量。
    */
-  setEnvVars: (projectId: string, envVars: Record<string, string>) => Promise<HaiResult<void>>
+  setEnvVars: (projectId: string, envVars: Record<string, string>, replacedPrefixes?: readonly string[]) => Promise<HaiResult<void>>
 
   /**
    * 上传构建产物并触发部署。

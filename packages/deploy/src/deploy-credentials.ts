@@ -8,19 +8,38 @@
  */
 
 import type { HaiResult } from '@h-ai/core'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { core } from '@h-ai/core'
-import { parse, stringify } from 'yaml'
+import { LineCounter, parseDocument, stringify } from 'yaml'
 import { deployM } from './deploy-i18n.js'
+import { readLocalFile, writeLocalFile } from './deploy-local-file.js'
 import { HaiDeployError } from './deploy-types.js'
 
 const logger = core.logger.child({ module: 'deploy', scope: 'credentials' })
 
 /** 仅允许写入 deploy 模块自有的环境变量前缀，避免把任意 YAML key 注入 process.env。 */
 const DEPLOY_CREDENTIAL_KEY_PATTERN = /^HAI_DEPLOY_[A-Z0-9_]+$/
+
+class CredentialDiagnostic extends Error {}
+
+function credentialFailure(operation: string, cause: unknown): HaiResult<never> {
+  const reason = cause && typeof cause === 'object' && 'code' in cause && typeof cause.code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(cause.code)
+    ? cause.code
+    : undefined
+  logger.error(operation, { errorCode: HaiDeployError.CREDENTIAL_ERROR.code, reason })
+  return core.err(HaiDeployError.CREDENTIAL_ERROR, deployM('deploy_credentialError', {
+    params: {
+      error: cause instanceof CredentialDiagnostic
+        ? cause.message
+        : reason ?? getCredentialsPath(),
+    },
+  }), cause instanceof CredentialDiagnostic
+    ? cause.cause ?? cause
+    : cause)
+}
 
 // ─── 内部工具 ───
 
@@ -39,7 +58,7 @@ function normalizeCredentialEntries(entries: Record<string, unknown>): Record<st
 
   for (const [key, value] of Object.entries(entries)) {
     if (!isAllowedCredentialKey(key)) {
-      logger.warn('Ignoring unsupported deploy credential key', { key })
+      logger.warn('Ignoring unsupported deploy credential key')
       continue
     }
 
@@ -57,16 +76,18 @@ function normalizeCredentialEntries(entries: Record<string, unknown>): Record<st
 /** 在写入前校验单个凭证键名。 */
 function assertAllowedCredentialKey(key: string): void {
   if (!isAllowedCredentialKey(key)) {
-    throw new Error(deployM('deploy_credentialInvalidKey', {
+    throw new CredentialDiagnostic(deployM('deploy_credentialInvalidKey', {
       params: { key },
     }))
   }
 }
 
-/** 在写入前校验批量凭证键名。 */
+/** 在写入前校验凭证键和值，确保写入的文本也可进入进程环境。 */
 function assertAllowedCredentialEntries(entries: Record<string, string>): void {
-  for (const key of Object.keys(entries)) {
+  for (const [key, value] of Object.entries(entries)) {
     assertAllowedCredentialKey(key)
+    if (typeof value !== 'string' || value.includes('\0'))
+      throw new TypeError('Invalid credential value')
   }
 }
 
@@ -82,30 +103,30 @@ export function getCredentialsPath(): string {
   return join(homedir(), '.hai', 'credentials.yml')
 }
 
-/**
- * 确保凭证目录存在
- *
- * @param filePath - 凭证文件路径
- */
-function ensureDir(filePath: string): void {
-  const dir = dirname(filePath)
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true })
-  }
-}
-
-/**
- * 读取凭证文件内容
- *
- * @returns 解析后的键值对，文件不存在时返回空对象
- */
+/** 读取凭证文件；不存在时返回空集合，格式错误只报告位置。 */
 function readCredentialsFile(): Record<string, string> {
   const filePath = getCredentialsPath()
-  if (!existsSync(filePath)) {
-    return {}
+  let content: string
+  try {
+    content = readLocalFile(filePath).toString('utf8')
   }
-  const content = readFileSync(filePath, 'utf-8')
-  const parsed = parse(content)
+  catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
+      return {}
+    throw error
+  }
+  const lineCounter = new LineCounter()
+  const document = parseDocument(content, { lineCounter, prettyErrors: false })
+  const problem = document.errors[0]
+  if (problem) {
+    throw new CredentialDiagnostic(deployM('deploy_configFileInvalid', {
+      params: {
+        path: filePath,
+        line: String(lineCounter.linePos(problem.pos[0]).line),
+      },
+    }), { cause: problem })
+  }
+  const parsed: unknown = document.toJS()
   if (parsed === null || parsed === undefined || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return {}
   }
@@ -119,10 +140,10 @@ function readCredentialsFile(): Record<string, string> {
  */
 function writeCredentialsFile(data: Record<string, string>): void {
   const filePath = getCredentialsPath()
-  ensureDir(filePath)
+  mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
   const header = '# Managed by hai cli - do not edit manually\n'
   const content = header + stringify(data)
-  writeFileSync(filePath, content, { encoding: 'utf-8', mode: 0o600 })
+  writeLocalFile(filePath, content, true)
 }
 
 // ─── 公共 API ───
@@ -154,18 +175,7 @@ export function loadCredentials(): HaiResult<string[]> {
     return core.ok(keys)
   }
   catch (error) {
-    logger.error('Failed to load credentials', { error })
-    return core.err(
-      HaiDeployError.CREDENTIAL_ERROR,
-      deployM('deploy_credentialError', {
-        params: {
-          error: error instanceof Error
-            ? error.message
-            : String(error),
-        },
-      }),
-      error,
-    )
+    return credentialFailure('Failed to load credentials', error)
   }
 }
 
@@ -186,29 +196,7 @@ export function loadCredentials(): HaiResult<string[]> {
  * ```
  */
 export function saveCredential(key: string, value: string): HaiResult<void> {
-  try {
-    assertAllowedCredentialKey(key)
-    const data = readCredentialsFile()
-    data[key] = value
-    writeCredentialsFile(data)
-    process.env[key] = value
-    logger.debug('Credential saved', { key })
-    return core.ok(undefined)
-  }
-  catch (error) {
-    logger.error('Failed to save credential', { key, error })
-    return core.err(
-      HaiDeployError.CREDENTIAL_ERROR,
-      deployM('deploy_credentialError', {
-        params: {
-          error: error instanceof Error
-            ? error.message
-            : String(error),
-        },
-      }),
-      error,
-    )
-  }
+  return saveCredentials({ [key]: value })
 }
 
 /**
@@ -226,27 +214,15 @@ export function saveCredential(key: string, value: string): HaiResult<void> {
 export function saveCredentials(entries: Record<string, string>): HaiResult<void> {
   try {
     assertAllowedCredentialEntries(entries)
-    const data = readCredentialsFile()
-    for (const [key, value] of Object.entries(entries)) {
-      data[key] = value
-      process.env[key] = value
-    }
-    writeCredentialsFile(data)
+    writeCredentialsFile({
+      ...readCredentialsFile(),
+      ...entries,
+    })
+    Object.assign(process.env, entries)
     logger.debug('Credentials saved', { count: Object.keys(entries).length })
     return core.ok(undefined)
   }
   catch (error) {
-    logger.error('Failed to save credentials', { error })
-    return core.err(
-      HaiDeployError.CREDENTIAL_ERROR,
-      deployM('deploy_credentialError', {
-        params: {
-          error: error instanceof Error
-            ? error.message
-            : String(error),
-        },
-      }),
-      error,
-    )
+    return credentialFailure('Failed to save credentials', error)
   }
 }

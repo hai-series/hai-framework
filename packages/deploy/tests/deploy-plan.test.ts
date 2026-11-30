@@ -28,6 +28,7 @@ it.each(['vite', 'sveltekit'])('平台浏览器计划从根 build.images 读取 
         ? {
             devDependencies: {
               '@sveltejs/kit': { version: '2' },
+              '@sveltejs/adapter-vercel': { version: '5' },
             },
           }
         : {},
@@ -35,13 +36,24 @@ it.each(['vite', 'sveltekit'])('平台浏览器计划从根 build.images 读取 
     packages: {},
     snapshots: {},
   }))
-  await writeFile(join(root, '.env.prod'), 'HAI_CORE_ENV=production\n')
-  expect(await deploy.createDeploymentPlan(root, {
-    provider: { type: 'vercel', token: 'plan-test-token' },
-  }, { environment: 'prod' })).toMatchObject({
+  const config = {
+    provider: { type: 'vercel' as const, token: 'plan-test-token' },
+  }
+  await mkdir(join(root, '.vercel/output'), { recursive: true })
+  const outputConfig = join(root, '.vercel/output/config.json')
+  await writeFile(outputConfig, '{"version":2}')
+  expect(await deploy.createDeploymentPlan(root, config)).toMatchObject({ success: false })
+  await writeFile(outputConfig, '{"version":3}')
+  await mkdir(join(root, '.hai/build/docker'), { recursive: true })
+  await writeFile(join(root, '.hai/build/docker/latest'), 'invalid OCI pointer')
+  expect(await deploy.createDeploymentPlan(root, config, { bundleOnly: true })).toMatchObject({ success: false })
+  expect(await deploy.createDeploymentPlan(root, config, {
+    selectedServices: ['web'],
+  })).toMatchObject({ success: false })
+  expect(await deploy.createDeploymentPlan(root, config)).toMatchObject({
     success: true,
     data: {
-      projectName: 'browser-prod',
+      projectName: 'browser',
       selected: ['web'],
       containers: [],
     },
@@ -49,6 +61,7 @@ it.each(['vite', 'sveltekit'])('平台浏览器计划从根 build.images 读取 
 })
 
 afterEach(async () => {
+  await deploy.close()
   vi.restoreAllMocks()
   if (root)
     await rm(root, { recursive: true, force: true })
@@ -336,6 +349,52 @@ it('云开通配置不伪报本地数据库容器，也不发网络请求', asyn
   })
   expect(network).not.toHaveBeenCalled()
   expect(JSON.stringify(result)).not.toContain('PLAN_CLOUD_SECRET')
+})
+
+it.each([false, true])('应用增量禁止云开通覆盖未选中间件，部分制品=%s', async (partial) => {
+  const directory = await middlewareFixture({
+    db: { type: 'postgresql', url: 'postgresql://operator@existing.example.test:5432/shop' },
+  }, partial)
+  const network = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ projects: [] }))
+  const config = {
+    provider: {
+      type: 'docker-ssh' as const,
+      expose: { hostPort: 8080 },
+    },
+    services: {
+      db: { provisioner: 'neon' as const, apiKey: 'plan-test-token' },
+    },
+  }
+  const options: DeployAppOptions = {
+    environment: 'prod',
+    bundleOnly: true,
+    serviceModes: { HAI_DB: 'default' },
+    ...(partial
+      ? {}
+      : {
+          selectedServices: ['serv'],
+        }),
+  }
+  const plan = await deploy.createDeploymentPlan(directory, config, options)
+  expect(plan).toMatchObject({
+    success: true,
+    data: {
+      selected: ['serv'],
+      retained: ['db'],
+      middleware: [
+        { service: 'db', action: 'keep' },
+      ],
+    },
+  })
+  expect(network).not.toHaveBeenCalled()
+  expect(await deploy.init(config)).toMatchObject({ success: true })
+  expect(network).toHaveBeenCalledTimes(1)
+  const deployed = await deploy.deployApp(directory, options)
+  expect(deployed).toMatchObject({
+    success: true,
+    data: { status: 'packaged' },
+  })
+  expect(network).toHaveBeenCalledTimes(1)
 })
 
 it('文件后端共享实际 app 数据卷，应用增量仍挂载同一数据卷并保留未选服务', async () => {

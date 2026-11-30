@@ -5,15 +5,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
-import { planSidecars, resolveSidecarOptions } from './container/deploy-container-compose.js'
 import { shellArgument } from './container/deploy-scripts.js'
 import { createSshExecutor } from './container/deploy-ssh.js'
-import { DeploymentArtifactSchema, readDeploymentArtifact } from './deploy-artifact.js'
-import { DeployConfigSchema, deploymentOrigin, validateComposeServices } from './deploy-config.js'
-import { loadDeploymentEnvironment } from './deploy-environment.js'
-import { normalizeProjectName, resolveArtifactDirectory, resolveProjectDirectory, usesDefaultMiddleware } from './deploy-functions.js'
+import { DeploymentArtifactSchema } from './deploy-artifact.js'
+import { DeployConfigSchema, deploymentOrigin } from './deploy-config.js'
 import { deployM } from './deploy-i18n.js'
-import { scanApp } from './deploy-scanner.js'
+import { prepareDeployment } from './deploy-preflight.js'
 import { HaiDeployError } from './deploy-types.js'
 
 /**
@@ -28,44 +25,30 @@ import { HaiDeployError } from './deploy-types.js'
 export async function createDeploymentPlan(appDir: string, input: DeployConfigInput, options: DeployAppOptions & { inspectRemote?: boolean } = {}) {
   const parsed = DeployConfigSchema.safeParse(input)
   if (!parsed.success) {
+    const fields = parsed.error.issues.map(issue => issue.path.join('.')).filter(Boolean)
     return core.err({
       ...HaiDeployError.CONFIG_ERROR,
-      message: deployM('deploy_artifactInvalid'),
-      ext: {
-        fields: parsed.error.issues.map(issue => issue.path.join('.')),
-      },
+      message: deployM('deploy_configError', {
+        params: {
+          error: fields.join(', '),
+        },
+      }),
+      ext: { fields },
     })
   }
   const config = parsed.data
-  const scan = await scanApp(appDir, { environment: options.environment ?? config.environment, envDir: options.envDir })
-  if (!scan.success)
-    return scan
-  const app = scan.data
-  const directory = app.appDir ?? appDir
-  const environment = await loadDeploymentEnvironment({ environment: options.environment ?? config.environment ?? 'prod', envDir: app.envDir ?? directory, requireFile: true })
-  if (!environment.success)
-    return environment
-  const root = resolveProjectDirectory(directory)
-  const projectName = normalizeProjectName(`${normalizeProjectName(app.appName)}${options.environment ?? config.environment
-    ? `-${environment.data.environment}`
-    : ''}`)
+  const preparation = await prepareDeployment(appDir, config, options, 'plan')
+  if (!preparation.success)
+    return preparation
+  const prepared = preparation.data
+  const { scan: app, directory, environment, root, projectName } = prepared
   const provider = config.provider
+  const artifact = prepared.type === 'docker-ssh'
+    ? prepared.artifact
+    : undefined
   try {
-    let artifactDir = options.artifactDir ?? resolveArtifactDirectory(directory)
-    if (existsSync(join(artifactDir, 'latest'))) {
-      const latest = readFileSync(join(artifactDir, 'latest'), 'utf8').trim()
-      if (!/^[a-z0-9][\w.+-]*$/i.test(latest))
-        throw new Error('Invalid pointer')
-      artifactDir = join(artifactDir, latest)
-    }
-    const artifact = provider.type === 'docker-ssh'
-      ? await readDeploymentArtifact(artifactDir)
-      : undefined
     let images: string[]
     if (artifact) {
-      const compose = validateComposeServices(config.container, artifact)
-      if (!compose.success)
-        return compose
       images = [
         ...new Set([
           artifact.primaryService,
@@ -103,20 +86,12 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
         ...app.requiredServices,
       ]),
     ]
-    const selected = [
-      ...(options.selectedServices ?? (artifact?.partial
-        ? artifact.images.map(image => image.name)
-        : available)),
-    ]
-    if (!selected.length || new Set(selected).size !== selected.length || selected.some(name => !available.includes(name)))
-      return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_artifactInvalid'))
-    if (artifact && selected.some(name => images.includes(name) && !artifact.images.some(image => image.name === name)))
-      return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_artifactInvalid'))
+    const requested = prepared.options.selectedServices ?? available
     const remoteDirectory = provider.type === 'docker-ssh'
       ? `${provider.remote.baseDir}/${projectName}`
       : undefined
     const baseline = {
-      required: Boolean(artifact?.partial || options.selectedServices),
+      required: prepared.options.selectedServices !== undefined,
       state: 'not-inspected',
       current: remoteDirectory
         ? `${remoteDirectory}/current`
@@ -127,15 +102,28 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
       if (provider.type !== 'docker-ssh' || !provider.ssh || !remoteDirectory)
         return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_sshRequired'))
       // 仅读取 current 和成功发布目录；不能创建目录、锁、凭据或触发恢复。
-      const command = `root=${shellArgument(remoteDirectory)}; if [ -f "$root/current" ]; then id=$(head -c 129 "$root/current"); case "$id" in ''|*[!a-zA-Z0-9._-]*) exit 2;; esac; test -f "$root/releases/$id/.hai/compose.json" || exit 3; printf '%s' "$id"; fi`
+      const command = [
+        'set -eu',
+        `root=${shellArgument(remoteDirectory)}`,
+        'if [ -e "$root/current" ] || [ -L "$root/current" ]; then',
+        '  test -f "$root/current" || exit 2',
+        '  test ! -L "$root/current"',
+        '  id=$(head -c 129 "$root/current")',
+        '  case "$id" in \'\'|.|..|*[!a-zA-Z0-9._-]*) exit 2;; esac',
+        `  test "\${#id}" -le 128`,
+        '  test -f "$root/releases/$id/.hai/compose.json" || exit 3',
+        '  test ! -L "$root/releases/$id/.hai/compose.json"',
+        '  printf "%s" "$id"',
+        'fi',
+      ].join('\n')
       const result = await createSshExecutor(provider.ssh).exec(command, { timeoutMs: 15000, maxCaptureChars: 1024 })
-      if (!result.success) {
+      const release = result.success
+        ? result.data.stdout.trim()
+        : ''
+      if (!result.success || result.data.stdoutTruncated || (release && (!/^[\w.-]{1,128}$/.test(release) || release === '.' || release === '..'))) {
         baseline.state = 'unavailable'
       }
       else {
-        const release = result.data.stdout.trim()
-        if (release && !/^[\w.-]{1,128}$/.test(release))
-          return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_artifactInvalid'))
         baseline.state = release ? 'verified' : 'missing'
         baseline.release = release || undefined
       }
@@ -143,39 +131,19 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
     const configFiles = [
       '.env',
       '.env.local',
-      `.env.${environment.data.environment}`,
-      `.env.${environment.data.environment}.local`,
-    ].map(name => join(environment.data.envDir, name)).filter(existsSync)
+      `.env.${environment.environment}`,
+      `.env.${environment.environment}.local`,
+    ].map(name => join(environment.envDir, name)).filter(existsSync)
     const configDirectory = join(directory, 'config')
     if (existsSync(configDirectory))
       configFiles.push(...readdirSync(configDirectory, { withFileTypes: true }).filter(entry => entry.isFile() && /\.ya?ml$/i.test(entry.name)).map(entry => join(configDirectory, entry.name)).sort())
-    const serviceModes = {
-      ...(options.skipMiddleware
-        ? {}
-        : options.serviceModes),
-      ...Object.fromEntries(app.requiredServices.filter(service => options.skipMiddleware || !selected.includes(service)).map(service => [service, 'keep' as const])),
-    }
-    const effective = resolveSidecarOptions(app, { ...options, selectedServices: selected, serviceModes })
-    // 只标记将由 Provisioner 提供的配置，不认证、不请求云资源，也不读取或创建本地凭据。
-    const provisionKeys = {
-      db: 'HAI_DB',
-      cache: 'HAI_CACHE',
-      storage: 'HAI_STORAGE',
-      email: 'HAI_REACH_PROVIDERS',
-      sms: 'HAI_REACH_PROVIDERS',
-    } as const
-    const provisionEnv: Record<string, string> = {}
-    const provisioners = new Map<string, string>()
-    for (const service of Object.keys(provisionKeys) as Array<keyof typeof provisionKeys>) {
-      const provisioner = config.services?.[service]
-      if (provisioner && !options.skipMiddleware && usesDefaultMiddleware(app, service, { ...options, serviceModes })) {
-        provisionEnv[provisionKeys[service]] = 'planned'
-        provisioners.set(service, provisioner.provisioner)
-      }
-    }
-    const sidecar = provider.type === 'docker-ssh'
-      ? planSidecars(directory, projectName, app, provisionEnv, effective, config.container?.s3Engine, { dbPassword: '', storagePassword: '', ldapPassword: '' })
+    const effective = prepared.type === 'docker-ssh'
+      ? prepared.sidecarOptions
+      : prepared.options
+    const sidecar = prepared.type === 'docker-ssh'
+      ? prepared.sidecar
       : undefined
+    const provisioners = prepared.provisioners
     const https = provider.type === 'docker-ssh'
       ? provider.expose.https
       : undefined
@@ -186,6 +154,12 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
       && (app.isSvelteKit || sidecar?.services.includes('storage') || (artifact.primaryService === 'serv' && Boolean(https || publicUrl)))
     if (gateway && artifact.primaryService === 'web' && !app.isSvelteKit)
       return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_storageBackendRequired'))
+    const selected = artifact && !baseline.required
+      ? [
+          ...images,
+          ...Object.keys(sidecar?.composeServices ?? {}),
+        ]
+      : [...requested]
     if (gateway) {
       available.push('gateway')
       if (!baseline.required)
@@ -201,7 +175,7 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
       projectName,
       root,
       serviceDir: directory,
-      environment: environment.data.environment,
+      environment: environment.environment,
       target: provider.type === 'docker-ssh'
         ? {
             provider: provider.type,
@@ -220,13 +194,13 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
               : undefined,
           }
         : { provider: provider.type },
-      artifact: artifact
+      artifact: prepared.type === 'docker-ssh'
         ? {
-            directory: artifactDir,
-            version: artifact.appVersion,
-            buildId: artifact.buildId,
+            directory: prepared.artifactDir,
+            version: prepared.artifact.appVersion,
+            buildId: prepared.artifact.buildId,
             verified: true,
-            images: artifact.images.map(image => ({ name: image.name, reference: image.imageRef, sha256: image.sha256 })),
+            images: prepared.artifact.images.map(image => ({ name: image.name, reference: image.imageRef, sha256: image.sha256 })),
           }
         : undefined,
       selected,
@@ -250,7 +224,7 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
         service: item.service,
         backend: item.backend,
         configuration: item.envPrefix,
-        action: selected.includes(item.service)
+        action: requested.includes(item.service)
           ? effective.serviceModes?.[item.envPrefix] ?? effective.serviceModes?.[item.service] ?? 'default'
           : 'keep',
         provisioner: provisioners.get(item.service),
@@ -260,7 +234,7 @@ export async function createDeploymentPlan(appDir: string, input: DeployConfigIn
           join(root, 'hai.json'),
           ...configFiles,
         ].filter(existsSync),
-        environmentKeys: Object.keys(environment.data.values).sort(),
+        environmentKeys: Object.keys(environment.values).sort(),
       },
       baseline,
       recovery: {

@@ -709,7 +709,10 @@ it.each([
   const target = JSON.parse(readFileSync(join(directory, 'deploy-target.json'), 'utf8'))
   expect(target.directory).toBe(`/opt/hai/apps/${expected}-test`)
   if (online) {
-    expect(ssh.upload).toHaveBeenCalledWith(join(directory, target.bundle), `${target.directory}/incoming/${target.bundle}`, { signal: undefined })
+    expect(ssh.upload).toHaveBeenCalledWith(join(directory, target.bundle), expect.stringMatching(/\/incoming\/upload-[a-f0-9]{24}\//), { signal: undefined })
+    const uploaded = String(ssh.upload.mock.calls[0]?.[1])
+    expect(uploaded.startsWith(`${target.directory}/incoming/`)).toBe(true)
+    expect(uploaded.endsWith(`/${target.bundle}`)).toBe(true)
     expect(ssh.exec.mock.calls.some(([command]) => String(command).includes(`'${target.directory}'`))).toBe(true)
   }
   expect(target.bundle).toMatch(new RegExp(`^bundle-${expected}-test-.*-1\\.2\\.3\\.tar\\.gz$`))
@@ -1135,6 +1138,18 @@ it('部署只上传一个完整 tar，API/Web 使用已有构建且私有配置�
   expect(parseEnv(readBundleFile(deliveryDirectory(updated), 'config/.env.runtime')).HAI_SERV_CORS_ORIGIN).toBe('https://app.example.test')
 })
 
+it('禁用 HTTP 检查时报告容器检查结果，操作机不发起 HTTP 请求', async () => {
+  writeArtifact(false)
+  writeFileSync(join(root, 'config/_serv.yml'), 'http:\n  health: false\n')
+  await initialize()
+  const result = await deploy.deployApp(root, { environment: 'test', skipMiddleware: true })
+  expect(result).toMatchObject({
+    success: true,
+    data: { healthCheck: 'container-only' },
+  })
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('仅打包不需要 SSH 或本地容器引擎，tar 可搬运且暂存目录自动清理', async () => {
   await initialize(false)
   const result = await deploy.deployApp(root, {
@@ -1390,6 +1405,7 @@ case "$*" in
   *'image inspect --format'*) printf 'amd64\\n';;
   *'inspect --format'*'.Config.Labels'*) printf '%s|%s|%s|%s\\n' "$(cat "$HAI_TEST_COMMANDS.project")" "$(cat "$HAI_TEST_COMMANDS.service")" "$(cat "$HAI_TEST_COMMANDS.project")" "$(cat "$HAI_TEST_COMMANDS.service")";;
   *'{{.Image}} {{.Config.Image}}'*) printf 'previous-image localhost/example-serv:release-1\\n';;
+  *'inspect --format'*'State.Health'*) printf 'none\\n';;
   *'inspect --format'*) printf 'true\\n';;
   *'ps -aq'*) printf 'previous-container\\n';;
   *'ps -q'*) printf 'running-container\\n';;

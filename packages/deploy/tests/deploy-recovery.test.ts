@@ -92,15 +92,34 @@ describe('deployment recovery', () => {
     }
   })
 
-  it('returns resource and platform project information after uploading prebuilt output fails', async () => {
+  it.each(['upload', 'poll'])('preserves resource and platform identifiers after a prebuilt deployment failure: %s', async (failure) => {
     await initialize()
     mkdirSync(join(directory, '.vercel/output'), { recursive: true })
+    writeFileSync(join(directory, 'pnpm-lock.yaml'), JSON.stringify({
+      lockfileVersion: '9.0',
+      importers: {
+        '.': {
+          dependencies: {
+            '@h-ai/reldb': { version: '1' },
+          },
+        },
+      },
+      packages: { '@h-ai/reldb@1': {} },
+    }))
+    mkdirSync(join(directory, 'config'))
+    writeFileSync(join(directory, 'config/_db.yml'), 'type: postgresql\n')
     writeFileSync(join(directory, '.vercel/output/config.json'), '{"version":3}')
     writeFileSync(join(directory, '.vercel/output/index.html'), 'prebuilt')
     newDatabase()
     fetchMock.mockResolvedValueOnce(Response.json({ id: 'platform-existing' }))
-    fetchMock.mockResolvedValueOnce(Response.json({}))
-    fetchMock.mockRejectedValueOnce(new Error('upload failure'))
+    fetchMock.mockResolvedValueOnce(Response.json({ envs: [] }))
+    fetchMock.mockResolvedValueOnce(Response.json({ failed: [] }))
+    if (failure === 'poll') {
+      fetchMock.mockResolvedValueOnce(new Response(null))
+      fetchMock.mockResolvedValueOnce(new Response(null))
+      fetchMock.mockResolvedValueOnce(Response.json({ id: 'deployment-known', url: 'shop.example.test' }))
+    }
+    fetchMock.mockRejectedValueOnce(new Error('platform failure'))
     const result = await deploy.deployApp(directory)
     expect(result.success).toBe(false)
     if (result.success)
@@ -112,6 +131,9 @@ describe('deployment recovery', () => {
         { resourceStatus: 'created', resourceInfo: 'neon-project:database-created' },
       ],
     })
+    expect(result.error.ext?.vercelDeploymentId).toBe(failure === 'poll'
+      ? 'deployment-known'
+      : undefined)
     expect(JSON.stringify(result)).not.toContain('private-')
   })
 

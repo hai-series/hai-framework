@@ -133,7 +133,7 @@ export interface SshAskpass {
 }
 
 /** 不传播可能包含输入的异常；本地准备失败尚未开始 SSH 远端操作。 */
-function helperFailure(key: 'deploy_sshAskpassFailed' | 'deploy_sshAskpassCleanupFailed', reason: 'configuration' | 'timeout' = 'configuration'): HaiResult<never> {
+function helperFailure(key: 'deploy_sshAskpassFailed' | 'deploy_sshAskpassCleanupFailed' | 'deploy_commandCancelled', reason: 'configuration' | 'timeout' | 'aborted' = 'configuration'): HaiResult<never> {
   return core.err({
     ...HaiDeployError.REMOTE_COMMAND_FAILED,
     message: deployM(key),
@@ -148,6 +148,7 @@ function helperFailure(key: 'deploy_sshAskpassFailed' | 'deploy_sshAskpassCleanu
  * @param password - 已校验、保持空格和 Unicode 的密码原值。
  * @param deadline - performance.now() 的绝对毫秒期限；Infinity 表示命令没有整体期限。
  * @param terminationTimeoutMs - 原受管理进程树终止核验预算。
+ * @param signal - 调用方取消信号，同时用于 Windows 辅助程序编译。
  * @returns 固定 helper 环境及清理函数；失败不暴露原异常或降级交互输入。
  * @example 模块内部上下文
  * ```ts
@@ -161,7 +162,7 @@ function helperFailure(key: 'deploy_sshAskpassFailed' | 'deploy_sshAskpassCleanu
  * }
  * ```
  */
-export async function prepareSshAskpass(password: string, deadline: number, terminationTimeoutMs?: number): Promise<HaiResult<SshAskpass>> {
+export async function prepareSshAskpass(password: string, deadline: number, terminationTimeoutMs?: number, signal?: AbortSignal): Promise<HaiResult<SshAskpass>> {
   let directory: string | undefined
   let temporaryRoot: string | undefined
   const cleanup = (): HaiResult<void> => {
@@ -176,6 +177,8 @@ export async function prepareSshAskpass(password: string, deadline: number, term
     catch { return helperFailure('deploy_sshAskpassCleanupFailed') }
   }
   try {
+    if (signal?.aborted)
+      return helperFailure('deploy_commandCancelled', 'aborted')
     temporaryRoot = realpathSync(tmpdir())
     if (deadline <= performance.now())
       return helperFailure('deploy_sshAskpassFailed', 'timeout')
@@ -198,6 +201,7 @@ export async function prepareSshAskpass(password: string, deadline: number, term
         env: { HAI_DEPLOY_ASKPASS_SOURCE: source, HAI_DEPLOY_ASKPASS_OUTPUT: helper, HAI_DEPLOY_ASKPASS_PASSWORD: '' },
         timeoutMs: Math.max(1, Math.min(30_000, Math.ceil(deadline - performance.now()))),
         terminationTimeoutMs,
+        signal,
         secrets: [password],
       })
       if (!compiled.success) {

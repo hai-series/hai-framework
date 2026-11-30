@@ -1,7 +1,7 @@
 /**
  * @h-ai/deploy — Aliyun SMS Provisioner
  *
- * 验证阿里云 API 凭证用于短信服务。 阿里云短信资源（签名/模板）通常在控制台预配置，此 Provisioner 仅验证凭证。
+ * 准备阿里云短信运行配置。签名与模板在控制台准备，本开通器检查本地凭证字段是否齐全。
  * @module deploy-provisioner-aliyun
  */
 
@@ -44,7 +44,7 @@ export function createAliyunProvisioner(): ServiceProvisioner {
     serviceType: 'sms',
 
     async authenticate(credentials: Record<string, string>): Promise<HaiResult<string>> {
-      logger.debug('Authenticating with Aliyun')
+      logger.debug('Checking Aliyun SMS configuration')
       try {
         const akId = credentials.accessKeyId ?? credentials.access_key_id ?? credentials.access_key ?? ''
         const akSecret = credentials.accessKeySecret ?? credentials.access_key_secret ?? credentials.secret_key ?? ''
@@ -58,11 +58,11 @@ export function createAliyunProvisioner(): ServiceProvisioner {
         accessKey = akId
         secretKey = akSecret
         signName = credentials.signName
-        logger.info('Aliyun authenticated')
+        logger.info('Aliyun SMS configuration is ready')
         return core.ok(akId)
       }
       catch (error) {
-        logger.error('Aliyun authentication failed', { error })
+        logger.error('Aliyun SMS configuration is incomplete', { error })
         return core.err(
           HaiDeployError.AUTH_FAILED,
           deployM('deploy_authFailed', {
@@ -87,7 +87,7 @@ export function createAliyunProvisioner(): ServiceProvisioner {
 
       logger.debug('Provisioning Aliyun SMS service')
 
-      // 阿里云短信不支持 API 创建资源，仅返回凭证作为环境变量
+      // 沿用控制台已配置的签名和模板，仅准备运行环境变量。
       return core.ok({
         serviceType: 'sms',
         provisionerName: 'aliyun',

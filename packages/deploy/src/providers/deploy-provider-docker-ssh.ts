@@ -45,7 +45,7 @@ import { deploymentRuntimeFunctions } from '../container/deploy-runtime-selectio
 import { shellArgument } from '../container/deploy-scripts.js'
 import { createSshExecutor } from '../container/deploy-ssh.js'
 import { deploymentOrigin } from '../deploy-config.js'
-import { describeDeploymentVariableSources, loadDeploymentConfig, loadDeploymentEnvironment, mergeEnvironmentLayers, saveDeploymentEnvironment } from '../deploy-environment.js'
+import { describeDeploymentVariableSources, loadDeploymentConfig, mergeEnvironmentLayers, saveDeploymentEnvironment } from '../deploy-environment.js'
 import { resolveProjectDirectory } from '../deploy-functions.js'
 import { deployM } from '../deploy-i18n.js'
 import { getDeployCommandState } from '../deploy-recovery.js'
@@ -288,7 +288,7 @@ export function createDockerSshProvider(
   }
 
   const deploy = async (context: ContainerDeployContext): Promise<HaiResult<DeployResult>> => {
-    const { appDir, projectName, scan, provisionEnv, appEnv, options } = context
+    const { appDir, projectName, scan, environment, provisionEnv, appEnv, options } = context
     const deploymentId = makeDeploymentId()
     const { hostAddress, hostPort, https, publicUrl } = config.expose
     const httpsAssets = https
@@ -722,14 +722,21 @@ export function createDockerSshProvider(
       writeFileSync(join(artifactDir, 'request-access.yml'), requestAccessSnapshot, { mode: 0o600 })
     writeFileSync(join(artifactDir, 'middleware-runtime.env'), core.config.stringifyEnv(sidecar.containerEnv, { target: 'compose' }), { mode: 0o600 })
     if (options?.environment) {
-      const environment = loadDeploymentEnvironment({ environment: options.environment, envDir: options.envDir ?? scan.envDir ?? appDir })
-      if (!environment.success)
-        return environment
-      const saved = saveDeploymentEnvironment(environment.data, {
-        HAI_DEPLOY_ENVIRONMENT: environment.data.environment,
-        HAI_CORE_ENV: environment.data.values.HAI_CORE_ENV,
-        ...sidecar.env,
-        ...provisionEnv,
+      const selected = options.selectedServices
+      let managed = sidecar.env
+      if (selected) {
+        const keys = new Set(scan.middlewares?.filter(item => selected.includes(item.service)).map(item => item.envPrefix))
+        if (selected.includes('ldap'))
+          keys.add('HAI_IAM_LOGIN_LDAP')
+        managed = Object.fromEntries(Object.entries(managed).filter(([name]) => keys.has(name)))
+      }
+      const connections = mergeEnvironmentLayers([managed, provisionEnv])
+      const saved = saveDeploymentEnvironment(environment, {
+        HAI_DEPLOY_ENVIRONMENT: environment.environment,
+        HAI_CORE_ENV: environment.values.HAI_CORE_ENV,
+        ...connections,
+      }, {
+        replace: Object.keys(connections),
       })
       if (!saved.success)
         return saved
@@ -915,11 +922,12 @@ export function createDockerSshProvider(
     }
 
     // 在线部署完成后检查实际公开入口。
-    logger.info('Running health check', { url: applicationUrl })
     // SSR 首页可以重定向登录，公开探测用网关就绪路由，目标机仍检查 SSR 首页。
     const publicHealthPaths = publicUrl && primaryService === 'web' && scan.isSvelteKit
       ? ['/_hai/gateway-health']
       : healthPaths
+    if (publicHealthPaths.length)
+      logger.info('Running public HTTP health check', { url: applicationUrl })
     for (const healthPath of publicHealthPaths) {
       if (await healthCheck(`${url}${healthPath}`, {
         certificate: httpsAssets?.['tls/fullchain.pem'],
@@ -955,7 +963,7 @@ export function createDockerSshProvider(
       deploymentId,
       status: 'ready',
       provider: 'docker-ssh',
-      healthCheck: 'passed',
+      healthCheck: publicHealthPaths.length ? 'passed' : 'container-only',
       envVarsSet,
       bundlePath: bundle.bundlePath,
     }

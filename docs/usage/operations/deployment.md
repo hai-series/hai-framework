@@ -30,7 +30,7 @@ pnpm run deploy --env test --artifact-dir .hai/build/docker/<buildId>
 
 ## SSH 与环境配置
 
-按[SSH配置](../configuration/delivery.md#ssh端口中间件与云服务)检查身份、主机指纹、目标目录和暴露端口；私钥只存路径，密码走操作机私有环境/隐藏输入，target仅记录变量名。换操作系统后重新核对路径。
+按[SSH配置](../configuration/delivery.md#ssh端口中间件与云服务)检查身份、主机指纹、目标目录和暴露端口；私钥只存路径，密码走操作机私有环境/隐藏输入，target仅记录变量名。换操作系统后重新核对路径。SSH 上传使用独占暂存目录，归档通过 SHA-256 校验后才解包。操作机的 POSIX 脚本需要 mktemp 及 sha256sum 或 shasum，PowerShell 使用 Get-FileHash。目标 Linux 需提供 GNU realpath 和 mv。旧包继续使用打包时附带的脚本。
 
 新连接与中间件私密值放`.env`.<环境>.local或Secret Manager，公开差异放`.env`.<环境>。部署来源与普通Core不同，先看[优先级](../configuration/delivery.md#环境和秘密的来源)，不要用打印完整环境排查。
 
@@ -57,7 +57,7 @@ pnpm run deploy --env test --build --services web
 
 检查manifest.partial/`selectedServices`、版本/构建ID、校验和、端口和保留范围。首次安装或拓扑改变用全量；增量不能改任意布局。已有后端不能原地换引擎复用旧卷，要独立目标和迁移。详见[全量/增量选择](../configuration/delivery.md#全量和增量怎样选择)。
 
-成功后清理本次 incoming 归档与解包目录，release 保留恢复配置和结果，镜像由引擎保存；失败保留诊断。部署后核对`health`/ready、公开版本、登录、列表刷新和持久数据。只有服务器本地HTTP成功才推进current；操作机公开地址复核失败时，远端可能已经complete，先查防火墙/DNS/网络，不自动重发。
+成功后清理本次 incoming 归档与解包目录，release 保留恢复配置和结果，镜像由引擎保存；失败保留诊断。部署后核对`health`/ready、公开版本、登录、列表刷新和持久数据。服务器完成本地健康检查后推进 current。明确禁用 HTTP 健康端点时，仍验证应用容器在运行。操作机的公开地址复核失败时，远端可能已完成部署。先核对远端回执、防火墙、DNS 和网络。
 
 从对外入口打开应用，先确认登录页面可用，再用当前部署环境的账号检查业务操作。下面展示生成的 Fullstack 应用启动后的登录入口：
 
@@ -74,8 +74,6 @@ Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>
 ## 凭据、数据卷与未知结果
 
 将服务器 `managed-secrets.env`、`persistent-backends` 和数据卷成套备份。已有卷必须与账本记录的服务、卷名和后端家族匹配。记录缺失、身份冲突或活动卷丢失会停止部署，先恢复核验过的备份。
-
-受控导入后，未认领卷还须合法v2的准确项目/组/卷与唯一运行原容器的角色标签、挂载、镜像家族完全吻合，已知账本或运行环境冲突仍拒绝。导入不创建成功基线：无current时必须当前CLI生成新ID完整全量包首次接管，成功后再增量；不能把这一步当作数据库数据恢复。
 
 这些校验发生在 SSH 目标 Linux 服务器。生产明确选择 `remote.runtime`。启用 Rootless Docker 时再设 `remote.dockerMode: rootless`，使用部署账号自己的 Docker 用户服务。若安装新引擎使 `auto` 换到不同存储，先恢复原运行时、账号和存储再重试。更换引擎需迁移及验证数据。详见[服务器引擎身份](../configuration/delivery.md#目标服务器的引擎身份)。
 

@@ -161,7 +161,7 @@ export function createSshExecutor(config: SshConfig, isolated = false): SshExecu
     const deadline = options.timeoutMs === undefined
       ? Number.POSITIVE_INFINITY
       : performance.now() + options.timeoutMs
-    const prepared = await prepareSshAskpass(config.password, deadline, options.terminationTimeoutMs)
+    const prepared = await prepareSshAskpass(config.password, deadline, options.terminationTimeoutMs, options.signal)
     if (!prepared.success)
       return prepared
     let result: HaiResult<CommandResult>

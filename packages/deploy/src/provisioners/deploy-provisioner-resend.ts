@@ -10,6 +10,7 @@ import type { ServiceProvisioner } from '../deploy-internal-types.js'
 import type { ProvisionResult } from '../deploy-types.js'
 import { core } from '@h-ai/core'
 
+import { discardCloudBody, fetchDeployCloud } from '../deploy-cloud-http.js'
 import { deployM } from '../deploy-i18n.js'
 import { HaiDeployError } from '../deploy-types.js'
 
@@ -54,9 +55,10 @@ export function createResendProvisioner(): ServiceProvisioner {
           }))
         }
 
-        const res = await fetch(`${RESEND_API}/domains`, {
+        const res = await fetchDeployCloud(`${RESEND_API}/domains`, {
           headers: { Authorization: `Bearer ${apiToken}` },
         })
+        await discardCloudBody(res)
         if (!res.ok) {
           throw new Error(deployM('deploy_apiError', {
             params: {

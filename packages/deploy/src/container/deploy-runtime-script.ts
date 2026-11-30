@@ -136,9 +136,10 @@ prepare_application_runtime() {
   runtime_next_owned=true
   cat "$configuration_snapshot" > "$root/config/.env.runtime.next-$id"
   chmod 644 "$root/config/.env.runtime.next-$id"
+  # 信号可在 mv 完成后立即进入收尾，替换前已有完整回退快照。
+  runtime_config_changed=true
   mv "$root/config/.env.runtime.next-$id" "$configuration_current"
   runtime_next_owned=false
-  runtime_config_changed=true
 }
 `.replaceAll('@@PRIMARY@@', () => primaryService)
 }

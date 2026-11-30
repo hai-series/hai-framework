@@ -881,14 +881,33 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
       if (deployResult.error.ext?.recovery) {
         writeCliMessage(deployResult.error.suggestion ?? cliM('cli_deploy_command_failed'))
       }
+      const vercelDeploymentId = deployResult.error.ext?.vercelDeploymentId
+      if (typeof vercelDeploymentId === 'string' && /^[\w-]{1,128}$/.test(vercelDeploymentId)) {
+        writeCliMessage(cliM('cli_deploy_id', {
+          params: { id: vercelDeploymentId },
+        }))
+      }
       throw new Error(cliM('cli_deploy_failed', {
         params: { message: deployResult.error.message },
       }))
     }
 
-    spinner.succeed(chalk.green(cliM(deployResult.data.status === 'packaged'
-      ? 'cli_deploy_bundle_ready'
-      : 'cli_deploy_success')))
+    const status = deployResult.data.status
+    if (status === 'error') {
+      writeCliMessage(cliM('cli_deploy_id', {
+        params: { id: deployResult.data.deploymentId },
+      }))
+      throw new Error(cliM('cli_deploy_command_failed'))
+    }
+    if (status === 'building') {
+      spinner.stop()
+      writeCliMessage(chalk.yellow(cliM('cli_deploy_building')))
+    }
+    else {
+      spinner.succeed(chalk.green(cliM(status === 'packaged'
+        ? 'cli_deploy_bundle_ready'
+        : 'cli_deploy_success')))
+    }
     writeCliMessage('')
     if (deployResult.data.bundlePath && (deployResult.data.status !== 'packaged' || !deployResult.data.instructions)) {
       writeCliMessage(cliM('cli_deploy_bundle_path', {
@@ -906,7 +925,7 @@ export async function deployCommand(options: DeployCommandOptions): Promise<void
     writeCliMessage(chalk.gray(cliM('cli_deploy_id', {
       params: { id: deployResult.data.deploymentId },
     })))
-    if (refreshed.data.values.HAI_ADMIN_DEFAULT_PASSWORD && (!selectedServices || selectedServices.includes(imageNames.includes('serv')
+    if (status !== 'building' && refreshed.data.values.HAI_ADMIN_DEFAULT_PASSWORD && (!selectedServices || selectedServices.includes(imageNames.includes('serv')
       ? 'serv'
       : 'web'))) {
       const passwordKey = 'HAI_ADMIN_DEFAULT_PASSWORD'

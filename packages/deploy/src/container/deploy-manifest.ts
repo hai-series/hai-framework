@@ -27,7 +27,7 @@ deployment_metadata_cleanup() {
   test "$(dirname -- "$metadata_work")" = "$root" || return 1
   case "$(basename -- "$metadata_work")" in .deployment-metadata.*) ;; *) printf 'Unexpected deployment metadata cleanup path.\n' >&2; return 1;; esac
   test -d "$metadata_work" && test ! -L "$metadata_work" || return 1
-  rm -rf -- "$metadata_work"
+  rm -rf -- "$metadata_work" || return 1
   metadata_work_owned=false
 }
 deployment_metadata_init() {

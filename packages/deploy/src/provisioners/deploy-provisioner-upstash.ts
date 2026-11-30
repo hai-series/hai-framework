@@ -11,6 +11,7 @@ import type { ProvisionResult } from '../deploy-types.js'
 import { Buffer } from 'node:buffer'
 import { core } from '@h-ai/core'
 
+import { discardCloudBody, fetchDeployCloud, readCloudJson } from '../deploy-cloud-http.js'
 import { deployM } from '../deploy-i18n.js'
 import { recoveryFailure } from '../deploy-recovery.js'
 import { HaiDeployError } from '../deploy-types.js'
@@ -34,6 +35,7 @@ interface UpstashDatabase {
   endpoint?: string
   port?: number
   password?: string
+  tls?: boolean
 }
 
 /** 构建 Upstash Developer API 的 Basic Auth 请求头。 */
@@ -48,7 +50,7 @@ async function upstashFetch<T>(
   path: string,
   options?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${UPSTASH_API}${path}`, {
+  const response = await fetchDeployCloud(`${UPSTASH_API}${path}`, {
     ...options,
     headers: {
       'Authorization': createUpstashAuthHeader(email, apiKey),
@@ -58,6 +60,7 @@ async function upstashFetch<T>(
   })
 
   if (!response.ok) {
+    await discardCloudBody(response)
     throw new Error(deployM('deploy_apiError', {
       params: {
         service: 'Upstash',
@@ -66,7 +69,7 @@ async function upstashFetch<T>(
     }))
   }
 
-  return response.json() as Promise<T>
+  return readCloudJson<T>(response, 'Upstash')
 }
 
 /** 列出当前账号下的所有 Upstash 数据库。 */
@@ -86,25 +89,31 @@ async function findExistingUpstashDatabase(
 
 /** 获取单个数据库详情。 */
 async function getUpstashDatabase(email: string, apiKey: string, databaseId: string): Promise<UpstashDatabase> {
-  return upstashFetch<UpstashDatabase>(email, apiKey, `/v2/redis/database/${databaseId}`)
+  return upstashFetch<UpstashDatabase>(email, apiKey, `/v2/redis/database/${encodeURIComponent(databaseId)}`)
 }
 
 /** 将 Upstash 响应转换为 deploy 统一结果。 */
 function buildUpstashProvisionResult(database: UpstashDatabase, resourceStatus: 'created' | 'reused'): ProvisionResult {
   const databaseId = database.database_id ?? ''
 
-  if (!databaseId || !database.endpoint || !database.password || !database.port) {
+  const endpoint = database.endpoint
+  if (!databaseId || !endpoint || !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i.test(endpoint)
+    || !database.password || !database.port || !Number.isInteger(database.port)
+    || database.port < 1 || database.port > 65535 || database.tls === false) {
     throw new Error(deployM('deploy_provisionNoResult', {
       params: { service: 'Upstash' },
     }))
   }
+  const hostname = endpoint.includes('.')
+    ? endpoint
+    : `${endpoint}.upstash.io`
 
   return {
     serviceType: 'cache',
     provisionerName: 'upstash',
     resourceStatus,
     envVars: {
-      HAI_CACHE: JSON.stringify({ type: 'redis', url: `rediss://default:${encodeURIComponent(database.password)}@${database.endpoint}:${database.port}` }),
+      HAI_CACHE: JSON.stringify({ type: 'redis', url: `rediss://default:${encodeURIComponent(database.password)}@${hostname}:${database.port}` }),
     },
     resourceInfo: `upstash-db:${databaseId}`,
   }
@@ -204,8 +213,9 @@ export function createUpstashProvisioner(): ServiceProvisioner {
         const data = await upstashFetch<UpstashDatabase>(email, apiKey, '/v2/redis/database', {
           method: 'POST',
           body: JSON.stringify({
-            name: databaseName,
-            region: 'global',
+            database_name: databaseName,
+            platform: 'aws',
+            primary_region: 'us-east-1',
             tls: true,
           }),
         })

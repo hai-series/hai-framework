@@ -61,7 +61,15 @@ it('loads provisioned connections through Core in a real generated application',
           }
         : [])
     }
-    return Response.json({ result: [], data: [] })
+    if (url.hostname === 'api.cloudflare.com') {
+      return Response.json({
+        success: true,
+        result: options?.method === 'POST'
+          ? { name: 'cloud-app-storage' }
+          : { buckets: [] },
+      })
+    }
+    return Response.json({ data: [] })
   }))
   expect(await deploy.init({
     provider: { type: 'vercel', token: 'test-token' },

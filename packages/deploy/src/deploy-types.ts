@@ -518,7 +518,7 @@ export interface DeployFunctions {
    */
   verifyDeployment: (input: DeployReleaseVerification, options?: { signal?: AbortSignal }) => Promise<HaiResult<DeployReleaseVerificationResult>>
   /**
-   * 初始化模块（加载配置、创建 Provider 和 Provisioner 实例）
+   * 校验配置并完成 Provider 与 Provisioner 认证后替换当前实例；重新初始化失败时保留原实例。
    * @example
    * ```ts
    * import { deploy } from '@h-ai/deploy'
@@ -534,7 +534,7 @@ export interface DeployFunctions {
    */
   init: (config: DeployConfigInput) => Promise<HaiResult<void>>
   /**
-   * 关闭模块
+   * 清除当前实例，使尚未完成的初始化失效。已开始的部署或开通继续使用原实例。
    * @example
    * ```ts
    * import { deploy } from '@h-ai/deploy'

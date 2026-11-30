@@ -233,6 +233,8 @@ export function formatDeploymentHost(host: string): string {
 /**
  * 从目标配置得到 CLI 与 SDK 共用的公开入口。
  * @param config - 已校验的 Docker SSH 部署配置。
+ * @param config.expose - 公开地址、HTTPS 和监听端口设置。
+ * @param config.ssh - 可选 SSH 主机，未提供公开入口时用作默认地址。
  * @returns 可用于访问应用的 origin。
  * @example 模块内部上下文
  * ```ts

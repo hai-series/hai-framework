@@ -282,9 +282,10 @@ export async function runCommand(command: string, args: string[], options: Comma
         await Promise.all([outputTask, errorTask])
         if (settled || interrupted)
           return
-        if (timer)
-          clearTimeout(timer)
-        if (!(await control.treeExited())) {
+        const treeExited = await control.treeExited()
+        if (settled || interrupted)
+          return
+        if (!treeExited) {
           await interrupt('exit', deployM('deploy_commandFailed', {
             params: {
               command: safeCommand,

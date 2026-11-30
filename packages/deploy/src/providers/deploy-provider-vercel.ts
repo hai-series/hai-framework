@@ -8,11 +8,15 @@
 import type { HaiError, HaiErrorDef, HaiResult } from '@h-ai/core'
 import type { DeployProvider } from '../deploy-internal-types.js'
 import type { DeployResult } from '../deploy-types.js'
+import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { lstatSync, readdirSync, readlinkSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { core } from '@h-ai/core'
+import { z } from 'zod'
+import { discardCloudBody, fetchDeployCloud, readCloudJson } from '../deploy-cloud-http.js'
 import { deployM } from '../deploy-i18n.js'
+import { readLocalFile } from '../deploy-local-file.js'
 import { HaiDeployError } from '../deploy-types.js'
 
 const logger = core.logger.child({ module: 'deploy', scope: 'provider-vercel' })
@@ -20,8 +24,21 @@ const logger = core.logger.child({ module: 'deploy', scope: 'provider-vercel' })
 /** Vercel API 基址 */
 const VERCEL_API = 'https://api.vercel.com'
 
-/** 每次平台请求与响应体读取共用期限，重定向不能改变凭据或文件的接收入口。 */
-const REQUEST_TIMEOUT = 30000
+/** 项目环境变量的读取和写入采用相同的内置环境范围。 */
+const VERCEL_ENV_TARGETS = ['production', 'preview', 'development']
+
+/** 仅读取官方 CLI 同一路由返回的变量元数据，不保留该响应的 value。 */
+const VercelEnvListSchema = z.object({
+  envs: z.array(z.object({
+    key: z.string().min(1),
+    target: z.union([
+      z.string(),
+      z.array(z.string()),
+    ]).nullish(),
+    customEnvironmentIds: z.array(z.string()).nullish(),
+    gitBranch: z.string().nullish(),
+  })),
+})
 
 /** 部署状态轮询间隔（毫秒） */
 const POLL_INTERVAL = 3000
@@ -44,10 +61,10 @@ class VercelApiError extends Error {
 }
 
 /** 构造标准错误对象 */
-function toDeployError(codeDef: HaiErrorDef, messageKey: string, error: unknown): HaiError {
+function toDeployError(codeDef: HaiErrorDef, messageKey: Parameters<typeof deployM>[0], error: unknown): HaiError {
   return {
     ...codeDef,
-    message: deployM(messageKey as Parameters<typeof deployM>[0], {
+    message: deployM(messageKey, {
       params: {
         error: error instanceof Error
           ? error.message
@@ -68,10 +85,8 @@ function toDeployError(codeDef: HaiErrorDef, messageKey: string, error: unknown)
  */
 async function vercelFetch<T>(token: string, path: string, options?: RequestInit): Promise<T> {
   const url = `${VERCEL_API}${path}`
-  const response = await fetch(url, {
+  const response = await fetchDeployCloud(url, {
     ...options,
-    redirect: 'error',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
     headers: {
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -80,34 +95,132 @@ async function vercelFetch<T>(token: string, path: string, options?: RequestInit
   })
 
   if (!response.ok) {
+    await discardCloudBody(response)
     throw new VercelApiError(response.status)
   }
 
-  return response.json() as Promise<T>
+  return readCloudJson<T>(response, 'Vercel')
+}
+
+/** 核对通用 upsert 无法覆盖的旧连接字段与 Git 分支覆盖。 */
+function conflictingEnvironmentKeys(entries: z.infer<typeof VercelEnvListSchema>['envs'], envVars: Record<string, string>, replacedPrefixes: readonly string[]): string[] {
+  const conflicts = new Set<string>()
+  for (const entry of entries) {
+    const key = entry.key
+    if (!replacedPrefixes.some(prefix => key === prefix || key.startsWith(`${prefix}_`)))
+      continue
+    const targets = typeof entry.target === 'string'
+      ? [entry.target]
+      : entry.target ?? []
+    if (targets.length
+      ? !VERCEL_ENV_TARGETS.some(target => targets.includes(target))
+      : entry.customEnvironmentIds?.length) {
+      continue
+    }
+    if (!/^HAI_[A-Z0-9_]{1,252}$/.test(key)) {
+      throw new TypeError(deployM('deploy_cloudResponseInvalid', {
+        params: { service: 'Vercel' },
+      }))
+    }
+    if (!Object.hasOwn(envVars, key) || (entry.gitBranch && (!targets.length || targets.includes('preview'))))
+      conflicts.add(key)
+  }
+  return [...conflicts].sort()
 }
 
 /**
  * 递归收集目录中的所有文件
  *
- * @param dir - 目录路径
- * @param baseDir - 基础目录（用于计算相对路径）
- * @returns 文件相对路径列表
+ * @param directory - 当前目录。
+ * @param root - 制品根目录。
+ * @param files - 收集通过验证的绝对文件路径。
  */
-function collectFiles(dir: string, baseDir: string): string[] {
-  const results: string[] = []
-  const entries = readdirSync(dir, { withFileTypes: true })
+function collectFiles(directory: string, root: string, files: string[]): void {
+  if (realpathSync(directory) !== directory)
+    throw new Error('Unexpected Vercel output directory')
 
-  for (const entry of entries) {
-    const fullPath = join(dir, entry.name)
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name)
     if (entry.isDirectory()) {
-      results.push(...collectFiles(fullPath, baseDir))
+      collectFiles(path, root, files)
     }
     else {
-      results.push(relative(baseDir, fullPath).split(sep).join('/'))
+      inspectOutputFile(path, root)
+      files.push(path)
     }
   }
+}
 
-  return results
+/** 同时校验相对路径和链接真实目标，允许制品内的相对链接。 */
+function insideOutput(root: string, path: string): boolean {
+  const name = relative(root, path)
+  return name !== '' && !isAbsolute(name) && name !== '..' && !name.startsWith(`..${sep}`)
+}
+
+/** 重新确认文件类型。链接只上传目标文本，不读取目标内容。 */
+function inspectOutputFile(path: string, root: string): { mode: number, link?: string } {
+  if (!insideOutput(root, path) || realpathSync(dirname(path)) !== dirname(path))
+    throw new Error('Unexpected Vercel output path')
+  const metadata = lstatSync(path)
+  if (metadata.isSymbolicLink()) {
+    const link = readlinkSync(path)
+    const target = resolve(dirname(path), link)
+    if (isAbsolute(link) || !insideOutput(root, target))
+      throw new Error('Invalid Vercel output link')
+    const resolved = realpathSync(target)
+    if (!insideOutput(root, resolved))
+      throw new Error('Invalid Vercel output link')
+    const linked = lstatSync(resolved)
+    if (!(linked.isFile() && linked.nlink === 1) && !(linked.isDirectory() && !insideOutput(resolved, path)))
+      throw new Error('Invalid Vercel output link target')
+    return {
+      mode: metadata.mode,
+      link: link.split(sep).join('/'),
+    }
+  }
+  if (!metadata.isFile() || metadata.nlink !== 1)
+    throw new Error('Invalid Vercel output file')
+  return { mode: metadata.mode }
+}
+
+/** 校验制品版本和全部目录项，部署端会在实际上传前再次核验。 */
+function inspectVercelOutput(outputDir: string): { root: string, files: string[] } {
+  const directory = resolve(outputDir)
+  const parent = dirname(directory)
+  const root = join(realpathSync(dirname(parent)), basename(parent), basename(directory))
+  if (realpathSync(root) !== root || !lstatSync(root).isDirectory())
+    throw new Error('Invalid Vercel output root')
+  const config: unknown = JSON.parse(readLocalFile(join(root, 'config.json')).toString('utf8'))
+  if (!config || typeof config !== 'object' || !('version' in config) || config.version !== 3)
+    throw new Error('Invalid Vercel output version')
+  const files: string[] = []
+  collectFiles(root, root, files)
+  return { root, files }
+}
+
+/**
+ * 校验 Vercel Build Output API v3 制品，可在云资源写入前使用。
+ * @param outputDir - 预构建目录。
+ * @returns 制品可用或已脱敏的配置错误。
+ * @example 模块内部上下文
+ * ```ts
+ * const checked = validateVercelOutput('/workspace/shop/.vercel/output')
+ * if (!checked.success) throw new Error(checked.error.message)
+ * ```
+ */
+export function validateVercelOutput(outputDir: string): HaiResult<void> {
+  try {
+    inspectVercelOutput(outputDir)
+    return core.ok(undefined)
+  }
+  catch {
+    return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_vercelArtifactInvalid'))
+  }
+}
+
+/** 只允许安全的项目和部署标识进入请求路径及诊断。 */
+function isVercelId(value: unknown): value is string {
+  return typeof value === 'string' && /^[\w-]{1,128}$/.test(value)
 }
 
 // ─── Provider 工厂 ───
@@ -137,8 +250,13 @@ export function createVercelProvider(): DeployProvider {
           apiToken,
           '/v2/user',
         )
-        token = apiToken
         const username = user.user.username || user.user.email
+        if (!username) {
+          throw new TypeError(deployM('deploy_cloudResponseInvalid', {
+            params: { service: 'Vercel' },
+          }))
+        }
+        token = apiToken
         logger.info('Vercel authenticated')
         return core.ok(username)
       }
@@ -177,6 +295,11 @@ export function createVercelProvider(): DeployProvider {
               }),
             },
           )
+          if (!isVercelId(project.id)) {
+            throw new Error(deployM('deploy_cloudResponseInvalid', {
+              params: { service: 'Vercel' },
+            }))
+          }
           logger.info('Vercel project created', { projectName, projectId: project.id })
           return core.ok(project.id)
         }
@@ -201,7 +324,7 @@ export function createVercelProvider(): DeployProvider {
       }
     },
 
-    async setEnvVars(projectId: string, envVars: Record<string, string>): Promise<HaiResult<void>> {
+    async setEnvVars(projectId: string, envVars: Record<string, string>, replacedPrefixes: readonly string[] = []): Promise<HaiResult<void>> {
       if (!token) {
         return core.err(
           HaiDeployError.AUTH_REQUIRED,
@@ -211,22 +334,57 @@ export function createVercelProvider(): DeployProvider {
 
       logger.debug('Setting Vercel env vars', { projectId, count: Object.keys(envVars).length })
       try {
+        const envPath = `/v10/projects/${encodeURIComponent(projectId)}/env`
+        if (replacedPrefixes.length) {
+          const existing = VercelEnvListSchema.safeParse(await vercelFetch<unknown>(token, envPath))
+          if (!existing.success) {
+            throw new TypeError(deployM('deploy_cloudResponseInvalid', {
+              params: { service: 'Vercel' },
+            }))
+          }
+          const conflictingKeys = conflictingEnvironmentKeys(existing.data.envs, envVars, replacedPrefixes)
+          if (conflictingKeys.length) {
+            logger.warn('Vercel environment variables conflict with provisioned connection', { projectId, count: conflictingKeys.length })
+            return core.err({
+              ...HaiDeployError.ENV_VAR_FAILED,
+              message: deployM('deploy_vercelEnvConflict', {
+                params: {
+                  keys: conflictingKeys.join(', '),
+                },
+              }),
+              ext: { vercelConflictingEnvKeys: conflictingKeys },
+            })
+          }
+        }
         const envEntries = Object.entries(envVars).map(([key, value]) => ({
           key,
           value,
           type: 'encrypted' as const,
-          target: ['production', 'preview', 'development'],
+          target: VERCEL_ENV_TARGETS,
         }))
 
         // Vercel 官方 `upsert=true` 支持按 key 覆盖已有环境变量，避免重复部署时报“已存在”。
-        await vercelFetch(
+        const response = await vercelFetch<{ failed: unknown[] }>(
           token,
-          `/v10/projects/${projectId}/env?upsert=true`,
+          `${envPath}?upsert=true`,
           {
             method: 'POST',
             body: JSON.stringify(envEntries),
           },
         )
+        if (!Array.isArray(response?.failed)) {
+          throw new TypeError(deployM('deploy_cloudResponseInvalid', {
+            params: { service: 'Vercel' },
+          }))
+        }
+        if (response.failed.length) {
+          logger.warn('Vercel environment variables partially rejected', { projectId, count: response.failed.length })
+          return core.err(HaiDeployError.ENV_VAR_FAILED, deployM('deploy_vercelEnvRejected', {
+            params: {
+              count: String(response.failed.length),
+            },
+          }))
+        }
         logger.info('Vercel env vars set', { projectId, count: envEntries.length })
         return core.ok(undefined)
       }
@@ -245,24 +403,33 @@ export function createVercelProvider(): DeployProvider {
       }
 
       logger.debug('Deploying to Vercel', { projectId, outputDir })
+      let output: ReturnType<typeof inspectVercelOutput>
       try {
-        // 只接受 Build Output API v3；不把普通源码交给平台重新构建。
-        const outputConfig = JSON.parse(readFileSync(join(outputDir, 'config.json'), 'utf8')) as { version?: unknown }
-        if (outputConfig.version !== 3)
-          return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_artifactInvalid'))
-        // 收集所有文件
-        const filePaths = collectFiles(outputDir, outputDir)
-        const files: Array<{ file: string, sha: string, size: number }> = []
+        output = inspectVercelOutput(outputDir)
+      }
+      catch {
+        return core.err(HaiDeployError.CONFIG_ERROR, deployM('deploy_vercelArtifactInvalid'))
+      }
+      let deploymentId: string | undefined
+      try {
+        const files: Array<{ file: string, sha: string, size: number, mode: number }> = []
 
-        // 上传每个文件
-        for (const filePath of filePaths) {
-          const fullPath = join(outputDir, filePath)
-          const content = readFileSync(fullPath)
+        for (const path of output.files) {
+          const { mode, link } = inspectOutputFile(path, output.root)
+          const content = link === undefined
+            ? readLocalFile(path)
+            : Buffer.from(link, 'utf8')
+          if (realpathSync(dirname(path)) !== dirname(path))
+            throw new Error(deployM('deploy_vercelArtifactInvalid'))
           const sha = createHash('sha1').update(content).digest('hex')
-          const size = statSync(fullPath).size
-
           await uploadFile(token, content, sha)
-          files.push({ file: `.vercel/output/${filePath}`, sha, size })
+          const file = relative(output.root, path).split(sep).join('/')
+          files.push({
+            file: `.vercel/output/${file}`,
+            sha,
+            size: content.byteLength,
+            mode,
+          })
         }
 
         logger.debug('Files uploaded', { count: files.length })
@@ -283,18 +450,28 @@ export function createVercelProvider(): DeployProvider {
           },
         )
 
-        // 轮询部署状态
-        const finalStatus = await pollDeploymentStatus(token, deployment.id)
+        if (!isVercelId(deployment.id)) {
+          throw new Error(deployM('deploy_cloudResponseInvalid', {
+            params: { service: 'Vercel' },
+          }))
+        }
+        deploymentId = deployment.id
+        if (typeof deployment.url !== 'string' || !/^[\w-]+(?:\.[\w-]+)+$/.test(deployment.url)) {
+          throw new Error(deployM('deploy_cloudResponseInvalid', {
+            params: { service: 'Vercel' },
+          }))
+        }
+        const finalStatus = await pollDeploymentStatus(token, deploymentId)
 
         const result: DeployResult = {
           url: `https://${deployment.url}`,
-          deploymentId: deployment.id,
+          deploymentId,
           status: finalStatus,
           envVarsSet: [],
         }
 
-        logger.info('Vercel deployment complete', {
-          deploymentId: deployment.id,
+        logger.info('Vercel deployment status confirmed', {
+          deploymentId,
           url: result.url,
           status: finalStatus,
         })
@@ -302,7 +479,13 @@ export function createVercelProvider(): DeployProvider {
         return core.ok(result)
       }
       catch (error) {
-        logger.error('Vercel deployment failed', { projectId, error })
+        logger.error('Vercel deployment failed', { projectId, deploymentId })
+        if (deploymentId) {
+          return core.err({
+            ...toDeployError(HaiDeployError.DEPLOY_FAILED, 'deploy_vercelDeployFailed', error),
+            ext: { vercelDeploymentId: deploymentId },
+          })
+        }
         return core.err(toDeployError(HaiDeployError.UPLOAD_FAILED, 'deploy_uploadFailed', error))
       }
     },
@@ -320,7 +503,12 @@ export function createVercelProvider(): DeployProvider {
  */
 async function findExistingProject(token: string, projectName: string): Promise<string | null> {
   try {
-    const project = await vercelFetch<{ id: string }>(token, `/v10/projects/${projectName}`)
+    const project = await vercelFetch<{ id: string }>(token, `/v10/projects/${encodeURIComponent(projectName)}`)
+    if (!isVercelId(project.id)) {
+      throw new Error(deployM('deploy_cloudResponseInvalid', {
+        params: { service: 'Vercel' },
+      }))
+    }
     return project.id
   }
   catch (error) {
@@ -341,10 +529,8 @@ async function findExistingProject(token: string, projectName: string): Promise<
 async function uploadFile(token: string, content: Uint8Array, sha: string): Promise<void> {
   const url = `${VERCEL_API}/v2/files`
   const uploadContent = new Uint8Array(content)
-  const response = await fetch(url, {
+  const response = await fetchDeployCloud(url, {
     method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
     headers: {
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/octet-stream',
@@ -352,6 +538,7 @@ async function uploadFile(token: string, content: Uint8Array, sha: string): Prom
     },
     body: new Blob([uploadContent]),
   })
+  await discardCloudBody(response)
 
   if (!response.ok && response.status !== 409) {
     // 409 表示文件已存在，可忽略
@@ -373,7 +560,7 @@ async function uploadFile(token: string, content: Uint8Array, sha: string): Prom
 async function pollDeploymentStatus(
   token: string,
   deploymentId: string,
-): Promise<'ready' | 'building' | 'error'> {
+): Promise<'ready' | 'building'> {
   for (let i = 0; i < MAX_POLL_ATTEMPTS; i++) {
     const deployment = await vercelFetch<{ readyState: string }>(
       token,
@@ -383,12 +570,20 @@ async function pollDeploymentStatus(
     if (deployment.readyState === 'READY') {
       return 'ready'
     }
-    if (deployment.readyState === 'ERROR' || deployment.readyState === 'CANCELED') {
-      return 'error'
+    if (['ERROR', 'CANCELED', 'DELETED'].includes(deployment.readyState)) {
+      throw new Error(deployM('deploy_vercelStateFailed', {
+        params: { state: deployment.readyState },
+      }))
+    }
+    if (!['INITIALIZING', 'QUEUED', 'BUILDING'].includes(deployment.readyState)) {
+      throw new Error(deployM('deploy_cloudResponseInvalid', {
+        params: { service: 'Vercel' },
+      }))
     }
 
     // 等待后重试
-    await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL))
+    if (i + 1 < MAX_POLL_ATTEMPTS)
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL))
   }
 
   // 超时仍在构建

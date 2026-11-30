@@ -84,11 +84,19 @@ export function canKeepMiddleware(requirement: MiddlewareRequirement, backend: M
   const target = value as Record<string, unknown>
   if (requirement.service !== 'ldap' && target.type !== backend.backend)
     return false
-  return backend.fields.filter(field => field.required && !field.secret).every((field) => {
-    if ((target.url || requirement.config.url) && (['host', 'port'].includes(field.name) || (backend.backend === 'mysql' && field.name === 'database')))
+  const url = typeof target.url === 'string' && target.url
+    ? target.url
+    : undefined
+  const urlField = backend.fields.find(field => field.name === 'url')
+  if (url && urlField && !validateMiddlewareField({ value: url, field: urlField, backend: backend.backend }))
+    return false
+  return backend.fields.filter(field => field.required).every((field) => {
+    if (field.secret)
+      return Boolean(requirement.config[field.name] ?? environment.values[`${requirement.envPrefix}_${field.name.toUpperCase()}`] ?? target[field.name])
+    if (url && (['host', 'port'].includes(field.name) || (backend.backend === 'mysql' && field.name === 'database')))
       return true
-    return target[field.name] !== undefined && target[field.name] !== ''
-  }) && backend.fields.filter(field => field.required && field.secret).every(field => Boolean(requirement.config[field.name] || environment.values[`${requirement.envPrefix}_${field.name.toUpperCase()}`]))
+    return target[field.name] !== undefined && target[field.name] !== null && target[field.name] !== ''
+  })
 }
 
 /**

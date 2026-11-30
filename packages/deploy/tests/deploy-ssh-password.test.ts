@@ -184,6 +184,22 @@ describe('ssh password execution boundary', () => {
     expect(JSON.stringify(result)).not.toContain(secret)
   })
 
+  it('已取消的密码 SSH 不创建 helper 或启动命令', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const ssh = createSshExecutor(config({ password: secret }))
+    expect(await ssh.exec('true', { signal: controller.signal })).toMatchObject({
+      success: false,
+      error: {
+        ext: {
+          commandExecution: { reason: 'aborted', localTermination: 'not-started' },
+        },
+      },
+    })
+    expect(calls).toHaveLength(0)
+    expect(preparation.outputs).toHaveLength(0)
+  })
+
   it.skipIf(process.platform !== 'win32')('helper准备异常不暴露秘密cause并关闭失败', async () => {
     preparation.throws = true
     const ssh = createSshExecutor(config({ password: secret }))

@@ -212,7 +212,7 @@ case "$*" in
   'healthcheck run '*)
     if [ -f /fixture/probe-error ]; then exit 125; fi
     touch /fixture/health-probed;;
-  *'inspect --format'*'State.Running'*) if [ -f /fixture/services-stopped ]; then printf 'false\\n'; else printf 'true\\n'; fi;;
+  *'inspect --format'*'State.Running'*) if [ -f /fixture/services-stopped ] || [ -f /fixture/application-exits ]; then printf 'false\\n'; else printf 'true\\n'; fi;;
   *'inspect --format'*'State.Health'*)
     if [ -f /fixture/unhealthy ]; then printf 'unhealthy\\n'; exit 0; fi
     if [ -f /fixture/manual-health ]; then
@@ -225,6 +225,7 @@ case "$*" in
     if [ "$count" -lt 3 ]; then printf 'starting\\n'; else printf 'healthy\\n'; fi;;
   *'ps -q'*)
     if [ -f /fixture/invalidate-backend-snapshot ] && [ -f "$(cat /fixture/invalidate-backend-snapshot)" ]; then printf 'invalid-snapshot\\n' > "$(cat /fixture/invalidate-backend-snapshot)"; fi
+    if [ "$query_role" = certbot ] && [ ! -f /fixture/certbot-running ]; then exit 0; fi
     if [ -f /fixture/services-stopped ]; then exit 0; fi; printf 'fixture-container\\n';;
   *'config --services'*)
     if [ -f /fixture/has-web ]; then printf 'serv\\nweb\\n'; else printf 'serv\\n'; fi
@@ -234,6 +235,10 @@ case "$*" in
   *'image inspect --format'*) printf 'amd64\\n';;
 esac
 case " $* " in *' up -d '*) rm -f /fixture/services-stopped; printf '%s' "$*" > /fixture/active-command;; esac
+case " $* " in
+  *' stop certbot '*) rm -f /fixture/certbot-running;;
+  *' up -d '*certbot' '*) touch /fixture/certbot-running;;
+esac
 if [ -f /fixture/volume-to-create ] && [ -f /fixture/has-db ]; then
   case " $* " in *' up -d '*) cp /fixture/volume-to-create /fixture/persistent-volumes;; esac
 fi
@@ -408,6 +413,115 @@ ${recoveryFails
     expect(requests).toContain('http://127.0.0.1:18080/health')
     expect(applied.stderr).toContain(recoveryFails ? 'Recovery failed' : 'Previous release passed recovery health checks')
   }, 60_000)
+
+  it.each(['runtime-replace', 'before-commit', 'after-commit'])('发布文件替换边界保持 current、容器和运行配置一致（%s）', async (failure) => {
+    execute('printf "#!/bin/sh\nexit 0\n" > /fixture/bin/sleep; chmod 700 /fixture/bin/sleep')
+    const sourceEnvironment = join(root, '.env.test')
+    writeFileSync(sourceEnvironment, 'HAI_CORE_ENV=test\nHAI_RUNTIME_MARKER=old\n')
+    const installed = await pack()
+    expect(apply(installed).status).toBe(0)
+    writeFileSync(sourceEnvironment, 'HAI_CORE_ENV=test\nHAI_RUNTIME_MARKER=new\n')
+    const next = await pack()
+    const mv = join(root, 'mv-boundary')
+    writeFileSync(mv, `#!/bin/sh
+for destination do :; done
+case "$destination" in
+  /fixture/server/config/.env.runtime) phase=runtime-replace;;
+  /fixture/server/current) phase=${failure === 'after-commit'
+    ? 'after-commit'
+    : 'before-commit'};;
+  *) exec /usr/bin/mv "$@";;
+esac
+if [ -f /fixture/inject-mv ] && [ "$phase" = ${shellArgument(failure)} ]; then
+  rm /fixture/inject-mv
+  if [ "$phase" = before-commit ]; then exit 1; fi
+  /usr/bin/mv "$@" || exit
+  kill -TERM "$PPID"
+  exit 0
+fi
+exec /usr/bin/mv "$@"
+`)
+    execFileSync(runtime, ['cp', mv, `${container}:/fixture/bin/mv`], { windowsHide: true })
+    execute('chmod 700 /fixture/bin/mv; touch /fixture/inject-mv')
+    const outcome = apply(next)
+    const committed = failure === 'after-commit'
+    const expected = committed ? next : installed
+    expect(outcome.status, `${outcome.stdout}\n${outcome.stderr}`).toBe(committed
+      ? 0
+      : failure === 'before-commit'
+        ? 1
+        : 130)
+    expect(execute('cat /fixture/server/current')).toBe(expected.id)
+    expect(execute('cat /fixture/active-command')).toContain(`/releases/${expected.id}/`)
+    expect(execute('flock -n /fixture/server/.deploy.lock -c "printf released"')).toBe('released')
+    expect(parseEnv(execute('cat /fixture/server/config/.env.runtime')).HAI_RUNTIME_MARKER).toBe(committed ? 'new' : 'old')
+    expect(JSON.parse(execute(`cat /fixture/server/result-${next.id}.json`))).toMatchObject({
+      exitCode: outcome.status,
+      recoveryStatus: failure === 'before-commit'
+        ? 'passed'
+        : 'not-needed',
+    })
+  }, 30_000)
+
+  it('禁用 HTTP 检查的主应用在启动即退出时不提交发布', async () => {
+    mkdirSync(join(root, 'config'))
+    writeFileSync(join(root, 'config/_serv.yml'), 'http:\n  health: false\n')
+    const bundle = await pack()
+    expect(metadata(bundle.directory, 'health-paths').trim()).toBe('')
+    execute('touch /fixture/application-exits; printf "#!/bin/sh\ntouch /fixture/http-called\n" > /fixture/bin/curl; chmod 700 /fixture/bin/curl')
+    const outcome = apply(bundle)
+    expect(outcome.status, `${outcome.stdout}\n${outcome.stderr}`).toBe(1)
+    expect(outcome.stderr).toContain('Service serv stopped during startup')
+    expect(execute('test ! -e /fixture/server/current && test ! -e /fixture/http-called && printf rejected')).toBe('rejected')
+    expect(JSON.parse(execute(`cat /fixture/server/result-${bundle.id}.json`))).toMatchObject({ stage: 'health', recoveryStatus: 'stopped' })
+  }, 30_000)
+
+  it('全量替换续期容器，失败恢复旧版，增量补起停止的续期容器', async () => {
+    execute('printf "#!/bin/sh\nexit 0\n" > /fixture/bin/sleep; chmod 700 /fixture/bin/sleep')
+    const withRenewal = async () => {
+      const bundle = await pack()
+      declareService(bundle.directory, 'certbot', { image: 'localhost/certbot-fixture:1' })
+      const script = createApplyScript({
+        deploymentId: bundle.id,
+        projectName: `${deploy.normalizeProjectName(basename(root))}-test`,
+        environment: 'test',
+        directory: '/fixture/server',
+        runtime: 'docker',
+        partial: false,
+        selected: ['serv', 'certbot'],
+        hostPort: 18080,
+        healthPaths: ['/health'],
+      })
+      const file = join(root, `apply-${bundle.id}.sh`)
+      writeFileSync(file, script)
+      execFileSync(runtime, ['cp', file, `${container}:/fixture/${bundle.directory}/apply.sh`], { windowsHide: true })
+      execute(`cd /fixture/${bundle.directory}; sed '/  apply.sh$/d' .hai/SHA256SUMS > .hai/SHA256SUMS.next; sha256sum apply.sh >> .hai/SHA256SUMS.next; mv .hai/SHA256SUMS.next .hai/SHA256SUMS`)
+      return bundle
+    }
+    const installed = await withRenewal()
+    expect(apply(installed).status).toBe(0)
+    const next = await withRenewal()
+    const curl = join(root, 'renewal-curl')
+    writeFileSync(curl, `#!/bin/sh\n! grep -q '/releases/${next.id}/' /fixture/active-command\n`)
+    execFileSync(runtime, ['cp', curl, `${container}:/fixture/bin/curl`], { windowsHide: true })
+    execute('chmod 700 /fixture/bin/curl; : > /fixture/commands.log')
+    const failed = apply(next)
+    expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1)
+    expect(execute('cat /fixture/server/current')).toBe(installed.id)
+    expect(JSON.parse(execute(`cat /fixture/server/result-${next.id}.json`))).toMatchObject({ recoveryStatus: 'passed' })
+    const commands = execute('cat /fixture/commands.log').split('\n')
+    expect(commands.filter(command => /compose .* (?:stop|up) .*certbot$/.test(command))).toEqual([
+      expect.stringContaining(`/releases/${installed.id}/.hai/compose.json stop certbot`),
+      expect.stringContaining(`/releases/${next.id}/.hai/compose.json up -d --no-deps --no-build --pull never --force-recreate certbot`),
+      expect.stringContaining(`/releases/${installed.id}/.hai/compose.json up -d --no-deps --no-build --pull never --force-recreate certbot`),
+    ])
+    execute('rm /fixture/certbot-running; : > /fixture/commands.log')
+    const partial = await pack(['serv'])
+    const updated = apply(partial)
+    expect(updated.status, `${updated.stdout}\n${updated.stderr}`).toBe(0)
+    expect(execute('cat /fixture/server/current')).toBe(partial.id)
+    expect(execute('cat /fixture/commands.log')).toContain('/.hai/compose.json up -d --no-deps --no-build --pull never --no-recreate certbot')
+  }, 30_000)
 
   it('独立请求策略的真实 Linux 全量、增量、篡改拦截和失败恢复保留对应快照', async () => {
     mkdirSync(join(root, 'config/security'), { recursive: true })
@@ -894,12 +1008,14 @@ ${recoveryFails
     const applicationCommand = commands.match(applicationStart)?.[0] ?? ''
     expect(applicationCommand).toBeTruthy()
     expect(applicationCommand).not.toContain('--remove-orphans')
+    const middlewareStarted = commands.indexOf('--remove-orphans db')
+    expect(middlewareStarted).toBeGreaterThanOrEqual(0)
+    const middlewareChecks = commands.slice(middlewareStarted, commands.indexOf(applicationCommand))
+    expect(middlewareChecks).toContain('State.Health')
     if (remoteRuntime === 'podman')
-      expect(commands).toContain('healthcheck run fixture-container')
+      expect(middlewareChecks).toContain('healthcheck run fixture-container')
     else
-      expect(Number(execute('cat /fixture/health-count'))).toBeGreaterThanOrEqual(3)
-    expect(commands.indexOf('--remove-orphans db')).toBeLessThan(commands.lastIndexOf('State.Health'))
-    expect(commands.lastIndexOf('State.Health')).toBeLessThan(commands.indexOf(applicationCommand))
+      expect(middlewareChecks.split('\n').filter(command => command.includes('State.Health'))).toHaveLength(3)
     const failed = await readinessBundle()
     execute('touch /fixture/unhealthy; : > /fixture/commands.log')
     expect(apply(failed).status).toBe(1)

@@ -9,6 +9,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { ServiceProvisioner } from '../deploy-internal-types.js'
 import type { ProvisionResult } from '../deploy-types.js'
 import { core } from '@h-ai/core'
+import { discardCloudBody, fetchDeployCloud, readCloudJson } from '../deploy-cloud-http.js'
 import { deployM } from '../deploy-i18n.js'
 import { recoveryFailure } from '../deploy-recovery.js'
 import { HaiDeployError } from '../deploy-types.js'
@@ -45,7 +46,8 @@ interface NeonProjectSummary {
  * ```
  */
 interface NeonProjectsResponse {
-  projects?: NeonProjectSummary[]
+  projects: NeonProjectSummary[]
+  pagination?: { cursor?: string }
 }
 
 /**
@@ -75,7 +77,7 @@ interface NeonConnectionUriResponse {
 
 /** 统一发起 Neon API 请求。 */
 async function neonFetch<T>(token: string, path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`${NEON_API}${path}`, {
+  const response = await fetchDeployCloud(`${NEON_API}${path}`, {
     ...options,
     headers: {
       'Accept': 'application/json',
@@ -86,6 +88,7 @@ async function neonFetch<T>(token: string, path: string, options?: RequestInit):
   })
 
   if (!response.ok) {
+    await discardCloudBody(response)
     throw new Error(deployM('deploy_apiError', {
       params: {
         service: 'Neon',
@@ -94,19 +97,43 @@ async function neonFetch<T>(token: string, path: string, options?: RequestInit):
     }))
   }
 
-  return response.json() as Promise<T>
+  return readCloudJson<T>(response, 'Neon')
 }
 
-/** 列出当前账号下的 Neon 项目。 */
-async function listNeonProjects(token: string): Promise<NeonProjectSummary[]> {
-  const data = await neonFetch<NeonProjectsResponse>(token, '/projects')
-  return data.projects ?? []
+/** 读取当前账号的一页项目，失败不能解释为空列表。 */
+async function listNeonProjects(token: string, cursor?: string): Promise<NeonProjectsResponse> {
+  const query = cursor
+    ? `?${new URLSearchParams({ cursor })}`
+    : ''
+  const page = await neonFetch<NeonProjectsResponse>(token, `/projects${query}`)
+  if (!Array.isArray(page.projects) || page.projects.some(project => !project || typeof project.name !== 'string' || typeof project.id !== 'string' || !project.id)) {
+    throw new Error(deployM('deploy_cloudResponseInvalid', {
+      params: { service: 'Neon' },
+    }))
+  }
+  return page
 }
 
 /** 按名称查找已有的 Neon 项目。 */
 async function findExistingNeonProject(token: string, projectName: string): Promise<NeonProjectSummary | null> {
-  const projects = await listNeonProjects(token)
-  return projects.find(project => project.name === projectName) ?? null
+  const seen = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const page = await listNeonProjects(token, cursor)
+    const existing = page.projects.find(project => project.name === projectName)
+    if (existing)
+      return existing
+    cursor = page.pagination?.cursor
+    if (cursor) {
+      if (typeof cursor !== 'string' || seen.has(cursor)) {
+        throw new Error(deployM('deploy_cloudResponseInvalid', {
+          params: { service: 'Neon' },
+        }))
+      }
+      seen.add(cursor)
+    }
+  } while (cursor)
+  return null
 }
 
 /**
@@ -122,7 +149,7 @@ async function getNeonConnectionUri(token: string, projectId: string): Promise<s
   })
   const data = await neonFetch<NeonConnectionUriResponse>(
     token,
-    `/projects/${projectId}/connection_uri?${query.toString()}`,
+    `/projects/${encodeURIComponent(projectId)}/connection_uri?${query.toString()}`,
     {
       headers: { 'Content-Type': 'application/json' },
     },
@@ -245,12 +272,12 @@ export function createNeonProvisioner(): ServiceProvisioner {
         const projectId = data.project?.id ?? ''
         if (projectId)
           resource = { resourceInfo: `neon-project:${projectId}`, resourceStatus: 'created' }
-        const connectionUri = data.connection_uris?.[0]?.connection_uri ?? ''
-        if (!projectId || !connectionUri) {
+        if (!projectId) {
           throw new Error(deployM('deploy_provisionNoResult', {
             params: { service: 'Neon' },
           }))
         }
+        const connectionUri = data.connection_uris?.[0]?.connection_uri || await getNeonConnectionUri(token, projectId)
 
         logger.info('Neon database provisioned', { projectId })
 

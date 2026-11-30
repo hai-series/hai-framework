@@ -7,6 +7,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { core } from '@h-ai/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploy } from '../src/deploy-main.js'
 import { HaiDeployError } from '../src/deploy-types.js'
@@ -41,6 +42,37 @@ afterEach(() => {
 })
 
 describe('loadCredentials', () => {
+  it('凭据格式错误只报告行号，日志和业务消息不含文件内容', () => {
+    const haiDir = path.join(tmpHome, '.hai')
+    fs.mkdirSync(haiDir)
+    fs.writeFileSync(path.join(haiDir, 'credentials.yml'), 'HAI_DEPLOY_PROVIDER_TOKEN: [fixture-private-yaml-text\n')
+    const logs: unknown[] = []
+    const stop = core.logger.observe(record => logs.push(record))
+    try {
+      const result = deploy.credentials.load()
+
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: HaiDeployError.CREDENTIAL_ERROR.code },
+      })
+      if (result.success)
+        return
+      expect(result.error.message).toMatch(/credentials\.yml/)
+      expect(result.error.message).not.toContain('fixture-private-yaml-text')
+      expect(result.error.cause).toBeInstanceOf(Error)
+      expect(logs).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          level: 'error',
+          context: expect.objectContaining({ errorCode: HaiDeployError.CREDENTIAL_ERROR.code }),
+        }),
+      ]))
+      expect(JSON.stringify(logs)).not.toContain('fixture-private-yaml-text')
+    }
+    finally {
+      stop()
+    }
+  })
+
   it('全局默认不能覆盖选中模式/进程的同名值及父配置，缺项仍可补齐', () => {
     fs.mkdirSync(path.join(tmpHome, '.hai'))
     fs.writeFileSync(path.join(tmpHome, '.hai/credentials.yml'), 'HAI_DEPLOY_PROVIDER_SSH_HOST: old.example\nHAI_DEPLOY_PROVIDER_TOKEN: old-token\nHAI_DEPLOY_SERVICES_DB_APIKEY: fallback-key\n')
@@ -141,6 +173,37 @@ describe('saveCredential', () => {
 })
 
 describe('saveCredentials', () => {
+  it('保存失败时保留进程中的全部旧值', () => {
+    fs.writeFileSync(path.join(tmpHome, '.hai'), 'fixture blocking the credentials directory')
+    process.env.HAI_DEPLOY_PROVIDER_TOKEN = 'old-token'
+
+    const result = deploy.credentials.saveAll({
+      HAI_DEPLOY_PROVIDER_TOKEN: 'new-token',
+      HAI_DEPLOY_SERVICES_DB_APIKEY: 'new-db-key',
+    })
+
+    expect(result).toMatchObject({
+      success: false,
+      error: { code: HaiDeployError.CREDENTIAL_ERROR.code },
+    })
+    expect(process.env.HAI_DEPLOY_PROVIDER_TOKEN).toBe('old-token')
+    expect(process.env.HAI_DEPLOY_SERVICES_DB_APIKEY).toBeUndefined()
+  })
+
+  it.skipIf(process.platform === 'win32')('更新既有凭据文件时收紧权限并保留其他键', () => {
+    fs.mkdirSync(path.join(tmpHome, '.hai'))
+    const file = path.join(tmpHome, '.hai', 'credentials.yml')
+    fs.writeFileSync(file, 'HAI_DEPLOY_PROVIDER_TOKEN: retained-token\n')
+    fs.chmodSync(file, 0o644)
+
+    const result = deploy.credentials.saveAll({ HAI_DEPLOY_SERVICES_DB_APIKEY: 'new-db-key' })
+
+    expect(result.success).toBe(true)
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600)
+    expect(fs.readFileSync(file, 'utf8')).toContain('HAI_DEPLOY_PROVIDER_TOKEN: retained-token')
+    expect(process.env.HAI_DEPLOY_SERVICES_DB_APIKEY).toBe('new-db-key')
+  })
+
   it('should save all credentials at once', () => {
     const result = deploy.credentials.saveAll({
       HAI_DEPLOY_PROVIDER_TOKEN: 'vel_bulk',

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { stringify } from 'yaml'
-import { deploy } from '../src/index.js'
+import { deploy, HaiDeployError } from '../src/index.js'
 
 let root: string | undefined
 afterEach(async () => {
@@ -38,6 +38,7 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
   writeFileSync(join(root, '.env.test'), 'HAI_CACHE=\'{"type":"redis","url":"redis://existing:6379"}\'\n')
   writeFileSync(join(root, 'config/_db.yml'), 'type: postgresql\ndatabase: app\n')
   writeFileSync(join(root, '.vercel/output/index.html'), 'test build output')
+  let previousVariables: Array<{ key: string, target: string[] }> = []
   const requests: Array<{ url: string, method?: string, body?: string }> = []
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
     const url = String(input)
@@ -58,12 +59,18 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
           }
         : { projects: [] })
     }
+    if (url.includes('api.upstash.com'))
+      return Response.json([])
     if (url.includes('/v2/user')) {
       return Response.json({
         user: { username: 'test' },
       })
     }
-    if (url.includes('/v10/projects/') && !url.includes('/env'))
+    if (url.endsWith('/env'))
+      return Response.json({ envs: previousVariables })
+    if (url.includes('/env?'))
+      return Response.json({ failed: [] })
+    if (url.includes('/v10/projects/'))
       return Response.json({ id: 'platform' })
     if (url.includes('/v13/deployments/'))
       return Response.json({ readyState: 'READY' })
@@ -76,8 +83,11 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
     provider: { type: 'vercel', token: 'test-platform-token' },
     services: {
       db: { provisioner: 'neon', apiKey: 'test-neon-key' },
+      cache: { provisioner: 'upstash', email: 'operator@example.test', apiKey: 'test-upstash-key' },
     },
   })).toMatchObject({ success: true })
+  expect(requests.some(request => request.url.includes('api.upstash.com'))).toBe(true)
+  requests.length = 0
   const result = await deploy.deployApp(root, {
     serviceModes: { db: 'default', cache: 'keep' },
   })
@@ -85,7 +95,7 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
   expect(requests.some(request => request.url.includes('console.neon.tech') && request.method === 'POST')).toBe(true)
   expect(requests.some(request => request.url.includes('upstash'))).toBe(false)
   expect(requests.some(request => request.url.includes('/v10/projects/selected-test'))).toBe(true)
-  const settings = requests.find(request => request.url.includes('/env?'))
+  const settings = requests.find(request => request.url.includes('/env?upsert=true'))
   expect(JSON.parse(settings?.body ?? '[]')).toEqual(expect.arrayContaining([
     expect.objectContaining({ key: 'HAI_DEPLOY_ENVIRONMENT', value: 'test' }),
     expect.objectContaining({ key: 'HAI_CORE_ENV', value: 'test' }),
@@ -98,4 +108,26 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
   expect(loaded.success).toBe(true)
   if (loaded.success)
     expect(loaded.data.values).toMatchObject({ HAI_DB_TYPE: 'postgresql', HAI_DB_DATABASE: 'app', HAI_DB_URL: 'postgresql://operator:test-secret@db.example.test/app' })
+
+  previousVariables = [
+    {
+      key: 'HAI_DB_HOST',
+      target: ['production', 'preview'],
+    },
+  ]
+  requests.length = 0
+  const conflicted = await deploy.deployApp(root, {
+    serviceModes: { db: 'default', cache: 'keep' },
+  })
+  expect(conflicted).toMatchObject({
+    success: false,
+    error: {
+      code: HaiDeployError.ENV_VAR_FAILED.code,
+      ext: {
+        vercelConflictingEnvKeys: ['HAI_DB_HOST'],
+        recovery: { stage: 'set-env' },
+      },
+    },
+  })
+  expect(requests.some(request => request.url.includes('/v13/deployments') || request.url.includes('/env?upsert=true'))).toBe(false)
 })

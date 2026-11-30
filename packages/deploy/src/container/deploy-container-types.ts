@@ -8,6 +8,7 @@
 
 import type { HaiResult } from '@h-ai/core'
 import type { DeploymentArtifact } from '../deploy-artifact.js'
+import type { DeploymentEnvironment } from '../deploy-environment.js'
 import type { DeployAppOptions, DeployResult, ScanResult } from '../deploy-types.js'
 
 /**
@@ -27,10 +28,10 @@ export type ContainerRuntime = 'docker' | 'podman'
  * const { readDeploymentArtifact } = await import('../deploy-artifact.js')
  * const artifactDir = '.hai/build/docker/build-id'
  * const artifact = await readDeploymentArtifact(artifactDir)
- * const { scanApp } = await import('../deploy-scanner.js')
- * const scanned = await scanApp(process.cwd())
+ * const { scanDeploymentApp } = await import('../deploy-scanner.js')
+ * const scanned = scanDeploymentApp(process.cwd())
  * if (!scanned.success) throw new Error(scanned.error.message)
- * const context: ContainerDeployContext = { appDir: process.cwd(), artifact, artifactDir, projectName: 'shop', scan: scanned.data, provisionEnv: {}, options: { bundleOnly: true } }
+ * const context: ContainerDeployContext = { appDir: process.cwd(), artifact, artifactDir, projectName: 'shop', scan: scanned.data.scan, environment: scanned.data.environment, provisionEnv: {}, options: { bundleOnly: true } }
  * ```
  */
 export interface ContainerDeployContext {
@@ -43,6 +44,8 @@ export interface ContainerDeployContext {
   projectName: string
   /** 应用扫描结果 */
   scan: ScanResult
+  /** 预检解析的环境快照，用于保存目标模式配置。 */
+  environment: DeploymentEnvironment
   /** Provisioner 开通得到的环境变量（云资源，优先于自建 sidecar） */
   provisionEnv: Record<string, string>
   /** 已加载的应用环境，与云开通结果分开，避免误判已有配置为自动开通结果。 */
@@ -63,10 +66,10 @@ export interface ContainerDeployContext {
  * const { readDeploymentArtifact } = await import('../deploy-artifact.js')
  * const artifactDir = '.hai/build/docker/build-id'
  * const artifact = await readDeploymentArtifact(artifactDir)
- * const { scanApp } = await import('../deploy-scanner.js')
- * const scanned = await scanApp(process.cwd())
+ * const { scanDeploymentApp } = await import('../deploy-scanner.js')
+ * const scanned = scanDeploymentApp(process.cwd())
  * if (!scanned.success) throw new Error(scanned.error.message)
- * const context: ContainerDeployContext = { appDir: process.cwd(), artifact, artifactDir, projectName: 'shop', scan: scanned.data, provisionEnv: {}, options: { bundleOnly: true } }
+ * const context: ContainerDeployContext = { appDir: process.cwd(), artifact, artifactDir, projectName: 'shop', scan: scanned.data.scan, environment: scanned.data.environment, provisionEnv: {}, options: { bundleOnly: true } }
  * const result = await provider.deploy(context)
  * if (!result.success) throw new Error(result.error.message)
  * ```
