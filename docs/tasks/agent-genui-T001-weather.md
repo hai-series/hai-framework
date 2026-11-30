@@ -1,7 +1,7 @@
 # T001 · 对话内图表与天气验收
 
 - [任务清单](../agent-genui-tasks.md) · [已确认实施方案](../agent-genui-implementation-plan.md)
-- 状态为已验证。首次实施，无前置任务。
+- 状态为已完成。首次实施，无前置任务。
 - 独立分支为 `codex/agent-genui/t001-weather`，集成分支为 `main`。
 - 复用现有 ACP、Runner、MCP、`/api/workspace` 与 `@h-ai/ui` 图表。图表工具和目录留在 Agent。天气是 Skill 的一个实例，数据读取使用已授权的通用能力。
 - A1–A3 覆盖投影、持久化、权限、工具失败及既有交互。A4 与 V1–V4 使用 DeepSeek Harness、真实天气源、用户提供的经营数据和浏览器。
@@ -26,3 +26,8 @@
 | 地点和来源故障 | 地点缺失时真实模型发出追问。明确地点后，授权 MCP 服务受控返回 HTTP 503，助手说明查询失败并保留文字回复。 | 自动化断言 |
 
 截图与 `weather-source-verification.json` 保存在本地 `apps/agent/test-results/genui-acceptance/`。验收借助仅在测试中配置的通用只读 MCP 数据服务。它读取公共天气原始响应，提供按时间采样的视图，测试读取同轮原始响应独立核对。
+
+## 集成与推送
+
+- 本地 `main` 合并提交为 `588da5ba73dec97014202c2e3fa585ab54df226f`。合并后的文件树与任务分支一致。集成后核对定向 typecheck、lint、build 的缓存输入一致，重新运行 Agent 的 37 个用例和真实天气浏览器用例，均通过。
+- 远端任务分支已核对为 `origin/codex/agent-genui/t001-weather`，提交为 `4c2069a100aab2561027172f9f786a38cd521c39`。
