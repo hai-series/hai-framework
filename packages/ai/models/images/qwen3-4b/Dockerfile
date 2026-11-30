@@ -21,7 +21,8 @@ ARG PYPI_INDEX_URL
 ENV DEVICE=cuda
 RUN python3 -m pip install --no-cache-dir --index-url "${PYPI_INDEX_URL}" "modelscope==1.38.1"
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py model.json /app/
+COPY --from=hai_model_support model_weights.py required-weight-files.json /app/
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=20 \
     CMD curl -fsS http://127.0.0.1:8000/health || exit 1
@@ -43,7 +44,8 @@ ENV MODEL_PATH=/opt/models \
     VLLM_EXTRA_ARGS="--max-model-len 4096"
 RUN python3 -m pip install --no-cache-dir --index-url "${PYPI_INDEX_URL}" "modelscope==1.38.1"
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py model.json /app/
+COPY --from=hai_model_support model_weights.py required-weight-files.json /app/
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=20 \
     CMD curl -fsS http://127.0.0.1:8000/health || exit 1

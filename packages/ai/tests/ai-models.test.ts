@@ -166,8 +166,8 @@ describe('models build.mjs 清单', () => {
     expect(dockerfile).toMatch(/FROM vllm\/vllm-openai-cpu:\$\{VLLM_VERSION\}-x86_64 AS cpu/)
     expect(dockerfile).toContain('VLLM_USE_MODELSCOPE=true')
     expect(dockerfile).toContain('"modelscope==1.38.1"')
-    expect(server).toContain('os.environ.get("HAI_MODELSCOPE_REVISION")')
-    expect(server).toContain('snapshot_download(')
+    expect(server).toContain('use_modelscope=USE_MODELSCOPE')
+    expect(server).toContain('ensure_weights(')
     expect(server).toContain('if MODEL_REVISION and not USE_MODELSCOPE:')
     expect(dockerfile).not.toMatch(/FROM gpu-base AS cpu/)
   })
@@ -176,7 +176,7 @@ describe('models build.mjs 清单', () => {
     const dockerfile = readModelFile('faster-whisper-large-v3', 'Dockerfile')
     const server = readModelFile('faster-whisper-large-v3', 'server.py')
     expect(dockerfile).toContain('"modelscope==1.38.1"')
-    expect(server).toContain('revision=MODELSCOPE_REVISION')
+    expect(server).toContain('ensure_weights(')
   })
 
   it('indexTTS 镜像安装官方源码并调用 2.5 推理入口', () => {
@@ -195,7 +195,7 @@ describe('models build.mjs 清单', () => {
     expect(dockerfile).toContain('uv pip install --python .venv/bin/python --torch-backend cu128 --editable .')
     expect(dockerfile).toContain('"modelscope==1.38.1"')
     expect(dockerfile).not.toContain('uv sync --frozen --no-dev --torch-backend')
-    expect(server).toContain('from modelscope.hub.snapshot_download import snapshot_download as modelscope_download')
+    expect(server).toContain('ensure_weights(')
     expect(server).toContain('from indextts.infer_v2_5 import IndexTTS2')
     expect(server).toMatch(/get_engine\(\)\r?\n\s+uvicorn\.run/)
     expect(server).toContain('lang=resolve_language(language, text)')

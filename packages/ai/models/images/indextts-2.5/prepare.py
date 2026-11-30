@@ -1,67 +1,12 @@
-"""IndexTTS-2.5 权重准备脚本。
+"""准备本模型清单指定的权重。"""
 
-优先从 ModelScope下载，失败回退 HuggingFace（默认使用 hf-mirror.com 镜像）。
-若 IndexTTS-2.5 尚未在 ModelScope 发布，可用 `HAI_MODELSCOPE_ID` 指向实际可用的 IndexTTS 仓库。
-"""
-
-import json
-import os
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MANIFEST = json.loads((HERE / "model.json").read_text(encoding="utf-8"))
+sys.path.insert(0, str(HERE.parents[1] / "support"))
 
-MODEL = MANIFEST.get("model", {})
-MODELSCOPE = MODEL.get("modelscope", {})
-HF_ID = os.environ.get("HAI_MODEL_ID", MODEL.get("id", ""))
-MODELSCOPE_ID = os.environ.get("HAI_MODELSCOPE_ID", MODELSCOPE.get("id", HF_ID))
-HF_REVISION = MODEL.get("revision")
-MODELSCOPE_REVISION = os.environ.get(
-    "HAI_MODELSCOPE_REVISION", MODELSCOPE.get("revision", "master")
-)
-
-OUTPUT_DIR = Path(
-    os.environ.get(
-        "HAI_MODEL_OUTPUT_DIR",
-        HERE.parent.parent / ".cache" / MANIFEST["name"],
-    )
-)
-
-
-def prepare_from_modelscope() -> None:
-    """使用 ModelScope 下载权重（首选）。"""
-    from modelscope.hub.snapshot_download import snapshot_download
-
-    print(f"[prepare] ModelScope snapshot_download {MODELSCOPE_ID} -> {OUTPUT_DIR}")
-    snapshot_download(
-        MODELSCOPE_ID,
-        revision=MODELSCOPE_REVISION,
-        local_dir=str(OUTPUT_DIR),
-    )
-
-
-def prepare_from_huggingface() -> None:
-    """使用 HuggingFace（默认 hf-mirror.com 镜像）下载权重（回退）。"""
-    os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
-    from huggingface_hub import snapshot_download
-
-    print(
-        f"[prepare] HuggingFace snapshot_download {HF_ID} "
-        f"(endpoint={os.environ['HF_ENDPOINT']}) -> {OUTPUT_DIR}"
-    )
-    snapshot_download(repo_id=HF_ID, revision=HF_REVISION, local_dir=str(OUTPUT_DIR))
-
-
-def main() -> None:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    try:
-        prepare_from_modelscope()
-    except Exception as exc:  # noqa: BLE001 - 首选失败即回退，保留原因
-        print(f"[prepare] ModelScope failed: {exc}; falling back to HuggingFace", file=sys.stderr)
-        prepare_from_huggingface()
-    print(f"[prepare] Done: {OUTPUT_DIR}")
-
+from model_weights import prepare_model
 
 if __name__ == "__main__":
-    main()
+    prepare_model(HERE / "model.json")

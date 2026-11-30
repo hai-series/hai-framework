@@ -14,9 +14,6 @@ from fastapi.responses import JSONResponse
 from faster_whisper import WhisperModel
 
 MODEL_PATH = os.environ.get("MODEL_PATH", "/opt/models")
-MODEL_REVISION = os.environ.get("HAI_MODEL_REVISION")
-MODELSCOPE_ID = os.environ.get("HAI_MODELSCOPE_ID")
-MODELSCOPE_REVISION = os.environ.get("HAI_MODELSCOPE_REVISION", "master")
 MODEL_NAME = "faster-whisper-large-v3"
 PORT = int(os.environ.get("PORT", "8000"))
 API_KEY = os.environ.get("HAI_MODEL_API_KEY")
@@ -42,21 +39,14 @@ if RUNTIME_COMPUTE == "auto":
     RUNTIME_COMPUTE = "float16" if RUNTIME_DEVICE == "cuda" else "int8"
 
 def ensure_model_path() -> str:
-    """优先复用挂载权重；空目录时从 ModelScope 高速、可恢复地下载。"""
-    model_dir = Path(MODEL_PATH)
-    if (model_dir / "config.json").is_file():
-        return str(model_dir)
-    if MODELSCOPE_ID:
-        from modelscope import snapshot_download
+    """加载通过检查的权重快照，在线时才准备缺失权重。"""
+    from model_weights import ensure_weights, load_manifest
 
-        print(f"[faster-whisper] downloading {MODELSCOPE_ID} to {model_dir}")
-        snapshot_download(
-            MODELSCOPE_ID,
-            revision=MODELSCOPE_REVISION,
-            local_dir=str(model_dir),
-        )
-        return str(model_dir)
-    return MODEL_PATH
+    manifest = load_manifest(Path(__file__).with_name("model.json"))
+    snapshot = ensure_weights(
+        Path(MODEL_PATH), manifest, offline=os.environ.get("HF_HUB_OFFLINE") == "1",
+    )
+    return str(snapshot)
 
 
 resolved_model_path = ensure_model_path()
@@ -64,7 +54,6 @@ whisper_model = WhisperModel(
     resolved_model_path,
     device=RUNTIME_DEVICE,
     compute_type=RUNTIME_COMPUTE,
-    revision=MODEL_REVISION if resolved_model_path == MODEL_PATH and not Path(MODEL_PATH).is_dir() else None,
 )
 
 app = FastAPI(title="hai faster-whisper service")
@@ -103,26 +92,18 @@ async def transcriptions(
 
     # 保存上传音频到临时文件（faster-whisper 从路径读取）
     suffix = Path(file.filename or "audio.wav").suffix or ".wav"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(await file.read())
-        audio_path = tmp.name
-
-    try:
+    with tempfile.TemporaryDirectory(prefix="hai-whisper-") as temporary:
+        audio_path = Path(temporary) / f"audio{suffix}"
+        audio_path.write_bytes(await file.read())
         want_words = bool(timestamp_granularities and "word" in timestamp_granularities)
         segments, info = whisper_model.transcribe(
-            audio_path,
+            str(audio_path),
             language=language,
             initial_prompt=prompt,
             word_timestamps=want_words,
             vad_filter=vad,
         )
         return JSONResponse(build_result(segments, info, want_words))
-    finally:
-        # 无论成功失败都清理临时文件
-        try:
-            os.remove(audio_path)
-        except OSError:
-            pass
 
 
 def build_result(segments, info, want_words: bool) -> dict:

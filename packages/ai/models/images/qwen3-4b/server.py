@@ -16,26 +16,20 @@ HOST = os.environ.get("HOST", "0.0.0.0")
 # 额外 vLLM 参数（如 --max-model-len、--dtype、--tensor-parallel-size），空格分隔
 EXTRA_ARGS = os.environ.get("VLLM_EXTRA_ARGS", "")
 USE_MODELSCOPE = os.environ.get("VLLM_USE_MODELSCOPE", "").lower() in {"1", "true", "yes"}
-MODEL_REVISION = (
-    os.environ.get("HAI_MODELSCOPE_REVISION")
-    if USE_MODELSCOPE
-    else os.environ.get("HAI_MODEL_REVISION")
-)
+MODEL_REVISION = os.environ.get("HAI_MODEL_REVISION")
 
 
 def resolve_model_path() -> str:
-    """ModelScope 模式先解析为固定修订的本地快照，避免 vLLM 再按 Hugging Face ID 校验。"""
-    if not USE_MODELSCOPE or Path(MODEL_PATH).is_dir():
+    """读取已完成的本地权重，在线模式按清单准备独立快照。"""
+    offline = os.environ.get("HF_HUB_OFFLINE") == "1"
+    model_dir = Path(MODEL_PATH)
+    if not offline and not USE_MODELSCOPE and not model_dir.is_dir():
         return MODEL_PATH
 
-    from modelscope.hub.snapshot_download import snapshot_download
+    from model_weights import ensure_weights, load_manifest
 
-    local_path = snapshot_download(
-        MODEL_PATH,
-        revision=MODEL_REVISION,
-    )
-    print(f"[qwen3-4b] ModelScope snapshot: {local_path}", flush=True)
-    return local_path
+    manifest = load_manifest(Path(__file__).with_name("model.json"))
+    return str(ensure_weights(model_dir, manifest, use_modelscope=USE_MODELSCOPE, offline=offline))
 
 
 def build_args() -> list[str]:

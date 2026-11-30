@@ -19,10 +19,6 @@ from fastapi.responses import JSONResponse, Response
 
 MODEL_PATH = os.environ.get("MODEL_PATH", "/opt/models")
 MODEL_NAME = "indextts-2.5"
-MODEL_ID = os.environ.get("HAI_MODEL_ID", "IndexTeam/IndexTTS-2.5")
-MODEL_REVISION = os.environ.get("HAI_MODEL_REVISION")
-MODELSCOPE_ID = os.environ.get("HAI_MODELSCOPE_ID", "IndexTeam/IndexTTS-2.5")
-MODELSCOPE_REVISION = os.environ.get("HAI_MODELSCOPE_REVISION", "master")
 PORT = int(os.environ.get("PORT", "8000"))
 API_KEY = os.environ.get("HAI_MODEL_API_KEY")
 
@@ -72,34 +68,14 @@ def get_engine():
 
 
 def ensure_model_weights() -> Path:
-    """确保官方 IndexTTS-2.5 权重位于 MODEL_PATH；非 bundled 镜像首次使用时下载。"""
-    model_path = Path(MODEL_PATH)
-    if (model_path / "config.yaml").is_file():
-        return model_path
-    if os.environ.get("HF_HUB_OFFLINE") == "1":
-        raise RuntimeError(f"Bundled model weights are incomplete: {model_path}")
+    """加载通过检查的权重快照，在线时才准备缺失权重。"""
+    from model_weights import ensure_weights, load_manifest
 
-    model_path.mkdir(parents=True, exist_ok=True)
-    try:
-        from modelscope.hub.snapshot_download import snapshot_download as modelscope_download
-
-        print(f"[indextts] downloading {MODELSCOPE_ID} from ModelScope to {model_path}")
-        modelscope_download(
-            MODELSCOPE_ID,
-            revision=MODELSCOPE_REVISION,
-            local_dir=str(model_path),
-        )
-    except Exception as exc:  # noqa: BLE001 - 国内源失败时回退官方镜像
-        os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
-        from huggingface_hub import snapshot_download as huggingface_download
-
-        print(f"[indextts] ModelScope failed: {exc}; falling back to HuggingFace")
-        huggingface_download(
-            repo_id=MODEL_ID,
-            revision=MODEL_REVISION,
-            local_dir=str(model_path),
-        )
-    return model_path
+    manifest = load_manifest(Path(__file__).with_name("model.json"))
+    snapshot = ensure_weights(
+        Path(MODEL_PATH), manifest, offline=os.environ.get("HF_HUB_OFFLINE") == "1",
+    )
+    return snapshot
 
 
 def require_auth(authorization: Optional[str]) -> None:
@@ -179,11 +155,16 @@ async def speech(
     require_auth(authorization)
     if response_format not in MIME_BY_FORMAT:
         raise HTTPException(status_code=400, detail=f"unsupported response_format: {response_format}")
+    if sample_rate is not None and sample_rate <= 0:
+        raise HTTPException(status_code=400, detail="sample_rate must be positive")
 
-    speaker_path = await save_upload(speaker_reference)
-    style_path = await save_upload(style_reference) if style_reference is not None else None
-
-    try:
+    with tempfile.TemporaryDirectory(prefix="hai-indextts-") as temporary:
+        directory = Path(temporary)
+        speaker_path = await save_upload(speaker_reference, directory, "speaker")
+        style_path = (
+            await save_upload(style_reference, directory, "style")
+            if style_reference is not None else None
+        )
         duration_factor = resolve_duration_factor(speed)
         wav_bytes, out_rate, channels, applied_speed, duration_matched = synthesize(
             text=text,
@@ -209,9 +190,6 @@ async def speech(
         if duration_matched is not None:
             headers["X-HAI-Duration-Matched"] = "true" if duration_matched else "false"
         return Response(content=audio_bytes, media_type=MIME_BY_FORMAT[response_format], headers=headers)
-    finally:
-        cleanup(speaker_path)
-        cleanup(style_path)
 
 
 def synthesize(
@@ -283,28 +261,35 @@ def infer_once(engine, text, language, speaker_path, style_path, style_strength,
 def encode_audio(wav_bytes: bytes, response_format: str, sample_rate: Optional[int]):
     """将 WAV 转换为请求的输出格式，返回 (bytes, sample_rate, channels)。"""
     rate, channels = wav_meta(wav_bytes)
-    if response_format == "wav":
-        return wav_bytes, rate, channels
-    if response_format == "pcm16":
-        return wav_pcm_data(wav_bytes), rate, channels
-    # mp3 / opus 通过 pydub + ffmpeg 转码
+    if sample_rate in (None, rate):
+        if response_format == "wav":
+            return wav_bytes, rate, channels
+        if response_format == "pcm16":
+            return wav_pcm_data(wav_bytes), rate, channels
+
     from pydub import AudioSegment
 
     segment = AudioSegment.from_wav(io.BytesIO(wav_bytes))
-    if sample_rate:
+    if sample_rate is not None:
         segment = segment.set_frame_rate(sample_rate)
+    if response_format == "pcm16":
+        pcm = segment.set_sample_width(2)
+        return pcm.raw_data, pcm.frame_rate, pcm.channels
     buffer = io.BytesIO()
-    segment.export(buffer, format="mp3" if response_format == "mp3" else "opus")
-    return buffer.getvalue(), segment.frame_rate, segment.channels
+    segment.export(buffer, format=response_format)
+    encoded = buffer.getvalue()
+    if response_format != "wav":
+        # 编码器可以调整采样率，响应头反映传输的实际音频。
+        segment = AudioSegment.from_file(io.BytesIO(encoded), format="ogg" if response_format == "opus" else response_format)
+    return encoded, segment.frame_rate, segment.channels
 
 
-async def save_upload(upload: UploadFile) -> str:
+async def save_upload(upload: UploadFile, directory: Path, name: str) -> str:
     """将上传音频保存到临时文件，返回路径。"""
-    data = await upload.read()
     suffix = Path(upload.filename or "ref.wav").suffix or ".wav"
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        tmp.write(data)
-        return tmp.name
+    path = directory / f"{name}{suffix}"
+    path.write_bytes(await upload.read())
+    return str(path)
 
 
 def wav_meta(wav_bytes: bytes):

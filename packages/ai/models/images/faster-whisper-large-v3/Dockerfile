@@ -27,7 +27,8 @@ RUN sed -i \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py model.json /app/
+COPY --from=hai_model_support model_weights.py required-weight-files.json /app/
 RUN pip install --no-cache-dir \
     "fastapi==0.141.1" \
     "uvicorn[standard]==0.52.3" \

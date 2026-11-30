@@ -56,6 +56,7 @@ export const IMAGES_DIR = join(MODELS_DIR, 'images')
 
 /** 权重缓存目录（不进入 git / npm 发布物） */
 export const CACHE_DIR = join(MODELS_DIR, '.cache')
+const weightRules = JSON.parse(readFileSync(join(MODELS_DIR, 'support', 'required-weight-files.json'), 'utf8'))
 
 /**
  * 模型 Manifest Schema
@@ -1125,12 +1126,100 @@ function normalizeBindMountSource(engine, source) {
 // Container helpers
 // ─────────────────────────────────────────────────────────────
 
-/**
- * 权重目录存在且非空。
- */
-function hasPreparedWeights(directory) {
-  return existsSync(directory)
-    && readdirSync(directory).length > 0
+function weightSources(manifest) {
+  const { model } = manifest
+  if (!model)
+    return []
+  const sources = [
+    {
+      provider: 'huggingface',
+      id: process.env.HAI_MODEL_ID || model.id,
+      revision: process.env.HAI_MODEL_REVISION || model.revision,
+    },
+  ]
+  if (model.modelscope) {
+    sources.unshift({
+      provider: 'modelscope',
+      id: process.env.HAI_MODELSCOPE_ID || model.modelscope.id,
+      revision: process.env.HAI_MODELSCOPE_REVISION || model.modelscope.revision,
+    })
+  }
+  return sources
+}
+
+function readCompleteWeights(directory, name, source) {
+  try {
+    if (!lstatSync(directory).isDirectory())
+      return false
+    const markerFile = join(directory, '.hai-model-weights.json')
+    if (!lstatSync(markerFile).isFile())
+      return false
+    const marker = JSON.parse(readFileSync(markerFile, 'utf8'))
+    if (marker.version !== 1 || marker.model !== name
+      || marker.source?.provider !== source.provider || marker.source.id !== source.id
+      || marker.source.revision !== source.revision || !source.revision) {
+      return false
+    }
+    const files = Object.entries(marker.files)
+    const matchesInventory = files.every(([path, size]) => {
+      const parts = path.split('/')
+      if (path.includes('\\') || path.includes(':') || parts.some(part => !part || part === '.' || part === '..'))
+        return false
+      let filename = directory
+      for (const folder of parts.slice(0, -1)) {
+        filename = join(filename, folder)
+        if (!lstatSync(filename).isDirectory())
+          return false
+      }
+      const stat = lstatSync(join(filename, parts.at(-1)))
+      return stat.isFile() && stat.size === size
+    })
+    if (!matchesInventory)
+      return false
+    const rules = weightRules[name]
+    const required = [...rules.files]
+    for (const prefix of rules.safetensorsDirectories) {
+      const index = `${prefix}model.safetensors.index.json`
+      if (existsSync(join(directory, index))) {
+        if (!Object.hasOwn(marker.files, index))
+          return false
+        const weights = JSON.parse(readFileSync(join(directory, index), 'utf8')).weight_map
+        if (!weights || typeof weights !== 'object' || Array.isArray(weights))
+          return false
+        const shards = Object.values(weights)
+        if (!shards.length || shards.some(shard => typeof shard !== 'string'))
+          return false
+        required.push(index, ...new Set(shards.map(shard => `${prefix}${shard}`)))
+      }
+      else {
+        required.push(`${prefix}model.safetensors`)
+      }
+    }
+    return required.every(file => Object.hasOwn(marker.files, file) && marker.files[file] > 0)
+  }
+  catch {
+    return false
+  }
+}
+
+/** 按首选下载来源查找完整且符合当前清单修订的快照。 */
+function preparedWeights(manifest) {
+  const directory = join(CACHE_DIR, manifest.name)
+  const cache = join(directory, '.hai-weights')
+  if (!existsSync(directory) || !lstatSync(directory).isDirectory())
+    return undefined
+  const children = existsSync(cache) && lstatSync(cache).isDirectory()
+    ? readdirSync(cache).sort()
+    : []
+  for (const source of weightSources(manifest)) {
+    const candidates = [
+      directory,
+      ...children.filter(name => name.startsWith(`${source.provider}-`)).map(name => join(cache, name)),
+    ]
+    const match = candidates.find(path => readCompleteWeights(path, manifest.name, source))
+    if (match)
+      return match
+  }
 }
 
 /**
@@ -1256,6 +1345,15 @@ function cmdBuild(name, args) {
 
   const bundleModel
     = args.includes('--bundle-model')
+  const modelDir = bundleModel
+    ? preparedWeights(manifest)
+    : undefined
+  if (bundleModel && !modelDir) {
+    throw new Error(
+      '--bundle-model requires verified model weights. '
+      + `Run: node models/build.mjs prepare ${name}`,
+    )
+  }
 
   const variant
     = bundleModel
@@ -1346,17 +1444,9 @@ function cmdBuild(name, args) {
     )
   }
 
-  if (bundleModel) {
-    const modelDir
-      = join(CACHE_DIR, name)
+  buildArgs.push('--build-context', `hai_model_support=${join(MODELS_DIR, 'support')}`)
 
-    if (!existsSync(modelDir)) {
-      throw new Error(
-        '--bundle-model requires prepared weights. '
-        + `Run: node models/build.mjs prepare ${name}`,
-      )
-    }
-
+  if (modelDir) {
     /**
      * Dockerfile:
      *
@@ -1522,18 +1612,16 @@ export async function cmdRun(name, args) {
     )
   }
 
-  const modelDir
-    = join(CACHE_DIR, name)
+  const modelDir = bundled
+    ? undefined
+    : preparedWeights(manifest)
 
   /**
    * 已 prepare：
    *
    * 直接挂载本地模型。
    */
-  if (
-    !bundled
-    && hasPreparedWeights(modelDir)
-  ) {
+  if (modelDir) {
     const mountSource
       = normalizeBindMountSource(
         engine,
@@ -1555,70 +1643,15 @@ export async function cmdRun(name, args) {
     !bundled
     && manifest.model
   ) {
-    const modelscope = manifest.model.modelscope
-
-    if (
-      name === 'indextts-2.5'
-      || name === 'faster-whisper-large-v3'
-    ) {
-      runArgs.push(
-        '-v',
-        `hai-model-${name}:/opt/models`,
-      )
-
-      appendEnvironment(
-        runArgs,
-        'MODEL_PATH',
-        '/opt/models',
-      )
-    }
-    else if (name === 'qwen3-4b') {
-      runArgs.push(
-        '-v',
-        `hai-model-${name}:/root/.cache/modelscope`,
-      )
-
-      appendEnvironment(
-        runArgs,
-        'MODEL_PATH',
-        modelscope?.id || manifest.model.id,
-      )
-    }
-
-    appendEnvironment(
-      runArgs,
-      'HAI_MODEL_ID',
-      manifest.model.id,
-    )
-
-    if (modelscope) {
-      appendEnvironment(
-        runArgs,
-        'HAI_MODELSCOPE_ID',
-        modelscope.id,
-      )
-
-      if (modelscope.revision) {
-        appendEnvironment(
-          runArgs,
-          'HAI_MODELSCOPE_REVISION',
-          modelscope.revision,
-        )
-
-        // vLLM 通过统一 revision 参数将固定版本透传给 ModelScope。
-        appendEnvironment(
-          runArgs,
-          'HAI_MODEL_REVISION',
-          modelscope.revision,
-        )
-      }
-    }
-    else if (manifest.model.revision) {
-      appendEnvironment(
-        runArgs,
-        'HAI_MODEL_REVISION',
-        manifest.model.revision,
-      )
+    runArgs.push('-v', `hai-model-${name}:/opt/models`)
+    appendEnvironment(runArgs, 'MODEL_PATH', '/opt/models')
+    for (const source of weightSources(manifest)) {
+      const variable = source.provider === 'modelscope'
+        ? 'HAI_MODELSCOPE'
+        : 'HAI_MODEL'
+      appendEnvironment(runArgs, `${variable}_ID`, source.id)
+      if (source.revision)
+        appendEnvironment(runArgs, `${variable}_REVISION`, source.revision)
     }
   }
 

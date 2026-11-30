@@ -51,7 +51,9 @@ pnpm model indextts-2.5 --device cpu --bundle-model
 pnpm model:run indextts-2.5 --device cpu --bundled --port 8102
 ```
 
-prepare输出固定权重，bundle-model把它装入独立 `*-bundled` 镜像，bundled选择该镜像运行。离线镜像启用HF_HUB_OFFLINE/TRANSFORMERS_OFFLINE；交付前在断网环境实际启动并推理，检查辅助权重也完整。普通在线模式优先ModelScope并复用卷，Hugging Face作为回退。推理源码、基础镜像、Python依赖和所有权重都要在交付前准备。
+prepare 按来源和修订下载权重。每个来源使用单独的暂存目录，通过必需文件和分片检查后原子发布，完成凭证记录来源、修订、文件名和字节数。再次准备或启动只复用校验通过的快照。在线启动优先查找可用快照，缺失时先尝试 ModelScope，再尝试 Hugging Face。两套来源各自使用清单中的修订号。模型服务必需文件依据上游发布目录。 [faster-whisper 权重](https://huggingface.co/Systran/faster-whisper-large-v3/tree/edaa852ec7e145841d8ffdb056a99866b5f0a478) · [IndexTTS 权重](https://huggingface.co/IndexTeam/IndexTTS-2.5/tree/c39ce5ba981572cb187443877ff559dfb246ce63) · [Qwen 权重](https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c)
+
+升级后，旧目录保留原文件。缺少完成凭证的旧目录和校验失败的快照需要重新运行 `pnpm model:prepare <模型>`。用 `pnpm model <模型> --bundle-model` 重建已有的离线镜像，再使用 `pnpm model:run <模型> --bundled`。新镜像启用 `HF_HUB_OFFLINE` 和 `TRANSFORMERS_OFFLINE`，离线缺少完整权重时启动失败。交付前在断网环境实际启动和推理，验证第三方依赖的辅助资产。
 
 ### 接入Framework
 
@@ -111,7 +113,7 @@ Whisper/IndexTTS的 `GET /health` 返回status/model/device，`GET /v1/models` �
 | MODEL_PATH / DEVICE                                               | 容器权重位置与auto/cpu/cuda设备；run按清单和挂载装配                                                           |
 | HAI_MODEL_API_KEY                                                 | 推理认证密钥。宿主已设置时run只通过引擎 `--env HAI_MODEL_API_KEY` 名字传入，不在argv打印值；为空时不启用此认证 |
 | HAI_MODELSCOPE_ID / HAI_MODELSCOPE_REVISION                       | 显式覆盖权重来源及固定revision，需重新验证制品                                                                 |
-| HAI_MODEL_OUTPUT_DIR                                              | prepare输出位置，由构建器注入                                                                                  |
+| HAI_MODEL_OUTPUT_DIR                                              | prepare 的快照缓存根目录，由构建器注入。单个已校验快照的路径由 prepare 输出                                    |
 | --proxy / --http-proxy / --https-proxy / --all-proxy / --no-proxy | 宿主下载代理与绕过；使用容器可达代理才能传入运行/构建                                                          |
 | --container-proxy / HAI_CONTAINER_PROXY                           | 容器显式可达代理，Podman VM不能使用宿主loopback地址                                                            |
 | VLLM_EXTRA_ARGS                                                   | Qwen额外可信推理参数，例如max-model-len；不接受api-key，凭据使用HAI_MODEL_API_KEY                              |

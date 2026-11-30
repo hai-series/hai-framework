@@ -54,7 +54,8 @@ RUN sed -i '/^\[tool\.uv\.sources\]/,$d' pyproject.toml \
 FROM cpu-deps AS cpu
 ENV DEVICE=cpu USE_MODELSCOPE=true HF_ENDPOINT=https://hf-mirror.com PATH="/opt/indextts/.venv/bin:${PATH}"
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py model.json /app/
+COPY --from=hai_model_support model_weights.py required-weight-files.json /app/
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=240s --retries=12 \
     CMD curl -fsS http://127.0.0.1:8000/health || exit 1
@@ -74,7 +75,8 @@ RUN sed -i '/^\[tool\.uv\.sources\]/,$d' pyproject.toml \
 FROM gpu-deps AS gpu
 ENV DEVICE=cuda USE_MODELSCOPE=true HF_ENDPOINT=https://hf-mirror.com PATH="/opt/indextts/.venv/bin:${PATH}"
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py model.json /app/
+COPY --from=hai_model_support model_weights.py required-weight-files.json /app/
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=240s --retries=12 \
     CMD curl -fsS http://127.0.0.1:8000/health || exit 1
