@@ -250,6 +250,9 @@ export async function connectACP(
       throw new ACPFailure('unsupported')
     return handler(context)
   })
+  app.onNotification(methods.client.elicitation.complete, ({ params }) => {
+    options.onElicitationComplete?.(params.elicitationId)
+  })
   app.onRequest(methods.client.elicitation.create, async (context) => {
     if (
       'sessionId' in context.params
@@ -653,14 +656,19 @@ export async function connectACP(
          * await connection.setConfigOption('model', 'coding')
          * ```
          */
-        setConfigOption: (configId: string, value: string) =>
-          request(() =>
+        setConfigOption: (configId: string, value: string | boolean) => {
+          if (typeof value === 'boolean' && !capabilities.session?.configOptions?.boolean)
+            throw new ACPFailure('unsupported')
+          return request(() =>
             connection.agent.request(methods.agent.session.setConfigOption, {
               sessionId: sessionId!,
               configId,
-              value,
+              ...(typeof value === 'boolean'
+                ? { type: 'boolean' as const, value }
+                : { value }),
             }),
-          ),
+          )
+        },
       }
     }
     return {

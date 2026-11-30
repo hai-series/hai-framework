@@ -157,6 +157,15 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           },
         },
         acpPolicy: {
+          interactiveElicitation: true,
+          readTerminal: async (scope, _session, terminalId) => scope.userId === 'alice' && terminalId === 'terminal-1'
+            ? {
+                output: '\u001B[32mok\u001B[0m',
+                truncated: false,
+                exitStatus: { exitCode: 0 },
+              }
+            : undefined,
+          allowSessionConfig: (scope, _session, option) => scope.userId === 'alice' && option.id === 'speed',
           allowContext: (scope, _agent, context) => scope.userId === 'alice' && context.fileIds?.every(id => id === 'project-notes') === true,
           resolveContext: async () => ({
             blocks: [
@@ -335,13 +344,51 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           title: 'Project notes',
           excerpt: 'private project notes',
         },
+        { type: 'thought', text: 'Checking notes', messageId: 'thought-1' },
+        {
+          type: 'plan',
+          entries: [
+            { content: 'Read notes', status: 'in_progress', priority: 'high' },
+          ],
+        },
+        {
+          type: 'commands',
+          commands: [
+            { name: 'test', description: 'Run tests', inputHint: 'pattern' },
+          ],
+        },
+        expect.objectContaining({
+          type: 'config',
+          options: [
+            expect.objectContaining({ id: 'speed', type: 'boolean', currentValue: false }),
+          ],
+        }),
         expect.objectContaining({ type: 'tool', id: 'timeline-tool', status: 'in_progress' }),
         expect.objectContaining({
           type: 'tool',
           id: 'timeline-tool',
           status: 'completed',
           result: expect.stringContaining('result visible'),
+          content: [
+            {
+              type: 'diff',
+              path: 'notes.txt',
+              oldText: null,
+              newText: 'Updated notes',
+            },
+            {
+              type: 'terminal',
+              terminalId: 'terminal-1',
+            },
+          ],
         }),
+        {
+          type: 'terminal',
+          terminalId: 'terminal-1',
+          output: 'ok',
+          truncated: false,
+          exitCode: 0,
+        },
         { type: 'usage', used: 42, size: 1000 },
         { type: 'text', text: 'private project notes' },
       ]))
@@ -365,6 +412,85 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         output: {
           json: { answer: 7 },
         },
+      })
+      expect(value(await review.setConfigOption('speed', true))).toMatchObject({
+        type: 'config',
+        revision: 1,
+        options: [
+          {
+            id: 'speed',
+            type: 'boolean',
+            currentValue: true,
+            editable: true,
+          },
+        ],
+      })
+      expect(await review.setConfigOption('speed', 'yes')).toMatchObject({ success: false })
+      expect(await review.setConfigOption('undeclared', true)).toMatchObject({ success: false })
+      let elicitationId: string | undefined
+      const answering = review.prompt('elicitation', {
+        onEvent: (event) => {
+          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && typeof event.id === 'string')
+            elicitationId = event.id
+        },
+      })
+      await expect.poll(() => elicitationId).toBeDefined()
+      expect(await bob.elicitations.respond(elicitationId!, {
+        action: 'accept',
+        content: { choice: 'small' },
+      })).toMatchObject({ success: false })
+      expect(await alice.elicitations.respond(elicitationId!, {
+        action: 'accept',
+        content: { choice: 'invalid' },
+      })).toMatchObject({ success: false })
+      value(await alice.elicitations.respond(elicitationId!, {
+        action: 'accept',
+        content: { choice: 'large' },
+      }))
+      expect(value(await answering)).toMatchObject({
+        output: { text: 'large' },
+      })
+      expect(await alice.elicitations.respond(elicitationId!, { action: 'cancel' })).toMatchObject({ success: false })
+      const cancelled = value(await review.submit({ prompt: 'elicitation', idempotencyKey: 'form-cancel' }))
+      let cancelledId: string | undefined
+      await expect.poll(async () => {
+        const pending = value(await alice.tasks.events(cancelled.taskId))
+        for (const { data } of pending) {
+          if (data && typeof data === 'object' && !Array.isArray(data) && data.type === 'elicitation' && typeof data.id === 'string')
+            cancelledId = data.id
+        }
+        return cancelledId
+      }).toBeDefined()
+      value(await alice.tasks.cancel(cancelled.taskId))
+      await expect.poll(async () => value(await alice.tasks.get(cancelled.taskId)).status).toBe('cancelled')
+      expect(await alice.elicitations.respond(cancelledId!, {
+        action: 'accept',
+        content: { choice: 'small' },
+      })).toMatchObject({ success: false })
+      const urlEvents: unknown[] = []
+      let urlId: string | undefined
+      const external = review.prompt('elicitation-url', {
+        onEvent: (event) => {
+          urlEvents.push(event)
+          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && event.mode === 'url' && typeof event.id === 'string')
+            urlId = event.id
+        },
+      })
+      await expect.poll(() => urlId).toBeDefined()
+      value(await alice.elicitations.respond(urlId!, { action: 'accept' }))
+      expect(value(await external)).toMatchObject({
+        output: { text: 'accept' },
+      })
+      expect(urlEvents).toContainEqual({ type: 'elicitation-complete', id: urlId })
+      expect(urlEvents).toContainEqual(expect.objectContaining({
+        type: 'config',
+        revision: 1,
+        options: [
+          expect.objectContaining({ id: 'speed', currentValue: true }),
+        ],
+      }))
+      expect(value(await review.prompt('elicitation-pattern'))).toMatchObject({
+        output: { text: 'decline' },
       })
       const streamed: unknown[] = []
       for await (const event of review.stream('streamed'))

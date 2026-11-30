@@ -53,6 +53,7 @@ const notInitializedACP: ACPOperations = {
     run: () => Promise.resolve(notInitialized.result()),
     agents: notInitialized.proxy<ReturnType<ACPOperations['scoped']>['agents']>(),
     approvals: notInitialized.proxy<ReturnType<ACPOperations['scoped']>['approvals']>(),
+    elicitations: notInitialized.proxy<ReturnType<ACPOperations['scoped']>['elicitations']>(),
     tasks: notInitialized.proxy<ReturnType<ACPOperations['scoped']>['tasks']>(),
     sessions: notInitialized.proxy<ReturnType<ACPOperations['scoped']>['sessions']>(),
   }),

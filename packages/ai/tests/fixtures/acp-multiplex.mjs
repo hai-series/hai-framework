@@ -2,9 +2,27 @@ import process from 'node:process'
 import { createInterface } from 'node:readline'
 
 let count = 0
-const sessions = new Set()
+const sessions = new Map()
 const approvals = new Map()
+const forms = new Map()
 const input = createInterface({ input: process.stdin })
+function options(value) {
+  return [
+    {
+      id: 'speed',
+      name: 'Speed',
+      category: 'speed',
+      type: 'boolean',
+      currentValue: value,
+    },
+  ]
+}
+function update(sessionId, value) {
+  send({
+    method: 'session/update',
+    params: { sessionId, update: value },
+  })
+}
 function send(message) {
   process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
 }
@@ -29,13 +47,35 @@ input.on('line', (line) => {
       })
     case 'session/new': {
       const sessionId = `native-${++count}`
-      sessions.add(sessionId)
-      return reply({ sessionId })
+      sessions.set(sessionId, false)
+      update(sessionId, {
+        sessionUpdate: 'available_commands_update',
+        availableCommands: [
+          {
+            name: 'test',
+            description: 'Run tests',
+            input: { hint: 'pattern' },
+          },
+        ],
+      })
+      return reply({
+        sessionId,
+        configOptions: options(false),
+      })
     }
     case 'session/close':
       sessions.delete(params.sessionId)
       return reply({})
-    case 'session/prompt':
+    case 'session/cancel':
+      if (forms.has(params.sessionId))
+        forms.set(params.sessionId, true)
+      return undefined
+    case 'session/set_config_option':
+      sessions.set(params.sessionId, params.value)
+      return reply({
+        configOptions: options(params.value),
+      })
+    case 'session/prompt': {
       if (!sessions.has(params.sessionId)) {
         return send({
           id,
@@ -98,8 +138,82 @@ input.on('line', (line) => {
         })
         return undefined
       }
-      if (params.prompt.at(-1).text === 'timeline') {
+      const text = params.prompt.at(-1).text
+      if (text === 'elicitation' || text === 'elicitation-pattern') {
+        const requestId = `elicitation-${params.sessionId}-${id}`
+        forms.set(params.sessionId, false)
+        approvals.set(requestId, (decision) => {
+          const cancelled = forms.get(params.sessionId)
+          forms.delete(params.sessionId)
+          update(params.sessionId, {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: decision?.content?.choice ?? decision?.action ?? 'unknown' },
+          })
+          reply({
+            stopReason: cancelled ? 'cancelled' : 'end_turn',
+          })
+        })
+        send({
+          id: requestId,
+          method: 'elicitation/create',
+          params: {
+            sessionId: params.sessionId,
+            mode: 'form',
+            message: 'Choose a strategy',
+            requestedSchema: {
+              type: 'object',
+              properties: {
+                choice: {
+                  type: 'string',
+                  enum: ['small', 'large'],
+                  ...(text === 'elicitation-pattern' && { pattern: '^small$' }),
+                },
+              },
+              required: ['choice'],
+            },
+          },
+        })
+        return undefined
+      }
+      if (text === 'elicitation-url') {
+        const requestId = `elicitation-${params.sessionId}-${id}`
+        approvals.set(requestId, (decision) => {
+          send({
+            method: 'elicitation/complete',
+            params: { elicitationId: requestId },
+          })
+          update(params.sessionId, {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: decision?.action ?? 'unknown' },
+          })
+          reply({ stopReason: 'end_turn' })
+        })
+        send({
+          id: requestId,
+          method: 'elicitation/create',
+          params: {
+            sessionId: params.sessionId,
+            mode: 'url',
+            message: 'Continue on external site',
+            url: 'https://example.test/authorize',
+            elicitationId: requestId,
+          },
+        })
+        return undefined
+      }
+      if (text === 'timeline') {
         for (const update of [
+          {
+            sessionUpdate: 'agent_thought_chunk',
+            content: { type: 'text', text: 'Checking notes' },
+            messageId: 'thought-1',
+          },
+          {
+            sessionUpdate: 'plan',
+            entries: [
+              { content: 'Read notes', status: 'in_progress', priority: 'high' },
+            ],
+          },
           {
             sessionUpdate: 'tool_call',
             toolCallId: 'timeline-tool',
@@ -112,6 +226,18 @@ input.on('line', (line) => {
             toolCallId: 'timeline-tool',
             status: 'completed',
             rawOutput: { text: 'result visible', authToken: 'fixture-secret' },
+            content: [
+              {
+                type: 'diff',
+                path: '/workspace/notes.txt',
+                oldText: null,
+                newText: 'Updated notes',
+              },
+              {
+                type: 'terminal',
+                terminalId: 'terminal-1',
+              },
+            ],
           },
           { sessionUpdate: 'usage_update', used: 42, size: 1000 },
         ]) {
@@ -138,6 +264,7 @@ input.on('line', (line) => {
         reply({ stopReason: 'end_turn' })
       }, 5)
       return undefined
+    }
     default:
       if (id !== undefined) {
         send({

@@ -44,6 +44,8 @@ export type ACPTransport
 export interface ACPClientOptions {
   /** 接收原生会话事件，包括 session/new 完成前的事件；抛错将关闭连接。 */
   onEvent?: (event: SessionNotification) => void
+  /** 接收原生 URL 询问完成通知；宿主核对待完成请求的归属。 */
+  onElicitationComplete?: (id: string) => void
   /** 可信客户端回调实现；未提供权限回调时默认拒绝。 */
   handlers?: Partial<ClientRequestHandlersByMethod>
   /** 向智能体声明的能力；声明的文件、终端和 elicitation 能力必须配齐回调。 */

@@ -1,4 +1,4 @@
-import type { ContentBlock, McpServer, RequestPermissionRequest, RequestPermissionResponse, SessionNotification } from '@agentclientprotocol/sdk'
+import type { ContentBlock, CreateElicitationResponse, McpServer, RequestPermissionRequest, RequestPermissionResponse, SessionConfigOption, SessionNotification, TerminalOutputResponse } from '@agentclientprotocol/sdk'
 
 import type { HaiResult } from '@h-ai/core'
 import type { RunnerContext, RunnerExecution, RunnerFunctions, RunnerJson, RunnerProcess, RunnerScope, RunnerSubmit } from '@h-ai/runner'
@@ -11,12 +11,14 @@ import type { ACPAgentAdapter } from './ai-acp-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { CreateElicitationRequest } from '@agentclientprotocol/sdk'
 import { core } from '@h-ai/core'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv'
 import { z } from 'zod'
 import { nativeAdapterCapabilities, resolveAgentModels, resolveEnvironment } from './ai-acp-adapters.js'
 import { connectACP } from './ai-acp-client.js'
 import { acpError, ACPFailure } from './ai-acp-errors.js'
+import { acpDisplayText, canEditSessionConfig, displayCommands, displayConfig, displayPlan, displayTerminal, displayToolContent, elicitationDecisionSchema, elicitationFormSchema, elicitationUrl, sessionConfigChangeSchema, validElicitationContent, validSessionConfigValue } from './ai-acp-interactions.js'
 import { createACPMaintenance } from './ai-acp-maintenance.js'
 import { platformOptionsSchema, platformRequestSchema, platformRunSchema, platformScopeSchema } from './ai-acp-platform-config.js'
 import { diffSnapshot, projectBudget } from './ai-acp-project.js'
@@ -80,6 +82,12 @@ export interface ACPPlatformPolicy {
   commitMemory?: (input: { scope: RunnerScope, sessionId: string, turnId: string, context: NonNullable<ACPPlatformRequest['context']>, text: string }, signal: AbortSignal) => Promise<void>
   /** 解析已授权技能的正文或原生指令。 */
   resolveSkills?: (scope: RunnerScope, agentId: string, skillIds: readonly string[], signal: AbortSignal) => Promise<ContentBlock[]>
+  /** 由提供交互响应入口的应用开启原生表单和 URL 询问。 */
+  interactiveElicitation?: boolean
+  /** 允许一次已公布的模型或参数变更。按已知 Agent 和选项值放行，不能改变受管执行或审批规则。 */
+  allowSessionConfig?: (scope: RunnerScope, sessionId: string, option: { agentId: string, id: string, category: string, value: string | boolean }) => boolean | Promise<boolean>
+  /** 从已授权的宿主终端读取输出快照。应验证给定主体、会话与终端的归属。 */
+  readTerminal?: (scope: RunnerScope, sessionId: string, terminalId: string, signal: AbortSignal) => Promise<TerminalOutputResponse | undefined>
   /** 核对当前 ACL 和原生操作，返回绑定真实对象与操作的规则键。返回 undefined 时拒绝。 */
   resolvePermission?: (scope: RunnerScope, sessionId: string, tool: RequestPermissionRequest['toolCall']) => { key: string, summary: string } | undefined | Promise<{ key: string, summary: string } | undefined>
 }
@@ -120,6 +128,11 @@ interface ApprovalRecord {
   sessionId: string
   deadline: number
   decision?: ACPApprovalDecision
+  elicitation?: {
+    mode: 'form' | 'url'
+    form?: z.output<typeof elicitationFormSchema>
+    decision?: z.output<typeof elicitationDecisionSchema>
+  }
 }
 
 /**
@@ -224,6 +237,10 @@ interface WorkerConnection {
   signal: AbortSignal
   nativeIds: Map<string, string>
   approvals: Map<string, (request: RequestPermissionRequest) => Promise<RequestPermissionResponse>>
+  elicitations: Map<string, (request: CreateElicitationRequest) => Promise<CreateElicitationResponse>>
+  urlCompletions: Map<string, () => void>
+  activeUrls: Set<string>
+  interactions: Map<string, { config?: SessionConfigOption[], commands?: ReturnType<typeof displayCommands>, configRevision: number }>
   lastUse: number
   snapshot: string
   project?: { source: ACPProjectSnapshot, capture: RunnerProcess['snapshot'], maxBytes: number }
@@ -713,6 +730,8 @@ export function createACPPlatform(deps: {
     }))
     process.stderr.resume()
     const pendingApprovals: WorkerConnection['approvals'] = new Map()
+    const pendingElicitations: WorkerConnection['elicitations'] = new Map()
+    const urlCompletions: WorkerConnection['urlCompletions'] = new Map()
     const connection = await connectACP({
       type: 'pipe',
       stdin: process.stdin,
@@ -720,7 +739,32 @@ export function createACPPlatform(deps: {
       close: async () => { unwrap(await process.close()) },
     }, {
       signal: context.signal,
+      capabilities: {
+        ...(policy?.interactiveElicitation && {
+          elicitation: { form: {}, url: {} },
+        }),
+        session: {
+          configOptions: { boolean: {} },
+        },
+      },
+      onElicitationComplete: (id) => {
+        const complete = urlCompletions.get(id)
+        if (complete) {
+          urlCompletions.delete(id)
+          complete()
+        }
+      },
       handlers: {
+        'elicitation/create': async ({ params }) => {
+          if (!policy?.interactiveElicitation)
+            throw new ACPFailure('unsupported')
+          const respond = 'sessionId' in params && typeof params.sessionId === 'string'
+            ? pendingElicitations.get(params.sessionId)
+            : undefined
+          return respond
+            ? respond(params)
+            : { action: 'cancel' }
+        },
         'session/request_permission': async ({ params }) => {
           const approve = pendingApprovals.get(params.sessionId)
           return approve
@@ -739,6 +783,10 @@ export function createACPPlatform(deps: {
       signal: context.signal,
       nativeIds: new Map(),
       approvals: pendingApprovals,
+      elicitations: pendingElicitations,
+      urlCompletions,
+      activeUrls: new Set(),
+      interactions: new Map(),
       lastUse: performance.now(),
       snapshot,
       ...(project && {
@@ -898,6 +946,75 @@ export function createACPPlatform(deps: {
     }
   }
 
+  async function decideElicitation(
+    binding: SessionBinding,
+    sessionId: string,
+    context: RunnerContext,
+    request: CreateElicitationRequest,
+    onAcceptedUrl: (nativeId: string, id: string) => void,
+    timeout: number,
+  ): Promise<CreateElicitationResponse> {
+    if (context.signal.aborted)
+      return { action: 'cancel' }
+    const formRequest = CreateElicitationRequest.isForm(request)
+      ? request
+      : undefined
+    const urlRequest = CreateElicitationRequest.isUrl(request)
+      ? request
+      : undefined
+    const form = formRequest
+      ? elicitationFormSchema.safeParse(formRequest.requestedSchema)
+      : undefined
+    const url = urlRequest
+      ? elicitationUrl(urlRequest.url)
+      : undefined
+    if (!form?.success && !url)
+      return { action: 'decline' }
+    const mode = form?.success ? 'form' : 'url'
+    const toolCallId = 'toolCallId' in request && typeof request.toolCallId === 'string'
+      ? request.toolCallId.slice(0, 200)
+      : undefined
+    const id = randomUUID()
+    const deadline = await approvals.currentTime() + timeout
+    await approvals.save(id, {
+      scope: binding.scope,
+      sessionId,
+      deadline,
+      elicitation: {
+        mode,
+        ...(form?.success && { form: form.data }),
+      },
+    })
+    try {
+      unwrap(await context.emit(json({
+        type: 'elicitation',
+        id,
+        mode,
+        message: acpDisplayText(request.message, 2000),
+        deadline,
+        ...(toolCallId && { toolCallId }),
+        ...(form?.success && { schema: form.data }),
+        ...(url && { url }),
+      })))
+      while (!context.signal.aborted && await approvals.currentTime() < deadline) {
+        const decision = (await approvals.get(id))?.elicitation?.decision
+        if (decision && !context.signal.aborted && await approvals.currentTime() < deadline) {
+          if (decision.action === 'accept' && urlRequest)
+            onAcceptedUrl(urlRequest.elicitationId, id)
+          unwrap(await context.emit({ type: 'elicitation-resolved', id, action: decision.action }))
+          return decision
+        }
+        await delay(40, undefined, { signal: context.signal }).catch(() => {})
+      }
+      if (!context.signal.aborted)
+        unwrap(await context.emit({ type: 'elicitation-resolved', id, action: 'cancel' }))
+      return { action: 'cancel' }
+    }
+    finally {
+      await approvals.remove(id)
+    }
+  }
+
   async function control(input: RunnerJson, context: RunnerContext) {
     const command = object(input)
     if (!context.parentId || typeof command.sessionId !== 'string')
@@ -948,6 +1065,7 @@ export function createACPPlatform(deps: {
     finally {
       worker.sessions.delete(id)
       worker.nativeIds.delete(id)
+      worker.interactions.delete(id)
       await revokeTools(worker, id)
     }
   }
@@ -999,7 +1117,15 @@ export function createACPPlatform(deps: {
     if (!channel) {
       if (worker.sessions.size >= 64)
         throw new ACPFailure('busy')
-      channel = worker.connection.channel()
+      const interaction: NonNullable<ReturnType<WorkerConnection['interactions']['get']>> = { configRevision: 0 }
+      channel = worker.connection.channel(({ update }) => {
+        if (update.sessionUpdate === 'config_option_update') {
+          interaction.config = update.configOptions.slice(0, 32)
+          interaction.configRevision++
+        }
+        if (update.sessionUpdate === 'available_commands_update')
+          interaction.commands = displayCommands(update.availableCommands)
+      })
       const tools = toolIds.length && policy?.bindTools
         ? await policy.bindTools(binding.scope, id, toolIds, worker.signal)
         : undefined
@@ -1013,6 +1139,8 @@ export function createACPPlatform(deps: {
           throw new ACPFailure('unsupported', { parameter: 'tools.allow' })
         const native = await channel.createSession('/workspace', tools?.servers)
         worker.nativeIds.set(id, native.sessionId)
+        interaction.config ??= native.configOptions?.slice(0, 32)
+        worker.interactions.set(id, interaction)
       }
       catch (error) {
         await tools?.revoke()
@@ -1036,6 +1164,27 @@ export function createACPPlatform(deps: {
     }
     if (command.op === 'open')
       return null
+    const interaction = worker.interactions.get(id)
+    const configEditable = binding.mode !== 'shared' && !!policy?.allowSessionConfig
+    if (command.op === 'config') {
+      const { id: configId, value } = sessionConfigChangeSchema.parse(command.config)
+      const option = interaction?.config?.find(option => option.id === configId)
+      if (!configEditable || !interaction || !option?.category || !canEditSessionConfig(option)
+        || !validSessionConfigValue(option, value)
+        || !await policy?.allowSessionConfig?.(binding.scope, id, {
+          agentId: binding.request.agentId,
+          id: configId,
+          category: option.category,
+          value,
+        })) {
+        return { error: 'unsupported' }
+      }
+      context.signal.throwIfAborted()
+      const next = await channel.setConfigOption(configId, value)
+      interaction.config = next.configOptions.slice(0, 32)
+      interaction.configRevision++
+      return json(displayConfig(interaction.config, configEditable, interaction.configRevision))
+    }
     if (command.op !== 'prompt' || (typeof command.prompt !== 'string' && !Array.isArray(command.prompt)))
       throw new ACPFailure('invalid')
     const prompt = nativeContent(command.prompt)
@@ -1092,6 +1241,24 @@ export function createACPPlatform(deps: {
     let toolEvents = 0
     let usage: { used: number, size: number } | undefined
     const pendingTools = new Map<string, RequestPermissionRequest['toolCall']>()
+    let interactionBytes = 0
+    const terminalOutputs = new Map<string, string | undefined>()
+    const completedTerminals = new Set<string>()
+    const turnController = new AbortController()
+    const terminalController = new AbortController()
+    function reserveDisplay(event: RunnerJson) {
+      const bytes = Buffer.byteLength(JSON.stringify(event))
+      if (interactionBytes + bytes > 2 * 1024 * 1024)
+        return false
+      interactionBytes += bytes
+      return true
+    }
+    function display(event: RunnerJson) {
+      if (reserveDisplay(event)) {
+        flush()
+        emit(event)
+      }
+    }
     const started = channel.subscribe((event: SessionNotification) => {
       const update = event.update
       if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
@@ -1100,6 +1267,13 @@ export function createACPPlatform(deps: {
           const input = toolPreview(update.rawInput)
           const result = toolPreview(update.rawOutput)
           const title = toolPreview(update.title ?? update.name)
+          const content = update.content && displayToolContent(update.content)
+          if (content) {
+            for (const item of content) {
+              if (item.type === 'terminal' && terminalOutputs.size < 8 && !terminalOutputs.has(item.terminalId))
+                terminalOutputs.set(item.terminalId, undefined)
+            }
+          }
           emit({
             type: 'tool',
             id: update.toolCallId.slice(0, 200),
@@ -1108,6 +1282,7 @@ export function createACPPlatform(deps: {
             ...(update.status && { status: update.status }),
             ...(input && { input }),
             ...(result && { result }),
+            ...(content && reserveDisplay(content) && { content }),
           })
         }
         const previous = pendingTools.get(update.toolCallId)
@@ -1130,6 +1305,21 @@ export function createACPPlatform(deps: {
           }
         }
       }
+      if (update.sessionUpdate === 'agent_thought_chunk' && update.content.type === 'text') {
+        display({
+          type: 'thought',
+          text: acpDisplayText(update.content.text, 4000),
+          ...(update.messageId && {
+            messageId: update.messageId.slice(0, 200),
+          }),
+        })
+      }
+      if (update.sessionUpdate === 'plan')
+        display(displayPlan(update.entries))
+      if (update.sessionUpdate === 'available_commands_update' && interaction?.commands)
+        display(interaction.commands)
+      if (update.sessionUpdate === 'config_option_update' && interaction?.config)
+        display(displayConfig(interaction.config, configEditable, interaction.configRevision))
       if (update.sessionUpdate === 'usage_update'
         && Number.isSafeInteger(update.used) && update.used >= 0
         && Number.isSafeInteger(update.size) && update.size > 0) {
@@ -1155,13 +1345,75 @@ export function createACPPlatform(deps: {
         emit({ type: 'text', text })
       }
     }
+    if (interaction?.commands)
+      display(interaction.commands)
+    if (interaction?.config)
+      display(displayConfig(interaction.config, configEditable, interaction.configRevision))
     const timer = setInterval(flush, 50)
     const nativeId = worker.nativeIds.get(id)!
     const toolSignal = worker.toolBindings.get(id)?.signal
-    const turnSignal = toolSignal
-      ? AbortSignal.any([context.signal, toolSignal])
-      : context.signal
+    const turnSignal = AbortSignal.any([
+      context.signal,
+      turnController.signal,
+      ...(toolSignal
+        ? [toolSignal]
+        : []),
+    ])
     const permissionContext = { ...context, signal: turnSignal }
+    const readTerminal = policy?.readTerminal
+    const subject = binding.scope
+    let polling: Promise<void> | undefined
+    function pollTerminals() {
+      if (!readTerminal || !terminalOutputs.size || polling || turnSignal.aborted)
+        return polling
+      const signal = AbortSignal.any([
+        turnSignal,
+        terminalController.signal,
+        AbortSignal.timeout(1000),
+      ])
+      polling = Promise.allSettled([...terminalOutputs].map(async ([terminalId, previous]) => {
+        if (completedTerminals.has(terminalId))
+          return
+        const snapshot = await readTerminal(subject, id, terminalId, signal)
+        if (!snapshot || signal.aborted)
+          return
+        const event = displayTerminal(terminalId, snapshot)
+        const current = JSON.stringify(event)
+        if (current !== previous) {
+          terminalOutputs.set(terminalId, current)
+          display(event)
+        }
+        if (snapshot.exitStatus)
+          completedTerminals.add(terminalId)
+      })).then(() => { polling = undefined })
+      return polling
+    }
+    const terminalTimer = readTerminal && setInterval(pollTerminals, 150)
+    const urlIds = new Set<string>()
+    let elicitationCount = 0
+    worker.elicitations.set(nativeId, async (request) => {
+      const urlId = CreateElicitationRequest.isUrl(request)
+        ? request.elicitationId
+        : undefined
+      if (turnSignal.aborted || elicitationCount++ >= 8
+        || (urlId && worker.activeUrls.has(urlId))) {
+        return { action: 'cancel' }
+      }
+      if (urlId)
+        worker.activeUrls.add(urlId)
+      try {
+        flush()
+        await writes
+        return await decideElicitation(binding, id, permissionContext, request, (nativeId, id) => {
+          urlIds.add(nativeId)
+          worker.urlCompletions.set(nativeId, () => display({ type: 'elicitation-complete', id }))
+        }, effective.limits.approvalTimeoutMs)
+      }
+      finally {
+        if (urlId && !urlIds.has(urlId))
+          worker.activeUrls.delete(urlId)
+      }
+    })
     worker.approvals.set(nativeId, (request) => {
       const fromEvent = pendingTools.get(request.toolCall.toolCallId)
       const explicit = request.toolCall
@@ -1191,6 +1443,13 @@ export function createACPPlatform(deps: {
       ], turnSignal)
       if (toolSignal?.aborted)
         return { error: 'closed' }
+      const terminalPoll = pollTerminals()
+      if (terminalPoll) {
+        await Promise.race([
+          terminalPoll,
+          delay(200),
+        ])
+      }
       flush()
       if (usage)
         emit({ type: 'usage', ...usage })
@@ -1252,6 +1511,14 @@ export function createACPPlatform(deps: {
     }
     finally {
       clearInterval(timer)
+      if (terminalTimer)
+        clearInterval(terminalTimer)
+      turnController.abort()
+      worker.elicitations.delete(nativeId)
+      for (const urlId of urlIds) {
+        worker.urlCompletions.delete(urlId)
+        worker.activeUrls.delete(urlId)
+      }
       worker.approvals.delete(nativeId)
       started()
     }
@@ -1391,7 +1658,9 @@ export function createACPPlatform(deps: {
           op,
           sessionId: id,
           ...(state.singleTurn && { singleTurn: true }),
-          ...(input !== undefined && { prompt: input }),
+          ...(input !== undefined && (op === 'config'
+            ? { config: input }
+            : { prompt: input })),
           ...(changes && (changes.context || changes.limits || changes.output) && {
             options: json(changes),
           }),
@@ -1419,7 +1688,7 @@ export function createACPPlatform(deps: {
       }
       const output = await wait(state.workerScope, accepted.taskId, observer)
       if (output && typeof output === 'object' && !Array.isArray(output)
-        && (output.error === 'output' || output.error === 'busy' || output.error === 'closed')) {
+        && (output.error === 'output' || output.error === 'busy' || output.error === 'closed' || output.error === 'unsupported')) {
         throw new ACPFailure(output.error, { taskId: accepted.taskId })
       }
       return { taskId: accepted.taskId, output, effectiveOptions: accepted.effectiveOptions }
@@ -1486,6 +1755,26 @@ export function createACPPlatform(deps: {
           const state = await binding(id)
           const input = platformRunSchema.shape.prompt.parse(content)
           return submit(state, id, 'prompt', input, undefined, observer)
+        }),
+        /**
+         * 更改已由智能体公布、且受管策略允许的模型或参数。返回智能体确认的完整设置。
+         * @example
+         * ```ts
+         * import { ai } from '@h-ai/ai'
+         * const scoped = ai.acp.scoped({ tenantId: 'team', userId: 'alice' })
+         * const session = await scoped.sessions.get('session-id')
+         * if (session.success) {
+         *   const result = await session.data.setConfigOption('speed', true)
+         *   if (result.success) void result.data
+         * }
+         * ```
+         */
+        setConfigOption: (configId: string, value: string | boolean) => protectedCall(async () => {
+          const state = await binding(id)
+          if (state.closed)
+            throw new ACPFailure('closed')
+          const config = sessionConfigChangeSchema.parse({ id: configId, value })
+          return (await submit(state, id, 'config', config)).output
         }),
         close: () => protectedCall(async () => stop(await binding(id), id)),
         /** 从持久事件读取当前轮次的输出与授权请求。 */
@@ -1636,11 +1925,48 @@ export function createACPPlatform(deps: {
             throw new ACPFailure('invalid')
           }
           const previous = await approvals.readVersioned(approvalId)
-          if (!previous || previous.data.scope.tenantId !== subject.tenantId || previous.data.scope.userId !== subject.userId)
+          if (!previous || previous.data.elicitation || previous.data.scope.tenantId !== subject.tenantId || previous.data.scope.userId !== subject.userId)
             throw new ACPFailure('missing')
           if (previous.data.decision || !await approvals.compareAndSwap(approvalId, {
             expectedVersion: previous.version,
             data: { ...previous.data, decision },
+            notAfter: previous.data.deadline,
+          })) {
+            throw new ACPFailure('conflict')
+          }
+        }),
+      },
+      elicitations: {
+        /**
+         * 回答当前主体的待处理询问。表单值在服务端按公布的 Schema 验证。
+         * @example
+         * ```ts
+         * import { ai } from '@h-ai/ai'
+         * const scoped = ai.acp.scoped({ tenantId: 'team', userId: 'alice' })
+         * const result = await scoped.elicitations.respond('request-id', { action: 'accept', content: { choice: 'small' } })
+         * if (result.success) void result.data
+         * ```
+         */
+        respond: (id: string, input: z.input<typeof elicitationDecisionSchema>) => protectedCall(async () => {
+          const subject = scope()
+          const decision = elicitationDecisionSchema.parse(input)
+          const previous = await approvals.readVersioned(id)
+          const pending = previous?.data.elicitation
+          if (!previous || !pending || previous.data.scope.tenantId !== subject.tenantId || previous.data.scope.userId !== subject.userId)
+            throw new ACPFailure('missing')
+          if (decision.action === 'accept') {
+            if (pending.mode === 'url'
+              ? decision.content !== undefined
+              : !pending.form || !validElicitationContent(pending.form, decision.content ?? {})) {
+              throw new ACPFailure('invalid')
+            }
+          }
+          if (pending.decision || !await approvals.compareAndSwap(id, {
+            expectedVersion: previous.version,
+            data: {
+              ...previous.data,
+              elicitation: { ...pending, decision },
+            },
             notAfter: previous.data.deadline,
           })) {
             throw new ACPFailure('conflict')
