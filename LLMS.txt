@@ -37,7 +37,7 @@
 | @h-ai/iam | [登录、会话、账号与角色更新、一次性票据](packages/cli/templates/skills/hai-iam/SKILL.md)，[账号锁定与 Redis 状态](docs/usage/data/iam.md#cache-iam-login-failures)，[LDAP 身份迁移](docs/usage/function/iam.md#ldap-identity-migration) |
 | @h-ai/reach | [邮件、短信、API 通知、敏感投递与免打扰](packages/cli/templates/skills/hai-reach/SKILL.md) |
 | @h-ai/feedback | [首帖现场、双向回复、补充请求、限额与保留期限](packages/cli/templates/skills/hai-feedback/SKILL.md) |
-| @h-ai/ai | [LLM、Tools/MCP、RAG、记忆、图像、Audio、A2A、ACP](packages/cli/templates/skills/hai-ai/SKILL.md)，[原生记忆命名空间与升级](docs/usage/configuration/ai.md#共用-qdrant-的应用)、[本地文件解析](docs/usage/function/ai.md#bounded-local-files)、[浏览器录音](docs/usage/function/ai.md#browser-recording) |
+| @h-ai/ai | [LLM、Tools/MCP、RAG、记忆、图像、Audio、A2A、ACP](packages/cli/templates/skills/hai-ai/SKILL.md)，[原生记忆命名空间与升级](docs/usage/configuration/ai.md#共用-qdrant-的应用)、[本地文件解析](docs/usage/function/ai.md#bounded-local-files)、[Node 音频能力查询](docs/usage/function/ai.md#audio)、[浏览器录音](docs/usage/function/ai.md#browser-recording) |
 | @h-ai/tools | [中立工具定义、注册与授权执行](packages/cli/templates/skills/hai-tools/SKILL.md) · [直接执行](docs/usage/function/tools.md#quick-start) · [宿主授权的文件操作](docs/usage/function/tools.md#artifact-example) · [命令行独立运行镜像作业](packages/tools/jobs/README.md#job-operations) |
 | @h-ai/tools-runner | [提交与恢复持久工具任务](docs/usage/function/tools-runner.md#quick-start) · [接入受管容器工具](docs/usage/function/tools-runner.md#managed-job-example) · [生成应用接入指南](packages/cli/templates/skills/hai-tools/server-guide.md) |
 | Agent 示例 | [多用户工作台](docs/usage/development/agent.md)、[数据结构](docs/usage/data/agent.md)、[配置](docs/usage/configuration/agent.md)、[功能与接口](docs/usage/function/agent.md)、[ACP 支持清单](docs/usage/development/acp-agent-compatibility.md) |
