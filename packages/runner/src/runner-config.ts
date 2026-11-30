@@ -1,7 +1,10 @@
 import { z } from 'zod'
 
+/** 节点、环境和池标识：1–100 个 ASCII 字母、数字、下划线、点或连字符。 */
 const id = z.string().min(1).max(100).regex(/^[\w.-]+$/u)
+/** 调度和运行期限：1 毫秒到 24 小时。 */
 const timeout = z.number().int().min(1).max(86_400_000)
+/** 单次执行的资源上限；CPU 为核心数，其余为 MiB 或进程数。 */
 const resources = z.strictObject({
   cpu: z.number().finite().positive().max(1024),
   memoryMiB: z.number().int().min(16).max(2_097_152),
@@ -29,6 +32,12 @@ export type RunnerResources = z.infer<typeof resources>
  */
 export type RunnerEnvironment = z.infer<typeof environment>
 
+/**
+ * 已登记且固定镜像的执行环境。
+ * `image` 只接受本地镜像 ID 或带摘要的引用；`networkPolicy=offline` 不能带网络名，
+ * `internal` 必须带引擎里已有的内部网络名，并拒绝 host/bridge 等保留名称。
+ * 环境内 `pids` 至少为 2，给容器入口和实际命令各留一个进程。
+ */
 const environment = z.strictObject({
   id,
   image: z.string().max(255).regex(/^(?:[\w.:/-]+@)?sha256:[a-f\d]{64}$/u),
@@ -52,6 +61,7 @@ const environment = z.strictObject({
 
 /**
  * Runner 启动配置 Schema。执行节点 ID 在部署中保持唯一。
+ * 额外约束：`pollMs × 3 < leaseMs` 保证轮询间隔足够续租；环境 ID 不得重复。
  * @example
  * ```ts
  * import { RunnerConfigSchema } from '@h-ai/runner'
@@ -120,7 +130,10 @@ export type RunnerConfig = z.infer<typeof RunnerConfigSchema>
 export const json = z.json()
 
 /**
- * 持久提交及主体校验。
+ * 任务提交校验。
+ * - `parentId` 非空时只允许控制子任务字段，节点、环境、资源、复用键和并发组必须省略。
+ * - `warmPool` 只能与工具类别、环境、并发键一起使用，且不能覆盖单任务资源。
+ * - 带环境时 `pids` 覆盖不得低于 2。
  * @example 模块内部上下文
  * ```ts
  * const value = submitSchema.safeParse({ scope: { tenantId: 'work', userId: 'alice' }, kind: 'report', input: null })
@@ -144,6 +157,7 @@ export const submitSchema = z.strictObject({
   /** 使用已登记服务的单次预热池。 */
   warmPool: z.literal(true).optional(),
   /** 同一 kind + key 的跨节点上限，部署变更期间采用最小活动值。 */
+  /** 同一 kind + key 的跨节点并发上限；多个活动上限取最小值。 */
   concurrency: z.strictObject({
     key: id,
     limit: z.number().int().min(1).max(1000),

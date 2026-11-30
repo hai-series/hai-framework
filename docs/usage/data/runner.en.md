@@ -6,6 +6,8 @@
 
 Alice generates a November 2026 report in the `demo` tenant. The API node saves the submission and returns an execution ID. An execution node claims the job and records its progress and final result. If the page disconnects, it can read the next events using the same scope, execution ID and last event sequence. This report runs in a host handler without a container or a parent execution.
 
+The same tables also store ACP sessions, their messages, and document tool jobs. They share statuses, events, and retention rules with the report; only some field values differ. See [which fields match which business case](#field-scenarios).
+
 <a id="report-receipt"></a>
 
 ## Find report progress from its receipt
@@ -57,14 +59,24 @@ Use `runner.get(scope, id)` for the latest receipt. On success, read `data.statu
 
 ## Database
 
-Runner uses these four tables in shared RelDB. Initialization creates missing tables and indexes and checks that existing tables contain every required column. A missing column causes initialization to fail. The tables below use RelDB logical types. Timestamps and deadlines use the database clock and Unix milliseconds. `—` indicates that the database column has no declared default. Values the application supplies during submission, claim or later writes are described separately. [RelDB data structures](reldb.en.md)
+Runner uses four tables in shared RelDB: one job sheet, one progress log, one alias index, and one queue lock. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
 
-| Table | Purpose |
-| --- | --- |
-| [`hai_runner_executions`](#table-hai-runner-executions) | Store the input, status, owner, capacity, result and reconciliation record for each execution. |
-| [`hai_runner_events`](#table-hai-runner-events) | Store published progress by execution and sequence number. |
-| [`hai_runner_idempotency`](#table-hai-runner-idempotency) | Keep additional business idempotency keys accepted by reused submissions. |
-| [`hai_runner_gate`](#table-hai-runner-gate) | Serialize transactions that need consistent checks and updates. |
+| Table | What it records (one line) | Who writes | When it is deleted |
+| --- | --- | --- | --- |
+| [`hai_runner_executions`](#table-hai-runner-executions) | One sheet per job: input, status, owner, reserved resources, result, and failure reason | Runner nodes that submit, claim, renew, and settle | In batches after the retention period |
+| [`hai_runner_events`](#table-hai-runner-events) | Progress messages written during a run, ordered by job and sequence | The handler on an execution node (`context.emit`) | Together with its job |
+| [`hai_runner_idempotency`](#table-hai-runner-idempotency) | An alias index: which job sheet a business idempotency key points to | The submitting node when `reuseKey` reuses an existing execution | Together with the original job (foreign-key cascade) |
+| [`hai_runner_gate`](#table-hai-runner-gate) | A database-wide queue lock: lets "check first, then write" operations in one at a time | Every node during submit, claim, cancel, settle, and reconcile | Never; exactly one row per database |
+
+Using the monthly report as an example, the four tables divide the work like this:
+
+1. Submit with an `idempotencyKey` → `executions` gets one `queued` row; the execution ID is derived from the scope, `kind`, and that key.
+2. An execution node claims it → the same row gets `owner_node`, `owner_generation`, the lease, and `run_until`; the status becomes `running`.
+3. The handler calls `context.emit` → `events` gets one row, and `event_sequence` and `event_bytes` on `executions` increase in the same transaction.
+4. Retry with a different idempotency key and a `reuseKey` → `idempotency` gets one alias row pointing at the job sheet from step 1.
+5. Settlement → `executions` stores `state` and `result_json` or `reason`.
+6. Retention expires → delete the job's events first, then the execution row; aliases cascade with it.
+7. Steps 1, 2, 4, and 5 all pass through the same `gate` row so two nodes cannot make contradictory decisions at the same time.
 
 <a id="table-hai-runner-executions"></a>
 
@@ -72,10 +84,10 @@ Runner uses these four tables in shared RelDB. Initialization creates missing ta
 
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | No | — | Execution primary key. When a client supplies a business idempotency key, the ID derives from the scope, job kind and key. | `<report-id>` |
+| `id` | `TEXT` | No | — | Execution primary key. With a business idempotency key it derives from the scope, job kind, and key; without one it is random. | `<report-id>` |
 | `scope_key` | `TEXT` | No | — | Hash of the tenant and user IDs used to scope reads and writes. | `<scope-hash>` |
-| `reuse_key` | `TEXT` | Yes | — | Hash of the scope, kind and reuse key, unique when present. Released after settlement or reconciliation. | `<reuse-hash>` |
-| `request_key` | `TEXT` | No | — | Fingerprint used to check business inputs when a key is reused. | `<request-hash>` |
+| `reuse_key` | `TEXT` | Yes | — | Hash of the scope, kind and reuse key, unique when present. Reuses an existing execution for the same business object; released after settlement or reconciliation. | `<reuse-hash>` |
+| `request_key` | `TEXT` | No | — | Fingerprint compared when the same idempotency or reuse key is submitted again. JSON property order does not matter; changing the input, timeouts, environment, resources, or similar fields changes the fingerprint and returns `CONFLICT`, while changing only `locale` does not. | `<request-hash>` |
 | `kind` | `TEXT` | No | — | Handler kind registered on the execution node. | `report.v1` |
 | `request_json` | `JSON` | Yes | — | Runner writes a request snapshot with scope, input, execution timeout, and optional locale, environment and effective resources. | `{"input":{"month":"2026-11"},"locale":"en-US"}` (excerpt) |
 | `environment_key` | `TEXT` | Yes | — | Hash of the container environment snapshot used to match eligible execution nodes. | `NULL` |
@@ -86,7 +98,7 @@ Runner uses these four tables in shared RelDB. Initialization creates missing ta
 | `owner_process_json` | `JSON` | Yes | — | Host jobs can store the original PID, host evidence and process start identity at claim time. | `{"pid":4121,"hostKey":"<host-hash>","started":"312345"}` |
 | `pinned_node` | `TEXT` | Yes | — | Target node, set explicitly or inherited from the parent. | `NULL` |
 | `pinned_generation` | `TEXT` | Yes | — | Target generation inherited by a control child from its parent. | `NULL` |
-| `parent_id` | `TEXT` | Yes | — | Parent execution ID for a control child. Runner maintains this association in application logic. | `NULL` |
+| `parent_id` | `TEXT` | Yes | — | Parent execution ID for a control child. In an ACP session, the user's next message points at the session execution through it. Runner maintains this association in application logic. | `NULL` |
 | `leased_until` | `BIGINT` | No | — | Current owner's lease deadline. Runner writes `0` on submission, then sets and renews it after claim. | `0` |
 | `queue_until` | `BIGINT` | No | — | Queue deadline calculated from `queueTimeoutMs` at submission. | `1796083500000` |
 | `run_until` | `BIGINT` | No | — | Execution deadline calculated from the saved `runTimeoutMs` at claim. Runner writes `0` on submission. | `0` |
@@ -103,11 +115,11 @@ Runner uses these four tables in shared RelDB. Initialization creates missing ta
 | `reconciliation_json` | `JSON` | Yes | — | Operator, reason and any applicable resource-stop attestation recorded on the original node. | `{"operatorId":"ops-1","reason":"Report worker stopped","hostResourcesStopped":true}` |
 | `reconciled_at` | `BIGINT` | Yes | — | Time at which Runner recorded the resource verification. | `NULL` |
 | `capacity_class` | `TEXT` | No | — | Scheduling capacity class. The submission defaults to `default`, and trusted tool jobs may use `tool`. | `default` |
-| `concurrency_key` | `TEXT` | Yes | — | Shared concurrency group derived from the job kind and concurrency key. | `NULL` |
+| `concurrency_key` | `TEXT` | Yes | — | Shared concurrency group derived from the job kind and concurrency key. For example, every job for one MCP document service shares a group. | `NULL` |
 | `concurrency_limit` | `BIGINT` | No | — | Running limit for the concurrency group. Runner writes `0` when no group is supplied. | `0` |
 | `pool_fingerprint` | `TEXT` | Yes | — | Pool and environment snapshot fingerprint used to verify requests. Claiming matches the environment, concurrency group and limits. `minReady` sets the warm target. | `NULL` |
 | `pool_limit` | `BIGINT` | Yes | — | Warm pool total capacity, `maxTotal`. | `NULL` |
-| `warm_state` | `TEXT` | Yes | — | Standby container records use `starting`, `ready`, or `transferred`. Ordinary executions leave this field empty. | `NULL` |
+| `warm_state` | `TEXT` | Yes | — | Standby container records use `starting`, `ready`, or `transferred`. Ordinary executions leave this field empty. MCP tool warm pools track containers with these three states. | `NULL` |
 
 The primary key protects the execution ID, and a unique constraint protects non-null reuse keys. Other indexes support claims, quotas and cleanup.
 
@@ -122,6 +134,24 @@ The primary key protects the execution ID, and a unique constraint protects non-
 | `hai_runner_queue_due_idx` | `state`, `queue_until` |
 | `hai_runner_lease_due_idx` | `state`, `leased_until` |
 | `hai_runner_run_due_idx` | `state`, `run_until` |
+
+<a id="field-scenarios"></a>
+
+#### Which fields match which business case
+
+Field names alone do not show what a row stores. This repository has three main execution types, so the same fields can be compared directly:
+
+| Field | Report or export (regular job) | ACP session (parent + control child) | Tool job (tool capacity) |
+| --- | --- | --- | --- |
+| `parent_id`, `pinned_node`, `pinned_generation` | Empty | Required for control children: the session execution ID plus the original node and start generation | Empty |
+| `capacity_class` | `default` | `default` (session worker and control messages) | `tool` |
+| `concurrency_key`, `concurrency_limit` | Empty, `0` | Empty, `0` | For example, the concurrency group and limit of one document service |
+| `pool_fingerprint`, `pool_limit`, `warm_state` | Empty | Empty | Warm pool fingerprint, total limit, and container state |
+| `environment` inside `request_json` | Empty | When present, the agent image to run in a container | The tool image and its resource snapshot |
+| `container_json` | Empty | Present for container jobs, used by the original node to verify cleanup | Same |
+| `result_json` | Report JSON | The reply to this message | The tool's bounded result or artifact reference |
+
+All three share `hai_runner_executions`, so capacity, retention, and reconciliation rules are identical; only the field values and the `input`/`output` a handler reads and writes differ.
 
 <a id="example-data"></a>
 <a id="one-queued-or-running-job"></a>
@@ -189,12 +219,26 @@ Start with `runner.events(scope, id, 0, 100)`. On success, `data` is an array of
 
 ### `hai_runner_idempotency`
 
+This table has one job: **remember which job sheet a later business idempotency key points to**, so retrying the same business request under a new key does not create a second job sheet.
+
+Why not every idempotency key? The execution ID is `hash(scope, kind, idempotencyKey)`. On the first submission the key is already part of the job sheet ID, so retrying with the same key derives the same ID and hits `executions` directly. Only when the caller **uses a new key** and reuses an existing job through `reuseKey` does the new key's derived ID not exist in `executions`; that is when an alias is needed here.
+
+| Retry style | Needs this table? | Why |
+| --- | --- | --- |
+| The same `idempotencyKey` | No | The execution ID is identical, so `executions` answers directly |
+| A `reuseKey` plus a new `idempotencyKey` | Yes | The new key's execution ID does not exist, so record "new key → original job sheet" |
+| A `reuseKey` with the original key | No | `reuse_key` finds the original job sheet directly |
+
+The two columns match that job: `id` is the hash derived from the new key (the same algorithm as execution IDs, so it looks like one, but no row with it exists in `executions`), and `execution_id` points at the real job sheet. Every accepted new key adds one row; retrying the same key reuses its row. The alias and the reuse decision are written in the same admission transaction, so a retry never observes "reused but alias not written yet".
+
+Lookup path: `runner.find(scope, kind, key)` first looks up the ID in `executions`, then joins this table to find the original job sheet. `get`, `events`, and `cancel` accept only real execution IDs, so after resolving an alias, use the `id` returned by `find` to query or cancel.
+
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | No | — | Primary key derived from the scope, job kind and additional business idempotency key. | `<retry-key-hash>` |
-| `execution_id` | `TEXT` | No | — | Foreign key to `hai_runner_executions.id`. Deleting the original execution cascades to this row. | `<report-id>` |
+| `id` | `TEXT` | No | — | Primary key derived from the scope, job kind, and the later business idempotency key (same algorithm as execution IDs). | `<retry-key-hash>` |
+| `execution_id` | `TEXT` | No | — | Points at the real job sheet through a foreign key to `hai_runner_executions.id`; deleting the original execution cascades to this row. | `<report-id>` |
 
-`hai_runner_idempotency_execution_idx` indexes `execution_id`. Runner derives the original report's execution ID from its first business idempotency key. Existing records remain readable by that ID or first key. While the report can still be reused, submit the same job and `reuseKey` under a different business idempotency key, `report-2026-11-retry`. The transaction that reuses the report stores this additional mapping. The row below is an example.
+`hai_runner_idempotency_execution_idx` indexes `execution_id`. The mapping below means: the new key `report-2026-11-retry` points at the November 2026 report job sheet.
 
 ```json
 {
@@ -203,34 +247,52 @@ Start with `runner.events(scope, id, 0, 100)`. On success, `data` is an array of
 }
 ```
 
-After the job ends and the reuse key is released, `runner.find(scope, 'report.v1', 'report-2026-11-retry')` still returns the original receipt during retention. Submitting different business inputs under an accepted key returns `CONFLICT`. With no matching record, `find` succeeds with `data` set to `undefined`.
+`find` returns the original job sheet, and `data.id` is `<report-id>`, not the alias hash. Submitting different business content under an accepted key returns `CONFLICT`; with no matching record, `find` succeeds with `data` set to `undefined`.
 
-This table stores the additional key's hash and the execution ID. Each distinct accepted key takes one row. Retrying the same key reuses its row. Keep this table alongside the execution table because submission, recovery, and pruning rely on it. Dropping this table alone breaks requests that look up an additional key. Reinitializing an empty table leaves the accepted mappings lost.
+Alias rows are deleted with the job sheet (foreign-key cascade). After the job passes retention, the key "forgets" the original job and a later submission creates a new one; that is normal retention behavior, and an application needing a longer deduplication window must store it itself. Do not drop this table alone: the execution table only remembers the first key, accepted aliases cannot be rebuilt, and reinitializing an empty table cannot restore them. When investigating, follow `execution_id` back to the job sheet; the table holds no business content.
 
 <a id="table-hai-runner-gate"></a>
 
 ### `hai_runner_gate`
 
+It stores no jobs. The whole table is one database coordination row (`id = 1`) plus a counter. Its job: **any operation that must "check before deciding what to write" first queues on this row**, so only one such transaction at a time makes that decision in the database.
+
+Why it is needed:
+
+- Two API nodes submit with the same idempotency key: both check whether an execution exists, both see none, and both insert a job sheet.
+- Two execution nodes claim at once, both compute "one CPU core left", and each claims a job, overselling capacity.
+- Settlement or cancellation races a claim: status, capacity, and child-job handling must see the same data.
+
+The mechanism is plain: every serialized transaction starts with `UPDATE hai_runner_gate SET revision = revision + 1 WHERE id = 1`, which takes the row lock; it then checks capacity and keys and writes execution rows in the same transaction; committing releases the lock. SQLite, PostgreSQL, and MySQL all use this statement, so all three backends behave the same way.
+
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | No | — | Primary key. Runner creates the coordination row with `id = 1` at initialization. | `1` |
-| `revision` | `BIGINT` | No | — | Runner writes `0` initially and increments it when serializing a transaction through the coordination row. | `2` |
+| `id` | `BIGINT` | No | — | Primary key, fixed at `1`. Seeded at initialization and shared by every node connected to the database. | `1` |
+| `revision` | `BIGINT` | No | — | Counter, initially `0`, incremented by every serialized transaction that passes the row. Used only to take the row lock and to observe activity; it is not a job version. | `2` |
+
+Which operations pass through it: submit (idempotency, capacity, and parent checks), claim (capacity, concurrency groups, and warm handover), cancel, settle, reconcile, warm reservation, and retention pruning or expiry settlement. Which do not: `get`, `events`, and `find` are read-only; renewals, event writes, and container records rely on conditional single-row updates and (on PostgreSQL) row locks, so they do not occupy the coordination row.
 
 <a id="coordinate-shared-capacity-checks"></a>
 <a id="example--coordinate-shared-capacity-checks"></a>
 <a id="example-gate"></a>
 
-#### Example · Check capacity before claiming the report
+#### Example · Two nodes submit the same report at once
 
-When two execution nodes are ready to claim the report, submissions, claims and capacity checks are serialized on the shared coordination row. The row below shows one revision. `revision` advances as transactions use the row.
+Two API nodes receive the same report request with the same idempotency key. Without the coordination row, both would find no existing job and insert a separate job sheet. With it, the second transaction waits for the first to commit.
 
-```json
-{ "id": 1, "revision": 2 }
-```
+| Time | Node A | Node B | `gate.revision` | Result |
+| --- | --- | --- | --- | --- |
+| t1 | Begins the transaction and updates the coordination row | Has not started | 1 | A holds the row lock |
+| t2 | Looks up the key (none), inserts the job sheet | Begins the transaction and waits to update the row | 1 | B blocks |
+| t3 | Commits | Continues; `revision` becomes 2 | 2 | B reads A's job sheet and returns the same execution ID |
 
-Runner counts capacity from execution records. Pruning executions and events leaves the coordination row in place.
+Capacity checks behave the same way: the second transaction counts only after the first commits, so it sees the latest reservation and cannot double-book.
 
-Each shared database has a coordination row with `id = 1`. Operations that need consistent changes across records update that row in the same transaction before checking and writing execution records. All Runner nodes connected to that database share the lock. SQLite, PostgreSQL, and MySQL use this same transaction path. Keep both the table and its coordination row for submissions and claims to work correctly. Dropping the table makes transactions fail. Deleting the row breaks serialization.
+Operational notes:
+
+- Every shared database has exactly one row with `id = 1`, seeded at initialization. Do not delete the row or change the ID. Dropping the whole table makes these transactions fail (`UNAVAILABLE`); deleting only the row does not fail, but serialization silently stops working, so concurrent submissions may duplicate or oversell. Restarting Runner seeds the row again.
+- Keep the transaction short: only the necessary reads and writes while holding the lock, and no business processing. Every node shares this one lock, so a long transaction slows submissions and claims everywhere.
+- Include the row in backups and restores; together with the execution table it is the minimum recoverable state.
 
 <a id="size-and-retention"></a>
 
@@ -238,7 +300,7 @@ Each shared database has a coordination row with `id = 1`. Operations that need 
 
 - Execution nodes prune by database time in batches of up to 128 execution records. `succeeded`, `failed`, and `cancelled` age from `updated_at`. Reconciled `unknown` records age from `reconciled_at`. `retentionMs` defaults to seven days and supports one hour through 365 days. Parent executions remain while child records exist. [Retention configuration](../configuration/runner.en.md#configuration-fields)
 - Pruning runs during executor polling. After deleting records, the next check runs at least 250 ms later. After an empty batch or a failed check, it runs at least one second later. The actual rate depends on the polling interval, database, and workload. Expired records accumulate when you run API nodes alone or execution nodes are down. The execution nodes process them in batches after they return.
-- Pruning an execution removes its events and additional keys in the same transaction. Afterward, `find` returns an empty result, and `get` and `events` return `NOT_FOUND`. Submitting with the original business key can start a new execution, even if it derives the same ID. The application is responsible for storing reports or business idempotency records that need to last longer.
+- Pruning an execution removes its events in the same transaction; additional idempotency keys cascade through the foreign key. Afterward, `find` returns an empty result, and `get` and `events` return `NOT_FOUND`. Submitting with the original business key can start a new execution, even if it derives the same ID. The application is responsible for storing reports or business idempotency records that need to last longer.
 - When a queue deadline passes, an execution node marks the `queued` job as `failed` and retention starts from that update. A run deadline requests that the `running` job stop. `running`, `cancelling`, and unreconciled `unknown` all count against their execution capacity. Lease loss or unconfirmed cleanup can lead to `unknown`. Runner holds the reservation and reuse key until successful reconciliation sets `reconciledAt`, releases the reservation, and starts the retention period. [Reconcile on the original execution node](../function/runner.en.md#reconciliation)
 
 <a id="capacity-limits"></a>

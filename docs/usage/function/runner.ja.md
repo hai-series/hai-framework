@@ -4,7 +4,9 @@
 
 Runner は Node.js サービスに永続ジョブキューを提供します。ジョブを投入すると実行 ID が発行され、バックグラウンドのハンドラーがジョブを取得して進捗と結果を記録します。接続が切れても、元の実行 ID や冪等キーで照会を再開できます。単一プロセスでは信頼済みの TypeScript や JavaScript のハンドラーを直接実行できます。プロセスを隔離するジョブにはコンテナー環境を設定します。
 
-まず [1 つのプロセスでレポートを投入して実行](#quick-start)し、次に同じハンドラーを [API ノードと実行ノードに分けて実行](#two-node-example)します。実行方法を選ぶには、[通常ジョブ、制御ジョブ、ツールジョブ](#task-kinds)を参照してください。
+このリポジトリではすでに実際の接続があります。`@h-ai/ai` は ACP セッション、セッション内の制御メッセージ、MCP ツールジョブに Runner を使い、`@h-ai/tools-runner` は業務ツールの呼び出しに使います。以下の説明はこれらの場面を出発点にし、架空の業務例は作りません。
+
+まず [1 つのプロセスでレポートを投入して実行](#quick-start)し、次に同じハンドラーを [API ノードと実行ノードに分けて実行](#two-node-example)します。`parentId`、`capacityClass`、`warmPool` をいつ使うかは、[このリポジトリでの 4 つのジョブ形態](#task-kinds)を参照してください。
 
 [モジュール README](../../../packages/runner/README.ja.md) · [設定](../configuration/runner.ja.md) · [データ構造](../data/runner.ja.md)
 
@@ -164,26 +166,53 @@ node report-demo.mjs
 
 ## API リファレンス
 
+Runner の機能は次の 8 項目で引けます。各項目は、解決する課題と使う場面、インターフェースと項目、そのまま試せる利用例の順です。不要な節は読み飛ばしてください。
+
+| # | 機能 | 解決する課題 | 主な入口 | このリポジトリでの利用 | 節 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ノードの起動、ハンドラー登録、終了 | そのプロセスが投入だけか実行も担うか、どのジョブを実行できるかを決める | `runner.init`、`runner.register`、`runner.close` | agent アプリの API インスタンスと実行インスタンス | [ノードとハンドラー](#nodes) |
+| 2 | ジョブ投入と受領情報 | 処理を永続化し、いつでも照会できる実行 ID を得る | `runner.submit` | 月次レポート、ACP セッション worker、ツール呼び出し | [投入と受領情報](#tasks) |
+| 3 | 状態照会、イベントの続き読み、キャンセル | 接続が切れても続きを読む。未完了の処理を取り下げる | `get`、`events`、`find`、`cancel` | 再接続後の続き読み、レポートプレビューの取り下げ | [同上](#tasks) |
+| 4 | ジョブ形態の選択 | 実行中プロセスに戻す必要があるか、どの実行枠を使うかを決める | `parentId`、`capacityClass` | セッションメッセージ（制御子）、文書ツール（ツールジョブ） | [4 つのジョブ形態](#task-kinds) |
+| 5 | 重複排除キーの選択 | 再送で二重に作らない。同じ業務オブジェクトの実行を再利用する | `idempotencyKey`、`reuseKey` | ツール呼び出しの重複排除、ACP セッションの再利用 | [`idempotencyKey` と `reuseKey`](#keys) |
+| 6 | コンテナーでの実行 | 固定イメージでコマンドを実行し、標準ストリーム、成果物、作業領域を読む | `environmentId`、`context.start`、`child.*` | ACP agent、MCP 文書ツール | [コンテナー実行](#containers) |
+| 7 | 頻繁に使うツールの事前起動 | 呼び出しごとのコールドスタートをなくす | `registerWarmPool`、`warmPool` | MCP ツールサービス | [ウォームプール](#warm-pool) |
+| 8 | 結果不明ジョブの照合 | 後処理を確認してから実行枠を解放する | `reconcileUnknown` | `unknown` の運用対応 | [結果不明ジョブの照合](#reconciliation) |
+
+例に出る名前（`report.v1`、`alpine-offline` など）はこのページまたは設定ページのもので、独自の業務背景は想定していません。実際の接続では対応するソースファイルを示します。
+
 <a id="nodes"></a>
 
 ### ノードを起動してハンドラーを登録する
 
-1 つのプロセスで投入と実行を兼ねられます。個別にスケールさせる場合は、リクエストを受け付けるプロセスで `executor: false` を設定します。実行プロセスはハンドラーを登録してジョブを取得します。実行ノードごとに固有の `nodeId` を割り当て、再起動後も同じ値を使います。
+投入や照会を行うには、どのプロセスでも先に Runner を起動します。投入と照会だけのプロセスはハンドラーを登録する必要がありません。1 つのプロセスで投入と実行を兼ねられます。個別にスケールさせる場合は、リクエストを受け付けるプロセスで `executor: false` を設定します。実行プロセスはハンドラーを登録してジョブを取得します。実行ノードごとに固有の `nodeId` を割り当て、再起動後も同じ値を使います。未確定のジョブを照合するために必要です。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `runner.create()` | ライフサイクルが独立したインスタンスを生成 | 引数なし。同じプロセス内の RelDB 接続を共有 | `RunnerFunctions`。起動には `init` を呼び出す | `const api = runner.create()` |
+| `runner.create()` | 同じプロセスにライフサイクルの独立したインスタンスをもう 1 つ作る。API の役割と実行の役割を 1 プロセスで分けて管理する場合などに使う | 引数なし。既定の `runner` と同じく、このプロセスで初期化済みの RelDB 接続を共有 | `RunnerFunctions`。起動には `init` を呼び出す | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | ホストが読み込んだ設定を検証 | YAML またはアプリケーションコードから取得した設定オブジェクト | Zod の結果。成功時の `data` に既定値を補い、失敗時の `error.issues` に該当する項目を表示 | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
 | `runner.init(config)` | 永続テーブルを初期化してノードを起動 | `config: RunnerConfigInput`。`nodeId` は必須、`executor` の既定値は `true`。[設定一覧](../configuration/runner.ja.md#configuration-fields) | `Promise<HaiResult<void>>`。設定、データベース、重複起動によるエラーでは初期化を中止 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | このインスタンスが実行を担当しているかを確認 | 読み取り専用プロパティ | `boolean`。未初期化、終了処理中、または投入のみのノードでは `false` | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。実行ノードでの重複種別は `CONFLICT`。成功値の関数でこの登録を解除できる | `runner.register('report.v1', async input => input)` |
-| `runner.environment(id)` | 設定済みのコンテナー環境を確認 | `id` は設定で登録した環境 ID | `HaiResult<RunnerEnvironment>`。未登録の場合は `NOT_FOUND` | `runner.environment('alpine-offline')` |
-| `context.emit(data)` | 現在のジョブの進捗を保存 | `data: RunnerJson`。各イベントは最大 512 KiB で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは連番順に取得可能。リース喪失、期限切れ、上限超過時は失敗 | `await context.emit({ phase: 'reading' })` |
-| `runner.close()` | 取得を停止し、ローカルジョブのリソース解放を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。後処理を確認できない場合は `CLEANUP_UNCONFIRMED` | `await runner.close()` |
+| `runner.register(kind, handler)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。同じインスタンスで同じ種別を二重登録すると `CONFLICT`。1 インスタンスで登録できる種別は最大 100 件。`executor: false` のノードでは呼び出しは成功するが効果はなく、返る解除関数は何もしない | `runner.register('report.v1', async input => input)` |
+| `runner.close()` | 取得を停止し、このノードで実行中のジョブをキャンセルして後処理を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。ローカルの後処理を確認できない場合は `CLEANUP_UNCONFIRMED`。対象ジョブは `unknown` になり得るので、照合のためデータベース接続は開いたままにする | `await runner.close()` |
 
-ハンドラーでは `context.id` が実行 ID、`scope` が元のリクエストのスコープ、`owner` がノード ID とプロセスの起動世代です。`parentId` と `locale` は投入記録から取得します。時間のかかる処理や I/O の中断には `context.signal` を使います。API ノードでも共通の起動処理で `register` を呼び出せます。ハンドラーは実行ノードで動作します。
+##### ハンドラーのコンテキスト項目
+
+`handler(input, context)` の第 2 引数は、この実行の情報を提供します。`emit` は[ジョブの投入](#tasks)、`start` は[コンテナー実行](#containers)の節にあり、残りの項目を以下に示します。
+
+| 項目 | 型と意味 |
+| --- | --- |
+| `context.id` | 実行 ID。受領情報の `id` と同じ値で、照会とキャンセルに使う |
+| `context.scope` | 投入時の信頼済みスコープ。ハンドラーはデータの所有確認にそのまま使える |
+| `context.owner` | 実行ノードと起動世代を表す `{ nodeId, generation }`。再起動すると `generation` が変わる |
+| `context.parentId` | 制御子ジョブだけに存在し、値は親ジョブの実行 ID |
+| `context.locale` | 最初の投入で保存した言語タグ。投入時に省略していれば `undefined` で、既定の言語はホストが決める |
+| `context.maxResultBytes` | 戻り値に使える JSON のバイト数。現在は 512 KiB（524288 バイト）で、超えるとジョブは `handler-failed` で終了する |
+| `context.signal` | キャンセル、期限切れ、リース喪失で発火する中止シグナル。時間のかかる処理や I/O はこれに従う |
+
+API ノードでも共通の起動処理で `register` を呼び出せますが、ハンドラーは実行ノードでだけ動作します。
 
 <a id="two-node-example"></a>
 
@@ -397,34 +426,47 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 
 ### ジョブを投入し、進捗を再開してキャンセルする
 
-受領情報の実行 ID を業務レコードとともに保存します。クライアントとの接続が切れた後も、サーバーは業務上の冪等キーで元の実行 ID を取得し、同じスコープで状態とイベントを照会できます。
+この節では 3 つを扱います。処理を Runner に渡して受領情報を保存する方法、接続が切れた後に続きを読む方法、未完了の処理を取り下げる方法です。投入時は業務入力のほかに 2 つを決めます（[ジョブ形態](#task-kinds)と[重複排除キー](#keys)）。先にその 2 節を読み、戻ってからインターフェースを確認してください。
+
+受領情報の実行 ID を業務レコードとともに保存します。受領情報は `submit` が返す `RunnerExecution` で、`id` が実行 ID、`status` が現在の状態、`output` が成功時の結果、`failure` が失敗理由です。クライアントとの接続が切れた後も、サーバーは業務上の冪等キーで元の実行 ID を取得し、同じスコープで状態とイベントを照会できます。
 
 <a id="task-kinds"></a>
 
-#### ジョブの実行方法を選ぶ
+#### 4 つのジョブ形態: 通常・親・制御子・ツール
 
-`submit` が新しいジョブを受け付けると、実行レコードが作成されます。まず `kind` で対応するハンドラーを選びます。月次レポートの生成なら `report.v1` です。次に、どの実行枠を使うか、実行中の特定のプロセスに処理を届ける必要があるかを決めます。
+`submit` は受け付けたジョブごとに実行レコードを作成し、`kind` がハンドラーを決めます。それ以外に判断すべきは 2 点です。その処理が**特定の実行中プロセスに戻る必要があるか**、そして**どの実行枠を使うか**です。このリポジトリには実際の接続が 3 つあるので、そのまま比較できます。
 
-| 用語 | 投入方法 | 利用場面 |
-| --- | --- | --- |
-| 通常ジョブ | `capacityClass` と `parentId` を省略 | レポート生成やファイル出力など、単独で完結する処理。条件に合う実行ノードが通常の実行枠で取得 |
-| 親ジョブ | 本来の用途に合わせて投入し、受領情報の `id` を保存 | 接続やプロセスを維持するジョブ。別のジョブがその ID を `parentId` に指定したとき、親ジョブになる |
-| 制御子ジョブ | 同一スコープの実行中のジョブ ID を `parentId` に指定し、`capacityClass` は既定値を使用 | 元のプロセスで稼働中のセッションにメッセージを送る場合。親と同じノード、同じ起動世代で実行され、独自の受領情報を持つ。`maxControlRunning` の対象 |
-| ツールジョブ | 信頼済みサービスが `capacityClass: 'tool'` を指定 | レポートなどで通常の実行枠が埋まってもツールを実行できるよう、個別にリソースと同時実行枠を確保。`toolMaxRunning` と `toolCapacity` を使用 |
+| 形態 | このリポジトリでの実例 | 誰が投入し、誰が実行するか | この形態が必要な理由 | 使う実行枠 |
+| --- | --- | --- | --- | --- |
+| 通常ジョブ | 月次レポートやエクスポート、`@h-ai/tools-runner` の Node だけで動くツール | アプリのサービスが投入し、その `kind` を登録した実行ノードが取得 | 特定のプロセスに依存しない | `capacity`、`maxRunning` |
+| 親ジョブ | `@h-ai/ai` の ACP セッション: `hai.acp.worker.v1` の 1 実行が agent プロセス、セッション接続、ツール認可を保持し続ける（[実装](../../../packages/ai/src/acp/ai-acp-platform.ts)） | ACP プラットフォームがセッション開始時に投入し、接続を持つ実行ノードが実行 | セッション接続は起動したプロセスのメモリにしかない | 通常の実行枠。長期セッションは `runTimeoutMs` を上限の 86400000 に設定し、セッション中ずっと `maxRunning` を 1 つ占有する |
+| 制御子ジョブ | 同じセッションでユーザーが送る次のプロンプトや終了要求: `hai.acp.control.v1` で `parentId` がセッション実行 ID を指す | API ノードが投入し、親ジョブのノードと起動世代が実行 | 他のノードにはそのセッションがない | `maxControlRunning`。`maxRunningPerScope` も制御用に別枠で数える |
+| ツールジョブ | agent ワークベンチの文書変換、OCR、Web、動画ツール。`@h-ai/ai` の MCP ジョブと `@h-ai/tools-runner` のコンテナーツール | ツールサービスが `capacityClass: 'tool'` で投入し、実行ノードが固定イメージで実行 | 一括の文書変換がレポートを押し出さず、ツール用の事前起動コンテナーも確保できる | `toolCapacity`、`toolMaxRunning`、サービスごとの `concurrency` |
 
-コンテナーの利用は独立した選択です。プロセスを隔離する場合は `environmentId` を指定します。通常ジョブでもコンテナーを使えます。進捗の確認や実行全体のキャンセルには、下の `get`、`events`、`cancel` を使います。
+制御子ジョブで指定できる項目は限られます。`scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`locale`、`queueTimeoutMs`、`runTimeoutMs` を付けられます。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にします。余分な項目があると `INVALID` を返します。理由は単純で、このジョブは常に親のノード、同じ起動世代、親の実行枠で動くため、ノードやコンテナー、リソース、同時実行グループを明示すると矛盾するからです。
 
-Tools のカタログと認可を使うアプリは、[Tools Runner](tools-runner.ja.md) で永続ジョブを投入し、Runner のキュー、コンテナー、実行枠を利用できます。
+つまずきやすい 3 点:
+
+- **実行中プロセスに戻す処理を通常ジョブにしない。** ACP のメッセージを通常ジョブで投入すると任意のノードが取得しますが、そのノードにはセッション接続がないため、失敗するかセッションを作り直すしかありません。逆も同じで、プロセス親和性が不要な処理に `parentId` を付けないでください。制御子ジョブは親のノードと起動世代に固定されるため、親の終了やノード再起動で待機中の子は `failure: 'parent-ended'` でキャンセルされます。
+- **ツールと通常の実行枠を分ける。** `maxRunning` を共有すると、一括の文書変換が同時実行枠を埋め、レポートが待機します。分ければ `capacity` と `toolCapacity` が独立して埋まります。
+- **`reuseKey` は 4 つ目の形態ではない。** 「スコープ + `kind` + キー」で既存の実行を探し、重複排除や結果の再利用に使うだけです。ACP プラットフォームは同じセッションを二重に起動しないために使います。形態は `parentId` と `capacityClass` で決まります。
+
+判断順序: 実行中プロセスに届ける必要がある → 制御子ジョブ。ツール用の実行枠や事前起動コンテナーが必要 → ツールジョブ。受理済みの実行を再利用したいだけ → `reuseKey` 付きの通常投入。それ以外 → 通常ジョブ。
+
+コンテナーの利用は独立した選択です。プロセスを隔離する場合は `environmentId` を指定します。通常ジョブとツールジョブのどちらもコンテナーを使えます。進捗の確認や実行全体のキャンセルには、下の `get`、`events`、`cancel` を使います。
+
+`@h-ai/tools-runner` はこの上に業務サービスを重ねます。アプリはツールカタログと認可を渡し、投入・照会・キャンセルと受領情報の業務結果への変換を任せます。コンテナー環境に紐づくツールは自動的に `environmentId` と `capacityClass: 'tool'` を持ちます。[Tools Runner の手引き](tools-runner.ja.md)
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `runner.submit(request)` | ジョブを永続化して受け付ける | `request: RunnerSubmit`。`scope`、`kind`、`input` は必須 | `Promise<HaiResult<RunnerExecution>>`。新規ジョブは `queued`。同じキーでの再投入では元のジョブの状態を返す場合がある | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
-| `runner.find(scope, kind, key)` | 業務上の冪等キーで実行 ID を復元 | `scope: RunnerScope`、`kind: string`、初回投入時の `idempotencyKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`。該当なしは未作成または削除済みの場合がある | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
+| `runner.submit(request)` | ジョブを永続化して受け付ける | `request: RunnerSubmit`。`scope`、`kind`、`input` は必須 | `Promise<HaiResult<RunnerExecution>>`。新規ジョブは `queued` で、同じキーでの再投入は既存ジョブの状態を返す。パラメーターが不正なら `INVALID`、同じキーで内容が違う場合や親ジョブを利用できない場合は `CONFLICT`、待機数やリソースの超過は `CAPACITY`、未登録の環境は `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
+| `runner.find(scope, kind, key)` | 業務上の冪等キーで実行 ID を復元 | `scope: RunnerScope`、`kind: string`、その実行で使った任意の冪等キー（`reuseKey` で記録した別名を含む） | `Promise<HaiResult<RunnerExecution \| undefined>>`。該当なしは未作成または削除済みの場合がある | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | 現在の状態と結果を照会 | 元のスコープと受領情報の 64 桁の十六進数の実行 ID | `Promise<HaiResult<RunnerExecution>>`。このスコープで参照できない場合は `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.events(scope, id, after?, limit?)` | 永続化したイベントの続きから取得 | スコープと実行 ID。`after` は 0 以上の安全な整数で既定値は `0`。その連番より後を取得。`limit` は 1～100 で既定値は `100` | `Promise<HaiResult<RunnerEvent[]>>`。成功時に空のページが返れば、現在は追加のイベントなし | `await runner.events(scope, id, 1, 20)` |
-| `runner.cancel(scope, id)` | キャンセル要求を永続化 | 元のスコープと実行 ID | `Promise<HaiResult<RunnerExecution>>`。待機中のジョブは直接 `cancelled` になり、実行中のジョブは通常まず `cancelling` になる | `await runner.cancel(scope, id)` |
+| `runner.cancel(scope, id)` | キャンセル要求を永続化 | 元のスコープと実行 ID | `Promise<HaiResult<RunnerExecution>>`。待機中のジョブは直接 `cancelled` になり、実行中のジョブは通常まず `cancelling` になる。終了済みのジョブは状態を変えず、呼び出しは成功する。親ジョブをキャンセルすると制御子ジョブも停止し、待機中は `cancelled`、実行中は理由 `parent-ended` で `cancelling` になる | `await runner.cancel(scope, id)` |
+| `context.emit(data)` | ハンドラーから進捗イベントを保存 | `data: RunnerJson`。各イベントは最大 512 KiB で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは `events` で連番順に取得可能。リース喪失、期限切れ、上限超過時は `LEASE_LOST` で失敗 | `await context.emit({ phase: 'reading' })` |
 
 ##### 投入時の項目
 
@@ -433,17 +475,60 @@ Tools のカタログと認可を使うアプリは、[Tools Runner](tools-runne
 | `scope` | 必須。`{ tenantId, userId }` の各 ID は 1～200 文字。サーバー側で認証済みの情報から取得し、照会やキャンセルごとに権限を確認 |
 | `kind` | 必須。英数字、アンダースコア、ピリオド、ハイフンで 1～100 文字。実行ノードは登録済みハンドラーと照合 |
 | `input` | 必須の JSON。入力が不要なジョブでは `null` を指定。投入データ全体と成功時の業務結果はそれぞれ最大 512 KiB |
-| `idempotencyKey` | 任意、1～200 文字。同じスコープ、種別、キーで同一リクエストを投入すると同じ実行 ID を返す。業務入力など識別に使う項目を変更すると `CONFLICT` |
-| `reuseKey` | 任意、1～200 文字。信頼済みサービスで既存の予約を再利用。投入に成功すると、併せて指定した新しい冪等キーも記録。照合前の `unknown` は再利用キーを保持する場合がある |
+| `idempotencyKey` | 任意、1～200 文字。同じスコープ、種別、キーで同一リクエストを再投入すると同じ実行 ID を返す。内容が違えば `CONFLICT`。詳しくは[2 つのキーの違い](#keys) |
+| `reuseKey` | 任意、1～200 文字。「スコープ + `kind` + キー」で既存の実行を再利用する。同じ業務オブジェクトや枠のためで、内容が違えば `CONFLICT`。詳しくは[2 つのキーの違い](#keys) |
 | `locale` | 任意の 1～64 文字の言語タグ。先頭部分は半角英字、ハイフンに続く部分は半角英数字。ハンドラーは `context.locale` から取得。再投入しても初回の記録を使用 |
 | `environmentId` | 任意のコンテナー環境 ID。省略時はホストでハンドラーを実行。指定する場合は API ノードと実行ノードで同じ環境を登録 |
 | `resources` | 任意。`cpu`、`memoryMiB`、`pids`、`scratchMiB` のうち指定した項目を上書き。コンテナー環境の上限以内とし、`pids` は 2 以上。ホストジョブで上書きを指定した場合、省略した項目の既定値は CPU 1 コア、メモリ 64 MiB、16 プロセス、一時領域 16 MiB |
 | `nodeId` | 任意の対象ノード。省略時は条件を満たす実行ノードが取得可能 |
-| `parentId` | 任意。同じスコープの実行中の親ジョブ ID。制御ジョブは親と同じノード、同じ実行世代で処理。`capacityClass: 'default'` を使用し、`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` を省略 |
+| `parentId` | 任意。同じスコープの**実行中**の実行 ID で制御子ジョブを投入する。常に親のノードと同じ起動世代で実行される。指定できるのは `scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`locale`、2 つのタイムアウトを付けられる。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にする。それ以外は `INVALID` を返す |
 | `capacityClass` | 任意。既定値は `default`。信頼済みサービスでは別の同時実行枠とリソース枠を使う `tool` を選択可能 |
 | `concurrency` | 任意の `{ key, limit }`。同じ種別とキーにノード横断の同時実行上限を適用。`limit` は 1～1000 の整数。稼働中の上限が異なる場合は小さい値を使用 |
-| `warmPool` | 任意の `true`。`tool` を使用して登録済みのプールの環境、種別、同時実行設定に揃える。個別のリソース上書きは省略 |
+| `warmPool` | 任意、`true` のみ。`tool` を使い、`resources` を省略し、`kind` と同時実行キーが同じプールをこのインスタンスで `registerWarmPool` により登録しておく必要がある。`environmentId`、`concurrency.key`、`concurrency.limit` はプールと一致させる。そのプールを登録した後は、同じ `kind` と同時実行キーの投入に `warmPool: true` が必須で、省略すると `INVALID` になる |
 | `queueTimeoutMs`、`runTimeoutMs` | 任意。キューへの永続化、ジョブの取得からそれぞれ計測。単位はミリ秒、範囲は 1～86400000、既定値はいずれも 300000 |
+
+<a id="keys"></a>
+
+#### `idempotencyKey` と `reuseKey` の違い
+
+どちらも再投入で新しい実行を作らないためのキーですが、答える問いが違います。`idempotencyKey` は「このリクエスト」、`reuseKey` は「この業務オブジェクトまたは枠」を識別します。
+
+| | `idempotencyKey` | `reuseKey` |
+| --- | --- | --- |
+| 誰が作るか | 呼び出し側。通常は業務レコード ID や伝票番号 | 信頼済みサービス。通常はオブジェクト ID や起動スナップショット |
+| 実行 ID を決めるか | 決める。同じスコープ、`kind`、キーなら常に同じ実行 ID | 決めない。実行 ID は `idempotencyKey` かランダム値で決まる |
+| 再投入時 | そのキーの実行を返す。内容が違えば `CONFLICT` | 「スコープ + `kind` + キー」で枠を占有している実行を返す。今回は別の `idempotencyKey` でも同じ |
+| 新しい冪等キーで再送 | 新しい実行を作る | 元の実行を返し、新しいキーを別名として記録する。以後どちらのキーでも見つかる |
+| いつ無効になるか | 保持期間の削除後 | 実行の終了、キャンセル、照合で即座に消える。照合前の `unknown` は保持する |
+| このリポジトリでの例 | `@h-ai/tools-runner` は業務キーで同じツール呼び出しを 1 回だけ実行。ACP の task モードはセッション ID を使う | ACP の長期セッションは起動スナップショットのハッシュを使い、同じセッションを開き直すと既存 worker を再利用する |
+
+同じレポートの 2 回の再送:
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// 2 つのリクエストが同じ idempotencyKey を持つため、実行が作られるのは最初の 1 回だけです。
+const first = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+const retry = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+// first.data.id と retry.data.id は同じ値になります。
+```
+
+ACP セッションの開き直し:
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// 例では固定値で代用します。launchHash は信頼済みサービスが起動パラメーター（agent、モデル、ツール、環境）から算出し、payload はセッション起動パラメーターです。
+const launchHash = 'launch-2026-11'
+const payload = { request: {}, snapshot: 'launch-snapshot' }
+// パラメーターが一致しセッションが存続していれば、2 つ目のコンテナーを起動せず既存 worker の実行を返します。
+const launch = await runner.submit({ scope, kind: 'hai.acp.worker.v1', reuseKey: launchHash, input: payload })
+// このリクエストも記録したい場合は idempotencyKey を併記します。元の実行を返し、新しいキーを別名として記録します。
+```
+
+判断の目安: 「同じ処理を二重に投入したくない」なら `idempotencyKey`、「同じオブジェクトの実行を 1 つだけ生かしたい」なら `reuseKey` です。両方を同時に指定できます。
 
 #### 利用例：再接続後に同じ月次レポートの続きを取得する
 
@@ -530,30 +615,46 @@ process.stdout.write(JSON.stringify({ id: result.data.id, status: result.data.st
 
 #### 利用例：実行中のセッションに次のメッセージを送る
 
-次のメッセージを別の API プロセスが受け取ることがあります。エージェントなどの対話型プログラムへの接続は、起動した実行プロセスに残っています。Runner は `parentId` を使って、その接続を持つプロセスにメッセージを届けます。同じノード ID で再起動しても、その接続は引き継げません。Hai の管理対象 ACP でも、プロンプトやセッション終了の要求をこの方法で元のプロセスに届けます。[管理対象 ACP のセッション](../development/ai-acp.md)
+このリポジトリで最も典型的な親ジョブと制御子ジョブは `@h-ai/ai` の ACP セッションです（[実装](../../../packages/ai/src/acp/ai-acp-platform.ts)）。
+
+1. セッションを開始すると、ACP プラットフォームは `hai.acp.worker.v1` を 1 件投入します。ハンドラーは `context.start` でコンテナー内の agent プロセスを起動し、接続を `context.id` をキーにプロセス内の `Map` へ保存し、`{ type: 'ready' }` イベントを書き込みます。この実行はセッション中ずっと `running` のまま、親ジョブとして使われます。
+2. 同じセッションで次のプロンプトを送ると、要求を受けた API プロセスは変わっているかもしれませんが、セッション接続は 1 のプロセスに残っています。ACP プラットフォームは `parentId: セッション実行 ID` で `hai.acp.control.v1` を投入し、制御ハンドラーは `workers.get(context.parentId)` で接続を取り出してプロンプトを送ります。
+3. 各メッセージは独自の実行 ID、イベント、タイムアウトを持ち、照会とキャンセルには新しい ID を使います。セッション全体を終えるときだけ親 ID をキャンセルします。ノード再起動後は `generation` が変わり古い接続は存在しないため、メッセージ投入は `CONFLICT` を返し、アプリは新しいセッションを作る必要があります。
 
 | 担当 | 操作 |
 | --- | --- |
-| 元の実行プロセス | 親ジョブが接続を開き、`context.id` をキーにプロセス内に保存して、親ジョブの終了時に削除。その接続へのメッセージを同じ実行プロセスで処理 |
-| API プロセス | アプリのセッション記録から親ジョブの受領 ID を取得し、親と同じ認可済みスコープでメッセージジョブを投入。新しい受領 ID を使って、このメッセージへの応答を照会 |
+| 元の実行プロセス | 親ジョブが agent プロセスを起動し、`context.id` をキーに接続をプロセス内へ登録、`finally` で削除する。その接続のメッセージは同じノード、同じ起動世代が処理する |
+| API プロセス | アプリのセッション記録から親の実行 ID と認可済みスコープを取得し、`parentId` 付きの制御子ジョブを投入して新しい受領 ID を保存する |
+| アプリ | セッション ID、親 ID、新しいメッセージの受領 ID を保存する。再接続後は親 ID ではなく新しい受領 ID で続きを読む |
 
-既存のセッションプロトコルを Runner につなぐ例です。実行プロセスで `runner.init` の後に `registerSessionMessages(connections)` を呼びます。親ジョブは接続の確立後に `connections.set(context.id, connection)` で接続を登録し、進捗イベントで受付可能になったことを API に伝えます。`finally` で接続を削除します。`connection.send` はアプリが実装するメソッドで、接続にメッセージを送り、応答を返します。
+`connections` は**このプロセス内の登録表**で、データベースでも、ノード間で共有するキャッシュでもありません。親ジョブのハンドラーがセッション確立後に `connections.set(context.id, connection)` で登録し（キーは親実行 ID）、制御ハンドラーが `context.parentId`（同じ ID）で取り出し、親ジョブの終了時に `finally` で削除します。
+
+このコードが成り立つ前提は、**制御子ジョブを取得できるのが親ジョブを持つプロセスだけ**という点です。投入時に Runner は親ジョブの `nodeId` と起動世代を `pinned_node`、`pinned_generation` に写します。他のノードや再起動後の新しい世代は取得条件を満たさないため、`connections.get(...)` はプロセス内の参照であり、ノード間呼び出しではありません。取れない場合は親ジョブの終了かプロセスの再起動を意味し、別のプロセスへ誤配信せず失敗します。
+
+以下は同等の簡略版で、種類名は ACP プラットフォームの実装に合わせています。アプリが独自に接続する場合は自分の `kind` に置き換えてください。実行プロセスで `runner.init` の後に `registerSessionMessages(connections)` を呼びます。`connection.send` はアプリのセッションプロトコルが実装します。
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 type SessionConnection = { send: (message: string, signal: AbortSignal) => Promise<string> }
 
+// @h-ai/ai の ACP プラットフォームと同等: 制御子ジョブは親ジョブの実行プロセスだけで動きます。
+const controlKind = 'hai.acp.control.v1'
+
+// connections はアプリが用意します。親ジョブのハンドラーが context.id → 接続を書き込み、終了時に削除します。ここでは読むだけです。
 function registerSessionMessages(connections: ReadonlyMap<string, SessionConnection>) {
-  // メッセージ処理を登録します。親ジョブの実行プロセスで接続を取得します。
-  const registered = runner.register('session.message.v1', async (input, context) => {
+  const registered = runner.register(controlKind, async (input, context) => {
     if (typeof input !== 'string' || !context.parentId)
       throw new Error('Expected a message and a parent execution')
+
+    // parentId は Runner が親ジョブから引き継ぐ値で、親の実行 ID と同じです。
+    // この子ジョブを取得できるのは親のノードと起動世代だけなので、現在のプロセス内で接続を探します。
     const connection = connections.get(context.parentId)
     if (!connection)
       throw new Error('Session connection is closed')
 
-    // キャンセルのシグナルをセッションに渡します。応答がこの子ジョブの出力になります。
+    // メッセージをセッションプロトコルへ渡します。キャンセル、タイムアウト、リース喪失で context.signal が発火します。
+    // 返る reply がこのメッセージの出力になります。
     const reply = await connection.send(input, context.signal)
     return { reply }
   })
@@ -563,14 +664,30 @@ function registerSessionMessages(connections: ReadonlyMap<string, SessionConnect
 }
 ```
 
+##### ノードが複数ある場合
+
+| 状況 | この制御子ジョブを取得するノード | 結果 |
+| --- | --- | --- |
+| API ノードが投入し、親ジョブの実行ノードが正常 | `pinned_node` と `pinned_generation` の両方が一致するそのノードだけ | プロセス内で接続が見つかり、メッセージが届き、応答が `output` になる |
+| 他の実行ノードもポーリングしている | 取得できない。取得クエリで除外される | キューに残り、別のプロセスでは実行されない |
+| API ノード（`executor: false`） | 取得しない | 投入と後続の照会だけを担当 |
+| 同じ `nodeId` を再起動した | 新しい世代が `pinned_generation` と一致しない | 取得できず、`queueTimeoutMs`（既定 300000 ミリ秒）の経過後に `failed`、`failure` は `queue-timeout` |
+| 親ジョブがすでに終了している | 投入時点で拒否 | `CONFLICT` |
+| 子ジョブの待機中または実行中に親ジョブが終了 | 親ジョブの確定またはキャンセル時に処理 | 待機中は `cancelled`、実行中は `cancelling` を経て `cancelled`。`failure` は `parent-ended` |
+| 親ジョブのノードが不通になった | pinning を満たすノードがない | 親ジョブは期限切れで `unknown`。待機中の子はタイムアウトで `failed`（`queue-timeout`）、実行中の子はリース喪失で `unknown` |
+
+これを保証する仕組みは 3 つあります。制御子ジョブの投入時に、Runner は親ジョブの `owner_node` と `owner_generation` を子ジョブの `pinned_node`、`pinned_generation` に写します。取得クエリは pin 済みの子ジョブに対して `pinned_node = このノード AND pinned_generation = 今回の起動` を要求するため、workerB はその行をそもそも選べません。さらに取得には親ジョブが `running` でリースが有効であることも必要なので、親ジョブの終了後はどのノードでも実行されません。pin は「投入時点の親ジョブの所属」であり、「リクエストを受けたマシン」ではありません。workerB がリクエストを受けても workerA に届きます。`owner_generation` は `runner.init` のたびに生成されるランダム値なので、同じ `nodeId` で再起動した新しいプロセスが古いプロセスを装うことはできません。
+
+接続はデータベースに置けません。プロセス内のオブジェクトであり、共有テーブルには書けないためです。`parentId` と pinning により、メッセージは正しいプロセスにだけ届きます。届かない場合は誤配信せず失敗します。
+
 API プロセスは次の投入関数を呼びます。アプリのセッション記録から親 ID を取得し、続く照会には今回発行された受領 ID を使います。
 
 ```ts
 import { runner, type RunnerScope } from '@h-ai/runner'
 
 async function submitSessionMessage(scope: RunnerScope, parentId: string, message: string) {
-  // 実行中の元プロセスにメッセージを届けます。親が終了済みの場合は CONFLICT になります。
-  const submitted = await runner.submit({ scope, parentId, kind: 'session.message.v1', input: message })
+  // 実行中の元プロセスにメッセージを届けます。親が終了済み、または起動世代が変わった場合は CONFLICT になります。
+  const submitted = await runner.submit({ scope, parentId, kind: 'hai.acp.control.v1', input: message })
   if (!submitted.success)
     throw new Error(submitted.error.message)
 
@@ -579,11 +696,13 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 }
 ```
 
-例えば `next` を送り、セッションから `ready` が返るとします。子ジョブの成功後に新しい受領 ID で `runner.get` を呼ぶと、`output: { reply: 'ready' }` を取得できます。親がすでに終了していれば投入は `CONFLICT` を返し、子の待機中に親が終了すれば子の状態は `cancelled` になり、`failure` は `parent-ended` です。記録済みの進捗を表示するには `events`、親ジョブ全体を停止するには親の ID でキャンセルを呼びます。
+例えば `next` を送り、セッションから `ready` が返るとします。子ジョブの成功後に新しい受領 ID で `runner.get` を呼ぶと、`output: { reply: 'ready' }` を取得できます。記録済みの進捗を表示するには `events`、親ジョブ全体を停止するには親の ID でキャンセルを呼びます。ACP の終了やモード切替のコマンドも同じ経路を使い、`input` 内の `op` が違うだけです。
 
 <a id="containers"></a>
 
 ### 隔離コンテナーでジョブを実行する
+
+**使う場面**: 信頼できない入力、システム依存を持つ固定イメージ（ブラウザー、Python、Office 変換）、プロセスを実際に隔離したい場合。**使わない場面**: Node のハンドラーだけで足りる処理。ホストジョブにコンテナーは不要で、スケジューリングとイベントの扱いは同じです。
 
 投入側は `runner.submit` の `environmentId` で設定済みの環境を選びます。実行側はハンドラー内で `context.start({ command, args })` を呼び、読み書きできる `child` を取得します。コマンドは信頼済みハンドラーが選びます。既定ではオフライン、ルートファイルシステムは読み取り専用、実行ユーザーは UID と GID 1000 です。[コンテナーの設定例](../configuration/runner.ja.md#container-example)
 
@@ -595,16 +714,37 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 
 `child.wait()` は終了状態を返します。`child.close()` はコンテナーを停止し、一時ファイルを解放するため、各例では `finally` で呼びます。ストリームやファイルはハンドラーが明示的に読みます。再接続後に読み取る進捗は `context.emit` で記録します。[ストリームデータの保存範囲](../data/runner.ja.md#ai-sse)
 
+このリポジトリでは本番経路で 2 種類のコンテナーを動かしており、これらの API をそのまま使っています。
+
+- **ACP セッション worker**: `context.start` で agent イメージ（`pnpm --filter @h-ai/ai agent:build` でビルド）を起動します。Git プロジェクトがある場合は `workspace` と `workspaceExecutables` でファイルツリーを `/workspace` に展開し、スクリプトの実行権限を復元します。ターン終了時には `child.snapshot` で作業領域を取得し、元のスナップショットとの差分をパッチとして公開します。
+- **MCP 文書ツール**: `/usr/bin/python3` の固定コマンドを実行し、`inputs` に処理対象ファイルを置き、`child.artifact` で `result.pdf` などの成果物を読み戻します。
+
+以下の 3 例は最短のコマンドで同じ呼び出しを示します。コマンドを上記に置き換えれば本番の使い方になります。
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
+| `runner.environment(id)` | 起動前にこのインスタンスが登録済みのコンテナー環境を確認する（任意の自己診断） | `id` は設定で登録した環境 ID | `HaiResult<RunnerEnvironment>`。未登録の場合は `NOT_FOUND` | `runner.environment('alpine-offline')` |
 | `context.start(launch)` | 割り当てられた環境でプロセスを 1 つ起動 | `launch: RunnerLaunch`。ジョブごとに最大 1 回 | `Promise<HaiResult<RunnerProcess>>`。環境の未指定、無効な引数、リース喪失、エンジンの起動エラー時に失敗 | `await context.start({ command: '/bin/sh', args: ['-c', 'printf ready'] })` |
 | `child.stdin`、`child.stdout`、`child.stderr` | 標準ストリームを読み書き | 返されたハンドルの Node.js ストリーム | 順に `Writable`、`Readable`、`Readable` | `child.stdin.end()`、`child.stderr.resume()` |
 | `child.wait()` | 接続先プロセスの終了を待機 | 引数なし | `Promise<{ code, signal }>`。終了コード `0` は正常終了 | `const exit = await child.wait()` |
 | `child.artifact(name, maxBytes)` | 稼働中のコンテナーから成果物を読み取る | `name` は `/output` の階層なしのファイル名。`maxBytes` は 1 バイト～50 MiB の整数 | `Promise<HaiResult<string>>`。成功時は Base64。コンテナー停止、通常ファイル以外、上限超過の場合は失敗 | `await child.artifact('report.txt', 64)` |
 | `child.snapshot(maxBytes)` | 稼働中のコンテナーの書き込み可能なワークスペースを取得 | `maxBytes` はワークスペースの容量内の正の整数。起動時の `workspace` とイメージ内の Node.js が必要 | `Promise<HaiResult<Record<string, string>>>`。相対パスと Base64 内容の対応表 | `await child.snapshot(1024 * 1024)` |
 | `child.close()` | コンテナーとローカルの一時ファイルを削除 | 引数なし | `Promise<HaiResult<void>>`。解放を確認できない場合は `CLEANUP_UNCONFIRMED`。再試行可能 | `await child.close()` |
+
+##### 3 つの読み取り方法の使い分け
+
+コンテナー内のデータを取り出す方法は 3 つあり、混在させないでください。
+
+| 取得したい内容 | 使う API | 前提と上限 |
+| --- | --- | --- |
+| コマンドが出力する文字列やログ | `child.stdout`、`child.stderr` | コマンド実行中にストリームで読む |
+| `/output` の通常ファイル 1 件 | `child.artifact(name, maxBytes)` | 起動時に `inputs`（空のオブジェクトでも可）を渡したときだけ `/output` ができる。`child.close()` より前に読む。1 ファイル 50 MiB まで |
+| `/workspace` の複数ファイル | `child.snapshot(maxBytes)` | 起動時に `workspace` で初期化し、イメージに Node.js が必要。相対パス → Base64 のマップを返す。最大 512 ファイル、1 回の上限は作業領域の予算（50 MiB と一時領域の小さい方）。`.git`、シンボリックリンク、特殊ファイルは除外 |
+| クライアント向けの進捗 | `context.emit(data)` | 永続イベント。再接続後も連番で続きを読める |
+
+`child.snapshot` は「プログラムが多数のファイルを変更したので、結果をまとめて取り戻したい」場合に使います。例えば agent がプロジェクトの複製を編集し、作業領域全体を取得して元のスナップショットと比較し、パッチを公開する流れです。単一の成果物には `artifact`、ログだけなら標準ストリームが適します。スナップショットはコンテナーの実行中に呼び出してください。終了後は取得できません。事前起動プールのコンテナーは `workspace` を受け付けないため、スナップショットには使えません。
 
 <a id="起動とウォームプールの項目"></a>
 
@@ -620,21 +760,34 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 
 ##### 例を実行する前の準備
 
-コンテナーエンジンと実行環境 ID を設定し、その設定で Runner を初期化します。実行ノードで `runner.init` が成功してから、以下のハンドラーを登録します。単一プロセスで検証する場合は、同じスクリプトで続けて投入できます。別プロセスでは API ノードが投入し、両方に同じ実行環境を設定します。[コンテナーの設定例](../configuration/runner.ja.md#container-example)
+コンテナーエンジンと `environments` を設定し、その設定で Runner を初期化します。設定例では 3 つの環境をまとめて登録します。`alpine-offline` は固定コマンドの例、`python-offline` は成果物の取得とウォームプール（イメージに `/usr/bin/python3` が必要）、`node-offline` はワークスペースのスナップショット（イメージに `node` が必要）で使います。実行ノードで `runner.init` が成功してから、以下のハンドラーを登録します。単一プロセスで検証する場合は、同じスクリプトで続けて投入できます。別プロセスでは API ノードが投入し、両方に同じ環境定義を設定します。[コンテナーの設定例](../configuration/runner.ja.md#container-example)
 
-標準ストリームには `alpine-offline`、成果物の取得と事前起動には `/usr/bin/python3` を備えた `python-offline`、スナップショットには `node` を備えた `node-offline` を設定します。実際のファイルはホストが認可します。ハンドラーは `context.scope` で権限を再確認し、ホストが選んだストレージに成果物を保存します。
+実際のファイルはホストが認可します。ハンドラーは `context.scope` で権限を再確認し、ホストが選んだストレージに成果物を保存します。
 
 <a id="container-command-example"></a>
 
 #### 利用例：固定コマンドを実行して標準出力を読む
 
-実行側で `alpine-offline` 環境と次のハンドラーを登録します。ハンドラーは標準出力を `{ text }` にまとめ、投入側は受領 ID でこの JSON を照会します。
+実行側で `alpine-offline` の設定を確認してから、次のハンドラーを登録します。`runner.environment(id)` は**起動前の事前確認**だけを行います。このノードの設定を読み、環境定義（未登録なら `NOT_FOUND`）を返します。実行には関与しません。実際に使う環境は投入時の `environmentId` が決め、`context.start` はジョブに割り当てられた環境で起動します。確認を省いてもハンドラーは登録できますが、環境が未設定だと条件に合わずジョブはタイムアウトまで待機します。確認を入れると設定ミスを起動時に見つけられます。
+
+1 つのノードには複数の環境を登録できます（`environments` は最大 1000 件の配列）。起動時に使う環境をまとめて確認するには次のようにします。
+
+```ts
+for (const id of ['alpine-offline', 'python-offline', 'node-offline']) {
+  const environment = runner.environment(id)
+  if (!environment.success)
+    throw new Error(`Missing runner environment: ${id}`)
+}
+```
+
+以下の例ではこのシナリオで使う `alpine-offline` だけを確認してからハンドラーを登録します。ハンドラーは標準出力を `{ text }` にまとめ、投入側は受領 ID でこの JSON を照会します。
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 function registerContainerReport() {
-  // この種別を登録する前に、起動に使う実行環境を確認します。
+  // 任意の起動確認です。このノードに環境が未登録ならすぐ失敗します。
+  // 実際の環境は投入時の environmentId が決めるため、この値は context.start に渡しません。
   const environment = runner.environment('alpine-offline')
   if (!environment.success)
     return environment
@@ -812,13 +965,26 @@ if (!registered.success)
 
 ### 頻繁に使うツールのコンテナーを事前に起動する
 
-頻繁に投入するコピージョブでは、起動処理の一部を先に済ませられます。実行ノードが空のコンテナーを準備し、条件の合うジョブが届いたら今回の入力を書き込んでハンドラーに渡します。各コンテナーは 1 件に割り当て、使用後に片付けます。
+**使う場面**: 同じコンテナーツールを頻繁に呼び（例えば agent ワークベンチの文書変換）、コールドスタートが目立つ場合。**使わない場面**: 1 日に数回だけのツール。コールドスタートの割合が低く、通常の投入のほうが簡単で、`registerWarmPool` はツール枠を 1 つ占有し続けます。
+
+頻繁に投入するコピージョブでは、起動処理のコストが毎回かかります。事前起動プールは空のコンテナーを先に用意し、条件の合うジョブが届いたら今回の入力を書き込んでハンドラーに渡します。各コンテナーは 1 件に割り当て、使用後に片付けます。
+
+このリポジトリでは `@h-ai/ai` の MCP ツールサービスがこう使っています。サービスがオフライン環境、許可するツール、`pool: { minReady, maxRunning, maxTotal }` を宣言し、実行ノードは起動時にサービス ID と同じ名前（`key` = サービス ID）でプールを登録します。投入時は `capacityClass: 'tool'`、`concurrency: { key: サービス ID, limit }`、`warmPool: true` を付けます（[実装](../../../packages/ai/src/mcp/ai-mcp-jobs.ts)）。プールを宣言しないツールサービスはコールドスタートになります。以下の例はコピージョブをツールジョブとして扱い、同じ呼び出し方を示します。
+
+`registerWarmPool` 自体はこのインスタンスにプール定義を登録するだけです（実行ノードでは `kind` のハンドラー登録も先に必要です）。実際の準備は実行ノードのポーリングループが行います。
+
+1. **予約**: `minReady`、`maxRunning`、`maxTotal`、`toolCapacity`、`toolMaxRunning` から余裕を判断し、追加できる場合は `warm_state: 'starting'` の実行レコードを書き、待機用コンテナーを起動します（`/input`、`/output` を確保し、入口は固定の待機プログラム）。
+2. **準備完了**: 起動と待機ハンドシェイクが済むと `warm_state: 'ready'` に変わり、準備済みの数は `minReady` 以内に保たれます。
+3. **引き渡し**: 条件の合うジョブが取得されると、そのジョブの `inputs` を書き込み、実際のコマンドを実行します。予熱レコードは `succeeded` かつ `warm_state: 'transferred'` になり、ジョブ自体は通常どおり実行・確定します。
+4. **回収**: プールの登録解除やノード終了時には新しい予約を止め、まだ引き渡していないコンテナーを片付けます。ハンドラーに渡したジョブはそのまま続行します。
+
+`minReady` は常備する空コンテナーの数、`maxRunning` は同じプールで同時に動く数、`maxTotal` は起動中・準備済み・後処理中・照合待ちも含めた合計です。API ノードも同じプールを登録し、`warmPool: true` の投入時に `kind`、環境、同時実行キー、上限をローカルで照合します。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `runner.registerWarmPool(pool)` | 使い切りのウォームプールを登録 | `pool: RunnerWarmPool`。実行ノードでは先にハンドラーを登録。オフラインで入出力領域を確保できる環境が必要 | `HaiResult<() => void>`。成功値の関数で登録を解除し、ローカルの未割り当てコンテナーを回収 | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
+| `runner.registerWarmPool(pool)` | このインスタンスにプール定義を登録し、実行ノードがコンテナーを準備する | `pool: RunnerWarmPool`。実行ノードでは `kind` のハンドラーを先に登録。環境はオフラインかつ `scratchMiB ≥ 4`。同じ `kind` + `key` は 1 回だけ、最大 100 プール | `HaiResult<() => void>`。成功値の関数で新しい予約を止め、未引き渡しのコンテナーを回収。重複登録は `CONFLICT`、環境や項目が不正なら `INVALID` | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
 
 ##### ウォームプールの項目
 
@@ -871,7 +1037,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-受領情報の ID でコピージョブを照会します。成功時の出力は `{"text":"example report"}` です。このプールは準備済み 1 件を目標とし、稼働中のジョブは最大 2 件、合計は最大 3 件です。適合する事前起動コンテナーがなければ、使用可能な枠の範囲で新規起動して同じ結果を得られます。`minReady` のみを変更しても、すでに待機中のジョブを取得できます。この種別の受け付けを止めるときは `pool.data()` を呼び出してローカルの未割り当てコンテナーを回収します。割り当て済みのジョブは終了処理まで続行します。
+受領情報の ID でコピージョブを照会します。成功時の出力は `{"text":"example report"}` です。このプールは準備済み 1 件を目標とし、稼働中のジョブは最大 2 件、合計は最大 3 件です。適合する事前起動コンテナーがなければ、使用可能な枠の範囲で新規起動して同じ結果を得られます。`minReady` は準備済みコンテナーの目標数だけを決めます。設定を変えるときは、まず登録時に返る `pool.data()` で登録を解除し、新しい設定で登録し直します。解除すると、まだ引き渡していない事前起動コンテナーは回収され、ハンドラーに渡したジョブはそのまま続行します。この種別の受け付けを止めるときも同じ関数を呼びます。
 
 <a id="reconciliation"></a>
 
@@ -883,7 +1049,7 @@ process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.d
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `runner.reconcileUnknown(scope, id, review)` | 元の実行ノードでリソースの後処理を確認し記録 | 元のスコープと実行 ID。`review: RunnerReconciliation` に認可済み担当者と記録理由を指定 | `Promise<HaiResult<RunnerExecution>>`。成功時は状態 `unknown` を保ち、`reconciledAt` を記録して予約を解放。証拠不足や後処理中は失敗 | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
+| `runner.reconcileUnknown(scope, id, review)` | 元の実行ノードでリソースの後処理を確認し記録 | 元のスコープと実行 ID。`review: RunnerReconciliation` に認可済み担当者と記録理由を指定。実行ノードでのみ利用でき、`executor: false` のノードは `NOT_INITIALIZED` を返す | `Promise<HaiResult<RunnerExecution>>`。成功時は状態 `unknown` を保ち、`reconciledAt` を記録して予約を解放。証拠不足、後処理中、元のノードでない場合は失敗 | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
 
 ##### 照合項目と確認事項
 

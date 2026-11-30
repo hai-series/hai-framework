@@ -4,7 +4,9 @@
 
 Runner provides a durable job queue for Node.js services. Submitting a job returns an execution ID. A background handler claims the job and records progress and results. Callers can disconnect and resume with the original execution ID or idempotency key. A single process can run trusted TypeScript or JavaScript handlers directly. Configure container environments for jobs that need process isolation.
 
-Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To choose how a job runs, see [regular, control, and tool jobs](#task-kinds).
+This repository already wires Runner in a few real places: `@h-ai/ai` uses it for ACP sessions, the control messages inside a session, and MCP tool jobs, and `@h-ai/tools-runner` uses it for business tool calls. The sections below start from those cases instead of inventing a demo business.
+
+Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To see when `parentId`, `capacityClass`, or `warmPool` applies, read [the four job shapes as used in this repository](#task-kinds).
 
 [Module README](../../../packages/runner/README.en.md) · [Configuration](../configuration/runner.en.md) · [Data structures](../data/runner.en.md)
 
@@ -164,26 +166,53 @@ The in-memory database closes when the example exits. Use a shared database to l
 
 ## Runner operations
 
+Look up Runner by the eight capabilities below. Each one starts with the problem it solves and when to use it, then lists interfaces and fields, and ends with a scenario you can follow. Skip the sections you do not need.
+
+| # | Capability | Problem it solves | Main entry points | Used in this repository | Section |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Start a node, register handlers, shut down | Decide whether a process only submits or also executes, and which jobs it can run | `runner.init`, `runner.register`, `runner.close` | The agent application's API and execution instances | [Node and handlers](#nodes) |
+| 2 | Submit a job and keep the receipt | Persist work and get an execution ID you can query at any time | `runner.submit` | Monthly reports, ACP session workers, tool calls | [Submit and receipts](#tasks) |
+| 3 | Read status and events, cancel | Resume after a disconnect; withdraw work that has not finished | `get`, `events`, `find`, `cancel` | Reconnecting after a drop, cancelling a report preview | [Same section](#tasks) |
+| 4 | Choose the job shape | Decide whether a job must return to a process and which capacity it uses | `parentId`, `capacityClass` | Session messages (control children), document tools (tool jobs) | [Four job shapes](#task-kinds) |
+| 5 | Pick the right deduplication key | Retries must not create duplicate jobs; one business object should reuse its execution | `idempotencyKey`, `reuseKey` | Tool call deduplication, ACP session reuse | [`idempotencyKey` vs `reuseKey`](#keys) |
+| 6 | Run in a container | Run a command in a pinned image and read streams, artifacts, and the workspace | `environmentId`, `context.start`, `child.*` | ACP agents, MCP document tools | [Container execution](#containers) |
+| 7 | Prewarm frequent tools | Remove the cold start from every call | `registerWarmPool`, `warmPool` | MCP tool services | [Warm pools](#warm-pool) |
+| 8 | Reconcile unknown jobs | Release capacity after cleanup is verified | `reconcileUnknown` | Operations handling `unknown` | [Reconcile unknown jobs](#reconciliation) |
+
+Names in the examples (`report.v1`, `alpine-offline`, and so on) come from this page or the configuration page; no extra business background is assumed. Real integrations cite the source file so you can verify them.
+
 <a id="nodes"></a>
 
 ### Start nodes and register handlers
 
-One process can submit and execute jobs. To scale the two roles independently, set `executor: false` in the request-handling process. The execution process registers handlers and claims jobs. Each execution node requires a unique `nodeId` that stays stable across restarts.
+Every process must start Runner before it can submit or query; processes that only submit and query do not need handlers. One process can submit and execute. To scale the two roles independently, set `executor: false` in the request-handling process. The execution process registers handlers and claims jobs. Each execution node requires a unique `nodeId` that stays stable across restarts so operators can reconcile unsettled jobs.
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `runner.create()` | Create an instance with an independent lifecycle | No arguments. Instances share the process's RelDB connection | `RunnerFunctions`. Call `init` to start it | `const api = runner.create()` |
+| `runner.create()` | Create another instance with an independent lifecycle in the same process, for example to manage an API role and an execution role separately | No arguments. Shares the RelDB connection already initialized by the process, just like the default `runner` | `RunnerFunctions`. Call `init` to start it | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | Validate the settings read by the host | Configuration object supplied by YAML or application code | Zod result. Success data includes defaults. On failure, `error.issues` identifies the fields | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
 | `runner.init(config)` | Initialize the durable tables and start a node | `config: RunnerConfigInput`. `nodeId` is required and `executor` defaults to `true`. [Configuration fields](../configuration/runner.en.md#configuration-fields) | `Promise<HaiResult<void>>`. Configuration, database, or duplicate startup errors stop initialization | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | Check whether the instance is active in the execution role | Read-only property | `boolean`. Returns `false` before initialization, during shutdown, or on API-only nodes | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Duplicate kinds on an execution node give `CONFLICT`. The success callback unregisters this handler | `runner.register('report.v1', async input => input)` |
-| `runner.environment(id)` | Inspect a configured container environment | `id` is the environment ID from configuration | `HaiResult<RunnerEnvironment>`. Unknown IDs give `NOT_FOUND` | `runner.environment('alpine-offline')` |
-| `context.emit(data)` | Save progress for the current job | `data: RunnerJson`. Up to 512 KiB per event, subject to the event count and total persisted payload limit of 16 MiB per job | `Promise<HaiResult<void>>`. Read successful writes in sequence. An expired lease, exceeded deadline, or exceeded limit causes failure | `await context.emit({ phase: 'reading' })` |
-| `runner.close()` | Stop claiming work and wait for local jobs to release resources | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. If cleanup cannot be confirmed, returns `CLEANUP_UNCONFIRMED` | `await runner.close()` |
+| `runner.register(kind, handler)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Registering the same kind twice on one instance returns `CONFLICT`, and an instance holds at most 100 kinds. On an `executor: false` node the call succeeds but has no effect, and the returned unregister function does nothing | `runner.register('report.v1', async input => input)` |
+| `runner.close()` | Stop claiming, cancel the node's running jobs, and wait for cleanup | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. If local cleanup cannot be confirmed, returns `CLEANUP_UNCONFIRMED`; the job may become `unknown`, so keep the database connection open for reconciliation | `await runner.close()` |
 
-The handler receives the execution ID in `context.id`, the original caller's `scope`, and the node ID and process generation in `owner`. The submission also supplies any `parentId` and `locale`. Use `context.signal` to interrupt slow queries and I/O. API nodes can call `register` as part of the same startup routine. Handlers execute only on execution nodes.
+##### Handler context fields
+
+The second argument of `handler(input, context)` describes this execution. `emit` is in [Submit jobs](#tasks) and `start` is in [Container execution](#containers); the remaining fields are below.
+
+| Field | Type and meaning |
+| --- | --- |
+| `context.id` | Execution ID, equal to the receipt `id`. Use it for status queries and cancellation |
+| `context.scope` | The trusted scope from submission. A handler can use it directly to check data ownership |
+| `context.owner` | `{ nodeId, generation }` of the current executor and its start generation. `generation` changes after a restart |
+| `context.parentId` | Present for control child jobs only; the parent's execution ID |
+| `context.locale` | Language tag saved at first submission. `undefined` when the submission omitted it, and the host picks the default language |
+| `context.maxResultBytes` | JSON byte budget for the return value, currently 512 KiB (524288 bytes). Exceeding it ends the job as `handler-failed` |
+| `context.signal` | Abort signal fired on cancellation, timeout, or lease loss. Slow queries and I/O should honor it |
+
+API-only nodes may call `register` as part of the same startup routine, but handlers execute only on execution nodes.
 
 <a id="two-node-example"></a>
 
@@ -397,34 +426,47 @@ Map the commands to `POST /reports` and `GET /reports/{id}` to integrate with a 
 
 ### Submit jobs, resume progress, and cancel
 
-Save the execution ID from the receipt with the business record. If the client disconnects, the server can recover the execution ID using the business idempotency key and read the status and events under the same scope.
+This section covers three things: handing work to Runner and keeping the receipt, reading on after a disconnect, and withdrawing work. Besides the business input, every submission makes two decisions ([job shape](#task-kinds) and [deduplication key](#keys)); read those two first, then come back to the interfaces.
+
+Save the execution ID from the receipt with the business record. The receipt is the `RunnerExecution` returned by `submit`: `id` is the execution ID, `status` is the current state, `output` holds the result after success, and `failure` gives the failure reason. If the client disconnects, the server can recover the execution ID using the business idempotency key and read the status and events under the same scope.
 
 <a id="task-kinds"></a>
 
-#### Choose how a job runs
+#### Four job shapes: regular, parent, control child, and tool
 
-When `submit` accepts a new job, it creates an execution record. Choose the `kind` that matches a handler, such as `report.v1` for generating a monthly report. Then decide which capacity the job should use and whether it needs a specific running process.
+`submit` creates an execution record for every accepted job, and `kind` chooses the handler. Beyond that, two questions decide the shape: whether the work must run in a specific process, and which capacity it should use. This repository already has three real integrations to compare against.
 
-| Term | How to submit | When to use it |
-| --- | --- | --- |
-| Regular job | Omit `capacityClass` and `parentId` | Generate a report or export a file as independent work. A matching execution node claims it from regular capacity |
-| Parent job | Submit it as usual and keep the receipt's `id` | It holds an open connection or a running process. It becomes a parent when another job refers to that ID as its `parentId` |
-| Control child job | Use the ID of a running parent in the same scope as `parentId` and leave `capacityClass` at its default | Send a message to a live session in the original process. The parent's node and process generation execute it. It has its own receipt and uses `maxControlRunning` |
-| Tool job | A trusted service sets `capacityClass: 'tool'` | Reserve resources and concurrency for tools even when regular jobs such as reports fill their own allocation. Uses `toolMaxRunning` and `toolCapacity` |
+| Shape | Real example in this repository | Who submits, who runs it | Why this shape is required | Capacity used |
+| --- | --- | --- | --- | --- |
+| Regular job | Monthly report or export; plain Node tools from `@h-ai/tools-runner` | An application service submits; any execution node with that `kind` can claim it | The work does not depend on one process | `capacity`, `maxRunning` |
+| Parent job | An ACP session in `@h-ai/ai`: one `hai.acp.worker.v1` execution keeps the agent process, session connection, and tool grants alive ([implementation](../../../packages/ai/src/acp/ai-acp-platform.ts)) | The ACP platform submits it when the session starts; the node holding the connection runs it | The session connection exists only in the process that started it | Regular capacity; a long-lived session sets `runTimeoutMs` to the 86400000 maximum and holds one `maxRunning` slot for its whole life |
+| Control child job | The next prompt or close request in the same session: `hai.acp.control.v1` with `parentId` pointing at the session execution | The API node submits; the parent's node and process generation run it | No other node has that session, so the message has nowhere to go | `maxControlRunning`, with a separate control count for `maxRunningPerScope` |
+| Tool job | Document conversion, OCR, web, and video tools in the agent workbench; MCP jobs in `@h-ai/ai` and container tools in `@h-ai/tools-runner` | Tool services submit with `capacityClass: 'tool'`; an execution node runs the pinned image | Batch document conversion must not crowd out reports, and tools need warm containers | `toolCapacity`, `toolMaxRunning`, and per-service `concurrency` |
 
-Containers are a separate choice. Supply an `environmentId` when the job needs process isolation. Regular jobs can also use containers. To read progress or cancel an entire execution, use `get`, `events`, or `cancel` from the table below.
+Control child jobs accept only a restricted set of fields: `scope`, `kind`, `input`, and `parentId`, optionally with `idempotencyKey`, `locale`, `queueTimeoutMs`, and `runTimeoutMs`. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`. Supplying any of them returns `INVALID`. The reason is direct: the job always runs on the parent's node, in the same process generation, and within the parent's capacity, so an explicit node, container, resource, or concurrency group would contradict that.
 
-Applications already using the Tools catalog and authorization can submit durable tool jobs through [Tools Runner](tools-runner.en.md) and use Runner’s existing queues, containers, and capacity settings.
+Three things that go wrong easily:
+
+- **Do not submit process-bound work as a regular job.** An ACP message submitted as a regular job can land on any node, and that node has no session connection, so it can only fail or rebuild the session. The reverse is also true: do not set `parentId` for work without process affinity. A control child job is pinned to the parent's node and start generation, so it is cancelled with `failure: 'parent-ended'` when the parent ends or the node restarts.
+- **Keep tool and regular capacity apart.** Sharing `maxRunning` lets one batch document conversion fill concurrency and leave reports queued. With separate budgets, `capacity` and `toolCapacity` fill independently.
+- **`reuseKey` is not a fourth shape.** It only finds an existing execution by "scope + `kind` + key" to deduplicate or reuse a result; the ACP platform uses it to avoid starting the same session twice. The shape still comes from `parentId` and `capacityClass`.
+
+Decision order: needs to reach a running process → control child job; needs its own tool capacity or a warm container → tool job; only needs to reuse an accepted execution → regular submission with `reuseKey`; everything else → regular job.
+
+Containers are a separate choice. Supply an `environmentId` when the job needs process isolation; both regular and tool jobs can use containers. To read progress or cancel an entire execution, use `get`, `events`, or `cancel` from the table below.
+
+`@h-ai/tools-runner` wraps a business service around this: the application hands it a tool catalog and authorization, and it submits, queries, cancels, and projects receipts into business results. Tools bound to a container environment automatically carry `environmentId` and `capacityClass: 'tool'`. [Tools Runner guide](tools-runner.en.md)
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `runner.submit(request)` | Durably accept a job | `request: RunnerSubmit`. `scope`, `kind`, and `input` are required | `Promise<HaiResult<RunnerExecution>>`. New jobs are `queued`. Retrying the same key can return the existing job's state | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
-| `runner.find(scope, kind, key)` | Recover an execution using its business idempotency key | `scope: RunnerScope`, `kind: string`, and the initial submission's `idempotencyKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`. No match can mean the record has yet to be created or has been pruned | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
+| `runner.submit(request)` | Durably accept a job | `request: RunnerSubmit`. `scope`, `kind`, and `input` are required | `Promise<HaiResult<RunnerExecution>>`. New jobs are `queued`, and retrying the same key returns the existing job's state. Invalid parameters return `INVALID`, the same key with different content or an unavailable parent returns `CONFLICT`, a full queue or exceeded resources return `CAPACITY`, and an unregistered environment returns `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
+| `runner.find(scope, kind, key)` | Recover an execution using a business idempotency key | `scope: RunnerScope`, `kind: string`, and any idempotency key used for the execution, including aliases recorded through `reuseKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`. No match can mean the record has yet to be created or has been pruned | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | Read the current state and output | Original scope and the 64-character hexadecimal execution ID from the receipt | `Promise<HaiResult<RunnerExecution>>`. A missing record for this scope gives `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.events(scope, id, after?, limit?)` | Continue reading persisted job events | Scope and execution ID. `after` is a nonnegative safe integer and defaults to `0`. Reads events after that sequence. `limit` defaults to `100` and accepts 1–100 | `Promise<HaiResult<RunnerEvent[]>>`. A successful empty page means no more events are currently available | `await runner.events(scope, id, 1, 20)` |
-| `runner.cancel(scope, id)` | Save a cancellation request | Original scope and execution ID | `Promise<HaiResult<RunnerExecution>>`. A queued job can change directly to `cancelled`. A running job typically returns `cancelling` first | `await runner.cancel(scope, id)` |
+| `runner.cancel(scope, id)` | Save a cancellation request | Original scope and execution ID | `Promise<HaiResult<RunnerExecution>>`. A queued job changes directly to `cancelled`, and a running job usually returns `cancelling` first. A settled job keeps its state and the call still succeeds. Cancelling a parent also stops its control child jobs: queued children become `cancelled`, running ones move to `cancelling` with reason `parent-ended` | `await runner.cancel(scope, id)` |
+| `context.emit(data)` | Save a progress event from a handler | `data: RunnerJson`. Up to 512 KiB per event, subject to the event count and total persisted payload limit of 16 MiB per job | `Promise<HaiResult<void>>`. Successful writes are readable through `events` by sequence. An expired lease, exceeded deadline, or exceeded limit fails with `LEASE_LOST` | `await context.emit({ phase: 'reading' })` |
 
 ##### Submission fields
 
@@ -433,17 +475,60 @@ Applications already using the Tools catalog and authorization can submit durabl
 | `scope` | Required `{ tenantId, userId }`. Each ID is 1–200 characters. Derive it from the authenticated caller and check permissions on every query and cancellation |
 | `kind` | Required, 1–100 letters, digits, underscores, periods, or hyphens. Execution nodes match this string against registered handlers |
 | `input` | Required JSON. Use `null` for jobs with no business input. The entire submission and a successful business output each have a 512 KiB limit |
-| `idempotencyKey` | Optional, 1–200 characters. The same request with the same scope, kind, and key returns the same execution ID. Changing business input or other identity fields gives `CONFLICT` |
-| `reuseKey` | Optional, 1–200 characters. Trusted services can reuse an existing reservation. A successful submission also records a new idempotency key supplied with it. An unreconciled `unknown` job can retain the reuse key |
+| `idempotencyKey` | Optional, 1–200 characters. Repeating the same request with the same scope, kind, and key returns the same execution ID; different content returns `CONFLICT`. See [`idempotencyKey` vs `reuseKey`](#keys) |
+| `reuseKey` | Optional, 1–200 characters. Reuses an existing execution by "this scope + `kind` + key" for one business object or slot; different content returns `CONFLICT`. See [`idempotencyKey` vs `reuseKey`](#keys) |
 | `locale` | Optional language tag, 1–64 characters. The first segment uses ASCII letters. Hyphen-separated segments may contain ASCII letters or digits. A handler reads it through `context.locale`. Retries use the first recorded locale |
 | `environmentId` | Optional container environment ID. Omit it for a handler that runs directly on the host. When set, register the same environment on the API and execution nodes |
 | `resources` | Optional overrides for `cpu`, `memoryMiB`, `pids`, and `scratchMiB`. With a container, overrides cannot exceed the environment's limits and the process limit must be at least 2. When a host job supplies overrides, omitted fields default to 1 CPU, 64 MiB of memory, 16 processes, and 16 MiB of temporary storage |
 | `nodeId` | Optional target node. When omitted, any eligible execution node can claim the job |
-| `parentId` | Optional ID of a running execution in the same scope. Control jobs run on that parent's node and generation. Use `capacityClass: 'default'` and omit `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` |
+| `parentId` | Optional. Submit a control child job with the ID of a **running** execution in the same scope; it always runs on the parent's node and start generation. Only `scope`, `kind`, `input`, and `parentId` are allowed, with optional `idempotencyKey`, `locale`, and the two timeouts. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`; otherwise the call returns `INVALID` |
 | `capacityClass` | Optional, defaults to `default`. Trusted services can use `tool` for a separate concurrency and resource budget |
 | `concurrency` | Optional `{ key, limit }`. The same kind and key share a concurrency limit across nodes. `limit` is an integer from 1 to 1000. When active limits differ, the smaller limit applies |
-| `warmPool` | Optional `true`. Use `tool` and match the registered pool's environment, job kind, and concurrency settings. Omit per-job resource overrides |
+| `warmPool` | Optional, only `true`. Requires `tool`, omits `resources`, and needs a pool registered on this instance through `registerWarmPool` with the same `kind` and concurrency key; `environmentId`, `concurrency.key`, and `concurrency.limit` must match the pool. Once that pool is registered, submissions with the same `kind` and concurrency key must set `warmPool: true`, otherwise they return `INVALID` |
 | `queueTimeoutMs`, `runTimeoutMs` | Optional deadlines measured from durable queuing and claim respectively. Each accepts 1–86400000 milliseconds and defaults to 300000 |
+
+<a id="keys"></a>
+
+#### `idempotencyKey` vs `reuseKey`
+
+Both keys prevent a repeated submission from creating another execution, but they answer different questions: `idempotencyKey` identifies "this request", and `reuseKey` identifies "this business object or slot".
+
+| | `idempotencyKey` | `reuseKey` |
+| --- | --- | --- |
+| Who creates it | The caller, usually from a business record ID or order number | A trusted service, usually from an object ID or a launch snapshot |
+| Does it decide the execution ID | Yes. The same scope, `kind`, and key always give the same execution ID | No. The execution ID still comes from `idempotencyKey` or a random value |
+| On a repeated submission | Returns the execution for that key; different content returns `CONFLICT` | Finds the execution currently occupying that slot by "scope + `kind` + key" and returns it, even when the new submission carries a different `idempotencyKey` |
+| Retrying with a new idempotency key | Creates another execution | Returns the original execution and records the new key as an alias, so both keys find it later |
+| When it stops applying | After the record is pruned by retention | Cleared as soon as the job settles, is cancelled, or is reconciled; an unreconciled `unknown` job keeps it |
+| Used in this repository | `@h-ai/tools-runner` uses a business key so one tool call runs once; ACP task mode uses the session ID | ACP long-lived sessions use a launch-snapshot hash so reopening the same session reuses the existing worker instead of starting another container |
+
+Two retries of the same report:
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// Both requests carry the same idempotencyKey, so only the first creates an execution.
+const first = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+const retry = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+// first.data.id and retry.data.id are the same.
+```
+
+Reopening an ACP session:
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// Fixed values stand in for the example: launchHash is derived by a trusted service from the launch parameters (agent, model, tools, environment), and payload is the session launch payload.
+const launchHash = 'launch-2026-11'
+const payload = { request: {}, snapshot: 'launch-snapshot' }
+// While the parameters match and the session is alive, Runner returns the existing worker instead of starting a second container.
+const launch = await runner.submit({ scope, kind: 'hai.acp.worker.v1', reuseKey: launchHash, input: payload })
+// Add idempotencyKey to also tie this request to the execution; Runner returns the original and records the new key as an alias.
+```
+
+Rule of thumb: use `idempotencyKey` to stop the same request being submitted twice; use `reuseKey` to keep one active execution per business object. Both can be supplied together.
 
 #### Scenario: Resume the monthly report after reconnecting
 
@@ -530,30 +615,46 @@ The report preview goes from `queued` to `cancelled`. For work already in progre
 
 #### Scenario: Send the next message to a live session
 
-The next message can arrive at a different API process. The open connection to the agent or other interactive program still lives in the execution process that started it. Runner uses `parentId` to deliver the message to the process that holds that connection. A restarted process with the same node ID cannot take over the old connection. Hai's managed ACP uses this approach to route prompts and session-close requests. [Managed ACP sessions](../development/ai-acp.md)
+The most typical parent job and control child job in this repository are ACP sessions in `@h-ai/ai` ([implementation](../../../packages/ai/src/acp/ai-acp-platform.ts)):
+
+1. When a session starts, the ACP platform submits one `hai.acp.worker.v1`. The handler starts the agent process in a container with `context.start`, stores the connection in a process-local `Map` keyed by `context.id`, and emits a `{ type: 'ready' }` event. That execution stays `running` for the whole session and serves as the parent job.
+2. When the user sends the next prompt in the same session, the API process handling the request may have changed, but the session connection still lives in the process from step 1. The ACP platform submits `hai.acp.control.v1` with `parentId: <session execution ID>`, and the control handler gets the connection back with `workers.get(context.parentId)`.
+3. Each message has its own execution ID, events, and timeout; queries and cancellation use the new ID. Only cancel the parent ID to end the whole session. After a node restart, `generation` changes and the old connection is gone, so submitting a message returns `CONFLICT` and the application must start a new session.
 
 | Who | What they do |
 | --- | --- |
-| Original execution process | The parent job opens the connection, stores it in process memory using `context.id`, and removes it when the parent ends. The same process handles messages for the connection |
-| API process | Look up the parent's receipt ID in the application's session record, use the same authorized scope as the parent, and submit a message job. Keep the new receipt ID to look up the reply to that message |
+| Original execution process | The parent job starts the agent process, registers the connection in process memory under `context.id`, and removes it in `finally`; the same node and start generation handle that connection's messages |
+| API process | Read the parent execution ID and authorized scope from the business session record, submit a control child job with `parentId`, and keep the new receipt ID |
+| Application | Store the session ID, parent ID, and new message receipt; after a reconnect, resume with the new receipt ID rather than the parent ID |
 
-Here is how to connect an application that already has a session protocol. On the execution process, call `registerSessionMessages(connections)` after `runner.init`. After a successful handshake, the parent job calls `connections.set(context.id, connection)` and emits a progress event to tell the API that the connection is ready. It removes the entry in `finally`. The application's `connection.send` method sends the message and returns a reply.
+`connections` is a **process-local registry**, not a database and not a cache shared across nodes. The parent handler runs `connections.set(context.id, connection)` once the session is established (the key is the parent execution ID), the control handler reads it back with `context.parentId` (the same ID), and the parent removes it in `finally`.
+
+This code only works because **a control child job is claimed solely by the process that owns the parent**. At submission, Runner copies the parent's `nodeId` and start generation into `pinned_node` and `pinned_generation`; other nodes and a restarted generation do not satisfy the claim filter. So `connections.get(...)` is a lookup inside one process, not a cross-node call. A miss means the parent ended or the process restarted, and the job fails instead of delivering the message to the wrong process.
+
+The simplified code below uses the ACP platform's kind names; use your own `kind` when integrating directly. Call `registerSessionMessages(connections)` after `runner.init` on the execution process. `connection.send` is implemented by the application's session protocol.
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 type SessionConnection = { send: (message: string, signal: AbortSignal) => Promise<string> }
 
+// Equivalent to the ACP platform in @h-ai/ai: control child jobs run only in the parent's execution process.
+const controlKind = 'hai.acp.control.v1'
+
+// connections is created by the application: the parent handler writes context.id -> connection and removes it at the end. This function only reads.
 function registerSessionMessages(connections: ReadonlyMap<string, SessionConnection>) {
-  // Register the message handler. It can look up the connection in the parent's execution process.
-  const registered = runner.register('session.message.v1', async (input, context) => {
+  const registered = runner.register(controlKind, async (input, context) => {
     if (typeof input !== 'string' || !context.parentId)
       throw new Error('Expected a message and a parent execution')
+
+    // Runner inherits parentId from the parent job; it equals the parent execution ID.
+    // Only the parent's node and start generation can claim this job, so this is a lookup inside the current process.
     const connection = connections.get(context.parentId)
     if (!connection)
       throw new Error('Session connection is closed')
 
-    // Pass cancellation through to the session protocol. The reply becomes the output of this child job.
+    // Hand the message to the session protocol. context.signal fires on cancellation, timeout, or lease loss.
+    // The returned reply becomes this message's output.
     const reply = await connection.send(input, context.signal)
     return { reply }
   })
@@ -563,14 +664,30 @@ function registerSessionMessages(connections: ReadonlyMap<string, SessionConnect
 }
 ```
 
+##### What happens with multiple nodes
+
+| Case | Who claims the control child job | Result |
+| --- | --- | --- |
+| An API node submits while the parent's execution node is healthy | Only that execution node matches both `pinned_node` and `pinned_generation` | The connection is found in-process, the message is delivered, and the reply becomes `output` |
+| Other execution nodes are polling too | They cannot claim it; the claim query filters it out | It stays queued and no other process executes it |
+| An API node (`executor: false`) | It never claims | It only submits and queries later |
+| The same `nodeId` restarted | The new generation does not equal `pinned_generation` | It cannot be claimed; after `queueTimeoutMs` (default 300000 ms) it becomes `failed` with `failure: 'queue-timeout'` |
+| The parent already ended | Submission is rejected | `CONFLICT` |
+| The parent ends while the child is queued or running | The parent settles or is cancelled | A queued child becomes `cancelled`; a running child moves to `cancelling` and then `cancelled`, with `failure: 'parent-ended'` |
+| The parent's node is lost | No node satisfies the pinning | The parent expires into `unknown`; queued children time out as `failed` (`queue-timeout`), and running children enter `unknown` on lease loss |
+
+Three things enforce this. When a control child is submitted, Runner copies the parent's `owner_node` and `owner_generation` into the child's `pinned_node` and `pinned_generation`. The claim query requires `pinned_node = this node AND pinned_generation = this start` for pinned jobs, so workerB cannot select that row at all. The claim also requires the parent to be `running` with a valid lease, so after the parent ends the child runs nowhere. The pin describes the parent's owner at submission time, not which machine received the request: a request that lands on workerB is still delivered to workerA. `owner_generation` is a random value created by each `runner.init`, so a restarted process with the same `nodeId` cannot impersonate the old one.
+
+A connection cannot go into the database: it is an object in a process, not a shared row. `parentId` plus pinning guarantees the message reaches only the correct process; if it cannot, the job fails rather than delivering to the wrong one.
+
 The API process calls the following submission function. It takes the parent ID from the application's session record and uses the new receipt ID for subsequent lookups.
 
 ```ts
 import { runner, type RunnerScope } from '@h-ai/runner'
 
 async function submitSessionMessage(scope: RunnerScope, parentId: string, message: string) {
-  // Route the message to the original running process. An ended parent causes CONFLICT.
-  const submitted = await runner.submit({ scope, parentId, kind: 'session.message.v1', input: message })
+  // Route the message to the original running process. An ended parent or a new start generation causes CONFLICT.
+  const submitted = await runner.submit({ scope, parentId, kind: 'hai.acp.control.v1', input: message })
   if (!submitted.success)
     throw new Error(submitted.error.message)
 
@@ -579,11 +696,13 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 }
 ```
 
-For example, send `next`. If the session replies with `ready`, `runner.get` using the new receipt ID returns `output: { reply: 'ready' }` once the child succeeds. If the parent already ended, submission returns `CONFLICT`. If it ends while the child is queued, the child becomes `cancelled` with `failure: 'parent-ended'`. To display recorded progress, call `events`. To stop the whole parent job, cancel its ID.
+For example, send `next`. If the session replies with `ready`, `runner.get` using the new receipt ID returns `output: { reply: 'ready' }` once the child succeeds. To display recorded progress, call `events`; to stop the whole parent job, cancel its ID. ACP close and mode-switch commands use the same channel; only the `op` inside `input` differs.
 
 <a id="containers"></a>
 
 ### Run jobs in isolated containers
+
+**When to use it**: untrusted input, a pinned image with system dependencies (a browser, Python, Office conversion), or real process isolation. **When not to**: work a plain Node handler can do — host jobs do not need a container, and scheduling and events work the same way.
 
 The submission process selects a configured environment through `environmentId` in `runner.submit`. The handler on the execution process uses `context.start({ command, args })` to start the command and get a `child` handle. The trusted handler chooses the command. Containers are offline by default, have read-only root filesystems, and run as UID and GID 1000. [Container configuration example](../configuration/runner.en.md#container-example)
 
@@ -595,16 +714,37 @@ The submission process selects a configured environment through `environmentId` 
 
 `child.wait()` reports how the program exited. `child.close()` stops the container and clears staging files, so the examples call it in `finally`. The handler reads streams and files explicitly. Use `context.emit` for progress that clients should be able to read after reconnecting. [Which streamed data is stored](../data/runner.en.md#ai-sse)
 
+This repository runs two kinds of containers on production paths, and they use these APIs directly:
+
+- **ACP session workers** start an agent image with `context.start` (built with `pnpm --filter @h-ai/ai agent:build`). With a Git project, `workspace` and `workspaceExecutables` copy the file tree into `/workspace` and restore script execute permission; at the end of a turn, `child.snapshot` captures the workspace and the platform diffs it against the original before publishing a patch.
+- **MCP document tools** run a fixed `/usr/bin/python3` command with `inputs` holding the file to process, then read the result back with `child.artifact`, for example `result.pdf`.
+
+The three examples below use the shortest commands to demonstrate the same calls; replacing the command with the ones above gives the production usage.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
+| `runner.environment(id)` | Check at startup which container environment this instance registered (optional self-check) | `id` is the environment ID from configuration | `HaiResult<RunnerEnvironment>`. Unknown IDs give `NOT_FOUND` | `runner.environment('alpine-offline')` |
 | `context.start(launch)` | Start one process in the assigned environment | `launch: RunnerLaunch`. Call at most once per job | `Promise<HaiResult<RunnerProcess>>`. Missing environment, invalid settings, lease loss, or engine startup errors cause failure | `await context.start({ command: '/bin/sh', args: ['-c', 'printf ready'] })` |
 | `child.stdin`, `child.stdout`, `child.stderr` | Send and read standard streams | Node.js streams on the returned handle | `Writable`, `Readable`, and `Readable` | `child.stdin.end()`, `child.stderr.resume()` |
 | `child.wait()` | Wait for the attached process to exit | No arguments | `Promise<{ code, signal }>`. Check the exit code. `0` indicates successful completion | `const exit = await child.wait()` |
 | `child.artifact(name, maxBytes)` | Read an artifact from a running container | `name` is a flat filename in `/output`. `maxBytes` is an integer from 1 byte to 50 MiB | `Promise<HaiResult<string>>`. Success carries Base64. A stopped container, non-regular file, or exceeded limit causes failure | `await child.artifact('report.txt', 64)` |
 | `child.snapshot(maxBytes)` | Capture a running container's writable workspace | Positive integer `maxBytes` within the workspace budget. The launch needs `workspace` and the image needs Node.js | `Promise<HaiResult<Record<string, string>>>`. Maps relative paths to Base64 contents | `await child.snapshot(1024 * 1024)` |
 | `child.close()` | Remove the container and clear local staging files | No arguments | `Promise<HaiResult<void>>`. Returns `CLEANUP_UNCONFIRMED` when release cannot be verified. You can retry | `await child.close()` |
+
+##### Which read interface to use
+
+Container data leaves through three exits; do not mix them up:
+
+| What you need | Use | Prerequisites and limits |
+| --- | --- | --- |
+| Text and logs the command prints | `child.stdout`, `child.stderr` | Streamed while the command runs |
+| One regular file in `/output` | `child.artifact(name, maxBytes)` | `/output` exists only when the launch supplies `inputs` (an empty object is enough); read before `child.close()`, up to 50 MiB per file |
+| Multiple files in `/workspace` | `child.snapshot(maxBytes)` | Seed the workspace with `workspace` and use an image with Node.js; returns relative path → Base64, up to 512 files, bounded by the workspace budget (the smaller of 50 MiB and scratch space); skips `.git`, symlinks, and special files |
+| Progress for a client | `context.emit(data)` | Persisted events; clients can resume by sequence after a reconnect |
+
+`child.snapshot` fits "the program changed a pile of files and I need all of them back": for example, an agent edits a project copy, the platform captures the whole workspace, and diffs it against the original snapshot to publish a patch. Use `artifact` for a single output and streams for logs. Call the snapshot while the container is still running; it is gone after close. Warm-pool containers reject a `workspace` seed, so they cannot be used for snapshots.
 
 <a id="launch-and-warm-pool-fields"></a>
 
@@ -620,21 +760,34 @@ The submission process selects a configured environment through `environmentId` 
 
 ##### Scenario setup
 
-Set up the container engine and environment IDs, then initialize Runner with those settings. Register the following handlers after `runner.init` succeeds on the execution node. For a single-process test, submit jobs from the same script after registration. For separate deployments, submit from the API node and configure the same job environments on both nodes. [Container configuration example](../configuration/runner.en.md#container-example)
+Set up the container engine and `environments`, then initialize Runner with those settings. That configuration example registers three environments at once: `alpine-offline` for the fixed-command example, `python-offline` for artifacts and warm pools (the image needs `/usr/bin/python3`), and `node-offline` for workspace snapshots (the image needs `node`). Register the following handlers after `runner.init` succeeds on the execution node. For a single-process test, submit jobs from the same script after registration. For separate deployments, submit from the API node and configure the same environment definitions on both nodes. [Container configuration example](../configuration/runner.en.md#container-example)
 
-Use `alpine-offline` for standard streams, `python-offline` with `/usr/bin/python3` for artifacts and prewarming, and `node-offline` with `node` for snapshots. Resolve real files through the host's authorization policy. The handler rechecks `context.scope` and saves artifacts in the storage chosen by the host.
+Resolve real files through the host's authorization policy. The handler rechecks `context.scope` and saves artifacts in the storage chosen by the host.
 
 <a id="container-command-example"></a>
 
 #### Scenario: Run a fixed command and read stdout
 
-Register the `alpine-offline` environment and the following handler on the execution process. It turns stdout into `{ text }`, which the submission process reads using the receipt ID.
+Register the `alpine-offline` environment check and the following handler on the execution process. `runner.environment(id)` is only a **startup preflight check**: it reads this node's configuration and returns the definition (or `NOT_FOUND`). It does not take part in execution — the job's `environmentId` decides which environment runs, and `context.start` uses the environment assigned to the job. You can register the handler without this check, but a missing environment makes matching jobs queue until timeout; the check surfaces configuration errors at startup.
+
+One node can register many environments (`environments` is an array, up to 1000 entries). To validate all of them at startup:
+
+```ts
+for (const id of ['alpine-offline', 'python-offline', 'node-offline']) {
+  const environment = runner.environment(id)
+  if (!environment.success)
+    throw new Error(`Missing runner environment: ${id}`)
+}
+```
+
+The example below checks only `alpine-offline` used by this scenario, then registers the handler. It turns stdout into `{ text }`, which the submission process reads using the receipt ID.
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 function registerContainerReport() {
-  // Check that the launch environment is configured before registering this job kind.
+  // Optional startup check: fail immediately when this node has not registered the environment.
+  // The job's environmentId decides the actual environment; this value is not passed to context.start.
   const environment = runner.environment('alpine-offline')
   if (!environment.success)
     return environment
@@ -812,13 +965,26 @@ Reuse the submission code from the [fixed command scenario](#container-command-e
 
 ### Start containers in advance for frequently used tools
 
-A frequently used report-copy tool can move part of its startup cost ahead of submission. The execution node prepares an empty container, writes the input when a matching job arrives, then hands the container to the handler. Each warm container serves one job and is cleaned up after use.
+**When to use it**: one container tool is called often (for example document conversion in the agent workbench) and cold starts are a visible cost. **When not to**: a tool that runs a few times a day — cold start is not the bottleneck, plain submission is simpler, and `registerWarmPool` keeps a tool slot occupied.
+
+A frequently used report-copy tool pays its startup cost on every call. A warm pool starts empty containers ahead of time: when a matching job arrives, the execution node writes that job's input and hands the container to the handler. Each warm container serves one job and is cleaned up afterwards.
+
+This repository uses this for the MCP tool services in `@h-ai/ai`: a service declares its offline environment, allowed tools, and `pool: { minReady, maxRunning, maxTotal }`; the execution node registers a pool under the service ID (`key` equals the service ID) at startup; submissions carry `capacityClass: 'tool'`, `concurrency: { key: service ID, limit }`, and `warmPool: true` ([implementation](../../../packages/ai/src/mcp/ai-mcp-jobs.ts)). Tool services without a pool start cold. The example below treats the copy job as a tool job to demonstrate the same calls.
+
+`registerWarmPool` only records a pool definition on this instance (execution nodes must also register the handler for `kind`). The execution node's poll loop does the actual preparation:
+
+1. **Reserve**: check `minReady`, `maxRunning`, `maxTotal`, `toolCapacity`, and `toolMaxRunning` for headroom. If there is room, insert an execution row with `warm_state: 'starting'` and start a standby container (allocating `/input` and `/output`, running a fixed standby entrypoint).
+2. **Ready**: once the container starts and completes the standby handshake, the row becomes `warm_state: 'ready'`; ready containers stay within `minReady`.
+3. **Hand over**: when a matching job is claimed, the job's `inputs` are written, the real command runs, and the warm row becomes `succeeded` with `warm_state: 'transferred'`; the job runs and settles as usual.
+4. **Reclaim**: unregistering the pool or shutting down the node stops new reservations and cleans up containers not yet handed over; jobs already given to a handler keep running.
+
+`minReady` sets how many empty containers stay ready, `maxRunning` bounds how many run at once for the pool, and `maxTotal` also counts starting, ready, cleaning, and unreconciled reservations. API nodes register the same pool so submissions with `warmPool: true` can be checked locally against `kind`, environment, concurrency key, and limit.
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `runner.registerWarmPool(pool)` | Register a pool of single-use prewarmed containers | `pool: RunnerWarmPool`. Register the handler first on execution nodes. The environment must be offline and have enough space for input and output | `HaiResult<() => void>`. Call the success callback to remove the registration and reclaim the node's unassigned containers | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
+| `runner.registerWarmPool(pool)` | Register a warm pool definition on this instance for execution nodes to prepare containers | `pool: RunnerWarmPool`. Execution nodes need the handler for `kind` first; the environment must be offline with `scratchMiB ≥ 4`; one `kind` + `key` can register once, up to 100 pools | `HaiResult<() => void>`. The success callback stops new reservations and reclaims containers not yet handed over. Duplicate registration returns `CONFLICT`; an invalid environment or field returns `INVALID` | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
 
 ##### Warm pool fields
 
@@ -871,7 +1037,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-Use the receipt ID to query the copy job. The successful output is `{"text":"example report"}`. This pool targets one ready container, runs up to two active jobs, and has three slots in total. If no compatible warm container is available, a fresh container can produce the same result within the available budget. Changing only `minReady` updates the ready target and queued jobs remain claimable. When you stop accepting this job kind, call `pool.data()` to release unassigned local containers. Jobs already handed to handlers continue to settle.
+Use the receipt ID to query the copy job. The successful output is `{"text":"example report"}`. This pool targets one ready container, runs up to two active jobs, and has three slots in total. If no compatible warm container is available, a fresh container can produce the same result within the available budget. `minReady` only decides how many ready containers to prepare. To change the pool's settings, call the success callback's `pool.data()` to remove the registration, then register the new settings; removing it reclaims warm containers not yet handed over, while jobs already running in handlers continue. Call the same function when you stop accepting this job kind.
 
 <a id="reconciliation"></a>
 
@@ -883,7 +1049,7 @@ When a job shows `unknown`, operations checks whether the application wrote or p
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `runner.reconcileUnknown(scope, id, review)` | Record verified cleanup on the original execution node | Original scope and execution ID. `review: RunnerReconciliation` includes the trusted operator and ticket reason | `Promise<HaiResult<RunnerExecution>>`. Success leaves the status `unknown`, sets `reconciledAt`, and releases the reservation. Missing evidence or ongoing cleanup causes failure | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
+| `runner.reconcileUnknown(scope, id, review)` | Record verified cleanup on the original execution node | Original scope and execution ID. `review: RunnerReconciliation` includes the trusted operator and ticket reason. Only available on execution nodes; an `executor: false` node returns `NOT_INITIALIZED` | `Promise<HaiResult<RunnerExecution>>`. Success leaves the status `unknown`, sets `reconciledAt`, and releases the reservation. Missing evidence, ongoing cleanup, or a different node causes failure | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
 
 ##### Reconciliation fields and evidence
 

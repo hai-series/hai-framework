@@ -53,6 +53,10 @@ With Core's environment overrides, `HAI_RUNNER` can supply the whole configurati
 | `pollMs` | Integer, 10–1000 milliseconds, with `pollMs × 3 < leaseMs` | `50` | Background scheduling interval on an executor |
 | `closeTimeoutMs` | Integer, 100–120000 milliseconds | `20000` | Deadline measured from the start of shutdown, including database waits and resource cleanup |
 
+A node that only submits and queries jobs (`executor: false`) does not poll or claim work, so execution settings such as `engine`, `capacity`, `toolCapacity`, `maxRunning`, and `toolMaxRunning` have no effect there. It still needs `environments`: when it submits a job with `environmentId`, the submitting process checks resource overrides against its local environment definition, and warm pool registration needs the environment as well. Keep the same environment definition on API nodes and execution nodes, because Runner matches the full definition. If the two sides differ, the job stays queued until its queue timeout, and a submission can also return `NOT_FOUND` when that node has no such environment ID.
+
+The agent application in this repository follows that split in `apps/agent/config/_runner.yml`: `nodeId` and `executor` come from the deployment environment and default to `executor: true`, while request-only instances set `executor` to `false`.
+
 <a id="configuration-examples"></a>
 <a id="runner-sqlite"></a>
 
@@ -103,9 +107,11 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third is rejected at the limit. If the handler then returns normally, the first two events remain readable by receipt ID. For a settled job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
+Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third fails at the limit with `LEASE_LOST`. If the handler keeps running and returns normally, the job still ends as `succeeded`, and the first two events remain readable by receipt ID. For a settled job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
 
 ### Scheduling and ordinary job resources
+
+This capacity serves monthly reports, exports, plain Node tools from `@h-ai/tools-runner`, and ACP session workers in `@h-ai/ai`. A long-lived ACP session stays `running` for its whole lifetime with `runTimeoutMs` at the maximum, so leave headroom in `capacity` and `maxRunning`.
 
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
@@ -151,6 +157,8 @@ Use a test handler that can stay active. Start two ordinary jobs with `resources
 
 ### Container engine and environments
 
+Register two kinds of images here: agent images for `@h-ai/ai` (built with `pnpm --filter @h-ai/ai agent:build`) and images for document, web, and video tools. `workbench.environments` in `apps/agent/config/_agent.yml` binds tool groups to these environment IDs. ACP sessions and tool jobs reference them through `environmentId`, so API nodes need the same definitions.
+
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` or `"docker"` | `"podman"` | Local engine used by the executor to launch container jobs |
@@ -175,14 +183,20 @@ A submission can lower the environment's resource limits. Its container still ne
 
 #### Add an offline container environment
 
-Container jobs need Linux cgroup v2, a local engine that supports CPU, memory, and process limits, and a pinned image. Runner executes with UID/GID 1000. The image must provide `/bin/sh` and declare no additional image volumes. Prepare the image and inspect its local ID with the selected engine. For Docker, replace `podman` with `docker` in both commands below and in the YAML `engine` field.
+Container jobs need Linux cgroup v2, a local engine that supports CPU, memory, and process limits, and a pinned image. Runner executes with UID/GID 1000. The image must provide `/bin/sh` and declare no additional image volumes. Prepare the base image for `alpine-offline` and inspect its local ID; build the other two images as described below and inspect their local IDs the same way. For Docker, replace `podman` with `docker` in the commands below and in the YAML `engine` field.
 
 ```sh
 podman pull docker.io/library/alpine:3.22
 podman image inspect --format '{{.Id}}' docker.io/library/alpine:3.22
 ```
 
-Replace the image placeholder with the ID from the previous step, including the `sha256:` prefix once. For an existing executor, merge `engine` and `environments` into its settings. If you have a separate API node, add the same `alpine-offline` entry to its `environments` with the same image ID and resource settings.
+The three offline environments are shown together below. Replace every image ID with the local ID you prepared, keeping a single `sha256:` prefix; delete the last two entries when you only need the fixed-command example. For an existing executor, merge `engine` and `environments` into its settings. If you have a separate API node, add the same three environment definitions to its `environments` with the same image IDs and resource settings.
+
+- `alpine-offline`: used by the fixed-command example, for example from `docker.io/library/alpine:3.22`.
+- `python-offline`: reads artifacts and serves warm pools. The image needs `/usr/bin/python3`, `/bin/sh`, and `cat`; build it from Alpine with `RUN apk add --no-cache python3`.
+- `node-offline`: captures workspace snapshots. The image needs `/bin/sh` and Node.js, for example `docker.io/library/node:24.22.1-bookworm-slim`.
+
+Both `python-offline` and `node-offline` need `scratchMiB` of at least 4 so the container can allocate `/input` and `/output`; warm pools and workspace snapshots require the same minimum.
 
 ```yaml schema=@h-ai/runner:RunnerConfigSchema
 nodeId: report-worker
@@ -197,16 +211,29 @@ environments:
       pids: 32
       scratchMiB: 64
     networkPolicy: offline
+  - id: python-offline
+    image: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
+  - id: node-offline
+    image: sha256:2222222222222222222222222222222222222222222222222222222222222222
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
 ```
 
-Register `report.banner.v1` on the execution node, submit from the API with `environmentId: 'alpine-offline'`, then query by receipt ID. Expect `succeeded` and `{"text":"report-ready"}`. For internal networking, first create an internal network in the engine, then use `networkPolicy: internal` and the same `network` name in the corresponding environment on both nodes. [Fixed command and output example](../function/runner.en.md#container-command-example)
-
-For the advanced examples, add two environments with the same structure and their own pinned image IDs.
-
-- `python-offline` supports artifact export and warm pools. Its image needs `/usr/bin/python3`, `/bin/sh`, and `cat`. For the Alpine base image above, add `RUN apk add --no-cache python3` at image build time.
-- `node-offline` supports workspace snapshots. Prepare an image with `/bin/sh` and Node.js, such as `docker.io/library/node:24.22.1-bookworm-slim`. [Container API examples](../function/runner.en.md#containers)
+Register `report.banner.v1` on the execution node, submit from the API with `environmentId: 'alpine-offline'`, then query by receipt ID. Expect `succeeded` and `{"text":"report-ready"}`. For internal networking, first create an internal network in the engine, then use `networkPolicy: internal` and the same `network` name in the corresponding environment on both nodes. The other two environments serve the [artifact example](../function/runner.en.md#artifact-example) and the [workspace snapshot example](../function/runner.en.md#snapshot-example). [Fixed command and output example](../function/runner.en.md#container-command-example)
 
 ### Tool job resources
+
+This capacity serves MCP document jobs in `@h-ai/ai` (`office.convert`, `office.recalculate`, `ocr.recognize`, and others) and container tools from `@h-ai/tools-runner`: submissions use `capacityClass: 'tool'`, each service limits itself with `concurrency`, `toolMaxRunning` bounds the number of jobs, and `toolCapacity` bounds one job's resources.
 
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |

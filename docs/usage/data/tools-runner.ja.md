@@ -2,44 +2,59 @@
 
 [简体中文](tools-runner.md) · [English](tools-runner.en.md)
 
-[モジュール README](../../../packages/tools-runner/README.ja.md) · [設定](../configuration/tools-runner.ja.md) · [機能](../function/tools-runner.ja.md)
+[モジュール README](../../../packages/tools-runner/README.md) · [設定](../configuration/tools-runner.ja.md) · [API リファレンス](../function/tools-runner.ja.md)
 
-バックグラウンドのツール呼び出しを投入した後は、受領情報で状態と結果を確認します。永続化は Runner が担当し、ファイル本体はホストが保存します。 [成果物アクセス契約](tools.ja.md#artifact-access)
+Tools Runner は独自のテーブルもキャッシュキーも作りません。各ツール呼び出しを **Runner ジョブ**に変換するため、データはすべて Runner の 4 テーブルに入ります。独自に持つのは次の 2 つの実行時オブジェクトだけです:
+
+- `ToolReceipt`: `{ id, key }`。Runner の実行 ID と業務冪等キーから成り、単独では保存しません。
+- `ToolRun`: Runner の実行記録とイベントから投影した受領情報オブジェクトで、保存しません。
+
+成果物のバイトはホストのファイルインターフェースが保存し、Runner は参照だけを持ちます。項目と制限は [Runner データ構造](runner.ja.md) と[成果物の契約](tools.ja.md#artifact-access)を参照してください。
+
+## 使用する Runner テーブル
+
+| テーブル | Tools Runner での使われ方 |
+| --- | --- |
+| [`hai_runner_executions`](runner.ja.md#table-hai-runner-executions) | ツール呼び出しごとに 1 行。`kind` は `hai.tools.<サービスID>.v1`、`request_json` 内の `input` にツール名・入力・`sessionId`・任意の `environmentId` を保存。環境付きなら `capacity_class=tool` と `environment_key`、結果は `result_json`、失敗は `reason` |
+| [`hai_runner_events`](runner.ja.md#table-hai-runner-events) | ツールの進捗と `tool-error` イベント。クライアントは `inspect` で連番の続きを読む |
+| [`hai_runner_idempotency`](runner.ja.md#table-hai-runner-idempotency) | **使用しません**。サービスの冪等性は投入時の `idempotencyKey` から決まる実行 ID が担い、「新しいキーで既存実行を再利用」する別名は使いません |
+| [`hai_runner_gate`](runner.ja.md#table-hai-runner-gate) | 投入・取得・キャンセル・確定が調整行を通りますが、Tools Runner が直接読み書きすることはありません |
+
+サービスの `id` は種別 `hai.tools.<id>.v1` を作るだけで、テーブル構造は変わりません。サービスは同じテーブルを共有し、`kind`、`scope_key`、`environment_key` で区別されます。
 
 <a id="runtime-tasks"></a>
 
-## タスクと受領情報
+## ジョブ、受領情報、状態
 
-`ToolRun` はタスクの状態を示すスナップショットです。送信の成功は Runner がタスクを受理したことを示します。ツールが正常に完了したかは `status` で確かめます。すでに存在するタスクを再送信すると、現在の状態と、記録済みの出力や失敗理由が返ります。
+受理後、Runner は少なくとも `queued` 状態と完全な受領情報を返します。受領情報を保存して照会とキャンセルに使い、応答が失われたら冪等キーで `find` して取得します。
 
-| 項目 | 意味 |
+| オブジェクト | 項目 | 意味 |
+| --- | --- | --- |
+| `ToolReceipt` | `id` | Runner が生成する 64 桁の十六進数の実行 ID |
+| `ToolReceipt` | `key` | 投入時の冪等キー。省略時はサービスが UUID を生成 |
+| `ToolRun` | `receipt` | 上記の完全な受領情報 |
+| `ToolRun` | `status` | `queued`、`running`、`cancelling`、`succeeded`、`failed`、`cancelled`、`unknown` |
+| `ToolRun` | `output?` | 成功時の JSON 結果。戻り値がないツールは `null` |
+| `ToolRun` | `failure?` | Runner の理由。`handler-failed`、`queue-timeout`、`run-timeout`、`owner-lost` など |
+| `ToolRun` | `events`、`next` | このページのイベントと次のカーソル。投入時は `[]` と `0` |
+
+| `status` | 確認できること |
 | --- | --- |
-| `receipt.id` | Runner が生成する、16 進数 64 文字の実行 ID |
-| `receipt.key` | 送信時の冪等キー。呼び出し元が省略するとサービスが生成する |
-| `status` | 保存された現在の状態。各状態の意味は下表を参照 |
-| `output` | 正常に終了した実行の JSON 出力。加算の結果は数値 `5` |
-| `failure` | Runner が記録した任意の失敗理由。`handler-failed` や `queue-timeout` など |
-| `events` と `next` | 今回取得したイベントと次回のカーソル。送信時は空のイベント一覧とカーソル `0` が返る。照会時は保存済みイベントを取得できる |
+| `queued` | Runner が保存し、実行ノードの取得を待っている |
+| `running` | 実行ノードが取得して実行中 |
+| `cancelling` | 停止要求を記録済みで、実際の停止を待っている |
+| `succeeded` | 成功。`output` を読む |
+| `failed` | 失敗。`failure` とイベントを確認 |
+| `cancelled` | 待機中のキャンセル、または実行中の停止。既に行われた業務書き込みは別途確認 |
+| `unknown` | 結果を確認できない。再試行前に業務効果を確認し、[照合](../function/runner.ja.md#reconciliation)で資源を解放する |
 
-`receipt` 全体を保存し、同じサービスで認証済みの `scope` とともに渡して照会またはキャンセルします。サービスはキーでタスクを探し、実行 ID と所有者を確認します。送信時の応答を受け取れなかった場合は、元のキーで `find` を呼びます。照会が成功して該当がない場合、`data` は `undefined` です。ツールが無効になっても、同じ主体とサービスの既存タスクを照会できます。
-
-| 状態 | 確認できること |
-| --- | --- |
-| `queued` | Runner がタスクを保存し、実行ノードの取得を待っている |
-| `running` | 実行ノードがタスクを取得した。引き続き状態を確認する |
-| `cancelling` | Runner が停止要求を記録し、停止を待っている |
-| `succeeded` | 実行が正常に完了した。`output` で結果を確認できる |
-| `failed` | 実行に失敗した。`failure` と保存済みイベントで理由を調べる |
-| `cancelled` | 待機中のタスクが取り消されたか、実行中のタスクの停止が確認された。すでに行われた書き込みはアプリのルールに沿って確認する |
-| `unknown` | Runner が実行結果を確認できなかった。実際に何が起きたかを確かめてから再試行を判断する。[Runner の照合](../function/runner.ja.md#reconciliation) |
-
-永続化中の `invoke()` にキャンセルが届き、その後に Runner がタスクを受理した場合は、`CANCELLED` エラーの `ext.receipt` に受領情報全体が入ります。サービスがキーを生成したタスクにはキャンセルを試みます。呼び出し元がキーを指定したときは、タスクを照会し、必要に応じて `cancel()` を呼びます。Runner が送信を拒否した場合、`invoke()` はそのエラーを返します。Tools サービスを閉じるとハンドラーの登録を解除します。既存タスクは Runner が引き続き管理します。[送信とキャンセル](../function/tools-runner.ja.md#services)
+`invoke()` が永続化中にキャンセル信号を受け、Runner が受理済みの場合、`CANCELLED` エラーに `ext.receipt` が入ります。サービス生成キーのジョブはキャンセルを試み、呼び出し側のキーなら同キーの状態を確認してから `cancel()` を判断します。
 
 <a id="example-data"></a>
 
-### ツール実行の進捗と結果
+### 1 つのツールジョブの進捗と結果
 
-以下は、同じタスクが返す `data` の合成スナップショット 2 件です。アプリは信頼できる主体として `{ tenantId: 'demo', userId: 'alice' }` を渡し、`sum-demo` サービスにツール `sum` を送信します。入力は `{ a: 2, b: 3 }`、キーは `sum-2-plus-3` です。初回は待機状態の受領情報を取得します。[実行可能な加算サービス](../function/tools-runner.ja.md#service-example)
+アプリが `{ tenantId: 'demo', userId: 'alice' }` で `sum-demo` サービスの `sum` に `{ a: 2, b: 3 }`、冪等キー `sum-2-plus-3` を投入します。最初の投入は待機中の受領情報を返します:
 
 ```json
 {
@@ -53,7 +68,7 @@
 }
 ```
 
-同じ受領情報で後から照会すると、成功の状態と数値 `5` が返ります。加算ハンドラーはイベントを送らないため、カーソルは `0` のままです。
+同じ受領情報で後から照会すると成功し、結果は数値 `5` です。合計関数はイベントを書かないため、カーソルは `0` のままです:
 
 ```json
 {
@@ -68,11 +83,29 @@
 }
 ```
 
+コンテナージョブが成功すると、`output` には成果物の参照だけが入り、ファイルのバイトは入りません:
+
+```json
+{
+  "artifacts": [
+    {
+      "id": "8d1c2f0a-6b7e-4f4a-93d1-2f5c1a9b7e42",
+      "title": "result.docx",
+      "kind": "file",
+      "version": 1,
+      "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    }
+  ]
+}
+```
+
+この `id` でホストのファイルインターフェースからバイトを取得します。Runner の表には参照とジョブ状態だけが残ります。
+
 <a id="tool-events"></a>
 
-### イベントの続きを読み、失敗を確認する
+### イベントの続き読みと失敗の特定
 
-別の合成例では、同じ加算の入力にキー `sum-permission-check` を使います。Runner がタスクを受理した後、実行ノードが改めて権限を確認し、実行を拒否したとします。照会自体は成功し、`ToolRun.status` は `failed`、`failure` は `handler-failed` です。Runner がツールエラーイベントを保存した場合、`events` には以下のような項目が入ります。`createdAt` はミリ秒単位の UNIX タイムスタンプです。
+ハンドラーは `context.emit` で進捗を書けます。失敗時にはサービスが `tool-error` イベントを書きます。次のジョブは受理後、実行段階で認可拒否されました:
 
 ```json
 {
@@ -90,7 +123,9 @@
 }
 ```
 
-`inspect(receipt, context, { after: 0 })` で番号 `1` を取得したら、次回のカーソルに `next` の値 `1` を使います。一度に最大 100 件まで取得できます。続きがなければ空の一覧が返り、カーソルは渡した値のままです。この例では初回送信の言語を `en-US` としています。同じキーで再試行しても最初の言語を使い、言語が記録されていない既存タスクは実行ノードの既定言語を使います。
+`inspect(receipt, context, { after: 0 })` で連番 `1` を読んだら、次は `next` の値 `1` を渡します。1 ページ最大 100 件で、イベントがなければ空のままカーソルを保持します。独自ツールは `{ "type": "progress", "percent": 50 }` のような業務イベントも書け、同じカーソルで続きを読めます。`createdAt` はデータベース書き込み時刻のミリ秒です。
+
+失敗時はまず `status`/`failure`、次に `tool-error` の `code` と `httpStatus` を確認し、`traceId` をログと突き合わせます。認可拒否は投入と実行の両段階で起こり得て、どちらも `FORBIDDEN` を返します。
 
 <a id="size-and-retention"></a>
 
@@ -98,6 +133,19 @@
 
 | データ | 制限と扱い |
 | --- | --- |
-| 送信、各イベント、最終出力 | Runner の JSON 上限はそれぞれ 512 KiB。イベントはタスクごとに合計 16 MiB。件数上限は `maxEvents` で、既定は 10,000 件 |
-| コンテナージョブの入力ファイルや成果物 | ファイルは 50 MiB まで。コンテナー入力の合計は環境の `scratchMiB` にも従い、小さい方の予算を使う。ジョブ固有の上限がある場合はそちらを適用する。ファイル本体は権限付き参照で渡す。[ジョブの制限](../function/tools-runner.ja.md#job-tools) |
-| タスク、イベント、冪等記録 | Runner の `retentionMs` は終了済みタスクを既定で 7 日間保持する。未照合の `unknown` は照合まで保持する。整理後の `find` は成功して `undefined` を返すことがある。より長期の重複防止はアプリが業務操作の記録を保存する。[Runner の保持期間](../configuration/runner.ja.md#configuration-fields) |
+| 投入データ、単一イベント、最終出力 | それぞれ 512 KiB JSON。イベントは 1 ジョブ 16 MiB、件数は Runner の `maxEvents`（既定 10000） |
+| コンテナー入力 | 1 ファイル 50 MiB。合計は 50 MiB と `scratchMiB` の小さい方。コンテナー内は通常ファイルのみ |
+| コンテナー成果物 | 1 ファイル 50 MiB。バイトはホスト、ジョブは参照のみ。公開は後処理確認後 |
+| サービスの期限 | `runTimeoutMs` 既定 300000 ミリ秒（1〜86400000）。`queueTimeoutMs` も同じ範囲 |
+| ジョブ、イベント、冪等キー | Runner の `retentionMs` 既定 7 日。照合済み `unknown` は照合時刻から数える。削除後は `find` が成功しても `data: undefined` になり得る |
+
+業務結果を保持期間より長く残す場合は、業務レコードと成果物 ID をアプリ側の表に保存します。Runner は実行と期限付きの受領情報だけを担当します。
+
+## 実行時オブジェクト
+
+- **サービスインスタンス**: `createService` が返すオブジェクトがハンドラー登録を持ちます。`close()` は登録を解除するだけで、既存ジョブは削除しません。
+- **ツールカタログ**: `catalog`、`submit`、`execute` のたびに現在のスコープで `createTools` と `enabled` を呼び直し、ユーザー間でキャッシュしません。
+- **認可コンテキスト**: ホストが認証済みリクエストから `scope` を取得します。サービスはリクエスト本文の身元項目を信頼しません。
+- **実行ハンドル**: 実行ノードが実際の `RunnerContext` を `RunnerToolServiceContext.execution` に注入し、ツールはイベント書き込み、コンテナー起動、成果物読み取りに使います。投入側にはこの項目がありません。
+
+これらはプロセス内だけに存在します。再起動後はホストがサービスを作り直し、ジョブ状態は Runner の表から取得します。

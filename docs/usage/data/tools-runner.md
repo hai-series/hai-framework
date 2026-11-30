@@ -4,42 +4,57 @@
 
 [模块 README](../../../packages/tools-runner/README.md) · [配置](../configuration/tools-runner.md) · [功能说明](../function/tools-runner.md)
 
-应用提交后台工具调用后，从服务返回的回执查询状态和结果。Tools Runner 将任务交给 Runner 持久化，文件字节由宿主保存。 [产物契约](tools.md#artifact-access)
+Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工具调用变成一条 **Runner 任务**，数据全部落在 Runner 的四张表里；自己只维护两类运行时对象：
+
+- `ToolReceipt`：`{ id, key }`，由 Runner 执行编号和业务幂等键组成，不单独存储；
+- `ToolRun`：读取 Runner 执行记录和事件后投影出来的回执对象，不落库。
+
+产物字节由宿主的文件接口保存，Runner 只保存产物引用。任务正文、事件和结果的字段与限制见 [Runner 数据结构](runner.md) 和 [产物契约](tools.md#artifact-access)。
+
+## 用到的 Runner 表
+
+| 表 | Tools Runner 怎么用 |
+| --- | --- |
+| [`hai_runner_executions`](runner.md#table-hai-runner-executions) | 每次工具调用一行。`kind` 为 `hai.tools.<服务ID>.v1`；`request_json` 的 `input` 保存工具名、输入、`sessionId` 和可选 `environmentId`；绑定环境时 `capacity_class=tool` 并写 `environment_key`；结果写 `result_json`，失败写 `reason` |
+| [`hai_runner_events`](runner.md#table-hai-runner-events) | 工具进度和 `tool-error` 事件；客户端用 `inspect` 按序号续读 |
+| [`hai_runner_idempotency`](runner.md#table-hai-runner-idempotency) | **不使用**。服务的幂等靠提交时写入的 `idempotencyKey` 派生执行 ID，不涉及“换新键复用”的别名 |
+| [`hai_runner_gate`](runner.md#table-hai-runner-gate) | 提交、领取、取消和结算经过协调行；Tools Runner 不直接读写它 |
+
+工具服务的 `id` 只参与任务类型 `hai.tools.<id>.v1`，不改变 Runner 表结构；不同服务共用同一批表，靠 `kind`、`scope_key` 和 `environment_key` 区分。
 
 <a id="runtime-tasks"></a>
 
-## 任务与回执
+## 任务、回执与状态
 
-`ToolRun` 是服务返回的任务快照。成功提交表示 Runner 接受了任务。要判断工具是否执行成功，还要读取 `status`。重复提交已存在的任务会返回其当前状态和已有输出或失败原因。
+提交成功后，Runner 至少返回 `queued` 状态和完整回执。保存 `receipt`，之后用它查询、取消；响应丢失时用幂等键 `find` 找回。
 
-| 字段 | 含义 |
+| 对象 | 字段 | 含义 |
+| --- | --- | --- |
+| `ToolReceipt` | `id` | Runner 生成的 64 位十六进制执行编号 |
+| `ToolReceipt` | `key` | 提交时的幂等键；调用方省略时由服务生成 UUID |
+| `ToolRun` | `receipt` | 上面的完整回执 |
+| `ToolRun` | `status` | `queued`、`running`、`cancelling`、`succeeded`、`failed`、`cancelled`、`unknown` |
+| `ToolRun` | `output?` | 成功时工具返回的 JSON；无返回值时为 `null` |
+| `ToolRun` | `failure?` | Runner 记录的原因，例如 `handler-failed`、`queue-timeout`、`run-timeout`、`owner-lost` |
+| `ToolRun` | `events`、`next` | 本页事件和下一页游标；提交返回 `[]` 和 `0` |
+
+| `status` | 此时可以确认什么 |
 | --- | --- |
-| `receipt.id` | Runner 生成的执行编号，由 64 个十六进制字符组成 |
-| `receipt.key` | 提交时的幂等键。调用方省略时由服务生成 |
-| `status` | 当前持久化状态。排队、执行、完成和待核验状态见下表 |
-| `output` | 成功执行产生的 JSON 数据。求和返回数字 `5` |
-| `failure` | Runner 已记录的可选失败原因，例如 `handler-failed` 或 `queue-timeout` |
-| `events`、`next` | 本页事件及下次续读的游标。提交返回空事件列表和游标 `0`。查询可以返回已有事件 |
+| `queued` | Runner 已保存任务，等待执行节点领取 |
+| `running` | 执行节点已领取，正在执行 |
+| `cancelling` | 已记录停止请求，等待实际停止 |
+| `succeeded` | 执行成功，读取 `output` |
+| `failed` | 执行失败，结合 `failure` 和事件排查 |
+| `cancelled` | 排队中取消或运行中停止；已发生的业务写入仍需核对 |
+| `unknown` | Runner 无法确认结果；先核对业务效果，再按[核验流程](../function/runner.md#reconciliation)释放资源 |
 
-保存完整的 `receipt`，在同一服务以认证后的 `scope` 查询或取消。服务用键找到任务，再核对执行编号和归属。如果提交响应丢失，可以用原键调用 `find`。未找到时，成功结果的 `data` 为 `undefined`。即使工具已停用，仍可查询同一主体和服务下的已有任务。
-
-| 状态 | 此时可以确认什么 |
-| --- | --- |
-| `queued` | Runner 已保存任务，等待可执行的节点领取 |
-| `running` | 执行节点已领取任务，继续读取状态 |
-| `cancelling` | Runner 已记录停止请求，仍在等待实际停止 |
-| `succeeded` | 执行已成功，可以从 `output` 读取结果 |
-| `failed` | 执行失败，从 `failure` 和已有事件查找原因 |
-| `cancelled` | 排队任务已取消，或运行任务已停止。已发生的业务写入仍需按业务规则核对 |
-| `unknown` | Runner 无法确认执行结果。先核对实际效果，再决定是否重试。[Runner 核验](../function/runner.md#reconciliation) |
-
-当 `invoke()` 在持久化过程中收到取消信号且 Runner 随后受理任务时，`CANCELLED` 错误的 `ext.receipt` 提供完整回执。服务生成键的任务会尝试取消。调用方提供键时，可以先查同键任务的实际状态，然后调用 `cancel()`。如果 Runner 拒绝提交，`invoke()` 返回 Runner 的错误。关闭 Tools 服务仅注销处理器，已有任务仍由 Runner 管理。[提交与取消](../function/tools-runner.md#services)
+`invoke()` 在持久化期间收到取消信号且 Runner 已受理时，`CANCELLED` 错误的 `ext.receipt` 给出完整回执。服务生成键的任务会尝试取消；调用方提供键时，可先查同键任务的状态再决定是否 `cancel()`。
 
 <a id="example-data"></a>
 
 ### 一次工具任务的进度和结果
 
-以下是同一任务的两个合成快照，展示接口返回的 `data`。应用以 `{ tenantId: 'demo', userId: 'alice' }` 为可信身份，在 `sum-demo` 服务提交 `sum`，参数为 `{ a: 2, b: 3 }`，幂等键为 `sum-2-plus-3`。首次提交拿到排队回执。[可运行的求和服务](../function/tools-runner.md#service-example)
+应用以 `{ tenantId: 'demo', userId: 'alice' }` 在 `sum-demo` 服务提交 `sum`，参数 `{ a: 2, b: 3 }`，幂等键 `sum-2-plus-3`。首次提交拿到排队回执：
 
 ```json
 {
@@ -53,7 +68,7 @@
 }
 ```
 
-稍后以同一回执查询，状态为成功，结果是数字 `5`。求和函数没有发送事件，游标仍为 `0`。
+稍后用同一回执查询，状态成功，结果是数字 `5`。求和函数没有写事件，游标仍为 `0`：
 
 ```json
 {
@@ -68,11 +83,29 @@
 }
 ```
 
+容器作业成功时，`output` 只保存产物引用，不保存文件字节：
+
+```json
+{
+  "artifacts": [
+    {
+      "id": "8d1c2f0a-6b7e-4f4a-93d1-2f5c1a9b7e42",
+      "title": "result.docx",
+      "kind": "file",
+      "version": 1,
+      "mediaType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    }
+  ]
+}
+```
+
+用这个 `id` 从宿主文件接口取回字节；Runner 表里只有引用和任务状态。
+
 <a id="tool-events"></a>
 
 ### 续读事件与识别失败
 
-另一次合成示例沿用求和输入，改用键 `sum-permission-check`。假设任务受理后，执行节点复查权限时拒绝了这次调用。查询本身成功，返回的 `ToolRun.status` 为 `failed`，`failure` 为 `handler-failed`。如果 Runner 保存了工具错误事件，`events` 的一项会像下面这样。事件的 `createdAt` 使用毫秒时间戳。
+处理器可以调用 `context.emit` 写进度；执行失败时，服务会写一条 `tool-error` 事件。下面的任务在受理后、执行阶段被授权拒绝：
 
 ```json
 {
@@ -90,14 +123,29 @@
 }
 ```
 
-用 `inspect(receipt, context, { after: 0 })` 读到序号 `1` 后，下一次传回 `next` 的值 `1`。每次最多返回 100 条事件。没有更多事件时，返回空列表并保留传入的游标。上例假设首次提交使用 `en-US`，同键重试仍沿用首次语言。没有语言记录的旧任务使用执行节点的默认语言。
+`inspect(receipt, context, { after: 0 })` 读到序号 `1` 后，下一次传回 `next` 的值 `1`；每次最多 100 条事件。没有更多事件时返回空列表并保留游标。自定义工具也可以写业务事件，例如 `{ "type": "progress", "percent": 50 }`，客户端按同一游标续读。`createdAt` 是数据库写入的毫秒时间。
+
+失败时先看 `status`/`failure`，再看事件里的 `tool-error`：`code` 和 `httpStatus` 说明工具错误类别，`traceId` 用于和日志对齐。授权拒绝在提交和执行两个阶段都可能发生，两个阶段都返回 `FORBIDDEN`。
 
 <a id="size-and-retention"></a>
 
 ## 大小与保留期
 
-| 数据 | 限制和处理方式 |
+| 数据 | 限制和处理 |
 | --- | --- |
-| 提交数据、单条事件、最终输出 | Runner 分别限制为 512 KiB JSON。事件每任务合计最多 16 MiB，条数由 `maxEvents` 限制，默认 10000 条 |
-| 容器作业的单个输入文件或产物 | 文件字节上限 50 MiB。容器输入合计还受环境的 `scratchMiB` 限制，使用两者中较小的预算。具体作业可设置更小的限制，文件正文通过授权引用传递。[作业限制](../function/tools-runner.md#job-tools) |
-| 任务、事件和幂等记录 | Runner 的 `retentionMs` 默认保留已结算任务七天，待核验的 `unknown` 记录保留至处理完成。清理后 `find` 可能成功但返回 `undefined`。需要更长时间防止业务重复时，由应用保存自己的业务操作记录。[Runner 保留期](../configuration/runner.md#configuration-fields) |
+| 提交数据、单条事件、最终输出 | 各为 512 KiB JSON；事件每任务最多 16 MiB、条数由 Runner `maxEvents` 限制（默认 10000） |
+| 容器输入 | 单文件 50 MiB；总量取 50 MiB 与 `scratchMiB` 的较小值；容器内只读普通文件 |
+| 容器产物 | 单文件 50 MiB；字节存宿主，任务只保存引用；发布在容器清理确认之后 |
+| 工具服务请求时限 | `runTimeoutMs` 默认 300000 毫秒，可 1–86400000；排队时限 `queueTimeoutMs` 同范围 |
+| 任务、事件、幂等键 | Runner `retentionMs` 默认保留七天，已核验 `unknown` 从核验时间起算；清理后 `find` 可能成功但 `data` 为 `undefined` |
+
+需要长期保留业务结果时，由应用在自己的表里保存业务记录和产物 ID；Runner 只负责执行过程和有限期的回执。
+
+## 运行时对象
+
+- **服务实例**：`createService` 返回的对象持有本服务的处理器注册；`close()` 只注销处理器，不删除已有任务。
+- **工具目录**：每次 `catalog`、`submit`、`execute` 都按当前主体重新调用 `createTools` 和 `enabled`，不缓存跨用户结果。
+- **授权上下文**：`scope` 由宿主从已认证请求取得；服务不信任请求体里的身份字段。
+- **执行句柄**：执行节点把真实 `RunnerContext` 注入 `RunnerToolServiceContext.execution`，工具据此写事件、启动容器和读取产物；提交端没有这个字段。
+
+这些对象都只存在进程内，节点重启后由宿主重新创建服务；任务状态以 Runner 表为准。

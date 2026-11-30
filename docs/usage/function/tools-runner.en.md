@@ -2,11 +2,17 @@
 
 [简体中文](tools-runner.md) · [日本語](tools-runner.ja.md)
 
-Tools Runner connects tools to the durable Runner queue. The application supplies an initialized Runner, the tool set, and an authorization policy. Clients can inspect status, resume reading events, and request cancellation using a receipt. For direct execution, use [Tools](tools.en.md).
+Tools Runner is the adapter between tools and Runner: it uses `@h-ai/tools` to define, validate, and authorize tools, and `@h-ai/runner` for the durable queue and pinned containers. It serves ACP/agent workbenches, HTTP routes, and AI built-in orchestration with resumable call receipts.
 
-[Module README](../../../packages/tools-runner/README.en.md) · [Configuration](../configuration/tools-runner.en.md) · [Data ownership](../data/tools-runner.en.md)
+Real integrations in this repository:
 
-To migrate from `@h-ai/tools/server`, import `toolsRunner` from `@h-ai/tools-runner` and call its `createService()` and `createJobTools()`. The same service ID, inputs, idempotency keys, and receipts still address tasks in Runner.
+- **ACP/agent workbench**: the agent application creates a service with ID `agent` and projects its catalog and submissions into HTTP and MCP entry points. Agents inside ACP sessions call tools through an MCP broker, which turns the call into `service.invoke()` ([tool-host.ts](../../../apps/agent/src/lib/server/tool-host.ts)).
+- **AI built-in orchestration**: the outer `website_video` tool is itself a tool job and invokes the `web_capture` and `video_render` container jobs inside it.
+- **Custom services**: an application calls `createService` directly to turn a business function such as `sum` or a report export into durable jobs (the quick start below).
+
+When you only need to run a function in the current process, use [`tools.createRegistry()`](tools.md#registry) instead.
+
+[Module README](../../../packages/tools-runner/README.md) · [Configuration](../configuration/tools-runner.en.md) · [Data ownership](../data/tools-runner.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -14,11 +20,14 @@ To migrate from `@h-ai/tools/server`, import `toolsRunner` from `@h-ai/tools-run
 
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
-| Node.js | Runs services and container job factories | Server processes | Import the adapter from a Node application |
-| `@h-ai/core`, `zod` | Shared results, localization, and validation | Installed with the adapter | Add any packages that the application imports directly |
-| `@h-ai/tools` | Defines, validates, and executes tools | All services | Provide the tool set and authorization policy |
-| `@h-ai/reldb`, `@h-ai/runner` | Persist, claim, and execute jobs | All services | Initialize RelDB, then Runner, then create the service |
-| Host file access and container environments | Read authorized files and run fixed images | Container jobs | Supply environments and file callbacks, then create job tools |
+| Node.js | Runs the tool service and the container job factory | Server processes | Import the adapter in a Node application |
+| `@h-ai/core`, `zod` | Unified results, locale, and input validation | Installed with the adapter | Install explicitly when the application imports them |
+| `@h-ai/tools` | Tool definitions, registry, schema validation, execution, and authorization contracts | Every service | Have the tool set before creating the service |
+| `@h-ai/reldb`, `@h-ai/runner` | Persistence, queueing, claims, containers, and capacity | Every service | Initialize RelDB, then Runner, then the service |
+| Container engine and pinned images | Run document, Office, OCR, web, and video jobs | When using `createJobTools` | Prepare images, register Runner environments, then bind them |
+| Host file access | Read authorized inputs and publish artifacts | When using container jobs | Implement `files.read` and `files.publish`, pass them to the job factory |
+
+The MCP broker in `@h-ai/ai` is not a dependency of this package: the agent application exposes the `ToolService` as an MCP service, and the broker only translates protocol.
 
 <a id="quick-start"></a>
 
@@ -26,7 +35,7 @@ To migrate from `@h-ai/tools/server`, import `toolsRunner` from `@h-ai/tools-run
 
 <a id="service-example"></a>
 
-Install the dependencies in a Node project and save the next block as `sum-service.mts`. This example runs Runner and an in-memory SQLite database in one process. The application supplies `demo/alice` as the trusted demonstration identity. In a deployed service, get that identity from the session or credentials.
+Install the dependencies in a Node project and save the next block as `sum-service.mts`. The example uses in-memory SQLite and Runner, needs no container, and fixes the trusted scope to `demo/alice`; a real service takes the scope from the session or credentials.
 
 ```sh
 pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner zod@^4
@@ -34,7 +43,7 @@ node sum-service.mts
 node sum-service.mts --receipts
 ```
 
-`--allow-build=better-sqlite3` lets pnpm install the native SQLite binding. If your project already allows the binding, use your existing install settings.
+`--allow-build=better-sqlite3` lets pnpm install the native binding SQLite needs.
 
 <!-- example: tools-service -->
 
@@ -62,10 +71,10 @@ const request = {
 }
 const worker = runner.create()
 
-// Initialize the demonstration database in this process.
+// Initialize the demo database in this process.
 value(await reldb.init({ type: 'sqlite', database: ':memory:' }))
 try {
-  // Normal mode can claim tasks. Receipt mode only accepts tasks.
+  // The normal mode claims jobs. The receipts mode only accepts them.
   value(await worker.init({ nodeId: 'sum-demo', executor: !receiptsOnly }))
   try {
     const sum = tools.define({
@@ -74,7 +83,7 @@ try {
       parameters: z.object({ a: z.number(), b: z.number() }),
       handler: ({ a, b }) => a + b,
     })
-    // Register and enable sum, and allow only the demonstration principal.
+    // Register the sum handler and enable it explicitly for the fixed demo scope only.
     const service = value(toolsRunner.createService({
       id: 'sum-demo',
       runner: worker,
@@ -84,33 +93,31 @@ try {
         scope.tenantId === 'demo' && scope.userId === 'alice' && name === 'sum',
     }))
     try {
-      // Read the catalog as demo/alice. It contains the sum definition and an empty groups array.
-      // An invalid context returns a failure.
+      // Read the catalog for demo/alice: the sum definition and empty groups. Invalid context fails.
       const catalog = value(await service.catalog(context))
       process.stdout.write(`catalog: ${catalog.tools.map(tool => tool.name).join(', ')}\n`)
 
       if (!receiptsOnly) {
-        // Submit sum(2, 3) as demo/alice and wait. Success returns 5. Denial or a failed task returns an error.
+        // Submit sum(2, 3) as demo/alice and wait for the terminal state; success yields 5. Rejects and failures return errors.
         const total = value(await service.invoke(request, context))
         process.stdout.write(`sum: ${total}\n`)
       }
       else {
-        // Submit the same sum request. Acceptance returns queued and a receipt with id and key.
-        // Input validation or authorization failure returns an error.
+        // Submit the same request. Acceptance yields a queued status and a receipt with id and key; invalid input or rejection fails.
         const submitted = value(await service.submit(request, context))
-        // Look up the ToolRun with the same principal and key. It is still queued in this example.
-        // A miss returns undefined on success. An invalid key or storage failure makes value() throw.
+        // Recover the existing ToolRun with the same scope and key; it is still queued. A missing task yields undefined.
+        // A malformed key or storage failure returns an error, and value() throws.
         const recovered = value(await service.find(request.idempotencyKey, context))
         if (recovered?.receipt.id !== submitted.receipt.id)
           throw new Error('Expected the existing sum receipt')
 
-        // Read the full receipt from cursor 0. Expect status: 'queued', events: [], next: 0.
-        // An invalid receipt or a task missing from this principal and service returns a failure.
+        // Read from the default cursor 0 with the full receipt: status queued, events [], next 0.
+        // An invalid receipt or a task outside this scope and service fails.
         const current = value(await service.inspect(recovered.receipt, context))
-        // Cancel by receipt. This unclaimed task returns cancelled. A running task may return cancelling first.
-        // Invalid receipts or a Runner cancellation failure return an error.
+        // Cancel with the same receipt. An unclaimed task yields cancelled; a running task may yield cancelling first.
+        // Invalid receipts or a Runner cancellation failure return errors.
         value(await service.cancel(recovered.receipt, context))
-        // Read after current.next (0). Expect terminal status cancelled, events: [], next: 0. A failed read returns an error.
+        // Continue from current.next (0) to the terminal cancelled state, empty events, and next 0. A failed query returns an error.
         const final = value(await service.inspect(recovered.receipt, context, { after: current.next }))
         process.stdout.write(`status: ${current.status} -> ${final.status}\n`)
         process.stdout.write(`next: ${final.next}\n`)
@@ -129,151 +136,183 @@ finally {
 }
 ```
 
-The first run prints `catalog: sum` and `sum: 5`. `enabled` puts the function in the catalog, and `authorize` admits only the given principal calling `sum` at both submission and execution. Change the principal to `bob` and the catalog still lists `sum`, but `invoke()` returns `FORBIDDEN` before the handler runs.
+The first command prints `catalog: sum` and `sum: 5`. `enabled` puts sum in the catalog, and `authorize` allows only that scope for `sum` during submit and execute. Change the scope to `bob`: the catalog still lists sum, `invoke()` returns `FORBIDDEN`, and the handler never runs.
 
-The second run uses an API-only Runner so it leaves the same task `queued`. It recovers the task by its idempotency key, requests cancellation with the full receipt, and prints `status: queued -> cancelled` and `next: 0`. The example tool emits no events. For a running task, `cancel()` may return `cancelling` first. Keep checking `inspect()` until you have a terminal status. The two commands use separate in-memory databases. To recover work after a restart, configure a [durable Runner database](../configuration/runner.en.md) and retain the key.
+The second command enables only the admission role, so the same job stays `queued`. It recovers the job by key, requests cancellation with the receipt, and prints `status: queued -> cancelled` and `next: 0`. To keep querying across a restart, use a durable [Runner database](../configuration/runner.en.md) and keep the same idempotency key.
 
 <a id="api-reference"></a>
 
-## API reference
+## Runner operations
+
+Tools Runner has two entry points. Look it up by the six capabilities below:
+
+| # | Capability | Entry points | Problem it solves | Upstream use |
+| --- | --- | --- | --- | --- |
+| 1 | Create a tool service | `toolsRunner.createService(options)` | Turn a tool set into a durable service you can submit to, query, and resume | Agent applications, business services |
+| 2 | Select tools and authorize | `catalog`, `createTools`, `enabled`, `authorize` | Decide which tools are visible and who may run them; checked at submit and execute | Workbench catalog, model-callable tool lists |
+| 3 | Submit and keep receipts | `submit`, `find`, `inspect`, `cancel`, `invoke` | Submit, recover after a disconnect, resume events, cancel, wait synchronously | HTTP routes, ACP tool calls |
+| 4 | Container job tools | `toolsRunner.createJobTools(options)` | Bring fixed-image document/web/video capabilities into the same catalog | Document extraction, Office conversion, web preview, video rendering |
+| 5 | Nested orchestration | `invoke` inside a tool handler | One outer tool coordinates several container jobs | `website_video` |
+| 6 | Deploy and close | `service.close()`, Runner node settings | Unregister handlers, roll deployments, keep retention | Multi-node deployments |
 
 <a id="services"></a>
 
-### Submit recoverable tasks: `toolsRunner.createService`
+### Durable business jobs: `toolsRunner.createService`
 
-A tool service is an object in your application process. It builds the catalog, validates and authorizes requests, and hands work to Runner. Runner keeps the tasks and results in RelDB. Your host decides how to expose the service, for example through an HTTP route or a CLI.
+**When to use it**: tools with side effects or long runtimes (file conversion, external calls, AI generation) where you need a receipt now and results later, or clients may reconnect. **When not to**: pure functions that return immediately and need no cross-request recovery — run them with `tools.createRegistry()`.
+
+The layered path of one call:
 
 ```text
-Application → service.submit()
-  ↓ Validate and authorize
-Runner saves the task, returns a receipt
-  ↓ Executor rechecks authorization
-Tool runs, Runner saves final status
-  ↓
-service.inspect() reads status and output
+ACP/agent workbench, HTTP route
+   │  catalog() for the tool list; submit()/invoke() to run
+   ▼
+tools-runner service          ← your object; catalog, selection, authorization, receipts
+   │  tools.define/registry validates input; Runner accepts the job
+   ▼
+@h-ai/runner + RelDB         ← queue, claim, containers, capacity, events, retention
+   │  an execution node runs the tool handler (possibly in a container)
+   ▼
+tools-runner handler         ← rechecks catalog, authorization, and environment; writes events and output
 ```
 
-Use `service.invoke()` when you can wait for the result. It submits the task and waits in one call. Use `submit()` and keep the full receipt if your caller needs to return first and check later.
+The service stores no jobs: Runner persists them, and the service projects Runner state into `ToolRun`. API and execution nodes can therefore be separate, and receipts still work after a restart or on another node.
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `toolsRunner.createService(options)` | Create a tool service borrowing Runner | `options: ToolServiceOptions`. `id`, `runner`, `createTools`, `enabled`, and `authorize` are required. | `HaiResult<ToolService>` | `toolsRunner.createService(options)` |
-| `service.catalog(context)` | List available tools | `context: ToolServiceContext`. Supply trusted context from the application. | `Promise<HaiResult<ToolCatalog>>` | `await service.catalog(context)` |
-| `service.submit(request, context)` | Submit a durable job. A replay returns the existing status and any recorded failure reason. | `request: ToolSubmitRequest, context: ToolServiceContext`. The request includes the tool name, input, and optional idempotency key. The application supplies the context. | `Promise<HaiResult<ToolRun>>` | `await service.submit(request, context)` |
-| `service.find(idempotencyKey, context)` | Find a job by its idempotency key | `idempotencyKey: string, context: ToolServiceContext` | `Promise<HaiResult<ToolRun \| undefined>>` | `await service.find(key, context)` |
-| `service.inspect(receipt, context, options?)` | Inspect job status and output | `receipt: ToolReceipt, context: ToolServiceContext, options?: { after?: number }`. Pass the complete receipt. Use `after` to resume after an event sequence number. | `Promise<HaiResult<ToolRun>>` | `await service.inspect(receipt, context)` |
-| `service.cancel(receipt, context)` | Request job cancellation | `receipt: ToolReceipt, context: ToolServiceContext`. Pass the complete job receipt and trusted context. | `Promise<HaiResult<ToolRun>>` | `await service.cancel(receipt, context)` |
-| `service.invoke(request, context)` | Invoke a tool and await its result | `request: ToolSubmitRequest, context: ToolServiceContext`. Uses the same request structure as `submit`. | `Promise<HaiResult<RunnerJson>>` | `await service.invoke(request, context)` |
-| `service.close()` | Unregister the service handler. The host still owns Runner shutdown. | No arguments | `void` | `service.close()` |
+| `toolsRunner.createService(options)` | Create a tool service borrowing Runner | `options: ToolServiceOptions`. `id`, `runner`, `createTools`, `enabled`, and `authorize` are required | `HaiResult<ToolService>`. Invalid settings or a handler registration failure returns an error | `toolsRunner.createService(options)` |
+| `service.catalog(context)` | List tools available to the current scope | `context: ToolServiceContext`. The application supplies the trusted `scope` and optional `sessionId` and `signal` | `Promise<HaiResult<ToolCatalog>>` | `await service.catalog(context)` |
+| `service.submit(request, context)` | Accept a durable job; a repeated key returns the existing state | `request: ToolSubmitRequest` with name, input, and optional idempotency key; `context` from the application | `Promise<HaiResult<ToolRun>>`. Acceptance gives at least `status: queued` | `await service.submit(request, context)` |
+| `service.find(idempotencyKey, context)` | Recover a job by business idempotency key | `idempotencyKey: string`; the same scope in `context` | `Promise<HaiResult<ToolRun \| undefined>>`. No match succeeds with `data: undefined` | `await service.find(key, context)` |
+| `service.inspect(receipt, context, options?)` | Read status, output, and events | `receipt: ToolReceipt`; `options.after` is a 0–100000 cursor defaulting to `0` | `Promise<HaiResult<ToolRun>>`. Up to 100 events per page | `await service.inspect(receipt, context, { after: 0 })` |
+| `service.cancel(receipt, context)` | Request cancellation | Full receipt and trusted context | `Promise<HaiResult<ToolRun>>`. Queued jobs usually become `cancelled`; running jobs return `cancelling` first | `await service.cancel(receipt, context)` |
+| `service.invoke(request, context)` | Submit and wait for a terminal state | Same request as `submit` | `Promise<HaiResult<RunnerJson>>`. Failures return errors; a cancellation after acceptance carries `ext.receipt` | `await service.invoke(request, context)` |
+| `service.close()` | Unregister this service's handler | No arguments | `void`. Existing jobs stay with Runner | `service.close()` |
 
-#### Service requests, trusted context, and event cursors
+#### Requests, context, and receipts
 
-| Object | Fields | Conditions and effect |
+| Object | Fields | Meaning |
 | --- | --- | --- |
-| `ToolServiceContext` | `scope`, `sessionId`, `signal` | Pass the authenticated `scope` and optional `sessionId` and `signal`. The principal IDs and session ID are 1–200 characters. Services ignore caller-supplied `execution`. |
-| `ToolSubmitRequest` | `name`, `input`, `idempotencyKey` | Name and input are required. Use a tool from the enabled catalog and JSON matching its schema. An optional idempotency key has 1–200 characters, or omission generates a UUID. Supply a stable key to recover the same action after disconnection |
-| `ToolReceipt` | `id`, `key` | Both required. ID is a 64-digit hexadecimal execution ID and key has 1–200 characters. `inspect/cancel` verify both against the current principal and service. `find` takes the business idempotency key from submission |
-| `inspect` options | `after` | Optional integer 0–100000, default 0. Returns a page of up to 100 events with sequence greater than the cursor, plus current state and `next` |
-| `ToolServiceOptions.enabled` | `groups`, `tools`, `exclude` | Each is an optional array of names. Take the union of groups and tools and remove excluded names. An empty object disables all tools. Each execution still checks authorization |
+| `ToolServiceContext` | `scope`, `sessionId?`, `signal?` | `scope` must come from an authenticated identity; `sessionId` is a business session ID persisted with the job and passed to the handler; `signal` abandons waiting. The service ignores a caller-supplied `execution` |
+| `ToolSubmitRequest` | `name`, `input`, `idempotencyKey?` | The name must be in the enabled catalog and the input must match the tool schema. Without a key the service generates a UUID; supply a stable key if you need to recover the operation |
+| `ToolReceipt` | `id`, `key` | `inspect`/`cancel` require the full receipt; it binds the scope, service, and execution ID. `find` takes only the key |
+| `ToolRun` | `receipt`, `status`, `output?`, `failure?`, `events`, `next` | A projection of Runner state. `next` is the next event cursor; submit returns no events and `0` |
+| `inspect` `options.after` | Integer 0–100000 | Reads one page after the cursor, up to 100 events, and returns a new `next` |
 
-`ToolServiceContext.execution` supplies the execution ID, a progress writer, and an optional `maxResultBytes` to artifact and similar tools. Runner supplies a JSON result byte budget so `artifact_read` can paginate. The container factory takes the full handle through `RunnerToolServiceContext`. [Paginated artifact reads](tools.en.md#artifact-byte-limit)
+#### Service factory options
 
-For events 5, 6, and 7, `inspect(receipt, context, { after: 5 })` returns 6 and 7. Continue with the returned `next`. Selection `{ groups: ['docs'], exclude: ['docs_export'] }` exposes the other registered tools in the docs group and submissions still pass through the authorization callback.
-
-##### Service factory parameters
-
-| Field | Requirement/default | Purpose |
+| Field | Required or default | Effect |
 | --- | --- | --- |
-| `id` | Required, 1–60 letters, digits, underscores, dots or hyphens | Runner kind `hai.tools.<id>.v1`; identical across nodes of one service |
-| `runner` | Required | Initialized Runner; the service does not own its lifecycle |
-| `createTools` | Required | Receives trusted `RunnerToolServiceContext` and returns a `RunnerToolSet` or promise. The worker rebuilds the tool set with a real Runner context so container handlers can use `execution.start` |
-| `enabled` | Required | `ToolSelection` or context function; union groups/tools, then apply `exclude`; `{}` disables all |
-| `authorize` | Required | Receives `{ context, name, input, phase }`, with `phase: 'submit'` or `'execute'`. Both phases must allow the call. During execution, `context.signal` incorporates the tool's deadline. |
-| `runTimeoutMs` | 300000 ms | Separate budgets for request preparation and Runner execution. Integer 1–86400000. |
-| `queueTimeoutMs` | 300000 ms | Queue timeout; integer 1–86400000 |
+| `id` | Required, 1–60 letters, digits, underscores, periods, or hyphens | Forms the Runner kind `hai.tools.<id>.v1`; the same service must use the same ID on every node |
+| `runner` | Required | An initialized Runner; the service does not manage its lifecycle |
+| `createTools` | Required | Returns a `RunnerToolSet` (`tools`, optional `groups`, `environments`) for the trusted context. Called on submit and execute; executors rebuild the set with the real Runner context |
+| `enabled` | Required | A `ToolSelection` or a function returning one. `groups` and `tools` are unioned, then `exclude` is removed; `{}` disables everything. It shapes the catalog and submission range, not authorization |
+| `authorize` | Required | Receives `{ context, name, input, phase }` with `phase` = `submit` or `execute`. Both phases must return true; the execute-phase signal carries the tool deadline |
+| `runTimeoutMs` | `300000` ms, 1–86400000 | Deadline for request preparation and for execution; a timeout returns `TIMEOUT` |
+| `queueTimeoutMs` | `300000` ms, 1–86400000 | Runner queue deadline; expiry is recorded as `queue-timeout` |
 
-`RunnerToolSet` contains `tools`, optional `groups: { id, title, tools }[]` and `environments: Record<toolName, environmentId>`. Environment bindings select Runner environments and are checked again at execution. `ToolSelection` has `groups/tools/exclude`, each an array of names.
+`RunnerToolSet.environments` maps tool names to Runner environment IDs. A mapped tool is submitted with `capacityClass: 'tool'` and an `environmentId`; an unmapped tool runs in the host Node process on regular capacity. Executors recheck the catalog, environment capabilities, and authorization, so policy changes after submission are honored.
 
-Keep one idempotencyKey per user intent for `service.submit/invoke`. If acceptance is unknown, recover with `service.find(key, context)` rather than resubmitting a new key. Catalog disabling does not prevent owned-task lookup; principal/service checks still apply.
+#### Catalog, authorization, and failures
 
-`submit()` honors cancellation and the request deadline until it starts the durable write. Once the write begins, it waits for Runner's result and returns a receipt if accepted. If the signal aborts during that write and Runner accepts the task, `invoke()` returns `CANCELLED` with the full receipt in `error.ext.receipt`. If Runner rejects the submission, `invoke()` returns that error. It attempts to cancel a task with a service-generated key. With a caller-provided key, use the receipt to inspect the task and decide whether to cancel it, since the key may identify a task already in progress.
+- **A catalog entry is not authorization.** `catalog()` lists definitions permitted by `enabled` for the current scope; `authorize` decides execution in both phases. Hide tools per user in `createTools` or `enabled`.
+- **Call failure and job failure are separate.** `success: false` means this API call failed (input, authorization, conflict, timeout). `success: true` may return a job with `status: failed`. Read `failure` for the Runner reason and the `tool-error` event for the tool code and safe message.
+- **The idempotency key is the recovery handle.** Bind it to the business record before submitting; when a response is lost, recover with `find(key, context)` instead of submitting a new key. Only the same scope and service can resolve it.
+- **Cancellation is a request.** Queued jobs become `cancelled`; running jobs enter `cancelling` first. Handlers should honor `context.signal`. Verify any business writes that already happened.
 
-The service records the framework-supported request language on first submission. The execution node uses it for error events, and retries with the same key keep the original language. Existing records without a language use the execution node's default language. Deploy matching releases of Tools and Runner together. Existing tasks require no migration.
-
-##### Receipts, states, and failures
-
-`ToolCatalog` returns `tools: ToolDefinition[]` and `groups: ToolGroup[]`. The catalog comes from `createTools` and `enabled`. Filter there when a user should see only some tools. The service still authorizes both submission and execution.
-
-`ToolRun` contains the full `receipt`, `status`, optional `output` and `failure`, and `events` and `next`. Read the next page with `inspect(..., { after: next })`. `submit` returns a status snapshot. Use `inspect` to read events.
-
-| Status | What the caller should do |
+| `status` | What to do |
 | --- | --- |
-| `queued`, `running`, `cancelling` | Keep the receipt and poll. The executor may still be cleaning up while the task is cancelling. |
-| `succeeded` | Read `output`. A handler without a return value produces JSON `null` in the service. |
-| `failed`, `cancelled`, `unknown` | Read any `failure` and events. `unknown` means Runner could not confirm the outcome. Check the business result before repeating a write. |
+| `queued`, `running`, `cancelling` | Keep the receipt and keep querying; cancellation may still be cleaning up |
+| `succeeded` | Read `output`; a tool without a return value yields JSON `null` |
+| `failed`, `cancelled`, `unknown` | Read `failure` and events; `unknown` means Runner cannot confirm the outcome, so verify business effects before retrying |
 
-`success: false` indicates an API failure such as invalid input, denial, a conflict, or a timeout. `submit/find/inspect/cancel` can succeed while returning a task in the `failed` state. `failure` is Runner's reason category. A `tool-error` event includes the tool error code, safe message, HTTP status, and trace ID. When waiting with `invoke()`, a failed task returns a failed `HaiResult`. See [Runner states and task lookup](runner.en.md#tasks).
+<a id="agent-workbench"></a>
 
-Nodes serving the same tool service use the same ID, selection, and environment bindings and share the Runner database. API nodes may use `executor: false`. Executors need unique, restart-stable node IDs. Shut down the service, Runner, and RelDB in that order.
+#### Scenario: expose tools to an ACP/agent workbench
 
-For compatible upgrades, use the same service ID, environment definitions, and database so saved receipts continue to work. In a rolling deployment, give old and new workers distinct node IDs. Let active tool calls and their nested jobs finish on old workers before shutting them down. Closing Runner requests cancellation of local tasks.
+The agent application serves every workbench tool from one service ([implementation](../../../apps/agent/src/lib/server/tool-host.ts)):
+
+- `createTools` merges `tools.createArtifactTools`, `ai.tools.createBuiltinTools`, `toolsRunner.createJobTools`, and MCP tools; each set keeps its groups.
+- `enabled` reads `workbench.selection` (union of groups/tools then exclusion), and `authorize` checks the signed-in scope and tool name.
+- `runTimeoutMs` is `1200000` because video orchestration can run for a long time.
+- It exposes only three operation groups: `catalog(scope)`, `submit(...)`, and `inspect/find/cancel(receipt)`. `toolHost` stores no jobs; it projects `ToolRun` into page fields.
+
+Agents inside ACP sessions call tools through an MCP broker, which turns MCP calls into `service.invoke()` ([managed ACP](../development/ai-acp.md) · [MCP services](ai.md#mcp)). Tool calls and the manual workbench therefore share the same Runner jobs, capacity, and retention:
+
+```ts
+import type { ToolService } from '@h-ai/tools-runner'
+import type { ToolSubmitRequest } from '@h-ai/tools/server'
+
+// service is the instance created at startup; scope comes from the authenticated identity.
+async function submitFromWorkbench(service: ToolService, scope: { tenantId: string, userId: string }, taskId: string, name: string, input: unknown) {
+  const request: ToolSubmitRequest = { name, input, idempotencyKey: taskId }
+  const submitted = await service.submit(request, { scope })
+  if (!submitted.success)
+    return submitted
+  // The page polls with the receipt first; after a disconnect use the receipt or find(taskId).
+  return service.inspect(submitted.data.receipt, { scope })
+}
+```
 
 <a id="job-tools"></a>
 
-### Run container jobs
+### Document and web container tools: `toolsRunner.createJobTools`
 
-Use `toolsRunner.createJobTools()` to make fixed container operations available through a tool service. The factory builds definitions and their environment bindings. Runner allocates resources and starts a container when the service executes a task.
+**When to use it**: when a pinned image must provide system dependencies (Python, LibreOffice, OCR, a browser, HyperFrames) or untrusted files need an isolated environment. **When not to**: plain Node functions; use `tools.define` directly.
+
+Call the job factory inside the service's `createTools(context)`. The application passes file IDs, the host reads the bytes, and Runner starts the registered environment; the handler runs the fixed command and returns text or artifacts.
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `toolsRunner.createJobTools(options)` | Offer jobs for configured Runner environments | `options: JobToolOptions`. Supply `context`, `files`, `runner`, and `environments`. Supply `browserProxy` for networked jobs | `RunnerToolSet` containing tools, groups, and environment bindings. Runner or file access failures occur during execution | `toolsRunner.createJobTools({ context, files, runner, environments })` |
+| `toolsRunner.createJobTools(options)` | Create container job tools for bound Runner environments | `options: JobToolOptions`; `context`, `files`, `runner`, and `environments` are required; networked jobs also need `browserProxy` | `RunnerToolSet`. Tools without a bound environment key (or networked tools without a proxy) are omitted | `toolsRunner.createJobTools({ context, files, runner, environments: { documents: 'docs-offline' } })` |
 
-##### Runner environment and file options
+##### Environment bindings
 
-| Field | Input and behavior |
-| --- | --- |
-| `context`, `files` | Use the authenticated context supplied to `createTools` and the host read and publish callbacks described under [artifacts](tools.en.md#artifact-jobs) |
-| `runner` | The initialized Runner used by the service to execute these jobs |
-| `environments` | Map the keys below to Runner environment IDs. Omit a key to leave its tools out of the catalog |
-| `browserProxy` | For `browser` and `web`, the deployment configures a controlled HTTP IPv4 proxy. The host passes it to the container as `HAI_TOOL_BROWSER_PROXY` |
+| Environment key | Tools | Runner capability | Network policy |
+| --- | --- | --- | --- |
+| `documents` | `documents_extract`, `documents_generate` | `documents.extract`, `documents.generate` | `offline` |
+| `office` | `office_convert`, `office_recalculate` | `office.convert`, `office.recalculate` | `offline` |
+| `ocr` | `ocr_recognize` | `ocr.recognize` | `offline` |
+| `browser` | `browser_navigate` | `browser.navigate` | `internal`, through the controlled proxy |
+| `web` | `web_capture` | `web.capture` | `internal`, through the controlled proxy |
+| `preview` | `preview_build` | `preview.build` | `offline` |
+| `video` | `video_render` | `video.render` | `offline` |
 
-Register a pinned image, resource limits, the required capabilities, and the network policy for each environment. The group selects which tools a service enables, while the environment ID selects where they run. See the [Runner settings](../configuration/runner.en.md#container-engine-and-environments) and [image and resource examples, in Chinese](../../../packages/tools/jobs/README.md#配置).
+When enabling by group, the group names are the `groups[].id` returned by `createJobTools` and map one-to-one to environment keys: `documents` contains only `documents_extract` and `documents_generate`, `office` contains only the two Office tools, `ocr` only OCR, and `browser`, `web`, `preview`, and `video` follow the same pattern. To enable several categories at once, list them all in `groups`, for example `groups: ['documents', 'office', 'ocr']`. Networked tools require the deployment-controlled HTTP IPv4 proxy (`http://address:port`; loopback, link-local, and multicast addresses are rejected). URLs may have at most 2048 Unicode characters and must be HTTPS with an ASCII DNS host on the default port. [Runner environment configuration](../configuration/runner.en.md#container-engine-and-environments) · [Images, proxy, resources, and input limits](../../../packages/tools/jobs/README.md#配置)
 
-| Environment key | Tool group | Tools | Runner capabilities | Network policy |
-| --- | --- | --- | --- | --- |
-| `documents` | `documents` | `documents_extract`, `documents_generate` | `documents.extract`, `documents.generate` | `offline` |
-| `office` | `documents` | `office_convert`, `office_recalculate` | `office.convert`, `office.recalculate` | `offline` |
-| `ocr` | `documents` | `ocr_recognize` | `ocr.recognize` | `offline` |
-| `browser` | `web` | `browser_navigate` | `browser.navigate` | `internal` with a controlled proxy |
-| `web` | `web` | `web_capture` | `web.capture` | `internal` with a controlled proxy |
-| `preview` | `web` | `preview_build` | `preview.build` | `offline` |
-| `video` | `video` | `video_render` | `video.render` | `offline` |
+##### File and artifact contract
 
-Browser and capture jobs appear in the catalog when the environment and proxy are both configured. Use `http://<IPv4>:<port>` with a port from 1 to 65535 and an optional trailing slash. Choose an IPv4 literal outside the wildcard, loopback, link-local and multicast ranges, and omit credentials and additional URL components. Both jobs take HTTPS URLs with an ASCII DNS hostname and the default HTTPS port, with a maximum of 2048 Unicode characters. Invalid input returns `VALIDATION_FAILED` before queuing. See [proxy and browser sandbox requirements, in Chinese](../../../packages/tools/jobs/README.md#配置).
-
-Runner limits each submission, event, and final output to 512 KiB of JSON. A job file can be up to 50 MiB. Total container inputs also follow the environment's `scratchMiB` budget, and individual jobs can have tighter limits. Pass authorized file IDs for larger inputs. See [data limits](../data/tools-runner.en.md#size-and-retention) and [job-specific input and output formats, in Chinese](../../../packages/tools/jobs/README.md#job-operations).
-
-Known input rejections return `VALIDATION_FAILED`. Worker deadlines return `TIMEOUT`. A missing sandbox, missing dependency or invalid worker output returns `EXECUTION_FAILED`. A job publishes new artifacts after cleanup succeeds. When direct job execution and cleanup both fail, the cleanup error takes precedence and the sanitized original failure appears in `error.ext.operationError`. The service reports safe public error events and trace IDs. See [task status and events](../data/tools-runner.en.md#runtime-tasks).
+- `files.read({ scope, sessionId, signal }, { id })` returns file bytes; the host must check ownership for the current scope and session.
+- A single input or artifact is at most 50 MiB; the total container input is also bounded by `scratchMiB`. The container reads regular files only and does not follow symlinks.
+- Artifacts are written to host storage; the job output stores only references (`id`, `title`, `kind`, `mediaType`, `version`), so bytes never enter the Runner result.
+- The artifact ID derives from `execution.id` plus the file name, so a retry of the same job produces the same ID. Publishing happens only after container cleanup is confirmed.
 
 <a id="managed-job-example"></a>
 
-#### Scenario: Extract text from an authorized document
+#### Scenario: submit a file ID and read the extracted text
 
-On a machine with Node 26 and Podman, save the following TypeScript as `documents-managed.mts`. Run the commands from the repository root or specify the same Dockerfile and build context using their paths in your checkout. The script gives Runner the content-addressed ID of the locally built image.
+Install the dependencies in a Node 26 example project and save this as `managed-example.mts`. Build the documents image from the framework repository root, then run the example in the project; reuse an existing local image ID if you have one. [Standalone images and preparation](../../../packages/tools/jobs/README.md#quick-start)
 
 ```sh
-pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner
-podman build -f packages/tools/jobs/documents/Dockerfile \
-  -t localhost/hai-tools-documents:local packages/tools/jobs
-docs_image=$(podman image inspect --format '{{.Id}}' localhost/hai-tools-documents:local)
-node documents-managed.mts "sha256:${docs_image#sha256:}"
+# Install in the example project; the SQLite driver needs permission to install native bindings.
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner
 ```
 
-The simulated host supplies the UTF-8 file `checklist.txt` under the ID `release-checklist`. The service enables only `documents_extract` and checks Alice's scope when the task is submitted and executed.
+```sh
+# From the framework repository root: build the local documents image.
+podman build -f packages/tools/jobs/documents/Dockerfile \
+  -t localhost/hai-tools-documents:local packages/tools/jobs
+```
+
+```sh
+# Back in the example project: read the image ID and run.
+image_id=$(podman image inspect localhost/hai-tools-documents:local --format '{{.Id}}')
+node managed-example.mts "sha256:${image_id#sha256:}"
+```
 
 <!-- example: tools-managed-job -->
 
@@ -320,10 +359,10 @@ const files: ToolArtifactAccess = {
   },
 }
 
-// Save this run in an in-memory SQLite database. value throws on initialization failure.
+// The in-memory SQLite database keeps this run's jobs. value() throws when initialization fails.
 value(await reldb.init({ type: 'sqlite', database: ':memory:' }))
 try {
-  // Start a Podman Runner that can execute jobs and register docs-offline. Stop if initialization fails.
+  // Start a Podman Runner that can execute jobs and register the docs-offline environment. Failure stops the example.
   value(await jobRunner.init({
     engine: 'podman',
     nodeId: 'documents-demo',
@@ -336,13 +375,13 @@ try {
     }],
   }))
 
-  // Enable only documents_extract. Take the service from the result, or throw a configuration or registration error.
+  // Enable only documents_extract. Success yields a service; invalid settings or registration fail through value().
   const service = value(toolsRunner.createService({
     id: 'checklist',
     runner: jobRunner,
     enabled: { tools: ['documents_extract'] },
     authorize: ({ context, name }) => name === 'documents_extract' && canRead(context.scope),
-    // Bind document jobs to docs-offline and return their tools for the current context.
+    // Bind the documents category to docs-offline and return a tool set without run history.
     createTools: context => toolsRunner.createJobTools({
       context,
       files,
@@ -351,7 +390,7 @@ try {
     }),
   }))
   try {
-    // Wait for extraction from the authorized file ID. Success yields { text: 'Release checklist' }. File or job errors propagate.
+    // Submit the file ID and wait. Success yields { text: 'Release checklist' }; a denied read or failed job throws.
     const result = value(await service.invoke({
       name: 'documents_extract',
       input: { fileId: file.id },
@@ -359,44 +398,43 @@ try {
     process.stdout.write(JSON.stringify(result) + '\n')
   }
   finally {
-    // Unregister this service handler. close returns void.
+    // Unregister this service's handler; returns void.
     service.close()
   }
 }
 finally {
   try {
-    // Close Runner and wait for cleanup. Success has no business data. Report cleanup failures.
+    // Close Runner and wait for resource cleanup. Success has no business data; a cleanup failure throws.
     value(await jobRunner.close())
   }
   finally {
-    // Release this demo database even if Runner closure fails. Success has no business data.
+    // Release the demo database even if Runner shutdown failed. Success has no business data.
     value(await reldb.close())
   }
 }
 ```
 
-On success, the program prints `{"text":"Release checklist"}`. The host reads the source through its authorized file callback, and Runner releases the container before the service returns its result. To let a caller recover the task later, keep a stable key and use `submit()` and `inspect()` as in the [runnable service example](#service-example).
+The result is `{"text":"Release checklist"}`. The job input contains only `fileId`; at execution time `files.read()` returns the sample text and Runner hands it to the offline container. Change `fileId` to `missing-file`; the host callback rejects it and `invoke()` returns `FORBIDDEN`. [Data and retention](../data/tools-runner.en.md#size-and-retention) · [Inputs, outputs, and errors per job](../../../packages/tools/jobs/README.md#job-operations)
 
 <a id="从项目构建网页预览"></a>
 <a id="web-preview"></a>
-<a id="build-a-website-preview-from-a-project"></a>
 
-#### Scenario: Build a web preview from a project
+#### Scenario: build a web preview from a project
 
-Start from the [managed document example](#managed-job-example). Use the setup below to switch from document extraction to preview building, then replace the tool request in its `try` block.
+Keep the service structure above, switch the document environment to a preview environment, and submit a ZIP reference:
 
-| What to prepare | Values for this example |
+| What to prepare | Value in this example |
 | --- | --- |
-| Runner environment | ID `preview-local`, capability `preview.build`, the preview image, and `offline` networking |
-| Factory environment binding | `environments: { preview: 'preview-local' }` |
-| Tool selection and authorization | `enabled: { tools: ['preview_build'] }`. The authorization callback permits this tool for the trusted principal. |
-| File access and publication | The host resolves `uploaded-project` to the uploaded and authorized ZIP, then stores the resulting HTML in `files.publish()`. |
+| Runner environment | `preview-local`, capability `preview.build`, preview image, `offline` |
+| Factory environment map | `environments: { preview: 'preview-local' }` |
+| Enabled and authorize | `enabled: { tools: ['preview_build'] }`; authorization allows the trusted scope |
+| Files | The host points `uploaded-project` at an authorized ZIP; `files.publish()` stores the HTML |
 
 <!-- example: tools-web-preview -->
 
 ```ts
-// Reuse service, scope, and value from the preceding example.
-// On success, data.artifacts contains an HTML reference. value throws the file-access or build error on failure.
+// service, scope, and value come from the previous example.
+// Success puts an artifact reference with kind html in data.artifacts; resource rejects or build failures throw through value().
 const preview = value(await service.invoke({
   name: 'preview_build',
   input: { fileId: 'uploaded-project' },
@@ -404,20 +442,38 @@ const preview = value(await service.invoke({
 process.stdout.write(`${JSON.stringify(preview)}\n`)
 ```
 
-Use `artifacts[0].id` to retrieve the `text/html` artifact through the host. Put `index.html` at the ZIP root. The job guide shows how to prepare a ZIP with a local module, run the container directly, and check the size and time limits. [Prepare a ZIP and build HTML (Chinese)](../../../packages/tools/jobs/README.md#构建多文件网页预览)
+The ZIP root must contain `index.html`; read `text/html` from the host with `artifacts[0].id`. [Build a ZIP and produce HTML](../../../packages/tools/jobs/README.md#构建多文件网页预览)
 
 <a id="从网址生成可编辑介绍视频"></a>
 <a id="website-video"></a>
-<a id="editable-introduction-videos-from-websites"></a>
 
-#### Scenario: Create an editable intro video from a URL
+#### Scenario: nested orchestration — build an editable video from a URL
 
-To turn a site into an editable video, include `website_video` from `ai.tools.createBuiltinTools({ context, files, executeJob })` in the `video` group. Route the trusted `executeJob` callback to `web_capture` and `video_render` in the same authorized tool service. Enable these two jobs globally as well. Hai Agent checks the union of `workbench.selection.groups` and `workbench.selection.tools`, then applies `exclude`. Enable both `web` and `video`, or select `website_video`, `web_capture`, and `video_render` individually. Per-task authorization remains subject to global exclusions.
+The AI layer's `ai.tools.createBuiltinTools({ context, files, executeJob? })` registers `website_video` only when the host supplies `executeJob`. The agent application restricts `executeJob` to `web_capture` and `video_render` of the same tool service, producing two job layers:
 
-Configure an LLM, a TTS provider that can return WAV, both job environments, and `browserProxy`. For a longer workflow, you can set the tool service's `runTimeoutMs` to `1200000` (20 minutes). The orchestration task uses Runner's default capacity, while capture and rendering use their bound tool environments. Validate the actual model and HyperFrames renderer in your deployment.
+```text
+website_video (outer tool job, regular capacity, host Node process)
+   ├─ web_capture  (inner container job, tool capacity, internal network)
+   └─ video_render(inner container job, tool capacity, offline)
+```
 
-Pass an HTTPS `url` and optionally `goal`, `durationSeconds` (6–30, default 15), `width` and `height` (default 1280 × 720), `language` (default `zh-CN`), `voice`, `model`, and `brandColor`. Width and height must be even, form a 16:9, 9:16, or 1:1 canvas, and fit within 1920 × 1080 total pixels. The model builds a script and storyboard from captured site content, TTS produces WAV narration for each scene, and the renderer turns the assembled project into an MP4.
+The outer job writes the script, storyboard, TTS, and project assembly; the inner jobs only capture and render. A long flow therefore occupies one regular job, while the two container jobs are bounded by `toolMaxRunning` and `toolCapacity` and cannot crowd out sessions or regular jobs.
 
-The result gives you `sourceUrl`, `captureId`, `scriptId`, `storyboardId`, `audioIds`, `projectId`, `subtitlesId`, `coverId`, `videoId`, `durationSeconds`, and `artifacts`. Use the references to open the script, design, JSON and editable Markdown storyboards, per-scene WAV files, SRT subtitles, cover from the website capture, project ZIP, workflow manifest, and MP4.
+Input is an HTTPS `url`, with optional `goal`, `durationSeconds` (6–30, default 15), canvas `width/height` (default 1280×720, even numbers, 16:9/9:16/1:1, at most 1920×1080 total pixels), `language` (default zh-CN), `voice/model/brandColor`. Retries can pass `captureId` to reuse a capture, `storyboardId` after editing the storyboard Markdown, and `audioIds` to reuse unchanged voice tracks; the project ZIP can go straight back to `video_render`.
 
-To reuse the capture on a new run, pass its `captureId` for the same URL. To revise the story, edit the storyboard Markdown and pass its `storyboardId` and `audioIds`. Scenes whose `audioText` still matches their narration keep their original audio. Send the project ZIP to `video_render` to render it again. Subtitles are segmented by sentence. If the narration cannot fit the requested duration, the tool fails and leaves the narration intact.
+The host must ensure `web_capture` and `video_render` are enabled in the global selection (selecting only the video group or only website_video is not enough). Real LLM, TTS, web/video environments, and `browserProxy` are required; set the service `runTimeoutMs` to `1200000` for long flows.
+
+## Error handling
+
+`HaiResult.success` reports whether this call succeeded; the job outcome is `ToolRun.status`. Error codes come from the public `HaiToolsError`:
+
+| Error | Common cases | Handling |
+| --- | --- | --- |
+| `VALIDATION_FAILED` | Name not in the catalog, input fails the schema, malformed receipt, out-of-range `after` | Fix the request; do not retry with a new key |
+| `FORBIDDEN` | Authorization denied at submit or execute, environment capability mismatch, host denies file access | Check the scope, enabled range, Runner environment `capabilities`, and file ownership |
+| `NOT_FOUND` | Receipt does not match the scope, service, or execution ID | Query with the same scope and service through `find` or `inspect` |
+| `TIMEOUT` | Preparation timeout, queue timeout, or run timeout | Check Runner `failure`; tune `queueTimeoutMs`/`runTimeoutMs` if needed |
+| `CANCELLED` | Caller signal or job cancellation | After acceptance the error carries `ext.receipt`; verify the actual state with it |
+| `EXECUTION_FAILED` | Tool handler threw, container job failed, output is not valid JSON | Read the `tool-error` event and Runner events |
+
+`invoke()` waits for a terminal state and converts failures into `HaiResult`; `submit/inspect` may succeed while returning `status: failed`. Every node of the same service must use the same service ID, enabled policy, and environment map. API nodes can use `executor: false`; execution nodes require a unique, restart-stable `nodeId`. At shutdown, close the service first, then Runner, then RelDB.

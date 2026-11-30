@@ -24,6 +24,11 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 [Browse the API list](../../docs/usage/function/runner.en.md#api-reference) for entry points, inputs, results and examples.
 
+- Submit, query, resume, and cancel: jobs live in a shared database. After a disconnect, continue from the execution ID or idempotency key.
+- Separate deployment: API nodes only submit; executors claim jobs and write results back. After a restart, an executor reconciles unsettled jobs by `nodeId`.
+- Isolation: run a command in a fixed image with resource limits, then read an `/output` artifact or capture a workspace snapshot.
+- Tool jobs and warm pools: reserve separate concurrency and resources for frequent tools and start containers in advance. Reconcile a lost job on its original node to release capacity.
+
 ## Data Structures
 
 See the [data reference](../../docs/usage/data/runner.en.md) for persistent tasks, execution leases, events, workspaces and artifacts.

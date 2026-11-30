@@ -4,7 +4,9 @@
 
 Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行编号，处理器在后台领取任务并写入进度和结果。调用方可以断开连接，稍后拿着原编号或幂等键继续查询。单进程程序可直接执行可信的 TypeScript 或 JavaScript 处理器。需要隔离进程时，再为选定任务配置容器环境。
 
-首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。已有任务类型但不确定该怎么提交，可以先看[普通任务、控制任务和工具任务](#task-kinds)。
+本工程里已经有几处真实接入：`@h-ai/ai` 用它跑 ACP 会话、会话里的控制消息和 MCP 工具作业，`@h-ai/tools-runner` 用它跑业务工具调用。下面的说明都从这些场景出发，不另造演示业务。
+
+首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。想知道 `parentId`、`capacityClass`、`warmPool` 什么时候用，先看[四种任务形态在工程里的真实用途](#task-kinds)。
 
 [模块 README](../../../packages/runner/README.md) · [配置](../configuration/runner.md) · [数据结构](../data/runner.md)
 
@@ -164,26 +166,53 @@ node report-demo.mjs
 
 ## 功能说明
 
+Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什么时候用，再列接口和字段，最后给一个能照着做的场景；用不到的小节可以直接跳过。
+
+| # | 功能 | 解决什么问题 | 主要入口 | 本工程用例 | 章节 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 启动节点、登记处理器、关闭 | 决定这个进程只提交还是也执行，以及能执行哪些任务 | `runner.init`、`runner.register`、`runner.close` | agent 的 API 实例与执行实例 | [节点与处理器](#nodes) |
+| 2 | 提交任务、拿到回执 | 把工作持久化，得到一个随时可查的执行编号 | `runner.submit` | 月报、ACP 会话 worker、工具调用 | [提交与回执](#tasks) |
+| 3 | 查询状态、续读事件、取消 | 页面断线后接着看；撤回还没做完的任务 | `get`、`events`、`find`、`cancel` | 断线续读、撤回报表预览 | [同上](#tasks) |
+| 4 | 选择任务形态 | 决定任务要不要回到某个进程、用哪份额度 | `parentId`、`capacityClass` | 会话消息（控制子任务）、文档工具（工具任务） | [四种任务形态](#task-kinds) |
+| 5 | 选对去重键 | 重试不重复建任务；同一个业务对象复用已有执行 | `idempotencyKey`、`reuseKey` | 工具调用去重、ACP 会话复用 | [idempotencyKey 与 reuseKey](#keys) |
+| 6 | 在容器里执行 | 用固定镜像跑命令，读标准流、产物和工作区 | `environmentId`、`context.start`、`child.*` | ACP agent、MCP 文档工具 | [容器执行](#containers) |
+| 7 | 预热高频工具 | 省掉每次调用的冷启动 | `registerWarmPool`、`warmPool` | MCP 工具服务 | [预热池](#warm-pool) |
+| 8 | 核验未知任务 | 资源确认清理后释放占用 | `reconcileUnknown` | 运维处理 `unknown` | [核验未知任务](#reconciliation) |
+
+示例里出现的名字都来自本页或配置页（`report.v1`、`alpine-offline` 等），不另设业务背景；真实接入点名对应的源码文件，方便核对。
+
 <a id="nodes"></a>
 
 ### 启动节点和登记处理器
 
-一个进程可同时提交和执行。需要独立扩缩容时，接收请求的进程设置 `executor: false`，执行进程登记处理器并领取任务。每个执行节点需要唯一且重启后稳定的 `nodeId`。
+每个进程都要先启动 Runner 才能提交或查询；只做提交和查询的进程不必登记处理器。一个进程可以同时提交和执行，需要独立扩缩容时，接收请求的进程设置 `executor: false`，执行进程登记处理器并领取任务。每个执行节点需要唯一且重启后稳定的 `nodeId`，用于核对未结算任务。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `runner.create()` | 建立独立生命周期的实例 | 无参数。实例共用进程内的 RelDB | `RunnerFunctions`，仍需调用 `init` | `const api = runner.create()` |
+| `runner.create()` | 在同一进程再建一个生命周期独立的实例，例如把 API 角色和执行角色分开管理 | 无参数。与默认的 `runner` 共用本进程已初始化的 RelDB | `RunnerFunctions`，仍需调用 `init` | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | 校验宿主读取的配置 | 从 YAML 或程序取得的配置对象 | Zod 校验结果。成功的 `data` 含默认值，失败的 `error.issues` 指向字段 | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
 | `runner.init(config)` | 初始化持久表和任务节点 | `config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | 确定本实例是否正在承担执行角色 | 只读属性 | `boolean`。未初始化、关闭中或仅提交时为 `false` | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。执行节点遇到重复类型时返回 `CONFLICT`。成功的回调用于注销此次登记 | `runner.register('report.v1', async input => input)` |
-| `runner.environment(id)` | 检查已配置的容器环境 | `id` 是配置中的环境 ID | `HaiResult<RunnerEnvironment>`。未登记时返回 `NOT_FOUND` | `runner.environment('alpine-offline')` |
-| `context.emit(data)` | 在处理器中写入当前任务的进度 | `data: RunnerJson`。单条最多 512 KiB，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可按序列读取，失租、超期或超额时失败 | `await context.emit({ phase: 'reading' })` |
-| `runner.close()` | 停止领取并等待本地任务释放资源 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。清理无法确认时返回 `CLEANUP_UNCONFIRMED` | `await runner.close()` |
+| `runner.register(kind, handler)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 的节点调用会成功但不会生效，返回的注销函数什么也不做 | `runner.register('report.v1', async input => input)` |
+| `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。本地清理没有确认时返回 `CLEANUP_UNCONFIRMED`，对应任务可能进入 `unknown`，应保留数据库连接继续核验 | `await runner.close()` |
 
-执行节点调用处理器时，`context.id` 是执行编号，`scope` 是原请求主体，`owner` 包含节点 ID 和进程启动代次，`parentId` 与 `locale` 来自提交记录。耗时查询或 I/O 应响应 `context.signal`。仅提交节点可以通过 `register` 完成相同的服务装配，但处理器只在执行节点生效。
+##### 处理器上下文字段
+
+`handler(input, context)` 的第二个参数描述当前这次执行。`emit` 在[提交任务](#tasks)一节、`start` 在[容器执行](#containers)一节，其余字段见下表。
+
+| 字段 | 类型与含义 |
+| --- | --- |
+| `context.id` | 执行编号，等于回执中的 `id`。查询和取消都用它 |
+| `context.scope` | 提交时的可信主体。处理器可以直接用它复核数据归属 |
+| `context.owner` | `{ nodeId, generation }`，当前执行节点和它的启动代次。节点重启后 `generation` 会变 |
+| `context.parentId` | 只有控制子任务才有，值是父任务的执行编号 |
+| `context.locale` | 首次提交保存的语言标签。提交时没给就是 `undefined`，由宿主决定用哪种默认语言 |
+| `context.maxResultBytes` | 返回值允许的 JSON 字节数，当前为 512 KiB（524288 字节）。超出时任务以 `handler-failed` 结束 |
+| `context.signal` | 取消、超期或失租时触发的中止信号。耗时查询和 I/O 应响应它 |
+
+仅提交节点也可以调用 `register` 完成同样的服务装配，但处理器只在执行节点生效。
 
 <a id="two-node-example"></a>
 
@@ -398,34 +427,47 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 
 ### 提交任务、续读进度与取消
 
-把回执中的执行编号随业务记录保存。客户端断开后，服务端可用业务幂等键找回原编号，再按同一主体读取状态和事件。
+这一节讲三件事：怎么把工作交给 Runner 并保存回执，怎么在断线后接着读，以及怎么撤回。提交时除了业务输入，还要做两个决定（[任务形态](#task-kinds)和[去重键](#keys)）；先看这两节，再回来看接口。
+
+把回执中的执行编号随业务记录保存。回执就是 `submit` 返回的 `RunnerExecution`：`id` 是执行编号，`status` 是当前状态，`output` 是成功后的结果，`failure` 是失败原因。客户端断开后，服务端可用业务幂等键找回原编号，再按同一主体读取状态和事件。
 
 <a id="task-kinds"></a>
 
-#### 先分清任务类型和任务用途
+#### 四种任务形态：普通任务、父任务、控制子任务、工具任务
 
-首次受理时，`submit` 为任务创建执行记录。先选 `kind`，它决定哪个处理器运行，例如 `report.v1` 对应生成月报。再看这份工作需要使用哪份并发额度，或是否必须回到一个仍在运行的进程。
+`submit` 为每一次受理创建执行记录，`kind` 决定哪个处理器运行。除此之外，真正要判断的是两件事：这份工作**要不要回到某个正在运行的进程**，以及它**用哪份额度**。本工程已经有三处真实接入，可以直接对照。
 
-| 文档里的说法 | 提交时怎么写 | 什么时候用 |
-| --- | --- | --- |
-| 普通任务 | 省略 `capacityClass` 和 `parentId` | 独立生成报表、导出文件等。匹配的执行节点使用普通额度领取 |
-| 父任务 | 按原用途提交，保留回执的 `id` | 它持有一个仍在运行的连接或进程。另一条任务用它的 `id` 当 `parentId` 时，它就是父任务 |
-| 控制子任务 | 传入同一主体下正在运行的 `parentId`，沿用默认 `capacityClass` | 给原进程里的活动会话发消息。由父任务的同一节点、同一次进程启动来执行，有独立回执，受 `maxControlRunning` 限制 |
-| 工具任务 | 可信服务传 `capacityClass: 'tool'` | 给频繁执行的工具单独预留并发和资源，避免报表等普通任务占满它的额度。使用 `toolMaxRunning` 和 `toolCapacity` |
+| 形态 | 本工程的真实例子 | 谁提交、谁执行 | 为什么必须是这个形态 | 占用哪份额度 |
+| --- | --- | --- | --- | --- |
+| 普通任务 | 月报、导出；`@h-ai/tools-runner` 的纯 Node 工具 | 应用服务提交；任何登记了该 `kind` 的执行节点都能领取 | 工作不依赖某个进程，谁执行都一样 | `capacity`、`maxRunning` |
+| 父任务 | `@h-ai/ai` 的 ACP 会话：一条 `hai.acp.worker.v1` 执行长期持有 agent 进程、会话连接和工具授权（[实现](../../../packages/ai/src/acp/ai-acp-platform.ts)） | ACP 平台在会话开始时提交；持有连接的执行节点执行 | 会话连接只存在于启动它的进程内存里 | 普通额度；长期会话把 `runTimeoutMs` 设到上限 86400000，整个会话一直占一个 `maxRunning` 名额 |
+| 控制子任务 | 同一会话里用户发的下一条提示词、关闭请求：`hai.acp.control.v1`，`parentId` 指向会话执行 ID | API 节点提交；由父任务的节点和同一次进程启动执行 | 换个节点就没有这个会话，消息无处可送 | `maxControlRunning`，并按控制类单独计算 `maxRunningPerScope` |
+| 工具任务 | agent 工作台的文档转换、OCR、网页与视频工具；`@h-ai/ai` 的 MCP 作业和 `@h-ai/tools-runner` 的容器工具 | 工具服务提交（`capacityClass: 'tool'`）；执行节点用固定镜像运行 | 批量文档转换不应挤掉报表等普通任务，工具还需要自己的预热容器 | `toolCapacity`、`toolMaxRunning`，以及服务级 `concurrency` |
 
-容器是另外一项选择。需要隔离进程时传 `environmentId`，普通任务也可以使用容器。只想查进度或取消整条执行时，用 `get`、`events` 或 `cancel`，见下表。
+控制子任务的提交字段是受限的：只写 `scope`、`kind`、`input`、`parentId`，可以带 `idempotencyKey`、`locale`、`queueTimeoutMs`、`runTimeoutMs`；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`。多写任何一项都会返回 `INVALID`。原因很直接：它固定跑在父任务的节点、同一次进程启动和父任务的额度里，再指定节点、容器、资源或并发组会互相矛盾。
 
-如果业务入口已经使用 Tools 的目录和授权，可用 [Tools Runner](tools-runner.md) 提交持久任务，并继续使用 Runner 的队列、容器与额度。
+三个容易踩的坑：
+
+- **该回原进程的别当普通任务。** ACP 消息若按普通任务提交，会被任意节点领取，而那个节点的内存里没有会话连接，只能失败或重建会话。反过来，不需要进程亲和性的工作不要传 `parentId`：控制子任务被绑在父任务的节点和启动代次上，父任务结束或节点重启后，排队中的子任务会被取消，`failure` 为 `parent-ended`。
+- **工具任务和普通任务要分额度。** 共用 `maxRunning` 时，一次批量文档转换就能占满并发，报表任务只能排队；分开后 `capacity` 和 `toolCapacity` 各自独立，满额互不影响。
+- **`reuseKey` 不是第四种形态。** 它只在提交时按「主体 + `kind` + 键」找回已有执行，用来去重或复用结果；ACP 平台用它避免同一会话被重复启动。任务形态仍由 `parentId` 和 `capacityClass` 决定。
+
+判断顺序：需要送回正在运行的进程 → 控制子任务；需要独占工具额度或预热容器 → 工具任务；只是想复用同一次受理 → 普通提交加 `reuseKey`；其余都是普通任务。
+
+容器是另外一项选择。需要隔离进程时传 `environmentId`，普通任务和工具任务都可以用容器。只想查进度或取消整条执行时，用 `get`、`events` 或 `cancel`，见下表。
+
+`@h-ai/tools-runner` 在这之上包了一层业务服务：应用把工具目录和授权交给它，它负责提交、查询、取消并把回执投影成业务结果；绑定了容器环境的工具会自动带 `environmentId` 和 `capacityClass: 'tool'`。[Tools Runner 使用手册](tools-runner.md)
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `runner.submit(request)` | 持久接收工作 | `request: RunnerSubmit`。必填 `scope`、`kind`、`input`，其他字段见下表 | `Promise<HaiResult<RunnerExecution>>`。新任务为 `queued`，同键重试可返回原任务状态 | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
+| `runner.submit(request)` | 持久接收工作 | `request: RunnerSubmit`。必填 `scope`、`kind`、`input`，其他字段见下表 | `Promise<HaiResult<RunnerExecution>>`。新任务为 `queued`，同键重试返回原任务状态。参数无效为 `INVALID`，同键不同内容或父任务不可用为 `CONFLICT`，排队或资源超额为 `CAPACITY`，环境未登记为 `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
 | `runner.find(scope, kind, key)` | 用业务幂等键找回执行编号 | `scope: RunnerScope`、`kind: string` 和首次提交的 `idempotencyKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`。空结果可能是记录尚未建立或已经清理 | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | 查当前状态与输出 | 原任务主体及回执里的 64 位十六进制执行编号 | `Promise<HaiResult<RunnerExecution>>`。查不到属于当前主体的记录时返回 `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
-| `runner.cancel(scope, id)` | 持久记录取消请求 | 原主体和执行编号 | `Promise<HaiResult<RunnerExecution>>`。排队可直接变为 `cancelled`，已在运行通常先返回 `cancelling` | `await runner.cancel(scope, id)` |
+| `runner.cancel(scope, id)` | 持久记录取消请求 | 原主体和执行编号 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
+| `context.emit(data)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；失租、超期或超额时失败，错误码为 `LEASE_LOST` | `await context.emit({ phase: 'reading' })` |
 
 ##### 提交字段
 
@@ -434,17 +476,60 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `scope` | 必填 `{ tenantId, userId }`。两个 ID 均为 1–200 字符，由服务端从可信身份取得，每次查询和取消都要复核权限 |
 | `kind` | 必填，1–100 字符，可使用英数字、下划线、点和连字符。执行节点按该字符串匹配处理器 |
 | `input` | 必填 JSON。无业务输入时传 `null`。整份提交参数最多 512 KiB，成功的业务输出也最多 512 KiB |
-| `idempotencyKey` | 可选，1–200 字符。同主体、类型和键重复提交同一请求时返回同一执行编号，变更业务输入等身份字段时返回 `CONFLICT` |
-| `reuseKey` | 可选，1–200 字符。可信服务可用它复用已有占位。提交成功时也会记录同时提供的新幂等键。未核验的 `unknown` 可继续占用复用键 |
+| `idempotencyKey` | 可选，1–200 字符。同主体、同类型、同键重复提交同一请求时返回同一个执行编号；内容不同返回 `CONFLICT`。详见[两个键的区别](#keys) |
+| `reuseKey` | 可选，1–200 字符。按“本主体 + `kind` + 键”复用已有执行，用于同一个业务对象或槽位；内容与已有执行不同返回 `CONFLICT`。详见[两个键的区别](#keys) |
 | `locale` | 可选语言标签，1–64 字符，首段为英文字母，后续段用连字符分隔，可含英数字。处理器通过 `context.locale` 读取。重试沿用首次记录的语言 |
 | `environmentId` | 可选容器环境 ID。省略时只运行宿主处理器。指定时须在 API 和执行节点登记相同的环境 |
 | `resources` | 可选，覆盖 `cpu`、`memoryMiB`、`pids`、`scratchMiB` 中的指定项。有容器环境时以该环境为基准，覆盖不能超过环境上限，PID 至少为 2。宿主任务的资源用于调度核算，传此项时未填项使用 1 CPU、64 MiB 内存、16 PID 和 16 MiB 临时空间 |
 | `nodeId` | 可选，要求指定节点领取。省略时任何匹配条件的节点都可领取 |
-| `parentId` | 可选，用同主体下运行中的执行编号提交控制子任务，固定由父任务的节点和代次处理。此时容量类别用 `default`，省略 `nodeId`、`environmentId`、`resources`、`reuseKey` 和 `concurrency` |
+| `parentId` | 可选。用同主体下**运行中**的执行编号提交控制子任务，固定由父任务的节点和启动代次执行。此时只能写 `scope`、`kind`、`input`、`parentId`，可带 `idempotencyKey`、`locale` 和两个超时；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`，否则返回 `INVALID` |
 | `capacityClass` | 可选，默认为 `default`。可信服务可用 `tool`，使用单独的执行并发和资源额度 |
 | `concurrency` | 可选 `{ key, limit }`。同任务类型和键共享跨节点并发限额，`limit` 为 1–1000 整数，运行中有不同上限时取更小者 |
-| `warmPool` | 可选，只接受 `true`。须使用 `tool`，并匹配已登记池的环境、任务类型和并发设置。省略单任务资源覆盖 |
+| `warmPool` | 可选，只接受 `true`。须使用 `tool`、省略 `resources`，并在本实例用 `registerWarmPool` 登记过 `kind` 与并发键相同的池；`environmentId`、`concurrency.key` 和 `concurrency.limit` 都要与池一致。已登记这个池后，同一 `kind` 和并发键的提交必须带 `warmPool: true`，否则返回 `INVALID` |
 | `queueTimeoutMs`、`runTimeoutMs` | 可选，分别从持久入队和领取开始计算。单位毫秒，范围 1–86400000，各默认 300000 |
+
+<a id="keys"></a>
+
+#### `idempotencyKey` 与 `reuseKey` 的区别
+
+两个键都能让重复提交不新建执行，但回答的问题不同：`idempotencyKey` 认“这一次请求”，`reuseKey` 认“这个业务对象或槽位”。
+
+| | `idempotencyKey` | `reuseKey` |
+| --- | --- | --- |
+| 谁生成 | 调用方，通常用业务记录 ID 或业务单号 | 可信服务，通常由对象 ID 或启动快照算出 |
+| 是否决定执行 ID | 是。同主体、同 `kind`、同键永远得到同一个执行 ID | 否。执行 ID 仍由 `idempotencyKey` 或随机值决定 |
+| 重复提交时 | 返回该键对应的执行；内容不同返回 `CONFLICT` | 按“主体 + `kind` + 键”找到当前占用这个槽位的执行并返回，即使本次换了 `idempotencyKey` |
+| 换一个新幂等键重试 | 会新建一条执行 | 仍返回原执行，并把新键记成别名，之后两个键都能找到它 |
+| 什么时候失效 | 记录被保留期清理之后 | 执行结束、取消或核验时立即清空；未核验的 `unknown` 继续占用 |
+| 本工程用例 | `@h-ai/tools-runner` 用业务键保证同一次工具调用不重复执行；ACP 的 task 模式用会话 ID | ACP 的长期会话用启动快照哈希，重开同一会话时复用现有 worker，不再起容器 |
+
+同一份报表的两次重试：
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// 两个请求带同一个 idempotencyKey，只有第一次创建执行，第二次返回同一个回执。
+const first = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+const retry = await runner.submit({ scope, kind: 'report.v1', idempotencyKey: 'report-2026-11', input: { month: '2026-11' } })
+// first.data.id 与 retry.data.id 相同。
+```
+
+ACP 会话的重复启动：
+
+```ts
+import { runner } from '@h-ai/runner'
+
+const scope = { tenantId: 'demo', userId: 'alice' }
+// 示例用固定值代替：launchHash 由可信服务按启动参数（agent、模型、工具、环境）算出，payload 是会话启动参数。
+const launchHash = 'launch-2026-11'
+const payload = { request: {}, snapshot: 'launch-snapshot' }
+// 参数一致且会话仍然存活时，返回已有 worker 的执行，不会起第二个容器。
+const launch = await runner.submit({ scope, kind: 'hai.acp.worker.v1', reuseKey: launchHash, input: payload })
+// 需要同时记录本次请求时再加上 idempotencyKey：返回原执行，并把新键记成别名。
+```
+
+判断方法：防“同一件事被提交两次”用 `idempotencyKey`；要让“同一个对象只保留一个活动执行”用 `reuseKey`。两者可以同时给。
 
 #### 场景：请求重连后续读同一份月报
 
@@ -532,30 +617,46 @@ process.stdout.write(JSON.stringify({ id: result.data.id, status: result.data.st
 
 #### 场景：给正在运行的会话发送下一条消息
 
-用户发来下一条消息时，接收请求的 API 进程可能变了。原来与智能体或其他交互程序建立的连接，仍只存在于启动它的执行进程。Runner 使用 `parentId` 把消息送到手里有这条连接的进程。即使节点名相同，重启后的进程也不能接手旧连接。Hai 的托管 ACP 就这样把提示词和会话关闭请求送到原会话进程。 [受管 ACP 的会话接入](../development/ai-acp.md)
+本工程最典型的父任务和控制子任务就是 `@h-ai/ai` 的 ACP 会话（[实现](../../../packages/ai/src/acp/ai-acp-platform.ts)）：
+
+1. 用户开始会话时，ACP 平台提交一条 `hai.acp.worker.v1`。处理器用 `context.start` 在容器里启动 agent 进程，把连接按 `context.id` 存进本进程的 `Map`，再发一条 `{ type: 'ready' }` 事件。这条执行在会话期间一直是 `running`，后面作为父任务。
+2. 用户在同一个会话里发下一条提示词时，接请求的 API 进程可能已经换了，但会话连接还在第 1 步的进程里。ACP 平台用 `parentId: 会话执行 ID` 提交 `hai.acp.control.v1`，控制处理器用 `workers.get(context.parentId)` 取回连接，把提示词送进去。
+3. 每条消息都有自己的执行 ID、事件和超时，查询和取消都用这个新 ID；只有要结束整个会话时，才取消父任务。节点重启后 `generation` 变化，旧连接不存在，提交消息会得到 `CONFLICT`，应用需要新建会话。
 
 | 谁做 | 具体操作 |
 | --- | --- |
-| 原执行进程 | 父任务打开会话连接，在进程内用 `context.id` 登记，并在父任务结束时移除。每条发给该连接的消息由相同执行进程处理 |
-| API 进程 | 从业务会话记录找到父任务回执的 `id`，使用与父任务相同的授权主体，提交消息任务。保存新回执的 `id` 用于查询这一条消息的结果 |
+| 原执行进程 | 父任务启动 agent 进程，用 `context.id` 在进程内登记连接，`finally` 里移除；该连接的消息都由同一节点、同一启动代次处理 |
+| API 进程 | 从业务会话记录取得父任务执行 ID 和授权主体，提交带 `parentId` 的控制子任务，保存新回执 ID |
+| 应用 | 保存会话 ID、父任务 ID 和新消息回执；断线后用新回执 ID 续读消息，不要拿父任务 ID 查单条消息 |
 
-下面演示已经有会话连接的应用如何接入。执行进程先在 `runner.init` 后调用 `registerSessionMessages(connections)`。父任务握手成功后用 `connections.set(context.id, connection)` 保存连接，再用一条进度事件通知 API 可以接收消息，在 `finally` 删除连接。这里的 `connection.send` 由应用的会话协议实现，接收消息并返回答复。
+`connections` 是**本进程内的登记表**，不是数据库，也不是跨节点共享的缓存。父任务处理器在会话建立后执行 `connections.set(context.id, connection)`（键是父任务执行编号），控制处理器再用 `context.parentId`（同一个编号）把它取出来；父任务结束时在 `finally` 删除。
+
+这段代码能成立的前提是：**控制子任务只会由父任务所在的那个进程领取**。提交时 Runner 把父任务的 `nodeId` 和启动代次写进 `pinned_node`、`pinned_generation`，其他节点以及重启后的新代次都不满足领取条件，所以 `connections.get(...)` 是一次进程内查找，不是跨节点调用。取不到就说明父任务已经结束或进程重启过，直接失败，绝不会把消息发给别的进程。
+
+下面是等价的简化写法，种类名沿用 ACP 平台的实现，应用自己接入时换成自己的 `kind`。执行进程在 `runner.init` 后调用 `registerSessionMessages(connections)`。`connection.send` 由应用的会话协议实现。
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 type SessionConnection = { send: (message: string, signal: AbortSignal) => Promise<string> }
 
+// 与 @h-ai/ai 的 ACP 平台等价：控制子任务只在父任务所在的执行进程里运行。
+const controlKind = 'hai.acp.control.v1'
+
+// connections 由应用创建：父任务处理器写入 context.id → 连接，结束时删除。这里只读。
 function registerSessionMessages(connections: ReadonlyMap<string, SessionConnection>) {
-  // 登记接收消息的处理器。只在父任务所在的执行进程取出连接。
-  const registered = runner.register('session.message.v1', async (input, context) => {
+  const registered = runner.register(controlKind, async (input, context) => {
     if (typeof input !== 'string' || !context.parentId)
       throw new Error('Expected a message and a parent execution')
+
+    // parentId 由 Runner 从父任务继承，等于父任务执行编号。
+    // 只有父任务所在节点、同一次进程启动能领取这个子任务，所以这里直接在本进程内取连接。
     const connection = connections.get(context.parentId)
     if (!connection)
       throw new Error('Session connection is closed')
 
-    // 让会话协议处理好取消。返回的回复成为这个子任务的输出。
+    // 把这条消息交给会话协议；取消、超时或失租时 context.signal 触发。
+    // 返回的 reply 成为这条消息的输出。
     const reply = await connection.send(input, context.signal)
     return { reply }
   })
@@ -565,14 +666,30 @@ function registerSessionMessages(connections: ReadonlyMap<string, SessionConnect
 }
 ```
 
+##### 多个节点时会发生什么
+
+| 情况 | 谁会领取这个控制子任务 | 结果 |
+| --- | --- | --- |
+| API 节点提交，父任务所在执行节点正常 | 只有那个执行节点（`pinned_node` 和 `pinned_generation` 都匹配） | 进程内取到连接，消息送达，回复成为 `output` |
+| 其他执行节点也在轮询 | 领取不到，领取查询直接过滤掉 | 留在队列，不会被别的进程执行 |
+| API 节点（`executor: false`） | 不领取 | 只负责提交和后续查询 |
+| 同一个 `nodeId` 重启后 | 新进程的代次与 `pinned_generation` 不同 | 领取不到，排队到 `queueTimeoutMs`（默认 300000 毫秒）后 `failed`，`failure` 为 `queue-timeout` |
+| 父任务已经结束 | 提交阶段就拒绝 | `CONFLICT` |
+| 父任务结束时子任务还在排队或运行 | 父任务结算或取消时一并处理 | 排队中的变 `cancelled`；运行中的先 `cancelling` 再 `cancelled`，`failure` 为 `parent-ended` |
+| 父任务所在节点失联 | 没有节点满足 pinning | 父任务过期后转为 `unknown`；排队中的子任务超时后 `failed`（`queue-timeout`），运行中的子任务随失租进入 `unknown` |
+
+具体由三处保证：提交控制子任务时，Runner 从父任务复制 `owner_node` 和 `owner_generation` 写进子任务的 `pinned_node`、`pinned_generation`；领取查询对已 pin 的子任务要求 `pinned_node = 本节点 AND pinned_generation = 本次启动`，所以 workerB 根本选不到这一行；领取还要求父任务仍在 `running` 且租约有效，父任务结束后子任务不会在任何节点执行。pin 的是“提交时父任务的归属”，不是“提交请求落在哪台机器”——请求落在 workerB 上也照样送到 workerA。`owner_generation` 是 `runner.init` 每次启动生成的随机值，所以同一 `nodeId` 重启后的新进程也冒充不了旧进程。
+
+连接不能放进数据库：它是进程里的对象，写不进共享表。`parentId` 加 pinning 保证消息只会送到正确的进程，送不到就失败，而不是送错。
+
 API 进程调用下面的提交函数。它使用业务会话记录中的父任务 ID，而后续查询使用这次提交返回的新 ID。
 
 ```ts
 import { runner, type RunnerScope } from '@h-ai/runner'
 
 async function submitSessionMessage(scope: RunnerScope, parentId: string, message: string) {
-  // 把消息交给正在运行的原进程。父任务已经结束时，返回 CONFLICT。
-  const submitted = await runner.submit({ scope, parentId, kind: 'session.message.v1', input: message })
+  // 把消息交给正在运行的原进程。父任务已经结束、或已换了启动代次时返回 CONFLICT。
+  const submitted = await runner.submit({ scope, parentId, kind: 'hai.acp.control.v1', input: message })
   if (!submitted.success)
     throw new Error(submitted.error.message)
 
@@ -581,11 +698,13 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 }
 ```
 
-例如发送 `next`，如果会话回复 `ready`，用新回执的 ID 调用 `runner.get` 会在子任务成功后得到 `output: { reply: 'ready' }`。父任务已结束时，提交会返回 `CONFLICT`。如果它在子任务排队期间结束，子任务会被取消，`failure` 为 `parent-ended`。只需要显示数据库里的进度时，直接调用 `events`。需要停止整个父任务时，直接取消父任务 ID。
+例如发送 `next`，如果会话回复 `ready`，用新回执的 ID 调用 `runner.get` 会在子任务成功后得到 `output: { reply: 'ready' }`。只需要显示数据库里的进度时直接调用 `events`；需要停止整个父任务时直接取消父任务 ID。ACP 平台的关闭、切换模式等命令也走这条通道，只是 `input` 里的 `op` 不同。
 
 <a id="containers"></a>
 
 ### 在隔离容器中运行任务
+
+**什么时候用**：处理不可信输入、需要固定镜像和系统依赖（浏览器、Python、Office 转换）、或要把进程资源真正隔离开时。**什么时候不用**：纯 Node 处理器能完成的工作——宿主任务不需要容器，调度和事件功能完全一样。
 
 提交端在 `runner.submit` 中通过 `environmentId` 选择配置好的环境。执行端的处理器用 `context.start({ command, args })` 启动命令，得到一个可以读写的 `child` 句柄。命令由可信处理器选择。容器默认离线，根文件系统只读，以 UID/GID 1000 运行。[容器配置示例](../configuration/runner.md#container-example)
 
@@ -597,16 +716,37 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 
 `child.wait()` 告诉你程序怎样退出。`child.close()` 停止容器并清理暂存，所以示例在 `finally` 调用它。标准流和文件由处理器显式读取。需要断线后续读的进度点，再用 `context.emit` 保存。[流式数据如何保存](../data/runner.md#ai-sse)
 
+本工程在生产路径上运行两类容器，正好用上这些接口：
+
+- **ACP 会话 worker**：`context.start` 启动 agent 镜像（用 `pnpm --filter @h-ai/ai agent:build` 构建）。带 Git 项目时用 `workspace` 和 `workspaceExecutables` 把文件树拷进 `/workspace` 并恢复脚本执行权限；一轮结束时用 `child.snapshot` 抓回工作区，和原始快照比对后发布补丁。
+- **MCP 文档工具**：用 `/usr/bin/python3` 跑固定命令，`inputs` 放待处理文件，`child.artifact` 读回 `result.pdf` 之类的产物。
+
+下面三个例子用最短命令演示同一套调用；把命令换成上面的镜像和参数，就是生产用法。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
+| `runner.environment(id)` | 启动前检查本实例登记了哪个容器环境（可选，供宿主自检） | `id` 是配置中的环境 ID | `HaiResult<RunnerEnvironment>`。未登记时返回 `NOT_FOUND` | `runner.environment('alpine-offline')` |
 | `context.start(launch)` | 启动已分配环境的单个进程 | `launch: RunnerLaunch`，每个任务最多启动一次。字段见下表 | `Promise<HaiResult<RunnerProcess>>`。未分配环境、参数错误、失租或引擎启动失败时返回失败 | `await context.start({ command: '/bin/sh', args: ['-c', 'printf ready'] })` |
 | `child.stdin`、`child.stdout`、`child.stderr` | 读写容器标准流 | 返回的句柄提供 Node.js 流 | `Writable`、`Readable` 和 `Readable` | `child.stdin.end()`、`child.stderr.resume()` |
 | `child.wait()` | 等待附着的进程退出 | 无参数 | `Promise<{ code, signal }>`。检查退出码，`0` 表示正常退出 | `const exit = await child.wait()` |
 | `child.artifact(name, maxBytes)` | 读取运行中容器里的一份产物 | `name` 为 `/output` 中的平铺文件名，`maxBytes` 为 1 字节到 50 MiB 的整数 | `Promise<HaiResult<string>>`。成功返回 Base64。容器退出、文件非普通文件或超限时失败 | `await child.artifact('report.txt', 64)` |
 | `child.snapshot(maxBytes)` | 捕获运行中容器的可写工作区 | `maxBytes` 为大于 0 且在工作区预算内的整数。启动时须提供 `workspace`，镜像须有 Node.js | `Promise<HaiResult<Record<string, string>>>`。成功返回相对路径到 Base64 内容的映射 | `await child.snapshot(1024 * 1024)` |
 | `child.close()` | 移除容器并清理本地暂存 | 无参数 | `Promise<HaiResult<void>>`。释放未确认时返回 `CLEANUP_UNCONFIRMED`，可以重试 | `await child.close()` |
+
+##### 三个读取接口怎么选
+
+容器里的数据有三个出口，别混用：
+
+| 想读什么 | 用哪个 | 前提和边界 |
+| --- | --- | --- |
+| 命令打印的文字、日志 | `child.stdout`、`child.stderr` | 流式读，命令运行中就能读 |
+| `/output` 里的一份普通文件 | `child.artifact(name, maxBytes)` | 启动时提供 `inputs`（空对象即可）才会分配 `/output`；必须在 `child.close()` 之前读，单文件上限 50 MiB |
+| `/workspace` 里的多个文件 | `child.snapshot(maxBytes)` | 启动时用 `workspace` 初始化工作区，镜像要有 Node.js；返回相对路径 → Base64 的映射，最多 512 个文件，单次上限为工作区预算（50 MiB 与临时空间的较小值）；跳过 `.git`、符号链接和特殊文件 |
+| 给前端的进度 | `context.emit(data)` | 写入持久事件，客户端断线后可按序号续读 |
+
+`child.snapshot` 适合“程序改了一堆文件，我要把结果整体取回来”的场景：例如 agent 在一个项目副本里改完代码，抓取整个工作区再和原始快照比对，生成补丁。单个产物用 `artifact` 更直接；只要日志就用标准流。快照必须在容器还在运行时调用，容器关闭后就取不到了；预热池启动的容器不接受 `workspace`，因此不能用于快照。
 
 <a id="启动和预热字段"></a>
 
@@ -622,21 +762,34 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 
 ##### 场景准备
 
-先按[容器配置示例](../configuration/runner.md#container-example)设置容器引擎及环境 ID，再用该配置初始化 Runner。将下面的处理器登记代码放在执行节点的 `runner.init` 成功之后。用同一进程测试时可以紧接着提交任务。分开部署时，提交代码放在 API 节点，并在两个节点配置相同的任务环境。
+先按[容器配置示例](../configuration/runner.md#container-example)设置容器引擎和 `environments`，再用该配置初始化 Runner。那个示例一次登记了三个环境：`alpine-offline` 用于固定命令示例，`python-offline` 用于读取产物和预热池（镜像要有 `/usr/bin/python3`），`node-offline` 用于工作区快照（镜像要有 `node`）。将下面的处理器登记代码放在执行节点的 `runner.init` 成功之后。用同一进程测试时可以紧接着提交任务。分开部署时，提交代码放在 API 节点，两个节点配置相同的环境定义。
 
-`alpine-offline` 用于标准流例子，`python-offline` 的镜像须包含 `/usr/bin/python3` 供产物读取和预热使用，`node-offline` 的镜像须包含 `node` 供快照使用。真实文件由宿主授权，处理器按 `context.scope` 复核，再将产物存到宿主选定的存储。
+真实文件由宿主授权，处理器按 `context.scope` 复核，再把产物存到宿主选定的存储。
 
 <a id="container-command-example"></a>
 
 #### 场景：运行固定命令并读取标准输出
 
-执行端先登记 `alpine-offline` 环境和下面的处理器。它把命令的标准输出整理成 `{ text }`，提交端用回执读这段 JSON。
+执行端先确认本节点配置了 `alpine-offline`，再登记处理器。`runner.environment(id)` 只是**启动前的前置检查**：读取本节点的配置并返回环境定义（没登记则返回 `NOT_FOUND`），它不参与任务执行——真正用哪个环境由提交时的 `environmentId` 决定，`context.start` 直接按任务分配的环境启动。不执行这项检查也能注册处理器，但环境没配好时，任务会因为领取条件不匹配一直排队到超时；检查能把配置错误提前到启动阶段暴露。
+
+一个节点可以登记多个环境（`environments` 是数组，最多 1000 项），启动时可以把要用到的都检查一遍：
+
+```ts
+for (const id of ['alpine-offline', 'python-offline', 'node-offline']) {
+  const environment = runner.environment(id)
+  if (!environment.success)
+    throw new Error(`Missing runner environment: ${id}`)
+}
+```
+
+下面只检查这个场景用到的 `alpine-offline`，然后登记处理器。它把命令的标准输出整理成 `{ text }`，提交端用回执读这段 JSON。
 
 ```ts
 import { runner } from '@h-ai/runner'
 
 function registerContainerReport() {
-  // 连接启动配置与任务类型。环境未登记时返回失败。
+  // 可选的启动检查：本节点没有登记该环境时立即失败。
+  // 任务实际使用的环境由提交时的 environmentId 决定，这个变量不传给 context.start。
   const environment = runner.environment('alpine-offline')
   if (!environment.success)
     return environment
@@ -814,13 +967,26 @@ if (!registered.success)
 
 ### 给频繁运行的工具预先启动容器
 
-报表复制工具频繁提交时，可以提前启动一个空容器。匹配的任务到来后，执行节点才写入这一次的输入并把容器交给处理器。每个预热容器只分给一个任务，随后回收。
+**什么时候用**：同一个容器工具调用频繁（例如 agent 工作台的文档转换），冷启动时间明显时。**什么时候不用**：一天只跑几次的工具——冷启动占比不高，直接提交更简单，`registerWarmPool` 还会长期占用一个工具名额。
+
+报表复制这类工具调用频繁时，冷启动的时间会落在每一次调用上。预热池提前启动空容器；匹配的任务到来后，执行节点才写入这一次的输入并把容器交给处理器，每个预热容器只分给一个任务，随后回收。
+
+本工程里 `@h-ai/ai` 的 MCP 工具服务就是这样用的：服务声明离线环境、允许的工具和 `pool: { minReady, maxRunning, maxTotal }`，执行节点启动时按服务 ID 注册同名池（`key` 等于服务 ID），调用时提交 `capacityClass: 'tool'`、`concurrency: { key: 服务 ID, limit }` 和 `warmPool: true`（[实现](../../../packages/ai/src/mcp/ai-mcp-jobs.ts)）。没有声明池的工具服务走冷启动。下面的例子把复制任务当作工具作业，演示同一套调用。
+
+`registerWarmPool` 本身只在本实例登记一份池定义（执行节点还要求先登记 `kind` 对应的处理器），真正准备容器是执行节点的轮询循环：
+
+1. **预留**：按 `minReady`、`maxRunning`、`maxTotal`、`toolCapacity` 和 `toolMaxRunning` 判断还能不能再加；能加就写一条 `warm_state: 'starting'` 的执行记录，并启动一个待命容器（先分配 `/input`、`/output`，入口是固定的待命程序）。
+2. **就绪**：容器启动并通过待命握手后改为 `warm_state: 'ready'`，就绪数量保持在 `minReady` 以内。
+3. **转交**：匹配的任务被领取时，写入这次任务的 `inputs`，再让容器执行真正的命令；预热记录变成 `succeeded` 且 `warm_state: 'transferred'`，任务本身照常运行和结算。
+4. **回收**：注销池或关闭节点时停止新增预留，清理还没转交的容器；已经交给处理器的任务继续跑完。
+
+`minReady` 决定常备几个空容器，`maxRunning` 限制同一池同时在跑的数量，`maxTotal` 连同启动、就绪、清理中和未核验的占用一起计数。API 节点也登记同一个池，提交带 `warmPool: true` 时 Runner 用本地登记核对 `kind`、环境、并发键和上限。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `runner.registerWarmPool(pool)` | 登记一次性预热容器池 | `pool: RunnerWarmPool`。执行节点先登记处理器，环境须为离线且配额能分配输入输出 | `HaiResult<() => void>`。成功返回注销函数，注销回收未转交的本地容器 | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
+| `runner.registerWarmPool(pool)` | 在本实例登记一份预热池定义，执行节点据此准备容器 | `pool: RunnerWarmPool`。执行节点须先登记该 `kind` 的处理器；环境须离线且 `scratchMiB ≥ 4`；同一 `kind` + `key` 只能登记一次，最多 100 个池 | `HaiResult<() => void>`。成功返回注销函数：停止新增预留并回收未转交的容器。重复登记返回 `CONFLICT`，环境或字段不合法返回 `INVALID` | `runner.registerWarmPool({ key: 'report-copy', kind: 'report.copy.v1', environmentId: 'python-offline', minReady: 1, maxRunning: 2, maxTotal: 3 })` |
 
 ##### 预热池字段
 
@@ -873,7 +1039,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-用回执编号查询复制任务。成功输出为 `{"text":"example report"}`。此池的就绪目标为 1，活动任务最多 2 个，总占用不超过 3。没有兼容的预热容器时，调度器可在额度允许的情况下冷启动，并产生相同结果。`minReady` 只控制就绪数量，调整它后旧任务仍可领取。停止接受这类任务时调用登记结果的 `pool.data()`，回收本节点未转交的预热容器。已经交给处理器的任务继续结算。
+用回执编号查询复制任务。成功输出为 `{"text":"example report"}`。此池的就绪目标为 1，活动任务最多 2 个，总占用不超过 3。没有兼容的预热容器时，调度器可在额度允许的情况下冷启动，并产生相同结果。`minReady` 只决定要准备几个就绪容器。要调整池的设置，先调用登记结果的 `pool.data()` 注销，再按新设置重新登记；注销会回收本节点还没转交的预热容器，已经交给处理器的任务继续运行。停止接受这类任务时也调用同一个注销函数。
 
 <a id="reconciliation"></a>
 
@@ -885,7 +1051,7 @@ process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.d
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `runner.reconcileUnknown(scope, id, review)` | 原执行节点记录资源清理核验 | 原任务主体和执行编号，`review: RunnerReconciliation` 包含可信操作员和工单原因 | `Promise<HaiResult<RunnerExecution>>`。成功后仍为 `unknown`，写入 `reconciledAt` 并释放占用。证据不足或仍在清理时失败 | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
+| `runner.reconcileUnknown(scope, id, review)` | 原执行节点记录资源清理核验 | 原任务主体和执行编号，`review: RunnerReconciliation` 包含可信操作员和工单原因。只能在执行节点调用，`executor: false` 的节点会返回 `NOT_INITIALIZED` | `Promise<HaiResult<RunnerExecution>>`。成功后仍为 `unknown`，写入 `reconciledAt` 并释放占用。证据不足、仍在清理或不是原节点时失败 | `await runner.reconcileUnknown(scope, id, { operatorId: 'ops-1', reason: 'INC-47 container removed' })` |
 
 ##### 核验字段与实际依据
 

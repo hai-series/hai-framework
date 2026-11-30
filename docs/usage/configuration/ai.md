@@ -441,6 +441,8 @@ Goose 原生服务用 `transport: http` 与 `http://.../acp`，或 `transport: w
 
 初始化后，`ai.acp.agents.get('coder')` 和 `ai.acp.workspaces.get('project')` 会返回相应条目。开始会话还需要已安装的 Agent 程序、有效模型密钥和可访问的仓库地址。测试时可让 Agent 写一个不含敏感信息的临时文件，再确认文件确实写到了指定目录。
 
+工作区不会按用户自动创建：需要按用户隔离时，由可信服务端为每个用户登记不同的 `workspaceId`，用 `acpPolicy.allowWorkspace(scope, workspaceId)` 限定只能使用自己的那个，再配合会话 `newWorktree` 和 Worker 的 `user`/`task` 模式。完整写法和示例见[按用户划分工作区](../development/ai-acp.md#按用户划分工作区)。
+
 运行步骤和 API 示例见 [ACP 智能体与工程会话](../development/ai-acp.md)。
 
 ### 模型、协议与场景路由

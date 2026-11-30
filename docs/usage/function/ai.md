@@ -2023,7 +2023,7 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 
 ### 管理智能体、工作区和 ACP 会话：`ai.acp`
 
-先绑定可信主体并登记智能体/工作区，再创建会话；仓库发布前核对批准的快照和补丁。
+先绑定可信主体并登记智能体/工作区，再创建会话；仓库发布前核对批准的快照和补丁。工作区是应用登记的定义；按用户划分工作区、工作树和 Worker 的组合写法见[多用户应用的受管调用](../development/ai-acp.md#按用户划分工作区)。
 
 #### 接口清单
 

@@ -57,6 +57,10 @@ if (!started.success) {
 | `pollMs` | 整数，10–1000 毫秒，且 `pollMs × 3 < leaseMs` | `50` | 执行节点的后台调度轮询间隔 |
 | `closeTimeoutMs` | 整数，100–120000 毫秒 | `20000` | 从开始关闭起计算，覆盖数据库等待和资源清理 |
 
+只提交和查询任务的节点（`executor: false`）不轮询、不领取任务，`engine`、`capacity`、`toolCapacity`、`maxRunning`、`toolMaxRunning` 这些执行设置对它没有作用。它仍然要配置 `environments`：提交带 `environmentId` 的任务时，提交进程按本地的环境定义检查资源是否超出上限；登记预热池也要求环境已经登记。同一个环境的定义要在 API 节点和执行节点保持一致，Runner 用完整定义做匹配。两边不一致时任务会一直排到超时，提交时还可能直接得到 `NOT_FOUND`（该节点没有登记这个环境 ID）。
+
+本工程 `apps/agent` 的 `config/_runner.yml` 就是按这个分工写的：`nodeId` 和 `executor` 由部署环境注入，默认 `executor: true`；只接请求的实例把 `executor` 改为 `false`。
+
 <a id="配置示例"></a>
 <a id="runner-sqlite"></a>
 
@@ -107,9 +111,11 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败；如果处理器继续正常返回，仍可用回执 ID 读取前两条事件。对无子任务的已结算记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
+让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败，错误码为 `LEASE_LOST`；处理器若继续正常返回，任务仍为 `succeeded`，用回执 ID 能读到前两条事件。对无子任务的已结算记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
 
 ### 调度与普通任务资源
+
+这组额度供月报、导出、`@h-ai/tools-runner` 的纯 Node 工具和 `@h-ai/ai` 的 ACP 会话 worker 使用。ACP 的长期会话在整个会话期间保持 `running`，`runTimeoutMs` 设到上限，所以 `capacity` 和 `maxRunning` 要给会话留出余量。
 
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
@@ -155,6 +161,8 @@ maxRunningPerScope: 2
 
 ### 容器引擎与环境
 
+本工程在这里登记两类镜像：`@h-ai/ai` 的 agent 镜像（用 `pnpm --filter @h-ai/ai agent:build` 构建）和文档、网页、视频等工具的镜像。`apps/agent/config/_agent.yml` 的 `workbench.environments` 再把工具组绑到这些环境 ID。ACP 会话和工具作业都用 `environmentId` 引用这里的环境，所以 API 节点也要有同一份定义。
+
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` 或 `"docker"` | `"podman"` | 执行节点用于启动容器作业的本地引擎 |
@@ -179,14 +187,20 @@ maxRunningPerScope: 2
 
 #### 增加离线容器环境
 
-运行容器的节点需要 Linux cgroup v2、支持 CPU／内存／进程数限制的本地引擎，以及已准备好的固定镜像。Runner 使用 UID/GID 1000 在镜像内执行，镜像需要提供 `/bin/sh` 且不声明额外镜像卷。用选定的引擎准备下例镜像并查看其本地 ID。使用 Docker 时，将下面两条命令中的 `podman` 与 YAML 中的 `engine` 一并改成 `docker`。
+运行容器的节点需要 Linux cgroup v2、支持 CPU／内存／进程数限制的本地引擎，以及已准备好的固定镜像。Runner 使用 UID/GID 1000 在镜像内执行，镜像需要提供 `/bin/sh` 且不声明额外镜像卷。先准备 `alpine-offline` 用的基础镜像并查看它的本地 ID；另外两个镜像按下面的说明构建后，也各取一次本地 ID。使用 Docker 时，把下面两条命令和 YAML 中的 `podman` 都改成 `docker`。
 
 ```sh
 podman pull docker.io/library/alpine:3.22
 podman image inspect --format '{{.Id}}' docker.io/library/alpine:3.22
 ```
 
-把镜像占位值换成上一步的 ID，确保带一个 `sha256:` 前缀。已有执行节点时，合并 `engine` 和 `environments`，保留该节点原有设置。有单独的 API 节点时，把同一条 `alpine-offline` 环境定义加到它的 `environments` 中，两端使用相同的镜像 ID 和资源字段。
+下面把三个离线环境写在一起。三个镜像 ID 都要换成各自准备的本机 ID，`sha256:` 前缀只留一个；只做固定命令示例时可以删掉后两项。已有执行节点时，合并 `engine` 和 `environments`，保留该节点原有设置。有单独的 API 节点时，把同样的三个环境定义加到它的 `environments` 中，两端使用相同的镜像 ID 和资源字段。
+
+- `alpine-offline`：固定命令示例使用，基础镜像例如 `docker.io/library/alpine:3.22`。
+- `python-offline`：用于读回产物和使用预热池。镜像需有 `/usr/bin/python3`、`/bin/sh` 和 `cat`，可在 Alpine 基础上加 `RUN apk add --no-cache python3` 构建。
+- `node-offline`：用于工作区快照。镜像需有 `/bin/sh` 和 Node.js，例如 `docker.io/library/node:24.22.1-bookworm-slim`。
+
+`python-offline` 和 `node-offline` 的 `scratchMiB` 都要设到 4 以上，容器才能分配 `/input`、`/output`，预热池和工作区快照也要求这个下限。
 
 ```yaml schema=@h-ai/runner:RunnerConfigSchema
 nodeId: report-worker
@@ -201,16 +215,29 @@ environments:
       pids: 32
       scratchMiB: 64
     networkPolicy: offline
+  - id: python-offline
+    image: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
+  - id: node-offline
+    image: sha256:2222222222222222222222222222222222222222222222222222222222222222
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
 ```
 
-在执行节点登记 `report.banner.v1`，从提交端指定 `environmentId: 'alpine-offline'`，用回执编号查询结果。成功时状态为 `succeeded`，输出 `{"text":"report-ready"}`。需要使用内部网络时，先在引擎中建立该网络，再在两端把对应环境的 `networkPolicy` 改为 `internal` 并填写同一个 `network`。 [固定命令与输出示例](../function/runner.md#container-command-example)
-
-进阶示例可沿用相同结构添加两个环境，并分别填入对应镜像的固定 ID。
-
-- `python-offline` 用于读回产物和预热。镜像需有 `/usr/bin/python3`、`/bin/sh` 和 `cat`。可在镜像构建阶段为上面的 Alpine 基础镜像执行 `RUN apk add --no-cache python3`。
-- `node-offline` 用于工作区快照。可准备带 `/bin/sh` 和 Node.js 的 `docker.io/library/node:24.22.1-bookworm-slim`。 [容器功能示例](../function/runner.md#containers)
+在执行节点登记 `report.banner.v1`，从提交端指定 `environmentId: 'alpine-offline'`，用回执编号查询结果。成功时状态为 `succeeded`，输出 `{"text":"report-ready"}`。需要使用内部网络时，先在引擎中建立该网络，再在两端把对应环境的 `networkPolicy` 改为 `internal` 并填写同一个 `network`。另外两个环境分别用于[读取产物](../function/runner.md#artifact-example)和[工作区快照](../function/runner.md#snapshot-example)。 [固定命令与输出示例](../function/runner.md#container-command-example)
 
 ### 工具任务资源
+
+本工程里这份额度供 `@h-ai/ai` 的 MCP 文档作业（`office.convert`、`office.recalculate`、`ocr.recognize` 等）和 `@h-ai/tools-runner` 的容器工具使用：提交带 `capacityClass: 'tool'`，每个服务用自己的 `concurrency` 限流，作业数受 `toolMaxRunning` 约束，单作业资源受 `toolCapacity` 约束。
 
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |

@@ -40,6 +40,12 @@ export function createRunner(): RunnerFunctions {
     get closingRequested() { return closingRequested },
   })
 
+  /**
+   * 初始化持久表并启动本实例。
+   * 并发初始化、重复初始化或关闭进行中一律返回 ALREADY_INITIALIZED；
+   * 配置校验失败返回 INVALID；数据库不可用由 readyStore 返回 UNAVAILABLE。
+   * 每次成功初始化生成新的 owner 代次，用于区分同一 nodeId 的多次进程启动。
+   */
   async function init(input: RunnerConfigInput): Promise<HaiResult<void>> {
     if (initializing || config || closing)
       return core.err(HaiRunnerError.ALREADY_INITIALIZED, runnerM('runner_alreadyInitialized'))
@@ -67,6 +73,11 @@ export function createRunner(): RunnerFunctions {
     }
   }
 
+  /**
+   * 关闭当前实例：可重复调用，进行中的关闭共享同一个 Promise；
+   * 未初始化时直接成功，初始化过程中调用返回 ALREADY_INITIALIZED。
+   * 只有排空和清理确认后才清空配置、owner 和 store，失败时保留现场供调用方重试或核验。
+   */
   function close(): Promise<HaiResult<void>> {
     if (closing)
       return closing
@@ -96,6 +107,7 @@ export function createRunner(): RunnerFunctions {
 
 /**
  * 共享执行入口；应用负责初始化数据库、启动并在关闭前等待结果。
+ * 同一进程可以用 `runner.create()` 再建独立实例，二者共用已初始化的 RelDB 连接。
  * @example
  * ```ts
  * import { runner } from '@h-ai/runner'

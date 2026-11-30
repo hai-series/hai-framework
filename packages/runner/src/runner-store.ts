@@ -12,10 +12,16 @@ import { reldb } from '@h-ai/reldb'
 import { runnerM } from './runner-i18n.js'
 import { HaiRunnerError } from './runner-types.js'
 
+/**
+ * 执行、事件、幂等键和协调行共用一套表。需要一致读写的操作统一经 `serialized()`：
+ * 先在同一事务递增 `hai_runner_gate` 的 id=1 行形成串行化点，再读写执行记录；
+ * SQLite、PostgreSQL、MySQL 都走这一入口，不依赖进程内锁。
+ */
 const EXECUTIONS = 'hai_runner_executions'
 const EVENTS = 'hai_runner_events'
 const GATE = 'hai_runner_gate'
 const IDEMPOTENCY = 'hai_runner_idempotency'
+/** 仍占用执行额度、可续租或可取消的状态；未核验的 unknown 继续占位。 */
 const ACTIVE = '(state IN (\'running\', \'cancelling\') OR (state = \'unknown\' AND reconciled_at IS NULL))'
 const RETENTION_STATES = [
   'succeeded',
@@ -23,8 +29,11 @@ const RETENTION_STATES = [
   'cancelled',
   'unknown',
 ] as const
+/** 单次清理最多删除的执行数，限制事务长度和数据库压力。 */
 const RETENTION_BATCH = 128
+/** 单次执行累计事件 JSON 字节上限；与单条事件字节一起在 emit 中判断。 */
 const MAX_EVENT_BYTES = 16 * 1024 * 1024
+/** 预热记录与任务必须属于同一环境、并发组和池上限，才能直接转交已启动的容器。 */
 const SAME_WARM_POOL = `w.pool_fingerprint IS NOT NULL AND w.kind = q.kind AND w.environment_key = q.environment_key
   AND w.concurrency_key = q.concurrency_key AND w.concurrency_limit = q.concurrency_limit AND w.pool_limit = q.pool_limit`
 const text = { type: 'TEXT', notNull: true } as const
@@ -32,6 +41,7 @@ const nullableText = { type: 'TEXT' } as const
 const integer = { type: 'BIGINT', notNull: true } as const
 const payload = { type: 'JSON' } as const
 
+/** 执行主表：状态、归属、租约、容量预留、结果与核验凭据都在同一行，领取和结算因此可以原子提交。 */
 const executions: ReldbTableDef = {
   id: { ...text, primaryKey: true },
   scope_key: text,
@@ -150,6 +160,7 @@ export interface RunnerClaim {
  */
 export type RunnerStore = ReturnType<typeof makeStore>
 
+/** 按数据库类型生成毫秒时钟表达式；租约、排队期限和清理都以存储端时间为准，避免各节点时钟偏差。 */
 function clock() {
   if (reldb.config?.type === 'postgresql')
     return 'CAST(FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000) AS BIGINT)'
@@ -158,7 +169,7 @@ function clock() {
   return 'CAST((julianday(\'now\') - 2440587.5) * 86400000 AS INTEGER)'
 }
 
-/** 对已校验 JSON 排序，重传对象的属性顺序不改变幂等身份。 */
+/** 对已校验 JSON 递归排序属性后序列化；重试时属性顺序变化不会改变幂等身份。 */
 function canonical(value: RunnerJson): string {
   if (Array.isArray(value))
     return `[${value.map(canonical).join(',')}]`
@@ -167,10 +178,12 @@ function canonical(value: RunnerJson): string {
   return JSON.stringify(value)
 }
 
+/** 对规范化 JSON 取 sha256；执行 ID、复用键、请求指纹和事件 ID 都由它派生。 */
 function hash(value: RunnerJson) {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }
 
+/** 池定义与环境的快照指纹；提交、领取和转交都要求完全一致，池参数变化后旧预热容器不会被误用。 */
 function warmPoolFingerprint(pool: RunnerWarmPool, environment: RunnerEnvironment) {
   return hash({
     pool: { ...pool },
@@ -178,12 +191,14 @@ function warmPoolFingerprint(pool: RunnerWarmPool, environment: RunnerEnvironmen
   })
 }
 
+/** MySQL 可能把 JSON 列作为字符串返回，读取时统一解析成对象。 */
 function databaseValue<T>(value: T | string): T {
   return typeof value === 'string'
     ? JSON.parse(value) as T
     : value
 }
 
+/** 投影成公开回执；只有节点和启动代次都写入时才暴露 owner，output 从 value 包装中展开。 */
 function project(row: ExecutionSummary, environmentId?: string): RunnerExecution {
   return {
     id: row.id,
@@ -204,10 +219,12 @@ function project(row: ExecutionSummary, environmentId?: string): RunnerExecution
   }
 }
 
+/** 公开回执额外带上环境 ID，调用方据此确认任务使用的是哪个容器环境。 */
 function projectRequest(row: ExecutionRow) {
   return project(row, databaseValue<StoredRequest>(row.request_json).environment?.id)
 }
 
+/** 以下错误统一映射持久层失败、租约丢失、记录不存在、条件冲突和额度不足，避免 SQL 细节泄漏给调用方。 */
 function unavailable() {
   return core.err(HaiRunnerError.UNAVAILABLE, runnerM('runner_unavailable'))
 }
@@ -235,6 +252,10 @@ function data<T>(result: HaiResult<T>): T {
   return result.data
 }
 
+/**
+ * 跨行一致性操作的唯一入口：先递增协调行形成串行化点，再在事务内执行动作。
+ * 事务失败统一返回 UNAVAILABLE；动作内部的业务失败通过返回值表达，不抛出。
+ */
 async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
   const response = await reldb.tx.wrap(async (tx) => {
     data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
@@ -245,10 +266,12 @@ async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T
     : unavailable()
 }
 
+/** 按执行 ID 和主体哈希读取整行；主体不匹配等价于记录不存在。 */
 async function find(sql: DmlOperations, id: string, scopeKey: string) {
   return data(await sql.get<ExecutionRow>(`SELECT * FROM ${EXECUTIONS} WHERE id = ? AND scope_key = ?`, [id, scopeKey]))
 }
 
+/** 把资源对象换算成调度用的库列；CPU 存毫核，未指定资源时四个列都写 0，但仍计入并发任务数。 */
 function columns(resources: RunnerResources | undefined): [number, number, number, number] {
   return resources
     ? [
@@ -260,6 +283,7 @@ function columns(resources: RunnerResources | undefined): [number, number, numbe
     : [0, 0, 0, 0]
 }
 
+/** 判断覆盖后的资源是否全部落在环境上限内；超出时提交返回 CAPACITY。 */
 function within(actual: RunnerResources, ceiling: RunnerResources) {
   return actual.cpu <= ceiling.cpu && actual.memoryMiB <= ceiling.memoryMiB
     && actual.pids <= ceiling.pids && actual.scratchMiB <= ceiling.scratchMiB
@@ -281,6 +305,10 @@ export async function readyStore(): Promise<HaiResult<void>> {
     : unavailable()
 }
 
+/**
+ * 幂等创建四张表和索引，并核对已有表包含所有必需列；最后写入 id=1 的协调行。
+ * MySQL 缺少 CREATE INDEX IF NOT EXISTS，失败时改为核对实际列组成。
+ */
 async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): Promise<HaiResult<void>> {
   const type = reldb.config?.type
   for (const [name, def] of [
@@ -445,6 +473,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? FOR UPDATE`, [id]))
   }
 
+  /**
+   * PostgreSQL 先取行锁再执行带存储端时钟的条件写入，避免等待锁期间条件失效；
+   * 其他后端由 query 前的 gate 串行化保证同一行的检查与更新原子。
+   */
   async function withExecutionLock<T>(id: string, action: (sql: DmlOperations) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
     if (databaseType !== 'postgresql')
       return action(reldb.sql)
@@ -457,6 +489,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       : unavailable()
   }
 
+  /** 读取状态轮询需要的列；resolveAlias 为真时同时按幂等别名定位原执行。 */
   async function summary(id: string, scopeKey: string, resolveAlias = false) {
     const executionId = resolveAlias
       ? `(SELECT execution_id FROM ${IDEMPOTENCY} WHERE id = ?)`
@@ -470,6 +503,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       : undefined
   }
 
+  /**
+   * 判断父任务是否已结算或已核验，用于宿主任务核验前的证据检查。
+   * 只认同主体下仍由同一节点和代次持有的父记录，避免父任务被替换后误放行。
+   */
   async function parentSettled(sql: DmlOperations, row: ExecutionRow) {
     if (!row.parent_id)
       return true
@@ -496,6 +533,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       WHERE state = 'running' AND run_until <= ${now} AND leased_until > ${now}`))
   }
 
+  /**
+   * 取保留期过期的候选：已结算执行从 updated_at 起算，已核验 unknown 从 reconciled_at 起算；
+   * 仍被未清理子记录引用的父任务暂不删除。各状态分别取页后按结束时间合并。
+   */
   async function expired(sql: DmlOperations, limit: number) {
     const pages = await Promise.all(RETENTION_STATES.map((state) => {
       const endedAt = state === 'unknown'
@@ -514,6 +555,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
   }
 
   return {
+    /** 先做一次无锁预检，避免所有空轮询都去竞争协调行；确认有过期任务后再串行结算。 */
     async sweep(): Promise<HaiResult<void>> {
       const due = await reldb.sql.get<{ id: string }>(`
         SELECT id FROM ${EXECUTIONS} WHERE (state = 'queued' AND queue_until <= ${statementTime})
@@ -529,6 +571,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 保留期清理：先在事务外确认存在过期记录，再串行取一批。
+     * 同一事务先删事件再删执行；附加幂等键由外键级联删除，删除父任务前已排除仍有子记录的行。
+     */
     async prune(): Promise<HaiResult<number>> {
       try {
         if (!(await expired(reldb.sql, 1)).length)
@@ -549,6 +595,12 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 持久受理一次提交。
+     * - 执行 ID 由主体、kind 和 idempotencyKey 派生；带 reuseKey 时再按复用键找已有执行。
+     * - 已存在记录时用请求指纹比对内容，一致才复用，否则 CONFLICT。
+     * - 新建时校验环境、父任务、排队额度，并把父任务的节点和代次写入 pinned_*。
+     */
     async submit(request: ReturnType<typeof submitSchema.parse>, pool?: RunnerWarmPool): Promise<HaiResult<RunnerExecution>> {
       const scopeKey = hash([request.scope.tenantId, request.scope.userId])
       const id = hash([scopeKey, request.kind, request.idempotencyKey ?? randomUUID()])
@@ -689,6 +741,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /** 按业务幂等键找执行；先查主 ID 派生结果，再查复用键补记的别名。查不到返回 undefined。 */
     async find(scope: RunnerScope, kind: string, key: string): Promise<HaiResult<RunnerExecution | undefined>> {
       try {
         const scopeKey = hash([scope.tenantId, scope.userId])
@@ -700,6 +753,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       }
     },
 
+    /** 按可信主体读取回执；不存在或不属于该主体都返回 NOT_FOUND。 */
     async get(scope: RunnerScope, id: string): Promise<HaiResult<RunnerExecution>> {
       try {
         const found = await summary(id, hash([scope.tenantId, scope.userId]))
@@ -712,6 +766,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       }
     },
 
+    /**
+     * 持久记录取消：排队中的直接 cancelled，运行中的转 cancelling；
+     * 同时把该执行的排队中子任务置为 cancelled、运行中子任务转 cancelling，原因记为 parent-ended。
+     */
     async cancel(scope: RunnerScope, id: string): Promise<HaiResult<RunnerExecution>> {
       return serialized(async (sql) => {
         const row = await find(sql, id, hash([scope.tenantId, scope.userId]))
@@ -728,6 +786,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 尝试为预热池再预留一个待命容器。
+     * 事务外先做无锁预检，事务内按最新的同池就绪数、池总量、节点工具并发和工具资源上限复核；
+     * 新建记录直接写 running + warm_state=starting，容器启动成功后才由 markWarmReady 改为 ready。
+     */
     async reserveWarm(pool: RunnerWarmPool): Promise<HaiResult<RunnerClaim | null>> {
       const environment = envById.get(pool.environmentId)
       if (!environment || !pool.minReady || !envKeys.includes(hash(environment)))
@@ -818,6 +881,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /** 待命容器就绪后把预热记录改为 ready；租约、运行期限或容器凭据任一失效都返回 LEASE_LOST。 */
     async markWarmReady(id: string): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET warm_state = 'ready', updated_at = ${now}
@@ -829,6 +893,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 领取一条可执行任务。按 control/tool/default 三类分别核对节点并发、同主体上限、
+     * 环境与预热池匹配、并发组上限和资源余量；命中预热记录时在同一事务把容器凭据转给新任务，
+     * 并把预热记录结算为 succeeded + transferred。领取条件全部使用存储端时钟。
+     */
     async claim(kinds: string[], category: 'control' | 'default' | 'tool', pools: RunnerWarmPool[] = [], warmIds: string[] = []): Promise<HaiResult<RunnerClaim | null>> {
       if (!kinds.length)
         return core.ok(null)
@@ -996,6 +1065,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /** 本节点主动停止一条已领取执行时使用；只对仍持有有效租约的 running 记录生效。 */
     async cancelOwned(id: string): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', updated_at = ${now}
@@ -1006,6 +1076,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 记录容器创建尝试或完整身份；previous 作为条件值，保证只把同一尝试补记为完整 ID，
+     * 避免两个并发创建互相覆盖。条件不满足说明任务已失租或已被别人改写，返回 LEASE_LOST。
+     */
     async recordContainer(id: string, container: RunnerContainerIdentity, previous?: RunnerContainerIdentity): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const expected = previous
@@ -1029,6 +1103,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 收集核验证据：只有原节点、状态为 unknown、尚未核验且仍持有代次的记录可以核验；
+     * 容器任务的引擎必须与本节点一致，宿主任务还要求父任务已结算，否则返回 CONFLICT。
+     */
     async reconciliation(scope: RunnerScope, id: string) {
       try {
         const row = await find(reldb.sql, id, hash([scope.tenantId, scope.userId]))
@@ -1057,6 +1135,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       }
     },
 
+    /**
+     * 写入核验结果：条件更新同时匹配核验证据（容器身份或宿主进程凭据），失败说明证据已变化；
+     * 成功后清空复用键并登记 reconciled_at，保留占用只有在这一步才真正释放。
+     */
     async reconcile(scope: RunnerScope, id: string, generation: string, review: RunnerReconciliation, container?: RunnerContainerIdentity): Promise<HaiResult<RunnerExecution>> {
       return serialized(async (sql) => {
         const scopeKey = hash([scope.tenantId, scope.userId])
@@ -1092,6 +1174,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
+    /**
+     * 续租并返回下一步状态：先按存储端时钟延长 leased_until，再判断运行期限和父任务是否还在；
+     * 超出 run_until 或父任务已停时返回 cancelling，让执行器停止实际工作并结算。
+     */
     async renew(id: string): Promise<HaiResult<'running' | 'cancelling'>> {
       const renewal = await withExecutionLock(id, async (sql) => {
         const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${now} + ?, updated_at = ${now}
@@ -1124,6 +1210,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       return core.ok(row.data.state)
     },
 
+    /**
+     * 追加一条持久事件。命中条件要求持有租约、未超运行期限、父任务仍运行，
+     * 且事件序号与累计字节都不超限；任一条不满足返回 LEASE_LOST。
+     * 事件插入与执行行的计数更新在同一事务，读取端不会看到缺号。
+     */
     async emit(id: string, value: RunnerJson): Promise<HaiResult<void>> {
       const encoded = JSON.stringify({ value })
       const bytes = Buffer.byteLength(encoded)
@@ -1162,6 +1253,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         : unavailable()
     },
 
+    /** 按主体校验后按序号升序分页读取事件；空页表示目前没有更多已提交事件。 */
     async events(scope: RunnerScope, id: string, after: number, limit: number): Promise<HaiResult<RunnerEvent[]>> {
       const owner = await reldb.sql.get<{ id: string }>(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND scope_key = ?`, [
         id,
@@ -1190,6 +1282,12 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       }
     },
 
+    /**
+     * 结算一条执行。释放未确认时转入 unknown + cleanup-unconfirmed；
+     * 超运行期限记 failed + run-timeout；父任务已停记 cancelled + parent-ended；
+     * 正常完成按是否有输出记 succeeded/failed。同一事务把该执行的排队子任务取消、
+     * 运行子任务转为 cancelling（parent-ended），避免子任务在父任务消失后继续运行。
+     */
     async finish(id: string, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void>> {
       return serialized(async (sql) => {
         await lockExecutionRow(sql, id)

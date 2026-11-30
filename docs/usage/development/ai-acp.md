@@ -34,6 +34,81 @@ async function answer(identity: { tenantId: string, userId: string }, requestId:
 
 Codex、DeepSeek Harness 和 Goose 使用固定版本的原生协议。DeepSeek Harness 0.2.1-rc.5 的受限只读 profile 可以由部署方设置 `sharedMode: true`。启用该选项时使用镜像默认命令和环境，停用内置工具及遥测。其他内置适配器使用个人或独占模式。持续对话使用 `scoped.sessions.create`、`session.prompt` 和 `session.close`。`session.changeExecution({ mode: 'task', acceptNewSession: true })` 保留业务会话 ID，结束旧原生会话并创建新会话。需要延续任务背景时，可传当前用户确认可带入的 `historySummary`，上限为 8 KiB UTF-8。摘要作为不可信历史文本随首次请求送入 `user` 或 `task` 会话，权限按新会话的规则重新检查。摘要发送失败后，由调用方决定是否重新提供。原生历史和容器文件归各自的 Worker 管理。
 
+### 按用户划分工作区
+
+ACP 没有“自动为每个用户建工作区”的开关。工作区是应用登记的定义（`id` + `storage`），按用户划分要把三件事组合起来：
+
+| 层 | 做什么 | 隔离范围 |
+| --- | --- | --- |
+| 工作区 | 每个用户登记独立的 `workspaceId`，指向自己的目录或 volume | 文件、Git 仓库、卷 |
+| 会话 | `newWorktree: true` 为每个会话建 `acp/<sessionId>` 分支和工作树 | 同一工作区内的会话改动 |
+| Worker | `execution.mode: 'user'` 或 `'task'` | 原生历史、容器进程和临时文件 |
+
+示例：由可信服务端按 `tenantId + userId` 派生工作区，登记后只允许该主体使用。
+
+```ts
+import { createHash } from 'node:crypto'
+import { ai } from '@h-ai/ai'
+
+// 部署配置里的 Codex 镜像 ID，必须与 acp.agents[].image 相同。
+const agentImage = 'sha256:3333333333333333333333333333333333333333333333333333333333333333'
+
+// 同一个用户每次都得到同一个工作区 ID 和卷名；不要用邮箱等原始字符串直接做卷名。
+function workspaceOf(scope: { tenantId: string, userId: string }) {
+  const digest = createHash('sha256').update(`${scope.tenantId}/${scope.userId}`).digest('hex').slice(0, 16)
+  return {
+    id: `ws-${digest}`,
+    storage: {
+      type: 'volume' as const,
+      name: `ws-${digest}`,
+      engine: 'podman' as const,
+      image: agentImage,
+    },
+    repositories: [],
+  }
+}
+
+// 管理端操作：不要直接把 workspaces.register 暴露给浏览器。
+async function ensureWorkspace(scope: { tenantId: string, userId: string }) {
+  const workspace = workspaceOf(scope)
+  const existing = await ai.acp.workspaces.get(workspace.id)
+  if (existing.success)
+    return existing
+  return ai.acp.workspaces.register(workspace)
+}
+
+// 会话端：只能创建到自己的 workspace；newWorktree 让每个会话在 sessions/<id> 下独立。
+async function openSession(scope: { tenantId: string, userId: string }) {
+  await ensureWorkspace(scope)
+  const agent = ai.acp.scoped(scope)
+  return agent.sessions.create({
+    agentId: 'coder',
+    workspaceId: workspaceOf(scope).id,
+    newWorktree: true,
+    execution: { mode: 'user' },
+  })
+}
+```
+
+策略里再加一道校验，防止调用方传入别人的 `workspaceId`：
+
+```ts
+const acpPolicy = {
+  allowWorkspace: (scope, workspaceId) => workspaceId === workspaceOf(scope).id,
+  // 需要把该用户的项目文件作为快照交给容器时再实现：
+  // resolveWorkspace: (scope, workspaceId) => loadProjectFiles(scope, workspaceId),
+}
+```
+
+注意：
+
+- 工作区定义是服务端管理 API；浏览器只提交业务会话，不直接传 `workspaceId` 给未校验的登记接口。
+- `builtin-service` 使用 `volume` 工作区，`storage.image` 和 `engine` 必须与 Agent 一致；`embedded` 用 `directory`。
+- `newWorktree` 在 `sessions/<会话 ID>` 下建立独立目录；工作区登记了 Git 仓库时，还会为每个仓库建 `acp/<会话 ID>` 分支。
+- `newWorktree` 是文件分支隔离，不是安全沙箱；跨租户/只读隔离还要靠部署权限、`allowWorkspace` 和 Worker 模式。
+- 多个用户共用一个工作区时，`newWorktree` 只隔离会话工作树，工作区根目录和卷仍然共享；需要更强隔离就按用户分工作区。
+- 工作区权限每轮重新核验；要立即撤销，关闭会话，已发送给模型的内容按应用数据策略处理。
+
 受管调用可用 `workspaceId` 读取项目快照。应用在 `acpPolicy.allowWorkspace(scope, workspaceId)` 检查权限，并在 `resolveWorkspace(scope, workspaceId, signal)` 从业务存储返回 `Record<string, Uint8Array>`。执行节点在启动前加载文件，最多 8 个平铺文件，总量取 16 MiB 与环境 `scratchMiB` 中的较小值。文件名由 ASCII 字母或数字开头，后接字母、数字、点、下划线或连字符，最长 128 字符。`auto` 选择独占任务。容器从 `/input` 只读快照，在 `/workspace` 保存临时副本。工作区权限在每轮重新核验，需要立即撤销挂载时关闭会话，已发送给模型的内容按应用数据策略处理。
 
 可选参数包括已登记模型、环境、资源、权限、排队和执行时限、输出格式与原生适配器扩展。部署默认值作为起点，应用可以用 `plan` 查验实际选择。JSON 输出可带 JSON Schema，解析失败时返回输出错误。逐轮使用 `session.prompt` 或 `session.stream` 可调整输出格式、时限和事件观察器。用相同主体和幂等键重试同一单次任务时，会读取已有结果。任务 ID 也可用于 `scoped.tasks.get`、`scoped.tasks.events` 和 `scoped.tasks.cancel`。

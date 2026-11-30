@@ -25,7 +25,8 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
 })
 
 /**
- * 可持久化的输入、事件和输出。
+ * 可持久化的输入、事件和输出：对象、数组、字符串、有限数字、布尔或 null。
+ * 单条事件和单次提交各有 512 KiB 上限，事件累计上限 16 MiB。
  * @example
  * ```ts
  * import type { RunnerJson } from '@h-ai/runner'
@@ -35,7 +36,7 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
 export type RunnerJson = z.infer<typeof json>
 
 /**
- * 由可信应用确定的任务主体。
+ * 由可信应用确定的任务主体。Runner 用它隔离查询、取消、事件和核验，调用方只能传当前登录身份对应的值。
  * @example
  * ```ts
  * import type { RunnerScope } from '@h-ai/runner'
@@ -45,7 +46,9 @@ export type RunnerJson = z.infer<typeof json>
 export type RunnerScope = RunnerSubmit['scope']
 
 /**
- * 不含密钥或本机文件路径的持久提交参数。可选 locale 由可信宿主提供，使用 1–64 个字符的语言标签；同一幂等任务沿用首条记录的语言。
+ * 不含密钥或本机文件路径的持久提交参数。可选 locale 由可信宿主提供，使用 1–64 个字符的语言标签；
+ * 同一幂等任务沿用首条记录的语言。queueTimeoutMs 和 runTimeoutMs 都默认 300000 毫秒；
+ * 传 parentId 表示控制子任务，此时只允许本类型的公开子集字段。
  * @example
  * ```ts
  * import type { RunnerSubmit } from '@h-ai/runner'
@@ -55,7 +58,7 @@ export type RunnerScope = RunnerSubmit['scope']
 export type RunnerSubmit = z.input<typeof submitSchema>
 
 /**
- * 当前执行者的启动代次；节点重启后代次会变化。
+ * 当前执行者的启动代次；节点重启后代次会变化，旧代次不能再领取或续租。
  * @example
  * ```ts
  * import type { RunnerOwner } from '@h-ai/runner'
@@ -69,6 +72,9 @@ export interface RunnerOwner {
 
 /**
  * 跨实例可读取的执行状态和结果。
+ * - status：queued 已受理、running 执行中、cancelling 停止中、succeeded/failed/cancelled 已结算、unknown 需原节点核验。
+ * - owner 只在节点和代次都登记后出现；output 是处理器返回的 JSON；failure 是结算原因。
+ * - createdAt、updatedAt、reconciledAt 都是数据库写入的 Unix 毫秒。
  * @example
  * ```ts
  * import type { RunnerExecution } from '@h-ai/runner'
@@ -90,6 +96,8 @@ export interface RunnerExecution {
 
 /**
  * 由可信管理入口取得的核验责任人及工单原因。
+ * Runner 会再次核对原节点、原引擎和暂存身份；hostResourcesStopped 只用于宿主进程已停止，
+ * 或缺少完整容器 ID 时确认创建尝试已收尾的情况。
  * @example
  * ```ts
  * import type { RunnerReconciliation } from '@h-ai/runner'
@@ -105,6 +113,8 @@ export interface RunnerReconciliation {
 
 /**
  * 已登记离线固定工具的集群预热目标及容量边界。
+ * minReady 是就绪容器目标数，maxRunning 是同一池同时运行的上限，
+ * maxTotal 连同启动、就绪、清理中和未核验的占用一起计数。
  * @example
  * ```ts
  * import type { RunnerWarmPool } from '@h-ai/runner'
@@ -122,7 +132,7 @@ export interface RunnerWarmPool {
 }
 
 /**
- * 持久事件游标从 1 开始，按执行内递增。
+ * 持久事件游标从 1 开始，按执行内递增；同一执行内事件顺序与提交顺序一致。
  * @example
  * ```ts
  * import type { RunnerEvent } from '@h-ai/runner'
@@ -136,7 +146,9 @@ export interface RunnerEvent {
 }
 
 /**
- * 仅限可信已注册处理器调用。工作目录默认 /workspace，配置文件置于 /state。
+ * 仅限可信处理器调用。工作目录默认 /workspace，配置文件置于 /state；
+ * inputs 分配只读 /input 和 /output，workspace 初始化私有可写工作区。
+ * 每个任务最多启动一次，命令由处理器选择，参数受字节和数量限制。
  * @example
  * ```ts
  * import type { RunnerLaunch } from '@h-ai/runner'
@@ -163,6 +175,8 @@ export interface RunnerLaunch {
 
 /**
  * 容器标准流与经过核验的停止操作。
+ * wait 返回退出码和信号；artifact 只能读取 /output 的普通文件；snapshot 抓取 /workspace；
+ * close 可重试，释放未确认时返回 CLEANUP_UNCONFIRMED，任务不会被误标为成功。
  * @example
  * ```ts
  * import type { RunnerProcess } from '@h-ai/runner'
@@ -183,6 +197,7 @@ export interface RunnerProcess {
 
 /**
  * 处理器只在当前租约拥有者内执行，启动和事件都经过持久代次检查。
+ * signal 在取消、超时或失租时触发；locale 来自首次提交；maxResultBytes 是返回值字节预算。
  * @example
  * ```ts
  * import type { RunnerContext } from '@h-ai/runner'
@@ -204,7 +219,8 @@ export interface RunnerContext {
 }
 
 /**
- * 可信服务器代码注册的处理器；输入需要由业务再次校验。
+ * 可信服务器代码注册的处理器；输入需要由业务再次校验，返回值必须是可持久化 JSON 且不超过 512 KiB。
+ * 抛错或返回不可序列化的值会让任务以 handler-failed 结束。
  * @example
  * ```ts
  * import type { RunnerHandler } from '@h-ai/runner'

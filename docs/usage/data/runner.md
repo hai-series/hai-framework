@@ -8,6 +8,8 @@
 
 Alice 在 `demo` 租户生成 2026 年 11 月的报表。API 节点保存提交并返回执行 ID，执行节点领取任务、记录进度和最终结果。页面断线重连后，用同一主体和执行 ID 从上次的事件序号继续读。生成报表的宿主处理器无需容器，且这次执行没有父任务。
 
+同一批表也保存 ACP 会话、会话消息和文档工具作业。它们和报表共用状态、事件和保留规则，只是部分字段的取值不同，[这些字段对应哪些业务场景](#field-scenarios)有对照。
+
 <a id="report-receipt"></a>
 
 ## 从报表回执查看执行和进度
@@ -60,14 +62,24 @@ const id = accepted.data.id
 
 ## 数据库
 
-Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和索引，并检查已有表包含所有必需列。列缺失时初始化失败。下表按 RelDB 的逻辑类型列出字段，时间与截止点统一使用数据库时钟和 Unix 毫秒。字段表中的 `—` 表示未声明数据库默认值。应用在入队、领取或写入后补充的值另行说明。 [RelDB 数据结构](reldb.md)
+Runner 在共享 RelDB 中使用四张表：一张任务单、一张进度日志、一张别名索引和一把排队锁。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
 
-| 表名 | 用途 |
-| --- | --- |
-| [`hai_runner_executions`](#table-hai-runner-executions) | 每次执行的输入、状态、归属、容量、输出和核验记录。 |
-| [`hai_runner_events`](#table-hai-runner-events) | 按执行和序号保存已发布的进度。 |
-| [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 保存复用请求接受的额外业务幂等键。 |
-| [`hai_runner_gate`](#table-hai-runner-gate) | 串行化需要一致检查和更新的事务。 |
+| 表名 | 记什么（一句话） | 谁写入 | 什么时候删 |
+| --- | --- | --- | --- |
+| [`hai_runner_executions`](#table-hai-runner-executions) | 每个任务一张单：输入、状态、被谁领走、预留了多少资源、结果和失败原因 | 提交、领取、续租和结算的 Runner 节点 | 保留期到期后按批删除 |
+| [`hai_runner_events`](#table-hai-runner-events) | 任务执行中的进度消息，按任务和序号排队 | 执行节点的处理器（`context.emit`） | 跟随所属任务一起删除 |
+| [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 别名索引：某个业务幂等键指向哪张任务单 | 用 `reuseKey` 复用已有执行时，提交节点补记 | 跟随原任务一起删除（外键级联） |
+| [`hai_runner_gate`](#table-hai-runner-gate) | 一把库内排队锁：让“先查后写”的操作一次只进一个 | 所有节点的提交、领取、取消、结算和核验 | 永不删除，每个库固定一行 |
+
+以月报为例，四张表在一次任务里的分工是：
+
+1. 提交（带 `idempotencyKey`）→ `executions` 写入一行 `queued`，执行 ID 由主体、`kind` 和该键算出。
+2. 执行节点领取 → 同一行补上 `owner_node`、`owner_generation`、租约和 `run_until`，状态变 `running`。
+3. 处理器 `context.emit` → `events` 追加一行，`executions` 的 `event_sequence` 和 `event_bytes` 在同一事务里增加。
+4. 换一个幂等键重试（同时带 `reuseKey`）→ `idempotency` 补一行别名，指向第 1 步的任务单。
+5. 结算 → `executions` 写入 `state`、`result_json` 或 `reason`。
+6. 保留期到期 → 先删该任务的事件，再删执行行；别名随之级联删除。
+7. 上述第 1、2、4、5 步都要先经过 `gate` 的同一行，保证两个节点不会同时做出互相矛盾的判断。
 
 <a id="table-hai-runner-executions"></a>
 
@@ -75,10 +87,10 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | 否 | — | 执行主键。指定业务幂等键时，由主体、任务类型和该键派生。 | `<report-id>` |
+| `id` | `TEXT` | 否 | — | 执行主键。带业务幂等键时，由主体、任务类型和该键派生；不带时随机生成。 | `<report-id>` |
 | `scope_key` | `TEXT` | 否 | — | 租户 ID 和用户 ID 的哈希，用于约束任务查询和写入。 | `<scope-hash>` |
-| `reuse_key` | `TEXT` | 是 | — | 主体、任务类型和复用键的哈希，非空值唯一。终结或核验后释放。 | `<reuse-hash>` |
-| `request_key` | `TEXT` | 否 | — | 请求指纹，同一幂等键或复用键下用来检查业务内容。 | `<request-hash>` |
+| `reuse_key` | `TEXT` | 是 | — | 主体、任务类型和复用键的哈希，非空值唯一。用于按业务对象复用现有执行，终结或核验后释放。 | `<reuse-hash>` |
+| `request_key` | `TEXT` | 否 | — | 请求指纹，同一幂等键或复用键再次提交时用它比对内容是否一致。JSON 对象属性顺序不影响结果；改输入、超时、环境、资源等字段会改变指纹并得到 `CONFLICT`，只改 `locale` 不会。 | `<request-hash>` |
 | `kind` | `TEXT` | 否 | — | 执行节点登记的处理器类型。 | `report.v1` |
 | `request_json` | `JSON` | 是 | — | Runner 写入请求快照，包含主体、输入、运行超时和可选语言、环境与有效资源。 | `{"input":{"month":"2026-11"},"locale":"en-US"}`（节选） |
 | `environment_key` | `TEXT` | 是 | — | 容器环境快照哈希，用于核对可执行节点。 | `NULL` |
@@ -89,7 +101,7 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 | `owner_process_json` | `JSON` | 是 | — | 宿主任务领取时可保存原执行进程的 PID、宿主证明和启动标识。 | `{"pid":4121,"hostKey":"<host-hash>","started":"312345"}` |
 | `pinned_node` | `TEXT` | 是 | — | 显式指定或从父任务继承的目标节点。 | `NULL` |
 | `pinned_generation` | `TEXT` | 是 | — | 控制子任务从父任务继承的目标代次。 | `NULL` |
-| `parent_id` | `TEXT` | 是 | — | 控制子任务关联的父执行 ID。Runner 在应用层维护此关联。 | `NULL` |
+| `parent_id` | `TEXT` | 是 | — | 控制子任务关联的父执行 ID。ACP 会话里，用户的下一条消息用它指向会话执行。Runner 在应用层维护此关联。 | `NULL` |
 | `leased_until` | `BIGINT` | 否 | — | 所有者的当前租约截止时间。首次入队写入 `0`，领取后设置并续租。 | `0` |
 | `queue_until` | `BIGINT` | 否 | — | 接收提交时按 `queueTimeoutMs` 算出的排队截止时间。 | `1796083500000` |
 | `run_until` | `BIGINT` | 否 | — | 领取时按保存的 `runTimeoutMs` 算出的运行截止时间。首次入队写入 `0`。 | `0` |
@@ -106,11 +118,11 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 | `reconciliation_json` | `JSON` | 是 | — | 原执行节点记录的核验人、原因和适用时的资源停止声明。 | `{"operatorId":"ops-1","reason":"Report worker stopped","hostResourcesStopped":true}` |
 | `reconciled_at` | `BIGINT` | 是 | — | 写入资源核验结果的时间。 | `NULL` |
 | `capacity_class` | `TEXT` | 否 | — | 调度容量类别，提交参数默认 `default`，可信工具作业可用 `tool`。 | `default` |
-| `concurrency_key` | `TEXT` | 是 | — | 任务类型和并发键派生的共享并发组标识。 | `NULL` |
+| `concurrency_key` | `TEXT` | 是 | — | 任务类型和并发键派生的共享并发组标识。例如同一 MCP 文档服务的所有作业共用一个组。 | `NULL` |
 | `concurrency_limit` | `BIGINT` | 否 | — | 并发组的运行上限，无并发分组时写入 `0`。 | `0` |
 | `pool_fingerprint` | `TEXT` | 是 | — | 预热池和环境的快照指纹，供请求核对。实际领取匹配环境、并发分组及上限，`minReady` 用于调度预热目标。 | `NULL` |
 | `pool_limit` | `BIGINT` | 是 | — | 预热池总量上限 `maxTotal`。 | `NULL` |
-| `warm_state` | `TEXT` | 是 | — | 预热记录使用 `starting`、`ready` 或 `transferred`，普通执行为空。 | `NULL` |
+| `warm_state` | `TEXT` | 是 | — | 预热记录使用 `starting`、`ready` 或 `transferred`，普通执行为空。MCP 工具的预热池就是用这三个状态跟踪容器。 | `NULL` |
 
 执行主键和非空复用键分别由主键、唯一约束保护。其他索引用于领取、配额和清理。
 
@@ -125,6 +137,24 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 | `hai_runner_queue_due_idx` | `state`, `queue_until` |
 | `hai_runner_lease_due_idx` | `state`, `leased_until` |
 | `hai_runner_run_due_idx` | `state`, `run_until` |
+
+<a id="field-scenarios"></a>
+
+#### 这些字段对应哪些业务场景
+
+只看字段名不容易知道存的是什么。本工程主要有三类执行，同一组字段的取值可以直接对照：
+
+| 字段 | 报表、导出（普通任务） | ACP 会话（父任务 + 控制子任务） | 工具作业（工具任务） |
+| --- | --- | --- | --- |
+| `parent_id`、`pinned_node`、`pinned_generation` | 空 | 控制子任务必填：指向会话执行 ID，并锁定原节点和启动代次 | 空 |
+| `capacity_class` | `default` | `default`（会话 worker 与控制消息） | `tool` |
+| `concurrency_key`、`concurrency_limit` | 空、`0` | 空、`0` | 例如同一文档服务的并发组和上限 |
+| `pool_fingerprint`、`pool_limit`、`warm_state` | 空 | 空 | 预热池指纹、总上限和容器状态 |
+| `request_json` 里的 `environment` | 空 | 有值时进容器跑 agent 镜像 | 工具镜像及其资源快照 |
+| `container_json` | 空 | 容器任务才有，供原节点清理核验 | 同左 |
+| `result_json` | 报表 JSON | 这条消息的回复 | 工具有界结果或产物引用 |
+
+三类执行共用 `hai_runner_executions`，所以容量、保留期和核验规则对它们一致；区别只在写入的字段值和处理器读写的 `input`、`output`。
 
 <a id="example-data"></a>
 <a id="示例--一次待运行或运行中的任务"></a>
@@ -191,12 +221,26 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 
 ### `hai_runner_idempotency`
 
+这张表只有一个职责：**记住“一个后补的业务幂等键”指向哪张任务单**，让同一个业务请求换键重试时不会生成第二张任务单。
+
+为什么不是所有幂等键都在这里？执行 ID 本身就是 `hash(主体, kind, idempotencyKey)`：第一次提交时，键已经“长在”任务单的 ID 里，按同一个键重试会算出同一个 ID，直接查 `executions` 就能命中。只有调用方**换了一个新键**、又通过 `reuseKey` 复用已有任务时，新键算出的 ID 在 `executions` 里并不存在，才需要在这里补一条映射：
+
+| 重试方式 | 需要这张表吗 | 原因 |
+| --- | --- | --- |
+| 同一个 `idempotencyKey` 重试 | 不需要 | 执行 ID 相同，直接命中 `executions` |
+| 带 `reuseKey`、换一个新 `idempotencyKey` | 需要 | 新键派生的执行 ID 不存在，要补记“新键 → 原任务单” |
+| 带 `reuseKey`、沿用原键 | 不需要 | 按 `reuse_key` 直接找到原任务单 |
+
+行里的两个字段正好对应这件事：`id` 是“新键”派生的哈希（算法与执行 ID 相同，所以看起来也像执行 ID，但 `executions` 里没有这一行），`execution_id` 指向真正的任务单。每接受一个新键就多一行；同一个键重试只会用到原行。别名和复用判断在同一个受理事务里写入，重试不会看到“任务已复用但别名还没写”的状态。
+
+读取路径：`runner.find(scope, kind, key)` 先按 ID 查 `executions`，查不到再用这张表 JOIN 出原任务单；`get`、`events`、`cancel` 只接受真正的执行 ID，所以用别名键定位后，要拿 `find` 返回的 `id` 去查询或取消。
+
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `TEXT` | 否 | — | 主键，由主体、任务类型和附加业务幂等键派生。 | `<retry-key-hash>` |
-| `execution_id` | `TEXT` | 否 | — | 外键，引用 `hai_runner_executions.id`。原执行删除时级联删除。 | `<report-id>` |
+| `id` | `TEXT` | 否 | — | 主键，由主体、任务类型和后补的业务幂等键派生（算法与执行 ID 相同）。 | `<retry-key-hash>` |
+| `execution_id` | `TEXT` | 否 | — | 指向真正的任务单，外键引用 `hai_runner_executions.id`；原执行删除时级联删除。 | `<report-id>` |
 
-`hai_runner_idempotency_execution_idx` 索引 `execution_id`。原报表按首个业务幂等键派生执行 ID，旧记录也可通过这个 ID 或首键读取。报表仍可复用时，用相同任务参数和 `reuseKey`、另一个业务幂等键 `report-2026-11-retry` 提交，会在复用事务中保存这条附加映射。下面是映射节选。
+`hai_runner_idempotency_execution_idx` 索引 `execution_id`。下面的映射表示：新键 `report-2026-11-retry` 指向 2026 年 11 月那张报表任务单。
 
 ```json
 {
@@ -205,34 +249,52 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 }
 ```
 
-任务结束、复用键已释放后，在保留期内仍可用 `runner.find(scope, 'report.v1', 'report-2026-11-retry')` 找回原回执。用已受理的键提交不同业务内容会返回 `CONFLICT`。`find` 无匹配记录时返回成功，`data` 为 `undefined`。
+`find` 命中后返回的仍是原任务单，`data.id` 为 `<report-id>`，不是别名哈希。用已受理的键提交不同业务内容返回 `CONFLICT`；`find` 没有匹配时返回成功，`data` 为 `undefined`。
 
-该表只保存额外键的哈希与执行 ID，每个成功接受的不同键占一行。用同一个键重试会使用原行。Runner 的提交、恢复和保留清理共用这张表，应随执行表一起保留。单独删除表会使需要查附加键的请求失败，重新初始化空表也无法恢复已经受理的附加键。
+别名行随任务单一起删除（外键级联）。任务过保留期后，这个键也会“忘记”原任务，再用它会创建新任务；这是保留期的正常结果，需要更长的业务去重周期时由应用自己保存。不要单独删除这张表：执行表只记得第一个键，已受理的别名无法重建，重新初始化空表也恢复不了。排查时从 `execution_id` 回到任务单即可，表里没有业务内容。
 
 <a id="table-hai-runner-gate"></a>
 
 ### `hai_runner_gate`
 
+它不保存任务，整张表只有一个库级协调行（`id = 1`）和一个计数器。作用是：**凡是要“先查清楚再决定写什么”的操作，先在这一行上排队**，保证同一个库里同一时刻只有一个这样的事务在做判断。
+
+为什么需要它：
+
+- 两个 API 节点同时用同一个幂等键提交，都先查到“没有已存在的执行”，就会各插一张任务单。
+- 两个执行节点同时领取，都算到“还剩 1 核”，就会各领一个任务导致超卖。
+- 结算或取消和领取同时发生时，状态、容量和子任务处理需要看到同一份数据。
+
+用法很朴素：每个需要串行化的事务开始时执行 `UPDATE hai_runner_gate SET revision = revision + 1 WHERE id = 1`，拿到这一行的行锁；同一事务里再查容量、查幂等键、写执行行；提交后锁释放。SQLite、PostgreSQL、MySQL 都走这一条语句，三种后端的行为一致。
+
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | 否 | — | 主键，Runner 初始化时准备 `id = 1` 的协调行。 | `1` |
-| `revision` | `BIGINT` | 否 | — | 应用首次写入 `0`，每次通过协调行串行执行事务时递增。 | `2` |
+| `id` | `BIGINT` | 否 | — | 主键，固定为 1。初始化时补种，同一数据库的所有节点共用这一行。 | `1` |
+| `revision` | `BIGINT` | 否 | — | 计数器，初始 0，每个经过协调行的串行事务加 1；只用于取行锁和观察，不是任务版本号。 | `2` |
+
+哪些操作会经过它：提交（幂等、容量和父任务检查）、领取（容量、并发组和预热转交）、取消、结算、核验、预热预留，以及保留清理和过期结算。哪些不经过：`get`、`events`、`find` 只读；续租、写事件、记录容器等单行条件更新靠 `WHERE` 条件和（PostgreSQL）行锁，不占协调行。
 
 <a id="多个节点一起核对剩余资源"></a>
 <a id="示例--多个节点一起核对剩余资源"></a>
 <a id="example-gate"></a>
 
-#### 示例 · 领取报表前检查容量
+#### 示例 · 两个节点同时提交同一份报表
 
-两个执行节点都准备领取报表时，提交、领取和容量检查在共享协调行上串行。下例表示协调行的某个版本，`revision` 随事务推进而变化。
+两个 API 节点拿到同一份报表请求，带的幂等键相同。没有协调行时，两边都会查到“没有已存在的任务”并各插一张单；有了协调行，第二个事务要等第一个提交完才能继续。
 
-```json
-{ "id": 1, "revision": 2 }
-```
+| 时间 | 节点 A | 节点 B | `gate.revision` | 结果 |
+| --- | --- | --- | --- | --- |
+| t1 | 开启事务，更新协调行 | 尚未开始 | 1 | A 持有行锁 |
+| t2 | 查同键执行（无），插入任务单 | 开启事务，更新协调行时等待 | 1 | B 阻塞 |
+| t3 | 提交事务 | 继续执行，`revision` 变 2 | 2 | B 读到 A 的任务单，返回同一个执行 ID |
 
-容量统计来自执行表。执行和事件的保留清理不删除协调行。
+查容量同理：第二个事务在第一个提交之后才统计，看到的是最新占用，不会两边都判定“还有空位”。
 
-每个共享数据库使用 `id = 1` 的协调行。涉及多条记录的一致性操作先在同一事务更新该行，再核对并写入执行记录。所有连接同一库的 Runner 节点共用这条数据库锁，SQLite、PostgreSQL、MySQL 都使用这一入口。保留表和协调行是提交、领取等事务正常运行的前提。单独删除表会使事务失败，直接删除协调行也会破坏串行化约束。
+运维注意：
+
+- 每个共享库固定一行 `id = 1`，初始化时补种；不要删行或改 `id`。删除整张表会让这些事务失败（`UNAVAILABLE`）；只删除这一行不会报错，但串行化会**静默失效**，并发提交可能重复或超额，重启 Runner 会重新补种。
+- 持锁期间只做必要的查询和写入，不要放业务处理。所有节点共用一把锁，长事务会拖慢其他节点的提交和领取。
+- 备份和恢复要包含这一行；它和执行表一起构成可恢复的最小状态。
 
 <a id="size-and-retention"></a>
 
@@ -240,7 +302,7 @@ Runner 在共享 RelDB 中使用以下四张表。初始化创建缺失的表和
 
 - 执行节点按数据库时间分批清理，每批最多 128 条执行记录。`succeeded`、`failed`、`cancelled` 从 `updated_at` 起算，已核验的 `unknown` 从 `reconciled_at` 起算。`retentionMs` 默认七天，可设为一小时至 365 天。父任务在子记录尚存时继续保留。 [保留时间设置](../configuration/runner.md#configuration-fields)
 - 清理随执行节点的轮询运行。成功删除记录后，至少间隔 250 毫秒再检查。无记录或清理失败时，至少间隔 1 秒。实际进度受轮询间隔、数据库和任务负载影响。仅部署 API 节点或执行节点中断期间，过期记录继续积压，待执行节点恢复后分批处理。
-- 清理一条执行时，同一事务删除其事件和附加幂等键。之后 `find` 返回空，`get` 和 `events` 返回 `NOT_FOUND`。用原业务幂等键再次提交可获新执行，即使算出的执行 ID 与原记录一样。需要保留更久的报表或业务幂等约束由应用保存。
+- 清理一条执行时，同一事务删除其事件；附加幂等键由外键级联删除。之后 `find` 返回空，`get` 和 `events` 返回 `NOT_FOUND`。用原业务幂等键再次提交可获新执行，即使算出的执行 ID 与原记录一样。需要保留更久的报表或业务幂等约束由应用保存。
 - `queued` 达到排队期限后由执行节点标为 `failed`，再从失败时间计算保留期。`running` 达到运行期限时先请求停止。`running`、`cancelling` 和未核验的 `unknown` 仍计入相应的执行容量。失租或清理未确认可进入 `unknown`。未核验时保留占用和复用键，核验成功才登记 `reconciledAt`、释放预留并开始计算保留期。 [原执行节点核验入口](../function/runner.md#reconciliation)
 
 <a id="capacity-limits"></a>

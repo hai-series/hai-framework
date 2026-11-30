@@ -55,6 +55,10 @@ Core の環境変数による上書きを使うと、`HAI_RUNNER` で設定オ�
 | `pollMs` | 10～1000 ミリ秒の整数。`pollMs × 3 < leaseMs` を満たすこと | `50` | 実行ノードがバックグラウンドでジョブを確認する間隔 |
 | `closeTimeoutMs` | 100～120000 ミリ秒の整数 | `20000` | 終了処理の開始からの期限。データベース待機とリソースの後処理を含みます |
 
+投入と照会だけを行うノード（`executor: false`）はポーリングもジョブの取得もしないため、`engine`、`capacity`、`toolCapacity`、`maxRunning`、`toolMaxRunning` などの実行用設定は効きません。それでも `environments` は必要です。`environmentId` を指定して投入するとき、投入側のプロセスがローカルの環境定義とリソース上書きを比較し、ウォームプールの登録でも環境定義を使うためです。同じ環境の定義は API ノードと実行ノードで揃えてください。Runner は定義全体で照合するため、両者が違うとジョブは待機期限まで取得されず、そのノードに環境 ID がない場合は投入時に `NOT_FOUND` が返ることもあります。
+
+このリポジトリの agent アプリは `apps/agent/config/_runner.yml` でこの分担をそのまま使っています。`nodeId` と `executor` はデプロイ環境から注入され、既定は `executor: true` です。要求だけを受けるインスタンスは `executor` を `false` にします。
+
 <a id="設定例"></a>
 <a id="runner-sqlite"></a>
 
@@ -105,9 +109,11 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-テストハンドラーで `context.emit()` を 3 回呼び出し、少量のデータを書き込んで各結果を確認します。最初の 2 回は成功し、3 回目は上限に達して失敗します。ハンドラーが正常終了すれば、受付 ID で先の 2 件を読み取れます。子ジョブのない確定済みジョブは、1 時間の保持期間が過ぎて次の削除処理が完了すると、元のキーで `runner.find()` を呼んでも成功結果の `data` は `undefined` になります。未照合の `unknown` は保持されます。 [サイズ制限と保持期間](../data/runner.ja.md#size-and-retention)
+テストハンドラーで `context.emit()` を 3 回呼び出し、少量のデータを書き込んで各結果を確認します。最初の 2 回は成功し、3 回目は上限に達して失敗し、エラーコードは `LEASE_LOST` です。ハンドラーがそのまま正常終了すればジョブは `succeeded` のままで、受付 ID で先の 2 件を読み取れます。子ジョブのない確定済みジョブは、1 時間の保持期間が過ぎて次の削除処理が完了すると、元のキーで `runner.find()` を呼んでも成功結果の `data` は `undefined` になります。未照合の `unknown` は保持されます。 [サイズ制限と保持期間](../data/runner.ja.md#size-and-retention)
 
 ### スケジューリングと通常ジョブのリソース
+
+この実行枠は、月次レポートやエクスポート、`@h-ai/tools-runner` の Node だけで動くツール、`@h-ai/ai` の ACP セッション worker が使います。ACP の長期セッションは存続中ずっと `running` で `runTimeoutMs` も上限のため、`capacity` と `maxRunning` には余裕を残してください。
 
 | パス | 型と指定可能な値 | 既定値または必須条件 | 用途 |
 | --- | --- | --- | --- |
@@ -153,6 +159,8 @@ maxRunningPerScope: 2
 
 ### コンテナーエンジンと実行環境
 
+ここには 2 種類のイメージを登録します。`@h-ai/ai` の agent イメージ（`pnpm --filter @h-ai/ai agent:build` でビルド）と、文書・Web・動画ツールのイメージです。`apps/agent/config/_agent.yml` の `workbench.environments` がツール群をこれらの環境 ID に結び付けます。ACP セッションもツールジョブも `environmentId` でここを参照するため、API ノードにも同じ定義が必要です。
+
 | パス | 型と指定可能な値 | 既定値または必須条件 | 用途 |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` または `"docker"` | `"podman"` | 実行ノードがコンテナージョブを起動するためのローカルエンジン |
@@ -177,14 +185,20 @@ maxRunningPerScope: 2
 
 #### オフラインのコンテナー環境を追加する
 
-コンテナージョブには、Linux cgroup v2、CPU・メモリ・プロセス数の制限に対応したローカルエンジン、固定されたイメージが必要です。Runner は UID/GID 1000 で実行します。イメージには `/bin/sh` が必要で、追加のイメージボリュームは宣言しません。使うエンジンでイメージを準備し、ローカル ID を確認します。Docker を使う場合は、次の両コマンドと YAML の `engine` にある `podman` を `docker` に変更します。
+コンテナージョブには、Linux cgroup v2、CPU・メモリ・プロセス数の制限に対応したローカルエンジン、固定されたイメージが必要です。Runner は UID/GID 1000 で実行します。イメージには `/bin/sh` が必要で、追加のイメージボリュームは宣言しません。まず `alpine-offline` 用のベースイメージを準備してローカル ID を確認します。残り 2 つのイメージは以下の説明に従ってビルドし、同じようにローカル ID を確認します。Docker を使う場合は、以下のコマンドと YAML の `engine` にある `podman` を `docker` に変更します。
 
 ```sh
 podman pull docker.io/library/alpine:3.22
 podman image inspect --format '{{.Id}}' docker.io/library/alpine:3.22
 ```
 
-イメージの仮の値を前の手順で得た ID に置き換えます。`sha256:` は一度だけ付けます。既存の実行ノードを使う場合は、`engine` と `environments` を設定に追加します。API ノードが別の場合は、同じイメージ ID とリソース設定の `alpine-offline` を API ノードの `environments` にも追加します。
+3 つのオフライン環境をまとめて示します。3 つのイメージ ID はそれぞれ用意したローカル ID に置き換え、`sha256:` は一度だけ付けます。固定コマンドの例だけを試す場合は後ろの 2 項目を削除します。既存の実行ノードを使う場合は、`engine` と `environments` を設定に追加します。API ノードが別の場合は、同じイメージ ID とリソース設定の 3 環境を API ノードの `environments` にも追加します。
+
+- `alpine-offline`: 固定コマンドの例で使い、例えば `docker.io/library/alpine:3.22` を元にします。
+- `python-offline`: 成果物の取り出しとウォームプールに使います。イメージには `/usr/bin/python3`、`/bin/sh`、`cat` が必要で、Alpine を元に `RUN apk add --no-cache python3` でビルドできます。
+- `node-offline`: 作業領域のスナップショットに使います。イメージには `/bin/sh` と Node.js が必要で、例えば `docker.io/library/node:24.22.1-bookworm-slim` を使います。
+
+`python-offline` と `node-offline` は `scratchMiB` を 4 以上にしてください。コンテナーが `/input` と `/output` を確保でき、ウォームプールと作業領域のスナップショットもこの下限を必要とします。
 
 ```yaml schema=@h-ai/runner:RunnerConfigSchema
 nodeId: report-worker
@@ -199,16 +213,29 @@ environments:
       pids: 32
       scratchMiB: 64
     networkPolicy: offline
+  - id: python-offline
+    image: sha256:1111111111111111111111111111111111111111111111111111111111111111
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
+  - id: node-offline
+    image: sha256:2222222222222222222222222222222222222222222222222222222222222222
+    resources:
+      cpu: 1
+      memoryMiB: 256
+      pids: 64
+      scratchMiB: 64
+    networkPolicy: offline
 ```
 
-実行ノードで `report.banner.v1` を登録し、投入側で `environmentId: 'alpine-offline'` を指定してジョブを投入します。受付 ID で照会し、状態が `succeeded`、出力が `{"text":"report-ready"}` であることを確認します。内部ネットワークを使う場合は、先にエンジンでネットワークを作成し、両ノードの該当環境で `networkPolicy: internal` と同じ `network` 名を指定します。 [固定コマンドと出力の例](../function/runner.ja.md#container-command-example)
-
-応用例では同じ構成で次の 2 環境を追加し、各イメージの固定 ID を指定します。
-
-- `python-offline` は成果物の取り出しとウォームプールに使います。イメージには `/usr/bin/python3`、`/bin/sh`、`cat` が必要です。上の Alpine ベースイメージを使う場合は、ビルド時に `RUN apk add --no-cache python3` を実行できます。
-- `node-offline` は作業領域のスナップショットに使います。`docker.io/library/node:24.22.1-bookworm-slim` など、`/bin/sh` と Node.js があるイメージを用意します。 [コンテナー API の例](../function/runner.ja.md#containers)
+実行ノードで `report.banner.v1` を登録し、投入側で `environmentId: 'alpine-offline'` を指定してジョブを投入します。受付 ID で照会し、状態が `succeeded`、出力が `{"text":"report-ready"}` であることを確認します。内部ネットワークを使う場合は、先にエンジンでネットワークを作成し、両ノードの該当環境で `networkPolicy: internal` と同じ `network` 名を指定します。残り 2 つの環境は[成果物の取得](../function/runner.ja.md#artifact-example)と[作業領域のスナップショット](../function/runner.ja.md#snapshot-example)で使います。 [固定コマンドと出力の例](../function/runner.ja.md#container-command-example)
 
 ### ツールジョブのリソース
+
+この実行枠は `@h-ai/ai` の MCP 文書ジョブ（`office.convert`、`office.recalculate`、`ocr.recognize` など）と `@h-ai/tools-runner` のコンテナーツールが使います。投入は `capacityClass: 'tool'` で行い、サービスごとに `concurrency` で制限し、件数は `toolMaxRunning`、1 件のリソースは `toolCapacity` で抑えます。
 
 | パス | 型と指定可能な値 | 既定値または必須条件 | 用途 |
 | --- | --- | --- | --- |

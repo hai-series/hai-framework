@@ -1,27 +1,41 @@
 # @h-ai/tools-runner
 
-[简体中文](./README.md) · [English](./README.en.md) · [日本語](./README.ja.md)
+[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
 
-Node.js で Tools のツールをアプリケーションの Runner に登録します。永続化された受付情報で、進捗照会、再開、キャンセルができます。固定コンテナージョブはホストが登録した環境で実行します。
+[フレームワークホーム](../../README.ja.md) · [Tools](../tools/README.ja.md) · [Runner](../runner/README.ja.md) · [AI エージェント](../ai/README.ja.md)
+
+Tools Runner は「ツール」と「Runner」の間のアダプターです。下位では `@h-ai/tools` でツールを定義・検証・認可し、`@h-ai/runner` の永続キューと固定コンテナーで実行します。上位では ACP/Agent ワークベンチ、HTTP ルート、AI 組み込みオーケストレーションに、再開可能な呼び出し受領情報を提供します。ジョブ、イベント、結果は Runner の表を使い、成果物のバイトはホストのファイルインターフェースが保存します。
+
+```text
+ACP/Agent ワークベンチ、HTTP ルート、AI 組み込みオーケストレーション
+        │  catalog / submit / inspect / cancel / invoke
+Tools Runner（サービス、カタログ、2 段階認可、受領情報の投影）
+        │  tools.define / registry、runner.submit / get / events
+@h-ai/tools  +  @h-ai/runner（RelDB、コンテナー、実行枠）
+```
 
 ## クイックスタート
 
-`pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner` で利用例の依存パッケージをインストールします。RelDB と Runner を初期化し、`toolsRunner.createService({ ...options, runner })` でツールサービスを登録します。 [依存関係と初期化順序](../../docs/usage/function/tools-runner.ja.md#module-dependencies) · [実行できるタスクサービスの例](../../docs/usage/function/tools-runner.ja.md#service-example)
+`pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner` でインストールします。先に RelDB と Runner を初期化し、`toolsRunner.createService({ ...options, runner })` でサービスを登録します。 [依存関係と起動順序](../../docs/usage/function/tools-runner.ja.md#module-dependencies) · [実行可能なジョブサービス](../../docs/usage/function/tools-runner.ja.md#service-example)
 
 ## 設定一覧
 
-ホストはファクトリーにサービス ID、有効なツール、認可ポリシーを渡します。コンテナー環境、リソース上限、保持期間は注入された Runner が管理します。 [ツールサービスの設定](../../docs/usage/configuration/tools-runner.ja.md) · [Runner の設定](../../docs/usage/configuration/runner.ja.md)
+設定は 2 層です。サービス ID、ツール集合、有効範囲、認可方針は `createService` の引数で指定し、コンテナー環境、ノード、実行枠、保持期間は注入した Runner が管理します。 [Tools Runner の設定](../../docs/usage/configuration/tools-runner.ja.md) · [Runner の設定](../../docs/usage/configuration/runner.ja.md)
 
 ## 機能
 
-- `toolsRunner.createService(options)` で投入、照会、再開、キャンセルに対応するサービスを作成します。投入時と実行時に認可を確認します。
-- `toolsRunner.createJobTools(options)` で文書、Office、OCR、ウェブ、プレビュー、動画用のコンテナーツールを構成します。イメージは配備時に準備します。 [コンテナージョブのイメージとプロトコル](../tools/jobs/README.md)
+- `toolsRunner.createService(options)` はツール集合を、投入・照会・再開・キャンセルできるサービスにします。カタログと認可は別で、投入と実行の両方で認可を確認します。 [ツールサービス](../../docs/usage/function/tools-runner.ja.md#services)
+- `toolsRunner.createJobTools(options)` は文書、Office、OCR、ブラウザー、Web、プレビュー、動画のコンテナーツールを組み立てます。イメージは配備側が準備し、環境能力を一致させます。 [コンテナージョブツール](../../docs/usage/function/tools-runner.ja.md#job-tools)
+- ネストしたオーケストレーション: 外側ツールが複数のコンテナージョブを `invoke` できます。例えば `website_video` は `web_capture` と `video_render` を組み合わせます。 [動画オーケストレーション](../../docs/usage/function/tools-runner.ja.md#website-video)
+- 実際の接続: agent アプリはサービスをワークベンチの HTTP と MCP の入口に投影し、ACP セッション内の agent は MCP broker 経由で同じツールを呼びます。 [ワークベンチ接続](../../docs/usage/function/tools-runner.ja.md#agent-workbench)
 
 ## データ構造
 
-ツールジョブは Runner の実行、イベント、冪等キーの記録を使います。成果物はアプリケーションが保存します。 [ツールの受付情報とデータの境界](../../docs/usage/data/tools-runner.ja.md) · [Runner の記録](../../docs/usage/data/runner.ja.md)
+新しいテーブルは作りません。ツールジョブは Runner の実行、イベント、冪等記録、調整行を再利用し、受領情報と `ToolRun` は実行時の投影、成果物のバイトはホストのストレージにあります。 [ツール受領情報とデータ境界](../../docs/usage/data/tools-runner.ja.md) · [Runner の永続化](../runner/README.ja.md)
 
 ## 開発とテスト
+
+リポジトリのルートで実行します（PowerShell では `pnpm.cmd`）。単体テストはサービス、冪等性、コンテナージョブを対象にします。実際のコンテナージョブには Podman または Docker と構築済みイメージが必要です。
 
 ```sh
 pnpm --filter @h-ai/tools-runner typecheck

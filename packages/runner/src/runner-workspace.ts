@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 /**
  * 单个 Runner 工作区快照允许的普通文件数量。
+ * 512 个文件与 50 MiB 共同限制一次抓取的序列化开销和容器内遍历时间。
  * @example 模块内部上下文
  * ```ts
  * const tooMany = ['src/main.ts'].length > maxWorkspaceFiles
@@ -20,6 +21,7 @@ export const maxWorkspaceBytes = 50 * 1024 * 1024
 
 /**
  * 工作区使用相对 POSIX 普通文件路径；Git 元数据不经过容器此入口。
+ * 每个路径段不能为空、不能是 . 或 ..，也不能是大小写变化的 .git，防止覆盖仓库元数据或逃逸目录。
  * @example 模块内部上下文
  * ```ts
  * const allowed = workspacePath('src/main.ts')
@@ -33,6 +35,7 @@ export function workspacePath(path: string): boolean {
 
 /**
  * 宿主启动参数和容器快照使用同一文件映射格式。
+ * 文件名按 workspacePath 校验，内容为规范化 Base64；解码后的总量在 decodeWorkspace 里再核对。
  * @example 模块内部上下文
  * ```ts
  * const snap = workspaceSchema.parse({ 'src/main.txt': 'aGk=' })
@@ -81,6 +84,7 @@ export function decodeWorkspace(files: Readonly<Record<string, string>>, budget:
 
 /**
  * 在容器内从已打开的目录描述符读取普通文件，跳过符号链接、Git 元数据及特殊文件。
+ * 每层目录都用 O_NOFOLLOW 打开，避免经符号链接逃出 /workspace；条目数受限防止超深目录。
  * @example 模块内部上下文
  * ```ts
  * const command = ['node', '-e', captureWorkspace, '4096', '30']

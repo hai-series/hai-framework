@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 /**
  * 执行节点进程的核验凭据，仅限同一 Linux 宿主、启动代次和 PID 命名空间。
+ * hostKey 由 machine-id、boot_id 和 PID 命名空间共同哈希，用于排除换机或换命名空间后的误判。
  * @example 模块内部上下文
  * ```ts
  * function ownerPid(identity: RunnerProcessIdentity) { return identity.pid }
@@ -22,6 +23,7 @@ const processIdentity = z.strictObject({
   started: z.string().regex(/^\d+$/u).max(20),
 })
 
+/** 把主机、启动和 PID 命名空间合成为哈希；任何一项变化都表示不是同一个可核验环境。 */
 async function hostKey() {
   const [machine, boot, namespace] = await Promise.all([
     readFile('/etc/machine-id', 'utf8'),
@@ -39,6 +41,10 @@ async function hostKey() {
   ])).digest('hex')
 }
 
+/**
+ * 读取 /proc/<pid>/stat 的启动时刻（字段 22）。
+ * comm 可能包含空格和右括号，因此从最后一个 ') ' 之后开始解析；值变化说明 PID 已被复用。
+ */
 async function startTime(pid: number) {
   const raw = await readFile(`/proc/${pid}/stat`, 'utf8')
   // comm 可以包含空格和右括号，字段 22 在最后一个右括号之后解析。
@@ -75,6 +81,14 @@ export async function readRunnerProcess(): Promise<RunnerProcessIdentity | undef
 
 /**
  * 仅在同一可见的进程表上判断旧进程已退出或 PID 已被不同进程使用。
+ * @example 模块内部上下文
+ * ```ts
+ * async function stopped(identity: RunnerProcessIdentity) { return confirmRunnerProcessReleased(identity) }
+ * ```
+ */
+/**
+ * 确认旧进程已退出：同一宿主身份下，启动时刻变化或 /proc 不存在且内核返回 ESRCH 才算退出。
+ * hidepid 等策略可能让 /proc 表现为不存在，所以不能只看读文件失败。
  * @example 模块内部上下文
  * ```ts
  * async function stopped(identity: RunnerProcessIdentity) { return confirmRunnerProcessReleased(identity) }

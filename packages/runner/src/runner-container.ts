@@ -22,10 +22,15 @@ const containerId = /^[\da-f]{64}$/u
 const attemptLabel = 'hai.runner.attempt'
 const containerIdFile = 'container-id'
 const envKey = /^[A-Z_]\w*$/iu
+/** 单个产物或输入文件的上限；实际预算还会受临时空间限制。 */
 const MAX_FILE_BYTES = 50 * 1024 * 1024
+/** 产物名只允许平铺文件名，防止从 /output 逃逸到子目录。 */
 const artifactName = /^[\da-z][\w.-]{0,127}$/iu
+/** 配置文件名只允许平铺文本文件，启动时复制到 /state。 */
 const fileName = /^[\w.][\w.-]{0,95}$/u
+/** 单个命令行参数上限，并拒绝内嵌 NUL，避免参数被引擎截断。 */
 const argument = z.string().max(8192).refine(value => !value.includes('\0'))
+/** 启动参数校验；环境变量与配置文件名、数量和总字节都有限制，工作区可执行文件必须存在于种子中。 */
 const launchSchema = z.strictObject({
   command: argument.refine(value => value.length > 0 && !value.startsWith('-')),
   args: z.array(argument).max(128).default([]),
@@ -47,7 +52,11 @@ const serializationPool = core.worker.createPool<RunnerSerializationJob, string 
 )
 const workerThreshold = 256 * 1024
 
-// 使用打开的文件描述符核对类型与大小，读取在容器内完成；不会解包归档或读取宿主路径。
+/**
+ * 在容器内读取 /output 单个普通文件的脚本。
+ * 以 O_NOFOLLOW 打开目录和文件，核对 fstat 是普通文件且不超过参数上限；
+ * 全程不读取宿主路径，也不解包归档，避免符号链接和超限读取。
+ */
 const READ_ARTIFACT = `
 import os, stat, sys
 root = os.open('/output', os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -68,19 +77,23 @@ with os.fdopen(fd, 'rb') as item:
         sys.stdout.buffer.write(data)
 `
 
+/** 调用容器引擎 CLI；超时和最大输出都设上限，避免引擎异常拖住执行节点。 */
 async function cli(engine: RunnerConfig['engine'], args: string[]) {
   const result = await execute(engine, args, { timeout: 15_000, maxBuffer: 65_536, windowsHide: true })
   return result.stdout.trim()
 }
 
+/** 参数或启动配置不合法；处理器看到该错误时应停止而不是重试。 */
 function invalid() {
   return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
 }
 
+/** 引擎或依赖不可用；可以稍后重试，但当前这次执行没有启动成功。 */
 function unavailable() {
   return core.err(HaiRunnerError.UNAVAILABLE, runnerM('runner_unavailable'))
 }
 
+/** 创建或删除的结果无法确认；任务会转入 unknown，必须由原节点人工核验。 */
 function uncertain() {
   return core.err(HaiRunnerError.CLEANUP_UNCONFIRMED, runnerM('runner_cleanupUnconfirmed'))
 }
@@ -110,14 +123,21 @@ export interface RunnerContainerIdentity {
  */
 type RecordContainer = (identity: RunnerContainerIdentity, previous?: RunnerContainerIdentity) => Promise<HaiResult<void>>
 
+/** 暂存目录名的固定前缀和字符集；核验时用它确认目录确实是 Runner 创建的。 */
 const stageName = /^hai-runner-[a-z\d]{6}$/iu
 
+/** 读取系统临时目录的真实路径和 dev:ino 身份；暂存与引擎身份都绑定到同一根目录。 */
 async function stagingRoot() {
   const path = await realpath(tmpdir())
   const info = await stat(path, { bigint: true })
   return { path, key: `${path}:${info.dev}:${info.ino}` }
 }
 
+/**
+ * 计算引擎身份：本机 machine-id、引擎类型、暂存根目录身份和引擎存储标识。
+ * Podman 必须是本地服务且存储目录可核对，Docker 需要守护进程 ID；
+ * 身份不一致时拒绝核验或删除，避免对另一台机器/另一套引擎里的同名容器下手。
+ */
 async function engineKey(engine: RunnerConfig['engine']) {
   const root = await stagingRoot()
   const host = (await readFile('/etc/machine-id', 'utf8')).trim()
@@ -144,6 +164,7 @@ async function engineKey(engine: RunnerConfig['engine']) {
   return createHash('sha256').update(JSON.stringify([host, engine, root.key, value])).digest('hex')
 }
 
+/** 按引擎过滤条件确认容器确实不存在；查询失败按“不确定”处理，不当作已删除。 */
 async function containerAbsent(engine: RunnerConfig['engine'], filter: string) {
   return !(await cli(engine, [
     'container',
@@ -157,6 +178,10 @@ async function containerAbsent(engine: RunnerConfig['engine'], filter: string) {
   ]))
 }
 
+/**
+ * 从暂存目录读取引擎写入的完整容器 ID。
+ * 只接受普通文件、大小不超过 65 字节且内容为 64 位十六进制；其他情况视为没有凭据。
+ */
 async function stagedContainerId(directory: string) {
   try {
     const file = await open(join(directory, containerIdFile), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
@@ -182,6 +207,10 @@ async function stagedContainerId(directory: string) {
   }
 }
 
+/**
+ * 判断“创建请求被引擎明确拒绝”而不是结果不明。
+ * Podman 在 CLI 进程内完成创建，退出码可作证据；Docker 还要求守护进程返回明确的 Error response。
+ */
 function createRejected(error: unknown, engine: RunnerConfig['engine']) {
   if (!(error instanceof Error) || !('code' in error) || typeof error.code !== 'number' || error.code === 0
     || ('signal' in error && error.signal) || ('killed' in error && error.killed)) {
@@ -192,6 +221,7 @@ function createRejected(error: unknown, engine: RunnerConfig['engine']) {
     || ('stderr' in error && typeof error.stderr === 'string' && /^Error response from daemon:/mu.test(error.stderr))
 }
 
+/** 读取暂存目录的 dev:ino 身份，核验时要求与登记值一致，防止目录被替换。 */
 async function identityOf(path: string) {
   const info = await lstat(path, { bigint: true })
   if (!info.isDirectory())
@@ -199,6 +229,10 @@ async function identityOf(path: string) {
   return `${info.dev}:${info.ino}`
 }
 
+/**
+ * 以独占方式写入暂存文件，并在关闭句柄前显式设置权限。
+ * 容器内 UID 可能与宿主文件所有者不同，挂载文件的可见权限不由进程 umask 决定。
+ */
 async function writeStagedFile(path: string, content: string | Uint8Array, mode: number) {
   const file = await open(path, 'wx', 0o600)
   try {
@@ -211,6 +245,7 @@ async function writeStagedFile(path: string, content: string | Uint8Array, mode:
   }
 }
 
+/** 所有暂存写入都必须成功；任一失败就整体回滚，避免容器看到半套输入。 */
 async function allStagedFilesWritten(writes: Promise<void>[]) {
   return (await Promise.allSettled(writes)).every(result => result.status === 'fulfilled')
 }
@@ -287,6 +322,11 @@ export interface WarmContainer extends RunnerProcess {
   activate: (launch: RunnerLaunch, signal: AbortSignal, authorize: () => Promise<boolean>) => Promise<HaiResult<RunnerProcess>>
 }
 
+/**
+ * 预热待命容器的入口：先确认 /input 和 /output 为空，向宿主回一个 '+'，
+ * 收到宿主的 '+' 后读取 warm-launch.json 并 exec 真正的命令。
+ * 这样宿主可以在容器已启动后一次性写入输入和命令，再原子地交出去。
+ */
 const STANDBY = `
 import json, os, sys
 if os.listdir('/input') or os.listdir('/output'):
@@ -302,6 +342,10 @@ command, *args = json.loads(data)
 os.execvp(command, [command, *args])
 `
 
+/**
+ * 校验并解码 /input 文件：最多 8 个、Base64 合法、解码后总量不超过
+ * min(50 MiB, scratchMiB)。返回 undefined 表示输入不合法，由调用方拒绝启动。
+ */
 function decodeInputs(inputs: Record<string, string>, resources: RunnerResources) {
   const budget = Math.min(MAX_FILE_BYTES, resources.scratchMiB * 1024 * 1024)
   const entries = Object.entries(inputs)
@@ -417,8 +461,8 @@ export async function startContainer(
       await rm(temporary, { recursive: true, force: true })
   }
 
+  // 只接受 Linux cgroup v2 且引擎能限制 CPU、内存和进程数，否则不启动受管容器。
   try {
-    // 仅 Linux cgroup v2 上启用资源受管容器。
     const mode = engine === 'podman'
       ? await cli(engine, ['info', '--format', '{{.Host.CgroupsVersion}} {{join .Host.CgroupControllers ","}}'])
       : await cli(engine, ['info', '--format', '{{.OSType}} {{.CgroupVersion}} {{.CPUCfsQuota}} {{.MemoryLimit}} {{.PidsLimit}}'])
@@ -427,6 +471,7 @@ export async function startContainer(
       : mode !== 'linux 2 true true true') {
       return unavailable()
     }
+    // 镜像自带卷会和 Runner 的私有挂载冲突，直接拒绝。
     const imageVolumes = await cli(engine, [
       'image',
       'inspect',
@@ -437,6 +482,7 @@ export async function startContainer(
     if (imageVolumes !== 'null' && imageVolumes !== '{}')
       return unavailable()
 
+    // internal 策略要求引擎里已有被标记为内部网络的名称，防止任务借网络访问外网。
     if (environment.networkPolicy === 'internal') {
       const isolated = await cli(engine, [
         'network',
@@ -450,6 +496,7 @@ export async function startContainer(
     }
 
     const key = await engineKey(engine)
+    // 创建前先落库“尝试”凭据：引擎返回结果不明时，原节点仍能按暂存目录和标签核验容器是否存在。
     temporary = await mkdtemp(join((await stagingRoot()).path, 'hai-runner-'))
     await chmod(temporary, 0o700)
     attempt = {
@@ -519,6 +566,8 @@ export async function startContainer(
       return invalid()
     }
 
+    // 把临时空间拆成固定挂载：/state 存配置与会话状态，/workspace 是私有可写区，
+    // /tmp 放临时文件；有 inputs 时再分一块 /output。每块都是独立 tmpfs，大小按 scratchMiB 计算。
     const state = Math.max(1, Math.floor(resources.scratchMiB / 8))
     const output = decoded
       ? Math.min(Math.floor(resources.scratchMiB / 2), resources.scratchMiB - state - workspaceMiB - 1)
@@ -540,6 +589,8 @@ export async function startContainer(
       return ['--tmpfs', `/${name}:rw,nosuid,nodev,mode=1777,size=${size}m${execution}`]
     })
 
+    // 安全边界：只读根文件系统、丢弃全部 capability、禁止提权、私有 cgroup/IPC、
+    // 网络默认为 none，内存与 swap 相同，输入和配置只读挂载，入口固定为 /bin/sh。
     const create = [
       'container',
       'create',
@@ -606,6 +657,7 @@ export async function startContainer(
     }
     id = created
     await rm(envFile, { force: true })
+    // 把完整 ID 补记到同一条尝试上；写入以原尝试为条件，避免并发覆盖。
     const receipt = await record({ ...attempt, id }, attempt)
     if (signal.aborted || !receipt.success) {
       const stopped = await removeContainer(id)
@@ -697,6 +749,11 @@ export async function startContainer(
           return unavailable()
         }
       },
+      /**
+       * 读取 /output 里的一份普通文件，返回 Base64。
+       * 只有带 inputs（含空对象）的启动才分配 /output；容器已停止、取消或参数非法时直接失败。
+       * 超过 256 KiB 的内容交给序列化工作线程，避免阻塞轮询线程。
+       */
       async artifact(name, maxBytes) {
         if (!decoded || stopRequested || signal.aborted || !artifactName.test(name)
           || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_FILE_BYTES) {
@@ -736,6 +793,11 @@ export async function startContainer(
           return invalid()
         }
       },
+      /**
+       * 抓取 /workspace 的文件树，返回相对路径 → Base64。
+       * 需要启动时用 workspace 初始化，并由镜像里的 Node.js 在容器内遍历；
+       * 只读普通文件，跳过 .git 和特殊文件，maxBytes 不能超过工作区预算。
+       */
       async snapshot(maxBytes) {
         if (!project || stopRequested || signal.aborted || !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > workspaceBudget)
           return invalid()
@@ -779,6 +841,7 @@ export async function startContainer(
       close: stop,
     }
     if (warm) {
+      // 待命容器必须在一个字节内回 '+'，否则视为启动失败；15 秒内没有输出则回收容器。
       const readySignal = AbortSignal.any([
         signal,
         AbortSignal.timeout(15_000),
@@ -834,6 +897,7 @@ export async function startContainer(
 
 /**
  * 启动完全无用户输入的单次候选容器，等待固定协议就绪。
+ * 只允许离线环境且临时空间至少 4 MiB，避免待命容器无法分配输入输出。
  * @example 模块内部上下文
  * ```ts
  * function prepare(settings: RunnerConfig, environment: RunnerEnvironment) {

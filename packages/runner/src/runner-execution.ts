@@ -12,6 +12,7 @@ import { confirmRunnerProcessReleased } from './runner-process.js'
 import { HaiRunnerError } from './runner-types.js'
 
 const logger = core.logger.child({ module: 'runner' })
+/** 未初始化或正在关闭时所有公开操作统一返回该错误，不暴露内部状态。 */
 const inactive = core.module.createNotInitializedKit(HaiRunnerError.NOT_INITIALIZED, () => runnerM('runner_notInitialized')).result
 
 /**
@@ -28,6 +29,7 @@ interface LocalExecution {
   cancellation?: Promise<HaiResult<void>>
 }
 
+/** 持久化提交、输出和单条事件共用的 JSON 字节上限。 */
 const MAX_PAYLOAD_BYTES = 512 * 1024
 
 /**
@@ -42,20 +44,24 @@ export function invalidRunnerInput() {
   return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
 }
 
+/** 资源释放无法确认时统一返回该错误，让调用方保留原任务占用等待核验。 */
 function cleanupUnconfirmed() {
   return core.err(HaiRunnerError.CLEANUP_UNCONFIRMED, runnerM('runner_cleanupUnconfirmed'))
 }
 
+/** 主体不匹配或记录不存在时使用同一个错误，避免泄漏其他主体的执行是否存在。 */
 function notFound() {
   return core.err(HaiRunnerError.NOT_FOUND, runnerM('runner_notFound'))
 }
 
+/** 校验可信主体和执行 ID；查询、取消和核验都先过这一关，非法输入统一返回 INVALID。 */
 function validAddress(scope: RunnerScope, id: string) {
   return !!scope && typeof scope.tenantId === 'string' && typeof scope.userId === 'string'
     && scope.tenantId.length > 0 && scope.tenantId.length <= 200
     && scope.userId.length > 0 && scope.userId.length <= 200 && /^[a-f\d]{64}$/u.test(id)
 }
 
+/** JSON 序列化后检查字节上限；循环引用或不可序列化的值按超限处理，避免抛异常。 */
 function bounded(input: unknown) {
   try {
     return Buffer.byteLength(JSON.stringify(input)) <= MAX_PAYLOAD_BYTES
@@ -108,6 +114,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   const poolKey = (kind: string, key: string) => `${kind}:${key}`
   const stillUnconfirmed = async () => false
 
+  /**
+   * 结算一次本地执行：先释放容器/进程，并在未确认时登记待清理回调；
+   * 若取消请求发生失败，则改为先取消拥有权再释放，最后统一写终态。
+   * 写终态失败只记录日志，保留待清理回调供关闭阶段重试。
+   */
   async function settle(id: string, current: RunnerStore, output: RunnerJson | undefined, release: () => Promise<boolean>, requested?: Promise<HaiResult<void>>) {
     const stopped = await release()
     if (!stopped)
@@ -127,6 +138,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       logger.warn('Managed execution final state could not be committed', { executionId: id, code: result.error.code })
   }
 
+  /**
+   * 启动一个待命容器并登记到 standby。
+   * 容器就绪后等待“被任务转交”或“容器自行退出”；提前取消、池注销和节点关闭都走 release，
+   * 未转交的预热记录按取消结算，已转交的容器由新任务持有。
+   */
   function prewarm(claim: RunnerClaim, pool: RunnerWarmPool, current: RunnerStore, settings: RunnerConfig) {
     const abort = new AbortController()
     const environment = claim.request.environment!
@@ -191,6 +207,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     running.set(claim.id, { abort, done, renewAt: performance.now() + settings.pollMs })
   }
 
+  /**
+   * 为一次领取创建执行上下文并运行处理器。
+   * 启动容器前再次续租，确保只有仍持有租约的代次能启动；取消或失租时 abort 会关闭进程。
+   * 处理器抛错只记录日志，输出缺失使任务结算为 failed（handler-failed）。
+   */
   function launch(claim: RunnerClaim, handler: RunnerHandler, current: RunnerStore, settings: RunnerConfig, holder: RunnerOwner, warmed?: WarmContainer) {
     const abort = new AbortController()
     let process: Promise<HaiResult<RunnerProcess>> | undefined
@@ -286,6 +307,10 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     running.set(claim.id, { abort, done, renewAt: performance.now() + settings.pollMs })
   }
 
+  /**
+   * 领取并启动一条任务；命中预热记录时把容器转交给处理器，否则冷启动。
+   * 领取后再次检查登记是否仍有效、节点是否正在关闭；条件变化时取消本次领取，避免用错处理器。
+   */
   async function claimWork(current: RunnerStore, settings: RunnerConfig, holder: RunnerOwner, category: 'control' | 'tool' | 'default') {
     const registrations = new Map(handlers)
     const currentPools = [
@@ -329,6 +354,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
   }
 
+  /**
+   * 单次轮询：先续租所有本地执行，再按需跑过期结算和保留清理，然后依次领取
+   * control、tool、default 三类任务，最后为每个池补足预热目标。
+   * tick 未结束时直接跳过本轮；任何异常都会中止本地执行，避免带着未知状态继续调度。
+   */
   function poll() {
     const { store: current, config: settings, owner: holder } = runtime
     if (tick || !current || !settings || !holder)
@@ -405,6 +435,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }).finally(() => { tick = undefined })
   }
 
+  /** 执行节点的轮询定时器不阻止进程退出，由宿主自己的生命周期维持常驻。 */
   function start(config: RunnerConfig) {
     sweepAt = 0
     pruneAt = 0
@@ -415,12 +446,17 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
   }
 
+  /** 停止一条本地执行：先登记取消请求再 abort，让清理和结算都发生在同一次调用里。 */
   function stopLocalExecution(current: RunnerStore, id: string, execution: LocalExecution) {
     execution.cancellation ??= current.cancelOwned(id).catch(cleanupUnconfirmed)
     execution.abort.abort()
     return Promise.all([execution.cancellation, execution.done])
   }
 
+  /**
+   * 注销处理器或池时回收尚未转交的预热资源。
+   * 先等待在途领取结束，避免刚被任务接管的容器被当成待回收对象关闭。
+   */
   function stopWarmReservations(current: RunnerStore, matches: (pool: RunnerWarmPool) => boolean) {
     const retiring = [...warmReservations].filter(([, pool]) => matches(pool))
     const stop = () => {
@@ -437,11 +473,16 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       stop()
   }
 
+  /** 取当前所有本地执行的取消请求；调用两次是可重入的，第二次会带上已登记的结果。 */
   function stopLocal() {
     const current = runtime.store!
     return [...running].map(([id, execution]) => stopLocalExecution(current, id, execution))
   }
 
+  /**
+   * 关闭前排空本地执行：停止领取、等待在途轮询、收集所有取消和清理结果。
+   * 返回 false 表示仍有资源释放未确认，调用方应保留数据库连接继续核验。
+   */
   async function drain(): Promise<boolean> {
     const stopping = stopLocal()
     await tick
@@ -456,6 +497,10 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     return pendingCleanup.size === 0
   }
 
+  /**
+   * 有期限地排空本地执行。期限用完仍返回 CLEANUP_UNCONFIRMED；
+   * 成功时才清理定时器和登记表，避免关闭期间新任务被领取。
+   */
   async function close(onDrained: () => void): Promise<HaiResult<void>> {
     let deadline: NodeJS.Timeout | undefined
     try {
