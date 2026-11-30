@@ -42,7 +42,7 @@ import {
   branchNameSchema,
   sessionIdentitySchema,
 } from './ai-acp-config.js'
-import { acpError, ACPFailure } from './ai-acp-errors.js'
+import { acpError, ACPFailure, ACPStartupCleanupFailure } from './ai-acp-errors.js'
 import { createGitOperations } from './ai-acp-git.js'
 import { createACPPlatform } from './ai-acp-platform.js'
 import { diffSnapshot, publishSnapshot, readGitSnapshot } from './ai-acp-project.js'
@@ -120,10 +120,13 @@ export function createACPOperations(
   }
   const live = new Map<string, LiveSession>()
   const connections = new Set<ACPConnection>()
+  const failedStarts = new Map<string, () => Promise<void>>()
+  const pendingCleanup = new Set<() => Promise<void>>()
   const limits = ACPConfigSchema.parse(config.acp ?? {})
   const pending = new Set<Promise<unknown>>()
   const stopping = new Map<string, Promise<void>>()
   let closed = false
+  let closing: Promise<void> | undefined
   const agentRegistry = createResourceRegistry(
     agents,
     ACPAgentSchema,
@@ -340,15 +343,27 @@ export function createACPOperations(
     })
     if (!version)
       throw new ACPFailure('busy')
+    let released = false
     return async () => {
-      if (
-        !(await locks.compareAndSwap(key, {
+      if (released)
+        return
+      try {
+        const updated = await locks.compareAndSwap(key, {
           expectedVersion: version,
           data: { owner: null },
-        }))
-      ) {
-        throw new ACPFailure('cleanup')
+        })
+        // 若上次响应丢失，读回确认旧 owner 已释放；不要影响后来取得锁的 owner。
+        if (!updated && (await locks.readVersioned(key))?.data.owner === owner)
+          throw new ACPFailure('cleanup')
       }
+      catch (error) {
+        if (error instanceof ACPFailure)
+          throw error
+        const failure = new ACPFailure('cleanup')
+        failure.cause = error
+        throw failure
+      }
+      released = true
     }
   }
   // 定义删改与创建会话绑定共享一把 CAS 锁，避免先检查无引用、随后被会话引用的竞态。
@@ -361,19 +376,42 @@ export function createACPOperations(
       await release()
     }
   }
+  async function finishCleanup(cleanup: () => Promise<void>) {
+    try {
+      await cleanup()
+    }
+    catch (error) {
+      pendingCleanup.add(cleanup)
+      throw error
+    }
+  }
+
   async function workspaceOperation<T>(
     workspace: Workspace,
     action: (runtime: ACPRuntime) => Promise<T>,
   ) {
     const release = await acquire(`${workspaceKey(workspace)}:main`)
     let runtime: ACPRuntime | undefined
+    let startupCleanup: (() => Promise<void>) | undefined
     try {
       runtime = await openRuntime(workspace)
       return await action(runtime)
     }
+    catch (error) {
+      if (error instanceof ACPStartupCleanupFailure)
+        startupCleanup = error.retryCleanup
+      throw error
+    }
     finally {
-      await runtime?.close()
-      await release()
+      const cleanup = async () => {
+        await startupCleanup?.()
+        await runtime?.close()
+        await release()
+      }
+      if (startupCleanup)
+        pendingCleanup.add(cleanup)
+      else
+        await finishCleanup(cleanup)
     }
   }
   async function unique<T>(store: AIRelStore<T>, id: string, data: T) {
@@ -418,7 +456,30 @@ export function createACPOperations(
       ...native.env,
     })
   }
-  async function stop(id: string) {
+  function retainStartupCleanup(error: unknown): never {
+    if (error instanceof ACPStartupCleanupFailure)
+      pendingCleanup.add(error.retryCleanup)
+    throw error
+  }
+  async function checkConnection(transport: ACPTransport, options: ACPClientOptions) {
+    const connection = await connectACP(transport, options, limits)
+    try {
+      await connection.close()
+    }
+    catch (error) {
+      throw new ACPStartupCleanupFailure(connection.close, undefined, error)
+    }
+    return connection.initialized
+  }
+  async function closeConnection(connection: ACPConnection) {
+    await connection.close()
+    connections.delete(connection)
+  }
+
+  async function stop(id: string, expected?: LiveSession) {
+    const current = live.get(id)
+    if (expected && ((current && current !== expected) || failedStarts.has(id)))
+      throw new ACPFailure('closed')
     const existing = stopping.get(id)
     if (existing)
       return existing
@@ -432,6 +493,12 @@ export function createACPOperations(
     }
   }
   async function stopOne(id: string) {
+    const retry = failedStarts.get(id)
+    if (retry) {
+      await retry()
+      failedStarts.delete(id)
+      return
+    }
     const current = live.get(id)
     if (!current)
       return
@@ -453,6 +520,19 @@ export function createACPOperations(
     await current.release()
     live.delete(id)
   }
+  async function closeSession(id: string, expected?: LiveSession) {
+    sessionIdentitySchema.parse(id)
+    if (live.has(id) || failedStarts.has(id))
+      return stop(id, expected)
+    const owned = (await locks.readVersioned(`session:${id}`))?.data.owner
+    if (live.has(id) || failedStarts.has(id))
+      return stop(id, expected)
+    if (owned)
+      throw new ACPFailure('busy')
+    const info = await get(sessions, id)
+    if (info.status === 'opening' || info.status === 'active')
+      throw new ACPFailure('busy')
+  }
   async function start(
     info: ACPSessionInfo,
     options: ACPClientOptions,
@@ -461,6 +541,7 @@ export function createACPOperations(
   ) {
     const releaseSession = ownedSession ?? await acquire(`session:${info.id}`)
     let releaseDirectory: (() => Promise<void>) | undefined
+    let releasePrepare: (() => Promise<void>) | undefined
     let runtime: ACPRuntime | undefined
     let connection: ACPConnection | undefined
     let recordMutable = operation === 'create'
@@ -520,30 +601,26 @@ export function createACPOperations(
         checkStorage(workspace, info)
         const directory = sessionDirectory(info)
         if (operation === 'create') {
-          const releasePrepare = info.newWorktree
+          releasePrepare = info.newWorktree
             ? await acquire(`${workspaceKey(workspace)}:main`)
             : undefined
-          try {
-            runtime = await openRuntime(workspace)
-            info.resource = runtime.resource
-            await sessions.save(info.id, info)
-            const git = createGitOperations(workspace, runtime)
-            await git.prepare()
-            const layout = describeWorkspace(workspace, runtime, info)
-            if (info.newWorktree) {
-              await runtime.file('mkdir', 'sessions')
-              // 独占新目录后才保存其归属；已有目录可能来自已经移除记录的历史会话。
-              await runtime.file('mkdir-exclusive', directory)
-            }
-            info.workspace = layout
-            info.cwd = layout.repositories.find(repo => repo.id === info.repositoryId)?.path ?? layout.path
-            await sessions.save(info.id, info)
-            if (info.newWorktree)
-              await git.createWorktree(info.id, info.branch!)
+          runtime = await openRuntime(workspace)
+          info.resource = runtime.resource
+          await sessions.save(info.id, info)
+          const git = createGitOperations(workspace, runtime)
+          await git.prepare()
+          const layout = describeWorkspace(workspace, runtime, info)
+          if (info.newWorktree) {
+            await runtime.file('mkdir', 'sessions')
+            // 独占新目录后才保存其归属；已有目录可能来自已经移除记录的历史会话。
+            await runtime.file('mkdir-exclusive', directory)
           }
-          finally {
-            await releasePrepare?.()
-          }
+          info.workspace = layout
+          info.cwd = layout.repositories.find(repo => repo.id === info.repositoryId)?.path ?? layout.path
+          await sessions.save(info.id, info)
+          if (info.newWorktree)
+            await git.createWorktree(info.id, info.branch!)
+          await releasePrepare?.()
         }
         else {
           runtime = await openRuntime(workspace)
@@ -607,14 +684,48 @@ export function createACPOperations(
       return handle(info.id, value)
     }
     catch (error) {
-      await connection?.close()
-      await runtime?.close()
-      info.status = 'failed'
-      info.resource = undefined
-      if (recordMutable)
-        await sessions.save(info.id, info)
-      await releaseDirectory?.()
-      await releaseSession()
+      const startup = error instanceof ACPStartupCleanupFailure
+        ? error
+        : undefined
+      const resource = startup?.resource ?? runtime?.resource
+      let resourcesStopped = false
+      const cleanup = async () => {
+        if (!resourcesStopped) {
+          await startup?.retryCleanup()
+          await connection?.close()
+          await runtime?.close()
+          resourcesStopped = true
+        }
+        if (recordMutable || resource) {
+          if (recordMutable)
+            info.status = 'failed'
+          info.resource = undefined
+          await sessions.save(info.id, info)
+        }
+        await releasePrepare?.()
+        await releaseDirectory?.()
+        await releaseSession()
+      }
+      if (startup) {
+        failedStarts.set(info.id, cleanup)
+        if (resource) {
+          info.resource = resource
+          await sessions.save(info.id, info)
+        }
+      }
+      else {
+        try {
+          await cleanup()
+        }
+        catch (cleanupError) {
+          failedStarts.set(info.id, cleanup)
+          if (resource && !resourcesStopped && !info.resource) {
+            info.resource = resource
+            await sessions.save(info.id, info)
+          }
+          throw cleanupError
+        }
+      }
       throw error
     }
   }
@@ -634,7 +745,7 @@ export function createACPOperations(
       if (!info.workspaceId || (request && !info.newWorktree))
         throw new ACPFailure('unsupported')
       // 关闭执行环境后才发布，防止后台工具仍修改文件；后续使用显式 resume。
-      await stop(id)
+      await closeSession(id, expected)
       const release = await acquire(`session:${id}`)
       try {
         const current = await get(sessions, id)
@@ -852,7 +963,7 @@ export function createACPOperations(
        * const result = await session.close()
        * ```
        */
-      close: () => protect(() => stop(id)),
+      close: () => protect(() => closeSession(id, expected)),
     }
   }
   return {
@@ -1021,34 +1132,17 @@ export function createACPOperations(
                 mcpServers: [],
                 modelId: agent.defaultModelId ?? agent.modelIds[0],
               }
-              const connection = await connectACP(
-                await launchAgent(agent, runtime, info),
-                options,
-                limits,
-              )
-              try {
-                return connection.initialized
-              }
-              finally {
-                await connection.close()
-              }
+              return checkConnection(await launchAgent(agent, runtime, info), options)
             })
           }
-          const connection = await connectACP(
+          return checkConnection(
             {
               type: agent.transport,
               url: agent.url,
               headers: resolveEnvironment(agent.headerEnv),
             },
             options,
-            limits,
-          )
-          try {
-            return connection.initialized
-          }
-          finally {
-            await connection.close()
-          }
+          ).catch(retainStartupCleanup)
         }),
     },
     workspaces: {
@@ -1397,7 +1491,7 @@ export function createACPOperations(
       /**
        * 关闭本进程拥有的会话并释放锁，不删除历史和工程内容。
        * @param id - 框架会话 ID。
-       * @returns 关闭完成的 HaiResult；不允许关闭其他进程拥有的执行环境。
+       * @returns 关闭完成的 HaiResult；仍在启动或由其他进程持有时返回 ACP_BUSY。
        * @example
        * ```ts
        * import { ai } from '@h-ai/ai'
@@ -1406,7 +1500,7 @@ export function createACPOperations(
        * const result = await ai.acp.sessions.close('task-1')
        * ```
        */
-      close: (id: string) => protect(() => stop(id)),
+      close: (id: string) => protect(() => closeSession(id)),
       /**
        * 回收停止后由框架登记的干净工作树；调用方须先停止独立预览。
        * @param id - 框架会话 ID；仅支持记录了归属的独立 Git 会话。
@@ -1489,7 +1583,7 @@ export function createACPOperations(
      */
     connect: (transport: ACPTransport, options: ACPClientOptions = {}) =>
       protect(async () => {
-        const connection = await connectACP(transport, options, limits)
+        const connection = await connectACP(transport, options, limits).catch(retainStartupCleanup)
         connections.add(connection)
         return {
           info: connection.initialized,
@@ -1579,11 +1673,7 @@ export function createACPOperations(
            * const result = await connection.close()
            * ```
            */
-          close: () =>
-            protect(async () => {
-              await connection.close()
-              connections.delete(connection)
-            }),
+          close: () => protect(() => closeConnection(connection)),
         }
       }),
     /**
@@ -1598,31 +1688,35 @@ export function createACPOperations(
      * await ai.close()
      * ```
      */
-    async close() {
+    close() {
+      if (closing)
+        return closing
       closed = true
-      await platform.close()
-      await Promise.allSettled(
-        [
+      closing = (async () => {
+        await platform.close()
+        await Promise.allSettled([
           ...live.values(),
-        ].map(value => value.connection.cancel()),
-      )
-      await Promise.allSettled(
-        [...connections].map(connection => connection.close()),
-      )
-      await Promise.allSettled([...pending])
-      const results = await Promise.allSettled([
-        ...live.keys(),
-      ].map(stop))
-      const more = await Promise.allSettled(
-        [...connections].map(connection => connection.close()),
-      )
-      connections.clear()
-      if ([
-        ...results,
-        ...more,
-      ].some(result => result.status === 'rejected')) {
-        throw new ACPFailure('cleanup')
-      }
+        ].map(value => value.connection.cancel()))
+        await Promise.allSettled([...connections].map(closeConnection))
+        await Promise.allSettled([...pending])
+        const results = await Promise.allSettled([
+          ...live.keys(),
+          ...failedStarts.keys(),
+        ].map(id => stop(id)))
+        const more = await Promise.allSettled([...connections].map(closeConnection))
+        const cleanups = await Promise.allSettled([...pendingCleanup].map(async (cleanup) => {
+          await cleanup()
+          pendingCleanup.delete(cleanup)
+        }))
+        if ([
+          ...results,
+          ...more,
+          ...cleanups,
+        ].some(result => result.status === 'rejected')) {
+          throw new ACPFailure('cleanup')
+        }
+      })().finally(() => { closing = undefined })
+      return closing
     },
   }
   async function createGitOperationsInput(id: string, runtime: ACPRuntime) {

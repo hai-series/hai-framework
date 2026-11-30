@@ -25,6 +25,7 @@ const tracedMethods = new Set([
 ])
 let mcpServers = []
 let pending
+let cancellations = 0
 const line = createInterface({ input: process.stdin })
 line.on('line', async (text) => {
   const message = JSON.parse(text)
@@ -45,7 +46,9 @@ line.on('line', async (text) => {
     })
   if (method === 'initialize') {
     return reply({
-      protocolVersion: 1,
+      protocolVersion: process.argv.includes('--incompatible-version')
+        ? 999
+        : 1,
       agentInfo: { name: 'fixture', version: '1' },
       agentCapabilities: {
         loadSession: resumable,
@@ -97,6 +100,7 @@ line.on('line', async (text) => {
   if (method === 'session/set_mode' || method === 'session/set_config_option')
     return reply({ configOptions: [] })
   if (method === 'session/cancel') {
+    cancellations++
     if (pending) {
       send({
         id: pending,
@@ -140,6 +144,10 @@ line.on('line', async (text) => {
     }
     if (content === 'pid') {
       event(params.sessionId, String(process.pid))
+      return reply({ stopReason: 'end_turn' })
+    }
+    if (content === 'cancel-count') {
+      event(params.sessionId, String(cancellations))
       return reply({ stopReason: 'end_turn' })
     }
     if (content === 'mcp') {

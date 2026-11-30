@@ -1,3 +1,4 @@
+import type { ACPSessionInfo } from './ai-acp-types.js'
 import { core } from '@h-ai/core'
 import { ZodError } from 'zod'
 import { aiM } from '../ai-i18n.js'
@@ -54,6 +55,25 @@ export class ACPFailure extends Error {
     super(kind)
   }
 }
+
+/**
+ * 启动未能交付资源时，将仍需执行的清理转交给持有锁的宿主。
+ * @example 模块内部上下文
+ * ```ts
+ * async function retry(error: ACPStartupCleanupFailure) { await error.retryCleanup() }
+ * ```
+ */
+export class ACPStartupCleanupFailure extends ACPFailure {
+  constructor(
+    readonly retryCleanup: () => Promise<void>,
+    readonly resource?: ACPSessionInfo['resource'],
+    cause?: unknown,
+  ) {
+    super('cleanup', resource)
+    this.cause = cause
+  }
+}
+
 const mappings = {
   invalid: ['ACP_INVALID_REQUEST', 'ai_acpInvalid'],
   missing: ['ACP_NOT_FOUND', 'ai_acpNotFound'],

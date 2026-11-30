@@ -4,7 +4,7 @@ import type { ACPTransport } from './ai-acp-types.js'
 import { mkdir, realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import process from 'node:process'
-import { ACPFailure } from './ai-acp-errors.js'
+import { ACPFailure, ACPStartupCleanupFailure } from './ai-acp-errors.js'
 import { engineEnvironment, execute } from './ai-acp-process.js'
 
 // 同一段文件操作代码在宿主和容器执行，拒绝链接、路径逃逸及覆盖已有文件。
@@ -50,6 +50,26 @@ const fs = require('node:fs/promises'); const path = require('node:path');
  }
  else throw Error('operation');
 })().catch(() => { process.exitCode = 1 });`
+
+async function removeContainer(engine: 'docker' | 'podman', container: string): Promise<void> {
+  try {
+    await execute(engine, ['rm', '--force', container])
+  }
+  catch {
+    // 清理响应可能已经丢失。只有引擎成功查询且确认容器不存在，才算释放。
+    const absent = await execute(engine, [
+      'ps',
+      '--all',
+      '--filter',
+      `id=${container}`,
+      '--format',
+      '{{.ID}}',
+    ])
+      .then(listed => !listed, () => false)
+    if (!absent)
+      throw new ACPFailure('cleanup', { engine, container })
+  }
+}
 
 /**
  * 显式引擎不降级；auto 只选择实际可用的引擎。
@@ -132,7 +152,14 @@ export async function openRuntime(
       await execute(engine, ['start', container])
     }
     catch (error) {
-      await execute(engine, ['rm', '-f', container])
+      const resource = { engine, container }
+      const cleanup = () => removeContainer(resource.engine, resource.container)
+      try {
+        await cleanup()
+      }
+      catch (cleanupError) {
+        throw new ACPStartupCleanupFailure(cleanup, resource, new AggregateError([error, cleanupError], 'ACP container startup and cleanup failed'))
+      }
       throw error
     }
   }
@@ -361,14 +388,8 @@ process.stdout.write(fs.mkdtempSync(path.join(base, 'hai-acp-git-')));
     async close() {
       if (closed)
         return
-      if (engine && container) {
-        try {
-          await execute(engine, ['rm', '--force', container])
-        }
-        catch {
-          throw new ACPFailure('cleanup', { engine, container })
-        }
-      }
+      if (engine && container)
+        await removeContainer(engine, container)
       closed = true
     },
   }

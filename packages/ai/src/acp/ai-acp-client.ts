@@ -21,7 +21,7 @@ import { createHttpStream } from '@agentclientprotocol/sdk/experimental/http-cli
 import { createWebSocketStream } from '@agentclientprotocol/sdk/experimental/ws-client'
 import { WebSocket } from 'ws'
 import { ACPConfigSchema } from './ai-acp-config.js'
-import { ACPFailure } from './ai-acp-errors.js'
+import { ACPFailure, ACPStartupCleanupFailure } from './ai-acp-errors.js'
 import { windowsACPCommand } from './ai-acp-process-windows.js'
 import { baseEnvironment, stopProcess } from './ai-acp-process.js'
 
@@ -282,6 +282,11 @@ export async function connectACP(
         try {
           await stop()
         }
+        catch (error) {
+          if (error instanceof ACPFailure && error.kind === 'cleanup')
+            throw error
+          throw new ACPFailure('cleanup')
+        }
         finally {
           connection.close()
         }
@@ -350,8 +355,12 @@ export async function connectACP(
     catch (error) {
       if (failure)
         throw failure
-      if (reason)
+      if (reason && error !== reason) {
+        if (error instanceof ACPFailure && error.kind === 'cleanup')
+          throw error
+        await close()
         throw reason
+      }
       throw error
     }
     finally {
@@ -413,7 +422,7 @@ export async function connectACP(
           routes.delete(sessionId)
         sessionId = undefined
       }
-      let activePrompt: AbortController | undefined
+      let activePrompt: { controller: AbortController, done: Promise<unknown> } | undefined
       async function prompt(content: ContentBlock[], signal?: AbortSignal) {
         if (activePrompt)
           throw new ACPFailure('busy')
@@ -457,24 +466,22 @@ export async function connectACP(
           }
         }
         listeners.add(listener)
-        activePrompt = new AbortController()
+        const controller = new AbortController()
+        const response = request(
+          () => connection.agent.request(methods.agent.session.prompt, { sessionId: sessionId!, prompt: content }),
+          limits.promptTimeout,
+          signal
+            ? AbortSignal.any([controller.signal, signal])
+            : controller.signal,
+          sessionId,
+          output => output.stopReason === 'cancelled',
+        )
+        activePrompt = { controller, done: response }
         try {
-          const response = await request(
-            () =>
-              connection.agent.request(methods.agent.session.prompt, {
-                sessionId: sessionId!,
-                prompt: content,
-              }),
-            limits.promptTimeout,
-            signal
-              ? AbortSignal.any([activePrompt.signal, signal])
-              : activePrompt.signal,
-            sessionId,
-            output => output.stopReason === 'cancelled',
-          )
-          if (response.stopReason === 'cancelled')
+          const result = await response
+          if (result.stopReason === 'cancelled')
             throw new ACPFailure('cancelled')
-          return { ...response, text, events }
+          return { ...result, text, events }
         }
         finally {
           listeners.delete(listener)
@@ -509,8 +516,8 @@ export async function connectACP(
           return () => listeners.delete(listener)
         },
         /**
-         * 发送原生取消通知并触发正在执行轮次的取消期限。
-         * @returns 通知发送后的 Promise；本轮终止由 prompt 的取消期限保证。
+         * 通过正在执行的轮次发送一次原生取消通知，并等待确认或清理。
+         * @returns 当前轮已取消或没有活动轮次时完成；对端未确认时以超时或清理错误失败。
          * @example
          * ```ts
          * // 模块内部，connection 为 connectACP 返回值，异常由业务边界转换。
@@ -518,11 +525,18 @@ export async function connectACP(
          * ```
          */
         cancel: async () => {
-          activePrompt?.abort()
-          if (sessionId && !closed) {
-            await connection.agent.notify(methods.agent.session.cancel, {
-              sessionId,
-            })
+          const current = activePrompt
+          if (!current)
+            return
+          current.controller.abort()
+          try {
+            await current.done
+          }
+          catch (error) {
+            if (!(error instanceof ACPFailure && error.kind === 'cancelled'))
+              throw error
+            if (closed)
+              throw new ACPFailure('timeout')
           }
         },
         /**
@@ -729,7 +743,12 @@ export async function connectACP(
     }
   }
   catch (error) {
-    await close()
+    try {
+      await close()
+    }
+    catch (cleanupError) {
+      throw new ACPStartupCleanupFailure(close, undefined, new AggregateError([error, cleanupError], 'ACP handshake and cleanup failed'))
+    }
     throw error
   }
 }

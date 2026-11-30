@@ -90,6 +90,108 @@ describe('aCP managed session E2E', () => {
     expect((await ai.acp.sessions.create({ agentId: 'fixture', workspaceId: 'project' })).success).toBe(true)
   }, 20000)
 
+  it('启动中的会话报告 busy，旧句柄不能关闭恢复后的执行环境', async () => {
+    await workspace()
+    const options = { id: 'opening-session', agentId: 'fixture', workspaceId: 'project' }
+    let release!: () => void
+    let reached!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const inserted = new Promise<void>((resolve) => {
+      reached = resolve
+    })
+    const execute = reldb.sql.execute.bind(reldb.sql)
+    const intercepted = vi.spyOn(reldb.sql, 'execute').mockImplementation(async (sql, params) => {
+      const result = await execute(sql, params)
+      if (sql.startsWith('INSERT INTO hai_ai_acp_sessions ') && params?.includes(options.id)) {
+        reached()
+        await gate
+      }
+      return result
+    })
+    const creation = ai.acp.sessions.create(options)
+    try {
+      await inserted
+      expect(await ai.acp.sessions.close(options.id)).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:074' },
+      })
+      release()
+      const first = value(await creation)
+      value(await first.close())
+      const resumed = value(await ai.acp.sessions.resume(options.id))
+      expect(await first.close()).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:081' },
+      })
+      expect(value(await resumed.prompt(prompt('continued'))).text).toBe('continued')
+      value(await ai.acp.sessions.close(options.id))
+    }
+    finally {
+      release()
+      await creation
+      intercepted.mockRestore()
+    }
+  }, 20000)
+
+  it('目录锁已释放时可重试释放会话锁', async () => {
+    await workspace()
+    const id = 'partial-close'
+    const session = value(await ai.acp.sessions.create({ id, agentId: 'fixture', workspaceId: 'project' }))
+    const execute = reldb.sql.execute.bind(reldb.sql)
+    let failed = false
+    const intercepted = vi.spyOn(reldb.sql, 'execute').mockImplementation((sql, params) => {
+      if (!failed && sql.startsWith('UPDATE hai_ai_acp_locks ') && params?.includes(`session:${id}`)) {
+        failed = true
+        throw new Error('Controlled session lock release failure')
+      }
+      return execute(sql, params)
+    })
+    try {
+      expect(await session.close()).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:084' },
+      })
+      value(await session.close())
+      const reopened = value(await ai.acp.sessions.resume(id))
+      value(await reopened.close())
+    }
+    finally { intercepted.mockRestore() }
+  }, 20000)
+
+  it.skipIf(process.platform === 'win32')('握手失败且进程无法停止时保留工作区占用供重试', async () => {
+    await workspace()
+    value(await ai.acp.agents.register({
+      id: 'incompatible',
+      name: 'Incompatible',
+      mode: 'embedded',
+      command: process.execPath,
+      args: [fixture, '--incompatible-version'],
+    }))
+    const id = 'failed-handshake'
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+      throw Object.assign(new Error('Controlled process cleanup failure'), { code: 'EACCES' })
+    })
+    try {
+      const failed = await ai.acp.sessions.create({ id, agentId: 'incompatible', workspaceId: 'project' })
+      expect(failed).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:084' },
+      })
+      const occupied = await ai.acp.sessions.create({ agentId: 'fixture', workspaceId: 'project' })
+      expect(occupied).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:074' },
+      })
+    }
+    finally { kill.mockRestore() }
+    value(await ai.acp.sessions.close(id))
+    expect(value(await value(await ai.acp.sessions.get(id)).info()).status).toBe('failed')
+    const replacement = value(await ai.acp.sessions.create({ agentId: 'fixture', workspaceId: 'project' }))
+    value(await replacement.close())
+  }, 20000)
+
   it('删除会话尚未释放锁时重建失败但不残留 opening，之后可以重试', async () => {
     await workspace()
     const options = { id: 'same-task', agentId: 'fixture', workspaceId: 'project' }
@@ -536,14 +638,20 @@ describe('aCP managed session E2E', () => {
     const controller = new AbortController()
     const waiting = session.prompt(prompt('wait'), controller.signal)
     await ready
-    if (method === 'signal')
+    if (method === 'signal') {
       controller.abort()
-    else
-      value(await session.cancel())
+    }
+    else {
+      for (const result of await Promise.all([
+        session.cancel(),
+        session.cancel(),
+      ])) value(result)
+    }
     const cancelled = await waiting
     expect(cancelled.success).toBe(false)
     if (!cancelled.success)
       expect(cancelled.error.code).toBe('hai:ai:076')
+    expect(value(await session.prompt(prompt('cancel-count'))).text).toBe('1')
     expect(value(await session.prompt(prompt('continue'))).text).toBe('continue')
     expect(value(await session.prompt(prompt('pid'))).text).toBe(pid)
     expect(value(await session.info()).nativeId).toBe(nativeId)
