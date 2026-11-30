@@ -26,6 +26,8 @@
 
 自动化调用方可共用 CLI 构建回执，并按持久化的部署 ID 分步执行和核对。 [分步部署用法](../../docs/usage/function/deploy.md#programmatic-release-verification)
 
+发布前可以查看只读计划。SSH 上传校验归档后再解包，Vercel 发布区分就绪、构建中和失败。 [只读计划](../../docs/usage/function/deploy.md#read-only-plan)
+
 ## 数据结构
 
 模块没有自建数据库表。

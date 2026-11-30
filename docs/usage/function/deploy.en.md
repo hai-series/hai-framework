@@ -1,8 +1,10 @@
 # @h-ai/deploy API Reference
 
-<!-- translation: partial -->
+[简体中文](deploy.md) · [日本語](deploy.ja.md)
 
-[Chinese source](deploy.md) · [Configuration](../configuration/deploy.en.md) · [Data structures](../data/deploy.en.md)
+[Usage guide](README.en.md) · [Configuration](../configuration/deploy.en.md) · [Data structures](../data/deploy.en.md)
+
+`@h-ai/deploy` runs on Node.js. It scans application dependencies and environment settings, checks built artifacts, and packages a Docker delivery or publishes a prebuilt Vercel app. Different operators can plan, package, execute and verify a release in separate steps.
 
 <a id="module-dependencies"></a>
 
@@ -10,105 +12,210 @@
 
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
-| Node.js and `@h-ai/cli` | Run the deployment SDK or `hai deploy` | The SDK and CLI run on Node.js. The scaffolded deployment command uses the CLI | SDK callers prepare deployment settings and call `deploy.init()`. The CLI reads the project settings and initializes Deploy |
-| `@h-ai/core`, `@h-ai/api-contract` and `@h-ai/crypto` | Settings and diagnostics, feedback operations contracts, and encrypted gateway checks | Installed with Deploy | Use Deploy directly. It calls the utilities it needs |
-| Docker or Podman | Prepare, import and verify container images | For the corresponding `docker-ssh` image operations | Install and start the engine on the machine performing the operation |
-| OpenSSH, Linux and Compose | Deploy over SSH or apply an offline bundle on Linux | Remote delivery requires local OpenSSH. Applying a container release requires a Linux target, a Compose implementation supporting `--pull never` and deployment account permissions | Set up SSH authentication, the target engine and Compose. See the [host tools list](../configuration/delivery.md#离线交付与服务器条件) |
-| Vercel account, access token and prebuilt artifact | Publish a build to Vercel | When selecting `vercel` | Prepare a token and a Vercel Build Output API directory before initialization and deployment |
+| Node.js | Run the SDK and CLI | SDK and CLI | Use a supported Node.js version (`^22.23.4`, `^24.22.1` or `^26.12.1`) and install Deploy on the operator machine |
+| `@h-ai/core`, `@h-ai/api-contract` and `@h-ai/crypto` | Configuration, diagnostics, delivery contracts and managed entry points | Installed with Deploy | Deploy calls these dependencies. Use its SDK helpers directly |
+| pnpm lockfile | Identify runtime dependencies and adapters from actual importers | Scanning, planning and delivery | Install project dependencies first. Provide a `pnpm-lock.yaml` with the relevant workspace importer |
+| `@h-ai/cli` | Build image artifacts, read project settings and run the deployment wizard | `hai build` or `hai deploy` | Use the CLI installed with the scaffold or install it for your project |
+| Docker or Podman, packaging tools and OpenSSH | Export images, create tar archives and deliver via SSH | Docker image build and packaging use the relevant tools. Online execution and remote inspection use SSH | Start the local engine and install `tar`. Prepare the target account, host key and connection settings for online delivery. The POSIX upload script also uses `mktemp` and `sha256sum` or `shasum`. PowerShell uses `Get-FileHash` |
+| Target Linux engine and Compose | Import, start, probe and recover containers | Applying a Docker release | Prepare local Docker Compose v2 or Podman with podman-compose 1.6.0 or later, `sh`, `tar`, `sha256sum`, `awk`, `curl`, `flock`, `mktemp`, GNU `realpath` with `-m` and GNU `mv` with `-T`. Provide a writable release directory and engine access |
+| Vercel and cloud service accounts | Publish a prebuilt app or provision middleware | When using the platform or provisioner | Prepare the credentials first. For SvelteKit on Vercel, configure `@sveltejs/adapter-vercel` and build the app |
 
-## Quick start
+## Quick Start
 
-### Example
+Run `pnpm add -D @h-ai/deploy` in a pnpm project with dependencies installed. Save the example as `scan-release.mts` and run `node scan-release.mts`. In a workspace, pass the actual service directory, for example `node scan-release.mts packages/orders-serv`.
 
-Scan the app and generate a deployment plan before making remote changes. Validate artifact identity and target. Use the documented recovery flow if a remote command has an uncertain result.
+```ts
+import { deploy } from '@h-ai/deploy'
 
-```sh
-# Read the prod settings and report the deployment plan without applying it. Invalid inputs produce a diagnostic.
-pnpm run deploy --env prod --plan
-# Build and deploy the current app for prod. Build, connection, or remote deployment failure exits nonzero.
-pnpm run deploy --env prod --build
+const appDir = process.argv[2] ?? process.cwd()
+// Scan the given service directory. On success, print the required service types.
+const scanned = await deploy.scan(appDir)
+if (!scanned.success)
+  throw new Error(scanned.error.message, { cause: scanned.error })
+process.stdout.write(JSON.stringify(scanned.data.requiredServices) + '\n')
 ```
 
+An orders backend configured for PostgreSQL can return `["db"]`. Run read-only scans directly. To publish through the SDK, initialize the target and close the module when the operation finishes. [Scan output](../data/deploy.en.md#scan-plan-records)
 
-<a id="api-reference"></a>
+## API Reference
 
-## Features
+<a id="lifecycle"></a>
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
+### Scan a project and initialize a target
 
-Import the module as in the quick start. Except for lifecycle examples, run scenarios after initialization and before closure. Each call checks HaiResult.success before reading data and returns the original failed result to its caller. Scenarios without a function declaration are fragments inside an async application function. Use isolated test data and explicit cleanup.
-
-<a id="delivery"></a>
-
-### Scan and deliver applications: `deploy`
-
-Scan requirements and artifacts before choosing a read-only plan, offline bundle or deployment. SDK and CLI share the same capabilities.
+In a workspace, Deploy scans the service directory for dependencies and configuration. It derives the release identity from `package.json.name` at the project root. The scanner finds middleware through runtime dependencies in the lockfile and can use build dependencies to detect adapters. It respects application settings for local SQLite, memory and disabled backends.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.init(config)` | Prepare the configured deployment provider | Required `config: DeployConfigInput` selects the deployment provider. See [deployment settings](../configuration/deploy.en.md) for fields and defaults. | `Promise<HaiResult<void>>` | `await deploy.init(config)` |
-| `deploy.close()` | Release deployment provider resources | None | `Promise<void>` | `await deploy.close()` |
-| `deploy.scan(appDir, options?)` | Inspect a project and delivery target | Required application directory `appDir`, resolved relative to the current directory. `options.environment` defaults to `prod`, and an explicit value requires the matching environment file. Omit `options.envDir` to search the app or workspace. | `Promise<HaiResult<ScanResult>>` | `await deploy.scan('./apps/orders', { environment: 'prod' })` |
-| `deploy.provisionAll(projectName, services?)` | Provision selected middleware | Required string `projectName`. Optional `services` selects service types. Omitting it uses all configured provisioners, while `[]` provisions none. | `Promise<HaiResult<ProvisionResult[]>>` | `await deploy.provisionAll('orders', ['db', 'cache'])` |
-| `deploy.deployApp(appDir, options?)` | Deploy an app or produce a delivery bundle | Required application directory `appDir`. Optional `options` selects the environment, Compose services, image inputs, packaging, and progress, as listed below. | `Promise<HaiResult<DeployResult>>` | `await deploy.deployApp('./apps/orders', { environment: 'prod', bundleOnly: true })` |
+| `deploy.scan(appDir, options?)` | Read dependencies, environment and middleware | `appDir` is the actual service directory. `options.environment` requires the matching environment file when specified and tries `prod` when omitted. `options.envDir` overrides the default environment directory | `Promise<HaiResult<ScanResult>>` | `await deploy.scan(appDir, { environment: 'test' })` |
+| `deploy.normalizeProjectName(name)` | Get the normalized name used for images and deployment resources | `name` is the root package name, optionally npm-scoped | `string`. The name drops the scope and normalizes to lowercase. Throws if no usable characters remain | `deploy.normalizeProjectName('@demo/orders')` |
+| `DeployConfigSchema.safeParse(input)` | Validate the full provider, provisioner and container config | Candidate `deploy` object without the wrapper | Zod result. Successful data includes defaults | `DeployConfigSchema.safeParse(configInput)` |
+| `ProviderConfigSchema.safeParse(input)` | Validate a provider and its entry point separately | Complete `provider` object | Zod result. Successful data contains the parsed target | `ProviderConfigSchema.safeParse(configInput.provider)` |
+| `deploy.init(config)` | Validate the target and prepare the workflow, authenticating configured providers and provisioners | Required `DeployConfigInput`. Defaults are listed on the configuration page | `Promise<HaiResult<void>>`. A failed initialization preserves the previous usable configuration | `await deploy.init(configInput)` |
+| `deploy.config` | Read the active parsed configuration | Read-only property | `DeployConfig` or `null`. May include credentials | `deploy.config?.provider.type` |
+| `deploy.isInitialized` | Check whether the workflow is available | Read-only property | `boolean` | `if (deploy.isInitialized) { /* ... */ }` |
+| `deploy.close()` | Clear the active workflow | No arguments. Call when in-flight work is complete | `Promise<void>`. Started operations complete independently | `await deploy.close()` |
 
-##### SDK delivery options
+#### Scenario: Check an SDK target without reaching a server
 
-Omit `deploy.deployApp()`'s `options` or supply the fields required by your delivery workflow.
-
-| Field | Default or requirement | Effect |
-| --- | --- | --- |
-| `environment`, `envDir` | Uses the initialized environment or falls back to `prod`. Finds the directory from the app or workspace. | An explicitly selected environment requires the matching `.env.<environment>` file. |
-| `selectedServices` | Full artifacts update all services. Partial artifacts update their included images. | Pass an array of Compose service names such as `['web']` to update just those services. |
-| `serviceModes`, `skipMiddleware` | Modes default to `'default'`. `skipMiddleware` defaults to `false`. | Map env prefixes or service names to `'default'`, `'custom'`, or `'keep'`. Prefix mappings take precedence. `skipMiddleware: true` skips middleware configuration and provisioning. |
-| `artifactDir`, `runtime` | Finds the existing artifacts and packaging engine automatically. | You can provide the built-image directory. Choose `'auto'`, `'podman'`, or `'docker'`. Auto prefers Podman. |
-| `bundleOnly`, `output` | Deploys by default, with delivery paths derived from the app and version. | `bundleOnly: true` is supported by docker-ssh and prepares an archive and scripts without SSH. Set `output` to name the output path. An existing delivery directory is rejected. |
-| `imageSource`, `proxy` | Official image sources and inherited process proxy. | Set `imageSource.type` to `'official'`, `'cn'`, or `'custom'` and add `registries` for custom maps. Set `proxy.mode` to `'inherit'`, `'system'`, `'custom'`, or `'none'`. Custom proxy settings take an HTTP(S) `url` and optional `bypass`. |
-| `onProgress(stage)` | No callback when omitted. | Report the active stage, such as `packaging` or `health`. Other stages are `preflight`, `images`, `dependencies`, `start`, `https`, and `complete`. |
-
-#### Scenario: Scan and deliver applications
-
-To release the orders service, review a read-only plan first. Once the artifacts and dependencies are ready, choose an offline bundle or deploy to a server.
-
-This is the caller’s delivery workflow. plan is read-only, build prepares artifacts, and deploy changes the target environment.
-
-![Deployment: plan, delivery and recovery](../images/function-deploy-delivery.en.svg)
-
-Review applications, middleware, variables and capacity before delivering verified artifacts. Startup or health failures use available recovery information; recovery can also fail and must be reported. Restoring images/configuration does not undo migrations or external business effects.
-
-Supply a built project and its real deployment config. scan reads requirements; provisionAll provisions selected services and belongs after plan review. The quick-start --plan is read-only.
+This checks the settings for an offline orders bundle. Pass the candidate `input` from the configuration wizard. The Docker configuration in this example can initialize without SSH. With cloud accounts configured, `init()` can reach those services.
 
 ```ts
+import { DeployConfigSchema, deploy } from '@h-ai/deploy'
 
-import { type DeployConfigInput, deploy } from '@h-ai/deploy'
-
-async function deliver(appDir: string, config: DeployConfigInput) {
-  // Scan the supplied app directory using production config. Success reports the app and its middleware requirements. Return the failed result on failure.
-  const scanResult = await deploy.scan(appDir, { environment: 'prod' })
-  if (!scanResult.success)
-    return scanResult
-  const scan = scanResult.data
-  // Initialize the deployment service with the supplied provider and credentials. Return the failed result on invalid config or failed initialization.
-  const initResult = await deploy.init(config)
-  if (!initResult.success)
-    return initResult
+export async function inspectTarget(input: unknown) {
+  // Apply configuration defaults. Return the Zod issue paths if the input is invalid.
+  const parsed = DeployConfigSchema.safeParse(input)
+  if (!parsed.success)
+    return { issues: parsed.error.issues.map(issue => issue.path.join('.')) }
+  // Prepare the workflow with the parsed configuration and check for initialization failure.
+  const initialized = await deploy.init(parsed.data)
+  if (!initialized.success)
+    throw new Error(initialized.error.message, { cause: initialized.error })
   try {
-    // Provision database and cache for orders. Success lists each provisioned resource. Return the failed result on a failed provisioning result.
-    const provisionedResult = await deploy.provisionAll('orders', ['db', 'cache'])
-    if (!provisionedResult.success)
-      return provisionedResult
-    const provisioned = provisionedResult.data
-    // Package the supplied app for prod in offline bundle mode. Success contains its bundle path and instructions. Return the failed result on failure.
-    const deliveredResult = await deploy.deployApp(appDir, { environment: 'prod', bundleOnly: true })
-    if (!deliveredResult.success)
-      return deliveredResult
-    const delivered = deliveredResult.data
-    return { scan, provisioned, delivered } // bundlePath/instructions do not imply remote readiness
+    // Read the active lifecycle state and provider type for inspection.
+    return { initialized: deploy.isInitialized, provider: deploy.config?.provider.type }
   }
   finally {
-    // Release deployment providers and resources opened by init. The promise resolves without data.
+    // Clear this workflow. close resolves without a data payload.
+    await deploy.close()
+  }
+}
+```
+
+The HTTP offline configuration returns `{ initialized: true, provider: 'docker-ssh' }`. Read real connection settings from trusted configuration in production. [Offline HTTP configuration](../configuration/deploy.en.md#offline-http)
+
+<a id="delivery"></a>
+
+### Plan, package and publish existing artifacts
+
+Docker uses CLI `image` artifacts. Vercel uses version `3` of `.vercel/output`. SDK plans and deliveries take prebuilt artifacts as input. To build an image and publish in one command, use `hai deploy --build`. The CLI takes the batch from that invocation's build receipt. [CLI build and deploy options](cli.en.md#deployments)
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| --- | --- | --- | --- | --- |
+| `deploy.createDeploymentPlan(appDir, input, options?)` | Inspect service scope, target, artifact and baseline | `appDir` is the service directory and `input` is the target config. `options` includes environment, artifact and scope settings from the table below, and `inspectRemote` (default `false`) | `Promise<HaiResult<…>>`. The plan contains paths and variable names. An unsuccessful remote inspection reports baseline `unavailable` | `await deploy.createDeploymentPlan(appDir, input, { artifactDir })` |
+| `deploy.deployApp(appDir, options?)` | Prepare middleware and deliver a Docker bundle or upload Vercel output | Call `init` first. `appDir` is the service directory. See the options below | `Promise<HaiResult<DeployResult>>`. Success has status `ready`, `packaged` or `building`. An uninitialized workflow or failed release returns an error | `await deploy.deployApp(appDir, { artifactDir, bundleOnly: true })` |
+
+##### SDK deployment options
+
+| Field | Default and applicability | Purpose |
+| --- | --- | --- |
+| `environment`, `envDir` | Mode from initialization and the automatically detected directory | Override the mode or the environment file directory. An explicit mode requires its file |
+| `artifactDir` | Docker defaults to the batch in the project's `.hai/build/docker/latest` | Select the verified image batch directory |
+| `selectedServices` | Complete artifacts default to all applicable services. Partial artifacts default to their image roles | Docker selects a non-empty list of service names, such as `['web']`. A partial update requires a previous successful full release |
+| `serviceModes` | Each entry is `default`, `custom` or `keep`, with `default` as the fallback | Select by environment prefix or service name. The prefix takes precedence. Unselected or skipped middleware retains its connections |
+| `skipMiddleware` | `false` | Skip middleware provisioning and selection. The application still needs its dependencies |
+| `runtime` | `auto`, `docker` or `podman` | Select the operator machine's engine for preparing dependency images. `provider.remote.runtime` selects the server engine |
+| `imageSource`, `proxy` | Official image sources and inherited proxies | Used when preparing missing dependency images. See [download settings](#download-settings) |
+| `bundleOnly` | `false`, Docker only | Produce a local bundle without opening an SSH connection to the target |
+| `output` | Generates a `.tar.gz` identified by project, deployment ID and version | Choose archive location and name for Docker. Accepts `.tar` or `.tar.gz`. The result gives the final path. An existing delivery directory with the same name causes an error |
+| `onProgress` | Optional | Receives reached stages from `packaging`, `preflight`, `images`, `dependencies`, `start`, `https`, `health` and `complete`. Show progress from the callback and use the result to determine the outcome |
+
+<a id="detailed-workflow"></a>
+<a id="read-only-plan"></a>
+
+#### Scenario: Check a read-only deployment plan
+
+Prepare a full image batch and `.env.test` for the orders service. The plan uses the execution path's artifact checks, selected services and volume definitions. Logical volumes show the declarations for the full topology, including any retained volumes.
+
+```sh
+mkdir -p .hai
+hai build --target image --json > .hai/orders-build.json &&
+  artifact_dir=$(node -p "require('./.hai/orders-build.json').artifactDir") &&
+  hai deploy --env test --plan --artifact-dir "$artifact_dir"
+```
+
+Run these commands at the project root with the installed `hai` command, or use `pnpm exec hai`. Confirm the `projectName` is `orders-test`, then check `serviceDir`, `artifact.buildId`, `selected` and `retained`. Add `--inspect-remote` to the same plan command to check the remote baseline with an existing SSH connection. The default checks only local inputs. Remote inspection reads `current` and the Compose definition of the successful release. A partial deployment checks the baseline again on execution. [Plan fields](../data/deploy.en.md#scan-plan-records)
+
+<a id="offline-delivery"></a>
+
+#### Scenario: Package a release for an isolated host
+
+This example uses a full artifact that already exists on the build machine. Prepare an engine and dependency images for packaging, and the target Linux engine with port `8080` available. In the flow below, the caller prepares the artifact and bundle. The target script imports and verifies the release. The plan checks artifacts that are already built.
+
+![Docker release workflow showing the plan, bundle preparation, startup, verification and the response to a failure](../images/function-deploy-delivery.en.svg)
+
+```ts
+import { deploy } from '@h-ai/deploy'
+
+export async function packageOrders(appDir: string, artifactDir: string, output: string) {
+  // Initialize the HTTP target on port 8080. SSH is optional for this offline target.
+  const initialized = await deploy.init({
+    environment: 'test',
+    provider: { type: 'docker-ssh', expose: { hostPort: 8080 } },
+  })
+  if (!initialized.success)
+    throw new Error(initialized.error.message, { cause: initialized.error })
+  try {
+    // Check the test build batch and package it. Stop delivery if packaging fails.
+    const packaged = await deploy.deployApp(appDir, { artifactDir, bundleOnly: true, output })
+    if (!packaged.success)
+      throw new Error(packaged.error.message, { cause: packaged.error })
+    if (packaged.data.status !== 'packaged' || !packaged.data.bundlePath)
+      throw new Error('Expected a deployment bundle')
+    return { id: packaged.data.deploymentId, path: packaged.data.bundlePath }
+  }
+  finally {
+    // Close the workflow used by this operation.
+    await deploy.close()
+  }
+}
+```
+
+Pass the `artifactDir` from the previous scenario and a local output name such as `.hai/orders-test.tar`. On success, hand off the entire directory at the returned location. When the machines can connect, the operator runs `deploy.sh` on Linux or macOS or `deploy.ps1` on Windows to upload and start the release. For isolated hosts, transfer the delivery through approved media and apply it on the target as described in `APPLY.txt`. The equivalent CLI invocation is `hai deploy --env test --yes --bundle-only --artifact-dir "$artifact_dir"`. [Bundle contents](../data/deploy.en.md#deployment-bundle) · [Offline delivery and target prerequisites (Chinese)](../configuration/delivery.md#离线交付与服务器条件)
+
+<a id="online-delivery"></a>
+
+#### Scenario: Publish a complete release, then update Web
+
+Configure the host and authentication for the selected mode. Check the artifact with the plan above and run `hai deploy --env test --yes --artifact-dir "$artifact_dir"`. A first installation uses complete images and the full release scope. After success, visit the returned URL and the application's health route. To update the browser app alone, build with `hai build --target image --images web --json`, then plan and publish that batch with `--services web`. Keep the deployment project, entry layout, Web path and existing dependencies consistent. Use a full release for container topology, TLS mode or path changes.
+
+A full Serv and Web topology uses a same-origin API proxy. Apply prepares the proxy and runtime files for the release. Middleware operators own application migrations, external data and data volumes. Deployment recovery restores deployment-managed configuration and services. A failed public HTTP check can occur after the server has committed `current`. In that case, query by deployment ID. [Deployment and recovery operations (Chinese)](../operations/deployment.md) · [Verify by receipt](#programmatic-release-verification)
+
+<a id="vercel-delivery"></a>
+
+#### Scenario: Upload a prebuilt Vercel site
+
+Build the site with a configured adapter. Prepare `.env.prod` and the private token. The CLI uses `hai deploy --env prod --plan` to check the prebuilt output and `hai deploy --env prod --yes` to deliver. With the SDK, initialize the same target and call `deploy.deployApp(appDir)`. `ready` means the platform reported ready. For `building`, keep checking by deployment ID. A terminal platform failure retains an ID when available. If project variable synchronization fails partway through, check the variables and resources already recorded on the platform before proceeding. [Vercel configuration](../configuration/deploy.en.md#vercel-prebuilt) · [Results and states](../data/deploy.en.md#deployment-results)
+
+<a id="provisioning"></a>
+
+### Provision cloud resources separately
+
+`deployApp` determines what to provision for the release from the scan, service selection and `default` modes. For a separate operation, supply a project name and service scope and check which resources were created or reused.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| --- | --- | --- | --- | --- |
+| `deploy.provisionAll(projectName, services?)` | Run the initialized infrastructure provisioners | `projectName` names the resources. `services` is a `ServiceType[]`. Omission runs all configured provisioners. `[]` runs none | `Promise<HaiResult<ProvisionResult[]>>`. A failure may include processed resources and ones requiring lookup | `await deploy.provisionAll('orders-prod', ['db'])` |
+
+#### Scenario: Provision PostgreSQL for production orders
+
+Configure the Neon credentials in `services.db`. After initialization, request only the database. The operation can access a real account and create resources. Store returned connection values privately and use the resource identifier to check its status on the platform. [Cloud provisioner settings](../configuration/deploy.en.md#services)
+
+```ts
+import { type DeployConfigInput, deploy } from '@h-ai/deploy'
+
+export async function provisionDatabase(input: DeployConfigInput) {
+  // Initialize and authenticate the provisioners using the supplied settings.
+  const initialized = await deploy.init(input)
+  if (!initialized.success)
+    throw new Error(initialized.error.message, { cause: initialized.error })
+  try {
+    // Provision db for orders-prod. Extract resource recovery records on failure.
+    const provisioned = await deploy.provisionAll('orders-prod', ['db'])
+    if (!provisioned.success)
+      return { code: provisioned.error.code, recovery: deploy.getDeployRecovery(provisioned.error) }
+    // Each result includes connection credentials for the caller to store privately.
+    return { resources: provisioned.data }
+  }
+  finally {
+    // Close the workflow used for provisioning.
     await deploy.close()
   }
 }
@@ -116,242 +223,248 @@ async function deliver(appDir: string, config: DeployConfigInput) {
 
 <a id="credentials"></a>
 
-### Manage local private credentials: `deploy.credentials`
+### Manage private credentials on the operator machine
 
-The deploy operator owns the private file. Display loaded names rather than credential values.
+The local user running the command owns the credentials file. Project-specific secrets can also come from the selected mode's private environment file. The local credential APIs work before provider initialization.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.credentials.getPath()` | Locate local credentials | None | `string` | `deploy.credentials.getPath()` |
-| `deploy.credentials.load()` | Read local credentials | None | `HaiResult<string[]>` | `deploy.credentials.load()` |
-| `deploy.credentials.save(key, value)` | Save credentials for a target | Required environment variable name `key` and credential string `value` from the trusted administration workflow. | `HaiResult<void>` | `deploy.credentials.save(key, secret)` |
-| `deploy.credentials.saveAll(entries)` | Save the credential set | Required `entries` object mapping environment variable names to credential values. | `HaiResult<void>` | `deploy.credentials.saveAll(privateEntries)` |
+| `deploy.credentials.getPath()` | Find the credentials file | No arguments | `string`. The current user's `~/.hai/credentials.yml` | `deploy.credentials.getPath()` |
+| `deploy.credentials.load()` | Use saved credentials as defaults for the process environment | No arguments. Existing process variables and their parent overrides take precedence | `HaiResult<string[]>`. Success lists recognized names from the file | `deploy.credentials.load()` |
+| `deploy.credentials.save(key, value)` | Store one local credential | `key` is an `HAI_DEPLOY_*` name and `value` is a string supplied by the operator | `HaiResult<void>` | `deploy.credentials.save('HAI_DEPLOY_PROVIDER_TOKEN', token)` |
+| `deploy.credentials.saveAll(entries)` | Merge a set of credentials into the file | `entries` is a `Record<string, string>` with `HAI_DEPLOY_*` names | `HaiResult<void>`. Other credentials are retained | `deploy.credentials.saveAll(entries)` |
 
-#### Scenario: Manage local private credentials
+#### Scenario: Save a deployment token for the next CLI run
 
-```ts
-// Fragment inside an async application function; return failed results to its caller.
-// Read the current user's private credentials file path. This requires no initialized deployment provider.
-const credentialPath = deploy.credentials.getPath() // operator-private path
-// Load saved credentials for this process. Success lists loaded variable names. Return the failed result on a failed read.
-const loadedNamesResult = deploy.credentials.load()
-if (!loadedNamesResult.success)
-  return loadedNamesResult
-const loadedNames = loadedNamesResult.data // loaded environment variable names
-// Save only credentials supplied securely by the operator:
-function saveCredential(providerToken: string) {
-  // Save the operator-supplied token under HAI_DEPLOY_PROVIDER_TOKEN. Return the failed result on persistence failure.
-  const saveResult = deploy.credentials.save('HAI_DEPLOY_PROVIDER_TOKEN', providerToken)
-  if (!saveResult.success)
-    return saveResult
-  // Save the same token using the batch API. Return the failed result if the credentials file cannot be updated.
-  const saveAllResult = deploy.credentials.saveAll({ HAI_DEPLOY_PROVIDER_TOKEN: providerToken })
-  if (!saveAllResult.success)
-    return saveAllResult
-}
-```
-
-Save inputs come from a secure channel; success has no business data. load returns loaded names only. The example contains no real secret.
-
-[Detailed parameters and workflows](deploy.md#credentials)
+Accept the actual token from a private input and call `deploy.credentials.save('HAI_DEPLOY_PROVIDER_TOKEN', token)`. Success persists it locally and updates the running process. To rotate multiple values, call `saveAll(entries)`. On POSIX platforms the replacement file has mode `0600`. A new CLI process loads credentials on delivery and gives values already supplied by the project and process precedence. If a read or save fails, use `getPath()` to find the file and check its permissions or YAML format. [Record format and precedence](../data/deploy.en.md#environment-records)
 
 <a id="environments"></a>
 
-### Read, merge and save deployment variables: environment helpers
+### Load, merge and save deployment environment variables
 
-Read deployment and runtime files separately, merge by explicit precedence and save only the selected environment.
+Environment helpers use the directory and mode supplied by the caller. They can read a section of `hai.json` or runtime YAML settings. `values` and connection objects can include secrets. Select only the fields needed for diagnostics.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.loadDeploymentEnvironment(options)` | Read deployment environment layers | Required `options` selects the target environment and directory. See [environment arguments](#deployment-environment-options). | `HaiResult<DeploymentEnvironment>` | `deploy.loadDeploymentEnvironment({ environment: 'prod', envDir: './deployment', requireFile: true })` |
-| `deploy.mergeEnvironmentLayers(layers, prefix?)` | Merge environment layers by priority | Required variable maps `layers`, ordered from lowest to highest precedence. Omit `prefix` to include every name, or supply it to include just that name and its underscore-prefixed descendants. | 扁平变量映射 | `deploy.mergeEnvironmentLayers([workspaceValues, targetValues], 'HAI_CACHE')` |
-| `deploy.loadDeploymentConfig(name, path, values)` | Read target deployment configuration | Required module `name`, YAML or project JSON `path`, and `values` for environment overrides. | `HaiResult<Record<string, unknown>>` | `deploy.loadDeploymentConfig('cache', './config/_cache.yml', environment.values)` |
-| `deploy.saveDeploymentEnvironment(environment, values, options?)` | Save deployment environment variables | Required loaded target `environment` and variable map `values`. Optional `options` controls private writes and replacement. See [environment arguments](#deployment-environment-options). | `HaiResult<string[]>` | `deploy.saveDeploymentEnvironment(environment, { HAI_DB_HOST: 'db' })` |
-| `deploy.saveMiddlewareEnvironment(environment, options)` | Save middleware environment variables | Required target `environment` and connection-selection `options`. See [environment arguments](#deployment-environment-options). | `HaiResult<string[]>` | `deploy.saveMiddlewareEnvironment(environment, { appDir: '.', requirement, backend: 'memory', configuration: { type: 'memory' } })` |
+| `deploy.loadDeploymentEnvironment(options)` | Read variable layers for a mode | `options.environment` and `envDir` are required. `requireFile` defaults to `true`. Set it to `false` to allow a missing mode file | `HaiResult<DeploymentEnvironment>` | `deploy.loadDeploymentEnvironment({ environment: 'test', envDir })` |
+| `deploy.mergeEnvironmentLayers(layers, prefix?)` | Merge environment sources | `layers` is an array of records from lowest to highest priority. Omit `prefix` for all variables or provide it to select the matching key and underscore-prefixed children | Merged `Record<string, string>` | `deploy.mergeEnvironmentLayers([base, overrides], 'HAI_DB')` |
+| `deploy.loadDeploymentConfig(name, path, values)` | Read settings and resolve overrides | Required module `name`, JSON or YAML file `path` and variable map `values`. JSON selects the matching top-level section | `HaiResult<Record<string, unknown>>`. The caller validates with the target schema | `deploy.loadDeploymentConfig('deploy', configPath, environment.values)` |
+| `deploy.saveDeploymentEnvironment(environment, values, options?)` | Save variables for the selected mode | Required environment snapshot and variable map. See options below | `HaiResult<string[]>`. Success lists keys saved by the call | `deploy.saveDeploymentEnvironment(environment, { HAI_DB_HOST: 'db.intranet.example' })` |
+| `deploy.saveMiddlewareEnvironment(environment, options)` | Save a selected middleware connection | Required environment snapshot and service directory, backend and config location. See options below | `HaiResult<string[]>`. A full connection replaces previous connection fields in the mode | `deploy.saveMiddlewareEnvironment(environment, { appDir, requirement, backend: 'postgresql', configuration })` |
 
 <a id="deployment-environment-options"></a>
 
-#### Environment read and write arguments
+##### Save options
 
-| Field | Default and conditions | Purpose |
+| Field | Default and applicability | Purpose |
 | --- | --- | --- |
-| `deploy.loadDeploymentEnvironment.options.environment` / `envDir` | Both required | Selects the environment name and dotenv directory, such as `prod` and `./deployment`. |
-| `deploy.loadDeploymentEnvironment.options.requireFile` | Default `true` | Set to `false` to continue with existing layers when the target file is absent. |
-| `deploy.saveDeploymentEnvironment.options.private` | Default `false` | Set to `true` to write all supplied variables to `.env.<environment>.local`. The default still routes recognized secrets to that private file. |
-| `deploy.saveDeploymentEnvironment.options.replace` | Default empty list | Before saving, clears the matching keys and their underscore-prefixed descendants from the target public and private files. Use with a complete replacement. |
-| `deploy.saveMiddlewareEnvironment.options.appDir` / `requirement` / `backend` | All required | Supplies the application root containing config, the scanned config path, and the chosen backend name. |
-| `deploy.saveMiddlewareEnvironment.options.configuration` / `updates` | Optional. The connection can be omitted before cloud provisioning. | When supplied, combines the selected backend’s complete connection and other variable updates. |
+| `saveDeploymentEnvironment.options.private` | `false` | By default, recognized secrets go to the private layer. Set `true` to place all values in `.env.<mode>.local` |
+| `saveDeploymentEnvironment.options.replace` | Empty list | Remove each listed key and its underscore children from the mode's shared and private files before saving |
+| `saveMiddlewareEnvironment.options.appDir`, `requirement` and `backend` | Required | Service directory, middleware requirement from the scan and selected backend |
+| `saveMiddlewareEnvironment.options.configuration` and `updates` | Optional. The connection can be omitted before cloud provisioning | Complete connection object and additional variables to save with it. Disabling LDAP preserves its existing connection |
 
-For example, `deploy.saveDeploymentEnvironment(environment, { HAI_DB_HOST: "db" })` for `prod` returns `["HAI_DB_HOST"]` on success and writes the public value to the target `.env.prod`.
+If a later environment write fails, Deploy restores replaced environment files and ignore rules in reverse order. Check `error.ext?.rollbackIncomplete` if restoration could not finish. Use retained private copies for manual inspection. `saveMiddlewareEnvironment` can also add a configuration node to application YAML before it saves the environment. On failure, inspect that YAML and the mode files. [Save and rollback records](../data/deploy.en.md#environment-records)
 
-The deployment launcher reads the Node runtime dotenv file. Values that require escaping, such as those with single quotes, carriage returns, or CRLF, use JSON encoding. Keep the trailing `# hai:json` marker when editing these lines.
+#### Scenario: Set an existing database hostname for test
 
-#### Scenario: Read, merge and save deployment variables: environment helpers
-
-The operator selects the prod directory. Only run this after confirming it: load/merge read values and save returns written key names, without displaying secrets.
+Use the orders project's environment directory with the other connection parameters already in `.env.test`. Set the hostname for test and supply credentials through private configuration or secret injection.
 
 ```ts
+import { deploy } from '@h-ai/deploy'
 
-import { type MiddlewareRequirement, deploy } from '@h-ai/deploy'
-
-function updateEnvironment(envDir: string, appDir: string, requirement: MiddlewareRequirement) {
-  // Load the required prod environment from envDir. Success contains the merged values and file information. Return the failed result if loading fails.
-  const environmentResult = deploy.loadDeploymentEnvironment({ environment: 'prod', envDir, requireFile: true })
-  if (!environmentResult.success)
-    return environmentResult
-  const environment = environmentResult.data
-  // Merge the loaded values and select the later cache type override under the HAI_CACHE prefix.
-  const values = deploy.mergeEnvironmentLayers([environment.values, { HAI_CACHE_TYPE: 'memory' }], 'HAI_CACHE')
-  // Resolve this app's _cache.yml with those environment values. Success is a cache config object. Return the failed result on load or expansion failure.
-  const configResult = deploy.loadDeploymentConfig('cache', `${appDir}/config/_cache.yml`, values)
-  if (!configResult.success)
-    return configResult
-  const config = configResult.data
-  // Write the memory override to the private production environment. Success lists written variable names. Return the failed result on failure.
-  const writtenResult = deploy.saveDeploymentEnvironment(environment, { HAI_CACHE_TYPE: 'memory' }, { private: true })
-  if (!writtenResult.success)
-    return writtenResult
-  const written = writtenResult.data
-  // Save the given cache requirement as the memory backend for this app. Success lists updated names. Return the failed result if configuration cannot be written.
-  const middlewareResult = deploy.saveMiddlewareEnvironment(environment, { appDir, requirement, backend: 'memory', configuration: { type: 'memory' } })
-  if (!middlewareResult.success)
-    return middlewareResult
-  const middleware = middlewareResult.data
-  return { config, written, middleware } // use the memory cache requirement from this app's scan
+export function setTestDatabaseHost(envDir: string) {
+  // Load .env.test and its overrides. Return failure if the mode file is missing.
+  const loaded = deploy.loadDeploymentEnvironment({ environment: 'test', envDir })
+  if (!loaded.success)
+    return loaded
+  // Save the hostname in the shared layer. Success lists the keys written.
+  const saved = deploy.saveDeploymentEnvironment(loaded.data, { HAI_DB_HOST: 'db.intranet.example' })
+  if (!saved.success)
+    return saved
+  return saved.data
 }
 ```
+
+Success returns `['HAI_DB_HOST']`. Reload the test environment to verify the effective hostname, then inspect the application, middleware and config locations with a read-only plan. Apply the appropriate release to update the deployed app's runtime environment. [Variable sources and when changes take effect](../configuration/deploy.en.md#configuration-sources)
 
 <a id="middleware-fields"></a>
 
-### Validate middleware forms: deployment helpers
+### Validate middleware connection selections
 
-Check backend suitability, then convert form strings into actual booleans, ports and other typed fields.
+Use scanned requirements to find the database, cache, storage, email, SMS, vector store or LDAP. The wizard's `default` mode uses the application's default handling and available provisioners. `custom` uses an explicit choice and `keep` retains a connection already configured for the mode. Applications can use the same field checks.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.canKeepMiddleware(requirement, backend, environment)` | Check whether middleware can be retained | Required scanned `requirement`, selected catalog `backend`, and target `environment` snapshot. | 能否保留该中间件的 boolean | `deploy.canKeepMiddleware(requirement, backend, environment)` |
-| `deploy.describeMiddlewareBackend(backend)` | Describe a middleware backend | Required `backend`, either a full catalog entry or an object containing its `purpose`. | 本地化的功能说明 | `deploy.describeMiddlewareBackend(backend)` |
-| `deploy.validateMiddlewareField(options)` | Validate a middleware form field | Required `options` contains the form value, field definition, and actual backend. See [middleware field arguments](#middleware-field-options). | 校验是否通过的 boolean | `deploy.validateMiddlewareField({ value: '5432', field: { name: 'port', kind: 'port' }, backend: 'postgresql' })` |
-| `deploy.parseMiddlewareField(options)` | Parse a middleware form field | Required `options` contains the form value, field definition, and backend. It can enable managed provisioning. See [middleware field arguments](#middleware-field-options). | `HaiResult<unknown>` | `deploy.parseMiddlewareField({ value: 'false', field: { name: 'secure', kind: 'boolean' }, backend: 'smtp' })` |
+| `DEPLOY_MIDDLEWARE` | Look up backends and their fields | Index by `db`, `cache`, `storage`, `email`, `sms`, `vecdb` or `ldap` | `Record<ServiceType, MiddlewareBackend[]>` with fields, provisioners and container support | `DEPLOY_MIDDLEWARE.db.find(item => item.backend === 'postgresql')` |
+| `deploy.describeMiddlewareBackend(backend)` | Describe the backend's purpose | A catalog entry or an object with `purpose` | Localized purpose text | `deploy.describeMiddlewareBackend(backend)` |
+| `deploy.canKeepMiddleware(requirement, backend, environment)` | Check whether a mode can retain that backend | Requires the scan requirement, catalog backend and environment snapshot | `boolean` based on explicit settings and required connection values | `deploy.canKeepMiddleware(requirement, backend, environment)` |
+| `deploy.validateMiddlewareField(options)` | Validate input for a connection field | Input string `value`, field definition `field` and backend name `backend` | `boolean` | `deploy.validateMiddlewareField({ value: '5432', field, backend: 'postgresql' })` |
+| `deploy.parseMiddlewareField(options)` | Convert form input to a configuration value | Same as validation, with optional `managed` (default `false`) | `HaiResult<unknown>`. Data follows the field type. An allowed empty input returns `undefined` | `deploy.parseMiddlewareField({ value: '5432', field, backend: 'postgresql' })` |
 
 <a id="middleware-field-options"></a>
 
-#### Middleware form arguments
+##### Field definition
 
-| Field | Default and conditions | Purpose |
-| --- | --- | --- |
-| `options.value` / `field` / `backend` | All required | Supplies the raw form string, catalog field descriptor, and actual backend. The field and backend jointly determine validation. |
-| `options.managed` | Off by default and available in `deploy.parseMiddlewareField` only | Set to `true` to accept an empty value for fields declared `secret` or `managed`, returning `undefined`. |
+`MiddlewareField.name` identifies the field. `defaultValue` is the literal form default. `required`, `secret` and `managed` indicate required, private and finalized on the target. `kind` is `port`, `boolean`, `number` or `url`. Ports are 1–65535. Numeric fields may have a `minimum` and `maximum`. Parsing with `managed: true` lets a managed secret remain unset until generated. To retain a connection, the selected mode explicitly declares the backend and required public fields. Secrets may come from the merged environment.
 
-For example, `deploy.parseMiddlewareField({ value: "false", field: { name: "secure", kind: "boolean" }, backend: "smtp" })` returns boolean `false` on success.
+#### Scenario: Parse the PostgreSQL connection port
 
-#### Scenario: Validate middleware forms: deployment helpers
+Read the PostgreSQL field definition from the catalog and check the operator's input. `5432` produces the number `5432`. `70000` produces a field error. Use the catalog definitions to parse the other connection fields.
 
 ```ts
-// Keep imports at module scope; run the remaining fragment inside an async application function and return failures to its caller.
-import { deploy } from '@h-ai/deploy'
-// Check the PostgreSQL port field with input 5432. It is valid and returns true. Invalid ports return false.
-deploy.validateMiddlewareField({ value: '5432', field: { name: 'port', kind: 'port' }, backend: 'postgresql' }) // true
-// Parse SMTP secure from the string false. The result is the boolean false. Return the failed result if parsing fails.
-const parseMiddlewareFieldResult = deploy.parseMiddlewareField({ value: 'false', field: { name: 'secure', kind: 'boolean' }, backend: 'smtp' })
-if (!parseMiddlewareFieldResult.success)
-  return parseMiddlewareFieldResult
-parseMiddlewareFieldResult.data // false
+import { DEPLOY_MIDDLEWARE, deploy } from '@h-ai/deploy'
+
+export function parsePostgresPort(value: string) {
+  // Look up the port constraints for the PostgreSQL connection.
+  const backend = DEPLOY_MIDDLEWARE.db.find(item => item.backend === 'postgresql')
+  const field = backend?.fields.find(item => item.name === 'port')
+  if (!backend || !field)
+    throw new Error('PostgreSQL port field is unavailable')
+  // Parse the input for this backend. Preserve the field error for an out-of-range port.
+  const parsed = deploy.parseMiddlewareField({ value, field, backend: backend.backend })
+  if (!parsed.success)
+    return parsed
+  return parsed.data
+}
 ```
 
-String false produces successful boolean false. canKeepMiddleware returns suitability and describeMiddlewareBackend returns localized purpose for a supplied catalog entry.
+<a id="download-settings"></a>
 
-[Detailed parameters and workflows](deploy.md#middleware-fields)
+### Select an image source and download proxy
+
+These settings are for subprocesses that prepare images on the operator machine. The container engine has its own pull and proxy settings. The CLI resolves project defaults and command overrides and passes them to Deploy. [CLI download settings](../configuration/cli.en.md#download-settings)
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| --- | --- | --- | --- | --- |
+| `deploy.resolveImageReference(reference, source?)` | Map an image reference to the selected pull source | `reference` is the original reference. `source.type` is `official` (default), `cn` or `custom` | `string`. Invalid input or a missing required mapping throws an `Error` | `deploy.resolveImageReference('nginx:1.28', source)` |
+| `deploy.resolveDownloadProxy(config?)` | Produce proxy variables for a download subprocess | `config.mode` is `inherit` (default), `system`, `custom` or `none` | `Record<string, string>` with upper- and lowercase variable names. Invalid configuration or unavailable system proxy settings throw an `Error` | `deploy.resolveDownloadProxy({ mode: 'none' })` |
+
+`cn` has mappings for Docker Hub and GHCR. In `custom`, `registries` maps each source registry host to its HTTPS mirror host and optional path. `inherit` prefers uppercase process variables. `system` reads static Windows or macOS proxy settings. `custom` requires an HTTP(S) `url` without authentication. `none` clears the proxy variables. Optional `bypass` is a comma-separated list of exceptions and applies to modes that use a proxy.
+
+#### Scenario: Use an internal mirror and direct network access for one bundle
+
+```ts
+import { deploy } from '@h-ai/deploy'
+
+// Add the library path for the official Docker Hub image and map to the internal mirror.
+const image = deploy.resolveImageReference('nginx:1.28', {
+  type: 'custom',
+  registries: { 'docker.io': 'mirror.example.com/docker.io' },
+})
+// Clear proxy variables for the subprocess that downloads directly.
+const environment = deploy.resolveDownloadProxy({ mode: 'none' })
+process.stdout.write(JSON.stringify({ image, noProxy: environment.NO_PROXY }) + '\n')
+```
+
+The example prints `mirror.example.com/docker.io/library/nginx:1.28` and an empty `noProxy`. Replace the sample host with a mirror your build network can reach. Pass the resolved settings to the download command or pass the source options to `deployApp`.
 
 <a id="artifacts-recovery"></a>
 
-### Check artifact identity and recovery: deployment helpers
+### Check artifact digests and diagnose failures
 
-Use a stable project identity and verify artifact digests. Inspect structured recovery information after failures.
+The build manifest and the tar contents have separate checks. Business operations return failures through `HaiResult`. Check `success` before reading `error.code` and `error.message`. Read the recovery record when you need to look up the resulting state.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.normalizeProjectName(name)` | Normalize a project identifier | Required application `name`, optionally with an npm scope. | 规范化的部署项目名 | `deploy.normalizeProjectName('@shop/orders')` |
-| `deploy.artifactChecksum(file)` | Compute a delivery artifact checksum | Required `file` is the path to an existing local image or delivery artifact. | `Promise<string>` | `await deploy.artifactChecksum('./serv.tar')` |
-| `deploy.getDeployRecovery(error)` | Read deployment recovery information | Required deployment `error` is a `HaiError` from which to read recovery information. | `DeployRecoveryInfo \| undefined` | `deploy.getDeployRecovery(result.error)`（在 `!result.success` 分支调用） |
+| `DeploymentArtifactSchema.safeParse(input)` | Validate the shape of the image manifest | Candidate manifest object | Zod result. Success confirms the structure | `DeploymentArtifactSchema.safeParse(manifest)` |
+| `deploy.artifactChecksum(file, signal?)` | Stream a file to compute its SHA-256 | Local file path and optional `AbortSignal` | `Promise<string>`. Read failures or cancellation throw | `await deploy.artifactChecksum(bundlePath)` |
+| `deploy.readDeploymentArtifact(directory, signal?)` | Verify the manifest and adjacent image tar files | Batch directory and optional `AbortSignal` | `Promise<DeploymentArtifact>`. Missing files, invalid manifests or a digest mismatch throw | `await deploy.readDeploymentArtifact(artifactDir)` |
+| `HaiDeployError` | Identify failures by stable code | Public definitions such as `CONFIG_ERROR`, `NOT_INITIALIZED`, `REMOTE_COMMAND_FAILED` and `HEALTH_CHECK_FAILED` | Each definition supplies a `code` and other fields | `error.code === HaiDeployError.CONFIG_ERROR.code` |
+| `deploy.getDeployCommandState(error)` | Extract local and remote command status | `HaiError` from the failure branch | `DeployCommandState` or `undefined` | `deploy.getDeployCommandState(result.error)` |
+| `deploy.getDeployRecovery(error)` | Extract provisioning and deployment recovery details | `HaiError` from the failure branch | `DeployRecoveryInfo` or `undefined` | `deploy.getDeployRecovery(result.error)` |
 
-#### Scenario: Check artifact identity and recovery: deployment helpers
+#### Scenario: Verify an image batch before handing it off
 
-Build this run’s artifact first; digest is its SHA-256. A failed receipt can contain recovery details; reading them neither performs recovery nor confirms unknown remote effects.
+Take `artifactDir` from the build receipt. Call `await deploy.readDeploymentArtifact(artifactDir)` and compare its `buildId` and application roles with the delivery record. If the read fails or a digest differs, stop the handoff and check the artifact source. After archiving, use `artifactChecksum(file)` to confirm the archive digest.
 
-```ts
-import { deploy } from '@h-ai/deploy'
-
-async function inspectDelivery(appDir: string, artifactFile: string) {
-  // Normalize the supplied scoped name to the deploy project identifier orders.
-  const project = deploy.normalizeProjectName('@shop/orders') // 'orders'
-  // Hash the existing artifact at the supplied path. Success is its SHA-256 digest. An unreadable path rejects.
-  const digest = await deploy.artifactChecksum(artifactFile) // existing artifact; failures reject
-  // Package the supplied app for prod without publishing. Success contains bundle details. On failure inspect recovery below.
-  const delivered = await deploy.deployApp(appDir, { environment: 'prod', bundleOnly: true })
-  if (!delivered.success)
-    // Extract the recovery information attached to this deploy failure, when available.
-    return { project, digest, error: delivered.error, recovery: deploy.getDeployRecovery(delivered.error) }
-  return { project, digest, delivery: delivered.data }
-}
-```
+On command failure, read the execution state from the error. If the local process exited and the remote status is `unknown`, query `resultFile` for the original deployment ID. If the server completed but the public probe failed, check the DNS, port and health route from the actual entry point. Look up any `unknown` resource from a provisioning error by its identifier. [Interruption and terminal records](../data/deploy.en.md#execution-state)
 
 <a id="programmatic-release-verification"></a>
 
-### Stage and verify a release from a build receipt
+### Execute and verify a staged release by receipt
 
-A platform can read the CLI build receipt through the SDK and persist the deployment ID, path, and SHA-256 of the private deployment bundle. Prepare the bundle with `deploy.deployApp(..., { bundleOnly: true })` and execute it after saving the receipt. A separate process can verify the same deployment ID after the SSH connection ends.
+When automation separates build, packaging, transfer and verification, verify the build receipt against the trusted project and persist the bundle and target before starting. Use a Docker SSH target with an explicit Docker or Podman engine, an absolute `knownHostsFile` that already contains the host key and strict checking enabled. With key authentication, supply an absolute `identityFile`. The executor uses the recorded key to verify the host. Before opening the connection, save the target, deployment ID and absolute bundle and image paths and digests. The verifier uses this same record. [Receipt, bundle and result fields](../data/deploy.en.md#artifact-manifest)
 
 #### Interface list
 
-| API | Purpose | Input | Return | Example |
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `deploy.buildReceipt` | Create the CLI v1 receipt and output path | Project root, project name, v5 manifest | `HaiResult<BuildReceipt>` | `deploy.buildReceipt(projectDir, 'shop', manifest)` |
-| `deploy.verifyBuildReceipt` | Check the JSON line and local archives | stdout, trusted paths and expected source or images | `HaiResult<BuildReceipt>` | `await deploy.verifyBuildReceipt(stdout, { projectDir, projectName: 'shop' })` |
-| `deploy.executeBundle` | Upload and apply a private docker-ssh bundle | Persisted bundle receipt, trusted target, optional abort signal | Execution result and deployment ID | `await deploy.executeBundle(bundle, { signal })` |
-| `deploy.verifyDeployment` | Independently inspect the remote release | Target, requested and optional previous releases, health URL | Verified, restored, failed, or pending | `await deploy.verifyDeployment(verification, { signal })` |
+| `deploy.buildReceipt(projectDir, projectName, manifest)` | Format the same receipt as a CLI image build | Required project directory, root package name and complete manifest object | `HaiResult<BuildReceipt>`. Success contains absolute paths derived from the project and the manifest | `deploy.buildReceipt(projectDir, 'orders', manifest)` |
+| `deploy.verifyBuildReceipt(stdout, expected)` | Verify the CLI receipt and artifacts on disk | `stdout` is the single-line JSON receipt. `expected` comes from a trusted project and build request | `Promise<HaiResult<BuildReceipt>>`. Verifies paths, source constraints, manifest and image digests | `await deploy.verifyBuildReceipt(stdout, expected)` |
+| `deploy.executeBundle(input, options?)` | Verify, upload and apply a registered bundle once | `input` is `DeployBundleExecution`. `options.signal` can cancel local work | `Promise<HaiResult<{ deploymentId: string }>>`. Following an SSH interruption, inspect the original ID | `await deploy.executeBundle(input, { signal })` |
+| `deploy.verifyDeployment(input, options?)` | Check target, entry point and running images by ID | `input` is `DeployReleaseVerification`. `options.signal` can cancel the query | `Promise<HaiResult<DeployReleaseVerificationResult>>` with `pending_verify`, `failed`, `succeeded` or `restored` | `await deploy.verifyDeployment(input, { signal })` |
 
-#### Verify the same ID after launching
+##### Receipt and release inputs
+
+| Input | Requirements, defaults and purpose |
+| --- | --- |
+| `BuildReceiptExpectation.projectDir`, `projectName` | Required. Absolute trusted project root and project package name |
+| `BuildReceiptExpectation.appVersion`, `sourceCommit`, `cleanSource`, `platform`, `imageRoles` and `complete` | Optional constraints for version, commit, clean source, platform, exact image roles and complete build. Omission skips the corresponding check |
+| `BuildReceiptExpectation.signal` and `onIdentified` | Optional cancellation and registration callback. After receipt paths and basic identity are checked, the callback can record this batch. Returning `false` rejects the receipt. File checks follow |
+| `DeployBundleExecution.deploymentId`, `bundlePath`, `bundleSha256` and `target` | Required deployment ID from packaging, absolute private archive path and SHA-256, and fixed target with `projectName` and parsed `provider` |
+| `DeployReleaseVerification.target`, `release` and `previous` | Required fixed target and frozen release. On update, pass an optional frozen previous release to verify recovery. Each has `deploymentId` and `images`. Each image has `role`, `reference`, `archivePath` and `archiveSha256` |
+| `DeployReleaseVerification.healthUrl`, `caFile` and `prepareImages` | Required `healthUrl` with the registered public origin and actual health path. Credentials, queries and fragments are prohibited. Optional `caFile` is the absolute path to a private CA certificate for HTTPS. The optional callback prepares private image archives for the ID being verified |
+
+#### Scenario: Launch once and verify the same deployment ID
+
+The orders release automation uses `hai build --target image --json` to obtain a receipt. Package the release as above and store the private archive digest with `artifactChecksum(bundlePath)`. Supply the fixed engine and SSH target when packaging so the bundle matches the execution record. Store the inputs below in caller-managed private storage and pass them to the execution and verification steps. The target holds a file lock during release and recovery. The caller independently checks the public endpoint afterward.
+
+![The caller saves the release inputs, the target applies under a lock, and the verifier checks the same ID, entry point and running images](../images/function-deploy-release-verification.en.svg)
 
 ```ts
-import { type DeployBundleExecution, type DeployReleaseVerification, deploy } from '@h-ai/deploy'
+import type { DeployBundleExecution, DeployReleaseVerification } from '@h-ai/deploy'
+import { join } from 'node:path'
+import { deploy } from '@h-ai/deploy'
 
-export async function identifyBuild(stdout: string, projectDir: string, commit: string) {
-  // Check the CLI stdout and archives against the expected clean Git commit before preparing the deployment package.
-  const receipt = await deploy.verifyBuildReceipt(stdout, {
-    projectDir, projectName: 'shop', sourceCommit: commit, cleanSource: true,
+export async function freezeImages(stdout: string, projectDir: string, deploymentId: string) {
+  // Verify a complete Linux backend build for orders before recording any archive paths.
+  const verified = await deploy.verifyBuildReceipt(stdout, {
+    projectDir,
+    projectName: 'orders',
+    complete: true,
+    imageRoles: ['serv'],
+    platform: 'linux/amd64',
   })
-  if (!receipt.success) throw new Error(receipt.error.message)
-  return receipt.data.artifactDir
+  if (!verified.success)
+    throw new Error(verified.error.message, { cause: verified.error })
+  return {
+    deploymentId,
+    images: verified.data.manifest.images.map(image => ({
+      role: image.name,
+      reference: image.imageRef,
+      archivePath: join(verified.data.artifactDir, image.file),
+      archiveSha256: image.sha256,
+    })),
+  }
 }
 
-export async function runRelease(bundle: DeployBundleExecution, verification: DeployReleaseVerification, signal: AbortSignal) {
-  // The app persists the bundle ID, absolute path, and SHA-256 first. The SDK checks the bundle and pinned SSH target before launching.
-  const launched = await deploy.executeBundle(bundle, { signal })
-  // Use the original ID after either launch result. The SDK compares the receipt, running images, and health endpoint and leaves incomplete evidence pending.
-  const checked = await deploy.verifyDeployment(verification)
-  return { launched, checked }
+export async function launchPersistedBundle(input: DeployBundleExecution, signal?: AbortSignal) {
+  // Upload the recorded archive. Preserve its ID and validated command state if SSH fails.
+  const launched = await deploy.executeBundle(input, { signal })
+  if (!launched.success) {
+    const state = deploy.getDeployCommandState(launched.error)
+    return { deploymentId: input.deploymentId, errorCode: launched.error.code, state }
+  }
+  return { deploymentId: launched.data.deploymentId }
+}
+
+export async function checkPersistedRelease(input: DeployReleaseVerification, signal?: AbortSignal) {
+  // Check the server result, public health route and images for the same ID. Invalid inputs return an error.
+  const checked = await deploy.verifyDeployment(input, { signal })
+  if (!checked.success)
+    throw new Error(checked.error.message, { cause: checked.error })
+  return checked.data
 }
 ```
 
-Both operations use the same registered SSH target and local engine. With [Rootless Docker and external HTTPS](../configuration/deploy.en.md#rootless-docker-external-https), supply a health URL under the public origin that returns success directly, such as `https://app.example.com/health`. Hai checks the frozen archive and its image configuration, then matches them to the running container. For Docker with the containerd image store, Hai reads the running container’s OCI platform manifest to establish the configuration digest. The same release and containers must be present before and after the health probe. A replacement worker can use `prepareImages` to materialize the archives for the observed release. Repeat the read-only check for `pending_verify`. The proof for `restored` identifies the previous release.
-
-```mermaid
-flowchart LR
-  A["CLI v1 + manifest v5"] --> B["deploy.verifyBuildReceipt"]
-  B --> C["deployApp bundleOnly"]
-  C --> D["deploymentId + SHA-256"]
-  D --> E["deploy.executeBundle"]
-  E --> F["deploy.verifyDeployment"]
-  F --> G["succeeded / restored / failed"]
-  F --> H["pending_verify"]
-  H --> F
-```
+Save the `freezeImages` output as `release`. The first query can return `pending_verify`. Keep the original ID and continue read-only checks. The target rejects reapplying an ID that it has already recorded for execution. `succeeded` proves this release and `restored` proves the previous release supplied as input. Keep the records across execution or verification cancellation so another process can continue querying. After verification, clean up temporary archives and logs under your retention policy. Protect the files referenced by active releases, recovery or mounts. [Independent verification result](../data/deploy.en.md#verification-result)

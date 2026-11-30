@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ja" width="460" height="424" viewBox="0 0 460 424" role="img" aria-labelledby="title description">
+  <title id="title">同じデプロイ ID で実行・検証する</title>
+  <desc id="description">呼び出し元が入力を保存し、ターゲットがロック内で適用し、検証側が同じ ID で結果、公開入口、イメージを確認する。SSH が切断されても処理が続く場合があります。</desc>
+  <rect x="1" y="1" width="458" height="422" rx="16" fill="#fff" stroke="#dce3ef"/>
+  <g font-family="system-ui, sans-serif" fill="#172b4d">
+    <rect x="20" y="20" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="45" font-size="15" font-weight="600" fill="#335795">呼び出し元</text>
+    <text x="37" y="73" font-size="20" font-weight="700">ビルドレシートを検証</text>
+    <text x="37" y="100" font-size="17">デプロイ ID、ハッシュ、ターゲットを保存</text>
+    <path d="M230 119v18m-5-5 5 5 5-5" fill="none" stroke="#476aab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="143" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="168" font-size="15" font-weight="600" fill="#335795">ターゲット</text>
+    <text x="37" y="196" font-size="20" font-weight="700">ロック内でパッケージを適用</text>
+    <text x="37" y="223" font-size="17">デプロイ ID でスクリプトの結果を保存</text>
+    <path d="M230 242v18m-5-5 5 5 5-5" fill="none" stroke="#476aab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="266" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="291" font-size="15" font-weight="600" fill="#335795">検証側</text>
+    <text x="37" y="319" font-size="20" font-weight="700">元のデプロイ ID で参照</text>
+    <text x="37" y="346" font-size="17">実行結果、公開入口、稼働イメージを確認</text>
+    <text x="20" y="397" font-size="17">SSH が切断されても処理が続く場合があります。</text>
+  </g>
+</svg>

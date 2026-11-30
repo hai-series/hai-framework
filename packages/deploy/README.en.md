@@ -26,6 +26,8 @@ For an existing HTTPS gateway, configure Rootless Docker, the internal listener,
 
 Automation can share the CLI build receipt and execute and verify staged releases by their persisted deployment ID. [Staged release workflow](../../docs/usage/function/deploy.en.md#programmatic-release-verification)
 
+Use a read-only plan to inspect a release before applying it. SSH delivery verifies the archive before extraction. Vercel reports ready, building, and failed outcomes. [Read-only plan](../../docs/usage/function/deploy.en.md#read-only-plan)
+
 ## Data Structures
 
 The module creates no database tables of its own.

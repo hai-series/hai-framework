@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" width="460" height="424" viewBox="0 0 460 424" role="img" aria-labelledby="title description">
+  <title id="title">Execute and verify by deployment ID</title>
+  <desc id="description">The caller saves the release inputs, the target applies under a lock, and the verifier checks the same ID, entry point and running images. The target can keep running after SSH drops.</desc>
+  <rect x="1" y="1" width="458" height="422" rx="16" fill="#fff" stroke="#dce3ef"/>
+  <g font-family="system-ui, sans-serif" fill="#172b4d">
+    <rect x="20" y="20" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="45" font-size="15" font-weight="600" fill="#335795">Caller</text>
+    <text x="37" y="73" font-size="20" font-weight="700">Verify the build receipt</text>
+    <text x="37" y="100" font-size="17">Save the deployment ID, digest and target</text>
+    <path d="M230 119v18m-5-5 5 5 5-5" fill="none" stroke="#476aab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="143" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="168" font-size="15" font-weight="600" fill="#335795">Target</text>
+    <text x="37" y="196" font-size="20" font-weight="700">Apply the bundle under the lock</text>
+    <text x="37" y="223" font-size="17">Write the script result by deployment ID</text>
+    <path d="M230 242v18m-5-5 5 5 5-5" fill="none" stroke="#476aab" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="20" y="266" width="420" height="99" rx="12" fill="#edf3ff" stroke="#476aab"/>
+    <text x="37" y="291" font-size="15" font-weight="600" fill="#335795">Verifier</text>
+    <text x="37" y="319" font-size="20" font-weight="700">Query the original ID</text>
+    <text x="37" y="346" font-size="17">Check the result, endpoint and running images</text>
+    <text x="20" y="397" font-size="17">The target can keep running after SSH drops.</text>
+  </g>
+</svg>

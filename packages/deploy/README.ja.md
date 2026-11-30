@@ -26,6 +26,8 @@
 
 CLI ビルド受領書を共有し、保存した配置 ID から段階的に公開と検証を行えます。 [段階的な公開手順](../../docs/usage/function/deploy.ja.md#programmatic-release-verification)
 
+適用前に読み取り専用の計画を確認できます。SSH 配置では展開前にアーカイブを検証し、Vercel では準備完了、ビルド中、失敗を区別します。 [読み取り専用の計画](../../docs/usage/function/deploy.ja.md#read-only-plan)
+
 ## データ構造
 
 モジュール独自のデータベーステーブルは作成しません。
