@@ -28,6 +28,8 @@ Automation can share the CLI build receipt and execute and verify staged release
 
 Use a read-only plan to inspect a release before applying it. SSH delivery verifies the archive before extraction. Vercel reports ready, building, and failed outcomes. [Read-only plan](../../docs/usage/function/deploy.en.md#read-only-plan)
 
+After a successful Docker or Podman release, use scripts in the target directory to start, stop or restart containers and view status or logs. [Target release files](../../docs/usage/data/deploy.en.md#remote-records)
+
 ## Data Structures
 
 The module creates no database tables of its own.

@@ -77,6 +77,8 @@ Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>
 
 部署归档顶层包含 `apply.sh`、`APPLY.txt`、`manifest.json`、`config/`、`images/` 和 `.hai/`。`config/.env.runtime` 是唯一应用环境文件；`manifest.json.metadata` 集中保存依赖、布局、健康路径、镜像列表、受管绑定等非敏感元数据。`.hai/compose.json` 是完整服务快照；局部更新在服务边界替换并保留未选服务，不串联历史 Compose 文件。`.hai/` 还存原生环境、加载器、Nginx/TLS、策略和校验和，秘密不写入 manifest。辅助脚本合入 `apply.sh`。失败时先恢复原应用配置再恢复服务，凭据、后端账本和数据卷继续保护。部署归档的 `bundleFormat` 为 `2`。
 
+目标机部署成功后，以原部署账号在实际部署根运行 `./status.sh` 查询容器状态，或运行 `./logs.sh --tail 100 -f serv` 跟随服务日志。`./start.sh` 使用本地镜像启动或恢复容器，`./stop.sh` 停止容器，`./restart.sh` 重启现有容器。五个脚本均可指定服务名，默认操作 `current` 所指发布的全部服务。启停和重启与发布共用 `.deploy.lock`，容器停止后保留数据卷。已有目标下一次成功发布时获得脚本。
+
 ## CLI
 
 ```sh

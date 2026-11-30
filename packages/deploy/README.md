@@ -28,6 +28,8 @@
 
 发布前可以查看只读计划。SSH 上传校验归档后再解包，Vercel 发布区分就绪、构建中和失败。 [只读计划](../../docs/usage/function/deploy.md#read-only-plan)
 
+Docker 和 Podman 发布成功后，在目标机部署根目录可启动、停止或重启容器，并查看状态和日志。 [服务器容器管理](../../docs/usage/operations/deployment.md#manage-containers)
+
 ## 数据结构
 
 模块没有自建数据库表。

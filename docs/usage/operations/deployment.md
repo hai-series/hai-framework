@@ -63,11 +63,50 @@ pnpm run deploy --env test --build --services web
 
 ![生成的 Fullstack 应用部署后的公开登录入口](../images/deployment-login-desktop.png)
 
+<a id="manage-containers"></a>
+
+## 在目标服务器管理容器
+
+Docker 或 Podman 部署通过目标机健康检查后，`apply.sh` 会在实际部署根目录安装五个可执行脚本。已安装的环境在下一次成功发布时获得脚本。使用原部署账号运行，脚本每次从 `current` 找到当前发布的完整 Compose 快照，并核对容器存储身份。
+
+```text
+my-app-prod/
+├── start.sh
+├── stop.sh
+├── restart.sh
+├── status.sh
+├── logs.sh
+├── current
+├── config/
+└── releases/<部署ID>/
+    ├── apply.sh
+    ├── manifest.json
+    └── .hai/compose.json
+```
+
+| 命令 | 用途 |
+| --- | --- |
+| `./start.sh [服务…]` | 使用本地镜像启动服务或恢复缺失的容器。保留现有容器和数据卷，随包服务的活动数据卷缺失时拒绝启动。 |
+| `./stop.sh [服务…]` | 停止容器并保留容器和卷。 |
+| `./restart.sh [服务…]` | 重启现有容器。 |
+| `./status.sh [服务…]` | 显示运行、停止或缺失的容器。 |
+| `./logs.sh [--tail N] [-f] [服务…]` | 默认查看每个容器最近 100 行日志。`--tail` 指定行数，`-f` 或 `--follow` 持续跟随。 |
+
+省略服务名时管理当前发布的全部服务。启停和重启与发布共用 `.deploy.lock`。遇到锁竞争，等当前操作完成后重试。查看状态和跟随日志可以在发布期间运行。若发布预检提示已有同名自定义脚本，先将自定义文件移到其他位置再重新发布。
+
+```sh
+cd /opt/hai/apps/my-app-prod
+./status.sh
+./logs.sh --tail 50 -f serv
+```
+
+将示例路径与 `serv` 替换为实际部署根和服务名。按 `Ctrl+C` 结束日志跟随。
+
 ## 修改运行配置后重启
 
 Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>/config/.env.runtime`。应用配置与托管连接在此合并，修改 `HAI_STORAGE_PUBLICENDPOINT` 等细项后重启对应后端即可；同一来源的细项覆盖父 JSON。配置目录只读挂载到 `/run/hai/config`，编辑器原子替换文件也会被下一次启动读取。私有代理标记和 Node 启动参数由部署装配管理；静态 Web、中间件原生环境、端口/挂载、Nginx 路由与限额变更仍需部署。仅更新 Web/中间件保留当前应用配置；后端局部更新保留服务器托管连接，其余值来自新包，全量更新采用新包并按已有凭据状态定稿。手工修改先备份，长期配置同步回源环境。
 
-当前文件固定为 `<部署目录>/config/.env.runtime`。修改前备份，重启后检查健康与受影响业务；失败时恢复文件再重启。各 release 保留配置快照。详见[运行配置](../configuration/runtime.md#部署后重启加载运行配置)。
+当前文件固定为 `<部署目录>/config/.env.runtime`。修改前备份，在部署根目录运行 `./restart.sh serv` 重启 Serv。SvelteKit SSR 使用 `./restart.sh web`。重启后检查健康和受影响业务，失败时恢复文件再重启。各 release 保留配置快照。详见[运行配置](../configuration/runtime.md#部署后重启加载运行配置)。
 
 每个部署包的外层 `README.txt` 和归档内 `APPLY.txt` 都包含文件索引、环境优先级、当前包的变量名和排障步骤。解包目录的 `config/.env.runtime` 是发布输入，部署根下的是当前运行配置，`releases/<ID>/` 下的是历史记录。外部 PostgreSQL 改密后更新项目源环境并发布后端。部署校验拒绝 URL 与分字段密码冲突，增量切换外部与随包中间件需要改用全量发布。
 
