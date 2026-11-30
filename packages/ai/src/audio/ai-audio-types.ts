@@ -502,7 +502,7 @@ export type SynthesisEvent
  * function supportsRealtime(capabilities: AudioModelCapabilities) {
  *   return Boolean(capabilities.transcribe?.realtimeAudioInput && capabilities.transcribe.speechBoundaryEvents)
  * }
- * const result = ai.audio.getCapabilities({ operation: 'transcribe' })
+ * const result = await ai.audio.getCapabilities({ operation: 'transcribe' })
  * if (result.success) {
  *   const realtime = supportsRealtime(result.data)
  * }
@@ -571,7 +571,7 @@ export interface AudioModelCapabilities {
  * import { type AudioCapabilitiesRequest, ai } from '@h-ai/ai'
  *
  * const request: AudioCapabilitiesRequest = { operation: 'synthesize' }
- * const result = ai.audio.getCapabilities(request)
+ * const result = await ai.audio.getCapabilities(request)
  * if (result.success) {
  *   const streaming = result.data.synthesize?.streamingAudioOutput ?? false
  * }
@@ -615,10 +615,10 @@ export interface AudioOperations {
   /** 持续输入文本段并按段输出结构化音频事件 */
   synthesizeStream: (request: SynthesisStreamRequest) => AsyncIterable<SynthesisEvent>
   /**
-   * 查询指定模型的实时能力声明
+   * 从当前模型目录查询指定模型的实时能力声明，无需调用模型服务。
    *
    * @param request - 操作类型与可选模型 ID
-   * @returns 该模型对应操作的能力；模型不存在或操作不匹配时返回失败结果
+   * @returns 该模型对应操作的能力；读取目录失败、模型不存在或操作不匹配时返回失败结果
    */
-  getCapabilities: (request: AudioCapabilitiesRequest) => HaiResult<AudioModelCapabilities>
+  getCapabilities: (request: AudioCapabilitiesRequest) => Promise<HaiResult<AudioModelCapabilities>>
 }

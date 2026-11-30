@@ -126,7 +126,7 @@ export interface ManagedLLMOperations extends LLMOperations {
 }
 
 /**
- * 包含配置/数据库资源维护的 audio 操作接口。
+ * 包含配置/数据库资源维护的 audio 操作接口；能力查询读取当前合并目录。
  * @example
  * ```ts
  * import { ai } from '@h-ai/ai'

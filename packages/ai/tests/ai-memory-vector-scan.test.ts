@@ -115,7 +115,8 @@ it('waits for unrelated SQLite transactions before claiming and advancing a scan
       // 等待 SQLite 同步执行器的 SQL Promise 队列完成一轮。
       await setImmediate()
       expect(scan).not.toHaveBeenCalled()
-      expect(await checkpoint.readVersioned('scan')).toBeUndefined()
+      const pending = await startTx.data.get('SELECT version FROM hai_ai_memory_vector_scan WHERE id = ?', ['scan'])
+      expect(pending).toEqual({ success: true, data: null })
     }
     finally {
       expect(await startTx.data.rollback()).toMatchObject({ success: true })
@@ -131,7 +132,17 @@ it('waits for unrelated SQLite transactions before claiming and advancing a scan
     try {
       page.resolve({ items: [], nextCursor: 'next' })
       await setImmediate()
-      expect(await checkpoint.readVersioned('scan')).toEqual(claimed)
+      const pending = await endTx.data.get<{ version: string, data: string }>(
+        'SELECT version, data FROM hai_ai_memory_vector_scan WHERE id = ?',
+        ['scan'],
+      )
+      expect(pending.success).toBe(true)
+      if (!pending.success || !pending.data)
+        throw new Error('SQLite scan checkpoint disappeared inside the transaction')
+      expect({
+        version: pending.data.version,
+        data: JSON.parse(pending.data.data),
+      }).toEqual(claimed)
     }
     finally {
       expect(await endTx.data.commit()).toMatchObject({ success: true })

@@ -262,7 +262,7 @@
   "guide_acp_output": "plan 返回生效环境和资源。run 成功返回 taskId、output 与生效选项。",
   "guide_acp_config": "登记 acp.agents 和模型，并注入 Runner。已缓存固定镜像与模型网关由执行节点提供。",
   "guide_audio_capabilities_params": "operation 分别请求转写与合成的能力，省略模型时取该操作的默认模型。",
-  "guide_audio_capabilities_output": "同步返回 HaiResult，其中 data 是能力元数据，不发起供应商调用。",
+  "guide_audio_capabilities_output": "读取当前模型目录后异步返回 HaiResult，其中 data 是能力元数据。查询不发起供应商调用。",
   "guide_audio_capabilities_config": "audio.models 中登记两个操作的模型和各自的默认 ID。",
   "guide_tts_stream_params": "text.id 标识片段，text.text 是要朗读的文字，format 请求 WAV。",
   "guide_tts_stream_output": "流提供段起始、音频块和段结束事件，示例按 data.byteLength 累计音频字节。",

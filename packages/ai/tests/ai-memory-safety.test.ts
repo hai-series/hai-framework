@@ -36,6 +36,31 @@ it('空主体和空范围不能读取或清空其他主体', async () => {
   expect(listed.success && listed.data.length).toBe(2)
 })
 
+it('before-last 在单条用户消息之前注入同主体的相关记忆', async () => {
+  expect((await ai.init({
+    memory: { embeddingEnabled: false },
+  }, {
+    storeProvider: createMemoryStoreProvider(),
+  })).success).toBe(true)
+  const memory = ai.memory.scoped({ objectId: 'user-a' })
+  expect((await memory.add({ content: 'Use the workshop delivery preference', type: 'preference' })).success).toBe(true)
+  const messages = [
+    { role: 'user' as const, content: 'delivery preference' },
+  ]
+  const result = await memory.injectMemories(messages, { position: 'before-last' })
+  expect(result).toMatchObject({
+    success: true,
+    data: [
+      {
+        role: 'system',
+        content: expect.stringContaining('Use the workshop delivery preference'),
+      },
+      messages[0],
+    ],
+  })
+  expect(messages).toHaveLength(1)
+})
+
 it.each(['get', 'recall'] as const)('迟到的 %s 访问统计不能复活已删除的记忆', async (operation) => {
   const base = createMemoryStoreProvider()
   let pause = false

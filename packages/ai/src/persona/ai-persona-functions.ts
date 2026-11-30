@@ -55,118 +55,106 @@ function composeSystemPrompt(profile: PersonaProfile): string {
  * ```
  */
 export function createPersonaOperations(store: AIRelStore<PersonaProfile>): PersonaOperations {
-  async function protect<T>(operation: () => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
+  async function protect<T>(
+    requestedObjectId: string | undefined,
+    operation: (objectId: string) => Promise<HaiResult<T>>,
+  ): Promise<HaiResult<T>> {
+    const objectId = requestedObjectId === undefined
+      ? DEFAULT_OBJECT_ID
+      : requestedObjectId
+    if (typeof objectId !== 'string' || !objectId.trim())
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
     try {
-      return await operation()
+      return await operation(objectId)
     }
     catch (error) {
       logger.error('Persona storage operation failed', {
-        error: core.sanitize.sanitizeSensitiveFields(error),
+        causeName: error instanceof Error
+          ? error.name
+          : undefined,
       })
-      return core.err(HaiAIError.PERSONA_SAVE_FAILED, aiM('ai_personaOperationFailed'))
+      return core.err(HaiAIError.PERSONA_SAVE_FAILED, aiM('ai_personaOperationFailed'), error)
     }
   }
-  const operations: PersonaOperations = {
-    async save(input: PersonaProfileInput): Promise<HaiResult<PersonaProfile>> {
-      try {
-        const now = Date.now()
-        const objectId = input.objectId ?? DEFAULT_OBJECT_ID
-        const key = personaKey(objectId, input.id)
-        const existing = await store.get(key)
-        const profile: PersonaProfile = {
-          id: input.id,
-          objectId,
-          name: input.name,
-          systemPrompt: input.systemPrompt,
-          traits: input.traits ?? [],
-          metadata: input.metadata,
-          createdAt: existing?.createdAt ?? now,
-          updatedAt: now,
-        }
-        await store.save(key, profile, { objectId })
-        logger.trace('Persona saved', { id: profile.id, objectId })
-        return core.ok(profile)
-      }
-      catch (error) {
-        logger.error('Persona save failed', {
-          error: core.sanitize.sanitizeSensitiveFields(error),
-        })
-        return core.err(HaiAIError.PERSONA_SAVE_FAILED, aiM('ai_personaOperationFailed'))
-      }
-    },
 
-    async get(id: string, options?: PersonaScopeOptions): Promise<HaiResult<PersonaProfile>> {
-      const objectId = options?.objectId ?? DEFAULT_OBJECT_ID
+  function notFound(id: string) {
+    return core.err(HaiAIError.PERSONA_NOT_FOUND, aiM('ai_personaNotFound', {
+      params: { id },
+    }))
+  }
+
+  /** 未提交的旧快照不能覆盖并发写入或恢复已经删除的角色。 */
+  async function write(
+    objectId: string,
+    id: string,
+    edit: (existing: PersonaProfile | undefined, now: number) => PersonaProfile | undefined,
+  ): Promise<HaiResult<PersonaProfile>> {
+    const key = personaKey(objectId, id)
+    for (let attempt = 0; attempt < 64; attempt++) {
+      const existing = await store.readVersioned(key)
+      const profile = edit(existing?.data, Date.now())
+      if (!profile)
+        return notFound(id)
+      const version = await store.compareAndSwap(key, {
+        expectedVersion: existing?.version,
+        data: profile,
+        scope: { objectId },
+      })
+      if (version !== undefined)
+        return core.ok(profile)
+    }
+    throw new Error('Persona changed too frequently')
+  }
+
+  return {
+    save: (input: PersonaProfileInput) => protect(input?.objectId, objectId => write(objectId, input.id, (existing, now) => ({
+      id: input.id,
+      objectId,
+      name: input.name,
+      systemPrompt: input.systemPrompt,
+      traits: input.traits ?? [],
+      metadata: input.metadata,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }))),
+
+    get: (id: string, options?: PersonaScopeOptions) => protect(options?.objectId, async (objectId) => {
       const profile = await store.get(personaKey(objectId, id))
-      if (!profile) {
-        return core.err(HaiAIError.PERSONA_NOT_FOUND, aiM('ai_personaNotFound', {
-          params: { id },
-        }))
-      }
-      return core.ok(profile)
-    },
+      return profile
+        ? core.ok(profile)
+        : notFound(id)
+    }),
 
-    async update(id: string, updates: PersonaProfileUpdate, options?: PersonaScopeOptions): Promise<HaiResult<PersonaProfile>> {
-      const objectId = options?.objectId ?? DEFAULT_OBJECT_ID
-      const key = personaKey(objectId, id)
-      const existing = await store.get(key)
-      if (!existing) {
-        return core.err(HaiAIError.PERSONA_NOT_FOUND, aiM('ai_personaNotFound', {
-          params: { id },
-        }))
-      }
-      try {
-        const profile: PersonaProfile = {
-          ...existing,
-          name: updates.name ?? existing.name,
-          systemPrompt: updates.systemPrompt ?? existing.systemPrompt,
-          traits: updates.traits ?? existing.traits,
-          metadata: updates.metadata ?? existing.metadata,
-          updatedAt: Date.now(),
-        }
-        await store.save(key, profile, { objectId })
-        return core.ok(profile)
-      }
-      catch (error) {
-        logger.error('Persona update failed', {
-          error: core.sanitize.sanitizeSensitiveFields(error),
-        })
-        return core.err(HaiAIError.PERSONA_SAVE_FAILED, aiM('ai_personaOperationFailed'))
-      }
-    },
+    update: (id: string, updates: PersonaProfileUpdate, options?: PersonaScopeOptions) => protect(options?.objectId, objectId =>
+      write(objectId, id, (existing, now) => existing
+        ? {
+            ...existing,
+            name: updates.name ?? existing.name,
+            systemPrompt: updates.systemPrompt ?? existing.systemPrompt,
+            traits: updates.traits ?? existing.traits,
+            metadata: updates.metadata ?? existing.metadata,
+            updatedAt: now,
+          }
+        : undefined)),
 
-    async remove(id: string, options?: PersonaScopeOptions): Promise<HaiResult<void>> {
-      const objectId = options?.objectId ?? DEFAULT_OBJECT_ID
+    remove: (id: string, options?: PersonaScopeOptions) => protect(options?.objectId, async (objectId) => {
       await store.remove(personaKey(objectId, id))
       return core.ok(undefined)
-    },
+    }),
 
-    async list(options?: PersonaScopeOptions): Promise<HaiResult<PersonaProfile[]>> {
-      const objectId = options?.objectId ?? DEFAULT_OBJECT_ID
+    list: (options?: PersonaScopeOptions) => protect(options?.objectId, async (objectId) => {
       const profiles = await store.query({
         objectId,
         orderBy: { field: 'createdAt', direction: 'asc' },
       })
       return core.ok(profiles)
-    },
+    }),
 
-    async compose(id: string, options?: PersonaScopeOptions): Promise<HaiResult<string>> {
-      const objectId = options?.objectId ?? DEFAULT_OBJECT_ID
+    compose: (id: string, options?: PersonaScopeOptions) => protect(options?.objectId, async (objectId) => {
       const profile = await store.get(personaKey(objectId, id))
-      if (!profile) {
-        return core.err(HaiAIError.PERSONA_NOT_FOUND, aiM('ai_personaNotFound', {
-          params: { id },
-        }))
-      }
-      return core.ok(composeSystemPrompt(profile))
-    },
-  }
-  return {
-    ...operations,
-    get: (id, options) => protect(() => operations.get(id, options)),
-    update: (id, updates, options) => protect(() => operations.update(id, updates, options)),
-    remove: (id, options) => protect(() => operations.remove(id, options)),
-    list: options => protect(() => operations.list(options)),
-    compose: (id, options) => protect(() => operations.compose(id, options)),
+      return profile
+        ? core.ok(composeSystemPrompt(profile))
+        : notFound(id)
+    }),
   }
 }

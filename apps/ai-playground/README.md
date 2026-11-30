@@ -59,7 +59,7 @@ curl -sS -b ./playground.cookies -H 'Content-Type: application/json' \
 
 ### 音频能力与流式演示
 
-`audio-capabilities` 用 `ai.audio.getCapabilities` 查询当前合成与转写模型的能力。输入只需满足卡片非空校验，查询不会将输入发给供应商。`tts-stream` 用默认合成模型调用 `ai.audio.synthesizeStream`，显示 `started.format`、`audioChunks`、`bytes` 和 `completed`。分块数与字节数取决于模型响应。
+`audio-capabilities` 用 `await ai.audio.getCapabilities(...)` 读取当前模型目录并查询合成与转写能力。输入只需满足卡片非空校验，查询不会将输入发给供应商。`tts-stream` 用默认合成模型调用 `ai.audio.synthesizeStream`，显示 `started.format`、`audioChunks`、`bytes` 和 `completed`。分块数与字节数取决于模型响应。
 
 ```sh
 # 查询已登记能力。data.result.transcription 和 data.result.synthesis 分别包含转写与合成能力。

@@ -9,17 +9,21 @@
 
 import type {
   SynthesisEvent,
+  SynthesisOptions,
   SynthesisRequest,
   SynthesisResult,
   SynthesisStreamRequest,
   SynthesisTextSegment,
   TranscriptionEvent,
+  TranscriptionOptions,
   TranscriptionRequest,
   TranscriptionResult,
   TranscriptionStreamRequest,
 } from '../audio/ai-audio-types.js'
 import type { AudioWsServerMessage, AudioWsStartMessage } from '../audio/ai-audio-ws-protocol.js'
+import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
+import { readAudioInput, receiveAudioWhileSending, waitForAudioInput } from '../audio/ai-audio-input.js'
 
 /**
  * 构造带领域错误码的浏览器客户端错误
@@ -32,6 +36,33 @@ function audioClientError(code: string | number, message: string): Error {
   ;(error as { code?: string | number }).code = code
   return error
 }
+
+function audioClientAbort(signal?: AbortSignal): Error {
+  return signal?.reason?.name === 'TimeoutError'
+    ? audioClientError(HaiAIError.AUDIO_TIMEOUT.code, aiM('ai_audioTimeout'))
+    : audioClientError(HaiAIError.AUDIO_CANCELLED.code, aiM('ai_audioCancelled'))
+}
+
+function rejectUnsupportedOption<Request>(request: Request, options: readonly (keyof Request)[]): void {
+  const field = options.find(option => request[option] !== undefined)
+  if (field !== undefined) {
+    throw audioClientError(HaiAIError.AUDIO_UNSUPPORTED_INPUT.code, aiM('ai_audioClientUnsupportedOption', {
+      params: {
+        option: String(field),
+      },
+    }))
+  }
+}
+
+const unsupportedTranscription = ['timestampGranularities', 'vad', 'strictCapabilities'] as const satisfies readonly (keyof TranscriptionOptions)[]
+const unsupportedSynthesis = [
+  'language',
+  'speakerReference',
+  'styleReference',
+  'styleStrength',
+  'speed',
+  'strictCapabilities',
+] as const satisfies readonly (keyof SynthesisOptions)[]
 
 // ─── 客户端配置 ───
 
@@ -83,7 +114,7 @@ export interface AudioClientConfig {
 /**
  * 浏览器语音操作接口
  *
- * 与 Node 端 `AudioOperations` 业务形态一致；出错时抛出异常（浏览器 Client 约定）。
+ * 浏览器通过语音 WebSocket 支持基础识别与合成。协议未承载的高级选项会抛出 AUDIO_UNSUPPORTED_INPUT。
  *
  * @example
  * ```ts
@@ -98,7 +129,7 @@ export interface AudioClientConfig {
 export interface AudioClientOperations {
   /** 将完整音频识别为完整文本 */
   transcribe: (request: TranscriptionRequest) => Promise<TranscriptionResult>
-  /** 持续输入音频或增量返回识别文本（含语音起止事件） */
+  /** 持续音频产出识别和语音起止事件；完整音频只产出一条最终识别。 */
   transcribeStream: (request: TranscriptionStreamRequest) => AsyncIterable<TranscriptionEvent>
   /** 将完整文本合成为完整音频 */
   synthesize: (request: SynthesisRequest) => Promise<SynthesisResult>
@@ -175,10 +206,10 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
 
     function onAbort(): void {
       aborted = true
+      settleClosed()
       if (!opened) {
         // 连接建立前取消：直接以取消错误拒绝建连
-        settleClosed()
-        reject(audioClientError(HaiAIError.AUDIO_CANCELLED.code, 'Audio operation cancelled'))
+        reject(audioClientAbort(signal))
       }
       // 连接建立后取消：关闭连接，由消息迭代器在终止时抛出 AUDIO_CANCELLED
       ws.close()
@@ -192,13 +223,15 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
      */
     function terminalError(): Error {
       if (aborted)
-        return audioClientError(HaiAIError.AUDIO_CANCELLED.code, 'Audio operation cancelled')
+        return audioClientAbort(signal)
       if (failure)
         return failure
       return audioClientError(HaiAIError.AUDIO_CONNECTION_FAILED.code, 'Audio WebSocket closed before completion')
     }
 
     function push(message: BrowserWsMessage): void {
+      if (closed)
+        return
       if (waiting) {
         const w = waiting
         waiting = null
@@ -223,12 +256,16 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
     // 连接建立前后的错误都记录：建立前直接拒绝，建立后由迭代器在关闭时抛出 AUDIO_CONNECTION_FAILED
     ws.onerror = (): void => {
       failure = audioClientError(HaiAIError.AUDIO_CONNECTION_FAILED.code, 'Audio WebSocket connection failed')
+      settleClosed()
       if (!opened) {
-        settleClosed()
         reject(failure)
       }
     }
-    ws.onclose = (): void => settleClosed()
+    ws.onclose = (): void => {
+      settleClosed()
+      if (!opened)
+        reject(terminalError())
+    }
 
     if (signal) {
       if (signal.aborted)
@@ -238,12 +275,16 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
     }
 
     ws.onopen = (): void => {
+      if (closed)
+        return
       opened = true
       resolve({
         // DOM WebSocket.send 的 BufferSource 泛型限定为 ArrayBuffer，Uint8Array 需显式收窄
         send: data => ws.send(data as string | Uint8Array<ArrayBuffer>),
         async* messages() {
           while (true) {
+            if (aborted)
+              throw terminalError()
             if (queue.length > 0) {
               yield queue.shift() as BrowserWsMessage
               continue
@@ -258,7 +299,10 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
             yield next.value
           }
         },
-        close: () => ws.close(),
+        close() {
+          settleClosed()
+          ws.close()
+        },
       })
     }
   })
@@ -282,8 +326,18 @@ function openBrowserWs(url: string, signal?: AbortSignal): Promise<BrowserWsConn
  * ```
  */
 export function createAudioClient(config: AudioClientConfig): AudioClientOperations {
-  async function buildUrl(request: AudioTicketRequest): Promise<string> {
-    const ticket = await config.getTicket(request)
+  async function buildUrl(request: AudioTicketRequest, signal?: AbortSignal): Promise<string> {
+    let ticket: string
+    try {
+      ticket = signal
+        ? await waitForAudioInput(() => config.getTicket(request), signal)
+        : await config.getTicket(request)
+    }
+    catch (error) {
+      throw signal?.aborted
+        ? audioClientAbort(signal)
+        : error
+    }
     if (!ticket)
       throw new Error('Audio WebSocket ticket is required')
     const separator = config.url.includes('?')
@@ -297,7 +351,14 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
   }
 
   async function* transcribeStream(request: TranscriptionStreamRequest): AsyncIterable<TranscriptionEvent> {
-    const conn = await openBrowserWs(await buildUrl({ operation: 'transcribe', model: request.model }), request.signal)
+    if (!('chunks' in request.audio)) {
+      const result = await transcribe({ ...request, audio: request.audio })
+      yield { type: 'transcript', text: result.text, final: true }
+      return
+    }
+    rejectUnsupportedOption(request, unsupportedTranscription)
+    const { audio, signal } = request
+    const conn = await openBrowserWs(await buildUrl({ operation: 'transcribe', model: request.model }, signal), signal)
     try {
       const format = request.audio.format
       const sampleRate = request.audio.sampleRate
@@ -311,22 +372,13 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
         channels: request.audio.channels,
       }))
 
-      const sendAudio = (async () => {
-        if ('chunks' in request.audio) {
-          for await (const part of request.audio.chunks)
-            conn.send(part)
-        }
-        else {
-          conn.send(request.audio.data)
-        }
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
+        for await (const part of readAudioInput(audio.chunks, inputSignal))
+          conn.send(part)
         conn.send(JSON.stringify({ type: 'done' }))
-      })()
-      let sendError: unknown
-      sendAudio.catch((e: unknown) => {
-        sendError = e
       })
 
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         if (message.isBinary || !message.text)
           continue
         const event = JSON.parse(message.text) as AudioWsServerMessage
@@ -341,8 +393,6 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
         else if (event.type === 'end')
           break
       }
-      if (sendError)
-        throw sendError
     }
     finally {
       conn.close()
@@ -350,8 +400,9 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
   }
 
   async function transcribe(request: TranscriptionRequest): Promise<TranscriptionResult> {
+    rejectUnsupportedOption(request, unsupportedTranscription)
     // 完整识别：服务端缓冲全部音频后返回单条最终结果
-    const conn = await openBrowserWs(await buildUrl({ operation: 'transcribe', model: request.model }), request.signal)
+    const conn = await openBrowserWs(await buildUrl({ operation: 'transcribe', model: request.model }, request.signal), request.signal)
     try {
       conn.send(startMessage('transcribe', {
         stream: false,
@@ -385,7 +436,8 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
   }
 
   async function* synthesizeStream(request: SynthesisStreamRequest): AsyncIterable<SynthesisEvent> {
-    const conn = await openBrowserWs(await buildUrl({ operation: 'synthesize', model: request.model }), request.signal)
+    rejectUnsupportedOption(request, unsupportedSynthesis)
+    const conn = await openBrowserWs(await buildUrl({ operation: 'synthesize', model: request.model }, request.signal), request.signal)
     try {
       conn.send(startMessage('synthesize', {
         model: request.model,
@@ -395,21 +447,17 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
         sampleRate: request.sampleRate,
       }))
 
-      const sendText = (async () => {
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
         const segments = isSynthesisTextSegment(request.text)
           ? singleSegment(request.text)
           : request.text
-        for await (const segment of segments)
+        for await (const segment of readAudioInput(segments, inputSignal))
           conn.send(JSON.stringify({ type: 'text', segmentId: segment.id, text: segment.text }))
         conn.send(JSON.stringify({ type: 'done' }))
-      })()
-      let sendError: unknown
-      sendText.catch((e: unknown) => {
-        sendError = e
       })
 
       let activeSegmentId: string | undefined
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         if (message.isBinary && message.binary) {
           if (!activeSegmentId)
             throw new Error('Audio frame received outside a synthesis segment')
@@ -441,8 +489,6 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
           break
         }
       }
-      if (sendError)
-        throw sendError
     }
     finally {
       conn.close()
@@ -450,6 +496,7 @@ export function createAudioClient(config: AudioClientConfig): AudioClientOperati
   }
 
   async function synthesize(request: SynthesisRequest): Promise<SynthesisResult> {
+    rejectUnsupportedOption(request, ['targetDurationMs', 'durationToleranceMs'])
     const chunks: Uint8Array[] = []
     let meta: { format: SynthesisResult['format'], sampleRate?: number, channels?: 1 | 2 } | undefined
     for await (const event of synthesizeStream({

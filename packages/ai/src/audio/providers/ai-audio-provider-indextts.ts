@@ -96,8 +96,9 @@ export function createIndexTtsAudioProvider(): AudioProvider {
       if (durationToleranceMs !== undefined)
         form.append('duration_tolerance_ms', String(durationToleranceMs))
       form.append('response_format', out.format)
-      if (out.sampleRate !== undefined)
-        form.append('sample_rate', String(out.sampleRate))
+      const requestedRate = sampleRate ?? out.sampleRate
+      if (requestedRate !== undefined)
+        form.append('sample_rate', String(requestedRate))
 
       const headers: Record<string, string> = {}
       if (model.apiKey)

@@ -172,7 +172,7 @@ describe('ai.audio Whisper Provider', () => {
 
   it('getCapabilities 返回 Whisper 能力且无需凭据', async () => {
     await initWhisper()
-    const caps = ai.audio.getCapabilities({ operation: 'transcribe', model: 'whisper' })
+    const caps = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'whisper' })
     expect(caps.success).toBe(true)
     if (caps.success) {
       expect(caps.data.transcribe?.supported).toBe(true)

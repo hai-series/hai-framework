@@ -112,8 +112,8 @@ export function createMCPServiceBroker(
     }
   }
 
-  const broker: MCPServiceBroker = {
-    async bind(request: MCPServiceBindingRequest) {
+  const broker = {
+    async bind(request: MCPServiceBindingRequest, selectedCatalog?: readonly ToolDefinition[]) {
       if (closed || lifecycle.aborted)
         return core.err(HaiAIError.NOT_INITIALIZED, aiM('ai_notInitialized'))
       try {
@@ -128,12 +128,17 @@ export function createMCPServiceBroker(
         }
         const services = new Map<string, MCPExternalServer | undefined>()
         const validators = new Map<string, ToolValidator>()
+        let localTools = selectedCatalog
         for (const tool of input.tools) {
           if (local?.id === tool.serviceId) {
-            const catalog = await local.catalog(input.principal, input.taskId, input.signal)
-            const actual = catalog.success
-              ? catalog.data.find(item => item.name === tool.tool)
-              : undefined
+            // 本地适配器按同一份目录选择定义；一次绑定只核对该份目录的内容。
+            if (!localTools) {
+              const catalog = await local.catalog(input.principal, input.taskId, input.signal)
+              localTools = catalog.success
+                ? catalog.data
+                : []
+            }
+            const actual = localTools.find(item => item.name === tool.tool)
             if (!actual || actual.description !== tool.description || JSON.stringify(actual.inputSchema) !== JSON.stringify(tool.inputSchema))
               return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, aiM('ai_mcpServiceForbidden'))
           }
@@ -255,7 +260,7 @@ export function createMCPServiceBroker(
             authorize: input => options.authorize({ ...input, taskId: grant.input.taskId }),
           }
           const result = local?.id === tool.serviceId
-            ? await local.invoke(request, authorization, digest(`${tokenKey}:${String(extra.requestId)}`))
+            ? await local.invoke(request, authorization, digest(JSON.stringify([tokenKey, extra.requestId])))
             : await invoke(request, authorization)
           if (!result.success) {
             return {
@@ -289,6 +294,6 @@ export function createMCPServiceBroker(
         grant.revoke()
       grants.clear()
     },
-  }
+  } satisfies MCPServiceBroker
   return core.ok(broker)
 }

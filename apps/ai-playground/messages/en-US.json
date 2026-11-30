@@ -262,7 +262,7 @@
   "guide_acp_output": "plan reports the effective environment and resources. run returns taskId, output, and effective options on success.",
   "guide_acp_config": "Register acp.agents and a model, then inject Runner. The executor supplies the cached pinned image and model gateway.",
   "guide_audio_capabilities_params": "operation selects transcription or synthesis. Omitting model uses the default for that operation.",
-  "guide_audio_capabilities_output": "Returns a synchronous HaiResult with capability metadata. No provider request is made.",
+  "guide_audio_capabilities_output": "Awaits a HaiResult with capabilities for the models in the current catalog. The query makes no provider request.",
   "guide_audio_capabilities_config": "Register both operation models and their default IDs under audio.",
   "guide_tts_stream_params": "text.id identifies the segment, text.text is what to speak, and format requests WAV.",
   "guide_tts_stream_output": "The stream yields segment start, audio, and segment completion events. The example totals data.byteLength.",

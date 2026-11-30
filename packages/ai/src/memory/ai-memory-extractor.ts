@@ -196,13 +196,13 @@ function parseMemoryResponse(content: string): MemoryEntryInput[] {
     }
 
     logger.warn('Memory extraction returned unexpected format', {
-      content: content.slice(0, 200),
+      responseLength: content.length,
     })
     return []
   }
   catch {
     logger.warn('Memory extraction returned invalid JSON', {
-      content: content.slice(0, 200),
+      responseLength: content.length,
     })
     return []
   }

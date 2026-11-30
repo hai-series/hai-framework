@@ -29,6 +29,7 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
   let directory: string
   let operations: MemoryCoreOperations
   let beforeEmbedding: ((text: string) => Promise<void>) | undefined
+  let beforePointReadResponse: (() => Promise<void>) | undefined
   let createOperations: () => Promise<MemoryCoreOperations>
   const collection = `mem0_${randomUUID().replaceAll('-', '')}`
   const writes: { operation: 'upsert' | 'delete', wait: string | null, status: number, response: unknown }[] = []
@@ -79,7 +80,18 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
         proxyErrors.push(error)
         outgoing.destroy(error)
       })
-      response.pipe(outgoing)
+      const pauseRead = incoming.method === 'POST' && requested.pathname === `/collections/${collection}/points` && requested.searchParams.get('consistency') === 'all'
+        ? beforePointReadResponse
+        : undefined
+      if (pauseRead) {
+        beforePointReadResponse = undefined
+        void pauseRead().then(() => {
+          response.pipe(outgoing)
+        })
+      }
+      else {
+        response.pipe(outgoing)
+      }
     })
     forwarded.on('error', (error) => {
       proxyErrors.push(error)
@@ -449,5 +461,36 @@ describe('real Mem0 data-format Qdrant contract', { timeout: 60_000 }, () => {
     }
     expect((await stale).success).toBe(false)
     expect(unwrap(await replica.get(entry.id, { objectId }))).toMatchObject({ objectId, content: 'recent content' })
+  })
+
+  it('修改字段使用与归属检查相同的版本，不会覆盖读取期间提交的其他字段', async () => {
+    const objectId = 'metadata-race'
+    const entry = unwrap(await operations.add({
+      objectId,
+      content: 'Original fact',
+      type: 'fact',
+      importance: 0.2,
+    }))
+    const replica = await createOperations()
+    const held = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    beforePointReadResponse = () => {
+      held.resolve()
+      return release.promise
+    }
+    const stale = operations.update(entry.id, { type: 'preference' }, { objectId })
+    try {
+      await held.promise
+      expect(unwrap(await replica.update(entry.id, { importance: 0.9 }, { objectId })).importance).toBe(0.9)
+    }
+    finally {
+      beforePointReadResponse = undefined
+      release.resolve()
+    }
+    expect(await stale).toMatchObject({
+      success: false,
+      error: { code: HaiAIError.MEMORY_STORE_FAILED.code },
+    })
+    expect(unwrap(await replica.get(entry.id, { objectId }))).toMatchObject({ type: 'fact', importance: 0.9 })
   })
 })

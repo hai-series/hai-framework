@@ -262,7 +262,7 @@
   "guide_acp_output": "plan は実際の環境とリソース、run は taskId、output、有効なオプションを返します。",
   "guide_acp_config": "acp.agents とモデルを登録して Runner を渡します。実行側で固定イメージとモデルゲートウェイを用意します。",
   "guide_audio_capabilities_params": "operation で文字起こしと合成を選びます。model 省略時は操作ごとの既定値です。",
-  "guide_audio_capabilities_output": "機能情報を同期 HaiResult で返します。プロバイダーへの呼び出しはありません。",
+  "guide_audio_capabilities_output": "現在のモデル一覧から機能情報を取得し、HaiResult を非同期で返します。プロバイダーへのリクエストは発生しません。",
   "guide_audio_capabilities_config": "audio.models と操作ごとの既定モデル ID を設定します。",
   "guide_tts_stream_params": "text.id は区間 ID、text.text は読み上げ文、format は WAV を指定します。",
   "guide_tts_stream_output": "開始、音声チャンク、区間終了が届きます。例では data.byteLength を集計します。",

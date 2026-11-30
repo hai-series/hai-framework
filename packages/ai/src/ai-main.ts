@@ -236,17 +236,9 @@ export const ai: AIFunctions = {
     initCompletion = new Promise<void>((resolve) => {
       resolveInit = resolve
     })
-    let closingPrevious = false
+    let initializingStore = false
 
     try {
-      // 关闭旧实例
-      if (currentConfig) {
-        logger.warn('AI module is already initialized, reinitializing')
-        closingPrevious = true
-        await resetAllState()
-        closingPrevious = false
-      }
-
       logger.info('Initializing AI module')
 
       const parseResult = AIConfigSchema.safeParse(config ?? {})
@@ -265,8 +257,13 @@ export const ai: AIFunctions = {
       const selectedStore = selectAIStoreProvider(options?.storeProvider, logger)
       if (!selectedStore.success)
         return selectedStore
+      if (currentConfig) {
+        logger.warn('AI module is already initialized, reinitializing')
+        await resetAllState()
+      }
       const storeProvider = selectedStore.data
       currentStoreProvider = storeProvider
+      initializingStore = true
 
       // 委托 ai-functions 组装所有子功能（含建表）
       const subs = await createAISubsystems(parsed, {
@@ -308,7 +305,7 @@ export const ai: AIFunctions = {
     }
     catch (error) {
       // 旧实例清理失败时保留资源与占用供显式重试；部分初始化清理也不能突破 HaiResult 边界。
-      if (!closingPrevious) {
+      if (initializingStore) {
         try {
           await resetAllState()
         }

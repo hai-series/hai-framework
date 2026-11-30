@@ -128,6 +128,22 @@ describe('ai.init', () => {
     }
   })
 
+  it('重初始化配置无效时继续使用当前实例', async () => {
+    const original = await ai.init({
+      llm: { model: 'current-model' },
+    })
+    expect(original.success).toBe(true)
+
+    const replacement = await ai.init({
+      llm: { timeout: -1 },
+    })
+    expect(replacement.success).toBe(false)
+    if (!replacement.success)
+      expect(replacement.error.code).toBe(HaiAIError.CONFIGURATION_ERROR.code)
+    expect(ai.isInitialized).toBe(true)
+    expect(ai.config?.llm.model).toBe('current-model')
+  })
+
   it('非法 baseUrl 格式返回错误', async () => {
     const result = await ai.init({
       llm: { baseUrl: 'not-a-url' },

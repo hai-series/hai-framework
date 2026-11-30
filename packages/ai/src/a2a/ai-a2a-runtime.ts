@@ -86,6 +86,8 @@ const FINAL_STATES = new Set([
   TaskState.TASK_STATE_REJECTED,
 ])
 const MAX_JOURNAL_BYTES = 8 * 1024 * 1024
+// 为中断状态、时间戳和业务核对标记预留空间。
+const TERMINAL_JOURNAL_RESERVE_BYTES = 512
 const MAX_EVENTS = 2048
 const MAX_RECEIPTS = 256
 const logger = core.logger.child({ module: 'ai', scope: 'a2a-runtime' })
@@ -94,6 +96,19 @@ const logger = core.logger.child({ module: 'ai', scope: 'a2a-runtime' })
 const malformed = (message: string) => new RequestMalformedError({ message })
 const notFound = (message: string) => new TaskNotFoundError({ message })
 const notCancelable = (message: string) => new TaskNotCancelableError({ message })
+
+function markInterrupted(value: A2AJournal, timestamp?: string): A2AJournal {
+  value.finished = true
+  value.interrupted = true
+  value.task.status = TaskStatus.fromJSON({ state: TaskState.TASK_STATE_FAILED, timestamp })
+  value.task.metadata = {
+    ...value.task.metadata,
+    haiExecution: { interrupted: true, requiresEffectReconciliation: true },
+  }
+  // 终态直接从 task 读取，避免在容量临界处保存第二份任务。
+  value.result = undefined
+  return value
+}
 
 /** 将执行事件映射为 A2A 协议流。 */
 function streamResponse(event: AgentExecutionEvent): StreamResponse {
@@ -248,7 +263,12 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
       if (executionId && (current.data.executionId !== executionId || current.data.finished || current.data.interrupted))
         throw new A2AError(aiM('ai_a2aExecutionLost'))
       const next = await operation(structuredClone(current.data))
-      if (next.events.length > MAX_EVENTS || Buffer.byteLength(JSON.stringify(next)) > MAX_JOURNAL_BYTES)
+      let bytesLimit = MAX_JOURNAL_BYTES - TERMINAL_JOURNAL_RESERVE_BYTES
+      if (next.finished) {
+        // 旧记录没有预留空间，只允许一次中断终态使用额外的有限开销。
+        bytesLimit = MAX_JOURNAL_BYTES + (next.interrupted ? TERMINAL_JOURNAL_RESERVE_BYTES : 0)
+      }
+      if (next.events.length > MAX_EVENTS || Buffer.byteLength(JSON.stringify(next)) > bytesLimit)
         throw new A2AError(aiM('ai_a2aJournalLimit'))
       const version = await this.journal.compareAndSwap(id, {
         expectedVersion: current.version,
@@ -269,28 +289,30 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
   }
 
   /** 过期在途仅标记中断，不接管业务副作用；旧执行的CAS和数据库截止均会失败。 */
-  private async inspect(id: string, owner: string): Promise<A2AJournal> {
+  private async inspect(id: string, owner: string, executionId?: string): Promise<A2AJournal> {
     const current = await this.read(id, owner)
+    if (executionId && current.data.executionId !== executionId)
+      throw new A2AError(aiM('ai_a2aSubscriptionAdvanced'))
     if (!current.data.finished && await this.journal.currentTime() >= Math.min(current.data.leasedUntil, current.data.deadline)) {
       return this.mutate(id, owner, async (value) => {
-        if (!value.finished && await this.journal.currentTime() >= Math.min(value.leasedUntil, value.deadline)) {
-          value.finished = true
-          value.interrupted = true
-          value.task.status = TaskStatus.fromJSON({
-            state: TaskState.TASK_STATE_FAILED,
-            timestamp: new Date(await this.journal.currentTime()).toISOString(),
-          })
-          value.task.metadata = {
-            ...value.task.metadata,
-            haiExecution: { interrupted: true, requiresEffectReconciliation: true },
+        if (executionId && value.executionId !== executionId)
+          throw new A2AError(aiM('ai_a2aSubscriptionAdvanced'))
+        if (!value.finished) {
+          const now = await this.journal.currentTime()
+          if (now >= Math.min(value.leasedUntil, value.deadline)) {
+            markInterrupted(value, new Date(now).toISOString())
+            if (value.events.length < MAX_EVENTS) {
+              value.events.push(AgentEvent.statusUpdate({
+                taskId: id,
+                contextId: value.task.contextId,
+                status: value.task.status,
+                metadata: undefined,
+              }))
+              // 满额记录由 watch 的中断快照反馈终态，无需再写一条事件。
+              if (Buffer.byteLength(JSON.stringify(value)) > MAX_JOURNAL_BYTES)
+                value.events.pop()
+            }
           }
-          value.result = value.task
-          value.events.push(AgentEvent.statusUpdate({
-            taskId: id,
-            contextId: value.task.contextId,
-            status: value.task.status,
-            metadata: undefined,
-          }))
         }
         return value
       })
@@ -396,7 +418,7 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
         cancelRequested: false,
         interrupted: false,
       }
-      if (Buffer.byteLength(JSON.stringify(next)) > MAX_JOURNAL_BYTES)
+      if (Buffer.byteLength(JSON.stringify(next)) > MAX_JOURNAL_BYTES - TERMINAL_JOURNAL_RESERVE_BYTES)
         throw malformed(aiM('ai_a2aJournalLimit'))
       const created = await this.journal.compareAndSwap(id, {
         expectedVersion: current?.version,
@@ -545,36 +567,15 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
       if (failed || signal.aborted)
         throw new A2AError(aiM('ai_a2aExecutionInterrupted'))
       await this.mutate(initial.task.id, initial.owner, (value) => {
-        if (!value.result || value.task.status?.state === TaskState.TASK_STATE_SUBMITTED || value.task.status?.state === TaskState.TASK_STATE_WORKING) {
-          value.task.status = TaskStatus.fromJSON({ state: TaskState.TASK_STATE_FAILED })
-          value.interrupted = true
-        }
+        if (!value.result || value.task.status?.state === TaskState.TASK_STATE_SUBMITTED || value.task.status?.state === TaskState.TASK_STATE_WORKING)
+          return markInterrupted(value)
         value.finished = true
-        if (value.interrupted) {
-          value.task.metadata = {
-            ...value.task.metadata,
-            haiExecution: { interrupted: true, requiresEffectReconciliation: true },
-          }
-        }
-        value.result = value.result && 'messageId' in value.result && !value.interrupted
-          ? value.result
-          : value.task
         return value
       }, initial.executionId)
     }
     catch {
       try {
-        await this.mutate(initial.task.id, initial.owner, (value) => {
-          value.task.status = TaskStatus.fromJSON({ state: TaskState.TASK_STATE_FAILED })
-          value.finished = true
-          value.interrupted = true
-          value.task.metadata = {
-            ...value.task.metadata,
-            haiExecution: { interrupted: true, requiresEffectReconciliation: true },
-          }
-          value.result = value.task
-          return value
-        }, initial.executionId)
+        await this.mutate(initial.task.id, initial.owner, value => markInterrupted(value), initial.executionId)
       }
       catch { /* DB故障或租约丢失不覆盖未知状态；后续inspect按持久期限标记中断。 */ }
     }
@@ -589,11 +590,11 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
   async sendMessage(params: SendMessageRequest, context: ServerCallContext): Promise<Message | Task> {
     const run = await this.begin(params, context)
     if (params.configuration?.returnImmediately === true)
-      return structuredClone((await this.inspect(run.id, run.owner)).task)
+      return structuredClone((await this.inspect(run.id, run.owner, run.executionId)).task)
     const signal = subscriptionSignal(context)
-    for await (const _event of this.watch(run.id, run.owner, signal)) { /* 共享journal完成后返回最终权威结果。 */ }
+    for await (const _event of this.watch(run.id, run.owner, signal, run.executionId)) { /* 共享journal完成后返回最终权威结果。 */ }
     signal?.throwIfAborted()
-    const final = await this.inspect(run.id, run.owner)
+    const final = await this.inspect(run.id, run.owner, run.executionId)
     return structuredClone(final.result ?? final.task)
   }
 
@@ -602,20 +603,17 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
     if (signal?.aborted)
       return
     const run = await this.begin(params, context)
-    yield streamResponse(AgentEvent.task(structuredClone((await this.inspect(run.id, run.owner)).task)))
-    for await (const event of this.watch(run.id, run.owner, signal)) yield streamResponse(event)
+    yield streamResponse(AgentEvent.task(structuredClone((await this.inspect(run.id, run.owner, run.executionId)).task)))
+    for await (const event of this.watch(run.id, run.owner, signal, run.executionId)) yield streamResponse(event)
   }
 
   /** 每个订阅有独立游标，无本地bus依赖；取消订阅不会谎称业务执行已取消。 */
-  private async* watch(id: string, owner: string, signal?: AbortSignal): AsyncGenerator<AgentExecutionEvent, void, undefined> {
+  private async* watch(id: string, owner: string, signal?: AbortSignal, executionId?: string): AsyncGenerator<AgentExecutionEvent, void, undefined> {
     let cursor = 0
-    let executionId: string | undefined
     while (!this.closed) {
       if (signal?.aborted)
         return
-      const value = await this.inspect(id, owner)
-      if (executionId && executionId !== value.executionId)
-        throw new A2AError(aiM('ai_a2aSubscriptionAdvanced'))
+      const value = await this.inspect(id, owner, executionId)
       executionId = value.executionId
       while (cursor < value.events.length) yield structuredClone(value.events[cursor++]!)
       if (value.finished) {
@@ -650,7 +648,7 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
     if (FINAL_STATES.has(current.task.status?.state ?? TaskState.TASK_STATE_UNSPECIFIED))
       throw notCancelable(params.id)
     await this.mutate(params.id, owner, (value) => {
-      if (FINAL_STATES.has(value.task.status?.state ?? TaskState.TASK_STATE_UNSPECIFIED))
+      if (value.executionId !== current.executionId || FINAL_STATES.has(value.task.status?.state ?? TaskState.TASK_STATE_UNSPECIFIED))
         throw notCancelable(params.id)
       value.cancelRequested = true
       if (value.finished) {
@@ -659,8 +657,8 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
       }
       return value
     })
-    for await (const _event of this.watch(params.id, owner)) { /* 只等待owner确认，不在当前节点伪造canceled。 */ }
-    return (await this.inspect(params.id, owner)).task
+    for await (const _event of this.watch(params.id, owner, undefined, current.executionId)) { /* 只等待owner确认，不在当前节点伪造canceled。 */ }
+    return (await this.inspect(params.id, owner, current.executionId)).task
   }
 
   async* resubscribe(params: SubscribeToTaskRequest, context: ServerCallContext): AsyncGenerator<StreamResponse, void, undefined> {
@@ -668,8 +666,9 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
     if (signal?.aborted)
       return
     const owner = principal(context)
-    yield streamResponse(AgentEvent.task(structuredClone((await this.inspect(params.id, owner)).task)))
-    for await (const event of this.watch(params.id, owner, signal)) {
+    const current = await this.inspect(params.id, owner)
+    yield streamResponse(AgentEvent.task(structuredClone(current.task)))
+    for await (const event of this.watch(params.id, owner, signal, current.executionId)) {
       if (event.kind !== 'message')
         yield streamResponse(event)
     }

@@ -134,8 +134,8 @@ function markdown(root: DefaultTreeAdapterTypes.DocumentFragment): string {
         opening = `\n${'#'.repeat(Number(tag[1]))} `
         closing = '\n\n'
       }
-      else {
-        [opening, closing] = MARKDOWN_MARKERS[tag] ?? ['', '']
+      else if (Object.hasOwn(MARKDOWN_MARKERS, tag)) {
+        [opening, closing] = MARKDOWN_MARKERS[tag]
       }
     }
     output.push(opening)

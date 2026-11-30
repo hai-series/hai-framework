@@ -8,7 +8,7 @@
 import type { CompressConfig, SummaryConfig, TokenConfig } from '../src/ai-config.js'
 import type { PersistedContextState } from '../src/context/ai-context-state.js'
 import type { ContextManagerOptions } from '../src/context/ai-context-types.js'
-import type { ChatCompletionChunk, LLMOperations, ToolCall } from '../src/llm/ai-llm-types.js'
+import type { ChatCompletionChunk, ChatMessage, LLMOperations, ToolCall } from '../src/llm/ai-llm-types.js'
 
 import type { MemoryOperations } from '../src/memory/ai-memory-types.js'
 import type { AIRelStore, SessionInfo } from '../src/store/ai-store-types.js'
@@ -123,6 +123,67 @@ function createOps(
 // ─── createManager 测试 ───
 
 describe('context createManager', () => {
+  it('起租等待首次压缩，续租版本变化不重放相同消息的摘要', async () => {
+    const store = createMockStore<PersistedContextState>()
+    const compareAndSwap = store.compareAndSwap.bind(store)
+    let renewed = false
+    store.compareAndSwap = async (id, input) => {
+      if (!renewed && input.data.turns.at(-1)?.status === 'completed') {
+        const current = await store.readVersioned(id)
+        if (current?.data.active) {
+          current.data.active.expiresAt += 10_000
+          renewed = Boolean(await compareAndSwap(id, { expectedVersion: current.version, data: current.data }))
+        }
+      }
+      return compareAndSwap(id, input)
+    }
+    let now = Date.now()
+    const time = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const tryCompress = vi.fn(async (messages: ChatMessage[]) => {
+      if (messages.at(-1)?.role === 'user')
+        now += 31_000
+      return {
+        success: true as const,
+        data: {
+          messages,
+          summary: 'A short summary',
+          originalTokens: 20,
+          compressedTokens: 1,
+          removedCount: 0,
+        },
+      }
+    })
+    try {
+      const ops = createContextOperations(
+        defaultCompressConfig,
+        createTokenOperations(defaultTokenConfig),
+        { tryCompress },
+        store,
+        undefined,
+        {
+          llm: createMockLLM([
+            { content: 'Answer' },
+          ]),
+        },
+      )
+      const created = ops.createManager({
+        compress: { maxTokens: 1, strategy: 'summary' },
+      })
+      expect(created.success).toBe(true)
+      if (!created.success)
+        return
+      expect(await created.data.chat('Question')).toMatchObject({
+        success: true,
+        data: { reply: 'Answer' },
+      })
+      expect(renewed).toBe(true)
+      expect(tryCompress).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      time.mockRestore()
+    }
+  })
+
   it('创建管理器成功', () => {
     const llm = createMockLLM([])
     const ops = createOps(defaultCompressConfig, llm, 8000)
@@ -1059,6 +1120,7 @@ describe('context chat tool call loop', () => {
     const managerResult = ops.createManager({
       compress: { maxTokens: 8000 },
       tools: ai.tools.adapt(registry),
+      maxToolRounds: 1,
     })
     expect(managerResult.success).toBe(true)
     if (!managerResult.success)
@@ -1073,6 +1135,7 @@ describe('context chat tool call loop', () => {
     expect(result.data.reply).toBe('北京今天25度，晴天。')
     // LLM 被调用了两次
     expect(llm.chat).toHaveBeenCalledTimes(2)
+    expect(llm.chat).toHaveBeenNthCalledWith(2, expect.objectContaining({ tools: undefined, tool_choice: undefined }))
   })
 
   it('chat 无 tool_calls 时直接返回文本', async () => {
@@ -1248,6 +1311,7 @@ describe('context chat tool call loop', () => {
     const managerResult = ops.createManager({
       compress: { maxTokens: 8000 },
       tools: ai.tools.adapt(registry),
+      maxToolRounds: 1,
     })
     expect(managerResult.success).toBe(true)
     if (!managerResult.success)
@@ -1273,6 +1337,7 @@ describe('context chat tool call loop', () => {
 
     // chatStream 被调用了两次（tool_calls 轮 + 最终文本轮）
     expect(llm.chatStream).toHaveBeenCalledTimes(2)
+    expect(llm.chatStream).toHaveBeenNthCalledWith(2, expect.objectContaining({ tools: undefined, tool_choice: undefined }))
   })
 
   it('chatStream 先产出 turn_started 再 done，turnId 一致', async () => {

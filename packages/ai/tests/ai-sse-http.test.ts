@@ -262,7 +262,14 @@ it.each(['anthropic', 'mimo'] as const)('%s consumes actual byte-split UTF-8/CRL
   }, async (origin) => {
     await initialize(origin)
     const values: string[] = []
-    for await (const text of output(provider)) values.push(text)
+    async function collect() {
+      for await (const text of output(provider))
+        values.push(text)
+    }
+    if (provider === 'anthropic')
+      await expect(collect()).rejects.toThrow()
+    else
+      await collect()
     expect(values).toEqual(['中文  '])
   })
 })

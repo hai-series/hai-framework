@@ -67,7 +67,7 @@ function createAudioMock(): AudioOperations {
         yield { type: 'segment_done', segmentId: segment.id }
       }
     },
-    getCapabilities: () => core.ok({
+    getCapabilities: async () => core.ok({
       synthesize: { supported: true, incrementalTextInput: false, streamingAudioOutput: true },
     }),
   }

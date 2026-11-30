@@ -11,6 +11,7 @@ import { reldb } from '@h-ai/reldb'
 import { HaiVecdbError, vecdb } from '@h-ai/vecdb'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acquireQdrantContainer } from '../../vecdb/tests/helpers/qdrant-container.js'
+import { ai } from '../src/index.js'
 import { createDbStoreProviderFromModules } from '../src/store/providers/ai-store-provider-db.js'
 
 function revision(collection: string, count: number, label: string): KnowledgeDocumentRevision {
@@ -76,6 +77,7 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
   })
 
   afterEach(async () => {
+    await ai.close()
     vi.restoreAllMocks()
     if (collection && vecdb.isInitialized)
       await vecdb.collection.drop(collection)
@@ -97,6 +99,57 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
     return (await store.searchVectors(collection, [1, 0], { topK: 50 })).map(hit => hit.content).sort()
   }
 
+  async function mountSharedSource() {
+    const initialized = await ai.init({
+      retrieval: {
+        sources: [
+          { id: 'shared-docs', collection },
+        ],
+      },
+      memory: { embeddingEnabled: false },
+    })
+    if (!initialized.success)
+      throw new Error(initialized.error.message)
+    vi.spyOn(ai.embedding, 'embedText').mockResolvedValue(core.ok([1, 0]))
+    vi.spyOn(ai.llm, 'chat').mockResolvedValue(core.ok({
+      id: 'completion',
+      object: 'chat.completion',
+      created: 0,
+      model: 'fixture',
+      choices: [
+        {
+          index: 0,
+          logprobs: null,
+          finish_reason: 'stop',
+          message: { role: 'assistant', content: 'Fixture answer', refusal: null },
+        },
+      ],
+    }))
+  }
+
+  async function sharedContents() {
+    const options = {
+      sources: ['shared-docs'],
+      topK: 20,
+    }
+    const [retrieved, answer] = await Promise.all([
+      ai.retrieval.retrieve({ query: 'documentation', ...options }),
+      ai.rag.query('documentation', options),
+    ])
+    if (!retrieved.success || !answer.success)
+      throw new Error('Expected usable shared knowledge retrieval')
+    return {
+      retrieval: retrieved.data.items.map(item => item.content).sort(),
+      rag: answer.data.context.map(item => item.content).sort(),
+    }
+  }
+
+  it('检查已有物理集合的实际向量维数', async () => {
+    await expect(b.initialize(collection, 3)).rejects.toThrow('dimension does not match')
+    expect(await b.collectionExists(collection)).toBe(true)
+    await b.initialize(collection, 2)
+  })
+
   it('10块缩为2块，只能检索新版本且旧实体/关系和向量实际删除', async () => {
     await a.replaceDocument(revision(collection, 10, 'old'))
     expect(await contents()).toHaveLength(10)
@@ -108,7 +161,8 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
     expect(await vecdb.vector.count(collection)).toEqual({ success: true, data: 2 })
   })
 
-  it('另一实例暂存期间仍读完整旧版，并发更新只有一个发布者', async () => {
+  it('另一实例暂存期间三个检索入口均只读取完整旧版', async () => {
+    await mountSharedSource()
     await a.replaceDocument(revision(collection, 10, 'old'))
     const entered = latch()
     const resume = latch()
@@ -122,7 +176,9 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
     const pending = a.replaceDocument(revision(collection, 2, 'new'))
     try {
       await entered.promise
-      expect(await contents()).toEqual(Array.from({ length: 10 }, (_, index) => `old-${index}`).sort())
+      const old = Array.from({ length: 10 }, (_, index) => `old-${index}`).sort()
+      expect(await contents()).toEqual(old)
+      expect(await sharedContents()).toEqual({ retrieval: old, rag: old })
       await expect(b.replaceDocument(revision(collection, 3, 'loser'))).rejects.toThrow('already being rebuilt')
     }
     finally {
@@ -130,6 +186,10 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
       await pending
     }
     expect(await contents()).toEqual(['new-0', 'new-1'])
+    expect(await sharedContents()).toEqual({
+      retrieval: ['new-0', 'new-1'],
+      rag: ['new-0', 'new-1'],
+    })
   })
 
   it('count之后新增的高分暂存向量不能挤掉完整旧版', async () => {
@@ -281,6 +341,26 @@ describe('knowledge publication actual SQLite and Qdrant', { concurrent: false }
     expect(await a.collectionExists(collection)).toBe(false)
     await a.registerCollection(collection, 2)
     expect(await contents()).toEqual([])
+  })
+
+  it('集合撤销且向量清理失败时，重启后通用检索与问答仍为空', async () => {
+    await mountSharedSource()
+    await a.replaceDocument(revision(collection, 1, 'retired'))
+    expect(await sharedContents()).toEqual({
+      retrieval: ['retired-0'],
+      rag: ['retired-0'],
+    })
+
+    const deletion = vi.spyOn(vecdb.vector, 'delete').mockResolvedValue(core.err(HaiVecdbError.DELETE_FAILED, 'Injected removal failure'))
+    await expect(b.deleteCollection(collection)).rejects.toThrow('Injected removal failure')
+    expect(await vecdb.vector.count(collection)).toEqual({ success: true, data: 1 })
+    deletion.mockRestore()
+
+    await ai.close()
+    await mountSharedSource()
+    expect(await sharedContents()).toEqual({ retrieval: [], rag: [] })
+    await b.repair(collection)
+    expect(await vecdb.vector.count(collection)).toEqual({ success: true, data: 0 })
   })
 
   it('超过一页的集合删除按批完成，repair分页进度包含永久墓碑', async () => {

@@ -152,7 +152,7 @@ export async function injectRelevantMemories(
           break
         }
       }
-      if (lastUserIndex > 0) {
+      if (lastUserIndex >= 0) {
         result.splice(lastUserIndex, 0, {
           role: 'system',
           content: `Relevant memories:${memoryBlock}`,

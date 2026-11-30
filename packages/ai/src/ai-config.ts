@@ -335,26 +335,43 @@ export interface ResolveRequiredModelEntryOptions {
 }
 
 /**
- * 根据场景解析完整模型配置，并要求必须存在 API Key
+ * 选择模型条目与供应商模型名，显式 ID 优先于同名供应商模型。
  *
- * 用于需要访问远程模型 API 的场景，避免各子模块重复编写
- * `if (!resolved.apiKey)` 之类的配置校验逻辑。
+ * @example
+ * ```ts
+ * // 模块内部上下文：从当前配置读取摘要模型，不访问供应商。
+ * const config = LLMConfigSchema.parse({ models: [{ id: 'brief', model: 'gpt-4o-mini' }] })
+ * const selected = selectLLMModel(config, 'summary', 'brief')
+ * ```
+ */
+export function selectLLMModel(
+  llmConfig: LLMConfig,
+  scenario: ModelScenario,
+  explicit?: string,
+): { entry?: ModelEntry, model: string } {
+  const models = llmConfig.models
+  const requested = explicit || undefined
+  const id = requested ?? llmConfig.scenarios?.[scenario] ?? llmConfig.scenarios?.default
+  const entry = models?.find(item => item.id === id) ?? models?.find(item => item.model === requested)
+  return { entry, model: entry?.model ?? id ?? llmConfig.model ?? 'gpt-4o-mini' }
+}
+
+/**
+ * 解析模型条目及凭据、地址和请求默认值。
  *
- * @param llmConfig - LLM 配置
- * @param scenario - 使用场景
- * @param explicit - 调用方显式指定的模型名称（最高优先级）
- * @param options - 必需校验选项
- * @returns 成功返回已解析模型配置，失败返回 `CONFIGURATION_ERROR`
+ * @param llmConfig - 已校验的 LLM 配置
+ * @param scenario - 调用场景
+ * @param explicit - 优先使用的条目 ID 或供应商模型名
+ * @param options - 可覆盖缺少凭据的提示
+ * @returns 完整模型配置，缺少凭据时返回 `CONFIGURATION_ERROR`
  *
  * @example
  * ```ts
  * import { LLMConfigSchema, ai } from '@h-ai/ai'
- *
- * const config = LLMConfigSchema.parse({ apiKey: process.env.HAI_AI_LLM_APIKEY, models: [{ id: 'fast', model: 'gpt-4o-mini' }], scenarios: { summary: 'fast' } })
- * const result = ai.resolveModelEntry(config, 'summary')
- * if (result.success) {
- *   const modelName = result.data.model
- * }
+ * const config = LLMConfigSchema.parse({ apiKey: process.env.HAI_AI_LLM_APIKEY, models: [{ id: 'brief', model: 'gpt-4o-mini' }] })
+ * const result = ai.resolveModelEntry(config, 'summary', 'brief')
+ * if (!result.success) throw new Error(result.error.message)
+ * const model = result.data.model
  * ```
  */
 export function resolveModelEntry(
@@ -363,28 +380,10 @@ export function resolveModelEntry(
   explicit?: string,
   options?: ResolveRequiredModelEntryOptions,
 ): HaiResult<ResolvedModelConfig> {
-  let entry: ModelEntry | undefined
-  let modelName: string
-
-  if (explicit) {
-    // 显式指定的模型名，尝试匹配 models 条目
-    entry = llmConfig.models?.find(m => m.id === explicit || m.model === explicit)
-    modelName = entry?.model ?? explicit
-  }
-  else {
-    // 从场景映射查找
-    const modelId = llmConfig.scenarios?.[scenario] ?? llmConfig.scenarios?.default
-    if (modelId) {
-      entry = llmConfig.models?.find(m => m.id === modelId)
-      modelName = entry?.model ?? modelId
-    }
-    else {
-      modelName = llmConfig.model ?? 'gpt-4o-mini'
-    }
-  }
+  const { entry, model } = selectLLMModel(llmConfig, scenario, explicit)
 
   const resolved: ResolvedModelConfig = {
-    model: modelName,
+    model,
     capabilities: entry?.capabilities,
     protocol: entry?.protocol ?? llmConfig.protocol ?? 'chat',
     apiKey: entry?.apiKey ?? llmConfig.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.OPENAI_API_KEY),
@@ -406,7 +405,7 @@ export function resolveModelEntry(
 /**
  * 解析某次 chat 请求应使用的 API 协议（不校验 API Key）
  *
- * 供 LLM Provider 路由层选择底层实现使用：优先取显式模型条目的 `protocol`，
+ * 供 LLM Provider 路由层选择底层实现使用：优先取显式或聊天场景模型条目的 `protocol`，
  * 其次全局 `protocol`，最后回退 `chat`。临时模型的 `protocol` 由调用方单独传入优先。
  *
  * @param llmConfig - LLM 配置
@@ -425,9 +424,7 @@ export function resolveModelEntry(
 export function resolveModelApi(llmConfig: LLMConfig, explicitModel?: string, tempApi?: ApiType): ApiType {
   if (tempApi)
     return tempApi
-  const entry = explicitModel
-    ? llmConfig.models?.find(m => m.id === explicitModel || m.model === explicitModel)
-    : undefined
+  const { entry } = selectLLMModel(llmConfig, 'chat', explicitModel)
   return entry?.protocol ?? llmConfig.protocol ?? 'chat'
 }
 

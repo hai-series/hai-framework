@@ -33,6 +33,7 @@ import type { MemoryVectorScanState } from '../ai-memory-vector-scan.js'
 
 import type { MemoryVectorJob, StoredMemory } from '../ai-memory-vector-sync.js'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { core } from '@h-ai/core'
 
 import { aiM } from '../../ai-i18n.js'
@@ -334,10 +335,10 @@ export function assembleNativeMemory(
    * 更新一条记忆的任意字段（content / type / importance / metadata），
    * content 变更时重算向量并同步向量库。
    */
-  async function updateEntry(memoryId: string, updates: MemoryUpdateInput, accessScope?: MemoryAccessScope): Promise<HaiResult<MemoryEntry>> {
+  async function updateEntry(memoryId: string, updates: MemoryUpdateInput, allowed: (entry: MemoryEntry) => boolean): Promise<HaiResult<MemoryEntry>> {
     try {
       const before = await store.get(memoryId)
-      if (!before || isMemoryAccessDenied(before, accessScope)) {
+      if (!before || !allowed(before)) {
         return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
           params: { id: memoryId },
         }))
@@ -348,7 +349,7 @@ export function assembleNativeMemory(
         : undefined
       const existing = await writeMemory(async (active, pending) => {
         const record = await active.readVersioned(memoryId)
-        if (!record || isMemoryAccessDenied(record.data, accessScope))
+        if (!record || !allowed(record.data))
           return undefined
         const previous = record.data
         const changed: StoredMemory = {
@@ -417,13 +418,14 @@ export function assembleNativeMemory(
     query: string,
     options?: MemoryRecallOptions,
     updateAccessStats = true,
+    allowed?: (entry: MemoryEntry) => boolean,
   ): Promise<HaiResult<MemoryEntry[]>> {
     const topK = options?.topK ?? config.defaultTopK
     const recencyWeight = options?.recencyWeight ?? (1 - config.recencyDecay)
     const candidateMultiplier = Math.max(1, options?.candidateMultiplier ?? config.candidateMultiplier)
 
     logger.trace('Recalling memories', {
-      query: query.slice(0, 100),
+      queryLength: query.length,
       topK,
       updateAccessStats,
     })
@@ -445,16 +447,19 @@ export function assembleNativeMemory(
 
       const allCandidates = await store.query({
         objectId: options?.objectId,
-        scope: options?.scope,
+        scope: allowed ? undefined : options?.scope,
         where: Object.keys(where).length > 0
           ? where
           : undefined,
       })
 
       // scope 过滤在内存中完成：指定 scope 时 key-value 严格匹配，不纳入全局记忆（scope 为 null/undefined）
-      const candidates = options?.scope
-        ? allCandidates.filter(e => matchScope(e, options.scope!))
-        : allCandidates
+      const scope = options?.scope
+      const candidates = allowed
+        ? allCandidates.filter(allowed)
+        : scope
+          ? allCandidates.filter(entry => matchScope(entry, scope))
+          : allCandidates
 
       if (candidates.length === 0) {
         return core.ok([])
@@ -528,7 +533,7 @@ export function assembleNativeMemory(
       }
 
       logger.trace('Memory recall completed', {
-        query: query.slice(0, 50),
+        queryLength: query.length,
         resultCount: results.length,
         updateAccessStats,
       })
@@ -540,6 +545,22 @@ export function assembleNativeMemory(
       })
       return core.err(HaiAIError.MEMORY_RECALL_FAILED, aiM('ai_memoryOperationFailed'))
     }
+  }
+
+  async function removeEntry(memoryId: string, allowed: (entry: MemoryEntry) => boolean): Promise<HaiResult<void>> {
+    const removed = await writeMemory(async (active, pending) => {
+      const existing = await active.get(memoryId)
+      if (!existing || !allowed(existing))
+        return false
+      return deleteEntry(active, existing, pending)
+    })
+    if (!removed) {
+      return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
+        params: { id: memoryId },
+      }))
+    }
+    logger.trace('Memory removed', { id: memoryId })
+    return core.ok(undefined)
   }
 
   const operations: MemoryCoreOperations = {
@@ -554,15 +575,21 @@ export function assembleNativeMemory(
      * @returns `ok(MemoryEntry[])` 新写入与更新后的记忆列表；LLM 调用失败时返回 `MEMORY_EXTRACT_FAILED`
      */
     async extract(messages: ChatMessage[], options?: MemoryExtractOptions): Promise<HaiResult<MemoryEntry[]>> {
+      const objectId = options?.objectId
+      if (objectId !== undefined && (typeof objectId !== 'string' || !objectId.trim()))
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
+      const scope = structuredClone(options?.scope)
+      // 自动对账只比较与新事实同归属的记忆；公共召回的较宽筛选语义不适用于写入。
+      const sameOwner = (entry: MemoryEntry) => entry.objectId === objectId && isDeepStrictEqual(entry.scope, scope)
       return extractAndConsolidate({
         llm,
-        recall: (query, recallOptions) => recallEntries(query, recallOptions, false),
+        recall: (query, recallOptions) => recallEntries(query, recallOptions, false, sameOwner),
         add: entry => operations.add(entry),
-        update: (memoryId, updates) => updateEntry(memoryId, updates),
-        remove: memoryId => operations.remove(memoryId),
+        update: (memoryId, updates) => updateEntry(memoryId, updates, sameOwner),
+        remove: memoryId => protect(() => removeEntry(memoryId, sameOwner)),
         relatedTopK: config.writebackRelatedTopK,
         systemPrompt: config.systemPrompt,
-      }, messages, options)
+      }, messages, options && { ...options, objectId, scope })
     },
 
     /**
@@ -606,7 +633,7 @@ export function assembleNativeMemory(
      * 更新一条已有记忆（仅更新传入字段，content 变更时重算向量）
      */
     async update(memoryId: string, updates: MemoryUpdateInput, accessScope?: MemoryAccessScope): Promise<HaiResult<MemoryEntry>> {
-      return updateEntry(memoryId, updates, accessScope)
+      return updateEntry(memoryId, updates, entry => !isMemoryAccessDenied(entry, accessScope))
     },
 
     /**
@@ -634,19 +661,7 @@ export function assembleNativeMemory(
      * @returns `ok(undefined)` 删除成功；ID 不存在或归属不符时返回 `MEMORY_NOT_FOUND`
      */
     async remove(memoryId: string, accessScope?: MemoryAccessScope): Promise<HaiResult<void>> {
-      const removed = await writeMemory(async (active, pending) => {
-        const existing = await active.get(memoryId)
-        if (!existing || isMemoryAccessDenied(existing, accessScope))
-          return false
-        return deleteEntry(active, existing, pending)
-      })
-      if (!removed) {
-        return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
-          params: { id: memoryId },
-        }))
-      }
-      logger.trace('Memory removed', { id: memoryId })
-      return core.ok(undefined)
+      return removeEntry(memoryId, entry => !isMemoryAccessDenied(entry, accessScope))
     },
 
     /**
@@ -803,6 +818,7 @@ export function assembleNativeMemory(
     sync,
     operations: {
       ...operations,
+      extract: (messages: ChatMessage[], options?: MemoryExtractOptions) => protect(() => operations.extract(messages, options)),
       get: (id: string, scope?: MemoryAccessScope) => protect(() => operations.get(id, scope)),
       remove: (id: string, scope?: MemoryAccessScope) => protect(() => operations.remove(id, scope)),
       list: (options?: MemoryListOptions) => protect(() => operations.list(options)),

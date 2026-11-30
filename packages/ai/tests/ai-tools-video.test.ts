@@ -107,7 +107,7 @@ describe('website_video 固定工作流', () => {
       format: 'wav',
       durationMs: 2000,
     }))
-    const capabilities = vi.spyOn(ai.audio, 'getCapabilities').mockReturnValue(core.ok({
+    const capabilities = vi.spyOn(ai.audio, 'getCapabilities').mockResolvedValue(core.ok({
       synthesize: {
         supported: true,
         incrementalTextInput: false,
@@ -268,6 +268,12 @@ describe('website_video 固定工作流', () => {
     const truncatedDeclaration = base.slice()
     new DataView(truncatedDeclaration.buffer).setUint32(findDirectory(truncatedDeclaration) + 24, 1, true)
     new DataView(truncatedDeclaration.buffer).setUint32(22, 1, true)
+    const invalidChecksum = base.slice()
+    const checksumView = new DataView(invalidChecksum.buffer)
+    const checksumOffset = findDirectory(invalidChecksum) + 16
+    const checksum = checksumView.getUint32(checksumOffset, true) ^ 1
+    checksumView.setUint32(checksumOffset, checksum, true)
+    checksumView.setUint32(14, checksum, true)
     const hugeImage = png()
     new DataView(hugeImage.buffer).setUint32(16, 65535)
     const imageBomb = zipSync({
@@ -283,6 +289,7 @@ describe('website_video 固定工作流', () => {
       link,
       oversized,
       truncatedDeclaration,
+      invalidChecksum,
       imageBomb,
       traversal,
     ]) {

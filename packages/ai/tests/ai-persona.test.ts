@@ -4,43 +4,23 @@
  * 测试 AI 角色档案的 save / get / update / remove / list / compose。
  */
 
-import type { AIRelStore } from '../src/store/ai-store-types.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ai, HaiAIError } from '../src/index.js'
+import { createMemoryStoreProvider } from '../src/store/providers/ai-store-provider-memory.js'
 
-import { describe, expect, it, vi } from 'vitest'
-import { HaiAIError } from '../src/ai-types.js'
-import { createPersonaOperations } from '../src/persona/ai-persona-functions.js'
+describe('ai.persona', () => {
+  beforeEach(async () => {
+    expect((await ai.init({}, {
+      storeProvider: createMemoryStoreProvider(),
+    })).success).toBe(true)
+  })
 
-/**
- * 创建 Map 支撑的 AIRelStore mock（仅覆盖 persona 用到的方法）
- */
-function createMockStore<T>(): AIRelStore<T> {
-  const data = new Map<string, T>()
-  return {
-    save: vi.fn(async (id: string, value: T) => { data.set(id, { ...value as object } as T) }),
-    saveMany: vi.fn(),
-    get: vi.fn(async (id: string) => {
-      const v = data.get(id)
-      return v
-        ? { ...v as object } as T
-        : undefined
-    }),
-    query: vi.fn(async (filter?: { objectId?: string }) => {
-      const all = Array.from(data.values()).map(v => ({ ...v as object } as T))
-      return filter?.objectId
-        ? all.filter(v => (v as { objectId?: string }).objectId === filter.objectId)
-        : all
-    }),
-    queryPage: vi.fn(),
-    remove: vi.fn(async (id: string) => data.delete(id)),
-    removeBy: vi.fn(async () => 0),
-    count: vi.fn(async () => data.size),
-    clear: vi.fn(async () => { data.clear() }),
-  } as unknown as AIRelStore<T>
-}
+  afterEach(async () => {
+    await ai.close()
+  })
 
-describe('createPersonaOperations', () => {
   it('save 创建并保留时间戳，get 命中', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
 
     const saved = await persona.save({
       id: 'xiaop',
@@ -60,7 +40,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('get 未知 ID 返回 PERSONA_NOT_FOUND', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     const got = await persona.get('nope')
     expect(got.success).toBe(false)
     if (!got.success)
@@ -68,7 +48,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('update 仅改传入字段并保留 createdAt', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     const saved = await persona.save({ id: 'xiaoq', systemPrompt: '经济学家' })
     if (!saved.success)
       return
@@ -85,7 +65,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('update 未知 ID 返回 PERSONA_NOT_FOUND', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     const updated = await persona.update('nope', { name: 'x' })
     expect(updated.success).toBe(false)
     if (!updated.success)
@@ -93,7 +73,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('compose 组合 systemPrompt 与 traits', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     await persona.save({
       id: 'r',
       systemPrompt: '你是技术专家',
@@ -110,14 +90,14 @@ describe('createPersonaOperations', () => {
   })
 
   it('compose 无 traits 时仅返回 systemPrompt', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     await persona.save({ id: 'plain', systemPrompt: '纯提示词' })
     const composed = await persona.compose('plain')
     expect(composed.success && composed.data).toBe('纯提示词')
   })
 
   it('list 返回全部并按创建顺序', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     await persona.save({ id: 'a', systemPrompt: 'A' })
     await persona.save({ id: 'b', systemPrompt: 'B' })
     const listed = await persona.list()
@@ -125,7 +105,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('remove 删除档案', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     await persona.save({ id: 'x', systemPrompt: 'X' })
     const removed = await persona.remove('x')
     expect(removed.success).toBe(true)
@@ -134,7 +114,7 @@ describe('createPersonaOperations', () => {
   })
 
   it('不同 objectId 隔离同名角色', async () => {
-    const persona = createPersonaOperations(createMockStore())
+    const persona = ai.persona
     await persona.save({ id: 'sociologist', objectId: 'user-a', systemPrompt: 'A 的社会学家' })
     await persona.save({ id: 'sociologist', objectId: 'user-b', systemPrompt: 'B 的社会学家' })
 
@@ -152,5 +132,32 @@ describe('createPersonaOperations', () => {
     const still = await persona.get('sociologist', { objectId: 'user-b' })
     expect(gone.success).toBe(false)
     expect(still.success).toBe(true)
+  })
+
+  it('并发更新不同字段时保留两个已提交的改动', async () => {
+    const saved = await ai.persona.save({ id: 'shared', systemPrompt: 'Guide' })
+    expect(saved.success).toBe(true)
+    const results = await Promise.all([
+      ai.persona.update('shared', { name: 'Customer guide' }),
+      ai.persona.update('shared', {
+        traits: ['concise'],
+      }),
+    ])
+    expect(results.every(result => result.success)).toBe(true)
+    expect(await ai.persona.get('shared')).toMatchObject({
+      success: true,
+      data: {
+        name: 'Customer guide',
+        traits: ['concise'],
+      },
+    })
+  })
+
+  it.each(['', ' ', '\t'])('显式空白主体返回失败', async (objectId) => {
+    expect((await ai.persona.save({ id: 'system-guide', systemPrompt: 'Guide' })).success).toBe(true)
+    expect(await ai.persona.list({ objectId })).toMatchObject({
+      success: false,
+      error: { code: HaiAIError.INVALID_REQUEST.code },
+    })
   })
 })

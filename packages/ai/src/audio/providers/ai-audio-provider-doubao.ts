@@ -29,7 +29,8 @@ import { gunzipSync } from 'node:zlib'
 import { core } from '@h-ai/core'
 import { aiM } from '../../ai-i18n.js'
 import { HaiAIError } from '../../ai-types.js'
-import { audioError, concatChunks, errorMessage, openAudioWebSocket, toAudioErrorResult } from './ai-audio-provider.js'
+import { readAudioInput, receiveAudioWhileSending } from '../ai-audio-input.js'
+import { audioError, combineSignal, concatChunks, errorMessage, openAudioWebSocket, toAudioErrorResult } from './ai-audio-provider.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'audio-doubao' })
 
@@ -299,6 +300,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
   // ─── ASR ───
 
   async function transcribe(request: ProviderTranscriptionRequest): Promise<HaiResult<TranscriptionResult>> {
+    const signal = combineSignal(request.signal, request.model.timeout)
     try {
       let finalText = ''
       for await (const event of transcribeStream({
@@ -306,7 +308,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
         audio: request.audio,
         language: request.language,
         contextHints: request.contextHints,
-        signal: request.signal,
+        signal,
       })) {
         if (event.type === 'transcript' && event.final)
           finalText = event.text
@@ -317,7 +319,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
       logger.debug('Doubao transcribe failed', {
         error: errorMessage(error),
       })
-      return toAudioErrorResult(error)
+      return toAudioErrorResult(error, signal)
     }
   }
 
@@ -355,11 +357,11 @@ export function createDoubaoAudioProvider(): AudioProvider {
         },
       }))
 
-      const sendAudio = (async () => {
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
         if ('chunks' in audio) {
           // 持续输入：一包前瞻，末包打 last 标记
           let prev: Uint8Array | undefined
-          for await (const part of audio.chunks) {
+          for await (const part of readAudioInput(audio.chunks, inputSignal)) {
             if (prev !== undefined)
               conn.send(encodeAsrAudio(prev, false))
             prev = part
@@ -369,36 +371,23 @@ export function createDoubaoAudioProvider(): AudioProvider {
         else {
           conn.send(encodeAsrAudio(audio.data, true))
         }
-      })()
-      let sendError: unknown
-      sendAudio.catch((e: unknown) => {
-        sendError = e
       })
 
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         if (!message.isBinary || !message.binary)
           continue
         const frame = decodeFrame(message.binary)
-        if (frame.messageType === MSG_SERVER_ERROR) {
-          throw audioError(HaiAIError.AUDIO_PROTOCOL_ERROR, aiM('ai_audioProtocolError', {
-            params: {
-              error: `${frame.errorCode} ${frame.errorMessage ?? ''}`.trim(),
-            },
-          }))
-        }
+        if (frame.messageType === MSG_SERVER_ERROR)
+          throw audioError(HaiAIError.AUDIO_UPSTREAM_ERROR, aiM('ai_audioProviderRejected'))
 
         const text = extractAsrText(frame.json)
         const isLast = frame.sequence !== undefined && frame.sequence < 0
         if (text !== undefined)
           yield { type: 'transcript', text, final: isLast }
-        if (isLast) {
-          if (sendError)
-            throw sendError
+        if (isLast)
           return
-        }
       }
-      if (sendError)
-        throw sendError
+      throw audioError(HaiAIError.AUDIO_CONNECTION_FAILED, aiM('ai_audioIncompleteStream'))
     }
     finally {
       conn.close()
@@ -409,6 +398,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
 
   async function synthesize(request: ProviderSynthesisRequest): Promise<HaiResult<SynthesisResult>> {
     const out = resolveSynthesisOutput({ format: request.format, sampleRate: request.sampleRate })
+    const signal = combineSignal(request.signal, request.model.timeout)
     try {
       const chunks: Uint8Array[] = []
       for await (const audio of synthesizeStream({
@@ -417,7 +407,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
         voice: request.voice,
         format: out.format,
         sampleRate: request.sampleRate,
-        signal: request.signal,
+        signal,
       }))
         chunks.push(audio)
       return core.ok({
@@ -431,7 +421,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
       logger.debug('Doubao synthesize failed', {
         error: errorMessage(error),
       })
-      return toAudioErrorResult(error)
+      return toAudioErrorResult(error, signal)
     }
   }
 
@@ -451,7 +441,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
       conn.send(encodeTtsEvent(EVENT_START_CONNECTION, {}))
       conn.send(encodeTtsEvent(EVENT_START_SESSION, { event: EVENT_START_SESSION, req_params: reqParams }, sessionId))
 
-      const sendText = (async () => {
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
         if (typeof text === 'string') {
           conn.send(encodeTtsEvent(EVENT_TASK_REQUEST, {
             event: EVENT_TASK_REQUEST,
@@ -459,7 +449,7 @@ export function createDoubaoAudioProvider(): AudioProvider {
           }, sessionId))
         }
         else {
-          for await (const part of text) {
+          for await (const part of readAudioInput(text, inputSignal)) {
             conn.send(encodeTtsEvent(EVENT_TASK_REQUEST, {
               event: EVENT_TASK_REQUEST,
               req_params: { ...reqParams, text: part },
@@ -468,35 +458,23 @@ export function createDoubaoAudioProvider(): AudioProvider {
         }
         conn.send(encodeTtsEvent(EVENT_FINISH_SESSION, { event: EVENT_FINISH_SESSION }, sessionId))
         conn.send(encodeTtsEvent(EVENT_FINISH_CONNECTION, { event: EVENT_FINISH_CONNECTION }))
-      })()
-      let sendError: unknown
-      sendText.catch((e: unknown) => {
-        sendError = e
       })
 
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         const frame = decodeBinaryMessage(message)
         if (!frame)
           continue
-        if (frame.messageType === MSG_SERVER_ERROR || frame.event === EVENT_SESSION_FAILED || frame.event === EVENT_CONNECTION_FAILED) {
-          throw audioError(HaiAIError.AUDIO_PROTOCOL_ERROR, aiM('ai_audioProtocolError', {
-            params: {
-              error: `${frame.errorCode ?? frame.event} ${frame.errorMessage ?? ''}`.trim(),
-            },
-          }))
-        }
+        if (frame.messageType === MSG_SERVER_ERROR || frame.event === EVENT_SESSION_FAILED || frame.event === EVENT_CONNECTION_FAILED)
+          throw audioError(HaiAIError.AUDIO_UPSTREAM_ERROR, aiM('ai_audioProviderRejected'))
 
         if (frame.event === EVENT_TTS_RESPONSE && frame.audio) {
           yield frame.audio
         }
         else if (frame.event === EVENT_SESSION_FINISHED) {
-          if (sendError)
-            throw sendError
           return
         }
       }
-      if (sendError)
-        throw sendError
+      throw audioError(HaiAIError.AUDIO_CONNECTION_FAILED, aiM('ai_audioIncompleteStream'))
     }
     finally {
       conn.close()

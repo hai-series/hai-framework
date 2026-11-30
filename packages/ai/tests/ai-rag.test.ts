@@ -6,7 +6,7 @@
 
 import type { LLMOperations } from '../src/llm/ai-llm-types.js'
 import type { RagContextItem } from '../src/rag/ai-rag-types.js'
-import type { RetrievalOperations } from '../src/retrieval/ai-retrieval-types.js'
+import type { RetrievalOperations, RetrievalResultItem } from '../src/retrieval/ai-retrieval-types.js'
 import { core } from '@h-ai/core'
 import { describe, expect, it, vi } from 'vitest'
 import { HaiAIError } from '../src/ai-types.js'
@@ -37,7 +37,7 @@ function createMockLLM(answer: string): LLMOperations {
   } as unknown as LLMOperations
 }
 
-function createMockRetrieval(items: Array<{ id: string, content: string, score: number, sourceId: string }>): RetrievalOperations {
+function createMockRetrieval(items: RetrievalResultItem[]): RetrievalOperations {
   return {
     addSource: vi.fn(() => ({ success: true as const, data: undefined })),
     removeSource: vi.fn(() => ({ success: true as const, data: undefined })),
@@ -105,6 +105,45 @@ describe('rAG operations', () => {
       unsubscribe()
       core.logger.setLevel(previousLevel)
     }
+  })
+
+  it('保留跨来源的同名文档引用并在来源内去重', async () => {
+    const model = createMockLLM('Grounded answer')
+    vi.mocked(model.chatStream).mockReturnValue((async function* () {})())
+    const retrieval = createMockRetrieval([
+      {
+        id: 'part-1',
+        content: 'First excerpt',
+        score: 0.9,
+        sourceId: 'manual',
+        citation: { documentId: 'guide', collection: 'manual', title: 'Manual' },
+      },
+      {
+        id: 'part-2',
+        content: 'Second excerpt',
+        score: 0.85,
+        sourceId: 'manual',
+        citation: { documentId: 'guide', collection: 'manual', title: 'Manual' },
+      },
+      {
+        id: 'part-1',
+        content: 'Other excerpt',
+        score: 0.8,
+        sourceId: 'policy',
+        citation: { documentId: 'guide', collection: 'policy', title: 'Policy' },
+      },
+    ])
+    const rag = createRagOperations(model, retrieval)
+    const citations = [
+      { documentId: 'guide', collection: 'manual', title: 'Manual' },
+      { documentId: 'guide', collection: 'policy', title: 'Policy' },
+    ]
+    expect(await rag.query('Deployment guide')).toMatchObject({
+      success: true,
+      data: { citations },
+    })
+    const events = await Array.fromAsync(rag.queryStream('Deployment guide'))
+    expect(events[0]).toMatchObject({ type: 'context', citations })
   })
 
   it('基本 RAG 查询', async () => {

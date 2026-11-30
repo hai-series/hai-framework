@@ -25,7 +25,10 @@ import type {
 } from './ai-audio-provider.js'
 import { core } from '@h-ai/core'
 import { nanoid } from 'nanoid'
-import { concatChunks, errorMessage, fromBase64, openAudioWebSocket, toAudioErrorResult, toBase64 } from './ai-audio-provider.js'
+import { aiM } from '../../ai-i18n.js'
+import { HaiAIError } from '../../ai-types.js'
+import { readAudioInput, receiveAudioWhileSending } from '../ai-audio-input.js'
+import { audioError, combineSignal, concatChunks, errorMessage, fromBase64, openAudioWebSocket, toAudioErrorResult, toBase64 } from './ai-audio-provider.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'audio-qwen' })
 
@@ -99,6 +102,7 @@ export function createQwenAudioProvider(): AudioProvider {
   }
 
   async function transcribe(request: ProviderTranscriptionRequest): Promise<HaiResult<TranscriptionResult>> {
+    const signal = combineSignal(request.signal, request.model.timeout)
     try {
       let finalText = ''
       for await (const event of transcribeStream({
@@ -106,7 +110,7 @@ export function createQwenAudioProvider(): AudioProvider {
         audio: request.audio,
         language: request.language,
         contextHints: request.contextHints,
-        signal: request.signal,
+        signal,
       })) {
         if (event.type === 'transcript' && event.final) {
           finalText = finalText
@@ -120,7 +124,7 @@ export function createQwenAudioProvider(): AudioProvider {
       logger.debug('Qwen transcribe failed', {
         error: errorMessage(error),
       })
-      return toAudioErrorResult(error)
+      return toAudioErrorResult(error, signal)
     }
   }
 
@@ -149,9 +153,9 @@ export function createQwenAudioProvider(): AudioProvider {
       }))
 
       // 音频发送：持续输入边到边送，完整音频一次送出后手动 commit
-      const sendAudio = (async () => {
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
         if ('chunks' in audio) {
-          for await (const part of audio.chunks) {
+          for await (const part of readAudioInput(audio.chunks, inputSignal)) {
             conn.send(JSON.stringify({
               event_id: newEventId(),
               type: 'input_audio_buffer.append',
@@ -174,14 +178,9 @@ export function createQwenAudioProvider(): AudioProvider {
           event_id: newEventId(),
           type: 'session.finish',
         }))
-      })()
-      // 发送失败不阻塞读取循环，读取结束后再统一 surface
-      let sendError: unknown
-      sendAudio.catch((e: unknown) => {
-        sendError = e
       })
 
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         if (message.isBinary || !message.text)
           continue
         const event = parseEvent(message.text)
@@ -205,13 +204,10 @@ export function createQwenAudioProvider(): AudioProvider {
             break
           }
           case 'session.finished':
-            if (sendError)
-              throw sendError
             return
         }
       }
-      if (sendError)
-        throw sendError
+      throw audioError(HaiAIError.AUDIO_CONNECTION_FAILED, aiM('ai_audioIncompleteStream'))
     }
     finally {
       conn.close()
@@ -221,6 +217,7 @@ export function createQwenAudioProvider(): AudioProvider {
   async function synthesize(request: ProviderSynthesisRequest): Promise<HaiResult<SynthesisResult>> {
     const { format, sampleRate } = request
     const out = resolveSynthesisOutput({ format, sampleRate })
+    const signal = combineSignal(request.signal, request.model.timeout)
     try {
       const chunks: Uint8Array[] = []
       for await (const audio of synthesizeStream({
@@ -230,7 +227,7 @@ export function createQwenAudioProvider(): AudioProvider {
         instruction: request.instruction,
         format: out.format,
         sampleRate,
-        signal: request.signal,
+        signal,
       }))
         chunks.push(audio)
       return core.ok({
@@ -244,7 +241,7 @@ export function createQwenAudioProvider(): AudioProvider {
       logger.debug('Qwen synthesize failed', {
         error: errorMessage(error),
       })
-      return toAudioErrorResult(error)
+      return toAudioErrorResult(error, signal)
     }
   }
 
@@ -270,7 +267,7 @@ export function createQwenAudioProvider(): AudioProvider {
         },
       }))
 
-      const sendText = (async () => {
+      const messages = receiveAudioWhileSending(conn, async (inputSignal) => {
         if (typeof text === 'string') {
           conn.send(JSON.stringify({
             event_id: newEventId(),
@@ -283,7 +280,7 @@ export function createQwenAudioProvider(): AudioProvider {
           }))
         }
         else {
-          for await (const part of text) {
+          for await (const part of readAudioInput(text, inputSignal)) {
             conn.send(JSON.stringify({
               event_id: newEventId(),
               type: 'input_text_buffer.append',
@@ -295,13 +292,9 @@ export function createQwenAudioProvider(): AudioProvider {
           event_id: newEventId(),
           type: 'session.finish',
         }))
-      })()
-      let sendError: unknown
-      sendText.catch((e: unknown) => {
-        sendError = e
       })
 
-      for await (const message of conn.messages()) {
+      for await (const message of messages) {
         if (message.isBinary || !message.text)
           continue
         const event = parseEvent(message.text)
@@ -311,13 +304,10 @@ export function createQwenAudioProvider(): AudioProvider {
             yield fromBase64(base64)
         }
         else if (event.type === 'session.finished') {
-          if (sendError)
-            throw sendError
           return
         }
       }
-      if (sendError)
-        throw sendError
+      throw audioError(HaiAIError.AUDIO_CONNECTION_FAILED, aiM('ai_audioIncompleteStream'))
     }
     finally {
       conn.close()
@@ -345,10 +335,14 @@ function resolveSynthesisOutput(request: { format?: AudioFormat, sampleRate?: nu
 
 /** 解析服务端 JSON 事件（解析失败返回空对象，交由调用方忽略） */
 function parseEvent(text: string): QwenServerEvent {
+  let event: QwenServerEvent | null
   try {
-    return JSON.parse(text) as QwenServerEvent
+    event = JSON.parse(text) as QwenServerEvent | null
   }
   catch {
     return {}
   }
+  if (event?.type === 'error')
+    throw audioError(HaiAIError.AUDIO_UPSTREAM_ERROR, aiM('ai_audioProviderRejected'))
+  return event ?? {}
 }

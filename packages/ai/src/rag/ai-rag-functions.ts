@@ -47,6 +47,26 @@ function defaultFormatContext(items: RagContextItem[]): string {
     .join('\n\n')
 }
 
+/** 文档及分块 ID 只在来源内唯一，标题和地址可能受来源配置覆盖。 */
+function collectCitations(items: RagContextItem[]): Citation[] {
+  const citations = new Map<string, Citation>()
+  for (const { citation, sourceId, content } of items) {
+    if (!citation)
+      continue
+    const identifier = citation.documentId !== undefined
+      ? ['document', citation.documentId]
+      : citation.chunkId !== undefined
+        ? ['chunk', citation.chunkId]
+        : ['content', citation.url ?? content]
+    const key = JSON.stringify([sourceId, citation.collection, ...identifier])
+    if (!citations.has(key))
+      citations.set(key, citation)
+  }
+  return [
+    ...citations.values(),
+  ]
+}
+
 /**
  * 创建 RAG 操作接口
  *
@@ -156,16 +176,7 @@ export function createRagOperations(llm: LLMOperations, retrieval: RetrievalOper
         })
 
         // 从上下文项中去重聚合信源引用
-        const citationMap = new Map<string, Citation>()
-        for (const ctx of contextItems) {
-          if (ctx.citation) {
-            const key = ctx.citation.documentId ?? ctx.citation.chunkId ?? ctx.citation.url ?? `${ctx.sourceId}:${ctx.content.slice(0, 50)}`
-            if (!citationMap.has(key)) {
-              citationMap.set(key, ctx.citation)
-            }
-          }
-        }
-        const citations = Array.from(citationMap.values())
+        const citations = collectCitations(contextItems)
 
         return core.ok({
           answer,
@@ -223,16 +234,7 @@ export function createRagOperations(llm: LLMOperations, retrieval: RetrievalOper
       }))
 
       // 去重信源
-      const citationMap = new Map<string, Citation>()
-      for (const ctx of contextItems) {
-        if (ctx.citation) {
-          const key = ctx.citation.documentId ?? ctx.citation.chunkId ?? ctx.citation.url ?? `${ctx.sourceId}:${ctx.content.slice(0, 50)}`
-          if (!citationMap.has(key)) {
-            citationMap.set(key, ctx.citation)
-          }
-        }
-      }
-      const citations = Array.from(citationMap.values())
+      const citations = collectCitations(contextItems)
 
       // 产出上下文事件
       yield { type: 'context', items: contextItems, citations }

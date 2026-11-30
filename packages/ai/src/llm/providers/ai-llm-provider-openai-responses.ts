@@ -4,8 +4,7 @@
  * 将框架统一的 Chat Completions 请求/响应形状与 OpenAI Responses API
  * （`/v1/responses`）互相转换，使 `ai.llm.chat/chatStream` 的调用方无需感知底层协议差异。
  *
- * 纯函数、无副作用，便于单测。文本对话与非流式工具调用完整支持；
- * 流式仅覆盖文本增量（流式工具调用建议使用 `protocol: 'chat'`）。
+ * 同时映射完整响应及流中的文本、函数调用、终态和用量。
  * @module ai-llm-provider-openai-responses
  */
 
@@ -13,7 +12,9 @@ import type OpenAI from 'openai'
 
 import type {
   AssistantMessage,
+  ChatCompletionChoice,
   ChatCompletionChunk,
+  ChatCompletionDelta,
   ChatCompletionResponse,
   ChatMessage,
   ToolCall,
@@ -238,6 +239,20 @@ function mapUsage(usage: ResponsesResponse['usage']): ChatCompletionResponse['us
   }
 }
 
+/** 将 Responses 终态映射为统一完成原因，截断优先于部分工具调用。 */
+function finishReason(response: ResponsesResponse, incomplete = response.status === 'incomplete'): ChatCompletionChoice['finish_reason'] {
+  if (incomplete) {
+    return response.incomplete_details?.reason === 'content_filter'
+      ? 'content_filter'
+      : 'length'
+  }
+  if (response.output?.some(item => item.type === 'message' && item.content.some(part => part.type === 'refusal')))
+    return 'content_filter'
+  return response.output?.some(item => item.type === 'function_call')
+    ? 'tool_calls'
+    : 'stop'
+}
+
 /**
  * 将 Responses API 的完整响应转换为 Chat Completions 响应形状
  *
@@ -257,12 +272,16 @@ export function responsesToChatResponse(response: ResponsesResponse, model: stri
   const toolCalls = extractToolCalls(response)
   const text = response.output_text ?? ''
 
+  const refusal = response.output.flatMap(item => item.type === 'message'
+    ? item.content
+    : [])
+    .find(part => part.type === 'refusal')
   const message: ChatCompletionResponse['choices'][number]['message'] = {
     role: 'assistant',
     content: toolCalls.length > 0 && text.length === 0
       ? null
       : text,
-    refusal: null,
+    refusal: refusal?.refusal ?? null,
     ...(toolCalls.length > 0
       ? { tool_calls: toolCalls }
       : {}),
@@ -279,9 +298,7 @@ export function responsesToChatResponse(response: ResponsesResponse, model: stri
       {
         index: 0,
         message,
-        finish_reason: toolCalls.length > 0
-          ? 'tool_calls'
-          : 'stop',
+        finish_reason: finishReason(response),
         logprobs: null,
       },
     ],
@@ -294,7 +311,7 @@ export function responsesToChatResponse(response: ResponsesResponse, model: stri
 /**
  * 将单个 Responses 流事件转换为 Chat Completions 流块
  *
- * 仅处理文本增量与完成事件；其余事件（工具调用、推理等）返回 null 由上层忽略。
+ * 处理文本、函数参数增量、拒绝和终态。其他事件由调用层处理或忽略。
  *
  * @param event - Responses 流事件
  * @param model - 请求使用的模型名
@@ -310,16 +327,16 @@ export function responsesToChatResponse(response: ResponsesResponse, model: stri
  * ```
  */
 export function responsesEventToChunk(event: ResponseStreamEvent, model: string): ChatCompletionChunk | null {
-  if (event.type === 'response.output_text.delta') {
+  function deltaChunk(id: string, delta: ChatCompletionDelta): ChatCompletionChunk {
     return {
-      id: event.item_id,
+      id,
       object: 'chat.completion.chunk',
       created: Math.floor(Date.now() / 1000),
       model,
       choices: [
         {
           index: 0,
-          delta: { content: event.delta },
+          delta,
           finish_reason: null,
           logprobs: null,
         },
@@ -327,7 +344,34 @@ export function responsesEventToChunk(event: ResponseStreamEvent, model: string)
     }
   }
 
-  if (event.type === 'response.completed') {
+  if (event.type === 'response.output_text.delta')
+    return deltaChunk(event.item_id, { content: event.delta })
+  if (event.type === 'response.refusal.delta')
+    return deltaChunk(event.item_id, { refusal: event.delta })
+  if (event.type === 'response.output_item.added' && event.item.type === 'function_call') {
+    const item = event.item
+    return deltaChunk(item.id ?? item.call_id, {
+      tool_calls: [
+        {
+          index: event.output_index,
+          id: item.call_id,
+          type: 'function',
+          function: { name: item.name, arguments: item.arguments },
+        },
+      ],
+    })
+  }
+  if (event.type === 'response.function_call_arguments.delta') {
+    return deltaChunk(event.item_id, {
+      tool_calls: [
+        {
+          index: event.output_index,
+          function: { arguments: event.delta },
+        },
+      ],
+    })
+  }
+  if (event.type === 'response.completed' || event.type === 'response.incomplete') {
     const usage = mapUsage(event.response.usage)
     return {
       id: event.response.id,
@@ -338,7 +382,7 @@ export function responsesEventToChunk(event: ResponseStreamEvent, model: string)
         {
           index: 0,
           delta: {},
-          finish_reason: 'stop',
+          finish_reason: finishReason(event.response, event.type === 'response.incomplete'),
           logprobs: null,
         },
       ],

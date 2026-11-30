@@ -19,7 +19,7 @@ import type {
 } from './ai-reasoning-types.js'
 import { core } from '@h-ai/core'
 
-import { resolveModelEntry } from '../ai-config.js'
+import { selectLLMModel } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 
@@ -71,8 +71,8 @@ export function createReasoningOperations(config: AIConfig, llm: LLMOperations):
    * 提取场景对应的模型名称（仅用于构造请求， API Key 校验由 provider 层负责）
    */
   function scenarioModel(scenario: ModelScenario, explicit?: string): string | undefined {
-    const result = resolveModelEntry(config.llm, scenario, explicit)
-    return result.success ? result.data.model : explicit
+    const { entry, model } = selectLLMModel(config.llm, scenario, explicit)
+    return entry?.id ?? model
   }
   /**
    * 执行 ReAct 策略推理

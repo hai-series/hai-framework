@@ -126,7 +126,7 @@ export function createAiMediaProcedures(deps: AiMediaProcedureDeps) {
       const audio = deps.ai.audio
       if (!audio)
         return unavailable(context)
-      const result = audio.getCapabilities({ operation: input.operation, model: grant.data.model })
+      const result = await audio.getCapabilities({ operation: input.operation, model: grant.data.model })
       if (!result.success)
         return result
       if (input.operation === 'transcribe' && result.data.transcribe?.supported) {
@@ -169,7 +169,7 @@ export function createAiMediaProcedures(deps: AiMediaProcedureDeps) {
       const tickets = deps.audioTickets
       if (!audio || !tickets)
         return unavailable(context)
-      const capabilities = audio.getCapabilities({ operation: input.operation, model: grant.data.model })
+      const capabilities = await audio.getCapabilities({ operation: input.operation, model: grant.data.model })
       if (!capabilities.success)
         return capabilities
       if (!capabilities.data[input.operation]?.supported)

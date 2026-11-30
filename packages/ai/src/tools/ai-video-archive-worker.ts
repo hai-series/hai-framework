@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import { inflateRawSync } from 'node:zlib'
+import { crc32, inflateRawSync } from 'node:zlib'
 import { strFromU8, zipSync } from 'fflate'
 
 /**
@@ -26,7 +26,7 @@ export type VideoArchiveReply
     | { type: 'invalid' }
 
 /** 在解压前扫描 ZIP 中央目录，拒绝链接、加密、ZIP64 和越界声明。 */
-function validateArchive(bytes: Uint8Array): { name: string, compression: number, size: number, start: number, end: number }[] {
+function validateArchive(bytes: Uint8Array): { name: string, compression: number, crc: number, size: number, start: number, end: number }[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   let end = -1
   for (let offset = bytes.length - 22; offset >= Math.max(0, bytes.length - 65557); offset--) {
@@ -46,13 +46,14 @@ function validateArchive(bytes: Uint8Array): { name: string, compression: number
     throw new Error('Archive directory exceeds its bound')
   let expanded = 0
   const names = new Set<string>()
-  const entries: { name: string, compression: number, size: number, start: number, end: number }[] = []
+  const entries: { name: string, compression: number, crc: number, size: number, start: number, end: number }[] = []
   const ranges: { start: number, end: number }[] = []
   for (let index = 0; index < count; index++) {
     if (offset + 46 > directoryEnd || view.getUint32(offset, true) !== 0x02014B50)
       throw new Error('Invalid archive directory entry')
     const flags = view.getUint16(offset + 8, true)
     const compression = view.getUint16(offset + 10, true)
+    const crc = view.getUint32(offset + 16, true)
     const compressedSize = view.getUint32(offset + 20, true)
     const size = view.getUint32(offset + 24, true)
     const nameLength = view.getUint16(offset + 28, true)
@@ -76,11 +77,18 @@ function validateArchive(bytes: Uint8Array): { name: string, compression: number
     const end = start + compressedSize
     if (end > directoryStart || strFromU8(bytes.subarray(local + 30, local + 30 + localNameLength), !(flags & 0x800)) !== name
       || (compression === 0 && size !== compressedSize)
-      || (!(flags & 8) && (view.getUint32(local + 18, true) !== compressedSize || view.getUint32(local + 22, true) !== size))) {
-      throw new Error('Archive entry length mismatch')
+      || (!(flags & 8) && (view.getUint32(local + 14, true) !== crc || view.getUint32(local + 18, true) !== compressedSize || view.getUint32(local + 22, true) !== size))) {
+      throw new Error('Archive local entry metadata mismatch')
     }
     ranges.push({ start: local, end })
-    entries.push({ name, compression, size, start, end })
+    entries.push({
+      name,
+      compression,
+      crc,
+      size,
+      start,
+      end,
+    })
     names.add(name)
     offset += entryLength
   }
@@ -110,6 +118,8 @@ function readCapture(bytes: Uint8Array) {
         })
     if (output.byteLength !== entry.size)
       throw new Error('Archive expanded size mismatch')
+    if (crc32(output) !== entry.crc)
+      throw new Error('Archive CRC mismatch')
     files[entry.name] = output
   }
   return files

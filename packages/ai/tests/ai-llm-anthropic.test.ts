@@ -10,6 +10,7 @@ import type { AIConfig } from '../src/ai-config.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AIConfigSchema } from '../src/ai-config.js'
 import { HaiAIError } from '../src/ai-types.js'
+import { ai } from '../src/index.js'
 import { createAnthropicProvider } from '../src/llm/providers/ai-llm-provider-anthropic.js'
 
 function makeConfig(): AIConfig {
@@ -229,6 +230,8 @@ describe('anthropic provider chatStream', () => {
       'event: content_block_delta',
       'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"好"}}',
       '',
+      'data: {"type":"message_stop"}',
+      '',
     ].join('\n')}\n`
 
     const encoder = new TextEncoder()
@@ -254,5 +257,78 @@ describe('anthropic provider chatStream', () => {
         chunks.push(delta)
     }
     expect(chunks.join('')).toBe('你好')
+  })
+
+  it('通过公开流保留工具调用、截断原因和累计用量', async () => {
+    const events = [
+      {
+        type: 'message_start',
+        message: {
+          id: 'msg-fixture',
+          model: 'claude-fixture',
+          usage: { input_tokens: 9, output_tokens: 1 },
+        },
+      },
+      {
+        type: 'content_block_start',
+        index: 0,
+        content_block: {
+          type: 'tool_use',
+          id: 'tool-fixture',
+          name: 'lookup',
+          input: {},
+        },
+      },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '{"item":' },
+      },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '"agenda"}' },
+      },
+      { type: 'content_block_stop', index: 0 },
+      {
+        type: 'message_delta',
+        delta: { stop_reason: 'max_tokens' },
+        usage: { output_tokens: 5 },
+      },
+      { type: 'message_stop' },
+    ]
+    fetchMock.mockResolvedValue(new Response(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')))
+    try {
+      const initialized = await ai.init(makeConfig())
+      expect(initialized.success).toBe(true)
+      const collected = await ai.stream.collect(ai.llm.chatStream({
+        messages: [
+          { role: 'user', content: 'Find the agenda' },
+        ],
+        objectId: 'fixture-subject',
+      }))
+      expect(collected).toMatchObject({
+        finishReason: 'length',
+        toolCalls: [
+          {
+            id: 'tool-fixture',
+            function: { name: 'lookup', arguments: '{"item":"agenda"}' },
+          },
+        ],
+      })
+      const history = await ai.llm.getHistory({ objectId: 'fixture-subject' })
+      expect(history.success).toBe(true)
+      if (history.success) {
+        expect(history.data[0]).toMatchObject({
+          request: { model: 'claude-fixture' },
+          response: {
+            usage: { prompt_tokens: 9, completion_tokens: 5, total_tokens: 14 },
+          },
+        })
+      }
+    }
+    finally {
+      await ai.close()
+    }
   })
 })

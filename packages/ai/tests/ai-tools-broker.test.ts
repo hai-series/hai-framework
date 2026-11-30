@@ -156,13 +156,15 @@ describe('ai.tools.createBroker', () => {
   })
 
   it('绑定本地能力时从真实工具服务生成Schema并拒绝不可用名称', async () => {
-    await fixture(async ({ broker }) => {
+    await fixture(async ({ broker, service }) => {
+      const catalog = vi.spyOn(service, 'catalog')
       const bound = await broker.bind({
         scope,
         sessionId: 'task',
         tools: ['echo'],
       })
       expect(bound.success).toBe(true)
+      expect(catalog).toHaveBeenCalledExactlyOnceWith({ scope, sessionId: 'task', signal: undefined })
       if (bound.success) {
         expect(bound.data.servers[0].headers).toHaveLength(1)
         bound.data.revoke()
@@ -174,6 +176,54 @@ describe('ai.tools.createBroker', () => {
       })
       expect(missing.success).toBe(false)
     }, false)
+  })
+  it('jSON-RPC 数字和字符串 ID 各自执行，同类型重试复用原结果', async () => {
+    await fixture(async ({ broker, authorize }) => {
+      const bound = await broker.bind({
+        scope,
+        sessionId: 'id-types',
+        tools: ['echo'],
+      })
+      if (!bound.success)
+        throw new Error(bound.error.message)
+      const server = bound.data.servers[0]
+      const headers = new Headers(server.headers.map(({ name, value }) => [name, value]))
+      headers.set('Accept', 'application/json, text/event-stream')
+      headers.set('Content-Type', 'application/json')
+      try {
+        const call = async (id: number | string, value: string) => {
+          const response = await fetch(server.url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id,
+              method: 'tools/call',
+              params: {
+                name: 'echo',
+                arguments: { value },
+              },
+            }),
+          })
+          expect(response.ok).toBe(true)
+          const body: unknown = await response.json()
+          expect(body).toMatchObject({
+            id,
+            result: {
+              structuredContent: {
+                result: { value },
+              },
+            },
+          })
+        }
+        await call(1, 'number')
+        await call('1', 'string')
+        await call(1, 'number')
+        const executions = vi.mocked(authorize).mock.calls.filter(([request]) => request.phase === 'execute')
+        expect(executions).toHaveLength(2)
+      }
+      finally { bound.data.revoke() }
+    })
   })
   it('本地服务通过既有短期绑定与真实 HTTP MCP 调用，不配置伪外部服务', async () => {
     await fixture(async ({ broker, service, authorize, setEnabled }) => {

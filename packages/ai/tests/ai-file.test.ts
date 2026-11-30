@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { HaiAIError } from '../src/ai-types.js'
 import { createFileOperations } from '../src/file/ai-file-functions.js'
 import { ai } from '../src/index.js'
+import { createMemoryStoreProvider } from '../src/store/providers/ai-store-provider-memory.js'
 
 // pdfjs-dist 是可选解析路径；测试固定模拟不可用，验证 PDF 能稳定回退到 OCR。
 vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => {
@@ -354,6 +355,69 @@ describe('file operations — image OCR', () => {
     expect(chatArgs.model).toBe('gpt-4o')
   })
 
+  it('公开 OCR 路径按模型 ID 选端点，请求提示优先于模块配置', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      id: 'ocr-result',
+      model: 'shared-model',
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content: '提取结果' },
+          finish_reason: 'stop',
+        },
+      ],
+    }), {
+      headers: { 'content-type': 'application/json' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await ai.close()
+      const initialized = await ai.init({
+        llm: {
+          models: [
+            {
+              id: 'first',
+              model: 'shared-model',
+              baseUrl: 'https://first.example/v1',
+              apiKey: 'first-key',
+            },
+            {
+              id: 'selected',
+              model: 'shared-model',
+              baseUrl: 'https://selected.example/v1',
+              apiKey: 'selected-key',
+            },
+          ],
+          scenarios: { ocr: 'selected' },
+        },
+        file: { systemPrompt: '全局提取规则' },
+      })
+      expect(initialized.success).toBe(true)
+      const content = new Uint8Array([0x89, 0x50, 0x4E, 0x47])
+      await expect(ai.file.parse({ content })).resolves.toMatchObject({
+        success: true,
+        data: { text: '提取结果', method: 'ocr' },
+      })
+      await expect(ai.file.parse({
+        content,
+        options: { systemPrompt: '请求提取规则' },
+      })).resolves.toMatchObject({
+        success: true,
+        data: { text: '提取结果', method: 'ocr' },
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      for (const [url] of fetchMock.mock.calls)
+        expect(String(url)).toBe('https://selected.example/v1/chat/completions')
+      expect(fetchMock.mock.calls[0]?.[1]?.body).toContain('全局提取规则')
+      expect(fetchMock.mock.calls[1]?.[1]?.body).toContain('请求提取规则')
+      expect(fetchMock.mock.calls[1]?.[1]?.body).not.toContain('全局提取规则')
+    }
+    finally {
+      await ai.close()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('视觉 LLM 调用失败时返回 FILE_OCR_FAILED', async () => {
     const mockLLM = makeMockLLMError()
     const ops = createFileOperations(mockConfig, mockLLM)
@@ -612,6 +676,57 @@ describe('file operations — outputFormat: markdown', () => {
 })
 
 describe('file operations — strictly local', () => {
+  it('未登记的扩展名和 HTML 标签使用普通文本回退', async () => {
+    await expect(ai.file.parse({
+      content: '纯文本',
+      filename: 'notes.constructor',
+      options: { mode: 'local' },
+    })).resolves.toMatchObject({
+      success: true,
+      data: { text: '纯文本', method: 'text' },
+    })
+    await expect(ai.file.parse({
+      content: '<constructor>正文</constructor>',
+      filename: 'notes.html',
+      options: { mode: 'local', outputFormat: 'markdown' },
+    })).resolves.toMatchObject({
+      success: true,
+      data: { text: '正文', method: 'html' },
+    })
+  })
+
+  it('aI 已初始化但模型目录暂时不可读时仍能解析本地文件', async () => {
+    const modelCatalogRead = vi.fn(async () => {
+      throw new Error('Model catalog unavailable')
+    })
+    const memoryStore = createMemoryStoreProvider()
+    const initialized = await ai.init({}, {
+      storeProvider: {
+        ...memoryStore,
+        createRelStore<T>(name, options) {
+          const store = memoryStore.createRelStore<T>(name, options)
+          return name === 'hai_ai_llm_models'
+            ? { ...store, list: modelCatalogRead }
+            : store
+        },
+      },
+    })
+    try {
+      expect(initialized.success).toBe(true)
+      await expect(ai.file.parse({
+        content: '项目记录',
+        options: { mode: 'local' },
+      })).resolves.toMatchObject({
+        success: true,
+        data: { text: '项目记录', method: 'text' },
+      })
+      expect(modelCatalogRead).not.toHaveBeenCalled()
+    }
+    finally {
+      await ai.close()
+    }
+  })
+
   it('parses PDF and DOCX before initialization and enforces archive limits', async () => {
     expect(ai.isInitialized).toBe(false)
     const pdf = await readFile(new URL('./fixtures/file/sample.pdf', import.meta.url))

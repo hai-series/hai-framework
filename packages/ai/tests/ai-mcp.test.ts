@@ -4,6 +4,7 @@
  * MCP 操作需要先 await ai.init()，所有 describe 中自行管理生命周期。
  */
 
+import { core } from '@h-ai/core'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -228,18 +229,27 @@ describe('ai.mcp — Tool', () => {
 
   it('工具 handler 抛异常返回 MCP_TOOL_ERROR', async () => {
     await ai.init()
+    const failure = new Error('private tool failure detail')
+    const records: unknown[] = []
+    const stop = core.logger.observe(record => records.push(record))
 
     ai.mcp.registerTool(
       { name: 'crash', description: '崩溃', inputSchema: {} },
-      async () => { throw new Error('tool boom') },
+      async () => { throw failure },
     )
 
-    const result = await ai.mcp.callTool('crash', {})
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      expect(result.error.code).toBe(HaiAIError.MCP_TOOL_ERROR.code)
-      expect(result.error.message).toContain('tool boom')
+    try {
+      const result = await ai.mcp.callTool('crash', {}, { requestId: 'mcp-tool-request-1' })
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(result.error.code).toBe(HaiAIError.MCP_TOOL_ERROR.code)
+        expect(result.error.message).not.toContain(failure.message)
+        expect(result.error.cause).toBe(failure)
+      }
+      expect(JSON.stringify(records)).toContain('mcp-tool-request-1')
+      expect(JSON.stringify(records)).not.toContain(failure.message)
     }
+    finally { stop() }
   })
 
   it('传入 context 参数', async () => {
@@ -344,17 +354,21 @@ describe('ai.mcp — Resource', () => {
 
   it('资源 handler 抛异常返回 MCP_RESOURCE_ERROR', async () => {
     await ai.init()
+    const uri = 'test://resource?token=private-resource-token'
+    const failure = new Error('private resource failure detail')
 
     ai.mcp.registerResource(
-      { uri: 'bad://res', name: 'bad' },
-      async () => { throw new Error('resource boom') },
+      { uri, name: 'bad' },
+      async () => { throw failure },
     )
 
-    const result = await ai.mcp.readResource('bad://res')
+    const result = await ai.mcp.readResource(uri)
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.code).toBe(HaiAIError.MCP_RESOURCE_ERROR.code)
-      expect(result.error.message).toContain('resource boom')
+      expect(result.error.message).not.toContain('private-resource-token')
+      expect(result.error.message).not.toContain(failure.message)
+      expect(result.error.cause).toBe(failure)
     }
   })
 
@@ -460,17 +474,19 @@ describe('ai.mcp — Prompt', () => {
 
   it('提示词 handler 抛异常返回 MCP_PROTOCOL_ERROR', async () => {
     await ai.init()
+    const failure = new Error('private prompt failure detail')
 
     ai.mcp.registerPrompt(
       { name: 'crash_prompt' },
-      async () => { throw new Error('prompt boom') },
+      async () => { throw failure },
     )
 
     const result = await ai.mcp.getPrompt('crash_prompt', {})
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.code).toBe(HaiAIError.MCP_PROTOCOL_ERROR.code)
-      expect(result.error.message).toContain('prompt boom')
+      expect(result.error.message).not.toContain(failure.message)
+      expect(result.error.cause).toBe(failure)
     }
   })
 

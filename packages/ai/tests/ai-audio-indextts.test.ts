@@ -149,7 +149,7 @@ describe('ai.audio IndexTTS Provider', () => {
 
   it('getCapabilities 返回 IndexTTS 能力', async () => {
     await initIndexTts()
-    const caps = ai.audio.getCapabilities({ operation: 'synthesize', model: 'indextts' })
+    const caps = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'indextts' })
     expect(caps.success).toBe(true)
     if (caps.success) {
       expect(caps.data.synthesize?.supported).toBe(true)

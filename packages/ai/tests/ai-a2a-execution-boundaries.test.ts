@@ -1,5 +1,6 @@
 /** 执行领取/进入业务的截止条件，以及事件持久化失败后的队列边界。 */
 import type { AgentExecutor, ExecutionEventBus, RequestContext } from '@a2a-js/sdk/server'
+import { Buffer } from 'node:buffer'
 import { Message, Task, TaskState, TaskStatusUpdateEvent } from '@a2a-js/sdk'
 import { AgentEvent } from '@a2a-js/sdk/server'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -176,4 +177,116 @@ it('an event CAS failure stops all later queued events and local completion noti
     expect(notification).not.toHaveBeenCalled()
   }
   finally { await api.close() }
+})
+
+it.each(['retry', 'cancel'] as const)('a paused %s cannot cross into another generation', async (operation) => {
+  const stores = createA2AStores(createMemoryStoreProvider())
+  const reading = latch()
+  const resumeRead = latch()
+  const caller = { agentId: 'alice' }
+  const api = instance(stores, {
+    async execute(context, bus) {
+      bus.publish(AgentEvent.statusUpdate(TaskStatusUpdateEvent.fromJSON({
+        taskId: context.taskId,
+        contextId: context.contextId,
+        status: { state: 'TASK_STATE_INPUT_REQUIRED' },
+      })))
+      bus.finished()
+    },
+    cancelTask: async () => {},
+  })
+  try {
+    await api.handleRequest(input, caller)
+    const [record] = await stores.journalStore.query({})
+    const taskId = record!.task.id
+    await vi.waitFor(async () => expect((await stores.journalStore.get(taskId))?.finished).toBe(true))
+
+    const read = stores.journalStore.readVersioned.bind(stores.journalStore)
+    let reads = 0
+    vi.spyOn(stores.journalStore, 'readVersioned').mockImplementation(async (id) => {
+      if (++reads === 2) {
+        reading.release()
+        await resumeRead.promise
+      }
+      return read(id)
+    })
+    const paused = api.handleRequest(operation === 'retry'
+      ? input
+      : {
+          jsonrpc: '2.0',
+          id: 'cancel',
+          method: 'CancelTask',
+          params: { id: taskId },
+        }, caller)
+    await reading.promise
+    const next = await api.handleRequest({
+      ...input,
+      params: {
+        ...input.params,
+        message: { ...input.params.message, taskId, messageId: 'second' },
+      },
+    }, caller)
+    expect(next.body).not.toHaveProperty('error')
+    resumeRead.release()
+    expect((await paused).body).toHaveProperty('error.code')
+    expect((await stores.journalStore.get(taskId))?.cancelRequested).toBe(false)
+  }
+  finally {
+    resumeRead.release()
+    await api.close()
+  }
+})
+
+it.each(['events', 'legacy bytes'] as const)('an expired execution with a journal at the %s limit still becomes failed', async (limit) => {
+  const stores = createA2AStores(createMemoryStoreProvider())
+  const held = latch()
+  const caller = { agentId: 'alice' }
+  const api = instance(stores, {
+    execute: async () => held.promise,
+    cancelTask: async () => {},
+  })
+  try {
+    await api.handleRequest(input, caller)
+    const [record] = await stores.journalStore.query({})
+    const { id, contextId } = record!.task
+    const current = await stores.journalStore.readVersioned(id)
+    const event = TaskStatusUpdateEvent.fromJSON({
+      taskId: id,
+      contextId,
+      status: { state: 'TASK_STATE_WORKING' },
+    })
+    const data = { ...current!.data, leasedUntil: 0 }
+    if (limit === 'events') {
+      data.events = Array.from({ length: 2048 }, () => AgentEvent.statusUpdate(event))
+    }
+    else {
+      const metadata = { padding: '' }
+      data.events = [
+        AgentEvent.statusUpdate({ ...event, metadata }),
+      ]
+      const capacity = 8 * 1024 * 1024
+      metadata.padding = 'x'.repeat(capacity - Buffer.byteLength(JSON.stringify(data)))
+      expect(Buffer.byteLength(JSON.stringify(data))).toBe(capacity)
+    }
+    expect(await stores.journalStore.compareAndSwap(id, {
+      expectedVersion: current!.version,
+      data,
+    })).toBeDefined()
+
+    const result = await api.handleRequest({
+      jsonrpc: '2.0',
+      id: 'get',
+      method: 'GetTask',
+      params: { id },
+    }, caller)
+    expect(result.body).toHaveProperty('result.status.state', 'TASK_STATE_FAILED')
+    const finished = await stores.journalStore.get(id)
+    expect(finished).toMatchObject({ finished: true, interrupted: true })
+    expect(finished?.task.metadata).toHaveProperty('haiExecution.requiresEffectReconciliation', true)
+    expect(finished?.events).toHaveLength(data.events.length)
+  }
+  finally {
+    held.release()
+    await api.close()
+  }
 })

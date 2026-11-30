@@ -4,6 +4,7 @@
  * 通过 mock OpenAI SDK 验证：schema 约束下的解析、校验失败后的修复重试。
  */
 
+import { core } from '@h-ai/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -137,6 +138,106 @@ describe('ai.llm.generateObject', () => {
     if (result.success)
       expect(result.data.value).toBe(42)
     expect(mockCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('等待异步 Schema 校验并修复未通过的结果', async () => {
+    const schema = z.object({
+      id: z.string(),
+    }).refine(
+      async value => value.id === 'available',
+      '请使用可用的编号',
+    )
+    mockCreate
+      .mockResolvedValueOnce(makeCompletion('{"id":"missing"}'))
+      .mockResolvedValueOnce(makeCompletion('{"id":"available"}'))
+
+    const result = await ai.llm.generateObject({
+      schema,
+      messages: [
+        { role: 'user', content: '选择一个可用的编号' },
+      ],
+    })
+
+    expect(result.success).toBe(true)
+    if (result.success)
+      expect(result.data.id).toBe('available')
+    expect(mockCreate).toHaveBeenCalledTimes(2)
+  })
+
+  it('异步校验异常返回失败并清除预览，不重试模型请求', async () => {
+    const cause = new Error('validation dependency failed')
+    const schema = z.object({
+      text: z.string(),
+    }).refine(async () => {
+      throw cause
+    })
+    mockCreate.mockResolvedValueOnce(completionChunks(['{"text":"草稿"}']))
+    const prefixes: string[] = []
+    const logs: unknown[] = []
+    const stop = core.logger.observe((record) => {
+      if (record.message === 'Structured output schema validation failed')
+        logs.push(record)
+    })
+
+    try {
+      const result = await core.context.run({ requestId: 'schema-validation' }, () => ai.llm.generateObject({
+        schema,
+        messages: [
+          { role: 'user', content: '给出草稿' },
+        ],
+        preview: {
+          field: 'text',
+          onPrefix: (text) => { prefixes.push(text) },
+        },
+      }))
+
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(result.error.code).toBe(HaiAIError.INTERNAL_ERROR.code)
+        expect(result.error.cause).toBe(cause)
+        expect(result.error.message).not.toContain(cause.message)
+      }
+      expect(prefixes).toEqual(['草稿', ''])
+      expect(mockCreate).toHaveBeenCalledTimes(1)
+      expect(logs).toMatchObject([
+        {
+          level: 'error',
+          context: { code: HaiAIError.INTERNAL_ERROR.code, traceId: 'schema-validation' },
+        },
+      ])
+      expect(JSON.stringify(logs)).not.toContain(cause.message)
+    }
+    finally {
+      stop()
+    }
+  })
+
+  it('异步校验期间取消后不发布校验结果', async () => {
+    mockCreate.mockResolvedValueOnce(makeCompletion('{"id":"available"}'))
+    const validating = Promise.withResolvers<void>()
+    const validation = Promise.withResolvers<boolean>()
+    const controller = new AbortController()
+    const resultPromise = ai.llm.generateObject({
+      schema: z.object({
+        id: z.string(),
+      }).refine(() => {
+        validating.resolve()
+        return validation.promise
+      }),
+      messages: [
+        { role: 'user', content: '选择一个可用的编号' },
+      ],
+      signal: controller.signal,
+    })
+    await validating.promise
+    controller.abort()
+    validation.resolve(true)
+
+    const result = await resultPromise
+    expect(result.success).toBe(false)
+    if (!result.success)
+      expect(result.error.code).toBe(HaiAIError.TIMEOUT.code)
+    expect(mockCreate).toHaveBeenCalledTimes(1)
   })
 
   it('jSON 对象模式为网关提供 JSON 指令，仍按本地 schema 验证和修复', async () => {

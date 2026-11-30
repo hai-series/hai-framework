@@ -59,6 +59,35 @@ describe('rerank operations', () => {
   })
 
   describe('rerank()', () => {
+    it.each([
+      {
+        items: [
+          { index: 4, relevance_score: 0.8 },
+        ],
+      },
+      {
+        items: [
+          { index: 0, relevance_score: 0.8 },
+          { index: 0, relevance_score: 0.6 },
+        ],
+      },
+      {
+        items: [
+          { index: 0, relevance_score: Number.POSITIVE_INFINITY },
+        ],
+      },
+    ])('拒绝无法映射回输入文档的重排序响应', async ({ items }) => {
+      mockFetch.mockResolvedValueOnce(makeRerankResponse(items))
+      const result = await createRerankOperations(mockConfigWithRerank).rerank({
+        query: 'Deploy',
+        documents: ['Deployment guide'],
+      })
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.RERANK_API_ERROR.code },
+      })
+    })
+
     it('成功重排序文档（字符串数组）', async () => {
       mockFetch.mockResolvedValueOnce(makeRerankResponse([
         { index: 2, relevance_score: 0.95 },

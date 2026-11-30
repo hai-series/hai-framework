@@ -286,8 +286,8 @@ async function askAgent(tenantId: string, userId: string) {
     api: 'ai.audio.getCapabilities',
     code: `import { ai } from '@h-ai/ai'
 
-const transcription = ai.audio.getCapabilities({ operation: 'transcribe' })
-const synthesis = ai.audio.getCapabilities({ operation: 'synthesize' })`,
+const transcription = await ai.audio.getCapabilities({ operation: 'transcribe' })
+const synthesis = await ai.audio.getCapabilities({ operation: 'synthesize' })`,
   },
   'tts-stream': {
     api: 'ai.audio.synthesizeStream',

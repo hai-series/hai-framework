@@ -74,7 +74,7 @@ import { createAudioOperations } from './audio/ai-audio-functions.js'
 import { createCompressOperations } from './compress/ai-compress-functions.js'
 import { createContextOperations } from './context/ai-context-functions.js'
 import { createEmbeddingOperations } from './embedding/ai-embedding-functions.js'
-import { createFileOperations } from './file/ai-file-functions.js'
+import { createFileOperations, parseBoundedLocalFile } from './file/ai-file-functions.js'
 import { createImageOperations } from './image/ai-image-functions.js'
 import { createKnowledgeOperations } from './knowledge/ai-knowledge-functions.js'
 import { createAILLMFunctions } from './llm/ai-llm-functions.js'
@@ -393,6 +393,7 @@ export async function createAISubsystems(
     rerankTexts: (query, texts, topN) => resourceCall(() => rerankRuntime.rerankTexts(query, texts, topN)),
   }
 
+  const knowledgeStore = storeProvider.createKnowledgeStore?.()
   const retrieval: ManagedRetrievalOperations = Object.assign(
     createRetrievalOperations(
       embedding,
@@ -400,6 +401,7 @@ export async function createAISubsystems(
       sourceStore,
       rerank,
       retrievalSources,
+      knowledgeStore,
     ),
     { sources: retrievalSources.operations },
   )
@@ -409,7 +411,6 @@ export async function createAISubsystems(
 
   // Knowledge（依赖 KnowledgeStore + LLM + Embedding + datapipe）
   const knowledgeParsed = KnowledgeConfigSchema.parse(config.knowledge ?? {})
-  const knowledgeStore = storeProvider.createKnowledgeStore?.()
   const knowledge = createKnowledgeOperations(
     knowledgeParsed,
     llm,
@@ -469,50 +470,18 @@ export async function createAISubsystems(
 
   // File（依赖 LLM）
   const file: FileOperations = {
-    parse: request => resourceCall(async () => createFileOperations(await llmConfig(), llm).parse(request)),
+    parse: request => resourceCall(async () => request.options?.mode === 'local'
+      ? parseBoundedLocalFile(request)
+      : createFileOperations(await llmConfig(), llm).parse(request)),
     parseText: (content, filename) => resourceCall(async () => createFileOperations(await llmConfig(), llm).parseText(content, filename)),
   }
 
   // Audio（语音识别 / 语音合成，独立平台 Provider）
-  let audioSnapshot = createAudioOperations(await audioConfig())
   async function currentAudio() {
-    audioSnapshot = createAudioOperations(await audioConfig())
-    return audioSnapshot
+    return createAudioOperations(await audioConfig())
   }
   const audio: ManagedAudioOperations = {
-    models: {
-      list: () =>
-        resourceCall(async () => {
-          await currentAudio()
-          return audioModels.operations.list()
-        }),
-      get: id =>
-        resourceCall(async () => {
-          await currentAudio()
-          return audioModels.operations.get(id)
-        }),
-      register: input =>
-        resourceCall(async () => {
-          const result = await audioModels.operations.register(input)
-          if (result.success)
-            await currentAudio()
-          return result
-        }),
-      update: (input, version) =>
-        resourceCall(async () => {
-          const result = await audioModels.operations.update(input, version)
-          if (result.success)
-            await currentAudio()
-          return result
-        }),
-      remove: (id, version) =>
-        resourceCall(async () => {
-          const result = await audioModels.operations.remove(id, version)
-          if (result.success)
-            await currentAudio()
-          return result
-        }),
-    },
+    models: audioModels.operations,
     transcribe: request =>
       resourceCall(async () => (await currentAudio()).transcribe(request)),
     synthesize: request =>
@@ -523,7 +492,8 @@ export async function createAISubsystems(
     async* synthesizeStream(request) {
       yield* (await currentAudio()).synthesizeStream(request)
     },
-    getCapabilities: request => audioSnapshot.getCapabilities(request),
+    getCapabilities: request =>
+      resourceCall(async () => (await currentAudio()).getCapabilities(request)),
   }
   const image: ManagedImageOperations = {
     models: imageModels.operations,

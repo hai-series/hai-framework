@@ -618,7 +618,7 @@ export interface ChatRecord {
  * ```
  */
 export interface GenerateObjectRequest<T> {
-  /** 输出结构的 Zod schema */
+  /** 可转换为 JSON Schema 的 Zod schema；本地验证会等待同步或异步校验规则。 */
   schema: ZodType<T>
   /** 对话消息 */
   messages: ChatMessage[]

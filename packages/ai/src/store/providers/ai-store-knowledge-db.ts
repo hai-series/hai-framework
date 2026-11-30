@@ -157,6 +157,16 @@ function garbageFor(document: PublishedRevision, abandoned: boolean): GarbageRev
  */
 export function createDbKnowledgeStore(deps: KnowledgeDbDependencies): KnowledgeStore {
   const { documents, collections, vecdb, prepare } = deps
+  let preparation: Promise<void> | undefined
+
+  function prepareCatalog(): Promise<void> {
+    // 第一次查询或 setup 复用已有建表流程；失败后允许重试，后续查询只读注册表。
+    preparation ??= prepare().catch((error) => {
+      preparation = undefined
+      throw error
+    })
+    return preparation
+  }
 
   async function collectionState(collection: string): Promise<KnowledgeCollectionManifest> {
     const state = await collections.get(keyFor(collection))
@@ -277,7 +287,7 @@ export function createDbKnowledgeStore(deps: KnowledgeDbDependencies): Knowledge
 
   const store: KnowledgeStore = {
     async initialize(collection, dimension) {
-      await prepare()
+      await prepareCatalog()
       await store.ensureCollection(collection, dimension)
     },
 
@@ -483,12 +493,28 @@ export function createDbKnowledgeStore(deps: KnowledgeDbDependencies): Knowledge
       throw new Error('Knowledge publication changed repeatedly during retrieval; retry the read')
     },
 
+    async searchManagedVectors(collection, vector, options) {
+      await prepareCatalog()
+      const state = await collections.get(keyFor(collection))
+      if (!state)
+        return undefined
+      if (state.deleted)
+        return []
+      return store.searchVectors(collection, vector, options)
+    },
+
     async ensureCollection(collection, dimension) {
       if (!required(await vecdb.collection.exists(collection))) {
         const result = await vecdb.collection.create(collection, { dimension })
-        if (!result.success && result.error.code !== HaiVecdbError.COLLECTION_ALREADY_EXISTS.code)
+        if (result.success)
+          return
+        if (result.error.code !== HaiVecdbError.COLLECTION_ALREADY_EXISTS.code)
           required(result)
       }
+      const existing = required(await vecdb.collection.info(collection))
+      // Chroma 在空集合的第一次写入前还没有确定向量维度。
+      if (existing.dimension !== 0 && existing.dimension !== dimension)
+        throw new Error('Knowledge collection dimension does not match the existing vector collection')
     },
 
     async registerCollection(collection, dimension) {

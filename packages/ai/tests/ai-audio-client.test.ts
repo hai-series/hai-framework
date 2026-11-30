@@ -212,4 +212,84 @@ describe('createAudioClient 浏览器语音客户端', () => {
     })
     expect(result.text).toBe('人工智能')
   })
+
+  it('完整音频的识别流走缓冲模式并产出最终结果', async () => {
+    MockDomWebSocket.script = (data, ws) => {
+      if (isDone(data)) {
+        ws.serverText(JSON.stringify({ type: 'transcript', text: '最终文本', final: true }))
+        ws.serverText(JSON.stringify({ type: 'end' }))
+        ws.close()
+      }
+    }
+    const events = await Array.fromAsync(createClient().transcribeStream({
+      audio: {
+        data: new Uint8Array([1, 2]),
+        format: 'wav',
+      },
+    }))
+    expect(MockDomWebSocket.instances[0]?.sent[0]).toContain('"stream":false')
+    expect(events).toEqual([
+      { type: 'transcript', text: '最终文本', final: true },
+    ])
+  })
+
+  it('输入源失败时立即关闭连接并抛出原始错误', async () => {
+    const failure = new Error('Microphone input failed')
+    async function* chunks(): AsyncIterable<Uint8Array> {
+      throw failure
+    }
+    await expect(Array.fromAsync(createClient().transcribeStream({
+      audio: {
+        format: 'pcm16',
+        sampleRate: 16000,
+        chunks: chunks(),
+      },
+    }))).rejects.toBe(failure)
+    expect(MockDomWebSocket.instances[0]?.readyState).toBe(3)
+  })
+
+  it('取消后即使输入仍待定也通知输入源关闭', async () => {
+    const controller = new AbortController()
+    const started = Promise.withResolvers<void>()
+    const closed = Promise.withResolvers<void>()
+    const pending = Promise.withResolvers<IteratorResult<{ id: string, text: string }>>()
+    const stream = createClient().synthesizeStream({
+      signal: controller.signal,
+      text: {
+        [Symbol.asyncIterator]: () => ({
+          next() {
+            started.resolve()
+            return pending.promise
+          },
+          async return() {
+            closed.resolve()
+            return { done: true, value: undefined }
+          },
+        }),
+      },
+    })
+    const consumed = Array.fromAsync(stream)
+    await started.promise
+    controller.abort()
+    await expect(consumed).rejects.toMatchObject({ code: HaiAIError.AUDIO_CANCELLED.code })
+    await closed.promise
+    expect(MockDomWebSocket.instances[0]?.readyState).toBe(3)
+  })
+
+  it('在请求票据和连接前拒绝协议不支持的高级选项', async () => {
+    const getTicket = vi.fn(() => 'ticket-1')
+    const client = audioAi.createAudioClient({ url: 'wss://host/ai/audio', getTicket })
+    await expect(client.transcribe({
+      audio: {
+        data: new Uint8Array([1]),
+        format: 'wav',
+      },
+      timestampGranularities: ['word'],
+    })).rejects.toMatchObject({ code: HaiAIError.AUDIO_UNSUPPORTED_INPUT.code })
+    await expect(client.synthesize({ text: '你好', speed: 2 }))
+      .rejects
+      .toMatchObject({ code: HaiAIError.AUDIO_UNSUPPORTED_INPUT.code })
+    expect(getTicket).not.toHaveBeenCalled()
+    expect(MockDomWebSocket.instances).toHaveLength(0)
+  })
 })

@@ -270,6 +270,7 @@ export interface ContextManagerOptions {
    *
    * 当 LLM 返回 tool_calls 时，自动执行工具并将结果回传 LLM，
    * 重复此过程直到 LLM 给出文本回复或达到最大轮次。
+   * 达到上限后再请求一次文本回复，禁用工具；设为 0 时，整轮仅生成文本。
    */
   maxToolRounds?: number
 }

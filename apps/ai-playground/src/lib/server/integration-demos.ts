@@ -229,11 +229,11 @@ async function runAcp(prompt: string, signal: AbortSignal, userId: string) {
     : result
 }
 
-function audioCapabilities() {
-  const asr = ai.audio.getCapabilities({ operation: 'transcribe' })
+async function audioCapabilities() {
+  const asr = await ai.audio.getCapabilities({ operation: 'transcribe' })
   if (!asr.success)
     return asr
-  const tts = ai.audio.getCapabilities({ operation: 'synthesize' })
+  const tts = await ai.audio.getCapabilities({ operation: 'synthesize' })
   return tts.success
     ? core.ok({ transcription: asr.data, synthesis: tts.data })
     : tts

@@ -152,7 +152,7 @@ const notInitializedFile: FileOperations = {
 /**
  * Audio 未初始化占位
  *
- * transcribe / synthesize 返回 NOT_INITIALIZED HaiResult；
+ * transcribe / synthesize / getCapabilities 异步返回 NOT_INITIALIZED HaiResult；
  * 流式方法是 async generator，无法返回 HaiResult，只能在迭代时抛出异常。
  */
 const notInitializedAudio: ManagedAudioOperations = {
@@ -161,7 +161,7 @@ const notInitializedAudio: ManagedAudioOperations = {
   async* transcribeStream() { throw notInitialized.error() },
   synthesize: () => Promise.resolve(notInitialized.result()),
   async* synthesizeStream() { throw notInitialized.error() },
-  getCapabilities: () => notInitialized.result(),
+  getCapabilities: () => Promise.resolve(notInitialized.result()),
 }
 
 /** Image 未初始化占位 */

@@ -259,7 +259,7 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
    * 构建 Responses API 请求参数（非流式基础形状）
    *
    * 将 Chat Completions 语义映射到 Responses：messages→input、max_tokens→max_output_tokens、
-   * response_format→text.format、tools 转 Responses 工具定义，`tool_choice` 仅透传字符串枚举。
+   * response_format→text.format，并映射 Responses 的工具定义及工具选择。
    */
   function buildResponsesParams(
     request: ChatCompletionRequest,
@@ -286,9 +286,14 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
 
     const maxOutput = request.max_tokens ?? resolved.maxTokens
     const temperature = request.temperature ?? resolved.temperature
-    const toolChoice = typeof request.tool_choice === 'string'
-      ? request.tool_choice
-      : undefined
+    const choice = request.tool_choice
+    let toolChoice: OpenAI.Responses.ResponseCreateParamsNonStreaming['tool_choice']
+    if (typeof choice === 'string')
+      toolChoice = choice
+    else if (choice?.type === 'function')
+      toolChoice = { type: 'function', name: choice.function.name }
+    else if (choice)
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_llmUnsupportedToolChoice'))
     return core.ok({
       model: resolved.model,
       input: toResponsesInput(request.messages),
@@ -325,7 +330,7 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
         return clientResult
       const resolved = clientResult.data
       const { client, model, maxTokens, temperature, protocol: api } = resolved
-      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, signal, ...openaiRequest } = request
+      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, enablePersist: _enablePersist, signal, ...openaiRequest } = request
       try {
         // Responses API 分支：转换请求/响应形状，对调用方透明
         if (api === 'responses') {
@@ -333,6 +338,8 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
           if (!params.success)
             return params
           const response = await client.responses.create(params.data, { signal })
+          if (response.status === 'failed' || response.status === 'cancelled')
+            return core.err(HaiAIError.API_ERROR, aiM('ai_llmUpstreamFailed'))
           return core.ok(responsesToChatResponse(response, model))
         }
 
@@ -367,9 +374,9 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
         throw new Error(clientResult.error.message)
       const resolved = clientResult.data
       const { client, model, maxTokens, temperature, protocol: api } = resolved
-      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, signal, ...openaiRequest } = request
+      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, enablePersist: _enablePersist, signal, ...openaiRequest } = request
 
-      // Responses API 流式分支：转发文本增量与完成事件
+      // Responses 要求独立终态；只有 SSE 正常结束不能证明响应生成完成。
       if (api === 'responses') {
         const params = buildResponsesParams(request, resolved)
         if (!params.success)
@@ -382,11 +389,16 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
           { signal },
         )
         for await (const event of responsesStream) {
+          if (event.type === 'response.failed' || event.type === 'error')
+            throw new Error(aiM('ai_llmUpstreamFailed'))
           const chunk = responsesEventToChunk(event, model)
           if (chunk)
             yield chunk
+          if (event.type === 'response.completed' || event.type === 'response.incomplete')
+            return
         }
-        return
+        signal?.throwIfAborted()
+        throw new Error(aiM('ai_llmStreamIncomplete'))
       }
 
       const openaiMessages = request.messages.map(toOpenAIMessage)

@@ -319,7 +319,7 @@ export function createKnowledgeOperations(
       const enableEntityBoost = options?.enableEntityBoost ?? true
 
       logger.trace('Knowledge retrieval', {
-        query: query.slice(0, 100),
+        queryLength: query.length,
         collection,
         topK,
       })
@@ -737,22 +737,34 @@ export function createKnowledgeOperations(
         if (ingestResult.success) {
           successCount++
           results.push({ documentId, result: ingestResult.data })
-          onProgress?.({
-            completed: i + 1,
-            total: inputs.length,
-            currentDocumentId: documentId,
-            result: ingestResult.data,
-          })
         }
         else {
           failureCount++
           results.push({ documentId, error: ingestResult.error })
-          onProgress?.({
+        }
+        if (!onProgress)
+          continue
+        // 进度观察者的故障不改变已发布的文档结果。
+        const reportProgressFailure = (error: unknown) => {
+          logger.warn('Knowledge ingest progress callback failed', {
+            completed: i + 1,
+            causeName: error instanceof Error
+              ? error.name
+              : undefined,
+          })
+        }
+        try {
+          void Promise.resolve(onProgress({
             completed: i + 1,
             total: inputs.length,
             currentDocumentId: documentId,
-            error: ingestResult.error,
-          })
+            ...(ingestResult.success
+              ? { result: ingestResult.data }
+              : { error: ingestResult.error }),
+          })).catch(reportProgressFailure)
+        }
+        catch (error) {
+          reportProgressFailure(error)
         }
       }
 

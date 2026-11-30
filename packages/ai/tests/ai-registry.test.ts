@@ -1,4 +1,6 @@
 import type { HaiResult } from '@h-ai/core'
+import type { z } from 'zod'
+import type { ResourceRecord } from '../src/registry/ai-registry-functions.js'
 import { Buffer } from 'node:buffer'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -7,7 +9,9 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { vecdb } from '@h-ai/vecdb'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ai, HaiAIError } from '../src/index.js'
+import { ai, AudioModelEntrySchema, HaiAIError } from '../src/index.js'
+import { createResourceRegistry } from '../src/registry/ai-registry-functions.js'
+import { createDbStoreProviderFromModules } from '../src/store/providers/ai-store-provider-db.js'
 
 const temporary: string[] = []
 function value<T>(result: HaiResult<T>): T {
@@ -24,6 +28,41 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true })
 })
 describe('configuration and database resource registries', () => {
+  it('音频能力直接读取另一个目录实例提交的新增、更新和删除', async () => {
+    const model = 'shared-audio'
+    const request = { model, operation: 'synthesize' } as const
+    await expect(ai.audio.getCapabilities(request)).resolves.toMatchObject({
+      success: false,
+      error: { code: HaiAIError.NOT_INITIALIZED.code },
+    })
+    value(await ai.init())
+    const provider = createDbStoreProviderFromModules()
+    const store = provider.createRelStore<ResourceRecord<z.output<typeof AudioModelEntrySchema>>>('hai_ai_audio_models')
+    const { operations } = createResourceRegistry(store, AudioModelEntrySchema, [], () => true)
+    try {
+      await provider.initialize()
+      expect(code(await ai.audio.getCapabilities(request))).toBe(HaiAIError.AUDIO_MODEL_NOT_FOUND.code)
+      const registered = value(await operations.register({
+        id: model,
+        provider: 'openai',
+        model: 'tts-1',
+        operations: ['synthesize'],
+      }))
+      expect(value(await ai.audio.getCapabilities(request)).synthesize?.targetDuration).not.toBe(true)
+      const updated = value(await operations.update({
+        id: model,
+        provider: 'indextts',
+        model: 'indextts',
+        operations: ['synthesize'],
+        baseUrl: 'http://127.0.0.1:9001',
+      }, registered.version))
+      expect(value(await ai.audio.getCapabilities(request)).synthesize?.targetDuration).toBe(true)
+      value(await operations.remove(model, updated.version))
+      expect(code(await ai.audio.getCapabilities(request))).toBe(HaiAIError.AUDIO_MODEL_NOT_FOUND.code)
+    }
+    finally { await provider.close?.() }
+  })
+
   it('检索实际使用合并清单：配置优先、配置独有源可查询、已删除源不再查询', async () => {
     let embeddingRequests = 0
     const server = createServer(async (request, response) => {
@@ -381,10 +420,7 @@ describe('configuration and database resource registries', () => {
         operations: ['synthesize'],
       }),
     )
-    expect(
-      ai.audio.getCapabilities({ model: 'audio-db', operation: 'synthesize' })
-        .success,
-    ).toBe(true)
+    expect((await ai.audio.getCapabilities({ model: 'audio-db', operation: 'synthesize' })).success).toBe(true)
     value(
       await ai.image.models.register({
         id: 'image-db',

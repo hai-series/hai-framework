@@ -14,7 +14,7 @@ import type { TokenOperations } from '../token/ai-token-types.js'
 import type { SummaryOperations, SummaryOptions, SummaryResult } from './ai-summary-types.js'
 import { core } from '@h-ai/core'
 
-import { resolveModelEntry } from '../ai-config.js'
+import { selectLLMModel } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 
@@ -86,8 +86,8 @@ export function createSummaryOperations(
    * 提取场景对应的模型名称（API Key 校验由 provider 层负责）
    */
   function scenarioModel(explicit?: string): string | undefined {
-    const result = resolveModelEntry(llmConfig, 'summary', explicit)
-    return result.success ? result.data.model : explicit
+    const { entry, model } = selectLLMModel(llmConfig, 'summary', explicit)
+    return entry?.id ?? model
   }
 
   /**

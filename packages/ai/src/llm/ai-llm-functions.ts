@@ -289,62 +289,34 @@ export function createAILLMFunctions(
       && request.enablePersist !== false
     )
 
-    // 累积流式响应的中间状态
-    let content = ''
-    let finishReason: string | null = null
-    // 使用更窄的本地类型：流式响应中工具调用均为 function 类型
-    const toolCalls: Array<{
-      id: string
-      type: 'function'
-      function: { name: string, arguments: string }
-    }> = []
+    const processor = shouldRecord
+      ? createStreamProcessor()
+      : undefined
     let streamId = ''
-    let resolvedModel = request.model ?? request.tempModel?.model ?? ''
+    let resolvedModel = ''
+    let usage: TokenUsage | undefined
+    let contentLength = 0
 
     try {
       for await (const chunk of (await currentProvider()).chatStream(request)) {
-        yield chunk
-
-        if (!shouldRecord)
-          continue
-
-        // 累积元数据
-        if (!streamId && chunk.id)
-          streamId = chunk.id
-        if (!resolvedModel && chunk.model)
-          resolvedModel = chunk.model
-
-        for (const choice of chunk.choices) {
-          if (choice.delta.content)
-            content += choice.delta.content
-          if (choice.finish_reason)
-            finishReason = choice.finish_reason
-          // 累积工具调用片段
-          if (choice.delta.tool_calls) {
-            for (const tc of choice.delta.tool_calls) {
-              if (!toolCalls[tc.index]) {
-                toolCalls[tc.index] = {
-                  id: tc.id ?? '',
-                  type: 'function',
-                  function: { name: tc.function?.name ?? '', arguments: '' },
-                }
-              }
-              if (tc.function?.arguments)
-                toolCalls[tc.index].function.arguments += tc.function.arguments
-              if (tc.function?.name)
-                toolCalls[tc.index].function.name = tc.function.name
-              if (tc.id)
-                toolCalls[tc.index].id = tc.id
-            }
-          }
+        streamId ||= chunk.id
+        resolvedModel ||= chunk.model
+        usage = chunk.usage ?? usage
+        const choice = chunk.choices.find(item => item.index === 0)
+        if (choice) {
+          contentLength += choice.delta.content?.length ?? 0
+          processor?.process({
+            ...chunk,
+            choices: [choice],
+          })
         }
+        yield chunk
       }
       logger.info('LLM chat stream completed', {
         ...logContext,
         model: resolvedModel || logContext.model,
         durationMs: Date.now() - start,
-        contentLength: content.length,
-        finishReason,
+        contentLength,
       })
     }
     catch (error) {
@@ -356,30 +328,25 @@ export function createAILLMFunctions(
       throw error
     }
 
-    // 流消费完成后保存记录
-    if (shouldRecord) {
+    // 只保存消费结束且主选项有终态的响应。独立用量帧可出现在终态帧之后。
+    const generated = processor?.getResult()
+    if (generated?.finishReason && request.objectId) {
       try {
-        const usage: TokenUsage = {
-          prompt_tokens: 0,
-          completion_tokens: 0,
-          total_tokens: 0,
-        }
         const record: ChatRecord = {
           id: `${streamId || 'stream'}_${Date.now()}_${recordSeq++}`,
-          objectId: request.objectId!,
+          objectId: request.objectId,
           sessionId: request.sessionId ?? 'default',
           request: {
-            model: resolvedModel,
+            model: resolvedModel || request.tempModel?.model || request.model || '',
             messages: request.messages,
           },
           response: {
-            content,
-            toolCalls:
-              toolCalls.length > 0
-                ? toolCalls.filter(Boolean)
-                : undefined,
-            finishReason: finishReason ?? 'stop',
-            usage,
+            content: generated.content,
+            toolCalls: generated.toolCalls.length > 0
+              ? generated.toolCalls
+              : undefined,
+            finishReason: generated.finishReason,
+            usage: usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
           },
           createdAt: Date.now(),
           duration: Date.now() - start,
@@ -399,6 +366,8 @@ export function createAILLMFunctions(
     scope: InteractionScope,
     options?: ChatHistoryOptions,
   ): Promise<HaiResult<ChatRecord[]>> {
+    if (typeof scope?.objectId !== 'string' || !scope.objectId.trim())
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
     if (!recordStore) {
       return core.ok([])
     }
@@ -432,6 +401,8 @@ export function createAILLMFunctions(
   async function listSessions(
     objectId: string,
   ): Promise<HaiResult<SessionInfo[]>> {
+    if (typeof objectId !== 'string' || !objectId.trim())
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
     if (!sessionStore) {
       return core.ok([])
     }
@@ -633,7 +604,14 @@ export function createAILLMFunctions(
           const result = await chatWithRecord(chatRequest)
           if (!result.success)
             return result
-          const content = result.data.choices[0]?.message?.content
+          const choice = result.data.choices.find(item => item.index === 0)
+          if (request.signal?.aborted || choice?.finish_reason !== 'stop') {
+            lastError = aiM('ai_llmStreamIncomplete')
+            if (request.signal?.aborted)
+              break
+            continue
+          }
+          const content = choice.message.content
           text = typeof content === 'string'
             ? content
             : ''
@@ -648,7 +626,19 @@ export function createAILLMFunctions(
           lastError = 'invalid JSON'
           continue
         }
-        const validated = request.schema.safeParse(parsed)
+        let validated: z.ZodSafeParseResult<T>
+        try {
+          validated = await request.schema.safeParseAsync(parsed)
+        }
+        catch (error) {
+          await clearPreview()
+          logger.error('Structured output schema validation failed', { code: HaiAIError.INTERNAL_ERROR.code })
+          return core.err(HaiAIError.INTERNAL_ERROR, aiM('ai_generateObjectValidationFailed'), error)
+        }
+        if (request.signal?.aborted) {
+          await clearPreview()
+          return core.err(HaiAIError.TIMEOUT, aiM('ai_requestTimeout'), request.signal.reason)
+        }
         if (validated.success)
           return core.ok(validated.data)
         await clearPreview()

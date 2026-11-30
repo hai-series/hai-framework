@@ -26,6 +26,8 @@ import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 
+const logger = core.logger.child({ module: 'ai', scope: 'mcp' })
+
 // ─── 内部类型 ───
 
 /**
@@ -162,6 +164,7 @@ export function createAIMCPFunctions(): MCPOperations {
       args: unknown,
       context?: MCPContext,
     ): Promise<HaiResult<unknown>> {
+      let requestId: string | undefined
       try {
         const registration = tools.get(name)
         if (!registration) {
@@ -175,20 +178,22 @@ export function createAIMCPFunctions(): MCPOperations {
             params: { name },
           }))
         }
-        const ctx: MCPContext = { ...context, requestId: context?.requestId ?? crypto.randomUUID() }
+        requestId = context?.requestId ?? crypto.randomUUID()
+        const ctx: MCPContext = { ...context, requestId }
         const result = await registration.handler(args, ctx)
         return core.ok(result)
       }
       catch (error) {
+        logger.warn('MCP tool execution failed', {
+          code: HaiAIError.MCP_TOOL_ERROR.code,
+          requestId: requestId && /^[\w.:-]{1,128}$/.test(requestId)
+            ? requestId
+            : core.context.get().requestId,
+        })
         return core.err(
           HaiAIError.MCP_TOOL_ERROR,
           aiM('ai_mcpToolFailed', {
-            params: {
-              name,
-              error: error instanceof Error
-                ? error.message
-                : 'Unknown error',
-            },
+            params: { name },
           }),
           error,
         )
@@ -202,11 +207,12 @@ export function createAIMCPFunctions(): MCPOperations {
      * @returns 资源内容或 `MCP_RESOURCE_ERROR`
      */
     async readResource(uri: string): Promise<HaiResult<MCPResourceContent>> {
+      const safeUri = core.sanitize.sanitizeUrl(uri)
       try {
         const registration = resources.get(uri)
         if (!registration) {
           return core.err(HaiAIError.MCP_RESOURCE_ERROR, aiM('ai_mcpResourceNotFound', {
-            params: { uri },
+            params: { uri: safeUri },
           }))
         }
         const content = await registration.handler()
@@ -217,21 +223,17 @@ export function createAIMCPFunctions(): MCPOperations {
           || (text.success && Object.hasOwn(content, 'blob'))
           || (blob.success && Object.hasOwn(content, 'text'))) {
           return core.err(HaiAIError.MCP_RESOURCE_ERROR, aiM('ai_mcpInvalidResource', {
-            params: { uri },
+            params: { uri: safeUri },
           }))
         }
         return core.ok(content)
       }
       catch (error) {
+        logger.warn('MCP resource read failed', { code: HaiAIError.MCP_RESOURCE_ERROR.code })
         return core.err(
           HaiAIError.MCP_RESOURCE_ERROR,
           aiM('ai_mcpResourceFailed', {
-            params: {
-              uri,
-              error: error instanceof Error
-                ? error.message
-                : 'Unknown error',
-            },
+            params: { uri: safeUri },
           }),
           error,
         )
@@ -282,15 +284,11 @@ export function createAIMCPFunctions(): MCPOperations {
         return core.ok(messages)
       }
       catch (error) {
+        logger.warn('MCP prompt execution failed', { code: HaiAIError.MCP_PROTOCOL_ERROR.code })
         return core.err(
           HaiAIError.MCP_PROTOCOL_ERROR,
           aiM('ai_mcpPromptFailed', {
-            params: {
-              name,
-              error: error instanceof Error
-                ? error.message
-                : 'Unknown error',
-            },
+            params: { name },
           }),
           error,
         )

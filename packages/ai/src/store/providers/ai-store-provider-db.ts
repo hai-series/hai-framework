@@ -477,8 +477,8 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
   }
 
   async remove(id: string): Promise<boolean> {
-    await this.sql.execute(`DELETE FROM ${this.table} WHERE id = ?`, [id])
-    return true
+    const deleted = requireSqlSuccess(await this.sql.execute(`DELETE FROM ${this.table} WHERE id = ?`, [id]))
+    return deleted.data.changes > 0
   }
 
   async queryKeys(filter: StoreFilter<T>, cursor?: { updatedAt: number, id: string }) {
@@ -510,51 +510,25 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
   async removeBy(filter: StoreFilter<T>): Promise<number> {
     const params: unknown[] = []
     const conditions = this.buildAllConditions(filter, params)
-
-    let countSql = `SELECT COUNT(*) as cnt FROM ${this.table}`
-    if (conditions.length > 0) {
-      const whereClause = ` WHERE ${conditions.join(' AND ')}`
-      countSql += whereClause
-      const countResult = await this.sql.get<{ cnt: number }>(countSql, [...params])
-      const count = countResult.success && countResult.data != null
-        ? Number(countResult.data.cnt)
-        : 0
-      await this.sql.execute(`DELETE FROM ${this.table}${whereClause}`, params)
-      return count
-    }
-
-    const countResult = await this.sql.get<{ cnt: number }>(countSql)
-    const count = countResult.success && countResult.data != null
-      ? Number(countResult.data.cnt)
-      : 0
-    await this.sql.execute(`DELETE FROM ${this.table}`)
-    return count
+    const where = conditions.length > 0
+      ? ` WHERE ${conditions.join(' AND ')}`
+      : ''
+    const result = requireSqlSuccess(await this.sql.execute(`DELETE FROM ${this.table}${where}`, params))
+    return result.data.changes
   }
 
-  async count(filter?: StoreFilter<T>): Promise<number> {
-    if (!filter?.where && !filter?.objectId && !filter?.sessionId && !filter?.status && !filter?.refId && !filter?.scope && filter?.updatedBefore === undefined && filter?.afterId === undefined) {
-      const result = await this.sql.get<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM ${this.table}`)
-      return result.success && result.data != null
-        ? Number(result.data.cnt)
-        : 0
-    }
+  async count(filter: StoreFilter<T> = {}): Promise<number> {
     const params: unknown[] = []
-    const conditions = this.buildAllConditions(filter!, params)
+    const conditions = this.buildAllConditions(filter, params)
     let sql = `SELECT COUNT(*) as cnt FROM ${this.table}`
     if (conditions.length > 0)
       sql += ` WHERE ${conditions.join(' AND ')}`
-    const result = await this.sql.get<{ cnt: number }>(sql, params)
-    return result.success && result.data != null
-      ? Number(result.data.cnt)
-      : 0
+    const result = requireSqlSuccess(await this.sql.get<{ cnt: number | string }>(sql, params))
+    return Number(result.data?.cnt ?? 0)
   }
 
-  async clear(filter?: StoreFilter<T>): Promise<void> {
-    if (!filter?.where && !filter?.objectId && !filter?.sessionId && !filter?.status && !filter?.refId && !filter?.scope && filter?.updatedBefore === undefined && filter?.afterId === undefined) {
-      await this.sql.execute(`DELETE FROM ${this.table}`)
-      return
-    }
-    await this.removeBy(filter!)
+  async clear(filter: StoreFilter<T> = {}): Promise<void> {
+    await this.removeBy(filter)
   }
 
   /** 构造 save/saveMany 共用的列名，确保批量写入与单条写入索引列一致。 */
@@ -678,11 +652,11 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
       conditions.push('updated_at < ?')
       params.push(filter.updatedBefore)
     }
-    if (filter.objectId && this.hasObjectId) {
+    if (filter.objectId !== undefined && this.hasObjectId) {
       conditions.push('object_id = ?')
       params.push(filter.objectId)
     }
-    if (filter.sessionId && this.hasSessionId) {
+    if (filter.sessionId !== undefined && this.hasSessionId) {
       conditions.push('session_id = ?')
       params.push(filter.sessionId)
     }

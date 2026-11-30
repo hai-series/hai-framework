@@ -1417,10 +1417,30 @@ describe('ai.llm.chatStream 记录保存', () => {
   })
 
   it('传入 objectId 时流式对话自动记录', async () => {
+    const usage = { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 }
     const streamChunks = [
       makeSDKChunk('Hello', { role: 'assistant' }),
-      makeSDKChunk(' World'),
+      {
+        ...makeSDKChunk(' World'),
+        choices: [
+          {
+            index: 1,
+            delta: { content: 'Alternative' },
+            finish_reason: 'stop',
+          },
+          {
+            index: 0,
+            delta: { content: ' World' },
+            finish_reason: null,
+          },
+        ],
+      },
       makeSDKChunk(undefined, { finishReason: 'stop' }),
+      {
+        ...makeSDKChunk(),
+        choices: [],
+        usage,
+      },
     ]
 
     mockCreate.mockResolvedValue((async function* () {
@@ -1449,6 +1469,17 @@ describe('ai.llm.chatStream 记录保存', () => {
       expect(record.sessionId).toBe('stream-session')
       expect(record.response.content).toBe('Hello World')
       expect(record.response.finishReason).toBe('stop')
+      expect(record.response.usage).toEqual(usage)
+    }
+  })
+
+  it('空白主体不能读取历史或会话', async () => {
+    const history = await ai.llm.getHistory({ objectId: ' ' })
+    const sessions = await ai.llm.listSessions('')
+    for (const result of [history, sessions]) {
+      expect(result.success).toBe(false)
+      if (!result.success)
+        expect(result.error.code).toBe(HaiAIError.INVALID_REQUEST.code)
     }
   })
 

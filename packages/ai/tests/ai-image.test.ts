@@ -222,6 +222,37 @@ describe('ai.image Provider 官方格式', () => {
     vi.unstubAllGlobals()
   })
 
+  it('多图 Base64 响应按配置的张数与单张上限读取', async () => {
+    const perImageBytes = 80 * 1024
+    await initImage({
+      id: 'gemini',
+      provider: 'google',
+      model: 'gemini-image',
+      apiKey: 'test-key',
+    }, { maxImageBytes: perImageBytes, maxImages: 3 })
+    const bytes = new Uint8Array(perImageBytes)
+    bytes.set(PNG_BYTES)
+    const part = {
+      inlineData: {
+        mimeType: 'image/png',
+        data: Buffer.from(bytes).toString('base64'),
+      },
+    }
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({
+      candidates: [
+        {
+          content: {
+            parts: [part, part, part],
+          },
+        },
+      ],
+    }))
+    const result = await ai.image.generate({ prompt: '灯塔' })
+    expect(result.success).toBe(true)
+    if (result.success)
+      expect(result.data.images.map(image => image.data.byteLength)).toEqual([perImageBytes, perImageBytes, perImageBytes])
+  })
+
   it('openAI GPT Image 使用 /images/generations 并解析 b64_json', async () => {
     await initImage({
       id: 'gpt-image',

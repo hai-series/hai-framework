@@ -10,6 +10,7 @@ import type { LLMOperations } from '../src/llm/ai-llm-types.js'
 import type { MemoryEntry } from '../src/memory/ai-memory-types.js'
 import type { AIRelStore, AIRelStoreCompareAndSwap, AIVectorStore, StoreFilter, StorePage, StoreScope } from '../src/store/ai-store-types.js'
 import { describe, expect, it, vi } from 'vitest'
+import { HaiAIError } from '../src/ai-types.js'
 import { extractMemories } from '../src/memory/ai-memory-extractor.js'
 import { createNativeMemoryOperations } from '../src/memory/providers/ai-memory-provider-native.js'
 
@@ -1444,6 +1445,74 @@ function createMem0Ops(llm: LLMOperations, embedding: EmbeddingOperations | null
 }
 
 describe('createNativeMemoryOperations 批量合并（Mem0 式）', () => {
+  it('全局抽取不向对账模型发送其他主体或业务范围的记忆，也不会修改它们', async () => {
+    const seen: string[] = []
+    const llm = createMem0LLM(
+      [
+        { content: 'Shared policy', type: 'fact' },
+      ],
+      (existing) => {
+        seen.push(...existing.map(entry => entry.content))
+        return [
+          { event: 'ADD', text: 'Shared policy', type: 'fact' },
+        ]
+      },
+    )
+    const { ops } = createMem0Ops(llm)
+    expect((await ops.add({ objectId: 'user-1', content: 'Private policy', type: 'fact' })).success).toBe(true)
+    expect((await ops.add({
+      scope: { topicId: 'private' },
+      content: 'Private topic',
+      type: 'fact',
+    })).success).toBe(true)
+    expect((await ops.add({ content: 'Existing global policy', type: 'fact' })).success).toBe(true)
+    expect((await ops.extract(mem0Messages)).success).toBe(true)
+    expect(seen).toEqual(['Existing global policy'])
+    const all = await ops.list()
+    expect(all.success && all.data.map(entry => entry.content)).toEqual(expect.arrayContaining([
+      'Private policy',
+      'Private topic',
+      'Shared policy',
+    ]))
+  })
+
+  it('对账删除失败会返回错误和已知副作用，避免重放半批写入', async () => {
+    const llm = createMem0LLM(
+      [
+        { content: 'New policy', type: 'fact' },
+      ],
+      existing => [
+        { event: 'ADD', text: 'New policy', type: 'fact' },
+        {
+          event: 'DELETE',
+          id: existing[0]?.id,
+          text: 'Old policy',
+          type: 'fact',
+        },
+      ],
+    )
+    const { ops, store } = createMem0Ops(llm)
+    const old = await ops.add({ objectId: 'user-1', content: 'Old policy', type: 'fact' })
+    expect(old.success).toBe(true)
+    if (!old.success)
+      return
+    vi.mocked(store.remove).mockRejectedValueOnce(new Error('Controlled delete failure'))
+    const extracted = await ops.extract(mem0Messages, { objectId: 'user-1' })
+    expect(extracted).toMatchObject({
+      success: false,
+      error: {
+        code: HaiAIError.MEMORY_STORE_FAILED.code,
+        ext: { requiresEffectReconciliation: true },
+      },
+    })
+    const memories = await ops.list({ objectId: 'user-1' })
+    expect(memories.success).toBe(true)
+    if (!memories.success || extracted.success)
+      return
+    expect(memories.data).toHaveLength(2)
+    expect(extracted.error.ext?.memoryIds).toEqual(expect.arrayContaining(memories.data.map(entry => entry.id)))
+  })
+
   it('空库时对全部抽取事实执行 ADD', async () => {
     const llm = createMem0LLM(
       [

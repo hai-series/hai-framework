@@ -543,12 +543,14 @@ export function audioAbortError(signal?: AbortSignal): HaiError {
  * ```
  */
 export function mapStreamError(error: unknown, signal?: AbortSignal): HaiError {
-  const maybe = error as { code?: unknown, name?: unknown }
-  if (typeof maybe.code === 'string' && maybe.code.startsWith('hai:ai:'))
+  if (signal?.aborted)
+    return audioAbortError(signal)
+  const maybe = error as { code?: unknown, name?: unknown } | null | undefined
+  if (typeof maybe?.code === 'string' && maybe.code.startsWith('hai:ai:'))
     return error as HaiError
-  if (maybe.name === 'TimeoutError')
+  if (maybe?.name === 'TimeoutError')
     return audioError(HaiAIError.AUDIO_TIMEOUT, aiM('ai_audioTimeout'))
-  if (maybe.name === 'AbortError')
+  if (maybe?.name === 'AbortError')
     return audioAbortError(signal)
   return audioError(HaiAIError.AUDIO_UPSTREAM_ERROR, aiM('ai_audioUpstreamError', {
     params: {
@@ -705,6 +707,9 @@ export function openAudioWebSocket(
 
     const onSignalAbort = (): void => {
       aborted = true
+      settleClosed()
+      if (!opened)
+        reject(audioAbortError(options?.signal))
       try {
         ws.close()
       }
@@ -725,6 +730,8 @@ export function openAudioWebSocket(
     }
 
     function pushMessage(msg: AudioWsMessage): void {
+      if (closed)
+        return
       if (waiting) {
         const w = waiting
         waiting = null
@@ -769,6 +776,8 @@ export function openAudioWebSocket(
 
     ws.on('close', () => {
       settleClosed()
+      if (!opened)
+        reject(audioError(HaiAIError.AUDIO_CONNECTION_FAILED, aiM('ai_audioIncompleteStream')))
     })
 
     if (options?.signal) {
@@ -779,6 +788,8 @@ export function openAudioWebSocket(
     }
 
     ws.on('open', () => {
+      if (closed)
+        return
       opened = true
       const connection: AudioWsConnection = {
         send(data) {
@@ -786,6 +797,8 @@ export function openAudioWebSocket(
         },
         async* messages() {
           while (true) {
+            if (aborted)
+              throw audioAbortError(options?.signal)
             if (queue.length > 0) {
               yield queue.shift() as AudioWsMessage
               continue
@@ -817,6 +830,7 @@ export function openAudioWebSocket(
           }
         },
         close() {
+          settleClosed()
           try {
             ws.close()
           }

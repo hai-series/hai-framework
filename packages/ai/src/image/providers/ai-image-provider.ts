@@ -10,7 +10,7 @@ import type { Response as UndiciResponse } from 'undici'
 import type { ResolvedImageModel } from '../../ai-config.js'
 
 import type { GeneratedImage, ImageSize, ReferenceImage } from '../ai-image-types.js'
-import { Buffer } from 'node:buffer'
+import { Buffer, constants as bufferConstants } from 'node:buffer'
 import dns from 'node:dns'
 import { BlockList, isIP } from 'node:net'
 import { core } from '@h-ai/core'
@@ -85,7 +85,7 @@ class ImageDownloadBlockedError extends Error {}
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
  * async function read(response: ImageHttpResponse) {
- *   const result = await readJson(response, { maxImageBytes: 1024 })
+ *   const result = await readJson(response, { maxImageBytes: 1024, maxImages: 1 })
  *   if (!result.success) return result
  *   return result.data
  * }
@@ -313,17 +313,21 @@ export function appendReferenceImages(form: FormData, field: string, images: Ref
  * @example
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const result = await readJson(new Response('{"data":[]}', { headers: { 'Content-Type': 'application/json' } }), { maxImageBytes: 1024 })
+ * const result = await readJson(new Response('{"data":[]}', { headers: { 'Content-Type': 'application/json' } }), { maxImageBytes: 1024, maxImages: 1 })
  * if (result.success) {
  *   const body = result.data // unknown：厂商适配层继续验证响应结构。
  * }
  * ```
  */
-export async function readJson(response: ImageHttpResponse, request: Pick<ProviderGenerateImageRequest, 'maxImageBytes' | 'signal'>): Promise<HaiResult<unknown>> {
+export async function readJson(response: ImageHttpResponse, request: Pick<ProviderGenerateImageRequest, 'maxImageBytes' | 'maxImages' | 'signal'>): Promise<HaiResult<unknown>> {
   if (!response.ok)
     return imageUpstreamError(response, request.signal)
   try {
-    return core.ok(JSON.parse(new TextDecoder().decode(await readImageBody(response, Math.max(64 * 1024, request.maxImageBytes * 2), request.signal))))
+    // Base64 按单图分别补齐。额外预留固定的 JSON 元数据空间，图片字节由各 Provider 再按单图校验。
+    const maxEncodedBytes = 4 * Math.ceil(request.maxImageBytes / 3) * request.maxImages
+    const limit = Math.min(maxEncodedBytes + 64 * 1024, bufferConstants.MAX_STRING_LENGTH)
+    const bytes = await readImageBody(response, limit, request.signal)
+    return core.ok(JSON.parse(new TextDecoder().decode(bytes)))
   }
   catch (error) {
     if (error instanceof RangeError || request.signal?.aborted)

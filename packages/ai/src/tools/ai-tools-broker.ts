@@ -49,17 +49,23 @@ export function createBuiltinToolBroker(options: BuiltinToolBrokerOptions): HaiR
   const broker = created.data
   return core.ok({
     async bind(input) {
-      const catalog = await options.service.catalog({ scope: input.scope, sessionId: input.sessionId, signal: input.signal })
-      if (!catalog.success)
-        return catalog
       if (!input.tools.length || new Set(input.tools).size !== input.tools.length)
         return forbidden()
+      // 工具目录与下游绑定使用相同的规范化主体和会话 ID。
+      const scope = {
+        tenantId: input.scope.tenantId.trim(),
+        userId: input.scope.userId.trim(),
+      }
+      const sessionId = input.sessionId.trim()
+      const catalog = await options.service.catalog({ scope, sessionId, signal: input.signal })
+      if (!catalog.success)
+        return catalog
       const selected = catalog.data.tools.filter(tool => input.tools.includes(tool.name))
       if (selected.length !== input.tools.length)
         return forbidden()
       return broker.bind({
-        principal: input.scope,
-        taskId: input.sessionId,
+        principal: scope,
+        taskId: sessionId,
         ttlMs: input.ttlMs,
         signal: input.signal,
         tools: selected.map(tool => ({
@@ -69,7 +75,7 @@ export function createBuiltinToolBroker(options: BuiltinToolBrokerOptions): HaiR
           description: tool.description,
           inputSchema: tool.inputSchema,
         })),
-      })
+      }, catalog.data.tools)
     },
     handleRequest: (request, response) => broker.handleRequest(request, response),
     close() {

@@ -32,6 +32,7 @@ import type {
   ContextStreamEvent,
   ConversationTurn,
 } from './ai-context-types.js'
+import { isDeepStrictEqual } from 'node:util'
 import { core } from '@h-ai/core'
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
@@ -84,6 +85,14 @@ function contextFailure(error: unknown): HaiResult<never> {
       error: String(error),
     },
   }), error)
+}
+
+/** 增强模式会自行添加当前问题，只向其移交此前的消息。 */
+function queryHistory(messages: ChatMessage[], query: string): ChatMessage[] {
+  const last = messages.at(-1)
+  return last?.role === 'user' && last.content === query
+    ? messages.slice(0, -1)
+    : messages
 }
 
 /**
@@ -149,6 +158,9 @@ export function createContextOperations(
     const preserveLastN = compress?.preserveLastN ?? compressConfig.preserveLastN
     const autoCompress = compress?.auto ?? true
     const summaryModel = compress?.summaryModel
+    const maxToolRounds = options.maxToolRounds ?? 10
+    if (!Number.isSafeInteger(maxToolRounds) || maxToolRounds < 0)
+      throw new ContextStateError(HaiAIError.INVALID_REQUEST, aiM('ai_contextToolRoundsInvalid'))
 
     const fresh: PersistedContextState = initial ?? {
       messages: options.systemPrompt
@@ -167,31 +179,47 @@ export function createContextOperations(
       state = snapshot
     })
 
-    /** 压缩候选快照；仅 CAS 成功后才对外发布。 */
-    async function append(candidate: PersistedContextState, message: ChatMessage): Promise<void> {
-      candidate.messages.push(structuredClone(message))
-      if (!autoCompress || tokenOps.estimateMessages(candidate.messages) <= managerMaxTokens)
-        return
-      const result = await compressOps.tryCompress(candidate.messages, {
-        strategy: strategy as 'summary' | 'sliding-window' | 'hybrid',
-        maxTokens: managerMaxTokens,
-        preserveSystem,
-        preserveLastN,
-        summaryModel,
-      })
-      if (!result.success) {
-        throw new ContextStateError(result.error.code === HaiAIError.CONTEXT_BUDGET_EXCEEDED.code
-          ? HaiAIError.CONTEXT_BUDGET_EXCEEDED
-          : HaiAIError.CONTEXT_COMPRESS_FAILED, result.error.message)
+    /** 同一次写入中消息未变时复用摘要；续租版本变动不能重放模型请求。 */
+    function createAppender() {
+      let prepared: { source: ChatMessage[], messages: ChatMessage[], summary?: SummaryResult } | undefined
+      return async (candidate: PersistedContextState, message: ChatMessage): Promise<void> => {
+        const source = [
+          ...candidate.messages,
+          structuredClone(message),
+        ]
+        if (!autoCompress || tokenOps.estimateMessages(source) <= managerMaxTokens) {
+          candidate.messages = source
+          return
+        }
+        if (!prepared || !isDeepStrictEqual(prepared.source, source)) {
+          const result = await compressOps.tryCompress(source, {
+            strategy: strategy as 'summary' | 'sliding-window' | 'hybrid',
+            maxTokens: managerMaxTokens,
+            preserveSystem,
+            preserveLastN,
+            summaryModel,
+          })
+          if (!result.success) {
+            throw new ContextStateError(result.error.code === HaiAIError.CONTEXT_BUDGET_EXCEEDED.code
+              ? HaiAIError.CONTEXT_BUDGET_EXCEEDED
+              : HaiAIError.CONTEXT_COMPRESS_FAILED, result.error.message)
+          }
+          prepared = {
+            source,
+            messages: result.data.messages,
+            summary: result.data.summary
+              ? {
+                  summary: result.data.summary,
+                  tokenCount: tokenOps.estimateText(result.data.summary),
+                  coveredMessages: result.data.removedCount,
+                }
+              : undefined,
+          }
+        }
+        if (prepared.summary)
+          candidate.summaries.push(structuredClone(prepared.summary))
+        candidate.messages = structuredClone(prepared.messages)
       }
-      if (result.data.summary) {
-        candidate.summaries.push({
-          summary: result.data.summary,
-          tokenCount: tokenOps.estimateText(result.data.summary),
-          coveredMessages: result.data.removedCount,
-        })
-      }
-      candidate.messages = result.data.messages
     }
 
     // 后台记忆提取任务集合：chat/chatStream 的自动提取是即发即忘，flush() 统一等待，
@@ -306,6 +334,7 @@ export function createContextOperations(
       signal: AbortSignal
       release: () => void
     }>> {
+      const append = createAppender()
       try {
         for (;;) {
           if (caller?.aborted)
@@ -314,12 +343,17 @@ export function createContextOperations(
             recoverExpired(candidate, now)
             if (candidate.active)
               return { value: undefined, write: false }
+            await append(candidate, { role: 'user', content: message })
+            if (caller?.aborted)
+              throw caller.reason ?? new Error('Generation cancelled')
+            // 摘要准备完成后才计算所有者的租约期限。
+            const acquiredAt = await contextStore.currentTime()
             const active: ContextGeneration = {
               epoch: candidate.epoch,
               id: crypto.randomUUID(),
               owner: crypto.randomUUID(),
               phase: 'generating',
-              expiresAt: now + GENERATION_LEASE_MS,
+              expiresAt: acquiredAt + GENERATION_LEASE_MS,
               userMessage: message,
             }
             candidate.active = active
@@ -329,9 +363,8 @@ export function createContextOperations(
               generated: '',
               committed: '',
               status: 'generating',
-              createdAt: now,
+              createdAt: acquiredAt,
             })
-            await append(candidate, { role: 'user', content: message })
             return { value: active, notAfter: active.expiresAt }
           })
           if (!generation) {
@@ -420,6 +453,7 @@ export function createContextOperations(
       get scope() { return structuredClone(scope) },
 
       async addMessage(message: ChatMessage): Promise<HaiResult<void>> {
+        const append = createAppender()
         try {
           await access.mutate(async (candidate, now) => {
             recoverExpired(candidate, now)
@@ -644,7 +678,7 @@ export function createContextOperations(
               enableRerank: options.rag.enableRerank,
               rerankModel: options.rag.rerankModel,
               model: chatOpts?.model ?? options.model,
-              messages,
+              messages: queryHistory(messages, message),
               enablePersist: false,
               signal,
             })
@@ -669,7 +703,7 @@ export function createContextOperations(
               maxRounds: options.reasoning.maxRounds,
               model: chatOpts?.model ?? options.model,
               temperature: chatOpts?.temperature ?? options.temperature,
-              messages,
+              messages: queryHistory(messages, message),
               tools: options.tools,
               objectId: scope?.objectId,
               sessionId: scope?.sessionId,
@@ -691,19 +725,21 @@ export function createContextOperations(
 
           // 普通 LLM 调用（含工具调用循环）
           const toolDefs = options.tools?.getDefinitions()
-          const maxToolRounds = options.maxToolRounds ?? 10
           let lastModel = ''
           let lastUsage: { prompt_tokens: number, completion_tokens: number, total_tokens: number } | undefined
 
           for (let round = 0; round <= maxToolRounds; round++) {
+            const roundTools = round < maxToolRounds
+              ? toolDefs
+              : undefined
             const chatResult = await deps.llm.chat({
               model: chatOpts?.model ?? options.model,
               messages,
               temperature: chatOpts?.temperature ?? options.temperature,
               objectId: scope?.objectId,
               sessionId: scope?.sessionId,
-              tools: toolDefs,
-              tool_choice: toolDefs ? 'auto' : undefined,
+              tools: roundTools,
+              tool_choice: roundTools ? 'auto' : undefined,
               enablePersist: chatOpts?.enablePersist ?? false,
               signal,
             })
@@ -727,7 +763,7 @@ export function createContextOperations(
             const assistantMessage = choice.message
 
             // 有工具调用且注册表可用：执行工具并将结果回传 LLM
-            if (assistantMessage.tool_calls && assistantMessage.tool_calls.length > 0 && options.tools) {
+            if (roundTools && assistantMessage.tool_calls?.length && options.tools) {
               messages.push(assistantMessage)
 
               for (const toolCall of assistantMessage.tool_calls) {
@@ -837,7 +873,7 @@ export function createContextOperations(
                 enableRerank: options.rag.enableRerank,
                 rerankModel: options.rag.rerankModel,
                 model: chatOpts?.model ?? options.model,
-                messages,
+                messages: queryHistory(messages, message),
                 enablePersist: false,
                 signal,
               })) {
@@ -876,7 +912,7 @@ export function createContextOperations(
                 maxRounds: options.reasoning.maxRounds,
                 model: chatOpts?.model ?? options.model,
                 temperature: chatOpts?.temperature ?? options.temperature,
-                messages,
+                messages: queryHistory(messages, message),
                 tools: options.tools,
                 objectId: scope?.objectId,
                 sessionId: scope?.sessionId,
@@ -906,7 +942,6 @@ export function createContextOperations(
 
             // 普通流式 LLM 调用（含工具调用循环）
             const toolDefs = options.tools?.getDefinitions()
-            const maxToolRounds = options.maxToolRounds ?? 10
 
             let fullReply = ''
             let model = ''
@@ -914,6 +949,9 @@ export function createContextOperations(
 
             for (let round = 0; round <= maxToolRounds; round++) {
               const processor = createStreamProcessor()
+              const roundTools = round < maxToolRounds
+                ? toolDefs
+                : undefined
 
               const stream = deps.llm.chatStream({
                 model: chatOpts?.model ?? options.model,
@@ -921,8 +959,8 @@ export function createContextOperations(
                 temperature: chatOpts?.temperature ?? options.temperature,
                 objectId: scope?.objectId,
                 sessionId: scope?.sessionId,
-                tools: toolDefs,
-                tool_choice: toolDefs ? 'auto' : undefined,
+                tools: roundTools,
+                tool_choice: roundTools ? 'auto' : undefined,
                 enablePersist: chatOpts?.enablePersist ?? false,
                 signal,
               })
@@ -951,7 +989,7 @@ export function createContextOperations(
               const streamResult = processor.getResult()
 
               // 有工具调用：执行工具并继续下一轮
-              if (streamResult.toolCalls.length > 0 && options.tools) {
+              if (roundTools && streamResult.toolCalls.length > 0 && options.tools) {
                 messages.push(processor.toAssistantMessage())
 
                 for (const toolCall of streamResult.toolCalls) {
@@ -1026,6 +1064,7 @@ export function createContextOperations(
 
     /** 将生成文本与 pending/自动提交一次性写入；失败后不得宣称完成。 */
     async function completeStreamTurn(generation: ContextGeneration, generated: string): Promise<boolean> {
+      const append = createAppender()
       const applied = await access.mutate(async (candidate, now) => {
         const turn = candidate.turns.find(item => item.id === generation.id)
         if (turn && (turn.status === 'completed' || turn.status === 'interrupted'))
@@ -1060,6 +1099,7 @@ export function createContextOperations(
 
     /** 同一 turnId、终态、文本重复提交幂等；并发节点最多追加一次真实回复。 */
     async function finalizeCommit(turnId: string, text: string | undefined, status: 'completed' | 'interrupted'): Promise<HaiResult<void>> {
+      const append = createAppender()
       try {
         const extracted = await access.mutate(async (candidate, now) => {
           const turn = candidate.turns.find(item => item.id === turnId)
@@ -1140,6 +1180,8 @@ export function createContextOperations(
       catch (error) { return contextFailure(error) }
     },
     async listSessions(objectId: string): Promise<HaiResult<SessionInfo[]>> {
+      if (typeof objectId !== 'string' || !objectId.trim())
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
       if (!sessionStore)
         return core.ok([])
       try {
@@ -1155,6 +1197,8 @@ export function createContextOperations(
       catch (error) { return contextFailure(error) }
     },
     async renameSession(scope: InteractionScope, title: string): Promise<HaiResult<void>> {
+      if (!validScope(scope))
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_contextScopeRequired'))
       if (!sessionStore)
         return core.ok(undefined)
       try {
@@ -1171,6 +1215,8 @@ export function createContextOperations(
       catch (error) { return contextFailure(error) }
     },
     async removeSession(scope: InteractionScope): Promise<HaiResult<void>> {
+      if (!validScope(scope))
+        return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_contextScopeRequired'))
       try {
         const initial: PersistedContextState = {
           scope,

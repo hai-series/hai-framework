@@ -200,3 +200,43 @@ it('真实错误响应返回 AUDIO_UPSTREAM_ERROR，按段流式失败保留抛�
     await expect.poll(() => sockets.size).toBe(0)
   })
 })
+
+it('降级的音频流使用 IndexTTS 实际返回的采样率和声道', async () => {
+  let form: FormData | undefined
+  await serverTest(async (request, response) => {
+    const chunks: Uint8Array[] = []
+    for await (const chunk of request) chunks.push(Buffer.from(chunk))
+    form = await new Response(Buffer.concat(chunks), {
+      headers: { 'Content-Type': request.headers['content-type'] ?? '' },
+    }).formData()
+    response.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'x-hai-audio-sample-rate': '22050',
+      'x-hai-audio-channels': '2',
+    })
+    response.end(Buffer.from([1, 2, 3, 4]))
+  }, async (baseUrl) => {
+    await init(baseUrl)
+    const events = await Array.fromAsync(ai.audio.synthesizeStream({
+      text: { id: 'one', text: '生成音频' },
+      speakerReference: reference,
+      format: 'pcm16',
+      sampleRate: 16000,
+    }))
+    expect(form?.get('sample_rate')).toBe('16000')
+    expect(events).toMatchObject([
+      {
+        type: 'segment_started',
+        format: 'pcm16',
+        sampleRate: 22050,
+        channels: 2,
+      },
+      {
+        type: 'audio',
+        segmentId: 'one',
+        data: new Uint8Array([1, 2, 3, 4]),
+      },
+      { type: 'segment_done', segmentId: 'one' },
+    ])
+  })
+})

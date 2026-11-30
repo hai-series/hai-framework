@@ -17,6 +17,7 @@ import type {
   RerankResponse,
 } from './ai-rerank-types.js'
 import { core } from '@h-ai/core'
+import { z } from 'zod'
 
 import { resolveModelEntry } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
@@ -24,37 +25,16 @@ import { HaiAIError } from '../ai-types.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'rerank' })
 
-/**
- * Cohere Rerank API 响应结果条目
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const item: CohereRerankResult = { index: 1, relevance_score: 0.9, document: { text: '框架说明' } }
- * const score = item.relevance_score
- * ```
- */
-interface CohereRerankResult {
-  index: number
-  relevance_score: number
-  document?: { text: string }
-}
-
-/**
- * Cohere Rerank API 响应体
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const response: CohereRerankResponse = { id: 'rerank-1', results: [{ index: 0, relevance_score: 0.9 }] }
- * const indices = response.results.map(item => item.index)
- * ```
- */
-interface CohereRerankResponse {
-  id: string
-  results: CohereRerankResult[]
-  meta?: Record<string, unknown>
-}
+/** 只解码重排序契约实际使用的上游字段。 */
+const rerankResponseSchema = z.object({
+  results: z.array(z.object({
+    index: z.number().int().nonnegative(),
+    relevance_score: z.number().finite(),
+    document: z.object({
+      text: z.string(),
+    }).nullish(),
+  })),
+})
 
 /**
  * 创建 Rerank 操作接口
@@ -160,14 +140,17 @@ export function createRerankOperations(config: AIConfig, loadModels: (model?: st
         }))
       }
 
-      const data = await response.json() as CohereRerankResponse
+      const data = rerankResponseSchema.parse(await response.json())
+      const indices = data.results.map(item => item.index)
+      if (new Set(indices).size !== indices.length || indices.some(index => index >= texts.length))
+        throw new Error('Rerank response contains an invalid document index')
 
       const results: RerankItem[] = data.results.map(item => ({
         index: item.index,
         id: ids[item.index],
         relevanceScore: item.relevance_score,
         document: item.document?.text,
-      }))
+      })).sort((left, right) => right.relevanceScore - left.relevanceScore)
 
       logger.trace('Rerank completed', { resultCount: results.length })
 

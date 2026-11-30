@@ -387,7 +387,7 @@ export function createWebsiteVideoTool(options: BuiltinToolOptions, dependencies
           audioId = audio.data.id
         }
         else {
-          const capabilities = dependencies.audio().getCapabilities({ operation: 'synthesize' })
+          const capabilities = await dependencies.audio().getCapabilities({ operation: 'synthesize' })
           if (!capabilities.success)
             return capabilities
           const generated = await dependencies.audio().synthesize({

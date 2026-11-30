@@ -27,11 +27,12 @@ import type {
   TranscriptionStreamRequest,
 } from './ai-audio-types.js'
 
-import type { AudioProvider, AudioSynthesisProvider, AudioTranscriptionProvider, ProviderSynthesisStreamRequest, ProviderTranscriptionStreamRequest } from './providers/ai-audio-provider.js'
+import type { AudioProvider, AudioTranscriptionProvider, ProviderSynthesisRequest, ProviderTranscriptionStreamRequest } from './providers/ai-audio-provider.js'
 import { core } from '@h-ai/core'
 import { AudioConfigSchema, ensureAudioCredential, resolveAudioModel } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
+import { readAudioInput } from './ai-audio-input.js'
 import { createDoubaoAudioProvider } from './providers/ai-audio-provider-doubao.js'
 import { createIndexTtsAudioProvider } from './providers/ai-audio-provider-indextts.js'
 import { createMimoAudioProvider } from './providers/ai-audio-provider-mimo.js'
@@ -75,12 +76,27 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
 
   /** 校验完整音频大小，超过上限返回错误 */
   function guardAudioSize(audio: AudioContent): HaiError | null {
-    if (audio.data.length > audioConfig.maxAudioBytes) {
+    return guardAudioBytes(audio.data.byteLength)
+  }
+
+  function guardAudioBytes(bytes: number): HaiError | null {
+    if (bytes > audioConfig.maxAudioBytes) {
       return audioError(HaiAIError.AUDIO_INPUT_TOO_LARGE, aiM('ai_audioInputTooLarge', {
         params: { limit: audioConfig.maxAudioBytes },
       }))
     }
     return null
+  }
+
+  async function* boundedAudioInput(input: AsyncIterable<Uint8Array>, signal: AbortSignal): AsyncIterable<Uint8Array> {
+    let bytes = 0
+    for await (const part of readAudioInput(input, signal)) {
+      bytes += part.byteLength
+      const error = guardAudioBytes(bytes)
+      if (error)
+        throw error
+      yield part
+    }
   }
 
   /** 校验 TTS 参考音频大小（说话人 / 风格参考与主音频同样受 maxAudioBytes 保护） */
@@ -195,11 +211,20 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
     const startedAt = Date.now()
     const context = { provider: resolved.data.provider, model: resolved.data.model }
     logger.debug('Audio transcription stream started', context)
-    const signal = withStreamTimeout(request.signal)
+    const stop = new AbortController()
+    const signal = withStreamTimeout(request.signal
+      ? AbortSignal.any([request.signal, stop.signal])
+      : stop.signal)
+    const audio = 'chunks' in request.audio
+      ? {
+          ...request.audio,
+          chunks: boundedAudioInput(request.audio.chunks, signal),
+        }
+      : request.audio
     try {
       yield* transcribeStreamOrFallback(transcription, {
         model: resolved.data,
-        audio: request.audio,
+        audio,
         language: request.language,
         contextHints: request.contextHints,
         timestampGranularities: request.timestampGranularities,
@@ -211,6 +236,9 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
     catch (error) {
       logger.warn('Audio transcription stream failed', { ...context, durationMs: Date.now() - startedAt, error })
       throw mapStreamError(error, signal)
+    }
+    finally {
+      stop.abort()
     }
   }
 
@@ -320,27 +348,17 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
     const context = { provider: resolved.data.provider, model: resolved.data.model, voice: request.voice }
     logger.debug('Audio synthesis stream started', context)
     const signal = withStreamTimeout(request.signal)
-    // 由 Provider 依据自身默认规则解析真实输出格式，供 segment_started 标注（不由调用方猜测）
-    const output = synthesis.resolveSynthesisOutput({ format: request.format, sampleRate: request.sampleRate })
     try {
       const segments = isSynthesisTextSegment(request.text)
         ? singleSegment(request.text)
         : request.text
-      for await (const segment of segments) {
+      for await (const segment of readAudioInput(segments, signal)) {
         if (!segment.id || !segment.text) {
           throw audioError(HaiAIError.AUDIO_INVALID_REQUEST, aiM('ai_audioInvalidRequest', {
             params: { reason: 'empty segment id or text' },
           }))
         }
-        yield {
-          type: 'segment_started',
-          segmentId: segment.id,
-          text: segment.text,
-          format: output.format,
-          sampleRate: output.sampleRate,
-          channels: output.channels,
-        }
-        for await (const data of synthesizeSegmentAudio(synthesis, {
+        const input: ProviderSynthesisRequest = {
           model: resolved.data,
           text: segment.text,
           language: request.language,
@@ -353,7 +371,30 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
           format: request.format,
           sampleRate: request.sampleRate,
           signal,
-        }))
+        }
+        let output: Pick<SynthesisResult, 'format' | 'sampleRate' | 'channels'>
+        let chunks: AsyncIterable<Uint8Array> | Uint8Array[]
+        if (synthesis.synthesizeStream) {
+          output = synthesis.resolveSynthesisOutput(input)
+          chunks = synthesis.synthesizeStream(input)
+        }
+        else {
+          // 完整合成已经返回实际格式参数，尤其是裸 PCM 的采样率和声道。
+          const result = await synthesis.synthesize(input)
+          if (!result.success)
+            throw result.error
+          output = result.data
+          chunks = [result.data.data]
+        }
+        yield {
+          type: 'segment_started',
+          segmentId: segment.id,
+          text: segment.text,
+          format: output.format,
+          sampleRate: output.sampleRate,
+          channels: output.channels,
+        }
+        for await (const data of chunks)
           yield { type: 'audio', segmentId: segment.id, data }
         yield { type: 'segment_done', segmentId: segment.id }
       }
@@ -368,7 +409,7 @@ export function createAudioOperations(config: AIConfig): AudioOperations {
   /**
    * 查询模型能力声明（复用统一模型解析，不需凭据）
    */
-  function getCapabilities(request: AudioCapabilitiesRequest): HaiResult<AudioModelCapabilities> {
+  async function getCapabilities(request: AudioCapabilitiesRequest): Promise<HaiResult<AudioModelCapabilities>> {
     const resolved = resolveAudioModel(audioConfig, request.operation, request.model, config.llm.apiKey)
     if (!resolved.success)
       return resolved
@@ -505,46 +546,6 @@ async function* transcribeStreamOrFallback(transcription: AudioTranscriptionProv
   if (!result.success)
     throw result.error
   yield { type: 'transcript', text: result.data.text, final: true }
-}
-
-/**
- * 流式合成：优先原生流式，无则完整合成后一次性产出该段音频
- *
- * Capability 仍保持 `streamingAudioOutput=false`（API 可兼容 ≠ 模型具备原生实时能力）。
- */
-async function* synthesizeSegmentAudio(synthesis: AudioSynthesisProvider, request: ProviderSynthesisStreamRequest): AsyncIterable<Uint8Array> {
-  if (synthesis.synthesizeStream) {
-    yield* synthesis.synthesizeStream(request)
-    return
-  }
-  const text = typeof request.text === 'string'
-    ? request.text
-    : await collectText(request.text)
-  const result = await synthesis.synthesize({
-    model: request.model,
-    text,
-    language: request.language,
-    voice: request.voice,
-    speakerReference: request.speakerReference,
-    styleReference: request.styleReference,
-    styleStrength: request.styleStrength,
-    instruction: request.instruction,
-    speed: request.speed,
-    format: request.format,
-    sampleRate: request.sampleRate,
-    signal: request.signal,
-  })
-  if (!result.success)
-    throw result.error
-  yield result.data.data
-}
-
-/** 收集持续文本流为完整字符串（降级路径使用） */
-async function collectText(stream: AsyncIterable<string>): Promise<string> {
-  let text = ''
-  for await (const part of stream)
-    text += part
-  return text
 }
 
 /** 按平台创建 Provider */

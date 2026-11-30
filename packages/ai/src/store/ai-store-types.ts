@@ -546,6 +546,12 @@ export interface KnowledgeStore {
    * LanceDB 仅支持顶层 string/有限 number/boolean/null 的 AND 匹配，null 与字段缺失不同。
    */
   searchVectors: (collection: string, vector: number[], options?: { topK?: number, minScore?: number, filter?: Record<string, unknown> }) => Promise<Array<{ id: string, score: number, content?: string, metadata?: Record<string, unknown> }>>
+  /**
+   * 供通用检索查询 Knowledge 管理的集合。活跃集合只返回当前发布版本，已撤销集合返回空数组。
+   * 只有从未受管理的集合返回 undefined，允许通用检索读取其原始向量。查询失败抛错。
+   * 自定义 Store 保留撤销集合或过期向量时实现此方法，避免通用检索再次读取这些记录。
+   */
+  searchManagedVectors?: (...args: Parameters<KnowledgeStore['searchVectors']>) => Promise<Awaited<ReturnType<KnowledgeStore['searchVectors']>> | undefined>
   /** 确保向量集合存在 */
   ensureCollection: (collection: string, dimension: number) => Promise<void>
 

@@ -6,7 +6,7 @@
  * @module ai-memory-consolidation
  */
 
-import type { HaiResult } from '@h-ai/core'
+import type { HaiError, HaiResult } from '@h-ai/core'
 import type { ChatMessage, LLMOperations } from '../llm/ai-llm-types.js'
 
 import type {
@@ -254,12 +254,30 @@ async function applyConsolidationOps(
   options?: MemoryExtractOptions,
 ): Promise<HaiResult<MemoryEntry[]>> {
   const entries: MemoryEntry[] = []
+  const affectedIds = new Set<string>()
+
+  function writeFailure(error: HaiError): HaiResult<never> {
+    return {
+      success: false,
+      error: {
+        ...error,
+        ext: {
+          ...error.ext,
+          requiresEffectReconciliation: true,
+          memoryIds: [...affectedIds],
+        },
+      },
+    }
+  }
 
   for (const op of ops) {
     if (op.event === 'DELETE' && op.id) {
       const removeResult = await deps.remove(op.id)
+      if (!removeResult.success && removeResult.error.code === HaiAIError.MEMORY_NOT_FOUND.code)
+        continue
+      affectedIds.add(op.id)
       if (!removeResult.success)
-        logger.warn('Consolidation delete skipped', { id: op.id, error: removeResult.error.message })
+        return writeFailure(removeResult.error)
       continue
     }
 
@@ -272,8 +290,9 @@ async function applyConsolidationOps(
           ? { category: op.category }
           : undefined,
       })
+      affectedIds.add(op.id)
       if (!updateResult.success)
-        return updateResult
+        return writeFailure(updateResult.error)
       entries.push(updateResult.data)
       continue
     }
@@ -287,7 +306,8 @@ async function applyConsolidationOps(
       metadata: withCategory(undefined, op.category),
     })
     if (!addResult.success)
-      return addResult
+      return writeFailure(addResult.error)
+    affectedIds.add(addResult.data.id)
     entries.push(addResult.data)
   }
 
@@ -387,7 +407,7 @@ export async function extractAndConsolidate(
   catch {
     // 解析失败时退化为直接新增全部候选事实，保证抽取结果不丢失
     logger.warn('Consolidation returned invalid JSON, falling back to ADD-all', {
-      content: rawContent.slice(0, 200),
+      responseLength: rawContent.length,
     })
     ops = candidates.map(candidate => ({
       event: 'ADD' as const,

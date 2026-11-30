@@ -684,8 +684,8 @@ describe('ai.audio 能力声明 getCapabilities', () => {
     await initAudio({ transcribeModel: 'qwen-asr', synthesizeModel: 'oa-tts' })
   })
 
-  it('qwen 声明实时输入 + 服务端 VAD 起止事件', () => {
-    const caps = ai.audio.getCapabilities({ operation: 'transcribe', model: 'qwen-asr' })
+  it('qwen 声明实时输入 + 服务端 VAD 起止事件', async () => {
+    const caps = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'qwen-asr' })
     expect(caps.success).toBe(true)
     if (!caps.success)
       return
@@ -694,27 +694,27 @@ describe('ai.audio 能力声明 getCapabilities', () => {
     expect(caps.data.synthesize).toBeUndefined()
   })
 
-  it('豆包实时但不产出服务端 VAD 起止事件', () => {
-    const caps = ai.audio.getCapabilities({ operation: 'transcribe', model: 'doubao-asr' })
+  it('豆包实时但不产出服务端 VAD 起止事件', async () => {
+    const caps = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'doubao-asr' })
     expect(caps.success && caps.data.transcribe?.realtimeAudioInput).toBe(true)
     expect(caps.success && caps.data.transcribe?.speechBoundaryEvents).toBe(false)
   })
 
-  it('openAI / MiMo 不原生支持增量文本输入但流式产出音频', () => {
-    const oa = ai.audio.getCapabilities({ operation: 'synthesize', model: 'oa-tts' })
+  it('openAI / MiMo 不原生支持增量文本输入但流式产出音频', async () => {
+    const oa = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'oa-tts' })
     expect(oa.success && oa.data.synthesize?.incrementalTextInput).toBe(false)
     expect(oa.success && oa.data.synthesize?.streamingAudioOutput).toBe(true)
-    const mimo = ai.audio.getCapabilities({ operation: 'synthesize', model: 'mimo-tts' })
+    const mimo = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'mimo-tts' })
     expect(mimo.success && mimo.data.synthesize?.incrementalTextInput).toBe(false)
   })
 
-  it('不传 model 时按 operation 查询对应默认模型', () => {
-    expect(ai.audio.getCapabilities({ operation: 'transcribe' }).success).toBe(true)
-    expect(ai.audio.getCapabilities({ operation: 'synthesize' }).success).toBe(true)
+  it('不传 model 时按 operation 查询对应默认模型', async () => {
+    expect((await ai.audio.getCapabilities({ operation: 'transcribe' })).success).toBe(true)
+    expect((await ai.audio.getCapabilities({ operation: 'synthesize' })).success).toBe(true)
   })
 
-  it('未知模型返回 AUDIO_MODEL_NOT_FOUND', () => {
-    const caps = ai.audio.getCapabilities({ operation: 'transcribe', model: 'does-not-exist' })
+  it('未知模型返回 AUDIO_MODEL_NOT_FOUND', async () => {
+    const caps = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'does-not-exist' })
     expect(caps.success).toBe(false)
     if (!caps.success)
       expect(caps.error.code).toBe(HaiAIError.AUDIO_MODEL_NOT_FOUND.code)
@@ -771,6 +771,93 @@ describe('ai.audio 领域事件与取消语义', () => {
     expect(r.success).toBe(false)
     if (!r.success)
       expect(r.error.code).toBe(HaiAIError.AUDIO_CANCELLED.code)
+  })
+
+  it.each(['qwen-tts', 'doubao-tts'])('模型 %s 在部分音频后断连时返回失败', async (model) => {
+    MockWebSocket.script = (data, ws) => {
+      if (typeof data === 'string' && data.includes('session.finish')) {
+        ws.serverText(JSON.stringify({ type: 'response.audio.delta', delta: 'AQI=' }))
+        ws.close()
+      }
+      else if (data instanceof Uint8Array && readEvent(data) === 102) {
+        ws.serverBinary(buildDoubaoTtsAudio(new Uint8Array([1, 2])))
+        ws.close()
+      }
+    }
+    await expect(ai.audio.synthesize({ text: '你好', model })).resolves.toMatchObject({
+      success: false,
+      error: { code: HaiAIError.AUDIO_CONNECTION_FAILED.code },
+    })
+  })
+
+  it.each(['qwen-asr', 'doubao-asr'])('模型 %s 的完整识别在连接建立后仍受模型期限约束', async (model) => {
+    await ai.close()
+    await initAudio({
+      models: AUDIO_MODELS.map(entry => entry.id === model
+        ? { ...entry, timeout: 50 }
+        : entry),
+    })
+    await expect(ai.audio.transcribe({
+      audio: wavAudio(),
+      model,
+    })).resolves.toMatchObject({
+      success: false,
+      error: { code: HaiAIError.AUDIO_TIMEOUT.code },
+    })
+  })
+
+  it.each(['qwen-tts', 'doubao-tts'])('模型 %s 明确拒绝时返回上游错误', async (model) => {
+    MockWebSocket.script = (data, ws) => {
+      if (typeof data === 'string' && data.includes('session.finish'))
+        ws.serverText(JSON.stringify({ type: 'error' }))
+      else if (data instanceof Uint8Array && readEvent(data) === 102)
+        ws.serverBinary(buildDoubaoTtsEvent(153))
+    }
+    await expect(ai.audio.synthesize({ text: '你好', model })).resolves.toMatchObject({
+      success: false,
+      error: { code: HaiAIError.AUDIO_UPSTREAM_ERROR.code },
+    })
+  })
+
+  it('持续识别在累计超过字节上限时立即失败并关闭输入', async () => {
+    await ai.close()
+    await initAudio({ transcribeModel: 'qwen-asr', maxAudioBytes: 3 })
+    const released = vi.fn()
+    async function* chunks() {
+      try {
+        yield new Uint8Array([1, 2])
+        yield new Uint8Array([3, 4])
+      }
+      finally {
+        released()
+      }
+    }
+    await expect(Array.fromAsync(ai.audio.transcribeStream({
+      audio: {
+        chunks: chunks(),
+        format: 'pcm16',
+        sampleRate: 16000,
+      },
+    }))).rejects.toMatchObject({ code: HaiAIError.AUDIO_INPUT_TOO_LARGE.code })
+    expect(MockWebSocket.instances[0]?.sent.filter(frame => String(frame).includes('input_audio_buffer.append'))).toHaveLength(1)
+    expect(released).toHaveBeenCalledOnce()
+  })
+
+  it('等待下一个合成文本段也受到流超时限制', async () => {
+    await ai.close()
+    await initAudio({ synthesizeModel: 'qwen-tts', maxStreamDurationMs: 30 })
+    const pending = Promise.withResolvers<IteratorResult<{ id: string, text: string }>>()
+    const released = vi.fn(async () => ({ done: true as const, value: undefined }))
+    await expect(Array.fromAsync(ai.audio.synthesizeStream({
+      text: {
+        [Symbol.asyncIterator]: () => ({
+          next: () => pending.promise,
+          return: released,
+        }),
+      },
+    }))).rejects.toMatchObject({ code: HaiAIError.AUDIO_TIMEOUT.code })
+    expect(released).toHaveBeenCalledOnce()
+    expect(MockWebSocket.instances).toHaveLength(0)
   })
 })
 
@@ -1025,8 +1112,8 @@ describe('ai.audio 能力校验与参数校验', () => {
   })
 
   it('getCapabilities 按模型返回对应平台能力（无需凭据）', async () => {
-    const openai = ai.audio.getCapabilities({ operation: 'transcribe', model: 'oa-asr' })
-    const doubao = ai.audio.getCapabilities({ operation: 'transcribe', model: 'doubao-asr' })
+    const openai = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'oa-asr' })
+    const doubao = await ai.audio.getCapabilities({ operation: 'transcribe', model: 'doubao-asr' })
     expect(openai.success && doubao.success).toBe(true)
     if (openai.success && doubao.success) {
       expect(openai.data.transcribe?.realtimeAudioInput).toBe(false)

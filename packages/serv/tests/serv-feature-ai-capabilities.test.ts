@@ -145,7 +145,7 @@ function audioMock() {
       durationMs: 125,
     })),
     synthesize: vi.fn<NonNullable<AiMediaProcedureDeps['ai']['audio']>['synthesize']>(async () => core.ok({ data: audioBytes, format: 'wav' })),
-    getCapabilities: vi.fn<NonNullable<AiMediaProcedureDeps['ai']['audio']>['getCapabilities']>(() => core.ok({
+    getCapabilities: vi.fn<NonNullable<AiMediaProcedureDeps['ai']['audio']>['getCapabilities']>(async () => core.ok({
       synthesize: {
         supported: true,
         incrementalTextInput: false,

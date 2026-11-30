@@ -43,7 +43,9 @@ export function createLLMProvider(deps: AILLMFunctionsDeps): LLMProvider {
 
   /** 按请求解析协议并选择 Provider（chat / responses → OpenAI；anthropic → Anthropic） */
   function pick(request: ChatCompletionRequest): LLMProvider {
-    const api = resolveModelApi(deps.config.llm, request.model, request.tempModel?.protocol)
+    const api = request.tempModel
+      ? request.tempModel.protocol ?? deps.config.llm.protocol ?? 'chat'
+      : resolveModelApi(deps.config.llm, request.model)
     return api === 'anthropic'
       ? getAnthropic()
       : openai
@@ -53,7 +55,7 @@ export function createLLMProvider(deps: AILLMFunctionsDeps): LLMProvider {
     chat: request => pick(request).chat(request),
     chatStream: (request): AsyncIterable<ChatCompletionChunk> => pick(request).chatStream(request),
     listModels: () => {
-      const api = deps.config.llm.protocol ?? 'chat'
+      const api = resolveModelApi(deps.config.llm)
       return api === 'anthropic'
         ? getAnthropic().listModels()
         : openai.listModels()

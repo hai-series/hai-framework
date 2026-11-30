@@ -10,7 +10,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { EmbeddingOperations } from '../embedding/ai-embedding-types.js'
 import type { AIResourceRegistry } from '../registry/ai-registry-types.js'
 import type { RerankOperations } from '../rerank/ai-rerank-types.js'
-import type { AIRelStore, AIStoreProvider } from '../store/ai-store-types.js'
+import type { AIRelStore, AIStoreProvider, KnowledgeStore } from '../store/ai-store-types.js'
 
 import type {
   Citation,
@@ -33,6 +33,11 @@ const logger = core.logger.child({ module: 'ai', scope: 'retrieval' })
  * @param embeddingOps - Embedding 操作（用于将查询文本向量化）
  * @param storeProvider - 存储 Provider（用于按 collection 创建向量存储实例）
  * @param sourceStore - 检索源持久化存储（支持分布式一致）
+ * @param rerankOps - 可选重排序操作
+ * @param registry - 配置和数据库合并的检索源目录
+ * @param registry.operations - 注册和移除检索源的公开目录操作
+ * @param registry.values - 读取当前有效的检索源
+ * @param knowledgeStore - 可选知识库，负责受管理集合的发布可见性
  * @returns RetrievalOperations 实例
  *
  * @example
@@ -52,6 +57,7 @@ export function createRetrievalOperations(
   sourceStore: AIRelStore<RetrievalSource>,
   rerankOps?: RerankOperations | null,
   registry?: { operations: AIResourceRegistry<RetrievalSource>, values: () => Promise<RetrievalSource[]> },
+  knowledgeStore?: Pick<KnowledgeStore, 'collectionExists' | 'searchVectors' | 'searchManagedVectors'>,
 ): RetrievalOperations {
   // vectorStore 实例缓存（按 collection 复用，避免每次检索都创建新实例）
   const vectorStoreCache = new Map<string, ReturnType<AIStoreProvider['createVectorStore']>>()
@@ -62,6 +68,16 @@ export function createRetrievalOperations(
       vectorStoreCache.set(collection, store)
     }
     return store
+  }
+
+  async function searchManaged(...args: Parameters<KnowledgeStore['searchVectors']>) {
+    if (!knowledgeStore)
+      return undefined
+    if (knowledgeStore.searchManagedVectors)
+      return knowledgeStore.searchManagedVectors(...args)
+    return await knowledgeStore.collectionExists(args[0])
+      ? knowledgeStore.searchVectors(...args)
+      : undefined
   }
 
   return {
@@ -175,12 +191,17 @@ export function createRetrievalOperations(
           const topK = request.topK ?? source.topK ?? 5
           const minScore = request.minScore ?? source.minScore
 
-          const vectorStore = getVectorStore(source.collection)
-          const searchResults = await vectorStore.search(queryVector, {
+          const options = {
             topK,
             minScore,
             filter: source.filter,
-          })
+          }
+          let searchResults = await searchManaged(source.collection, queryVector, options)
+          if (searchResults === undefined) {
+            const raw = await getVectorStore(source.collection).search(queryVector, options)
+            // 普通向量查询期间可能完成 Knowledge 注册并写入暂存记录，返回前复查归属。
+            searchResults = await searchManaged(source.collection, queryVector, options) ?? raw
+          }
 
           for (const item of searchResults) {
             // 从向量记录 metadata 构建结构化信源引用

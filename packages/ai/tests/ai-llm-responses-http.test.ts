@@ -34,7 +34,7 @@ interface ReceivedRequest {
   body: unknown
 }
 
-async function respond(request: IncomingMessage, response: ServerResponse, received: ReceivedRequest[]): Promise<void> {
+async function respond(request: IncomingMessage, response: ServerResponse, received: ReceivedRequest[], streamEvents?: ReadonlyArray<{ type: string }>): Promise<void> {
   const chunks: Uint8Array[] = []
   for await (const chunk of request)
     chunks.push(Buffer.from(chunk))
@@ -43,7 +43,7 @@ async function respond(request: IncomingMessage, response: ServerResponse, recei
 
   if (typeof body === 'object' && body !== null && 'stream' in body && body.stream === true) {
     response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    const events = [
+    const events = streamEvents ?? [
       { type: 'response.output_text.delta', item_id: 'message-test', delta: jsonAnswer },
       { type: 'response.completed', response: providerResponse },
     ]
@@ -54,11 +54,11 @@ async function respond(request: IncomingMessage, response: ServerResponse, recei
   response.end(JSON.stringify(providerResponse))
 }
 
-async function withResponsesProvider(run: (received: ReceivedRequest[]) => Promise<void>): Promise<void> {
+async function withResponsesProvider(run: (received: ReceivedRequest[]) => Promise<void>, streamEvents?: ReadonlyArray<{ type: string }>): Promise<void> {
   const received: ReceivedRequest[] = []
   const failures: unknown[] = []
   const server = createServer((request, response) => {
-    void respond(request, response, received).catch((error: unknown) => {
+    void respond(request, response, received, streamEvents).catch((error: unknown) => {
       failures.push(error)
       response.destroy()
     })
@@ -99,6 +99,82 @@ async function withResponsesProvider(run: (received: ReceivedRequest[]) => Promi
     }
   }
 }
+
+it('映射 Responses 工具选择、参数增量与不完整终态', async () => {
+  const item = {
+    type: 'function_call',
+    id: 'output-tool',
+    call_id: 'call-tool',
+    name: 'lookup',
+    arguments: '',
+  }
+  const toolStart = { type: 'response.output_item.added', item, output_index: 0 }
+  const argumentsDelta = {
+    type: 'response.function_call_arguments.delta',
+    item_id: item.id,
+    output_index: 0,
+    delta: '{"item":"agenda"}',
+  }
+  const incomplete = {
+    type: 'response.incomplete',
+    response: {
+      ...providerResponse,
+      status: 'incomplete',
+      incomplete_details: { reason: 'max_output_tokens' },
+      output: [item],
+    },
+  }
+  await withResponsesProvider(async (received) => {
+    const result = await ai.stream.collect(ai.llm.chatStream({
+      messages: [
+        { role: 'user', content: 'Find the agenda.' },
+      ],
+      tools: [
+        {
+          type: 'function',
+          function: { name: 'lookup' },
+        },
+      ],
+      tool_choice: {
+        type: 'function',
+        function: { name: 'lookup' },
+      },
+    }))
+    expect(received[0]?.body).toMatchObject({
+      tool_choice: { type: 'function', name: 'lookup' },
+    })
+    expect(result).toMatchObject({
+      finishReason: 'length',
+      toolCalls: [
+        {
+          id: 'call-tool',
+          function: { name: 'lookup', arguments: '{"item":"agenda"}' },
+        },
+      ],
+    })
+  }, [toolStart, argumentsDelta, incomplete])
+})
+
+it('responses 流缺少终态或供应商报告失败时拒绝完成', async () => {
+  const delta = { type: 'response.output_text.delta', item_id: 'message-test', delta: 'Partial' }
+  const failed = {
+    type: 'response.failed',
+    response: { ...providerResponse, status: 'failed' },
+  }
+  for (const events of [
+    [delta],
+    [delta, failed],
+  ]) {
+    await withResponsesProvider(async () => {
+      const stream = ai.llm.chatStream({
+        messages: [
+          { role: 'user', content: 'Hello' },
+        ],
+      })
+      await expect(ai.stream.collect(stream)).rejects.toThrow()
+    }, events)
+  }
+})
 
 it('将交错的文本与图片、JSON 对象格式发送给 Responses 供应商', async () => {
   const imageUrl = 'https://images.example.com/diagram.png'

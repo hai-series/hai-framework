@@ -5,17 +5,18 @@
  * 天然支持 `AbortSignal` 取消。将框架统一的 Chat Completions 请求/响应形状与
  * Anthropic 协议互相转换，使 `ai.llm.chat/chatStream` 的调用方无需感知底层协议差异。
  *
- * 文本对话与工具调用（tool_use / tool_result）支持；流式覆盖文本增量与用量统计。
+ * 流式与完整响应均映射文本、工具调用和用量。
  * @module ai-llm-provider-anthropic
  */
 
 import type { HaiErrorDef, HaiResult } from '@h-ai/core'
-import type { ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, TempModelConfig, ToolCall, ToolDefinition } from '../ai-llm-types.js'
+import type { ChatCompletionChoice, ChatCompletionChunk, ChatCompletionDelta, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, TempModelConfig, TokenUsage, ToolCall, ToolDefinition } from '../ai-llm-types.js'
 
 import type { AILLMFunctionsDeps, LLMProvider } from './ai-llm-provider-types.js'
 import process from 'node:process'
 import { core } from '@h-ai/core'
 
+import { selectLLMModel } from '../../ai-config.js'
 import { aiM } from '../../ai-i18n.js'
 import { HaiAIError } from '../../ai-types.js'
 import { readSSEStream } from '../ai-llm-stream.js'
@@ -116,6 +117,7 @@ interface AnthropicRequest {
   temperature?: number
   top_p?: number
   tools?: AnthropicTool[]
+  tool_choice?: { type: 'auto' | 'none' | 'any' } | { type: 'tool', name: string }
   stream?: boolean
 }
 
@@ -290,11 +292,13 @@ function toAnthropicTools(tools?: ToolDefinition[]): AnthropicTool[] | undefined
 }
 
 /** 将 Anthropic stop_reason 映射为 Chat Completions finish_reason */
-function mapStopReason(stopReason: string | null, hasToolUse: boolean): string {
+function mapStopReason(stopReason: string | null, hasToolUse: boolean): ChatCompletionChoice['finish_reason'] {
+  if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded')
+    return 'length'
+  if (stopReason === 'refusal')
+    return 'content_filter'
   if (hasToolUse || stopReason === 'tool_use')
     return 'tool_calls'
-  if (stopReason === 'max_tokens')
-    return 'length'
   return 'stop'
 }
 
@@ -337,7 +341,7 @@ function toChatResponse(response: AnthropicResponse, model: string): ChatComplet
             ? { tool_calls: toolCalls }
             : {}),
         },
-        finish_reason: mapStopReason(response.stop_reason, toolCalls.length > 0) as ChatCompletionResponse['choices'][number]['finish_reason'],
+        finish_reason: mapStopReason(response.stop_reason, toolCalls.length > 0),
         logprobs: null,
       },
     ],
@@ -349,8 +353,8 @@ function toChatResponse(response: AnthropicResponse, model: string): ChatComplet
   }
 }
 
-/** 构造纯文本增量的流块 */
-function textChunk(id: string, model: string, delta: string): ChatCompletionChunk {
+/** 构造文本、工具或终态流块。 */
+function streamChunk(id: string, model: string, delta: ChatCompletionDelta, finishReason: ChatCompletionChunk['choices'][number]['finish_reason'] = null, usage?: TokenUsage): ChatCompletionChunk {
   return {
     id,
     object: 'chat.completion.chunk',
@@ -359,11 +363,12 @@ function textChunk(id: string, model: string, delta: string): ChatCompletionChun
     choices: [
       {
         index: 0,
-        delta: { content: delta },
-        finish_reason: null,
+        delta,
+        finish_reason: finishReason,
         logprobs: null,
       },
     ],
+    ...(usage && { usage }),
   }
 }
 
@@ -396,10 +401,10 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
    * 混合模型池中的 Anthropic 条目不继承 OpenAI 的全局端点，最后使用厂商变量兜底。
    */
   function resolveAnthropic(requestModel?: string, tempModel?: TempModelConfig): HaiResult<ResolvedAnthropic> {
-    const entry = requestModel
-      ? config.llm.models?.find(m => m.id === requestModel || m.model === requestModel)
-      : undefined
-    const model = tempModel?.model ?? entry?.model ?? requestModel ?? config.llm.model ?? 'claude-3-5-sonnet-latest'
+    const selected = tempModel
+      ? { entry: undefined, model: tempModel.model }
+      : selectLLMModel(config.llm, 'chat', requestModel)
+    const { entry, model } = selected
     const apiKey = tempModel?.apiKey ?? entry?.apiKey ?? config.llm.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.ANTHROPIC_API_KEY)
     if (!apiKey) {
       return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_configError', {
@@ -425,10 +430,26 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
   }
 
   /** 构造 Anthropic 请求体 */
-  function buildRequest(request: ChatCompletionRequest, resolved: ResolvedAnthropic, stream: boolean): AnthropicRequest {
+  function buildRequest(request: ChatCompletionRequest, resolved: ResolvedAnthropic, stream: boolean): HaiResult<AnthropicRequest> {
     const { messages, system } = toAnthropicMessages(request.messages)
     const temperature = request.temperature ?? resolved.temperature
-    return {
+    const tools = toAnthropicTools(request.tools)
+    const choice = request.tool_choice
+    let toolChoice: AnthropicRequest['tool_choice']
+    if (typeof choice === 'string') {
+      toolChoice = {
+        type: choice === 'required'
+          ? 'any'
+          : choice,
+      }
+    }
+    else if (choice?.type === 'function') {
+      toolChoice = { type: 'tool', name: choice.function.name }
+    }
+    else if (choice) {
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_llmUnsupportedToolChoice'))
+    }
+    return core.ok({
       model: resolved.model,
       max_tokens: request.max_tokens ?? resolved.maxTokens,
       messages,
@@ -441,13 +462,10 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
       ...(request.top_p != null
         ? { top_p: request.top_p }
         : {}),
-      ...(toAnthropicTools(request.tools)
-        ? {
-            tools: toAnthropicTools(request.tools),
-          }
-        : {}),
+      ...(tools && { tools }),
+      ...(toolChoice && { tool_choice: toolChoice }),
       stream,
-    }
+    })
   }
 
   /** 发送 fetch 请求并统一超时/取消/错误处理 */
@@ -486,7 +504,10 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
         return resolvedResult
       const resolved = resolvedResult.data
       try {
-        const res = await post(resolved, buildRequest(request, resolved, false), request.signal)
+        const body = buildRequest(request, resolved, false)
+        if (!body.success)
+          return body
+        const res = await post(resolved, body.data, request.signal)
         if (!res.ok) {
           const detail = await res.text().catch(() => res.statusText)
           const mapped = httpError(res.status, detail.slice(0, 500))
@@ -514,59 +535,118 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
         throw new Error(resolvedResult.error.message)
       const resolved = resolvedResult.data
 
-      const res = await post(resolved, buildRequest(request, resolved, true), request.signal)
+      const body = buildRequest(request, resolved, true)
+      if (!body.success)
+        throw new Error(body.error.message)
+      const res = await post(resolved, body.data, request.signal)
       if (!res.ok || !res.body) {
         const detail = await res.text().catch(() => res.statusText)
         throw new Error(`Anthropic stream failed (${res.status}): ${detail.slice(0, 300)}`)
       }
 
+      let id = resolved.model
+      let model = resolved.model
+      let promptTokens = 0
+      let outputTokens = 0
+      let hasUsage = false
+      let stopReason: string | null = null
+      let hasToolUse = false
+      const toolInputs = new Map<number, string>()
       for await (const event of readSSEStream(res, request.signal)) {
-        if (event.data === '[DONE]')
-          return
         if (!event.data)
           continue
-        let payload: { type?: string, delta?: { type?: string, text?: string }, usage?: AnthropicUsage, message?: { usage?: AnthropicUsage } }
+        let payload: {
+          type?: string
+          index?: number
+          content_block?: AnthropicContentBlock
+          delta?: { type?: string, text?: string, partial_json?: string, stop_reason?: string }
+          usage?: Partial<AnthropicUsage>
+          message?: { id?: string, model?: string, usage?: Partial<AnthropicUsage> }
+        }
         try {
-          payload = JSON.parse(event.data)
+          payload = event.data === '[DONE]'
+            ? { type: 'message_stop' }
+            : JSON.parse(event.data)
         }
         catch {
           continue
         }
-        if (payload.type === 'message_stop')
-          return
-        // 文本增量
-        if (payload.type === 'content_block_delta' && payload.delta?.type === 'text_delta' && payload.delta.text) {
-          yield textChunk(resolved.model, resolved.model, payload.delta.text)
+        if (payload.type === 'error')
+          throw new Error(aiM('ai_llmUpstreamFailed'))
+        if (payload.type === 'message_start') {
+          id = payload.message?.id ?? id
+          model = payload.message?.model ?? model
+          hasUsage = !!payload.message?.usage
+          promptTokens = payload.message?.usage?.input_tokens ?? 0
+          outputTokens = payload.message?.usage?.output_tokens ?? 0
         }
-        // 完成事件：携带输出用量
-        else if (payload.type === 'message_delta' && payload.usage) {
-          yield {
-            id: resolved.model,
-            object: 'chat.completion.chunk',
-            created: Math.floor(Date.now() / 1000),
-            model: resolved.model,
-            choices: [
+        if (payload.type === 'message_delta') {
+          stopReason = payload.delta?.stop_reason ?? stopReason
+          hasUsage ||= !!payload.usage
+          promptTokens = payload.usage?.input_tokens ?? promptTokens
+          outputTokens = payload.usage?.output_tokens ?? outputTokens
+        }
+        if (payload.type === 'message_stop') {
+          const usage = hasUsage
+            ? { prompt_tokens: promptTokens, completion_tokens: outputTokens, total_tokens: promptTokens + outputTokens }
+            : undefined
+          yield streamChunk(id, model, {}, mapStopReason(stopReason, hasToolUse), usage)
+          return
+        }
+        if (payload.type === 'content_block_delta' && payload.delta?.type === 'text_delta' && payload.delta.text) {
+          yield streamChunk(id, model, { content: payload.delta.text })
+        }
+        const index = payload.index
+        if (index === undefined)
+          continue
+        const block = payload.content_block
+        if (payload.type === 'content_block_start' && block?.type === 'tool_use') {
+          hasToolUse = true
+          toolInputs.set(index, JSON.stringify(block.input ?? {}))
+          yield streamChunk(id, model, {
+            tool_calls: [
               {
-                index: 0,
-                delta: {},
-                finish_reason: 'stop',
-                logprobs: null,
+                index,
+                id: block.id,
+                type: 'function',
+                function: { name: block.name, arguments: '' },
               },
             ],
-            usage: {
-              prompt_tokens: payload.message?.usage?.input_tokens ?? 0,
-              completion_tokens: payload.usage.output_tokens,
-              total_tokens: (payload.message?.usage?.input_tokens ?? 0) + payload.usage.output_tokens,
-            },
+          })
+        }
+        else if (payload.type === 'content_block_delta' && payload.delta?.type === 'input_json_delta' && payload.delta.partial_json) {
+          toolInputs.delete(index)
+          yield streamChunk(id, model, {
+            tool_calls: [
+              {
+                index,
+                function: { arguments: payload.delta.partial_json },
+              },
+            ],
+          })
+        }
+        else if (payload.type === 'content_block_stop') {
+          const input = toolInputs.get(index)
+          if (input) {
+            toolInputs.delete(index)
+            yield streamChunk(id, model, {
+              tool_calls: [
+                {
+                  index,
+                  function: { arguments: input },
+                },
+              ],
+            })
           }
         }
       }
+      throw new Error(aiM('ai_llmStreamIncomplete'))
     },
 
     async listModels(): Promise<HaiResult<string[]>> {
-      // Anthropic 未提供公开的模型列表端点；返回配置中声明的模型名
+      // 返回当前配置下可通过此协议访问的模型。
       const models = new Set<string>()
-      if (config.llm.model)
+      if (config.llm.protocol === 'anthropic' && config.llm.model)
         models.add(config.llm.model)
       for (const entry of config.llm.models ?? []) {
         if ((entry.protocol ?? config.llm.protocol) === 'anthropic')

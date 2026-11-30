@@ -408,37 +408,32 @@ async function addMemory(context: Mem0Context, entry: MemoryEntryInput): Promise
 /** 更新文本与元数据时原地更新，保留 ID、创建时间和未修改的业务字段。 */
 async function updateMemory(context: Mem0Context, memoryId: string, updates: MemoryUpdateInput, accessScope?: MemoryAccessScope): Promise<HaiResult<MemoryEntry>> {
   try {
-    const item = await context.memory.get(memoryId)
-    if (!item) {
-      return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
-        params: { id: memoryId },
-      }))
-    }
-
-    const existing = toMemoryEntry(item, context.defaultObjectId)
-    if (isMemoryAccessDenied(existing, accessScope)) {
-      return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
-        params: { id: memoryId },
-      }))
-    }
-    const objectId = existing.objectId ?? context.defaultObjectId
-    const merged: MemoryEntryInput = {
-      content: updates.content ?? existing.content,
-      type: updates.type ?? existing.type,
-      importance: updates.importance ?? existing.importance,
-      objectId,
-      scope: existing.scope,
-      metadata: updates.metadata ?? existing.metadata,
-    }
-    // 一次 upsert 保留原 ID 与创建时间；失败不先删除原记录。
-    await context.memory.update(memoryId, updates.content, buildMetadata(merged, objectId), objectId)
-    const refreshed = await context.memory.get(memoryId)
+    // 归属检查、字段合并与版本条件使用同一份后端快照。
+    const refreshed = await context.memory.update(memoryId, (item) => {
+      const existing = toMemoryEntry(item, context.defaultObjectId)
+      if (isMemoryAccessDenied(existing, accessScope))
+        return undefined
+      const objectId = existing.objectId ?? context.defaultObjectId
+      const merged: MemoryEntryInput = {
+        content: updates.content ?? existing.content,
+        type: updates.type ?? existing.type,
+        importance: updates.importance ?? existing.importance,
+        objectId,
+        scope: existing.scope,
+        metadata: updates.metadata ?? existing.metadata,
+      }
+      return {
+        content: updates.content,
+        metadata: buildMetadata(merged, objectId),
+        objectId,
+      }
+    })
     if (!refreshed) {
       return core.err(HaiAIError.MEMORY_NOT_FOUND, aiM('ai_memoryNotFound', {
         params: { id: memoryId },
       }))
     }
-    return core.ok(toMemoryEntry(refreshed, objectId))
+    return core.ok(toMemoryEntry(refreshed, context.defaultObjectId))
   }
   catch (error) {
     logger.error('Mem0 format update failed', {

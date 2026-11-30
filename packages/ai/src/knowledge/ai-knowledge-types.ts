@@ -735,7 +735,7 @@ export interface KnowledgeOperations {
    * 依次执行 ingest()，通过 onProgress 回调报告进度，单个文档失败不中断整体流程。
    *
    * @param inputs - 文档导入输入列表
-   * @param onProgress - 每完成一个文档后的回调
+   * @param onProgress - 每完成一个文档后的进度通知；通知失败记录日志，批次仍继续
    * @returns 批量导入汇总结果
    */
   ingestBatch: (

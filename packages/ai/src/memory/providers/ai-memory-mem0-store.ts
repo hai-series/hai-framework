@@ -324,15 +324,20 @@ export async function createMem0Store(options: Mem0StoreOptions) {
         ? item(point)
         : undefined
     },
-    async update(id: string, content: string | undefined, metadata: Record<string, unknown>, objectId: string): Promise<void> {
+    async update(
+      id: string,
+      prepare: (current: Mem0Item) => { content?: string, metadata: Record<string, unknown>, objectId: string } | undefined,
+    ): Promise<Mem0Item | undefined> {
       const point = await getPoint(id)
-      if (!point || point.payload?.user_id !== objectId)
-        throw new Error('Memory was deleted or changed owner before update')
+      const change = point && prepare(item(point))
+      if (!point || !change || point.payload?.user_id !== change.objectId)
+        return undefined
+      const { content, metadata, objectId } = change
       const text = content ?? String(point.payload?.data ?? '')
       const vector = content === undefined && point.vector
         ? point.vector
         : await embedding(text)
-      await write({
+      const updated = {
         ...point,
         vector,
         payload: {
@@ -345,7 +350,9 @@ export async function createMem0Store(options: Mem0StoreOptions) {
           hash: createHash('sha256').update(text).digest('hex'),
           updatedAt: new Date().toISOString(),
         },
-      }, point, objectId)
+      }
+      await write(updated, point, objectId)
+      return item(updated)
     },
     remove,
     async list(objectId: string, limit: number): Promise<Mem0Item[]> {

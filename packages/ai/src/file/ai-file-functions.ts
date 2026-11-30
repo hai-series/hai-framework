@@ -144,7 +144,7 @@ function detectMimeType(content: Buffer | string, filename?: string, explicitMim
 
   if (filename) {
     const ext = filename.split('.').pop()?.toLowerCase()
-    if (ext && ext in EXT_TO_MIME) {
+    if (ext && Object.hasOwn(EXT_TO_MIME, ext)) {
       return EXT_TO_MIME[ext]
     }
   }
@@ -402,13 +402,15 @@ export function createFileOperations(config: AIConfig, llmOps: LLMOperations): F
     if (!resolvedResult.success)
       return resolvedResult
 
+    // 场景绑定的是目录 ID，同名厂商模型可能配置了不同的端点和凭据。
+    const selection = model || (config.llm.scenarios?.ocr ?? config.llm.scenarios?.default) || resolvedResult.data.model
     const ocrResult = await parseImageWithOcr(
       content,
       mimeType,
       llmOps,
-      resolvedResult.data.model,
+      selection,
       outputFormat,
-      systemPrompt,
+      systemPrompt ?? config.file?.systemPrompt,
     )
     if (!ocrResult.success)
       return ocrResult

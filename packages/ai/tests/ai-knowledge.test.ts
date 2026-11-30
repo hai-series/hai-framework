@@ -13,7 +13,9 @@ import { HaiDatapipeError, datapipe as realDatapipe } from '@h-ai/datapipe'
 import { describe, expect, it, vi } from 'vitest'
 import { KnowledgeConfigSchema } from '../src/ai-config.js'
 import { HaiAIError } from '../src/ai-types.js'
+import { ai } from '../src/index.js'
 import { createKnowledgeOperations } from '../src/knowledge/ai-knowledge-functions.js'
+import { createMemoryStoreProvider } from '../src/store/providers/ai-store-provider-memory.js'
 
 // ─── Mock 工厂 ───
 
@@ -996,6 +998,8 @@ describe('knowledge ingestBatch', () => {
     const progressCalls: unknown[] = []
     const result = await ops.ingestBatch(inputs, (progress) => {
       progressCalls.push(progress)
+      if (progress.completed === 1)
+        throw new Error('Controlled notification failure')
     })
 
     expect(result.success).toBe(true)
@@ -1006,7 +1010,7 @@ describe('knowledge ingestBatch', () => {
       expect(result.data.duration).toBeGreaterThanOrEqual(0)
     }
 
-    // 验证 onProgress 被调用两次
+    // 进度通知第一轮异常仍继续发布第二个文档。
     expect(progressCalls).toHaveLength(2)
   })
 
@@ -1164,5 +1168,86 @@ describe('knowledge deleteCollection', () => {
     // 重新 setup 后可以正常 ingest
     const ingestResult = await ops.ingest({ documentId: 'doc-after-reset', content: 'Content after reset.' })
     expect(ingestResult.success).toBe(true)
+  })
+})
+
+describe('自定义 KnowledgeStore 的通用检索边界', () => {
+  it.each(['legacy', 'tombstone'] as const)('遵循 %s Store 的发布能力', async (kind) => {
+    const { store } = createMockKnowledgeStore()
+    const provider = createMemoryStoreProvider()
+    const collection = 'custom_docs'
+    const raw = provider.createVectorStore(collection)
+    const vector = [1, 0]
+    await raw.upsert('raw-vector', vector, { content: 'Stored in raw index' })
+    vi.mocked(store.searchVectors).mockResolvedValue([
+      { id: 'published-vector', score: 1, content: 'Published' },
+    ])
+    if (kind === 'tombstone')
+      store.searchManagedVectors = async () => []
+    const initialized = await ai.init({
+      retrieval: {
+        sources: [
+          { id: 'docs', collection },
+        ],
+      },
+    }, {
+      storeProvider: {
+        ...provider,
+        createKnowledgeStore: () => store,
+        createVectorStore: name => name === collection
+          ? raw
+          : provider.createVectorStore(name),
+      },
+    })
+    expect(initialized.success).toBe(true)
+    if (!initialized.success)
+      return
+    const embedding = vi.spyOn(ai.embedding, 'embedText').mockResolvedValue({ success: true, data: vector })
+    try {
+      const request = {
+        query: 'docs',
+        sources: ['docs'],
+        topK: 3,
+      }
+      const retrieve = () => ai.retrieval.retrieve(request)
+      if (kind === 'tombstone') {
+        const spy = vi.spyOn(raw, 'search')
+        expect(await retrieve()).toMatchObject({
+          success: true,
+          data: { items: [] },
+        })
+        expect(spy).not.toHaveBeenCalled()
+        spy.mockRestore()
+        return
+      }
+      expect(await retrieve()).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id: 'raw-vector' },
+          ],
+        },
+      })
+      const search = raw.search.bind(raw)
+      const spy = vi.spyOn(raw, 'search').mockImplementationOnce(async (...args) => {
+        const hits = await search(...args)
+        await store.registerCollection(collection, vector.length)
+        return hits
+      })
+      expect(await retrieve()).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id: 'published-vector' },
+          ],
+        },
+      })
+      expect(store.searchVectors).toHaveBeenCalledWith(collection, vector, expect.objectContaining({ topK: 3 }))
+      spy.mockRestore()
+    }
+    finally {
+      embedding.mockRestore()
+      await ai.close()
+    }
   })
 })
