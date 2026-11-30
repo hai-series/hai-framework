@@ -33,6 +33,8 @@ AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生
 - 通过 ACP 连接智能体，管理工作区与会话。 [ACP 接入](../../docs/usage/function/ai.md#acp)
 - 受管 ACP 会话向工作台提供工具、计划和交互请求。 [事件与交互](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
 
+- 可信宿主可使用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次写入有序的应用展示事件。 [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
+
 ## 数据结构
 
 查看[数据结构](../../docs/usage/data/ai.md)，了解内置 DB Store、向量集合与原生记忆命名空间。

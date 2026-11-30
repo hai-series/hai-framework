@@ -33,6 +33,8 @@
 - ACP でエージェントに接続し、ワークスペースやセッションを管理します。 [ACP の導入](../../docs/usage/function/ai.ja.md#acp)
 - 管理対象の ACP セッションでは、ツール操作、計画、入力要求をワークベンチに配信します。 [イベントと操作](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 対応一覧](../../docs/usage/development/acp-agent-compatibility.md)
 
+- 信頼されたホストは `ACPPlatformPolicy.openToolDisplay` を使って、承認済みの独占テキストターンに表示イベントを順序どおりに追加できます。 [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
+
 ## データ構造
 
 内蔵 DB Store、ベクトルコレクション、ネイティブメモリの名前空間については[データ構造](../../docs/usage/data/ai.ja.md)を参照してください。

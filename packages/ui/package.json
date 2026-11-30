@@ -11,6 +11,10 @@
       "svelte": "./dist/index.js",
       "import": "./dist/index.js"
     },
+    "./ag-ui": {
+      "types": "./dist/ag-ui.d.ts",
+      "import": "./dist/ag-ui.js"
+    },
     "./auto-import": {
       "types": "./auto-import.d.ts",
       "import": "./auto-import.js"
@@ -150,6 +154,7 @@
     "svelte": "catalog:"
   },
   "dependencies": {
+    "@ag-ui/core": "catalog:",
     "@h-ai/api-contract": "workspace:*",
     "@h-ai/core": "workspace:*",
     "@internationalized/date": "catalog:",
@@ -169,7 +174,8 @@
     "monaco-editor": "catalog:",
     "pdfjs-dist": "catalog:",
     "shiki": "catalog:",
-    "tailwind-merge": "catalog:"
+    "tailwind-merge": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@sveltejs/package": "catalog:",

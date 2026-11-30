@@ -42,6 +42,8 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 [预览已授权文件](../../docs/usage/function/ui.md#file-preview)
 
+从 `@h-ai/ui/ag-ui` 导入 AG-UI 的 `AssistantMessage`、`ActivityMessage` 类型和 `ActivitySnapshotEventSchema`。该入口可在浏览器和服务端使用，应用可以据此为已有消息流加入结构化图表。 [AG-UI](../../docs/usage/function/ui.md#ag-ui-messages)
+
 ## 数据结构
 
 模块没有自建数据库表。

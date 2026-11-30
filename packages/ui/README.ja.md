@@ -39,6 +39,8 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 [閲覧権限のあるファイルをプレビュー](../../docs/usage/function/ui.ja.md#file-preview)
 
+AG-UI の `AssistantMessage`、`ActivityMessage`、`ActivitySnapshotEventSchema` は `@h-ai/ui/ag-ui` からインポートできます。サーバーとブラウザーで既存の応答に構造化チャートを組み込めます。 [AG-UI](../../docs/usage/function/ui.ja.md#ag-ui-messages)
+
 ## データ構造
 
 モジュール独自のデータベーステーブルは作成しません。

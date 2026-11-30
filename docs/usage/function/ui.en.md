@@ -779,6 +779,12 @@ Set `remoteImages={false}` on private documents to keep the rich text layout and
 
 The rewrite callback receives a `sourceRange` when the selection can be verified against the current `content` prop. Its offsets are half-open UTF-16 positions. The second word in `**repeat** / **repeat**` maps to `[15, 21)` with text `repeat`. Recheck the current revision and source slice before editing.
 
+<a id="ag-ui-messages"></a>
+
+### AG-UI messages and validation
+
+Import the `AssistantMessage` and `ActivityMessage` types from `@h-ai/ui/ag-ui`. Validate an incoming Activity snapshot with `ActivitySnapshotEventSchema.safeParse(input)`. Use `data` when valid and preserve any available text if validation fails. Validate `content` against your app’s catalog.
+
 <a id="acp-controls"></a>
 
 ### Display and operate ACP sessions

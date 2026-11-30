@@ -59,6 +59,15 @@ export interface ACPPlatformPolicy {
   allowTools?: (scope: RunnerScope, agentId: string, toolIds: readonly string[]) => boolean | Promise<boolean>
   /** 创建应用控制的 HTTP MCP 入口。传入 Worker 生命周期，返回 signal 通知绑定到期或撤销。 */
   bindTools?: (scope: RunnerScope, sessionId: string, toolIds: readonly string[], signal: AbortSignal) => Promise<{ servers: McpServer[], revoke: () => void | Promise<void>, signal?: AbortSignal }>
+  /** 在已授权的独占文字轮次注册显示能力。publish 按正文顺序写入 Runner，轮次结束后失效。 */
+  openToolDisplay?: (input: {
+    scope: RunnerScope
+    sessionId: string
+    executionId: string
+    toolIds: readonly string[]
+    signal: AbortSignal
+    publish: (tool: string, content: RunnerJson) => Promise<void>
+  }) => { prompt: string, close: () => void, redact?: (text: string) => string } | undefined
   /** 在计划和执行时验证知识库、文件与记忆选择的权限。 */
   allowContext?: (scope: RunnerScope, agentId: string, context: NonNullable<ACPPlatformRequest['context']>) => boolean | Promise<boolean>
   /** 以当前主体检查只读工作区快照的访问权限。 */
@@ -359,14 +368,14 @@ function turnRequest(base: ACPPlatformRequest, options: unknown): ACPPlatformReq
   }
 }
 
-function toolPreview(value: unknown) {
+function toolPreview(value: unknown, redact?: (text: string) => string) {
   if (value === undefined || value === null)
     return undefined
   const sanitized = core.sanitize.sanitizeSensitiveValue(value, null)
   const text = typeof sanitized === 'string'
     ? sanitized
     : JSON.stringify(sanitized)
-  return text && core.sanitize.sanitizeText(text.slice(0, 4000))
+  return text && core.sanitize.sanitizeText((redact?.(text) ?? text).slice(0, 4000))
 }
 
 /**
@@ -1246,6 +1255,8 @@ export function createACPPlatform(deps: {
     const completedTerminals = new Set<string>()
     const turnController = new AbortController()
     const terminalController = new AbortController()
+    let toolDisplay: ReturnType<NonNullable<ACPPlatformPolicy['openToolDisplay']>>
+    let acceptsDisplay = false
     function reserveDisplay(event: RunnerJson) {
       const bytes = Buffer.byteLength(JSON.stringify(event))
       if (interactionBytes + bytes > 2 * 1024 * 1024)
@@ -1264,9 +1275,9 @@ export function createACPPlatform(deps: {
       if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
         if (toolEvents++ < maxPermissionCalls * 4) {
           flush()
-          const input = toolPreview(update.rawInput)
-          const result = toolPreview(update.rawOutput)
-          const title = toolPreview(update.title ?? update.name)
+          const input = toolPreview(update.rawInput, toolDisplay?.redact)
+          const result = toolPreview(update.rawOutput, toolDisplay?.redact)
+          const title = toolPreview(update.title ?? update.name, toolDisplay?.redact)
           const content = update.content && displayToolContent(update.content)
           if (content) {
             for (const item of content) {
@@ -1338,6 +1349,7 @@ export function createACPPlatform(deps: {
         unwrap(await context.emit(event))
       })
       void writes.catch(() => {})
+      return writes
     }
     function flush() {
       if (chunks.length) {
@@ -1434,13 +1446,42 @@ export function createACPPlatform(deps: {
       return decidePermission(binding, id, permissionContext, { ...request, toolCall }, { ...resolved, effective })
     })
     try {
+      if (effective.resolvedMode === 'task' && output?.format !== 'json' && toolIds.length) {
+        turnSignal.throwIfAborted()
+        toolDisplay = policy?.openToolDisplay?.({
+          scope: subject,
+          sessionId: id,
+          executionId: context.id,
+          toolIds,
+          signal: turnSignal,
+          async publish(tool, content) {
+            turnSignal.throwIfAborted()
+            if (!acceptsDisplay)
+              throw new ACPFailure('closed')
+            if (!toolIds.includes(tool))
+              throw new ACPFailure('unsupported')
+            const event = { type: 'tool-display', tool, content }
+            if (Buffer.byteLength(JSON.stringify(event)) > 8192 || !reserveDisplay(event))
+              throw new ACPFailure('output')
+            flush()
+            await emit(event)
+          },
+        })
+        acceptsDisplay = toolDisplay !== undefined
+      }
       const response = await channel.prompt([
         ...supplement,
         ...skills,
         ...workspace,
         ...history,
+        ...(toolDisplay?.prompt
+          ? [
+              { type: 'text' as const, text: toolDisplay.prompt },
+            ]
+          : []),
         ...prompt,
       ], turnSignal)
+      acceptsDisplay = false
       if (toolSignal?.aborted)
         return { error: 'closed' }
       const terminalPoll = pollTerminals()
@@ -1521,6 +1562,7 @@ export function createACPPlatform(deps: {
       }
       worker.approvals.delete(nativeId)
       started()
+      toolDisplay?.close()
     }
   }
 

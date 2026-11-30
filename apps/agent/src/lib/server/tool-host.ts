@@ -1,7 +1,7 @@
 import type { HaiResult } from '@h-ai/core'
 import type { RunnerScope } from '@h-ai/runner'
 import type { ToolRun, ToolService } from '@h-ai/tools-runner'
-import type { ToolArtifactAccess, ToolArtifactPublishInput, ToolArtifactReference, ToolServiceContext, ToolSet } from '@h-ai/tools/server'
+import type { ToolArtifactAccess, ToolArtifactPublishInput, ToolArtifactReference, ToolInvoker, ToolServiceContext, ToolSet } from '@h-ai/tools/server'
 import type { ToolRun as WorkspaceToolRun } from '@h-ai/ui'
 import type { AgentResource } from '#lib/workspace.js'
 import { Buffer } from 'node:buffer'
@@ -13,10 +13,12 @@ import { runner } from '@h-ai/runner'
 import { toolsRunner } from '@h-ai/tools-runner'
 import { tools } from '@h-ai/tools/server'
 import { z } from 'zod'
+import { chartTool } from '#lib/genui.js'
 import { artifactSummary } from './artifact-http.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
 import { findTask, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
+import { chartDefinition, chartEnabled, invokeChart } from './genui.js'
 import { allowedTool, readFile } from './resources.js'
 
 let service: ToolService | undefined
@@ -333,6 +335,29 @@ export const toolHost = {
     service = undefined
   },
   service: current,
+  brokerService(): ToolInvoker {
+    const service = current()
+    return {
+      async catalog(context) {
+        const catalog = await service.catalog(context)
+        // ACP 在应用写入会话归属前绑定目录。实际投递仍逐次校验任务和轮次。
+        if (!catalog.success || !chartEnabled() || !await allowed({ scope: context.scope, signal: context.signal }))
+          return catalog
+        return core.ok({
+          ...catalog.data,
+          tools: [...catalog.data.tools, chartDefinition],
+        })
+      },
+      invoke(request, context) {
+        return request.name === chartTool
+          ? invokeChart(request, context, () => allowed(context, chartTool))
+          : service.invoke(request, context)
+      },
+    }
+  },
+  async taskCatalog(scope: RunnerScope) {
+    return value(await toolHost.brokerService().catalog({ scope })).tools
+  },
   async catalog(scope: RunnerScope, signal?: AbortSignal) {
     return value(await current().catalog({ scope, signal })).tools
   },

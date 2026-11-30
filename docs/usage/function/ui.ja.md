@@ -783,6 +783,12 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 書き換えコールバックの `sourceRange` は現在の `content` で確認できる選択範囲です。UTF-16 の開始位置と終了位置、および元テキストを含みます。`**同じ** / **同じ**` の二つ目の語は `[11, 13)` です。アプリは書き換え前に版と元の文字列を再確認します。
 
+<a id="ag-ui-messages"></a>
+
+### AG-UI メッセージの検証
+
+`@h-ai/ui/ag-ui` から `AssistantMessage` と `ActivityMessage` 型をインポートできます。`ActivitySnapshotEventSchema.safeParse(input)` で Activity スナップショットを検証します。成功時は `data` を使用し、失敗時も表示可能なテキストは残します。`content` はアプリのカタログで検証します。
+
 <a id="acp-controls"></a>
 
 ### ACP セッションの表示と操作

@@ -3,6 +3,7 @@
   import type { WorkspaceLeaveGuard } from '@h-ai/ui'
   import type { AcpElicitationResponse } from '@h-ai/ui/components/scenes/ai/index'
   import type { HomeView, KnowledgeView, TaskView } from '#lib/client.js'
+  import type { ResponseMessage } from '#lib/genui.js'
   import type { AgentResource, AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry } from '#lib/workspace.js'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
@@ -15,8 +16,10 @@
   import { SvelteMap } from 'svelte/reactivity'
   import { AgentClientError, mergePageItems, read, readTaskPage, record, send, speak, transcribe, upload } from '#lib/client.js'
   import AgentWorkbench from '#lib/components/AgentWorkbench.svelte'
+  import InlineChart from '#lib/components/InlineChart.svelte'
   import Library from '#lib/components/Library.svelte'
   import TaskSettings from '#lib/components/TaskSettings.svelte'
+  import { appendResponse } from '#lib/genui.js'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import { acpActivity, toAcpConfig, toAcpElicitation } from '#lib/services/acp-interactions.js'
@@ -109,6 +112,7 @@
   let task = $state<AgentTask>()
   let turns = $state<AgentTurn[]>([])
   let entries = $state<WorkspaceEntry[]>([])
+  let liveMessages = $state<ResponseMessage[]>([])
   let attachments = $state<AgentResource[]>([])
   let knowledge = $state<KnowledgeView[]>([])
   let chosenKnowledge = $state<string[]>([])
@@ -191,7 +195,6 @@
   const sessions = $derived(titles.map(item => ({ id: item.id, title: item.title || m.untitled() })))
   const agentName = $derived(home?.agents.find(agent => agent.id === task?.settings.agentId)?.name)
   const usage = $derived(seen.findLast(item => item.type === 'usage'))
-  const streamed = $derived(entries.filter(item => item.type === 'text').map(item => item.text).join(''))
   function problem(error: unknown) {
     if (error instanceof AgentClientError) {
       const localized: Record<string, () => string> = {
@@ -358,6 +361,7 @@
     task = undefined
     turns = []
     entries = []
+    liveMessages = []
     acknowledged = []
     preview = undefined
     cursor = 0
@@ -398,6 +402,7 @@
         receipt = tail?.receipt
         cursor = 0
         entries = []
+        liveMessages = []
       }
       task = result.task
       turns = offset || latest
@@ -406,15 +411,18 @@
           ...result.turns,
         ]
         : result.turns
-      if (!restart && result.events.length) {
-        cursor = result.events.at(-1)!.sequence
-        entries = [
-          ...entries,
-          ...result.events.map(item => item.data),
-        ]
+      if (!restart && receipt) {
+        for (const item of result.events) {
+          if (item.sequence <= cursor)
+            continue
+          cursor = item.sequence
+          entries.push(item.data)
+          appendResponse(liveMessages, receipt, cursor, item.data)
+        }
       }
       if (!tail || !live.has(tail.status)) {
         entries = []
+        liveMessages = []
         clearTimeout(poll)
         return
       }
@@ -914,6 +922,9 @@
             {:else}
               {#if turns.length >= 40}<button class='btn btn-ghost btn-xs self-center' onclick={() => { void older().catch(problem) }}>{m.older()}</button>{/if}
               {#each turns as turn (turn.id)}
+                {@const messages = turn.responseMessages ?? (turn.id === lastTurn?.id
+                  ? liveMessages
+                  : [])}
                 <article class='grid min-w-0 gap-3.5'>
                   <div class='agent-user-message max-w-[88%] justify-self-end rounded-2xl px-4 py-2.5 text-sm wrap-anywhere whitespace-pre-wrap'>{turn.text}</div>
                   {#each activity.get(turn.id)?.thoughts ?? [] as [id, content] (id)}
@@ -922,9 +933,17 @@
                   {#each activity.get(turn.id)?.plans ?? [] as [id, plan] (id)}
                     <div class='agent-acp-plan min-w-0'><AcpPlan entries={plan.entries} markdown={plan.markdown} /></div>
                   {/each}
-                  {#if turn.output?.text || (turn.id === lastTurn?.id && streamed)}
-                    <div class='agent-answer min-w-0 text-sm leading-relaxed'>
-                      <MarkdownRenderer content={turn.output?.text || streamed} remoteImages={false} />
+                  {#if messages.length || turn.output?.text}
+                    <div class='agent-answer grid min-w-0 gap-3 text-sm leading-relaxed'>
+                      {#each messages as message (message.id)}
+                        {#if message.role === 'assistant'}
+                          <MarkdownRenderer content={message.content} remoteImages={false} />
+                        {:else}
+                          <InlineChart content={message.content} />
+                        {/if}
+                      {:else}
+                        {#if turn.output?.text}<MarkdownRenderer content={turn.output.text} remoteImages={false} />{/if}
+                      {/each}
                       {#if turn.output?.json}<pre class='overflow-auto rounded-lg border agent-divider p-3'>{JSON.stringify(turn.output.json, null, 2)}</pre>{/if}
                       {#if home.speech.tts && turn.output?.text}
                         <button class='btn btn-ghost btn-xs mt-2' onclick={() => speaking
@@ -1033,7 +1052,9 @@
                       <summary class='btn btn-ghost btn-sm'>{m.skills()}</summary>
                       <div class='dropdown-content z-30 mb-2 w-48 rounded-lg border agent-divider bg-base-100 p-2 shadow'>
                         {#each home.skills as skill (skill.id)}
-                          <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenSkills} value={skill.id} />{skill.title}</label>
+                          <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenSkills} value={skill.id} />{skill.id === 'data-visualization'
+                            ? m.data_visualization()
+                            : skill.title}</label>
                         {/each}
                       </div>
                     </details>

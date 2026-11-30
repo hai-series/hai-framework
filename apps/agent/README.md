@@ -42,6 +42,12 @@ NODE_ENV=development pnpm --filter agent preview --mode dev # 用开发配置运
 
 在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
 
+### 对话图表
+
+在任务设置选择「独占」和文字输出，勾选「对话图表」。发消息前可在「技能」中选「数据可视化」，再提交数据或查询已授权的资料。助手可在同一条回复中显示文字和图表，柱状与折线切换只影响当前显示。从历史重开会恢复原数据和初始图形。部署时需启用 `workbench.selection.tools` 中的 `render_chart`，并提供执行节点可达的 MCP Broker。天气等外部数据查询由 Skill 指导智能体使用已授权的读取能力。
+
+可输入「示例仓库周一到周三分别出库 20、30、24 件。用柱状图和明细表显示，再概括变化。」在回复的图表上可切换到折线查看趋势。
+
 ### 各执行模式
 
 | 模式     | 隔离和适用场景                                                                                                                                               |
