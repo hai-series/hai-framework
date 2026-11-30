@@ -373,7 +373,7 @@ a2a:
 | `acp.requestTimeout`<br>`acp.promptTimeout`<br>`acp.cancelTimeout` | 正整数 = `30000` / `600000` / `5000` 毫秒 | 普通请求、一次提示轮次、取消后的终态等待期限。 |
 | `acp.maxContentBytes`<br>`acp.maxPendingEvents`<br>`acp.workerIdleTimeoutMs` | 正整数 = `8388608` 字节 / `1024`<br>整数 1000–86400000 = `300000` 毫秒 | 单轮输入与累计输出边界、待处理事件数、无在途操作时的 Worker 空闲回收期限。 |
 
-受管执行通过 `acp.agents[].environmentIds` 引用 Runner 的 `environments[].id`。API 服务与执行节点共享数据库与配置。离线任务使用 `networkPolicy: offline`，需要访问已部署网关时按 Runner 设置受控内网。远程 Agent 和仓库认证引用由各自的服务进程读取。项目与用户的访问范围由宿主授权。 [Runner 环境配置](runner.md)
+受管执行通过 `acp.agents[].environmentIds` 引用 Runner 的 `environments[].id`。API 服务与执行节点共享数据库与配置。离线任务使用 `networkPolicy: offline`，需要访问已部署网关时按 Runner 设置受控内网。远程 Agent 和仓库认证引用由各自的服务进程读取。项目与用户的访问范围由宿主授权。 [Runner 环境配置](runner.md) · [ACP 的 Agent 兼容性](../development/acp-agent-compatibility.md)
 
 <a id="acp-defaults"></a>
 

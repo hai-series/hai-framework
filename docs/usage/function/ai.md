@@ -2337,6 +2337,8 @@ Task 与事件一次 CAS 持久化，任意节点可订阅；相同 message ID/�
 | --- | --- | --- | --- | --- |
 | `ai.acp.scoped(scope)` | 给当前工作区或用户创建限定范围的 Agent API | `scope: RunnerScope`。作用域来自应用完成的身份认证 | 包含 `plan`、`sessions`、`tasks` 和 `approvals` 等方法的对象 | `const agent = ai.acp.scoped(identity)` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 核对原轮次的受理回执 | `sessionId: string, idempotencyKey: string`。传原会话和当时提交使用的幂等键 | `HaiResult<{ taskId, status }\|null>`，无记录时返回 `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
+| `scoped.elicitations.respond(id, response)` | 回复当前主体的询问 | `id: string`，响应为 `accept`、`decline` 或 `cancel`。表单接受时可传 `content` | `HaiResult<void>`。服务端校验归属、期限和表单约束 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `session.setConfigOption(id, value)`（受管会话） | 在两轮之间修改经策略授权的选项 | `id: string, value: string \| boolean`，取值须符合 Agent 已公布的配置 | `HaiResult` 包含最新配置快照。共享会话为只读 | `await session.setConfigOption("speed", true)` |
 | `ai.acp.agents.list()` | 列出合并清单 | 无参数 | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
 | `ai.acp.agents.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
 | `ai.acp.agents.register(input)` | 登记数据库定义 | `input: z.input<typeof ACPAgentSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.agents.register(agentDefinition)` |

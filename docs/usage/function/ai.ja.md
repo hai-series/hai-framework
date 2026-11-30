@@ -1682,6 +1682,8 @@ export async function requestBacklog(rawKey: string) {
 | --- | --- | --- | --- | --- |
 | `ai.acp.scoped(scope)` | 主体の範囲を固定したエージェント API を作成 | `scope: RunnerScope`。アプリが認証済みの主体からスコープを指定します。 | `plan`; `sessions`; `tasks`; `approvals` | `const agent = ai.acp.scoped(identity)` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 受理済みターンの受領情報を復元 | `sessionId: string, idempotencyKey: string`。元のセッションと、送信時に使った冪等キーを指定します。 | `HaiResult<{ taskId, status }\|null>`。実行記録が見つからない場合は `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
+| `scoped.elicitations.respond(id, response)` | 認証済みユーザーの入力要求に応答 | `id: string`、応答は `accept`、`decline`、`cancel`。フォームを受け入れる際は `content` を渡せます。 | `HaiResult<void>`。サーバーが所有者、期限、入力値を検証します。 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `session.setConfigOption(id, value)`（管理対象のセッション） | ターンの間に許可済みの設定を更新 | `id: string, value: string \| boolean`。Agent が公開した選択肢に対応する値です。 | 最新の設定を含む `HaiResult`。共有セッションの設定は読み取り専用です。 | `await session.setConfigOption("speed", true)` |
 | `ai.acp.agents.list()` | 統合カタログを一覧表示 | 引数なし | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
 | `ai.acp.agents.get(id)` | 項目の登録元と版を取得 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
 | `ai.acp.agents.register(input)` | データベースに項目を登録 | `input: z.input<typeof ACPAgentSchema>` | `HaiResult<AIResourceEntry>; config entries are read-only` | `ai.acp.agents.register(agentDefinition)` |
