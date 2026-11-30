@@ -2,11 +2,9 @@
 
 [English](cli.en.md) · [日本語](cli.ja.md)
 
-在终端运行 `hai` 命令创建、构建、部署和检查应用。命令默认在当前目录查找项目，可用 `--cwd` 指定其他目录。构建生成的目录可交给部署命令使用。
+[模块 API 索引](README.md) · [CLI 配置](../configuration/cli.md) · [文件与回执](../data/cli.md)
 
-这里的示例都是终端命令。看见 `hai xxx` 时，在应用根目录打开终端执行。
-
-[模块 README](../../../packages/cli/README.md) · [配置清单](../configuration/cli.md) · [数据结构](../data/cli.md) · [创建与开发项目](../getting-started/create.md)
+`hai` 是本地命令行入口。用它生成工程和业务骨架、编译或打包应用，并检查同一批制品如何交付。
 
 <a id="module-dependencies"></a>
 
@@ -14,33 +12,33 @@
 
 | 依赖 | 用途 | 何时需要 | 接入顺序 |
 | --- | --- | --- | --- |
-| Node.js 和 pnpm | 运行 CLI、安装依赖并执行生成项目的脚本 | Node.js 为运行前提。pnpm 用于下方示例和 API、Fullstack 模板 | 安装符合 CLI `engines` 的 Node.js（22.23.4、24.22.1 或 26.12.1 起的对应主版本）和 pnpm 12.11.2，再安装 CLI |
-| `@h-ai/core` | 配置与日志等基础能力 | 随 CLI 安装 | 直接运行 `hai`，CLI 管理自身运行过程 |
-| Git | 初始化仓库和记录构建来源 | `hai create` 默认初始化 Git，可用 `--no-git` 跳过 | 在创建项目或记录构建来源前安装 |
-| `@h-ai/deploy` | 由项目提供部署能力 | 运行 `hai deploy` 时 | 创建项目时保留部署选项，或在项目中运行 `hai add deploy` |
-| Docker 或 Podman | 构建镜像及在容器中构建 Android 包 | 运行 `hai build --target image` 或选择 Android 容器构建时 | 构建前安装并启动本机引擎 |
-| 平台 SDK 与 Rust | 编译原生安装包 | 构建本机 Android、iOS 或桌面安装包时 | 按[原生构建说明](../getting-started/build.md)准备对应平台的 SDK，Tauri 桌面构建还需 Rust |
+| Node.js `^22.23.4 \|\| ^24.22.1 \|\| ^26.12.1` | 运行 CLI 和生成的项目脚本 | 所有命令 | 先准备符合范围的 Node.js |
+| pnpm 12.11.2 | 安装 CLI、管理 API 和 Fullstack workspace | 使用本页的安装方式、生成 workspace 或使用 `hai deploy` | Node.js 就绪后安装 pnpm。需要 `hai deploy` 时选用 pnpm 管理工程，部署前在工程根运行 `pnpm install`，让目标包进入 `pnpm-lock.yaml` |
+| npm 或 Yarn Classic | 管理选择对应包管理器的单包应用 | `create -p npm` 或 `create -p yarn` 的单包应用 | 创建前准备所选工具，之后使用生成的安装和脚本命令 |
+| 项目依赖与构建工具 | 运行目标包的 `compile`、装配已有路由框架 | 本地启动、编译、接入生成的源码 | 先安装项目依赖。生成器按目标包的依赖声明判断可用类型 |
+| Podman 或 Docker | 构建和导出镜像、准备离线包中的中间件镜像、按需在容器内打 Android 包 | 选择对应的容器工作流时 | 先启动本地引擎，再按需配置下载源与代理 |
+| Capacitor 或 Tauri 工程及平台工具链 | 生成原生安装包 | `build --target app` 或 `desktop` | 先确认原生工程路径。按目标准备 Android SDK、Xcode 或 Tauri 所需的 Rust 与平台工具 |
+| `@h-ai/deploy` 和目标环境 | 解析计划并制作离线包，或交付到配置的目标平台 | `hai deploy`，包括 `--plan` | 创建时保留部署工具，或在工程中执行 `hai add deploy` 后安装。准备目标环境文件、制品以及所需凭据 |
 
 <a id="quick-start"></a>
 
 ## 最小接入示例
 
-### 安装 CLI
-
-在 PowerShell 中使用 `pnpm.cmd`。
+准备一个用于存放新工程的目录。下面用 pnpm 安装 CLI、生成 `storefront` 展示网站并启动开发服务。Windows PowerShell 中使用 `pnpm.cmd`。
 
 ```sh
-pnpm view @h-ai/cli@latest version # 查询注册表，输出最新已发布版本。
-pnpm add -g @h-ai/cli@latest # 将该 CLI 安装到 pnpm 的全局目录。
-# Prints the installed CLI version selected by PATH. A missing executable fails before version output.
-hai --version # 确认当前 PATH 实际调用的 CLI 版本。
-# Creates my-app from the fullstack template with its web frontend. Invalid options or a conflicting destination stop creation.
-hai create my-app --type fullstack --frontends web # 输入应用名、模板和前端目标，生成 my-app。
-cd my-app # 进入刚生成的工程目录。
-pnpm dev # 启动项目声明的开发服务，终端输出本地访问地址。
+# 安装 npm 注册表中 latest 标签指向的 CLI，安装失败时退出非零。
+pnpm add -g @h-ai/cli@latest
+# 核对 PATH 解析到的 hai 版本。
+hai --version
+# 在当前目录生成 storefront，采用网站模板默认配置并安装依赖。
+hai create storefront --type website --package-manager pnpm --defaults --no-git
+cd storefront
+# 启动开发服务，访问终端输出的本地地址查看网站。
+pnpm dev
 ```
 
-输入项目名称与模板类型，输出工程文件；默认安装依赖并初始化 Git。`--defaults` 采用默认选择，`--no-install`、`--no-git`、`--no-deploy` 分别关闭安装、Git 初始化和部署开发依赖。省略名称或类型时交互选择。每个命令的选项以 `hai <command> --help` 为准。
+安装 CLI 后若终端找不到 `hai`，先检查 pnpm 的全局可执行文件目录是否在 PATH 中。已有同名目录时，`create --defaults` 会拒绝创建。
 
 <a id="api-reference"></a>
 
@@ -48,306 +46,310 @@ pnpm dev # 启动项目声明的开发服务，终端输出本地访问地址。
 
 <a id="projects"></a>
 
-### 创建与补齐工程：`hai create/add/init`
+### 创建与补齐工程（`hai create`、`hai add`、`hai init`）
 
-新建工程先选模板，已有工程按需添加模块或补齐配置；命令在目标应用根目录执行。
+用 `create` 选定工程布局。已有 Hai 工程用 `add` 增加依赖并补齐配置，用 `init` 检查和补齐已声明模块的文件。从生成的 API 或 Fullstack 工程根执行 `add` 或 `init` 时，CLI 将模块依赖和 YAML 写入服务包。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `hai create [name] [options]` | 创建一个应用 | 用 `--type` 选模板。省略名称或类型时询问，`--defaults` 采用默认值。默认安装依赖、初始化 Git 并准备部署工具 · [参数表](#cli-projects-arguments) | 新项目及启动提示 | `hai create orders --type admin --defaults` |
-| `hai add [module] [options]` | 向已有应用添加框架能力 | 模块名省略时询问。默认安装依赖，可加 `--no-install` · [参数表](#cli-projects-arguments) | 依赖、配置和相应 Skills，应用随后接入调用 | `hai add ai` |
-| `hai init [options]` | 给现有工程补配置和 AI 入口 | 默认保留已有文件，`--force` 可以重建模块配置 · [参数表](#cli-projects-arguments) | 缺少的应用配置和 AI 文件 | `hai init` |
+| `hai create [name] [options]` | 生成工程 | `name` 为新目录名。缺项通过交互或 `--defaults` 补齐 | 完成后打印目录与启动命令。参数、生成、Git 或安装失败时退出非零 | `hai create orders --type fullstack --frontends web --defaults --no-install --no-git` |
+| `hai add [module] [options]` | 将模块接入已有工程的依赖与配置 | `module` 为模块 ID，省略时从列表选择。默认安装依赖 | 更新文件后列出新增依赖与支持文件。模块未知、工程无效或安装失败时退出非零 | `hai add ai --no-install` |
+| `hai init [options]` | 补齐已声明模块的配置和 AI 指引 | 默认仅补缺失项。`--force` 可重写模块 YAML | 打印文件状态和新增项。工程无效或文件处理失败时退出非零 | `hai init` |
 
 <a id="cli-projects-arguments"></a>
 
-##### 形参与选项
+##### 创建与接入参数
 
-| 实参 | 命令或生效条件 | 用途与默认行为 |
+| 参数 | 适用命令 | 默认值与限制 |
 | --- | --- | --- |
-| `[name] / --type` | `create` | 省略时询问。加 --defaults 时名称为 my-app、类型为 admin |
-| `--frontends <targets>` | `create, fullstack` | 逗号分隔前端目标，只在 fullstack 生效 |
-| `--defaults` | `create` | 对未填的交互选项采用默认值 |
-| `--package-manager <pm>` | `create` | 选 pnpm、npm 或 yarn。api 与 fullstack 使用 pnpm |
-| `--no-install` | `create, add` | 省略时执行安装。传入后生成文件或更新依赖声明，但跳过安装 |
-| `--no-deploy` | `create` | 跳过部署能力的生成。默认包含部署工具 |
-| `--no-git / --git-remote <url>` | `create` | 默认初始化 Git。前者跳过 Git，后者指定远端仓库地址 |
-| `[module]` | `add` | 要添加的模块 ID，例如 ai。省略时选择 |
-| `--force` | `init` | 重新生成模块配置。默认保留已有文件 |
+| `[name]` | `create` | 仅接受小写字母、数字和连字符。使用 `--defaults` 且省略时取 `my-app` |
+| `--type <type>` | `create` | `admin`、`website`、`h5`、`api`、`mobile-app`、`fullstack`。使用 `--defaults` 且省略时取 `admin` |
+| `--frontends <targets>` | `create` 的 Fullstack 模板 | 逗号分隔 `web`、`app`、`desktop`、`miniapp`。默认是 `web,app,desktop`。`miniapp` 生成预留包 |
+| `-p, --package-manager <pm>` | `create` | `pnpm`、`npm`、`yarn`。API 与 Fullstack 固定使用 pnpm。单包工程按当前目录检测结果预选，检测不到时取 npm |
+| `--defaults` | `create` | 对缺项采用默认选择。目标路径已存在时退出非零。交互模式下覆盖已有目标需要用户确认 |
+| `--no-install` | `create`、`add` | 写入工程文件或依赖声明后跳过安装，稍后可在工作区根手动安装 |
+| `--no-deploy` | `create` | 省略部署工具依赖与初始 `hai.json.deploy`，工程仍可构建 |
+| `--no-git`、`--git-remote <url>` | `create` | 默认初始化 Git。需要关联远端时传 HTTPS URL 或 `git@host:path`，命令将它设置为 `origin` |
+| `[module]` | `add` | `iam`、`db`（同 `reldb`）、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
+| `-f, --force` | `init` | 重写目标包内已识别模块的 YAML。根目录的部署配置和已有 AI 文件仍按缺失项补齐 |
 
-##### 命令的通用参数
+| 模板 | 生成的工程 |
+| --- | --- |
+| `admin` | 包含登录与管理页面的 SvelteKit 应用 |
+| `website` | 适合展示内容的 SvelteKit 网站，可选择静态发布 |
+| `h5` | 面向移动浏览器的 SvelteKit 应用 |
+| `api` | pnpm workspace，包含共享契约和独立 Serv 服务 |
+| `mobile-app` | Svelte、Vite 与 Capacitor 客户端，接入独立 API |
+| `fullstack` | pnpm workspace，包含契约、Serv、共享 UI 和选中的 Web、App 或 Desktop 前端 |
 
-直接在终端运行 `hai`。根据命令输出和退出码判断结果。升级示例中的 `TARGET_VERSION` 需替换为 `pnpm view` 查到的已发布精确版本。
+#### 场景：为已有工程补齐模块和配置
 
-全局 `--cwd/-C` 指定工程目录，`--verbose/-v` 开启详细诊断。CLI消息按 `HAI_CORE_DEFAULTLOCALE` → `LC_ALL` → `LC_MESSAGES` → `LANG` 选择中英日文；生成应用的默认语言独立配置。
+从 `storefront` 的同级目录创建 `orders` 工作区。这个流程先检查写入结果，依赖安装可稍后执行。
 
-#### 场景：创建与补齐工程
-
-命令行参数和交互选择共同决定模板及功能。生成源码和安装依赖是两个阶段；先看清最终目录和功能再继续。
-
-![hai create：从选项到可检查的工程](../images/function-cli-create.svg)
-
-生成阶段落盘应用代码、配置和 AI skills；只有选择安装时才运行包管理器。生成成功不代表数据库、缓存、Secret 或部署环境已经准备好。安装失败可能留下已生成工程，应按错误检查该目录，而不是把整条命令当作全部回滚。
+![创建工程与依赖安装的处理顺序](../images/function-cli-create.svg)
 
 ```sh
-# Creates demo-app from the website template with default answers. Installation and Git initialization are skipped. An existing destination can stop creation.
-hai create demo-app --type website --defaults --no-install --no-git
-cd demo-app
-# Adds AI and its required module configuration to demo-app. Invalid project or feature prerequisites stop the update.
+# 生成只有 Web 前端的 Fullstack 工作区。生成失败后可用同名重试。
+hai create orders --type fullstack --frontends web --defaults --no-install --no-git
+cd orders
+# 写入 AI 及其所需依赖和缺失文件，先查看 packages/orders-serv/package.json。
 hai add ai --no-install
-# Refreshes the project's AI skills and entry files. A missing or unsupported project layout yields a diagnostic.
+# 检查已声明模块，补齐缺失配置和 AI 指引。
 hai init
 ```
 
-输入为 demo-app、website 模板及按需添加 ai；输出是工程、模块配置和 Skills 文件。示例关闭安装和 Git 初始化，init 默认保留已有文件。
-
-#### 场景：选择适合应用的模板
-
-| type                 | 生成内容与场景                                                    |
-| -------------------- | ----------------------------------------------------------------- |
-| admin / website / h5 | SvelteKit管理后台、展示网站或移动网页；website默认只接Core/Kit/UI |
-| api                  | contract与独立Serv服务的pnpm workspace                            |
-| mobile-app           | Svelte/Vite/Capacitor客户端，连接独立API                          |
-| fullstack            | contract、Serv、共享UI及所选Web/App/Desktop；miniapp仅为预留说明  |
-
-模板只安装实际使用的模块，同时保留注释中的可选配置和 `.env.example`。取消配置注释不等于完成业务接入。AI/payment/vecdb/datapipe按需添加；生产使用共享数据库、Redis和文件后端。项目中默认启用中英日文，fullstack可用 `fullstack.i18n.locales` 选择子集。
-
-带浏览器界面的模板在加载前检查已知低版本浏览器；最低要求为Chrome/Edge111、Firefox114、Safari及iOS/iPadOS16.4。[浏览器入口](../getting-started/build.md#浏览器启动检测)
-
-#### 生成工程中的 AI 入口与界面
-
-生成应用的共享入口是AGENTS.md和 `.agents/skills/`；Claude/Copilot/OpenCode引用共享规范。添加模块补齐相关技能引用，已有自定义文件保留。任务按能力选择skill，公共契约以安装版本类型为准。[模板组成](../../../packages/cli/templates/README.md)
-
-Fullstack提供用户/角色、审计、反馈、个人设置和主题语言界面；初始账号密码只在环境私有文件或Secret中分发，CLI不打印值。密码只创建缺失账号，不重置已有账号。原生展示名来自Core配置，文件名使用工程标识。
+`orders` 的模块 YAML 位于 `packages/orders-serv/config/`，生产环境文件位于工程根。如果模板已放置整份注释的配置示例，`add` 会保留它。接入 AI 时在服务入口完成模块初始化，再启用并填写实际配置。创建完成后若安装失败，进入已生成目录重试安装。添加模块中途失败时，重新执行同一条 `hai add` 可补齐缺失项。 [工程文件与归属](../data/cli.md#project-files)
 
 <a id="scaffolding"></a>
 
-### 生成业务骨架：`hai generate`
+### 生成页面、接口和数据骨架（`hai generate`）
 
-按业务名称生成页面、组件、HTTP 路由或模型，多 workspace 工程显式选择目标。
+生成器依据目标包的依赖和目录选择输出。终端会列出新增文件和更新的入口，供你检查后纳入应用。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `hai generate [type] [name] [options]` 或 `hai g [type] [name] [options]` | 生成业务骨架 | 类型和名称可交互选择。多 workspace 工程用 `--workspace`；默认保护已有文件 · [参数表](#cli-scaffolding-arguments) | 页面、组件、路由、模型或迁移文件 | `hai generate api orders --workspace orders-serv` |
-| `hai g:page <name> [options]` | 生成页面 | 页面名必填，按需设 `--workspace` · [参数表](#cli-scaffolding-arguments) | 页面文件 | `hai g:page orders` |
-| `hai g:component <name> [options]` | 生成组件 | 组件名必填，按需设 `--workspace` · [参数表](#cli-scaffolding-arguments) | 组件文件 | `hai g:component OrderList` |
-| `hai g:api <name> [options]` | 生成 HTTP 入口 | 名称必填，按需设 `--workspace` 选择应用或服务 · [参数表](#cli-scaffolding-arguments) | 对应模板的路由，或契约及 procedure | `hai g:api orders --workspace orders-serv` |
-| `hai g:model <name> [options]` | 生成模型定义 | 名称必填，按需设 `--workspace` · [参数表](#cli-scaffolding-arguments) | 模型文件 | `hai g:model order` |
+| `hai generate [type] [name] [options]`（`hai g`） | 生成指定类型的骨架 | `type` 与 `name` 省略时询问。输出目录随类型决定 | 打印文件路径。目标、依赖或文件冲突校验失败时退出非零 | `hai generate migration add-orders -w orders-serv` |
+| `hai g:page <name> [options]` | 生成页面 | 必填 `name`。可用 `--workspace` | 写入页面和服务端 `load` | `hai g:page pricing` |
+| `hai g:component <name> [options]` | 生成 Svelte 组件 | 必填 `name`。可用 `--workspace` | 写入组件文件 | `hai g:component order-list` |
+| `hai g:api <name> [options]` | 生成 API 骨架 | 必填 `name`。可用 `--workspace` | 写入 SvelteKit 路由，或更新 Serv 的契约和 procedure | `hai g:api purchase-orders -w orders-serv` |
+| `hai g:model <name> [options]` | 生成 Zod 模型 | 必填 `name`。可用 `--workspace` | 写入模型和创建、更新模型的 Schema | `hai g:model order -w orders-serv` |
 
 <a id="cli-scaffolding-arguments"></a>
 
-##### 形参与选项
+##### 生成选项
 
-| 实参 | 命令或生效条件 | 用途与默认行为 |
+| 参数 | 默认值与限制 |
+| --- | --- |
+| `[type]` | `page`、`component`、`api`、`model`、`migration` |
+| `[name]` | 以字母开头，可用字母、数字及分隔词段的单个 `-` 或 `_`，例如 `order-item` |
+| `-w, --workspace <name>` | 填包名或工程根下的相对目录。当前包匹配时优先使用当前包。从工程根识别出多个可用包时需要指定。`pnpm-workspace.yaml` 的排除规则有效 |
+| `-o, --output <path>` | 通用生成命令可用。相对路径从目标包解析，最终位置须在工作区内。SvelteKit 页面和接口须位于 `src/routes` 下。Serv 接口固定输出到契约包和服务包 |
+| `-f, --force` | 通用生成命令可用。允许覆盖生成器要写入的目标文件，Serv 的聚合入口仍须满足标记和内容检查 |
+
+| 类型和宿主 | 目标条件 | 默认输出 |
 | --- | --- | --- |
-| `[type] / [name]` | `generate, g` | 分别选择生成类别和文件名称。省略时询问 |
-| `<name>` | `g:page, g:component, g:api, g:model` | 必填。对应页面、组件、接口或模型名称 |
-| `--workspace <name>` | `generate, g and aliases` | 选择目标包名或相对目录。多工作区下用于消除歧义 |
-| `--output <path>` | `generate, g` | 指定生成位置，默认按生成器约定选择。服从目标模板的路径限制 |
-| `--force` | `generate, g` | 允许覆盖现有生成目标。快捷 g:* 使用默认保护 |
+| `page`（SvelteKit） | 使用默认文件路由 | `src/routes/<name>/+page.svelte`、`+page.server.ts` |
+| `component`（Svelte 或 SvelteKit） | 包声明相应前端依赖 | `src/lib/components/<PascalCase>.svelte` |
+| `api`（SvelteKit） | 使用默认文件路由，声明 `@h-ai/kit` 与 `zod` | `src/routes/api/<name>/+server.ts`，含示例 GET、POST |
+| `api`（Serv） | 服务包依赖唯一可匹配的契约包。契约包声明 `@h-ai/api-contract` 与 `zod`，入口含 `@hai-generator` 标记 | 契约包 `src/<name>-contract.ts`、服务包 `src/server/procedures/<name>-procedures.ts`，并更新已有聚合入口 |
+| `model` | Hai 目标包声明 `zod` | `src/lib/models/<name>.ts` |
+| `migration` | Hai 目标包声明 `@h-ai/reldb` | `migrations/<Unix 毫秒时间戳>_<snake_case>.ts`，含 `up`、`down` |
 
-#### 场景：生成业务骨架
-
-```sh
-# Generates the dashboard page in the current file-routed app. A conflicting file or unsupported project fails.
-hai generate page dashboard
-# Generates an orders page through the page alias. Existing files are protected.
-hai g:page orders
-# Generates the OrderList Svelte component. A colliding path stops generation.
-hai g:component OrderList
-# Generates the orders API in the selected orders-serv workspace. An unresolved workspace or conflicting output fails.
-hai g:api orders --workspace orders-serv
-# Generates the order model skeleton. A missing target module or conflicting file stops the generator.
-hai g:model order
-```
-
-每条命令输入名称，输出对应模板的源码文件；生成不会自动完成授权和业务逻辑。存在同名文件时按命令的覆盖保护处理。
-
-#### 场景：生成不同类型的源码文件
+#### 场景：增加静态页面与服务端订单骨架
 
 ```sh
-# Uses the current app's file-routed workspace. Fails on unsupported routing or a protected file.
-hai generate page dashboard # 输入路由名，生成 dashboard 页面。
-# The destination is derived from this workspace. A conflicting component stops generation.
-hai generate component UserCard # 输入组件名，生成对应 Svelte 组件文件。
-# The target package must resolve to orders-serv. Missing generator hooks or conflicting files stop the update.
-hai generate api orders --workspace orders-serv # 输入接口名和目标包，生成契约或服务处理器。
-# Uses the selected database model workspace. Existing files are protected.
-hai generate model order # 输入模型名，生成数据库模型骨架。
-# Creates the up/down scaffold only. A conflicting migration path fails.
-hai generate migration add-orders # 输入迁移名，生成待填写的迁移文件。
+# 在 storefront 内生成 /pricing 页面及其 load 骨架。
+hai g:page pricing
+# 在同一个站点生成 OrderList.svelte，可由页面导入。
+hai g:component order-list
 ```
 
-生成名称只填写名称本身。通过 `--workspace` 指定包名或相对目录。SvelteKit 用 `--output` 时，输出必须在 `src/routes` 下，Serv 生成器没有这个选项。带文件路由的模板才能用 `hai generate page` 生成页面。生成 Serv 路由时，CLI 只更新带 `@hai-generator` 的集中入口。CLI 写入前先检查所有目标，失败时撤回本次修改，`--force` 也只会替换生成文件。迁移命令只生成 `up` 和 `down` 函数，实际迁移在之后运行。
+```sh
+# 在 orders 根目录生成采购订单契约与 procedure，并更新相应入口。
+hai g:api purchase-orders -w orders-serv
+# 在同一服务包生成模型和迁移源码。
+hai g:model order -w orders-serv
+hai generate migration add-orders -w orders-serv
+```
+
+新页面的 `load` 骨架可随站点预渲染。新增表单提交逻辑时，在 SSR 路由中显式添加 action。迁移文件写盘后，由应用在初始化 RelDB 后运行相应函数并检查 `HaiResult`。遇到路径冲突时，CLI 在写入前报告文件。写入途中失败时，CLI 尝试恢复本次已改的文件并报告恢复错误。
 
 <a id="builds"></a>
 
-### 编译与打包应用：`hai build`
+### 编译与打包应用（`hai build`）
 
-先确认构建目标，再生成编译目录、镜像或原生安装包。
+普通编译调用当前包的 `compile` 脚本。镜像和原生目标按工程根的 `hai.json.build` 生成可单独分发的批次。 [构建配置与示例](../configuration/cli.md#haijson)
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `hai build [options]` | 编译源码或打包 | `--target` 默认 `compile`。镜像默认并行 2 项。原生打包默认 release · [参数表](#cli-builds-arguments) | 编译结果、镜像归档或安装包。镜像可用 `--json` 输出产物信息 | `hai build --target image --json` |
+| `hai build [options]` | 编译源码、归档镜像或生成原生安装包 | `--target` 默认 `compile`。镜像、App 和 Desktop 使用各自的目标选项 | 编译输出由项目决定。镜像可输出 JSON 回执。原生打包输出文件路径。失败时退出非零 | `hai build --target image --json` |
 
 <a id="cli-builds-arguments"></a>
 
-##### 形参与选项
+##### 构建和打包选项
 
-| 实参 | 命令或生效条件 | 用途与默认行为 |
-| --- | --- | --- |
-| `--target <target>` | `build` | 默认 compile。image 生成镜像，app 生成移动包，desktop 生成桌面包 |
-| `--images <names> / --concurrency <count> / --json` | `build, image` | 默认构建所有配置的镜像，并行数 2。--json 在标准输出给出本次构建的制品信息 |
-| `--runtime <runtime> / --network <network>` | `build, image or Android container` | 选择 auto、podman 或 docker。auto 优先可用的 Podman。网络省略时沿用引擎设置 |
-| `--platform <platform> / --arch <arch> / --debug` | `build, native` | 选择目标平台和 x64 或 arm64。架构默认主机值。--debug 选择调试包，默认 release |
-| `--image-source / --image-mirrors` | `container builds` | 选择 official、cn 或 custom，custom 使用镜像前缀映射。省略时读取已保存选择或询问 |
-| `--npm-source / --npm-registry` | `container builds` | 选择 official、cn 或 custom，custom 用指定的 registry URL |
-| `--proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `container builds` | 模式为 inherit、system、custom 或 none，默认 inherit。custom 提供 URL，可指定绕过代理的主机。--no-http-proxy 关闭继承 |
-| `--yes` | `download selection` | 非交互接受已保存设置或适用默认值 |
+| 参数 | 默认值与适用条件 |
+| --- | --- |
+| `--target <target>` | `compile`、`image`、`app`、`desktop` |
+| `--images <names>` | `image`。逗号分隔 `serv,web` 中已配置的角色。默认构建所有已配置角色 |
+| `--concurrency <count>` | `image`。可选 `1`、`2`，默认 `2` |
+| `--json` | `image`。以非交互方式构建，stdout 输出单行回执，进度和错误走 stderr |
+| `--runtime <runtime>` | `image` 和 Android 容器构建。`auto` 优先尝试 Podman，再尝试 Docker。Android 显式传此选项才使用容器 |
+| `--network <network>` | 镜像和 Android 容器构建。透传给引擎，缺省使用引擎设置 |
+| `--platform <platform>` | `app` 必填 `android` 或 `ios`。`desktop` 可填 `windows`、`linux`、`macos`，默认且须匹配主机平台 |
+| `--arch <arch>` | `desktop`。`x64` 或 `arm64`，默认主机架构 |
+| `--debug` | `app` 或 `desktop`。输出调试包，缺省时构建发布包 |
+| `-y, --yes` | 跳过下载源和代理选择。未保存的下载设置采用默认值 |
+| 下载源和代理选项 | 镜像和 Android 容器构建使用下表 |
 
-#### 场景：编译与打包应用
+<a id="download-switches"></a>
+
+##### 下载源和代理选项
+
+| 参数 | 取值与作用 |
+| --- | --- |
+| `--image-source <source>`、`--image-mirrors <mappings>` | 镜像源为 `official`、`cn` 或 `custom`。自定义映射用逗号分隔 `原仓库=镜像仓库[/路径]` |
+| `--npm-source <source>`、`--npm-registry <url>` | npm 源为 `official`、`cn` 或 `custom`。自定义值填 HTTP(S) registry URL，例如 `https://npm.example.com/` |
+| `--proxy-mode <mode>`、`--proxy-url <url>` | `inherit`、`system`、`custom`、`none`。自定义代理填写构建环境可达的 HTTP(S) 地址 |
+| `--proxy-bypass <hosts>` | 逗号分隔的代理例外地址 |
+| `--no-http-proxy` | 本次禁用下载代理，等价于 `--proxy-mode none` |
+
+未指定命令覆盖项时，CLI 使用工程中的下载偏好。首次交互选择可写入 `hai.json`。字段限制和默认值见[下载配置](../configuration/cli.md#download-settings)。
+
+#### 场景：构建可静态托管的网站
+
+在 `storefront` 中完成前面的页面生成，并安装项目依赖。在 POSIX shell 中将挂载目录设为 `/storefront`。PowerShell 可用 `$env:HAI_BUILD_STATIC = '1'` 和 `$env:PUBLIC_BASE_PATH = '/storefront'` 设置同样的值。
 
 ```sh
-# Compiles the app in the current workspace and writes its configured build output. A compile error exits nonzero.
-hai build --target compile
-# Builds container artifacts and emits metadata JSON including artifactDir. Engine or build failure exits nonzero.
-hai build --target image --json
+# 预渲染展示网站，输出 build/pricing/index.html 和静态资源。
+HAI_BUILD_STATIC=1 PUBLIC_BASE_PATH=/storefront hai build --target compile
 ```
 
-第一个输出应用编译产物，第二个在具备容器引擎和镜像前提时输出镜像归档及 JSON 元数据。原生目标还需要对应 SDK 与签名条件。
+将整份 `build/` 发布到对应路径，检验 `/storefront/pricing/` 能直接打开和刷新。若项目含有依赖运行期服务的路由，静态构建会报告冲突，按正常 SSR 流程编译或调整该路由。
 
-#### 场景：构建镜像与原生制品
+#### 场景：取得镜像批次和原生安装包
+
+在 `orders` 根安装依赖，保留生成的镜像配置。下例使用 `/orders` 作为 Web 挂载目录，可将根 `package.json.version` 设为 `1.2.3` 来对应数据页样例。
 
 ```sh
-# Needs a working container engine and both build roles. A failed image exits nonzero.
-hai build --target image --images "serv,web" --concurrency 1 # 串行构建两个镜像角色，成功后输出镜像产物。
-# Uses the Android SDK and configured runtime. Missing tools or build failures exit nonzero.
-hai build --target app --platform android --runtime auto --debug # 选择 Android 和可用的容器引擎，输出调试包。
-# Selects Windows x64 and writes the matching desktop artifact. Unsupported tooling or build failure exits nonzero.
-hai build --target desktop --platform windows --arch x64 # 按 Windows x64 目标生成桌面制品。
+# 在忽略目录中保存构建回执。随后构建 serv 与 web。
+mkdir -p .hai
+PUBLIC_BASE_PATH=/orders hai build --target image --json > .hai/build-receipt.json
 ```
 
-默认目标 `compile` 用于编译，也可用 `--target image`、`app` 或 `desktop` 打包。容器镜像只包括 `serv` 和 `web` 两类角色，手机安装包和桌面应用单独发布。镜像最多同时构建 2 个。构建镜像时，`--runtime auto` 优先选择可用的 Podman，再选择 Docker。显式指定的运行时不可用时直接报错。Android 省略运行时时使用本机工具链，iOS 需要 macOS、Xcode 和签名。
+构建完成后，用回执的 `artifactDir` 选定此批。镜像归档、源码标识和 SHA-256 都可按 `manifest.json` 核对。构建失败时，CLI 尝试清理本次临时产物，已成功发布的批次和 `latest` 仍可查用。 [构建回执与清单](../data/cli.md#example-data)
 
-每次成功构建都会在 `.hai/build/` 下保留独立目录，然后更新 `latest` 指向。使用 `--json` 时，命令的标准输出只包含本次镜像构建的 JSON，可把其中的 `artifactDir` 传给部署命令。进度和错误写到标准错误。若 Git 来源为 `unknown` 或无法判断是否有未提交修改，应先核实来源再部署。[命名、签名和自动化](../getting-started/build.md)
+原生示例用于创建时选过 `app` 和 `desktop` 的工程。在该工程根执行。Android 示例要求本地容器引擎可用，Desktop 示例要求 Windows x64 与相应 Tauri 工具链。
 
-website静态构建在构建进程设置 `HAI_BUILD_STATIC=1` 与实际 `PUBLIC_BASE_PATH`，再执行 `pnpm build`，只发布build目录并保留.nojekyll。静态构建拒绝动态API/actions、服务端业务初始化、私密资产及链接；联系表单未接服务时只提示并保留输入。网站目录变化需要重建；API地址独立配置。[静态与子目录部署](../configuration/delivery.md)
+```sh
+# 输出 Android 调试 APK。
+hai build --target app --platform android --runtime auto --debug
+# 在 Windows x64 主机生成 NSIS 安装程序。
+hai build --target desktop --platform windows --arch x64
+```
 
-平台程序可用 `deploy.verifyBuildReceipt` 核对这份单行 v1 JSON 与实际归档，还可按任务约束提交、平台和镜像角色。 [TypeScript 示例](deploy.md#programmatic-release-verification)
+通过终端打印的安装包路径定位本次文件。iOS 在 macOS 上使用本机 Xcode，发布签名按目标工具链设置。 [原生构建前提](../getting-started/build.md#native-builds)
 
 <a id="deployments"></a>
 
-### 查看计划并交付：`hai deploy`
+### 核对计划并交付应用（`hai deploy`）
 
-先只读检查环境计划，再按连接条件直接部署或生成离线包。
+用同一个 `appDir` 选择应用的依赖和配置，再用同一个制品目录及环境生成计划和执行交付。容器项目可选直接通过 SSH 发布，或在构建机生成离线交付目录。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `hai deploy [appDir] [options]` | 计划、打包或部署应用 | 目录默认由当前工程确定。需选择或传入 `--env`。制品、服务及环境文件可单独指定 · [参数表](#cli-deployments-arguments) | 计划 JSON、离线交付包或部署结果 | `hai deploy --env prod --plan` |
+| `hai deploy [appDir] [options]` | 生成计划、打包或发布 | `appDir` 默认当前目录，workspace 中传实际服务包。环境通过 `--env` 或交互输入 | 计划输出 JSON。离线模式输出包路径和说明。直接部署输出结果和部署 ID，失败时退出非零 | `hai deploy packages/orders-serv --env test --plan` |
 
 <a id="cli-deployments-arguments"></a>
 
-##### 形参与选项
+##### 部署选项
 
-| 实参 | 命令或生效条件 | 用途与默认行为 |
-| --- | --- | --- |
-| `[appDir] / --env <environment> / --env-dir <path>` | `deploy` | 应用目录默认当前工程。环境交互选择，非交互时必须传 --env。--env-dir 覆盖环境文件目录 |
-| `--plan / --inspect-remote` | `deploy` | --plan 输出计划。远端检查只可与 --plan 一起使用 |
-| `--artifact-dir <path> / --build` | `deploy` | 用既有构建制品，或先构建再部署，两者互斥 |
-| `--services <names> / --skip-middleware` | `deploy` | 逗号分隔目标服务名。--skip-middleware 跳过中间件部署 |
-| `--bundle-only / --output <path>` | `deploy` | 只生成离线包，--output 指定包路径 |
-| `--concurrency / --network / --npm-source / --npm-registry` | `deploy --build` | 传给构建阶段，必须同时指定 --build。字段见构建选项 |
-| `--runtime / --image-source / --image-mirrors / --proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `deploy` | 选择容器引擎、镜像来源和下载代理，字段取值同构建选项。只读计划不执行下载 |
-| `--yes` | `deploy` | 非交互执行时用于确认操作。--plan 本身可在指定环境后只读运行 |
+| 参数 | 默认值与适用条件 |
+| --- | --- |
+| `[appDir]` | 相对 `--cwd`。单包应用通常用当前目录，API 和 Fullstack 示例使用实际服务包目录 |
+| `--env <environment>`、`--env-dir <path>` | 选择已存在的 `.env.<environment>`。非交互时必传 `--env`。`--env-dir` 可覆盖默认环境目录 |
+| `--plan`、`--inspect-remote` | `--plan` 在本地生成只读计划。与 `--inspect-remote` 合用时，通过已有 SSH 配置读取远端发布基线 |
+| `--artifact-dir <path>`、`--build` | 选定已有批次目录，或先构建并使用本次回执中的批次，两者互斥。省略两项时读取默认镜像目录的 `latest` |
+| `--services <names>` | Docker SSH 的逗号分隔服务名，通常为 `serv`、`web` 或已配置的中间件服务。选定部分服务时需已有完整发布基线 |
+| `--skip-middleware` | 跳过中间件配置和开通。仅更新应用镜像时沿用已有连接 |
+| `--bundle-only`、`--output <path>` | Docker SSH 的 `--bundle-only` 仅生成离线包。`--output` 自定义归档输出名，可用 `.tar` 或 `.tar.gz`，相对 `--cwd`。缺省归档为 `.tar.gz` |
+| `-y, --yes` | 使用已配置的目标与连接，跳过问答。非交互执行交付时必传，`--plan` 可直接运行 |
+| `--runtime <runtime>` | 本机构建与打包引擎，`auto`、`podman`、`docker`。远端引擎另由部署配置选择 |
+| `--concurrency`、`--network`、`--npm-source`、`--npm-registry` | 与 `--build` 合用，传给构建阶段 |
+| `--image-source`、`--image-mirrors` 与代理选项 | Docker SSH 的镜像构建和中间件下载使用[下载选项](#download-switches)。计划模式只读取现有配置和制品 |
 
-#### 场景：查看计划并交付
+`--plan` 与 `--build`、`--bundle-only`、`--output` 及临时下载覆盖组合时会报错。`vercel` 目标使用已构建的平台产物。SvelteKit 工程须配置相应 adapter。SSH 增量、镜像现场构建与离线包适用于 `docker-ssh`。 [部署目标与环境设置](../configuration/deploy.md)
 
-```sh
-# Reads the production settings and prints a read-only deployment plan as JSON. Missing configuration exits nonzero.
-hai deploy --env prod --plan
-```
+#### 场景：使用指定镜像批次制作离线包
 
-输入 prod 环境，输出计划 JSON；--plan 不执行实际部署。部署、打包与恢复的参数和前提见下面说明。
-
-#### 场景：检查远端或制作离线包
+在 `orders` 根执行。先安装依赖生成 pnpm 锁文件，准备测试环境与中间件连接，并完成前面的完整镜像构建。 [测试环境配置示例](../configuration/cli.md#deploy-environment-example)
 
 ```sh
-# Reports invalid or missing production configuration with a nonzero exit.
-hai deploy --env prod --plan # 读取生产环境配置，输出本地计划 JSON。
-# Adds SSH observations from the configured remote. An unavailable baseline is reported in the plan.
-hai deploy --env prod --plan --inspect-remote # 读取同一环境和服务器基线，补充计划中的远端事实。
-# Writes an offline bundle without publishing it. Build or packaging errors exit nonzero.
-hai deploy --env prod --build --bundle-only # 先构建，再输出可手工交付的生产归档。
-# Publishes the selected roles only after checking the production baseline. A mismatch stops the partial rollout.
-hai deploy --env prod --build --services "serv,web" # 对满足基线的生产环境构建并发布选定服务。
+# 从已成功构建的 .hai/build-receipt.json 读取确切路径。
+artifact_dir=$(node -p "require('./.hai/build-receipt.json').artifactDir")
+# 核对服务目录、测试环境、配置和制品版本，命令输出 JSON。
+hai deploy packages/orders-serv --env test --plan --artifact-dir "$artifact_dir"
+# 在本机生成交付目录和归档，用于后续手工交付。
+hai deploy packages/orders-serv --env test --yes --bundle-only --artifact-dir "$artifact_dir" --output .hai/orders-test.tar
 ```
 
-用 `--plan` 校验配置和查看部署计划。加上 `--inspect-remote` 后，CLI 才通过 SSH 读取远端上次成功发布的信息。看到 `not-inspected` 表示还没有检查远端。使用 `--bundle-only` 时无需连接目标服务器，输出归档、目标描述、执行脚本和 `APPLY.txt`。首次发布或调整服务结构时用完整包。只更新部分服务前，应核对服务器上的上一次成功发布与本次构建的预期一致。
+先在计划中核对 `serviceDir`、`artifact.buildId` 和 `selected`。打包后以终端报告的归档路径为准，将归档与同目录的脚本作为一份交付。直接通过 SSH 发布时，提供有效 SSH 配置并省略 `--bundle-only` 和 `--output`。 [离线包和远端记录](../data/cli.md#deployment-records)
 
-排查打包或部署故障时，在所选环境设置 `HAI_CORE_LOGGING_LEVEL=debug`，查看部署模块的诊断日志。`--plan` 的标准输出保留为 JSON。
+<a id="delivery-flow"></a>
 
-工程根 `package.json.name` 决定项目身份，再附加环境后缀。完整包保存当前服务组合与私有配置；服务器凭据、后端绑定账本和数据卷成套保护。失败可能恢复上一成功服务，但不撤销数据写入、迁移、通知或支付。SSH结果unknown时先只读核对远端，不能自动重复发布。[部署与恢复](../../../packages/deploy/README.md)
+Docker SSH 的计划和执行可以共用一次构建回执。下图中的两条交付路径从同一份已校验制品开始。
 
-HTTPS支持已有普通PEM文件或Let’s Encrypt。证书/私钥每份最多1MiB、拒绝链接；ACME需要真实域名、邮箱、条款确认和公网80端口。证书状态在服务器，启停或改变布局需全量部署。[HTTPS配置](../configuration/delivery.md#可选https证书)
+```text
+构建回执的 artifactDir
+    ↓
+--plan  校验制品与服务选择
+    ├─ --bundle-only  生成归档和脚本
+    └─ SSH  发布到目标，记录 deploymentId 与结果
+```
+
+#### 场景：只更新已发布项目的 Web 容器
+
+服务器须已有同一项目的成功完整发布，环境和挂载路径与当前制品保持一致。将该环境的 SSH 连接配置好后，从 `orders` 根执行。
+
+```sh
+# 构建本次需要更新的 Web 角色，保留原 /orders 挂载目录。
+PUBLIC_BASE_PATH=/orders hai build --target image --images web --json > .hai/web-receipt.json
+web_artifact_dir=$(node -p "require('./.hai/web-receipt.json').artifactDir")
+# 只读核对远端基线与被选中的 Web 容器。
+hai deploy packages/orders-serv --env prod --plan --inspect-remote --services web --artifact-dir "$web_artifact_dir"
+# 基线与服务选择确认后，执行 Web 增量发布。
+hai deploy packages/orders-serv --env prod --yes --services web --artifact-dir "$web_artifact_dir"
+```
+
+`baseline.state` 为 `verified` 时可在 `baseline.release` 看到检查到的发布编号。若输出 `missing` 或 `unavailable`，先核对远端完整发布和连接信息。执行中断后，按终端给出的部署编号和结果路径核实远端状态再决定下一步。 [发布步骤、健康验证和恢复](../operations/deployment.md)
 
 <a id="diagnostics"></a>
 
-### 查看帮助、升级与诊断：`hai`
+### 查看用法和预检升级（`hai --help`、`hai --version`、`hai upgrade`）
 
-先确认正在运行的 CLI 与选项。升级前检查已发布精确版本。
+先用帮助确认当前安装版本的实际选项。升级前比较工程依赖、目标版本的发布制品与模板 Skills 状态。
 
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `hai upgrade <version> [options]` | 预检完整发布和迁移差异 | 填写已发布的精确版本，目录默认当前工程 · [参数表](#cli-diagnostics-arguments) | 依赖、配置及 Skills 差异报告 | `hai upgrade TARGET_VERSION` |
-| `hai --version`、`hai --help` | 查看版本或选项 | 也可用 `hai <command> --help` | 已安装版本或命令用法 | `hai deploy --help` |
+| `hai [command] --help` | 查看命令用法 | 省略命令时显示全局帮助，`-h` 同义 | 输出命令及其参数 | `hai deploy --help` |
+| `hai --version` | 查看 PATH 中的 CLI 版本 | `-V` 同义 | 输出版本及运行环境 | `hai --version` |
+| `hai upgrade <version> [options]` | 只读检查发布齐备性和工程差异 | 必填精确版本，可用 `--cwd` 选工程。使用 HTTPS npm registry | 输出 JSON。发布缺项时退出码为 `1`。依赖差异由报告字段表达 | `hai upgrade "$target_version"` |
 
 <a id="cli-diagnostics-arguments"></a>
-
-##### 形参与选项
-
-| 实参 | 命令或生效条件 | 用途与默认行为 |
-| --- | --- | --- |
-| `<version> / --cwd <path>` | `upgrade` | 必填已发布精确版本，--cwd 指定预检哪个工程，省略为当前目录 |
-
 <a id="command-options"></a>
+<a id="错误处理"></a>
 
-##### 升级预检选项
+##### 通用参数与终端结果
 
-| 参数 | 默认值/必填 | 说明 |
-| --- | --- | --- |
-| `--yes`                                 | 省略时由当前是否交互终端决定 | 跳过交互选源，尚未配置时使用官方源                                                                                            |
+| 参数或结果 | 说明 |
+| --- | --- |
+| `-C, --cwd <path>` | 指定本次操作的工程目录，缺省使用当前目录 |
+| `-v, --verbose` | 启用命令支持的详细输出 |
+| `<version>` | 用 npm 注册表中的精确版本，可带预发布后缀。标签或版本范围会报错 |
+| 非零退出 | 检查终端诊断。自动化先判断退出状态，再使用回执、计划或报告 |
 
-#### 场景：查看帮助、升级与诊断
+#### 场景：确认 CLI 版本和目标版本是否齐备
+
+在待升级的工程根，把注册表返回的精确版本交给 `upgrade`。示例取 `latest` 当前指向的版本，也可直接使用团队选定的精确版本。
 
 ```sh
-# Prints the CLI version found on PATH.
+# 查看当前 CLI 及已安装版本支持的部署参数。
 hai --version
-# Prints the top-level command list and global switches.
-hai --help
-# Prints the deployment command's arguments and switches.
 hai deploy --help
+# 用注册表的精确版本执行预检，并保存 JSON 结果。
+target_version=$(pnpm view @h-ai/cli@latest version)
+mkdir -p .hai
+hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-帮助与版本输出文本。upgrade 用注册表查到的精确版本生成依赖、配置与 Skills 的差异报告。
-
-#### 场景：预检升级
-
-```sh
-# Replace TARGET_VERSION with an exact published version. Unsupported versions or incompatible projects fail preflight.
-hai upgrade TARGET_VERSION # 输入已发布精确版本，输出当前工程的升级预检结果。
-```
-
-`hai upgrade` 只读核对实际消费包、CLI/deploy 制品、catalog、锁文件、安装状态和技能差异。
-
-## 错误处理
-
-命令失败显示安全原因、路径或步骤并以非零码退出。安装失败保留已生成文件便于重试；构建失败不更新成功latest。密钥不放命令参数或日志。计划、预检和导入回执各有明确范围，不能当部署成功。失败后按诊断修复配置、权限或前置依赖，再重试原步骤；结果未知先查事实。
+先看 `releaseComplete` 与 `releases`，再按 `drift`、`skills` 和 `customizations` 处理版本与自定义内容。`modified` 为 `false` 表示这次预检仅检查工程。应用配置迁移和实际依赖更新在确认报告后单独执行。 [升级报告字段](../data/cli.md#upgrade-report) · [升级操作流程](../getting-started/upgrade.md)

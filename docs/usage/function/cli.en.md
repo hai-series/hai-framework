@@ -1,8 +1,10 @@
 # @h-ai/cli API Reference
 
-<!-- translation: partial -->
+[简体中文](cli.md) · [日本語](cli.ja.md)
 
-[Chinese source](cli.md) · [Configuration](../configuration/cli.en.md) · [Data structures](../data/cli.en.md)
+[Module API index](README.en.md) · [CLI configuration](../configuration/cli.en.md) · [Files and receipts](../data/cli.en.md)
+
+Use `hai` to create a project, generate application code, build artifacts, and check how a specific build will be deployed.
 
 <a id="module-dependencies"></a>
 
@@ -10,257 +12,341 @@
 
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
-| Node.js and pnpm | Run the CLI, install packages and run generated app scripts | Node.js runs the CLI. pnpm is used by the example and required by the API and Fullstack templates | Install a supported Node.js release line starting at 22.23.4, 24.22.1 or 26.12.1, and pnpm 12.11.2, before installing the CLI |
-| `@h-ai/core` | Provides configuration, logging and other shared utilities | Installed with the CLI | Run `hai` directly. The CLI manages its own runtime |
-| Git | Initializes repositories and records build provenance | `hai create` initializes Git by default. Use `--no-git` to skip it | Install before scaffolding or recording build provenance |
-| `@h-ai/deploy` | Provides delivery support in the project | When running `hai deploy` | Keep deployment support during scaffolding or run `hai add deploy` from the project |
-| Docker or Podman | Builds images and runs containerized Android builds | When running `hai build --target image` or selecting a containerized Android build | Install and start a local engine before the build |
-| Platform SDKs and Rust | Build native installers | For local Android, iOS or desktop builds | Follow the [native build guide](../getting-started/build.en.md) for target SDKs. Tauri desktop builds also require Rust |
+| Node.js `^22.23.4 \|\| ^24.22.1 \|\| ^26.12.1` | Run the CLI and generated scripts | All commands | Prepare a Node.js version in the supported range first |
+| pnpm 12.11.2 | Install the CLI and manage API and Fullstack workspaces | To follow this installation guide, create a workspace, or run `hai deploy` | Install pnpm after Node.js. Choose pnpm for a project that will use `hai deploy`. Run `pnpm install` at the project root before deployment so the target package is in `pnpm-lock.yaml` |
+| npm or Yarn Classic | Manage a single-package app that uses that package manager | For single-package apps created with `create -p npm` or `create -p yarn` | Install the selected tool first, then use the generated scripts |
+| Project dependencies and build tools | Run the target package's `compile` script and use its routing framework | For development, compilation and use of generated code | Install the project's dependencies. Generators check what the target package declares |
+| Podman or Docker | Build and export images, prepare middleware images for an offline bundle, or package Android in a container | For the corresponding container workflows | Start the local engine and configure download sources and proxy settings as needed |
+| A Capacitor or Tauri project and its platform tools | Build native installers | `build --target app` or `desktop` | Confirm the native project path. Prepare the Android SDK, Xcode, or Rust and the platform tools required by Tauri |
+| `@h-ai/deploy` and a target environment | Preview a plan, prepare an offline bundle, or deliver to the configured platform | `hai deploy`, including `--plan` | Keep deployment tooling when creating the project or run `hai add deploy` and install dependencies. Prepare the target environment file, artifacts and required credentials |
 
 ## Quick start
 
-### Example
-
-Install the CLI with `pnpm add -g @h-ai/cli`, then scaffold an application. Commands exit nonzero on failure.
+Choose a directory where you can create a project. This example installs the CLI with pnpm and starts a new showcase site named `storefront`. Use `pnpm.cmd` in Windows PowerShell.
 
 ```sh
-pnpm view @h-ai/cli@latest version # 查询注册表，输出最新已发布版本。
-pnpm add -g @h-ai/cli@latest # 将该 CLI 安装到 pnpm 的全局目录。
-# Prints the installed CLI version selected by PATH. A missing executable fails before version output.
-hai --version # 确认当前 PATH 实际调用的 CLI 版本。
-# Creates my-app from the fullstack template with its web frontend. Invalid options or a conflicting destination stop creation.
-hai create my-app --type fullstack --frontends web # 输入应用名、模板和前端目标，生成 my-app。
-cd my-app # 进入刚生成的工程目录。
-pnpm dev # 启动项目声明的开发服务，终端输出本地访问地址。
+# Install the CLI published under the npm latest tag. Installation errors exit nonzero.
+pnpm add -g @h-ai/cli@latest
+# Check which hai version is on PATH.
+hai --version
+# Create storefront with the default website settings and install dependencies.
+hai create storefront --type website --package-manager pnpm --defaults --no-git
+cd storefront
+# Start the dev server and open the local URL printed in the terminal.
+pnpm dev
 ```
+
+If the shell cannot find `hai` after installation, check that pnpm's global executable directory is on PATH. `create --defaults` rejects an existing destination.
 
 <a id="api-reference"></a>
 
 ## Features
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
-
 <a id="projects"></a>
 
-### Create and extend projects: `hai create/add/init`
+### Create and extend projects (`hai create`, `hai add`, `hai init`)
 
-Choose a template for new projects, add modules or missing configuration to existing ones, and run from the application root.
+Use `create` to choose a project layout. In an existing Hai project, `add` adds dependencies and missing configuration, and `init` fills in files for declared modules. From the root of a generated API or Fullstack project, `add` and `init` put module dependencies and YAML under the service package.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Example |
 | --- | --- | --- | --- | --- |
-| `hai create [name] [options]` | Create an application | `name` names the project directory. `--type` selects a template. Missing values are prompted for unless `--defaults` applies. Flags also control dependency installation, Git and deployment setup. · [argument table](#cli-projects-arguments) | Project files and startup instructions | `hai create orders --type admin --defaults` |
-| `hai add [module] [options]` | Add a framework module | `module` selects the framework module. Omit it to choose interactively. Dependencies are installed by default. Use `--no-install` to skip. · [argument table](#cli-projects-arguments) | Dependencies, settings and skills | `hai add ai` |
-| `hai init [options]` | Fill missing project configuration | `options` controls which configuration is initialized. Existing files are kept by default. `--force` allows module configuration to be regenerated. · [argument table](#cli-projects-arguments) | Missing settings and AI entry files | `hai init` |
+| `hai create [name] [options]` | Generate a project | `name` names the destination directory. Prompts or `--defaults` fill unspecified values | Prints the created path and startup commands. Invalid options, generation, Git or installation errors exit nonzero | `hai create orders --type fullstack --frontends web --defaults --no-install --no-git` |
+| `hai add [module] [options]` | Add a module's dependencies and configuration | `module` selects a module ID. Omit it to choose from a list. Installation is enabled by default | Lists new dependencies and support files. Invalid projects, unknown modules and installation errors exit nonzero | `hai add ai --no-install` |
+| `hai init [options]` | Fill in configuration and AI guidance for declared modules | Fills in missing files by default. `--force` can regenerate module YAML | Reports file status and additions. Invalid projects and file errors exit nonzero | `hai init` |
 
 <a id="cli-projects-arguments"></a>
 
-##### Arguments and switches
+##### Creation and setup options
 
-| Argument | Command or condition | Purpose and defaults |
+| Argument | Applies to | Defaults and constraints |
 | --- | --- | --- |
-| `[name] / --type` | `create` | Prompt when omitted. With --defaults, use my-app and admin |
-| `--frontends <targets>` | `create, fullstack` | Comma-separated frontend targets, used for fullstack |
-| `--defaults` | `create` | Use defaults for unanswered prompts |
-| `--package-manager <pm>` | `create` | Choose pnpm, npm or yarn. API and fullstack use pnpm |
-| `--no-install` | `create, add` | Install by default. With this flag write files or dependency declarations without installing |
-| `--no-deploy` | `create` | Omit deployment setup. Deployment tooling is included by default |
-| `--no-git / --git-remote <url>` | `create` | Initialize Git by default. Skip Git or specify a remote URL |
-| `[module]` | `add` | Module ID to add, for example ai. Choose interactively if omitted |
-| `--force` | `init` | Regenerate module configuration. Existing files are kept by default |
+| `[name]` | `create` | Lowercase ASCII letters, digits and hyphens. With `--defaults`, an omitted name becomes `my-app` |
+| `--type <type>` | `create` | `admin`, `website`, `h5`, `api`, `mobile-app`, or `fullstack`. With `--defaults`, an omitted type becomes `admin` |
+| `--frontends <targets>` | Fullstack template in `create` | Comma-separated `web`, `app`, `desktop`, or `miniapp`. Defaults to `web,app,desktop`. `miniapp` creates a placeholder package |
+| `-p, --package-manager <pm>` | `create` | `pnpm`, `npm`, or `yarn`. API and Fullstack use pnpm. Single-package projects default to the manager detected in the current directory, with npm as the fallback |
+| `--defaults` | `create` | Use defaults for unspecified options and fail if the destination exists. Interactive mode can ask for confirmation before replacing it |
+| `--no-install` | `create`, `add` | Write files or dependency declarations and skip installation. You can install later from the workspace root |
+| `--no-deploy` | `create` | Leave out deployment tooling and the initial `hai.json.deploy` section. Build configuration is still available |
+| `--no-git`, `--git-remote <url>` | `create` | Initializes Git by default. To set `origin`, pass an HTTPS URL or `git@host:path` |
+| `[module]` | `add` | `iam`, `db` (alias `reldb`), `cache`, `ai`, `storage`, `crypto`, `kit`, `ui`, `deploy`, `vecdb`, `datapipe`, `tools`, `reach`, `feedback`, `scheduler`, `audit`, `payment`, `capacitor`, `api-client` |
+| `-f, --force` | `init` | Regenerate YAML for recognized modules in the target package. Deployment configuration and AI guidance still use the fill-missing behavior |
 
-<a id="command-options"></a>
+| Template | Generated project |
+| --- | --- |
+| `admin` | SvelteKit app with sign-in and administration pages |
+| `website` | SvelteKit showcase site with an optional static build |
+| `h5` | SvelteKit app for mobile browsers |
+| `api` | pnpm workspace with a shared contract and standalone Serv app |
+| `mobile-app` | Svelte, Vite and Capacitor client for a standalone API |
+| `fullstack` | pnpm workspace with a contract, Serv, shared UI, and the selected Web, App or Desktop clients |
 
-##### Common command options
+#### Scenario: Add missing modules and configuration to a project
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--yes` | Optional | Skip source selection. Without settings, use official sources. |
+Create the `orders` workspace next to `storefront`. This example lets you review the files before installing dependencies.
 
-`hai deploy --env prod` selects `.env.prod` and the matching deployment environment.
-
-[Detailed parameters and workflows](cli.md#projects)
-
-#### Scenario: Create and extend projects
-
-Flags and interactive choices determine template and features. Source generation and dependency installation are separate stages; review the destination and selections first.
-
-![hai create: from options to a reviewable project](../images/function-cli-create.en.svg)
-
-Generation writes application code, configuration and AI skills. The package manager runs only when installation is selected. A generated project does not provision databases, Cache, Secrets or deployment. Install failure may leave generated files for inspection.
+![Project creation and dependency installation flow](../images/function-cli-create.en.svg)
 
 ```sh
-# Creates demo-app from the website template with default answers. Installation and Git initialization are skipped. An existing destination can stop creation.
-hai create demo-app --type website --defaults --no-install --no-git
-cd demo-app
-# Adds AI and its required module configuration to demo-app. Invalid project or feature prerequisites stop the update.
+# Create the Fullstack workspace with just the Web frontend. Retry with the same name if generation fails.
+hai create orders --type fullstack --frontends web --defaults --no-install --no-git
+cd orders
+# Add AI dependencies and missing files. Check packages/orders-serv/package.json.
 hai add ai --no-install
-# Refreshes the project's AI skills and entry files. A missing or unsupported project layout yields a diagnostic.
+# Check declared modules and fill missing configuration and AI guidance.
 hai init
 ```
 
-Inputs select demo-app, website and the ai module. Outputs are project, module settings and skills. Installation and Git initialization are disabled in this example; init preserves existing files by default.
+Module YAML belongs in `packages/orders-serv/config/` and production environment files live at the project root. `add` preserves any fully commented YAML example supplied by the template. When enabling AI, initialize it in the service entry point and fill in the configuration it needs. If installation fails after creation, retry it from the generated directory. If `add` fails partway through, rerun the same command to fill in the remaining items. [Project file locations and owners](../data/cli.en.md#project-files)
 
 <a id="scaffolding"></a>
 
-### Generate business scaffolds: `hai generate`
+### Generate pages, APIs and data scaffolds (`hai generate`)
 
-Generate pages, components, HTTP routes or models by business name, selecting a workspace explicitly when needed.
+The generator uses the target package's layout and dependencies to select the output. The terminal lists new files and updated entry points for review.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Example |
 | --- | --- | --- | --- | --- |
-| `hai generate [type] [name] [options]` or `hai g [type] [name] [options]` | Generate source files | `type` selects the generator and `name` names its output. Omit them to choose interactively. Use `--workspace` to target one workspace. Existing files are protected by default. · [argument table](#cli-scaffolding-arguments) | Source files; existing files protected by default | `hai generate api orders --workspace orders-serv` |
-| `hai g:page <name> [options]` | Generate a page | Required `name` names the generated page. Use `--workspace` to select the destination workspace. · [argument table](#cli-scaffolding-arguments) | Page source | `hai g:page orders` |
-| `hai g:component <name> [options]` | Generate a component | Required `name` names the generated component. Use `--workspace` to select the destination workspace. · [argument table](#cli-scaffolding-arguments) | Component source | `hai g:component OrderList` |
-| `hai g:api <name> [options]` | Generate an HTTP entry | Required `name` names the HTTP entry. `--workspace` targets an app or service in a multi-workspace project. · [argument table](#cli-scaffolding-arguments) | Contract/handler source | `hai g:api orders --workspace orders-serv` |
-| `hai g:model <name> [options]` | Generate a model | Required `name` names the generated model. Use `--workspace` to select the destination workspace. · [argument table](#cli-scaffolding-arguments) | Model source | `hai g:model order` |
+| `hai generate [type] [name] [options]` (`hai g`) | Generate a scaffold of the selected type | Prompts for missing `type` and `name`. Default output depends on the type | Lists written files. Target, dependency or file conflicts exit nonzero | `hai generate migration add-orders -w orders-serv` |
+| `hai g:page <name> [options]` | Generate a page | Requires `name`. Accepts `--workspace` | Writes the page and its server `load` | `hai g:page pricing` |
+| `hai g:component <name> [options]` | Generate a Svelte component | Requires `name`. Accepts `--workspace` | Writes a component file | `hai g:component order-list` |
+| `hai g:api <name> [options]` | Generate an API scaffold | Requires `name`. Accepts `--workspace` | Writes a SvelteKit route or updates the Serv contract and procedure | `hai g:api purchase-orders -w orders-serv` |
+| `hai g:model <name> [options]` | Generate a Zod model | Requires `name`. Accepts `--workspace` | Writes model, create and update schemas | `hai g:model order -w orders-serv` |
 
 <a id="cli-scaffolding-arguments"></a>
 
-##### Arguments and switches
+##### Generator options
 
-| Argument | Command or condition | Purpose and defaults |
+| Argument | Defaults and constraints |
+| --- | --- |
+| `[type]` | `page`, `component`, `api`, `model`, or `migration` |
+| `[name]` | Starts with a letter. Use letters and digits, with a single `-` or `_` between words, for example `order-item` |
+| `-w, --workspace <name>` | A package name or path relative to the workspace root. The current compatible package takes precedence. Specify a package when several match from the root. Exclusions in `pnpm-workspace.yaml` apply |
+| `-o, --output <path>` | Available on the general command. A relative path starts at the target package and the destination must remain inside the workspace. SvelteKit pages and APIs go under `src/routes`. Serv uses its fixed contract and procedure paths |
+| `-f, --force` | Available on the general command. Allows replacement of target files. Serv's aggregation files still need valid markers and unchanged content at the time of writing |
+
+| Type and host | Target requirements | Default output |
 | --- | --- | --- |
-| `[type] / [name]` | `generate, g` | Select the generator and output name. Omission prompts for selection |
-| `<name>` | `g:page, g:component, g:api, g:model` | Required page, component, route or model name |
-| `--workspace <name>` | `generate, g and aliases` | Select a target package or relative directory in a multi-workspace project |
-| `--output <path>` | `generate, g` | Set the output path. The default and allowed directory depend on the generator |
-| `--force` | `generate, g` | Allow replacing an existing generation target. The g:* shortcuts retain the default protection |
+| `page` (SvelteKit) | Uses the default file routes | `src/routes/<name>/+page.svelte` and `+page.server.ts` |
+| `component` (Svelte or SvelteKit) | Declares the corresponding frontend dependency | `src/lib/components/<PascalCase>.svelte` |
+| `api` (SvelteKit) | Uses default file routes and declares `@h-ai/kit` and `zod` | `src/routes/api/<name>/+server.ts` with example GET and POST handlers |
+| `api` (Serv) | The service depends on one matching contract package. That package declares `@h-ai/api-contract` and `zod` and the entry points contain `@hai-generator` markers | `src/<name>-contract.ts` in the contract package and `src/server/procedures/<name>-procedures.ts` in the service, with updates to the aggregation files |
+| `model` | Hai target package declares `zod` | `src/lib/models/<name>.ts` |
+| `migration` | Hai target package declares `@h-ai/reldb` | `migrations/<Unix milliseconds>_<snake_case>.ts`, with `up` and `down` |
 
-#### Scenario: Generate business scaffolds
+#### Scenario: Add a static page and a service-side order scaffold
 
 ```sh
-# Generates the dashboard page in the current file-routed app. A conflicting file or unsupported project fails.
-hai generate page dashboard
-# Generates an orders page through the page alias. Existing files are protected.
-hai g:page orders
-# Generates the OrderList Svelte component. A colliding path stops generation.
-hai g:component OrderList
-# Generates the orders API in the selected orders-serv workspace. An unresolved workspace or conflicting output fails.
-hai g:api orders --workspace orders-serv
-# Generates the order model skeleton. A missing target module or conflicting file stops the generator.
-hai g:model order
+# In storefront, generate /pricing and its load scaffold.
+hai g:page pricing
+# Generate OrderList.svelte for the page to import.
+hai g:component order-list
 ```
 
-Each name produces source files for its template. Generated files still need authorization and business implementation; existing files follow overwrite protection.
+```sh
+# From the orders root, write the purchase orders contract and procedure and update their entry points.
+hai g:api purchase-orders -w orders-serv
+# Create a data model and migration in the same service package.
+hai g:model order -w orders-serv
+hai generate migration add-orders -w orders-serv
+```
 
-[Detailed parameters and workflows](cli.md#scaffolding)
+The page's `load` scaffold can be prerendered with the site. For form submissions, add an action to an SSR route. To apply a generated migration, initialize RelDB in the application, invoke the relevant function, and check its `HaiResult`. The CLI reports conflicts before writing. If a write fails midway, it attempts to restore the affected files and reports recovery errors.
 
 <a id="builds"></a>
 
-### Compile and package apps: `hai build`
+### Compile and package applications (`hai build`)
 
-Select the build target, then produce compiled output, container archives or native packages.
+The compile target invokes the current package's `compile` script. Image and native targets read `hai.json.build` from the project root and produce separately distributable batches. [Build settings and examples](../configuration/cli.en.md#haijson)
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Example |
 | --- | --- | --- | --- | --- |
-| `hai build [options]` | Compile or package the app | --target defaults to compile; image/app/desktop need their build tools · [argument table](#cli-builds-arguments) | Artifacts; image --json emits build metadata | `hai build --target image --json` |
+| `hai build [options]` | Compile sources, export images or produce native installers | `--target` defaults to `compile`. Image, App and Desktop targets accept their respective options | The project defines compile output. Images can emit a JSON receipt. Native builds print installer paths. Failures exit nonzero | `hai build --target image --json` |
 
 <a id="cli-builds-arguments"></a>
 
-##### Arguments and switches
+##### Build and packaging options
 
-| Argument | Command or condition | Purpose and defaults |
-| --- | --- | --- |
-| `--target <target>` | `build` | Defaults to compile. Choose image for containers, app for mobile, or desktop for desktop installers |
-| `--images <names> / --concurrency <count> / --json` | `build, image` | Build all configured images by default with concurrency 2. --json writes this build’s artifact metadata to stdout |
-| `--runtime <runtime> / --network <network>` | `build, image or Android container` | Choose auto, podman or docker. Auto prefers reachable Podman. An omitted network uses the engine setting |
-| `--platform <platform> / --arch <arch> / --debug` | `build, native` | Select a native platform and x64 or arm64. Architecture defaults to the host. --debug switches from release to debug |
-| `--image-source / --image-mirrors` | `container builds` | Choose official, cn or custom. Custom uses image prefix mappings. Omission uses saved choices or prompts |
-| `--npm-source / --npm-registry` | `container builds` | Choose official, cn or custom. Custom uses the specified registry URL |
-| `--proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `container builds` | Choose inherit, system, custom, or none. The fallback is inherit. A custom mode takes a URL and optional bypass hosts. --no-http-proxy disables propagation |
-| `--yes` | `download selection` | Use saved download settings or defaults without prompting |
+| Option | Default and scope |
+| --- | --- |
+| `--target <target>` | `compile`, `image`, `app`, or `desktop` |
+| `--images <names>` | `image`. Comma-separated configured roles from `serv,web`. Defaults to all configured roles |
+| `--concurrency <count>` | `image`. `1` or `2`, default `2` |
+| `--json` | `image`. Runs non-interactively, emits a single-line receipt on stdout, and sends progress and errors to stderr |
+| `--runtime <runtime>` | Image and containerized Android builds. `auto` tries Podman first, then Docker. Android uses a container when the option is supplied |
+| `--network <network>` | Image and containerized Android builds. Passed to the engine, which supplies its own default |
+| `--platform <platform>` | `app` requires `android` or `ios`. `desktop` accepts `windows`, `linux` or `macos` and defaults to the matching host platform |
+| `--arch <arch>` | `desktop`. `x64` or `arm64`. Defaults to the host architecture |
+| `--debug` | `app` or `desktop`. Produce a debug installer. The default is release |
+| `-y, --yes` | Skip source and proxy prompts and use defaults for unsaved settings |
+| Download options | Image and containerized Android builds use the options below |
 
-#### Scenario: Compile and package apps
+<a id="download-switches"></a>
+
+##### Download sources and proxy options
+
+| Option | Values and effects |
+| --- | --- |
+| `--image-source <source>`, `--image-mirrors <mappings>` | `official`, `cn`, or `custom`. Custom mappings are comma-separated `source-registry=mirror[/path]` pairs |
+| `--npm-source <source>`, `--npm-registry <url>` | `official`, `cn`, or `custom`. For a custom source, provide an HTTP(S) registry URL such as `https://npm.example.com/` |
+| `--proxy-mode <mode>`, `--proxy-url <url>` | `inherit`, `system`, `custom`, or `none`. A custom HTTP(S) proxy must be reachable from the build environment |
+| `--proxy-bypass <hosts>` | Comma-separated proxy exceptions |
+| `--no-http-proxy` | Disable the download proxy for this run, equivalent to `--proxy-mode none` |
+
+The CLI uses saved preferences unless command options override them. First-time interactive selections can be persisted in `hai.json`. [Download setting defaults and constraints](../configuration/cli.en.md#download-settings)
+
+#### Scenario: Build a website for static hosting
+
+In `storefront`, finish generating the page and install the project dependencies. This POSIX shell example sets the base path to `/storefront`. In PowerShell, use `$env:HAI_BUILD_STATIC = '1'` and `$env:PUBLIC_BASE_PATH = '/storefront'` before running the build.
 
 ```sh
-# Compiles the app in the current workspace and writes its configured build output. A compile error exits nonzero.
-hai build --target compile
-# Builds container artifacts and emits metadata JSON including artifactDir. Engine or build failure exits nonzero.
-hai build --target image --json
+# Prerender the site, including build/pricing/index.html and static assets.
+HAI_BUILD_STATIC=1 PUBLIC_BASE_PATH=/storefront hai build --target compile
 ```
 
-The first produces compiled files; the second needs a container engine and produces image archives plus JSON metadata. Native targets need their SDK and signing prerequisites.
+Publish the entire `build/` directory at that path and verify that `/storefront/pricing/` opens directly and reloads. If a route depends on a runtime service, the static build reports the conflict. Use an SSR build or adapt the route.
 
-[Detailed parameters and workflows](cli.md#builds)
+#### Scenario: Obtain an image batch or native installers
 
-TypeScript automation can use `deploy.verifyBuildReceipt` to match the single-line v1 JSON to the archives and enforce the expected commit, platform, and image roles. [SDK example](deploy.en.md#programmatic-release-verification)
+Install dependencies in the `orders` root and keep its generated image settings. The build uses `/orders` as the Web base path. To match the data example, set `package.json.version` in the project root to `1.2.3`.
+
+```sh
+# Create a directory for receipts under the generated project's ignore rules. Then build serv and web.
+mkdir -p .hai
+PUBLIC_BASE_PATH=/orders hai build --target image --json > .hai/build-receipt.json
+```
+
+Use the receipt's `artifactDir` to select this batch. Check the archives, source identity and SHA-256 against `manifest.json`. When a build fails, the CLI attempts to clean up outputs from that attempt and previous successful batches remain available. [Build receipt and manifest](../data/cli.en.md#example-data)
+
+Run the native examples from the root of a project created with `app` and `desktop` enabled. The Android example needs a local container engine. The desktop example needs a Windows x64 host with the required Tauri tools.
+
+```sh
+# Produce a debug Android APK.
+hai build --target app --platform android --runtime auto --debug
+# From a Windows x64 host, build an NSIS installer.
+hai build --target desktop --platform windows --arch x64
+```
+
+The printed installer paths identify the current batch. For iOS, use Xcode on macOS and configure signing for the target. [Native build prerequisites](../getting-started/build.en.md#native-builds)
 
 <a id="deployments"></a>
 
-### Plan and deliver: `hai deploy`
+### Review the plan and deliver an application (`hai deploy`)
 
-Inspect the environment plan before choosing direct deployment or an offline bundle.
+Use the same `appDir` to select dependencies and configuration and keep the artifact directory and environment consistent between planning and delivery. A container project can be deployed over SSH or prepared as an offline delivery directory on the build host.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Example |
 | --- | --- | --- | --- | --- |
-| `hai deploy [appDir] [options]` | Plan, bundle or deploy | `appDir` identifies the project and defaults to the current project. Choose the environment in the terminal or pass `--env` explicitly. Flags select the artifact, services and environment file. · [argument table](#cli-deployments-arguments) | Plan JSON, bundle files or a deployment receipt | `hai deploy --env prod --plan` |
+| `hai deploy [appDir] [options]` | Plan, package or deploy | `appDir` defaults to the current directory. For workspaces, pass the service package. Set the environment through `--env` or its prompt | Plans print JSON. Offline packaging prints the bundle path and instructions. Direct deployment reports the result and deployment ID. Failures exit nonzero | `hai deploy packages/orders-serv --env test --plan` |
 
 <a id="cli-deployments-arguments"></a>
 
-##### Arguments and switches
+##### Deployment options
 
-| Argument | Command or condition | Purpose and defaults |
-| --- | --- | --- |
-| `[appDir] / --env <environment> / --env-dir <path>` | `deploy` | The app defaults to the current project. Set --env for noninteractive use. --env-dir overrides the environment file directory |
-| `--plan / --inspect-remote` | `deploy` | Print the plan. Remote inspection requires --plan |
-| `--artifact-dir <path> / --build` | `deploy` | Reuse existing artifacts or build before deploying. The flags are mutually exclusive |
-| `--services <names> / --skip-middleware` | `deploy` | Pass comma-separated service names. --skip-middleware skips middleware deployment |
-| `--bundle-only / --output <path>` | `deploy` | Create an offline bundle only. --output sets the bundle path |
-| `--concurrency / --network / --npm-source / --npm-registry` | `deploy --build` | Forwarded to the build stage. Requires --build. See build options for each field |
-| `--runtime / --image-source / --image-mirrors / --proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `deploy` | Select the container engine, image source, and download proxy. Values match build options. A read-only plan performs no downloads |
-| `--yes` | `deploy` | Confirm noninteractive execution. A plan with an explicit environment is read-only |
+| Option | Default and scope |
+| --- | --- |
+| `[appDir]` | Relative to `--cwd`. For single-package projects, use the current directory. For API and Fullstack, pass the actual service package |
+| `--env <environment>`, `--env-dir <path>` | Select an existing `.env.<environment>`. A non-interactive run requires `--env`. Use `--env-dir` to override the default environment directory |
+| `--plan`, `--inspect-remote` | `--plan` produces a read-only plan. With `--inspect-remote` it uses the existing SSH configuration to read the remote release baseline |
+| `--artifact-dir <path>`, `--build` | Select an existing artifact directory or build and use that run's receipt. The options are mutually exclusive. If both are omitted, the CLI reads `latest` in the default image artifact directory |
+| `--services <names>` | For Docker SSH, a comma-separated set of roles such as `serv`, `web`, or configured middleware services. A partial rollout requires an existing full-release baseline |
+| `--skip-middleware` | Skip middleware configuration and provisioning. Updates to app images alone reuse the current connections |
+| `--bundle-only`, `--output <path>` | Docker SSH `--bundle-only` creates an offline bundle. Use `--output` for an archive name ending in `.tar` or `.tar.gz`, relative to `--cwd`. The default archive is `.tar.gz` |
+| `-y, --yes` | Use configured targets and connections without prompts. Required for non-interactive delivery. `--plan` can run without it |
+| `--runtime <runtime>` | Local build and packaging engine. `auto`, `podman`, or `docker`. The deployment configuration selects the remote engine |
+| `--concurrency`, `--network`, `--npm-source`, `--npm-registry` | Requires `--build` and passes the options to the build stage |
+| `--image-source`, `--image-mirrors` and proxy options | Docker SSH uses the [download options](#download-switches) for image builds and middleware downloads. Plan mode reads the saved settings and existing artifacts |
 
-#### Scenario: Plan and deliver
+Combining `--plan` with `--build`, `--bundle-only`, `--output` or temporary download overrides results in an error. The `vercel` target uses a platform build output that has already been prepared. SvelteKit projects need the matching adapter. Select `docker-ssh` for partial SSH deployments, on-demand image builds or offline bundles. [Deployment targets and environment settings](../configuration/deploy.en.md)
+
+#### Scenario: Package a specific image batch for offline delivery
+
+Run this from the `orders` root. Install dependencies to generate the pnpm lockfile, prepare the test environment and middleware connections, and complete the full image build. [Test deployment configuration](../configuration/cli.en.md#deploy-environment-example)
 
 ```sh
-# Reads the production settings and prints a read-only deployment plan as JSON. Missing configuration exits nonzero.
-hai deploy --env prod --plan
+# Read the exact directory from the successful build's .hai/build-receipt.json.
+artifact_dir=$(node -p "require('./.hai/build-receipt.json').artifactDir")
+# Check the service, test environment, configuration and artifact version in the JSON plan.
+hai deploy packages/orders-serv --env test --plan --artifact-dir "$artifact_dir"
+# Create a local delivery directory and archive for manual delivery.
+hai deploy packages/orders-serv --env test --yes --bundle-only --artifact-dir "$artifact_dir" --output .hai/orders-test.tar
 ```
 
-The input is prod; output is plan JSON. --plan performs no deployment. Delivery and recovery prerequisites follow below.
+Check `serviceDir`, `artifact.buildId` and `selected` in the plan. Use the printed archive path and deliver it together with the scripts in its directory. To deploy directly over SSH, configure the SSH connection and omit `--bundle-only` and `--output`. [Offline bundles and remote records](../data/cli.en.md#deployment-records)
 
-[Detailed parameters and workflows](cli.md#deployments)
+<a id="delivery-flow"></a>
+
+A Docker SSH plan and deployment can use the same build receipt. Both delivery paths below start from the validated artifacts.
+
+```text
+artifactDir from the build receipt
+    ↓
+--plan  validates artifacts and selected services
+    ├─ --bundle-only  writes the archive and scripts
+    └─ SSH  deploys to the target and records deploymentId and result
+```
+
+#### Scenario: Update only the Web container in an existing deployment
+
+Start with a successful full release of the same project. Keep the environment and base path consistent with the existing deployment. Configure SSH for that environment and run from the `orders` root.
+
+```sh
+# Build only Web and retain the existing /orders base path.
+PUBLIC_BASE_PATH=/orders hai build --target image --images web --json > .hai/web-receipt.json
+web_artifact_dir=$(node -p "require('./.hai/web-receipt.json').artifactDir")
+# Read the remote baseline and inspect the selected Web container.
+hai deploy packages/orders-serv --env prod --plan --inspect-remote --services web --artifact-dir "$web_artifact_dir"
+# After checking the baseline and selection, deploy the Web update.
+hai deploy packages/orders-serv --env prod --yes --services web --artifact-dir "$web_artifact_dir"
+```
+
+When `baseline.state` is `verified`, `baseline.release` identifies the release inspected. For `missing` or `unavailable`, check the full release and SSH connection details before proceeding. If an execution is interrupted, use the printed deployment ID and result path to establish the remote outcome before taking further action. [Delivery steps, health checks and recovery](../operations/deployment.md)
 
 <a id="diagnostics"></a>
 
-### Inspect help, upgrades and diagnostics: `hai`
+### Inspect commands and preflight an upgrade (`hai --help`, `hai --version`, `hai upgrade`)
 
-Confirm the active CLI and options, use an exact published version for upgrade checks and inspect diagnostic bundles locally.
+Use help to check the options in your installed CLI. Before upgrading, compare workspace dependencies to the target release and check the status of template Skills.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Example |
 | --- | --- | --- | --- | --- |
-| `hai upgrade <version> [options]` | Inspect an exact release | `version` selects an exact published release to inspect. `--cwd` selects the project, defaulting to the current project. · [argument table](#cli-diagnostics-arguments) | Dependency/configuration/skill difference report | `hai upgrade TARGET_VERSION` |
-| `hai --version` or `hai --help` | Show version or help | Pass a command before `--help` for its arguments and options. | Version/options text | `hai deploy --help` |
+| `hai [command] --help` | Show command usage | Omit the command for global help. `-h` is equivalent | Displays commands and options | `hai deploy --help` |
+| `hai --version` | Show the CLI version on PATH | `-V` is equivalent | Displays version and runtime details | `hai --version` |
+| `hai upgrade <version> [options]` | Check release availability and project differences | Requires an exact version. Use `--cwd` to select the project. Reads an HTTPS npm registry | Prints a JSON report. An incomplete release exits with `1`. Dependency differences are reported as fields | `hai upgrade "$target_version"` |
 
 <a id="cli-diagnostics-arguments"></a>
+<a id="command-options"></a>
 
-##### Arguments and switches
+##### Global options and exit status
 
-| Argument | Command or condition | Purpose and defaults |
-| --- | --- | --- |
-| `<version> / --cwd <path>` | `upgrade` | Pass a published exact version. --cwd selects the project to check, defaulting to the current directory |
+| Option or result | Meaning |
+| --- | --- |
+| `-C, --cwd <path>` | Select the working project directory. Defaults to the current directory |
+| `-v, --verbose` | Enable detailed output where supported |
+| `<version>` | Use an exact registry version, optionally with a prerelease suffix. Tags and ranges are rejected |
+| Nonzero exit status | Read the terminal diagnostic. Automation should check the status before using a receipt, plan or report |
 
-#### Scenario: Inspect help, upgrades and diagnostics
+#### Scenario: Identify the CLI version and check the target release
+
+From the project root, use the exact version returned by the registry or supply an exact version selected by your team.
 
 ```sh
-# Prints the CLI version found on PATH.
+# Check the installed CLI version and its deploy options.
 hai --version
-# Prints the top-level command list and global switches.
-hai --help
-# Prints the deployment command's arguments and switches.
 hai deploy --help
+# Get the published version behind latest and save the preflight report.
+target_version=$(pnpm view @h-ai/cli@latest version)
+mkdir -p .hai
+hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-Help and version print text; summary reads an existing ZIP and prints a digest. Replace upgrade’s placeholder with an exact registry version to produce dependency, configuration and skill differences.
-
-[Detailed parameters and workflows](cli.md#diagnostics)
+Check `releaseComplete` and `releases` first, then act on the dependency, Skill and customization details in `drift`, `skills` and `customizations`. `modified: false` records that this was a project inspection. Apply configuration migrations and dependency changes separately after reviewing the report. [Upgrade report fields](../data/cli.en.md#upgrade-report) · [Upgrade workflow](../getting-started/upgrade.en.md)

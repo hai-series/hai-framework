@@ -1,8 +1,10 @@
 # @h-ai/cli API リファレンス
 
-<!-- translation: partial -->
+[简体中文](cli.md) · [English](cli.en.md)
 
-[原文（中国語）](cli.md) · [設定](../configuration/cli.ja.md) · [データ構造](../data/cli.ja.md)
+[モジュール API 一覧](README.ja.md) · [CLI 設定](../configuration/cli.ja.md) · [ファイルとビルド結果](../data/cli.ja.md)
+
+`hai` は、プロジェクトの作成、アプリケーションのひな型生成、ビルド、指定した成果物のデプロイに使うコマンドです。
 
 <a id="module-dependencies"></a>
 
@@ -10,261 +12,343 @@
 
 | 依存先 | 用途 | 利用条件 | 初期化順序 |
 | --- | --- | --- | --- |
-| Node.js と pnpm | CLI の実行、パッケージの導入、生成したアプリのスクリプト実行 | CLI の実行に Node.js が必要です。この例と API、Fullstack テンプレートでは pnpm を使用します | CLI の導入前に、22.23.4、24.22.1、26.12.1 以降の対応メジャー系列の Node.js と pnpm 12.11.2 を用意します |
-| `@h-ai/core` | 設定、ログなどの共通機能 | CLI と同時にインストールされます | `hai` を実行します。CLI が自身の実行環境を管理します |
-| Git | リポジトリの初期化とビルド元の記録 | `hai create` の既定で初期化します。`--no-git` で省略できます | プロジェクト生成やビルド元の記録前にインストールします |
-| `@h-ai/deploy` | プロジェクトのデプロイ機能 | `hai deploy` を実行するとき | プロジェクト生成時にデプロイ機能を有効にするか、プロジェクトで `hai add deploy` を実行します |
-| Docker または Podman | イメージのビルド、コンテナ内での Android ビルド | `hai build --target image` を実行するか、Android のコンテナビルドを選ぶとき | ビルド前にローカルエンジンを導入して起動します |
-| プラットフォーム SDK と Rust | ネイティブインストーラーのビルド | ローカルで Android、iOS、デスクトップ向けにビルドするとき | [ネイティブビルドガイド](../getting-started/build.ja.md)に従って SDK を準備します。Tauri のデスクトップビルドには Rust も必要です |
+| Node.js `^22.23.4 \|\| ^24.22.1 \|\| ^26.12.1` | CLI と生成スクリプトの実行 | すべてのコマンド | 最初に対応範囲の Node.js を用意 |
+| pnpm 12.11.2 | CLI の導入、API と Fullstack のワークスペース管理 | このページの導入手順、ワークスペースの生成、または `hai deploy` | Node.js の後に導入。`hai deploy` を使うプロジェクトでは pnpm を選択。デプロイ前にルートで `pnpm install` を実行し、対象パッケージを `pnpm-lock.yaml` に含める |
+| npm または Yarn Classic | 選択したパッケージマネージャーで単一パッケージのアプリを管理 | `create -p npm` または `create -p yarn` で単一パッケージのアプリを作成する場合 | 先に選択したツールを用意し、生成されたスクリプトを使う |
+| プロジェクトの依存関係とビルドツール | 対象パッケージの `compile` スクリプトやルーティングの利用 | ローカル起動、コンパイル、生成コードの組み込み | 依存関係をインストール。ジェネレーターは対象パッケージの依存宣言を参照する |
+| Podman または Docker | イメージのビルドと書き出し、オフラインパッケージ用イメージの準備、コンテナー内の Android ビルド | 対応するコンテナー作業を行う場合 | 先にローカルエンジンを起動。必要に応じてダウンロード元とプロキシを設定 |
+| Capacitor または Tauri のプロジェクトと各プラットフォームのツール | ネイティブインストーラーの生成 | `build --target app` または `desktop` | プロジェクトのパスを確認し、対象に応じて Android SDK、Xcode、または Rust と Tauri 用のツールを用意 |
+| `@h-ai/deploy` と対象環境 | 計画の確認、オフラインパッケージの作成、対象環境へのデプロイ | `--plan` を含む `hai deploy` | 作成時にデプロイツールを含めるか、`hai add deploy` を実行して依存関係を導入。環境ファイル、成果物、必要な認証情報を用意 |
 
 <a id="quick-start"></a>
 
 ## クイックスタート
 
-### 利用例
-
-`pnpm add -g @h-ai/cli` で CLI を導入し、アプリを生成します。失敗したコマンドはゼロ以外の終了コードを返します。
+新しいプロジェクトを置くディレクトリーを用意します。ここでは pnpm で CLI を導入し、紹介サイト `storefront` を作成して開発サーバーを起動します。Windows PowerShell では `pnpm.cmd` を使います。
 
 ```sh
-pnpm view @h-ai/cli@latest version # 查询注册表，输出最新已发布版本。
-pnpm add -g @h-ai/cli@latest # 将该 CLI 安装到 pnpm 的全局目录。
-# Prints the installed CLI version selected by PATH. A missing executable fails before version output.
-hai --version # 确认当前 PATH 实际调用的 CLI 版本。
-# Creates my-app from the fullstack template with its web frontend. Invalid options or a conflicting destination stop creation.
-hai create my-app --type fullstack --frontends web # 输入应用名、模板和前端目标，生成 my-app。
-cd my-app # 进入刚生成的工程目录。
-pnpm dev # 启动项目声明的开发服务，终端输出本地访问地址。
+# npm の latest タグが指す CLI を導入します。インストールに失敗すると終了コードは非ゼロになります。
+pnpm add -g @h-ai/cli@latest
+# PATH 上の hai のバージョンを確認します。
+hai --version
+# website の既定設定で storefront を作成し、依存関係を導入します。
+hai create storefront --type website --package-manager pnpm --defaults --no-git
+cd storefront
+# 開発サーバーを起動し、端末に表示されたローカル URL を開きます。
+pnpm dev
 ```
+
+導入後に `hai` が見つからない場合は、pnpm のグローバル実行ファイルのディレクトリーを PATH に追加します。`create --defaults` は、同名の作成先がある場合にエラーを返します。
 
 <a id="api-reference"></a>
 
 ## 機能
 
-各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。引数の詳細な既定値と高度な制約は中国語の対応節を参照してください。
-
 <a id="projects"></a>
 
-### プロジェクトの作成と追加：`hai create/add/init`
+### プロジェクトを作成・補完する（`hai create`、`hai add`、`hai init`）
 
-新規作成ではテンプレートを選び、既存工程にはモジュールや不足設定を追加します。対象のルートで実行します。
+`create` で構成を選びます。既存の Hai プロジェクトでは、`add` で依存関係と設定を追加し、`init` で宣言済みモジュールの不足ファイルを補います。生成済みの API または Fullstack のルートで実行すると、モジュールの依存宣言と YAML はサービスパッケージに書き込まれます。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `hai create [name] [options]` | アプリを作成 | `name` は作成先のプロジェクト名です。`--type` でテンプレートを選びます。`--defaults` を使わない場合、省略した値は対話で入力します。依存関係の導入、Git、配備の準備はフラグで制御できます。 · [引数表](#cli-projects-arguments) | 工程ファイルと起動案内 | `hai create orders --type admin --defaults` |
-| `hai add [module] [options]` | モジュールを追加 | `module` は追加するモジュールです。省略時は対話で選びます。依存関係は既定で導入し、`--no-install` で省略できます。 · [引数表](#cli-projects-arguments) | 依存・設定・スキル | `hai add ai` |
-| `hai init [options]` | 不足する設定を作成 | `options` は初期化する設定を制御します。既存ファイルは既定で保持し、`--force` でモジュール設定を再生成できます。 · [引数表](#cli-projects-arguments) | 不足設定と AI 入口 | `hai init` |
+| `hai create [name] [options]` | プロジェクトを生成 | `name` は作成先の名前。省略した値は対話または `--defaults` で設定 | 作成先と起動コマンドを表示。引数、生成、Git、インストールのエラーでは終了コードが非ゼロ | `hai create orders --type fullstack --frontends web --defaults --no-install --no-git` |
+| `hai add [module] [options]` | モジュールの依存関係と設定を追加 | `module` はモジュール ID。省略時は一覧から選択。既定で依存関係を導入 | 追加した依存関係と支援ファイルを表示。未知のモジュール、無効なプロジェクト、インストールのエラーでは終了コードが非ゼロ | `hai add ai --no-install` |
+| `hai init [options]` | 宣言済みモジュールの設定と AI ガイドを補完 | 既定で不足ファイルを補う。`--force` でモジュール YAML を再生成 | ファイルの状態と追加項目を表示。プロジェクトやファイルのエラーでは終了コードが非ゼロ | `hai init` |
 
 <a id="cli-projects-arguments"></a>
 
-##### 引数とオプション
+##### 作成と導入のオプション
 
-| 引数 | コマンドまたは条件 | 用途と既定値 |
+| 引数 | 対象 | 既定値と制約 |
 | --- | --- | --- |
-| `[name] / --type` | `create` | 省略時は入力を求める。--defaults で my-app と admin |
-| `--frontends <targets>` | `create, fullstack` | カンマ区切りのフロントエンド。fullstack のみ |
-| `--defaults` | `create` | 未指定の対話項目に既定値を使用 |
-| `--package-manager <pm>` | `create` | pnpm、npm、yarn を選択。api と fullstack は pnpm |
-| `--no-install` | `create, add` | 既定ではインストール。指定時はファイルや依存定義だけを更新 |
-| `--no-deploy` | `create` | デプロイの準備を省略。既定ではツールを含む |
-| `--no-git / --git-remote <url>` | `create` | 既定では Git を初期化。Git を省略するか遠隔 URL を指定 |
-| `[module]` | `add` | 追加するモジュール ID。例は ai。省略時は選択 |
-| `--force` | `init` | モジュール構成を再生成。既定では既存ファイルを保持 |
+| `[name]` | `create` | 小文字の英字、数字、ハイフン。`--defaults` で省略すると `my-app` |
+| `--type <type>` | `create` | `admin`、`website`、`h5`、`api`、`mobile-app`、`fullstack`。`--defaults` で省略すると `admin` |
+| `--frontends <targets>` | `create` の Fullstack テンプレート | `web`、`app`、`desktop`、`miniapp` のカンマ区切り。既定は `web,app,desktop`。`miniapp` は雛形のパッケージを生成 |
+| `-p, --package-manager <pm>` | `create` | `pnpm`、`npm`、`yarn`。API と Fullstack は pnpm。単一パッケージでは現在のディレクトリーで検出したものを使用し、検出できない場合は npm |
+| `--defaults` | `create` | 省略した入力に既定値を使う。作成先が存在する場合はエラー。対話モードでは確認してから置換できる |
+| `--no-install` | `create`、`add` | ファイルや依存宣言を先に書き、インストールを省略。あとでワークスペースのルートから導入できる |
+| `--no-deploy` | `create` | デプロイツールと初期 `hai.json.deploy` を省略。ビルド設定は生成される |
+| `--no-git`、`--git-remote <url>` | `create` | 既定で Git を初期化。`origin` を設定する場合は HTTPS URL または `git@host:path` を渡す |
+| `[module]` | `add` | `iam`、`db`（別名 `reldb`）、`cache`、`ai`、`storage`、`crypto`、`kit`、`ui`、`deploy`、`vecdb`、`datapipe`、`tools`、`reach`、`feedback`、`scheduler`、`audit`、`payment`、`capacitor`、`api-client` |
+| `-f, --force` | `init` | 対象パッケージで認識されたモジュールの YAML を再生成。デプロイ設定と AI ガイドは不足分を補う |
 
-<a id="command-options"></a>
+| テンプレート | 生成される構成 |
+| --- | --- |
+| `admin` | ログイン画面と管理ページを持つ SvelteKit アプリ |
+| `website` | 静的ビルドにも対応する SvelteKit の紹介サイト |
+| `h5` | モバイルブラウザー向けの SvelteKit アプリ |
+| `api` | 共有契約と独立した Serv アプリを持つ pnpm ワークスペース |
+| `mobile-app` | 独立した API と接続する Svelte、Vite、Capacitor クライアント |
+| `fullstack` | 契約、Serv、共有 UI、および選択した Web、App、Desktop を含む pnpm ワークスペース |
 
-##### 共通コマンドオプション
+#### 利用例：モジュールと設定を補完する
 
-| オプション | 既定値 | 用途 |
-| --- | --- | --- |
-| `--yes` | 省略可 | 取得元の選択を省略。設定がなければ公式を使用。 |
+`storefront` と同じ親ディレクトリーに `orders` を作ります。まず生成したファイルを確認し、依存関係の導入は後から行います。
 
-`hai deploy --env prod` は `.env.prod` と対応するデプロイ環境を選択します。
-
-[引数と手順の詳細](cli.md#projects)
-
-#### 利用例：プロジェクトの作成と追加
-
-引数と対話選択でテンプレート・機能を決めます。ソース生成と依存関係の導入は別の段階で、出力先と選択を先に確認します。
-
-![hai create：選択から確認可能な工程へ](../images/function-cli-create.ja.svg)
-
-生成ではコード・設定・AI skills を出力し、選択時だけ依存関係を導入します。DB・Cache・Secret・配置先は別途準備が必要です。導入に失敗しても生成済みファイルが残るため、対象ディレクトリを確認します。
+![プロジェクト生成から依存関係の導入までの流れ](../images/function-cli-create.ja.svg)
 
 ```sh
-# Creates demo-app from the website template with default answers. Installation and Git initialization are skipped. An existing destination can stop creation.
-hai create demo-app --type website --defaults --no-install --no-git
-cd demo-app
-# Adds AI and its required module configuration to demo-app. Invalid project or feature prerequisites stop the update.
+# Web を選んだ Fullstack ワークスペースを作成します。生成に失敗した場合は同じ名前で再試行できます。
+hai create orders --type fullstack --frontends web --defaults --no-install --no-git
+cd orders
+# AI の依存宣言と不足ファイルを追加します。packages/orders-serv/package.json を確認します。
 hai add ai --no-install
-# Refreshes the project's AI skills and entry files. A missing or unsupported project layout yields a diagnostic.
+# 宣言済みのモジュールを調べ、設定と AI ガイドの不足分を補います。
 hai init
 ```
 
-demo-app・website・ai を指定し、工程・設定・skill を得ます。この例はインストールと Git 初期化を省略し、init は既存ファイルを保ちます。
-
-未翻訳：コマンドオプションと環境準備の詳しい例。[中国語の該当節](cli.md#api-reference)を参照してください。
+モジュールの YAML は `packages/orders-serv/config/`、本番環境ファイルはプロジェクトのルートに置かれます。テンプレートに全体がコメント化された YAML がある場合、`add` はそのまま保持します。AI を利用するにはサービスの起動処理で初期化し、必要な設定を有効にします。作成後にインストールが失敗した場合は生成先で再試行できます。`add` が途中で失敗した場合は同じコマンドで不足分を補えます。 [生成ファイルの配置と管理](../data/cli.ja.md#project-files)
 
 <a id="scaffolding"></a>
 
-### 業務の雛形を生成する：`hai generate`
+### ページ、API、データのひな型を生成する（`hai generate`）
 
-業務名からページ・コンポーネント・HTTP・モデルを作り、複数 workspace では対象を指定します。
+ジェネレーターは対象パッケージの構成と依存宣言に従って出力します。端末には新規ファイルと更新したエントリーポイントが表示されます。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `hai generate [type] [name] [options]` または `hai g [type] [name] [options]` | ソースを生成 | `type` は生成の種類、`name` は生成物の名前です。省略時は対話で選びます。`--workspace` で対象を選び、既存ファイルは既定で保持します。 · [引数表](#cli-scaffolding-arguments) | ソース。既存ファイルは既定で保護 | `hai generate api orders --workspace orders-serv` |
-| `hai g:page <name> [options]` | ページを生成 | 必須の `name` は生成するページの名前です。`--workspace` で生成先を選びます。 · [引数表](#cli-scaffolding-arguments) | ページのソース | `hai g:page orders` |
-| `hai g:component <name> [options]` | コンポーネントを生成 | 必須の `name` は生成するコンポーネントの名前です。`--workspace` で生成先を選びます。 · [引数表](#cli-scaffolding-arguments) | コンポーネントのソース | `hai g:component OrderList` |
-| `hai g:api <name> [options]` | HTTP 入口を生成 | 必須の `name` は HTTP エントリの名前です。`--workspace` で複数ワークスペース内のアプリやサービスを選びます。 · [引数表](#cli-scaffolding-arguments) | 契約・ハンドラーのソース | `hai g:api orders --workspace orders-serv` |
-| `hai g:model <name> [options]` | モデルを生成 | 必須の `name` は生成するモデルの名前です。`--workspace` で生成先を選びます。 · [引数表](#cli-scaffolding-arguments) | モデルのソース | `hai g:model order` |
+| `hai generate [type] [name] [options]`（`hai g`） | 指定した種類のひな型を生成 | `type` と `name` は省略時に対話入力。出力先の既定は種類に応じて決まる | ファイル一覧を表示。対象、依存関係、ファイルの衝突で終了コードが非ゼロ | `hai generate migration add-orders -w orders-serv` |
+| `hai g:page <name> [options]` | ページの生成 | `name` が必須。`--workspace` を指定可能 | ページとサーバーの `load` を書き込む | `hai g:page pricing` |
+| `hai g:component <name> [options]` | Svelte コンポーネントの生成 | `name` が必須。`--workspace` を指定可能 | コンポーネントファイルを書き込む | `hai g:component order-list` |
+| `hai g:api <name> [options]` | API のひな型を生成 | `name` が必須。`--workspace` を指定可能 | SvelteKit のルートを書き込むか、Serv の契約と procedure を更新 | `hai g:api purchase-orders -w orders-serv` |
+| `hai g:model <name> [options]` | Zod モデルの生成 | `name` が必須。`--workspace` を指定可能 | モデルと作成・更新用のスキーマを書き込む | `hai g:model order -w orders-serv` |
 
 <a id="cli-scaffolding-arguments"></a>
 
-##### 引数とオプション
+##### 生成オプション
 
-| 引数 | コマンドまたは条件 | 用途と既定値 |
+| 引数 | 既定値と制約 |
+| --- | --- |
+| `[type]` | `page`、`component`、`api`、`model`、`migration` |
+| `[name]` | 先頭は英字。英数字を使用し、語の間は単一の `-` または `_` で区切る。例は `order-item` |
+| `-w, --workspace <name>` | パッケージ名か、ワークスペースのルートからの相対パス。現在のパッケージが対応していれば優先。ルートからの実行で候補が複数あるときは指定が必要。`pnpm-workspace.yaml` の除外ルールが適用される |
+| `-o, --output <path>` | 通常の `generate` で利用可能。相対パスは対象パッケージを基準とし、出力先はワークスペース内。SvelteKit のページと API は `src/routes` の配下。Serv API の出力先は固定 |
+| `-f, --force` | 通常の `generate` で利用可能。生成先のファイルを上書きできる。Serv の集約ファイルはマーカーと書き込み時の内容チェックが必要 |
+
+| 種類と実行環境 | 対象パッケージの条件 | 既定の出力 |
 | --- | --- | --- |
-| `[type] / [name]` | `generate, g` | 生成の種類と名前。省略時は対話で指定 |
-| `<name>` | `g:page, g:component, g:api, g:model` | ページ、コンポーネント、ルート、モデルの必須名 |
-| `--workspace <name>` | `generate, g and aliases` | 複数ワークスペースで対象パッケージ名または相対ディレクトリを指定 |
-| `--output <path>` | `generate, g` | 出力先。既定の場所と許可される範囲は生成器による |
-| `--force` | `generate, g` | 既存の生成先を上書き可能にする。g:* のショートカットは既定の保護を適用 |
+| `page`（SvelteKit） | 既定のファイルルートを使用 | `src/routes/<name>/+page.svelte`、`+page.server.ts` |
+| `component`（Svelte または SvelteKit） | 対応するフロントエンド依存を宣言 | `src/lib/components/<PascalCase>.svelte` |
+| `api`（SvelteKit） | 既定のファイルルートを使用し、`@h-ai/kit` と `zod` を宣言 | `src/routes/api/<name>/+server.ts` にサンプルの GET と POST |
+| `api`（Serv） | サービスが対応する契約パッケージを一つ参照。契約パッケージが `@h-ai/api-contract` と `zod` を宣言し、入口に `@hai-generator` マーカーがある | 契約の `src/<name>-contract.ts` とサービスの `src/server/procedures/<name>-procedures.ts`。既存の集約ファイルも更新 |
+| `model` | Hai の対象パッケージが `zod` を宣言 | `src/lib/models/<name>.ts` |
+| `migration` | Hai の対象パッケージが `@h-ai/reldb` を宣言 | `migrations/<Unix ミリ秒>_<snake_case>.ts` に `up` と `down` |
 
-#### 利用例：業務の雛形を生成する
+#### 利用例：静的ページと注文サービスの骨格を追加する
 
 ```sh
-# Generates the dashboard page in the current file-routed app. A conflicting file or unsupported project fails.
-hai generate page dashboard
-# Generates an orders page through the page alias. Existing files are protected.
-hai g:page orders
-# Generates the OrderList Svelte component. A colliding path stops generation.
-hai g:component OrderList
-# Generates the orders API in the selected orders-serv workspace. An unresolved workspace or conflicting output fails.
-hai g:api orders --workspace orders-serv
-# Generates the order model skeleton. A missing target module or conflicting file stops the generator.
-hai g:model order
+# storefront の中で /pricing ページと load のひな型を作成します。
+hai g:page pricing
+# ページで読み込める OrderList.svelte を生成します。
+hai g:component order-list
 ```
 
-名前を入力して対応するソースを生成します。権限と業務処理は別途実装し、既存ファイルには上書き防止が適用されます。
+```sh
+# orders のルートで購買注文の契約と procedure を作成し、入口を更新します。
+hai g:api purchase-orders -w orders-serv
+# 同じサービスパッケージにモデルとマイグレーションを生成します。
+hai g:model order -w orders-serv
+hai generate migration add-orders -w orders-serv
+```
 
-[引数と手順の詳細](cli.md#scaffolding)
+ページの `load` はサイトとともにプリレンダリングできます。フォーム送信を扱う場合は SSR ルートに action を追加します。マイグレーションを実行する場合はアプリケーションで RelDB を初期化し、対象関数の `HaiResult` を確認します。書き込み前にファイルの衝突を検出します。途中で失敗した場合は変更したファイルの復旧を試み、復旧時のエラーも報告します。
 
 <a id="builds"></a>
 
-### コンパイルと梱包：`hai build`
+### コンパイルとパッケージ化を行う（`hai build`）
 
-対象を選び、コンパイル結果・コンテナー・ネイティブパッケージを作ります。
+コンパイルは現在のパッケージの `compile` を実行します。イメージとネイティブのビルドはプロジェクトルートの `hai.json.build` を読み、バッチ単位で配布できる成果物を作ります。 [ビルド設定と例](../configuration/cli.ja.md#haijson)
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `hai build [options]` | コンパイルとパッケージ化 | --target の既定は compile。image/app/desktop には各ツールが必要 · [引数表](#cli-builds-arguments) | 成果物。image --json は構築情報 | `hai build --target image --json` |
+| `hai build [options]` | ソースのコンパイル、イメージまたはネイティブインストーラーの生成 | `--target` の既定は `compile`。イメージ、App、Desktop はそれぞれのオプションを使用 | コンパイル出力はプロジェクトの設定に従う。イメージは JSON のビルド結果を出力可能。ネイティブはパスを表示。失敗時は終了コードが非ゼロ | `hai build --target image --json` |
 
 <a id="cli-builds-arguments"></a>
 
-##### 引数とオプション
+##### ビルドとパッケージ化のオプション
 
-| 引数 | コマンドまたは条件 | 用途と既定値 |
-| --- | --- | --- |
-| `--target <target>` | `build` | 既定は compile。image はイメージ、app はモバイル、desktop はデスクトップ |
-| `--images <names> / --concurrency <count> / --json` | `build, image` | 既定では全設定済みイメージを並行数 2 で処理。--json は今回の成果物を標準出力に出す |
-| `--runtime <runtime> / --network <network>` | `build, image or Android container` | auto、podman、docker から選択。auto は利用可能な Podman を優先。ネットワークの既定はエンジン設定 |
-| `--platform <platform> / --arch <arch> / --debug` | `build, native` | ネイティブの対象と x64 または arm64 を選択。既定はホストアーキテクチャ。--debug で release から debug に変更 |
-| `--image-source / --image-mirrors` | `container builds` | official、cn、custom を選択。custom はイメージ接頭辞の対応表を使用。省略時は保存値または選択 |
-| `--npm-source / --npm-registry` | `container builds` | official、cn、custom を選択。custom は指定の registry URL を使用 |
-| `--proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `container builds` | inherit、system、custom、none を選択。既定のフォールバックは inherit。custom は URL と任意の除外ホストを指定。--no-http-proxy で継承を無効化 |
-| `--yes` | `download selection` | 保存済みのダウンロード設定または既定値を対話なしで使用 |
+| オプション | 既定値と適用範囲 |
+| --- | --- |
+| `--target <target>` | `compile`、`image`、`app`、`desktop` |
+| `--images <names>` | `image` 用。設定済みの `serv`、`web` をカンマで区切る。既定では設定済みの全ロールをビルド |
+| `--concurrency <count>` | `image` 用。`1` または `2`、既定は `2` |
+| `--json` | `image` 用。対話なしでビルドし、stdout に 1 行の JSON を出力。進捗とエラーは stderr に出力 |
+| `--runtime <runtime>` | イメージとコンテナー内 Android ビルドで使用。`auto` は Podman、Docker の順に確認。Android は指定時にコンテナーを使用 |
+| `--network <network>` | イメージとコンテナー内 Android ビルドで使用。エンジンに渡し、省略時はエンジンの既定値 |
+| `--platform <platform>` | `app` は `android` または `ios` が必須。`desktop` は `windows`、`linux`、`macos` のうち、実行ホストと一致する値を使用 |
+| `--arch <arch>` | `desktop` 用。`x64` または `arm64`、既定はホストのアーキテクチャ |
+| `--debug` | `app` または `desktop` 用。デバッグ版を生成。既定はリリース版 |
+| `-y, --yes` | ダウンロード元とプロキシの対話を省略し、未設定項目には既定値を使用 |
+| ダウンロード設定 | イメージとコンテナー内 Android ビルドでは次の表を使用 |
 
-#### 利用例：コンパイルと梱包
+<a id="download-switches"></a>
+
+##### ダウンロード元とプロキシのオプション
+
+| オプション | 値と動作 |
+| --- | --- |
+| `--image-source <source>`、`--image-mirrors <mappings>` | `official`、`cn`、`custom`。マッピングは `元レジストリ=ミラー[/パス]` のカンマ区切り |
+| `--npm-source <source>`、`--npm-registry <url>` | `official`、`cn`、`custom`。カスタム値は `https://npm.example.com/` などの HTTP(S) レジストリ URL |
+| `--proxy-mode <mode>`、`--proxy-url <url>` | `inherit`、`system`、`custom`、`none`。カスタムではビルド環境から到達できる HTTP(S) アドレスを指定 |
+| `--proxy-bypass <hosts>` | プロキシを経由しないアドレスのカンマ区切り |
+| `--no-http-proxy` | 今回のダウンロードでプロキシを無効にする。`--proxy-mode none` と同じ |
+
+コマンドで指定しなかった項目はプロジェクトの保存値から読み込みます。初回の対話選択で `hai.json` に既定値を保存できます。 [ダウンロード設定の既定値と制約](../configuration/cli.ja.md#download-settings)
+
+#### 利用例：静的ホスティング用のサイトをビルドする
+
+`storefront` でページを生成し、依存関係を導入しておきます。POSIX シェルでは下記のように `/storefront` を設定します。PowerShell ではビルド前に `$env:HAI_BUILD_STATIC = '1'` と `$env:PUBLIC_BASE_PATH = '/storefront'` を設定します。
 
 ```sh
-# Compiles the app in the current workspace and writes its configured build output. A compile error exits nonzero.
-hai build --target compile
-# Builds container artifacts and emits metadata JSON including artifactDir. Engine or build failure exits nonzero.
-hai build --target image --json
+# サイトをプリレンダリングし、build/pricing/index.html と静的アセットを生成します。
+HAI_BUILD_STATIC=1 PUBLIC_BASE_PATH=/storefront hai build --target compile
 ```
 
-最初はコンパイル結果、次はエンジンなどの前提を満たした場合にイメージと JSON 情報を出力します。ネイティブには SDK と署名の前提も必要です。
+`build/` 全体を対応する公開パスに配置し、`/storefront/pricing/` を直接開いて再読み込みできることを確認します。実行時のサービスに依存するルートが混在する場合は静的ビルドがエラーを返します。SSR でビルドするか、対象ルートを調整します。
 
-[引数と手順の詳細](cli.md#builds)
+#### 利用例：イメージのバッチとネイティブインストーラーを作る
 
-TypeScript の自動処理では `deploy.verifyBuildReceipt` で v1 JSON 1 行と実アーカイブを照合し、期待するコミット・プラットフォーム・イメージロールを指定できます。 [SDK の利用例](deploy.ja.md#programmatic-release-verification)
+`orders` のルートで依存関係をインストールし、生成されたイメージ設定を使います。Web の公開パスは `/orders` にします。データの例と合わせる場合は、ルートの `package.json.version` を `1.2.3` に設定します。
+
+```sh
+# Git の除外対象にビルド結果の保存先を作り、serv と web をビルドします。
+mkdir -p .hai
+PUBLIC_BASE_PATH=/orders hai build --target image --json > .hai/build-receipt.json
+```
+
+`artifactDir` から今回のバッチを選び、`manifest.json` でアーカイブ、ソース情報、SHA-256 を確認します。ビルドに失敗した場合、CLI は今回の出力の回収を試みます。以前に成功したバッチはディレクトリーから選択できます。 [ビルド結果とマニフェスト](../data/cli.ja.md#example-data)
+
+ネイティブの例は作成時に `app` と `desktop` を選んだプロジェクトのルートで実行します。Android の例ではローカルエンジン、Desktop の例では Windows x64 と Tauri のツールが必要です。
+
+```sh
+# Android のデバッグ APK を出力します。
+hai build --target app --platform android --runtime auto --debug
+# Windows x64 ホストで NSIS インストーラーを作成します。
+hai build --target desktop --platform windows --arch x64
+```
+
+端末に表示されたインストーラーのパスを確認します。iOS では macOS 上の Xcode を使い、対象に合わせて署名を設定します。 [ネイティブビルドの準備](../getting-started/build.ja.md#native-builds)
 
 <a id="deployments"></a>
 
-### 計画と配布：`hai deploy`
+### 計画を確認してアプリをデプロイする（`hai deploy`）
 
-環境計画を先に読み取り確認し、接続条件で直接配置かオフライン梱包を選びます。
+計画と実行で同じ `appDir`、環境、成果物ディレクトリーを使います。コンテナー構成では SSH で直接デプロイする方法と、ビルドホストでオフライン用の配布ディレクトリーを作る方法を選べます。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `hai deploy [appDir] [options]` | 計画・梱包・配備 | `appDir` は対象プロジェクトで、既定は現在のプロジェクトです。配備環境は対話で選ぶか `--env` で指定します。成果物、サービス、環境ファイルはフラグで選べます。 · [引数表](#cli-deployments-arguments) | 計画 JSON・配布ファイル・配備結果 | `hai deploy --env prod --plan` |
+| `hai deploy [appDir] [options]` | 計画、パッケージ化、デプロイ | `appDir` の既定は現在のディレクトリー。ワークスペースでは対象サービスパッケージを指定。環境は `--env` または対話で選択 | 計画は JSON。オフラインではパッケージのパスと手順を表示。直接デプロイでは結果とデプロイ ID を表示。失敗時は終了コードが非ゼロ | `hai deploy packages/orders-serv --env test --plan` |
 
 <a id="cli-deployments-arguments"></a>
 
-##### 引数とオプション
+##### デプロイオプション
 
-| 引数 | コマンドまたは条件 | 用途と既定値 |
-| --- | --- | --- |
-| `[appDir] / --env <environment> / --env-dir <path>` | `deploy` | アプリは既定で現在のプロジェクト。非対話では --env が必須。--env-dir で環境ファイルの場所を上書き |
-| `--plan / --inspect-remote` | `deploy` | 計画を出力。リモートの確認は --plan と併用 |
-| `--artifact-dir <path> / --build` | `deploy` | 既存の成果物を使うか先にビルドするかを選択。併用不可 |
-| `--services <names> / --skip-middleware` | `deploy` | カンマ区切りで対象サービスを指定。--skip-middleware でミドルウェアのデプロイを省略 |
-| `--bundle-only / --output <path>` | `deploy` | オフラインパッケージのみ作成。--output は保存先 |
-| `--concurrency / --network / --npm-source / --npm-registry` | `deploy --build` | ビルド段階に渡す。--build が必須。項目はビルドオプションを参照 |
-| `--runtime / --image-source / --image-mirrors / --proxy-mode / --proxy-url / --proxy-bypass / --no-http-proxy` | `deploy` | コンテナエンジン、イメージ元、プロキシを指定。値はビルドオプションと同じ。読み取り専用の計画ではダウンロードを行わない |
-| `--yes` | `deploy` | 非対話実行時の確認。環境を明示した --plan は読み取り専用 |
+| オプション | 既定値と適用範囲 |
+| --- | --- |
+| `[appDir]` | `--cwd` が基準。単一パッケージでは現在のディレクトリーを使い、API と Fullstack では実際のサービスパッケージを指定 |
+| `--env <environment>`、`--env-dir <path>` | 既存の `.env.<environment>` を選択。非対話時は `--env` が必須。`--env-dir` で環境ファイルのディレクトリーを変更 |
+| `--plan`、`--inspect-remote` | `--plan` は読み取り専用の計画を出力。`--inspect-remote` を併用すると、既存の SSH 設定でリモートのリリース基準を読み取る |
+| `--artifact-dir <path>`、`--build` | 既存の成果物を選択するか、今回のビルド結果からバッチを選択。併用不可。両方を省略すると既定のイメージ成果物ディレクトリー内の `latest` を使用 |
+| `--services <names>` | Docker SSH 用。`serv`、`web` や設定済みミドルウェアのサービス名をカンマで区切る。部分更新は事前に全体のデプロイが成功していることが必要 |
+| `--skip-middleware` | ミドルウェアの設定と払い出しを省略。アプリイメージだけの更新では既存の接続を利用 |
+| `--bundle-only`、`--output <path>` | Docker SSH で `--bundle-only` を指定するとオフラインパッケージを生成。`--output` は `--cwd` を基準にした出力名で、拡張子は `.tar` または `.tar.gz`。既定は `.tar.gz` |
+| `-y, --yes` | 設定済みの配布先と接続を用い、対話を省略。非対話で配布を実行する場合に必須。`--plan` はそのまま実行可能 |
+| `--runtime <runtime>` | ローカルのビルド・梱包エンジン。`auto`、`podman`、`docker`。リモートはデプロイ設定で選択 |
+| `--concurrency`、`--network`、`--npm-source`、`--npm-registry` | `--build` と併用し、ビルド段階に渡す |
+| `--image-source`、`--image-mirrors` とプロキシのオプション | Docker SSH でのビルドと依存イメージ取得には[ダウンロードオプション](#download-switches)を使用。計画では既存設定と成果物を読み取る |
 
-#### 利用例：計画と配布
+`--plan` と `--build`、`--bundle-only`、`--output`、一時的なダウンロード設定を組み合わせるとエラーになります。`vercel` ではあらかじめ生成したプラットフォーム用成果物を使います。SvelteKit は対応する adapter が必要です。SSH での部分更新、イメージの同時ビルド、オフラインパッケージには `docker-ssh` を使います。 [デプロイの対象と環境設定](../configuration/deploy.ja.md)
+
+#### 利用例：指定したイメージをオフライン配布用にまとめる
+
+`orders` のルートで行います。依存関係を導入して pnpm のロックファイルを作り、テスト環境とミドルウェアの接続を準備します。先にすべてのロールのイメージをビルドしてください。 [テスト環境の設定例](../configuration/cli.ja.md#deploy-environment-example)
 
 ```sh
-# Reads the production settings and prints a read-only deployment plan as JSON. Missing configuration exits nonzero.
-hai deploy --env prod --plan
+# 成功したビルドの .hai/build-receipt.json から成果物ディレクトリーを読み取ります。
+artifact_dir=$(node -p "require('./.hai/build-receipt.json').artifactDir")
+# サービス、環境、設定と成果物のバージョンを JSON で確認します。
+hai deploy packages/orders-serv --env test --plan --artifact-dir "$artifact_dir"
+# 手動配布に使うディレクトリーとアーカイブをローカルに作ります。
+hai deploy packages/orders-serv --env test --yes --bundle-only --artifact-dir "$artifact_dir" --output .hai/orders-test.tar
 ```
 
-prod を入力し計画 JSON を得ます。--plan は実際に配置しません。配布・復旧の前提は以下を参照してください。
+計画の `serviceDir`、`artifact.buildId`、`selected` を確認します。表示されたアーカイブを同じディレクトリーのスクリプトと一緒に配布します。SSH で直接デプロイする場合は接続を設定して、`--bundle-only` と `--output` を省略します。 [オフラインパッケージとリモート記録](../data/cli.ja.md#deployment-records)
 
-[引数と手順の詳細](cli.md#deployments)
+<a id="delivery-flow"></a>
+
+Docker SSH の計画と実行で同じビルド結果を利用できます。次のどちらの配布方法でも、検証済みの成果物から始めます。
+
+```text
+ビルド結果の artifactDir
+    ↓
+--plan  成果物と対象サービスを検証
+    ├─ --bundle-only  アーカイブとスクリプトを生成
+    └─ SSH  対象にデプロイし、deploymentId と結果を記録
+```
+
+#### 利用例：既存リリースの Web コンテナーだけを更新する
+
+対象ホストで同じプロジェクトの全体デプロイが成功していることを確認します。同じ環境と公開パスを使い、その環境の SSH 接続を設定してから `orders` のルートで実行します。
+
+```sh
+# 既存の /orders を維持し、Web ロールだけをビルドします。
+PUBLIC_BASE_PATH=/orders hai build --target image --images web --json > .hai/web-receipt.json
+web_artifact_dir=$(node -p "require('./.hai/web-receipt.json').artifactDir")
+# リモートのリリース基準と選択した Web コンテナーを読み取り専用で確認します。
+hai deploy packages/orders-serv --env prod --plan --inspect-remote --services web --artifact-dir "$web_artifact_dir"
+# 計画を確認した後に Web の部分更新を行います。
+hai deploy packages/orders-serv --env prod --yes --services web --artifact-dir "$web_artifact_dir"
+```
+
+`baseline.state` が `verified` なら、`baseline.release` で確認したリリース ID を参照できます。`missing` または `unavailable` の場合は、全体デプロイの状態と接続設定を確認します。実行が中断した場合は、表示されたデプロイ ID と結果ファイルでリモートの状態を確認してから次の操作を決めます。 [デプロイ手順、ヘルスチェック、復旧](../operations/deployment.md)
 
 <a id="diagnostics"></a>
 
-### ヘルプ・更新・診断の確認：`hai`
+### ヘルプを表示しアップグレードを事前確認する（`hai --help`、`hai --version`、`hai upgrade`）
 
-実行中の CLI とオプションを確認し、更新は公開済みの正確な版を使います。診断包はローカルで読みます。
+インストール済みの CLI で使えるオプションはヘルプで確認できます。アップグレード前には対象バージョンの公開状況、依存関係、テンプレート Skills を調べます。
 
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `hai upgrade <version> [options]` | 指定版の更新を事前確認 | `version` は確認する公開済みの正確なバージョンです。`--cwd` でプロジェクトを選び、既定は現在のプロジェクトです。 · [引数表](#cli-diagnostics-arguments) | 依存・設定・スキルの差分報告 | `hai upgrade TARGET_VERSION` |
-| `hai --version` または `hai --help` | バージョンとヘルプを表示 | コマンド名の後に `--help` を指定すると、そのコマンドの引数とオプションが表示されます。 | バージョン・選択肢のテキスト | `hai deploy --help` |
+| `hai [command] --help` | コマンドの使い方を表示 | 省略時は全体のヘルプ。`-h` と同じ | コマンドとオプションの一覧 | `hai deploy --help` |
+| `hai --version` | PATH 上の CLI のバージョンを表示 | `-V` と同じ | バージョンと実行環境を表示 | `hai --version` |
+| `hai upgrade <version> [options]` | 公開状況とプロジェクトの差分を読み取り専用で調べる | 厳密なバージョンが必須。`--cwd` で対象を指定。HTTPS の npm レジストリを使用 | JSON の事前確認レポート。必要な公開物が欠けると終了コードは `1`。依存関係の差分はフィールドに記録 | `hai upgrade "$target_version"` |
 
 <a id="cli-diagnostics-arguments"></a>
+<a id="command-options"></a>
 
-##### 引数とオプション
+##### 共通オプションと終了コード
 
-| 引数 | コマンドまたは条件 | 用途と既定値 |
-| --- | --- | --- |
-| `<version> / --cwd <path>` | `upgrade` | 公開済みの完全なバージョンが必須。--cwd で事前確認対象を指定し、既定は現在のディレクトリ |
+| オプションまたは結果 | 説明 |
+| --- | --- |
+| `-C, --cwd <path>` | 作業対象のディレクトリーを選択。既定は現在のディレクトリー |
+| `-v, --verbose` | 対応するコマンドで詳細な出力を有効にする |
+| `<version>` | レジストリにある厳密なバージョン。プレリリースの接尾辞も指定できる。タグや範囲を指定するとエラー |
+| 非ゼロの終了コード | 端末の診断を確認。自動処理ではビルド結果、計画、レポートを使う前に終了コードを確認 |
 
-#### 利用例：ヘルプ・更新・診断の確認
+#### 利用例：CLI のバージョンと公開状況を確認する
+
+対象プロジェクトのルートで行います。例では `latest` の実際のバージョンを取得します。チームで決めた厳密なバージョンも指定できます。
 
 ```sh
-# Prints the CLI version found on PATH.
+# CLI のバージョンと deploy のオプションを確認します。
 hai --version
-# Prints the top-level command list and global switches.
-hai --help
-# Prints the deployment command's arguments and switches.
 hai deploy --help
+# 公開済みのバージョンを取得し、事前確認レポートを保存します。
+target_version=$(pnpm view @h-ai/cli@latest version)
+mkdir -p .hai
+hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-ヘルプと版はテキスト、summary は既存 ZIP の概要です。upgrade の例は登録済みの正確な版に置き換え、依存・設定・skill の差分を確認します。
-
-[引数と手順の詳細](cli.md#diagnostics)
+まず `releaseComplete` と `releases` を確認し、`drift`、`skills`、`customizations` で依存関係とカスタマイズを点検します。`modified: false` は事前確認でプロジェクトが変更されていないことを示します。レポートを確認してから設定の移行と依存関係の更新を行います。 [事前確認レポートの項目](../data/cli.ja.md#upgrade-report) · [アップグレード手順](../getting-started/upgrade.ja.md)
