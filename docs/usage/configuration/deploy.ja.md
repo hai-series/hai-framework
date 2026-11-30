@@ -8,6 +8,8 @@
 
 `hai.json.deploy` にデプロイ設定を書き、対象環境ごとに上書きを選びます。認証情報は公開アプリファイルの外に置きます。
 
+<a id="configuration-fields"></a>
+
 ## 設定一覧
 
 

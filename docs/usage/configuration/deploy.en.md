@@ -8,6 +8,8 @@
 
 Set deployment options in `hai.json.deploy`, and select environment overrides for each target. Configure credentials outside the public application files.
 
+<a id="configuration-fields"></a>
+
 ## Configuration reference
 
 
