@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -9,6 +10,7 @@ import { inspectFrameworkUpgrade } from '../src/commands/cli-upgrade.js'
 
 const roots: string[] = []
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   for (const root of roots.splice(0)) {
     expect(dirname(resolve(root))).toBe(resolve(tmpdir()))
@@ -39,14 +41,15 @@ function archive(name: string, version: string) {
   ]))
 }
 
-function registry(version: string) {
+function registry(version: string, base = 'https://registry.npmjs.org/') {
+  vi.stubEnv('npm_config_registry', base)
   const fetched = new Set<string>()
   vi.stubGlobal('fetch', vi.fn(async (input: URL | string) => {
     const url = new URL(String(input))
     fetched.add(url.href)
     if (url.pathname.endsWith('.tgz'))
       return new Response(archive(`@h-ai/${url.pathname.slice(1, -4)}`, version))
-    const name = decodeURIComponent(url.pathname.split('/')[1]!)
+    const name = decodeURIComponent(url.pathname.split('/').at(-2)!)
     const bytes = archive(name, version)
     return Response.json({
       version,
@@ -55,6 +58,38 @@ function registry(version: string) {
   }))
   return fetched
 }
+
+it.each(['', '/'])('registry 子路径末尾为 %j 时仍保留基础路径', async (suffix) => {
+  const version = '0.1.0-alpha.73'
+  const base = 'https://registry.example.test/repository/npm'
+  const root = mkdtempSync(join(tmpdir(), 'hai-review-upgrade-'))
+  roots.push(root)
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'review' }))
+  const fetched = registry(version, `${base}${suffix}`)
+  expect((await inspectFrameworkUpgrade(root, version)).releaseComplete).toBe(true)
+  expect(fetched).toContain(`${base}/${encodeURIComponent('@h-ai/cli')}/${version}`)
+  expect(fetched).toContain(`${base}/${encodeURIComponent('@h-ai/deploy')}/${version}`)
+})
+
+it('检查工作区状态时保留 Git 暂存索引的原始字节', async () => {
+  const version = '0.1.0-alpha.73'
+  const root = mkdtempSync(join(tmpdir(), 'hai-review-upgrade-'))
+  roots.push(root)
+  const manifest = join(root, 'package.json')
+  writeFileSync(manifest, JSON.stringify({ name: 'review' }))
+  execFileSync('git', ['init', '-q'], { cwd: root })
+  execFileSync('git', ['add', 'package.json'], { cwd: root })
+  const index = join(root, '.git/index')
+  const before = readFileSync(index)
+  // 仅改变文件时间戳，Git 默认 status 会刷新索引中的 stat。
+  const older = new Date(2020, 0, 1)
+  utimesSync(manifest, older, older)
+  registry(version)
+  const report = await inspectFrameworkUpgrade(root, version)
+  expect(report.releaseComplete).toBe(true)
+  expect(report.dirtyFiles).toContain('A  package.json')
+  expect(readFileSync(index).equals(before)).toBe(true)
+})
 
 it('eSM-only 安装按消费者解析，发布制品检查保持只读', async () => {
   const version = '0.1.0-alpha.73'

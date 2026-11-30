@@ -144,6 +144,8 @@ export async function inspectFrameworkUpgrade(directory: string, version: string
   const registry = new URL(process.env.npm_config_registry ?? 'https://registry.npmjs.org/')
   if (registry.username || registry.password || registry.protocol !== 'https:')
     throw new Error(cliM('cli_upgrade_registry'))
+  if (!registry.pathname.endsWith('/'))
+    registry.pathname += '/'
   const releases: Array<{ package: string, available: boolean, issues: string[] }> = []
   const skills: Array<{ name: string, state: string }> = []
   const pending = [...packages]
@@ -226,7 +228,13 @@ export async function inspectFrameworkUpgrade(directory: string, version: string
   }
   let dirtyFiles: string[] = []
   try {
-    dirtyFiles = execFileSync('git', ['status', '--porcelain', '--', '.'], {
+    dirtyFiles = execFileSync('git', [
+      '--no-optional-locks',
+      'status',
+      '--porcelain',
+      '--',
+      '.',
+    ], {
       cwd: root,
       encoding: 'utf8',
       windowsHide: true,
