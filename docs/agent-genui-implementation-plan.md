@@ -4,7 +4,7 @@
 
 ## 1. 交付范围
 
-用户在 `apps/agent` 的现有对话输入框提供数据，或选择 Skill 使用已授权的信息来源，再要求可视化。启用工具的文字任务可以在同一条助手回复内显示「Markdown 分析 → 原生图表 → Markdown 建议」。每轮最多一张、单系列，可切换柱状图和折线图。由智能体从柱状、折线中选择初始类型，缺省为柱状。刷新或从历史重开后，回复顺序和数据保持一致，图表恢复到该轮的初始类型。
+用户在 `apps/agent` 的现有对话输入框提供数据，或选择 Skill 使用已授权的信息来源，再要求可视化。启用工具的文字任务可以在同一条助手回复内显示「Markdown 分析 → 原生图表 → Markdown 建议」。每轮最多一张、单系列，可切换柱状图和折线图。由智能体从柱状、折线中选择初始类型，缺省为柱状。刷新或从历史重开后，回复顺序和数据保持一致，图表恢复到该轮的初始类型。回复中的明细表使用现有 Markdown 表格渲染。
 
 应用接入现有受管 ACP。首版以真实 DeepSeek Harness 的 `task`（独占）模式验收，主场景为用户确认城市后的当前天气与未来 72 小时气温趋势。采用 MCP 工具、A2UI 1.0 描述和 AG-UI 1.0 Activity/Message 结构，传输沿用 `/api/workspace` 的提交与游标轮询。完整 AG-UI HTTP/SSE 接入、通用布局、表单、跨轮更新和动作回传另行安排。
 
@@ -42,11 +42,11 @@
 
 沿用 Agent 的 `skills` 配置、输入框选择器及 ACP `resolveSkills`。登记通用「数据可视化」Skill，指导智能体澄清缺失的查询范围、使用用户输入或已授权的通用只读能力、核对数据和单位，再按“说明 → 图表 → 建议”输出。Skill 本身沿用现有工具授权。无权读取或读取失败时说明缺失数据，已有信息仍可用文字回答。
 
-天气是该 Skill 的一个验收实例。验收环境允许 Harness 使用通用只读 Web 能力访问 Open-Meteo。用户确认到城市后，根据经过确认的城市、行政区及国家查询。对中国上海市，可用 `name=上海,上海市`、`countryCode=CN`、`language=zh` 查找准确城市。气象接口取当前气温和天气代码，以及未来 72 小时的小时气温。使用城市时区，图表分别标明当前与预报。验收报告用本轮真实响应核对图表与文字。 [城市检索 API](https://open-meteo.com/en/docs/geocoding-api) · [天气预报 API](https://open-meteo.com/en/docs)
+天气是该 Skill 的一个验收实例。验收环境授权 Harness 通过通用只读 Web 或已登记的只读 MCP 数据源访问公开气象数据。可使用 Open-Meteo 或 MET Norway 的 Locationforecast。用户确认到城市后，根据经过确认的城市、行政区及国家查询。对中国上海市，可用 `name=上海,上海市`、`countryCode=CN`、`language=zh` 查找准确城市。气象接口取当前气象值或最近时刻的估计值，以及未来 72 小时预报。使用城市时区，图表分别标明当前与预报。验收报告用本轮真实响应核对图表与文字。 [城市检索 API](https://open-meteo.com/en/docs/geocoding-api) · [Open-Meteo](https://open-meteo.com/en/docs) · [MET Norway](https://api.met.no/doc/locationforecast/HowTO)
 
 ### 交付给前端的标准结构
 
-服务端为每次成功投递生成一条 `ACTIVITY_SNAPSHOT`。下面是省略到两个点的最小 fixture。`hai-chart.json` 的 URI 是随代码注册的 Catalog 标识，构建时使用锁定的官方 Schema 与本地 Catalog 联校。浏览器使用同一固定 Catalog 和 schema 校验结构与数据，解析 `/series` 后显式映射 `Chart` 参数。 [AG-UI Activity](https://docs.ag-ui.com/spec/1.0/events/activity) · [A2UI 集成约定](https://github.com/ag-ui-protocol/ag-ui/blob/main/skills/ag-ui-a2ui-integration/SKILL.md) · [A2UI 1.0 Schema](https://a2ui.org/specification/v1.0/schemas/) · [自定义 Catalog](https://a2ui.org/guides/authoring-components/)
+服务端为每次成功投递生成一条 `ACTIVITY_SNAPSHOT`。下面是省略到两个点的最小 fixture。`hai-chart.json` 的 URI 是随代码注册的 Catalog 标识。验收时对照固定版本的官方 Schema 和本地 Catalog。浏览器使用同一固定 Catalog 和 schema 校验结构与数据，解析 `/series` 后显式映射 `Chart` 参数。 [AG-UI Activity](https://docs.ag-ui.com/spec/1.0/events/activity) · [A2UI 集成约定](https://github.com/ag-ui-protocol/ag-ui/blob/main/skills/ag-ui-a2ui-integration/SKILL.md) · [A2UI 1.0 Schema](https://a2ui.org/specification/v1.0/schemas/) · [自定义 Catalog](https://a2ui.org/guides/authoring-components/)
 
 ```json
 {
@@ -81,14 +81,14 @@
 }
 ```
 
-采用 `@ag-ui/core` 的标准 Activity 和 Message 类型及运行时校验，实施时在 pnpm catalog 锁定验证通过的 1.0 系列版本。首版只支持一条带内嵌数据的 `createSurface`、一个固定 `Chart` 根组件和 `/series` 绑定。单位、默认图形与来源说明按已验证的通用属性呈现。校验拒绝额外属性、外部资源、任意路径和函数。A2UI 校验 fixture 以可追溯的官方版本固定，遵循上游许可证，在离线测试中校验协议、Catalog 与工具输出。
+由 `@h-ai/ui/ag-ui` 统一提供 `@ag-ui/core` 的标准 Activity、Message 类型和运行时校验。依赖在 pnpm catalog 锁定 1.0.5。首版只支持一条带内嵌数据的 `createSurface`、一个固定 `Chart` 根组件和 `/series` 绑定。单位、默认图形与来源说明按已验证的通用属性呈现。校验拒绝额外属性、外部资源、任意路径和函数。协议验收离线核对固定版本的 A2UI Schema，应用自动化回归覆盖本地 Catalog 与工具输出。
 
 ## 4. 轮次投递、排序与恢复
 
 1. **建立关联。** 在 `@h-ai/ai` 的 `ACPPlatformPolicy` 增加一个可选的 prompt 生命周期回调。进入符合条件的 `channel.prompt` 前，回调取得可信 scope、ACP 业务 session ID、Runner execution ID、有效工具清单和取消信号，返回可选提示文本及关闭函数。应用生成 `turnRef`，注册本进程的作用域并将其连同工具提示补入 prompt。应用仅在 executor 上注册，使用该 executor 自己的 Broker 地址。每次进入 MCP 调用时同时校验会话授权、当前任务工具权限与 `turnRef`，捕获该次执行的投递回调。JSON/非独占任务、缺失标记或旧标记返回工具错误。 [现有执行入口](../packages/ai/src/acp/ai-acp-platform.ts#L1437) · [能访问工具的任务判定](../apps/agent/src/lib/server/tool-host.ts#L143)
 2. **按顺序写入。** App 的 `ToolInvoker` 包装处理 `render_chart`，复用 Broker 目录、Schema 校验和调用幂等键。图表通过步骤 1 的回调入列。框架将回调的工具名与载荷封装为固定的内部展示事件，先 `flush()` 已收到的 ACP 文字，再等待 `context.emit()` 确认持久化，之后才向 Harness 返回成功。Runner 校验状态、租约和代次。以 `{executionId, broker 调用幂等键}` 复用相同输入的结果，并发重试共用一次写入。冲突或该轮第二次独立图表投递返回工具错误。prompt 返回时关闭新投递，取消和异常立即失效，`finally` 注销作用域。工具预览移除 `turnRef`，普通日志保留错误类型与追踪编号。 [ACP 写入器](../packages/ai/src/acp/ai-acp-platform.ts#L1336) · [Broker 调用键](../packages/ai/src/mcp/ai-mcp-broker.ts#L263) · [Runner 事务](../packages/runner/src/runner-store.ts#L1218)
 3. **投影正文。** 按 Runner `sequence` 去重并消费。文字段使用 `executionId` 和该段第一个事件序号作为稳定 ID，后续文字增量聚合至该段。图表使用同一 execution ID 衍生的 `${executionId}:chart` 作为消息与 Surface ID。Activity 关闭前一段正文，在同一回复插入一条 `role: 'activity'` 消息。后续文字开启新段。ACP 工具、计划和审批等事件继续走各自组件，正文连续聚合。独立的 ACP 通知和 MCP 请求可能先后到达，顺序以宿主实际提交为准。验收以真实天气轮次的事件顺序核对画面。
-4. **保存与重放。** 运行中的 `/api/workspace` 返回带序号的事件。页面按回执重置游标，切回同任务从已授权的事件源恢复。`conclude()` 分页读取本轮完整事件并应用同一投影，终态与 `responseMessages` 一起写入现有轮次 JSON 列。ACP 过程摘要仍可独立裁剪。读页暂时失败时返回可重试错误，保留已有记录。Runner 记录已清理且从未结算时沿用现有「结果未知」语义。图表单条 Activity 限 8 KiB，文字沿用 ACP 的输出限制。读取历史直接渲染快照。有投影文字时按段拼成 `output.text` 供 TTS 与上下文使用，避免 ACP 最终文本只包含最后一个原生消息。 [现有轮次更新](../apps/agent/src/lib/server/data.ts#L348) · [ACP 文本累积](../packages/ai/src/acp/ai-acp-client.ts#L459)
+4. **保存与重放。** 运行中的 `/api/workspace` 返回带序号的事件。页面按回执重置游标，切回同任务从已授权的事件源恢复。`conclude()` 分页读取本轮完整事件并应用同一投影，混排回复的 `responseMessages` 随终态写入现有轮次 JSON 列。ACP 过程摘要仍可独立裁剪。读页暂时失败时返回可重试错误，保留已有记录。Runner 记录已清理且从未结算时沿用现有「结果未知」语义。图表单条 Activity 限 8 KiB，文字沿用 ACP 的输出限制。读取历史直接渲染快照。混排回复按段拼接 `output.text` 供 TTS 与上下文使用。纯文字和 JSON 保留 ACP 的最终文本。 [现有轮次更新](../apps/agent/src/lib/server/data.ts#L348) · [ACP 文本累积](../packages/ai/src/acp/ai-acp-client.ts#L459)
 5. **失败处理。** 工具输入拒绝时保持该轮正文可用。若图表在浏览器端校验或加载失败，在卡片位置显示本地化的不可显示状态，前后文字保留。取消或执行失败时，已提交图表仍可查看，轮次显示实际终态。图表按钮只有本地状态，刷新重建该实例。
 
 ## 5. 实施任务及影响
@@ -110,19 +110,20 @@
 
 在 `apps/agent` 的 `/` 注册或登录测试账号，新建天气对话。在设置选择真实 DeepSeek Harness（`adapter: deepseek-harness`）、独占、文字输出，为任务勾选 `render_chart`，在输入框选择「数据可视化」Skill。使用配置了真实模型和通用数据读取能力的 Harness 镜像，预先核对执行节点的 Broker、模型和获准的公共数据源可达。浏览器使用 Playwright 配置指定的 Chrome。 [Agent 配置](../apps/agent/README.md#配置) · [DeepSeek Harness 运行测试](../packages/ai/tests/ai-acp-managed-native.e2e.test.ts) · [Playwright 配置](../apps/agent/playwright.config.ts)
 
-> 我现在在中国上海市，接下来三天会变冷吗？说一下现在的天气，用一张图把当前和未来 72 小时的气温放在一起，最后给一句出门建议。
+> 我现在在中国上海市，接下来三天会变冷吗？说一下现在的天气，用一张图把当前和未来 72 小时的气温放在一起。图上注明数据来源和查询时间，最后给一句出门建议。
 
-上海市是可复验的例子，实测可以替换为测试人员确认的所在城市。当前天气描述应包含天气状态、气温和当地时刻，未来描述应与本轮预报相符。裁定依据是同一轮实际返回的数据，措辞允许变化。应有前文、图表 Activity、后文。本轮的真实数据读取、图表工具调用与截图需能关联到同一个 Runner 回执。另用用户输入的一组经营数据运行同样的 Skill 和图表工具。
+上海市是可复验的例子，实测可以替换为测试人员确认的所在城市。当前天气描述应包含天气状态、气温和当地时刻，未来描述应与本轮预报相符。裁定依据是同一轮实际返回的数据，措辞允许变化。应有前文、图表 Activity、后文。本轮的真实数据读取、图表工具调用与截图需能关联到同一个 Runner 回执。另用用户提供的三天出库量运行同样的 Skill 和图表工具。回复呈现柱状对比、可键盘切换的折线趋势、Markdown 明细表与建议。三行表格和图表数值都须与输入一致。
 
 | 编号 / 截图 | 操作 | 通过判据 |
 | --- | --- | --- |
 | V1 `01-weather-desktop.png` | `1440×1040`，中文，浅色。等待真实轮次完成和默认折线图绘制。 | 同一条回复依次显示当前天气说明、气温图和建议。图上可见当前点、预报时段、城市、`°C`、数据来源和取数时间。图表为一张，当前值和全部预报点与同轮来源记录一致。 |
 | V2 `02-weather-bar.png` | 同一轮，键盘切换到柱状图，悬停任一未来点。 | 截图显示选中态与 Tooltip 的当地日期、时间和气温。所有数据点与折线图一致，切换前后无额外提交或工具调用。 |
 | V3 `03-weather-mobile-history.png` | `390×844`，在新页面从任务历史重开，截取包含图表的窄屏工作台。 | 同一回复恢复原顺序和取数时间，且只有一张图，初始为折线。页面无横向溢出。视口外文字用 DOM 顺序断言补齐，重开不重新查天气。 |
+| V4 `04-business-data.png`、`05-business-line-table.png` | 用真实 Harness 发送三天出库量，在同一回复中查看图表和明细表，再用键盘切换折线。 | 两种图形及表格均可读，数值一致。窄屏刷新后恢复默认柱状和表格。 |
 
-截图用 `testInfo.outputPath()` 保存至 `apps/agent/test-results/`，截屏时禁用动画。报告附提交版本、Harness 镜像版本、模型名、三张截图和该轮事件摘要。在验收测试的授权数据读取链路上记录本轮实际 HTTP 响应的核验字段，包括上游状态、城市及当地时区、当前时刻和取数时间、参与绘图的时间和数值。用这些字段核对 Activity 和图中数值。测试记录使用公开城市数据，剔除认证凭据与内部关联值。
+截图用 `testInfo.outputPath()` 保存至 `apps/agent/test-results/`，截屏时禁用动画。报告附提交版本、Harness 镜像版本、模型名、截图和该轮事件摘要。在验收测试的授权数据读取链路上记录本轮实际 HTTP 响应的核验字段，包括上游状态、城市及当地时区、当前时刻和取数时间、参与绘图的时间和数值。用这些字段核对 Activity 和图中数值。测试记录使用公开城市数据，剔除认证凭据与内部关联值。
 
-固定数据保留为日常回归。受管 ACP fixture 使用相同的工具契约，使用固定数据稳定覆盖通用图表、排序和历史恢复。浏览器走真实的应用读写。隔离 SQLite、上传和向量库目录，用 `HAI_DB_DATABASE`、`HAI_STORAGE_ROOT` 和 `HAI_VECDB_PATH` 指向本轮临时目录，测试完成后清理数据和进程。两类报告分别标注「真实运行」和「固定数据」。 [受管 ACP 测试](../packages/ai/tests/ai-acp-managed.e2e.test.ts) · [现有 UI 截图方式](../apps/agent/e2e/acp-interactions.spec.ts#L280)
+固定数据保留为日常回归。浏览器固定数据回归在真实应用页面替换少量 Runner 事件，稳定覆盖实时图表、顺序和历史快照。独立服务测试验证实际读写。隔离 SQLite、上传和向量库目录，用 `HAI_DB_DATABASE`、`HAI_STORAGE_ROOT` 和 `HAI_VECDB_PATH` 指向本轮临时目录，测试完成后清理数据和进程。两类报告分别标注「真实运行」和「固定数据」。 [受管 ACP 测试](../packages/ai/tests/ai-acp-managed.e2e.test.ts) · [现有 UI 截图方式](../apps/agent/e2e/acp-interactions.spec.ts#L280)
 
 ### 自动化门禁
 
@@ -146,4 +147,4 @@ pnpm --filter agent test:e2e e2e/genui.spec.ts e2e/acp-interactions.spec.ts --wo
 HAI_GENUI_WEATHER_LIVE=1 pnpm --filter agent test:e2e e2e/genui-weather-live.spec.ts --workers=1
 ```
 
-真实天气用例由 `HAI_GENUI_WEATHER_LIVE=1` 启用。启用后，镜像、模型凭据或真实天气源未就绪时报告阻塞。交付签收以 A1–A4 通过及真实运行的 V1–V3 截图为准。当前已完成源码和协议对照，实施和验收记录见任务清单。
+真实用例由 `HAI_GENUI_WEATHER_LIVE=1` 启用。运行 Playwright 前配置真实 Harness 镜像、模型和授权数据源，应用预览会继承测试进程的环境。用 `HAI_GENUI_AUTHORIZED_DATA_TOOL` 指定已登记的通用只读 MCP 工具。数据转发服务将本轮原始天气响应保存到 `HAI_GENUI_WEATHER_EVIDENCE` 指定的文件，供测试核对。若使用 Open-Meteo，请请求 `timeformat=unixtime`。验收环境可通过 `HAI_AGENT_SKILLS` 补充同一个可视化 Skill 所选的数据源及 6 小时间隔采样规则。单独验证故障时，让同一授权数据服务返回受控错误，设置 `HAI_GENUI_WEATHER_SOURCE_UNAVAILABLE=1` 并使用 `--grep '缺少地点'`。交付签收核对 A1–A4，以及天气、经营数据图表和表格截图。实施和验收记录见任务清单。
