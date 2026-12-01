@@ -28,6 +28,7 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 - Separate deployment: API nodes only submit; executors claim jobs and write results back. After a restart, an executor reconciles unsettled jobs by `nodeId`.
 - Isolation: run a command in a fixed image with resource limits, then read an `/output` artifact or capture a workspace snapshot.
 - Tool jobs and warm pools: reserve separate concurrency and resources for frequent tools and start containers in advance. Reconcile a lost job on its original node to release capacity.
+- An authorized single-turn Codex task gets a private, rootless Podman test engine and a bounded filesystem. [Setup and acceptance](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 ## Data Structures
 

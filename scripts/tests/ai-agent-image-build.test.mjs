@@ -67,6 +67,15 @@ describe('aCP Agent image build', () => {
     expect(browser.calls[1].find(value => value.startsWith('HAI_AGENT_PACKAGES='))).not.toContain('libreoffice')
   })
 
+  it('uses the dedicated Codex stage and version for the Podman agent image', async () => {
+    const { calls, run } = driver()
+    const result = await runAgentBuild(['codex-acp', '--engine=podman', '--variant=podman'], run)
+    expect(result.image).toMatch(/^hai-ai\/codex-acp:2\.6\.0-podman-f{64}$/u)
+    expect(calls[1].slice(calls[1].indexOf('--target'), calls[1].indexOf('--target') + 2))
+      .toEqual(['--target', 'podman'])
+    await expect(runAgentBuild(['goose', '--variant=podman'], run)).rejects.toThrow('requires codex-acp')
+  })
+
   it('rejects conflicting options and malformed image IDs before assigning a tag', async () => {
     for (const args of [
       ['codex-acp', '--variant=office', '--go'],

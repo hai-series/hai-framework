@@ -178,6 +178,32 @@ const acpPolicy = {
 
 Podman 容器关闭远程服务的代理自动继承，避免把宿主 `127.0.0.1` 代理带进容器。需要代理时，通过 Agent 或 workspace 的 `environmentRefs` 显式引用容器能访问的代理地址；宿主回环地址不能直接当作容器的宿主地址。
 
+<a id="nested-rootless-podman"></a>
+
+### 让 Codex 在受管任务内运行 Podman 测试
+
+宿主 Runner 用本机 Rootless Podman 创建任务容器。可信启动器在容器内以 UID 1000 启动内层 Rootless Podman，核对 API 就绪后再启动 `codex-acp`。Codex 的工作区权限允许连接本任务的 Unix Socket 和测试端口。用 `podman --remote --url "$PODMAN_TASK_URL" ...` 执行构建和测试。需要使用 Docker API 客户端时，它使用同一任务 Socket 的 `DOCKER_HOST`。
+
+1. 准备使用 cgroup v2、crun 和 `/dev/net/tun` 的 Linux 执行节点。宿主执行账户启用 Rootless Podman，并分配至少 65536 个连续的 subordinate UID 和 GID。
+2. 用 `pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman` 构建专用镜像。在 API 节点与执行节点登记同一个固定 `imageId` 和环境定义，并初始化新的 Runner 存储。
+3. 给执行节点配置 `podmanStorageSlots`。每个路径是独立 ext4 或 XFS 文件系统的真实挂载根，由执行账户持有，权限为 `0700`。给专属分区预留硬容量和 inode。每个文件系统的容量加上 193 MiB 的运行临时空间，不能超过环境的 `scratchMiB`。`capacity.scratchMiB` 另需覆盖同时运行任务的总预留。
+4. `offline` 使用预置镜像和依赖。`internal` 使用预先建立的专用 `podman network create --internal` 网桥，只连接经部署方授权的模型网关和依赖代理。内网预设在同一节点同一时刻运行一个双层 Podman 任务。网关持有上游密钥，任务使用独立、短期凭据。Runner 初始化时实际验证内层构建、运行和 API 就绪，探针失败的环境不参与该节点的任务领取。
+5. 由可信服务实现 `acpPolicy.allowNestedPodman(subject, target)`，按租户、用户、`target.agentId`、`target.environmentId` 和已授权项目核验。工作区与补丁继续用 `allowWorkspace`、`resolveProject` 和 `publishProject`。
+
+```ts
+const result = await ai.acp.scoped(subject).run({
+  agentId: 'codex',
+  workspaceId: 'integration-project',
+  prompt: '启动测试依赖并运行集成测试',
+  execution: { mode: 'task', environmentId: 'codex-podman' },
+  permissions: { profile: 'workspace' },
+})
+if (!result.success)
+  throw new Error(result.error.message)
+```
+
+内层引擎与 Agent、测试服务共用任务外层的 CPU、内存和进程限额。工作区、镜像、卷和写入日志使用本任务的盘。任务结束后，Runner 从原节点核对并清理外层容器和磁盘目录。未核验的 `unknown` 继续占用容量。清理后如果节点启动时没有空闲磁盘通过探针，重启节点以重新准入。 [Runner 配置](../configuration/runner.md#runner-container) · [执行记录](../data/runner.md#table-hai-runner-executions)
+
 ## 登记模型、智能体和工作区
 
 生产先初始化共享 RelDB/网络向量库，或注入满足要求的共享 AI Store；开发可使用临时 Store，但关闭后不保留登记与会话记录。AI 按 `ai.init → use → ai.close` 使用。生成模板默认没有接入 AI；安装依赖后去掉 `_ai.yml` 的一层外层注释，补充初始化、关闭及应用接口，配置文件存在不代表业务已经接通。

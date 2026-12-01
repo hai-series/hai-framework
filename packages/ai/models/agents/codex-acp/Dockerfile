@@ -1,4 +1,4 @@
-FROM docker.io/library/node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c
+FROM docker.io/library/node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS base
 ARG DEBIAN_MIRROR=https://deb.debian.org/debian
 ARG DEBIAN_SECURITY_MIRROR=https://deb.debian.org/debian-security
 ARG HAI_AGENT_PACKAGES=
@@ -10,12 +10,30 @@ RUN set -efu; packages="git ca-certificates bubblewrap"; \
     sed -i -e "s|http://deb.debian.org/debian-security|${DEBIAN_SECURITY_MIRROR}|g" -e "s|http://deb.debian.org/debian|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
     apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; apt-get install -y --no-install-recommends $packages $HAI_AGENT_PACKAGES; \
     rm -rf /var/lib/apt/lists/*; git --version; node --version
-# ACP 适配器和原生 Codex CLI 都是镜像的明确组成部分，版本需匹配。
-RUN npm install --global @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
-    && codex --version && codex-acp --version
 RUN mkdir -p /workspace /state && chown node:node /workspace /state
-USER node
 ENV HOME=/state
 WORKDIR /workspace
 ENTRYPOINT ["codex-acp"]
 CMD []
+
+FROM base AS standard
+# ACP 适配器和原生 Codex CLI 都是镜像的明确组成部分，版本需匹配。
+RUN npm install --global @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
+    && codex --version && codex-acp --version
+USER node
+
+FROM base AS podman
+RUN set -eu; \
+    apt-get -o Acquire::Retries=2 update; \
+    apt-get install -y --no-install-recommends podman uidmap crun slirp4netns netavark aardvark-dns iptables iproute2 libcap2-bin util-linux busybox-static; \
+    rm -rf /var/lib/apt/lists/*; \
+    sed -i 's/^node:.*/node:20000:32768/' /etc/subuid /etc/subgid; \
+    chmod u-s /usr/bin/newuidmap /usr/bin/newgidmap; \
+    setcap cap_setuid=ep /usr/bin/newuidmap; \
+    setcap cap_setgid=ep /usr/bin/newgidmap
+# 2.6.0 支持从 ACP 会话选择 Codex 命名权限配置。
+RUN npm install --global @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0 \
+    && codex --version && codex-acp --version
+COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman
+COPY podman-containers.conf /usr/local/share/hai-podman/containers.conf
+USER node

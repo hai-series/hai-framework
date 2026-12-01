@@ -166,11 +166,13 @@ maxRunningPerScope: 2
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` 或 `"docker"` | `"podman"` | 执行节点用于启动容器作业的本地引擎 |
+| `podmanStorageSlots` | 最多 32 个规范化 Linux 绝对路径 | `[]` | 执行节点的独立 ext4/XFS 挂载根。每个挂载独占一个运行任务 |
 | `environments` | 对象数组，最多 1000 项 | `[]` | 允许任务使用的容器环境。各环境的 `id` 必须唯一 |
 | `environments[].id` | 1–100 个 ASCII 字母、数字、下划线、点或连字符 | 每项必填 | 应用在提交时使用的 `environmentId` |
 | `environments[].image` | 最长 255 个字符的固定镜像引用 | 每项必填 | 使用本地镜像 ID `sha256:<64 位十六进制>` 或已准备的 `镜像名@sha256:<64 位十六进制>`。摘要使用小写字母 |
 | `environments[].backend` | 仅 `"container"` | `"container"` | 指定容器执行 |
 | `environments[].architecture` | `"x64"` 或 `"arm64"` | 可省略 | 指定时仅匹配该架构的执行节点 |
+| `environments[].runtimeProfile` | `"nested-rootless-podman"` | 可省略 | 为显式 ACP 单轮启用专属内层 Rootless Podman |
 | `environments[].capabilities` | 字符串数组，最多 64 项。元素格式与 `id` 一致 | `[]` | 供调用方选择环境或校验能力的标签 |
 | `environments[].resources` | 资源对象 | 每项必填 | 单次容器执行的四项资源上限 |
 | `environments[].resources.cpu` | 核心数，大于 0 且不超过 1024，可用小数 | 必填 | 容器 CPU 上限 |

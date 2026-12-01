@@ -1,6 +1,7 @@
 import type { HaiResult } from '@h-ai/core'
 import type { RunnerConfig } from './runner-config.js'
 import type { WarmContainer } from './runner-container.js'
+import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerClaim, RunnerStore } from './runner-store.js'
 import type { RunnerContext, RunnerFunctions, RunnerHandler, RunnerJson, RunnerLaunch, RunnerOwner, RunnerProcess, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
@@ -82,6 +83,7 @@ function bounded(input: unknown) {
 interface RunnerRuntime {
   readonly config: RunnerConfig | undefined
   readonly store: RunnerStore | undefined
+  readonly podmanAdmission: PodmanAdmission
   readonly owner: RunnerOwner | undefined
   readonly closingRequested: boolean
 }
@@ -242,7 +244,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
               return lease.success && lease.data === 'running'
             })
           : await startContainer(settings.engine, environment, resources, options, abort.signal, (identity, previous) =>
-              current.recordContainer(claim.id, identity, previous))
+              current.recordContainer(claim.id, identity, previous), false, runtime.podmanAdmission.get(environment.id))
         if (!started.success && started.error.code === HaiRunnerError.CLEANUP_UNCONFIRMED.code)
           uncertain = true
         return started
@@ -565,7 +567,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         return invalidRunnerInput()
       const pool = parsed.data
       const environment = config.environments.find(item => item.id === pool.environmentId)
-      if (!environment || environment.networkPolicy !== 'offline' || environment.resources.scratchMiB < 4
+      if (!environment || environment.runtimeProfile || environment.networkPolicy !== 'offline' || environment.resources.scratchMiB < 4
         || (config.executor && !handlers.has(pool.kind))) {
         return invalidRunnerInput()
       }

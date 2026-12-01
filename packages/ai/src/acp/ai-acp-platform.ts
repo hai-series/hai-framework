@@ -15,7 +15,7 @@ import { CreateElicitationRequest } from '@agentclientprotocol/sdk'
 import { core } from '@h-ai/core'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv'
 import { z } from 'zod'
-import { nativeAdapterCapabilities, resolveAgentModels, resolveEnvironment } from './ai-acp-adapters.js'
+import { codexPodmanProfile, nativeAdapterCapabilities, resolveAgentModels, resolveEnvironment } from './ai-acp-adapters.js'
 import { connectACP } from './ai-acp-client.js'
 import { acpError, ACPFailure } from './ai-acp-errors.js'
 import { acpDisplayText, canEditSessionConfig, displayCommands, displayConfig, displayPlan, displayTerminal, displayToolContent, elicitationDecisionSchema, elicitationFormSchema, elicitationUrl, sessionConfigChangeSchema, validElicitationContent, validSessionConfigValue } from './ai-acp-interactions.js'
@@ -53,6 +53,12 @@ const logger = core.logger.child({ module: 'ai', scope: 'acp-maintenance' })
 export interface ACPPlatformPolicy {
   /** 只接受已由应用确认的主体和 Agent。默认禁止完全访问。 */
   allowFullAccess?: (scope: RunnerScope, agentId: string) => boolean | Promise<boolean>
+  /** 授予显式单轮任务控制专属 Rootless Podman 的权限。默认拒绝。 */
+  allowNestedPodman?: (scope: RunnerScope, target: {
+    agentId: string
+    environmentId: string
+    workspaceId?: string
+  }) => boolean | Promise<boolean>
   /** 自动模式下明确允许同一用户复用独占 Worker。 */
   preferUserWorker?: (scope: RunnerScope, agentId: string) => boolean | Promise<boolean>
   /** 检查当前主体是否能使用选定工具，每轮重新校验。 */
@@ -573,9 +579,19 @@ export function createACPPlatform(deps: {
       ? agent.environmentIds.filter(id => id === requestedEnvironment)
       : agent.environmentIds
     const environment = candidates.map(id => service.environment(id)).find(candidate => candidate.success
+      && (!candidate.data.runtimeProfile || (input.execution?.mode === 'task' && input.execution.environmentId === candidate.data.id))
       && requirements.every(capability => candidate.data.capabilities.includes(capability)))
     if (!environment?.success)
       throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
+    const runtimeProfile = environment.data.runtimeProfile
+    if (runtimeProfile && (agent.adapter !== 'codex' || permissions.profile !== 'workspace' || !policy?.allowNestedPodman
+      || (checkAccess && !await policy.allowNestedPodman(scope, {
+        agentId: agent.id,
+        environmentId: environment.data.id,
+        workspaceId,
+      })))) {
+      throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
+    }
     const resources = {
       ...environment.data.resources,
       ...options.execution.resources,
@@ -606,6 +622,7 @@ export function createACPPlatform(deps: {
       requestedMode,
       resolvedMode,
       environmentId: environment.data.id,
+      ...(runtimeProfile && { runtimeProfile }),
       ...(workspaceId && { workspaceId }),
       image: environment.data.image,
       resources,
@@ -703,6 +720,7 @@ export function createACPPlatform(deps: {
       modelId: effective.modelId,
       statePath: '/state',
       permissionProfile: effective.permissions.profile,
+      runtimeProfile: effective.runtimeProfile,
       shared: effective.resolvedMode === 'shared',
       nativeOptions,
       reasoningEffort: effective.model.reasoningEffort,
@@ -1148,6 +1166,8 @@ export function createACPPlatform(deps: {
           throw new ACPFailure('unsupported', { parameter: 'tools.allow' })
         const native = await channel.createSession('/workspace', tools?.servers)
         worker.nativeIds.set(id, native.sessionId)
+        if (base.runtimeProfile && native.modes?.currentModeId !== `permission-profile:${codexPodmanProfile}`)
+          throw new ACPFailure('unsupported', { parameter: 'permissions.profile' })
         interaction.config ??= native.configOptions?.slice(0, 32)
         worker.interactions.set(id, interaction)
       }
@@ -1174,7 +1194,7 @@ export function createACPPlatform(deps: {
     if (command.op === 'open')
       return null
     const interaction = worker.interactions.get(id)
-    const configEditable = binding.mode !== 'shared' && !!policy?.allowSessionConfig
+    const configEditable = !base.runtimeProfile && binding.mode !== 'shared' && !!policy?.allowSessionConfig
     if (command.op === 'config') {
       const { id: configId, value } = sessionConfigChangeSchema.parse(command.config)
       const option = interaction?.config?.find(option => option.id === configId)
@@ -1609,6 +1629,8 @@ export function createACPPlatform(deps: {
       const service = getRunner()
       const subject = scope()
       const { effective, toolIds, context } = await plan(subject, request)
+      if (effective.runtimeProfile && !singleTurn)
+        throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
       if (historySummary !== undefined && effective.resolvedMode === 'shared')
         throw new ACPFailure('unsupported', { parameter: 'historySummary' })
       const workerScope = effective.resolvedMode === 'shared'

@@ -164,11 +164,13 @@ maxRunningPerScope: 2
 | パス | 型と指定可能な値 | 既定値または必須条件 | 用途 |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` または `"docker"` | `"podman"` | 実行ノードがコンテナージョブを起動するためのローカルエンジン |
+| `podmanStorageSlots` | 正規化された Linux 絶対パスを最大 32 件 | `[]` | 実行ノード専用の ext4 または XFS マウント。各マウントで実行タスク 1 件を確保します |
 | `environments` | オブジェクトの配列、最大 1000 項目 | `[]` | ジョブが利用できるコンテナー環境。各環境に一意の `id` を割り当てます |
 | `environments[].id` | ASCII 英数字、アンダースコア、ピリオド、ハイフンで 1～100 文字 | 各項目で必須 | ジョブの投入時に `environmentId` に指定する値 |
 | `environments[].image` | 固定されたイメージ参照、最大 255 文字 | 各項目で必須 | ローカルイメージ ID `sha256:<64 桁の 16 進数>`、または準備済みの `イメージ名@sha256:<64 桁の 16 進数>`。ダイジェスト内の英字は小文字 |
 | `environments[].backend` | `"container"` のみ | `"container"` | コンテナーでの実行を指定 |
 | `environments[].architecture` | `"x64"` または `"arm64"` | 省略可 | 指定したアーキテクチャの実行ノードに限定 |
+| `environments[].runtimeProfile` | `"nested-rootless-podman"` | 省略可 | 明示された単一ターン ACP タスクに専用の内側 Rootless Podman を割り当てます |
 | `environments[].capabilities` | 文字列の配列、最大 64 項目。要素は `id` と同じ形式 | `[]` | 呼び出し側が環境を選択したり機能を確認したりするためのラベル |
 | `environments[].resources` | リソースオブジェクト | 各項目で必須 | 1 回のコンテナー実行に適用する 4 種類のリソース上限 |
 | `environments[].resources.cpu` | 0 より大きく 1024 以下の CPU コア数。小数可 | 必須 | コンテナーの CPU 上限 |

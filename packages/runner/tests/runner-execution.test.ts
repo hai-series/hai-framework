@@ -33,6 +33,69 @@ afterEach(async () => {
 })
 
 describe('managed execution', () => {
+  it('accepts the nested Podman definition on API nodes and rejects tools and reused workers', async () => {
+    expect(await runner.init({
+      nodeId: 'alpha',
+      executor: false,
+      environments: [
+        {
+          id: 'container-tests',
+          image: `sha256:${'a'.repeat(64)}`,
+          runtimeProfile: 'nested-rootless-podman',
+          resources: { ...capacity, scratchMiB: 256 },
+        },
+      ],
+    })).toMatchObject({ success: true })
+    const task = {
+      scope,
+      kind: 'verify',
+      input: null,
+      environmentId: 'container-tests',
+    }
+    expect(await runner.submit({ ...task, capacityClass: 'tool' }))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.INVALID.code },
+      })
+    expect(await runner.submit({ ...task, reuseKey: 'shared' }))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.INVALID.code },
+      })
+    expect(await runner.submit(task)).toMatchObject({
+      success: true,
+      data: { status: 'queued' },
+    })
+  })
+
+  it('does not claim nested Podman jobs when the executor has no admitted disk', async () => {
+    const handle = vi.fn(async () => 'started')
+    expect(await runner.init({
+      nodeId: 'alpha',
+      pollMs: 10,
+      environments: [
+        {
+          id: 'container-tests',
+          image: `sha256:${'a'.repeat(64)}`,
+          runtimeProfile: 'nested-rootless-podman',
+          resources: { ...capacity, scratchMiB: 256 },
+        },
+      ],
+    })).toMatchObject({ success: true })
+    expect(runner.register('verify', handle).success).toBe(true)
+    const request = await runner.submit({
+      scope,
+      kind: 'verify',
+      input: null,
+      environmentId: 'container-tests',
+      queueTimeoutMs: 60,
+    })
+    if (!request.success)
+      throw new Error(request.error.message)
+    await status(request.data.id, 'failed')
+    expect(handle).not.toHaveBeenCalled()
+  })
+
   it('does not start a removed handler when an in-flight claim completes after deregistration', async () => {
     expect((await runner.init({ nodeId: 'alpha', pollMs: 20 })).success).toBe(true)
     const entered = Promise.withResolvers<void>()

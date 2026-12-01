@@ -24,6 +24,7 @@ const variants = {
     'fonts-noto-cjk',
   ],
   browser: ['chromium', 'fonts-liberation', 'fonts-noto-cjk'],
+  podman: [],
   developer: [
     'build-essential',
     'python3',
@@ -69,6 +70,8 @@ export async function runAgentBuild(argv, run = execute) {
     throw new Error('Invalid container engine')
   if (!Object.hasOwn(variants, variant))
     throw new Error(`Unknown variant: ${variant}`)
+  if (variant === 'podman' && name !== 'codex-acp')
+    throw new Error('The podman variant requires codex-acp')
   const selectedLanguages = Object.keys(languages).filter(language => values[language])
   if (variant !== 'developer' && selectedLanguages.length)
     throw new Error('Java, Rust and Go require --variant=developer')
@@ -106,6 +109,14 @@ export async function runAgentBuild(argv, run = execute) {
       iidfile,
       '--build-arg',
       `HAI_AGENT_PACKAGES=${packages.join(' ')}`,
+      ...(name === 'codex-acp'
+        ? [
+            '--target',
+            variant === 'podman'
+              ? 'podman'
+              : 'standard',
+          ]
+        : []),
       '--label',
       `org.hai.agent.variant=${variant}`,
       '--label',
@@ -117,7 +128,7 @@ export async function runAgentBuild(argv, run = execute) {
       throw new Error('Container engine returned an invalid image ID')
     const imageId = `sha256:${digest}`
     const image = `${manifest.image}:${[
-      manifest.version,
+      manifest.variants?.[variant]?.version ?? manifest.version,
       variant,
       ...selectedLanguages,
       digest,

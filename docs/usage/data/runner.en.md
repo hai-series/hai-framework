@@ -108,6 +108,7 @@ Using the monthly report as an example, the four tables divide the work like thi
 | `memory_mib` | `BIGINT` | No | — | Memory reserved by the scheduler, in MiB. | `0` |
 | `pids` | `BIGINT` | No | — | Process budget reserved by the scheduler. | `0` |
 | `scratch_mib` | `BIGINT` | No | — | Writable temporary storage reserved by the scheduler, in MiB. | `0` |
+| `nested_podman` | `BIGINT` | No | `0` | Set to `1` for nested Podman. Counts toward disk slots on claim. Unreconciled `unknown` rows still reserve a slot. | `1` |
 | `result_json` | `JSON` | Yes | — | Committed successful result stored under `value` and exposed as `output`. | `{"value":{"month":"2026-11","rows":120}}` |
 | `created_at` | `BIGINT` | No | — | Time at which Runner first wrote the execution row. | `1796083200000` |
 | `updated_at` | `BIGINT` | No | — | Most recent recorded update time, for example after renewing or reaching a terminal state. | `1796083202000` |
@@ -120,6 +121,8 @@ Using the monthly report as an example, the four tables divide the work like thi
 | `pool_fingerprint` | `TEXT` | Yes | — | Pool and environment snapshot fingerprint used to verify requests. Claiming matches the environment, concurrency group and limits. `minReady` sets the warm target. | `NULL` |
 | `pool_limit` | `BIGINT` | Yes | — | Warm pool total capacity, `maxTotal`. | `NULL` |
 | `warm_state` | `TEXT` | Yes | — | Standby container records use `starting`, `ready`, or `transferred`. Ordinary executions leave this field empty. MCP tool warm pools track containers with these three states. | `NULL` |
+
+`container_json.podmanDisk` records the task mount path and its `dev:ino` identity. The original node verifies the attempt, outer container, and mount, then removes the task directory before releasing the reservation. Initialize a fresh Runner database when deploying this schema.
 
 The primary key protects the execution ID, and a unique constraint protects non-null reuse keys. Other indexes support claims, quotas and cleanup.
 

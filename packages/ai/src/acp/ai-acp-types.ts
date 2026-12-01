@@ -97,6 +97,8 @@ export interface ACPAgentAdapterInput {
   statePath: string
   /** 受管任务请求的权限范围。 */
   permissionProfile?: 'read-only' | 'workspace' | 'full-access'
+  /** 由受管计划确定，原生 Codex 允许任务内测试服务连接。 */
+  runtimeProfile?: import('@h-ai/runner').RunnerEnvironment['runtimeProfile']
   /** 为经过隔离验证的原生适配器启用只读共享启动配置。 */
   shared?: boolean
   /** 已由适配器 Schema 校验的原生扩展选项。 */

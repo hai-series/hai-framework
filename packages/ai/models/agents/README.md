@@ -24,15 +24,18 @@ pnpm --filter @h-ai/ai agent:build goose --variant=office
 | `hai-ai/deepseek-harness` | dsh 0.2.1-rc.5，profile=acp                                    | 原生 stdio 会话与工具结果         |
 | `hai-ai/goose`            | 官方 linux/amd64 musl 二进制，`goose acp` stdio 或原生 HTTP/WS | 原生 ACP 会话、工具事件和工程文件 |
 
-| 变体        | 基于 minimal 增加的内容                                                    |
-| ----------- | -------------------------------------------------------------------------- |
-| `minimal`   | Git、Node 24、证书及原生 Agent 所需运行时；Codex 另含 Debian 的 bubblewrap |
-| `documents` | Python 3、DOCX/XLSX 库和 Poppler                                           |
-| `office`    | documents 内容、LibreOffice Writer/Calc/Impress 和字体                     |
-| `browser`   | Chromium 和字体                                                            |
-| `developer` | 编译基础工具、Python 3、pip 和 venv，可另选 JDK、Rust/Cargo、Go            |
+| 变体        | 基于 minimal 增加的内容                                                                |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `minimal`   | Git、Node 24、证书及原生 Agent 所需运行时；Codex 另含 Debian 的 bubblewrap             |
+| `documents` | Python 3、DOCX/XLSX 库和 Poppler                                                       |
+| `office`    | documents 内容、LibreOffice Writer/Calc/Impress 和字体                                 |
+| `browser`   | Chromium 和字体                                                                        |
+| `podman`    | Codex 0.166.0 和 codex-acp 2.6.0。增加 Rootless Podman、crun、网络组件和 Runner 启动器 |
+| `developer` | 编译基础工具、Python 3、pip 和 venv，可另选 JDK、Rust/Cargo、Go                        |
 
 运行 Codex 工作区沙箱要求宿主容器引擎支持 bubblewrap。Chromium 镜像需要满足浏览器沙箱和部署网络策略。固定的文档、Office、OCR 和浏览器作业另有独立镜像。[独立工具镜像](../../../tools/jobs/README.md)
+
+双层 Rootless 任务用 `agent:build codex-acp --variant=podman --engine=podman` 构建镜像。节点登记返回的 `imageId`，并为该环境配置独立任务盘。启动器在执行 Codex 前验活文件 Socket。 [节点配置和运行验收](../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 在 developer 变体按需增加工具链。
 
@@ -98,7 +101,7 @@ acp:
 
 ## 配置
 
-原生版本、程序和传输见各目录的 `agent.json`。构建选项包括 `--engine=auto|podman|docker`、`--variant=minimal|documents|office|browser|developer` 及 developer 的 `--java`、`--rust`、`--go`。
+原生版本、程序和传输见各目录的 `agent.json`。构建选项包括 `--engine=auto|podman|docker`、`--variant=minimal|documents|office|browser|developer|podman` 及 developer 的 `--java`、`--rust`、`--go`。
 
 DeepSeek Harness 镜像设置 `NARB_DISABLE_NATIVE_CACHE=1`，从镜像内直接加载 npm 安装的原生扩展。Docker 受管 Worker 的 `/tmp` 可以继续使用 `noexec`。已有镜像需要重新构建，并将执行环境指向新镜像 ID。
 

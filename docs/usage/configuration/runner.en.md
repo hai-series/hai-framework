@@ -162,11 +162,13 @@ Register two kinds of images here: agent images for `@h-ai/ai` (built with `pnpm
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` or `"docker"` | `"podman"` | Local engine used by the executor to launch container jobs |
+| `podmanStorageSlots` | Up to 32 normalized absolute Linux paths | `[]` | Dedicated ext4 or XFS mount roots on the executor. Each mount admits one running task |
 | `environments` | Array of up to 1000 objects | `[]` | Container environments available to jobs. Each environment has a unique `id` |
 | `environments[].id` | 1–100 ASCII letters, digits, underscores, dots, or hyphens | Required on each entry | Value used for `environmentId` at submission |
 | `environments[].image` | Pinned image reference of up to 255 characters | Required on each entry | Use a local image ID `sha256:<64 hexadecimal digits>` or a prepared `image-name@sha256:<64 hexadecimal digits>` reference. Digest letters must be lowercase |
 | `environments[].backend` | `"container"` | `"container"` | Selects container execution |
 | `environments[].architecture` | `"x64"` or `"arm64"` | Optional | When set, selects executors of that architecture |
+| `environments[].runtimeProfile` | `"nested-rootless-podman"` | Optional | Gives an explicit single-turn ACP task a private rootless Podman engine |
 | `environments[].capabilities` | Array of up to 64 strings in the same format as `id` | `[]` | Labels that callers use to select an environment or check its capabilities |
 | `environments[].resources` | Resource object | Required on each entry | Four resource limits for a single container execution |
 | `environments[].resources.cpu` | CPU cores, greater than 0 and at most 1024. Fractions allowed | Required | Container CPU limit |

@@ -2,6 +2,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { DmlOperations, ReldbFunctions, ReldbTableDef } from '@h-ai/reldb'
 import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } from './runner-config.js'
 import type { RunnerContainerIdentity } from './runner-container.js'
+import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
 import type { RunnerEvent, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
@@ -67,6 +68,7 @@ const executions: ReldbTableDef = {
   memory_mib: integer,
   pids: integer,
   scratch_mib: integer,
+  nested_podman: { ...integer, defaultValue: 0 },
   result_json: payload,
   created_at: integer,
   updated_at: integer,
@@ -438,12 +440,24 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
  * 管理任务持久化、资源预留和条件提交。
  * @example 模块内部上下文
  * ```ts
- * function controller(config: RunnerConfig, owner: RunnerOwner) { return makeStore(config, owner) }
+ * function controller(config: RunnerConfig, owner: RunnerOwner) { return makeStore(config, owner, new Map()) }
  * ```
  */
-export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess?: RunnerProcessIdentity) {
+export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmission: PodmanAdmission, ownerProcess?: RunnerProcessIdentity) {
   const envById = new Map(config.environments.map(item => [item.id, item]))
-  const envKeys = config.environments.filter(item => !item.architecture || item.architecture === process.arch).map(item => hash(item))
+  const localEnvironments = config.environments.filter(item => !item.architecture || item.architecture === process.arch)
+  const envKeys = localEnvironments.filter(item => !item.runtimeProfile).map(item => hash(item))
+  const nestedEnvironments = localEnvironments.flatMap((item) => {
+    const slots = podmanAdmission.get(item.id)
+    return slots?.length
+      ? [
+          {
+            key: hash(item),
+            slots: item.network ? 1 : slots.length,
+          },
+        ]
+      : []
+  })
   const databaseType = reldb.config?.type
   const now = clock()
   const resultValue = databaseType === 'postgresql'
@@ -671,6 +685,12 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           return missing()
         if (request.environmentId && !environment)
           return missing()
+        if (environment?.runtimeProfile && (request.capacityClass !== 'default' || request.warmPool || request.reuseKey
+          || (request.resources?.scratchMiB !== undefined && request.resources.scratchMiB !== environment.resources.scratchMiB)
+          || (request.resources?.pids !== undefined && request.resources.pids < 32)
+          || (request.resources?.memoryMiB !== undefined && request.resources.memoryMiB < 256))) {
+          return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
+        }
         const resources = environment
           ? {
               ...environment.resources,
@@ -708,8 +728,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         }
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
           (id, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
-            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
+            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, nested_podman, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
           id,
           scopeKey,
           reuse,
@@ -724,6 +744,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           request.parentId ?? null,
           request.queueTimeoutMs,
           ...columns(resources),
+          Number(!!environment?.runtimeProfile),
           request.capacityClass,
           request.concurrency
             ? hash([request.kind, request.concurrency.key])
@@ -926,9 +947,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           : category === 'control'
             ? config.maxControlRunning
             : config.maxRunning
-        const reserved = data(await sql.get<{ active: number | string, cpu: number | string, memory: number | string, pids: number | string, scratch: number | string }>(
+        const reserved = data(await sql.get<{ active: number | string, cpu: number | string, memory: number | string, pids: number | string, scratch: number | string, nested: number | string }>(
           `SELECT COUNT(*) AS active, COALESCE(SUM(cpu_milli),0) AS cpu, COALESCE(SUM(memory_mib),0) AS memory,
-             COALESCE(SUM(pids),0) AS pids, COALESCE(SUM(scratch_mib),0) AS scratch
+             COALESCE(SUM(pids),0) AS pids, COALESCE(SUM(scratch_mib),0) AS scratch, COALESCE(SUM(nested_podman),0) AS nested
            FROM ${EXECUTIONS} WHERE owner_node = ? AND capacity_class = ? AND ${ACTIVE} AND parent_id ${parentFilter}`,
           [owner.nodeId, capacityClass],
         ))
@@ -939,6 +960,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           ? pools.flatMap((pool) => {
               const environment = envById.get(pool.environmentId)
               return environment
+                && !environment.runtimeProfile
                 ? [
                     [
                       hash(environment),
@@ -959,8 +981,14 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
             AND w.leased_until > ${now} AND w.run_until > ${now})`
           : '1 = 0'
         const canStartCold = Number(reserved.active) < maxRunning
-        const eligibleEnvironment = envKeys.length
-          ? ` OR q.environment_key IN (${envKeys.map(() => '?').join(',')})`
+        const eligibleKeys = category === 'default'
+          ? [
+              ...envKeys,
+              ...nestedEnvironments.filter(item => item.slots > Number(reserved.nested)).map(item => item.key),
+            ]
+          : envKeys
+        const eligibleEnvironment = eligibleKeys.length
+          ? ` OR q.environment_key IN (${eligibleKeys.map(() => '?').join(',')})`
           : ''
         const [cpu, memory, pids, scratch] = columns(category === 'tool'
           ? config.toolCapacity
@@ -998,7 +1026,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           owner.nodeId,
           owner.generation,
           ...kinds,
-          ...envKeys,
+          ...eligibleKeys,
           ...compatiblePools.flat(),
           ...(category === 'tool'
             ? warmIds

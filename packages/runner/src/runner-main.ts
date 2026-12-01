@@ -1,5 +1,6 @@
 import type { HaiResult } from '@h-ai/core'
 import type { RunnerConfig, RunnerConfigInput } from './runner-config.js'
+import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerStore } from './runner-store.js'
 import type { RunnerFunctions, RunnerOwner } from './runner-types.js'
 import { randomUUID } from 'node:crypto'
@@ -7,6 +8,7 @@ import { core } from '@h-ai/core'
 import { RunnerConfigSchema } from './runner-config.js'
 import { createRunnerExecution, invalidRunnerInput } from './runner-execution.js'
 import { runnerM } from './runner-i18n.js'
+import { admitNestedPodman } from './runner-podman.js'
 import { readRunnerProcess } from './runner-process.js'
 import { makeStore, readyStore } from './runner-store.js'
 import { HaiRunnerError } from './runner-types.js'
@@ -29,6 +31,7 @@ import { HaiRunnerError } from './runner-types.js'
 export function createRunner(): RunnerFunctions {
   let config: RunnerConfig | undefined
   let store: RunnerStore | undefined
+  let podmanAdmission: PodmanAdmission = new Map()
   let owner: RunnerOwner | undefined
   let initializing = false
   let closing: Promise<HaiResult<void>> | undefined
@@ -36,6 +39,7 @@ export function createRunner(): RunnerFunctions {
   const execution = createRunnerExecution({
     get config() { return config },
     get store() { return store },
+    get podmanAdmission() { return podmanAdmission },
     get owner() { return owner },
     get closingRequested() { return closingRequested },
   })
@@ -57,12 +61,13 @@ export function createRunner(): RunnerFunctions {
       const ready = await readyStore()
       if (!ready.success)
         return ready
+      podmanAdmission = await admitNestedPodman(parsed.data)
       owner = {
         nodeId: parsed.data.nodeId,
         generation: randomUUID(),
       }
       config = parsed.data
-      store = makeStore(config, owner, config.executor
+      store = makeStore(config, owner, podmanAdmission, config.executor
         ? await readRunnerProcess()
         : undefined)
       execution.start(config)
@@ -90,6 +95,7 @@ export function createRunner(): RunnerFunctions {
       config = undefined
       owner = undefined
       store = undefined
+      podmanAdmission = new Map()
       closingRequested = false
     }).finally(() => { closing = undefined })
     return closing
