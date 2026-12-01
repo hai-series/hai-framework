@@ -11,13 +11,28 @@ function safeStyle(value: string) {
   return core.sanitize.sanitizeText(value).replace(/(?:url|@import)\s*\([^)]*\)|@import\s+["'][^"']+["']|\bcontent\s*:[^;}]+/gi, '')
 }
 
+/**
+ * 从一次完整快照开始的回放片段，记录开始毫秒数、序列化事件和编码字节数。
+ * @example 模块内部上下文
+ * ```ts
+ * function segmentAge(segment: ReplaySegment, now: number) {
+ *   return now - segment.since
+ * }
+ * ```
+ */
 interface ReplaySegment {
   since: number
   lines: string[]
   bytes: number
 }
 
-/** 对采集及读取的回放事件都做清洗。回放 iframe 另有限制网络和脚本的 CSP。 */
+/**
+ * 清洗采集和读取到的回放事件，遮蔽文本并移除外部资源属性。超出深度上限时抛错。回放 iframe 仍需自己的 CSP。
+ * @example 模块内部上下文
+ * ```ts
+ * const clean = sanitizeReplayEvent({ tagName: 'a', attributes: { href: '/orders' }, text: 'Orders' })
+ * ```
+ */
 export function sanitizeReplayEvent(value: unknown): unknown {
   function visit(input: unknown, depth: number): unknown {
     if (depth > 64)
@@ -75,7 +90,16 @@ function jsonFile(name: string, lines: string[]) {
     : undefined
 }
 
-/** 由已登录的反馈弹窗拥有。缓冲只在当前页面内存中保留。 */
+/**
+ * 按服务端设置开启当前页面的日志和回放缓冲。宿主应在切换登录身份或卸载时关闭采集器。
+ * @example 模块内部上下文
+ * ```ts
+ * function collectWhileSignedIn(settings: FeedbackLimits) {
+ *   const collector = startBrowserFeedbackCapture(settings)
+ *   return { snapshot: collector.snapshot, close: collector.close }
+ * }
+ * ```
+ */
 export function startBrowserFeedbackCapture({ limits, capture }: FeedbackLimits) {
   const windowMs = capture.windowSeconds * 1000
   const maxLogBytes = Math.min(limits.maxFileBytes, capture.maxLogBytes)

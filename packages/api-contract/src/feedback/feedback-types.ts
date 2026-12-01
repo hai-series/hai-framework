@@ -28,7 +28,18 @@ export interface FeedbackContext {
   permissions?: readonly string[]
 }
 
-/** HTTP 反馈适配器使用的服务状态及会话操作。 */
+/**
+ * HTTP 反馈适配器使用的服务状态及会话操作。范围由可信宿主传入，失败通过 HaiResult 返回。
+ * @example
+ * ```ts
+ * import type { FeedbackContext, FeedbackHttpOperations } from '@h-ai/api-contract/feedback'
+ * async function countOwnReports(operations: FeedbackHttpOperations, context: FeedbackContext) {
+ *   const result = await operations.listMine({ page: 1 }, context)
+ *   if (!result.success) return result.error
+ *   return result.data.total
+ * }
+ * ```
+ */
 export interface FeedbackHttpOperations {
   readonly isInitialized: boolean
   getLimits: (context: FeedbackContext) => Promise<HaiResult<FeedbackLimits>>

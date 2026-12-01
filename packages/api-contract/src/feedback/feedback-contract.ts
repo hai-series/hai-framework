@@ -16,7 +16,14 @@ import {
   FeedbackSubmitInputSchema,
 } from './feedback-schemas.js'
 
-/** 宿主按需挂载的反馈契约；身份和业务范围来自服务端授权。 */
+/**
+ * 宿主按需挂载的反馈路由契约。身份和业务范围来自服务端授权。
+ * @example
+ * ```ts
+ * import { apiContract } from '@h-ai/api-contract/feedback'
+ * const listOwnReports = apiContract.feedback.reports.listMine
+ * ```
+ */
 export const feedbackContract = {
   limits: route({
     method: 'GET',
@@ -87,4 +94,13 @@ export const feedbackContract = {
   },
 }
 
+/**
+ * 反馈 HTTP 路由的类型，覆盖首帖、消息、状态和授权附件。
+ * @example
+ * ```ts
+ * import { type FeedbackContract, apiContract } from '@h-ai/api-contract/feedback'
+ * const routes: FeedbackContract = apiContract.feedback
+ * const attachmentRoute = routes.attachments.get
+ * ```
+ */
 export type FeedbackContract = typeof feedbackContract

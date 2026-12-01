@@ -11,6 +11,18 @@
   import FeedbackCapturePreview from './FeedbackCapturePreview.svelte'
   import FeedbackForm from './FeedbackForm.svelte'
 
+  /**
+   * 显示一条反馈及其对话。宿主提供已鉴权的操作，并根据当前权限设置处理和回复入口。
+   * @example
+   * ```ts
+   * import type { ComponentProps } from 'svelte'
+   * import { FeedbackDetail } from '@h-ai/ui'
+   * import type { FeedbackViewActions } from '@h-ai/ui'
+   * function detailProps(id: string, actions: FeedbackViewActions): ComponentProps<typeof FeedbackDetail> {
+   *   return { id, actions, canReply: true }
+   * }
+   * ```
+   */
   interface Props {
     id: string
     actions: Omit<FeedbackViewActions, 'list'>

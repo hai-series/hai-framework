@@ -10,6 +10,18 @@
   import Button from '../../primitives/Button.svelte'
   import { captureSize, encodeFeedbackCapture, encodeFeedbackFile, formatFeedbackBytes } from './feedback-functions.js'
 
+  /**
+   * 向宿主提交正文和选中的文件。未提供 limits 时使用默认发送上限。
+   * @example
+   * ```ts
+   * import type { ComponentProps } from 'svelte'
+   * import { FeedbackForm } from '@h-ai/ui'
+   * import type { FeedbackSubmitAction } from '@h-ai/ui'
+   * function firstPostProps(onsubmit: FeedbackSubmitAction): ComponentProps<typeof FeedbackForm> {
+   *   return { onsubmit, reply: false }
+   * }
+   * ```
+   */
   interface Props {
     onsubmit: FeedbackSubmitAction
     onrequestinfo?: FeedbackSubmitAction

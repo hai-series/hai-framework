@@ -16,7 +16,14 @@ const maxCapture = {
   maxRecordingSeconds: 300,
 }
 
-/** 发送上限按原始文件字节数计算。 */
+/**
+ * 校验每次发送的正文与附件限额。文件大小按原始字节计算，省略字段使用默认值。
+ * @example
+ * ```ts
+ * import { FeedbackSubmissionLimitsSchema } from '@h-ai/api-contract/feedback'
+ * const limits = FeedbackSubmissionLimitsSchema.parse({ maxFiles: 2 })
+ * ```
+ */
 export const FeedbackSubmissionLimitsSchema = z.strictObject({
   maxBodyLength: z.int().min(1).max(maxSubmission.maxBodyLength).default(feedbackLimits.maxBodyLength).describe('每次发送正文的 UTF-16 代码单元上限'),
   maxFiles: z.int().min(1).max(maxSubmission.maxFiles).default(feedbackLimits.maxFiles).describe('每次发送时手动附件的数量上限'),
@@ -35,12 +42,27 @@ const FeedbackCaptureLimitsSchema = z.strictObject({
   maxRecordingSeconds: z.int().min(1).max(maxCapture.maxRecordingSeconds).default(feedbackLimits.maxRecordingSeconds).describe('浏览器录屏的最长秒数'),
 })
 
-/** 服务端和界面共用的发送及首帖采集配置。 */
+/**
+ * 服务端和界面共用的发送及首帖采集配置。空配置展开为默认值。
+ * @example
+ * ```ts
+ * import { FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
+ * const settings = FeedbackLimitsSchema.parse({ capture: { windowSeconds: 120 } })
+ * ```
+ */
 export const FeedbackLimitsSchema = z.strictObject({
   limits: FeedbackSubmissionLimitsSchema.prefault({}).describe('首帖、回复和补充请求的发送上限'),
   capture: FeedbackCaptureLimitsSchema.prefault({}).describe('首帖现场的采集上限'),
 })
 
+/**
+ * 校验后已填充默认值的发送和采集设置。
+ * @example
+ * ```ts
+ * import { type FeedbackLimits, FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
+ * const settings: FeedbackLimits = FeedbackLimitsSchema.parse({ limits: { maxFiles: 3 } })
+ * ```
+ */
 export type FeedbackLimits = z.output<typeof FeedbackLimitsSchema>
 
 const id = z.uuid().transform(value => value.toLowerCase())
@@ -60,8 +82,34 @@ const fileName = z.string().trim().min(1).max(255).refine(value =>
 )
 const mediaType = z.string().min(1).max(128).regex(/^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/)
 
+/**
+ * 校验反馈列表和详情使用的状态，包括等待用户补充。
+ * @example
+ * ```ts
+ * import { FeedbackStatusSchema } from '@h-ai/api-contract/feedback'
+ * const status = FeedbackStatusSchema.parse('awaiting_user')
+ * ```
+ */
 export const FeedbackStatusSchema = z.enum(['pending', 'awaiting_user', 'handled'])
+
+/**
+ * 区分普通回复与处理人员发起的补充请求。
+ * @example
+ * ```ts
+ * import { FeedbackMessageKindSchema } from '@h-ai/api-contract/feedback'
+ * const kind = FeedbackMessageKindSchema.parse('request_info')
+ * ```
+ */
 export const FeedbackMessageKindSchema = z.enum(['reply', 'request_info'])
+
+/**
+ * 区分手动文件与截图、日志、回放和录屏等现场材料。
+ * @example
+ * ```ts
+ * import { FeedbackAttachmentKindSchema } from '@h-ai/api-contract/feedback'
+ * const kind = FeedbackAttachmentKindSchema.parse('screenshot')
+ * ```
+ */
 export const FeedbackAttachmentKindSchema = z.enum([
   'file',
   'screenshot',
@@ -71,7 +119,14 @@ export const FeedbackAttachmentKindSchema = z.enum([
   'recording',
 ])
 
-/** 单次操作提交的文件，内容以 Base64 编码。 */
+/**
+ * 校验文件名称、媒体类型和 Base64 内容。部署端继续校验实际字节预算。
+ * @example
+ * ```ts
+ * import { FeedbackAttachmentInputSchema } from '@h-ai/api-contract/feedback'
+ * const file = FeedbackAttachmentInputSchema.parse({ name: 'note.txt', contentType: 'text/plain', dataBase64: 'b2s=' })
+ * ```
+ */
 export const FeedbackAttachmentInputSchema = z.strictObject({
   name: fileName,
   contentType: mediaType,
@@ -138,7 +193,14 @@ function validateContent(value: { body: string, attachments?: FeedbackAttachment
 
 const wireLimits: FeedbackLimits = { limits: maxSubmission, capture: maxCapture }
 
-/** 仅首帖接受的现场材料。服务端日志由服务端按可信身份读取。 */
+/**
+ * 校验首帖现场材料。服务端日志由服务端按可信身份读取，客户端仅传选择标记。
+ * @example
+ * ```ts
+ * import { FeedbackCaptureInputSchema } from '@h-ai/api-contract/feedback'
+ * const capture = FeedbackCaptureInputSchema.parse({ includeServerLogs: true })
+ * ```
+ */
 export const FeedbackCaptureInputSchema = captureSchema(wireLimits)
 
 /**
@@ -170,21 +232,100 @@ export function createFeedbackWriteSchemas(settings: FeedbackLimits) {
   }
 }
 
+/**
+ * 校验反馈详情请求中的 UUID，并将其转为小写。
+ * @example
+ * ```ts
+ * import { FeedbackIdInputSchema } from '@h-ai/api-contract/feedback'
+ * const query = FeedbackIdInputSchema.parse({ id: '00000000-0000-4000-8000-000000000001' })
+ * ```
+ */
 export const FeedbackIdInputSchema = z.strictObject({ id })
+
+/**
+ * 校验列表的状态筛选和分页参数，接受 HTTP 查询字符串中的数字。
+ * @example
+ * ```ts
+ * import { FeedbackListInputSchema } from '@h-ai/api-contract/feedback'
+ * const query = FeedbackListInputSchema.parse({ page: '2', pageSize: '10', status: 'pending' })
+ * ```
+ */
 export const FeedbackListInputSchema = z.strictObject({
   ...page,
   status: FeedbackStatusSchema.optional(),
 })
 const wireWrites = createFeedbackWriteSchemas(wireLimits)
+
+/**
+ * 校验首帖的重试标识与正文字段。正文、附件或所选现场内容至少提供一项。
+ * @example
+ * ```ts
+ * import { FeedbackSubmitInputSchema } from '@h-ai/api-contract/feedback'
+ * const input = FeedbackSubmitInputSchema.parse({ id: '00000000-0000-4000-8000-000000000001', body: '导出报表时页面没有响应' })
+ * ```
+ */
 export const FeedbackSubmitInputSchema = wireWrites.submit
+
+/**
+ * 校验指定反馈下的会话分页请求。
+ * @example
+ * ```ts
+ * import { FeedbackMessageQuerySchema } from '@h-ai/api-contract/feedback'
+ * const query = FeedbackMessageQuerySchema.parse({ id: '00000000-0000-4000-8000-000000000001', page: '1' })
+ * ```
+ */
 export const FeedbackMessageQuerySchema = z.strictObject({ id, ...page })
+
+/**
+ * 校验回复或补充请求，其中 messageId 供同一次发送重试时复用。
+ * @example
+ * ```ts
+ * import { FeedbackAddMessageInputSchema } from '@h-ai/api-contract/feedback'
+ * const input = FeedbackAddMessageInputSchema.parse({ id: '00000000-0000-4000-8000-000000000001', messageId: '00000000-0000-4000-8000-000000000002', kind: 'reply', body: '问题已复现' })
+ * ```
+ */
 export const FeedbackAddMessageInputSchema = wireWrites.addMessage
+
+/**
+ * 校验处理人员的状态更新输入，可标记已处理或重新设为待处理。
+ * @example
+ * ```ts
+ * import { FeedbackSetStatusInputSchema } from '@h-ai/api-contract/feedback'
+ * const input = FeedbackSetStatusInputSchema.parse({ id: '00000000-0000-4000-8000-000000000001', status: 'handled' })
+ * ```
+ */
 export const FeedbackSetStatusInputSchema = z.strictObject({
   id,
   status: z.enum(['pending', 'handled']),
 })
+
+/**
+ * 校验同时包含反馈 ID 和附件 ID 的读取请求。
+ * @example
+ * ```ts
+ * import { FeedbackAttachmentQuerySchema } from '@h-ai/api-contract/feedback'
+ * const query = FeedbackAttachmentQuerySchema.parse({ id: '00000000-0000-4000-8000-000000000001', attachmentId: '00000000-0000-4000-8000-000000000002' })
+ * ```
+ */
 export const FeedbackAttachmentQuerySchema = z.strictObject({ id, attachmentId: id })
 
+/**
+ * 校验反馈首帖、所属应用和身份、处理状态及毫秒时间戳。
+ * @example
+ * ```ts
+ * import { FeedbackReportSchema } from '@h-ai/api-contract/feedback'
+ * const report = FeedbackReportSchema.parse({
+ *   id: '00000000-0000-4000-8000-000000000001',
+ *   appId: 'orders',
+ *   scopeId: 'shop-1',
+ *   userId: 'user-1',
+ *   body: '导出报表时页面没有响应',
+ *   status: 'pending',
+ *   createdAt: 1_800_000_000_000,
+ *   updatedAt: 1_800_000_000_000,
+ * })
+ * ```
+ */
 export const FeedbackReportSchema = z.strictObject({
   id,
   appId: identity,
@@ -195,6 +336,15 @@ export const FeedbackReportSchema = z.strictObject({
   createdAt: timestamps,
   updatedAt: timestamps,
 })
+
+/**
+ * 校验不含文件内容的附件元数据，size 为原始字节数。
+ * @example
+ * ```ts
+ * import { FeedbackAttachmentSchema } from '@h-ai/api-contract/feedback'
+ * const attachment = FeedbackAttachmentSchema.parse({ id: '00000000-0000-4000-8000-000000000002', kind: 'file', name: 'note.txt', contentType: 'text/plain', size: 2 })
+ * ```
+ */
 export const FeedbackAttachmentSchema = z.strictObject({
   id,
   kind: FeedbackAttachmentKindSchema,
@@ -202,11 +352,49 @@ export const FeedbackAttachmentSchema = z.strictObject({
   contentType: mediaType,
   size: z.number().int().min(1).max(maxSubmission.maxFileBytes),
 })
+
+/**
+ * 校验授权读取成功后返回的文件名称、媒体类型与 Base64 内容。
+ * @example
+ * ```ts
+ * import { FeedbackAttachmentDataSchema } from '@h-ai/api-contract/feedback'
+ * const file = FeedbackAttachmentDataSchema.parse({ name: 'note.txt', contentType: 'text/plain', dataBase64: 'b2s=' })
+ * ```
+ */
 export const FeedbackAttachmentDataSchema = FeedbackAttachmentInputSchema
+
+/**
+ * 校验详情响应中的反馈首帖与首帖附件清单。
+ * @example
+ * ```ts
+ * import { type FeedbackReport, FeedbackDetailSchema } from '@h-ai/api-contract/feedback'
+ * function parseDetailWithoutFiles(report: FeedbackReport) {
+ *   return FeedbackDetailSchema.parse({ report, attachments: [] })
+ * }
+ * ```
+ */
 export const FeedbackDetailSchema = z.strictObject({
   report: FeedbackReportSchema,
   attachments: z.array(FeedbackAttachmentSchema),
 })
+
+/**
+ * 校验返回的会话消息、作者角色、创建时间及附件元数据。
+ * @example
+ * ```ts
+ * import { FeedbackMessageSchema } from '@h-ai/api-contract/feedback'
+ * const message = FeedbackMessageSchema.parse({
+ *   id: '00000000-0000-4000-8000-000000000002',
+ *   reportId: '00000000-0000-4000-8000-000000000001',
+ *   authorId: 'staff-1',
+ *   authorRole: 'staff',
+ *   kind: 'reply',
+ *   body: '问题已复现',
+ *   createdAt: 1_800_000_000_100,
+ *   attachments: [],
+ * })
+ * ```
+ */
 export const FeedbackMessageSchema = z.strictObject({
   id,
   reportId: id,
@@ -218,18 +406,152 @@ export const FeedbackMessageSchema = z.strictObject({
   attachments: z.array(FeedbackAttachmentSchema),
 })
 
+/**
+ * 首帖在提交、等待补充和处理完成阶段使用的状态。
+ * @example
+ * ```ts
+ * import type { FeedbackStatus } from '@h-ai/api-contract/feedback'
+ * const needsReply: FeedbackStatus = 'awaiting_user'
+ * ```
+ */
 export type FeedbackStatus = z.infer<typeof FeedbackStatusSchema>
+
+/**
+ * 用户发送的附件，正文为 Base64 编码的原始文件。
+ * @example
+ * ```ts
+ * import type { FeedbackAttachmentInput } from '@h-ai/api-contract/feedback'
+ * const note: FeedbackAttachmentInput = { name: 'note.txt', contentType: 'text/plain', dataBase64: 'b2s=' }
+ * ```
+ */
 export type FeedbackAttachmentInput = z.infer<typeof FeedbackAttachmentInputSchema>
+
+/**
+ * 附件在详情中的来源分类。
+ * @example
+ * ```ts
+ * import type { FeedbackAttachmentKind } from '@h-ai/api-contract/feedback'
+ * const screenshot: FeedbackAttachmentKind = 'screenshot'
+ * ```
+ */
 export type FeedbackAttachmentKind = z.infer<typeof FeedbackAttachmentKindSchema>
+
+/**
+ * 随首帖主动提交的现场材料和服务端日志选择。
+ * @example
+ * ```ts
+ * import type { FeedbackCaptureInput } from '@h-ai/api-contract/feedback'
+ * const capture: FeedbackCaptureInput = { includeServerLogs: true }
+ * ```
+ */
 export type FeedbackCaptureInput = z.infer<typeof FeedbackCaptureInputSchema>
+
+/**
+ * 客户端发送首帖时使用的正文、附件、现场材料和重试标识。
+ * @example
+ * ```ts
+ * import type { FeedbackSubmitInput } from '@h-ai/api-contract/feedback'
+ * const draft: FeedbackSubmitInput = { id: '00000000-0000-4000-8000-000000000001', body: '导出报表时页面没有响应' }
+ * ```
+ */
 export type FeedbackSubmitInput = z.infer<typeof FeedbackSubmitInputSchema>
+
+/**
+ * 状态筛选及从第 1 页起计的分页输入。
+ * @example
+ * ```ts
+ * import type { FeedbackListInput } from '@h-ai/api-contract/feedback'
+ * const pending: FeedbackListInput = { status: 'pending', page: 1, pageSize: 10 }
+ * ```
+ */
 export type FeedbackListInput = z.infer<typeof FeedbackListInputSchema>
+
+/**
+ * 分页读取指定反馈的会话消息。
+ * @example
+ * ```ts
+ * import type { FeedbackMessageQuery } from '@h-ai/api-contract/feedback'
+ * const query: FeedbackMessageQuery = { id: '00000000-0000-4000-8000-000000000001', page: 1 }
+ * ```
+ */
 export type FeedbackMessageQuery = z.infer<typeof FeedbackMessageQuerySchema>
+
+/**
+ * 为已有反馈发送回复或补充请求的输入。
+ * @example
+ * ```ts
+ * import type { FeedbackAddMessageInput } from '@h-ai/api-contract/feedback'
+ * const reply: FeedbackAddMessageInput = { id: '00000000-0000-4000-8000-000000000001', messageId: '00000000-0000-4000-8000-000000000002', kind: 'reply', body: '问题已复现' }
+ * ```
+ */
 export type FeedbackAddMessageInput = z.infer<typeof FeedbackAddMessageInputSchema>
+
+/**
+ * 处理人员提交的显式状态更新。
+ * @example
+ * ```ts
+ * import type { FeedbackSetStatusInput } from '@h-ai/api-contract/feedback'
+ * const update: FeedbackSetStatusInput = { id: '00000000-0000-4000-8000-000000000001', status: 'handled' }
+ * ```
+ */
 export type FeedbackSetStatusInput = z.infer<typeof FeedbackSetStatusInputSchema>
+
+/**
+ * 用反馈 ID 和附件 ID 定位一份文件。
+ * @example
+ * ```ts
+ * import type { FeedbackAttachmentQuery } from '@h-ai/api-contract/feedback'
+ * const query: FeedbackAttachmentQuery = { id: '00000000-0000-4000-8000-000000000001', attachmentId: '00000000-0000-4000-8000-000000000002' }
+ * ```
+ */
 export type FeedbackAttachmentQuery = z.infer<typeof FeedbackAttachmentQuerySchema>
+
+/**
+ * 反馈首帖记录，updatedAt 为最近活动的毫秒时间戳。
+ * @example
+ * ```ts
+ * import type { FeedbackReport } from '@h-ai/api-contract/feedback'
+ * function latestActivity(report: FeedbackReport) { return new Date(report.updatedAt) }
+ * ```
+ */
 export type FeedbackReport = z.infer<typeof FeedbackReportSchema>
+
+/**
+ * 用于附件列表的元数据，size 为原始字节数。
+ * @example
+ * ```ts
+ * import type { FeedbackAttachment } from '@h-ai/api-contract/feedback'
+ * function fileLabel(file: FeedbackAttachment) { return file.name + ' (' + file.size + ' B)' }
+ * ```
+ */
 export type FeedbackAttachment = z.infer<typeof FeedbackAttachmentSchema>
+
+/**
+ * 授权附件读取返回的文件内容及媒体类型。
+ * @example
+ * ```ts
+ * import type { FeedbackAttachmentData } from '@h-ai/api-contract/feedback'
+ * function decodedSize(file: FeedbackAttachmentData) { return atob(file.dataBase64).length }
+ * ```
+ */
 export type FeedbackAttachmentData = z.infer<typeof FeedbackAttachmentDataSchema>
+
+/**
+ * 反馈首帖及其原始附件清单。
+ * @example
+ * ```ts
+ * import type { FeedbackDetail } from '@h-ai/api-contract/feedback'
+ * function countFirstPostFiles(detail: FeedbackDetail) { return detail.attachments.length }
+ * ```
+ */
 export type FeedbackDetail = z.infer<typeof FeedbackDetailSchema>
+
+/**
+ * 会话中的普通回复或补充请求，附发送方角色与附件元数据。
+ * @example
+ * ```ts
+ * import type { FeedbackMessage } from '@h-ai/api-contract/feedback'
+ * function isStaffRequest(message: FeedbackMessage) { return message.authorRole === 'staff' && message.kind === 'request_info' }
+ * ```
+ */
 export type FeedbackMessage = z.infer<typeof FeedbackMessageSchema>

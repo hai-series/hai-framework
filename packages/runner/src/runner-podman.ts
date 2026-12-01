@@ -19,14 +19,39 @@ const runtimeScratchMiB = 64 + 128 + 1
 const attemptPattern = /^[a-f\d]{64}$/u
 const slotPath = /^\/[\w./-]+$/u
 
+/**
+ * 节点预检通过的独立任务挂载，身份由设备号和 inode 组成，容量以 MiB 计。
+ * @example 模块内部上下文
+ * ```ts
+ * const slot: PodmanDisk = { path: '/srv/hai/slot-1', identity: '2049:2', sizeMiB: 6144 }
+ * ```
+ */
 export interface PodmanDisk {
   path: string
   identity: string
   sizeMiB: number
 }
 
-/** 持久化的任务磁盘身份。运行负载只挂载该分区内以 attempt 命名的目录。 */
+/**
+ * 持久化的任务磁盘身份。运行负载只挂载该分区内以 attempt 命名的目录。
+ * @example 模块内部上下文
+ * ```ts
+ * function ownershipRecord({ path, identity }: PodmanDisk): PodmanDiskIdentity {
+ *   return { path, identity }
+ * }
+ * ```
+ */
 export type PodmanDiskIdentity = Pick<PodmanDisk, 'path' | 'identity'>
+
+/**
+ * 通过节点探测的磁盘按运行环境 ID 索引。未通过的环境没有条目。
+ * @example 模块内部上下文
+ * ```ts
+ * function slotsFor(admission: PodmanAdmission, environmentId: string) {
+ *   return admission.get(environmentId) ?? []
+ * }
+ * ```
+ */
 export type PodmanAdmission = ReadonlyMap<string, readonly PodmanDisk[]>
 
 function absent(error: unknown) {
@@ -56,6 +81,15 @@ async function describeDisk(path: string): Promise<PodmanDisk> {
   }
 }
 
+/**
+ * 从候选磁盘中选择身份与容量仍匹配且没有占用标记的一项。所有候选不可用时返回 undefined。
+ * @example 模块内部上下文
+ * ```ts
+ * function chooseSlot(disks: readonly PodmanDisk[]) {
+ *   return availablePodmanDisk(disks)
+ * }
+ * ```
+ */
 export async function availablePodmanDisk(disks: readonly PodmanDisk[]) {
   for (const disk of disks) {
     try {
@@ -94,6 +128,16 @@ async function withDiskLock<T>(disk: PodmanDiskIdentity, action: () => Promise<T
   }
 }
 
+/**
+ * 在已核验的磁盘上为 64 位十六进制 attempt 创建私有目录并记录归属。
+ * 已占用时返回 undefined。无效 attempt、磁盘身份变化或创建失败时抛错。
+ * @example 模块内部上下文
+ * ```ts
+ * function allocateTaskDisk(disk: PodmanDisk, attempt: string) {
+ *   return acquirePodmanDisk(disk, attempt)
+ * }
+ * ```
+ */
 export async function acquirePodmanDisk(disk: PodmanDiskIdentity, attempt: string) {
   if (!attemptPattern.test(attempt))
     throw new Error('Podman task attempt is invalid')
@@ -114,6 +158,15 @@ export async function acquirePodmanDisk(disk: PodmanDiskIdentity, attempt: strin
   })
 }
 
+/**
+ * 核对磁盘和 attempt 归属，删除任务目录后解除占用。身份不符或清理无法确认时抛错。
+ * @example 模块内部上下文
+ * ```ts
+ * async function cleanupStoppedTask(disk: PodmanDiskIdentity, attempt: string) {
+ *   await releasePodmanDisk(disk, attempt)
+ * }
+ * ```
+ */
 export async function releasePodmanDisk(disk: PodmanDiskIdentity, attempt: string) {
   if (!attemptPattern.test(attempt))
     throw new Error('Podman task attempt is invalid')
@@ -149,6 +202,16 @@ export async function releasePodmanDisk(disk: PodmanDiskIdentity, attempt: strin
   })
 }
 
+/**
+ * 验证当前节点使用本地 rootless Podman、cgroup v2、crun 和 TUN 设备。
+ * 探测失败或不满足前提时抛错。
+ * @example 模块内部上下文
+ * ```ts
+ * async function probeEngine() {
+ *   await validateLocalRootlessPodman()
+ * }
+ * ```
+ */
 export async function validateLocalRootlessPodman() {
   const { stdout } = await execute('podman', [
     'info',
@@ -159,8 +222,24 @@ export async function validateLocalRootlessPodman() {
     throw new Error('Local Rootless Podman with crun, cgroup v2 and TUN is required')
 }
 
+/**
+ * 内层容器任务镜像的固定启动入口。
+ * @example 模块内部上下文
+ * ```ts
+ * const entrypointArg = '--entrypoint=' + podmanEntrypoint
+ * ```
+ */
 export const podmanEntrypoint = '/usr/local/libexec/hai-podman'
 
+/**
+ * 以本次磁盘目录构造 Podman 挂载与运行参数。output 为 true 时挂载结构化结果目录。
+ * @example 模块内部上下文
+ * ```ts
+ * function taskArguments(acquiredPath: string) {
+ *   return podmanTaskFlags(acquiredPath, true)
+ * }
+ * ```
+ */
 export function podmanTaskFlags(path: string, output: boolean) {
   return [
     '--userns=keep-id:uid=1000,gid=1000',
@@ -248,6 +327,17 @@ async function probeDisk(disk: PodmanDisk, environment: RunnerEnvironment, resou
   }
 }
 
+/**
+ * 启动时探测符合各环境架构与磁盘预算的本地任务槽。
+ * 节点不可用时返回空映射，单个环境失败时只省略相应条目。
+ * @example 模块内部上下文
+ * ```ts
+ * async function loadSlots(config: RunnerConfig, environmentId: string) {
+ *   const admission = await admitNestedPodman(config)
+ *   return admission.get(environmentId) ?? []
+ * }
+ * ```
+ */
 export async function admitNestedPodman(config: RunnerConfig): Promise<PodmanAdmission> {
   const environments = config.environments.filter(environment =>
     environment.runtimeProfile && (!environment.architecture || environment.architecture === process.arch))

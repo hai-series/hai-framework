@@ -14,6 +14,13 @@ const deepSeekChatModels = new Set([
   'deepseek-v4-flash-vision-exp',
 ])
 
+/**
+ * Codex 容器任务的权限配置名，供启动配置与会话回报核对使用。
+ * @example 模块内部上下文
+ * ```ts
+ * const expectedMode = 'permission-profile:' + codexPodmanProfile
+ * ```
+ */
 export const codexPodmanProfile = 'hai-container-tests'
 
 /**

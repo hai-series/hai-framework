@@ -1,4 +1,11 @@
-/** 未覆写时的反馈发送、采集及传输容量。 */
+/**
+ * 未覆写时的反馈发送、采集及传输容量。文件大小以原始字节计。
+ * @example
+ * ```ts
+ * import { feedbackLimits } from '@h-ai/api-contract/feedback'
+ * const perFileMiB = feedbackLimits.maxFileBytes / 1024 ** 2
+ * ```
+ */
 export const feedbackLimits = Object.freeze({
   maxBodyLength: 5000,
   maxFiles: 5,

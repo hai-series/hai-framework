@@ -285,7 +285,7 @@ if (result.success) process.stdout.write(result.data.intent) // 示例输出 que
 | `listMessages(filter)` | 查询 A2A 消息记录 |
 | `callRemoteAgent(remoteUrl, message, options?)` | 调用远端 Agent；只依赖 `ai.init()`，不要求本地 executor |
 
-先在 `_ai.yml` 配置 Agent Card 的外部 JSON-RPC URL，初始化 AI 并注册执行器。在 Serv 或 Kit 传入同一形态的 `a2a: ai.a2a.createHttpHandler({ authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) } })`。Card 默认在 `GET /.well-known/agent-card.json`，RPC 默认在 `POST /a2a`。自定义路径写完整站点路径。第三方调用走 HTTPS，复用宿主的访问控制和限流，并将两个精确路径配置为不使用 Hai 正文信封。 [Serv 使用参考](../hai-serv/reference.md) · [Kit 使用参考](../hai-kit/reference.md)
+先在 `_ai.yml` 配置 Agent Card 的外部 JSON-RPC URL，初始化 AI 并注册执行器。在 Serv 或 Kit 传入同一形态的 `a2a: ai.a2a.createHttpHandler({ authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) } })`。Card 默认在 `GET /.well-known/agent-card.json`，RPC 默认在 `POST /a2a`。自定义路径写完整站点路径。第三方调用走 HTTPS，复用宿主的访问控制和限流，并将两个精确路径配置为不使用 Hai 正文信封。 [Serv 使用参考](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/serv.md#shared-a2a-http) · [Kit 使用参考](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/kit.md#kit-a2a)
 
 验证器按照 Agent Card 的 `a2a.security.apiKey` 声明读取请求头或查询参数，未声明时使用 `x-api-key` 请求头。自定义认证接收 Fetch `Request`，应返回可信的 `{ agentId }`，拒绝时返回空值并得到 401。匿名须显式传 `authenticate: false`。JSON-RPC 正文上限 2 MiB。SSE 断开只结束当前订阅，调用 `CancelTask` 才请求取消任务。远端客户端调用不依赖服务端配置。可信 `context.agentId` 映射 SDK `user.userName`。
 

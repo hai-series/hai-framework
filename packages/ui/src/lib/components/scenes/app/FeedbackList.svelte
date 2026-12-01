@@ -10,6 +10,18 @@
   import { statusLabel } from './feedback-functions.js'
   import FeedbackDetail from './FeedbackDetail.svelte'
 
+  /**
+   * 通过宿主的反馈查询显示列表，可用 initialId 直接打开一条反馈。
+   * @example
+   * ```ts
+   * import type { ComponentProps } from 'svelte'
+   * import { FeedbackList } from '@h-ai/ui'
+   * import type { FeedbackViewActions } from '@h-ai/ui'
+   * function historyProps(actions: FeedbackViewActions, initialId?: string): ComponentProps<typeof FeedbackList> {
+   *   return { actions, initialId }
+   * }
+   * ```
+   */
   interface Props {
     actions: FeedbackViewActions
     canProcess?: boolean

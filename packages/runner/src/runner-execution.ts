@@ -76,7 +76,13 @@ function bounded(input: unknown) {
  * 执行代码按当前实例的运行期读状态，关闭时继续处理仍在清理的资源。
  * @example 模块内部上下文
  * ```ts
- * const initial: RunnerRuntime = { config: undefined, store: undefined, owner: undefined, closingRequested: false }
+ * const initial: RunnerRuntime = {
+ *   config: undefined,
+ *   store: undefined,
+ *   podmanAdmission: new Map(),
+ *   owner: undefined,
+ *   closingRequested: false,
+ * }
  * const execution = createRunnerExecution(initial)
  * ```
  */

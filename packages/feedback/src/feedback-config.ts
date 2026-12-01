@@ -19,5 +19,23 @@ export const FeedbackConfigSchema = z.strictObject({
   }).prefault({}).describe('反馈、消息和附件的保留设置'),
 })
 
+/**
+ * 校验通过后生效的应用标识、容量和保留策略，包含默认值。
+ * @example
+ * ```ts
+ * import { type FeedbackConfig, FeedbackConfigSchema } from '@h-ai/feedback'
+ * const config: FeedbackConfig = FeedbackConfigSchema.parse({ appId: 'orders' })
+ * const retentionDays = config.retention.days
+ * ```
+ */
 export type FeedbackConfig = z.infer<typeof FeedbackConfigSchema>
+
+/**
+ * 初始化时提交的配置。必须提供应用标识，发送、采集和保留设置可省略。
+ * @example
+ * ```ts
+ * import type { FeedbackConfigInput } from '@h-ai/feedback'
+ * const config: FeedbackConfigInput = { appId: 'orders', retention: { days: 90 } }
+ * ```
+ */
 export type FeedbackConfigInput = z.input<typeof FeedbackConfigSchema>

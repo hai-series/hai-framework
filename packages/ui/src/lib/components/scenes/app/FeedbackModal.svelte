@@ -17,6 +17,18 @@
   import FeedbackForm from './FeedbackForm.svelte'
   import FeedbackRecorder from './FeedbackRecorder.svelte'
 
+  /**
+   * 弹窗接收宿主提交函数。已登录时可用 captureKey 标识当前采集归属，账号切换时更新该值。
+   * @example
+   * ```ts
+   * import type { ComponentProps } from 'svelte'
+   * import { FeedbackModal } from '@h-ai/ui'
+   * import type { FeedbackSubmitAction } from '@h-ai/ui'
+   * function modalProps(onsubmit: FeedbackSubmitAction, captureKey: string): ComponentProps<typeof FeedbackModal> {
+   *   return { onsubmit, captureKey, open: true }
+   * }
+   * ```
+   */
   interface Props {
     open?: boolean
     onsubmit: FeedbackSubmitAction

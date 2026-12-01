@@ -225,7 +225,7 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。
 
-对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](../hai-ui/reference.md#acp-交互控件) 提供。
+对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#acp-controls) 提供。
 
 `onEvent` 在创建会话前注册，接收原生 session/update（含 `_meta`）；`session.stream(content, signal)` 提供有界 AsyncIterable，提前退出会取消该轮。prompt 返回 stopReason、text、events；有 messageId 时 text 取最后一条消息，完整消息仍在 events。没有消息边界的 Agent 只能拼接其文本，不能猜测某段是最终答案。
 
