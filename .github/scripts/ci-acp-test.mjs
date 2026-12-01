@@ -96,6 +96,10 @@ export async function runACPContainerTests(run = execute, environment = process.
     images[name] = `${localImagePrefix}${manifest.image}:${manifest.version}`
     await run(engine, [
       'build',
+      // 标准夹具使用 manifest 的默认版本，容器引擎与镜像变体分别选择。
+      ...(name === 'codex-acp'
+        ? ['--target', 'standard']
+        : []),
       '--build-arg',
       'DEBIAN_MIRROR=https://deb.debian.org/debian',
       '--build-arg',
