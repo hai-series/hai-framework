@@ -11,6 +11,7 @@ RUN set -efu; packages="git ca-certificates bubblewrap"; \
     apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; apt-get install -y --no-install-recommends $packages $HAI_AGENT_PACKAGES; \
     rm -rf /var/lib/apt/lists/*; git --version; node --version
 RUN mkdir -p /workspace /state && chown node:node /workspace /state
+# Codex 的版本检查也会在 HOME 写入沙箱辅助目录，各变体以运行用户执行检查。
 ENV HOME=/state
 WORKDIR /workspace
 ENTRYPOINT ["codex-acp"]
@@ -18,9 +19,9 @@ CMD []
 
 FROM base AS standard
 # ACP 适配器和原生 Codex CLI 都是镜像的明确组成部分，版本需匹配。
-RUN npm install --global @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
-    && codex --version && codex-acp --version
+RUN npm install --global @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0
 USER node
+RUN codex --version && codex-acp --version
 
 FROM base AS podman
 RUN set -eu; \
@@ -32,8 +33,8 @@ RUN set -eu; \
     setcap cap_setuid=ep /usr/bin/newuidmap; \
     setcap cap_setgid=ep /usr/bin/newgidmap
 # 2.6.0 支持从 ACP 会话选择 Codex 命名权限配置。
-RUN npm install --global @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0 \
-    && codex --version && codex-acp --version
+RUN npm install --global @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0
 COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman
 COPY podman-containers.conf /usr/local/share/hai-podman/containers.conf
 USER node
+RUN codex --version && codex-acp --version
