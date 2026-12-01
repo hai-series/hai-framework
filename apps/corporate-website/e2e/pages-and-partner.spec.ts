@@ -113,6 +113,8 @@ test.describe('Corporate pages and partner flow', () => {
       },
     }))
     await page.goto('/contact')
+    // 等客户端将 Toast 层挂载到 body，再操作绑定了提交事件的表单。
+    await expect(page.locator('body > .hai-toast-layer')).toBeAttached()
     await page.locator('#name').fill('Contact tester')
     await page.locator('#email').fill('contact@example.com')
     await page.locator('#message').fill('Please contact me about your services.')
@@ -137,6 +139,7 @@ test.describe('Corporate pages and partner flow', () => {
       },
     }))
     await page.goto('/contact')
+    await expect(page.locator('body > .hai-toast-layer')).toBeAttached()
     await page.locator('#name').fill('Contact tester')
     await page.locator('#email').fill('contact@example.com')
     await page.locator('#message').fill('Please contact me about your services.')
