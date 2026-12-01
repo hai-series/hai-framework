@@ -1,10 +1,12 @@
 <!-- @component FeedbackDetail 展示首帖、处理状态、双方消息和授权附件。 -->
 <script lang='ts'>
   import type { FeedbackDetail as Detail, FeedbackAttachment, FeedbackAttachmentKind, FeedbackLimits, FeedbackMessage, FeedbackSetStatusInput, FeedbackSubmitInput } from '@h-ai/api-contract/feedback'
+  import type { DataAttributes } from '../../../types.js'
   import type { FeedbackViewActions } from './feedback-types.js'
   import { onMount } from 'svelte'
   import { uiM } from '../../../messages.js'
   import { errorMessage, useToastFeedback } from '../../../toast.svelte.js'
+  import { getDataAttributes } from '../../../utils.js'
   import Pagination from '../../compounds/Pagination.svelte'
   import Button from '../../primitives/Button.svelte'
   import { captureLabels, decodeFeedbackFile, isPreviewImage, statusLabel } from './feedback-functions.js'
@@ -19,11 +21,11 @@
    * import { FeedbackDetail } from '@h-ai/ui'
    * import type { FeedbackViewActions } from '@h-ai/ui'
    * function detailProps(id: string, actions: FeedbackViewActions): ComponentProps<typeof FeedbackDetail> {
-   *   return { id, actions, canReply: true }
+   *   return { id, actions, canReply: true, 'data-testid': 'order-feedback' }
    * }
    * ```
    */
-  interface Props {
+  interface Props extends DataAttributes {
     id: string
     actions: Omit<FeedbackViewActions, 'list'>
     canProcess?: boolean
@@ -31,7 +33,8 @@
     onchange?: () => void
   }
 
-  const { id, actions, canProcess = false, canReply = true, onchange }: Props = $props()
+  const { id, actions, canProcess = false, canReply = true, onchange, ...restProps }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
   let report = $state<Detail>()
   let limits = $state.raw<FeedbackLimits['limits']>()
   let messages = $state<FeedbackMessage[]>([])
@@ -210,7 +213,7 @@
   {/if}
 {/snippet}
 
-<section class='min-w-0 space-y-5' data-testid='feedback-detail'>
+<section class='min-w-0 space-y-5' data-testid='feedback-detail' {...dataAttributes}>
   {#if report}
     <div class='flex flex-wrap items-center gap-2'>
       <span class='badge badge-outline' data-testid='feedback-status'>{statusLabel(report.report.status)}</span>

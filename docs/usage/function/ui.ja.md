@@ -346,6 +346,8 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 <Modal data-testid='confirm-modal' bind:open>确认保存 {username}？</Modal>
 ```
 
+ACP コントロールとフィードバックコンポーネントにも `data-*` 属性を渡せます。`AcpStopButton` はボタン、`FeedbackForm` はフォーム、`FeedbackModal` は `dialog` 要素に属性を引き継ぎます。
+
 <a id="mobile"></a>
 
 ### モバイル操作：モバイル部品

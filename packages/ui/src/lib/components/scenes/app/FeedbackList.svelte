@@ -1,10 +1,12 @@
 <!-- @component FeedbackList 分页查看本人或有权处理的反馈并进入对话。 -->
 <script lang='ts'>
   import type { FeedbackReport, FeedbackStatus } from '@h-ai/api-contract/feedback'
+  import type { DataAttributes } from '../../../types.js'
   import type { FeedbackViewActions } from './feedback-types.js'
   import { onMount } from 'svelte'
   import { uiM } from '../../../messages.js'
   import { errorMessage, useToastFeedback } from '../../../toast.svelte.js'
+  import { getDataAttributes } from '../../../utils.js'
   import Pagination from '../../compounds/Pagination.svelte'
   import Button from '../../primitives/Button.svelte'
   import { statusLabel } from './feedback-functions.js'
@@ -18,18 +20,19 @@
    * import { FeedbackList } from '@h-ai/ui'
    * import type { FeedbackViewActions } from '@h-ai/ui'
    * function historyProps(actions: FeedbackViewActions, initialId?: string): ComponentProps<typeof FeedbackList> {
-   *   return { actions, initialId }
+   *   return { actions, initialId, 'data-testid': 'order-feedback-list' }
    * }
    * ```
    */
-  interface Props {
+  interface Props extends DataAttributes {
     actions: FeedbackViewActions
     canProcess?: boolean
     canReply?: boolean
     initialId?: string
   }
 
-  const { actions, canProcess = false, canReply = true, initialId }: Props = $props()
+  const { actions, canProcess = false, canReply = true, initialId, ...restProps }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
   let selected = $state<string>()
   let items = $state<FeedbackReport[]>([])
   let page = $state(1)
@@ -84,7 +87,7 @@
   useToastFeedback(() => error)
 </script>
 
-<section class='feedback-list min-w-0 space-y-3' aria-label={uiM('feedback_list_title')}>
+<section class='feedback-list min-w-0 space-y-3' aria-label={uiM('feedback_list_title')} {...dataAttributes}>
   {#if selected}
     <Button size='sm' variant='ghost' onclick={showList}>{uiM('feedback_back_to_list')}</Button>
     {#key selected}

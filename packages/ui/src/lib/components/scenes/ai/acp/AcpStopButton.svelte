@@ -12,17 +12,36 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Button from '../../../primitives/Button.svelte'
+
+  /**
+   * 在任务中发出停止请求。数据属性透传到实际按钮。
+   * @example 模块内部上下文
+   * ```ts
+   * function stopProps(onstop: Props['onstop']): Props {
+   *   return { onstop, 'data-testid': 'stop-agent' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    onstop: () => void
+    pending?: boolean
+    disabled?: boolean
+  }
 
   const {
     onstop,
     pending = false,
     disabled = false,
-  }: { onstop: () => void, pending?: boolean, disabled?: boolean } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 </script>
 
-<Button size='sm' variant='ghost' {disabled} loading={pending} onclick={onstop}>
+<Button size='sm' variant='ghost' {disabled} loading={pending} onclick={onstop} {...dataAttributes}>
   {#if !pending}
     <span class='icon-[tabler--player-stop] size-4' aria-hidden='true'></span>
   {/if}

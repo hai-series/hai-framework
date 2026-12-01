@@ -12,9 +12,29 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpPermissionOption } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Button from '../../../primitives/Button.svelte'
+
+  /**
+   * 授权选项及宿主回调。数据属性透传到授权区块。
+   * @example 模块内部上下文
+   * ```ts
+   * function permissionProps(onselect: Props['onselect']): Props {
+   *   return { options: [{ id: 'allow', label: '允许一次' }], onselect, 'data-testid': 'agent-permission' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    title?: string
+    description?: string
+    options: readonly AcpPermissionOption[]
+    onselect: (id: string) => void
+    pending?: string
+    disabled?: boolean
+  }
 
   const {
     title,
@@ -23,19 +43,14 @@
     onselect,
     pending,
     disabled = false,
-  }: {
-    title?: string
-    description?: string
-    options: readonly AcpPermissionOption[]
-    onselect: (id: string) => void
-    pending?: string
-    disabled?: boolean
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const titleId = $props.id()
 </script>
 
-<section aria-labelledby={titleId} aria-busy={pending !== undefined} class='grid gap-2 rounded-box border border-warning/40 bg-warning/5 p-3'>
+<section aria-labelledby={titleId} aria-busy={pending !== undefined} class='grid gap-2 rounded-box border border-warning/40 bg-warning/5 p-3' {...dataAttributes}>
   <h3 id={titleId} class='text-sm font-semibold break-words'>{title || uiM('acp_permission')}</h3>
   {#if description}
     <p class='text-sm break-words whitespace-pre-wrap'>{description}</p>

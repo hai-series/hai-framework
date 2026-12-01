@@ -11,14 +11,32 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
+
+  /**
+   * 以纯文本显示终端输出。数据属性透传到外层 figure。
+   * @example 模块内部上下文
+   * ```ts
+   * const props: Props = { output: 'Tests passed', exitCode: 0, 'data-testid': 'agent-terminal' }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    output: string
+    exitCode?: number | null
+    signal?: string | null
+    truncated?: boolean
+  }
 
   const {
     output,
     exitCode,
     signal,
     truncated = false,
-  }: { output: string, exitCode?: number | null, signal?: string | null, truncated?: boolean } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   // 终端控制序列只用于交互式终端，这里只显示纯文本。
   const escape = String.fromCharCode(27)
@@ -30,7 +48,7 @@
   const visibleOutput = $derived(output.replace(ansi, '').replaceAll('\r\n', '\n').replaceAll('\r', '\n'))
 </script>
 
-<figure aria-label={uiM('acp_terminal')} class='min-w-0 overflow-hidden rounded-box border border-base-300 text-sm'>
+<figure aria-label={uiM('acp_terminal')} class='min-w-0 overflow-hidden rounded-box border border-base-300 text-sm' {...dataAttributes}>
   <pre class='max-h-72 overflow-auto bg-base-200 p-3 whitespace-pre-wrap break-words'>{visibleOutput}</pre>
   {#if exitCode != null || signal || truncated}
     <figcaption class='flex flex-wrap gap-x-3 gap-y-1 p-2 text-xs text-base-content/70'>

@@ -11,21 +11,37 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpPlanEntry } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Badge from '../../../primitives/Badge.svelte'
   import MarkdownRenderer from '../MarkdownRenderer.svelte'
+
+  /**
+   * 通过条目或 Markdown 显示计划。数据属性透传到计划区块。
+   * @example 模块内部上下文
+   * ```ts
+   * const props: Props = { entries: [{ content: '检查测试结果', status: 'pending' }], 'data-testid': 'agent-plan' }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    entries?: readonly AcpPlanEntry[]
+    markdown?: string
+  }
 
   const {
     entries = [],
     markdown,
-  }: { entries?: readonly AcpPlanEntry[], markdown?: string } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const titleId = $props.id()
 </script>
 
 {#if entries.length || markdown}
-  <section aria-labelledby={titleId} class='grid min-w-0 gap-2 rounded-box border border-base-300 p-3'>
+  <section aria-labelledby={titleId} class='grid min-w-0 gap-2 rounded-box border border-base-300 p-3' {...dataAttributes}>
     <h3 id={titleId} class='text-sm font-semibold'>{uiM('acp_plan')}</h3>
     {#if markdown}
       <MarkdownRenderer content={markdown} showCopyButton={false} remoteImages={false} />

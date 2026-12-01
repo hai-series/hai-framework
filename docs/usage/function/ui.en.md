@@ -344,6 +344,8 @@ Pass loaded records and column definitions. Application callbacks load data when
 <Modal data-testid='confirm-modal' bind:open>确认保存 {username}？</Modal>
 ```
 
+ACP controls and feedback components also accept `data-*` attributes. `AcpStopButton` forwards them to the button, `FeedbackForm` to the form, and `FeedbackModal` to the `dialog` element.
+
 <a id="mobile"></a>
 
 ### Handle mobile interaction: mobile components

@@ -518,6 +518,8 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 
 无需再为了 `data-testid` 单独封装按钮、输入框或弹层组件。
 
+ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这些属性放在按钮上，`FeedbackForm` 放在表单上，`FeedbackModal` 放在 `dialog` 上。
+
 <a id="mobile"></a>
 
 ### 适配手机操作：移动组件

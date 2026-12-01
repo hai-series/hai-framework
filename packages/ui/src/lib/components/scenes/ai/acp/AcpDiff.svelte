@@ -11,7 +11,24 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
+
+  /**
+   * 显示文件变化或已有补丁。数据属性透传到外层 figure。
+   * @example 模块内部上下文
+   * ```ts
+   * const props: Props = { path: 'README.md', patch: '+使用步骤', 'data-testid': 'agent-diff' }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    path?: string
+    oldText?: string | null
+    newText?: string | null
+    patch?: string
+    truncated?: boolean
+  }
 
   const {
     path,
@@ -19,7 +36,9 @@
     newText,
     patch,
     truncated = false,
-  }: { path?: string, oldText?: string | null, newText?: string | null, patch?: string, truncated?: boolean } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   let host = $state<HTMLDivElement>()
   let ready = $state(false)
@@ -90,7 +109,7 @@
   }
 </script>
 
-<figure aria-label={uiM('acp_diff')} class='min-w-0 overflow-hidden rounded-box border border-base-300 text-sm'>
+<figure aria-label={uiM('acp_diff')} class='min-w-0 overflow-hidden rounded-box border border-base-300 text-sm' {...dataAttributes}>
   {#if path || truncated}
     <figcaption class='flex flex-wrap gap-x-3 gap-y-1 border-b border-base-300 px-3 py-2'>
       {#if path}<span class='font-mono break-all'>{path}</span>{/if}

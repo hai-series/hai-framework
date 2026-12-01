@@ -1,12 +1,14 @@
 <!-- @component FeedbackForm 发送文本和本次手动选择的附件。 -->
 <script lang='ts'>
   import type { FeedbackLimits } from '@h-ai/api-contract/feedback'
+  import type { DataAttributes } from '../../../types.js'
   import type { FeedbackCaptureDraft } from './feedback-functions.js'
   import type { FeedbackSubmitAction } from './feedback-types.js'
   import { feedbackLimits } from '@h-ai/api-contract/feedback'
   import { core } from '@h-ai/core'
   import { uiM } from '../../../messages.js'
   import { errorMessage, useToastFeedback } from '../../../toast.svelte.js'
+  import { getDataAttributes } from '../../../utils.js'
   import Button from '../../primitives/Button.svelte'
   import { captureSize, encodeFeedbackCapture, encodeFeedbackFile, formatFeedbackBytes } from './feedback-functions.js'
 
@@ -18,11 +20,11 @@
    * import { FeedbackForm } from '@h-ai/ui'
    * import type { FeedbackSubmitAction } from '@h-ai/ui'
    * function firstPostProps(onsubmit: FeedbackSubmitAction): ComponentProps<typeof FeedbackForm> {
-   *   return { onsubmit, reply: false }
+   *   return { onsubmit, reply: false, 'data-testid': 'order-feedback-form' }
    * }
    * ```
    */
-  interface Props {
+  interface Props extends DataAttributes {
     onsubmit: FeedbackSubmitAction
     onrequestinfo?: FeedbackSubmitAction
     oncomplete?: (id: string) => void
@@ -33,7 +35,8 @@
     limits?: FeedbackLimits['limits']
   }
 
-  const { onsubmit, onrequestinfo, oncomplete, onbusy, reply = false, capture, preparing = false, limits = feedbackLimits }: Props = $props()
+  const { onsubmit, onrequestinfo, oncomplete, onbusy, reply = false, capture, preparing = false, limits = feedbackLimits, ...restProps }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
   const formId = $props.id()
   let body = $state('')
   let files = $state.raw<File[]>([])
@@ -131,7 +134,7 @@
   useToastFeedback(() => error)
 </script>
 
-<form class='space-y-4' onsubmit={(event) => {
+<form class='space-y-4' {...dataAttributes} onsubmit={(event) => {
   event.preventDefault()
   void send()
 }}>
