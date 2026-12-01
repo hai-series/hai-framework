@@ -1,72 +1,84 @@
-# DeepSeek Harness 容器化运行与测试执行方案
+# Rootless Podman-in-Podman 执行方案
 
-**状态**　实施前评审。源码基线 `588da5ba73de`。设计输入为《hai-framework 智能体容器化开发与集成测试技术方案》v1.0，附件基线 `b8ddf5e730c5`。本文将附件中的配置、命令和实施任务视为候选方案。
+**2026-12-01 修订，按任务在 main 执行。** 设计输入为附件 `hai-framework-rootless-container-testing-guide.md`。附件引用 `413170e44920`，设计核对在任务工作树 `1e779fdb7` 完成，本次实施从 `main` 的 `3e450c557` 开始。[上一轮实机证据](tasks/harness-container-T001-poc.md)
 
-Harness 已有容器镜像和受管 ACP 运行路径。首批交付让获授权的 DeepSeek Harness 在独占 Runner 任务中运行项目原有的 Dockerfile 和 Compose 集成测试，使用当前工作区内容，完成一次「测试失败 → 诊断 → 修改 → 再测通过 → 导出补丁」。先在专用 Linux VM 验证 Rootless Podman 嵌套运行，再确定 Runner 的权限、网络和存储预设。首批入口采用现有受管 ACP API。浏览器入口和 Java Testcontainers 各有后续任务，Codex、Goose 的适配另行规划。 [Harness 镜像](../packages/ai/models/agents/deepseek-harness/Dockerfile#L12) · [受管运行入口](../packages/ai/src/acp/ai-acp-platform.ts#L2089)
+## 1. 首期交付
 
-## 1. 设计审查
+Runner 用宿主普通账户运行外层 Podman，为每个获授权的独占 ACP 任务创建一个容器。任务容器内启动 Agent 和本任务的 Rootless Podman，Agent 通过任务私有连接构建镜像、启动测试依赖、修改代码、重跑项目测试并导出补丁。**首期发布要求内外两层 Podman 均为 rootless**。优先用 Podman 原生 CLI 证明闭环，再用固定 Compose Provider 验收一个代表工程。可以用 Docker CLI 或 Compose 插件作为 Podman API 的客户端。Docker daemon、RootlessKit、Docker-in-Podman 与 BuildKit 特性移出首期。
 
-| 编号 | 附件位置 | 当前证据与实施影响 |
+从现有 `ai.acp.scoped(...).run()` 提交独占单轮任务。通过 Codex 0.165.0 和 codex-acp 2.5.0 的受管 ACP 路径运行 `hai create`，启动新应用，并验证对 PostgreSQL 和 Redis 的真实读写和集成测试。DeepSeek Harness 的原生沙箱另行核验，只有通过测试的适配器才可启用。首期保留单轮执行范围。独占 VM 可用于承载双层 Podman 实验。已有 Agent 直接运行在 VM 内的 PoC 作为独立证据保存。 [Agent 镜像版本](../packages/ai/models/agents/README.md#镜像与工具链)
+
+## 2. 验证过什么
+
+| 原稿位置 | 发现 | 修订后的规则 |
 | --- | --- | --- |
-| R1 · P0 | §5.1–5.3、§6.2 | ACP 按已登记环境和能力匹配。空能力列表也能命中候选环境，当前应用策略没有环境级主体授权。新增环境必须显式选择、按主体授权，Runner 领取及执行时校验可信的独占任务标记，工具作业、预热和复用请求均拒绝。 [ACP 环境选择](../packages/ai/src/acp/ai-acp-platform.ts#L530) · [应用策略](../apps/agent/src/lib/server/resources.ts#L131) |
-| R2 · P0 | §4.2、§5.2、§8 | Runner 的普通预设使用 UID/GID 1000、只读根文件系统、`cap-drop=ALL`、`no-new-privileges`。镜像中安装的 Podman 和写入的 subuid/subgid 仍受外层实际映射、辅助程序权限、LSM、seccomp 和 cgroup 约束。须先以目标节点实测并固化最小预设。 [Runner 启动参数](../packages/runner/src/runner-container.ts#L592) · [Red Hat 嵌套 Podman 参考](https://www.redhat.com/en/blog/podman-inside-container) |
-| R3 · P0 | §5.1、§5.3–5.4、§8.2 | Runner 默认节点容量为 4 CPU、4 GiB、512 PID，附件样例请求 4 CPU、8 GiB、1024 PID，按默认值部署会排队超时。当前调度还有 scratch 预算，磁盘需新增节点容量与事务预留，并按新任务分配硬配额。当前 `internal` 只验证引擎网络的内部属性，跨任务隔离和允许出口需另行实测。 [节点容量](../packages/runner/src/runner-config.ts#L71) · [调度预算](../packages/runner/src/runner-store.ts#L923) · [网络校验](../packages/runner/src/runner-container.ts#L485) |
-| R4 · P0 | §5.4、§9.5 | 现有 `unknown` 可继续占用额度并由原节点核验。嵌套任务还须证明进程树、挂载、专属网络及磁盘均已释放。资源创建前须持久化可核验的身份，覆盖 create 成功但尚未记录容器 ID、失租及节点重启。 [创建回执](../packages/runner/src/runner-container.ts#L640) · [结算](../packages/runner/src/runner-store.ts#L1286) · [人工核验入口](../packages/runner/src/runner-execution.ts#L631) |
-| R5 · P1 | §4.4、§6.2、§7 | `/workspace` 来自已授权 Git 快照，位于受限 tmpfs，无 `.git`。ACP 源树上限 512 个文件、16 MiB。构建缓存写入工作树可能让后续补丁捕获超额。常规 ACP 会话的 Worker 生命周期可达 24 小时，应用轮次上限是 600 秒。首批用单轮 `run`，选择符合现有上限的样板工程，把验证用的缓存和报告放在工作树之外的任务限额目录。 [项目上限](../packages/ai/src/acp/ai-acp-project.ts#L14) · [Runner 快照](../packages/runner/src/runner-workspace.ts#L85) · [Worker 生命周期](../packages/ai/src/acp/ai-acp-platform.ts#L1630) · [应用轮次设置](../apps/agent/src/lib/workspace.ts#L16) |
-| R6 · P1 | §4.1–4.3、§6.1、§9.3–9.4 | 构建器支持现有变体，Dockerfile 的构建上下文按 Agent 分开。Runner 强制使用 `/bin/sh` 初始化再执行原生命令，镜像 `ENTRYPOINT` 无法启动预期 API 服务。Compose Provider 决定命令语义，Java Testcontainers 则使用 Docker API。两者分别验收。 [镜像构建器](../packages/ai/models/agents/build.mjs) · [Runner 入口](../packages/runner/src/runner-container.ts#L629) · [Podman Compose](https://docs.podman.io/en/latest/markdown/podman-compose.1.html) · [Testcontainers Java](https://java.testcontainers.org/supported_docker_environment/) |
-| R7 · P0 | §6.3 | 固定版 DSH 的 Linux `workspace-write` 为工作区和 `/tmp` 开放写入，ACP 不支持追加目录。按附件把 Podman 存储放在 `/podman`，直接从 Bash 启动的引擎会受写入限制。现有模型凭据变量 `HAI_ACP_MODEL_0` 也未命中该版子进程的默认凭据名称过滤。PoC 需要分别验证私有 API 路线和合成凭据的继承行为。 [固定版 Linux 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/sandbox/sandbox-local/src/profiles.ts#L14-L32) · [ACP 目录限制](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/acp/acp/README.md) · [子进程环境过滤](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/subprocess/subprocess/src/index.ts#L41-L69) · [框架适配器](../packages/ai/src/acp/ai-acp-adapters.ts#L154) |
-| R8 · P1 | §4.2、§9.3 | Bookworm 软件源的 `podman-compose` 1.0.3 的 `run` 处理器未传播子进程退出码，`down` 未登记 `--remove-orphans`。附件脚本可能把失败算成通过，清理错误也会被 trap 忽略。PoC 固定候选 Provider，用无 TTY 原命令验证非零退出和实际回收。 [Debian 包](https://packages.debian.org/bookworm/podman-compose) · [1.0.3 的 run](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1399-L1444) · [1.0.3 的 down](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1562-L1566) |
+| §1、§6、§8、§10 | 原稿同时规划两套内层引擎。Docker CLI、Compose 和 Docker daemon 属于不同组件。 | 首期只配置一个 Podman 预设。Compose 使用选定的 Provider 和 Podman 引擎，通过的兼容命令才进入使用说明。 [Podman Compose](https://docs.podman.io/en/stable/markdown/podman-compose.1.html) |
+| §6.4 | 上一轮 Ubuntu 24.04.5、外层 Podman 4.9.3、内层 4.3.1 的四次探针均在 `newuidmap` 阶段退出 `125`。首次请求的父 UID `100000..165535` 超出外层的 `0..65536` 范围。调整到可覆盖范围且 `NoNewPrivs=0` 后，仍出现打开映射文件时的拒绝或写入时的拒绝。 | 分别定位父映射范围、辅助程序有效权限和内核拒绝点。先验证 `uid_map` 和 `gid_map`，再测存储和容器运行。 [T001 第 1 轮](tasks/harness-container-T001-poc.md#第-1-轮--2026-11-30-实机-poc) · [Linux 用户命名空间](https://man7.org/linux/man-pages/man7/user_namespaces.7.html) · [Linux no_new_privs](https://docs.kernel.org/userspace-api/no_new_privs.html) |
+| §4 | `up --wait`、`down --remove-orphans` 和测试退出码都由 Provider 实际行为决定。Bookworm 的 `podman-compose` 1.0.3 的 `run` 丢弃子进程退出结果，`down` 未登记 `--remove-orphans`。 | 基础验收用 Podman 原生命令和显式就绪检查。Compose 在固定版本下独立验证非交互执行、非零退出与清理。服务健康与测试通过分别记录。 [1.0.3 的 run 处理](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1399-L1444) · [1.0.3 的 down 参数](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1562-L1566) |
+| §7、§8 | Runner 普通容器使用限额 tmpfs、只读根文件系统、`cap-drop=ALL`、`no-new-privileges`，并覆盖镜像 ENTRYPOINT。 | 内层引擎需要经验证的独立运行预设、限额磁盘和可信启动器。普通容器继续使用现有配置与环境身份。 [Runner 容器参数](../packages/runner/src/runner-container.ts#L569) |
+| §8.1 | 示例默认请求 `full-access`。原始 Podman API 还允许引擎用户执行挂载和进程操作，权限影响涉及整个任务环境。 | 首先用 Agent 的 `workspace` 权限实测，同时对任务引擎访问单独授权。若适配器确需 `full-access`，提交单独的影响分析和确认，并沿用现有 `allowFullAccess`。 [ACP 规划](../packages/ai/src/acp/ai-acp-platform.ts#L526) · [Podman API 安全边界](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#security) |
 
-设计具备进入 PoC 的条件。运行权限、网络/磁盘隔离、故障回收、应用授权规则仍需定稿后才能进入产品代码实施。
+## 3. 目标部署
 
-## 2. 按依赖实施
+```mermaid
+flowchart TB
+    R["Runner"] -->|"宿主用户的 Rootless Podman 创建"| S
+    subgraph Task["任务独占外层容器"]
+        S["可信启动器"] -->|"启动并验活"| P["内层 Rootless Podman"]
+        S -->|"引擎就绪后启动"| A["ACP Agent"]
+        A -->|"Podman 客户端，经任务内 Unix Socket"| P
+        A -->|"修改代码"| W["任务工作区 /workspace"]
+        P -->|"读取同一份工作区"| W
+        P --> T["Redis / PostgreSQL 等测试容器"]
+    end
+```
 
-| 阶段 | 任务 | 通过条件和交付证据 |
+启动器固化在可信镜像内，由 Runner 在完成挂载后显式执行。引擎以容器内非 root 身份启动，使用任务私有 Unix Socket。用实际客户端查询引擎 rootless 状态和 API 确认就绪，再启动 ACP，握手期间和运行中的引擎失败均以有界错误结束任务。启动器与引擎日志经有界、脱敏通道采集。ACP stdout 专用于协议，当前 ACP 直接消费 stderr，接入时须有可追溯的就绪失败记录。 [现有入口](../packages/runner/src/runner-container.ts#L629) · [ACP 进程输出](../packages/ai/src/acp/ai-acp-platform.ts#L735) · [Podman API 服务](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html)
+
+原生 PoC 在任务内以 `podman --remote --url "$PODMAN_TASK_URL"` 显式连接内层引擎，`PODMAN_TASK_URL` 表示可信启动器提供的任务 Unix Socket URI。若提供 Docker API 客户端，再设置同一 Socket 的 `DOCKER_HOST`。启动本地服务时使用独立的最小环境，连接、存储和运行目录由可信启动器固定，Agent 的环境变量映射不能覆盖。验证服务和子进程的环境及诊断不会泄露模型、Git 或 CI 凭据。 [Podman 远程选项](https://docs.podman.io/en/stable/markdown/podman.1.html) · [Podman Docker API 示例](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#examples)
+
+任务 Socket 的授权等同于授予本任务引擎控制权。宿主引擎 Socket、跨任务数据和长期凭据处于外层隔离边界之外。生产以可信模型网关持有上游密钥，任务凭据短期、按任务限权。分别实测 Agent Bash 的 Socket 访问及真实文件效果。DSH 固定版本的 `workspace-write` 对外层工作区外的写入有限制，内层服务由可信启动器承担。Codex 的原生沙箱和 Socket 能力在同一预设下独立实测。 [DSH 固定版 Linux 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/sandbox/sandbox-local/src/profiles.ts#L14-L32) · [Codex 适配器](../packages/ai/src/acp/ai-acp-adapters.ts#L322)
+
+## 4. P0 双层 Rootless PoC
+
+选择一台可销毁、无生产凭据的 Linux x64 执行节点，记录发行版、kernel、外层与内层 Podman、OCI runtime、镜像 digest、LSM、seccomp、存储及网络后端、用户命名空间配置。两层的 UID/GID 映射必须能追到宿主普通账户或其授权的 subordinate IDs。容器内显示 UID 0 时，仍须检查它最终映射到哪个宿主身份。上游历史示例只提供特定版本可行性的参考。 [Red Hat 嵌套 Podman 说明](https://www.redhat.com/en/blog/podman-inside-container#rootless-podman-running-rootless-podman) · [Podman UID 映射语义](https://docs.podman.io/en/v4.9.3/markdown/podman-run.1.html#uidmap-flags-container-uid-from-uid-amount)
+
+| 顺序 | 验证 | 通过标准 |
 | --- | --- | --- |
-| A · 原生基线 | 在一个可销毁的 Linux x64 VM 上，显式使用 Podman，固定 Harness `0.2.1-rc.5` 的镜像及本地模型夹具。先跑现有受管 DSH 用例。记录宿主内核、外层 Podman 的 rootless/rootful 模式、OCI runtime、cgroup、LSM 与基础镜像 digest。 | 原生 DSH 完成 ACP 握手、项目读取和实际 Shell 调用。可按记录重建同一节点。 |
-| B · 嵌套 PoC | 在同一 VM 核对实际 UID/GID 映射、只读根文件系统、辅助程序、存储驱动、网络后端及外层 cgroup。先在 DSH 沙箱外验证内层引擎，再从 DSH 的 `workspace` 权限测试客户端。将固定 digest 的基础镜像和 Redis 导入任务私有内层存储，再用受控代理验证允许的拉取。用 `vfs` 诊断存储问题。 | 记录通过与失败的配置及 stderr。内层执行非 root，就绪后通过真实 Dockerfile `RUN`、多阶段构建、非默认 UID/GID 的文件访问、工作区读写挂载、Compose DNS、具名卷重启保留、端口与退出码验证。两任务隔离、硬配额和取消回收有结果。若只有宿主引擎 Socket、全局放宽安全机制或无法证明资源边界的组合能运行，停止 PiP 集成，改为每任务独立 VM/MicroVM 并重新评估接入。 |
-| C · 受管接入 | B 通过并确认预设后，先按验收项写失败用例，再实现 DSH 独立 `developer-container` 镜像、Runner 预设与资源记录、ACP 主体授权。沿用变体构建和 `ai.acp.scoped(...).run`，登记一个专用 Harness Agent 和环境。 | 获授权主体可选择环境并跑完整 Compose 红绿闭环。未授权、错误模式、节点不匹配、磁盘不足及清理未确认分别有明确结果。已有普通环境和旧数据库数据的回归通过。 |
-| D · 试点与发布 | 在受信任的专用执行节点做真实模型 smoke，并覆盖最小工程以及一个符合快照和资源预算的代表性项目。用两个并发任务及强制故障演练验证准入、终止和恢复。 | 每项验收均有实际命令结果、补丁及资源回收证据。部署按节点白名单启用。回滚先停止新任务调度，再取消或排空现有任务，核验资源释放和未结算任务后退回普通环境。 |
-| E · Java Testcontainers | C 的硬配额和回收能力通过后，用任务私有 Unix Socket 验证锁定版本的 JDK、Testcontainers 与 Podman API。以 Redis 或 PostgreSQL 测试容器和 Agent 访问映射端口为首个兼容目标。 | 实际 Java 测试经 Docker API 启动容器且有业务断言。以官方 rootless 配置在该 fixture 中关闭 Ryuk，测试正常退出和强杀后的回收由 Runner 证明。复测 Socket 权限、端口可达、日志及凭据隔离。 [Podman API](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html) · [Testcontainers Java 的 Podman 设置](https://java.testcontainers.org/supported_docker_environment/#podman) |
+| P0.1 · 对照 | 保留上一轮失败配置。先证明宿主 Rootless Podman 能启动普通 Agent，再用固定摘要的上游 Podman 镜像在同一节点建立无 ACP 的双层 Rootless 运行对照。每次只调整一类映射或权限变量。 | 配置和产物可复现。记录实际退出码，对失败细分 namespace 创建、映射打开、映射写入、存储和运行时。 |
+| P0.2 · 映射 | 记录每层实际 `uid_map`、`gid_map`、有效/边界 capabilities、`NoNewPrivs`、helper 归属和权限、外层可执行挂载选项以及 LSM/seccomp 证据。用子映射在父空间的实际范围核对每一段，检查 UID/GID 1000、自有映射、subid 及真实目录属主。 | 两张映射可用，内层可启动非默认 UID/GID 的进程并正确访问文件。标记每项权限例外的实际用途。 |
+| P0.3 · 引擎 | 先以临时存储验证 `podman info` 和真实 `build/run`，再验选定磁盘驱动。把固定 digest 的基础镜像和 Redis 导入内层存储。测多阶段 Dockerfile 的 `RUN`、工作区 bind mount、DNS、具名卷重启、实际映射端口和进程退出。 | 内外两层引擎确认为 rootless，内层容器看到 Agent 刚修改的文件。Podman 状态查询、构建及真实测试分别留下退出结果。 |
+| P0.4 · 运行边界 | 在同一候选预设下测两个任务并发、磁盘/inode 和 CPU/RAM/PID 上限、出口控制、取消及强杀构建。再用真实 DSH 和 Codex 逐一验证默认工作区权限可连接私有 Socket。 | 两任务可重用相同容器名和内部端口，彼此的工作区、引擎和存储隔离。取消可从宿主核验释放，权限范围可审查。 |
 
-### 镜像与网络
+`no-new-privileges` 会继承并限制 setuid/filecap 生效。若候选需要例外，识别究竟是容器创建阶段还是可信引擎进程需要，记录实际 Agent 进程和内层负载是否受到预期约束。内层系统服务对命名空间和挂载的需求须与外层模板的 UID 映射、seccomp、LSM 和 cgroup 约束一并评审。生产准入要求无宿主引擎 Socket、宿主 namespace、`--privileged`、广泛 `SYS_ADMIN` 或全局关闭关键安全机制。外层 rootful 可用于独立实验对照，其结果不计入 P0 通过。某个候选无法达到要求时，用固定证据更换候选节点或栈。没有通过 P0 的组合时，Rootless PiP 保持阻塞，禁用该预设，其他布局的结果独立记录。 [Linux no_new_privs](https://docs.kernel.org/userspace-api/no_new_privs.html)
 
-只给 DeepSeek Harness 增加 `developer-container` 构建变体，保留 `dsh --profile acp` 和已有适配器参数。镜像登记使用 digest，锁定 Podman、Compose Provider、OCI runtime、网络组件和基础镜像版本。首批把配方放在 Harness 构建上下文内。两种 Compose 入口用同一 Provider，验收非交互命令的参数、输出与退出码。用 `podman-compose` v1.4.1 作为沙箱外基线的候选，再以目标 Podman 实测。 [Harness Dockerfile](../packages/ai/models/agents/deepseek-harness/Dockerfile) · [构建器测试](../scripts/tests/ai-agent-image-build.test.mjs) · [v1.4.1 的 run](https://github.com/containers/podman-compose/blob/v1.4.1/podman_compose.py#L2983-L2991)
+若同容器布局无法隔离 Agent 和引擎初始化权限，可验证同任务双容器布局。宿主 Rootless Podman 分别创建标准 Agent 容器和专属引擎容器，内层引擎仍以 rootless 运行。两容器使用同源、同路径的限额工作区和受控 Socket，并归入同一任务 cgroup、磁盘预约和回收流程。此布局仍需完整通过 P0，且须评审增加的组装和收尾成本。
 
-针对 R7，优先在 B 中验证由可信任务入口在同一外层容器内启动 Podman API，Bash 只运行连接任务私有 Unix Socket 的 Docker CLI 与 Compose V2。实测 Socket 可见性、API 读到的 `/workspace`、Dockerfile 构建及标准退出码。先探活，再启动 DSH，超时返回有界、脱敏的 Runner 诊断，ACP stdout 只传协议消息。此路线若有兼容缺口，按目标项目实测其他客户端，或转独立 VM 后重新评审隔离配置。Java 验收仍在 E。 [Podman API 安全边界](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#security) · [当前 stderr 消费](../packages/ai/src/acp/ai-acp-platform.ts#L740)
+### 原生测试夹具
 
-外层按任务划分网络，节点策略只开放授权的模型、镜像和依赖代理，内层 Compose DNS 单独验证。用试验服务核对任务间、宿主管理面、元数据地址和未授权出口均不可达。私有 Socket 给客户端提供任务用户的完整引擎操作权限，所有实际文件和网络效果都由外层隔离限制。真实模型试点由可信网关持上游 Key，任务只有短期、按任务限权的凭据。先用合成值验证 Shell、内层容器及日志的凭据处理。 [Podman 网络](https://docs.podman.io/en/v4.3/markdown/podman-network-create.1.html)
+使用专用项目中的 `expected.txt` 和一条固定测试命令。通过内层 Podman 创建私有网络并启动已准备的 Redis，用有界重试等待真实 `PING`，设置实际值 `current-workspace`。测试容器通过该网络的 Redis 名称读值，并挂载工作区的 `expected.txt`，用同一命令比较真实结果。初次预置错误期望，测试必须退出 `37`。Agent 修改工作区后重跑，须实际退出 `0`，由测试夹具独立核对退出码、Redis 响应和预期补丁。容器/引擎失败、业务断言失败及回收失败分别记录。Compose 代表项目复用相同红绿验收，固定 Provider 后验证项目的原命令、相对路径、无 TTY 时的退出码，以及是否支持项目实际使用的等待和清理选项。
 
-### Runner 与存量兼容
+## 5. Runner 接入与生产约束
 
-管理员登记固定镜像和经 B 验证的 `nested-rootless` 预设，以及任务磁盘上限和节点磁盘容量。普通环境省略预设时沿用现有行为及环境哈希，防止旧排队任务失配。执行节点探针通过后才加入该环境的可领取集合，任务启动前复核预设、digest、配额与网络。坏节点停止领取，并在队列超时前提下提供可定位的原因。扩展现有调度事务的磁盘预留和执行尝试记录，数据库按 SQLite、PostgreSQL、MySQL 验证增量迁移、混版和回滚。旧任务视为未预留嵌套磁盘，未结算条目继续按原规则计入容量。 [环境与哈希](../packages/runner/src/runner-store.ts#L444) · [数据库初始化](../packages/runner/src/runner-store.ts#L308)
+| 领域 | 拟实施契约 |
+| --- | --- |
+| 入口与授权 | 管理员登记采用 `nested-rootless-podman` 运行预设的环境。可信应用按租户、用户、Agent、环境和项目授权。请求本身须显式选择 `task` 与目标环境，默认值、能力标签或 `auto` 无法代替显式选择。授权在规划、排队后启动与变更或恢复时复核。Runner 同时拒绝工具作业、预热和复用路径，保留同一任务的幂等性。 [ACP 环境匹配](../packages/ai/src/acp/ai-acp-platform.ts#L568) · [Runner 接单](../packages/runner/src/runner-store.ts#L901) |
+| 节点准入和版本 | 节点初始化探针只有在实际 `run/build`、存储、硬限额和网络验收通过时才公布可领取环境。启动前复查，远端节点不可用时按现有队列时限失败并提供可定位原因。把镜像 digest、已解析预设版本、容量和隔离契约绑定到 Runner 环境身份、ACP 启动快照和审批。本次以新建 Runner 存储初始化，部署 API 节点与执行节点使用同一版本。 [节点环境筛选](../packages/runner/src/runner-store.ts#L444) · [ACP 启动快照](../packages/ai/src/acp/ai-acp-platform.ts#L1578) |
+| 存储与限额 | 以任务硬配额限制 `/workspace`、内层 graphroot、构建缓存、卷、磁盘日志和导出暂存，覆盖字节数和 inode。 `/state` 和运行目录保留有界 tmpfs，Socket 路径按任务和账户限制。内层 runroot、FUSE 或 overlay、UID/GID 和读写路径以实际镜像验证。继续使用受管 Git 快照和有界补丁。当前 ACP 源树上限为 512 个普通文件、16 MiB，依赖和构建产物放到工作树之外的任务目录。单独验证补丁导出。 [ACP 工作区与补丁](../packages/ai/src/acp/ai-acp-project.ts#L14) |
+| 资源与持久化 | 将 Agent、内层负载及其可控辅助进程置于任务无法更改的祖先 cgroup，核验 CPU、内存、swap 和 PID 总上限。宿主固定辅助开销单列节点预算。内层各 service 的资源限额和 tmpfs 使用按实测声明，`cgroups=disabled` 仅为 PoC 候选。将磁盘和 inode 预约与任务认领绑定到同一账本，物理存储池统一计量。按新表结构初始化，未核验的任务继续占额度。现有数据库的迁移和版本兼容路径移出本次交付。 [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) · [Runner 数据库初始化](../packages/runner/src/runner-store.ts#L308) |
+| 网络 | `offline` 的引擎和构建依赖提前导入，Agent 与实际模型通信的验收使用独立的获准通路。内层镜像存储独立于宿主缓存。`internal` 用任务级网络隔离和获准模型/镜像/依赖代理。容器 DNS、Agent 到映射端口、跨任务拒绝和宿主管理地址不可达分别实测。 `internal` 属性只说明网络类型。 [现有网络检查](../packages/runner/src/runner-container.ts#L485) |
+| 回收 | 分配前持久化任务、attempt、节点、预设版本及资源身份。正常结束限时导出补丁、退出码与报告，停止引擎和外层任务，并由宿主核对容器、进程、cgroup、挂载、网络、卷和配额。覆盖取消、强杀构建、失租和节点重启，包括创建成功但还未写入容器 ID 的中断。无法确认时记 `unknown` 并保留预留，原节点核验后只归还一次。 [Runner 结算](../packages/runner/src/runner-store.ts#L1286) · [构建临时容器](https://docs.podman.io/en/stable/markdown/podman-build.1.html) |
 
-每个任务创建私有存储和运行目录，硬配额覆盖 Podman 存储、卷及新增的磁盘工作目录。外层限制覆盖 Agent、构建和内层容器的总 CPU、内存、swap、PID。先记录执行 ID、节点、预设版本及可重建的存储/网络身份，再创建资源并补记容器 ID。正常结束、创建失败、超时、取消及崩溃均走同一释放条件。原节点确认进程、挂载、网络和存储已释放后才归还额度，未确认则保留 `unknown` 与资源预留。 [现有释放流程](../packages/runner/src/runner-execution.ts#L122) · [核验证据](../packages/runner/src/runner-store.ts#L1107)
+示例中的环境 ID 待实现并登记。用同一个获授权的 `fixture-pip` 项目，规划请求应采用 `execution: { mode: 'task', environmentId: 'dsh-nested-podman' }`、`workspaceId: 'fixture-pip'` 和 `permissions: { profile: 'workspace' }`。当前 Runner 环境 schema 仅描述现有容器配置。获准主体在新预设启用后应能跑通原生红绿测试，未获准主体在任何任务资源创建前被拒绝。Codex 的专用环境同样需要其镜像和实际通过记录。 [Runner 环境 schema](../packages/runner/src/runner-config.ts#L41)
 
-### ACP 授权与调用
+## 6. 执行顺序与发布门禁
 
-由可信应用按主体、租户、Agent、环境和项目授权，缺少策略时拒绝。现有 `capabilities` 负责匹配已登记环境，Runner 另行校验执行类别和可信的独占任务上下文。服务端在提交、排队后启动、轮次执行及恢复入口重验授权，将实际预设版本与预算绑定到执行快照和审批。首批仅接受显式 `task`、显式环境和已授权工作区的单轮 `run`。普通自动选择跳过新环境，指定新环境失败时返回原因。部署前分别核对排队、启动、Bash 命令、ACP 轮次和 Worker 硬时限。Bash 转后台时等待最终退出结果。 [ACP 规划](../packages/ai/src/acp/ai-acp-platform.ts#L530) · [执行快照](../packages/ai/src/acp/ai-acp-platform.ts#L1578) · [DSH Bash](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/shell/bash-local/src/index.ts#L88-L116)
-
-以测试项目 `fixture-compose` 为例，拟登记的调用条件是 `agentId: 'harness-container'`、`execution: { mode: 'task', environmentId: 'dsh-developer-container' }`、`workspaceId: 'fixture-compose'`、`capabilities: ['container.compose']`，权限采用 `workspace`。这组 Agent 和环境 ID 待实施后登记。获准主体应能执行项目现有 Compose 命令并取得代码补丁，验收另行核对实际进程退出码。对未获准主体的相同请求，在分配容器和任务存储前拒绝。
-
-浏览器如纳入交付，复用现有 Agent 选择器，由服务端将专用 Agent 映射到固定环境与能力，目录按主体授权过滤，直接提交仍重新校验。浏览器当前使用可复用的会话入口。接入时需明确把专用 Agent 路由到单轮 `run`，或先实现并验证该预设的会话硬时限和每轮资源生命周期。 [应用任务映射](../apps/agent/src/lib/server/workspace.ts#L38) · [设置选择器](../apps/agent/src/lib/components/TaskSettings.svelte#L95)
-
-## 3. 验收与门禁
-
-| 编号 | 验收场景 | 证据 |
+| 任务 | 可交付结果 | 开始条件 |
 | --- | --- | --- |
-| V1 | 普通 Harness 容器与 `standard` 回归 | 原生 ACP、调用授权和项目补丁通过。普通任务的安全参数、环境哈希和已排队任务兼容。无宿主引擎 Socket。 |
-| V2 | Compose 当前工作区闭环 | 预置错误断言令现有测试命令退出非零。由真实 DSH 读取日志、修改受控 fixture，再用同一命令得零。独立校验真实退出码、服务响应、补丁确实包含预期变化，构建和 bind mount 均读到改后内容。先用本地确定性模型夹具覆盖，再做独立真实模型 smoke。 |
-| V3 | 授权与隔离 | 未获准主体、共享/普通工具任务、预热和未通过探针的节点均不能启动该环境。两个获准任务使用同名容器、Compose 项目和端口仍各自可用，工作区、存储、Socket 与网络相互隔离。 |
-| V4 | 资源与恢复 | 分别触发内存、PID 和磁盘上限，确认 CPU 限制覆盖子进程；在镜像构建和测试容器运行时分别取消，并覆盖超时、创建中断、失租及节点重启。核对进程、挂载、网络、配额，未核验前维持 `unknown` 和占用，之后释放一次。 |
-| V5 | Java 路径 | 固定版本 JUnit/Testcontainers 从任务 Socket 启动测试服务，验证服务业务响应、Agent 对映射端口的连接和实际退出码。检查取消后 API 与存储均回收，ACP 消息和诊断日志互不干扰。 |
+| T001 · 固定节点 PoC | P0.1–P0.4 的版本、最小权限说明、镜像 digest、真实运行日志和截图。明确能否启用目标配置。 | 双层 Rootless 为已明确的方案目标。 |
+| T002 · Runner 与 ACP 接入 | 受管单轮任务执行实际 Podman 工作流，返回测试结果和补丁。覆盖普通任务、授权、并发、硬限额、新建存储和异常回收。 | T001 实测通过。 |
+| T003 · Codex 应用验收 | 实际 Codex 经 ACP 执行 `hai create`，在内层启动 PostgreSQL 和 Redis，启动应用并通过依赖服务读写和集成测试。保存实际退出码和应用截图。 | T002 通过，有专用执行节点。 |
 
-实施后按相关范围运行 typecheck、lint、build、test、E2E。定向覆盖镜像构建器、Runner schema/数据库/调度/容器、ACP 平台及受管项目。现有受管原生用例是 V1 基线。V2–V5 使用专用 Linux 节点，显式设置 `HAI_TEST_CONTAINER_ENGINE=podman`，准备并记录镜像 digest，在探针失败、测试未收集或被跳过时标记失败。普通 PR 继续跑契约与普通环境回归。真实嵌套门禁直接执行或强制禁用结果复用，保留退出码、版本、耗时和脱敏日志。CI 接入时同步启用变量、测试文件清单、阶段输入归属和必需汇总。 [现有 CI](ci.md#阶段与依赖) · [原生受管 E2E](../packages/ai/tests/ai-acp-managed-native.e2e.test.ts) · [项目 E2E](../packages/ai/tests/ai-acp-workspace.e2e.test.ts) · [Turbo 环境与缓存](../turbo.json)
+实施期按工作区依次验证 typecheck、lint、build、test 和 E2E，覆盖 Runner schema/数据库/调度/容器、镜像、ACP 与真实项目。受管普通测试由现有原生 E2E 提供回归。真实双层 Rootless 门禁在专用节点显式选择 Podman，锁定环境和 digest，验证探针与实际收集的测试结果，准备失败或跳过记失败。该门禁实际运行，保留真实退出码、脱敏日志及验收截图。普通 Runner 配置和 ACP 调用方的回归单独列证据。 [原生受管 E2E](../packages/ai/tests/ai-acp-managed-native.e2e.test.ts) · [现有 CI](ci.md#阶段与依赖)
 
-上线时随实际改动同步 Runner、ACP 使用手册，Harness 镜像 README、示例配置及受影响 skills/LLMS。应用入口如有变化，补应用 README、浏览器验收和中英日用户文案。CLI 生成模板是否需要同步以实际消费者为准。权限策略、资源边界和固定构建配方进入部署说明，PoC 日志与 CI 验收证据保存在受控的测试产物中。
-
-## 4. 实施前确认
-
-1. 确认首批范围为 DeepSeek Harness、独占受管 ACP API、Dockerfile 和 Compose。若首批由浏览器使用或必须跑 Java Testcontainers，相应入口或阶段 E 纳入交付门槛。
-2. 确认可用的目标 Linux VM、可用镜像/依赖代理，以及一个要保留原命令的代表工程。PoC 用实测值确定权限组合、节点容量和工作区预算。
-3. PoC 通过后，单独确认生产预设、安全例外、主体授权规则、磁盘持久化与迁移方案。依据 [hai-change-plan](../.agents/skills/hai-change-plan/SKILL.md)，这些变更须在修改运行时代码、配置和对应测试前明确确认。
+在 main 逐项完成任务、验收与提交，整体通过后推送。部署预设限于已验证的权限边界，新增例外按 [hai-change-plan](../.agents/skills/hai-change-plan/SKILL.md) 评审。同步 Runner 配置与数据说明、ACP 使用手册、相关镜像 README、调用方及受影响 skills/LLMS。
