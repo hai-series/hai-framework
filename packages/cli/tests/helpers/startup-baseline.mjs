@@ -81,32 +81,59 @@ async function settings(directory) {
   }
 }
 
+const outdatedDependency = 'Outdated Optimize Dep'
+const abortedRequest = 'net::ERR_ABORTED'
+
+/** 新页面必须实际加载资源，并且使前一次加载的请求与错误独立。 */
+async function browserPageErrors(browser, url) {
+  const page = await browser.newPage()
+  const errors = []
+  try {
+    page.on('pageerror', () => errors.push('pageerror'))
+    page.on('response', (response) => {
+      const resource = response.request().resourceType()
+      const status = response.status()
+      if (status === 504 && response.statusText() === outdatedDependency && ['script', 'stylesheet'].includes(resource))
+        errors.push(outdatedDependency)
+      else if (status >= 500 || (status >= 400 && ['document', 'script', 'stylesheet'].includes(resource)))
+        errors.push(`HTTP ${status}`)
+    })
+    page.on('requestfailed', (request) => {
+      if (['document', 'script', 'stylesheet'].includes(request.resourceType())) {
+        errors.push(request.failure()?.errorText === abortedRequest
+          ? abortedRequest
+          : 'resource failed')
+      }
+    })
+    const response = await page.goto(url, { waitUntil: 'load' })
+    if (!response?.ok())
+      throw new Error('The actual development page returned an unsuccessful response')
+    await page.waitForFunction(() => Boolean(document.body?.textContent?.trim()) && !document.querySelector('vite-error-overlay'), { timeout: 60_000 })
+    return [
+      ...new Set(errors),
+    ]
+  }
+  finally {
+    await page.close()
+  }
+}
+
 /** 浏览器只做启动冒烟；业务行为由应用自己的 Playwright 测试验证。 */
-async function browserReady(urls) {
+async function browserReady(urls, optimizerReloaded) {
   let browser
   const require = createRequire(import.meta.url)
   const imported = await import(pathToFileURL(require.resolve('@playwright/test')).href)
   try {
     browser = await (imported.default ?? imported).chromium.launch({ channel: 'chrome' })
     for (const url of urls) {
-      const page = await browser.newPage()
-      const errors = []
-      page.on('pageerror', () => errors.push('pageerror'))
-      page.on('response', (response) => {
-        if (response.status() >= 500 || (response.status() >= 400 && ['document', 'script', 'stylesheet'].includes(response.request().resourceType())))
-          errors.push(`HTTP ${response.status()}`)
-      })
-      page.on('requestfailed', (request) => {
-        if (['document', 'script', 'stylesheet'].includes(request.resourceType()))
-          errors.push('resource failed')
-      })
-      const response = await page.goto(url, { waitUntil: 'load' })
-      if (!response?.ok())
-        throw new Error('The actual development page returned an unsuccessful response')
-      await page.waitForFunction(() => Boolean(document.body?.textContent?.trim()) && !document.querySelector('vite-error-overlay'), { timeout: 60_000 })
+      let errors = await browserPageErrors(browser, url)
+      // Vite 冷启动重建依赖会使初次导航的模块过期或中断。仅此情形重新读取一次。
+      if (errors.length && (errors.includes(outdatedDependency) || optimizerReloaded())
+        && errors.every(error => error === outdatedDependency || error === abortedRequest)) {
+        errors = await browserPageErrors(browser, url)
+      }
       if (errors.length)
         throw new Error(`The actual development page failed browser startup: ${errors.join(', ')}`)
-      await page.close()
     }
   }
   finally {
@@ -256,7 +283,7 @@ export async function runDefaultDev(cwd, options) {
       await delay(250)
     }
     if (pages.size)
-      await browserReady(pages)
+      await browserReady(pages, () => /\[vite\][^\n]*optimized dependencies changed\. reloading/u.test(output))
     if (options.signal?.aborted)
       throw new Error('Default dev startup was interrupted')
     if (children.some(child => child.exitCode !== null || child.signalCode !== null))
