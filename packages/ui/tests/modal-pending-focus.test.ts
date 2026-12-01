@@ -144,6 +144,66 @@ describe('pending dialog focus', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(outer.panel))
   })
 
+  it.each([
+    'disabled',
+    'hidden',
+    'removed',
+    'inert',
+  ] as const)('falls back into the parent when the nested dialog closes with a %s trigger', async (invalidation) => {
+    const outer = renderDialog()
+    const inner = renderDialog()
+    await settleOpening()
+    const trigger = outer.cancel
+    if (invalidation === 'disabled')
+      trigger.disabled = true
+    else if (invalidation === 'hidden')
+      trigger.hidden = true
+    else if (invalidation === 'removed')
+      trigger.remove()
+    else
+      trigger.setAttribute('inert', '')
+    await releases.pop()?.()
+    expect(outer.panel.contains(document.activeElement)).toBe(true)
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    outer.panel.dispatchEvent(tab)
+    expect(tab.defaultPrevented).toBe(true)
+    expect(outer.panel.contains(document.activeElement)).toBe(true)
+    expect(inner.panel.isConnected).toBe(false)
+  })
+
+  it('preserves deliberate external focus when the nested dialog closes with an invalid trigger', async () => {
+    const outer = renderDialog()
+    renderDialog()
+    await settleOpening()
+    const external = document.body.appendChild(document.createElement('button'))
+    external.focus()
+    outer.cancel.disabled = true
+    await tick()
+    await releases.pop()?.()
+    expect(document.activeElement).toBe(external)
+  })
+
+  it('restores the parent panel when every parent action becomes disabled while its child is open', async () => {
+    const outer = renderDialog()
+    renderDialog()
+    await settleOpening()
+    outer.cancel.disabled = true
+    outer.submit.disabled = true
+    await releases.pop()?.()
+    expect(document.activeElement).toBe(outer.panel)
+    for (const shiftKey of [false, true]) {
+      const tab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      })
+      outer.panel.dispatchEvent(tab)
+      expect(tab.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(outer.panel)
+    }
+  })
+
   it('keeps registered portal focus during parent mutations', async () => {
     const target = document.body.appendChild(document.createElement('div'))
     const component = mount(DialogPopoverHarness, { target })

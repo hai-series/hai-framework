@@ -87,6 +87,11 @@ function focusable(panel: HTMLElement): HTMLElement[] {
   return elements
 }
 
+function preferred(panel: HTMLElement): HTMLElement {
+  const elements = focusable(panel)
+  return elements.find(element => element.matches('input:not([readonly]), textarea, select, [role="combobox"]')) ?? elements[0] ?? panel
+}
+
 /**
  * 打开后优先聚焦可编辑字段，清理时取消首帧校准并恢复触发控件。
  * @example 模块内部上下文
@@ -117,11 +122,7 @@ export function focusDialog(panel: HTMLElement): () => void {
       : null
   }
   ownerDocument.addEventListener('focusin', onFocus)
-  function preferred() {
-    const elements = focusable(panel)
-    return elements.find(element => element.matches('input:not([readonly]), textarea, select, [role="combobox"]')) ?? elements[0] ?? panel
-  }
-  const initial = preferred()
+  const initial = preferred(panel)
   initial.focus({ preventScroll: true })
   focused = ownerDocument.activeElement instanceof HTMLElement && owns(ownerDocument.activeElement)
     ? ownerDocument.activeElement
@@ -129,7 +130,7 @@ export function focusDialog(panel: HTMLElement): () => void {
   function alignFocus() {
     const active = ownerDocument.activeElement
     if (stack.at(-1) === panel && panel.isConnected && (active === previous || active === initial || active === panel || active === ownerDocument.body))
-      preferred().focus({ preventScroll: true })
+      preferred(panel).focus({ preventScroll: true })
   }
   function repairFocus() {
     if (stack.at(-1) !== panel || !panel.isConnected)
@@ -137,7 +138,7 @@ export function focusDialog(panel: HTMLElement): () => void {
     const active = ownerDocument.activeElement
     if ((active instanceof HTMLElement && owns(active) && !available(active))
       || (active === ownerDocument.body && focused && !available(focused))) {
-      preferred().focus({ preventScroll: true })
+      preferred(panel).focus({ preventScroll: true })
     }
   }
   const observer = new MutationObserver(repairFocus)
@@ -186,8 +187,18 @@ export function focusDialog(panel: HTMLElement): () => void {
     panel.removeEventListener('transitionend', onTransition)
     if (frame !== undefined)
       cancelAnimationFrame(frame)
-    if (wasTop && previous?.isConnected && !previous.matches(':disabled'))
-      previous.focus()
+    if (!wasTop)
+      return
+    const active = ownerDocument.activeElement
+    if (active !== ownerDocument.body && active instanceof HTMLElement && !owns(active))
+      return
+    if (previous && available(previous)) {
+      previous.focus({ preventScroll: true })
+      return
+    }
+    const parent = stack.at(-1)
+    if (parent?.isConnected)
+      preferred(parent).focus({ preventScroll: true })
   }
 }
 
