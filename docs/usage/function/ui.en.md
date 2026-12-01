@@ -255,6 +255,8 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 <Modal bind:open title='Details'>Order 42</Modal>
 ```
 
+If the focused control in a Modal/Drawer becomes disabled, hidden, or removed during submission, focus moves to an available control or stays on the panel when none remain. Tab and Shift+Tab stay within the dialog, and restored controls become keyboard accessible again. Only the topmost nested dialog repairs focus; F8 can still move to a Toast and back.
+
 <a id="tables"></a>
 
 ### Display records and navigation: data components

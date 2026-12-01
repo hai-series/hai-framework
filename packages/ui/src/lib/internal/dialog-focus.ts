@@ -1,6 +1,8 @@
 /** 弹窗拥有的 portal 分支及其原始触发位置，不改变浏览器的全局焦点。 */
 const portalBranches = new WeakMap<HTMLElement, Map<HTMLElement, HTMLElement>>()
 const portalOwners = new WeakMap<HTMLElement, HTMLElement>()
+const dialogStacks = new WeakMap<Document, HTMLElement[]>()
+const refreshDialogObservers = new WeakMap<HTMLElement, () => void>()
 
 /**
  * 从触发位置找到所属模态框；嵌套 portal 沿已登记的所属关系查找。
@@ -39,20 +41,27 @@ export function registerDialogPortal(anchor: HTMLElement, portal: HTMLElement): 
   portalBranches.set(owner, branches)
   branches.set(portal, anchor)
   portalOwners.set(portal, owner)
+  refreshDialogObservers.get(owner)?.()
   return () => {
     branches.delete(portal)
     portalOwners.delete(portal)
     if (!branches.size)
       portalBranches.delete(owner)
+    refreshDialogObservers.get(owner)?.()
   }
 }
 
 /** 弹窗和抽屉共享可见、可操作的焦点边界。 */
+function available(element: HTMLElement): boolean {
+  return element.isConnected && !element.matches(':disabled') && !element.closest('[hidden], [inert]')
+    && element.getClientRects().length > 0 && !['hidden', 'collapse'].includes(getComputedStyle(element).visibility)
+}
+
 function localFocusable(panel: HTMLElement): HTMLElement[] {
   return [
     ...panel.querySelectorAll<HTMLElement>('button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]'),
   ]
-    .filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
+    .filter(element => element.tabIndex >= 0 && available(element))
 }
 
 /** 从虚拟焦点序列尾部查找触发器，兼容组件库的 ES2022 目标。 */
@@ -89,20 +98,73 @@ function focusable(panel: HTMLElement): HTMLElement[] {
  * ```
  */
 export function focusDialog(panel: HTMLElement): () => void {
-  const previous = document.activeElement instanceof HTMLElement
-    ? document.activeElement
+  const ownerDocument = panel.ownerDocument
+  const previous = ownerDocument.activeElement instanceof HTMLElement
+    ? ownerDocument.activeElement
     : null
+  const stack = dialogStacks.get(ownerDocument) ?? []
+  dialogStacks.set(ownerDocument, stack)
+  stack.push(panel)
+  let focused: HTMLElement | null = null
+  function owns(element: Element | null) {
+    return element !== null && (panel.contains(element) || [
+      ...(portalBranches.get(panel)?.keys() ?? []),
+    ].some(portal => portal.contains(element)))
+  }
+  function onFocus(event: FocusEvent) {
+    focused = event.target instanceof HTMLElement && owns(event.target)
+      ? event.target
+      : null
+  }
+  ownerDocument.addEventListener('focusin', onFocus)
   function preferred() {
     const elements = focusable(panel)
     return elements.find(element => element.matches('input:not([readonly]), textarea, select, [role="combobox"]')) ?? elements[0] ?? panel
   }
   const initial = preferred()
   initial.focus({ preventScroll: true })
+  focused = ownerDocument.activeElement instanceof HTMLElement && owns(ownerDocument.activeElement)
+    ? ownerDocument.activeElement
+    : null
   function alignFocus() {
-    const active = document.activeElement
-    if (panel.isConnected && (active === previous || active === initial || active === panel || active === document.body))
+    const active = ownerDocument.activeElement
+    if (stack.at(-1) === panel && panel.isConnected && (active === previous || active === initial || active === panel || active === ownerDocument.body))
       preferred().focus({ preventScroll: true })
   }
+  function repairFocus() {
+    if (stack.at(-1) !== panel || !panel.isConnected)
+      return
+    const active = ownerDocument.activeElement
+    if ((active instanceof HTMLElement && owns(active) && !available(active))
+      || (active === ownerDocument.body && focused && !available(focused))) {
+      preferred().focus({ preventScroll: true })
+    }
+  }
+  const observer = new MutationObserver(repairFocus)
+  function observe() {
+    observer.disconnect()
+    for (const root of [
+      panel,
+      ...(portalBranches.get(panel)?.keys() ?? []),
+    ]) {
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: [
+          'disabled',
+          'hidden',
+          'inert',
+          'tabindex',
+          'style',
+          'class',
+        ],
+      })
+    }
+    repairFocus()
+  }
+  refreshDialogObservers.set(panel, observe)
+  observe()
   function onTransition(event: TransitionEvent) {
     if (event.target === panel)
       alignFocus()
@@ -112,10 +174,19 @@ export function focusDialog(panel: HTMLElement): () => void {
     ? requestAnimationFrame(alignFocus)
     : undefined
   return () => {
+    const wasTop = stack.at(-1) === panel
+    const index = stack.lastIndexOf(panel)
+    if (index >= 0)
+      stack.splice(index, 1)
+    if (!stack.length)
+      dialogStacks.delete(ownerDocument)
+    observer.disconnect()
+    refreshDialogObservers.delete(panel)
+    ownerDocument.removeEventListener('focusin', onFocus)
     panel.removeEventListener('transitionend', onTransition)
     if (frame !== undefined)
       cancelAnimationFrame(frame)
-    if (previous?.isConnected && !previous.matches(':disabled'))
+    if (wasTop && previous?.isConnected && !previous.matches(':disabled'))
       previous.focus()
   }
 }
