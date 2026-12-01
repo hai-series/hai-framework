@@ -131,8 +131,21 @@ it('authenticates before parsing and enforces the actual upload wire limit', asy
   input.set('file', new File([
     'x'.repeat(1024),
   ], 'large.txt'))
-  expect((await app.request(baseUrl, { method: 'POST', body: input })).status).toBe(401)
-  const res = await app.request(baseUrl, { method: 'POST', headers, body: input })
+  // 先完成客户端 multipart 编码，测试服务端按接收到的字节限制上传。
+  const multipart = new Response(input)
+  const body = await multipart.arrayBuffer()
+  const formHeaders = {
+    'content-type': multipart.headers.get('content-type')!,
+  }
+  expect((await app.request(baseUrl, { method: 'POST', headers: formHeaders, body })).status).toBe(401)
+  const res = await app.request(baseUrl, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      ...formHeaders,
+    },
+    body,
+  })
   expect(res.status).toBe(413)
   expect(upload).not.toHaveBeenCalled()
 })
