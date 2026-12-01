@@ -195,6 +195,22 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
         success: true,
         data: [
           {
+            data: {
+              type: 'commands',
+              commands: [
+                { name: 'test' },
+              ],
+            },
+          },
+          {
+            data: {
+              type: 'config',
+              options: [
+                { id: 'speed', editable: false },
+              ],
+            },
+          },
+          {
             data: { type: 'approval', sessionId },
           },
         ],

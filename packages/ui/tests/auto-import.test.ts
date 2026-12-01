@@ -20,6 +20,7 @@ import { ui } from '../auto-import.js'
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const AUTO_IMPORT_FILE = join(PACKAGE_ROOT, 'auto-import.js')
 const AUTO_IMPORT_DTS_FILE = join(PACKAGE_ROOT, 'auto-import.d.ts')
+const ROOT_EXPORT_FILE = join(PACKAGE_ROOT, 'src/lib/index.ts')
 const COMPONENT_EXPORT_INDEX_FILES = [
   'src/lib/components/primitives/index.ts',
   'src/lib/components/compounds/index.ts',
@@ -91,12 +92,20 @@ function readGlobalDeclarations(): string[] {
 }
 
 function readExportedComponentNames(): string[] {
+  // 预处理器从根入口生成 import。仅在子路径公开的组件仍由调用方显式导入。
+  const root = readFileSync(ROOT_EXPORT_FILE, 'utf8')
+  const rootComponents = new Set(
+    [
+      ...root.matchAll(/^export\s+\{([^}]+)\}\s+from\s+'\.\/components\/index\.js'/gm),
+    ]
+      .flatMap(match => match[1]!.split(',').map(name => name.trim())),
+  )
   return uniqueSorted(
     COMPONENT_EXPORT_INDEX_FILES.flatMap((filePath) => {
       const source = readFileSync(filePath, 'utf8')
       return [
         ...source.matchAll(/export\s+\{\s*default\s+as\s+([A-Z][A-Za-z0-9]*)\s*\}/g),
-      ].map(match => match[1]!)
+      ].map(match => match[1]!).filter(name => rootComponents.has(name))
     }),
   )
 }
