@@ -1263,6 +1263,8 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 
 標準ボタンの操作を使い、見た目を class で指定します。type の既定値は button で、フォーム送信には submit を指定します。
 
+ポップアップの起点には `ariaHasPopup` で内容の種類、`ariaExpanded` でホストが管理する開閉状態を指定します。型は Svelte 標準ボタンの ARIA 属性と共通です。未指定なら属性を生成せず、明示した `false` は保持します。ポップアップとフォーカスの管理はホストが行います。
+
 ![BareButton プレビュー](../images/ui-component-barebutton.png)
 
 ```svelte
@@ -1272,7 +1274,7 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
   let expanded = $state(false)
 </script>
 
-<BareButton class='font-medium text-primary underline' onclick={() => { expanded = !expanded }}>
+<BareButton class='font-medium text-primary underline' ariaExpanded={expanded} onclick={() => { expanded = !expanded }}>
   {expanded ? 'Hide details' : 'Show details'}
 </BareButton>
 ```
