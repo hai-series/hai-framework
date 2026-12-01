@@ -4,6 +4,7 @@ import { createBackendStateScript } from './deploy-backend-state.js'
 import { applyBundleTransferArgument, prepareBundleTransferArgument } from './deploy-bundle-transport.js'
 import { createComposeContainerLookupScript } from './deploy-compose-identity.js'
 import { createManagedSecretScript } from './deploy-managed-secrets.js'
+import { createDeploymentManagementScript } from './deploy-management-script.js'
 import { createDeploymentManifestFunctions } from './deploy-manifest.js'
 import { createRuntimeConfigurationScript } from './deploy-runtime-script.js'
 import { deploymentRuntimeFunctions } from './deploy-runtime-selection.js'
@@ -55,6 +56,7 @@ export function createApplyScript(options: {
   healthPaths: string[]
   primaryService?: 'serv' | 'web'
 }): string {
+  const backendState = embeddedHandler('resolve_backend_state', createBackendStateScript(options.projectName))
   const values: Record<string, string> = {
     ID: shellArgument(options.deploymentId),
     PROJECT: shellArgument(`hai-${options.projectName}`),
@@ -71,9 +73,15 @@ export function createApplyScript(options: {
     LOOKUP: createComposeContainerLookupScript(),
     RUNTIME_FUNCTIONS: deploymentRuntimeFunctions,
     MANIFEST: createDeploymentManifestFunctions(),
-    BACKEND: embeddedHandler('resolve_backend_state', createBackendStateScript(options.projectName)),
+    BACKEND: backendState,
     MANAGED: embeddedHandler('resolve_managed_secrets', createManagedSecretScript()),
     CONFIGURATION: createRuntimeConfigurationScript(options.primaryService ?? 'serv'),
+    MANAGEMENT: createDeploymentManagementScript({
+      projectName: options.projectName,
+      environment: options.environment,
+      dockerMode: options.dockerMode ?? 'default',
+      backendState,
+    }),
   }
   return String.raw`#!/bin/sh
 # 服务器部署流程：SSH 或 deploy-local.sh 自动解包后调用；手工解包见同目录 APPLY.txt。
@@ -128,6 +136,7 @@ step_started=$started
 @@BACKEND@@
 @@MANAGED@@
 @@CONFIGURATION@@
+@@MANAGEMENT@@
 step() {
   if [ -n "$stage" ] && [ "$result_owned" = true ]; then
     duration=$(( $(date +%s) - step_started ))
@@ -420,6 +429,7 @@ if [ -z "$previous" ] && { [ -e "$root/config/.env.runtime" ] || [ -L "$root/con
   printf 'Application runtime configuration exists without an installed deployment baseline. Use a dedicated deployment directory.\n' >&2
   exit 1
 fi
+prepare_deployment_management
 # 独立持久账本覆盖暂时移除的服务和首次失败留下的卷，预检不写状态。
 resolve_backend_state "$root" "$source_dir" "$runtime" "$previous" check
 if [ "$partial" = true ]; then
@@ -584,6 +594,7 @@ step health 'Checking services and configured HTTP access'
 case " $selected " in *' @@PRIMARY@@ '*) wait_services @@PRIMARY@@;; esac
 case " $selected " in *' certbot '*) wait_services certbot;; esac
 wait_http "$release" @@PORT@@ @@HEALTH@@
+install_deployment_management
 step complete 'Deployment passed all checks'
 (set -C; : > "$current_next")
 current_next_owned=true

@@ -106,9 +106,10 @@ The offline delivery directory contains the archive, `deploy.sh`, `deploy.ps1`, 
 | Path under `<root>` | Contents and timing | Retention and lookup |
 | --- | --- | --- |
 | `incoming/` | Uploaded archive and extracted contents. Each transfer uses a separate subdirectory | Removed for the transfer after success. A failed or uncertain transfer can be inspected for diagnosis |
-| `.deploy.lock` | File lock held while the target script executes, changes runtime state or recovers | Released when the process exits. Preserve the same lock file so concurrent processes acquire the same lock |
-| `releases/<deploymentId>/` | Compose snapshot, runtime settings, metadata and recovery files. Partial updates merge definitions for unselected services | Kept with the release. The engine stores the images. Check active mounts and recovery references before removing old directories |
-| `current` | One line with the latest deployment ID that passed the target's local checks | Replaced atomically at the commit point. Partial updates and recovery read this baseline |
+| `.deploy.lock` | File lock held during deployment, recovery and management commands that start, stop or restart containers | Preserve the same lock file so concurrent processes acquire the same lock |
+| `releases/<deploymentId>/` | Compose snapshot, the `.hai/manage.sh` management script, runtime settings, metadata and recovery files. Partial updates merge definitions for unselected services | Kept with the release. The engine stores the images. Check active mounts and recovery references before removing old directories |
+| `current` | One line with the latest deployment ID that passed the target's local checks | Replaced atomically at the commit point. Partial updates, recovery and management commands use it to find the release |
+| `start.sh`, `stop.sh`, `restart.sh`, `status.sh`, `logs.sh` | Executable entry points installed by `apply.sh` after the target passes its health checks | Run with the deployment account. For example, `./status.sh serv` shows the Serv container in the current release |
 | `config/.env.runtime` | Active application environment | Reconciled with the release input and updated on apply. Recovery can restore the old file |
 | `managed-secrets.env`, `persistent-backends` | Long-lived managed credentials and bindings for target user, engine storage, backend family and data volumes | Retained across releases. Service removal and automatic recovery preserve persistent bindings. Back them up with the data volumes |
 | `steps-<deploymentId>.jsonl`, `result-<deploymentId>.json` | Appended progress and atomically published final outcome | Look up by deployment ID. `diagnostics-<deploymentId>.log` can contain container output, so handle it as a private log |

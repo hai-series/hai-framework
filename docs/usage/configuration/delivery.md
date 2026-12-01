@@ -637,6 +637,8 @@ images/                 # 本次镜像归档
 
 `current` 是普通文本，只有服务器本地部署健康通过后才更新。结合 `result-<ID>.json` 的 `stage`、`exitCode`、`recoveryStatus` 及 `steps-<ID>.jsonl` 判断结果，不能用 release 目录存在判断成功。增量部署可能继续引用旧 release 的只读内部挂载；清理前核对活动容器 Mounts、当前 `.hai/compose.json` 及恢复需要，不能简单删除所有非 current 目录。失败恢复先还原应用配置，再恢复旧服务。服务器凭据、账本和数据卷成套保护。
 
+部署根目录的 `start.sh`、`stop.sh`、`restart.sh`、`status.sh` 和 `logs.sh` 通过 `current` 找到应操作的 Docker 或 Podman 发布。脚本由 `apply.sh` 在目标机健康检查通过后安装。 [服务器容器管理](../operations/deployment.md#manage-containers)
+
 ## 持久凭据、数据和发布成功基线
 
 自建服务凭据存服务器`managed-secrets.env`（0600），打包机只给首次候选。部署锁内复用服务器值并定稿私有运行文件，交付tar保持不可变。有卷却缺受管凭据时，在改服务前拒绝，不能随机新密码覆盖旧数据。

@@ -95,6 +95,7 @@ it.each(['tar', 'tar.gz'])('交付包 %s 同时携带部署入口和操作说明
       expect(documentation).toContain('.hai/middleware-runtime.env')
       expect(documentation).toContain('HAI_SERV_REFRESH_COOKIE_SECURE=false')
       expect(documentation).toContain('pnpm run deploy --env test --bundle-only --yes --services serv')
+      expect(documentation).toContain('./logs.sh --tail 100 -f serv')
       expect(documentation).toContain('HAI_STORAGE_SECRETACCESSKEY')
       expect(documentation).not.toContain('private-fixture-value')
     }

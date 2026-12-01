@@ -155,12 +155,13 @@ Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>
 
 归档同名文件是本次部署的输入。外部 PostgreSQL 密码来自打包源环境，包含主应用的发布会用新包值定稿。Hai 随包运行的 PostgreSQL 使用服务器 `managed-secrets.env`，受管状态同时用于生成应用连接和镜像原生变量。只有 Compose 引用的中间件使用 `.hai/middleware-runtime.env`。
 
-可在服务器查询实际路径（Podman 将命令名换成 `podman`），然后编辑返回的文件并重启同一后端容器：
+在服务器的实际部署根目录编辑 `config/.env.runtime`，再用当前部署的脚本重启对应后端。以下示例使用 Serv，SvelteKit SSR 将 `serv` 换为 `web`。 [服务器容器管理](../operations/deployment.md#manage-containers)
 
 ```bash
-docker inspect hai-myapp-test-serv --format '{{range .Mounts}}{{if eq .Destination "/run/hai/config"}}{{.Source}}{{end}}{{end}}'
-# 编辑上述目录中的 .env.runtime，然后重启。
-docker restart hai-myapp-test-serv
+cd /opt/hai/apps/myapp-test
+# 备份并编辑 config/.env.runtime 后，重启 Serv 并查看状态。
+./restart.sh serv
+./status.sh serv
 ```
 
 生成的 Nginx 代理会动态跟随后端和存储容器的 DNS 地址变化，Podman 重启后分配新 IP 时也能自动恢复访问。解析器取自容器自身配置，无需手动设置 Docker 或 Podman 专用的 DNS 地址。

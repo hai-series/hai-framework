@@ -43,6 +43,20 @@ function apply(bundle: { directory: string }) {
   ], { encoding: 'utf8', timeout: 20_000, windowsHide: true })
 }
 
+/** 从部署根之外直接执行安装后的入口。 */
+function manage(action: string, ...args: string[]) {
+  return spawnSync(runtime, [
+    'exec',
+    container,
+    'sh',
+    '-c',
+    'export PATH=/fixture/bin:$PATH; cd /tmp; exec "$@"',
+    'sh',
+    `/fixture/server/${action}.sh`,
+    ...args,
+  ], { encoding: 'utf8', timeout: 20_000, windowsHide: true })
+}
+
 /** 夹具只修改新清单的非敏感元数据，包内修改同时重算完整性摘要。 */
 function metadata(directory: string, key: string): string {
   return JSON.parse(execute(`cat ${shellArgument(`/fixture/${directory}/manifest.json`)}`)).metadata[key]
@@ -289,6 +303,98 @@ fi
       },
     })).toMatchObject({ success: true })
   }, 60_000)
+
+  it('管理脚本使用增量发布后的完整快照，并与部署共用写锁', async () => {
+    const installed = await pack()
+    declareService(installed.directory, 'web', { image: 'localhost/lock-test:1' })
+    execute('touch /fixture/has-web')
+    expect(apply(installed).status).toBe(0)
+    const first = manage('status')
+    expect(first.status, first.stderr).toBe(0)
+    expect(first.stdout).toContain('web - missing')
+    expect(execute('cat /fixture/commands.log')).toContain(`/releases/${installed.id}/.hai/compose.json config --services`)
+
+    const updated = await pack(['serv'])
+    expect(apply(updated).status).toBe(0)
+    expect(JSON.parse(execute(`cat /fixture/server/releases/${updated.id}/.hai/compose.json`)).services).toHaveProperty('web')
+    execute(': > /fixture/commands.log')
+    for (const [[action, ...args], command] of [
+      [
+        ['stop', 'serv'],
+        'stop serv',
+      ],
+      [
+        ['start'],
+        'up -d --no-build --pull never --no-recreate',
+      ],
+      [
+        ['restart', 'serv'],
+        'restart serv',
+      ],
+      [
+        ['status', 'web'],
+        'config --services',
+      ],
+      [
+        ['logs'],
+        'logs --tail 100',
+      ],
+      [
+        ['logs', '--tail', '12', '-f', 'web'],
+        'logs --tail 12 -f web',
+      ],
+    ] as const) {
+      const outcome = manage(action, ...args)
+      expect(outcome.status, outcome.stderr).toBe(0)
+      expect(execute('cat /fixture/commands.log').split('\n')).toContain(`compose -p hai-${deploy.normalizeProjectName(basename(root))}-test -f /fixture/server/releases/${updated.id}/.hai/compose.json ${command}`)
+    }
+    expect(execute('cat /fixture/server/current')).toBe(updated.id)
+    expect(execute('stat -c %a /fixture/server/start.sh')).toBe('700')
+
+    execute(': > /fixture/commands.log')
+    const contested = execute(`export PATH=/fixture/bin:$PATH; cd /fixture/server; exec 9<>.deploy.lock; flock -n 9
+      for action in start stop restart; do
+        if output=$("./$action.sh" 2>&1); then exit 90; fi
+        printf '%s\n' "$output"
+      done
+      ./status.sh && ./logs.sh -f`)
+    expect(contested.match(/Cannot acquire the deployment lock/g)).toHaveLength(3)
+    expect(contested).toContain('SERVICE CONTAINER STATUS')
+    expect(execute('cat /fixture/commands.log')).not.toMatch(/ (up|stop|restart) /)
+    expect(execute('cat /fixture/commands.log')).toContain('logs --tail 100 -f')
+
+    execute(': > /fixture/commands.log')
+    expect(manage('start', '--pull', 'always').status).toBe(1)
+    expect(manage('logs', '--tail', '-1').status).toBe(1)
+    expect(execute('cat /fixture/commands.log')).not.toContain('compose -p')
+  }, 30_000)
+
+  it('管理脚本拒绝切换存储身份，启动时拒绝以空卷替换活动数据', async () => {
+    execute('touch /fixture/has-db')
+    const installed = await pack()
+    expect(apply(installed).status).toBe(0)
+    execute('rm /fixture/persistent-volumes; : > /fixture/commands.log')
+    const missing = manage('start')
+    expect(missing.status, missing.stderr).toBe(1)
+    expect(missing.stderr).toContain('Active persistent volume is missing')
+    expect(execute('cat /fixture/commands.log')).not.toContain(' up -d ')
+
+    execute('printf \'different-daemon|/other/store|overlay\n\' > /fixture/daemon-identity; : > /fixture/commands.log')
+    const moved = manage('stop')
+    expect(moved.status, moved.stderr).toBe(1)
+    expect(execute('cat /fixture/commands.log')).not.toContain('compose -p')
+    expect(execute('cat /fixture/server/current')).toBe(installed.id)
+  }, 30_000)
+
+  it('目标根中已有同名自定义脚本时保留文件并在预检阶段拒绝发布', async () => {
+    const bundle = await pack()
+    execute('mkdir /fixture/server; printf \'custom stop\n\' > /fixture/server/stop.sh')
+    const outcome = apply(bundle)
+    expectPreflightRefusal(bundle, outcome)
+    expect(outcome.stderr).toContain('Deployment management entry already exists: /fixture/server/stop.sh')
+    expect(execute('cat /fixture/server/stop.sh')).toBe('custom stop')
+    expect(execute('test ! -e /fixture/server/start.sh && test ! -e /fixture/server/current && printf absent')).toBe('absent')
+  }, 30_000)
 
   it.each([
     'matching',

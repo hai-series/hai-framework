@@ -92,6 +92,7 @@
   "deploy_selectionInvalid": "无法部署服务 {service}：请检查服务名称，并先构建对应镜像。",
   "deploy_imageVersionRequired": "镜像必须指定版本，不能使用 latest：{image}",
   "deploy_bundleRuntimeRequired": "完整离线包需要导出中间件镜像。请启动本地 Podman/Docker，或在构建机打包。",
+  "deploy_bundleManagement": "目标机容器管理\n发布成功后，用原部署账号在实际部署根目录运行 ./status.sh 查看容器状态，运行 ./logs.sh --tail 100 -f serv 跟随 serv 的日志。根据实际服务名替换 serv。./start.sh 使用本地镜像启动或恢复容器，./stop.sh 停止容器，./restart.sh 重启现有容器。省略服务名时管理当前发布的全部服务。启停和重启与发布共用 .deploy.lock。",
   "deploy_bundleFailed": "交付准备或部署失败：{reason}",
   "deploy_configFileInvalid": "配置文件 {path} 第 {line} 行格式有误。请检查缩进、冒号和引号后重试。",
   "deploy_configFileUnreadable": "无法读取配置文件 {path}，请检查文件路径与读取权限。",
