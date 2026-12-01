@@ -1,7 +1,7 @@
 # T001 · 固定节点的 Rootless Podman-in-Podman PoC
 
 - [任务清单](../harness-container-tasks.md) · [固定节点 PoC 方案](../harness-container-execution-plan.md#4-p0-双层-rootless-poc)
-- 第 1 轮集成起点 `7ea1177cf`，目标文档提交 `4f60393127ff2407c0f398aeb9bca8360e3d5f1d`。第 2 轮依据 2026-12-01 修订方案在 `main` 开展，当前进行中。
+- 第 1 轮集成起点 `7ea1177cf`，目标文档提交 `4f60393127ff2407c0f398aeb9bca8360e3d5f1d`。第 2 轮依据 2026-12-01 修订方案在 `main` 完成。
 
 ## 验收
 
@@ -27,3 +27,9 @@
 ## 第 2 轮 · 双层 Rootless 为发布门槛
 
 2026-12-01 明确双层 Rootless Podman 为必需项。第 1 轮的四次映射失败保留为诊断对照，独占 VM 功能通过仍有独立证据。按修订方案 P0.1–P0.4 选择固定节点和候选组合。取得双层通过证据并确认生产运行预设后，T002 开始。
+
+## 第 2 轮 · 2026-12-01 实机验收
+
+在 Ubuntu 24.04、内核 6.8.0-147、crun 1.14.1 上验证外层 Podman 4.9.3 与内层 Podman 4.3.1 均报告 rootless。内层 UID/GID 的两段映射分别为 `0 → 1000` 和 `1..32768 → 20000..52767`。固定映射 helper 具备各自的文件 capability。Agent 进程以零有效 capability 和 `NoNewPrivs=1` 运行。
+
+原生探针通过多阶段构建、非默认 UID 运行、绑定读取工作区、Redis DNS 和 PING、PostgreSQL 就绪，以及私有 API 握手。Runner 的两个并发任务使用各自的 ext4 文件系统，能创建同名内层网络并独立取消。另一个用例实测强制终止 Runner 后保留磁盘预约，经原节点核验后释放。 [Runner 任务验收](harness-container-T002-managed.md)
