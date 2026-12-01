@@ -31,6 +31,7 @@ describe('ci ACP 原生验收前置', () => {
     const codexBuild = calls[1].args
     expect(codexBuild.slice(1, 3)).toEqual(['--target', 'standard'])
     expect(calls[8].args).toEqual(['--filter', '@h-ai/tools', 'test:jobs'])
+    expect(calls[10].args).toEqual(['test', '--output-logs=errors-only'])
     expect(calls[10].environment).toMatchObject({
       HAI_ACP_E2E_ENGINE: 'docker',
       HAI_ACP_E2E_IMAGE: calls[1].args.at(-2),
