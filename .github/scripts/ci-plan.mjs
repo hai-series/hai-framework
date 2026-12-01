@@ -15,6 +15,7 @@ const browserApps = [
   'mobile-app',
   'framework-website',
 ]
+const agentSecondBrowserStage = 'browser-agent-shard-2'
 export const stageIds = [
   'lint',
   'typecheck',
@@ -25,6 +26,7 @@ export const stageIds = [
   'deploy',
   ...[...browserApps, 'api-service', 'desktop-app'].map(app => `startup-${app}`),
   ...browserApps.map(app => `browser-${app}`),
+  agentSecondBrowserStage,
 ]
 const requiredJobs = [
   'plan',
@@ -72,6 +74,7 @@ export function stageFingerprint(stage, files) {
   const selected = files.filter((file) => {
     const match = /^apps\/([^/]+)\/e2e\/.+\.spec\.ts$/.exec(file.path)
     return !match || !browserApps.includes(match[1]) || stage === 'lint' || stage === `browser-${match[1]}`
+      || (match[1] === 'agent' && stage === agentSecondBrowserStage)
   }).map(({ path, mode, object }) => ({ path, mode, object })).sort((a, b) => a.path < b.path
     ? -1
     : a.path > b.path

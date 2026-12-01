@@ -232,17 +232,28 @@ jobs:
       force: ${{ inputs.full == true }}
 
   browsers:
-    name: Browser ${{ matrix.app }}
+    name: Browser ${{ matrix.check || matrix.app }}
     needs: [plan, build, lint, typecheck, contracts]
     strategy:
       fail-fast: false
       matrix:
-        app: [admin-console, agent, ai-playground, corporate-website, h5-app, mobile-app, framework-website]
+        include:
+          - app: admin-console
+          - app: agent
+            shard: 1/2
+          - app: agent
+            check: agent-shard-2
+            shard: 2/2
+          - app: ai-playground
+          - app: corporate-website
+          - app: h5-app
+          - app: mobile-app
+          - app: framework-website
     uses: ./.github/workflows/ci-stage.yml
     with:
-      stage: browser-${{ matrix.app }}
-      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('browser-{0}', matrix.app)] }}
-      command: pnpm --filter ${{ matrix.app }} test:e2e
+      stage: browser-${{ matrix.check || matrix.app }}
+      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('browser-{0}', matrix.check || matrix.app)] }}
+      command: pnpm --filter ${{ matrix.app }} test:e2e ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }}
       baseline: ${{ needs.plan.outputs.baseline }}
       base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}

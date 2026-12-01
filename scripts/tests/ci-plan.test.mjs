@@ -82,6 +82,20 @@ describe('ci 阶段输入与独立结果复用', () => {
       expect(stageFingerprint(stage, updated)).not.toBe(stageFingerprint(stage, base))
   })
 
+  it('agent 浏览器用例的变化使两个分片都重新验证', () => {
+    const files = [
+      ...base,
+      {
+        path: 'apps/agent/e2e/workbench.spec.ts',
+        mode: '100644',
+        object: 'e'.repeat(40),
+      },
+    ]
+    for (const stage of ['browser-agent', 'browser-agent-shard-2'])
+      expect(stageFingerprint(stage, files)).not.toBe(stageFingerprint(stage, base))
+    expect(stageFingerprint('unit', files)).toBe(fingerprint)
+  })
+
   it.each(['packages/ui/src/button.ts', '.github/workflows/ci.yml'])('公共实现或流水线变化使所有检查失效：%s', (path) => {
     for (const stage of stageIds)
       expect(stageFingerprint(stage, change(path))).not.toBe(stageFingerprint(stage, base))
@@ -415,7 +429,14 @@ describe('ci 真实workflow依赖图', () => {
       return manifest.scripts?.dev && (manifest.scripts.start || manifest.scripts.preview)
     }).map(entry => `startup-${entry.name}`).sort()
     expect(stageIds.filter(id => id.startsWith('startup-')).sort()).toEqual(applications)
-    expect(workflow.jobs.browsers.strategy.matrix.app.map(app => `browser-${app}`).sort()).toEqual(stageIds.filter(id => id.startsWith('browser-')).sort())
+    const browsers = workflow.jobs.browsers
+    const browserMatrix = browsers.strategy.matrix.include
+    expect(browserMatrix.map(({ app, check }) => `browser-${check ?? app}`).sort()).toEqual(stageIds.filter(id => id.startsWith('browser-')).sort())
+    expect(browserMatrix.filter(({ app }) => app === 'agent')).toEqual([
+      { app: 'agent', shard: '1/2' },
+      { app: 'agent', check: 'agent-shard-2', shard: '2/2' },
+    ])
+    expect(browsers.with.command).toContain('format(\'--shard={0}\', matrix.shard)')
     expect(workflow.jobs.startup.strategy.matrix.app.map(app => `startup-${app}`).sort()).toEqual(stageIds.filter(id => id.startsWith('startup-')).sort())
     const results = Object.fromEntries(workflow.jobs.quality.needs.map(job => [
       job,
