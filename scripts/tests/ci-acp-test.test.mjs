@@ -184,6 +184,7 @@ describe('ci ACP 原生验收前置', () => {
       '--init',
       '--network=none',
       '--http-proxy=false',
+      '--tmpfs=/state:rw,nosuid,nodev,mode=1777,size=2m',
     ]))
     expect(calls[containerProbe].args).not.toContain('--privileged')
     expect(calls[fixtureTests].environment.HAI_ACP_E2E_ENGINE).toBe('podman')

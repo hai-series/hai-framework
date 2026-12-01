@@ -19,9 +19,11 @@ CMD []
 
 FROM base AS standard
 # ACP 适配器和原生 Codex CLI 都是镜像的明确组成部分，版本需匹配。
-RUN npm install --global @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0
+# 构建缓存单独清理，避免 Podman 把缓存复制到运行时容量受限的 /state。
+RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
+    && rm -rf /tmp/hai-codex-npm-cache
 USER node
-RUN codex --version && codex-acp --version
+RUN codex --version && codex-acp --version && rm -rf /state/.codex
 
 FROM base AS podman
 RUN set -eu; \
@@ -33,8 +35,9 @@ RUN set -eu; \
     setcap cap_setuid=ep /usr/bin/newuidmap; \
     setcap cap_setgid=ep /usr/bin/newgidmap
 # 2.6.0 支持从 ACP 会话选择 Codex 命名权限配置。
-RUN npm install --global @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0
+RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0 \
+    && rm -rf /tmp/hai-codex-npm-cache
 COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman
 COPY podman-containers.conf /usr/local/share/hai-podman/containers.conf
 USER node
-RUN codex --version && codex-acp --version
+RUN codex --version && codex-acp --version && rm -rf /state/.codex

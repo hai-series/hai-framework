@@ -116,6 +116,7 @@ export async function runACPContainerTests(run = execute, environment = process.
       '--init',
       '--http-proxy=false',
       '--network=none',
+      '--tmpfs=/state:rw,nosuid,nodev,mode=1777,size=2m',
       '--workdir',
       '/workspace',
       '--entrypoint',
