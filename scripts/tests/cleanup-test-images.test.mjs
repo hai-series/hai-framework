@@ -9,7 +9,6 @@ const id = char => char.repeat(64)
 function image(char, options = {}) {
   return {
     Id: id(char),
-    Created: '2026-01-01T00:00:00Z',
     RepoTags: [],
     Config: {
       Labels: { [TEST_IMAGE_OWNER_LABEL]: owner },
@@ -143,29 +142,6 @@ it('删除前 owner 或 tag 改变时保留镜像', () => {
   expect(state.has(id('a'))).toBe(true)
 })
 
-it('历史模式只回收足够旧的无 tag 构建临时层，保留在用镜像并记录', () => {
-  const history = [`docker.io/library/${id('f')}-tmp:latest`]
-  const { run, state } = engine([
-    image('a', { NamesHistory: history }),
-    image('b', {
-      NamesHistory: history,
-      RepoTags: ['business:keep'],
-    }),
-    image('c', {
-      NamesHistory: history,
-      Created: new Date().toISOString(),
-    }),
-    image('d', { NamesHistory: history, inUse: true }),
-    image('e'),
-  ])
-  const result = cleanupTestImages({ legacy: true, apply: true, run })
-  expect(result.candidates).toHaveLength(2)
-  expect(result.removed).toHaveLength(1)
-  expect(result.preserved).toHaveLength(1)
-  expect(result.failures).toEqual([])
-  expect(state.size).toBe(4)
-})
-
 it('清理错误不阻止其他独立镜像回收，并保留失败明细', () => {
   const { run, state } = engine([
     image('a', { inUse: true }),
@@ -181,7 +157,7 @@ it('清理错误不阻止其他独立镜像回收，并保留失败明细', () =
   ])
 })
 
-it('未提供本轮 owner 时拒绝自动清理，历史模式必须显式选择', () => {
+it('未提供本轮 owner 时拒绝自动清理', () => {
   const run = vi.fn()
   expect(() => cleanupTestImages({ run, apply: true })).toThrow('run ID')
   expect(run).not.toHaveBeenCalled()

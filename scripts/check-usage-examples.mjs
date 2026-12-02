@@ -52,7 +52,7 @@ async function markdownFiles(relative = '') {
 for (const file of await markdownFiles()) {
   const source = await readFile(path.join(directory, file), 'utf8')
   let index = 0
-  for (const match of source.matchAll(/```(yaml|json) schema=(@h-ai\/[\w-]+):(\w+)\r?\n([\s\S]*?)\r?\n```/g)) {
+  for (const match of source.matchAll(/```(yaml|json)[ \t]+schema=(@h-ai\/[\w-]+):(\w+)\r?\n([\s\S]*?)\r?\n```/g)) {
     const [, format, module, name, body] = match
     const location = `${file} example ${++index}`
     try {

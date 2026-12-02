@@ -17,7 +17,16 @@ export function testGroups(directory) {
     for (const entry of readdirSync(join(directory, parent), { withFileTypes: true })) {
       if (!entry.isDirectory())
         continue
-      const manifest = JSON.parse(readFileSync(join(directory, parent, entry.name, 'package.json'), 'utf8'))
+      let source
+      try {
+        source = readFileSync(join(directory, parent, entry.name, 'package.json'), 'utf8')
+      }
+      catch (error) {
+        if (error.code === 'ENOENT')
+          continue
+        throw error
+      }
+      const manifest = JSON.parse(source)
       if (!manifest.scripts?.test)
         continue
       const dependencies = {
@@ -36,14 +45,20 @@ export function testGroups(directory) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const require = createRequire(import.meta.url)
-  const turbo = require.resolve('turbo/bin/turbo')
   const turboArgs = process.argv.slice(2)
   if (turboArgs.some(argument => /^(?:--(?:filter|concurrency)(?:=|$)|-[Fc])/.test(argument)))
     throw new Error('Use pnpm --filter <workspace> test for a scoped run; root test owns workspace selection and concurrency')
-  const continueArgs = turboArgs.some(argument => argument === '--continue' || argument.startsWith('--continue='))
+  const separator = turboArgs.indexOf('--')
+  const turboOptions = separator === -1
+    ? turboArgs
+    : turboArgs.slice(0, separator)
+  if (turboOptions.some(argument => argument === '--continue' || argument === '--continue=always'))
+    throw new Error('Root tests must skip tasks with failed dependencies. Use --continue=dependencies-successful or --continue=never.')
+  const continueArgs = turboOptions.some(argument => argument.startsWith('--continue='))
     ? []
     : ['--continue=dependencies-successful']
+  const require = createRequire(import.meta.url)
+  const turbo = require.resolve('turbo/bin/turbo')
   let child
   let interrupted = false
   const stop = () => {

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { expandPackageExports, inspectModuleApi, inspectSourceModuleApi } from '../module-api-inventory.mjs'
 
-function fixture(run) {
-  const root = mkdtempSync(join(tmpdir(), 'hai-api-inventory-'))
+function fixture(run, parent = tmpdir()) {
+  const root = mkdtempSync(join(parent, 'hai-api-inventory-'))
   const put = (path, value) => {
     const file = join(root, path)
     mkdirSync(dirname(file), { recursive: true })
@@ -20,6 +20,19 @@ function fixture(run) {
   finally {
     rmSync(root, { recursive: true, force: true })
   }
+}
+
+function snapshotFixture(run) {
+  const parent = fileURLToPath(new URL('../../tmp/', import.meta.url))
+  mkdirSync(parent, { recursive: true })
+  return fixture((root, put) => {
+    mkdirSync(join(root, 'packages'))
+    mkdirSync(join(root, 'scripts', 'generated'), { recursive: true })
+    const script = join(root, 'scripts', 'module-api-inventory.mjs')
+    copyFileSync(new URL('../module-api-inventory.mjs', import.meta.url), script)
+    const invoke = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', windowsHide: true })
+    return run(root, put, invoke)
+  }, parent)
 }
 
 describe('published module API inventory', () => {
@@ -72,33 +85,51 @@ describe('published module API inventory', () => {
     ]))
   }))
 
-  it('生成清单拒绝硬链接，不覆盖缓存目录外文件，并保留正常增量生成', () => {
-    const root = mkdtempSync(fileURLToPath(new URL('../../tmp/hai-api-snapshot-', import.meta.url)))
-    try {
-      mkdirSync(join(root, 'packages'))
-      mkdirSync(join(root, 'scripts', 'generated'), { recursive: true })
-      const script = join(root, 'scripts', 'module-api-inventory.mjs')
-      copyFileSync(new URL('../module-api-inventory.mjs', import.meta.url), script)
-      const target = join(root, 'scripts', 'generated', 'module-api-inventory.json')
-      const outside = join(root, 'outside.json')
-      writeFileSync(outside, 'do-not-overwrite')
-      linkSync(outside, target)
-      const run = () => spawnSync(process.execPath, [script], { encoding: 'utf8', windowsHide: true })
-      const rejected = run()
-      expect(readFileSync(outside, 'utf8')).toBe('do-not-overwrite')
-      expect(rejected.status).toBe(1)
-      expect(rejected.stderr).toContain('Unsafe API inventory file')
-      rmSync(target)
-      expect(run().status).toBe(0)
-      expect(JSON.parse(readFileSync(target, 'utf8'))).toEqual({ packages: [], errors: [] })
-      const modified = statSync(target).mtimeMs
-      expect(run().status).toBe(0)
-      expect(statSync(target).mtimeMs).toBe(modified)
+  it('生成清单拒绝硬链接，不覆盖缓存目录外文件，并保留正常增量生成', () => snapshotFixture((root, put, invoke) => {
+    const target = join(root, 'scripts/generated/module-api-inventory.json')
+    const outside = join(root, 'outside.json')
+    put('outside.json', 'do-not-overwrite')
+    linkSync(outside, target)
+    const rejected = invoke()
+    expect(readFileSync(outside, 'utf8')).toBe('do-not-overwrite')
+    expect(rejected.status).toBe(1)
+    expect(rejected.stderr).toContain('Unsafe API inventory file')
+    rmSync(target)
+    expect(invoke().status).toBe(0)
+    expect(JSON.parse(readFileSync(target, 'utf8'))).toEqual({ packages: [], errors: [] })
+    const modified = statSync(target).mtimeMs
+    expect(invoke().status).toBe(0)
+    expect(statSync(target).mtimeMs).toBe(modified)
+  }))
+
+  it.each(['missing build', 'invalid source contract'])('%s leaves both API snapshots untouched', issue => snapshotFixture((root, put, invoke) => {
+    const json = 'scripts/generated/module-api-inventory.json'
+    const markdown = 'scripts/generated/module-api-inventory.md'
+    put(json, '{}\n')
+    put(markdown, '# Previous inventory\n')
+    put('packages/example/package.json', JSON.stringify({ name: '@h-ai/example', exports: './dist/index.js' }))
+    put('packages/example/tsup.config.ts', 'export default { entry: { index: "src/index.ts" } }')
+    const missingBuild = issue === 'missing build'
+    put('packages/example/src/index.ts', missingBuild ? 'export {}' : 'export function factory() { return {} }')
+    if (!missingBuild)
+      put('packages/example/dist/index.js', 'export {}')
+    const diagnostic = missingBuild ? 'missing ./dist/index.js' : 'factory: runtime operations must belong to example'
+
+    const generated = invoke()
+    expect(generated.status).toBe(1)
+    expect(generated.stderr).toContain(diagnostic)
+    expect(readFileSync(join(root, json), 'utf8')).toBe('{}\n')
+    expect(readFileSync(join(root, markdown), 'utf8')).toBe('# Previous inventory\n')
+
+    const checked = invoke('--check')
+    expect(checked.status).toBe(1)
+    expect(checked.stderr).toContain(diagnostic)
+    for (const snapshot of [json, markdown]) {
+      expect(checked.stderr).toContain(`API inventory is stale: ${snapshot}`)
     }
-    finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
+    expect(readFileSync(join(root, json), 'utf8')).toBe('{}\n')
+    expect(readFileSync(join(root, markdown), 'utf8')).toBe('# Previous inventory\n')
+  }))
 
   it('preserves conditional entries and expands only real wildcard files', () => fixture((root, put) => {
     put('dist/button.js', 'export const Button = 1')
