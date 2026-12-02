@@ -61,7 +61,11 @@ The templates install the packages they use. Admin and H5 include identity and i
 
 ## Verify the first run
 
-Open the address printed by the development server. In templates with IAM, the initial account is `admin`. Read the random password from `HAI_ADMIN_DEFAULT_PASSWORD` in the selected private environment file, such as `.env.dev.local`. Keep it out of screenshots and logs. An account already stored in the database keeps its password across restarts.
+After starting a standalone API, visit `http://127.0.0.1:3000/health` to check it. For `mobile-app`, start an API project generated with the same CLI version before starting the client. Development and preview proxy to `http://127.0.0.1:3000` by default. Set `SERVICE_BASE_URL` to use another backend address.
+
+Open the address printed by the development server. For templates with an IAM management interface, sign in as `admin`. Read `HAI_ADMIN_DEFAULT_PASSWORD` from `.env.dev.local` in the project that runs authentication. For the standalone API, that file is in the service workspace. Existing accounts keep their passwords across restarts.
+
+The generated browser tests use Google Chrome. Keep the API running while you run `pnpm test:e2e` in `mobile-app`. The standalone API tests call the HTTP endpoints directly.
 
 Try one successful action and one failure. Check the service that received the request, the user-facing message, and the trace in the logs. A missing dependency should fail at startup or at the operation that needs it. Models, production notifications, and payments need their corresponding service providers. Default container builds skip optional CUDA/TensorRT downloads.
 

@@ -4,29 +4,37 @@
 
 ## 快速开始
 
-在框架根构建CLI，再生成独立工程检查模板效果：
+在框架根构建 CLI 及其依赖，再在相邻目录生成独立工程。
 
 ```sh
-pnpm --filter @h-ai/cli build
-node packages/cli/dist/index.js create ../template-probe --type website --defaults --no-install --no-git
+pnpm exec turbo run build --filter=@h-ai/cli
+node packages/cli/dist/index.js --cwd .. create template-probe --type website --defaults --no-install --no-git
 ```
 
-输入模板种类与工程名，输出新目录中的源码、README、配置、Dockerfile及适用技能。随后在该工程安装并验证；仅检查 `.hbs` 语法不能证明生成结果能运行。
+生成目录包含源码、README、配置、Dockerfile 和适用技能。用同一份源码验证尚未发布的模板时，从框架根运行脚手架门禁。它会打包本地框架依赖并在临时工程安装。
 
 ## 功能
 
 ### 文件如何组合
 
-| 目录                | 场景、输入与输出                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| base/               | 普通应用共享基础；输入渲染上下文，输出配置、脚本和入口                                |
-| apps/               | 按admin/website/h5/api/mobile-app/fullstack选择骨架；API/fullstack有独立workspace结构 |
-| features/           | 叠加实际模块所需路由与页面；不把Serv套成SvelteKit文件路由                             |
-| i18n/               | 生成Paraglide工程与应用消息；默认中英日文                                             |
-| shared/             | 原生显示名、Tauri入口及跨模板文件约定，避免各模板复制不同规则                         |
-| skills/ 与 bridges/ | 输出完整 `.agents/skills/` 及根AGENTS入口，工具配置只桥接共享规则                     |
+| 目录      | 场景、输入与输出                                                                      |
+| --------- | ------------------------------------------------------------------------------------- |
+| base/     | 普通应用共享基础；输入渲染上下文，输出配置、脚本和入口                                |
+| apps/     | 按admin/website/h5/api/mobile-app/fullstack选择骨架；API/fullstack有独立workspace结构 |
+| features/ | 叠加实际模块所需路由与页面；不把Serv套成SvelteKit文件路由                             |
+| i18n/     | 生成Paraglide工程与应用消息；默认中英日文                                             |
+| shared/   | 原生显示名、Tauri入口及跨模板文件约定，避免各模板复制不同规则                         |
+| skills/   | 输出适用的 `.agents/skills/`，由 `skills/bridges/` 提供 AGENTS 和工具入口             |
 
 普通文件复制，`.hbs` 由Handlebars渲染并去后缀。`cli-template-engine.ts` 选择目录/条件，`cli-create.ts` 编排配置、镜像与README生成。例如website输出Core/Kit/UI展示站，fullstack输出contract、Serv、共享UI及所选Web/App/Desktop；miniapp仅为预留说明。
+
+| 项目类型      | 默认开发入口                                                 |
+| ------------- | ------------------------------------------------------------ |
+| `admin`、`h5` | 启动 SvelteKit 同源应用，认证随应用运行                      |
+| `website`     | 启动 Node SSR 展示站，静态发布使用显式构建开关               |
+| `api`         | 启动独立 Serv，默认健康检查为 `http://127.0.0.1:3000/health` |
+| `mobile-app`  | 启动 Vite 客户端，先在默认 3000 端口启动同版本的 API 工程    |
+| `fullstack`   | 启动 Serv 和所选可运行前端，从终端查看实际地址               |
 
 ### 生成上下文与配置
 
@@ -80,7 +88,7 @@ pnpm --filter @h-ai/cli test:scaffold-gates
 pnpm --filter @h-ai/cli test:deploy-gates
 ```
 
-脚手架门禁真实安装、类型/lint、构建、测试和浏览器流程；部署门禁需可用Podman/Docker，并验证实际镜像、SSH/手工适用及部分更新。原生设备和第三方线上服务另需对应环境。仅文案改动不代表重跑过所有运行场景。
+脚手架门禁验证真实安装、类型检查、Lint、构建、测试和浏览器流程。浏览器用例需要 Google Chrome，下载源用例需要可用的 Podman 或 Docker。部署门禁另验真实镜像、SSH、本地部署与部分更新。原生设备和第三方服务使用各自的运行环境验证。
 
 ## 许可证
 
