@@ -110,7 +110,7 @@
       </nav>
       <div class='header-actions' inert={!interactive}>
         <button class='search-trigger' type='button' onclick={() => { searchOpen = true }} aria-label={m.site_search_title()}><span class='icon-[tabler--search] size-4' aria-hidden='true'></span><span>{m.site_search_title()}</span></button>
-        <LanguageSwitch currentLanguage={locale} onchange={changeLanguage} />
+        <LanguageSwitch class='site-language-switch' currentLanguage={locale} onchange={changeLanguage} />
         <ThemeSelector currentTheme={theme} {themeIds} onchange={changeTheme} compact grouped={false} />
       </div>
     </div>

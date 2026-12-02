@@ -396,12 +396,19 @@ summary {
   padding: 3rem 0 4rem;
 }
 .documentation-shell {
+  --doc-divider: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  --doc-muted: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+  --doc-link: var(--color-primary);
+  --doc-accent-surface: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
   max-width: 100rem;
   margin: auto;
   display: grid;
-  grid-template-columns: 16.5rem minmax(0, 1fr) 13rem;
-  gap: 2.5rem;
+  grid-template-columns: 15rem minmax(0, 1fr) 12rem;
+  gap: clamp(1.5rem, 3vw, 3.25rem);
   padding: 0 2.5rem;
+}
+:where([data-theme='dark']) .documentation-shell {
+  --doc-link: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
 }
 .documentation-sidebar,
 .document-outline {
@@ -414,10 +421,11 @@ summary {
 }
 .sidebar-label {
   text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   letter-spacing: 0.08em;
   font-weight: 700;
   margin-bottom: 1rem;
+  color: var(--doc-muted);
 }
 .documentation-sidebar a,
 .mobile-doc-navigation nav a {
@@ -427,28 +435,32 @@ summary {
   line-height: 1.6;
   text-decoration: none;
   border-radius: 0.35rem;
-  color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+  color: var(--doc-muted);
 }
 .documentation-sidebar a:hover,
+.mobile-doc-navigation nav a:hover,
 .doc-active {
-  color: var(--color-primary) !important;
-  background: color-mix(in oklab, var(--color-primary) 7%, transparent);
+  color: var(--doc-link) !important;
+  background: var(--doc-accent-surface);
 }
 .doc-section {
   font-weight: 650;
   margin-top: 1rem;
 }
 .doc-chapter {
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.25rem;
 }
 .doc-chapter > summary {
   cursor: pointer;
-  padding: 0.6rem 0.45rem;
-  font-size: 0.8rem;
+  padding: 0.66rem 0.55rem;
+  border-radius: 0.45rem;
+  font-size: 0.84rem;
   font-weight: 650;
 }
+.doc-chapter > summary:hover,
 .doc-chapter-current > summary {
-  color: var(--color-primary);
+  background: var(--doc-accent-surface);
+  color: var(--doc-link);
 }
 .doc-active {
   font-weight: 650;
@@ -457,22 +469,23 @@ summary {
 .doc-subtree {
   margin-left: 0.55rem;
   padding-left: 0.35rem;
-  border-left: 1px solid color-mix(in oklab, var(--color-base-content) 13%, transparent);
+  border-left: 1px solid var(--doc-divider);
 }
 .document-column {
   min-width: 0;
-  padding: 1.8rem 0 4rem;
+  width: 100%;
+  max-width: 57rem;
+  margin-inline: auto;
+  padding: 1.6rem 0 4rem;
 }
 .document-meta {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.7rem;
-  font-size: 0.7rem;
-  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-  border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
-  padding-bottom: 1rem;
-  margin-bottom: 1.3rem;
+  font-size: 0.78rem;
+  color: var(--doc-muted);
+  margin-bottom: 1rem;
 }
 .document-translation-note {
   padding: 0.7rem 1rem;
@@ -490,24 +503,33 @@ summary {
   overflow-wrap: anywhere;
 }
 .documentation-content .hai-markdown {
-  font-size: 0.95rem;
-  line-height: 1.95;
+  font-size: 1rem;
+  line-height: 1.8;
 }
-.documentation-content h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.4;
+.documentation-content .hai-markdown h1 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 740;
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+  padding-bottom: 0.55em;
+  border-bottom: 1px solid var(--doc-divider);
 }
-.documentation-content h2 {
-  margin-top: 2.3rem;
-  border-top: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
-  padding-top: 1.5rem;
+.documentation-content .hai-markdown h2 {
+  margin: 2rem 0 0.8rem;
+  font-size: clamp(1.2rem, 3vw, 1.55rem);
+  border-bottom: 1px solid var(--doc-divider);
+  padding-bottom: 0.4rem;
 }
-.documentation-content h1,
-.documentation-content h2,
-.documentation-content h3 {
-  scroll-margin-top: 6rem;
+.documentation-content .hai-markdown h3 {
+  margin-top: 1.5rem;
+}
+.documentation-content .hai-markdown a {
+  color: var(--doc-link);
+}
+.documentation-content p > a,
+.documentation-content td a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 42%, transparent);
 }
 .documentation-content img {
   height: auto;
@@ -545,14 +567,18 @@ summary {
 }
 .document-outline a {
   display: block;
-  font-size: 0.74rem;
-  line-height: 1.6;
-  padding: 0.3rem 0;
-  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  font-size: 0.79rem;
+  line-height: 1.55;
+  padding: 0.34rem 0;
+  color: var(--doc-muted);
   text-decoration: none;
 }
+.document-outline nav {
+  border-inline-start: 1px solid var(--doc-divider);
+  padding-inline-start: 1.2rem;
+}
 .document-outline a:hover {
-  color: var(--color-primary);
+  color: var(--doc-link);
 }
 .heading-child {
   padding-left: 0.7rem;
@@ -566,6 +592,90 @@ summary {
 }
 .mobile-doc-navigation {
   display: none;
+}
+.documentation-shell :is(a, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.documentation-home > section:first-child .hai-markdown {
+  padding: clamp(1.15rem, 4vw, 2.5rem);
+  border: 1px solid var(--doc-divider);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, var(--doc-accent-surface), var(--color-base-100) 80%);
+}
+.documentation-home > section:first-child h1 {
+  font-size: clamp(1.85rem, 4vw, 2.9rem);
+  padding: 0;
+  margin-bottom: 0.7rem;
+  border: 0;
+}
+.documentation-home > section:first-child p:first-of-type {
+  max-width: 45rem;
+  color: var(--doc-muted);
+  font-size: clamp(1rem, 2vw, 1.125rem);
+}
+.documentation-home > section:first-child p:nth-of-type(2) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.documentation-home > section:first-child p:nth-of-type(2) > a {
+  display: inline-flex;
+  padding: 0.58rem 0.9rem;
+  border: 1px solid var(--doc-divider);
+  border-radius: 0.5rem;
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  text-decoration: none;
+  line-height: 1.45;
+  font-weight: 650;
+}
+.documentation-home > section:first-child p:nth-of-type(2) > a:first-child {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-content);
+}
+.documentation-home > section:first-child p:nth-of-type(2) > a:hover {
+  text-decoration: underline;
+}
+.documentation-home > section:first-child p:last-child {
+  margin-bottom: 0;
+  font-size: 0.8rem;
+  color: var(--doc-muted);
+}
+.documentation-home .hai-markdown > ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.documentation-home .hai-markdown > ul > li {
+  position: relative;
+  margin: 0;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid var(--doc-divider);
+  border-radius: 0.7rem;
+  color: var(--doc-muted);
+  font-size: 0.93rem;
+}
+.documentation-home .hai-markdown > ul > li:hover,
+.documentation-home .hai-markdown > ul > li:focus-within {
+  border-color: var(--color-primary);
+  background: var(--doc-accent-surface);
+}
+.documentation-home .hai-markdown > ul > li > strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 1.05rem;
+}
+.documentation-home .hai-markdown > ul > li > strong > a {
+  font-weight: 700;
+}
+.documentation-home .hai-markdown > ul > li > strong > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 @media not (prefers-reduced-transparency: reduce) {
   /* 文档正文与搜索结果重叠时，柔化后景中的字形。 */
@@ -624,6 +734,9 @@ summary {
   }
 }
 @media (max-width: 900px) {
+  :root {
+    scroll-padding-top: 7.5rem;
+  }
   .header-inner {
     padding: 0.7rem 1.2rem;
     flex-wrap: wrap;
@@ -668,9 +781,10 @@ summary {
     margin-bottom: 1.2rem;
   }
   .mobile-doc-navigation > summary {
-    padding: 0.7rem;
+    padding: 0.72rem 0.85rem;
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
+    font-weight: 650;
   }
   .mobile-doc-navigation nav {
     max-height: 60vh;
@@ -695,13 +809,18 @@ summary {
     transform: translateY(var(--tt-offset));
   }
   .brand {
+    gap: 0.35rem;
     font-size: 1rem;
   }
   .header-actions {
-    gap: 0.1rem;
+    gap: 0;
+  }
+  .site-language-switch > button > .text-xs {
+    display: none;
   }
   .header-inner {
-    column-gap: 0.5rem;
+    column-gap: 0.35rem;
+    padding-inline: 1rem;
   }
   .feature-grid {
     grid-template-columns: 1fr;
@@ -721,7 +840,12 @@ summary {
   .feature-card {
     padding: 1.4rem;
   }
-  .documentation-content h1 {
-    font-size: 1.7rem;
+  .documentation-home .hai-markdown > ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 360px) {
+  :root {
+    scroll-padding-top: 9.25rem;
   }
 }
