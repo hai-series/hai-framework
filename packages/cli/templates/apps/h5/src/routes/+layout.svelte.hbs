@@ -17,18 +17,12 @@
   import { kit } from '@h-ai/kit/client'
 {{/if}}
 {{/if}}
-{{#if hasI18n}}
   import { AppBar, BottomNav, LanguageSwitch, ThemeSelector, ui } from '@h-ai/ui'
-{{else}}
-  import { AppBar, BottomNav, ThemeSelector, ui } from '@h-ai/ui'
-{{/if}}
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
-{{/if}}
   import '../app.css'
 
   interface Props {
@@ -64,7 +58,6 @@
 {{/if}}
 
   const navItems: (BottomNavItem & { path: ReturnType<typeof resolve> })[] = [
-{{#if hasI18n}}
     {
       id: 'home',
       path: resolve('/'),
@@ -83,26 +76,6 @@
       label: m.nav_profile(),
       iconClass: 'icon-[tabler--user]',
     },
-{{else}}
-    {
-      id: 'home',
-      path: resolve('/'),
-      label: '首页',
-      iconClass: 'icon-[tabler--home]',
-    },
-    {
-      id: 'discover',
-      path: resolve('discover'),
-      label: '发现',
-      iconClass: 'icon-[tabler--compass]',
-    },
-    {
-      id: 'profile',
-      path: resolve('profile'),
-      label: '我的',
-      iconClass: 'icon-[tabler--user]',
-    },
-{{/if}}
   ]
 
   const localPath = $derived(page.url.pathname.slice(resolve('/').replace(/\/$/, '').length) || '/')
@@ -116,7 +89,6 @@
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- path 仅来自上方 resolve 构造的导航表，不能二次添加挂载前缀。
       void goto(item.path)
   }
-{{#if hasI18n}}
 
   function handleLanguageChange(language: string) {
     ui.setGlobalLocale(language)
@@ -127,7 +99,6 @@
     const paraglideLocale = getLocale()
     ui.setGlobalLocale(paraglideLocale)
   }
-{{/if}}
 </script>
 
 <svelte:head>
@@ -139,9 +110,7 @@
     <AppBar title={page.data.appConfig.name} safeArea fixed={false}>
       {#snippet trailing()}
         <div class='flex items-center gap-1'>
-{{#if hasI18n}}
           <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
-{{/if}}
           <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped={false} />
         </div>
       {/snippet}

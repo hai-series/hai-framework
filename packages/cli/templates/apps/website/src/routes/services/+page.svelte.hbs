@@ -4,11 +4,8 @@
    * 服务页面
    */
   import { Card, PageHeader } from '@h-ai/ui'
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
-{{/if}}
 
-{{#if hasI18n}}
   const services = $derived([
     {
       id: 'consulting',
@@ -29,29 +26,14 @@
       icon: 'icon-[tabler--server-cog]',
     },
   ])
-{{else}}
-  const services = [
-    { id: 'consulting', title: '咨询服务', desc: '提供专业的技术咨询与解决方案。', icon: 'icon-[tabler--message-circle]' },
-    { id: 'development', title: '定制开发', desc: '根据需求定制开发高质量应用。', icon: 'icon-[tabler--code]' },
-    { id: 'operations', title: '运维支持', desc: '提供全方位的系统运维与技术支持。', icon: 'icon-[tabler--server-cog]' },
-  ]
-{{/if}}
 </script>
 
 <svelte:head>
-{{#if hasI18n}}
   <title>{m.page_services_title()}</title>
-{{else}}
-  <title>服务</title>
-{{/if}}
 </svelte:head>
 
 <section class='mx-auto w-full max-w-[120rem] px-4 py-16 sm:px-6 lg:px-8'>
-{{#if hasI18n}}
   <PageHeader title={m.page_services_title()} description={m.page_services_desc()} />
-{{else}}
-  <PageHeader title='我们的服务' description='我们提供以下专业服务。' />
-{{/if}}
 
   <div class='grid grid-cols-1 md:grid-cols-3 gap-6'>
     {#each services as service (service.id)}

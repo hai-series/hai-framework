@@ -4,21 +4,14 @@
    * 个人中心页面
    */
   import { Card } from '@h-ai/ui'
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
-{{/if}}
 </script>
 
 <svelte:head>
-{{#if hasI18n}}
   <title>{m.page_profile_title()}</title>
-{{else}}
-  <title>我的</title>
-{{/if}}
 </svelte:head>
 
 <section class='p-4 space-y-4'>
-{{#if hasI18n}}
   <h1 class='text-2xl font-black tracking-tight'>{m.page_profile_title()}</h1>
   <Card shadow='sm' class='bg-base-100'>
     <div class='flex items-center gap-3'>
@@ -26,13 +19,4 @@
       <p class='text-base-content/70'>{m.page_profile_desc()}</p>
     </div>
   </Card>
-{{else}}
-  <h1 class='text-2xl font-black tracking-tight'>我的</h1>
-  <Card shadow='sm' class='bg-base-100'>
-    <div class='flex items-center gap-3'>
-      <span class='icon-[tabler--user] size-8 text-primary'></span>
-      <p class='text-base-content/70'>管理您的个人信息</p>
-    </div>
-  </Card>
-{{/if}}
 </section>
