@@ -178,18 +178,25 @@ function output(name, value) {
   appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`)
 }
 
+function fetchCheckRuns(sha, checkName) {
+  const query = new URLSearchParams({ filter: 'latest', per_page: '100' })
+  if (checkName)
+    query.set('check_name', checkName)
+  return fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${process.env.GITHUB_REPOSITORY}/commits/${sha}/check-runs?${query}`, {
+    headers: {
+      'Authorization': `Bearer ${process.env.GITHUB_TOKEN}`,
+      'Accept': 'application/vnd.github+json',
+      'Cache-Control': 'no-cache',
+      'X-GitHub-Api-Version': '2026-03-10',
+    },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
+}
+
 async function main() {
   if (process.argv[2] === 'leaks') {
-    const response = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${process.env.GITHUB_REPOSITORY}/commits/${process.env.GITHUB_SHA}/check-runs?check_name=Scan%20Changed%20Content&filter=latest&per_page=100`, {
-      headers: {
-        'Authorization': `Bearer ${process.env.GITHUB_TOKEN}`,
-        'Accept': 'application/vnd.github+json',
-        'Cache-Control': 'no-cache',
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    })
+    const response = await fetchCheckRuns(process.env.GITHUB_SHA, 'Scan Changed Content')
     if (!response.ok)
       throw new Error(`Unable to verify repository leak scan: HTTP ${response.status}`)
     assertLeakScanPassed(process.env.GITHUB_SHA, await response.json())
@@ -236,16 +243,7 @@ async function main() {
       try {
         const { before } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
         if (shaPattern.test(before) && !/^0+$/.test(before)) {
-          const response = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${process.env.GITHUB_REPOSITORY}/commits/${before}/check-runs?filter=latest&per_page=100`, {
-            headers: {
-              'Authorization': `Bearer ${process.env.GITHUB_TOKEN}`,
-              'Accept': 'application/vnd.github+json',
-              'Cache-Control': 'no-cache',
-              'X-GitHub-Api-Version': '2026-03-10',
-            },
-            redirect: 'error',
-            signal: AbortSignal.timeout(15000),
-          })
+          const response = await fetchCheckRuns(before)
           if (!response.ok)
             throw new Error('Baseline lookup unavailable')
           baseline = baselineFromChecks(before, await response.json())
@@ -256,7 +254,6 @@ async function main() {
       }
     }
     output('baseline', JSON.stringify(baseline))
-    output('base_sha', baseline.sha)
     return
   }
   if (process.argv[2] === 'aggregate') {
@@ -311,7 +308,7 @@ async function main() {
     writeFileSync(file, JSON.stringify(proof))
     return
   }
-  throw new Error('Expected plan, environment, inspect, record or aggregate')
+  throw new Error('Expected plan, environment, inspect, record, aggregate or leaks')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

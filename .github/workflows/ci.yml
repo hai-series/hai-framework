@@ -27,18 +27,19 @@ jobs:
     outputs:
       fingerprints: ${{ steps.inputs.outputs.fingerprints }}
       baseline: ${{ steps.inputs.outputs.baseline }}
-      base_sha: ${{ steps.inputs.outputs.base_sha }}
       version_changed: ${{ steps.check_version.outputs.changed }}
       version: ${{ steps.check_version.outputs.version }}
       npm_tag: ${{ steps.check_version.outputs.npm_tag }}
     steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          fetch-depth: 0
+      - &checkout_full_history
+          uses: actions/checkout@v6.1.0
+          with:
+            fetch-depth: 0
 
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version: 24.22.1
+      - &setup_node
+          uses: actions/setup-node@v6.5.0
+          with:
+            node-version: 24.22.1
       - name: Fingerprint real validation inputs
         id: inputs
         run: node .github/scripts/ci-plan.mjs plan
@@ -56,17 +57,16 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CI: true
     outputs:
-      artifact: ci-build-state-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact: &build_state_artifact ci-build-state-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v6.1.0
       - uses: pnpm/action-setup@v6.1.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version: 24.22.1
-          cache: pnpm
+      - &setup_node_with_pnpm_cache
+          uses: actions/setup-node@v6.5.0
+          with:
+            node-version: 24.22.1
+            cache: pnpm
       - name: Restore content-addressed task outputs
         uses: actions/cache@v5.1.0
         with:
@@ -92,7 +92,7 @@ jobs:
           tar -czf "$RUNNER_TEMP/build-state.tgz" "${outputs[@]}" .turbo/cache
       - uses: actions/upload-artifact@v6.0.0
         with:
-          name: ci-build-state-${{ github.run_id }}-${{ github.run_attempt }}
+          name: *build_state_artifact
           path: ${{ runner.temp }}/build-state.tgz
           if-no-files-found: error
           retention-days: 3
@@ -131,7 +131,6 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).lint }}
       command: pnpm lint && pnpm exec eslint .github/scripts .github/workflows scripts/tests/ci-plan.test.mjs scripts/tests/ci-build-state.test.mjs scripts/tests/static-preview.test.mjs
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       force: ${{ inputs.full == true }}
 
   typecheck:
@@ -143,7 +142,6 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).typecheck }}
       command: pnpm typecheck
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       force: ${{ inputs.full == true }}
 
@@ -157,15 +155,10 @@ jobs:
       command: |
         status=0
         for script in check:env check:usage-examples check:api check:jsdoc test:api; do
-          if pnpm "$script"; then
-            :
-          else
-            status=1
-          fi
+          pnpm "$script" || status=1
         done
         exit "$status"
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       force: ${{ inputs.full == true }}
 
@@ -182,21 +175,19 @@ jobs:
       openrouter_model: z-ai/glm-5.3-flash
       openrouter_capabilities: '{"contextWindow":1048576,"maxOutputTokens":131072,"inputModalities":["text","image"],"outputModalities":["text"],"toolCalling":true,"reasoning":{"supported":true,"efforts":["low","medium","high"]}}'
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
       force: ${{ inputs.full == true }}
 
   scaffold:
     name: CLI scaffold gates
-    needs: [plan, build, lint, typecheck, contracts]
+    needs: &e2e_prerequisites [plan, build, lint, typecheck, contracts]
     uses: ./.github/workflows/ci-stage.yml
     with:
       stage: scaffold
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).scaffold }}
       command: pnpm --filter @h-ai/cli test:scaffold-gates
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
       timeout: 60
@@ -204,28 +195,25 @@ jobs:
 
   sdk:
     name: Deployment SDK E2E
-    needs: [plan, build, lint, typecheck, contracts]
+    needs: *e2e_prerequisites
     uses: ./.github/workflows/ci-stage.yml
     with:
       stage: sdk
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).sdk }}
       command: pnpm --filter @h-ai/deploy test:e2e
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
-      timeout: 45
       force: ${{ inputs.full == true }}
 
   deploy:
     name: CLI deployment integration E2E
-    needs: [plan, build, lint, typecheck, contracts]
+    needs: *e2e_prerequisites
     uses: ./.github/workflows/ci-stage.yml
     with:
       stage: deploy
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).deploy }}
       command: pnpm --filter @h-ai/cli test:deploy-gates
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
       timeout: 75
@@ -233,7 +221,7 @@ jobs:
 
   browsers:
     name: Browser ${{ matrix.check || matrix.app }}
-    needs: [plan, build, lint, typecheck, contracts]
+    needs: *e2e_prerequisites
     strategy:
       fail-fast: false
       matrix:
@@ -255,14 +243,13 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('browser-{0}', matrix.check || matrix.app)] }}
       command: pnpm --filter ${{ matrix.app }} test:e2e ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
       force: ${{ inputs.full == true }}
 
   startup:
     name: Default development startup ${{ matrix.app }}
-    needs: [plan, build, lint, typecheck, contracts]
+    needs: *e2e_prerequisites
     strategy:
       fail-fast: false
       matrix:
@@ -273,7 +260,6 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('startup-{0}', matrix.app)] }}
       command: pnpm exec node packages/cli/tests/helpers/startup-baseline.mjs --cwd apps/${{ matrix.app }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      base_sha: ${{ needs.plan.outputs.base_sha }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: ${{ matrix.app != 'api-service' }}
       force: ${{ inputs.full == true }}
@@ -283,15 +269,10 @@ jobs:
     needs: [plan]
     runs-on: windows-latest
     timeout-minutes: 30
-    env:
-      CI: true
     steps:
       - uses: actions/checkout@v6.1.0
       - uses: pnpm/action-setup@v6.1.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version: 24.22.1
-          cache: pnpm
+      - *setup_node_with_pnpm_cache
       - run: pnpm install --frozen-lockfile
       - name: Build Windows test dependencies
         run: pnpm exec turbo run build --filter=@h-ai/cli --filter=@h-ai/ai --continue=dependencies-successful
@@ -319,9 +300,7 @@ jobs:
       npm_tag: ${{ needs.plan.outputs.npm_tag }}
     steps:
       - uses: actions/checkout@v6.1.0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version: 24.22.1
+      - *setup_node
       - name: Require every stage to succeed
         run: node .github/scripts/ci-plan.mjs aggregate
         env:
@@ -344,10 +323,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - *checkout_full_history
 
       - uses: pnpm/action-setup@v6.1.0
 
@@ -508,12 +484,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v6.5.0
-        with:
-          node-version: 24.22.1
+      - *checkout_full_history
+      - *setup_node
       - name: Sync and commit versions
         run: |
           node scripts/sync-versions.mjs

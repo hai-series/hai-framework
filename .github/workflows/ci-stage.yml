@@ -12,29 +12,21 @@ on:
       baseline:
         required: true
         type: string
-      base_sha:
-        required: true
-        type: string
       command:
         required: true
         type: string
       build_artifact:
-        default: ''
         type: string
       browser:
-        default: false
         type: boolean
       force:
-        default: false
         type: boolean
       timeout:
         default: 45
         type: number
       openrouter_model:
-        default: ''
         type: string
       openrouter_capabilities:
-        default: ''
         type: string
     secrets:
       OPENROUTER_APIKEY:
@@ -50,10 +42,10 @@ jobs:
     runs-on: ${{ inputs.stage == 'unit' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout }}
     env:
-      CI: true
       TESTCONTAINERS_RYUK_DISABLED: true
       CI_STAGE: ${{ inputs.stage }}
       CI_FINGERPRINT: ${{ inputs.fingerprint }}
+      CI_BASE_SHA: ${{ fromJSON(inputs.baseline).sha }}
     steps:
       - uses: actions/checkout@v6.1.0
       - uses: pnpm/action-setup@v6.1.0
@@ -67,11 +59,11 @@ jobs:
       # 精确键且只由可信main写入；PR不使用通过记录跳过执行。
       - name: Restore independent successful result
         id: proof_cache
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.force && inputs.base_sha != '' && steps.environment.outputs.fingerprint != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && !inputs.force && env.CI_BASE_SHA != '' && steps.environment.outputs.fingerprint != ''
         uses: actions/cache/restore@v5.1.0
         with:
           path: ${{ runner.temp }}/hai-ci-proof/${{ inputs.stage }}
-          key: hai-ci-pass-v1-${{ inputs.stage }}-${{ inputs.base_sha }}-${{ inputs.fingerprint }}-${{ steps.environment.outputs.fingerprint }}
+          key: hai-ci-pass-v1-${{ inputs.stage }}-${{ env.CI_BASE_SHA }}-${{ inputs.fingerprint }}-${{ steps.environment.outputs.fingerprint }}
       - name: Validate result provenance and inputs
         id: proof
         run: node .github/scripts/ci-plan.mjs inspect
