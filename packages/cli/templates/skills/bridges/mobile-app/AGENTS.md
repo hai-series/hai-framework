@@ -39,7 +39,7 @@
 pnpm build
 pnpm cap:sync:android
 pnpm cap:run:android
-pnpm build --target app --platform android --debug
+pnpm cap:build:android:debug
 pnpm build --target app --platform android
 ```
 

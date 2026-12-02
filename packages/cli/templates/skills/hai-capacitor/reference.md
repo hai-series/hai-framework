@@ -6,6 +6,8 @@
 
 > **浏览器端 / 原生 App 专用。** 在 Capacitor 原生环境（Android/iOS）中提供完整能力；`capacitor.createTokenStorage()` 仅在原生环境持久化 token，纯 Web 不做不安全回退。`capacitor.preferences` 仍可用于普通偏好数据。
 
+使用本机 JDK、Android SDK 和已有 Android 工程时，从生成的移动应用目录运行 `pnpm cap:build:android:debug`。工程根命令、Gradle wrapper 和制品位置见 [本机原生构建](../hai-build/reference.md#原生构建)。
+
 ### Android 容器打包
 
 在包含 `hai.json` 的 Hai 工程根目录执行下面的命令。`hai.json` 的 `build.app` 指向包含 `capacitor.config.ts` 的原生应用目录；单应用通常为 `.`，Fullstack 可为 `apps/orders-app`。宿主需有项目要求的 Node.js/pnpm 和可运行 `linux/amd64` 容器的 Docker/Podman，引擎需已启动。

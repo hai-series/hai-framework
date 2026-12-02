@@ -46,7 +46,7 @@ node packages/cli/dist/index.js --cwd .. create template-probe --type website --
 
 部署工具默认是开发依赖，`--no-deploy` 可省略。`hai.json.build.images` 指向images内独立Dockerfile，Web资源在images/web。构建器生成images/dependencies，根gitignore忽略该缓存、运行数据和私有环境。
 
-Dockerfile使用全局HAI_NODE_IMAGE/HAI_NGINX_IMAGE及构建阶段HAI_NPM_REGISTRY接收下载设置，代理只用于构建，不进入运行镜像。pnpm下载采用追加日志，Windows转发保留警告、错误和统一换行。[下载源契约](skills/hai-build/reference.md#下载源与代理)
+Dockerfile 使用全局 `HAI_NODE_IMAGE`、`HAI_NGINX_IMAGE` 和构建阶段的 `HAI_NPM_REGISTRY` 接收下载设置。`corepack prepare` 通过 `NODE_USE_ENV_PROXY=1` 读取代理，作用域限于构建阶段。pnpm 下载采用追加日志，Windows 转发保留警告、错误和统一换行。 [下载源契约](skills/hai-build/reference.md#下载源与代理)
 
 产物使用工程标识，批次名为 `build-<工程>-<目标>-YYYYMMDD-HHmmss-<随机串>-<版本>`，latest保存相对批次名。输入一个Core展示名后，Capacitor的appName和Tauri产品/主窗口名使用该值；Fullstack读取Serv的Core，独立mobile读取自身Core。只投影名称，不下发完整配置。辅助窗口及后续显式Tauri配置保持自身优先级。[名称与构建](../../../docs/usage/getting-started/build.md#原生应用名称)
 

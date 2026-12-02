@@ -42,13 +42,15 @@ pnpm build --target image --image-source custom --image-mirrors "docker.io=mirro
 
 代理形如 `{ "mode": "custom", "url": "http://127.0.0.1:10808", "bypass": "localhost,127.0.0.1" }`。inherit 使用进程变量；system 读取 Windows/macOS 静态代理，PAC/自动发现或其他平台用继承/自定义；none 清空本次代理变量，--no-http-proxy 等价 none。自定义地址不含认证，认证代理仅从环境继承。Podman 默认构建网络保留原代理地址，显式 --network pasta 等隔离网络时回环地址替换为 host.containers.internal；Docker 非 host 网络使用 host.docker.internal。须验证真实构建网络，run 结果不能代替；默认不通时显式试 --network pasta 或改用可达代理地址。Docker/远程 Podman 拉取使用引擎侧代理，不能用构建参数代替配置引擎，修改与重启独立安排。
 
-容器 `run` 能访问 npm、而构建中的 Corepack 无法下载时，检查构建网络的 DNS。受控 Podman 本地验证可用同一 Dockerfile 显式加 `--network host` 对照，保留默认网络的诊断结果。
+容器 `run` 能访问 npm、而构建中的 Corepack 无法下载时，检查构建网络的 DNS 和代理。代理端口可达时，再核对 `corepack prepare` 是否通过该代理实际下载。受控 Podman 本地验证可用同一 Dockerfile 显式加 `--network host` 对照，保留默认网络的诊断结果。
 
-Dockerfile 在 FROM 前声明 HAI_NODE_IMAGE / 适用的 HAI_NGINX_IMAGE，构建阶段用 HAI_NPM_REGISTRY 设置 COREPACK_NPM_REGISTRY、npm_config_registry、pnpm_config_registry。首个下载步骤验证代理 TCP 可达性，代理不进入运行 ENV。旧工程同步模板后重新构建；显式 tarball/Git URL 和原生包不由 registry 覆盖。SQLite 13 原生二进制随 npm 包交付，使用同一 npm 源，无独立下载步骤。deploy 的 npm 参数须与 --build 一起使用。
+Dockerfile 在 FROM 前声明 HAI_NODE_IMAGE / 适用的 HAI_NGINX_IMAGE，构建阶段用 HAI_NPM_REGISTRY 设置 COREPACK_NPM_REGISTRY、npm_config_registry、pnpm_config_registry。首个下载步骤验证代理 TCP 可达性。生成的 Dockerfile 仅为 `corepack prepare` 设置 `NODE_USE_ENV_PROXY=1`，让 Corepack 下载 pnpm 或 Yarn 时读取构建代理。代理变量和这个 Node 开关都只在构建阶段使用。显式 tarball/Git URL 和原生包按各自地址下载。SQLite 13 原生二进制随 npm 包交付，使用同一 npm 源。deploy 的 npm 参数须与 --build 一起使用。
 
 ## 原生构建
 
 从工程根选择 `hai.json.build.app` 或 `build.desktop` 中已配置的工程。Android 调试容器入口是 `pnpm build --target app --platform android --runtime auto --debug`；省略 `--debug` 需发布签名，省略 runtime 使用本机工具链。iOS 需要 macOS/Xcode。App 先设置公开运行配置，再同步打包资源，生产构建拒绝 `CAPACITOR_SERVER_URL`。有已交付的 `hai-capacitor` 时查看其中 Android 容器打包示例。
+
+已有 Android 工程、本机 JDK 和 Android SDK 时，可以在独立移动端或 Fullstack 的 App 工作区运行 `pnpm cap:build:android:debug`。该脚本调用工程根的 `hai build --target app --platform android --debug`，按宿主系统选择 Gradle wrapper。生成的 APK 保留在 Android 工程中，并复制到工程根的 `.hai/build/app/android/debug/` 下。用打包命令打印的路径取本次制品。
 
 Desktop 通过 `pnpm build --target desktop --platform <系统> --arch <架构>` 或生成项目的 `pnpm tauri:build` 入口调用本地 Tauri，准备对应系统的 Rust target、SDK 和打包工具。开发/发布保持生成的 `run-tauri.mjs` 入口。桌面更新按工作区 README 配置清单、公钥及必要签名，在支持的正式包上验安装和重启。
 
