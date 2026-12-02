@@ -13,11 +13,10 @@ Use the repository's pinned Node.js and pnpm versions. Real agents also require 
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter=agent^...
-pnpm --filter agent build
-NODE_ENV=development pnpm --filter agent preview --mode dev
+pnpm --filter agent dev
 ```
 
-Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents. Browser tests create isolated accounts and data directories.
+Open the local URL printed by the dev server. Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents. Browser tests create isolated accounts and data directories.
 
 ## Usage
 

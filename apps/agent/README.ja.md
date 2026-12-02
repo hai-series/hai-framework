@@ -13,11 +13,10 @@ Hai Agent は複数ユーザー向けの Web ワークスペースです。実�
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter=agent^...
-pnpm --filter agent build
-NODE_ENV=development pnpm --filter agent preview --mode dev
+pnpm --filter agent dev
 ```
 
-ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。ブラウザーテストは独立したアカウント・データディレクトリを作ります。
+端末に表示されたローカル URL を開きます。ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。ブラウザーテストは独立したアカウント・データディレクトリを作ります。
 
 ## 使い方
 

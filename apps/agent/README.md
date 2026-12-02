@@ -13,11 +13,10 @@ Hai Agent 是一个网页版多用户工作台。登录后可以和真实智能�
 ```sh
 pnpm install --frozen-lockfile               # 输入已提交锁文件，安装应用和工作区包。
 pnpm exec turbo run build --filter=agent^... # 输入应用名，构建所依赖的框架包。
-pnpm --filter agent build                    # 使用仓库配置生成可运行的 Web 应用。
-NODE_ENV=development pnpm --filter agent preview --mode dev # 用开发配置运行构建产物并打印访问地址。
+pnpm --filter agent dev                      # 使用开发配置启动，终端显示访问地址。
 ```
 
-在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。纯浏览器测试会初始化独立账号与数据目录。
+打开终端显示的本地地址。在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。纯浏览器测试会初始化独立账号与数据目录。
 
 ## 使用方式
 
