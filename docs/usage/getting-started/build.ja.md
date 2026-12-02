@@ -62,6 +62,8 @@ hai build --target image --json
 
 ## ネイティブアプリをパッケージ化する
 
+ローカルの JDK、Android SDK、作成済みの Android プロジェクトを使う場合は、モバイルアプリのディレクトリで `pnpm cap:build:android:debug` を実行します。実行環境の OS に合った Gradle Wrapper が使われ、APK は Android プロジェクトと CLI の成果物ディレクトリに保存されます。
+
 Android をコンテナでビルドするには `--runtime auto`、`docker`、`podman` のいずれかを指定します。初回のデバッグビルドでは作業用コピーに Android プロジェクトを生成できます。リリースには既存の Android プロジェクトと署名用の `HAI_ANDROID_KEYSTORE`、`HAI_ANDROID_STORE_PASSWORD`、`HAI_ANDROID_KEY_ALIAS`、`HAI_ANDROID_KEY_PASSWORD` が必要です。パスワードはビルドプロセスや CI から渡します。iOS の署名と出力には macOS と Xcode、デスクトップには対象 OS 上の Tauri を使います。
 
 既定はリリースビルドです。`--debug` でデバッグ版を選びます。プラットフォームとビルド種別ごとに、`.hai/build/app/` または `.hai/build/desktop/` の下に成果物と `latest` が作られます。オフラインでビルドする場合はベースイメージと依存関係のキャッシュを前もって用意します。

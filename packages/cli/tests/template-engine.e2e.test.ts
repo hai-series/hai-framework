@@ -95,6 +95,26 @@ it.each([
     : undefined)
 })
 
+it.each([
+  ['mobile-app', 'hai'],
+  ['fullstack', 'pnpm --dir ../.. exec hai'],
+] as const)('%s 的 Android 调试脚本从工程根调用跨平台打包入口', async (appType, command) => {
+  const name = `android-debug-${appType}`
+  const project = path.join(tmpRoot, name)
+  await generateFromTemplates(project, buildTemplateContext({
+    name,
+    appType,
+    frontends: ['app'],
+    features: [],
+    packageManager: 'pnpm',
+  }))
+  const manifestPath = appType === 'fullstack'
+    ? `apps/${name}-app/package.json`
+    : 'package.json'
+  const manifest = JSON.parse(await readGenerated(project, manifestPath))
+  expect(manifest.scripts['cap:build:android:debug']).toBe(`${command} build --target app --platform android --debug`)
+})
+
 it.each([true, false])('fullstack 实际 workspace 的所有 catalog 依赖都能解析（feedback=%s）', async (feedback) => {
   const name = `catalog-${feedback}`
   const project = path.join(tmpRoot, name)

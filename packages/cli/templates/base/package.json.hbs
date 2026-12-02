@@ -52,7 +52,7 @@
     "cap:ios": "cap open ios",
     "cap:run:android": "cap run android",
     "cap:run:ios": "cap run ios",
-    "cap:build:android:debug": "{{scriptRunner}} compile && cap sync android && cd android && gradlew.bat assembleDebug",
+    "cap:build:android:debug": "hai build --target app --platform android --debug",
     "cap:build:android:release": "{{scriptRunner}} compile && cap sync android && cap build android --androidreleasetype APK",
     "cap:build:ios": "{{scriptRunner}} compile && cap sync ios && cap build ios"{{/if}}
   },

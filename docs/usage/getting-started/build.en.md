@@ -62,6 +62,8 @@ On success the CLI emits one JSON line on stdout, with `schemaVersion: 1`, absol
 
 ## Package a native app
 
+With a local JDK, Android SDK, and an existing Android project, run `pnpm cap:build:android:debug` from the mobile app directory. The script selects the Gradle wrapper for the host OS. The APK appears in the Android project and in the CLI artifact directory.
+
 Use `--runtime auto`, `docker`, or `podman` to build Android in a container. A first debug build can generate an Android shell in the work copy. Release builds need the existing Android project and signing variables `HAI_ANDROID_KEYSTORE`, `HAI_ANDROID_STORE_PASSWORD`, `HAI_ANDROID_KEY_ALIAS`, and `HAI_ANDROID_KEY_PASSWORD`. Inject passwords through the build process or CI. Use macOS and Xcode to sign and export iOS, and Tauri on the appropriate system for desktop.
 
 The default is a release. `--debug` selects a debug build. Each platform and build type writes its own batch and `latest` under `.hai/build/app/` or `.hai/build/desktop/`. Prepare base images and dependency caches before building offline.

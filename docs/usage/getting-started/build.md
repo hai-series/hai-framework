@@ -84,6 +84,8 @@ hai build --target image --json
 
 ## 原生和离线条件
 
+使用本机 JDK、Android SDK 和已添加的 Android 工程时，在移动应用目录运行 `pnpm cap:build:android:debug`。该脚本按操作系统选择 Gradle wrapper，APK 保存在 Android 工程和 CLI 制品目录。
+
 Android 指定 `--runtime auto|docker|podman` 后在容器内准备依赖、编译并打包。首次调试构建可在工作副本生成 Android 壳，发布需要项目已有的原生工程。设置 `HAI_ANDROID_KEYSTORE`（密钥库路径）、`HAI_ANDROID_STORE_PASSWORD`、`HAI_ANDROID_KEY_ALIAS` 和 `HAI_ANDROID_KEY_PASSWORD` 后执行发布命令，密码从构建进程或 CI 注入。iOS 在 macOS/Xcode 上签名导出 IPA，桌面在对应系统调用 Tauri。
 
 原生包默认 release，加 `--debug` 选择调试构建。产物归档在 `.hai/build/app/<android|ios>/<debug|release>/<批次目录>/` 或 `.hai/build/desktop/<windows|macos|linux>/<debug|release>/<批次目录>/`。每种构建类型各有 `latest`，成功后打印新产物路径。完全离线构建需提前准备基础镜像与依赖缓存。

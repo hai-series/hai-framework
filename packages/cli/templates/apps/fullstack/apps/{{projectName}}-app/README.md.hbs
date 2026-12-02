@@ -41,6 +41,9 @@ pnpm --filter {{projectName}}-app build
 # 同步原生工程；首次使用前按需执行 cap:add:android / cap:add:ios
 pnpm --filter {{projectName}}-app cap:sync
 
+# 使用本机 Android SDK 和已添加的 Android 工程构建调试 APK
+pnpm --filter {{projectName}}-app cap:build:android:debug
+
 # 工程根的原生打包入口
 pnpm build --target app --platform android --runtime auto --debug
 pnpm build --target app --platform android --runtime auto
