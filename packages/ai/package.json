@@ -72,6 +72,7 @@
     "@h-ai/reldb": "workspace:*",
     "@h-ai/runner": "workspace:*",
     "@h-ai/tools": "workspace:*",
+    "@h-ai/tools-runner": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
     "@modelcontextprotocol/sdk": "catalog:",
     "fflate": "catalog:",
@@ -84,7 +85,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@h-ai/tools-runner": "workspace:*",
     "@types/node": "catalog:",
     "@types/ws": "catalog:",
     "@types/yauzl": "catalog:",

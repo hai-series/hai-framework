@@ -75,6 +75,8 @@ export function registerBuiltinTools(options: BuiltinToolOptions) {
 
 已有搜索、检索或外部服务通过 `ai.tools.createMcpTools` 加入同一个 ToolSet；definitions 附带 serviceId/tool，使用已登记服务的真实 inputSchema。上游凭据和连接仍由 AI MCP 服务管理，授权回调必须复核当前主体和任务。
 
+离线 MCP 作业为 `ai.init` 提供 Runner 和 `mcpJobFiles`。`mcpJobFiles.authorize` 按 `MCPJobFileContext` 提供的主体、任务、服务、工具和源文件 ID，在读取及交付结果前复核当前权限，并响应取消信号。框架确认容器关闭后才调用 `publish`，另传产物名称、Base64 内容及 `mediaType`。
+
 `ai.tools.createBroker({service,url})` 复用已有 MCP Broker 的短期令牌、撤销和 HTTP 传输。`broker.bind({scope,sessionId,tools,ttlMs?,signal?})` 只接受当前目录里的精确工具名，返回 `MCPServiceBinding`：servers 传给当前 Agent，任务结束调用 revoke。ttlMs 复用既有 MCP 绑定契约，默认 900000 毫秒（15 分钟），可选整数 1..86400000；Hai Agent 明确传 1200000，与工具服务的 20 分钟执行窗口一致。较短父 signal、撤销和 Broker 关闭仍立即取消绑定，TTL 不延长工具本身或 Runner 的执行期限。Agent 的 ACP 任务设置仍限制 runTimeoutMs 最多 600000 毫秒（10 分钟）；20 分钟是 Tools 服务上限，不能据此承诺模型任务可执行 20 分钟。宿主把 `broker.handleRequest` 挂到固定 HTTP 路由；工具启停和提交/执行授权仍由同一服务负责，不能只隐藏界面。
 
 `broker.close()` 只撤销自己的绑定，`service.close()` 只注销自己的 Runner 处理器，都不关闭借入的 Runner。多节点继续共用 Runner 与 Storage，稳定 service id、镜像和权限策略保持一致；短期 Broker 地址应能从对应 Agent 节点访问，并路由回签发绑定的进程；绑定不跨进程复制，不将同一令牌随机分发给其他节点。

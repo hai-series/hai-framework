@@ -454,7 +454,7 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
     case 'artifact-save': {
       if (!config().workbench.artifacts)
         throw new WorkspaceError(403, 'feature-disabled')
-      return artifactStore.save(user, input)
+      return artifactStore.save(user, input, signal)
     }
     case 'new': {
       const prefs = await getPrefs(user)

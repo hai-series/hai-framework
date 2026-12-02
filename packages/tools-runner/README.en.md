@@ -26,6 +26,7 @@ Settings come in two layers: the service ID, tool set, enabled range, and author
 
 - `toolsRunner.createService(options)` turns a tool set into a service you can submit to, query, resume, and cancel. Catalog and authorization are separate, and both submit and execute check authorization. [Tool service](../../docs/usage/function/tools-runner.en.md#services)
 - `toolsRunner.createJobTools(options)` assembles document, Office, OCR, browser, web, preview, and video container tools. The deployment prepares images and environment capabilities must match. [Container job tools](../../docs/usage/function/tools-runner.en.md#job-tools)
+- `toolsRunner.runDocumentJob(input)` runs a fixed offline document job inside an existing Runner handler and returns text or an artifact once the container has closed. [Container job tools](../../docs/usage/function/tools-runner.en.md#job-tools)
 - Nested orchestration: one outer tool can `invoke` several container jobs, for example `website_video` combining `web_capture` and `video_render`. [Video orchestration](../../docs/usage/function/tools-runner.en.md#website-video)
 - Real integration: the agent application projects the service into workbench HTTP and MCP entry points, and agents inside ACP sessions call the same tools through an MCP broker. [Workbench integration](../../docs/usage/function/tools-runner.en.md#agent-workbench)
 

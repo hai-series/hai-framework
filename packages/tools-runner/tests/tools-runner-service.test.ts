@@ -30,7 +30,7 @@ afterEach(async () => {
   await reldb.close()
 })
 
-function createService(enabled = ['echo'], overrides: Partial<Pick<ToolServiceOptions, 'authorize' | 'createTools' | 'runTimeoutMs'>> = {}) {
+function createService(enabled = ['echo'], overrides: Partial<Pick<ToolServiceOptions, 'authorize' | 'createTools' | 'runTimeoutMs' | 'queueTimeoutMs'>> = {}) {
   const result = toolsRunner.createService({
     id: 'test',
     runner,
@@ -126,128 +126,149 @@ describe('toolsRunner.createService', () => {
     expect(read).toHaveBeenCalledTimes(2)
   })
 
-  it('preserves queued jobs and receipts across the adapter cutover in both directions', async () => {
-    const api = frameworkRunner.create()
-    let closeFacade: (() => void) | undefined
-    const receiptKey = 'existing-before-cutover'
-    const kind = 'hai.tools.compatibility.v1'
-    const sessionId = 'original-session'
-    const received = vi.fn()
-    const options: Omit<ToolServiceOptions, 'runner'> = {
-      id: 'compatibility',
-      enabled: {
-        tools: ['echo'],
+  it('runs a host tool while a same-scope Runner task occupies the only ordinary slot', async () => {
+    await runner.close()
+    expect((await runner.init({
+      nodeId: 'single-slot',
+      pollMs: 10,
+      maxRunning: 1,
+      maxRunningPerScope: 1,
+    })).success).toBe(true)
+    const service = createService(['echo'], { queueTimeoutMs: 500 })
+    const registration = runner.register('tool-caller', async (_payload, { signal }) => {
+      const result = await service.invoke({
+        name: 'echo',
+        input: { value: 'nested' },
+      }, { scope, signal })
+      if (!result.success)
+        throw new Error(result.error.message)
+      return result.data
+    })
+    expect(registration.success).toBe(true)
+    if (!registration.success)
+      throw new Error(registration.error.message)
+    closed.push(registration.data)
+
+    const parent = await runner.submit({
+      scope,
+      kind: 'tool-caller',
+      input: null,
+      runTimeoutMs: 2000,
+    })
+    expect(parent.success).toBe(true)
+    if (!parent.success)
+      throw new Error(parent.error.message)
+    await expect.poll(() => runner.get(scope, parent.data.id)).toMatchObject({
+      success: true,
+      data: {
+        status: 'succeeded',
+        output: { value: 'nested' },
       },
-      authorize: () => true,
-      createTools: context => ({
+    })
+  })
+
+  it('submits and executes a tool without converting other definitions to JSON Schema', async () => {
+    const service = createService(['echo', 'custom'], {
+      createTools: () => ({
         tools: [
           tools.define({
             name: 'echo',
             description: 'Echo',
-            parameters: z.object({
-              value: z.string(),
-            }),
-            handler(input) {
-              received(context.execution?.id, context.scope, context.sessionId)
-              return input
+            parameters: z.string(),
+            handler: input => input,
+          }),
+          tools.define({
+            name: 'custom',
+            description: 'Internal custom validator',
+            parameters: z.custom(input => typeof input === 'string'),
+            handler: input => input,
+          }),
+        ],
+      }),
+    })
+
+    expect(await service.invoke({ name: 'echo', input: 'hello' }, { scope })).toEqual(core.ok('hello'))
+  })
+
+  it('uses only status reads while waiting for a successful invocation', async () => {
+    const entered = Promise.withResolvers<void>()
+    const finish = Promise.withResolvers<string>()
+    const service = createService(['waiting'], {
+      createTools: () => ({
+        tools: [
+          tools.define({
+            name: 'waiting',
+            description: 'Wait for completion',
+            parameters: z.object({}),
+            handler: () => {
+              entered.resolve()
+              return finish.promise
             },
           }),
         ],
       }),
-    }
-
+    })
+    const get = vi.spyOn(runner, 'get')
+    const find = vi.spyOn(runner, 'find')
+    const events = vi.spyOn(runner, 'events')
     try {
-      expect((await api.init({ nodeId: 'cutover-api', executor: false })).success).toBe(true)
-      // 写入原服务提交的持久协议，模拟升级时已经排队且客户端已保存回执。
-      const legacy = await api.submit({
-        scope,
-        kind,
-        input: {
-          name: 'echo',
-          input: { value: 'retained' },
-          sessionId,
-        },
-        idempotencyKey: receiptKey,
-        capacityClass: 'default',
-        runTimeoutMs: 300_000,
-        queueTimeoutMs: 300_000,
-      })
-      expect(legacy.success).toBe(true)
-      if (!legacy.success)
-        throw new Error(legacy.error.message)
-      const receipt = { id: legacy.data.id, key: receiptKey }
-
-      const facade = toolsRunner.createService({ ...options, runner: api })
-      expect(facade.success).toBe(true)
-      if (!facade.success)
-        throw new Error(facade.error.message)
-      closeFacade = facade.data.close
-      expect(await facade.data.find(receiptKey, { scope, sessionId })).toMatchObject({
-        success: true,
-        data: { receipt, status: 'queued' },
-      })
-      expect(await facade.data.submit({
-        name: 'echo',
-        input: { value: 'retained' },
-        idempotencyKey: receiptKey,
-      }, { scope, sessionId })).toMatchObject({
-        success: true,
-        data: { receipt, status: 'queued' },
-      })
-
-      const worker = toolsRunner.createService({ ...options, runner })
-      expect(worker.success).toBe(true)
-      if (!worker.success)
-        throw new Error(worker.error.message)
-      closed.push(worker.data.close)
-      await expect.poll(() => facade.data.inspect(receipt, { scope, sessionId })).toMatchObject({
-        success: true,
-        data: {
-          receipt,
-          status: 'succeeded',
-          output: { value: 'retained' },
-        },
-      })
-      expect(received).toHaveBeenCalledExactlyOnceWith(receipt.id, scope, sessionId)
-
-      // 切换回按旧任务名和载荷消费的处理器，反向核对新入口写入的持久协议。
-      worker.data.close()
-      const legacyPayload = vi.fn()
-      const previousWorker = runner.register(kind, async (payload, context) => {
-        legacyPayload(payload, context.scope)
-        return { value: 'existing worker' }
-      })
-      expect(previousWorker.success).toBe(true)
-      if (!previousWorker.success)
-        throw new Error(previousWorker.error.message)
-      closed.push(previousWorker.data)
-
-      const fresh = await facade.data.submit({
-        name: 'echo',
-        input: { value: 'queued after cutover' },
-        idempotencyKey: 'moved-frontend',
-      }, { scope, sessionId })
-      expect(fresh.success).toBe(true)
-      if (!fresh.success)
-        throw new Error(fresh.error.message)
-      await expect.poll(() => facade.data.inspect(fresh.data.receipt, { scope, sessionId })).toMatchObject({
-        success: true,
-        data: {
-          receipt: fresh.data.receipt,
-          status: 'succeeded',
-          output: { value: 'existing worker' },
-        },
-      })
-      expect(legacyPayload).toHaveBeenCalledExactlyOnceWith({
-        name: 'echo',
-        input: { value: 'queued after cutover' },
-        sessionId,
-      }, scope)
+      const pending = service.invoke({ name: 'waiting', input: {} }, { scope })
+      await entered.promise
+      await expect.poll(() => get.mock.calls.length).toBeGreaterThanOrEqual(2)
+      expect(events).not.toHaveBeenCalled()
+      expect(find).not.toHaveBeenCalled()
+      finish.resolve('finished')
+      expect(await pending).toEqual(core.ok('finished'))
+      expect(events).not.toHaveBeenCalled()
     }
     finally {
-      closeFacade?.()
-      expect((await api.close()).success).toBe(true)
+      finish.resolve('finished')
+      get.mockRestore()
+      find.mockRestore()
+      events.mockRestore()
     }
+  })
+
+  it('reads failed invocation events only after settlement and keeps the final error across pages', async () => {
+    const service = createService(['failure'], {
+      createTools: context => ({
+        tools: [
+          tools.define({
+            name: 'failure',
+            description: 'Emit progress before failing',
+            parameters: z.object({}),
+            async resultHandler() {
+              for (let index = 0; index < 101; index++) {
+                const emitted = await context.execution?.emit({ progress: index })
+                if (!emitted?.success)
+                  throw new Error('Expected persisted progress')
+              }
+              return core.err(HaiToolsError.FORBIDDEN, 'Final rejection')
+            },
+          }),
+        ],
+      }),
+    })
+    const originalEvents = runner.events
+    const events = vi.spyOn(runner, 'events').mockImplementation(async (scope, id, after, limit) => {
+      expect(await runner.get(scope, id)).toMatchObject({
+        success: true,
+        data: { status: 'failed' },
+      })
+      return originalEvents(scope, id, after, limit)
+    })
+    try {
+      expect(await service.invoke({ name: 'failure', input: {} }, { scope })).toMatchObject({
+        success: false,
+        error: {
+          code: HaiToolsError.FORBIDDEN.code,
+          message: expect.stringContaining('Final rejection'),
+          traceId: expect.any(String),
+        },
+      })
+      expect(events.mock.calls.map(([, , after]) => after)).toEqual([0, 100])
+    }
+    finally { events.mockRestore() }
   })
 
   it.each(['constructor', 'toString'])('执行合法的原型同名工具 %s，不误绑定继承的环境属性', async (name) => {
@@ -622,6 +643,7 @@ describe('toolsRunner.createService', () => {
       scope,
       input: { name: legacy.name, input: legacy.input },
       idempotencyKey: legacy.idempotencyKey,
+      capacityClass: 'host-tool',
     })
     expect(old.success).toBe(true)
 
@@ -895,7 +917,43 @@ describe('toolsRunner.createService', () => {
     }
   })
 
-  it.each(['cancel', 'timeout', 'conflict'])('持久化发起后发生 %s 仍等待真实提交结果', async (scenario) => {
+  it('stops unfinished submission preparation when the service closes', async () => {
+    const entered = Promise.withResolvers<void>()
+    const authorization = Promise.withResolvers<boolean>()
+    const service = createService(['echo'], {
+      authorize() {
+        entered.resolve()
+        return authorization.promise
+      },
+    })
+    const submit = vi.spyOn(runner, 'submit')
+    try {
+      const pending = service.submit({
+        name: 'echo',
+        input: { value: 'before close' },
+      }, { scope })
+      await entered.promise
+      service.close()
+      expect(await pending).toMatchObject({
+        success: false,
+        error: { code: HaiToolsError.EXECUTION_FAILED.code },
+      })
+      authorization.resolve(true)
+      await setImmediate()
+      expect(submit).not.toHaveBeenCalled()
+    }
+    finally {
+      authorization.resolve(false)
+      submit.mockRestore()
+    }
+  })
+
+  it.each([
+    'cancel',
+    'timeout',
+    'conflict',
+    'close',
+  ])('持久化发起后发生 %s 仍等待真实提交结果', async (scenario) => {
     const admissionEnded = Promise.withResolvers<void>()
     const service = createService(['echo'], {
       runTimeoutMs: 250,
@@ -926,7 +984,9 @@ describe('toolsRunner.createService', () => {
         return result
       })
       await commit.entered
-      if (scenario !== 'timeout')
+      if (scenario === 'close')
+        service.close()
+      else if (scenario !== 'timeout')
         controller.abort()
       await admissionEnded.promise
       await setImmediate()
@@ -942,6 +1002,13 @@ describe('toolsRunner.createService', () => {
       expect(submitted.success).toBe(true)
       if (!submitted.success)
         throw new Error(submitted.error.message)
+      if (scenario === 'close') {
+        expect(await runner.find(scope, 'hai.tools.test.v1', request.idempotencyKey)).toMatchObject({
+          success: true,
+          data: { id: submitted.data.receipt.id },
+        })
+        return
+      }
       const found = await service.find(request.idempotencyKey, { scope })
       expect(found.success).toBe(true)
       if (found.success)

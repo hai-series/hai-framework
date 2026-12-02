@@ -296,7 +296,9 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
         GOOSE_DISABLE_KEYRING: '1',
         GOOSE_DISABLE_SESSION_NAMING: 'true',
         GOOSE_MAX_TOKENS: String(Math.min(model.maxTokens, model.capabilities?.maxOutputTokens ?? model.maxTokens)),
-        GOOSE_TEMPERATURE: String(model.temperature),
+        ...(model.temperature != null && {
+          GOOSE_TEMPERATURE: String(model.temperature),
+        }),
       }
       if (model.capabilities?.contextWindow)
         env.GOOSE_CONTEXT_LIMIT = String(model.capabilities.contextWindow)

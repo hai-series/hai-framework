@@ -204,8 +204,8 @@ export const ModelEntrySchema = z.strictObject({
   baseUrl: z.url().optional(),
   /** 最大 Token 数覆盖（可选） */
   maxTokens: z.number().positive().optional(),
-  /** 温度覆盖（可选） */
-  temperature: z.number().min(0).max(2).optional(),
+  /** 温度覆盖（可选）；null 表示省略该参数。 */
+  temperature: z.number().min(0).max(2).nullable().optional(),
   /** 超时覆盖（可选，毫秒） */
   timeout: z.number().positive().optional(),
 })
@@ -313,8 +313,8 @@ export interface ResolvedModelConfig {
   baseUrl: string
   /** 最大 Token 数（模型条目 > 全局配置） */
   maxTokens: number
-  /** 采样温度（模型条目 > 全局配置） */
-  temperature: number
+  /** 采样温度（模型条目 > 全局配置）；null 表示省略该参数。 */
+  temperature: number | null
   /** 请求超时时间（毫秒）（模型条目 > 全局配置） */
   timeout: number
 }
@@ -389,7 +389,9 @@ export function resolveModelEntry(
     apiKey: entry?.apiKey ?? llmConfig.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.OPENAI_API_KEY),
     baseUrl: entry?.baseUrl ?? llmConfig.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || process.env.OPENAI_BASE_URL) ?? 'https://api.openai.com/v1',
     maxTokens: entry?.maxTokens ?? llmConfig.maxTokens ?? 4096,
-    temperature: entry?.temperature ?? llmConfig.temperature ?? 0.7,
+    temperature: entry?.temperature === undefined
+      ? llmConfig.temperature ?? 0.7
+      : entry.temperature,
     timeout: entry?.timeout ?? llmConfig.timeout ?? 60000,
   }
 

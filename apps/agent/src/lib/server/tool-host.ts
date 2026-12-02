@@ -8,7 +8,6 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { ai } from '@h-ai/ai'
 import { core } from '@h-ai/core'
-import { iam } from '@h-ai/iam'
 import { runner } from '@h-ai/runner'
 import { toolsRunner } from '@h-ai/tools-runner'
 import { tools } from '@h-ai/tools/server'
@@ -17,9 +16,9 @@ import { chartTool } from '#lib/genui.js'
 import { artifactSummary } from './artifact-http.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
-import { findTask, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
+import { findTask, owner, taskBySession, value, WorkspaceError } from './data.js'
 import { chartDefinition, chartEnabled, invokeChart } from './genui.js'
-import { allowedTool, readFile } from './resources.js'
+import { allowedTool, readFile, toolAccountAllowed } from './resources.js'
 
 let service: ToolService | undefined
 const kinds = z.enum([
@@ -138,18 +137,13 @@ const files: ToolArtifactAccess = {
     if (!await allowed(context))
       throw new WorkspaceError(403, 'forbidden')
     context.signal?.throwIfAborted()
-    return reference(await artifactStore.save(owner(context.scope), input))
+    return reference(await artifactStore.save(owner(context.scope), input, context.signal))
   }),
 }
 
 async function allowed(context: ToolServiceContext, name?: string) {
-  if (!config().workbench.tools || context.scope.tenantId !== config().tenant)
+  if (!await toolAccountAllowed(context.scope))
     return false
-  const user = await iam.user.getUser(context.scope.userId)
-  if (!user.success || !user.data || user.data.accountStatus !== 'active' || user.data.mustChangePassword
-    || (user.data.accountExpiresAt && user.data.accountExpiresAt.getTime() <= Date.now())) {
-    return false
-  }
   if (!context.sessionId)
     return true
   const task = await taskBySession(owner(context.scope), context.sessionId)
@@ -279,23 +273,7 @@ export const toolHost = {
           value(ai.tools.createMcpTools({
             context,
             definitions: config().tools.map(item => ({ ...item, name: `mcp_${item.id}`, title: item.description })),
-            authorize: async (request) => {
-              const entry = config().tools.find(item => item.serviceId === request.serviceId && item.tool === request.tool)
-              if (!entry || !await allowed(context))
-                return false
-              if (context.sessionId)
-                return allowedTool(context.scope, context.sessionId, request.serviceId, request.tool, request.arguments ?? {})
-              for (const field of entry.fileArguments) {
-                const parsed = z.uuid().safeParse(request.arguments?.[field])
-                if (!parsed.success)
-                  return false
-                try {
-                  await resource(owner(context.scope), parsed.data)
-                }
-                catch { return false }
-              }
-              return true
-            },
+            authorize: request => allowedTool(context.scope, context.sessionId, request.serviceId, request.tool, request.arguments ?? {}),
           })),
         ]
         const groups = new Map<string, { id: string, title: string, tools: string[] }>()

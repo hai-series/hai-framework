@@ -69,8 +69,9 @@ config/_runner.yml        → RelDB + Runner（节点、执行角色、环境、
 | `environments[].capabilities` | 必须包含对应工具的操作名，否则执行阶段返回 `FORBIDDEN` |
 | `environments[].networkPolicy` | 文档类 `offline`；`web`/`browser` 用 `internal` 并配置网络名 |
 | `environments[].resources` | 单个作业的容器上限；工具作业按 `capacityClass: 'tool'` 计入 `toolCapacity` |
+| `hostToolMaxRunning` | 宿主工具每执行节点的并发上限，独立于普通任务和容器工具 |
 | `toolCapacity`、`toolMaxRunning` | 工具任务的节点总额度和并发数；一个环境资源超过额度时任务永远领不到 |
-| `capacity`、`maxRunning` | 未绑定环境的工具（普通任务）使用这份额度 |
+| `capacity`、`maxRunning` | 普通 Runner 任务（如 ACP Worker）使用这份额度 |
 | `retentionMs` | 已结算工具任务、事件和幂等键的保留期 |
 | `leaseMs`、`pollMs` | 工具任务的租约与执行节点轮询间隔 |
 

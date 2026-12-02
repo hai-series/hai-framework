@@ -73,11 +73,31 @@ export async function projects(scope: RunnerScope, write = false) {
     : []
 }
 
-export async function allowedTool(scope: RunnerScope, task: string, serviceId: string, tool: string, args: Record<string, unknown>) {
-  const binding = await taskBySession(owner(scope), task)
-  if (!binding || binding.archived)
+export async function toolAccountAllowed(scope: RunnerScope) {
+  const settings = config()
+  if (!settings.workbench.tools || scope.tenantId !== settings.tenant)
     return false
-  const allowed = config().tools.find(item => item.serviceId === serviceId && item.tool === tool && binding.settings.tools.includes(`mcp_${item.id}`))
+  const user = await iam.user.getUser(scope.userId)
+  return user.success && !!user.data && user.data.accountStatus === 'active' && !user.data.mustChangePassword
+    && (!user.data.accountExpiresAt || user.data.accountExpiresAt.getTime() > Date.now())
+}
+
+export async function allowedTool(scope: RunnerScope, task: string | undefined, serviceId: string, tool: string, args: Record<string, unknown>) {
+  if (!await toolAccountAllowed(scope))
+    return false
+  const settings = config()
+  const { selection } = settings.workbench
+  const binding = task === undefined
+    ? undefined
+    : await taskBySession(owner(scope), task)
+  if (task !== undefined && (!binding || binding.archived))
+    return false
+  const allowed = settings.tools.find((item) => {
+    const name = `mcp_${item.id}`
+    return item.serviceId === serviceId && item.tool === tool && !selection.exclude?.includes(name)
+      && (selection.groups?.includes('mcp') || selection.tools?.includes(name))
+      && (!binding || binding.settings.tools.includes(name))
+  })
   if (!allowed)
     return false
   for (const field of allowed.fileArguments) {
@@ -100,31 +120,59 @@ function sameArtifact(input: string) {
   return `${input.slice(0, 8)}-${input.slice(8, 12)}-4${input.slice(13, 16)}-8${input.slice(17, 20)}-${input.slice(20, 32)}`
 }
 
+async function authorizeMcpJob({ principal, taskId, serviceId, tool, fileId, signal }: MCPJobFileContext) {
+  if (signal.aborted || !await allowedTool(principal, taskId, serviceId, tool, { fileId }))
+    return false
+  try {
+    await resource(owner(principal), fileId, 'file')
+    return !signal.aborted
+  }
+  catch (cause) {
+    if (cause instanceof WorkspaceError && cause.status === 404)
+      return false
+    throw cause
+  }
+}
+
 export const jobFiles: MCPJobFiles = {
-  async read({ principal, fileId }: MCPJobFileContext & { fileId: string }) {
+  authorize: authorizeMcpJob,
+  async read({ principal, fileId, signal }) {
     try {
+      signal.throwIfAborted()
       const { ref, bytes } = await readFile(owner(principal), fileId)
       if (ref.kind !== 'file' || bytes.byteLength > fileLimit)
-        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'File is not authorized')
+        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN)
+      signal.throwIfAborted()
       return core.ok({
         name: ref.title,
         base64: bytes.toString('base64'),
       })
     }
     catch {
-      return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'File is not authorized')
+      return core.err(HaiAIError.MCP_TOOL_FORBIDDEN)
     }
   },
-  async publish({ principal, taskId, jobId, name, base64, signal }) {
-    const user = owner(principal)
-    if (signal.aborted || !taskId || !(await taskBySession(user, taskId)))
-      return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Artifact is not authorized')
-    const ref = await saveFile(user, {
-      id: sameArtifact(jobId),
-      title: name,
-      kind: 'artifact',
-    }, Buffer.from(base64, 'base64'))
-    return core.ok({ fileId: ref.id })
+  async publish(input) {
+    const { principal, jobId, name, base64, mediaType, signal } = input
+    try {
+      signal.throwIfAborted()
+      const ref = await artifactStore.create(owner(principal), {
+        id: sameArtifact(jobId),
+        title: name,
+        kind: 'file',
+        content: Buffer.from(base64, 'base64'),
+        mediaType,
+      }, signal, async () => {
+        if (!await authorizeMcpJob(input))
+          throw new WorkspaceError(403, 'forbidden')
+      })
+      return core.ok({ fileId: ref.id })
+    }
+    catch (cause) {
+      if (cause instanceof WorkspaceError && cause.status === 403)
+        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN)
+      return core.err(HaiAIError.MCP_TOOL_ERROR, undefined, cause)
+    }
   },
 }
 

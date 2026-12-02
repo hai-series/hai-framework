@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { ai } from '@h-ai/ai'
 import { core } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addResource, findTask, initWorkspace, insertTask, listResources, listTasks, owner, reserveTurn, resource, withTask, writeTask, writeTurn } from '#lib/server/data.js'
@@ -85,6 +86,16 @@ it.each(['file', 'artifact'] as const)('pages owned %s resources without omissio
 it('authorizes an MCP wrapper by the single task tool name and checks file ownership', async () => {
   const scope = { tenantId: 'agent', userId: 'alice' }
   const user = owner(scope)
+  vi.spyOn(iam, 'user', 'get').mockReturnValue({
+    ...iam.user,
+    getUser: async () => core.ok({
+      id: scope.userId,
+      username: scope.userId,
+      accountStatus: 'active',
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    }),
+  })
   vi.spyOn(core.config, 'get').mockReturnValue({
     tools: [
       {

@@ -35460,6 +35460,18 @@
           "exists": true,
           "symbols": [
             {
+              "name": "DocumentJobInput",
+              "kind": "type",
+              "declaration": "DocumentJobInput",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "DocumentJobResult",
+              "kind": "type",
+              "declaration": "DocumentJobResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "JobToolOptions",
               "kind": "type",
               "declaration": "JobToolOptions",
@@ -35524,6 +35536,18 @@
           "exists": true,
           "symbols": [
             {
+              "name": "DocumentJobInput",
+              "kind": "type",
+              "declaration": "DocumentJobInput",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "DocumentJobResult",
+              "kind": "type",
+              "declaration": "DocumentJobResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "JobToolOptions",
               "kind": "type",
               "declaration": "JobToolOptions",
@@ -35587,6 +35611,18 @@
           "target": "./dist/index.d.ts",
           "exists": true,
           "symbols": [
+            {
+              "name": "DocumentJobInput",
+              "kind": "type",
+              "declaration": "DocumentJobInput",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "DocumentJobResult",
+              "kind": "type",
+              "declaration": "DocumentJobResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
             {
               "name": "JobToolOptions",
               "kind": "type",

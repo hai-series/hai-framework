@@ -40,7 +40,12 @@ const openOptionsSchema = z.strictObject({
 const maxPermissionCalls = 64
 const maxPermissionInputBytes = 8192
 const maintenanceIntervalMs = 30_000
+const initialPollMs = 40
 const logger = core.logger.child({ module: 'ai', scope: 'acp-maintenance' })
+
+function backOffPoll(interval: number) {
+  return Math.min(interval * 2, 250)
+}
 
 /**
  * 应用核验主体和任务所请求的高权限选项。
@@ -660,14 +665,19 @@ export function createACPPlatform(deps: {
     let cursor = 0
     let cancelled = false
     let callback = observer?.onEvent
+    let status: RunnerExecution['status'] | undefined
+    let interval = initialPollMs
     while (true) {
       if (observer?.signal?.aborted && !cancelled) {
         unwrap(await service.cancel(scope, id))
         cancelled = true
       }
       const record = unwrap(await service.get(scope, id))
+      let activity = status !== record.status
+      status = record.status
       if (callback) {
         const events = unwrap(await service.events(scope, id, cursor, 100))
+        activity ||= events.length > 0
         for (const event of events) {
           cursor = event.sequence
           try {
@@ -696,7 +706,14 @@ export function createACPPlatform(deps: {
       }
       if (closed)
         throw new ACPFailure('closed', { taskId: id })
-      await delay(40)
+      if (activity)
+        interval = initialPollMs
+      const signal = cancelled ? undefined : observer?.signal
+      await delay(interval, undefined, { signal }).catch((error: unknown) => {
+        if (!signal?.aborted)
+          throw error
+      })
+      interval = backOffPoll(interval)
     }
   }
 
@@ -936,6 +953,7 @@ export function createACPPlatform(deps: {
         summary: authorized.summary,
         deadline,
       }))
+      let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const current = await approvals.get(approvalId)
         if (current?.decision) {
@@ -964,7 +982,8 @@ export function createACPPlatform(deps: {
           }
           return once
         }
-        await delay(40, undefined, { signal: context.signal }).catch(() => {})
+        await delay(interval, undefined, { signal: context.signal }).catch(() => {})
+        interval = backOffPoll(interval)
       }
       return denied
     }
@@ -1023,6 +1042,7 @@ export function createACPPlatform(deps: {
         ...(form?.success && { schema: form.data }),
         ...(url && { url }),
       })))
+      let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const decision = (await approvals.get(id))?.elicitation?.decision
         if (decision && !context.signal.aborted && await approvals.currentTime() < deadline) {
@@ -1031,7 +1051,8 @@ export function createACPPlatform(deps: {
           unwrap(await context.emit({ type: 'elicitation-resolved', id, action: decision.action }))
           return decision
         }
-        await delay(40, undefined, { signal: context.signal }).catch(() => {})
+        await delay(interval, undefined, { signal: context.signal }).catch(() => {})
+        interval = backOffPoll(interval)
       }
       if (!context.signal.aborted)
         unwrap(await context.emit({ type: 'elicitation-resolved', id, action: 'cancel' }))
@@ -1686,6 +1707,7 @@ export function createACPPlatform(deps: {
       if (state.workerId !== worker.id)
         throw new ACPFailure('conflict')
       try {
+        let interval = initialPollMs
         while (true) {
           const status = unwrap(await service.get(workerScope, worker.id))
           if (terminal(status)) {
@@ -1696,7 +1718,8 @@ export function createACPPlatform(deps: {
           if (status.status === 'running' && unwrap(await service.events(workerScope, worker.id, 0, 1)).length)
             break
           getRunner()
-          await delay(40)
+          await delay(interval)
+          interval = backOffPoll(interval)
         }
       }
       catch (error) {

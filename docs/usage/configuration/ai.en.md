@@ -40,7 +40,7 @@ A type marked `?` can be omitted. Values after `=` are runtime defaults. The app
 | `llm.models` | ?object[] | Registers profiles by app-defined ID. |
 | `llm.models[].id`<br>`llm.models[].model` | string, string | Reference ID in the app and actual provider model name. |
 | `llm.models[].protocol`<br>`llm.models[].apiKey`<br>`llm.models[].baseUrl` | ?`chat` / `responses` / `anthropic`<br>?secret<br>?URL | Overrides protocol, credential and endpoint for a model. |
-| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?number > 0 (token)<br>?number 0–2<br>?number > 0 (ms) | Unset fields inherit the global budget, temperature and timeout. |
+| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?number > 0 (token)<br>?number 0–2 or `null`<br>?number > 0 (ms) | Unset fields inherit global settings. Set `temperature: null` to omit the parameter for a model that does not support it. |
 | `llm.models[].capabilities` | ?object | Declares confirmed capabilities. Omitted fields are unknown. |
 | `llm.models[].capabilities.contextWindow`<br>`llm.models[].capabilities.maxOutputTokens` | ?positive int (token) | Total context and output capacity. If both are set, output capacity is at most the context window. The request budget still comes from settings such as `maxTokens`. |
 | `llm.models[].capabilities.inputModalities`<br>`llm.models[].capabilities.outputModalities` | ?array of `text` / `image` / `audio` / `video` (≥1) | Input and output modalities available to callers and ACP adapters. |
@@ -53,6 +53,8 @@ A type marked `?` can be omitted. Values after `=` are runtime defaults. The app
 
 AI uses a temporary model or an explicit request choice first, then the scenario, `llm.scenarios.default` and `llm.model`. An explicit value matches a catalog ID before a registered provider model name. A scenario value matches an ID first, then passes through as the provider model name. Entry protocols override the global protocol. A temporary model’s protocol takes precedence for its request, and omitted credentials and endpoints inherit according to its protocol.
 
+If a catalog read required for model selection fails, AI stops before contacting the provider. Both streaming and non-streaming calls use the selected model’s budget and sampling temperature, with explicit request options taking precedence. When the request omits a budget, native OpenAI Chat Completions uses `max_completion_tokens`, compatible Chat Completions endpoints use `max_tokens`, and Responses uses `max_output_tokens`. A chat request can use `temperature: null` to omit the temperature parameter.
+
 | Protocol and setting | First available value wins |
 | --- | --- |
 | `chat` / `responses` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `OPENAI_API_KEY` |
@@ -60,7 +62,7 @@ AI uses a temporary model or an explicit request choice first, then the scenario
 | `anthropic` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `ANTHROPIC_API_KEY` |
 | `anthropic` · `baseUrl` | `llm.models[].baseUrl` → `llm.baseUrl` / `HAI_AI_LLM_BASEURL` (`llm.protocol: anthropic`) → `ANTHROPIC_BASE_URL` → `https://api.anthropic.com` |
 
-Give each entry its own credential when mixing providers. OpenAI-compatible base URLs typically end in `/v1`. The Anthropic adapter appends `/v1/messages` to the root URL. Blank and `null` keys are treated as unset.
+Give each entry its own credential when mixing providers. OpenAI-compatible base URLs typically end in `/v1`. The Anthropic adapter appends `/v1/messages` to the root URL and rejects redirects. Configure the root URL of the final service. Blank and `null` keys are treated as unset.
 
 #### Example · Route support questions and analysis to different models
 

@@ -2078,7 +2078,7 @@ await stdio.connect(new ai.StdioServerTransport()) // 无额外参数，连接�
 
 #### 场景：调用已授权的远程工具
 
-在 `mcp.servers` 的 `transport: http` 条目中登记第三方 Streamable HTTP 地址和 `allowedTools`。需要认证时用 `headerEnv` 引用服务器环境变量。`transport: job` 可用同一套调用接口运行离线文档、Office 和 OCR 工具。为作业配置 `environmentId`、允许操作和可选 `pool`，将 Runner 与 `mcpJobFiles` 传给 `ai.init`。作业请求只传已授权的 `fileId`，执行节点再次检查文件权限，产物以对象 ID 返回。浏览器镜像由部署方单独运行。详见 [MCP 配置](../configuration/ai.md#mcp和a2a) 与 [工具镜像](../../../packages/tools/jobs/README.md)。
+在 `mcp.servers` 的 `transport: http` 条目中登记第三方 Streamable HTTP 地址和 `allowedTools`。需要认证时用 `headerEnv` 引用服务器环境变量。`transport: job` 可用同一套调用接口运行离线文档、Office 和 OCR 工具。为作业配置 `environmentId`、允许操作和可选 `pool`，将 Runner 与 `mcpJobFiles` 传给 `ai.init`。队列保存源文件 ID，不存文件正文。执行节点收到 `MCPJobFileContext`，调用 `mcpJobFiles.authorize`，用其中的 `principal`、`taskId`、`serviceId`、`tool` 和 `fileId` 在读取及交付结果前复核当前权限。取消时停止处理，容器确认关闭后才调用 `publish`，其参数还包含产物名称、Base64 内容和 `mediaType`，成功后返回存储对象 ID。浏览器镜像由部署方单独运行。详见 [MCP 配置](../configuration/ai.md#mcp和a2a) 与 [工具镜像](../../../packages/tools/jobs/README.md)。
 
 ```ts
  // 应用从 IAM 构造主体和按实际参数复核权限的回调。

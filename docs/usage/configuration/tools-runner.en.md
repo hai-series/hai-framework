@@ -69,8 +69,9 @@ Container job tools depend on Runner nodes and environments. These settings must
 | `environments[].capabilities` | Must contain the operation name, otherwise execution returns `FORBIDDEN` |
 | `environments[].networkPolicy` | Document tools use `offline`; `web`/`browser` use `internal` with a network name |
 | `environments[].resources` | Per-job container limits; tool jobs count against `toolCapacity` as `capacityClass: 'tool'` |
+| `hostToolMaxRunning` | Per-executor concurrency limit for host tools, separate from ordinary and container capacity |
 | `toolCapacity`, `toolMaxRunning` | Node budget and concurrency for tool jobs; an environment larger than the budget can never be claimed |
-| `capacity`, `maxRunning` | Used by tools without an environment (regular jobs) |
+| `capacity`, `maxRunning` | Used by regular Runner jobs such as ACP workers |
 | `retentionMs` | Retention for settled tool jobs, events, and idempotency keys |
 | `leaseMs`, `pollMs` | Lease and poll interval for tool jobs |
 

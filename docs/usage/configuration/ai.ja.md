@@ -40,7 +40,7 @@
 | `llm.models` | ?オブジェクト[] | アプリが付けた ID でモデルを登録します。 |
 | `llm.models[].id`<br>`llm.models[].model` | 文字列, 文字列 | アプリが参照する ID とプロバイダーの実モデル名。 |
 | `llm.models[].protocol`<br>`llm.models[].apiKey`<br>`llm.models[].baseUrl` | ?`chat` / `responses` / `anthropic`<br>?キー文字列<br>?URL | モデルごとにプロトコル、キー、接続先を上書きします。 |
-| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?数値 > 0 (token)<br>?数値 0–2<br>?数値 > 0 (ms) | 省略した項目は全体の出力上限、温度、期限を継承します。 |
+| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?数値 > 0 (token)<br>?数値 0–2 または `null`<br>?数値 > 0 (ms) | 省略した項目は全体設定を継承します。温度に対応しないモデルでは `temperature: null` を指定すると、リクエストから温度を省略します。 |
 | `llm.models[].capabilities` | ?オブジェクト | 確認済みの能力を宣言します。省略した項目は未確認です。 |
 | `llm.models[].capabilities.contextWindow`<br>`llm.models[].capabilities.maxOutputTokens` | ?正の整数 (token) | コンテキスト全体と単回出力の容量。両方を指定する場合、出力容量はコンテキスト容量以下です。計画する出力上限は `maxTokens` などで設定します。 |
 | `llm.models[].capabilities.inputModalities`<br>`llm.models[].capabilities.outputModalities` | ?配列の要素は `text` / `image` / `audio` / `video` (≥1) | 呼び出し元や ACP アダプターが照合する入出力モダリティ。 |
@@ -53,6 +53,8 @@
 
 まずリクエストの一時モデルまたは明示指定、次にシナリオ、`llm.scenarios.default`、`llm.model` の順に使います。明示指定は先にカタログ ID、次に登録済みのプロバイダーモデル名と照合します。シナリオの値はまず ID と照合し、見つからなければプロバイダーのモデル名として送ります。項目のプロトコルは全体の設定より優先されます。一時モデルでは指定のプロトコルを優先し、省略したキーや接続先はそのプロトコルに従って継承します。
 
+モデル選択に必要なカタログの読み取りに失敗すると、プロバイダーにリクエストを送信する前に処理を終了します。ストリーミングの有無にかかわらず、選択したモデルの出力上限と温度を使用し、リクエストの明示指定を優先します。上限を省略した場合、OpenAI の Chat Completions には `max_completion_tokens`、互換エンドポイントには `max_tokens`、Responses には `max_output_tokens` を送ります。チャットリクエストで `temperature: null` を指定すると温度を省略します。
+
 | プロトコルと設定 | 左から利用可能な順 |
 | --- | --- |
 | `chat` / `responses` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `OPENAI_API_KEY` |
@@ -60,7 +62,7 @@
 | `anthropic` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `ANTHROPIC_API_KEY` |
 | `anthropic` · `baseUrl` | `llm.models[].baseUrl` → `llm.baseUrl` / `HAI_AI_LLM_BASEURL` (`llm.protocol: anthropic`) → `ANTHROPIC_BASE_URL` → `https://api.anthropic.com` |
 
-複数のプロバイダーを使う場合は各項目に専用のキーを指定します。OpenAI 互換の基底 URL は通常 `/v1` で終わります。Anthropic アダプターはルート URL に `/v1/messages` を追加します。空白と `null` のキーは未指定として扱います。
+複数のプロバイダーを使う場合は各項目に専用のキーを指定します。OpenAI 互換の基底 URL は通常 `/v1` で終わります。Anthropic アダプターはルート URL に `/v1/messages` を追加し、リダイレクトを拒否します。実際にリクエストを受けるサービスのルート URL を指定してください。空白と `null` のキーは未指定として扱います。
 
 #### 設定例 · サポートへの質問と分析を別のモデルで処理する
 

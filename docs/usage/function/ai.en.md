@@ -1538,6 +1538,8 @@ if (!messages.success) throw new Error(messages.error.message)
 
 `status.data` is `{ orderId: 'order-42', status: 'shipped' }`, `policy.data.text` contains the policy, and `messages.data` contains one user message about `order-42`. The app can show the status and policy, then decide when to send the message to its model.
 
+For offline `transport: job` services, supply Runner and `mcpJobFiles` to `ai.init`. The queue stores the source `fileId`. The executor calls `mcpJobFiles.authorize` with the `principal`, `taskId`, `serviceId`, `tool`, and `fileId` in `MCPJobFileContext` before reading and delivering results. It calls `publish` after confirming the container has stopped, with the artifact name, Base64 content, and `mediaType`. The callback returns the stored object ID.
+
 [Detailed parameters and workflows](ai.md#mcp)
 
 #### Scenario: Maintain a stored definition

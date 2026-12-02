@@ -189,7 +189,7 @@ tools-runner ハンドラー       ← 一覧、認可、環境を再確認し�
 | `service.inspect(receipt, context, options?)` | 状態、結果、イベントを読む | `receipt: ToolReceipt`、`options.after` は 0〜100000 のカーソル（既定 0） | `Promise<HaiResult<ToolRun>>`。1 ページ最大 100 イベント | `await service.inspect(receipt, context, { after: 0 })` |
 | `service.cancel(receipt, context)` | キャンセルを要求 | 完全な受領情報と信頼済みコンテキスト | `Promise<HaiResult<ToolRun>>`。待機中は通常 `cancelled`、実行中はまず `cancelling` | `await service.cancel(receipt, context)` |
 | `service.invoke(request, context)` | 投入して終了状態まで待つ | `submit` と同じリクエスト | `Promise<HaiResult<RunnerJson>>`。失敗はエラー。受理後のキャンセルは `ext.receipt` 付き | `await service.invoke(request, context)` |
-| `service.close()` | このサービスのハンドラーを解除 | 引数なし | `void`。既存ジョブは Runner が管理 | `service.close()` |
+| `service.close()` | 準備中の投入を中止し、このサービスのハンドラー登録を解除 | 引数なし | `void`。既存ジョブは Runner が管理 | `service.close()` |
 
 #### リクエスト、コンテキスト、受領情報
 
@@ -213,7 +213,9 @@ tools-runner ハンドラー       ← 一覧、認可、環境を再確認し�
 | `runTimeoutMs` | `300000` ミリ秒、1〜86400000 | リクエスト準備と実行の期限。超過は `TIMEOUT` |
 | `queueTimeoutMs` | `300000` ミリ秒、1〜86400000 | Runner の待機期限。超過は `queue-timeout` |
 
-`RunnerToolSet.environments` は「ツール名 → Runner 環境 ID」の対応です。対応があるツールは `capacityClass: 'tool'` と `environmentId` 付きで投入され、対応がないツールはホストの Node プロセスで通常の実行枠を使います。実行ノードはカタログ、環境能力、認可を再確認します。
+`RunnerToolSet.environments` はツール名を Runner の環境 ID に割り当てます。環境付きツールは `capacityClass: 'tool'` でコンテナーの `toolCapacity` を使用します。環境なしのツールは Node ホスト上で `capacityClass: 'host-tool'` と `hostToolMaxRunning` の実行枠を使うため、ACP ワーカーが通常の実行枠を使用中でも呼び出せます。実行ノードは有効範囲、環境能力、認可を再確認します。
+
+`invoke()` は待機中に状態だけを読み取ります。同じ状態が続く間は確認間隔を 40～250 ミリ秒に延ばし、失敗の終端状態になってからツールエラーのイベントを読みます。進捗は `inspect()` で確認できます。
 
 #### カタログ、認可、失敗
 
@@ -269,6 +271,9 @@ async function submitFromWorkbench(service: ToolService, scope: { tenantId: stri
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `toolsRunner.createJobTools(options)` | 紐づけた Runner 環境用のコンテナージョブツールを作成 | `options: JobToolOptions`。`context`、`files`、`runner`、`environments` は必須。ネットワーク作業は `browserProxy` も必要 | `RunnerToolSet`。対応する環境キー（ネットワーク作業は代理）がないツールは生成されない | `toolsRunner.createJobTools({ context, files, runner, environments: { documents: 'docs-offline' } })` |
+| `toolsRunner.runDocumentJob(input)` | 受理済みのオフライン Runner 実行で固定文書ジョブを実行 | `DocumentJobInput`。Runner の `context`、認可済みの `source: { name, base64 }` と `operation` が必要。OCR は `language` を指定可能。既定値は `eng` | `Promise<HaiResult<DocumentJobResult>>`。コンテナーを終了した後に `{ text }` または公開前の `{ artifact: { name, base64, mediaType } }` を返す | `await toolsRunner.runDocumentJob({ context, operation: 'documents.extract', source })` |
+
+`runDocumentJob()` は `documents.extract`、`office.convert`、`office.recalculate`、`ocr.recognize` を実行します。Runner ハンドラー内でオフライン環境の能力とファイルへのアクセス権を確認し、ハンドラーの実行コンテキストと認可済みファイルを渡します。呼び出し元が結果を確認し、成果物を公開します。カタログからジョブを投入するときは `createJobTools()` を使用します。
 
 ##### 環境の紐づけ
 
@@ -282,7 +287,7 @@ async function submitFromWorkbench(service: ToolService, scope: { tenantId: stri
 | `preview` | `preview_build` | `preview.build` | `offline` |
 | `video` | `video_render` | `video.render` | `offline` |
 
-グループで有効にすると、グループ名は `createJobTools` が返す `groups[].id` で、環境キーと 1 対 1 に対応します。`documents` は `documents_extract` と `documents_generate` だけ、`office` は Office の 2 つだけ、`ocr` は OCR だけを含み、`browser`、`web`、`preview`、`video` も同様です。複数カテゴリを一度に有効にするには、すべてを `groups` に並べます（例: `groups: ['documents', 'office', 'ocr']`）。ネットワーク作業にはデプロイ管理の HTTP IPv4 代理（`http://アドレス:ポート`）が必要で、ループバック、リンクローカル、マルチキャストは拒否されます。URL は最大 2048 Unicode 文字、HTTPS、ASCII DNS 名、既定ポートのみです。[Runner 環境設定](../configuration/runner.ja.md#コンテナーエンジンと実行環境) · [イメージ、代理、リソース、入力制限](../../../packages/tools/jobs/README.md#配置)
+グループを有効にするときは `createJobTools` が返す `groups[].id` を指定します。`documents` グループには `documents`、`office`、`ocr` の環境キーに対応するツールが入り、`web` グループには `browser`、`web`、`preview` に対応するツールが入ります。動画のグループは `video` です。 ネットワーク作業にはデプロイ管理の HTTP IPv4 代理（`http://アドレス:ポート`）が必要で、ループバック、リンクローカル、マルチキャストは拒否されます。URL は最大 2048 Unicode 文字、HTTPS、ASCII DNS 名、既定ポートのみです。[Runner 環境設定](../configuration/runner.ja.md#コンテナーエンジンと実行環境) · [イメージ、代理、リソース、入力制限](../../../packages/tools/jobs/README.md#配置)
 
 ##### ファイルと成果物の契約
 

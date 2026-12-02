@@ -97,6 +97,8 @@ await ai.close()
 
 LLM 协议使用 `llm.protocol`、`llm.models[].protocol` 和 `tempModel.protocol`，值为 `chat | responses | anthropic`；环境变量使用 `HAI_AI_LLM_PROTOCOL`、`HAI_AI_LLM_MODELS_0_PROTOCOL` 等。
 
+模型条目的 `maxTokens` 和 `temperature` 可覆盖全局默认值，显式聊天请求参数优先。不支持温度的模型可设 `temperature: null`。Anthropic 使用最终服务的根地址，适配器追加 `/v1/messages` 并拒绝重定向。选模需要读取目录时，读取失败会在发出模型请求前结束调用。
+
 ```yaml
 llm:
   apiKey: ''

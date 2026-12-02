@@ -265,6 +265,104 @@ for (const [backend, setup] of [
       15_000,
     )
 
+    it('renews another execution while the scheduling gate and an unrelated row are locked', async () => {
+      const executor = runner.create()
+      const finish = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      // 被故意锁过租期的记录继续占额度，使用专用主体以隔离后续核验场景。
+      const heartbeatScope = { ...scope, userId: 'heartbeat-test' }
+      const nodeId = 'independent-heartbeats'
+      const kind = 'independent-heartbeats.v1'
+      const queuedKind = 'queued-during-heartbeats.v1'
+      const leaseMs = 1200
+      const databaseClock = backend === 'postgresql'
+        ? 'FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)'
+        : 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS UNSIGNED)'
+      try {
+        expect((await executor.init({ nodeId, leaseMs, pollMs: 20 })).success).toBe(true)
+        expect(executor.register(kind, async (input, context) => {
+          expect((await context.emit('started')).success).toBe(true)
+          await (input === 'blocked'
+            ? finish.promise
+            : release.promise)
+          return input
+        }).success).toBe(true)
+        const blocked = await first.submit({
+          scope: heartbeatScope,
+          kind,
+          nodeId,
+          input: 'blocked',
+        })
+        const healthy = await first.submit({
+          scope: heartbeatScope,
+          kind,
+          nodeId,
+          input: 'healthy',
+        })
+        const queued = await first.submit({
+          scope: heartbeatScope,
+          kind: queuedKind,
+          nodeId,
+          input: 'queued',
+          queueTimeoutMs: 10_000,
+        })
+        if (!blocked.success || !healthy.success || !queued.success)
+          throw new Error('Could not submit heartbeat checks')
+        for (const id of [blocked.data.id, healthy.data.id]) {
+          await expect.poll(() => second.events(heartbeatScope, id)).toMatchObject({
+            success: true,
+            data: [
+              { data: 'started' },
+            ],
+          })
+        }
+        const locked = await reldb.tx.begin()
+        if (!locked.success)
+          throw new Error(locked.error.message)
+        try {
+          expect((await locked.data.get('SELECT id FROM hai_runner_gate WHERE id = 1 FOR UPDATE')).success).toBe(true)
+          expect((await locked.data.get('SELECT id FROM hai_runner_executions WHERE id = ? FOR UPDATE', [blocked.data.id])).success).toBe(true)
+          expect(executor.register(queuedKind, async () => 'queued').success).toBe(true)
+          const lease = () => reldb.sql.get<{ leased_until: string, valid: number }>(
+            `SELECT leased_until, CASE WHEN leased_until > ${databaseClock} THEN 1 ELSE 0 END AS valid FROM hai_runner_executions WHERE id = ?`,
+            [healthy.data.id],
+          )
+          const before = await lease()
+          if (!before.success || !before.data)
+            throw new Error('Could not read the independent lease')
+          finish.resolve()
+          await expect.poll(() => locked.data.get(`SELECT CASE WHEN leased_until <= ${databaseClock} THEN 1 ELSE 0 END AS expired
+            FROM hai_runner_executions WHERE id = ?`, [blocked.data.id]), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { expired: 1 },
+            })
+          const minimumDeadline = Number(before.data.leased_until) + leaseMs
+          await expect.poll(async () => {
+            const observed = await lease()
+            return observed.success && Number(observed.data?.valid) === 1 && Number(observed.data?.leased_until) > minimumDeadline
+          }, { timeout: 5000 }).toBe(true)
+        }
+        finally {
+          expect((await locked.data.commit()).success).toBe(true)
+        }
+        release.resolve()
+        await expect.poll(() => second.get(heartbeatScope, healthy.data.id)).toMatchObject({
+          success: true,
+          data: { status: 'succeeded', output: 'healthy' },
+        })
+        await expect.poll(() => second.get(heartbeatScope, queued.data.id)).toMatchObject({
+          success: true,
+          data: { status: 'succeeded', output: 'queued' },
+        })
+      }
+      finally {
+        finish.resolve()
+        release.resolve()
+        expect((await executor.close()).success).toBe(true)
+      }
+    }, 15_000)
+
     it('removes expired terminal jobs and their events in bounded maintenance while preserving unresolved children', async () => {
       const live = Promise.withResolvers<void>()
       const request = {

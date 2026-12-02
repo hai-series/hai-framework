@@ -7,7 +7,8 @@
  * @module ai-llm-provider-router
  */
 
-import type { ChatCompletionChunk, ChatCompletionRequest } from '../ai-llm-types.js'
+import type { LLMConfig } from '../../ai-config.js'
+import type { ChatCompletionRequest } from '../ai-llm-types.js'
 import type { AILLMFunctionsDeps, LLMProvider } from './ai-llm-provider-types.js'
 
 import { resolveModelApi } from '../../ai-config.js'
@@ -42,23 +43,23 @@ export function createLLMProvider(deps: AILLMFunctionsDeps): LLMProvider {
   }
 
   /** 按请求解析协议并选择 Provider（chat / responses → OpenAI；anthropic → Anthropic） */
-  function pick(request: ChatCompletionRequest): LLMProvider {
+  function pick(request: ChatCompletionRequest, llmConfig: LLMConfig): LLMProvider {
     const api = request.tempModel
-      ? request.tempModel.protocol ?? deps.config.llm.protocol ?? 'chat'
-      : resolveModelApi(deps.config.llm, request.model)
+      ? request.tempModel.protocol ?? llmConfig.protocol ?? 'chat'
+      : resolveModelApi(llmConfig, request.model)
     return api === 'anthropic'
       ? getAnthropic()
       : openai
   }
 
   return {
-    chat: request => pick(request).chat(request),
-    chatStream: (request): AsyncIterable<ChatCompletionChunk> => pick(request).chatStream(request),
-    listModels: () => {
-      const api = resolveModelApi(deps.config.llm)
+    chat: (request, llmConfig = deps.config.llm) => pick(request, llmConfig).chat(request, llmConfig),
+    chatStream: (request, llmConfig = deps.config.llm) => pick(request, llmConfig).chatStream(request, llmConfig),
+    listModels: (llmConfig = deps.config.llm) => {
+      const api = resolveModelApi(llmConfig)
       return api === 'anthropic'
-        ? getAnthropic().listModels()
-        : openai.listModels()
+        ? getAnthropic().listModels(llmConfig)
+        : openai.listModels(llmConfig)
     },
   }
 }

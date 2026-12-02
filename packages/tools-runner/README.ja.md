@@ -26,6 +26,7 @@ Tools Runner（サービス、カタログ、2 段階認可、受領情報の投
 
 - `toolsRunner.createService(options)` はツール集合を、投入・照会・再開・キャンセルできるサービスにします。カタログと認可は別で、投入と実行の両方で認可を確認します。 [ツールサービス](../../docs/usage/function/tools-runner.ja.md#services)
 - `toolsRunner.createJobTools(options)` は文書、Office、OCR、ブラウザー、Web、プレビュー、動画のコンテナーツールを組み立てます。イメージは配備側が準備し、環境能力を一致させます。 [コンテナージョブツール](../../docs/usage/function/tools-runner.ja.md#job-tools)
+- `toolsRunner.runDocumentJob(input)` は既存の Runner ハンドラー内で固定オフライン文書ジョブを実行し、コンテナーを終了してから本文または公開前の成果物を返します。 [コンテナージョブツール](../../docs/usage/function/tools-runner.ja.md#job-tools)
 - ネストしたオーケストレーション: 外側ツールが複数のコンテナージョブを `invoke` できます。例えば `website_video` は `web_capture` と `video_render` を組み合わせます。 [動画オーケストレーション](../../docs/usage/function/tools-runner.ja.md#website-video)
 - 実際の接続: agent アプリはサービスをワークベンチの HTTP と MCP の入口に投影し、ACP セッション内の agent は MCP broker 経由で同じツールを呼びます。 [ワークベンチ接続](../../docs/usage/function/tools-runner.ja.md#agent-workbench)
 

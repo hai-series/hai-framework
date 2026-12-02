@@ -1536,6 +1536,8 @@ if (!messages.success) throw new Error(messages.error.message)
 
 `status.data` は `{ orderId: 'order-42', status: 'shipped' }`、`policy.data.text` は配送ポリシーの本文です。`messages.data` には `order-42` に関するユーザーメッセージが1件入ります。アプリでは配送状況とポリシーを表示し、処理の流れに合わせてメッセージをモデルに渡せます。
 
+オフラインの `transport: job` を使う場合は、Runner と `mcpJobFiles` を `ai.init` に渡します。キューにはソースの `fileId` を保存します。実行ノードは `MCPJobFileContext` の `principal`、`taskId`、`serviceId`、`tool`、`fileId` を渡して `mcpJobFiles.authorize` を呼び出し、読み取り前と結果を返す前に現在の権限を確認します。コンテナーの停止を確認した後、成果物名、Base64 の内容、`mediaType` を渡して `publish` を呼び出し、保存先のオブジェクト ID を取得します。
+
 [引数と手順の詳細](ai.md#mcp)
 
 #### 利用例：保存済み定義を管理

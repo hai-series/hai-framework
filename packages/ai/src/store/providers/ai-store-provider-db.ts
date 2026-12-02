@@ -452,9 +452,7 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
 
   async query(filter: StoreFilter<T>): Promise<T[]> {
     const { sql, params } = this.buildQuery(filter)
-    const result = await this.sql.query<{ data: unknown }>(sql, params)
-    if (!result.success)
-      return []
+    const result = requireSqlSuccess(await this.sql.query<{ data: unknown }>(sql, params))
     return result.data.map(row => this.decodeData(row.data))
   }
 

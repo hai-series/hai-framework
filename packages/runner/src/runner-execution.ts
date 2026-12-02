@@ -2,9 +2,10 @@ import type { HaiResult } from '@h-ai/core'
 import type { RunnerConfig } from './runner-config.js'
 import type { WarmContainer } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
-import type { RunnerClaim, RunnerStore } from './runner-store.js'
+import type { RunnerCategory, RunnerClaim, RunnerStore } from './runner-store.js'
 import type { RunnerContext, RunnerFunctions, RunnerHandler, RunnerJson, RunnerLaunch, RunnerOwner, RunnerProcess, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
+import { setTimeout as delay } from 'node:timers/promises'
 import { core } from '@h-ai/core'
 import { json, runnerKind, submitSchema, warmPoolSchema } from './runner-config.js'
 import { confirmContainerReleased, prepareWarmContainer, startContainer } from './runner-container.js'
@@ -27,11 +28,29 @@ interface LocalExecution {
   abort: AbortController
   done: Promise<void>
   renewAt: number
+  renewal?: Promise<void>
+  leaseDeadline: number
   cancellation?: Promise<HaiResult<void>>
+}
+
+/**
+ * 同代任务待提交的终态，只重试持久动作，不重新执行处理器。
+ * @example 模块内部上下文
+ * ```ts
+ * function due(finalization: PendingFinalization) { return performance.now() >= finalization.nextAt }
+ * ```
+ */
+interface PendingFinalization {
+  commit: () => Promise<boolean>
+  nextAt: number
+  renewUntil: number
+  operation?: Promise<boolean>
 }
 
 /** 持久化提交、输出和单条事件共用的 JSON 字节上限。 */
 const MAX_PAYLOAD_BYTES = 512 * 1024
+/** 写入失败时依次复用同一次结算，避免持续故障下以轮询频率提交。 */
+const FINALIZATION_RETRY_MS = 250
 
 /**
  * 为非法配置、任务或操作参数生成同一 Runner 错误。
@@ -109,11 +128,13 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   let timer: NodeJS.Timeout | undefined
   let tick: Promise<void> | undefined
   let toolClaim: Promise<void> | undefined
+  let warmReclaim: Promise<unknown> | undefined
   let sweepAt = 0
   let pruneAt = 0
   let draining: Promise<boolean> | undefined
   const running = new Map<string, LocalExecution>()
   const pendingCleanup = new Map<string, () => Promise<boolean>>()
+  const pendingFinalizations = new Map<string, PendingFinalization>()
   const handlers = new Map<string, { handler: RunnerHandler }>()
   const pools = new Map<string, RunnerWarmPool>()
   const warmReservations = new Map<string, RunnerWarmPool>()
@@ -122,28 +143,47 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   const poolKey = (kind: string, key: string) => `${kind}:${key}`
   const stillUnconfirmed = async () => false
 
-  /**
-   * 结算一次本地执行：先释放容器/进程，并在未确认时登记待清理回调；
-   * 若取消请求发生失败，则改为先取消拥有权再释放，最后统一写终态。
-   * 写终态失败只记录日志，保留待清理回调供关闭阶段重试。
-   */
+  /** 终态写入与物理回收分别重试；同一任务最多执行一轮写入。 */
+  function finalize(id: string, pending: PendingFinalization) {
+    pending.operation ??= pending.commit().catch(() => false).then((committed) => {
+      if (committed && pendingFinalizations.get(id) === pending) {
+        pendingFinalizations.delete(id)
+        running.delete(id)
+      }
+      pending.nextAt = performance.now() + FINALIZATION_RETRY_MS
+      return committed
+    }).finally(() => { pending.operation = undefined })
+    return pending.operation
+  }
+
+  /** 先释放实际资源。持久结算暂时失败时继续处理同一次任务的结果。 */
   async function settle(id: string, current: RunnerStore, output: RunnerJson | undefined, release: () => Promise<boolean>, requested?: Promise<HaiResult<void>>) {
-    const stopped = await release()
-    if (!stopped)
-      pendingCleanup.set(id, release)
-    const cancellation = await (requested ?? running.get(id)?.cancellation)
-    if (cancellation && !cancellation.success) {
+    let stopped = await release().catch(() => false)
+    if (!stopped) {
       pendingCleanup.set(id, async () => {
-        if (!(await current.cancelOwned(id)).success || !await release())
-          return false
-        await current.finish(id, undefined, true)
-        return true
+        stopped = await release()
+        return stopped
       })
-      return
     }
-    const result = await current.finish(id, output, stopped)
-    if (!result.success)
-      logger.warn('Managed execution final state could not be committed', { executionId: id, code: result.error.code })
+    const cancellation = await (requested ?? running.get(id)?.cancellation)
+    let needsCancellation = cancellation !== undefined && !cancellation.success
+    const pending: PendingFinalization = {
+      nextAt: 0,
+      renewUntil: performance.now() + runtime.config!.leaseMs,
+      commit: async () => {
+        if (needsCancellation) {
+          const recorded = await current.cancelOwned(id, true)
+          if (!recorded.success)
+            return recorded.error.code === HaiRunnerError.LEASE_LOST.code
+          needsCancellation = false
+        }
+        const result = await current.finish(id, output, stopped)
+        return result.success || result.error.code === HaiRunnerError.LEASE_LOST.code
+      },
+    }
+    pendingFinalizations.set(id, pending)
+    if (!await finalize(id, pending))
+      logger.warn('Managed execution final state could not be committed', { executionId: id })
   }
 
   /**
@@ -209,10 +249,16 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         pendingCleanup.set(claim.id, release)
       logger.warn('Warm container cleanup could not be confirmed', { executionId: claim.id })
     }).finally(() => {
-      running.delete(claim.id)
+      if (!pendingFinalizations.has(claim.id))
+        running.delete(claim.id)
       warmReservations.delete(claim.id)
     })
-    running.set(claim.id, { abort, done, renewAt: performance.now() + settings.pollMs })
+    running.set(claim.id, {
+      abort,
+      done,
+      renewAt: performance.now() + settings.pollMs,
+      leaseDeadline: performance.now() + settings.leaseMs,
+    })
   }
 
   /**
@@ -311,15 +357,23 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       if (!pendingCleanup.has(claim.id))
         pendingCleanup.set(claim.id, closeProcess)
       logger.warn('Managed execution failed to finish', { executionId: claim.id })
-    }).finally(() => running.delete(claim.id))
-    running.set(claim.id, { abort, done, renewAt: performance.now() + settings.pollMs })
+    }).finally(() => {
+      if (!pendingFinalizations.has(claim.id))
+        running.delete(claim.id)
+    })
+    running.set(claim.id, {
+      abort,
+      done,
+      renewAt: performance.now() + settings.pollMs,
+      leaseDeadline: performance.now() + settings.leaseMs,
+    })
   }
 
   /**
    * 领取并启动一条任务；命中预热记录时把容器转交给处理器，否则冷启动。
    * 领取后再次检查登记是否仍有效、节点是否正在关闭；条件变化时取消本次领取，避免用错处理器。
    */
-  async function claimWork(current: RunnerStore, settings: RunnerConfig, holder: RunnerOwner, category: 'control' | 'tool' | 'default') {
+  async function claimWork(current: RunnerStore, settings: RunnerConfig, holder: RunnerOwner, category: RunnerCategory) {
     const registrations = new Map(handlers)
     const currentPools = [
       ...pools.values(),
@@ -331,7 +385,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         : [])
     const claimed = await current.claim([
       ...registrations.keys(),
-    ], category, currentPools, available)
+    ], category, currentPools, available, !warmReclaim)
     if (!claimed.success) {
       logger.warn('Managed execution claim failed', { code: claimed.error.code })
       return
@@ -339,6 +393,16 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     if (!claimed.data)
       return
     const claim = claimed.data
+    if ('reclaimId' in claim) {
+      const execution = running.get(claim.reclaimId)
+      if (execution) {
+        execution.cancellation ??= Promise.resolve(core.ok(undefined))
+        warmReclaim = stopLocalExecution(current, claim.reclaimId, execution).finally(() => {
+          warmReclaim = undefined
+        })
+      }
+      return
+    }
     const registration = registrations.get(claim.kind)
     const warmed = claim.warmId
       ? standby.get(claim.warmId)
@@ -362,27 +426,45 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
   }
 
-  /**
-   * 单次轮询：先续租所有本地执行，再按需跑过期结算和保留清理，然后依次领取
-   * control、tool、default 三类任务，最后为每个池补足预热目标。
-   * tick 未结束时直接跳过本轮；任何异常都会中止本地执行，避免带着未知状态继续调度。
-   */
+  /** 每条运行任务独立续租；领取、清理或其他任务的行锁都不阻止本条续租。 */
+  function heartbeat(current: RunnerStore, settings: RunnerConfig) {
+    const now = performance.now()
+    const interval = Math.min(250, settings.leaseMs / 4)
+    for (const [id, execution] of running) {
+      if (now >= execution.leaseDeadline)
+        execution.abort.abort()
+      const finalization = pendingFinalizations.get(id)
+      if (execution.renewal || execution.renewAt > now
+        || (finalization && (finalization.operation || finalization.renewUntil <= now))) {
+        continue
+      }
+      execution.renewal = current.renew(id, true).then((result) => {
+        execution.renewAt = performance.now() + interval
+        if (result.success && result.data === 'busy')
+          return
+        if (result.success)
+          execution.leaseDeadline = now + settings.leaseMs
+        else if (result.error.code === HaiRunnerError.LEASE_LOST.code)
+          execution.renewAt = Infinity
+        if (!result.success || result.data !== 'running')
+          execution.abort.abort()
+      }).catch(() => {
+        execution.renewAt = performance.now() + interval
+        execution.abort.abort()
+      }).finally(() => { execution.renewal = undefined })
+    }
+    for (const [id, pending] of pendingFinalizations) {
+      if (pending.nextAt <= now && !running.get(id)?.renewal)
+        void finalize(id, pending)
+    }
+  }
+
+  /** 单轮扫尾、领取和补热串行进行；在途轮询只抑制下一轮调度。 */
   function poll() {
     const { store: current, config: settings, owner: holder } = runtime
     if (tick || !current || !settings || !holder)
       return
     tick = (async () => {
-      await Promise.all([...running].map(async ([id, execution]) => {
-        // 已取消的处理器继续续租，直到实际清理和结算结束。
-        if (execution.renewAt > performance.now())
-          return
-        const result = await current.renew(id)
-        execution.renewAt = performance.now() + (result.success && result.data === 'running'
-          ? Math.min(250, settings.leaseMs / 4)
-          : settings.pollMs)
-        if (!result.success || result.data !== 'running')
-          execution.abort.abort()
-      }))
       if (!runtime.closingRequested && sweepAt <= performance.now()) {
         const maintenance = await current.sweep()
         if (!maintenance.success)
@@ -401,7 +483,14 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       }
       if (!handlers.size)
         return
-      for (const category of ['control', 'tool', 'default'] as const) {
+      const queued = await current.queuedCategories([
+        ...handlers.keys(),
+      ])
+      if (!queued.success) {
+        logger.warn('Managed execution queue probe failed', { code: queued.error.code })
+        return
+      }
+      for (const category of queued.data) {
         if (runtime.closingRequested)
           return
         const operation = claimWork(current, settings, holder, category)
@@ -414,7 +503,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
           toolClaim = undefined
         }
       }
-      if (!runtime.closingRequested && performance.now() >= warmAt) {
+      if (!runtime.closingRequested && !warmReclaim && performance.now() >= warmAt) {
         warmAt = performance.now() + Math.max(250, settings.pollMs)
         for (const pool of [
           ...pools.values(),
@@ -437,8 +526,6 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         }
       }
     })().catch(() => {
-      for (const execution of running.values())
-        execution.abort.abort()
       logger.warn('Managed execution polling failed')
     }).finally(() => { tick = undefined })
   }
@@ -449,13 +536,20 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     pruneAt = 0
     warmAt = 0
     if (config.executor) {
-      timer = setInterval(poll, config.pollMs)
+      timer = setInterval(() => {
+        const current = runtime.store
+        if (current)
+          heartbeat(current, config)
+        poll()
+      }, config.pollMs)
       timer.unref()
     }
   }
 
   /** 停止一条本地执行：先登记取消请求再 abort，让清理和结算都发生在同一次调用里。 */
   function stopLocalExecution(current: RunnerStore, id: string, execution: LocalExecution) {
+    if (pendingFinalizations.has(id))
+      return execution.done
     execution.cancellation ??= current.cancelOwned(id).catch(cleanupUnconfirmed)
     execution.abort.abort()
     return Promise.all([execution.cancellation, execution.done])
@@ -491,7 +585,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
    * 关闭前排空本地执行：停止领取、等待在途轮询、收集所有取消和清理结果。
    * 返回 false 表示仍有资源释放未确认，调用方应保留数据库连接继续核验。
    */
-  async function drain(): Promise<boolean> {
+  async function drain(deadline: number): Promise<boolean> {
     const stopping = stopLocal()
     await tick
     await Promise.all([
@@ -502,7 +596,16 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       if (await release().catch(() => false) && pendingCleanup.get(id) === release)
         pendingCleanup.delete(id)
     }))
-    return pendingCleanup.size === 0
+    while (pendingFinalizations.size > 0 && performance.now() < deadline) {
+      const due = [...pendingFinalizations].filter(([id, pending]) => pending.nextAt <= performance.now() && !running.get(id)?.renewal)
+      await Promise.all(due.map(([id, pending]) => finalize(id, pending)))
+      if (pendingFinalizations.size === 0)
+        break
+      const remaining = deadline - performance.now()
+      if (remaining > 0)
+        await delay(Math.min(FINALIZATION_RETRY_MS, remaining))
+    }
+    return pendingCleanup.size === 0 && pendingFinalizations.size === 0
   }
 
   /**
@@ -511,11 +614,13 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
    */
   async function close(onDrained: () => void): Promise<HaiResult<void>> {
     let deadline: NodeJS.Timeout | undefined
+    const timeoutMs = runtime.config!.closeTimeoutMs
+    const deadlineAt = performance.now() + timeoutMs
     try {
       const timeout = new Promise<false>((resolve) => {
-        deadline = setTimeout(resolve, runtime.config!.closeTimeoutMs, false)
+        deadline = setTimeout(resolve, timeoutMs, false)
       })
-      draining ??= drain().catch(() => false).finally(() => {
+      draining ??= drain(deadlineAt).catch(() => false).finally(() => {
         draining = undefined
       })
       const drained = await Promise.race([
