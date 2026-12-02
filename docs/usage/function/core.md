@@ -17,9 +17,10 @@
 | `pino-pretty` | 将 Node.js 日志格式化为易阅读的文本。 | 需要 `pretty` 文本输出时单独安装。缺少时输出 JSON。 | 启动前安装，通过 `logging.format` 选用。 |
 | `zod` | 校验配置和表单输入。 | 随 Core 安装。应用直接导入 Zod 来定义 Schema 时，将它列为直接依赖。 | 定义自己的 Schema 后可交给 Core 校验。 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

@@ -10,11 +10,15 @@ AI 能力模块，提供统一的 `ai` 服务对象，覆盖 LLM 对话、文生
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/ai`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/ai.md#quick-start)。
+```sh
+pnpm add @h-ai/ai
+```
 
-[依赖与接入顺序](../../docs/usage/function/ai.md#module-dependencies)。
+示例需要支持 Chat Completions 的测试凭据。
+
+[依赖与接入顺序](../../docs/usage/function/ai.md#module-dependencies) · [用测试模型发起一次对话](../../docs/usage/function/ai.md#quick-start)
 
 ## 配置清单
 

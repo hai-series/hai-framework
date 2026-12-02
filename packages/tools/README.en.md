@@ -6,11 +6,13 @@ Tools defines, validates, authorizes, and calls business tools in Node and the b
 
 ## Quick Start
 
+Install the package in the project that uses it.
+
 ```sh
-pnpm add @h-ai/tools zod
+pnpm add @h-ai/tools zod@^4
 ```
 
-Import `tools` from `@h-ai/tools`, define `sum`, and call it directly to get `5`. [Quick start](../../docs/usage/function/tools.en.md#quick-start) · [Dependencies](../../docs/usage/function/tools.en.md#module-dependencies)
+[Dependencies and setup order](../../docs/usage/function/tools.en.md#module-dependencies) · [Define and run an addition tool](../../docs/usage/function/tools.en.md#quick-start)
 
 ## Configuration Reference
 

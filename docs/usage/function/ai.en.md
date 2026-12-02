@@ -23,9 +23,7 @@ On the server, answer a support question with `ai.llm`, resume a conversation wi
 | `@h-ai/serv` or `@h-ai/kit`, `@h-ai/iam` | Expose app HTTP, A2A and live audio endpoints | For browsers or partner services | The host verifies identity and permissions. Serv issues tickets and hosts the live audio WebSocket |
 | `pdfjs-dist`, `mammoth` | Parse PDF and DOCX locally | When parsing the corresponding format in Node | Install the optional parser for the required format |
 
-<a id="quick-start"></a>
-
-## Quick Start
+## Quick start
 
 Install `@h-ai/ai` in your server package. Supply a test Chat Completions key through the server environment as `HAI_AI_LLM_APIKEY`. Save this as `ai-demo.mts` and run `node ai-demo.mts`. The example uses a development in-process store. For a different gateway, set its `baseUrl` and actual model name under `llm`. [Model configuration and routing](../configuration/ai.en.md#llm)
 
@@ -1222,8 +1220,8 @@ Inspect model capabilities before choosing complete or streaming audio. Browser 
 | --- | --- | --- | --- | --- |
 | `ai.audio.transcribe(request)` | Transcribe complete audio | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
 | `ai.audio.transcribeStream(request)` | Stream audio transcription | `request: TranscriptionStreamRequest`. Provide complete audio or an audio chunk stream. | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
-| `ai.audio.synthesize(request)` | Synthesize a complete audio output | `request: SynthesisRequest` | `SynthesisResult: audio and duration metadata` | `ai.audio.synthesize({ text: "你好" })` |
-| `ai.audio.synthesizeStream(request)` | Synthesize speech by segment | `request: SynthesisStreamRequest`. Provide text or a stream of asynchronous text segments. | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
+| `ai.audio.synthesize(request)` | Synthesize a complete audio output | `request: SynthesisRequest` | `HaiResult<SynthesisResult>` with audio bytes, format, and optional sample metadata, `durationMs`, and generation metadata | `ai.audio.synthesize({ text: "你好" })` |
+| `ai.audio.synthesizeStream(request)` | Synthesize speech by segment | `request: SynthesisStreamRequest`. Provide one `{ id, text }` segment or an async iterable of those segments. | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
 | `ai.audio.getCapabilities(request)` | Check capabilities against the current model catalog | `request: AudioCapabilitiesRequest`. Choose `transcribe` or `synthesize` for `operation` and optionally select a model. | `Promise<HaiResult<AudioModelCapabilities>>`. Reads the merged catalog without calling the model service | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
 | `ai.audio.models.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.audio.models.list()` |
 | `ai.audio.models.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.audio.models.get("speech")` |
@@ -1291,6 +1289,8 @@ Qwen and Doubao apply the model `timeout` to a complete request, including the w
 For the browser client's `transcribeStream`, a complete audio buffer uses buffered transcription and yields one final result. An asynchronous stream of audio chunks uses continuous WebSocket input. The browser client rejects transcription options `timestampGranularities`, `vad`, and `strictCapabilities`, and synthesis options `language`, `speakerReference`, `styleReference`, `styleStrength`, `speed`, `strictCapabilities`, `targetDurationMs`, and `durationToleranceMs`. These options raise `AUDIO_UNSUPPORTED_INPUT` before the client requests a ticket. Use the Node API in your application's server for advanced audio options.
 
 [Detailed parameters and workflows](ai.md#audio)
+
+`ai.serializePlayableAudio(speech.data)` returns `HaiResult<PlayableAudio>` for a successful synthesis result. The Node helper adds a WAV container to PCM16 and encodes WAV or MP3 bytes as Base64. Use the returned `mimeType` and `audioBase64` in your browser response. Invalid PCM metadata or an unsupported audio format returns a failure.
 
 <a id="browser-recording"></a>
 
@@ -1453,6 +1453,8 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 
 Distinguish local registrations from remote services and authorize each remote call using current identity.
 
+`ai.createMcpServer(info)` creates a standalone MCP SDK server on Node. Supply its `name` and `version`, register its tools, and connect a transport such as `new ai.StdioServerTransport()`. This server has its own tool registrations. Close it when its host exits. [Standalone server examples (Chinese)](ai.md#mcp)
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
@@ -1607,6 +1609,8 @@ Publish Agent Cards, register executors and handle A2A requests with host-valida
 | `callRemoteAgent`, `A2ACallOptions` | `remoteUrl`, `message`, `timeout`, `headers` | The remote address and text are required. Timeout defaults to 60000 ms. Pass additional server-side headers, with case-insensitive overrides of the same name |
 
 For `{ callerId: 'docs-reader', status: 'agent', limit: 10 }`, the page contains at most ten agent messages for that caller. Task outcomes are available on their corresponding task results.
+
+For custom A2A executors, import `ai` from `@h-ai/ai`. `ai.Message`, `ai.Part`, `ai.SendMessageRequest`, `ai.Task`, `ai.TaskStatus`, `ai.TaskArtifactUpdateEvent`, and `ai.TaskStatusUpdateEvent` expose `.fromJSON(input)` and `.toJSON(value)`. `ai.AgentEvent.message(message)`, `ai.AgentEvent.task(task)`, `ai.AgentEvent.statusUpdate(event)`, and `ai.AgentEvent.artifactUpdate(event)` wrap the corresponding SDK objects for the execution bus. Import types like `Message` and `Task` separately with `import type`.
 
 <a id="a2a-http-example"></a>
 

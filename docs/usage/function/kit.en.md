@@ -19,9 +19,27 @@
 | `@h-ai/cache` with Redis | Supply shared atomic rate-limit counters | When using the built-in Redis rate-limit store adapter | Connect to Redis, create the store with `core.access.createCacheRateLimitStore()`, then pass it into the hook |
 | `@h-ai/feedback` | Handle feedback REST routes | When using `kit.createFeedbackHandler()` | Initialize Feedback before passing it and a trusted context resolver to the handler |
 
-## Quick Start
+## Quick start
 
-Start with a status endpoint and verify HTTP 200 with `data.status: "ready"`. Then add order previews, authorization, rate limiting and transport encryption to the same SvelteKit app. [Order console tutorial](../getting-started/kit.en.md#quick-start)
+In an existing SvelteKit project, install Kit with `pnpm add @h-ai/kit`. Export a request hook in `src/hooks.server.ts`.
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// SvelteKit calls this Handle, which assigns a request ID.
+export const handle = kit.createHandle()
+```
+
+Create `src/routes/api/status/+server.ts`.
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// Return readiness. The handler converts unhandled exceptions to safe HTTP responses.
+export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
+```
+
+Run `pnpm dev` and request `/api/status` at the address printed in the terminal. Expect HTTP 200, `X-Request-Id`, and `{"success":true,"data":{"status":"ready"}}`. [Add authorization, rate limits, and transport encryption](../getting-started/kit.en.md#quick-start)
 
 <a id="api-reference"></a>
 

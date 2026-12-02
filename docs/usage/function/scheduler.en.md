@@ -16,9 +16,9 @@ Scheduler runs timed and manual jobs in Node.js. A task can call an HTTP endpoin
 | `@h-ai/core`, `croner` | Provide logging, common result handling, and cron parsing | Installed with Scheduler | Initialize Core first if the app uses its configuration service. Cron parsing needs no separate initialization |
 | Application callback or external service | Run an app callback, make an HTTP request, or execute trusted JavaScript as defined by the task | Prepare what the selected task type requires | Pass any callbacks and settings at initialization. For scheduled execution, call `scheduler.start()` afterward |
 
-<a id="quick-start"></a>
+<a id="quick-start-with-hooks"></a>
 
-## Quick start with hooks
+## Quick start
 
 ### Example
 

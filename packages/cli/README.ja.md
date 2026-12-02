@@ -6,20 +6,15 @@
 
 ## クイックスタート
 
-### CLI のインストール
-
-Node.js は `engines`（`^22.23.4 || ^24.22.1 || ^26.12.1`）、pnpm は12.11.2を使用します。PowerShellでは `pnpm.cmd` を使います。
+開発環境に CLI を追加します。
 
 ```sh
-pnpm view @h-ai/cli@latest version
 pnpm add -g @h-ai/cli@latest
-# インストール済みの Hai CLI のバージョンを表示する。
-hai --version
 ```
 
-[最小構成の導入手順](../../docs/usage/function/cli.ja.md#quick-start)を参照してください。
+Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.11.2` を使います。インストール後に `hai --version`、公開タグの確認には `pnpm view @h-ai/cli@latest version` を実行します。PowerShell では `pnpm.cmd` を使います。
 
-[依存関係と初期化順序](../../docs/usage/function/cli.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/cli.ja.md#module-dependencies) · [Web サイトを生成して起動する](../../docs/usage/function/cli.ja.md#quick-start)
 
 ## 設定一覧
 

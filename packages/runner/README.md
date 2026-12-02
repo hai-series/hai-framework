@@ -8,11 +8,13 @@ Runner 在 Node.js 服务端运行受管的 Agent Worker 和工具作业。API �
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/runner @h-ai/reldb`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/runner.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
+```
 
-[依赖与接入顺序](../../docs/usage/function/runner.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/runner.md#module-dependencies) · [提交月报任务并查看进度和结果](../../docs/usage/function/runner.md#quick-start)
 
 ## 配置清单
 

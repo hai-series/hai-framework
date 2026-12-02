@@ -8,11 +8,13 @@ Public HTTP API contracts for hai-framework, with oRPC contract + Zod as the sin
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/api-contract`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/api-contract.en.md#quick-start).
+```sh
+pnpm add @h-ai/api-contract zod@^4
+```
 
-[Dependencies and setup order](../../docs/usage/function/api-contract.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/api-contract.en.md#module-dependencies) · [Define the path and types for a report status endpoint](../../docs/usage/function/api-contract.en.md#quick-start)
 
 ## Configuration Reference
 

@@ -18,55 +18,50 @@
 
 ## クイックスタート
 
-### 利用例
+以下を `cache-demo.mts` として保存し、`node cache-demo.mts` を実行します。同じプロセスのメモリキャッシュを使います。
 
 ```sh
-pnpm add @h-ai/cache @h-ai/core
+pnpm add @h-ai/cache
 ```
-
-ローカルの Redis を起動しておきます。この例ではユーザー 1 の表示名を `user:1` に保存します。
 
 ```ts
 import { cache } from '@h-ai/cache'
-import { core } from '@h-ai/core'
-// localhost:6379 の Redis に接続する。成功時の data は undefined。接続に失敗したら起動を中止する。
-const initialized = await cache.init({ type: 'redis', host: 'localhost' })
+import process from 'node:process'
+
+// メモリバックエンドを起動する。初期化に失敗したらここで停止する。
+const initialized = await cache.init({ type: 'memory' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
+
 try {
-  // user:1 に { name: 'Alice' } を JSON として 3600 秒保存する。保存できれば data は true。
-  // 値をシリアライズできなければ SERIALIZATION_FAILED を返す。
+  // ユーザー 1 の表示名を 3600 秒保存する。成功時の data は true。
   const written = await cache.kv.set('user:1', { name: 'Alice' }, { ex: 3600 })
   if (!written.success)
     throw new Error(written.error.message)
-  // user:1 を { name: string } として読む。この例の data は { name: 'Alice' }。キーがなければ null。
-  // Redis から読み取れなければ success は false。
+  if (!written.data)
+    throw new Error('Expected the key to be written')
+
+  // 同じキーを読む。取得できたら Alice を、失敗時はエラーを返す。
   const user = await cache.kv.get<{ name: string }>('user:1')
   if (!user.success)
     throw new Error(user.error.message)
-  if (user.data)
-    // 'Cached user' と { name: 'Alice' } を INFO ログに出す。戻り値はない。
-    core.logger.info('Cached user', { name: user.data.name })
+  process.stdout.write(`${user.data?.name ?? 'cache miss'}\n`)
 }
 finally {
-  // 引数なしで Redis 接続を解放する。成功時の data は undefined で、保存したキーの TTL は維持される。
-  // 接続を解放できなければ success は false。
+  // 終了時にメモリ上のデータを消去する。解放結果を確認する。
   const closed = await cache.close()
   if (!closed.success)
-    // 解放に失敗したら 'Cache cleanup pending' とエラーコードを ERROR ログに出す。戻り値はない。
-    core.logger.error('Cache cleanup pending', { code: closed.error.code })
+    throw new Error(closed.error.message)
 }
 ```
 
-- `init({ type: 'redis', host: 'localhost' })` はローカルの既定ポート `6379` に接続します。成功時の `data` は `undefined` です。接続に失敗した場合は起動を中断します。
-- `kv.set('user:1', { name: 'Alice' }, { ex: 3600 })` は値の JSON スナップショットを 3600 秒間保存します。書き込みに成功すると `true` が返ります。
-- `kv.get<{ name: string }>('user:1')` は同じキーを読みます。型引数で期待する値の構造を指定します。値があれば `{ name: 'Alice' }` が返り、ログに `Alice` が表示されます。期限切れや存在しないキーは成功時の `null` になります。
-- 引数なしの `close()` は Redis の接続を解放します。成功時の `data` は `undefined` で、書き込んだキーの期限はそのままです。解放に失敗すると、ログにエラーコードを記録します。
-
+`Alice` が表示されます。キーが存在しないか期限切れなら、`get` は成功結果の `data` に `null` を返します。複数プロセスで共有する場合は Redis を使います。 [Redis の設定](../configuration/cache.ja.md)
 
 <a id="api-reference"></a>
 
 ## 機能
+
+以降のコードでは `cache` を読み込みます。ログを使うコードでは `@h-ai/core` を追加して `core` も読み込みます。
 
 以下のコードはクイックスタートでインポートした `cache` と `core` を使います。初期化を含まない例では、先にキャッシュを初期化し、それぞれ新しいキーを使います。`success` を確認してから `data` または `error` を読み取ります。表の戻り値は成功時の `data` を示します。設定と接続状態のプロパティはそのまま読み取れます。
 

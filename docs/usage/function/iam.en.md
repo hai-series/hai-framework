@@ -22,9 +22,7 @@ IAM authenticates users, issues sessions and reads current grants on a Node.js s
 | LDAP directory and `ldapts` | Connects to a directory for LDAP sign-in. | LDAP sign-in requires a reachable directory. Install `ldapts` to use the default client. | Pass directory settings to IAM. To use a custom client, pass `ldapClientFactory`. |
 | `altcha`, `zod` | Create and verify CAPTCHA challenges and validate configuration and input. | Installed with IAM. ALTCHA is used when CAPTCHA is enabled. | IAM invokes these libraries according to the configuration. |
 
-<a id="quick-start"></a>
-
-## Quick Start
+## Quick start
 
 Install these packages in a Node.js project. Save the example as `src/iam-example.ts` and run it through your TypeScript runner. Each run uses a fresh in-memory SQLite database and Memory cache. Production instances share a relational database and Redis.
 

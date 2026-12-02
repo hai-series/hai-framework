@@ -12,9 +12,15 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/ui`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/ui.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies)。
+```sh
+pnpm add @h-ai/ui
+```
+
+在已有的 Svelte 5 项目中使用。样式配置见接入示例。
+
+[依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies) · [在 Svelte 5 页面使用组件和主题](../../docs/usage/function/ui.md#quick-start)
 
 ## 配置清单
 

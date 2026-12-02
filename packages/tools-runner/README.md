@@ -16,13 +16,21 @@ Tools Runner（服务、目录、两阶段授权、回执投影）
 
 ## 快速开始
 
-用 `pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner` 安装完整示例所需的包。先初始化 RelDB 和 Runner，再用 `toolsRunner.createService({ ...options, runner })` 登记工具服务。 [依赖和启动顺序](../../docs/usage/function/tools-runner.md#module-dependencies) · [可运行的任务服务](../../docs/usage/function/tools-runner.md#service-example)
+在使用本模块的项目中安装。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner zod@^4
+```
+
+[依赖与接入顺序](../../docs/usage/function/tools-runner.md#module-dependencies) · [提交工具任务、用回执续查并验证取消](../../docs/usage/function/tools-runner.md#quick-start)
 
 ## 配置清单
 
 配置分两层：服务 ID、工具集合、启用范围和授权策略写在 `createService` 参数里；容器环境、节点、容量和保留期由注入的 Runner 管理。 [Tools Runner 配置](../../docs/usage/configuration/tools-runner.md) · [Runner 配置](../../docs/usage/configuration/runner.md)
 
 ## 功能说明
+
+[查 API 清单](../../docs/usage/function/tools-runner.md#api-reference)
 
 - `toolsRunner.createService(options)`：把工具集合变成可提交、查询、恢复和取消的服务；目录与授权分离，提交和执行各查一次授权。 [工具服务](../../docs/usage/function/tools-runner.md#services)
 - `toolsRunner.createJobTools(options)`：组装文档、Office、OCR、浏览器、网页、预览和视频容器工具；镜像由部署方准备，环境能力必须匹配。 [容器作业工具](../../docs/usage/function/tools-runner.md#job-tools)

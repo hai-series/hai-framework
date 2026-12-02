@@ -19,9 +19,10 @@
 | `@tailwindcss/vite` | 在 Vite 构建中处理 Tailwind CSS | 使用 Tailwind 的 Vite 集成时 | 构建前在 Vite 配置中注册插件 |
 | `@h-ai/core` | 提供内置文案和结果类型 | 随 UI 安装 | 组件可直接导入 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

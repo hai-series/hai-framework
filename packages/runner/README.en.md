@@ -8,11 +8,13 @@ Runner executes managed agent workers and tool jobs on Node.js. API nodes submit
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/runner @h-ai/reldb`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/runner.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
+```
 
-[Dependencies and setup order](../../docs/usage/function/runner.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/runner.en.md#module-dependencies) · [Submit a monthly report job and read its progress and result](../../docs/usage/function/runner.en.md#quick-start)
 
 ## Configuration Reference
 

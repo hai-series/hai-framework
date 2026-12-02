@@ -16,9 +16,15 @@ For a standalone HTTP service shared across platforms, define contracts with `@h
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/kit`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/getting-started/kit.en.md#quick-start). [Dependencies and setup order](../../docs/usage/function/kit.en.md#module-dependencies).
+```sh
+pnpm add @h-ai/kit
+```
+
+Install Kit in an existing SvelteKit project.
+
+[Dependencies and setup order](../../docs/usage/function/kit.en.md#module-dependencies) · [Add the hook to SvelteKit and return a readiness response](../../docs/usage/function/kit.en.md#quick-start)
 
 ## Configuration Reference
 

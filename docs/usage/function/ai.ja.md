@@ -1220,8 +1220,8 @@ export async function compareDeliveryDates() {
 | --- | --- | --- | --- | --- |
 | `ai.audio.transcribe(request)` | 音声全体を文字起こし | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
 | `ai.audio.transcribeStream(request)` | 音声をストリームで文字起こし | `request: TranscriptionStreamRequest`。音声全体または音声チャンクのストリームを渡します。 | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
-| `ai.audio.synthesize(request)` | 音声全体を合成 | `request: SynthesisRequest` | `SynthesisResult: audio and duration metadata` | `ai.audio.synthesize({ text: "你好" })` |
-| `ai.audio.synthesizeStream(request)` | 区間ごとに音声を合成 | `request: SynthesisStreamRequest`。テキストまたは非同期テキストセグメントのストリームを渡します。 | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
+| `ai.audio.synthesize(request)` | 音声全体を合成 | `request: SynthesisRequest` | `HaiResult<SynthesisResult>`。音声のバイト列と形式、および任意のサンプル情報、`durationMs`、生成メタデータ | `ai.audio.synthesize({ text: "你好" })` |
+| `ai.audio.synthesizeStream(request)` | 区間ごとに音声を合成 | `request: SynthesisStreamRequest`。`{ id, text }` の一つの区間、または同じ形の区間を返す非同期イテラブルを渡します。 | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
 | `ai.audio.getCapabilities(request)` | 現在のモデル一覧から機能を確認 | `request: AudioCapabilitiesRequest`。`operation` は `transcribe` または `synthesize` を選び、モデルは省略できます。 | `Promise<HaiResult<AudioModelCapabilities>>`。モデルサービスを呼び出さず、統合した一覧を参照します | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
 | `ai.audio.models.list()` | 統合カタログを一覧表示 | 引数なし | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.audio.models.list()` |
 | `ai.audio.models.get(id)` | 項目の登録元と版を取得 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.audio.models.get("speech")` |
@@ -1289,6 +1289,8 @@ Qwen と Doubao の一括処理では、プロバイダーの応答を待つ時�
 ブラウザークライアントの `transcribeStream` に音声全体を渡すと、バッファーを使って文字起こしし、最終結果を一件返します。チャンクの非同期ストリームを渡すと WebSocket に継続して送信します。文字起こしの `timestampGranularities`、`vad`、`strictCapabilities`、合成の `language`、`speakerReference`、`styleReference`、`styleStrength`、`speed`、`strictCapabilities`、`targetDurationMs`、`durationToleranceMs` を指定すると、チケット発行を要求する前に `AUDIO_UNSUPPORTED_INPUT` が発生します。高度な音声オプションはアプリケーションのサーバーで Node API を使って処理します。
 
 [引数と手順の詳細](ai.md#audio)
+
+合成に成功した `speech.data` を `ai.serializePlayableAudio(speech.data)` に渡すと、`HaiResult<PlayableAudio>` が返ります。Node 側で PCM16 に WAV ヘッダーを付け、WAV または MP3 のバイト列を Base64 化します。戻り値の `mimeType` と `audioBase64` をブラウザーに返します。PCM のメタデータや音声形式が対象外なら失敗を返します。
 
 <a id="browser-recording"></a>
 
@@ -1451,6 +1453,8 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 
 ローカル登録と遠隔サービスを区別し、現在の主体で毎回認可します。
 
+`ai.createMcpServer(info)` は Node 上で独立した MCP SDK サーバーを作成します。`name` と `version` を指定してツールを登録し、`new ai.StdioServerTransport()` などのトランスポートに接続します。サーバーは独自のツール登録を持ちます。ホスト終了時に閉じます。 [独立サーバーの接続例（中国語）](ai.md#mcp)
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
@@ -1605,6 +1609,8 @@ Agent Card と実行器を公開し、相手先・呼び出し主体・タスク
 | `callRemoteAgent`、`A2ACallOptions` | `remoteUrl`、`message`、`timeout`、`headers` | リモートアドレスと本文は必須。期限は既定 60000 ミリ秒。サーバー側で追加のヘッダーを指定でき、同名項目は大小文字を区別せず上書きする |
 
 `{ callerId: 'docs-reader', status: 'agent', limit: 10 }` はその呼び出し元のエージェントメッセージを最大十件取得します。タスクの結果は対応するタスク結果から取得します。
+
+独自の A2A 実行器を作成するには `@h-ai/ai` から `ai` を読み込みます。`ai.Message`、`ai.Part`、`ai.SendMessageRequest`、`ai.Task`、`ai.TaskStatus`、`ai.TaskArtifactUpdateEvent`、`ai.TaskStatusUpdateEvent` には `.fromJSON(input)` と `.toJSON(value)` があります。`ai.AgentEvent.message(message)`、`ai.AgentEvent.task(task)`、`ai.AgentEvent.statusUpdate(event)`、`ai.AgentEvent.artifactUpdate(event)` は対応する SDK オブジェクトを実行イベントに変換します。`Message` や `Task` の型は `import type` で読み込みます。
 
 <a id="a2a-http-example"></a>
 

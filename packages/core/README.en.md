@@ -8,11 +8,13 @@
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/core`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/core.en.md#quick-start).
+```sh
+pnpm add @h-ai/core
+```
 
-[Dependencies and setup order](../../docs/usage/function/core.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/core.en.md#module-dependencies) · [Load configuration and set up logging in a Node app](../../docs/usage/function/core.en.md#quick-start)
 
 ## Configuration Reference
 

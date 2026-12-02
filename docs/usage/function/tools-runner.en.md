@@ -29,8 +29,6 @@ When you only need to run a function in the current process, use [`tools.createR
 
 The MCP broker in `@h-ai/ai` is not a dependency of this package: the agent application exposes the `ToolService` as an MCP service, and the broker only translates protocol.
 
-<a id="quick-start"></a>
-
 ## Quick start
 
 <a id="service-example"></a>

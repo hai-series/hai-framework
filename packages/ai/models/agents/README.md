@@ -35,7 +35,7 @@ pnpm --filter @h-ai/ai agent:build goose --variant=office
 
 运行 Codex 工作区沙箱要求宿主容器引擎支持 bubblewrap。Chromium 镜像需要满足浏览器沙箱和部署网络策略。固定的文档、Office、OCR 和浏览器作业另有独立镜像。[独立工具镜像](../../../tools/jobs/README.md)
 
-双层 Rootless 任务用 `agent:build codex-acp --variant=podman --engine=podman` 构建镜像。节点登记返回的 `imageId`，并为该环境配置独立任务盘。启动器在执行 Codex 前验活文件 Socket。 [节点配置和运行验收](../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+双层 Rootless 任务用 `agent:build codex-acp --variant=podman --engine=podman` 构建镜像。节点登记返回的 `imageId`，并为该环境配置独立任务盘。启动器在执行 Codex 前验活文件 Socket。 [节点配置和运行验收](../../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 在 developer 变体按需增加工具链。
 

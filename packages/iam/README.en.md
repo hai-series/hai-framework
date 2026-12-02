@@ -8,11 +8,13 @@ Identity and access management through a unified `iam` object for authentication
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/iam @h-ai/reldb @h-ai/cache @h-ai/core`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/iam.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam
+```
 
-[Dependencies and setup order](../../docs/usage/function/iam.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/iam.en.md#module-dependencies) · [Start the identity service and verify a sign-in session](../../docs/usage/function/iam.en.md#quick-start)
 
 ## Configuration Reference
 

@@ -29,9 +29,10 @@ Tools Runner 是「工具」和「Runner」之间的适配层：向下用 `@h-ai
 
 `@h-ai/ai` 的 MCP broker 不是本包的依赖：agent 应用把本包创建的 `ToolService` 作为 MCP 服务暴露给 ACP 会话，broker 只做协议转换。
 
+<a id="最小接入"></a>
 <a id="quick-start"></a>
 
-## 最小接入
+## 快速开始
 
 <a id="service-example"></a>
 

@@ -16,9 +16,10 @@
 | `@h-ai/core` | 提供结果、消息和管线的工作线程池。 | 随 Datapipe 安装。 | Datapipe 在内部使用。应用可按需配置 Core 的日志和语言。 |
 | `zod` | 校验清洗、分块等处理选项。 | 随 Datapipe 安装。 | Datapipe 在接收选项时完成校验。 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

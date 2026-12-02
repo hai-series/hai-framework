@@ -21,9 +21,10 @@
 | `@h-ai/serv` 或 `@h-ai/kit`、`@h-ai/iam` | 暴露应用 HTTP、A2A 或实时音频入口 | 从浏览器或合作方调用时 | 宿主核验身份和权限。实时音频由 Serv 发票据并承载 WebSocket |
 | `pdfjs-dist`、`mammoth` | 在 Node 本地解析 PDF、DOCX | 需要本地解析对应格式时 | 应用安装该格式对应的可选包 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 在 Node 服务所在的包安装 `@h-ai/ai`。准备支持 Chat Completions 的测试凭据，通过服务进程注入 `HAI_AI_LLM_APIKEY`。将代码保存为 `ai-demo.mts`，运行 `node ai-demo.mts`。示例使用开发环境的临时 Store。使用其他模型网关时，在 `llm` 下填它的 `baseUrl` 和真实型号。 [模型配置与路由](../configuration/ai.md#llm)
 
@@ -1550,8 +1551,8 @@ export async function compareDeliveryDates() {
 | --- | --- | --- | --- | --- |
 | `ai.audio.transcribe(request)` | 识别完整音频 | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
 | `ai.audio.transcribeStream(request)` | 持续语音识别 | `request: TranscriptionStreamRequest`。提供完整音频或音频分片流 | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
-| `ai.audio.synthesize(request)` | 合成完整语音 | `request: SynthesisRequest` | `SynthesisResult: audio and duration metadata` | `ai.audio.synthesize({ text: "你好" })` |
-| `ai.audio.synthesizeStream(request)` | 按段合成 | `request: SynthesisStreamRequest`。提供文本或异步文本片段流 | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
+| `ai.audio.synthesize(request)` | 合成完整语音 | `request: SynthesisRequest` | `HaiResult<SynthesisResult>`，`data` 为音频字节和格式，可含采样信息、`durationMs` 与生成元数据 | `ai.audio.synthesize({ text: "你好" })` |
+| `ai.audio.synthesizeStream(request)` | 按段合成 | `request: SynthesisStreamRequest`。提供一个 `{ id, text }` 文本段或这些文本段的异步流 | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
 | `ai.audio.getCapabilities(request)` | 按当前模型目录检查能力 | `request: AudioCapabilitiesRequest`。`operation` 选 `transcribe` 或 `synthesize`，可指定模型 | `Promise<HaiResult<AudioModelCapabilities>>`。读取合并目录，无需调用模型服务 | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
 | `ai.audio.models.list()` | 列出合并清单 | 无参数 | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.audio.models.list()` |
 | `ai.audio.models.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.audio.models.get("speech")` |
@@ -2288,7 +2289,7 @@ export async function requestBacklog(rawKey: string) {
 
 #### 场景：构造协议消息
 
-实现自定义 A2A 执行器时，根入口再导出 SDK 的 `Message`、`Part`、`SendMessageRequest`、`Task`、`TaskStatus`、`TaskArtifactUpdateEvent`、`TaskStatusUpdateEvent`。这些协议构建器提供 `.fromJSON(input)` 解析协议对象及 `.toJSON(value)` 生成 JSON 表示。事件工厂 `AgentEvent.message(message)`、`AgentEvent.task(task)`、`AgentEvent.statusUpdate(event)`、`AgentEvent.artifactUpdate(event)` 接收同类 SDK 对象并生成对应执行事件。Agent Card 和请求上下文等类型通过 `import type` 使用。
+实现自定义 A2A 执行器时，从 `@h-ai/ai` 导入 `ai`，通过 `ai.Message`、`ai.Part`、`ai.SendMessageRequest`、`ai.Task`、`ai.TaskStatus`、`ai.TaskArtifactUpdateEvent`、`ai.TaskStatusUpdateEvent` 使用协议构建器。每个构建器提供 `.fromJSON(input)` 和 `.toJSON(value)`。`ai.AgentEvent.message(message)`、`ai.AgentEvent.task(task)`、`ai.AgentEvent.statusUpdate(event)`、`ai.AgentEvent.artifactUpdate(event)` 将对应 SDK 对象包装为执行事件。`Message`、`Task` 等同名类型以及 Agent Card 和请求上下文可用 `import type` 导入。
 
 ```ts
 import { ai } from '@h-ai/ai'

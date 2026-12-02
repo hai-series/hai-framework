@@ -8,11 +8,13 @@ hai-framework の公開 HTTP API 契約パッケージ。oRPC contract + Zod を
 
 ## クイックスタート
 
-`pnpm add @h-ai/api-contract` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/api-contract.ja.md#quick-start)を参照してください。
+```sh
+pnpm add @h-ai/api-contract zod@^4
+```
 
-[依存関係と初期化順序](../../docs/usage/function/api-contract.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/api-contract.ja.md#module-dependencies) · [レポート状態を取得するパスと型を定義する](../../docs/usage/function/api-contract.ja.md#quick-start)
 
 ## 設定一覧
 

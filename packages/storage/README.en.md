@@ -8,9 +8,13 @@ An object storage module with a unified `storage` entry point for S3-compatible 
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/storage`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/storage.en.md#quick-start). [Dependencies and setup order](../../docs/usage/function/storage.en.md#module-dependencies).
+```sh
+pnpm add @h-ai/storage
+```
+
+[Dependencies and setup order](../../docs/usage/function/storage.en.md#module-dependencies) · [Write to a temporary directory and read the same object back](../../docs/usage/function/storage.en.md#quick-start)
 
 ## Configuration Reference
 

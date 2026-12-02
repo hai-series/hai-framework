@@ -20,62 +20,55 @@ Node.js 进程中的文件操作从 `storage` 调用。浏览器用 `apiClient.s
 | S3 兼容存储 | 存放对象并签发预签名 URL | `type: 's3'` 时。AWS SDK 随 Storage 安装 | 准备桶和凭据后初始化。也可授权并开启 `createBucket`，由 Storage 创建缺失的桶 |
 | 签名服务和存储端 CORS | 支持浏览器直传对象存储 | 从浏览器调用 `@h-ai/storage/client` 时 | 配置存储端 CORS，由服务端校验访问权限后签发 URL。前端可用 `@h-ai/api-client` 取得 URL，再交给上传方法 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### Node.js 服务端
 
-将已校验的 S3 或 local 配置和 PNG 字节传给 `storeImage`。本例管理一次完整的连接生命周期。常驻服务应在应用启动时初始化，并在停机时关闭。
+在 Node 项目中执行 `pnpm add @h-ai/storage`。保存为 `storage-demo.mts`，运行 `node storage-demo.mts`。示例只写入本次创建的临时目录。
 
 ```ts
+import { storage } from '@h-ai/storage'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 
-import type { Buffer } from 'node:buffer'
-import { type FileMetadata, type StorageConfigInput, storage } from '@h-ai/storage'
+const root = await mkdtemp(join(tmpdir(), 'hai-storage-'))
+try {
+  // 用临时目录启动本地存储。成功后才能写入。
+  const opened = await storage.init({ type: 'local', root })
+  if (!opened.success)
+    throw new Error(opened.error.message)
 
-export async function storeImage(config: StorageConfigInput, imageBuffer: Uint8Array) {
-  // 选择一个后端，检查初始化结果。
-  // 使用调用方传入的后端配置。成功建立连接且无 data，连接失败读取 error。
-  const initialized = await storage.init(config)
-  if (!initialized.success)
-    throw new Error(initialized.error.message)
-
-  let result: { metadata: FileMetadata, bytes: Buffer, downloadUrl?: string }
-  let closed
   try {
-    const key = 'uploads/image.png'
-    // 用对象 key 写入 PNG 字节，成功时返回对象元数据。
-    // 将调用方 PNG 字节写到本例对象键，data 为元数据，写入失败读取 error。
-    const uploaded = await storage.file.put(key, imageBuffer, { contentType: 'image/png' })
+    // 写入 UTF-8 文本，成功时 data 为对象元数据。
+    const key = 'reports/status.txt'
+    const uploaded = await storage.file.put(key, new TextEncoder().encode('ready'), { contentType: 'text/plain' })
     if (!uploaded.success)
       throw new Error(uploaded.error.message)
 
-    // 用同一 key 读取对象内容，成功时返回 Buffer。
-    // 用刚写入的 key 读取 PNG，成功 data 为 Buffer，缺失或读取失败返回错误。
+    // 读取同一个对象键。成功时 data 为 Buffer，失败时读取 error。
     const downloaded = await storage.file.get(key)
     if (!downloaded.success)
       throw new Error(downloaded.error.message)
-
-    result = { metadata: uploaded.data, bytes: downloaded.data }
-    if (config.type === 's3') {
-      // S3 可签发有效期为 3600 秒的下载 URL。
-      // 为同一 S3 键签发 3600 秒下载地址，data 为 URL 字符串，签发失败读取 error。
-      const signed = await storage.presign.getUrl(key, { expiresIn: 3600 })
-      if (!signed.success)
-        throw new Error(signed.error.message)
-      result.downloadUrl = signed.data
-    }
+    process.stdout.write(`${downloaded.data.toString('utf8')}\n`)
   }
   finally {
-    // 释放本次连接，失败时交由调用方处理。
-    // 不传参数，释放本次连接。成功 data 为 undefined，失败由下方检测。
-    closed = await storage.close()
+    // 关闭存储实例并检查释放结果。
+    const closed = await storage.close()
+    if (!closed.success)
+      throw new Error(closed.error.message)
   }
-  if (!closed.success)
-    throw new Error(closed.error.message)
-  return result
+}
+finally {
+  await rm(root, { recursive: true, force: true })
 }
 ```
+
+终端应输出 `ready`。关闭实例后，示例删除它创建的临时目录。常驻服务在启动时连接持续保存的目录或 S3 桶，并在停机时关闭。 [存储后端配置](../configuration/storage.md)
 
 ### 浏览器客户端
 

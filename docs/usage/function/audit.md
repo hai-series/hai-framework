@@ -22,9 +22,10 @@
 
 启用框架自动采集时，在 IAM 启动、Kit 或 Serv 接收请求前启动 Audit。使用 Payment 的审计集成时，在处理支付前启动 Audit。应用停止处理这些操作后再关闭 Audit。见[采集触发条件](../configuration/audit.md#audit-capture)。
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

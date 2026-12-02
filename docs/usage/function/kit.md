@@ -25,9 +25,29 @@ SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和�
 | `@h-ai/cache` 与 Redis | 提供共享的原子限流计数 | 使用内置 Redis 限流存储适配器时需要 | 先连接 Redis，再用 `core.access.createCacheRateLimitStore()` 创建存储并传给 Hook |
 | `@h-ai/feedback` | 处理反馈 REST 路由 | 使用 `kit.createFeedbackHandler()` 时需要 | 初始化 Feedback，再将服务和可信上下文解析函数传给处理器 |
 
+<a id="quick-start"></a>
+
 ## 快速开始
 
-从状态接口开始，验证返回 HTTP 200 和 `data.status: "ready"`，再为同一个 SvelteKit 应用加入订单预览、权限、限流和传输加密。 [订单运营台教程](../getting-started/kit.md#quick-start)
+在已有的 SvelteKit 项目中用 `pnpm add @h-ai/kit` 安装。先在 `src/hooks.server.ts` 导出请求 Hook。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 由 SvelteKit 调用此 Handle，生成请求追踪编号。
+export const handle = kit.createHandle()
+```
+
+创建 `src/routes/api/status/+server.ts`。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 返回就绪状态。handler 把未捕获的异常转换成安全的 HTTP 响应。
+export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
+```
+
+运行 `pnpm dev`，从终端给出的地址请求 `/api/status`。应返回 HTTP 200、`X-Request-Id` 和 `{"success":true,"data":{"status":"ready"}}`。 [继续加入授权、限流和传输加密](../getting-started/kit.md#quick-start)
 
 <a id="api-reference"></a>
 

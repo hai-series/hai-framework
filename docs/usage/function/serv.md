@@ -19,9 +19,30 @@ Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载
 
 通过类型化客户端检查流式路由时，再安装 `@h-ai/api-client`。
 
+<a id="quick-start"></a>
+
 ## 快速开始
 
-从状态接口开始，验证返回 HTTP 200 和 `data.status: "ready"`，再逐步加入订单预览、权限、限流、传输加密和语音。 [订单运营台教程](../getting-started/serv.md#quick-start)
+在 Node 工程中安装 `pnpm add @h-ai/serv @h-ai/api-contract`。把下面的代码保存为 `health.mts`，然后运行 `node health.mts`。这会在进程内请求默认探活路由。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { type ServContext, serv } from '@h-ai/serv'
+import process from 'node:process'
+
+// 装配一个空业务契约，使用 Serv 自带的探活路由。
+const contract = apiContract.create({})
+const procedures = serv.implement(contract).context<ServContext>().build()
+const app = serv.createApp({ contract, procedures })
+
+// 在当前进程请求探活接口。非 2xx 时抛错，成功时输出 HTTP 状态与响应体。
+const response = await app.request('/health')
+if (!response.ok)
+  throw new Error(`HTTP ${response.status}`)
+process.stdout.write(`${response.status} ${await response.text()}\n`)
+```
+
+收到 HTTP 200 和 `{"status":"ok"}` 时，HTTP 应用可处理请求。接下来给它加上自己的业务契约。 [订单运营台教程](../getting-started/serv.md#quick-start)
 
 <a id="api-reference"></a>
 

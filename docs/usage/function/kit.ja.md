@@ -19,9 +19,29 @@
 | `@h-ai/cache` と Redis | レート制限の共有カウンターを提供 | 組み込みの Redis レート制限ストアを使う場合 | Redis に接続し、`core.access.createCacheRateLimitStore()` でストアを作成してフックへ渡す |
 | `@h-ai/feedback` | フィードバックの REST ルートを処理 | `kit.createFeedbackHandler()` を使う場合 | Feedback を初期化し、信頼できるコンテキスト解決関数とともにハンドラーに渡す |
 
+<a id="quick-start"></a>
+
 ## クイックスタート
 
-状態確認エンドポイントが HTTP 200 と `data.status: "ready"` を返すことを確かめ、同じ SvelteKit アプリに注文プレビュー、認可、レート制限、通信暗号化を追加します。 [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md#quick-start)
+既存の SvelteKit プロジェクトで `pnpm add @h-ai/kit` を実行します。まず `src/hooks.server.ts` でリクエストフックを公開します。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// SvelteKit がこの Handle を呼び出し、リクエスト ID が付与される。
+export const handle = kit.createHandle()
+```
+
+`src/routes/api/status/+server.ts` を作成します。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 準備完了の状態を返す。handler は処理されなかった例外を安全な HTTP 応答に変換する。
+export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
+```
+
+`pnpm dev` を起動して、端末に表示されるアドレスの `/api/status` にアクセスします。HTTP 200、`X-Request-Id`、`{"success":true,"data":{"status":"ready"}}` を確認します。 [認可・レート制限・通信暗号化を追加する](../getting-started/kit.ja.md#quick-start)
 
 <a id="api-reference"></a>
 

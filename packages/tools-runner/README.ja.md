@@ -16,13 +16,21 @@ Tools Runner（サービス、カタログ、2 段階認可、受領情報の投
 
 ## クイックスタート
 
-`pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner` でインストールします。先に RelDB と Runner を初期化し、`toolsRunner.createService({ ...options, runner })` でサービスを登録します。 [依存関係と起動順序](../../docs/usage/function/tools-runner.ja.md#module-dependencies) · [実行可能なジョブサービス](../../docs/usage/function/tools-runner.ja.md#service-example)
+このモジュールを使用するプロジェクトに追加します。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner zod@^4
+```
+
+[依存関係と導入順序](../../docs/usage/function/tools-runner.ja.md#module-dependencies) · [ツールジョブを受け付け、受付情報で照会してキャンセルする](../../docs/usage/function/tools-runner.ja.md#quick-start)
 
 ## 設定一覧
 
 設定は 2 層です。サービス ID、ツール集合、有効範囲、認可方針は `createService` の引数で指定し、コンテナー環境、ノード、実行枠、保持期間は注入した Runner が管理します。 [Tools Runner の設定](../../docs/usage/configuration/tools-runner.ja.md) · [Runner の設定](../../docs/usage/configuration/runner.ja.md)
 
 ## 機能
+
+[API リファレンス](../../docs/usage/function/tools-runner.ja.md#api-reference)
 
 - `toolsRunner.createService(options)` はツール集合を、投入・照会・再開・キャンセルできるサービスにします。カタログと認可は別で、投入と実行の両方で認可を確認します。 [ツールサービス](../../docs/usage/function/tools-runner.ja.md#services)
 - `toolsRunner.createJobTools(options)` は文書、Office、OCR、ブラウザー、Web、プレビュー、動画のコンテナーツールを組み立てます。イメージは配備側が準備し、環境能力を一致させます。 [コンテナージョブツール](../../docs/usage/function/tools-runner.ja.md#job-tools)

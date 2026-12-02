@@ -22,9 +22,10 @@ Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行�
 
 Runner 随包安装 `@h-ai/core`，直接传配置对象即可接入。宿主若要使用 Core 配置中心读取 YAML，按[配置入口](../configuration/runner.md#configuration-entry)显式接入。任务主体由宿主认证并授权。
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 这个示例用一个 Node.js 进程提交并执行月报。你会看到两次输出，第一次确认任务已入队，第二次给出月报结果和一条进度事件。示例用内存 SQLite，无需先启动数据库服务。
 

@@ -20,9 +20,10 @@
 | 目标 Linux 引擎和 Compose | 导入、启动、探活和恢复容器 | Docker 目标执行发布时 | 准备本机 Docker Compose v2 或 Podman 配合 podman-compose 1.6.0 以上、`sh`、`tar`、`sha256sum`、`awk`、`curl`、`flock`、`mktemp`、支持 `-m` 的 GNU `realpath` 和支持 `-T` 的 GNU `mv`，以及可写发布目录与引擎权限 |
 | Vercel 和云服务账号 | 发布预构建应用或开通中间件 | 实际使用该平台或开通器时 | 先准备平台凭据。Vercel 的 SvelteKit 工程先配置 `@sveltejs/adapter-vercel` 并完成构建 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 在已安装依赖的 pnpm 工程中运行 `pnpm add -D @h-ai/deploy`。将示例保存为 `scan-release.mts`，执行 `node scan-release.mts`。如果是工作区，传入实际服务目录，如 `node scan-release.mts packages/orders-serv`。
 

@@ -17,9 +17,10 @@
 | PostgreSQL 和 `pg` | 连接 PostgreSQL 服务。驱动为可选安装依赖 | 使用 `type: 'postgresql'` 时 | 准备可访问的数据库和连接配置。安装时启用可选依赖，确认 `pg` 可用后再初始化 |
 | MySQL 和 `mysql2` | 连接 MySQL 服务。驱动为可选安装依赖 | 使用 `type: 'mysql'` 时 | 准备可访问的数据库和连接配置。安装时启用可选依赖，确认 `mysql2` 可用后再初始化 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

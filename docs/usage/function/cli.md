@@ -20,9 +20,10 @@
 | Capacitor 或 Tauri 工程及平台工具链 | 生成原生安装包 | `build --target app` 或 `desktop` | 先确认原生工程路径。按目标准备 Android SDK、Xcode 或 Tauri 所需的 Rust 与平台工具 |
 | `@h-ai/deploy` 和目标环境 | 解析计划并制作离线包，或交付到配置的目标平台 | `hai deploy`，包括 `--plan` | 创建时保留部署工具，或在工程中执行 `hai add deploy` 后安装。准备目标环境文件、制品以及所需凭据 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 准备一个用于存放新工程的目录。下面用 pnpm 安装 CLI、生成 `storefront` 展示网站并启动开发服务。Windows PowerShell 中使用 `pnpm.cmd`。
 

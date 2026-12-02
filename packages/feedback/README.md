@@ -6,11 +6,13 @@
 
 ## 快速开始
 
-```bash
-pnpm add @h-ai/feedback @h-ai/reldb
+在使用本模块的项目中安装。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
 ```
 
-[快速开始](../../docs/usage/function/feedback.md#quick-start) · [RelDB](../../docs/usage/function/reldb.md)
+[依赖与接入顺序](../../docs/usage/function/feedback.md#module-dependencies) · [在内存 SQLite 中提交一条反馈并验证授权拒绝](../../docs/usage/function/feedback.md#quick-start)
 
 ## 配置清单
 

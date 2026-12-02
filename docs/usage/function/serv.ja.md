@@ -19,9 +19,30 @@ Serv は共有 HTTP 契約とハンドラーを Node アプリにまとめます
 
 型付きクライアントでストリームを利用する場合は `@h-ai/api-client` を追加します。
 
+<a id="quick-start"></a>
+
 ## クイックスタート
 
-状態確認エンドポイントが HTTP 200 と `data.status: "ready"` を返すことを確かめ、注文プレビュー、認可、レート制限、通信暗号化、音声を順に追加します。 [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md#quick-start)
+Node プロジェクトで `pnpm add @h-ai/serv @h-ai/api-contract` を実行します。以下を `health.mts` として保存し、`node health.mts` を実行します。既定のヘルスチェックをプロセス内で呼び出します。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { type ServContext, serv } from '@h-ai/serv'
+import process from 'node:process'
+
+// 業務 API を空にし、Serv の組み込みヘルスチェックを使う。
+const contract = apiContract.create({})
+const procedures = serv.implement(contract).context<ServContext>().build()
+const app = serv.createApp({ contract, procedures })
+
+// プロセス内でヘルスチェックを呼ぶ。非 2xx は例外、成功時は状態と応答本文を出力する。
+const response = await app.request('/health')
+if (!response.ok)
+  throw new Error(`HTTP ${response.status}`)
+process.stdout.write(`${response.status} ${await response.text()}\n`)
+```
+
+HTTP 200 と `{"status":"ok"}` が返れば、リクエストを処理できています。次に業務 API の契約を追加します。 [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md#quick-start)
 
 <a id="api-reference"></a>
 

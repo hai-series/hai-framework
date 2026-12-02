@@ -10,11 +10,15 @@ The unified `ai` service provides LLM chat, image generation, tools, MCP, embedd
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/ai`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/ai.en.md#quick-start).
+```sh
+pnpm add @h-ai/ai
+```
 
-[Dependencies and setup order](../../docs/usage/function/ai.en.md#module-dependencies).
+The example needs test credentials for Chat Completions.
+
+[Dependencies and setup order](../../docs/usage/function/ai.en.md#module-dependencies) · [Send a message to a test model](../../docs/usage/function/ai.en.md#quick-start)
 
 ## Configuration Reference
 

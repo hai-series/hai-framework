@@ -22,9 +22,9 @@ Start by [submitting and executing a report in one process](#quick-start). Then 
 
 Runner installs `@h-ai/core` as a dependency. Pass a configuration object directly, or use Core in the host to read YAML. The host authenticates each caller and checks the permissions for the job. [Configuration entry](../configuration/runner.en.md#configuration-entry)
 
-<a id="quick-start"></a>
+<a id="quick-start-example"></a>
 
-## Quick start example
+## Quick start
 
 Use one Node.js process to submit and run a monthly report. The program prints a queue receipt first, followed by the report result and one progress event. It uses in-memory SQLite, so you can run it without starting a database server.
 

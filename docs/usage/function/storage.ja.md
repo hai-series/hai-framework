@@ -22,51 +22,49 @@
 
 ### 利用例
 
-Storage を初期化してファイル API でオブジェクトを操作します。署名付き URL の発行前にキーへのアクセスを確認します。大きなダウンロードにはストリームを使います。
+Node プロジェクトで `pnpm add @h-ai/storage` を実行します。以下を `storage-demo.mts` として保存し、`node storage-demo.mts` を実行します。この例は作成した一時ディレクトリに書き込みます。
 
 ```ts
+import { storage } from '@h-ai/storage'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 
-import type { Buffer } from 'node:buffer'
-import { type FileMetadata, type StorageConfigInput, storage } from '@h-ai/storage'
+const root = await mkdtemp(join(tmpdir(), 'hai-storage-'))
+try {
+  // 一時ディレクトリでローカルストレージを開始する。成功後に書き込む。
+  const opened = await storage.init({ type: 'local', root })
+  if (!opened.success)
+    throw new Error(opened.error.message)
 
-export async function storeImage(config: StorageConfigInput, imageBuffer: Uint8Array) {
-  // 呼び出し元の設定で接続します。成功時は data がなく、失敗時は error を確認します。
-  const initialized = await storage.init(config)
-  if (!initialized.success)
-    throw new Error(initialized.error.message)
-
-  let result: { metadata: FileMetadata, bytes: Buffer, downloadUrl?: string }
-  let closed
   try {
-    const key = 'uploads/image.png'
-    // 指定キーに呼び出し元の PNG バイトを書きます。成功時はメタデータ、失敗時は error です。
-    const uploaded = await storage.file.put(key, imageBuffer, { contentType: 'image/png' })
+    // UTF-8 テキストを書き込む。成功時の data はオブジェクトのメタデータ。
+    const key = 'reports/status.txt'
+    const uploaded = await storage.file.put(key, new TextEncoder().encode('ready'), { contentType: 'text/plain' })
     if (!uploaded.success)
       throw new Error(uploaded.error.message)
 
-    // 同じキーから PNG を読みます。成功時は Buffer、未検出や読取失敗はエラーです。
+    // 同じオブジェクトを読み込む。成功時は data が Buffer、失敗時は error を調べる。
     const downloaded = await storage.file.get(key)
     if (!downloaded.success)
       throw new Error(downloaded.error.message)
-
-    result = { metadata: uploaded.data, bytes: downloaded.data }
-    if (config.type === 's3') {
-      // 同じ S3 キーに 3600 秒のダウンロード URL を発行します。成功時は URL 文字列、失敗時は error です。
-      const signed = await storage.presign.getUrl(key, { expiresIn: 3600 })
-      if (!signed.success)
-        throw new Error(signed.error.message)
-      result.downloadUrl = signed.data
-    }
+    process.stdout.write(`${downloaded.data.toString('utf8')}\n`)
   }
   finally {
-    // 引数なしで接続を解放します。成功時の data は undefined、失敗は後続で判定します。
-    closed = await storage.close()
+    // Storage を閉じ、解放結果を確認する。
+    const closed = await storage.close()
+    if (!closed.success)
+      throw new Error(closed.error.message)
   }
-  if (!closed.success)
-    throw new Error(closed.error.message)
-  return result
+}
+finally {
+  await rm(root, { recursive: true, force: true })
 }
 ```
+
+`ready` が表示されます。Storage を閉じた後で、この例が作った一時ディレクトリを消します。常駐アプリでは起動時に永続ディレクトリまたは S3 バケットへ接続し、停止時に解放します。 [ストレージ設定](../configuration/storage.ja.md)
+
 
 ブラウザーの例では API Client を直接インポートします。フロントエンドのプロジェクトに両方のパッケージをインストールします。
 

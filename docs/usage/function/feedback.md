@@ -2,6 +2,99 @@
 
 [English](feedback.en.md) · [日本語](feedback.ja.md) · [配置](../configuration/feedback.md) · [数据结构](../data/feedback.md) · [反馈运维](../operations/feedback.md)
 
+用 Feedback 保存首帖和后续对话。先接入服务，再按[完整流程](#feedback-workflow)验证提交和处理。
+
+<a id="module-dependencies"></a>
+
+## 依赖
+
+| 依赖 | 用途 | 何时需要 | 接入顺序 |
+| --- | --- | --- | --- |
+| `@h-ai/reldb` | 保存反馈、消息和附件 | 服务端 | 先初始化 RelDB，再初始化 Feedback |
+| `@h-ai/kit` 或 `@h-ai/serv` | 把反馈契约挂到鉴权后的 HTTP 接口 | 接口服务 | 初始化 Feedback，随后传入可信会话解析函数 |
+| `@h-ai/ui` | 反馈弹窗、列表及对话 | 需要 Svelte 界面时 | 将应用的鉴权 API 回调交给组件 |
+
+<a id="最小接入"></a>
+<a id="quick-start"></a>
+
+## 快速开始
+
+在 Node 项目中安装依赖，把示例保存为 `feedback-demo.mts`，运行 `node feedback-demo.mts`。它用内存 SQLite 和固定的测试主体。正式服务应从已认证的会话取得主体、范围和权限。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
+```
+
+```ts
+import { type FeedbackContext, feedback } from '@h-ai/feedback'
+import { reldb } from '@h-ai/reldb'
+import { randomUUID } from 'node:crypto'
+import process from 'node:process'
+
+// 先连接关系库，成功后再初始化 Feedback。
+const db = await reldb.init({ type: 'sqlite', database: ':memory:' })
+if (!db.success)
+  throw new Error(db.error.message)
+
+try {
+  const started = await feedback.init({ appId: 'orders' })
+  if (!started.success)
+    throw new Error(started.error.message)
+
+  const author: FeedbackContext = { scopeId: 'orders', userId: 'demo', permissions: ['feedback:create'] }
+  try {
+    // 用本次生成的 UUID 提交首帖，成功时获得报告和 pending 状态。
+    const input = { id: randomUUID(), body: 'The order details do not open.' }
+    const submitted = await feedback.submit(input, author)
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    process.stdout.write(`${submitted.data.id} ${submitted.data.status}\n`)
+
+    // 撤去创建权限后再提交，应收到授权失败。
+    const denied = await feedback.submit({ ...input, id: randomUUID() }, { ...author, permissions: [] })
+    if (denied.success)
+      throw new Error('Expected the request to be denied')
+    process.stdout.write(`${denied.error.code}\n`)
+  }
+  finally {
+    await feedback.close()
+  }
+}
+finally {
+  const closed = await reldb.close()
+  if (!closed.success)
+    throw new Error(closed.error.message)
+}
+```
+
+终端会显示返回的反馈 ID 和 `pending`，随后显示权限错误码。应用停机时先关闭 Feedback，再关闭 RelDB。
+
+SvelteKit 用 `kit.createFeedbackHandler({ feedback, resolveContext })` 挂载 GET、POST、PATCH。独立服务用 `serv.createFeedbackProcedures({ feedback, resolveContext })` 装配 `apiContract.feedback`。宿主开启加密传输时，合并对应挂载路径的文件传输预算。 [Kit 接入](kit.md#protocol-integrations) · [传输容量](../configuration/feedback.md#transport-budget)
+
+<a id="feedback-capture"></a>
+
+### 首帖现场接入
+
+在登录后的页面挂载 `FeedbackModal`。为 `captureKey` 传入会话或用户的稳定标识，切换账号时更新标识，退出时卸载组件。组件打开首帖时准备现场，`onsubmit` 把保留的材料与正文交给宿主 API。省略 `captureKey` 时，弹窗仍可填写正文和手动附文件。 宿主通过 `getLimits` 回调读取服务端的 `GET /feedback/limits`。弹窗挂载后读取限额再开始缓冲，对话通过 `FeedbackViewActions.getLimits` 使用同一个读取函数。
+
+自行实现界面时，可在 `reports.submit` 通过 `capture` 提供以下字段。
+
+| 字段 | 类型与用途 |
+| --- | --- |
+| `screenshot?` | 页面截图，PNG、JPEG 或 WebP。 |
+| `browserLogs?` | 近期浏览器日志 JSON。 |
+| `replay?` | 包含全量页面快照及其后操作事件的脱敏 JSON。 |
+| `recording?` | 用户授权录制的 WebM 或 MP4 视频。 |
+| `includeServerLogs?` | 布尔值，默认不附加。设为 `true` 时，由服务端按可信身份提取可用的近期 Core 日志。 |
+
+前四项使用 `name`、`contentType`、`dataBase64` 文件结构。首帖详情的附件元数据用 `kind` 标识材料；点击查看时单独读取文件。 [附件分类及示例](../data/feedback.md#attachment-examples)
+
+#### 哪些 Core 日志可以附加
+
+Feedback 初始化后观察当前进程的 Core 日志，在内存里缓冲能关联到可信请求的记录。关联条件取自写日志当时的 `core.context.get()`，其中要有 `scopeId`、`userId`、`requestId`。Core 日志本身无需输出这三个字段。启动日志、匿名请求以及缺少业务范围的请求不会进入缓冲；提交反馈的当前请求也不附入。只有作者主动勾选的首帖才会保存筛选到的日志。
+
+单范围应用可以在 Kit 的业务请求中用 `core.context.run({ scopeId: 'orders' }, next)` 增加范围。Serv 集成可在 `createContext` 中提供可信范围。两者均需使用和 `resolveContext` 鉴权相同的 `scopeId`。例如用户 `user-42` 在 `orders` 范围内浏览订单，有可信上下文的订单接口日志可以附加到该用户的首帖。其他用户、其他范围、其他实例的日志均不会被附加。 [数据与日志缓冲](../data/feedback.md#retention)
+
 <a id="feedback-workflow"></a>
 
 ## 完整流程
@@ -64,67 +157,6 @@
 | `feedback:read` 加 `feedback:process` | 使用共享列表处理，回复、要求补充或标记状态。 |
 
 宿主在服务端从可信会话确定用户、权限和业务范围。管理台把提交权限授予普通用户，把三项权限授予业务操作员。
-
-<a id="module-dependencies"></a>
-
-## 依赖
-
-| 依赖 | 用途 | 何时需要 | 接入顺序 |
-| --- | --- | --- | --- |
-| `@h-ai/reldb` | 保存反馈、消息和附件 | 服务端 | 先初始化 RelDB，再初始化 Feedback |
-| `@h-ai/kit` 或 `@h-ai/serv` | 把反馈契约挂到鉴权后的 HTTP 接口 | 接口服务 | 初始化 Feedback，随后传入可信会话解析函数 |
-| `@h-ai/ui` | 反馈弹窗、列表及对话 | 需要 Svelte 界面时 | 将应用的鉴权 API 回调交给组件 |
-
-<a id="quick-start"></a>
-
-## 最小接入
-
-应用先连接数据库，再启动 Feedback。下面假定调用方传入服务端从已认证会话得到的 `author`，其中含 `feedback:create`。
-
-```ts
-import type { FeedbackContext } from '@h-ai/feedback'
-import { feedback } from '@h-ai/feedback'
-
-const started = await feedback.init({ appId: 'orders' })
-if (!started.success)
-  throw new Error(started.error.message)
-
-export async function submitIssue(author: FeedbackContext, id: string) {
-  // 调用方为本次提交预先生成 UUID。
-  const result = await feedback.submit({ id, body: '订单详情点不开' }, author)
-  if (!result.success)
-    return { error: result.error }
-  return { reportId: result.data.id, status: result.data.status }
-}
-```
-
-成功结果中的 `reportId` 用于打开详情，首帖状态为 `pending`。应用关闭时先执行 `await feedback.close()`，再关闭 RelDB。
-
-SvelteKit 用 `kit.createFeedbackHandler({ feedback, resolveContext })` 挂载 GET、POST、PATCH。独立服务用 `serv.createFeedbackProcedures({ feedback, resolveContext })` 装配 `apiContract.feedback`。宿主开启加密传输时，合并对应挂载路径的文件传输预算。 [Kit 接入](kit.md#protocol-integrations) · [传输容量](../configuration/feedback.md#transport-budget)
-
-<a id="feedback-capture"></a>
-
-### 首帖现场接入
-
-在登录后的页面挂载 `FeedbackModal`。为 `captureKey` 传入会话或用户的稳定标识，切换账号时更新标识，退出时卸载组件。组件打开首帖时准备现场，`onsubmit` 把保留的材料与正文交给宿主 API。省略 `captureKey` 时，弹窗仍可填写正文和手动附文件。 宿主通过 `getLimits` 回调读取服务端的 `GET /feedback/limits`。弹窗挂载后读取限额再开始缓冲，对话通过 `FeedbackViewActions.getLimits` 使用同一个读取函数。
-
-自行实现界面时，可在 `reports.submit` 通过 `capture` 提供以下字段。
-
-| 字段 | 类型与用途 |
-| --- | --- |
-| `screenshot?` | 页面截图，PNG、JPEG 或 WebP。 |
-| `browserLogs?` | 近期浏览器日志 JSON。 |
-| `replay?` | 包含全量页面快照及其后操作事件的脱敏 JSON。 |
-| `recording?` | 用户授权录制的 WebM 或 MP4 视频。 |
-| `includeServerLogs?` | 布尔值，默认不附加。设为 `true` 时，由服务端按可信身份提取可用的近期 Core 日志。 |
-
-前四项使用 `name`、`contentType`、`dataBase64` 文件结构。首帖详情的附件元数据用 `kind` 标识材料；点击查看时单独读取文件。 [附件分类及示例](../data/feedback.md#attachment-examples)
-
-#### 哪些 Core 日志可以附加
-
-Feedback 初始化后观察当前进程的 Core 日志，在内存里缓冲能关联到可信请求的记录。关联条件取自写日志当时的 `core.context.get()`，其中要有 `scopeId`、`userId`、`requestId`。Core 日志本身无需输出这三个字段。启动日志、匿名请求以及缺少业务范围的请求不会进入缓冲；提交反馈的当前请求也不附入。只有作者主动勾选的首帖才会保存筛选到的日志。
-
-单范围应用可以在 Kit 的业务请求中用 `core.context.run({ scopeId: 'orders' }, next)` 增加范围。Serv 集成可在 `createContext` 中提供可信范围。两者均需使用和 `resolveContext` 鉴权相同的 `scopeId`。例如用户 `user-42` 在 `orders` 范围内浏览订单，有可信上下文的订单接口日志可以附加到该用户的首帖。其他用户、其他范围、其他实例的日志均不会被附加。 [数据与日志缓冲](../data/feedback.md#retention)
 
 <a id="api-reference"></a>
 

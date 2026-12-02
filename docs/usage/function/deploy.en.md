@@ -20,7 +20,7 @@
 | Target Linux engine and Compose | Import, start, probe and recover containers | Applying a Docker release | Prepare local Docker Compose v2 or Podman with podman-compose 1.6.0 or later, `sh`, `tar`, `sha256sum`, `awk`, `curl`, `flock`, `mktemp`, GNU `realpath` with `-m` and GNU `mv` with `-T`. Provide a writable release directory and engine access |
 | Vercel and cloud service accounts | Publish a prebuilt app or provision middleware | When using the platform or provisioner | Prepare the credentials first. For SvelteKit on Vercel, configure `@sveltejs/adapter-vercel` and build the app |
 
-## Quick Start
+## Quick start
 
 Run `pnpm add -D @h-ai/deploy` in a pnpm project with dependencies installed. Save the example as `scan-release.mts` and run `node scan-release.mts`. In a workspace, pass the actual service directory, for example `node scan-release.mts packages/orders-serv`.
 

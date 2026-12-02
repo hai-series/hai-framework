@@ -8,11 +8,13 @@ Record, query, clean up and aggregate audit events in a Node.js service. Audit u
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/audit @h-ai/reldb`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/audit.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
-[Dependencies and setup order](../../docs/usage/function/audit.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/audit.en.md#module-dependencies) · [Record an order creation event and query it back](../../docs/usage/function/audit.en.md#quick-start)
 
 ## Configuration Reference
 

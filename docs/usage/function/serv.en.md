@@ -21,7 +21,26 @@ Install `@h-ai/api-client` when consuming a streaming route with the typed clien
 
 ## Quick start
 
-Start with a status endpoint and verify HTTP 200 with `data.status: "ready"`. Then add order previews, authorization, rate limiting, transport encryption and speech. [Order console tutorial](../getting-started/serv.en.md#quick-start)
+In a Node project, install the packages with `pnpm add @h-ai/serv @h-ai/api-contract`. Save this as `health.mts` and run `node health.mts`. It requests the default health endpoint in the current process.
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { type ServContext, serv } from '@h-ai/serv'
+import process from 'node:process'
+
+// Use an empty business contract with the built-in health endpoint.
+const contract = apiContract.create({})
+const procedures = serv.implement(contract).context<ServContext>().build()
+const app = serv.createApp({ contract, procedures })
+
+// Call the endpoint in the current process. Throw on a non-2xx response and print a successful response.
+const response = await app.request('/health')
+if (!response.ok)
+  throw new Error(`HTTP ${response.status}`)
+process.stdout.write(`${response.status} ${await response.text()}\n`)
+```
+
+HTTP 200 and `{"status":"ok"}` show that the app handles requests. Next, give it a business contract. [Order console tutorial](../getting-started/serv.en.md#quick-start)
 
 <a id="api-reference"></a>
 

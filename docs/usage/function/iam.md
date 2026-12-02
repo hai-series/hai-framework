@@ -22,9 +22,10 @@ IAM 在 Node.js 服务端验证身份、签发会话并读取当前授权。应�
 | LDAP 目录与 `ldapts` | 连接目录执行 LDAP 登录。 | 启用 LDAP 需要可访问的目录。使用默认客户端时安装 `ldapts`。 | 初始化 IAM 时传目录配置。使用自定义客户端时传 `ldapClientFactory`。 |
 | `altcha`、`zod` | 生成与验证验证码挑战，校验配置与输入。 | 随 IAM 安装。ALTCHA 用于开启人机验证的场景。 | IAM 按配置调用。 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 在 Node.js 项目中安装以下包。把示例保存为 `src/iam-example.ts` 并用项目的 TypeScript 运行入口执行。每次运行使用独立的 SQLite 内存数据库和 Memory 缓存。生产部署的各实例连接同一关系数据库和 Redis。
 

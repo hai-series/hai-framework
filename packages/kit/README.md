@@ -19,9 +19,15 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/kit`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/getting-started/kit.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/kit.md#module-dependencies)。
+```sh
+pnpm add @h-ai/kit
+```
+
+将 Kit 装在已有的 SvelteKit 项目中。
+
+[依赖与接入顺序](../../docs/usage/function/kit.md#module-dependencies) · [在 SvelteKit 中接入 Hook 并返回就绪响应](../../docs/usage/function/kit.md#quick-start)
 
 ## 配置清单
 

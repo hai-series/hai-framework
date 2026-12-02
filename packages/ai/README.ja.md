@@ -10,11 +10,15 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/ai` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/ai.ja.md#quick-start)を参照してください。
+```sh
+pnpm add @h-ai/ai
+```
 
-[依存関係と初期化順序](../../docs/usage/function/ai.ja.md#module-dependencies)を参照してください。
+例を実行するには Chat Completions 用のテスト認証情報が必要です。
+
+[依存関係と導入順序](../../docs/usage/function/ai.ja.md#module-dependencies) · [テスト用モデルにメッセージを送る](../../docs/usage/function/ai.ja.md#quick-start)
 
 ## 設定一覧
 

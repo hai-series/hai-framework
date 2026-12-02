@@ -8,11 +8,13 @@ Use `scheduler` for scheduled or manual jobs. Register an HTTP or trusted JavaSc
 
 ## Quick Start
 
-Install with `pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/scheduler.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
-[Dependencies and setup order](../../docs/usage/function/scheduler.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/scheduler.en.md#module-dependencies) · [Trigger an end-of-day job and read its result](../../docs/usage/function/scheduler.en.md#quick-start)
 
 ## Configuration Reference
 

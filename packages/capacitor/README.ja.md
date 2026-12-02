@@ -8,9 +8,13 @@ hai Framework のモバイルアプリ向け Capacitor ネイティブブリッ�
 
 ## クイックスタート
 
-`pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/capacitor.ja.md#quick-start)を参照してください。 [依存関係と初期化順序](../../docs/usage/function/capacitor.ja.md#module-dependencies)を参照してください。
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
+
+[依存関係と導入順序](../../docs/usage/function/capacitor.ja.md#module-dependencies) · [Capacitor アプリでテーマ設定を保存して読み出す](../../docs/usage/function/capacitor.ja.md#quick-start)
 
 ## 設定一覧
 

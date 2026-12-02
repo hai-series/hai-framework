@@ -6,20 +6,15 @@
 
 ## 快速开始
 
-### 安装 CLI
-
-使用符合 `engines` 的 Node.js（`^22.23.4 || ^24.22.1 || ^26.12.1`）与 pnpm 12.11.2。PowerShell 使用 `pnpm.cmd`。
+在开发环境安装 CLI。
 
 ```sh
-pnpm view @h-ai/cli@latest version
 pnpm add -g @h-ai/cli@latest
-# 打印已安装的 Hai CLI 版本。
-hai --version
 ```
 
-[跟着最小示例完成接入](../../docs/usage/function/cli.md#quick-start)。
+使用符合 `engines` 的 Node.js（`^22.23.4 || ^24.22.1 || ^26.12.1`）和 pnpm `>=12.11.2`。安装后运行 `hai --version`，或用 `pnpm view @h-ai/cli@latest version` 查询当前发布标签。PowerShell 使用 `pnpm.cmd`。
 
-[依赖与接入顺序](../../docs/usage/function/cli.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/cli.md#module-dependencies) · [生成并启动一个网站](../../docs/usage/function/cli.md#quick-start)
 
 ## 配置清单
 

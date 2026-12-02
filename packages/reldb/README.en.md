@@ -8,11 +8,13 @@ A relational database module with a unified `reldb` object for SQLite, PostgreSQ
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/reldb`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/reldb.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
 
-[Dependencies and setup order](../../docs/usage/function/reldb.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/reldb.en.md#module-dependencies) · [Create a table, insert rows, and query a page in SQLite](../../docs/usage/function/reldb.en.md#quick-start)
 
 ## Configuration Reference
 
