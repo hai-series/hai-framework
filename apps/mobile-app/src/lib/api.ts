@@ -12,18 +12,6 @@ export const mobileApiClient = apiClient.create(apiServiceContract)
 let initialized = false
 let cryptoTransportEnabled = false
 
-async function isNativeCapacitor(): Promise<boolean> {
-  const { Capacitor } = await import('@capacitor/core')
-  return Capacitor.isNativePlatform()
-}
-
-async function createTokenStorage() {
-  if (await isNativeCapacitor())
-    return capacitor.createTokenStorage()
-
-  return apiClient.tokenStorage.httpOnlyCookie()
-}
-
 function resolveApiBase(native: boolean): string {
   const runtime = (globalThis as typeof globalThis & { __HAI_PUBLIC_CONFIG__?: { apiBase?: string } }).__HAI_PUBLIC_CONFIG__
   const origin = globalThis.location?.origin
@@ -58,28 +46,41 @@ export async function initApi(): Promise<void> {
       throw new Error(`Crypto initialization failed: ${cryptoResult.error.message}`)
   }
 
-  const native = await isNativeCapacitor()
-  const initResult = await mobileApiClient.init({
-    baseUrl: resolveApiBase(native),
-    clientName: 'hai-mobile-app',
-    headers: native
-      ? { 'x-hai-token-transport': 'body' }
-      : {},
-    auth: {
-      storage: await createTokenStorage(),
-      onRefreshFailed: () => {
-        navigateToLogin()
+  try {
+    const { Capacitor } = await import('@capacitor/core')
+    const native = Capacitor.isNativePlatform()
+    const initResult = await mobileApiClient.init({
+      baseUrl: resolveApiBase(native),
+      clientName: 'hai-mobile-app',
+      headers: native
+        ? { 'x-hai-token-transport': 'body' }
+        : {},
+      auth: {
+        storage: native
+          ? capacitor.createTokenStorage()
+          : apiClient.tokenStorage.httpOnlyCookie(),
+        onRefreshFailed: () => {
+          navigateToLogin()
+        },
       },
-    },
-    ...(transport
-      ? { transport }
-      : {}),
-  })
-
-  if (!initResult.success) {
-    if (transport)
-      await crypto.close()
-    throw new Error(initResult.error.message)
+      transport,
+    })
+    if (!initResult.success)
+      throw new Error(initResult.error.message)
+  }
+  catch (error) {
+    if (transport) {
+      await crypto.close().catch((cause: unknown) => {
+        core.logger.error('Mobile API transport cleanup failed', {
+          module: 'mobile-app',
+          scope: 'api',
+          errorType: cause instanceof Error
+            ? cause.name
+            : typeof cause,
+        })
+      })
+    }
+    throw error
   }
 
   initialized = true
