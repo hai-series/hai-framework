@@ -11,12 +11,11 @@ import { storage } from '@h-ai/storage'
 import { ownedImageKey } from '#lib/server/storage-access.js'
 
 const MAX_UPLOAD_SIZE = 5 * 1024 * 1024
-const ALLOWED_UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const EXT_MAP: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-}
+const IMAGE_EXTENSIONS = new Map([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+])
 
 export const POST = kit.handler(async ({ request, locals }) => {
   const userId = locals.session?.userId
@@ -38,11 +37,11 @@ export const POST = kit.handler(async ({ request, locals }) => {
     return kit.response.badRequest('File size exceeds 5MB limit')
   }
 
-  if (!ALLOWED_UPLOAD_TYPES.has(file.type)) {
+  const ext = IMAGE_EXTENSIONS.get(file.type)
+  if (!ext) {
     return kit.response.badRequest('Only JPG, PNG, WEBP are supported')
   }
 
-  const ext = EXT_MAP[file.type]
   const key = ownedImageKey(userId, 'uploads', `${core.id.generate()}.${ext}`)
   const buffer = Buffer.from(await file.arrayBuffer())
 
