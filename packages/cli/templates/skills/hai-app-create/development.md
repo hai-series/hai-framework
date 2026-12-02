@@ -135,7 +135,7 @@ HAI_DB_SSL=require
 
 ## CLI 安装与命令
 
-CLI 的 npm 包名是 `@h-ai/cli`，安装后提供 `hai` 命令。使用脚手架前先全局安装并确认版本；PowerShell 中使用 `pnpm.cmd` 执行 pnpm 命令。
+CLI 的 npm 包名是 `@h-ai/cli`，安装后提供 `hai` 命令。先确认现有 CLI 的版本与目标模板匹配。工程已有兼容的本地 CLI 时可用 `pnpm exec hai`，没有可用 CLI 时再安装所需版本。PowerShell 使用 `pnpm.cmd` 执行 pnpm 命令。
 
 ```bash
 pnpm add -g @h-ai/cli

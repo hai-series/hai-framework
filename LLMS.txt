@@ -14,7 +14,9 @@
 | 创建或审查框架模块 | [hai-module-create](.agents/skills/hai-module-create/SKILL.md)、[hai-module-review](.agents/skills/hai-module-review/SKILL.md) |
 | 撰写或审查框架模块文档 | [模块文档规范](.agents/instructions/module-documentation.md) |
 | 需求/设计审查与文档驱动实施 | [hai-spec-review](.agents/skills/hai-spec-review/SKILL.md)、[hai-spec-implement](.agents/skills/hai-spec-implement/SKILL.md) |
-| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[CI 分层与结果复用](docs/ci.md) |
+| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[仓库 CI](docs/ci.md)、[应用 CI 技能](packages/cli/templates/skills/hai-ci/SKILL.md) |
+| PR、提交或分支差异 | [hai-pr-review](.agents/skills/hai-pr-review/SKILL.md) |
+| 源码、网站、镜像或原生构建 | [hai-build](packages/cli/templates/skills/hai-build/SKILL.md)、[网站挂载目录](packages/cli/templates/skills/hai-build/paths.md) |
 | UI 设计与组件实现 | [hai-ui-design](.agents/skills/hai-ui-design/SKILL.md)、[hai-ui](.agents/skills/hai-ui/SKILL.md)、[仓库设计约定](.agents/instructions/ui-design.md) |
 | Tools 与 Agent 成果工作台 | [能力、模块边界、扩展、启用与多节点](docs/tools-platform-guide.md)；[原始能力调研](docs/codex-capabilities-and-tools-plan.md)；[实施与验收进度](docs/tools-platform-tasks.md) |
 | 版本升级、差异与技能同步 | [hai-framework-sync](packages/cli/templates/skills/hai-framework-sync/SKILL.md)；在线固定目标及各包实际发布产物，不预填“当前最新版本” |

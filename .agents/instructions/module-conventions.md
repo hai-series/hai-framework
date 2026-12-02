@@ -40,7 +40,7 @@
 
 - 领域业务操作返回 `HaiResult<T>` 或 `Promise<HaiResult<T>>`，不得抛业务异常；工具/工厂/流及框架适配 API 按下述边界处理
 - 调用方不应使用 `try/catch` 来处理模块返回的错误
-- 错误码：每模块独占命名空间（注册表见 hai-module-create §4）；新模块 `NOT_INITIALIZED` 使用 `hai:<module>:010`，历史模块若不一致需在审查中标出并同步实现/文档
+- 错误码使用模块独占命名空间。以各包 `buildHaiErrorsDef` 定义核对已有编号，通用为 000–009，初始化为 010–019，业务操作为 020 及以上。新模块 `NOT_INITIALIZED` 使用 `hai:<module>:010`，既有公共错误码沿用已发布契约
 - 错误创建：错误码 + `xxM('key')`，禁止硬编码消息
 
 ### Throw / HaiResult 判定
@@ -49,7 +49,7 @@
 - 内部 helper / Provider / Repository：可 throw，但最近外层必须 catch 并转换为 HaiResult。
 - `getOrThrow()` 等显式命名、async generator（如 `chatStream()`）、浏览器端 Client、CLI 命令可 throw；JSDoc 必须说明。
 - 审查先确认签名和边界：普通业务异常不得越过 HaiResult API；显式抛错 API、SvelteKit 控制流和流迭代分别按契约判断。
-- reldb.tx.wrap 回调正常返回就提交（包括返回失败 HaiResult）；回调内每次操作须检查 success，失败抛错以触发外层回滚。需透传原领域错误时改用 begin/rollback/commit。
+- `reldb.tx.wrap` 在回调正常返回时提交，即使返回失败 HaiResult。回调返回 HaiResult 时使用 `reldb.tx.wrapResult`，回调失败结果触发回滚并保留原领域错误。
 
 ### HaiResult 使用模式
 
@@ -179,7 +179,7 @@ function register(tool: Tool): HaiResult<void> {
 
 - 在 `xx-main.ts` 中编写具体业务逻辑（调度循环、数据处理等），main 仅做生命周期管理和 API 编排
 - 在 HaiResult 型业务 API 中泄漏 throw（例外按上文边界判断）
-- 错误码段位与已有模块冲突（段位注册表见 hai-module-create §4）
+- 错误码命名空间或段位与已有定义冲突（见本页[错误处理](#错误处理)）
 - 为单一实现新增 Provider / Factory / Strategy / Base 抽象
 - 同一模块混用扁平方法与子操作对象两种 API 风格
 - 在 Alpha/Beta 阶段为不同框架版本增加兼容分支、配置别名或数据迁移脚本
@@ -266,7 +266,7 @@ node scripts/check-module-jsdoc.mjs --package core --coverage-only
 
 ## 公开入口验证
 
-公开边界由 `package.json.exports`、入口转发和构建声明共同决定。[实际 API 清单](../../scripts/generated/module-api-inventory.md)覆盖 22 个包；完整 JSON 记录每个条件、子路径、导出名称和运行时/类型种类。普通源文件为跨文件复用而 export，不代表使用方可以跨包导入该文件。
+公开边界由 `package.json.exports`、入口转发和构建声明共同决定。[实际 API 清单](../../scripts/generated/module-api-inventory.md)由构建产物生成。配套 JSON 记录每个条件、子路径、导出名称及其运行时或类型种类。普通源文件为跨文件复用而 export，不代表使用方可以跨包导入该文件。
 
 维护公开入口时先确认用途。配置、业务类型、公开操作与实际扩展点保留；内置适配器、Repository 状态和工厂依赖留在实现目录。`PaymentProvider` 通过 registerProvider/getProvider 扩展支付渠道，`AIStoreProvider` 通过初始化注入存储，二者是公共契约。cache/storage/reldb/reach 的固定后端 Provider、LLM 内部适配器/工厂依赖、Context 组装依赖及会话存储键不属于包 API。删除没有实现的入口，不为它补造功能。
 
@@ -282,6 +282,6 @@ pnpm check:api
 pnpm test:api
 ```
 
-`generate:api` 从实际构建产物生成快照，缺失产物会失败；`check:api` 验证快照与产物一致。`test:api` 使用真实自引用包解析检查 22 包声明、Node/Browser 条件及内部导出的拒绝，随后隔离进程导入各包，完整打包浏览器入口并拒绝 Node 内建模块。UI 经真实 Svelte 编译器转换并执行 SSR 导入，浏览器组件及 Rune 模块也完整编译；CLI 以独立进程运行 help/version。SvelteKit 的 `$app/navigation`、`$app/state` 是宿主提供的虚拟模块，不是 Node polyfill；CSS 只在此 JavaScript 图验证中省略输出，组件视觉行为仍需各自测试。
+`generate:api` 从实际构建产物生成快照，缺失产物会失败；`check:api` 验证快照与产物一致。`test:api` 使用真实自引用包解析检查清单中各包的声明、Node/Browser 条件及内部导出的隔离，随后隔离进程导入各包，完整打包浏览器入口并拒绝 Node 内建模块。UI 经真实 Svelte 编译器转换并执行 SSR 导入，浏览器组件及 Rune 模块也完整编译；CLI 以独立进程运行 help/version。SvelteKit 的 `$app/navigation`、`$app/state` 是宿主提供的虚拟模块，不是 Node polyfill；CSS 只在此 JavaScript 图验证中省略输出，组件视觉行为仍需各自测试。
 
 API 冒烟不初始化服务、连接外部后端、发送支付或消息，也不替代功能回归。更新 Schema 或扩展协议仍须同步调用方、三语 README、skills、LLMS、配置和对应验证。生成应用仅按安装版本的公开入口消费；仓库维护脚本不复制到应用。

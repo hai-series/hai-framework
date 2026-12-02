@@ -36,7 +36,7 @@
 
 ## §3 架构与最小知识审查
 
-对照 `hai-module-create 的架构决策与目录规则`：
+对照 [模块创建流程](../hai-module-create/SKILL.md#新增扩展或修改模块) 检查实际结构。
 
 - [ ] 模块类型正确（生命周期单例 / 工厂 / 纯函数 / 基础设施）
 - [ ] API 风格统一（扁平方法 vs 子操作对象），无混用
@@ -65,7 +65,7 @@
 - [ ] 先区分生命周期操作、纯函数、getter、工厂与流；返回 HaiResult 的业务 API 不抛业务异常
 - [ ] 内部 SDK 异常在约定的公共边界转 HaiResult；显式抛错 API 与框架控制流另按契约审查
 - [ ] async generator / Client / CLI / `getOrThrow()` 等例外已由命名或 JSDoc 明确说明
-- [ ] 错误码命名空间与注册表一致；新模块 `NOT_INITIALIZED` 使用 `hai:<module>:010`；文档错误码与源码一致
+- [ ] 错误码以各模块 `buildHaiErrorsDef` 的定义为准。检查命名空间冲突、文档及消费者，核对新模块 `NOT_INITIALIZED` 的编号
 - [ ] 错误消息用错误码 + i18n key，禁止硬编码用户可见文本
 - [ ] 禁止 `any`、禁止无注释 `as unknown as T`；已有依赖类型直接 import
 - [ ] 对外类型集中在 `xx-types.ts`，不泄漏 DB 行、Provider 状态或内部中间态
