@@ -1,7 +1,5 @@
 # hai-serv — 详细用法
 
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 > `@h-ai/serv` 是 hai-framework 的 API Service 运行时，对外暴露最小 HTTP App 抽象，将 `@h-ai/api-contract` 的领域 contract 挂载成跨端可访问的 HTTP API；Hono 是内部实现细节，应用代码不要直接 import 或暴露 Hono。
 
 命名空间的公开类型是根入口的 `ServFunctions`。上下文、工厂与泛型 contract 实现器均通过 `serv.xx` 使用；应用可导出方法或整个命名空间并生成声明，不要为类型推导改用私有构建路径或导入内部函数。
@@ -45,8 +43,9 @@
 ```typescript
 import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
-import { serv } from '@h-ai/serv'
+import { type ServConfig, serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 
 // 组合三个内置领域，返回 HTTP 路由契约。
@@ -83,12 +82,12 @@ const app = serv.createApp({
 // Node.js 启动（host/port 来自 _serv.yml 的 server；HOST/PORT 环境变量高于配置文件；onClose 自动监听 SIGINT/SIGTERM）
 // 读取已加载的 Serv 监听配置。缺失时报错。
 const { server } = core.config.getOrThrow<ServConfig>('serv')
-// 用配置的地址与端口启动 HTTP 监听，关闭回调负责释放业务依赖。绑定失败时拒绝。
+// 用配置的地址与端口启动 HTTP 监听。应用提供 closeApp 关闭其业务依赖。
 serv.listen(app, {
   host: server.host,
   port: server.port,
   // 监听成功后记录实际端口。
-  onListening: info => logger.info('API service listening', { port: info.port }),
+  onListening: info => core.logger.info('API service listening', { port: info.port }),
   onClose: closeApp, // 业务模块关闭函数（ai/storage/iam/reldb 等反向释放）
 })
 ```
@@ -160,10 +159,10 @@ const app = serv.createApp({
 
 ### 3. 扩展应用自有 contract + procedures
 
-先用 `apiContract.route(route)` 声明 HTTP 方法、业务路径和输入输出，再用 `apiContract.create(options)` 组合要挂载的领域。领域键用于代码访问，例如 `app.echo`，HTTP URL 来自显式声明的 `path` 和宿主的 `http.apiPrefix`。以下示例分开声明操作、绑定处理器和装配服务。契约入参见[声明单个操作](../hai-api-contract/reference.md#declare-routes)与[组合应用领域](../hai-api-contract/reference.md#compose-domains)。
+先用 `apiContract.route(route)` 声明 HTTP 方法、业务路径和输入输出，再用 `apiContract.create(options)` 组合要挂载的领域。领域键用于代码访问，例如 `app.echo`，HTTP URL 来自显式声明的 `path` 和宿主的 `http.apiPrefix`。以下示例分开声明操作、绑定处理器和装配服务。需要单独维护契约包时，按已交付的 `hai-api-contract` 或当前版本的 `@h-ai/api-contract` 公开说明核对入参。
 
 ```typescript
-// apps/api-service-contract/src/app-contract.ts
+// 共享契约模块 app-contract.ts
 import { apiContract } from '@h-ai/api-contract'
 import { z } from 'zod'
 
@@ -188,9 +187,9 @@ export const appContract = {
 ```
 
 ```typescript
-// src/server/procedures/app-procedures.ts
+// 业务宿主的过程模块。跨 workspace 时通过项目的共享契约包导入。
 
-import { appContract } from '@h-ai/api-service-contract'
+import { appContract } from './app-contract.js'
 import { core } from '@h-ai/core'
 import { type ServContext, serv } from '@h-ai/serv'
 
@@ -274,7 +273,9 @@ Serv 的 `_serv.yml` 和 Kit 的 `_kit.yml` 都以 `http.trustedProxies` 和 `ht
 `@h-ai/serv` 不自己扫描 YAML；推荐由 `@h-ai/core` 统一加载，再用 `ServConfigSchema` 校验：
 
 ```typescript
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
+import { crypto } from '@h-ai/crypto'
 import { ServConfigSchema, serv } from '@h-ai/serv'
 
 // 启动时读取 ./config，并按 ServConfigSchema 注册和校验 serv 配置。
@@ -285,22 +286,32 @@ const validation = core.config.validate('serv', ServConfigSchema)
 if (!validation.success)
   throw new Error(validation.error.message)
 
-// 获取已校验的 Serv 配置。配置缺失时抛异常。
-const servConfig = core.config.getOrThrow<import('@h-ai/serv').ServConfig>('serv')
+const { http, transport: transportSettings } = validation.data
+const ring = transportSettings === false
+  ? undefined
+  : crypto.transport.parseServerKeyRing(process.env.HAI_CRYPTO_TRANSPORT_SERVERKEYRING)
+if (ring && !ring.success)
+  throw new Error(ring.error.message)
 
-// 用已加载的 HTTP 和传输设置构建应用，transport 为 false 时跳过传输初始化。
+// contract 和 procedures 来自应用。启用限流或传输前，宿主应已初始化对应依赖。
 const app = serv.createApp({
   contract,
   procedures,
-  http: servConfig.http,
-  transport: servConfig.transport === false
-    ? undefined
-    : {
-        ...servConfig.transport,
+  http: {
+    ...http,
+    rateLimit: http.rateLimit && {
+      ...http.rateLimit,
+      store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders' }),
+    },
+  },
+  transport: transportSettings !== false && ring?.success
+    ? {
+        ...transportSettings,
         crypto,
-        serverKeyRing,
-        keyStore,
-      },
+        serverKeyRing: ring.data,
+        keyStore: crypto.transport.createKeyStore({ cache }),
+      }
+    : false,
 })
 ```
 
@@ -312,7 +323,7 @@ server:
 
 http:
   trustedProxies: auto # 普通宿主忽略转发头，受管私有 Compose 自动采用容器网段
-  access: false # 按路径/IP/时间限制见 hai-core/request-access.md
+  access: false # 按路径/IP/时间限制见 hai-app-create/request-access.md
   apiPrefix: /api/v1
   openapi:
     path: /openapi.json
@@ -332,11 +343,7 @@ transport:
     - /_hai/scalar.js
 ```
 
-认证协议仅支持 v2：独立随机 SM4-CBC 密钥和 HMAC-SM3 密钥由 SM2 封装，先验签、再验证 MAC，最后解密 CBC。请求由客户端私钥签名，响应由所选服务端版本签名。认证字段包括 version、direction、serverKeyId、clientId、128 位随机 requestId（兼 nonce）、issuedAt、HTTP method、pathname + 原始 search 的 SM3 pathHash，以及响应 status。请求默认有效期为 5 分钟，客户端时间最多可领先服务器 30 秒。服务端可用 `maxRequestAgeSeconds`（1～3600）和 `maxFutureSkewSeconds`（0～1800）调整，单位为整数秒。共享 registry 原子消费 (clientId, requestId)，nonce 保留到 issuedAt + 61 分钟，写入后最长保留 91 分钟，覆盖最长可配窗口及节点时钟差，存储故障拒绝请求。Redis 必须保留有效 nonce，使用 noeviction/可靠持久化策略；各节点时钟须同步。此能力防止同一传输消息重放，业务重试仍需自己的幂等键。
-
-在 `_serv.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。校时提示与 `TransportTimeError.serverTime` 见 [Crypto 参考](../hai-crypto/reference.md)。
-
-空 POST 也发送空明文的认证封装；GET/HEAD 将封装放在 X-Hai-Transport 头，204/205/304/HEAD 等无正文响应也使用同名头承载认证封装。其它请求/响应在 JSON 正文承载封装并带 X-Encrypted: true。客户端必须关联原请求上下文和 HTTP status，缺标记、旧格式或认证失败一律 reject；明文接口由 Serv/Kit 路径规则 `encryption: disabled` 或宿主 `excludePaths` 显式允许；调用方同步选择普通请求，API Client/Kit 包装器使用自己的 `excludePaths`。CORS 须允许并暴露 X-Hai-Transport。握手公钥的真实性依赖 TLS，不替代 IAM 业务授权。
+在 `_serv.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。
 
 ## 核心 API
 
@@ -365,7 +372,7 @@ const app = serv.createApp(options)
 
 ### `serv.implement(contract)` — 给已声明的操作绑定处理器
 
-传入含 `preview` 操作的 `widgetContract`。该对象来自[共享契约示例](../hai-api-contract/reference.md#declare-routes)。`serv.implement(...).route('preview', handler)` 的参数是对象内的操作键；它绑定处理函数，业务 URL 仍由先前的 `apiContract.route({ method, path })` 声明。
+传入含 `preview` 操作的 `widgetContract`。该对象来自同一项目的契约模块。声明方式见[契约装配步骤](#3-扩展应用自有-contract--procedures)。`serv.implement(...).route('preview', handler)` 的参数是对象内的操作键；它绑定处理函数，业务 URL 仍由先前的 `apiContract.route({ method, path })` 声明。
 
 ```ts
 import { core } from '@h-ai/core'
@@ -382,6 +389,8 @@ const widgets = serv.implement(widgetContract)
 把 `widgets` 传给 `serv.createApp` 的 `procedures.widgets`，并在应用契约中使用同名领域键。若需要中间件或测试所用的请求路径，调用 `apiContract.pathOf(widgetContract.preview)` 读取已声明的单个操作，随后添加宿主前缀。
 
 ### 传输加密
+
+Serv 用 HTTPS 建立密钥信任，v2 认证涵盖空请求和响应，业务权限仍由宿主检查。跨域时允许并暴露 `X-Hai-Transport`。二进制或明文端点先配置 [请求策略](../hai-app-create/request-access.md#接口加解密)，再核对调用方协议。共享密钥登记与防重放参数见已交付的 `hai-crypto`。
 
 serv 不暴露本地传输加密工厂；内部统一调用 `crypto.transport.createServer({ serverKeyRing, keyStore })`。客户端用 `@h-ai/api-client` 的 `transport` 配置自动协商。
 

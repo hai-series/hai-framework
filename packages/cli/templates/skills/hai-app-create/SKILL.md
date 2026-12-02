@@ -15,4 +15,4 @@ description: "在 hai 应用中新增、修改或修复页面、API、服务及�
 - 从需求或设计文档统筹规划、执行或返修，进入 [hai-spec-implement](../hai-spec-implement/SKILL.md)。仅审查规格是否可生成时用 [hai-spec-review](../hai-spec-review/SKILL.md)。
 - 页面、端点、服务与数据模型示例，见 [实现参考](reference.md#目录结构约定)。多模块启动与回滚用 [初始化顺序](reference.md#初始化顺序)。
 - 新页面或明显改版按「设计 → 组件实现 → 真实页面走查」选择已交付的 `hai-ui-design`、`hai-ui`、`hai-ui-review`。局部修复沿用现有设计。引导与帮助的宿主约定见 [应用开发决策](development.md#先确认应用与版本)。
-- 输入校验、请求权限、环境边界用 [契约与安全边界](development.md#落实契约与安全边界)。实现错误处理时用 [日志与错误诊断](logging.md)。
+- 输入校验、请求权限、环境边界用 [契约与安全边界](development.md#落实契约与安全边界)。实现错误处理时用 [日志与错误诊断](logging.md)，配置请求来源与加密规则时用 [请求访问控制](request-access.md)。

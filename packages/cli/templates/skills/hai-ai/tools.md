@@ -48,7 +48,7 @@ export function registerBuiltinTools(options: BuiltinToolOptions) {
 }
 ```
 
-可恢复任务将该 `ToolSet` 与 `@h-ai/tools/server` 的 `tools.createArtifactTools()` 结果合并。需要容器时，再加入 `@h-ai/tools-runner` 的 `toolsRunner.createJobTools()` 返回的工具、分组和 `environments` 绑定，交给同一个持久服务。`enabled` 显式选择开放的工具，服务在提交和执行时均重新检查启用状态与授权。 [服务端装配](../hai-tools/server-guide.md)
+可恢复任务将该 `ToolSet` 与 `@h-ai/tools/server` 的 `tools.createArtifactTools()` 结果合并。需要容器时，再加入 `@h-ai/tools-runner` 的 `toolsRunner.createJobTools()` 返回的工具、分组和 `environments` 绑定，交给同一个持久服务。`enabled` 显式选择开放的工具，服务在提交和执行时均重新检查启用状态与授权。 已交付 `hai-tools` 时读取该 skill 的服务端装配参考。
 
 ## 网址转介绍视频
 

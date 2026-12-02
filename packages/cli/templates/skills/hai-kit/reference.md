@@ -1,16 +1,10 @@
 # hai-kit 参考
 
-HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 `httpStatus` 或状态非法时按 500 返回安全提示。手写业务错误须提供完整错误定义或显式状态，不能依赖缺省状态展示原文。
-
 > `@h-ai/kit` 只负责 SvelteKit 集成：`handle` hook、guard、response、validate、client、auth、crud、A2A。公共跨端 HTTP API 契约统一使用 `@h-ai/api-contract` + `@h-ai/serv`，不要在 kit 中定义业务 API contract。
 
 命名空间公开类型为 `KitFunctions`（服务端）与 `BrowserKitFunctions`（浏览器）。浏览器条件入口包含同源客户端、CRUD、菜单权限匹配、页面 Token 与默认语言操作。服务端从 `@h-ai/kit` 根入口使用 `kit.crypto` 和路由守卫；用 `kit.createHandle({ a2a })` 挂载 AI 生成的 A2A HTTP 处理器，服务端认证 Cookie 的写入边界为 `AuthCookieWriter`。SvelteKit 浏览器入口 `@h-ai/kit/client` 还提供导航适配器，构建阶段从 `@h-ai/kit/adapter` 选择适配器。
 
-认证协议仅支持 v2：独立随机 SM4-CBC 密钥和 HMAC-SM3 密钥由 SM2 封装，先验签、再验证 MAC，最后解密 CBC。请求由客户端私钥签名，响应由所选服务端版本签名。认证字段包括 version、direction、serverKeyId、clientId、128 位随机 requestId（兼 nonce）、issuedAt、HTTP method、pathname + 原始 search 的 SM3 pathHash，以及响应 status。请求默认有效期为 5 分钟，客户端时间最多可领先服务器 30 秒。服务端可用 `maxRequestAgeSeconds`（1～3600）和 `maxFutureSkewSeconds`（0～1800）调整，单位为整数秒。共享 registry 原子消费 (clientId, requestId)，nonce 保留到 issuedAt + 61 分钟，写入后最长保留 91 分钟，覆盖最长可配窗口及节点时钟差，存储故障拒绝请求。Redis 必须保留有效 nonce，使用 noeviction/可靠持久化策略；各节点时钟须同步。此能力防止同一传输消息重放，业务重试仍需自己的幂等键。
-
-在 `_kit.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。校时提示与 `TransportTimeError.serverTime` 见 [Crypto 参考](../hai-crypto/reference.md)。`kit.client.createAuthActions()` 将已认证校时错误转为 `HaiResult`，供 AuthPanel 展示。
-
-空 POST 也发送空明文的认证封装；GET/HEAD 将封装放在 X-Hai-Transport 头，204/205/304/HEAD 等无正文响应也使用同名头承载认证封装。其它请求/响应在 JSON 正文承载封装并带 X-Encrypted: true。客户端必须关联原请求上下文和 HTTP status，缺标记、旧格式或认证失败一律 reject；明文接口由 Serv/Kit 路径规则 `encryption: disabled` 或宿主 `excludePaths` 显式允许；调用方同步选择普通请求，API Client/Kit 包装器使用自己的 `excludePaths`。CORS 须允许并暴露 X-Hai-Transport。握手公钥的真实性依赖 TLS，不替代 IAM 业务授权。
+在 `_kit.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。`kit.client.createAuthActions()` 将已认证校时错误转为 `HaiResult`，供 AuthPanel 展示。
 
 ## 使用步骤
 
@@ -106,7 +100,9 @@ export const { apiFetch } = client
 
 ### 4. 同源传输加密
 
-服务端和客户端都使用 `@h-ai/crypto` 的 `crypto.transport`。将下例的 `crypto` 选项合并到前面的 Hook，复用已初始化的缓存和 IAM 认证配置。
+空请求与响应也参与 v2 认证。SSR 的部署基址、浏览器包装器和服务端交换路径要一致。明文接口同步配置 [请求策略](../hai-app-create/request-access.md#接口加解密) 与浏览器排除路径。使用已交付的 `hai-crypto` 核对协议范围和时窗。
+
+服务端和客户端都使用 `@h-ai/crypto` 的 `crypto.transport`。将下例的顶层 `transport` 选项合并到已有 Hook，复用已初始化的缓存。`crypto` Hook 选项另用于 Cookie 加密。
 
 ```ts
 // hooks.server.ts
@@ -123,16 +119,13 @@ if (!ring.success)
   throw new Error(ring.error.message)
 const serverKeyRing = ring.data
 
-// 根据下方认证策略、密钥环和共享密钥仓库生成服务端请求钩子。
+// 在现有请求钩子中同时保留项目已装配的认证选项。
 export const handle = kit.createHandle({
-  auth,
-  crypto: {
+  transport: {
     crypto,
-    transport: {
-      serverKeyRing,
-      // 用已连接的缓存存放传输密钥，条目寿命为 3600 秒。
-      keyStore: crypto.transport.createKeyStore({ cache, ttlSeconds: 3600 }),
-    },
+    serverKeyRing,
+    // 使用已初始化的共享缓存。公钥记录保留 3600 秒。
+    keyStore: crypto.transport.createKeyStore({ cache, ttlSeconds: 3600 }),
   },
 })
 ```
@@ -178,8 +171,6 @@ transport 默认保护配置的契约 API 前缀、`/api/*` endpoint 和 SvelteK
 
 受保护路径不允许协议降级；缺少认证、管理器不可用、响应加密失败均拒绝。明文接口通过请求规则 encryption:disabled 或宿主 excludePaths 显式配置，调用方同步选择协议；IP、时间和认证继续检查。规则 required 优先于宿主排除表，冲突或缺少加密装配会拒绝创建 Handle。
 
-空 POST 也发送空明文的认证封装；GET/HEAD 将封装放在 X-Hai-Transport 头，204/205/304/HEAD 等无正文响应也使用同名头承载认证封装。其它请求/响应在 JSON 正文承载封装并带 X-Encrypted: true。客户端必须关联原请求上下文和 HTTP status，缺标记、旧格式或认证失败一律 reject；明文接口由 Serv/Kit 路径规则 `encryption: disabled` 或宿主 `excludePaths` 显式允许；调用方同步选择普通请求，API Client/Kit 包装器使用自己的 `excludePaths`。CORS 须允许并暴露 X-Hai-Transport。握手公钥的真实性依赖 TLS，不替代 IAM 业务授权。
-
 业务容量统一配置 transport.maxPlaintextBytes：UTF-8 JSON 明文字节，默认 1 MiB，有效整数范围 1 KiB～64 MiB，请求和响应共用。客户端从握手获取服务端预算，可选本地上限取较小值；crypto.transport.resolveBodyLimits(limit, { requiredPlaintextBytes }) 合并模块需求：保留显式上限，不足时报配置冲突；省略时按需要推导，无模块需要仍为 1 MiB。Serv/Kit 的 auto 规范化为 undefined。密文预算为两倍明文加 32 KiB。握手 JSON 16 KiB、公钥 4 KiB、认证头 16 KiB、路径 8 KiB、认证及防重放保持独立。原流超限/取消立即停止、取消并释放 reader；请求 413、响应返回加密的 500 容量错误，客户端识别 TransportBodyTooLargeError / hai:crypto:070。 通过 _kit.yml 的 transport.maxPlaintextBytes 或对应 HAI_*_TRANSPORT_MAXPLAINTEXTBYTES 配置并转发到服务端 transport；重建正文保留 signal 并删除旧长度/编码头。
 
 ### 5. 使用 `_kit.yml` 统一 transport 配置
@@ -213,7 +204,7 @@ export function load() {
 ```
 
 生成项目用 adapter-node 运行时按 `HOST` 和 `PORT` 监听，默认 `0.0.0.0:3000`。自定义启动器可把 `kit.resolveConfig(input).server` 的解析结果传给 HTTP 监听函数。Kit 解析时按有效的 `HOST` / `PORT`、YAML 的 `server` 和 `127.0.0.1:3000` 的顺序取值。
-`_kit.yml` 在服务端读取，可包含 `http.access` 和 `http.trustedProxies`；layout data 只投影公开 transport，不通过 ?raw 导入完整文件到浏览器，也不放密钥。服务端与浏览器使用同一个 `transport.keyExchangePath`。请求策略按[共享约定](../hai-core/request-access.md)装配与验证。
+`_kit.yml` 在服务端读取，可包含 `http.access` 和 `http.trustedProxies`；layout data 只投影公开 transport，不通过 ?raw 导入完整文件到浏览器，也不放密钥。服务端与浏览器使用同一个 `transport.keyExchangePath`。请求策略按[共享约定](../hai-app-create/request-access.md)装配与验证。
 
 子目录部署在 Vite 的 sveltekit 配置设置 `paths.relative: false`，从 `$app/paths` 用 `resolve('/').replace(/\/$/, '')` 取构建挂载目录 `base`，服务端 `transport.basePath` 与客户端 `kit.client.installBrowserTransport(config, { crypto, basePath: base })` 同步；独立 client 的 `transport.basePath` 也用该值。默认空字符串为根目录，不能仅调整资源地址后把登录成功当作加密验证。交换/排除/容量路径保持完整请求路径，验证原始请求带加密标记、缺协议被拒绝、排除接口正常且不影响相邻目录。
 
@@ -251,7 +242,7 @@ export function load() {
 
 ## 声明式 CRUD 表单字段
 
-`kit.crud.define` 的字段支持 `colSpan: 'auto' | 1 | 2`，以及 `validation.message: string | (() => string)`。布局通过 UI 的 `CrudPage.form` 配置；客户端校验用于交互提示，服务端仍使用 Zod 验证和现有权限守卫。UI 公共契约见相邻 [hai-ui skill](../hai-ui/SKILL.md)。
+`kit.crud.define` 的字段支持 `colSpan: 'auto' | 1 | 2`，以及 `validation.message: string | (() => string)`。布局通过 UI 的 `CrudPage.form` 配置；客户端校验用于交互提示，服务端仍使用 Zod 验证和现有权限守卫。使用 `@h-ai/ui` 时按其安装版本 Props 和已交付的 `hai-ui` 核对。
 
 订单报告页由布局传入已验证会话的权限数组。页面判断是否显示报告链接，并在渲染表单时计算状态字段的文案和选项。读取报告时，服务端从 `event.locals.session` 取得已验证会话，将 `userId`、`roles` 和 `permissions` 组成对象作为 `kit.guard.require` 的第一个参数，第二个参数为 `reports:read`。会话缺失时将空值传入守卫。
 
@@ -268,7 +259,7 @@ export function reportControls(permissions: string[]) {
 }
 ```
 
-Node 请求/SSR 必须用 `core.i18n.runWithLocale(locale, callback)`（kit 同名方法）包裹实际异步 resolve；serv 自动建立请求语言上下文。浏览器 setGlobalLocale/createLocaleStore 继续管理应用语言，SSR 的 UI setter/store 不写全局值。显式 MessageOptions.locale 优先；进程默认语言仅在启动时设置。
+SSR 使用 `kit.i18n.runWithLocale(locale, () => resolve(event))` 将当前语言保留到异步渲染结束。进程默认语言在启动时设置。
 
 认证 Cookie 在 NODE_ENV 或 HAI_CORE_ENV 为 production 时默认启用 Secure，HAI_E2E/HAI_E2E_MOCK 不降低 Cookie 安全；限流生产判断也识别这两个环境标志，测试开关仅放宽共享状态要求。
 

@@ -181,6 +181,8 @@ const result = await payment.refund('wechat', {
 
 ### 7. 客户端调起支付（浏览器）
 
+`orderResult` 来自当前应用发起支付订单的 API，类型为 `HaiResult<PaymentOrder>`。
+
 ```typescript
 import { payment } from '@h-ai/payment/client'
 

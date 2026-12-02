@@ -32,7 +32,7 @@ rules:
 
 `rules[].encryption` 只控制应用层协议：`required` 强制加密，`disabled` 使用普通 HTTPS 请求响应，省略沿用宿主。disabled 不跳过 IP、时间、认证或业务授权，不能接收框架加密信封；required 优先于宿主 excludePaths。重叠路径/方法的相反模式在装配时失败，不按先后覆盖。没有宿主 transport 却声明 required 同样失败。密钥交换保持框架协议，OPTIONS 不携带业务密文，均继续检查适用访问条件。
 
-`core.access.createRequestCheck` 返回可调用检查器；`.encryption(path, method)` 只查询索引，`.requiresEncryption` 供宿主验证必需装配，全部公开类型在 core-types。Core 不执行加解密。没有加密规则时选择器是常量空结果，不增加路径扫描；不要为此增加请求期文件读取或逐条正则。
+`core.access.createRequestCheck` 返回可调用检查器；`.encryption(path, method)` 只查询索引，`.requiresEncryption` 供宿主验证必需装配，公开类型从 `@h-ai/core` 导入。Core 不执行加解密。没有加密规则时选择器是常量空结果，不增加路径扫描；不要为此增加请求期文件读取或逐条正则。
 
 SvelteKit CLI 模板选择 crypto 后可启用 `_kit.yml.transport`；服务端显式装配密钥环，并用 `crypto.transport.createKeyStore({ cache })` 创建登记簿，根 layout 只投影公开 transport 并安装浏览器包装。先初始化 `@h-ai/cache`；生产节点连接同一 Redis，开发和测试可以显式选择 Cache 的 memory 后端。所有登记和防重放记录都有期限，并有每60秒10000次公钥登记、100000个新请求编号的共享容量保底；满额返回503，不能用它代替按用户或接口的业务限流。不支持的示例明确拒绝配置，不能静默忽略。Fullstack 管理默认强制加密并拒绝 transport:false，外部接口用 scoped disabled 例外。
 
@@ -50,11 +50,11 @@ Node listener 使用 socket 对端；Fetch 必须传可信平台 `remoteAddress`
 
 `.env.<环境>` 或私有覆盖可设置 `HAI_SERV_HTTP_ACCESS='{"file":"./config/security/request-access.yml"}'` / `HAI_KIT_HTTP_ACCESS=...`。同来源 `HAI_SERV` / `HAI_KIT` JSON 提供基础，`HAI_SERV_HTTP_ACCESS_FILE` / `HAI_KIT_HTTP_ACCESS_FILE` 等细项继续覆盖；更高来源整段替换会清除低来源细项。
 
-部署校验当前选中后端的配置文件，规范化快照放入交付包并参加 SHA-256 校验，容器通过 `/run/hai/request-access.yml` 只读挂载。工程原始引用不回写成容器路径。仅更新前端时保留后端原文件；失败恢复使用旧发布的 Compose/文件。待上传归档和 SDK 策略快照不能手改；替换快照时重新打包。已部署 Node 后端挂载的 `.env.runtime` 可按[部署指引](../hai-deploy/SKILL.md#后端运行配置重载)修改后重启，注意上层 JSON 优先级；不会自动重写 Nginx 或策略文件。镜像/配置回退不能撤销数据库和业务效果。
+部署校验当前选中后端的配置文件，规范化快照放入交付包并参加 SHA-256 校验，容器通过 `/run/hai/request-access.yml` 只读挂载。工程原始引用不回写成容器路径。仅更新前端时保留后端原文件；失败恢复使用旧发布的 Compose/文件。待上传归档和 SDK 策略快照不能手改；替换快照时重新打包。需要改 Node 后端的运行环境时，按工程部署文档或已交付的 `hai-deploy` 中“后端运行配置重载”核对 `.env.runtime` 与配置优先级。镜像/配置回退不能撤销数据库和业务效果。
 
 完整 Kit 配置只留在服务端；layout data 只下发 transport 等公开字段，不把策略、代理网段和文件路径用 `?raw` 打入浏览器。
 
-Core 工具只从 `core.access` 调用：`createClientIpResolver`、`normalizeClientIp`、`createConditionCheck`、`createRequestCheck`、`loadPolicy`。仅 Node 有执行能力，浏览器无同名伪实现。公共类型以包入口的 `core-types` 为准，不跨包导入内部函数文件。
+Core 工具只从 `core.access` 调用：`createClientIpResolver`、`normalizeClientIp`、`createConditionCheck`、`createRequestCheck`、`loadPolicy`。仅 Node 有执行能力，浏览器无同名伪实现。公共类型从 `@h-ai/core` 导入。
 
 ## 验证与定位
 
