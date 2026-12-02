@@ -277,6 +277,11 @@ async function installAcpFixture(page: Page) {
   return { calls, approvalId, formId, linkId }
 }
 
+test.afterEach(async ({ page }) => {
+  // 结束拦截前等待正在处理的工作区轮询，避免中断的请求计入下一个用例。
+  await page.unrouteAll({ behavior: 'wait' })
+})
+
 test('验收 ACP 工作台控件、回执与窄屏结果面板', async ({ page, context }, testInfo) => {
   test.setTimeout(75_000)
   await page.setViewportSize({ width: 1440, height: 1040 })
