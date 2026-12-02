@@ -2,7 +2,7 @@
 
 本页面向框架维护者，说明 `.github/workflows/ci.yml` 的执行方式。应用本地验收仍按影响范围选择命令；同一工作区内共用 `dist`、`.svelte-kit`、端口或数据库的任务不能直接并发。
 
-独立的 **Native delivery** 在相关 PR 和 `main` 推送时自动执行，也可从 GitHub Actions 手工运行。PR 和 `main` 推送共用一份路径筛选，覆盖原生示例、共享 API 契约、框架包、原生构建脚本、工作区依赖和构建配置，以及工作流文件本身。相关 PR 合并后，`main` 上的运行验证实际合并提交。具体范围见 [Native delivery 配置](../.github/workflows/native.yml)。
+独立的 **Native delivery** 在相关 PR 和 `main` 推送时自动执行，也可从 GitHub Actions 手工运行。PR 和 `main` 推送共用一份路径筛选，覆盖原生示例、共享 API 契约、框架包、原生构建脚本、工作区依赖和构建配置，以及工作流文件本身。相关 PR 合并后，`main` 上的运行验证实际合并提交。具体范围见 [Native delivery 配置](../../.github/workflows/native.yml)。
 
 Windows、Android 和 iOS 在各自的 runner 上运行。Windows 和 Android 通过 CLI 构建并上传 `.hai/build` 中的统一命名批次，同时核验 Core 显示名与 SHA-256。Android 还执行 APK 验签。iOS 构建免签名的模拟器 App，并从产物的 `Info.plist` 验证显示名。安装、启动、认证、存储、网络与升级按制品中的验收边界记录。
 
@@ -20,7 +20,7 @@ Vite 冷启动重建依赖时，浏览器可能收到 `504 Outdated Optimize Dep
 
 发布完成判定从版本标签读取当时的公开包清单，再核验这些包的 npm 版本、GitHub Release 和 npm `latest`。例如，标签之后才加入的包需要新版本，不会让已经完成的旧版本重新进入发布。尚无标签时使用当前提交的公开包清单。已有标签但其发布尚未完成时，从原标签提交恢复；其他提交使用同一版本会在规划阶段报错。
 
-需要实际执行单元阶段时，CI 先为 Tools 的 Python 测试创建虚拟环境，并从 [测试依赖清单](../packages/tools/jobs/tests/requirements.txt) 安装 Office 库。生成真实 DOCX、XLSX 和 PPTX 的单元用例在 runner 上执行，后续镜像测试仍单独验证容器内的依赖和运行结果。
+需要实际执行单元阶段时，CI 先为 Tools 的 Python 测试创建虚拟环境，并从 [测试依赖清单](../../packages/tools/jobs/tests/requirements.txt) 安装 Office 库。生成真实 DOCX、XLSX 和 PPTX 的单元用例在 runner 上执行，后续镜像测试仍单独验证容器内的依赖和运行结果。
 
 Linux 上的共享构建和验证阶段安装依赖时设置 `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`，使用 npm 包内的 CPU 运行时。Transformers 图片兼容性测试仍实际加载 ONNX Runtime，并解码和缩放图片。
 
@@ -71,7 +71,7 @@ Agent 浏览器测试使用 Playwright 的两个分片。每个分片在独立 r
 
 共享构建任务在校验 `build-metadata.json` 中的提交号后上传 `framework-website-<SHA>`。可以先到该次 CI 的 Artifacts 下载制品，离线检查三语深链接、静态图片和搜索索引。
 
-`Documentation website` 由 CI 的完成事件触发。仅当来源是本仓库 `main` 推送且 CI 最终结论为成功时，发布任务才从该次运行读取同一 SHA 的制品。查询到更新的成功运行时跳过较旧制品。到 GitHub 的 `github-pages` 环境核对发布结果及上线地址。 [构建工作流](../.github/workflows/ci.yml) · [Pages 工作流](../.github/workflows/pages.yml) · [官网本地预览](../apps/framework-website/README.md#github-pages-构建与预览)
+`Documentation website` 由 CI 的完成事件触发。仅当来源是本仓库 `main` 推送且 CI 最终结论为成功时，发布任务才从该次运行读取同一 SHA 的制品。查询到更新的成功运行时跳过较旧制品。到 GitHub 的 `github-pages` 环境核对发布结果及上线地址。 [构建工作流](../../.github/workflows/ci.yml) · [Pages 工作流](../../.github/workflows/pages.yml) · [官网本地预览](../../apps/framework-website/README.md#github-pages-构建与预览)
 
 ## 修复后复用哪些结果
 

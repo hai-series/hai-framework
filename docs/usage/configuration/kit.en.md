@@ -2,7 +2,7 @@
 
 [简体中文](kit.md) · [日本語](kit.ja.md)
 
-[Configuration handbook](README.en.md) · [API reference](../function/kit.en.md) · [Data structures](../data/kit.en.md) · [Orders console walkthrough](../getting-started/kit.en.md#quick-start)
+[Configuration handbook](README.en.md) · [API reference](../function/kit.en.md) · [Data structures](../data/kit.en.md) · [Orders console walkthrough](../getting-started/create.en.md)
 
 ## Configuration entry
 
@@ -72,7 +72,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-Request `GET /api/v1/external/reports` through the proxy from the allowed network. Expect HTTP 200. Repeat from another network and expect 403. If the app is mounted below the origin root, put the full prefixed request path in the rule. To restrict probes, add a separate probe rule or a global policy. [Add partner reports](../getting-started/kit.en.md#orders-console-access)
+Request `GET /api/v1/external/reports` through the proxy from the allowed network. Expect HTTP 200. Repeat from another network and expect 403. If the app is mounted below the origin root, put the full prefixed request path in the rule. To restrict probes, add a separate probe rule or a global policy.
 
 <a id="time-window-example"></a>
 
@@ -125,7 +125,7 @@ http:
 
 Use `HAI_KIT_HTTP_RATELIMIT` to replace the whole setting or `HAI_KIT_HTTP_RATELIMIT_WINDOWMS` and `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS` to override the fields.
 
-Start the orders console and request `GET /api/v1/status` three times from the same source within 10 seconds. Expect 200 and 200 with 1 and 0 requests remaining, then 429. Wait the number of seconds shown in `Retry-After` and verify that the next request returns 200. Use the actual bind address and deployment prefix. [Configuration and startup example](../getting-started/kit.en.md#orders-console-access)
+Start the orders console and request `GET /api/v1/status` three times from the same source within 10 seconds. Expect 200 and 200 with 1 and 0 requests remaining, then 429. Wait the number of seconds shown in `Retry-After` and verify that the next request returns 200. Use the actual bind address and deployment prefix.
 
 <a id="transport"></a>
 
@@ -145,7 +145,7 @@ When enabled, Kit encrypts mounted contract APIs, `/api/*` under the app base pa
 
 If SvelteKit is mounted at `/console`, explicitly set `transport.keyExchangePath` to `/console/api/v1/_hai/key-exchange`. Generated apps add the build base path where missing in `excludePaths` and `routePlaintextBytes`. Use actual request paths in access rules. [Transport arguments and base path](../function/kit.en.md#host-options) · [Serv key exchange path](serv.en.md#transport)
 
-Serve clients over HTTPS. Managed deployments inject `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` privately on the server. Parse and check the ring at startup before setting up the cache-backed transport registry. The browser receives public client settings such as the exchange path. For multiple instances, use a shared registry and consistent time windows. [Key ring configuration](crypto.en.md) · [Wire up the server and browser](../getting-started/kit.en.md#orders-console-transport)
+Serve clients over HTTPS. Managed deployments inject `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` privately on the server. Parse and check the ring at startup before setting up the cache-backed transport registry. The browser receives public client settings such as the exchange path. For multiple instances, use a shared registry and consistent time windows. [Key ring configuration](crypto.en.md)
 
 <a id="transport-example"></a>
 

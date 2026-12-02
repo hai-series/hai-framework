@@ -59,7 +59,7 @@ When A2A is enabled, the host handles HTTP and the AI module stores task events 
 
 ## Cache
 
-With Redis rate limiting enabled, Serv and Kit use the one key family below. The limiter uses the trusted client IP by default or a custom subject key from the application. It computes the hex digest with `SHA-256(JSON.stringify([namespace, windowMs, key]))`. Cache adds its `keyPrefix` to the Redis key. Instances count into the same record when the Redis database, prefix, namespace, window and subject match. An in-process store counts separately and writes no Redis keys. [Crypto](crypto.en.md) owns key registrations and replay records. [Rate-limit setup](../getting-started/serv.en.md#orders-console-access)
+With Redis rate limiting enabled, Serv and Kit use the one key family below. The limiter uses the trusted client IP by default or a custom subject key from the application. It computes the hex digest with `SHA-256(JSON.stringify([namespace, windowMs, key]))`. Cache adds its `keyPrefix` to the Redis key. Instances count into the same record when the Redis database, prefix, namespace, window and subject match. An in-process store counts separately and writes no Redis keys. [Crypto](crypto.en.md) owns key registrations and replay records. [Rate-limit configuration](../configuration/serv.en.md#http-rate-limit)
 
 | Key or family | Purpose | Default expiry and cleanup |
 | --- | --- | --- |
@@ -124,6 +124,6 @@ The HTTP speech endpoints send input to the configured model and return the resu
 }
 ```
 
-This is a transcription response. The page can copy `data.text` into the note field. With real-time WebSocket audio, IAM manages the short-lived, single-use ticket for connection authorization. [HTTP speech tutorial](../getting-started/serv.en.md#orders-console-audio) · [IAM ticket record](iam.en.md#cache-iam-ticket)
+This is a transcription response. The page can copy `data.text` into the note field. With real-time WebSocket audio, IAM manages the short-lived, single-use ticket for connection authorization. [HTTP speech APIs](../function/serv.en.md#ai-media-procedures-api) · [IAM ticket record](iam.en.md#cache-iam-ticket)
 
 The real-time ticket response contains `ticket` and `expiresAt` in Unix milliseconds. The default lifetime is 30 seconds. Each ticket is bound to the account and operation and consumed atomically on connection. `serv.createIamAudio()` rechecks IAM permission and holds the connection authorization for the lifetime of that session.

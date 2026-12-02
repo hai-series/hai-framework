@@ -44,7 +44,7 @@ When A2A is enabled, the host handles HTTP and the AI module stores task events 
 
 ## Cache
 
-With Redis rate limiting enabled, Serv and Kit use the one key family below. The limiter uses the trusted client IP by default or a custom subject key from the application. It computes the hex digest with `SHA-256(JSON.stringify([namespace, windowMs, key]))`. Cache adds its `keyPrefix` to the Redis key. Instances count into the same record when the Redis database, prefix, namespace, window and subject match. An in-process store counts separately and writes no Redis keys. [Crypto](crypto.en.md) owns key registrations and replay records. [Rate-limit setup](../getting-started/kit.en.md#orders-console-access)
+With Redis rate limiting enabled, Serv and Kit use the one key family below. The limiter uses the trusted client IP by default or a custom subject key from the application. It computes the hex digest with `SHA-256(JSON.stringify([namespace, windowMs, key]))`. Cache adds its `keyPrefix` to the Redis key. Instances count into the same record when the Redis database, prefix, namespace, window and subject match. An in-process store counts separately and writes no Redis keys. [Crypto](crypto.en.md) owns key registrations and replay records. [Rate-limit configuration](../configuration/kit.en.md#http-rate-limit)
 
 | Key or family | Purpose | Default expiry and cleanup |
 | --- | --- | --- |

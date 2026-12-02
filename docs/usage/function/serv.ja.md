@@ -42,7 +42,7 @@ if (!response.ok)
 process.stdout.write(`${response.status} ${await response.text()}\n`)
 ```
 
-HTTP 200 と `{"status":"ok"}` が返れば、リクエストを処理できています。次に業務 API の契約を追加します。 [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md#quick-start)
+HTTP 200 と `{"status":"ok"}` が返れば、リクエストを処理できています。次に業務 API の契約を追加します。 [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
 <a id="api-reference"></a>
 
@@ -84,15 +84,15 @@ HTTP 契約と業務ハンドラーを組み合わせて Fetch アプリを作�
 
 | フィールド | 型・既定値・利用条件 | 動作 | 接続手順 |
 | --- | --- | --- | --- |
-| `contract` / `procedures` | 契約ツリーと対応するルーターが必須 | 業務パスと入出力を定義し、選択したノードの実装を登録。 | [状態確認とプレビュー](../getting-started/serv.ja.md#orders-console-validation) |
-| `http` | 任意。既定は `/api/v1`、プローブは `/health` と `/ready`、OpenAPI とドキュメントは無効 | パス、信頼するプロキシ、アクセスルールを設定。[設定](../configuration/serv.ja.md)を参照。 | [デプロイ・プローブ・上限](../getting-started/serv.ja.md#orders-console-access) |
-| `middlewares` | 任意の `{ middleware, path? }[]`、既定は空。`path` を省略すると全リクエストに適用 | 通常のミドルウェアは復号とアクセス検査の後、ルーティング前に実行。早期レスポンスも暗号化を通過。組み込み CORS は外側でヘッダーを付加。 | [ゲートウェイと別オリジン](../getting-started/serv.ja.md#orders-console-access) |
-| `auth.iam` / `auth.verifyToken` / `createContext` | 省略可。検証関数は `HaiResult` を返します。 | `createContext`、独自検証、IAM の順に優先。IAM は Cookie 更新にも利用します。 | [IAM を接続](../getting-started/serv.ja.md#orders-console-auth) |
+| `contract` / `procedures` | 契約ツリーと対応するルーターが必須 | 業務パスと入出力を定義し、選択したノードの実装を登録。 | [注文契約](../getting-started/serv.ja.md#orders-console-validation) |
+| `http` | 任意。既定は `/api/v1`、プローブは `/health` と `/ready`、OpenAPI とドキュメントは無効 | パス、信頼するプロキシ、アクセスルールを設定。[設定](../configuration/serv.ja.md)を参照。 | [アクセス設定](../configuration/serv.ja.md#request-access) |
+| `middlewares` | 任意の `{ middleware, path? }[]`、既定は空。`path` を省略すると全リクエストに適用 | 通常のミドルウェアは復号とアクセス検査の後、ルーティング前に実行。早期レスポンスも暗号化を通過。組み込み CORS は外側でヘッダーを付加。 | [アクセス設定](../configuration/serv.ja.md#request-access) |
+| `auth.iam` / `auth.verifyToken` / `createContext` | 省略可。検証関数は `HaiResult` を返します。 | `createContext`、独自検証、IAM の順に優先。IAM は Cookie 更新にも利用します。 | [権限の確認](../getting-started/serv.ja.md#orders-console-auth) |
 | `cors` | 省略可。既定で無効 | ブラウザーのオリジンと資格情報を設定。 | [CORS 設定](../configuration/serv.ja.md#cors) |
 | `a2a` | 省略可。既定で無効 | 発見と JSON-RPC をマウント。 | [注文アシスタント](#shared-a2a-http) |
-| `refreshCookie` | 任意の `RefreshCookieConfig`、既定は無効 | HttpOnly Cookie による更新と、任意の信頼済みネイティブ経路を処理。[更新設定](#refresh-cookie)を参照。 | [アカウントの更新](../getting-started/serv.ja.md#orders-console-iam) |
-| `transport` | 任意の `ServTransportConfig`、既定は無効 | Crypto、管理対象の鍵リング、共有キーストアを渡す。[暗号化の構成](#transport-example)を参照。 | [通信暗号化](../getting-started/serv.ja.md#orders-console-transport) |
-| `transportRoutes` | 任意の `ServTransportRoute[]`、既定ではファイルや SSE の登録なし | 認証付きエンドポイント単位で multipart・ファイル・SSE を有効化。[トランスポートルート](#http-contract-extensions)を参照。 | [レポートの添付](../getting-started/serv.ja.md#orders-console-files) |
+| `refreshCookie` | 任意の `RefreshCookieConfig`、既定は無効 | HttpOnly Cookie による更新と、任意の信頼済みネイティブ経路を処理。[更新設定](#refresh-cookie)を参照。 | [注文アプリへのログイン](../getting-started/kit.ja.md) |
+| `transport` | 任意の `ServTransportConfig`、既定は無効 | Crypto、管理対象の鍵リング、共有キーストアを渡す。[暗号化の構成](#transport-example)を参照。 | [通信設定](../configuration/serv.ja.md#transport-example) |
+| `transportRoutes` | 任意の `ServTransportRoute[]`、既定ではファイルや SSE の登録なし | 認証付きエンドポイント単位で multipart・ファイル・SSE を有効化。[トランスポートルート](#http-contract-extensions)を参照。 | [非公開の添付例](../getting-started/develop.ja.md#order-files) |
 | `audio` | 任意の `ServAudioConfig`、既定では音声エンドポイントなし | WebSocket のリアルタイム音声と使い捨てチケットの検証を設定。[音声設定](#audio-options)を参照。 | [リアルタイム音声に接続](#audio-ticket-example) |
 
 `http.rateLimit` にアトミックなストアを渡すと、アクセス規則を通過したリクエストを信頼済み IP ごとに数えます。[レート制限の利用例](#rate-limit-example)を参照してください。
@@ -162,31 +162,31 @@ export const app = serv.createApp({
 
 #### 利用例：取引先ネットワークに外部レポートを公開する
 
-同じアプリでプロキシ、転送先の IP、パスと拒否の結果を確認します。 [手順 5](../getting-started/serv.ja.md#orders-console-access)
+信頼するプロキシ、許可ネットワーク、実際のルートを設定します。許可されるネットワークと拒否されるネットワークからレポートを取得し、ステータスを確認します。 [アクセス設定](../configuration/serv.ja.md#request-access)
 
 <a id="rate-limit-example"></a>
 
 #### 利用例：送信元ごとに制限して再開時間を確認する
 
-手順 5 で、2 回の成功、3 回目の HTTP 429、ウィンドウの終了後の回復を確認します。複数ノードで同じ Redis、名前空間、ウィンドウと上限を使います。信頼できる接続元がなければ `unknown`、カウンター障害は 503 です。ヘルスプローブと CORS プリフライトは枠を消費しません。 [手順 5](../getting-started/serv.ja.md#orders-console-access)
+テストでは 10 秒の範囲に 2 回の上限を設定します。同じ信頼済み IP から同じルートを 3 回呼び、2 回成功してから 429 になることを確認します。Retry-After の後に回復を確認します。本番のノードは同じ Redis、名前空間、上限を使います。ストレージ障害時は 503 を返します。 [レート制限の設定](../configuration/serv.ja.md#http-rate-limit)
 
 <a id="refresh-browser-session-example"></a>
 
 #### 利用例：トークンの有効期限後もアカウント画面を利用する
 
-アカウント画面はステップ 4 の IAM と `refreshCookie` を使用します。アクセストークンの期限が切れた後に `apiClient.iam.auth.currentUser()` を呼ぶと、クライアントは HttpOnly Cookie で更新し、新しいトークンを保存してアカウントの取得を再試行します。`success` を確認し、成功時はプロフィールを表示し、更新できなければログイン画面に戻ります。 [手順 4](../getting-started/serv.ja.md#orders-console-iam)
+IAM と refreshCookie を設定したアプリで、アクセストークンの期限が切れたあとに apiClient.iam.auth.currentUser() を呼びます。クライアントは HttpOnly Cookie で更新してアカウント照会を再試行します。更新に失敗したらログインに戻ります。 [注文アプリへのログイン](../getting-started/kit.ja.md)
 
 <a id="transport-example"></a>
 
 #### 利用例：鍵を交換して起動確認リクエストを暗号化する
 
-手順 6 では同じ契約を使って、ブラウザーで鍵交換と状態レスポンスの復号を確認します。平文と認証に失敗したリクエストには、設定したパス規則が適用されます。 [手順 6](../getting-started/serv.ja.md#orders-console-transport)
+保護する JSON ルートに通信設定を適用し、設定済みの型付きクライアントから呼びます。ブラウザーで鍵交換を確認し、復号後の応答をクライアントが読めることを確認します。 [通信設定](../configuration/serv.ja.md#transport-example)
 
 <a id="audio-ticket-example"></a>
 
 #### 利用例：ブラウザーから使い捨てチケットでリアルタイム音声に接続する
 
-ブラウザーがマイク音声を継続的に送信する場合や、対応モデルの生成した音声を順次受信する場合は、Serv の WebSocket と使い捨てチケットを利用できます。リアルタイム機能の対応はモデルによって異なります。まず[レポート音声のチュートリアル](../getting-started/serv.ja.md#orders-console-audio)で AI、IAM、レポートの権限を設定します。以下では設定済みの `report-tts` を使い、チケット発行、接続、合成、再生を確認します。通常の読み上げと録音ファイルの書き起こしにはチュートリアルの HTTP エンドポイントを使います。
+AI と IAM を初期化し、サーバーに report-tts 音声モデルを設定し、テストユーザーに音声機能の権限を付与します。以下で一回限りのチケット、接続、再生を確認します。ファイルの文字起こしと読み上げには対応する HTTP 操作を使用できます。 [音声設定](../configuration/serv.ja.md#audio)
 
 ##### チケットと WebSocket のやり取り
 
@@ -229,7 +229,7 @@ export const voiceProcedures = { ai: { audio: { issueTicket: voice.issueTicket }
 export const voiceAudio = voice.config
 ```
 
-`serv.createApp({ audio: voiceAudio, … })` に `voiceAudio` を渡します。`voiceContract.ai.audio` と `voiceProcedures.ai.audio` を既存の `contract.ai.audio` と `procedures.ai.audio` にそれぞれ追加し、`transportRoutes` を維持します。`serv.listen(app, …)` で起動し、公開 HTTPS ゲートウェイで `Upgrade` を転送します。ブラウザーは `wss:` で接続します。チケット取得は手順 6 の HTTP 暗号化を使います。アップグレードは HTTPS と使い捨てチケットで認証します。`audio.path` を変更したらブラウザーにも同じサイト絶対パスを設定します。
+`serv.createApp({ audio: voiceAudio, … })` に `voiceAudio` を渡します。`voiceContract.ai.audio` と `voiceProcedures.ai.audio` を既存の `contract.ai.audio` と `procedures.ai.audio` にそれぞれ追加し、`transportRoutes` を維持します。`serv.listen(app, …)` で起動し、公開 HTTPS ゲートウェイで `Upgrade` を転送します。ブラウザーは `wss:` で接続します。チケット取得にはアプリの HTTP 暗号化を使います。アップグレードは HTTPS と使い捨てチケットで認証します。`audio.path` を変更したらブラウザーにも同じサイト絶対パスを設定します。
 
 ##### ブラウザーで接続して再生する
 
@@ -337,7 +337,7 @@ export function bindReportReader(
 <audio controls id="report-audio"></audio>
 ```
 
-この例では手順 6 で初期化したブラウザーの Crypto を使います。通常の HTTPS で確認する場合は `transport` と関連インポートを省略します。
+以下は初期化済みのブラウザー側 Crypto を利用します。通常の HTTPS だけを検証する場合は transport と関連するインポートを省略します。
 
 ```ts
 import { crypto } from '@h-ai/crypto'
@@ -391,7 +391,7 @@ const dispose = bindReportReader(
 
 #### 利用例：結合テストで空きポートを使って実際の HTTP リクエストを送る
 
-[クイックスタート](../getting-started/serv.ja.md#quick-start)の `app` を待ち受け関数に渡します。複数のテストを並行実行するときは、`port: 0` で Node に空きポートを選ばせます。以下ではローカルの状態確認ルートを HTTP 経由でテストします。デプロイ時は [`config/_serv.yml`](../configuration/serv.ja.md) を解析した `server` を明示的に渡します。`HOST` と `PORT` の上書きはスキーマ解析時に反映されます。
+この章の最小例で作成した app をリスナーに渡します。port: 0 で Node に空きポートを割り当てさせ、HTTP で /health を確認します。デプロイ時は解析した server 設定をリスナーに渡します。 [準備状態のルート](#quick-start)
 
 ```ts
 import { once } from 'node:events'
@@ -410,7 +410,7 @@ export async function checkListener(app: ServHttpApp, rawConfig: unknown) {
     if (!handle.server.listening)
       await once(handle.server, 'listening')
     // 割り当てられたポートに状態確認を送ります。成功以外の HTTP ステータスは検査の失敗です。
-    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/api/v1/status')
+    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/health')
     if (!status.ok)
       throw new Error('Unexpected status: ' + status.status)
     return await status.json()
@@ -440,11 +440,25 @@ API Client の `fetch` オプションなど、標準 Fetch 関数を受け取�
 
 #### 利用例：HTTP サーバーを起動せずに API Client をテストする
 
-手順 1 の `check.mts` の末尾にこのコードを追加します。ファイルの先頭に `app.mts` から `contract` のインポートも加えて、同じコンソールをテストします。依存は `pnpm add @h-ai/api-client` で追加します。
+コードを `check.mts` に保存し、`node check.mts` を実行します。プロセス内の状態契約と処理を使います。プロジェクトに `@h-ai/api-client` をインストールします。
 
 ```ts
+import assert from 'node:assert/strict'
 import { apiClient } from '@h-ai/api-client'
-import { serv } from '@h-ai/serv'
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+const contract = apiContract.create({
+  status: apiContract.route({ method: 'GET', path: '/status' })
+    .output(apiContract.haiResultSchema(z.object({ status: z.string() }))),
+})
+const procedures = serv.implement(contract)
+  .context<ServContext>()
+  .route('status', () => core.ok({ status: 'ready' }))
+  .build()
+const app = serv.createApp({ contract, procedures })
 
 // ページと同様に、状態確認用の契約からリクエストを組み立てる API Client を作ります。
 const client = apiClient.create(contract)
@@ -509,7 +523,25 @@ finally {
 
 <a id="authorization-example"></a>
 
-手順 3 で同じコンソールのプレビューとレポートにロール・権限を追加します。通常の JSON は既定で HTTP 200 を使い、拒否理由は `error.httpStatus` に入ります。 [ガードの手順](../getting-started/serv.ja.md#orders-console-auth)
+ロールと権限の両方でレポートを保護します。通常の JSON では既定で HTTP 200 を返し、拒否理由は error.httpStatus に入ります。以下の契約とガードを reports.mts に保存すると、この章の二つのテストで使用できます。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+export const reportContract = {
+  currentReport: apiContract.route({ method: 'GET', path: '/reports/current' })
+    .output(apiContract.haiResultSchema(z.object({ owner: z.string(), summary: z.string() }))),
+}
+export const reportSummary = 'Quarterly summary'
+// 現在のレポートには監査ロールと閲覧権限を要求します。
+export const reportProcedures = serv.implement(reportContract).context<ServContext>()
+  .route('currentReport').role('auditor').permission('reports:read')
+  .handle(({ context }) => core.ok({ owner: context.session.userId, summary: reportSummary }))
+  .build()
+```
 
 <a id="serv-sensitive-guard"></a>
 
@@ -544,7 +576,7 @@ export async function cancelOwnOrder(
 
 ID サービスは当番アカウントを検証し、チーム横断の監査権限を付与できます。`serv.WILDCARD_PERMISSION` は権限のチェック、`serv.WILDCARD_ROLE` はロールのチェックに適用されます。どちらも値は `"*"` で、セッションのどのフィールドに入っているかで意味が決まります。`reports:*` は `reports:` の権限だけに一致します。付与はサーバーが管理します。
 
-手順 3 の契約と処理でレポートのガードだけをテストします。以下を `check-guard.mts` に保存します。待ち受けは不要で、既存のコンソールルートもそのままです。
+次のコードを check-guard.mts に保存し、上で定義した reports.mts を使います。リスナーは不要です。
 
 ```ts
 import assert from 'node:assert/strict'
@@ -563,9 +595,11 @@ const sessions = new Map<string, ServSession>([
 const app = serv.createApp({
   contract: reportContract,
   procedures: reportProcedures,
-  async verifyToken(token) {
-    const session = sessions.get(token)
-    return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+  auth: {
+    async verifyToken(token) {
+      const session = sessions.get(token)
+      return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+    },
   },
 })
 
@@ -582,7 +616,7 @@ for (const [token, expected] of [['permission-only', 403], ['on-call-auditor', 2
 
 <a id="authenticated-file-example"></a>
 
-手順 7 では既存の JSON ルートを残し、ログイン済み監査担当者のレポートを添付ファイルにします。 [ファイルの手順](../getting-started/serv.ja.md#orders-console-files)
+[非公開の添付例](../getting-started/develop.ja.md#order-files)
 
 <a id="auth-context-api"></a>
 
@@ -598,7 +632,20 @@ IAM 以外の認証サービスを使う場合は、トークン検証処理を�
 
 #### 利用例：既存のアクセストークン検証処理を使う
 
-社内のトークン検証処理を `serv.buildAuthContextFactory` に渡します。チュートリアルのステップ 3 の `reports.mts` と `orders-test-identity.mts` を再利用して、保護されたレポートをローカルで確認します。サンプルの検証処理はテスト用の識別子 `local-auditor` を受け付けます。 [ステップ 3 のファイル](../getting-started/serv.ja.md#orders-console-auth)
+テスト用の検証関数を orders-test-identity.mts に保存します。次の例は実際のトークン検証の代わりにこの関数を使い、許可と拒否を確認します。
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+
+// テスト用識別子をセッションに変換し、未知の値は未認証とします。
+export async function verifyToken(token: string) {
+  if (token === 'local-operator')
+    return core.ok({ userId: 'operator-1', roles: [], permissions: ['orders:write'] })
+  if (token === 'local-auditor')
+    return core.ok({ userId: 'auditor-1', roles: ['auditor'], permissions: ['reports:read'] })
+  return core.err(HaiCommonError.UNAUTHORIZED)
+}
+```
 
 ```ts
 import assert from 'node:assert/strict'
@@ -797,7 +844,7 @@ export async function inspectAccountLimit(accessToken: string) {
 
 #### 利用例：公開レポートの表紙を Canvas に描画する
 
-`https://app.example.com` の注文運用コンソールのパートナーページから別オリジンにあるレポートの表紙を取得し、Canvas 上のピクセルを読み取ります。Storage を初期化し、公開画像 `public/report-cover.webp` を MIME タイプ `image/webp` で登録します。手順 5 の `app.mts` で `middlewares` を更新します。通信暗号化を有効にした場合は `/assets/public/report-cover.webp` を `transport.excludePaths` に追加します。
+`https://app.example.com` の注文運用コンソールのパートナーページから別オリジンにあるレポートの表紙を取得し、Canvas 上のピクセルを読み取ります。Storage を初期化し、公開画像 `public/report-cover.webp` を MIME タイプ `image/webp` で登録します。Serv アプリの設定ファイル で `middlewares` を更新します。通信暗号化を有効にした場合は `/assets/public/report-cover.webp` を `transport.excludePaths` に追加します。
 
 ```ts
 import { storage } from '@h-ai/storage'
@@ -867,7 +914,7 @@ curl -i http://127.0.0.1:3000/api/v1/orders/preview \
   -H 'Content-Type: application/json' --data '{"title":"  "}'
 ```
 
-タイトルを省くと契約で HTTP 400 を返します。空白だけの値は契約の文字列検査を通った後に処理関数でトリムされ、HTTP 200 と `success: false` を返します。フィールドエラーは `error.cause` に入ります。 [注文プレビューの全手順](../getting-started/serv.ja.md#orders-console-validation)
+タイトルを省くと契約で HTTP 400 を返します。空白だけの値は契約の文字列検査を通った後に処理関数でトリムされ、HTTP 200 と `success: false` を返します。フィールドエラーは `error.cause` に入ります。 [注文契約](../getting-started/serv.ja.md#orders-console-validation)
 
 <a id="request-locale-api"></a>
 
@@ -915,15 +962,15 @@ assert.notEqual(message, serv.m('serv_errorForbidden', { locale: 'en-US' }))
 
 #### 利用例：注文プレビュー API の仕様を連携チームへ渡す
 
-[手順 2](../getting-started/serv.ja.md#orders-console-validation)の `orders.mts` から注文の契約を読み込みます。以下を `export-spec.mts` に保存し、プロジェクトのルートで `node export-spec.mts` を実行します。
+チュートリアルの注文契約から OpenAPI を生成します。order-console-contract パッケージの src に export-spec.mts を保存し、そのパッケージで node src/export-spec.mts を実行します。 [注文契約](../getting-started/serv.ja.md#orders-console-validation)
 
 ```ts
 import { writeFile } from 'node:fs/promises'
 import { serv } from '@h-ai/serv'
-import { orderContract } from './orders.mts'
+import { ordersContract } from './orders-contract.ts'
 
 // servers[0].url に /api/v1 を含む OpenAPI 3.1 を生成する。スキーマの変換に失敗すると Promise が拒否される。
-const spec = await serv.generateSpec(orderContract, {
+const spec = await serv.generateSpec(ordersContract, {
   title: 'Orders API',
   version: '1.0.0',
   apiPrefix: '/api/v1',
@@ -932,7 +979,7 @@ const spec = await serv.generateSpec(orderContract, {
 await writeFile('orders-openapi.json', JSON.stringify(spec, null, 2) + '\n')
 ```
 
-生成した `orders-openapi.json` の `paths` に `/orders/preview` が入ります。クライアントは `servers[0].url` の `/api/v1` を付けて呼び出します。HTTP で公開する場合は `http.openapi` を設定し、ドキュメントのページは `http.docs.requireAuth` で保護できます。
+生成した `orders-openapi.json` の `paths` に `/orders` が入ります。クライアントは `servers[0].url` の `/api/v1` を付けて呼び出します。HTTP で公開する場合は `http.openapi` を設定し、ドキュメントのページは `http.docs.requireAuth` で保護できます。
 
 Serv と Kit は契約の HTTP メソッドごとに操作を照合します。同じパスに GET と HEAD を宣言した場合、HEAD は自身の操作を実行し、そのステータスとヘッダーを本文なしで返します。HEAD 操作でクエリーパラメーターやリクエストヘッダーが必要な場合は、`inputStructure: 'detailed'` を指定し、入力スキーマに `query` または `headers` を宣言します。
 
@@ -950,9 +997,8 @@ Serv と Kit は契約の HTTP メソッドごとに操作を照合します。�
 
 #### 利用例：コンソールにログインしてセッションを復元する
 
-手順 4 の `serv.createIamProcedures({ iam })` で、ログイン、プロフィール取得、ログアウトを登録します。[IAM ログインと更新](../getting-started/serv.ja.md#orders-console-iam) · [認証と認可](#authentication)
+初期化済みの IAM でログイン・アカウント・ログアウトを登録し、型付きクライアントでログインと更新を確認します。以下の平文コマンドを使う場合は、同じ IAM ルートを持つローカルテストサービスと有効なトークンが必要です。 [注文アプリへのログイン](../getting-started/kit.ja.md)
 
-チュートリアルに従ってログインし、ローカルサービスを起動します。以降のコマンドは Bash、curl、jq を使います。ログイン時に返されたアクセストークンを `ORDERS_ACCESS_TOKEN` に設定します。
 
 ```sh
 set -o pipefail
@@ -1404,7 +1450,7 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 #### 利用例：監査担当がレポートを聞き、録音メモを書き起こす
 
-合成エンドポイントは最大 5,000 文字の `text` を受け取り、WAV または MP3 ファイルを返します。書き起こしでは最大 8 MiB の WAV または MP3 を multipart の `audio` フィールドに送り、`data.text` で結果を取得します。どちらも通常の HTTP リクエストで呼び出せます。 [音声合成と書き起こしの設定・検証](../getting-started/serv.ja.md#orders-console-audio)
+合成エンドポイントは最大 5,000 文字の `text` を受け取り、WAV または MP3 ファイルを返します。書き起こしでは最大 8 MiB の WAV または MP3 を multipart の `audio` フィールドに送り、`data.text` で結果を取得します。どちらも通常の HTTP リクエストで呼び出せます。 [音声設定](../configuration/serv.ja.md#audio)
 
 <a id="ai-media-example"></a>
 

@@ -1,6 +1,6 @@
 # アプリケーションの設定
 
-[ガイドのトップ](../README.ja.md) · [初回リリースの手順](../getting-started/workflow.ja.md) · [検証ガイド](../governance/verification.md)
+[ガイドのトップ](../README.ja.md) · [初回リリースの手順](../getting-started/README.ja.md) · [検証ガイド](../governance/verification.md)
 
 このディレクトリは、実在する設定ファイル（YAML、hai.json、ネイティブ工程と環境ファイル）の項目と反映方法を扱います。引数、依存注入、コールバック、UI props は[機能リファレンス](../function/README.ja.md)、公開設定レスポンスは[データ構造](../data/README.ja.md)に記載します。独立ファイルのないモジュールでは所有者だけを説明します。
 

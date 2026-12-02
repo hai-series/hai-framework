@@ -1,44 +1,83 @@
-# 支付与原生设备接入
+# 支付、通知与原生端
 
-[返回使用指南](../README.md) · [支付与原生配置手册](../configuration/experience.md#支付渠道配置)
+运营台的业务状态已经能更新后，可以接入付款、发货通知和移动设备。这三条链路都有自己的可观察结果。到账由服务端确认，收件由渠道或设备核实，手机端的展示来自应用当前订单状态。
 
-支付和原生设备都依赖框架之外的运行环境。先验证本地参数与错误边界，再使用渠道沙箱或目标设备完成实际操作。页面跳转、插件存在和 Mock 返回成功，都不能代替最终结果。
+<a id="confirm-payment"></a>
 
-## 支付渠道
+## 确认到账后才安排履约
 
-用途：创建订单、验证通知、查单与退款。先初始化共享 RelDB，准备渠道测试账号及已登记回调地址；应用负责订单状态、金额/币种、授权与持久去重。当前支持微信 jsapi、支付宝 h5、Stripe h5，不能假设所有渠道支持所有 `tradeType`。
+服务端从数据库读取订单金额与币种，再为微信、支付宝或 Stripe 创建支付请求。浏览器或 App 调起渠道页面，用户返回后重新向后端查单。下例放在支付宝通知的 POST 路由，Payment 已按服务端配置初始化。其他渠道的应答格式以各自参考为准。
 
-先按[支付渠道配置](../configuration/experience.md#支付渠道配置)注入沙箱凭据、回调和信任密钥。该处统一维护完整例子、必填项、默认容差和渠道差异；Schema检查不发送支付请求。微信按平台serial选验签密钥，支付宝核对`sellerId`/app，Stripe区分test/live和通知密钥。完整方法见[Payment](../../../packages/payment/README.md)。
+```ts
+import { type HaiResult } from '@h-ai/core'
+import { payment, type PaymentNotifyResult } from '@h-ai/payment'
 
-操作：创建测试订单 → 客户端调用渠道 → 服务端验证通知 → 在应用事务内按 `eventId` 去重、订单 CAS 和 outbox 发布履约 → 查询订单状态。前端跳转成功或 HTTP 200 不等于已付款；Stripe completed/unpaid 仍为 pending，refund processing 要等待渠道确认。外部履约使用稳定幂等键；unknown 先核对渠道，不能无限重试。
+export async function handleAlipay(
+  request: Request,
+  recordVerified: (event: PaymentNotifyResult) => Promise<HaiResult<void>>,
+) {
+  // 直接读取渠道发送的原始正文，由框架验签并解析。
+  const verified = await payment.handleNotify('alipay', {
+    body: await request.text(),
+    headers: Object.fromEntries(request.headers),
+  })
+  if (!verified.success)
+    return new Response('fail', { status: 400 })
 
-确认时，先验证签名和商户边界，再核对业务订单金额与状态。在渠道沙箱覆盖错误签名、错误商户、时间边界、金额不匹配、重复/乱序通知和处理中退款，核对服务端订单与渠道记录；本地通知夹具不能证明真实商户配置可用。
+  // 应用成功提交订单状态和唯一履约记录后才确认通知。
+  const recorded = await recordVerified(verified.data)
+  return recorded.success
+    ? new Response('success')
+    : new Response('fail', { status: 500 })
+}
+```
 
-## Capacitor 与桌面应用
+`recordVerified` 由应用实现。在一个数据库事务中核对商户、订单、金额和币种，按渠道与商户范围内的事件 ID 去重，条件更新订单并写入唯一履约任务。检测到已提交的重复通知时返回成功。仓库或发货接口用稳定任务 ID 去重。用沙箱分别验证成功通知、重复通知、金额不符和回跳早于通知。 [支付渠道配置](../configuration/payment.md) · [支付通知和可运行的事务示例](../function/payment.md)
 
-用途：设备信息、相机、推送与安全 TokenStorage。`capacitor.init()` 无配置参数，检测原生宿主；Web 与 Android/`iOS` 能力不同。相机、推送等通过每次调用的公开选项控制，没有统一的 `_capacitor.yml` 或约定环境变量。
+<a id="shipping-notification"></a>
+
+## 订单已发货后通知买家
+
+在订单状态提交后，让应用已有的待发送任务调用 Reach。使用 `config/_reach.yml` 中名为 `email` 的渠道，启动时初始化 Reach。本地可以把同名渠道设成 `console`，生产再接 SMTP。下例中的主题与正文是样例，业务应用从翻译或 Reach 模板读取文案。
+
+本地可以把配置和调用一起验证。生产环境需要换成真实发送渠道。
+
+```yaml schema=@h-ai/reach:ReachConfigSchema
+providers:
+  # 与下方代码使用同一个渠道名。本地能检查调用路径，实际邮件在切换 SMTP 后验证。
+  - name: email
+    type: console
+```
+
+```ts
+import { reach } from '@h-ai/reach'
+
+export function sendShippingUpdate(to: string, orderId: string) {
+  // 收件地址由应用从订单和用户偏好中读取，email 是配置中的渠道名。
+  return reach.send({
+    provider: 'email',
+    to,
+    subject: 'Your order has shipped',
+    body: `Order ${orderId} has shipped.`,
+  })
+}
+```
+
+先判断 `success`。即时受理时通过 `data.messageId` 向渠道核对，延迟发送时用 `data.queueId` 查看队列记录，二者按实际返回处理。先保留发货更新，再用同一业务任务编号补发。 [Reach 配置](../configuration/reach.md) · [通知队列和投递结果](../function/reach.md)
+
+<a id="native-push"></a>
+
+## 在真实设备上接收推送
+
+面向 Android/iOS 时，在原生工程完成推送服务配置和插件安装后，让用户通过明确的开启通知操作触发注册。下面的 `signal` 由页面或宿主管理，在页面离开时可以取消等待。
 
 ```ts
 import { capacitor } from '@h-ai/capacitor'
 
-// 无参数检查当前宿主并初始化桥接；成功后才开始访问设备能力。
-const ready = await capacitor.init()
-if (!ready.success) throw new Error(ready.error.message)
-try {
-  // 无参数读取当前设备信息；成功 data 是平台、系统等信息，失败时中止。
-  const device = await capacitor.device.getInfo()
-  if (!device.success) throw new Error(device.error.message)
-  // 将明确允许的设备信息传给业务；不要将其当作可信认证身份。
-}
-finally {
-  // 无参数释放已初始化的桥接资源；失败时抛出关闭错误。
-  const closed = await capacitor.close()
-  if (!closed.success) throw new Error(closed.error.message)
+export function registerOrderPush(signal: AbortSignal) {
+  // Android/iOS 原生壳调用。成功后把 data.token 交给服务端登记，避免写入日志。
+  return capacitor.push.register({ signal })
 }
 ```
 
-前置：安装目标平台 SDK/插件、配置权限和签名，再用生成项目的 app 构建入口打包。`CAPACITOR_SERVER_URL` 只用于开发热更新，发布包不保留开发服务地址。桌面 Tauri 的权限与本地资源另按目标平台配置，不以 Capacitor 浏览器能力替代。
-
-运行 `pnpm build --target app --platform android --runtime auto --debug` 可使用 `@h-ai/capacitor` 提供的 SDK 镜像。目标 ARM ABI 由应用的 Gradle 工程和原生插件决定。iOS 使用 macOS/Xcode，桌面使用对应系统的 Tauri 工具链。签名与归档目录见 [原生和离线条件](../getting-started/build.md#原生和离线条件)。
-
-影响与确认：权限被拒、设备不可用、取消及存储故障应有明确结果；原生 TokenStorage 失败拒绝 Promise，不能静默换成不安全存储。push 设置阶段超时为30秒，close/cleanup 返回 HaiResult，清理失败保留待重试句柄。APK 构建后还需在目标设备验收安装、启动、推送和安全存储。
+后端令牌绑定到当前账号对应的设备记录，注销时撤销绑定。先拒绝一次授权，确认页面仍可查看订单，再授权并从真实渠道发一条通知。点击通知后校验目标订单的访问权限。桌面壳和 Web 继续使用同一个业务契约，按宿主能力提供通知入口。 [Capacitor 推送配置](../configuration/capacitor.md) · [注册与监听 API](../function/capacitor.md)

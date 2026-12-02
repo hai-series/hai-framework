@@ -87,12 +87,12 @@ Use lifecycle modules in dependency order with `init → use → close`, checkin
 
 ## Reading paths
 
-| Your task                                             | Reading path                                                                                                                            |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Evaluate or create an app                             | [Understand the framework](docs/usage/overview/README.en.md) → [Create and deliver an app](docs/usage/getting-started/README.en.md)     |
-| Implement a feature or integrate an agent             | [Develop application features](docs/usage/development/README.en.md) → [Module APIs](docs/usage/function/README.en.md)                   |
-| Manage configuration, deployments, or incidents       | [Configuration and defaults](docs/usage/configuration/README.en.md) → [Deploy and operate](docs/usage/operations/README.en.md)          |
-| Maintain the framework or work with coding assistants | [Project guidance](AGENTS.md) → [AI documentation index](LLMS.txt) → [Maintenance and verification](docs/usage/governance/README.en.md) |
+| Your task                                             | Reading path                                                                                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Evaluate or create an app                             | [Understand the framework](docs/usage/overview/README.en.md) → [Build an order operations console](docs/usage/getting-started/README.en.md) |
+| Implement a feature or integrate an agent             | [Develop application features](docs/usage/development/README.en.md) → [Module APIs](docs/usage/function/README.en.md)                       |
+| Manage configuration, deployments, or incidents       | [Configuration and defaults](docs/usage/configuration/README.en.md) → [Deploy and operate](docs/usage/operations/README.en.md)              |
+| Maintain the framework or work with coding assistants | [Project guidance](AGENTS.md) → [AI documentation index](LLMS.txt) → [Maintenance and verification](docs/usage/governance/README.en.md)     |
 
 ## Development
 
@@ -107,7 +107,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI checks types, builds, runtime behavior, and browser flows in stages. A separate workflow verifies native packaging. See the [CI guide](docs/ci.md) and [verification guide](docs/usage/governance/verification.md) for requirements and evidence involving containers, middleware, models, and target devices.
+CI checks types, builds, runtime behavior, and browser flows in stages. A separate workflow verifies native packaging. See the [CI guide](.agents/instructions/ci.md) and [verification guide](docs/usage/governance/verification.md) for requirements and evidence involving containers, middleware, models, and target devices.
 
 ## License
 

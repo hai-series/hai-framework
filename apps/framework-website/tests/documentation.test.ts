@@ -21,7 +21,7 @@ describe('公开手册的静态阅读契约', () => {
   it('相对文档、图片、源码链接在根路径保持正确，私有路径不发布', () => {
     expect(docLink('configuration/README.md', base)).toBe('/docs/configuration/')
     expect(contentHref('../images/auth-login-split.png', 'configuration/runtime.md', base)).toBe('/guide-images/auth-login-split.png')
-    expect(contentHref('../configuration/runtime.md#日志采集与隐私', 'development/ui.md', base)).toBe('/docs/configuration/runtime/#%E6%97%A5%E5%BF%97%E9%87%87%E9%9B%86%E4%B8%8E%E9%9A%90%E7%A7%81')
+    expect(contentHref('../configuration/runtime.md#日志采集与隐私', 'development/frontend-backend.md', base)).toBe('/docs/configuration/runtime/#%E6%97%A5%E5%BF%97%E9%87%87%E9%9B%86%E4%B8%8E%E9%9A%90%E7%A7%81')
     expect(contentHref('../../../packages/core/README.md', 'configuration/runtime.md', base)).toBe('https://github.com/hai-series/hai-framework/blob/main/packages/core/README.md')
     expect(contentHref('C:/private/report.md', 'README.md', base)).toBe('#')
     expect(contentHref('../../tmp/private.md', 'README.md', base)).toBe('#')
@@ -71,6 +71,23 @@ describe('公开手册的静态阅读契约', () => {
     expect(translated?.sections.some(section => section.id === 'config-api')).toBe(true)
     expect(translated?.sections.map(section => section.html).join('')).toContain('href="/docs/function/core/"')
     expect(await getDocumentPage({ slug: 'missing', locale: 'en-US' }, base)).toBeUndefined()
+  })
+
+  it('合并章节的旧地址保留当前语言的入口，搜索只收录新章节', async () => {
+    for (const locale of ['zh-CN', 'en-US', 'ja-JP'] as const) {
+      const oldFile = 'development/acp-agent-compatibility.md'
+      const replacement = docLink('development/ai-acp.md', base, locale)
+      const oldHref = docLink(oldFile, base, locale)
+      const bookmarks = await getDocumentPage({
+        slug: docSlug(oldFile),
+        locale,
+      }, base)
+      expect(bookmarks?.sourceLocale).toBe(locale)
+      expect(bookmarks?.sections.some(part => part.html.includes(`${replacement}#agent-compatibility`))).toBe(true)
+      const entries = await searchIndex(base, locale)
+      expect(entries.find(entry => entry.href === replacement)?.sourceLocale).toBe(locale)
+      expect(entries.some(entry => entry.href === oldHref)).toBe(false)
+    }
   })
 
   it('缺译文时显示中文，并让侧栏、相关链接和搜索保留请求语言', async () => {

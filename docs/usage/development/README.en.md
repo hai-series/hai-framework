@@ -1,31 +1,14 @@
-# Develop application features
+# Development guide
 
-[Guide home](../README.en.md) · [Configuration reference](../configuration/README.en.md)
+Your order operations console is running. Use these guides to let operators find their orders, download receipts, get updates, or ask an assistant to explain the handling policy. Each chapter stands on its own. To build the same app from an empty folder, start with the [order console tutorial](../getting-started/README.en.md).
 
-Start with the guide for the flow you are building. Each guide describes how to connect the pieces and links to the settings it uses.
+| What I want to do | Guide | What to verify |
+| --- | --- | --- |
+| Build the list and connect the web app to the API | [Pages and APIs](frontend-backend.en.md) | The live API supplies the filtered results, with distinct loading, empty, and failure states |
+| Sign users in and restrict access to their orders | [Sign-in and authorization](authentication.en.md) | Guests, users without permission, and users requesting someone else's orders are handled correctly |
+| Save orders, reserve stock, and serve attachments | [Data, transactions, and attachments](data.en.md) | Failed writes roll back, and only authorized users can read attachments |
+| Classify orders, stream answers, and cite policy documents | [Models, streaming, and retrieval](ai.en.md) | Users can cancel a response and trace citations to a published policy |
+| Let an agent use tools in an authorized workspace | [ACP and Agent workspaces](ai-acp.en.md) | Users can recover a task after refresh and distinguish approval, cancellation, and completion |
+| Connect payments, notifications, and mobile devices | [Payments, notifications, and native apps](integrations.en.md) | Repeated payment events trigger fulfillment once, and push arrives on a real device |
 
-## Define the request and data boundaries
-
-Read [frontend, backend and API authorization](frontend-backend.md) for a separate API or a multi-client app. It explains what belongs in the request contract, on the server, and in the client. Follow [data, transactions and attachments](data.en.md) when persisting records or uploading files. Exercise failed operations and retries to check for partial writes or duplicate records.
-
-## Connect identity and the interface
-
-[Sign-in, password changes and sign-out](authentication.en.md) walks through entering the app, recovering access, and revoking sessions. [Layout and interactions](ui.md) covers forms, lists, dialogs, themes, and toasts, including loading, empty, and error states. Check permissions on the server for each operation.
-
-## Connect optional services
-
-[AI content, models and retrieval](ai.en.md) starts with rendering content and adds model calls and persistent stores. [Payments and native features](integrations.md) distinguishes local checks from provider sandbox and device tests.
-
-For an agent that works in a real project, see [ACP agents, workspaces and sessions](ai-acp.en.md). Choose a local, container, or remote service, set the main branch for each Git workspace, and follow the session, worktree, and release flows. The [multi-user agent workspace](agent.md) connects sign-in, ACP, knowledge, memory, audio, tool forms and editable artifacts; see the [application guide](../../../apps/agent/README.en.md).
-
-## Run a Node SSR build
-
-Current SvelteKit adapter-node 6 assumes `https` when neither `kit.paths.origin` nor a configured protocol header supplies the scheme. Plain HTTP access to the Node port can therefore cause form POSTs to return 403 for an origin mismatch; runtime `ORIGIN` has no effect. Use the project's existing build and startup scripts behind a trusted reverse proxy. For example, set `PROTOCOL_HEADER=x-forwarded-proto` and `HOST_HEADER=x-forwarded-host` before Node starts; the proxy removes incoming forwarding headers, validates the public Host, and rebuilds the scheme and Host headers. Restrict backend access to the proxy and terminate HTTPS TLS there. A fixed `kit.paths.origin` is compiled into the artifact and requires rebuilding when the hostname or scheme changes; runtime proxy settings allow one artifact to serve different environments.
-
-## Verify one complete flow
-
-Cover a successful action, an authorization refusal, and recovery from a failure. Check [operations and troubleshooting](../operations/feedback.en.md) for runtime issues and [verification](../governance/verification.en.md) for what each check can establish.
-
-Use the same package scripts as application users. Check default startup in the actual project directory with `pnpm dev`, loading its normal public and private environment files. Do not inject application settings, generate fallback keys or replace initial passwords. Execute frontend modules in a real browser and trigger server initialization through a page or health request. Ordinary E2E uses Playwright with a short configuration that calls existing `dev:test`, `start:test` or `preview` scripts. Report development startup, test-mode artifacts and production backends separately.
-
-Development and test example keyrings are supplied in `.env.dev` and `.env.test`; production uses separate private keys. Keep initial password changes, short sessions and notification scenarios in the test directory and explain their purpose. Restore mode files after each scenario. These scenarios do not replace ordinary startup checks.
+Before changing application logic, establish who issues and verifies each order, user, and tenant ID. A browser can submit an order ID. The server identifies the requester from the session and then checks access to that order. See the [configuration reference](../configuration/README.en.md) for defaults, the [module APIs](../function/README.en.md) for signatures and return types, and the [operations guide](../operations/README.en.md) for rollout steps.

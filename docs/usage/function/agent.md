@@ -1,6 +1,6 @@
 # Hai Agent 功能说明
 
-[配置](../configuration/agent.md) · [数据结构](../data/agent.md) · [Agent 支持清单](../development/acp-agent-compatibility.md)
+[配置](../configuration/agent.md) · [数据结构](../data/agent.md) · [Agent 支持清单](../development/ai-acp.md#agent-compatibility)
 
 Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作和交付产物的 SvelteKit 工作台。
 
@@ -98,7 +98,7 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
   → 执行结束，应用保存结果和摘要
 ```
 
-截图用例使用当前 SvelteKit 页面、真实登录和任务创建，由夹具回放 ACP 事件。运行 `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` 可生成桌面、暗色和窄屏证据。模型与真实终端的支持请按部署验证。 [浏览器用例](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 支持清单](../development/acp-agent-compatibility.md)
+截图用例使用当前 SvelteKit 页面、真实登录和任务创建，由夹具回放 ACP 事件。运行 `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` 可生成桌面、暗色和窄屏证据。模型与真实终端的支持请按部署验证。 [浏览器用例](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 支持清单](../development/ai-acp.md#agent-compatibility)
 
 <a id="assets-and-tools"></a>
 

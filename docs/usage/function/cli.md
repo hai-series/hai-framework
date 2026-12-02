@@ -353,4 +353,4 @@ mkdir -p .hai
 hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-先看 `releaseComplete` 与 `releases`，再按 `drift`、`skills` 和 `customizations` 处理版本与自定义内容。`modified` 为 `false` 表示这次预检仅检查工程。应用配置迁移和实际依赖更新在确认报告后单独执行。 [升级报告字段](../data/cli.md#upgrade-report) · [升级操作流程](../getting-started/upgrade.md)
+先看 `releaseComplete` 与 `releases`，再按 `drift`、`skills` 和 `customizations` 处理版本与自定义内容。`modified` 为 `false` 表示这次预检仅检查工程。应用配置迁移和实际依赖更新在确认报告后单独执行。 [升级报告字段](../data/cli.md#upgrade-report) · [升级操作流程](../getting-started/build.md#upgrade)

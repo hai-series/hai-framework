@@ -39,7 +39,7 @@ pnpm --filter agent dev
 
 ### ACP の操作
 
-会話で思考の要約を展開し、計画の確認、権限の承認、フォームへの入力ができます。結果パネルでツールを展開すると、提供された差分とターミナル出力を確認できます。狭い画面ではツールバーから結果ドロワーを開きます。入力欄で Agent が公開したスラッシュコマンドを選んで編集できます。ターンの間に ACP セッション設定を開くと、Agent が公開した編集可能な項目を変更できます。 [ACP 操作](../../docs/usage/function/agent.ja.md#acp-workspace) · [ACP 対応一覧](../../docs/usage/development/acp-agent-compatibility.md)
+会話で思考の要約を展開し、計画の確認、権限の承認、フォームへの入力ができます。結果パネルでツールを展開すると、提供された差分とターミナル出力を確認できます。狭い画面ではツールバーから結果ドロワーを開きます。入力欄で Agent が公開したスラッシュコマンドを選んで編集できます。ターンの間に ACP セッション設定を開くと、Agent が公開した編集可能な項目を変更できます。 [ACP 操作](../../docs/usage/function/agent.ja.md#acp-workspace) · [ACP 対応一覧](../../docs/usage/development/ai-acp.ja.md#agent-compatibility)
 
 ### インラインチャート
 

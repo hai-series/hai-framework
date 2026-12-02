@@ -39,7 +39,7 @@ If a chat submission response is lost, reopen the original task to recover the s
 
 ### ACP interactions
 
-Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/acp-agent-compatibility.md)
+Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/ai-acp.en.md#agent-compatibility)
 
 ### Inline charts
 

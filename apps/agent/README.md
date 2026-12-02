@@ -39,7 +39,7 @@ pnpm --filter agent dev                      # 使用开发配置启动，终端
 
 ### ACP 交互
 
-在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
+在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/ai-acp.md#agent-compatibility)
 
 ### 对话图表
 

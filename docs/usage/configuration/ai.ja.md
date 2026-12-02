@@ -361,7 +361,7 @@ a2a:
 | `acp.requestTimeout`<br>`acp.promptTimeout`<br>`acp.cancelTimeout` | 正の整数 = `30000` / `600000` / `5000` ms | 通常リクエスト、プロンプトのターン、キャンセル後に終了状態を待つ期限。 |
 | `acp.maxContentBytes`<br>`acp.maxPendingEvents`<br>`acp.workerIdleTimeoutMs` | 正の整数 = `8388608` バイト / `1024`<br>整数 1000–86400000 = `300000` ms | ターン入力と累積出力の上限、待機中イベント数、処理中の仕事がないワーカーの回収までの時間。 |
 
-管理型実行は `acp.agents[].environmentIds` から Runner の `environments[].id` を参照します。API と実行ノードはデータベースと設定を共有します。オフラインタスクには `networkPolicy: offline` を使い、ゲートウェイへの接続が必要な場合は Runner に管理された内部ネットワークを設定します。遠隔エージェントと Git の資格情報はサービスプロセスが環境から読み込みます。プロジェクトと利用者のアクセスはホストが認可します。 [Runner の環境設定](runner.ja.md) · [ACP エージェントの互換性](../development/acp-agent-compatibility.md)
+管理型実行は `acp.agents[].environmentIds` から Runner の `environments[].id` を参照します。API と実行ノードはデータベースと設定を共有します。オフラインタスクには `networkPolicy: offline` を使い、ゲートウェイへの接続が必要な場合は Runner に管理された内部ネットワークを設定します。遠隔エージェントと Git の資格情報はサービスプロセスが環境から読み込みます。プロジェクトと利用者のアクセスはホストが認可します。 [Runner の環境設定](runner.ja.md) · [ACP エージェントの互換性](../development/ai-acp.ja.md#agent-compatibility)
 
 <a id="acp-defaults"></a>
 

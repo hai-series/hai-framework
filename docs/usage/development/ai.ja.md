@@ -1,51 +1,100 @@
-# AI コンテンツの表示、モデル呼び出し、文書検索
+# モデル・ストリーミング・検索
 
-[機能別ガイド](README.ja.md) · [AI の設定](../configuration/ai.ja.md) · [AI API](../function/ai.ja.md)
+注文運用コンソールに二つの小さな機能を加えます。まずモデルに対応担当を提案させ、次に「未払い注文はいつ取り消せるか」を出典付きで回答します。モデルは提案を返し、注文サービスが注文を変更するか判断します。
 
-必要な機能を一つずつ追加して結果を確認します。Markdown はクライアント側で表示できます。会話にはサーバー上のモデル設定が必要です。非公開文書を検索するには分割、埋め込み、保存、認可も必要です。
+<a id="configure-model"></a>
 
-## まずコンテンツを表示する
+## 担当の候補を決まった形式で受け取る
 
-Svelte 5 のコンポーネントで `@h-ai/ui` の `MarkdownRenderer` を使います。短い Markdown を読みやすい大きさで表示し、対応するインライン HTML が必要な場合は `allowHtmlTags` を設定します。同じ文書を狭い画面で開き、コードのコピー、ダークテーマの見出しと表を確認します。編集と Mermaid では、同じ内容を使ってプレビューとソースの切り替えも試します。 [UI リファレンス](../function/ui.ja.md#theme-locale-guide)
-
-ローカルで試すには、リポジトリで `pnpm --filter ai-playground dev` を実行して実験画面の導入ガイドを開きます。ストリーム処理、ファイル解析、トークン管理、関数ツール、ローカル MCP はモデル認証情報を用意する前にも試せます。
-
-## モデルを呼び出して出力を検証する
-
-テスト用モデルを設定し、サーバー環境から認証情報を渡して `ai.init()` の結果を確認します。設定に登録した ID はカタログの項目を選び、項目の `model` はプロバイダーに送るモデル名です。 [モデルの設定と選択](../configuration/ai.ja.md#llm)
-
-`ai.llm.generateObject()` に Zod Schema を渡します。既定の `responseFormat: 'json_schema'` は JSON Schema を送信し、名前の既定値は `result` です。一般的な JSON モードだけを提供するゲートウェイでは `'json_object'` を使います。どちらもローカルで検証し、`maxRepairs` の既定値では一度やり直します。
+サーバーの AI 設定にモデルと秘密の資格情報を登録し、初期化後に関数を呼び出します。顧客の氏名や住所を除いて問題を要約し、`summary` として渡します。例は AI を初期化した Node.js サーバー用です。`zod` を直接読み込む場合は依存関係に追加します。
 
 ```ts
 import { ai } from '@h-ai/ai'
 import { z } from 'zod'
-import process from 'node:process'
 
-// AI を初期化してから、設定したモデルで文字列のタイトルを生成して検証する。
-const result = await ai.llm.generateObject({
-  schema: z.object({ title: z.string() }),
-  messages: [{ role: 'user', content: 'リリース確認表のタイトルを作成してください。' }],
-  responseFormat: 'json_object',
-})
-if (!result.success)
-  throw new Error(result.error.message)
-process.stdout.write(`${result.data.title}\n`)
+const Triage = z.object({ team: z.enum(['shipping', 'billing', 'support']) })
+
+export function suggestTeam(summary: string) {
+  // 匿名化した要約を渡す。成功時の data.team はスキーマ検証済みの候補。
+  return ai.llm.generateObject({
+    schema: Triage,
+    messages: [
+      { role: 'system', content: 'Suggest a queue for this order issue.' },
+      { role: 'user', content: summary },
+    ],
+  })
+}
 ```
 
-選ばれたモデルとタイトルを確認します。無効な認証情報、未登録モデル、キャンセル、タイムアウトも試します。失敗時は追跡 ID を残し、実際の接続はプロバイダーの応答で確認します。
+呼び出し側は `success` を確認し、`data.team` を利用者に提示して確認を取ります。既定は `json_schema` です。汎用 JSON をサポートするゲートウェイでは `responseFormat: 'json_object'` を選べます。どちらもローカルでスキーマを検証します。[モデルとプロトコルの設定](../configuration/ai.ja.md) · [モデル API](../function/ai.ja.md)
 
-## 履歴、メモリ、文書インデックスを保存する
+<a id="streaming"></a>
 
-開発では一時ストアを使えます。プロセスをまたぐ保存には、共有 RelDB とネットワーク VecDB を AI より先に起動するか、アプリの共有ストアを渡します。`objectId` には認証済みユーザーを使い、別インスタンスからの読み取りと、別ユーザーからの拒否を確認します。`ai.memory.scoped({ objectId })` に空白だけの ID を渡すと例外になります。 [AI の保存設定](../configuration/ai.ja.md)
+## 回答を逐次表示し、中止できるようにする
 
-ネイティブメモリはリレーショナルレコードを確定し、その後でベクターを同期します。書き込み成功時点でもインデックスが同期中の場合があります。ストアの復旧後は共有インスタンスが未完了分を再開できます。保存済みレコードと ID で、同期の遅延と書き込み失敗を区別します。Qdrant を共有するアプリには個別の DB と `memory.vectorNamespace` を割り当てます。 [共有 Qdrant](../configuration/ai.ja.md#shared-qdrant)
+HTTP または業務リクエストから `AbortSignal` を渡し、`append` をサーバーのストリーミング応答につなぎます。例では固定の質問を使います。実際のアプリでは、モデルに渡す内容へのアクセスを先に確認します。
 
-文書検索では、コレクションと同じ次元の埋め込みモデルを使います。公開テスト文書を導入して版、チャンク、出典、想定した検索結果を確認し、新しい版に差し替えた後も旧版が見えないことを確認します。分割が失敗した場合は入力や設定を直してから埋め込みを作ります。 [Datapipe](../function/datapipe.ja.md) · [ナレッジ API](../function/ai.ja.md#knowledge)
+```ts
+import { ai } from '@h-ai/ai'
 
-## ツール、音声、エージェントをつなぐ
+export async function streamExplanation(
+  signal: AbortSignal,
+  append: (delta: string) => void,
+) {
+  // ホストの中止シグナルをモデルに渡す。反復中のエラーは呼び出し側で扱う。
+  for await (const chunk of ai.llm.chatStream({
+    messages: [{ role: 'user', content: 'What does a pending order mean?' }],
+    signal,
+  })) {
+    // 役割、使用量、終了理由だけのチャンクもある。本文があるときだけ渡す。
+    const delta = chunk.choices[0]?.delta?.content
+    if (delta)
+      append(delta)
+  }
+}
+```
 
-サーバーが認証した本人と実際の引数でツールを認可します。登録済みの外部 MCP ツールは呼び出しごとに接続を作ります。切断後に書き込みを再試行する前に外部結果を確認します。ACP エージェント用のブローカーは実行ノードに配置し、セッションに許可したツールを割り当てます。 [MCP API](../function/ai.ja.md#mcp) · [ACP ツールのチュートリアル](../getting-started/acp-tools.ja.md)
+ストリームの反復中に例外が発生することがあります。中止と上流障害を区別し、受信済みの本文を残して結果を画面に示します。ブラウザーでは `MarkdownRenderer` を使えます。通常の回答では HTML タグを無効のままにします。短い回答が逐次届くか、停止ボタンでサーバーのシグナルが中止されるか、上流が途中で失敗した場合も確認します。[表示と編集のコンポーネント](../function/ui.ja.md)
 
-音声と画像は対応素材を使い、ファイルサイズ、時間上限、キャンセルをプロバイダーで確かめます。A2A には `SendMessage`、`SendStreamingMessage`、`GetTask`、`CancelTask`、`SubscribeToTask` を使い、タスク ID で結果を追います。`ai` を読み込み、SDK メッセージを組み立てて `ai.AgentEvent` で実行イベントにします。 [音声 API](../function/ai.ja.md#audio) · [A2A API](../function/ai.ja.md#a2a)
+<a id="policy-retrieval"></a>
 
-ACP を使うと、ローカルプロセス（`embedded`）、管理 Podman/Docker コンテナ（`builtin-service`）、リモートのネイティブ HTTP または WebSocket サービス（`custom-service`）に接続できます。対象エージェントのトランスポート、Git のメインブランチ、セッションで使う worktree を設定します。変更の公開にはアプリが認可した操作を使用します。 [ACP ガイド](ai-acp.ja.md)
+## 対応ルールを公開し、出典付きで回答する
+
+1. Embedding と対応する VecDB を設定します。必要な関係データベースとベクトルストアを AI より先に初期化します。コレクションの次元数は Embedding モデルに合わせます。
+2. `ai.knowledge.setup({ collection })` でコレクションを用意し、`ai.knowledge.ingest({ collection, documentId, content })` で本文を公開します。アプリ側の文書 ID、タイトル、版と関連付けます。各 `success` と取り込み結果を確認します。新しい版が公開されるまで検索では公開済みの版を使います。
+3. HTTP ルートでは IAM セッションとアプリの ACL でコレクションを特定してから、次の関数を呼びます。担当者は自分のテナントが公開したルールを参照できます。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function askPolicy(authorizedCollection: string, question: string) {
+  // アプリが許可したコレクション内で検索する。成功すると answer と citations を返す。
+  return ai.knowledge.ask(question, { collection: authorizedCollection, topK: 4 })
+}
+```
+
+公開エンドポイントにも別の権限が必要です。担当者が承認した Markdown を渡し、認可済みのサーバーでテナント設定から `collection` を特定します。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function publishPolicy(collection: string, approvedMarkdown: string) {
+  // Embedding モデルの次元数に合うコレクションを準備する。失敗時は本文を保存しない。
+  const ready = await ai.knowledge.setup({ collection })
+  if (!ready.success)
+    return ready
+
+  // 同じ文書 ID で版を公開する。この取込では分割とベクトル化を行い、実体抽出を省く。
+  return ai.knowledge.ingest({
+    collection,
+    documentId: 'cancellation-policy',
+    title: 'Order cancellation policy',
+    content: approvedMarkdown,
+    enableEntityExtraction: false,
+  })
+}
+```
+
+成功時は `data.answer` と `data.citations` を表示します。出典が見つからない場合は根拠不足を伝え、原文を確認できるようにします。版の差替え、公開取消、該当なし、別テナントからの検索を確認します。
+
+必要に応じてツール、MCP、音声、A2A を追加します。ツールの呼び出しごとに業務サービスが権限を確認します。継続的に作業領域を使うエージェントには[ACP と Agent ワークスペース](ai-acp.ja.md)を参照してください。[知識・記憶・音声 API](../function/ai.ja.md) · [AI Playground の実行例](../../../apps/ai-playground/README.md)

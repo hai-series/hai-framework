@@ -365,7 +365,7 @@ a2a:
 | `acp.requestTimeout`<br>`acp.promptTimeout`<br>`acp.cancelTimeout` | positive int = `30000` / `600000` / `5000` ms | Ordinary request timeout, prompt-turn timeout and the wait for a terminal state after cancellation. |
 | `acp.maxContentBytes`<br>`acp.maxPendingEvents`<br>`acp.workerIdleTimeoutMs` | positive int = `8388608` bytes / `1024`<br>int 1000–86400000 = `300000` ms | Turn input and cumulative output cap, pending-event limit, and idle shutdown time for a worker with no in-flight work. |
 
-Managed executions reference Runner’s `environments[].id` values through `acp.agents[].environmentIds`. API and execution nodes share the database and configuration. Offline tasks use `networkPolicy: offline`. Configure a controlled internal network in Runner when tasks require a deployed gateway. Service processes resolve remote agent and Git credential references. The host authorizes access to projects and user scopes. [Runner environment configuration](runner.en.md) · [ACP agent compatibility](../development/acp-agent-compatibility.md)
+Managed executions reference Runner’s `environments[].id` values through `acp.agents[].environmentIds`. API and execution nodes share the database and configuration. Offline tasks use `networkPolicy: offline`. Configure a controlled internal network in Runner when tasks require a deployed gateway. Service processes resolve remote agent and Git credential references. The host authorizes access to projects and user scopes. [Runner environment configuration](runner.en.md) · [ACP agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 <a id="acp-defaults"></a>
 

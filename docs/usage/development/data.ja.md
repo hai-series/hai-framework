@@ -1,74 +1,90 @@
-# データの読み書き、トランザクション、ファイル操作
+# データ・トランザクション・添付ファイル
 
-[機能別ガイド](README.ja.md) · [データ設定（中国語）](../configuration/data.md)
+注文と在庫は RelDB、短時間の集計は Cache、領収書の内容は Storage に置きます。状態とアクセス権限は DB の注文や添付の記録から判断し、キャッシュとリンクはその記録を基に作ります。
 
-注文レコードを例にします。正式なデータを RelDB、一時値や共有状態を Cache、添付を Storage に保存し、Datapipe でテキストを処理します。各モジュールの戻り値で、対象が存在しない場合と接続先の障害を区別します。
+<a id="order-transaction"></a>
 
-## ローカル開発を準備する
+## 注文の作成と在庫の確保を同時に行う
 
-隔離した環境では SQLite、メモリキャッシュ、ローカルファイルを使用できます。複数の本番インスタンスで状態を共有する場合は、接続できる DB、Redis、共有オブジェクトストアを選びます。設定を読み込んで検証してから各モジュールを使います。 [RelDB の設定](../configuration/reldb.ja.md) · [Cache の設定](../configuration/cache.ja.md) · [Storage の設定](../configuration/storage.ja.md)
-
-## 一方が失敗したら両方の書き込みを取り消す
-
-たとえば注文作成と在庫の確保は同じトランザクションで実行します。トランザクションの終了操作は一度だけです。コミットまたはロールバックの開始後、新しい照会と繰り返しの終了操作は `TRANSACTION_FAILED` になります。最初に開始した操作の結果を待ってから失敗に対処します。
-
-Node プロジェクトに RelDB を追加します。以下を `rollback.mts` として保存して `node rollback.mts` を実行します。最初の書き込みで注文を追加し、同じ主キーでもう一度追加します。二回目が失敗して例外を投げると、最初の書き込みも取り消されます。
-
-```sh
-pnpm add --allow-build=better-sqlite3 @h-ai/reldb
-```
+RelDB を初期化したサーバーで使います。マイグレーションで `orders(id, status)` と `stock(sku, available)` を作成し、それぞれ `id` と `sku` を主キーにします。`orderId` はアプリで発行し、利用者が指定した `sku` は検証します。例の `?` は SQLite と MySQL 用です。PostgreSQL のパラメーターは RelDB の資料を参照してください。例では一商品を一個確保します。明細や業務監査が注文と一緒に確定する必要があれば、同じトランザクションに入れます。
 
 ```ts
 import { reldb } from '@h-ai/reldb'
-import process from 'node:process'
 
-const ready = await reldb.init({ type: 'sqlite', database: ':memory:' })
-if (!ready.success)
-  throw new Error(ready.error.message)
-
-try {
-  const table = await reldb.sql.execute('CREATE TABLE example_orders (id TEXT PRIMARY KEY, title TEXT NOT NULL)')
-  if (!table.success)
-    throw new Error(table.error.message)
-
-  // order-1 を追加し、同じ主キーで制約エラーを発生させる。
-  const result = await reldb.tx.wrap(async (tx) => {
-    const sql = 'INSERT INTO example_orders (id, title) VALUES (?, ?)'
-    const saved = await tx.execute(sql, ['order-1', 'First order'])
+export function createOrder(orderId: string, sku: string) {
+  return reldb.tx.wrap(async (tx) => {
+    // パラメーター化した SQL で注文を追加する。DB エラーでコールバックを抜け、ロールバックする。
+    const saved = await tx.execute(
+      'INSERT INTO orders (id, status) VALUES (?, ?)',
+      [orderId, 'pending'],
+    )
     if (!saved.success)
       throw new Error(saved.error.message, { cause: saved.error })
-    const duplicate = await tx.execute(sql, ['order-1', 'Duplicate order'])
-    if (!duplicate.success)
-      throw new Error(duplicate.error.message, { cause: duplicate.error })
-  })
-  if (result.success)
-    throw new Error('Expected a duplicate-key failure')
 
-  // トランザクションの外で照会する。ロールバック後は 0 行になる。
-  const rows = await reldb.sql.query<{ id: string }>('SELECT id FROM example_orders')
-  if (!rows.success)
-    throw new Error(rows.error.message)
-  if (rows.data.length !== 0)
-    throw new Error('Expected the first insert to be rolled back')
-  process.stdout.write(`Rows after rollback: ${rows.data.length}\n`)
-}
-finally {
-  const closed = await reldb.close()
-  if (!closed.success)
-    throw new Error(closed.error.message)
+    // 在庫がある行だけを更新し、更新行がなければトランザクションを中止する。
+    const reserved = await tx.execute(
+      'UPDATE stock SET available = available - 1 WHERE sku = ? AND available > 0',
+      [sku],
+    )
+    if (!reserved.success)
+      throw new Error(reserved.error.message, { cause: reserved.error })
+    if (reserved.data.changes !== 1)
+      throw new Error('Stock unavailable')
+
+    return { orderId }
+  })
 }
 ```
 
-`Rows after rollback: 0` が表示されます。`reldb.tx.wrap()` のコールバックが正常終了するとコミットされます。失敗した `HaiResult` を普通に返した場合も同じです。元の業務エラーを返す場合は、明示的にトランザクションを開始し、`rollback()` または `commit()` の結果を確認します。 [RelDB のトランザクション](../function/reldb.ja.md#transactions)
+トランザクションの戻り値の `success` を確認します。在庫を 1 にして作成すると、処理待ちの注文が 1 件できて、在庫が 0 になります。別の注文 ID でもう一度試すと失敗し、最初の注文だけが残ります。コールバックが失敗オブジェクトを通常の戻り値として返すと、`wrap` はコミットを試みます。決まった業務エラーをそのまま返す必要があればトランザクションを明示的に開始し、ロールバックの結果を確認します。[SQL パラメーターとトランザクション](../function/reldb.ja.md)
 
-## 共有バックエンドを検証する
+## 表示用データをキャッシュする
 
-PostgreSQL や MySQL では、隔離 DB、最小限の権限を持つアカウント、信頼できる証明書を使います。接続設定を注入し、検証、初期化、読み取り専用クエリの順に確認します。証明書拒否とタイムアウトを試し、接続プールの待ち時間と SQL の実行期限を別々に確認します。Schema の変更前にバックアップします。MySQL の DDL は暗黙コミットする場合があるため、再試行できる手順にします。 [DB 接続と TLS（中国語）](../configuration/data.md#数据库类型与地址)
+全利用者が見られる集計値をアプリで取得し、シリアライズ可能な `summary` として `cache.kv.set('orders:summary:day', summary, { ex: 60 })` で保存できます。利用者別やテナント別の集計ではキーにもその範囲を含めます。読取時は `success` を確かめ、成功時の `data === null` はキャッシュミスとして DB を読みます。`nx` 指定時の `data === false` は元の値が残ったことを表します。注文更新後は必要な整合性に合わせて集計を無効化します。[Cache の読取と条件付き書込](../function/cache.ja.md)
 
-Cache は期限切れ、条件付き書き込み、ロックの所有権を確認します。メモリの各データ型は同じキー空間を共有します。期限切れは存在しないキーとして扱い、データ型が異なる操作は失敗します。Redis Cluster の複数キー操作はハッシュスロットを合わせます。条件付き書き込みは戻り値の真偽を確認し、ロックの延長や解放には所有者を渡します。 [Cache API](../function/cache.ja.md)
+Cache 初期化後、テナント別集計を事前に保存できます。二つのリクエストが同時に書き込むと、保存された方だけが `success: true, data: true` を受け取ります。
 
-非公開ファイルでは、サーバーでキーを認可してから短期 S3 URL を発行します。権限のないキーと期限切れ URL を試します。一括削除では項目ごとの結果を確認し、結果不明なら現時点のオブジェクトを照合します。ローカルファイルは `.hai-storage-meta/` と一緒にバックアップします。必要なメタデータを失ったファイルの読み出しは失敗します。 [Storage API](../function/storage.ja.md)
+```ts
+import { cache } from '@h-ai/cache'
 
-## テキストを整形して分割する
+export function cacheDailySummary(
+  tenantId: string,
+  summary: { pending: number, shipped: number },
+) {
+  // 信頼できるセッションからテナント ID を取得する。例はそのテナント内の注文を集計する。
+  const key = `orders:tenant:${tenantId}:daily-summary`
+  // 60 秒キャッシュする。nx は期限切れや無効化まで既存の集計を保つ。
+  return cache.kv.set(key, summary, { ex: 60, nx: true })
+}
+```
 
-元資料とチャンクの順序を保存します。`abcdefghij` を文字単位で分けると、`maxSize: 4`、`overlap: 0` は `abcd`、`efgh`、`ij`、`overlap: 1` は `abcd`、`defg`、`ghij` になります。重複は前後の文脈を残す一方で、埋め込み処理と保存量が増えます。分割に失敗したら入力または設定を修正してから埋め込みを行います。 [Datapipe の例](../function/datapipe.ja.md#text-import-guide)
+<a id="private-attachments"></a>
+
+## 許可された利用者にだけリンクを発行する
+
+添付にはアプリが生成したオブジェクトキーを付け、所属する注文を DB に記録します。例は非公開ストレージを設定したサーバーで使います。セッションから `userId` を取り、取得可能な領収書を探す `findAuthorizedKey` を実装します。Local ストレージではアプリの認可済みダウンロードルートからファイルを提供できます。[Storage の設定](../configuration/storage.ja.md)
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+import { storage } from '@h-ai/storage'
+
+export async function createReceiptLink(
+  userId: string,
+  orderId: string,
+  findAuthorizedKey: (userId: string, orderId: string) => Promise<string | null>,
+) {
+  // 認証済みユーザーが読める注文の領収書を検索し、DB に保存されたキーを使う。
+  const key = await findAuthorizedKey(userId, orderId)
+  if (!key)
+    return core.err(HaiCommonError.NOT_FOUND)
+
+  // 署名できれば 5 分間有効な URL を返し、失敗結果は呼び出し側へ返す。
+  return storage.presign.getUrl(key, { expiresIn: 300 })
+}
+```
+
+領収書を取得できること、別アカウントにはリンクが発行されないこと、期限切れリンクが失敗することを確認します。有効期間中は受け取った人が使えるため、リンクをログに残さないでください。一括削除では各オブジェクトの結果を確認し、結果が不明なら実際の格納状況を確かめます。[署名付きダウンロードとオブジェクトごとの結果](../function/storage.ja.md)
+
+## ローカルから共有サービスへ切り替える
+
+開発機では SQLite、インメモリー Cache、ローカルファイルを使えます。複数ノードでは注文、セッション、添付に共有サービスを使い、別ノードから書込後の読取、セッション無効化、オブジェクトの認可を確認します。移行前にバックアップからの復元を確認し、イメージの切戻しとデータ復旧を別々に試します。領収書や対応ルールを検索対象にする場合は、Datapipe でテキストを整形、分割して出典を残し、[AI の検索](ai.ja.md#policy-retrieval)につなぎます。[データ設定](../configuration/data.md) · [Datapipe のテキスト取込](../function/datapipe.ja.md#text-import-guide)

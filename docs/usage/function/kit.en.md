@@ -39,7 +39,7 @@ import { kit } from '@h-ai/kit'
 export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
 ```
 
-Run `pnpm dev` and request `/api/status` at the address printed in the terminal. Expect HTTP 200, `X-Request-Id`, and `{"success":true,"data":{"status":"ready"}}`. [Add authorization, rate limits, and transport encryption](../getting-started/kit.en.md#quick-start)
+Run `pnpm dev` and request `/api/status` at the address printed in the terminal. Expect HTTP 200, `X-Request-Id`, and `{"success":true,"data":{"status":"ready"}}`. [Permission checks](../getting-started/kit.en.md)
 
 <a id="api-reference"></a>
 
@@ -47,7 +47,7 @@ Run `pnpm dev` and request `/api/status` at the address printed in the terminal.
 
 Look up API inputs, return values, and integration options. Each scenario uses Orders Console. The tutorial above walks through the app from installation to deployment.
 
-See the equivalent Serv scenarios for [initial setup](../getting-started/serv.en.md#quick-start) · [access policy](serv.en.md#request-access-example) · [rate limiting and reset](serv.en.md#rate-limit-example) · [authentication and permissions](serv.en.md#authorization-example) · [input validation](serv.en.md#validation-example) · [encrypted transport](serv.en.md#transport-example).
+See the equivalent Serv scenarios for [initial setup](serv.en.md#quick-start) · [access policy](serv.en.md#request-access-example) · [rate limiting and reset](serv.en.md#rate-limit-example) · [authentication and permissions](serv.en.md#authorization-example) · [input validation](serv.en.md#validation-example) · [encrypted transport](serv.en.md#transport-example).
 
 Import `kit` from `@h-ai/kit` on the server. The browser condition exposes client tools, in-memory tokens, CRUD, permission matching, locale and configuration helpers. In SvelteKit browser code, `@h-ai/kit/client` also provides the SvelteKit navigation adapter. `@h-ai/kit/adapter` runs at build time. The server root provides `kit.crypto`. In the browser, use `kit.guard.matchPermission()` to decide which menu actions to display. Use server-side guards such as `kit.guard.require()` to authorize requests.
 
@@ -155,9 +155,9 @@ For example, `kit.createHandle({ logging: true, auth: { verifyToken, protectedPa
 
 #### Scenario: Encrypt order preferences stored in the browser
 
-Add `crypto: { crypto, encryptedCookies: ["order_preferences"] }` to the existing hook options. Use the Crypto instance from [step 5](../getting-started/kit.en.md#orders-console-transport), or initialize it separately if transport is disabled. Set `HAI_KIT_COOKIE_KEY` to 32 hexadecimal characters for development. The setting applies to the named cookie.
+In the existing hook set `crypto: { crypto, encryptedCookies: ["order_preferences"] }` with an initialized Crypto instance. Set a 32-character hexadecimal HAI_KIT_COOKIE_KEY in development. The setting only affects selected cookies.
 
-Add `src/routes/api/v1/orders/preferences/+server.ts`. Use POST when the operator switches to compact mode and GET to read the preference after reload. Include this route in `protectedPaths` from [step 3](../getting-started/kit.en.md#orders-console-auth).
+Add `src/routes/api/v1/orders/preferences/+server.ts`. Use POST when the operator switches to compact mode and GET to read the preference after reload. Include this route in `protectedPaths` from [Session authentication](#auth).
 
 ```ts
 import { kit } from '@h-ai/kit'
@@ -181,13 +181,13 @@ When the operator switches mode, `Set-Cookie` contains an encrypted `order_prefe
 
 #### Scenario: Require sign-in for admin pages and share a rate limit across instances
 
-Keep the [session and permissions from step 3](../getting-started/kit.en.md#orders-console-auth) and the [HTTP options from step 4](../getting-started/kit.en.md#orders-console-access). Use the same Redis namespace for multiple replicas or an in-memory counter on one process. For a management page that needs a sign-in redirect, include its path in `protectedPaths`, set `loginUrl: base + "/auth/login"`, and keep the login path in `publicPaths`. Unauthenticated API calls return 401.
+Configure session validation and protected paths in the SvelteKit hook, then enable rate limiting. Replicas share a Redis counter namespace. A single process can use an in-memory counter. Keep the sign-in route public. [Rate-limit configuration](../configuration/kit.en.md#http-rate-limit)
 
 <a id="rate-limit-example"></a>
 
 #### Scenario: Verify a rate limit and its reset with three requests
 
-Start the app with the single-process settings from [step 4](../getting-started/kit.en.md#orders-console-access). In a fresh window, send these three requests from the same terminal. Expect HTTP 200 twice, then HTTP 429. Check `Retry-After`, `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset`. Wait the number of seconds in `Retry-After` and send a new request to verify that it returns 200. With shared Redis, use different replicas to verify that they share the same allowance.
+Register a GET /api/v1/status test endpoint and configure a quota of two requests per ten seconds. Send the three requests below from a new shell. Expect HTTP 200 twice and then 429. Check recovery after Retry-After. [Rate-limit configuration](../configuration/kit.en.md#rate-limit-config-example)
 
 ```sh
 for attempt in 1 2 3; do
@@ -199,7 +199,7 @@ done
 
 #### Scenario: Allow only the partner network to read reports
 
-[Step 4](../getting-started/kit.en.md#orders-console-access) adds the partner endpoint to this console and gives the trusted IPs to verify 200 and 403. On a subdirectory deployment, update the matching request pathname as shown in [step 5](../getting-started/kit.en.md#orders-console-transport).
+Add a partner report route, then use the configuration example to accept only the designated network forwarded by a trusted proxy. For a subpath deployment include the mount prefix in the rule. [Access configuration](../configuration/kit.en.md#request-access)
 
 <a id="orders-console-diagnostics"></a>
 
@@ -227,7 +227,7 @@ Check a preview response for the `Server-Timing` metric. Errors already mapped b
 
 #### Scenario: Restrict the order approval page to authorized staff
 
-Add the approval page at `src/routes/admin/orders/approve/+page.svelte`. Include `base + "/admin/orders/approve"` in `auth.protectedPaths` from [step 3](../getting-started/kit.en.md#orders-console-auth) and add the following custom guard. `auth.loginUrl` supplies the sign-in redirect.
+Add the approval page at `src/routes/admin/orders/approve/+page.svelte`. Include `base + "/admin/orders/approve"` in `auth.protectedPaths` from [Session authentication](#auth) and add the following custom guard. `auth.loginUrl` supplies the sign-in redirect.
 
 ```ts
 guards: [{
@@ -360,7 +360,20 @@ Export the result of `kit.handler(fn)` as an HTTP method from `+server.ts`. A th
 
 #### Scenario: Let only users with write permission preview an order
 
-[Step 2](../getting-started/kit.en.md#orders-console-validation) adds the order preview and validates its body. [Step 3](../getting-started/kit.en.md#orders-console-auth) adds the permission check to the same handler with the same URL, file, and input.
+Validate input in src/routes/api/v1/orders/preview/+server.ts. With a session hook in place, use the following handler to check orders:write before parsing the body.
+
+```ts
+import { kit } from '@h-ai/kit'
+import { z } from 'zod'
+
+const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
+
+export const POST = kit.handler(async ({ locals, request }) => {
+  kit.guard.require(locals.session, 'orders:write')
+  const input = await kit.validate.body(request, PreviewInputSchema)
+  return kit.response.ok({ preview: input })
+})
+```
 
 After starting the app with the tutorial’s development token, send a valid preview and then a request without the required title. The first returns HTTP 200 with `data.preview.title` set to `Office supplies`. The second returns the HTTP 400 produced by validation and returned by `kit.handler()`. Omitting the access token returns HTTP 401.
 
@@ -481,7 +494,7 @@ HTTP 201 has order data and 204 has an empty body. The page can read `error.code
 
 #### Scenario: Let auditors with report-read permission view the report
 
-[Step 3](../getting-started/kit.en.md#orders-console-auth) mounts the auditor’s report in the same Orders Console, using a permission check followed by the `auditor` role check before returning the report.
+In the report handler, call kit.guard.require(locals.session, 'reports:read'), then check the auditor role in locals.session and resource ownership.
 
 #### Scenario: Show the report link according to the user’s permissions
 
@@ -730,7 +743,7 @@ Kit injects Bearer and CSRF headers only for same-origin requests whose mode per
 
 #### Scenario: Show the same-origin API’s readiness on a page
 
-Add an API-readiness indicator to the portal. Reuse `GET /api/v1/status` from the [quick start](../getting-started/kit.en.md#quick-start) and call `loadReadiness()` from a browser component. On success, show the API as ready when `payload.data.status === 'ready'`. A 4xx or 5xx response throws an error with the HTTP status so the component can show the request failure.
+Add a readiness indicator to the portal. Use GET /api/status from the quick start in this chapter. The component calls loadReadiness() and displays payload.data.status on success.
 
 ```ts
 import { resolve } from '$app/paths'
@@ -744,7 +757,7 @@ export async function loadReadiness() {
   const client = kit.client.create()
   try {
     await client.init()
-    const response = await client.apiFetch(resolve('/api/v1/status'))
+    const response = await client.apiFetch(resolve('/api/status'))
     if (!response.ok)
       throw new Error(String(response.status))
     return { payload: await response.json(), ready: client.ready }
@@ -861,7 +874,7 @@ Use `kit.createHandle({ transport })` for server-side encryption and [`kit.clien
 
 When CORS covers the path, the hook checks request access before responding to a browser preflight. Other `OPTIONS` requests follow the access, rate-limit, and encryption rules that apply to their route. [Transport configuration](../configuration/kit.en.md#transport)
 
-For a deployment under a subdirectory such as `/console`, derive the same `basePath` from the SvelteKit build mount on the server and in the browser. Use full request paths for custom exchange paths and exclusions. [Verify API requests and key exchange under a subdirectory](../getting-started/kit.en.md#orders-console-transport)
+Add a readiness indicator to the portal. Use GET /api/status from the quick start in this chapter. The component calls loadReadiness() and displays payload.data.status on success.
 
 #### Interface list
 
@@ -886,7 +899,7 @@ For a deployment under a subdirectory such as `/console`, derive the same `baseP
 
 #### Scenario: Encrypt a JSON status request
 
-[Step 5](../getting-started/kit.en.md#orders-console-transport) adds encryption to the existing hook while keeping the authentication and access options. It includes the server setup, browser installer, readiness button, and URLs to verify.
+Add a readiness indicator to the portal. Use GET /api/status from the quick start in this chapter. The component calls loadReadiness() and displays payload.data.status on success.
 
 The figure starts with an encrypted business request that has reached the transport layer. The default IP quota is enforced at entry. When the readiness button sends an encrypted GET, the hook decrypts it, the route returns its status, and the transport encrypts that response.
 
@@ -943,7 +956,7 @@ export function createMeasuredPortalHandle(metrics: Middleware, config: Transpor
 }
 ```
 
-Reuse the browser installer and readiness button from [step 5](../getting-started/kit.en.md#orders-console-transport) to verify timing. The successful response contains `data.status: "ready"`.
+Enable encryption in the existing hook with the transport configuration. Use the same key exchange path on both sides and keep the existing session and access settings.
 
 <a id="kit-resolve-transport-config"></a>
 
@@ -976,7 +989,7 @@ The resolved `keyExchangePath` is `/api/v1/_hai/key-exchange`. The menu returns 
 
 #### Scenario: Give the browser the key exchange path
 
-Use `orders-http.ts` from [step 4](../getting-started/kit.en.md#orders-console-access) to validate the config. [Step 5](../getting-started/kit.en.md#orders-console-transport) adds `transport` and returns only the public settings from the layout. Complete paths include the mount prefix, and the host supplies `basePath`.
+Request the status endpoint with a client using transport encryption. Check the middleware timing and the decrypted data.status value. [Transport configuration](../configuration/kit.en.md#transport-example)
 
 <a id="protocol-integrations"></a>
 

@@ -1,45 +1,85 @@
-# ログイン、パスワード変更、ログアウト
+# ログインと認可
 
-[機能別ガイド](README.ja.md) · [IAM の設定](../configuration/iam.ja.md) · [認証とセキュリティの設定（中国語）](../configuration/identity.md)
-
-テスト用のアカウントでログイン、初回のパスワード変更、ログアウト、権限チェックを確認します。設定項目と戻り値は IAM と Kit のリファレンスにあります。
+担当者はログイン後、自分の注文を参照できます。サポート担当者は許可された注文を取り消す前に、本人確認も行います。IAM は本人確認、ルートのガードは操作権限、注文サービスは対象の注文を扱えるかを確認します。
 
 <a id="sign-in-page"></a>
 
-## ログイン画面を確認する
+## ログインとログアウトをつなぐ
 
-RelDB と Cache を先に起動してから IAM を初期化します。生成プロジェクトは標準の認証フローを設定済みです。独自アプリでは `await iam.getPublicConfig()` の成功結果からログイン画面を設定し、非公開設定はサーバーに置きます。
+生成したアプリには標準ログインがあります。独自ホストでは RelDB、Cache、IAM の順に初期化し、各結果が成功してから次へ進みます。`iam.getPublicConfig()` で取得できた公開設定だけを `AuthPanel` に渡します。独立 API では API Client の認証アクション、同一サイトの SvelteKit アプリでは Kit の認証アクションを使えます。メールコードや LDAP を有効にする前に、通知チャネルやディレクトリサービスを確認します。
 
-生成サイトで `split` を指定してサイト内の画像を置きます。再起動後に `/auth/login` を開き、デスクトップと 390 px でブランド表示、入力欄、規約へのリンク、キーボードフォーカスを確認します。使う方式の依存サービスも用意します。LDAP はディレクトリーサービス、OTP は通知サービスが必要です。 [ログイン画面の設定（中国語）](../configuration/identity.md#登录页外观)
+![管理画面の左右分割されたログインページ](../images/auth-login-split.png)
 
-![デスクトップの分割レイアウトによるログイン画面](../images/auth-login-split.png)
+テストアカウントでログイン、再読み込み、ログアウトを試します。ログアウト時はサーバーの終了処理を呼んでからクライアントの状態を片付けます。別々のブラウザーコンテキストで、ポリシーどおりにセッションが無効になるか確認します。[IAM API](../function/iam.ja.md) · [認証設定](../configuration/identity.md) · [ブラウザーと API のセッション](../function/api-client.ja.md)
 
-![同じログイン画面の 390 ピクセル表示](../images/auth-login-mobile.png)
+<a id="check-permissions"></a>
+<a id="resource-authorization"></a>
 
-テストアカウントで誤ったパスワードを一度入力します。必要な入力が保持され、読みやすいエラーと追跡 ID が表示されることを確認します。アカウント情報やディレクトリーの内部応答はサーバー側に留めます。
+## 操作権限と注文へのアクセスをサーバーで確認する
+
+[注文概要の契約](frontend-backend.ja.md#choose-host)を同じディレクトリの `orders-contract.mts` に保存します。例は API サーバーで使い、アプリ自身の `findInScope` を注入します。検索はテナントと所有者で結果を絞ります。例ではアプリ内の IAM ユーザー ID は一意で、テナントはアプリのクエリコンテキストから取得します。他人の注文と存在しない注文には同じ結果を返します。
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { contract } from './orders-contract.mjs'
+
+type Order = { id: string, ownerId: string, status: 'pending' | 'paid' | 'shipped' }
+
+export function createOrdersProcedures(findInScope: (userId: string, orderId: string) => Promise<Order | null>) {
+  return serv.implement(contract).context<ServContext>()
+    .route('orders.summary').permission('orders:read')
+    .handle(async ({ input, context }) => {
+      // ユーザー ID と注文 ID を渡す。利用範囲外の注文にも同じ「見つからない」結果を返す。
+      const order = await findInScope(context.session.userId, input.orderId)
+      if (!order)
+        return core.err(HaiCommonError.NOT_FOUND)
+      // 契約で公開する状態だけを返す。
+      return core.ok({ status: order.status })
+    })
+    .build()
+}
+```
+
+Serv の `auth.iam` には初期化済み IAM を指定します。同等の信頼できる検証器は `auth.verifyToken` に設定できます。SvelteKit の `+server.ts` では処理を `kit.handler` で包み、 `kit.guard.require(event.locals.session, 'orders:read')` と同じ業務クエリを使えます。取消時に再認証を求める場合、権限と対象注文を確認した後、セッションと操作にひも付いた一度限りの証明を消費します。[Serv の認可](../function/serv.ja.md#authentication) · [Kit の再認証ガード](../function/kit.ja.md#kit-sensitive-guard)
+
+Serv の取消処理で、操作権限と対象注文へのアクセスを確認してから呼びます。IAM に機密操作 `orders.cancel` を登録し、一度限りの証明を `X-Hai-Reauthentication` リクエストヘッダーで渡します。
+
+```ts
+import type { HaiResult } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
+import { type AuthenticatedServContext, serv } from '@h-ai/serv'
+
+export async function confirmCancellation(
+  context: AuthenticatedServContext,
+  commitCancellation: () => Promise<HaiResult<{ cancelled: boolean }>>,
+) {
+  // 現在のセッションと orders.cancel 用の証明を確認する。失敗時は注文を変更しない。
+  const proof = await serv.guard.requireSensitive(iam, context, 'orders.cancel')
+  if (!proof.success)
+    return proof
+  // 認可済みの取消を処理し、トランザクション内で注文の状態も再確認する。
+  return commitCancellation()
+}
+```
 
 <a id="change-initial-password"></a>
 
-## 初期パスワードを変更する
+## 初回のパスワード変更と旧セッションを確認する
 
-初期認証情報が設定されたアカウントでログインします。現在と同じパスワードを試してから、ポリシーを満たす別の値を登録します。確認欄が一致しなければ入力を続けられる画面に留まります。IAM は空白も含む元の入力を検証します。プロフィールから変更する場合、現在のパスワードが誤っていれば同じページに留まります。 [パスワードポリシー（中国語）](../configuration/identity.md#密码复杂度初始密码与复用)
+初期資格情報としてマークされたパスワードをテスト担当者に発行します。初回ログイン時に現在のパスワードを再利用できないことを確認し、次にポリシーを満たす別のパスワードを入力します。変更後に別のブラウザーで旧セッションを確認し、新しいパスワードでログインします。既存アカウントに初回変更を求めるかは、資格情報の状態で決まります。
 
-![初期パスワードの再利用が拒否された画面](../images/auth-initial-password-390.png)
-
-変更に成功すると以前のセッションは無効になります。新しいパスワードで再度ログインします。本番の復旧手順は、実際の通知サービス、使い捨ての再設定リンク、失効を確認します。
+![390 ピクセル幅の初回変更画面。古いパスワードの再利用は拒否される](../images/auth-initial-password-390.png)
 
 <a id="check-session-limits"></a>
 
-## セッションの期限、端末数、ロックを確認する
+公開前に、次の利用者や条件で API を確認します。
 
-別々のブラウザーコンテキストで上限までログインし、追加ログインが拒否されることを確認します。一つログアウトしてから再試行します。制御した時計でアイドル、絶対期限、更新の期限を個別に試します。自動更新は業務上のアイドル期限を延長しません。ページ離脱時の通知の送信は可能な範囲で行われます。共有 DB とキャッシュで別ノードからもセッションを失効できることを確認します。 [セッション設定](../configuration/iam.ja.md#configuration-fields)
+| 確認内容 | 期待する結果 |
+| --- | --- |
+| 未ログインと権限のないアカウントで別々に検索する | 未認証と権限不足を判別できる |
+| 読取権限を持つ利用者が別アカウントの注文を検索する | 注文の内容は表示されない |
+| 取消権限があり、再認証の証明が期限切れまたは消費済み | 注文は元の状態を保つ |
+| セッション上限に達してから別のブラウザーでログインする | 上限を超えるログインは拒否される。許可済みセッションを一つ終了して再試行できる |
 
-ロックと計算チャレンジは隔離したテストアカウントで検証します。閾値、失効、繰り返し送信を試し、待ち時間や復旧方法が表示されることを確認します。代表的なモバイル端末でも計算時間を測ります。 [ロックの設定（中国語）](../configuration/identity.md#锁定验证码与登录来源)
-
-<a id="check-permissions"></a>
-
-## リクエスト元とリソースの権限を確認する
-
-信頼するプロキシを設定してから、アドレスと時間帯のルールを有効にします。許可と拒否の条件で新規ログインを確認します。時間帯の終了後、既存のセッションには通常のセッションポリシーを適用します。 [プロキシの設定](../configuration/serv.ja.md) · [ログインポリシー（中国語）](../configuration/identity.md#锁定验证码与登录来源)
-
-一般アカウント、管理者、他人のレコード、権限を制限した API キーを使って確認します。実際のリソースは操作ごとにサーバーで認可します。機密操作の証明は現在の利用者、セッション、用途に結び付け、一度だけ消費します。再認証を取り消した場合は業務リクエストが送信されません。 [IAM API](../function/iam.ja.md)
+[アカウント、ロックアウト、接続元のポリシー](../configuration/identity.md)

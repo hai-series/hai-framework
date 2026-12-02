@@ -1,45 +1,85 @@
-# Sign in, change a password, and end a session
+# Sign-in and authorization
 
-[Feature guides](README.en.md) · [IAM configuration](../configuration/iam.en.md) · [Identity and security settings (Chinese)](../configuration/identity.md)
-
-Check sign-in, the first password change, sign-out, and permission enforcement with test accounts. The IAM and Kit references explain the applicable settings and return values.
+Operators can view their own orders after signing in. Support staff can cancel eligible orders after confirming their identity. IAM verifies the person, the route guard checks permission to perform the operation, and the order service checks access to the specific order.
 
 <a id="sign-in-page"></a>
 
-## Check the sign-in page
+## Connect sign-in and sign-out
 
-Initialize RelDB and Cache before IAM. Generated projects wire the standard flow. A custom host uses the successful payload of `await iam.getPublicConfig()` to configure the sign-in page and keeps private configuration on the server.
+Generated apps include standard sign-in. In a custom host, initialize RelDB, Cache, and IAM in that order. Check each result before moving on. Pass only the successful public policy from `iam.getPublicConfig()` to `AuthPanel`. A separate API uses API Client's auth actions. With a same-site SvelteKit app, use Kit's auth actions. Test the notification channel or directory service before enabling email codes or LDAP.
 
-In the generated site, use the `split` layout and supply a local image. Open `/auth/login` after restarting. Check the brand area, form, agreement links, and keyboard focus on a desktop and at 390 px. Enable only methods with server dependencies in place. LDAP needs a directory and OTP needs a delivery provider. [Login page settings (Chinese)](../configuration/identity.md#登录页外观)
+![Split sign-in layout in the admin application](../images/auth-login-split.png)
 
-![Sign-in form on a desktop with the split layout](../images/auth-login-split.png)
+Sign in, refresh, and sign out with a test account. Call the server's logout endpoint before cleaning up the client. Use independent browser contexts to verify that sessions expire according to policy. [IAM API](../function/iam.en.md) · [Identity configuration](../configuration/identity.md) · [Browser and API sessions](../function/api-client.en.md)
 
-![The same sign-in form at 390 pixels](../images/auth-login-mobile.png)
+<a id="check-permissions"></a>
+<a id="resource-authorization"></a>
 
-Enter one wrong password with a test account. Check that the form preserves input where appropriate, shows a readable error, and offers the trace identifier. Public errors keep account details and directory responses private.
+## Check operation permission and order access on the server
+
+Save the [order summary contract](frontend-backend.en.md#choose-host) as `orders-contract.mts` in the same directory. Use this example in the API host and supply your application's `findInScope`. The query should restrict results by tenant and owner. This example assumes IAM user IDs are unique in the application, and the app supplies the tenant boundary through its query context. An unknown order and an order owned by someone else return the same result.
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { contract } from './orders-contract.mjs'
+
+type Order = { id: string, ownerId: string, status: 'pending' | 'paid' | 'shipped' }
+
+export function createOrdersProcedures(findInScope: (userId: string, orderId: string) => Promise<Order | null>) {
+  return serv.implement(contract).context<ServContext>()
+    .route('orders.summary').permission('orders:read')
+    .handle(async ({ input, context }) => {
+      // Query with both the user ID and order ID. Return the same response for an order outside this user's scope.
+      const order = await findInScope(context.session.userId, input.orderId)
+      if (!order)
+        return core.err(HaiCommonError.NOT_FOUND)
+      // Expose only the status allowed by the contract.
+      return core.ok({ status: order.status })
+    })
+    .build()
+}
+```
+
+Wire Serv to initialized IAM through `auth.iam` or supply an equivalent trusted verifier through `auth.verifyToken`. In SvelteKit's `+server.ts`, wrap the handler with `kit.handler` and enforce the same operation with `kit.guard.require(event.locals.session, 'orders:read')` and use the same application query. For a cancellation that needs reauthentication, check the operation permission and the order scope before consuming proof tied to that session and operation. [Serv authorization](../function/serv.en.md#authentication) · [Kit sensitive-operation guard](../function/kit.en.md#kit-sensitive-guard)
+
+Call this from your Serv cancellation handler after checking the operation and order access. Register the sensitive operation `orders.cancel` in IAM and send the one-time proof in the `X-Hai-Reauthentication` request header.
+
+```ts
+import type { HaiResult } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
+import { type AuthenticatedServContext, serv } from '@h-ai/serv'
+
+export async function confirmCancellation(
+  context: AuthenticatedServContext,
+  commitCancellation: () => Promise<HaiResult<{ cancelled: boolean }>>,
+) {
+  // Check proof for this session and orders.cancel. On failure, leave the order unchanged.
+  const proof = await serv.guard.requireSensitive(iam, context, 'orders.cancel')
+  if (!proof.success)
+    return proof
+  // Commit the authorized cancellation, checking the order state again in the transaction.
+  return commitCancellation()
+}
+```
 
 <a id="change-initial-password"></a>
 
-## Change the initial password
+## Check first-time password changes and old sessions
 
-Sign in using a test account marked as using an initial credential. Try reusing its current password, then choose a different value that satisfies the policy. A mismatched confirmation should keep editing on the page. IAM checks the original password string, including any spaces. In the profile, entering the wrong current password leaves the user on the same page. [Password policy (Chinese)](../configuration/identity.md#密码复杂度初始密码与复用)
+Issue a password marked as an initial credential to a test employee. At their first sign-in, try reusing the current password, then enter a different password that meets policy. After the change, use another browser to test the old session and sign in with the new password. The credential state determines whether an existing account must change its password.
 
-![Reusing the initial password is rejected](../images/auth-initial-password-390.png)
-
-After a successful change, old sessions become invalid. Sign in again with the new password. For production recovery, exercise your real notification provider, single-use reset link, and expiration.
+![At 390 pixels, the form rejects reuse of the current password](../images/auth-initial-password-390.png)
 
 <a id="check-session-limits"></a>
 
-## Check expiration, device limits, and lockout
+Before release, test the endpoint with each kind of identity.
 
-Use separate browser contexts to reach the configured session limit. Verify the extra sign-in is rejected. Sign out of one session, then retry. A controlled clock helps you check idle, absolute, and refresh deadlines separately. Automatic refresh leaves the business idle period in effect. A page-exit notification is best effort. Verify cross-node revocation with the shared database and cache. [Session settings](../configuration/iam.en.md#configuration-fields)
+| Test | Expected result |
+| --- | --- |
+| Query as a guest, then as an account without permission | Authentication and authorization failures are distinguishable |
+| Query an order belonging to another account while holding read permission | Order fields stay private |
+| Cancel an order with permission but an expired or consumed proof | The order stays in its original state |
+| Open another browser after reaching the session limit | Policy rejects the extra sign-in. Closing an allowed session lets you retry |
 
-For lockout and proof-of-work, use an isolated test account. Check the threshold, expiry, and a repeated challenge. The error should explain when to wait or how to recover. Measure challenge time on a representative mobile device. [Lockout settings (Chinese)](../configuration/identity.md#锁定验证码与登录来源)
-
-<a id="check-permissions"></a>
-
-## Check request origin and resource permissions
-
-Configure trusted proxies before enforcing address and time rules. Test new sign-ins in allowed and denied windows. Existing sessions remain subject to their session policy when a sign-in window ends. [Trusted proxies](../configuration/serv.en.md) · [Login policy (Chinese)](../configuration/identity.md#锁定验证码与登录来源)
-
-Check permissions using an ordinary account, an administrator, another user's record, and a restricted API key. Validate the resource on the server for each operation. A sensitive action uses proof bound to the current user, session, and purpose. The proof is consumed once. Cancelling the reauthentication dialog leaves the operation unsent. [IAM API](../function/iam.en.md)
+[Account, lockout, and source policies](../configuration/identity.md)

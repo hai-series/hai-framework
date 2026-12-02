@@ -87,12 +87,12 @@ pnpm run deploy --env prod --plan
 
 ## 役割別の読み方
 
-| やりたいこと                       | 読む順序                                                                                                                               |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| フレームワークを選び、アプリを作る | [フレームワークを知る](docs/usage/overview/README.ja.md) → [アプリの作成から初回リリースまで](docs/usage/getting-started/README.ja.md) |
-| 業務機能やエージェントを組み込む   | [機能別の開発ガイド](docs/usage/development/README.ja.md) → [モジュール API](docs/usage/function/README.ja.md)                         |
-| 設定、配備、障害に対応する         | [設定と既定値](docs/usage/configuration/README.ja.md) → [リリースと運用](docs/usage/operations/README.ja.md)                           |
-| フレームワークの保守や AI との協業 | [開発規約](AGENTS.md) → [AI 向け文書索引](LLMS.txt) → [保守と検証](docs/usage/governance/README.ja.md)                                 |
+| やりたいこと                       | 読む順序                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| フレームワークを選び、アプリを作る | [フレームワークを知る](docs/usage/overview/README.ja.md) → [注文運用コンソールを作る](docs/usage/getting-started/README.ja.md) |
+| 業務機能やエージェントを組み込む   | [機能別の開発ガイド](docs/usage/development/README.ja.md) → [モジュール API](docs/usage/function/README.ja.md)                 |
+| 設定、配備、障害に対応する         | [設定と既定値](docs/usage/configuration/README.ja.md) → [リリースと運用](docs/usage/operations/README.ja.md)                   |
+| フレームワークの保守や AI との協業 | [開発規約](AGENTS.md) → [AI 向け文書索引](LLMS.txt) → [保守と検証](docs/usage/governance/README.ja.md)                         |
 
 ## 開発とテスト
 
@@ -107,7 +107,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI は型、ビルド、実行時の動作、ブラウザー操作を段階別に検証します。ネイティブ配布物は独立したワークフローで確認します。コンテナ、ミドルウェア、モデル、実機を使う検証の条件と証拠は [CI ガイド](docs/ci.md) と [検証ガイド](docs/usage/governance/verification.md) にあります。
+CI は型、ビルド、実行時の動作、ブラウザー操作を段階別に検証します。ネイティブ配布物は独立したワークフローで確認します。コンテナ、ミドルウェア、モデル、実機を使う検証の条件と証拠は [CI ガイド](.agents/instructions/ci.md) と [検証ガイド](docs/usage/governance/verification.md) にあります。
 
 ## ライセンス
 

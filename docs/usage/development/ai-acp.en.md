@@ -1,40 +1,133 @@
-# Run ACP agents in an application
+# ACP and Agent workspaces
 
-<!-- translation: partial -->
+Start with an order assistant that answers questions about a published cancellation policy. Use ACP sessions when it needs tenant documents, a reporting tool, or an ongoing task. Give each execution a defined scope for files, tools, and permissions. For ordinary model requests and policy publication, see [models, streaming, and retrieval](ai.en.md).
 
-[Feature guides](README.en.md) · [First tool walkthrough](../getting-started/acp-tools.en.md) · [AI API](../function/ai.en.md)
+<a id="managed-submission"></a>
 
-Use this page to choose a host, connect the worker, and follow a turn. For the full configuration, TypeScript examples, and Git flows, use the [complete Chinese guide](ai-acp.md).
+## Submit a conversation task you can recover
 
-## Choose where the agent runs
+On the server, initialize RelDB and Runner, then pass Runner to `ai.init(config, { runner })`. Check `success` after each step. Register the example's `orders-assistant` and its execution environment. API and execution nodes share the same environment definitions and database. An HTTP-only node can set Runner's `executor: false`.
 
-| Host | Use it when | Prepare |
-| --- | --- | --- |
-| `embedded` | Your app starts and owns a local agent process | Install the agent executable and register its model in `llm.models` |
-| `builtin-service` | The execution node manages a Podman or Docker container | Register a pinned image in Runner and configure the model and storage |
-| `custom-service` | Your app connects to a native ACP service already running on HTTP or WebSocket | Use the agent's verified transport and server-side credentials. The remote service owns its model configuration |
+Run this code on the server. Get `tenantId` and `userId` from the authenticated session and keep stable request keys for the session and turn. This assistant uses only the published policy it can access. Configure app policies separately for private documents, tools, and projects.
 
-For a managed job, pick a `user` worker for a single identity or a `task` worker when execution needs isolation. A `shared` worker needs an adapter validated for read-only, multi-session execution. `auto` selects from the allowed modes. Inspect the plan to see which mode was chosen before sending a turn. [Agent compatibility matrix (Chinese)](acp-agent-compatibility.md) · [Runner configuration](../configuration/runner.en.md)
+```ts
+import { ai } from '@h-ai/ai'
 
-## Connect the worker and the application
+export async function submitPolicyReview(
+  identity: { tenantId: string, userId: string },
+  sessionKey: string,
+  turnKey: string,
+) {
+  const scoped = ai.acp.scoped(identity)
+  // Open a recoverable session under the verified identity. Save sessionKey to retry the same creation.
+  const opened = await scoped.sessions.create(
+    { agentId: 'orders-assistant', execution: { mode: 'auto' } },
+    { idempotencyKey: sessionKey },
+  )
+  if (!opened.success)
+    return opened
 
-1. Prepare the shared state for all nodes. Initialize RelDB, the required AI storage, and Runner before AI. Pass the initialized Runner to `ai.init(config, { runner })` and check the result.
-2. Register the agent and any project repositories. Give each Git repository its default branch. If the application offers a per-session worktree, choose it when creating the session and use the workspace only within its authorized scope.
-3. Get the user and tenant from the authenticated server context. Resolve the permitted agent, workspace, and tools on the server. Preview a task using the trusted scope, then submit the turn. Store the accepted receipt so the app can look up status and resume events after disconnecting.
-4. Observe the terminal state and resource cleanup. Use the receipt to check an unknown outcome before retrying. Previewing project files and publishing a branch are separate application operations that require authorization.
+  const session = opened.data
+  // Save turnKey for this turn. Success confirms acceptance. Read the task separately for its result.
+  const accepted = await session.submit({
+    prompt: 'Summarize the published order cancellation policy.',
+    idempotencyKey: turnKey,
+  })
+  if (!accepted.success)
+    return accepted
+
+  return { success: true, data: { sessionId: session.id, taskId: accepted.data.taskId } } as const
+}
+```
+
+If you have the task ID, keep the latest processed event sequence and resume reading the same task. If you lose the turn's receipt, find it with the original session ID and turn key. Read `session.id` and persist the business session ID before submitting the turn. Another API node can run the following function.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function recoverEvents(
+  identity: { tenantId: string, userId: string },
+  sessionId: string,
+  turnKey: string,
+  lastSequence: number,
+) {
+  const scoped = ai.acp.scoped(identity)
+  // Find the task using the original session and turn key. A successful null means no task was found yet.
+  const receipt = await scoped.tasks.findSubmission(sessionId, turnKey)
+  if (!receipt.success || !receipt.data)
+    return receipt
+  // Read the next page after the last processed event sequence.
+  return scoped.tasks.events(receipt.data.taskId, lastSequence, 50)
+}
+```
+
+Refresh the page and continue reading. Only an explicit call to `scoped.tasks.cancel(taskId)` requests a stop. Check the final state and any business side effects afterward. On shutdown, drain requests before closing AI, Runner, and the underlying modules. [ACP sessions and tasks](../function/ai.en.md) · [Execution state and retention](../function/runner.en.md)
+
+<a id="agent-workspace"></a>
+
+## Define access to documents, files, and tools
+
+| What the task needs | Execution |
+| --- | --- |
+| Explain the same public policy to multiple operators | Use `shared` only for agents and requests eligible for sharing |
+| Run multiple routine tasks for the same user | `user` reuses a worker by user and launch settings |
+| Write to a workspace or run an isolated project task | `task` uses a dedicated worker and explicitly authorized workspace and tools |
+| Let the framework apply deployment rules | Use `auto` and preview the resulting mode with `scoped.plan(input)` |
+
+Use this in the server's plan preview endpoint. Resolve `workspaceId` from the workspaces the current user may use and show the selected plan on success.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export function previewPolicyTask(
+  identity: { tenantId: string, userId: string },
+  workspaceId: string,
+) {
+  // Preview the actual workspace and mode. Planning creates no task and submission still requires authorization.
+  return ai.acp.scoped(identity).plan({
+    agentId: 'orders-assistant',
+    workspaceId,
+    execution: { mode: 'task' },
+  })
+}
+```
+
+A trusted service registers workspaces and checks the requester in `acpPolicy.allowWorkspace`. Register a separate directory or volume per user. Create session worktrees to keep changes separate when needed. The execution environment isolates processes and networking. For project access, verify the project ACL before obtaining a registered Git snapshot and save the changes through the authorized publication callback. Confirm the target and changes with the user before publishing a remote branch.
+
+Operators and agents can generate reports through the same `toolsRunner.createService()` instance. The service reuses Runner jobs and Storage, and the UI reads receipts and artifact references. Check access to the user, task, tool, and order on each invocation. Serve artifacts through authorized file routes. [Agent workspace files, artifacts, and tools](../function/agent.en.md#assets-and-tools) · [Tools Runner API](../function/tools-runner.en.md)
 
 <a id="managed-acp-interactions"></a>
 
-## Handle events and interactions
+## Show controls based on events you receive
 
-Keep the receipt with the application task and resume from the last consumed cursor. Apply tool, plan, text, approval, and terminal events as they arrive. Agent-specific controls appear only for supported capabilities. Render a waiting approval with its available responses and retain the context needed to submit the decision. Terminal logs and tool forms require host support. [Agent workbench configuration](../configuration/agent.en.md)
+Process text, tools, plans, and permission requests in order from `tasks.events`. Display slash commands and settings the agent advertises. Answer approvals through the current subject's `scoped.approvals.respond`. With `interactiveElicitation` enabled, answer forms and URL requests through `scoped.elicitations.respond`. Accepting the URL consents to opening it. Wait for a separate completion event to confirm the external step. Terminal output comes from the host's `acpPolicy.readTerminal`, which looks up output by subject, session, and terminal ID.
 
 <a id="managed-tool-display"></a>
 
-Tool results can display progress and link to artifacts. Applications authorize artifact reads by their actual owner and scope. A cancellation request is accepted before the final task state or external effect is known. [Tool receipts and events](../function/tools-runner.en.md)
+A trusted host can implement `acpPolicy.openToolDisplay` and call `publish(tool, content)` in an authorized, dedicated text turn. Check the tool, turn, and arguments, then wait for the write before replying to the tool call. Display events enter the same task in sequence. Release references when the turn closes. [Workspace controls and receipts](../function/agent.en.md#acp-workspace)
 
 <a id="nested-rootless-podman"></a>
 
-## Use nested rootless Podman for authorized tests
+## Provide a dedicated test engine for an authorized project task
 
-This option applies to a managed, explicitly selected `task` with an environment that supports the `nested-rootless-podman` preset. The execution node must meet the deployment checks, including rootless support at both layers and the job's own disk allowance. Give permission for the specific task and environment. Use the complete guide for node preparation, the request, and the checks before production use. [Nested Podman procedure (Chinese)](ai-acp.md#nested-rootless-podman)
+Prepare a Linux Rootless Podman worker with supported cgroup v2, crun, and dedicated task storage for single-turn Codex tasks. Build the dedicated image from the framework repository root.
+
+```bash
+# Build the pinned recipe from the framework repository and register the returned imageId.
+pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
+```
+
+Register the same environment and pinned image on API and execution nodes. Use `podmanStorageSlots` with separately mounted ext4 or XFS filesystems. Restrict tenant, user, agent, environment, and project in `acpPolicy.allowNestedPodman`. The task explicitly chooses `task` isolation, the registered environment, and workspace permissions. Verify startup probes, remaining capacity, cancellation cleanup, and file reclamation. Reconcile an `unknown` execution from its original node. [Runner container configuration](../configuration/runner.en.md#runner-container) · [Images and test prerequisites](../../../packages/ai/models/agents/README.md)
+
+<a id="agent-compatibility"></a>
+
+## Verify handshake and controls for your chosen agent
+
+| Integration | Configuration | What to verify |
+| --- | --- | --- |
+| Codex | `adapter: codex` with a model endpoint that supports Responses | Sessions, approvals, and actual file changes |
+| DeepSeek Harness | `adapter: deepseek-harness` with explicit model capabilities and a Chat gateway | Session resume and approvals. Validate read-only constraints before using shared mode |
+| Goose | `adapter: goose` over managed stdio, or connect a registered HTTP or WebSocket service | Remote transport, authentication, tools, and resume |
+| Other ACP v1 agents | For local `embedded` + `adapter: generic`, use provider-documented `command` and `args`. For remote use choose the appropriate `custom-service` | Negotiated capabilities, session lifecycle, and the events your UI needs |
+
+Use a pinned image from the image manifest. Test connection, model responses, tools, and approval separately in an isolated test project. UI event playback exercises layout, refresh, and interaction receipts. For the chosen deployment agent and model, verify command discovery, forms, diffs, terminal output, and cancellation directly. [Pinned images and tests](../../../packages/ai/models/agents/README.md) · [Native ACP tests](../../../packages/ai/tests/ai-acp-native.e2e.test.ts) · [Workspace browser tests](../../../apps/agent/e2e/acp-interactions.spec.ts)

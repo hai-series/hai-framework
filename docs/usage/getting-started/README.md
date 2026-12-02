@@ -1,31 +1,37 @@
-# 从创建到首次交付
+# 动手做一个订单运营台
 
-[手册首页](../README.md) · [准备环境](../overview/environment.md) · [English](README.en.md) · [日本語](README.ja.md)
+[English](README.en.md) · [日本語](README.ja.md)
 
-以带登录的 Fullstack Web 应用为例。每一步都有可以观察的结果，已有项目从对应步骤继续即可。
+客户来电确认了一张订单。运营要把金额记下来，审计员要能查记录。以后还想附上凭证、每天发汇总，以及让 AI 回答“这张订单多少钱”。这套练习从同一个项目 `order-console` 出发，每章在前一章的成果上加一点。
 
-<a id="create-and-run"></a>
+| 到这里为止，你可以…… | 这一章会接上 |
+| --- | --- |
+| [启动服务并登录](create.md) | CLI、Core 配置、Fullstack 模板 |
+| [把订单保存到数据库并提供接口](serv.md) | RelDB、API Contract、Serv、IAM |
+| [用浏览器新建订单，换账号验证权限](kit.md) | API Client、Svelte 与 Hai UI、IAM 会话、Crypto |
+| [给订单保留审计记录，规划附件和日汇总](develop.md) | Audit、Storage、Scheduler、Reach、Feedback |
+| [让 AI 回答订单问题并受控读取数据](acp-tools.md) | AI、Tools、Tools Runner、Runner、ACP |
+| [检查改动并交给测试环境](build.md) | CLI 构建、Deploy、升级预检 |
 
-## 第一步：创建并运行
+## 先做什么
 
-选好 CLI 版本和模板，运行项目。打开终端显示的页面，确认可以用生成的初始账号登录。 [创建项目](create.md)
+跟着前四章做完，就能在本机用 `business_operator` 录入订单，再换 `audit_admin` 查看。只准备 Node.js、pnpm 和浏览器即可。后面的模型、通知、对象存储和部署示例按需启用，各章注明所需服务。
 
-<a id="develop-a-feature"></a>
+练习中的账号属于同一个运营团队。订单号由服务端生成，金额统一记整数分。接到多个商户时，从会话解析商户范围，把范围带进订单查询和附件授权，再开放接口。本机 SQLite、内存缓存和测试配置适合练习，部署多节点前要换成共享服务。
 
-## 第二步：实现一个功能
+已经有项目的读者可以直接找对应环节。SvelteKit 应用可把同一订单服务放在 Kit 的服务端路由下。需要确认完整配置项或模块返回值时，查阅各章末尾的模块文档。 [框架总览](../overview/README.md) · [模块 API](../function/README.md)
 
-先配置环境，再写接口契约、业务权限和页面。用一条真实操作验证成功、无权限和提交失败时的结果。 [配置与开发](develop.md)
+## 同一套订单继续扩展
 
-用独立 API 时跟做 [Serv 订单运营台](serv.md)，同源 SvelteKit 应用看 [Kit 订单运营台](kit.md)。要让 ACP 智能体调用自己的工具，可以跟做[合同提取](acp-tools.md)，从文件输入到容器执行和结果回执。
+| 要增加的能力 | 接入位置和数据边界 |
+| --- | --- |
+| [合并采购合同或 CSV](../function/datapipe.md) | 把已校验的导入列交给 DataPipe 提取和清洗。先生成可预览的结果，再由有写权限的人确认入库。 |
+| [搜索历史凭证](../function/vecdb.md) | 给已授权的凭证做索引。用 VecDB 召回 ID 后，再从订单库核对范围和权限。 |
+| [服务从一台扩到多台](../function/cache.md) | 使用共享 Cache 保存会话、限流计数和加密握手状态。订单交易仍写 RelDB。 |
+| [客户在线付款](../function/payment.md) | 由服务端读取订单金额并调用 Payment。验签、匹配订单、对账后再推进状态，重复通知只处理一次。 |
+| [外勤拍摄凭证](../function/capacitor.md) | 在 Capacitor 宿主复用订单页，明确相机权限和选取失败。凭证按相同的附件授权流程上传，退出后清理私有状态。 |
+| [让操作员录音或听汇总](../function/ai.md#audio) | 在已授权的设备上选择转写或合成模型。音频只有明确确认时才保存为订单附件。 |
+| [服务之间委托工作](../function/ai.md#a2a) | 用 A2A 发布受管能力或用 ACP 接入工作区。主体来自已认证的会话，每轮只授予订单所需工具。 |
+| [操作员报告问题](../function/feedback.md) | 让反馈关联订单号和请求 ID。处理意见走 Feedback，私有附件仍需要授权。 |
 
-<a id="build-an-artifact"></a>
-
-## 第三步：生成对应制品
-
-按部署方式选择源码编译、静态文件、服务镜像或原生安装包。核对版本、架构、构建 ID 和实际产物。 [编译与打包](build.md)
-
-<a id="release-and-upgrade"></a>
-
-## 第四步：发布、验证与后续升级
-
-先查部署计划，再发布并用真实请求验证，后续可按服务增量更新。升级时检查公开 API、配置与 Skills，完成迁移后沿同一路线重新验收。 [发布与运维](../operations/README.md) · [升级框架](upgrade.md)
+[开始生成项目](create.md)

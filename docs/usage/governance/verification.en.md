@@ -1,49 +1,48 @@
-# Verify behavior and record evidence
+# Select checks and record results
 
-[Maintenance and verification](README.en.md) · [CI stages (Chinese)](../../ci.md)
+Choose an observable outcome for the change. For a new order status filter, use orders in several states and try filtering, reloading, and an empty result. Cover denied access and request failures separately. For a release, also verify existing data and the recovery path in the target environment.
 
-Choose a check that exercises the behavior you plan to report. Record the commit, command, environment, and result for each check.
+## Match the check to the change
 
-## Match the check to the claim
-
-| Check | What it establishes | Follow-up evidence |
+| Change | Check | Observable result |
 | --- | --- | --- |
-| Types, lint, exports, and links | Call shapes, rules, published entry points, and references | Run business calls to verify results and permissions |
-| Configuration schema | Field names, nesting, required values, ranges, and defaults | Check the actual address, certificate, credentials, and provider |
-| Unit tests and injected failures | Deterministic logic, rejection conditions, error preservation, retries, and cleanup | Run against the target backend or device |
-| Local integration | Real operations in SQLite, memory cache, local files, or controlled HTTP services | Test PostgreSQL/MySQL, Redis, S3, and remote services in the target environment |
-| Browser E2E | User steps, state, layout, keyboard access, locales, and integration across layers | Check actual devices, assistive tools, and production topology separately |
-| Deployment fixtures | The released scripts, checksums, locks, file state, exit codes, and failure branches | Verify real containers, data recovery, and the public entry point |
+| Public types, defaults, or entry points | Type checks, consumer checks, and schema cases | The call shape matches and defaults reach the code that uses them. |
+| Order queries or state changes | Unit, real-data integration, and failure cases | Queries return only permitted records. Transactions and business state remain consistent on failure. |
+| Pages, navigation, or documentation links | Browser against actual build output | Navigation, anchors, search, keyboard use, and recovery behave as expected. |
+| Templates | Generate, install, build, and run a project | A user can run the generated project's own scripts. |
+| Deployment, shared dependencies, native apps, or providers | Verify on the target infrastructure or device | Health, permissions, receipts, concurrent operations, and recovery meet expectations. |
 
-Use CI and delivery evidence for the exact commit. Report skipped, blocked, filtered, or unknown checks separately. Check npm for published versions.
+Run relevant type checks and lint first, build when applicable, then run the selected tests and E2E flows. Record the command, commit, and environment. Record blocked checks when a prerequisite fails, and rerun the affected checks after a fix. See repository CI for full release coverage and required environments. [Repository CI](../../../.agents/instructions/ci.md) · [Validation workflow](../../../packages/cli/templates/skills/hai-app-tests/validation.md)
 
-## Choose scope and set up the run
+## Example for documentation site changes
 
-Work from the change, direct callers, and affected user flows. Collect typecheck, lint, the relevant build, tests, and E2E in that order where applicable. Group failures by cause and rerun affected checks. Build the current dependencies before testing against their output. Use the whole suite when a full release or explicit acceptance requires it.
+Run these selected checks from the repository root. Prepare dependencies according to the site README, including the browser selected by its Playwright configuration.
 
-For generated projects use `pnpm --filter @h-ai/cli test:scaffold-gates` from the framework repository. It covers actual generation, dependency installation, types, lint, build, tests, and browser flows. For the deploy SDK use `pnpm --filter @h-ai/deploy test:e2e` with its runner and required services.
+```sh
+# Check site types and lint rules.
+pnpm --filter framework-website typecheck
+pnpm --filter framework-website lint
+# Generate the GitHub Pages output before running the browser checks.
+pnpm --filter framework-website compile:pages
+pnpm --filter framework-website test
+pnpm --filter framework-website test:e2e
+```
 
-Test default startup with the project's normal `pnpm dev`, its public and private environment files, and YAML. In an isolated copy, supply overrides only for the run's resources, ports, and credentials. A page or health request must initialize the server and the browser must execute the frontend. Test specialized scenarios on the built output with `start:test` or `preview`. Report default development startup, test-mode artifacts, and real backends separately.
+When updating AI usage materials, also check links and run `pnpm check:skills`. Use `pnpm check:usage-examples` for complete configuration examples marked with a schema, and verify the target service separately. For CLI templates, run `pnpm --filter @h-ai/cli test:scaffold-gates`. [Site commands](../../../apps/framework-website/README.md)
 
-For mounted sites verify both `/` and the intended subdirectory. Exercise assets, sign-in, anonymous API rejection, routing and refresh, and test the actual gateway and incremental release separately. [Subdirectory configuration (Chinese)](../configuration/delivery.md#网站部署在子目录)
+<a id="evidence"></a>
 
-`pnpm test:release-local` runs the full local pre-release sequence from lockfile installation through types, lint, build, unit tests, Chrome readiness, E2E, and the mandatory deployment gate. It stops on the first failure and preserves the exit status. It leaves the version and publication state intact. Use `pnpm.cmd` on PowerShell.
+## Record a result someone else can reproduce
 
-Remove only this run's temporary projects, processes, containers, images, and data during cleanup. Keep redacted logs and artifacts through the review.
+```text
+Scope = order filter and empty results         # Record the commit, implementation version, and test data.
+Environment = Chromium with test data          # Include the language, theme, and viewport used.
+Result = filtering and reload passed           # Mark each check passed, failed, skipped, or blocked.
+Pending = production database recovery         # Specify the environment and action required.
+```
 
-## Read the example screenshots
+A screenshot illustrates an operation or a state. Include the language, device, and scenario. This example shows the message during a simulated conflict. The diagnostics control reveals the trace ID on request.
 
-The guide uses isolated test data. Toasts show a readable explanation and can reveal a trace identifier. Screenshots mask secrets, stacks, and SQL. Configuration and command examples remain copyable text.
+![Readable recovery prompt after a conflict](../images/feedback-conflict.png)
 
-![Default feedback message](../images/feedback-conflict.png)
-
-![Feedback with expanded diagnostics](../images/feedback-conflict-diagnostics.png)
-
-The screenshots show the steps and UI states. The accompanying diagrams explain mechanisms such as precedence, signed downloads, or audit retention. The screenshots use demo accounts and language settings. Access detailed log evidence through the test report for that run.
-
-## Run checks in the target environment
-
-- **Network and shared services.** Check TLS, minimum permissions, restart, failover, and multi-node concurrency for the actual database, cache, object, and vector stores. Verify lease ownership and commit, clock differences, cleanup, and unknown outcomes.
-- **Providers and devices.** Use authorized test accounts, sandboxes, and real receipts for models, payments, notifications, and webhooks. Install the signed Android, iOS, or Desktop package on its target and verify permissions, push notifications, and secure storage. The independent Native delivery workflow checks packaging for Windows, Android debug, and iOS simulator artifacts.
-- **Release and data recovery.** Rehearse full and incremental deployments, invalid artifacts, health failures, disconnects, and rollback in an isolated target. Inspect the result, `current`, and actual containers. Verify database and volume backups and schema compatibility. Handle external effects as part of the app's recovery process.
-- **UI and accessibility.** Check real pages across languages, widths, themes, and assistive software. Exercise loading, empty states, errors, retry, duplicate submission, and keyboard paths.
+Release evidence includes the actual version, deployment ID, and business receipts. Use authorized test accounts for payment, mail, and model providers. In a multi-node environment, check clocks, leases, and the final commit. Install the actual signed native package to verify permissions, secure storage, and push notifications. Record whether you used a fixture, a real service, or the target environment so the check can be repeated at the same level. [Runtime prerequisites](../overview/environment.en.md) · [Release verification](../operations/deployment.en.md#deliver-and-verify)

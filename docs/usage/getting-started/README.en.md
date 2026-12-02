@@ -1,37 +1,37 @@
-# Create and deliver an application
+# Build an order operations console
 
-[Guide home](../README.en.md) · [Set up your environment](../overview/environment.en.md) · [简体中文](README.md) · [日本語](README.ja.md)
+[简体中文](README.md) · [日本語](README.ja.md)
 
-Start with a Fullstack web application with sign-in. Each step has a result you can check. If you already have a project, start at the step that fits.
+A customer calls to confirm an order. An operator needs to record the amount, and an auditor needs to see the record. Later, the team wants to attach receipts, send a daily summary, and ask AI how much an order costs. Each chapter adds to the same `order-console` project.
 
-<a id="1-install-and-create"></a>
-<a id="create-and-run"></a>
+| What you can do after this chapter | Framework features |
+| --- | --- |
+| [Start the service and sign in](create.en.md) | CLI, Core configuration, full-stack template |
+| [Store orders in a database and expose an API](serv.en.md) | RelDB, API Contract, Serv, IAM |
+| [Create an order in the browser and test with different accounts](kit.en.md) | API Client, Svelte and Hai UI, IAM sessions, Crypto |
+| [Record audit events and plan attachments and daily summaries](develop.en.md) | Audit, Storage, Scheduler, Reach, Feedback |
+| [Let AI answer order questions with controlled data access](acp-tools.en.md) | AI, Tools, Tools Runner, Runner, ACP |
+| [Verify your changes and hand them over to a test environment](build.en.md) | CLI builds, Deploy, upgrade preflight |
 
-## 1. Create and run the app
+## Where to start
 
-Choose a CLI version and template. Start the project, open the address printed in the terminal, and sign in with the generated initial account. [Create a project](create.en.md)
+After the first four chapters, you can create an order as `business_operator` and inspect it as `audit_admin`. You'll need Node.js, pnpm, and a browser. Later examples tell you which services to set up for models, notifications, object storage, and deployment.
 
-<a id="2-configure-the-environment"></a>
-<a id="3-implement-one-complete-capability"></a>
-<a id="4-verify-behavior"></a>
-<a id="develop-a-feature"></a>
+The tutorial assumes one operations team. The server generates order IDs, and amounts are integers in cents. Before serving multiple merchants, resolve the merchant scope from the session and enforce that scope in order queries and attachment authorization. SQLite, in-memory caching, and test settings work locally. Use shared services before deploying multiple nodes.
 
-## 2. Implement one feature
+If you have an existing project, start with the chapter you need. A SvelteKit app can use the same order service from a Kit server route. Each chapter links to the relevant configuration and API reference. [Framework overview](../overview/README.en.md) · [Module APIs](../function/README.en.md)
 
-Set up the environment, define the request contract and authorization, then build the page. Check a successful action, a permission denial, and a failed submission. [Configure and develop](develop.en.md)
+## Extend the same order workflow
 
-Follow the [Serv order console](serv.en.md) for a standalone API or the [Kit order console](kit.en.md) for a same-origin SvelteKit app. To give an ACP agent your own tools, try the [contract extraction walkthrough](acp-tools.en.md) from file input to container execution and the result receipt.
+| What you need | Where it connects and which data it uses |
+| --- | --- |
+| [Import contracts or CSV files](../function/datapipe.en.md) | Use DataPipe to extract or clean approved columns. Preview the results and require an authorized operator to confirm writes. |
+| [Find earlier receipts](../function/vecdb.en.md) | Index receipts only after authorization. After VecDB returns IDs, check scope and access against the order database. |
+| [Run multiple service nodes](../function/cache.en.md) | Use shared Cache for sessions, rate limits, and encryption handshakes. Keep order transactions in RelDB. |
+| [Take payment online](../function/payment.en.md) | Read the amount server-side and call Payment. Verify signatures, match the order, and reconcile before changing its status. Process duplicate notifications only once. |
+| [Capture receipts in the field](../function/capacitor.en.md) | Reuse the order page in Capacitor and handle camera permission and selection failures. Upload with the same attachment authorization and clear private state on sign-out. |
+| [Record a note or listen to a summary](../function/ai.en.md#audio) | Use a transcription or speech model on an authorized device. Save audio with the order only after confirmation. |
+| [Delegate work between systems](../function/ai.en.md#a2a) | Expose managed capabilities with A2A or connect a workspace with ACP. Resolve identity from authentication and allow only the required tools for each turn. |
+| [Let operators report problems](../function/feedback.en.md) | Associate feedback with order and request IDs. Work through the Feedback entry and check access to private attachments. |
 
-<a id="build-an-artifact"></a>
-<a id="5-build-and-deploy"></a>
-
-## 3. Build the artifact you will deliver
-
-Choose source compilation, static files, a service image, or a native package for your target. Check the version, architecture, build ID, and artifact. [Compile and package](build.en.md)
-
-<a id="6-upgrade-and-recover"></a>
-<a id="release-and-upgrade"></a>
-
-## 4. Release, verify, and upgrade
-
-Inspect the deployment plan, release, and verify with a real request. Later releases can update individual services. For an upgrade, check public APIs, configuration, and Skills, then repeat the release checks after migration. [Deploy and operate](../operations/README.en.md) · [Upgrade the framework](upgrade.en.md)
+[Scaffold the project](create.en.md)

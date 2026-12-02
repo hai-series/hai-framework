@@ -8,45 +8,39 @@
   "sections": [
     {
       "id": "overview",
-      "title": "1. 认识框架与选择路线",
-      "titles": { "en-US": "1. Understand the framework", "ja-JP": "1. フレームワークを知る" },
+      "title": "1. 认识 Hai",
+      "titles": { "en-US": "1. Meet Hai", "ja-JP": "1. Hai を知る" },
       "path": "overview/README.md",
       "children": [
-        { "id": "overview-framework", "title": "能力、边界与应用结构", "titles": { "en-US": "Capabilities and application structure", "ja-JP": "主な機能とアプリ構成" }, "path": "overview/framework.md" },
-        { "id": "overview-reading-paths", "title": "按你的工作选择阅读顺序", "titles": { "en-US": "Find a guide for your task", "ja-JP": "目的別の読み方" }, "path": "overview/reading-paths.md" },
-        { "id": "overview-environment", "title": "开发、部署和原生环境准备", "titles": { "en-US": "Development, deployment and native tooling", "ja-JP": "開発・デプロイ・ネイティブ環境" }, "path": "overview/environment.md" }
+        { "id": "overview-environment", "title": "准备本地环境", "titles": { "en-US": "Set up your environment", "ja-JP": "開発環境を準備する" }, "path": "overview/environment.md" }
       ]
     },
     {
       "id": "getting-started",
-      "title": "2. 从创建到首次交付",
-      "titles": { "en-US": "2. Create and deliver an app", "ja-JP": "2. アプリの作成から初回リリースまで" },
+      "title": "2. 动手做一个订单运营台",
+      "titles": { "en-US": "2. Build an order operations console", "ja-JP": "2. 注文運用コンソールを作る" },
       "path": "getting-started/README.md",
       "children": [
-        { "id": "getting-started-create", "title": "创建项目并首次运行", "titles": { "en-US": "Create and run a project", "ja-JP": "プロジェクトの作成と起動" }, "path": "getting-started/create.md" },
-        { "id": "getting-started-develop", "title": "配置环境与实现功能", "titles": { "en-US": "Configure and develop an app", "ja-JP": "環境設定と機能開発" }, "path": "getting-started/develop.md" },
-        { "id": "getting-started-serv", "title": "用 Serv 搭建订单运营台 API", "titles": { "en-US": "Build the order console API with Serv", "ja-JP": "Serv で注文運用コンソールの API を作る" }, "path": "getting-started/serv.md" },
-        { "id": "getting-started-kit", "title": "用 Kit 搭建订单运营台", "titles": { "en-US": "Build the order console with Kit", "ja-JP": "Kit で注文運用コンソールを作る" }, "path": "getting-started/kit.md" },
-        { "id": "getting-started-acp-tools", "title": "让 Codex 调用你的工具", "titles": { "en-US": "Let a Codex agent call your tools", "ja-JP": "Codex エージェントにツールを呼ばせる" }, "path": "getting-started/acp-tools.md" },
-        { "id": "getting-started-build", "title": "编译、镜像与原生打包", "titles": { "en-US": "Compile, build images and package native apps", "ja-JP": "コンパイル・イメージ作成・ネイティブパッケージ" }, "path": "getting-started/build.md" },
-        { "id": "getting-started-upgrade", "title": "升级框架与验证迁移", "titles": { "en-US": "Upgrade the framework and verify the migration", "ja-JP": "フレームワークの更新と移行確認" }, "path": "getting-started/upgrade.md" }
+        { "id": "getting-started-create", "title": "生成应用并验证启动", "titles": { "en-US": "Scaffold and start the app", "ja-JP": "アプリを生成して起動する" }, "path": "getting-started/create.md" },
+        { "id": "getting-started-serv", "title": "保存订单并发布 API", "titles": { "en-US": "Store orders and expose the API", "ja-JP": "注文を保存して API を公開する" }, "path": "getting-started/serv.md" },
+        { "id": "getting-started-kit", "title": "登录后处理订单", "titles": { "en-US": "Sign in and process orders", "ja-JP": "ログインして注文を処理する" }, "path": "getting-started/kit.md" },
+        { "id": "getting-started-develop", "title": "添加附件、通知与后台任务", "titles": { "en-US": "Add attachments, notifications, and jobs", "ja-JP": "添付ファイル・通知・ジョブを追加する" }, "path": "getting-started/develop.md" },
+        { "id": "getting-started-acp-tools", "title": "接入 AI 与可授权工具", "titles": { "en-US": "Add AI and permission-checked tools", "ja-JP": "AI と権限付きツールを追加する" }, "path": "getting-started/acp-tools.md" },
+        { "id": "getting-started-build", "title": "验证、发布与升级", "titles": { "en-US": "Verify, deploy, and upgrade", "ja-JP": "検証・デプロイ・更新" }, "path": "getting-started/build.md" }
       ]
     },
     {
       "id": "development",
-      "title": "3. 按业务能力开发",
-      "titles": { "en-US": "3. Develop application features", "ja-JP": "3. 機能別の開発ガイド" },
+      "title": "3. 开发指南",
+      "titles": { "en-US": "3. Development guide", "ja-JP": "3. 開発ガイド" },
       "path": "development/README.md",
       "children": [
-        { "id": "development-http", "title": "前后端与接口授权", "titles": { "en-US": "Frontend, backend and API authorization", "ja-JP": "フロントエンド・バックエンド・API 認可" }, "path": "development/frontend-backend.md" },
-        { "id": "development-data", "title": "数据、事务和附件", "titles": { "en-US": "Data, transactions and attachments", "ja-JP": "データ・トランザクション・添付ファイル" }, "path": "development/data.md" },
-        { "id": "development-identity", "title": "登录、改密与退出", "titles": { "en-US": "Sign in, change passwords and sign out", "ja-JP": "ログイン・パスワード変更・ログアウト" }, "path": "development/authentication.md" },
-        { "id": "development-ai", "title": "AI内容、模型与检索", "titles": { "en-US": "AI content, models and retrieval", "ja-JP": "AI コンテンツ・モデル・検索" }, "path": "development/ai.md" },
-        { "id": "development-acp", "title": "ACP智能体、工作区与会话", "titles": { "en-US": "ACP agents, workspaces and sessions", "ja-JP": "ACP エージェント・ワークスペース・セッション" }, "path": "development/ai-acp.md" },
-        { "id": "development-acp-compatibility", "title": "ACP Agent 支持矩阵", "titles": { "en-US": "ACP agent compatibility", "ja-JP": "ACP エージェントの対応状況" }, "path": "development/acp-agent-compatibility.md" },
-        { "id": "development-agent", "title": "多用户 Agent 工作台", "titles": { "en-US": "Multi-user agent workspace", "ja-JP": "マルチユーザーのエージェントワークスペース" }, "path": "development/agent.md" },
-        { "id": "development-ui", "title": "页面布局、交互与提示", "titles": { "en-US": "Layout, interactions and feedback", "ja-JP": "レイアウト・操作・フィードバック" }, "path": "development/ui.md" },
-        { "id": "development-integrations", "title": "支付与原生能力", "titles": { "en-US": "Payments and native features", "ja-JP": "決済とネイティブ機能" }, "path": "development/integrations.md" }
+        { "id": "development-http", "title": "页面与 API", "titles": { "en-US": "Pages and APIs", "ja-JP": "画面と API" }, "path": "development/frontend-backend.md" },
+        { "id": "development-identity", "title": "登录与授权", "titles": { "en-US": "Sign-in and authorization", "ja-JP": "ログインと認可" }, "path": "development/authentication.md" },
+        { "id": "development-data", "title": "数据、事务与附件", "titles": { "en-US": "Data, transactions, and attachments", "ja-JP": "データ・トランザクション・添付ファイル" }, "path": "development/data.md" },
+        { "id": "development-ai", "title": "模型、流式输出与检索", "titles": { "en-US": "Models, streaming, and retrieval", "ja-JP": "モデル・ストリーミング・検索" }, "path": "development/ai.md" },
+        { "id": "development-acp", "title": "ACP 与 Agent 工作区", "titles": { "en-US": "ACP and Agent workspaces", "ja-JP": "ACP と Agent ワークスペース" }, "path": "development/ai-acp.md" },
+        { "id": "development-integrations", "title": "支付、通知与原生端", "titles": { "en-US": "Payments, notifications, and native apps", "ja-JP": "決済・通知・ネイティブアプリ" }, "path": "development/integrations.md" }
       ]
     },
     {
@@ -100,24 +94,22 @@
     },
     {
       "id": "operations",
-      "title": "5. 发布与日常运行",
-      "titles": { "en-US": "5. Deploy and operate", "ja-JP": "5. リリースと運用" },
+      "title": "5. 发布后怎么维护",
+      "titles": { "en-US": "5. Operate an application", "ja-JP": "5. アプリを運用する" },
       "path": "operations/README.md",
       "children": [
-        { "id": "operations-deployment", "title": "全量、增量与发布后回退", "titles": { "en-US": "Full and incremental releases, rollback", "ja-JP": "全体・差分リリースとロールバック" }, "path": "operations/deployment.md" },
-        { "id": "operations-feedback", "title": "用户反馈与故障排查", "titles": { "en-US": "User feedback and troubleshooting", "ja-JP": "ユーザーフィードバックと障害調査" }, "path": "operations/feedback.md" }
+        { "id": "operations-deployment", "title": "发布、验收与回退", "titles": { "en-US": "Release, verify and roll back", "ja-JP": "リリース・確認・ロールバック" }, "path": "operations/deployment.md" },
+        { "id": "operations-feedback", "title": "跟进反馈与排查故障", "titles": { "en-US": "Triage feedback and incidents", "ja-JP": "フィードバックと障害を調べる" }, "path": "operations/feedback.md" }
       ]
     },
     {
       "id": "governance",
-      "title": "6. 维护、安全与验收",
-      "titles": { "en-US": "6. Maintain, review and verify", "ja-JP": "6. 保守・セキュリティ・検証" },
+      "title": "6. 维护公共契约",
+      "titles": { "en-US": "6. Maintain public contracts", "ja-JP": "6. 公開仕様を保守する" },
       "path": "governance/README.md",
       "children": [
-        { "id": "governance-maintenance", "title": "维护框架与同步资料", "titles": { "en-US": "Maintain public contracts and documentation", "ja-JP": "公開仕様とドキュメントの保守" }, "path": "governance/framework-maintenance.md" },
-        { "id": "governance-security", "title": "安全审查与恢复条件", "titles": { "en-US": "Security review and recovery", "ja-JP": "セキュリティレビューと復旧" }, "path": "governance/security-review.md" },
-        { "id": "governance-verification", "title": "验证、截图与适用边界", "titles": { "en-US": "Verification, screenshots and scope", "ja-JP": "検証・スクリーンショット・対象範囲" }, "path": "governance/verification.md" },
-        { "id": "governance-engineering-notes", "title": "工程设计与验收记录", "titles": { "en-US": "Engineering design and verification records", "ja-JP": "設計と検証の記録" }, "path": "governance/engineering-notes.md" }
+        { "id": "governance-security", "title": "审查权限和恢复路径", "titles": { "en-US": "Review access and recovery", "ja-JP": "権限と復旧経路をレビューする" }, "path": "governance/security-review.md" },
+        { "id": "governance-verification", "title": "选择验证并记录结果", "titles": { "en-US": "Select checks and record results", "ja-JP": "検証を選び、結果を記録する" }, "path": "governance/verification.md" }
       ]
     },
     {

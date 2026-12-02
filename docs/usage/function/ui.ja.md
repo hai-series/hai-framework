@@ -797,7 +797,7 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 `@h-ai/ui/components/scenes/ai/index` からインポートします。ストリーミング応答には `MarkdownRenderer` を使い、`remoteImages={false}` で外部画像を代替テキストとして表示できます。`AcpThought`、`AcpToolCard`、`AcpDiff`、`AcpTerminal`、`AcpPlan` はそれぞれ思考、ツールの状態、差分、端末出力、計画を表示します。
 
-`AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList`、`AcpStopButton` はユーザー操作をホストのコールバックに渡します。ホストは協議済みの機能と受信したイベントに基づいてデータを渡し、セッションとリクエストの ID を照合して操作を検証し、サーバー応答に合わせて画面を更新します。 [引数と利用例（中国語）](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [エージェントの対応状況](../development/acp-agent-compatibility.md)
+`AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList`、`AcpStopButton` はユーザー操作をホストのコールバックに渡します。ホストは協議済みの機能と受信したイベントに基づいてデータを渡し、セッションとリクエストの ID を照合して操作を検証し、サーバー応答に合わせて画面を更新します。 [引数と利用例（中国語）](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [エージェントの対応状況](../development/ai-acp.ja.md#agent-compatibility)
 
 <a id="tool-workspaces"></a>
 

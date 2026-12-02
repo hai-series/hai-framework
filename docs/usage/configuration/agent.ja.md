@@ -1,6 +1,6 @@
 # Hai Agent 設定
 
-[機能と API](../function/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/acp-agent-compatibility.md)
+[機能と API](../function/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
 
 <a id="configuration-entry"></a>
 

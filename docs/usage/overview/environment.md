@@ -1,35 +1,46 @@
-# 开发、部署和原生环境准备
+# 准备本地环境
 
-[认识框架](README.md) · [下一步：创建项目](../getting-started/create.md)
-
-只准备本次任务需要的工具。框架能探测引擎，不会代替安装Podman/Docker、启动虚拟机或准备平台SDK。
+先把订单运营台在本地跑起来。需要浏览器自动化、镜像或原生安装包时，再准备相应环境。
 
 <a id="development-tools"></a>
 
-## 创建与开发
+## 运行开发命令
 
-Node版本需满足`^22.23.4 || ^24.22.1 || ^26.12.1`，pnpm为12.11.2；安装版本以项目engines/`packageManager`为准。准备Git以及可访问的registry。Windows PowerShell用`pnpm.cmd`，其他系统按项目命令使用pnpm。
+准备 Git、Node、pnpm 和本机可访问的 npm registry。当前仓库和 Fullstack 模板要求的 Node 范围是 `^22.23.4 || ^24.22.1 || ^26.12.1`，工具版本以当前项目的 `engines` 和 `packageManager` 为准。PowerShell 中把 `pnpm` 换成 `pnpm.cmd`。
 
-先运行`node --version`、`pnpm --version`和`hai --version`。CLI版本、应用`package.json`版本和部署构建ID是不同标识，不能互相代替。
+```sh
+# 对照项目的 engines 和 packageManager。
+node --version
+pnpm --version
+git --version
+
+# 如需固定 CLI 版本，先查询 registry 的发布版本。
+pnpm view @h-ai/cli@latest version
+```
+
+建好项目后，在工程根运行 `pnpm exec hai --version` 可确认项目实际使用的 CLI 版本。接着按教程启动应用，使用测试账号确认页面能打开。 [创建项目](../getting-started/README.md)
 
 <a id="browser-tests"></a>
 
-## 浏览器验收
+## 运行浏览器测试
 
-按项目Playwright配置安装浏览器，准备实际需要的数据库、缓存、LDAP和其他夹具。测试runner创建隔离数据和证据，失败后保留脱敏日志。缺前置或跳过用例不能称通过。
+先按项目的 Playwright 配置准备浏览器和测试依赖。有些测试会启动数据库、缓存或 LDAP 等夹具，需为本轮运行分配隔离的端口和数据。
+
+```sh
+# 已安装项目依赖且 Playwright 配置使用 Chromium 时，在工程根执行。
+pnpm exec playwright install chromium
+# 模板提供 test:e2e 脚本，脚本按项目配置启动应用和运行用例。
+pnpm run test:e2e
+```
 
 <a id="container-deployment"></a>
 
-## 容器与Linux部署
+## 构建和部署容器
 
-构建机需已安装并运行的Podman/Docker；Windows使用Linux容器。完全离线构建还需基础镜像、pnpm依赖缓存和匹配ABI/架构/libc的原生预编译包，Windows node_modules不能替代Linux依赖。
-
-操作机自动上传需tar/ssh/scp；Linux/`macOS`入口另需sh/awk，Windows需PowerShell5+与OpenSSH。目标Linux需容器引擎、支持`--pull` never的Compose、sh/tar/sha256sum/awk/curl/util-linux flock、支持flock的文件系统及目录/容器权限。离线部署无需在目标服务器安装 Node 或 pnpm。
-
-生产HTTPS、证书、DNS、端口、防火墙、共享服务、备份和维护窗口仍由团队准备。更详细条件见[部署手册](../configuration/delivery.md)。
+构建机需运行 Docker 或 Podman。Windows 需要 Linux 容器。目标 Linux 需支持 Compose 的 `--pull never`，还需部署目录权限、端口、文件锁及系统工具。离线目标机通过归档加载镜像，运行依赖由镜像携带。 [服务器和离线前置](../configuration/delivery.md#离线交付与服务器条件)
 
 <a id="native-tools"></a>
 
-## 原生安装包
+## 构建原生安装包
 
-Android准备平台工程、SDK/JDK与签名，`iOS`准备`macOS`/Xcode与签名，Desktop准备目标OS的Rust/Tauri工具链和系统SDK。cap:sync只是同步资源，不能代替生成新安装包；Web预览不等于设备权限、安全存储与推送已验收。
+Android 需要 SDK、JDK 和签名配置。iOS 需要 macOS、Xcode 和相应签名。桌面包需要目标操作系统的 Rust、Tauri 工具链和系统依赖。`cap:sync` 更新原生工程里的 Web 资源。设备权限、推送和安全存储要安装实际构建的包后验证。 [原生交付参考](../configuration/delivery.md)

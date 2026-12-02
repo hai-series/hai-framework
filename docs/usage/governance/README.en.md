@@ -1,21 +1,39 @@
-# Maintain, review and verify
+# Maintain public contracts
 
-[Guide home](../README.en.md)
+Start with the change a caller will experience. If the order console adds a filter field, the server, client contract, generated templates, default configuration, and examples may all need updates.
 
-Use this chapter when changing public framework contracts, reviewing security, or verifying a release. Trace reported behavior to the implementation and evidence relevant to the claim.
+<a id="public-contracts"></a>
 
-## Maintain a public change
+## Find the contract and its callers
 
-[Framework maintenance](framework-maintenance.md) covers impact analysis and updates to callers, templates, settings, Skills, and screenshots. The framework repository and generated apps have their own instructions. Keep their common API contracts in agreement and preserve application-specific rules.
+Read the project's `AGENTS.md`, then inspect public exports, schemas, consumers, tests, and documentation.
 
-## Review security and recovery
+```sh
+# From the framework repository, find a real public type and its callers.
+rg -n 'FeedbackListInput' packages apps docs/usage
+# Find matching permission examples in the templates and guides.
+rg -n 'feedback:read' packages/cli/templates docs/usage
+```
 
-[Security review](security-review.md) follows the actual implementation that handles users, requests, credentials, data, and side effects. Record what triggers each problem, who is affected, and how to verify the correction. State which findings were reproduced and which rely on source inspection.
+Begin with public entry points and the code paths that run. Check initialization and cleanup for lifecycle modules. Follow the contracts of HTTP factories, adapters, and pure functions. Where an API returns `HaiResult`, confirm the caller checks `success` and preserves recoverable error information. [Workspace conventions](../../../.agents/instructions/workspace.md) · [Module documentation conventions](../../../.agents/instructions/module-documentation.md)
 
-## Record verification results
+## Explain the impact and update references
 
-[Verification, screenshots and scope](verification.en.md) explains what unit tests, integration tests, browser tests, and target services can establish. Record the command, environment, outcome, and any checks that could not run.
+For changes to framework, application, or CLI template configuration, behavior, inputs or outputs, core logic, tables or cache, types, or module boundaries, describe the proposal, impact, and verification and obtain explicit maintainer approval first. For example, a new default feedback page size changes what a caller sees when omitting `pageSize`. Point out affected screens, templates, and documentation. [Change approval workflow](../../../.agents/skills/hai-change-plan/SKILL.md)
 
-## Find design and verification records
+Use this example to record the updates.
 
-Use the index to find CI, ACP design, the Agent UI, the tool platform, and container acceptance records. Each finding applies to the recorded commit and environment. [Engineering notes](engineering-notes.en.md)
+```text
+Contract = default feedback page size       # Check the schema and the query.
+Callers = pages that omit pageSize          # Find template, sample, and SDK code.
+Check = default and explicit pagination     # Exercise both paths with the same data.
+References = README, configuration, and API examples  # Update applicable translations.
+```
+
+After syncing the change and its documentation, verify the affected user path and record which environments and callers the checks cover. For changes involving access checks, writes, or external actions, exercise denial and recovery paths. [Access review](security-review.en.md) · [Verification records](verification.en.md)
+
+<a id="design-history"></a>
+
+## Trace design and release decisions
+
+Use public types, the matching guide, and the release artifact for current usage. To trace a file or feature, use `git log -- <path>` and `git show <commit>` to see the decision and evidence at the time. The repository conventions describe CI stages, reuse conditions, and release verification. [Repository CI](../../../.agents/instructions/ci.md)

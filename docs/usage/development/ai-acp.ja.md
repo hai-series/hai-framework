@@ -1,40 +1,133 @@
-# アプリで ACP エージェントを実行する
+# ACP と Agent ワークスペース
 
-<!-- translation: partial -->
+アシスタントにはまず公開済みの取消ルールだけを答えさせます。テナントの資料検索、集計ツール、継続タスクが必要になったら ACP セッションを使い、実行ごとに扱えるファイル、ツール、権限を決めます。通常のモデル呼び出しとルール公開は[モデル・ストリーミング・検索](ai.ja.md)を参照してください。
 
-[機能別ガイド](README.ja.md) · [最初のツール接続](../getting-started/acp-tools.ja.md) · [AI API](../function/ai.ja.md)
+<a id="managed-submission"></a>
 
-エージェントの実行場所を選び、ワーカーをつないで一つのターンを追跡します。詳細設定、TypeScript の全例、Git の操作は[中国語の完全版](ai-acp.md)を参照してください。
+## 後から参照できる対話タスクを送信する
 
-## エージェントの実行場所を選ぶ
+サーバーで RelDB、Runner の順に初期化し、`ai.init(config, { runner })` に Runner を渡します。各段階で `success` を確認します。例の `orders-assistant` と実行環境を先に登録します。API ノードと実行ノードは同じ環境定義と DB を使います。HTTP 専用ノードの Runner では `executor: false` を指定できます。
 
-| ホスト | 用途 | 準備 |
-| --- | --- | --- |
-| `embedded` | アプリがローカルのエージェントプロセスを起動して管理する | 実行ファイルをインストールし、`llm.models` にモデルを登録する |
-| `builtin-service` | 実行ノードが Podman または Docker コンテナを管理する | 固定したイメージを Runner に登録し、モデルとストレージを設定する |
-| `custom-service` | HTTP または WebSocket で稼働中のネイティブ ACP に接続する | エージェントがサポートする接続方式とサーバー側の認証情報を用意する。モデルは接続先で管理する |
+サーバーに次の関数を置きます。認証済みセッションから `tenantId` と `userId` を受け取り、会話とターンのリクエストキーを保存します。例のエージェントは許可された公開ルールだけを参照します。非公開資料、ツール、プロジェクトを扱う場合は個別にアプリのポリシーを設定します。
 
-管理ジョブでは、主体ごとに再利用する場合は `user`、実行の隔離が必要なら `task` を選びます。`shared` には、読み取り専用かつ複数セッションで検証したアダプターが必要です。`auto` は許可されたモードから選択します。送信前に実行計画をプレビューして、実際のモードを確認します。 [エージェントの対応状況（中国語）](acp-agent-compatibility.md) · [Runner の設定](../configuration/runner.ja.md)
+```ts
+import { ai } from '@h-ai/ai'
 
-## ワーカーとアプリを接続する
+export async function submitPolicyReview(
+  identity: { tenantId: string, userId: string },
+  sessionKey: string,
+  turnKey: string,
+) {
+  const scoped = ai.acp.scoped(identity)
+  // 確認済みの利用者で復元可能なセッションを開く。同じ作成を再試行できるよう sessionKey を保存する。
+  const opened = await scoped.sessions.create(
+    { agentId: 'orders-assistant', execution: { mode: 'auto' } },
+    { idempotencyKey: sessionKey },
+  )
+  if (!opened.success)
+    return opened
 
-1. ノードで共有する状態を用意します。RelDB、必要な AI ストア、Runner を先に初期化し、`ai.init(config, { runner })` に初期化済みの Runner を渡して結果を確認します。
-2. エージェントと対象リポジトリを登録します。リポジトリごとに既定ブランチを指定します。セッション別の worktree を提供する場合は、セッション作成時に選び、許可された範囲で利用します。
-3. 認証済みのサーバーコンテキストから利用者とテナントを取得します。使えるエージェント、ワークスペース、ツールをサーバーで決めます。信頼済みの範囲で計画を表示してからターンを送信し、状態やイベントの再取得に使う受付情報を保存します。
-4. 終了状態とリソースの解放を確認します。通信切断で結果が分からないときは、再試行前に受付情報で照会します。プレビューとブランチの公開には別々の認可されたアプリ操作を使います。
+  const session = opened.data
+  // このターンの turnKey を保存する。成功は受理を表し、最終結果はタスクの状態から確認する。
+  const accepted = await session.submit({
+    prompt: 'Summarize the published order cancellation policy.',
+    idempotencyKey: turnKey,
+  })
+  if (!accepted.success)
+    return accepted
+
+  return { success: true, data: { sessionId: session.id, taskId: accepted.data.taskId } } as const
+}
+```
+
+タスク ID を取得できたら最後に処理したイベント番号を保存し、同じタスクの続きから読みます。受理結果を受け取れなかった場合は、元のセッション ID とターンのキーで探します。`session.id` で業務セッションの ID を取得し、ターン送信前に保存します。次の関数は別の API ノードでも実行できます。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function recoverEvents(
+  identity: { tenantId: string, userId: string },
+  sessionId: string,
+  turnKey: string,
+  lastSequence: number,
+) {
+  const scoped = ai.acp.scoped(identity)
+  // 元のセッションとターンのキーで探す。成功して data が null ならまだ見つかっていない。
+  const receipt = await scoped.tasks.findSubmission(sessionId, turnKey)
+  if (!receipt.success || !receipt.data)
+    return receipt
+  // 処理済みのイベント番号の次から一ページ取得する。
+  return scoped.tasks.events(receipt.data.taskId, lastSequence, 50)
+}
+```
+
+ページを再読み込みして続きを取得します。`scoped.tasks.cancel(taskId)` を呼ぶと停止を要求できます。その後に最終状態と発生済みの業務処理を確認します。停止時はリクエストを終了してから AI、Runner、基盤モジュールの順に閉じます。[ACP セッションとタスク API](../function/ai.ja.md) · [実行状態と保管期間](../function/runner.ja.md)
+
+<a id="agent-workspace"></a>
+
+## 資料、ファイル、ツールへのアクセス範囲を定める
+
+| タスクに必要なこと | 実行方法 |
+| --- | --- |
+| 同じ公開ルールを複数の担当者に説明する | 共有条件を満たすエージェントとリクエストだけ `shared` を使う |
+| 同じ利用者の通常タスクを複数実行する | `user` は利用者と起動設定が一致する Worker を再利用する |
+| 作業領域に書き込む、独立したプロジェクトタスクを実行する | `task` は専用 Worker を使い、作業領域とツールを明示的に許可する |
+| デプロイ先のルールに任せる | `auto` を使い、`scoped.plan(input)` で実際のモードを確認する |
+
+サーバーの計画プレビューに組み込みます。現在の利用者に許可された作業領域から `workspaceId` を取得し、成功時に実際の計画を表示します。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export function previewPolicyTask(
+  identity: { tenantId: string, userId: string },
+  workspaceId: string,
+) {
+  // 本番で使う作業領域とモードで事前確認する。タスクは作成せず、送信時にも認可が必要。
+  return ai.acp.scoped(identity).plan({
+    agentId: 'orders-assistant',
+    workspaceId,
+    execution: { mode: 'task' },
+  })
+}
+```
+
+信頼できるサービスで作業領域を登録し、`acpPolicy.allowWorkspace` で利用者を確認します。利用者ごとに別のディレクトリやボリュームを登録し、必要ならセッション別の作業ツリーを作ります。作業ツリーは変更を分けて保存し、プロセスとネットワークは実行環境で分離します。プロジェクトを開く前に ACL を検証し、登録済みの Git スナップショットを取得します。変更は認可済みの公開処理で保存し、リモートへの公開前に利用者が対象と変更内容を確かめます。
+
+手動とエージェントの集計は同じ `toolsRunner.createService()` インスタンスを利用できます。サービスは Runner ジョブと Storage を使い、画面には受理結果と成果物への参照を渡します。呼び出しごとに利用者、タスク、ツール、注文へのアクセスを確認し、認可済みのファイルルートから成果物を配信します。[Agent のファイル・成果物・ツール](../function/agent.ja.md#assets-and-tools) · [Tools Runner API](../function/tools-runner.ja.md)
 
 <a id="managed-acp-interactions"></a>
 
-## イベントと対話を扱う
+## 届いたイベントに合わせて操作を表示する
 
-受付情報をアプリのタスクに保存し、最後のカーソルから再開します。テキスト、計画、ツール、承認、終了のイベントを受信順に処理します。対応する機能がある場合にエージェント固有の操作を表示します。承認の保留中は回答の選択肢を表示し、送信に必要な情報を保持します。端末ログとツールフォームにはホストの対応が必要です。 [Agent ワークスペースの設定](../configuration/agent.ja.md)
+`tasks.events` で本文、ツール、計画、許可要求を順に処理します。エージェントが公開したスラッシュコマンドや設定を画面に表示します。承認には現在の利用者の `scoped.approvals.respond` を使います。`interactiveElicitation` を有効にした場合、フォームと URL の要求には `scoped.elicitations.respond` で応答します。URL の承諾は開く許可です。外部操作は別の完了イベントで確かめます。端末出力はホストの `acpPolicy.readTerminal` が利用者、セッション、端末 ID に基づいて取得します。
 
 <a id="managed-tool-display"></a>
 
-ツールは進捗や成果物へのリンクを返せます。成果物を読むときは実際の所有者と範囲をサーバーで確認します。キャンセル要求が受理された後も、終了状態と外部結果を確認します。 [ツールの受付情報とイベント](../function/tools-runner.ja.md)
+信頼できるホストは `acpPolicy.openToolDisplay` を実装し、認可済みの専用テキストターン内で `publish(tool, content)` を呼び出せます。ツール、ターン、引数を確認してから書き込みを待ち、ツールへ応答します。表示イベントは同じタスクに順番に追加され、ターン終了時に参照を解放します。[ワークスペースの操作と受理結果](../function/agent.ja.md#acp-workspace)
 
 <a id="nested-rootless-podman"></a>
 
-## 認可されたテストで二重の Rootless Podman を使う
+## 許可されたプロジェクト用に専用テストエンジンを用意する
 
-この方式では、`nested-rootless-podman` の実行設定を持つ環境と管理 `task` を明示的に選びます。実行ノードは内外の rootless 動作とタスク専用のディスク上限など、配備条件を満たす必要があります。対象タスクと環境を個別に認可します。ノードの準備、リクエスト、運用前の検証は完全版の手順を使います。 [二重 Podman の手順（中国語）](ai-acp.md#nested-rootless-podman)
+単一ターンの Codex タスク向けに Linux の Rootless Podman ノード、対応する cgroup v2、crun、専用ストレージを用意します。フレームワークのリポジトリルートで専用イメージをビルドします。
+
+```bash
+# フレームワークのリポジトリルートで固定レシピをビルドし、返った imageId を登録する。
+pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
+```
+
+API と実行ノードで同じ環境と固定イメージを登録します。`podmanStorageSlots` に独立してマウントした ext4 または XFS を使い、`acpPolicy.allowNestedPodman` でテナント、利用者、エージェント、環境、プロジェクトを限定します。タスクは `task`、登録済みの環境、作業領域の権限を明示します。起動チェック、容量、取消時の後処理、ファイル回収を確認します。`unknown` は元の実行ノードで照合します。[Runner のコンテナ設定](../configuration/runner.ja.md#runner-container) · [イメージとテストの前提](../../../packages/ai/models/agents/README.md)
+
+<a id="agent-compatibility"></a>
+
+## 選んだ Agent の接続と画面操作を確認する
+
+| 接続先 | 設定 | 公開前に確認すること |
+| --- | --- | --- |
+| Codex | `adapter: codex` と Responses 対応のモデルエンドポイント | セッション、承認、実際のファイル変更 |
+| DeepSeek Harness | `adapter: deepseek-harness`、モデルの能力、Chat ゲートウェイを明示する | セッション再開と承認。共有モードは読み取り専用条件を個別に確認する |
+| Goose | `adapter: goose` を管理対象 stdio で使うか、登録済み HTTP/WebSocket に接続する | リモート接続、認証、ツール、再開 |
+| その他の ACP v1 Agent | ローカルの `embedded` + `adapter: generic` では提供元の `command` と `args` を指定し、リモートは対応する `custom-service` を選ぶ | 接続時の能力、セッションのライフサイクル、画面に必要なイベント |
+
+イメージ一覧から固定版を選び、隔離されたテストプロジェクトで接続、モデル回答、ツール、承認を個別に試します。画面のイベント再生ではレイアウト、再読み込み、操作の受理を調べます。デプロイするエージェントとモデルで、コマンド通知、フォーム、差分、端末出力、取消を直接確認します。[固定イメージとテスト](../../../packages/ai/models/agents/README.md) · [ネイティブ ACP テスト](../../../packages/ai/tests/ai-acp-native.e2e.test.ts) · [ワークスペースのブラウザーテスト](../../../apps/agent/e2e/acp-interactions.spec.ts)

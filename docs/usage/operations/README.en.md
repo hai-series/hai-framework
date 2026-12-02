@@ -1,21 +1,21 @@
-# Deploy and operate
+# Operate an application
 
-[Guide home](../README.en.md) · [Getting started](../getting-started/README.en.md)
+The order console is ready to use. During a release, you need to know exactly which artifact went out. During an incident, you need to trace a report to the relevant request and decide whether to recover the service.
 
-Before deploying, check the artifact, target environment, and previous successful release. Verify a user flow after the change. A timeout or a disconnected SSH session leaves the final remote state uncertain. Inspect the target before retrying.
+| What you need to do | Where to look |
+| --- | --- |
+| Perform a first release, update only web, or restore an older version | [Release, verify and roll back](deployment.en.md) |
+| Investigate an order submission report or a missing attachment | [Triage feedback and incidents](feedback.en.md) |
+| Look up environment variables, HTTPS, proxies, or release bundles | [Deployment configuration](../configuration/delivery.md) |
+| Configure jobs, audit, notifications, or feedback | [Operations configuration](../configuration/operations.md) |
 
-## Plan and run a deployment
+Keep a short record for every release so someone on call can take over. This is an example from a practice run.
 
-[Deployment](deployment.en.md) covers read-only planning, full and incremental releases, and health and version checks. See [deployment settings](../configuration/delivery.md) for inputs, secret sources, and the state each operation requires. Keep private environment values out of terminal output.
+```text
+Environment = test                    # Use an isolated environment and test accounts throughout.
+Change = order list status filter     # Identify the user workflow to verify.
+Deployment ID = copy from CLI output  # Use it to find the server receipt.
+Checks = sign in, filter, reload, read an old order  # Record the outcome of each check.
+```
 
-## Recover or roll back
-
-Read the deployment result, the remote `current` record, and the running containers to tell a verified recovery from a failed or unknown one. Use the previous artifact and its matching configuration to make a new full deployment. Handle data changes and external effects under the application's recovery procedure. See [failure recovery and rollback](../configuration/delivery.md#失败恢复与发布后回滚).
-
-## Investigate feedback and background jobs
-
-Review reports and replies through My Feedback or the staff list. [Feedback troubleshooting](feedback.en.md) · [Operational settings](../configuration/operations.md)
-
-## Record what was verified
-
-Record whether the run used fixtures, an application instance, real backend services, or a public gateway. Each covers different failure modes. Follow [verification](../governance/verification.en.md) when recording the result.
+If the deployment connection drops, use the deployment ID to look up the server receipt. If a user's connection drops during submission, check the business record before deciding whether to retry.

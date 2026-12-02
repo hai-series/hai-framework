@@ -1,8 +1,8 @@
 # hai-framework usage guide
 
-Run a TypeScript app with sign-in, then connect the database, AI, and deployment services you need. If you already have an app, look up module setup, fields, and return values directly.
+Build an order console in TypeScript. Save an order, look it up, process it, and get the app ready to ship. If you already have an app, go straight to the development guides, settings, and APIs.
 
-[Create and run your first application](getting-started/create.en.md) [See what the framework can do](overview/framework.en.md)
+[Build the order console](getting-started/README.en.md) [See what the framework can do](overview/README.en.md#application-structure)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -11,14 +11,14 @@ Run a TypeScript app with sign-in, then connect the database, AI, and deployment
 
 ## Start with your task
 
-- **[Create an app](getting-started/README.en.md)**
-  Choose a template, sign in for the first time, and build a feature you can verify and deliver.
+- **[Build the order console](getting-started/README.en.md)**
+  Start with one scaffold and add an order API, sign-in, attachments, background jobs, and AI before building a release.
 - **[Develop a feature](development/README.en.md)**
   Connect APIs, identity, and data. Follow use cases for models, agents, payments, and native features.
 - **[Deploy and troubleshoot](operations/README.en.md)**
   Inspect the target and dependencies, release changes, and verify recovery. Use feedback to connect logs, requests, and user actions.
 - **[Maintain the framework](governance/README.en.md)**
-  Find public contracts, verification procedures, CI, and historical design records.
+  Review public contracts, access boundaries, and evidence for a change.
 
 <a id="reference"></a>
 

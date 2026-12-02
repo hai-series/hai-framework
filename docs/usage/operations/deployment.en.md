@@ -1,106 +1,95 @@
-# Deploy and recover an application
+# Release, verify and roll back
 
-[Deploy and operate](README.en.md) · [Build and deployment settings (Chinese)](../configuration/delivery.md)
-
-Decide which services to update, which environment receives the change, and how you will verify the application. Use this page for the deployment sequence and the settings manual for detailed inputs and defaults.
+This walkthrough uses a Fullstack order console with Deploy enabled. Run deployment commands from the project root. The `test` environment must already be isolated and configured. Prepare the SSH identity, container runtime, directories, and ports on the target first. For a first release, also verify DNS, HTTPS, persistent data, and backups. [Target setup](../configuration/delivery.md)
 
 <a id="inspect-release-plan"></a>
 
-## Inspect the target and release plan
+## Check the environment, artifacts, and services
 
-From the app root, with `hai.json` configured, run these read-only commands.
+Use the local plan to confirm the target and artifacts. Inspect the remote host to find a successful baseline.
 
 ```sh
+# Read the local configuration, target, selected services, and available artifacts.
 pnpm run deploy --env test --plan
+# Read the successful baseline over SSH.
 pnpm run deploy --env test --plan --inspect-remote
 ```
 
-The first command checks the local artifacts, target environment, and services to update or retain. `root` is the project root and `serviceDir` contains the service source and configuration. The second command also uses SSH to inspect the last successful remote release. `verified` confirms that release, `not-inspected` means the target was left unchecked, `missing` means no baseline was found, and `unavailable` means the check could not establish one.
-
-Prepare the target, credentials, ports, HTTPS, and dependencies for the planned environment. [Environment and secrets (Chinese)](../configuration/delivery.md#环境和秘密的来源) · [Server prerequisites (Chinese)](../configuration/delivery.md#离线交付与服务器条件)
-
-## Build the right artifact
-
-Use `compile` for source compilation, `image` for a service image, and `app` or `desktop` for native packages. `serv` and `web` can be Compose services. Check the root `name` and `version` and the paths under `hai.json.build`.
-
-```sh
-pnpm build --target image
-# Replace this sample path with the artifact directory printed by the build.
-ARTIFACT_DIR='.hai/build/docker/example-build-id'
-pnpm run deploy --env test --artifact-dir "$ARTIFACT_DIR"
-```
-
-The second command changes the target. Run it against an isolated test environment first and verify the application there.
-
-## Prepare SSH and HTTPS
-
-Check the SSH identity, host fingerprint, remote directory, and exposed ports. Keep SSH private keys on the operator machine. Supply passwords through its private environment or a hidden prompt. The target configuration stores the variable name. Uploads use a dedicated staging directory and verify the archive with SHA-256. Operator scripts need `mktemp` and `sha256sum` or `shasum` on POSIX, or `Get-FileHash` in PowerShell. The Linux target needs GNU `realpath` and `mv`. Old bundles use the scripts they shipped with.
-
-Put private middleware values in `.env.<environment>.local` or a secret manager and public overrides in `.env.<environment>`. Check deployment precedence before debugging. Set `HAI_CORE_LOGGING_LEVEL=debug` in the chosen environment for deployment diagnostics. [SSH and middleware (Chinese)](../configuration/delivery.md#ssh端口中间件与云服务) · [Environment precedence (Chinese)](../configuration/delivery.md#环境和秘密的来源)
-
-For HTTPS, supply a PEM certificate and private key or let Certbot obtain and renew them. Use a full release for first-time HTTPS or a changed certificate layout. `--yes` reuses saved settings. Issuance requires accepting the terms, a public domain, port 80, and access to the CA. Supply your own certificate for isolated environments. [HTTPS settings (Chinese)](../configuration/delivery.md#可选https证书)
+When `baseline.state` is `verified`, `baseline.release` identifies the confirmed remote release. Inspect the host for `not-inspected`. Check the connection for `unavailable`. On a first release with `missing`, perform a full deployment. Ensure the plan names the intended environment. Supply credentials through the operator's private environment or a configured secret source. Use field names when troubleshooting. [Environment and secret sources](../configuration/delivery.md#环境和秘密的来源)
 
 <a id="deliver-and-verify"></a>
 
-## Deliver a full bundle or update individual services
+## Deploy the full application
 
-![Build, preflight, health checks, and runtime configuration](../images/deployment-lifecycle.svg)
+Use a full deployment for a first release or a service topology change. Choose one of the following commands based on how you plan to deliver. The example requires a working container build environment or an existing artifact.
 
 ```sh
+# Build application images and update the SSH target.
+pnpm run deploy --env test --build
+
+# Generate a complete bundle. Follow its README.txt to upload or apply it offline.
 pnpm run deploy --env test --build --bundle-only
+
+# To use an existing image batch, replace this path with the actual build output.
+pnpm run deploy --env test --artifact-dir .hai/build/docker/example-build-id
+```
+
+A full bundle includes a `.tar.gz` archive and companion scripts by default. If you copy only the archive to Linux, extract it and find `APPLY.txt`. Enabling HTTPS or changing its layout requires a full deployment. Bring an existing certificate or prepare the domain and Certbot environment. [Bundle and manual deployment](../configuration/delivery.md#只复制归档时手工部署) · [HTTPS configuration](../configuration/delivery.md#可选https证书)
+
+Verify a user workflow through the public entry point. Sign in with a test account, confirm an existing order is still visible, apply the filter, and reload the page. Record the deployment ID, URL, account role, and result. The screenshot shows the generated Fullstack sign-in page.
+
+![Public sign-in page for a deployed Fullstack app](../images/deployment-login-desktop.png)
+
+## Update only the order page
+
+With a successful full baseline and a change confined to `web`, deploy that service incrementally. Inspect the services to update and retain before executing the deployment. Use the full process for a layout change or a switch between bundled and external middleware.
+
+```sh
+# Read the plan. Expect web to change and serv and middleware to stay as they are.
+pnpm run deploy --env test --plan --inspect-remote --services web
+# Update web and repeat the sign-in, filter, and existing order checks.
 pnpm run deploy --env test --build --services web
 ```
 
-The first command creates a full `.tar.gz` bundle locally. Copy the complete delivery directory and use `deploy.ps1` on Windows, `deploy.sh` on Linux or macOS, or `sh deploy-local.sh` on the isolated Linux target. If you only copy the archive, extract it on Linux and follow `APPLY.txt` alongside `apply.sh`.
-
-The second command updates `web` on the target using its successful full baseline. Use a full release for a first deployment or a topology change. Moving an existing backend to a different database or storage family requires a separate target and data migration. For private host mappings, configure each image's `extra_hosts` in `hai.json`, rebuild, and release that service. Check `manifest.partial`, `selectedServices`, version, build ID, checksums, port mappings, and the retained services. [Manual upload (Chinese)](../configuration/delivery.md#只复制归档时手工部署) · [Full and incremental releases (Chinese)](../configuration/delivery.md#全量和增量怎样选择)
-
-After success, the target clears the incoming archive and extracted staging directory. It keeps release configuration and results; the runtime retains images. Check health and readiness, public version, sign-in, a list refresh, and persisted records. The target advances `current` after local health checks. Services with HTTP health endpoints explicitly disabled still need a running container. If verification from the operator machine fails, the remote release may already have succeeded. Inspect the result, firewall, DNS, and network before retrying.
-
-![Public sign-in page of a generated Fullstack app](../images/deployment-login-desktop.png)
-
 <a id="manage-containers"></a>
 
-## Manage containers on the server
+## Inspect the current release on the server
 
-After a successful Docker or Podman deployment, `apply.sh` installs five scripts in the deployment root. Run them as the original deployment account. Each reads the complete Compose snapshot from `current` and verifies the identity of the container store.
-
-| Command | What it does |
-| --- | --- |
-| `./start.sh [services…]` | Start services or recreate missing containers from local images. Existing containers and volumes are retained. A missing active volume for a bundled service stops startup. |
-| `./stop.sh [services…]` | Stop containers and retain them and their volumes. |
-| `./restart.sh [services…]` | Restart existing containers. |
-| `./status.sh [services…]` | List running, stopped, or missing containers. |
-| `./logs.sh [--tail N] [-f] [services…]` | Show the last 100 lines per container by default. Use `--tail` to change the count and `-f` or `--follow` to follow logs. |
-
-Without service names the scripts use the complete current release. Start, stop, and restart share `.deploy.lock` with the release. Wait for the active operation to finish if the lock is held. Status and logs are available during a release. If preflight finds custom scripts with one of these names, move the custom files before retrying the release.
+After a successful deployment, the tool installs `start.sh`, `stop.sh`, `restart.sh`, `status.sh`, and `logs.sh` in the target deployment directory. Run them as the original deployment user. They use `current` to locate the active release. Start, stop, and restart share the deployment lock. Wait for the active operation if the lock is held.
 
 ```sh
-cd /opt/hai/apps/my-app-prod
+# Replace the path with the deployment directory for your target.
+cd /opt/hai/apps/order-console-test
 ./status.sh
-./logs.sh --tail 50 -f serv
+# Use the backend's logical service name from the current release.
+./logs.sh --tail 50 serv
 ```
-
-Replace the directory and `serv` with the actual deployment root and service. Press `Ctrl+C` to stop following logs.
 
 <a id="restart-with-config"></a>
 
-## Restart after changing runtime configuration
-
-Serv and SvelteKit SSR read `<deployment-root>/config/.env.runtime` at startup via a read-only mount at `/run/hai/config`. Back up the file, change a value such as `HAI_STORAGE_PUBLICENDPOINT`, and run `./restart.sh serv` or `./restart.sh web` for SvelteKit SSR. Then verify health and the affected user flow. Restore the backup and restart if verification fails. Keep the source environment in sync with lasting configuration changes.
-
-Node backends read the file again after an editor replaces it atomically. Static web assets, native middleware settings, ports, mounts, and gateway routing and limits need a release. Web-only or middleware-only updates retain the current app configuration. A backend-only update keeps server-managed connections and takes other values from the new bundle. A full release uses the new bundle and resolves retained managed credentials. Release directories keep configuration snapshots. [Runtime configuration (Chinese)](../configuration/runtime.md#部署后重启加载运行配置)
-
-The bundle's `README.txt` and archive's `APPLY.txt` list files, precedence, and variable names. The bundled `.env.runtime` is the release input, the file under the deployment root drives the running app, and `releases/<ID>/` contains historical snapshots. After rotating an external PostgreSQL password, update the source environment and release the backend. Resolve conflicts between connection URL and individual passwords. Use a full release to switch between external and bundled middleware.
+Back up `config/.env.runtime` in the deployment directory before editing it. For Serv, run `./restart.sh serv` after the change. For SvelteKit SSR, use `./restart.sh web`. Check server health and the affected workflow, then sync durable changes back to the source environment. On failure, restore the file and restart. Static web configuration, port, mount, and proxy changes require redeployment. [How runtime configuration is loaded](../configuration/runtime.md#部署后重启加载运行配置)
 
 <a id="recover-a-release"></a>
 
-## Recover with the correct credentials and volumes
+## Verify the remote outcome before recovering
 
-Back up `managed-secrets.env`, `persistent-backends`, and data volumes together. An existing volume must match the service, volume name, and backend family in the ledger. If a record or active volume is missing or conflicts, restore verified backup material before retrying.
+On the target, inspect `result-<deployment-id>.json`, `current`, and the real containers. If the operator loses the connection or the public check fails, reconnect for a read-only inspection. If the remote release has completed and advanced `current`, check the firewall, DNS, and public route. When recovery is `passed`, verify the workflow on the previous version. For `failed`, `stopped`, or an unknown outcome, retain the logs and result file and identify the stage that failed.
 
-Choose `remote.runtime` explicitly for production. For rootless Docker set `remote.dockerMode: rootless` and use the deployment account's Docker user service. If `auto` selects a new engine after an installation, restore the previous runtime, account, and storage before retrying. Migrating engines requires a data migration and verification. [Remote engine identity (Chinese)](../configuration/delivery.md#目标服务器的引擎身份)
+Read the records in the target deployment directory.
 
-For a failure, inspect `result-<deploymentId>.json`, `current`, the actual containers, and `remoteRecovery`. `passed` confirms the old ports and paths are healthy. `failed` requires investigation. `unknown` calls for a new read-only connection. Keep the fixed lock file in place. A kill or a power failure can prevent recovery handlers from running, even after the lock is released.
+```sh
+# Replace the example with the deployment ID from CLI output.
+DEPLOYMENT_ID=example-deployment-id
+# The result contains stage, exitCode, and recoveryStatus.
+if [ -f "result-$DEPLOYMENT_ID.json" ]; then
+  cat "result-$DEPLOYMENT_ID.json"
+fi
+# current records the last release that passed the health check.
+if [ -f current ]; then
+  cat current
+fi
+```
 
-To roll back a successful release, use the **current CLI**, the old artifact and matching configuration, and make a **new full deployment ID**. Leave out `--build` and `--services`. Keep the `current` pointer under deployment control. Check the middleware major versions and database schema before releasing. Restore a compatible backup if needed and handle external effects such as payments and messages separately. Compose replaces selected containers and can cause a short interruption. Schedule a maintenance window and rehearse recovery. [Recovery and rollback instructions (Chinese)](../configuration/delivery.md#失败恢复与发布后回滚)
+On a first release that has yet to succeed, `current` and the management scripts might not exist.
+
+To roll back after a successful release, use the matching previous application artifact and configuration with compatible data and schema. Use the current CLI to deploy them as a new full release. Pass the old artifact and omit `--build` and `--services`. Use the new deployment ID to verify health and business behavior. The deployment tool restores containers and configuration. Schema migrations, sent notifications, and completed payments each have their own recovery procedure. Back up data volumes, credentials, and the server backend ledger together. [Recovery states and rollback procedure](../configuration/delivery.md#失败恢复与发布后回滚)

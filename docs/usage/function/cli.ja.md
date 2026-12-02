@@ -351,4 +351,4 @@ mkdir -p .hai
 hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-まず `releaseComplete` と `releases` を確認し、`drift`、`skills`、`customizations` で依存関係とカスタマイズを点検します。`modified: false` は事前確認でプロジェクトが変更されていないことを示します。レポートを確認してから設定の移行と依存関係の更新を行います。 [事前確認レポートの項目](../data/cli.ja.md#upgrade-report) · [アップグレード手順](../getting-started/upgrade.ja.md)
+まず `releaseComplete` と `releases` を確認し、`drift`、`skills`、`customizations` で依存関係とカスタマイズを点検します。`modified: false` は事前確認でプロジェクトが変更されていないことを示します。レポートを確認してから設定の移行と依存関係の更新を行います。 [事前確認レポートの項目](../data/cli.ja.md#upgrade-report) · [アップグレード手順](../getting-started/build.ja.md#upgrade)

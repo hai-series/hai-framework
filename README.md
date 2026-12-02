@@ -87,12 +87,12 @@ pnpm run deploy --env prod --plan
 
 ## 按角色阅读文档
 
-| 你的任务             | 阅读路线                                                                                             |
-| -------------------- | ---------------------------------------------------------------------------------------------------- |
-| 评估和创建应用       | [认识框架](docs/usage/overview/README.md) → [从创建到首次交付](docs/usage/getting-started/README.md) |
-| 实现业务或接入智能体 | [按业务场景开发](docs/usage/development/README.md) → [模块 API](docs/usage/function/README.md)       |
-| 管理配置、部署和排查 | [配置与默认值](docs/usage/configuration/README.md) → [发布与运维](docs/usage/operations/README.md)   |
-| 维护框架或与 AI 协作 | [工程规范](AGENTS.md) → [AI 文档入口](LLMS.txt) → [维护与验收](docs/usage/governance/README.md)      |
+| 你的任务             | 阅读路线                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| 评估和创建应用       | [认识框架](docs/usage/overview/README.md) → [动手做一个订单运营台](docs/usage/getting-started/README.md) |
+| 实现业务或接入智能体 | [按业务场景开发](docs/usage/development/README.md) → [模块 API](docs/usage/function/README.md)           |
+| 管理配置、部署和排查 | [配置与默认值](docs/usage/configuration/README.md) → [发布与运维](docs/usage/operations/README.md)       |
+| 维护框架或与 AI 协作 | [工程规范](AGENTS.md) → [AI 文档入口](LLMS.txt) → [维护与验收](docs/usage/governance/README.md)          |
 
 ## 开发测试
 
@@ -107,7 +107,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI 按阶段验证类型、构建、运行和浏览器流程；原生打包由独立工作流验证。真实容器、中间件、模型和设备验收的环境条件与证据见 [CI 说明](docs/ci.md) 和 [验证说明](docs/usage/governance/verification.md)。
+CI 按阶段验证类型、构建、运行和浏览器流程；原生打包由独立工作流验证。真实容器、中间件、模型和设备验收的环境条件与证据见 [CI 说明](.agents/instructions/ci.md) 和 [验证说明](docs/usage/governance/verification.md)。
 
 ## 许可证
 

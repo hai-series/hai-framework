@@ -1,6 +1,6 @@
 # Application configuration
 
-[Guide home](../README.en.md) · [Getting started](../getting-started/workflow.en.md) · [Verification](../governance/verification.md)
+[Guide home](../README.en.md) · [Getting started](../getting-started/README.en.md) · [Verification](../governance/verification.md)
 
 This directory documents fields in actual configuration files (YAML, hai.json, native project files and environment files). Arguments, injected dependencies, callbacks and UI props belong in the [API reference](../function/README.en.md); public configuration responses belong in [data structures](../data/README.en.md). Pages for modules without their own file explain ownership only.
 

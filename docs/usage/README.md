@@ -1,8 +1,8 @@
 # hai-framework 使用指南
 
-用 TypeScript 跑起一个带登录的应用，再接入你需要的数据库、AI 和部署流程。已有项目可直接查模块的接入示例、字段与返回值。
+从订单运营台开始，用 TypeScript 把一条订单从入库做到可查询、可处理、可交付。已有项目可以直接查开发场景、模块配置和 API。
 
-[创建并运行第一个应用](getting-started/create.md) [查看框架能做什么](overview/framework.md)
+[跟做订单运营台](getting-started/README.md) [查看框架能做什么](overview/README.md#application-structure)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -12,14 +12,14 @@
 
 ## 按今天要做的事开始
 
-- **[创建应用](getting-started/README.md)**
-  从选择模板到首次登录，再把一个功能做成可验证的交付产物。
+- **[跟做订单运营台](getting-started/README.md)**
+  生成同一个应用，逐步加入订单 API、登录、附件、后台任务和 AI，再构建发布。
 - **[开发业务功能](development/README.md)**
   连接接口、身份和数据。给应用加模型、Agent、支付或原生功能时，按场景接入。
 - **[部署与排查](operations/README.md)**
   先检查目标和依赖，再发布、验证和恢复。通过反馈关联日志、请求和页面操作。
 - **[维护框架](governance/README.md)**
-  查公开契约、验收办法、CI 流程与历史设计记录。
+  核对公共契约、权限边界和变更的验收证据。
 
 <a id="reference"></a>
 

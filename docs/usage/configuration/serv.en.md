@@ -2,7 +2,7 @@
 
 [简体中文](serv.md) · [日本語](serv.ja.md)
 
-[Configuration handbook](README.en.md) · [API reference](../function/serv.en.md) · [Data structures](../data/serv.en.md) · [Orders console walkthrough](../getting-started/serv.en.md#quick-start)
+[Configuration handbook](README.en.md) · [API reference](../function/serv.en.md) · [Data structures](../data/serv.en.md) · [Orders console walkthrough](../getting-started/serv.en.md)
 
 ## Configuration entry
 
@@ -109,7 +109,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-Request `GET /api/v1/external/reports` through the proxy from the allowed network. Expect HTTP 200. Repeat from another network and expect 403. If the app is mounted below the origin root, put the full prefixed request path in the rule. To restrict probes, add a separate probe rule or a global policy. [Add partner reports](../getting-started/serv.en.md#orders-console-access)
+Request `GET /api/v1/external/reports` through the proxy from the allowed network. Expect HTTP 200. Repeat from another network and expect 403. If the app is mounted below the origin root, put the full prefixed request path in the rule. To restrict probes, add a separate probe rule or a global policy.
 
 <a id="time-window-example"></a>
 
@@ -162,7 +162,7 @@ http:
 
 Use `HAI_SERV_HTTP_RATELIMIT` to replace the whole setting or `HAI_SERV_HTTP_RATELIMIT_WINDOWMS` and `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS` to override the fields.
 
-Start the orders console and request `GET /api/v1/status` three times from the same source within 10 seconds. Expect 200 and 200 with 1 and 0 requests remaining, then 429. Wait the number of seconds shown in `Retry-After` and verify that the next request returns 200. Use the actual bind address and deployment prefix. [Configuration and startup example](../getting-started/serv.en.md#orders-console-access)
+Start the orders console and request `GET /api/v1/status` three times from the same source within 10 seconds. Expect 200 and 200 with 1 and 0 requests remaining, then 429. Wait the number of seconds shown in `Retry-After` and verify that the next request returns 200. Use the actual bind address and deployment prefix.
 
 <a id="cors"></a>
 
@@ -224,7 +224,7 @@ Generated apps use native token transport only when the request matches a config
 
 #### Sign in over HTTPS and inspect the refresh cookie
 
-If the app enables `refreshCookie`, keep `HAI_SERV_REFRESH_COOKIE_SECURE=true` in the production server environment. Sign in again from the same-site HTTPS console and check that the login or refresh response sets a cookie with `Secure`, `HttpOnly`, and `SameSite=Strict`. Use a cookie-aware API Client to renew the session when the access token expires. This Strict cookie flow requires the two origins to share a site. [Sign in, renew the session, and sign out](../getting-started/serv.en.md#orders-console-iam)
+If the app enables `refreshCookie`, keep `HAI_SERV_REFRESH_COOKIE_SECURE=true` in the production server environment. Sign in again from the same-site HTTPS console and check that the login or refresh response sets a cookie with `Secure`, `HttpOnly`, and `SameSite=Strict`. Use a cookie-aware API Client to renew the session when the access token expires. This Strict cookie flow requires the two origins to share a site. [Sign in, renew the session, and sign out](../getting-started/kit.en.md#orders-console-iam)
 
 <a id="transport"></a>
 
@@ -240,7 +240,7 @@ If the app enables `refreshCookie`, keep `HAI_SERV_REFRESH_COOKIE_SECURE=true` i
 | `transport.excludePaths` | Array of full paths starting with `/` | `[]` | Excludes these paths and their subpaths from transport encryption. An explicit `encryption: required` path rule takes precedence. |
 | `transport.keyExchangePath` | Absolute path from the origin root | `"/api/v1/_hai/key-exchange"` | Public POST endpoint for key exchange. Path segments may contain ASCII letters, digits, `_`, `-`, and `.`. Dot segments, empty segments, trailing slashes, percent escapes, queries, and fragments are invalid. |
 
-Serve clients over HTTPS. Managed deployments inject `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` privately on the server. Parse and check the ring at startup before setting up the cache-backed transport registry. The browser receives public client settings such as the exchange path. For multiple instances, use a shared registry and consistent time windows. [Key ring configuration](crypto.en.md) · [Wire up the server and browser](../getting-started/serv.en.md#orders-console-transport)
+Serve clients over HTTPS. Managed deployments inject `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` privately on the server. Parse and check the ring at startup before setting up the cache-backed transport registry. The browser receives public client settings such as the exchange path. For multiple instances, use a shared registry and consistent time windows. [Key ring configuration](crypto.en.md)
 
 <a id="transport-example"></a>
 

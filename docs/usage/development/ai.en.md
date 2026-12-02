@@ -1,51 +1,100 @@
-# Display AI content, call models, and search documents
+# Models, streaming, and retrieval
 
-[Feature guides](README.en.md) · [AI configuration](../configuration/ai.en.md) · [AI API](../function/ai.en.md)
+Start with two small features. Let a model suggest a queue for an order issue, then answer the support team's question “When can we cancel an unpaid order?” with citations. The model makes suggestions. The order service decides whether to change an order.
 
-Start with one capability and test its result. Rendering Markdown can run on the client. Chat requires a model on the server. Searching private documents also needs chunking, embeddings, storage, and authorization.
+<a id="configure-model"></a>
 
-## Display content first
+## Constrain the shape of a triage suggestion
 
-Use `MarkdownRenderer` from `@h-ai/ui` in a Svelte 5 component. Render a short Markdown note at a readable size. Set `allowHtmlTags` if you need supported inline markup. Check the same note in a narrow viewport, verify the copy button with a code block, and check headings and tables in dark mode. For editable documents and Mermaid, test how the preview and source views behave on the same content. [UI reference](../function/ui.en.md#theme-locale-guide)
-
-Use the repository's AI Playground to exercise local examples. Run `pnpm --filter ai-playground dev`, open the integration guide, and select an example. Local stream processing, file parsing, token tools, function tools, and local MCP can be tried before adding a model credential.
-
-## Call a model and validate the output
-
-Configure a test model, inject its credentials in the server environment, and check the result of `ai.init()`. The configured model ID selects an entry in the catalog. The provider's `model` value is the name sent upstream. [Model configuration and routing](../configuration/ai.en.md#llm)
-
-Pass a Zod schema to `ai.llm.generateObject()`. The default `responseFormat: 'json_schema'` sends JSON Schema upstream and uses the name `result` unless specified. Some gateways support only generic JSON mode. Use `'json_object'` for those gateways. Both modes validate locally. The default `maxRepairs` allows one extra attempt.
+Register a model and its private credential in the server's AI configuration. Call the function after initialization succeeds. Remove customer names and addresses and supply the remaining issue summary as `summary`. The function runs in a Node.js service with AI initialized. Declare `zod` as a direct dependency if you import it.
 
 ```ts
 import { ai } from '@h-ai/ai'
 import { z } from 'zod'
-import process from 'node:process'
 
-// With AI initialized, generate a validated string title using the configured model.
-const result = await ai.llm.generateObject({
-  schema: z.object({ title: z.string() }),
-  messages: [{ role: 'user', content: 'Write a title for a release checklist.' }],
-  responseFormat: 'json_object',
-})
-if (!result.success)
-  throw new Error(result.error.message)
-process.stdout.write(`${result.data.title}\n`)
+const Triage = z.object({ team: z.enum(['shipping', 'billing', 'support']) })
+
+export function suggestTeam(summary: string) {
+  // Send a redacted summary. On success, data.team is a schema-checked suggestion.
+  return ai.llm.generateObject({
+    schema: Triage,
+    messages: [
+      { role: 'system', content: 'Suggest a queue for this order issue.' },
+      { role: 'user', content: summary },
+    ],
+  })
+}
 ```
 
-Verify the selected model and a valid title, then test invalid credentials, an unknown model, cancellation, and a timeout. Record the trace ID for a failing request. Use the provider response to verify actual connectivity.
+The caller checks `success`, then shows `data.team` for confirmation. The default uses `json_schema`. A gateway that supports only JSON mode can use `responseFormat: 'json_object'`. Local schema validation applies in both modes. [Model and protocol configuration](../configuration/ai.en.md) · [Model API](../function/ai.en.md)
 
-## Save history, memory, and document indexes
+<a id="streaming"></a>
 
-Development can use a temporary store. For persistence across processes, initialize shared RelDB and network VecDB before AI or supply an appropriate shared store. Use the trusted user as `objectId` and check access from a second instance. A blank `objectId` throws for `ai.memory.scoped({ objectId })`. [AI storage and memory](../configuration/ai.en.md)
+## Stream text to the page and let the user stop it
 
-Native memory first commits relational records and then synchronizes vectors. A successful write confirms the relational change. The vector index can still be catching up. After a vector-store outage, shared instances can resume pending work. Use stored records and the known IDs to tell an index delay from a failed write. Give applications sharing Qdrant separate relational databases and `memory.vectorNamespace` values. [Shared Qdrant](../configuration/ai.en.md#shared-qdrant)
+Pass an `AbortSignal` from the HTTP or application request and wire `append` to the server's streaming response. This example uses a fixed prompt. In production the app verifies access to content before sending it to the model.
 
-For document retrieval, use an embedding model with the same dimensions as the collection. Import a public test document, check version, chunks, sources, and an expected search hit. Replace it with a new version and check access and visibility again. Fix failed chunking before generating embeddings. [Datapipe](../function/datapipe.en.md) · [AI knowledge APIs](../function/ai.en.md#knowledge)
+```ts
+import { ai } from '@h-ai/ai'
 
-## Connect tools, audio, and agents
+export async function streamExplanation(
+  signal: AbortSignal,
+  append: (delta: string) => void,
+) {
+  // Forward the host request's cancellation signal. The caller handles iteration errors.
+  for await (const chunk of ai.llm.chatStream({
+    messages: [{ role: 'user', content: 'What does a pending order mean?' }],
+    signal,
+  })) {
+    // Some chunks only report role, usage, or completion. Forward text when present.
+    const delta = chunk.choices[0]?.delta?.content
+    if (delta)
+      append(delta)
+  }
+}
+```
 
-Authorize tools using the current server identity and the actual input. Calling a registered third-party MCP tool opens an upstream MCP session for that call. After a disconnect, check the external result before retrying a write. For an ACP agent, mount the broker on the execution node and give the session only its authorized tools. [MCP APIs](../function/ai.en.md#mcp) · [First ACP tool walkthrough](../getting-started/acp-tools.en.md)
+Stream iteration can throw. Handle cancellation and upstream failures separately, preserve the text already received, and show the resulting state. Use `MarkdownRenderer` in the browser with HTML tags kept disabled for ordinary replies. Try a short response, check that text arrives incrementally, then press Stop and verify that the server's signal is aborted. Exercise a mid-stream upstream failure too. [Rendering and editing components](../function/ui.en.md)
 
-Test audio and images with supported media, then check file size, time budgets, and cancellation with the configured provider. For A2A, use `SendMessage`, `SendStreamingMessage`, `GetTask`, `CancelTask`, or `SubscribeToTask` and correlate outcomes by task ID. Import `ai` to build SDK messages and wrap them with `ai.AgentEvent`. [Audio API](../function/ai.en.md#audio) · [A2A API](../function/ai.en.md#a2a)
+<a id="policy-retrieval"></a>
 
-ACP connects a local process (`embedded`), a managed podman or Docker container (`builtin-service`), or a remote native HTTP or WebSocket service (`custom-service`). Use the documented agent transport, register the main branch of each Git workspace, and choose any per-session worktree explicitly. Publish changes through the application's authorized operation. [ACP guide](ai-acp.en.md)
+## Publish policy documents before answering with citations
+
+1. Configure embeddings and a compatible VecDB. Initialize the required relational store and vector store before AI. The collection dimension must match the embedding model.
+2. Prepare the collection with `ai.knowledge.setup({ collection })`, then publish the policy text with `ai.knowledge.ingest({ collection, documentId, content })`. Associate it with an app document ID, title, and version. Check each `success` and the ingestion result. Searches continue using the published revision until the replacement is published.
+3. Resolve the collection in the HTTP route using the IAM session and the app's ACL. Then call the function below. A support account can see only its tenant's published policies.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function askPolicy(authorizedCollection: string, question: string) {
+  // Search only the collection authorized by the app. A successful response includes answer and citations.
+  return ai.knowledge.ask(question, { collection: authorizedCollection, topK: 4 })
+}
+```
+
+Authorize publication separately. Pass the Markdown approved by an operator and resolve `collection` from tenant configuration on the authorized server.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function publishPolicy(collection: string, approvedMarkdown: string) {
+  // Prepare the collection at the embedding model's dimension. Stop if setup fails.
+  const ready = await ai.knowledge.setup({ collection })
+  if (!ready.success)
+    return ready
+
+  // Reuse the document ID to publish a revision. This import uses chunks and vectors and skips entity extraction.
+  return ai.knowledge.ingest({
+    collection,
+    documentId: 'cancellation-policy',
+    title: 'Order cancellation policy',
+    content: approvedMarkdown,
+    enableEntityExtraction: false,
+  })
+}
+```
+
+On success, display `data.answer` and `data.citations`. If the search supplies no usable source, tell the operator that you did not find a supporting policy and provide access to the original documents. Test revision replacement, removal, empty searches, and cross-tenant requests.
+
+Connect tools, MCP, audio, or A2A as your application needs them. The business service checks authorization on every tool call. For an agent that works in a persistent workspace, continue with [ACP and Agent workspaces](ai-acp.en.md). [Knowledge, memory, and audio APIs](../function/ai.en.md) · [Runnable AI Playground examples](../../../apps/ai-playground/README.md)
