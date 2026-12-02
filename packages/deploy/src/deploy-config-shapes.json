@@ -2850,9 +2850,16 @@
                   "exclusiveMinimum": 0
                 },
                 "temperature": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 2
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "timeout": {
                   "type": "number",
