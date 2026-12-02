@@ -61,7 +61,6 @@ interface PartnerAdminSession {
   issuedAt: string
 }
 
-const RECORDS_CACHE_PREFIX = 'corp:partner:records'
 const SESSION_CACHE_PREFIX = 'corp:partner:session'
 
 function sha256(value: string): Uint8Array {
@@ -72,10 +71,6 @@ function safeCompareString(left: string, right: string): boolean {
   const leftHash = sha256(left)
   const rightHash = sha256(right)
   return timingSafeEqual(leftHash, rightHash)
-}
-
-function recordsCacheKey(page: number, pageSize: number, search?: string, status?: string, sortBy = 'created_at', sortDirection = 'desc'): string {
-  return `${RECORDS_CACHE_PREFIX}:${page}:${pageSize}:${search ?? ''}:${status ?? ''}:${sortBy}:${sortDirection}`
 }
 
 export function getPartnerAdminConfig(): PartnerAdminConfig {
@@ -136,8 +131,6 @@ export async function createPartnerLead(input: PartnerLeadInput) {
     return insertResult
   }
 
-  await cache.kv.del(recordsCacheKey(1, 20))
-
   if (storage.isInitialized) {
     const snapshot = {
       id,
@@ -168,20 +161,6 @@ export async function createPartnerLead(input: PartnerLeadInput) {
 }
 
 export async function listPartnerLeads(options: z.infer<typeof PartnerLeadQuerySchema>) {
-  const cacheKey = recordsCacheKey(options.page, options.pageSize, options.search, options.status, options.sortBy, options.sortDirection)
-  const cached = await cache.kv.get<string>(cacheKey)
-  if (cached.success && cached.data) {
-    return {
-      success: true as const,
-      data: JSON.parse(cached.data) as {
-        items: Record<string, unknown>[]
-        total: number
-        page: number
-        pageSize: number
-      },
-    }
-  }
-
   let sql = 'SELECT * FROM partner_leads'
   const where: string[] = []
   const params: unknown[] = []
@@ -227,22 +206,12 @@ export async function listPartnerLeads(options: z.infer<typeof PartnerLeadQueryS
     return queryResult
   }
 
-  const payload = {
+  return core.ok({
     items: queryResult.data.items,
     total: queryResult.data.total,
     page: options.page,
     pageSize: options.pageSize,
-  }
-
-  // 查询缓存仅用于加速；失败时仍返回已经取得的数据库结果。
-  const cachedWrite = await cache.kv.set(cacheKey, JSON.stringify(payload), { ex: 30 })
-  if (!cachedWrite.success || !cachedWrite.data)
-    core.logger.warn('Partner lead cache write failed')
-
-  return {
-    success: true as const,
-    data: payload,
-  }
+  })
 }
 
 export function verifyPartnerAdminCredential(username: string, password: string): boolean {

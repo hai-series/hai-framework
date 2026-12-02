@@ -180,36 +180,21 @@ test.describe('Corporate pages and partner flow', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/合作登记|Partner Registration/)
 
     const companyName = `E2E Corp ${Date.now()}`
-
-    const registerRes = await page.request.post('/api/partners/register', {
-      data: {
-        companyName,
-        contactName: 'E2E Tester',
-        email: 'e2e@example.com',
-        phone: '13800138000',
-        cooperationType: 'solution',
-        budgetRange: '100k-500k',
-        message: 'This is an end-to-end test partnership request with sufficient details.',
-        source: 'e2e',
-      },
-    })
+    const lead = {
+      companyName,
+      contactName: 'E2E Tester',
+      email: 'e2e@example.com',
+      phone: '13800138000',
+      cooperationType: 'solution',
+      budgetRange: '100k-500k',
+      message: 'This is an end-to-end test partnership request with sufficient details.',
+      source: 'e2e',
+    }
+    const registerRes = await page.request.post('/api/partners/register', { data: lead })
     expect(registerRes.status()).toBe(201)
     const registerBody = await registerRes.json() as ApiResponse<{ id: string }>
     expect(registerBody.success).toBe(true)
     expect(registerBody.data?.id).toBeTruthy()
-    const another = await page.request.post('/api/partners/register', {
-      data: {
-        companyName: `${companyName} Z`,
-        contactName: 'Second Tester',
-        email: 'second@example.com',
-        phone: '13800138001',
-        cooperationType: 'solution',
-        budgetRange: '100k-500k',
-        message: 'Second partnership request for sorting acceptance.',
-        source: 'e2e',
-      },
-    })
-    expect(another.status()).toBe(201)
 
     const unauthorized = await page.request.get('/api/partners/admin/records')
     expect([401, 403]).toContain(unauthorized.status())
@@ -225,6 +210,22 @@ test.describe('Corporate pages and partner flow', () => {
     const loginBody = await loginRes.json() as ApiResponse<{ username: string, loggedIn: boolean, expiresIn: number }>
     expect(loginBody.success).toBe(true)
     expect(loginBody.data?.loggedIn).toBe(true)
+
+    const sortedPath = `/api/partners/admin/records?page=1&pageSize=20&sortBy=company_name&sortDirection=asc&search=${encodeURIComponent(companyName)}`
+    const readCompanyNames = async () => {
+      const response = await page.request.get(sortedPath)
+      const result = await response.json() as ApiResponse<{ items: Array<{ company_name: string }> }>
+      expect(response.ok()).toBe(true)
+      expect(result.success).toBe(true)
+      return result.data?.items.map(item => item.company_name)
+    }
+    expect(await readCompanyNames()).toEqual([companyName])
+    const secondCompany = `${companyName} Z`
+    const another = await page.request.post('/api/partners/register', {
+      data: { ...lead, companyName: secondCompany },
+    })
+    expect(another.status()).toBe(201)
+    expect(await readCompanyNames()).toEqual([companyName, secondCompany])
 
     await page.goto('/partners/admin')
     await expect(page).toHaveURL(/\/partners\/admin/)
@@ -263,10 +264,7 @@ test.describe('Corporate pages and partner flow', () => {
     await expect(page.locator('tbody tr').first()).toContainText(companyName)
     await companyHeader.getByRole('button').click()
     await expect(companyHeader).toHaveAttribute('aria-sort', 'descending')
-    await expect(page.locator('tbody tr').first()).toContainText(`${companyName} Z`)
-    const ascending = await page.request.get(`/api/partners/admin/records?page=1&pageSize=20&sortBy=company_name&sortDirection=asc&search=${encodeURIComponent(companyName)}`)
-    const ascendingData = await ascending.json() as ApiResponse<{ items: Array<{ company_name: string }> }>
-    expect(ascendingData.data?.items[0]?.company_name).toBe(companyName)
+    await expect(page.locator('tbody tr').first()).toContainText(secondCompany)
     const invalidSort = await page.request.get('/api/partners/admin/records?sortBy=company_name%3BDROP&sortDirection=asc')
     expect(invalidSort.status()).toBe(400)
     for (const width of [390, 1440, 1920, 2560, 3840]) {
