@@ -1933,6 +1933,8 @@ import { ui } from '@h-ai/ui'
 
 保留原生按钮交互，由宿主用 class 决定样式。type 默认 button，放在表单中时可显式设置为 submit。
 
+作为弹出菜单或对话框的触发器时，用 `ariaHasPopup` 声明弹出内容类型，用 `ariaExpanded` 同步宿主维护的展开状态。两者沿用 Svelte 原生按钮的 ARIA 类型，未传时不生成属性，显式 `false` 会保留；组件不代替宿主管理菜单或焦点。
+
 ![BareButton 示例截图](../images/ui-component-barebutton.png)
 
 ```svelte
@@ -1942,7 +1944,7 @@ import { ui } from '@h-ai/ui'
   let expanded = $state(false)
 </script>
 
-<BareButton class='font-medium text-primary underline' onclick={() => { expanded = !expanded }}>
+<BareButton class='font-medium text-primary underline' ariaExpanded={expanded} onclick={() => { expanded = !expanded }}>
   {expanded ? 'Hide details' : 'Show details'}
 </BareButton>
 ```

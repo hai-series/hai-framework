@@ -29,6 +29,8 @@
     ariaLabel = '',
     role = undefined,
     ariaSelected = undefined,
+    ariaExpanded = undefined,
+    ariaHasPopup = undefined,
     tabindex = undefined,
     onclick,
     onkeydown,
@@ -49,6 +51,8 @@
         aria-label={ariaLabel || undefined}
         role={role}
         aria-selected={ariaSelected}
+        aria-expanded={ariaExpanded}
+        aria-haspopup={ariaHasPopup}
         tabindex={tabindex}
         onclick={handleClick}
         onkeydown={onkeydown}

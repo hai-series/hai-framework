@@ -1267,6 +1267,8 @@ Display a short status. variant sets its semantic color and outline draws an out
 
 Keep native button interaction and supply the appearance with class. The default type is button. Set it to submit for a form action.
 
+For a popup trigger, set `ariaHasPopup` to its popup type and `ariaExpanded` to the host-managed open state. Both use Svelte's native button ARIA types. Omitted values produce no attribute, while explicit `false` is preserved. The host still manages the popup and focus.
+
 ![BareButton Preview](../images/ui-component-barebutton.png)
 
 ```svelte
@@ -1276,7 +1278,7 @@ Keep native button interaction and supply the appearance with class. The default
   let expanded = $state(false)
 </script>
 
-<BareButton class='font-medium text-primary underline' onclick={() => { expanded = !expanded }}>
+<BareButton class='font-medium text-primary underline' ariaExpanded={expanded} onclick={() => { expanded = !expanded }}>
   {expanded ? 'Hide details' : 'Show details'}
 </BareButton>
 ```

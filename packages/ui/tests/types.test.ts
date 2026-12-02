@@ -6,6 +6,7 @@
  */
 
 import type { Snippet } from 'svelte'
+import type { HTMLButtonAttributes } from 'svelte/elements'
 import type { ScheduleInputConfig } from '../src/lib/components/compounds/schedule-input-config.js'
 import type {
   AiDocumentEditorProps,
@@ -176,6 +177,8 @@ describe('原子组件 Props', () => {
     expectTypeOf<BareButtonProps>().toHaveProperty('class')
     expectTypeOf<BareButtonProps>().toHaveProperty('ariaLabel')
     expectTypeOf<BareButtonProps>().toHaveProperty('onclick')
+    expectTypeOf<BareButtonProps['ariaExpanded']>().toEqualTypeOf<HTMLButtonAttributes['aria-expanded']>()
+    expectTypeOf<BareButtonProps['ariaHasPopup']>().toEqualTypeOf<HTMLButtonAttributes['aria-haspopup']>()
   })
 
   it('formProps 应该包含正确的属性', () => {
