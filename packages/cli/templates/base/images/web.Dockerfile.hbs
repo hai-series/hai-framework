@@ -16,7 +16,7 @@ ARG npm_config_registry=$HAI_NPM_REGISTRY
 ARG pnpm_config_registry=$HAI_NPM_REGISTRY
 RUN node -e "const p=process.env.HTTPS_PROXY||process.env.HTTP_PROXY;if(p){const u=new URL(p);const s=require('node:net').connect({host:u.hostname.replace(/^\[|\]$/g,''),port:Number(u.port||(u.protocol==='https:'?443:80))});s.setTimeout(3000);s.on('connect',()=>s.end());const fail=()=>{process.stderr.write('Build proxy is unreachable from the container. Check the host address and proxy listener.\\n');process.exit(1)};s.on('error',fail);s.on('timeout',fail)}"
 {{#if useCatalogProtocol}}
-RUN corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
+RUN corepack enable && NODE_USE_ENV_PROXY=1 corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY images/dependencies/ ./
 RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm fetch --reporter=append-only --ignore-scripts
@@ -26,7 +26,7 @@ RUN --mount=type=cache,id={{projectName}}-pnpm,target=/pnpm/store pnpm install -
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,id={{projectName}}-npm,target=/root/.npm npm ci --include=dev
 {{else}}
-RUN corepack enable yarn && corepack prepare {{packageManagerVersion}} --activate
+RUN corepack enable yarn && NODE_USE_ENV_PROXY=1 corepack prepare {{packageManagerVersion}} --activate
 COPY package.json yarn.lock ./
 RUN --mount=type=cache,id={{projectName}}-yarn,target=/var/cache/yarn yarn install --frozen-lockfile --production=false --cache-folder /var/cache/yarn --registry "$HAI_NPM_REGISTRY"
 {{/if_eq}}
