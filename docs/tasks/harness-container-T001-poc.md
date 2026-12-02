@@ -1,5 +1,7 @@
 # T001 · 固定节点的 Rootless Podman-in-Podman PoC
 
+这份记录保存两轮固定节点验证。实际配置使用[节点配置与运行验收](../usage/development/ai-acp.md#nested-rootless-podman)，记录中的版本与资源用量按当时的 VM 环境解读。
+
 - [任务清单](../harness-container-tasks.md) · [固定节点 PoC 方案](../harness-container-execution-plan.md#4-p0-双层-rootless-poc)
 - 第 1 轮集成起点 `7ea1177cf`，目标文档提交 `4f60393127ff2407c0f398aeb9bca8360e3d5f1d`。第 2 轮依据 2026-12-01 修订方案在 `main` 完成。
 

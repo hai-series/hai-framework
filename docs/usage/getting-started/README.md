@@ -1,27 +1,31 @@
 # 从创建到首次交付
 
-[文档首页](../README.md) · [环境准备](../overview/environment.md)
+[手册首页](../README.md) · [准备环境](../overview/environment.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-按顺序完成这四步，得到一份能运行、可验证并可交付的应用。已有应用可以从对应步骤继续。
+以带登录的 Fullstack Web 应用为例。每一步都有可以观察的结果，已有项目从对应步骤继续即可。
+
+<a id="create-and-run"></a>
 
 ## 第一步：创建并运行
 
-[创建项目](create.md)选择正确CLI版本渠道和模板，核对目录并启动。完成时能打开页面并定位服务入口。
+选好 CLI 版本和模板，运行项目。打开终端显示的页面，确认可以用生成的初始账号登录。 [创建项目](create.md)
+
+<a id="develop-a-feature"></a>
 
 ## 第二步：实现一个功能
 
-[配置与开发](develop.md)接好环境、业务契约、权限和页面。完成时成功、拒绝、失败保留及恢复都能解释清楚。
+先配置环境，再写接口契约、业务权限和页面。用一条真实操作验证成功、无权限和提交失败时的结果。 [配置与开发](develop.md)
 
-想跟着一个例子接入 HTTP 能力，可以用 Serv 写独立 API，也可以用 Kit 在 SvelteKit 中实现同一个订单运营台。两个教程都从状态接口起步，再加入授权、访问规则和传输加密。 [Serv 教程](serv.md) · [Kit 教程](kit.md)
+用独立 API 时跟做 [Serv 订单运营台](serv.md)，同源 SvelteKit 应用看 [Kit 订单运营台](kit.md)。要让 ACP 智能体调用自己的工具，可以跟做[合同提取](acp-tools.md)，从文件输入到容器执行和结果回执。
 
-想让 ACP 里的 Codex 智能体调用你自己的工具，看[一次合同提取的完整链路](acp-tools.md)：从文件、工具、容器到 MCP 调用和回执，逐步补齐。
+<a id="build-an-artifact"></a>
 
 ## 第三步：生成对应制品
 
-[编译与打包](build.md)区分源码编译、服务器镜像和原生安装包。完成时能核对版本、构建ID、架构和实际产物。
+按部署方式选择源码编译、静态文件、服务镜像或原生安装包。核对版本、架构、构建 ID 和实际产物。 [编译与打包](build.md)
+
+<a id="release-and-upgrade"></a>
 
 ## 第四步：发布、验证与后续升级
 
-进入[发布运行章节](../operations/README.md)执行完整或增量部署。后续按[升级框架](upgrade.md)迁移公开API、配置与Skills，再重新验收交付。
-
-本章也可阅读 [English](workflow.en.md) 或 [日本語](workflow.ja.md)。
+先查部署计划，再发布并用真实请求验证，后续可按服务增量更新。升级时检查公开 API、配置与 Skills，完成迁移后沿同一路线重新验收。 [发布与运维](../operations/README.md) · [升级框架](upgrade.md)

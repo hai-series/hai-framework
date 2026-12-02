@@ -116,7 +116,8 @@
       "children": [
         { "id": "governance-maintenance", "title": "维护框架与同步资料", "titles": { "en-US": "Maintain public contracts and documentation", "ja-JP": "公開仕様とドキュメントの保守" }, "path": "governance/framework-maintenance.md" },
         { "id": "governance-security", "title": "安全审查与恢复条件", "titles": { "en-US": "Security review and recovery", "ja-JP": "セキュリティレビューと復旧" }, "path": "governance/security-review.md" },
-        { "id": "governance-verification", "title": "验证、截图与适用边界", "titles": { "en-US": "Verification, screenshots and scope", "ja-JP": "検証・スクリーンショット・対象範囲" }, "path": "governance/verification.md" }
+        { "id": "governance-verification", "title": "验证、截图与适用边界", "titles": { "en-US": "Verification, screenshots and scope", "ja-JP": "検証・スクリーンショット・対象範囲" }, "path": "governance/verification.md" },
+        { "id": "governance-engineering-notes", "title": "工程设计与验收记录", "titles": { "en-US": "Engineering design and verification records", "ja-JP": "設計と検証の記録" }, "path": "governance/engineering-notes.md" }
       ]
     },
     {

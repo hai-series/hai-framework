@@ -1,6 +1,6 @@
 # Codex 对话能力与 hai framework 工具建设建议
 
-日期：2026-11-16。调研基线：`main` / `3261b46e`，仓库版本 `1.0.0-beta.30`。本文保留当时的能力盘点和建设依据；后续已按用户确认推进实现。当前入口和配置见 [Tools 与 Agent 成果工作台](tools-platform-guide.md)，真实验收状态见[实施清单](tools-platform-tasks.md)。
+这份 2026-11-16 的调研基于 `main / 3261b46e` 和 `1.0.0-beta.30`，记录当时的能力与后续建设建议。 [当前工具平台说明](tools-platform-guide.md) · [实施与验收清单](tools-platform-tasks.md)
 
 hai-framework 已经有不少所需基础：Markdown 文档组件、表格与图表组件、图片和语音模型、受管 Agent、文档处理工具、Runner、存储及定时任务。接下来最值得补的是**把工具结果接成可以查看、编辑、保存和继续修改的产物**，然后补齐网页运行预览、网页资料采集和视频制作。
 

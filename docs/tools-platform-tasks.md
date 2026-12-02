@@ -1,5 +1,7 @@
 # 工具平台与 Agent 产物工作台实施清单
 
+这份实施清单保存各批次的范围、提交和实测结果。当前配置和调用从[Tools 与 Agent 成果工作台](tools-platform-guide.md)开始。
+
 ## 需求和确认依据
 
 - 需求文档：[能力清单与建设建议](codex-capabilities-and-tools-plan.md)，重点为第 4～7 节。

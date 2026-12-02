@@ -1,5 +1,7 @@
 # T001 · 对话内图表与天气验收
 
+这份记录保存提交 `588da5ba` 的真实数据、浏览器和图表验收。当前入口见[工作台功能手册](../usage/function/agent.md)。
+
 - [任务清单](../agent-genui-tasks.md) · [已确认实施方案](../agent-genui-implementation-plan.md)
 - 状态为已完成。首次实施，无前置任务。
 - 独立分支为 `codex/agent-genui/t001-weather`，集成分支为 `main`。

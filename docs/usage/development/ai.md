@@ -58,7 +58,9 @@ const result = await ai.llm.generateObject({
   messages: [{ role: 'user', content: '为发布检查表生成标题。' }], // 本次输入。
   responseFormat: 'json_object', // 请求通用 JSON。
 })
-if (result.success) process.stdout.write(result.data.title) // 例如：发布检查表。
+if (!result.success)
+  throw new Error(result.error.message)
+process.stdout.write(result.data.title) // 例如，发布检查表。
 ```
 
 ## 临时 Store 与共享持久化
@@ -113,6 +115,6 @@ async function searchManual(query: string, authorization: MCPServiceAuthorizatio
 
 完整接入步骤、示例、能力限制和故障恢复见 [ACP 接入指南](ai-acp.md)。容器模式挂持久 workspace/state volume；进程停止后才释放占用，worktree 不承担安全沙箱职责。协议层保留原生事件和权限回调，业务的 SDD、评审规则、预览和部署由应用负责。
 
-A2A 使用协议 1.0（SDK 1.3）。`ai.a2a.getAgentCard()` 返回可直接用于 HTTP 发现响应的标准 ProtoJSON，端点列于 `supportedInterfaces`。请求方法使用 `SendMessage`、`SendStreamingMessage`、`GetTask`、`CancelTask`、`SubscribeToTask`；非阻塞发送使用 `configuration.returnImmediately: true`。执行器从 `@h-ai/ai` 导入 `AgentEvent` 与 `Message`/`Task` 构建器发布包装事件；SDK 内部消息与状态使用 `Role`/`TaskState` 数值枚举，HTTP 协议使用 `ROLE_*`/`TASK_STATE_*` 名称。`callRemoteAgent` 继续接收实际 JSON-RPC 地址并返回已解码结果。
+A2A 使用协议 1.0（SDK 1.3）。`ai.a2a.getAgentCard()` 返回可直接用于 HTTP 发现响应的标准 ProtoJSON，端点列于 `supportedInterfaces`。请求方法使用 `SendMessage`、`SendStreamingMessage`、`GetTask`、`CancelTask`、`SubscribeToTask`；非阻塞发送使用 `configuration.returnImmediately: true`。执行器从 `@h-ai/ai` 导入 `ai`，用 `ai.AgentEvent` 与 `ai.Message`／`ai.Task` 构建器发布事件；SDK 内部消息与状态使用 `Role`/`TaskState` 数值枚举，HTTP 协议使用 `ROLE_*`/`TASK_STATE_*` 名称。`callRemoteAgent` 继续接收实际 JSON-RPC 地址并返回已解码结果。
 
 `memory.provider: mem0` 为 Mem0 数据格式适配，复用框架 Embedding，经原生 HTTP 访问 Qdrant ≥1.19，不加载完整上游引擎、遥测、历史数据库或额外 SDK。HTTP 请求禁止重定向，30 秒完整响应超时、16 MiB 上限。更新由服务端主体/版本条件和 `update_only` 原子保护，迟到写入不能复活已删除记录；写入失败的实际效果仍按 `requiresEffectReconciliation` 与已知 ID 核对。

@@ -1,5 +1,7 @@
 # T002 · 受管 ACP 的双层 Rootless Podman
 
+这份记录覆盖固定 Codex 镜像和测试节点的受管单轮任务。配置实际节点时，先完成手册里的硬盘额度和隔离验证。 [当前接入步骤](../usage/development/ai-acp.md#nested-rootless-podman)
+
 - [任务清单](../harness-container-tasks.md) · [Runner 接入方案](../harness-container-execution-plan.md)
 - 已通过。固定的 Codex 专用镜像接入 Runner 受管单轮 ACP。
 

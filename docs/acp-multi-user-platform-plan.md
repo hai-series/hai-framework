@@ -1,8 +1,8 @@
 # ai.acp 多用户智能体平台改进方案
 
-日期：2026-11-13。本文保留批准的目标方案。已交付的行为、验收证据与待完成范围见[实施记录](acp-platform-tasks.md)，调用示例以[使用指南](usage/development/ai-acp.md)为准。
+这份 2026-11-13 的总体方案记录了首批多用户 ACP 的设计目标。实际交付见[实施记录](acp-platform-tasks.md)，当前接入见[使用指南](usage/development/ai-acp.md)。
 
-代码核验基线：`main / 89cd4deee1f4eb4c0677e91d5e890c237223e246`，`@h-ai/ai 1.0.0-beta.23`。原始需求见[讨论](thread://01a1d326-dd9c-7c40-bf06-8756d344b83d?hostId=local)。方案覆盖多种 Agent、三种 Worker 模式、镜像选配、多实例工具服务、完整授权、分布式执行、既有能力整合与灵活调用。
+代码核验基线：`main / 89cd4deee1f4eb4c0677e91d5e890c237223e246`，`@h-ai/ai 1.0.0-beta.23`。方案覆盖多种 Agent、三种 Worker 模式、镜像选配、多实例工具服务、完整授权、分布式执行、既有能力整合与灵活调用。
 
 方案采用统一的 `ai.acp` 入口、原生适配器和独立的 Runner 模块。Codex、DeepSeek Harness、Goose 共用调用入口和授权规则。三个内置适配器可选 `user` 或 `task`，`shared` 需要适配器经过隔离验收后显式启用。管理员配置镜像和服务，普通调用只需指定智能体。
 

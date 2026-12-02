@@ -14,4 +14,8 @@ Use this chapter when changing public framework contracts, reviewing security, o
 
 ## Record verification results
 
-[Verification, screenshots and scope](verification.md) explains what unit tests, integration tests, browser tests, and target services can establish. Record the command, environment, outcome, and any checks that could not run.
+[Verification, screenshots and scope](verification.en.md) explains what unit tests, integration tests, browser tests, and target services can establish. Record the command, environment, outcome, and any checks that could not run.
+
+## Find design and verification records
+
+Use the index to find CI, ACP design, the Agent UI, the tool platform, and container acceptance records. Each finding applies to the recorded commit and environment. [Engineering notes](engineering-notes.en.md)

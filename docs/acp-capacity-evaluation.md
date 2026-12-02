@@ -1,6 +1,6 @@
 # ACP 平台启动性能、资源与镜像评估
 
-日期：2026-11-13。配套[总方案](acp-multi-user-platform-plan.md)与[运行设计](acp-platform-runtime-design.md)。这里区分已有实测、容量假设和上线前待测项。Runner、三种模式和工具作业已通过功能夹具，长期容量及预热策略仍待压测。
+这份 2026-11-13 的评估区分实测、估算和待测事项。数据对应当时的镜像、测试机与夹具，生产容量需要用目标环境的负载实测。 [总体方案](acp-multi-user-platform-plan.md) · [运行设计](acp-platform-runtime-design.md) · [当前兼容矩阵](usage/development/acp-agent-compatibility.md)
 
 Codex 有原生启动分段、真实模型网关及内存数据。三个 Agent 都有镜像大小和本地模型夹具下的受管任务实测。Runner、独立 API 进程、共享数据库和事件转发已通过功能验证，分布式链路的耗时和峰值仍需测量。
 

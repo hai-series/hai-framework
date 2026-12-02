@@ -1,22 +1,37 @@
 # hai-framework usage guide
 
+Run a TypeScript app with sign-in, then connect the database, AI, and deployment services you need. If you already have an app, look up module setup, fields, and return values directly.
+
+[Create and run your first application](getting-started/create.en.md) [See what the framework can do](overview/framework.en.md)
+
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-Start with the [English creation-to-delivery workflow](getting-started/workflow.en.md) to create, run and build an app. Use the module references to look up an API or setting as you work. On the documentation site, chapters awaiting translation display the Chinese text with a notice and a link to the original.
+<a id="chapters"></a>
+<a id="start-by-task"></a>
 
-For Core, see the [API reference](function/core.en.md), [configuration settings](configuration/core.en.md) and [data reference](data/core.en.md).
+## Start with your task
 
-## Chapters
+- **[Create an app](getting-started/README.en.md)**
+  Choose a template, sign in for the first time, and build a feature you can verify and deliver.
+- **[Develop a feature](development/README.en.md)**
+  Connect APIs, identity, and data. Follow use cases for models, agents, payments, and native features.
+- **[Deploy and troubleshoot](operations/README.en.md)**
+  Inspect the target and dependencies, release changes, and verify recovery. Use feedback to connect logs, requests, and user actions.
+- **[Maintain the framework](governance/README.en.md)**
+  Find public contracts, verification procedures, CI, and historical design records.
 
-1. [Understand the framework](overview/README.en.md): capabilities, boundaries, environment requirements and [six reading paths](overview/reading-paths.en.md).
-2. [Create your first deliverable](getting-started/workflow.en.md): create, run, develop, build and upgrade.
-3. [Develop business capabilities](development/README.en.md): APIs/data, authentication/UI, AI and integrations.
-4. [Manage configuration by domain](configuration/README.en.md): purpose, defaults, value differences, complete examples and actual result images.
-5. [Deploy and operate](operations/README.en.md): full/incremental updates, recovery conditions, feedback and troubleshooting.
-6. [Maintain, review security and validate](governance/README.en.md): public contracts, synchronized documentation and evidence boundaries.
-7. [Module data structures](data/README.en.md). Find tables, columns, cache keys and retention by package.
-8. [Module features](function/README.en.md). Find public entry points, usage examples and operational notes by package.
+<a id="reference"></a>
 
-Package READMEs link to these references. Use the configuration reference for individual settings and the domain guides for tasks that involve multiple packages. GitHub Pages builds from these Markdown files and `navigation.json`.
+## Look up a module
 
-Query `pnpm view @h-ai/cli@latest version` or consult [npm](https://www.npmjs.com/package/@h-ai/cli?activeTab=versions) for the current release. Pin the returned version for reproducible installations. Main is not proof of registry availability. [Verification](governance/verification.md) distinguishes actual runs from environment-dependent work.
+| What you need | Where to look |
+| --- | --- |
+| Where settings live and when changes take effect | [Configuration manual](configuration/README.en.md), starting with [sources and precedence](configuration/README.en.md#configuration-lifecycle) |
+| Which entry point to call and how it reports success or failure | [Module APIs](function/README.en.md), with dependencies, quick starts, and interface lists |
+| Where records are kept and who cleans them up | [Data structures](data/README.en.md), with tables, cache keys, files, and return shapes by module |
+
+<a id="versions-and-examples"></a>
+
+## Versions and examples
+
+Commands use npm distribution tags. Run `pnpm view @h-ai/cli@latest version` to find a specific version to pin. Check the public contract for the version you have installed before copying an example. The [verification guide](governance/verification.en.md) describes what screenshots, test doubles, and real providers can establish.

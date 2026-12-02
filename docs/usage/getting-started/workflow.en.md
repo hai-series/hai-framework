@@ -1,5 +1,7 @@
 # Create, configure and deliver an application
 
+Current walkthrough for a first release: [Create and deliver an application](README.en.md). This page keeps the longer checklist for people following existing repository links.
+
 [Usage guide](../README.en.md) · [Environment](../overview/environment.en.md) · [Configuration manual](../configuration/README.en.md)
 
 Follow this workflow in the generated application. The linked chapters explain individual steps, and the configuration and API references give the fields and method signatures.

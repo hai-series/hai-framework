@@ -1,6 +1,8 @@
 # Rootless Podman-in-Podman 执行方案
 
-**2026-12-01 修订，按任务在 main 执行。** 设计输入为附件 `hai-framework-rootless-container-testing-guide.md`。附件引用 `413170e44920`，设计核对在任务工作树 `1e779fdb7` 完成，本次实施从 `main` 的 `3e450c557` 开始。[上一轮实机证据](tasks/harness-container-T001-poc.md)
+这份方案在 2026-12-01 修订。 [当前接入与运行验收](usage/development/ai-acp.md#nested-rootless-podman) · [实施记录](harness-container-tasks.md)
+
+设计输入为附件 `hai-framework-rootless-container-testing-guide.md`。附件引用 `413170e44920`，设计核对在任务工作树 `1e779fdb7` 完成，本次实施从 `main` 的 `3e450c557` 开始。[上一轮实机证据](tasks/harness-container-T001-poc.md)
 
 ## 1. 首期交付
 
@@ -15,8 +17,8 @@ Runner 用宿主普通账户运行外层 Podman，为每个获授权的独占 AC
 | §1、§6、§8、§10 | 原稿同时规划两套内层引擎。Docker CLI、Compose 和 Docker daemon 属于不同组件。 | 首期只配置一个 Podman 预设。Compose 使用选定的 Provider 和 Podman 引擎，通过的兼容命令才进入使用说明。 [Podman Compose](https://docs.podman.io/en/stable/markdown/podman-compose.1.html) |
 | §6.4 | 上一轮 Ubuntu 24.04.5、外层 Podman 4.9.3、内层 4.3.1 的四次探针均在 `newuidmap` 阶段退出 `125`。首次请求的父 UID `100000..165535` 超出外层的 `0..65536` 范围。调整到可覆盖范围且 `NoNewPrivs=0` 后，仍出现打开映射文件时的拒绝或写入时的拒绝。 | 分别定位父映射范围、辅助程序有效权限和内核拒绝点。先验证 `uid_map` 和 `gid_map`，再测存储和容器运行。 [T001 第 1 轮](tasks/harness-container-T001-poc.md#第-1-轮--2026-11-30-实机-poc) · [Linux 用户命名空间](https://man7.org/linux/man-pages/man7/user_namespaces.7.html) · [Linux no_new_privs](https://docs.kernel.org/userspace-api/no_new_privs.html) |
 | §4 | `up --wait`、`down --remove-orphans` 和测试退出码都由 Provider 实际行为决定。Bookworm 的 `podman-compose` 1.0.3 的 `run` 丢弃子进程退出结果，`down` 未登记 `--remove-orphans`。 | 基础验收用 Podman 原生命令和显式就绪检查。Compose 在固定版本下独立验证非交互执行、非零退出与清理。服务健康与测试通过分别记录。 [1.0.3 的 run 处理](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1399-L1444) · [1.0.3 的 down 参数](https://github.com/containers/podman-compose/blob/v1.0.3/podman_compose.py#L1562-L1566) |
-| §7、§8 | Runner 普通容器使用限额 tmpfs、只读根文件系统、`cap-drop=ALL`、`no-new-privileges`，并覆盖镜像 ENTRYPOINT。 | 内层引擎需要经验证的独立运行预设、限额磁盘和可信启动器。普通容器继续使用现有配置与环境身份。 [Runner 容器参数](../packages/runner/src/runner-container.ts#L569) |
-| §8.1 | 示例默认请求 `full-access`。原始 Podman API 还允许引擎用户执行挂载和进程操作，权限影响涉及整个任务环境。 | 首先用 Agent 的 `workspace` 权限实测，同时对任务引擎访问单独授权。若适配器确需 `full-access`，提交单独的影响分析和确认，并沿用现有 `allowFullAccess`。 [ACP 规划](../packages/ai/src/acp/ai-acp-platform.ts#L526) · [Podman API 安全边界](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#security) |
+| §7、§8 | Runner 普通容器使用限额 tmpfs、只读根文件系统、`cap-drop=ALL`、`no-new-privileges`，并覆盖镜像 ENTRYPOINT。 | 内层引擎需要经验证的独立运行预设、限额磁盘和可信启动器。普通容器继续使用现有配置与环境身份。 [Runner 容器参数](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-container.ts#L569) |
+| §8.1 | 示例默认请求 `full-access`。原始 Podman API 还允许引擎用户执行挂载和进程操作，权限影响涉及整个任务环境。 | 首先用 Agent 的 `workspace` 权限实测，同时对任务引擎访问单独授权。若适配器确需 `full-access`，提交单独的影响分析和确认，并沿用现有 `allowFullAccess`。 [ACP 规划](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-platform.ts#L526) · [Podman API 安全边界](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#security) |
 
 ## 3. 目标部署
 
@@ -33,11 +35,11 @@ flowchart TB
     end
 ```
 
-启动器固化在可信镜像内，由 Runner 在完成挂载后显式执行。引擎以容器内非 root 身份启动，使用任务私有 Unix Socket。用实际客户端查询引擎 rootless 状态和 API 确认就绪，再启动 ACP，握手期间和运行中的引擎失败均以有界错误结束任务。启动器与引擎日志经有界、脱敏通道采集。ACP stdout 专用于协议，当前 ACP 直接消费 stderr，接入时须有可追溯的就绪失败记录。 [现有入口](../packages/runner/src/runner-container.ts#L629) · [ACP 进程输出](../packages/ai/src/acp/ai-acp-platform.ts#L735) · [Podman API 服务](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html)
+启动器固化在可信镜像内，由 Runner 在完成挂载后显式执行。引擎以容器内非 root 身份启动，使用任务私有 Unix Socket。用实际客户端查询引擎 rootless 状态和 API 确认就绪，再启动 ACP，握手期间和运行中的引擎失败均以有界错误结束任务。启动器与引擎日志经有界、脱敏通道采集。ACP stdout 专用于协议，当前 ACP 直接消费 stderr，接入时须有可追溯的就绪失败记录。 [现有入口](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-container.ts#L629) · [ACP 进程输出](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-platform.ts#L735) · [Podman API 服务](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html)
 
 原生 PoC 在任务内以 `podman --remote --url "$PODMAN_TASK_URL"` 显式连接内层引擎，`PODMAN_TASK_URL` 表示可信启动器提供的任务 Unix Socket URI。若提供 Docker API 客户端，再设置同一 Socket 的 `DOCKER_HOST`。启动本地服务时使用独立的最小环境，连接、存储和运行目录由可信启动器固定，Agent 的环境变量映射不能覆盖。验证服务和子进程的环境及诊断不会泄露模型、Git 或 CI 凭据。 [Podman 远程选项](https://docs.podman.io/en/stable/markdown/podman.1.html) · [Podman Docker API 示例](https://docs.podman.io/en/stable/markdown/podman-system-service.1.html#examples)
 
-任务 Socket 的授权等同于授予本任务引擎控制权。宿主引擎 Socket、跨任务数据和长期凭据处于外层隔离边界之外。生产以可信模型网关持有上游密钥，任务凭据短期、按任务限权。实测 Codex 的 Socket 访问及真实文件效果。DSH 固定版本的 `workspace-write` 对外层工作区外的写入有限制，内层服务由可信启动器承担。Codex 的原生沙箱和 Socket 能力在同一预设下独立实测。 [DSH 固定版 Linux 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/sandbox/sandbox-local/src/profiles.ts#L14-L32) · [Codex 适配器](../packages/ai/src/acp/ai-acp-adapters.ts#L322)
+任务 Socket 的授权等同于授予本任务引擎控制权。宿主引擎 Socket、跨任务数据和长期凭据处于外层隔离边界之外。生产以可信模型网关持有上游密钥，任务凭据短期、按任务限权。实测 Codex 的 Socket 访问及真实文件效果。DSH 固定版本的 `workspace-write` 对外层工作区外的写入有限制，内层服务由可信启动器承担。Codex 的原生沙箱和 Socket 能力在同一预设下独立实测。 [DSH 固定版 Linux 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.1-rc.5/packages/sandbox/sandbox-local/src/profiles.ts#L14-L32) · [Codex 适配器](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-adapters.ts#L322)
 
 ## 4. P0 双层 Rootless PoC
 
@@ -62,12 +64,12 @@ flowchart TB
 
 | 领域 | 拟实施契约 |
 | --- | --- |
-| 入口与授权 | 管理员登记采用 `nested-rootless-podman` 运行预设的环境。可信应用按租户、用户、Agent、环境和项目授权。请求本身须显式选择 `task` 与目标环境，默认值、能力标签或 `auto` 无法代替显式选择。授权在规划、排队后启动与变更或恢复时复核。Runner 同时拒绝工具作业、预热和复用路径，保留同一任务的幂等性。 [ACP 环境匹配](../packages/ai/src/acp/ai-acp-platform.ts#L568) · [Runner 接单](../packages/runner/src/runner-store.ts#L901) |
-| 节点准入和版本 | 节点初始化探针只有在实际 `run/build`、存储、硬限额和网络验收通过时才公布可领取环境。启动前复查，远端节点不可用时按现有队列时限失败并提供可定位原因。把镜像 digest、已解析预设版本、容量和隔离契约绑定到 Runner 环境身份、ACP 启动快照和审批。本次以新建 Runner 存储初始化，部署 API 节点与执行节点使用同一版本。 [节点环境筛选](../packages/runner/src/runner-store.ts#L444) · [ACP 启动快照](../packages/ai/src/acp/ai-acp-platform.ts#L1578) |
-| 存储与限额 | 以任务硬配额限制 `/workspace`、内层 graphroot、构建缓存、卷、磁盘日志和导出暂存，覆盖字节数和 inode。 `/state` 和运行目录保留有界 tmpfs，Socket 路径按任务和账户限制。内层 runroot、FUSE 或 overlay、UID/GID 和读写路径以实际镜像验证。继续使用受管 Git 快照和有界补丁。当前 ACP 源树上限为 512 个普通文件、16 MiB，依赖和构建产物放到工作树之外的任务目录。单独验证补丁导出。 [ACP 工作区与补丁](../packages/ai/src/acp/ai-acp-project.ts#L14) |
-| 资源与持久化 | 将 Agent、内层负载及其可控辅助进程置于任务无法更改的祖先 cgroup，核验 CPU、内存、swap 和 PID 总上限。宿主固定辅助开销单列节点预算。内层各 service 的资源限额和 tmpfs 使用按实测声明，`cgroups=disabled` 仅为 PoC 候选。将磁盘和 inode 预约与任务认领绑定到同一账本，物理存储池统一计量。按新表结构初始化，未核验的任务继续占额度。现有数据库的迁移和版本兼容路径移出本次交付。 [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) · [Runner 数据库初始化](../packages/runner/src/runner-store.ts#L308) |
-| 网络 | `offline` 的引擎和构建依赖提前导入，Agent 与实际模型通信的验收使用独立的获准通路。内层镜像存储独立于宿主缓存。`internal` 用任务级网络隔离和获准模型/镜像/依赖代理。容器 DNS、Agent 到映射端口、跨任务拒绝和宿主管理地址不可达分别实测。 `internal` 属性只说明网络类型。 [现有网络检查](../packages/runner/src/runner-container.ts#L485) |
-| 回收 | 分配前持久化任务、attempt、节点、预设版本及资源身份。正常结束限时导出补丁、退出码与报告，停止引擎和外层任务，并由宿主核对容器、进程、cgroup、挂载、网络、卷和配额。覆盖取消、强杀构建、失租和节点重启，包括创建成功但还未写入容器 ID 的中断。无法确认时记 `unknown` 并保留预留，原节点核验后只归还一次。 [Runner 结算](../packages/runner/src/runner-store.ts#L1286) · [构建临时容器](https://docs.podman.io/en/stable/markdown/podman-build.1.html) |
+| 入口与授权 | 管理员登记采用 `nested-rootless-podman` 运行预设的环境。可信应用按租户、用户、Agent、环境和项目授权。请求本身须显式选择 `task` 与目标环境，默认值、能力标签或 `auto` 无法代替显式选择。授权在规划、排队后启动与变更或恢复时复核。Runner 同时拒绝工具作业、预热和复用路径，保留同一任务的幂等性。 [ACP 环境匹配](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-platform.ts#L568) · [Runner 接单](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-store.ts#L901) |
+| 节点准入和版本 | 节点初始化探针只有在实际 `run/build`、存储、硬限额和网络验收通过时才公布可领取环境。启动前复查，远端节点不可用时按现有队列时限失败并提供可定位原因。把镜像 digest、已解析预设版本、容量和隔离契约绑定到 Runner 环境身份、ACP 启动快照和审批。本次以新建 Runner 存储初始化，部署 API 节点与执行节点使用同一版本。 [节点环境筛选](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-store.ts#L444) · [ACP 启动快照](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-platform.ts#L1578) |
+| 存储与限额 | 以任务硬配额限制 `/workspace`、内层 graphroot、构建缓存、卷、磁盘日志和导出暂存，覆盖字节数和 inode。 `/state` 和运行目录保留有界 tmpfs，Socket 路径按任务和账户限制。内层 runroot、FUSE 或 overlay、UID/GID 和读写路径以实际镜像验证。继续使用受管 Git 快照和有界补丁。当前 ACP 源树上限为 512 个普通文件、16 MiB，依赖和构建产物放到工作树之外的任务目录。单独验证补丁导出。 [ACP 工作区与补丁](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/ai/src/acp/ai-acp-project.ts#L14) |
+| 资源与持久化 | 将 Agent、内层负载及其可控辅助进程置于任务无法更改的祖先 cgroup，核验 CPU、内存、swap 和 PID 总上限。宿主固定辅助开销单列节点预算。内层各 service 的资源限额和 tmpfs 使用按实测声明，`cgroups=disabled` 仅为 PoC 候选。将磁盘和 inode 预约与任务认领绑定到同一账本，物理存储池统一计量。按新表结构初始化，未核验的任务继续占额度。现有数据库的迁移和版本兼容路径移出本次交付。 [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html) · [Runner 数据库初始化](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-store.ts#L308) |
+| 网络 | `offline` 的引擎和构建依赖提前导入，Agent 与实际模型通信的验收使用独立的获准通路。内层镜像存储独立于宿主缓存。`internal` 用任务级网络隔离和获准模型/镜像/依赖代理。容器 DNS、Agent 到映射端口、跨任务拒绝和宿主管理地址不可达分别实测。 `internal` 属性只说明网络类型。 [现有网络检查](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-container.ts#L485) |
+| 回收 | 分配前持久化任务、attempt、节点、预设版本及资源身份。正常结束限时导出补丁、退出码与报告，停止引擎和外层任务，并由宿主核对容器、进程、cgroup、挂载、网络、卷和配额。覆盖取消、强杀构建、失租和节点重启，包括创建成功但还未写入容器 ID 的中断。无法确认时记 `unknown` 并保留预留，原节点核验后只归还一次。 [Runner 结算](https://github.com/hai-series/hai-framework/blob/3e450c55716d5a9c6a2a1aa755c6b9d5b508512a/packages/runner/src/runner-store.ts#L1286) · [构建临时容器](https://docs.podman.io/en/stable/markdown/podman-build.1.html) |
 
 将经过探针的镜像和 §5 的运行预设登记为 codex-podman。应用核验主体、Agent、环境和项目，调用方显式选择 task、环境 ID 和 workspace 权限。 [节点与调用配置](usage/development/ai-acp.md#nested-rootless-podman)
 

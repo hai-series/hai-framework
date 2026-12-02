@@ -1,10 +1,10 @@
 # ACP 新建会话等待的定位与复测
 
-日期：2026-11-13。对应[三种 Worker 模式方案](acp-multi-user-platform-plan.md)。已在 Codex 适配器实现启动配置，以下保留修复前后的对照和本次验收记录。
+这份 2026-11-13 的调查保留 Codex 适配器启动配置修复前后的对照。参数与部署入口见[当前 ACP 接入指南](usage/development/ai-acp.md)。 [当时的 Worker 方案](acp-multi-user-platform-plan.md)
 
 ## 1. 已确认的结论
 
-两段约 5 秒等待都与远程模型目录刷新有关。不是固定的 sleep，也不是模型推理耗时。当前提供方配置只进入 thread，没有在 App Server 启动时生效；目录管理因此仍使用默认提供方。
+修复前的两段约 5 秒等待来自远程模型目录刷新。当时的配置在创建 thread 时才生效，App Server 的目录管理使用默认提供方。
 
 在独立 `CODEX_HOME/config.toml` 中提前配置 Hai 提供方后，断网时新建 session 约 10–26 ms；真实 DeepSeek 网关下约 11–54 ms。真实模型回答成功，仍另有数秒的 prompt 响应时间。这里只确认固定版本和本次环境，不外推所有 ACP Agent。
 
@@ -52,7 +52,7 @@
 
 每组 1 个新 Worker、5 次新建，不把首次和后续新建混称为大量独立冷启动。没有计算 P95/P99。
 
-| 指标 | 当前配置 | 启动时加载提供方 |
+| 指标 | 修复前配置 | 启动时加载提供方 |
 | --- | ---: | ---: |
 | 进程启动到 ACP initialize 完成 | 168.995 ms | 170.871 ms |
 | 第 1 次 session/new | 7984.403 ms | 23.189 ms |

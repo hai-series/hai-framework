@@ -1,5 +1,7 @@
 # 受管 ACP 容器化测试任务清单
 
+这份清单保存 2026-12-01 双层 Rootless Podman 验收。安装依赖、配置节点和提交任务按[当前节点配置与运行验收](usage/development/ai-acp.md#nested-rootless-podman)操作。
+
 - 当前执行依据为 [2026-12-01 修订方案](harness-container-execution-plan.md)。按用户要求直接在 `main` 上分任务实施、验收和提交，集成起点为 `3e450c557`。
 - 验收基线为 Ubuntu 24.04、内核 6.8.0-147、外层 Podman 4.9.3、内层 Podman 4.3.1、Codex CLI 0.166.0 与 codex-acp 2.6.0。
 - 独占 ACP API 为首批入口。内外两层 Rootless Podman 为发布条件。按本次要求使用新建 Runner 表结构，范围包括 Codex 经 ACP 创建并启动带 PostgreSQL 和 Redis 的应用，保存实际集成测试与截图。

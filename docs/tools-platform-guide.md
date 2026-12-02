@@ -1,6 +1,6 @@
 # Tools 与 Agent 成果工作台
 
-本文解释工具平台的用途、模块边界和接入方法。最初的能力调研见[能力清单与建设建议](codex-capabilities-and-tools-plan.md)；当前实现以本文和模块手册为准，验收进度见[实施清单](tools-platform-tasks.md)。
+需要本地执行一个工具时，从 `@h-ai/tools` 开始。需要把任务排队、续查或取消时，再接入 Runner 与 Tools Runner。这里用词数统计演示轻量调用，并说明怎样把不同工具接进 Agent 工作台。 [工具 API](usage/function/tools.md) · [历史调研](codex-capabilities-and-tools-plan.md) · [实施与验收](tools-platform-tasks.md)
 
 ## 用户可以做什么
 
@@ -39,11 +39,12 @@ Agent 装配 AI、Tools 和 Tools 的 Runner 适配包。`@h-ai/tools` 的根入
 
 ## 新增一个工具
 
-普通同步或异步业务从 `tools.define` 开始。下面的工具可以直接调用，也可以登记到工具服务后供 UI 和模型使用。
+在 Node 项目运行 `pnpm add @h-ai/tools zod@^4`。将下段保存为 `word-count.mts` 并运行 `node word-count.mts`。它定义一个可直接调用的工具，终端应输出 `2`；超出长度上限的文本会返回校验错误。
 
 ```ts
 import { tools } from '@h-ai/tools'
 import { z } from 'zod'
+import process from 'node:process'
 
 // 定义 word_count 的参数 Schema 和执行逻辑，返回可执行的工具对象。
 const wordCount = tools.define({
@@ -55,9 +56,9 @@ const wordCount = tools.define({
 
 // 传入 Hello Hai 进行校验和计词；成功 data.words 为 2，输入不合规时返回失败。
 const result = await wordCount.execute({ text: 'Hello Hai' })
-if (result.success) {
-  // result.data.words 为 2。
-}
+if (!result.success)
+  throw new Error(result.error.message)
+process.stdout.write(`${result.data.words}\n`)
 ```
 
 处理器原本返回 `HaiResult` 时使用互斥的 `resultHandler`，以保留原业务错误。需要额外授权时，将可信的身份与授权函数交给注册器或工具服务，不从工具参数中接收用户身份。

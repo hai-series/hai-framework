@@ -1,5 +1,7 @@
 # T003 · 受管 Codex 构建并测试 PostgreSQL 与 Redis 应用
 
+这份试点记录对应一次性测试 VM，保存创建和测试示例应用的结果。节点和任务前提见[当前接入步骤](../usage/development/ai-acp.md#nested-rootless-podman)。
+
 - [任务清单](../harness-container-tasks.md) · [执行方案](../harness-container-execution-plan.md)
 - 已通过。2026-12-01 使用一次性 Ubuntu 24.04 VM 作为 Runner 验收节点。
 

@@ -1,21 +1,23 @@
 # 应用部署与恢复操作指南
 
-[使用指南](../README.md) · [构建和部署配置手册](../configuration/delivery.md)
+[发布与运维](README.md) · [构建和部署配置手册](../configuration/delivery.md)
 
 先确认交付哪些服务、属于哪个环境、更新后怎样确认业务可用，再执行发布。配置字段、默认值、覆盖关系和生产条件集中在[部署手册](../configuration/delivery.md)，本页按操作顺序说明。
 
+<a id="inspect-release-plan"></a>
+
 ## 先检查计划中的目标
 
-在已配置`hai.json`的应用根执行：
+从已配置 `hai.json` 的应用根目录执行以下两条只读命令。
 
 ```sh
 pnpm run deploy --env test --plan
 pnpm run deploy --env test --plan --inspect-remote
 ```
 
-第一条只读核对本地制品、项目/环境、选中/保留范围；`root` 表示工程根，`serviceDir` 表示部署服务源码与配置目录；第二条再用SSH读取真实成功基线。not-inspected、missing和unavailable不能当验证通过，失败不得退成真实部署。
+第一条检查本地制品、目标环境、更新和保留的服务。`root` 是工程根，`serviceDir` 是服务的源码和配置目录。第二条通过 SSH 核对远端最近一次成功发布。基线状态 `verified` 表示已确认，`not-inspected` 表示尚未查询，`missing` 表示没有基线，`unavailable` 表示无法核实。
 
-该图没有连接目标。目标服务器、凭据、端口、HTTPS和实际依赖还需按[环境配置](../configuration/delivery.md#环境和秘密的来源)及[服务器条件](../configuration/delivery.md#离线交付与服务器条件)准备。
+开始发布前，按目标环境准备服务器、凭据、端口、HTTPS 和实际依赖。 [环境配置](../configuration/delivery.md#环境和秘密的来源) · [服务器条件](../configuration/delivery.md#离线交付与服务器条件)
 
 ## 区分编译、镜像和安装包
 
@@ -23,7 +25,9 @@ compile编译源码，`image`生成服务镜像，app/desktop生成原生包。�
 
 ```sh
 pnpm build --target image
-pnpm run deploy --env test --artifact-dir .hai/build/docker/<buildId>
+# 从构建输出复制实际路径，替换这里的示例路径。
+ARTIFACT_DIR='.hai/build/docker/example-build-id'
+pnpm run deploy --env test --artifact-dir "$ARTIFACT_DIR"
 ```
 
 第二条实际修改目标。先在隔离环境验证，不能把打包成功当远端更新成功。
@@ -39,6 +43,8 @@ pnpm run deploy --env test --artifact-dir .hai/build/docker/<buildId>
 ## 可选 HTTPS
 
 部署可选择已有 PEM 证书和私钥（复制至发布包），或由官方 Certbot 申请、续期。首次启用和证书布局变更使用全量；`--yes` 复用保存设置。自动申请需确认条款、公网域名、80 端口和 CA 网络，隔离环境使用已有证书。详见[HTTPS 配置](../configuration/delivery.md#可选https证书)。
+
+<a id="deliver-and-verify"></a>
 
 ## 完整包、增量包与生效检查
 
@@ -102,6 +108,8 @@ cd /opt/hai/apps/my-app-prod
 
 将示例路径与 `serv` 替换为实际部署根和服务名。按 `Ctrl+C` 结束日志跟随。
 
+<a id="restart-with-config"></a>
+
 ## 修改运行配置后重启
 
 Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>/config/.env.runtime`。应用配置与托管连接在此合并，修改 `HAI_STORAGE_PUBLICENDPOINT` 等细项后重启对应后端即可；同一来源的细项覆盖父 JSON。配置目录只读挂载到 `/run/hai/config`，编辑器原子替换文件也会被下一次启动读取。私有代理标记和 Node 启动参数由部署装配管理；静态 Web、中间件原生环境、端口/挂载、Nginx 路由与限额变更仍需部署。仅更新 Web/中间件保留当前应用配置；后端局部更新保留服务器托管连接，其余值来自新包，全量更新采用新包并按已有凭据状态定稿。手工修改先备份，长期配置同步回源环境。
@@ -109,6 +117,8 @@ Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>
 当前文件固定为 `<部署目录>/config/.env.runtime`。修改前备份，在部署根目录运行 `./restart.sh serv` 重启 Serv。SvelteKit SSR 使用 `./restart.sh web`。重启后检查健康和受影响业务，失败时恢复文件再重启。各 release 保留配置快照。详见[运行配置](../configuration/runtime.md#部署后重启加载运行配置)。
 
 每个部署包的外层 `README.txt` 和归档内 `APPLY.txt` 都包含文件索引、环境优先级、当前包的变量名和排障步骤。解包目录的 `config/.env.runtime` 是发布输入，部署根下的是当前运行配置，`releases/<ID>/` 下的是历史记录。外部 PostgreSQL 改密后更新项目源环境并发布后端。部署校验拒绝 URL 与分字段密码冲突，增量切换外部与随包中间件需要改用全量发布。
+
+<a id="recover-a-release"></a>
 
 ## 凭据、数据卷与未知结果
 

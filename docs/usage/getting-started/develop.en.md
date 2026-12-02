@@ -44,3 +44,5 @@ When requirements change, update the business documents first and compare them w
 ## Verify the result
 
 Run the project's type checks, lint, applicable builds, tests, and affected browser tests in that order. Exercise actual screens and verify effective config in the running app. Test permission decisions, failures, and recovery. Release resources created by the tests in cleanup code and keep logs or screenshots needed to investigate the result.
+
+[Next: Build an artifact](build.en.md)

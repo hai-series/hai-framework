@@ -64,3 +64,7 @@ The templates install the packages they use. Admin and H5 include identity and i
 Open the address printed by the development server. In templates with IAM, the initial account is `admin`. Read the random password from `HAI_ADMIN_DEFAULT_PASSWORD` in the selected private environment file, such as `.env.dev.local`. Keep it out of screenshots and logs. An account already stored in the database keeps its password across restarts.
 
 Try one successful action and one failure. Check the service that received the request, the user-facing message, and the trace in the logs. A missing dependency should fail at startup or at the operation that needs it. Models, production notifications, and payments need their corresponding service providers. Default container builds skip optional CUDA/TensorRT downloads.
+
+The Fullstack defaults let you sign in directly. To require admins to change their initial passwords, set `password.requireInitialChange: true` before first startup creates the accounts. [First password change](../development/authentication.en.md#change-initial-password)
+
+[Next: Configure and develop a feature](develop.en.md)

@@ -1,6 +1,6 @@
 # ai.acp 调用方式与可配置参数
 
-日期：2026-11-13。本文记录目标接口。当前已实现的入口、部署前置和可运行示例见[使用指南](usage/development/ai-acp.md)，待完成范围见[实施记录](acp-platform-tasks.md)。
+这份 2026-11-13 的参数草案用于理解当时的调用设计。可复制的配置与 TypeScript 示例见[当前 ACP 接入指南](usage/development/ai-acp.md)，交付范围见[实施记录](acp-platform-tasks.md)。
 
 ## 1. 普通任务只传智能体和消息
 

@@ -1,6 +1,6 @@
 # ai.acp 运行环境、工具服务与授权设计
 
-日期：2026-11-13。状态：拟实施契约，不是现有 API。阅读入口见[总方案](acp-multi-user-platform-plan.md)。不保留旧 API/配置兼容层；既有框架能力按职责复用。
+这份 2026-11-13 的运行与授权设计记录了拟实施的契约和取舍。先读[总体方案](acp-multi-user-platform-plan.md)了解背景，接入时使用[当前 ACP 接入指南](usage/development/ai-acp.md)。
 
 ## 1. 管理什么，分别由谁负责
 

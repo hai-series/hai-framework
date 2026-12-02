@@ -44,3 +44,5 @@ CLI复制完整Skills到应用.agents/`skills`。Skill是给编程助手的任�
 ## 验证并保留证据
 
 按项目scripts执行typecheck→lint→build→test→相关E2E。UI实际操作，配置实际核对生效；低影响文案不要增加重复镜像测试。用例应验证权限、异常和恢复，临时资源在teardown/finally释放，日志/截图保留到分析交付结束；不清理用户既有资源。
+
+[下一步：编译并生成制品](build.md)

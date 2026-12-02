@@ -1,6 +1,6 @@
 # apps/agent 对话内文字与图表实施方案
 
-**状态**　方案已确认，实施与验收见[任务清单](agent-genui-tasks.md)。源码基线为 `b8ddf5e730c56d950a8c20072838ad2deb186491`。本方案以《hai-framework 对话式生成界面技术方案》为设计输入，将首版收敛到现有对话页内的文字和交互图表。
+这份方案记录第一版对话内文字和交互图表的设计。源码引用固定到 `b8ddf5e730c56d950a8c20072838ad2deb186491`。 [实施与验收](agent-genui-tasks.md) · [当前工作台功能](usage/function/agent.md)
 
 ## 1. 交付范围
 
@@ -14,15 +14,15 @@
 | --- | --- | --- |
 | R1 | §5.1–5.2、§8 | 通用 A2UI 操作数组需要工具、服务和 renderer 同时支持大量组件与绑定。首版让模型只传图表数据，由服务端构造固定的 A2UI 1.0 Surface，图表用现有 `Chart` 渲染。 |
 | R2 | §6、§10 | 新建 `RunAgentInput` 入口和 SSE 会同时改提交、幂等、取消和恢复。首版复用已经有主体鉴权的 API，按 AG-UI Activity/Message 结构表达富内容。A2UI 1.0 允许轮询传输。 [A2UI 传输](https://github.com/a2ui-project/a2ui/blob/main/specification/v1_0/docs/a2ui_protocol.md#transport-interaction-patterns) · [AG-UI HTTP/SSE](https://docs.ag-ui.com/spec/1.0/basic/transports/http-sse) |
-| R3 | §5.2、§7.1 | Broker 授权是会话级。仅在调用开始时读「当前轮次」仍可能把迟到的旧请求绑定到新轮次。请求须携带随 ACP prompt 下发的本轮关联标记，并在写入前复核执行上下文。 [现有绑定](../packages/ai/src/acp/ai-acp-platform.ts#L1129) · [Agent Broker](../apps/agent/src/lib/server/init.ts#L121) |
-| R4 | §7.2–7.3 | 页面将文字拼成一块，历史摘要最多读 5 页并裁为 100 项，终态会清除实时事件。富回复需要独立的顺序投影，成功读完当前轮次事件后与终态一起保存。 [历史归档](../apps/agent/src/lib/server/workspace.ts#L85) · [现有轮询](../apps/agent/src/routes/+page.svelte#L373) · [正文渲染](../apps/agent/src/routes/+page.svelte#L925) |
+| R3 | §5.2、§7.1 | Broker 授权是会话级。仅在调用开始时读「当前轮次」仍可能把迟到的旧请求绑定到新轮次。请求须携带随 ACP prompt 下发的本轮关联标记，并在写入前复核执行上下文。 [现有绑定](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/acp/ai-acp-platform.ts#L1129) · [Agent Broker](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/lib/server/init.ts#L121) |
+| R4 | §7.2–7.3 | 页面将文字拼成一块，历史摘要最多读 5 页并裁为 100 项，终态会清除实时事件。富回复需要独立的顺序投影，成功读完当前轮次事件后与终态一起保存。 [历史归档](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/lib/server/workspace.ts#L85) · [现有轮询](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/routes/+page.svelte#L373) · [正文渲染](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/routes/+page.svelte#L925) |
 | R5 | §12.1–12.2 | 截图需要证明真实任务的完整链路。第 6 节以 DeepSeek Harness 查询城市天气作为主验收，用本轮授权数据源的响应核对截图。非天气数据也通过相同工具与渲染链路验收。 |
 
 ## 3. 工具与协议契约
 
 ### 工具输入
 
-在现有 `workbench.selection.tools` 中显式启用 `render_chart`，`selection.exclude` 优先。任务设置用现有工具选择控件授权，首版条件为已授权的受管 ACP、独占模式、文字输出。任务设置在用户切换至其他模式、后端或 JSON 输出时移除该选择，服务端对直接提交的不合法组合返回现有设置校验错误。工具只出现在任务设置与获授权的 MCP 会话目录，手动工作台调用按无 ACP 上下文拒绝。启用条件同时用于生成 ACP 能力提示和接收投递。 [Agent 模式与工具配置](../apps/agent/README.md#配置) · [DeepSeek Harness 适配器](../packages/ai/src/acp/ai-acp-adapters.ts#L134)
+在现有 `workbench.selection.tools` 中显式启用 `render_chart`，`selection.exclude` 优先。任务设置用现有工具选择控件授权，首版条件为已授权的受管 ACP、独占模式、文字输出。任务设置在用户切换至其他模式、后端或 JSON 输出时移除该选择，服务端对直接提交的不合法组合返回现有设置校验错误。工具只出现在任务设置与获授权的 MCP 会话目录，手动工作台调用按无 ACP 上下文拒绝。启用条件同时用于生成 ACP 能力提示和接收投递。 [Agent 模式与工具配置](../apps/agent/README.md#配置) · [DeepSeek Harness 适配器](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/acp/ai-acp-adapters.ts#L134)
 
 `render_chart` 使用应用局部的严格对象 Schema。
 
@@ -85,10 +85,10 @@
 
 ## 4. 轮次投递、排序与恢复
 
-1. **建立关联。** 在 `@h-ai/ai` 的 `ACPPlatformPolicy` 增加一个可选的 prompt 生命周期回调。进入符合条件的 `channel.prompt` 前，回调取得可信 scope、ACP 业务 session ID、Runner execution ID、有效工具清单和取消信号，返回可选提示文本及关闭函数。应用生成 `turnRef`，注册本进程的作用域并将其连同工具提示补入 prompt。应用仅在 executor 上注册，使用该 executor 自己的 Broker 地址。每次进入 MCP 调用时同时校验会话授权、当前任务工具权限与 `turnRef`，捕获该次执行的投递回调。JSON/非独占任务、缺失标记或旧标记返回工具错误。 [现有执行入口](../packages/ai/src/acp/ai-acp-platform.ts#L1437) · [能访问工具的任务判定](../apps/agent/src/lib/server/tool-host.ts#L143)
-2. **按顺序写入。** App 的 `ToolInvoker` 包装处理 `render_chart`，复用 Broker 目录、Schema 校验和调用幂等键。图表通过步骤 1 的回调入列。框架将回调的工具名与载荷封装为固定的内部展示事件，先 `flush()` 已收到的 ACP 文字，再等待 `context.emit()` 确认持久化，之后才向 Harness 返回成功。Runner 校验状态、租约和代次。以 `{executionId, broker 调用幂等键}` 复用相同输入的结果，并发重试共用一次写入。冲突或该轮第二次独立图表投递返回工具错误。prompt 返回时关闭新投递，取消和异常立即失效，`finally` 注销作用域。工具预览移除 `turnRef`，普通日志保留错误类型与追踪编号。 [ACP 写入器](../packages/ai/src/acp/ai-acp-platform.ts#L1336) · [Broker 调用键](../packages/ai/src/mcp/ai-mcp-broker.ts#L263) · [Runner 事务](../packages/runner/src/runner-store.ts#L1218)
+1. **建立关联。** 在 `@h-ai/ai` 的 `ACPPlatformPolicy` 增加一个可选的 prompt 生命周期回调。进入符合条件的 `channel.prompt` 前，回调取得可信 scope、ACP 业务 session ID、Runner execution ID、有效工具清单和取消信号，返回可选提示文本及关闭函数。应用生成 `turnRef`，注册本进程的作用域并将其连同工具提示补入 prompt。应用仅在 executor 上注册，使用该 executor 自己的 Broker 地址。每次进入 MCP 调用时同时校验会话授权、当前任务工具权限与 `turnRef`，捕获该次执行的投递回调。JSON/非独占任务、缺失标记或旧标记返回工具错误。 [现有执行入口](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/acp/ai-acp-platform.ts#L1437) · [能访问工具的任务判定](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/lib/server/tool-host.ts#L143)
+2. **按顺序写入。** App 的 `ToolInvoker` 包装处理 `render_chart`，复用 Broker 目录、Schema 校验和调用幂等键。图表通过步骤 1 的回调入列。框架将回调的工具名与载荷封装为固定的内部展示事件，先 `flush()` 已收到的 ACP 文字，再等待 `context.emit()` 确认持久化，之后才向 Harness 返回成功。Runner 校验状态、租约和代次。以 `{executionId, broker 调用幂等键}` 复用相同输入的结果，并发重试共用一次写入。冲突或该轮第二次独立图表投递返回工具错误。prompt 返回时关闭新投递，取消和异常立即失效，`finally` 注销作用域。工具预览移除 `turnRef`，普通日志保留错误类型与追踪编号。 [ACP 写入器](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/acp/ai-acp-platform.ts#L1336) · [Broker 调用键](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/mcp/ai-mcp-broker.ts#L263) · [Runner 事务](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/runner/src/runner-store.ts#L1218)
 3. **投影正文。** 按 Runner `sequence` 去重并消费。文字段使用 `executionId` 和该段第一个事件序号作为稳定 ID，后续文字增量聚合至该段。图表使用同一 execution ID 衍生的 `${executionId}:chart` 作为消息与 Surface ID。Activity 关闭前一段正文，在同一回复插入一条 `role: 'activity'` 消息。后续文字开启新段。ACP 工具、计划和审批等事件继续走各自组件，正文连续聚合。独立的 ACP 通知和 MCP 请求可能先后到达，顺序以宿主实际提交为准。验收以真实天气轮次的事件顺序核对画面。
-4. **保存与重放。** 运行中的 `/api/workspace` 返回带序号的事件。页面按回执重置游标，切回同任务从已授权的事件源恢复。`conclude()` 分页读取本轮完整事件并应用同一投影，混排回复的 `responseMessages` 随终态写入现有轮次 JSON 列。ACP 过程摘要仍可独立裁剪。读页暂时失败时返回可重试错误，保留已有记录。Runner 记录已清理且从未结算时沿用现有「结果未知」语义。图表单条 Activity 限 8 KiB，文字沿用 ACP 的输出限制。读取历史直接渲染快照。混排回复按段拼接 `output.text` 供 TTS 与上下文使用。纯文字和 JSON 保留 ACP 的最终文本。 [现有轮次更新](../apps/agent/src/lib/server/data.ts#L348) · [ACP 文本累积](../packages/ai/src/acp/ai-acp-client.ts#L459)
+4. **保存与重放。** 运行中的 `/api/workspace` 返回带序号的事件。页面按回执重置游标，切回同任务从已授权的事件源恢复。`conclude()` 分页读取本轮完整事件并应用同一投影，混排回复的 `responseMessages` 随终态写入现有轮次 JSON 列。ACP 过程摘要仍可独立裁剪。读页暂时失败时返回可重试错误，保留已有记录。Runner 记录已清理且从未结算时沿用现有「结果未知」语义。图表单条 Activity 限 8 KiB，文字沿用 ACP 的输出限制。读取历史直接渲染快照。混排回复按段拼接 `output.text` 供 TTS 与上下文使用。纯文字和 JSON 保留 ACP 的最终文本。 [现有轮次更新](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/src/lib/server/data.ts#L348) · [ACP 文本累积](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/packages/ai/src/acp/ai-acp-client.ts#L459)
 5. **失败处理。** 工具输入拒绝时保持该轮正文可用。若图表在浏览器端校验或加载失败，在卡片位置显示本地化的不可显示状态，前后文字保留。取消或执行失败时，已提交图表仍可查看，轮次显示实际终态。图表按钮只有本地状态，刷新重建该实例。
 
 ## 5. 实施任务及影响
@@ -123,7 +123,7 @@
 
 截图用 `testInfo.outputPath()` 保存至 `apps/agent/test-results/`，截屏时禁用动画。报告附提交版本、Harness 镜像版本、模型名、截图和该轮事件摘要。在验收测试的授权数据读取链路上记录本轮实际 HTTP 响应的核验字段，包括上游状态、城市及当地时区、当前时刻和取数时间、参与绘图的时间和数值。用这些字段核对 Activity 和图中数值。测试记录使用公开城市数据，剔除认证凭据与内部关联值。
 
-固定数据保留为日常回归。浏览器固定数据回归在真实应用页面替换少量 Runner 事件，稳定覆盖实时图表、顺序和历史快照。独立服务测试验证实际读写。隔离 SQLite、上传和向量库目录，用 `HAI_DB_DATABASE`、`HAI_STORAGE_ROOT` 和 `HAI_VECDB_PATH` 指向本轮临时目录，测试完成后清理数据和进程。两类报告分别标注「真实运行」和「固定数据」。 [受管 ACP 测试](../packages/ai/tests/ai-acp-managed.e2e.test.ts) · [现有 UI 截图方式](../apps/agent/e2e/acp-interactions.spec.ts#L280)
+固定数据保留为日常回归。浏览器固定数据回归在真实应用页面替换少量 Runner 事件，稳定覆盖实时图表、顺序和历史快照。独立服务测试验证实际读写。隔离 SQLite、上传和向量库目录，用 `HAI_DB_DATABASE`、`HAI_STORAGE_ROOT` 和 `HAI_VECDB_PATH` 指向本轮临时目录，测试完成后清理数据和进程。两类报告分别标注「真实运行」和「固定数据」。 [受管 ACP 测试](../packages/ai/tests/ai-acp-managed.e2e.test.ts) · [现有 UI 截图方式](https://github.com/hai-series/hai-framework/blob/b8ddf5e730c56d950a8c20072838ad2deb186491/apps/agent/e2e/acp-interactions.spec.ts#L280)
 
 ### 自动化门禁
 
