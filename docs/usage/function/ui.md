@@ -417,6 +417,8 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 <Modal bind:open title='Details'>Order 42</Modal>
 ```
 
+提交期间，Modal/Drawer 内当前聚焦的控件被禁用、隐藏或移除时，焦点会转移到仍可操作的控件；没有可操作控件时保留在面板上，Tab 与 Shift+Tab 均不会进入背景。控件恢复后可继续使用键盘访问。嵌套弹窗只修复最上层的焦点，F8 仍可进入 Toast 并返回。
+
 #### 场景：弹层
 
 
