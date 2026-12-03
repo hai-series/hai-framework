@@ -191,7 +191,7 @@ Keep field values in page state and update them through bindings. The applicatio
 
 #### Scenario: Choose a time or edit cron
 
-Read the `x-hai-input` metadata from the host schema and normalize it before passing it to the control. The default component uses Beijing time and minute precision. Omitted `allowCron` becomes `false`. This example enables date-time and five-field cron in Los Angeles time.
+Read the `x-hai-input` metadata from the host schema and normalize it before passing it to the control. The default component uses Beijing time and minute precision. Omitted `allowCron` becomes `false`. Choose hours (00–23) and minutes (00–59) from the dropdowns. This example enables date-time and five-field cron in Los Angeles time.
 
 ```svelte
 <script lang='ts'>

@@ -11,6 +11,40 @@ function host() {
 }
 
 describe('scheduleInput', () => {
+  it('offers padded hour and minute dropdowns and submits the selected time', async () => {
+    const target = host()
+    const onchange = vi.fn()
+    const component = mount(ScheduleInput, {
+      target,
+      props: { id: 'when', value: '2030-01-02T10:05:00+08:00', onchange },
+    })
+
+    try {
+      flushSync()
+      for (const [id, count, selected] of [
+        ['when', 24, '23'],
+        ['when-minute', 60, '59'],
+      ] as const) {
+        const input = target.querySelector<HTMLInputElement>(`#${id}`)!
+        expect(input.getAttribute('role')).toBe('combobox')
+        input.click()
+        flushSync()
+        const options = document.querySelectorAll<HTMLElement>(`[id="${id}-listbox"] [role="option"]`)
+        expect(Array.from(options, option => option.textContent?.trim())).toEqual(
+          Array.from({ length: count }, (_, index) => String(index).padStart(2, '0')),
+        )
+        options[Number(selected)]!.click()
+        flushSync()
+        expect(input.value).toBe(selected)
+      }
+      expect(onchange).toHaveBeenLastCalledWith('2030-01-02T23:59:00+08:00')
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
   it('shows a visible error and invalid state for an invalid Cron value', async () => {
     const target = host()
     const component = mount(ScheduleInput, {
@@ -78,8 +112,9 @@ describe('scheduleInput', () => {
     try {
       flushSync()
       const hour = target.querySelector<HTMLInputElement>('[data-schedule-hour] input')!
-      hour.value = '11'
-      hour.dispatchEvent(new Event('input', { bubbles: true }))
+      hour.click()
+      flushSync()
+      document.getElementById(`${hour.id}-option-11`)!.click()
       flushSync()
 
       expect(onchange).toHaveBeenLastCalledWith('2026-11-23T11:05:00+08:00')

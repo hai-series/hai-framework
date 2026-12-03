@@ -14,7 +14,6 @@
   import { resolveFormText, useControlFeedback } from '../../internal/form-validation.svelte.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
-  import Input from '../primitives/Input.svelte'
   import Select from '../primitives/Select.svelte'
   import { isCronExpressionValid } from './cron-expression-builder.js'
   import CronExpressionBuilder from './CronExpressionBuilder.svelte'
@@ -110,6 +109,16 @@
   let dateTimeOffset = $state<string>()
   let validationClock = $state(Date.now())
   let nativeInput = $state<HTMLInputElement | undefined>(undefined)
+
+  // 两位数字符串与日期时间草稿保持一致，午夜的 00 也作为有效选项保留。
+  const hourOptions = Array.from({ length: 24 }, (_, hour) => ({
+    value: String(hour).padStart(2, '0'),
+    label: String(hour).padStart(2, '0'),
+  }))
+  const minuteOptions = Array.from({ length: 60 }, (_, minute) => ({
+    value: String(minute).padStart(2, '0'),
+    label: String(minute).padStart(2, '0'),
+  }))
 
   const modeOptions = $derived([
     {
@@ -415,34 +424,26 @@
         />
         <div class='grid min-w-0 grid-cols-2 gap-2'>
           <label class='sr-only' for={controlId}>{uiM('schedule_input_hour')}</label>
-          <Input
+          <Select
             id={controlId}
             data-schedule-hour
             error={localError || undefined}
-            type='number'
             size={size}
-            min={0}
-            max={23}
-            step={1}
-            inputmode='numeric'
+            options={hourOptions}
             value={dateDraft.hour}
             disabled={disabled}
-            placeholder='HH'
-            oninput={event => updateTime('hour', event.currentTarget.value)}
+            placeholder={uiM('schedule_input_hour')}
+            onchange={value => updateTime('hour', value)}
           />
           <label class='sr-only' for={`${controlId}-minute`}>{uiM('schedule_input_minute')}</label>
-          <Input
+          <Select
             id={`${controlId}-minute`}
-            type='number'
             size={size}
-            min={0}
-            max={59}
-            step={1}
-            inputmode='numeric'
+            options={minuteOptions}
             value={dateDraft.minute}
             disabled={disabled}
-            placeholder='MM'
-            oninput={event => updateTime('minute', event.currentTarget.value)}
+            placeholder={uiM('schedule_input_minute')}
+            onchange={value => updateTime('minute', value)}
           />
         </div>
       </div>

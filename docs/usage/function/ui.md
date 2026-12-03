@@ -353,7 +353,7 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 #### 场景：选择调度时间或编辑 Cron
 
-从业务 schema 读取 `x-hai-input` 元数据，再把归一化的配置传给控件。组件省略配置时使用北京时间和分钟精度，`allowCron` 缺省为 `false`。下面指定洛杉矶时区，接受日期时间和五段 Cron。
+从业务 schema 读取 `x-hai-input` 元数据，再把归一化的配置传给控件。组件省略配置时使用北京时间和分钟精度，`allowCron` 缺省为 `false`。时分通过下拉框选择，小时范围为 00–23，分钟范围为 00–59。下面指定洛杉矶时区，接受日期时间和五段 Cron。
 
 ```svelte
 <script lang='ts'>
