@@ -22,7 +22,7 @@ cd my-app
 pnpm dev
 ```
 
-This creates a web frontend, a Node service, and a shared API contract. The CLI installs dependencies and initializes Git by default. Open the web address printed in the terminal and sign in as `admin`. Find the random initial password under `HAI_ADMIN_DEFAULT_PASSWORD` in the project root's `.env.dev.local` and use the profile screen to change it after signing in. [Environment setup](docs/usage/overview/environment.en.md) · [First-run guide](docs/usage/getting-started/create.en.md)
+This creates a web frontend, a Node service, and a shared API contract. The CLI installs dependencies and initializes Git by default. Open the web address printed in the terminal and sign in as `admin`. Find the random initial password under `HAI_ADMIN_DEFAULT_PASSWORD` in the project root's `.env.dev.local` and use the profile screen to change it after signing in. [Environment requirements](docs/usage/overview/environment.en.md) · [Quick start](docs/usage/getting-started/README.en.md)
 
 `@latest` follows the npm distribution tag. For a reproducible installation, run `pnpm view @h-ai/cli@latest version` and put the returned version in the creation command.
 
@@ -87,12 +87,13 @@ Use lifecycle modules in dependency order with `init → use → close`, checkin
 
 ## Reading paths
 
-| Your task                                             | Reading path                                                                                                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Evaluate or create an app                             | [Understand the framework](docs/usage/overview/README.en.md) → [Build an order operations console](docs/usage/getting-started/README.en.md) |
-| Implement a feature or integrate an agent             | [Develop application features](docs/usage/development/README.en.md) → [Module APIs](docs/usage/function/README.en.md)                       |
-| Manage configuration, deployments, or incidents       | [Configuration and defaults](docs/usage/configuration/README.en.md) → [Deploy and operate](docs/usage/operations/README.en.md)              |
-| Maintain the framework or work with coding assistants | [Project guidance](AGENTS.md) → [AI documentation index](LLMS.txt) → [Maintenance and verification](docs/usage/governance/README.en.md)     |
+| Your task                                             | Reading path                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Evaluate or create an app                             | [Framework overview](docs/usage/overview/README.en.md) → [Quick start](docs/usage/getting-started/README.en.md)                |
+| Work through a complete example                       | [Build an order operations console](docs/usage/getting-started/tutorial.en.md)                                                 |
+| Implement a feature or integrate an agent             | [Develop application features](docs/usage/development/README.en.md) → [Module APIs](docs/usage/function/README.en.md)          |
+| Manage configuration, deployments, or incidents       | [Configuration and defaults](docs/usage/configuration/README.en.md) → [Deploy and operate](docs/usage/operations/README.en.md) |
+| Maintain the framework or work with coding assistants | [Project guidance](AGENTS.md) → [AI documentation index](LLMS.txt) → [Contributing](docs/usage/governance/README.en.md)        |
 
 ## Development
 

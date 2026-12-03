@@ -1,21 +1,20 @@
-# Operate an application
+# Deployment and operations
 
-The order console is ready to use. During a release, you need to know exactly which artifact went out. During an incident, you need to trace a report to the relevant request and decide whether to recover the service.
+Deploy a Hai application to its target environment, verify the release, and use deployment receipts and business records to decide how to recover from a failure.
 
-| What you need to do | Where to look |
-| --- | --- |
-| Perform a first release, update only web, or restore an older version | [Release, verify and roll back](deployment.en.md) |
-| Investigate an order submission report or a missing attachment | [Triage feedback and incidents](feedback.en.md) |
-| Look up environment variables, HTTPS, proxies, or release bundles | [Deployment configuration](../configuration/delivery.md) |
-| Configure jobs, audit, notifications, or feedback | [Operations configuration](../configuration/operations.md) |
+## Deploy and verify
 
-Keep a short record for every release so someone on call can take over. This is an example from a practice run.
+These steps apply to applications with Deploy enabled and a `deploy` script.
 
-```text
-Environment = test                    # Use an isolated environment and test accounts throughout.
-Change = order list status filter     # Identify the user workflow to verify.
-Deployment ID = copy from CLI output  # Use it to find the server receipt.
-Checks = sign in, filter, reload, read an old order  # Record the outcome of each check.
-```
+1. Identify the target environment, application artifact, and services to update. Before the first release, check the target runtime, SSH access, persistent data, domain, and HTTPS setup. [Deployment configuration](../configuration/delivery.md)
+2. From the project root, run `pnpm run deploy --env test --plan`, where `test` is a configured environment. For an incremental update, add `--inspect-remote` to check the last successful release on the server. [Deployment planning and release](deployment.en.md#inspect-release-plan)
+3. Check release health. Use a test account to exercise a workflow affected by the change and confirm existing data is still accessible. Record the environment, artifact version, deployment ID, and validation results. [Release verification](deployment.en.md#deliver-and-verify)
 
-If the deployment connection drops, use the deployment ID to look up the server receipt. If a user's connection drops during submission, check the business record before deciding whether to retry.
+## Diagnose and recover
+
+| Situation | Evidence to check | Guide |
+| --- | --- | --- |
+| The deployment stopped or the public entry point is unavailable | Deployment ID, `result-<deployment-id>.json` and `current` on the target host, running containers, and public URLs | [Deployment failure and rollback](deployment.en.md#recover-a-release) |
+| A user action failed or an attachment is inaccessible | Report time, request path, trace ID, and business record state. Verify the original result before retrying a write | [Feedback and incident triage](feedback.en.md) |
+
+For failures involving jobs, auditing, notifications, or feedback, look up which module reads the relevant settings. [Operations configuration](../configuration/operations.md)

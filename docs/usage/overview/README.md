@@ -1,47 +1,51 @@
-# 认识 Hai
+# 框架概览
 
-Hai 是一组可以按需组合的 TypeScript 框架包。以订单运营台为例，你可以先做登录和订单列表，再加审核、通知、附件或 AI 助手。已有应用也可以从一个能力接起，例如用 RelDB 管理事务，或用 AI 模块调用模型。
+<a id="认识-hai"></a>
+
+Hai 是用于构建业务应用和 AI 应用的模块化 TypeScript 框架。新项目可以从 CLI 模板开始，已有项目可以按需引入 `@h-ai/*` 包。
+
+## 核心能力
+
+| 能力 | 在应用里怎么用 |
+| --- | --- |
+| **共享 API 契约** | 使用 API Contract 声明输入与输出，在 Serv 实现路由，通过 API Client 在 Web、移动和桌面共享类型。 [页面与 API](../development/frontend-backend.md) |
+| **身份、权限和审计** | 用 IAM 管理登录、会话和角色，在服务端校验资源权限，使用 Audit 保存需要追溯的操作。 [登录与授权](../development/authentication.md) |
+| **按需组合数据与 AI** | 用 RelDB、Cache、Storage 和 VecDB 接入应用所需的存储。AI 模块提供模型调用、流式响应、检索和工具调用，并支持通过 ACP 接入智能体。 [数据与事务](../development/data.md) · [应用内 AI](../development/ai.md) · [ACP 与智能体](../development/ai-acp.md) |
+| **从开发到交付** | CLI 生成项目、初始配置、`AGENTS.md` 和模块 Skills。使用部署模块构建发布流程，可按目标选择 SSH 交付或离线部署。 [构建与部署](../operations/deployment.md) |
 
 <a id="application-structure"></a>
+<a id="先选应用结构"></a>
 
-## 先选应用结构
+## 选择应用结构
 
-| 你要做什么 | 推荐起点 | 订单运营台里的用法 |
-| --- | --- | --- |
-| 同一个 Web 应用同时提供界面和接口 | SvelteKit + Kit | 页面和接口同源，进订单页前先检查当前登录态。 |
-| 让 Web、手机和桌面共用后端 | Fullstack 模板 + Serv | 用 API Contract 定义订单接口，客户端通过 API Client 调用，服务端统一处理权限和状态流转。 |
-| 给已有服务加一种能力 | 单独安装需要的包 | 由已有后端调用 AI 生成摘要，模型密钥留在服务端。 |
-| 交付纯展示站点 | 静态网站模板 | 把产品介绍和文档预渲染后发布到静态托管。 |
+| 目标 | 起点 |
+| --- | --- |
+| 让 Web、移动和桌面客户端共用后端 | Fullstack 模板。生成独立 Serv 服务、共享契约和选中的客户端。 |
+| 在同一个 Web 应用内提供管理页面和 API | Admin 模板。用 SvelteKit + Kit 集成同源路由和登录。 |
+| 构建独立 HTTP 服务 | API 模板。生成 Node 服务和可单独引用的接口契约。 |
+| 发布企业或产品网站 | Website 模板。使用 SvelteKit，支持服务端渲染及静态构建。 |
+| 给已有应用添加一种能力 | 按需安装所需模块，从模块的依赖和最小接入示例开始。 |
 
-浏览器应用可用静态托管或按服务部署，具体取决于模板和后端。Android、iOS 和桌面安装包各有构建与签名前置。 [环境准备](environment.md)
+[快速开始](../getting-started/README.md) · [CLI 参考](../function/cli.md)
 
 <a id="adopt-one-feature"></a>
+<a id="从一条操作理解模块分工"></a>
 
-## 从一条操作理解模块分工
+## 模块如何协作
 
-点击「通过审核」后，页面把订单 ID 发给服务端。服务端校验输入，检查当前账号能否审批这笔订单，再写入状态。界面在收到成功结果后刷新列表。审核通知可以交给后台任务，由任务记录投递的实际结果。
+以受保护的 API 为例，客户端依据契约发起请求。服务端校验输入，通过 IAM 识别当前用户，再按应用规则授权具体操作。业务服务用 RelDB 写入数据，在提交成功后返回结果。需要留痕时，业务服务单独记录审计事件。
 
-```text
-用户提交审核
-  → API 校验输入和资源权限   # 登录态、角色、订单范围都在服务端核对
-  → RelDB 提交业务状态       # 其他实例可读到已提交的状态
-  → 界面按业务结果更新       # 失败时给出下一步，保留可重试的输入
-```
-
-RelDB、Cache 和 IAM 属于需要初始化和关闭的模块。Serv 提供 HTTP 服务工厂，Kit 适配 SvelteKit，Datapipe 提供文本处理函数，UI 提供界面组件。查看具体模块的接入示例，按公开契约处理初始化、返回值和清理。 [模块 API](../function/README.md)
+RelDB、Cache 和 IAM 需要初始化并在关闭应用时释放资源。Serv 提供 HTTP 服务工厂，Kit 负责 SvelteKit 集成，UI 提供界面组件。各入口的参数、返回值及生命周期见 [API 参考](../function/README.md)。
 
 <a id="reading-paths"></a>
+<a id="找到下一步"></a>
 
-## 找到下一步
+## 继续阅读
 
-| 你正在做的事 | 从这里开始 |
-| --- | --- |
-| 第一次使用 | [从零搭建订单运营台](../getting-started/README.md) |
-| 给应用加功能 | [按开发任务找示例](../development/README.md) |
-| 查字段、默认值和配置覆盖顺序 | [配置参考](../configuration/README.md) |
-| 发布应用或排查线上问题 | [应用运维](../operations/README.md) |
-| 修改框架或做代码审查 | [公共契约、权限和验证](../governance/README.md) |
+- 创建首个项目并验证登录。 [快速开始](../getting-started/README.md)
+- 查看模块组合成完整应用的过程。 [教程](../getting-started/tutorial.md)
+- 按开发任务接入模块，再查询配置、API 和数据契约。 [开发指南](../development/README.md) · [技术参考](../reference/README.md)
 
 <a id="production"></a>
 
-正式部署时，按所选模块核对持久存储、共享状态、生产凭据、健康检查和恢复路径。涉及支付、通知和模型等外部服务时，用目标环境的测试账号与真实回执验收。 [部署前检查](../operations/deployment.md) · [验证边界](../governance/verification.md)
+部署前按所用模块核对持久存储、共享状态、凭据、健康检查和恢复路径。 [部署与运维](../operations/README.md)

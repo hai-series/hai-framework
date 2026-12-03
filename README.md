@@ -22,7 +22,7 @@ cd my-app
 pnpm dev
 ```
 
-这会创建 Web 前端、Node 服务和两端共用的 API 契约。CLI 默认安装依赖并初始化 Git。打开终端显示的 Web 地址，用 `admin` 登录。初始随机密码在工程根目录 `.env.dev.local` 的 `HAI_ADMIN_DEFAULT_PASSWORD` 中，登录后可从头像菜单打开个人资料并更换密码。 [环境准备](docs/usage/overview/environment.md) · [首次运行指南](docs/usage/getting-started/create.md)
+这会创建 Web 前端、Node 服务和两端共用的 API 契约。CLI 默认安装依赖并初始化 Git。打开终端显示的 Web 地址，用 `admin` 登录。初始随机密码在工程根目录 `.env.dev.local` 的 `HAI_ADMIN_DEFAULT_PASSWORD` 中，登录后可从头像菜单打开个人资料并更换密码。 [环境要求](docs/usage/overview/environment.md) · [快速开始](docs/usage/getting-started/README.md)
 
 `@latest` 跟随 npm 发布标签。团队要复现同一版本时，先用 `pnpm view @h-ai/cli@latest version` 查询，再在命令中填写返回的版本。
 
@@ -87,12 +87,13 @@ pnpm run deploy --env prod --plan
 
 ## 按角色阅读文档
 
-| 你的任务             | 阅读路线                                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------- |
-| 评估和创建应用       | [认识框架](docs/usage/overview/README.md) → [动手做一个订单运营台](docs/usage/getting-started/README.md) |
-| 实现业务或接入智能体 | [按业务场景开发](docs/usage/development/README.md) → [模块 API](docs/usage/function/README.md)           |
-| 管理配置、部署和排查 | [配置与默认值](docs/usage/configuration/README.md) → [发布与运维](docs/usage/operations/README.md)       |
-| 维护框架或与 AI 协作 | [工程规范](AGENTS.md) → [AI 文档入口](LLMS.txt) → [维护与验收](docs/usage/governance/README.md)          |
+| 你的任务             | 阅读路线                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| 评估和创建应用       | [框架概览](docs/usage/overview/README.md) → [快速开始](docs/usage/getting-started/README.md)       |
+| 跟做完整示例         | [构建订单运营台](docs/usage/getting-started/tutorial.md)                                           |
+| 实现业务或接入智能体 | [按业务场景开发](docs/usage/development/README.md) → [模块 API](docs/usage/function/README.md)     |
+| 管理配置、部署和排查 | [配置与默认值](docs/usage/configuration/README.md) → [发布与运维](docs/usage/operations/README.md) |
+| 维护框架或与 AI 协作 | [工程规范](AGENTS.md) → [AI 文档入口](LLMS.txt) → [贡献指南](docs/usage/governance/README.md)      |
 
 ## 开发测试
 

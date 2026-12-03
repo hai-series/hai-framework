@@ -1,7 +1,8 @@
-# Set up your environment
+# Environment requirements
 
-Get the order console running locally first. Prepare extra tooling when you need browser automation, images, or native installers.
+You need the development tools and a browser to run a Hai application locally. Set up the platform toolchains when you need browser automation, container builds, or native installers.
 
+<a id="set-up-your-environment"></a>
 <a id="development-tools"></a>
 
 ## Run development commands
@@ -18,7 +19,7 @@ git --version
 pnpm view @h-ai/cli@latest version
 ```
 
-Once the project exists, run `pnpm exec hai --version` from its root to check which CLI it uses. Start the application with the tutorial and open it with a test account. [Create the project](../getting-started/README.en.md)
+After creating a project, run `pnpm exec hai --version` from its root directory to check the CLI version it uses. [Quickstart](../getting-started/README.en.md)
 
 <a id="browser-tests"></a>
 

@@ -8,18 +8,24 @@
   "sections": [
     {
       "id": "overview",
-      "title": "1. 认识 Hai",
-      "titles": { "en-US": "1. Meet Hai", "ja-JP": "1. Hai を知る" },
+      "title": "概览",
+      "titles": { "en-US": "Overview", "ja-JP": "概要" },
       "path": "overview/README.md",
       "children": [
-        { "id": "overview-environment", "title": "准备本地环境", "titles": { "en-US": "Set up your environment", "ja-JP": "開発環境を準備する" }, "path": "overview/environment.md" }
+        { "id": "overview-environment", "title": "环境要求", "titles": { "en-US": "Requirements", "ja-JP": "動作環境" }, "path": "overview/environment.md" }
       ]
     },
     {
       "id": "getting-started",
-      "title": "2. 动手做一个订单运营台",
-      "titles": { "en-US": "2. Build an order operations console", "ja-JP": "2. 注文運用コンソールを作る" },
-      "path": "getting-started/README.md",
+      "title": "快速开始",
+      "titles": { "en-US": "Quick start", "ja-JP": "クイックスタート" },
+      "path": "getting-started/README.md"
+    },
+    {
+      "id": "tutorials",
+      "title": "教程",
+      "titles": { "en-US": "Tutorials", "ja-JP": "チュートリアル" },
+      "path": "getting-started/tutorial.md",
       "children": [
         { "id": "getting-started-create", "title": "生成应用并验证启动", "titles": { "en-US": "Scaffold and start the app", "ja-JP": "アプリを生成して起動する" }, "path": "getting-started/create.md" },
         { "id": "getting-started-serv", "title": "保存订单并发布 API", "titles": { "en-US": "Store orders and expose the API", "ja-JP": "注文を保存して API を公開する" }, "path": "getting-started/serv.md" },
@@ -31,8 +37,8 @@
     },
     {
       "id": "development",
-      "title": "3. 开发指南",
-      "titles": { "en-US": "3. Development guide", "ja-JP": "3. 開発ガイド" },
+      "title": "开发指南",
+      "titles": { "en-US": "Development guides", "ja-JP": "開発ガイド" },
       "path": "development/README.md",
       "children": [
         { "id": "development-http", "title": "页面与 API", "titles": { "en-US": "Pages and APIs", "ja-JP": "画面と API" }, "path": "development/frontend-backend.md" },
@@ -44,58 +50,9 @@
       ]
     },
     {
-      "id": "configuration",
-      "title": "4. 按领域管理配置",
-      "titles": { "en-US": "4. Configure the framework", "ja-JP": "4. 分野別の設定" },
-      "path": "configuration/README.md",
-      "children": [
-        { "id": "configuration-runtime", "title": "基础、覆盖与生命周期", "titles": { "en-US": "Configuration sources, overrides and lifecycle", "ja-JP": "設定の読み込み・上書き・ライフサイクル" }, "path": "configuration/runtime.md" },
-        { "id": "configuration-data", "title": "数据库、缓存、文件与文本", "titles": { "en-US": "Databases, caches, files and text", "ja-JP": "データベース・キャッシュ・ファイル・テキスト" }, "path": "configuration/data.md" },
-        { "id": "configuration-identity", "title": "身份、会话与安全策略", "titles": { "en-US": "Identity, sessions and security policies", "ja-JP": "ID・セッション・セキュリティポリシー" }, "path": "configuration/identity.md" },
-        {
-          "id": "configuration-http",
-          "title": "HTTP、客户端与传输",
-          "titles": { "en-US": "HTTP, clients and transport", "ja-JP": "HTTP・クライアント・通信" },
-          "path": "configuration/http.md",
-          "children": [
-            { "id": "configuration-request-access", "title": "请求来源、时段与接口加密", "titles": { "en-US": "Request sources, access hours and API encryption", "ja-JP": "リクエスト元・アクセス時間帯・API 暗号化" }, "path": "configuration/request-access.md" }
-          ]
-        },
-        { "id": "configuration-ai", "title": "@h-ai/ai", "path": "configuration/ai.md" },
-        { "id": "configuration-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "configuration/agent.md" },
-        { "id": "configuration-operations", "title": "反馈、通知、审计与任务", "titles": { "en-US": "Feedback, notifications, audit and jobs", "ja-JP": "フィードバック・通知・監査・ジョブ" }, "path": "configuration/operations.md" },
-        { "id": "configuration-experience", "title": "页面、支付与设备", "titles": { "en-US": "Pages, payments and devices", "ja-JP": "画面・決済・デバイス" }, "path": "configuration/experience.md" },
-        { "id": "configuration-delivery", "title": "构建、部署与恢复", "titles": { "en-US": "Build, deployment and recovery", "ja-JP": "ビルド・デプロイ・復旧" }, "path": "configuration/delivery.md" },
-        { "id": "configuration-module-api-client", "title": "@h-ai/api-client", "path": "configuration/api-client.md" },
-        { "id": "configuration-module-api-contract", "title": "@h-ai/api-contract", "path": "configuration/api-contract.md" },
-        { "id": "configuration-module-audit", "title": "@h-ai/audit", "path": "configuration/audit.md" },
-        { "id": "configuration-module-cache", "title": "@h-ai/cache", "path": "configuration/cache.md" },
-        { "id": "configuration-module-capacitor", "title": "@h-ai/capacitor", "path": "configuration/capacitor.md" },
-        { "id": "configuration-module-cli", "title": "@h-ai/cli", "path": "configuration/cli.md" },
-        { "id": "configuration-module-core", "title": "@h-ai/core", "path": "configuration/core.md" },
-        { "id": "configuration-module-crypto", "title": "@h-ai/crypto", "path": "configuration/crypto.md" },
-        { "id": "configuration-module-datapipe", "title": "@h-ai/datapipe", "path": "configuration/datapipe.md" },
-        { "id": "configuration-module-deploy", "title": "@h-ai/deploy", "path": "configuration/deploy.md" },
-        { "id": "configuration-module-feedback", "title": "@h-ai/feedback", "path": "configuration/feedback.md" },
-        { "id": "configuration-module-iam", "title": "@h-ai/iam", "path": "configuration/iam.md" },
-        { "id": "configuration-module-kit", "title": "@h-ai/kit", "path": "configuration/kit.md" },
-        { "id": "configuration-module-payment", "title": "@h-ai/payment", "path": "configuration/payment.md" },
-        { "id": "configuration-module-reach", "title": "@h-ai/reach", "path": "configuration/reach.md" },
-        { "id": "configuration-module-reldb", "title": "@h-ai/reldb", "path": "configuration/reldb.md" },
-        { "id": "configuration-module-runner", "title": "@h-ai/runner", "path": "configuration/runner.md" },
-        { "id": "configuration-module-scheduler", "title": "@h-ai/scheduler", "path": "configuration/scheduler.md" },
-        { "id": "configuration-module-serv", "title": "@h-ai/serv", "path": "configuration/serv.md" },
-        { "id": "configuration-module-storage", "title": "@h-ai/storage", "path": "configuration/storage.md" },
-        { "id": "configuration-module-tools", "title": "@h-ai/tools", "path": "configuration/tools.md" },
-        { "id": "configuration-module-tools-runner", "title": "@h-ai/tools-runner", "path": "configuration/tools-runner.md" },
-        { "id": "configuration-module-ui", "title": "@h-ai/ui", "path": "configuration/ui.md" },
-        { "id": "configuration-module-vecdb", "title": "@h-ai/vecdb", "path": "configuration/vecdb.md" }
-      ]
-    },
-    {
       "id": "operations",
-      "title": "5. 发布后怎么维护",
-      "titles": { "en-US": "5. Operate an application", "ja-JP": "5. アプリを運用する" },
+      "title": "部署与运维",
+      "titles": { "en-US": "Deployment and operations", "ja-JP": "デプロイと運用" },
       "path": "operations/README.md",
       "children": [
         { "id": "operations-deployment", "title": "发布、验收与回退", "titles": { "en-US": "Release, verify and roll back", "ja-JP": "リリース・確認・ロールバック" }, "path": "operations/deployment.md" },
@@ -103,81 +60,138 @@
       ]
     },
     {
+      "id": "reference",
+      "title": "参考",
+      "titles": { "en-US": "Reference", "ja-JP": "リファレンス" },
+      "path": "reference/README.md",
+      "children": [
+        {
+          "id": "configuration",
+          "title": "配置参考",
+          "titles": { "en-US": "Configuration reference", "ja-JP": "設定リファレンス" },
+          "path": "configuration/README.md",
+          "children": [
+            { "id": "configuration-runtime", "title": "基础、覆盖与生命周期", "titles": { "en-US": "Configuration sources, overrides and lifecycle", "ja-JP": "設定の読み込み・上書き・ライフサイクル" }, "path": "configuration/runtime.md" },
+            { "id": "configuration-data", "title": "数据库、缓存、文件与文本", "titles": { "en-US": "Databases, caches, files and text", "ja-JP": "データベース・キャッシュ・ファイル・テキスト" }, "path": "configuration/data.md" },
+            { "id": "configuration-identity", "title": "身份、会话与安全策略", "titles": { "en-US": "Identity, sessions and security policies", "ja-JP": "ID・セッション・セキュリティポリシー" }, "path": "configuration/identity.md" },
+            {
+              "id": "configuration-http",
+              "title": "HTTP、客户端与传输",
+              "titles": { "en-US": "HTTP, clients and transport", "ja-JP": "HTTP・クライアント・通信" },
+              "path": "configuration/http.md",
+              "children": [
+                { "id": "configuration-request-access", "title": "请求来源、时段与接口加密", "titles": { "en-US": "Request sources, access hours and API encryption", "ja-JP": "リクエスト元・アクセス時間帯・API 暗号化" }, "path": "configuration/request-access.md" }
+              ]
+            },
+            { "id": "configuration-ai", "title": "@h-ai/ai", "path": "configuration/ai.md" },
+            { "id": "configuration-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "configuration/agent.md" },
+            { "id": "configuration-operations", "title": "反馈、通知、审计与任务", "titles": { "en-US": "Feedback, notifications, audit and jobs", "ja-JP": "フィードバック・通知・監査・ジョブ" }, "path": "configuration/operations.md" },
+            { "id": "configuration-experience", "title": "页面、支付与设备", "titles": { "en-US": "Pages, payments and devices", "ja-JP": "画面・決済・デバイス" }, "path": "configuration/experience.md" },
+            { "id": "configuration-delivery", "title": "构建、部署与恢复", "titles": { "en-US": "Build, deployment and recovery", "ja-JP": "ビルド・デプロイ・復旧" }, "path": "configuration/delivery.md" },
+            { "id": "configuration-module-api-client", "title": "@h-ai/api-client", "path": "configuration/api-client.md" },
+            { "id": "configuration-module-api-contract", "title": "@h-ai/api-contract", "path": "configuration/api-contract.md" },
+            { "id": "configuration-module-audit", "title": "@h-ai/audit", "path": "configuration/audit.md" },
+            { "id": "configuration-module-cache", "title": "@h-ai/cache", "path": "configuration/cache.md" },
+            { "id": "configuration-module-capacitor", "title": "@h-ai/capacitor", "path": "configuration/capacitor.md" },
+            { "id": "configuration-module-cli", "title": "@h-ai/cli", "path": "configuration/cli.md" },
+            { "id": "configuration-module-core", "title": "@h-ai/core", "path": "configuration/core.md" },
+            { "id": "configuration-module-crypto", "title": "@h-ai/crypto", "path": "configuration/crypto.md" },
+            { "id": "configuration-module-datapipe", "title": "@h-ai/datapipe", "path": "configuration/datapipe.md" },
+            { "id": "configuration-module-deploy", "title": "@h-ai/deploy", "path": "configuration/deploy.md" },
+            { "id": "configuration-module-feedback", "title": "@h-ai/feedback", "path": "configuration/feedback.md" },
+            { "id": "configuration-module-iam", "title": "@h-ai/iam", "path": "configuration/iam.md" },
+            { "id": "configuration-module-kit", "title": "@h-ai/kit", "path": "configuration/kit.md" },
+            { "id": "configuration-module-payment", "title": "@h-ai/payment", "path": "configuration/payment.md" },
+            { "id": "configuration-module-reach", "title": "@h-ai/reach", "path": "configuration/reach.md" },
+            { "id": "configuration-module-reldb", "title": "@h-ai/reldb", "path": "configuration/reldb.md" },
+            { "id": "configuration-module-runner", "title": "@h-ai/runner", "path": "configuration/runner.md" },
+            { "id": "configuration-module-scheduler", "title": "@h-ai/scheduler", "path": "configuration/scheduler.md" },
+            { "id": "configuration-module-serv", "title": "@h-ai/serv", "path": "configuration/serv.md" },
+            { "id": "configuration-module-storage", "title": "@h-ai/storage", "path": "configuration/storage.md" },
+            { "id": "configuration-module-tools", "title": "@h-ai/tools", "path": "configuration/tools.md" },
+            { "id": "configuration-module-tools-runner", "title": "@h-ai/tools-runner", "path": "configuration/tools-runner.md" },
+            { "id": "configuration-module-ui", "title": "@h-ai/ui", "path": "configuration/ui.md" },
+            { "id": "configuration-module-vecdb", "title": "@h-ai/vecdb", "path": "configuration/vecdb.md" }
+          ]
+        },
+        {
+          "id": "function",
+          "title": "API 参考",
+          "titles": { "en-US": "API reference", "ja-JP": "API リファレンス" },
+          "path": "function/README.md",
+          "children": [
+            { "id": "function-module-ai", "title": "@h-ai/ai", "path": "function/ai.md" },
+            { "id": "function-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "function/agent.md" },
+            { "id": "function-module-api-client", "title": "@h-ai/api-client", "path": "function/api-client.md" },
+            { "id": "function-module-api-contract", "title": "@h-ai/api-contract", "path": "function/api-contract.md" },
+            { "id": "function-module-audit", "title": "@h-ai/audit", "path": "function/audit.md" },
+            { "id": "function-module-cache", "title": "@h-ai/cache", "path": "function/cache.md" },
+            { "id": "function-module-capacitor", "title": "@h-ai/capacitor", "path": "function/capacitor.md" },
+            { "id": "function-module-cli", "title": "@h-ai/cli", "path": "function/cli.md" },
+            { "id": "function-module-core", "title": "@h-ai/core", "path": "function/core.md" },
+            { "id": "function-module-crypto", "title": "@h-ai/crypto", "path": "function/crypto.md" },
+            { "id": "function-module-datapipe", "title": "@h-ai/datapipe", "path": "function/datapipe.md" },
+            { "id": "function-module-deploy", "title": "@h-ai/deploy", "path": "function/deploy.md" },
+            { "id": "function-module-feedback", "title": "@h-ai/feedback", "path": "function/feedback.md" },
+            { "id": "function-module-iam", "title": "@h-ai/iam", "path": "function/iam.md" },
+            { "id": "function-module-kit", "title": "@h-ai/kit", "path": "function/kit.md" },
+            { "id": "function-module-payment", "title": "@h-ai/payment", "path": "function/payment.md" },
+            { "id": "function-module-reach", "title": "@h-ai/reach", "path": "function/reach.md" },
+            { "id": "function-module-reldb", "title": "@h-ai/reldb", "path": "function/reldb.md" },
+            { "id": "function-module-runner", "title": "@h-ai/runner", "path": "function/runner.md" },
+            { "id": "function-module-scheduler", "title": "@h-ai/scheduler", "path": "function/scheduler.md" },
+            { "id": "function-module-serv", "title": "@h-ai/serv", "path": "function/serv.md" },
+            { "id": "function-module-storage", "title": "@h-ai/storage", "path": "function/storage.md" },
+            { "id": "function-module-tools", "title": "@h-ai/tools", "path": "function/tools.md" },
+            { "id": "function-module-tools-runner", "title": "@h-ai/tools-runner", "path": "function/tools-runner.md" },
+            { "id": "function-module-ui", "title": "@h-ai/ui", "path": "function/ui.md" },
+            { "id": "function-module-vecdb", "title": "@h-ai/vecdb", "path": "function/vecdb.md" }
+          ]
+        },
+        {
+          "id": "data",
+          "title": "数据结构",
+          "titles": { "en-US": "Data structures", "ja-JP": "データ構造" },
+          "path": "data/README.md",
+          "children": [
+            { "id": "data-module-ai", "title": "@h-ai/ai", "path": "data/ai.md" },
+            { "id": "data-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "data/agent.md" },
+            { "id": "data-module-api-client", "title": "@h-ai/api-client", "path": "data/api-client.md" },
+            { "id": "data-module-api-contract", "title": "@h-ai/api-contract", "path": "data/api-contract.md" },
+            { "id": "data-module-audit", "title": "@h-ai/audit", "path": "data/audit.md" },
+            { "id": "data-module-cache", "title": "@h-ai/cache", "path": "data/cache.md" },
+            { "id": "data-module-capacitor", "title": "@h-ai/capacitor", "path": "data/capacitor.md" },
+            { "id": "data-module-cli", "title": "@h-ai/cli", "path": "data/cli.md" },
+            { "id": "data-module-core", "title": "@h-ai/core", "path": "data/core.md" },
+            { "id": "data-module-crypto", "title": "@h-ai/crypto", "path": "data/crypto.md" },
+            { "id": "data-module-datapipe", "title": "@h-ai/datapipe", "path": "data/datapipe.md" },
+            { "id": "data-module-deploy", "title": "@h-ai/deploy", "path": "data/deploy.md" },
+            { "id": "data-module-feedback", "title": "@h-ai/feedback", "path": "data/feedback.md" },
+            { "id": "data-module-iam", "title": "@h-ai/iam", "path": "data/iam.md" },
+            { "id": "data-module-kit", "title": "@h-ai/kit", "path": "data/kit.md" },
+            { "id": "data-module-payment", "title": "@h-ai/payment", "path": "data/payment.md" },
+            { "id": "data-module-reach", "title": "@h-ai/reach", "path": "data/reach.md" },
+            { "id": "data-module-reldb", "title": "@h-ai/reldb", "path": "data/reldb.md" },
+            { "id": "data-module-runner", "title": "@h-ai/runner", "path": "data/runner.md" },
+            { "id": "data-module-scheduler", "title": "@h-ai/scheduler", "path": "data/scheduler.md" },
+            { "id": "data-module-serv", "title": "@h-ai/serv", "path": "data/serv.md" },
+            { "id": "data-module-storage", "title": "@h-ai/storage", "path": "data/storage.md" },
+            { "id": "data-module-tools", "title": "@h-ai/tools", "path": "data/tools.md" },
+            { "id": "data-module-tools-runner", "title": "@h-ai/tools-runner", "path": "data/tools-runner.md" },
+            { "id": "data-module-ui", "title": "@h-ai/ui", "path": "data/ui.md" },
+            { "id": "data-module-vecdb", "title": "@h-ai/vecdb", "path": "data/vecdb.md" }
+          ]
+        }
+      ]
+    },
+    {
       "id": "governance",
-      "title": "6. 维护公共契约",
-      "titles": { "en-US": "6. Maintain public contracts", "ja-JP": "6. 公開仕様を保守する" },
+      "title": "贡献指南",
+      "titles": { "en-US": "Contributing", "ja-JP": "コントリビューション" },
       "path": "governance/README.md",
       "children": [
         { "id": "governance-security", "title": "审查权限和恢复路径", "titles": { "en-US": "Review access and recovery", "ja-JP": "権限と復旧経路をレビューする" }, "path": "governance/security-review.md" },
         { "id": "governance-verification", "title": "选择验证并记录结果", "titles": { "en-US": "Select checks and record results", "ja-JP": "検証を選び、結果を記録する" }, "path": "governance/verification.md" }
-      ]
-    },
-    {
-      "id": "data",
-      "title": "7. 模块数据结构",
-      "titles": { "en-US": "7. Module data structures", "ja-JP": "7. モジュールのデータ構造" },
-      "path": "data/README.md",
-      "children": [
-        { "id": "data-module-ai", "title": "@h-ai/ai", "path": "data/ai.md" },
-        { "id": "data-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "data/agent.md" },
-        { "id": "data-module-api-client", "title": "@h-ai/api-client", "path": "data/api-client.md" },
-        { "id": "data-module-api-contract", "title": "@h-ai/api-contract", "path": "data/api-contract.md" },
-        { "id": "data-module-audit", "title": "@h-ai/audit", "path": "data/audit.md" },
-        { "id": "data-module-cache", "title": "@h-ai/cache", "path": "data/cache.md" },
-        { "id": "data-module-capacitor", "title": "@h-ai/capacitor", "path": "data/capacitor.md" },
-        { "id": "data-module-cli", "title": "@h-ai/cli", "path": "data/cli.md" },
-        { "id": "data-module-core", "title": "@h-ai/core", "path": "data/core.md" },
-        { "id": "data-module-crypto", "title": "@h-ai/crypto", "path": "data/crypto.md" },
-        { "id": "data-module-datapipe", "title": "@h-ai/datapipe", "path": "data/datapipe.md" },
-        { "id": "data-module-deploy", "title": "@h-ai/deploy", "path": "data/deploy.md" },
-        { "id": "data-module-feedback", "title": "@h-ai/feedback", "path": "data/feedback.md" },
-        { "id": "data-module-iam", "title": "@h-ai/iam", "path": "data/iam.md" },
-        { "id": "data-module-kit", "title": "@h-ai/kit", "path": "data/kit.md" },
-        { "id": "data-module-payment", "title": "@h-ai/payment", "path": "data/payment.md" },
-        { "id": "data-module-reach", "title": "@h-ai/reach", "path": "data/reach.md" },
-        { "id": "data-module-reldb", "title": "@h-ai/reldb", "path": "data/reldb.md" },
-        { "id": "data-module-runner", "title": "@h-ai/runner", "path": "data/runner.md" },
-        { "id": "data-module-scheduler", "title": "@h-ai/scheduler", "path": "data/scheduler.md" },
-        { "id": "data-module-serv", "title": "@h-ai/serv", "path": "data/serv.md" },
-        { "id": "data-module-storage", "title": "@h-ai/storage", "path": "data/storage.md" },
-        { "id": "data-module-tools", "title": "@h-ai/tools", "path": "data/tools.md" },
-        { "id": "data-module-tools-runner", "title": "@h-ai/tools-runner", "path": "data/tools-runner.md" },
-        { "id": "data-module-ui", "title": "@h-ai/ui", "path": "data/ui.md" },
-        { "id": "data-module-vecdb", "title": "@h-ai/vecdb", "path": "data/vecdb.md" }
-      ]
-    },
-    {
-      "id": "function",
-      "title": "8. 模块功能说明",
-      "titles": { "en-US": "8. Module APIs", "ja-JP": "8. モジュール API" },
-      "path": "function/README.md",
-      "children": [
-        { "id": "function-module-ai", "title": "@h-ai/ai", "path": "function/ai.md" },
-        { "id": "function-app-agent", "title": "Hai Agent 工作台", "titles": { "en-US": "Hai Agent workspace", "ja-JP": "Hai Agent ワークスペース" }, "path": "function/agent.md" },
-        { "id": "function-module-api-client", "title": "@h-ai/api-client", "path": "function/api-client.md" },
-        { "id": "function-module-api-contract", "title": "@h-ai/api-contract", "path": "function/api-contract.md" },
-        { "id": "function-module-audit", "title": "@h-ai/audit", "path": "function/audit.md" },
-        { "id": "function-module-cache", "title": "@h-ai/cache", "path": "function/cache.md" },
-        { "id": "function-module-capacitor", "title": "@h-ai/capacitor", "path": "function/capacitor.md" },
-        { "id": "function-module-cli", "title": "@h-ai/cli", "path": "function/cli.md" },
-        { "id": "function-module-core", "title": "@h-ai/core", "path": "function/core.md" },
-        { "id": "function-module-crypto", "title": "@h-ai/crypto", "path": "function/crypto.md" },
-        { "id": "function-module-datapipe", "title": "@h-ai/datapipe", "path": "function/datapipe.md" },
-        { "id": "function-module-deploy", "title": "@h-ai/deploy", "path": "function/deploy.md" },
-        { "id": "function-module-feedback", "title": "@h-ai/feedback", "path": "function/feedback.md" },
-        { "id": "function-module-iam", "title": "@h-ai/iam", "path": "function/iam.md" },
-        { "id": "function-module-kit", "title": "@h-ai/kit", "path": "function/kit.md" },
-        { "id": "function-module-payment", "title": "@h-ai/payment", "path": "function/payment.md" },
-        { "id": "function-module-reach", "title": "@h-ai/reach", "path": "function/reach.md" },
-        { "id": "function-module-reldb", "title": "@h-ai/reldb", "path": "function/reldb.md" },
-        { "id": "function-module-runner", "title": "@h-ai/runner", "path": "function/runner.md" },
-        { "id": "function-module-scheduler", "title": "@h-ai/scheduler", "path": "function/scheduler.md" },
-        { "id": "function-module-serv", "title": "@h-ai/serv", "path": "function/serv.md" },
-        { "id": "function-module-storage", "title": "@h-ai/storage", "path": "function/storage.md" },
-        { "id": "function-module-tools", "title": "@h-ai/tools", "path": "function/tools.md" },
-        { "id": "function-module-tools-runner", "title": "@h-ai/tools-runner", "path": "function/tools-runner.md" },
-        { "id": "function-module-ui", "title": "@h-ai/ui", "path": "function/ui.md" },
-        { "id": "function-module-vecdb", "title": "@h-ai/vecdb", "path": "function/vecdb.md" }
       ]
     }
   ]

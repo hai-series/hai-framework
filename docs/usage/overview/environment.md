@@ -1,7 +1,8 @@
-# 准备本地环境
+# 环境要求
 
-先把订单运营台在本地跑起来。需要浏览器自动化、镜像或原生安装包时，再准备相应环境。
+在本机运行 Hai 应用需要开发工具和浏览器。运行浏览器自动化、构建容器或打包原生应用时，再准备对应工具链。
 
+<a id="准备本地环境"></a>
 <a id="development-tools"></a>
 
 ## 运行开发命令
@@ -18,7 +19,7 @@ git --version
 pnpm view @h-ai/cli@latest version
 ```
 
-建好项目后，在工程根运行 `pnpm exec hai --version` 可确认项目实际使用的 CLI 版本。接着按教程启动应用，使用测试账号确认页面能打开。 [创建项目](../getting-started/README.md)
+创建项目后，在项目根目录运行 `pnpm exec hai --version`，查看当前项目使用的 CLI 版本。 [快速开始](../getting-started/README.md)
 
 <a id="browser-tests"></a>
 

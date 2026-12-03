@@ -1,6 +1,6 @@
 # 生成应用并验证启动
 
-[教程目录](README.md) · [下一章](serv.md)
+[教程目录](tutorial.md) · [下一章](serv.md)
 
 这一章先确认原样生成的项目可以启动和登录。后面改了订单代码也无法启动时，你可以用这一章的检查区分启动问题和业务问题。
 
@@ -17,7 +17,7 @@ pnpm add -g @h-ai/cli@latest
 hai --version
 ```
 
-PowerShell 下使用 `pnpm.cmd`。 [环境准备](../overview/README.md)
+PowerShell 下使用 `pnpm.cmd`。 [环境要求](../overview/environment.md)
 
 <a id="run-app"></a>
 

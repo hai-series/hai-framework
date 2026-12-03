@@ -1,37 +1,61 @@
-# 动手做一个订单运营台
+# 快速开始
 
-[English](README.en.md) · [日本語](README.ja.md)
+创建并启动一个带登录的 Web 应用。完成后，你可以在浏览器登录管理台，并在项目中找到页面、服务端和共享 API 契约。
 
-客户来电确认了一张订单。运营要把金额记下来，审计员要能查记录。以后还想附上凭证、每天发汇总，以及让 AI 回答“这张订单多少钱”。这套练习从同一个项目 `order-console` 出发，每章在前一章的成果上加一点。
+<a id="prerequisites"></a>
 
-| 到这里为止，你可以…… | 这一章会接上 |
+## 环境要求
+
+准备 Git、浏览器、Node.js `^22.23.4 || ^24.22.1 || ^26.12.1`、pnpm `>=12.11.2`，并确保本机能访问 npm registry。Windows PowerShell 中将下文的 `pnpm` 改为 `pnpm.cmd`。 [环境要求](../overview/environment.md)
+
+<a id="create-project"></a>
+
+## 创建并启动
+
+在希望存放项目的目录中执行以下命令。CLI 创建 `my-app` 目录，安装依赖并初始化 Git。示例使用 Fullstack 模板，只选 Web 客户端。
+
+```sh
+pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults
+cd my-app
+pnpm dev
+```
+
+`pnpm dev` 会启动 Web 开发服务器与 Serv 后端。本地默认使用 SQLite 和内存缓存。使用终端显示的 Web 地址访问应用。
+
+<a id="verify-sign-in"></a>
+
+## 验证登录
+
+1. 在编辑器中打开项目根目录的 `.env.dev.local`，读取 `HAI_ADMIN_DEFAULT_PASSWORD` 的值。这个密码由 CLI 生成，保存在本机私有文件中。
+2. 在浏览器打开 Web 地址，用用户名 `admin` 和该密码登录。
+3. 确认管理台显示用户列表，再刷新页面检查登录会话是否恢复。
+
+如果浏览器提示无法连接 API，先查看运行 `pnpm dev` 的终端。Serv 默认监听 `127.0.0.1:3000`，可在另一个终端检查健康接口。
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:3000/health
+```
+
+完成后，回到运行 `pnpm dev` 的终端按 `Ctrl+C` 停止开发服务。
+
+<a id="project-layout"></a>
+
+## 查看生成的项目
+
+| 目录 | 内容 |
 | --- | --- |
-| [启动服务并登录](create.md) | CLI、Core 配置、Fullstack 模板 |
-| [把订单保存到数据库并提供接口](serv.md) | RelDB、API Contract、Serv、IAM |
-| [用浏览器新建订单，换账号验证权限](kit.md) | API Client、Svelte 与 Hai UI、IAM 会话、Crypto |
-| [给订单保留审计记录，规划附件和日汇总](develop.md) | Audit、Storage、Scheduler、Reach、Feedback |
-| [让 AI 回答订单问题并受控读取数据](acp-tools.md) | AI、Tools、Tools Runner、Runner、ACP |
-| [检查改动并交给测试环境](build.md) | CLI 构建、Deploy、升级预检 |
+| `apps/my-app-web/` | Web 应用入口与连接 Serv 的开发代理。 |
+| `packages/my-app-contract/` | 客户端和服务端共用的 API 定义。 |
+| `packages/my-app-serv/` | 服务启动、接口实现与权限检查。 |
+| `packages/my-app-shared/` | 共享页面和类型化 API 调用。 |
 
-## 先做什么
+<a id="动手做一个订单运营台"></a>
+<a id="先做什么"></a>
+<a id="同一套订单继续扩展"></a>
+<a id="next-steps"></a>
 
-跟着前四章做完，就能在本机用 `business_operator` 录入订单，再换 `audit_admin` 查看。只准备 Node.js、pnpm 和浏览器即可。后面的模型、通知、对象存储和部署示例按需启用，各章注明所需服务。
+## 继续开发
 
-练习中的账号属于同一个运营团队。订单号由服务端生成，金额统一记整数分。接到多个商户时，从会话解析商户范围，把范围带进订单查询和附件授权，再开放接口。本机 SQLite、内存缓存和测试配置适合练习，部署多节点前要换成共享服务。
-
-已经有项目的读者可以直接找对应环节。SvelteKit 应用可把同一订单服务放在 Kit 的服务端路由下。需要确认完整配置项或模块返回值时，查阅各章末尾的模块文档。 [框架总览](../overview/README.md) · [模块 API](../function/README.md)
-
-## 同一套订单继续扩展
-
-| 要增加的能力 | 接入位置和数据边界 |
-| --- | --- |
-| [合并采购合同或 CSV](../function/datapipe.md) | 把已校验的导入列交给 DataPipe 提取和清洗。先生成可预览的结果，再由有写权限的人确认入库。 |
-| [搜索历史凭证](../function/vecdb.md) | 给已授权的凭证做索引。用 VecDB 召回 ID 后，再从订单库核对范围和权限。 |
-| [服务从一台扩到多台](../function/cache.md) | 使用共享 Cache 保存会话、限流计数和加密握手状态。订单交易仍写 RelDB。 |
-| [客户在线付款](../function/payment.md) | 由服务端读取订单金额并调用 Payment。验签、匹配订单、对账后再推进状态，重复通知只处理一次。 |
-| [外勤拍摄凭证](../function/capacitor.md) | 在 Capacitor 宿主复用订单页，明确相机权限和选取失败。凭证按相同的附件授权流程上传，退出后清理私有状态。 |
-| [让操作员录音或听汇总](../function/ai.md#audio) | 在已授权的设备上选择转写或合成模型。音频只有明确确认时才保存为订单附件。 |
-| [服务之间委托工作](../function/ai.md#a2a) | 用 A2A 发布受管能力或用 ACP 接入工作区。主体来自已认证的会话，每轮只授予订单所需工具。 |
-| [操作员报告问题](../function/feedback.md) | 让反馈关联订单号和请求 ID。处理意见走 Feedback，私有附件仍需要授权。 |
-
-[开始生成项目](create.md)
+- 为项目添加自己的页面和接口。 [页面与 API](../development/frontend-backend.md)
+- 跟着完整示例练习数据、权限和 AI。 [订单运营台教程](tutorial.md)
+- 了解其他项目模板及创建参数。 [框架概览](../overview/README.md#application-structure) · [CLI 参考](../function/cli.md)

@@ -1,37 +1,41 @@
-# hai-framework usage guide
+<a id="hai-framework-usage-guide"></a>
 
-Build an order console in TypeScript. Save an order, look it up, process it, and get the app ready to ship. If you already have an app, go straight to the development guides, settings, and APIs.
+# Hai Framework documentation
 
-[Build the order console](getting-started/README.en.md) [See what the framework can do](overview/README.en.md#application-structure)
+Hai is a modular TypeScript application framework. Use the CLI to create projects with typed APIs, authentication, authorization, and data access, then integrate AI where you need it. Existing projects can adopt individual `@h-ai/*` packages. The Fullstack template shares an API contract across web, mobile, and desktop clients.
+
+[Quickstart](getting-started/README.en.md) [Framework overview](overview/README.en.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 <a id="chapters"></a>
 <a id="start-by-task"></a>
+<a id="start-with-your-task"></a>
 
-## Start with your task
+## Learn and develop
 
-- **[Build the order console](getting-started/README.en.md)**
-  Start with one scaffold and add an order API, sign-in, attachments, background jobs, and AI before building a release.
-- **[Develop a feature](development/README.en.md)**
-  Connect APIs, identity, and data. Follow use cases for models, agents, payments, and native features.
-- **[Deploy and troubleshoot](operations/README.en.md)**
-  Inspect the target and dependencies, release changes, and verify recovery. Use feedback to connect logs, requests, and user actions.
-- **[Maintain the framework](governance/README.en.md)**
-  Review public contracts, access boundaries, and evidence for a change.
+| Section | What you can do |
+| --- | --- |
+| [Overview](overview/README.en.md) | Explore the framework and choose an application architecture or adoption path. |
+| [Quickstart](getting-started/README.en.md) | Create and run a local web app with sign-in. |
+| [Tutorials](getting-started/tutorial.en.md) | Build a complete example that combines data, APIs, authorization, and AI. |
+| [Development guides](development/README.en.md) | Implement pages, APIs, authentication, transactions, file uploads, model calls, or agents. |
+| [Deployment and operations](operations/README.en.md) | Build and release apps, verify deployments, and investigate feedback and incidents. |
+| [Contributing](governance/README.en.md) | Review public contracts, authorization boundaries, and verification results for framework and template changes. |
 
 <a id="reference"></a>
+<a id="look-up-a-module"></a>
 
-## Look up a module
+## Technical reference
 
-| What you need | Where to look |
+Find the interfaces, settings, and storage contracts for each module. [Reference index](reference/README.en.md)
+
+| What you need | Reference |
 | --- | --- |
-| Where settings live and when changes take effect | [Configuration manual](configuration/README.en.md), starting with [sources and precedence](configuration/README.en.md#configuration-lifecycle) |
-| Which entry point to call and how it reports success or failure | [Module APIs](function/README.en.md), with dependencies, quick starts, and interface lists |
-| Where records are kept and who cleans them up | [Data structures](data/README.en.md), with tables, cache keys, files, and return shapes by module |
-
-<a id="versions-and-examples"></a>
+| Configuration files, environment variables, defaults, and precedence | [Configuration reference](configuration/README.en.md) |
+| Module dependencies, methods, parameters, results, and examples | [API reference](function/README.en.md) |
+| Database tables, cache keys, and files managed by each module | [Data structures](data/README.en.md) |
 
 ## Versions and examples
 
-Commands use npm distribution tags. Run `pnpm view @h-ai/cli@latest version` to find a specific version to pin. Check the public contract for the version you have installed before copying an example. The [verification guide](governance/verification.en.md) describes what screenshots, test doubles, and real providers can establish.
+The `@latest` commands use the npm distribution tag. To pin the CLI, run `pnpm view @h-ai/cli@latest version` and use that version in the create command. When adopting a package, use the public interfaces for the version installed in your project. [Environment requirements](overview/environment.en.md)

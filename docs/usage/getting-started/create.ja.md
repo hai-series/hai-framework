@@ -1,6 +1,6 @@
 # アプリを生成して起動する
 
-[チュートリアル目次](README.ja.md) · [次の章](serv.ja.md)
+[チュートリアル目次](tutorial.ja.md) · [次の章](serv.ja.md)
 
 まず生成直後のプロジェクトを起動し、ログインできることを確認します。注文処理を追加したあとで問題が起きたときも、この章の手順で起動を切り分けられます。
 
@@ -17,7 +17,7 @@ pnpm add -g @h-ai/cli@latest
 hai --version
 ```
 
-PowerShell では `pnpm.cmd` を使用します。 [環境の準備](../overview/README.ja.md)
+PowerShell では `pnpm.cmd` を使用します。 [動作環境](../overview/environment.ja.md)
 
 <a id="run-app"></a>
 

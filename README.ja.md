@@ -22,7 +22,7 @@ cd my-app
 pnpm dev
 ```
 
-Web フロントエンド、Node サービス、両者が共有する API 契約が生成されます。CLI は既定で依存関係をインストールし、Git を初期化します。端末に表示された Web のアドレスを開き、`admin` でログインします。自動生成された初期パスワードは、プロジェクトルートの `.env.dev.local` にある `HAI_ADMIN_DEFAULT_PASSWORD` で確認します。ログイン後はアバターのメニューからプロフィールを開いてパスワードを変更できます。 [環境の準備](docs/usage/overview/environment.ja.md) · [初回起動ガイド](docs/usage/getting-started/create.ja.md)
+Web フロントエンド、Node サービス、両者が共有する API 契約が生成されます。CLI は既定で依存関係をインストールし、Git を初期化します。端末に表示された Web のアドレスを開き、`admin` でログインします。自動生成された初期パスワードは、プロジェクトルートの `.env.dev.local` にある `HAI_ADMIN_DEFAULT_PASSWORD` で確認します。ログイン後はアバターのメニューからプロフィールを開いてパスワードを変更できます。 [動作環境](docs/usage/overview/environment.ja.md) · [クイックスタート](docs/usage/getting-started/README.ja.md)
 
 `@latest` は npm の公開タグに従います。同じバージョンを再現するには `pnpm view @h-ai/cli@latest version` で取得したバージョンを作成コマンドに指定します。
 
@@ -87,12 +87,13 @@ pnpm run deploy --env prod --plan
 
 ## 役割別の読み方
 
-| やりたいこと                       | 読む順序                                                                                                                       |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| フレームワークを選び、アプリを作る | [フレームワークを知る](docs/usage/overview/README.ja.md) → [注文運用コンソールを作る](docs/usage/getting-started/README.ja.md) |
-| 業務機能やエージェントを組み込む   | [機能別の開発ガイド](docs/usage/development/README.ja.md) → [モジュール API](docs/usage/function/README.ja.md)                 |
-| 設定、配備、障害に対応する         | [設定と既定値](docs/usage/configuration/README.ja.md) → [リリースと運用](docs/usage/operations/README.ja.md)                   |
-| フレームワークの保守や AI との協業 | [開発規約](AGENTS.md) → [AI 向け文書索引](LLMS.txt) → [保守と検証](docs/usage/governance/README.ja.md)                         |
+| やりたいこと                       | 読む順序                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| フレームワークを選び、アプリを作る | [フレームワーク概要](docs/usage/overview/README.ja.md) → [クイックスタート](docs/usage/getting-started/README.ja.md) |
+| 一つのサンプルで開発を学ぶ         | [注文運用コンソールを作る](docs/usage/getting-started/tutorial.ja.md)                                                |
+| 業務機能やエージェントを組み込む   | [機能別の開発ガイド](docs/usage/development/README.ja.md) → [モジュール API](docs/usage/function/README.ja.md)       |
+| 設定、配備、障害に対応する         | [設定と既定値](docs/usage/configuration/README.ja.md) → [リリースと運用](docs/usage/operations/README.ja.md)         |
+| フレームワークの保守や AI との協業 | [開発規約](AGENTS.md) → [AI 向け文書索引](LLMS.txt) → [コントリビューション](docs/usage/governance/README.ja.md)     |
 
 ## 開発とテスト
 

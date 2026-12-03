@@ -11,53 +11,60 @@
   const base = resolve('/').replace(/\/$/, '')
 
   const { nodes, locale }: { nodes: DocNode[], locale: DocLocale } = $props()
-  const chapterElements: HTMLDetailsElement[] = []
+  let chapterTree: HTMLDivElement
   const current = $derived(docChapter(page.url.pathname, base)?.slug)
   function isCurrent(node: DocNode): boolean {
     return current === docSlug(node.path, 'zh-CN')
   }
-  function containsCurrent(node: DocNode): boolean {
-    return isCurrent(node) || (node.children ?? []).some(containsCurrent)
-  }
-  const currentChapter = $derived(nodes.find(containsCurrent)?.id)
-  afterNavigate(() => {
-    // 搜索到同一章时也恢复当前章；只调整目录，不滚动主文或打断锚点。
-    for (const [index, chapter] of nodes.entries()) {
-      if (chapterElements[index])
-        chapterElements[index].open = containsCurrent(chapter)
+
+  function currentPath(items: DocNode[]): string[] {
+    for (const item of items) {
+      if (isCurrent(item))
+        return [item.id]
+      const childPath = currentPath(item.children ?? [])
+      if (childPath.length)
+        return [item.id, ...childPath]
     }
+    return []
+  }
+  const activeSections = $derived(new Set(currentPath(nodes)))
+
+  afterNavigate(() => {
+    // 搜索返回当前页时也展开所在分组，不滚动正文或打断锚点。
+    for (const group of chapterTree.querySelectorAll<HTMLDetailsElement>('details[data-doc-section]'))
+      group.open = activeSections.has(group.dataset.docSection ?? '')
   })
 </script>
 
+{#snippet chapterLink(item: DocNode, label: string, topLevel = false)}
+  <a class:doc-active={isCurrent(item)} class:doc-section={topLevel} href={resolve('/docs/[...slug]', {
+    slug: docSlug(item.path, locale),
+  })} aria-current={isCurrent(item)
+    ? 'page'
+    : undefined}>{label}</a>
+{/snippet}
+
 {#snippet branch(items: DocNode[], depth: number)}
-  <ul class:doc-subtree={depth > 0}>
+  <ul class:doc-chapter-list={depth === 0} class:doc-subtree={depth > 0}>
     {#each items as item (item.id)}
       <li>
-        <a class:doc-active={isCurrent(item)} class:doc-section={depth === 0} href={resolve('/docs/[...slug]', {
-          slug: docSlug(item.path, locale),
-        })} aria-current={isCurrent(item)
-          ? 'page'
-          : undefined}>{docTitle(item, locale)}</a>
-        {#if item.children?.length}
-          {@render branch(item.children, depth + 1)}
+        {#if item.children?.length && depth < 2}
+          <details class:doc-chapter={depth === 0} class:doc-branch={depth > 0} class:doc-chapter-current={activeSections.has(item.id)} open={activeSections.has(item.id)} data-doc-section={item.id}>
+            <summary>{docTitle(item, locale)}</summary>
+            {@render chapterLink(item, m.site_chapter_overview())}
+            {@render branch(item.children, depth + 1)}
+          </details>
+        {:else}
+          {@render chapterLink(item, docTitle(item, locale), depth === 0)}
+          {#if item.children?.length}
+            {@render branch(item.children, depth + 1)}
+          {/if}
         {/if}
       </li>
     {/each}
   </ul>
 {/snippet}
 
-{#key currentChapter}
-  <div class='doc-chapters'>
-    {#each nodes as chapter, index (chapter.id)}
-      <details bind:this={chapterElements[index]} class='doc-chapter' class:doc-chapter-current={chapter.id === currentChapter} open={chapter.id === currentChapter} data-doc-section={chapter.id}>
-        <summary>{docTitle(chapter, locale)}</summary>
-        <a href={resolve('/docs/[...slug]', {
-          slug: docSlug(chapter.path, locale),
-        })} class:doc-active={isCurrent(chapter)} aria-current={isCurrent(chapter)
-          ? 'page'
-          : undefined}>{m.site_chapter_overview()}</a>
-        {@render branch(chapter.children ?? [], 1)}
-      </details>
-    {/each}
-  </div>
-{/key}
+<div bind:this={chapterTree} class='doc-chapters'>
+  {@render branch(nodes, 0)}
+</div>

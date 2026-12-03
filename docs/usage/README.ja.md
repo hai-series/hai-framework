@@ -1,37 +1,43 @@
-# hai-framework 利用ガイド
+<a id="hai-framework-利用ガイド"></a>
 
-TypeScript で注文運用コンソールを作ります。一件の注文を保存、照会、処理し、アプリをリリースできる状態にします。既存のアプリでは、開発ガイド、設定項目、API を直接調べられます。
+# Hai Framework ドキュメント
 
-[注文運用コンソールを作る](getting-started/README.ja.md) [フレームワークの機能を知る](overview/README.ja.md#application-structure)
+Hai は、必要な機能を組み合わせて使う TypeScript アプリケーションフレームワークです。CLI で型付き API、認証・認可、データアクセスを備えたプロジェクトを作成し、必要に応じて AI を導入できます。既存プロジェクトには個々の `@h-ai/*` パッケージを追加できます。Fullstack テンプレートでは、Web、モバイル、デスクトップのクライアントが API コントラクトを共有します。
+
+[クイックスタート](getting-started/README.ja.md) [フレームワーク概要](overview/README.ja.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 <a id="章構成"></a>
 <a id="start-by-task"></a>
+<a id="やりたいことから始める"></a>
 
-## やりたいことから始める
+## 学習と開発
 
-- **[注文運用コンソールを作る](getting-started/README.ja.md)**
-  一つの生成プロジェクトに注文 API、ログイン、添付ファイル、ジョブ、AI を追加してからビルドします。
-- **[業務機能を作る](development/README.ja.md)**
-  API、認証、データをつなぎます。モデル、エージェント、決済、ネイティブ機能は用途に合う例から導入します。
-- **[配備と障害調査を行う](operations/README.ja.md)**
-  配備先と依存サービスを確認し、リリースと復旧を検証します。フィードバックからログ、リクエスト、利用者の操作を確認します。
-- **[フレームワークを保守する](governance/README.ja.md)**
-  公開仕様、アクセスの境界、変更の検証結果を確認します。
+| セクション | できること |
+| --- | --- |
+| [概要](overview/README.ja.md) | フレームワークの機能を知り、アプリの構成や導入方法を選びます。 |
+| [クイックスタート](getting-started/README.ja.md) | ログインできる Web アプリを作成してローカルで起動します。 |
+| [チュートリアル](getting-started/tutorial.ja.md) | データ、API、認可、AI を組み合わせたアプリを手順に沿って作ります。 |
+| [開発ガイド](development/README.ja.md) | 画面、API、認証、トランザクション、ファイル、モデル、エージェントをアプリに組み込みます。 |
+| [デプロイと運用](operations/README.ja.md) | アプリのビルドとリリース、稼働確認、フィードバックや障害の調査を行います。 |
+| [コントリビューションガイド](governance/README.ja.md) | フレームワークやテンプレートを変更する際に、公開仕様、認可の境界、検証結果を確認します。 |
 
 <a id="reference"></a>
+<a id="モジュールのリファレンス"></a>
 
-## モジュールのリファレンス
+## 技術リファレンス
 
-| 知りたいこと | 参照先 |
+モジュールごとのインターフェース、設定、保存データを確認します。 [リファレンス索引](reference/README.ja.md)
+
+| 調べたいこと | 参照先 |
 | --- | --- |
-| 設定を書く場所と反映されるタイミング | [設定マニュアル](configuration/README.ja.md)の[設定元と適用順序](configuration/README.ja.md#configuration-lifecycle) |
-| 呼び出し方と成功・失敗の扱い | [モジュール API](function/README.ja.md)の依存関係、導入例、インターフェース一覧 |
-| 記録の保存先と削除の担当 | [データ構造](data/README.ja.md)でモジュール別にテーブル、キャッシュキー、ファイル、戻り値を確認 |
+| 設定ファイル、環境変数、既定値、上書き順 | [設定リファレンス](configuration/README.ja.md) |
+| モジュールの依存関係、公開メソッド、引数、戻り値、実行例 | [API リファレンス](function/README.ja.md) |
+| モジュールが管理するテーブル、キャッシュキー、ファイル | [データ構造](data/README.ja.md) |
 
 <a id="versions-and-examples"></a>
 
 ## バージョンと実行例
 
-コマンドには npm の公開タグを使います。`pnpm view @h-ai/cli@latest version` で取得したバージョンに固定できます。実行例を使う前に、インストール済みバージョンの公開仕様を確認してください。画面、テスト用の代替サービス、実サービスで確認できる範囲は [検証ガイド](governance/verification.ja.md)を参照してください。
+コマンドの `@latest` は npm の公開タグです。CLI を固定するには、`pnpm view @h-ai/cli@latest version` で取得したバージョンを作成コマンドに指定します。パッケージを導入する際は、プロジェクトにインストールされたバージョンの公開インターフェースを参照してください。 [動作環境](overview/environment.ja.md)

@@ -1,37 +1,55 @@
-# Build an order operations console
+# Quickstart
 
-[简体中文](README.md) · [日本語](README.ja.md)
+Create and run a web app with sign-in. By the end, you can sign in to the admin console and locate the pages, backend, and shared API contract in the generated project.
 
-A customer calls to confirm an order. An operator needs to record the amount, and an auditor needs to see the record. Later, the team wants to attach receipts, send a daily summary, and ask AI how much an order costs. Each chapter adds to the same `order-console` project.
+## Prerequisites
 
-| What you can do after this chapter | Framework features |
+Install Git, a browser, Node.js `^22.23.4 || ^24.22.1 || ^26.12.1`, and pnpm `>=12.11.2`. Make sure your machine can reach the npm registry. In Windows PowerShell, use `pnpm.cmd` for the commands below. [Environment requirements](../overview/environment.en.md)
+
+<a id="create-project"></a>
+
+## Create and run the project
+
+Run the following commands in the directory where you want to create the project. The CLI creates `my-app`, installs dependencies, and initializes Git. This example uses the Fullstack template with a web client.
+
+```sh
+pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults
+cd my-app
+pnpm dev
+```
+
+`pnpm dev` starts the web development server and the Serv backend. The local defaults use SQLite and an in-memory cache. Open the web address shown in the terminal.
+
+## Verify sign-in
+
+1. Open the project's `.env.dev.local` file in an editor and read the value of `HAI_ADMIN_DEFAULT_PASSWORD`. The CLI generates this password and keeps it in the private local environment file.
+2. Open the web address in your browser and sign in as `admin` with that password.
+3. Check that the console displays the user list, then reload the page and check that the session is restored.
+
+If the browser reports an API connection error, check the terminal running `pnpm dev`. Serv listens on `127.0.0.1:3000` by default. Check the health endpoint from another terminal.
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:3000/health
+```
+
+When you're done, press `Ctrl+C` in the terminal running `pnpm dev` to stop the development servers.
+
+<a id="project-layout"></a>
+
+## Explore the generated project
+
+| Directory | Contents |
 | --- | --- |
-| [Start the service and sign in](create.en.md) | CLI, Core configuration, full-stack template |
-| [Store orders in a database and expose an API](serv.en.md) | RelDB, API Contract, Serv, IAM |
-| [Create an order in the browser and test with different accounts](kit.en.md) | API Client, Svelte and Hai UI, IAM sessions, Crypto |
-| [Record audit events and plan attachments and daily summaries](develop.en.md) | Audit, Storage, Scheduler, Reach, Feedback |
-| [Let AI answer order questions with controlled data access](acp-tools.en.md) | AI, Tools, Tools Runner, Runner, ACP |
-| [Verify your changes and hand them over to a test environment](build.en.md) | CLI builds, Deploy, upgrade preflight |
+| `apps/my-app-web/` | Web application entry point and development proxy for Serv. |
+| `packages/my-app-contract/` | API definitions shared by the client and backend. |
+| `packages/my-app-serv/` | Service startup, route implementations, and permission checks. |
+| `packages/my-app-shared/` | Shared pages and typed API calls. |
 
-## Where to start
+<a id="build-an-order-operations-console"></a>
+<a id="where-to-start"></a>
+<a id="extend-the-same-order-workflow"></a>
+## Next steps
 
-After the first four chapters, you can create an order as `business_operator` and inspect it as `audit_admin`. You'll need Node.js, pnpm, and a browser. Later examples tell you which services to set up for models, notifications, object storage, and deployment.
-
-The tutorial assumes one operations team. The server generates order IDs, and amounts are integers in cents. Before serving multiple merchants, resolve the merchant scope from the session and enforce that scope in order queries and attachment authorization. SQLite, in-memory caching, and test settings work locally. Use shared services before deploying multiple nodes.
-
-If you have an existing project, start with the chapter you need. A SvelteKit app can use the same order service from a Kit server route. Each chapter links to the relevant configuration and API reference. [Framework overview](../overview/README.en.md) · [Module APIs](../function/README.en.md)
-
-## Extend the same order workflow
-
-| What you need | Where it connects and which data it uses |
-| --- | --- |
-| [Import contracts or CSV files](../function/datapipe.en.md) | Use DataPipe to extract or clean approved columns. Preview the results and require an authorized operator to confirm writes. |
-| [Find earlier receipts](../function/vecdb.en.md) | Index receipts only after authorization. After VecDB returns IDs, check scope and access against the order database. |
-| [Run multiple service nodes](../function/cache.en.md) | Use shared Cache for sessions, rate limits, and encryption handshakes. Keep order transactions in RelDB. |
-| [Take payment online](../function/payment.en.md) | Read the amount server-side and call Payment. Verify signatures, match the order, and reconcile before changing its status. Process duplicate notifications only once. |
-| [Capture receipts in the field](../function/capacitor.en.md) | Reuse the order page in Capacitor and handle camera permission and selection failures. Upload with the same attachment authorization and clear private state on sign-out. |
-| [Record a note or listen to a summary](../function/ai.en.md#audio) | Use a transcription or speech model on an authorized device. Save audio with the order only after confirmation. |
-| [Delegate work between systems](../function/ai.en.md#a2a) | Expose managed capabilities with A2A or connect a workspace with ACP. Resolve identity from authentication and allow only the required tools for each turn. |
-| [Let operators report problems](../function/feedback.en.md) | Associate feedback with order and request IDs. Work through the Feedback entry and check access to private attachments. |
-
-[Scaffold the project](create.en.md)
+- Add your own pages and endpoints. [Pages and APIs](../development/frontend-backend.en.md)
+- Build a complete example with data, authorization, and AI. [Order console tutorial](tutorial.en.md)
+- Explore other templates and CLI options. [Framework overview](../overview/README.en.md#application-structure) · [CLI reference](../function/cli.en.md)

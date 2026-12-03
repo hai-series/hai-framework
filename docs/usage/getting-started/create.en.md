@@ -1,6 +1,6 @@
 # Scaffold and start the app
 
-[Tutorial contents](README.en.md) · [Next chapter](serv.en.md)
+[Tutorial contents](tutorial.en.md) · [Next chapter](serv.en.md)
 
 Start with the generated project and verify that you can sign in. This gives you a baseline to check against after you add the order logic.
 
@@ -17,7 +17,7 @@ pnpm add -g @h-ai/cli@latest
 hai --version
 ```
 
-Use `pnpm.cmd` in PowerShell. [Environment setup](../overview/README.en.md)
+Use `pnpm.cmd` in PowerShell. [Environment requirements](../overview/environment.en.md)
 
 <a id="run-app"></a>
 

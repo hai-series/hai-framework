@@ -1,10 +1,12 @@
-# Module data structures
+# Data structures
 
-[Guide home](../README.en.md) · [Module settings](../configuration/README.en.md#modules) · [Module APIs](../function/README.en.md)
+Find database tables and indexes, cache keys and expiry, file metadata, response objects, and runtime records by module. Each page identifies who owns the data, when it is read, written, or cleaned up, and shows examples with time units and redaction details.
 
-Each module page provides structures and [example data](crypto.en.md#example-data), identifying tables/keys/types, time units, field projections and redaction. Modules without storage show actual return or runtime objects.
+- Find user and authorization tables and the session cache when investigating login or access issues. [IAM data structures](iam.en.md)
+- Locate attachment data and check how object keys and metadata fit together. [Storage objects](storage.en.md#object-storage)
+- Interpret result and error fields in a response. [Core data structures](core.en.md)
 
-Find the tables, columns, and cache keys owned by a module. To check whether a record will survive a restart, look up where the module keeps it and which backend is configured. Check expiry and cleanup rules to find out when it is removed.
+When checking whether records are shared across instances or survive a restart, confirm which storage backend is in use. [Configuration reference](../configuration/README.en.md#modules)
 
 ## Runtime and APIs
 

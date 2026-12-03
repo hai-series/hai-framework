@@ -35,7 +35,9 @@ describe('公开手册的静态阅读契约', () => {
     expect(routes).not.toContain('operations.md')
     expect(new Set(routes.map(file => docSlug(file))).size).toBe(routes.length)
     const navigation = await getNavigation()
-    const http = navigation.sections.find(section => section.id === 'configuration')?.children?.find(node => node.id === 'configuration-http')
+    const reference = navigation.sections.find(section => section.id === 'reference')
+    expect(reference?.children?.map(node => node.id)).toEqual(['configuration', 'function', 'data'])
+    const http = reference?.children?.find(node => node.id === 'configuration')?.children?.find(node => node.id === 'configuration-http')
     expect(http?.children?.map(node => node.path)).toContain('configuration/request-access.md')
     for (const file of routes) {
       const document = await getDocument(file, base)
@@ -97,7 +99,8 @@ describe('公开手册的静态阅读契约', () => {
     expect(fallback?.file).toBe('configuration/runtime.md')
     expect(fallback?.sections.map(section => section.html).join('')).toContain('href="/docs/ja/configuration/"')
     const navigation = await getNavigation()
-    expect(docTitle(navigation.sections.find(node => node.id === 'configuration')!, 'ja-JP')).toContain('設定')
+    const configuration = navigation.sections.find(node => node.id === 'reference')?.children?.find(node => node.id === 'configuration')
+    expect(docTitle(configuration!, 'ja-JP')).toContain('設定')
     const entries = await searchIndex(base, 'ja-JP')
     expect(entries.every(entry => entry.href.startsWith('/docs/ja/'))).toBe(true)
     expect(entries.find(entry => entry.href.endsWith('/configuration/runtime/'))?.sourceLocale).toBe('zh-CN')
@@ -106,7 +109,8 @@ describe('公开手册的静态阅读契约', () => {
 
   it('各模块手册列出 API，已完成译文在索引中不再标为部分', async () => {
     const { sections } = await getNavigation()
-    const modules = sections.find(section => section.id === 'function')?.children ?? []
+    const reference = sections.find(section => section.id === 'reference')
+    const modules = reference?.children?.find(section => section.id === 'function')?.children ?? []
     expect(modules.map(module => module.path)).toContain('function/tools.md')
     for (const module of modules) {
       const document = await getDocument(module.path, base)

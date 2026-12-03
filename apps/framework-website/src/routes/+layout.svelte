@@ -101,7 +101,7 @@
           ? 'page'
           : undefined}>{m.site_home()}</a>
         <a href={resolve('/docs/[...slug]', {
-          slug: localizedDocSlug('getting-started/create', locale),
+          slug: localizedDocSlug('getting-started', locale),
         })}>{m.site_quickstart()}</a>
         <a href={resolve('/docs/[...slug]', {
           slug: localizedDocSlug('', locale),
