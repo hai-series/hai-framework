@@ -41,7 +41,7 @@ pnpm add @h-ai/ui
 [画像ポリシーと Markdown 原文の範囲](../../docs/usage/function/ui.ja.md#private-document-media)で画像の通信を制御し、ユーザーが選択した原文を特定できます。
 
 
-[実行日時入力](../../docs/usage/function/ui.ja.md#schedule-input)は日付ピッカーを再利用し、IANA タイムゾーン、分精度、5フィールドの Cron に対応します。
+[実行日時入力](../../docs/usage/function/ui.ja.md#schedule-input)は日付ピッカーと時分のドロップダウン（時 00–23、分 00–59）を再利用し、IANA タイムゾーン、分精度、5フィールドの Cron に対応します。
 
 [閲覧権限のあるファイルをプレビュー](../../docs/usage/function/ui.ja.md#file-preview)
 

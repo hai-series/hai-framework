@@ -41,7 +41,7 @@ Open the [component gallery](../../docs/usage/function/ui.en.md#component-catalo
 Use the [image policy and Markdown source range](../../docs/usage/function/ui.en.md#private-document-media) to control image requests and map a selection to the source document.
 
 
-[Schedule input](../../docs/usage/function/ui.en.md#schedule-input) combines the date picker with IANA time zones, minute precision, and five-field cron.
+[Schedule input](../../docs/usage/function/ui.en.md#schedule-input) combines the date picker and hour/minute dropdowns (00–23 / 00–59) with IANA time zones, minute precision, and five-field cron.
 
 [Preview authorized files](../../docs/usage/function/ui.en.md#file-preview)
 

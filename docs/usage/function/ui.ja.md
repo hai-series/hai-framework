@@ -193,7 +193,7 @@ Done を選ぶと `done` が表示されます。Archived は選択不可で、`
 
 #### シナリオ：実行日時を選択して Cron を編集する
 
-ホストのスキーマから `x-hai-input` を取得し、正規化した設定をコントロールへ渡します。コンポーネントの既定値は北京時間と分精度です。`allowCron` を省略すると `false` になります。この例ではロサンゼルス時間の日時と5フィールドの Cron を選べます。
+ホストのスキーマから `x-hai-input` を取得し、正規化した設定をコントロールへ渡します。コンポーネントの既定値は北京時間と分精度です。`allowCron` を省略すると `false` になります。時（00–23）と分（00–59）はドロップダウンで選択します。この例ではロサンゼルス時間の日時と5フィールドの Cron を選べます。
 
 ```svelte
 <script lang='ts'>
@@ -1684,6 +1684,8 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 
 #### DatePicker
 
+日付入力欄の余白、年月日の文字、右側のアイコンをクリックするとカレンダーが開きます。無効時は開かず、キーボードによる分割入力は引き続き利用できます。
+
 フォームで日付を選びます。`@internationalized/date` の日付値を使い、ポップアップカレンダーで日付を選ぶと `delivery` が更新されます。
 
 ![DatePicker プレビュー](../images/ui-component-datepicker.png)
@@ -1764,6 +1766,8 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 <a id="component-scheduleinput"></a>
 
 #### ScheduleInput
+
+`modeLabels={{ datetime: '単発', cron: '繰り返し' }}` で表示ラベルのみ変更できます。`cronHint` は Cron の実行案内を置き換えます。実行済みレコードの編集では `allowPast` で過去の時刻を保持できます。新規作成や再有効化ではサーバー側で未来の時刻を検証してください。
 
 タスクの実行日時を入力します。既定のタイムゾーンは北京時間で、将来の日時を選ぶとオフセット付きの分精度の文字列が得られ、`valid` が送信可否を示します。
 

@@ -191,7 +191,7 @@ Keep field values in page state and update them through bindings. The applicatio
 
 #### Scenario: Choose a time or edit cron
 
-Read the `x-hai-input` metadata from the host schema and normalize it before passing it to the control. The default component uses Beijing time and minute precision. Omitted `allowCron` becomes `false`. This example enables date-time and five-field cron in Los Angeles time.
+Read the `x-hai-input` metadata from the host schema and normalize it before passing it to the control. The default component uses Beijing time and minute precision. Omitted `allowCron` becomes `false`. Choose hours (00–23) and minutes (00–59) from the dropdowns. This example enables date-time and five-field cron in Los Angeles time.
 
 ```svelte
 <script lang='ts'>
@@ -1680,6 +1680,8 @@ Edit a recurring schedule in the mode panel or as text. Focus the input to open 
 
 #### DatePicker
 
+Clicking empty space, a date segment, or the icon opens the calendar. Disabled fields stay closed; segmented keyboard input remains available.
+
 Choose a date in a form. Use a date value from `@internationalized/date` and pick a day in the popup calendar to update `delivery`.
 
 ![DatePicker Preview](../images/ui-component-datepicker.png)
@@ -1760,6 +1762,8 @@ Lay out two form fields side by side in a wide container. The layout falls back 
 <a id="component-scheduleinput"></a>
 
 #### ScheduleInput
+
+Use `modeLabels={{ datetime: 'Once', cron: 'Recurring' }}` to override mode labels without changing scheduling behavior. `cronHint` overrides the Cron execution hint. Set `allowPast` when editing an executed record to retain its historical time; the server must still reject past times for new or re-enabled tasks.
 
 Capture a date and time for a scheduled task. The default zone is Beijing time; a future selection yields a minute-precision string with its offset and updates `valid` for submission.
 

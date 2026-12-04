@@ -14,7 +14,6 @@
   import { resolveFormText, useControlFeedback } from '../../internal/form-validation.svelte.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
-  import Input from '../primitives/Input.svelte'
   import Select from '../primitives/Select.svelte'
   import { isCronExpressionValid } from './cron-expression-builder.js'
   import CronExpressionBuilder from './CronExpressionBuilder.svelte'
@@ -54,6 +53,12 @@
   interface Props {
     /** Schema 元数据；省略时使用默认的北京时间、分钟精度配置。 */
     config?: ScheduleInputConfig
+    /** 模式选项的业务文案；省略时沿用日期时间和高级 Cron。 */
+    modeLabels?: { datetime?: string, cron?: string }
+    /** 允许回填已执行的历史时间；新建和重新启用仍由宿主校验未来性。 */
+    allowPast?: boolean
+    /** Cron 模式的业务提示；省略时说明仅取下一次匹配。 */
+    cronHint?: string
     /** 日期时间 canonical 值或 Cron 表达式。 */
     value?: string
     /** 当前值是否通过组件边界校验。 */
@@ -78,6 +83,9 @@
 
   let {
     config: rawConfig = DEFAULT_SCHEDULE_INPUT_CONFIG,
+    modeLabels,
+    allowPast = false,
+    cronHint,
     value = $bindable(''),
     valid = $bindable(false),
     required = false,
@@ -111,14 +119,24 @@
   let validationClock = $state(Date.now())
   let nativeInput = $state<HTMLInputElement | undefined>(undefined)
 
+  // 两位数字符串与日期时间草稿保持一致，午夜的 00 也作为有效选项保留。
+  const hourOptions = Array.from({ length: 24 }, (_, hour) => ({
+    value: String(hour).padStart(2, '0'),
+    label: String(hour).padStart(2, '0'),
+  }))
+  const minuteOptions = Array.from({ length: 60 }, (_, minute) => ({
+    value: String(minute).padStart(2, '0'),
+    label: String(minute).padStart(2, '0'),
+  }))
+
   const modeOptions = $derived([
     {
       value: 'datetime' as const,
-      label: uiM('schedule_input_mode_datetime'),
+      label: modeLabels?.datetime ?? uiM('schedule_input_mode_datetime'),
     },
     {
       value: 'cron' as const,
-      label: uiM('schedule_input_mode_cron'),
+      label: modeLabels?.cron ?? uiM('schedule_input_mode_cron'),
     },
   ])
   const cronLabels = $derived({
@@ -148,7 +166,7 @@
     if (mode === 'datetime') {
       return draftMatchesValue
         && dateTimeFormatValid
-        && (dateTimeStatus === 'valid' || (dateTimeStatus === 'empty' && !required))
+        && ((dateTimeStatus === 'valid' || (allowPast && dateTimeStatus === 'past')) || (dateTimeStatus === 'empty' && !required))
     }
     if (!effectiveConfig.allowCron)
       return false
@@ -166,7 +184,9 @@
           : ''
         case 'partial': return uiM('schedule_input_partial')
         case 'invalid': return uiM('schedule_input_invalid')
-        case 'past': return uiM('schedule_input_past')
+        case 'past': return allowPast
+          ? ''
+          : uiM('schedule_input_past')
         case 'valid': return ''
       }
     }
@@ -415,34 +435,26 @@
         />
         <div class='grid min-w-0 grid-cols-2 gap-2'>
           <label class='sr-only' for={controlId}>{uiM('schedule_input_hour')}</label>
-          <Input
+          <Select
             id={controlId}
             data-schedule-hour
             error={localError || undefined}
-            type='number'
             size={size}
-            min={0}
-            max={23}
-            step={1}
-            inputmode='numeric'
+            options={hourOptions}
             value={dateDraft.hour}
             disabled={disabled}
-            placeholder='HH'
-            oninput={event => updateTime('hour', event.currentTarget.value)}
+            placeholder={uiM('schedule_input_hour')}
+            onchange={value => updateTime('hour', value)}
           />
           <label class='sr-only' for={`${controlId}-minute`}>{uiM('schedule_input_minute')}</label>
-          <Input
+          <Select
             id={`${controlId}-minute`}
-            type='number'
             size={size}
-            min={0}
-            max={59}
-            step={1}
-            inputmode='numeric'
+            options={minuteOptions}
             value={dateDraft.minute}
             disabled={disabled}
-            placeholder='MM'
-            oninput={event => updateTime('minute', event.currentTarget.value)}
+            placeholder={uiM('schedule_input_minute')}
+            onchange={value => updateTime('minute', value)}
           />
         </div>
       </div>
@@ -465,7 +477,7 @@
         labels={cronLabels}
         onchange={handleCronChange}
       />
-      <p class='text-xs text-base-content/55'>{uiM('schedule_input_cron_hint')}</p>
+      <p class='text-xs text-base-content/55'>{cronHint ?? uiM('schedule_input_cron_hint')}</p>
     {/if}
   </div>
 
