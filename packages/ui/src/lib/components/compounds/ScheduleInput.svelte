@@ -53,6 +53,12 @@
   interface Props {
     /** Schema 元数据；省略时使用默认的北京时间、分钟精度配置。 */
     config?: ScheduleInputConfig
+    /** 模式选项的业务文案；省略时沿用日期时间和高级 Cron。 */
+    modeLabels?: { datetime?: string, cron?: string }
+    /** 允许回填已执行的历史时间；新建和重新启用仍由宿主校验未来性。 */
+    allowPast?: boolean
+    /** Cron 模式的业务提示；省略时说明仅取下一次匹配。 */
+    cronHint?: string
     /** 日期时间 canonical 值或 Cron 表达式。 */
     value?: string
     /** 当前值是否通过组件边界校验。 */
@@ -77,6 +83,9 @@
 
   let {
     config: rawConfig = DEFAULT_SCHEDULE_INPUT_CONFIG,
+    modeLabels,
+    allowPast = false,
+    cronHint,
     value = $bindable(''),
     valid = $bindable(false),
     required = false,
@@ -123,11 +132,11 @@
   const modeOptions = $derived([
     {
       value: 'datetime' as const,
-      label: uiM('schedule_input_mode_datetime'),
+      label: modeLabels?.datetime ?? uiM('schedule_input_mode_datetime'),
     },
     {
       value: 'cron' as const,
-      label: uiM('schedule_input_mode_cron'),
+      label: modeLabels?.cron ?? uiM('schedule_input_mode_cron'),
     },
   ])
   const cronLabels = $derived({
@@ -157,7 +166,7 @@
     if (mode === 'datetime') {
       return draftMatchesValue
         && dateTimeFormatValid
-        && (dateTimeStatus === 'valid' || (dateTimeStatus === 'empty' && !required))
+        && ((dateTimeStatus === 'valid' || (allowPast && dateTimeStatus === 'past')) || (dateTimeStatus === 'empty' && !required))
     }
     if (!effectiveConfig.allowCron)
       return false
@@ -175,7 +184,9 @@
           : ''
         case 'partial': return uiM('schedule_input_partial')
         case 'invalid': return uiM('schedule_input_invalid')
-        case 'past': return uiM('schedule_input_past')
+        case 'past': return allowPast
+          ? ''
+          : uiM('schedule_input_past')
         case 'valid': return ''
       }
     }
@@ -466,7 +477,7 @@
         labels={cronLabels}
         onchange={handleCronChange}
       />
-      <p class='text-xs text-base-content/55'>{uiM('schedule_input_cron_hint')}</p>
+      <p class='text-xs text-base-content/55'>{cronHint ?? uiM('schedule_input_cron_hint')}</p>
     {/if}
   </div>
 

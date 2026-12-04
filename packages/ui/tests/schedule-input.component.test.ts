@@ -11,6 +11,35 @@ function host() {
 }
 
 describe('scheduleInput', () => {
+  it('accepts business mode labels and an unchanged historical date', async () => {
+    const target = host()
+    const component = mount(ScheduleInput, {
+      target,
+      props: {
+        id: 'historical',
+        value: '2020-01-02T10:05:00+08:00',
+        required: true,
+        allowPast: true,
+        config: {
+          kind: 'schedule',
+          timezone: 'Asia/Shanghai',
+          precision: 'minute',
+          allowCron: true,
+        },
+        modeLabels: { datetime: 'Single run', cron: 'Repeat' },
+      },
+    })
+    try {
+      flushSync()
+      expect(target.querySelector<HTMLInputElement>('#historical-mode')?.value).toBe('Single run')
+      expect(target.querySelector<HTMLInputElement>('input[aria-hidden="true"]')?.checkValidity()).toBe(true)
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
   it('offers padded hour and minute dropdowns and submits the selected time', async () => {
     const target = host()
     const onchange = vi.fn()

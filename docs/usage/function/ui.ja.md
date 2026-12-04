@@ -1684,6 +1684,8 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 
 #### DatePicker
 
+日付入力欄の余白、年月日の文字、右側のアイコンをクリックするとカレンダーが開きます。無効時は開かず、キーボードによる分割入力は引き続き利用できます。
+
 フォームで日付を選びます。`@internationalized/date` の日付値を使い、ポップアップカレンダーで日付を選ぶと `delivery` が更新されます。
 
 ![DatePicker プレビュー](../images/ui-component-datepicker.png)
@@ -1764,6 +1766,8 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 <a id="component-scheduleinput"></a>
 
 #### ScheduleInput
+
+`modeLabels={{ datetime: '単発', cron: '繰り返し' }}` で表示ラベルのみ変更できます。`cronHint` は Cron の実行案内を置き換えます。実行済みレコードの編集では `allowPast` で過去の時刻を保持できます。新規作成や再有効化ではサーバー側で未来の時刻を検証してください。
 
 タスクの実行日時を入力します。既定のタイムゾーンは北京時間で、将来の日時を選ぶとオフセット付きの分精度の文字列が得られ、`valid` が送信可否を示します。
 

@@ -2347,6 +2347,8 @@ import { ui } from '@h-ai/ui'
 
 #### DatePicker
 
+点击日期输入框内空白、年月日文字或右侧图标均可打开日历；禁用状态保持关闭，键盘分段输入继续可用。
+
 在表单里选择一个日期。使用 `@internationalized/date` 的日期值，点击日历按钮展开日历后选择日期即可写回 `delivery`。
 
 ![DatePicker 示例截图](../images/ui-component-datepicker.png)
@@ -2429,6 +2431,8 @@ import { ui } from '@h-ai/ui'
 #### ScheduleInput
 
 将日期和时间作为调度参数保存。默认时区为北京时间，选择将来的时间时，`schedule` 得到带时区偏移的分钟级字符串，`valid` 反映可否提交。
+
+可用 `modeLabels={{ datetime: '单次', cron: '多次' }}` 覆盖业务模式文案；它只改变显示；`cronHint` 可替换 Cron 的业务执行提示。编辑已执行记录时可传 `allowPast` 保留历史时间，新建或重新启用时仍应由服务端校验未来性。
 
 ![ScheduleInput 示例截图](../images/ui-component-scheduleinput.png)
 

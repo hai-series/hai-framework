@@ -93,11 +93,21 @@
   const effectiveError = $derived(field?.error || localError)
   useControlFeedback(() => localError)
   const sizeClasses = $derived(getFormControlSizeClasses(size))
+  // 分段输入区与日历图标共用同一个弹层状态。
+  let open = $state(false)
+
+  /** 点击日期文字或框内空白时打开日历；图标继续由 Bits UI 自行切换，避免冒泡后二次打开。 */
+  function openCalendar(event: MouseEvent): void {
+    if (disabled || (event.target instanceof Element && event.target.closest('[data-calendar-trigger]')))
+      return
+    open = true
+  }
 </script>
 
 <div {...dataAttributes} use:attachGlassPointer class='fieldset w-full {className}'>
   <BitsDatePicker.Root
     bind:value
+    bind:open
     {minValue}
     {maxValue}
     {weekStartsOn}
@@ -106,6 +116,7 @@
     onValueChange={v => onchange?.(v)}
   >
     <BitsDatePicker.Input
+      onclick={openCalendar}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : field?.labelId}
       aria-describedby={[
@@ -132,7 +143,7 @@
             {segValue}
           </BitsDatePicker.Segment>
         {/each}
-        <BitsDatePicker.Trigger class='ml-auto btn btn-ghost btn-xs btn-circle'>
+        <BitsDatePicker.Trigger data-calendar-trigger class='ml-auto btn btn-ghost btn-xs btn-circle'>
           <span class='icon-[tabler--calendar] size-4'></span>
         </BitsDatePicker.Trigger>
       {/snippet}
