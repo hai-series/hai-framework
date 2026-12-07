@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { CalendarDate } from '@internationalized/date'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import DatePicker from '../src/lib/components/compounds/DatePicker.svelte'
+import Modal from '../src/lib/components/compounds/Modal.svelte'
 
 describe('datePicker click area', () => {
   it.each(['frame', 'segment'])('opens the calendar by clicking the %s', async (area) => {
@@ -84,6 +85,54 @@ describe('datePicker click area', () => {
       target.querySelector<HTMLButtonElement>('[data-calendar-trigger]')!.click()
       flushSync()
       expect(target.querySelector('button[aria-expanded="true"]')).not.toBeNull()
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
+  it('closes the calendar before the surrounding modal on Escape', async () => {
+    const target = document.createElement('div')
+    document.body.append(target)
+    const onclose = vi.fn()
+    const component = mount(Modal, {
+      target,
+      props: {
+        open: true,
+        onclose,
+        children: createRawSnippet(() => ({
+          render: () => '<div></div>',
+          setup: (element) => {
+            const picker = mount(DatePicker, {
+              target: element,
+              props: {
+                value: new CalendarDate(2030, 1, 2),
+              },
+            })
+            return () => void unmount(picker)
+          },
+        })),
+      },
+    })
+    try {
+      flushSync()
+      const icon = target.querySelector<HTMLButtonElement>('[data-calendar-trigger]')!
+      icon.focus()
+      icon.click()
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const day = target.querySelector<HTMLElement>('[data-bits-day][data-focused]')!
+      expect(document.activeElement).toBe(day)
+      day.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      flushSync()
+
+      expect(onclose).not.toHaveBeenCalled()
+      expect(icon.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(icon)
+
+      icon.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      flushSync()
+      expect(onclose).toHaveBeenCalledOnce()
     }
     finally {
       await unmount(component)

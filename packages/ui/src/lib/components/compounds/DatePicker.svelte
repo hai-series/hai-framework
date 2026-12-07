@@ -122,9 +122,19 @@
     segment?.focus({ preventScroll: true })
     open = true
   }
+
+  // 日历先处理 Escape，避免父弹窗在 Bits UI 的文档监听器之前关闭。
+  function handleCalendarKeydown(event: KeyboardEvent): void {
+    if (!open || event.key !== 'Escape')
+      return
+
+    event.preventDefault()
+    event.stopPropagation()
+    open = false
+  }
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full {className}'>
+<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full {className}' onkeydown={handleCalendarKeydown}>
   <BitsDatePicker.Root
     bind:value
     bind:open
