@@ -93,6 +93,16 @@ describe('datePicker click area', () => {
   })
 
   it('closes the calendar before the surrounding modal on Escape', async () => {
+    // jsdom 不计算布局，为可见控件补上弹窗焦点管理使用的矩形。
+    const rect = new DOMRect(0, 0, 120, 30)
+    const layout = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(Object.assign(
+      [rect],
+      {
+        item: (index: number) => index === 0
+          ? rect
+          : null,
+      },
+    ))
     const target = document.createElement('div')
     document.body.append(target)
     const onclose = vi.fn()
@@ -137,6 +147,7 @@ describe('datePicker click area', () => {
     finally {
       await unmount(component)
       target.remove()
+      layout.mockRestore()
     }
   })
 
