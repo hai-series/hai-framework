@@ -65,7 +65,12 @@ describe('acp controls', () => {
     ]
     const idle = mount(AcpPermission, {
       target,
-      props: { options, onselect },
+      props: {
+        options,
+        onselect,
+        'data-testid': 'permission-request',
+        'data-pending': false,
+      },
     })
     const pending = mount(AcpPermission, {
       target,
@@ -73,6 +78,8 @@ describe('acp controls', () => {
     })
     try {
       flushSync()
+      const request = target.querySelector('section[data-testid="permission-request"]')
+      expect(request?.getAttribute('data-pending')).toBe('false')
       const [allow, deny, pendingAllow, pendingDeny] = target.querySelectorAll('button')
       expect(allow.textContent).toContain('Allow once')
       deny.click()
@@ -95,7 +102,7 @@ describe('acp controls', () => {
     const onstop = vi.fn()
     const idle = mount(AcpStopButton, {
       target,
-      props: { onstop },
+      props: { onstop, 'data-testid': 'stop-agent' },
     })
     const pending = mount(AcpStopButton, {
       target,
@@ -104,6 +111,7 @@ describe('acp controls', () => {
     try {
       flushSync()
       const [stop, stopping] = target.querySelectorAll('button')
+      expect(stop.getAttribute('data-testid')).toBe('stop-agent')
       expect(stop.textContent).toContain('Stop task')
       expect(stopping.textContent).toContain('Stopping')
       stop.click()

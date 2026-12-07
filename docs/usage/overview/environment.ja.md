@@ -1,35 +1,47 @@
-# 開発・デプロイ・ネイティブ環境
+# 動作環境
 
-[章の概要](README.ja.md) · [プロジェクトの作成と起動](../getting-started/create.ja.md)
+Hai アプリをローカルで動かすには、開発ツールとブラウザーが必要です。ブラウザーの自動テスト、コンテナのビルド、ネイティブアプリのパッケージングには、それぞれのツールチェーンを用意します。
 
-作る成果物や実行する検証に合わせてツールを用意します。CLI が検出できるコンテナエンジンは、インストール済みで起動しているものです。
-
+<a id="開発環境を準備する"></a>
 <a id="development-tools"></a>
 
-## ローカル開発
+## 開発コマンドを実行する
 
-アプリの `engines` と `packageManager` を確認してください。このリポジトリは Node `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm 12.11.2 を使います。Git をインストールし、プロジェクトがパッケージレジストリに接続できることを確認します。Windows PowerShell では `pnpm.cmd` を使います。
+Git、Node、pnpm と、アクセスできる npm レジストリを用意します。現在のリポジトリと Fullstack テンプレートの Node 対応範囲は `^22.23.4 || ^24.22.1 || ^26.12.1` です。必要なバージョンは、使うプロジェクトの `engines` と `packageManager` で確認します。PowerShell では `pnpm.cmd` を使います。
 
-`node --version`、`pnpm --version`、`hai --version` で実際のバージョンを確認します。CLI バージョンはインストールしたツール、アプリの `package.json` のバージョンはアプリのリリース、ビルド ID は個々の成果物やデプロイを識別します。
+```sh
+# 出力をプロジェクトの engines と packageManager と照合する。
+node --version
+pnpm --version
+git --version
+
+# CLI のバージョンを固定する前に公開バージョンを調べる。
+pnpm view @h-ai/cli@latest version
+```
+
+プロジェクトの作成後、ルートディレクトリで `pnpm exec hai --version` を実行すると、そのプロジェクトが使う CLI のバージョンを確認できます。 [クイックスタート](../getting-started/README.ja.md)
 
 <a id="browser-tests"></a>
 
-## ブラウザでの検証
+## ブラウザテストを実行する
 
-プロジェクトの Playwright 設定に従ってブラウザをインストールします。対象のテストが使うデータベース、キャッシュ、LDAP なども準備してください。テストデータは分離し、失敗時は機密情報を伏せたログやスクリーンショットを残します。スキップや環境不足も検証結果に記録します。
+プロジェクトの Playwright 設定に合わせてブラウザと依存サービスを用意します。データベース、キャッシュ、LDAP などを起動するテストでは、専用のポートとデータを使います。
+
+```sh
+# 依存のインストール後、Chromium を使う設定ならプロジェクトのルートで実行する。
+pnpm exec playwright install chromium
+# テンプレートのスクリプトがアプリを起動し、設定済みのテストを実行する。
+pnpm run test:e2e
+```
 
 <a id="container-deployment"></a>
 
-## コンテナと Linux へのデプロイ
+## コンテナをビルドして配備する
 
-ビルドするマシンに Podman または Docker をインストールして起動します。Windows では Linux コンテナを使います。オフラインでビルドするには、ベースイメージ、pnpm の依存関係キャッシュ、対象の ABI・アーキテクチャ・libc に合ったネイティブパッケージが必要です。
-
-アップロードを行う端末に `tar`、`ssh`、`scp` が必要です。Linux と macOS では `sh`、`awk`、Windows では PowerShell 5 以降と OpenSSH も用意します。Linux のデプロイ先には、コンテナエンジン、`--pull never` に対応する Compose、`sh`、`tar`、`sha256sum`、`awk`、`curl`、util-linux の `flock` が必要です。ファイルシステムのロック対応、ディレクトリとコンテナの権限も確認します。オフライン配布の対象サーバーに Node や pnpm を入れる必要はありません。
-
-本番用に HTTPS、証明書、DNS、ファイアウォール、共有サービス、バックアップ、作業時間帯を準備します。[デプロイ設定](../configuration/delivery.md)
+ビルド機では Docker または Podman を起動します。Windows では Linux コンテナを使います。配備先の Linux には `--pull never` 対応の Compose、ディレクトリへのアクセス権、ポート、ファイルロック、システムツールが必要です。オフラインの配備先では、アーカイブからイメージを読み込んで実行します。 [サーバーとオフラインの要件](../configuration/delivery.md#离线交付与服务器条件)
 
 <a id="native-tools"></a>
 
-## ネイティブパッケージ
+## ネイティブのインストーラーを作る
 
-Android ではプラットフォームプロジェクト、SDK、JDK、署名情報を用意します。iOS では macOS、Xcode、署名情報を使います。デスクトップでは対象 OS の Rust と Tauri の前提条件、システム SDK を準備します。`cap:sync` でリソースを同期したあとにネイティブビルドを実行し、実機で権限、安全なストレージ、通知を確認してください。
+Android には SDK、JDK、署名設定が必要です。iOS には macOS、Xcode、署名が必要です。デスクトップ版には対象 OS 向けの Rust、Tauri ツールチェーン、システム依存が必要です。`cap:sync` はネイティブプロジェクトのウェブ資産を更新します。デバイス権限、プッシュ通知、セキュアストレージは新しいパッケージをインストールして確認します。 [ネイティブ配布の設定](../configuration/delivery.md)

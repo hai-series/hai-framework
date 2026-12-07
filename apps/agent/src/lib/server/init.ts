@@ -124,7 +124,7 @@ export const runtime = core.module.createRuntime([
       if (!toolUrl || !toolPort || !runner.isExecutor || !config().workbench.tools)
         return
       broker = value(ai.tools.createBroker({
-        service: toolHost.service(),
+        service: toolHost.brokerService(),
         url: toolUrl,
       }))
       const active = broker

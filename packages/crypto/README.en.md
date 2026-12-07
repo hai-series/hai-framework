@@ -8,11 +8,13 @@ A cryptography module for asymmetric encryption, hashing, symmetric encryption, 
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/crypto`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/crypto.en.md#quick-start).
+```sh
+pnpm add @h-ai/crypto
+```
 
-[Dependencies and setup order](../../docs/usage/function/crypto.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/crypto.en.md#module-dependencies) · [Initialize Crypto and check an encryption round trip](../../docs/usage/function/crypto.en.md#quick-start)
 
 ## Configuration Reference
 

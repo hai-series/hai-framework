@@ -19,9 +19,30 @@ Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载
 
 通过类型化客户端检查流式路由时，再安装 `@h-ai/api-client`。
 
+<a id="quick-start"></a>
+
 ## 快速开始
 
-从状态接口开始，验证返回 HTTP 200 和 `data.status: "ready"`，再逐步加入订单预览、权限、限流、传输加密和语音。 [订单运营台教程](../getting-started/serv.md#quick-start)
+在 Node 工程中安装 `pnpm add @h-ai/serv @h-ai/api-contract`。把下面的代码保存为 `health.mts`，然后运行 `node health.mts`。这会在进程内请求默认探活路由。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { type ServContext, serv } from '@h-ai/serv'
+import process from 'node:process'
+
+// 装配一个空业务契约，使用 Serv 自带的探活路由。
+const contract = apiContract.create({})
+const procedures = serv.implement(contract).context<ServContext>().build()
+const app = serv.createApp({ contract, procedures })
+
+// 在当前进程请求探活接口。非 2xx 时抛错，成功时输出 HTTP 状态与响应体。
+const response = await app.request('/health')
+if (!response.ok)
+  throw new Error(`HTTP ${response.status}`)
+process.stdout.write(`${response.status} ${await response.text()}\n`)
+```
+
+收到 HTTP 200 和 `{"status":"ok"}` 时，HTTP 应用可处理请求。接下来给它加上自己的业务契约。 [订单运营台教程](../getting-started/serv.md)
 
 <a id="api-reference"></a>
 
@@ -63,15 +84,15 @@ Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载
 
 | 字段 | 类型、默认值与条件 | 生效行为 | 接入步骤 |
 | --- | --- | --- | --- |
-| `contract` / `procedures` | 必填，契约树及对应 router | 声明业务路径及输入输出，挂载与选定节点对应的实现。 | [状态与预览](../getting-started/serv.md#orders-console-validation) |
-| `http` | 可选；默认前缀 `/api/v1`，探活 `/health` 与 `/ready`，OpenAPI 和文档关闭 | 设置路径、可信代理及访问规则。见[实例配置](../configuration/serv.md)。 | [部署、探针与配额](../getting-started/serv.md#orders-console-access) |
-| `middlewares` | 可选 `{ middleware, path? }[]`，默认空；省略 `path` 匹配全部 | 普通中间件在解密和访问检查后、路由前运行，提前响应仍经加密；内置 CORS 在外层补响应头。 | [网关与跨源页面](../getting-started/serv.md#orders-console-access) |
-| `auth.iam` / `auth.verifyToken` / `createContext` | 可选；验证器返回 `HaiResult` | 优先级为 `createContext`、自定义验证器、IAM。IAM 也用于 Cookie 刷新。 | [接入 IAM](../getting-started/serv.md#orders-console-auth) |
+| `contract` / `procedures` | 必填，契约树及对应 router | 声明业务路径及输入输出，挂载与选定节点对应的实现。 | [订单契约](../getting-started/serv.md#orders-console-validation) |
+| `http` | 可选；默认前缀 `/api/v1`，探活 `/health` 与 `/ready`，OpenAPI 和文档关闭 | 设置路径、可信代理及访问规则。见[实例配置](../configuration/serv.md)。 | [访问配置](../configuration/serv.md#request-access) |
+| `middlewares` | 可选 `{ middleware, path? }[]`，默认空；省略 `path` 匹配全部 | 普通中间件在解密和访问检查后、路由前运行，提前响应仍经加密；内置 CORS 在外层补响应头。 | [访问配置](../configuration/serv.md#request-access) |
+| `auth.iam` / `auth.verifyToken` / `createContext` | 可选；验证器返回 `HaiResult` | 优先级为 `createContext`、自定义验证器、IAM。IAM 也用于 Cookie 刷新。 | [权限检查](../getting-started/serv.md#orders-console-auth) |
 | `cors` | 可选，默认关闭 | 浏览器跨域规则和凭据策略。 | [CORS 配置](../configuration/serv.md#cors) |
 | `a2a` | 可选，默认关闭 | 挂载共享发现和 JSON-RPC 处理器。 | [订单助手](#shared-a2a-http) |
-| `refreshCookie` | 可选 `RefreshCookieConfig`，默认关闭 | 为浏览器刷新维护 HttpOnly Cookie，可选受信原生通道。见[刷新字段](#refresh-cookie)。 | [账号续期](../getting-started/serv.md#orders-console-iam) |
-| `transport` | 可选 `ServTransportConfig`，默认关闭 | 注入 Crypto、受管密钥环和共享 key store。见[加密装配](#transport-example)。 | [传输加密](../getting-started/serv.md#orders-console-transport) |
-| `transportRoutes` | 可选 `ServTransportRoute[]`，默认无文件或 SSE 端点 | 按端点启用认证后读取的 multipart、文件或 SSE。见[传输路由](#http-contract-extensions)。 | [报表附件](../getting-started/serv.md#orders-console-files) |
+| `refreshCookie` | 可选 `RefreshCookieConfig`，默认关闭 | 为浏览器刷新维护 HttpOnly Cookie，可选受信原生通道。见[刷新字段](#refresh-cookie)。 | [订单登录](../getting-started/kit.md) |
+| `transport` | 可选 `ServTransportConfig`，默认关闭 | 注入 Crypto、受管密钥环和共享 key store。见[加密装配](#transport-example)。 | [传输配置](../configuration/serv.md#transport-example) |
+| `transportRoutes` | 可选 `ServTransportRoute[]`，默认无文件或 SSE 端点 | 按端点启用认证后读取的 multipart、文件或 SSE。见[传输路由](#http-contract-extensions)。 | [私有附件](../getting-started/develop.md#order-files) |
 | `audio` | 可选 `ServAudioConfig`，默认无语音入口 | 配置实时语音 WebSocket 与一次性票据校验。见[语音字段](#audio-options)。 | [连接实时语音](#audio-ticket-example) |
 
 服务端可以在 `http.rateLimit` 注入原子存储，对通过访问检查的请求按可信 IP 计数。方式见[限流与恢复示例](#rate-limit-example)。
@@ -141,31 +162,31 @@ export const app = serv.createApp({
 
 #### 场景：只向合作方网段提供外部报表
 
-用同一个应用完成代理地址、转发客户端 IP、路径和拒绝验证。 [第 5 步](../getting-started/serv.md#orders-console-access)
+按配置示例设置可信代理、允许网段和实际路由。分别从允许与拒绝的网段请求报告并核对状态。 [访问配置](../configuration/serv.md#request-access)
 
 <a id="rate-limit-example"></a>
 
 #### 场景：限制同一来源调用并检查恢复时间
 
-在第 5 步验证前两次放行、第三次限流以及窗口结束后的恢复。生产多实例使用同一 Redis、命名空间、窗口和额度。无法取得可信 IP 时共用 `unknown` 计数键，计数存储失败时返回 503。健康探针和 CORS 预检无需配额。 [第 5 步](../getting-started/serv.md#orders-console-access)
+在测试环境设置十秒窗口和两次额度。从同一可信 IP 请求同一路由三次，确认两次成功、第三次返回 429，再按 Retry-After 等待后验证恢复。生产多节点共用同一 Redis、命名空间和额度。计数存储失败时返回 503。 [限流配置](../configuration/serv.md#http-rate-limit)
 
 <a id="refresh-browser-session-example"></a>
 
 #### 场景：让账号页在访问令牌过期后继续工作
 
-账号页已完成第 4 步的 IAM 和 `refreshCookie` 接入。访问令牌过期后，再调用 `apiClient.iam.auth.currentUser()`。客户端用 HttpOnly Cookie 发送刷新请求，保存新访问令牌并重试账户查询。检查结果的 `success`，成功时可继续显示资料，刷新失败时回到登录页。 [第 4 步](../getting-started/serv.md#orders-console-iam)
+在已启用 IAM 和 refreshCookie 的应用中，等待 access token 过期后调用 apiClient.iam.auth.currentUser()。客户端用 HttpOnly Cookie 换取新令牌，再尝试读取当前账号。刷新失败时回到登录页。 [订单登录](../getting-started/kit.md)
 
 <a id="transport-example"></a>
 
 #### 场景：对状态接口进行密钥交换和加密
 
-在第 6 步验证如何用同一应用的状态契约从浏览器完成握手和解密。明文或认证失败的请求按策略拒绝。 [第 6 步](../getting-started/serv.md#orders-console-transport)
+把传输配置用于需要保护的 JSON 路由。用已配置的类型化客户端请求该路由，在浏览器网络面板确认密钥协商成功，并验证客户端能读取解密后的业务响应。 [传输配置](../configuration/serv.md#transport-example)
 
 <a id="audio-ticket-example"></a>
 
 #### 场景：让浏览器使用一次性票据连接实时语音
 
-浏览器要持续上传麦克风音频，或用支持流式输出的模型按块接收声音时，可以使用 Serv 的 WebSocket 入口和一次性票据。实时能力取决于模型。先完成[报表语音教程](../getting-started/serv.md#orders-console-audio)以获得已初始化的 AI、IAM 和同一套报告权限。以下用已配置的 `report-tts` 验证票据、连接、合成到播放。普通报表朗读和上传录音转写继续使用该教程的 HTTP 接口。
+先初始化 AI 和 IAM，配置服务端使用的语音模型 report-tts，并为测试账号授予应用的语音权限。下面验证一次性票据、连接和播放。普通上传转写和朗读可以挂载对应的 HTTP 操作。 [语音配置](../configuration/serv.md#audio)
 
 ##### 票据与 WebSocket 的往返
 
@@ -208,7 +229,7 @@ export const voiceProcedures = { ai: { audio: { issueTicket: voice.issueTicket }
 export const voiceAudio = voice.config
 ```
 
-将 `voiceAudio` 传给 `serv.createApp({ audio: voiceAudio, … })`，把 `voiceContract.ai.audio` 和 `voiceProcedures.ai.audio` 分别合入原来的 `contract.ai.audio` 和 `procedures.ai.audio`，并保留 `transportRoutes`。继续使用 `serv.listen(app, …)`。公网使用 HTTPS 入口转发 `Upgrade`，浏览器连接使用 `wss:`。票据 POST 沿用第 6 步的加密 HTTP 配置，语音升级依赖 HTTPS 与一次性票据。自定义 `audio.path` 后，客户端 WebSocket URL 使用同一站点路径。
+将 `voiceAudio` 传给 `serv.createApp({ audio: voiceAudio, … })`，把 `voiceContract.ai.audio` 和 `voiceProcedures.ai.audio` 分别合入原来的 `contract.ai.audio` 和 `procedures.ai.audio`，并保留 `transportRoutes`。继续使用 `serv.listen(app, …)`。公网使用 HTTPS 入口转发 `Upgrade`，浏览器连接使用 `wss:`。票据 POST 沿用应用的加密 HTTP 配置，语音升级依赖 HTTPS 与一次性票据。自定义 `audio.path` 后，客户端 WebSocket URL 使用同一站点路径。
 
 ##### 在浏览器连接和播放
 
@@ -316,7 +337,7 @@ export function bindReportReader(
 <audio controls id="report-audio"></audio>
 ```
 
-下例沿用第 6 步已初始化的浏览器 Crypto。只验证普通 HTTPS 时，省略 `transport` 及其相关导入。
+下例复用已初始化的浏览器 Crypto。只验证普通 HTTPS 时，省略 transport 及其相关导入。
 
 ```ts
 import { crypto } from '@h-ai/crypto'
@@ -370,7 +391,7 @@ const dispose = bindReportReader(
 
 #### 场景：集成测试使用空闲端口发送真实 HTTP 请求
 
-把[最小接入](../getting-started/serv.md#quick-start)中的 `app` 交给监听函数。多个测试同时运行时，让 Node 用 `port: 0` 选择空闲端口。下面用真实 HTTP 请求检查本机状态接口；部署时，应用把 [`config/_serv.yml`](../configuration/serv.md) 解析后的 `server` 显式传给监听器。`HOST` 和 `PORT` 的覆盖由 Schema 解析应用。
+从上方最小示例构造 app，把它传入监听函数。使用 port: 0 让 Node 分配空闲端口，用真实 HTTP 请求验证 /health。部署时把配置解析后的 server 选项明确交给监听器。 [就绪路由](#quick-start)
 
 ```ts
 import { once } from 'node:events'
@@ -389,7 +410,7 @@ export async function checkListener(app: ServHttpApp, rawConfig: unknown) {
     if (!handle.server.listening)
       await once(handle.server, 'listening')
     // 向实选端口请求状态接口。非成功状态会使本次检查失败。
-    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/api/v1/status')
+    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/health')
     if (!status.ok)
       throw new Error('Unexpected status: ' + status.status)
     return await status.json()
@@ -419,11 +440,25 @@ export async function checkListener(app: ServHttpApp, rawConfig: unknown) {
 
 #### 场景：不用启动 HTTP 服务就能测试 API Client
 
-在第 1 步的 `check.mts` 后加入以下代码，并在文件开头补充从 `app.mts` 导入 `contract`，用测试客户端重用同一个运营台。执行 `pnpm add @h-ai/api-client`。
+将代码保存为 `check.mts` 并运行 `node check.mts`。用测试进程内的状态契约和处理函数验证客户端，从当前项目安装 `@h-ai/api-client`。
 
 ```ts
+import assert from 'node:assert/strict'
 import { apiClient } from '@h-ai/api-client'
-import { serv } from '@h-ai/serv'
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+const contract = apiContract.create({
+  status: apiContract.route({ method: 'GET', path: '/status' })
+    .output(apiContract.haiResultSchema(z.object({ status: z.string() }))),
+})
+const procedures = serv.implement(contract)
+  .context<ServContext>()
+  .route('status', () => core.ok({ status: 'ready' }))
+  .build()
+const app = serv.createApp({ contract, procedures })
 
 // 创建与页面相同的 API Client。它会根据状态契约构造请求。
 const client = apiClient.create(contract)
@@ -488,7 +523,25 @@ finally {
 
 <a id="authorization-example"></a>
 
-第 3 步直接在同一个运营台的预览、报表路由上要求角色与权限。无会话或缺少权限时，普通 JSON 路由默认仍返回 HTTP 200，拒绝原因写入 `error.httpStatus`。 [完整守卫场景](../getting-started/serv.md#orders-console-auth)
+用角色和权限保护报表。无会话或缺少权限时，普通 JSON 路由默认仍返回 HTTP 200，原因写入 error.httpStatus。先把下面的报表契约和守卫存为 reports.mts，随后可直接用于本章的两个测试。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+export const reportContract = {
+  currentReport: apiContract.route({ method: 'GET', path: '/reports/current' })
+    .output(apiContract.haiResultSchema(z.object({ owner: z.string(), summary: z.string() }))),
+}
+export const reportSummary = 'Quarterly summary'
+// 当前报表要求审计角色与报表读取权限。
+export const reportProcedures = serv.implement(reportContract).context<ServContext>()
+  .route('currentReport').role('auditor').permission('reports:read')
+  .handle(({ context }) => core.ok({ owner: context.session.userId, summary: reportSummary }))
+  .build()
+```
 
 <a id="serv-sensitive-guard"></a>
 
@@ -523,7 +576,7 @@ export async function cancelOwnOrder(
 
 报告站的应急账号由身份服务验证，并可被授予跨团队审计权限。`serv.WILDCARD_PERMISSION` 只匹配权限检查，`serv.WILDCARD_ROLE` 只匹配角色检查。两者的值都是 `"*"`，由它所在的会话字段决定含义。权限列表中的 `reports:*` 只覆盖 `reports:` 下的权限。账号授权由服务端决定。
 
-以第 3 步的报表契约和处理函数单独运行守卫测试。将以下文件保存为 `check-guard.mts`，无需启动监听或覆盖其他运营台路由。
+将下面的代码保存为 check-guard.mts，并使用上面定义的 reports.mts。无需启动监听。
 
 ```ts
 import assert from 'node:assert/strict'
@@ -542,9 +595,11 @@ const sessions = new Map<string, ServSession>([
 const app = serv.createApp({
   contract: reportContract,
   procedures: reportProcedures,
-  async verifyToken(token) {
-    const session = sessions.get(token)
-    return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+  auth: {
+    async verifyToken(token) {
+      const session = sessions.get(token)
+      return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+    },
   },
 })
 
@@ -561,7 +616,7 @@ for (const [token, expected] of [['permission-only', 403], ['on-call-auditor', 2
 
 <a id="authenticated-file-example"></a>
 
-第 7 步展示怎样把登录后可见的报表做成实际文件附件，同时保留已有 JSON 端点。 [保护文件示例](../getting-started/serv.md#orders-console-files)
+[私有附件](../getting-started/develop.md#order-files)
 
 <a id="auth-context-api"></a>
 
@@ -577,7 +632,20 @@ for (const [token, expected] of [['permission-only', 403], ['on-call-auditor', 2
 
 #### 场景：使用现成的令牌验证器
 
-公司的令牌验证器可以直接交给 `serv.buildAuthContextFactory`。下面复用教程第 3 步的 `reports.mts` 和 `orders-test-identity.mts`，跑一次受保护报表的本地检查。测试标识 `local-auditor` 由示例验证器识别。 [第 3 步的文件](../getting-started/serv.md#orders-console-auth)
+准备一个只用于测试的验证函数，并保存为 orders-test-identity.mts。下方示例用它替代公司的实际验证器，核对允许和拒绝的结果。
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+
+// 把测试身份转换为会话，未知标识返回未认证。
+export async function verifyToken(token: string) {
+  if (token === 'local-operator')
+    return core.ok({ userId: 'operator-1', roles: [], permissions: ['orders:write'] })
+  if (token === 'local-auditor')
+    return core.ok({ userId: 'auditor-1', roles: ['auditor'], permissions: ['reports:read'] })
+  return core.err(HaiCommonError.UNAUTHORIZED)
+}
+```
 
 ```ts
 import assert from 'node:assert/strict'
@@ -776,7 +844,7 @@ export async function inspectAccountLimit(accessToken: string) {
 
 #### 场景：用公开报表封面生成 Canvas 预览
 
-订单运营台的合作方页面 `https://app.example.com` 要从独立的 API 域读取报表封面并在 Canvas 取像素。先初始化 Storage，写入公开对象 `public/report-cover.webp`，MIME 为 `image/webp`。新选项加入第 5 步的 `app.mts`。如果已启用加密，把 `/assets/public/report-cover.webp` 加入 `transport.excludePaths`。
+订单运营台的合作方页面 `https://app.example.com` 要从独立的 API 域读取报表封面并在 Canvas 取像素。先初始化 Storage，写入公开对象 `public/report-cover.webp`，MIME 为 `image/webp`。新选项加入应用的 Serv 装配文件。如果已启用加密，把 `/assets/public/report-cover.webp` 加入 `transport.excludePaths`。
 
 ```ts
 import { storage } from '@h-ai/storage'
@@ -837,7 +905,37 @@ bitmap.close()
 
 #### 场景：检查订单标题缺失和空白的区别
 
-启动教程第 2 步的服务后，分别发送缺少标题和标题全为空格的订单预览请求。
+把下面代码保存为 `preview.mts`，运行 `node preview.mts` 后执行两条请求。接口只应在本机测试。
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+const OrderTitleSchema = z.object({ title: z.string().trim().min(1) })
+
+// 声明订单表单需要的标题字段。缺字段时请求在进入处理函数前返回 HTTP 400。
+export const orderContract = {
+  preview: apiContract.route({ method: 'POST', path: '/orders/preview' })
+    .input(z.object({ title: z.string() }))
+    .output(apiContract.haiResultSchema(z.object({ preview: OrderTitleSchema }))),
+}
+
+export const orderProcedures = serv.implement(orderContract).context<ServContext>()
+  .route('preview', ({ input, context }) => {
+    // 先从请求选择语言，再清理表单标题。字段错误在失败结果中返回，成功时只返回规范化的数据。
+    const locale = serv.resolveRequestLocale(context.request.headers)
+    const checked = serv.validateInputOrFail(OrderTitleSchema, input, locale)
+    if (!checked.success)
+      return checked
+    return core.ok({ preview: checked.data })
+  })
+  .build()
+
+const app = serv.createApp({ contract: orderContract, procedures: orderProcedures })
+serv.listen(app, { host: '127.0.0.1', port: 3000 })
+```
 
 ```sh
 curl -i http://127.0.0.1:3000/api/v1/orders/preview \
@@ -846,7 +944,7 @@ curl -i http://127.0.0.1:3000/api/v1/orders/preview \
   -H 'Content-Type: application/json' --data '{"title":"  "}'
 ```
 
-缺少标题时契约直接返回 HTTP 400。空白标题能通过契约的字符串检查，处理器清理空格后返回 HTTP 200 和 `success: false`，字段错误位于 `error.cause`。 [订单预览完整示例](../getting-started/serv.md#orders-console-validation)
+缺少标题时契约直接返回 HTTP 400。空白标题能通过契约的字符串检查，处理器清理空格后返回 HTTP 200 和 `success: false`，字段错误位于 `error.cause`。 [订单契约](../getting-started/serv.md#orders-console-validation)
 
 <a id="request-locale-api"></a>
 
@@ -894,15 +992,15 @@ assert.notEqual(message, serv.m('serv_errorForbidden', { locale: 'en-US' }))
 
 #### 场景：把订单预览接口交给联调团队
 
-从[第 2 步](../getting-started/serv.md#orders-console-validation)的 `orders.mts` 导入订单契约。将下面的代码保存为 `export-spec.mts` 并在项目目录运行 `node export-spec.mts`。
+下面把入门教程的订单契约导出为 OpenAPI。在 order-console-contract 包的 src 目录把代码保存为 export-spec.mts，再在该包目录运行 node src/export-spec.mts。 [订单契约](../getting-started/serv.md#orders-console-validation)
 
 ```ts
 import { writeFile } from 'node:fs/promises'
 import { serv } from '@h-ai/serv'
-import { orderContract } from './orders.mts'
+import { ordersContract } from './orders-contract.ts'
 
 // 把路由生成 OpenAPI 3.1 文档，servers[0].url 为 /api/v1。Schema 转换失败时 Promise 拒绝。
-const spec = await serv.generateSpec(orderContract, {
+const spec = await serv.generateSpec(ordersContract, {
   title: 'Orders API',
   version: '1.0.0',
   apiPrefix: '/api/v1',
@@ -911,7 +1009,7 @@ const spec = await serv.generateSpec(orderContract, {
 await writeFile('orders-openapi.json', JSON.stringify(spec, null, 2) + '\n')
 ```
 
-输出文件 `orders-openapi.json` 的 `paths` 含 `/orders/preview`，客户端把它与 `servers[0].url` 中的 `/api/v1` 组合。在线发布时可配置 `http.openapi`，通过 `http.docs.requireAuth` 保护文档页面。
+输出文件 `orders-openapi.json` 的 `paths` 含 `/orders`，客户端把它与 `servers[0].url` 中的 `/api/v1` 组合。在线发布时可配置 `http.openapi`，通过 `http.docs.requireAuth` 保护文档页面。
 
 Serv 和 Kit 按契约的 HTTP 方法分别匹配操作。为同一路径声明 GET 和 HEAD 时，HEAD 执行自身的操作并返回它的状态与响应头，无响应正文。HEAD 需要查询参数或请求头输入时，使用 `inputStructure: 'detailed'`，在输入 Schema 中声明 `query` 或 `headers`。
 
@@ -929,9 +1027,8 @@ Serv 和 Kit 按契约的 HTTP 方法分别匹配操作。为同一路径声明 
 
 #### 场景：让订单运营台用户登录和恢复会话
 
-第 4 步用 `serv.createIamProcedures({ iam })` 装配登录、资料和退出。[IAM 登录与刷新](../getting-started/serv.md#orders-console-iam) · [认证与授权](#authentication)
+安装已初始化 IAM 的登录、账户资料与退出操作后，使用类型化客户端验证登录和刷新。下方明文请求只用于单独的本地明文测试服务，需要该服务先启用相同的 IAM 路由并取得有效令牌。 [订单登录](../getting-started/kit.md)
 
-先按教程登录并启动本机服务。以下终端命令需要 Bash、curl 和 jq。将 `ORDERS_ACCESS_TOKEN` 设为登录返回的当前访问令牌。
 
 ```sh
 set -o pipefail
@@ -1383,7 +1480,7 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 #### 场景：让审计员朗读报表并转写备注
 
-合成端点接收不超过 5000 字符的 `text`，成功返回 WAV 或 MP3 文件。转写端点接收 WAV 或 MP3 的 multipart 字段 `audio`，文件最多 8 MiB，成功结果的 `data.text` 是转写文本。两者只需普通 HTTP 调用。 [合成和转写的装配与验证](../getting-started/serv.md#orders-console-audio)
+合成端点接收不超过 5000 字符的 `text`，成功返回 WAV 或 MP3 文件。转写端点接收 WAV 或 MP3 的 multipart 字段 `audio`，文件最多 8 MiB，成功结果的 `data.text` 是转写文本。两者只需普通 HTTP 调用。 [语音配置](../configuration/serv.md#audio)
 
 <a id="ai-media-example"></a>
 

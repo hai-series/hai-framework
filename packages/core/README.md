@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/core`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/core.md#quick-start)。
+```sh
+pnpm add @h-ai/core
+```
 
-[依赖与接入顺序](../../docs/usage/function/core.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/core.md#module-dependencies) · [在 Node 应用中加载配置和设置日志](../../docs/usage/function/core.md#quick-start)
 
 ## 配置清单
 

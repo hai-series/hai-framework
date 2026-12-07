@@ -71,7 +71,6 @@ describe('cross-platform local release acceptance', () => {
     expect(calls.map(call => call.args)).toEqual([
       ['install', '--frozen-lockfile'],
       ['typecheck'],
-      ['lint'],
       ['build'],
       ['test'],
       [
@@ -88,7 +87,7 @@ describe('cross-platform local release acceptance', () => {
     expect(calls.every(call => call.ci === 'true' && call.inherited === 'preserved')).toBe(true)
   })
 
-  it.each([0, 3, 7])('preserves the first failure code and never starts later gates when step %i fails', (index) => {
+  it.each([0, 2, 6])('preserves the first failure code and never starts later gates when step %i fails', (index) => {
     const result = run({
       HAI_RELEASE_TEST_FAIL_INDEX: String(index),
     })

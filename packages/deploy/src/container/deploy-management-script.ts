@@ -3,7 +3,26 @@ import { createComposeContainerLookupScript } from './deploy-compose-identity.js
 import { deploymentRuntimeFunctions, deploymentStoreHeader } from './deploy-runtime-selection.js'
 import { shellArgument } from './deploy-shell.js'
 
-/** 在部署锁内预留入口名称，健康检查通过后再发布脚本。 */
+/**
+ * 为指定项目、环境和 Docker 模式生成容器管理脚本。在部署锁内预留入口名称，健康检查通过后再发布。
+ * @param options - 部署选项。
+ * @param options.projectName - 已归一化的项目名称。
+ * @param options.environment - 部署环境标识。
+ * @param options.dockerMode - 目标机的 Docker 连接模式。
+ * @param options.backendState - 由部署模块生成的后端连接脚本。
+ * @returns 嵌入 apply 脚本的 Shell 函数文本。
+ * @example 模块内部上下文
+ * ```ts
+ * function managementScript(backendState: string) {
+ *   return createDeploymentManagementScript({
+ *     projectName: 'orders',
+ *     environment: 'prod',
+ *     dockerMode: 'rootless',
+ *     backendState,
+ *   })
+ * }
+ * ```
+ */
 export function createDeploymentManagementScript(options: {
   projectName: string
   environment: string

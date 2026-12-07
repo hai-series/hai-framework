@@ -1851,9 +1851,9 @@
     "name": "HAI_AI_LLM_MODELS_0_TEMPERATURE",
     "module": "ai",
     "path": "ai.llm.models.0.temperature",
-    "description": "温度覆盖（可选）",
+    "description": "温度覆盖（可选）；null 表示省略该参数。",
     "value": "",
-    "constraint": "数字；>= 0；<= 2"
+    "constraint": "数字；>= 0；<= 2；null"
   },
   {
     "name": "HAI_AI_LLM_MODELS_0_TIMEOUT",

@@ -25,20 +25,22 @@
 
 - 当前客户端使用 Vite SPA；保留此架构时不混入 SvelteKit 路由、server hooks 或 `@h-ai/kit`。
 - 需求迁移到 SvelteKit 时同步运行环境、路由、初始化、构建与原生壳集成；不能仅添加 `+page.svelte` 等文件就视为完成迁移。
-- 原生能力通过 `@h-ai/capacitor` 使用；token 原生端使用 Capacitor 安全存储，Web 预览仅使用内存存储。
+- 原生能力通过 `@h-ai/capacitor` 使用。原生端使用 Capacitor 安全存储，Web 预览将访问令牌保存在内存，刷新令牌由 API 的 HttpOnly Cookie 管理。
 - API 调用使用 `@h-ai/api-client`，业务错误按 HaiResult 处理。
 - 页面文本走 i18n，同步中英日文 messages。
 - 原生桥接与设备调用放在 `src/lib/capacitor.ts` 或 service，避免散落在页面模板中。
-- 本样板默认不使用 `@h-ai/core`、`@h-ai/kit`、`@h-ai/serv`、`@h-ai/api-contract` 作为主架构。
+- `@h-ai/core` 用于配置与日志，`@h-ai/api-contract` 提供认证类型。HTTP 服务和私有配置归后端工程。
 
 ## 常用命令
+
+开发与浏览器测试前，先启动同版本的 API 工程。默认代理地址为 `http://127.0.0.1:3000`。准备好 Android SDK 和原生工程后，可使用以下构建命令。
 
 ```bash
 pnpm build
 pnpm cap:sync:android
 pnpm cap:run:android
 pnpm cap:build:android:debug
-pnpm cap:build:android:release
+pnpm build --target app --platform android
 ```
 
 

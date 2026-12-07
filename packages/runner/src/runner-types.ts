@@ -49,6 +49,7 @@ export type RunnerScope = RunnerSubmit['scope']
  * 不含密钥或本机文件路径的持久提交参数。可选 locale 由可信宿主提供，使用 1–64 个字符的语言标签；
  * 同一幂等任务沿用首条记录的语言。queueTimeoutMs 和 runTimeoutMs 都默认 300000 毫秒；
  * 传 parentId 表示控制子任务，此时只允许本类型的公开子集字段。
+ * `capacityClass: 'host-tool'` 为可信工具服务预留独立并发，不能指定容器环境或资源覆盖。
  * @example
  * ```ts
  * import type { RunnerSubmit } from '@h-ai/runner'

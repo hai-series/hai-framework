@@ -8,11 +8,13 @@ A unified cache module. The `cache` object provides KV / Hash / List / Set / ZSe
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/cache`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/cache.en.md#quick-start).
+```sh
+pnpm add @h-ai/cache
+```
 
-[Dependencies and setup order](../../docs/usage/function/cache.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/cache.en.md#module-dependencies) · [Store and read a display name in the memory cache](../../docs/usage/function/cache.en.md#quick-start)
 
 ## Configuration Reference
 

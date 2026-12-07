@@ -6,11 +6,13 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/deploy` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/deploy.ja.md#quick-start)を参照してください。
+```sh
+pnpm add -D @h-ai/deploy
+```
 
-[依存関係と初期化順序](../../docs/usage/function/deploy.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/deploy.ja.md#module-dependencies) · [サービスの配備設定と必要なミドルウェアを調べる](../../docs/usage/function/deploy.ja.md#quick-start)
 
 ## 設定一覧
 

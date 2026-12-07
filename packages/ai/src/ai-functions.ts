@@ -225,14 +225,10 @@ export async function createAISubsystems(
 
   let registriesOpen = true
   const isOpen = () => registriesOpen
-  const llmModels = createResourceRegistry(
-    storeProvider.createRelStore<
-      ResourceRecord<z.output<typeof ModelEntrySchema>>
-    >('hai_ai_llm_models'),
-    ModelEntrySchema,
-    config.llm.models ?? [],
-    isOpen,
-  )
+  const llmModelStore = storeProvider.createRelStore<ResourceRecord<z.output<typeof ModelEntrySchema>>>('hai_ai_llm_models')
+  const configuredModels = structuredClone(config.llm.models ?? [])
+  const configuredModelIds = new Set(configuredModels.map(model => model.id))
+  const llmModels = createResourceRegistry(llmModelStore, ModelEntrySchema, configuredModels, isOpen)
   const audioModels = createResourceRegistry(
     storeProvider.createRelStore<
       ResourceRecord<z.output<typeof AudioModelEntrySchema>>
@@ -269,18 +265,28 @@ export async function createAISubsystems(
       llm: { ...config.llm, models: await llmModels.values() },
     }
   }
-  async function scenarioModels(scenario: 'embedding' | 'rerank', explicit?: string): Promise<AIConfig['llm']> {
-    // 显式模型可按 ID 或供应商模型名匹配，沿用目录优先级；默认场景只需按 ID 查一条。
-    if (explicit)
-      return (await llmConfig()).llm
-    const modelId = config.llm.scenarios?.[scenario] ?? config.llm.scenarios?.default
+  async function scenarioModels(scenario: 'chat' | 'embedding' | 'rerank', explicit?: string): Promise<AIConfig['llm']> {
+    const modelId = (explicit || undefined) ?? config.llm.scenarios?.[scenario] ?? config.llm.scenarios?.default
     if (!modelId)
       return config.llm
-    const entry = await llmModels.read(modelId)
+    const match = await llmModels.read(modelId)
+    let model = match?.value
+    if (!model && explicit) {
+      model = configuredModels.find(item => item.model === explicit)
+      if (!model) {
+        const candidates = await llmModelStore.query({
+          where: {
+            model: explicit,
+            __deleted: { $ne: true },
+          },
+        })
+        model = candidates.find(item => !item.__deleted && !configuredModelIds.has(item.id) && item.model === explicit)
+      }
+    }
     return {
       ...config.llm,
-      models: entry
-        ? [entry.value]
+      models: model
+        ? [model]
         : [],
     }
   }
@@ -352,12 +358,20 @@ export async function createAISubsystems(
     ? storeProvider.createVectorStore(memoryCollection)
     : undefined
 
-  const llmFunctions = createAILLMFunctions(config, {
+  const llmOperations = createAILLMFunctions(config, {
     recordStore: chatRecordStore,
     sessionStore,
-    resolveConfig: llmConfig,
+    async resolveConfig(request) {
+      if (!isOpen())
+        throw new Error(aiM('ai_notInitialized'))
+      if (!request)
+        return (await llmConfig()).llm
+      if (request.tempModel)
+        return config.llm
+      return scenarioModels('chat', request.model)
+    },
   })
-  const llm: ManagedLLMOperations = Object.assign(llmFunctions.llm, {
+  const llm: ManagedLLMOperations = Object.assign(llmOperations, {
     models: llmModels.operations,
   })
 

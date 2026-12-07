@@ -8,9 +8,15 @@ A typed HTTP client for browsers, Node.js, and mobile apps. It calls endpoints u
 
 ## Quick Start
 
-Install with `pnpm add @h-ai/api-client`. Add `@h-ai/api-contract` as a direct dependency if the application imports the shared contract.
+Install the package in the project that uses it.
 
-[Minimal setup example](../../docs/usage/function/api-client.en.md#quick-start) · [Dependencies and setup order](../../docs/usage/function/api-client.en.md#module-dependencies)
+```sh
+pnpm add @h-ai/api-client
+```
+
+Add `@h-ai/api-contract` as a direct dependency if the app imports its contract utilities.
+
+[Dependencies and setup order](../../docs/usage/function/api-client.en.md#module-dependencies) · [Sign in, read your profile, and sign out](../../docs/usage/function/api-client.en.md#quick-start)
 
 ## Configuration Reference
 

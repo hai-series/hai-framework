@@ -15,7 +15,7 @@ import { CreateElicitationRequest } from '@agentclientprotocol/sdk'
 import { core } from '@h-ai/core'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv'
 import { z } from 'zod'
-import { nativeAdapterCapabilities, resolveAgentModels, resolveEnvironment } from './ai-acp-adapters.js'
+import { codexPodmanProfile, nativeAdapterCapabilities, resolveAgentModels, resolveEnvironment } from './ai-acp-adapters.js'
 import { connectACP } from './ai-acp-client.js'
 import { acpError, ACPFailure } from './ai-acp-errors.js'
 import { acpDisplayText, canEditSessionConfig, displayCommands, displayConfig, displayPlan, displayTerminal, displayToolContent, elicitationDecisionSchema, elicitationFormSchema, elicitationUrl, sessionConfigChangeSchema, validElicitationContent, validSessionConfigValue } from './ai-acp-interactions.js'
@@ -40,7 +40,12 @@ const openOptionsSchema = z.strictObject({
 const maxPermissionCalls = 64
 const maxPermissionInputBytes = 8192
 const maintenanceIntervalMs = 30_000
+const initialPollMs = 40
 const logger = core.logger.child({ module: 'ai', scope: 'acp-maintenance' })
+
+function backOffPoll(interval: number) {
+  return Math.min(interval * 2, 250)
+}
 
 /**
  * 应用核验主体和任务所请求的高权限选项。
@@ -53,12 +58,27 @@ const logger = core.logger.child({ module: 'ai', scope: 'acp-maintenance' })
 export interface ACPPlatformPolicy {
   /** 只接受已由应用确认的主体和 Agent。默认禁止完全访问。 */
   allowFullAccess?: (scope: RunnerScope, agentId: string) => boolean | Promise<boolean>
+  /** 授予显式单轮任务控制专属 Rootless Podman 的权限。默认拒绝。 */
+  allowNestedPodman?: (scope: RunnerScope, target: {
+    agentId: string
+    environmentId: string
+    workspaceId?: string
+  }) => boolean | Promise<boolean>
   /** 自动模式下明确允许同一用户复用独占 Worker。 */
   preferUserWorker?: (scope: RunnerScope, agentId: string) => boolean | Promise<boolean>
   /** 检查当前主体是否能使用选定工具，每轮重新校验。 */
   allowTools?: (scope: RunnerScope, agentId: string, toolIds: readonly string[]) => boolean | Promise<boolean>
   /** 创建应用控制的 HTTP MCP 入口。传入 Worker 生命周期，返回 signal 通知绑定到期或撤销。 */
   bindTools?: (scope: RunnerScope, sessionId: string, toolIds: readonly string[], signal: AbortSignal) => Promise<{ servers: McpServer[], revoke: () => void | Promise<void>, signal?: AbortSignal }>
+  /** 在已授权的独占文字轮次注册显示能力。publish 按正文顺序写入 Runner，轮次结束后失效。 */
+  openToolDisplay?: (input: {
+    scope: RunnerScope
+    sessionId: string
+    executionId: string
+    toolIds: readonly string[]
+    signal: AbortSignal
+    publish: (tool: string, content: RunnerJson) => Promise<void>
+  }) => { prompt: string, close: () => void, redact?: (text: string) => string } | undefined
   /** 在计划和执行时验证知识库、文件与记忆选择的权限。 */
   allowContext?: (scope: RunnerScope, agentId: string, context: NonNullable<ACPPlatformRequest['context']>) => boolean | Promise<boolean>
   /** 以当前主体检查只读工作区快照的访问权限。 */
@@ -359,14 +379,14 @@ function turnRequest(base: ACPPlatformRequest, options: unknown): ACPPlatformReq
   }
 }
 
-function toolPreview(value: unknown) {
+function toolPreview(value: unknown, redact?: (text: string) => string) {
   if (value === undefined || value === null)
     return undefined
   const sanitized = core.sanitize.sanitizeSensitiveValue(value, null)
   const text = typeof sanitized === 'string'
     ? sanitized
     : JSON.stringify(sanitized)
-  return text && core.sanitize.sanitizeText(text.slice(0, 4000))
+  return text && core.sanitize.sanitizeText((redact?.(text) ?? text).slice(0, 4000))
 }
 
 /**
@@ -564,9 +584,19 @@ export function createACPPlatform(deps: {
       ? agent.environmentIds.filter(id => id === requestedEnvironment)
       : agent.environmentIds
     const environment = candidates.map(id => service.environment(id)).find(candidate => candidate.success
+      && (!candidate.data.runtimeProfile || (input.execution?.mode === 'task' && input.execution.environmentId === candidate.data.id))
       && requirements.every(capability => candidate.data.capabilities.includes(capability)))
     if (!environment?.success)
       throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
+    const runtimeProfile = environment.data.runtimeProfile
+    if (runtimeProfile && (agent.adapter !== 'codex' || permissions.profile !== 'workspace' || !policy?.allowNestedPodman
+      || (checkAccess && !await policy.allowNestedPodman(scope, {
+        agentId: agent.id,
+        environmentId: environment.data.id,
+        workspaceId,
+      })))) {
+      throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
+    }
     const resources = {
       ...environment.data.resources,
       ...options.execution.resources,
@@ -597,6 +627,7 @@ export function createACPPlatform(deps: {
       requestedMode,
       resolvedMode,
       environmentId: environment.data.id,
+      ...(runtimeProfile && { runtimeProfile }),
       ...(workspaceId && { workspaceId }),
       image: environment.data.image,
       resources,
@@ -634,14 +665,19 @@ export function createACPPlatform(deps: {
     let cursor = 0
     let cancelled = false
     let callback = observer?.onEvent
+    let status: RunnerExecution['status'] | undefined
+    let interval = initialPollMs
     while (true) {
       if (observer?.signal?.aborted && !cancelled) {
         unwrap(await service.cancel(scope, id))
         cancelled = true
       }
       const record = unwrap(await service.get(scope, id))
+      let activity = status !== record.status
+      status = record.status
       if (callback) {
         const events = unwrap(await service.events(scope, id, cursor, 100))
+        activity ||= events.length > 0
         for (const event of events) {
           cursor = event.sequence
           try {
@@ -670,7 +706,14 @@ export function createACPPlatform(deps: {
       }
       if (closed)
         throw new ACPFailure('closed', { taskId: id })
-      await delay(40)
+      if (activity)
+        interval = initialPollMs
+      const signal = cancelled ? undefined : observer?.signal
+      await delay(interval, undefined, { signal }).catch((error: unknown) => {
+        if (!signal?.aborted)
+          throw error
+      })
+      interval = backOffPoll(interval)
     }
   }
 
@@ -694,6 +737,7 @@ export function createACPPlatform(deps: {
       modelId: effective.modelId,
       statePath: '/state',
       permissionProfile: effective.permissions.profile,
+      runtimeProfile: effective.runtimeProfile,
       shared: effective.resolvedMode === 'shared',
       nativeOptions,
       reasoningEffort: effective.model.reasoningEffort,
@@ -909,6 +953,7 @@ export function createACPPlatform(deps: {
         summary: authorized.summary,
         deadline,
       }))
+      let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const current = await approvals.get(approvalId)
         if (current?.decision) {
@@ -937,7 +982,8 @@ export function createACPPlatform(deps: {
           }
           return once
         }
-        await delay(40, undefined, { signal: context.signal }).catch(() => {})
+        await delay(interval, undefined, { signal: context.signal }).catch(() => {})
+        interval = backOffPoll(interval)
       }
       return denied
     }
@@ -996,6 +1042,7 @@ export function createACPPlatform(deps: {
         ...(form?.success && { schema: form.data }),
         ...(url && { url }),
       })))
+      let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const decision = (await approvals.get(id))?.elicitation?.decision
         if (decision && !context.signal.aborted && await approvals.currentTime() < deadline) {
@@ -1004,7 +1051,8 @@ export function createACPPlatform(deps: {
           unwrap(await context.emit({ type: 'elicitation-resolved', id, action: decision.action }))
           return decision
         }
-        await delay(40, undefined, { signal: context.signal }).catch(() => {})
+        await delay(interval, undefined, { signal: context.signal }).catch(() => {})
+        interval = backOffPoll(interval)
       }
       if (!context.signal.aborted)
         unwrap(await context.emit({ type: 'elicitation-resolved', id, action: 'cancel' }))
@@ -1139,6 +1187,8 @@ export function createACPPlatform(deps: {
           throw new ACPFailure('unsupported', { parameter: 'tools.allow' })
         const native = await channel.createSession('/workspace', tools?.servers)
         worker.nativeIds.set(id, native.sessionId)
+        if (base.runtimeProfile && native.modes?.currentModeId !== `permission-profile:${codexPodmanProfile}`)
+          throw new ACPFailure('unsupported', { parameter: 'permissions.profile' })
         interaction.config ??= native.configOptions?.slice(0, 32)
         worker.interactions.set(id, interaction)
       }
@@ -1165,7 +1215,7 @@ export function createACPPlatform(deps: {
     if (command.op === 'open')
       return null
     const interaction = worker.interactions.get(id)
-    const configEditable = binding.mode !== 'shared' && !!policy?.allowSessionConfig
+    const configEditable = !base.runtimeProfile && binding.mode !== 'shared' && !!policy?.allowSessionConfig
     if (command.op === 'config') {
       const { id: configId, value } = sessionConfigChangeSchema.parse(command.config)
       const option = interaction?.config?.find(option => option.id === configId)
@@ -1246,6 +1296,8 @@ export function createACPPlatform(deps: {
     const completedTerminals = new Set<string>()
     const turnController = new AbortController()
     const terminalController = new AbortController()
+    let toolDisplay: ReturnType<NonNullable<ACPPlatformPolicy['openToolDisplay']>>
+    let acceptsDisplay = false
     function reserveDisplay(event: RunnerJson) {
       const bytes = Buffer.byteLength(JSON.stringify(event))
       if (interactionBytes + bytes > 2 * 1024 * 1024)
@@ -1264,9 +1316,9 @@ export function createACPPlatform(deps: {
       if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
         if (toolEvents++ < maxPermissionCalls * 4) {
           flush()
-          const input = toolPreview(update.rawInput)
-          const result = toolPreview(update.rawOutput)
-          const title = toolPreview(update.title ?? update.name)
+          const input = toolPreview(update.rawInput, toolDisplay?.redact)
+          const result = toolPreview(update.rawOutput, toolDisplay?.redact)
+          const title = toolPreview(update.title ?? update.name, toolDisplay?.redact)
           const content = update.content && displayToolContent(update.content)
           if (content) {
             for (const item of content) {
@@ -1338,6 +1390,7 @@ export function createACPPlatform(deps: {
         unwrap(await context.emit(event))
       })
       void writes.catch(() => {})
+      return writes
     }
     function flush() {
       if (chunks.length) {
@@ -1434,13 +1487,42 @@ export function createACPPlatform(deps: {
       return decidePermission(binding, id, permissionContext, { ...request, toolCall }, { ...resolved, effective })
     })
     try {
+      if (effective.resolvedMode === 'task' && output?.format !== 'json' && toolIds.length) {
+        turnSignal.throwIfAborted()
+        toolDisplay = policy?.openToolDisplay?.({
+          scope: subject,
+          sessionId: id,
+          executionId: context.id,
+          toolIds,
+          signal: turnSignal,
+          async publish(tool, content) {
+            turnSignal.throwIfAborted()
+            if (!acceptsDisplay)
+              throw new ACPFailure('closed')
+            if (!toolIds.includes(tool))
+              throw new ACPFailure('unsupported')
+            const event = { type: 'tool-display', tool, content }
+            if (Buffer.byteLength(JSON.stringify(event)) > 8192 || !reserveDisplay(event))
+              throw new ACPFailure('output')
+            flush()
+            await emit(event)
+          },
+        })
+        acceptsDisplay = toolDisplay !== undefined
+      }
       const response = await channel.prompt([
         ...supplement,
         ...skills,
         ...workspace,
         ...history,
+        ...(toolDisplay?.prompt
+          ? [
+              { type: 'text' as const, text: toolDisplay.prompt },
+            ]
+          : []),
         ...prompt,
       ], turnSignal)
+      acceptsDisplay = false
       if (toolSignal?.aborted)
         return { error: 'closed' }
       const terminalPoll = pollTerminals()
@@ -1521,6 +1603,7 @@ export function createACPPlatform(deps: {
       }
       worker.approvals.delete(nativeId)
       started()
+      toolDisplay?.close()
     }
   }
 
@@ -1567,6 +1650,8 @@ export function createACPPlatform(deps: {
       const service = getRunner()
       const subject = scope()
       const { effective, toolIds, context } = await plan(subject, request)
+      if (effective.runtimeProfile && !singleTurn)
+        throw new ACPFailure('unsupported', { parameter: 'execution.environmentId' })
       if (historySummary !== undefined && effective.resolvedMode === 'shared')
         throw new ACPFailure('unsupported', { parameter: 'historySummary' })
       const workerScope = effective.resolvedMode === 'shared'
@@ -1622,6 +1707,7 @@ export function createACPPlatform(deps: {
       if (state.workerId !== worker.id)
         throw new ACPFailure('conflict')
       try {
+        let interval = initialPollMs
         while (true) {
           const status = unwrap(await service.get(workerScope, worker.id))
           if (terminal(status)) {
@@ -1632,7 +1718,8 @@ export function createACPPlatform(deps: {
           if (status.status === 'running' && unwrap(await service.events(workerScope, worker.id, 0, 1)).length)
             break
           getRunner()
-          await delay(40)
+          await delay(interval)
+          interval = backOffPoll(interval)
         }
       }
       catch (error) {

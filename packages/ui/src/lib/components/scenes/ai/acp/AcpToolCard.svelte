@@ -12,9 +12,28 @@
 -->
 <script lang='ts'>
   import type { Snippet } from 'svelte'
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpToolStatus } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Badge from '../../../primitives/Badge.svelte'
+
+  /**
+   * 展示工具调用及其状态。数据属性透传到卡片的 details。
+   * @example 模块内部上下文
+   * ```ts
+   * const props: Props = { title: '读取说明', status: 'completed', 'data-testid': 'agent-tool' }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    title: string
+    status?: AcpToolStatus
+    kind?: string
+    input?: string
+    output?: string
+    open?: boolean
+    children?: Snippet
+  }
 
   const {
     title,
@@ -24,15 +43,9 @@
     output,
     open = false,
     children,
-  }: {
-    title: string
-    status?: AcpToolStatus
-    kind?: string
-    input?: string
-    output?: string
-    open?: boolean
-    children?: Snippet
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const statusVariants = {
     pending: 'default',
@@ -46,7 +59,7 @@
   let expanded = $derived(open)
 </script>
 
-<details class='rounded-box border border-base-300 bg-base-100 text-sm' bind:open={expanded}>
+<details class='rounded-box border border-base-300 bg-base-100 text-sm' bind:open={expanded} {...dataAttributes}>
   <summary class='cursor-pointer break-words p-3'>
     <span class='font-medium'>{title}</span>
     {#if kind}

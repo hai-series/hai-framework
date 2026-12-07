@@ -17,9 +17,10 @@
 | `@h-ai/api-client` | 提供默认客户端和工厂。 | 所有调用。 | 安装后再初始化。 |
 | `@h-ai/api-contract`、`@h-ai/crypto`、`@h-ai/core` | 共享应用契约、启用应用层传输加密或访问 Core 的结果和诊断能力。 | 应用直接导入对应包时。 | 应用契约先由前后端共享。启用加密时先初始化 Crypto。 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 假设站点和 API 同源，服务端已在 `/api/v1` 挂载标准 IAM 路由，并启用了 HttpOnly 刷新 Cookie。这个页面要完成三件事：用户提交登录表单后进入账号页，账号页打开时显示当前用户，用户点击退出后返回登录页。整个流程使用同一个 `apiClient`。
 
@@ -440,6 +441,8 @@ export async function bindAccountPageExit() {
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
+| `apiClient.iam.auth.loginWithLdap(input, options?)` | 使用目录账号登录 | 必填 `username`、`password`，可选 `captcha`、`expectedUserId`。服务端须启用 LDAP。 | `HaiResult`，成功时含用户和令牌 | `await apiClient.iam.auth.loginWithLdap({ username, password })` |
+| `apiClient.iam.auth.loginWithOtp(input, options?)` | 使用收到的一次性验证码登录 | 必填 `identifier`、`code`，可选 `captcha`、`expectedUserId`。先申请验证码。 | `HaiResult`，成功时含用户和令牌 | `await apiClient.iam.auth.loginWithOtp({ identifier, code })` |
 | `apiClient.iam.auth.currentUser(input?, options?)` | 读取当前账号 | 无业务参数，`input` 可省略。传第二个参数时使用 `undefined` 占位。 | 当前用户以及角色和权限 | `await apiClient.iam.auth.currentUser()` |
 | `apiClient.iam.auth.updateCurrentUser(input, options?)` | 更新本人资料 | `input` 为对象。可按需传 `username`、`email`、`displayName`、`avatarUrl`、`phone`、`metadata`。只提交要更新的字段。 | 更新后的用户资料 | `await apiClient.iam.auth.updateCurrentUser({ displayName: 'Mina' })` |
 | `apiClient.iam.auth.changePassword(input, options?)` | 已登录用户修改密码 | `input` 为对象。必填当前密码 `oldPassword` 和新密码 `newPassword`。 | 无业务数据 | `await apiClient.iam.auth.changePassword({ oldPassword, newPassword })` |
@@ -451,7 +454,7 @@ export async function bindAccountPageExit() {
 
 #### 场景：手动保存密码登录凭据
 
-[账号页示例](#quick-start)使用 `actions.login(form)`，因此成功后已经保存。若应用要先检查登录结果再决定何时写入，则在同一个已启动的 `apiClient` 上直接调用 `apiClient.iam.auth.login(input)`。下面的 `identifier` 和 `password` 来自登录表单，`captcha` 只在服务端要求时传入。返回成功后页面可调用 `readMyProfile()` 显示资料。
+[账号页示例](#quick-start)使用 `actions.login(form)`，因此成功后已经保存。若应用要先检查登录结果再决定何时写入，则在同一个已启动的 `apiClient` 上直接调用 `apiClient.iam.auth.login(input)`。下面的 `identifier` 和 `password` 来自登录表单，`captcha` 只在服务端要求时传入。返回成功后页面可调用 `readMyProfile()` 显示资料。LDAP 或 OTP 表单可以用同样的方式保存成功返回的 `data.tokens`。
 
 ```ts
 import { apiClient } from '@h-ai/api-client'

@@ -29,8 +29,6 @@ When you only need to run a function in the current process, use [`tools.createR
 
 The MCP broker in `@h-ai/ai` is not a dependency of this package: the agent application exposes the `ToolService` as an MCP service, and the broker only translates protocol.
 
-<a id="quick-start"></a>
-
 ## Quick start
 
 <a id="service-example"></a>
@@ -189,7 +187,7 @@ The service stores no jobs: Runner persists them, and the service projects Runne
 | `service.inspect(receipt, context, options?)` | Read status, output, and events | `receipt: ToolReceipt`; `options.after` is a 0–100000 cursor defaulting to `0` | `Promise<HaiResult<ToolRun>>`. Up to 100 events per page | `await service.inspect(receipt, context, { after: 0 })` |
 | `service.cancel(receipt, context)` | Request cancellation | Full receipt and trusted context | `Promise<HaiResult<ToolRun>>`. Queued jobs usually become `cancelled`; running jobs return `cancelling` first | `await service.cancel(receipt, context)` |
 | `service.invoke(request, context)` | Submit and wait for a terminal state | Same request as `submit` | `Promise<HaiResult<RunnerJson>>`. Failures return errors; a cancellation after acceptance carries `ext.receipt` | `await service.invoke(request, context)` |
-| `service.close()` | Unregister this service's handler | No arguments | `void`. Existing jobs stay with Runner | `service.close()` |
+| `service.close()` | Stop submissions still in preparation and unregister the service handler | No arguments | `void`. Existing jobs stay with Runner | `service.close()` |
 
 #### Requests, context, and receipts
 
@@ -213,7 +211,9 @@ The service stores no jobs: Runner persists them, and the service projects Runne
 | `runTimeoutMs` | `300000` ms, 1–86400000 | Deadline for request preparation and for execution; a timeout returns `TIMEOUT` |
 | `queueTimeoutMs` | `300000` ms, 1–86400000 | Runner queue deadline; expiry is recorded as `queue-timeout` |
 
-`RunnerToolSet.environments` maps tool names to Runner environment IDs. A mapped tool is submitted with `capacityClass: 'tool'` and an `environmentId`; an unmapped tool runs in the host Node process on regular capacity. Executors recheck the catalog, environment capabilities, and authorization, so policy changes after submission are honored.
+`RunnerToolSet.environments` maps tool names to Runner environment IDs. Tools with an environment use `capacityClass: 'tool'` and draw on `toolCapacity`. Other tools execute in the Node host on `capacityClass: 'host-tool'` with `hostToolMaxRunning`, allowing calls from ACP workers while regular capacity is occupied. Executors recheck enablement, environment capabilities, and authorization.
+
+`invoke()` reads only status while waiting and backs off from 40 to 250 ms while that status stays the same. It reads tool error events after a failed terminal state. Use `inspect()` for progress.
 
 #### Catalog, authorization, and failures
 
@@ -269,6 +269,9 @@ Call the job factory inside the service's `createTools(context)`. The applicatio
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `toolsRunner.createJobTools(options)` | Create container job tools for bound Runner environments | `options: JobToolOptions`; `context`, `files`, `runner`, and `environments` are required; networked jobs also need `browserProxy` | `RunnerToolSet`. Tools without a bound environment key (or networked tools without a proxy) are omitted | `toolsRunner.createJobTools({ context, files, runner, environments: { documents: 'docs-offline' } })` |
+| `toolsRunner.runDocumentJob(input)` | Run a fixed document job in an accepted offline Runner execution | A `DocumentJobInput` with Runner `context`, an authorized `source: { name, base64 }`, and `operation`. OCR accepts an optional `language` that defaults to `eng` | `Promise<HaiResult<DocumentJobResult>>`. Once the container closes, returns `{ text }` or an `{ artifact: { name, base64, mediaType } }` ready to publish | `await toolsRunner.runDocumentJob({ context, operation: 'documents.extract', source })` |
+
+`runDocumentJob()` supports `documents.extract`, `office.convert`, `office.recalculate`, and `ocr.recognize`. Inside a Runner handler, check the offline environment capability and file access first. Pass the handler's execution context and the authorized file to the method. The caller checks the result and publishes the artifact. Use `createJobTools()` to submit jobs from a tool catalog.
 
 ##### Environment bindings
 
@@ -282,7 +285,7 @@ Call the job factory inside the service's `createTools(context)`. The applicatio
 | `preview` | `preview_build` | `preview.build` | `offline` |
 | `video` | `video_render` | `video.render` | `offline` |
 
-When enabling by group, the group names are the `groups[].id` returned by `createJobTools` and map one-to-one to environment keys: `documents` contains only `documents_extract` and `documents_generate`, `office` contains only the two Office tools, `ocr` only OCR, and `browser`, `web`, `preview`, and `video` follow the same pattern. To enable several categories at once, list them all in `groups`, for example `groups: ['documents', 'office', 'ocr']`. Networked tools require the deployment-controlled HTTP IPv4 proxy (`http://address:port`; loopback, link-local, and multicast addresses are rejected). URLs may have at most 2048 Unicode characters and must be HTTPS with an ASCII DNS host on the default port. [Runner environment configuration](../configuration/runner.en.md#container-engine-and-environments) · [Images, proxy, resources, and input limits](../../../packages/tools/jobs/README.md#配置)
+Use the `groups[].id` values returned by `createJobTools` to enable groups. `documents` groups tools bound to the `documents`, `office`, and `ocr` environment keys, `web` groups tools bound to `browser`, `web`, and `preview`, and video remains in the `video` group. Networked tools require the deployment-controlled HTTP IPv4 proxy (`http://address:port`; loopback, link-local, and multicast addresses are rejected). URLs may have at most 2048 Unicode characters and must be HTTPS with an ASCII DNS host on the default port. [Runner environment configuration](../configuration/runner.en.md#container-engine-and-environments) · [Images, proxy, resources, and input limits](../../../packages/tools/jobs/README.md#配置)
 
 ##### File and artifact contract
 

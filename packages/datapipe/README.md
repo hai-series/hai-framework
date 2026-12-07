@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/datapipe`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/datapipe.md#quick-start)。
+```sh
+pnpm add @h-ai/datapipe
+```
 
-[依赖与接入顺序](../../docs/usage/function/datapipe.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/datapipe.md#module-dependencies) · [清洗长文本并切成便于检索的片段](../../docs/usage/function/datapipe.md#quick-start)
 
 ## 配置清单
 

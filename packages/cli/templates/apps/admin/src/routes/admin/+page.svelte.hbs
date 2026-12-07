@@ -4,10 +4,7 @@
    * 仪表盘页面
    */
   import { Card, PageHeader } from '@h-ai/ui'
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
-{{/if}}
-{{#if hasI18n}}
 
   const stats = $derived([
     {
@@ -35,29 +32,13 @@
       accent: 'text-info',
     },
   ])
-{{else}}
-  const stats = [
-    { label: '总用户', value: '0', icon: 'icon-[tabler--users]', accent: 'text-primary' },
-    { label: '今日活跃', value: '0', icon: 'icon-[tabler--activity]', accent: 'text-success' },
-    { label: '本月营收', value: '¥0', icon: 'icon-[tabler--coin]', accent: 'text-warning' },
-    { label: '待处理订单', value: '0', icon: 'icon-[tabler--shopping-cart]', accent: 'text-info' },
-  ]
-{{/if}}
 </script>
 
 <svelte:head>
-{{#if hasI18n}}
   <title>{m.page_dashboard_title()}</title>
-{{else}}
-  <title>仪表盘</title>
-{{/if}}
 </svelte:head>
 
-{{#if hasI18n}}
 <PageHeader title={m.page_dashboard_title()} description={m.page_dashboard_subtitle()} />
-{{else}}
-<PageHeader title='仪表盘' description='系统运营数据总览' />
-{{/if}}
 
 <div class='grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4'>
   {#each stats as stat (stat.label)}

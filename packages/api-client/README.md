@@ -8,9 +8,15 @@
 
 ## 快速开始
 
-用 `pnpm add @h-ai/api-client` 安装。应用直接导入共享契约时，也将 `@h-ai/api-contract` 加入直接依赖。
+在使用本模块的项目中安装。
 
-[最小接入示例](../../docs/usage/function/api-client.md#quick-start) · [依赖与接入顺序](../../docs/usage/function/api-client.md#module-dependencies)
+```sh
+pnpm add @h-ai/api-client
+```
+
+自定义契约的调用方直接导入 `@h-ai/api-contract` 时，也把它加入依赖。
+
+[依赖与接入顺序](../../docs/usage/function/api-client.md#module-dependencies) · [从浏览器登录、读取本人资料和退出](../../docs/usage/function/api-client.md#quick-start)
 
 ## 配置清单
 

@@ -1,10 +1,13 @@
+import type { RunnerContext } from '@h-ai/runner'
 import type { StreamableHTTPServerTransport } from '../src/index.js'
 import { Buffer } from 'node:buffer'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import process from 'node:process'
+import { PassThrough, Readable } from 'node:stream'
 import { promisify } from 'node:util'
+import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { runner as frameworkRunner } from '@h-ai/runner'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -485,7 +488,7 @@ describe('ai.mcp.services', () => {
     })
   })
 
-  it('submits jobs with the deployment pool limits and accepts older warm targets', async () => {
+  it('keeps the deployment pool limits in the execution policy and excludes the warm target', async () => {
     const runner = frameworkRunner.create()
     const started = await runner.init({
       nodeId: 'tool-capacity-api',
@@ -537,6 +540,7 @@ describe('ai.mcp.services', () => {
       }, {
         runner,
         mcpJobFiles: {
+          authorize: () => true,
           read,
           publish: vi.fn(),
         },
@@ -555,6 +559,7 @@ describe('ai.mcp.services', () => {
         arguments: { fileId: 'file-1' },
       }, {
         principal,
+        taskId: 'fixture-session',
         authorize: () => true,
       })
       expect(called).toMatchObject({
@@ -579,13 +584,21 @@ describe('ai.mcp.services', () => {
         start: vi.fn(),
         emit: vi.fn(),
       }
-      const payload = (registered: unknown) => ({
-        serviceId: service.id,
-        tool: 'documents.extract',
-        environmentId: service.environmentId,
-        fileId: 'file-1',
-        serviceDigest: createHash('sha256').update(JSON.stringify(MCPExternalServerSchema.parse(registered))).digest('hex'),
-      })
+      const payload = (registered: unknown) => {
+        const config = MCPExternalServerSchema.parse(registered)
+        const policy = {
+          ...config,
+          pool: { ...config.pool, minReady: undefined },
+        }
+        return {
+          serviceId: service.id,
+          tool: 'documents.extract',
+          taskId: 'fixture-session',
+          environmentId: service.environmentId,
+          fileId: 'file-1',
+          serviceDigest: createHash('sha256').update(JSON.stringify(policy)).digest('hex'),
+        }
+      }
       expect(submit).toHaveBeenCalledWith(expect.objectContaining({
         input: payload(service),
       }))
@@ -609,10 +622,168 @@ describe('ai.mcp.services', () => {
         await expect(handler(payload(changed), context)).rejects.toThrow('MCP tool job policy changed')
       }
       expect(read).toHaveBeenCalledTimes(2)
+      expect(read).toHaveBeenCalledWith({
+        principal,
+        taskId: 'fixture-session',
+        jobId: 'fixture',
+        serviceId: 'docs',
+        tool: 'documents.extract',
+        fileId: 'file-1',
+        signal: context.signal,
+      })
       expect(context.start).not.toHaveBeenCalled()
 
       await ai.close()
       expect(unregister).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      await ai.close()
+      await runner.close()
+    }
+  })
+
+  it.each([
+    {
+      scenario: 'publishes an authorized Office result after confirming cleanup',
+      clean: true,
+      revoked: false,
+      text: false,
+    },
+    {
+      scenario: 'does not publish an Office result when cleanup fails',
+      clean: false,
+      revoked: false,
+      text: false,
+    },
+    {
+      scenario: 'does not return extracted text when access is revoked during execution',
+      clean: true,
+      revoked: true,
+      text: true,
+    },
+  ])('$scenario', async ({ clean, revoked, text }) => {
+    const runner = frameworkRunner.create()
+    const operation = text ? 'documents.extract' : 'office.convert'
+    const environment = 'offline-documents'
+    expect((await runner.init({
+      nodeId: 'office-api',
+      executor: false,
+      environments: [
+        {
+          id: environment,
+          image: `sha256:${'a'.repeat(64)}`,
+          capabilities: [operation],
+          resources: {
+            cpu: 0.5,
+            memoryMiB: 192,
+            pids: 32,
+            scratchMiB: 24,
+          },
+        },
+      ],
+    })).success).toBe(true)
+    try {
+      const register = vi.spyOn(runner, 'register')
+      const submit = vi.spyOn(runner, 'submit').mockResolvedValue(core.ok({
+        id: 'fixture',
+        status: 'succeeded',
+        createdAt: 0,
+        updatedAt: 0,
+        output: { fileId: 'output', name: 'result.pdf' },
+      }))
+      const close = vi.fn(async () => clean
+        ? core.ok(undefined)
+        : core.err('test:cleanup', 'Unavailable'))
+      const publish = vi.fn<import('../src/index.js').MCPJobFiles['publish']>(async () => {
+        expect(close).toHaveBeenCalledOnce()
+        return core.ok({ fileId: 'output' })
+      })
+      const office = {
+        serviceId: 'office',
+        tool: operation,
+        arguments: { fileId: 'report' },
+      }
+      const bytes = Buffer.from('fixture')
+      const authorize = vi.fn().mockReturnValueOnce(true).mockReturnValue(!revoked)
+      expect((await ai.init({
+        mcp: {
+          servers: [
+            {
+              id: office.serviceId,
+              name: 'Office',
+              transport: 'job',
+              environmentId: environment,
+              allowedTools: [office.tool],
+            },
+          ],
+        },
+      }, {
+        runner,
+        mcpJobFiles: {
+          authorize,
+          read: async () => core.ok({
+            name: 'report.docx',
+            base64: bytes.toString('base64'),
+          }),
+          publish,
+        },
+      })).success).toBe(true)
+      expect((await ai.mcp.services.invoke(office, {
+        principal,
+        taskId: 'session',
+        authorize: () => true,
+      })).success).toBe(true)
+      const handler = register.mock.calls.find(([kind]) => kind === 'ai-mcp-job')?.[1]
+      const submitted = submit.mock.calls[0]?.[0]
+      if (!handler || !submitted)
+        throw new Error('Missing runner fixture')
+      const context: RunnerContext = {
+        id: 'fixture',
+        scope: principal,
+        owner: { nodeId: 'fixture', generation: 'current' },
+        signal: new AbortController().signal,
+        emit: vi.fn(),
+        start: async () => core.ok({
+          stdout: Readable.from([
+            Buffer.from(`${JSON.stringify({
+              success: true,
+              data: text
+                ? { text: 'private document text' }
+                : {
+                    artifact: { name: 'result.pdf', bytes: bytes.length },
+                  },
+            })}\n`),
+          ]),
+          stdin: new PassThrough(),
+          stderr: Readable.from([]),
+          wait: vi.fn(),
+          snapshot: vi.fn(),
+          artifact: async () => core.ok(bytes.toString('base64')),
+          close,
+        }),
+      }
+      if (revoked) {
+        await expect(handler(submitted.input, context)).rejects.toThrow('MCP tool job is not authorized')
+        expect(close).toHaveBeenCalledOnce()
+        expect(authorize).toHaveBeenCalledTimes(2)
+        expect(publish).not.toHaveBeenCalled()
+      }
+      else if (clean) {
+        await expect(handler(submitted.input, context)).resolves.toEqual({ fileId: 'output', name: 'result.pdf' })
+        expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+          principal,
+          taskId: 'session',
+          serviceId: 'office',
+          tool: 'office.convert',
+          fileId: 'report',
+          mediaType: 'application/pdf',
+        }))
+      }
+      else {
+        await expect(handler(submitted.input, context)).rejects.toThrow('MCP document job failed')
+        expect(close).toHaveBeenCalledOnce()
+        expect(publish).not.toHaveBeenCalled()
+      }
     }
     finally {
       await ai.close()
@@ -772,7 +943,11 @@ describe('ai.mcp.services', () => {
         },
       }, {
         runner,
-        mcpJobFiles: { read, publish },
+        mcpJobFiles: {
+          authorize: () => true,
+          read,
+          publish,
+        },
       })).success).toBe(true)
       const invoke = (userId: string) => ai.mcp.services.invoke({
         serviceId: 'docs',
@@ -904,7 +1079,11 @@ print(base64.b64encode(data.getvalue()).decode())`,
         },
       }, {
         runner,
-        mcpJobFiles: { read, publish },
+        mcpJobFiles: {
+          authorize: () => true,
+          read,
+          publish,
+        },
       })
       expect(initialized.success).toBe(true)
       // 验收快照用于核对实际预热容器被交给本次作业，避免冷启动被误记为命中。

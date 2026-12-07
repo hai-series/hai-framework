@@ -1,7 +1,9 @@
+import type { HaiResult } from '@h-ai/core'
 import type { RunnerFunctions } from '@h-ai/runner'
 import type { Tool } from '@h-ai/tools'
 import type { ToolArtifactAccess, ToolArtifactReference } from '@h-ai/tools/server'
-import type { RunnerToolServiceContext, RunnerToolSet } from './tools-runner-types.js'
+import type { ToolJobResult } from './tools-runner-job-execution.js'
+import type { DocumentJobInput, RunnerToolServiceContext, RunnerToolSet } from './tools-runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { isIPv4 } from 'node:net'
@@ -10,6 +12,7 @@ import { core } from '@h-ai/core'
 import { HaiToolsError, tools } from '@h-ai/tools'
 import { z } from 'zod'
 import { toolsRunnerM } from './tools-runner-i18n.js'
+import { documentJobLanguages, isDocumentOperation, runDocumentJob, runToolJob } from './tools-runner-job-execution.js'
 
 const jobTitles = {
   'documents.extract': 'tools_job_documents_extract',
@@ -24,6 +27,7 @@ const jobTitles = {
 } as const
 const browserUrlLimit = 2048
 const dnsHostname = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]$/u
+const logger = core.logger.child({ module: 'tools', scope: 'jobs' })
 const localDnsSuffix = /\.(?:localhost|local|internal|test|invalid)$/iu
 
 /**
@@ -65,35 +69,8 @@ export function createJobTools({ context, files, runner, environments, browserPr
     format: 'uri',
     title: toolsRunnerM('tools_field_url'),
   })
-  const safeName = /^[a-z0-9][\w.-]{0,127}$/iu
-  const response = z.union([
-    z.object({
-      success: z.literal(true),
-      data: z.object({
-        text: z.string().max(256 * 1024).optional(),
-        artifact: z.object({
-          name: z.string().regex(safeName),
-          bytes: z.number().int().positive().max(50 * 1024 * 1024),
-        }).optional(),
-        summary: z.object({
-          sourceUrl: z.url(),
-          title: z.string().max(2048),
-          text: z.string().max(256 * 1024),
-        }).passthrough().optional(),
-      }),
-    }),
-    z.object({
-      success: z.literal(false),
-      error: z.object({
-        code: z.string().regex(/^[A-Z_]{1,64}$/u),
-        message: z.string().max(2048),
-      }),
-    }),
-  ])
-  const command = 'import subprocess,sys\np=subprocess.run(["/usr/local/bin/hai-tool"],input=sys.argv[1].encode("utf-8"))\nif p.returncode: sys.exit(1)\nsys.stdin.buffer.read(1)'
-  const logger = core.logger.child({ module: 'tools', scope: 'jobs' })
 
-  function add<TInput>(group: keyof JobToolOptions['environments'], operation: keyof typeof jobTitles, parameters: z.ZodType<TInput>, prepare: (input: TInput) => { request: Record<string, unknown>, source?: string, inline?: string, output?: string, kind?: string, mediaType?: string }) {
+  function add<TInput>(group: keyof JobToolOptions['environments'], operation: keyof typeof jobTitles, parameters: z.ZodType<TInput>, prepare: (input: TInput) => { request: Record<string, unknown>, source?: string, inline?: string, output?: string, kind?: string, mediaType?: string, language?: DocumentJobInput['language'] }) {
     const environmentId = environments[group]
     const networked = group === 'web' || group === 'browser'
     if (!environmentId || (networked && !proxy))
@@ -143,128 +120,57 @@ export function createJobTools({ context, files, runner, environments, browserPr
         }
         const spec = prepare(input)
         const inputs: Record<string, string> = {}
+        const documentOperation = isDocumentOperation(operation)
+          ? operation
+          : undefined
+        let documentSource: DocumentJobInput['source'] | undefined
         if (spec.source) {
           const file = await files.read({ ...context, signal }, { id: spec.source })
           if (!file.success)
             return file
-          const extension = extname(file.data.name).toLowerCase()
-          if (!/^\.[a-z0-9]{1,8}$/u.test(extension) || file.data.data.byteLength > 50 * 1024 * 1024)
+          signal.throwIfAborted()
+          const bytes = file.data.data
+          if (bytes.byteLength > 50 * 1024 * 1024)
             return fail()
-          if (operation === 'office.recalculate') {
-            if (extension !== '.xlsx' && extension !== '.ods')
-              return fail()
-            spec.output = `result${extension}`
-            spec.mediaType = extension === '.ods'
-              ? 'application/vnd.oasis.opendocument.spreadsheet'
-              : spec.mediaType
+          const base64 = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64')
+          if (documentOperation) {
+            documentSource = { name: file.data.name, base64 }
           }
-          spec.request.input = `source${extension}`
-          inputs[`source${extension}`] = Buffer.from(file.data.data).toString('base64')
+          else {
+            const extension = extname(file.data.name).toLowerCase()
+            if (!/^\.[a-z0-9]{1,8}$/u.test(extension))
+              return fail()
+            spec.request.input = `source${extension}`
+            inputs[`source${extension}`] = base64
+          }
         }
         if (spec.inline !== undefined) {
           inputs['source.json'] = Buffer.from(spec.inline).toString('base64')
           spec.request.input = 'source.json'
         }
-        if (spec.output)
-          spec.request.output = spec.output
-        const request = JSON.stringify({ operation, ...spec.request })
-        if (Buffer.byteLength(request) > 64 * 1024)
-          return fail()
-        signal.throwIfAborted()
-        const started = await execution.start({
-          command: '/usr/bin/python3',
-          args: ['-I', '-S', '-c', command, request],
-          inputs,
-          ...(networked
-            ? {
-                env: { HAI_TOOL_BROWSER_PROXY: proxy! },
-              }
-            : {}),
-        })
-        if (!started.success)
-          return started
-        const process = started.data
-        process.stderr.resume()
-        // 产物只能从活跃容器读取，先在宿主暂存，确认清理后再发布。
-        const outcome = await (async () => {
-          const chunks: Buffer[] = []
-          let total = 0
-          for await (const raw of process.stdout.iterator({ destroyOnReturn: false })) {
-            signal.throwIfAborted()
-            const chunk = Buffer.from(raw)
-            total += chunk.length
-            if (total > 2 * 1024 * 1024)
-              return fail()
-            chunks.push(chunk)
-            if (chunk.includes(10))
-              break
-          }
-          const parsed = response.safeParse(JSON.parse(Buffer.concat(chunks).toString('utf8').trim()))
-          if (!parsed.success)
-            return fail()
-          if (!parsed.data.success) {
-            const toolCode = parsed.data.error.code
-            const diagnostic = { operation, toolCode, executionId: execution.id }
-            logger.warn('Tool job operation rejected', diagnostic)
-            if (toolCode === 'SANDBOX_UNAVAILABLE')
-              return core.err(HaiToolsError.EXECUTION_FAILED, toolsRunnerM('tools_sandboxUnavailable'), diagnostic)
-            if (toolCode === 'UNSUPPORTED_PROJECT')
-              return core.err(HaiToolsError.VALIDATION_FAILED, toolsRunnerM('tools_previewUnsupported'), diagnostic)
-            if (toolCode === 'OUTPUT_LIMIT')
-              return core.err(HaiToolsError.VALIDATION_FAILED, toolsRunnerM('tools_outputLimit'), diagnostic)
-            if (toolCode === 'UNSAFE_DOCUMENT')
-              return core.err(HaiToolsError.VALIDATION_FAILED, toolsRunnerM('tools_unsafeDocument'), diagnostic)
-            if (toolCode === 'TIMEOUT')
-              return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), diagnostic)
-            // 只把已知输入拒绝归为校验错误，输出损坏和未知工作进程故障仍属服务故障。
-            const invalidInput = [
-              'INVALID_REQUEST',
-              'INVALID_INPUT',
-              'INVALID_PROJECT',
-              'UNSAFE_PROJECT',
-            ].includes(toolCode)
-            return core.err(invalidInput
-              ? HaiToolsError.VALIDATION_FAILED
-              : HaiToolsError.EXECUTION_FAILED, invalidInput
-              ? toolsRunnerM('tools_validationFailed')
-              : toolsRunnerM('tools_executionFailed'), diagnostic)
-          }
-          const result = parsed.data.data
-          if (result.text !== undefined && !spec.output)
-            return core.ok({ text: result.text })
-          if (!result.artifact || result.artifact.name !== spec.output)
-            return fail()
-          const bytes = await process.artifact(spec.output, result.artifact.bytes)
-          if (!bytes.success)
-            return bytes
-          const data = Buffer.from(bytes.data, 'base64')
-          if (data.byteLength !== result.artifact.bytes)
-            return fail()
-          return core.ok({ name: spec.output, data, summary: result.summary })
-        })().catch((cause: unknown) => {
-          logger.warn('Tool job response failed', { operation })
-          return fail(cause)
-        })
-        const closed = await process.close()
-        if (!closed.success) {
-          // 保留首次操作错误的安全摘要，避免泄露工作进程原文和私有上下文。
-          return outcome.success
-            ? closed
-            : core.err({
-                ...closed.error,
-                ext: {
-                  ...closed.error.ext,
-                  operationError: core.error.toPublic(outcome.error),
-                },
-              })
-        }
+        const jobContext = { id: execution.id, start: execution.start, signal }
+        const outcome: HaiResult<ToolJobResult> = documentSource && documentOperation
+          ? await runDocumentJob({
+              context: jobContext,
+              operation: documentOperation,
+              source: documentSource,
+              language: spec.language,
+            })
+          : await runToolJob({
+              context: jobContext,
+              operation,
+              parameters: spec.request,
+              inputs,
+              output: spec.output,
+              proxy: networked ? proxy : undefined,
+            })
         if (!outcome.success)
           return outcome
         const result = outcome.data
         if ('text' in result)
           return core.ok(result)
         signal.throwIfAborted()
-        const { name, data, summary } = result
+        const { artifact: { name, base64, mediaType }, summary } = result
         // 确定性 ID 使执行重试复用相同业务产物；宿主仍核验内容一致。
         const digest = createHash('sha256').update(`${execution.id}:${name}`).digest('hex')
         const id = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`
@@ -273,8 +179,8 @@ export function createJobTools({ context, files, runner, environments, browserPr
             id,
             name,
             kind: spec.kind ?? 'file',
-            mediaType: spec.mediaType ?? 'application/octet-stream',
-            data,
+            mediaType: mediaType ?? spec.mediaType ?? 'application/octet-stream',
+            data: Buffer.from(base64, 'base64'),
           })
           if (!published.success)
             return published
@@ -460,33 +366,14 @@ export function createJobTools({ context, files, runner, environments, browserPr
         ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         : 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   }))
-  add('office', 'office.convert', z.object({ fileId }), input => ({
-    source: input.fileId,
-    request: {},
-    output: 'result.pdf',
-    mediaType: 'application/pdf',
-  }))
-  add('office', 'office.recalculate', z.object({ fileId }), input => ({
-    source: input.fileId,
-    request: {},
-    output: 'result.xlsx',
-    mediaType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  }))
+  add('office', 'office.convert', z.object({ fileId }), input => ({ source: input.fileId, request: {} }))
+  add('office', 'office.recalculate', z.object({ fileId }), input => ({ source: input.fileId, request: {} }))
   add('ocr', 'ocr.recognize', z.object({
     fileId,
-    language: z.enum([
-      'eng',
-      'chi_sim',
-      'jpn',
-      'eng+chi_sim',
-      'eng+jpn',
-    ]).default('eng').meta({
+    language: z.enum(documentJobLanguages).default('eng').meta({
       title: toolsRunnerM('tools_field_language'),
     }),
-  }), input => ({
-    source: input.fileId,
-    request: { language: input.language },
-  }))
+  }), input => ({ source: input.fileId, request: {}, language: input.language }))
   add('browser', 'browser.navigate', z.object({ url }), input => ({
     request: { url: input.url },
     output: 'screen.png',

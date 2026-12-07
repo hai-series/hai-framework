@@ -1,12 +1,12 @@
 # hai-capacitor — 详细用法
 
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 > `@h-ai/capacitor` 是 hai-framework 的 Capacitor 原生桥接模块。设备、推送等领域操作返回 `HaiResult<T>`；TokenStorage 是直接 Promise 适配器，失败会拒绝。与 `@h-ai/api-client` 配合时，Token 仅存于原生安全存储，不回退到 Web `localStorage`。
 
 ## 运行环境
 
 > **浏览器端 / 原生 App 专用。** 在 Capacitor 原生环境（Android/iOS）中提供完整能力；`capacitor.createTokenStorage()` 仅在原生环境持久化 token，纯 Web 不做不安全回退。`capacitor.preferences` 仍可用于普通偏好数据。
+
+使用本机 JDK、Android SDK 和已有 Android 工程时，从生成的移动应用目录运行 `pnpm cap:build:android:debug`。工程根命令、Gradle wrapper 和制品位置见 [本机原生构建](../hai-build/reference.md#原生构建)。
 
 ### Android 容器打包
 

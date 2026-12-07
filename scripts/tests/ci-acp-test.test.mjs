@@ -28,7 +28,10 @@ describe('ci ACP 原生验收前置', () => {
       expect(calls[index + 1].args).toContain(`${manifest.image}:${manifest.version}`)
       expect(calls[index + 1].args).toContain('DEBIAN_MIRROR=https://deb.debian.org/debian')
     }
+    const codexBuild = calls[1].args
+    expect(codexBuild.slice(1, 3)).toEqual(['--target', 'standard'])
     expect(calls[8].args).toEqual(['--filter', '@h-ai/tools', 'test:jobs'])
+    expect(calls[10].args).toEqual(['test', '--output-logs=errors-only'])
     expect(calls[10].environment).toMatchObject({
       HAI_ACP_E2E_ENGINE: 'docker',
       HAI_ACP_E2E_IMAGE: calls[1].args.at(-2),
@@ -170,7 +173,10 @@ describe('ci ACP 原生验收前置', () => {
     const probe = calls.findIndex(call => call.command === 'codex' && call.args.includes('sandbox'))
     expect(setup).toBeGreaterThan(0)
     expect(calls[setup].args[1]).toMatch(/ci-prepare-codex-sandbox\.sh$/)
-    expect(calls.filter(call => call.command === 'podman' && call.args[0] === 'build')).toHaveLength(7)
+    const builds = calls.filter(call => call.command === 'podman' && call.args[0] === 'build')
+    expect(builds).toHaveLength(7)
+    expect(builds[0].args.slice(1, 3)).toEqual(['--target', 'standard'])
+    expect(builds[0].args.at(-2)).toBe(calls[fixtureTests].environment.HAI_ACP_E2E_IMAGE)
     expect(containerProbe).toBeGreaterThan(setup)
     expect(containerProbe).toBeLessThan(fixtureTests)
     expect(calls[containerProbe].args).toEqual(expect.arrayContaining([
@@ -178,6 +184,7 @@ describe('ci ACP 原生验收前置', () => {
       '--init',
       '--network=none',
       '--http-proxy=false',
+      '--tmpfs=/state:rw,nosuid,nodev,mode=1777,size=2m',
     ]))
     expect(calls[containerProbe].args).not.toContain('--privileged')
     expect(calls[fixtureTests].environment.HAI_ACP_E2E_ENGINE).toBe('podman')

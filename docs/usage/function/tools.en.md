@@ -249,7 +249,7 @@ To expose a tool to a model, pass the same registry to `ai.tools.adapt(registry)
 
 ### Create and read artifacts
 
-In the Agent workspace, users can save a project note in their file library or turn monthly sales figures into a table and chart they can reopen. An artifact is a saved item like these. The application calls `tools.createArtifactTools({ context, files })` on the server to connect the tools to its file library. The `files` callbacks check access, save content, and read it back. Application pages and agents call these tools through the application service. [Agent workspace integration](../development/agent.md)
+In the Agent workspace, users can save a project note in their file library or turn monthly sales figures into a table and chart they can reopen. An artifact is a saved item like these. The application calls `tools.createArtifactTools({ context, files })` on the server to connect the tools to its file library. The `files` callbacks check access, save content, and read it back. Application pages and agents call these tools through the application service. [Agent workspace integration](../development/ai-acp.en.md#agent-workspace)
 
 The host's `files` callbacks determine where files are stored. The examples on this page keep files in memory until the process exits. The Agent workspace uses `@h-ai/storage` and defaults to writing bytes to `./data/uploads` relative to the service's working directory. With a production configuration that selects `s3`, it writes bytes to the configured S3-compatible bucket. [Storage locations and file IDs](../data/tools.en.md#artifact-storage)
 

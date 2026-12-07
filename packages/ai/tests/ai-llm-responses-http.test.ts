@@ -142,6 +142,8 @@ it('映射 Responses 工具选择、参数增量与不完整终态', async () =>
     }))
     expect(received[0]?.body).toMatchObject({
       tool_choice: { type: 'function', name: 'lookup' },
+      max_output_tokens: 4096,
+      temperature: 0.7,
     })
     expect(result).toMatchObject({
       finishReason: 'length',
@@ -212,6 +214,8 @@ it('将交错的文本与图片、JSON 对象格式发送给 Responses 供应商
         path: '/v1/responses',
         body: {
           model,
+          max_output_tokens: 4096,
+          temperature: 0.7,
           input: [
             { role: 'system', content: 'Return a JSON object.' },
             {
@@ -266,6 +270,8 @@ it('向流式 Responses 供应商发送图片和完整 JSON Schema，并消费 S
         },
       ],
       response_format: { type: 'json_schema', json_schema: jsonSchema },
+      max_completion_tokens: 500,
+      temperature: null,
     })) {
       for (const choice of chunk.choices) {
         if (choice.delta.content)
@@ -282,6 +288,7 @@ it('向流式 Responses 供应商发送图片和完整 JSON Schema，并消费 S
         path: '/v1/responses',
         body: {
           model,
+          max_output_tokens: 500,
           input: [
             {
               role: 'user',
@@ -311,7 +318,13 @@ it('未指定输出格式时沿用供应商默认格式', async () => {
       {
         method: 'POST',
         path: '/v1/responses',
-        body: { model, input: messages, stream: false },
+        body: {
+          model,
+          input: messages,
+          max_output_tokens: 4096,
+          temperature: 0.7,
+          stream: false,
+        },
       },
     ])
   })

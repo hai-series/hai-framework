@@ -8,11 +8,13 @@ A data processing pipeline module for text cleaning (`clean`), chunking (`chunk`
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/datapipe`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/datapipe.en.md#quick-start).
+```sh
+pnpm add @h-ai/datapipe
+```
 
-[Dependencies and setup order](../../docs/usage/function/datapipe.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/datapipe.en.md#module-dependencies) · [Clean a long text and split it into searchable chunks](../../docs/usage/function/datapipe.en.md#quick-start)
 
 ## Configuration Reference
 

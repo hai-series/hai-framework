@@ -1,9 +1,5 @@
 # hai-ui — 详细用法
 
-HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 `httpStatus` 或状态非法时按 500 返回安全提示。手写业务错误须提供完整错误定义或显式状态，不能依赖缺省状态展示原文。
-
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 > `@h-ai/ui` 是基于 Svelte 5 Runes 的多端 UI 组件库，采用 DaisyUI v5 + Tailwind CSS v4 + Bits UI v2，提供 15 个精选 DaisyUI 主题和四套共享主题，内置中英日文 i18n 与自动导入。内置 Shiki 代码高亮、Mermaid 图表渲染、Design Token 系统和 7 个移动端组件。
 
 ## 运行环境
@@ -18,7 +14,7 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 - 使用 IAM 场景组件（登录/注册/密码/权限守卫/用户资料表单）
 - 使用 Storage 场景组件（文件上传/图片上传/头像上传/文件列表）
 - 使用 CRUD 场景组件（列表过滤、详情/编辑面板、删除确认）
-- 使用反馈提交、分页列表、双向回复和附件；持久化闭环见 [hai-feedback](../hai-feedback/SKILL.md)
+- 使用反馈提交、分页列表、双向回复和附件；接入持久化时按实际反馈宿主和已交付的 `hai-feedback` 核对
 - 渲染 AI 输出（Markdown / Mermaid 文档、代码产物预览）
 - 配置主题切换与 i18n 多语言
 - 多端平台检测与适配
@@ -575,10 +571,13 @@ const p = ui.usePlatform()
 
 - 无 SvelteKit SSR 时用 `kit.crud.define` + `ui.createCrudController` 托管 `data` / `nav`：latest-wins（seq + AbortSignal）、失败保留旧数据、并发去重、查询串回填地址栏。成功查询回填日期范围和排序，客户端未配置 `defaultPageSize` 时每页 10 条。删除前检查随本次确认取消而失效，删除请求失败时保留确认框。`<CrudPage data={c.data} nav={c.nav} loading={c.loading} loaded={c.loaded} error={c.error} onRetry={c.reload} />`。
 - `Tabs` 传 `lazy` 后未激活页签不渲染（`children` 提供 `isActivated(key)`），`onactivate(key)` 首次激活触发一次；配合 `ui.createCrudController(crud, { autoLoad: false })` 在页签首次可见时才 `load()`。
-- Toast 默认右下角浮动，由 UI 模块统一用主题语义色区分提示、成功、警告、错误，使用浅色底、细色边及类型图标，不占布局且可关闭，FIFO 队列逐条展示并从展示时计时；根布局只挂载一次 ToastContainer。六方位通过 toast.add 的 position 指定；登录、改密、保存、删除和上传等成功或失败结果均不使用行内 Alert。
-- 状态层从轻量 `@h-ai/ui/toast` 导入 `ui`，使用 `ui.toast`、`ui.notifySuccess`、`ui.notifyError`、`ui.notifyInfo`、`ui.notifyWarning`、`ui.errorMessage` 和 `ui.useToastFeedback`。在根布局单次挂载 `ToastContainer`。
-- Toast 已内置 `ui.notifySuccess` / `ui.notifyError(err, fallback?)` / `ui.notifyInfo` / `ui.notifyWarning`，业务应用无需自建 toast 工具文件。
-- `message` API 也使用 Toast 的队列和样式，`MessageContainer` 复用 `ToastContainer`，根布局只能选一个。响应式组件使用 `ui.useToastFeedback`，同类型、同内容、同编号合并；更新/清空时替换/移除该来源旧通知。所有警告和错误均交给 ToastContainer，字段只保留错误标记、读屏关联与恢复操作。默认隐藏 traceId，排查图标展开后显示编号、复制和联系支持的说明；悬停、聚焦或展开时暂停计时。普通 Error 即使自带 traceId 也使用兜底文案，编号不能证明原文可公开。
+## Toast 反馈
+
+应用从轻量 `@h-ai/ui/toast` 导入 `ui`，根布局只挂载一次 `ToastContainer` 或复用它的 `MessageContainer`。即时操作结果用 `ui.notifySuccess`、`ui.notifyError`、`ui.notifyInfo` 或 `ui.notifyWarning`。字段旁保留错误标记、读屏关联和恢复动作，持续性的 info/success 可用 Alert。
+
+Toast 默认右下角，FIFO 队列逐条展示并从展示时计时。默认 3 秒，notifyError 和 notifyWarning 默认 5 秒。`ui.toast.add` 支持六个位置，`duration: 0` 需手动关闭。悬停、聚焦或展开时暂停。验证 F8 聚焦或返回、Escape 关闭后焦点恢复，包含从 Modal 触发的提示。
+
+向 `ui.notifyError` 传原始错误对象或安全本地化文案。包装领域错误时用 Error 的 cause 保留关联，普通 Error 和 5xx 仍使用兜底。有效 traceId 在排查图标展开后查看和复制。响应式提示用 `ui.useToastFeedback` 去重，同一来源更新或清空时替换或移除旧通知。
 
 ## Design Token 系统
 
@@ -669,30 +668,11 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 
 密码登录只接收 identifier/password；AuthPanel 将 LoginForm 的 username 映射为 identifier。会话期限来自服务端 session.maxAge/refreshTokenMaxAge，不增加未实现的登录偏好字段或持久会话选择框。
 
-协议支持 `agreements.userAgreementMarkdown` 与 `privacyPolicyMarkdown` 直接从配置加载；YAML 的 `|` 保留 Markdown 段落和换行。弹窗复用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制工具。同主题同时提供正文与 URL 时优先正文，URL 可作为额外查看入口；只有 URL 时使用隔离 iframe。
+配置同时提供协议 Markdown 正文和 URL 时，弹窗先显示正文，链接提供另一个查看入口。使用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制。仅有 URL 时使用隔离 iframe。协议字段可从安装版本的公开 IAM 配置或已交付的 `hai-iam` 核对。
 
-```yaml
-agreements:
-  showOnRegister: true
-  showOnLogin: false
-  userAgreementMarkdown: |
-    # 用户协议
+AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。登录凭据错误、安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
 
-    **账户使用条款**
-
-    - 请妥善保管账户凭据。
-  privacyPolicyMarkdown: |
-    # 隐私政策
-
-    注册资料用于账户管理，会话信息用于身份认证。
-  # 可选 URL；同主题同时配置 Markdown 和 URL 时，弹窗优先显示 Markdown。
-  # userAgreementUrl: https://example.com/terms
-  # privacyPolicyUrl: https://example.com/privacy
-```
-
-
-
-AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证场景按公开 IAM 错误码显示当前 UI 语言的提示，应用自定义错误保留原文。
+开启 `config.captcha.enabled` 时保留标准认证 actions 的 `createCaptcha` 和提交字段，取消或卸载时结束当次鉴别。会话失效用 `ui.createSessionRecovery` 与 `SessionRecoveryDialog`，按原身份恢复并使用请求级回调。敏感操作用 `ui.createSensitiveActions` 与 `ReauthenticationDialog`，取消时不发业务请求，一次性证明仅用于本次请求，服务端仍核对权限与用途。
 
 AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事件后自动开放输入，避免接管时丢失早到的输入。应用无需额外的就绪适配；E2E 等待控件可编辑，并覆盖客户端脚本延迟加载的场景。
 
@@ -727,7 +707,7 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 6. **`@source` 必须配置**：未配置则 TailwindCSS 无法扫描 `@h-ai/ui` 组件中的 class，样式会丢失
 7. **响应式布局**：后台工作区和数据列表使用可用宽度，避免外壳固定 max-width 造成宽屏两侧留白。flex/grid 子项设 min-width: 0，表格在自身容器滚动；正文和登录框保留阅读宽度。至少验证 390、1440、1920、2560、3840px 的内容占宽、导航与全页溢出。
 8. **`ssr.noExternal`**：Svelte 组件及 `@h-ai/kit/client` 的 `$app/*` 路由别名需要 Vite 编译，UI 和 Kit 保持 noExternal，core 及其他纯服务端包保留原生加载；本地链接的框架包也要显式 external，避免日志、数据库等原生依赖被重复打包。sm-crypto 使用动态 CommonJS require，应放入 `ssr.external`，并以明确版本列入应用 dependencies；adapter-node 只根据直接生产依赖排除二次打包，不能仅依赖它作为框架的传递依赖。
-9. **data-* 属性透传**：公开 Svelte 组件会把调用方传入的 `data-*` 属性透传到根节点或主交互节点；测试和自动化优先直接使用 `data-testid`、`data-analytics-id`，不要为测试 ID 重复封装组件
+9. **data-* 属性透传**：公开 Svelte 组件会把调用方传入的 `data-*` 属性透传到根节点或主交互节点。包括 ACP 控件和反馈组件，`AcpStopButton` 透传到按钮，`FeedbackForm` 透传到表单，`FeedbackModal` 透传到 `dialog`。测试和自动化可直接使用 `data-testid`、`data-analytics-id`。
 
 ## 导出路径
 
@@ -760,6 +740,8 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 
 IAM 表单、AuthPanel、UserProfile、FeedbackModal 直接接收同组参数；CRUD 使用 `form={{ columns: 2, labelPosition: 'left', labelWidth: '6rem' }}`，字段支持 `colSpan` 和延迟翻译的 `validation.message: () => m.required()`。通用字段的 `label/error/hint`、Input/Textarea/Select 的 `validationMessage` 支持翻译函数。内置必填、类型、长度和范围错误由 UI 提供；应用只提供业务文案。通过 UI 的 `ui.setGlobalLocale` / `ui.createLocaleStore` 同步语言，已显示的错误随之更新；自定义提示只用于失败，不能把固定提示直接设成持续的 customValidity。FormField 或控件发送含字段名的 Toast，避免父子重复；修正后移除旧通知，关联说明以读屏可读文本保留。
 
+控件在产生输入并失焦时校验，空的未操作字段保留至提交校验。Enter 走原生表单，使用 `Button` 的 `submitHint` 提示；输入法确认不应提交。CrudEditPanel 编辑时只提交可写字段，新建按声明允许填写。保留空值、false 和 0，由服务端重新校验。文件输入用 `currentTarget.files` 读取，避免绑定本地文件路径。
+
 验证一列/双列与两种标签位置、自动/显式跨列、窄抽屉/手机、无效提交与修正、切换语言后的错误、按钮和回车提交，以及关闭重开后的状态。
 
 
@@ -782,7 +764,7 @@ IAM 表单、AuthPanel、UserProfile、FeedbackModal 直接接收同组参数；
 </Form>
 ```
 
-Node 请求/SSR 必须用 `core.i18n.runWithLocale(locale, callback)`（kit 同名方法）包裹实际异步 resolve；serv 自动建立请求语言上下文。浏览器 setGlobalLocale/createLocaleStore 继续管理应用语言，SSR 的 UI setter/store 不写全局值。显式 MessageOptions.locale 优先；进程默认语言仅在启动时设置。
+浏览器状态层从 `@h-ai/ui/i18n` 导入 `ui.setGlobalLocale` 或 `ui.createLocaleStore`。SSR 保留请求级语言上下文，组件状态不会修改进程默认语言。
 
 `@h-ai/ui/i18n` 的 `ui.createLocaleStore` 按“可解析的持久化值 → 完整 navigator.languages（再检查 navigator.language）→ defaultLocale → 支持列表首项”选择语言；首个不支持的候选不触发默认回退。匹配大小写、语言简写及逐级区域/脚本回退，返回 supportedLocales 中的配置代码；同语言多个变体按列表顺序选择。detectBrowserLocale 无实际命中返回 null，不插入框架默认值；空支持列表最终保留调用方默认值。SSR 不读取浏览器候选或修改全局语言。应用若使用 Paraglide，仍需用该项目的 setLocale 同步应用翻译；内置 UI 字典的覆盖范围不因自定义 store 列表而自动增加。
 
@@ -790,4 +772,4 @@ Node 请求/SSR 必须用 `core.i18n.runWithLocale(locale, callback)`（kit 同�
 
 新页面/较大改版由 [hai-ui-design](../hai-ui-design/SKILL.md) 记录任务、信息结构、状态与组件映射；本参考负责公开用法；[hai-ui-review](../hai-ui-review/SKILL.md) 查看真实页面。theme.css 已引入 design-tokens.css；--hai-focus-color 缺省跟随主题 primary。
 
-Tabs 提供单一 Tab 入口、方向键/Home/End、跳过禁用项和 children 内容关联。DataTable 提供 aria-sort、aria-busy、加载文字及行键盘激活。Pagination 导航与输入名称走 UI i18n，外部 page 同步跳页草稿，触摸设备扩大按钮。TableToolbar 与 CrudFilterBar 共用原生查询表单，查询/重置常驻，展开条件遵循文档焦点顺序，视图按钮带 aria-pressed；业务回调仍须实际更新对应数据和视图。Empty/Alert 可容纳长内容与恢复操作；全局样式响应减少动态效果。
+Tabs 提供单一 Tab 入口、方向键/Home/End、跳过禁用项和 children 内容关联。DataTable 提供 aria-sort、aria-busy、加载文字及行键盘激活。Pagination 导航与输入名称走 UI i18n，外部 page 同步跳页草稿，触摸设备扩大按钮。TableToolbar 与 CrudFilterBar 共用原生查询表单，查询/重置常驻，展开条件遵循文档焦点顺序，视图按钮带 aria-pressed。查询或 Enter 提交搜索及全部筛选值，编辑草稿和折叠保留输入。分页与排序沿用上次已提交的条件，重置时重新查第一页。应用实现实际的数据和视图更新。Empty/Alert 可容纳长内容与恢复操作；全局样式响应减少动态效果。

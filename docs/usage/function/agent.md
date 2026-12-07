@@ -1,6 +1,6 @@
 # Hai Agent 功能说明
 
-[配置](../configuration/agent.md) · [数据结构](../data/agent.md) · [Agent 支持清单](../development/acp-agent-compatibility.md)
+[配置](../configuration/agent.md) · [数据结构](../data/agent.md) · [Agent 支持清单](../development/ai-acp.md#agent-compatibility)
 
 Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作和交付产物的 SvelteKit 工作台。
 
@@ -80,6 +80,8 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
 | `POST /api/workspace`，`acp-config` | 更新两轮之间的原生参数 | `task`、选项 `id` 和公告的字符串或布尔 `value`。应用允许推理级别、速度类别，且受管会话须可编辑。 | 返回服务器确认的配置。运行中或会话已换绑会失败。 | `{type:'acp-config',task:taskId,id:'speed',value:true}`，选项 ID 以 Agent 公告为准。 |
 | `POST /api/workspace`，`cancel` | 停止正在跟踪的轮次 | `id` 是轮次 UUID。 | 返回停止请求状态，用后续查询确认终态。尚无回执时返回 `busy`。 | `{type:'cancel',id:turnId}` |
 
+运行中的图表是同一事件页里的 `type: 'chart'` 展示记录。结算后，`turns[].responseMessages` 按执行顺序返回助手文字和 `a2ui-surface` Activity。应用保存的是本次回复快照。切换图形或重开历史只读取快照。
+
 #### 场景：在同一会话核对发布说明并停下下一轮
 
 1. 发出「请核对发布说明并生成补丁」。回复按事件续读。Agent 上报思考和计划时，可展开思考并查看当前步骤。出现授权后选择「仅允许这次」。
@@ -96,7 +98,7 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
   → 执行结束，应用保存结果和摘要
 ```
 
-截图用例使用当前 SvelteKit 页面、真实登录和任务创建，由夹具回放 ACP 事件。运行 `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` 可生成桌面、暗色和窄屏证据。模型与真实终端的支持请按部署验证。 [浏览器用例](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 支持清单](../development/acp-agent-compatibility.md)
+截图用例使用当前 SvelteKit 页面、真实登录和任务创建，由夹具回放 ACP 事件。运行 `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` 可生成桌面、暗色和窄屏证据。模型与真实终端的支持请按部署验证。 [浏览器用例](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 支持清单](../development/ai-acp.md#agent-compatibility)
 
 <a id="assets-and-tools"></a>
 

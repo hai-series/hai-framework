@@ -1,22 +1,41 @@
-# hai-framework usage guide
+<a id="hai-framework-usage-guide"></a>
+
+# Hai Framework documentation
+
+Hai is a modular TypeScript application framework. Use the CLI to create projects with typed APIs, authentication, authorization, and data access, then integrate AI where you need it. Existing projects can adopt individual `@h-ai/*` packages. The Fullstack template shares an API contract across web, mobile, and desktop clients.
+
+[Quickstart](getting-started/README.en.md) [Framework overview](overview/README.en.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-Start with the [English creation-to-delivery workflow](getting-started/workflow.en.md) to create, run and build an app. Use the module references to look up an API or setting as you work. On the documentation site, chapters awaiting translation display the Chinese text with a notice and a link to the original.
+<a id="chapters"></a>
+<a id="start-by-task"></a>
+<a id="start-with-your-task"></a>
 
-For Core, see the [API reference](function/core.en.md), [configuration settings](configuration/core.en.md) and [data reference](data/core.en.md).
+## Learn and develop
 
-## Chapters
+| Section | What you can do |
+| --- | --- |
+| [Overview](overview/README.en.md) | Explore the framework and choose an application architecture or adoption path. |
+| [Quickstart](getting-started/README.en.md) | Create and run a local web app with sign-in. |
+| [Tutorials](getting-started/tutorial.en.md) | Build a complete example that combines data, APIs, authorization, and AI. |
+| [Development guides](development/README.en.md) | Implement pages, APIs, authentication, transactions, file uploads, model calls, or agents. |
+| [Deployment and operations](operations/README.en.md) | Build and release apps, verify deployments, and investigate feedback and incidents. |
+| [Contributing](governance/README.en.md) | Review public contracts, authorization boundaries, and verification results for framework and template changes. |
 
-1. [Understand the framework](overview/README.en.md): capabilities, boundaries, environment requirements and [six reading paths](overview/reading-paths.en.md).
-2. [Create your first deliverable](getting-started/workflow.en.md): create, run, develop, build and upgrade.
-3. [Develop business capabilities](development/README.en.md): APIs/data, authentication/UI, AI and integrations.
-4. [Manage configuration by domain](configuration/README.en.md): purpose, defaults, value differences, complete examples and actual result images.
-5. [Deploy and operate](operations/README.en.md): full/incremental updates, recovery conditions, feedback and troubleshooting.
-6. [Maintain, review security and validate](governance/README.en.md): public contracts, synchronized documentation and evidence boundaries.
-7. [Module data structures](data/README.en.md). Find tables, columns, cache keys and retention by package.
-8. [Module features](function/README.en.md). Find public entry points, usage examples and operational notes by package.
+<a id="reference"></a>
+<a id="look-up-a-module"></a>
 
-Package READMEs link to these references. Use the configuration reference for individual settings and the domain guides for tasks that involve multiple packages. GitHub Pages builds from these Markdown files and `navigation.json`.
+## Technical reference
 
-Query `pnpm view @h-ai/cli@latest version` or consult [npm](https://www.npmjs.com/package/@h-ai/cli?activeTab=versions) for the current release. Pin the returned version for reproducible installations. Main is not proof of registry availability. [Verification](governance/verification.md) distinguishes actual runs from environment-dependent work.
+Find the interfaces, settings, and storage contracts for each module. [Reference index](reference/README.en.md)
+
+| What you need | Reference |
+| --- | --- |
+| Configuration files, environment variables, defaults, and precedence | [Configuration reference](configuration/README.en.md) |
+| Module dependencies, methods, parameters, results, and examples | [API reference](function/README.en.md) |
+| Database tables, cache keys, and files managed by each module | [Data structures](data/README.en.md) |
+
+## Versions and examples
+
+The `@latest` commands use the npm distribution tag. To pin the CLI, run `pnpm view @h-ai/cli@latest version` and use that version in the create command. When adopting a package, use the public interfaces for the version installed in your project. [Environment requirements](overview/environment.en.md)

@@ -15,10 +15,10 @@
 联系表单在接口返回 `data.sent: true` 时显示发件渠道已受理，在返回 `data.deferred: true` 时显示已排队。两种情况都会清空输入。未配置邮件或发送失败时保留表单，用户可以重试或使用页面上的其他联系方式。
 
 - 🏢 **企业展示** — 首页、关于我们、服务介绍、新闻资讯、联系我们
-- 🤝 **合作登记** — 公开表单提交合作申请，管理后台审核记录
+- 🤝 **合作登记** — 公开表单提交合作申请，管理后台查询登记记录
 - 🤖 **AI 客服** — 在线智能客服对话（@h-ai/ai）
 - 💾 **数据持久化** — @h-ai/reldb（SQLite / PostgreSQL / MySQL）
-- ⚡ **缓存加速** — @h-ai/cache（memory / Redis）
+- ⚡ **会话与限流** — @h-ai/cache（memory / Redis）
 - 📂 **文件归档** — @h-ai/storage（local / S3）
 - 📧 **消息触达** — @h-ai/reach（邮件 / 短信 通知）
 - 🌍 **国际化** — Paraglide 集成，中英日文实时切换
@@ -33,9 +33,9 @@
 - 📰 新闻资讯：新闻与动态（`/news`）
 - 📞 联系我们：联系方式与留言（`/contact`）
 - 🤝 合作登记：公开合作申请表单（`/partners`）
-- 🔐 合作管理后台：登录后查看与管理登记记录（`/partners/admin`）
+- 🔐 合作管理后台：登录后分页查看、筛选和排序登记记录（`/partners/admin`）
 
-合作管理列表统一使用卡片内查询栏、独立滚动 DataTable 和底部分页；查询/Enter 提交条件，翻页和排序沿用已提交值。记录接口支持 sortBy（created_at/company_name/contact_name/cooperation_type/budget_range/status）及 sortDirection（asc/desc），排序字段通过白名单校验，缓存键包含排序条件。
+合作管理列表支持搜索、筛选、排序与分页。查询和按 Enter 提交当前条件，翻页与排序沿用已提交的条件。列表从数据库分页读取，再次查询时立即显示匹配的新登记。记录接口的 `sortBy` 只接受 `created_at`、`company_name`、`contact_name`、`cooperation_type`、`budget_range` 或 `status`，`sortDirection` 可选 `asc` 或 `desc`。
 
 #### 合作管理后台账号
 
@@ -54,7 +54,8 @@
 
 ```bash
 # 在 hai-framework monorepo 根目录
-pnpm install
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=corporate-website^...
 
 # 按 .env.example 的字段说明，在 .env.local 中仅填写需要覆盖的私有值
 
@@ -62,14 +63,16 @@ pnpm install
 pnpm --filter corporate-website dev
 ```
 
-浏览器打开 `http://localhost:5174` 即可访问。
+在浏览器打开终端显示的本地地址。
 
 #### 构建
 
 ```bash
 pnpm --filter corporate-website build
-pnpm --filter corporate-website preview
+pnpm --filter corporate-website preview --mode test
 ```
+
+本地预览加载 `.env.test`。部署运行使用实际生产环境配置。
 
 ### ⚙️ 配置
 
@@ -140,7 +143,7 @@ pnpm run deploy --env prod --build --bundle-only --output release-prod.tar
 ```bash
 pnpm --filter corporate-website dev              # 启动开发服务器
 pnpm --filter corporate-website build            # 构建生产版本
-pnpm --filter corporate-website preview          # 预览生产版本
+pnpm --filter corporate-website preview --mode test # 本地预览构建结果
 pnpm --filter corporate-website check            # Svelte + TypeScript 类型检查
 pnpm --filter corporate-website lint             # ESLint 代码检查
 pnpm --filter corporate-website test             # 运行单元测试（Vitest）

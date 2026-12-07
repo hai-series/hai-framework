@@ -2,6 +2,96 @@
 
 [简体中文](feedback.md) · [日本語](feedback.ja.md) · [Configuration](../configuration/feedback.en.md) · [Data structures](../data/feedback.en.md) · [Feedback operations](../operations/feedback.en.md)
 
+Use Feedback to store the original report and its thread. Set up the service, then use the [workflow](#feedback-workflow) to verify submission and processing.
+
+<a id="module-dependencies"></a>
+
+## Dependencies
+
+| Dependency | Purpose | When required | Setup order |
+| --- | --- | --- | --- |
+| `@h-ai/reldb` | Store reports, messages, and files | Server | Initialize RelDB before Feedback |
+| `@h-ai/kit` or `@h-ai/serv` | Mount authenticated feedback routes | HTTP service | Initialize Feedback, then give the adapter a trusted session resolver |
+| `@h-ai/ui` | Form, list, and conversation views | Svelte UI | Pass authenticated API callbacks to the components |
+
+## Quick start
+
+Install the dependencies in a Node project, save the example as `feedback-demo.mts`, and run `node feedback-demo.mts`. It uses in-memory SQLite and a fixed test identity. In an app, get the user, scope, and permissions from the authenticated session.
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
+```
+
+```ts
+import { type FeedbackContext, feedback } from '@h-ai/feedback'
+import { reldb } from '@h-ai/reldb'
+import { randomUUID } from 'node:crypto'
+import process from 'node:process'
+
+// Open the database before starting Feedback.
+const db = await reldb.init({ type: 'sqlite', database: ':memory:' })
+if (!db.success)
+  throw new Error(db.error.message)
+
+try {
+  const started = await feedback.init({ appId: 'orders' })
+  if (!started.success)
+    throw new Error(started.error.message)
+
+  const author: FeedbackContext = { scopeId: 'orders', userId: 'demo', permissions: ['feedback:create'] }
+  try {
+    // Submit a report using a freshly generated UUID. The accepted report has status pending.
+    const input = { id: randomUUID(), body: 'The order details do not open.' }
+    const submitted = await feedback.submit(input, author)
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    process.stdout.write(`${submitted.data.id} ${submitted.data.status}\n`)
+
+    // Submit again with create permission removed and expect a permission error.
+    const denied = await feedback.submit({ ...input, id: randomUUID() }, { ...author, permissions: [] })
+    if (denied.success)
+      throw new Error('Expected the request to be denied')
+    process.stdout.write(`${denied.error.code}\n`)
+  }
+  finally {
+    await feedback.close()
+  }
+}
+finally {
+  const closed = await reldb.close()
+  if (!closed.success)
+    throw new Error(closed.error.message)
+}
+```
+
+The script prints the report ID and `pending`, then the permission error code. On app shutdown, close Feedback before RelDB.
+
+In SvelteKit, mount `kit.createFeedbackHandler({ feedback, resolveContext })` as GET, POST, and PATCH. In Serv, mount `apiContract.feedback` with `serv.createFeedbackProcedures({ feedback, resolveContext })`. With host transport encryption enabled, merge the file budget for the actual mount prefix. [Kit integration](kit.en.md#protocol-integrations) · [Transport capacity](../configuration/feedback.en.md#transport-budget)
+
+<a id="feedback-capture"></a>
+
+### Integrate first-post diagnostics
+
+Mount `FeedbackModal` on the signed-in page. Pass a stable session or user identifier as `captureKey`, change it when the account changes, and unmount after sign-out. The component prepares the evidence on open. Its `onsubmit` passes the retained evidence and text to the host API. When `captureKey` is omitted, the dialog still accepts text and manual files. Pass a `getLimits` callback that reads the server’s `GET /feedback/limits`. The dialog loads limits before collecting evidence. Conversations use the same callback through `FeedbackViewActions.getLimits`.
+
+Custom clients can use the following fields in `capture` on `reports.submit`.
+
+| Field | Type and purpose |
+| --- | --- |
+| `screenshot?` | Screenshot as PNG, JPEG, or WebP. |
+| `browserLogs?` | Recent browser logs as JSON. |
+| `replay?` | Redacted JSON with a full page snapshot and subsequent events. |
+| `recording?` | WebM or MP4 video recorded with user permission. |
+| `includeServerLogs?` | Boolean, off by default. When set to `true`, the server selects any available recent logs for the authenticated submitter. |
+
+The first four fields use `name`, `contentType`, and `dataBase64`. Original file metadata uses `kind` to distinguish evidence. The client retrieves the file when the viewer opens it. [Evidence categories and examples](../data/feedback.en.md#attachment-examples)
+
+#### Which Core logs can be attached
+
+After initialization, Feedback observes Core logs in its own process and buffers records that can be associated with a trusted request. It uses `core.context.get()` at the time of logging and requires `scopeId`, `userId`, and `requestId`. The logged message itself can omit these fields. Startup logs, anonymous requests, and requests without a business scope stay outside the buffer. The log snapshot also excludes the current submit request. Only an initial report whose author opts in persists the selected logs.
+
+In a single-scope Kit application, use `core.context.run({ scopeId: 'orders' }, next)` in business requests. A Serv integration can provide the trusted scope from `createContext`. Use the same `scopeId` in `resolveContext` for feedback authorization. For example, when `user-42` browses an order in the `orders` scope, trusted-context logs from the order request can accompany that user's report. The snapshot excludes logs from other users, scopes, and instances. [Data and log buffers](../data/feedback.en.md#retention)
+
 <a id="feedback-workflow"></a>
 
 ## Complete workflow
@@ -64,67 +154,6 @@ Each send allows up to 5,000 UTF-16 code units of text, five manual attachments,
 | `feedback:read` and `feedback:process` | Handle reports from the shared list, reply, request information, and change status. |
 
 The host resolves the user, permissions, and business scope from a trusted server-side session. In the admin console, ordinary users have create permission and business operators have all three permissions.
-
-<a id="module-dependencies"></a>
-
-## Dependencies
-
-| Dependency | Purpose | When required | Setup order |
-| --- | --- | --- | --- |
-| `@h-ai/reldb` | Store reports, messages, and files | Server | Initialize RelDB before Feedback |
-| `@h-ai/kit` or `@h-ai/serv` | Mount authenticated feedback routes | HTTP service | Initialize Feedback, then give the adapter a trusted session resolver |
-| `@h-ai/ui` | Form, list, and conversation views | Svelte UI | Pass authenticated API callbacks to the components |
-
-<a id="quick-start"></a>
-
-## Quick start
-
-Connect the database, then initialize Feedback. This example assumes `author` comes from the authenticated server-side session and has `feedback:create`.
-
-```ts
-import type { FeedbackContext } from '@h-ai/feedback'
-import { feedback } from '@h-ai/feedback'
-
-const started = await feedback.init({ appId: 'orders' })
-if (!started.success)
-  throw new Error(started.error.message)
-
-export async function submitIssue(author: FeedbackContext, id: string) {
-  // The caller generates a UUID for this submission.
-  const result = await feedback.submit({ id, body: 'I cannot open my order details' }, author)
-  if (!result.success)
-    return { error: result.error }
-  return { reportId: result.data.id, status: result.data.status }
-}
-```
-
-Use the successful result's `reportId` to open the report. The initial status is `pending`. On shutdown, call `await feedback.close()` before closing RelDB.
-
-In SvelteKit, mount `kit.createFeedbackHandler({ feedback, resolveContext })` as GET, POST, and PATCH. In Serv, mount `apiContract.feedback` with `serv.createFeedbackProcedures({ feedback, resolveContext })`. With host transport encryption enabled, merge the file budget for the actual mount prefix. [Kit integration](kit.en.md#protocol-integrations) · [Transport capacity](../configuration/feedback.en.md#transport-budget)
-
-<a id="feedback-capture"></a>
-
-### Integrate first-post diagnostics
-
-Mount `FeedbackModal` on the signed-in page. Pass a stable session or user identifier as `captureKey`, change it when the account changes, and unmount after sign-out. The component prepares the evidence on open. Its `onsubmit` passes the retained evidence and text to the host API. When `captureKey` is omitted, the dialog still accepts text and manual files. Pass a `getLimits` callback that reads the server’s `GET /feedback/limits`. The dialog loads limits before collecting evidence. Conversations use the same callback through `FeedbackViewActions.getLimits`.
-
-Custom clients can use the following fields in `capture` on `reports.submit`.
-
-| Field | Type and purpose |
-| --- | --- |
-| `screenshot?` | Screenshot as PNG, JPEG, or WebP. |
-| `browserLogs?` | Recent browser logs as JSON. |
-| `replay?` | Redacted JSON with a full page snapshot and subsequent events. |
-| `recording?` | WebM or MP4 video recorded with user permission. |
-| `includeServerLogs?` | Boolean, off by default. When set to `true`, the server selects any available recent logs for the authenticated submitter. |
-
-The first four fields use `name`, `contentType`, and `dataBase64`. Original file metadata uses `kind` to distinguish evidence. The client retrieves the file when the viewer opens it. [Evidence categories and examples](../data/feedback.en.md#attachment-examples)
-
-#### Which Core logs can be attached
-
-After initialization, Feedback observes Core logs in its own process and buffers records that can be associated with a trusted request. It uses `core.context.get()` at the time of logging and requires `scopeId`, `userId`, and `requestId`. The logged message itself can omit these fields. Startup logs, anonymous requests, and requests without a business scope stay outside the buffer. The log snapshot also excludes the current submit request. Only an initial report whose author opts in persists the selected logs.
-
-In a single-scope Kit application, use `core.context.run({ scopeId: 'orders' }, next)` in business requests. A Serv integration can provide the trusted scope from `createContext`. Use the same `scopeId` in `resolveContext` for feedback authorization. For example, when `user-42` browses an order in the `orders` scope, trusted-context logs from the order request can accompany that user's report. The snapshot excludes logs from other users, scopes, and instances. [Data and log buffers](../data/feedback.en.md#retention)
 
 <a id="api-reference"></a>
 

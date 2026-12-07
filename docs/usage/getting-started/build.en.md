@@ -1,127 +1,90 @@
-# Compile, build images and package native apps
+# Verify, deploy, and upgrade
 
-<!-- translation: partial -->
+[Previous chapter](acp-tools.en.md)
 
-[First delivery](workflow.en.md) · [Previous: develop](develop.en.md) · [Next: deploy](../operations/deployment.md) · [Chinese original](build.md)
-
-Choose the target for the artifact you plan to ship. Run these commands from the generated project root.
-
-```sh
-pnpm build
-pnpm build --target image --concurrency 2
-pnpm build --target image --images web
-pnpm build --target desktop --platform windows --arch x64
-pnpm build --target app --platform android --runtime auto --debug
-pnpm build --target app --platform android --runtime auto
-```
-
-The first command compiles the source. Image builds package `serv` and/or `web`. The desktop command builds a Windows x64 release. The two Android commands build a debug installer and a release installer respectively. To build one image at a time, use `--concurrency 1`. Use `cap:sync` to synchronize web assets into the native project before packaging. Build and deploy read separate sections of [`hai.json`](../configuration/delivery.md#配置入口和角色).
-
-Choose `--image-source cn --npm-source cn` to use the configured mirrors, or set `--proxy-mode` to `inherit`, `system`, `custom`, or `none`. The initial interactive selection is saved for the project. `--yes` reuses it. [Download sources and proxies](../configuration/delivery.md#下载源和代理)
+Use the same `order-console` project. Check order creation and auditor access first, then build images for a test environment. Record both the application version and the build ID so you can find the exact artifacts later.
 
 <a id="browser-startup"></a>
+<a id="浏览器启动检测"></a>
 
-## Browser startup check
+## Test in the browser and compile
 
-A standalone script in the page's HTML checks the browser before the main app loads. A browser known to be below the minimum sees a localized update page with its detected version and a link to the vendor. After updating, revisit the site. Browsers whose version cannot be detected still attempt startup.
-
-| Browser or platform | Minimum |
-| --- | --- |
-| Chrome and Edge | 111 |
-| Firefox | 114 |
-| Safari | 16.4 |
-| iOS and iPadOS browsers | OS 16.4 |
-
-New admin, website, h5, and fullstack Web projects include the check. To add it to an existing app, copy [startup.js and its companion files](../../../packages/cli/templates/shared/browser-check/) to `static/_hai/browser-check/` for SvelteKit or `public/_hai/browser-check/` for Vite. Add the appropriate tag before the main scripts and styles.
-
-```html
-<!-- SvelteKit src/app.html -->
-<script id="hai-browser-startup" src="%sveltekit.assets%/_hai/browser-check/startup.js"></script>
-<!-- Vite Web index.html -->
-<script id="hai-browser-startup" src="./_hai/browser-check/startup.js"></script>
-```
-
-Deploy all three files under the same site path. Test a simulated old browser while blocking the main app's JavaScript and CSS, then verify normal startup on a supported browser.
-
-<a id="verify-artifact"></a>
-
-## Identify and verify the artifact
-
-The root `package.json` supplies the project name and version. An image batch goes under `.hai/build/docker/build-<project>-image-<buildId>/`. The manifest records roles, platform, the checksum, and whether the batch is partial. A successful export advances the local `latest` pointer. Rebuilding the same version creates a different build ID.
+Stop the development process and run these commands from the project root. The generated browser tests require Google Chrome. They cover the template. Use your own order tests or repeat the checks in the table.
 
 ```sh
-# Build the current project image and print the build result as JSON for automation.
-hai build --target image --json
+# Type-check the contract and lint the application.
+pnpm typecheck
+pnpm lint
+
+# Compile the contract, service, and frontend.
+pnpm build
+
+# Run template tests and browser regression checks.
+pnpm test
+pnpm test:e2e
 ```
 
-On success the CLI emits one JSON line on stdout, with `schemaVersion: 1`, absolute `artifactDir` and `manifestPath`. Progress and failures go to stderr. Use `manifest.images[].file` to locate archives within that directory. Keep each concurrent task's own result and pass its `artifactDir` to `hai deploy --artifact-dir`. Use `deploy.readDeploymentArtifact(artifactDir)` to verify archives and SHA-256 checksums.
+| Scenario | Expected result |
+| --- | --- |
+| An operator creates an order and refreshes | The amount and ID remain unchanged |
+| An auditor reads and tries to create an order | Reading succeeds. Creation returns an application-level 403 |
+| A browser below the template’s minimum opens the same app version | The local upgrade page lists the minimum version |
 
-`manifest.source` reports the observed Git commit and whether the project and build inputs had changes. A commit the CLI could not identify is `unknown`, and an incomplete dirty check gives `null`. Use a clean checkout pinned to the intended commit for traceable releases. Check `manifest.images[].platform` against the target architecture. Source builds and image builds keep runtime credentials separate. Check the target requirements before deploying a partial batch.
+<a id="verify-artifact"></a>
+<a id="统一命名"></a>
+<a id="在自动化中使用本次结果"></a>
+
+## Build images for the test environment
+
+Prepare Docker or Podman and the configuration for the target environment. An image build can produce `serv` and `web` together. Give each automation run its own result file when builds overlap.
+
+```sh
+# Invoke the CLI directly. On success stdout contains this build’s result.
+hai build --target image --json > build-result.json
+
+# Save the manifest and archive paths with the release record.
+# Replace the path with your own. Inspect the test plan without writing to the target.
+hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
+```
+
+`build-result.json` includes the batch directory in `artifactDir` and the manifest file in `manifestPath`. Check image roles, version, platform, and SHA-256 before passing the directory to `hai deploy`. A first deployment needs all its services. Check health, sign-in, existing orders, and new orders before deploying to production. Before rollback, confirm that the previous app can read the current database. [Deployment and rollback guide](../operations/deployment.en.md) · [Build and deployment configuration](../configuration/delivery.md)
+
+<a id="upgrade"></a>
+
+## Upgrade the same app
+
+Keep the current lockfile and configuration on an upgrade branch. Preflight a published target release and read the report for differences across packages, configuration, and Skills.
+
+```sh
+# Set the variable to the exact version you reviewed. This command inspects the project.
+target_version=$(pnpm view @h-ai/cli@latest version)
+hai upgrade "$target_version"
+```
+
+Check `releaseComplete`, `releases`, and your customizations in the report. Apply one verification plan to dependency and configuration changes. Migrate a copy of the data and verify sign-in, existing orders, and audit logs. Keep the previous image and pre-release backup for recovery where the rollback plan permits it. [CLI preflight reference](../function/cli.en.md)
 
 <a id="native-builds"></a>
+<a id="原生和离线条件"></a>
 
-## Package a native app
+## Native builds and offline prerequisites
 
-Use `--runtime auto`, `docker`, or `podman` to build Android in a container. A first debug build can generate an Android shell in the work copy. Release builds need the existing Android project and signing variables `HAI_ANDROID_KEYSTORE`, `HAI_ANDROID_STORE_PASSWORD`, `HAI_ANDROID_KEY_ALIAS`, and `HAI_ANDROID_KEY_PASSWORD`. Inject passwords through the build process or CI. Use macOS and Xcode to sign and export iOS, and Tauri on the appropriate system for desktop.
+This tutorial generates a web frontend. For an app or desktop host, select the corresponding frontend when scaffolding a project and reuse the shared orders page. To add a host to an existing project, refer to the matching template version. Android requires the SDK and JDK or a container. iOS requires macOS and Xcode. Desktop needs the target’s Tauri toolchain.
 
-The default is a release. `--debug` selects a debug build. Each platform and build type writes its own batch and `latest` under `.hai/build/app/` or `.hai/build/desktop/`. Prepare base images and dependency caches before building offline.
+```sh
+# In a project with the relevant host enabled, build a debug package and install it on a device.
+pnpm build --target app --platform android --runtime auto --debug
+# Build a Linux x64 desktop package on a Linux host.
+pnpm build --target desktop --platform linux --arch x64
+```
 
-Core's `name` sets the Capacitor display name and the Tauri product name and main window title. The build resolves `HAI_CORE_NAME` with the same precedence as other Core settings. Fullstack projects read the server workspace's `_core.yml` and project-root environment files. Existing native projects also need their platform display-name setting updated and a new installer built. Native package naming, environment selection, and per-window overrides are covered in the [Chinese original](build.md#原生应用名称).
+<a id="原生应用名称"></a>
+
+### Native app name
+
+Full-stack native hosts get their display name from the service package’s `config/_core.yml`. Override it with `HAI_CORE_NAME`. The project identity and version come from its `package.json`. For existing native projects, also update the Android or iOS display name.
 
 <a id="desktop-updates"></a>
 
-### Desktop app updates
+### Desktop updates
 
-The desktop example and newly generated Fullstack Desktop apps support optional updates for Linux x64 AppImage and Windows x64 NSIS releases. Updates are off by default. An enabled app checks once at startup and shows a notification when a newer version is available. Users can open **About** before signing in to see the current version or check manually. They can postpone the update. Download and installation start after they confirm **Download and install**. Save your work before confirming. On Linux, choose **Restart now** after installation. On Windows, the app closes during installation. Check the version after opening the app again.
-
-![About shows version 1.0.1 and confirms it is up to date after updating and restarting the Linux desktop sample](../images/desktop-update-linux.png)
-
-This example updates a Fullstack project called `orders` from `1.2.0` to `1.3.0` on Linux x64. Run the commands from the project root. On Windows, use `pnpm.cmd` in PowerShell.
-
-1. Generate a Tauri update signing key for this app. Replace the example path with an existing protected directory outside the project. Keep the private key and its password for future releases. The app needs the contents of the `.pub` file.
-
-   ```sh
-   # Create orders.key and orders.key.pub. Use the same private key for later releases.
-   pnpm --filter orders-desktop tauri signer generate -w "$HOME/release-secrets/orders.key"
-   ```
-
-2. Merge these fields into `apps/orders-desktop/src-tauri/tauri.linux.conf.json`. On Windows, use `tauri.windows.conf.json` in the same directory. Fill `pubkey` with the contents of the `.pub` file, and set the update manifest's HTTPS URL without credentials, a query string, or a fragment. These settings ship with the release. Keep the Tauri `identifier`, feed URL, and public key consistent across versions. `requireSignedVersion` requires the signed version to match the version in the manifest. Redirects for the manifest and installer must also use HTTPS.
-
-   ```json
-   {
-     "plugins": {
-       "updater": {
-         "endpoints": ["https://releases.example.com/orders/linux/latest.json"],
-         "pubkey": "REPLACE_WITH_PUBLIC_KEY_CONTENT",
-         "requireSignedVersion": true
-       }
-     }
-   }
-   ```
-
-3. Set `package.json.version` in the project root to `1.3.0` and build on the target operating system. The CLI prints the archive paths. On Linux, copy the `.AppImage` to the release directory for signing. On Windows, use `--platform windows`, select the `*-setup.exe` file, and apply Windows code signing first if required. Keep `bundle.createUpdaterArtifacts` at its disabled default. In a separate signing step, supply the private key via `TAURI_SIGNING_PRIVATE_KEY` and its password, if set, via `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-
-   ```sh
-   # Build the Linux x64 package using the root package.json version. Stop if this fails.
-   pnpm build --target desktop --platform linux --arch x64
-   # Sign the staged AppImage. Tauri writes an .AppImage.sig file beside it.
-   pnpm --filter orders-desktop tauri signer sign --app-version 1.3.0 "$HOME/release/orders-linux-x64-release-1.3.0.AppImage"
-   ```
-
-4. Upload the release file to a distinct HTTPS URL for this platform and version, then publish `latest.json` to the URL configured in step 2. Replace `signature` with the contents of the generated `.sig` file. For Windows, use a separate release directory and feed such as `https://releases.example.com/orders/windows/latest.json`. Put the NSIS URL and signature under `windows-x86_64`. To share a feed, merge both platform entries for the same version before publishing. After the user confirms, the app downloads, verifies, and installs the release. See the [Tauri update manifest format](https://v2.tauri.app/plugin/updater/#static-json-file).
-
-   ```json
-   {
-     "version": "1.3.0",
-     "platforms": {
-       "linux-x86_64": {
-         "url": "https://releases.example.com/orders/linux/1.3.0/orders-linux-x64-release-1.3.0.AppImage",
-         "signature": "REPLACE_WITH_SIGNATURE_FILE_CONTENT"
-       }
-     }
-   }
-   ```
-
-In an isolated target environment, launch `1.2.0` with the same feed and public key. On Linux, put the AppImage in a writable directory, add execute permission, and run it directly. On Windows, install the older release with NSIS. Use a test feed to verify postponement, installation, and the new version shown after reopening the app. Also check an up-to-date installation, an unreachable feed, a missing package for the target platform, and a mismatch in the signature or signed version. For the repository example, the manual [Desktop update package](../../../.github/workflows/desktop-update.yml) workflow can produce the release file, signature, and manifest.
-
-Before delivery, check the new installer on the target device and verify the image checksums, user flow, and persistent data for a server release.
+Linux x64 AppImage and Windows x64 NSIS support optional updates. Prepare a protected signing key and an HTTPS update manifest. Verify the prompt, signature, installation, and the version after restart on an isolated device. [Desktop update configuration](../configuration/experience.md)

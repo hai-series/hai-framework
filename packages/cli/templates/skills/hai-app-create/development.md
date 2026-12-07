@@ -22,7 +22,9 @@ README 编辑先读章节，把功能说明与示例合并到对应章节；新�
 
 ### 页面与布局
 
-每个模板只安装实际使用的模块：admin/h5 包含认证、验证码及找回密码通知，以及数据库、缓存、加密依赖；website 只包含 Core/Kit/UI；API 包含认证、通知、上传和反馈；fullstack 保留管理后台的认证、审计、存储、通知、调度和反馈；mobile-app 只使用客户端能力。AI、payment、vecdb、datapipe 不默认安装。所有项目保留完整模块 YAML 和 `.env.example`，未启用项以注释提供，只有已启用项进入公共环境默认值。后续添加对应依赖、取消所需配置注释，再接入初始化、关闭及业务路由；添加依赖不会自动启用功能。无交互创建项目使用 `hai create --defaults`。执行 `hai deploy --yes` 时使用已保存的部署配置。
+每个模板只安装实际使用的模块：admin/h5 包含认证、验证码及找回密码通知，以及数据库、缓存、加密依赖；website 只包含 Core/Kit/UI；API 包含认证、通知、上传和反馈；fullstack 保留管理后台的认证、审计、存储、通知、调度和反馈；mobile-app 只使用客户端能力。AI、payment、vecdb、datapipe 不默认安装。所有项目保留完整模块 YAML 和 `.env.example`，未启用项以注释提供，只有已启用项进入公共环境默认值。后续添加对应依赖、取消所需配置注释，再接入初始化、关闭及业务路由；添加依赖不会自动启用功能。
+
+无交互创建项目使用 `hai create --defaults`。使用 `--no-deploy` 时生成源码和镜像构建入口，省略部署依赖、部署脚本和 `hai.json` 的 `deploy` 配置。包含部署工具的工程可以用 `hai deploy --yes` 复用已保存的部署配置。
 
 website默认SSR；静态发布须先移除服务端业务依赖、初始化及API/actions。静态构建与实际路径验证按[hai-build](../hai-build/SKILL.md)。
 
@@ -62,8 +64,10 @@ YAML 使用 `${HAI_DB_TYPE:sqlite}` 等显式引用，冒号后是未配置时�
 
 | 入口             | 开发       | 测试环境                 | 生产环境                                      |
 | ---------------- | ---------- | ------------------------ | --------------------------------------------- |
-| Vite / SvelteKit | `pnpm dev` | `pnpm dev:test`          | `pnpm dev:prod` 预览；build 不选择环境 |
+| Vite / SvelteKit | `pnpm dev` | `pnpm dev:test`          | `pnpm dev:prod` 使用生产配置运行开发服务器 |
 | Node service     | `pnpm dev` | 构建后 `pnpm start:test` | 构建后 `pnpm start:prod`                      |
+
+单包 Vite / SvelteKit 工程可先运行 `pnpm build`，再用 `pnpm preview --mode test` 本机预览构建结果。独立 `mobile-app` 开发和预览时需要先启动兼容的 API 工程。默认将请求代理到 `http://127.0.0.1:3000`，可用 `SERVICE_BASE_URL` 指定服务地址，登录账号来自后端的开发环境。
 
 `hai create` 为启用传输加密的服务端项目分别生成开发、测试和生产的 SM2 密钥环。开发、测试示例值保存在可提交的 `.env.dev`、`.env.test`，克隆后即可运行；生产密钥保存在不提交的 `.env.prod.local`。`.env.test` 明确声明 `HAI_E2E=1`，使构建后的测试预览可以使用其本地测试后端；开发和生产模式不设置此开关。初始账号密码仍保存在各模式私有文件，保留已有密码。同环境节点共享 ring 和 registry，运行时不生成或轮换。模板默认 `pretty`，需要 JSON 时设置 `HAI_CORE_LOGGING_FORMAT`。启动失败按模块、错误码和字段路径排查；监听冲突检查 `EADDRINUSE` 的地址与端口。
 
@@ -135,7 +139,7 @@ HAI_DB_SSL=require
 
 ## CLI 安装与命令
 
-CLI 的 npm 包名是 `@h-ai/cli`，安装后提供 `hai` 命令。使用脚手架前先全局安装并确认版本；PowerShell 中使用 `pnpm.cmd` 执行 pnpm 命令。
+CLI 的 npm 包名是 `@h-ai/cli`，安装后提供 `hai` 命令。先确认现有 CLI 的版本与目标模板匹配。工程已有兼容的本地 CLI 时可用 `pnpm exec hai`，没有可用 CLI 时再安装所需版本。PowerShell 使用 `pnpm.cmd` 执行 pnpm 命令。
 
 ```bash
 pnpm add -g @h-ai/cli

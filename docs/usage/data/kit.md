@@ -46,7 +46,7 @@ Kit 自身创建 0 张数据库表。订单、报表等业务数据由应用保�
 
 ## 缓存
 
-启用 Redis 限流时，Serv 和 Kit 都使用下表的一类键。设限流主体 `key` 为可信客户端 IP（默认）或应用生成的分组键。框架用 `SHA-256(JSON.stringify([namespace, windowMs, key]))` 生成十六进制 `digest`，Cache 在 Redis 键前添加 `keyPrefix`。多个实例连接同一 Redis 数据库，且前缀、命名空间、窗口和主体相同时，会更新同一条记录。进程内存储按进程计数；它不会写入 Redis。密钥登记和防重放记录由 [Crypto](crypto.md) 管理。 [限流接入](../getting-started/kit.md#orders-console-access)
+启用 Redis 限流时，Serv 和 Kit 都使用下表的一类键。设限流主体 `key` 为可信客户端 IP（默认）或应用生成的分组键。框架用 `SHA-256(JSON.stringify([namespace, windowMs, key]))` 生成十六进制 `digest`，Cache 在 Redis 键前添加 `keyPrefix`。多个实例连接同一 Redis 数据库，且前缀、命名空间、窗口和主体相同时，会更新同一条记录。进程内存储按进程计数；它不会写入 Redis。密钥登记和防重放记录由 [Crypto](crypto.md) 管理。 [限流配置](../configuration/kit.md#http-rate-limit)
 
 | 键或类别 | 用途 | 默认有效期与清理 |
 | --- | --- | --- |

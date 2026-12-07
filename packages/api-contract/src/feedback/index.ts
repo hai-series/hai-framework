@@ -45,7 +45,15 @@ export type {
 } from './feedback-schemas.js'
 export type { FeedbackContext, FeedbackHttpOperations } from './feedback-types.js'
 
-/** 仅装配反馈路由的子路径，适用于客户端。 */
+/**
+ * 反馈子路径为客户端提供路由和文件传输预算，也供服务端创建部署限额校验器。
+ * @example
+ * ```ts
+ * import { apiContract } from '@h-ai/api-contract/feedback'
+ * const submit = apiContract.feedback.reports.submit
+ * const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api')
+ * ```
+ */
 export const apiContract = {
   feedback: feedbackContract,
   feedbackTransportRoutes,

@@ -101,7 +101,7 @@
           ? 'page'
           : undefined}>{m.site_home()}</a>
         <a href={resolve('/docs/[...slug]', {
-          slug: localizedDocSlug('getting-started/create', locale),
+          slug: localizedDocSlug('getting-started', locale),
         })}>{m.site_quickstart()}</a>
         <a href={resolve('/docs/[...slug]', {
           slug: localizedDocSlug('', locale),
@@ -110,7 +110,7 @@
       </nav>
       <div class='header-actions' inert={!interactive}>
         <button class='search-trigger' type='button' onclick={() => { searchOpen = true }} aria-label={m.site_search_title()}><span class='icon-[tabler--search] size-4' aria-hidden='true'></span><span>{m.site_search_title()}</span></button>
-        <LanguageSwitch currentLanguage={locale} onchange={changeLanguage} />
+        <LanguageSwitch class='site-language-switch' currentLanguage={locale} onchange={changeLanguage} />
         <ThemeSelector currentTheme={theme} {themeIds} onchange={changeTheme} compact grouped={false} />
       </div>
     </div>

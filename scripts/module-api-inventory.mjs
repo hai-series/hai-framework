@@ -556,24 +556,23 @@ export function inspectSourceModuleApi(repository) {
 
 /** 写入或校验稳定快照；符号变化必须经审查后重新生成。 */
 function main() {
+  const checkOnly = process.argv.includes('--check')
   const inventory = inspectModuleApi(root)
-  const outputs = [
-    ['scripts/generated/module-api-inventory.json', `${JSON.stringify(inventory, null, 2)}\n`],
-    [
-      'scripts/generated/module-api-inventory.md',
-      markdown(inventory),
-    ],
-  ]
   const errors = [
     ...inspectSourceModuleApi(root).errors,
     ...inventory.errors,
   ]
-  for (const [path, content] of outputs) {
-    const file = join(root, path)
-    const checkOnly = process.argv.includes('--check')
-    const changed = updateSnapshot(file, content, checkOnly)
-    if (process.argv.includes('--check')) {
-      if (changed)
+  if (checkOnly || !errors.length) {
+    const outputs = [
+      ['scripts/generated/module-api-inventory.json', `${JSON.stringify(inventory, null, 2)}\n`],
+      [
+        'scripts/generated/module-api-inventory.md',
+        markdown(inventory),
+      ],
+    ]
+    for (const [path, content] of outputs) {
+      const changed = updateSnapshot(join(root, path), content, checkOnly)
+      if (checkOnly && changed)
         errors.push(`API inventory is stale: ${path}`)
     }
   }

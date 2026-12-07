@@ -1,6 +1,6 @@
 # Hai Agent API Reference
 
-[Configuration](../configuration/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/acp-agent-compatibility.md)
+[Configuration](../configuration/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 Hai Agent is a SvelteKit workbench for signed-in users to create tasks, work with managed agents, review tool requests, and deliver artifacts.
 
@@ -96,7 +96,7 @@ Browser submits a turn UUID
   → App saves the final result and event summary
 ```
 
-The test signs in and creates tasks in the real SvelteKit app, then replays ACP events from a fixture. Run `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` for desktop, dark, and narrow-screen screenshots. Verify real model and terminal support against the deployment. [Browser test](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent compatibility](../development/acp-agent-compatibility.md)
+The test signs in and creates tasks in the real SvelteKit app, then replays ACP events from a fixture. Run `pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` for desktop, dark, and narrow-screen screenshots. Verify real model and terminal support against the deployment. [Browser test](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 <a id="assets-and-tools"></a>
 

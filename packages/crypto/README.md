@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/crypto`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/crypto.md#quick-start)。
+```sh
+pnpm add @h-ai/crypto
+```
 
-[依赖与接入顺序](../../docs/usage/function/crypto.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/crypto.md#module-dependencies) · [初始化后执行加解密并检查结果](../../docs/usage/function/crypto.md#quick-start)
 
 ## 配置清单
 

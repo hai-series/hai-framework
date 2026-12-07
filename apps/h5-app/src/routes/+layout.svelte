@@ -116,7 +116,7 @@
           },
           {
             id: 'cart',
-            label: m.tab_cart(),
+            label: m.cart_title(),
             iconClass: 'icon-[tabler--shopping-cart]',
           },
           {

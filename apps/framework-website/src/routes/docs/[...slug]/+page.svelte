@@ -37,7 +37,7 @@
       </p>
     {/if}
     {#if hasScreenshots}<p class='document-image-hint'>{m.site_screenshot_hint()}</p>{/if}
-    <article class='documentation-content' lang={data.document.sourceLocale}>
+    <article class='documentation-content' class:documentation-home={docSlug(data.document.file, 'zh-CN') === ''} lang={data.document.sourceLocale}>
       {#each data.document.sections as section, index (index)}
         <section id={section.id}>
           <MarkdownRenderer content={section.html} allowHtmlTags />

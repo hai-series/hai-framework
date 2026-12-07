@@ -2,6 +2,98 @@
 
 [简体中文](feedback.md) · [English](feedback.en.md) · [設定](../configuration/feedback.ja.md) · [データ構造](../data/feedback.ja.md) · [フィードバックの運用](../operations/feedback.ja.md)
 
+Feedback は最初の問題票とその後の会話を保存します。サービスを接続し、[全体の流れ](#feedback-workflow)で送信と対応を確認します。
+
+<a id="module-dependencies"></a>
+
+## 依存関係
+
+| 依存先 | 用途 | 利用条件 | 初期化順序 |
+| --- | --- | --- | --- |
+| `@h-ai/reldb` | 投稿、メッセージ、添付を保存 | サーバー | RelDB の後に Feedback を初期化 |
+| `@h-ai/kit` または `@h-ai/serv` | 認証付きルートを公開 | HTTP サービス | Feedback の初期化後、信頼できるセッション解決関数を渡す |
+| `@h-ai/ui` | 入力フォーム、一覧、会話の表示 | Svelte の画面 | 認証付き API をコールバックとして渡す |
+
+<a id="quick-start"></a>
+
+## クイックスタート
+
+Node プロジェクトに依存パッケージを追加し、`feedback-demo.mts` として保存して `node feedback-demo.mts` を実行します。インメモリー SQLite と固定のテスト用ユーザーを使います。実際のアプリではユーザー、範囲、権限を認証済みセッションから取得します。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
+```
+
+```ts
+import { type FeedbackContext, feedback } from '@h-ai/feedback'
+import { reldb } from '@h-ai/reldb'
+import { randomUUID } from 'node:crypto'
+import process from 'node:process'
+
+// 関係データベースを開き、成功してから Feedback を初期化する。
+const db = await reldb.init({ type: 'sqlite', database: ':memory:' })
+if (!db.success)
+  throw new Error(db.error.message)
+
+try {
+  const started = await feedback.init({ appId: 'orders' })
+  if (!started.success)
+    throw new Error(started.error.message)
+
+  const author: FeedbackContext = { scopeId: 'orders', userId: 'demo', permissions: ['feedback:create'] }
+  try {
+    // 生成した UUID で送信する。受付後のレポートは pending になる。
+    const input = { id: randomUUID(), body: 'The order details do not open.' }
+    const submitted = await feedback.submit(input, author)
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    process.stdout.write(`${submitted.data.id} ${submitted.data.status}\n`)
+
+    // 作成権限を外して再度送信し、権限エラーを確認する。
+    const denied = await feedback.submit({ ...input, id: randomUUID() }, { ...author, permissions: [] })
+    if (denied.success)
+      throw new Error('Expected the request to be denied')
+    process.stdout.write(`${denied.error.code}\n`)
+  }
+  finally {
+    await feedback.close()
+  }
+}
+finally {
+  const closed = await reldb.close()
+  if (!closed.success)
+    throw new Error(closed.error.message)
+}
+```
+
+受付 ID と `pending`、続けて権限エラーコードが表示されます。アプリを停止するときは Feedback、RelDB の順に閉じます。
+
+SvelteKit は `kit.createFeedbackHandler({ feedback, resolveContext })` を GET、POST、PATCH に割り当てます。Serv は `serv.createFeedbackProcedures({ feedback, resolveContext })` で `apiContract.feedback` を公開します。暗号化を有効にする場合は、実際にマウントするパスに合わせてファイル用トランスポートの上限をマージします。 [Kit の接続](kit.ja.md#protocol-integrations) · [トランスポート容量](../configuration/feedback.ja.md#transport-budget)
+
+<a id="feedback-capture"></a>
+
+### 初回投稿の資料を組み込む
+
+ログイン後のページに `FeedbackModal` を配置します。`captureKey` にセッションまたは利用者の固定識別子を渡し、アカウントが変わったら更新し、ログアウト時にコンポーネントを外します。ダイアログを開くと資料を準備し、`onsubmit` で残した資料と本文をホストの API に渡します。`captureKey` を省略した場合も、本文と手動添付を送れます。 サーバーの `GET /feedback/limits` を読む関数を `getLimits` に渡すと、上限を取得してから資料を収集します。会話も `FeedbackViewActions.getLimits` で同じ関数を使います。
+
+独自クライアントでは `reports.submit` の `capture` に次の項目を指定できます。
+
+| 項目 | 型と用途 |
+| --- | --- |
+| `screenshot?` | PNG、JPEG、WebP のスクリーンショット。 |
+| `browserLogs?` | 直近のブラウザーログの JSON。 |
+| `replay?` | ページ全体のスナップショットとそれ以降の操作を含む、マスキング済みの JSON。 |
+| `recording?` | 利用者が許可した WebM または MP4 動画。 |
+| `includeServerLogs?` | 真偽値。既定では添付しません。`true` の場合、認証済みの投稿者の直近のログをサーバーから取得します。 |
+
+最初の四項目は `name`、`contentType`、`dataBase64` で指定します。添付メタデータの `kind` で資料の種類を区別し、閲覧時にファイルを個別に取得します。 [添付の種類と例](../data/feedback.ja.md#attachment-examples)
+
+#### 添付できる Core ログ
+
+Feedback は初期化後に自身のプロセスの Core ログを監視し、信頼できるリクエストに関連付けられるレコードをメモリに保持します。ログの書き込み時の `core.context.get()` に `scopeId`、`userId`、`requestId` が必要です。ログメッセージ自体にはこれらの項目を出力する必要はありません。起動ログ、匿名リクエスト、業務スコープのないリクエストはバッファーの対象外です。送信中のリクエストも添付から除外します。選択されたログは、投稿者が追加を選んだ初回投稿にだけ保存されます。
+
+業務スコープが一つの Kit アプリでは、業務リクエストに `core.context.run({ scopeId: 'orders' }, next)` を使用できます。Serv では `createContext` で信頼できるスコープを渡せます。フィードバックの認可を行う `resolveContext` でも同じ `scopeId` を使います。たとえば `user-42` が `orders` スコープで注文を開いた場合、信頼できるコンテキストが設定された注文 API のログを、その利用者の投稿に添付できます。別の利用者、スコープ、インスタンスのログは対象外です。 [データとログバッファー](../data/feedback.ja.md#retention)
+
 <a id="feedback-workflow"></a>
 
 ## 全体の流れ
@@ -64,67 +156,6 @@
 | `feedback:read` と `feedback:process` | 共通一覧から処理し、返信、情報追加の依頼、状態変更ができます。 |
 
 ホストは信頼できるサーバー側セッションから利用者、権限、業務スコープを決定します。管理コンソールでは一般利用者に投稿権限を、業務担当者に三つの権限を付与します。
-
-<a id="module-dependencies"></a>
-
-## 依存関係
-
-| 依存先 | 用途 | 利用条件 | 初期化順序 |
-| --- | --- | --- | --- |
-| `@h-ai/reldb` | 投稿、メッセージ、添付を保存 | サーバー | RelDB の後に Feedback を初期化 |
-| `@h-ai/kit` または `@h-ai/serv` | 認証付きルートを公開 | HTTP サービス | Feedback の初期化後、信頼できるセッション解決関数を渡す |
-| `@h-ai/ui` | 入力フォーム、一覧、会話の表示 | Svelte の画面 | 認証付き API をコールバックとして渡す |
-
-<a id="quick-start"></a>
-
-## クイックスタート
-
-データベースに接続してから Feedback を起動します。下の `author` はサーバーが認証済みセッションから取得し、`feedback:create` を持ちます。
-
-```ts
-import type { FeedbackContext } from '@h-ai/feedback'
-import { feedback } from '@h-ai/feedback'
-
-const started = await feedback.init({ appId: 'orders' })
-if (!started.success)
-  throw new Error(started.error.message)
-
-export async function submitIssue(author: FeedbackContext, id: string) {
-  // 呼び出し側が今回の投稿のために UUID を発行する。
-  const result = await feedback.submit({ id, body: '注文の詳細を開けません' }, author)
-  if (!result.success)
-    return { error: result.error }
-  return { reportId: result.data.id, status: result.data.status }
-}
-```
-
-成功時の `reportId` で投稿の詳細を開けます。初回の状態は `pending` です。アプリを終了するときは RelDB を閉じる前に `await feedback.close()` を実行します。
-
-SvelteKit は `kit.createFeedbackHandler({ feedback, resolveContext })` を GET、POST、PATCH に割り当てます。Serv は `serv.createFeedbackProcedures({ feedback, resolveContext })` で `apiContract.feedback` を公開します。暗号化を有効にする場合は、実際にマウントするパスに合わせてファイル用トランスポートの上限をマージします。 [Kit の接続](kit.ja.md#protocol-integrations) · [トランスポート容量](../configuration/feedback.ja.md#transport-budget)
-
-<a id="feedback-capture"></a>
-
-### 初回投稿の資料を組み込む
-
-ログイン後のページに `FeedbackModal` を配置します。`captureKey` にセッションまたは利用者の固定識別子を渡し、アカウントが変わったら更新し、ログアウト時にコンポーネントを外します。ダイアログを開くと資料を準備し、`onsubmit` で残した資料と本文をホストの API に渡します。`captureKey` を省略した場合も、本文と手動添付を送れます。 サーバーの `GET /feedback/limits` を読む関数を `getLimits` に渡すと、上限を取得してから資料を収集します。会話も `FeedbackViewActions.getLimits` で同じ関数を使います。
-
-独自クライアントでは `reports.submit` の `capture` に次の項目を指定できます。
-
-| 項目 | 型と用途 |
-| --- | --- |
-| `screenshot?` | PNG、JPEG、WebP のスクリーンショット。 |
-| `browserLogs?` | 直近のブラウザーログの JSON。 |
-| `replay?` | ページ全体のスナップショットとそれ以降の操作を含む、マスキング済みの JSON。 |
-| `recording?` | 利用者が許可した WebM または MP4 動画。 |
-| `includeServerLogs?` | 真偽値。既定では添付しません。`true` の場合、認証済みの投稿者の直近のログをサーバーから取得します。 |
-
-最初の四項目は `name`、`contentType`、`dataBase64` で指定します。添付メタデータの `kind` で資料の種類を区別し、閲覧時にファイルを個別に取得します。 [添付の種類と例](../data/feedback.ja.md#attachment-examples)
-
-#### 添付できる Core ログ
-
-Feedback は初期化後に自身のプロセスの Core ログを監視し、信頼できるリクエストに関連付けられるレコードをメモリに保持します。ログの書き込み時の `core.context.get()` に `scopeId`、`userId`、`requestId` が必要です。ログメッセージ自体にはこれらの項目を出力する必要はありません。起動ログ、匿名リクエスト、業務スコープのないリクエストはバッファーの対象外です。送信中のリクエストも添付から除外します。選択されたログは、投稿者が追加を選んだ初回投稿にだけ保存されます。
-
-業務スコープが一つの Kit アプリでは、業務リクエストに `core.context.run({ scopeId: 'orders' }, next)` を使用できます。Serv では `createContext` で信頼できるスコープを渡せます。フィードバックの認可を行う `resolveContext` でも同じ `scopeId` を使います。たとえば `user-42` が `orders` スコープで注文を開いた場合、信頼できるコンテキストが設定された注文 API のログを、その利用者の投稿に添付できます。別の利用者、スコープ、インスタンスのログは対象外です。 [データとログバッファー](../data/feedback.ja.md#retention)
 
 <a id="api-reference"></a>
 

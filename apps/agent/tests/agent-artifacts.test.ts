@@ -1,16 +1,21 @@
 import type { AgentResource } from '#lib/workspace.js'
+import { Buffer } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
 import { HaiReldbError, reldb } from '@h-ai/reldb'
 import { HaiStorageError, storage } from '@h-ai/storage'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { artifactDocument, artifactMedia } from '#lib/server/artifact-http.js'
 import { artifactStore } from '#lib/server/artifacts.js'
-import { initWorkspace, listResources, owner } from '#lib/server/data.js'
-import { readFile } from '#lib/server/resources.js'
+import { initWorkspace, insertTask, listResources, owner, writeTask } from '#lib/server/data.js'
+import { jobFiles, readFile, saveFile } from '#lib/server/resources.js'
+import { settingsSchema } from '#lib/workspace.js'
 import { POST } from '../src/routes/api/workspace/+server.js'
 
 let directory: string
@@ -281,6 +286,113 @@ it('rolls back both artifacts on batch cancellation before commit', async () => 
   expect((await listResources('alice', 'artifact')).items).toEqual([])
   const objects = await storage.dir.list()
   expect(objects.success && objects.data.files).toEqual([])
+})
+
+it.each(['after acquiring the lock', 'before committing'] as const)('rolls back a cancelled save %s', async (boundary) => {
+  const created = await artifactStore.create('alice', { title: 'notes.md', kind: 'markdown', content: 'Original' })
+  const abort = new AbortController()
+  const begin = reldb.tx.begin.bind(reldb.tx)
+  vi.spyOn(reldb.tx, 'begin').mockImplementationOnce(async () => {
+    const transaction = await begin()
+    if (transaction.success) {
+      const execute = transaction.data.execute.bind(transaction.data)
+      vi.spyOn(transaction.data, 'execute').mockImplementation(async (sql, params) => {
+        const written = await execute(sql, params)
+        const reached = boundary === 'after acquiring the lock'
+          ? sql.includes('SET created_at = created_at')
+          : sql.includes('SET data = ?')
+        if (written.success && reached)
+          abort.abort()
+        return written
+      })
+    }
+    return transaction
+  })
+  await expect(artifactStore.save('alice', { id: created.id, baseVersion: 1, content: 'Cancelled' }, abort.signal))
+    .rejects
+    .toMatchObject({ name: 'AbortError' })
+  expect(await artifactStore.history('alice', created.id)).toEqual([created])
+  const objects = await storage.dir.list()
+  expect(objects.success && objects.data.files).toHaveLength(1)
+})
+
+it('checks current MCP permissions again when reading and publishing a queued job', async () => {
+  const principal = { tenantId: 'agent', userId: 'alice' }
+  const user = owner(principal)
+  const account = {
+    id: principal.userId,
+    username: principal.userId,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  }
+  const getUser = vi.fn<typeof iam.user.getUser>().mockResolvedValue(core.ok({ ...account, accountStatus: 'active' }))
+  vi.spyOn(iam, 'user', 'get').mockReturnValue({ ...iam.user, getUser })
+  vi.spyOn(core.config, 'get').mockReturnValue({
+    tools: [
+      {
+        id: 'office',
+        serviceId: 'office',
+        tool: 'office.convert',
+        description: 'Convert',
+        inputSchema: {},
+        fileArguments: ['fileId'],
+      },
+    ],
+  })
+  const task = await insertTask(user, randomUUID(), settingsSchema.parse({
+    tools: ['mcp_office'],
+  }))
+  const taskId = 'session'
+  await writeTask(user, { ...task, acpId: taskId })
+  const fileId = randomUUID()
+  await saveFile(user, { id: fileId, title: 'notes.docx', kind: 'file' }, Buffer.from('fixture'))
+  const source = {
+    principal,
+    taskId,
+    serviceId: 'office',
+    tool: 'office.convert',
+    fileId,
+    jobId: 'a'.repeat(64),
+    signal: new AbortController().signal,
+  }
+  const artifact = {
+    ...source,
+    name: 'result.pdf',
+    base64: Buffer.from('fixture PDF').toString('base64'),
+    mediaType: 'application/pdf',
+  }
+  expect(await jobFiles.authorize(source)).toBe(true)
+  expect((await jobFiles.read(source)).success).toBe(true)
+
+  getUser.mockResolvedValue(core.ok({ ...account, accountStatus: 'closed' }))
+  const forbidden = {
+    success: false,
+    error: { code: HaiAIError.MCP_TOOL_FORBIDDEN.code },
+  }
+  expect(await jobFiles.authorize(source)).toBe(false)
+  expect(await jobFiles.publish(artifact)).toMatchObject(forbidden)
+  expect((await listResources(user, 'artifact')).items).toEqual([])
+
+  getUser.mockResolvedValue(core.ok({ ...account, accountStatus: 'active' }))
+  await writeTask(user, { ...task, acpId: taskId, archived: true })
+  expect(await jobFiles.publish(artifact)).toMatchObject(forbidden)
+  await writeTask(user, { ...task, acpId: taskId })
+  const upload = storage.file.put.bind(storage.file)
+  vi.spyOn(storage.file, 'put').mockImplementationOnce(async (...args) => {
+    const staged = await upload(...args)
+    getUser.mockResolvedValue(core.ok({ ...account, accountStatus: 'closed' }))
+    return staged
+  })
+  expect(await jobFiles.publish(artifact)).toMatchObject(forbidden)
+  expect((await listResources(user, 'artifact')).items).toEqual([])
+  const objects = await storage.dir.list()
+  expect(objects.success && objects.data.files).toHaveLength(1)
+
+  getUser.mockResolvedValue(core.ok({ ...account, accountStatus: 'active' }))
+  const published = await jobFiles.publish(artifact)
+  expect(published.success).toBe(true)
+  if (published.success)
+    expect((await artifactStore.read(user, published.data.fileId)).ref.mediaType).toBe('application/pdf')
 })
 
 it('keeps both referenced objects and can retry after a lost batch commit result', async () => {

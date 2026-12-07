@@ -12,9 +12,15 @@ HTTP/UI boundaries expose business messages only for explicit valid 4xx statuses
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/ui`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/ui.en.md#quick-start). [Dependencies and setup order](../../docs/usage/function/ui.en.md#module-dependencies).
+```sh
+pnpm add @h-ai/ui
+```
+
+Use an existing Svelte 5 project. The setup example covers styles.
+
+[Dependencies and setup order](../../docs/usage/function/ui.en.md#module-dependencies) · [Use components and themes in a Svelte 5 page](../../docs/usage/function/ui.en.md#quick-start)
 
 ## Configuration Reference
 
@@ -38,6 +44,8 @@ Use the [image policy and Markdown source range](../../docs/usage/function/ui.en
 [Schedule input](../../docs/usage/function/ui.en.md#schedule-input) combines the date picker with IANA time zones, minute precision, and five-field cron.
 
 [Preview authorized files](../../docs/usage/function/ui.en.md#file-preview)
+
+Import AG-UI’s `AssistantMessage`, `ActivityMessage`, and `ActivitySnapshotEventSchema` from `@h-ai/ui/ag-ui`. The entry works on the server and in the browser. Use it to add structured charts to an existing reply stream. [AG-UI](../../docs/usage/function/ui.en.md#ag-ui-messages)
 
 ## Data Structures
 

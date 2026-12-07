@@ -342,7 +342,7 @@ describe('createProject — api 类型', () => {
     const content = await readText(projectPath, 'README.md')
     expect(content).toContain('apps/proj-api-contract')
     expect(content).toContain('apps/proj-api-serv')
-    expect(content).toContain('## 构建与部署')
+    expect(content).toMatch(/^### 镜像构建$/m)
     expect(content).toContain('pnpm build --target image')
   })
 
@@ -591,8 +591,11 @@ describe('createProject — admin 类型 + iam', () => {
 
   it('应在根 README 说明分离的构建、部署及手工交付命令', async () => {
     const readme = await readText(projectPath, 'README.md')
-    expect(readme).toContain('## 构建与部署')
+    expect(readme).toMatch(/^### 镜像构建$/m)
     expect(readme).toContain('pnpm build --target image')
+    expect(readme).toMatch(/^### 部署$/m)
+    expect(readme).toContain('pnpm run deploy --env test --build')
+    expect(readme).toContain('pnpm run deploy --env prod --bundle-only')
   })
 
   it('应生成从页面发起的 E2E 测试', async () => {
@@ -758,7 +761,7 @@ describe('createProject — website 类型', () => {
       : 'COPY . .'))
 
     const readme = await readText(projectPath, 'README.md')
-    expect(readme).toContain('## 构建与部署')
+    expect(readme).toMatch(/^### 镜像构建$/m)
     expect(readme).toContain('pnpm build --target image')
   })
 
@@ -807,8 +810,11 @@ describe('createProject — h5 类型', () => {
 
   it('应在根 README 说明分离的构建、部署及手工交付命令', async () => {
     const readme = await readText(projectPath, 'README.md')
-    expect(readme).toContain('## 构建与部署')
+    expect(readme).toMatch(/^### 镜像构建$/m)
     expect(readme).toContain('pnpm build --target image')
+    expect(readme).toMatch(/^### 部署$/m)
+    expect(readme).toContain('pnpm run deploy --env test --build')
+    expect(readme).toContain('pnpm run deploy --env prod --bundle-only')
   })
 })
 
@@ -887,7 +893,8 @@ describe('createProject — mobile-app 类型', () => {
     expect(nginxConfig).toContain('error_page 418 = @hai_download_unavailable;')
 
     const readme = await readText(projectPath, 'README.md')
-    expect(readme).toContain('## 构建与部署')
+    expect(readme).toMatch(/^### 镜像构建$/m)
+    expect(readme).toContain('pnpm build --target image')
     expect(readme).not.toContain('pnpm docker:build:data')
   })
 
@@ -1077,7 +1084,7 @@ describe('createProject — fullstack 类型', () => {
     const readme = await readText(projectPath, 'README.md')
     expect(readme).toContain('packages/proj-fullstack-shared')
     expect(readme).toContain('i18n 与 shared 协同')
-    expect(readme).toContain('## 构建与部署')
+    expect(readme).toMatch(/^### 镜像构建$/m)
     expect(readme).toContain('pnpm build --target image')
 
     const eslintConfig = await readText(projectPath, 'eslint.config.js')

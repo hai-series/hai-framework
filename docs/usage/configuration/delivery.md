@@ -156,7 +156,7 @@ pnpm build --target image --image-source custom --image-mirrors "docker.io=mirro
 
 `docker pull` 和远程 `podman pull` 由引擎执行，构建参数不能配置该引擎的出口。CLI 单独提示预检结果；Docker Desktop 在代理设置中选择系统/手动代理，Linux Docker 在 daemon 服务中配置，Podman Machine/API 服务设置自身代理。[Docker 说明](https://docs.docker.com/engine/daemon/proxy/)和[Podman 说明](https://podman-desktop.io/docs/proxy)提供对应入口。修改这些设置及重启引擎需独立安排。
 
-自定义 Dockerfile 声明全局 `HAI_NODE_IMAGE`、适用的 `HAI_NGINX_IMAGE`，以及构建阶段的 `HAI_NPM_REGISTRY`、`COREPACK_NPM_REGISTRY`、`npm_config_registry`、`pnpm_config_registry`，才能接收源配置。所选源与 Dockerfile 不匹配时，CLI 在构建前指出文件。修改后重新构建，交付包保持不可变。
+自定义 Dockerfile 声明全局 `HAI_NODE_IMAGE`、适用的 `HAI_NGINX_IMAGE`，以及构建阶段的 `HAI_NPM_REGISTRY`、`COREPACK_NPM_REGISTRY`、`npm_config_registry`、`pnpm_config_registry`，才能接收源配置。生成的 Dockerfile 在 `corepack prepare` 命令上设置 `NODE_USE_ENV_PROXY=1`，使 Corepack 下载包管理器时读取配置的构建代理。所选源与 Dockerfile 不匹配时，CLI 在构建前指出文件。修改后重新构建，交付包保持不可变。
 
 ## 网站部署在子目录
 

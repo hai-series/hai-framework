@@ -8,11 +8,13 @@ Runner executes managed agent workers and tool jobs on Node.js. API nodes submit
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/runner @h-ai/reldb`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/runner.en.md#quick-start).
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
+```
 
-[Dependencies and setup order](../../docs/usage/function/runner.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/runner.en.md#module-dependencies) · [Submit a monthly report job and read its progress and result](../../docs/usage/function/runner.en.md#quick-start)
 
 ## Configuration Reference
 
@@ -28,6 +30,7 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 - Separate deployment: API nodes only submit; executors claim jobs and write results back. After a restart, an executor reconciles unsettled jobs by `nodeId`.
 - Isolation: run a command in a fixed image with resource limits, then read an `/output` artifact or capture a workspace snapshot.
 - Tool jobs and warm pools: reserve separate concurrency and resources for frequent tools and start containers in advance. Reconcile a lost job on its original node to release capacity.
+- An authorized single-turn Codex task gets a private, rootless Podman test engine and a bounded filesystem. [Setup and acceptance](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 ## Data Structures
 

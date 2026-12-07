@@ -8,11 +8,13 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/reldb` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/reldb.ja.md#quick-start)を参照してください。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
 
-[依存関係と初期化順序](../../docs/usage/function/reldb.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/reldb.ja.md#module-dependencies) · [インメモリー SQLite でテーブルを作り、書き込みとページ検索を行う](../../docs/usage/function/reldb.ja.md#quick-start)
 
 ## 設定一覧
 

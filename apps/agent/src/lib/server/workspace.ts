@@ -1,5 +1,6 @@
 import type { ACPPlatformRequest, AIConfig, ChatMessage } from '@h-ai/ai'
 import type { RunnerScope } from '@h-ai/runner'
+import type { ResponseMessage } from '#lib/genui.js'
 import type { actionSchema, AgentSettings, AgentTask, AgentTurn, SendTurn, WorkspaceEntry } from '#lib/workspace.js'
 import type { StoredTurn } from './data.js'
 import { Buffer } from 'node:buffer'
@@ -8,6 +9,7 @@ import { ai, AIConfigSchema, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { RunnerConfigSchema } from '@h-ai/runner'
 import { z } from 'zod'
+import { appendResponse, chartSnapshotSchema, chartTool } from '#lib/genui.js'
 import { settingsSchema, workspaceEventSchema } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
@@ -37,6 +39,8 @@ function planInput(settings: AgentSettings): ACPPlatformRequest {
   const { agentId, mode, profile, modelId, project, tools, rules, output, runTimeoutMs, approval, reasoningEffort } = settings
   if (!agentId)
     throw new WorkspaceError(503, 'backend-unavailable')
+  if (tools.includes(chartTool) && (mode !== 'task' || output !== 'text'))
+    throw new WorkspaceError(400, 'invalid')
   return {
     agentId,
     model: { id: modelId, reasoningEffort },
@@ -82,20 +86,39 @@ const retainedEventTypes = new Set([
   'config',
 ])
 
+function workspaceEntry(data: unknown): WorkspaceEntry {
+  if (data && typeof data === 'object' && 'type' in data && data.type === 'tool-display'
+    && 'tool' in data && data.tool === chartTool && 'content' in data) {
+    const chart = chartSnapshotSchema.safeParse(data.content)
+    return {
+      type: 'chart',
+      chart: chart.success ? chart.data : undefined,
+    }
+  }
+  const parsed = workspaceEventSchema.safeParse(data)
+  return parsed.success
+    ? parsed.data
+    : { type: 'unknown' }
+}
+
 async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, output: AgentTurn['output']) {
   if (!turn.receipt)
     return turn
-  const page = await acp(scope).tasks.events(turn.receipt, 0, 100)
-  let events = page.success
-    ? page.data
-    : []
+  let cursor = 0
+  let pages = 0
+  const responseMessages: ResponseMessage[] = []
   const details = new Map<string, WorkspaceEntry>()
-  for (let pages = 0; pages < 5 && events.length; pages++) {
+  while (true) {
+    const previousCursor = cursor
+    const events = value(await acp(scope).tasks.events(turn.receipt, cursor, 100))
     for (const row of events) {
-      const parsed = workspaceEventSchema.safeParse(row.data)
-      if (!parsed.success || !retainedEventTypes.has(parsed.data.type))
+      if (row.sequence <= cursor)
         continue
-      const event = parsed.data
+      cursor = row.sequence
+      const event = workspaceEntry(row.data)
+      appendResponse(responseMessages, turn.receipt, cursor, event)
+      if (pages >= 5 || !retainedEventTypes.has(event.type))
+        continue
       const key = event.type === 'plan' || event.type === 'plan-removed'
         ? `plan:${event.planId ?? ''}`
         : `${event.type}:${event.id ?? event.messageId ?? event.terminalId ?? ''}`
@@ -117,14 +140,21 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
     }
     if (events.length < 100)
       break
-    const next = await acp(scope).tasks.events(turn.receipt, events.at(-1)!.sequence, 100)
-    events = next.success
-      ? next.data
-      : []
+    if (cursor === previousCursor)
+      throw new WorkspaceError(503, 'operation-failed')
+    pages++
   }
+  const displayMessages = output?.json === undefined
+    && (!output?.text || responseMessages.some(message => message.role === 'activity'))
+    ? responseMessages
+    : undefined
+  const text = displayMessages?.filter(message => message.role === 'assistant').map(message => message.content).join('\n\n')
   const { turn: final } = await writeTurn(owner(scope), turn, {
     status: output?.error ? 'failed' : status,
-    output,
+    output: text
+      ? { ...output, text }
+      : output,
+    responseMessages: displayMessages,
     eventSummary: [
       ...details.values(),
     ].slice(-100),
@@ -202,7 +232,7 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
       agents,
       projects: (await projects(scope)).map(project => ({ id: project.id, title: project.title })),
       tools: config().toolUrl && config().workbench.tools
-        ? (await toolHost.catalog(scope)).map(tool => ({ id: tool.name, description: tool.description }))
+        ? (await toolHost.taskCatalog(scope)).map(tool => ({ id: tool.name, description: tool.description }))
         : [],
       skills: config().skills.map(skill => ({ id: skill.id, title: skill.title })),
       speech: {
@@ -234,16 +264,11 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
       }
     }),
     // 事件形状仅包含受管展示字段。无法解析时仍推进游标。
-    events: events.map(({ data, sequence, createdAt }) => {
-      const parsed = workspaceEventSchema.safeParse(data)
-      return {
-        sequence,
-        createdAt,
-        data: parsed.success
-          ? parsed.data
-          : { type: 'unknown' },
-      }
-    }),
+    events: events.map(({ data, sequence, createdAt }) => ({
+      sequence,
+      createdAt,
+      data: workspaceEntry(data),
+    })),
   }
 }
 
@@ -429,7 +454,7 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
     case 'artifact-save': {
       if (!config().workbench.artifacts)
         throw new WorkspaceError(403, 'feature-disabled')
-      return artifactStore.save(user, input)
+      return artifactStore.save(user, input, signal)
     }
     case 'new': {
       const prefs = await getPrefs(user)
@@ -452,6 +477,11 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
       const active = await activeTurn(user, input.id)
       if (active)
         await checkTurn(scope, active)
+      if (input.type === 'settings') {
+        await findTask(user, input.id)
+        // 工具目录会读取应用数据库。事务内只复核活跃轮次并写入设置。
+        value(await session.plan(planInput(input.settings)))
+      }
       const changed = await withTask(user, input.id, async (task, sql) => {
         if (await activeTurn(user, input.id, sql))
           throw new WorkspaceError(409, 'busy')
@@ -462,7 +492,6 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
           task.archived = input.archived
         }
         else {
-          value(await session.plan(planInput(input.settings)))
           task.settings = input.settings
           task.carry = input.carry
         }

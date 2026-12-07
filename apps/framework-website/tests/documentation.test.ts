@@ -21,7 +21,7 @@ describe('公开手册的静态阅读契约', () => {
   it('相对文档、图片、源码链接在根路径保持正确，私有路径不发布', () => {
     expect(docLink('configuration/README.md', base)).toBe('/docs/configuration/')
     expect(contentHref('../images/auth-login-split.png', 'configuration/runtime.md', base)).toBe('/guide-images/auth-login-split.png')
-    expect(contentHref('../configuration/runtime.md#日志采集与隐私', 'development/ui.md', base)).toBe('/docs/configuration/runtime/#%E6%97%A5%E5%BF%97%E9%87%87%E9%9B%86%E4%B8%8E%E9%9A%90%E7%A7%81')
+    expect(contentHref('../configuration/runtime.md#日志采集与隐私', 'development/frontend-backend.md', base)).toBe('/docs/configuration/runtime/#%E6%97%A5%E5%BF%97%E9%87%87%E9%9B%86%E4%B8%8E%E9%9A%90%E7%A7%81')
     expect(contentHref('../../../packages/core/README.md', 'configuration/runtime.md', base)).toBe('https://github.com/hai-series/hai-framework/blob/main/packages/core/README.md')
     expect(contentHref('C:/private/report.md', 'README.md', base)).toBe('#')
     expect(contentHref('../../tmp/private.md', 'README.md', base)).toBe('#')
@@ -35,7 +35,9 @@ describe('公开手册的静态阅读契约', () => {
     expect(routes).not.toContain('operations.md')
     expect(new Set(routes.map(file => docSlug(file))).size).toBe(routes.length)
     const navigation = await getNavigation()
-    const http = navigation.sections.find(section => section.id === 'configuration')?.children?.find(node => node.id === 'configuration-http')
+    const reference = navigation.sections.find(section => section.id === 'reference')
+    expect(reference?.children?.map(node => node.id)).toEqual(['configuration', 'function', 'data'])
+    const http = reference?.children?.find(node => node.id === 'configuration')?.children?.find(node => node.id === 'configuration-http')
     expect(http?.children?.map(node => node.path)).toContain('configuration/request-access.md')
     for (const file of routes) {
       const document = await getDocument(file, base)
@@ -73,6 +75,23 @@ describe('公开手册的静态阅读契约', () => {
     expect(await getDocumentPage({ slug: 'missing', locale: 'en-US' }, base)).toBeUndefined()
   })
 
+  it('合并章节的旧地址保留当前语言的入口，搜索只收录新章节', async () => {
+    for (const locale of ['zh-CN', 'en-US', 'ja-JP'] as const) {
+      const oldFile = 'development/acp-agent-compatibility.md'
+      const replacement = docLink('development/ai-acp.md', base, locale)
+      const oldHref = docLink(oldFile, base, locale)
+      const bookmarks = await getDocumentPage({
+        slug: docSlug(oldFile),
+        locale,
+      }, base)
+      expect(bookmarks?.sourceLocale).toBe(locale)
+      expect(bookmarks?.sections.some(part => part.html.includes(`${replacement}#agent-compatibility`))).toBe(true)
+      const entries = await searchIndex(base, locale)
+      expect(entries.find(entry => entry.href === replacement)?.sourceLocale).toBe(locale)
+      expect(entries.some(entry => entry.href === oldHref)).toBe(false)
+    }
+  })
+
   it('缺译文时显示中文，并让侧栏、相关链接和搜索保留请求语言', async () => {
     const fallback = await getDocumentPage({ slug: 'configuration/runtime', locale: 'ja-JP' }, base)
     expect(fallback?.locale).toBe('ja-JP')
@@ -80,7 +99,8 @@ describe('公开手册的静态阅读契约', () => {
     expect(fallback?.file).toBe('configuration/runtime.md')
     expect(fallback?.sections.map(section => section.html).join('')).toContain('href="/docs/ja/configuration/"')
     const navigation = await getNavigation()
-    expect(docTitle(navigation.sections.find(node => node.id === 'configuration')!, 'ja-JP')).toContain('設定')
+    const configuration = navigation.sections.find(node => node.id === 'reference')?.children?.find(node => node.id === 'configuration')
+    expect(docTitle(configuration!, 'ja-JP')).toContain('設定')
     const entries = await searchIndex(base, 'ja-JP')
     expect(entries.every(entry => entry.href.startsWith('/docs/ja/'))).toBe(true)
     expect(entries.find(entry => entry.href.endsWith('/configuration/runtime/'))?.sourceLocale).toBe('zh-CN')
@@ -89,7 +109,8 @@ describe('公开手册的静态阅读契约', () => {
 
   it('各模块手册列出 API，已完成译文在索引中不再标为部分', async () => {
     const { sections } = await getNavigation()
-    const modules = sections.find(section => section.id === 'function')?.children ?? []
+    const reference = sections.find(section => section.id === 'reference')
+    const modules = reference?.children?.find(section => section.id === 'function')?.children ?? []
     expect(modules.map(module => module.path)).toContain('function/tools.md')
     for (const module of modules) {
       const document = await getDocument(module.path, base)

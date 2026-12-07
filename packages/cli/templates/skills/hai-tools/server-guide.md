@@ -77,3 +77,5 @@ export async function runSum(runner: RunnerFunctions, scope: ToolServiceContext[
 `@h-ai/tools/server` 的 `ToolServiceContext` 包含可信 `scope`、可选 `sessionId` 和 `signal`。执行时可从 `execution.id` 取得稳定编号，并用 `execution.emit(data)` 写入 JSON 进度。适配包的 `RunnerToolServiceContext` 在执行节点绑定真实 Runner 上下文，固定容器工具由该上下文调用 `start()`。调用方提交前只传宿主认证后的主体、会话和取消信号。
 
 多个节点使用同一服务 ID、工具配置、Runner 数据库和文件存储。只接收请求的节点可用 `executor: false`，执行节点登记相同服务并提供独立稳定的节点 ID。区分本机临时目录和应用的共享产物存储。
+
+宿主工具使用 Runner 的 `hostToolMaxRunning` 独立额度，容器作业仍使用 `toolMaxRunning`。升级时先更新全部执行节点，再更新会提交宿主工具任务的 API 和 Broker。

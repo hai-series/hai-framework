@@ -1,3 +1,4 @@
+import { runDocumentJob } from './tools-runner-job-execution.js'
 import { createJobTools } from './tools-runner-job-functions.js'
 import { createToolService } from './tools-runner-service-functions.js'
 
@@ -16,4 +17,5 @@ import { createToolService } from './tools-runner-service-functions.js'
 export const toolsRunner = {
   createService: createToolService,
   createJobTools,
+  runDocumentJob,
 }

@@ -42,7 +42,7 @@ process.stdout.write('Codex container sandbox ready\\n')
 `
 
 /** 直接执行固定的 CI 工具；失败立即阻止后续测试，不使用 shell 或输出环境变量。 */
-async function execute(command, args, environment = process.env) {
+async function execute(command, args, environment) {
   await new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: root,
@@ -96,6 +96,10 @@ export async function runACPContainerTests(run = execute, environment = process.
     images[name] = `${localImagePrefix}${manifest.image}:${manifest.version}`
     await run(engine, [
       'build',
+      // 标准夹具使用 manifest 的默认版本，容器引擎与镜像变体分别选择。
+      ...(name === 'codex-acp'
+        ? ['--target', 'standard']
+        : []),
       '--build-arg',
       'DEBIAN_MIRROR=https://deb.debian.org/debian',
       '--build-arg',
@@ -112,6 +116,7 @@ export async function runACPContainerTests(run = execute, environment = process.
       '--init',
       '--http-proxy=false',
       '--network=none',
+      '--tmpfs=/state:rw,nosuid,nodev,mode=1777,size=2m',
       '--workdir',
       '/workspace',
       '--entrypoint',
@@ -121,6 +126,7 @@ export async function runACPContainerTests(run = execute, environment = process.
       containerSandboxProbe,
     ], fixtureEnvironment)
   }
+  const toolsDirectory = resolve(root, 'packages/tools/jobs')
   const toolImages = {}
   for (const name of [
     'documents',
@@ -128,15 +134,14 @@ export async function runACPContainerTests(run = execute, environment = process.
     'ocr',
     'browser',
   ]) {
-    const directory = resolve(root, 'packages/tools/jobs')
     const image = `${localImagePrefix}hai-tools-${name}:ci`
     await run(engine, [
       'build',
       '-f',
-      resolve(directory, name, 'Dockerfile'),
+      resolve(toolsDirectory, name, 'Dockerfile'),
       '-t',
       image,
-      directory,
+      toolsDirectory,
     ], fixtureEnvironment)
     toolImages[`HAI_TOOL_IMAGE_${name.toUpperCase()}`] = image
   }
@@ -154,7 +159,7 @@ export async function runACPContainerTests(run = execute, environment = process.
   }
   await run('pnpm', ['--filter', '@h-ai/tools', 'test:jobs'], fixtureTestEnvironment)
   await run('node', ['packages/tools/jobs/tests/image-smoke.mjs'], fixtureTestEnvironment)
-  await run('pnpm', ['test'], fixtureTestEnvironment)
+  await run('pnpm', ['test', '--output-logs=errors-only'], fixtureTestEnvironment)
   if (!trustedMain)
     return
   if (!apiKey || !environment.HAI_ACP_E2E_MODEL || !environment.HAI_ACP_E2E_CAPABILITIES)
@@ -178,7 +183,7 @@ export async function runACPContainerTests(run = execute, environment = process.
     if (manifest.runtime)
       await run(manifest.runtime.command, ['--version'], fixtureEnvironment)
   }
-  if (fixtureEnvironment.RUNNER_OS === 'Linux') {
+  if (trustedLinux) {
     const temporaryRoot = resolve(fixtureEnvironment.RUNNER_TEMP || tmpdir())
     await mkdir(temporaryRoot, { recursive: true })
     const directory = await mkdtemp(join(temporaryRoot, 'hai-acp-sandbox-'))

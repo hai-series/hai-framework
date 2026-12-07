@@ -10,9 +10,13 @@ Import `serv` from `@h-ai/serv`. Use `serv.createApp()` to create the HTTP app a
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/serv`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/getting-started/serv.en.md#quick-start). [Dependencies and setup order](../../docs/usage/function/serv.en.md#module-dependencies).
+```sh
+pnpm add @h-ai/serv @h-ai/api-contract
+```
+
+[Dependencies and setup order](../../docs/usage/function/serv.en.md#module-dependencies) · [Assemble an HTTP app and check its health response](../../docs/usage/function/serv.en.md#quick-start)
 
 ## Configuration Reference
 

@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/reldb`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/reldb.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
 
-[依赖与接入顺序](../../docs/usage/function/reldb.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/reldb.md#module-dependencies) · [用内存 SQLite 建表、写入并分页查询](../../docs/usage/function/reldb.md#quick-start)
 
 ## 配置清单
 

@@ -8,11 +8,15 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/payment`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/payment.md#quick-start)。
+```sh
+pnpm add @h-ai/payment
+```
 
-[依赖与接入顺序](../../docs/usage/function/payment.md#module-dependencies)。
+示例需要相应渠道的测试凭据。启用 Stripe 时先初始化 RelDB。
+
+[依赖与接入顺序](../../docs/usage/function/payment.md#module-dependencies) · [用测试商户配置创建并查询订单](../../docs/usage/function/payment.md#quick-start)
 
 ## 配置清单
 

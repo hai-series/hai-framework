@@ -9,10 +9,10 @@
 - 公共 API 由 `@h-ai/api-contract` 定义，运行时由 `@h-ai/serv` 挂载。
 - 默认启用 IAM / Storage / AI HTTP API。
 - 业务 `/api/v1/*` 默认启用 `@h-ai/crypto` 传输加密。
-- 默认放行 `localhost` / `127.0.0.1` 任意端口，以及 Tauri / Capacitor WebView origin 的 CORS 预检与响应头，便于桌面端 / 移动端跨 origin 联调。
+- 默认放行移动端和桌面端浏览器联调使用的 `localhost` / `127.0.0.1` 端口 5175、5176、5177，以及配置列出的 Tauri / Capacitor WebView Origin。
 - transport 响应默认通过 `Access-Control-Expose-Headers` 暴露 `X-Encrypted` / `X-Request-Id`，保证浏览器端 client 可以读取并解密响应。
 - 浏览器默认使用 httpOnly refresh-token Cookie：JSON 只返回 access token；受信原生客户端通过正文接收刷新令牌，判定条件见下方认证说明。
-- `/health`、`/ready`、`/openapi.json`、`/docs` 保持明文可访问，便于探针与联调。
+- `/health`、`/ready` 可直接用于健康检查，开发和测试也可以直接访问 `/openapi.json`、`/docs`。
 - Node 部署入口为 `src/index.ts`，HTTP App 工厂为 `src/app.ts`。
 
 ## 使用入门
@@ -22,22 +22,23 @@
 传输加密默认启用，开发和测试从 `.env.dev`、`.env.test` 读取示例密钥环。生产通过 `.env.prod.local` 或 Secret Manager 注入独立的 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`，结构为 `{activeKeyId,keys:{id:{publicKey,privateKey}}}`。各生产实例使用同一个密钥环和共享 Redis 登记客户端公钥，客户端可在实例间继续使用已建立的加密会话。 [Crypto 传输说明](../../packages/crypto/README.md)
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=api-service^...
 pnpm --filter api-service dev
 ```
 
-生产构建与启动：
+停止开发服务后，可以使用测试环境验证构建产物。
 
 ```bash
 pnpm --filter api-service build
-pnpm --filter api-service preview
+pnpm --filter api-service start:test
 ```
 
-`.env.prod` 使用共享 PostgreSQL、Redis、S3、Qdrant，默认服务地址对应 Compose 的 `db/cache/storage/vecdb`。容器外运行需私有覆盖地址，并注入数据库/缓存密码、S3/模型凭据、受保护向量库的 API Key 和真实 `HAI_REACH_PROVIDERS` JSON。公开空 Provider 数组会拒绝生产启动。数据库、向量库先于 AI 初始化；初始化或后续 transport/app 构造失败均等待逆序清理，关闭失败保留具体错误并允许重试，不能视为资源已释放。
+`.env.prod` 使用共享 PostgreSQL、Redis、S3、Qdrant，默认服务地址对应 Compose 的 `db/cache/storage/vecdb`。容器外运行需私有覆盖地址，并注入数据库/缓存密码、S3/模型凭据、受保护向量库的 API Key 和真实 `HAI_REACH_PROVIDERS` JSON。准备好生产配置后，运行 `pnpm --filter api-service start:prod` 启动上述构建产物。生产环境需要至少一个有效的 Reach Provider。数据库、向量库先于 AI 初始化；初始化或后续 transport/app 构造失败均等待逆序清理，关闭失败保留具体错误并允许重试，不能视为资源已释放。
 
 ### API 契约
 
-本服务与桌面端共用的应用级 contract 已独立为 `@h-ai/api-service-contract`，禁止从 `apps/api-service/src` 跨应用导入。
+本服务与移动端、桌面端共用的应用级 contract 已独立为 `@h-ai/api-service-contract`，禁止从 `apps/api-service/src` 跨应用导入。
 该包用 `apiContract.create({ iam: apiContract.iam, storage: apiContract.storage, ai: apiContract.ai, app: appContract })` 选择应用提供的领域。组合结果包含标准 IAM、Storage、AI 操作及本应用的 `app.info` 和 `app.echo`。
 
 ```ts
@@ -165,64 +166,20 @@ export async function callExampleService(credentials: IamLoginInput) {
 - 浏览器 / WebView 跨 origin 联调统一配置 `config/_serv.yml` 的 `cors.origin` 与 `cors.nativeOrigins`。生产环境禁止空值和 `*`，并按规范化后的完整 Origin 精确匹配；不要在 `src/app.ts` 维护业务侧白名单函数。
 - `serv.createRuntimeSecurityPolicy(...)` 在生产环境默认给刷新 Cookie 加 `Secure`，并关闭 OpenAPI 和 docs。路径、来源和凭据策略来自 `_serv.yml`，宿主额外允许 `x-request-client`、`x-hai-token-transport` 和 `x-hai-terminal` 协议头。
 
+例如，单独调整 Web 应用的来源时，在 `config/_serv.yml` 的现有 `cors` 块中保留凭据和请求头设置，仅更新允许访问的 Origin。
+
 ```yaml
-# config/_serv.yml
-http:
-  apiPrefix: /api/v1
-  health:
-    path: /health
-    readyPath: /ready
-
 cors:
-  origin: '*'
-  nativeOrigins: http://localhost,https://localhost,http://tauri.localhost,https://tauri.localhost,tauri://localhost,capacitor://localhost
-  allowedHeaders:
-    - Authorization
-    - X-Client-Id
-  exposedHeaders:
-    - X-Encrypted
-
-transport:
-  keyExchangePath: /api/v1/_hai/key-exchange
-  maxFutureSkewSeconds: 30
-  maxRequestAgeSeconds: 300
-  excludePaths:
-    - /health
+  origin: http://localhost:5175,http://localhost:5176
 ```
 
-加密请求允许领先服务器 0～1800 秒，默认 30 秒。请求有效期可设为 1～3600 秒，默认 300 秒。超限时客户端显示服务端校验时的 UTC 时间，提示用户自动校时或手工修改设备时间后刷新。
+此例允许本地移动端和桌面端浏览器跨域联调。生产环境使用实际 Web 站点的 HTTPS Origin。原生来源继续由 `cors.nativeOrigins` 控制。
 
-客户端默认调用方式：
-
-```ts
-import { apiClient } from '@h-ai/api-client'
-import { crypto } from '@h-ai/crypto'
-
-// 无参数初始化加密模块；成功后客户端能使用其传输能力，失败结果应先处理。
-await crypto.init()
-// 配置本机 API 前缀和本段传输选项；成功后默认客户端可调用，失败返回配置错误。
-await apiClient.init({
-  baseUrl: 'http://localhost:3000/api/v1',
-  transport: { crypto },
-})
-```
-
-如果 `_serv.yml` 自定义了密钥协商路径，则客户端也要传同一路径：
-
-```ts
-// 配置本机 API 前缀和本段传输选项；成功后默认客户端可调用，失败返回配置错误。
-await apiClient.init({
-  baseUrl: 'http://localhost:3000/api/v1',
-  transport: {
-    crypto,
-    keyExchangePath: '/custom/key-exchange',
-  },
-})
-```
+加密请求默认允许领先服务器 30 秒（范围 0～1800 秒），默认在签发 300 秒后失效（范围 1～3600 秒）。超限时客户端显示服务端校验时的 UTC 时间，可据此校准设备时间后刷新。自定义协商端点时，在上文客户端初始化选项的 `transport` 中填写同一个站点根绝对路径，例如 `keyExchangePath: '/custom/key-exchange'`。
 
 ### API 概览
 
-服务默认监听 `http://localhost:3000`。
+服务默认监听 `http://localhost:3000`。OpenAPI 规范与 Scalar 页面仅在开发和测试等非生产环境开放。
 
 | 路径                                      | 方法               | 说明                                                             |
 | ----------------------------------------- | ------------------ | ---------------------------------------------------------------- |
@@ -260,7 +217,7 @@ AI procedures 默认将 objectId 绑定为认证用户 ID，客户端无需传�
 
 ### 调用示例
 
-> 完整交互式文档见 `http://localhost:3000/docs`。以下示例假设服务已启动在 `localhost:3000`。
+以下示例使用已在 `localhost:3000` 启动的开发服务。可以打开 `http://localhost:3000/docs` 查看实际路由。
 
 #### 健康检查
 
@@ -273,59 +230,18 @@ curl http://localhost:3000/ready
 
 #### 业务 API（默认需要传输加密）
 
-业务 `/api/v1/*` 端点默认要求先完成 `/api/v1/_hai/key-exchange` 密钥协商，因此不再建议用明文 `curl` 直接 POST 登录/注册。
-推荐统一使用 `@h-ai/api-client` + `@h-ai/crypto`：
+业务端点默认要求加密。用上文的共享契约客户端调用 `app.info()`，客户端会自动完成密钥协商。登录后可以使用同一客户端调用 `app.echo()`。使用支持预签名的存储后端时，已登录客户端还可为自己的文件申请上传地址。
 
 ```ts
-import { apiClient } from '@h-ai/api-client'
-import { crypto } from '@h-ai/crypto'
-
-// 无参数初始化加密模块；成功后客户端能使用其传输能力，失败结果应先处理。
-await crypto.init()
-
-// 配置本机 API 前缀和本段传输选项；成功后默认客户端可调用，失败返回配置错误。
-await apiClient.init({
-  baseUrl: 'http://localhost:3000/api/v1',
-  transport: { crypto },
-  auth: {},
-})
-
-// 提交示例账号、密码和邮箱；新建成功返回用户及 tokens，已有账号时可转用下方登录。
-const register = await apiClient.iam.auth.register({
-  username: 'admin',
-  password: 'Admin123!',
-  email: 'admin@example.com',
-})
-
-// 使用该账号的标识和密码登录；成功 data 包含用户及本次 tokens，失败不上传。
-const login = await apiClient.iam.auth.login({
-  identifier: 'admin',
-  password: 'Admin123!',
-})
-if (!login.success)
-  throw new Error(login.error.message)
-// 使用登录返回的 tokens 更新默认客户端状态，后续预签名请求带认证信息。
-await apiClient.auth.setTokens(login.data.tokens)
-
-// 在当前用户路径下请求 PNG 上传凭据；对象存储后端成功时返回预签名信息。
-const storage = await apiClient.storage.presignedUrls.createUpload({
+const upload = await client.storage.presignedUrls.createUpload({
   key: `users/${encodeURIComponent(login.data.user.id)}/demo.png`,
   contentType: 'image/png',
 })
-if (!storage.success) {
-  // local provider 不支持预签名；S3 成功结果才包含可上传的 URL。
-  throw new Error(storage.error.message)
-}
-
-void register
-void login
-void storage
-
-// 无参数关闭客户端，释放认证及加密传输会话。
-await apiClient.close()
-// 无参数释放加密模块，等待 Promise 完成。成功时无返回数据。
-await crypto.close()
+if (!upload.success)
+  throw new Error(upload.error.message)
 ```
+
+将这段调用放在上文示例的登录成功分支内。上传时使用返回的预签名 URL 与后端要求的请求头。
 
 如果修改了 `_serv.yml.transport.keyExchangePath`，记得同步客户端的 `transport.keyExchangePath`。
 

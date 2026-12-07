@@ -15,18 +15,12 @@
   import { kit } from '@h-ai/kit/client'
 {{/if}}
 {{/if}}
-{{#if hasI18n}}
   import { LanguageSwitch, ThemeSelector, ToastContainer, ui } from '@h-ai/ui'
-{{else}}
-  import { ThemeSelector, ToastContainer, ui } from '@h-ai/ui'
-{{/if}}
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
-{{/if}}
   import '../app.css'
 
   interface Props {
@@ -62,7 +56,6 @@
 {{/if}}
 
   const navItems = [
-{{#if hasI18n}}
     {
       path: resolve('/'),
       label: m.nav_home(),
@@ -79,14 +72,7 @@
       path: resolve('contact'),
       label: m.nav_contact(),
     },
-{{else}}
-    { path: resolve('/'), label: '首页' },
-    { path: resolve('about'), label: '关于' },
-    { path: resolve('services'), label: '服务' },
-    { path: resolve('contact'), label: '联系我们' },
-{{/if}}
   ] as const
-{{#if hasI18n}}
 
   function handleLanguageChange(language: string) {
     ui.setGlobalLocale(language)
@@ -97,7 +83,6 @@
     const paraglideLocale = getLocale()
     ui.setGlobalLocale(paraglideLocale)
   }
-{{/if}}
 </script>
 
 <svelte:head>
@@ -107,11 +92,7 @@
 <div class='min-h-screen flex flex-col'>
   <header class='navbar flex-wrap bg-base-100 shadow-sm'>
     <div class='flex-1'>
-{{#if hasI18n}}
       <a href={resolve('/')} class='btn btn-ghost text-xl font-black tracking-tight'>{page.data.appConfig.name}</a>
-{{else}}
-      <a href={resolve('/')} class='btn btn-ghost text-xl font-black tracking-tight'>{page.data.appConfig.name}</a>
-{{/if}}
     </div>
     <nav class='w-full flex-none sm:w-auto'>
       <ul class='menu menu-horizontal flex-wrap px-1'>
@@ -122,9 +103,7 @@
         {/each}
       </ul>
     </nav>
-{{#if hasI18n}}
     <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} />
-{{/if}}
     <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
   </header>
 
@@ -134,13 +113,9 @@
 
   <footer class='footer footer-center p-4 bg-base-300 text-base-content'>
     <span>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</span>
-{{#if hasI18n}}
     <p>{m.footer_copyright({
       year: new Date().getFullYear(),
     })}</p>
-{{else}}
-    <p>Copyright © 2025 - All rights reserved</p>
-{{/if}}
   </footer>
 </div>
 <ToastContainer />

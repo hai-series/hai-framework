@@ -2,6 +2,7 @@ import type { HaiResult } from '@h-ai/core'
 import type { DmlOperations, ReldbFunctions, ReldbTableDef } from '@h-ai/reldb'
 import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } from './runner-config.js'
 import type { RunnerContainerIdentity } from './runner-container.js'
+import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
 import type { RunnerEvent, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
@@ -36,6 +37,34 @@ const MAX_EVENT_BYTES = 16 * 1024 * 1024
 /** 预热记录与任务必须属于同一环境、并发组和池上限，才能直接转交已启动的容器。 */
 const SAME_WARM_POOL = `w.pool_fingerprint IS NOT NULL AND w.kind = q.kind AND w.environment_key = q.environment_key
   AND w.concurrency_key = q.concurrency_key AND w.concurrency_limit = q.concurrency_limit AND w.pool_limit = q.pool_limit`
+
+/**
+ * 每轮先处理父任务控制消息，再领取容器工具、宿主工具和普通任务。
+ * @example 模块内部上下文
+ * ```ts
+ * const first = runnerCategories[0]
+ * ```
+ */
+export const runnerCategories = [
+  'control',
+  'tool',
+  'host-tool',
+  'default',
+] as const
+/**
+ * 领取类别使用独立的节点和主体并发预算。
+ * @example 模块内部上下文
+ * ```ts
+ * const category: RunnerCategory = 'host-tool'
+ * ```
+ */
+export type RunnerCategory = typeof runnerCategories[number]
+
+function queueCategory(category: RunnerCategory) {
+  return category === 'control'
+    ? 'default'
+    : category
+}
 const text = { type: 'TEXT', notNull: true } as const
 const nullableText = { type: 'TEXT' } as const
 const integer = { type: 'BIGINT', notNull: true } as const
@@ -67,6 +96,7 @@ const executions: ReldbTableDef = {
   memory_mib: integer,
   pids: integer,
   scratch_mib: integer,
+  nested_podman: { ...integer, defaultValue: 0 },
   result_json: payload,
   created_at: integer,
   updated_at: integer,
@@ -183,10 +213,21 @@ function hash(value: RunnerJson) {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }
 
-/** 池定义与环境的快照指纹；提交、领取和转交都要求完全一致，池参数变化后旧预热容器不会被误用。 */
+/** 预热目标只决定待命数量，不参与持久池配置和请求身份。 */
+function warmPoolPolicy({ kind, key, environmentId, maxRunning, maxTotal }: RunnerWarmPool) {
+  return {
+    kind,
+    key,
+    environmentId,
+    maxRunning,
+    maxTotal,
+  }
+}
+
+/** 池执行约束与环境的快照指纹，不含就绪目标。 */
 function warmPoolFingerprint(pool: RunnerWarmPool, environment: RunnerEnvironment) {
   return hash({
-    pool: { ...pool },
+    pool: warmPoolPolicy(pool),
     environment,
   })
 }
@@ -255,9 +296,15 @@ function data<T>(result: HaiResult<T>): T {
 /**
  * 跨行一致性操作的唯一入口：先递增协调行形成串行化点，再在事务内执行动作。
  * 事务失败统一返回 UNAVAILABLE；动作内部的业务失败通过返回值表达，不抛出。
+ * 后台操作竞争协调行时推迟到下一轮，避免阻塞连接而影响其他任务续租。
  */
-async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
+async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T>>, whenBusy?: HaiResult<T>): Promise<HaiResult<T>> {
   const response = await reldb.tx.wrap(async (tx) => {
+    if (whenBusy && reldb.config?.type !== 'sqlite') {
+      const locked = data(await tx.get(`SELECT id FROM ${GATE} WHERE id = 1 FOR UPDATE SKIP LOCKED`))
+      if (!locked)
+        return whenBusy
+    }
     data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
     return action(tx)
   })
@@ -438,12 +485,24 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
  * 管理任务持久化、资源预留和条件提交。
  * @example 模块内部上下文
  * ```ts
- * function controller(config: RunnerConfig, owner: RunnerOwner) { return makeStore(config, owner) }
+ * function controller(config: RunnerConfig, owner: RunnerOwner) { return makeStore(config, owner, new Map()) }
  * ```
  */
-export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess?: RunnerProcessIdentity) {
+export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmission: PodmanAdmission, ownerProcess?: RunnerProcessIdentity) {
   const envById = new Map(config.environments.map(item => [item.id, item]))
-  const envKeys = config.environments.filter(item => !item.architecture || item.architecture === process.arch).map(item => hash(item))
+  const localEnvironments = config.environments.filter(item => !item.architecture || item.architecture === process.arch)
+  const envKeys = localEnvironments.filter(item => !item.runtimeProfile).map(item => hash(item))
+  const nestedEnvironments = localEnvironments.flatMap((item) => {
+    const slots = podmanAdmission.get(item.id)
+    return slots?.length
+      ? [
+          {
+            key: hash(item),
+            slots: item.network ? 1 : slots.length,
+          },
+        ]
+      : []
+  })
   const databaseType = reldb.config?.type
   const now = clock()
   const resultValue = databaseType === 'postgresql'
@@ -467,21 +526,29 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       ? 'request_json #>> ?::text[]'
       : environmentPath.sql
 
-  async function lockExecutionRow(sql: DmlOperations, id: string) {
+  async function lockExecutionRow(sql: DmlOperations, id: string, skipLocked = false) {
     // PostgreSQL 可能在等待行锁前已求值 WHERE；先取锁再执行带存储端时钟的条件写入。
-    if (databaseType === 'postgresql')
-      data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? FOR UPDATE`, [id]))
+    if (databaseType !== 'postgresql' && !(databaseType === 'mysql' && skipLocked))
+      return true
+    const lock = skipLocked ? ' FOR UPDATE SKIP LOCKED' : ' FOR UPDATE'
+    return !!data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ?${lock}`, [id]))
   }
 
   /**
-   * PostgreSQL 先取行锁再执行带存储端时钟的条件写入，避免等待锁期间条件失效；
-   * 其他后端由 query 前的 gate 串行化保证同一行的检查与更新原子。
+   * PostgreSQL 先取行锁再执行带存储端时钟的条件写入。后台操作在 PostgreSQL 和 MySQL
+   * 上遇到已锁行时可延后，不为这条任务占住连接。
    */
-  async function withExecutionLock<T>(id: string, action: (sql: DmlOperations) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
-    if (databaseType !== 'postgresql')
+  async function withExecutionLock<T>(id: string, action: (sql: DmlOperations) => Promise<HaiResult<T>>, whenBusy?: HaiResult<T>): Promise<HaiResult<T>> {
+    if (databaseType !== 'postgresql' && !(databaseType === 'mysql' && whenBusy))
       return action(reldb.sql)
     const result = await reldb.tx.wrap(async (sql) => {
-      await lockExecutionRow(sql, id)
+      const locked = await lockExecutionRow(sql, id, whenBusy !== undefined)
+      if (!locked && whenBusy) {
+        const existing = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ?`, [id]))
+        return existing
+          ? whenBusy
+          : lost()
+      }
       return action(sql)
     })
     return result.success
@@ -535,23 +602,27 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
 
   /**
    * 取保留期过期的候选：已结算执行从 updated_at 起算，已核验 unknown 从 reconciled_at 起算；
-   * 仍被未清理子记录引用的父任务暂不删除。各状态分别取页后按结束时间合并。
+   * 仍被未清理子记录引用的父任务暂不删除。各状态利用索引限量，交给数据库合并排序。
    */
   async function expired(sql: DmlOperations, limit: number) {
-    const pages = await Promise.all(RETENTION_STATES.map((state) => {
+    const candidates = RETENTION_STATES.map((state) => {
       const endedAt = state === 'unknown'
         ? 'q.reconciled_at'
         : 'q.updated_at'
-      return sql.query<{ id: string, ended_at: number | string }>(`
-        SELECT q.id, ${endedAt} AS ended_at FROM ${EXECUTIONS} q
+      return `SELECT * FROM (
+        SELECT q.id, ${endedAt} AS ended_at, q.updated_at FROM ${EXECUTIONS} q
         WHERE q.state = ? AND q.reconciled_at ${state === 'unknown'
           ? 'IS NOT NULL'
           : 'IS NULL'}
           AND ${endedAt} <= ${statementTime} - ?
           AND NOT EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id)
-        ORDER BY ${endedAt}, q.updated_at, q.id LIMIT ?`, [state, config.retentionMs, limit])
-    }))
-    return pages.flatMap(page => data(page)).sort((left, right) => Number(left.ended_at) - Number(right.ended_at)).slice(0, limit)
+        ORDER BY ${endedAt}, q.updated_at, q.id LIMIT ?
+      ) AS ${state}_candidates`
+    })
+    const params = RETENTION_STATES.flatMap(state => [state, config.retentionMs, limit])
+    return data(await sql.query<{ id: string }>(`
+      SELECT id FROM (${candidates.join(' UNION ALL ')}) AS expired
+      ORDER BY ended_at, updated_at, id LIMIT ?`, [...params, limit]))
   }
 
   return {
@@ -568,7 +639,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       return serialized(async (sql) => {
         await sweep(sql)
         return core.ok(undefined)
-      })
+      }, core.ok(undefined))
     },
 
     /**
@@ -592,7 +663,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         data(await sql.execute(`DELETE FROM ${EVENTS} WHERE execution_id IN (${keys})`, ids))
         const removed = data(await sql.execute(`DELETE FROM ${EXECUTIONS} WHERE id IN (${keys})`, ids))
         return core.ok(removed.changes)
-      })
+      }, core.ok(0))
     },
 
     /**
@@ -608,43 +679,21 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         ? null
         : hash([scopeKey, request.kind, request.reuseKey])
       // 界面语言可在重试时改变，执行仍沿用首次保存的语言。
-      function requestFingerprint(requestedPool: RunnerWarmPool | undefined) {
-        return hash({
-          kind: request.kind,
-          input: request.input,
-          environmentId: request.environmentId ?? null,
-          resources: request.resources ?? null,
-          parentId: request.parentId ?? null,
-          nodeId: request.nodeId ?? null,
-          queueTimeoutMs: request.queueTimeoutMs,
-          capacityClass: request.capacityClass,
-          concurrency: request.concurrency ?? null,
-          warmPool: requestedPool
-            ? { ...requestedPool }
-            : null,
-          runTimeoutMs: request.runTimeoutMs,
-        })
-      }
-
-      const requestKey = requestFingerprint(pool)
-      function matchesRequest(existing: ExecutionRow) {
-        if (existing.request_key === requestKey)
-          return true
-        if (!pool || !existing.pool_fingerprint)
-          return false
-        const environment = databaseValue<StoredRequest>(existing.request_json).environment
-        if (!environment)
-          return false
-        if (warmPoolFingerprint(pool, environment) === existing.pool_fingerprint)
-          return false
-        // 写入仍兼容已有节点。先用小型池定义定位原 minReady，再核对含完整业务输入的旧指纹。
-        for (let minReady = 0; minReady <= pool.maxTotal; minReady += 1) {
-          const previous = { ...pool, minReady }
-          if (warmPoolFingerprint(previous, environment) === existing.pool_fingerprint)
-            return existing.request_key === requestFingerprint(previous)
-        }
-        return false
-      }
+      const requestKey = hash({
+        kind: request.kind,
+        input: request.input,
+        environmentId: request.environmentId ?? null,
+        resources: request.resources ?? null,
+        parentId: request.parentId ?? null,
+        nodeId: request.nodeId ?? null,
+        queueTimeoutMs: request.queueTimeoutMs,
+        capacityClass: request.capacityClass,
+        concurrency: request.concurrency ?? null,
+        warmPool: pool
+          ? warmPoolPolicy(pool)
+          : null,
+        runTimeoutMs: request.runTimeoutMs,
+      })
 
       return serialized(async (sql) => {
         const keyed = await find(sql, id, scopeKey)
@@ -657,7 +706,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
             ? data(await sql.get<ExecutionRow>(`SELECT * FROM ${EXECUTIONS} WHERE reuse_key = ? AND scope_key = ?`, [reuse, scopeKey]))
             : null)
         if (existing) {
-          if (!matchesRequest(existing))
+          if (existing.request_key !== requestKey)
             return conflict()
           if (request.idempotencyKey && !keyed)
             data(await sql.execute(`INSERT INTO ${IDEMPOTENCY} (id, execution_id) VALUES (?, ?)`, [id, existing.id]))
@@ -671,6 +720,12 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           return missing()
         if (request.environmentId && !environment)
           return missing()
+        if (environment?.runtimeProfile && (request.capacityClass !== 'default' || request.warmPool || request.reuseKey
+          || (request.resources?.scratchMiB !== undefined && request.resources.scratchMiB !== environment.resources.scratchMiB)
+          || (request.resources?.pids !== undefined && request.resources.pids < 32)
+          || (request.resources?.memoryMiB !== undefined && request.resources.memoryMiB < 256))) {
+          return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
+        }
         const resources = environment
           ? {
               ...environment.resources,
@@ -708,8 +763,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         }
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
           (id, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
-            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
+            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, nested_podman, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
           id,
           scopeKey,
           reuse,
@@ -724,6 +779,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           request.parentId ?? null,
           request.queueTimeoutMs,
           ...columns(resources),
+          Number(!!environment?.runtimeProfile),
           request.capacityClass,
           request.concurrency
             ? hash([request.kind, request.concurrency.key])
@@ -878,7 +934,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           pool.maxTotal,
         ]))
         return core.ok({ id, kind: pool.kind, request })
-      })
+      }, core.ok(null))
     },
 
     /** 待命容器就绪后把预热记录改为 ready；租约、运行期限或容器凭据任一失效都返回 LEASE_LOST。 */
@@ -893,52 +949,69 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       })
     },
 
-    /**
-     * 领取一条可执行任务。按 control/tool/default 三类分别核对节点并发、同主体上限、
-     * 环境与预热池匹配、并发组上限和资源余量；命中预热记录时在同一事务把容器凭据转给新任务，
-     * 并把预热记录结算为 succeeded + transferred。领取条件全部使用存储端时钟。
-     */
-    async claim(kinds: string[], category: 'control' | 'default' | 'tool', pools: RunnerWarmPool[] = [], warmIds: string[] = []): Promise<HaiResult<RunnerClaim | null>> {
+    /** 单次空探针查各类可派给当前代次的队列。各分支最多匹配一条记录。 */
+    async queuedCategories(kinds: string[]): Promise<HaiResult<RunnerCategory[]>> {
       if (!kinds.length)
-        return core.ok(null)
-      const capacityClass = category === 'tool'
-        ? 'tool'
-        : 'default'
-      const parentFilter = category === 'control'
-        ? 'IS NOT NULL'
-        : 'IS NULL'
-      const queued = await reldb.sql.get<{ id: string }>(`
-        SELECT id FROM ${EXECUTIONS} WHERE state = 'queued' AND capacity_class = ? AND parent_id ${parentFilter}
-          AND queue_until > ${now} AND kind IN (${kinds.map(() => '?').join(',')})
-          AND (pinned_node IS NULL OR pinned_node = ?) AND (pinned_generation IS NULL OR pinned_generation = ?) LIMIT 1`, [
-        capacityClass,
+        return core.ok([])
+      const branches = runnerCategories.map((category, index) => `CASE WHEN EXISTS (
+        SELECT 1 FROM ${EXECUTIONS} WHERE state = 'queued' AND capacity_class = ?
+          AND parent_id ${category === 'control'
+            ? 'IS NOT NULL'
+            : 'IS NULL'} AND queue_until > ${statementTime}
+          AND kind IN (${kinds.map(() => '?').join(',')})
+          AND (pinned_node IS NULL OR pinned_node = ?) AND (pinned_generation IS NULL OR pinned_generation = ?)
+        ) THEN 1 ELSE 0 END AS category_${index}`)
+      const params = runnerCategories.flatMap(category => [
+        queueCategory(category),
         ...kinds,
         owner.nodeId,
         owner.generation,
       ])
-      if (!queued.success)
+      const result = await reldb.sql.get<Record<string, number | string>>(`SELECT ${branches.join(', ')}`, params)
+      if (!result.success)
         return unavailable()
-      if (!queued.data)
+      return core.ok(runnerCategories.filter((_, index) => Number(result.data?.[`category_${index}`]) === 1))
+    },
+
+    /**
+     * 领取一条可执行任务。按类别分别核对节点并发、同主体上限、
+     * 环境与预热池匹配、并发组上限和资源余量；命中预热记录时在同一事务把容器凭据转给新任务，
+     * 并把预热记录结算为 succeeded + transferred。领取条件全部使用存储端时钟。
+     */
+    async claim(kinds: string[], category: RunnerCategory, pools: RunnerWarmPool[], warmIds: string[], allowReclaim: boolean): Promise<HaiResult<RunnerClaim | { reclaimId: string } | null>> {
+      if (!kinds.length)
         return core.ok(null)
-      async function eligible(sql: DmlOperations, includeRequest: boolean) {
-        const maxRunning = category === 'tool'
-          ? config.toolMaxRunning
-          : category === 'control'
-            ? config.maxControlRunning
-            : config.maxRunning
-        const reserved = data(await sql.get<{ active: number | string, cpu: number | string, memory: number | string, pids: number | string, scratch: number | string }>(
+      const capacityClass = queueCategory(category)
+      const parentFilter = category === 'control'
+        ? 'IS NOT NULL'
+        : 'IS NULL'
+      const maxRunning = {
+        'control': config.maxControlRunning,
+        'tool': config.toolMaxRunning,
+        'host-tool': config.hostToolMaxRunning,
+        'default': config.maxRunning,
+      }[category]
+      async function eligible(sql: DmlOperations, includeRequest: boolean, released: string[] = []) {
+        const eligibleWarmIds = category === 'tool' && !released.length
+          ? warmIds
+          : []
+        const releasing = released.length
+          ? ` AND id NOT IN (${released.map(() => '?').join(',')})`
+          : ''
+        const reserved = data(await sql.get<{ active: number | string, cpu: number | string, memory: number | string, pids: number | string, scratch: number | string, nested: number | string }>(
           `SELECT COUNT(*) AS active, COALESCE(SUM(cpu_milli),0) AS cpu, COALESCE(SUM(memory_mib),0) AS memory,
-             COALESCE(SUM(pids),0) AS pids, COALESCE(SUM(scratch_mib),0) AS scratch
-           FROM ${EXECUTIONS} WHERE owner_node = ? AND capacity_class = ? AND ${ACTIVE} AND parent_id ${parentFilter}`,
-          [owner.nodeId, capacityClass],
+             COALESCE(SUM(pids),0) AS pids, COALESCE(SUM(scratch_mib),0) AS scratch, COALESCE(SUM(nested_podman),0) AS nested
+           FROM ${EXECUTIONS} WHERE owner_node = ? AND capacity_class = ? AND ${ACTIVE} AND parent_id ${parentFilter}${releasing}`,
+          [owner.nodeId, capacityClass, ...released],
         ))
-        if (!reserved)
+        if (!reserved || (Number(reserved.active) >= maxRunning && !eligibleWarmIds.length))
           return null
 
         const compatiblePools = category === 'tool'
           ? pools.flatMap((pool) => {
               const environment = envById.get(pool.environmentId)
               return environment
+                && !environment.runtimeProfile
                 ? [
                     [
                       hash(environment),
@@ -953,14 +1026,20 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         const eligiblePool = compatiblePools.length
           ? ` OR ${compatiblePools.map(() => '(q.environment_key = ? AND q.concurrency_key = ? AND q.concurrency_limit = ? AND q.pool_limit = ?)').join(' OR ')}`
           : ''
-        const ready = category === 'tool' && warmIds.length
-          ? `EXISTS (SELECT 1 FROM ${EXECUTIONS} w WHERE w.id IN (${warmIds.map(() => '?').join(',')})
+        const ready = eligibleWarmIds.length
+          ? `EXISTS (SELECT 1 FROM ${EXECUTIONS} w WHERE w.id IN (${eligibleWarmIds.map(() => '?').join(',')})
             AND ${SAME_WARM_POOL} AND w.state = 'running' AND w.warm_state = 'ready'
             AND w.leased_until > ${now} AND w.run_until > ${now})`
           : '1 = 0'
         const canStartCold = Number(reserved.active) < maxRunning
-        const eligibleEnvironment = envKeys.length
-          ? ` OR q.environment_key IN (${envKeys.map(() => '?').join(',')})`
+        const eligibleKeys = category === 'default'
+          ? [
+              ...envKeys,
+              ...nestedEnvironments.filter(item => item.slots > Number(reserved.nested)).map(item => item.key),
+            ]
+          : envKeys
+        const eligibleEnvironment = eligibleKeys.length
+          ? ` OR q.environment_key IN (${eligibleKeys.map(() => '?').join(',')})`
           : ''
         const [cpu, memory, pids, scratch] = columns(category === 'tool'
           ? config.toolCapacity
@@ -998,11 +1077,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           owner.nodeId,
           owner.generation,
           ...kinds,
-          ...envKeys,
+          ...eligibleKeys,
           ...compatiblePools.flat(),
-          ...(category === 'tool'
-            ? warmIds
-            : []),
+          ...eligibleWarmIds,
           Number(canStartCold),
           cpu - Number(reserved.cpu),
           memory - Number(reserved.memory),
@@ -1011,17 +1088,46 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
           config.maxRunningPerScope,
         ]))
       }
+
+      // 仅当释放同代、不匹配现有排队需求的待命容器确能恢复领取时，回收一份额度。
+      async function reclaimable(sql: DmlOperations) {
+        if (category !== 'tool' || !allowReclaim || !warmIds.length)
+          return undefined
+        const idle = data(await sql.query<{ id: string }>(`
+          SELECT w.id FROM ${EXECUTIONS} w WHERE w.id IN (${warmIds.map(() => '?').join(',')})
+          AND w.owner_generation = ? AND w.state = 'running' AND w.warm_state = 'ready'
+          AND w.leased_until > ${now} AND w.run_until > ${now}
+          AND NOT EXISTS (SELECT 1 FROM ${EXECUTIONS} q WHERE ${SAME_WARM_POOL}
+            AND q.state = 'queued' AND q.queue_until > ${now}
+            AND (q.pinned_node IS NULL OR q.pinned_node = w.owner_node)
+            AND (q.pinned_generation IS NULL OR q.pinned_generation = w.owner_generation))
+          ORDER BY w.created_at, w.id`, [...warmIds, owner.generation]))
+        if (idle.length && await eligible(sql, false, idle.map(row => row.id)))
+          return idle[0]!.id
+        return undefined
+      }
       try {
-        if (!await eligible(reldb.sql, false))
+        if (!await eligible(reldb.sql, false) && !await reclaimable(reldb.sql))
           return core.ok(null)
       }
       catch {
         return unavailable()
       }
-      return serialized(async (sql) => {
+      return serialized<RunnerClaim | { reclaimId: string } | null>(async (sql) => {
         const row = await eligible(sql, true)
-        if (!row)
-          return core.ok(null)
+        if (!row) {
+          const reclaimId = await reclaimable(sql)
+          if (!reclaimId)
+            return core.ok(null)
+          if (!await lockExecutionRow(sql, reclaimId, true))
+            return core.ok(null)
+          const marked = data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', updated_at = ${now}
+            WHERE id = ? AND owner_generation = ? AND state = 'running' AND warm_state = 'ready'
+              AND leased_until > ${now} AND run_until > ${now}`, [reclaimId, owner.generation]))
+          return core.ok(marked.changes === 1
+            ? { reclaimId }
+            : null)
+        }
         const request = databaseValue<StoredRequest>(row.request_json)
         const standby = row.pool_fingerprint && warmIds.length
           ? data(await sql.get<ExecutionRow>(`
@@ -1030,9 +1136,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
             AND w.state = 'running' AND w.warm_state = 'ready' AND w.leased_until > ${now} AND w.run_until > ${now}
             ORDER BY w.created_at, w.id LIMIT 1`, [row.id, ...warmIds]))
           : null
-        await lockExecutionRow(sql, row.id)
-        if (standby)
-          await lockExecutionRow(sql, standby.id)
+        if (!await lockExecutionRow(sql, row.id, true) || (standby && !await lockExecutionRow(sql, standby.id, true)))
+          return core.ok(null)
         const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'running', owner_node = ?, owner_generation = ?,
           container_json = ${resultValue}, owner_process_json = ${resultValue}, leased_until = ${now} + ?, run_until = ${now} + ?, updated_at = ${now}
           WHERE id = ? AND state = 'queued' AND queue_until > ${now}`, [
@@ -1062,18 +1167,28 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
               request,
             }
           : null)
-      })
+      }, core.ok(null))
     },
 
     /** 本节点主动停止一条已领取执行时使用；只对仍持有有效租约的 running 记录生效。 */
-    async cancelOwned(id: string): Promise<HaiResult<void>> {
+    async cancelOwned(id: string, skipLocked = false): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', updated_at = ${now}
           WHERE id = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}`, [id, owner.generation])
-        return result.success
+        if (!result.success)
+          return unavailable()
+        if (result.data.changes === 1)
+          return core.ok(undefined)
+        const observed = await sql.get<{ id: string }>(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?
+          AND ((state = 'cancelling' AND leased_until > ${now}) OR state IN ('succeeded', 'failed', 'cancelled'))`, [id, owner.generation])
+        if (!observed.success)
+          return unavailable()
+        return observed.data
           ? core.ok(undefined)
-          : unavailable()
-      })
+          : lost()
+      }, skipLocked
+        ? unavailable()
+        : undefined)
     },
 
     /**
@@ -1178,8 +1293,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
      * 续租并返回下一步状态：先按存储端时钟延长 leased_until，再判断运行期限和父任务是否还在；
      * 超出 run_until 或父任务已停时返回 cancelling，让执行器停止实际工作并结算。
      */
-    async renew(id: string): Promise<HaiResult<'running' | 'cancelling'>> {
-      const renewal = await withExecutionLock(id, async (sql) => {
+    async renew(id: string, skipLocked = false): Promise<HaiResult<'running' | 'cancelling' | 'busy'>> {
+      const renewal = await withExecutionLock<void | 'busy'>(id, async (sql) => {
         const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${now} + ?, updated_at = ${now}
           WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [config.leaseMs, id, owner.generation])
         if (!renewed.success)
@@ -1187,9 +1302,13 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         return renewed.data.changes === 1
           ? core.ok(undefined)
           : lost()
-      })
+      }, skipLocked
+        ? core.ok('busy')
+        : undefined)
       if (!renewal.success)
         return renewal
+      if (renewal.data === 'busy')
+        return core.ok('busy')
       // 续租允许清理跨越运行期限；提交后用存储时钟重新判定是否能启动处理器或容器。
       const row = await reldb.sql.get<{ state: 'running' | 'cancelling', parent_stopped: number }>(`
         SELECT CASE WHEN q.run_until <= ${now} THEN 'cancelling' ELSE q.state END AS state,
@@ -1202,7 +1321,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
       if (!row.data)
         return lost()
       if (row.data.parent_stopped) {
-        const cancelled = await this.cancelOwned(id)
+        const cancelled = await this.cancelOwned(id, skipLocked)
         return cancelled.success
           ? core.ok('cancelling')
           : cancelled
@@ -1290,24 +1409,39 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
      */
     async finish(id: string, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void>> {
       return serialized(async (sql) => {
-        await lockExecutionRow(sql, id)
-        if (!stopped) {
-          data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'unknown', reason = 'cleanup-unconfirmed', updated_at = ${now}
-            WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [id, owner.generation]))
-          return lost()
+        if (!await lockExecutionRow(sql, id, true)) {
+          const existing = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?`, [id, owner.generation]))
+          return existing
+            ? unavailable()
+            : lost()
         }
-        const child = data(await sql.get<{ parent_id: string | null }>(
-          `SELECT parent_id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?`,
+        if (!stopped) {
+          const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'unknown', reason = 'cleanup-unconfirmed', updated_at = ${now}
+            WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [id, owner.generation]))
+          if (changed.changes === 1)
+            return core.ok(undefined)
+        }
+        const child = data(await sql.get<Pick<ExecutionRow, 'state' | 'reason' | 'parent_id'>>(
+          `SELECT state, reason, parent_id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?`,
           [id, owner.generation],
         ))
         if (!child)
           return lost()
-        const parentLock = reldb.config?.type === 'sqlite'
-          ? ''
-          : ' FOR UPDATE'
+        // 网络故障可能让提交结果未知。已落库的同代终态表明重试无需再写。
+        if (['succeeded', 'failed', 'cancelled'].includes(child.state)
+          || (child.state === 'unknown' && child.reason === 'cleanup-unconfirmed' && !stopped)) {
+          return core.ok(undefined)
+        }
+        if (!stopped || child.state === 'unknown')
+          return lost()
+        if (child.parent_id && !await lockExecutionRow(sql, child.parent_id, true)) {
+          const exists = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ?`, [child.parent_id]))
+          if (exists)
+            return unavailable()
+        }
         const parent = child.parent_id
           ? data(await sql.get<ExecutionRow>(
-              `SELECT * FROM ${EXECUTIONS} WHERE id = ?${parentLock}`,
+              `SELECT state, owner_generation, leased_until, run_until FROM ${EXECUTIONS} WHERE id = ?`,
               [child.parent_id],
             ))
           : null
@@ -1344,7 +1478,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, ownerProcess
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelled', reason = 'parent-ended', updated_at = ${now} WHERE parent_id = ? AND state = 'queued'`, [id]))
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', reason = 'parent-ended', updated_at = ${now} WHERE parent_id = ? AND state = 'running'`, [id]))
         return core.ok(undefined)
-      })
+      }, unavailable())
     },
   }
 }

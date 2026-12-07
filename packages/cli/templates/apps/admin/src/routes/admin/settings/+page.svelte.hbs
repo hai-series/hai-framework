@@ -4,20 +4,13 @@
    * 设置页面
    */
   import { Card, PageHeader } from '@h-ai/ui'
-{{#if hasI18n}}
   import * as m from '#lib/paraglide/messages.js'
-{{/if}}
 </script>
 
 <svelte:head>
-{{#if hasI18n}}
   <title>{m.page_settings_title()}</title>
-{{else}}
-  <title>设置</title>
-{{/if}}
 </svelte:head>
 
-{{#if hasI18n}}
 <PageHeader title={m.page_settings_title()} description={m.page_settings_subtitle()} />
 
 <Card shadow='sm' class='bg-base-100'>
@@ -27,14 +20,3 @@
   </div>
   <p class='mt-2 text-sm text-base-content/60'>{m.page_settings_desc()}</p>
 </Card>
-{{else}}
-<PageHeader title='系统设置' description='管理系统配置项' />
-
-<Card shadow='sm' class='bg-base-100'>
-  <div class='flex items-center gap-2'>
-    <span class='icon-[tabler--adjustments] size-5 text-primary'></span>
-    <h2 class='text-base font-semibold'>基本配置</h2>
-  </div>
-  <p class='mt-2 text-sm text-base-content/60'>在此管理系统设置。</p>
-</Card>
-{{/if}}

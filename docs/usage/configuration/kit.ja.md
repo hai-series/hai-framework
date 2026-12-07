@@ -2,7 +2,7 @@
 
 [简体中文](kit.md) · [English](kit.en.md)
 
-[設定ハンドブック](README.ja.md) · [API リファレンス](../function/kit.ja.md) · [データ構造](../data/kit.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md#quick-start)
+[設定ハンドブック](README.ja.md) · [API リファレンス](../function/kit.ja.md) · [データ構造](../data/kit.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/create.ja.md)
 
 ## 設定の読み込み
 
@@ -74,7 +74,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-許可したネットワークからプロキシを経由して `GET /api/v1/external/reports` を実行し、HTTP 200 を確認します。別のネットワークでは 403 になります。サブディレクトリーに配置する場合は規則にプレフィックスを含む完全なパスを指定します。プローブにも制限が必要なときは、プローブ用の規則か共通条件を追加します。 [取引先向けレポートの設定](../getting-started/kit.ja.md#orders-console-access)
+許可したネットワークからプロキシを経由して `GET /api/v1/external/reports` を実行し、HTTP 200 を確認します。別のネットワークでは 403 になります。サブディレクトリーに配置する場合は規則にプレフィックスを含む完全なパスを指定します。プローブにも制限が必要なときは、プローブ用の規則か共通条件を追加します。
 
 <a id="time-window-example"></a>
 
@@ -127,7 +127,7 @@ http:
 
 `HAI_KIT_HTTP_RATELIMIT` で設定全体を上書きできます。個別の項目には `HAI_KIT_HTTP_RATELIMIT_WINDOWMS` と `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS` を使います。
 
-注文運用コンソールを起動し、同じ接続元から 10 秒以内に `GET /api/v1/status` を 3 回呼び出します。最初の 2 回は 200 で残り回数は 1、0、3 回目は 429 になります。`Retry-After` に示された秒数を待って再試行し、200 に戻ることを確認します。実際の待ち受け先とデプロイ先のプレフィックスを使います。 [設定と起動の例](../getting-started/kit.ja.md#orders-console-access)
+注文運用コンソールを起動し、同じ接続元から 10 秒以内に `GET /api/v1/status` を 3 回呼び出します。最初の 2 回は 200 で残り回数は 1、0、3 回目は 429 になります。`Retry-After` に示された秒数を待って再試行し、200 に戻ることを確認します。実際の待ち受け先とデプロイ先のプレフィックスを使います。
 
 <a id="transport"></a>
 
@@ -147,7 +147,7 @@ http:
 
 SvelteKit を `/console` に配置する場合、`transport.keyExchangePath` に `/console/api/v1/_hai/key-exchange` を明示します。生成アプリは `excludePaths` と `routePlaintextBytes` に不足しているビルド時のベースパスを補います。アクセス規則には実際のリクエストパスを使用します。 [通信設定とベースパス](../function/kit.ja.md#host-options) · [Serv の鍵交換パス](serv.ja.md#transport)
 
-クライアントには HTTPS で提供します。 管理されたデプロイでは、サーバーだけに非公開の環境変数 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` を渡します。起動時に鍵リングを解析、確認してから、キャッシュに接続して鍵レジストリを準備します。ブラウザーには交換パスなど公開可能なクライアント設定を渡します。複数インスタンスではレジストリを共有し、時刻条件をそろえます。 [鍵リングの設定](crypto.ja.md) · [サーバーとブラウザーの設定](../getting-started/kit.ja.md#orders-console-transport)
+クライアントには HTTPS で提供します。 管理されたデプロイでは、サーバーだけに非公開の環境変数 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` を渡します。起動時に鍵リングを解析、確認してから、キャッシュに接続して鍵レジストリを準備します。ブラウザーには交換パスなど公開可能なクライアント設定を渡します。複数インスタンスではレジストリを共有し、時刻条件をそろえます。 [鍵リングの設定](crypto.ja.md)
 
 <a id="transport-example"></a>
 

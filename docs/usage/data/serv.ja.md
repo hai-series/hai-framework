@@ -61,7 +61,7 @@ A2A を有効にした場合、ホストが HTTP を処理し、AI モジュー�
 
 ## キャッシュ
 
-Redis でレート制限を有効にすると、Serv と Kit は次の 1 種類のキーを使います。計数対象の `key` は、既定では信頼済みの接続元 IP で、アプリでも指定できます。`SHA-256(JSON.stringify([namespace, windowMs, key]))` の 16 進表現が `digest` になり、Cache が Redis キーに `keyPrefix` を付けます。Redis のデータベース、接頭辞、名前空間、時間枠、計数対象が一致するインスタンスは同じレコードに加算します。プロセス内ストアは個別に数え、Redis には書き込みません。鍵の登録と再送防止レコードは [Crypto](crypto.ja.md) が管理します。 [レート制限の組み込み](../getting-started/serv.ja.md#orders-console-access)
+Redis でレート制限を有効にすると、Serv と Kit は次の 1 種類のキーを使います。計数対象の `key` は、既定では信頼済みの接続元 IP で、アプリでも指定できます。`SHA-256(JSON.stringify([namespace, windowMs, key]))` の 16 進表現が `digest` になり、Cache が Redis キーに `keyPrefix` を付けます。Redis のデータベース、接頭辞、名前空間、時間枠、計数対象が一致するインスタンスは同じレコードに加算します。プロセス内ストアは個別に数え、Redis には書き込みません。鍵の登録と再送防止レコードは [Crypto](crypto.ja.md) が管理します。 [レート制限の設定](../configuration/serv.ja.md#http-rate-limit)
 
 | キーまたは種類 | 用途 | 既定の期限と削除 |
 | --- | --- | --- |
@@ -130,6 +130,6 @@ HTTP の音声エンドポイントは、設定済みのモデルに入力を渡
 }
 ```
 
-文字起こし結果の例です。ページは `data.text` をメモ欄に反映できます。リアルタイムの WebSocket 音声を使う場合、接続認可用の短時間・一回限りのチケットは IAM が管理します。 [HTTP 音声のチュートリアル](../getting-started/serv.ja.md#orders-console-audio) · [IAM のチケットレコード](iam.ja.md#cache-iam-ticket)
+文字起こし結果の例です。ページは `data.text` をメモ欄に反映できます。リアルタイムの WebSocket 音声を使う場合、接続認可用の短時間・一回限りのチケットは IAM が管理します。 [HTTP 音声 API](../function/serv.ja.md#ai-media-procedures-api) · [IAM のチケットレコード](iam.ja.md#cache-iam-ticket)
 
 リアルタイム用チケットのレスポンスは `ticket` と UNIX 時刻をミリ秒で表す `expiresAt` を含みます。有効期間の既定値は 30 秒です。チケットはアカウントと操作にひも付き、接続時にアトミックに消費されます。`serv.createIamAudio()` は IAM 権限を再確認し、接続の認可はセッションが続く間だけ保持します。

@@ -38,7 +38,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
-      CI: true
       HAI_CORE_NAME: Native CI Application
     steps:
       - uses: actions/checkout@v6.1.0

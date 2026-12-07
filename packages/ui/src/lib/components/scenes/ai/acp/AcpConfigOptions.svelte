@@ -12,23 +12,38 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpConfigOption } from './acp-types.js'
   import { SvelteMap } from 'svelte/reactivity'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import FormField from '../../../compounds/FormField.svelte'
   import Switch from '../../../primitives/Switch.svelte'
+
+  /**
+   * 宿主提供会话配置和值变更回调。数据属性透传到 fieldset。
+   * @example 模块内部上下文
+   * ```ts
+   * function configProps(onchange: Props['onchange']): Props {
+   *   return { options: [{ id: 'preview', label: '预览', type: 'boolean', value: true }], onchange, 'data-testid': 'agent-config' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    options: readonly AcpConfigOption[]
+    onchange: (id: string, value: string | boolean) => void
+    pending?: string
+    disabled?: boolean
+  }
 
   const {
     options,
     onchange,
     pending,
     disabled = false,
-  }: {
-    options: readonly AcpConfigOption[]
-    onchange: (id: string, value: string | boolean) => void
-    pending?: string
-    disabled?: boolean
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const prefix = $props.id()
 
@@ -47,7 +62,7 @@
 </script>
 
 {#if options.length}
-  <fieldset aria-busy={pending !== undefined} class='grid gap-3 rounded-box border border-base-300 px-3 pb-3' disabled={disabled}>
+  <fieldset aria-busy={pending !== undefined} class='grid gap-3 rounded-box border border-base-300 px-3 pb-3' disabled={disabled} {...dataAttributes}>
     <legend class='px-1 text-sm font-semibold'>{uiM('acp_config_options')}</legend>
     {#each options as option, index (option.id)}
       {@const id = `${prefix}-config-${index}`}

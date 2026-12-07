@@ -19,9 +19,29 @@
 | `@h-ai/cache` と Redis | レート制限の共有カウンターを提供 | 組み込みの Redis レート制限ストアを使う場合 | Redis に接続し、`core.access.createCacheRateLimitStore()` でストアを作成してフックへ渡す |
 | `@h-ai/feedback` | フィードバックの REST ルートを処理 | `kit.createFeedbackHandler()` を使う場合 | Feedback を初期化し、信頼できるコンテキスト解決関数とともにハンドラーに渡す |
 
+<a id="quick-start"></a>
+
 ## クイックスタート
 
-状態確認エンドポイントが HTTP 200 と `data.status: "ready"` を返すことを確かめ、同じ SvelteKit アプリに注文プレビュー、認可、レート制限、通信暗号化を追加します。 [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md#quick-start)
+既存の SvelteKit プロジェクトで `pnpm add @h-ai/kit` を実行します。まず `src/hooks.server.ts` でリクエストフックを公開します。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// SvelteKit がこの Handle を呼び出し、リクエスト ID が付与される。
+export const handle = kit.createHandle()
+```
+
+`src/routes/api/status/+server.ts` を作成します。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 準備完了の状態を返す。handler は処理されなかった例外を安全な HTTP 応答に変換する。
+export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
+```
+
+`pnpm dev` を起動して、端末に表示されるアドレスの `/api/status` にアクセスします。HTTP 200、`X-Request-Id`、`{"success":true,"data":{"status":"ready"}}` を確認します。 [権限の確認](../getting-started/kit.ja.md)
 
 <a id="api-reference"></a>
 
@@ -31,7 +51,7 @@ API ごとに引数、戻り値、組み込み方法を確認できます。い�
 
 Serv の同様の利用例。
 
-[クイックスタート](../getting-started/serv.ja.md#quick-start) · [アクセス制御](serv.ja.md#request-access-example) · [レート制限とリセット](serv.ja.md#rate-limit-example) · [認証と権限](serv.ja.md#authorization-example) · [入力検証](serv.ja.md#validation-example) · [通信暗号化](serv.ja.md#transport-example)
+[クイックスタート](serv.ja.md#quick-start) · [アクセス制御](serv.ja.md#request-access-example) · [レート制限とリセット](serv.ja.md#rate-limit-example) · [認証と権限](serv.ja.md#authorization-example) · [入力検証](serv.ja.md#validation-example) · [通信暗号化](serv.ja.md#transport-example)
 
 サーバーでは `@h-ai/kit` から `kit` を読み込みます。ブラウザー条件付きの入口には、クライアント、メモリー内トークン、CRUD、権限照合、言語、設定の各機能があります。SvelteKit のブラウザーコードでは `@h-ai/kit/client` からルートナビゲーション用のアダプターも使えます。`@h-ai/kit/adapter` はビルド用です。`kit.crypto` はサーバー側のルート入口から利用します。ブラウザーでは `kit.guard.matchPermission()` でメニューの表示を判断し、サーバーでは `kit.guard.require()` などでリクエストを認可します。
 
@@ -139,9 +159,9 @@ export const handle = kit.createHandle({
 
 #### 利用例：ブラウザーに保存する注文表示設定を暗号化する
 
-既存のフック設定に `crypto: { crypto, encryptedCookies: ["order_preferences"] }` を追加します。[ステップ 5](../getting-started/kit.ja.md#orders-console-transport)の Crypto を利用するか、通信暗号化を省く場合は別途初期化します。開発時は 32 桁の 16 進数を `HAI_KIT_COOKIE_KEY` に設定します。対象は指定した Cookie です。
+初期化済みの Crypto を使い、既存 Hook に `crypto: { crypto, encryptedCookies: ["order_preferences"] }` を設定します。開発環境に 32 文字の 16 進数 HAI_KIT_COOKIE_KEY を設定します。指定された Cookie だけを暗号化します。
 
-`src/routes/api/v1/orders/preferences/+server.ts` を追加します。運用担当者がコンパクト表示に切り替えるときは POST、再表示時には GET で読み取ります。[ステップ 3](../getting-started/kit.ja.md#orders-console-auth)の `protectedPaths` にこのパスを加えます。
+`src/routes/api/v1/orders/preferences/+server.ts` を追加します。運用担当者がコンパクト表示に切り替えるときは POST、再表示時には GET で読み取ります。[セッション認証](#auth)の `protectedPaths` にこのパスを加えます。
 
 ```ts
 import { kit } from '@h-ai/kit'
@@ -165,13 +185,13 @@ export const GET = kit.handler(({ cookies }) =>
 
 #### 利用例：管理画面へのログインを必須にし、インスタンス間でレート制限を共有する
 
-[ステップ 3 のセッションと権限](../getting-started/kit.ja.md#orders-console-auth)と[ステップ 4 の HTTP オプション](../getting-started/kit.ja.md#orders-console-access)を使います。複数台の場合は同じ Redis の名前空間、1 プロセスの場合はメモリーカウンターを使えます。管理画面を保護するには `protectedPaths` に含め、`loginUrl: base + "/auth/login"` を指定し、ログインパスを `publicPaths` で公開します。認証されていない API 呼び出しは 401 です。
+SvelteKit の Hook にセッションの検証と保護対象のパスを設定し、レート制限を有効にします。複数ノードは Redis の名前空間を共有し、単一プロセスではメモリ内のカウンターを使えます。ログインのパスは公開します。 [レート制限の設定](../configuration/kit.ja.md#http-rate-limit)
 
 <a id="rate-limit-example"></a>
 
 #### 利用例：3 回のリクエストでレート制限とリセットを確認する
 
-[ステップ 4](../getting-started/kit.ja.md#orders-console-access)の単一プロセス用の設定でアプリを起動します。新しいウィンドウ内に同じ端末からこの 3 回を実行します。最初の 2 回は HTTP 200、3 回目は HTTP 429 です。`Retry-After`、`X-RateLimit-Remaining: 0`、`X-RateLimit-Reset` を確認します。`Retry-After` の秒数だけ待ち、もう一度送ると 200 に戻ります。共有 Redis では、異なるレプリカを経由しても上限が共有されることを確認できます。
+GET /api/v1/status のテスト用ルートを追加し、10 秒に 2 回まで許可します。別の端末で以下のリクエストを行い、2 回の HTTP 200 のあとに 429 になることを確認します。Retry-After の時間を待って回復を確認します。 [レート制限の設定](../configuration/kit.ja.md#rate-limit-config-example)
 
 ```sh
 for attempt in 1 2 3; do
@@ -183,7 +203,7 @@ done
 
 #### 利用例：取引先ネットワークからのレポート閲覧だけを許可する
 
-[ステップ 4](../getting-started/kit.ja.md#orders-console-access)で同じアプリに取引先ルートを加え、信頼するクライアント IP と 200／403 を確認します。サブディレクトリーに置く場合は、[ステップ 5](../getting-started/kit.ja.md#orders-console-transport)のように規則の完全パスを変更します。
+取引先向けのレポートを追加し、信頼するプロキシが転送した指定ネットワークからだけ接続を許可します。サブディレクトリに配置するときはプレフィックスもルールに含めます。 [アクセス設定](../configuration/kit.ja.md#request-access)
 
 <a id="orders-console-diagnostics"></a>
 
@@ -211,7 +231,7 @@ onError: () => kit.response.internalError(),
 
 #### 利用例：注文承認ページを許可された担当者に限定する
 
-承認ページ `src/routes/admin/orders/approve/+page.svelte` を追加したら、[ステップ 3](../getting-started/kit.ja.md#orders-console-auth)の `auth.protectedPaths` に `base + "/admin/orders/approve"` を含め、次のガードを追加します。ログイン画面への転送は `auth.loginUrl` が指定します。
+承認ページ `src/routes/admin/orders/approve/+page.svelte` を追加したら、[セッション認証](#auth)の `auth.protectedPaths` に `base + "/admin/orders/approve"` を含め、次のガードを追加します。ログイン画面への転送は `auth.loginUrl` が指定します。
 
 ```ts
 guards: [{
@@ -344,9 +364,22 @@ wait
 
 #### 利用例：書き込み権限のある利用者だけが注文をプレビューできるようにする
 
-[ステップ 2](../getting-started/kit.ja.md#orders-console-validation)で注文プレビューと本文の検証を追加します。[ステップ 3](../getting-started/kit.ja.md#orders-console-auth)では、同じ URL とファイルを維持して認可を加えます。
+src/routes/api/v1/orders/preview/+server.ts で入力を検証します。セッションの Hook が設定済みなら、以下で orders:write を確認してから本文を解析します。
 
-チュートリアルの開発用トークンを設定して起動したら、正しいプレビューと、必須のタイトルがないリクエストを送ります。最初は HTTP 200 で `data.preview.title` が `Office supplies` になります。次は `kit.handler()` が検証結果の HTTP 400 を返します。アクセストークンを省くと HTTP 401 です。
+```ts
+import { kit } from '@h-ai/kit'
+import { z } from 'zod'
+
+const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
+
+export const POST = kit.handler(async ({ locals, request }) => {
+  kit.guard.require(locals.session, 'orders:write')
+  const input = await kit.validate.body(request, PreviewInputSchema)
+  return kit.response.ok({ preview: input })
+})
+```
+
+テスト用 IAM から orders:write を持つアクセストークンを発行し、KIT_ORDERS_EDITOR にセットします。最初の応答の data.preview.title は Office supplies です。タイトルがなければ 400、トークンがなければ 401 を返します。このパスが平文のローカルサービスで curl を使います。
 
 ```sh
 curl -i http://localhost:5173/api/v1/orders/preview \
@@ -465,7 +498,7 @@ HTTP 201 に注文データが入り、204 の本文は空です。404 では `e
 
 #### 利用例：レポートの閲覧権限を持つ監査担当者に閲覧を許可する
 
-[ステップ 3](../getting-started/kit.ja.md#orders-console-auth)で同じ注文運用コンソールに監査担当者のレポートを加えます。権限に続いて `auditor` ロールを確認します。
+レポート処理で kit.guard.require(locals.session, 'reports:read') を呼び、その後で locals.session の auditor ロールとリソースの所有範囲を確認します。
 
 #### 利用例：閲覧権限に応じてレポートのリンクを表示する
 
@@ -714,7 +747,7 @@ Kit が Bearer と CSRF のヘッダーを追加するのは、モードが許�
 
 #### 利用例：同一オリジン API の準備状態をページに表示する
 
-ポータルに API の準備状態を表示します。[クイックスタート](../getting-started/kit.ja.md#quick-start)の `GET /api/v1/status` を用意し、ブラウザーのコンポーネントから `loadReadiness()` を呼びます。成功時は `payload.data.status === 'ready'` なら利用可能と表示します。4xx や 5xx では HTTP ステータスを含むエラーが投げられるので、コンポーネントで問い合わせの失敗を表示します。
+ポータルに準備状態の表示を追加します。この章の最小例にある GET /api/status を使い、loadReadiness() が成功したら payload.data.status を表示します。
 
 ```ts
 import { resolve } from '$app/paths'
@@ -728,7 +761,7 @@ export async function loadReadiness() {
   const client = kit.client.create()
   try {
     await client.init()
-    const response = await client.apiFetch(resolve('/api/v1/status'))
+    const response = await client.apiFetch(resolve('/api/status'))
     if (!response.ok)
       throw new Error(String(response.status))
     return { payload: await response.json(), ready: client.ready }
@@ -847,7 +880,7 @@ export async function loadOrderNotices(list: CrudApiDef<OrderNotice>['list']) {
 
 CORS の対象パスでは、フックがアクセス規則を適用してブラウザーのプリフライトに応答します。それ以外の `OPTIONS` にはルートのアクセス、レート制限、暗号化の規則を適用します。 [通信設定](../configuration/kit.ja.md#transport)
 
-`/console` などのサブディレクトリーに配置する場合は、SvelteKit のビルド時のマウント先からサーバーとブラウザーで同じ `basePath` を取得します。鍵交換先や除外先をカスタマイズする場合は、実際のリクエストパスをプレフィックスから指定します。 [サブディレクトリーで API リクエストと鍵交換を確認](../getting-started/kit.ja.md#orders-console-transport)
+ポータルに準備状態の表示を追加します。この章の最小例にある GET /api/status を使い、loadReadiness() が成功したら payload.data.status を表示します。
 
 #### インターフェース一覧
 
@@ -872,7 +905,7 @@ CORS の対象パスでは、フックがアクセス規則を適用してブラ
 
 #### 利用例：JSON の状態確認リクエストを暗号化する
 
-[ステップ 5](../getting-started/kit.ja.md#orders-console-transport)では既存の認証とアクセス設定を維持しつつ、同じフックに暗号化を追加します。サーバー、ブラウザー、起動状態ボタン、検証する URL まで設定します。
+ポータルに準備状態の表示を追加します。この章の最小例にある GET /api/status を使い、loadReadiness() が成功したら payload.data.status を表示します。
 
 図は通信暗号化層に届いた業務リクエストの流れです。既定の IP 単位のレート制限は入口で適用します。稼働確認ボタンが暗号化した GET を送ると、フックが復号し、ルートが稼働状態を返し、通信暗号化層がレスポンスを暗号化します。
 
@@ -882,7 +915,7 @@ CORS の対象パスでは、フックがアクセス規則を適用してブラ
 
 #### 利用例：サブディレクトリーのレポート API を暗号化する
 
-注文管理画面を `/console` に配置し、監査担当者が共有契約の `GET /orders/status` で注文の状態を確認できるようにします。手順 5 の通信暗号化とレイアウトを使い、既存の認証とアクセス規則に契約を追加します。ローカルモジュールは[共有契約の例](#kit-contract)の `contract` と `procedures` をエクスポートします。
+注文管理画面を `/console` に配置し、監査担当者が共有契約の `GET /orders/status` で注文の状態を確認できるようにします。既存の暗号化とレイアウトを使い、既存の認証とアクセス規則に契約を追加します。ローカルモジュールは[共有契約の例](#kit-contract)の `contract` と `procedures` をエクスポートします。
 
 ```ts
 // src/hooks.server.ts
@@ -929,7 +962,7 @@ export function createMeasuredPortalHandle(metrics: Middleware, config: Transpor
 }
 ```
 
-[ステップ 5](../getting-started/kit.ja.md#orders-console-transport)のブラウザー設定と起動確認ボタンで計測します。成功レスポンスには `data.status: "ready"` が入ります。
+既存の Hook に通信設定を加えて暗号化を有効にします。鍵交換パスをサーバーとブラウザーで合わせ、既存のセッションとアクセス設定を残します。
 
 <a id="kit-resolve-transport-config"></a>
 
@@ -962,7 +995,7 @@ export const transport = kit.resolveTransportConfig({ excludePaths: ['/api/publi
 
 #### 利用例：鍵交換のパスをブラウザーに渡す
 
-[ステップ 4](../getting-started/kit.ja.md#orders-console-access)の `orders-http.ts` で設定全体を検証します。[ステップ 5](../getting-started/kit.ja.md#orders-console-transport)で `transport` を追加し、レイアウトから公開設定だけを返します。完全パスにはデプロイ先の接頭辞が含まれ、`basePath` はホストから渡します。
+通信暗号化を設定したクライアントから状態 API を呼び、ミドルウェアの計測時間と復号後の data.status を確認します。 [通信設定](../configuration/kit.ja.md#transport-example)
 
 <a id="protocol-integrations"></a>
 

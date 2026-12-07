@@ -29,11 +29,6 @@
     items = items.filter(item => item.id !== id)
   }
 
-  function handleSwipeAction(itemId: number, actionId: string) {
-    if (actionId === 'delete') {
-      removeItem(itemId)
-    }
-  }
 </script>
 
 <svelte:head>
@@ -63,17 +58,12 @@
         <SwipeCell
           actions={[
             {
-              id: 'collect',
-              label: m.swipe_collect(),
-              variant: 'warning',
-            },
-            {
               id: 'delete',
               label: m.swipe_delete(),
               variant: 'error',
             },
           ]}
-          onaction={actionId => handleSwipeAction(item.id, actionId)}
+          onaction={() => removeItem(item.id)}
         >
           <Card padding='sm' shadow='sm'>
             <div class='flex items-center gap-3'>
@@ -105,9 +95,8 @@
       {/each}
     </div>
 
-    <div class='sticky bottom-0 bg-base-100 border-t border-base-200 p-3 mt-4 -mx-4 px-4 flex items-center justify-between'>
+    <div class='sticky bottom-0 bg-base-100 border-t border-base-200 p-3 mt-4 -mx-4 px-4 text-right'>
       <span class='font-bold'>{m.cart_total_label()}: <span class='text-primary text-lg'>¥{total}</span></span>
-      <Button variant='primary' size='sm' class='rounded-full px-6'>{m.cart_checkout()}</Button>
     </div>
   {/if}
 </div>

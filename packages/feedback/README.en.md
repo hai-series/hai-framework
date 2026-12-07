@@ -6,11 +6,13 @@ Submit feedback and discuss it with authorized staff in the same report. The fir
 
 ## Quick Start
 
-```bash
-pnpm add @h-ai/feedback @h-ai/reldb
+Install the package in the project that uses it.
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
 ```
 
-[Quick Start](../../docs/usage/function/feedback.en.md#quick-start) · [RelDB](../../docs/usage/function/reldb.en.md)
+[Dependencies and setup order](../../docs/usage/function/feedback.en.md#module-dependencies) · [Submit feedback with in-memory SQLite and verify permission denial](../../docs/usage/function/feedback.en.md#quick-start)
 
 ## Configuration Reference
 

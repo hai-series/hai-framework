@@ -6,11 +6,13 @@ Deploy existing images or Vercel prebuilt output, including complete offline bun
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/deploy`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/deploy.en.md#quick-start).
+```sh
+pnpm add -D @h-ai/deploy
+```
 
-[Dependencies and setup order](../../docs/usage/function/deploy.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/deploy.en.md#module-dependencies) · [Scan a service for deployment settings and middleware](../../docs/usage/function/deploy.en.md#quick-start)
 
 ## Configuration Reference
 

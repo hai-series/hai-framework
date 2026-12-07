@@ -1,22 +1,8 @@
 ---
 name: hai-iam
-description: "使用 @h-ai/iam 实现登录、注册、会话、OTP/LDAP/API Key 和 RBAC。"
+description: "使用 @h-ai/iam 接入登录、注册、会话、OTP、LDAP、API Key 或 RBAC。"
 ---
 
 # hai-iam
 
-## 能力契约
-
-| 项目 | 契约 |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 能力 | 使用 @h-ai/iam 实现登录、注册、会话、OTP/LDAP/API Key 和 RBAC |
-| 适用场景 | 应用身份认证、会话失效或角色权限管理 |
-| 输入 | IamConfigInput、已初始化依赖、凭据、用户/角色/权限 ID |
-| 输出 | 认证、会话与授权操作的 HaiResult |
-| 限制 | 仅服务端，先初始化 reldb/cache（crypto 未初始化时由 IAM 初始化）；公开认证入口是 iam.auth。客户端经 contract/API 调用，凭证只用于认证和安全存储，不进入日志或公开配置。 |
-
-## 使用路径
-
-按 [共享使用契约](../../../packages/cli/templates/skills/hai-iam/SKILL.md) 选择操作与相邻参考，仅加载当前任务所需小节；模块 API、安全限制、生命周期和失败行为只在共享正文维护。
-
-仓库内修改另按 [工作规范](../../instructions/workspace.md) 与 [模块规范](../../instructions/module-conventions.md)；公开签名以当前源码为准，发布包使用以实际安装版本为准。公共变化同步实现、调用方、模板、文档与测试。
+按 [IAM 接入流程](../../../packages/cli/templates/skills/hai-iam/SKILL.md) 选择认证、会话或授权场景。修改框架实现时按 [模块规范](../../instructions/module-conventions.md) 核对当前公开类型与服务端边界。

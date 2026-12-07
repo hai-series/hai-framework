@@ -15,6 +15,15 @@ const deepSeekChatModels = new Set([
 ])
 
 /**
+ * Codex 容器任务的权限配置名，供启动配置与会话回报核对使用。
+ * @example 模块内部上下文
+ * ```ts
+ * const expectedMode = 'permission-profile:' + codexPodmanProfile
+ * ```
+ */
+export const codexPodmanProfile = 'hai-container-tests'
+
+/**
  * 从已有 Hai 模型条目解析，禁止把不存在的 ID 当成模型名。
  * @param agent - 智能体定义及允许使用的模型 ID 列表。
  * @param config - 合并数据库清单后的当前 AI 配置。
@@ -287,7 +296,9 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
         GOOSE_DISABLE_KEYRING: '1',
         GOOSE_DISABLE_SESSION_NAMING: 'true',
         GOOSE_MAX_TOKENS: String(Math.min(model.maxTokens, model.capabilities?.maxOutputTokens ?? model.maxTokens)),
-        GOOSE_TEMPERATURE: String(model.temperature),
+        ...(model.temperature != null && {
+          GOOSE_TEMPERATURE: String(model.temperature),
+        }),
       }
       if (model.capabilities?.contextWindow)
         env.GOOSE_CONTEXT_LIMIT = String(model.capabilities.contextWindow)
@@ -320,12 +331,13 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
     },
   },
   'codex': {
-    configure({ agent, models, modelId, statePath, permissionProfile, reasoningEffort }) {
+    configure({ agent, models, modelId, statePath, permissionProfile, reasoningEffort, runtimeProfile }) {
       const selected = models.find(item => item.id === modelId)
       if (!selected || selected.config.protocol !== 'responses')
         throw new ACPFailure('model', { modelId })
       const model = selected.config
-      const sandbox = permissionProfile === undefined
+      const taskNetwork = runtimeProfile === 'nested-rootless-podman' && permissionProfile === 'workspace'
+      const sandbox = permissionProfile === undefined || taskNetwork
         ? undefined
         : {
             'read-only': 'read-only',
@@ -344,7 +356,18 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
         model_context_window: model.capabilities?.contextWindow,
         model_reasoning_effort: reasoningEffort,
         sandbox_mode: sandbox,
-        approval_policy: sandbox ? 'on-request' : undefined,
+        approval_policy: sandbox || taskNetwork
+          ? 'on-request'
+          : undefined,
+        ...(taskNetwork && {
+          default_permissions: codexPodmanProfile,
+          permissions: {
+            [codexPodmanProfile]: {
+              extends: ':workspace',
+              network: { enabled: true },
+            },
+          },
+        }),
         model_providers: { hai: provider },
       }
       // TOML 基本字符串禁止未转义的 DEL，JSON.stringify 会保留该字符。
@@ -359,13 +382,25 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
           ? [`model_reasoning_effort = ${tomlString(reasoningEffort)}`]
           : []),
         ...(sandbox
-          ? [
-              `sandbox_mode = ${tomlString(sandbox)}`,
-              'approval_policy = "on-request"',
-              'shell_environment_policy.exclude = ["HAI_ACP_CODEX_MODEL_KEY"]',
-            ]
+          ? [`sandbox_mode = ${tomlString(sandbox)}`]
+          : []),
+        ...(taskNetwork
+          ? [`default_permissions = ${tomlString(codexPodmanProfile)}`]
+          : []),
+        ...(config.approval_policy
+          ? ['approval_policy = "on-request"', 'shell_environment_policy.exclude = ["HAI_ACP_CODEX_MODEL_KEY"]']
           : []),
         '',
+        ...(taskNetwork
+          ? [
+              `[permissions.${codexPodmanProfile}]`,
+              'extends = ":workspace"',
+              '',
+              `[permissions.${codexPodmanProfile}.network]`,
+              'enabled = true',
+              '',
+            ]
+          : []),
         '[model_providers.hai]',
         ...Object.entries(provider).map(([key, value]) => `${key} = ${tomlString(value)}`),
         '',
@@ -382,6 +417,7 @@ export const nativeAdapters: Record<string, ACPAgentAdapter> = {
           CODEX_HOME: statePath,
           [provider.env_key]: model.apiKey!,
           NO_BROWSER: '1',
+          ...(taskNetwork && { INITIAL_AGENT_MODE: `permission-profile:${codexPodmanProfile}` }),
           MODEL_PROVIDER: config.model_provider,
           CODEX_CONFIG: JSON.stringify(config),
         },

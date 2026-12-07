@@ -6,11 +6,13 @@ Tools は Node.js とブラウザーで業務ツールを定義、検証、認�
 
 ## クイックスタート
 
+このモジュールを使用するプロジェクトに追加します。
+
 ```sh
-pnpm add @h-ai/tools zod
+pnpm add @h-ai/tools zod@^4
 ```
 
-`@h-ai/tools` の `tools` で `sum` を定義して直接実行すると `5` が返ります。 [クイックスタート](../../docs/usage/function/tools.ja.md#quick-start) · [依存関係](../../docs/usage/function/tools.ja.md#module-dependencies)
+[依存関係と導入順序](../../docs/usage/function/tools.ja.md#module-dependencies) · [加算ツールを定義して実行する](../../docs/usage/function/tools.ja.md#quick-start)
 
 ## 設定一覧
 

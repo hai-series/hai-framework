@@ -8,11 +8,13 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/scheduler.ja.md#quick-start)を参照してください。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
-[依存関係と初期化順序](../../docs/usage/function/scheduler.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/scheduler.ja.md#module-dependencies) · [日次集計ジョブを手動で起動して結果を読む](../../docs/usage/function/scheduler.ja.md#quick-start)
 
 ## 設定一覧
 

@@ -348,7 +348,7 @@ export async function turnById(user: string, id: string, sql?: DmlOperations) {
 export async function writeTurn(
   user: string,
   previous: StoredTurn,
-  changes: Partial<Pick<StoredTurn, 'status' | 'receipt' | 'output' | 'eventSummary' | 'plan' | 'estimate' | 'compressed'>>,
+  changes: Partial<Pick<StoredTurn, 'status' | 'receipt' | 'output' | 'eventSummary' | 'responseMessages' | 'plan' | 'estimate' | 'compressed'>>,
   dispatch?: { sessionId: string, retentionMs: number },
 ) {
   return withTask(user, previous.task, async (task, sql) => {
@@ -400,12 +400,16 @@ export async function resource(user: string, id: string, kind?: AgentResource['k
   return entry
 }
 
-export async function withResource<T>(user: string, id: string, operation: (entry: AgentResource, sql: DmlOperations) => Promise<T>) {
+export async function withResource<T>(user: string, id: string, operation: (entry: AgentResource, sql: DmlOperations) => Promise<T>, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const transaction = value(await reldb.tx.begin())
   let committed = false
   try {
     value(await transaction.execute(`UPDATE ${resources} SET created_at = created_at WHERE owner = ? AND id = ?`, [user, id]))
-    const output = await operation(await resource(user, id, undefined, transaction), transaction)
+    const current = await resource(user, id, undefined, transaction)
+    signal?.throwIfAborted()
+    const output = await operation(current, transaction)
+    signal?.throwIfAborted()
     value(await transaction.commit())
     committed = true
     return output

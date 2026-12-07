@@ -1,57 +1,109 @@
-# 前后端分离与HTTP接入操作指南
+# 页面与 API
 
-[使用指南](../README.md) · [HTTP配置手册](../configuration/http.md)
-
-先决定由哪个服务接收浏览器或 App 的 HTTP 请求。网页和 API 可以由同一个 SvelteKit 服务提供；如果 App、桌面端也要调用同一套业务接口，可以把 API 作为独立服务部署。配置项和默认值见 [HTTP 手册](../configuration/http.md)。
+先用数条订单把“按编号查询”跑通，再增加列表、分页和状态筛选。表单负责收集条件，HTTP 接口校验输入和身份，订单服务决定这次请求能读哪条记录。
 
 <a id="选择宿主"></a>
+<a id="choose-host"></a>
 
-## 选择接收 HTTP 请求的服务
+## 选择从哪里接收 HTTP 请求
 
-| 场景 | 组合 | 创建方式 |
+| 你的应用形态 | 接入方式 | 何时选它 |
 | --- | --- | --- |
-| 网页、App 和桌面端共享 API | API Contract 定义接口，Serv 提供 HTTP 服务，各端调用 API Client | `hai create orders --type fullstack --frontends web --defaults` 生成 API 和网页端，其他客户端可接入同一 API |
-| 只提供 API，不生成网页 | API Contract 定义接口，Serv 提供 HTTP 服务 | `hai create orders --type api --defaults` |
-| 同一个 SvelteKit 服务提供网页和 API | SvelteKit 的文件路由接收请求，Kit 在 `hooks.server.ts` 中检查请求并传递会话等上下文 | 选 `admin`、`website` 或 `h5` 模板 |
+| 管理页面和 API 一起部署 | 用 SvelteKit 文件路由接收请求，在 `hooks.server.ts` 装配 Kit | 同一个站点提供页面、会话和业务路由 |
+| 网页、手机和桌面共享一组 API | 用 API Contract 定义接口、用 Serv 装配 API，各端使用 API Client | 服务端和客户端需要独立发布或复用 |
+| API 已独立，管理台仍使用 SvelteKit | 保留同一个契约，将处理器装配到需要的宿主 | 新旧客户端逐步迁移 |
 
-接口定义只规定请求和响应的结构。订单、文件等资源的权限由处理请求的服务端代码检查。独立 API 用 `serv.createApp()` 创建 HTTP 应用，SvelteKit 用 `kit.createHandle()` 创建请求钩子。应用退出时先停止接收请求，再按初始化的反序关闭数据库等依赖。
+下面是共享契约中的一个节点。将代码放在各端都能导入的 TypeScript 包中，装配前安装 `@h-ai/api-contract` 与项目使用的 `zod`。服务端以同一个 schema 解析查询参数、校验返回值，浏览器从同一契约生成类型化客户端。
 
-## 监听、健康检查与文档入口
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { z } from 'zod'
 
-先按[监听与路由](../configuration/http.md#serv监听和路由)填写配置。生成的独立 API 已将 `http`、`cors` 和 `transport` 传给 `serv.createApp()`，用 `server` 的地址和端口启动监听。启动后从实际部署入口访问健康检查，确认返回就绪状态，且响应里没有连接串或私有配置。
+export const contract = apiContract.create({
+  orders: {
+    // 应用只接受非空订单编号，响应只公开状态。
+    summary: apiContract.route({ method: 'GET', path: '/orders/summary' })
+      .input(z.object({ orderId: z.string().min(1).max(80) }))
+      .output(apiContract.haiResultSchema(z.object({
+        status: z.enum(['pending', 'paid', 'shipped']),
+      }))),
+  },
+})
+```
 
-默认健康可用，文档不公开；需要文档时显式开启并核对认证。容器监听和暴露端口按实际网络选择，不用本机成功代替Ingress/防火墙验收。
+以该节点为例，调用方传入订单编号时，服务端仍要从已认证会话取用户 ID，再查该用户可访问的订单。若需要区分接口授权与资源范围，见[登录与授权](authentication.md#resource-authorization)。[Serv 装配](../function/serv.md) · [Kit 装配](../function/kit.md) · [客户端](../function/api-client.md)
 
-## 可信代理与跨域 Cookie
-
-按[代理与 CORS](../configuration/http.md#cors与可信代理)填写反向代理的地址和允许访问 API 的网页来源。用网页发起跨域请求，先看浏览器的预检响应，再看实际请求。直接接入 Fetch 时，由接收 TCP 连接的平台提供 `remoteAddress`，供服务端判断谁有权报告客户端 IP。
-
-带Cookie的跨源请求须匹配允许来源、`credentials`和Cookie属性。再从不可信来源/任意X-Forwarded-For请求确认不能绕过权限。CORS不是后端或脚本请求的访问授权。
-
-## 传输加密与容量
-
-按[三端装配](../configuration/http.md#加密传输与容量)先Crypto/共享registry，再服务端`transport`，再客户端`transport`。服务端ring跨节点/重启持久，协商失败不能自动降级。
-
-测试成功请求、缺认证标记、篡改、重放、超限和取消清理。大材料通过单独路由预算，不把所有请求一起放大；同步检查反馈总预算和代理body上限。生产保持HTTPS与时钟同步，不能只凭加密登录通过认定多节点防重放验收完成。
-
-## 客户端与资源授权
-
-以下放已有客户端启动入口，替换真实地址；SSR/Node为每个请求创建隔离客户端与`memory` `storage`，原生使用安全存储。浏览器通常消费同源/明确跨源Cookie流程。
+下例用于已挂载标准 IAM 路由的同源浏览器应用。启动时调用 `ordersApi.init({ baseUrl: '/api/v1', auth: {} })` 并检查结果。应用把这个实例交给 `apiClient.createAuthActions(ordersApi)` 登录，销毁应用时调用 `ordersApi.close()`。
 
 ```ts
 import { apiClient } from '@h-ai/api-client'
+import { apiContract } from '@h-ai/api-contract'
+import { contract } from './orders-contract.mjs'
 
-// 配置目标 API 地址、Cookie 认证和 15 秒超时；成功无业务数据，失败时终止使用客户端。
-const initialized = await apiClient.init({
-  baseUrl: 'https://api.example.invalid/api/v1',
-  auth: {},
-  timeout: 15000,
-})
-if (!initialized.success) throw new Error(initialized.error.message)
+// 合并业务契约与标准 IAM 路由，登录和查单共用同一个客户端。
+export const ordersApi = apiClient.create({ ...contract, iam: apiContract.iam })
+
+export function readOrderStatus(orderId: string) {
+  // 类型化客户端按契约发送 orderId，调用方检查 success 后读取 data.status。
+  return ordersApi.orders.summary({ orderId })
+}
 ```
 
-按shared contract创建typed业务客户端，每次先判断success。退出调用服务端logout成功撤销，再清理客户端；清内存不能删除服务端HttpOnly Cookie或撤销会话。期限与刷新策略见[客户端参数](../function/api-client.md#client-integration)，超时不表示服务端副作用取消。
+<a id="ui"></a>
 
-Storage procedures提供authorize，覆盖列表/批删等全部`key`；AI默认当前用户`objectId`，跨主体访问需显式`authorizeObject`。模型输出、工具参数和客户端资源ID不赋予权限。
+## 做一个可重试的查询页
 
-409/422/429合法HaiResult保留业务原因和`traceId`，5xx隐藏内部原因。用真实请求验证错误提示、失败恢复和重复写入的边界。Kit限流store需共享原子后端，依赖失败明确返回失败，不静默放行。
+把下例保存为 `OrderQuery.svelte`。页面传入翻译后的 `fieldLabel`、`submitLabel`，并将 `onsearch` 接到已声明的订单接口。异步请求状态由页面管理，查询期间传入 `pending`。
+
+```svelte
+<script lang="ts">
+  import { FormField, FormLayout, Input } from '@h-ai/ui'
+
+  let {
+    fieldLabel,
+    submitLabel,
+    pending = false,
+    onsearch,
+  }: {
+    fieldLabel: string
+    submitLabel: string
+    pending?: boolean
+    onsearch: (orderId: string) => void
+  } = $props()
+  let orderId = $state('')
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    // 由外层页面查询订单。保留输入，便于请求失败后重试。
+    const query = orderId.trim()
+    if (!pending && query)
+      onsearch(query)
+  }
+</script>
+
+<form onsubmit={submit}>
+  <FormLayout columns={1}>
+    <FormField label={fieldLabel} for="order-id">
+      <Input id="order-id" bind:value={orderId} maxlength={80} required />
+    </FormField>
+  </FormLayout>
+  <button type="submit" disabled={pending}>{submitLabel}</button>
+</form>
+```
+
+增加列表后使用 `CrudPage` 统一筛选、分页和数据状态。用户改筛选条件时先保留草稿，按 Enter 或点查询时提交。翻页沿用上次提交的筛选条件。返回失败时保留条件和重试入口，通过根布局已有的 `ToastContainer` 显示请求结果。可把原始安全业务错误交给 `ui.notifyError(error)`，便于保留追踪编号。
+
+![管理台组件示例中的失败状态和重试按钮](../images/ui-list-error.png)
+
+<a id="代码工作区"></a>
+<a id="code-workspace"></a>
+
+要在订单页展示较长的故障报告，可用 `CodeWorkspace` 读取服务端已授权的文件。宿主负责文件访问和加载取消；界面负责文件树、标签页和选区。图表与报表可组合 `MetricCard`、`DashboardGrid` 和 `ReportCard`。[页面与工作区组件](../function/ui.md)
+
+## 验证实际部署入口
+
+- 从浏览器实际访问的地址请求健康检查，确认代理、路径和监听端口都正确。登录后用授权订单、其他账号的订单和无效参数各请求一次。
+- 跨源 Cookie 需要具体的允许来源和 credentials 配置。通过受信代理传递来源 IP 时，先核对代理地址和头字段的可信边界。
+- 验证超时、网络失败、无匹配及重试。双击写操作后检查数据库结果，应用用稳定业务编号识别重复提交。
+
+[HTTP 配置](../configuration/http.md) · [接口访问、限流和加密配置](../configuration/request-access.md) · [发布与回退](../operations/deployment.md)

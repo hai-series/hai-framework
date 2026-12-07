@@ -26,7 +26,9 @@ test.describe('h5-app core flows', () => {
     await bottomNav.getByRole('button', { name: /识图|Vision/ }).click()
     await expect(page).toHaveURL(/\/discover$/)
 
-    await bottomNav.getByRole('button', { name: /记录|Records/ }).click()
+    const cartTab = bottomNav.getByRole('button', { name: /购物车|Cart|カート/ })
+    await expect(cartTab).toBeVisible()
+    await cartTab.click()
     await expect(page).toHaveURL(/\/cart$/)
 
     await bottomNav.getByRole('button', { name: /我的|Profile/ }).click()
@@ -41,6 +43,45 @@ test.describe('h5-app core flows', () => {
       expect((await page.locator('.hai-mobile-shell').boundingBox())!.width).toBeGreaterThan(availableWidth - 2)
       expect((await bottomNav.boundingBox())!.width).toBeGreaterThan(availableWidth - 2)
     }
+  })
+
+  test('cart updates the total and removes items by touch', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/cart')
+    await expect(page.getByRole('button', { name: /去结算|Checkout|購入手続きへ/ })).toHaveCount(0)
+
+    const total = page.getByText(/^(合计|合計|Total)/)
+    await expect(total).toContainText('¥557')
+    await page.getByRole('button', { name: /增加数量|Increase quantity|数量を増やす/ }).first().click()
+    await expect(total).toContainText('¥856')
+    await page.getByRole('button', { name: /减少数量|Decrease quantity|数量を減らす/ }).first().click()
+    await expect(total).toContainText('¥557')
+
+    await page.getByRole('row').first().evaluate((row) => {
+      const start = new Touch({ identifier: 1, target: row, clientX: 200 })
+      const end = new Touch({ identifier: 1, target: row, clientX: 60 })
+      row.dispatchEvent(new TouchEvent('touchstart', {
+        bubbles: true,
+        touches: [start],
+      }))
+      row.dispatchEvent(new TouchEvent('touchmove', {
+        bubbles: true,
+        touches: [end],
+      }))
+      row.dispatchEvent(new TouchEvent('touchend', { bubbles: true }))
+    })
+    await expect(page.getByRole('button', { name: /^(收藏|Collect|お気に入りに追加)$/ })).toHaveCount(0)
+    const swipeDelete = page.getByRole('button', { name: /^(删除|Delete|削除)$/ }).first()
+    await expect(swipeDelete).toBeInViewport()
+    await page.screenshot({
+      path: testInfo.outputPath('cart-swipe-delete.png'),
+      animations: 'disabled',
+    })
+    await swipeDelete.click()
+    await expect(total).toContainText('¥258')
+
+    await page.getByRole('button', { name: /移除商品|Remove item|商品を削除/ }).click()
+    await expect(page.getByText(/购物车是空的|Your cart is empty|カートは空です/)).toBeVisible()
   })
 
   test('paraglide locale cookie renders english copy', async ({ context, page, baseURL }) => {

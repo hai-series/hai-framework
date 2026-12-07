@@ -287,6 +287,10 @@ export interface MCPJobFileContext {
   principal: MCPServiceAuthorization['principal']
   taskId?: string
   jobId: string
+  /** 作业在服务器端解析的服务、操作和源文件，供执行节点复核权限。 */
+  serviceId: string
+  tool: string
+  fileId: string
   signal: AbortSignal
 }
 
@@ -297,14 +301,16 @@ export interface MCPJobFileContext {
  * import { type HaiResult, core } from '@h-ai/core'
  * import { HaiAIError, type MCPJobFiles } from '@h-ai/ai'
  * function denied<T>(): HaiResult<T> { return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'File is not authorized') }
- * const files: MCPJobFiles = { read: async () => denied(), publish: async () => denied() }
+ * const files: MCPJobFiles = { authorize: () => false, read: async () => denied(), publish: async () => denied() }
  * ```
  */
 export interface MCPJobFiles {
-  /** 在读取前验证主体、任务状态、对象归属和读取授权。 */
-  read: (input: MCPJobFileContext & { fileId: string }) => Promise<HaiResult<{ name: string, base64: string }>>
+  /** 执行节点在读取源文件和交付结果前复核当前主体、任务、工具及源文件权限。 */
+  authorize: (input: MCPJobFileContext) => boolean | Promise<boolean>
+  /** 读取已授权的源文件，存储层仍须核对文件归属并响应取消。 */
+  read: (input: MCPJobFileContext) => Promise<HaiResult<{ name: string, base64: string }>>
   /** 重新验证主体与任务，提交带归属、可按 jobId 回收的暂存对象。 */
-  publish: (input: MCPJobFileContext & { name: string, base64: string }) => Promise<HaiResult<{ fileId: string }>>
+  publish: (input: MCPJobFileContext & { name: string, base64: string, mediaType: string }) => Promise<HaiResult<{ fileId: string }>>
 }
 
 /**

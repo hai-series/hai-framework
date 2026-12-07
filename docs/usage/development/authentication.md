@@ -1,51 +1,85 @@
-# 登录、改密与退出的操作指南
+# 登录与授权
 
-[使用指南](../README.md) · [身份与安全配置手册](../configuration/identity.md)
+运营人员登录后可以查看自己的订单。客服账号可以取消已授权的订单，但取消前还要确认当前操作者身份。这里有三次判断。IAM 验证来人是谁，接口守卫检查操作权限，订单服务确认这一次访问的资源范围。
 
-本页按最终用户实际步骤走一次登录、改密和退出。密码复杂度、会话、锁定、来源、权限和界面参数集中在[配置手册](../configuration/identity.md)，这里不重复维护默认值。
+<a id="sign-in-page"></a>
 
-## 先让登录页正确呈现
+## 接上登录与退出
 
-先RelDB/Cache，再IAM。生成工程已接标准认证；自定义宿主用`await iam.getPublicConfig()`的成功数据装配AuthPanel，不能把服务端密钥配置下发页面。
+生成工程已接好标准登录。自定义宿主按 RelDB、Cache、IAM 的顺序初始化；每一步成功后再继续。登录页面只接收 `iam.getPublicConfig()` 的成功结果，将公开策略交给 `AuthPanel`。独立 API 使用 API Client 的认证动作，SvelteKit 同站点应用可用 Kit 的认证动作。允许邮箱验证码或 LDAP 登录时，先确认通知渠道或目录服务已经能用。
 
-按[登录页配置](../configuration/identity.md#登录页外观)设置split并放好站内图片，重启后打开`/auth/login`，检查品牌区、表单和协议入口。缩窄页面仍应优先保留可操作空间：
+![管理台登录页的分栏布局](../images/auth-login-split.png)
 
-![桌面登录布局](../images/auth-login-split.png)
+用测试账号完成登录、刷新和退出。退出时先调用服务端注销，再清理客户端状态。打开多个浏览器上下文，验证退出后的会话是否按配置失效。 [IAM API](../function/iam.md) · [身份配置](../configuration/identity.md) · [浏览器与 API 会话](../function/api-client.md)
 
-![同一配置的390像素布局](../images/auth-login-mobile.png)
+<a id="check-permissions"></a>
+<a id="resource-authorization"></a>
 
-图片只影响外观。选择的登录方式必须已有服务端策略及真实依赖；LDAP需目录服务、OTP需通知通道，不能只显示按钮。
+## 把操作权限与订单范围写进服务端
 
-用专用账号输入一次错误密码，检查输入保留、提示清楚、可复制排查编号；不泄露账号是否存在、密码哈希和内部目录错误。
+将[订单摘要契约](frontend-backend.md#choose-host)放在同目录的 `orders-contract.mts` 中。下例放在 API 服务端，由应用传入自己的 `findInScope`。该查询应同时用租户和所有者约束可见订单。这里假定 IAM 用户 ID 在应用中唯一，租户边界由应用附加到查询上下文。接口默认对别人的订单和不存在的订单返回同一个结果。
 
-![错误密码的实际提示](../images/auth-login-failed.png)
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { contract } from './orders-contract.mjs'
 
-## 密码复杂度、首次修改与复用
+type Order = { id: string, ownerId: string, status: 'pending' | 'paid' | 'shipped' }
 
-按[密码策略](../configuration/identity.md#密码复杂度初始密码与复用)准备受管账号，发放初始凭据后登录。只有被标为初始凭据的账号进入首次改密；单改开关不会把全部老账号打上标记。
+export function createOrdersProcedures(findInScope: (userId: string, orderId: string) => Promise<Order | null>) {
+  return serv.implement(contract).context<ServContext>()
+    .route('orders.summary').permission('orders:read')
+    .handle(async ({ input, context }) => {
+      // 把当前用户和订单编号一起交给查询，处理其他账号订单时返回同样的未找到结果。
+      const order = await findInScope(context.session.userId, input.orderId)
+      if (!order)
+        return core.err(HaiCommonError.NOT_FOUND)
+      // 契约只公开状态，不返回订单归属或会话。
+      return core.ok({ status: order.status })
+    })
+    .build()
+}
+```
 
-先输入与当前相同的新密码，确认被拒绝；再用符合策略的不同密码完成修改。新密码与确认不一致时，不应发送请求。字段错误用Toast提示，修正后清除，失败保留输入。
+用 `auth.iam` 给 Serv 装配已初始化的 IAM，也可以通过 `auth.verifyToken` 使用等价的可信会话验证器。在 SvelteKit 的 `+server.ts` 中用 `kit.handler` 包装处理函数，再用 `kit.guard.require(event.locals.session, 'orders:read')` 保护同一操作，并在业务层执行同一个订单查询。若取消订单需要二次认证，先验证操作权限和订单范围，再消费与当前会话及操作绑定的一次性凭据。 [Serv 授权](../function/serv.md#authentication) · [Kit 敏感操作守卫](../function/kit.md#kit-sensitive-guard)
 
-![首次改密中复用当前密码被拒绝](../images/auth-initial-password-390.png)
+把下例放在 Serv 取消订单的处理函数中，在操作权限和订单归属已确认后调用。应用在 IAM 登记敏感操作 `orders.cancel`，通过 `X-Hai-Reauthentication` 请求头传入取得的一次性凭据。
 
-修改成功后旧会话失效，重新用新密码登录。个人中心改密还需正确旧密码，错误时保持页面上下文：
+```ts
+import type { HaiResult } from '@h-ai/core'
+import { iam } from '@h-ai/iam'
+import { type AuthenticatedServContext, serv } from '@h-ai/serv'
 
-![个人中心错误旧密码反馈](../images/auth-profile-1440.png)
+export async function confirmCancellation(
+  context: AuthenticatedServContext,
+  commitCancellation: () => Promise<HaiResult<{ cancelled: boolean }>>,
+) {
+  // 检查与当前会话及 orders.cancel 绑定的证明。失败时保留订单状态。
+  const proof = await serv.guard.requireSensitive(iam, context, 'orders.cancel')
+  if (!proof.success)
+    return proof
+  // 继续执行已授权的取消，事务内仍要校验订单状态。
+  return commitCancellation()
+}
+```
 
-确认密码使用原始字符串，不做trim或Unicode归一化。生产恢复流程应先准备真实通知、一次性链接和过期测试，不能用“日志已输出”代替送达。
+<a id="change-initial-password"></a>
 
-## 会话有效期与终端配额
+## 验证首次改密和旧会话
 
-在[会话章节](../configuration/identity.md#会话有效期与终端配额)配置后重新登录，用独立浏览器上下文登录到配额，确认额外登录拒绝；退出一个会话后再试。用可控时钟分别验证闲置、绝对和刷新期限，它们不能互相替代。
+为测试员工发放标记为初始凭据的密码。首次登录时，先尝试重复原密码，再输入符合策略的不同密码。改密成功后从另一浏览器验证旧会话，并用新密码重新登录。已有账号是否进入首次改密取决于凭据状态。
 
-自动刷新不延长业务闲置，关闭页面通知仅尽力送达。生产使用共享DB/Redis测试跨节点撤销；浏览器清空本地变量不等于服务端会话撤销。
+![390 像素下重复原密码被拒绝](../images/auth-initial-password-390.png)
 
-## 登录锁定与计算挑战
+<a id="check-session-limits"></a>
 
-只在隔离测试账号上按[锁定与挑战配置](../configuration/identity.md#锁定验证码与登录来源)执行失败阈值、锁定后等待、过期和重复挑战。检查提示说明等待/恢复方式并保留安全编号。低性能移动设备还需验证求解耗时；Schema通过不能代替负载与设备验收。
+上线前各用一种身份检查接口结果。
 
-## 可信登录来源与权限
+| 验证用例 | 预期 |
+| --- | --- |
+| 游客和登录后没有权限的账号分别查询订单 | 得到未认证与未授权两个不同结果 |
+| 有查询权限，输入另一个用户的订单编号 | 订单字段保持不可见 |
+| 有取消权限，二次认证已过期或已消费 | 订单保持原状态 |
+| 达到终端会话配额后另开浏览器 | 额外登录按策略拒绝，退出获准会话后可以再试 |
 
-先装配[可信代理](../configuration/http.md#cors与可信代理)，再启用[来源和时段策略](../configuration/identity.md#锁定验证码与登录来源)。从允许/拒绝地址和窗口分别试新登录，任意X-Forwarded-For不能绕过。时间窗口结束不自动踢已有会话。
-
-用普通用户、管理员、跨用户资源ID和受限API Key验证服务端权限。敏感动作进入二次认证，取消不发业务请求，证明按当前用户/会话/用途单次消费；按钮隐藏不等于权限已保护。完整权限配置见[身份手册](../configuration/identity.md#权限二次认证与-api-key)，账号状态与休眠配置见[账号生命周期](../configuration/identity.md#账号生命周期与管理)。
+[账号、锁定与来源策略](../configuration/identity.md)

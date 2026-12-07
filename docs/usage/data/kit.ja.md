@@ -46,7 +46,7 @@ A2A を有効にした場合、ホストが HTTP を処理し、AI モジュー�
 
 ## キャッシュ
 
-Redis でレート制限を有効にすると、Serv と Kit は次の 1 種類のキーを使います。計数対象の `key` は、既定では信頼済みの接続元 IP で、アプリでも指定できます。`SHA-256(JSON.stringify([namespace, windowMs, key]))` の 16 進表現が `digest` になり、Cache が Redis キーに `keyPrefix` を付けます。Redis のデータベース、接頭辞、名前空間、時間枠、計数対象が一致するインスタンスは同じレコードに加算します。プロセス内ストアは個別に数え、Redis には書き込みません。鍵の登録と再送防止レコードは [Crypto](crypto.ja.md) が管理します。 [レート制限の組み込み](../getting-started/kit.ja.md#orders-console-access)
+Redis でレート制限を有効にすると、Serv と Kit は次の 1 種類のキーを使います。計数対象の `key` は、既定では信頼済みの接続元 IP で、アプリでも指定できます。`SHA-256(JSON.stringify([namespace, windowMs, key]))` の 16 進表現が `digest` になり、Cache が Redis キーに `keyPrefix` を付けます。Redis のデータベース、接頭辞、名前空間、時間枠、計数対象が一致するインスタンスは同じレコードに加算します。プロセス内ストアは個別に数え、Redis には書き込みません。鍵の登録と再送防止レコードは [Crypto](crypto.ja.md) が管理します。 [レート制限の設定](../configuration/kit.ja.md#http-rate-limit)
 
 | キーまたは種類 | 用途 | 既定の期限と削除 |
 | --- | --- | --- |

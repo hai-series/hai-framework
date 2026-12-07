@@ -1,17 +1,25 @@
-# Maintain, review and verify
+# Contributing
 
-[Guide home](../README.en.md)
+Use this guide when contributing to framework packages, sample apps, CLI templates, or documentation in the hai-framework repository. Start with the root `AGENTS.md` and describe affected consumers and verification results when submitting a change. [Workspace conventions](../../../.agents/instructions/workspace.md)
 
-Use this chapter when changing public framework contracts, reviewing security, or verifying a release. Trace reported behavior to the implementation and evidence relevant to the claim.
+<a id="public-contracts"></a>
 
-## Maintain a public change
+## Find the contract and its callers
 
-[Framework maintenance](framework-maintenance.md) covers impact analysis and updates to callers, templates, settings, Skills, and screenshots. The framework repository and generated apps have their own instructions. Keep their common API contracts in agreement and preserve application-specific rules.
+Trace a public package export, configuration schema, or template entry point to its consumers. For example, run `rg -n 'FeedbackListInput' packages apps docs/usage` at the repository root to find the feedback list input type, its callers, and its documentation.
 
-## Review security and recovery
+For lifecycle modules, check startup dependencies and shutdown order. Review HTTP factories, adapters, and pure functions against their own public contracts. For operations that return `HaiResult`, check that callers branch on `success` and handle expected business failures. [Module conventions](../../../.agents/instructions/module-conventions.md)
 
-[Security review](security-review.md) follows the actual implementation that handles users, requests, credentials, data, and side effects. Record what triggers each problem, who is affected, and how to verify the correction. State which findings were reproduced and which rely on source inspection.
+## Explain the impact and update references
 
-## Record verification results
+For changes to configuration, behavior or inputs and outputs, core logic, tables or cache structures, types, or module boundaries, describe the proposal, impact on consumers, and verification scope. Obtain explicit maintainer approval before implementation. Update affected consumers, examples, templates, documentation, and applicable translations. [Change approval workflow](../../../.agents/skills/hai-change-plan/SKILL.md) · [Module documentation conventions](../../../.agents/instructions/module-documentation.md)
 
-[Verification, screenshots and scope](verification.md) explains what unit tests, integration tests, browser tests, and target services can establish. Record the command, environment, outcome, and any checks that could not run.
+## Verify the change
+
+Choose checks according to what callers can observe. For a new default feedback page size, exercise calls that omit `pageSize` and calls that specify it, using the same dataset, and identify adjustments needed in existing screens and templates. Cover denial and recovery paths when changing permissions, writes, or external actions. [Verification and evidence](verification.en.md) · [Access and recovery review](security-review.en.md)
+
+<a id="design-history"></a>
+
+## Trace design and release decisions
+
+Use the public types, reference documentation, and release artifacts for your version. Run `git log -- <path>` to find the change and `git show <commit>` to see the decision and evidence at the time. The repository conventions cover CI stages, reuse of results, and release verification. [Repository CI](../../../.agents/instructions/ci.md)

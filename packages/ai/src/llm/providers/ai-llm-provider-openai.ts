@@ -6,6 +6,7 @@
  */
 
 import type { HaiErrorDef, HaiResult } from '@h-ai/core'
+import type { LLMConfig } from '../../ai-config.js'
 import type {
   ChatCompletionChunk,
   ChatCompletionRequest,
@@ -28,6 +29,8 @@ import {
   toResponsesInput,
   toResponsesTools,
 } from './ai-llm-provider-openai-responses.js'
+
+const clientCacheLimit = 128
 
 // ─── 辅助函数 ───
 
@@ -124,23 +127,24 @@ function toOpenAIMessage(message: ChatMessage): OpenAI.Chat.Completions.ChatComp
 // ─── 工厂函数 ───
 
 /**
- * 已解析的客户端及其参数回填默认值（maxTokens/temperature 仅临时模型路径有值）
+ * 已解析的客户端、协议和生成参数默认值。
  *
  * @example
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
  * function resolved(client: OpenAI, model: string): ResolvedClient {
- *   return { client, model, protocol: 'chat', maxTokens: 1024 }
+ *   return { client, model, baseUrl: 'https://api.openai.com/v1', protocol: 'chat', maxTokens: 1024, temperature: null }
  * }
  * ```
  */
 interface ResolvedClient {
   client: OpenAI
   model: string
+  baseUrl: string
   /** API 协议：chat = Chat Completions；responses = Responses API */
   protocol: 'chat' | 'responses'
-  maxTokens?: number
-  temperature?: number
+  maxTokens: number
+  temperature: number | null
 }
 
 /**
@@ -179,6 +183,12 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
     let client = clientCache.get(key)
     if (!client) {
       client = new OpenAI({ apiKey, baseURL, timeout })
+      // 模型目录更新后旧客户端可能闲置，限制进程内保留的实例数。
+      if (clientCache.size >= clientCacheLimit) {
+        const oldestKey = clientCache.keys().next().value
+        if (oldestKey !== undefined)
+          clientCache.delete(oldestKey)
+      }
       clientCache.set(key, client)
     }
     return client
@@ -206,25 +216,28 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
     return client
   }
 
-  function resolveClient(requestModel?: string, tempModel?: TempModelConfig): HaiResult<ResolvedClient> {
+  function resolveClient(llmConfig: LLMConfig, requestModel?: string, tempModel?: TempModelConfig): HaiResult<ResolvedClient> {
     if (tempModel)
-      return resolveTempClient(tempModel)
-    const resolvedResult = resolveModelEntry(config.llm, 'chat', requestModel, {
+      return resolveTempClient(llmConfig, tempModel)
+    const resolvedResult = resolveModelEntry(llmConfig, 'chat', requestModel, {
       missingApiKeyMessage: aiM('ai_configError', {
         params: { error: 'API Key is required for chat' },
       }),
     })
     if (!resolvedResult.success)
       return resolvedResult
-    const { apiKey, baseUrl, timeout, model, protocol: api } = resolvedResult.data
+    const { apiKey, baseUrl, timeout, model, protocol: api, maxTokens, temperature } = resolvedResult.data
     // 本 Provider 覆盖 OpenAI 原生的两种协议；anthropic 由路由层分派到 Anthropic Provider
     const resolvedApi = api === 'responses'
       ? 'responses'
       : 'chat'
     return core.ok({
-      client: getClient(apiKey ?? '', baseUrl ?? 'https://api.openai.com/v1', timeout),
+      client: getClient(apiKey ?? '', baseUrl, timeout),
       model,
+      baseUrl,
       protocol: resolvedApi,
+      maxTokens,
+      temperature,
     })
   }
 
@@ -234,25 +247,47 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
    * 临时模型字段优先，未指定时回退到全局 LLM 配置 / 环境变量；
    * `maxTokens` / `temperature` 作为请求未显式指定时的回填默认值返回。
    */
-  function resolveTempClient(tempModel: TempModelConfig): HaiResult<ResolvedClient> {
-    const apiKey = tempModel.apiKey ?? config.llm.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.OPENAI_API_KEY)
+  function resolveTempClient(llmConfig: LLMConfig, tempModel: TempModelConfig): HaiResult<ResolvedClient> {
+    const apiKey = tempModel.apiKey ?? llmConfig.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.OPENAI_API_KEY)
     if (!apiKey) {
       return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_configError', {
         params: { error: 'API Key is required for temp model' },
       }))
     }
-    const baseUrl = tempModel.baseUrl ?? config.llm.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || process.env.OPENAI_BASE_URL) ?? 'https://api.openai.com/v1'
-    const timeout = tempModel.timeout ?? config.llm.timeout ?? 60000
-    const api = (tempModel.protocol ?? config.llm.protocol) === 'responses'
+    const baseUrl = tempModel.baseUrl ?? llmConfig.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || process.env.OPENAI_BASE_URL) ?? 'https://api.openai.com/v1'
+    const timeout = tempModel.timeout ?? llmConfig.timeout ?? 60000
+    const api = (tempModel.protocol ?? llmConfig.protocol) === 'responses'
       ? 'responses'
       : 'chat'
     return core.ok({
       client: getTempClient(apiKey, baseUrl, timeout),
       model: tempModel.model,
+      baseUrl,
       protocol: api,
-      maxTokens: tempModel.maxTokens ?? config.llm.maxTokens,
-      temperature: tempModel.temperature ?? config.llm.temperature,
+      maxTokens: tempModel.maxTokens ?? llmConfig.maxTokens,
+      temperature: tempModel.temperature ?? llmConfig.temperature,
     })
+  }
+
+  function buildChatParams(request: ChatCompletionRequest, resolved: ResolvedClient): OpenAI.Chat.ChatCompletionCreateParamsNonStreaming {
+    const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, enablePersist: _enablePersist, signal: _signal, max_tokens, max_completion_tokens, temperature, ...openaiRequest } = request
+    const outputBudget = max_completion_tokens ?? max_tokens ?? resolved.maxTokens
+    const sampling = temperature === undefined
+      ? resolved.temperature
+      : temperature
+    const useCompletionBudget = max_completion_tokens != null || (max_tokens == null && URL.parse(resolved.baseUrl)?.hostname === 'api.openai.com')
+    return {
+      ...openaiRequest,
+      messages: request.messages.map(toOpenAIMessage),
+      model: resolved.model,
+      ...(useCompletionBudget
+        ? { max_completion_tokens: outputBudget }
+        : { max_tokens: outputBudget }),
+      ...(sampling == null
+        ? {}
+        : { temperature: sampling }),
+      stream: false,
+    }
   }
 
   /**
@@ -284,8 +319,10 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
       format = responseFormat
     }
 
-    const maxOutput = request.max_tokens ?? resolved.maxTokens
-    const temperature = request.temperature ?? resolved.temperature
+    const maxOutput = request.max_completion_tokens ?? request.max_tokens ?? resolved.maxTokens
+    const temperature = request.temperature === undefined
+      ? resolved.temperature
+      : request.temperature
     const choice = request.tool_choice
     let toolChoice: OpenAI.Responses.ResponseCreateParamsNonStreaming['tool_choice']
     if (typeof choice === 'string')
@@ -294,6 +331,7 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
       toolChoice = { type: 'function', name: choice.function.name }
     else if (choice)
       return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_llmUnsupportedToolChoice'))
+    const tools = toResponsesTools(request.tools)
     return core.ok({
       model: resolved.model,
       input: toResponsesInput(request.messages),
@@ -302,19 +340,15 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
             text: { format },
           }
         : {}),
-      ...(maxOutput != null
-        ? { max_output_tokens: maxOutput }
-        : {}),
+      max_output_tokens: maxOutput,
       ...(temperature != null
         ? { temperature }
         : {}),
       ...(request.top_p != null
         ? { top_p: request.top_p }
         : {}),
-      ...(toResponsesTools(request.tools)
-        ? {
-            tools: toResponsesTools(request.tools),
-          }
+      ...(tools
+        ? { tools }
         : {}),
       ...(toolChoice
         ? { tool_choice: toolChoice }
@@ -324,13 +358,13 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
   }
 
   return {
-    async chat(request: ChatCompletionRequest): Promise<HaiResult<ChatCompletionResponse>> {
-      const clientResult = resolveClient(request.model, request.tempModel)
+    async chat(request, llmConfig = config.llm): Promise<HaiResult<ChatCompletionResponse>> {
+      const clientResult = resolveClient(llmConfig, request.model, request.tempModel)
       if (!clientResult.success)
         return clientResult
       const resolved = clientResult.data
-      const { client, model, maxTokens, temperature, protocol: api } = resolved
-      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, enablePersist: _enablePersist, signal, ...openaiRequest } = request
+      const { client, model, protocol: api } = resolved
+      const { signal } = request
       try {
         // Responses API 分支：转换请求/响应形状，对调用方透明
         if (api === 'responses') {
@@ -343,19 +377,7 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
           return core.ok(responsesToChatResponse(response, model))
         }
 
-        const openaiMessages = request.messages.map(toOpenAIMessage)
-        const params = {
-          ...openaiRequest,
-          messages: openaiMessages,
-          model,
-          ...(maxTokens !== undefined && openaiRequest.max_tokens == null
-            ? { max_tokens: maxTokens }
-            : {}),
-          ...(temperature !== undefined && openaiRequest.temperature == null
-            ? { temperature }
-            : {}),
-          stream: false,
-        } as OpenAI.Chat.ChatCompletionCreateParamsNonStreaming
+        const params = buildChatParams(request, resolved)
         // 仅在存在取消信号时传入请求选项，避免无谓的第二参数
         const response = signal
           ? await client.chat.completions.create(params, { signal })
@@ -368,13 +390,13 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
       }
     },
 
-    async* chatStream(request: ChatCompletionRequest): AsyncIterable<ChatCompletionChunk> {
-      const clientResult = resolveClient(request.model, request.tempModel)
+    async* chatStream(request, llmConfig = config.llm): AsyncIterable<ChatCompletionChunk> {
+      const clientResult = resolveClient(llmConfig, request.model, request.tempModel)
       if (!clientResult.success)
         throw new Error(clientResult.error.message)
       const resolved = clientResult.data
-      const { client, model, maxTokens, temperature, protocol: api } = resolved
-      const { objectId: _objectId, sessionId: _sessionId, tempModel: _tempModel, enablePersist: _enablePersist, signal, ...openaiRequest } = request
+      const { client, model, protocol: api } = resolved
+      const { signal } = request
 
       // Responses 要求独立终态；只有 SSE 正常结束不能证明响应生成完成。
       if (api === 'responses') {
@@ -401,19 +423,10 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
         throw new Error(aiM('ai_llmStreamIncomplete'))
       }
 
-      const openaiMessages = request.messages.map(toOpenAIMessage)
-      const params = {
-        ...openaiRequest,
-        messages: openaiMessages,
-        model,
-        ...(maxTokens !== undefined && openaiRequest.max_tokens == null
-          ? { max_tokens: maxTokens }
-          : {}),
-        ...(temperature !== undefined && openaiRequest.temperature == null
-          ? { temperature }
-          : {}),
+      const params: OpenAI.Chat.ChatCompletionCreateParamsStreaming = {
+        ...buildChatParams(request, resolved),
         stream: true,
-      } as OpenAI.Chat.ChatCompletionCreateParamsStreaming
+      }
       const stream = signal
         ? await client.chat.completions.create(params, { signal })
         : await client.chat.completions.create(params)
@@ -422,8 +435,8 @@ export function createOpenAIProvider(deps: AILLMFunctionsDeps): LLMProvider {
       }
     },
 
-    async listModels(): Promise<HaiResult<string[]>> {
-      const clientResult = resolveClient()
+    async listModels(llmConfig = config.llm): Promise<HaiResult<string[]>> {
+      const clientResult = resolveClient(llmConfig)
       if (!clientResult.success)
         return clientResult
       const { client } = clientResult.data

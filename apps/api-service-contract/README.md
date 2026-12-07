@@ -2,7 +2,7 @@
 
 ## 简介
 
-api-service 与桌面端等客户端共享的应用级 HTTP API 契约包。
+`api-service` 与移动端、桌面端共享的 HTTP API 契约包。
 
 ## 核心功能清单
 
@@ -13,6 +13,8 @@ api-service 与桌面端等客户端共享的应用级 HTTP API 契约包。
 ## 使用入门
 
 ### 快速开始
+
+先按快速开始启动本机服务。随后在客户端建立加密连接并获取公开服务信息。 [API 服务](../api-service/README.md#快速开始)
 
 ```ts
 import { apiClient } from '@h-ai/api-client'
@@ -46,7 +48,7 @@ finally {
 }
 ```
 
-先启动 api-service；它默认要求业务请求使用加密传输。`app.info` 可匿名访问，`app.echo` 需要先登录并设置 tokens，完整流程见 [API 服务](../api-service/README.md)。
+`app.info` 可匿名访问。调用 `app.echo` 前先登录，并通过认证动作将登录令牌保存到客户端。 [共享客户端完整示例](../api-service/README.md#用共享契约创建客户端)
 
 ### API 契约
 

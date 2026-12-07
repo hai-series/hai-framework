@@ -27,6 +27,7 @@ const receiptSchema = z.strictObject({
 })
 const timeoutSchema = z.number().int().min(1).max(86_400_000)
 const live = new Set(['queued', 'running', 'cancelling'])
+const eventPageSize = 100
 const errorEvent = z.object({
   type: z.literal('tool-error'),
   error: z.object({
@@ -83,7 +84,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     return invalid(configuration.error)
   const { id, runTimeoutMs, queueTimeoutMs } = configuration.data
   const kind = `hai.tools.${id}.v1`
-  let closed = false
+  const lifecycle = new AbortController()
 
   function operationFailed(cause: unknown) {
     const failure = failed(cause)
@@ -115,13 +116,14 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
   }
 
   async function guarded<T>(input: ToolServiceContext, run: (current: RunnerToolServiceContext) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
-    if (closed)
+    if (lifecycle.signal.aborted)
       return failed()
     if (input.signal?.aborted)
       return cancelled(input.signal.reason)
     try {
       const current = context(input)
       const signal = AbortSignal.any([
+        lifecycle.signal,
         AbortSignal.timeout(runTimeoutMs),
         ...(current.signal
           ? [current.signal]
@@ -132,6 +134,8 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     catch (cause) {
       if (input.signal?.aborted)
         return cancelled(cause)
+      if (lifecycle.signal.aborted)
+        return failed()
       if (cause instanceof Error && cause.name === 'TimeoutError')
         return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), cause)
       if (cause instanceof z.ZodError)
@@ -140,7 +144,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     }
   }
 
-  async function resolve(current: RunnerToolServiceContext): Promise<HaiResult<{ registry: ToolRegistryOperations, catalog: ToolCatalog, environments: ReadonlyMap<string, string> }>> {
+  async function resolve(current: RunnerToolServiceContext): Promise<HaiResult<{ registry: ToolRegistryOperations, groups: Readonly<ToolCatalog['groups']>, environments: ReadonlyMap<string, string> }>> {
     const signal = current.signal ?? AbortSignal.timeout(runTimeoutMs)
     const set = await interrupted(() => options.createTools(current), signal)
     const select = options.enabled
@@ -160,18 +164,10 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     const registered = registry.registerMany(set.tools.filter(tool => allowed.has(tool.name) && !excluded.has(tool.name)))
     if (!registered.success)
       return registered
-    const definitions = registry.getDefinitions()
-    const names = new Set(definitions.map(tool => tool.name))
     return core.ok({
       registry,
+      groups,
       environments: new Map(Object.entries(set.environments ?? {})),
-      catalog: {
-        tools: definitions,
-        groups: groups.map(group => ({
-          ...group,
-          tools: group.tools.filter(name => names.has(name)),
-        })).filter(group => group.tools.length > 0),
-      },
     })
   }
 
@@ -262,7 +258,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
   }
 
   async function project(execution: RunnerExecution, receipt: ToolReceipt, current: ToolServiceContext, after = 0): Promise<HaiResult<ToolRun>> {
-    const events = await options.runner.events(current.scope, execution.id, after, 100)
+    const events = await options.runner.events(current.scope, execution.id, after, eventPageSize)
     if (!events.success)
       return events
     return core.ok({
@@ -299,9 +295,16 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     }),
     catalog: input => guarded(input, async (current) => {
       const resolved = await resolve(current)
-      return resolved.success
-        ? core.ok(resolved.data.catalog)
-        : resolved
+      if (!resolved.success)
+        return resolved
+      const { registry, groups } = resolved.data
+      return core.ok({
+        tools: registry.getDefinitions(),
+        groups: groups.map(group => ({
+          ...group,
+          tools: group.tools.filter(name => registry.has(name)),
+        })).filter(group => group.tools.length > 0),
+      })
     }),
     async submit(request, input) {
       const deadline = performance.now() + runTimeoutMs
@@ -353,7 +356,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
             : {}),
           locale,
           idempotencyKey: key.data,
-          capacityClass: environmentId ? 'tool' : 'default',
+          capacityClass: environmentId ? 'tool' : 'host-tool',
           runTimeoutMs,
           queueTimeoutMs,
         } satisfies RunnerSubmit
@@ -366,6 +369,8 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       const { signal, submission } = prepared.data
       if (input.signal?.aborted)
         return cancelled(input.signal.reason)
+      if (lifecycle.signal.aborted)
+        return failed()
       if (signal.aborted || performance.now() >= deadline)
         return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), signal.reason)
       try {
@@ -411,13 +416,13 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       const submitted = await service.submit(request, input)
       if (!submitted.success)
         return submitted
-      let current = submitted.data
+      const { receipt } = submitted.data
+      let current: Pick<RunnerExecution, 'status' | 'output' | 'failure'> = submitted.data
       if (input.signal?.aborted) {
         if (request.idempotencyKey === undefined && live.has(current.status))
-          await requestCancellation(input.scope, current.receipt.id)
-        return cancelled(input.signal.reason, current.receipt)
+          await requestCancellation(input.scope, receipt.id)
+        return cancelled(input.signal.reason, receipt)
       }
-      let lastError: HaiError | undefined
       const signal = input.signal
         ? AbortSignal.any([
             input.signal,
@@ -425,33 +430,34 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
           ])
         : AbortSignal.timeout(runTimeoutMs + queueTimeoutMs + 1000)
       try {
+        let pause = 40
         while (live.has(current.status)) {
-          await delay(40, undefined, { signal })
-          const inspected = await service.inspect(current.receipt, { ...input, signal }, { after: current.next })
-          if (!inspected.success)
-            return inspected
-          current = inspected.data
-          for (const event of current.events) {
-            const parsed = errorEvent.safeParse(event.data)
-            if (parsed.success)
-              lastError = parsed.data.error
-          }
+          await delay(pause, undefined, { signal })
+          const observed = await interrupted(() => options.runner.get(input.scope, receipt.id), signal)
+          if (!observed.success)
+            return observed
+          pause = current.status === observed.data.status
+            ? Math.min(pause * 2, 250)
+            : 40
+          current = observed.data
         }
         if (current.status === 'succeeded')
           return core.ok(current.output ?? null)
-        // 幂等提交可能直接返回终态，失败事件仍从唯一的 Runner 事件流恢复。
-        while (!lastError && (current.events.length === 100 || current.next === 0)) {
-          const inspected = await service.inspect(current.receipt, { ...input, signal }, { after: current.next })
-          if (!inspected.success)
-            return inspected
-          current = inspected.data
-          for (const event of current.events) {
+        // 任务终态后读取完整失败事件，保留最后一条公开工具错误。
+        let lastError: HaiError | undefined
+        let after = 0
+        for (;;) {
+          const events = await interrupted(() => options.runner.events(input.scope, receipt.id, after, eventPageSize), signal)
+          if (!events.success)
+            return events
+          for (const event of events.data) {
             const parsed = errorEvent.safeParse(event.data)
             if (parsed.success)
               lastError = parsed.data.error
           }
-          if (current.events.length < 100)
+          if (events.data.length < eventPageSize)
             break
+          after = events.data.at(-1)!.sequence
         }
         if (lastError)
           return core.err(lastError)
@@ -464,17 +470,19 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       catch (cause) {
         if (input.signal?.aborted)
           return cancelled(cause)
-        return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), cause)
+        if (signal.aborted)
+          return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), cause)
+        return operationFailed(cause)
       }
       finally {
         if (signal.aborted && live.has(current.status))
-          await requestCancellation(input.scope, current.receipt.id)
+          await requestCancellation(input.scope, receipt.id)
       }
     },
     close() {
-      if (closed)
+      if (lifecycle.signal.aborted)
         return
-      closed = true
+      lifecycle.abort()
       registration.data()
     },
   }

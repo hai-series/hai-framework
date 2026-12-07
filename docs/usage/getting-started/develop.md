@@ -1,46 +1,186 @@
-# 配置环境与实现功能
+# 添加附件、通知与后台任务
 
-[首次交付](README.md) · [上一步：创建](create.md) · [下一步：构建](build.md)
+[上一步](kit.md)
 
-先写清本次功能的输入输出、角色权限、数据变化和验收条件，再选择模块。模板默认不是业务需求，尤其不能把示例管理员角色直接用于公开注册。
+订单已经能保存。现在补上三项日常工作需要的能力：记录谁新建了订单，只让授权用户下载凭证，以及定期发送汇总。审计可以在现有本机项目验证，附件和通知按各节准备环境。
 
-<a id="configuration-sources"></a>
+<a id="order-audit"></a>
 
-## 先确认配置来源
+## 把订单和审计放在同一事务里
 
-`_db.yml`等表达模块结构；地址、Provider和秘密按环境提供。公共基础用`.env`，环境公共差异用`.env`.dev/test/prod，私有覆盖用 `.env.local` 和 `.env.<mode>.local`；全部入口共用来源顺序。加载、覆盖、默认值和重新生效统一见[基础配置手册](../configuration/runtime.md)，不要为不同环境复制实现。
+在 `packages/order-console-serv/src/server/orders.ts` 导入 `audit`（`@h-ai/audit`）与 `HaiCommonError`（`@h-ai/core`），把原来的 `createOrder()` 替换为下方版本。生成项目已经初始化 Audit。
 
-```sh
-pnpm dev
-pnpm dev:test
-pnpm dev:prod
+把处理器签名改为 `({ input, context })`，调用 `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`。身份来自 Serv 的 `.permission('orders:create')` 守卫，业务输入仍是客户名和金额。
+
+```ts
+export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
+  const order: Order = { ...input, id: randomUUID() }
+  const started = await reldb.tx.begin()
+  if (!started.success)
+    return started
+  const tx = started.data
+  try {
+    const saved = await tx.execute(
+      'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
+      [order.id, order.customer, order.amountCents, new Date().toISOString()],
+    )
+    if (!saved.success) {
+      await tx.rollback()
+      return saved
+    }
+    // 审计随订单提交。只记录订单 ID、操作人和请求编号。
+    const recorded = await audit.log({
+      action: 'orders.create',
+      resource: 'orders',
+      resourceId: order.id,
+      category: 'business',
+      userId: actor.userId,
+      requestId: actor.requestId,
+    }, tx)
+    if (!recorded.success) {
+      await tx.rollback()
+      return recorded
+    }
+    const committed = await tx.commit()
+    if (!committed.success) {
+      await tx.rollback()
+      return committed
+    }
+    return core.ok(order)
+  }
+  catch (error) {
+    await tx.rollback()
+    return core.err(HaiCommonError.INTERNAL_ERROR, undefined, error)
+  }
+}
 ```
 
-这是开发服务器选择运行配置，构建不按部署环境注入密钥。Node编译后使用项目`start`:test/`start`:prod；fullstack根`start`仅启动API，Web预览在对应客户端运行preview。
+重启后新建一单，切到 `audit_admin` 在审计页按动作 `orders.create` 查找，资源 ID 应等于订单号。审计启用时，可在测试里让 `audit.log` 返回失败，确认订单也未写入。既有订单仍可查，历史事件无需补造。
 
-<a id="feature-flow"></a>
+<a id="order-files"></a>
 
-## 手工开发一条完整流程
+## 给订单附上私有凭证
 
-fullstack先调整contract，再补服务层授权/数据，再接客户端和页面；SvelteKit沿用文件路由与服务端加载。模板hash路由自动发现新页面，不需维护中央表。返回HaiResult先判断success，事务回调、工厂、纯函数按各自契约。
+订单服务按订单号校验访问权限后，由服务端生成对象 key，例如 `orders/订单ID/随机ID.pdf`。在数据库保存订单号、对象 key、类型和校验和。Local Storage 可从已经授权的下载端点返回文件。已配置 S3 时，可先验证订单和附件属于当前会话可以访问的范围，再执行下面的调用，在浏览器下载验证。
 
-从[业务开发章节](../development/README.md)选择所需能力，并到[配置手册](../configuration/README.md)检查参数影响。用户可见文本用三语翻译，所有warning/error交ToastContainer，失败保留输入，操作完成刷新相关数据。
+```ts
+// objectKey 来自已授权的附件记录。五分钟后必须重新申请。
+const link = await storage.presign.getUrl(objectKey, { expiresIn: 300 })
+if (!link.success)
+  return link
+return core.ok({ url: link.data })
+```
 
-<a id="ai-assisted-development"></a>
+签名 URL 在有效期内可被持有者使用。验收同一用户可下载、另一位无权用户取不到地址、地址过期后无法继续使用。若用 S3 直传，确认对象存在、大小和类型符合预期后再关联订单。 [Storage 下载与上传](../function/storage.md#signed-urls)
 
-## 使用AI协作
+## 定时发送订单数量
 
-CLI复制完整Skills到应用.agents/`skills`。Skill是给编程助手的任务入口，不是Shell命令。
+在 `packages/order-console-serv/config/_reach.yml` 的现有 `providers` 列表中追加以下本地渠道，保留模板的其他渠道。
 
-1. 在docs写业务需求/设计，列目标、角色、权限、页面/API、字段、状态、异常和验收。
-2. 用[hai-spec-review](../../../packages/cli/templates/skills/hai-spec-review/SKILL.md)找缺项和歧义，固定已审查范围。
-3. 用[hai-spec-implement](../../../packages/cli/templates/skills/hai-spec-implement/SKILL.md)维护任务、覆盖和文档基线，按依赖实施；小功能直接用hai-app-create/review/tests。
-4. [hai-pr-review](../../../packages/cli/templates/skills/hai-pr-review/SKILL.md)核对实际diff、门禁和未验证项。已有授权范围内持续实施，外部发布/消息仍按用户授权。
+```yaml
+# 用控制台回执演练，无需 SMTP。
+- name: local
+  type: console
+```
 
-需求变更先改业务文档，再按已验收基线比较差异、更新任务与实现。构建通过不等于业务验收，中断后从原任务清单继续。
+在 `packages/order-console-serv/src/server/runtime.ts` 中，把现有的 `audit-jobs` 整个条目移到 `bootstrap` 之后，并删掉它的 `enabled` 判断。这样应用先建订单表，再启动调度器，即使审计计划未启用也能跑汇总。保留原来的 `start` 和 `close`。
 
-<a id="check-feature"></a>
+把同目录的 `audit-jobs.ts` 替换为以下代码。汇总统计 UTC 昨天零点到今天零点间的订单，包含起点，排除终点。
 
-## 验证并保留证据
+```ts
+import type { HaiResult } from '@h-ai/core'
+import { audit } from '@h-ai/audit'
+import { core } from '@h-ai/core'
+import { reach } from '@h-ai/reach'
+import { reldb } from '@h-ai/reldb'
+import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
+import { serverM } from './messages.js'
 
-按项目scripts执行typecheck→lint→build→test→相关E2E。UI实际操作，配置实际核对生效；低影响文案不要增加重复镜像测试。用例应验证权限、异常和恢复，临时资源在teardown/finally释放，日志/截图保留到分析交付结束；不清理用户既有资源。
+const summaryId = 'orders-daily-summary'
+
+async function sendDailySummary(startedAt: number, signal: AbortSignal) {
+  // 订单写入的是 UTC ISO 字符串，起止边界使用同一格式。
+  const date = new Date(startedAt)
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth()
+  const day = date.getUTCDate()
+  const from = new Date(Date.UTC(year, month, day - 1)).toISOString()
+  const until = new Date(Date.UTC(year, month, day)).toISOString()
+  const total = await reldb.sql.get<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM orders WHERE created_at >= ? AND created_at < ?',
+    [from, until],
+  )
+  if (!total.success)
+    throw new Error(total.error.message)
+
+  // 任务被取消后停止后续发送。
+  signal.throwIfAborted()
+  const count = total.data?.count ?? 0
+  const sent = await reach.send({
+    provider: 'local',
+    to: 'operations@example.invalid',
+    body: `Orders recorded: ${count}`,
+  })
+  if (!sent.success)
+    throw new Error(sent.error.message)
+  return { count, delivery: sent.data }
+}
+
+export async function startAuditJobs(): Promise<HaiResult<void>> {
+  const schedule = audit.schedulerPlan
+  const config = SchedulerConfigSchema.safeParse(core.config.get('scheduler') ?? {})
+  if (!config.success)
+    return core.err(HaiSchedulerError.CONFIG_ERROR, serverM('busy'), config.error)
+
+  // 订单与审计共享同一个 Scheduler 实例。
+  const initialized = await scheduler.init({
+    ...config.data,
+    tasks: [
+      ...(schedule?.tasks ?? []),
+      { id: summaryId, name: 'Daily order summary', cron: '0 2 * * *', timezone: 'UTC' },
+    ],
+    hooks: {
+      ...schedule?.hooks,
+      async onTaskExecute(event) {
+        if (event.context.taskId === summaryId)
+          return sendDailySummary(event.startedAt, event.signal)
+
+        // 其他任务仍按原来的审计回调执行。
+        const executeAudit = schedule?.hooks.onTaskExecute
+        if (!executeAudit)
+          throw new Error('No handler configured for this task')
+        return executeAudit(event)
+      },
+    },
+  })
+  if (!initialized.success) {
+    await scheduler.close()
+    return initialized
+  }
+  const started = scheduler.start()
+  if (!started.success)
+    await scheduler.close()
+  return started
+}
+```
+
+在已启动应用运行时的集成测试里手动触发。只有执行结果为 `success` 才说明任务完成。
+
+```ts
+import { scheduler } from '@h-ai/scheduler'
+
+// 用固定测试键避免重复触发同一次演练。
+const run = await scheduler.trigger('orders-daily-summary', { idempotencyKey: 'orders-demo-01' })
+if (!run.success)
+  throw new Error(run.error.message)
+if (run.data.status !== 'success')
+  throw new Error(`Summary ended with status ${run.data.status}`)
+```
+
+今天才新增订单时，昨天的汇总会是 0。为了验证边界，在测试数据中分别放一条昨天零点前、昨天零点和今天零点的订单，汇总应只计入中间一条。执行记录的 `result` 保存统计数和发送回执。控制台渠道即时返回 `delivery.messageId`。若 `delivery.deferred` 为 `true`，用 `delivery.queueId` 查询投递状态。生产中用报表日期和收件组组成业务键。发送超时先核对接收端，再决定是否补发。 [通知渠道配置](../configuration/reach.md) · [Scheduler 任务与回执](../function/scheduler.md)
+
+## 让运营能报告问题
+
+模板已有 Feedback 入口。录单出错时让运营提交订单号和页面显示的现象。处理者先按订单号和请求编号找日志，再更新反馈状态。附件走反馈模块的私有访问链路，凭据和支付材料留在原系统。 [用户反馈与排障](../operations/feedback.md)
+
+[下一章给 AI 一个只读工具](acp-tools.md)

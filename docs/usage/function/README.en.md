@@ -1,8 +1,12 @@
-# Module APIs
+# API reference
 
-[Guide home](../README.en.md) · [Module settings](../configuration/README.en.md#modules) · [Module data structures](../data/README.en.md)
+Look up public import paths, setup dependencies, signatures, parameter defaults, return values, and failure behavior by package. Module pages provide a minimal setup example and API tables grouped by capability. Use the documented entry point for each factory instance, CLI command, or Svelte component.
 
-Find a package and start with its quick start and API tables. Each table explains when to call an API, its arguments, defaults, and result, and shows an example. Module objects use calls such as `core.config.reload()`. If a factory returns a client, call its methods on that client. The references show import paths for CLI commands, Svelte components, and separate exports.
+- Check dependencies and run a minimal model call. [AI quick start](ai.en.md#quick-start)
+- Look up `HaiResult`, public errors, and trace information. [Core results and errors](core.en.md#error-api)
+- Find commands and flags for creating, building, and deploying an application. [CLI commands](cli.en.md#api-reference)
+
+See [configuration reference](../configuration/README.en.md#modules) for settings and [data structures](../data/README.en.md) for response fields and persisted records.
 
 ## Runtime and APIs
 

@@ -2,7 +2,7 @@
 
 [English](serv.en.md) · [日本語](serv.ja.md)
 
-[配置手册](README.md) · [功能说明](../function/serv.md) · [数据结构](../data/serv.md) · [订单运营台教程](../getting-started/serv.md#quick-start)
+[配置手册](README.md) · [功能说明](../function/serv.md) · [数据结构](../data/serv.md) · [订单运营台教程](../getting-started/serv.md)
 
 ## 配置入口
 
@@ -111,7 +111,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-从允许的网段经代理请求 `GET /api/v1/external/reports`，预期 HTTP 200。换成其他网段，预期 HTTP 403。若应用挂载在子目录，规则使用包含前缀的完整请求路径。需要限制探针时，另行配置探针路径或全局规则。 [合作方报告接入](../getting-started/serv.md#orders-console-access)
+从允许的网段经代理请求 `GET /api/v1/external/reports`，预期 HTTP 200。换成其他网段，预期 HTTP 403。若应用挂载在子目录，规则使用包含前缀的完整请求路径。需要限制探针时，另行配置探针路径或全局规则。
 
 <a id="time-window-example"></a>
 
@@ -164,7 +164,7 @@ http:
 
 可用 `HAI_SERV_HTTP_RATELIMIT` 覆盖整项，也可用 `HAI_SERV_HTTP_RATELIMIT_WINDOWMS` 和 `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS` 覆盖子字段。
 
-启动订单运营台后，在 10 秒内从同一来源连续请求 `GET /api/v1/status` 三次。前两次返回 200，剩余额度为 1、0，第三次返回 429。等待 `Retry-After` 指示的秒数后再试，应恢复为 200。使用实际绑定的地址和部署前缀。 [配置和启动示例](../getting-started/serv.md#orders-console-access)
+启动订单运营台后，在 10 秒内从同一来源连续请求 `GET /api/v1/status` 三次。前两次返回 200，剩余额度为 1、0，第三次返回 429。等待 `Retry-After` 指示的秒数后再试，应恢复为 200。使用实际绑定的地址和部署前缀。
 
 <a id="cors"></a>
 
@@ -226,7 +226,7 @@ cors:
 
 #### 用 HTTPS 登录并检查刷新 Cookie
 
-若应用已启用 `refreshCookie`，在服务端生产环境保持 `HAI_SERV_REFRESH_COOKIE_SECURE=true`。从同站 HTTPS 页面重新登录后，在浏览器网络面板确认登录或刷新响应的 `Set-Cookie` 带有 `Secure`、`HttpOnly` 和 `SameSite=Strict`。前端使用支持 Cookie 的 API Client，访问令牌到期后由客户端续期。两个完全跨站的域名无法共用这一 Strict Cookie 流程。 [登录、续期与退出](../getting-started/serv.md#orders-console-iam)
+若应用已启用 `refreshCookie`，在服务端生产环境保持 `HAI_SERV_REFRESH_COOKIE_SECURE=true`。从同站 HTTPS 页面重新登录后，在浏览器网络面板确认登录或刷新响应的 `Set-Cookie` 带有 `Secure`、`HttpOnly` 和 `SameSite=Strict`。前端使用支持 Cookie 的 API Client，访问令牌到期后由客户端续期。两个完全跨站的域名无法共用这一 Strict Cookie 流程。 [登录、续期与退出](../getting-started/kit.md#orders-console-iam)
 
 <a id="transport"></a>
 
@@ -242,7 +242,7 @@ cors:
 | `transport.excludePaths` | 以 `/` 开头的完整路径数组 | `[]` | 将路径及其子路径排除在传输加密之外。显式路径规则的 `encryption: required` 优先。 |
 | `transport.keyExchangePath` | 从站点根开始的绝对路径 | `"/api/v1/_hai/key-exchange"` | 密钥交换使用的公开 POST 路径。每段只允许英文字母、数字、`_`、`-` 和 `.`，不能使用 `.` 或 `..` 路径段、空段、尾斜杠、百分号编码、查询或片段。 |
 
-使用 HTTPS 发布服务。受管部署在服务端注入非公开环境变量 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`。启动时先解析并检查密钥环，再初始化缓存和传输登记存储，浏览器只取得公开路径等客户端设置。多个实例使用共享登记存储和一致的时间窗口。 [密钥环配置](crypto.md) · [服务端与浏览器装配](../getting-started/serv.md#orders-console-transport)
+使用 HTTPS 发布服务。受管部署在服务端注入非公开环境变量 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`。启动时先解析并检查密钥环，再初始化缓存和传输登记存储，浏览器只取得公开路径等客户端设置。多个实例使用共享登记存储和一致的时间窗口。 [密钥环配置](crypto.md)
 
 <a id="transport-example"></a>
 

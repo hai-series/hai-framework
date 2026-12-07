@@ -1,5 +1,7 @@
 import type { HaiResult } from '@h-ai/core'
+import type { Readable } from 'node:stream'
 import type { RunnerConfig, RunnerEnvironment, RunnerResources } from './runner-config.js'
+import type { PodmanDisk, PodmanDiskIdentity } from './runner-podman.js'
 import type { RunnerSerializationJob } from './runner-serialization-worker.js'
 import type { RunnerLaunch, RunnerProcess } from './runner-types.js'
 import { Buffer } from 'node:buffer'
@@ -14,6 +16,7 @@ import { promisify } from 'node:util'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
 import { runnerM } from './runner-i18n.js'
+import { acquirePodmanDisk, availablePodmanDisk, podmanEntrypoint, podmanTaskFlags, releasePodmanDisk, validateLocalRootlessPodman } from './runner-podman.js'
 import { HaiRunnerError } from './runner-types.js'
 import { captureWorkspace, decodeWorkspace, maxWorkspaceBytes, maxWorkspaceFiles, parseWorkspaceSnapshot, workspacePath, workspaceSchema } from './runner-workspace.js'
 
@@ -21,6 +24,16 @@ const execute = promisify(execFile)
 const containerId = /^[\da-f]{64}$/u
 const attemptLabel = 'hai.runner.attempt'
 const containerIdFile = 'container-id'
+const logger = core.logger.child({ module: 'runner', scope: 'container' })
+const podmanAgentEnv = new Set([
+  'HOME',
+  'CODEX_HOME',
+  'CODEX_CONFIG',
+  'MODEL_PROVIDER',
+  'NO_BROWSER',
+  'INITIAL_AGENT_MODE',
+  'HAI_ACP_CODEX_MODEL_KEY',
+])
 const envKey = /^[A-Z_]\w*$/iu
 /** 单个产物或输入文件的上限；实际预算还会受临时空间限制。 */
 const MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -112,6 +125,7 @@ export interface RunnerContainerIdentity {
   engineKey: string
   stageName: string
   stageKey: string
+  podmanDisk?: PodmanDiskIdentity
 }
 
 /**
@@ -287,6 +301,11 @@ export async function confirmContainerReleased(record: RunnerContainerIdentity, 
     }
     if (!await released())
       return uncertain()
+    if (record.podmanDisk) {
+      if (record.engine !== 'podman' || !record.attempt)
+        return uncertain()
+      await releasePodmanDisk(record.podmanDisk, record.attempt)
+    }
     if (actual) {
       for (const name of ['input', 'configuration']) {
         const directory = join(path, name)
@@ -362,6 +381,39 @@ function decodeInputs(inputs: Record<string, string>, resources: RunnerResources
     : decoded
 }
 
+async function waitForPodmanReady(stderr: Readable, completion: Promise<unknown>, signal: AbortSignal) {
+  const ready = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(20_000),
+  ])
+  let resolve!: (ready: boolean) => void
+  const result = new Promise<boolean>((finish) => {
+    resolve = finish
+  })
+  let output = ''
+  const onAbort = () => resolve(false)
+  const onData = (chunk: Buffer) => {
+    output += chunk.toString('utf8')
+    if (/(?:^|\n)HAI_ROOTLESS_PODMAN_READY\r?\n/u.test(output))
+      resolve(true)
+    else if (output.length >= 8192)
+      resolve(false)
+  }
+  if (ready.aborted)
+    return false
+  stderr.on('data', onData)
+  ready.addEventListener('abort', onAbort, { once: true })
+  void completion.then(onAbort)
+  try {
+    return await result
+  }
+  finally {
+    stderr.pause()
+    stderr.removeListener('data', onData)
+    ready.removeEventListener('abort', onAbort)
+  }
+}
+
 /**
  * 运行已登记镜像中的单一进程，私有挂载和标准流由执行节点持有。
  * @example 模块内部上下文
@@ -379,11 +431,15 @@ export async function startContainer(
   signal: AbortSignal,
   record: RecordContainer,
   warm = false,
+  podmanDisks?: readonly PodmanDisk[],
 ): Promise<HaiResult<WarmContainer>> {
   const parsed = launchSchema.safeParse(launch)
   if (!parsed.success || signal.aborted)
     return invalid()
   const options = parsed.data
+  const nested = environment.runtimeProfile === 'nested-rootless-podman'
+  if (nested && (engine !== 'podman' || warm || Object.keys(options.env).some(key => !podmanAgentEnv.has(key))))
+    return invalid()
   if (resources.pids < 2 || (options.inputs !== undefined && resources.scratchMiB < 4))
     return invalid()
   const cwd = posix.normalize(options.cwd)
@@ -410,6 +466,7 @@ export async function startContainer(
   let id: string | undefined
   let envFile: string | undefined
   let attempt: RunnerContainerIdentity | undefined
+  let diskPath: string | undefined
   const readOnlyDirs: string[] = []
   let creationStarted = false
   let conflictingIds = false
@@ -448,6 +505,8 @@ export async function startContainer(
   }
 
   async function removeFiles() {
+    if (attempt?.podmanDisk && attempt.attempt)
+      await releasePodmanDisk(attempt.podmanDisk, attempt.attempt)
     for (const directory of readOnlyDirs) {
       try {
         await chmod(directory, 0o700)
@@ -495,12 +554,18 @@ export async function startContainer(
         return unavailable()
     }
 
+    if (nested) {
+      if (!podmanDisks?.length)
+        return unavailable()
+      await validateLocalRootlessPodman()
+    }
     const key = await engineKey(engine)
     // 创建前先落库“尝试”凭据：引擎返回结果不明时，原节点仍能按暂存目录和标签核验容器是否存在。
     temporary = await mkdtemp(join((await stagingRoot()).path, 'hai-runner-'))
     await chmod(temporary, 0o700)
+    const attemptToken = randomBytes(32).toString('hex')
     attempt = {
-      attempt: randomBytes(32).toString('hex'),
+      attempt: attemptToken,
       engine,
       engineKey: key,
       stageName: basename(temporary),
@@ -512,6 +577,28 @@ export async function startContainer(
       return recorded.success
         ? invalid()
         : recorded
+    }
+    if (nested && podmanDisks) {
+      const candidates = new Set(podmanDisks)
+      while (candidates.size && !signal.aborted) {
+        const disk = await availablePodmanDisk([...candidates])
+        if (!disk)
+          break
+        const next: RunnerContainerIdentity = {
+          ...attempt,
+          podmanDisk: { path: disk.path, identity: disk.identity },
+        }
+        const saved = await record(next, attempt)
+        if (!saved.success)
+          break
+        attempt = next
+        diskPath = await acquirePodmanDisk(disk, attemptToken)
+        if (diskPath)
+          break
+        candidates.delete(disk)
+      }
+      if (!diskPath || signal.aborted)
+        throw new Error('Nested Rootless Podman task disk could not be reserved')
     }
     envFile = join(temporary, 'environment')
     const files = join(temporary, 'configuration')
@@ -603,7 +690,9 @@ export async function startContainer(
       '--user=1000:1000',
       '--read-only',
       '--cap-drop=ALL',
-      '--security-opt=no-new-privileges',
+      ...(!nested
+        ? ['--security-opt=no-new-privileges']
+        : []),
       '--cgroupns=private',
       '--ipc=private',
       '--shm-size=1m',
@@ -619,20 +708,26 @@ export async function startContainer(
       envFile,
       '--mount',
       `type=bind,source=${files},target=/run/hai-config,readonly`,
-      ...mounts,
+      ...(diskPath
+        ? podmanTaskFlags(diskPath, !!decoded)
+        : mounts),
       ...(decoded
         ? ['--mount', `type=bind,source=${inputDir},target=/input,readonly`]
         : []),
       ...(project
         ? ['--mount', `type=bind,source=${projectDir},target=/run/hai-project,readonly`]
         : []),
-      '--entrypoint=/bin/sh',
-      environment.image,
-      '-c',
-      project
-        ? '(umask 022 && exec cp -R /run/hai-project/. /workspace/) && cp -R /run/hai-config/. /state/ && cd "$1" && shift && exec "$@"'
-        : 'cp -R /run/hai-config/. /state/ && cd "$1" && shift && exec "$@"',
-      'hai-runner',
+      ...(nested
+        ? [`--entrypoint=${podmanEntrypoint}`, environment.image]
+        : [
+            '--entrypoint=/bin/sh',
+            environment.image,
+            '-c',
+            project
+              ? '(umask 022 && exec cp -R /run/hai-project/. /workspace/) && cp -R /run/hai-config/. /state/ && cd "$1" && shift && exec "$@"'
+              : 'cp -R /run/hai-config/. /state/ && cd "$1" && shift && exec "$@"',
+            'hai-runner',
+          ]),
       cwd,
       options.command,
       ...options.args,
@@ -839,6 +934,12 @@ export async function startContainer(
         }
       },
       close: stop,
+    }
+    if (nested && !await waitForPodmanReady(child.stderr, completion, signal)) {
+      logger.warn('Nested Rootless Podman service did not become ready', { environmentId: environment.id })
+      return (await stop()).success
+        ? unavailable()
+        : uncertain()
     }
     if (warm) {
       // 待命容器必须在一个字节内回 '+'，否则视为启动失败；15 秒内没有输出则回收容器。

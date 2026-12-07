@@ -1,27 +1,61 @@
-# 从创建到首次交付
+# 快速开始
 
-[文档首页](../README.md) · [环境准备](../overview/environment.md)
+创建并启动一个带登录的 Web 应用。完成后，你可以在浏览器登录管理台，并在项目中找到页面、服务端和共享 API 契约。
 
-按顺序完成这四步，得到一份能运行、可验证并可交付的应用。已有应用可以从对应步骤继续。
+<a id="prerequisites"></a>
 
-## 第一步：创建并运行
+## 环境要求
 
-[创建项目](create.md)选择正确CLI版本渠道和模板，核对目录并启动。完成时能打开页面并定位服务入口。
+准备 Git、浏览器、Node.js `^22.23.4 || ^24.22.1 || ^26.12.1`、pnpm `>=12.11.2`，并确保本机能访问 npm registry。Windows PowerShell 中将下文的 `pnpm` 改为 `pnpm.cmd`。 [环境要求](../overview/environment.md)
 
-## 第二步：实现一个功能
+<a id="create-project"></a>
 
-[配置与开发](develop.md)接好环境、业务契约、权限和页面。完成时成功、拒绝、失败保留及恢复都能解释清楚。
+## 创建并启动
 
-想跟着一个例子接入 HTTP 能力，可以用 Serv 写独立 API，也可以用 Kit 在 SvelteKit 中实现同一个订单运营台。两个教程都从状态接口起步，再加入授权、访问规则和传输加密。 [Serv 教程](serv.md) · [Kit 教程](kit.md)
+在希望存放项目的目录中执行以下命令。CLI 创建 `my-app` 目录，安装依赖并初始化 Git。示例使用 Fullstack 模板，只选 Web 客户端。
 
-想让 ACP 里的 Codex 智能体调用你自己的工具，看[一次合同提取的完整链路](acp-tools.md)：从文件、工具、容器到 MCP 调用和回执，逐步补齐。
+```sh
+pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults
+cd my-app
+pnpm dev
+```
 
-## 第三步：生成对应制品
+`pnpm dev` 会启动 Web 开发服务器与 Serv 后端。本地默认使用 SQLite 和内存缓存。使用终端显示的 Web 地址访问应用。
 
-[编译与打包](build.md)区分源码编译、服务器镜像和原生安装包。完成时能核对版本、构建ID、架构和实际产物。
+<a id="verify-sign-in"></a>
 
-## 第四步：发布、验证与后续升级
+## 验证登录
 
-进入[发布运行章节](../operations/README.md)执行完整或增量部署。后续按[升级框架](upgrade.md)迁移公开API、配置与Skills，再重新验收交付。
+1. 在编辑器中打开项目根目录的 `.env.dev.local`，读取 `HAI_ADMIN_DEFAULT_PASSWORD` 的值。这个密码由 CLI 生成，保存在本机私有文件中。
+2. 在浏览器打开 Web 地址，用用户名 `admin` 和该密码登录。
+3. 确认管理台显示用户列表，再刷新页面检查登录会话是否恢复。
 
-本章也可阅读 [English](workflow.en.md) 或 [日本語](workflow.ja.md)。
+如果浏览器提示无法连接 API，先查看运行 `pnpm dev` 的终端。Serv 默认监听 `127.0.0.1:3000`，可在另一个终端检查健康接口。
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:3000/health
+```
+
+完成后，回到运行 `pnpm dev` 的终端按 `Ctrl+C` 停止开发服务。
+
+<a id="project-layout"></a>
+
+## 查看生成的项目
+
+| 目录 | 内容 |
+| --- | --- |
+| `apps/my-app-web/` | Web 应用入口与连接 Serv 的开发代理。 |
+| `packages/my-app-contract/` | 客户端和服务端共用的 API 定义。 |
+| `packages/my-app-serv/` | 服务启动、接口实现与权限检查。 |
+| `packages/my-app-shared/` | 共享页面和类型化 API 调用。 |
+
+<a id="动手做一个订单运营台"></a>
+<a id="先做什么"></a>
+<a id="同一套订单继续扩展"></a>
+<a id="next-steps"></a>
+
+## 继续开发
+
+- 为项目添加自己的页面和接口。 [页面与 API](../development/frontend-backend.md)
+- 跟着完整示例练习数据、权限和 AI。 [订单运营台教程](tutorial.md)
+- 了解其他项目模板及创建参数。 [框架概览](../overview/README.md#application-structure) · [CLI 参考](../function/cli.md)

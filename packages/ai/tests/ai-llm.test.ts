@@ -6,6 +6,8 @@
  */
 
 import process from 'node:process'
+import { core } from '@h-ai/core'
+import { reldb } from '@h-ai/reldb'
 import { tools } from '@h-ai/tools'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -755,6 +757,7 @@ describe('ai.llm — 临时模型 (tempModel)', () => {
       tempModel: {
         model: 'm',
         apiKey: 'sk-temp',
+        baseUrl: 'https://temp.example.test/v1',
         maxTokens: 2048,
         temperature: 0.2,
       },
@@ -1683,7 +1686,13 @@ describe('ai.llm 多协议路由', () => {
         apiKey: 'sk-test',
         model: 'gpt-4.1',
         models: [
-          { id: 'gpt-4.1', model: 'gpt-4.1', protocol: 'responses' },
+          {
+            id: 'gpt-4.1',
+            model: 'gpt-4.1',
+            protocol: 'responses',
+            maxTokens: 500,
+            temperature: 0.4,
+          },
         ],
         scenarios: { chat: 'gpt-4.1' },
       },
@@ -1710,6 +1719,7 @@ describe('ai.llm 多协议路由', () => {
       return
     expect(result.data.choices[0].message.content).toBe('来自 Responses')
     expect(mockResponsesCreate).toHaveBeenCalledTimes(1)
+    expect(mockResponsesCreate).toHaveBeenCalledWith(expect.objectContaining({ max_output_tokens: 500, temperature: 0.4 }), expect.any(Object))
     // Chat Completions 路径不应被调用
     expect(mockCreate).not.toHaveBeenCalled()
   })
@@ -1729,5 +1739,145 @@ describe('ai.llm 多协议路由', () => {
     })
     expect(result.success && result.data.choices[0].message.content).toBe('来自 Chat')
     expect(mockResponsesCreate).not.toHaveBeenCalled()
+  })
+
+  it('将常规模型预算用于流式 Chat，且可按模型或请求省略温度', async () => {
+    vi.clearAllMocks()
+    const initialized = await ai.init({
+      llm: {
+        apiKey: 'fixture',
+        baseUrl: 'https://api.openai.com/v1',
+        maxTokens: 900,
+        temperature: 0.4,
+        models: [
+          {
+            id: 'fixed',
+            model: 'fixture-model',
+            maxTokens: 600,
+            temperature: null,
+          },
+        ],
+        scenarios: { chat: 'fixed' },
+      },
+    })
+    expect(initialized.success).toBe(true)
+    mockCreate.mockImplementation(async () => ({
+      async* [Symbol.asyncIterator]() {
+        yield makeSDKChunk('ok', { finishReason: 'stop' })
+      },
+    }))
+    const messages = [
+      { role: 'user', content: 'request' },
+    ] as const
+    const chunks = []
+    for await (const chunk of ai.llm.chatStream({
+      messages: [...messages],
+    }))
+      chunks.push(chunk)
+    expect(chunks).toHaveLength(1)
+    expect(mockCreate.mock.calls[0][0]).toMatchObject({ model: 'fixture-model', stream: true, max_completion_tokens: 600 })
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('temperature')
+    expect(mockCreate.mock.calls[0][0]).not.toHaveProperty('max_tokens')
+
+    mockCreate.mockResolvedValue(makeSDKChatCompletion('ok'))
+    const overridden = await ai.llm.chat({
+      messages: [...messages],
+      max_completion_tokens: 300,
+      temperature: 0,
+    })
+    expect(overridden.success).toBe(true)
+    expect(mockCreate.mock.calls[1][0]).toMatchObject({ max_completion_tokens: 300, temperature: 0 })
+    const omitted = await ai.llm.chat({
+      messages: [...messages],
+      model: 'direct',
+      temperature: null,
+    })
+    expect(omitted.success).toBe(true)
+    expect(mockCreate.mock.calls[2][0]).toMatchObject({ max_completion_tokens: 900, model: 'direct' })
+    expect(mockCreate.mock.calls[2][0]).not.toHaveProperty('temperature')
+  })
+
+  it('模型 ID 点查、按型号匹配和临时模型复用各自客户端', async () => {
+    vi.clearAllMocks()
+    constructorCalls.length = 0
+    const initialized = await ai.init({
+      llm: {
+        apiKey: 'fixture',
+        models: [
+          { id: 'fixed', model: 'provider-alias', baseUrl: 'https://fixed.example.test/v1' },
+        ],
+      },
+    })
+    expect(initialized.success).toBe(true)
+    const registered = await ai.llm.models.register({ id: 'provider-alias', model: 'registered-model', baseUrl: 'https://stored.example.test/v1' })
+    expect(registered.success).toBe(true)
+    const query = vi.spyOn(reldb.sql, 'query')
+    const get = vi.spyOn(reldb.sql, 'get')
+    mockCreate.mockResolvedValue(makeSDKChatCompletion('ok'))
+    try {
+      const messages = [
+        { role: 'user' as const, content: 'request' },
+      ]
+      const results = await Promise.all([
+        ai.llm.chat({ messages, model: 'provider-alias' }),
+        ai.llm.chat({ messages, model: 'fixed' }),
+        ai.llm.chat({
+          messages,
+          tempModel: { model: 'temporary-model', baseUrl: 'https://temp.example.test/v1' },
+        }),
+      ])
+      expect(results.every(result => result.success)).toBe(true)
+      expect(get.mock.calls.filter(([sql]) => sql.includes('hai_ai_llm_models'))).toHaveLength(1)
+      expect(query.mock.calls.filter(([sql]) => sql.includes('hai_ai_llm_models'))).toHaveLength(0)
+      expect(mockCreate.mock.calls.map(([body]) => body.model).sort()).toEqual(['provider-alias', 'registered-model', 'temporary-model'])
+      const byName = await ai.llm.chat({ messages, model: 'registered-model' })
+      expect(byName.success).toBe(true)
+      expect(query.mock.calls.filter(([sql]) => sql.includes('hai_ai_llm_models'))).toHaveLength(1)
+      expect(constructorCalls).toHaveLength(3)
+    }
+    finally {
+      query.mockRestore()
+      get.mockRestore()
+    }
+  })
+
+  it('模型目录读取故障时停止请求并保留失败类型', async () => {
+    vi.clearAllMocks()
+    const initialized = await ai.init({
+      llm: {
+        apiKey: 'fixture',
+        scenarios: { chat: 'registered' },
+      },
+    })
+    expect(initialized.success).toBe(true)
+    const request = {
+      messages: [
+        { role: 'user' as const, content: 'request' },
+      ],
+    }
+    const failure = core.err(HaiAIError.STORE_FAILED, 'database unavailable')
+    const readSql = reldb.sql.get
+    const querySql = reldb.sql.query
+    const get = vi.spyOn(reldb.sql, 'get').mockImplementation((sql, params) => sql.includes('hai_ai_llm_models') && Array.isArray(params) && params.includes('registered')
+      ? Promise.resolve(failure)
+      : readSql(sql, params))
+    const query = vi.spyOn(reldb.sql, 'query').mockImplementation((sql, params) => sql.includes('hai_ai_llm_models')
+      ? Promise.resolve(failure)
+      : querySql(sql, params))
+    try {
+      const result = await ai.llm.chat(request)
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.RESOURCE_OPERATION_FAILED.code },
+      })
+      const stream = ai.llm.chatStream({ ...request, model: 'provider-name' })
+      await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow()
+      expect(mockCreate).not.toHaveBeenCalled()
+      expect(mockResponsesCreate).not.toHaveBeenCalled()
+    }
+    finally {
+      get.mockRestore()
+      query.mockRestore()
+    }
   })
 })

@@ -10,6 +10,7 @@
  */
 
 import type { HaiErrorDef, HaiResult } from '@h-ai/core'
+import type { LLMConfig } from '../../ai-config.js'
 import type { ChatCompletionChoice, ChatCompletionChunk, ChatCompletionDelta, ChatCompletionRequest, ChatCompletionResponse, ChatMessage, TempModelConfig, TokenUsage, ToolCall, ToolDefinition } from '../ai-llm-types.js'
 
 import type { AILLMFunctionsDeps, LLMProvider } from './ai-llm-provider-types.js'
@@ -158,7 +159,7 @@ interface AnthropicResponse {
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
  * function endpoint(secret: string): ResolvedAnthropic {
- *   return { apiKey: secret, baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', maxTokens: 1024, timeout: 30_000 }
+ *   return { apiKey: secret, baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', maxTokens: 1024, temperature: null, timeout: 30_000 }
  * }
  * ```
  */
@@ -167,7 +168,7 @@ interface ResolvedAnthropic {
   baseUrl: string
   model: string
   maxTokens: number
-  temperature?: number
+  temperature: number | null
   timeout: number
 }
 
@@ -400,39 +401,44 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
    * 默认协议为 Anthropic 时使用全局标准配置与 HAI_AI_LLM_BASEURL；
    * 混合模型池中的 Anthropic 条目不继承 OpenAI 的全局端点，最后使用厂商变量兜底。
    */
-  function resolveAnthropic(requestModel?: string, tempModel?: TempModelConfig): HaiResult<ResolvedAnthropic> {
+  function resolveAnthropic(llmConfig: LLMConfig, requestModel?: string, tempModel?: TempModelConfig): HaiResult<ResolvedAnthropic> {
     const selected = tempModel
       ? { entry: undefined, model: tempModel.model }
-      : selectLLMModel(config.llm, 'chat', requestModel)
+      : selectLLMModel(llmConfig, 'chat', requestModel)
     const { entry, model } = selected
-    const apiKey = tempModel?.apiKey ?? entry?.apiKey ?? config.llm.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.ANTHROPIC_API_KEY)
+    const apiKey = tempModel?.apiKey ?? entry?.apiKey ?? llmConfig.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.ANTHROPIC_API_KEY)
     if (!apiKey) {
       return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_configError', {
         params: { error: 'API Key is required for Anthropic' },
       }))
     }
-    const globalBaseUrl = config.llm.protocol === 'anthropic'
-      ? config.llm.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || undefined)
+    const globalBaseUrl = llmConfig.protocol === 'anthropic'
+      ? llmConfig.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || undefined)
       : undefined
     const configuredBaseUrl = tempModel?.baseUrl ?? entry?.baseUrl ?? globalBaseUrl ?? process.env.ANTHROPIC_BASE_URL ?? DEFAULT_ANTHROPIC_BASE_URL
     let baseUrlEnd = configuredBaseUrl.length
     while (baseUrlEnd > 0 && configuredBaseUrl[baseUrlEnd - 1] === '/')
       baseUrlEnd--
     const baseUrl = configuredBaseUrl.slice(0, baseUrlEnd)
+    const temperature = tempModel?.temperature ?? entry?.temperature
     return core.ok({
       apiKey,
       baseUrl,
       model,
-      maxTokens: tempModel?.maxTokens ?? entry?.maxTokens ?? config.llm.maxTokens ?? DEFAULT_MAX_TOKENS,
-      temperature: tempModel?.temperature ?? entry?.temperature ?? config.llm.temperature,
-      timeout: tempModel?.timeout ?? entry?.timeout ?? config.llm.timeout ?? 60000,
+      maxTokens: tempModel?.maxTokens ?? entry?.maxTokens ?? llmConfig.maxTokens ?? DEFAULT_MAX_TOKENS,
+      temperature: temperature === undefined
+        ? llmConfig.temperature
+        : temperature,
+      timeout: tempModel?.timeout ?? entry?.timeout ?? llmConfig.timeout ?? 60000,
     })
   }
 
   /** 构造 Anthropic 请求体 */
   function buildRequest(request: ChatCompletionRequest, resolved: ResolvedAnthropic, stream: boolean): HaiResult<AnthropicRequest> {
     const { messages, system } = toAnthropicMessages(request.messages)
-    const temperature = request.temperature ?? resolved.temperature
+    const temperature = request.temperature === undefined
+      ? resolved.temperature
+      : request.temperature
     const tools = toAnthropicTools(request.tools)
     const choice = request.tool_choice
     let toolChoice: AnthropicRequest['tool_choice']
@@ -451,7 +457,7 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
     }
     return core.ok({
       model: resolved.model,
-      max_tokens: request.max_tokens ?? resolved.maxTokens,
+      max_tokens: request.max_completion_tokens ?? request.max_tokens ?? resolved.maxTokens,
       messages,
       ...(system
         ? { system }
@@ -474,6 +480,7 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
     const timeout = AbortSignal.timeout(resolved.timeout)
     return fetch(`${resolved.baseUrl}/v1/messages`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'content-type': 'application/json',
         'x-api-key': resolved.apiKey,
@@ -498,8 +505,8 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
   }
 
   return {
-    async chat(request): Promise<HaiResult<ChatCompletionResponse>> {
-      const resolvedResult = resolveAnthropic(request.model, request.tempModel)
+    async chat(request, llmConfig = config.llm): Promise<HaiResult<ChatCompletionResponse>> {
+      const resolvedResult = resolveAnthropic(llmConfig, request.model, request.tempModel)
       if (!resolvedResult.success)
         return resolvedResult
       const resolved = resolvedResult.data
@@ -529,8 +536,8 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
       }
     },
 
-    async* chatStream(request): AsyncIterable<ChatCompletionChunk> {
-      const resolvedResult = resolveAnthropic(request.model, request.tempModel)
+    async* chatStream(request, llmConfig = config.llm): AsyncIterable<ChatCompletionChunk> {
+      const resolvedResult = resolveAnthropic(llmConfig, request.model, request.tempModel)
       if (!resolvedResult.success)
         throw new Error(resolvedResult.error.message)
       const resolved = resolvedResult.data
@@ -643,13 +650,13 @@ export function createAnthropicProvider(deps: AILLMFunctionsDeps): LLMProvider {
       throw new Error(aiM('ai_llmStreamIncomplete'))
     },
 
-    async listModels(): Promise<HaiResult<string[]>> {
+    async listModels(llmConfig = config.llm): Promise<HaiResult<string[]>> {
       // 返回当前配置下可通过此协议访问的模型。
       const models = new Set<string>()
-      if (config.llm.protocol === 'anthropic' && config.llm.model)
-        models.add(config.llm.model)
-      for (const entry of config.llm.models ?? []) {
-        if ((entry.protocol ?? config.llm.protocol) === 'anthropic')
+      if (llmConfig.protocol === 'anthropic' && llmConfig.model)
+        models.add(llmConfig.model)
+      for (const entry of llmConfig.models ?? []) {
+        if ((entry.protocol ?? llmConfig.protocol) === 'anthropic')
           models.add(entry.model)
       }
       return core.ok([...models])

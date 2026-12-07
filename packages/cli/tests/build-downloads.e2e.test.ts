@@ -144,7 +144,7 @@ it.skipIf(!enabled)('download source gates use the generated Dockerfile, Corepac
       '{{json .Config.Env}}',
       imageRef,
     ]))
-    expect(environment.some(value => /^(?:https?_proxy|all_proxy|pnpm_config_registry|COREPACK_NPM_REGISTRY)=/i.test(value))).toBe(false)
+    expect(environment.some(value => /^(?:https?_proxy|all_proxy|pnpm_config_registry|COREPACK_NPM_REGISTRY|NODE_USE_ENV_PROXY)=/i.test(value))).toBe(false)
     writeFileSync(join(logDirectory, 'result.json'), JSON.stringify({ runtime, ...proofResult, proxyNotInImageEnvironment: true }, null, 2))
   }
   catch (error) { failures.push(error) }

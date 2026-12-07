@@ -38,9 +38,10 @@ Tools 把输入规则和业务函数绑定成一个可调用的工具。在 Node
 | 宿主文件接口 | 读写已授权文件 | 使用产物工厂时需要 | 由宿主提供读写回调，再创建产物工具 |
 | Podman 或 Docker | 直接运行固定镜像 | 使用独立作业时需要。 | 先准备镜像和输入文件，再提交一条 JSON 请求。 |
 
+<a id="最小接入"></a>
 <a id="quick-start"></a>
 
-## 最小接入
+## 快速开始
 
 短时求和使用轻量入口。在 Node 项目中安装依赖，把代码保存为 `sum-light.mts`。示例使用框架支持的 Node 26 直接运行 TypeScript。
 
@@ -245,7 +246,7 @@ async function manageSum() {
 
 ### 保存和读取应用文件：`tools.createArtifactTools`
 
-在 Agent 工作台，用户可以把项目笔记存进文件库，也可以输入每月销量，生成之后能在工作台打开的表格和图表。这里的「产物」指的就是这类已保存的内容。应用在服务端用 `tools.createArtifactTools({ context, files })` 把文件库接给工具，通过 `files` 回调检查权限、保存内容并提供读取。应用页面和智能体通过应用服务调用这些工具。 [Agent 工作台接入](../development/agent.md)
+在 Agent 工作台，用户可以把项目笔记存进文件库，也可以输入每月销量，生成之后能在工作台打开的表格和图表。这里的「产物」指的就是这类已保存的内容。应用在服务端用 `tools.createArtifactTools({ context, files })` 把文件库接给工具，通过 `files` 回调检查权限、保存内容并提供读取。应用页面和智能体通过应用服务调用这些工具。 [Agent 工作台接入](../development/ai-acp.md#agent-workspace)
 
 文件的保存位置由宿主实现的 `files` 回调决定。本页示例把文件放在进程内存里，退出进程后就会丢失。Agent 工作台使用 `@h-ai/storage`，默认将字节写入服务启动目录下的 `./data/uploads`。加载采用 `s3` 的生产配置时，字节写入配置的 S3 兼容桶。 [保存位置与文件标识](../data/tools.md#artifact-storage)
 

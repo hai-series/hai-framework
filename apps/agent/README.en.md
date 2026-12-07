@@ -13,11 +13,10 @@ Use the repository's pinned Node.js and pnpm versions. Real agents also require 
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter=agent^...
-pnpm --filter agent build
-NODE_ENV=development pnpm --filter agent preview --mode dev
+pnpm --filter agent dev
 ```
 
-Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents. Browser tests create isolated accounts and data directories.
+Open the local URL printed by the dev server. Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents. Browser tests create isolated accounts and data directories.
 
 ## Usage
 
@@ -40,7 +39,13 @@ If a chat submission response is lost, reopen the original task to recover the s
 
 ### ACP interactions
 
-Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/acp-agent-compatibility.md)
+Expand thoughts, review the plan, grant permission or fill in forms in the conversation. Expand a tool in the results panel to see its available diffs and terminal output. On narrow screens, open the results drawer from the toolbar. Choose and edit an advertised slash command in the composer, or open ACP Session Settings between turns to edit options exposed by the agent. [ACP controls](../../docs/usage/function/agent.en.md#acp-workspace) · [ACP agent support](../../docs/usage/development/ai-acp.en.md#agent-compatibility)
+
+### Inline charts
+
+Select Task mode and text output in task settings, then enable Inline charts. Select the Data visualization skill before sending your data or asking about an authorized source. A reply can include Markdown and an interactive chart. Switching between bar and line views updates the current display. Reopening a conversation restores the original data and chart type. Enable `render_chart` in `workbench.selection.tools` and provide a reachable executor MCP broker. Skills guide authorized retrieval of external data such as weather.
+
+Try “Our sample warehouse shipped 20, 30 and 24 units from Monday to Wednesday. Show a bar chart and a detail table, then summarize the change.” Use the Line chart button to view the trend.
 
 ### Execution modes
 
@@ -62,6 +67,8 @@ HTML previews allow script interaction in an iframe without same-origin access a
 Find tools by name and start with forms or examples. Select uploaded files and existing artifacts by readable names, with manual IDs as a fallback. Complex objects stay in advanced parameters. Follow actual queued, running, cancelling and terminal states, then open output artifacts. Cancellation continues polling until a real terminal state; Refresh status resumes an interrupted wait.
 
 Manual actions and agents share an `@h-ai/tools-runner` service. `@h-ai/tools/server` provides artifact tools. Task settings use stable tool names such as `artifact_create`. External MCP tools use names such as `mcp_<configuration id>`. Both entry points share the catalog and enablement policy, and executors recheck authorization. The Broker and tool service forward MCP calls to `ai.mcp.services.invoke`. [Set up the tool service](../../docs/usage/function/tools-runner.en.md#quick-start)
+
+Host tools have a separate `hostToolMaxRunning` allowance. An ACP worker can wait for a host tool while the ordinary execution slots are full. Container jobs use their own tool allowance. Upgrade all executors before the API and Broker processes that submit jobs. Offline MCP jobs check access before reading and publishing and confirm container shutdown before publication.
 
 Enabled groups and environment bindings jointly determine the catalog. Artifacts and deterministic data analysis need no separate image. Image/audio/rewriting need the corresponding AI models; document, Office, OCR, website capture, project preview and video jobs need Runner environments. Unbound jobs are omitted. `video_render` renders a prepared project archive; the AI workflow below adds capture, planning, narration and asset assembly.
 
