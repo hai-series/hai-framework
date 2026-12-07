@@ -26,6 +26,7 @@
   import type { DateValue } from '@internationalized/date'
   import type { DataAttributes, FormText, Size } from '../../types.js'
   import { DatePicker as BitsDatePicker } from 'bits-ui'
+  import { tick } from 'svelte'
   import { getFormFieldContext } from '../../internal/form-context.js'
   import { resolveFormText, useControlFeedback } from '../../internal/form-validation.svelte.js'
   import { attachGlassPointer } from '../../internal/glass-pointer.js'
@@ -93,13 +94,32 @@
   const effectiveError = $derived(field?.error || localError)
   useControlFeedback(() => localError)
   const sizeClasses = $derived(getFormControlSizeClasses(size))
-  // 分段输入区与日历图标共用同一个弹层状态。
   let open = $state(false)
+  let input = $state<HTMLDivElement | null>(null)
+  let openedFromSegment = $state(false)
+  let skipFocusReturn = false
 
-  /** 点击日期文字或框内空白时打开日历；图标继续由 Bits UI 自行切换，避免冒泡后二次打开。 */
-  function openCalendar(event: MouseEvent): void {
-    if (disabled || (event.target instanceof Element && event.target.closest('[data-calendar-trigger]')))
+  /** 点击日期分段时保留输入焦点；图标由 Bits UI 切换日历。 */
+  async function openCalendar(event: MouseEvent): Promise<void> {
+    const target = event.target
+    if (disabled || !(target instanceof Element) || target.closest('[data-calendar-trigger]'))
       return
+
+    const segment = target.closest<HTMLElement>('[role="spinbutton"]')
+    if (segment && open && !openedFromSegment) {
+      // 先释放图标打开时的日历焦点约束，再从分段进入编辑。
+      skipFocusReturn = true
+      open = false
+      await tick()
+      if (disabled || !segment.isConnected)
+        return
+    }
+    if (open)
+      return
+
+    skipFocusReturn = false
+    openedFromSegment = segment !== null
+    segment?.focus({ preventScroll: true })
     open = true
   }
 </script>
@@ -113,9 +133,14 @@
     {weekStartsOn}
     {isDateUnavailable}
     {disabled}
+    onOpenChange={(nextOpen) => {
+      if (nextOpen)
+        openedFromSegment = false
+    }}
     onValueChange={v => onchange?.(v)}
   >
     <BitsDatePicker.Input
+      bind:ref={input}
       onclick={openCalendar}
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : field?.labelId}
@@ -149,7 +174,27 @@
       {/snippet}
     </BitsDatePicker.Input>
 
-    <BitsDatePicker.Content class='hai-floating-surface z-50 mt-1 rounded-xl border border-base-content/10 bg-base-100 p-3 shadow-lg' sideOffset={4}>
+    <BitsDatePicker.Content
+      class='hai-floating-surface z-50 mt-1 rounded-xl border border-base-content/10 bg-base-100 p-3 shadow-lg'
+      sideOffset={4}
+      trapFocus={!openedFromSegment}
+      onOpenAutoFocus={(event) => {
+        if (openedFromSegment)
+          event.preventDefault()
+      }}
+      onInteractOutside={(event) => {
+        if (event.target instanceof Node && input?.contains(event.target)) {
+          event.preventDefault()
+          return
+        }
+        skipFocusReturn = openedFromSegment
+      }}
+      onCloseAutoFocus={(event) => {
+        if (skipFocusReturn || (openedFromSegment && input?.contains(input.ownerDocument.activeElement)))
+          event.preventDefault()
+        skipFocusReturn = false
+      }}
+    >
       <BitsDatePicker.Calendar>
         {#snippet children({ months, weekdays })}
           <BitsDatePicker.Header class='flex items-center justify-between px-1 pb-3'>

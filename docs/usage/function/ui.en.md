@@ -1680,7 +1680,7 @@ Edit a recurring schedule in the mode panel or as text. Focus the input to open 
 
 #### DatePicker
 
-Clicking empty space, a date segment, or the icon opens the calendar. Disabled fields stay closed; segmented keyboard input remains available.
+Click the field or a date segment to open the calendar, or use the icon to toggle it. Clicking a date segment keeps focus there for keyboard editing. A disabled field stays closed.
 
 Choose a date in a form. Use a date value from `@internationalized/date` and pick a day in the popup calendar to update `delivery`.
 
