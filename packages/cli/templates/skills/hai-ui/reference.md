@@ -227,6 +227,7 @@ const p = ui.usePlatform()
 | ------------ | ------------------------------------------------------------- | -------- |
 | `Button`     | `variant`, `size`, `loading`, `disabled`, `outline`, `circle` | 按钮     |
 | `IconButton` | `icon: trusted SVG string \| Snippet`, `tooltip`, `variant`, `size` | 图标按钮 |
+| `BareButton` | `ariaHasPopup`, `ariaExpanded`, `onclick` | 无样式原生按钮，可作为弹出内容的触发器 |
 | `Input`      | `value`, `type`, `size`, `error`, `placeholder`               | 输入框   |
 | `Textarea`   | `value`, `rows`, `autoResize`, `error`                        | 文本域   |
 | `Select`     | `value`, `options: SelectOption[]`, `placeholder`             | 下拉选择 |
@@ -240,6 +241,8 @@ const p = ui.usePlatform()
 | `Tag`        | `text`, `variant`, `closable`                                 | 标签     |
 | `Spinner`    | `size`, `variant`                                             | 加载动画 |
 | `Progress`   | `value`, `max`, `striped`, `animated`                         | 进度条   |
+
+使用 `BareButton` 触发弹出内容时，通过 `ariaHasPopup` 声明内容类型，通过 `ariaExpanded` 同步宿主管理的展开状态。未传时省略原生属性，显式 `false` 保留。弹层开关和焦点由宿主管理。
 
 ### 组合组件（Compounds，36 个）
 

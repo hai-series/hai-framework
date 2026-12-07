@@ -6,6 +6,7 @@
  */
 
 import type { Snippet } from 'svelte'
+import type { HTMLButtonAttributes } from 'svelte/elements'
 
 /**
  * 可转发到组件根节点或主交互节点的 data-* 属性。
@@ -145,6 +146,10 @@ export interface BareButtonProps extends DataAttributes {
   role?: string
   /** aria-selected（用于 option/tab 等） */
   ariaSelected?: boolean
+  /** aria-expanded（弹出内容的展开状态；不传时省略） */
+  ariaExpanded?: HTMLButtonAttributes['aria-expanded']
+  /** aria-haspopup（弹出内容类型；不传时省略） */
+  ariaHasPopup?: HTMLButtonAttributes['aria-haspopup']
   /** tabindex */
   tabindex?: number
   /** 点击事件 */
