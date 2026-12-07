@@ -38,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   ui.toast.clear()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 function openPreview(target: HTMLElement) {
@@ -97,11 +98,24 @@ it('重试后以无注释的画布逐页渲染 PDF，关闭时释放解析器资
       canvas: expect.any(HTMLCanvasElement),
     }))
     expect(target.querySelector('iframe, object, embed')).toBeNull()
-    const next = Array.from(target.querySelectorAll('button')).find(button => button.textContent?.trim() === uiM('pagination_next'))
+    const buttons = Array.from(target.querySelectorAll('button'))
+    const previous = buttons.find(button => button.textContent?.trim() === uiM('pagination_previous'))
+    const next = buttons.find(button => button.textContent?.trim() === uiM('pagination_next'))
+    expect(previous).toBeDefined()
     expect(next).toBeDefined()
+    // jsdom 不计算布局，补上预览弹窗内可见的上一页按钮的实际矩形。
+    const rect = new DOMRect(0, 0, 100, 30)
+    vi.spyOn(previous!, 'getClientRects').mockReturnValue(Object.assign(
+      [rect],
+      {
+        item: (index: number) => index === 0
+          ? rect
+          : null,
+      },
+    ))
     next!.click()
     await vi.waitFor(() => expect(getPage).toHaveBeenLastCalledWith(2))
-    expect(document.activeElement?.textContent?.trim()).toBe(uiM('pagination_previous'))
+    expect(document.activeElement).toBe(previous)
     target.querySelector<HTMLButtonElement>(`[role="dialog"] button[aria-label="${uiM('common_close')}"]`)!.click()
     flushSync()
     await vi.waitFor(() => expect(renderer.terminate).toHaveBeenCalledOnce())
