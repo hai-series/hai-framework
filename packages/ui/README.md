@@ -44,7 +44,7 @@ pnpm add @h-ai/ui
 私有 Markdown 可使用 [图片策略与源码选区](../../docs/usage/function/ui.md#private-document-media)控制网络图片并定位用户选择的原文。
 
 
-[调度输入](../../docs/usage/function/ui.md#schedule-input)复用日期选择器，支持 IANA 时区、分钟精度和五段 Cron。
+[调度输入](../../docs/usage/function/ui.md#schedule-input)复用日期选择器和时分下拉框（小时 00–23、分钟 00–59），支持 IANA 时区、分钟精度和五段 Cron。
 
 [预览已授权文件](../../docs/usage/function/ui.md#file-preview)
 
