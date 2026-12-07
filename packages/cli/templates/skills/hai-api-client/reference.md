@@ -27,10 +27,7 @@ export async function loadAuthPolicy(baseUrl: string) {
 
   try {
     // 公开路由无输入。成功数据为认证策略或 null，失败返回公开错误。
-    const policy = await client.iam.auth.publicConfig()
-    if (!policy.success)
-      return policy
-    return policy
+    return await client.iam.auth.publicConfig()
   }
   finally {
     await client.close()
@@ -98,6 +95,12 @@ export async function loadAuthPolicy(baseUrl: string) {
 - `ai.chats.createCompletion({ messages, tools, tool_choice })` 返回非流式 JSON。读取 `choices` 中的工具调用；应用自行授权并执行工具，再通过对应的 `tool_call_id` 提交结果。需要流时使用应用自己的流契约。
 - 对服务端的有效失败 `HaiResult` 保留业务码和 `traceId`，按实际 HTTP 状态执行公开化处理。界面使用安全消息和可用的追踪编号。验证超时、取消、刷新与退出，并按业务结果确认写入是否完成。
 - 动态领域可用 `client.payment?.orders` 访问。 `then` 是保留属性；客户端和领域对象可作为普通值传入 `Promise.resolve`。
+
+## 传输与错误
+
+非 2xx 响应中有效的失败 HaiResult 保留业务码、消息和 traceId，脱敏使用实际 HTTP 状态。测试 409、422、429 和 5xx，另外验证 HTTP 200 业务失败。UI 包装 Error 时通过 cause 保留 HaiError。日志级别与诊断用 [日志与错误诊断](../hai-app-create/logging.md)。
+
+Serv/Kit 对已经验证绑定、签名和 MAC 但超过时窗的请求返回加密 HTTP 400。API Client 将 `TransportTimeError`（`hai:crypto:071`）映射为 `VALIDATION_FAILED`，在 `cause.transportCode` 和 `cause.serverTime` 存入诊断。`serverTime` 是 Unix 毫秒，可提示用户校时。
 
 ## 配置驱动认证页面
 

@@ -1,6 +1,6 @@
 # Hai Agent API リファレンス
 
-[設定](../configuration/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/acp-agent-compatibility.md)
+[設定](../configuration/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
 
 Hai Agent は、サインインしたユーザーがタスクを作り、管理対象の Agent とやり取りし、ツールの要求と成果物を確認する SvelteKit のワークベンチです。
 
@@ -96,7 +96,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
   → アプリが最終結果と要約を保存
 ```
 
-テストでは実際の SvelteKit 画面でサインインしてタスクを作成し、ACP のイベントはフィクスチャで再生します。`pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` でデスクトップ、暗色、狭い画面の画像を生成できます。モデルと実端末の対応はデプロイ先で確認します。 [ブラウザーテスト](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 対応一覧](../development/acp-agent-compatibility.md)
+テストでは実際の SvelteKit 画面でサインインしてタスクを作成し、ACP のイベントはフィクスチャで再生します。`pnpm --filter agent test:e2e e2e/acp-interactions.spec.ts` でデスクトップ、暗色、狭い画面の画像を生成できます。モデルと実端末の対応はデプロイ先で確認します。 [ブラウザーテスト](../../../apps/agent/e2e/acp-interactions.spec.ts) · [Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
 
 <a id="assets-and-tools"></a>
 

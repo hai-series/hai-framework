@@ -8,11 +8,15 @@ A unified payment module for WeChat Pay, Alipay, and Stripe, with provider-based
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/payment`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/payment.en.md#quick-start).
+```sh
+pnpm add @h-ai/payment
+```
 
-[Dependencies and setup order](../../docs/usage/function/payment.en.md#module-dependencies).
+Use test credentials for the selected provider. Initialize RelDB first when using Stripe.
+
+[Dependencies and setup order](../../docs/usage/function/payment.en.md#module-dependencies) · [Create and query an order with test merchant settings](../../docs/usage/function/payment.en.md#quick-start)
 
 ## Configuration Reference
 

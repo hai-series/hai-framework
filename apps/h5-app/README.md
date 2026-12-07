@@ -12,13 +12,12 @@
 
 ### ✨ 特性
 
-- 📷 **拍照识别** — 拍照/相册选图，调用 @h-ai/ai 多模态模型识别图片内容
+- 📷 **拍照识别** — 从相机或相册选择不超过 4 MiB 的 JPEG、PNG 或 WebP 图片，使用已配置的多模态模型识别内容
 - 🔐 **用户认证** — 登录 / 注册流程（@h-ai/iam）
-- 🛒 **购物车** — 移动端购物车功能
+- 🛒 **购物车** — 用固定示例商品演示数量调整、滑动删除和合计
 - 👤 **个人中心** — 用户档案管理
 - 📂 **图片存储** — @h-ai/storage 存储原图
 - 💾 **数据持久化** — @h-ai/reldb 保存识别历史
-
 - ⚡ **缓存加速** — @h-ai/cache（memory / Redis）
 - 🌍 **国际化** — Paraglide 集成，中英日文实时切换
 - 🎨 **主题切换** — 基于 @h-ai/ui 的 DaisyUI 多主题支持
@@ -33,7 +32,7 @@
 - 📷 发现/识别：拍照识别图片内容（`/discover`）
 - 🔐 登录：用户登录（`/auth/login`）
 - 📝 注册：用户注册（`/auth/register`）
-- 🛒 购物车：购物车管理（`/cart`）
+- 🛒 购物车：从底部「购物车」进入（`/cart`），可调整数量或左滑删除，合计随操作更新
 - 👤 个人中心：用户档案（`/profile`）
 
 ## 使用入门
@@ -49,7 +48,8 @@
 
 ```bash
 # 在 hai-framework monorepo 根目录
-pnpm install
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=h5-app^...
 
 # 按 .env.example 的字段说明，在 .env.local 中仅填写需要覆盖的私有值
 
@@ -57,14 +57,16 @@ pnpm install
 pnpm --filter h5-app dev
 ```
 
-浏览器打开 `http://localhost:5173` 即可访问。
+在浏览器打开终端显示的本地地址。
 
 #### 构建
 
 ```bash
 pnpm --filter h5-app build
-pnpm --filter h5-app preview
+pnpm --filter h5-app preview --mode test
 ```
+
+本地预览加载 `.env.test`。部署运行使用实际生产环境配置。直接运行 Node 构建产物时，上传还受 adapter-node 的 `BODY_SIZE_LIMIT` 和入口代理请求体限制。若要使用完整的图片上传额度，为两处设置足以容纳文件和表单开销的上限，例如 6 MiB。
 
 ### ⚙️ 配置
 
@@ -93,14 +95,14 @@ pnpm --filter h5-app preview
 - `HAI_VECDB_URL`：共享向量服务地址（Qdrant 示例 `http://qdrant:6333`）。
 - `HAI_VECDB_APIKEY`：向量服务私有凭据，不能使用 PUBLIC_/VITE_ 前缀。
 
-| 变量名               | 说明                          | 默认值                      |
-| -------------------- | ----------------------------- | --------------------------- |
-| `HAI_DB_TYPE`        | 数据库类型                    | `sqlite`                    |
-| `HAI_DB_DATABASE`    | 数据库路径/地址               | `./data/h5-app.db`          |
-| `HAI_CACHE_TYPE`     | 缓存类型                      | `memory`                    |
-| `HAI_STORAGE_TYPE`   | 存储类型                      | `local`                     |
-| `HAI_AI_LLM_APIKEY`  | OpenAI API Key（AI 识别必填） | —                           |
-| `HAI_AI_LLM_BASEURL` | OpenAI API 基础 URL           | `https://api.openai.com/v1` |
+| 变量名               | 说明                   | 默认值                      |
+| -------------------- | ---------------------- | --------------------------- |
+| `HAI_DB_TYPE`        | 数据库类型             | `sqlite`                    |
+| `HAI_DB_DATABASE`    | 数据库路径/地址        | `./data/h5-app.db`          |
+| `HAI_CACHE_TYPE`     | 缓存类型               | `memory`                    |
+| `HAI_STORAGE_TYPE`   | 存储类型               | `local`                     |
+| `HAI_AI_LLM_APIKEY`  | 默认模型的私有 API Key | —                           |
+| `HAI_AI_LLM_BASEURL` | 默认模型的 API 基址    | `https://api.openai.com/v1` |
 
 #### 认证页面
 
@@ -143,7 +145,7 @@ pnpm run deploy --env prod --build --bundle-only --output release-prod.tar
 ```bash
 pnpm --filter h5-app dev              # 启动开发服务器
 pnpm --filter h5-app build            # 构建生产版本
-pnpm --filter h5-app preview          # 预览生产版本
+pnpm --filter h5-app preview --mode test # 本地预览构建结果
 pnpm --filter h5-app check            # Svelte + TypeScript 类型检查
 pnpm --filter h5-app lint             # ESLint 代码检查
 pnpm --filter h5-app test             # 运行单元测试（Vitest）

@@ -1,4 +1,6 @@
+import type { RunnerContext } from '@h-ai/runner'
 import type { ToolArtifactAccess } from '@h-ai/tools/server'
+import type { DocumentJobInput } from '../src/index.js'
 import { Buffer } from 'node:buffer'
 import { PassThrough, Readable } from 'node:stream'
 import { core } from '@h-ai/core'
@@ -6,6 +8,88 @@ import { runner as frameworkRunner, HaiRunnerError } from '@h-ai/runner'
 import { HaiToolsError, tools } from '@h-ai/tools'
 import { expect, it, vi } from 'vitest'
 import { toolsRunner } from '../src/index.js'
+
+it.each([
+  { operation: 'documents.extract', name: 'report.pdf', input: 'source.pdf' },
+  {
+    operation: 'ocr.recognize',
+    name: 'scan.png',
+    input: 'source.png',
+    language: 'jpn',
+  },
+  {
+    operation: 'office.convert',
+    name: 'letter.docx',
+    input: 'source.docx',
+    output: 'result.pdf',
+    mediaType: 'application/pdf',
+  },
+  {
+    operation: 'office.recalculate',
+    name: 'sheet.ods',
+    input: 'source.ods',
+    output: 'result.ods',
+    mediaType: 'application/vnd.oasis.opendocument.spreadsheet',
+  },
+] satisfies { operation: DocumentJobInput['operation'], name: string, input: string, language?: DocumentJobInput['language'], output?: string, mediaType?: string }[])(
+  'runs and closes the shared $operation document job',
+  async ({ operation, name, input, language, output, mediaType }) => {
+    const base64 = Buffer.from('fixture').toString('base64')
+    const response = output
+      ? {
+          artifact: { name: output, bytes: 7 },
+        }
+      : { text: 'hello' }
+    const calls: string[] = []
+    const start = vi.fn<RunnerContext['start']>(async () => core.ok({
+      stdin: new PassThrough(),
+      stdout: Readable.from([`${JSON.stringify({ success: true, data: response })}\n`]),
+      stderr: Readable.from([]),
+      wait: async () => ({ code: 0, signal: null }),
+      artifact: async () => {
+        calls.push('artifact')
+        return core.ok(base64)
+      },
+      snapshot: async () => core.ok({}),
+      close: async () => {
+        calls.push('close')
+        return core.ok(undefined)
+      },
+    }))
+    const result = await toolsRunner.runDocumentJob({
+      context: { id: 'job', start, signal: new AbortController().signal },
+      operation,
+      source: { name, base64 },
+      language,
+    })
+    expect(result).toEqual(core.ok(output
+      ? {
+          artifact: { name: output, base64, mediaType },
+        }
+      : { text: 'hello' }))
+    expect(calls).toEqual(output
+      ? ['artifact', 'close']
+      : ['close'])
+    expect(start).toHaveBeenCalledExactlyOnceWith({
+      command: '/usr/bin/python3',
+      args: [
+        '-I',
+        '-S',
+        '-c',
+        expect.any(String),
+        expect.any(String),
+      ],
+      inputs: { [input]: base64 },
+    })
+    const request = JSON.parse(start.mock.calls[0][0].args![4])
+    expect(request).toEqual({
+      operation,
+      input,
+      ...(output && { output }),
+      ...(language && { language }),
+    })
+  },
+)
 
 const files: ToolArtifactAccess = {
   read: vi.fn(async () => core.ok({

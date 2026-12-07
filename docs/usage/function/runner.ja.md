@@ -6,7 +6,7 @@ Runner は Node.js サービスに永続ジョブキューを提供します。�
 
 このリポジトリではすでに実際の接続があります。`@h-ai/ai` は ACP セッション、セッション内の制御メッセージ、MCP ツールジョブに Runner を使い、`@h-ai/tools-runner` は業務ツールの呼び出しに使います。以下の説明はこれらの場面を出発点にし、架空の業務例は作りません。
 
-まず [1 つのプロセスでレポートを投入して実行](#quick-start)し、次に同じハンドラーを [API ノードと実行ノードに分けて実行](#two-node-example)します。`parentId`、`capacityClass`、`warmPool` をいつ使うかは、[このリポジトリでの 4 つのジョブ形態](#task-kinds)を参照してください。
+まず [1 つのプロセスでレポートを投入して実行](#quick-start)し、次に同じハンドラーを [API ノードと実行ノードに分けて実行](#two-node-example)します。`parentId`、`capacityClass`、`warmPool` をいつ使うかは、[このリポジトリでの 5 つのジョブ形態](#task-kinds)を参照してください。
 
 [モジュール README](../../../packages/runner/README.ja.md) · [設定](../configuration/runner.ja.md) · [データ構造](../data/runner.ja.md)
 
@@ -173,7 +173,7 @@ Runner の機能は次の 8 項目で引けます。各項目は、解決する�
 | 1 | ノードの起動、ハンドラー登録、終了 | そのプロセスが投入だけか実行も担うか、どのジョブを実行できるかを決める | `runner.init`、`runner.register`、`runner.close` | agent アプリの API インスタンスと実行インスタンス | [ノードとハンドラー](#nodes) |
 | 2 | ジョブ投入と受領情報 | 処理を永続化し、いつでも照会できる実行 ID を得る | `runner.submit` | 月次レポート、ACP セッション worker、ツール呼び出し | [投入と受領情報](#tasks) |
 | 3 | 状態照会、イベントの続き読み、キャンセル | 接続が切れても続きを読む。未完了の処理を取り下げる | `get`、`events`、`find`、`cancel` | 再接続後の続き読み、レポートプレビューの取り下げ | [同上](#tasks) |
-| 4 | ジョブ形態の選択 | 実行中プロセスに戻す必要があるか、どの実行枠を使うかを決める | `parentId`、`capacityClass` | セッションメッセージ（制御子）、文書ツール（ツールジョブ） | [4 つのジョブ形態](#task-kinds) |
+| 4 | ジョブ形態の選択 | 実行中プロセスに戻す必要があるか、どの実行枠を使うかを決める | `parentId`、`capacityClass` | セッションメッセージ（制御子）、文書ツール（ツールジョブ） | [5 つのジョブ形態](#task-kinds) |
 | 5 | 重複排除キーの選択 | 再送で二重に作らない。同じ業務オブジェクトの実行を再利用する | `idempotencyKey`、`reuseKey` | ツール呼び出しの重複排除、ACP セッションの再利用 | [`idempotencyKey` と `reuseKey`](#keys) |
 | 6 | コンテナーでの実行 | 固定イメージでコマンドを実行し、標準ストリーム、成果物、作業領域を読む | `environmentId`、`context.start`、`child.*` | ACP agent、MCP 文書ツール | [コンテナー実行](#containers) |
 | 7 | 頻繁に使うツールの事前起動 | 呼び出しごとのコールドスタートをなくす | `registerWarmPool`、`warmPool` | MCP ツールサービス | [ウォームプール](#warm-pool) |
@@ -196,7 +196,7 @@ Runner の機能は次の 8 項目で引けます。各項目は、解決する�
 | `runner.init(config)` | 永続テーブルを初期化してノードを起動 | `config: RunnerConfigInput`。`nodeId` は必須、`executor` の既定値は `true`。[設定一覧](../configuration/runner.ja.md#configuration-fields) | `Promise<HaiResult<void>>`。設定、データベース、重複起動によるエラーでは初期化を中止 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | このインスタンスが実行を担当しているかを確認 | 読み取り専用プロパティ | `boolean`。未初期化、終了処理中、または投入のみのノードでは `false` | `const canExecute = runner.isExecutor` |
 | `runner.register(kind, handler)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。同じインスタンスで同じ種別を二重登録すると `CONFLICT`。1 インスタンスで登録できる種別は最大 100 件。`executor: false` のノードでは呼び出しは成功するが効果はなく、返る解除関数は何もしない | `runner.register('report.v1', async input => input)` |
-| `runner.close()` | 取得を停止し、このノードで実行中のジョブをキャンセルして後処理を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。ローカルの後処理を確認できない場合は `CLEANUP_UNCONFIRMED`。対象ジョブは `unknown` になり得るので、照合のためデータベース接続は開いたままにする | `await runner.close()` |
+| `runner.close()` | 取得を停止し、このノードで実行中のジョブをキャンセルして後処理を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。一時的な終状態の書き込み失敗は再試行。期限内にローカルの後処理や終状態を確認できない場合は `CLEANUP_UNCONFIRMED`。終了処理の再試行や `unknown` の照合に備え、データベース接続は開いたままにする | `await runner.close()` |
 
 ##### ハンドラーのコンテキスト項目
 
@@ -432,16 +432,17 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 
 <a id="task-kinds"></a>
 
-#### 4 つのジョブ形態: 通常・親・制御子・ツール
+#### 通常・親・制御子・コンテナーツール・ホストツールのジョブ
 
 `submit` は受け付けたジョブごとに実行レコードを作成し、`kind` がハンドラーを決めます。それ以外に判断すべきは 2 点です。その処理が**特定の実行中プロセスに戻る必要があるか**、そして**どの実行枠を使うか**です。このリポジトリには実際の接続が 3 つあるので、そのまま比較できます。
 
 | 形態 | このリポジトリでの実例 | 誰が投入し、誰が実行するか | この形態が必要な理由 | 使う実行枠 |
 | --- | --- | --- | --- | --- |
-| 通常ジョブ | 月次レポートやエクスポート、`@h-ai/tools-runner` の Node だけで動くツール | アプリのサービスが投入し、その `kind` を登録した実行ノードが取得 | 特定のプロセスに依存しない | `capacity`、`maxRunning` |
+| 通常ジョブ | 月次レポートやエクスポート | アプリのサービスが投入し、その `kind` を登録した実行ノードが取得 | 特定のプロセスに依存しない | `capacity`、`maxRunning` |
 | 親ジョブ | `@h-ai/ai` の ACP セッション: `hai.acp.worker.v1` の 1 実行が agent プロセス、セッション接続、ツール認可を保持し続ける（[実装](../../../packages/ai/src/acp/ai-acp-platform.ts)） | ACP プラットフォームがセッション開始時に投入し、接続を持つ実行ノードが実行 | セッション接続は起動したプロセスのメモリにしかない | 通常の実行枠。長期セッションは `runTimeoutMs` を上限の 86400000 に設定し、セッション中ずっと `maxRunning` を 1 つ占有する |
 | 制御子ジョブ | 同じセッションでユーザーが送る次のプロンプトや終了要求: `hai.acp.control.v1` で `parentId` がセッション実行 ID を指す | API ノードが投入し、親ジョブのノードと起動世代が実行 | 他のノードにはそのセッションがない | `maxControlRunning`。`maxRunningPerScope` も制御用に別枠で数える |
-| ツールジョブ | agent ワークベンチの文書変換、OCR、Web、動画ツール。`@h-ai/ai` の MCP ジョブと `@h-ai/tools-runner` のコンテナーツール | ツールサービスが `capacityClass: 'tool'` で投入し、実行ノードが固定イメージで実行 | 一括の文書変換がレポートを押し出さず、ツール用の事前起動コンテナーも確保できる | `toolCapacity`、`toolMaxRunning`、サービスごとの `concurrency` |
+| コンテナーツールジョブ | agent ワークベンチの文書変換、OCR、Web、動画ツール。`@h-ai/ai` の MCP ジョブと `@h-ai/tools-runner` のコンテナーツール | ツールサービスが `capacityClass: 'tool'` で投入し、実行ノードが固定イメージで実行 | 一括の文書変換がレポートを押し出さず、ツール用の事前起動コンテナーも確保できる | `toolCapacity`、`toolMaxRunning`、サービスごとの `concurrency` |
+| ホストツールジョブ | 下流のコンテナージョブを待つ処理など、ホストで直接動く Node.js ツール | ツールサービスが `capacityClass: 'host-tool'` で投入 | 結果を待つ間も通常ジョブとコンテナーツールの枠を利用可能 | `hostToolMaxRunning` と別枠の `maxRunningPerScope` |
 
 制御子ジョブで指定できる項目は限られます。`scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`locale`、`queueTimeoutMs`、`runTimeoutMs` を付けられます。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にします。余分な項目があると `INVALID` を返します。理由は単純で、このジョブは常に親のノード、同じ起動世代、親の実行枠で動くため、ノードやコンテナー、リソース、同時実行グループを明示すると矛盾するからです。
 
@@ -449,13 +450,13 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 
 - **実行中プロセスに戻す処理を通常ジョブにしない。** ACP のメッセージを通常ジョブで投入すると任意のノードが取得しますが、そのノードにはセッション接続がないため、失敗するかセッションを作り直すしかありません。逆も同じで、プロセス親和性が不要な処理に `parentId` を付けないでください。制御子ジョブは親のノードと起動世代に固定されるため、親の終了やノード再起動で待機中の子は `failure: 'parent-ended'` でキャンセルされます。
 - **ツールと通常の実行枠を分ける。** `maxRunning` を共有すると、一括の文書変換が同時実行枠を埋め、レポートが待機します。分ければ `capacity` と `toolCapacity` が独立して埋まります。
-- **`reuseKey` は 4 つ目の形態ではない。** 「スコープ + `kind` + キー」で既存の実行を探し、重複排除や結果の再利用に使うだけです。ACP プラットフォームは同じセッションを二重に起動しないために使います。形態は `parentId` と `capacityClass` で決まります。
+- **`reuseKey` は既存の実行を再利用する。** 「スコープ + `kind` + キー」で既存の実行を探し、重複排除や結果の再利用に使うだけです。ACP プラットフォームは同じセッションを二重に起動しないために使います。形態は `parentId` と `capacityClass` で決まります。
 
-判断順序: 実行中プロセスに届ける必要がある → 制御子ジョブ。ツール用の実行枠や事前起動コンテナーが必要 → ツールジョブ。受理済みの実行を再利用したいだけ → `reuseKey` 付きの通常投入。それ以外 → 通常ジョブ。
+判断順序: 実行中プロセスに届ける必要がある → 制御子ジョブ。ツール用の実行枠が必要 → 実行環境に応じてコンテナーツールまたはホストツールを選択。受理済みの実行を再利用したいだけ → `reuseKey` 付きの通常投入。それ以外 → 通常ジョブ。
 
 コンテナーの利用は独立した選択です。プロセスを隔離する場合は `environmentId` を指定します。通常ジョブとツールジョブのどちらもコンテナーを使えます。進捗の確認や実行全体のキャンセルには、下の `get`、`events`、`cancel` を使います。
 
-`@h-ai/tools-runner` はこの上に業務サービスを重ねます。アプリはツールカタログと認可を渡し、投入・照会・キャンセルと受領情報の業務結果への変換を任せます。コンテナー環境に紐づくツールは自動的に `environmentId` と `capacityClass: 'tool'` を持ちます。[Tools Runner の手引き](tools-runner.ja.md)
+`@h-ai/tools-runner` はこの上に業務サービスを重ねます。アプリはツールカタログと認可を渡し、投入・照会・キャンセルと受領情報の業務結果への変換を任せます。コンテナー環境に紐づくツールは `environmentId` と `capacityClass: 'tool'` を持ちます。ホストで動作するツールは `capacityClass: 'host-tool'` を持ちます。[Tools Runner の手引き](tools-runner.ja.md)
 
 #### インターフェース一覧
 
@@ -482,7 +483,7 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | `resources` | 任意。`cpu`、`memoryMiB`、`pids`、`scratchMiB` のうち指定した項目を上書き。コンテナー環境の上限以内とし、`pids` は 2 以上。ホストジョブで上書きを指定した場合、省略した項目の既定値は CPU 1 コア、メモリ 64 MiB、16 プロセス、一時領域 16 MiB |
 | `nodeId` | 任意の対象ノード。省略時は条件を満たす実行ノードが取得可能 |
 | `parentId` | 任意。同じスコープの**実行中**の実行 ID で制御子ジョブを投入する。常に親のノードと同じ起動世代で実行される。指定できるのは `scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`locale`、2 つのタイムアウトを付けられる。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にする。それ以外は `INVALID` を返す |
-| `capacityClass` | 任意。既定値は `default`。信頼済みサービスでは別の同時実行枠とリソース枠を使う `tool` を選択可能 |
+| `capacityClass` | 任意。既定値は `default`。信頼済みサービスはコンテナーツールに `tool`、ホストツールに `host-tool` を選択可能。ホストツールでは `environmentId`、`resources`、`parentId` を省略 |
 | `concurrency` | 任意の `{ key, limit }`。同じ種別とキーにノード横断の同時実行上限を適用。`limit` は 1～1000 の整数。稼働中の上限が異なる場合は小さい値を使用 |
 | `warmPool` | 任意、`true` のみ。`tool` を使い、`resources` を省略し、`kind` と同時実行キーが同じプールをこのインスタンスで `registerWarmPool` により登録しておく必要がある。`environmentId`、`concurrency.key`、`concurrency.limit` はプールと一致させる。そのプールを登録した後は、同じ `kind` と同時実行キーの投入に `warmPool: true` が必須で、省略すると `INVALID` になる |
 | `queueTimeoutMs`、`runTimeoutMs` | 任意。キューへの永続化、ジョブの取得からそれぞれ計測。単位はミリ秒、範囲は 1～86400000、既定値はいずれも 300000 |
@@ -976,7 +977,7 @@ if (!registered.success)
 1. **予約**: `minReady`、`maxRunning`、`maxTotal`、`toolCapacity`、`toolMaxRunning` から余裕を判断し、追加できる場合は `warm_state: 'starting'` の実行レコードを書き、待機用コンテナーを起動します（`/input`、`/output` を確保し、入口は固定の待機プログラム）。
 2. **準備完了**: 起動と待機ハンドシェイクが済むと `warm_state: 'ready'` に変わり、準備済みの数は `minReady` 以内に保たれます。
 3. **引き渡し**: 条件の合うジョブが取得されると、そのジョブの `inputs` を書き込み、実際のコマンドを実行します。予熱レコードは `succeeded` かつ `warm_state: 'transferred'` になり、ジョブ自体は通常どおり実行・確定します。
-4. **回収**: プールの登録解除やノード終了時には新しい予約を止め、まだ引き渡していないコンテナーを片付けます。ハンドラーに渡したジョブはそのまま続行します。
+4. **回収**: プールの登録解除やノード終了時には新しい予約を止め、まだ引き渡していないコンテナーを片付けます。対応する需要のない待機コンテナーが実行可能なジョブの枠をふさいでいる場合も先に回収します。後処理を確認してから枠を解放し、引き渡し済みのコンテナーは実行を続けます。
 
 `minReady` は常備する空コンテナーの数、`maxRunning` は同じプールで同時に動く数、`maxTotal` は起動中・準備済み・後処理中・照合待ちも含めた合計です。API ノードも同じプールを登録し、`warmPool: true` の投入時に `kind`、環境、同時実行キー、上限をローカルで照合します。
 
@@ -1037,7 +1038,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-受領情報の ID でコピージョブを照会します。成功時の出力は `{"text":"example report"}` です。このプールは準備済み 1 件を目標とし、稼働中のジョブは最大 2 件、合計は最大 3 件です。適合する事前起動コンテナーがなければ、使用可能な枠の範囲で新規起動して同じ結果を得られます。`minReady` は準備済みコンテナーの目標数だけを決めます。設定を変えるときは、まず登録時に返る `pool.data()` で登録を解除し、新しい設定で登録し直します。解除すると、まだ引き渡していない事前起動コンテナーは回収され、ハンドラーに渡したジョブはそのまま続行します。この種別の受け付けを止めるときも同じ関数を呼びます。
+受領情報の ID でコピージョブを照会します。成功時の出力は `{"text":"example report"}` です。このプールは準備済み 1 件を目標とし、稼働中のジョブは最大 2 件、合計は最大 3 件です。適合する事前起動コンテナーがなければ、使用可能な枠の範囲で新規起動して同じ結果を得られます。`minReady` は準備済みコンテナーの目標数だけを決めます。 このバージョンで受け付けたジョブは、目標数を変えた後も同じ冪等キーで取得できます。設定を変えるときは、まず登録時に返る `pool.data()` で登録を解除し、新しい設定で登録し直します。解除すると、まだ引き渡していない事前起動コンテナーは回収され、ハンドラーに渡したジョブはそのまま続行します。この種別の受け付けを止めるときも同じ関数を呼びます。
 
 <a id="reconciliation"></a>
 

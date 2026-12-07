@@ -1,7 +1,5 @@
 # hai-app-create — 详细用法
 
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 新增、修改和修复功能前先读 [development.md](development.md)，确认适用框架能力、当前安装版本与安全边界。这里的路由/页面示例适用于 SvelteKit；API workspace 围绕已有 contract/service 扩展，fullstack 使用现有 contract/serv/shared 和所选前端，不套用 SvelteKit 目录。
 
 ## 适用场景
@@ -152,7 +150,7 @@ API workspace/fullstack 读取本工程随模板交付的 `hai-api-contract` 与
 
 ### SvelteKit RESTful 端点模板
 
-本例依赖应用提供 `service`；`toHttpError(result.error)` 是应用已有或需实现的错误边界：保留安全错误码、映射 HTTP 状态，对内部失败使用当前 locale 的安全文案且不暴露 SQL/路径/凭据。不能不分类便直接透传内部错误消息。
+本例复用应用已有的资源 `service` 和认证 hooks 提供的 `App.Locals.session`。`kit.response.fromError` 按错误契约选择 HTTP 状态并保留安全信息及请求关联。
 
 ```typescript
 // src/routes/api/[resource]/+server.ts
@@ -182,7 +180,7 @@ export const GET = kit.handler(async ({ locals }) => {
   const result = await service.list()
   if (!result.success)
     // 将服务返回的 error 交给应用的错误映射，返回相应失败响应。
-    return toHttpError(result.error)
+    return kit.response.fromError(result.error, locals.requestId)
   // 把查询出的列表放入成功响应 data，HTTP 状态为 200。
   return kit.response.ok(result.data)
 })
@@ -200,7 +198,7 @@ export const POST = kit.handler(async ({ request, locals }) => {
   const result = await service.create(data)
   if (!result.success)
     // 将服务返回的 error 交给应用的错误映射，返回相应失败响应。
-    return toHttpError(result.error)
+    return kit.response.fromError(result.error, locals.requestId)
   // 将新资源 result.data 封装为 HTTP 201 成功响应。
   return kit.response.created(result.data)
 })

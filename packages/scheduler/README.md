@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装 `pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/scheduler.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
-[依赖与接入顺序](../../docs/usage/function/scheduler.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/scheduler.md#module-dependencies) · [手动触发日结任务并读取结果](../../docs/usage/function/scheduler.md#quick-start)
 
 ## 配置清单
 

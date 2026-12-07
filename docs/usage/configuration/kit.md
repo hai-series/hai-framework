@@ -2,7 +2,7 @@
 
 [English](kit.en.md) · [日本語](kit.ja.md)
 
-[配置手册](README.md) · [功能说明](../function/kit.md) · [数据结构](../data/kit.md) · [订单运营台教程](../getting-started/kit.md#quick-start)
+[配置手册](README.md) · [功能说明](../function/kit.md) · [数据结构](../data/kit.md) · [订单运营台教程](../getting-started/create.md)
 
 ## 配置入口
 
@@ -74,7 +74,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-从允许的网段经代理请求 `GET /api/v1/external/reports`，预期 HTTP 200。换成其他网段，预期 HTTP 403。若应用挂载在子目录，规则使用包含前缀的完整请求路径。需要限制探针时，另行配置探针路径或全局规则。 [合作方报告接入](../getting-started/kit.md#orders-console-access)
+从允许的网段经代理请求 `GET /api/v1/external/reports`，预期 HTTP 200。换成其他网段，预期 HTTP 403。若应用挂载在子目录，规则使用包含前缀的完整请求路径。需要限制探针时，另行配置探针路径或全局规则。
 
 <a id="time-window-example"></a>
 
@@ -127,7 +127,7 @@ http:
 
 可用 `HAI_KIT_HTTP_RATELIMIT` 覆盖整项，也可用 `HAI_KIT_HTTP_RATELIMIT_WINDOWMS` 和 `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS` 覆盖子字段。
 
-启动订单运营台后，在 10 秒内从同一来源连续请求 `GET /api/v1/status` 三次。前两次返回 200，剩余额度为 1、0，第三次返回 429。等待 `Retry-After` 指示的秒数后再试，应恢复为 200。使用实际绑定的地址和部署前缀。 [配置和启动示例](../getting-started/kit.md#orders-console-access)
+启动订单运营台后，在 10 秒内从同一来源连续请求 `GET /api/v1/status` 三次。前两次返回 200，剩余额度为 1、0，第三次返回 429。等待 `Retry-After` 指示的秒数后再试，应恢复为 200。使用实际绑定的地址和部署前缀。
 
 <a id="transport"></a>
 
@@ -147,7 +147,7 @@ http:
 
 若 SvelteKit 挂载在 `/console`，将 `transport.keyExchangePath` 显式设为 `/console/api/v1/_hai/key-exchange`。生成项目会为 `excludePaths` 和 `routePlaintextBytes` 补上缺少的构建基路径。访问策略中的规则始终填写实际请求路径。 [传输配置与子目录接入](../function/kit.md#host-options) · [Serv 密钥交换地址](serv.md#transport)
 
-使用 HTTPS 发布服务。受管部署在服务端注入非公开环境变量 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`。启动时先解析并检查密钥环，再初始化缓存和传输登记存储，浏览器只取得公开路径等客户端设置。多个实例使用共享登记存储和一致的时间窗口。 [密钥环配置](crypto.md) · [服务端与浏览器装配](../getting-started/kit.md#orders-console-transport)
+使用 HTTPS 发布服务。受管部署在服务端注入非公开环境变量 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING`。启动时先解析并检查密钥环，再初始化缓存和传输登记存储，浏览器只取得公开路径等客户端设置。多个实例使用共享登记存储和一致的时间窗口。 [密钥环配置](crypto.md)
 
 <a id="transport-example"></a>
 

@@ -12,9 +12,15 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 ## クイックスタート
 
-`pnpm add @h-ai/ui` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/ui.ja.md#quick-start)を参照してください。 [依存関係と初期化順序](../../docs/usage/function/ui.ja.md#module-dependencies)を参照してください。
+```sh
+pnpm add @h-ai/ui
+```
+
+既存の Svelte 5 プロジェクトを使います。スタイルの設定は導入例を参照してください。
+
+[依存関係と導入順序](../../docs/usage/function/ui.ja.md#module-dependencies) · [Svelte 5 のページでコンポーネントとテーマを使う](../../docs/usage/function/ui.ja.md#quick-start)
 
 ## 設定一覧
 
@@ -38,6 +44,8 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 [実行日時入力](../../docs/usage/function/ui.ja.md#schedule-input)は日付ピッカーを再利用し、IANA タイムゾーン、分精度、5フィールドの Cron に対応します。
 
 [閲覧権限のあるファイルをプレビュー](../../docs/usage/function/ui.ja.md#file-preview)
+
+AG-UI の `AssistantMessage`、`ActivityMessage`、`ActivitySnapshotEventSchema` は `@h-ai/ui/ag-ui` からインポートできます。サーバーとブラウザーで既存の応答に構造化チャートを組み込めます。 [AG-UI](../../docs/usage/function/ui.ja.md#ag-ui-messages)
 
 ## データ構造
 

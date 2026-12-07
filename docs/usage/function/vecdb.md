@@ -18,9 +18,10 @@
 | Qdrant | 通过 HTTP 访问向量数据库 | 使用 `type: "qdrant"` 时 | 准备服务地址和所需凭据，再调用 `vecdb.init()` |
 | Chroma（`chromadb`） | 连接远程 Chroma 或启动本地服务 | 使用 `type: "chroma"` 时 | 准备驱动。远程连接需服务地址，本地 `path` 模式需 `serverCommand` 指定的命令可用（默认 `chroma`）。然后调用 `vecdb.init()` |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 

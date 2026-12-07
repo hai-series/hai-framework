@@ -1,0 +1,99 @@
+#!/bin/bash
+# 外层固定入口。引擎使用独立环境，Agent 继承已登记的模型配置。
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+socket=unix:///tmp/hai-podman.sock
+
+engine() (
+  exec /usr/bin/env -i PATH="$PATH" HOME=/engine/home XDG_RUNTIME_DIR=/engine/run \
+    TMPDIR=/var/tmp CONTAINERS_CONF=/usr/local/share/hai-podman/containers.conf \
+    /usr/bin/podman --storage-driver=vfs --root=/engine/store --runroot=/engine/run/storage "$@"
+)
+
+mkdir -m 700 /engine/home /engine/run
+if [[ ${1:-} == --probe ]]; then
+  test "$(engine info --format '{{.Host.Security.Rootless}}')" = true
+  mkdir /engine/probe
+  install -m 0755 /usr/bin/busybox /engine/probe/busybox
+  printf '%s\n' FROM\ scratch 'COPY busybox /busybox' 'RUN ["/busybox","true"]' > /engine/probe/Containerfile
+  engine build --network=none --pull=never --tag=localhost/hai-podman-probe /engine/probe
+  engine network create hainet
+  (umask 022 && printf '%s\n' healthy >/workspace/probe.txt)
+  engine run --rm --network=hainet --pull=never --user=1001:1001 -v /workspace:/proof:ro \
+    localhost/hai-podman-probe /busybox sh -ec 'test "$(id -u)" = 1001 && test "$(cat /proof/probe.txt)" = healthy'
+  test "$(cat /sys/fs/cgroup/memory.max)" = "$2"
+  test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
+  test "$(cat /sys/fs/cgroup/pids.max)" = "$3"
+  read -r quota period </sys/fs/cgroup/cpu.max
+  test "$quota" -gt 0 && test "$period" -gt 0
+  set -- /workspace /usr/bin/true
+else
+  if [[ -d /run/hai-project ]]; then
+    (umask 022 && cp -R /run/hai-project/. /workspace/)
+  fi
+  cp -R /run/hai-config/. /state/
+fi
+cd "$1"
+shift
+
+# 不让代理建立自己的映射辅助进程。内层引擎仅经本任务 Socket 接收请求。
+exec 3<&0
+engine system service --time=0 "$socket" </dev/null 3<&- >/engine/service.log 2>&1 &
+service=$!
+agent=''
+watcher=''
+cleanup() {
+  trap - EXIT
+  if [[ -n $agent ]]; then
+    kill "$agent" 2>/dev/null || true
+  fi
+  if [[ -n $watcher ]]; then
+    kill "$watcher" 2>/dev/null || true
+  fi
+  kill "$service" 2>/dev/null || true
+  wait "$service" 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+trap 'printf "%s\n" "Task Rootless Podman stopped during execution" >&2; exit 70' USR1
+
+ready=false
+for ((check = 0; check < 40; check++)); do
+  if ! kill -0 "$service" 2>/dev/null; then
+    break
+  fi
+  if [[ -S /tmp/hai-podman.sock ]] \
+    && [[ "$(timeout 2s /usr/bin/podman --remote --url "$socket" info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" == true ]]; then
+    ready=true
+    break
+  fi
+  sleep 0.1
+done
+if [[ $ready != true ]]; then
+  printf '%s\n' 'Task Rootless Podman did not become ready' >&2
+  exit 70
+fi
+printf '%s\n' HAI_ROOTLESS_PODMAN_READY >&2
+
+export PODMAN_TASK_URL="$socket" CONTAINER_HOST="$socket" DOCKER_HOST="$socket"
+export HOME=/state TMPDIR=/tmp XDG_CACHE_HOME=/state/cache XDG_CONFIG_HOME=/state/config
+/usr/bin/setpriv --no-new-privs --inh-caps=-all --ambient-caps=-all -- "$@" <&3 3<&- &
+agent=$!
+exec 3<&-
+# wait 按 PID 保留已结束进程的退出码，短命探针与失败命令走同一收尾路径。
+(
+  while kill -0 "$agent" 2>/dev/null; do
+    if ! kill -0 "$service" 2>/dev/null; then
+      kill -USR1 "$$"
+      exit
+    fi
+    sleep 0.2
+  done
+) </dev/null >&2 &
+watcher=$!
+status=0
+wait "$agent" || status=$?
+exit "$status"

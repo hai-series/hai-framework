@@ -7,16 +7,19 @@
 | 任务 | 入口 |
 | --- | --- |
 | 修改或审查本仓库 | [AGENTS.md](AGENTS.md)，再按路径读取工作规范与专属规范 |
-| 应用首次接入或配置 | [使用指南](docs/usage/README.md)、[六类阅读路线](docs/usage/overview/reading-paths.md)、[配置手册](docs/usage/configuration/README.md) |
+| 创建或接入应用 | [框架概览](docs/usage/overview/README.md)、[快速开始](docs/usage/getting-started/README.md)、[开发指南](docs/usage/development/README.md) |
+| 查找配置、API 或数据结构 | [技术参考](docs/usage/reference/README.md) |
 | 在 Serv 和 Kit 共用 HTTP API | [双宿主接入](docs/usage/function/serv.md#host-capabilities)、[Kit 契约挂载](docs/usage/function/kit.md#kit-contract)、[加密自定义契约路径](docs/usage/function/kit.md#kit-custom-contract-transport)、[A2A 调用和执行器授权](docs/usage/function/ai.md#a2a-http-example) |
 | 新增或修改应用 | [hai-app-create](.agents/skills/hai-app-create/SKILL.md)；现有业务由用户需求决定，模板不是固定限制 |
 | 应用代码或界面审查 | [hai-app-review](.agents/skills/hai-app-review/SKILL.md)、[hai-ui-review](.agents/skills/hai-ui-review/SKILL.md) |
 | 创建或审查框架模块 | [hai-module-create](.agents/skills/hai-module-create/SKILL.md)、[hai-module-review](.agents/skills/hai-module-review/SKILL.md) |
 | 撰写或审查框架模块文档 | [模块文档规范](.agents/instructions/module-documentation.md) |
 | 需求/设计审查与文档驱动实施 | [hai-spec-review](.agents/skills/hai-spec-review/SKILL.md)、[hai-spec-implement](.agents/skills/hai-spec-implement/SKILL.md) |
-| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[CI 分层与结果复用](docs/ci.md) |
+| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[仓库 CI](.agents/instructions/ci.md)、[应用 CI 技能](packages/cli/templates/skills/hai-ci/SKILL.md) |
+| PR、提交或分支差异 | [hai-pr-review](.agents/skills/hai-pr-review/SKILL.md) |
+| 源码、网站、镜像或原生构建 | [hai-build](packages/cli/templates/skills/hai-build/SKILL.md)、[网站挂载目录](packages/cli/templates/skills/hai-build/paths.md) |
 | UI 设计与组件实现 | [hai-ui-design](.agents/skills/hai-ui-design/SKILL.md)、[hai-ui](.agents/skills/hai-ui/SKILL.md)、[仓库设计约定](.agents/instructions/ui-design.md) |
-| Tools 与 Agent 成果工作台 | [能力、模块边界、扩展、启用与多节点](docs/tools-platform-guide.md)；[原始能力调研](docs/codex-capabilities-and-tools-plan.md)；[实施与验收进度](docs/tools-platform-tasks.md) |
+| Tools 与 Agent 成果工作台 | [工具定义与授权](docs/usage/function/tools.md) · [受管任务与多节点](docs/usage/function/tools-runner.md) · [工作台文件与产物](docs/usage/function/agent.md) |
 | 版本升级、差异与技能同步 | [hai-framework-sync](packages/cli/templates/skills/hai-framework-sync/SKILL.md)；在线固定目标及各包实际发布产物，不预填“当前最新版本” |
 | 配置、功能及输入输出、核心逻辑、表或缓存结构、类型或模块边界变更 | [hai-change-plan](.agents/skills/hai-change-plan/SKILL.md)，实施前取得人工确认 |
 
@@ -28,7 +31,7 @@
 
 | 模块 | 按需入口 |
 | --- | --- |
-| @h-ai/core | [配置、结果/错误、日志、i18n 与工具](packages/cli/templates/skills/hai-core/SKILL.md) · [工作线程与资源回收](docs/usage/function/core.md#worker-api) |
+| @h-ai/core | [配置、结果/错误、日志、i18n 与工具](packages/cli/templates/skills/hai-core/SKILL.md) · [工作线程与资源回收](docs/usage/function/core.md#worker-api) · [请求访问控制](packages/cli/templates/skills/hai-app-create/request-access.md) |
 | @h-ai/reldb | [SQL、DDL、CRUD、结果式事务、分页](packages/cli/templates/skills/hai-reldb/SKILL.md) |
 | @h-ai/vecdb | [向量集合、检索与分页扫描](packages/cli/templates/skills/hai-vecdb/SKILL.md) |
 | @h-ai/cache | [KV、Hash/List/Set/ZSet、锁](packages/cli/templates/skills/hai-cache/SKILL.md) |
@@ -40,8 +43,8 @@
 | @h-ai/ai | [LLM、Tools/MCP、RAG、记忆、图像、Audio、A2A、ACP](packages/cli/templates/skills/hai-ai/SKILL.md)，[原生记忆命名空间与升级](docs/usage/configuration/ai.md#共用-qdrant-的应用)、[本地文件解析](docs/usage/function/ai.md#bounded-local-files)、[Node 音频能力查询](docs/usage/function/ai.md#audio)、[浏览器录音](docs/usage/function/ai.md#browser-recording) |
 | @h-ai/tools | [中立工具定义、注册与授权执行](packages/cli/templates/skills/hai-tools/SKILL.md) · [直接执行](docs/usage/function/tools.md#quick-start) · [宿主授权的文件操作](docs/usage/function/tools.md#artifact-example) · [命令行独立运行镜像作业](packages/tools/jobs/README.md#job-operations) |
 | @h-ai/tools-runner | [提交与恢复持久工具任务](docs/usage/function/tools-runner.md#quick-start) · [接入受管容器工具](docs/usage/function/tools-runner.md#managed-job-example) · [生成应用接入指南](packages/cli/templates/skills/hai-tools/server-guide.md) |
-| Agent 示例 | [多用户工作台](docs/usage/development/agent.md)、[数据结构](docs/usage/data/agent.md)、[配置](docs/usage/configuration/agent.md)、[功能与接口](docs/usage/function/agent.md)、[ACP 支持清单](docs/usage/development/acp-agent-compatibility.md) |
-| @h-ai/runner | [受管容器、容量、任务保留与失联核验](packages/runner/README.md) |
+| Agent 示例 | [多用户工作台](docs/usage/development/ai-acp.md#agent-workspace)、[数据结构](docs/usage/data/agent.md)、[配置](docs/usage/configuration/agent.md)、[功能与接口](docs/usage/function/agent.md)、[ACP 支持清单](docs/usage/development/ai-acp.md#agent-compatibility) |
+| @h-ai/runner | [受管容器、宿主工具额度、任务保留与失联核验](packages/runner/README.md) |
 | @h-ai/payment | [订单、渠道验签、通知回执、查单和退款](packages/cli/templates/skills/hai-payment/SKILL.md) |
 | @h-ai/audit | [审计记录、按筛选统计、保留、归档与告警](packages/cli/templates/skills/hai-audit/SKILL.md) |
 | @h-ai/scheduler | [定时与手动任务、HTTP/JS/Hook 执行和共享回执](packages/cli/templates/skills/hai-scheduler/SKILL.md) |
@@ -54,7 +57,7 @@
 | @h-ai/deploy | [使用与离线部署](packages/deploy/README.md)、[只读部署计划](docs/usage/function/deploy.md#read-only-plan)、[Rootless Docker 与外部 HTTPS](docs/usage/configuration/deploy.md#rootless-docker-external-https)、[构建回执与分步核验](docs/usage/function/deploy.md#programmatic-release-verification)、[部署与基础设施](packages/cli/templates/skills/hai-deploy/SKILL.md)、[环境与中间件](packages/cli/templates/skills/hai-deploy/middleware.md)、[下载排查](docs/usage/configuration/data.md#下载链接无法访问) |
 | @h-ai/ui | [组件、主题、移动适配、AI 内容](packages/cli/templates/skills/hai-ui/SKILL.md)、[代码工作区](packages/cli/templates/skills/hai-ui/reference.md#代码工作区)、[ACP 交互控件](packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件)、[图片策略与源码选区](docs/usage/function/ui.md#private-document-media)、[调度输入](docs/usage/function/ui.md#schedule-input) |
 | @h-ai/ui/guide | [新手引导与帮助中心](packages/cli/templates/skills/hai-ui/guide.md) |
-| @h-ai/cli | [安装、创建、添加模块、生成与脚手架验证](packages/cli/README.md#安装-cli) |
+| @h-ai/cli | [安装、创建、添加模块、生成与脚手架验证](packages/cli/README.md#快速开始) |
 
 有生命周期的模块按实际依赖 init → use → close 并逐步检查结果；core、serv、kit、datapipe、api-contract、ui 不套用该约定。HaiResult 先检查 success，工厂、流与显式抛错按真实签名。完整边界见各模块正文，不根据导航摘要推断 API。
 
@@ -64,7 +67,7 @@
 
 - [环境文件与运行配置](docs/usage/configuration/runtime.md)、[变量清单](.env.example)：Core 与部署同源先父 JSON 后细项，高来源父对象清除低来源细项；秘密不得进入公开变量或浏览器。
 - [HTTP、Cookie 与访问控制](docs/usage/configuration/http.md)：Serv 和 Kit 共用 `http.access`、`http.trustedProxies`、`http.rateLimit` 及站点根绝对密钥交换路径。HTTP 手册还介绍刷新 Cookie、CORS 和文档授权。
-- [业务开发](docs/usage/development/README.md)、[ACP 接入与会话恢复](docs/usage/development/ai-acp.md)、[ACP Agent 支持矩阵](docs/usage/development/acp-agent-compatibility.md)、[AI Playground](apps/ai-playground/README.md)：从对应能力的公开入口接入，授权与资源归属由可信服务端落实。
+- [业务开发](docs/usage/development/README.md)、[ACP 接入与会话恢复](docs/usage/development/ai-acp.md)、[Codex Rootless Podman 测试任务](docs/usage/development/ai-acp.md#nested-rootless-podman)、[ACP Agent 支持矩阵](docs/usage/development/ai-acp.md#agent-compatibility)、[AI Playground](apps/ai-playground/README.md)：从对应能力的公开入口接入，授权与资源归属由可信服务端落实。
 - [构建与浏览器要求](docs/usage/getting-started/build.md)、[部署与原生交付](docs/usage/configuration/delivery.md)、[部署运维](docs/usage/operations/deployment.md)、[服务器容器管理脚本](docs/usage/operations/deployment.md#manage-containers)。核对版本、构建 ID、产物和运行状态，在部署根按当前发布管理容器。
 - [桌面应用更新](docs/usage/getting-started/build.md#desktop-updates)：配置 HTTPS 更新源、签名发布和原生应用的升级验收。
 - [共享状态与恢复边界](.agents/instructions/distributed-state.md)：核对每个模块真实后端与失败处理，不把数据库连接或锁本身当作一致性保证。

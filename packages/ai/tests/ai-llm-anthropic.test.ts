@@ -222,6 +222,31 @@ describe('anthropic provider chatStream', () => {
     fetchMock.mockReset()
   })
 
+  it('常规与流式请求都拒绝 Anthropic 端点重定向', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    const initialized = await ai.init(makeConfig())
+    expect(initialized.success).toBe(true)
+    try {
+      const request = {
+        messages: [
+          { role: 'user' as const, content: 'request' },
+        ],
+      }
+      const result = await ai.llm.chat(request)
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.INTERNAL_ERROR.code },
+      })
+      await expect(ai.stream.collect(ai.llm.chatStream(request))).rejects.toThrow()
+      expect(fetchMock.mock.calls).toHaveLength(2)
+      for (const [, options] of fetchMock.mock.calls)
+        expect(options).toMatchObject({ redirect: 'error' })
+    }
+    finally {
+      await ai.close()
+    }
+  })
+
   it('解析 SSE 文本增量事件', async () => {
     const sse = `${[
       'event: content_block_delta',

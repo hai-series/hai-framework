@@ -53,7 +53,7 @@ With Core's environment overrides, `HAI_RUNNER` can supply the whole configurati
 | `pollMs` | Integer, 10–1000 milliseconds, with `pollMs × 3 < leaseMs` | `50` | Background scheduling interval on an executor |
 | `closeTimeoutMs` | Integer, 100–120000 milliseconds | `20000` | Deadline measured from the start of shutdown, including database waits and resource cleanup |
 
-A node that only submits and queries jobs (`executor: false`) does not poll or claim work, so execution settings such as `engine`, `capacity`, `toolCapacity`, `maxRunning`, and `toolMaxRunning` have no effect there. It still needs `environments`: when it submits a job with `environmentId`, the submitting process checks resource overrides against its local environment definition, and warm pool registration needs the environment as well. Keep the same environment definition on API nodes and execution nodes, because Runner matches the full definition. If the two sides differ, the job stays queued until its queue timeout, and a submission can also return `NOT_FOUND` when that node has no such environment ID.
+A node that only submits and queries jobs (`executor: false`) does not poll or claim work, so execution settings such as `engine`, `capacity`, `toolCapacity`, `maxRunning`, `toolMaxRunning`, and `hostToolMaxRunning` have no effect there. It still needs `environments`: when it submits a job with `environmentId`, the submitting process checks resource overrides against its local environment definition, and warm pool registration needs the environment as well. Keep the same environment definition on API nodes and execution nodes, because Runner matches the full definition. If the two sides differ, the job stays queued until its queue timeout, and a submission can also return `NOT_FOUND` when that node has no such environment ID.
 
 The agent application in this repository follows that split in `apps/agent/config/_runner.yml`: `nodeId` and `executor` come from the deployment environment and default to `executor: true`, while request-only instances set `executor` to `false`.
 
@@ -118,7 +118,7 @@ This capacity serves monthly reports, exports, plain Node tools from `@h-ai/tool
 | `maxQueued` | Integer, 1–100000 | `5000` | Queue limit checked at submission against the shared database. Jobs without a parent share one allowance, and control child jobs have a separate allowance of the same size |
 | `maxRunning` | Integer, 1–1000 | `8` | Per-node concurrency limit for ordinary jobs |
 | `maxControlRunning` | Integer, 1–1000 | `8` | Per-node concurrency limit for control child jobs |
-| `maxRunningPerScope` | Integer, 1–1000 | `4` | Active job limit for a single scope across the shared database. Ordinary jobs, tool jobs, and control child jobs count separately |
+| `maxRunningPerScope` | Integer, 1–1000 | `4` | Active job limit for a single scope across the shared database. Regular jobs, container tools, host tools, and control child jobs count separately |
 | `capacity` | Resource object | Uses the four defaults below if omitted. Supply all four fields when setting it explicitly | Total node budget for ordinary jobs |
 | `capacity.cpu` | CPU cores, greater than 0 and at most 1024. Fractions allowed | `4` | CPU budget for ordinary jobs |
 | `capacity.memoryMiB` | Integer, 16–2097152 MiB | `4096` | Memory budget for ordinary jobs |
@@ -162,11 +162,13 @@ Register two kinds of images here: agent images for `@h-ai/ai` (built with `pnpm
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` or `"docker"` | `"podman"` | Local engine used by the executor to launch container jobs |
+| `podmanStorageSlots` | Up to 32 normalized absolute Linux paths | `[]` | Dedicated ext4 or XFS mount roots on the executor. Each mount admits one running task |
 | `environments` | Array of up to 1000 objects | `[]` | Container environments available to jobs. Each environment has a unique `id` |
 | `environments[].id` | 1–100 ASCII letters, digits, underscores, dots, or hyphens | Required on each entry | Value used for `environmentId` at submission |
 | `environments[].image` | Pinned image reference of up to 255 characters | Required on each entry | Use a local image ID `sha256:<64 hexadecimal digits>` or a prepared `image-name@sha256:<64 hexadecimal digits>` reference. Digest letters must be lowercase |
 | `environments[].backend` | `"container"` | `"container"` | Selects container execution |
 | `environments[].architecture` | `"x64"` or `"arm64"` | Optional | When set, selects executors of that architecture |
+| `environments[].runtimeProfile` | `"nested-rootless-podman"` | Optional | Gives an explicit single-turn ACP task a private rootless Podman engine |
 | `environments[].capabilities` | Array of up to 64 strings in the same format as `id` | `[]` | Labels that callers use to select an environment or check its capabilities |
 | `environments[].resources` | Resource object | Required on each entry | Four resource limits for a single container execution |
 | `environments[].resources.cpu` | CPU cores, greater than 0 and at most 1024. Fractions allowed | Required | Container CPU limit |
@@ -238,11 +240,14 @@ This capacity serves MCP document jobs in `@h-ai/ai` (`office.convert`, `office.
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
 | `toolMaxRunning` | Integer, 1–1000 | `4` | Per-node tool job limit, including warm reservations and jobs pending cleanup or reconciliation |
+| `hostToolMaxRunning` | Integer, 1–1000 | `4` | Host tool concurrency per execution node, including jobs awaiting cleanup or reconciliation |
 | `toolCapacity` | Resource object | Uses the four defaults below if omitted. Supply all four fields when setting it explicitly | Separate total budget for tool jobs |
 | `toolCapacity.cpu` | CPU cores, greater than 0 and at most 1024. Fractions allowed | `1` | CPU budget for tool jobs |
 | `toolCapacity.memoryMiB` | Integer, 16–2097152 MiB | `1024` | Memory budget for tool jobs |
 | `toolCapacity.pids` | Integer, 1–1048576 | `128` | Process budget for tool jobs |
 | `toolCapacity.scratchMiB` | Integer, 3–2097152 MiB | `512` | Scratch space budget for tool jobs |
+
+Trusted services submit tools that run on the host with `capacityClass: 'host-tool'`. The per-scope limit counts them separately. Update the execution nodes before enabling these submissions.
 
 <a id="tool-capacity-example"></a>
 

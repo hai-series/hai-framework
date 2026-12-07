@@ -1,46 +1,186 @@
-# Configure and develop an app
+# Add attachments, notifications, and jobs
 
-[First delivery](workflow.en.md) · [Previous: create](create.en.md) · [Next: build](build.en.md)
+[Previous chapter](kit.en.md)
 
-Write down the feature's inputs, outputs, roles, data changes, and acceptance criteria before choosing packages. Set registration and administrator roles according to the application's own permission model.
+Orders are already persisted. Add three everyday operations next. Record who created an order, restrict receipt downloads, and send periodic summaries. Verify auditing in the existing local app. Set up the additional services described for attachments and notifications.
 
-<a id="configuration-sources"></a>
+<a id="order-audit"></a>
 
-## Choose configuration sources
+## Write the order and audit entry in the same transaction
 
-Use module YAML such as `_db.yml` for the settings structure. Supply addresses, provider names, and credentials for the target environment. The shared defaults are in `.env`. Public mode values go in `.env.dev`, `.env.test`, or `.env.prod`, and private overrides go in `.env.local` or `.env.<mode>.local`. See [loading, overrides and defaults](../configuration/runtime.md).
+In `packages/order-console-serv/src/server/orders.ts`, import `audit` from `@h-ai/audit` and `HaiCommonError` from `@h-ai/core`. Replace `createOrder()` with the implementation below. The generated app already initializes Audit.
 
-```sh
-pnpm dev
-pnpm dev:test
-pnpm dev:prod
+Change the create handler to accept `({ input, context })` and call `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`. The Serv `.permission('orders:create')` guard supplies the identity. The request input still contains the name and amount.
+
+```ts
+export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
+  const order: Order = { ...input, id: randomUUID() }
+  const started = await reldb.tx.begin()
+  if (!started.success)
+    return started
+  const tx = started.data
+  try {
+    const saved = await tx.execute(
+      'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
+      [order.id, order.customer, order.amountCents, new Date().toISOString()],
+    )
+    if (!saved.success) {
+      await tx.rollback()
+      return saved
+    }
+    // Commit the audit entry with the order. Keep only the order ID, actor, and request ID.
+    const recorded = await audit.log({
+      action: 'orders.create',
+      resource: 'orders',
+      resourceId: order.id,
+      category: 'business',
+      userId: actor.userId,
+      requestId: actor.requestId,
+    }, tx)
+    if (!recorded.success) {
+      await tx.rollback()
+      return recorded
+    }
+    const committed = await tx.commit()
+    if (!committed.success) {
+      await tx.rollback()
+      return committed
+    }
+    return core.ok(order)
+  }
+  catch (error) {
+    await tx.rollback()
+    return core.err(HaiCommonError.INTERNAL_ERROR, undefined, error)
+  }
+}
 ```
 
-These commands choose settings for the development server. Build scripts keep deployment secrets out of compiled artifacts. After compiling a Node app, use the project's `start:test` or `start:prod`. In a fullstack project, the root `start` runs the API. Run the client workspace's preview script to see the Web build.
+Restart and add an order. In the audit page as `audit_admin`, search for `orders.create` and check that its resource ID matches the order. With auditing enabled, make `audit.log` fail in a test and confirm that the new order is absent. Existing orders remain readable and are independent of the new audit entries.
 
-<a id="feature-flow"></a>
+<a id="order-files"></a>
 
-## Connect a complete feature
+## Attach a private receipt
 
-In a fullstack project, update the contract, server-side permissions and data operations, then the client and page. A SvelteKit project uses file routes and server loads. The fullstack hash router discovers new pages from the generated structure. Check `success` on methods returning `HaiResult`. Transaction callbacks, factories, and pure functions follow their documented signatures.
+The order service checks access first, then generates an object key such as `orders/order-id/random-id.pdf`. Store the order ID, object key, type, and checksum in the database. For Local Storage, use an authorized download endpoint. With S3 configured, check that the session can access both the order and its attachment, then call the following and try the download in the browser.
 
-Find the [application guide](../development/README.en.md) and [settings](../configuration/README.en.md) for the feature. Translate user-facing messages in three languages and send warnings and errors to `ToastContainer`. Preserve form input on failure and refresh relevant data on success.
+```ts
+// Resolve objectKey from the authorized attachment record. Request a new URL after five minutes.
+const link = await storage.presign.getUrl(objectKey, { expiresIn: 300 })
+if (!link.success)
+  return link
+return core.ok({ url: link.data })
+```
 
-<a id="ai-assisted-development"></a>
+Anyone who holds a signed URL can use it until it expires. Check that an authorized user can download, an unauthorized user cannot obtain the URL, and an expired URL fails. For a direct S3 upload, check that the object exists and has the expected size and type before associating it with an order. [Storage uploads and downloads](../function/storage.en.md#signed-urls)
 
-## Work with a coding assistant
+## Send a scheduled order count
 
-The CLI copies Skills into the generated project's `.agents/skills/`. Invoke a Skill in your assistant.
+Append this provider to the existing `providers` list in `packages/order-console-serv/config/_reach.yml`. Keep the other template channels.
 
-1. Record the goal, roles, permissions, screens, APIs, fields, states, failures, and acceptance criteria in `docs/`.
-2. Review missing and ambiguous requirements with [hai-spec-review](../../../packages/cli/templates/skills/hai-spec-review/SKILL.md).
-3. Use [hai-spec-implement](../../../packages/cli/templates/skills/hai-spec-implement/SKILL.md) to track the agreed document version and implement the tasks in dependency order. For focused changes, use the app implementation, review, or test Skill.
-4. Review the diff, checks, and unverified cases with [hai-pr-review](../../../packages/cli/templates/skills/hai-pr-review/SKILL.md).
+```yaml
+# Use the console receipt for this exercise. SMTP is unnecessary.
+- name: local
+  type: console
+```
 
-When requirements change, update the business documents first and compare them with the accepted version. Resume interrupted work from its task list.
+In `packages/order-console-serv/src/server/runtime.ts`, move the existing `audit-jobs` entry after `bootstrap` and remove its `enabled` predicate. Keep its existing `start` and `close`. This starts Scheduler after the order table exists and runs the summary even when audit scheduling is off.
 
-<a id="check-feature"></a>
+Replace `audit-jobs.ts` in the same directory with the code below. The summary includes orders from midnight yesterday up to, but excluding, midnight today in UTC.
 
-## Verify the result
+```ts
+import type { HaiResult } from '@h-ai/core'
+import { audit } from '@h-ai/audit'
+import { core } from '@h-ai/core'
+import { reach } from '@h-ai/reach'
+import { reldb } from '@h-ai/reldb'
+import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
+import { serverM } from './messages.js'
 
-Run the project's type checks, lint, applicable builds, tests, and affected browser tests in that order. Exercise actual screens and verify effective config in the running app. Test permission decisions, failures, and recovery. Release resources created by the tests in cleanup code and keep logs or screenshots needed to investigate the result.
+const summaryId = 'orders-daily-summary'
+
+async function sendDailySummary(startedAt: number, signal: AbortSignal) {
+  // Orders use UTC ISO strings. Use the same format for the query bounds.
+  const date = new Date(startedAt)
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth()
+  const day = date.getUTCDate()
+  const from = new Date(Date.UTC(year, month, day - 1)).toISOString()
+  const until = new Date(Date.UTC(year, month, day)).toISOString()
+  const total = await reldb.sql.get<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM orders WHERE created_at >= ? AND created_at < ?',
+    [from, until],
+  )
+  if (!total.success)
+    throw new Error(total.error.message)
+
+  // Check for cancellation before sending.
+  signal.throwIfAborted()
+  const count = total.data?.count ?? 0
+  const sent = await reach.send({
+    provider: 'local',
+    to: 'operations@example.invalid',
+    body: `Orders recorded: ${count}`,
+  })
+  if (!sent.success)
+    throw new Error(sent.error.message)
+  return { count, delivery: sent.data }
+}
+
+export async function startAuditJobs(): Promise<HaiResult<void>> {
+  const schedule = audit.schedulerPlan
+  const config = SchedulerConfigSchema.safeParse(core.config.get('scheduler') ?? {})
+  if (!config.success)
+    return core.err(HaiSchedulerError.CONFIG_ERROR, serverM('busy'), config.error)
+
+  // Order and audit jobs share one Scheduler instance.
+  const initialized = await scheduler.init({
+    ...config.data,
+    tasks: [
+      ...(schedule?.tasks ?? []),
+      { id: summaryId, name: 'Daily order summary', cron: '0 2 * * *', timezone: 'UTC' },
+    ],
+    hooks: {
+      ...schedule?.hooks,
+      async onTaskExecute(event) {
+        if (event.context.taskId === summaryId)
+          return sendDailySummary(event.startedAt, event.signal)
+
+        // Other jobs still use their existing audit handler.
+        const executeAudit = schedule?.hooks.onTaskExecute
+        if (!executeAudit)
+          throw new Error('No handler configured for this task')
+        return executeAudit(event)
+      },
+    },
+  })
+  if (!initialized.success) {
+    await scheduler.close()
+    return initialized
+  }
+  const started = scheduler.start()
+  if (!started.success)
+    await scheduler.close()
+  return started
+}
+```
+
+Trigger the job manually in an integration test after the application runtime has started. Check for execution status `success`.
+
+```ts
+import { scheduler } from '@h-ai/scheduler'
+
+// Use a stable test key to avoid running the same exercise twice.
+const run = await scheduler.trigger('orders-daily-summary', { idempotencyKey: 'orders-demo-01' })
+if (!run.success)
+  throw new Error(run.error.message)
+if (run.data.status !== 'success')
+  throw new Error(`Summary ended with status ${run.data.status}`)
+```
+
+If your only orders were created today, yesterday’s summary is 0. To check the boundaries, seed three orders in test data. Put one just before yesterday’s midnight, one exactly at yesterday’s midnight, and one at today’s midnight. Only the middle record should count. The execution log’s `result` holds the count and send receipt. The console returns `delivery.messageId` immediately. If `delivery.deferred` is `true`, check delivery status using `delivery.queueId`. In production, form a business key from the reporting date and recipient group. After a timeout, check delivery before sending again. [Notification channel settings](../configuration/reach.en.md) · [Scheduler tasks and receipts](../function/scheduler.en.md)
+
+## Give operators a place to report problems
+
+The template has a Feedback entry. When order creation fails, ask operators for the order ID and what they saw. Use the order and request IDs to trace the incident, then update its feedback status. Use private access for feedback attachments and keep credentials and payment data in their original systems. [Troubleshoot user feedback](../operations/feedback.en.md)
+
+[Next chapter, give AI a read-only tool](acp-tools.en.md)

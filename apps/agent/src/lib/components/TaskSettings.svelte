@@ -3,6 +3,7 @@
   import type { AgentSettings, AgentTask } from '#lib/workspace.js'
   import { onMount } from 'svelte'
   import { read, send } from '#lib/client.js'
+  import { chartTool } from '#lib/genui.js'
   import * as m from '#lib/paraglide/messages.js'
 
   interface Props {
@@ -58,6 +59,7 @@
     try {
       const settings = {
         ...next,
+        tools: next.tools.filter(tool => tool !== chartTool || (next?.mode === 'task' && next.output === 'text')),
         runTimeoutMs: seconds
           ? seconds * 1000
           : undefined,
@@ -157,7 +159,9 @@
         <fieldset class='grid gap-2 rounded-lg border agent-divider p-3 sm:col-span-2'>
           <legend class='px-1 text-sm font-medium'>{m.tool_list()}</legend>
           {#each home.tools as tool (tool.id)}
-            <label class='flex items-center gap-2 text-sm' title={tool.description}><input class='checkbox checkbox-sm' type='checkbox' value={tool.id} bind:group={next.tools} />{tool.id}</label>
+            <label class='flex items-center gap-2 text-sm' title={tool.description}><input class='checkbox checkbox-sm' type='checkbox' value={tool.id} bind:group={next.tools} disabled={tool.id === chartTool && (next.mode !== 'task' || next.output !== 'text')} />{tool.id === chartTool
+              ? m.chart_tool()
+              : tool.id}</label>
           {/each}
         </fieldset>
       {/if}

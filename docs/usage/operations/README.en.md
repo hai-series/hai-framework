@@ -1,21 +1,20 @@
-# Deploy and operate
+# Deployment and operations
 
-[Guide home](../README.en.md) · [Getting started](../getting-started/workflow.en.md)
+Deploy a Hai application to its target environment, verify the release, and use deployment receipts and business records to decide how to recover from a failure.
 
-Before deploying, check the artifact, target environment, and previous successful release. Verify a user flow after the change. A timeout or a disconnected SSH session leaves the final remote state uncertain. Inspect the target before retrying.
+## Deploy and verify
 
-## Plan and run a deployment
+These steps apply to applications with Deploy enabled and a `deploy` script.
 
-[Deployment](deployment.md) covers read-only planning, full and incremental releases, and health and version checks. See [deployment settings](../configuration/delivery.md) for inputs, secret sources, and the state each operation requires. Keep private environment values out of terminal output.
+1. Identify the target environment, application artifact, and services to update. Before the first release, check the target runtime, SSH access, persistent data, domain, and HTTPS setup. [Deployment configuration](../configuration/delivery.md)
+2. From the project root, run `pnpm run deploy --env test --plan`, where `test` is a configured environment. For an incremental update, add `--inspect-remote` to check the last successful release on the server. [Deployment planning and release](deployment.en.md#inspect-release-plan)
+3. Check release health. Use a test account to exercise a workflow affected by the change and confirm existing data is still accessible. Record the environment, artifact version, deployment ID, and validation results. [Release verification](deployment.en.md#deliver-and-verify)
 
-## Recover or roll back
+## Diagnose and recover
 
-Read the deployment result, the remote `current` record, and the running containers to tell a verified recovery from a failed or unknown one. Use the previous artifact and its matching configuration to make a new full deployment. Handle data changes and external effects under the application's recovery procedure. See [failure recovery and rollback](../configuration/delivery.md#失败恢复与发布后回滚).
+| Situation | Evidence to check | Guide |
+| --- | --- | --- |
+| The deployment stopped or the public entry point is unavailable | Deployment ID, `result-<deployment-id>.json` and `current` on the target host, running containers, and public URLs | [Deployment failure and rollback](deployment.en.md#recover-a-release) |
+| A user action failed or an attachment is inaccessible | Report time, request path, trace ID, and business record state. Verify the original result before retrying a write | [Feedback and incident triage](feedback.en.md) |
 
-## Investigate feedback and background jobs
-
-Review reports and replies through My Feedback or the staff list. [Feedback troubleshooting](feedback.md) · [Operational settings](../configuration/operations.md)
-
-## Record what was verified
-
-Record whether the run used fixtures, an application instance, real backend services, or a public gateway. Each covers different failure modes. Follow [verification](../governance/verification.md) when recording the result.
+For failures involving jobs, auditing, notifications, or feedback, look up which module reads the relevant settings. [Operations configuration](../configuration/operations.md)

@@ -69,8 +69,9 @@ config/_runner.yml       → RelDB + Runner（ノード、役割、環境、実�
 | `environments[].capabilities` | 対応する操作名を含む。含まないと実行時に `FORBIDDEN` |
 | `environments[].networkPolicy` | 文書系は `offline`、`web`/`browser` は `internal` とネットワーク名 |
 | `environments[].resources` | 1 ジョブのコンテナー上限。ツールジョブは `capacityClass: 'tool'` として `toolCapacity` に計上 |
+| `hostToolMaxRunning` | 各実行ノードのホストツールの同時実行数。通常ジョブ、コンテナーツールとは別枠 |
 | `toolCapacity`、`toolMaxRunning` | ツールジョブのノード合計と同時実行数。環境資源が実行枠を超えると取得できない |
-| `capacity`、`maxRunning` | 環境を持たないツール（通常ジョブ）が使う |
+| `capacity`、`maxRunning` | ACP Worker などの通常の Runner ジョブが使う |
 | `retentionMs` | 確定済みツールジョブ、イベント、冪等キーの保持期間 |
 | `leaseMs`、`pollMs` | ツールジョブのリースとポーリング間隔 |
 

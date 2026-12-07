@@ -13,11 +13,10 @@ Hai Agent 是一个网页版多用户工作台。登录后可以和真实智能�
 ```sh
 pnpm install --frozen-lockfile               # 输入已提交锁文件，安装应用和工作区包。
 pnpm exec turbo run build --filter=agent^... # 输入应用名，构建所依赖的框架包。
-pnpm --filter agent build                    # 使用仓库配置生成可运行的 Web 应用。
-NODE_ENV=development pnpm --filter agent preview --mode dev # 用开发配置运行构建产物并打印访问地址。
+pnpm --filter agent dev                      # 使用开发配置启动，终端显示访问地址。
 ```
 
-在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。纯浏览器测试会初始化独立账号与数据目录。
+打开终端显示的本地地址。在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。纯浏览器测试会初始化独立账号与数据目录。
 
 ## 使用方式
 
@@ -40,7 +39,13 @@ NODE_ENV=development pnpm --filter agent preview --mode dev # 用开发配置运
 
 ### ACP 交互
 
-在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/acp-agent-compatibility.md)
+在对话中展开思考摘要、查看计划、处理授权或填写表单。在「结果面板」展开工具调用可查看其 Diff 和终端输出。窄屏可从顶栏打开结果抽屉。输入栏可选择并编辑 Agent 发布的斜杠命令，回合之间可展开「ACP 会话配置」调整 Agent 公布的可编辑选项。 [ACP 控件使用方式](../../docs/usage/function/agent.md#acp-workspace) · [ACP Agent 支持清单](../../docs/usage/development/ai-acp.md#agent-compatibility)
+
+### 对话图表
+
+在任务设置选择「独占」和文字输出，勾选「对话图表」。发消息前可在「技能」中选「数据可视化」，再提交数据或查询已授权的资料。助手可在同一条回复中显示文字和图表，柱状与折线切换只影响当前显示。从历史重开会恢复原数据和初始图形。部署时需启用 `workbench.selection.tools` 中的 `render_chart`，并提供执行节点可达的 MCP Broker。天气等外部数据查询由 Skill 指导智能体使用已授权的读取能力。
+
+可输入「示例仓库周一到周三分别出库 20、30、24 件。用柱状图和明细表显示，再概括变化。」在回复的图表上可切换到折线查看趋势。
 
 ### 各执行模式
 
@@ -62,6 +67,8 @@ HTML 预览允许脚本交互，使用没有 same-origin 权限的 iframe 和默
 「工具」按名称搜索，优先使用表单和示例。文件及参考图片可按名称选择已上传文件或已有产物，仍提供手填 ID 兜底；复杂对象在高级参数中编辑。执行后显示实际排队、运行、取消中和完成状态，产物可直接打开。取消后会继续读取到真实终态；刷新状态可恢复一次中断的等待。
 
 手动操作和智能体调用共用 `@h-ai/tools-runner` 服务，产物工具由 `@h-ai/tools/server` 提供。任务设置使用稳定的工具名，如 `artifact_create`。外部 MCP 工具按 `mcp_<配置 id>` 命名。两种入口使用同一目录和启用策略，执行节点会重新检查授权。MCP 工具经 Broker 和工具服务转发到 `ai.mcp.services.invoke`。 [工具服务接入](../../docs/usage/function/tools-runner.md#quick-start)
+
+宿主工具使用 `hostToolMaxRunning` 独立额度。ACP Worker 可以在普通执行槽已满时继续等待宿主工具，容器作业使用各自的工具额度。升级时先更新全部执行节点，再更新提交任务的 API 和 Broker。离线 MCP 作业在读入文件和发布产物前复核权限，确认容器关闭后再发布。
 
 已启用组和已配置环境共同决定工具目录：文档产物及数据分析无需独立镜像；图像、语音和改写需要相应 AI 模型；文档、Office、OCR、网页采集、项目网页构建和视频渲染需要对应 Runner 环境。未绑定环境的作业不出目录。`video_render` 渲染准备好的项目包，完整「网址生成介绍视频」由 AI 工作流编排这些步骤，见下节。
 

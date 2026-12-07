@@ -6,11 +6,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/deploy`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/deploy.md#quick-start)。
+```sh
+pnpm add -D @h-ai/deploy
+```
 
-[依赖与接入顺序](../../docs/usage/function/deploy.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/deploy.md#module-dependencies) · [扫描服务的部署配置和中间件需求](../../docs/usage/function/deploy.md#quick-start)
 
 ## 配置清单
 

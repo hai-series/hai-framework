@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/iam @h-ai/reldb @h-ai/cache @h-ai/core`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/iam.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam
+```
 
-[依赖与接入顺序](../../docs/usage/function/iam.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/iam.md#module-dependencies) · [初始化身份服务并验证一个登录会话](../../docs/usage/function/iam.md#quick-start)
 
 ## 配置清单
 

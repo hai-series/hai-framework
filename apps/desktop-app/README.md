@@ -44,17 +44,19 @@ hai Agent Framework 的桌面端示例 — **Tauri v2 + Svelte 5 + Vite**，通�
 
 ### 前置条件
 
-1. **Rust 工具链**（Tauri v2 必需）：参考 [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/)
-2. **api-service 已启动**：
+在仓库根目录安装依赖、构建两个应用依赖的工作区包，然后启动 API 服务。默认服务地址为 `http://localhost:3000`。
 
-   ```bash
-   pnpm --filter api-service dev
-   # 默认监听 http://localhost:3000
-   ```
+```bash
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=desktop-app^... --filter=api-service^...
+pnpm --filter api-service dev
+```
 
-3. 按 `.env.example` 的字段说明，在 `.env.local` 中仅填写需要覆盖的本机私有值。
+按各应用 `.env.example` 的字段说明，在对应的 `.env.local` 中填写本机覆盖项。Tauri 开发和打包还需要 Rust 及对应平台的 WebView 工具链。 [Tauri 前置要求](https://tauri.app/start/prerequisites/)
 
 ### 启动
+
+保持 API 服务运行，在另一个终端选择 Web 开发、Tauri 开发或原生打包命令。
 
 ```bash
 # 仅前端开发（不启 Tauri）
@@ -77,7 +79,7 @@ apps/desktop-app/
 │   ├── app.css                # Tailwind + @h-ai/ui 样式
 │   ├── lib/
 │   │   ├── api.ts             # 绑定 @h-ai/api-service-contract 的 desktopApiClient 初始化
-│   │   ├── crypto-config.ts   # config/_crypto.yml 解析与默认值
+│   │   ├── crypto-config.ts   # 读取 Vite 注入的公开加密配置
 │   │   ├── router.svelte.ts   # hash router + NavAdapter
 │   │   └── auth-store.svelte.ts  # runes 认证状态
 │   └── views/
@@ -102,11 +104,11 @@ apps/desktop-app/
 - **原生 Token 默认仅存内存**：Tauri webview 与 api-service 跨域时无法直接复用 httpOnly cookie；示例选择安全的内存存储，应用重启后需重新登录。生产应用如需持久会话，应实现基于操作系统密钥库（如 [`tauri-plugin-stronghold`](https://v2.tauri.app/plugin/stronghold/)）的 `TokenStorage`，禁止把 access/refresh token 写入 localStorage。
 - **浏览器预览**：access token 在内存中，refresh token 使用 httpOnly Cookie；跨端来源及正文刷新通道见 [API 认证说明](../api-service/README.md#原生与浏览器认证)。
 - **权限由服务端刷新**：`iam.auth.currentUser()` 同时返回当前用户、角色与权限；客户端不持久化权限快照，UI 状态始终来自已校验会话。
-- **业务 API 默认走 transport 加密**：`src/lib/api.ts` 启动时会读取 `config/_crypto.yml`，启用 `@h-ai/crypto` + `@h-ai/api-client` 的密钥协商与请求/响应加解密。
+- **业务 API 默认走 transport 加密**：Vite 解析 `config/_crypto.yml`，客户端用公开配置启用 `@h-ai/crypto` + `@h-ai/api-client` 的密钥协商与请求/响应加解密。
 - **完整 api-service contract**：桌面端通过 `apiClient.create(apiServiceContract)` 创建 `desktopApiClient`，避免跨应用源码 import，也能访问 api-service 自有 `app.*` 端点。
 - **权限感知导航**：`/users` 仅在当前会话拥有 `user:list` 权限时显示；普通注册用户会自动保留在 `/dashboard`。
 - **路由 = hash**：file:// 协议不支持 history API，全部走 `#/path`。
-- **CSP**：`tauri.conf.json` 的 `app.security.csp` 已放行 `connect-src http://localhost:3000`。生产部署需根据实际域名调整。
+- **CSP**：Tauri 启动时校验 `PUBLIC_API_BASE`，将该 API 的 Origin 加入 `connect-src`。默认 API Origin 为 `http://localhost:3000`。
 - **`@h-ai/ui` 完全解耦**：`@h-ai/ui` 不再包含任何 SvelteKit 依赖；SvelteKit 适配器迁至 `@h-ai/kit/client` 的 `kit.client.createSvelteKitNavAdapter()`（本应用未使用）。
 
 ### API 调用与加密配置

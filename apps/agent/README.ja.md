@@ -13,11 +13,10 @@ Hai Agent は複数ユーザー向けの Web ワークスペースです。実�
 ```sh
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter=agent^...
-pnpm --filter agent build
-NODE_ENV=development pnpm --filter agent preview --mode dev
+pnpm --filter agent dev
 ```
 
-ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。ブラウザーテストは独立したアカウント・データディレクトリを作ります。
+端末に表示されたローカル URL を開きます。ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。ブラウザーテストは独立したアカウント・データディレクトリを作ります。
 
 ## 使い方
 
@@ -40,7 +39,13 @@ NODE_ENV=development pnpm --filter agent preview --mode dev
 
 ### ACP の操作
 
-会話で思考の要約を展開し、計画の確認、権限の承認、フォームへの入力ができます。結果パネルでツールを展開すると、提供された差分とターミナル出力を確認できます。狭い画面ではツールバーから結果ドロワーを開きます。入力欄で Agent が公開したスラッシュコマンドを選んで編集できます。ターンの間に ACP セッション設定を開くと、Agent が公開した編集可能な項目を変更できます。 [ACP 操作](../../docs/usage/function/agent.ja.md#acp-workspace) · [ACP 対応一覧](../../docs/usage/development/acp-agent-compatibility.md)
+会話で思考の要約を展開し、計画の確認、権限の承認、フォームへの入力ができます。結果パネルでツールを展開すると、提供された差分とターミナル出力を確認できます。狭い画面ではツールバーから結果ドロワーを開きます。入力欄で Agent が公開したスラッシュコマンドを選んで編集できます。ターンの間に ACP セッション設定を開くと、Agent が公開した編集可能な項目を変更できます。 [ACP 操作](../../docs/usage/function/agent.ja.md#acp-workspace) · [ACP 対応一覧](../../docs/usage/development/ai-acp.ja.md#agent-compatibility)
+
+### インラインチャート
+
+タスク設定で独占モードとテキスト出力を選び、インラインチャートを有効にします。「データの可視化」スキルを選び、データを送信するか、許可された情報源について質問します。応答には Markdown と操作可能なチャートを表示できます。棒グラフと折れ線グラフの切り替えは現在の表示に反映され、履歴を開き直すと元のデータと表示形式が復元されます。`workbench.selection.tools` で `render_chart` を有効にし、実行ノードが到達できる MCP ブローカーを用意します。天気などの外部データには、スキルが許可済みの取得手段を使います。
+
+「サンプル倉庫の月曜から水曜までの出庫数は 20 件、30 件、24 件です。棒グラフと明細表で示し、変化をまとめてください」と入力できます。チャートを折れ線グラフに切り替えると推移を確認できます。
 
 ### 実行方式
 
@@ -62,6 +67,8 @@ HTML は same-origin 権限のない iframe でスクリプト操作を許可し
 ツールは名前で探し、フォームやプリセットから実行します。アップロード済みファイル・成果物は表示名で選択でき、手動 ID も使えます。複雑な構造だけ詳細パラメーターで編集します。待機・実行・キャンセル中・完了の実状態を表示し、成果物を直接開けます。キャンセル後は終端まで取得を継続し、状態更新で中断した待機を再開できます。
 
 手動操作とエージェントは同じ `@h-ai/tools-runner` サービスを使います。成果物ツールは `@h-ai/tools/server` が提供します。タスク設定には `artifact_create` などの安定したツール名を使い、外部 MCP ツールは `mcp_<設定 id>` で識別します。両方の入口でカタログと有効化設定を共有し、実行ノードが認可を再確認します。MCP 呼び出しは Broker とツールサービスを経由して `ai.mcp.services.invoke` に渡します。 [ツールサービスの導入](../../docs/usage/function/tools-runner.ja.md#quick-start)
+
+ホストツールには独立した `hostToolMaxRunning` の枠があります。通常の実行枠が埋まっていても、ACP Worker はホストツールの完了を待てます。コンテナージョブには別の実行枠が適用されます。アップグレードでは、ジョブを投入する API と Broker より先に全実行ノードを更新してください。オフライン MCP ジョブは読み取り前と公開前に権限を確認し、コンテナーの停止を確認してから成果物を公開します。
 
 有効グループと環境割り当てでカタログが決まります。成果物・確定的な数値分析には別イメージは不要です。画像・音声・書き換えは AI モデル、文書・Office・OCR・Web 採集・プロジェクトプレビュー・動画ジョブは Runner 環境が必要です。環境なしのジョブは表示しません。`video_render` は準備済みプロジェクトを描画し、URL からの紹介動画全体は、次の AI ワークフローで採集・構成・ナレーション・素材も組み立てます。
 

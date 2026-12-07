@@ -349,4 +349,4 @@ mkdir -p .hai
 hai upgrade "$target_version" > .hai/upgrade-report.json
 ```
 
-Check `releaseComplete` and `releases` first, then act on the dependency, Skill and customization details in `drift`, `skills` and `customizations`. `modified: false` records that this was a project inspection. Apply configuration migrations and dependency changes separately after reviewing the report. [Upgrade report fields](../data/cli.en.md#upgrade-report) · [Upgrade workflow](../getting-started/upgrade.en.md)
+Check `releaseComplete` and `releases` first, then act on the dependency, Skill and customization details in `drift`, `skills` and `customizations`. `modified: false` records that this was a project inspection. Apply configuration migrations and dependency changes separately after reviewing the report. [Upgrade report fields](../data/cli.en.md#upgrade-report) · [Upgrade workflow](../getting-started/build.en.md#upgrade)

@@ -1,7 +1,5 @@
 # hai-iam — 详细用法
 
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 用户的 `checkPermission(userId, code)` / `getUserAuthorization` 仅查询主体授权，不含请求的 API Key scope；受保护请求使用 `iam.auth.verifyToken` 的已收敛会话权限。API Key 的完整配置、交集示例和撤销流程见对应小节。
 
 角色成员数使用 `getRoleUserCounts(roleIds)`，一次聚合返回 `HaiResult<Map<string, number>>`；成功时无关联为 0，失败必须展示错误，不能伪造零值。
@@ -476,7 +474,7 @@ async function signOut() {
 
 ### 配置 Markdown 协议
 
-协议支持 `agreements.userAgreementMarkdown` 与 `privacyPolicyMarkdown` 直接从配置加载；YAML 的 `|` 保留 Markdown 段落和换行。弹窗复用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制工具。同主题同时提供正文与 URL 时优先正文，URL 可作为额外查看入口；只有 URL 时使用隔离 iframe。
+通过 `agreements.userAgreementMarkdown` 和 `agreements.privacyPolicyMarkdown` 指定协议正文。YAML 的 `|` 保留换行。服务端白名单投影这些字段及 HTTP(S) 协议链接，供认证组件使用。
 
 ```yaml
 agreements:

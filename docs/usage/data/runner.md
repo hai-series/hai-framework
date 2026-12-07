@@ -111,6 +111,7 @@ Runner 在共享 RelDB 中使用四张表：一张任务单、一张进度日志
 | `memory_mib` | `BIGINT` | 否 | — | 调度预留的内存 MiB。 | `0` |
 | `pids` | `BIGINT` | 否 | — | 调度预留的进程数。 | `0` |
 | `scratch_mib` | `BIGINT` | 否 | — | 调度预留的临时写入空间 MiB。 | `0` |
+| `nested_podman` | `BIGINT` | 否 | `0` | 双层 Podman 任务为 `1`。领取时计入节点磁盘预留，未核验的 `unknown` 继续占位。 | `1` |
 | `result_json` | `JSON` | 是 | — | 成功提交的结果以 `value` 保存，读取回执时展开为 `output`。 | `{"value":{"month":"2026-11","rows":120}}` |
 | `created_at` | `BIGINT` | 否 | — | 执行记录首次写入的时间。 | `1796083200000` |
 | `updated_at` | `BIGINT` | 否 | — | 最近一次更新记录时写入的时间，例如续租或写入终态。 | `1796083202000` |
@@ -123,6 +124,8 @@ Runner 在共享 RelDB 中使用四张表：一张任务单、一张进度日志
 | `pool_fingerprint` | `TEXT` | 是 | — | 预热池和环境的快照指纹，供请求核对。实际领取匹配环境、并发分组及上限，`minReady` 用于调度预热目标。 | `NULL` |
 | `pool_limit` | `BIGINT` | 是 | — | 预热池总量上限 `maxTotal`。 | `NULL` |
 | `warm_state` | `TEXT` | 是 | — | 预热记录使用 `starting`、`ready` 或 `transferred`，普通执行为空。MCP 工具的预热池就是用这三个状态跟踪容器。 | `NULL` |
+
+`container_json.podmanDisk` 保存任务磁盘的路径和 `dev:ino` 证明。原节点核对创建尝试、外层容器与磁盘挂载，清理专属目录后再释放预留。使用该结构部署时初始化新的 Runner 数据库存储。
 
 执行主键和非空复用键分别由主键、唯一约束保护。其他索引用于领取、配额和清理。
 

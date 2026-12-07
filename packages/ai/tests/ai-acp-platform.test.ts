@@ -26,9 +26,11 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
     isExecutor: true,
     init: async () => core.ok(undefined),
     close: vi.fn(async () => core.ok(undefined)),
-    environment: id => id === 'isolated'
+    environment: id => id === 'isolated' || id === 'container-tests'
       ? core.ok({
           ...environment,
+          id,
+          ...(id === 'container-tests' && { runtimeProfile: 'nested-rootless-podman' as const }),
           capabilities: [...environment.capabilities],
         })
       : core.err('fixture:not-found', 'fixture'),
@@ -48,7 +50,7 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
           name: 'Assistant',
           mode: 'embedded',
           adapter: 'codex',
-          environmentIds: ['isolated'],
+          environmentIds: ['container-tests', 'isolated'],
           allowedCapabilities: ['reports'],
         },
       ],
@@ -97,6 +99,44 @@ describe('managed ACP planning', () => {
       data: { resolvedMode: 'task' },
     })
   })
+  it('requires an explicit task, environment and subject authorization for nested Podman', async () => {
+    const runner = await initialize({
+      allowNestedPodman: (subject, target) => subject.userId === 'alice'
+        && target.agentId === 'assistant' && target.environmentId === 'container-tests',
+    })
+    const scoped = ai.acp.scoped(scope)
+    const request = {
+      agentId: 'assistant',
+      execution: { mode: 'task', environmentId: 'container-tests' },
+    } as const
+    expect(await scoped.plan({ agentId: 'assistant' })).toMatchObject({
+      success: true,
+      data: { environmentId: 'isolated' },
+    })
+    expect(await scoped.plan({
+      ...request,
+      execution: { ...request.execution, mode: 'auto' },
+    })).toMatchObject({
+      success: false,
+      error: { code: HaiAIError.ACP_UNSUPPORTED.code },
+    })
+    expect(await ai.acp.scoped({ ...scope, userId: 'bob' }).plan(request))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiAIError.ACP_UNSUPPORTED.code },
+      })
+    expect(await scoped.plan(request)).toMatchObject({
+      success: true,
+      data: { environmentId: 'container-tests', runtimeProfile: 'nested-rootless-podman' },
+    })
+    expect(await scoped.sessions.create(request))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiAIError.ACP_UNSUPPORTED.code },
+      })
+    expect(runner.submit).not.toHaveBeenCalled()
+  })
+
   it('resolves auto to an isolated task and makes no execution reservation', async () => {
     const runner = await initialize()
     const scoped = ai.acp.scoped(scope)

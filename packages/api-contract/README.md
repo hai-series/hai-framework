@@ -8,11 +8,13 @@ hai-framework 的公共 HTTP API 契约包，用 oRPC contract 和 Zod 让前后
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/api-contract`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/api-contract.md#quick-start)。
+```sh
+pnpm add @h-ai/api-contract zod@^4
+```
 
-[依赖与接入顺序](../../docs/usage/function/api-contract.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/api-contract.md#module-dependencies) · [为查询报告状态定义路径和数据类型](../../docs/usage/function/api-contract.md#quick-start)
 
 ## 配置清单
 

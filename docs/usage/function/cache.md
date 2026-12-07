@@ -16,59 +16,55 @@
 | Redis 和 `ioredis` | 跨进程共享键值、计数和锁。Redis 驱动随 Cache 安装 | 使用 `type: 'redis'` 时需要 Redis。生产环境需要共享状态时使用 Redis | 先启动 Redis 或准备托管实例的连接信息，再调用 `cache.init()` |
 | 进程内存 | 进程内存储和过期处理 | 本地开发和测试使用 `type: 'memory'` 时 | 直接调用 `cache.init({ type: 'memory' })` |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
-### 接入示例
+将下面代码保存为 `cache-demo.mts`，运行 `node cache-demo.mts`。演示使用本进程的内存缓存。
 
 ```sh
-pnpm add @h-ai/cache @h-ai/core
+pnpm add @h-ai/cache
 ```
-
-先启动本机 Redis。本例通过缓存键 `user:1` 保存用户 1 的显示名称。
 
 ```ts
 import { cache } from '@h-ai/cache'
-import { core } from '@h-ai/core'
-// 连接 localhost 上的 Redis（默认端口 6379）。成功后可读写，data 为 undefined；连接失败读取 error。
-const initialized = await cache.init({ type: 'redis', host: 'localhost' })
+import process from 'node:process'
+
+// 启动内存后端，初始化失败时终止此脚本。
+const initialized = await cache.init({ type: 'memory' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
+
 try {
-  // 以 user:1 为用户键保存显示名的 JSON 快照，有效期 3600 秒。写入成功 data 为 true，操作失败读取 error。
+  // 把用户 1 的显示名保存 3600 秒。成功时 data 为 true。
   const written = await cache.kv.set('user:1', { name: 'Alice' }, { ex: 3600 })
   if (!written.success)
     throw new Error(written.error.message)
-  // 读取刚写入的 user:1，类型参数描述返回值。data 为 { name: 'Alice' }，键缺失时为 null，读取失败查看 error。
+  if (!written.data)
+    throw new Error('Expected the key to be written')
+
+  // 读取同一个键。命中时输出 Alice，读取失败时抛错。
   const user = await cache.kv.get<{ name: string }>('user:1')
   if (!user.success)
     throw new Error(user.error.message)
-  if (user.data)
-    // 将读出的显示名写入 info 日志，无业务返回值。
-    core.logger.info('Cached user', { name: user.data.name })
+  process.stdout.write(`${user.data?.name ?? 'cache miss'}\n`)
 }
 finally {
-  // 无参数关闭本例的客户端连接。成功时 data 为 undefined，Redis 键仍按原期限保留。清理失败读取 error。
+  // 内存随实例关闭而清空。检查关闭结果。
   const closed = await cache.close()
   if (!closed.success)
-    // 将清理失败的错误码写入 error 日志，无业务返回值。
-    core.logger.error('Cache cleanup pending', { code: closed.error.code })
+    throw new Error(closed.error.message)
 }
 ```
 
-- `init({ type: 'redis', host: 'localhost' })` 连接本机默认的 `6379` 端口。成功时 `data` 为 `undefined`，连接失败时示例终止启动。
-- `kv.set('user:1', { name: 'Alice' }, { ex: 3600 })` 保存对象的 JSON 快照，期限为 3600 秒，成功写入返回 `true`。
-- `kv.get<{ name: string }>('user:1')` 按同一键读取，类型参数声明读取值的结构。命中返回 `{ name: 'Alice' }`，日志显示 `Alice`。键已过期或不存在时成功返回 `null`。
-- `close()` 无参数，释放 Redis 客户端连接。成功时 `data` 为 `undefined`，写入的键按原期限保留。释放失败时日志记录错误码。
-
-`cache.config` 返回当前配置的一份副本。Redis 的 `password` 或连接 URL 里的认证信息会隐藏。排查配置时可读取这个属性，启动时请从原配置位置读取真实凭据。
+终端应输出 `Alice`。键不存在或过期时，`get` 成功返回 `null`。多进程共享缓存时改用 Redis。 [Redis 配置](../configuration/cache.md)
 
 <a id="api-reference"></a>
 
 ## 功能说明
 
-下面的片段沿用最小接入示例的 `cache` 和 `core` 导入。除自带初始化的示例外，先初始化缓存，再用各自的新键执行。业务操作返回 `HaiResult`，先检查 `success`，再读取 `data` 或 `error`。接口表中的返回值指成功时的 `data`，配置和就绪状态可直接读取。
+下面的片段导入 `cache`，记录日志的片段还需安装 `@h-ai/core` 并导入 `core`。除自带初始化的示例外，先初始化缓存，再用各自的新键执行。业务操作返回 `HaiResult`，先检查 `success`，再读取 `data` 或 `error`。接口表中的返回值指成功时的 `data`，配置和就绪状态可直接读取。
 
 <a id="connection"></a>
 

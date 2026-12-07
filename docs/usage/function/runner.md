@@ -6,7 +6,7 @@ Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行�
 
 本工程里已经有几处真实接入：`@h-ai/ai` 用它跑 ACP 会话、会话里的控制消息和 MCP 工具作业，`@h-ai/tools-runner` 用它跑业务工具调用。下面的说明都从这些场景出发，不另造演示业务。
 
-首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。想知道 `parentId`、`capacityClass`、`warmPool` 什么时候用，先看[四种任务形态在工程里的真实用途](#task-kinds)。
+首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。想知道 `parentId`、`capacityClass`、`warmPool` 什么时候用，先看[工程里的五种任务形态](#task-kinds)。
 
 [模块 README](../../../packages/runner/README.md) · [配置](../configuration/runner.md) · [数据结构](../data/runner.md)
 
@@ -22,9 +22,10 @@ Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行�
 
 Runner 随包安装 `@h-ai/core`，直接传配置对象即可接入。宿主若要使用 Core 配置中心读取 YAML，按[配置入口](../configuration/runner.md#configuration-entry)显式接入。任务主体由宿主认证并授权。
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 这个示例用一个 Node.js 进程提交并执行月报。你会看到两次输出，第一次确认任务已入队，第二次给出月报结果和一条进度事件。示例用内存 SQLite，无需先启动数据库服务。
 
@@ -173,7 +174,7 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | 1 | 启动节点、登记处理器、关闭 | 决定这个进程只提交还是也执行，以及能执行哪些任务 | `runner.init`、`runner.register`、`runner.close` | agent 的 API 实例与执行实例 | [节点与处理器](#nodes) |
 | 2 | 提交任务、拿到回执 | 把工作持久化，得到一个随时可查的执行编号 | `runner.submit` | 月报、ACP 会话 worker、工具调用 | [提交与回执](#tasks) |
 | 3 | 查询状态、续读事件、取消 | 页面断线后接着看；撤回还没做完的任务 | `get`、`events`、`find`、`cancel` | 断线续读、撤回报表预览 | [同上](#tasks) |
-| 4 | 选择任务形态 | 决定任务要不要回到某个进程、用哪份额度 | `parentId`、`capacityClass` | 会话消息（控制子任务）、文档工具（工具任务） | [四种任务形态](#task-kinds) |
+| 4 | 选择任务形态 | 决定任务要不要回到某个进程、用哪份额度 | `parentId`、`capacityClass` | 会话消息（控制子任务）、文档工具（工具任务） | [五种任务形态](#task-kinds) |
 | 5 | 选对去重键 | 重试不重复建任务；同一个业务对象复用已有执行 | `idempotencyKey`、`reuseKey` | 工具调用去重、ACP 会话复用 | [idempotencyKey 与 reuseKey](#keys) |
 | 6 | 在容器里执行 | 用固定镜像跑命令，读标准流、产物和工作区 | `environmentId`、`context.start`、`child.*` | ACP agent、MCP 文档工具 | [容器执行](#containers) |
 | 7 | 预热高频工具 | 省掉每次调用的冷启动 | `registerWarmPool`、`warmPool` | MCP 工具服务 | [预热池](#warm-pool) |
@@ -196,7 +197,7 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | `runner.init(config)` | 初始化持久表和任务节点 | `config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | 确定本实例是否正在承担执行角色 | 只读属性 | `boolean`。未初始化、关闭中或仅提交时为 `false` | `const canExecute = runner.isExecutor` |
 | `runner.register(kind, handler)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 的节点调用会成功但不会生效，返回的注销函数什么也不做 | `runner.register('report.v1', async input => input)` |
-| `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。本地清理没有确认时返回 `CLEANUP_UNCONFIRMED`，对应任务可能进入 `unknown`，应保留数据库连接继续核验 | `await runner.close()` |
+| `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。重试暂时性终态写入失败。期限内无法确认本地清理或待写终态时返回 `CLEANUP_UNCONFIRMED`。保留数据库连接以重试关闭或核验 `unknown` 任务 | `await runner.close()` |
 
 ##### 处理器上下文字段
 
@@ -433,16 +434,17 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 
 <a id="task-kinds"></a>
 
-#### 四种任务形态：普通任务、父任务、控制子任务、工具任务
+#### 普通任务、父任务、控制子任务、容器工具和宿主工具
 
 `submit` 为每一次受理创建执行记录，`kind` 决定哪个处理器运行。除此之外，真正要判断的是两件事：这份工作**要不要回到某个正在运行的进程**，以及它**用哪份额度**。本工程已经有三处真实接入，可以直接对照。
 
 | 形态 | 本工程的真实例子 | 谁提交、谁执行 | 为什么必须是这个形态 | 占用哪份额度 |
 | --- | --- | --- | --- | --- |
-| 普通任务 | 月报、导出；`@h-ai/tools-runner` 的纯 Node 工具 | 应用服务提交；任何登记了该 `kind` 的执行节点都能领取 | 工作不依赖某个进程，谁执行都一样 | `capacity`、`maxRunning` |
+| 普通任务 | 月报、导出 | 应用服务提交；任何登记了该 `kind` 的执行节点都能领取 | 工作不依赖某个进程，谁执行都一样 | `capacity`、`maxRunning` |
 | 父任务 | `@h-ai/ai` 的 ACP 会话：一条 `hai.acp.worker.v1` 执行长期持有 agent 进程、会话连接和工具授权（[实现](../../../packages/ai/src/acp/ai-acp-platform.ts)） | ACP 平台在会话开始时提交；持有连接的执行节点执行 | 会话连接只存在于启动它的进程内存里 | 普通额度；长期会话把 `runTimeoutMs` 设到上限 86400000，整个会话一直占一个 `maxRunning` 名额 |
 | 控制子任务 | 同一会话里用户发的下一条提示词、关闭请求：`hai.acp.control.v1`，`parentId` 指向会话执行 ID | API 节点提交；由父任务的节点和同一次进程启动执行 | 换个节点就没有这个会话，消息无处可送 | `maxControlRunning`，并按控制类单独计算 `maxRunningPerScope` |
-| 工具任务 | agent 工作台的文档转换、OCR、网页与视频工具；`@h-ai/ai` 的 MCP 作业和 `@h-ai/tools-runner` 的容器工具 | 工具服务提交（`capacityClass: 'tool'`）；执行节点用固定镜像运行 | 批量文档转换不应挤掉报表等普通任务，工具还需要自己的预热容器 | `toolCapacity`、`toolMaxRunning`，以及服务级 `concurrency` |
+| 容器工具任务 | agent 工作台的文档转换、OCR、网页与视频工具；`@h-ai/ai` 的 MCP 作业和 `@h-ai/tools-runner` 的容器工具 | 工具服务提交（`capacityClass: 'tool'`）；执行节点用固定镜像运行 | 批量文档转换不应挤掉报表等普通任务，工具还需要自己的预热容器 | `toolCapacity`、`toolMaxRunning`，以及服务级 `concurrency` |
+| 宿主工具任务 | 直接运行的 Node.js 工具，包括等待下游容器结果的工具 | 工具服务用 `capacityClass: 'host-tool'` 提交 | 等待工具结果时，普通任务和容器仍可使用各自的额度 | `hostToolMaxRunning` 和单独计数的 `maxRunningPerScope` |
 
 控制子任务的提交字段是受限的：只写 `scope`、`kind`、`input`、`parentId`，可以带 `idempotencyKey`、`locale`、`queueTimeoutMs`、`runTimeoutMs`；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`。多写任何一项都会返回 `INVALID`。原因很直接：它固定跑在父任务的节点、同一次进程启动和父任务的额度里，再指定节点、容器、资源或并发组会互相矛盾。
 
@@ -450,13 +452,13 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 
 - **该回原进程的别当普通任务。** ACP 消息若按普通任务提交，会被任意节点领取，而那个节点的内存里没有会话连接，只能失败或重建会话。反过来，不需要进程亲和性的工作不要传 `parentId`：控制子任务被绑在父任务的节点和启动代次上，父任务结束或节点重启后，排队中的子任务会被取消，`failure` 为 `parent-ended`。
 - **工具任务和普通任务要分额度。** 共用 `maxRunning` 时，一次批量文档转换就能占满并发，报表任务只能排队；分开后 `capacity` 和 `toolCapacity` 各自独立，满额互不影响。
-- **`reuseKey` 不是第四种形态。** 它只在提交时按「主体 + `kind` + 键」找回已有执行，用来去重或复用结果；ACP 平台用它避免同一会话被重复启动。任务形态仍由 `parentId` 和 `capacityClass` 决定。
+- **`reuseKey` 用于复用已有执行。** 提交时按「主体 + `kind` + 键」找回已有执行，用来去重或复用结果；ACP 平台用它避免同一会话被重复启动。任务形态仍由 `parentId` 和 `capacityClass` 决定。
 
-判断顺序：需要送回正在运行的进程 → 控制子任务；需要独占工具额度或预热容器 → 工具任务；只是想复用同一次受理 → 普通提交加 `reuseKey`；其余都是普通任务。
+判断顺序：需要送回正在运行的进程 → 控制子任务；需要独立工具额度 → 按是否绑定容器选择容器工具或宿主工具；只是想复用同一次受理 → 普通提交加 `reuseKey`；其余都是普通任务。
 
 容器是另外一项选择。需要隔离进程时传 `environmentId`，普通任务和工具任务都可以用容器。只想查进度或取消整条执行时，用 `get`、`events` 或 `cancel`，见下表。
 
-`@h-ai/tools-runner` 在这之上包了一层业务服务：应用把工具目录和授权交给它，它负责提交、查询、取消并把回执投影成业务结果；绑定了容器环境的工具会自动带 `environmentId` 和 `capacityClass: 'tool'`。[Tools Runner 使用手册](tools-runner.md)
+`@h-ai/tools-runner` 在这之上包了一层业务服务：应用把工具目录和授权交给它，它负责提交、查询、取消并把回执投影成业务结果；绑定容器环境的工具会带 `environmentId` 和 `capacityClass: 'tool'`，直接在宿主执行的工具会带 `capacityClass: 'host-tool'`。[Tools Runner 使用手册](tools-runner.md)
 
 #### 接口清单
 
@@ -483,7 +485,7 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `resources` | 可选，覆盖 `cpu`、`memoryMiB`、`pids`、`scratchMiB` 中的指定项。有容器环境时以该环境为基准，覆盖不能超过环境上限，PID 至少为 2。宿主任务的资源用于调度核算，传此项时未填项使用 1 CPU、64 MiB 内存、16 PID 和 16 MiB 临时空间 |
 | `nodeId` | 可选，要求指定节点领取。省略时任何匹配条件的节点都可领取 |
 | `parentId` | 可选。用同主体下**运行中**的执行编号提交控制子任务，固定由父任务的节点和启动代次执行。此时只能写 `scope`、`kind`、`input`、`parentId`，可带 `idempotencyKey`、`locale` 和两个超时；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`，否则返回 `INVALID` |
-| `capacityClass` | 可选，默认为 `default`。可信服务可用 `tool`，使用单独的执行并发和资源额度 |
+| `capacityClass` | 可选，默认为 `default`。可信服务可用 `tool` 使用容器工具额度，或用 `host-tool` 使用宿主工具额度。宿主工具省略 `environmentId`、`resources` 和 `parentId` |
 | `concurrency` | 可选 `{ key, limit }`。同任务类型和键共享跨节点并发限额，`limit` 为 1–1000 整数，运行中有不同上限时取更小者 |
 | `warmPool` | 可选，只接受 `true`。须使用 `tool`、省略 `resources`，并在本实例用 `registerWarmPool` 登记过 `kind` 与并发键相同的池；`environmentId`、`concurrency.key` 和 `concurrency.limit` 都要与池一致。已登记这个池后，同一 `kind` 和并发键的提交必须带 `warmPool: true`，否则返回 `INVALID` |
 | `queueTimeoutMs`、`runTimeoutMs` | 可选，分别从持久入队和领取开始计算。单位毫秒，范围 1–86400000，各默认 300000 |
@@ -978,7 +980,7 @@ if (!registered.success)
 1. **预留**：按 `minReady`、`maxRunning`、`maxTotal`、`toolCapacity` 和 `toolMaxRunning` 判断还能不能再加；能加就写一条 `warm_state: 'starting'` 的执行记录，并启动一个待命容器（先分配 `/input`、`/output`，入口是固定的待命程序）。
 2. **就绪**：容器启动并通过待命握手后改为 `warm_state: 'ready'`，就绪数量保持在 `minReady` 以内。
 3. **转交**：匹配的任务被领取时，写入这次任务的 `inputs`，再让容器执行真正的命令；预热记录变成 `succeeded` 且 `warm_state: 'transferred'`，任务本身照常运行和结算。
-4. **回收**：注销池或关闭节点时停止新增预留，清理还没转交的容器；已经交给处理器的任务继续跑完。
+4. **回收**：注销池或关闭节点时停止新增预留，清理还没转交的容器。可运行的工具任务因本节点的空闲预热容器占满额度而排队时，Runner 优先回收无匹配需求的空闲容器。确认清理后才释放额度，已转交的容器继续执行。
 
 `minReady` 决定常备几个空容器，`maxRunning` 限制同一池同时在跑的数量，`maxTotal` 连同启动、就绪、清理中和未核验的占用一起计数。API 节点也登记同一个池，提交带 `warmPool: true` 时 Runner 用本地登记核对 `kind`、环境、并发键和上限。
 
@@ -1039,7 +1041,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-用回执编号查询复制任务。成功输出为 `{"text":"example report"}`。此池的就绪目标为 1，活动任务最多 2 个，总占用不超过 3。没有兼容的预热容器时，调度器可在额度允许的情况下冷启动，并产生相同结果。`minReady` 只决定要准备几个就绪容器。要调整池的设置，先调用登记结果的 `pool.data()` 注销，再按新设置重新登记；注销会回收本节点还没转交的预热容器，已经交给处理器的任务继续运行。停止接受这类任务时也调用同一个注销函数。
+用回执编号查询复制任务。成功输出为 `{"text":"example report"}`。此池的就绪目标为 1，活动任务最多 2 个，总占用不超过 3。没有兼容的预热容器时，调度器可在额度允许的情况下冷启动，并产生相同结果。`minReady` 只决定要准备几个就绪容器。调整它后，同一幂等键仍可找回以当前版本受理的原任务。要调整池的设置，先调用登记结果的 `pool.data()` 注销，再按新设置重新登记；注销会回收本节点还没转交的预热容器，已经交给处理器的任务继续运行。停止接受这类任务时也调用同一个注销函数。
 
 <a id="reconciliation"></a>
 

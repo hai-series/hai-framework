@@ -12,19 +12,34 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpCommand } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Button from '../../../primitives/Button.svelte'
+
+  /**
+   * 用于展示命令列表。数据属性透传到展开菜单的 details。
+   * @example 模块内部上下文
+   * ```ts
+   * function menuProps(onselect: Props['onselect']): Props {
+   *   return { commands: [{ name: 'test' }], onselect, 'data-testid': 'agent-commands' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    commands: readonly AcpCommand[]
+    onselect: (command: AcpCommand) => void
+    disabled?: boolean
+  }
 
   const {
     commands,
     onselect,
     disabled = false,
-  }: {
-    commands: readonly AcpCommand[]
-    onselect: (command: AcpCommand) => void
-    disabled?: boolean
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   let menu = $state<HTMLDetailsElement>()
 
@@ -49,7 +64,7 @@
 }} />
 
 {#if commands.length && !disabled}
-  <details bind:this={menu} class='relative w-fit'>
+  <details bind:this={menu} class='relative w-fit' {...dataAttributes}>
     <summary class='btn btn-ghost btn-sm list-none'>{uiM('acp_commands')}</summary>
     <ul aria-label={uiM('acp_commands')} class='max-h-60 w-full min-w-48 overflow-auto rounded-box border border-base-300 bg-base-100 p-1 sm:absolute sm:bottom-full sm:z-10 sm:w-72'>
       {#each commands as command (command.name)}

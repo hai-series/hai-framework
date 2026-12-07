@@ -4,7 +4,7 @@
 
 在 Svelte 5 组件里导入表单、表格和其他界面组件，通过属性和事件连接页面数据。主题、样式、语言状态和自动导入器有专用导入路径，按下文各节选用。
 
-[模块 README](../../../packages/ui/README.md) · [配置清单](../configuration/ui.md) · [数据结构](../data/ui.md) · [UI 接入](../development/ui.md)
+[模块 README](../../../packages/ui/README.md) · [配置清单](../configuration/ui.md) · [数据结构](../data/ui.md) · [UI 接入](../development/frontend-backend.md#ui)
 
 [浏览全部组件的用途、示例和截图](#component-catalog) · [配置入口](../configuration/ui.md#configuration-fields) · [浏览器存储](../data/ui.md#browser-storage)
 
@@ -19,9 +19,10 @@
 | `@tailwindcss/vite` | 在 Vite 构建中处理 Tailwind CSS | 使用 Tailwind 的 Vite 集成时 | 构建前在 Vite 配置中注册插件 |
 | `@h-ai/core` | 提供内置文案和结果类型 | 随 UI 安装 | 组件可直接导入 |
 
+<a id="最小接入示例"></a>
 <a id="quick-start"></a>
 
-## 最小接入示例
+## 快速开始
 
 ### 接入示例
 
@@ -517,6 +518,8 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 ```
 
 无需再为了 `data-testid` 单独封装按钮、输入框或弹层组件。
+
+ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这些属性放在按钮上，`FeedbackForm` 放在表单上，`FeedbackModal` 放在 `dialog` 上。
 
 <a id="mobile"></a>
 
@@ -1174,13 +1177,19 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 改写回调的 `sourceRange` 包含当前 `content` 的 UTF-16 半开区间与原文。对 `**重复** / **重复**` 选中第二处时，区间为 `[11, 13)`，原文为 `重复`。无法核对的位置不携带 `sourceRange`。提交前应用重新比对版本及当前原文片段。
 
+<a id="ag-ui-messages"></a>
+
+### AG-UI 消息与校验
+
+从 `@h-ai/ui/ag-ui` 导入 `AssistantMessage` 和 `ActivityMessage` 类型。调用 `ActivitySnapshotEventSchema.safeParse(input)` 校验 Activity 快照，成功时从 `data` 读取结构化事件，失败时由宿主保留可显示的文字并处理错误。应用根据自己的组件目录继续校验 `content`。
+
 <a id="acp-controls"></a>
 
 ### 展示与操作 ACP 会话
 
 从 `@h-ai/ui/components/scenes/ai/index` 导入。流式回答复用 `MarkdownRenderer`，可用 `remoteImages={false}` 将网络图片显示为替代文字。`AcpThought`、`AcpToolCard`、`AcpDiff`、`AcpTerminal` 和 `AcpPlan` 展示思考、工具状态、差异、终端输出和计划。
 
-`AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList` 和 `AcpStopButton` 通过回调交给宿主处理授权、信息收集、配置、命令、切换会话和取消。宿主根据协商能力和实际收到的事件提供数据，按会话和请求 ID 校验操作，再用服务端回执更新界面。 [控件参数与示例](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent 支持矩阵](../development/acp-agent-compatibility.md)
+`AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList` 和 `AcpStopButton` 通过回调交给宿主处理授权、信息收集、配置、命令、切换会话和取消。宿主根据协商能力和实际收到的事件提供数据，按会话和请求 ID 校验操作，再用服务端回执更新界面。 [控件参数与示例](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent 支持矩阵](../development/ai-acp.md#agent-compatibility)
 
 <a id="tool-workspaces"></a>
 
@@ -1547,7 +1556,7 @@ await controller.load()
 <CodeWorkspace {source} />
 ```
 
-传入 `source.search` 启用文件名和工作区内容搜索，返回 `nextCursor` 时可继续加载。文件或目录上的 `markers` 展示风险和 Git 状态，`readFile` 返回的 `annotations` 可标记行或范围。传入 `inspector` 和 `selectionActions` snippet 连接右侧检查区及选区浮动操作。更多用法见[代码工作区接入](../development/ui.md#代码工作区)。
+传入 `source.search` 启用文件名和工作区内容搜索，返回 `nextCursor` 时可继续加载。文件或目录上的 `markers` 展示风险和 Git 状态，`readFile` 返回的 `annotations` 可标记行或范围。传入 `inspector` 和 `selectionActions` snippet 连接右侧检查区及选区浮动操作。更多用法见[代码工作区接入](../development/frontend-backend.md#code-workspace)。
 
 Monaco 和同源 worker 由 Vite 在浏览器按需加载。主题默认跟随 Hai，可选预设或传自定义配色。同页 Monaco 编辑器共享主题。移动端和编辑器加载失败时提供纯文本浏览。
 

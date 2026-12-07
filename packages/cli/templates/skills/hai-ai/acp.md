@@ -18,6 +18,8 @@ DSH 直连 DeepSeek Chat 时，把 `llm.models` 条目的 `protocol` 设为 `cha
 
 Agent 镜像按任务选择 `minimal`、`documents`、`office`、`browser` 或 `developer`。将构建后的镜像 ID 或仓库清单 digest 登记到 Runner 环境。无需在任务内安装工具链。需要直接处理文件时，也可使用具备相应权限的独立工具作业。
 
+Codex 需要在 ACP 任务内启动容器测试时，登记 `podman` 变体的固定镜像与 `runtimeProfile: 'nested-rootless-podman'`。可信服务按主体、Agent、环境和项目实现 `ACPPlatformPolicy.allowNestedPodman`，再用 `ai.acp.scoped(subject).run()` 显式提交 `execution: { mode: 'task', environmentId }`。权限配置使用 `workspace`。任务通过 `PODMAN_TASK_URL` 访问专属内层 Rootless Podman。
+
 使用 `session.changeExecution({ mode: 'task', acceptNewSession: true, historySummary })` 切换到任务独占容器时，可带入当前用户确认过的历史摘要。摘要最多 8 KiB UTF-8，作为新会话首次请求的历史文本发送一次。会话工具和资料仍按当前授权重新核验。
 
 受管请求可传 `workspaceId`。应用用 `acpPolicy.allowWorkspace` 核验主体，用 `resolveWorkspace` 在执行节点提供文件名到 `Uint8Array` 的映射。快照最多 8 个平铺文件、合计不超过 16 MiB 和环境 `scratchMiB`，仅挂载到独占任务的只读 `/input`。临时副本写入 `/workspace`，会话结束后回收。
@@ -217,11 +219,13 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 ## 交互、事件和结果
 
+可信宿主可用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次发布应用界面事件。使用回调提供的会话、执行编号和信号绑定工具投递。等 `publish(tool, content)` 成功后再确认工具结果。运行时以 Runner 的正文顺序提交 `tool-display`，结束后关闭本轮投递。
+
 受管工作台通过 `scoped.tasks.events(taskId, after, limit)` 按序号读取展示事件。原有流式文本、工具摘要和审批之上，Agent 提供内容时可出现 `thought`、`plan`、`commands`、`config` 和带 `content` 的工具更新。按工具 ID 合并更新。终端日志由可信服务端的 `acpPolicy.readTerminal` 提供，回调需核验当前主体、会话及已存在终端的归属。
 
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。
 
-对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](../hai-ui/reference.md#acp-交互控件) 提供。
+对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#acp-controls) 提供。
 
 `onEvent` 在创建会话前注册，接收原生 session/update（含 `_meta`）；`session.stream(content, signal)` 提供有界 AsyncIterable，提前退出会取消该轮。prompt 返回 stopReason、text、events；有 messageId 时 text 取最后一条消息，完整消息仍在 events。没有消息边界的 Agent 只能拼接其文本，不能猜测某段是最终答案。
 

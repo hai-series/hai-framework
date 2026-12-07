@@ -815,6 +815,111 @@ describe('isolated artifact export', () => {
     }
   }, 30_000)
 
+  it.runIf(!!artifactImage)('reclaims an unrelated idle warm container for a queued tool', async () => {
+    expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
+    try {
+      const { stdout } = await cli(engine, [
+        'image',
+        'inspect',
+        '--format',
+        '{{.Id}}',
+        artifactImage!,
+      ])
+      const environment = {
+        id: 'warm-capacity',
+        image: stdout.trim().replace(/^(?:sha256:)?/u, 'sha256:'),
+        resources: {
+          cpu: 0.5,
+          memoryMiB: 128,
+          pids: 24,
+          scratchMiB: 64,
+        },
+      }
+      expect((await runner.init({
+        engine,
+        nodeId: 'warm-capacity',
+        toolMaxRunning: 1,
+        toolCapacity: environment.resources,
+        environments: [environment],
+      })).success).toBe(true)
+      expect(runner.register('idle-pool.v1', async () => null).success).toBe(true)
+      expect(runner.register('cold-tool.v1', async (_input, context) => {
+        const launched = await context.start({
+          command: '/bin/echo',
+          args: ['cold-result'],
+        })
+        if (!launched.success)
+          throw new Error(launched.error.message)
+        launched.data.stderr.resume()
+        return (await read(launched.data.stdout)).trim()
+      }).success).toBe(true)
+      expect(runner.registerWarmPool({
+        kind: 'idle-pool.v1',
+        key: 'idle-pool',
+        environmentId: environment.id,
+        minReady: 1,
+        maxRunning: 1,
+        maxTotal: 1,
+      }).success).toBe(true)
+      const ready = () => reldb.sql.get<{ id: string, container_json: string }>(
+        'SELECT id, container_json FROM hai_runner_executions WHERE state = \'running\' AND warm_state = \'ready\'',
+      )
+      await expect.poll(ready, { timeout: 8000 }).toMatchObject({
+        success: true,
+        data: {
+          id: expect.any(String),
+        },
+      })
+      const standby = await ready()
+      if (!standby.success || !standby.data)
+        throw new Error('Idle container was not reserved')
+      const container = JSON.parse(standby.data.container_json) as { id: string }
+      const receipt = await runner.submit({
+        scope,
+        kind: 'cold-tool.v1',
+        input: null,
+        environmentId: environment.id,
+        capacityClass: 'tool',
+        queueTimeoutMs: 8000,
+      })
+      if (!receipt.success)
+        throw new Error(receipt.error.message)
+      await expect.poll(() => runner.get(scope, receipt.data.id), { timeout: 12_000 }).toMatchObject({
+        success: true,
+        data: { status: 'succeeded', output: 'cold-result' },
+      })
+      expect(await reldb.sql.get('SELECT state, warm_state FROM hai_runner_executions WHERE id = ?', [standby.data.id]))
+        .toEqual({
+          success: true,
+          data: { state: 'cancelled', warm_state: 'ready' },
+        })
+      const { stdout: remaining } = await cli(engine, [
+        'container',
+        'ls',
+        '--all',
+        '--filter',
+        `id=${container.id}`,
+        '--format',
+        '{{.ID}}',
+      ])
+      expect(remaining.trim()).toBe('')
+      await expect.poll(ready, { timeout: 8000 }).toMatchObject({
+        success: true,
+        data: {
+          id: expect.not.stringContaining(standby.data.id),
+        },
+      })
+    }
+    finally {
+      try {
+        expect((await runner.close()).success).toBe(true)
+      }
+      finally {
+        await reldb.close()
+      }
+    }
+  }, 30_000)
+
   it.runIf(!!artifactImage)('releases an idle warm reservation after unregistering its handler', async () => {
     const peer = runner.create()
     expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)

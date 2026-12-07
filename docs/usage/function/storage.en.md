@@ -20,51 +20,49 @@
 
 ### Example
 
-Initialize Storage and use the file API for object operations. Authorize the object key before issuing a signed URL. Use streaming for large downloads.
+Run `pnpm add @h-ai/storage` in a Node project. Save this as `storage-demo.mts` and run `node storage-demo.mts`. The example writes to a newly created temporary directory.
 
 ```ts
+import { storage } from '@h-ai/storage'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 
-import type { Buffer } from 'node:buffer'
-import { type FileMetadata, type StorageConfigInput, storage } from '@h-ai/storage'
+const root = await mkdtemp(join(tmpdir(), 'hai-storage-'))
+try {
+  // Start local storage with the temporary directory. Wait for success before writing.
+  const opened = await storage.init({ type: 'local', root })
+  if (!opened.success)
+    throw new Error(opened.error.message)
 
-export async function storeImage(config: StorageConfigInput, imageBuffer: Uint8Array) {
-  // Use the caller's backend settings. Success opens the connection with no data. Read error on failure.
-  const initialized = await storage.init(config)
-  if (!initialized.success)
-    throw new Error(initialized.error.message)
-
-  let result: { metadata: FileMetadata, bytes: Buffer, downloadUrl?: string }
-  let closed
   try {
-    const key = 'uploads/image.png'
-    // Write the caller's PNG bytes at this key. Success returns metadata. Read error on failure.
-    const uploaded = await storage.file.put(key, imageBuffer, { contentType: 'image/png' })
+    // Write UTF-8 text. On success, data contains object metadata.
+    const key = 'reports/status.txt'
+    const uploaded = await storage.file.put(key, new TextEncoder().encode('ready'), { contentType: 'text/plain' })
     if (!uploaded.success)
       throw new Error(uploaded.error.message)
 
-    // Read the PNG at the same key. Success returns a Buffer; a missing object or read failure is an error.
+    // Read the same object. On success, data is a Buffer. On failure, read error.
     const downloaded = await storage.file.get(key)
     if (!downloaded.success)
       throw new Error(downloaded.error.message)
-
-    result = { metadata: uploaded.data, bytes: downloaded.data }
-    if (config.type === 's3') {
-      // Sign a 3,600-second download URL for this S3 key. Success returns the URL string. Read error on failure.
-      const signed = await storage.presign.getUrl(key, { expiresIn: 3600 })
-      if (!signed.success)
-        throw new Error(signed.error.message)
-      result.downloadUrl = signed.data
-    }
+    process.stdout.write(`${downloaded.data.toString('utf8')}\n`)
   }
   finally {
-    // Release this connection without arguments. Success has no data. The check below handles failure.
-    closed = await storage.close()
+    // Close the Storage instance and check the cleanup result.
+    const closed = await storage.close()
+    if (!closed.success)
+      throw new Error(closed.error.message)
   }
-  if (!closed.success)
-    throw new Error(closed.error.message)
-  return result
+}
+finally {
+  await rm(root, { recursive: true, force: true })
 }
 ```
+
+The script prints `ready`. After closing Storage, it removes the directory it created. A long-running app opens a persistent directory or S3 bucket at startup and closes Storage on shutdown. [Storage backends](../configuration/storage.en.md)
+
 
 The browser example imports API Client directly. Install both packages in the frontend project.
 

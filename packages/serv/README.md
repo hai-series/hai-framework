@@ -10,9 +10,13 @@ hai-framework 的 API 服务运行时：对外暴露稳定的 HTTP App 抽象，
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/serv`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/getting-started/serv.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/serv.md#module-dependencies)。
+```sh
+pnpm add @h-ai/serv @h-ai/api-contract
+```
+
+[依赖与接入顺序](../../docs/usage/function/serv.md#module-dependencies) · [装配独立 HTTP 应用并验证探活响应](../../docs/usage/function/serv.md#quick-start)
 
 ## 配置清单
 

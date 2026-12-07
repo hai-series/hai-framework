@@ -25,9 +25,29 @@ SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和�
 | `@h-ai/cache` 与 Redis | 提供共享的原子限流计数 | 使用内置 Redis 限流存储适配器时需要 | 先连接 Redis，再用 `core.access.createCacheRateLimitStore()` 创建存储并传给 Hook |
 | `@h-ai/feedback` | 处理反馈 REST 路由 | 使用 `kit.createFeedbackHandler()` 时需要 | 初始化 Feedback，再将服务和可信上下文解析函数传给处理器 |
 
+<a id="quick-start"></a>
+
 ## 快速开始
 
-从状态接口开始，验证返回 HTTP 200 和 `data.status: "ready"`，再为同一个 SvelteKit 应用加入订单预览、权限、限流和传输加密。 [订单运营台教程](../getting-started/kit.md#quick-start)
+在已有的 SvelteKit 项目中用 `pnpm add @h-ai/kit` 安装。先在 `src/hooks.server.ts` 导出请求 Hook。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 由 SvelteKit 调用此 Handle，生成请求追踪编号。
+export const handle = kit.createHandle()
+```
+
+创建 `src/routes/api/status/+server.ts`。
+
+```ts
+import { kit } from '@h-ai/kit'
+
+// 返回就绪状态。handler 把未捕获的异常转换成安全的 HTTP 响应。
+export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
+```
+
+运行 `pnpm dev`，从终端给出的地址请求 `/api/status`。应返回 HTTP 200、`X-Request-Id` 和 `{"success":true,"data":{"status":"ready"}}`。 [权限检查](../getting-started/kit.md)
 
 <a id="api-reference"></a>
 
@@ -37,7 +57,7 @@ SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和�
 
 对照 Serv 的同类请求场景。
 
-[最小接入](../getting-started/serv.md#quick-start) · [访问策略](serv.md#request-access-example) · [限流与恢复](serv.md#rate-limit-example) · [认证与权限](serv.md#authorization-example) · [输入校验](serv.md#validation-example) · [传输加密](serv.md#transport-example)
+[最小接入](serv.md#quick-start) · [访问策略](serv.md#request-access-example) · [限流与恢复](serv.md#rate-limit-example) · [认证与权限](serv.md#authorization-example) · [输入校验](serv.md#validation-example) · [传输加密](serv.md#transport-example)
 
 服务端从 `@h-ai/kit` 导入 `kit`。浏览器条件入口只提供客户端、页面令牌、CRUD、权限匹配、语言及配置工具。SvelteKit 浏览器代码可直接使用 `@h-ai/kit/client`，该入口也提供路由适配器。`@h-ai/kit/adapter` 供构建时使用。`kit.crypto` 由服务端根入口提供。浏览器可用 `kit.guard.matchPermission()` 决定是否显示菜单，服务端使用 `kit.guard.require()` 等守卫授权请求。
 
@@ -155,9 +175,9 @@ export const handle = kit.createHandle({
 
 #### 场景：加密浏览器保存的订单偏好
 
-把 `crypto: { crypto, encryptedCookies: ["order_preferences"] }` 加到现有 Hook 选项。用[第 5 步](../getting-started/kit.md#orders-console-transport)启动好的 Crypto，或者在未启用传输时单独初始化它。为开发过程设置 32 位十六进制 `HAI_KIT_COOKIE_KEY`。这个配置只影响指定的 Cookie。
+在现有 Hook 的 crypto 选项中设置 `{ crypto, encryptedCookies: ["order_preferences"] }`，使用已初始化的 Crypto。为开发过程配置 32 位十六进制 HAI_KIT_COOKIE_KEY。只有指定的 Cookie 会加密。
 
-新增 `src/routes/api/v1/orders/preferences/+server.ts`。运营人员切换紧凑视图时调用 POST，刷新页面后用 GET 读取当前偏好。将该路由加入[第 3 步](../getting-started/kit.md#orders-console-auth) Hook 的 `protectedPaths`。
+新增 `src/routes/api/v1/orders/preferences/+server.ts`。运营人员切换紧凑视图时调用 POST，刷新页面后用 GET 读取当前偏好。将该路由加入[会话验证](#auth) Hook 的 `protectedPaths`。
 
 ```ts
 import { kit } from '@h-ai/kit'
@@ -181,13 +201,13 @@ export const GET = kit.handler(({ cookies }) =>
 
 #### 场景：为管理页查验登录并给多个实例共享限流
 
-沿用[第 3 步的会话与权限](../getting-started/kit.md#orders-console-auth)及[第 4 步的 HTTP 选项](../getting-started/kit.md#orders-console-access)。给多个副本提供同一个 Redis 计数空间，单机可以使用内存计数器。管理页面需要登录跳转时，将页面放进 `protectedPaths` 并设 `loginUrl: base + "/auth/login"`，让登录公开路径保留在 `publicPaths` 中。API 请求未登录时返回 401。
+在 SvelteKit Hook 配置会话验证与受保护路由，再按 HTTP 配置开启限流。给多个副本使用同一个 Redis 计数空间；单机可使用内存计数器。登录页保留在公开路径。 [限流配置](../configuration/kit.md#http-rate-limit)
 
 <a id="rate-limit-example"></a>
 
 #### 场景：用三次请求验证限流与恢复
 
-用[第 4 步](../getting-started/kit.md#orders-console-access)的单进程配置启动应用。在一个新窗口内从同一个终端执行以下三次请求。前两次返回 HTTP 200，第三次返回 HTTP 429。查看 `Retry-After`、`X-RateLimit-Remaining: 0` 和 `X-RateLimit-Reset`。按 `Retry-After` 的秒数等待后，重发一条请求，应恢复为 200。换成共享 Redis 后，可对不同副本发请求，确认它们共享同一个额度。
+按限流配置注册一个 GET /api/v1/status 测试端点，设置每十秒两次额度。在一个新窗口内按下面的命令请求三次。前两次返回 HTTP 200，第三次返回 429。按 Retry-After 等待后再测恢复。 [限流配置](../configuration/kit.md#rate-limit-config-example)
 
 ```sh
 for attempt in 1 2 3; do
@@ -199,7 +219,7 @@ done
 
 #### 场景：只允许合作方网段读取报告
 
-[第 4 步](../getting-started/kit.md#orders-console-access)从之前已上线的运营台继续增加合作方路由，示例包含真实可信 IP 与具体的 200、403 判定。部署在子目录时按[第 5 步](../getting-started/kit.md#orders-console-transport)更新规则里匹配的请求绝对路径。
+新增合作方的报告路由，再按配置只允许可信代理转发的指定网段。子目录部署时，规则使用包含挂载前缀的实际路径。 [访问配置](../configuration/kit.md#request-access)
 
 <a id="orders-console-diagnostics"></a>
 
@@ -227,7 +247,7 @@ onError: () => kit.response.internalError(),
 
 #### 场景：只让授权人员进入订单审批页
 
-运营台新增审批页 `src/routes/admin/orders/approve/+page.svelte` 后，把 `base + "/admin/orders/approve"` 加到[第 3 步](../getting-started/kit.md#orders-console-auth)的 `auth.protectedPaths`，并加上以下自定义守卫字段。登录回跳由 `auth.loginUrl` 负责。
+运营台新增审批页 `src/routes/admin/orders/approve/+page.svelte` 后，把 `base + "/admin/orders/approve"` 加到[会话验证](#auth)的 `auth.protectedPaths`，并加上以下自定义守卫字段。登录回跳由 `auth.loginUrl` 负责。
 
 ```ts
 guards: [{
@@ -360,9 +380,22 @@ wait
 
 #### 场景：只给有写入权限的用户预览订单
 
-[第 2 步](../getting-started/kit.md#orders-console-validation)给本应用的预览路由加正文校验。随后在[第 3 步](../getting-started/kit.md#orders-console-auth)给同一个处理器加权限边界。两步共用同一 URL、文件与入参。
+在 src/routes/api/v1/orders/preview/+server.ts 校验输入。在会话 Hook 已装配时，用下面的处理器先检查 orders:write，再解析请求体。
 
-按教程提供的开发令牌启动后，向同一个预览接口发送成功和失败两种请求。第一条返回 HTTP 200，`data.preview.title` 为 `Office supplies`。第二条少了必填字段，`kit.handler()` 返回校验产生的 HTTP 400。不发送访问令牌时返回 HTTP 401。
+```ts
+import { kit } from '@h-ai/kit'
+import { z } from 'zod'
+
+const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
+
+export const POST = kit.handler(async ({ locals, request }) => {
+  kit.guard.require(locals.session, 'orders:write')
+  const input = await kit.validate.body(request, PreviewInputSchema)
+  return kit.response.ok({ preview: input })
+})
+```
+
+先从测试服务取得有 orders:write 的 IAM access token，放入 KIT_ORDERS_EDITOR。第一条请求的 data.preview.title 是 Office supplies，缺少标题时返回 400，不带令牌时返回 401。curl 用于启用了这条明文测试路径的本地服务。
 
 ```sh
 curl -i http://localhost:5173/api/v1/orders/preview \
@@ -481,7 +514,7 @@ assert.equal((await missing.json()).error.code, HaiCommonError.NOT_FOUND.code)
 
 #### 场景：只允许具备读报告权限的审计员查看报告
 
-[第 3 步](../getting-started/kit.md#orders-console-auth)为同一个订单运营台挂载审计员报告，代码演示先核对权限，再核对 `auditor` 角色。两个条件都通过才返回报告。
+在报告路由先执行 kit.guard.require(locals.session, 'reports:read')，再按应用规则检查 locals.session 中的 auditor 角色和资源归属。
 
 #### 场景：按报告权限决定是否显示链接
 
@@ -739,7 +772,7 @@ Kit 只在同源且请求模式允许时注入 Bearer 和 CSRF 请求头。注�
 
 #### 场景：在页面中读取同源 API 的就绪状态
 
-给门户页加一个 API 就绪指示。沿用[最小接入](../getting-started/kit.md#quick-start)的 `GET /api/v1/status`，在浏览器组件中调用 `loadReadiness()`。成功时使用 `payload.data.status === 'ready'` 显示就绪。收到 4xx 或 5xx 时，函数抛出带 HTTP 状态的错误，由组件显示请求失败。
+给门户页加一个就绪指示。以本章最小接入创建的 GET /api/status 为例，浏览器调用 loadReadiness()，成功时用 payload.data.status 显示状态。
 
 ```ts
 import { resolve } from '$app/paths'
@@ -753,7 +786,7 @@ export async function loadReadiness() {
   const client = kit.client.create()
   try {
     await client.init()
-    const response = await client.apiFetch(resolve('/api/v1/status'))
+    const response = await client.apiFetch(resolve('/api/status'))
     if (!response.ok)
       throw new Error(String(response.status))
     return { payload: await response.json(), ready: client.ready }
@@ -876,7 +909,7 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 
 在 CORS 配置覆盖的路径上，Hook 检查请求访问规则后处理浏览器预检。其余 `OPTIONS` 请求和其他业务请求一样，执行适用的访问、限流与加密规则。 [传输设置](../configuration/kit.md#transport)
 
-部署在 `/console` 等子目录时，服务端和浏览器都从 SvelteKit 的构建挂载目录取得同一个 `basePath`。自定义协商路径和排除路径填写实际请求的完整路径。 [子目录下的请求与密钥交换验证](../getting-started/kit.md#orders-console-transport)
+给门户页加一个就绪指示。以本章最小接入创建的 GET /api/status 为例，浏览器调用 loadReadiness()，成功时用 payload.data.status 显示状态。
 
 #### 接口清单
 
@@ -901,7 +934,7 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 
 #### 场景：加密一条 JSON 状态请求
 
-在[第 5 步](../getting-started/kit.md#orders-console-transport)保留会话和访问选项，并给同一个 Hook 叠加传输。该步骤有服务端配置、浏览器安装、状态按钮和验收路径。
+给门户页加一个就绪指示。以本章最小接入创建的 GET /api/status 为例，浏览器调用 loadReadiness()，成功时用 payload.data.status 显示状态。
 
 图中从已进入传输层的加密业务请求开始。默认按 IP 限流在入口进行。以状态按钮发出的加密 GET 为例，Hook 解密请求，让路由返回就绪状态，再加密响应。
 
@@ -911,7 +944,7 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 
 #### 场景：加密子目录下的订单报告 API
 
-订单运营台部署在 `/console`，用共享契约的 `GET /orders/status` 为审计员提供订单状态。沿用第 5 步的加密与布局配置。在已有 Hook 中保留认证和访问策略，按下列方式挂载契约。示例从本地模块导入[共享契约示例](#kit-contract)中的 `contract` 和 `procedures`。
+订单运营台部署在 `/console`，用共享契约的 `GET /orders/status` 为审计员提供订单状态。在已有 Hook 中保留认证和访问策略，按下列方式挂载契约。示例从本地模块导入[共享契约示例](#kit-contract)中的 `contract` 和 `procedures`。
 
 ```ts
 // src/hooks.server.ts
@@ -958,7 +991,7 @@ export function createMeasuredPortalHandle(metrics: Middleware, config: Transpor
 }
 ```
 
-沿用[第 5 步](../getting-started/kit.md#orders-console-transport)的浏览器安装与状态按钮来验证计时。状态成功体为 `data.status: "ready"`。
+在现有 Hook 上按传输配置的例子启用加密。服务端和浏览器使用相同的协商路径，保留既有的会话与访问选项。
 
 <a id="kit-resolve-transport-config"></a>
 
@@ -991,7 +1024,7 @@ export const transport = kit.resolveTransportConfig({ excludePaths: ['/api/publi
 
 #### 场景：向浏览器提供密钥交换路径
 
-使用[第 4 步](../getting-started/kit.md#orders-console-access)的 `orders-http.ts` 读取并校验原有配置。然后按[第 5 步](../getting-started/kit.md#orders-console-transport)新增 `transport`，布局只返回公开值。本文中的完整请求路径包括构建挂载目录，`basePath` 由宿主代码传入。
+用已安装传输加密的客户端请求状态端点，核对中间件计时与解密后的 data.status。 [传输配置](../configuration/kit.md#transport-example)
 
 <a id="protocol-integrations"></a>
 

@@ -1,22 +1,43 @@
-# hai-framework 利用ガイド
+<a id="hai-framework-利用ガイド"></a>
+
+# Hai Framework ドキュメント
+
+Hai は、必要な機能を組み合わせて使う TypeScript アプリケーションフレームワークです。CLI で型付き API、認証・認可、データアクセスを備えたプロジェクトを作成し、必要に応じて AI を導入できます。既存プロジェクトには個々の `@h-ai/*` パッケージを追加できます。Fullstack テンプレートでは、Web、モバイル、デスクトップのクライアントが API コントラクトを共有します。
+
+[クイックスタート](getting-started/README.ja.md) [フレームワーク概要](overview/README.ja.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-初めて使う場合は[日本語の作成・配布手順](getting-started/workflow.ja.md)に沿って、アプリを作成し、起動してビルドします。API や設定を確認したい場合は、モジュール別のリファレンスを参照してください。ドキュメントサイトでは、翻訳待ちのページに案内を表示し、中国語の本文と原文へのリンクを掲載します。
+<a id="章構成"></a>
+<a id="start-by-task"></a>
+<a id="やりたいことから始める"></a>
 
-Core には日本語の[API リファレンス](function/core.ja.md)、[設定一覧](configuration/core.ja.md)、[データ構造](data/core.ja.md)があります。
+## 学習と開発
 
-## 章構成
+| セクション | できること |
+| --- | --- |
+| [概要](overview/README.ja.md) | フレームワークの機能を知り、アプリの構成や導入方法を選びます。 |
+| [クイックスタート](getting-started/README.ja.md) | ログインできる Web アプリを作成してローカルで起動します。 |
+| [チュートリアル](getting-started/tutorial.ja.md) | データ、API、認可、AI を組み合わせたアプリを手順に沿って作ります。 |
+| [開発ガイド](development/README.ja.md) | 画面、API、認証、トランザクション、ファイル、モデル、エージェントをアプリに組み込みます。 |
+| [デプロイと運用](operations/README.ja.md) | アプリのビルドとリリース、稼働確認、フィードバックや障害の調査を行います。 |
+| [コントリビューションガイド](governance/README.ja.md) | フレームワークやテンプレートを変更する際に、公開仕様、認可の境界、検証結果を確認します。 |
 
-1. [フレームワークを理解する](overview/README.ja.md)：能力、境界、必要な環境と[目的別の読み方](overview/reading-paths.ja.md)。
-2. [作成から最初の配布まで](getting-started/workflow.ja.md)：作成、起動、開発、ビルド、更新。
-3. [業務機能を開発する](development/README.ja.md)：API・データ、認証・UI、AI・外部連携。
-4. [分野別に設定を管理する](configuration/README.ja.md)：用途、既定値、値による違い、完全な例と実行画像。
-5. [配布と日常運用](operations/README.ja.md)：全量・増分、復旧条件、フィードバックと原因調査。
-6. [保守・安全性・受け入れ](governance/README.ja.md)：公開契約、資料の同期、検証できた範囲。
-7. [モジュールのデータ構造](data/README.ja.md)。パッケージごとにテーブル、列、キャッシュキー、保持期間を確認できます。
-8. [モジュールの機能](function/README.ja.md)。パッケージごとに公開 API、使用例、利用上の注意を確認できます。
+<a id="reference"></a>
+<a id="モジュールのリファレンス"></a>
 
-各パッケージの README からリファレンスを参照できます。個別の設定は設定一覧、複数パッケージを組み合わせる手順は分野別ガイドにあります。GitHub Pages はこの Markdown と `navigation.json` から生成されます。
+## 技術リファレンス
 
-最新の公開版は `pnpm view @h-ai/cli@latest version` または [npm](https://www.npmjs.com/package/@h-ai/cli?activeTab=versions) で確認してください。再現性が必要な場合は取得した版を固定し、main だけで公開済みとは判断しません。[検証説明](governance/verification.md)で実行済みと対象環境で必要な確認を分けています。
+モジュールごとのインターフェース、設定、保存データを確認します。 [リファレンス索引](reference/README.ja.md)
+
+| 調べたいこと | 参照先 |
+| --- | --- |
+| 設定ファイル、環境変数、既定値、上書き順 | [設定リファレンス](configuration/README.ja.md) |
+| モジュールの依存関係、公開メソッド、引数、戻り値、実行例 | [API リファレンス](function/README.ja.md) |
+| モジュールが管理するテーブル、キャッシュキー、ファイル | [データ構造](data/README.ja.md) |
+
+<a id="versions-and-examples"></a>
+
+## バージョンと実行例
+
+コマンドの `@latest` は npm の公開タグです。CLI を固定するには、`pnpm view @h-ai/cli@latest version` で取得したバージョンを作成コマンドに指定します。パッケージを導入する際は、プロジェクトにインストールされたバージョンの公開インターフェースを参照してください。 [動作環境](overview/environment.ja.md)

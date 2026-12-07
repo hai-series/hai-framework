@@ -16,7 +16,13 @@ Tools Runner（服务、目录、两阶段授权、回执投影）
 
 ## 快速开始
 
-用 `pnpm add @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner` 安装完整示例所需的包。先初始化 RelDB 和 Runner，再用 `toolsRunner.createService({ ...options, runner })` 登记工具服务。 [依赖和启动顺序](../../docs/usage/function/tools-runner.md#module-dependencies) · [可运行的任务服务](../../docs/usage/function/tools-runner.md#service-example)
+在使用本模块的项目中安装。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/tools @h-ai/tools-runner zod@^4
+```
+
+[依赖与接入顺序](../../docs/usage/function/tools-runner.md#module-dependencies) · [提交工具任务、用回执续查并验证取消](../../docs/usage/function/tools-runner.md#quick-start)
 
 ## 配置清单
 
@@ -24,8 +30,11 @@ Tools Runner（服务、目录、两阶段授权、回执投影）
 
 ## 功能说明
 
+[查 API 清单](../../docs/usage/function/tools-runner.md#api-reference)
+
 - `toolsRunner.createService(options)`：把工具集合变成可提交、查询、恢复和取消的服务；目录与授权分离，提交和执行各查一次授权。 [工具服务](../../docs/usage/function/tools-runner.md#services)
 - `toolsRunner.createJobTools(options)`：组装文档、Office、OCR、浏览器、网页、预览和视频容器工具；镜像由部署方准备，环境能力必须匹配。 [容器作业工具](../../docs/usage/function/tools-runner.md#job-tools)
+- `toolsRunner.runDocumentJob(input)` 在现有 Runner 处理器中执行固定离线文档作业，容器关闭后返回文本或待发布文件。 [容器作业工具](../../docs/usage/function/tools-runner.md#job-tools)
 - 嵌套编排：一个外层工具可以 `invoke` 多个容器作业，例如 `website_video` 组合 `web_capture` 与 `video_render`。 [视频编排](../../docs/usage/function/tools-runner.md#website-video)
 - 真实接入：agent 应用把服务投影成工作台 HTTP 与 MCP 入口，ACP 会话里的 agent 通过 MCP broker 调用同一套工具。 [工作台接入](../../docs/usage/function/tools-runner.md#agent-workbench)
 

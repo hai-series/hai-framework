@@ -1,3 +1,4 @@
+import { isAbsolute, normalize } from 'node:path'
 import { z } from 'zod'
 
 /** 节点、环境和池标识：1–100 个 ASCII 字母、数字、下划线、点或连字符。 */
@@ -43,6 +44,7 @@ const environment = z.strictObject({
   image: z.string().max(255).regex(/^(?:[\w.:/-]+@)?sha256:[a-f\d]{64}$/u),
   backend: z.literal('container').default('container'),
   architecture: z.enum(['x64', 'arm64']).optional(),
+  runtimeProfile: z.literal('nested-rootless-podman').optional(),
   capabilities: z.array(id).max(64).default([]),
   resources: resources.extend({
     pids: resources.shape.pids.min(2),
@@ -57,7 +59,7 @@ const environment = z.strictObject({
       'none',
       'default',
       'podman',
-    ].includes(value.network))
+    ].includes(value.network)).refine(value => !value.runtimeProfile || (value.resources.pids >= 32 && value.resources.memoryMiB >= 256 && value.resources.scratchMiB >= 256))
 
 /**
  * Runner 启动配置 Schema。执行节点 ID 在部署中保持唯一。
@@ -87,19 +89,28 @@ export const RunnerConfigSchema = z.strictObject({
   }),
   /** 每个执行节点的工具作业总并发，包括等待清理及未核验的作业，默认 4。 */
   toolMaxRunning: z.number().int().min(1).max(1000).default(4),
+  /** 每个执行节点不使用容器的工具作业总并发，默认 4。 */
+  hostToolMaxRunning: z.number().int().min(1).max(1000).default(4),
   leaseMs: z.number().int().min(1000).max(120_000).default(10_000),
   pollMs: z.number().int().min(10).max(1000).default(50),
   maxRunning: z.number().int().min(1).max(1000).default(8),
   maxRunningPerScope: z.number().int().min(1).max(1000).default(4),
   maxControlRunning: z.number().int().min(1).max(1000).default(8),
   maxQueued: z.number().int().min(1).max(100_000).default(5000),
+  /** 由部署者独占挂载的限额文件系统，执行节点专用。 */
+  podmanStorageSlots: z.array(z.string().max(512).refine(path =>
+    /^[\w./-]+$/u.test(path) && isAbsolute(path) && normalize(path) === path && !path.endsWith('/'))).max(32).default([]),
   maxEvents: z.number().int().min(1).max(100_000).default(10_000),
   /** 已结算任务、事件和幂等键的保留期限。未核验的 unknown 不受该期限影响。 */
   retentionMs: z.number().int().min(3_600_000).max(365 * 86_400_000).default(7 * 86_400_000),
   closeTimeoutMs: z.number().int().min(100).max(120_000).default(20_000),
   environments: z.array(environment).max(1000).default([]),
 }).refine(value => value.pollMs * 3 < value.leaseMs
-  && new Set(value.environments.map(entry => entry.id)).size === value.environments.length)
+  && new Set(value.environments.map(entry => entry.id)).size === value.environments.length
+  && new Set(value.podmanStorageSlots).size === value.podmanStorageSlots.length
+  && (!value.podmanStorageSlots.length || (value.engine === 'podman' && value.executor))
+  && value.environments.every(environment => !environment.runtimeProfile || !environment.network
+    || value.environments.filter(candidate => candidate.network === environment.network).length === 1))
 
 /**
  * 启动参数；默认执行角色，API 节点可单独关闭执行。
@@ -132,7 +143,8 @@ export const json = z.json()
 /**
  * 任务提交校验。
  * - `parentId` 非空时只允许控制子任务字段，节点、环境、资源、复用键和并发组必须省略。
- * - `warmPool` 只能与工具类别、环境、并发键一起使用，且不能覆盖单任务资源。
+ * - `warmPool` 只能与容器工具类别、环境、并发键一起使用，且不能覆盖单任务资源。
+ * - `host-tool` 使用宿主工具并发，不能指定容器或资源覆盖。
  * - 带环境时 `pids` 覆盖不得低于 2。
  * @example 模块内部上下文
  * ```ts
@@ -152,11 +164,10 @@ export const submitSchema = z.strictObject({
   resources: resources.partial().optional(),
   nodeId: id.optional(),
   parentId: z.string().regex(/^[\da-f]{64}$/u).optional(),
-  /** 仅可信服务提交工具类别；其节点资源与普通 Worker 分开核算。 */
-  capacityClass: z.enum(['default', 'tool']).default('default'),
+  /** 仅可信服务提交工具类别；容器和宿主工具均与普通 Worker 分开核算。 */
+  capacityClass: z.enum(['default', 'tool', 'host-tool']).default('default'),
   /** 使用已登记服务的单次预热池。 */
   warmPool: z.literal(true).optional(),
-  /** 同一 kind + key 的跨节点上限，部署变更期间采用最小活动值。 */
   /** 同一 kind + key 的跨节点并发上限；多个活动上限取最小值。 */
   concurrency: z.strictObject({
     key: id,
@@ -165,7 +176,9 @@ export const submitSchema = z.strictObject({
   reuseKey: z.string().min(1).max(200).optional(),
   queueTimeoutMs: timeout.default(300_000),
   runTimeoutMs: timeout.default(300_000),
-}).refine(value => !value.parentId || (!value.nodeId && !value.environmentId && !value.resources && !value.reuseKey && value.capacityClass === 'default' && !value.concurrency)).refine(value => !value.warmPool || (value.capacityClass === 'tool' && value.environmentId && value.concurrency && !value.resources)).refine(value => !value.environmentId || value.resources?.pids === undefined || value.resources.pids >= 2, {
+}).refine(value => !value.parentId || (!value.nodeId && !value.environmentId && !value.resources && !value.reuseKey && value.capacityClass === 'default' && !value.concurrency)).refine(value => !value.warmPool || (value.capacityClass === 'tool' && value.environmentId && value.concurrency && !value.resources)).refine(value => value.capacityClass !== 'host-tool' || (!value.environmentId && !value.resources), {
+  path: ['capacityClass'],
+}).refine(value => !value.environmentId || value.resources?.pids === undefined || value.resources.pids >= 2, {
   path: ['resources', 'pids'],
 })
 

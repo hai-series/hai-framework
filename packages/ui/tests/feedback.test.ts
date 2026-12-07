@@ -67,7 +67,9 @@ it('表单显示已配置的容量并拦住超大文件', async () => {
     target,
     props: {
       onsubmit,
-      limits: {
+      'data-testid': 'feedback-form',
+      'data-file-count': 0,
+      'limits': {
         maxBodyLength: 17,
         maxFiles: 1,
         maxFileBytes: 1024,
@@ -77,6 +79,8 @@ it('表单显示已配置的容量并拦住超大文件', async () => {
   })
   try {
     flushSync()
+    const form = target.querySelector('form[data-testid="feedback-form"]')
+    expect(form?.getAttribute('data-file-count')).toBe('0')
     expect(target.querySelector('textarea')?.maxLength).toBe(17)
     expect(target.textContent).toContain('1 KiB')
     expect(target.textContent).toContain('2 KiB')

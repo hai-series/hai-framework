@@ -1,9 +1,5 @@
 # hai-core — 详细用法
 
-HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 `httpStatus` 或状态非法时按 500 返回安全提示。手写业务错误须提供完整错误定义或显式状态，不能依赖缺省状态展示原文。
-
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 > `@h-ai/core` 是 hai-framework 的基础模块，提供配置管理、结构化日志、国际化、HaiResult 错误模型、Zod 校验错误本地化与模块生命周期工具。所有其他模块均依赖 core。
 
 ## 运行环境
@@ -617,7 +613,7 @@ logger.debug('Data fetched', { count: items.length })
 | `bigint` 和循环引用 | 控制台使用十进制字符串和 `[Circular]` 标记 |
 | context 输出 | pretty 追加 JSON 上下文，json 合并上下文到结构化 JSON 字符串 |
 
-云资源输出格式与部署配置消费见 [hai-deploy](../hai-deploy/SKILL.md)；这里的父节点覆盖规则同样适用。
+云资源输出与部署配置消费可查已交付的 `hai-deploy`。这里的父节点覆盖规则同样适用。
 
 ### URL 日志脱敏
 

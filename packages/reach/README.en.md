@@ -8,11 +8,13 @@ A notification module supporting multiple providers (email, SMS, API callbacks) 
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/reach`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/reach.en.md#quick-start).
+```sh
+pnpm add @h-ai/reach
+```
 
-[Dependencies and setup order](../../docs/usage/function/reach.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/reach.en.md#module-dependencies) · [Send a test notification through the console provider](../../docs/usage/function/reach.en.md#quick-start)
 
 ## Configuration Reference
 

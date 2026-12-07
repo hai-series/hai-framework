@@ -23,7 +23,7 @@ else {
   const steps = [
     ['install', '--frozen-lockfile'],
     ['typecheck'],
-    ['lint'],
+    // 根 build 负责先执行 lint，再构建。
     ['build'],
     ['test'],
     [

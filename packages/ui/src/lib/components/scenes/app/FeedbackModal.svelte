@@ -1,13 +1,14 @@
 <!-- @component FeedbackModal 提交反馈弹窗。 -->
 <script lang='ts'>
   import type { FeedbackLimits } from '@h-ai/api-contract/feedback'
+  import type { DataAttributes } from '../../../types.js'
   import type { CaptureFile, FeedbackCaptureDraft } from './feedback-functions.js'
   import type { FeedbackLimitsAction, FeedbackSubmitAction } from './feedback-types.js'
   import { FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
   import { untrack } from 'svelte'
   import { uiM } from '../../../messages.js'
   import { errorMessage } from '../../../toast.svelte.js'
-  import { portal } from '../../../utils.js'
+  import { getDataAttributes, portal } from '../../../utils.js'
   import Modal from '../../compounds/Modal.svelte'
   import Button from '../../primitives/Button.svelte'
   import { startBrowserFeedbackCapture } from './feedback-browser-capture.js'
@@ -17,7 +18,19 @@
   import FeedbackForm from './FeedbackForm.svelte'
   import FeedbackRecorder from './FeedbackRecorder.svelte'
 
-  interface Props {
+  /**
+   * 弹窗接收宿主提交函数。已登录时可用 captureKey 标识当前采集归属，账号切换时更新该值。
+   * @example
+   * ```ts
+   * import type { ComponentProps } from 'svelte'
+   * import { FeedbackModal } from '@h-ai/ui'
+   * import type { FeedbackSubmitAction } from '@h-ai/ui'
+   * function modalProps(onsubmit: FeedbackSubmitAction, captureKey: string): ComponentProps<typeof FeedbackModal> {
+   *   return { onsubmit, captureKey, open: true, 'data-testid': 'order-feedback-dialog' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
     open?: boolean
     onsubmit: FeedbackSubmitAction
     oncomplete?: (id: string) => void
@@ -25,7 +38,8 @@
     getLimits?: FeedbackLimitsAction
   }
 
-  let { open = $bindable(false), onsubmit, oncomplete, captureKey, getLimits }: Props = $props()
+  let { open = $bindable(false), onsubmit, oncomplete, captureKey, getLimits, ...restProps }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
   let settings = $state.raw<FeedbackLimits>()
   let limitsError = $state('')
   let limitsAttempt = $state(0)
@@ -129,7 +143,7 @@
 </script>
 
 <div use:portal class='contents' data-feedback-ignore style:display={recording ? 'none' : undefined}>
-  <Modal bind:open title={uiM('feedback_title')} size='lg' closeOnBackdrop={!busy} closeOnEscape={!busy} showClose={!busy} data-testid='feedback-submit-dialog'>
+  <Modal bind:open title={uiM('feedback_title')} size='lg' closeOnBackdrop={!busy} closeOnEscape={!busy} showClose={!busy} data-testid='feedback-submit-dialog' {...dataAttributes}>
     {#if open}
       {#if !settings}
         {#if limitsError}

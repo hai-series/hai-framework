@@ -8,9 +8,13 @@ A Capacitor native bridge for hai Framework mobile apps, with a unified API for 
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/capacitor.en.md#quick-start). [Dependencies and setup order](../../docs/usage/function/capacitor.en.md#module-dependencies).
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
+
+[Dependencies and setup order](../../docs/usage/function/capacitor.en.md#module-dependencies) · [Save and read a theme preference in a Capacitor app](../../docs/usage/function/capacitor.en.md#quick-start)
 
 ## Configuration Reference
 

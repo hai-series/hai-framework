@@ -61,7 +61,7 @@ Serv 自身创建 0 张数据库表。订单、报表等业务数据由应用保
 
 ## 缓存
 
-启用 Redis 限流时，Serv 和 Kit 都使用下表的一类键。设限流主体 `key` 为可信客户端 IP（默认）或应用生成的分组键。框架用 `SHA-256(JSON.stringify([namespace, windowMs, key]))` 生成十六进制 `digest`，Cache 在 Redis 键前添加 `keyPrefix`。多个实例连接同一 Redis 数据库，且前缀、命名空间、窗口和主体相同时，会更新同一条记录。进程内存储按进程计数；它不会写入 Redis。密钥登记和防重放记录由 [Crypto](crypto.md) 管理。 [限流接入](../getting-started/serv.md#orders-console-access)
+启用 Redis 限流时，Serv 和 Kit 都使用下表的一类键。设限流主体 `key` 为可信客户端 IP（默认）或应用生成的分组键。框架用 `SHA-256(JSON.stringify([namespace, windowMs, key]))` 生成十六进制 `digest`，Cache 在 Redis 键前添加 `keyPrefix`。多个实例连接同一 Redis 数据库，且前缀、命名空间、窗口和主体相同时，会更新同一条记录。进程内存储按进程计数；它不会写入 Redis。密钥登记和防重放记录由 [Crypto](crypto.md) 管理。 [限流配置](../configuration/serv.md#http-rate-limit)
 
 | 键或类别 | 用途 | 默认有效期与清理 |
 | --- | --- | --- |
@@ -130,6 +130,6 @@ Set-Cookie: hai_refresh_token=<redacted>; Path=/api/v1/auth/refresh; Max-Age=259
 }
 ```
 
-这是一次转写响应。页面可以将 `data.text` 放入备注输入框。若应用改用实时 WebSocket，短期一次性票据由 IAM 管理，票据只用于建连授权。 [语音 HTTP 教程](../getting-started/serv.md#orders-console-audio) · [IAM 票据记录](iam.md#cache-iam-ticket)
+这是一次转写响应。页面可以将 `data.text` 放入备注输入框。若应用改用实时 WebSocket，短期一次性票据由 IAM 管理，票据只用于建连授权。 [HTTP 语音接口](../function/serv.md#ai-media-procedures-api) · [IAM 票据记录](iam.md#cache-iam-ticket)
 
 实时票据响应包含 `ticket` 与 Unix 毫秒值 `expiresAt`，默认有效 30 秒。票据绑定用户与操作，建连时原子消费。启用 `serv.createIamAudio()` 时会重新检查 IAM 权限；连接仅在本次会话期间保存授权。

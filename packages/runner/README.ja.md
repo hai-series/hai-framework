@@ -8,11 +8,13 @@ Runner は Node.js のサーバー側で管理対象の Agent Worker とツー�
 
 ## クイックスタート
 
-`pnpm add @h-ai/runner @h-ai/reldb` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/runner.ja.md#quick-start)を参照してください。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
+```
 
-[依存関係と初期化順序](../../docs/usage/function/runner.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/runner.ja.md#module-dependencies) · [月次レポートのジョブを登録して進捗と結果を読む](../../docs/usage/function/runner.ja.md#quick-start)
 
 ## 設定一覧
 
@@ -28,6 +30,7 @@ Runner は Node.js のサーバー側で管理対象の Agent Worker とツー�
 - 役割の分離: API ノードは投入だけを行い、実行ノードが取得して結果を書き戻します。再起動後は `nodeId` で未確定のジョブを照合します。
 - 分離実行: 固定イメージとリソース上限でコマンドを実行し、`/output` の成果物やワークスペースのスナップショットを取得します。
 - ツールジョブとウォームプール: 頻繁に使うツール用に同時実行数とリソースを別枠で確保し、コンテナーを事前に起動します。結果不明のジョブは元のノードで照合して容量を解放します。
+- 認可された Codex の単一ターンタスクに、専用の Rootless Podman テストエンジンと容量制限付きファイルシステムを割り当てます。 [設定と受け入れ確認](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 ## データ構造
 

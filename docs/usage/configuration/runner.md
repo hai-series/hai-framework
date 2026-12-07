@@ -57,7 +57,7 @@ if (!started.success) {
 | `pollMs` | 整数，10–1000 毫秒，且 `pollMs × 3 < leaseMs` | `50` | 执行节点的后台调度轮询间隔 |
 | `closeTimeoutMs` | 整数，100–120000 毫秒 | `20000` | 从开始关闭起计算，覆盖数据库等待和资源清理 |
 
-只提交和查询任务的节点（`executor: false`）不轮询、不领取任务，`engine`、`capacity`、`toolCapacity`、`maxRunning`、`toolMaxRunning` 这些执行设置对它没有作用。它仍然要配置 `environments`：提交带 `environmentId` 的任务时，提交进程按本地的环境定义检查资源是否超出上限；登记预热池也要求环境已经登记。同一个环境的定义要在 API 节点和执行节点保持一致，Runner 用完整定义做匹配。两边不一致时任务会一直排到超时，提交时还可能直接得到 `NOT_FOUND`（该节点没有登记这个环境 ID）。
+只提交和查询任务的节点（`executor: false`）不轮询、不领取任务，`engine`、`capacity`、`toolCapacity`、`maxRunning`、`toolMaxRunning`、`hostToolMaxRunning` 这些执行设置对它没有作用。它仍然要配置 `environments`：提交带 `environmentId` 的任务时，提交进程按本地的环境定义检查资源是否超出上限；登记预热池也要求环境已经登记。同一个环境的定义要在 API 节点和执行节点保持一致，Runner 用完整定义做匹配。两边不一致时任务会一直排到超时，提交时还可能直接得到 `NOT_FOUND`（该节点没有登记这个环境 ID）。
 
 本工程 `apps/agent` 的 `config/_runner.yml` 就是按这个分工写的：`nodeId` 和 `executor` 由部署环境注入，默认 `executor: true`；只接请求的实例把 `executor` 改为 `false`。
 
@@ -122,7 +122,7 @@ retentionMs: 3600000
 | `maxQueued` | 整数，1–100000 | `5000` | 提交时检查共享数据库中的等待数量。无父任务的作业共用一份额度，控制子任务另有一份同等额度 |
 | `maxRunning` | 整数，1–1000 | `8` | 单节点普通任务并发上限 |
 | `maxControlRunning` | 整数，1–1000 | `8` | 单节点控制子任务并发上限 |
-| `maxRunningPerScope` | 整数，1–1000 | `4` | 同一主体在共享数据库中的活动任务上限。普通、工具和控制子任务分别计算 |
+| `maxRunningPerScope` | 整数，1–1000 | `4` | 同一主体在共享数据库中的活动任务上限。普通、容器工具、宿主工具和控制子任务分别计算 |
 | `capacity` | 资源对象 | 省略时采用下列四个默认值。显式填写时四项均必填 | 节点的普通任务总预算 |
 | `capacity.cpu` | 核心数，大于 0 且不超过 1024，可用小数 | `4` | 普通任务 CPU 预算 |
 | `capacity.memoryMiB` | 整数，16–2097152 MiB | `4096` | 普通任务内存预算 |
@@ -166,11 +166,13 @@ maxRunningPerScope: 2
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
 | `engine` | `"podman"` 或 `"docker"` | `"podman"` | 执行节点用于启动容器作业的本地引擎 |
+| `podmanStorageSlots` | 最多 32 个规范化 Linux 绝对路径 | `[]` | 执行节点的独立 ext4/XFS 挂载根。每个挂载独占一个运行任务 |
 | `environments` | 对象数组，最多 1000 项 | `[]` | 允许任务使用的容器环境。各环境的 `id` 必须唯一 |
 | `environments[].id` | 1–100 个 ASCII 字母、数字、下划线、点或连字符 | 每项必填 | 应用在提交时使用的 `environmentId` |
 | `environments[].image` | 最长 255 个字符的固定镜像引用 | 每项必填 | 使用本地镜像 ID `sha256:<64 位十六进制>` 或已准备的 `镜像名@sha256:<64 位十六进制>`。摘要使用小写字母 |
 | `environments[].backend` | 仅 `"container"` | `"container"` | 指定容器执行 |
 | `environments[].architecture` | `"x64"` 或 `"arm64"` | 可省略 | 指定时仅匹配该架构的执行节点 |
+| `environments[].runtimeProfile` | `"nested-rootless-podman"` | 可省略 | 为显式 ACP 单轮启用专属内层 Rootless Podman |
 | `environments[].capabilities` | 字符串数组，最多 64 项。元素格式与 `id` 一致 | `[]` | 供调用方选择环境或校验能力的标签 |
 | `environments[].resources` | 资源对象 | 每项必填 | 单次容器执行的四项资源上限 |
 | `environments[].resources.cpu` | 核心数，大于 0 且不超过 1024，可用小数 | 必填 | 容器 CPU 上限 |
@@ -242,11 +244,14 @@ environments:
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
 | `toolMaxRunning` | 整数，1–1000 | `4` | 单节点工具任务上限，计入预热预留、正在清理和待核验的作业 |
+| `hostToolMaxRunning` | 整数，1–1000 | `4` | 单节点宿主工具并发上限，计入正在清理和待核验的作业 |
 | `toolCapacity` | 资源对象 | 省略时采用下列四个默认值。显式填写时四项均必填 | 独立的工具作业总预算 |
 | `toolCapacity.cpu` | 核心数，大于 0 且不超过 1024，可用小数 | `1` | 工具作业 CPU 预算 |
 | `toolCapacity.memoryMiB` | 整数，16–2097152 MiB | `1024` | 工具作业内存预算 |
 | `toolCapacity.pids` | 整数，1–1048576 | `128` | 工具作业进程数预算 |
 | `toolCapacity.scratchMiB` | 整数，3–2097152 MiB | `512` | 工具作业临时空间预算 |
+
+可信工具服务使用 `capacityClass: 'host-tool'` 提交直接在宿主内运行的工具，并按独立的主体上限计数。启用这种提交前先更新执行节点，再更新提交端。
 
 <a id="tool-capacity-example"></a>
 

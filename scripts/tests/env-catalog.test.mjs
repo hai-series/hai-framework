@@ -131,4 +131,60 @@ describe('environment catalog', () => {
       }
     }
   })
+
+  describe('configuration consumption', () => {
+    it('does not generate settings rejected by the strict Core schema', () => {
+      const names = catalog.filter(entry => entry.module === 'core').map(entry => entry.name)
+      expect(names).toContain('HAI_CORE_LOGGING_LEVEL')
+      expect(names.some(name => /^HAI_CORE_(?:DEBUG|ID(?:_|$)|FEATURES(?:_|$)|SUPPORTEDLOCALES(?:_|$))/.test(name))).toBe(false)
+    })
+
+    it('preserves the actual reldb operationLog comment through schema object spreads', () => {
+      const description = byName.get('HAI_DB_OPERATIONLOG_MAXLENGTH')?.description
+      expect(description).toContain('安全数量摘要')
+      expect(description).toContain('0 表示省略摘要')
+      expect(description).toContain('永不记录 SQL 原文或参数值')
+    })
+
+    it('documents independent host bootstrap secrets without adding them to module configuration', async () => {
+      const adminExample = await readFile(path.join(root, 'apps/admin-console/.env.example'), 'utf8')
+      const h5Example = await readFile(path.join(root, 'apps/h5-app/.env.example'), 'utf8')
+      for (const name of ['HAI_AUDIT_ADMIN_PASSWORD', 'HAI_CONFIG_ADMIN_PASSWORD', 'HAI_BUSINESS_OPERATOR_PASSWORD']) {
+        expect(byName.get(name)).toMatchObject({ module: 'runtime', value: '' })
+        expect(adminExample).toContain(`${name}=''`)
+        expect(h5Example).not.toContain(name)
+      }
+    })
+
+    it('documents image arguments as Dockerfile inputs and preserves proxy mode boundaries', () => {
+      for (const name of ['HAI_NODE_IMAGE', 'HAI_NGINX_IMAGE']) {
+        const entry = byName.get(name)
+        expect(entry?.module).toBe('runtime')
+        expect(entry?.description).toContain('Dockerfile')
+        expect(entry?.description).toContain('--image-source')
+        expect(entry?.constraint).toContain('不是应用 .env 配置项')
+      }
+      expect(byName.get('HTTP_PROXY')?.constraint).toContain('镜像拉取仍取决于引擎代理')
+      expect(byName.get('NO_PROXY')?.constraint).toContain('none 模式清空')
+      expect(byName.get('ALL_PROXY')?.description).toContain('仅 inherit 模式原样传递')
+    })
+  })
+
+  describe('mysql environment contract', () => {
+    it('does not advertise unused timezone and preserves provider-specific acquisition bounds', () => {
+      expect(byName.has('HAI_DB_MYSQL_TIMEZONE')).toBe(false)
+      expect(byName.get('HAI_DB_POOL_ACQUIRETIMEOUT')?.constraint).toContain('PostgreSQL >=0')
+      expect(byName.get('HAI_DB_POOL_ACQUIRETIMEOUT')?.constraint).toContain('MySQL 1–2147483647')
+      expect(byName.get('HAI_DB_POOL_QUEUELIMIT')?.value).toBe('1000')
+      expect(byName.get('HAI_DB_POOL_MIN')?.description).toContain('PostgreSQL')
+      expect(byName.get('HAI_DB_POOL_IDLETIMEOUT')?.description).toContain('PostgreSQL')
+    })
+
+    it('documents strict TLS defaults and forbids hidden URL options', () => {
+      expect(byName.get('HAI_DB_SSL_VERIFYIDENTITY')?.value).toBe('true')
+      expect(byName.get('HAI_DB_SSL_REJECTUNAUTHORIZED')?.value).toBe('true')
+      expect(byName.get('HAI_DB_SSL_KEY')?.description).toContain('PEM')
+      expect(byName.get('HAI_DB_URL')?.description).toContain('query/fragment')
+    })
+  })
 })

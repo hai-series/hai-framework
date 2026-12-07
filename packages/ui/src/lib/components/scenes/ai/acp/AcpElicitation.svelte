@@ -13,9 +13,28 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpElicitationRequest, AcpElicitationResponse, AcpElicitationValue } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Button from '../../../primitives/Button.svelte'
+
+  /**
+   * 显示需要用户回应的请求。数据属性透传到请求区块。
+   * @example 模块内部上下文
+   * ```ts
+   * function requestProps(request: AcpElicitationRequest, onrespond: Props['onrespond']): Props {
+   *   return { request, onrespond, 'data-testid': 'agent-input-request' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    agentName?: string
+    request: AcpElicitationRequest
+    onrespond: (response: AcpElicitationResponse) => void
+    pending?: boolean
+    disabled?: boolean
+  }
 
   const {
     agentName,
@@ -23,13 +42,9 @@
     onrespond,
     pending = false,
     disabled = false,
-  }: {
-    agentName?: string
-    request: AcpElicitationRequest
-    onrespond: (response: AcpElicitationResponse) => void
-    pending?: boolean
-    disabled?: boolean
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const titleId = $props.id()
   const dateTimePattern = String.raw`\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|(\+|-)\d{2}:\d{2})`
@@ -126,7 +141,7 @@
   }
 </script>
 
-<section aria-labelledby={titleId} aria-busy={pending} class='grid min-w-0 gap-2 rounded-box border border-base-300 p-3'>
+<section aria-labelledby={titleId} aria-busy={pending} class='grid min-w-0 gap-2 rounded-box border border-base-300 p-3' {...dataAttributes}>
   <h3 id={titleId} class='text-sm font-semibold'>{agentName
     ? uiM('acp_elicitation_agent', { name: agentName })
     : uiM('acp_elicitation')}</h3>

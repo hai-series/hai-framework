@@ -2,7 +2,7 @@
 
 [简体中文](serv.md) · [English](serv.en.md)
 
-[設定ハンドブック](README.ja.md) · [API リファレンス](../function/serv.ja.md) · [データ構造](../data/serv.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md#quick-start)
+[設定ハンドブック](README.ja.md) · [API リファレンス](../function/serv.ja.md) · [データ構造](../data/serv.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
 ## 設定の読み込み
 
@@ -111,7 +111,7 @@ http:
         allowIps: [203.0.113.0/24]
 ```
 
-許可したネットワークからプロキシを経由して `GET /api/v1/external/reports` を実行し、HTTP 200 を確認します。別のネットワークでは 403 になります。サブディレクトリーに配置する場合は規則にプレフィックスを含む完全なパスを指定します。プローブにも制限が必要なときは、プローブ用の規則か共通条件を追加します。 [取引先向けレポートの設定](../getting-started/serv.ja.md#orders-console-access)
+許可したネットワークからプロキシを経由して `GET /api/v1/external/reports` を実行し、HTTP 200 を確認します。別のネットワークでは 403 になります。サブディレクトリーに配置する場合は規則にプレフィックスを含む完全なパスを指定します。プローブにも制限が必要なときは、プローブ用の規則か共通条件を追加します。
 
 <a id="time-window-example"></a>
 
@@ -164,7 +164,7 @@ http:
 
 `HAI_SERV_HTTP_RATELIMIT` で設定全体を上書きできます。個別の項目には `HAI_SERV_HTTP_RATELIMIT_WINDOWMS` と `HAI_SERV_HTTP_RATELIMIT_MAXREQUESTS` を使います。
 
-注文運用コンソールを起動し、同じ接続元から 10 秒以内に `GET /api/v1/status` を 3 回呼び出します。最初の 2 回は 200 で残り回数は 1、0、3 回目は 429 になります。`Retry-After` に示された秒数を待って再試行し、200 に戻ることを確認します。実際の待ち受け先とデプロイ先のプレフィックスを使います。 [設定と起動の例](../getting-started/serv.ja.md#orders-console-access)
+注文運用コンソールを起動し、同じ接続元から 10 秒以内に `GET /api/v1/status` を 3 回呼び出します。最初の 2 回は 200 で残り回数は 1、0、3 回目は 429 になります。`Retry-After` に示された秒数を待って再試行し、200 に戻ることを確認します。実際の待ち受け先とデプロイ先のプレフィックスを使います。
 
 <a id="cors"></a>
 
@@ -226,7 +226,7 @@ cors:
 
 #### HTTPS でサインインして更新 Cookie を確認する
 
-`refreshCookie` を有効にしている場合は、本番サーバーの環境で `HAI_SERV_REFRESH_COOKIE_SECURE=true` を維持します。同一サイトの HTTPS 画面からサインインし直し、ログインまたは更新レスポンスの `Set-Cookie` に `Secure`、`HttpOnly`、`SameSite=Strict` があることをブラウザーで確認します。Cookie 対応の API Client はアクセストークンの期限が切れたときに更新します。この Strict Cookie の認証方式では、画面と API を同じサイトに置きます。 [サインイン、更新、サインアウト](../getting-started/serv.ja.md#orders-console-iam)
+`refreshCookie` を有効にしている場合は、本番サーバーの環境で `HAI_SERV_REFRESH_COOKIE_SECURE=true` を維持します。同一サイトの HTTPS 画面からサインインし直し、ログインまたは更新レスポンスの `Set-Cookie` に `Secure`、`HttpOnly`、`SameSite=Strict` があることをブラウザーで確認します。Cookie 対応の API Client はアクセストークンの期限が切れたときに更新します。この Strict Cookie の認証方式では、画面と API を同じサイトに置きます。 [サインイン、更新、サインアウト](../getting-started/kit.ja.md#orders-console-iam)
 
 <a id="transport"></a>
 
@@ -242,7 +242,7 @@ cors:
 | `transport.excludePaths` | `/` で始まる完全なパスの配列 | `[]` | パスとその配下を通信暗号化から除外する。明示的な `encryption: required` のパスルールが優先。 |
 | `transport.keyExchangePath` | オリジン直下を基準とする絶対パス | `"/api/v1/_hai/key-exchange"` | 鍵交換用の公開 POST パス。各セグメントには半角英数字、`_`、`-`、`.` を使用できます。`.` または `..` のみのセグメント、空のセグメント、末尾のスラッシュ、パーセントエンコード、クエリ、フラグメントは無効です。 |
 
-クライアントには HTTPS で提供します。 管理されたデプロイでは、サーバーだけに非公開の環境変数 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` を渡します。起動時に鍵リングを解析、確認してから、キャッシュに接続して鍵レジストリを準備します。ブラウザーには交換パスなど公開可能なクライアント設定を渡します。複数インスタンスではレジストリを共有し、時刻条件をそろえます。 [鍵リングの設定](crypto.ja.md) · [サーバーとブラウザーの設定](../getting-started/serv.ja.md#orders-console-transport)
+クライアントには HTTPS で提供します。 管理されたデプロイでは、サーバーだけに非公開の環境変数 `HAI_CRYPTO_TRANSPORT_SERVERKEYRING` を渡します。起動時に鍵リングを解析、確認してから、キャッシュに接続して鍵レジストリを準備します。ブラウザーには交換パスなど公開可能なクライアント設定を渡します。複数インスタンスではレジストリを共有し、時刻条件をそろえます。 [鍵リングの設定](crypto.ja.md)
 
 <a id="transport-example"></a>
 

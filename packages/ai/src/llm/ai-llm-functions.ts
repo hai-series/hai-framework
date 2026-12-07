@@ -2,13 +2,12 @@
  * @h-ai/ai — LLM 子功能工厂
  *
  * 根据配置的 API 协议选择 Provider，组装 LLM 操作接口。
- * 同时导出工具与流处理的纯函数包装器（不依赖配置，可独立使用）。
  * @module ai-llm-functions
  */
 
 import type { HaiResult } from '@h-ai/core'
 
-import type { AIConfig } from '../ai-config.js'
+import type { AIConfig, LLMConfig } from '../ai-config.js'
 import type {
   AIRelStore,
   InteractionScope,
@@ -25,9 +24,7 @@ import type {
   ChatRecord,
   GenerateObjectRequest,
   LLMOperations,
-  StreamOperations,
   TokenUsage,
-  ToolsOperations,
 } from './ai-llm-types.js'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
@@ -36,13 +33,7 @@ import { aiM } from '../ai-i18n.js'
 import { HaiAIError } from '../ai-types.js'
 import { updateSessionInfo } from '../store/ai-store-session.js'
 import { createJsonFieldPreview } from './ai-llm-json-preview.js'
-import {
-  collectStream,
-  createSSEDecoder,
-  createStreamProcessor,
-  encodeSSE,
-} from './ai-llm-stream.js'
-import { adaptToolRegistry } from './ai-llm-tool.js'
+import { createStreamProcessor } from './ai-llm-stream.js'
 import { createLLMProvider } from './providers/ai-llm-provider-router.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'llm' })
@@ -62,7 +53,7 @@ const logger = core.logger.child({ module: 'ai', scope: 'llm' })
  */
 export interface AILLMStores {
   /** 可维护模型清单提供的请求配置快照。 */
-  resolveConfig?: () => Promise<AIConfig>
+  resolveConfig?: (request?: ChatCompletionRequest) => Promise<LLMConfig>
   /** 对话记录存储（可选；未传入时不记录） */
   recordStore?: AIRelStore<ChatRecord>
   /** 会话信息存储（可选；未传入时 listSessions 返回空） */
@@ -70,41 +61,20 @@ export interface AILLMStores {
 }
 
 /**
- * LLM 子功能创建结果
+ * 创建 LLM 对话、模型列表和历史操作。
  *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * function encodeMessage(functions: AILLMFunctions): string {
- *   return functions.stream.encodeSSE({ event: 'message', data: '你好' })
- * }
- * ```
- */
-export interface AILLMFunctions {
-  /** LLM 操作接口（对话 / 流式对话 / 模型列表 / 历史 / 会话） */
-  llm: LLMOperations
-  /** 模型工具协议适配接口 */
-  tools: Pick<ToolsOperations, 'adapt'>
-  /** 流处理操作接口（流处理器 / SSE 编解码） */
-  stream: StreamOperations
-}
-
-/**
- * 创建 LLM 相关的全部子功能
- *
- * 根据配置的 API 协议选择 Provider，组装 LLM、工具、流处理三个操作接口。
  * 若传入 `deps.recordStore`，chat 调用会自动保存 ChatRecord。
  *
  * @param config - 校验后的 AI 配置
  * @param deps - 可选依赖（记录存储、会话存储）
- * @returns `{ llm, tools, stream }` 三个操作接口
+ * @returns LLM 操作接口
  *
  * @example
  * ```ts
  * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
  * async function ask(config: AIConfig, stores: AILLMStores) {
- *   const functions = createAILLMFunctions(config, stores)
- *   const result = await functions.llm.chat({ messages: [{ role: 'user', content: '你好' }], objectId: 'user-1', sessionId: 'session-1' })
+ *   const llm = createAILLMFunctions(config, stores)
+ *   const result = await llm.chat({ messages: [{ role: 'user', content: '你好' }], objectId: 'user-1', sessionId: 'session-1' })
  *   if (!result.success) throw new Error(result.error.message)
  *   return result.data
  * }
@@ -113,20 +83,9 @@ export interface AILLMFunctions {
 export function createAILLMFunctions(
   config: AIConfig,
   deps?: AILLMStores,
-): AILLMFunctions {
-  let provider = createLLMProvider({ config })
-  let signature = JSON.stringify(config.llm)
-  async function currentProvider() {
-    if (!deps?.resolveConfig)
-      return provider
-    const snapshot = await deps.resolveConfig()
-    const next = JSON.stringify(snapshot.llm)
-    if (next !== signature) {
-      provider = createLLMProvider({ config: snapshot })
-      signature = next
-    }
-    return provider
-  }
+): LLMOperations {
+  const provider = createLLMProvider({ config })
+  const resolveConfig = deps?.resolveConfig
   const recordStore = deps?.recordStore
   const sessionStore = deps?.sessionStore
   let recordSeq = 0
@@ -201,7 +160,7 @@ export function createAILLMFunctions(
     logger.debug('LLM chat started', context)
     let result: HaiResult<ChatCompletionResponse>
     try {
-      result = await (await currentProvider()).chat(request)
+      result = await provider.chat(request, await resolveConfig?.(request))
     }
     catch {
       return core.err(
@@ -297,8 +256,15 @@ export function createAILLMFunctions(
     let usage: TokenUsage | undefined
     let contentLength = 0
 
+    let llmConfig: LLMConfig | undefined
     try {
-      for await (const chunk of (await currentProvider()).chatStream(request)) {
+      llmConfig = await resolveConfig?.(request)
+    }
+    catch (cause) {
+      throw new Error(aiM('ai_resourceOperationFailed'), { cause })
+    }
+    try {
+      for await (const chunk of provider.chatStream(request, llmConfig)) {
         streamId ||= chunk.id
         resolvedModel ||= chunk.model
         usage = chunk.usage ?? usage
@@ -428,12 +394,12 @@ export function createAILLMFunctions(
     }
   }
 
-  const llm: LLMOperations = {
+  return {
     chat: chatWithRecord,
     chatStream: chatStreamWithRecord,
     listModels: async () => {
       try {
-        return await (await currentProvider()).listModels()
+        return await provider.listModels(await resolveConfig?.())
       }
       catch {
         return core.err(
@@ -653,18 +619,4 @@ export function createAILLMFunctions(
       )
     },
   }
-
-  const tools: Pick<ToolsOperations, 'adapt'> = {
-    adapt: adaptToolRegistry,
-  }
-
-  const stream: StreamOperations = {
-    createProcessor: createStreamProcessor,
-    createJsonFieldPreview,
-    collect: collectStream,
-    createSSEDecoder,
-    encodeSSE,
-  }
-
-  return { llm, tools, stream }
 }

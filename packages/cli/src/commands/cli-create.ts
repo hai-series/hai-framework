@@ -597,17 +597,13 @@ export async function createProject(options: CreateProjectOptions): Promise<void
       'mobile-app': 'Mobile',
       'fullstack': 'Fullstack',
     } as const)[resolvedOptions.appType]}Name`, { locale: 'zh-CN' })
+    const buildReadme = generateImageReadme(resolvedOptions.packageManager, resolvedOptions.deploy)
     const readmeContent = resolvedOptions.appType === 'fullstack'
-      ? generateFullstackReadme(resolvedOptions.name, resolvedOptions.packageManager, resolvedOptions.frontends, resolvedOptions.features.includes('feedback'))
+      ? generateFullstackReadme(resolvedOptions.name, resolvedOptions.packageManager, resolvedOptions.frontends, resolvedOptions.features.includes('feedback'), buildReadme)
       : resolvedOptions.appType === 'api'
-        ? generateApiWorkspaceReadme(resolvedOptions.name, resolvedOptions.packageManager)
-        : generateReadme(resolvedOptions.name, appTypeLabel, resolvedOptions.packageManager, resolvedOptions.appType)
-    await writeFile(
-      path.join(projectPath, 'README.md'),
-      resolvedOptions.deploy === false
-        ? readmeContent.replace(/### 构建与部署[\s\S]*?(?=\n#{2,3} |$)/, `### 构建\n\n${getRunCommand(resolvedOptions.packageManager, 'build')}\n${getImageBuildCommand(resolvedOptions.packageManager)}\n\n本项目创建时关闭了部署工具。\n`)
-        : readmeContent,
-    )
+        ? generateApiWorkspaceReadme(resolvedOptions.name, resolvedOptions.packageManager, buildReadme)
+        : generateReadme(resolvedOptions.name, appTypeLabel, resolvedOptions.packageManager, resolvedOptions.appType, buildReadme)
+    await writeFile(path.join(projectPath, 'README.md'), readmeContent)
 
     spinner.succeed()
 
@@ -1402,93 +1398,92 @@ function generateAiDevelopmentReadme(): string {
 `
 }
 
-/** 生成各类工程共用的配置与命令说明，放在开发/部署章节之间。 */
-function generateEnvironmentReadme(pm: 'pnpm' | 'npm' | 'yarn'): string {
+/** 按工程实际的环境文件目录和启动方式生成说明。 */
+function generateEnvironmentReadme(pm: 'pnpm' | 'npm' | 'yarn', appType: AppType, envDirectory = '.'): string {
+  const location = envDirectory === '.'
+    ? '工程根目录'
+    : `\`${envDirectory}/\``
   return `### 分环境配置
 
-运行参数在 \`.env.example\` 中逐项说明用途、枚举和范围。\`.env\` 为公共基础，\`.env.dev\` / \`.env.test\` / \`.env.prod\` 为环境覆盖，均提交 Git；\`.env.local\` 为本机私有覆盖，不提交 Git。优先级为进程 > \`.env.<mode>.local\` > \`.env.local\` > \`.env.<mode>\` > \`.env\` > YAML。同来源先父 JSON 后细项，高来源整段替换先清除低来源细项。YAML 显式引用 \`HAI_<配置名>_<路径>\` 并保留本地回退，camelCase 不拆词。完整命令、加载优先级和 Provider 切换见 [环境配置](.agents/skills/hai-app-create/development.md#环境配置)。
+环境文件位于${location}。先查阅 \`.env.example\`，再将公共设置写入 \`.env\` 或 \`.env.dev\`、\`.env.test\`、\`.env.prod\`。本机私有值放入 Git 忽略的 \`.env.local\` 或 \`.env.<mode>.local\`。优先级为进程 > 模式私有 > 全局私有 > 模式公共 > 基础 > YAML。设置结构、覆盖示例和 Provider 说明见 [环境配置](.agents/skills/hai-app-create/development.md#环境配置)。
 
-依赖只包含模板实际使用的模块；config 与 \`.env.example\` 保留所有模块的完整参考，未启用项以注释提供，不进入公共环境默认值。新增功能时添加依赖、启用所需配置，再接入初始化、反序关闭和业务代码；安装依赖不会自动接入模块。纯客户端的服务端配置仅供后续后端集成参考，秘密不得注入浏览器。
-
-生产 .env.prod 按已启用模块选择共享 PostgreSQL（明确选择 MySQL 时保留）、Redis、S3、Qdrant，默认使用 Compose 内部服务名 db/cache/storage/vecdb。密码、S3 凭据、模型 Key 与受保护 Qdrant 的 Key 只由私有环境注入；容器外运行覆盖内部连接地址。生产 Reach 必须注入真实 HAI_REACH_PROVIDERS JSON，公共空数组会拒绝启动。后续通过 hai add ai 补齐 db+vecdb 依赖时，还须在应用入口接入初始化和反序关闭，不能仅安装依赖。
+${appType === 'mobile-app'
+  ? '移动端只读取客户端所需的公开配置。将服务端凭据保留在 API 工程的私有环境中。'
+  : '配置目录提供未启用模块的注释示例。接入新模块时，安装依赖、启用所需配置，再实现初始化、反序关闭和业务调用。生产环境按已启用模块接入共享服务，连接凭据通过私有环境注入。'}
 
 | 用途 | 命令 |
 | --- | --- |
-| 开发 / 测试模式 / 生产模式预览 | \`${getRunCommand(pm, 'dev')}\` / \`dev:test\` / \`dev:prod\` |
+| 开发启动 | \`${getRunCommand(pm, 'dev')}\` |
+| 使用测试 / 生产配置开发 | \`${getRunCommand(pm, 'dev:test')}\` / \`${getRunCommand(pm, 'dev:prod')}\` |
 | 类型检查（check 为别名） | \`${getRunCommand(pm, 'typecheck')}\` |
-| 检查 / 自动修复格式 | \`${getRunCommand(pm, 'lint')}\` / \`lint:fix\` |
-| 源码构建 / 镜像构建 | \`${getRunCommand(pm, 'build')}\` / \`${getImageBuildCommand(pm)}\` |
-| 单元测试 / 监听 / 浏览器验收 | \`${getRunCommand(pm, 'test')}\` / \`test:watch\` / \`test:e2e\` |
-| Node 服务按环境启动（构建后） | \`${getRunCommand(pm, 'start')}\` / \`start:test\` / \`start:prod\` |
-
-Vite 客户端使用 \`preview\` 预览静态产物，Node 服务使用 \`start\`；纯 contract/shared 库只提供适用的构建和质量命令。API workspace 的环境文件位于 \`apps/<name>-serv\`，fullstack 位于工程根。`
+| 检查 / 自动修复格式 | \`${getRunCommand(pm, 'lint')}\` / \`${getRunCommand(pm, 'lint:fix')}\` |
+| 源码构建 | \`${getRunCommand(pm, 'build')}\` |
+| 单元测试 / 监听 / 端到端测试 | \`${getRunCommand(pm, 'test')}\` / \`${getRunCommand(pm, 'test:watch')}\` / \`${getRunCommand(pm, 'test:e2e')}\` |
+${appType === 'mobile-app'
+  ? `| 构建后预览 Web 客户端 | \`${getRunCommand(pm, 'preview')}\` |`
+  : `| 构建后启动 Node 服务 | \`${getRunCommand(pm, 'start:test')}\` / \`${getRunCommand(pm, 'start')}\`（生产配置） |`}`
 }
 
-/** 生成与项目脚本一致的构建、离线交付和增量更新说明。 */
-function generateBuildDeploymentReadme(pm: 'pnpm' | 'npm' | 'yarn', appDir: string): string {
-  const hai = pm === 'npm'
-    ? 'npm exec -- hai'
-    : pm === 'yarn'
-      ? 'yarn hai'
-      : 'pnpm exec hai'
-  return `### 构建与部署
+/** 生成镜像构建说明；有部署脚本时再提供部署命令。 */
+function generateImageReadme(pm: 'pnpm' | 'npm' | 'yarn', deploy: boolean): string {
+  const images = `### 镜像构建
 
-创建时默认包含部署工具；不需要时使用 hai create --no-deploy。
-后端serv、浏览器站点web（静态或SSR）、手机原生包app、桌面原生包desktop。--images/--services使用serv/web，--target app/desktop用于原生交付。镜像和容器身份取工程根package.json.name，去scope、转小写并归一化字符；缺失或无效时报错，不使用目录名。镜像制品使用格式 5，记录 primaryService、hasWeb 和 webBasePath；域名根目录的 webBasePath 为空字符串。只有同时包含 serv 与 web 时才生成同源 API 代理。完整部署按 Compose 项目更新容器并保留数据卷。
-
-网站地址含/yyy/等目录时，在构建进程显式设置PUBLIC_BASE_PATH=/yyy，默认空字符串；不从私有dotenv读取。SvelteKit编译时固定base，Vite默认相对资源与hash路由；API地址独立配置。Docker网站制品由SDK处理代理与健康路径，使用匹配CLI/Deploy；所有部分构建保持同一目录，即使只构建serv。目录变化使用全量部署，操作和验证见[网站挂载目录](.agents/skills/hai-build/paths.md)。
-
-自建S3的内部endpoint与浏览器publicEndpoint分开。publicEndpoint可设置为https://example.com/delivery/files等带目录地址，不含桶名、凭据或查询；返回URL保留桶名，Web Nginx或SSR/API gateway去掉入口前缀，保留原始S3路径、Host与查询后直接转发storage，大文件不经过Serv。外层代理保留完整入口路径，不重复去前缀；外部S3/CORS按实际服务配置，Local不公开私有目录。增加网关、改变桶或公开地址时全量部署，应用增量与回滚保持原配置；详见[存储使用规范](.agents/skills/hai-storage/SKILL.md)。
-每个镜像对应 images/ 中一个 Dockerfile，根 hai.json 的 build 分区指定文件，deploy 分区保存整个项目的部署配置。
-镜像构建可加 --image-source cn --npm-source cn，分别选择中国大陆镜像源与 npm 源；还支持 official/custom。首次交互选择保存到 hai.json.build.sources，--yes 复用配置，未配置时使用官方源。代理用 --proxy-mode inherit|system|custom|none，自定义配合 --proxy-url；Docker/Podman 引擎拉取代理需在引擎侧设置，构建容器会单独检查代理可达性。自定义源和旧工程 Dockerfile 更新见 .agents/skills/hai-build/reference.md 的下载源与代理说明。
-下载、安装和整理生产依赖复用同一份包缓存与 SQLite 驱动缓存，依赖安装先于源码复制。前后端默认最多并行构建两项，--concurrency 1可降低资源占用。运行镜像去除应用自身的声明文件、源码映射和说明文件。
-默认容器用于 CPU 运行或连接远程 AI 服务，不额外下载 GPU 运行库；需要使用部署机器上的 GPU 时，自行定制镜像和容器运行参数。
+先启动 Docker 或 Podman。从工程根执行以下命令，CLI 按 \`hai.json\` 中的 \`build.images\` 选择 Dockerfile，并将制品归档到 \`.hai/build/docker/\`。
 
 \`\`\`sh
-${getRunCommand(pm, 'build')}
 ${getImageBuildCommand(pm)}
-# 构建和部署一次完成
-${hai} deploy ${appDir} --env test --build
-# 复用已有镜像；只生成完整离线包及跨平台部署脚本
-${hai} deploy ${appDir} --env prod --bundle-only
-# 只更新前端（工程存在 web 镜像时）
-${getImageBuildCommand(pm)} --images web
-${hai} deploy ${appDir} --env prod --services web
 \`\`\`
 
-源码与镜像构建不读取部署环境。产物位于 .hai/build/docker/build-<工程>-image-YYYYMMDD-HHmmss-<随机串>-<版本>，用 --artifact-dir 精确选择。latest 保存批次相对目录。
-应用根 package.json.version 驱动版本，同版本允许重新构建和发布；清单记录独立构建编号与校验和。
-完整离线包自动携带自建中间件镜像；准备中间件镜像需要构建机有可用 Podman/Docker，缺镜像时在打包阶段拉取。
-服务器需要 Linux、Docker/Podman、Docker Compose v2 或 podman-compose 1.6.0 及以上、sh、tar、sha256sum、awk、curl、util-linux flock 和支持 flock 的文件系统，启动阶段不联网拉取。
-固定 .deploy.lock 内核锁覆盖部署及恢复；禁止删除或替换，所有持有进程退出或重启后自动释放。强杀后须核对结果文件、current 和容器状态，再用新包恢复。
-每次离线交付生成独立目录，默认tar.gz（显式--output release.tar可保留未压缩），外层仅含归档、deploy.ps1（Windows）、deploy.sh（Linux/macOS）、deploy-target.json、read-target.awk、deploy-local.sh 和 README.txt；Compose、运行环境和清单仅在归档内，README不重复。中间件归档按镜像内容ID缓存并在复用前验证摘要。成功后清理本次incoming上传与解包目录，release保留恢复配置和状态，镜像由引擎保存。交互式打包在构建和中间件配置后最后询问是否保存或修改 SSH 信息，写入 .env.<环境>.local 并用于本次和后续 target；--yes 复用已有配置，复制整个目录即可。脚本按已保存的 SSH 参数上传、导入、启动并验证 HTTP或HTTPS。
-部署向导可选已有PEM证书与私钥路径（相对工程根，校验后复制到私有包）或Let’s Encrypt。官方Certbot申请并每12小时检查续期，Nginx自动重载；需要条款确认、真实邮箱、公网DNS、80端口及CA网络。HTTPS默认443、HTTP跳转开启，未配置仍为HTTP；启停或改模式/域名/端口/本地证书须全量。证书状态保留在服务器并备份，隔离目标使用已有证书。--plan中的root表示工程根，serviceDir表示部署服务源码与配置目录。
-完全隔离时复制整个交付目录，运行 sh deploy-local.sh 自动解包并部署；可传入部署目录覆盖默认位置。
-Node 后端启动时读取服务器 config/.env.runtime，应用配置和托管连接合并在此；修改细项后重启后端即可。同源细项覆盖 JSON，配置目录只读挂载到 /run/hai/config，原子替换文件也能读取。归档仅有 apply.sh、manifest.json、config/、images/、.hai/ 五个顶层入口；完整 Compose、加载器、原生环境、代理/TLS、策略和校验和位于 .hai/，辅助脚本内嵌 apply.sh。Web/中间件局部更新保留应用文件，失败先恢复应用配置再恢复服务；长期修改同步源环境。端口、挂载、Node 启动参数和代理变更需部署。
-部分更新要求已有成功的完整部署，保留未选服务及数据卷；失败返回非零退出码，已有部署尝试恢复选中服务。
-中间件连接齐全时使用 --skip-middleware 跳过配置向导。包中包含私有配置，不提交 Git。
-`
+需要选择镜像、换下载源或构建子目录站点时，见 [构建参考](.agents/skills/hai-build/reference.md#镜像和制品) 和 [网站挂载目录](.agents/skills/hai-build/paths.md)。`
+  if (!deploy)
+    return images
+
+  const deployCommand = pm === 'npm'
+    ? 'npm run deploy --'
+    : `${pm} run deploy`
+  return `${images}
+
+### 部署
+
+完整部署使用工程根 \`hai.json\` 的 \`deploy\` 配置。构建和部署可以一次执行，也可以用已有镜像制品生成离线交付包。
+
+\`\`\`sh
+# 构建并部署到测试环境
+${deployCommand} --env test --build
+# 为生产环境生成离线交付包
+${deployCommand} --env prod --bundle-only
+\`\`\`
+
+离线包包含运行配置和部署脚本，应按私有制品管理。服务器前置、增量更新和恢复步骤见 [部署指南](.agents/skills/hai-deploy/SKILL.md)。`
 }
 
-function generateReadme(name: string, appTypeLabel: string, pm: 'pnpm' | 'npm' | 'yarn', appType: AppType): string {
+function generateReadme(name: string, appTypeLabel: string, pm: 'pnpm' | 'npm' | 'yarn', appType: AppType, buildReadme: string): string {
   const install = getInstallCommand(pm)
+  const preview = `${getRunCommand(pm, 'preview')}${pm === 'npm'
+    ? ' --'
+    : ''} --mode test`
+  const mobile = appType === 'mobile-app'
   const staticWebsite = appType === 'website'
     ? `### 静态网站与 GitHub Pages
 
-默认使用Node SSR，只安装展示功能所需的Core/Kit/UI，可直接切换静态发布；完整注释配置不启用模块。后续新增的服务端业务依赖、初始化及API/actions须先移除，已有动态模块不能仅打开开关静态发布。
+Website 默认使用 Node SSR。静态发布要求页面可预渲染，接入服务端业务、动态 API 或表单 actions 后继续使用 SSR。
 
-\`HAI_BUILD_STATIC=1\`显式预渲染，\`PUBLIC_BASE_PATH=/${name}\`指定项目站目录（无末尾/，根站留空）；在PowerShell设置本次构建环境：
+在 PowerShell 中，可通过以下命令将项目站构建到 \`/${name}/\`。发布到域名根目录时，将 \`PUBLIC_BASE_PATH\` 留空。
 
 \`\`\`powershell
 $env:HAI_BUILD_STATIC = '1'
 $env:PUBLIC_BASE_PATH = '/${name}'
-${getRunCommand(pm, 'build')}
-${getRunCommand(pm, 'preview')}
+${pm === 'pnpm'
+  ? 'pnpm.cmd build'
+  : getRunCommand(pm, 'build')}
+${pm === 'pnpm'
+  ? 'pnpm.cmd preview'
+  : getRunCommand(pm, 'preview')}
 \`\`\`
 
-检查build/index.html、各页面目录、_app、.nojekyll与子路径刷新；build/api/health不应存在。构建不读取根.env；static是公开资产目录，图片、字体和其他正常资源会原样发布，禁止放入私密内容，检测到.env/.env.*或符号链接会停止构建。服务端模块、自定义API、actions或未预渲染页面会明确拒绝；不会放宽生产守卫或用SPA回退掩盖。清除HAI_BUILD_STATIC后恢复普通SSR构建；PUBLIC_BASE_PATH可继续用于SSR或Docker网站目录，原生app/desktop目标不接受网站目录。
+构建完成后，检查 \`build/index.html\`、各页面目录、\`_app/\` 和 \`.nojekyll\`，并在项目站子路径刷新一个页面。静态站只公开页面和资产。将 GitHub Pages 发布源设为 Actions，上传 \`build/\` 时设置 \`include-hidden-files: true\`，以保留 \`.nojekyll\`。恢复 SSR 构建时清除 \`HAI_BUILD_STATIC\`。 [源码与静态网站构建](.agents/skills/hai-build/reference.md#源码与静态网站)
 
-GitHub Pages选择Actions发布静态build目录；上传步骤显式include-hidden-files:true以保留.nojekyll，不上传config、data、.env或源码。发布前核对仓库项目名和PUBLIC_BASE_PATH一致。联系表单是未接真实服务的界面示例，提交时通过Toast说明尚未开通并保留输入；投入使用前应接实际留言服务并验证加载、成功与失败状态。
+联系表单是界面示例。提交时会提示在线留言尚未开通，并保留已输入内容。
 
 `
     : ''
@@ -1496,7 +1491,7 @@ GitHub Pages选择Actions发布静态build目录；上传步骤显式include-hid
 
 ## 简介
 
-基于 hai Agent Framework 构建的${appTypeLabel}应用。
+项目类型为${appTypeLabel}，使用 hai Agent Framework 构建。
 
 ## 核心功能清单
 
@@ -1508,30 +1503,41 @@ GitHub Pages选择Actions发布静态build目录；上传步骤显式include-hid
 
 ### 页面布局与路由
 
-页面统一继承根布局的 header/footer。${appType === 'mobile-app'
+页面统一继承根布局的 header/footer。${mobile
   ? '页面放 src/lib/pages/**/*.svelte，hash 路由自动发现，刷新与前进后退恢复当前页。'
-  : '使用 SvelteKit 自动文件路由，新增 +page.svelte 无需维护路由表；刷新定位与服务端鉴权保持一致。'}${appType === 'mobile-app'
-  ? '\n\n浏览器开发与预览默认从同源 `/api/v1` 访问 API。服务监听非默认端口时，为 Vite 进程设置 SERVICE_BASE_URL。原生客户端用 PUBLIC_API_BASE 指定包含业务前缀的外部地址，例如 Android 模拟器使用 http://10.0.2.2:3000/api/v1。\n\n选择 IAM 或 crypto 的移动客户端默认启用加密 transport，先初始化 crypto，再初始化 typed API client；结束时按相反顺序关闭。仅明确连接匹配的明文 API 时设置 PUBLIC_API_TRANSPORT=off；PUBLIC_API_KEY_EXCHANGE_PATH 覆盖公开密钥交换路径，从站点根开始。握手失败不会退回明文，服务端私钥不进入客户端。未选择 crypto 的客户端保留明文 API 模式。'
-  : ''}
+  : 'SvelteKit 根据 src/routes 下的 +page.svelte 文件生成路由。'}
 
 ### 开发
+
+${mobile
+  ? '先在另一个终端启动兼容的 API 服务。可以用 `hai create mobile-api --type api --defaults` 生成同版本的后端，再进入该工程运行 `pnpm dev`。登录使用后端 `apps/mobile-api-serv/.env.dev.local` 中的开发账号密码。移动端开发、预览和端到端测试默认将同源 `/api/v1` 请求代理到 `http://127.0.0.1:3000`。后端使用其他监听地址时，为 Vite 进程设置 `SERVICE_BASE_URL`。\n\n'
+  : ''}在本工程根目录执行以下命令，按终端输出的地址打开应用。
 
 \`\`\`bash
 ${install}
 ${getRunCommand(pm, 'dev')}
 \`\`\`
 
-${generateEnvironmentReadme(pm)}
+${generateEnvironmentReadme(pm, appType)}
 
-### 构建
+### 源码构建
+
+先构建，再用测试配置在本机预览。
 
 \`\`\`bash
 ${getRunCommand(pm, 'build')}
-${getRunCommand(pm, 'paraglide:compile')}
-${getRunCommand(pm, 'preview')}
+${preview}
 \`\`\`
 
-${staticWebsite}${generateBuildDeploymentReadme(pm, `.`)}
+${mobile
+  ? `### 原生打包
+
+原生端通过 \`PUBLIC_API_BASE\` 连接包含 API 前缀的服务地址。例如 Android 模拟器访问宿主机可使用 \`http://10.0.2.2:3000/api/v1\`。默认使用加密传输。自定义密钥交换入口时，将双方的绝对路径配置为同一个值。明确连接明文 API 时设置 \`PUBLIC_API_TRANSPORT=off\`。
+
+准备对应平台的 SDK 后，先通过 \`${getRunCommand(pm, 'cap:add:android')}\` 或 \`${getRunCommand(pm, 'cap:add:ios')}\` 生成原生工程。打包命令、签名和制品位置见 [原生构建](.agents/skills/hai-build/reference.md#原生构建)。
+
+`
+  : ''}${staticWebsite}${buildReadme}
 
 ${generateAiDevelopmentReadme()}### 文档
 
@@ -1539,6 +1545,8 @@ ${generateAiDevelopmentReadme()}### 文档
 - [Svelte 5](https://svelte.dev/)
 
 ## 开发测试
+
+浏览器测试使用 Google Chrome。
 
 \`\`\`sh
 ${getRunCommand(pm, 'typecheck')}
@@ -1554,7 +1562,7 @@ Apache-2.0
 `
 }
 
-function generateApiWorkspaceReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn'): string {
+function generateApiWorkspaceReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn', buildReadme: string): string {
   return `# ${name}
 
 ## 简介
@@ -1581,10 +1589,11 @@ ${pm} install
 ${pm} dev
 \`\`\`
 
-${generateEnvironmentReadme(pm)}
+服务就绪后，可访问 \`http://127.0.0.1:3000/health\`。示例接口使用共享契约和默认加密传输，客户端配置见 [API 客户端技能](.agents/skills/hai-api-client/SKILL.md)。
 
+${generateEnvironmentReadme(pm, 'api', `apps/${name}-serv`)}
 
-${generateBuildDeploymentReadme(pm, `apps/${name}-serv`)}
+${buildReadme}
 
 ### 扩展建议
 
@@ -1601,6 +1610,8 @@ ${generateAiDevelopmentReadme()}### 文档
 
 ## 开发测试
 
+端到端测试由 Playwright 启动构建后的服务，检查健康与就绪接口。
+
 \`\`\`bash
 ${pm} typecheck
 ${pm} lint
@@ -1615,8 +1626,8 @@ Apache-2.0
 `
 }
 
-function generateFullstackReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn', frontends: FrontendTarget[], hasFeedback: boolean): string {
-  const enabledFrontends = frontends.map(target => FRONTEND_TARGETS[target].name).join(' / ')
+function generateFullstackReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn', frontends: FrontendTarget[], hasFeedback: boolean, buildReadme: string): string {
+  const enabledFrontends = frontends.filter(target => FRONTEND_TARGETS[target].implemented).map(target => FRONTEND_TARGETS[target].name).join(' / ')
   return `# ${name}
 
 ## 简介
@@ -1650,7 +1661,9 @@ function generateFullstackReadme(name: string, pm: 'pnpm' | 'npm' | 'yarn', fron
   ? '（占位，不参与构建）'
   : '（未启用）'}
 
-已启用前端：${enabledFrontends || 'Web / App / Desktop'}
+${enabledFrontends
+  ? `本工程包含可运行的 ${enabledFrontends} 前端。执行 \`pnpm dev\` 后，可在终端查看各端地址。`
+  : '启动后可访问后端健康检查 `http://127.0.0.1:3000/health`。'}
 
 ### 页面布局与路由
 
@@ -1688,7 +1701,7 @@ CLI 在根目录 .env.dev.local、.env.test.local、.env.prod.local 中为 admin
 
 环境变量只覆盖 YAML 已有路径，注释键须先启用，或用 \`HAI_DB\` / \`HAI_CACHE\` 等整体对象覆盖。camelCase 不拆词，例如 \`connectTimeout\` 对应 \`HAI_CACHE_CONNECTTIMEOUT\`。修改配置后重启服务；语言列表在各前端/shared 的 \`project.inlang/settings.json\` 中同步。\`**/data/\` 忽略任意层级的数据目录及 \`.gitkeep\`，运行数据不入 Git，运行时自动创建目录。
 
-${generateEnvironmentReadme(pm)}
+${generateEnvironmentReadme(pm, 'fullstack')}
 
 ### 开发与构建
 
@@ -1706,7 +1719,7 @@ ${frontends.includes('desktop')
 
 Tauri 需要目标系统的 Rust target、SDK 和打包工具。测试产生的临时工程、截图、报告、容器、镜像与进程应在 finally/teardown 中自动清理，失败也执行。
 
-${generateBuildDeploymentReadme(pm, `packages/${name}-serv`)}
+${buildReadme}
 
 ### i18n 与 shared 协同
 
@@ -1730,6 +1743,8 @@ ${generateAiDevelopmentReadme()}### 文档
 - [@h-ai/ui](./.agents/skills/hai-ui/SKILL.md)
 
 ## 开发测试
+
+${enabledFrontends ? '浏览器测试使用 Google Chrome。' : '端到端测试检查后端的健康与就绪接口。'}
 
 \`\`\`bash
 ${pm} typecheck

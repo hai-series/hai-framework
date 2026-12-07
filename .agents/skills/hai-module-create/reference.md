@@ -2,7 +2,7 @@
 
 > 本文件是 [SKILL.md](SKILL.md) 的范本附录，**仅在需要套用具体模板时主动加载**。
 >
-> SKILL.md 已包含全部决策表、原则与检查清单；本文件提供需按需求补齐的骨架与源码参考，不保证把不同变体直接拼接即可编译。
+> 骨架和源码参考按实际模块类型选用，示例中的业务类型与依赖由模块提供。
 >
 > 所有代码块均为示例占位（`xx` = 模块名，`yy`/`zz` = 子功能名，`aaa` = Provider 实现名），生成实际代码时必须替换。
 
@@ -86,11 +86,11 @@ export interface XxProvider {
 
 ## R3 生命周期与 Provider 范本
 
-先按 SKILL §1 决定模块类型，再参考下面真实实现；不要复制一个通用闭包后补造未需要的能力。下面链接均从仓库源码读取，避免范本与实际实现长期漂移。
+按 [模块创建流程](SKILL.md#新增扩展或修改模块) 决定模块类型，再参考对应源码。
 
 ### R3.1 无子功能 + 无 Provider
 
-参考 [audit-main.ts](../../../packages/audit/src/audit-main.ts) 的生命周期及公开操作装配。业务逻辑留在 functions，main 管理依赖、状态和公共入口。
+参考 [feedback-main.ts](../../../packages/feedback/src/feedback-main.ts) 的生命周期及公开操作装配。业务逻辑留在 functions，main 管理依赖、状态和公共入口。
 
 ### R3.2 多 Provider
 
@@ -109,8 +109,8 @@ export interface XxProvider {
 - init 有并发标记及 finally 释放；配置校验失败不发布半初始化状态。
 - 重新初始化先检查 close 的 HaiResult，关闭失败不继续创建新实例。
 - connect 返回失败或抛异常时，释放本次已创建的 Provider；创建后续子功能失败时清理先前子功能。
-- public close 按模块签名返回 HaiResult，不吞掉关闭错误；内部 Provider 的 close 可返回 void 或 HaiResult，以类型为准。
-- 所有关闭/失败路径清空状态，getter 切回顶层创建的未初始化 Proxy；不得在 getter 中重复创建 Proxy。
+- 按模块的实际 `close` 签名处理失败，结果式关闭检查 `success`，Promise 拒绝由宿主处理。
+- 成功关闭后 getter 切回顶层的未初始化 Proxy。失败时按实际契约保留待清理资源及依赖，供重试。
 - 纯函数、无资源模块不为套用范本添加 init/close；配置含凭据时公开 config 使用脱敏快照。
 
 ## R4 业务实现范本

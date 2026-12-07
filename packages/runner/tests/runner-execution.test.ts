@@ -1,6 +1,5 @@
 import type { RunnerExecution } from '../src/index.js'
 import { Buffer } from 'node:buffer'
-import { setTimeout as delay } from 'node:timers/promises'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -33,6 +32,69 @@ afterEach(async () => {
 })
 
 describe('managed execution', () => {
+  it('accepts the nested Podman definition on API nodes and rejects tools and reused workers', async () => {
+    expect(await runner.init({
+      nodeId: 'alpha',
+      executor: false,
+      environments: [
+        {
+          id: 'container-tests',
+          image: `sha256:${'a'.repeat(64)}`,
+          runtimeProfile: 'nested-rootless-podman',
+          resources: { ...capacity, scratchMiB: 256 },
+        },
+      ],
+    })).toMatchObject({ success: true })
+    const task = {
+      scope,
+      kind: 'verify',
+      input: null,
+      environmentId: 'container-tests',
+    }
+    expect(await runner.submit({ ...task, capacityClass: 'tool' }))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.INVALID.code },
+      })
+    expect(await runner.submit({ ...task, reuseKey: 'shared' }))
+      .toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.INVALID.code },
+      })
+    expect(await runner.submit(task)).toMatchObject({
+      success: true,
+      data: { status: 'queued' },
+    })
+  })
+
+  it('does not claim nested Podman jobs when the executor has no admitted disk', async () => {
+    const handle = vi.fn(async () => 'started')
+    expect(await runner.init({
+      nodeId: 'alpha',
+      pollMs: 10,
+      environments: [
+        {
+          id: 'container-tests',
+          image: `sha256:${'a'.repeat(64)}`,
+          runtimeProfile: 'nested-rootless-podman',
+          resources: { ...capacity, scratchMiB: 256 },
+        },
+      ],
+    })).toMatchObject({ success: true })
+    expect(runner.register('verify', handle).success).toBe(true)
+    const request = await runner.submit({
+      scope,
+      kind: 'verify',
+      input: null,
+      environmentId: 'container-tests',
+      queueTimeoutMs: 60,
+    })
+    if (!request.success)
+      throw new Error(request.error.message)
+    await status(request.data.id, 'failed')
+    expect(handle).not.toHaveBeenCalled()
+  })
+
   it('does not start a removed handler when an in-flight claim completes after deregistration', async () => {
     expect((await runner.init({ nodeId: 'alpha', pollMs: 20 })).success).toBe(true)
     const entered = Promise.withResolvers<void>()
@@ -115,7 +177,7 @@ describe('managed execution', () => {
   })
 
   it('retains close state until the outstanding cancellation succeeds', async () => {
-    expect((await runner.init({ nodeId: 'alpha' })).success).toBe(true)
+    expect((await runner.init({ nodeId: 'alpha', closeTimeoutMs: 500 })).success).toBe(true)
     const started = Promise.withResolvers<void>()
     expect(runner.register('shutdown', async (_input, context) => {
       await new Promise<void>((resolve) => {
@@ -156,6 +218,49 @@ describe('managed execution', () => {
     await status(task.data.id, 'cancelled')
   })
 
+  it('retries a failed terminal write without invoking the handler again', async () => {
+    expect((await runner.init({ nodeId: 'recovery' })).success).toBe(true)
+    const release = Promise.withResolvers<void>()
+    const handler = vi.fn(async () => {
+      await release.promise
+      return 'published'
+    })
+    expect(runner.register('settlement.v1', handler).success).toBe(true)
+    const submitted = await runner.submit({
+      scope,
+      kind: 'settlement.v1',
+      input: null,
+      reuseKey: 'settlement',
+    })
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    const { id } = submitted.data
+    await status(id, 'running')
+    const sql = reldb.sql
+    expect((await sql.execute(`CREATE TRIGGER fail_runner_settlement BEFORE UPDATE OF result_json ON hai_runner_executions
+      BEGIN SELECT RAISE(ABORT, 'temporarily unavailable'); END`)).success).toBe(true)
+    const wrap = vi.spyOn(reldb.tx, 'wrap')
+    try {
+      release.resolve()
+      await vi.waitFor(() => expect(wrap).toHaveBeenCalled())
+      expect(await runner.get(scope, id)).toMatchObject({
+        success: true,
+        data: { status: 'running' },
+      })
+    }
+    finally {
+      release.resolve()
+      wrap.mockRestore()
+      expect((await sql.execute('DROP TRIGGER fail_runner_settlement')).success).toBe(true)
+    }
+    await status(id, 'succeeded')
+    expect(await runner.get(scope, id)).toMatchObject({
+      success: true,
+      data: { output: 'published' },
+    })
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
   it('bounds the aggregate event payload of a single execution', async () => {
     expect((await runner.init({ nodeId: 'alpha' })).success).toBe(true)
     const event = Buffer.alloc(500 * 1024, 'x').toString()
@@ -191,8 +296,18 @@ describe('managed execution', () => {
         expect(instance.register('idle.v1', async () => null).success).toBe(true)
       const revision = () => reldb.sql.get<{ revision: number }>('SELECT revision FROM hai_runner_gate WHERE id = 1')
       const before = await revision()
-      await delay(300)
-      expect(await revision()).toEqual(before)
+      const get = vi.spyOn(reldb.sql, 'get')
+      const query = vi.spyOn(reldb.sql, 'query')
+      try {
+        await expect.poll(() => get.mock.calls.filter(([sql]) => sql.includes('AS category_0')).length).toBeGreaterThan(1)
+        expect(get.mock.calls.filter(([sql]) => sql.includes('AS category_0')).every(([sql]) => sql.includes('AS category_3'))).toBe(true)
+        expect(query.mock.calls.filter(([sql]) => sql.includes('UNION ALL')).length).toBeGreaterThan(0)
+        expect(await revision()).toEqual(before)
+      }
+      finally {
+        get.mockRestore()
+        query.mockRestore()
+      }
       expect(before).toEqual({
         success: true,
         data: { revision: 0 },
@@ -258,6 +373,87 @@ describe('managed execution', () => {
     finally {
       unblock.resolve()
       expect((await otherNode.close()).success).toBe(true)
+    }
+  })
+
+  it('uses independent host-tool caps per node and scope', async () => {
+    const peer = runner.create()
+    const release = Promise.withResolvers<void>()
+    try {
+      for (const [node, nodeId] of [
+        [runner, 'host-a'],
+        [peer, 'host-b'],
+      ] as const) {
+        expect((await node.init({
+          nodeId,
+          hostToolMaxRunning: 1,
+          maxRunning: 1,
+          maxRunningPerScope: 1,
+        })).success).toBe(true)
+        expect(node.register('hold.v1', async () => {
+          await release.promise
+          return null
+        }).success).toBe(true)
+      }
+      const request = {
+        scope,
+        kind: 'hold.v1',
+        input: null,
+        nodeId: 'host-a',
+      }
+      const host = { ...request, capacityClass: 'host-tool' } as const
+      const ordinary = await runner.submit(request)
+      const worker = await runner.submit(host)
+      const containerTool = await runner.submit({ ...request, capacityClass: 'tool' })
+      if (!ordinary.success || !worker.success || !containerTool.success)
+        throw new Error('Could not submit independent tasks')
+      await status(ordinary.data.id, 'running')
+      await status(worker.data.id, 'running')
+      await status(containerTool.data.id, 'running')
+
+      const scopeLimited = await runner.submit({ ...host, nodeId: 'host-b' })
+      const nodeLimited = await runner.submit({ ...host, scope: other })
+      if (!scopeLimited.success || !nodeLimited.success)
+        throw new Error('Could not submit limited tasks')
+      const sentinel = await peer.submit({
+        ...host,
+        nodeId: 'host-b',
+        scope: { ...other, userId: 'peer' },
+      })
+      if (!sentinel.success)
+        throw new Error(sentinel.error.message)
+      await expect.poll(() => peer.get({ ...other, userId: 'peer' }, sentinel.data.id)).toMatchObject({
+        success: true,
+        data: { status: 'running' },
+      })
+      await status(scopeLimited.data.id, 'queued')
+      expect(await runner.get(other, nodeLimited.data.id)).toMatchObject({
+        success: true,
+        data: { status: 'queued' },
+      })
+      for (const invalid of [
+        { environmentId: 'tools' },
+        { resources: capacity },
+        { parentId: ordinary.data.id },
+      ]) {
+        expect(await runner.submit({
+          ...host,
+          ...invalid,
+        })).toMatchObject({
+          success: false,
+          error: { code: HaiRunnerError.INVALID.code },
+        })
+      }
+      release.resolve()
+      await status(scopeLimited.data.id, 'succeeded')
+      await expect.poll(() => runner.get(other, nodeLimited.data.id)).toMatchObject({
+        success: true,
+        data: { status: 'succeeded' },
+      })
+    }
+    finally {
+      release.resolve()
+      expect((await peer.close()).success).toBe(true)
     }
   })
 

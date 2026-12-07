@@ -285,7 +285,7 @@ export interface AIRelStore<T> {
   saveMany: (items: Array<{ id: string, data: T, scope?: StoreScope }>) => Promise<void>
   /** 按 ID 获取 */
   get: (id: string) => Promise<T | undefined>
-  /** 按条件查询 */
+  /** 按条件查询；没有匹配记录返回空数组，存储故障抛错。 */
   query: (filter: StoreFilter<T>) => Promise<T[]>
   /** 分页查询 */
   queryPage: (filter: StoreFilter<T>, page: { offset: number, limit: number }) => Promise<StorePage<T>>

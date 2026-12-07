@@ -23,18 +23,23 @@
 
 ### 快速开始
 
+从仓库根目录安装依赖、构建工作区依赖并启动 API 服务。
+
 ```bash
-# 1. 启动后端
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=mobile-app^... --filter=api-service^...
 pnpm --filter api-service dev
-
-# 2. 启动移动端 Web 预览
-pnpm --filter mobile-app dev
-
-# 3. 构建静态产物
-pnpm --filter mobile-app build
 ```
 
-静态页面输出到 `build/`，Capacitor 与 Nginx 镜像使用同一份产物；直接打开应用内的路由也会返回应用页面。
+保持 API 服务运行，在另一个终端启动移动端，打开命令显示的地址。
+
+```bash
+pnpm --filter mobile-app dev
+```
+
+构建静态资源使用 `pnpm --filter mobile-app build`。
+
+静态页面输出到 `build/`，Capacitor 和 Nginx 使用同一份 Web 产物。在浏览器部署时，Nginx 把应用内路由回退到 SPA 入口。
 
 首次生成原生工程：
 
@@ -53,7 +58,7 @@ pnpm --filter mobile-app cap:sync:ios
 pnpm --filter mobile-app cap:ios
 ```
 
-> iOS 构建需要 macOS + Xcode；Windows / Linux 环境只能完成 Web 构建与 Android 工程同步。
+iOS 构建需要 macOS 和 Xcode。在 Windows 或 Linux 上可以使用 Android 工具链构建 Android 安装包。
 
 ### API 契约
 
@@ -67,13 +72,13 @@ import { apiServiceContract } from '@h-ai/api-service-contract'
 export const mobileApiClient = apiClient.create(apiServiceContract)
 ```
 
-浏览器默认访问同源 `/api/v1`，由 Vite 或部署网关转发给 API Service。原生应用默认连接本机 `http://localhost:3000/api/v1`，部署到真机时应设置可达的服务地址。
+浏览器默认访问同源 `/api/v1`，由 Vite 或部署网关转发给 API Service。原生应用默认连接设备自身的 `http://localhost:3000/api/v1`，在模拟器或真机运行前需配置设备可达的 API 地址。
 
 ### 配置
 
 Capacitor `appName` 从本目录 `config/_core.yml` 的 `name` 读取，支持 `HAI_CORE_NAME` 和 Core 的 dotenv 优先级。正式原生打包默认使用 `prod`，进程 `HAI_CORE_ENV` 可选择其他模式。已有 Android/iOS 工程还需同步平台显示名称，详见[原生应用名称](../../docs/usage/getting-started/build.md#原生应用名称)。
 
-本目录 `.env.example` 完整说明字段用途、枚举和范围；`.env` 为公共基础，`.env.dev` / `.env.test` / `.env.prod` 为公共环境覆盖，均提交 Git。`.env.local` 保存本机私有覆盖，不提交。统一优先级为进程 > `.env.<mode>.local` > `.env.local` > `.env.<mode>` > `.env` > YAML。同源父 JSON 为基础、细项覆盖；高来源整段替换清掉低来源细项。模式私有文件不提交 Git。使用 `dev:test` / `dev:prod` 或 Node `start:test` / `start:prod` 切换，详见 [配置与环境变量](../../docs/usage/configuration/runtime.md)。
+本目录 `.env.example` 完整说明字段用途、枚举和范围；`.env` 为公共基础，`.env.dev` / `.env.test` / `.env.prod` 为公共环境覆盖，均提交 Git。`.env.local` 保存本机私有覆盖，不提交。统一优先级为进程 > `.env.<mode>.local` > `.env.local` > `.env.<mode>` > `.env` > YAML。同源父 JSON 为基础、细项覆盖；高来源整段替换清掉低来源细项。模式私有文件不提交 Git。Web 开发使用 `dev:test` / `dev:prod` 选择环境，后端在 `api-service` 中单独选择环境，详见 [配置与环境变量](../../docs/usage/configuration/runtime.md)。
 
 | 变量                           | 说明                                                       | 默认值                      |
 | ------------------------------ | ---------------------------------------------------------- | --------------------------- |
@@ -83,13 +88,15 @@ Capacitor `appName` 从本目录 `config/_core.yml` 的 `name` 读取，支持 `
 | `PUBLIC_API_KEY_EXCHANGE_PATH` | transport 密钥交换的站点根绝对路径                         | `/api/v1/_hai/key-exchange` |
 | `CAPACITOR_SERVER_URL`         | Capacitor live reload 前端地址；只用于调试前端页面         | 空                          |
 
-Android 模拟器访问宿主机后端时通常使用：
+`pnpm build` 不读取环境文件。浏览器开发/预览从 `/runtime-config.js` 读取公开 API 参数；Nginx 镜像在容器启动时生成同一文件，修改地址与传输开关无需重建。私有服务配置不会写入该文件。Capacitor 从复制进安装包的 `runtime-config.js` 读取相同的公开配置。若用 Android Studio 在模拟器中调试，可先执行 Web 构建，再编辑生成的 `build/runtime-config.js` 并运行 `pnpm --filter mobile-app exec cap sync android`。下例使用 Android 模拟器访问宿主机上的 API。
 
-```env
-PUBLIC_API_BASE=http://10.0.2.2:3000/api/v1
+```js
+globalThis.__HAI_PUBLIC_CONFIG__ = {
+  apiBase: 'http://10.0.2.2:3000/api/v1',
+}
 ```
 
-`pnpm build` 不读取环境文件。浏览器开发/预览从 `/runtime-config.js` 读取公开 API 参数；Nginx 镜像在容器启动时生成同一文件，修改地址与传输开关无需重建。私有服务配置不会写入该文件。Capacitor 原生宿主需要在加载页面前提供相同公开配置，原生网络与安全存储仍需设备验收。
+用 IDE 打包并在模拟器中验证网络、加密和安全存储。再次执行 Web 构建会覆盖上述生成文件。
 
 #### 认证页面
 
@@ -108,6 +115,7 @@ PUBLIC_API_BASE=http://10.0.2.2:3000/api/v1
 - 原生存储读写/删除失败会拒绝 Promise。登录保存失败不进入已认证状态，退出失败仍清除界面身份并显示提示，loading 在 finally 释放；重试恢复前不能把失败当作凭据已删除。适配器的实例内屏蔽不替代服务端会话撤销，原生删除与重启行为仍需真机验收。
 - access 已写入而 refresh 保存失败时，适配器屏蔽整对凭据；登录/注册 store 会调用 `auth.clear()` 尝试清理部分数据，清理再次失败时显示不同错误，明确未确认持久删除。
 - transport 默认开启，需确保 `apps/api-service` 同样启用 `_serv.yml.transport`。
+- API 客户端装配失败时释放已初始化的加密资源。启动页显示失败原因，可从该页重试。
 
 ### 原生交付与验收
 
@@ -120,7 +128,7 @@ PUBLIC_API_BASE=http://10.0.2.2:3000/api/v1
 | Android       | JDK 21、Android SDK 36、Gradle wrapper | `cap add android` → `cap sync android` → `gradlew assembleDebug`                        | `android/app/build/outputs/apk/debug/*.apk` |
 | iOS Simulator | macOS、Xcode、SPM                      | `cap add ios --packagemanager SPM` → `cap sync ios` → `xcodebuild -sdk iphonesimulator` | `App.app`                                   |
 
-从仓库根运行统一入口即可使用 [Capacitor 构建镜像](../../packages/capacitor/README.md#android-容器打包)。APK 归档在 `apps/mobile-app/.hai/build/app/android/debug/build-mobile-app-app-android-debug-<时间>-<随机串>-<版本>/`，文件名为 `mobile-app-android-debug-<版本>.apk`。时间格式、其他平台与旧制品兼容见[统一命名](../../docs/usage/getting-started/build.md#统一命名)。
+本地带 Android SDK 打包时可运行 `pnpm --filter mobile-app build --target app --platform android --debug`，该入口会按系统选择 Gradle wrapper。以下命令使用 [Capacitor 构建镜像](../../packages/capacitor/README.md#android-容器打包)。APK 归档在 `apps/mobile-app/.hai/build/app/android/debug/build-mobile-app-app-android-debug-<时间>-<随机串>-<版本>/`，文件名为 `mobile-app-android-debug-<版本>.apk`。时间格式、其他平台与旧制品兼容见[统一命名](../../docs/usage/getting-started/build.md#统一命名)。
 
 ```sh
 pnpm --filter mobile-app build --target app --platform android --runtime auto --debug

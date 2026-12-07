@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/vecdb`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/vecdb.md#quick-start)。
+```sh
+pnpm add @h-ai/vecdb
+```
 
-[依赖与接入顺序](../../docs/usage/function/vecdb.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/vecdb.md#module-dependencies) · [用本地向量库写入一条记录并搜索](../../docs/usage/function/vecdb.md#quick-start)
 
 ## 配置清单
 

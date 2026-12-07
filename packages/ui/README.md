@@ -12,9 +12,15 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/ui`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/ui.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies)。
+```sh
+pnpm add @h-ai/ui
+```
+
+在已有的 Svelte 5 项目中使用。样式配置见接入示例。
+
+[依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies) · [在 Svelte 5 页面使用组件和主题](../../docs/usage/function/ui.md#quick-start)
 
 ## 配置清单
 
@@ -41,6 +47,8 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 [调度输入](../../docs/usage/function/ui.md#schedule-input)复用日期选择器，支持 IANA 时区、分钟精度和五段 Cron。
 
 [预览已授权文件](../../docs/usage/function/ui.md#file-preview)
+
+从 `@h-ai/ui/ag-ui` 导入 AG-UI 的 `AssistantMessage`、`ActivityMessage` 类型和 `ActivitySnapshotEventSchema`。该入口可在浏览器和服务端使用，应用可以据此为已有消息流加入结构化图表。 [AG-UI](../../docs/usage/function/ui.md#ag-ui-messages)
 
 ## 数据结构
 

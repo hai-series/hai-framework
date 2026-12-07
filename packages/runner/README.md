@@ -8,11 +8,13 @@ Runner 在 Node.js 服务端运行受管的 Agent Worker 和工具作业。API �
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/runner @h-ai/reldb`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/runner.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
+```
 
-[依赖与接入顺序](../../docs/usage/function/runner.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/runner.md#module-dependencies) · [提交月报任务并查看进度和结果](../../docs/usage/function/runner.md#quick-start)
 
 ## 配置清单
 
@@ -30,6 +32,7 @@ Runner 在 Node.js 服务端运行受管的 Agent Worker 和工具作业。API �
 - 分开部署：API 节点只提交，执行节点领取并写回结果；节点重启后按 `nodeId` 核验没结算的任务。
 - 隔离执行：用固定镜像和资源上限运行命令，读回 `/output` 产物或抓取工作区快照。
 - 工具任务与预热池：给高频工具单独预留并发和资源，并提前启动容器；失联任务在原节点核验后释放额度。
+- Rootless Podman-in-Podman 在授权的 Codex 单轮任务内提供测试引擎和专属限额盘。 [配置与验收](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 ## 数据结构
 

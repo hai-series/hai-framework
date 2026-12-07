@@ -6,11 +6,13 @@
 
 ## クイックスタート
 
-```bash
-pnpm add @h-ai/feedback @h-ai/reldb
+このモジュールを使用するプロジェクトに追加します。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
 ```
 
-[クイックスタート](../../docs/usage/function/feedback.ja.md#quick-start) · [RelDB](../../docs/usage/function/reldb.ja.md)
+[依存関係と導入順序](../../docs/usage/function/feedback.ja.md#module-dependencies) · [インメモリー SQLite で送信し、権限による拒否を確認する](../../docs/usage/function/feedback.ja.md#quick-start)
 
 ## 設定一覧
 

@@ -1,6 +1,6 @@
 # 支付与原生工程配置
 
-[配置手册](README.md) · [页面操作指南](../development/ui.md) · [支付/原生接入](../development/integrations.md)
+[配置手册](README.md) · [页面操作指南](../development/frontend-backend.md#ui) · [支付/原生接入](../development/integrations.md)
 
 本页说明 `config/_payment.yml`、`capacitor.config.ts` 和原生工程中的设置。页面布局、主题、语言和 Toast 参数见 [UI 功能说明](../function/ui.md#call-options)。`PUBLIC_` 和 `VITE_` 变量可被前端读取，只放 API 地址等可以公开的信息。
 

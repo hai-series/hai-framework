@@ -20,8 +20,10 @@ const sampleFile = 'playground-handbook.txt'
 
 /** 这个演示只允许读取内置夹具，无需接入用户上传目录或产物存储。 */
 export const playgroundJobFiles: MCPJobFiles = {
-  async read({ principal, fileId, signal }) {
-    if (principal.tenantId !== 'ai-playground' || fileId !== sampleFile || signal.aborted)
+  authorize: ({ principal, serviceId, tool, fileId, signal }) =>
+    principal.tenantId === 'ai-playground' && serviceId === documentService && tool === documentTool && fileId === sampleFile && !signal.aborted,
+  async read({ fileId, signal }) {
+    if (fileId !== sampleFile || signal.aborted)
       return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Playground document is unavailable')
     return core.ok({ name: sampleFile, base64: 'SGFpIFBsYXlncm91bmQgaGFuZGJvb2sK' })
   },

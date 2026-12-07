@@ -176,12 +176,13 @@ async function insertArtifact(user: string, snapshot: VersionRecord, sql: DmlOpe
   return prior.ref
 }
 
-async function publishArtifacts(user: string, prepared: readonly [PreparedArtifact], signal?: AbortSignal): Promise<readonly [AgentResource]>
+async function publishArtifacts(user: string, prepared: readonly [PreparedArtifact], signal?: AbortSignal, beforePublish?: () => Promise<void>): Promise<readonly [AgentResource]>
 async function publishArtifacts(user: string, prepared: readonly [PreparedArtifact, PreparedArtifact], signal?: AbortSignal): Promise<readonly [AgentResource, AgentResource]>
 async function publishArtifacts(
   user: string,
   prepared: readonly PreparedArtifact[],
   signal?: AbortSignal,
+  beforePublish?: () => Promise<void>,
 ): Promise<readonly AgentResource[]> {
   const staged = new Set<PreparedArtifact>()
   const inserted = new Set<PreparedArtifact>()
@@ -200,6 +201,9 @@ async function publishArtifacts(
         staged.delete(artifact)
       value(result)
     }
+    signal?.throwIfAborted()
+    if (beforePublish)
+      await beforePublish()
     signal?.throwIfAborted()
     const transaction = value(await reldb.tx.begin())
     let commitAttempted = false
@@ -254,10 +258,10 @@ export const artifactStore = {
       })
     })
   },
-  async create(user: string, input: ArtifactInput, signal?: AbortSignal): Promise<AgentResource> {
+  async create(user: string, input: ArtifactInput, signal?: AbortSignal, beforePublish?: () => Promise<void>): Promise<AgentResource> {
     signal?.throwIfAborted()
     const artifact = prepareArtifact(user, input)
-    const [ref] = await publishArtifacts(user, [artifact], signal)
+    const [ref] = await publishArtifacts(user, [artifact], signal, beforePublish)
     return ref
   },
   async createBatch(user: string, inputs: readonly [ArtifactInput, ArtifactInput], signal?: AbortSignal): Promise<readonly [AgentResource, AgentResource]> {
@@ -303,7 +307,8 @@ export const artifactStore = {
       chunks: verified(),
     }
   },
-  async save(user: string, input: { id: string, baseVersion: number, content: string }): Promise<AgentResource> {
+  async save(user: string, input: { id: string, baseVersion: number, content: string }, signal?: AbortSignal): Promise<AgentResource> {
+    signal?.throwIfAborted()
     if (!Number.isSafeInteger(input.baseVersion) || input.baseVersion < 1 || input.baseVersion >= 1_000_000)
       throw new WorkspaceError(422, 'invalid-artifact')
     // 首次读取只用于验证类型和创建不可变对象，提交时必须在行锁内重新核对版本。
@@ -318,9 +323,14 @@ export const artifactStore = {
     })
     const number = input.baseVersion + 1
     const key = `agent/${createHash('sha256').update(user).digest('hex')}/artifacts/${input.id}/${randomUUID()}`
-    value(await storage.file.put(key, normalized.bytes, { ifNoneMatch: '*', contentType: normalized.mediaType }))
+    signal?.throwIfAborted()
+    let staged = true
     let published = false
     try {
+      const upload = await storage.file.put(key, normalized.bytes, { ifNoneMatch: '*', contentType: normalized.mediaType, signal })
+      if (!upload.success && upload.error.code === HaiStorageError.ALREADY_EXISTS.code)
+        staged = false
+      value(upload)
       const saved = await withResource(user, input.id, async (locked, sql) => {
         if (locked.version !== input.baseVersion)
           throw new WorkspaceError(409, 'artifact-conflict', locked.version)
@@ -333,12 +343,12 @@ export const artifactStore = {
         await record(user, { ref, key, checksum: normalized.checksum }, sql)
         await writeResource(user, ref, sql)
         return ref
-      })
+      }, signal)
       published = true
       return saved
     }
     finally {
-      if (!published)
+      if (staged && !published)
         await discardUnpublished(key, user, input.id, number)
     }
   },

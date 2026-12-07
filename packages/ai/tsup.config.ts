@@ -25,6 +25,7 @@ export default defineConfig({
     '@h-ai/reldb',
     '@h-ai/datapipe',
     '@h-ai/tools',
+    '@h-ai/tools-runner',
     'fflate',
     'mammoth',
     'pdfjs-dist',

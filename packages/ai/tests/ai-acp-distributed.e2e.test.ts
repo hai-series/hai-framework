@@ -169,17 +169,18 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
         expect(await call(right, 'findSubmission', { ...submission, other })).toMatchObject({ success: false })
       }
       let taskId: string | undefined
-      let approvalObserved = false
+      const observedEvents = new Set<string>()
       const pending = call(right, 'prompt', { sessionId, prompt: 'approval' }, (event) => {
         if (!event || typeof event !== 'object' || Array.isArray(event))
           return
         if (event.type === 'accepted' && typeof event.taskId === 'string')
           taskId = event.taskId
-        if (event.type === 'approval')
-          approvalObserved = true
+        if (typeof event.type === 'string')
+          observedEvents.add(event.type)
       })
       void pending.catch(() => {})
-      await expect.poll(() => approvalObserved, { timeout: 7000 }).toBe(true)
+      await expect.poll(() => [...observedEvents], { timeout: 7000 })
+        .toEqual(expect.arrayContaining(['commands', 'config', 'approval']))
       expect(taskId).toBeDefined()
       const reconnect = await start('api-reconnect', false)
       expect(await call(reconnect, 'unauthorized', { taskId })).toMatchObject({ success: false })
@@ -191,14 +192,24 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
         },
       } satisfies { success: true, data: Partial<RunnerExecution> })
       const history = await call<{ success: true, data: RunnerEvent[] }>(reconnect, 'events', { taskId, cursor: 0 })
-      expect(history).toMatchObject({
-        success: true,
-        data: [
-          {
-            data: { type: 'approval', sessionId },
-          },
-        ],
-      })
+      // 配置展示和审批独立入库，读端仍须按日志序号重放完整事件。
+      expect(history.success).toBe(true)
+      expect(history.data.map(event => event.data)).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          type: 'commands',
+          commands: [
+            expect.objectContaining({ name: 'test' }),
+          ],
+        }),
+        expect.objectContaining({
+          type: 'config',
+          options: [
+            expect.objectContaining({ id: 'speed', editable: false }),
+          ],
+        }),
+        expect.objectContaining({ type: 'approval', sessionId }),
+      ]))
+      expect(history.data.map(event => event.sequence)).toEqual([1, 2, 3])
       expect(await call(reconnect, 'events', { taskId, cursor: history.data.at(-1)!.sequence }))
         .toMatchObject({ success: true, data: [] })
       expect(await call(reconnect, 'cancel', { taskId })).toMatchObject({ success: true })

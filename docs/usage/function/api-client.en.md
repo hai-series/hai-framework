@@ -17,9 +17,9 @@ Import `apiClient` to call the standard IAM, Storage, and AI endpoints. It is bo
 | HTTP service and Fetch | Supply mounted routes and send HTTP requests. | The caller needs a matching Serv or SvelteKit service and a Fetch-compatible runtime. | Make the service available at its mounted prefix. Native bridges and test doubles can supply `fetch`. |
 | `@h-ai/crypto` | Negotiate a transport session and encrypt requests. | Install and import it explicitly when the application enables [transport encryption](#encrypted-requests). | Initialize Crypto before the client. Close the client before closing Crypto. |
 
-<a id="quick-start"></a>
+<a id="minimal-setup"></a>
 
-## Minimal setup
+## Quick start
 
 ### Installation
 

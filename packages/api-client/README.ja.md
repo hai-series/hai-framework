@@ -8,9 +8,15 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/api-client` でインストールします。アプリが共通の契約を直接インポートする場合は、`@h-ai/api-contract` も直接依存に追加します。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の例](../../docs/usage/function/api-client.ja.md#quick-start) · [依存関係と初期化順序](../../docs/usage/function/api-client.ja.md#module-dependencies)
+```sh
+pnpm add @h-ai/api-client
+```
+
+アプリから契約ユーティリティーを読み込む場合は `@h-ai/api-contract` も直接追加します。
+
+[依存関係と導入順序](../../docs/usage/function/api-client.ja.md#module-dependencies) · [ブラウザーでログインし、プロフィールを取得してログアウトする](../../docs/usage/function/api-client.ja.md#quick-start)
 
 ## 設定一覧
 

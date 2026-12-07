@@ -27,6 +27,33 @@ export interface RunnerToolSet extends ToolSet {
 }
 
 /**
+ * 已授权的文件和绑定到离线环境的 Runner 执行上下文。
+ * @example
+ * ```ts
+ * import type { DocumentJobInput } from '@h-ai/tools-runner'
+ * function operation(input: DocumentJobInput) { return input.operation }
+ * ```
+ */
+export interface DocumentJobInput {
+  context: Pick<RunnerContext, 'id' | 'signal' | 'start'>
+  operation: 'documents.extract' | 'office.convert' | 'office.recalculate' | 'ocr.recognize'
+  /** 已核验归属的文件。使用扩展名识别格式，解码后最多 50 MiB。 */
+  source: { name: string, base64: string }
+  /** 仅 OCR 作业读取，省略时镜像使用 eng。 */
+  language?: 'eng' | 'chi_sim' | 'jpn' | 'eng+chi_sim' | 'eng+jpn'
+}
+
+/**
+ * 固定作业完成并关闭容器后返回的文本或待发布文件。
+ * @example
+ * ```ts
+ * import type { DocumentJobResult } from '@h-ai/tools-runner'
+ * function title(result: DocumentJobResult) { return 'artifact' in result ? result.artifact.name : undefined }
+ * ```
+ */
+export type DocumentJobResult = { text: string } | { artifact: { name: string, base64: string, mediaType: string } }
+
+/**
  * 持久幂等键与真实执行编号共同校验工具服务归属。
  * @example
  * ```ts
@@ -106,5 +133,6 @@ export interface ToolService extends ToolInvoker {
   cancel: (receipt: ToolReceipt, context: ToolServiceContext) => Promise<HaiResult<ToolRun>>
   /** 等待工具终态。提交期间取消且已受理时，错误的 ext.receipt 提供完整回执。 */
   invoke: (request: ToolSubmitRequest, context: ToolServiceContext) => Promise<HaiResult<RunnerJson>>
+  /** 停止请求准备。已进入持久化的提交按真实结果结算。 */
   close: () => void
 }

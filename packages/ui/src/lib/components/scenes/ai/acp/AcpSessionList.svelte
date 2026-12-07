@@ -12,9 +12,30 @@
   ```
 -->
 <script lang='ts'>
+  import type { DataAttributes } from '../../../../types.js'
   import type { AcpSessionSummary } from './acp-types.js'
   import { getUILocale, uiM } from '../../../../messages.js'
+  import { getDataAttributes } from '../../../../utils.js'
   import Button from '../../../primitives/Button.svelte'
+
+  /**
+   * 显示会话并将选择交给宿主。数据属性透传到会话列表区块。
+   * @example 模块内部上下文
+   * ```ts
+   * function sessionProps(onselect: Props['onselect']): Props {
+   *   return { sessions: [{ id: 'review', title: '项目审查' }], onselect, 'data-testid': 'agent-sessions' }
+   * }
+   * ```
+   */
+  interface Props extends DataAttributes {
+    sessions: readonly AcpSessionSummary[]
+    currentId?: string
+    onselect: (id: string) => void
+    onnew?: () => void
+    onloadmore?: () => void
+    loading?: boolean
+    disabled?: boolean
+  }
 
   const {
     sessions,
@@ -24,15 +45,9 @@
     onloadmore,
     loading = false,
     disabled = false,
-  }: {
-    sessions: readonly AcpSessionSummary[]
-    currentId?: string
-    onselect: (id: string) => void
-    onnew?: () => void
-    onloadmore?: () => void
-    loading?: boolean
-    disabled?: boolean
-  } = $props()
+    ...restProps
+  }: Props = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   const dateFormat = $derived(new Intl.DateTimeFormat(getUILocale(), { dateStyle: 'medium', timeZone: 'UTC' }))
 
@@ -46,7 +61,7 @@
   }
 </script>
 
-<section aria-label={uiM('acp_sessions')} aria-busy={loading} class='grid gap-1'>
+<section aria-label={uiM('acp_sessions')} aria-busy={loading} class='grid gap-1' {...dataAttributes}>
   {#if onnew}
     <Button size='sm' variant='ghost' class='justify-start' {disabled} onclick={onnew}>
       <span class='icon-[tabler--plus] size-4' aria-hidden='true'></span>

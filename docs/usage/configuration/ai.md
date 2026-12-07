@@ -46,7 +46,7 @@ Core 先读取 YAML，再用环境设置覆盖。来源从高到低为进程环�
 | `llm.models` | ?对象[] | 按应用 ID 注册模型。显式填写每个 ID。 |
 | `llm.models[].id`<br>`llm.models[].model` | 字符串, 字符串 | 应用引用 ID 和实际供应商型号。 |
 | `llm.models[].protocol`<br>`llm.models[].apiKey`<br>`llm.models[].baseUrl` | ?`chat` / `responses` / `anthropic`<br>?密钥字符串<br>?URL | 为单个模型覆盖协议、凭据和地址。 |
-| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?数值 > 0 (Token)<br>?数值 0–2<br>?数值 > 0 (ms) | 省略时继承全局输出预算、温度和时限。 |
+| `llm.models[].maxTokens`<br>`llm.models[].temperature`<br>`llm.models[].timeout` | ?数值 > 0 (Token)<br>?数值 0–2 或 `null`<br>?数值 > 0 (ms) | 省略时继承全局设置。为不支持温度的模型设置 `temperature: null`，请求会省略该参数。 |
 | `llm.models[].capabilities` | ?对象 | 填写已经核实的模型能力，省略字段表示未知。 |
 | `llm.models[].capabilities.contextWindow`<br>`llm.models[].capabilities.maxOutputTokens` | ?正整数 (Token) | 总上下文容量与单次输出能力。两者都填时，输出容量不得大于总容量。配置出参预算仍由 `maxTokens` 等调用设置控制。 |
 | `llm.models[].capabilities.inputModalities`<br>`llm.models[].capabilities.outputModalities` | ?数组，每项为 `text` / `image` / `audio` / `video` (≥1) | 输入、输出能力供调用方或 ACP 适配器匹配。 |
@@ -59,6 +59,8 @@ Core 先读取 YAML，再用环境设置覆盖。来源从高到低为进程环�
 
 运行时先取请求的临时模型或显式选择，再取场景、`llm.scenarios.default`、`llm.model`。显式选择先匹配条目 ID，再匹配已登记的供应商型号。场景值先按 ID 匹配，未命中时按供应商型号发送。条目的 `protocol` 优先于全局，临时模型的协议优先于该请求的普通选择。临时模型的凭据和地址缺省时按相应协议继承全局。
 
+若选模所需的目录读取失败，调用在发送请求前结束。流式和非流式调用都使用选中模型的输出预算与采样温度，显式请求参数优先。未在请求中指定预算时，OpenAI 原生 Chat Completions 使用 `max_completion_tokens`，兼容 Chat Completions 端点使用 `max_tokens`，Responses 使用 `max_output_tokens`。聊天请求可用 `temperature: null` 省略温度参数。
+
 | 协议与参数 | 从左到右取值 |
 | --- | --- |
 | `chat` / `responses` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `OPENAI_API_KEY` |
@@ -66,7 +68,7 @@ Core 先读取 YAML，再用环境设置覆盖。来源从高到低为进程环�
 | `anthropic` · `apiKey` | `llm.models[].apiKey` → `llm.apiKey` → `HAI_AI_LLM_APIKEY` → `ANTHROPIC_API_KEY` |
 | `anthropic` · `baseUrl` | `llm.models[].baseUrl` → `llm.baseUrl` / `HAI_AI_LLM_BASEURL` (`llm.protocol: anthropic`) → `ANTHROPIC_BASE_URL` → `https://api.anthropic.com` |
 
-混合多个供应商时，为各模型项配置自己的凭据。OpenAI 兼容地址通常以 `/v1` 结尾。Anthropic 适配器会在根地址后追加 `/v1/messages`。密钥字段的空白和 `null` 按未提供处理。
+混合多个供应商时，为各模型项配置自己的凭据。OpenAI 兼容地址通常以 `/v1` 结尾。Anthropic 适配器会在根地址后追加 `/v1/messages` 并拒绝重定向，请配置最终服务的根地址。密钥字段的空白和 `null` 按未提供处理。
 
 #### 示例 · 客服问答与分析分别选模型
 
@@ -373,7 +375,7 @@ a2a:
 | `acp.requestTimeout`<br>`acp.promptTimeout`<br>`acp.cancelTimeout` | 正整数 = `30000` / `600000` / `5000` 毫秒 | 普通请求、一次提示轮次、取消后的终态等待期限。 |
 | `acp.maxContentBytes`<br>`acp.maxPendingEvents`<br>`acp.workerIdleTimeoutMs` | 正整数 = `8388608` 字节 / `1024`<br>整数 1000–86400000 = `300000` 毫秒 | 单轮输入与累计输出边界、待处理事件数、无在途操作时的 Worker 空闲回收期限。 |
 
-受管执行通过 `acp.agents[].environmentIds` 引用 Runner 的 `environments[].id`。API 服务与执行节点共享数据库与配置。离线任务使用 `networkPolicy: offline`，需要访问已部署网关时按 Runner 设置受控内网。远程 Agent 和仓库认证引用由各自的服务进程读取。项目与用户的访问范围由宿主授权。 [Runner 环境配置](runner.md) · [ACP 的 Agent 兼容性](../development/acp-agent-compatibility.md)
+受管执行通过 `acp.agents[].environmentIds` 引用 Runner 的 `environments[].id`。API 服务与执行节点共享数据库与配置。离线任务使用 `networkPolicy: offline`，需要访问已部署网关时按 Runner 设置受控内网。远程 Agent 和仓库认证引用由各自的服务进程读取。项目与用户的访问范围由宿主授权。 [Runner 环境配置](runner.md) · [ACP 的 Agent 兼容性](../development/ai-acp.md#agent-compatibility)
 
 <a id="acp-defaults"></a>
 

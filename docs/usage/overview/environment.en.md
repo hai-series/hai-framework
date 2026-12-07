@@ -1,35 +1,47 @@
-# Development, deployment and native tooling
+# Environment requirements
 
-[Chapter overview](README.en.md) · [Create and run a project](../getting-started/create.en.md)
+You need the development tools and a browser to run a Hai application locally. Set up the platform toolchains when you need browser automation, container builds, or native installers.
 
-Install the tools needed for the artifact or check you plan to run. Engine discovery uses tools that are already installed and running.
-
+<a id="set-up-your-environment"></a>
 <a id="development-tools"></a>
 
-## Local development
+## Run development commands
 
-Check the application's `engines` and `packageManager`. This repository requires Node `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm 12.11.2. Install Git and make sure the project can reach its package registry. Use `pnpm.cmd` in Windows PowerShell.
+Install Git, Node, and pnpm, and make sure your npm registry is reachable. The current repository and Fullstack template accept Node `^22.23.4 || ^24.22.1 || ^26.12.1`. Use your project's `engines` and `packageManager` as the source for required versions. Use `pnpm.cmd` in PowerShell.
 
-Check the versions with `node --version`, `pnpm --version`, and `hai --version`. The CLI version identifies the installed tool, the app's `package.json` version identifies the application release, and the build ID identifies a particular artifact or deployment.
+```sh
+# Compare these versions with engines and packageManager.
+node --version
+pnpm --version
+git --version
+
+# Check the published CLI version before selecting a fixed version.
+pnpm view @h-ai/cli@latest version
+```
+
+After creating a project, run `pnpm exec hai --version` from its root directory to check the CLI version it uses. [Quickstart](../getting-started/README.en.md)
 
 <a id="browser-tests"></a>
 
-## Browser verification
+## Run browser tests
 
-Install the browser required by the project's Playwright configuration. Start the database, cache, LDAP service, or other fixtures the selected tests actually use. Keep test data isolated and retain redacted evidence when a test fails. Record skipped checks and missing prerequisites in the verification result.
+Prepare browsers and dependencies according to the project's Playwright configuration. Tests that start a database, cache, or LDAP fixture need isolated ports and data.
+
+```sh
+# Run from the project root after installing dependencies if Playwright uses Chromium.
+pnpm exec playwright install chromium
+# The template's script starts the app and runs the configured scenarios.
+pnpm run test:e2e
+```
 
 <a id="container-deployment"></a>
 
-## Containers and Linux deployments
+## Build and deploy containers
 
-Install and start Podman or Docker on the build machine. On Windows, use Linux containers. Fully offline builds need base images, a pnpm dependency cache, and native packages for the target ABI, architecture, and libc.
-
-The machine uploading files needs `tar`, `ssh`, and `scp`. Linux and macOS runners also need `sh` and `awk`. Windows runners need PowerShell 5 or later and OpenSSH. The Linux target needs a container engine, Compose with `--pull never`, `sh`, `tar`, `sha256sum`, `awk`, `curl`, and util-linux `flock`. Check filesystem locking and directory and container permissions. Offline deployment runs without Node or pnpm on the target.
-
-Prepare HTTPS, certificates, DNS, firewall rules, shared services, backups, and a maintenance window for production. See the [deployment settings](../configuration/delivery.md).
+The build host needs a running Docker or Podman engine. Use Linux containers on Windows. The Linux target needs Compose support for `--pull never`, access to the deployment directory and ports, file locking, and the required system tools. Offline targets load images from the archive and use the runtime dependencies in those images. [Server and offline requirements](../configuration/delivery.md#离线交付与服务器条件)
 
 <a id="native-tools"></a>
 
-## Native packages
+## Build native installers
 
-For Android, prepare the SDK, JDK, platform project, and signing credentials. For iOS, prepare macOS, Xcode, and signing. For desktop, install Rust, Tauri prerequisites, and the SDK for the target OS. Run the native build after syncing assets with `cap:sync`. Verify permissions, secure storage, and notifications on the device.
+Android needs an SDK, JDK, and signing configuration. iOS needs macOS, Xcode, and signing. Desktop packages need Rust, Tauri tooling, and system dependencies for the target OS. The `cap:sync` command copies updated web assets into the native project. Install a built package to verify device permissions, push notifications, and secure storage. [Native delivery reference](../configuration/delivery.md)

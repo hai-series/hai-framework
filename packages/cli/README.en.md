@@ -6,20 +6,15 @@ Use `hai` to create applications, add modules, generate starter code, and build 
 
 ## Quick Start
 
-### Install the CLI
-
-Use Node.js matching `engines` (`^22.23.4 || ^24.22.1 || ^26.12.1`) and pnpm 12.11.2. In PowerShell use `pnpm.cmd`.
+Install the CLI for local development.
 
 ```sh
-pnpm view @h-ai/cli@latest version
 pnpm add -g @h-ai/cli@latest
-# Print the installed Hai CLI version.
-hai --version
 ```
 
-[Open the quick-start guide](../../docs/usage/function/cli.en.md#quick-start).
+Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.11.2`. Run `hai --version` after installing or query the published tag with `pnpm view @h-ai/cli@latest version`. Use `pnpm.cmd` in PowerShell.
 
-[Dependencies and setup order](../../docs/usage/function/cli.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/cli.en.md#module-dependencies) · [Generate and run a website](../../docs/usage/function/cli.en.md#quick-start)
 
 ## Configuration Reference
 

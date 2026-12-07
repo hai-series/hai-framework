@@ -10,11 +10,15 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/ai` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/ai.ja.md#quick-start)を参照してください。
+```sh
+pnpm add @h-ai/ai
+```
 
-[依存関係と初期化順序](../../docs/usage/function/ai.ja.md#module-dependencies)を参照してください。
+例を実行するには Chat Completions 用のテスト認証情報が必要です。
+
+[依存関係と導入順序](../../docs/usage/function/ai.ja.md#module-dependencies) · [テスト用モデルにメッセージを送る](../../docs/usage/function/ai.ja.md#quick-start)
 
 ## 設定一覧
 
@@ -31,7 +35,9 @@
 - `await ai.audio.getCapabilities(...)` で現在の一覧に登録された音声モデルの機能を確認します。 [Node の音声 API](../../docs/usage/function/ai.ja.md#audio)
 - 実行器を登録し、Serv または Kit で A2A を公開します。注文アシスタントでは `ai.a2a.getCallerIdentity(context)` から連携先の識別情報と権限を取得してから、その呼び出し元に対応する注文を検索します。 [注文アシスタントの公開と呼び出し](../../docs/usage/function/ai.ja.md#a2a-http-example)
 - ACP でエージェントに接続し、ワークスペースやセッションを管理します。 [ACP の導入](../../docs/usage/function/ai.ja.md#acp)
-- 管理対象の ACP セッションでは、ツール操作、計画、入力要求をワークベンチに配信します。 [イベントと操作](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 対応一覧](../../docs/usage/development/acp-agent-compatibility.md)
+- 管理対象の ACP セッションでは、ツール操作、計画、入力要求をワークベンチに配信します。 [イベントと操作](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 対応一覧](../../docs/usage/development/ai-acp.ja.md#agent-compatibility)
+
+- 信頼されたホストは `ACPPlatformPolicy.openToolDisplay` を使って、承認済みの独占テキストターンに表示イベントを順序どおりに追加できます。 [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
 
 ## データ構造
 

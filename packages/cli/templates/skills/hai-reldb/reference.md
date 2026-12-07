@@ -1,7 +1,5 @@
 # hai-reldb — 详细用法
 
-从 [SKILL.md](SKILL.md) 选择主题后读取对应小节。代码片段展示 API 用法；省略的业务变量、schema、依赖与 return 上下文需由应用补齐。
-
 > `@h-ai/reldb` 提供统一的数据库操作接口，支持 SQLite、PostgreSQL、MySQL，包含 DDL、SQL、CRUD 抽象、事务与分页。
 
 
@@ -544,8 +542,14 @@ if (!result.success) throw new Error(result.error.message)
 ### API 端点中使用
 
 ```typescript
-import { HaiReldbError, reldb } from '@h-ai/reldb'
 import { kit } from '@h-ai/kit'
+import { z } from 'zod'
+
+// userCrud 是应用已初始化的用户仓库。限制可请求的页码和每页条数。
+const PageSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+})
 
 // 包装列表回调为 GET 请求处理器，捕获校验响应并转成 HTTP 响应。
 export const GET = kit.handler(async ({ url }) => {
@@ -556,7 +560,7 @@ export const GET = kit.handler(async ({ url }) => {
   const result = await userCrud.findPage({ pagination, orderBy: 'id ASC' })
   if (!result.success)
     // 将查询返回的错误码与消息转成失败 JSON 响应。
-    return kit.response.error(result.error.code, result.error.message)
+    return kit.response.fromError(result.error)
   // 用分页查询的 data 构造 HTTP 200 成功响应。
   return kit.response.ok(result.data)
 })

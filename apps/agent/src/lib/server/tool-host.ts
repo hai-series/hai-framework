@@ -1,23 +1,24 @@
 import type { HaiResult } from '@h-ai/core'
 import type { RunnerScope } from '@h-ai/runner'
 import type { ToolRun, ToolService } from '@h-ai/tools-runner'
-import type { ToolArtifactAccess, ToolArtifactPublishInput, ToolArtifactReference, ToolServiceContext, ToolSet } from '@h-ai/tools/server'
+import type { ToolArtifactAccess, ToolArtifactPublishInput, ToolArtifactReference, ToolInvoker, ToolServiceContext, ToolSet } from '@h-ai/tools/server'
 import type { ToolRun as WorkspaceToolRun } from '@h-ai/ui'
 import type { AgentResource } from '#lib/workspace.js'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { ai } from '@h-ai/ai'
 import { core } from '@h-ai/core'
-import { iam } from '@h-ai/iam'
 import { runner } from '@h-ai/runner'
 import { toolsRunner } from '@h-ai/tools-runner'
 import { tools } from '@h-ai/tools/server'
 import { z } from 'zod'
+import { chartTool } from '#lib/genui.js'
 import { artifactSummary } from './artifact-http.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
-import { findTask, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
-import { allowedTool, readFile } from './resources.js'
+import { findTask, owner, taskBySession, value, WorkspaceError } from './data.js'
+import { chartDefinition, chartEnabled, invokeChart } from './genui.js'
+import { allowedTool, readFile, toolAccountAllowed } from './resources.js'
 
 let service: ToolService | undefined
 const kinds = z.enum([
@@ -136,18 +137,13 @@ const files: ToolArtifactAccess = {
     if (!await allowed(context))
       throw new WorkspaceError(403, 'forbidden')
     context.signal?.throwIfAborted()
-    return reference(await artifactStore.save(owner(context.scope), input))
+    return reference(await artifactStore.save(owner(context.scope), input, context.signal))
   }),
 }
 
 async function allowed(context: ToolServiceContext, name?: string) {
-  if (!config().workbench.tools || context.scope.tenantId !== config().tenant)
+  if (!await toolAccountAllowed(context.scope))
     return false
-  const user = await iam.user.getUser(context.scope.userId)
-  if (!user.success || !user.data || user.data.accountStatus !== 'active' || user.data.mustChangePassword
-    || (user.data.accountExpiresAt && user.data.accountExpiresAt.getTime() <= Date.now())) {
-    return false
-  }
   if (!context.sessionId)
     return true
   const task = await taskBySession(owner(context.scope), context.sessionId)
@@ -277,23 +273,7 @@ export const toolHost = {
           value(ai.tools.createMcpTools({
             context,
             definitions: config().tools.map(item => ({ ...item, name: `mcp_${item.id}`, title: item.description })),
-            authorize: async (request) => {
-              const entry = config().tools.find(item => item.serviceId === request.serviceId && item.tool === request.tool)
-              if (!entry || !await allowed(context))
-                return false
-              if (context.sessionId)
-                return allowedTool(context.scope, context.sessionId, request.serviceId, request.tool, request.arguments ?? {})
-              for (const field of entry.fileArguments) {
-                const parsed = z.uuid().safeParse(request.arguments?.[field])
-                if (!parsed.success)
-                  return false
-                try {
-                  await resource(owner(context.scope), parsed.data)
-                }
-                catch { return false }
-              }
-              return true
-            },
+            authorize: request => allowedTool(context.scope, context.sessionId, request.serviceId, request.tool, request.arguments ?? {}),
           })),
         ]
         const groups = new Map<string, { id: string, title: string, tools: string[] }>()
@@ -333,6 +313,29 @@ export const toolHost = {
     service = undefined
   },
   service: current,
+  brokerService(): ToolInvoker {
+    const service = current()
+    return {
+      async catalog(context) {
+        const catalog = await service.catalog(context)
+        // ACP 在应用写入会话归属前绑定目录。实际投递仍逐次校验任务和轮次。
+        if (!catalog.success || !chartEnabled() || !await allowed({ scope: context.scope, signal: context.signal }))
+          return catalog
+        return core.ok({
+          ...catalog.data,
+          tools: [...catalog.data.tools, chartDefinition],
+        })
+      },
+      invoke(request, context) {
+        return request.name === chartTool
+          ? invokeChart(request, context, () => allowed(context, chartTool))
+          : service.invoke(request, context)
+      },
+    }
+  },
+  async taskCatalog(scope: RunnerScope) {
+    return value(await toolHost.brokerService().catalog({ scope })).tools
+  },
   async catalog(scope: RunnerScope, signal?: AbortSignal) {
     return value(await current().catalog({ scope, signal })).tools
   },

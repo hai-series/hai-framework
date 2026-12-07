@@ -62,7 +62,7 @@ if (result.success) {
 
 `ai.tools.adapt(registry)` 将同一注册器适配为模型工具定义和调用消息。返回的 `modelTools.getDefinitions()` 用于 LLM 请求，`modelTools.execute(toolCall, options?)` / `executeAll(toolCalls, options?)` 负责 JSON 编解码；业务校验、授权、超时和取消均经过原注册器。适配器不维护第二份工具集合。
 
-工具注册、自定义扩展、错误与多节点责任见 [hai-tools](../hai-tools/SKILL.md)。
+另接入 `@h-ai/tools` 时，用已交付的 `hai-tools` 核对注册、权限与多节点边界。
 
 ## MCP
 
@@ -129,6 +129,10 @@ Memory 后端通过 `memory.provider` 选择：
 
 `mem0` 格式后端的 `add` / `extract` 写后读取权威记录再返回；并发提取等待全部在途写入结束。若写入或写后读失败，`error.ext.requiresEffectReconciliation=true`，`memoryIds` 保存已知写入 ID（回执丢失时可能为空）。应按主体核对实际记忆后决定是否再次提交 add/extract。
 
+Mem0 格式存储与 VecDB 的 Qdrant Provider 均使用原生 HTTP，无需额外 SDK。固定 REST 请求使用 `query`，路径段编码；30 秒超时覆盖完整响应体，响应超过 16 MiB 明确失败。写入和删除等待 `wait=true` 的实际完成回执。列表和条件清理最多核对每主体 1000 条原始候选（包括过期项），超限返回 `MEMORY_LIST_INCOMPLETE`，不执行部分条件删除；仅按主体清理不受此列表上限限制。
+
+Qdrant 格式后端要求 1.19 或更新版本，并拒绝 HTTP 重定向。更新使用服务端 `update_only` 与主体/版本条件，同一次原子写入拒绝已删除或已被其它写入更新的条目；迟到更新不会复活删除记录。写后版本核对失败仍需按已有回执核对实际效果。
+
 ## Retrieval / RAG
 
 ```ts
@@ -183,9 +187,7 @@ Knowledge `retrieve/ask` 与默认 DB Store 的 filter 透传向量 Provider，�
 
 ## Context
 
-`scope` 必填；共享 scope 用版本化聚合记录保存消息、摘要、owner、轮次和 pending。所有消息、对外 delta 与提交即时持久化。同步 getters 仅返回本管理器最近一次成功读写的独立快照，读取其他节点修改前调用 `await manager.reload()` 或 `restoreManager()`。`save()` 等待本节点记忆提取、刷新快照并同步目录，不能覆盖远端版本。`markTurnSpeaking` 为异步持久化方法。
-
-共享单活动生成租约为存储端时钟30秒，每10秒续租，最终 CAS 同时检查版本、owner 和截止时间。过期生成仅 interrupted，不自动重放 LLM/工具/记忆；manual pending 持久保存，可跨节点/重启按 turnId 提交。相同终态与真实文本重复提交幂等，内容冲突失败。queue 可取消轮询，不保证FIFO。reset 更换共享纪元，删除保留永久墓碑且 scope 不复用。外部 LLM/工具/本地后台记忆不与上下文跨系统原子提交；崩溃后的未知副作用必须由应用核对。
+共享轮次、重载与未知结果见 [Context 生命周期](guide.md#context-管理器)。
 
 自定义 `AIRelStore` 必须提供版本化读取、原子 CAS 和存储端 `currentTime()`；普通 save/saveMany 也推进版本。CAS 缺失版本只允许创建，`notAfter` 在最终持久化时用存储端时钟严格检查，存储故障抛错不能当空数据，外层业务边界转为 HaiResult 失败。默认关系存储含 `version` 列；SQLite 仅用于开发/测试，生产使用 PostgreSQL/MySQL 与共享向量服务。
 
@@ -285,7 +287,7 @@ if (result.success) process.stdout.write(result.data.intent) // 示例输出 que
 | `listMessages(filter)` | 查询 A2A 消息记录 |
 | `callRemoteAgent(remoteUrl, message, options?)` | 调用远端 Agent；只依赖 `ai.init()`，不要求本地 executor |
 
-先在 `_ai.yml` 配置 Agent Card 的外部 JSON-RPC URL，初始化 AI 并注册执行器。在 Serv 或 Kit 传入同一形态的 `a2a: ai.a2a.createHttpHandler({ authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) } })`。Card 默认在 `GET /.well-known/agent-card.json`，RPC 默认在 `POST /a2a`。自定义路径写完整站点路径。第三方调用走 HTTPS，复用宿主的访问控制和限流，并将两个精确路径配置为不使用 Hai 正文信封。 [Serv 使用参考](../hai-serv/reference.md) · [Kit 使用参考](../hai-kit/reference.md)
+先在 `_ai.yml` 配置 Agent Card 的外部 JSON-RPC URL，初始化 AI 并注册执行器。在 Serv 或 Kit 传入同一形态的 `a2a: ai.a2a.createHttpHandler({ authenticate: { verifyApiKey: key => iam.apiKey.verifyApiKey(key) } })`。Card 默认在 `GET /.well-known/agent-card.json`，RPC 默认在 `POST /a2a`。自定义路径写完整站点路径。第三方调用走 HTTPS，复用宿主的访问控制和限流，并将两个精确路径配置为不使用 Hai 正文信封。 [Serv 使用参考](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/serv.md#shared-a2a-http) · [Kit 使用参考](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/kit.md#kit-a2a)
 
 验证器按照 Agent Card 的 `a2a.security.apiKey` 声明读取请求头或查询参数，未声明时使用 `x-api-key` 请求头。自定义认证接收 Fetch `Request`，应返回可信的 `{ agentId }`，拒绝时返回空值并得到 401。匿名须显式传 `authenticate: false`。JSON-RPC 正文上限 2 MiB。SSE 断开只结束当前订阅，调用 `CancelTask` 才请求取消任务。远端客户端调用不依赖服务端配置。可信 `context.agentId` 映射 SDK `user.userName`。
 
@@ -336,8 +338,4 @@ JSDoc 公开示例使用真实包入口，内部工厂示例标记“模块内�
 
 SSE：Node 的 ai.stream 解码器支持跨片 LF/CRLF/CR、多行 data，只去冒号后一个空格；无 data 块不派发，空或缺省事件名按 message，id/retry 继承最近有效值，reset 清空连接状态，EOF 不补空行。encodeSSE 允许合法 data 换行并规范化，id/event 换行、id 的 NUL、非负安全整数以外的 retry 显式抛 TypeError/RangeError。真实 Anthropic/MiMo 使用同一内部 UTF-8 reader，退出/取消/协议结束/错误均取消正文并释放 reader；无自动重连/副作用重放。Anthropic 总 timeout 覆盖正文，MiMo 保留每请求独立 timeout。
 
-A2A 使用原生 1.0 协议：JSON-RPC 方法为 `SendMessage` / `SendStreamingMessage` / `GetTask` / `CancelTask` / `SubscribeToTask`。请求的消息 role 使用 `ROLE_USER`；执行器通过 `AgentEvent.message(Message.fromJSON(...))` 或 `AgentEvent.task(Task.fromJSON(...))` 发布事件（构建器与枚举从 `@h-ai/ai` 导入），文本 Part 的 ProtoJSON 为 `{ text: '...' }`，解码后的 SDK Part 从 `content.$case/value` 读取。SDK 的 `Role` / `TaskState` 为数值枚举，远端调用的 `taskState` 同样返回该枚举；直接 HTTP 响应由 `getAgentCard` / `handleRequest` 完成标准 ProtoJSON 编码，无需调用方了解 SDK oneof。
-
-Mem0 格式存储与 VecDB 的 Qdrant Provider 均使用原生 HTTP，无需额外 SDK。固定 REST 请求使用 `query`，路径段编码；30 秒超时覆盖完整响应体，响应超过 16 MiB 明确失败。写入和删除等待 `wait=true` 的实际完成回执。列表和条件清理最多核对每主体 1000 条原始候选（包括过期项），超限返回 `MEMORY_LIST_INCOMPLETE`，不执行部分条件删除；仅按主体清理不受此列表上限限制。
-
-Qdrant 格式后端要求 1.19 或更新版本，并拒绝 HTTP 重定向。更新使用服务端 `update_only` 与主体/版本条件，同一次原子写入拒绝已删除或已被其它写入更新的条目；迟到更新不会复活删除记录。写后版本核对失败仍需按已有回执核对实际效果。
+A2A 使用原生 1.0 协议：JSON-RPC 方法为 `SendMessage` / `SendStreamingMessage` / `GetTask` / `CancelTask` / `SubscribeToTask`。请求的消息 role 使用 `ROLE_USER`；执行器通过 `ai.AgentEvent.message(ai.Message.fromJSON(...))` 或 `ai.AgentEvent.task(ai.Task.fromJSON(...))` 发布事件（从 `@h-ai/ai` 导入 `ai`，`Role` 和 `TaskState` 使用具名导入），文本 Part 的 ProtoJSON 为 `{ text: '...' }`，解码后的 SDK Part 从 `content.$case/value` 读取。SDK 的 `Role` / `TaskState` 为数值枚举，远端调用的 `taskState` 同样返回该枚举；直接 HTTP 响应由 `getAgentCard` / `handleRequest` 完成标准 ProtoJSON 编码，无需调用方了解 SDK oneof。

@@ -8,9 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/storage`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/storage.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/storage.md#module-dependencies)。
+```sh
+pnpm add @h-ai/storage
+```
+
+[依赖与接入顺序](../../docs/usage/function/storage.md#module-dependencies) · [把文本写入临时目录，再按对象键读回](../../docs/usage/function/storage.md#quick-start)
 
 ## 配置清单
 

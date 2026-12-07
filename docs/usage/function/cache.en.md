@@ -16,52 +16,50 @@
 
 ## Quick start
 
-### Example
+Save this as `cache-demo.mts` and run `node cache-demo.mts`. The example uses an in-process memory cache.
 
 ```sh
-pnpm add @h-ai/cache @h-ai/core
+pnpm add @h-ai/cache
 ```
-
-Start a local Redis server. This example stores user 1's display name under `user:1`.
 
 ```ts
 import { cache } from '@h-ai/cache'
-import { core } from '@h-ai/core'
-// Connect to the local Redis server on the default port. Success makes Cache available. Failure stops setup.
-const initialized = await cache.init({ type: 'redis', host: 'localhost' })
+import process from 'node:process'
+
+// Start the memory backend. Stop here if initialization fails.
+const initialized = await cache.init({ type: 'memory' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
+
 try {
-  // Save Alice under user:1 for 3,600 seconds. data=true means it was written. A failed result stops the example.
+  // Store user 1’s display name for 3600 seconds. On success, data is true.
   const written = await cache.kv.set('user:1', { name: 'Alice' }, { ex: 3600 })
   if (!written.success)
     throw new Error(written.error.message)
-  // Read the same key. Expect { name: 'Alice' }, or null if it expired. A failed read stops the example.
+  if (!written.data)
+    throw new Error('Expected the key to be written')
+
+  // Read the same key. Print Alice on a hit and throw if the read fails.
   const user = await cache.kv.get<{ name: string }>('user:1')
   if (!user.success)
     throw new Error(user.error.message)
-  if (user.data)
-    // Log the name from the returned profile at info level.
-    core.logger.info('Cached user', { name: user.data.name })
+  process.stdout.write(`${user.data?.name ?? 'cache miss'}\n`)
 }
 finally {
-  // Close this Cache instance with no arguments. Success releases its connections. Failure can leave cleanup pending.
+  // Closing the instance clears the memory cache. Check the result.
   const closed = await cache.close()
   if (!closed.success)
-    // Log the close failure's error code for diagnosis.
-    core.logger.error('Cache cleanup pending', { code: closed.error.code })
+    throw new Error(closed.error.message)
 }
 ```
 
-- `init({ type: 'redis', host: 'localhost' })` connects to the default local port, `6379`. On success, `data` is `undefined`. A connection failure stops the example at startup.
-- `kv.set('user:1', { name: 'Alice' }, { ex: 3600 })` saves a JSON snapshot for 3,600 seconds. A successful write returns `true`.
-- `kv.get<{ name: string }>('user:1')` reads the same key. The type argument describes the expected value. A hit returns `{ name: 'Alice' }` and the log shows `Alice`. An expired or missing key returns a successful `null`.
-- `close()` takes no arguments and releases the Redis connection. On success, `data` is `undefined`, and the key keeps its existing expiry. If cleanup fails, the example logs the error code.
-
+The script prints `Alice`. A missing or expired key returns a successful result with `null`. Use Redis if several processes need to share the cache. [Redis configuration](../configuration/cache.en.md)
 
 <a id="api-reference"></a>
 
 ## Features
+
+The following snippets import `cache`. Snippets that log a result also install `@h-ai/core` and import `core`.
 
 The snippets reuse the `cache` and `core` imports from the quick start. For examples that rely on an existing connection, initialize the cache first and use fresh keys for each example. Check `success` before reading `data` or `error`. The interface tables show the successful `data` unless stated otherwise. Configuration and readiness properties can be read directly.
 

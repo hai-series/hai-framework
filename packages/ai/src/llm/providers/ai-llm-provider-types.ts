@@ -1,6 +1,6 @@
 /** 内置 LLM 适配器共享契约，不是 ai.init 的扩展入口。 */
 import type { HaiResult } from '@h-ai/core'
-import type { AIConfig } from '../../ai-config.js'
+import type { AIConfig, LLMConfig } from '../../ai-config.js'
 import type { ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse } from '../ai-llm-types.js'
 
 // ─── LLM Provider 接口 ───
@@ -23,11 +23,11 @@ import type { ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse
  */
 export interface LLMProvider {
   /** 发送聊天请求并获取完整响应 */
-  chat: (request: ChatCompletionRequest) => Promise<HaiResult<ChatCompletionResponse>>
+  chat: (request: ChatCompletionRequest, llmConfig?: LLMConfig) => Promise<HaiResult<ChatCompletionResponse>>
   /** 发送聊天请求并获取流式响应（逐 chunk 产出） */
-  chatStream: (request: ChatCompletionRequest) => AsyncIterable<ChatCompletionChunk>
+  chatStream: (request: ChatCompletionRequest, llmConfig?: LLMConfig) => AsyncIterable<ChatCompletionChunk>
   /** 获取可用模型列表 */
-  listModels: () => Promise<HaiResult<string[]>>
+  listModels: (llmConfig?: LLMConfig) => Promise<HaiResult<string[]>>
 }
 
 // ─── LLM 工厂依赖 ───

@@ -35,6 +35,54 @@ function fixture() {
   return { root, source }
 }
 
+function browserFixture(statuses) {
+  const result = fixture()
+  writeFileSync(path.join(result.source, 'package.json'), JSON.stringify({
+    name: 'browser-startup-fixture',
+    type: 'module',
+    scripts: { dev: 'node server.mjs vite' },
+  }))
+  writeFileSync(path.join(result.source, 'server.mjs'), `
+import { writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+const statuses = ${JSON.stringify(statuses)}
+let requests = 0
+const server = createServer((request, response) => {
+  if (request.url === '/dependency.js') {
+    response.statusCode = statuses[Math.min(requests++, statuses.length - 1)]
+    if (response.statusCode === 504) response.statusMessage = 'Outdated Optimize Dep'
+    writeFileSync('asset-requests', String(requests))
+    response.setHeader('Content-Type', 'text/javascript')
+    response.end("document.body.dataset.ready = 'true'")
+    return
+  }
+  response.setHeader('Content-Type', 'text/html')
+  response.end('<body>Ready<script type="module" src="/dependency.js"></script></body>')
+})
+server.listen(0, '127.0.0.1', () => process.stdout.write('Local: http://127.0.0.1:' + server.address().port + '/\\n'))
+`)
+  return result
+}
+
+it('vite 重建优化依赖后必须从新页面验证模块加载', async () => {
+  const { root, source } = browserFixture([504, 200])
+  await runDefaultDev(source, {
+    evidence: path.join(root, 'evidence'),
+  })
+  expect(readFileSync(path.join(source, 'asset-requests'), 'utf8')).toBe('2')
+}, 60_000)
+
+it.each([
+  [504, 'Outdated Optimize Dep', '2'],
+  [503, 'HTTP 503', '1'],
+])('浏览器模块持续返回 %i 时启动检查失败', async (status, error, requests) => {
+  const { root, source } = browserFixture([status])
+  await expect(runDefaultDev(source, {
+    evidence: path.join(root, 'evidence'),
+  })).rejects.toThrow(error)
+  expect(readFileSync(path.join(source, 'asset-requests'), 'utf8')).toBe(requests)
+}, 60_000)
+
 it('缺少真实 dev 命令时直接失败并记录未就绪', async () => {
   const { root, source } = fixture()
   writeFileSync(path.join(source, 'package.json'), '{"name":"missing-command"}')

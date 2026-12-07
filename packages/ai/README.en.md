@@ -10,11 +10,15 @@ The unified `ai` service provides LLM chat, image generation, tools, MCP, embedd
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/ai`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/ai.en.md#quick-start).
+```sh
+pnpm add @h-ai/ai
+```
 
-[Dependencies and setup order](../../docs/usage/function/ai.en.md#module-dependencies).
+The example needs test credentials for Chat Completions.
+
+[Dependencies and setup order](../../docs/usage/function/ai.en.md#module-dependencies) · [Send a message to a test model](../../docs/usage/function/ai.en.md#quick-start)
 
 ## Configuration Reference
 
@@ -31,7 +35,9 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 - Use `await ai.audio.getCapabilities(...)` to check capabilities for speech models in the current catalog. [Node audio setup](../../docs/usage/function/ai.en.md#audio)
 - Register an executor and publish A2A through Serv or Kit. The order assistant reads the partner’s identity and permissions through `ai.a2a.getCallerIdentity(context)` before querying orders for that caller. [Publish and call the order assistant](../../docs/usage/function/ai.en.md#a2a-http-example)
 - Connect an agent through ACP and manage its workspaces and sessions. [ACP setup](../../docs/usage/function/ai.en.md#acp)
-- Managed ACP sessions provide the workbench with tool activity, plans and interactive requests. [Events and interactions](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent compatibility](../../docs/usage/development/acp-agent-compatibility.md)
+- Managed ACP sessions provide the workbench with tool activity, plans and interactive requests. [Events and interactions](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent compatibility](../../docs/usage/development/ai-acp.en.md#agent-compatibility)
+
+- Trusted hosts can use `ACPPlatformPolicy.openToolDisplay` to publish ordered display events during an authorized isolated text turn. [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
 
 ## Data Structures
 

@@ -21,7 +21,26 @@ Install `@h-ai/api-client` when consuming a streaming route with the typed clien
 
 ## Quick start
 
-Start with a status endpoint and verify HTTP 200 with `data.status: "ready"`. Then add order previews, authorization, rate limiting, transport encryption and speech. [Order console tutorial](../getting-started/serv.en.md#quick-start)
+In a Node project, install the packages with `pnpm add @h-ai/serv @h-ai/api-contract`. Save this as `health.mts` and run `node health.mts`. It requests the default health endpoint in the current process.
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { type ServContext, serv } from '@h-ai/serv'
+import process from 'node:process'
+
+// Use an empty business contract with the built-in health endpoint.
+const contract = apiContract.create({})
+const procedures = serv.implement(contract).context<ServContext>().build()
+const app = serv.createApp({ contract, procedures })
+
+// Call the endpoint in the current process. Throw on a non-2xx response and print a successful response.
+const response = await app.request('/health')
+if (!response.ok)
+  throw new Error(`HTTP ${response.status}`)
+process.stdout.write(`${response.status} ${await response.text()}\n`)
+```
+
+HTTP 200 and `{"status":"ok"}` show that the app handles requests. Next, give it a business contract. [Order console tutorial](../getting-started/serv.en.md)
 
 <a id="api-reference"></a>
 
@@ -63,15 +82,15 @@ Combine the HTTP contract and handlers into a Fetch application. Add identity, a
 
 | Field | Type, default and conditions | Effect | Where to apply it |
 | --- | --- | --- | --- |
-| `contract` / `procedures` | Required contract tree and matching router | Declare business paths and types, then mount the corresponding implementations. | [Status and preview](../getting-started/serv.en.md#orders-console-validation) |
-| `http` | Optional. Defaults to `/api/v1`, probes at `/health` and `/ready`, OpenAPI and docs disabled | Set paths, trusted proxies, and access rules. See [settings](../configuration/serv.en.md). | [Deployment, probes, and quota](../getting-started/serv.en.md#orders-console-access) |
-| `middlewares` | Optional `{ middleware, path? }[]`, empty by default. Omit `path` to match every request | Ordinary middleware runs after decryption and access checks, before routing. Early responses still pass through encryption. Built-in CORS adds headers in the outer layer. | [Gateway and separate frontend](../getting-started/serv.en.md#orders-console-access) |
-| `auth.iam` / `auth.verifyToken` / `createContext` | Optional. Verifiers return `HaiResult`. | Select `createContext`, the custom verifier, or IAM in that order. IAM can also refresh the browser cookie. | [Connect IAM](../getting-started/serv.en.md#orders-console-auth) |
+| `contract` / `procedures` | Required contract tree and matching router | Declare business paths and types, then mount the corresponding implementations. | [Order contract](../getting-started/serv.en.md#orders-console-validation) |
+| `http` | Optional. Defaults to `/api/v1`, probes at `/health` and `/ready`, OpenAPI and docs disabled | Set paths, trusted proxies, and access rules. See [settings](../configuration/serv.en.md). | [Access configuration](../configuration/serv.en.md#request-access) |
+| `middlewares` | Optional `{ middleware, path? }[]`, empty by default. Omit `path` to match every request | Ordinary middleware runs after decryption and access checks, before routing. Early responses still pass through encryption. Built-in CORS adds headers in the outer layer. | [Access configuration](../configuration/serv.en.md#request-access) |
+| `auth.iam` / `auth.verifyToken` / `createContext` | Optional. Verifiers return `HaiResult`. | Select `createContext`, the custom verifier, or IAM in that order. IAM can also refresh the browser cookie. | [Permission checks](../getting-started/serv.en.md#orders-console-auth) |
 | `cors` | Optional and off by default | Browser origins and credentials. | [CORS settings](../configuration/serv.en.md#cors) |
 | `a2a` | Optional and off by default | Mount discovery and JSON-RPC. | [Orders assistant](#shared-a2a-http) |
-| `refreshCookie` | Optional `RefreshCookieConfig`, off by default | Handle refresh via an HttpOnly cookie, with an optional trusted native channel. See [refresh fields](#refresh-cookie). | [Renew the account session](../getting-started/serv.en.md#orders-console-iam) |
-| `transport` | Optional `ServTransportConfig`, off by default | Inject Crypto, a managed key ring, and shared key store. See [encrypted transport](#transport-example). | [Encrypt API traffic](../getting-started/serv.en.md#orders-console-transport) |
-| `transportRoutes` | Optional `ServTransportRoute[]`, with no file or SSE mounts by default | Opt individual authenticated endpoints into multipart, files, or SSE. See [transport routes](#http-contract-extensions). | [Report attachment](../getting-started/serv.en.md#orders-console-files) |
+| `refreshCookie` | Optional `RefreshCookieConfig`, off by default | Handle refresh via an HttpOnly cookie, with an optional trusted native channel. See [refresh fields](#refresh-cookie). | [Order sign-in](../getting-started/kit.en.md) |
+| `transport` | Optional `ServTransportConfig`, off by default | Inject Crypto, a managed key ring, and shared key store. See [encrypted transport](#transport-example). | [Transport configuration](../configuration/serv.en.md#transport-example) |
+| `transportRoutes` | Optional `ServTransportRoute[]`, with no file or SSE mounts by default | Opt individual authenticated endpoints into multipart, files, or SSE. See [transport routes](#http-contract-extensions). | [Private attachment example](../getting-started/develop.en.md#order-files) |
 | `audio` | Optional `ServAudioConfig`, no audio endpoint by default | Configure real-time audio over WebSocket and single-use ticket verification. See [audio fields](#audio-options). | [Connect to real-time audio](#audio-ticket-example) |
 
 Supply an atomic store under `http.rateLimit` to count requests that pass access checks by their trusted client IP. See the [rate-limit and reset scenario](#rate-limit-example).
@@ -141,31 +160,31 @@ export const app = serv.createApp({
 
 #### Scenario: Publish an external report to the partner network
 
-Verify proxy addresses, forwarded client IPs, path matches, and denied requests in the same app. [Step 5](../getting-started/serv.en.md#orders-console-access)
+Configure the trusted proxy, permitted network, and actual route. Request the report from an allowed network and a denied network and check the status codes. [Access configuration](../configuration/serv.en.md#request-access)
 
 <a id="rate-limit-example"></a>
 
 #### Scenario: Rate-limit one client and check when requests resume
 
-In step 5, verify two successful requests, HTTP 429 on the third, and recovery after the window. Replicas use the same Redis instance, namespace, window, and quota. Missing trusted addresses use an `unknown` key, and counter failures return 503. Health probes and CORS preflight requests use no quota. [Step 5](../getting-started/serv.en.md#orders-console-access)
+For a test, set a ten-second window and a quota of two. Send three requests from the same trusted IP and check for two successes and a 429. Wait as directed by Retry-After and check recovery. Production replicas share a Redis instance, namespace, and quota. Store failures return 503. [Rate-limit configuration](../configuration/serv.en.md#http-rate-limit)
 
 <a id="refresh-browser-session-example"></a>
 
 #### Scenario: Keep the account page working after its access token expires
 
-The account page already uses IAM and `refreshCookie` from step 4. Call `apiClient.iam.auth.currentUser()` after the access token expires. The client refreshes with the HttpOnly cookie, saves the new access token, and retries the account request. Check `success` to show the profile or return to sign-in if refresh fails. [Step 4](../getting-started/serv.en.md#orders-console-iam)
+After an access token expires in an app configured with IAM and refreshCookie, call apiClient.iam.auth.currentUser(). The client uses the HttpOnly cookie to refresh, then retries the account query. On refresh failure, return to sign-in. [Order sign-in](../getting-started/kit.en.md)
 
 <a id="transport-example"></a>
 
 #### Scenario: Exchange keys and encrypt a status request
 
-Step 6 verifies a browser handshake and response decryption against the same status contract. Plaintext and invalid authenticated requests follow the existing path policy. [Step 6](../getting-started/serv.en.md#orders-console-transport)
+Apply the transport configuration to a protected JSON route. Request that route with the configured typed client. In browser developer tools, check key exchange and confirm that the client can read the decrypted business response. [Transport configuration](../configuration/serv.en.md#transport-example)
 
 <a id="audio-ticket-example"></a>
 
 #### Scenario: Connect a browser to real-time audio with a single-use ticket
 
-When a browser needs to send microphone audio continuously or receive chunks as a streaming model generates them, use Serv’s WebSocket endpoint with a single-use ticket. Real-time features depend on the model. Complete the [report audio tutorial](../getting-started/serv.en.md#orders-console-audio) first for initialized AI, IAM, and the report permissions. The configured `report-tts` model demonstrates ticket issuance, connection, synthesis, and playback. Continue using the tutorial’s HTTP endpoints for simple report narration and recording transcription.
+Initialize AI and IAM, configure a server-side voice model named report-tts, and grant your test account permission to use speech. The following checks the single-use ticket, connection, and playback. Mount the corresponding HTTP operations for upload transcription and speech synthesis. [Audio configuration](../configuration/serv.en.md#audio)
 
 ##### Ticket and WebSocket exchange
 
@@ -316,7 +335,7 @@ Place a `<button type="button">` for generation and an `<audio controls>` elemen
 <audio controls id="report-audio"></audio>
 ```
 
-This uses the browser Crypto already initialized in step 6. To verify over ordinary HTTPS, omit `transport` and its imports.
+The following example uses initialized browser Crypto. Omit transport and its imports if the test only uses ordinary HTTPS.
 
 ```ts
 import { crypto } from '@h-ai/crypto'
@@ -370,7 +389,7 @@ Bind the app to a Node address and port. The listener reads the peer address fro
 
 #### Scenario: Send real HTTP requests on a free port in integration tests
 
-Pass the `app` from [Quick Start](../getting-started/serv.en.md#quick-start) to the listener. When tests run concurrently, let Node choose a free port with `port: 0`. This example checks the local status route over HTTP. In deployment, pass the parsed `server` object from [`config/_serv.yml`](../configuration/serv.en.md) explicitly. Schema parsing applies `HOST` and `PORT` overrides.
+Create app using the quick start above and pass it to the listener. Use port: 0 so Node chooses a free port. Verify /health over HTTP. In deployments, pass the parsed server settings to the listener. [Readiness route](#quick-start)
 
 ```ts
 import { once } from 'node:events'
@@ -389,7 +408,7 @@ export async function checkListener(app: ServHttpApp, rawConfig: unknown) {
     if (!handle.server.listening)
       await once(handle.server, 'listening')
     // Read the status route on the selected port. A non-success status fails this check.
-    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/api/v1/status')
+    const status = await fetch('http://' + handle.address.host + ':' + handle.address.port + '/health')
     if (!status.ok)
       throw new Error('Unexpected status: ' + status.status)
     return await status.json()
@@ -419,11 +438,25 @@ Pass the function returned by `serv.toFetch(app)` to a caller that expects stand
 
 #### Scenario: Test API Client without starting an HTTP server
 
-Add the following to the end of step 1’s `check.mts`. At the top of the file, also import `contract` from `app.mts` to reuse the same console in a test client. Run `pnpm add @h-ai/api-client`.
+Save the code as `check.mts` and run `node check.mts`. The test uses an in-process status contract and handler. Install `@h-ai/api-client` in the project.
 
 ```ts
+import assert from 'node:assert/strict'
 import { apiClient } from '@h-ai/api-client'
-import { serv } from '@h-ai/serv'
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+const contract = apiContract.create({
+  status: apiContract.route({ method: 'GET', path: '/status' })
+    .output(apiContract.haiResultSchema(z.object({ status: z.string() }))),
+})
+const procedures = serv.implement(contract)
+  .context<ServContext>()
+  .route('status', () => core.ok({ status: 'ready' }))
+  .build()
+const app = serv.createApp({ contract, procedures })
 
 // Create the API Client used by the page. It constructs requests from the status contract.
 const client = apiClient.create(contract)
@@ -488,7 +521,25 @@ Grant transport access to File, multipart, or SSE contracts built with the [rout
 
 <a id="authorization-example"></a>
 
-Step 3 adds role and permission guards to the console’s preview and report endpoints. Ordinary JSON routes use HTTP 200 by default and carry the authorization failure in `error.httpStatus`. [Full guard walkthrough](../getting-started/serv.en.md#orders-console-auth)
+Use both a role and a permission to protect the report. Ordinary JSON routes use HTTP 200 by default and return authorization failures in error.httpStatus. Save the following contract and guard as reports.mts for this chapter’s two tests.
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+export const reportContract = {
+  currentReport: apiContract.route({ method: 'GET', path: '/reports/current' })
+    .output(apiContract.haiResultSchema(z.object({ owner: z.string(), summary: z.string() }))),
+}
+export const reportSummary = 'Quarterly summary'
+// Require the audit role and report permission on the current report.
+export const reportProcedures = serv.implement(reportContract).context<ServContext>()
+  .route('currentReport').role('auditor').permission('reports:read')
+  .handle(({ context }) => core.ok({ owner: context.session.userId, summary: reportSummary }))
+  .build()
+```
 
 <a id="serv-sensitive-guard"></a>
 
@@ -523,7 +574,7 @@ export async function cancelOwnOrder(
 
 The identity service verifies the on-call account and can grant cross-team audit access. `serv.WILDCARD_PERMISSION` satisfies permission checks, and `serv.WILDCARD_ROLE` satisfies role checks. Both constants are `"*"`. Their session field determines what they match. The permission `reports:*` covers the `reports:` family. The server owns these grants.
 
-Test the report guard separately with the contract and procedures from step 3. Save the following as `check-guard.mts`. It runs without a listener and leaves the console routes alone.
+Save the code as check-guard.mts and reuse the reports.mts file above. No listener is needed.
 
 ```ts
 import assert from 'node:assert/strict'
@@ -542,9 +593,11 @@ const sessions = new Map<string, ServSession>([
 const app = serv.createApp({
   contract: reportContract,
   procedures: reportProcedures,
-  async verifyToken(token) {
-    const session = sessions.get(token)
-    return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+  auth: {
+    async verifyToken(token) {
+      const session = sessions.get(token)
+      return session ? core.ok(session) : core.err(HaiCommonError.UNAUTHORIZED)
+    },
   },
 })
 
@@ -561,7 +614,7 @@ The first identity has no role and receives a 403 in the result. The on-call and
 
 <a id="authenticated-file-example"></a>
 
-Step 7 turns a signed-in auditor’s report into a real download while keeping the existing JSON routes. [Protected file walkthrough](../getting-started/serv.en.md#orders-console-files)
+[Private attachment example](../getting-started/develop.en.md#order-files)
 
 <a id="auth-context-api"></a>
 
@@ -577,7 +630,20 @@ When using an identity provider other than IAM, adapt its token verifier into a 
 
 #### Scenario: Use an existing access-token verifier
 
-Pass the company token verifier to `serv.buildAuthContextFactory`. This local check reuses `reports.mts` and `orders-test-identity.mts` from tutorial step 3. The sample verifier recognizes the fixture identity `local-auditor`. [Files from step 3](../getting-started/serv.en.md#orders-console-auth)
+Save the test verifier as orders-test-identity.mts. The next example uses it in place of your actual token verifier to test allowed and denied requests.
+
+```ts
+import { core, HaiCommonError } from '@h-ai/core'
+
+// Map fixture identities to sessions and reject unknown values.
+export async function verifyToken(token: string) {
+  if (token === 'local-operator')
+    return core.ok({ userId: 'operator-1', roles: [], permissions: ['orders:write'] })
+  if (token === 'local-auditor')
+    return core.ok({ userId: 'auditor-1', roles: ['auditor'], permissions: ['reports:read'] })
+  return core.err(HaiCommonError.UNAUTHORIZED)
+}
+```
 
 ```ts
 import assert from 'node:assert/strict'
@@ -776,7 +842,7 @@ Publish explicitly public objects at a fixed path, such as a storefront’s prom
 
 #### Scenario: Draw the public report cover on a canvas
 
-The orders console’s partner page at `https://app.example.com` needs to read a report cover from a separate API domain and inspect its pixels on a canvas. Initialize Storage, place the public object `public/report-cover.webp` with MIME type `image/webp`. Update `middlewares` in step 5’s `app.mts`. If transport encryption is enabled, add `/assets/public/report-cover.webp` to `transport.excludePaths`.
+The orders console’s partner page at `https://app.example.com` needs to read a report cover from a separate API domain and inspect its pixels on a canvas. Initialize Storage, place the public object `public/report-cover.webp` with MIME type `image/webp`. Update `middlewares` in the Serv application setup. If transport encryption is enabled, add `/assets/public/report-cover.webp` to `transport.excludePaths`.
 
 ```ts
 import { storage } from '@h-ai/storage'
@@ -837,7 +903,37 @@ After basic contract validation, check product-specific rules and return field e
 
 #### Scenario: Check the difference between a missing title and a blank title
 
-Start the service from tutorial step 2. Send one order preview with no title and another with spaces as its title.
+Save the following as `preview.mts` and run `node preview.mts`. Then send the sample requests to the local test endpoint.
+
+```ts
+import { apiContract } from '@h-ai/api-contract'
+import { core } from '@h-ai/core'
+import { type ServContext, serv } from '@h-ai/serv'
+import { z } from 'zod'
+
+const OrderTitleSchema = z.object({ title: z.string().trim().min(1) })
+
+// Declare the required title field. A missing field returns HTTP 400 before the handler runs.
+export const orderContract = {
+  preview: apiContract.route({ method: 'POST', path: '/orders/preview' })
+    .input(z.object({ title: z.string() }))
+    .output(apiContract.haiResultSchema(z.object({ preview: OrderTitleSchema }))),
+}
+
+export const orderProcedures = serv.implement(orderContract).context<ServContext>()
+  .route('preview', ({ input, context }) => {
+    // Select the request locale and trim the title. Return field errors in the failure result and normalized data on success.
+    const locale = serv.resolveRequestLocale(context.request.headers)
+    const checked = serv.validateInputOrFail(OrderTitleSchema, input, locale)
+    if (!checked.success)
+      return checked
+    return core.ok({ preview: checked.data })
+  })
+  .build()
+
+const app = serv.createApp({ contract: orderContract, procedures: orderProcedures })
+serv.listen(app, { host: '127.0.0.1', port: 3000 })
+```
 
 ```sh
 curl -i http://127.0.0.1:3000/api/v1/orders/preview \
@@ -846,7 +942,7 @@ curl -i http://127.0.0.1:3000/api/v1/orders/preview \
   -H 'Content-Type: application/json' --data '{"title":"  "}'
 ```
 
-A missing title fails contract validation with HTTP 400. Spaces pass the contract’s string check. The handler trims the value and returns HTTP 200 with `success: false` and the field error in `error.cause`. [Complete order preview example](../getting-started/serv.en.md#orders-console-validation)
+A missing title fails contract validation with HTTP 400. Spaces pass the contract’s string check. The handler trims the value and returns HTTP 200 with `success: false` and the field error in `error.cause`. [Order contract](../getting-started/serv.en.md#orders-console-validation)
 
 <a id="request-locale-api"></a>
 
@@ -894,15 +990,15 @@ Export an OpenAPI 3.1 file for integration testing or partner use. Generating th
 
 #### Scenario: Give an integration team the order preview API specification
 
-Import the order contract from `orders.mts` in [step 2](../getting-started/serv.en.md#orders-console-validation). Save the code below as `export-spec.mts` and run `node export-spec.mts` from the project directory.
+Export the contract from the getting-started tutorial as OpenAPI. Save the code as export-spec.mts in the order-console-contract package’s src directory and run node src/export-spec.mts from that package. [Order contract](../getting-started/serv.en.md#orders-console-validation)
 
 ```ts
 import { writeFile } from 'node:fs/promises'
 import { serv } from '@h-ai/serv'
-import { orderContract } from './orders.mts'
+import { ordersContract } from './orders-contract.ts'
 
 // Generate OpenAPI 3.1 with /api/v1 in servers[0].url. A schema conversion failure rejects the promise.
-const spec = await serv.generateSpec(orderContract, {
+const spec = await serv.generateSpec(ordersContract, {
   title: 'Orders API',
   version: '1.0.0',
   apiPrefix: '/api/v1',
@@ -911,7 +1007,7 @@ const spec = await serv.generateSpec(orderContract, {
 await writeFile('orders-openapi.json', JSON.stringify(spec, null, 2) + '\n')
 ```
 
-The generated `orders-openapi.json` lists `/orders/preview` under `paths`. The client combines it with `/api/v1` from `servers[0].url`. To publish it over HTTP, configure `http.openapi`. Use `http.docs.requireAuth` to protect the documentation page.
+The generated `orders-openapi.json` lists `/orders` under `paths`. The client combines it with `/api/v1` from `servers[0].url`. To publish it over HTTP, configure `http.openapi`. Use `http.docs.requireAuth` to protect the documentation page.
 
 Serv and Kit match operations by the HTTP method declared in the contract. When a path declares both GET and HEAD, HEAD runs its own operation and returns its status and headers with an empty body. For a HEAD operation that needs query parameters or request headers, set `inputStructure: 'detailed'` and declare `query` or `headers` in the input schema.
 
@@ -929,7 +1025,7 @@ Each factory returns a router shaped like its contract. Select the nodes the app
 
 #### Scenario: Sign in and restore a console session
 
-Step 4 calls `serv.createIamProcedures({ iam })` to mount login, current user, and logout. [IAM sign-in and refresh](../getting-started/serv.en.md#orders-console-iam) · [Authentication and authorization](#authentication)
+Mount the sign-in, profile, and sign-out operations using initialized IAM, then verify login and refresh through the typed client. The plaintext commands below require a separate local test service with the same IAM routes and a valid access token. [Order sign-in](../getting-started/kit.en.md)
 
 Sign in and start the local service as shown in the tutorial. The terminal examples below use Bash, curl and jq. Set `ORDERS_ACCESS_TOKEN` to the current access token returned at sign-in.
 
@@ -1383,7 +1479,7 @@ Expose media operations to authorized users. Select audio capability queries, ti
 
 #### Scenario: Let the auditor hear a report and transcribe a note
 
-The synthesis route accepts up to 5,000 characters of `text` and returns a WAV or MP3 file. The transcription route accepts a WAV or MP3 file up to 8 MiB in the multipart `audio` field and returns the transcript in `data.text`. Both use standard HTTP requests. [Configure and verify synthesis and transcription](../getting-started/serv.en.md#orders-console-audio)
+The synthesis route accepts up to 5,000 characters of `text` and returns a WAV or MP3 file. The transcription route accepts a WAV or MP3 file up to 8 MiB in the multipart `audio` field and returns the transcript in `data.text`. Both use standard HTTP requests. [Audio configuration](../configuration/serv.en.md#audio)
 
 <a id="ai-media-example"></a>
 

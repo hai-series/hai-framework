@@ -1,6 +1,6 @@
 # Hai Agent Configuration
 
-[Features and API](../function/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/acp-agent-compatibility.md)
+[Features and API](../function/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 <a id="configuration-entry"></a>
 

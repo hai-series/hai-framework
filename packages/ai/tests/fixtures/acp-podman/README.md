@@ -1,0 +1,22 @@
+# 双层 Rootless Podman 验收
+
+在具备两块独立任务盘的 Linux x64 执行节点运行。测试用模型网关返回固定的 Responses 工具调用。ACP、Codex CLI、`hai create`、Podman、数据库和生成的应用均实际运行。
+
+在仓库根目录构建当前代码并准备测试镜像。
+
+```sh
+pnpm exec turbo run build --filter=@h-ai/cli --filter=@h-ai/ai
+pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
+bash packages/ai/tests/fixtures/acp-podman/prepare.sh sha256:<imageId> localhost/hai-acp-podman-test:local
+```
+
+将 `sha256:<imageId>` 换成构建返回的完整镜像 ID。准备脚本使用仓库 CLI 生成同名工程，把经过 pnpm 检查的锁文件、离线包缓存和按摘要固定的数据库镜像装入测试镜像。测试时 Codex 会在一个新工作区再次执行 `hai create`。请先检查执行节点的挂载、账户和容量。 [节点准备](../../../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+
+```sh
+HAI_ACP_NESTED_PODMAN_IMAGE=localhost/hai-acp-podman-test:local \
+HAI_ACP_NESTED_PODMAN_SLOTS=/srv/hai-runner/slot-1:/srv/hai-runner/slot-2 \
+HAI_ACP_NESTED_PODMAN_RESULTS="$PWD/tmp/hai-acp-podman-results" \
+pnpm --filter @h-ai/ai test:acp-podman
+```
+
+任务磁盘的单盘容量加 193 MiB 须落在测试的 11000 MiB 预留内。测试产物包含 ACP 工具事件、模型夹具收到的工具结果和从工作区补丁读回的应用验收记录。取消与失租用例会核对磁盘锁、外层引擎和记录最终状态。

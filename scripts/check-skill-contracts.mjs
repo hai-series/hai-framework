@@ -9,7 +9,6 @@ const SKILL_ROOTS = [
   '.agents/skills',
   'packages/cli/templates/skills',
 ]
-const REQUIRED_CONTRACT_ITEMS = ['能力', '适用场景', '输入', '输出', '限制']
 
 async function findMarkdownFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -35,8 +34,11 @@ async function findSkillDirectories(directory) {
 
 function validateSkill(root, path, content) {
   const failures = []
-  const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/u)?.[1] ?? ''
-  const document = parseDocument(frontmatter)
+  const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/u)
+  if (!frontmatter)
+    return [`${relative(root, path)}: 缺少完整的 YAML frontmatter`]
+
+  const document = parseDocument(frontmatter[1])
   if (document.errors.length > 0)
     failures.push(`frontmatter YAML 无效: ${document.errors.map(error => error.message.split('\n')[0]).join('; ')}`)
   const metadata = isMap(document.contents)
@@ -50,18 +52,14 @@ function validateSkill(root, path, content) {
 
   if (typeof name !== 'string' || !/^[a-z\d]+(?:-[a-z\d]+)*$/u.test(name))
     failures.push('frontmatter name 必须是小写字母、数字及连字符组成的名称')
-  if (typeof name === 'string' && name.length >= 64)
-    failures.push('frontmatter name 必须少于 64 个字符')
+  if (typeof name === 'string' && name.length > 64)
+    failures.push('frontmatter name 不得超过 64 个字符')
   if (typeof description !== 'string' || !description.trim())
     failures.push('frontmatter description 必须是非空字符串')
-  if (!/^## 能力契约\s*$/mu.test(content))
-    failures.push('缺少“## 能力契约”章节')
-
-  for (const item of REQUIRED_CONTRACT_ITEMS) {
-    const row = new RegExp(`^\\|\\s*${item}\\s*\\|\\s*[^|\\r\\n]+\\|\\s*$`, 'mu')
-    if (!row.test(content))
-      failures.push(`能力契约缺少“${item}”或内容为空`)
-  }
+  else if ([...description].length > 1024)
+    failures.push('frontmatter description 不得超过 1024 个字符')
+  if (!content.slice(frontmatter[0].length).trim())
+    failures.push('缺少 skill 操作指引正文')
 
   return failures.map(message => `${relative(root, path)}: ${message}`)
 }

@@ -8,11 +8,13 @@
 
 ## クイックスタート
 
-`pnpm add @h-ai/datapipe` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/datapipe.ja.md#quick-start)を参照してください。
+```sh
+pnpm add @h-ai/datapipe
+```
 
-[依存関係と初期化順序](../../docs/usage/function/datapipe.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/datapipe.ja.md#module-dependencies) · [長いテキストを整形し、検索用のチャンクに分割する](../../docs/usage/function/datapipe.ja.md#quick-start)
 
 ## 設定一覧
 

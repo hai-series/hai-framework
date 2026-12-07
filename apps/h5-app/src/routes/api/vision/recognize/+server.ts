@@ -15,12 +15,11 @@ import { ownedImageKey, ownedImageUrl } from '#lib/server/storage-access.js'
 import { parseVisionAnalysis } from '#lib/server/vision.js'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
-const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const EXT_MAP: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-}
+const IMAGE_EXTENSIONS = new Map([
+  ['image/jpeg', 'jpg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+])
 
 export const POST = kit.handler(async ({ request, locals }) => {
   const userId = locals.session?.userId
@@ -51,12 +50,12 @@ export const POST = kit.handler(async ({ request, locals }) => {
     return kit.response.badRequest(m.vision_size_exceeded({}, { locale }))
   }
 
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+  const ext = IMAGE_EXTENSIONS.get(file.type)
+  if (!ext) {
     return kit.response.badRequest(m.vision_type_unsupported({}, { locale }))
   }
 
   const buffer = Buffer.from(await file.arrayBuffer())
-  const ext = EXT_MAP[file.type]
   const key = ownedImageKey(userId, 'vision', `${core.id.generate()}.${ext}`)
 
   const storeResult = await storage.file.put(key, buffer, {

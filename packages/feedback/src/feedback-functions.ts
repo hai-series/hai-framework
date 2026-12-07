@@ -17,6 +17,16 @@ import { reldb } from '@h-ai/reldb'
 import { feedbackM } from './feedback-i18n.js'
 import { HaiFeedbackError } from './feedback-types.js'
 
+/**
+ * 给已初始化实例装配的业务操作，复用模块对外的反馈签名。
+ * @example 模块内部上下文
+ * ```ts
+ * async function countOpenReports(operations: FeedbackOperations, context: FeedbackContext) {
+ *   const result = await operations.listMine({ status: 'pending', page: 1 }, context)
+ *   return result.success ? core.ok(result.data.total) : result
+ * }
+ * ```
+ */
 export type FeedbackOperations = Omit<FeedbackFunctions, 'init' | 'close' | 'isInitialized' | 'config'>
 
 function validIdentity(value: unknown): value is string {
@@ -55,6 +65,17 @@ function activityTime(updatedAt: number) {
   return Math.max(Date.now(), updatedAt + 1)
 }
 
+/**
+ * 用已准备的关系库、实际发送限额和日志快照回调装配业务操作。
+ * 各操作按可信上下文执行，在拒绝授权、校验或存储失败时返回 HaiResult 失败。
+ * @example 模块内部上下文
+ * ```ts
+ * function withoutLogCapture(repository: FeedbackReportRepository, config: FeedbackConfig) {
+ *   // 测试实例不采集日志，因此没有服务端日志附件可返回。
+ *   return createFeedbackOperations(repository, config, () => undefined)
+ * }
+ * ```
+ */
 export function createFeedbackOperations(
   repo: FeedbackReportRepository,
   config: FeedbackConfig,

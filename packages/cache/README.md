@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/cache`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/cache.md#quick-start)。
+```sh
+pnpm add @h-ai/cache
+```
 
-[依赖与接入顺序](../../docs/usage/function/cache.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/cache.md#module-dependencies) · [用内存缓存保存并读回一个显示名](../../docs/usage/function/cache.md#quick-start)
 
 ## 配置清单
 

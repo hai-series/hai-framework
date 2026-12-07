@@ -8,11 +8,13 @@
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/audit @h-ai/reldb`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/audit.md#quick-start)。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
-[依赖与接入顺序](../../docs/usage/function/audit.md#module-dependencies)。
+[依赖与接入顺序](../../docs/usage/function/audit.md#module-dependencies) · [记录订单创建事件并查回该记录](../../docs/usage/function/audit.md#quick-start)
 
 ## 配置清单
 

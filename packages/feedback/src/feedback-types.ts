@@ -14,10 +14,33 @@ const FeedbackErrorInfo = {
   INVALID_INPUT: '025:400',
 } satisfies ErrorInfo
 
-/** 反馈服务公开错误定义。 */
+/**
+ * 反馈服务公开错误定义，调用方可按 code 识别失败原因。
+ * @example
+ * ```ts
+ * import { type FeedbackContext, feedback, HaiFeedbackError } from '@h-ai/feedback'
+ * async function reportUnavailable(id: string, context: FeedbackContext) {
+ *   const result = await feedback.get(id, context)
+ *   return !result.success && result.error.code === HaiFeedbackError.NOT_FOUND.code
+ * }
+ * ```
+ */
 export const HaiFeedbackError = core.error.buildHaiErrorsDef('feedback', FeedbackErrorInfo)
 
-/** 使用 RelDB 保存反馈、对话和私有附件的服务。 */
+/**
+ * 使用 RelDB 保存反馈、对话和私有附件的服务，关闭时等候进行中的操作。
+ * @example
+ * ```ts
+ * import { type FeedbackFunctions, feedback } from '@h-ai/feedback'
+ * // 已连接 RelDB 的宿主在启动时调用此函数，并登记返回的关闭方法。
+ * async function startFeedback() {
+ *   const service: FeedbackFunctions = feedback
+ *   const ready = await service.init({ appId: 'orders' })
+ *   if (!ready.success) return ready
+ *   return { close: () => service.close() }
+ * }
+ * ```
+ */
 export interface FeedbackFunctions extends FeedbackHttpOperations {
   init: (config: FeedbackConfigInput) => Promise<HaiResult<void>>
   close: () => Promise<HaiResult<void>>

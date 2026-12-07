@@ -1,9 +1,5 @@
-/** 测试镜像定向回收；默认预览，禁止全局 prune 或强制删除。 */
+/** 按本轮运行标记和构建账本定向回收测试镜像。 */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import process from 'node:process'
-import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 
 export const TEST_IMAGE_OWNER_LABEL = 'org.h-ai.test.image-run'
@@ -45,10 +41,7 @@ export function cleanupTestImagesAsync(options) {
 }
 
 /** 使用 inspect 的真实 tag；Podman ls 的 RepoTags 可能为空，且每个 alias 会重复一行。 */
-export function inspectImages(runtime, run = command, owner) {
-  const filter = owner
-    ? ['--filter', `label=${TEST_IMAGE_OWNER_LABEL}=${owner}`]
-    : []
+function inspectImages(runtime, run, owner) {
   const ids = [
     ...new Set(run(runtime, [
       'image',
@@ -56,7 +49,8 @@ export function inspectImages(runtime, run = command, owner) {
       '--all',
       '--quiet',
       '--no-trunc',
-      ...filter,
+      '--filter',
+      `label=${TEST_IMAGE_OWNER_LABEL}=${owner}`,
     ]).trim().split(/\s+/).filter(Boolean)),
   ]
   const images = []
@@ -71,7 +65,7 @@ export function inspectImages(runtime, run = command, owner) {
 }
 
 /** 子镜像先于父镜像处理，--no-prune 保证不顺带删除账本外的父镜像。 */
-export function imageRemovalOrder(images) {
+function imageRemovalOrder(images) {
   const byId = new Map(images.map(image => [
     image.Id.replace(/^sha256:/, ''),
     image,
@@ -93,20 +87,15 @@ export function imageRemovalOrder(images) {
   return result
 }
 
-/** legacy 仅用于用户显式发起的历史回收；自动 teardown 必须给出本轮 owner 与 tag 账本。 */
-export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], legacy = false, apply = false, minAgeHours = 24, run = command, onProgress }) {
+/** 回收时复核镜像标记和账本中的 tag，并确认删除结果。 */
+export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], apply = false, run = command }) {
   if (!['podman', 'docker'].includes(runtime))
     throw new Error('Unsupported container runtime')
-  if (!legacy && !/^[a-f0-9-]{36}$/.test(owner ?? ''))
+  if (!/^[a-f0-9-]{36}$/.test(owner ?? ''))
     throw new Error('An explicit test image run ID is required')
-  if (legacy && owner)
-    throw new Error('Historical and current-run cleanup must be separate')
-  if (!Number.isFinite(minAgeHours) || minAgeHours < 0)
-    throw new Error('Image minimum age must be a non-negative number')
   const report = {
     runtime,
     owner,
-    legacy,
     apply,
     startedAt: new Date().toISOString(),
     candidates: [],
@@ -114,15 +103,10 @@ export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], l
     preserved: [],
     failures: [],
   }
-  const cutoff = Date.now() - minAgeHours * 3600_000
   const refs = new Set(imageRefs)
   const images = inspectImages(runtime, run, owner)
   const candidates = images.filter((image) => {
     const tags = image.RepoTags ?? []
-    if (legacy) {
-      return !tags.length && Date.parse(image.Created) <= cutoff
-        && (image.NamesHistory ?? []).some(name => /\/[a-f0-9]{64}-tmp:latest$/.test(name))
-    }
     return (image.Config?.Labels ?? image.Labels)?.[TEST_IMAGE_OWNER_LABEL] === owner
       && (!tags.length || tags.some(tag => refs.has(tag)))
   })
@@ -132,10 +116,9 @@ export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], l
     tags: image.RepoTags ?? [],
     history: image.NamesHistory ?? [],
     size: image.Size,
-    reason: legacy ? 'untagged-build-intermediate' : 'current-test-run',
+    reason: 'current-test-run',
   })
   report.candidates = ordered.map(entryFor)
-  onProgress?.(report)
   const removals = apply
     ? ordered
     : []
@@ -152,10 +135,8 @@ export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], l
       for (const image of batch) {
         const found = current.find(item => item.Id === image.Id)
         const tags = found?.RepoTags ?? []
-        if (!found || (legacy
-          ? tags.length > 0
-          : (found.Config?.Labels ?? found.Labels)?.[TEST_IMAGE_OWNER_LABEL] !== owner)
-        || (!image.RepoTags?.length && tags.length)) {
+        if (!found || (found.Config?.Labels ?? found.Labels)?.[TEST_IMAGE_OWNER_LABEL] !== owner
+          || (!image.RepoTags?.length && tags.length)) {
           report.preserved.push({
             ...entryFor(image),
             reason: 'ownership-changed',
@@ -211,12 +192,7 @@ export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], l
           report.removed.push(plan)
         }
         else {
-          const error = detail ?? 'Image removal was not confirmed'
-          // 历史层仍被镜像、容器或 Buildah 引用时保留；自动清理的失败必须阻断门禁。
-          const destination = legacy && /in use|used by|dependent|child images|referenced/i.test(error)
-            ? report.preserved
-            : report.failures
-          destination.push({ ...plan, error })
+          report.failures.push({ ...plan, error: detail ?? 'Image removal was not confirmed' })
         }
       }
     }
@@ -227,28 +203,7 @@ export function cleanupTestImages({ runtime = 'podman', owner, imageRefs = [], l
         error: detail,
       })))
     }
-    finally {
-      onProgress?.(report)
-    }
   }
   report.finishedAt = new Date().toISOString()
   return report
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2)
-  const value = name => args.find(arg => arg.startsWith(`${name}=`))?.slice(name.length + 1)
-  const output = resolve(value('--report') ?? `tmp/container-cleanup/${Date.now()}.json`)
-  mkdirSync(dirname(output), { recursive: true })
-  const report = cleanupTestImages({
-    runtime: value('--runtime') ?? 'podman',
-    legacy: args.includes('--legacy'),
-    apply: args.includes('--apply'),
-    minAgeHours: Number(value('--min-age-hours') ?? 24),
-    onProgress: report => writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`),
-  })
-  writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`)
-  process.stdout.write(`Test image cleanup: ${report.candidates.length} candidates, ${report.removed.length} removed, ${report.preserved.length} preserved, ${report.failures.length} failed. Report: ${output}\n`)
-  if (report.failures.length)
-    process.exitCode = 1
 }

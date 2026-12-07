@@ -8,11 +8,13 @@ Node.js サービスで監査イベントを記録、検索、削除、集計し
 
 ## クイックスタート
 
-`pnpm add @h-ai/audit @h-ai/reldb` でインストールします。
+このモジュールを使用するプロジェクトに追加します。
 
-[最小構成の導入手順](../../docs/usage/function/audit.ja.md#quick-start)を参照してください。
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
-[依存関係と初期化順序](../../docs/usage/function/audit.ja.md#module-dependencies)を参照してください。
+[依存関係と導入順序](../../docs/usage/function/audit.ja.md#module-dependencies) · [注文の作成を監査ログに記録して検索する](../../docs/usage/function/audit.ja.md#quick-start)
 
 ## 設定一覧
 

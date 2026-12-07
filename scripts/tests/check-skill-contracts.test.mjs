@@ -10,15 +10,7 @@ name: hai-sample
 description: Exercise a local skill resource.
 ---
 
-## 能力契约
-
-| 项目 | 契约 |
-| --- | --- |
-| 能力 | 验证资源 |
-| 适用场景 | 本地引用验证 |
-| 输入 | 资源路径 |
-| 输出 | 验证结果 |
-| 限制 | 不检查远程资源 |
+Open the requested local resource and report whether it exists.
 `
 
 afterEach(async () => {
@@ -52,6 +44,14 @@ describe('skill reference delivery contract', () => {
       'invalid name',
       contract.replace('name: hai-sample', 'name: HAI_SAMPLE'),
     ],
+    [
+      'malformed closing delimiter',
+      contract.replace('\n---\n', '\n---and more text\n'),
+    ],
+    [
+      'overlong description',
+      contract.replace('Exercise a local skill resource.', '说明'.repeat(513)),
+    ],
   ])('rejects %s frontmatter that skill loaders cannot consume', async (_, content) => {
     const { root, skillsRoot, skillPath } = await createSkill()
     await writeFile(path.join(skillPath, 'SKILL.md'), content)
@@ -62,6 +62,12 @@ describe('skill reference delivery contract', () => {
     const { root, skillsRoot, skillPath } = await createSkill()
     await writeFile(path.join(skillPath, 'SKILL.md'), contract.replace('description: Exercise a local skill resource.', 'description: >\n  Exercise a local\n  skill resource.'))
     expect((await checkSkillContracts(root, [skillsRoot])).failures).toEqual([])
+  })
+
+  it('requires guidance after the frontmatter', async () => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    await writeFile(path.join(skillPath, 'SKILL.md'), contract.replace('Open the requested local resource and report whether it exists.', ''))
+    expect((await checkSkillContracts(root, [skillsRoot])).failures.join('\n')).toContain('缺少 skill 操作指引正文')
   })
 
   it('rejects a skill whose declared name differs from its discoverable directory', async () => {

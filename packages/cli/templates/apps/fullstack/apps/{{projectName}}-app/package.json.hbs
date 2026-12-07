@@ -33,7 +33,7 @@
     "cap:ios": "cap open ios",
     "cap:run:android": "cap run android",
     "cap:run:ios": "cap run ios",
-    "cap:build:android:debug": "pnpm build && cap sync android && cd android && gradlew.bat assembleDebug",
+    "cap:build:android:debug": "pnpm --dir ../.. exec hai build --target app --platform android --debug",
     "cap:build:android:release": "pnpm package:android",
     "cap:build:ios": "pnpm package:ios"
   },

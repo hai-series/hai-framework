@@ -6,7 +6,7 @@ Runner provides a durable job queue for Node.js services. Submitting a job retur
 
 This repository already wires Runner in a few real places: `@h-ai/ai` uses it for ACP sessions, the control messages inside a session, and MCP tool jobs, and `@h-ai/tools-runner` uses it for business tool calls. The sections below start from those cases instead of inventing a demo business.
 
-Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To see when `parentId`, `capacityClass`, or `warmPool` applies, read [the four job shapes as used in this repository](#task-kinds).
+Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To see when `parentId`, `capacityClass`, or `warmPool` applies, read [the five job shapes used in this repository](#task-kinds).
 
 [Module README](../../../packages/runner/README.en.md) · [Configuration](../configuration/runner.en.md) · [Data structures](../data/runner.en.md)
 
@@ -22,9 +22,9 @@ Start by [submitting and executing a report in one process](#quick-start). Then 
 
 Runner installs `@h-ai/core` as a dependency. Pass a configuration object directly, or use Core in the host to read YAML. The host authenticates each caller and checks the permissions for the job. [Configuration entry](../configuration/runner.en.md#configuration-entry)
 
-<a id="quick-start"></a>
+<a id="quick-start-example"></a>
 
-## Quick start example
+## Quick start
 
 Use one Node.js process to submit and run a monthly report. The program prints a queue receipt first, followed by the report result and one progress event. It uses in-memory SQLite, so you can run it without starting a database server.
 
@@ -173,7 +173,7 @@ Look up Runner by the eight capabilities below. Each one starts with the problem
 | 1 | Start a node, register handlers, shut down | Decide whether a process only submits or also executes, and which jobs it can run | `runner.init`, `runner.register`, `runner.close` | The agent application's API and execution instances | [Node and handlers](#nodes) |
 | 2 | Submit a job and keep the receipt | Persist work and get an execution ID you can query at any time | `runner.submit` | Monthly reports, ACP session workers, tool calls | [Submit and receipts](#tasks) |
 | 3 | Read status and events, cancel | Resume after a disconnect; withdraw work that has not finished | `get`, `events`, `find`, `cancel` | Reconnecting after a drop, cancelling a report preview | [Same section](#tasks) |
-| 4 | Choose the job shape | Decide whether a job must return to a process and which capacity it uses | `parentId`, `capacityClass` | Session messages (control children), document tools (tool jobs) | [Four job shapes](#task-kinds) |
+| 4 | Choose the job shape | Decide whether a job must return to a process and which capacity it uses | `parentId`, `capacityClass` | Session messages (control children), document tools (tool jobs) | [Five job shapes](#task-kinds) |
 | 5 | Pick the right deduplication key | Retries must not create duplicate jobs; one business object should reuse its execution | `idempotencyKey`, `reuseKey` | Tool call deduplication, ACP session reuse | [`idempotencyKey` vs `reuseKey`](#keys) |
 | 6 | Run in a container | Run a command in a pinned image and read streams, artifacts, and the workspace | `environmentId`, `context.start`, `child.*` | ACP agents, MCP document tools | [Container execution](#containers) |
 | 7 | Prewarm frequent tools | Remove the cold start from every call | `registerWarmPool`, `warmPool` | MCP tool services | [Warm pools](#warm-pool) |
@@ -196,7 +196,7 @@ Every process must start Runner before it can submit or query; processes that on
 | `runner.init(config)` | Initialize the durable tables and start a node | `config: RunnerConfigInput`. `nodeId` is required and `executor` defaults to `true`. [Configuration fields](../configuration/runner.en.md#configuration-fields) | `Promise<HaiResult<void>>`. Configuration, database, or duplicate startup errors stop initialization | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | Check whether the instance is active in the execution role | Read-only property | `boolean`. Returns `false` before initialization, during shutdown, or on API-only nodes | `const canExecute = runner.isExecutor` |
 | `runner.register(kind, handler)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Registering the same kind twice on one instance returns `CONFLICT`, and an instance holds at most 100 kinds. On an `executor: false` node the call succeeds but has no effect, and the returned unregister function does nothing | `runner.register('report.v1', async input => input)` |
-| `runner.close()` | Stop claiming, cancel the node's running jobs, and wait for cleanup | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. If local cleanup cannot be confirmed, returns `CLEANUP_UNCONFIRMED`; the job may become `unknown`, so keep the database connection open for reconciliation | `await runner.close()` |
+| `runner.close()` | Stop claiming, cancel the node's running jobs, and wait for cleanup | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. Retries temporary failures when writing final states. Returns `CLEANUP_UNCONFIRMED` if local cleanup or outstanding finalization cannot be confirmed within the deadline. Keep the database open to retry shutdown or reconcile `unknown` jobs | `await runner.close()` |
 
 ##### Handler context fields
 
@@ -432,16 +432,17 @@ Save the execution ID from the receipt with the business record. The receipt is 
 
 <a id="task-kinds"></a>
 
-#### Four job shapes: regular, parent, control child, and tool
+#### Regular, parent, control child, container tool, and host tool jobs
 
 `submit` creates an execution record for every accepted job, and `kind` chooses the handler. Beyond that, two questions decide the shape: whether the work must run in a specific process, and which capacity it should use. This repository already has three real integrations to compare against.
 
 | Shape | Real example in this repository | Who submits, who runs it | Why this shape is required | Capacity used |
 | --- | --- | --- | --- | --- |
-| Regular job | Monthly report or export; plain Node tools from `@h-ai/tools-runner` | An application service submits; any execution node with that `kind` can claim it | The work does not depend on one process | `capacity`, `maxRunning` |
+| Regular job | Monthly report or export | An application service submits; any execution node with that `kind` can claim it | The work does not depend on one process | `capacity`, `maxRunning` |
 | Parent job | An ACP session in `@h-ai/ai`: one `hai.acp.worker.v1` execution keeps the agent process, session connection, and tool grants alive ([implementation](../../../packages/ai/src/acp/ai-acp-platform.ts)) | The ACP platform submits it when the session starts; the node holding the connection runs it | The session connection exists only in the process that started it | Regular capacity; a long-lived session sets `runTimeoutMs` to the 86400000 maximum and holds one `maxRunning` slot for its whole life |
 | Control child job | The next prompt or close request in the same session: `hai.acp.control.v1` with `parentId` pointing at the session execution | The API node submits; the parent's node and process generation run it | No other node has that session, so the message has nowhere to go | `maxControlRunning`, with a separate control count for `maxRunningPerScope` |
-| Tool job | Document conversion, OCR, web, and video tools in the agent workbench; MCP jobs in `@h-ai/ai` and container tools in `@h-ai/tools-runner` | Tool services submit with `capacityClass: 'tool'`; an execution node runs the pinned image | Batch document conversion must not crowd out reports, and tools need warm containers | `toolCapacity`, `toolMaxRunning`, and per-service `concurrency` |
+| Container tool job | Document conversion, OCR, web, and video tools in the agent workbench; MCP jobs in `@h-ai/ai` and container tools in `@h-ai/tools-runner` | Tool services submit with `capacityClass: 'tool'`; an execution node runs the pinned image | Batch document conversion must not crowd out reports, and tools need warm containers | `toolCapacity`, `toolMaxRunning`, and per-service `concurrency` |
+| Host tool job | Node.js tools that run directly on the host, including tools that await a downstream container job | The tool service submits with `capacityClass: 'host-tool'` | Waiting for a tool result leaves regular and container tool slots available | `hostToolMaxRunning` and a separate count for `maxRunningPerScope` |
 
 Control child jobs accept only a restricted set of fields: `scope`, `kind`, `input`, and `parentId`, optionally with `idempotencyKey`, `locale`, `queueTimeoutMs`, and `runTimeoutMs`. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`. Supplying any of them returns `INVALID`. The reason is direct: the job always runs on the parent's node, in the same process generation, and within the parent's capacity, so an explicit node, container, resource, or concurrency group would contradict that.
 
@@ -449,13 +450,13 @@ Three things that go wrong easily:
 
 - **Do not submit process-bound work as a regular job.** An ACP message submitted as a regular job can land on any node, and that node has no session connection, so it can only fail or rebuild the session. The reverse is also true: do not set `parentId` for work without process affinity. A control child job is pinned to the parent's node and start generation, so it is cancelled with `failure: 'parent-ended'` when the parent ends or the node restarts.
 - **Keep tool and regular capacity apart.** Sharing `maxRunning` lets one batch document conversion fill concurrency and leave reports queued. With separate budgets, `capacity` and `toolCapacity` fill independently.
-- **`reuseKey` is not a fourth shape.** It only finds an existing execution by "scope + `kind` + key" to deduplicate or reuse a result; the ACP platform uses it to avoid starting the same session twice. The shape still comes from `parentId` and `capacityClass`.
+- **`reuseKey` reuses an existing execution.** It finds an existing execution by "scope + `kind` + key" to deduplicate or reuse a result; the ACP platform uses it to avoid starting the same session twice. The shape still comes from `parentId` and `capacityClass`.
 
-Decision order: needs to reach a running process → control child job; needs its own tool capacity or a warm container → tool job; only needs to reuse an accepted execution → regular submission with `reuseKey`; everything else → regular job.
+Decision order: needs to reach a running process → control child job; needs its own tool capacity → container tool or host tool job, depending on where it runs; only needs to reuse an accepted execution → regular submission with `reuseKey`; everything else → regular job.
 
 Containers are a separate choice. Supply an `environmentId` when the job needs process isolation; both regular and tool jobs can use containers. To read progress or cancel an entire execution, use `get`, `events`, or `cancel` from the table below.
 
-`@h-ai/tools-runner` wraps a business service around this: the application hands it a tool catalog and authorization, and it submits, queries, cancels, and projects receipts into business results. Tools bound to a container environment automatically carry `environmentId` and `capacityClass: 'tool'`. [Tools Runner guide](tools-runner.en.md)
+`@h-ai/tools-runner` wraps a business service around this: the application hands it a tool catalog and authorization, and it submits, queries, cancels, and projects receipts into business results. Tools bound to a container environment carry `environmentId` and `capacityClass: 'tool'`. Tools running directly on the host carry `capacityClass: 'host-tool'`. [Tools Runner guide](tools-runner.en.md)
 
 #### Interface list
 
@@ -482,7 +483,7 @@ Containers are a separate choice. Supply an `environmentId` when the job needs p
 | `resources` | Optional overrides for `cpu`, `memoryMiB`, `pids`, and `scratchMiB`. With a container, overrides cannot exceed the environment's limits and the process limit must be at least 2. When a host job supplies overrides, omitted fields default to 1 CPU, 64 MiB of memory, 16 processes, and 16 MiB of temporary storage |
 | `nodeId` | Optional target node. When omitted, any eligible execution node can claim the job |
 | `parentId` | Optional. Submit a control child job with the ID of a **running** execution in the same scope; it always runs on the parent's node and start generation. Only `scope`, `kind`, `input`, and `parentId` are allowed, with optional `idempotencyKey`, `locale`, and the two timeouts. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`; otherwise the call returns `INVALID` |
-| `capacityClass` | Optional, defaults to `default`. Trusted services can use `tool` for a separate concurrency and resource budget |
+| `capacityClass` | Optional, defaults to `default`. Trusted services can use `tool` for the container tool budget or `host-tool` for the host tool budget. Omit `environmentId`, `resources`, and `parentId` for host tools |
 | `concurrency` | Optional `{ key, limit }`. The same kind and key share a concurrency limit across nodes. `limit` is an integer from 1 to 1000. When active limits differ, the smaller limit applies |
 | `warmPool` | Optional, only `true`. Requires `tool`, omits `resources`, and needs a pool registered on this instance through `registerWarmPool` with the same `kind` and concurrency key; `environmentId`, `concurrency.key`, and `concurrency.limit` must match the pool. Once that pool is registered, submissions with the same `kind` and concurrency key must set `warmPool: true`, otherwise they return `INVALID` |
 | `queueTimeoutMs`, `runTimeoutMs` | Optional deadlines measured from durable queuing and claim respectively. Each accepts 1–86400000 milliseconds and defaults to 300000 |
@@ -976,7 +977,7 @@ This repository uses this for the MCP tool services in `@h-ai/ai`: a service dec
 1. **Reserve**: check `minReady`, `maxRunning`, `maxTotal`, `toolCapacity`, and `toolMaxRunning` for headroom. If there is room, insert an execution row with `warm_state: 'starting'` and start a standby container (allocating `/input` and `/output`, running a fixed standby entrypoint).
 2. **Ready**: once the container starts and completes the standby handshake, the row becomes `warm_state: 'ready'`; ready containers stay within `minReady`.
 3. **Hand over**: when a matching job is claimed, the job's `inputs` are written, the real command runs, and the warm row becomes `succeeded` with `warm_state: 'transferred'`; the job runs and settles as usual.
-4. **Reclaim**: unregistering the pool or shutting down the node stops new reservations and cleans up containers not yet handed over; jobs already given to a handler keep running.
+4. **Reclaim**: unregistering the pool or shutting down the node stops new reservations and cleans up containers awaiting handover. When idle standbys without matching demand prevent a queued job from running, Runner reclaims them and releases their capacity after verifying cleanup. Containers already handed over keep running.
 
 `minReady` sets how many empty containers stay ready, `maxRunning` bounds how many run at once for the pool, and `maxTotal` also counts starting, ready, cleaning, and unreconciled reservations. API nodes register the same pool so submissions with `warmPool: true` can be checked locally against `kind`, environment, concurrency key, and limit.
 
@@ -1037,7 +1038,7 @@ if (!submitted.success)
 process.stdout.write(JSON.stringify({ id: submitted.data.id, status: submitted.data.status }) + '\n')
 ```
 
-Use the receipt ID to query the copy job. The successful output is `{"text":"example report"}`. This pool targets one ready container, runs up to two active jobs, and has three slots in total. If no compatible warm container is available, a fresh container can produce the same result within the available budget. `minReady` only decides how many ready containers to prepare. To change the pool's settings, call the success callback's `pool.data()` to remove the registration, then register the new settings; removing it reclaims warm containers not yet handed over, while jobs already running in handlers continue. Call the same function when you stop accepting this job kind.
+Use the receipt ID to query the copy job. The successful output is `{"text":"example report"}`. This pool targets one ready container, runs up to two active jobs, and has three slots in total. If no compatible warm container is available, a fresh container can produce the same result within the available budget. `minReady` only decides how many ready containers to prepare. Changing it preserves the idempotency keys used by jobs submitted on this version. To change the pool's settings, call the success callback's `pool.data()` to remove the registration, then register the new settings; removing it reclaims warm containers not yet handed over, while jobs already running in handlers continue. Call the same function when you stop accepting this job kind.
 
 <a id="reconciliation"></a>
 

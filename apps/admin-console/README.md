@@ -88,7 +88,8 @@
 
 ```bash
 # 在 hai-framework monorepo 根目录
-pnpm install
+pnpm install --frozen-lockfile
+pnpm exec turbo run build --filter=admin-console^...
 
 # 按 .env.example 的字段说明，在 .env.local 中仅填写需要覆盖的私有值
 
@@ -96,7 +97,7 @@ pnpm install
 pnpm --filter admin-console dev
 ```
 
-浏览器打开 `http://localhost:5173` 即可访问。
+在浏览器打开终端显示的本地地址。
 
 首次启动且用户表为空时，只有配置 `HAI_ADMIN_DEFAULT_PASSWORD` 才会自动创建管理员：
 
@@ -111,8 +112,10 @@ pnpm --filter admin-console dev
 
 ```bash
 pnpm --filter admin-console build
-pnpm --filter admin-console preview
+pnpm --filter admin-console preview --mode test
 ```
+
+本地预览加载 `.env.test`。部署运行使用实际生产环境配置。
 
 ### ⚙️ 配置
 
@@ -240,7 +243,7 @@ pnpm run deploy --env prod --build --bundle-only --output release-prod.tar
 ```bash
 pnpm dev              # 启动开发服务器
 pnpm build            # 构建生产版本
-pnpm preview          # 预览生产版本
+pnpm preview --mode test # 本地预览构建结果
 pnpm check            # Svelte + TypeScript 类型检查
 pnpm lint             # ESLint 代码检查
 pnpm test             # 运行单元测试（Vitest）

@@ -8,11 +8,13 @@ A vector database module with a unified `vecdb` object for LanceDB, pgvector, Qd
 
 ## Quick Start
 
-Install with pnpm: `pnpm add @h-ai/vecdb`.
+Install the package in the project that uses it.
 
-[Open the quick-start guide](../../docs/usage/function/vecdb.en.md#quick-start).
+```sh
+pnpm add @h-ai/vecdb
+```
 
-[Dependencies and setup order](../../docs/usage/function/vecdb.en.md#module-dependencies).
+[Dependencies and setup order](../../docs/usage/function/vecdb.en.md#module-dependencies) · [Store and search a record in a local vector database](../../docs/usage/function/vecdb.en.md#quick-start)
 
 ## Configuration Reference
 

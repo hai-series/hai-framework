@@ -12,5 +12,15 @@
     "package": "@openai/codex",
     "version": "0.165.0",
     "command": "codex"
+  },
+  "variants": {
+    "podman": {
+      "version": "2.6.0",
+      "runtime": {
+        "package": "@openai/codex",
+        "version": "0.166.0",
+        "command": "codex"
+      }
+    }
   }
 }

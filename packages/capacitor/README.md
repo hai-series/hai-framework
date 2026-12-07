@@ -8,9 +8,13 @@ Capacitor 原生桥接模块，为 hai Framework 移动应用提供原生安全 
 
 ## 快速开始
 
-使用 pnpm 安装：`pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences`。
+在使用本模块的项目中安装。
 
-[跟着最小示例完成接入](../../docs/usage/function/capacitor.md#quick-start)。 [依赖与接入顺序](../../docs/usage/function/capacitor.md#module-dependencies)。
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
+
+[依赖与接入顺序](../../docs/usage/function/capacitor.md#module-dependencies) · [在 Capacitor 应用保存并读回主题偏好](../../docs/usage/function/capacitor.md#quick-start)
 
 ## 配置清单
 

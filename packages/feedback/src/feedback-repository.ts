@@ -26,6 +26,13 @@ const reportColumns = [
 const messageColumns = 'id, report_id, author_id, author_role, kind, body, created_at'
 const attachmentColumns = 'id, message_id, kind, name, content_type, size'
 
+/**
+ * 关系库中的首帖记录，含应用和用户归属。毫秒时间戳允许驱动返回整数、字符串或 bigint。
+ * @example 模块内部上下文
+ * ```ts
+ * function activityTime(row: ReportRow) { return Number(row.updated_at) }
+ * ```
+ */
 export interface ReportRow {
   id: string
   app_id: string
@@ -37,6 +44,13 @@ export interface ReportRow {
   updated_at: number | string | bigint
 }
 
+/**
+ * 会话记录的数据库投影。附件由独立表按消息 ID 读取。
+ * @example 模块内部上下文
+ * ```ts
+ * function isStaffReply(row: MessageRow) { return row.author_role === 'staff' && row.kind === 'reply' }
+ * ```
+ */
 interface MessageRow {
   id: string
   report_id: string
@@ -47,6 +61,13 @@ interface MessageRow {
   created_at: number | string | bigint
 }
 
+/**
+ * 附件的元数据投影。首帖附件没有 message_id，size 是原始文件的字节数。
+ * @example 模块内部上下文
+ * ```ts
+ * function isFirstPostAttachment(row: AttachmentRow) { return row.message_id === null }
+ * ```
+ */
 interface AttachmentRow {
   id: string
   message_id: string | null
@@ -145,7 +166,18 @@ function publicAttachment(row: AttachmentRow): FeedbackAttachment {
   })
 }
 
-/** 反馈、对话和附件共用一个关系库事务。 */
+/**
+ * 用同一个关系库管理反馈、对话与附件，关联写入共用事务。
+ * 使用前由宿主连接 RelDB，再检查 ready 的建表与索引结果。
+ * @example 模块内部上下文
+ * ```ts
+ * async function prepareRepository(settings: FeedbackConfig) {
+ *   const repository = new FeedbackReportRepository(settings)
+ *   const result = await repository.ready()
+ *   return result.success ? core.ok(repository) : result
+ * }
+ * ```
+ */
 export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow> {
   constructor(private readonly settings: FeedbackConfig) {
     super(reldb, {

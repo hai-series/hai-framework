@@ -29,9 +29,10 @@ Tools Runner 是「工具」和「Runner」之间的适配层：向下用 `@h-ai
 
 `@h-ai/ai` 的 MCP broker 不是本包的依赖：agent 应用把本包创建的 `ToolService` 作为 MCP 服务暴露给 ACP 会话，broker 只做协议转换。
 
+<a id="最小接入"></a>
 <a id="quick-start"></a>
 
-## 最小接入
+## 快速开始
 
 <a id="service-example"></a>
 
@@ -189,7 +190,7 @@ tools-runner 处理器        ← 复核目录、授权、环境后执行；写�
 | `service.inspect(receipt, context, options?)` | 读取状态、结果和事件 | `receipt: ToolReceipt`；`options.after` 为 0–100000 的游标，默认 0 | `Promise<HaiResult<ToolRun>>`。每次最多 100 条事件 | `await service.inspect(receipt, context, { after: 0 })` |
 | `service.cancel(receipt, context)` | 请求取消任务 | 完整回执和可信上下文 | `Promise<HaiResult<ToolRun>>`。排队任务通常直接 `cancelled`，运行中先 `cancelling` | `await service.cancel(receipt, context)` |
 | `service.invoke(request, context)` | 提交并等待终态 | 请求与 `submit` 相同 | `Promise<HaiResult<RunnerJson>>`。失败时返回错误；取消且已受理时错误带 `ext.receipt` | `await service.invoke(request, context)` |
-| `service.close()` | 注销本服务的处理器 | 无参数 | `void`。已有任务继续由 Runner 管理 | `service.close()` |
+| `service.close()` | 停止准备中的提交并注销本服务的处理器 | 无参数 | `void`。已有任务继续由 Runner 管理 | `service.close()` |
 
 #### 请求、上下文与回执
 
@@ -213,7 +214,9 @@ tools-runner 处理器        ← 复核目录、授权、环境后执行；写�
 | `runTimeoutMs` | `300000` 毫秒，1–86400000 | 请求准备和执行各自的上限；超时返回 `TIMEOUT` |
 | `queueTimeoutMs` | `300000` 毫秒，1–86400000 | Runner 排队期限，超时由 Runner 记为 `queue-timeout` |
 
-`RunnerToolSet` 的 `environments` 是「工具名 → Runner 环境 ID」的映射。映射了环境的工具会以 `capacityClass: 'tool'`、带 `environmentId` 提交；未映射的在宿主 Node 进程执行，使用普通额度。执行节点会再次检查目录、环境能力和授权，避免提交后策略变化。
+`RunnerToolSet` 的 `environments` 将工具名映射到 Runner 环境 ID。有环境的工具使用 `capacityClass: 'tool'`，容器资源计入 `toolCapacity`。其余工具在宿主 Node 进程执行，使用 `capacityClass: 'host-tool'` 与 `hostToolMaxRunning`，因此 ACP 工作进程占用普通额度时仍可调用宿主工具。执行节点继续复核启用范围、环境能力和授权。
+
+`invoke()` 等待期间只查询状态，状态不变时在 40～250 毫秒内退避。失败终态才读取工具错误事件。需要进度时调用 `inspect()`。
 
 #### 目录、授权与失败
 
@@ -269,6 +272,9 @@ async function submitFromWorkbench(service: ToolService, scope: { tenantId: stri
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
 | `toolsRunner.createJobTools(options)` | 为已绑定的 Runner 环境创建容器作业工具 | `options: JobToolOptions`，必填 `context`、`files`、`runner`、`environments`；联网作业另需 `browserProxy` | `RunnerToolSet`。没有配置对应环境键（或联网作业缺代理）时不生成该工具 | `toolsRunner.createJobTools({ context, files, runner, environments: { documents: 'docs-offline' } })` |
+| `toolsRunner.runDocumentJob(input)` | 在已受理的离线 Runner 执行中运行固定文档作业 | `DocumentJobInput`，需要真实的 `context`、已授权文件 `source: { name, base64 }`、`operation`，OCR 可选 `language`，默认 `eng` | `Promise<HaiResult<DocumentJobResult>>`。容器关闭后返回 `{ text }` 或待发布的 `{ artifact: { name, base64, mediaType } }` | `await toolsRunner.runDocumentJob({ context, operation: 'documents.extract', source })` |
+
+`runDocumentJob()` 支持 `documents.extract`、`office.convert`、`office.recalculate`、`ocr.recognize`。在已有 Runner 处理器中，先核对离线环境能力和文件归属，再将处理器收到的执行上下文与已批准的文件传入。调用方负责检查结果和发布文件。需要从工具目录提交任务时使用 `createJobTools()`。
 
 ##### 环境绑定
 
@@ -282,7 +288,7 @@ async function submitFromWorkbench(service: ToolService, scope: { tenantId: stri
 | `preview` | `preview_build` | `preview.build` | `offline` |
 | `video` | `video_render` | `video.render` | `offline` |
 
-用组启用时，组名就是 `createJobTools` 返回的 `groups[].id`，与环境键一一对应：`documents` 只含 `documents_extract`、`documents_generate`，`office` 只含 Office 两个工具，`ocr` 只含 OCR；`browser`、`web`、`preview`、`video` 同理。要一次启用多类，把它们都列进 `groups`，例如 `groups: ['documents', 'office', 'ocr']`。联网工具要传部署控制的 HTTP IPv4 代理（`http://地址:端口`，拒绝本机、链路本地和组播地址）；URL 最多 2048 个 Unicode 字符，必须是 HTTPS、ASCII DNS 域名和默认端口。[Runner 环境配置](../configuration/runner.md#容器引擎与环境) · [镜像、代理、资源和输入限制](../../../packages/tools/jobs/README.md#配置)
+启用工具组时，请使用 `createJobTools` 返回的 `groups[].id`。`documents` 组汇总已绑定的 `documents`、`office`、`ocr` 环境工具，`web` 组汇总 `browser`、`web`、`preview` 环境工具，视频仍属于 `video` 组。 联网工具要传部署控制的 HTTP IPv4 代理（`http://地址:端口`，拒绝本机、链路本地和组播地址）；URL 最多 2048 个 Unicode 字符，必须是 HTTPS、ASCII DNS 域名和默认端口。[Runner 环境配置](../configuration/runner.md#容器引擎与环境) · [镜像、代理、资源和输入限制](../../../packages/tools/jobs/README.md#配置)
 
 ##### 文件和产物契约
 

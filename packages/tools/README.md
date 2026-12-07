@@ -6,11 +6,13 @@ Tools 在 Node 和浏览器中定义、校验、授权和调用业务工具。No
 
 ## 快速开始
 
+在使用本模块的项目中安装。
+
 ```sh
-pnpm add @h-ai/tools zod
+pnpm add @h-ai/tools zod@^4
 ```
 
-从 `@h-ai/tools` 导入 `tools`，定义 `sum` 并直接执行，输出为 `5`。 [最小接入](../../docs/usage/function/tools.md#quick-start) · [依赖](../../docs/usage/function/tools.md#module-dependencies)
+[依赖与接入顺序](../../docs/usage/function/tools.md#module-dependencies) · [定义并执行一个求和工具](../../docs/usage/function/tools.md#quick-start)
 
 ## 配置清单
 
