@@ -47,7 +47,21 @@ pnpm --filter @h-ai/cli test:scaffold-gates
 pnpm --filter @h-ai/cli test:deploy-gates
 ```
 
-脚手架ゲートは実際に導入、コンパイル、生成アプリのテストとブラウザ操作を行い、配布ゲートはPodman/Dockerが必要です。`--generate` と `--i18n` はルートと言語の定向検査。隔離fixtureは本番データや外部Provider検証の代わりではありません。WindowsネイティブゲートはRust/MSVCと明示的なHAI_CLI_NATIVE_BUILD=1、実機操作は別途検証します。
+スキャフォールドのゲートでは、生成されたプロジェクトの依存関係の導入、コンパイル、テスト、ブラウザー操作を実行します。ダウンロード元のテストと配布ゲートには Podman または Docker が必要です。Linux のゲートは既定で ONNX の CPU ランタイムを使用します。`ONNXRUNTIME_NODE_INSTALL_CUDA` で CUDA のバージョンを選択できます。
+
+ブラウザーテストにはローカルの Google Chrome を使用します。`pnpm --filter @h-ai/cli exec playwright install chrome` でシステムの Chrome を用意できます。Linux では Bubblewrap で Playwright のキャッシュにある Chrome for Testing を今回のテストプロセスから利用できます。
+
+```sh
+pnpm --filter @h-ai/cli exec playwright install chromium
+chrome=$(pnpm --filter @h-ai/cli exec node --input-type=module -e 'import { chromium } from "playwright"; process.stdout.write(chromium.executablePath())')
+bwrap --bind / / --dev-bind /dev /dev --proc /proc --tmpfs /opt \
+  --ro-bind "$(dirname "$chrome")" /opt/google/chrome \
+  -- pnpm --filter @h-ai/cli test:scaffold-gates
+```
+
+Linux のコンテナーブリッジでダウンロード先の名前解決ができない場合は、`HAI_CLI_DOWNLOAD_GATE_NETWORK=host` を設定し、ダウンロード元テストのビルドにホストネットワークを使います。`CI=true` を設定すると、このテストは公式の配布元を使用します。
+
+`--generate` と `--i18n` で、生成ルートと端末の表示言語を個別に検証できます。テスト用バックエンドはユーザー設定から分離されます。本番データ、外部プロバイダー、実機の操作はそれぞれの環境で検証します。Windows のネイティブゲートには Rust/MSVC と `HAI_CLI_NATIVE_BUILD=1` が必要です。
 
 ## ライセンス
 

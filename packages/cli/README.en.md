@@ -47,7 +47,21 @@ pnpm --filter @h-ai/cli test:scaffold-gates
 pnpm --filter @h-ai/cli test:deploy-gates
 ```
 
-Scaffold gates install, compile and run generated project tests/browser flows; deployment gates need Podman/Docker. Focused `--generate` and `--i18n` cover routes and terminal locale. Isolated fixtures do not prove production data or external-provider acceptance. Windows native gates require Rust/MSVC and explicit HAI_CLI_NATIVE_BUILD=1. Real-device interaction needs separate verification.
+Scaffold gates install and compile generated projects and run their tests and browser flows. The download-source case and deployment gates need Podman or Docker. On Linux, the gates install the ONNX CPU runtime by default. Set `ONNXRUNTIME_NODE_INSTALL_CUDA` to select a CUDA version.
+
+Browser cases use local Google Chrome. Run `pnpm --filter @h-ai/cli exec playwright install chrome` to prepare system Chrome. On Linux, Bubblewrap can expose Playwright's cached Chrome for Testing to this test process.
+
+```sh
+pnpm --filter @h-ai/cli exec playwright install chromium
+chrome=$(pnpm --filter @h-ai/cli exec node --input-type=module -e 'import { chromium } from "playwright"; process.stdout.write(chromium.executablePath())')
+bwrap --bind / / --dev-bind /dev /dev --proc /proc --tmpfs /opt \
+  --ro-bind "$(dirname "$chrome")" /opt/google/chrome \
+  -- pnpm --filter @h-ai/cli test:scaffold-gates
+```
+
+If the Linux container bridge cannot resolve download hosts, set `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` to give the download-source build the host network. Set `CI=true` to use the official sources for this case.
+
+Use `--generate` and `--i18n` to focus on generated routes and terminal locale. The test backends are isolated from user configuration. Verify production data, external providers and real devices in their own environments. Windows native gates require Rust/MSVC and `HAI_CLI_NATIVE_BUILD=1`.
 
 ## License
 

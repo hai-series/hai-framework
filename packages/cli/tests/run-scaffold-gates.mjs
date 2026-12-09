@@ -60,6 +60,10 @@ const batches = !deployGate && !generateGate && !i18nGate && !listGate
 const namePattern = !deployGate && !vitestArgs.some(argument => /^(?:-t(?:=|$)|--testNamePattern(?:=|$))/.test(argument))
   ? ['--testNamePattern', '\\bgates\\b']
   : []
+// 与 CI 的 CPU 安装一致，避免在生成工程的安装阶段额外下载 CUDA 运行库。
+const skipCuda = process.platform === 'linux'
+  && process.env.ONNXRUNTIME_NODE_INSTALL_CUDA === undefined
+  && process.env.npm_config_onnxruntime_node_install_cuda === undefined
 
 let exitCode = 0
 try {
@@ -109,6 +113,7 @@ try {
       {
         env: {
           ...process.env,
+          ...(skipCuda && { ONNXRUNTIME_NODE_INSTALL_CUDA: 'skip' }),
           HAI_CLI_PACKAGE_SPECIFIERS: JSON.stringify(packageSpecifiers),
           HAI_CLI_PACKAGE_OVERRIDES: JSON.stringify(packageOverrides),
           HAI_CLI_RUN_SCAFFOLD_GATES: '1',

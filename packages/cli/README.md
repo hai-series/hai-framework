@@ -47,7 +47,21 @@ pnpm --filter @h-ai/cli test:scaffold-gates
 pnpm --filter @h-ai/cli test:deploy-gates
 ```
 
-脚手架门禁实际安装、编译并运行生成项目的测试和浏览器流程；部署门禁需Podman/Docker。`--generate` 和 `--i18n` 分别定向检查生成路由及终端语言。测试后端与用户配置隔离，夹具通过不表示实际生产数据或第三方服务验收。Windows原生门禁另需Rust/MSVC并显式设置HAI_CLI_NATIVE_BUILD=1；真实设备交互独立验证。
+脚手架门禁实际安装、编译并运行生成项目的测试和浏览器流程。下载源用例和部署门禁需要 Podman 或 Docker。Linux 门禁安装依赖时默认使用 ONNX 的 CPU 运行库，可以通过 `ONNXRUNTIME_NODE_INSTALL_CUDA` 指定 CUDA 版本。
+
+浏览器用例使用本机 Google Chrome。可以运行 `pnpm --filter @h-ai/cli exec playwright install chrome` 准备系统 Chrome。Linux 上也可以通过 Bubblewrap 使用 Playwright 缓存的 Chrome for Testing，挂载仅对本次门禁进程可见。
+
+```sh
+pnpm --filter @h-ai/cli exec playwright install chromium
+chrome=$(pnpm --filter @h-ai/cli exec node --input-type=module -e 'import { chromium } from "playwright"; process.stdout.write(chromium.executablePath())')
+bwrap --bind / / --dev-bind /dev /dev --proc /proc --tmpfs /opt \
+  --ro-bind "$(dirname "$chrome")" /opt/google/chrome \
+  -- pnpm --filter @h-ai/cli test:scaffold-gates
+```
+
+如果 Linux 的容器桥接网络无法解析下载源，将 `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` 传给门禁。该选项将下载源用例的构建网络设为宿主网络。设置 `CI=true` 可让该用例使用官方源。
+
+`--generate` 和 `--i18n` 分别定向检查生成路由及终端语言。测试后端与用户配置隔离。生产数据、第三方服务和真实设备交互须在各自环境验证。Windows 原生门禁需要 Rust/MSVC，并显式设置 `HAI_CLI_NATIVE_BUILD=1`。
 
 ## 许可证
 

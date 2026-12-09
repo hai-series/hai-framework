@@ -12,6 +12,7 @@ import { runDeployTestCommand } from './helpers/deploy-test-command.js'
 
 const enabled = process.env.HAI_CLI_RUN_GENERATE_GATES === '1'
 const root = fileURLToPath(new URL('../../..', import.meta.url))
+const network = process.env.HAI_CLI_DOWNLOAD_GATE_NETWORK
 // GitHub runner 使用官方源，避免镜像加速站的区域限制阻断脚手架质量门禁；本地仍实测国内预设。
 const source = process.env.CI === 'true'
   ? 'official'
@@ -111,6 +112,9 @@ it.skipIf(!enabled)('download source gates use the generated Dockerfile, Corepac
       source,
       '--npm-source',
       source,
+      ...(network
+        ? ['--network', network]
+        : []),
       ...proxyOptions,
     ])
     const builds = join(directory, '.hai/build/docker')
@@ -132,10 +136,15 @@ it.skipIf(!enabled)('download source gates use the generated Dockerfile, Corepac
     container = created
     const proofResult = JSON.parse(await run(runtime, ['start', '--attach', container]))
     expect(proofResult).toMatchObject({ registry: npmRegistry, corepackRegistry: npmRegistry, packageWorks: true })
-    if (proxy && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(proxy).hostname)) {
-      expect(proofResult.proxyHost).toBe(runtime === 'podman'
-        ? new URL(proxy).hostname
-        : 'host.docker.internal')
+    const proxyHost = proxy
+      ? new URL(proxy).hostname
+      : undefined
+    if (proxyHost && ['127.0.0.1', 'localhost', '[::1]'].includes(proxyHost)) {
+      const preservesLoopback = network === 'host' || (runtime === 'podman' && !network)
+      const hostAlias = runtime === 'podman'
+        ? 'host.containers.internal'
+        : 'host.docker.internal'
+      expect(proofResult.proxyHost).toBe(preservesLoopback ? proxyHost : hostAlias)
     }
     const environment: string[] = JSON.parse(await run(runtime, [
       'image',

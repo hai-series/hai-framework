@@ -21,10 +21,11 @@ interface CommandResult {
 
 function runRunner(results: CommandResult[] = [], args: string[] = [], env: Record<string, string> = {
   npm_execpath: path.join(tmpdir(), 'pnpm entry.cjs'),
-}) {
+}, platform = process.platform) {
   const archive = path.join(tmpdir(), 'controlled-scaffold-archives')
   const vitestManifest = path.join(tmpdir(), 'vitest/package.json')
   const calls: string[][] = []
+  const environments: NodeJS.ProcessEnv[] = []
   const invocations: Array<{ command: string, args: string[], shell?: boolean }> = []
   const removals = vi.fn()
   let exitCode: number | undefined
@@ -47,14 +48,14 @@ function runRunner(results: CommandResult[] = [], args: string[] = [], env: Reco
         ...args,
       ],
       execPath: process.execPath,
-      platform: process.platform,
+      platform,
       env,
       stderr: {
         write: vi.fn(),
       },
       exit: (code: number) => { exitCode = code },
     },
-    spawnSync: (command: string, commandArgs: string[], options: { shell?: boolean }) => {
+    spawnSync: (command: string, commandArgs: string[], options: { shell?: boolean, env?: NodeJS.ProcessEnv }) => {
       invocations.push({
         command,
         args: [...commandArgs],
@@ -63,11 +64,17 @@ function runRunner(results: CommandResult[] = [], args: string[] = [], env: Reco
       if (!commandArgs[0]?.endsWith('vitest.mjs'))
         return { status: 0 }
       calls.push([...commandArgs])
+      environments.push(options.env ?? {})
       return results[calls.length - 1] ?? { status: 0 }
     },
   })
   expect(removals).toHaveBeenCalledExactlyOnceWith(archive, { recursive: true, force: true })
-  return { calls, exitCode, invocations }
+  return {
+    calls,
+    environments,
+    exitCode,
+    invocations,
+  }
 }
 
 describe('scaffold runner 批次契约', () => {
@@ -94,6 +101,18 @@ describe('scaffold runner 批次契约', () => {
     ])
     expect(result.calls).toHaveLength(2)
     expect(result.exitCode).toBe(7)
+  })
+
+  it('linux 生成工程默认安装 CPU 运行库，保留显式 CUDA 配置', () => {
+    const entry = {
+      npm_execpath: path.join(tmpdir(), 'pnpm entry.cjs'),
+    }
+    const cuda = (env: Record<string, string>, platform: NodeJS.Platform) =>
+      runRunner([], [], env, platform).environments.map(value => value.ONNXRUNTIME_NODE_INSTALL_CUDA)
+    expect(cuda(entry, 'linux')).toEqual(['skip', 'skip'])
+    expect(cuda({ ...entry, ONNXRUNTIME_NODE_INSTALL_CUDA: 'v12' }, 'linux')).toEqual(['v12', 'v12'])
+    expect(cuda({ ...entry, npm_config_onnxruntime_node_install_cuda: 'v12' }, 'linux')).toEqual([undefined, undefined])
+    expect(cuda(entry, 'win32')).toEqual([undefined, undefined])
   })
 
   it.each([130, 143, 3221225786, -1073741510])('取消退出码 %s 停止后续批次并清理归档', (status) => {
