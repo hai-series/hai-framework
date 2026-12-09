@@ -5,6 +5,7 @@ const assetDirectory = '_hai/browser-check'
 const contentTypes = {
   'startup.js': 'text/javascript; charset=utf-8',
   'update.html': 'text/html; charset=utf-8',
+  'update.js': 'text/javascript; charset=utf-8',
   'update.css': 'text/css; charset=utf-8',
 }
 

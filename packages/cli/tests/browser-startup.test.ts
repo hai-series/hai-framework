@@ -24,7 +24,8 @@ function startBrowser(userAgent: string, language = 'en-US') {
 
 describe('浏览器启动版本检测', () => {
   it.each([
-    ['Chrome', 'Mozilla/5.0 Chrome/110.0.0.0 Safari/537.36'],
+    ['Chrome 109', 'Mozilla/5.0 Chrome/109.0.0.0 Safari/537.36'],
+    ['Chrome 110', 'Mozilla/5.0 Chrome/110.0.0.0 Safari/537.36'],
     ['Edge', 'Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36 Edg/100.0.1185.36'],
     ['旧版 Edge', 'Mozilla/5.0 Chrome/42.0.2311.135 Safari/537.36 Edge/18.19041'],
     ['Firefox', 'Mozilla/5.0 Gecko/20100101 Firefox/113.0'],

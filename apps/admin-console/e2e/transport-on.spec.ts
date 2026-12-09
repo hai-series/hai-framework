@@ -15,10 +15,12 @@ test.describe('Transport enabled E2E', () => {
     await page.route('**/_app/**', route => route.abort())
     await page.goto('/auth/login', { waitUntil: 'commit' })
     await expect(page).toHaveURL(/\/_hai\/browser-check\/update\.html#zh$/)
-    await expect(page.getByRole('heading', { name: '浏览器版本过低' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '请更新浏览器' })).toBeVisible()
     await expect(page.getByRole('main')).toContainText('Microsoft Edge 100.0.1185.36')
-    await expect(page.getByRole('main')).toContainText('Microsoft Edge 111')
-    await expect(page.getByRole('link', { name: '查看官方更新说明' })).toHaveAttribute('href', 'https://support.microsoft.com/edge/microsoft-edge-update-settings')
+    await expect(page.locator('time')).toHaveAttribute('datetime', '2022-04-01')
+    await expect(page.locator('[data-browser=edge]')).toContainText('111+')
+    await expect(page.getByRole('link', { name: '下载 Microsoft Edge' })).toHaveAttribute('href', 'https://www.microsoft.com/en-us/edge/download')
+    await expect(page.getByRole('complementary')).toContainText('IT 管理员')
     await page.screenshot({
       path: testInfo.outputPath('browser-update-mobile.png'),
     })
