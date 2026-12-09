@@ -13,7 +13,11 @@ body {
   background: #f1f5fb;
   background: linear-gradient(145deg, #eff4ff 0%, #f6f8fc 55%, #edf2f8 100%);
   color: #162742;
-  font: 1rem/1.55 system-ui, "Segoe UI", "Noto Sans", sans-serif;
+  font:
+    1rem/1.55 system-ui,
+    'Segoe UI',
+    'Noto Sans',
+    sans-serif;
 }
 
 .upgrade-page {
@@ -62,7 +66,7 @@ body {
   border-top: 2px solid;
   border-left: 2px solid;
   transform: rotate(45deg);
-  content: "";
+  content: '';
 }
 
 .update-symbol span::after {
@@ -72,7 +76,7 @@ body {
   width: 2px;
   height: 0.58rem;
   background: currentColor;
-  content: "";
+  content: '';
 }
 
 h1,
@@ -194,7 +198,7 @@ a:focus {
   border-radius: 0.65rem;
 }
 
-.browser-option[data-browser="ios"] {
+.browser-option[data-browser='ios'] {
   grid-column: 1 / -1;
 }
 

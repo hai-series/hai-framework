@@ -108,7 +108,14 @@ async function browserPageErrors(browser, url) {
     const response = await page.goto(url, { waitUntil: 'load' })
     if (!response?.ok())
       throw new Error('The actual development page returned an unsuccessful response')
-    await page.waitForFunction(() => Boolean(document.body?.textContent?.trim()) && !document.querySelector('vite-error-overlay'), { timeout: 60_000 })
+    try {
+      await page.waitForFunction(() => Boolean(document.body?.textContent?.trim()) && !document.querySelector('vite-error-overlay'), undefined, { timeout: 60_000 })
+    }
+    catch (error) {
+      // 冷启动资源过期时，由调用方依据已捕获的错误决定是否重新导航。
+      if (!errors.length)
+        throw error
+    }
     return [
       ...new Set(errors),
     ]
