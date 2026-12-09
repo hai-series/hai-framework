@@ -1,7 +1,7 @@
 {
   "name": "@h-ai/feedback",
   "type": "module",
-  "version": "1.0.0-beta.40",
+  "version": "1.0.0-beta.41",
   "description": "User feedback, replies and private attachments.",
   "license": "Apache-2.0",
   "exports": {
