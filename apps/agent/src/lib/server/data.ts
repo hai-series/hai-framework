@@ -1,8 +1,9 @@
 import type { DmlOperations } from '@h-ai/reldb'
+import type { RunnerScope } from '@h-ai/runner'
 import type { AgentPreferences, AgentResource, AgentSettings, AgentTask, AgentTurn, SendTurn, WorkspacePage } from '#lib/workspace.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { core } from '@h-ai/core'
-import { reldb } from '@h-ai/reldb'
+import { HaiReldbError, reldb } from '@h-ai/reldb'
 import { id, prefsSchema } from '#lib/workspace.js'
 
 const tasks = 'hai_agent_tasks'
@@ -51,18 +52,23 @@ function listPage<T>(rows: ListRow<T>[]): WorkspacePage<T> {
 
 export interface StoredTurn extends AgentTurn {
   revision?: string
+  subject?: RunnerScope
+  streamGeneration?: string
   submission?: { fingerprint: string, deadline: number, sessionId?: string }
 }
 
 export function publicTurn(turn: StoredTurn): AgentTurn {
-  const { revision, submission, ...visible } = turn
+  const { revision, subject, streamGeneration, submission, ...visible } = turn
   return visible
 }
 
 export async function workspaceTime(sql: DmlOperations = reldb.sql) {
-  const expression = reldb.config?.type === 'postgresql'
-    ? 'CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS BIGINT)'
-    : 'CAST((julianday(\'now\') - 2440587.5) * 86400000 AS INTEGER)'
+  const clocks = {
+    postgresql: 'CAST(EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS BIGINT)',
+    mysql: 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS SIGNED)',
+    sqlite: 'CAST((julianday(\'now\') - 2440587.5) * 86400000 AS INTEGER)',
+  }
+  const expression = clocks[reldb.config?.type ?? 'sqlite']
   const row = value(await sql.get<{ now: number | string }>(`SELECT ${expression} AS now`))
   const now = Number(row?.now)
   if (!Number.isSafeInteger(now))
@@ -155,6 +161,11 @@ export function initWorkspace() {
       if (!created.success)
         return created
     }
+    const pendingIndex = await ddl.createIndex(turns, `${turns}_pending_idx`, {
+      columns: ['status', 'created_at', 'id'],
+    })
+    if (!pendingIndex.success)
+      return pendingIndex
     const sessionIndex = await ddl.createIndex(tasks, `${tasks}_session_idx`, {
       columns: ['owner', 'acp_id'],
     })
@@ -229,6 +240,17 @@ export async function listTasks(user: string, options: { archived?: boolean, que
   }
 }
 
+async function insertOnce(sql: DmlOperations, statement: string, params: unknown[]) {
+  const mysql = reldb.config?.type === 'mysql'
+  const result = await sql.execute(mysql
+    ? statement
+    : `${statement} ON CONFLICT (id) DO NOTHING`, params)
+  // 这些表只以 id 为唯一键。MySQL 的普通插入保留重复行与成功新建之间的区分。
+  if (mysql && !result.success && result.error.code === HaiReldbError.DUPLICATE_ENTRY.code)
+    return false
+  return value(result).changes === 1
+}
+
 export async function insertTask(user: string, id: string, settings: AgentSettings) {
   const task = {
     id,
@@ -239,12 +261,12 @@ export async function insertTask(user: string, id: string, settings: AgentSettin
     carry: false,
     startedAt: Date.now(),
   }
-  value(await reldb.sql.execute(`INSERT INTO ${tasks} (id, owner, updated_at, data) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`, [
+  await insertOnce(reldb.sql, `INSERT INTO ${tasks} (id, owner, updated_at, data) VALUES (?, ?, ?, ?)`, [
     id,
     user,
     task.startedAt,
     JSON.stringify(task),
-  ]))
+  ])
   return findTask(user, id)
 }
 
@@ -283,7 +305,8 @@ export async function activeTurn(user: string, task: string, sql: DmlOperations 
     : undefined
 }
 
-export async function reserveTurn(user: string, input: SendTurn) {
+export async function reserveTurn(subject: RunnerScope, input: SendTurn) {
+  const user = owner(subject)
   const fingerprint = createHash('sha256')
     .update(JSON.stringify([
       input.task,
@@ -314,6 +337,7 @@ export async function reserveTurn(user: string, input: SendTurn) {
       text: input.text,
       status: 'submitting',
       startedAt,
+      subject,
       revision: randomUUID(),
       submission: { fingerprint, deadline: startedAt + prepareTurnTimeoutMs },
     }
@@ -339,6 +363,18 @@ export async function listTurns(user: string, task: string, offset = 0, limit = 
     [user, task, limit, offset],
   ))
   return found.map(row => stored<StoredTurn>(row.data)).reverse()
+}
+
+export async function pendingTurns(after?: Pick<StoredTurn, 'startedAt' | 'id'>) {
+  const rows = value(await reldb.sql.query<{ data: StoredTurn | string }>(
+    `SELECT data FROM ${turns} WHERE status IN ('submitting', 'queued', 'running', 'cancelling')
+     ${after ? 'AND (created_at, id) > (?, ?)' : ''}
+     ORDER BY created_at, id LIMIT 16`,
+    after
+      ? [after.startedAt, after.id]
+      : [],
+  ))
+  return rows.map(row => stored<StoredTurn>(row.data))
 }
 
 export async function turnById(user: string, id: string, sql?: DmlOperations) {
@@ -434,23 +470,23 @@ export async function writeResource(user: string, entry: AgentResource, sql: Dml
 }
 
 export async function insertResource(user: string, entry: AgentResource, sql: DmlOperations) {
-  return value(await sql.execute(`INSERT INTO ${resources} (id, owner, kind, created_at, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`, [
+  return insertOnce(sql, `INSERT INTO ${resources} (id, owner, kind, created_at, data) VALUES (?, ?, ?, ?, ?)`, [
     entry.id,
     user,
     entry.kind,
     entry.createdAt ?? Date.now(),
     JSON.stringify(entry),
-  ])).changes === 1
+  ])
 }
 
 export async function addResource(user: string, entry: AgentResource) {
-  value(await reldb.sql.execute(`INSERT INTO ${resources} (id, owner, kind, created_at, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`, [
+  await insertOnce(reldb.sql, `INSERT INTO ${resources} (id, owner, kind, created_at, data) VALUES (?, ?, ?, ?, ?)`, [
     entry.id,
     user,
     entry.kind,
     Date.now(),
     JSON.stringify(entry),
-  ]))
+  ])
   return resource(user, entry.id, entry.kind)
 }
 
@@ -466,10 +502,14 @@ export async function getPrefs(user: string) {
 }
 
 export async function writePrefs(user: string, data: AgentPreferences) {
-  value(await reldb.sql.execute(`INSERT INTO ${preferences} (owner, data) VALUES (?, ?) ON CONFLICT (owner) DO UPDATE SET data = EXCLUDED.data`, [
-    user,
-    JSON.stringify(data),
-  ]))
+  const json = JSON.stringify(data)
+  const insert = `INSERT INTO ${preferences} (owner, data) VALUES (?, ?)`
+  const mysql = reldb.config?.type === 'mysql'
+  value(await reldb.sql.execute(mysql
+    ? `${insert} ON DUPLICATE KEY UPDATE data = ?`
+    : `${insert} ON CONFLICT (owner) DO UPDATE SET data = EXCLUDED.data`, mysql
+    ? [user, json, json]
+    : [user, json]))
 }
 
 export function handleWorkspaceError(error: unknown) {

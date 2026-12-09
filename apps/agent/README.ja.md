@@ -104,7 +104,7 @@ LLM、既定 WAV TTS、web/video 環境、browserProxy を設定し、website_vi
 | `HAI_RUNNER`                                         | 再起動後も安定した一意の nodeId、エンジン、実行役割、固定イメージ、上限。モデル・ツール出口は許可リスト付きプロキシ、コンテナは内部ネットワーク                                                |
 | `HAI_AGENT`                                          | テナント、workbench のスイッチ・selection・環境・browserProxy、外部ツール、スキル、プロジェクト。信頼済み絶対 Git パス・登録 ref・閲覧者・公開者を指定し、登録リモートと専用ブランチだけに公開 |
 | `HAI_AGENT_TOOLURL` / `HAI_AGENT_TOOLPORT`           | 各実行ノードの到達可能な MCP Broker URL とポート。Web は照会・承認が可能。実行前に外部サービスと入力 Schema を登録                                                                             |
-| `HAI_DB` / `HAI_CACHE` / `HAI_VECDB` / `HAI_STORAGE` | 複数プロセスで PostgreSQL・Redis・Qdrant・S3 を共有。設定・Git 基準を統一。Tools は Runner の既存テーブル・リース・イベントを使い、別キューや状態保存先を作らない                              |
+| `HAI_DB` / `HAI_CACHE` / `HAI_VECDB` / `HAI_STORAGE` | 複数プロセスで PostgreSQL または MySQL と、Redis・Qdrant・S3 を共有。設定・Git 基準を統一。Tools は Runner の既存テーブル・リース・イベントを使い、別キューや状態保存先を作らない              |
 
 ### 必要なワークスペース機能を有効化
 

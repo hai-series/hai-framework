@@ -1,19 +1,19 @@
 import type { ACPPlatformRequest, AIConfig, ChatMessage } from '@h-ai/ai'
 import type { RunnerScope } from '@h-ai/runner'
-import type { ResponseMessage } from '#lib/genui.js'
 import type { actionSchema, AgentSettings, AgentTask, AgentTurn, SendTurn, WorkspaceEntry } from '#lib/workspace.js'
 import type { StoredTurn } from './data.js'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { ai, AIConfigSchema, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { RunnerConfigSchema } from '@h-ai/runner'
 import { z } from 'zod'
-import { appendResponse, chartSnapshotSchema, chartTool } from '#lib/genui.js'
+import { chartSnapshotSchema, chartTool, responseMessages } from '#lib/genui.js'
 import { settingsSchema, workspaceEventSchema } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
-import { activeTurn, addResource, findTask, getPrefs, insertTask, listResources, listTurns, missing, owner, publicTurn, removeResource, reserveTurn, resource, turnById, value, withTask, WorkspaceError, workspaceTime, writePrefs, writeTask, writeTurn } from './data.js'
+import { activeTurn, addResource, findTask, getPrefs, insertTask, listResources, listTurns, missing, owner, pendingTurns, publicTurn, removeResource, reserveTurn, resource, turnById, value, withTask, WorkspaceError, workspaceTime, writePrefs, writeTask, writeTurn } from './data.js'
 import { collection, knowledgeLists, memory, projects, readFile, readText } from './resources.js'
 import { toolHost } from './tool-host.js'
 
@@ -101,6 +101,9 @@ function workspaceEntry(data: unknown): WorkspaceEntry {
     const chart = chartSnapshotSchema.safeParse(data.content)
     return {
       type: 'chart',
+      textOffset: 'textOffset' in data && typeof data.textOffset === 'number'
+        ? data.textOffset
+        : undefined,
       chart: chart.success ? chart.data : undefined,
     }
   }
@@ -115,7 +118,7 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
     return turn
   let cursor = 0
   let pages = 0
-  const responseMessages: ResponseMessage[] = []
+  let display: WorkspaceEntry | undefined
   const details = new Map<string, WorkspaceEntry>()
   while (true) {
     const previousCursor = cursor
@@ -125,7 +128,8 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
         continue
       cursor = row.sequence
       const event = workspaceEntry(row.data)
-      appendResponse(responseMessages, turn.receipt, cursor, event)
+      if (event.type === 'chart')
+        display ??= event
       if (pages >= 5 || !retainedEventTypes.has(event.type))
         continue
       const key = event.type === 'plan' || event.type === 'plan-removed'
@@ -153,9 +157,8 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
       throw new WorkspaceError(503, 'operation-failed')
     pages++
   }
-  const displayMessages = output?.json === undefined
-    && (!output?.text || responseMessages.some(message => message.role === 'activity'))
-    ? responseMessages
+  const displayMessages = display && output?.json === undefined
+    ? responseMessages(turn.receipt, output?.text ?? '', display)
     : undefined
   const text = displayMessages?.filter(message => message.role === 'assistant').map(message => message.content).join('\n\n')
   const { turn: final } = await writeTurn(owner(scope), turn, {
@@ -211,8 +214,56 @@ async function checkTurn(scope: RunnerScope, stored: StoredTurn) {
   }
   const status = current.data.status
   return liveStates.has(status)
-    ? { ...turn, status }
-    : conclude(scope, turn, status, projectOutput(current.data.output))
+    ? { ...turn, status, streamGeneration: current.data.owner?.generation }
+    : finalizeTurn(scope, turn, status, current.data.output)
+}
+
+// 同一节点上的页面查询和后台任务共用一次终态投影。不同节点由 writeTurn 的版本比较保护。
+const finalizing = new Map<string, Promise<StoredTurn>>()
+
+async function finalizeTurn(scope: RunnerScope, turn: StoredTurn, status: string, output: unknown) {
+  const existing = finalizing.get(turn.id)
+  if (existing)
+    return existing
+  const pending = conclude(scope, turn, status, projectOutput(output))
+  finalizing.set(turn.id, pending)
+  try {
+    return await pending
+  }
+  finally {
+    finalizing.delete(turn.id)
+  }
+}
+
+export function startTurnFinalizer() {
+  const controller = new AbortController()
+  const { signal } = controller
+  const loop = (async () => {
+    let boundary: StoredTurn | undefined
+    while (!signal.aborted) {
+      try {
+        const page = await pendingTurns(boundary)
+        const results = await Promise.allSettled(page.map((turn) => {
+          boundary = turn
+          return turn.subject && checkTurn(turn.subject, turn)
+        }))
+        const failures = results.filter(result => result.status === 'rejected').length
+        if (failures)
+          core.logger.warn('Agent could not settle pending turns', { module: 'agent', failures })
+        if (page.length === 16)
+          continue
+        boundary = undefined
+      }
+      catch {
+        core.logger.warn('Agent could not read pending turns', { module: 'agent' })
+      }
+      await delay(2000, undefined, { signal }).catch(() => {})
+    }
+  })()
+  return async () => {
+    controller.abort()
+    await loop
+  }
 }
 
 export async function view(scope: RunnerScope, task?: string, after = 0, offset = 0, latestOnly = false) {
@@ -274,6 +325,7 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
         eventSummary: visible.eventSummary?.filter(event => event.type !== 'config' && event.type !== 'commands'),
       }
     }),
+    generation: running?.streamGeneration,
     // 事件形状仅包含受管展示字段。无法解析时仍推进游标。
     events: events.map(({ data, sequence, createdAt }) => ({
       sequence,
@@ -353,7 +405,7 @@ async function send(scope: RunnerScope, input: SendTurn) {
   const earlier = await activeTurn(user, pendingTask.id)
   if (earlier && earlier.id !== input.turn)
     await checkTurn(scope, earlier)
-  const { task, turn, created } = await reserveTurn(user, input)
+  const { task, turn, created } = await reserveTurn(scope, input)
   if (!created)
     return checkTurn(scope, turn)
   const session = acp(scope)

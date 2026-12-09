@@ -1,90 +1,182 @@
 import type { RunnerScope } from '@h-ai/runner'
+import type { ResponseFragments, WorkspaceCheckpoint } from '#lib/workspace.js'
 import { setTimeout as delay } from 'node:timers/promises'
+import { checkpointId } from '#lib/workspace.js'
+import { owner } from './data.js'
+import { readResponseFragments } from './response-replay.js'
 import { view } from './workspace.js'
 
-interface Cursor {
-  receipt?: string
-  sequence: number
+const stateInterval = 1200
+const fragmentInterval = 250
+const live = new Set([
+  'submitting',
+  'queued',
+  'running',
+  'cancelling',
+])
+
+interface SharedState {
+  subscribers: number
+  snapshot?: { after: number, until: number, data: ReturnType<typeof view> }
 }
 
-export function workspaceCursor(after: number, receipt: string | undefined, resume: string | null): Cursor {
-  const match = /^([a-f0-9]{64}):(0|[1-9]\d{0,5})$/u.exec(resume ?? '')
-  return match && Number(match[2]) <= 100_000
-    ? {
+const states = new Map<string, SharedState>()
+
+export function workspaceCursor(requested: string | undefined, resume: string | null): WorkspaceCheckpoint {
+  for (const value of [resume, requested]) {
+    const match = /^([a-f0-9]{64}):(-|[a-f0-9-]{36}):(0|[1-9]\d{0,5}):(0|[1-9]\d{0,5})$/u.exec(value ?? '')
+    if (match && Number(match[3]) <= 100_000 && Number(match[4]) <= 100_000) {
+      return {
         receipt: match[1],
-        sequence: Number(match[2]),
+        generation: match[2] === '-'
+          ? undefined
+          : match[2],
+        sequence: Number(match[3]),
+        fragment: Number(match[4]),
       }
-    : { receipt, sequence: after }
+    }
+  }
+  return { sequence: 0, fragment: 0 }
 }
 
-export async function workspaceStream(scope: RunnerScope, task: string, checkpoint: Cursor, requestSignal: AbortSignal) {
-  let { receipt, sequence } = checkpoint
+export async function workspaceStream(scope: RunnerScope, task: string, checkpoint: WorkspaceCheckpoint, requestSignal: AbortSignal) {
+  let { receipt, generation, sequence, fragment } = checkpoint
+  const key = `${owner(scope)}:${task}`
+  const shared = states.get(key) ?? { subscribers: 0 }
+  shared.subscribers++
+  states.set(key, shared)
   const controller = new AbortController()
   const signal = AbortSignal.any([
     requestSignal,
     controller.signal,
     AbortSignal.timeout(55_000),
   ])
-  async function read() {
-    let current = await view(scope, task, sequence, 0, true)
+  function release() {
+    if (--shared.subscribers === 0)
+      states.delete(key)
+  }
+  signal.addEventListener('abort', release, { once: true })
+  async function read(after: number) {
+    const snapshot = shared.snapshot
+    if (snapshot?.after === after && Date.now() < snapshot.until)
+      return snapshot.data
+    const data = view(scope, task, after, 0, true)
+    shared.snapshot = { after, until: Date.now() + stateInterval, data }
+    return data
+  }
+
+  async function refresh() {
+    let current = await read(sequence)
     if (!current.events || !current.turns)
       throw new Error('A workspace task stream requires a task')
-    if (current.turns.at(-1)?.receipt !== receipt && sequence) {
-      sequence = 0
-      current = await view(scope, task, 0, 0, true)
-    }
+    if (current.turns.at(-1)?.receipt !== receipt && sequence)
+      current = await read(0)
     return current
   }
 
-  let next: Awaited<ReturnType<typeof read>> | undefined = await read()
+  let next: Awaited<ReturnType<typeof refresh>> | undefined
+  try {
+    signal.throwIfAborted()
+    next = await refresh()
+  }
+  catch (error) {
+    controller.abort()
+    throw error
+  }
+
   const encoder = new TextEncoder()
-  const live = new Set([
-    'submitting',
-    'queued',
-    'running',
-    'cancelling',
-  ])
   let last = ''
+  let checkAt = 0
+  let fragmentAt = 0
   let heartbeat = Date.now()
+  let lost = false
   const body = new ReadableStream<Uint8Array>({
     async pull(output) {
+      function send(event: 'workspace' | 'fragments', data: unknown) {
+        const id = checkpointId({
+          receipt,
+          generation,
+          sequence,
+          fragment,
+        })
+        const resume = id
+          ? `id: ${id}\n`
+          : ''
+        output.enqueue(encoder.encode(`retry: 1000\n${resume}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
+      }
       try {
         while (!signal.aborted) {
-          const current = next ?? await read()
-          next = undefined
-          const turn = current.turns?.at(-1)
-          const events = current.events ?? []
-          receipt = turn?.receipt
-          sequence = events.at(-1)?.sequence ?? sequence
-          const keepOpen = !!turn && live.has(turn.status)
-          const signature = `${turn?.id}:${receipt}:${turn?.status}:${sequence}`
-          if (!keepOpen || signature !== last) {
-            last = signature
-            const resume = receipt
-              ? `id: ${receipt}:${sequence}\n`
-              : ''
-            output.enqueue(encoder.encode(`retry: 1000\n${resume}event: workspace\ndata: ${JSON.stringify(current)}\n\n`))
-            if (!keepOpen)
-              output.close()
-            return
+          const now = Date.now()
+          if (now >= checkAt) {
+            const current = next ?? await refresh()
+            next = undefined
+            const turn = current.turns?.at(-1)
+            const events = current.events ?? []
+            const keepOpen = !!turn && live.has(turn.status)
+            if (receipt !== turn?.receipt)
+              sequence = 0
+            if (receipt !== turn?.receipt || generation !== current.generation) {
+              fragment = 0
+              lost = false
+            }
+            receipt = turn?.receipt
+            generation = current.generation
+            sequence = events.at(-1)?.sequence ?? sequence
+            checkAt = events.length === 100
+              ? now
+              : now + stateInterval
+            const signature = `${turn?.id}:${receipt}:${turn?.status}:${generation}:${sequence}`
+            if (!keepOpen || signature !== last) {
+              last = signature
+              send('workspace', current)
+              if (!keepOpen) {
+                output.close()
+                controller.abort()
+              }
+              return
+            }
           }
-          if (Date.now() - heartbeat >= 10_000) {
-            heartbeat = Date.now()
+          if (receipt && generation && !lost && now >= fragmentAt) {
+            fragmentAt = now + fragmentInterval
+            // 单次读取失败时保留现有前缀。只有 Redis 明确找不到连续历史时才重置。
+            const items = await readResponseFragments(receipt, generation, fragment)?.catch(() => undefined)
+            if (items === null) {
+              const reset: ResponseFragments = {
+                receipt,
+                generation,
+                reset: true,
+                items: [],
+              }
+              lost = true
+              fragment = 0
+              send('fragments', reset)
+              return
+            }
+            if (items?.length) {
+              fragment = items[items.length - 1].sequence
+              const page: ResponseFragments = { receipt, generation, items }
+              send('fragments', page)
+              return
+            }
+          }
+          if (now - heartbeat >= 10_000) {
+            heartbeat = now
             output.enqueue(encoder.encode(': heartbeat\n\n'))
             return
           }
-          await delay(700, undefined, { signal })
+          await delay(fragmentInterval, undefined, { signal })
         }
-        if (!controller.signal.aborted)
-          output.close()
+        output.close()
       }
       catch (error) {
-        if (controller.signal.aborted)
-          return
-        if (signal.aborted)
-          output.close()
-        else
+        if (signal.aborted) {
+          if (!controller.signal.aborted)
+            output.close()
+        }
+        else {
           output.error(error)
+          controller.abort()
+        }
       }
     },
     cancel() { controller.abort() },

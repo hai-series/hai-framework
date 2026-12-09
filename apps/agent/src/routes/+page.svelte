@@ -3,7 +3,6 @@
   import type { WorkspaceLeaveGuard } from '@h-ai/ui'
   import type { AcpElicitationResponse } from '@h-ai/ui/components/scenes/ai/index'
   import type { HomeView, KnowledgeView, TaskView } from '#lib/client.js'
-  import type { ResponseMessage } from '#lib/genui.js'
   import type { AgentResource, AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry } from '#lib/workspace.js'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
@@ -19,7 +18,7 @@
   import InlineChart from '#lib/components/InlineChart.svelte'
   import Library from '#lib/components/Library.svelte'
   import TaskSettings from '#lib/components/TaskSettings.svelte'
-  import { appendResponse } from '#lib/genui.js'
+  import { responseMessages } from '#lib/genui.js'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import { acpActivity, toAcpConfig, toAcpElicitation } from '#lib/services/acp-interactions.js'
@@ -112,7 +111,7 @@
   let task = $state<AgentTask>()
   let turns = $state<AgentTurn[]>([])
   let entries = $state<WorkspaceEntry[]>([])
-  let liveMessages = $state<ResponseMessage[]>([])
+  let streamedText = $state('')
   let attachments = $state<AgentResource[]>([])
   let knowledge = $state<KnowledgeView[]>([])
   let chosenKnowledge = $state<string[]>([])
@@ -157,10 +156,13 @@
   let cursor = 0
   let offset = 0
   let receipt: string | undefined
+  let generation: string | undefined
+  let fragment = 0
   let stopWatch: (() => void) | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let refreshVersion = 0
   const lastTurn = $derived(turns.at(-1))
+  const liveMessages = $derived(responseMessages(lastTurn?.receipt ?? '', streamedText, entries.find(entry => entry.type === 'chart')))
   const running = $derived(!!lastTurn && live.has(lastTurn.status))
   const seen = $derived([
     ...turns.flatMap(turn => turn.eventSummary ?? []),
@@ -364,12 +366,14 @@
     task = undefined
     turns = []
     entries = []
-    liveMessages = []
+    streamedText = ''
     acknowledged = []
     preview = undefined
     cursor = 0
     offset = 0
     receipt = undefined
+    generation = undefined
+    fragment = 0
     showTasks = false
     if (id) {
       sessionStorage.setItem('agent-active-task', id)
@@ -379,12 +383,18 @@
 
   function applyTaskView(result: TaskView, latest: boolean, receiptAware = false) {
     const tail = result.turns.at(-1)
-    const restart = tail?.receipt !== receipt && cursor > 0
-    if (tail?.receipt !== receipt) {
+    const changedReceipt = tail?.receipt !== receipt
+    const restart = changedReceipt && cursor > 0
+    if (changedReceipt) {
       receipt = tail?.receipt
       cursor = 0
       entries = []
-      liveMessages = []
+      streamedText = ''
+    }
+    if (changedReceipt || generation !== result.generation) {
+      generation = result.generation
+      fragment = 0
+      streamedText = ''
     }
     task = result.task
     turns = offset || latest
@@ -398,14 +408,17 @@
         if (item.sequence <= cursor)
           continue
         cursor = item.sequence
-        entries.push(item.data)
-        appendResponse(liveMessages, receipt, cursor, item.data)
+        // 本地 memory 缓存模式的正文仍从 Runner 事件读取。
+        if (item.data.type === 'text')
+          streamedText += item.data.text ?? ''
+        else
+          entries.push(item.data)
       }
     }
     if (tail && live.has(tail.status))
       return true
     entries = []
-    liveMessages = []
+    streamedText = ''
     return false
   }
 
@@ -438,7 +451,12 @@
       }
       if (!applyTaskView(result, latest))
         return
-      stopWatch = observeTask(id, cursor, receipt, (update) => {
+      stopWatch = observeTask(id, {
+        receipt,
+        generation,
+        sequence: cursor,
+        fragment,
+      }, (update) => {
         if (!active())
           return
         if (update.turns.at(-1)?.id !== turns.at(-1)?.id) {
@@ -448,6 +466,19 @@
         if (!applyTaskView(update, true, true)) {
           stopWatch?.()
           stopWatch = undefined
+        }
+      }, (page) => {
+        if (!active() || page.receipt !== receipt || page.generation !== generation)
+          return
+        if (page.reset) {
+          fragment = 0
+          streamedText = ''
+        }
+        for (const item of page.items) {
+          if (item.sequence > fragment) {
+            fragment = item.sequence
+            streamedText += item.text
+          }
         }
       }, () => {
         if (active())

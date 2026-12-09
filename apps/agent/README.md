@@ -105,7 +105,7 @@ HTML 预览允许脚本交互，使用没有 same-origin 权限的 iframe 和默
 | `HAI_RUNNER`                                      | 唯一且重启稳定的 `nodeId`、引擎、执行角色、固定镜像与资源配额。模型和工具出口用允许清单代理；容器只接入内部网络                                                                                                     |
 | `HAI_AGENT`                                       | 当前部署的租户、workbench 开关与 selection 选择策略、作业环境和 browserProxy、外部工具映射、公开技能及项目清单。项目填写绝对可信 Git 目录、已登记 ref、可读用户名和可发布用户名。发布仅允许已登记远端和独立任务分支 |
 | `HAI_AGENT_TOOLURL`、`HAI_AGENT_TOOLPORT`         | 执行节点自己的 MCP Broker 可达 URL 和监听端口。Web 节点可以执行查询及审批。外部服务和各工具输入 Schema 在模型进入运行前登记                                                                                         |
-| `HAI_DB`、`HAI_CACHE`、`HAI_VECDB`、`HAI_STORAGE` | 多进程分别使用共享 PostgreSQL、Redis、Qdrant 及 S3。所有执行节点和 API 节点使用一致的配置和项目基线；Tools 复用原有 Runner 表、租约和事件，不新建队列或状态表                                                       |
+| `HAI_DB`、`HAI_CACHE`、`HAI_VECDB`、`HAI_STORAGE` | 多进程分别使用共享 PostgreSQL 或 MySQL，以及 Redis、Qdrant 及 S3。所有执行节点和 API 节点使用一致的配置和项目基线；Tools 复用原有 Runner 表、租约和事件，不新建队列或状态表                                         |
 
 ### 工作台按需启用
 

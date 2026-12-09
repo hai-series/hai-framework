@@ -41,7 +41,7 @@ const pageQuery = z.object({
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
   latest: z.literal('1').optional(),
   stream: z.literal('1').optional(),
-  receipt: z.string().regex(/^[a-f\d]{64}$/u).optional(),
+  checkpoint: z.string().max(124).optional(),
 })
 
 function endpoint(operation: (event: Pick<Parameters<RequestHandler>[0], 'request' | 'url' | 'locals'>, scope: { tenantId: string, userId: string }) => Promise<Response>): RequestHandler {
@@ -69,7 +69,7 @@ export const GET = endpoint(async ({ url, request }, scope) => {
   if (params.stream) {
     if (!params.task || request.method !== 'GET')
       throw new WorkspaceError(400, 'invalid')
-    return await workspaceStream(scope, params.task, workspaceCursor(params.after, params.receipt, request.headers.get('last-event-id')), request.signal)
+    return await workspaceStream(scope, params.task, workspaceCursor(params.checkpoint, request.headers.get('last-event-id')), request.signal)
   }
   if (params.catalog)
     return json(await toolHost.catalog(scope, request.signal))

@@ -90,7 +90,7 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
             {
               sequence: 2,
               createdAt: 2,
-              data: { type: 'chart', chart: activity },
+              data: { type: 'chart', chart: activity, textOffset: '周二的出库量最高。'.length },
             },
             {
               sequence: 3,

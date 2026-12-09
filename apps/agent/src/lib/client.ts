@@ -1,6 +1,7 @@
-import type { AgentPreferences, AgentResource, AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry, WorkspacePage } from './workspace.js'
+import type { AgentPreferences, AgentResource, AgentTask, AgentTurn, ResponseFragments, WorkspaceAction, WorkspaceCheckpoint, WorkspaceEntry, WorkspacePage } from './workspace.js'
 import { resolve } from '$app/paths'
 import { ai } from '@h-ai/ai/client'
+import { checkpointId } from './workspace.js'
 
 export interface HomeView {
   preferences: AgentPreferences
@@ -15,6 +16,7 @@ export interface HomeView {
 export interface TaskView {
   task: AgentTask
   turns: AgentTurn[]
+  generation?: string
   events: { sequence: number, data: WorkspaceEntry, createdAt: number }[]
 }
 
@@ -54,16 +56,24 @@ export async function read<T>(params?: Record<string, string>, signal?: AbortSig
   return (await checked(await fetch(url(params), { signal }))).json()
 }
 
-/** EventSource 断线后使用最近收到的回执与事件序号继续订阅。 */
-export function observeTask(task: string, after: number, receipt: string | undefined, update: (view: TaskView) => void, unavailable: () => void) {
+/** EventSource 断线后使用最近收到的回执、执行代次和两种事件序号继续订阅。 */
+export function observeTask(
+  task: string,
+  checkpoint: WorkspaceCheckpoint,
+  update: (view: TaskView) => void,
+  fragments: (page: ResponseFragments) => void,
+  unavailable: () => void,
+) {
   const source = new EventSource(url({
     task,
     stream: '1',
-    after: String(after),
-    ...(receipt && { receipt }),
+    checkpoint: checkpointId(checkpoint),
   }))
   source.addEventListener('workspace', (event: MessageEvent<string>) => {
     update(JSON.parse(event.data) as TaskView)
+  })
+  source.addEventListener('fragments', (event: MessageEvent<string>) => {
+    fragments(JSON.parse(event.data) as ResponseFragments)
   })
   source.addEventListener('error', () => {
     if (source.readyState === EventSource.CLOSED)

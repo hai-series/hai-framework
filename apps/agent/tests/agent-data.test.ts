@@ -128,25 +128,26 @@ it('authorizes an MCP wrapper by the single task tool name and checks file owner
 })
 
 it('reserves only one active round and deduplicates a retry from the owner', async () => {
-  const task = await insertTask('alice', randomUUID(), settingsSchema.parse({ agentId: 'test-model' }))
+  const alice = { tenantId: 'workspace', userId: 'alice' }
+  const task = await insertTask(owner(alice), randomUUID(), settingsSchema.parse({ agentId: 'test-model' }))
   const round = sendSchema.parse({
     type: 'send',
     task: task.id,
     turn: randomUUID(),
     text: 'summarize',
   })
-  expect((await reserveTurn('alice', round)).turn.status).toBe('submitting')
-  expect((await reserveTurn('alice', round)).turn.id).toBe(round.turn)
-  await expect(reserveTurn('alice', {
+  expect((await reserveTurn(alice, round)).turn.status).toBe('submitting')
+  expect((await reserveTurn(alice, round)).turn.id).toBe(round.turn)
+  await expect(reserveTurn(alice, {
     ...round,
     turn: randomUUID(),
   })).rejects.toMatchObject({ status: 409 })
-  await expect(reserveTurn('alice', { ...round, text: 'different payload' })).rejects.toMatchObject({ status: 409 })
-  await expect(reserveTurn('bob', {
+  await expect(reserveTurn(alice, { ...round, text: 'different payload' })).rejects.toMatchObject({ status: 409 })
+  await expect(reserveTurn({ ...alice, userId: 'bob' }, {
     ...round,
     turn: randomUUID(),
   })).rejects.toMatchObject({ status: 404 })
-  expect((await findTask('alice', task.id)).title).toBe('summarize')
+  expect((await findTask(owner(alice), task.id)).title).toBe('summarize')
 })
 
 it('only returns owned resources and rolls back failed task transactions', async () => {
@@ -171,7 +172,7 @@ it('streams the newest round without resending conversation history', async () =
   const user = owner(scope)
   const task = await insertTask(user, randomUUID(), settingsSchema.parse({ agentId: 'test-model' }))
   const finish = async (text: string) => {
-    const { turn } = await reserveTurn(user, sendSchema.parse({
+    const { turn } = await reserveTurn(scope, sendSchema.parse({
       type: 'send',
       task: task.id,
       turn: randomUUID(),

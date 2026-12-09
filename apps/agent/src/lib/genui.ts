@@ -89,31 +89,33 @@ export function chartSnapshot(executionId: string, input: z.infer<typeof chartIn
   })
 }
 
-/** 已按序去重的 Runner 事件在浏览器与结算时使用同一投影。 */
-export function appendResponse(
-  messages: ResponseMessage[],
+/** 按持久化的正文字符偏移将图表放回原位置。 */
+export function responseMessages(
   executionId: string,
-  sequence: number,
-  event: { type: string, text?: string, chart?: ChartSnapshot },
-) {
-  if (event.type === 'text' && event.text) {
-    const previous = messages.at(-1)
-    if (previous?.role === 'assistant')
-      previous.content += event.text
-    else
-      messages.push({ id: `${executionId}:text:${sequence}`, role: 'assistant', content: event.text })
+  text: string,
+  display?: { chart?: ChartSnapshot, textOffset?: number },
+): ResponseMessage[] {
+  const messages: ResponseMessage[] = []
+  function addText(content: string, segment: number) {
+    if (content)
+      messages.push({ id: `${executionId}:text:${segment}`, role: 'assistant', content })
   }
-  if (event.type === 'chart') {
+  if (display) {
     const id = `${executionId}:chart`
-    if (!messages.some(message => message.id === id)) {
-      messages.push({
-        id,
-        role: 'activity',
-        activityType: chartActivity,
-        content: event.chart?.messageId === id
-          ? event.chart.content
-          : {},
-      })
-    }
+    const offset = display.textOffset ?? text.length
+    addText(text.slice(0, offset), 1)
+    messages.push({
+      id,
+      role: 'activity',
+      activityType: chartActivity,
+      content: display.chart?.messageId === id
+        ? display.chart.content
+        : {},
+    })
+    addText(text.slice(offset), 2)
   }
+  else {
+    addText(text, 1)
+  }
+  return messages
 }

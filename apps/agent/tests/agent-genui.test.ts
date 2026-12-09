@@ -75,7 +75,7 @@ async function runningTurn() {
     mode: 'task',
     tools: ['render_chart'],
   }))
-  const { turn } = await reserveTurn(user, sendSchema.parse({
+  const { turn } = await reserveTurn(scope, sendSchema.parse({
     type: 'send',
     task: task.id,
     turn: randomUUID(),
@@ -88,21 +88,18 @@ async function runningTurn() {
 it('归档超过五页的正文时保留图表位置和完整文字，从历史重开无需 Runner', async () => {
   const { task, turn } = await runningTurn()
   const rows = [
-    {
-      sequence: 1,
-      data: { type: 'text', text: 'Before.' },
-    },
     ...Array.from({ length: 500 }, (_, index) => ({
       sequence: index + 2,
       data: { type: 'thought', text: 'Working' },
     })),
     {
       sequence: 502,
-      data: { type: 'tool-display', tool: 'render_chart', content: activity },
-    },
-    {
-      sequence: 503,
-      data: { type: 'text', text: 'After.' },
+      data: {
+        type: 'tool-display',
+        tool: 'render_chart',
+        content: activity,
+        textOffset: 7,
+      },
     },
   ]
   const events = vi.fn(async (_receipt: string, cursor: number, limit: number) => core.ok(rows
@@ -113,7 +110,7 @@ it('归档超过五页的正文时保留图表位置和完整文字，从历史�
     tasks: {
       get: async () => core.ok({
         status: 'succeeded',
-        output: { text: 'After.' },
+        output: { text: 'Before.After.' },
       }),
       events,
     },
@@ -131,7 +128,7 @@ it('归档超过五页的正文时保留图表位置和完整文字，从历史�
         activityType: 'a2ui-surface',
         content: activity.content,
       },
-      { id: 'execution-1:text:503', role: 'assistant', content: 'After.' },
+      { id: 'execution-1:text:2', role: 'assistant', content: 'After.' },
     ],
   })
   expect(events).toHaveBeenCalledTimes(6)

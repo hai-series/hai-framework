@@ -11,7 +11,7 @@
 | 文件 | 应用默认与生效位置 |
 | --- | --- |
 | `_core.yml`、`_kit.yml`、`_iam.yml` | Core 提供应用信息、语言与日志。Kit 负责可信代理、访问和按客户端限流，默认每 60 秒 360 次。登录使用 IAM，默认关闭注册。开启本机注册用 `HAI_IAM_REGISTER_ENABLED=true`。应用路由使用 Cookie 和同源保护，`kit.transport` 为 `false`。 [Kit](kit.md) · [IAM](iam.md) |
-| `_db.yml`、`_cache.yml`、`_vecdb.yml`、`_storage.yml` | 开发默认 SQLite、内存缓存、LanceDB 和本地文件。生产启动要求 PostgreSQL、Redis、Qdrant、S3。所有 Web 与执行节点共享这四项。 [RelDB](reldb.md) · [Cache](cache.md) · [VecDB](vecdb.md) · [Storage](storage.md) |
+| `_db.yml`、`_cache.yml`、`_vecdb.yml`、`_storage.yml` | 开发默认 SQLite、内存缓存、LanceDB 和本地文件。生产启动要求 PostgreSQL 或 MySQL，以及 Redis、Qdrant、S3。所有 Web 与执行节点共享这四项。 [RelDB](reldb.md) · [Cache](cache.md) · [VecDB](vecdb.md) · [Storage](storage.md) |
 | `_ai.yml` | 默认 `llm: {}`、`acp: {}`。登记实际模型、协议、服务地址和凭据，以及 Agent 适配器、可用模型、Runner 环境。Agent 已启用且登记 `environmentIds` 才出现在工作台。语音、图像、向量检索各自使用已配置的模型场景。 [AI](ai.md) |
 | `_runner.yml` | 本地默认 `nodeId: agent-local`、`executor: true`、`engine: podman`、`environments: []`。为作业和 Agent 登记固定镜像、能力、网络和限额。生产每个节点使用唯一且重启稳定的 ID，纯 Web 节点设 `executor: false`。 [Runner](runner.md) |
 | `_agent.yml` | 应用自有配置。可用 `HAI_AGENT` JSON 或 `HAI_AGENT_*` 的合法路径覆盖。任务内的模型选择、审批及会话选项属于 [功能操作](../function/agent.md#task-settings)。 |

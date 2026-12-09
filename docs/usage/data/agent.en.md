@@ -8,7 +8,7 @@ Reopening a task uses the task ID to load conversation history, the turn ID to r
 
 ## Database
 
-The application creates five tables at startup. Development defaults to SQLite. Production uses shared PostgreSQL. The versions table is initialized even when the artifact workbench is disabled. The first values below are written by the application. Nullable columns may use the database's implicit `NULL`.
+The application creates five tables at startup. Development defaults to SQLite. Production uses shared PostgreSQL or MySQL. The versions table is initialized even when the artifact workbench is disabled. The first values below are written by the application. Nullable columns may use the database's implicit `NULL`.
 
 | Table | Records |
 | --- | --- |
@@ -108,7 +108,7 @@ The locale cookie `PARAGLIDE_LOCALE` and UI theme belong to their frameworks. To
 
 ## ACP receipts and events
 
-The turn ID identifies the submission, and `receipt` is the task ID returned by Runner. On reload the application reconciles the receipt, then reads events after the last `after` sequence. A task view loads the latest 40 turns and up to 100 live events. At a terminal state the app retains the final text and up to 100 merged summary items collected from at most five event pages. Pending prompts and approvals belong to the active turn.
+Production stores ephemeral text in Redis Streams at `hai:agent:response:<receipt>:<generation>`. Entries contain an increasing sequence and expire one hour after the last write. The workspace loads a RelDB snapshot and uses two cursors scoped to a receipt and execution generation to resume control events and text. A text page contains at most 32 entries. The Runner API scans indexed active turns and archives the final reply, chart, and up to 100 summary items. A turn version check protects the update. Archival continues after the browser disconnects.
 
 | Event | Fields read by the browser |
 | --- | --- |

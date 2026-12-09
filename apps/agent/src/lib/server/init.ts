@@ -20,10 +20,13 @@ import { agentConfigSchema, config, production } from './config.js'
 import { initWorkspace, value } from './data.js'
 import { bootstrapIamCache } from './iam-bootstrap.js'
 import { createPolicy, jobFiles } from './resources.js'
+import { responsePublisher, startResponseReplay, stopResponseReplay } from './response-replay.js'
 import { toolHost } from './tool-host.js'
+import { startTurnFinalizer } from './workspace.js'
 
 let broker: BuiltinToolBroker | undefined
 let server: Server | undefined
+let stopFinalizer: (() => Promise<void>) | undefined
 const webOnly = () => config().runnerApi?.role === 'web'
 
 async function bootstrapRunnerAdministrator() {
@@ -67,8 +70,8 @@ export const runtime = core.module.createRuntime([
         const kv = CacheConfigSchema.parse(core.config.get('cache'))
         const vectors = VecdbConfigSchema.parse(core.config.get('vecdb'))
         const files = StorageConfigSchema.parse(core.config.get('storage'))
-        if (db.type !== 'postgresql' || kv.type !== 'redis' || vectors.type !== 'qdrant' || files.type !== 's3')
-          throw new Error('Agent deployment requires PostgreSQL, Redis, Qdrant and S3')
+        if (db.type === 'sqlite' || kv.type !== 'redis' || vectors.type !== 'qdrant' || files.type !== 's3')
+          throw new Error('Agent deployment requires PostgreSQL or MySQL, Redis, Qdrant and S3')
       }
     },
     close() {},
@@ -87,6 +90,14 @@ export const runtime = core.module.createRuntime([
     name: 'cache',
     start: () => cache.init(CacheConfigSchema.parse(core.config.get('cache'))),
     close: () => cache.close(),
+  },
+  {
+    name: 'response-replay',
+    start() {
+      if (!webOnly())
+        startResponseReplay(CacheConfigSchema.parse(core.config.get('cache')))
+    },
+    close: stopResponseReplay,
   },
   {
     name: 'crypto',
@@ -145,7 +156,10 @@ export const runtime = core.module.createRuntime([
       ? undefined
       : {
           runner,
-          acpPolicy: createPolicy(() => broker),
+          acpPolicy: {
+            ...createPolicy(() => broker),
+            publishText: responsePublisher(),
+          },
           mcpJobFiles: jobFiles,
         }),
     close: () => ai.close(),
@@ -186,6 +200,17 @@ export const runtime = core.module.createRuntime([
         active.closeAllConnections()
         await once(active, 'close')
       }
+    },
+  },
+  {
+    name: 'turn-finalizer',
+    start() {
+      if (!webOnly() && config().runnerApi?.role !== 'worker')
+        stopFinalizer = startTurnFinalizer()
+    },
+    async close() {
+      await stopFinalizer?.()
+      stopFinalizer = undefined
     },
   },
 ])

@@ -104,7 +104,7 @@ Keep private values in `.env.local`; process environment overrides matching fiel
 | `HAI_RUNNER`                                         | Unique restart-stable node ID, engine, executor role, pinned images and quotas; allowlisted model/tool egress and internal container networks                                                                                                                               |
 | `HAI_AGENT`                                          | Tenant, workbench switches/selection, job environments/browserProxy, external tool mappings, skills and projects. Projects require trusted absolute Git directories, registered refs, readers and publishers; publish only to registered remotes and separate task branches |
 | `HAI_AGENT_TOOLURL` / `HAI_AGENT_TOOLPORT`           | Each executor's reachable MCP Broker URL and port; web nodes can query and approve. Register external services and input Schemas before model execution                                                                                                                     |
-| `HAI_DB` / `HAI_CACHE` / `HAI_VECDB` / `HAI_STORAGE` | Shared PostgreSQL, Redis, Qdrant and S3 for multiple processes. Keep configuration and project baselines consistent. Tools reuses Runner tables, leases and events without another queue/state store                                                                        |
+| `HAI_DB` / `HAI_CACHE` / `HAI_VECDB` / `HAI_STORAGE` | Shared PostgreSQL or MySQL, plus Redis, Qdrant and S3 for multiple processes. Keep configuration and project baselines consistent. Tools reuses Runner tables, leases and events without another queue/state store                                                          |
 
 ### Enable workbench capabilities as needed
 

@@ -11,7 +11,7 @@
 | ファイル | アプリの既定値と参照先 |
 | --- | --- |
 | `_core.yml`、`_kit.yml`、`_iam.yml` | Core はアプリ情報、言語、ログを設定します。Kit は信頼するプロキシ、アクセス、クライアント別の制限を管理し、既定で 60 秒に 360 件です。IAM の登録は既定で無効です。本機での登録には `HAI_IAM_REGISTER_ENABLED=true` を設定します。アプリは Cookie と同一オリジン保護を使い、`kit.transport` は `false` です。 [Kit](kit.ja.md) · [IAM](iam.ja.md) |
-| `_db.yml`、`_cache.yml`、`_vecdb.yml`、`_storage.yml` | 開発の既定は SQLite、メモリキャッシュ、LanceDB、ローカルファイルです。本番は PostgreSQL、Redis、Qdrant、S3 を Web ノードと実行ノードで共有します。 [RelDB](reldb.ja.md) · [Cache](cache.ja.md) · [VecDB](vecdb.ja.md) · [Storage](storage.ja.md) |
+| `_db.yml`、`_cache.yml`、`_vecdb.yml`、`_storage.yml` | 開発の既定は SQLite、メモリキャッシュ、LanceDB、ローカルファイルです。本番は PostgreSQL または MySQL と、Redis、Qdrant、S3 を Web ノードと実行ノードで共有します。 [RelDB](reldb.ja.md) · [Cache](cache.ja.md) · [VecDB](vecdb.ja.md) · [Storage](storage.ja.md) |
 | `_ai.yml` | 既定は `llm: {}` と `acp: {}` です。モデル、プロトコル、接続先、認証情報、アダプター、Runner 環境を登録します。有効で `environmentIds` のある Agent が画面に表示されます。音声、画像、検索はそれぞれ設定済みシナリオのモデルを使います。 [AI](ai.ja.md) |
 | `_runner.yml` | 本機の既定は `nodeId: agent-local`、`executor: true`、`engine: podman`、`environments: []` です。固定したイメージ、機能、ネットワーク、上限を登録します。本番では再起動後も同じ一意のノード ID を使い、Web 専用ノードは `executor: false` にします。 [Runner](runner.ja.md) |
 | `_agent.yml` | アプリ独自の設定です。`HAI_AGENT` の JSON または対応する `HAI_AGENT_*` で上書きします。タスクのモデル、権限、セッション設定は [タスク設定](../function/agent.ja.md#task-settings) を参照してください。 |

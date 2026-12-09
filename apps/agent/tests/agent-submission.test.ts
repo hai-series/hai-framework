@@ -171,7 +171,7 @@ describe.each([
 
     await expect(action(subject, input)).rejects.toMatchObject({ code: HaiAIError.ACP_UNSUPPORTED.code })
     expect((await turnById(account, input.turn)).status).toBe('failed')
-    await expect(reserveTurn(account, {
+    await expect(reserveTurn(subject, {
       ...input,
       turn: randomUUID(),
     })).resolves.toMatchObject({ created: true })

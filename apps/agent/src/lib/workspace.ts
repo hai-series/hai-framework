@@ -276,6 +276,7 @@ export const workspaceEventSchema = z.object({
   createdAt: z.number().optional(),
   messageId: z.string().optional(),
   chart: chartSnapshotSchema.optional(),
+  textOffset: z.number().int().nonnegative().optional(),
   planId: z.string().optional(),
   markdown: z.string().optional(),
   entries: z.array(z.object({
@@ -344,4 +345,25 @@ export interface AgentResource {
   version?: number
   mediaType?: string
   updatedAt?: number
+}
+
+export interface WorkspaceCheckpoint {
+  receipt?: string
+  generation?: string
+  sequence: number
+  fragment: number
+}
+
+export interface ResponseFragments {
+  receipt: string
+  generation: string
+  reset?: true
+  items: { sequence: number, text: string }[]
+}
+
+export function checkpointId(checkpoint: WorkspaceCheckpoint) {
+  const { receipt, generation, sequence, fragment } = checkpoint
+  return receipt
+    ? `${receipt}:${generation ?? '-'}:${sequence}:${fragment}`
+    : ''
 }
