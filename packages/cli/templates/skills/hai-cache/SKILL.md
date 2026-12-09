@@ -10,3 +10,4 @@ description: "使用 @h-ai/cache 接入 Redis 或开发 Memory，处理 TTL、�
 - 条件写入和单键 CAS 同时判断 `success` 与布尔 `data`。TTL、范围与 Cluster 原子性见 [Cache API](reference.md#核心-api)。
 - [分布式锁](reference.md#分布式锁cachelock) 的续期和释放必须传本次 owner，丢锁后停止保护动作。最终共享写入还需资源自己的 CAS、版本条件或事务约束。
 - 验证过期、连接失败、竞争及锁过期后的旧任务，生产故障按 [共享状态](reference.md#生产共享状态) 处理。
+- 短期 SSE 正文可用 [Redis Streams 回放](reference.md#redis-replay)。最后的回复和业务历史应按应用的持久契约保存。

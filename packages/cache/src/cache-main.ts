@@ -13,6 +13,7 @@ import process from 'node:process'
 import { core } from '@h-ai/core'
 import { CacheConfigSchema } from './cache-config.js'
 import { cacheM } from './cache-i18n.js'
+import { createRedisReplay } from './cache-redis-replay.js'
 import { HaiCacheError } from './cache-types.js'
 import { createMemoryProvider } from './providers/cache-provider-memory.js'
 import { createRedisProvider, redisErrorDiagnostics } from './providers/cache-provider-redis.js'
@@ -305,6 +306,8 @@ export const cache: CacheFunctions = {
       resolveInit()
     }
   },
+
+  createRedisReplay,
 
   /** KV 操作子接口；未 init 时所有方法返回 NOT_INITIALIZED */
   get kv(): KvOperations { return currentCache?.kv ?? notInitializedKv },

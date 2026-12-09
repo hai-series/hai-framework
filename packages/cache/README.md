@@ -26,6 +26,8 @@ pnpm add @h-ai/cache
 
 [查 API 清单](../../docs/usage/function/cache.md#api-reference)，包含调用入口、输入、返回值和用法。
 
+使用独立连接进行[短期 Redis Streams 回放](../../docs/usage/function/cache.md#redis-replay)。
+
 ## 数据结构
 
 查看[数据结构](../../docs/usage/data/cache.md)，了解Redis/内存的数据类型、键、TTL 和锁所有者。

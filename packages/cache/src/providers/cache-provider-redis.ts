@@ -6,7 +6,7 @@
  */
 
 import type { HaiError, HaiErrorDef, HaiResult } from '@h-ai/core'
-import type { Cluster, ClusterOptions, RedisOptions } from 'ioredis'
+import type { Cluster, RedisOptions } from 'ioredis'
 import type { CacheConfig } from '../cache-config.js'
 import type { CacheValue, HashOperations, KvOperations, ListOperations, LockOperations, LockOptions, ScanOptions, SetOperations, SetOptions, ZMember, ZSetOperations } from '../cache-types.js'
 
@@ -16,6 +16,7 @@ import { core } from '@h-ai/core'
 import Redis from 'ioredis'
 import { cacheM } from '../cache-i18n.js'
 import { HaiCacheError } from '../cache-types.js'
+import { createRedisClient } from './cache-redis-client.js'
 import { RedisScanError, scanRedisKeys } from './cache-redis-scan.js'
 import { isValidLockOwner, isValidLockTtl, validateSetOptions } from './cache-set-options.js'
 import { CacheSerializationError, serializeCacheValue } from './cache-value.js'
@@ -1066,59 +1067,7 @@ export function createRedisProvider(): CacheProvider {
       let connectionError: unknown
       try {
         await closeClient()
-        const redisOptions: RedisOptions = {
-          ...(!config.url && config.password !== undefined
-            ? { password: config.password }
-            : {}),
-          connectTimeout: config.connectTimeout,
-          commandTimeout: config.commandTimeout,
-          keyPrefix: config.keyPrefix,
-          maxRetriesPerRequest: config.maxRetries,
-          retryStrategy: (times) => {
-            if (times > config.maxRetries)
-              return null
-            return config.retryDelay * times
-          },
-          lazyConnect: true,
-        }
-
-        if (config.tls)
-          redisOptions.tls = {}
-        if (config.readOnly)
-          redisOptions.readOnly = true
-
-        if (config.url) {
-          client = new Redis(config.url, redisOptions)
-        }
-        else if (config.cluster && config.cluster.length > 0) {
-          const clusterOptions: ClusterOptions = {
-            // Cluster 自身也必须延迟连接，避免构造时与下方显式 connect 竞争。
-            lazyConnect: true,
-            redisOptions,
-            clusterRetryStrategy: (times) => {
-              if (times > config.maxRetries)
-                return null
-              return config.retryDelay * times
-            },
-          }
-          client = new Redis.Cluster(config.cluster, clusterOptions)
-        }
-        else if (config.sentinel) {
-          client = new Redis({
-            ...redisOptions,
-            sentinels: config.sentinel.sentinels,
-            name: config.sentinel.name,
-            db: config.db,
-          })
-        }
-        else {
-          client = new Redis({
-            ...redisOptions,
-            host: config.host,
-            port: config.port,
-            db: config.db,
-          })
-        }
+        client = createRedisClient(config)
 
         const connectedClient = client
         connectedClient.on('error', (error: unknown) => {

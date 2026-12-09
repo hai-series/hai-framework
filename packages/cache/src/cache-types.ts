@@ -7,6 +7,7 @@
 
 import type { ErrorInfo, HaiResult } from '@h-ai/core'
 import type { CacheConfig, CacheConfigInput } from './cache-config.js'
+import type { createRedisReplay } from './cache-redis-replay.js'
 import { core } from '@h-ai/core'
 
 export type { CacheConfig, CacheConfigInput } from './cache-config.js'
@@ -524,6 +525,8 @@ export interface CacheCompositeOperations {
  * ```
  */
 export interface CacheFunctions extends CacheCompositeOperations {
+  /** 建立独立的 Redis Streams 回放连接，使用者负责关闭。 */
+  createRedisReplay: typeof createRedisReplay
   /** 初始化缓存连接；会先关闭已有连接再以新配置重新初始化 */
   init: (config: CacheConfigInput) => Promise<HaiResult<void>>
   /** 当前脱敏后的配置快照；未初始化时为 null */

@@ -712,6 +712,12 @@ Production requires shared Redis or Redis Cluster. Redis failures are returned t
 
 <a id="errors"></a>
 
+<a id="redis-replay"></a>
+
+### Replay short-lived stream text
+
+Use `cache.createRedisReplay(redisConfig, { ttlMs, maxLength })` to open a separate Redis Streams connection. Use a key per execution and write consecutive sequence numbers starting at 1. Retrying a sequence preserves its original value. The length cap trims oldest entries and the TTL starts at the last write. `read(key, after, limit)` returns consecutive entries strictly after the cursor. An empty page means there is no new text. A null page means the cursor expired, was trimmed, or has a gap. Commands can throw. The caller can wait for its durable result and should call `close()` on shutdown.
+
 ## Error handling
 
 Cache operations return `HaiResult<T>`. Check `success` before reading `data` or `error`. When logging a failure, keep the error code and trace ID.

@@ -718,6 +718,12 @@ Redis 原子处理获取、重入、续期和释放。Memory 只在本进程内�
 
 <a id="errors"></a>
 
+<a id="redis-replay"></a>
+
+### 读取短期正文回放
+
+用 `cache.createRedisReplay(redisConfig, { ttlMs, maxLength })` 为 Redis Streams 建立独立连接。每次执行使用独立键，从 1 开始顺序写入。重试相同序号保留原值，超过条数时裁剪，TTL 从最后一次写入开始。调用 `read(key, after, limit)` 获得严格大于游标的连续片段。`[]` 表示无新数据，`null` 表示游标过期、裁剪或不连续。连接和命令错误会抛出，调用方可等待持久结果。退出时调用 `close()`。
+
 ## 错误处理
 
 收到 `HaiResult<T>` 时先检查 `result.success`。成功时读取 `result.data`，失败时查看 `result.error`。记录故障时保留错误码和追踪编号，便于从日志找到对应请求。

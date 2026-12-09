@@ -26,6 +26,8 @@ See the [configuration reference](../../docs/usage/configuration/cache.en.md) fo
 
 [Browse the API list](../../docs/usage/function/cache.en.md#api-reference) for entry points, inputs, results and examples.
 
+Open a separate connection for [short-lived Redis Streams replay](../../docs/usage/function/cache.en.md#redis-replay).
+
 ## Data Structures
 
 See the [data reference](../../docs/usage/data/cache.en.md) for Redis and memory value types, keys, TTL and lock ownership.

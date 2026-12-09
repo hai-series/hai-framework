@@ -26,6 +26,8 @@ pnpm add @h-ai/cache
 
 [API 一覧](../../docs/usage/function/cache.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
 
+専用接続で[短期間の Redis Streams 再生](../../docs/usage/function/cache.ja.md#redis-replay)を行えます。
+
 ## データ構造
 
 Redis とメモリの値型、キー、TTL、ロック所有者については[データ構造](../../docs/usage/data/cache.ja.md)を参照してください。
