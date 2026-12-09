@@ -273,6 +273,40 @@ describe('reldb.ddl', () => {
       expect(await reldb.sql.get('SELECT id FROM ddl_child WHERE id = ?', [1])).toMatchObject({ success: true, data: null })
     })
 
+    it('mysql: 多节点可重复创建相同索引，定义冲突仍失败', async () => {
+      const table = 'ddl_shared_indexes'
+      const index = 'idx_shared_code'
+      expect((await reldb.ddl.createTable(table, {
+        id: { type: 'INTEGER', primaryKey: true },
+        code: { type: 'TEXT' },
+      })).success).toBe(true)
+      const create = () => reldb.ddl.createIndex(table, index, {
+        columns: ['code', 'id'],
+        unique: true,
+      })
+      const results = await Promise.all([
+        create(),
+        create(),
+        create(),
+      ])
+      expect(results.every(result => result.success)).toBe(true)
+      for (const def of [
+        {
+          columns: ['id', 'code'],
+          unique: true,
+        },
+        {
+          columns: ['code', 'id'],
+          unique: false,
+        },
+      ]) {
+        expect(await reldb.ddl.createIndex(table, index, def)).toMatchObject({
+          success: false,
+          error: { code: HaiReldbError.DDL_FAILED.code },
+        })
+      }
+    })
+
     it('mysql: dropIndex 拒绝跨表同名索引且保留两个索引', async () => {
       const tables = ['ddl_index_a', 'ddl_index_b']
       for (const table of tables) {

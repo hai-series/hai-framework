@@ -167,6 +167,8 @@ if (!removed.success)
 | `reldb.ddl.raw(sql)` | 信頼済み DDL を実行 | `sql: string` 信頼できるコードの構造定義 SQL | `void` | `await reldb.ddl.raw('CREATE TABLE IF NOT EXISTS app_marker (id VARCHAR(255) PRIMARY KEY)')` |
 | `reldb.schemaColumns(table, sql?)` | テーブル構造を取得 | `table: string` 信頼できるテーブル名。`sql?: DmlOperations` 任意の既存 SQL 操作。既定は現在の接続 | `string[]` | `await reldb.schemaColumns('orders')` |
 
+MySQL では同じテーブルにインデックスを再作成するとき、列の順序と一意性が一致すれば成功します。同名で異なる定義は `DDL_FAILED` を返します。
+
 MySQL の `addColumn()` は、列と `references` で指定した外部キー制約を 1 回のスキーマ変更で追加します。複数のテーブルに同名のインデックスがある場合、`dropIndex()` は `DDL_FAILED` を返して既存のインデックスを保持します。`ifExists: true` は対象が存在しない場合だけ処理を省略します。移行で特定のテーブルから削除する場合は、信頼済み SQL にテーブル名を明記します。
 
 新しい SQLite テキスト主キーは `notNull: true` を明示することで空値を拒否します。既存のテーブルは[スキーマとレコードを点検](../data/reldb.ja.md#schema-migration-checks)します。PostgreSQL の `prepareSchema()` は、同名の部分インデックスが既にあれば定義を照合します。不一致や照合不能の場合は失敗し、変更は呼び出し側が移行として実行します。部分インデックスを繰り返し準備する場合は、一時テーブルを作成できる権限が必要です。

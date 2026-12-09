@@ -7,7 +7,7 @@
  */
 
 import type { HaiResult, PaginatedResult } from '@h-ai/core'
-import type { PoolConnection as MysqlConnection, Pool as MysqlPool, ResultSetHeader } from 'mysql2/promise'
+import type { PoolConnection as MysqlConnection, Pool as MysqlPool, ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import type { MysqlPoolConfig, ReldbConfig } from '../reldb-config.js'
 import type {
   DdlOperations,
@@ -450,7 +450,34 @@ export function createMysqlProvider(): ReldbProvider {
     async createIndex(table, index, def) {
       const uniqueClause = def.unique ? 'UNIQUE ' : ''
       const columns = def.columns.map(c => mysqlQuoteId(c)).join(', ')
-      return executeDdl(`CREATE ${uniqueClause}INDEX ${mysqlQuoteId(index)} ON ${mysqlQuoteId(table)} (${columns})`)
+      const statement = `CREATE ${uniqueClause}INDEX ${mysqlQuoteId(index)} ON ${mysqlQuoteId(table)} (${columns})`
+      return withConnection(async (connection) => {
+        try {
+          await connection.query(statement)
+        }
+        catch (error) {
+          if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'ER_DUP_KEYNAME')
+            throw error
+          // MySQL 没有 CREATE INDEX IF NOT EXISTS。并行初始化后比较真实索引，避免把定义冲突当成成功。
+          const [parts] = await connection.query<(RowDataPacket & {
+            name: string | null
+            nonUnique: number | string
+            prefixLength: number | null
+            sortOrder: string | null
+          })[]>(`SELECT COLUMN_NAME AS name, NON_UNIQUE AS nonUnique, SUB_PART AS prefixLength, COLLATION AS sortOrder
+            FROM INFORMATION_SCHEMA.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE() AND CAST(TABLE_NAME AS BINARY) = CAST(? AS BINARY) AND INDEX_NAME = ?
+            ORDER BY SEQ_IN_INDEX`, [table, index])
+          const matches = parts.length === def.columns.length && parts.every((part, position) =>
+            part.name?.toLowerCase() === def.columns[position].toLowerCase()
+            && Number(part.nonUnique) === (def.unique ? 0 : 1)
+            && part.prefixLength === null
+            && part.sortOrder === 'A')
+          if (!matches)
+            throw error
+        }
+        return core.ok(undefined)
+      })
     },
     async dropIndex(index, ifExists) {
       const tableResult = await findIndexTableName(index)

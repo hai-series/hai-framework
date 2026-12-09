@@ -189,6 +189,8 @@ if (!removed.success)
 | `reldb.ddl.raw(sql)` | 执行可信的结构变更语句 | `sql: string` 可信代码提供的结构 SQL | `void` | `await reldb.ddl.raw('CREATE TABLE IF NOT EXISTS app_marker (id VARCHAR(255) PRIMARY KEY)')` |
 | `reldb.schemaColumns(table, sql?)` | 检查表结构 | `table: string` 可信表名。`sql?: DmlOperations` 可传已有 SQL 操作对象，默认用当前连接 | `string[]` | `await reldb.schemaColumns('orders')` |
 
+MySQL 中，同一张表上重复创建列顺序及唯一性均相同的索引会成功。同名定义冲突返回 `DDL_FAILED`。
+
 在 MySQL 上用 `addColumn()` 添加外键列时，列和 `references` 约束在同一次结构变更中创建。只有某个索引名唯一定位一张表时，`dropIndex()` 才执行。如果多张表存在同名索引，返回 `DDL_FAILED` 并保留这些索引，`ifExists: true` 只跳过不存在的索引。迁移中需要删除指定表的索引时，可用可信静态 SQL 明确写出表名。
 
 SQLite 新建文本主键列时显式写 `notNull: true`，以拒绝空值。已有表可[检查结构和记录](../data/reldb.md#schema-migration-checks)。PostgreSQL 的 `prepareSchema()` 会检查已有同名部分索引的定义。如果定义不同或无法核对，返回失败，由调用方通过迁移处理。重复准备部分索引时，数据库账号需要创建临时表的权限。
