@@ -28,7 +28,7 @@ pnpm test:e2e
 | --- | --- |
 | An operator creates an order and refreshes | The amount and ID remain unchanged |
 | An auditor reads and tries to create an order | Reading succeeds. Creation returns an application-level 403 |
-| A browser below the template’s minimum opens the same app version | The local upgrade page lists the minimum version |
+| A browser below the template’s minimum opens the same app version | The standalone upgrade page shows the detected version, the stable release date when known, minimum versions, official update links, and advice for managed devices |
 
 <a id="verify-artifact"></a>
 <a id="统一命名"></a>
