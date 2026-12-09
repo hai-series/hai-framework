@@ -44,6 +44,8 @@
 | `agent.projects[].revision` / `.remote` | Git ref / 可选的已登记远端 | `refs/heads/main` / 未设置 | 从该 ref 构建快照。发布需要远端和发布权限。 |
 | `agent.projects[].readers` / `.publishers` | IAM 用户名数组，`readers` 至少一项 | `readers` 必填 / `publishers: []` | 读者可选项目。发布者还须同时在读者列表中。 |
 
+使用独立 Web、Runner API 和 Worker 时，在各节点设置 `HAI_AGENT_RUNNERAPI`。Web 填 `{"role":"web","origin":"http://runner-api:3000","token":"<服务令牌>"}`，API 填 `{"role":"api","token":"<同一服务令牌>"}`，Worker 填 `{"role":"worker"}`。令牌为 32～256 位字母、数字、下划线或连字符。仅 Worker 开启 `runner.executor`。可选 `HAI_AGENT_CONTAINERTESTS` JSON 用 `agentId` 和 `environmentId` 绑定管理员可用的容器测试环境。默认略去两项，在本进程提供工作区 API。 [可直接启动的配置与部署图](../../../apps/agent/deploy/README.md)
+
 <a id="enable-agent"></a>
 
 ## 场景：为工作台登记一个发布评审 Agent

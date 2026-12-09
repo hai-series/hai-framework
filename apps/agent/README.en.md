@@ -90,6 +90,8 @@ Retained outputs include script, design, editable storyboard Markdown, WAVs, sub
 
 ## Configuration
 
+For one-command startup, ports, runtime boundaries, and data flow, see [Docker Compose deployment](deploy/README.en.md).
+
 Keep private values in `.env.local`; process environment overrides matching fields. See [.env.example](.env.example) and [ACP configuration](../../docs/usage/configuration/ai.md#acp-接入与模型能力).
 
 `config/_kit.yml` sets trusted proxies, access rules and fixed-window rate limiting. The app allows 360 requests per trusted client IP every 60 seconds by default. Production instances share counters in Redis. [Kit HTTP configuration](../../docs/usage/configuration/kit.en.md)

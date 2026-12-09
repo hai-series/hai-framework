@@ -44,6 +44,8 @@ Paths use `agent` as the root. Omit that prefix inside `_agent.yml`. A configura
 | `agent.projects[].revision` / `.remote` | Git ref / optional registered remote | `refs/heads/main` / unset | The ref supplies the snapshot. Publication requires a remote and publish permission. |
 | `agent.projects[].readers` / `.publishers` | Arrays of IAM usernames. `readers` must have at least one entry. | `readers` required / `publishers: []` | Readers can select the project. Publishers must also be readers. |
 
+In a split deployment, set `HAI_AGENT_RUNNERAPI` on each node. Web uses `{"role":"web","origin":"http://runner-api:3000","token":"<service token>"}` and API uses `{"role":"api","token":"<same service token>"}`. Worker uses `{"role":"worker"}`. Tokens contain 32–256 letters, digits, underscores, or hyphens. Enable `runner.executor` on the workers. The optional `HAI_AGENT_CONTAINERTESTS` JSON binds an administrator-only test environment using `agentId` and `environmentId`. By default both settings are absent and the process serves its own workspace API. [Runnable configuration and deployment diagram](../../../apps/agent/deploy/README.en.md)
+
 <a id="enable-agent"></a>
 
 ## Scenario: Register a release review agent

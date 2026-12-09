@@ -121,6 +121,8 @@ pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
 
 在 API 与 Runner 上登记同一个环境和固定镜像，使用 `podmanStorageSlots` 为节点配置独立挂载的 ext4 或 XFS 文件系统，再由 `acpPolicy.allowNestedPodman` 限定租户、用户、Agent、环境及获准项目。任务显式选择独占 `task`、该环境与工作区权限。先查启动探针、剩余容量、被取消任务的清理和任务结束后的文件回收；结果为 `unknown` 的执行从原节点核验。 [Runner 容器配置](../configuration/runner.md#runner-container) · [镜像与测试前提](../../../packages/ai/models/agents/README.md)
 
+`podman` 变体还提供 Docker CLI 和 Compose 插件。`docker compose` 通过任务内的 Unix Socket 连接专属 Podman。需要先返回回执时，传入 `sessions.create(request, { singleTurn: true, idempotencyKey })`，其中 `request.execution.mode` 为 `task`，再用带幂等键的 `session.submit(request)` 提交唯一一轮。用 `tasks.events` 和 `tasks.get` 跟踪回执，父执行在本轮结束后回收。 [双 Worker Compose 部署与数据通讯](../../../apps/agent/deploy/README.md)
+
 <a id="agent-compatibility"></a>
 
 ## 选 Agent 后先验证握手，再验证控件

@@ -75,10 +75,13 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
 | --- | --- | --- | --- | --- |
 | `POST /api/workspace`，`send` | 提交一轮 | `task`、`turn` 为 UUID。`text` 1～24,000 字符，`knowledge/files/skills` 分别最多 6/8/8 项，默认空。省略 `memory` 使用个人偏好。 | `AgentTurn`。已受理有 `receipt`；丢失响应时用同一任务找回原轮次。 | `{type:'send',task:taskId,turn:crypto.randomUUID(),text:'核对发布说明'}` |
 | `GET /api/workspace?task=…&after=0&offset=0&latest=1` | 恢复会话及续读执行 | `task` 为任务 UUID。`after` 0～100,000，`offset` 0～10,000。两者默认 0。仅指定 `latest=1` 时读取最新一轮。 | `{task,turns,events}`，活动事件页最多 100 条。 | 下一页将 `after` 设置为已读最后一个 `sequence`。 |
+| `GET /api/workspace?task=…&stream=1` | 订阅本轮进度 | `task` 为任务 UUID，`after` 可从已有 `sequence` 开始，`receipt` 为当前回执。重连时 `Last-Event-ID` 优先。 | `text/event-stream`。`workspace` 事件包含最新轮次和增量事件，终态后关闭。 | `new EventSource(workspaceUrl + '?task=' + taskId + '&stream=1')` |
 | `POST /api/workspace`，`approval`、`revoke` | 提交当前授权或撤销长期规则 | `approval.id` 取 `approvalId`。`decision` 为 `allow-once/allow-session/always-allow/deny`。`revoke.id` 取规则 ID。 | 接受决策或返回归属、冲突、过期等错误。 | `{type:'approval',id:approvalId,decision:'allow-once'}` |
 | `POST /api/workspace`，`acp-elicitation` | 回复询问 | `id` 取询问 ID。`response.action` 为 `accept/decline/cancel`。接受表单时 `content` 按 Schema，接受 URL 时只发 `accept`。 | 成功返回 `null`。校验主体、截止时间与表单。 | `{type:'acp-elicitation',id:requestId,response:{action:'decline'}}` |
 | `POST /api/workspace`，`acp-config` | 更新两轮之间的原生参数 | `task`、选项 `id` 和公告的字符串或布尔 `value`。应用允许推理级别、速度类别，且受管会话须可编辑。 | 返回服务器确认的配置。运行中或会话已换绑会失败。 | `{type:'acp-config',task:taskId,id:'speed',value:true}`，选项 ID 以 Agent 公告为准。 |
 | `POST /api/workspace`，`cancel` | 停止正在跟踪的轮次 | `id` 是轮次 UUID。 | 返回停止请求状态，用后续查询确认终态。尚无回执时返回 `busy`。 | `{type:'cancel',id:turnId}` |
+
+浏览器用 GET 取快照，用 SSE 订阅任务进展。发送、授权、回复与取消都使用 POST。分离部署时 A 转发 B 的 SSE，B 按共享数据库的回执和事件序号续读。 [部署与时序图](../../../apps/agent/deploy/README.md)
 
 运行中的图表是同一事件页里的 `type: 'chart'` 展示记录。结算后，`turns[].responseMessages` 按执行顺序返回助手文字和 `a2ui-surface` Activity。应用保存的是本次回复快照。切换图形或重开历史只读取快照。
 

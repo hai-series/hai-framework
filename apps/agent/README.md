@@ -90,6 +90,8 @@ HTML 预览允许脚本交互，使用没有 same-origin 权限的 iframe 和默
 
 ## 配置
 
+双 Worker 的一键启动、端口、运行时边界和数据通讯图见 [Docker Compose 部署](deploy/README.md)。
+
 本机私有值放在 `.env.local`，相同字段的进程环境覆盖文件。完整参数见 [.env.example](.env.example) 和 [ACP 配置](../../docs/usage/configuration/ai.md#acp-接入与模型能力)。
 
 `config/_kit.yml` 设置可信代理、访问规则和固定窗口限流。默认每个可信客户端 IP 每 60 秒最多请求 360 次，生产计数使用共享 Redis。 [Kit 入口配置](../../docs/usage/configuration/kit.md)

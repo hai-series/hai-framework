@@ -24,18 +24,20 @@ pnpm --filter @h-ai/ai agent:build goose --variant=office
 | `hai-ai/deepseek-harness` | dsh 0.2.1-rc.5，profile=acp                                    | 原生 stdio 会话与工具结果         |
 | `hai-ai/goose`            | 官方 linux/amd64 musl 二进制，`goose acp` stdio 或原生 HTTP/WS | 原生 ACP 会话、工具事件和工程文件 |
 
-| 变体        | 基于 minimal 增加的内容                                                                |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `minimal`   | Git、Node 24、证书及原生 Agent 所需运行时；Codex 另含 Debian 的 bubblewrap             |
-| `documents` | Python 3、DOCX/XLSX 库和 Poppler                                                       |
-| `office`    | documents 内容、LibreOffice Writer/Calc/Impress 和字体                                 |
-| `browser`   | Chromium 和字体                                                                        |
-| `podman`    | Codex 0.166.0 和 codex-acp 2.6.0。增加 Rootless Podman、crun、网络组件和 Runner 启动器 |
-| `developer` | 编译基础工具、Python 3、pip 和 venv，可另选 JDK、Rust/Cargo、Go                        |
+| 变体        | 基于 minimal 增加的内容                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `minimal`   | Git、Node 24、证书及原生 Agent 所需运行时；Codex 另含 Debian 的 bubblewrap                                         |
+| `documents` | Python 3、DOCX/XLSX 库和 Poppler                                                                                   |
+| `office`    | documents 内容、LibreOffice Writer/Calc/Impress 和字体                                                             |
+| `browser`   | Chromium 和字体                                                                                                    |
+| `podman`    | Codex 0.166.0 和 codex-acp 2.6.0。增加 Rootless Podman、crun、网络组件、Runner 启动器及 Docker CLI 和 Compose 插件 |
+| `developer` | 编译基础工具、Python 3、pip 和 venv，可另选 JDK、Rust/Cargo、Go                                                    |
 
 运行 Codex 工作区沙箱要求宿主容器引擎支持 bubblewrap。Chromium 镜像需要满足浏览器沙箱和部署网络策略。固定的文档、Office、OCR 和浏览器作业另有独立镜像。[独立工具镜像](../../../tools/jobs/README.md)
 
 双层 Rootless 任务用 `agent:build codex-acp --variant=podman --engine=podman` 构建镜像。节点登记返回的 `imageId`，并为该环境配置独立任务盘。启动器在执行 Codex 前验活文件 Socket。 [节点配置和运行验收](../../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+
+任务内的 `docker compose` 使用 Docker 兼容 API 访问任务独有的 Rootless Podman Socket。双 Worker 示例包含模型中继和 PostgreSQL/Redis 验收。 [Agent 工作台部署](../../../../apps/agent/deploy/README.md)
 
 在 developer 变体按需增加工具链。
 

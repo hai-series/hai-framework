@@ -119,6 +119,8 @@ pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
 
 API と実行ノードで同じ環境と固定イメージを登録します。`podmanStorageSlots` に独立してマウントした ext4 または XFS を使い、`acpPolicy.allowNestedPodman` でテナント、利用者、エージェント、環境、プロジェクトを限定します。タスクは `task`、登録済みの環境、作業領域の権限を明示します。起動チェック、容量、取消時の後処理、ファイル回収を確認します。`unknown` は元の実行ノードで照合します。[Runner のコンテナ設定](../configuration/runner.ja.md#runner-container) · [イメージとテストの前提](../../../packages/ai/models/agents/README.md)
 
+`podman` バリアントには Docker CLI と Compose プラグインが含まれます。`docker compose` は Unix ソケットでタスク専用の Podman に接続します。受領 ID を先に返す場合は、`request.execution.mode` を `task` にして `sessions.create(request, { singleTurn: true, idempotencyKey })` を呼び出し、ターンの冪等キー付きで `session.submit(request)` を実行します。`tasks.events` と `tasks.get` で受領 ID を追跡します。ターン終了後、親実行がコンテナを解放します。 [2 台の Worker の Compose 構成とデータ通信](../../../apps/agent/deploy/README.ja.md)
+
 <a id="agent-compatibility"></a>
 
 ## 選んだ Agent の接続と画面操作を確認する

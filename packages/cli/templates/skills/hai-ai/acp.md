@@ -18,7 +18,7 @@ DSH 直连 DeepSeek Chat 时，把 `llm.models` 条目的 `protocol` 设为 `cha
 
 Agent 镜像按任务选择 `minimal`、`documents`、`office`、`browser` 或 `developer`。将构建后的镜像 ID 或仓库清单 digest 登记到 Runner 环境。无需在任务内安装工具链。需要直接处理文件时，也可使用具备相应权限的独立工具作业。
 
-Codex 需要在 ACP 任务内启动容器测试时，登记 `podman` 变体的固定镜像与 `runtimeProfile: 'nested-rootless-podman'`。可信服务按主体、Agent、环境和项目实现 `ACPPlatformPolicy.allowNestedPodman`，再用 `ai.acp.scoped(subject).run()` 显式提交 `execution: { mode: 'task', environmentId }`。权限配置使用 `workspace`。任务通过 `PODMAN_TASK_URL` 访问专属内层 Rootless Podman。
+Codex 需要在 ACP 任务内启动容器测试时，登记 `podman` 变体的固定镜像与 `runtimeProfile: 'nested-rootless-podman'`。可信服务按主体、Agent、环境和项目实现 `ACPPlatformPolicy.allowNestedPodman`，显式选择 `execution: { mode: 'task', environmentId }` 和 `workspace` 权限。使用 `ai.acp.scoped(subject).run()` 等待结果，或用 `scoped.sessions.create(request, { singleTurn: true, idempotencyKey })` 创建单轮会话，再使用带幂等键的 `session.submit(request)` 取得回执。任务直接使用 `PODMAN_TASK_URL` 或使用镜像内的 `docker compose` 访问专属内层 Rootless Podman。
 
 使用 `session.changeExecution({ mode: 'task', acceptNewSession: true, historySummary })` 切换到任务独占容器时，可带入当前用户确认过的历史摘要。摘要最多 8 KiB UTF-8，作为新会话首次请求的历史文本发送一次。会话工具和资料仍按当前授权重新核验。
 

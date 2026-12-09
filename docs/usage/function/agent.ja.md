@@ -75,10 +75,13 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 | --- | --- | --- | --- | --- |
 | `POST /api/workspace`、`send` | ターン送信 | `task` と `turn` は UUID。`text` は 1～24,000 文字、`knowledge/files/skills` は最大 6/8/8 件で既定は空。`memory` の省略時は個人設定に従います。 | `AgentTurn`、受理後は `receipt`。応答が途切れた場合は同じタスクから元の送信を照合します。 | `{type:'send',task:taskId,turn:crypto.randomUUID(),text:'リリースノートを確認'}` |
 | `GET /api/workspace?task=…&after=0&offset=0&latest=1` | タスクの再読込とイベントの続き | タスク UUID。`after` は 0～100,000、`offset` は 0～10,000、ともに既定は 0。`latest=1` の場合、最新ターンだけを返します。 | `{task,turns,events}`。実行中イベントは最大 100 件。 | 最後の `sequence` を次回の `after` に使います。 |
+| `GET /api/workspace?task=…&stream=1` | ターンの進捗を購読 | タスク UUID。`after` に既読の `sequence`、`receipt` に現在の受領 ID を指定できます。再接続では `Last-Event-ID` が優先されます。 | `text/event-stream`。`workspace` イベントは最新ターンと増分イベントを返し、終端状態で閉じます。 | `new EventSource(workspaceUrl + '?task=' + taskId + '&stream=1')` |
 | `POST /api/workspace`、`approval`、`revoke` | 権限要求への応答とルール取り消し | `approvalId`、`decision=allow-once/allow-session/always-allow/deny`。取り消しはルール ID。 | 決定の受理、または所有者、競合、期限のエラー。 | `{type:'approval',id:approvalId,decision:'allow-once'}` |
 | `POST /api/workspace`、`acp-elicitation` | 入力要求に応答 | 要求 `id` と `response.action=accept/decline/cancel`。フォーム受理時は Schema に従う `content`、URL 受理時はアクションのみ。 | 成功は `null`。サーバーで所有者、期限、入力を確認します。 | `{type:'acp-elicitation',id:requestId,response:{action:'decline'}}` |
 | `POST /api/workspace`、`acp-config` | ターン間にネイティブ設定を更新 | `task`、設定 `id`、公開済みの文字列・真偽 `value`。編集可能なセッションの推論レベルと速度を更新できます。 | 確定した設定。実行中やセッションが変わった場合は失敗。 | `{type:'acp-config',task:taskId,id:'speed',value:true}`。ID は Agent の通知を使います。 |
 | `POST /api/workspace`、`cancel` | 元のターンを停止 | `id` はターンの UUID。 | 停止要求の状態を返し、続けて終了状態を照合します。受領情報待ちは `busy`。 | `{type:'cancel',id:turnId}` |
+
+ブラウザーは GET でスナップショットを読み、SSE で進捗を購読します。送信、許可、入力への応答、キャンセルは POST を使います。分離構成では A が B の SSE を転送し、B は共有データベースを受領 ID とイベント番号で読み進めます。 [構成図とシーケンス図](../../../apps/agent/deploy/README.ja.md)
 
 #### 利用例：リリースノートを確認し、次のターンを停止する
 

@@ -119,6 +119,8 @@ pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
 
 Register the same environment and pinned image on API and execution nodes. Use `podmanStorageSlots` with separately mounted ext4 or XFS filesystems. Restrict tenant, user, agent, environment, and project in `acpPolicy.allowNestedPodman`. The task explicitly chooses `task` isolation, the registered environment, and workspace permissions. Verify startup probes, remaining capacity, cancellation cleanup, and file reclamation. Reconcile an `unknown` execution from its original node. [Runner container configuration](../configuration/runner.en.md#runner-container) · [Images and test prerequisites](../../../packages/ai/models/agents/README.md)
 
+The `podman` variant includes the Docker CLI and Compose plugin. `docker compose` connects to the task's dedicated Podman engine over a Unix socket. To return a receipt immediately, call `sessions.create(request, { singleTurn: true, idempotencyKey })` with `request.execution.mode` set to `task`, then call `session.submit(request)` with a turn idempotency key. Follow the receipt through `tasks.events` and `tasks.get`. The parent execution releases the container when the turn ends. [Two-worker Compose deployment and data flow](../../../apps/agent/deploy/README.en.md)
+
 <a id="agent-compatibility"></a>
 
 ## Verify handshake and controls for your chosen agent

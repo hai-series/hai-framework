@@ -44,6 +44,8 @@
 | `agent.projects[].revision` / `.remote` | Git ref / 任意の登録済みリモート | `refs/heads/main` / 未設定 | ref からスナップショットを作成します。公開にはリモートと権限が必要です。 |
 | `agent.projects[].readers` / `.publishers` | IAM ユーザー名の配列。`readers` は 1 件以上 | `readers` 必須 / `publishers: []` | 読み取り権限のあるユーザーが選択できます。公開者にも読み取り権限が必要です。 |
 
+Web、Runner API、Worker を分ける場合は、各ノードで `HAI_AGENT_RUNNERAPI` を設定します。Web は `{"role":"web","origin":"http://runner-api:3000","token":"<サービストークン>"}`、API は `{"role":"api","token":"<同じサービストークン>"}`、Worker は `{"role":"worker"}` を使います。トークンには 32～256 文字の英数字、アンダースコア、ハイフンを使用します。Worker で `runner.executor` を有効にします。任意の `HAI_AGENT_CONTAINERTESTS` JSON は `agentId` と `environmentId` で管理者用テスト環境を割り当てます。既定では両方の設定を省略し、同一プロセスがワークスペース API を提供します。 [起動設定と構成図](../../../apps/agent/deploy/README.ja.md)
+
 <a id="enable-agent"></a>
 
 ## 利用例：リリース確認用の Agent を登録する

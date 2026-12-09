@@ -90,6 +90,8 @@ LLM、既定 WAV TTS、web/video 環境、browserProxy を設定し、website_vi
 
 ## 設定
 
+2 台の Worker の起動方法、ポート、実行環境とデータ通信については、[Docker Compose デプロイ](deploy/README.ja.md) を参照してください。
+
 非公開値は `.env.local` に保存し、同じ項目のプロセス環境変数で上書きします。[.env.example](.env.example) と [ACP 設定](../../docs/usage/configuration/ai.md) を参照してください。
 
 `config/_kit.yml` に信頼済みプロキシ、アクセス規則、固定ウィンドウ式のレート制限を設定します。既定では信頼できるクライアント IP ごとに 60 秒間で 360 回まで許可します。本番の複数インスタンスは Redis でカウンターを共有します。 [Kit の HTTP 設定](../../docs/usage/configuration/kit.ja.md)
