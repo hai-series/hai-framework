@@ -4,6 +4,7 @@ import type { AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry, WorkspacePa
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { expectWorkbenchWidth } from './workbench-flow.js'
+import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
 
 const title = '发布说明核对'
 const agent = {
@@ -83,14 +84,14 @@ async function installAcpFixture(page: Page) {
         })
       }
       if (query.has('task')) {
-        const response = await route.fetch()
+        const response = await fetchTaskSnapshot(route)
         const view = await response.json() as TaskView
         view.task.title = title
         view.task.settings.agentId = agent.id
-        view.turns = query.get('latest') === '1'
+        view.turns = query.get('latest') === '1' || query.get('stream') === '1'
           ? turns.slice(-1)
           : turns
-        const after = Number(query.get('after') ?? 0)
+        const after = viewAfter(route)
         const live = turns.at(-1)?.status === 'running'
         view.events = live
           ? events.map((data, index) => ({
@@ -99,7 +100,7 @@ async function installAcpFixture(page: Page) {
               data,
             })).filter(row => row.sequence > after)
           : []
-        return route.fulfill({ response, json: view })
+        return fulfillTaskView(route, response, view)
       }
       if (query.get('pane') === 'tasks') {
         const response = await route.fetch()

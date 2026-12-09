@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: hai_acceptance
+      POSTGRES_PASSWORD: ${HAI_DB_PASSWORD:?}
+  redis:
+    image: docker.io/library/redis:7.4.11-alpine
+    pull_policy: never
+  tests:
+    image: docker.io/library/node:24.22.1-bookworm-slim
+    pull_policy: never
+    working_dir: /workspace/pip-acceptance
+    command: [bash, /opt/hai-acceptance/run-code-tests.sh]
+    environment:
+      CI: 'true'
+      HAI_DB_TYPE: postgresql
+      HAI_DB_HOST: postgres
+      HAI_DB_PORT: '5432'
+      HAI_DB_DATABASE: hai_acceptance
+      HAI_DB_USER: postgres
+      HAI_DB_PASSWORD: ${HAI_DB_PASSWORD:?}
+      HAI_CACHE_TYPE: redis
+      HAI_CACHE_HOST: redis
+      HAI_CACHE_PORT: '6379'
+    volumes:
+      - /workspace:/workspace
+      - /opt/hai-acceptance:/opt/hai-acceptance:ro

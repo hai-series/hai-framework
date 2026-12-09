@@ -3,6 +3,7 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { expect, test } from '@playwright/test'
 import { chartActivity, chartSnapshot } from '../src/lib/genui.js'
 import { sendSchema } from '../src/lib/workspace.js'
+import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
 
 test('固定数据下用同一个聊天组件显示实时图表并恢复归档快照', async ({ page, context }, testInfo) => {
   const receipt = 'genui-browser-fixture'
@@ -55,11 +56,11 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
       }
     }
     if (request.method() === 'GET' && query.has('task')) {
-      const response = await route.fetch()
+      const response = await fetchTaskSnapshot(route)
       const view = await response.json() as TaskView
       view.task.settings.agentId = 'fixture'
       if (!turn || query.get('task') !== turn.task)
-        return route.fulfill({ response, json: view })
+        return fulfillTaskView(route, response, view)
       view.turns = concluded
         ? [
             {
@@ -78,7 +79,7 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
             },
           ]
         : [turn]
-      view.events = concluded || Number(query.get('after')) >= 3
+      view.events = concluded || viewAfter(route) >= 3
         ? []
         : [
             {
@@ -97,7 +98,7 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
               data: { type: 'text', text: '建议提前为高峰备货。' },
             },
           ]
-      return route.fulfill({ response, json: view })
+      return fulfillTaskView(route, response, view)
     }
     return route.continue()
   })

@@ -4,6 +4,7 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
 
 async function signup(page: Page, username: string) {
   await page.goto('/')
@@ -114,7 +115,7 @@ test('reopening a conversation continues tracking the original unconfirmed turn'
     const request = route.request()
     const location = new URL(request.url())
     if (request.method() === 'GET' && location.searchParams.has('task')) {
-      const response = await route.fetch()
+      const response = await fetchTaskSnapshot(route)
       const view = await response.json() as TaskView
       view.task.settings.agentId = 'fixture'
       if (pending?.task === view.task.id) {
@@ -129,7 +130,7 @@ test('reopening a conversation continues tracking the original unconfirmed turn'
             : pending,
         ]
       }
-      return route.fulfill({ response, json: view })
+      return fulfillTaskView(route, response, view)
     }
     if (request.method() === 'POST' && request.headers()['content-type']?.includes('application/json')) {
       const job = request.postDataJSON() as { type: string, turn: string, task: string, text: string, id: string }
@@ -172,9 +173,9 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
     const request = route.request()
     const url = new URL(request.url())
     if (request.method() === 'GET' && url.searchParams.has('task') && running?.task === url.searchParams.get('task')) {
-      const response = await route.fetch()
+      const response = await fetchTaskSnapshot(route)
       const view = await response.json() as TaskView
-      const at = Number(url.searchParams.get('after') ?? 0)
+      const at = viewAfter(route)
       view.turns = [running]
       view.events = [
         {
@@ -205,7 +206,7 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
           },
         },
       ].filter(item => item.sequence > at && (finished || item.sequence === 1))
-      return route.fulfill({ response, json: view })
+      return fulfillTaskView(route, response, view)
     }
     if (request.method() === 'GET' && url.searchParams.has('task')) {
       const response = await route.fetch()

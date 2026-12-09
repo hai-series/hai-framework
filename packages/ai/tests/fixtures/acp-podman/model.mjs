@@ -1,15 +1,18 @@
 import { createServer } from 'node:http'
 import process from 'node:process'
 
+const compose = process.env.HAI_ACP_COMPOSE_FIXTURE === '1'
 const commands = [
   'hai --cwd /workspace create pip-acceptance --type api --defaults --no-install --no-git --no-deploy && test -f /workspace/pip-acceptance/package.json && printf "HAI_SCAFFOLD_VERIFIED\\n"',
-  'bash /opt/hai-acceptance/application.sh',
+  compose ? 'bash /opt/hai-acceptance/compose-acceptance.sh' : 'bash /opt/hai-acceptance/application.sh',
 ]
-const markers = ['HAI_SCAFFOLD_VERIFIED', 'HAI_PODMAN_APPLICATION_VERIFIED']
-let phase = 0
+const markers = [
+  'HAI_SCAFFOLD_VERIFIED',
+  compose ? 'HAI_COMPOSE_APPLICATION_VERIFIED' : 'HAI_PODMAN_APPLICATION_VERIFIED',
+]
+const sessions = new Map()
+const calls = new Map()
 let sequence = 0
-let pending = false
-let sawMarker = false
 
 createServer(async (request, response) => {
   if (request.url === '/ready') {
@@ -26,6 +29,14 @@ createServer(async (request, response) => {
   const input = JSON.parse(body)
   const toolResult = (input.input ?? []).findLast(item => item.type === 'function_call_output')
   const output = JSON.stringify(toolResult?.output ?? '')
+  const tag = compose
+    ? calls.get(toolResult?.call_id) ?? /HAI_COMPOSE_E2E_([12])/u.exec(JSON.stringify(input.input ?? []))?.[1]
+    : '1'
+  if (!tag) {
+    response.writeHead(422).end()
+    return
+  }
+  let { phase, pending, sawMarker } = sessions.get(tag) ?? { phase: 0, pending: false, sawMarker: false }
   if (pending && toolResult) {
     sawMarker ||= output.includes(markers[phase])
     if (sawMarker && output.includes('Process exited with code 0')) {
@@ -39,8 +50,10 @@ createServer(async (request, response) => {
   const tools = (input.tools ?? []).flatMap(tool => tool.type === 'namespace'
     ? (tool.tools ?? []).map(entry => entry.name)
     : [tool.name])
-  process.stdout.write(`sequence=${id} phase=${phase} tools=${tools.filter(Boolean).join(',')} result=${toolResult
-    ? output.slice(0, 800)
+  process.stdout.write(`sequence=${id} turn=${tag} phase=${phase} tools=${tools.filter(Boolean).join(',')} result=${toolResult
+    ? output.slice(compose
+        ? -12000
+        : 0, compose ? undefined : 800)
     : '-'}\n`)
   const call = phase >= commands.length
     ? undefined
@@ -63,10 +76,13 @@ createServer(async (request, response) => {
             max_output_tokens: 3000,
           },
         }
-  if (call)
+  if (call) {
     pending = true
+    calls.set(`call_hai_podman_${id}`, tag)
+  }
+  sessions.set(tag, { phase, pending, sawMarker })
   const text = phase === commands.length
-    ? 'HAI_PODMAN_APPLICATION_VERIFIED'
+    ? markers[1]
     : 'The Codex tool did not complete the acceptance command.'
   const item = call
     ? {

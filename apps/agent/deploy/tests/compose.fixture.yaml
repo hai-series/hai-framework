@@ -1,0 +1,23 @@
+services:
+  model-fixture:
+    image: node:24.22.1-bookworm-slim
+    command: [node, /fixture/model.mjs]
+    environment:
+      HAI_ACP_COMPOSE_FIXTURE: '1'
+    volumes:
+      - ../../../packages/ai/tests/fixtures/acp-podman/model.mjs:/fixture/model.mjs:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:19877/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  runner-api:
+    ports: ['127.0.0.1::3000']
+  worker-c:
+    depends_on:
+      model-fixture:
+        condition: service_healthy
+  worker-d:
+    depends_on:
+      model-fixture:
+        condition: service_healthy

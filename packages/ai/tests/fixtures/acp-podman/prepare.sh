@@ -3,6 +3,8 @@
 set -euo pipefail
 base="${1:?Provide the local Codex podman image ID}"
 image="${2:?Provide the test image tag}"
+variant="${3:-podman}"
+[[ "$variant" = podman || "$variant" = compose ]]
 root="$(pwd)"
 fixtures="$root/packages/ai/tests/fixtures/acp-podman"
 cli="$root/packages/cli/dist/index.js"
@@ -19,7 +21,17 @@ export XDG_CACHE_HOME="$context/pnpm-cache"
 pnpm --dir "$project" install --store-dir "$context/pnpm-store"
 pnpm --dir "$project" install --frozen-lockfile --store-dir "$context/pnpm-store"
 cp "$project/pnpm-lock.yaml" "$context/pnpm-lock.yaml"
-cp -R "$project/node_modules" "$context/cli/"
+if [[ "$variant" = compose ]]; then
+  cli_version="$(node -p 'require("./packages/cli/package.json").version')"
+  npm install --prefix "$context/cli" --no-audit --no-fund --ignore-scripts "@h-ai/cli@$cli_version"
+  # Podman 的 keep-id 无需为离线依赖处理数万个镜像条目。
+  for directory in pnpm-cache pnpm-store; do
+    tar -C "$context/$directory" -cf - . | gzip -1 >"$context/$directory.tgz"
+    rm -rf -- "$context/$directory"
+  done
+else
+  cp -R "$project/node_modules" "$context/cli/"
+fi
 cp -R "$root/packages/cli/dist/." "$context/cli/node_modules/@h-ai/cli/dist/"
 cp -R "$root/packages/core/dist/." "$context/cli/node_modules/@h-ai/core/dist/"
 
@@ -39,14 +51,20 @@ podman save "$postgres" | gzip -1 >"$context/postgres.tgz"
 podman save "$redis" | gzip -1 >"$context/redis.tgz"
 
 cp "$fixtures/"{application.sh,configure-test.mjs,check-application.mjs} "$context/"
+if [[ "$variant" = compose ]]; then
+  node_image='docker.io/library/node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c'
+  podman pull --platform linux/amd64 "$node_image"
+  podman save "$node_image" | gzip -1 >"$context/node.tgz"
+  cp "$fixtures/compose/"{compose.yaml,compose-acceptance.sh,run-code-tests.sh} "$context/"
+fi
+chmod -R a+rX "$context"
 cat >"$context/Dockerfile" <<'CONTAINER'
 ARG BASE
 FROM ${BASE}
 USER root
 COPY . /opt/hai-acceptance/
 RUN ln -s /opt/hai-acceptance/bin/pnpm /usr/local/bin/pnpm \
- && ln -s /opt/hai-acceptance/cli/node_modules/@h-ai/cli/dist/index.js /usr/local/bin/hai \
- && chmod -R a+rX /opt/hai-acceptance
+ && ln -s /opt/hai-acceptance/cli/node_modules/@h-ai/cli/dist/index.js /usr/local/bin/hai
 USER node
 CONTAINER
 printf '%s\n' Dockerfile >"$context/.containerignore"

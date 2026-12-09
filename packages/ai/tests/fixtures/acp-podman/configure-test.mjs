@@ -11,12 +11,12 @@ async function main() {
   assert.ok(original.includes(database) && original.includes(cache), 'Generated test setup changed')
   const configured = original.replace(database, `await reldb.init({
     type: 'postgresql',
-    host: '127.0.0.1',
-    port: 15432,
+    host: process.env.HAI_DB_HOST ?? '127.0.0.1',
+    port: Number(process.env.HAI_DB_PORT ?? 15432),
     user: 'postgres',
     database: 'hai_acceptance',
     password: process.env.HAI_DB_PASSWORD!,
-  })`).replace(cache, 'await cache.init({ type: \'redis\', host: \'127.0.0.1\', port: 16379 })')
+  })`).replace(cache, `await cache.init({ type: 'redis', host: process.env.HAI_CACHE_HOST ?? '127.0.0.1', port: Number(process.env.HAI_CACHE_PORT ?? 16379) })`)
   await writeFile(testFile, `${configured}
 it('writes and reads through PostgreSQL and Redis', async () => {
   expect(reldb.config?.type).toBe('postgresql')
