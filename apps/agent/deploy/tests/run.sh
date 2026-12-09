@@ -7,16 +7,25 @@ deploy=apps/agent/deploy
 fixture=packages/ai/tests/fixtures/acp-podman
 mkdir -p "$root/tmp"
 export HAI_COMPOSE_EVIDENCE="$(mktemp -d "$root/tmp/agent-compose-e2e.XXXXXXXX")"
+database="${HAI_AGENT_TEST_DB:-postgresql}"
+case "$database" in
+  postgresql) overlays=() ;;
+  mysql) overlays=(-f "$deploy/compose.mysql.yaml") ;;
+  *) printf 'Unsupported test database: %s\n' "$database" >&2; exit 2 ;;
+esac
 project="hai-agent-e2e-$(openssl rand -hex 5)"
+export HAI_COMPOSE_PROJECT="$project"
+export HAI_COMPOSE_FILE_LIST="$root/$deploy/compose.yaml:$root/$deploy/tests/compose.fixture.yaml"
+if [[ "$database" = mysql ]]; then
+  HAI_COMPOSE_FILE_LIST+=":$root/$deploy/compose.mysql.yaml"
+fi
 printf '验收目录 %s\n' "$HAI_COMPOSE_EVIDENCE"
 export HAI_AGENT_APP_IMAGE="$project:app" HAI_AGENT_WORKER_IMAGE="$project:worker"
-compose() { docker compose -p "$project" -f "$deploy/compose.yaml" -f "$deploy/tests/compose.fixture.yaml" "$@"; }
+compose() { docker compose -p "$project" -f "$deploy/compose.yaml" "${overlays[@]}" -f "$deploy/tests/compose.fixture.yaml" "$@"; }
 started=0
 fixture_image=
 capture_rows() {
-  compose exec -T db psql -XAt -U hai -d hai_agent -c \
-    "SELECT json_agg(json_build_object('id', id, 'kind', kind, 'state', state, 'owner', owner_node, 'parent', parent_id, 'reason', reason)) FROM hai_runner_executions" \
-    >"$HAI_COMPOSE_EVIDENCE/runner-rows.json"
+  compose exec -T runner-api node --input-type=module - receipts <"$deploy/tests/read-db.mjs" >"$HAI_COMPOSE_EVIDENCE/runner-rows.json"
 }
 cleanup() {
   local result=$?
@@ -41,7 +50,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if [[ -z "${HAI_CODEX_IMAGE:-}" && -z "${HAI_CODEX_ARCHIVE:-}" ]]; then
-  pnpm exec turbo run build --filter=@h-ai/cli --filter=@h-ai/ai >"$HAI_COMPOSE_EVIDENCE/framework-build.log" 2>&1
+  pnpm exec turbo run build --filter=@h-ai/cli --filter=@h-ai/ai --filter=@h-ai/serv \
+    --filter=@h-ai/audit --filter=@h-ai/feedback --filter=@h-ai/reach --continue=dependencies-successful >"$HAI_COMPOSE_EVIDENCE/framework-build.log" 2>&1
   pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman \
     >"$HAI_COMPOSE_EVIDENCE/agent-image.json" 2>"$HAI_COMPOSE_EVIDENCE/agent-build.log"
   base="$(node -p 'require(process.argv[1]).imageId' "$HAI_COMPOSE_EVIDENCE/agent-image.json")"
@@ -56,12 +66,18 @@ else
   test -s "$HAI_CODEX_ARCHIVE"
 fi
 
-export HAI_AGENT_PORT HAI_AGENT_ORIGIN HAI_AGENT_LOCALE=en-US
-HAI_AGENT_PORT="$(node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close()})')"
-HAI_AGENT_ORIGIN="http://127.0.0.1:$HAI_AGENT_PORT"
+port() {
+  node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close()})'
+}
+export HAI_AGENT_PORT HAI_AGENT_ORIGIN HAI_AGENT_BROWSER_PORT HAI_AGENT_LOCALE=en-US
+HAI_AGENT_PORT="$(port)"
+HAI_AGENT_BROWSER_PORT="$(port)"
+HAI_AGENT_ORIGIN="http://127.0.0.1:$HAI_AGENT_BROWSER_PORT"
+export HAI_AGENT_COMPOSE_WEB="http://127.0.0.1:$HAI_AGENT_PORT"
 export HAI_RUNNER_API_TOKEN="$(openssl rand -hex 32)"
 export HAI_ADMIN_DEFAULT_PASSWORD="Aa9-$(openssl rand -hex 16)"
 export HAI_AGENT_DB_PASSWORD="$(openssl rand -hex 24)"
+export HAI_AGENT_MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)"
 export HAI_AGENT_CACHE_PASSWORD="$(openssl rand -hex 24)"
 export HAI_AGENT_VECDB_KEY="$(openssl rand -hex 24)"
 export HAI_AGENT_S3_ACCESS_KEY="$(openssl rand -hex 12)"

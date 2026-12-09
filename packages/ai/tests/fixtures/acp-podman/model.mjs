@@ -1,5 +1,6 @@
 import { createServer } from 'node:http'
 import process from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
 
 const compose = process.env.HAI_ACP_COMPOSE_FIXTURE === '1'
 const commands = [
@@ -81,9 +82,14 @@ createServer(async (request, response) => {
     calls.set(`call_hai_podman_${id}`, tag)
   }
   sessions.set(tag, { phase, pending, sawMarker })
-  const text = phase === commands.length
-    ? markers[1]
-    : 'The Codex tool did not complete the acceptance command.'
+  const parts = phase === commands.length && compose
+    ? [`HAI_SSE_PREFIX_${tag}\n\n`, `HAI_SSE_RESUMED_${tag}\n\n`, markers[1]]
+    : [
+        phase === commands.length
+          ? markers[1]
+          : 'The Codex tool did not complete the acceptance command.',
+      ]
+  const text = parts.join('')
   const item = call
     ? {
         id: `fc_hai_podman_${id}`,
@@ -141,12 +147,19 @@ createServer(async (request, response) => {
       content_index: 0,
       part,
     })
-    send('response.output_text.delta', {
-      item_id: item.id,
-      output_index: 0,
-      content_index: 0,
-      delta: text,
-    })
+    for (const [index, delta] of parts.entries()) {
+      if (index) {
+        await delay(index === 1
+          ? 6000
+          : 8000)
+      }
+      send('response.output_text.delta', {
+        item_id: item.id,
+        output_index: 0,
+        content_index: 0,
+        delta,
+      })
+    }
     send('response.output_text.done', {
       item_id: item.id,
       output_index: 0,

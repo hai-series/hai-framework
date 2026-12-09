@@ -7,11 +7,11 @@
 | 接続                               | プロトコルと役割                                                                                                                                                                                                            |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ブラウザー ↔ A ↔ B                 | スナップショットの取得と操作には同一オリジンの HTTP を使います。A はサービストークンと IAM セッションを付けて B に転送します。B の SSE は A を経由し、ブラウザーは `Last-Event-ID` で受領 ID とイベント番号から再開します。 |
-| B および C/D ↔ PostgreSQL          | B はワークベンチと Runner の状態を登録、取得します。Worker は SQL でタスクを取得し、リースを更新してイベントと結果を保存します。B は実行中の購読ごとにカーソル以降のイベントを取得します。                                  |
+| B および C/D ↔ RelDB               | B はワークベンチと Runner の状態を登録、取得します。Worker は SQL でタスクを取得し、リースを更新してイベントと結果を保存します。B はカーソルから制御イベントを取得します。                                                  |
 | C または D ↔ Codex コンテナ        | Worker はターン専用の Rootless Podman タスクコンテナを作成します。ACP を stdio で使い、セッション、プロンプト、ツール、許可、キャンセルを処理します。画面は受信したイベントに対応する操作を表示します。                     |
 | Codex → テスト依存サービス・モデル | `docker compose` は `/tmp/hai-podman.sock` の Docker 互換 API でタスク専用の Rootless Podman を操作します。Codex は Worker のプライベートな `hai-acp` ネットワーク内の固定 Responses リレーに接続します。                   |
 
-Redis はセッションとレート制限、Qdrant はベクトル、RustFS は S3 ストレージを担当します。これらはワークベンチの共有基盤です。テスト用の PostgreSQL と Redis はタスクごとに起動し、終了時に片付けます。ツール環境を登録すると、ツール画面から A 経由で B にジョブを送信し、Worker が実行します。
+Redis は本文断片、セッション、レート制限、Qdrant はベクトル、RustFS は S3 ストレージを担当します。これらはワークベンチの共有基盤です。テスト用の PostgreSQL と Redis はタスクごとに起動し、終了時に片付けます。ツール環境を登録すると、ツール画面から A 経由で B にジョブを送信し、Worker が実行します。
 
 ## 起動
 
@@ -34,17 +34,29 @@ docker compose --env-file .env.agent-compose -f apps/agent/deploy/compose.yaml u
 docker compose --env-file .env.agent-compose -f apps/agent/deploy/compose.yaml ps
 ```
 
+既定は PostgreSQL です。MySQL は `HAI_AGENT_MYSQL_ROOT_PASSWORD` を設定し、独立したプロジェクトで起動します。
+
+```bash
+docker compose -p hai-agent-mysql --env-file .env.agent-compose \
+  -f apps/agent/deploy/compose.yaml -f apps/agent/deploy/compose.mysql.yaml up -d --build --wait
+```
+
 既定で `http://127.0.0.1:3100` の `HAI_AGENT_ORIGIN` を開き、ログインしてタスクを送ります。本番環境では HTTPS リバースプロキシを使い、ブラウザー向けのオリジンを設定し、SSE の応答バッファリングを無効にします。タスクで使うイメージと依存パッケージは事前に準備します。タスクネットワークからプライベートなモデルリレーに接続できます。起動状況は同じ Compose プロジェクトで `logs web runner-api worker-c worker-d` を実行して確認します。`down` はサービスを停止し、永続ボリュームを保持します。
 
 B は新規 IAM データベースの Redis キャッシュ世代を初期化します。既存の IAM データベースでキャッシュ世代が失われた場合は、オフラインで復旧します。各 Worker は起動時にモデル上流の IPv4 アドレスを解決します。上流のアドレスが変わった場合は C/D を再起動してください。 [IAM キャッシュの復旧](../../../docs/usage/data/iam.ja.md#iam-read-cache-recovery)
 
-同じホストでイメージのインポートとテストを並行実行すると、ディスク I/O が競合することがあります。Compose では Redis コマンドのタイムアウトを 30 秒、Runner のリースを 60 秒に設定します。A/B のキャッシュログ、C/D のリースログ、PostgreSQL の最終受領状態を確認できます。
+同じホストでイメージのインポートとテストを並行実行すると、ディスク I/O が競合することがあります。Compose では Redis コマンドのタイムアウトを 30 秒、Runner のリースを 60 秒に設定します。A/B のキャッシュログ、C/D のリースログ、RelDB の最終受領状態を確認できます。
 
-## 2 台の Worker を検証
+RelDB はワークベンチ、キュー、リース、制御イベント、最終履歴を保存します。C/D は Redis Streams に本文を追加し、A は SSE と `Last-Event-ID` を転送します。B は二つのカーソルから再開し、完了ターンをバックグラウンドで保存します。断片が期限切れの場合はプレビューを消去し、保存済みの回答が届くと表示します。
+
+Streams は実行世代あたり最大 1,024 件かつ 512 KiB の本文を、最後の書き込みから 1 時間保持します。50 ミリ秒ごとの本文バッチの SQL 書き込みを削減します。Redis のメモリ使用量、AOF I/O、RelDB の保存待ちを監視します。長時間停止した Runner API は Runner の結果保持期間内に復旧します。
+
+## 2 Worker の受け入れ確認
 
 ```bash
 pnpm --filter agent exec playwright install chromium
 pnpm --filter agent test:compose
+HAI_AGENT_TEST_DB=mysql pnpm --filter agent test:compose
 ```
 
-テストは実際のワークベンチにログインし、2 つのブラウザータブで SSE を確認します。実際の Codex CLI が ACP 経由で `hai create` を実行し、Docker Compose 上の PostgreSQL と Redis で統合テストを実行します。アプリのビルド、起動、データの読み書きも確認します。モデルフィクスチャは再現可能なツール呼び出しを返します。C/D が成功した受領 ID を各 1 件所有し、親実行が終端状態になったことを確認します。スクリーンショット、受領 ID、ログは表示された `tmp/agent-compose-e2e.*` に保存し、テスト用の Compose プロジェクトとコンテナはテスト終了時に片付けます。
+両方の構成でブラウザーと 2 つの Codex CLI を ACP 経由で検証します。各タスクは `hai create` と Docker Compose で PostgreSQL と Redis を使うアプリの統合テストを実行します。SSE の再接続、断片の期限切れ、ページを閉じた後の保存、RelDB の最終回答の再表示を確認します。証拠とスクリーンショットは `tmp/agent-compose-e2e.*` に保存します。

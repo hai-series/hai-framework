@@ -9,12 +9,12 @@
 在仓库根目录构建当前代码并准备测试镜像。
 
 ```sh
-pnpm exec turbo run build --filter=@h-ai/cli --filter=@h-ai/ai
+pnpm exec turbo run build '--filter=@h-ai/*' --continue=dependencies-successful
 pnpm --filter @h-ai/ai agent:build codex-acp --engine=podman --variant=podman
 bash packages/ai/tests/fixtures/acp-podman/prepare.sh sha256:<imageId> localhost/hai-acp-podman-test:local
 ```
 
-将 `sha256:<imageId>` 换成构建返回的完整镜像 ID。准备脚本使用仓库 CLI 生成同名工程，把经过 pnpm 检查的锁文件、离线包缓存和按摘要固定的数据库镜像装入测试镜像。测试时 Codex 会在一个新工作区再次执行 `hai create`。请先检查执行节点的挂载、账户和容量。 [节点准备](../../../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+将 `sha256:<imageId>` 换成构建返回的完整镜像 ID。准备脚本使用仓库 CLI 生成同名工程，将仓库包打成 tarball，按现有安装策略解析第三方依赖，再将锁文件、离线包缓存和固定摘要的数据库镜像装入测试镜像。测试时 Codex 会在一个新工作区再次执行 `hai create`。请先检查执行节点的挂载、账户和容量。 [节点准备](../../../../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
 ```sh
 HAI_ACP_NESTED_PODMAN_IMAGE=localhost/hai-acp-podman-test:local \
@@ -29,6 +29,7 @@ pnpm --filter @h-ai/ai test:acp-podman
 
 ```sh
 pnpm --filter agent test:compose
+HAI_AGENT_TEST_DB=mysql pnpm --filter agent test:compose
 ```
 
 工作台用例以 `compose` 参数调用 `prepare.sh`，使用 `model.mjs` 驱动两次 Codex 工具调用。每轮在独立的内层 Podman 上使用 `compose/compose.yaml` 启动 PostgreSQL 和 Redis，并在测试容器中完成应用集成测试、构建、启动及读写检查。工作台用例核对 SSE、两个 Worker 的回执和最终界面。 [部署与截图验收](../../../../../apps/agent/deploy/README.md#双-worker-验收)

@@ -35,7 +35,7 @@
     "name": "HAI_AGENT_DB_PASSWORD",
     "module": "agent",
     "path": "HAI_AGENT_DB_PASSWORD",
-    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.mysql.yaml",
     "value": "",
     "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
   },
@@ -46,6 +46,14 @@
     "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
     "value": "zh-CN",
     "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_AGENT_MYSQL_ROOT_PASSWORD",
+    "module": "agent",
+    "path": "HAI_AGENT_MYSQL_ROOT_PASSWORD",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.mysql.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
   },
   {
     "name": "HAI_AGENT_ORIGIN",

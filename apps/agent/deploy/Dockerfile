@@ -7,9 +7,12 @@ WORKDIR /workspace
 RUN corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
 COPY . .
 RUN --mount=type=cache,id=hai-agent-compose-pnpm,target=/pnpm/store \
+    --mount=type=cache,id=hai-agent-compose-pnpm-metadata,target=/root/.cache/pnpm \
     pnpm --filter hai-framework --filter agent... install --prefer-offline --frozen-lockfile --ignore-scripts
 RUN pnpm --filter agent... build
-RUN --mount=type=cache,id=hai-agent-compose-pnpm,target=/pnpm/store pnpm pm deploy --filter agent --prod /prod/app
+RUN --mount=type=cache,id=hai-agent-compose-pnpm,target=/pnpm/store \
+    --mount=type=cache,id=hai-agent-compose-pnpm-metadata,target=/root/.cache/pnpm \
+    pnpm pm deploy --filter agent --prod /prod/app
 
 FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS runtime
 # 使用 Node 的公开 CA 引导 Debian HTTPS 下载。

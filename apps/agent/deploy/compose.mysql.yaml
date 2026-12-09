@@ -1,0 +1,29 @@
+x-mysql-environment: &mysql-environment
+  HAI_DB_TYPE: mysql
+  HAI_DB_PORT: '3306'
+
+services:
+  web:
+    environment: *mysql-environment
+  runner-api:
+    environment: *mysql-environment
+  worker-c:
+    environment: *mysql-environment
+  worker-d:
+    environment: *mysql-environment
+
+  db:
+    image: mysql:8.4.11
+    environment: !override
+      MYSQL_DATABASE: hai_agent
+      MYSQL_USER: hai
+      MYSQL_PASSWORD: ${HAI_AGENT_DB_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${HAI_AGENT_MYSQL_ROOT_PASSWORD:?}
+    volumes: !override
+      - mysql-database:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      retries: 40
+
+volumes:
+  mysql-database:

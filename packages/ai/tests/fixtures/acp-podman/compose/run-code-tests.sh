@@ -7,6 +7,7 @@ mkdir -p "$XDG_CACHE_HOME" /tmp/hai-pnpm-store
 tar -xzf "$support/pnpm-cache.tgz" -C "$XDG_CACHE_HOME"
 tar -xzf "$support/pnpm-store.tgz" -C /tmp/hai-pnpm-store
 chmod -R u+rwX /tmp/hai-pnpm-store "$XDG_CACHE_HOME"
+cp -R "$support/fixture-project/." .
 cp "$support/pnpm-lock.yaml" .
 pnpm install --offline --frozen-lockfile --store-dir /tmp/hai-pnpm-store
 node "$support/configure-test.mjs" "$PWD"

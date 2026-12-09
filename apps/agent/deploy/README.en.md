@@ -7,11 +7,11 @@ The Compose project runs the existing Agent workspace as A (Web), B (Runner API)
 | Connection                          | Protocol and responsibility                                                                                                                                                                                                                                                  |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Browser ↔ A ↔ B                     | Same-origin HTTP for snapshots and actions. A forwards workspace calls to B over private HTTP with a service token and the IAM session. B emits SSE with progress, and A streams it to the browser. The browser resumes by receipt and event sequence using `Last-Event-ID`. |
-| B and C/D ↔ PostgreSQL              | B submits and reads the workspace and Runner state. Each worker claims its job, renews its lease, and appends events and results using SQL. B reads new events by cursor for each active stream.                                                                             |
+| B and C/D ↔ RelDB                   | B submits and reads the workspace and Runner state. Each worker claims its job, renews its lease, and appends events and results using SQL. B reads durable control events by cursor.                                                                                        |
 | C or D ↔ Codex task                 | The worker creates a per-turn Rootless Podman task container and uses ACP over stdio for sessions, prompts, tools, permissions, and cancellation. The UI displays controls supported by the events it receives.                                                              |
 | Codex → test dependencies and model | `docker compose` uses the Docker-compatible API on `/tmp/hai-podman.sock` to run containers on the task's own Rootless Podman engine. Codex connects to the fixed Responses relay in its worker's private `hai-acp` network.                                                 |
 
-Redis backs sessions and rate limits, Qdrant stores vectors, and RustFS provides S3 storage. The workspace backends are shared. The test PostgreSQL and Redis instances have a separate lifetime per task. With configured tool environments, the Tools workbench calls B through A, and a worker runs the resulting managed jobs.
+Redis backs streamed text, sessions, and rate limits, Qdrant stores vectors, and RustFS provides S3 storage. The workspace backends are shared. The test PostgreSQL and Redis instances have a separate lifetime per task. With configured tool environments, the Tools workbench calls B through A, and a worker runs the resulting managed jobs.
 
 ## Start
 
@@ -34,17 +34,29 @@ docker compose --env-file .env.agent-compose -f apps/agent/deploy/compose.yaml u
 docker compose --env-file .env.agent-compose -f apps/agent/deploy/compose.yaml ps
 ```
 
+PostgreSQL is the default. For MySQL, fill in `HAI_AGENT_MYSQL_ROOT_PASSWORD` and start an isolated project.
+
+```bash
+docker compose -p hai-agent-mysql --env-file .env.agent-compose \
+  -f apps/agent/deploy/compose.yaml -f apps/agent/deploy/compose.mysql.yaml up -d --build --wait
+```
+
 Open `HAI_AGENT_ORIGIN`, which defaults to `http://127.0.0.1:3100`, sign in, and send a task. In production, use an HTTPS reverse proxy, set the browser-facing origin, and disable response buffering for SSE. Prepare test images and dependencies before submitting tasks. The task network reaches the private model relay. To investigate startup, use `logs web runner-api worker-c worker-d` with the same Compose project. `down` stops the services and retains persistent volumes.
 
 B initializes the Redis cache revision for a fresh IAM database. Use offline recovery if the revision is missing for an existing IAM database. Each worker resolves the model upstream's IPv4 address at startup. Restart C/D after the upstream address changes. [IAM cache recovery](../../../docs/usage/data/iam.en.md#iam-read-cache-recovery)
 
-Concurrent image imports and test runs can contend for disk I/O on a shared host. Compose uses a 30-second Redis command timeout and a 60-second Runner lease. Check cache diagnostics in A/B, lease diagnostics in C/D, and the final receipt in PostgreSQL.
+Concurrent image imports and test runs can contend for disk I/O on a shared host. Compose uses a 30-second Redis command timeout and a 60-second Runner lease. Check cache diagnostics in A/B, lease diagnostics in C/D, and the final receipt in RelDB.
 
-## Verify both workers
+RelDB stores the workspace, queue, leases, controls, and final history. C/D publish text to Redis Streams. A forwards SSE and `Last-Event-ID`. B reads both cursors and independently archives completed turns. If fragments expire, the page clears the preview and displays the archived reply when it arrives.
+
+Streams retain up to 1,024 entries and 512 KiB of text per execution generation for one hour from the last write. This removes one SQL event write per 50 ms text batch. Check Redis `MEMORY USAGE`, AOF I/O, and the RelDB archival backlog. Bring the Runner API back within the Runner result retention window after a prolonged outage.
+
+## Two-worker acceptance
 
 ```bash
 pnpm --filter agent exec playwright install chromium
 pnpm --filter agent test:compose
+HAI_AGENT_TEST_DB=mysql pnpm --filter agent test:compose
 ```
 
-The test signs in to the deployed workspace and checks SSE in two browser tabs. Real Codex CLI processes use ACP, run `hai create`, then use Docker Compose to test PostgreSQL and Redis and verify the built application's startup and data round trips. The model fixture supplies a repeatable tool call sequence. The test checks that C and D each own a successful receipt and that the parent executions settle. Screenshots, receipts, and logs are saved in the printed `tmp/agent-compose-e2e.*` directory. The test cleans up its Compose project and containers.
+Both runs exercise a real browser and two Codex CLI processes through ACP. Each process scaffolds with `hai create` and tests PostgreSQL and Redis using its task-local Docker Compose. The browser reconnects by cursor, observes expiry, closes one page before completion, and restores the final reply from RelDB. Evidence and screenshots are stored under `tmp/agent-compose-e2e.*`.
