@@ -14,7 +14,7 @@
 
   import { onDestroy, onMount } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { AgentClientError, mergePageItems, read, readTaskPage, record, send, speak, transcribe, upload } from '#lib/client.js'
+  import { AgentClientError, mergePageItems, observeTask, read, readTaskPage, record, send, speak, transcribe, upload } from '#lib/client.js'
   import AgentWorkbench from '#lib/components/AgentWorkbench.svelte'
   import InlineChart from '#lib/components/InlineChart.svelte'
   import Library from '#lib/components/Library.svelte'
@@ -157,7 +157,9 @@
   let cursor = 0
   let offset = 0
   let receipt: string | undefined
-  let poll: ReturnType<typeof setTimeout> | undefined
+  let stopWatch: (() => void) | undefined
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let refreshVersion = 0
   const lastTurn = $derived(turns.at(-1))
   const running = $derived(!!lastTurn && live.has(lastTurn.status))
   const seen = $derived([
@@ -343,7 +345,8 @@
     if (!await navigatePane('workspace'))
       return
     observer?.abort()
-    clearTimeout(poll)
+    stopWatch?.()
+    clearTimeout(retry)
     observer = new AbortController()
     if (selection !== id) {
       tab = 'activity'
@@ -374,9 +377,46 @@
     }
   }
 
+  function applyTaskView(result: TaskView, latest: boolean, receiptAware = false) {
+    const tail = result.turns.at(-1)
+    const restart = tail?.receipt !== receipt && cursor > 0
+    if (tail?.receipt !== receipt) {
+      receipt = tail?.receipt
+      cursor = 0
+      entries = []
+      liveMessages = []
+    }
+    task = result.task
+    turns = offset || latest
+      ? [
+        ...turns.filter(turn => !result.turns.some(current => current.id === turn.id)),
+        ...result.turns,
+      ]
+      : result.turns
+    if ((!restart || receiptAware) && receipt) {
+      for (const item of result.events) {
+        if (item.sequence <= cursor)
+          continue
+        cursor = item.sequence
+        entries.push(item.data)
+        appendResponse(liveMessages, receipt, cursor, item.data)
+      }
+    }
+    if (tail && live.has(tail.status))
+      return true
+    entries = []
+    liveMessages = []
+    return false
+  }
+
   async function refresh(id: string, signal = observer?.signal, latest = false, restoreActive = false) {
     if (signal?.aborted || !id || id !== selection)
       return
+    stopWatch?.()
+    stopWatch = undefined
+    clearTimeout(retry)
+    const version = ++refreshVersion
+    const active = () => !signal?.aborted && id === selection && version === refreshVersion
     try {
       const result = await read<TaskView>({
         task: id,
@@ -385,56 +425,37 @@
           ? { latest: '1' }
           : {}),
       }, signal)
-      if (signal?.aborted || id !== selection)
+      if (!active())
         return
       if (restoreActive && result.task.archived) {
         selection = ''
         sessionStorage.removeItem('agent-active-task')
         return
       }
-      const tail = result.turns.at(-1)
-      if (latest && tail?.id !== turns.at(-1)?.id) {
+      if (latest && result.turns.at(-1)?.id !== turns.at(-1)?.id) {
         await refresh(id, signal)
         return
       }
-      const restart = tail?.receipt !== receipt && cursor > 0
-      if (tail?.receipt !== receipt) {
-        receipt = tail?.receipt
-        cursor = 0
-        entries = []
-        liveMessages = []
-      }
-      task = result.task
-      turns = offset || latest
-        ? [
-          ...turns.filter(turn => !result.turns.some(current => current.id === turn.id)),
-          ...result.turns,
-        ]
-        : result.turns
-      if (!restart && receipt) {
-        for (const item of result.events) {
-          if (item.sequence <= cursor)
-            continue
-          cursor = item.sequence
-          entries.push(item.data)
-          appendResponse(liveMessages, receipt, cursor, item.data)
-        }
-      }
-      if (!tail || !live.has(tail.status)) {
-        entries = []
-        liveMessages = []
-        clearTimeout(poll)
+      if (!applyTaskView(result, latest))
         return
-      }
-      clearTimeout(poll)
-      poll = setTimeout(() => {
-        void refresh(id, signal, true)
-      }, restart || result.events.length === 100
-        ? 0
-        : 700)
+      stopWatch = observeTask(id, cursor, receipt, (update) => {
+        if (!active())
+          return
+        if (update.turns.at(-1)?.id !== turns.at(-1)?.id) {
+          void refresh(id, signal)
+          return
+        }
+        if (!applyTaskView(update, true, true)) {
+          stopWatch?.()
+          stopWatch = undefined
+        }
+      }, () => {
+        if (active())
+          retry = setTimeout(() => { void refresh(id, signal, true) }, 1000)
+      })
     }
     catch (error) {
-      if (!signal?.aborted) {
+      if (active()) {
         if (restoreActive && error instanceof AgentClientError && (error.status === 400 || error.status === 404)) {
           selection = ''
           sessionStorage.removeItem('agent-active-task')
@@ -442,7 +463,7 @@
         }
         problem(error)
         if (!(error instanceof AgentClientError) || error.status >= 500)
-          poll = setTimeout(() => { void refresh(id, signal, latest, restoreActive) }, 1400)
+          retry = setTimeout(() => { void refresh(id, signal, latest, restoreActive) }, 1400)
       }
     }
   }
@@ -493,7 +514,8 @@
 
   onDestroy(() => {
     observer?.abort()
-    clearTimeout(poll)
+    stopWatch?.()
+    clearTimeout(retry)
     audioStop?.()
     stopSpeech()
   })

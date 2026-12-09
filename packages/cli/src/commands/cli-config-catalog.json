@@ -16,12 +16,84 @@
     "constraint": "JSON 对象；整体替换该配置"
   },
   {
+    "name": "HAI_AGENT_APP_IMAGE",
+    "module": "agent",
+    "path": "HAI_AGENT_APP_IMAGE",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "hai-agent-compose:local",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_AGENT_CACHE_PASSWORD",
+    "module": "agent",
+    "path": "HAI_AGENT_CACHE_PASSWORD",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
+    "name": "HAI_AGENT_DB_PASSWORD",
+    "module": "agent",
+    "path": "HAI_AGENT_DB_PASSWORD",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
+    "name": "HAI_AGENT_LOCALE",
+    "module": "agent",
+    "path": "HAI_AGENT_LOCALE",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "zh-CN",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_AGENT_ORIGIN",
+    "module": "agent",
+    "path": "HAI_AGENT_ORIGIN",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "http://127.0.0.1:3100",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_AGENT_PORT",
+    "module": "agent",
+    "path": "HAI_AGENT_PORT",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "3100",
+    "constraint": "整数；单位及上下界由使用位置的 Schema 校验"
+  },
+  {
+    "name": "HAI_AGENT_S3_ACCESS_KEY",
+    "module": "agent",
+    "path": "HAI_AGENT_S3_ACCESS_KEY",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
+    "name": "HAI_AGENT_S3_SECRET_KEY",
+    "module": "agent",
+    "path": "HAI_AGENT_S3_SECRET_KEY",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
     "name": "HAI_AGENT_TENANT",
     "module": "agent",
     "path": "HAI_AGENT_TENANT",
     "description": "环境入口；使用位置 apps/agent/config/_agent.yml",
     "value": "agent",
     "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_AGENT_VECDB_KEY",
+    "module": "agent",
+    "path": "HAI_AGENT_VECDB_KEY",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
   },
   {
     "name": "HAI_AGENT_WORKBENCH_ARTIFACTS",
@@ -38,6 +110,14 @@
     "description": "环境入口；使用位置 apps/agent/config/_agent.yml",
     "value": "true",
     "constraint": "true | false"
+  },
+  {
+    "name": "HAI_AGENT_WORKER_IMAGE",
+    "module": "agent",
+    "path": "HAI_AGENT_WORKER_IMAGE",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "hai-agent-compose:worker",
+    "constraint": "字符串；按使用位置的校验规则填写"
   },
   {
     "name": "HAI_AI",
@@ -3030,6 +3110,54 @@
     "description": "Redis 连接 URL（如 redis://user:pass",
     "value": "",
     "constraint": "字符串"
+  },
+  {
+    "name": "HAI_CODEX_ARCHIVE",
+    "module": "codex",
+    "path": "HAI_CODEX_ARCHIVE",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_CODEX_IMAGE",
+    "module": "codex",
+    "path": "HAI_CODEX_IMAGE",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_CODEX_MODEL",
+    "module": "codex",
+    "path": "HAI_CODEX_MODEL",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
+    "name": "HAI_CODEX_RELAY_TOKEN",
+    "module": "codex",
+    "path": "HAI_CODEX_RELAY_TOKEN",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
+    "name": "HAI_CODEX_UPSTREAM_KEY",
+    "module": "codex",
+    "path": "HAI_CODEX_UPSTREAM_KEY",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
+    "name": "HAI_CODEX_UPSTREAM_URL",
+    "module": "codex",
+    "path": "HAI_CODEX_UPSTREAM_URL",
+    "description": "环境入口；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "有效 URL；不得包含凭据"
   },
   {
     "name": "HAI_CONTACT_RECIPIENT",
@@ -6256,6 +6384,14 @@
     "constraint": "JSON 对象；整体替换该配置"
   },
   {
+    "name": "HAI_RUNNER_API_TOKEN",
+    "module": "runner",
+    "path": "HAI_RUNNER_API_TOKEN",
+    "description": "凭据输入；使用位置 apps/agent/deploy/compose.yaml",
+    "value": "",
+    "constraint": "敏感字符串；启用相应功能时必填，不得提交真实值"
+  },
+  {
     "name": "HAI_RUNNER_ENGINE",
     "module": "runner",
     "path": "HAI_RUNNER_ENGINE",
@@ -6480,6 +6616,14 @@
     "constraint": "主机名或 IP"
   },
   {
+    "name": "HOST_HEADER",
+    "module": "runtime",
+    "path": "HOST_HEADER",
+    "description": "环境入口；使用位置 apps/agent/deploy/serve.mjs",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
     "name": "HTTP_PROXY",
     "module": "runtime",
     "path": "HTTP_PROXY",
@@ -6576,6 +6720,14 @@
     "constraint": "有效 HTTP(S) URL"
   },
   {
+    "name": "ORIGIN",
+    "module": "runtime",
+    "path": "ORIGIN",
+    "description": "环境入口；使用位置 apps/agent/deploy/serve.mjs",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
+  },
+  {
     "name": "PATH",
     "module": "runtime",
     "path": "PATH",
@@ -6598,6 +6750,14 @@
     "description": "部署平台 HTTP 监听端口，覆盖 serv/kit server.port",
     "value": "8000",
     "constraint": "整数 1–65535"
+  },
+  {
+    "name": "PROTOCOL_HEADER",
+    "module": "runtime",
+    "path": "PROTOCOL_HEADER",
+    "description": "环境入口；使用位置 apps/agent/deploy/serve.mjs",
+    "value": "",
+    "constraint": "字符串；按使用位置的校验规则填写"
   },
   {
     "name": "PUBLIC_API_BASE",

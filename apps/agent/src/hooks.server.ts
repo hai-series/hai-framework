@@ -6,12 +6,14 @@ import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import { paraglideMiddleware } from '#lib/paraglide/server.js'
-import { production } from '#lib/server/config.js'
-import { value } from '#lib/server/data.js'
+import { config, production } from '#lib/server/config.js'
 import { runtime } from '#lib/server/init.js'
+import { authenticRunnerRequest } from '#lib/server/runner-api.js'
 
 export async function init() {
-  value(await runtime.start())
+  const started = await runtime.start()
+  if (!started.success)
+    throw new Error(started.error.message)
 }
 
 process.once('sveltekit:shutdown', () => {
@@ -57,7 +59,8 @@ const session: Handle = async ({ event, resolve }) => {
   if (event.url.pathname.includes('/api/')) {
     return paraglideMiddleware(event.request, ({ locale }) => kit.i18n.runWithLocale(locale, async () => {
       const response = await resolve(event)
-      response.headers.set('Cache-Control', 'no-store')
+      if (!response.headers.has('Cache-Control'))
+        response.headers.set('Cache-Control', 'no-store')
       response.headers.set('X-Content-Type-Options', 'nosniff')
       return response
     }))
@@ -76,6 +79,16 @@ const session: Handle = async ({ event, resolve }) => {
 
 const requestHandle = kit.sequence(security, session)
 export const handle: Handle = async (input) => {
+  const api = config().runnerApi
+  const { request, route } = input.event
+  if (api && route.id !== '/api/runner/ready') {
+    if (api.role === 'worker' || (api.role === 'api' && (route.id !== '/api/workspace' || !authenticRunnerRequest(request, api.token)))) {
+      return new Response(null, {
+        status: 404,
+        headers: { 'Cache-Control': 'no-store' },
+      })
+    }
+  }
   const response = await requestHandle(input)
   // 同源 HTML 表单需携带 Origin，跨域导航仍省略 Referrer。
   if (response.headers.get('Content-Type')?.includes('text/html'))

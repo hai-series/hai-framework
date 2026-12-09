@@ -182,6 +182,11 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
     interactiveElicitation: true,
     allowSessionConfig: (_scope, _sessionId, option) => canAdjustAcpOption(option.category),
     allowFullAccess: async scope => value(await iam.authz.getUserRoles(scope.userId)).some(role => role.code === 'admin'),
+    async allowNestedPodman(scope, target) {
+      const { tenant, containerTests } = config()
+      return containerTests?.agentId === target.agentId && containerTests.environmentId === target.environmentId
+        && scope.tenantId === tenant && value(await iam.authz.getUserRoles(scope.userId)).some(role => role.code === 'admin')
+    },
     allowWorkspace: async (scope, id) => (await projects(scope)).some(project => project.id === id),
     async resolveProject(scope, id, signal) {
       const project = (await projects(scope)).find(project => project.id === id)

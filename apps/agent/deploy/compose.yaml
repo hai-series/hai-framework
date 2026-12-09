@@ -1,0 +1,215 @@
+name: hai-agent
+
+x-app-build: &app-build
+  context: ../../..
+  dockerfile: apps/agent/deploy/Dockerfile
+  network: host
+
+x-app-health: &app-health
+  test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/runner/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+  interval: 3s
+  timeout: 3s
+  retries: 40
+
+x-app-environment: &app-environment
+  HAI_CORE_ENV: production
+  HAI_CORE_DEFAULTLOCALE: ${HAI_AGENT_LOCALE:-zh-CN}
+  HAI_DB_TYPE: postgresql
+  HAI_DB_HOST: db
+  HAI_DB_DATABASE: hai_agent
+  HAI_DB_USER: hai
+  HAI_DB_PASSWORD: ${HAI_AGENT_DB_PASSWORD:?}
+  HAI_CACHE_TYPE: redis
+  HAI_CACHE_HOST: cache
+  HAI_CACHE_PASSWORD: ${HAI_AGENT_CACHE_PASSWORD:?}
+  HAI_CACHE_COMMANDTIMEOUT: '30000'
+  HAI_VECDB_TYPE: qdrant
+  HAI_VECDB_URL: http://vecdb:6333
+  HAI_VECDB_APIKEY: ${HAI_AGENT_VECDB_KEY:?}
+  HAI_STORAGE_TYPE: s3
+  HAI_STORAGE_ENDPOINT: http://storage:9000
+  HAI_STORAGE_FORCEPATHSTYLE: 'true'
+  HAI_STORAGE_BUCKET: hai-agent
+  HAI_STORAGE_ACCESSKEYID: ${HAI_AGENT_S3_ACCESS_KEY:?}
+  HAI_STORAGE_SECRETACCESSKEY: ${HAI_AGENT_S3_SECRET_KEY:?}
+  HAI_STORAGE_CREATEBUCKET: 'true'
+  HAI_RUNNER_ENGINE: podman
+  HAI_RUNNER_LEASEMS: '60000'
+  HAI_RUNNER_ENVIRONMENTS: >-
+    [{"id":"compose-tests","image":"${HAI_CODEX_IMAGE:?}","runtimeProfile":"nested-rootless-podman",
+    "networkPolicy":"internal","network":"hai-acp","resources":{"cpu":2,"memoryMiB":4096,"pids":600,"scratchMiB":6600}}]
+  HAI_AI_LLM_MODELS: >-
+    [{"id":"codex-model","model":"${HAI_CODEX_MODEL:?}","protocol":"responses","apiKey":"${HAI_CODEX_RELAY_TOKEN:?}",
+    "baseUrl":"http://10.94.0.10:19877/v1","capabilities":{"contextWindow":32768,"maxOutputTokens":8192,
+    "inputModalities":["text"],"toolCalling":true}}]
+  HAI_AI_ACP_AGENTS: >-
+    [{"id":"codex-compose","name":"Codex","mode":"embedded","adapter":"codex",
+    "modelIds":["codex-model"],"environmentIds":["compose-tests"]}]
+  HAI_AI_ACP_PROMPTTIMEOUT: '480000'
+  HAI_AI_ACP_REQUESTTIMEOUT: '75000'
+  HAI_AGENT_CONTAINERTESTS: '{"agentId":"codex-compose","environmentId":"compose-tests"}'
+
+x-app: &app
+  image: ${HAI_AGENT_APP_IMAGE:-hai-agent-compose:local}
+  pull_policy: never
+  healthcheck: *app-health
+  stop_grace_period: 45s
+
+x-worker-environment: &worker-environment
+  <<: *app-environment
+  HAI_AGENT_RUNNERAPI: '{"role":"worker"}'
+  HAI_RUNNER_EXECUTOR: 'true'
+  HAI_RUNNER_MAXRUNNING: '1'
+  HAI_RUNNER_CAPACITY: '{"cpu":2,"memoryMiB":4096,"pids":600,"scratchMiB":6600}'
+  HAI_RUNNER_PODMANSTORAGESLOTS: '["/task-slot"]'
+  HAI_CODEX_IMAGE: ${HAI_CODEX_IMAGE:?}
+  HAI_CODEX_UPSTREAM_URL: ${HAI_CODEX_UPSTREAM_URL:?}
+  HAI_CODEX_UPSTREAM_KEY: ${HAI_CODEX_UPSTREAM_KEY:?}
+  HAI_CODEX_RELAY_TOKEN: ${HAI_CODEX_RELAY_TOKEN:?}
+
+x-worker: &worker
+  <<: *app
+  image: ${HAI_AGENT_WORKER_IMAGE:-hai-agent-compose:worker}
+  healthcheck:
+    <<: *app-health
+    start_period: 4m
+  privileged: true
+  cgroup: private
+  cpus: 3.0
+  mem_limit: 5g
+  pids_limit: 1400
+  depends_on:
+    runner-api:
+      condition: service_healthy
+
+services:
+  web:
+    <<: *app
+    ports:
+      - '127.0.0.1:${HAI_AGENT_PORT:-3100}:3000'
+    depends_on:
+      runner-api:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      ORIGIN: ${HAI_AGENT_ORIGIN:-http://127.0.0.1:3100}
+      HAI_AGENT_RUNNERAPI: '{"role":"web","origin":"http://runner-api:3000","token":"${HAI_RUNNER_API_TOKEN:?}"}'
+      HAI_RUNNER_NODEID: agent-web
+      HAI_RUNNER_EXECUTOR: 'false'
+
+  runner-api:
+    <<: *app
+    build:
+      <<: *app-build
+      target: app
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      vecdb:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      ORIGIN: http://runner-api:3000
+      HAI_AGENT_RUNNERAPI: '{"role":"api","token":"${HAI_RUNNER_API_TOKEN:?}"}'
+      HAI_RUNNER_NODEID: agent-api
+      HAI_RUNNER_EXECUTOR: 'false'
+      HAI_ADMIN_DEFAULT_PASSWORD: ${HAI_ADMIN_DEFAULT_PASSWORD:?}
+
+  worker-c:
+    <<: *worker
+    build:
+      <<: *app-build
+      target: worker
+    environment:
+      <<: *worker-environment
+      HAI_RUNNER_NODEID: worker-c
+      HAI_WORKER_SUBID_START: '5000000'
+    volumes:
+      - worker-c-images:/home/node/.local/share/containers
+      - worker-slots:/var/lib/hai-slots
+      - '${HAI_CODEX_ARCHIVE:?}:/opt/hai-agent/codex.tar:ro'
+
+  worker-d:
+    <<: *worker
+    environment:
+      <<: *worker-environment
+      HAI_RUNNER_NODEID: worker-d
+      HAI_WORKER_SUBID_START: '5065536'
+    volumes:
+      - worker-d-images:/home/node/.local/share/containers
+      - worker-slots:/var/lib/hai-slots
+      - '${HAI_CODEX_ARCHIVE:?}:/opt/hai-agent/codex.tar:ro'
+
+  db:
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_USER: hai
+      POSTGRES_DB: hai_agent
+      POSTGRES_PASSWORD: ${HAI_AGENT_DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, hai, -d, hai_agent]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  cache:
+    image: redis:7.4.11-alpine
+    environment:
+      REDISCLI_AUTH: ${HAI_AGENT_CACHE_PASSWORD:?}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    volumes:
+      - cache:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  vecdb:
+    image: qdrant/qdrant:v1.20.0
+    environment:
+      QDRANT__SERVICE__API_KEY: ${HAI_AGENT_VECDB_KEY:?}
+    volumes:
+      - vecdb:/qdrant/storage
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/6333
+          printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\napi-key: %s\r\nConnection: close\r\n\r\n' "$$QDRANT__SERVICE__API_KEY" >&3
+          read -r status <&3
+          [[ "$$status" == HTTP/*" 200 "* ]]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  storage:
+    image: ghcr.io/rustfs/rustfs:1.0.1
+    environment:
+      RUSTFS_ACCESS_KEY: ${HAI_AGENT_S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${HAI_AGENT_S3_SECRET_KEY:?}
+      RUSTFS_CONSOLE_ENABLE: 'false'
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://127.0.0.1:9000/health/ready']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  database:
+  cache:
+  vecdb:
+  storage:
+  worker-c-images:
+  worker-d-images:
+  worker-slots:

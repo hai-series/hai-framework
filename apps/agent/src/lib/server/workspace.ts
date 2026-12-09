@@ -39,12 +39,21 @@ function planInput(settings: AgentSettings): ACPPlatformRequest {
   const { agentId, mode, profile, modelId, project, tools, rules, output, runTimeoutMs, approval, reasoningEffort } = settings
   if (!agentId)
     throw new WorkspaceError(503, 'backend-unavailable')
+  const containerTests = config().containerTests
+  const environmentId = containerTests?.agentId === agentId
+    ? containerTests.environmentId
+    : undefined
   if (tools.includes(chartTool) && (mode !== 'task' || output !== 'text'))
     throw new WorkspaceError(400, 'invalid')
   return {
     agentId,
     model: { id: modelId, reasoningEffort },
-    execution: { mode },
+    execution: {
+      mode: environmentId && mode === 'auto'
+        ? 'task'
+        : mode,
+      environmentId,
+    },
     permissions: {
       profile: mode === 'shared'
         ? 'read-only'
@@ -217,9 +226,11 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
         name: agent.name,
         adapter: agent.adapter,
         models: agent.modelIds,
-        modes: result.success
-          ? result.data.workerModes
-          : ['task'],
+        modes: config().containerTests?.agentId === agent.id
+          ? ['task']
+          : result.success
+            ? result.data.workerModes
+            : ['task'],
       }
     }))
     const [tts, asr] = await Promise.all([
@@ -375,7 +386,8 @@ async function send(scope: RunnerScope, input: SendTurn) {
       ? await prior.status()
       : undefined
     const live = state?.success && state.data === 'active'
-    const renew = !!task.acpId && (!live || compress || task.acpMode !== effective.resolvedMode)
+    const singleTurn = effective.runtimeProfile === 'nested-rootless-podman'
+    const renew = !!task.acpId && (singleTurn || !live || compress || task.acpMode !== effective.resolvedMode)
     let native = live && !renew
       ? prior
       : undefined
@@ -390,9 +402,9 @@ async function send(scope: RunnerScope, input: SendTurn) {
           ...settings,
           execution: { ...settings.execution, mode: effective.resolvedMode },
         },
-        { idempotencyKey: `${task.id}:${task.generation}${renew
+        { idempotencyKey: `${task.id}:${task.generation}${renew || singleTurn
           ? `:${turn.id}`
-          : ''}`, historySummary },
+          : ''}`, historySummary, singleTurn },
       ))
     }
     const prompt = effective.resolvedMode !== 'shared' && prefs.preference

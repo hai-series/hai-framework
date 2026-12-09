@@ -54,6 +54,24 @@ export async function read<T>(params?: Record<string, string>, signal?: AbortSig
   return (await checked(await fetch(url(params), { signal }))).json()
 }
 
+/** EventSource 断线后使用最近收到的回执与事件序号继续订阅。 */
+export function observeTask(task: string, after: number, receipt: string | undefined, update: (view: TaskView) => void, unavailable: () => void) {
+  const source = new EventSource(url({
+    task,
+    stream: '1',
+    after: String(after),
+    ...(receipt && { receipt }),
+  }))
+  source.addEventListener('workspace', (event: MessageEvent<string>) => {
+    update(JSON.parse(event.data) as TaskView)
+  })
+  source.addEventListener('error', () => {
+    if (source.readyState === EventSource.CLOSED)
+      unavailable()
+  })
+  return () => source.close()
+}
+
 export function readTaskPage(query: string, archived: boolean, cursor?: string, signal?: AbortSignal) {
   return read<WorkspacePage<AgentTask>>({
     pane: 'tasks',

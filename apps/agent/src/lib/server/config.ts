@@ -3,6 +3,11 @@ import { core } from '@h-ai/core'
 import { z } from 'zod'
 
 const slug = z.string().regex(/^[\w.-]{1,100}$/u)
+const runnerToken = z.string().regex(/^[\w-]{32,256}$/u)
+const runnerOrigin = z.url({ protocol: /^https?$/u }).refine((input) => {
+  const url = new URL(input)
+  return url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash
+})
 const tools = z.object({
   id: z.string().regex(/^[a-z][\w-]{0,49}$/iu),
   serviceId: slug,
@@ -13,6 +18,21 @@ const tools = z.object({
 })
 export const agentConfigSchema = z.strictObject({
   tenant: slug.default('agent'),
+  runnerApi: z.discriminatedUnion('role', [
+    z.strictObject({
+      role: z.literal('web'),
+      origin: runnerOrigin,
+      token: runnerToken,
+    }),
+    z.strictObject({
+      role: z.literal('api'),
+      token: runnerToken,
+    }),
+    z.strictObject({
+      role: z.literal('worker'),
+    }),
+  ]).optional(),
+  containerTests: z.strictObject({ agentId: slug, environmentId: slug }).optional(),
   toolUrl: z.url().optional(),
   toolPort: z.number().int().min(1024).max(65535).optional(),
   tools: z.array(tools).max(32).default([]),

@@ -8,7 +8,9 @@ import { artifactStore } from '#lib/server/artifacts.js'
 import { config } from '#lib/server/config.js'
 import { handleWorkspaceError, listTasks, owner, resource, WorkspaceError } from '#lib/server/data.js'
 import { readFile, upload } from '#lib/server/resources.js'
+import { forwardWorkspace } from '#lib/server/runner-api.js'
 import { toolHost } from '#lib/server/tool-host.js'
+import { workspaceCursor, workspaceStream } from '#lib/server/workspace-stream.js'
 import { action, library, view } from '#lib/server/workspace.js'
 import { actionSchema, id } from '#lib/workspace.js'
 
@@ -38,6 +40,8 @@ const pageQuery = z.object({
   after: z.coerce.number().int().min(0).max(100_000).default(0),
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
   latest: z.literal('1').optional(),
+  stream: z.literal('1').optional(),
+  receipt: z.string().regex(/^[a-f\d]{64}$/u).optional(),
 })
 
 function endpoint(operation: (event: Pick<Parameters<RequestHandler>[0], 'request' | 'url' | 'locals'>, scope: { tenantId: string, userId: string }) => Promise<Response>): RequestHandler {
@@ -45,7 +49,10 @@ function endpoint(operation: (event: Pick<Parameters<RequestHandler>[0], 'reques
     if (!event.locals.agentUser)
       return json({ code: 'signed-out' }, { status: 401 })
     try {
-      return await operation(event, { tenantId: config().tenant, userId: event.locals.agentUser.id })
+      const { runnerApi, tenant } = config()
+      if (runnerApi?.role === 'web')
+        return await forwardWorkspace(event, runnerApi)
+      return await operation(event, { tenantId: tenant, userId: event.locals.agentUser.id })
     }
     catch (error) {
       const known = error instanceof z.ZodError
@@ -59,6 +66,11 @@ function endpoint(operation: (event: Pick<Parameters<RequestHandler>[0], 'reques
 
 export const GET = endpoint(async ({ url, request }, scope) => {
   const params = pageQuery.parse(Object.fromEntries(url.searchParams))
+  if (params.stream) {
+    if (!params.task || request.method !== 'GET')
+      throw new WorkspaceError(400, 'invalid')
+    return await workspaceStream(scope, params.task, workspaceCursor(params.after, params.receipt, request.headers.get('last-event-id')), request.signal)
+  }
   if (params.catalog)
     return json(await toolHost.catalog(scope, request.signal))
   if (params.toolRun)

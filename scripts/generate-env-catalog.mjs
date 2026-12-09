@@ -467,6 +467,7 @@ async function scan(directory) {
       continue
     const content = environmentReferenceSource(await readFile(file, 'utf8'), file)
     const location = path.relative(root, file).replaceAll('\\', '/')
+    const compose = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.ya?ml$/u.test(item.name)
     if (/\/config\/[^/]+\.ya?ml(?:\.hbs)?$/.test(location)) {
       const configName = item.name.replace(/^_/, '').replace(/\.ya?ml(?:\.hbs)?$/, '')
       const name = `HAI_${configName.toUpperCase()}`
@@ -492,8 +493,16 @@ async function scan(directory) {
       ].includes(name))) {
         continue
       }
-      if (!explicit.has(name))
-        explicit.set(name, { source: location, value: match[4] ?? '' })
+      if (!explicit.has(name)) {
+        const value = match[4] ?? ''
+        // Compose 的必填提示不提供默认值，`:-` 后才是示例可用的默认值。
+        const fallback = !compose
+          ? value
+          : value.startsWith('-')
+            ? value.slice(1)
+            : ''
+        explicit.set(name, { source: location, value: fallback })
+      }
     }
     // 本地模型镜像同样属于模块可配置入口；只读取变量名与字面量默认值。
     for (const match of content.matchAll(/os\.(?:environ\.(?:get|setdefault)|getenv)\(\s*['"]([A-Z][A-Z0-9_]*)['"](?:\s*,\s*['"]([^'"\n]*)['"])?/g)) {
