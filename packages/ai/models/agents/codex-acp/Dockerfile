@@ -26,6 +26,8 @@ USER node
 RUN codex --version && codex-acp --version && rm -rf /state/.codex
 
 FROM base AS podman
+COPY --from=docker.io/library/docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker.io/library/docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 RUN set -eu; \
     apt-get -o Acquire::Retries=2 update; \
     apt-get install -y --no-install-recommends podman uidmap crun slirp4netns netavark aardvark-dns iptables iproute2 libcap2-bin util-linux busybox-static; \
@@ -40,4 +42,4 @@ RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/c
 COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman
 COPY podman-containers.conf /usr/local/share/hai-podman/containers.conf
 USER node
-RUN codex --version && codex-acp --version && rm -rf /state/.codex
+RUN codex --version && codex-acp --version && docker compose version && rm -rf /state/.codex

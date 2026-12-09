@@ -61,7 +61,8 @@ trap 'exit 130' INT
 trap 'printf "%s\n" "Task Rootless Podman stopped during execution" >&2; exit 70' USR1
 
 ready=false
-for ((check = 0; check < 40; check++)); do
+deadline=$((SECONDS + 45))
+while ((SECONDS < deadline)); do
   if ! kill -0 "$service" 2>/dev/null; then
     break
   fi
@@ -79,6 +80,7 @@ fi
 printf '%s\n' HAI_ROOTLESS_PODMAN_READY >&2
 
 export PODMAN_TASK_URL="$socket" CONTAINER_HOST="$socket" DOCKER_HOST="$socket"
+export DOCKER_API_VERSION=1.41
 export HOME=/state TMPDIR=/tmp XDG_CACHE_HOME=/state/cache XDG_CONFIG_HOME=/state/config
 /usr/bin/setpriv --no-new-privs --inh-caps=-all --ambient-caps=-all -- "$@" <&3 3<&- &
 agent=$!

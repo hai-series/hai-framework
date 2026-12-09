@@ -24,6 +24,7 @@ const execute = promisify(execFile)
 const containerId = /^[\da-f]{64}$/u
 const attemptLabel = 'hai.runner.attempt'
 const containerIdFile = 'container-id'
+const nestedPodmanStartupMs = 60_000
 const logger = core.logger.child({ module: 'runner', scope: 'container' })
 const podmanAgentEnv = new Set([
   'HOME',
@@ -91,8 +92,8 @@ with os.fdopen(fd, 'rb') as item:
 `
 
 /** 调用容器引擎 CLI；超时和最大输出都设上限，避免引擎异常拖住执行节点。 */
-async function cli(engine: RunnerConfig['engine'], args: string[]) {
-  const result = await execute(engine, args, { timeout: 15_000, maxBuffer: 65_536, windowsHide: true })
+async function cli(engine: RunnerConfig['engine'], args: string[], timeout = 15_000) {
+  const result = await execute(engine, args, { timeout, maxBuffer: 65_536, windowsHide: true })
   return result.stdout.trim()
 }
 
@@ -384,7 +385,7 @@ function decodeInputs(inputs: Record<string, string>, resources: RunnerResources
 async function waitForPodmanReady(stderr: Readable, completion: Promise<unknown>, signal: AbortSignal) {
   const ready = AbortSignal.any([
     signal,
-    AbortSignal.timeout(20_000),
+    AbortSignal.timeout(nestedPodmanStartupMs),
   ])
   let resolve!: (ready: boolean) => void
   const result = new Promise<boolean>((finish) => {
@@ -735,12 +736,15 @@ export async function startContainer(
     creationStarted = true
     let created: string
     try {
-      created = await cli(engine, create)
+      // 并行启动的 Worker 会竞争镜像存储 I/O，预留任务容器的创建时间。
+      created = await cli(engine, create, nested ? nestedPodmanStartupMs : undefined)
     }
     catch (error) {
       const notStarted = error instanceof Error && 'syscall' in error && error.syscall === `spawn ${engine}`
       if (notStarted || (createRejected(error, engine) && (await confirmContainerReleased(attempt, true)).success))
         creationStarted = false
+      if (nested)
+        logger.warn('Nested Rootless Podman task container could not be created', { environmentId: environment.id, interrupted: error instanceof Error && 'killed' in error && error.killed === true })
       throw error
     }
     if (!containerId.test(created))

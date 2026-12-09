@@ -96,6 +96,20 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         ],
       })
       value(await replacement.close())
+
+      const options = { singleTurn: true, idempotencyKey: 'single-turn' }
+      const single = value(await scoped.sessions.create(request, options))
+      const prompt = { prompt: 'one turn', idempotencyKey: 'turn-1' }
+      const accepted = value(await single.submit(prompt))
+      expect(await single.submit({ ...prompt, idempotencyKey: 'turn-2' })).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.ACP_CONFLICT.code },
+      })
+      await expect.poll(async () => value(await single.status()), { timeout: 7000 }).toBe('expired')
+      const same = value(await scoped.sessions.create(request, options))
+      expect(same.id).toBe(single.id)
+      expect(value(await same.submit(prompt)).taskId).toBe(accepted.taskId)
+      expect(value(await scoped.tasks.get(accepted.taskId)).status).toBe('succeeded')
     }
     finally {
       await ai.close()

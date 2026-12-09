@@ -36,6 +36,7 @@ const historySchema = z.string().trim().min(1).refine(value => Buffer.byteLength
 const openOptionsSchema = z.strictObject({
   idempotencyKey: platformRunSchema.shape.idempotencyKey,
   historySummary: historySchema.optional(),
+  singleTurn: z.boolean().default(false),
 })
 const maxPermissionCalls = 64
 const maxPermissionInputBytes = 8192
@@ -240,6 +241,7 @@ interface SessionBinding {
   historySummary?: string
   closed?: boolean
   singleTurn?: boolean
+  promptKey?: string
 }
 
 /**
@@ -719,6 +721,9 @@ export function createACPPlatform(deps: {
 
   async function startWorker(input: RunnerJson, context: RunnerContext) {
     const payload = object(input)
+    const singleTurnSession = typeof payload.singleTurnSession === 'string'
+      ? payload.singleTurnSession
+      : undefined
     const request = platformRequestSchema.parse(payload.request)
     const { agent, adapter, effective, nativeOptions, models } = await plan(context.scope, request)
     const modelAgent = {
@@ -847,12 +852,27 @@ export function createACPPlatform(deps: {
       workers.set(context.id, worker)
       unwrap(await context.emit({ type: 'ready' }))
       let idle: NodeJS.Timeout | undefined
+      let checking = false
+      const service = getRunner()
       try {
         const exit = await Promise.race([
           process.wait(),
           new Promise<null>((resolve) => {
             idle = setInterval(() => {
-              if (!worker.busy.size && performance.now() - worker.lastUse >= limits.workerIdleTimeoutMs)
+              if (worker.busy.size || context.signal.aborted)
+                return
+              if (singleTurnSession && !checking) {
+                checking = true
+                // 控制任务可能在领取前取消，以持久终态为准回收父执行。
+                void bindings.get(singleTurnSession).then(async (binding) => {
+                  if (!binding?.promptKey)
+                    return
+                  const result = await service.find(context.scope, controlKind, binding.promptKey)
+                  if (result.success && result.data && terminal(result.data))
+                    resolve(null)
+                }).catch(() => {}).finally(() => { checking = false })
+              }
+              if (performance.now() - worker.lastUse >= limits.workerIdleTimeoutMs)
                 resolve(null)
             }, Math.min(1000, limits.workerIdleTimeoutMs))
           }),
@@ -1676,6 +1696,7 @@ export function createACPPlatform(deps: {
         input: json({
           request: workerRequest,
           snapshot,
+          ...(singleTurn && effective.resolvedMode === 'task' && { singleTurnSession: id }),
         }),
         environmentId: effective.environmentId,
         resources: effective.resources,
@@ -1737,6 +1758,20 @@ export function createACPPlatform(deps: {
         : state.request, op !== 'close')
       if (op === 'prompt' && effective.resolvedMode !== state.mode)
         throw new ACPFailure('unsupported', { parameter: 'context' })
+      if (op === 'prompt' && state.singleTurn) {
+        if (!key)
+          throw new ACPFailure('invalid', { parameter: 'idempotencyKey' })
+        const saved = await bindings.readVersioned(id)
+        if (!saved || saved.data.closed || saved.data.workerId !== state.workerId)
+          throw new ACPFailure('closed')
+        if (saved.data.promptKey !== key && (saved.data.promptKey || !await bindings.compareAndSwap(id, {
+          expectedVersion: saved.version,
+          data: { ...saved.data, promptKey: key },
+        }))) {
+          if ((await binding(id)).promptKey !== key)
+            throw new ACPFailure('conflict')
+        }
+      }
       const request: RunnerSubmit = {
         scope: state.workerScope,
         parentId: state.workerId,
@@ -1912,6 +1947,8 @@ export function createACPPlatform(deps: {
         },
         changeExecution: (execution: NonNullable<ACPPlatformRequest['execution']> & { acceptNewSession: true, historySummary?: string }) => protectedCall(async () => {
           const state = await binding(id)
+          if (state.singleTurn)
+            throw new ACPFailure('unsupported', { parameter: 'execution' })
           const { acceptNewSession, historySummary, ...changes } = execution
           if (acceptNewSession !== true)
             throw new ACPFailure('unsupported', { parameter: 'acceptNewSession' })
@@ -2088,9 +2125,11 @@ export function createACPPlatform(deps: {
         cancel: (id: string) => protectedCall(async () => unwrap(await getRunner().cancel(await receipt(id), id))),
       },
       sessions: {
-        /** 创建持久会话，可由相同主体在其他入口节点获取。 */
-        create: (request: ACPPlatformRequest, options?: { idempotencyKey?: string, historySummary?: string }) => protectedCall(async () => {
-          const { idempotencyKey, historySummary } = openOptionsSchema.parse(options ?? {})
+        /** 创建可跨入口节点读取的会话。独占单轮使用 `singleTurn`，并通过 `submit` 提交。 */
+        create: (request: ACPPlatformRequest, options?: z.input<typeof openOptionsSchema>) => protectedCall(async () => {
+          const { idempotencyKey, historySummary, singleTurn } = openOptionsSchema.parse(options ?? {})
+          if (singleTurn && request.execution?.mode !== 'task')
+            throw new ACPFailure('unsupported', { parameter: 'execution.mode' })
           const id = idempotencyKey
             ? hash(JSON.stringify([
                 'session',
@@ -2102,6 +2141,9 @@ export function createACPPlatform(deps: {
             const fingerprint = hash(JSON.stringify([
               platformRequestSchema.parse(request),
               historySummary,
+              ...(singleTurn
+                ? [true]
+                : []),
             ]))
             if (!await intents.compareAndSwap(id, {
               expectedVersion: undefined,
@@ -2110,11 +2152,19 @@ export function createACPPlatform(deps: {
               const previous = await intents.get(id)
               if (previous?.fingerprint !== fingerprint)
                 throw new ACPFailure('conflict')
-              if ((await bindings.get(id))?.closed)
+              const existing = await bindings.get(id)
+              if (existing?.closed)
                 throw new ACPFailure('closed')
+              if (singleTurn && existing?.promptKey) {
+                const prior = unwrap(await getRunner().find(existing.workerScope, controlKind, existing.promptKey))
+                if (prior)
+                  return sessionHandle(id)
+              }
             }
           }
-          const opened = await open(request, id, undefined, false, historySummary)
+          const opened = await open(request, id, undefined, singleTurn, historySummary)
+          if (singleTurn)
+            return sessionHandle(opened.id)
           try {
             await submit(opened.state, opened.id, 'open', undefined, id
               ? `open:${id}`
