@@ -71,6 +71,13 @@ export interface ACPPlatformPolicy {
   allowTools?: (scope: RunnerScope, agentId: string, toolIds: readonly string[]) => boolean | Promise<boolean>
   /** 创建应用控制的 HTTP MCP 入口。传入 Worker 生命周期，返回 signal 通知绑定到期或撤销。 */
   bindTools?: (scope: RunnerScope, sessionId: string, toolIds: readonly string[], signal: AbortSignal) => Promise<{ servers: McpServer[], revoke: () => void | Promise<void>, signal?: AbortSignal }>
+  /** 可选的实时正文出口。配置后正文片段不再写 Runner 事件表，失败只影响当前轮次的实时展示。 */
+  publishText?: (input: {
+    executionId: string
+    generation: string
+    sequence: number
+    text: string
+  }, signal: AbortSignal) => Promise<boolean>
   /** 在已授权的独占文字轮次注册显示能力。publish 按正文顺序写入 Runner，轮次结束后失效。 */
   openToolDisplay?: (input: {
     scope: RunnerScope
@@ -1318,6 +1325,13 @@ export function createACPPlatform(deps: {
     const terminalController = new AbortController()
     let toolDisplay: ReturnType<NonNullable<ACPPlatformPolicy['openToolDisplay']>>
     let acceptsDisplay = false
+    let displayPublished = false
+    let textOffset = 0
+    let fragmentSequence = 0
+    let replayAvailable = true
+    let replayPending = ''
+    let replayWriting: Promise<void> | undefined
+    const publishText = policy?.publishText
     function reserveDisplay(event: RunnerJson) {
       const bytes = Buffer.byteLength(JSON.stringify(event))
       if (interactionBytes + bytes > 2 * 1024 * 1024)
@@ -1413,9 +1427,42 @@ export function createACPPlatform(deps: {
       return writes
     }
     function flush() {
-      if (chunks.length) {
-        const text = chunks.splice(0).join('')
+      if (!chunks.length)
+        return
+      const text = chunks.splice(0).join('')
+      textOffset += text.length
+      if (!publishText) {
         emit({ type: 'text', text })
+        return
+      }
+      // 实时正文受独立字节预算约束，超额时保留已有前缀，仍按 Runner 预算保存最终输出。
+      if (!replayAvailable || bytes > 512 * 1024)
+        return
+      replayPending += text
+      replayWriting ??= drainReplay(publishText)
+    }
+    async function drainReplay(publish: NonNullable<ACPPlatformPolicy['publishText']>) {
+      // 展示通道与持久事件分开推进。慢连接只会合并下一批正文，不会延迟审批和结算。
+      const signal = AbortSignal.any([context.signal, turnController.signal])
+      try {
+        while (replayPending && replayAvailable && !signal.aborted) {
+          const text = replayPending
+          replayPending = ''
+          replayAvailable = await publish({
+            executionId: context.id,
+            generation: context.owner.generation,
+            sequence: ++fragmentSequence,
+            text,
+          }, signal)
+        }
+      }
+      catch {
+        replayAvailable = false
+        core.logger.warn('ACP live text delivery failed', { module: 'ai', executionId: context.id })
+      }
+      finally {
+        replayPending = ''
+        replayWriting = undefined
       }
     }
     if (interaction?.commands)
@@ -1521,11 +1568,17 @@ export function createACPPlatform(deps: {
               throw new ACPFailure('closed')
             if (!toolIds.includes(tool))
               throw new ACPFailure('unsupported')
-            const event = { type: 'tool-display', tool, content }
+            flush()
+            const event = {
+              type: 'tool-display',
+              tool,
+              content,
+              textOffset,
+            }
             if (Buffer.byteLength(JSON.stringify(event)) > 8192 || !reserveDisplay(event))
               throw new ACPFailure('output')
-            flush()
             await emit(event)
+            displayPublished = true
           },
         })
         acceptsDisplay = toolDisplay !== undefined
@@ -1599,8 +1652,14 @@ export function createACPPlatform(deps: {
           text: response.text,
         }, context.signal)
       }
+      // 有内嵌展示时，最终正文须保留各消息的全文，才能通过持久化的字符偏移重建夹在文字间的展示。
+      const text = displayPublished
+        ? response.events.map(({ update }) => update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text'
+            ? update.content.text
+            : '').join('')
+        : response.text
       return json({
-        text: response.text,
+        text,
         stopReason: response.stopReason,
         ...(parsed !== undefined && { json: parsed }),
         ...(artifacts.length && { artifacts }),

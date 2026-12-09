@@ -223,6 +223,8 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 受管工作台通过 `scoped.tasks.events(taskId, after, limit)` 按序号读取展示事件。原有流式文本、工具摘要和审批之上，Agent 提供内容时可出现 `thought`、`plan`、`commands`、`config` 和带 `content` 的工具更新。按工具 ID 合并更新。终端日志由可信服务端的 `acpPolicy.readTerminal` 提供，回调需核验当前主体、会话及已存在终端的归属。
 
+需要短期正文续传的可信宿主可设置 `acpPolicy.publishText`。回调收到 `executionId`、Worker `generation`、正整数 `sequence`、正文及取消信号。配置后从专用展示通道读取正文，Runner 仍保存工具、权限和最终结果。返回 `false` 或抛错会停止本轮的展示写入，正文出口不参与结算。内嵌展示使用 `tool-display.textOffset` 指明在完整正文中的字符位置。示例见 [Agent 双 Worker 部署](https://github.com/hai-series/hai-framework/blob/main/apps/agent/deploy/README.md)。
+
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。
 
 对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#acp-controls) 提供。
