@@ -2,6 +2,8 @@
 
 [简体中文](feedback.md) · [日本語](feedback.ja.md) · [API reference](../function/feedback.en.md) · [Data structures](../data/feedback.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry point
 
 Place `config/_feedback.yml` in the application's server configuration directory. The admin console loads it through Core and validates it with `FeedbackConfigSchema` at startup. For a standalone integration, connect RelDB first and call `feedback.init(config)`. The API becomes available after initialization succeeds. Restart the Feedback service instances after changing the application ID, limits, capture, or retention settings.
@@ -93,6 +95,8 @@ The host connects the database, resolves permissions and business scope, and con
 | Retention | `retention.days` in `_feedback.yml`. | Expired reports disappear from views and the service cleans them up in batches. |
 
 [RelDB configuration](reldb.en.md) · [Permissions and evidence](../function/feedback.en.md#permissions) · [Data retention](../data/feedback.en.md#retention)
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

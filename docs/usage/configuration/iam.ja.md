@@ -2,6 +2,8 @@
 
 [简体中文](iam.md) · [English](iam.en.md) · [設定ガイド](README.ja.md) · [API リファレンス](../function/iam.ja.md) · [データ構造](../data/iam.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 IAM を有効にした生成プロジェクトでは、サーバーのワークスペースにある `config/_iam.yml` に設定を保存します。起動コードは `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` でファイルをロードし、`core.config.getOrThrow('iam')` で取得した設定とランタイム依存先を `iam.init()` に渡します。RelDB と Cache を先に初期化します。Crypto は初期化済みのものを再利用し、必要に応じて IAM が初期化します。変更後はサービスを再起動し、初期化に成功してから認証リクエストを受け付けます。[依存関係と起動順序](../function/iam.ja.md#module-dependencies)

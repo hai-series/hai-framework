@@ -1,10 +1,10 @@
 # @h-ai/payment
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/audit](../audit/README.en.md) · [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A unified payment module for WeChat Pay, Alipay, and Stripe, with provider-based server processing and payment initiation across clients.
+
+[Framework home](../../README.en.md) · [@h-ai/audit](../audit/README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -39,6 +39,8 @@ WeChat Pay and Alipay API responses are signature-verified. Stripe notifications
 See the [data reference](../../docs/usage/data/payment.en.md) for provider state, merchant order mappings and notification idempotency.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/payment typecheck

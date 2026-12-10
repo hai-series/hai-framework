@@ -43,9 +43,11 @@ export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
 
 `pnpm dev` を起動して、端末に表示されるアドレスの `/api/status` にアクセスします。HTTP 200、`X-Request-Id`、`{"success":true,"data":{"status":"ready"}}` を確認します。 [権限の確認](../getting-started/kit.ja.md)
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 API ごとに引数、戻り値、組み込み方法を確認できます。いずれの利用例も注文運用コンソールを使います。導入からデプロイまでの手順は上のチュートリアルを参照してください。
 

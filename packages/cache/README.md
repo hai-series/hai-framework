@@ -1,10 +1,10 @@
 # @h-ai/cache
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 统一缓存模块，通过 `cache` 对象提供 KV / Hash / List / Set / ZSet / 分布式锁 操作，支持内存与 Redis 两种后端。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -33,6 +33,8 @@ pnpm add @h-ai/cache
 查看[数据结构](../../docs/usage/data/cache.md)，了解Redis/内存的数据类型、键、TTL 和锁所有者。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/cache test

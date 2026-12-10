@@ -52,9 +52,11 @@ export async function loadAuthPolicy(baseUrl: string) {
 
 呼び出し元で `success` を確認し、`data` が利用できればログイン画面に現在の方式を表示します。設定に該当する認証フォームが必要なら [認証フォームの接続](#auth-actions)を参照してください。[公開設定の応答](../data/api-contract.ja.md#public-settings)で主要フィールドを確認できます。
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 <a id="client-lifecycle"></a>
 

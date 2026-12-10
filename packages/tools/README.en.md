@@ -1,8 +1,10 @@
 # @h-ai/tools
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools defines, validates, authorizes, and calls business tools in Node and the browser. Node applications can create and read artifacts using host file callbacks. To queue tool calls durably, install [Tools Runner](../tools-runner/README.en.md).
+
+[Framework home](../../README.en.md)
 
 ## Quick Start
 
@@ -29,6 +31,8 @@ The root entry provides `tools.define()` and `tools.createRegistry()`. Use `tool
 The current process holds tool definitions and registrations. The host stores artifact bytes, versions, and ownership. [In-process data and artifacts](../../docs/usage/data/tools.en.md)
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools

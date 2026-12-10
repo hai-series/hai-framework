@@ -55,9 +55,9 @@ finally {
 
 The script prints `Alice`. A missing or expired key returns a successful result with `null`. Use Redis if several processes need to share the cache. [Redis configuration](../configuration/cache.en.md)
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 The following snippets import `cache`. Snippets that log a result also install `@h-ai/core` and import `core`.
 

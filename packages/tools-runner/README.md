@@ -1,18 +1,10 @@
 # @h-ai/tools-runner
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · [Tools](../tools/README.md) · [Runner](../runner/README.md) · [AI 智能体](../ai/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools Runner 是“工具”和“Runner”之间的适配层：向下用 `@h-ai/tools` 定义、校验和授权工具，用 `@h-ai/runner` 的持久队列和固定容器执行；向上给 ACP/Agent 工作台、HTTP 路由和 AI 内置工具编排提供可恢复的调用回执。任务、事件和结果沿用 Runner 的表，产物字节由宿主文件接口保存。
 
-```text
-ACP/Agent 工作台、HTTP 路由、AI 内置编排
-        │  catalog / submit / inspect / cancel / invoke
-Tools Runner（服务、目录、两阶段授权、回执投影）
-        │  tools.define / registry、runner.submit / get / events
-@h-ai/tools  +  @h-ai/runner（RelDB、容器、额度）
-```
+[框架首页](../../README.md) · [Tools](../tools/README.md) · [Runner](../runner/README.md) · [AI 智能体](../ai/README.md)
 
 ## 快速开始
 

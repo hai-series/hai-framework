@@ -6,6 +6,8 @@
 
 [配置手册](README.md) · [数据结构](../data/reach.md) · [功能说明](../function/reach.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目把发送渠道、模板和免打扰规则放在 `config/_reach.yml`。应用启动时读取这份配置并传给 `reach.init()`。修改配置后重启应用。若使用模板、延迟发送或凭据通知，要先初始化数据库。
@@ -93,6 +95,8 @@
 | `queue.maxRetryDelayMs` | 整数，1000–86400000 毫秒 | `3600000` | 等待时长翻倍时的上限，须不小于 `retryDelayMs` |
 
 验证码等需要立即尝试发送的消息可传 `ignoreDnd: true`，并用 `sensitive: true` 让发送历史只保存投递元数据。两个选项均只作用于本次发送。IAM 通过 Reach 发送内置验证码、密码重置和初始设密邀请时会自动设置这两个选项。见[夜间通知示例](../function/reach.md#reach-quiet-hours)。
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

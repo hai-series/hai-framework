@@ -57,9 +57,11 @@ finally {
 
 `Alice` が表示されます。キーが存在しないか期限切れなら、`get` は成功結果の `data` に `null` を返します。複数プロセスで共有する場合は Redis を使います。 [Redis の設定](../configuration/cache.ja.md)
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 以降のコードでは `cache` を読み込みます。ログを使うコードでは `@h-ai/core` を追加して `core` も読み込みます。
 

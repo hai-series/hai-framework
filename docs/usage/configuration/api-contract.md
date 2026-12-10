@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 应用在共享 TypeScript 代码中声明操作并组合领域。本模块没有独立的 YAML 文件或环境变量。应用读取自己的功能开关后，可以选择要挂载的领域，客户端同时使用对应的契约。修改共享定义后，重新构建并部署使用它的服务端和客户端。 [声明路由](../function/api-contract.md#declare-routes) · [组合领域](../function/api-contract.md#compose-domains)

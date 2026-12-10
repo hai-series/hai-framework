@@ -2,9 +2,13 @@
 
 [Chinese source](storage.md) · [Data structures](../data/storage.en.md) · [API reference](../function/storage.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 At startup, the generated app reads `config/_storage.yml` with `core.config.get('storage')` and passes the result to `storage.init()`. To override a field with an environment variable, use the `HAI_STORAGE_` prefix. Local mode writes files to disk on the server. For several servers that must see the same files, use an S3-compatible service.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -40,6 +44,8 @@ Local and S3 storage use the same logging settings. Storage logs write operation
 | `operationLog.read` | Boolean | `false` | Log read operations. |
 | `operationLog.write` | Boolean | `true` | Log write operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the diagnostic summary. `0` omits the summary. |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

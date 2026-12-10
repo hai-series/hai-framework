@@ -1,8 +1,10 @@
 # @h-ai/feedback
 
-[English](README.en.md) · [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 用户提交反馈并在同一份反馈下与处理人员交流。首帖可以保存截图、近期日志、操作回放和录屏。双方可在回复和补充请求中发送文字、图片和文件，处理人员可更新状态。
+
+[框架首页](../../README.md)
 
 ## 快速开始
 

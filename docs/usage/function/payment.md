@@ -90,9 +90,11 @@ export async function startPayment(orderData: PaymentOrder) {
 }
 ```
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="providers"></a>
 

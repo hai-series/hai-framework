@@ -38,9 +38,9 @@ pnpm dev
 
 If the shell cannot find `hai` after installation, check that pnpm's global executable directory is on PATH. `create --defaults` rejects an existing destination.
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 <a id="projects"></a>
 

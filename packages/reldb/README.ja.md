@@ -1,10 +1,10 @@
 # @h-ai/reldb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 共通の `reldb` オブジェクトで SQLite、PostgreSQL、MySQL を操作するリレーショナルデータベースモジュールです。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -37,6 +37,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 接続プール、アプリテーブル、DDL の規約、トランザクション状態については[データ構造](../../docs/usage/data/reldb.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/reldb test

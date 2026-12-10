@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 `@h-ai/ui` は Svelte がマウントします。モジュール専用の `config/_ui.yml`、環境変数、初期化処理はありません。スタイルと自動インポートはフロントエンドのビルドで読み込み、テーマ、言語、ガイド、コンポーネントの設定はレイアウトやページから渡します。

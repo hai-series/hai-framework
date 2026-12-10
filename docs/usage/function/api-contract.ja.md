@@ -55,9 +55,11 @@ export const reportRoutes = { get }
 
 ルートグループと、個別にインポートできる Schema を定義できました。次に[アプリの契約を組み合わせ](#compose-domains)、サーバーへの接続方法を選びます。このページでは `r-42`（準備済みのレポート）、`r-99`（有効な形式だが存在しない ID）、`invalid`（無効な形式の ID）を使います。
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 <a id="declare-routes"></a>
 

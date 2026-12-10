@@ -58,9 +58,11 @@ if (!result.success)
   throw new Error(result.error.message)
 ```
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="call-options"></a>
 

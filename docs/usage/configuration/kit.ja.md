@@ -4,6 +4,8 @@
 
 [設定ハンドブック](README.ja.md) · [API リファレンス](../function/kit.ja.md) · [データ構造](../data/kit.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/create.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 CLI で生成した SvelteKit サービスは、Core で `config/_kit.yml` を読み込み、`KitConfigSchema` で検証します。`hooks.server.ts` で `http`、`cors`、有効な通信設定を `kit.createHandle()` に渡します。A2A を有効にするときは AI のプロトコルハンドラーと認証も渡します。鍵リングと共有鍵レジストリはサーバー側で指定します。ブラウザーが受け取るのは必要な公開通信設定です。 [フックの引数](../function/kit.ja.md#host-options)

@@ -1,10 +1,10 @@
 # @h-ai/runner
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · [Relational database](../reldb/README.en.md) · [AI agents](../ai/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Runner executes managed agent workers and tool jobs on Node.js. API nodes submit work, read status, and request cancellation. Executor nodes claim work and own its containers. A relational database shares tasks, leases, events, and execution results.
+
+[Framework home](../../README.en.md) · [Relational database](../reldb/README.en.md) · [AI agents](../ai/README.en.md)
 
 ## Quick Start
 

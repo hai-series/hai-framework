@@ -4,9 +4,13 @@
 
 [简体中文](core.md) · [English](core.en.md) · [設定 API](../function/core.ja.md#config-api)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 Node の起動時に `core.init({ configDir: './config' })` を実行すると、`config/_core.yml` が読み込まれます。検証に通った値は `core` という名前で取得できます。たとえば `HAI_CORE_NAME` で YAML の名前を上書きできます。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -42,6 +46,8 @@ Serv では `config/_serv.yml` の `http.access`、SvelteKit では `config/_kit
 | `rules[].id`、`rules[].paths` | 必須                     | 一意の ID（1～64 文字）と 1～100 件のパス（各 1～2048 文字）。配布先の接頭辞も含めます。末尾の `/**` は配下のパスにも一致                                                                                             |
 | `rules[].methods`             | `[]`                     | 空配列はすべてのメソッドに一致。`GET` だけを指定した場合、`HEAD` は別途指定                                                                                         |
 | `rules[].encryption`          | サービスの通信設定を使用 | `required` は Hai のリクエスト暗号化を必須にし、`disabled` は通常の HTTP リクエスト形式を使います。同一パス・メソッドに指定が競合するとチェック関数を作成できません |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

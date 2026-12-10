@@ -1,10 +1,10 @@
 # @h-ai/core
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/core` is the shared foundation of Hai Framework. It gives applications and framework modules consistent configuration, errors, logging, and internationalization. Utilities work directly; call `core.init()` when a Node application needs file configuration.
+
+[Framework home](../../README.en.md)
 
 ## Quick Start
 

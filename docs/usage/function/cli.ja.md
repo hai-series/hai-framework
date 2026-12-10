@@ -40,9 +40,11 @@ pnpm dev
 
 導入後に `hai` が見つからない場合は、pnpm のグローバル実行ファイルのディレクトリーを PATH に追加します。`create --defaults` は、同名の作成先がある場合にエラーを返します。
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 <a id="projects"></a>
 

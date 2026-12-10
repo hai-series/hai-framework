@@ -42,9 +42,9 @@ process.stdout.write(`${response.status} ${await response.text()}\n`)
 
 HTTP 200 and `{"status":"ok"}` show that the app handles requests. Next, give it a business contract. [Order console tutorial](../getting-started/serv.en.md)
 
-<a id="api-reference"></a>
+<a id="api-reference-by-task"></a>
 
-## API reference by task
+## API Reference
 
 Use the interface tables to look up options, defaults, return values, and errors. Examples use operations from the Orders Console.
 

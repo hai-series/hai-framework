@@ -41,9 +41,11 @@ pnpm dev
 
 安装 CLI 后若终端找不到 `hai`，先检查 pnpm 的全局可执行文件目录是否在 PATH 中。已有同名目录时，`create --defaults` 会拒绝创建。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="projects"></a>
 

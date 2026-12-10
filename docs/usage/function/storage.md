@@ -103,9 +103,11 @@ export async function uploadImage(key: string, file: File) {
 
 > 注意：`@h-ai/storage` 不内置 HTTP 路由；请在应用层自行实现签名 URL API。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 下面的场景代码从本页最小接入中导入模块。服务端文件、目录和签名操作在初始化成功后、关闭前运行；`storage.checksum` 和 `storage.client` 无需初始化。返回 `HaiResult` 时先检查 `success`；失败分支返回原结果，成功分支再读取 `data`。未给出函数声明的场景是应用异步业务函数内的片段。各场景使用独立测试数据，不能把相邻片段当成无需清理的生产脚本。
 

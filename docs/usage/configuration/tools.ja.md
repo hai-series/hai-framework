@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 アプリが Tools のファクトリーにオプションを直接渡します。`tools.define()` で入力 Schema、処理関数、タイムアウトを設定し、`tools.createRegistry()` でレジストリの `authorize` を指定します。成果物ツールには信頼済みの主体とホストのファイル操作を渡します。 [呼び出し引数](../function/tools.ja.md#call-options) · [成果物の利用例](../function/tools.ja.md#artifact-example)

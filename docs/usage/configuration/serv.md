@@ -4,6 +4,8 @@
 
 [配置手册](README.md) · [功能说明](../function/serv.md) · [数据结构](../data/serv.md) · [订单运营台教程](../getting-started/serv.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 CLI 生成的独立 API 服务用 Core 加载 `config/_serv.yml`，并通过 `ServConfigSchema` 校验。服务端将 `http`、`cors` 和启用的 `transport` 传给 `serv.createApp()`。传输加密还需服务端密钥环和共享密钥登记存储。A2A 和实时语音启用后，由应用注入 AI、IAM 与业务授权所需的运行时依赖。服务端将解析后的 `server.host` 和 `server.port` 传给 `serv.listen()`。 [应用工厂参数](../function/serv.md#host-options)

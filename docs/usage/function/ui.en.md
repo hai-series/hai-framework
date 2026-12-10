@@ -63,9 +63,9 @@ import { Button } from '@h-ai/ui/components/primitives/index'
 import { THEMES, ui } from '@h-ai/ui/theme'
 ```
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 UI has no init/close lifecycle. Svelte owns component mounting. Each task lists interfaces and example inputs/results; callbacks, authorization and persistence belong to the host. Advanced walkthroughs remain partially translated and link to the corresponding Chinese section.
 

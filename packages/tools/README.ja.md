@@ -1,8 +1,10 @@
 # @h-ai/tools
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools は Node.js とブラウザーで業務ツールを定義、検証、認可して呼び出します。Node.js ではホストのファイル操作で成果物を扱えます。ツールを永続キューに投入する場合は [Tools Runner](../tools-runner/README.ja.md) を使用します。
+
+[フレームワークのホーム](../../README.ja.md)
 
 ## クイックスタート
 
@@ -29,6 +31,8 @@ pnpm add @h-ai/tools zod@^4
 現在のプロセスが定義と登録情報を保持します。成果物の内容、バージョン、所有者はホストが管理します。 [プロセス内データと成果物](../../docs/usage/data/tools.ja.md)
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools

@@ -54,9 +54,9 @@ finally {
 `local` records the send in development and tests. A `messageId` starting with `console-` confirms the local call worked. Use `reach.isInitialized` to check whether the process has any providers and `reach.config` to read the active settings with credentials and header values masked. See the [local configuration example](../configuration/reach.en.md#reach-example-local) for the file version.
 
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 Run the remaining examples on the server. Pass the [Reach configuration](../configuration/reach.en.md#configuration-fields) to `reach.init()` and check the result. See the [dependencies](#module-dependencies) for each feature’s prerequisites.
 

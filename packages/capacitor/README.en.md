@@ -1,10 +1,10 @@
 # @h-ai/capacitor
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/api-client](../api-client/README.en.md) · [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A Capacitor native bridge for hai Framework mobile apps, with a unified API for secure token storage, device information, push notifications, camera, and status bar access.
+
+[Framework home](../../README.en.md) · [@h-ai/api-client](../api-client/README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -33,6 +33,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/capacitor.en.md) for native preferences, credentials, photos and push tokens.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/capacitor test

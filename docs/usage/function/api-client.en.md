@@ -79,9 +79,9 @@ Check the startup result and use `data` when it succeeds. Connect `signIn(input)
 
 If the sign-in page needs to know which forms to show, call `data.readSignInPolicy()` after startup. It sends `GET /api/v1/auth/config` without requiring sign-in. Check `success` before reading `data`. A successful response can have `data: null` when no public policy is available. [Public settings fields](../data/api-contract.en.md#public-settings)
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 <a id="client-lifecycle"></a>
 ### Create an isolated client with `apiClient.create(contract)`

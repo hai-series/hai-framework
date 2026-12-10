@@ -74,10 +74,12 @@ finally {
 
 手动触发可以在扫描器启动前使用。常驻服务在初始化成功后用 `start()` 开启定时扫描，关停时先等待 `scheduler.close()`，再关闭 RelDB。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 <a id="task-definitions"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="hooks"></a>
 

@@ -6,11 +6,15 @@
 
 [配置手册](README.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目将缓存设置写在 `config/_cache.yml`。应用启动时通过 Core 读取缓存配置并传给 `cache.init()`。模板在未指定后端时采用 `memory`，并填写 `keyPrefix: 'hai:'`。生成的 `.env.prod` 将后端设为 Redis。用环境变量覆盖时使用 `HAI_CACHE_` 前缀，例如 `HAI_CACHE_TYPE` 或 `HAI_CACHE_KEYPREFIX`。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。
 
 `type: memory` 把缓存放在当前进程，服务重启后数据消失。多台服务需要共用登录会话、任务锁或限流计数时，给它们配置同一套 Redis 和相同的业务键前缀。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -40,6 +44,8 @@
 | `maxRetries`                | `type=redis`  | `3`           | 最大重试次数。非负整数                                                |
 | `retryDelay`                | `type=redis`  | `50`          | 重试间隔基数（毫秒）；实际间隔 = retryDelay × 重试次数。非负整数      |
 | `readOnly`                  | 单机、Sentinel | `false`       | 连接数据节点时发送 Redis `READONLY`。写权限由 Redis ACL 决定。Cluster 按节点角色管理此选项，默认从主节点读取 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

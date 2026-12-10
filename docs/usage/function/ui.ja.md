@@ -65,9 +65,11 @@ import { Button } from '@h-ai/ui/components/primitives/index'
 import { THEMES, ui } from '@h-ai/ui/theme'
 ```
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 UI に init/close はありません。Svelte がマウントを管理します。各機能で入出力と例を示し、認可と保存はホストが担当します。詳細手順の未訳部分は対応する中国語節へリンクします。
 

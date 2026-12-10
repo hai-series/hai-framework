@@ -1,18 +1,10 @@
 # @h-ai/tools-runner
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークホーム](../../README.ja.md) · [Tools](../tools/README.ja.md) · [Runner](../runner/README.ja.md) · [AI エージェント](../ai/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools Runner は「ツール」と「Runner」の間のアダプターです。下位では `@h-ai/tools` でツールを定義・検証・認可し、`@h-ai/runner` の永続キューと固定コンテナーで実行します。上位では ACP/Agent ワークベンチ、HTTP ルート、AI 組み込みオーケストレーションに、再開可能な呼び出し受領情報を提供します。ジョブ、イベント、結果は Runner の表を使い、成果物のバイトはホストのファイルインターフェースが保存します。
 
-```text
-ACP/Agent ワークベンチ、HTTP ルート、AI 組み込みオーケストレーション
-        │  catalog / submit / inspect / cancel / invoke
-Tools Runner（サービス、カタログ、2 段階認可、受領情報の投影）
-        │  tools.define / registry、runner.submit / get / events
-@h-ai/tools  +  @h-ai/runner（RelDB、コンテナー、実行枠）
-```
+[フレームワークのホーム](../../README.ja.md) · [Tools](../tools/README.ja.md) · [Runner](../runner/README.ja.md) · [AI エージェント](../ai/README.ja.md)
 
 ## クイックスタート
 

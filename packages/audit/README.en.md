@@ -1,10 +1,10 @@
 # @h-ai/audit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Record, query, clean up and aggregate audit events in a Node.js service. Audit uses `@h-ai/reldb` for persistence and supports optional private archives and alerts.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
 
 ## Quick Start
 
@@ -35,6 +35,8 @@ Use `audit.countByOutcome(filters)` to count successful, failed, and denied even
 RelDB stores events and alert claims. Private Storage keeps archives. Database triggers enforce the configured minimum retention period. The database stores event times as Unix milliseconds and the API returns `Date`. See the [data reference](../../docs/usage/data/audit.en.md).
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/audit test

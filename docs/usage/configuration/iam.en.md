@@ -2,6 +2,8 @@
 
 [简体中文](iam.md) · [日本語](iam.ja.md) · [Configuration guide](README.en.md) · [API reference](../function/iam.en.md) · [Data structures](../data/iam.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Generated projects with IAM enabled store settings in `config/_iam.yml` in the server workspace. Startup loads the file through `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })`, reads `core.config.getOrThrow('iam')`, and passes the settings and runtime dependencies to `iam.init()`. Initialize RelDB and Cache first. IAM reuses Crypto or initializes it when needed. Restart the generated service to apply changes and wait for successful initialization before accepting authentication requests. [Dependencies and startup order](../function/iam.en.md#module-dependencies)

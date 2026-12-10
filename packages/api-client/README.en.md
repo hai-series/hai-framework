@@ -1,10 +1,10 @@
 # @h-ai/api-client
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/api-contract](../api-contract/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A typed HTTP client for browsers, Node.js, and mobile apps. It calls endpoints using a shared oRPC/OpenAPI contract and supports credential storage, automatic refresh, application-layer encryption, and request observation. Supply Fetch through the runtime or inject a compatible implementation.
+
+[Framework home](../../README.en.md) · [@h-ai/api-contract](../api-contract/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md)
 
 ## Quick Start
 

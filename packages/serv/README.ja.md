@@ -1,12 +1,12 @@
 # @h-ai/serv
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/ai](../ai/README.ja.md) · [@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/iam](../iam/README.ja.md) · [@h-ai/storage](../storage/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 hai-framework の API サービスランタイム。公開 HTTP App 抽象を通じて `@h-ai/api-contract` を複数プラットフォームから使える HTTP API として提供します。Hono は内部実装です。
 
 `@h-ai/serv` から `serv` をインポートし、`serv.createApp()` で HTTP アプリを作成して `serv.listen()` で待ち受けを開始します。独自のラッパーの型を指定する場合は、同じ入口から `ServFunctions` をインポートできます。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/ai](../ai/README.ja.md) · [@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/iam](../iam/README.ja.md) · [@h-ai/storage](../storage/README.ja.md)
 
 ## クイックスタート
 
@@ -47,6 +47,8 @@ pnpm add @h-ai/serv @h-ai/api-contract
 セッション Cookie、静的ファイル、リクエストのデータの保存先については[データ構造](../../docs/usage/data/serv.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/serv test

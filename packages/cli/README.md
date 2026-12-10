@@ -1,8 +1,10 @@
 # @h-ai/cli
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md) · [框架首页](../../README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 用 `hai` 创建应用、添加模块、生成基础代码，并构建 Web、API 与原生制品。完整操作流程和配置含义见[使用指南](../../docs/usage/README.md)。
+
+[框架首页](../../README.md)
 
 ## 快速开始
 
@@ -34,7 +36,7 @@ pnpm add -g @h-ai/cli@latest
 
 ## 开发测试
 
-在框架仓库使用当前源码：
+在仓库根目录执行。
 
 ```sh
 pnpm --filter @h-ai/cli typecheck

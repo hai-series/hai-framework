@@ -41,9 +41,9 @@ export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
 
 Run `pnpm dev` and request `/api/status` at the address printed in the terminal. Expect HTTP 200, `X-Request-Id`, and `{"success":true,"data":{"status":"ready"}}`. [Permission checks](../getting-started/kit.en.md)
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 Look up API inputs, return values, and integration options. Each scenario uses Orders Console. The tutorial above walks through the app from installation to deployment.
 

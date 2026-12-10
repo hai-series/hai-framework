@@ -2,6 +2,8 @@
 
 [简体中文](audit.md) · [English](audit.en.md) · [データ構造](../data/audit.ja.md) · [API リファレンス](../function/audit.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 生成されたアプリは `core.config.get('audit')` で `config/_audit.yml` を読み込み、RelDB に接続した後で設定を `audit.init()` に渡します。環境変数で上書きする場合はプレフィックス `HAI_AUDIT_` を使います。変更は次回の初期化が成功した時点で反映されます。[設定の読み込み順（中国語）](runtime.md#配置从哪里来)を参照してください。

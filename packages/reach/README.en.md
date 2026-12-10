@@ -1,10 +1,10 @@
 # @h-ai/reach
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A notification module supporting multiple providers (email, SMS, API callbacks) at once. Templates bind to providers for scenario-based routing. Includes do-not-disturb (DND) policies and configuration-defined templates.
+
+[Framework home](../../README.en.md) · [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
 
 ## Quick Start
 
@@ -33,6 +33,8 @@ Pass `ignoreDnd: true` to `reach.send()` to try sending a code immediately. Pass
 See the [data reference](../../docs/usage/data/reach.en.md) for notification jobs, results, dead letters, idempotency records and shared locks.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/reach test

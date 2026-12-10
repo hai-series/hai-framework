@@ -141,9 +141,11 @@ finally {
 
 第二条运行命令只启用受理角色，故意让同样的任务停在 `queued`。它按幂等键找回任务，再以完整回执请求取消，输出 `status: queued -> cancelled` 和 `next: 0`。要跨进程重启继续查，使用持久的 [Runner 数据库配置](../configuration/runner.md) 并保存相同的幂等键。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 Tools Runner 只有两个入口，能力按下面 6 项来查：
 

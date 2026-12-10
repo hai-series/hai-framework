@@ -2,9 +2,13 @@
 
 [Chinese source](scheduler.md) · [Data structures](../data/scheduler.en.md) · [API reference](../function/scheduler.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Load `config/_scheduler.yml` and connect RelDB before initializing the scheduler. Scheduler requires a database. All scheduler processes in a deployment use the same database.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -26,6 +30,8 @@ The shared database records who owns each execution and when that ownership expi
 If the node stops renewing, a later scan can handle the execution once its last lease expires. Another node can claim work that has yet to start. For work that has started, takeover requires declared idempotency and remaining attempts. Otherwise, the execution becomes `unknown` and needs review of the external outcome. The former owner loses the ability to commit a final result.
 
 For example, if a node claims a task at 12:00:00, renews at 12:00:20, then goes offline, an eligible execution can be taken over from 12:01:20 onward. A shorter lease helps detect unavailable nodes sooner and makes temporary database or process pauses more likely to cause lease loss. A task can run past one lease period as long as renewal succeeds. API and JavaScript handlers use their own `timeout` for each attempt.
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

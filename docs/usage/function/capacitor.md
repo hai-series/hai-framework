@@ -60,9 +60,11 @@ if (failures.length)
   throw new AggregateError(failures, 'Native preference operation failed')
 ```
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="call-options"></a>
 

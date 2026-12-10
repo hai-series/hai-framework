@@ -1,10 +1,10 @@
 # @h-ai/api-client
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/api-contract](../api-contract/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 面向浏览器、Node.js 和移动应用的类型化 HTTP 客户端。它按共享的 oRPC/OpenAPI 契约调用接口，支持凭据存储、自动刷新、应用层加密和请求观察。运行环境须提供 Fetch，也可注入兼容实现。
+
+[框架首页](../../README.md) · [@h-ai/api-contract](../api-contract/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md)
 
 ## 快速开始
 

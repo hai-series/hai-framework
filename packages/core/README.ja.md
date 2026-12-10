@@ -1,10 +1,10 @@
 # @h-ai/core
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/core` は Hai Framework の共通基盤です。アプリケーションと他のモジュールに、設定、エラー、ログ、国際化の共通機能を提供します。ツールはそのまま利用でき、Node アプリでファイル設定が必要な場合に `core.init()` を呼びます。
+
+[フレームワークのホーム](../../README.ja.md)
 
 ## クイックスタート
 
@@ -37,6 +37,8 @@ Node の起動時に `core.init({ configDir: './config' })` を呼び出し、`c
 [ワーカースレッド](../../docs/usage/function/core.ja.md#worker-api)
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 リポジトリールートで実行します（PowerShell は `pnpm.cmd`）。
 

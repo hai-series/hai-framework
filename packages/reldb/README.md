@@ -1,10 +1,10 @@
 # @h-ai/reldb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 关系型数据库访问模块，通过统一的 `reldb` 对象访问 SQLite、PostgreSQL、MySQL。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -41,6 +41,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 查看[数据结构](../../docs/usage/data/reldb.md)，了解连接池、应用表、DDL 约定与事务状态。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/reldb test

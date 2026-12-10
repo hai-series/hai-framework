@@ -2,6 +2,8 @@
 
 [English](feedback.en.md) · [日本語](feedback.ja.md) · [功能说明](../function/feedback.md) · [数据结构](../data/feedback.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 在应用的服务端配置目录放置 `config/_feedback.yml`。管理台启动时由 Core 读取文件并用 `FeedbackConfigSchema` 校验。独立集成应先连接 RelDB，再调用 `feedback.init(config)`。初始化成功后，API 才能提交和读取反馈。修改应用标识、发送上限、采集或保留期限后需要重启 Feedback 服务实例。
@@ -93,6 +95,8 @@
 | 保留期限 | `_feedback.yml` 的 `retention.days` | 到期后停止显示，并由服务分批清理。 |
 
 [RelDB 配置](reldb.md) · [权限及首帖现场](../function/feedback.md#permissions) · [数据保留](../data/feedback.md#retention)
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

@@ -8,6 +8,8 @@
 
 <a id="configuration-sources"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 CLI 从工程根的 `hai.json` 读取 `deploy` 对象。工作区工程向 `hai deploy` 传入实际的服务目录，以便读取该服务的依赖和 `config/_*.yml`。CLI 用 `--env` 或交互提示确定本次模式，非交互时须传 `--env`。目标目录中须存在 `.env.<模式>`，文件可以为空。默认环境目录取服务自己的 `.env` 所在目录或工作区根，可用 `--env-dir` 指定。 [CLI 工程配置](cli.md)

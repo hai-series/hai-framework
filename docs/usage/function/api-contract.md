@@ -56,9 +56,11 @@ export const reportRoutes = { get }
 
 此时已得到一个路由组和可分别导入的 Schema。接下来[组合应用契约](#compose-domains)，再选择一种服务端接入方式。本页的测试数据固定为 `r-42`（报告就绪）、`r-99`（编号有效但查不到报告）和 `invalid`（编号格式无效）。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="declare-routes"></a>
 

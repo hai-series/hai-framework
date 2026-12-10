@@ -1,10 +1,10 @@
 # @h-ai/datapipe
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A data processing pipeline module for text cleaning (`clean`), chunking (`chunk`), and composable pipelines (`pipeline`). Pure functions; no initialization required.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -31,6 +31,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/datapipe.en.md) for cleaning results, text chunks and application-owned storage.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/datapipe test

@@ -1,8 +1,10 @@
 # @h-ai/deploy
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Deploy existing images or Vercel prebuilt output, including complete offline bundles, selected service updates, SSH automation and platform upload scripts. The SDK consumes artifacts; CLI --build explicitly orchestrates build then deployment.
+
+[Framework home](../../README.en.md)
 
 ## Quick Start
 
@@ -39,6 +41,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/deploy.en.md) for artifacts, successful baselines, state, environment files and middleware data.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```sh
 pnpm --filter @h-ai/deploy typecheck

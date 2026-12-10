@@ -6,6 +6,8 @@
 
 [設定一覧](README.ja.md) · [データ構造](../data/reach.ja.md) · [API リファレンス](../function/reach.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 生成したプロジェクトでは、送信チャネル、テンプレート、通知を控える時間帯を `config/_reach.yml` に書きます。アプリは起動時に設定を読み、`reach.init()` に渡します。設定を変えたらアプリを再起動します。テンプレート、遅延配信、認証情報の通知を使う場合は、先にデータベースに接続します。
@@ -93,6 +95,8 @@
 | `queue.maxRetryDelayMs` | 整数、1000–86400000 ミリ秒 | `3600000` | 倍増していく待機時間の上限。`retryDelayMs` 以上 |
 
 通知を控える時間帯にも即時送信を試みる場合は、`reach.send()` に `ignoreDnd: true` を渡します。`sensitive: true` を指定すると、履歴には配信メタデータだけが残ります。どちらの指定もその送信に適用されます。IAM の組み込みの確認コード、パスワード再設定、初期設定の招待では両方を自動で指定します。[通知を控える時間帯の例](../function/reach.ja.md#reach-quiet-hours)を参照してください。
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

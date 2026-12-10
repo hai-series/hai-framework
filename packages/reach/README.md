@@ -1,10 +1,10 @@
 # @h-ai/reach
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 用户触达模块，支持同时注册多个 Provider（邮件、短信、API 回调等），通过模板绑定 Provider 实现按场景路由发送。内置免打扰（DND）机制，支持通过配置文件定义模板。
+
+[框架首页](../../README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
 
 ## 快速开始
 
@@ -33,6 +33,8 @@ pnpm add @h-ai/reach
 查看[数据结构](../../docs/usage/data/reach.md)，了解通知任务、结果、死信、幂等记录和共享锁。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/reach test

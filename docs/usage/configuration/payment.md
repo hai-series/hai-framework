@@ -6,11 +6,15 @@
 
 [配置手册](README.md) · [功能说明](../function/payment.md) · [数据结构](../data/payment.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目把付款渠道的设置放在 `config/_payment.yml`。在应用启动代码中用 `core.config.get('payment')` 读取并传给 `payment.init()`。生成项目需自行接入这一步。用环境变量覆盖时使用 `HAI_PAYMENT_` 前缀，例如 `HAI_PAYMENT_WECHAT_APIV3KEY`。修改会在应用重新加载配置并初始化支付模块后生效。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。
 
 应用按需配置微信支付、支付宝和 Stripe。收到渠道的支付通知时，服务端把原始通知交给 `payment.handleNotify()` 验签，再核对付款状态、订单号、金额与币种，提交业务事务后向渠道确认。Stripe 启动时先连接共享数据库。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -40,6 +44,8 @@
 | `stripe.successUrl`              | 必填        | 托管 Checkout 完成后的可信跳转地址，可含 {CHECKOUT_SESSION_ID}。可填字符串，URL                |
 | `stripe.cancelUrl`               | 可省略      | 托管 Checkout 取消按钮的可信跳转地址；省略时不显示返回按钮。可填字符串，URL                    |
 | `stripe.webhookToleranceSeconds` | `300`       | stripe：Webhook 时间戳允许偏差，单位秒。正整数                                                 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

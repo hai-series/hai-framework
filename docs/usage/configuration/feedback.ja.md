@@ -2,6 +2,8 @@
 
 [简体中文](feedback.md) · [English](feedback.en.md) · [API リファレンス](../function/feedback.ja.md) · [データ構造](../data/feedback.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 アプリのサーバー側の設定ディレクトリに `config/_feedback.yml` を置きます。管理コンソールは起動時に Core でファイルを読み込み、`FeedbackConfigSchema` で検証します。独自に組み込む場合は RelDB に接続してから `feedback.init(config)` を呼びます。初期化の成功後に API で送信や参照ができます。アプリ ID、送信や収集の上限、保存期間を変更した後は Feedback を実行しているサービスを再起動します。
@@ -93,6 +95,8 @@
 | 保存期間 | `_feedback.yml` の `retention.days` | 期限の過ぎた投稿は参照できなくなり、サービスが分割して削除します。 |
 
 [RelDB の設定](reldb.ja.md) · [権限と初回投稿の資料](../function/feedback.ja.md#permissions) · [データの保持](../data/feedback.ja.md#retention)
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

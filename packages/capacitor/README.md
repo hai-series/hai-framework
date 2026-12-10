@@ -1,10 +1,10 @@
 # @h-ai/capacitor
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/api-client](../api-client/README.md) · [@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Capacitor 原生桥接模块，为 hai Framework 移动应用提供原生安全 Token 存储、设备信息、推送通知、相机与状态栏等能力的统一封装。
+
+[框架首页](../../README.md) · [@h-ai/api-client](../api-client/README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -37,6 +37,8 @@ pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
 查看[数据结构](../../docs/usage/data/capacitor.md)，了解原生 Preferences、认证凭据、照片与推送令牌。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/capacitor test

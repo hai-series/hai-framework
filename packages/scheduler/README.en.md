@@ -1,10 +1,10 @@
 # @h-ai/scheduler
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Use `scheduler` for scheduled or manual jobs. Register an HTTP or trusted JavaScript handler, or supply the application's `hooks.onTaskExecute` at startup. The shared database stores definitions, execution receipts, and attempt logs.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/reldb](../reldb/README.en.md)
 
 ## Quick Start
 
@@ -31,6 +31,8 @@ See the [configuration reference](../../docs/usage/configuration/scheduler.en.md
 See the [data reference](../../docs/usage/data/scheduler.en.md) for tasks, execution logs, distributed leases and recovery state.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/scheduler test

@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 Tools Runner 没有自己的配置文件，配置分三层：
@@ -76,6 +78,8 @@ config/_runner.yml        → RelDB + Runner（节点、执行角色、环境、
 | `leaseMs`、`pollMs` | 工具任务的租约与执行节点轮询间隔 |
 
 完整字段见 [Runner 配置](runner.md#configuration-fields)、[容器环境](runner.md#容器引擎与环境) 和 [工具额度](runner.md#工具任务资源)。
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

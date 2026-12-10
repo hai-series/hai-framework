@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 `@h-ai/api-client` に専用の設定ファイルや環境変数の接頭辞はありません。アプリが実行時設定を読み取り、資格情報の保存先と通信方式を選び、`apiClient.init(config)` または独立したインスタンスの `client.init(config)` に渡します。読み込みの優先順位と変更の反映時期はアプリが決めます。初期化の引数、必須条件、既定値は[呼び出しオプション](../function/api-client.ja.md#call-options)を参照してください。
@@ -29,6 +31,8 @@ Serv の API 接頭辞と通信設定はアプリの `config/_serv.yml` に記�
 Kit アプリでは、SvelteKit のルートが API のマウント先を決め、Kit のサーバー側認証が Cookie を処理し、`kit.createHandle` に通信の暗号化処理を組み込みます。[Kit の設定](kit.ja.md)、[Kit の認証](../function/kit.ja.md#auth)、[Kit の通信暗号化](../function/kit.ja.md#transport)を参照してください。
 
 <a id="mobile-api-base-example"></a>
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

@@ -4,6 +4,8 @@
 
 [中国語](datapipe.md) · [English](datapipe.en.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 Datapipe に `_datapipe.yml`・`_clean.yml`・`_chunk.yml` はありません。AI 知識取り込みは `config/_ai.yml` の `knowledge.cleanOptions`・`knowledge.chunkOptions` を読み、直接の clean/chunk はコード引数を使います。
@@ -20,6 +22,8 @@ AI のナレッジ取り込みが読み込む項目です。指定できる項�
 | --- | --- |
 | `knowledge.cleanOptions` | ナレッジベースへの追加前にテキストを整形する方法。 |
 | `knowledge.chunkOptions` | 整形後のテキストを分割する方法。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

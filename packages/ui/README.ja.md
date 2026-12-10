@@ -1,14 +1,12 @@
 # @h-ai/ui
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md)
-
-内蔵メッセージは `zh-CN`、`en-US`、`ja-JP` に対応し、言語セレクターは既定で3言語を表示します。
-
-Svelte 5 Runes のクロスプラットフォーム UI ライブラリーです。DaisyUI v5 + Tailwind CSS v4 のスタイル、Bits UI v2 のヘッドレス UI、内蔵 i18n（zh-CN / en-US / ja-JP）を備えています。厳選した 15 種類の DaisyUI テーマに加え、ハイコントラスト、直角ビジネス、目にやさしいテーマ、リキッドガラスを提供します。
+Tailwind CSS v4、DaisyUI v5、Bits UI v2 を使った Svelte 5 向けのクロスプラットフォームコンポーネントライブラリーです。言語セレクターは既定で中国語・英語・日本語の内蔵メッセージを選べます。DaisyUI のテーマ、高コントラスト、直角ビジネス、目にやさしいテーマ、リキッドガラスを利用できます。
 
 HTTP/UI 境界で業務メッセージを公開するのは、明示された有効な4xx状態のみです。`httpStatus` が未指定または不正な場合は500として安全なメッセージを返します。独自の業務エラーには完全なエラー定義または明示的な状態を指定してください。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -54,6 +52,8 @@ AG-UI の `AssistantMessage`、`ActivityMessage`、`ActivitySnapshotEventSchema`
 テーマ、言語、ガイド進捗のブラウザー内の保存先については[データ構造](../../docs/usage/data/ui.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```sh
 pnpm --filter @h-ai/ui typecheck

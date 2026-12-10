@@ -4,6 +4,8 @@
 
 [English](iam.en.md) · [日本語](iam.ja.md) · [配置手册](README.md) · [功能说明](../function/iam.md) · [数据结构](../data/iam.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 启用 IAM 的生成项目在服务端工作区的 `config/_iam.yml` 保存设置。启动代码用 `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` 加载配置，读取 `core.config.getOrThrow('iam')`，再把设置和运行时依赖传给 `iam.init()`。先初始化 RelDB 和 Cache。IAM 复用已初始化的 Crypto，必要时自动初始化。生成项目修改配置后重启服务，待初始化成功再开放认证请求。[依赖和启动顺序](../function/iam.md#module-dependencies)

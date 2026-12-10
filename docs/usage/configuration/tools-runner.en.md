@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Tools Runner has no configuration file of its own. Settings come from three layers:
@@ -76,6 +78,8 @@ Container job tools depend on Runner nodes and environments. These settings must
 | `leaseMs`, `pollMs` | Lease and poll interval for tool jobs |
 
 Full fields are in [Runner configuration](runner.en.md#configuration-fields), [container environments](runner.en.md#container-engine-and-environments), and [tool capacity](runner.en.md#tool-job-resources).
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

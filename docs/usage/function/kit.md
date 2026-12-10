@@ -49,9 +49,11 @@ export const GET = kit.handler(() => kit.response.ok({ status: 'ready' }))
 
 运行 `pnpm dev`，从终端给出的地址请求 `/api/status`。应返回 HTTP 200、`X-Request-Id` 和 `{"success":true,"data":{"status":"ready"}}`。 [权限检查](../getting-started/kit.md)
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 按 API 查阅输入、返回值和可选接法。每个场景都以订单运营台为例。对于从安装到部署的连续步骤，使用上方的教程。
 

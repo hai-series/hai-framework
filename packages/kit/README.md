@@ -1,8 +1,6 @@
 # @h-ai/kit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/iam](../iam/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/kit` 为 SvelteKit 项目处理请求、校验身份和编写 API。页面和 API 由同一站点提供时，可以直接通过当前网站地址调用 API。
 
@@ -16,6 +14,8 @@
 - A2A 由服务端将 `ai.a2a.createHttpHandler()` 交给 `kit.createHandle({ a2a })`；`kit.crypto` 从服务端调用，`@h-ai/kit/adapter` 用于构建。
 
 独立的跨端 HTTP 服务可用 `@h-ai/api-contract` 声明契约、`@h-ai/serv` 装配路由，再由 `@h-ai/api-client` 提供类型化调用。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/iam](../iam/README.md)
 
 ## 快速开始
 
@@ -50,6 +50,8 @@ Kit 的请求访问、可信代理与限流均通过 `http` 配置。启用 `htt
 查看[数据结构](../../docs/usage/data/kit.md)，了解请求上下文、Cookie 和应用侧持久化。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/kit test

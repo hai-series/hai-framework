@@ -56,9 +56,11 @@ finally {
 
 `local` 只在开发和测试环境记录发送动作。拿到 `console-` 开头的 `messageId` 就说明本机调用走通了。启动后可用 `reach.isInitialized` 查看当前进程是否有可用渠道，`reach.config` 可读到隐去密钥和请求头值的配置。文件写法见 [本地发送配置](../configuration/reach.md#reach-example-local)。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 后续示例在服务端运行。启动时将 [Reach 配置](../configuration/reach.md#configuration-fields) 传给 `reach.init()` 并检查结果。各功能的前置条件见[依赖](#module-dependencies)。
 

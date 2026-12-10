@@ -1,8 +1,10 @@
 # @h-ai/tools
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools 在 Node 和浏览器中定义、校验、授权和调用业务工具。Node 服务可以用宿主文件接口生成和读取产物。需要将工具调用放进持久队列时，由宿主安装 [Tools Runner](../tools-runner/README.md)。
+
+[框架首页](../../README.md)
 
 ## 快速开始
 
@@ -29,6 +31,8 @@ pnpm add @h-ai/tools zod@^4
 定义和注册器留在当前进程。宿主保存产物字节、版本和业务归属。 [进程内数据与产物](../../docs/usage/data/tools.md)
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools

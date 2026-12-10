@@ -2,9 +2,13 @@
 
 [Chinese source](vecdb.md) · [Data structures](../data/vecdb.en.md) · [API reference](../function/vecdb.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Load `config/_vecdb.yml` and initialize the chosen backend. Choose a metric before creating collections. Existing collections retain their own metric.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -30,6 +34,8 @@ These settings apply to every backend. Enabled operation summaries use `debug` a
 | `operationLog.read` | Boolean | `false` | Summarize reads such as collection queries and vector search. |
 | `operationLog.write` | Boolean | `false` | Summarize collection changes, vector writes, and deletions. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Maximum characters in a safe summary. Use `0` to omit the summary. |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

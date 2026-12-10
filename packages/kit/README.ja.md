@@ -1,8 +1,6 @@
 # @h-ai/kit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/iam](../iam/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/kit` は、SvelteKit でのリクエスト処理、認証、API の実装を支援します。ページと API を同じサイトから提供する場合、ブラウザーはそのサイトのアドレスで API を呼び出せます。
 
@@ -16,6 +14,8 @@ SvelteKit のサーバーでは `@h-ai/kit` から `kit` をインポートし�
 - サーバーで `ai.a2a.createHttpHandler()` を `kit.createHandle({ a2a })` に渡します。`kit.crypto` はサーバー、`@h-ai/kit/adapter` はビルド時に利用します。
 
 複数のプラットフォームで共有する独立 HTTP サービスでは、`@h-ai/api-contract` で契約を定義し、`@h-ai/serv` でルートを登録し、`@h-ai/api-client` の型付きクライアントで呼び出せます。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/iam](../iam/README.ja.md)
 
 ## クイックスタート
 
@@ -50,6 +50,8 @@ pnpm add @h-ai/kit
 リクエストコンテキスト、Cookie、アプリ側の永続化については[データ構造](../../docs/usage/data/kit.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/kit test

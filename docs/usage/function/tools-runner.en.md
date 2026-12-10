@@ -138,9 +138,9 @@ The first command prints `catalog: sum` and `sum: 5`. `enabled` puts sum in the 
 
 The second command enables only the admission role, so the same job stays `queued`. It recovers the job by key, requests cancellation with the receipt, and prints `status: queued -> cancelled` and `next: 0`. To keep querying across a restart, use a durable [Runner database](../configuration/runner.en.md) and keep the same idempotency key.
 
-<a id="api-reference"></a>
+<a id="runner-operations"></a>
 
-## Runner operations
+## API Reference
 
 Tools Runner has two entry points. Look it up by the six capabilities below:
 

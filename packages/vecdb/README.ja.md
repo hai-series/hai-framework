@@ -1,10 +1,10 @@
 # @h-ai/vecdb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 共通の `vecdb` オブジェクトで LanceDB、pgvector、Qdrant、Chroma を操作するベクトルデータベースモジュールです。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -31,6 +31,8 @@ pnpm add @h-ai/vecdb
 コレクション、ベクトル、メタデータ、フィルター、プロバイダーの保存構造については[データ構造](../../docs/usage/data/vecdb.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/vecdb test

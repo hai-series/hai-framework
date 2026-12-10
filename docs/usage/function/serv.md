@@ -44,9 +44,11 @@ process.stdout.write(`${response.status} ${await response.text()}\n`)
 
 收到 HTTP 200 和 `{"status":"ok"}` 时，HTTP 应用可处理请求。接下来给它加上自己的业务契约。 [订单运营台教程](../getting-started/serv.md)
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 通过下列接口清单查找选项、默认值、返回值和失败行为。场景使用订单运营台中的业务操作。
 

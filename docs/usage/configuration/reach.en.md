@@ -6,6 +6,8 @@
 
 [Configuration index](README.en.md) · [Data structures](../data/reach.en.md) · [API reference](../function/reach.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Generated projects keep delivery channels, templates, and quiet hours in `config/_reach.yml`. The application reads this file at startup and passes the settings to `reach.init()`. Restart the application after changing the file. Connect the database first if you use templates, deferred delivery, or credential notifications.
@@ -93,6 +95,8 @@ These fields go inside a `providers[]` entry with `type: api`.
 | `queue.maxRetryDelayMs` | Integer, 1000–86400000 milliseconds | `3600000` | Cap on doubling delays. Must be at least `retryDelayMs` |
 
 To try sending immediately during quiet hours, pass `ignoreDnd: true` to `reach.send()`. Pass `sensitive: true` to keep delivery metadata only in send history. Both options apply to that send. IAM sets both for its built-in verification codes, password resets and initial password setup invitations. See [the quiet-hours scenario](../function/reach.en.md#reach-quiet-hours).
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

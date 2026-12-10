@@ -1,10 +1,10 @@
 # @h-ai/core
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/core` 是 Hai Framework 的公共基础层，为应用和其他框架模块提供一致的配置、错误、日志和国际化能力。常用工具可直接使用；Node 应用需要加载配置时再调用 `core.init()`。
+
+[框架首页](../../README.md)
 
 ## 快速开始
 

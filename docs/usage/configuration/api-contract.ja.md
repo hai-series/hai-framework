@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 アプリは共有 TypeScript コードで HTTP 操作を定義し、必要なドメインを組み合わせます。このモジュール固有の YAML ファイルや環境変数はありません。アプリが機能の有効・無効を読み取って公開するドメインを選び、クライアントは対応する契約を使います。共有定義の変更後は、それを使うサーバーとクライアントを再ビルドしてデプロイします。 [ルートの定義](../function/api-contract.ja.md#declare-routes) · [ドメインの組み合わせ](../function/api-contract.ja.md#compose-domains)

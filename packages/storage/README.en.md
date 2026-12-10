@@ -1,10 +1,10 @@
 # @h-ai/storage
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 An object storage module with a unified `storage` entry point for S3-compatible storage and local filesystems.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -43,6 +43,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/storage.en.md) for local files and S3 objects, keys, metadata and retention.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/storage test

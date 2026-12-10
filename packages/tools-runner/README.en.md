@@ -1,18 +1,10 @@
 # @h-ai/tools-runner
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · [Tools](../tools/README.en.md) · [Runner](../runner/README.en.md) · [AI agents](../ai/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Tools Runner is the adapter between tools and Runner: it uses `@h-ai/tools` to define, validate, and authorize tools, and `@h-ai/runner` for the durable queue and pinned containers. It serves ACP/agent workbenches, HTTP routes, and AI built-in orchestration with resumable call receipts. Jobs, events, and results use Runner tables; artifact bytes live in host file access.
 
-```text
-ACP/agent workbench, HTTP routes, AI built-in orchestration
-        │  catalog / submit / inspect / cancel / invoke
-Tools Runner (service, catalog, two-phase authorization, receipt projection)
-        │  tools.define / registry, runner.submit / get / events
-@h-ai/tools  +  @h-ai/runner (RelDB, containers, capacity)
-```
+[Framework home](../../README.en.md) · [Tools](../tools/README.en.md) · [Runner](../runner/README.en.md) · [AI agents](../ai/README.en.md)
 
 ## Quick Start
 

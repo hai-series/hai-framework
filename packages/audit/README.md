@@ -1,10 +1,10 @@
 # @h-ai/audit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 统一审计日志模块，在 Node.js 服务端记录、查询、清理与统计审计事件。Audit 使用 `@h-ai/reldb` 持久化数据，可按需接入私有归档与告警。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
 
 ## 快速开始
 
@@ -35,6 +35,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 RelDB 保存事件和告警领取，私有 Storage 保存归档。数据库触发器根据配置保护未到期的记录。数据库以 Unix 毫秒存储事件时间，接口返回 `Date`。参见[数据结构](../../docs/usage/data/audit.md)。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/audit test

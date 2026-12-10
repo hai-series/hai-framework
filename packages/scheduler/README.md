@@ -1,10 +1,10 @@
 # @h-ai/scheduler
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 用 `scheduler` 定时或手动运行任务。注册时可指定 HTTP 或可信 JavaScript 处理器，应用也可以在初始化时通过 `hooks.onTaskExecute` 接管执行。共享数据库保存定义、执行回执和尝试日志。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md) · [@h-ai/reldb](../reldb/README.md)
 
 ## 快速开始
 
@@ -31,6 +31,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 查看[数据结构](../../docs/usage/data/scheduler.md)，了解任务、执行日志、分布式租约和恢复状态。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/scheduler test

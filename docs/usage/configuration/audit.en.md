@@ -2,6 +2,8 @@
 
 [简体中文](audit.md) · [日本語](audit.ja.md) · [Data structures](../data/audit.en.md) · [API reference](../function/audit.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Generated applications read `config/_audit.yml` through `core.config.get('audit')` and pass the settings to `audit.init()` after connecting RelDB. Use the `HAI_AUDIT_` prefix for environment overrides. Changes take effect on the next successful initialization. See [configuration sources and precedence (Chinese)](runtime.md#配置从哪里来).

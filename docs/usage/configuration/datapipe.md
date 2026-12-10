@@ -4,6 +4,8 @@
 
 [English](datapipe.en.md) · [日本語](datapipe.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 Datapipe 没有独立的 `_datapipe.yml`、`_clean.yml` 或 `_chunk.yml`。AI 知识导入通过 `config/_ai.yml` 的 `knowledge.cleanOptions` 和 `knowledge.chunkOptions` 读取文件设置；直接调用 clean/chunk 的参数写在代码中。
@@ -20,6 +22,8 @@ Datapipe 没有独立的 `_datapipe.yml`、`_clean.yml` 或 `_chunk.yml`。AI �
 | --- | --- |
 | `knowledge.cleanOptions` | 文本进入知识库前如何清洗。 |
 | `knowledge.chunkOptions` | 清洗后的文本如何切块。 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

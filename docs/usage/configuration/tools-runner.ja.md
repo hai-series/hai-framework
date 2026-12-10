@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 Tools Runner に専用の設定ファイルはありません。設定は 3 層に分かれます:
@@ -76,6 +78,8 @@ config/_runner.yml       → RelDB + Runner（ノード、役割、環境、実�
 | `leaseMs`、`pollMs` | ツールジョブのリースとポーリング間隔 |
 
 全項目は [Runner 設定](runner.ja.md#configuration-fields)、[コンテナー環境](runner.ja.md#コンテナーエンジンと実行環境)、[ツール実行枠](runner.ja.md#ツールジョブのリソース) を参照してください。
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

@@ -2,9 +2,13 @@
 
 [原文（中国語）](vecdb.md) · [データ構造](../data/vecdb.ja.md) · [API リファレンス](../function/vecdb.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 `config/_vecdb.yml` を読み込み、指定した方式を初期化します。距離尺度はコレクション作成前に選びます。既存のコレクションは作成時の尺度を保持します。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -32,6 +36,8 @@
 | `operationLog.read` | 真偽値 | `false` | コレクションの照会やベクトル検索などの読み取りを記録します。 |
 | `operationLog.write` | 真偽値 | `false` | コレクションの変更やベクトルの書き込み・削除を記録します。 |
 | `operationLog.maxLength` | 非負整数 | `1000` | 安全な要約の最大文字数です。`0` で要約を省略します。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

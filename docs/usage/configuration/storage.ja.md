@@ -2,9 +2,13 @@
 
 [原文（中国語）](storage.md) · [データ構造](../data/storage.ja.md) · [API リファレンス](../function/storage.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 生成されたアプリは、起動時に `core.config.get('storage')` で `config/_storage.yml` を読み込み、`storage.init()` に渡します。環境変数で上書きする場合は `HAI_STORAGE_` を使います。ローカル方式ではファイルをサーバーのディスクに保存します。複数のサーバーが同じファイルを参照する必要がある場合は、S3 互換サービスを使います。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -42,6 +46,8 @@
 | `operationLog.read` | 真偽値 | `false` | 読み取り操作を記録します。 |
 | `operationLog.write` | 真偽値 | `true` | 書き込み操作を記録します。 |
 | `operationLog.maxLength` | 0 以上の整数 | `1000` | 診断の要約の文字数上限です。`0` で要約を省略します。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

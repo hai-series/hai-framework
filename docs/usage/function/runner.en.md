@@ -162,9 +162,9 @@ The startup logs are followed by these two lines. Both show the same 64-characte
 
 The in-memory database closes when the example exits. Use a shared database to let another process claim the job or to read results after restarting the API process. [Two-node example](#two-node-example)
 
-<a id="api-reference"></a>
+<a id="runner-operations"></a>
 
-## Runner operations
+## API Reference
 
 Look up Runner by the eight capabilities below. Each one starts with the problem it solves and when to use it, then lists interfaces and fields, and ends with a scenario you can follow. Skip the sections you do not need.
 

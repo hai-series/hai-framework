@@ -1,10 +1,10 @@
 # @h-ai/payment
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/audit](../audit/README.md) · [@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 统一支付模块，支持微信支付、支付宝和 Stripe，提供 Provider 模式的后端支付处理与浏览器支付调起能力。
+
+[框架首页](../../README.md) · [@h-ai/audit](../audit/README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -39,6 +39,8 @@ pnpm add @h-ai/payment
 查看[数据结构](../../docs/usage/data/payment.md)，了解支付渠道状态、商户订单映射与通知幂等记录。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/payment typecheck

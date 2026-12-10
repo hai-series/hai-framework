@@ -81,9 +81,11 @@ export function stopAccountApi() {
 2. 账号页打开时调用 `readMyProfile()`。成功则显示资料。访问令牌过期且刷新 Cookie 仍有效时，客户端会尝试自动续期，再读取一次资料。若最终请求失败，由页面根据[错误结果](#request-authorization)决定显示重新登录或无权访问。
 3. 点击退出并调用 `signOut()`，页面清空用户状态。若响应失败，提示服务端退出未确认。存储读写失败时，Promise 会拒绝，交给页面的异常处理。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="client-lifecycle"></a>
 

@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 应用将参数直接传给 Tools 的工厂。工具定义通过 `tools.define()` 设置输入 Schema、业务函数和超时。注册器的 `authorize` 在 `tools.createRegistry()` 时指定。创建产物工具时，向 Node 入口传入可信主体和宿主的文件回调。 [调用选项](../function/tools.md#call-options) · [产物示例](../function/tools.md#artifact-example)

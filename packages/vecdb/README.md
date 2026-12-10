@@ -1,10 +1,10 @@
 # @h-ai/vecdb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 向量数据库模块，通过统一的 `vecdb` 对象访问 LanceDB、pgvector、Qdrant、Chroma。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -31,6 +31,8 @@ pnpm add @h-ai/vecdb
 查看[数据结构](../../docs/usage/data/vecdb.md)，了解集合、向量、元数据、过滤条件与各 Provider 的物理结构。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/vecdb test

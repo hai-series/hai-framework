@@ -6,11 +6,15 @@
 
 [配置手册](README.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目把文件存储地址放在 `config/_storage.yml`。应用启动时从 `core.config.get('storage')` 读取并传给 `storage.init()`。用环境变量覆盖时使用 `HAI_STORAGE_` 前缀。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。
 
 选 `type: local` 时，文件写进服务端磁盘。选 `type: s3` 时，服务端通过 `endpoint` 读写对象，客户端临时下载链接可通过 `publicEndpoint` 指向另一个浏览器能访问的地址。需要提供永久公开地址时配置 `publicUrl`，对象本身仍受桶的访问权限限制。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -49,6 +53,8 @@
 | `operationLog.read` | 布尔值 | `false` | 记录读取操作。 |
 | `operationLog.write` | 布尔值 | `true` | 记录写入操作。 |
 | `operationLog.maxLength` | 非负整数 | `1000` | 诊断摘要的字符上限，`0` 省略摘要。 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

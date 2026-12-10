@@ -1,10 +1,10 @@
 # @h-ai/cache
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 統一されたキャッシュモジュールです。`cache` オブジェクトで KV / Hash / List / Set / ZSet / 分散ロックを操作し、メモリーと Redis のバックエンドに対応します。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -33,6 +33,8 @@ pnpm add @h-ai/cache
 Redis とメモリの値型、キー、TTL、ロック所有者については[データ構造](../../docs/usage/data/cache.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/cache test

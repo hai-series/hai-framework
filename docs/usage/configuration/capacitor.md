@@ -6,9 +6,13 @@
 
 [配置手册](README.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 启动时调用 `capacitor.init()` 检测应用是否跑在 Android 或 iOS 原生环境中，调用时无需传参。运行 Capacitor 工具时，它会读取项目的 `capacitor.config.ts`，例如根据 `webDir` 复制前端文件。相机和通知权限在 Android 或 iOS 工程中声明，签名在打包时配置。连接 API 的地址由应用启动代码交给 `apiClient.init()`。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -18,6 +22,8 @@
 | `appName`                                          | 工程提供       | 应用展示名称                                                              |
 | `webDir`                                           | 与构建输出一致 | 指定复制到原生包的静态资源目录                                            |
 | `CAPACITOR_SERVER_URL`                             | 可省略         | 由生成工程用于真机开发连接服务。发布时使用已同步至原生项目的静态资源      |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

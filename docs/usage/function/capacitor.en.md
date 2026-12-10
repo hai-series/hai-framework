@@ -53,9 +53,9 @@ if (failures.length)
   throw new AggregateError(failures, 'Native preference operation failed')
 ```
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 <a id="call-options"></a>
 

@@ -155,9 +155,9 @@ Each send allows up to 5,000 UTF-16 code units of text, five manual attachments,
 
 The host resolves the user, permissions, and business scope from a trusted server-side session. In the admin console, ordinary users have create permission and business operators have all three permissions.
 
-<a id="api-reference"></a>
+<a id="interface-reference"></a>
 
-## Interface reference
+## API Reference
 
 <a id="service"></a>
 <a id="reports"></a>

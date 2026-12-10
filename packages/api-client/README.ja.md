@@ -1,10 +1,10 @@
 # @h-ai/api-client
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 ブラウザー、Node.js、モバイルアプリ向けの型付き HTTP クライアントです。共通の oRPC/OpenAPI 契約に従って API を呼び出し、資格情報の保存、自動更新、アプリケーション層の暗号化、リクエストの監視を行えます。実行環境の Fetch を使うか、互換の実装を渡します。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md)
 
 ## クイックスタート
 

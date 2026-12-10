@@ -1,14 +1,12 @@
 # @h-ai/ui
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md)
-
-内置中英日文消息（`zh-CN` / `en-US` / `ja-JP`），语言选择器默认提供三种语言。
-
-基于 Svelte 5 Runes 的多端 UI 组件库，采用 DaisyUI v5 + Tailwind CSS v4 样式 + Bits UI v2 headless 交互，内置 i18n（zh-CN / en-US / ja-JP），提供 15 个精选 DaisyUI 主题以及高对比、直角商务、护眼和液态玻璃主题。
+面向 Svelte 5 的多端 UI 组件库，使用 Tailwind CSS v4、DaisyUI v5 和 Bits UI v2。内置中、英、日文消息，语言选择器默认提供这三种语言。可使用精选 DaisyUI 主题及高对比、直角商务、护眼和液态玻璃主题。
 
 HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 `httpStatus` 或状态非法时按 500 返回安全提示。手写业务错误须提供完整错误定义或显式状态，不能依赖缺省状态展示原文。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -57,6 +55,8 @@ pnpm add @h-ai/ui
 查看[数据结构](../../docs/usage/data/ui.md)，查阅主题、语言和引导进度保存在浏览器的什么位置。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```sh
 pnpm --filter @h-ai/ui typecheck

@@ -2,9 +2,13 @@
 
 [原文（中国語）](capacitor.md) · [データ構造](../data/capacitor.ja.md) · [API リファレンス](../function/capacitor.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 ネイティブプロジェクトで `appId`、`appName`、実際の Web 出力先 `webDir` を設定します。API クライアントに渡す URL は実機から到達できる必要があります。`CAPACITOR_SERVER_URL` は実機での開発時に任意で指定し、リリースでは同期済みの静的ファイルを使います。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -15,6 +19,8 @@
 | `appName` | プロジェクトで指定 | ネイティブアプリの表示名。 |
 | `webDir` | ビルド出力と一致 | ネイティブパッケージにコピーするディレクトリ。 |
 | `CAPACITOR_SERVER_URL` | 省略可 | 生成テンプレートが端末開発用に読み取る環境値。リリースでは同期した資産を使用。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

@@ -1,10 +1,10 @@
 # @h-ai/cache
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A unified cache module. The `cache` object provides KV / Hash / List / Set / ZSet / distributed lock operations with Memory and Redis backends.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -33,6 +33,8 @@ Open a separate connection for [short-lived Redis Streams replay](../../docs/usa
 See the [data reference](../../docs/usage/data/cache.en.md) for Redis and memory value types, keys, TTL and lock ownership.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/cache test

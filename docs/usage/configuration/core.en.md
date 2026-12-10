@@ -4,9 +4,13 @@
 
 [简体中文](core.md) · [日本語](core.ja.md) · [Configuration API](../function/core.en.md#config-api)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 At Node startup, call `core.init({ configDir: './config' })` to read `config/_core.yml`. The validated settings are available under the name `core`. For example, `HAI_CORE_NAME` overrides the name in YAML.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -42,6 +46,8 @@ Omit `access` or set it to `false` to disable this policy. To enable it, write `
 | `rules[].id`, `rules[].paths` | Required                             | Unique rule ID (1–64 characters) and 1–100 paths (1–2,048 characters each), including the deployed prefix. A trailing `/**` also matches descendants                                                                   |
 | `rules[].methods`             | `[]`                                 | An empty list covers every HTTP method. List `HEAD` explicitly if the rule otherwise lists only `GET`                                                                           |
 | `rules[].encryption`          | Use the service's transport settings | `required` requires Hai request encryption and `disabled` uses the ordinary HTTP request format. Conflicting modes for the same path and method prevent creation of the checker |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

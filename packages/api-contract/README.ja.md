@@ -1,10 +1,10 @@
 # @h-ai/api-contract
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 hai-framework の公開 HTTP API 契約パッケージ。oRPC contract + Zod を唯一の定義元として使用します。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -37,6 +37,8 @@ pnpm add @h-ai/api-contract zod@^4
 公開 HTTP ペイロードと永続化の責務については[データ構造](../../docs/usage/data/api-contract.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/api-contract test

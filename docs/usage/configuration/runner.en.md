@@ -4,6 +4,8 @@
 
 [Configuration index](README.en.md) · [API reference](../function/runner.en.md) · [Data structures](../data/runner.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Runner reads the object that the Node.js host passes to `runner.init(config)`. Initialize RelDB first and check the Runner initialization result. The host can provide settings directly, for example `await runner.init({ nodeId: 'report-local' })`. A local report job can be submitted and executed in the same process with `environments` omitted.

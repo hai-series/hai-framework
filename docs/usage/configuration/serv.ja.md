@@ -4,6 +4,8 @@
 
 [設定ハンドブック](README.ja.md) · [API リファレンス](../function/serv.ja.md) · [データ構造](../data/serv.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 CLI で生成した独立 API サービスは、Core で `config/_serv.yml` を読み込み、`ServConfigSchema` で検証します。サーバーは `http`、`cors`、有効な `transport` を `serv.createApp()` に渡します。通信暗号化にはサーバーの鍵リングと共有鍵レジストリも必要です。A2A やリアルタイム音声を有効にするときは、対応する AI、IAM、業務認可の処理をアプリから渡します。 解決済みの `server.host` と `server.port` を `serv.listen()` に渡して待ち受けを開始します。 [アプリファクトリーの引数](../function/serv.ja.md#host-options)

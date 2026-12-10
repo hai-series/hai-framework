@@ -87,9 +87,11 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 標準出力は `5, 5` です。最初の値は直接実行の結果です。2 番目は、レジストリが `alice` を認可して同じツールを名前で呼び出した結果です。サーバーアプリでは認証結果から実際の `objectId` を取得してください。
 
+<a id="機能"></a>
+
 <a id="api-reference"></a>
 
-## 機能
+## API リファレンス
 
 <a id="definitions"></a>
 

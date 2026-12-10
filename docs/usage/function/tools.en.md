@@ -86,9 +86,9 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 Standard output is `5, 5`. The first result comes from the direct call. The second goes through the registry, which authorizes `alice` and looks up the same tool by name. A server application should get the real `objectId` from authentication.
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 <a id="definitions"></a>
 

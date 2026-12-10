@@ -87,8 +87,6 @@ else {
 
 The success log contains the authenticated user ID. Logout revokes both access and refresh credentials for that session. Browser clients use HTTP integrations for cookies and refresh. [Kit sign-in](kit.en.md#authorization-example) · [Serv authentication](serv.en.md#authentication)
 
-<a id="api-reference"></a>
-
 ## API Reference
 
 The scenarios below use `iam` from `@h-ai/iam` and `core` and `HaiCommonError` from `@h-ai/core` on a server where IAM is already running. Return types in the tables describe `HaiResult.data`, except for properties and explicitly identified synchronous methods. Successful `void` results carry no payload, while successful `null` results mean the record is absent. The application authorizes the caller and scope before invoking an administrative method.

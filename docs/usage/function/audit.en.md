@@ -61,9 +61,9 @@ finally {
 ```
 
 
-<a id="api-reference"></a>
+<a id="features"></a>
 
-## Features
+## API Reference
 
 Run the fragments in async server functions after Audit has started. Unless noted otherwise, tables list the successful `HaiResult.data` type. Each fragment returns the original failed result to its caller.
 

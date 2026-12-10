@@ -6,6 +6,8 @@
 
 [Configuration handbook](README.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Crypto has no standalone `config/_crypto.yml`; `crypto.init()` takes no file configuration. Algorithm options, transport-manager parameters and registry TTL/quotas are code arguments documented in [call options](../function/crypto.en.md#call-options).

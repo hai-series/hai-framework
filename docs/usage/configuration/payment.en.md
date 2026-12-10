@@ -2,9 +2,13 @@
 
 [Chinese source](payment.md) · [Data structures](../data/payment.en.md) · [API reference](../function/payment.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Enable the channels you use in `config/_payment.yml`. In the application startup code, read `core.config.get('payment')` and pass the result to `payment.init()`. Add this step when wiring payments into a generated project. Use `HAI_PAYMENT_` overrides such as `HAI_PAYMENT_WECHAT_APIV3KEY`. Reload configuration and initialize Payment again to apply changes. Keep signing keys and webhook credentials in private environment variables. Initialize the shared database before starting Stripe.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -32,6 +36,8 @@ Enable the channels you use in `config/_payment.yml`. In the application startup
 | `stripe.successUrl` | Required HTTP(S) URL | Browser destination on Checkout completion. May contain `{CHECKOUT_SESSION_ID}`. |
 | `stripe.cancelUrl` | Optional HTTP(S) URL | Browser destination when the customer chooses to return. |
 | `stripe.webhookToleranceSeconds` | `300` | Positive integer. Maximum webhook signature clock skew in seconds. |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

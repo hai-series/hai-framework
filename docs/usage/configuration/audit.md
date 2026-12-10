@@ -6,6 +6,8 @@
 
 [配置手册](README.md) · [数据结构](../data/audit.md) · [功能说明](../function/audit.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目在 `config/_audit.yml` 中设置审计。应用启动时从 `core.config.get('audit')` 读取这些设置并传给 `audit.init()`。用环境变量覆盖时使用 `HAI_AUDIT_` 前缀。修改后在下次成功初始化时生效。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。

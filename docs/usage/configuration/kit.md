@@ -4,6 +4,8 @@
 
 [配置手册](README.md) · [功能说明](../function/kit.md) · [数据结构](../data/kit.md) · [订单运营台教程](../getting-started/create.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 CLI 生成的 SvelteKit 服务通过 Core 加载 `config/_kit.yml` 并用 `KitConfigSchema` 校验。在 `hooks.server.ts` 中，应用将 `http`、`cors` 和启用的 `transport` 交给 `kit.createHandle()`。启用 A2A 时还需注入 AI 协议处理器和认证。密钥环和共享密钥登记存储由服务端代码提供，浏览器只接收所需的公开传输设置。 [Hooks 参数](../function/kit.md#host-options)

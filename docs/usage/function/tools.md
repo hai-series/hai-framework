@@ -83,9 +83,11 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 标准输出为 `5, 5`。第一个结果来自直接执行；第二个结果经过注册器对 `alice` 的授权，再按名字找到同一个工具。服务端应用应从认证结果取得真实的 `objectId`。
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="definitions"></a>
 

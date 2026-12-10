@@ -1,10 +1,10 @@
 # @h-ai/crypto
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 加密模块，提供非对称加密、哈希、对称加密与密码哈希能力。
+
+[框架首页](../../README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -37,6 +37,8 @@ Node.js 请求处理使用 `crypto.password.hashAsync()` 和 `verifyAsync()`，�
 [传输状态](../../docs/usage/data/crypto.md#transport-state)
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/crypto test

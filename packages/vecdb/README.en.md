@@ -1,10 +1,10 @@
 # @h-ai/vecdb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A vector database module with a unified `vecdb` object for LanceDB, pgvector, Qdrant, and Chroma.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -31,6 +31,8 @@ See the [configuration reference](../../docs/usage/configuration/vecdb.en.md) fo
 See the [data reference](../../docs/usage/data/vecdb.en.md) for collections, vectors, metadata, filters and provider storage layouts.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/vecdb test

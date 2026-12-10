@@ -4,6 +4,8 @@
 
 [Configuration index](README.en.md) · [Data structures](../data/deploy.en.md) · [API reference](../function/deploy.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration sources
 
 The CLI reads the `deploy` object in `hai.json` at the project root. In a workspace, pass the actual service directory to `hai deploy` so it can read that service's dependencies and `config/_*.yml` files. Choose the mode with `--env` or the interactive prompt. Unattended runs require `--env`. The environment directory must contain `.env.<mode>`, which can be empty. The CLI uses the service directory if it has its own `.env`, otherwise the workspace root. Override that directory with `--env-dir`. [CLI project configuration](cli.en.md)
@@ -112,6 +114,8 @@ Configure existing database, Redis or storage connections through the owning mod
 | `deploy.container.compose.services.web.extra_hosts` | Object mapping names to IPv4 or IPv6 addresses | Optional | Adds host mappings to the browser-site container |
 
 Hostnames are limited to 253 characters and must be unique without regard to case. Reserved names are `localhost`, `serv`, `web`, `gateway`, `certbot`, `db`, `cache`, `storage`, `vecdb`, `ldap`, `email` and `sms`. Roles are checked against the artifact's full topology. A partial build can retain settings for other roles in that topology.
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

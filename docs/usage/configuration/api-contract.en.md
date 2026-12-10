@@ -6,6 +6,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Applications declare HTTP operations and compose domains in shared TypeScript code. This module has no YAML file or environment variables of its own. The application reads its own feature switches to select domains to mount, and the client uses the corresponding contract. After changing a shared definition, rebuild and deploy the server and client that use it. [Declare a route](../function/api-contract.en.md#declare-routes) · [Compose domains](../function/api-contract.en.md#compose-domains)

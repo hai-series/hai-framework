@@ -6,11 +6,15 @@
 
 [配置手册](README.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目把向量数据库连接设置放在 `config/_vecdb.yml`。应用启动时从 `core.config.get('vecdb')` 读取并传给 `vecdb.init()`。用环境变量覆盖时使用 `HAI_VECDB_` 前缀。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。
 
 `type` 选择 LanceDB、pgvector、Qdrant 或 Chroma。连接成功后，再用 `vecdb.collection.create()` 设置集合名、每条向量的数字个数和计算相似度的方法。共用数据库的多个应用应为各自的数据使用不同的集合名。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -57,6 +61,8 @@
 | `operationLog.read` | 布尔值 | `false` | 记录集合查询和向量搜索等读取操作。 |
 | `operationLog.write` | 布尔值 | `false` | 记录集合变更和向量写入、删除等操作。 |
 | `operationLog.maxLength` | 非负整数 | `1000` | 安全摘要的字符上限。`0` 省略摘要。 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

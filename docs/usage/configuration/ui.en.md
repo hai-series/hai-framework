@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Svelte mounts `@h-ai/ui`. The module has no `config/_ui.yml`, dedicated environment variables, or initialization call. The frontend build reads stylesheet and auto-import settings. Application layouts and pages supply themes, locales, guides and component options.

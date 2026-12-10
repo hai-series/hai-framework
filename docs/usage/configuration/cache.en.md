@@ -2,9 +2,13 @@
 
 [Chinese source](cache.md) · [Data structures](../data/cache.en.md) · [API reference](../function/cache.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Load `config/_cache.yml` through Core and pass the cache configuration to `cache.init()`. The template uses `memory` when no backend is selected and sets `keyPrefix: 'hai:'`. The generated `.env.prod` selects Redis. Use `HAI_CACHE_` environment overrides such as `HAI_CACHE_TYPE` or `HAI_CACHE_KEYPREFIX`. Use Redis for state shared across processes. The memory provider is local to one process.
+
+<a id="configuration-fields"></a>
 
 ## Configuration reference
 
@@ -23,6 +27,8 @@ Load `config/_cache.yml` through Core and pass the cache configuration to `cache
 | `tls` | `false` | Enable TLS. |
 | `readOnly` | `false` | Send Redis `READONLY` when connecting to a standalone or Sentinel-discovered data node. Redis ACLs control write access. Cluster manages this option by node role and reads from primaries by default. |
 | `maxRetries`, `retryDelay` | `3`, `50` | Non-negative retry limit and delay base in milliseconds. The connection retry delay multiplies this base by the retry number. |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

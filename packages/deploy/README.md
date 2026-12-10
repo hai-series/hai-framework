@@ -1,8 +1,10 @@
 # @h-ai/deploy
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 部署已有镜像与 Vercel prebuilt 产物。支持完整离线交付、选择服务更新、SSH 自动发布和跨平台人工部署脚本。SDK 不构建源码，CLI 的 --build 明确编排先构建后发布。
+
+[框架首页](../../README.md)
 
 ## 快速开始
 
@@ -39,6 +41,8 @@ Docker 和 Podman 发布成功后，在目标机部署根目录可启动、停�
 查看[数据结构](../../docs/usage/data/deploy.md)，了解发布制品、成功基线、状态、环境文件和中间件数据。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```sh
 pnpm --filter @h-ai/deploy typecheck

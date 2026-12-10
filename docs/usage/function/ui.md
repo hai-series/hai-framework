@@ -73,9 +73,11 @@ import { Button } from '@h-ai/ui/components/primitives/index'
 import { THEMES, ui } from '@h-ai/ui/theme'
 ```
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 UI 没有 init/close。组件由 Svelte 管理挂载和销毁；函数与控制器按实际返回类型使用。接口表中的应用变量由所属场景说明，服务端继续负责授权、校验和持久化。
 

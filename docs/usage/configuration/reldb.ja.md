@@ -4,6 +4,8 @@
 
 [設定一覧](README.ja.md) · [データ構造](../data/reldb.ja.md) · [API リファレンス](../function/reldb.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 生成したプロジェクトは `config/_db.yml` を使用します。アプリの起動時に `core.config` で `db` を読み込んで検証し、`reldb.init()` に渡します。サーバーの環境変数 `HAI_DB_*` で YAML の指定を上書きできます。たとえば `HAI_DB_POOL_MAX` は `pool.max` を上書きします。[設定の取得元と優先順位（中国語）](runtime.md#配置从哪里来)
@@ -89,6 +91,8 @@ MySQL では専用の `ssl` オブジェクトを指定します。`{}` で TLS 
 | `operationLog.read` | 真偽値 | `false` | 複数行、単一行、ページ単位のクエリーを要約して記録します。 |
 | `operationLog.write` | 真偽値 | `false` | スキーマ変更、書き込み、一括処理、トランザクション操作を要約して記録します。 |
 | `operationLog.maxLength` | 0 以上の整数 | `1000` | 件数要約の最大文字数。`0` は要約を省略します。SQL 原文とバインド値は含みません。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

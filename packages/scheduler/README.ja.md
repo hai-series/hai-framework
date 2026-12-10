@@ -1,10 +1,10 @@
 # @h-ai/scheduler
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `scheduler` はタスクを定期実行または手動実行します。HTTP、信頼できる JavaScript のハンドラーを登録するか、初期化でアプリの `hooks.onTaskExecute` を指定します。定義、受領情報、試行ログは共有データベースに保存します。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md)
 
 ## クイックスタート
 
@@ -31,6 +31,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 タスク、実行ログ、分散リース、復旧状態については[データ構造](../../docs/usage/data/scheduler.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/scheduler test

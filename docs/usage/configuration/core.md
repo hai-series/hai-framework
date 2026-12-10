@@ -6,11 +6,15 @@
 
 [配置手册](README.md) · [Core 功能说明](../function/core.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 Node.js 应用启动时调用 `core.init({ configDir: './config' })`，Core 会检查 `config/_core.yml` 并把读取结果存为 `core`。应用代码可以用 `core.config.getOrThrow<CoreConfig>('core')` 取得这些值。部署时可以用 `HAI_CORE_NAME` 等变量覆盖 YAML 里的设置，覆盖顺序见[运行配置](runtime.md#配置从哪里来)。
 
 `_core.yml` 保存应用名称、版本、运行环境、默认语言和日志设置。Core 自动检查这个文件的键名和取值。HTTP 请求的访问策略由运行 HTTP 服务的应用选择，具体见[请求访问策略](#请求访问策略)。
+
+<a id="configuration-fields"></a>
 
 ## 配置清单
 
@@ -64,6 +68,8 @@ Core 提供检查请求的函数。应用启动时把访问策略交给负责接
 | `windows[].days`  | 必填    | 至少 1 项，最多 7 项。周一填 `1`，周日填 `7`。跨午夜时填写开始当天。                            |
 | `windows[].start` | 必填    | 24 小时制 `HH:mm`。到达此时刻即可访问。                                                         |
 | `windows[].end`   | 必填    | 到达此时刻即停止允许访问。早于开始时刻表示跨午夜，例如 `22:00` 到次日 `02:00`。起止时刻须不同。 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

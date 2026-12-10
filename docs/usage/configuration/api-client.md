@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 `@h-ai/api-client` 没有独立配置文件或环境变量前缀。应用读取自己的运行配置，选择凭据存储和传输方式，再将值传给 `apiClient.init(config)` 或独立实例的 `client.init(config)`。读取顺序与生效时间由应用决定。初始化参数、必填条件和默认值见[调用参数](../function/api-client.md#call-options)。
@@ -29,6 +31,8 @@ Serv 的 API 前缀和传输设置可来自应用的 `config/_serv.yml`，由启
 Kit 应用由 SvelteKit 路由决定挂载地址，通过 Kit 的服务端认证流程处理 Cookie，在 `kit.createHandle` 接入传输加密。见 [Kit 配置](kit.md)、[Kit 认证](../function/kit.md#auth)和 [Kit 传输加密](../function/kit.md#transport)。
 
 <a id="mobile-api-base-example"></a>
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

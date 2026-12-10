@@ -1,10 +1,10 @@
 # @h-ai/audit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/core](../core/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Node.js サービスで監査イベントを記録、検索、削除、集計します。`@h-ai/reldb` でデータを永続化し、必要に応じて非公開アーカイブとアラートを利用できます。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md)
 
 ## クイックスタート
 
@@ -35,6 +35,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 RelDB はイベントとアラートの取得状況を保持し、非公開 Storage がアーカイブを保存します。設定した最短保持期間はデータベーストリガーが適用します。イベント時刻は DB では Unix ミリ秒、API では `Date` です。[データ構造](../../docs/usage/data/audit.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/audit test

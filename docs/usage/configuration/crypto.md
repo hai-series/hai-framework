@@ -6,6 +6,8 @@
 
 [配置手册](README.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 Crypto 没有独立的 `config/_crypto.yml`，`crypto.init()` 不接收文件配置。算法选项、传输管理器参数和缓存 registry 的 TTL/分钟配额均由代码调用传入，见[调用参数](../function/crypto.md#call-options)。

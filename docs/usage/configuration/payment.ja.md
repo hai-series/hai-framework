@@ -2,9 +2,13 @@
 
 [原文（中国語）](payment.md) · [データ構造](../data/payment.ja.md) · [API リファレンス](../function/payment.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 `config/_payment.yml` で使用する決済手段を有効にします。アプリの起動コードで `core.config.get('payment')` から設定を取り出し、`payment.init()` に渡します。生成したプロジェクトでは決済の組み込み時にこの処理を追加します。`HAI_PAYMENT_WECHAT_APIV3KEY` などの `HAI_PAYMENT_` で始まる環境変数で上書きできます。変更を適用するには設定を読み直し、再初期化します。署名鍵と Webhook の認証情報は非公開の環境変数に置き、Stripe の起動前に共有 DB を初期化します。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -32,6 +36,8 @@
 | `stripe.successUrl` | 必須の HTTP(S) URL | Checkout 完了時のブラウザー遷移先。`{CHECKOUT_SESSION_ID}` を指定できます。 |
 | `stripe.cancelUrl` | 任意の HTTP(S) URL | 顧客が戻る操作を選んだ場合のブラウザー遷移先。 |
 | `stripe.webhookToleranceSeconds` | `300` | Webhook 署名時刻に許容する差を秒単位の正の整数で指定します。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

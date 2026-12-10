@@ -6,6 +6,8 @@
 
 [配置手册](README.md) · [数据结构](../data/reldb.md) · [功能说明](../function/reldb.md)
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 生成的项目把数据库连接设置放在 `config/_db.yml`。应用启动时通过 `core.config` 读取并校验 `db`，再传给 `reldb.init()`。进程环境中的 `HAI_DB_*` 可以覆盖 YAML 中对应字段，例如 `HAI_DB_POOL_MAX` 覆盖 `pool.max`。见[配置来源和覆盖顺序](runtime.md#配置从哪里来)。
@@ -91,6 +93,8 @@ MySQL 使用自己的 `ssl` 对象，填 `{}` 即可开启 TLS 并校验证书�
 | `operationLog.read` | 布尔值 | `false` | 记录查询、单行查询和分页查询的摘要。 |
 | `operationLog.write` | 布尔值 | `false` | 记录结构变更、写入、批量执行和事务操作的摘要。 |
 | `operationLog.maxLength` | 非负整数 | `1000` | 安全数量摘要的字符上限，`0` 省略摘要。摘要不含 SQL 原文或绑定值。 |
+
+<a id="configuration-examples"></a>
 
 ## 配置示例
 

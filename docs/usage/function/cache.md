@@ -60,9 +60,11 @@ finally {
 
 终端应输出 `Alice`。键不存在或过期时，`get` 成功返回 `null`。多进程共享缓存时改用 Redis。 [Redis 配置](../configuration/cache.md)
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 下面的片段导入 `cache`，记录日志的片段还需安装 `@h-ai/core` 并导入 `core`。除自带初始化的示例外，先初始化缓存，再用各自的新键执行。业务操作返回 `HaiResult`，先检查 `success`，再读取 `data` 或 `error`。接口表中的返回值指成功时的 `data`，配置和就绪状态可直接读取。
 

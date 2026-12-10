@@ -1,10 +1,10 @@
 # @h-ai/api-contract
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/core](../core/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 hai-framework 的公共 HTTP API 契约包，用 oRPC contract 和 Zod 让前后端共用接口路径、输入输出校验与类型。
+
+[框架首页](../../README.md) · [@h-ai/core](../core/README.md)
 
 ## 快速开始
 
@@ -37,6 +37,8 @@ pnpm add @h-ai/api-contract zod@^4
 查看[数据结构](../../docs/usage/data/api-contract.md)，了解公开 HTTP 输入输出与持久化责任。
 
 ## 开发测试
+
+在仓库根目录执行。
 
 ```bash
 pnpm --filter @h-ai/api-contract test

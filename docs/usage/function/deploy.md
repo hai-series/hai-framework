@@ -40,9 +40,11 @@ process.stdout.write(JSON.stringify(scanned.data.requiredServices) + '\n')
 
 例如配置了 PostgreSQL 的订单后端可得到 `["db"]`。只读扫描可直接调用。要经 SDK 发布，再初始化目标并在操作完成后关闭模块。 [扫描输出](../data/deploy.md#scan-plan-records)
 
+<a id="功能说明"></a>
+
 <a id="api-reference"></a>
 
-## 功能说明
+## 接口参考
 
 <a id="lifecycle"></a>
 

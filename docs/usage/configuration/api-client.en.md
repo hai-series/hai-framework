@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 `@h-ai/api-client` has no configuration file or environment variable prefix of its own. The application reads its runtime settings, selects credential storage and transport, and passes those values to `apiClient.init(config)` or an independent instance's `client.init(config)`. The application controls precedence and when changes take effect. See [call options](../function/api-client.en.md#call-options) for the initialization arguments, requirements, and defaults.

@@ -1,10 +1,10 @@
 # @h-ai/iam
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[框架首页](../../README.md) · 相关模块：[@h-ai/audit](../audit/README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/reldb](../reldb/README.md) · [@h-ai/reach](../reach/README.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 身份与访问管理模块，提供统一的 `iam` 对象实现认证、会话、授权与用户管理。
+
+[框架首页](../../README.md) · [@h-ai/audit](../audit/README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/reldb](../reldb/README.md) · [@h-ai/reach](../reach/README.md)
 
 ## 快速开始
 
@@ -51,6 +51,8 @@ IAM 通过 Reach 发内置验证码、密码重置和初始设密邀请时会跳
 RelDB 保存账号、角色、权限和锁定版本。共享 Redis 保存会话、登录失败计数和一次性凭据。[查看数据结构](../../docs/usage/data/iam.md)
 
 ## 开发测试
+
+在仓库根目录执行。
 
 公开示例从 `@h-ai/iam` 导入，区分可省略默认值的 `IamConfigInput` 与 Schema 解析后的 `IamConfig`。服务端依赖先初始化；`HaiResult` 先检查 `success`，会话修改使用读取到的 `version`，通知复用持久幂等键。内部策略/仓储示例标记为“模块内部上下文”，不作为应用的深层导入入口。检查器只验证示例类型；真实 Redis/数据库、LDAP 和通知投递仍需对应集成测试。见[模块 JSDoc 约定](../../.agents/instructions/module-conventions.md#jsdoc-与示例验证).
 

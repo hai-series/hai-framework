@@ -1,8 +1,10 @@
 # @h-ai/deploy
 
-[简体中文](README.md) | [English](README.en.md) | [日本語](README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 既存イメージまたは Vercel prebuilt 成果物を配布します。完全オフライン、サービス選択、SSH 自動化、OS 別の手動配布スクリプトに対応します。SDK は成果物を消費し、CLI --build は構築から配布を明示的に実行します。
+
+[フレームワークのホーム](../../README.ja.md)
 
 ## クイックスタート
 
@@ -39,6 +41,8 @@ Docker または Podman への配備に成功すると、配備ルートのス�
 配布成果物、成功時の基準、状態、環境ファイル、ミドルウェアデータについては[データ構造](../../docs/usage/data/deploy.ja.md)を参照してください。
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```sh
 pnpm --filter @h-ai/deploy typecheck

@@ -1,8 +1,6 @@
 # @h-ai/kit
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md) · [@h-ai/iam](../iam/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 `@h-ai/kit` helps SvelteKit applications handle requests, check identity, and write APIs. When the same site serves both the page and the API, the browser can call the API using that site’s address.
 
@@ -13,6 +11,8 @@ For a standalone HTTP service shared across platforms, define contracts with `@h
 - `kit.guard.matchPermission()` controls which actions the page displays. The server enforces permissions with `kit.guard.require()`.
 - `kit.crud.resolveText()` and `kit.crud.resolveOptions()` resolve labels and choices for lists and forms.
 - Pass `ai.a2a.createHttpHandler()` to `kit.createHandle({ a2a })` on the server. Use `kit.crypto` on the server and `@h-ai/kit/adapter` at build time.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md) · [@h-ai/iam](../iam/README.en.md)
 
 ## Quick Start
 
@@ -47,6 +47,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/kit.en.md) for request context, cookies and application-owned persistence.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/kit test

@@ -1,10 +1,10 @@
 # @h-ai/api-contract
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 Public HTTP API contracts for hai-framework, with oRPC contract + Zod as the single source of truth.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -37,6 +37,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/api-contract.en.md) for public HTTP payloads and persistence ownership.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/api-contract test

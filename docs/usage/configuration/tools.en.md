@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 The application passes options directly to Tools factories. Use `tools.define()` for the input schema, handler, and timeout. Set `authorize` when creating a registry with `tools.createRegistry()`. For artifact tools, pass the trusted principal and host file callbacks to the Node entry. [Call options](../function/tools.en.md#call-options) · [Artifact example](../function/tools.en.md#artifact-example)

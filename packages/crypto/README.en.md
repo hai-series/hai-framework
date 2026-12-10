@@ -1,10 +1,10 @@
 # @h-ai/crypto
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A cryptography module for asymmetric encryption, hashing, symmetric encryption, and password hashing.
+
+[Framework home](../../README.en.md) · [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -37,6 +37,8 @@ Transport state uses `@h-ai/cache` for expiring public keys, atomic replay prote
 [Transport state](../../docs/usage/data/crypto.en.md#transport-state)
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/crypto test

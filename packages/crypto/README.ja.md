@@ -1,10 +1,10 @@
 # @h-ai/crypto
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[フレームワークのホーム](../../README.ja.md) · 関連モジュール：[@h-ai/cache](../cache/README.ja.md) · [@h-ai/core](../core/README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 非対称暗号、ハッシュ、対称暗号、パスワードハッシュを提供する暗号モジュールです。
+
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/cache](../cache/README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
 ## クイックスタート
 
@@ -37,6 +37,8 @@ Node.js のリクエスト処理では `crypto.password.hashAsync()` と `verify
 [伝送状態](../../docs/usage/data/crypto.ja.md#transport-state)
 
 ## 開発とテスト
+
+リポジトリのルートで実行します。
 
 ```bash
 pnpm --filter @h-ai/crypto test

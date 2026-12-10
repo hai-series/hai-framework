@@ -2,9 +2,13 @@
 
 [原文（中国語）](cache.md) · [データ構造](../data/cache.ja.md) · [API リファレンス](../function/cache.ja.md)
 
+<a id="configuration-entry"></a>
+
 ## 設定の読み込み
 
 Core で `config/_cache.yml` を読み込み、キャッシュ設定を `cache.init()` に渡します。バックエンドを指定しない場合、テンプレートは `memory` を選び、`keyPrefix: 'hai:'` を設定します。生成される `.env.prod` では Redis を選びます。環境変数で上書きする場合は `HAI_CACHE_TYPE` や `HAI_CACHE_KEYPREFIX` のように `HAI_CACHE_` を使います。プロセス間で共有する状態には Redis を使います。メモリー方式の状態は一つのプロセスに限られます。
+
+<a id="configuration-fields"></a>
 
 ## 設定一覧
 
@@ -23,6 +27,8 @@ Core で `config/_cache.yml` を読み込み、キャッシュ設定を `cache.i
 | `tls` | `false` | TLS を有効化。 |
 | `readOnly` | `false` | 単体または Sentinel が検出したデータノードへの接続時に Redis の `READONLY` を送信。書き込み権限は Redis ACL が管理。Cluster ではノードの役割に応じてこの設定を管理し、既定でプライマリから読み取る。 |
 | `maxRetries`, `retryDelay` | `3`, `50` | 再試行上限と待機時間の基準値（ミリ秒）。いずれも非負の整数で、接続の再試行時は基準値に試行回数を掛ける。 |
+
+<a id="configuration-examples"></a>
 
 ## 設定例
 

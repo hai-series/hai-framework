@@ -4,6 +4,8 @@
 
 [Configuration index](README.en.md) · [Data structures](../data/reldb.en.md) · [API reference](../function/reldb.en.md)
 
+<a id="configuration-entry"></a>
+
 ## Configuration entry
 
 Generated projects use `config/_db.yml`. At startup, the application loads and validates `db` through `core.config` and passes it to `reldb.init()`. The server environment can override corresponding YAML values through `HAI_DB_*`. For example, `HAI_DB_POOL_MAX` overrides `pool.max`. See [configuration sources and precedence (Chinese)](runtime.md#配置从哪里来).
@@ -87,6 +89,8 @@ These settings apply to every backend. Enabled operation summaries use `debug` a
 | `operationLog.read` | Boolean | `false` | Summarize multi-row queries, single-row queries, and paginated queries. |
 | `operationLog.write` | Boolean | `false` | Summarize schema changes, writes, batches, and transaction operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the summary of counts. `0` omits that summary. It contains no SQL text or bound values. |
+
+<a id="configuration-examples"></a>
 
 ## Configuration examples
 

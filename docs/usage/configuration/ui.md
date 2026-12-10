@@ -8,6 +8,8 @@
 
 <a id="configuration-fields"></a>
 
+<a id="configuration-entry"></a>
+
 ## 配置入口
 
 `@h-ai/ui` 由 Svelte 挂载。模块没有 `config/_ui.yml`、专属环境变量或初始化函数。样式和自动导入由前端构建读取，主题、语言、导览与组件参数由应用布局和页面传入。

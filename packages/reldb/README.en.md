@@ -1,10 +1,10 @@
 # @h-ai/reldb
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
-
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 A relational database module with a unified `reldb` object for SQLite, PostgreSQL, and MySQL.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -37,6 +37,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/reldb.en.md) for connection pools, application tables, DDL conventions and transaction state.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```bash
 pnpm --filter @h-ai/reldb test

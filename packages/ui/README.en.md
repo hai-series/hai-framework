@@ -1,14 +1,12 @@
 # @h-ai/ui
 
-[简体中文](./README.md) | [English](./README.en.md) | [日本語](./README.ja.md)
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-[Framework home](../../README.en.md) · Related modules: [@h-ai/core](../core/README.en.md)
-
-Built-in messages support `zh-CN`, `en-US` and `ja-JP`; the language selector offers all three by default.
-
-A cross-platform Svelte 5 Runes component library with DaisyUI v5 + Tailwind CSS v4 styling and Bits UI v2 headless interactions. It includes built-in i18n (zh-CN / en-US / ja-JP), 15 curated DaisyUI themes, and high-contrast, square business, eye-care, and Liquid Glass themes.
+A cross-platform component library for Svelte 5, using Tailwind CSS v4, DaisyUI v5, and Bits UI v2. The language selector offers the built-in Chinese, English, and Japanese messages by default. Themes include curated DaisyUI presets, high contrast, square business, eye care, and Liquid Glass.
 
 HTTP/UI boundaries expose business messages only for explicit valid 4xx statuses. Missing or invalid `httpStatus` is treated as 500 with a safe message. Custom business errors must carry a complete error definition or an explicit status.
+
+[Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
 ## Quick Start
 
@@ -54,6 +52,8 @@ The module creates no database tables of its own.
 See the [data reference](../../docs/usage/data/ui.en.md) for where themes, language settings, and onboarding progress are stored in the browser.
 
 ## Development and Testing
+
+Run these commands from the repository root.
 
 ```sh
 pnpm --filter @h-ai/ui typecheck
