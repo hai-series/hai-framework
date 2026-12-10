@@ -14,6 +14,8 @@
 
 `type: memory` 把缓存放在当前进程，服务重启后数据消失。多台服务需要共用登录会话、任务锁或限流计数时，给它们配置同一套 Redis 和相同的业务键前缀。
 
+正文回放通过 `cache.createRedisReplay()` 复用这些 Redis 连接字段，包括拓扑、认证和 `keyPrefix`。回放使用专用连接，期限和条数上限在工厂参数中指定。[回放接入](../function/cache.md#redis-replay)
+
 <a id="configuration-fields"></a>
 
 ## 配置清单

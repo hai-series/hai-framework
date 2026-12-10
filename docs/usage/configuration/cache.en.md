@@ -8,6 +8,8 @@
 
 Load `config/_cache.yml` through Core and pass the cache configuration to `cache.init()`. The template uses `memory` when no backend is selected and sets `keyPrefix: 'hai:'`. The generated `.env.prod` selects Redis. Use `HAI_CACHE_` environment overrides such as `HAI_CACHE_TYPE` or `HAI_CACHE_KEYPREFIX`. Use Redis for state shared across processes. The memory provider is local to one process.
 
+`cache.createRedisReplay()` uses these Redis connection fields, including topology, authentication, and `keyPrefix`. It opens a dedicated connection. Set retention and entry limits in the factory options. [Set up replay](../function/cache.en.md#redis-replay)
+
 <a id="configuration-fields"></a>
 
 ## Configuration reference

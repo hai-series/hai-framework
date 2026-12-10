@@ -710,13 +710,77 @@ An old task may keep running after its lease expires. Use a concurrency conditio
 
 Production requires shared Redis or Redis Cluster. Redis failures are returned to the caller. When `NODE_ENV` or `HAI_CORE_ENV` is `production`, Memory is allowed only in tests that explicitly set `HAI_E2E=1` or `HAI_E2E_MOCK=1`. [Shared state and recovery](../../../.agents/instructions/distributed-state.md)
 
-<a id="errors"></a>
-
 <a id="redis-replay"></a>
 
-### Replay short-lived stream text
+### Resume short-lived response text with `cache.createRedisReplay`
 
-Use `cache.createRedisReplay(redisConfig, { ttlMs, maxLength })` to open a separate Redis Streams connection. Use a key per execution and write consecutive sequence numbers starting at 1. Retrying a sequence preserves its original value. The length cap trims oldest entries and the TTL starts at the last write. `read(key, after, limit)` returns consecutive entries strictly after the cursor. An empty page means there is no new text. A null page means the cursor expired, was trimmed, or has a gap. Commands can throw. The caller can wait for its durable result and should call `close()` on shutdown.
+Buffer live response text on a separate Redis Streams connection. The producer and reader use the same Redis database, key prefix, and execution identifier. The application stores the final result separately.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| --- | --- | --- | --- | --- |
+| `cache.createRedisReplay(redisConfig, options)` | Open a connection independent of `cache.init()` | Validate `redisConfig` with `RedisConfigSchema`. Supply positive safe integers for `ttlMs` (milliseconds) and `maxLength` (entries) | Returns `replay` and starts connecting. Invalid limits throw `RangeError` | `cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })` |
+| `replay.append(key, sequence, text)` | Append one fragment | The app chooses the `key`. Start with `sequence: 1` and increment once per fragment. `text` contains this fragment | `Promise<boolean>`. `true` for a new or repeated sequence. A repeat preserves the original text. `false` if the sequence skips a fragment or tries to resume an expired stream in the middle | `await replay.append(key, 1, 'Order ')` |
+| `replay.read(key, after, limit)` | Continue from the last consumed position | Reuse the original `key`. Set `after` to the last processed sequence or `0` for the first read. Use `limit` to cap the page size | `Promise<{ sequence: number, text: string }[] \| null>`. `[]` means no new fragments. `null` means continuous history is unavailable from that position | `await replay.read(key, 1, 2)` |
+| `replay.close()` | Release the dedicated connection | No arguments | `void` | `replay.close()` |
+
+`append` and `read` can throw on connection or command failure. Stop appending to that key if an append returns `false`. If a read returns `null` or Redis is unavailable, keep any text already shown and wait for the durable result. [Key and retention](../data/cache.en.md#redis-replay-stream)
+
+#### Scenario: reconnect after receiving the first fragment
+
+Save the following as `redis-replay.mts` in a Node project with `@h-ai/cache` installed. Start a development Redis instance locally or supply `DEMO_REDIS_URL` in the private environment. Run `node redis-replay.mts`. Each run uses a unique key that expires 60 seconds after the last append.
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import process from 'node:process'
+import { cache, RedisConfigSchema } from '@h-ai/cache'
+
+const redis = RedisConfigSchema.parse({
+  type: 'redis',
+  url: process.env.DEMO_REDIS_URL ?? 'redis://127.0.0.1:6379/0',
+  keyPrefix: 'orders-demo:',
+})
+const replay = cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })
+const key = `response:${randomUUID()}`
+
+try {
+  // Connection starts asynchronously. Retry a read a finite number of times. A new key returns an empty page.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await replay.read(key, 0, 1)
+      break
+    }
+    catch (error) {
+      if (attempt === 20)
+        throw error
+      await delay(100)
+    }
+  }
+
+  // Append fragments 1 and 2. Stop if either write returns false.
+  if (!await replay.append(key, 1, 'Order ') || !await replay.append(key, 2, 'shipped'))
+    throw new Error('Replay rejected a fragment')
+
+  // The browser has consumed sequence 1. On reconnect, read only later fragments.
+  const resumed = await replay.read(key, 1, 2)
+  process.stdout.write(`${JSON.stringify(resumed)}\n`)
+
+  // Appending fragment 3 removes fragment 1. Reading from 0 now returns null.
+  if (!await replay.append(key, 3, '.'))
+    throw new Error('Replay rejected the final fragment')
+  const fromStart = await replay.read(key, 0, 2)
+  process.stdout.write(`${JSON.stringify(fromStart)}\n`)
+}
+finally {
+  replay.close()
+}
+```
+
+The first line is `[{"sequence":2,"text":"shipped"}]`, which the reconnecting browser can append to its current text. The second line is `null`, so a client starting from scratch can wait for the archived result and display the complete response. [Hai Agent recovery](../function/agent.en.md#acp-workspace)
+
+<a id="errors"></a>
 
 ## Error handling
 

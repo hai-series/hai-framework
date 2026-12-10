@@ -8,6 +8,8 @@
 
 Core で `config/_cache.yml` を読み込み、キャッシュ設定を `cache.init()` に渡します。バックエンドを指定しない場合、テンプレートは `memory` を選び、`keyPrefix: 'hai:'` を設定します。生成される `.env.prod` では Redis を選びます。環境変数で上書きする場合は `HAI_CACHE_TYPE` や `HAI_CACHE_KEYPREFIX` のように `HAI_CACHE_` を使います。プロセス間で共有する状態には Redis を使います。メモリー方式の状態は一つのプロセスに限られます。
 
+`cache.createRedisReplay()` は構成、認証、`keyPrefix` などの Redis 接続項目を使い、専用接続を開きます。保持期間と件数の上限はファクトリーの引数で指定します。 [再生の設定例](../function/cache.ja.md#redis-replay)
+
 <a id="configuration-fields"></a>
 
 ## 設定一覧

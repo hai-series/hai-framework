@@ -100,9 +100,19 @@ Operators and agents can generate reports through the same `toolsRunner.createSe
 
 ## Show controls based on events you receive
 
-Process text, tools, plans, and permission requests in order from `tasks.events`. Display slash commands and settings the agent advertises. Answer approvals through the current subject's `scoped.approvals.respond`. With `interactiveElicitation` enabled, answer forms and URL requests through `scoped.elicitations.respond`. Accepting the URL consents to opening it. Wait for a separate completion event to confirm the external step. Terminal output comes from the host's `acpPolicy.readTerminal`, which looks up output by subject, session, and terminal ID.
+Process tools, plans, and permission requests in order from `tasks.events`. When the host uses the default text delivery, the same event page also includes text fragments. Display slash commands and settings the agent advertises. Answer approvals through the current subject's `scoped.approvals.respond`. With `interactiveElicitation` enabled, answer forms and URL requests through `scoped.elicitations.respond`. Accepting the URL consents to opening it. Wait for a separate completion event to confirm the external step. Terminal output comes from the host's `acpPolicy.readTerminal`, which looks up output by subject, session, and terminal ID.
+
+<a id="resume-response-text"></a>
+
+### Recover response text after a disconnect
+
+Once you have a managed task receipt, resume durable control events with Runner's `sequence`. When the host sets `acpPolicy.publishText`, a separate callback receives text fragments ordered by their own `sequence` within each execution generation. The client tracks both cursors for the current receipt and generation.
+
+Hai Agent uses Redis Streams for text replay. On reconnect, EventSource sends `Last-Event-ID` and the server replays fragments that are still available. On `reset`, wait for the final reply in RelDB and replace the partial text with the archived reply. A transient read error lets the server retry while preserving the text already shown. [Workspace SSE](../function/agent.en.md#acp-workspace) · [Text replay example](../function/cache.en.md#redis-replay)
 
 <a id="managed-tool-display"></a>
+
+### Show authorized tool results
 
 A trusted host can implement `acpPolicy.openToolDisplay` and call `publish(tool, content)` in an authorized, dedicated text turn. Check the tool, turn, and arguments, then wait for the write before replying to the tool call. Display events enter the same task in sequence. Release references when the turn closes. [Workspace controls and receipts](../function/agent.en.md#acp-workspace)
 

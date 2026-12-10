@@ -81,7 +81,7 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
 | `POST /api/workspace`，`acp-config` | 更新两轮之间的原生参数 | `task`、选项 `id` 和公告的字符串或布尔 `value`。应用允许推理级别、速度类别，且受管会话须可编辑。 | 返回服务器确认的配置。运行中或会话已换绑会失败。 | `{type:'acp-config',task:taskId,id:'speed',value:true}`，选项 ID 以 Agent 公告为准。 |
 | `POST /api/workspace`，`cancel` | 停止正在跟踪的轮次 | `id` 是轮次 UUID。 | 返回停止请求状态，用后续查询确认终态。尚无回执时返回 `busy`。 | `{type:'cancel',id:turnId}` |
 
-浏览器用 GET 取快照，用 SSE 订阅任务进展。发送、授权、回复与取消都使用 POST。分离部署时 A 转发 B 的 SSE，B 从 RelDB 读控制事件和最终回合，从 Redis Streams 读临时正文。片段过期时页面等待最终回合，之后完整恢复。 [部署与时序图](../../../apps/agent/deploy/README.md)
+浏览器用 GET 取快照，用 SSE 订阅任务进展。发送、授权、回复与取消都使用 POST。分离部署时，前端服务 A 转发 Runner API 服务 B 的 SSE。B 从 RelDB 读控制事件和最终轮次，从 Redis Streams 读临时正文。重新建立订阅时，可传当前界面记录的 `checkpoint`，EventSource 自动重连则优先使用 `Last-Event-ID`。收到 `fragments` 且 `reset: true` 时等待最终回复。 [部署与时序图](../../../apps/agent/deploy/README.md)
 
 运行中的图表是同一事件页里的 `type: 'chart'` 展示记录。结算后，`turns[].responseMessages` 按执行顺序返回助手文字和 `a2ui-surface` Activity。应用保存的是本次回复快照。切换图形或重开历史只读取快照。
 

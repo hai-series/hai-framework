@@ -728,13 +728,77 @@ Redis は取得、再取得、延長、解放を原子的に処理します。Me
 
 本番は共有 Redis または Redis Cluster を使います。Redis の障害は呼び出し側に返ります。`NODE_ENV` または `HAI_CORE_ENV` が `production` の場合、`HAI_E2E=1` または `HAI_E2E_MOCK=1` を明示したテストだけが Memory を使用できます。 [共有状態と復旧](../../../.agents/instructions/distributed-state.md)
 
-<a id="errors"></a>
-
 <a id="redis-replay"></a>
 
-### 短期間の本文を再生する
+### `cache.createRedisReplay` で短期保存した応答本文を再開する
 
-`cache.createRedisReplay(redisConfig, { ttlMs, maxLength })` で Redis Streams の専用接続を開始します。実行ごとにキーを選び、1 から連番で追加します。同じ連番を再試行しても元の値を保持します。上限を超えた古い項目は削除され、TTL は最後の書き込み時から始まります。`read(key, after, limit)` はカーソルより後の連続した項目を返します。空配列は新着なし、null は期限切れ、削除、欠落を示します。コマンドが例外を返したときは永続結果を待機できます。停止時に `close()` を呼び出します。
+Redis Streams の専用接続に、生成中の本文を一時保存します。書き込み側と読み取り側で同じ Redis データベース、キープレフィックス、実行 ID を使います。最終結果はアプリケーションが別途永続化します。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数とデフォルト値 | 戻り値または失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `cache.createRedisReplay(redisConfig, options)` | `cache.init()` から独立した接続を開く | `redisConfig` は `RedisConfigSchema` で検証します。`ttlMs`（ミリ秒）と `maxLength`（件数）は正の安全な整数で指定します | `replay` を返して接続を開始します。上限値が不正なら `RangeError` をスローします | `cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })` |
+| `replay.append(key, sequence, text)` | 本文を 1 断片追加する | `key` はアプリケーションで生成します。同じキーでは `sequence: 1` から 1 ずつ増やし、断片を `text` に渡します | `Promise<boolean>`。新規と再送は `true` で、再送は元の内容を保持します。連番に欠落がある場合、期限切れのストリームの途中から追加する場合は `false` | `await replay.append(key, 1, 'Order ')` |
+| `replay.read(key, after, limit)` | 前回の位置から読み進める | 元の `key` を使います。`after` は処理済みの最後の連番で、初回は `0`。`limit` は 1 ページの最大件数です | `Promise<{ sequence: number, text: string }[] \| null>`。`[]` は新着なし、`null` は指定位置から連続した履歴を取得できない場合です | `await replay.read(key, 1, 2)` |
+| `replay.close()` | 専用接続を解放する | 引数なし | `void` | `replay.close()` |
+
+`append` と `read` は接続やコマンドの失敗で例外を送出する場合があります。追加が `false` を返したら、そのキーへの書き込みを止めます。読み取りが `null` を返した場合や Redis に接続できない場合は、表示済みの本文を保持して永続化された結果を待ちます。 [キーと保持期間](../data/cache.ja.md#redis-replay-stream)
+
+#### 利用例：最初の本文を受信した後で再接続する
+
+`@h-ai/cache` を導入した Node プロジェクトで、次のコードを `redis-replay.mts` として保存します。開発用 Redis をローカルで起動するか、非公開の環境変数 `DEMO_REDIS_URL` で接続先を指定します。`node redis-replay.mts` で実行します。キーは実行ごとに変わり、最後の追加から 60 秒で期限切れになります。
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import process from 'node:process'
+import { cache, RedisConfigSchema } from '@h-ai/cache'
+
+const redis = RedisConfigSchema.parse({
+  type: 'redis',
+  url: process.env.DEMO_REDIS_URL ?? 'redis://127.0.0.1:6379/0',
+  keyPrefix: 'orders-demo:',
+})
+const replay = cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })
+const key = `response:${randomUUID()}`
+
+try {
+  // 接続は非同期で始まる。読み取りを回数制限付きで再試行する。未使用のキーは空ページを返す。
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await replay.read(key, 0, 1)
+      break
+    }
+    catch (error) {
+      if (attempt === 20)
+        throw error
+      await delay(100)
+    }
+  }
+
+  // 連番 1、2 の断片を追加する。どちらかが false を返したら書き込みを止める。
+  if (!await replay.append(key, 1, 'Order ') || !await replay.append(key, 2, 'shipped'))
+    throw new Error('Replay rejected a fragment')
+
+  // ブラウザーは連番 1 まで処理済み。再接続後はその続きだけを読む。
+  const resumed = await replay.read(key, 1, 2)
+  process.stdout.write(`${JSON.stringify(resumed)}\n`)
+
+  // 連番 3 を追加すると連番 1 が削除される。0 からの読み取りは null を返す。
+  if (!await replay.append(key, 3, '.'))
+    throw new Error('Replay rejected the final fragment')
+  const fromStart = await replay.read(key, 0, 2)
+  process.stdout.write(`${JSON.stringify(fromStart)}\n`)
+}
+finally {
+  replay.close()
+}
+```
+
+最初の行は `[{"sequence":2,"text":"shipped"}]` で、再接続したブラウザーは表示中の本文に追加できます。次の行は `null` です。先頭から読むクライアントは、永続化された最終結果を待って全文を表示できます。 [Hai Agent の復旧手順](../function/agent.ja.md#acp-workspace)
+
+<a id="errors"></a>
 
 ## エラー処理
 

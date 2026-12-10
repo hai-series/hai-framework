@@ -1768,6 +1768,14 @@ submit は再読込可能な受付情報、run は今回の結果を待ちます
 
 [引数と手順の詳細](ai.md#acp)
 
+<a id="acp-live-text"></a>
+
+#### 管理セッションのリアルタイム本文
+
+`ai.init(config, { runner, acpPolicy })` の `acpPolicy.publishText(fragment, signal)` で、専用コールバックに本文を受け取れます。`fragment` には `executionId`、`generation`、`1` から始まる `sequence`、本文の `text` が含まれます。追加に成功したら `true` を返します。`false` や例外が返ると現在のターンのリアルタイム配信を終了します。ハンドラーによる最終出力の生成は Runner の実行制限内で続きます。キャンセル時や終了時は `signal` に応答します。
+
+コールバックを省くと、本文は Runner のテキストイベントに含まれます。設定した場合も計画、ツール、承認は Runner に記録され、本文はホストが一時保存先から読み取ります。[Cache の再生例](cache.ja.md#redis-replay)で順序と件数制限を確認した後、[ワークスペースの復元手順](../development/ai-acp.ja.md#resume-response-text)をつなぎます。
+
 #### 利用例：公開前に Git の差分を確認
 
 Node.js で、認可済みリポジトリの絶対パスとリビジョンを入力します。この例のコミットには `notes.txt` がありません。スナップショットの取得と比較では元のリポジトリを変更せず、push もしません。

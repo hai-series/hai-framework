@@ -1766,6 +1766,14 @@ Use `ai.acp.sessions.resume(id)` to recover the original native history. Agent d
 
 [Detailed parameters and workflows](ai.md#acp)
 
+<a id="acp-live-text"></a>
+
+#### Live text for managed sessions
+
+Supply `acpPolicy.publishText(fragment, signal)` to `ai.init(config, { runner, acpPolicy })` to receive text through a dedicated callback. The fragment contains `executionId`, `generation`, `sequence` starting at `1`, and `text`. Return `true` when the host has appended it. Returning `false` or throwing stops live delivery for that turn. The handler still produces its final output within Runner's execution limits. Honor `signal` on cancellation or shutdown.
+
+With the callback omitted, Runner text events carry the body. With the callback enabled, Runner still records plans, tools, and approvals, and the host reads text from its replay store. Check sequence ordering and trimming with the [Cache replay example](cache.en.md#redis-replay), then wire it to the [workspace recovery flow](../development/ai-acp.en.md#resume-response-text).
+
 #### Scenario: Preview a Git change before publication
 
 Run this on Node.js after authorizing the absolute repository directory and revision. The sample revision has no `notes.txt`. Reading and comparing snapshots produces a patch without changing or pushing the source repository.

@@ -81,7 +81,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 | `POST /api/workspace`、`acp-config` | ターン間にネイティブ設定を更新 | `task`、設定 `id`、公開済みの文字列・真偽 `value`。編集可能なセッションの推論レベルと速度を更新できます。 | 確定した設定。実行中やセッションが変わった場合は失敗。 | `{type:'acp-config',task:taskId,id:'speed',value:true}`。ID は Agent の通知を使います。 |
 | `POST /api/workspace`、`cancel` | 元のターンを停止 | `id` はターンの UUID。 | 停止要求の状態を返し、続けて終了状態を照合します。受領情報待ちは `busy`。 | `{type:'cancel',id:turnId}` |
 
-ブラウザーは GET でスナップショットを読み、SSE で進捗を購読します。送信、許可、入力への応答、キャンセルは POST を使います。分離構成では A が B の SSE を転送します。B は RelDB から制御イベントと最終回答を、Redis Streams から表示用テキストを読みます。断片が期限切れになった場合は保存済みの最終回答が届くまで待機します。 [構成図とシーケンス図](../../../apps/agent/deploy/README.ja.md)
+ブラウザーは GET でスナップショットを取得し、SSE で進行状況を購読します。送信、承認、応答、キャンセルは POST を使います。分離デプロイでは、フロントエンドサービス A がRunner API サービス B の SSE を転送します。B は制御イベントと最終ターンを RelDB から、一時的な本文を Redis Streams から取得します。状態を保持して購読を再作成する際は最後の `checkpoint` を渡せます。EventSource の再接続では `Last-Event-ID` が優先されます。`reset: true` を含む `fragments` イベントを受け取ったら最終応答を待ちます。 [デプロイ構成とシーケンス図](../../../apps/agent/deploy/README.ja.md)
 
 #### 利用例：リリースノートを確認し、次のターンを停止する
 

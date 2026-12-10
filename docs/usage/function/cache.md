@@ -718,13 +718,77 @@ Redis 原子处理获取、重入、续期和释放。Memory 只在本进程内�
 
 生产使用共享 Redis 或 Redis Cluster。Redis 故障会返回失败。设置 `NODE_ENV` 或 `HAI_CORE_ENV` 为 `production` 时，只有显式设置 `HAI_E2E=1` 或 `HAI_E2E_MOCK=1` 的测试才允许使用 Memory。 [状态、并发和恢复边界](../../../.agents/instructions/distributed-state.md)
 
-<a id="errors"></a>
-
 <a id="redis-replay"></a>
 
-### 读取短期正文回放
+### 断线后续读短期正文：`cache.createRedisReplay`
 
-用 `cache.createRedisReplay(redisConfig, { ttlMs, maxLength })` 为 Redis Streams 建立独立连接。每次执行使用独立键，从 1 开始顺序写入。重试相同序号保留原值，超过条数时裁剪，TTL 从最后一次写入开始。调用 `read(key, after, limit)` 获得严格大于游标的连续片段。`[]` 表示无新数据，`null` 表示游标过期、裁剪或不连续。连接和命令错误会抛出，调用方可等待持久结果。退出时调用 `close()`。
+用独立的 Redis Streams 连接暂存生成中的正文。写入端和读取端使用同一个 Redis 数据库、键前缀和执行标识。对应的业务结果由应用另行持久化。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `cache.createRedisReplay(redisConfig, options)` | 建立专用连接，独立于 `cache.init()` | `redisConfig` 使用 `RedisConfigSchema` 校验；`ttlMs`（毫秒）和 `maxLength`（条）均为必填正安全整数 | 返回 `replay` 并开始连接；无效期限或条数抛出 `RangeError` | `cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })` |
+| `replay.append(key, sequence, text)` | 追加一段正文 | 应用生成 `key`；在同一键下从 `sequence: 1` 开始逐次加一；`text` 是这一段正文 | `Promise<boolean>`。新写入或重复序号返回 `true`，重复保留旧值；序号跳跃或流消失后从中间续写时返回 `false` | `await replay.append(key, 1, 'Order ')` |
+| `replay.read(key, after, limit)` | 从已消费位置继续读 | 使用原 `key`；`after` 取上次已处理的序号，首次传 `0`；`limit` 是本页最大条数 | `Promise<{ sequence: number, text: string }[] \| null>`。`[]` 表示暂无新片段，`null` 表示无法从该位置连续恢复 | `await replay.read(key, 1, 2)` |
+| `replay.close()` | 释放专用连接 | 无参数 | `void` | `replay.close()` |
+
+`append` 或 `read` 可能抛出连接或命令错误。写入返回 `false` 时停止向该键追加。续读返回 `null` 或 Redis 暂不可用时，页面可保留已有正文并等待持久结果。[键和保留期](../data/cache.md#redis-replay-stream)
+
+#### 场景：浏览器收到第一段后重连
+
+在已安装 `@h-ai/cache` 的 Node 项目中，把下例保存为 `redis-replay.mts`。先启动本机开发 Redis，或通过私有环境传入 `DEMO_REDIS_URL`。运行 `node redis-replay.mts`。示例用随机键隔离每次运行，最后写入的片段保留 60 秒。
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import process from 'node:process'
+import { cache, RedisConfigSchema } from '@h-ai/cache'
+
+const redis = RedisConfigSchema.parse({
+  type: 'redis',
+  url: process.env.DEMO_REDIS_URL ?? 'redis://127.0.0.1:6379/0',
+  keyPrefix: 'orders-demo:',
+})
+const replay = cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })
+const key = `response:${randomUUID()}`
+
+try {
+  // 连接异步建立。在测试脚本中限次尝试读取；可连通时新键返回空页。
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await replay.read(key, 0, 1)
+      break
+    }
+    catch (error) {
+      if (attempt === 20)
+        throw error
+      await delay(100)
+    }
+  }
+
+  // 模拟写入端依次追加第 1 段和第 2 段。返回 false 时停止写入。
+  if (!await replay.append(key, 1, 'Order ') || !await replay.append(key, 2, 'shipped'))
+    throw new Error('Replay rejected a fragment')
+
+  // 浏览器已消费到 1，重连后只读取从 2 开始的片段。
+  const resumed = await replay.read(key, 1, 2)
+  process.stdout.write(`${JSON.stringify(resumed)}\n`)
+
+  // 追加第 3 段时移除第 1 段。从 0 读取会因历史被裁剪而返回 null。
+  if (!await replay.append(key, 3, '.'))
+    throw new Error('Replay rejected the final fragment')
+  const fromStart = await replay.read(key, 0, 2)
+  process.stdout.write(`${JSON.stringify(fromStart)}\n`)
+}
+finally {
+  replay.close()
+}
+```
+
+首行是 `[{"sequence":2,"text":"shipped"}]`，表示浏览器可以从刚才的位置继续。次行是 `null`，表示新连接无法从头拼出完整正文。此时可等持久化的最终回复，再一次性显示完整文本。[Hai Agent 的恢复流程](../function/agent.md#acp-workspace)
+
+<a id="errors"></a>
 
 ## 错误处理
 

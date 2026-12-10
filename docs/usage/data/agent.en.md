@@ -108,7 +108,7 @@ The locale cookie `PARAGLIDE_LOCALE` and UI theme belong to their frameworks. To
 
 ## ACP receipts and events
 
-Production stores ephemeral text in Redis Streams at `hai:agent:response:<receipt>:<generation>`. Entries contain an increasing sequence and expire one hour after the last write. The workspace loads a RelDB snapshot and uses two cursors scoped to a receipt and execution generation to resume control events and text. A text page contains at most 32 entries. The Runner API scans indexed active turns and archives the final reply, chart, and up to 100 summary items. A turn version check protects the update. Archival continues after the browser disconnects.
+Production stores ephemeral text in Redis Streams at `hai:agent:response:<receipt>:<generation>`. Entries contain an increasing sequence and expire one hour after a new append. Each stream keeps up to 1,024 entries. The Redis `keyPrefix` still applies to this logical key. The workspace loads a RelDB snapshot and uses two cursors scoped to a receipt and execution generation to resume control events and text. A text page contains at most 32 entries. The Runner API scans indexed active turns and archives the final reply, chart, and up to 100 summary items. A turn version check protects the update. Archival continues after the browser disconnects.
 
 | Event | Fields read by the browser |
 | --- | --- |

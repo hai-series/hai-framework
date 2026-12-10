@@ -10,7 +10,7 @@ Cache creates no SQL tables. Redis uses the database from the connection setting
 
 ## Cache
 
-Cache supports six key families. The caller chooses the names and values for business keys. The examples use an application prefix of `orders:`.
+The table covers six general-purpose key types and the Redis Stream used for replay. The caller chooses names and values for business keys. The examples use an application prefix of `orders:`.
 
 | Key or family | Purpose | Default expiry and cleanup |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Cache supports six key families. The caller chooses the names and values for bus
 | [`set_`](#cache-cache-set) | Keep each member once. | No expiry by default. Set expiry on the entire set. |
 | [`zset`](#cache-cache-zset) | Rank members by score. | No expiry by default. Set expiry on the entire sorted set. |
 | [`__lock:<key>`](#cache-cache-lock) | Let one worker hold a short-lived business lock. | Defaults to 30 seconds. Renew or release with the same `owner`. Final release or expiry removes the key. |
+| [Response replay stream](#redis-replay-stream) | Buffer numbered text fragments for reconnecting clients. | Instance `ttlMs` and `maxLength` control expiration and trimming. |
 
 <a id="cache-cache-kv"></a>
 
@@ -186,3 +187,16 @@ The holder can call `cache.lock.acquire('invoice-42', { owner })` again. It retu
 ```
 
 The first `release` succeeds with `data: true`, restores the token-only value, and leaves the lock held at depth one. The next release deletes the key. Renewal requires the same `owner`. Expiry deletes the entire key at any depth. Final writes still need version or uniqueness checks.
+
+<a id="redis-replay-stream"></a>
+
+### Redis Streams response replay
+
+The app chooses a logical key for each execution, such as `response:run-42`. With `keyPrefix: orders:`, Redis stores `orders:response:run-42`. Instances connected to the same Redis database can use the same logical key to resume reading.
+
+| Value field | Type | Default | Meaning | Example |
+| --- | --- | --- | --- | --- |
+| Stream ID | `<sequence>-0` | None | The first fragment starts at `1` and increments for each append | `2-0` |
+| `text` | `string` | None | Text in the current fragment | `shipped` |
+
+`replay.read(key, 1, 2)` maps this record to `[{"sequence":2,"text":"shipped"}]`. Each new append resets the TTL and keeps up to `maxLength` recent entries. Repeated sequence numbers preserve the text and current expiry. Closing the replay connection leaves the Redis key to expire on its existing schedule. [Replay API and example](../function/cache.en.md#redis-replay)

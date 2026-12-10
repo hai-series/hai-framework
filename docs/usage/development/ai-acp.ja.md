@@ -100,9 +100,19 @@ export function previewPolicyTask(
 
 ## 届いたイベントに合わせて操作を表示する
 
-`tasks.events` で本文、ツール、計画、許可要求を順に処理します。エージェントが公開したスラッシュコマンドや設定を画面に表示します。承認には現在の利用者の `scoped.approvals.respond` を使います。`interactiveElicitation` を有効にした場合、フォームと URL の要求には `scoped.elicitations.respond` で応答します。URL の承諾は開く許可です。外部操作は別の完了イベントで確かめます。端末出力はホストの `acpPolicy.readTerminal` が利用者、セッション、端末 ID に基づいて取得します。
+`tasks.events` でツール、計画、許可要求を順に処理します。本文の既定の配信方式を使う場合は、本文の断片も同じイベントページに含まれます。エージェントが公開したスラッシュコマンドや設定を画面に表示します。承認には現在の利用者の `scoped.approvals.respond` を使います。`interactiveElicitation` を有効にした場合、フォームと URL の要求には `scoped.elicitations.respond` で応答します。URL の承諾は開く許可です。外部操作は別の完了イベントで確かめます。端末出力はホストの `acpPolicy.readTerminal` が利用者、セッション、端末 ID に基づいて取得します。
+
+<a id="resume-response-text"></a>
+
+### 接続が切れた後で本文を復元する
+
+管理タスクの受領 ID を取得したら、Runner の `sequence` を使って永続化されたイベントの続きを読みます。ホストで `acpPolicy.publishText` を設定すると、本文の断片は専用コールバックに届き、実行世代内の独立した `sequence` で並びます。クライアントは受領 ID と実行世代ごとに 2 つのカーソルを記録します。
+
+Hai Agent は Redis Streams から本文を再生します。EventSource の再接続時に `Last-Event-ID` が送られ、サーバーは残っている断片を再送します。`reset` を受け取ったら RelDB に最終応答が保存されるのを待って、表示中の断片を全文で置き換えます。一時的な読み取りエラーでは、表示済みの本文を保持したまま再試行できます。 [ワークスペースの SSE](../function/agent.ja.md#acp-workspace) · [本文の再生例](../function/cache.ja.md#redis-replay)
 
 <a id="managed-tool-display"></a>
+
+### 許可済みツールの結果を表示する
 
 信頼できるホストは `acpPolicy.openToolDisplay` を実装し、認可済みの専用テキストターン内で `publish(tool, content)` を呼び出せます。ツール、ターン、引数を確認してから書き込みを待ち、ツールへ応答します。表示イベントは同じタスクに順番に追加され、ターン終了時に参照を解放します。[ワークスペースの操作と受理結果](../function/agent.ja.md#acp-workspace)
 

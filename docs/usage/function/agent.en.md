@@ -81,7 +81,7 @@ Create a task for the registered release review assistant. Preview Task Settings
 | `POST /api/workspace`, `acp-config` | Change a native option between turns | Task ID, option `id`, and its advertised string or boolean `value`. The app allows reasoning level and speed on editable managed sessions. | Confirmed configuration. Fails while a turn runs or after the session binding changes. | `{type:'acp-config',task:taskId,id:'speed',value:true}`, using the advertised option ID. |
 | `POST /api/workspace`, `cancel` | Stop the original turn | `id` is the turn UUID. | Returns the stop-request state. Read until a terminal state. Returns `busy` when a receipt is pending. | `{type:'cancel',id:turnId}` |
 
-The browser reads a snapshot with GET and subscribes to progress with SSE. Send, approve, reply, and cancel use POST. In the split deployment A forwards SSE from B. B reads control events and final turns from RelDB and temporary text from Redis Streams. When fragments expire, the page waits for and displays the complete archived reply. [Deployment and sequence diagrams](../../../apps/agent/deploy/README.en.md)
+The browser uses GET for snapshots and SSE for task progress. Use POST to send, authorize, reply, or cancel. In a split deployment, frontend service A forwards SSE from Runner API service B. B reads control events and final turns from RelDB and temporary text from Redis Streams. Use the last `checkpoint` when reopening a subscription with retained state. On EventSource reconnect, `Last-Event-ID` takes precedence. A `fragments` event with `reset: true` tells the UI to wait for the final reply. [Deployment and sequence diagram](../../../apps/agent/deploy/README.en.md)
 
 #### Scenario: Review release notes and stop the next turn
 

@@ -2512,6 +2512,14 @@ async function continueWork(identity: RunnerScope) {
 
 `acpPolicy` 负责 `workspaceId` 快照、知识库、记忆、文件、Skills 和工具的业务授权。`allowTools` 与 `bindTools` 可接入下文的 MCP 入口。应用取得 `approval` 事件中的 `approvalId` 后，从同一主体调用 `approvals.respond(id, 'allow-once' | 'allow-session' | 'always-allow' | 'deny')`，成功返回 `undefined`。`approvals.rules(offset, limit)` 分页返回仍可用的规则和 `expiresAt`，`approvals.revoke(ruleId)` 撤销当前主体的规则。`full-access` 需要应用明确允许且使用 `task`。`session.submit({ prompt, idempotencyKey, context })` 返回可续读的任务回执。浏览器带 `taskId` 和已读序号调用 `tasks.events`。`session.status()` 可发现空闲回收的会话，创建新会话时可带入用户确认的 `historySummary`。`workspaces.readGitSnapshot` 为独占环境读取普通文件树，成功后可保存改动补丁，并在用户确认后调用 `workspaces.publishSnapshot` 发布独立任务分支。更多示例见 [Agent 工作台](../../../apps/agent/README.md) 和 [受管调用](../development/ai-acp.md#多用户应用的受管调用)。
 
+<a id="acp-live-text"></a>
+
+#### 受管会话的实时正文
+
+在 `ai.init(config, { runner, acpPolicy })` 中可提供 `acpPolicy.publishText(fragment, signal)`。`fragment` 包含 `executionId`、`generation`、从 `1` 开始的 `sequence` 和 `text`。回调成功追加后返回 `true`。返回 `false` 或抛错时，本轮停止向实时通道发布，处理器仍按 Runner 的执行预算生成最终输出。应用关闭连接或收到取消时应响应 `signal`。
+
+省略回调时，本轮正文出现在 Runner 的文本事件中。提供回调后，计划、工具、审批等控制事件继续写入 Runner，正文由宿主读取自己的短期存储。先用 [Cache 回放示例](cache.md#redis-replay) 验证序号和裁剪，再按 [Agent 工作区的恢复流程](../development/ai-acp.md#resume-response-text) 接到页面。
+
 #### 场景：检查工作区快照
 
 以下 ACP 调用运行在 Node.js。`directory` 是应用已授权的仓库绝对路径，`revision` 是完整提交 ID 或 `refs/heads/main` 等完整引用；示例假定该提交没有 `notes.txt`。读取快照取得提交 ID 和“相对路径 → Base64 内容”的文件表，再将 `hello` 加入测试文件，生成补丁供用户检查。这一步不会修改原仓库或推送。

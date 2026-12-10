@@ -14,7 +14,7 @@
 
 ## 缓存
 
-Cache 支持 6 种键结构。除锁以外，业务决定键名和值。下面的普通业务键都以应用使用 `orders:` 前缀为例。
+下表列出 Cache 的六类通用键和用于正文回放的 Redis Stream。业务决定普通键名和值。下面的普通业务键都以应用使用 `orders:` 前缀为例。
 
 | 键或类别 | 用途 | 默认有效期与清理 |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Cache 支持 6 种键结构。除锁以外，业务决定键名和值。下面�
 | [`set_`](#cache-cache-set) | 保存不重复的成员。 | 默认无期限。可给整个集合设过期时间。 |
 | [`zset`](#cache-cache-zset) | 让成员可以按分数排序。 | 默认无期限。可给整个有序集合设过期时间。 |
 | [`__lock:<key>`](#cache-cache-lock) | 短时间内让一个处理者持有业务锁。 | 默认 30 秒。用同一 `owner` 续期与释放。最终释放或过期时整键删除。 |
+| [正文回放流](#redis-replay-stream) | 暂存按序号写入的文本片段，供断线续读。 | 按实例指定的 `ttlMs` 和 `maxLength` 过期、裁剪。 |
 
 <a id="cache-cache-kv"></a>
 
@@ -189,3 +190,16 @@ user-42 的分数为 8；score 是排序依据，不是成员出现次数。
 ```
 
 第一次 `release` 的成功结果为 `data: true`，层数降为一，值恢复为单独的凭据，其他处理者仍需等待。再释放一次时，整键删除。续期需要同一 `owner`。到期时也会删除整键，和持有层数无关。业务最终写入仍需检查版本或唯一约束。
+
+<a id="redis-replay-stream"></a>
+
+### Redis Streams 正文回放
+
+逻辑键由应用为每次执行生成，例如 `response:run-42`。配置 `keyPrefix: orders:` 后，实际键为 `orders:response:run-42`。同一 Redis 数据库中，各实例可用这个逻辑键续读。
+
+| 值字段 | 类型 | 默认值 | 说明 | 示例 |
+| --- | --- | --- | --- | --- |
+| Stream ID | `<sequence>-0` | 无 | 第一段序号为 `1`，后续依次递增 | `2-0` |
+| `text` | `string` | 无 | 当前条目的正文片段 | `shipped` |
+
+`replay.read(key, 1, 2)` 将这条记录映射为 `[{"sequence":2,"text":"shipped"}]`。成功追加新片段时重置 TTL，并保留最近 `maxLength` 条。重复序号保留原片段和当前到期时间。Replay 关闭时释放连接，Redis 中的键继续按 TTL 到期。[回放接口与完整示例](../function/cache.md#redis-replay)
