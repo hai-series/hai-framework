@@ -22,28 +22,31 @@
 
 ### 利用例
 
+Node プロジェクトにパッケージをインストールし、コードを `text-demo.mts` に保存して `node text-demo.mts` を実行します。短い HTML をプレーンテキストに整形し、段落で分割します。
+
+```sh
+pnpm add @h-ai/datapipe
+```
+
 ```ts
+import process from 'node:process'
 import { datapipe } from '@h-ai/datapipe'
 
-const rawText = '<p>One. Two.</p>'
-
-// ビルダーに 3 つの処理を登録し、入力を渡して実行します。
-// 引数なしで空のビルダーを作り、以下の呼び出しで処理を順に登録します。
+// タグ削除、小文字化、段落分割を登録し、HTML に適用します。
 const result = await datapipe.pipeline()
-  // HTML タグの除去を登録し、ビルダーを返します。清掃の失敗は run が返します。
-  .clean({ removeHtml: true }) // HTML タグを取り除くオプションを渡します。
-  // 清掃後のテキストを小文字にする処理を登録し、ビルダーを返します。
-  .transform(text => text.toLowerCase()) // 次の処理に渡す文字列を返します。
-  // 上限 80 の文単位分割を登録し、ビルダーを返します。
-  .chunk({ mode: 'sentence', maxSize: 80 }) // 分割方法と長さの上限を渡します。
-  // 上記の HTML で登録した処理を実行します。成功時は text と chunks、失敗時は error を確認します。
-  .run(rawText) // 元のテキストを渡します。成功時の data は { text, chunks } です。
-
+  .clean({ removeHtml: true })
+  .transform(text => text.toLowerCase())
+  .chunk({ mode: 'paragraph', maxSize: 80 })
+  .run('<p>Hello framework.</p>')
 if (!result.success)
   throw new Error(result.error.message)
 
-const { text, chunks } = result.data // 'one. two.' と、文に分割したチャンクです。
+// 成功時は整形済みテキストと各チャンクの本文を出力します。
+const { text, chunks } = result.data
+process.stdout.write(`${JSON.stringify({ text, chunks: chunks.map(chunk => chunk.content) })}\n`)
 ```
+
+出力は `{"text":"hello framework.","chunks":["hello framework."]}` です。整形と分割は下記の API で個別に実行できます。
 
 <a id="機能"></a>
 

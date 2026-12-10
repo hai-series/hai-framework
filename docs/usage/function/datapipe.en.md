@@ -20,28 +20,31 @@ Clean plain text, split it into chunks, or combine those steps in a reusable pip
 
 ### Example
 
+Install the package in a Node project. Save the code as `text-demo.mts` and run `node text-demo.mts`. It cleans a short HTML excerpt and splits the resulting plain text into chunks.
+
+```sh
+pnpm add @h-ai/datapipe
+```
+
 ```ts
+import process from 'node:process'
 import { datapipe } from '@h-ai/datapipe'
 
-const rawText = '<p>One. Two.</p>'
-
-// The builder registers three steps and returns a result when run on the input.
-// Create an empty pipeline builder without arguments. The following calls register its steps in order.
+// Register tag removal, lowercase conversion, and paragraph splitting, then process the HTML.
 const result = await datapipe.pipeline()
-  // Register HTML tag removal and return the builder. The run result reports a cleaning failure.
-  .clean({ removeHtml: true }) // Pass options. The builder will strip tags from the text.
-  // Register a lowercase conversion of the cleaned text and return the builder.
-  .transform(text => text.toLowerCase()) // Pass a callback that returns the next text.
-  // Register sentence splitting with a limit of 80 and return the builder.
-  .chunk({ mode: 'sentence', maxSize: 80 }) // Pass the splitting method and limit.
-  // Run the steps on the HTML above. Success returns text and chunks. Read error if a step fails.
-  .run(rawText) // Pass the source text. On success, data contains { text, chunks }.
-
+  .clean({ removeHtml: true })
+  .transform(text => text.toLowerCase())
+  .chunk({ mode: 'paragraph', maxSize: 80 })
+  .run('<p>Hello framework.</p>')
 if (!result.success)
   throw new Error(result.error.message)
 
-const { text, chunks } = result.data // 'one. two.' and its sentence chunks.
+// On success, print the cleaned text and the content of each chunk.
+const { text, chunks } = result.data
+process.stdout.write(`${JSON.stringify({ text, chunks: chunks.map(chunk => chunk.content) })}\n`)
 ```
+
+Expected output is `{"text":"hello framework.","chunks":["hello framework."]}`. The cleaning and chunking operations can also run independently.
 
 <a id="features"></a>
 

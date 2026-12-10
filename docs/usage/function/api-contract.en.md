@@ -29,7 +29,7 @@ oRPC, Core, and the Storage schemas are installed as dependencies of the contrac
 Create `shared/report-contract.ts` in a directory the server and client can import. The endpoint `GET /reports/{id}` reads a report's state. The path parameter must start with `r-` and end with digits.
 
 ```sh
-pnpm add @h-ai/api-contract zod
+pnpm add @h-ai/api-contract zod@^4
 ```
 
 ```ts

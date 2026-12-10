@@ -19,9 +19,14 @@
 
 ### Example
 
-Initialize the configured database, then select SQL, a typed CRUD table or a transaction. Pass data as bound parameters and choose identifiers from trusted definitions. Check `HaiResult.success` before using data.
+Install the dependencies in a Node project. Save the code as `reldb-demo.mts` and run `node reldb-demo.mts`. It creates a table in in-memory SQLite, inserts a row, and reads the first page.
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
 
 ```ts
+import process from 'node:process'
 import { reldb } from '@h-ai/reldb'
 
 // Open an in-memory SQLite database. Run SQL after initialization succeeds.
@@ -52,25 +57,7 @@ try {
   if (!page.success)
     throw new Error(page.error.message, { cause: page.error })
 
-  // Create a repository for this table with the SQLite dialect and allowed columns.
-  const users = reldb.crud.table<{ id: number, name: string, email: string | null }>({
-    table: 'users',
-    dbType: 'sqlite',
-    select: ['id', 'name', 'email'],
-    createColumns: ['name', 'email'],
-    updateColumns: ['name', 'email'],
-  })
-
-  // Insert Lin through the repository. On success, changes is 1.
-  const created = await users.create({ name: 'Lin', email: 'lin@example.com' })
-  if (!created.success)
-    throw new Error(created.error.message, { cause: created.error })
-
-  // Find Ada by key 1. A successful lookup with no match has null data.
-  const user = await users.findById(1)
-  if (!user.success)
-    throw new Error(user.error.message, { cause: user.error })
-  user.data // { id: 1, name: 'Ada', email: 'ada@example.com' }
+  process.stdout.write(`${JSON.stringify({ total: page.data.total, items: page.data.items })}\n`)
 }
 finally {
   // Close the database connection. Preserve the error details if cleanup fails.
@@ -79,6 +66,8 @@ finally {
     throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+Expected output is `{"total":1,"items":[{"id":1,"name":"Ada"}]}`. Closing the connection releases the in-memory database. To use a typed repository next, see [table CRUD](#repositories).
 
 
 <a id="features"></a>

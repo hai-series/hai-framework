@@ -34,7 +34,7 @@ Runner 随包安装 `@h-ai/core`，直接传配置对象即可接入。宿主若
 在 Node.js 项目目录安装两个包，后续文件也都保存到这个目录。
 
 ```sh
-pnpm add @h-ai/runner @h-ai/reldb
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 ```
 
 #### 2. 编写月报处理器

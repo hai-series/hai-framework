@@ -26,7 +26,11 @@
 
 ### 接入示例
 
-把以下代码放进 Svelte 5 页面的 `+page.svelte`。
+在已有的 Svelte 5 项目中安装 UI。按[样式接入](#styles)配置样式入口后，把代码放进 SvelteKit 页面的 `+page.svelte`，或保存成普通 Svelte 组件并挂载。
+
+```sh
+pnpm add @h-ai/ui
+```
 
 ```svelte
 <script lang='ts'>

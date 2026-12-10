@@ -18,25 +18,27 @@
 
 ### Example
 
-Run the example in a development environment with an empty `./data/vecdb` directory. The `docs` collection persists after the connection closes. Use another empty directory to run the example again.
+Install the package in a Node project with the optional LanceDB driver enabled. Save the code as `vecdb-demo.mts` and run `node vecdb-demo.mts` from a test directory without `./data/vecdb/docs.lance`. The collection persists on disk. Use another test directory for a fresh run.
+
+```sh
+pnpm add @h-ai/vecdb
+```
 
 ```ts
+import process from 'node:process'
 import { vecdb } from '@h-ai/vecdb'
 
-// 打开本地 LanceDB 连接。
 // Open LanceDB at ./data/vecdb. Success has no data. Read error on connection failure.
 const initialized = await vecdb.init({ type: 'lancedb', path: './data/vecdb' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
 
 try {
-  // 创建余弦相似度集合，每个向量有 3 个数值。
   // Create docs with three dimensions and cosine scoring. Success has no data. Read error if the name is taken or creation fails.
   const created = await vecdb.collection.create('docs', { dimension: 3, metric: 'cosine' })
   if (!created.success)
     throw new Error(created.error.message)
 
-  // 写入一条文档向量，content 和 metadata 会随结果返回。
   // Insert the ID, three-dimensional vector, content, and source into docs. Success has no data. Read error on failure.
   const inserted = await vecdb.vector.insert('docs', [
     {
@@ -49,23 +51,25 @@ try {
   if (!inserted.success)
     throw new Error(inserted.error.message)
 
-  // 用接近已写入向量的查询值，返回最多 5 条命中。
   // Search docs with this three-dimensional vector for up to five hits scoring at least 0.7. Success returns a hit array or []. Read error on failure.
   const matches = await vecdb.vector.search('docs', [0.9, 0.1, 0], { topK: 5, minScore: 0.7 })
   if (!matches.success)
     throw new Error(matches.error.message)
   // 命中项包含 id、score、content 和 metadata。
   const firstMatch = matches.data[0]
-  process.stdout.write(`${JSON.stringify(firstMatch)}\n`)
+  if (firstMatch && firstMatch.id !== 'doc-1')
+    throw new Error('Expected to find doc-1')
+  process.stdout.write(`${JSON.stringify(firstMatch ?? matches.data)}\n`)
 }
 finally {
-  // 释放连接，即使创建、写入或搜索失败也执行。
   // Close this connection without arguments. Success has no data. A failure is logged by code.
   const closed = await vecdb.close()
   if (!closed.success)
     process.stderr.write(`Vecdb close failed: ${closed.error.code}\n`)
 }
 ```
+
+Look for `id: "doc-1"` and `metadata.source: "wiki"` in the output. Higher scores indicate a closer match. Repeat with `minScore: 1` to see an empty hit array for this query.
 
 
 <a id="features"></a>

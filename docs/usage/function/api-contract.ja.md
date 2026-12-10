@@ -29,7 +29,7 @@ oRPC、Core、Storage の Schema は契約パッケージの依存関係とし�
 サーバーとクライアントの両方からインポートできる場所に `shared/report-contract.ts` を作成します。この例では `GET /reports/{id}` でレポートの状態を取得します。パス引数の `id` は `r-` に数字を続けた形式です。
 
 ```sh
-pnpm add @h-ai/api-contract zod
+pnpm add @h-ai/api-contract zod@^4
 ```
 
 ```ts

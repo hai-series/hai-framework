@@ -21,9 +21,14 @@
 
 ### 利用例
 
-設定したデータベースを初期化し、SQL、型付き CRUD テーブル、トランザクションから選びます。値をバインド引数で渡し、識別子には信頼できる定義を使います。値を読む前に `HaiResult.success` を確認します。
+Node プロジェクトに依存先をインストールし、コードを `reldb-demo.mts` に保存して `node reldb-demo.mts` を実行します。インメモリ SQLite のテーブルを作成し、行を追加して最初のページを取得します。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
 
 ```ts
+import process from 'node:process'
 import { reldb } from '@h-ai/reldb'
 
 // このプロセス用のインメモリ SQLite を開きます。成功後に SQL を実行します。
@@ -54,25 +59,7 @@ try {
   if (!page.success)
     throw new Error(page.error.message, { cause: page.error })
 
-  // テーブル名、SQLite 方言、書き込み可能な列からリポジトリを作成します。
-  const users = reldb.crud.table<{ id: number, name: string, email: string | null }>({
-    table: 'users',
-    dbType: 'sqlite',
-    select: ['id', 'name', 'email'],
-    createColumns: ['name', 'email'],
-    updateColumns: ['name', 'email'],
-  })
-
-  // リポジトリから Lin を追加します。成功時の changes は 1 です。
-  const created = await users.create({ name: 'Lin', email: 'lin@example.com' })
-  if (!created.success)
-    throw new Error(created.error.message, { cause: created.error })
-
-  // 主キー 1 で Ada を取得します。照会は成功しても、該当行がなければ data は null です。
-  const user = await users.findById(1)
-  if (!user.success)
-    throw new Error(user.error.message, { cause: user.error })
-  user.data // { id: 1, name: 'Ada', email: 'ada@example.com' }
+  process.stdout.write(`${JSON.stringify({ total: page.data.total, items: page.data.items })}\n`)
 }
 finally {
   // データベース接続を閉じます。解放に失敗した場合は原因を保持します。
@@ -81,6 +68,8 @@ finally {
     throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+出力は `{"total":1,"items":[{"id":1,"name":"Ada"}]}` です。切断後にインメモリデータベースは解放されます。型付きリポジトリーは[業務テーブルの CRUD](#repositories)を参照してください。
 
 
 <a id="機能"></a>

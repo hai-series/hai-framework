@@ -22,7 +22,11 @@ Scheduler 在 Node.js 服务中定时或手动运行任务。执行方式有三�
 
 ### 接入示例
 
-用 `pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler` 安装依赖。下例用内存 SQLite 运行日结摘要，通过 `init({ tasks, hooks })` 装配任务和四个回调，再手动触发并得到净销售额 1000 分。[配置入口](../configuration/scheduler.md#配置入口)
+在 Node 项目中安装依赖，将代码保存为 `daily-summary.mts`，再运行 `node daily-summary.mts`。示例在内存 SQLite 中登记日结任务，通过 `init({ tasks, hooks })` 装配回调，手动执行后在日志中看到 `netCents: 1000`。 [配置入口](../configuration/scheduler.md#configuration-entry)
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
 ```ts
 import { core } from '@h-ai/core'

@@ -11,7 +11,7 @@
 このモジュールを使用するプロジェクトに追加します。
 
 ```sh
-pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 [依存関係と導入順序](../../docs/usage/function/iam.ja.md#module-dependencies) · [認証サービスを起動してログインセッションを検証する](../../docs/usage/function/iam.ja.md#quick-start)

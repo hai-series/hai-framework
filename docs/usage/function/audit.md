@@ -29,9 +29,14 @@
 
 ### 接入示例
 
-在项目目录执行 `pnpm add @h-ai/audit @h-ai/reldb`。在 Node.js 开发环境执行下面的脚本。内存 SQLite 用于演示，生产应用应先接入共享 RelDB。脚本写入一条订单创建事件，再查出同一条记录。
+在 Node 项目中安装依赖，将代码保存为 `audit-demo.mts`，然后运行 `node audit-demo.mts`。它在内存 SQLite 中写入一条订单创建事件，再通过相同的筛选条件查回该记录。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
 ```ts
+import process from 'node:process'
 import { audit } from '@h-ai/audit'
 import { reldb } from '@h-ai/reldb'
 
@@ -53,6 +58,7 @@ try {
   if (!found.success) throw new Error(found.error.message, { cause: found.error })
   if (!found.data.items.some(event => event.id === written.data.id))
     throw new Error('未找到刚写入的审计事件')
+  process.stdout.write('Recorded and found order-42\n')
 }
 finally {
   // 先关闭 Audit，再关闭它借用的 RelDB。
@@ -62,6 +68,8 @@ finally {
   if (!closed.success) throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+成功时输出 `Recorded and found order-42`。实际服务应在请求开始前初始化 Audit，并按部署要求选择共享数据库。
 
 <a id="功能说明"></a>
 

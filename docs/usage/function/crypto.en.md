@@ -22,22 +22,35 @@ Use SM2 for encryption and signatures, SM3 for digests and HMAC, SM4 for content
 
 ### Example
 
-Check initialization before calling algorithms. Algorithms return HaiResult: check success before reading data, and propagate failures to the application error boundary. Run later algorithm examples after initialization and before closure.
+Install the package in a Node project. Save the code as `crypto-demo.mts` and run `node crypto-demo.mts`. It hashes `abc` with the default SM3 algorithm and prints a 64-character hexadecimal digest.
+
+```sh
+pnpm add @h-ai/crypto
+```
 
 ```ts
+import process from 'node:process'
 import { crypto } from '@h-ai/crypto'
 
-// Initialize crypto with defaults. Success has no data. Check error on failure.
+// Wait for initialization. Keep the original error on failure.
 const initialized = await crypto.init()
 if (!initialized.success)
   throw new Error(initialized.error.message, { cause: initialized.error })
-// Hash the UTF-8 bytes of abc with default SM3. Success data is 64 hex characters. Check error on failure.
-const digestResult = crypto.hash.hash('abc')
-if (!digestResult.success)
-  throw new Error(digestResult.error.message, { cause: digestResult.error })
-const digest = digestResult.data
-// digest: 66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0
+
+try {
+  // Hash this UTF-8 input. A successful result holds the hexadecimal digest.
+  const digest = crypto.hash.hash('abc')
+  if (!digest.success)
+    throw new Error(digest.error.message, { cause: digest.error })
+  process.stdout.write(`${digest.data}\n`)
+}
+finally {
+  // Release the crypto instance on exit.
+  await crypto.close()
+}
 ```
+
+The expected output is `66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0`. Run the later algorithm examples after initialization and before closing the instance.
 
 <a id="features"></a>
 

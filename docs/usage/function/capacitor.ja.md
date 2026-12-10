@@ -21,7 +21,11 @@
 
 ### 利用例
 
-デバイス、カメラ、プッシュ、ステータスバー、設定値の操作は `capacitor.init()` の成功後に `capacitor` から呼び出します。安全なトークン保存には `capacitor.createTokenStorage()` を使います。アダプターの作成に初期化は不要ですが、読み書きにはネイティブ環境と安全なストレージのプラグインが必要です。アカウント変更や画面離脱時にはプッシュのリスナーを解除します。
+既存の Capacitor プロジェクトにブリッジと Preferences を追加します。コードをアプリのテスト用エントリーポイントに置き、Web リソースをビルドしてから `pnpm exec cap sync` で同期します。Android または iOS ホストで実行し、テーマ設定の読み取り結果が `dark` になることを確認します。
+
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
 
 ```ts
 import { capacitor } from '@h-ai/capacitor'
@@ -40,7 +44,8 @@ try {
   const theme = await capacitor.preferences.get('theme')
   if (!theme.success)
     throw new Error(theme.error.message)
-  // theme.data は 'dark'、未保存のキーは null です。
+  if (theme.data !== 'dark')
+    throw new Error('保存した dark テーマを読み取れません')
 }
 catch (cause) {
   failures.push(cause)

@@ -24,7 +24,14 @@
 
 ### 接入示例
 
+在 Node 项目中安装依赖，将代码保存为 `reldb-demo.mts`，再运行 `node reldb-demo.mts`。示例在内存 SQLite 中建表、插入记录，并查询第一页。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/reldb
+```
+
 ```ts
+import process from 'node:process'
 import { reldb } from '@h-ai/reldb'
 
 // 打开本进程的临时 SQLite 数据库。成功后才能执行 SQL。
@@ -55,25 +62,7 @@ try {
   if (!page.success)
     throw new Error(page.error.message, { cause: page.error })
 
-  // 将现有表和可写列配置交给 SQLite 仓库。
-  const users = reldb.crud.table<{ id: number, name: string, email: string | null }>({
-    table: 'users',
-    dbType: 'sqlite',
-    select: ['id', 'name', 'email'],
-    createColumns: ['name', 'email'],
-    updateColumns: ['name', 'email'],
-  })
-
-  // 使用仓库新增 Lin。成功结果的 changes 为 1。
-  const created = await users.create({ name: 'Lin', email: 'lin@example.com' })
-  if (!created.success)
-    throw new Error(created.error.message, { cause: created.error })
-
-  // 按主键 1 找回 Ada。查不到时，成功结果的 data 为 null。
-  const user = await users.findById(1)
-  if (!user.success)
-    throw new Error(user.error.message, { cause: user.error })
-  user.data // { id: 1, name: 'Ada', email: 'ada@example.com' }
+  process.stdout.write(`${JSON.stringify({ total: page.data.total, items: page.data.items })}\n`)
 }
 finally {
   // 关闭本例的数据库连接。关闭失败时保留原因。
@@ -82,6 +71,8 @@ finally {
     throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+输出 `{"total":1,"items":[{"id":1,"name":"Ada"}]}`。内存库在关闭后释放。要继续使用类型化仓库，见[业务表 CRUD](#repositories)。
 
 `reldb.config` 返回的是**脱敏后的配置快照**：数据库 `password`、URL 内嵌凭证和 TLS 客户端私钥 `ssl.key` 会自动隐藏，便于排查状态但不应用于回放原始连接信息。
 

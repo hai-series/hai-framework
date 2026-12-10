@@ -26,9 +26,14 @@ For automatic capture, start Audit before IAM starts or before Kit or Serv recei
 
 ### Example
 
-Run `pnpm add @h-ai/audit @h-ai/reldb` in the project directory. Run this script in a Node.js development environment. It uses in-memory SQLite to write an order-creation event and find it again. Use shared RelDB in production.
+Install the dependencies in a Node project. Save the code as `audit-demo.mts` and run `node audit-demo.mts`. It writes an order creation event to in-memory SQLite, then queries the saved record.
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
 ```ts
+import process from 'node:process'
 import { audit } from '@h-ai/audit'
 import { reldb } from '@h-ai/reldb'
 
@@ -50,6 +55,7 @@ try {
   if (!found.success) throw new Error(found.error.message, { cause: found.error })
   if (!found.data.items.some(event => event.id === written.data.id))
     throw new Error('Expected the new audit event')
+  process.stdout.write('Recorded and found order-42\n')
 }
 finally {
   // Close Audit before the RelDB connection it borrows.
@@ -59,6 +65,8 @@ finally {
   if (!closed.success) throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+Success prints `Recorded and found order-42`. Initialize Audit before serving requests and use the database selected for your deployment.
 
 
 <a id="features"></a>

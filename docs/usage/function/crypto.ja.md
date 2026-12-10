@@ -24,22 +24,35 @@ SM2 の暗号化・署名、SM3 のダイジェストと HMAC、SM4 の暗号化
 
 ### 利用例
 
-初期化結果を確認してからアルゴリズムを呼びます。HaiResult の success を確認後に data を読み、失敗をアプリのエラー境界へ渡します。後続の例は初期化後、終了前に実行します。
+Node プロジェクトにパッケージをインストールし、コードを `crypto-demo.mts` に保存して `node crypto-demo.mts` を実行します。`abc` の既定の SM3 ダイジェストを計算し、64 桁の 16 進数を出力します。
+
+```sh
+pnpm add @h-ai/crypto
+```
 
 ```ts
+import process from 'node:process'
 import { crypto } from '@h-ai/crypto'
 
-// 既定設定で初期化します。成功時の data はなく、失敗時は error を確認します。
+// 初期化の成功を待ち、失敗時は元のエラーを保持します。
 const initialized = await crypto.init()
 if (!initialized.success)
   throw new Error(initialized.error.message, { cause: initialized.error })
-// abc の UTF-8 バイトを既定の SM3 で処理します。成功時は 64 文字の 16 進数、失敗時は error です。
-const digestResult = crypto.hash.hash('abc')
-if (!digestResult.success)
-  throw new Error(digestResult.error.message, { cause: digestResult.error })
-const digest = digestResult.data
-// digest: 66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0
+
+try {
+  // UTF-8 の入力を処理します。成功結果は 16 進数のダイジェストです。
+  const digest = crypto.hash.hash('abc')
+  if (!digest.success)
+    throw new Error(digest.error.message, { cause: digest.error })
+  process.stdout.write(`${digest.data}\n`)
+}
+finally {
+  // 終了時に暗号化インスタンスを解放します。
+  await crypto.close()
+}
 ```
+
+出力は `66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0` です。後続のアルゴリズム例は初期化が成功してから、接続を閉じるまでの間に実行します。
 
 <a id="機能"></a>
 

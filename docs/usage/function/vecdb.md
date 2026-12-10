@@ -25,29 +25,27 @@
 
 ### 接入示例
 
-在开发环境用空的 `./data/vecdb` 目录运行示例。示例关闭连接后保留 `docs` 集合。需要重跑时，使用另一个空目录。
+在 Node 项目中安装依赖并保留 LanceDB 的可选驱动。将代码保存为 `vecdb-demo.mts`，在没有 `./data/vecdb/docs.lance` 的本地测试目录运行 `node vecdb-demo.mts`。示例将集合保留在本地目录，重跑时可换一个测试目录。
 
-搜索结果的 `score` 在 0 到 1 之间，值越大越相似。例如 `minScore: 0.7` 会滤掉转换后小于 0.7 的条目。得分不是百分比，换用距离算法或数据库后，应重新用实际数据确认阈值。
-
-余弦使用 `(1 + cosine) / 2`，内积使用 `sigmoid(dotProduct)`，欧氏距离使用 `1 / (1 + distance)`。LanceDB 和 Chroma 返回的是欧氏距离的平方，其余后端使用欧氏距离。Qdrant 同样按模块转换后的分数筛选。
+```sh
+pnpm add @h-ai/vecdb
+```
 
 ```ts
+import process from 'node:process'
 import { vecdb } from '@h-ai/vecdb'
 
-// 打开本地 LanceDB 连接。
 // 用本地 ./data/vecdb 初始化 LanceDB。成功 data 为 undefined，连接失败读取 error。
 const initialized = await vecdb.init({ type: 'lancedb', path: './data/vecdb' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
 
 try {
-  // 创建余弦相似度集合，每个向量有 3 个数值。
   // 用 docs 名称创建三维余弦集合。成功 data 为 undefined，重复名称等失败读取 error。
   const created = await vecdb.collection.create('docs', { dimension: 3, metric: 'cosine' })
   if (!created.success)
     throw new Error(created.error.message)
 
-  // 写入一条文档向量，content 和 metadata 会随结果返回。
   // 将文档 ID、三维向量及内容和来源写入 docs。成功 data 为 undefined，插入失败读取 error。
   const inserted = await vecdb.vector.insert('docs', [
     {
@@ -60,23 +58,25 @@ try {
   if (!inserted.success)
     throw new Error(inserted.error.message)
 
-  // 用接近已写入向量的查询值，返回最多 5 条命中。
   // 用三维查询向量在 docs 中搜索分数至少 0.7 的最多 5 条记录，data 为命中数组或 []，失败读取 error。
   const matches = await vecdb.vector.search('docs', [0.9, 0.1, 0], { topK: 5, minScore: 0.7 })
   if (!matches.success)
     throw new Error(matches.error.message)
   // 命中项包含 id、score、content 和 metadata。
   const firstMatch = matches.data[0]
-  process.stdout.write(`${JSON.stringify(firstMatch)}\n`)
+  if (firstMatch && firstMatch.id !== 'doc-1')
+    throw new Error('没有命中刚插入的 doc-1')
+  process.stdout.write(`${JSON.stringify(firstMatch ?? matches.data)}\n`)
 }
 finally {
-  // 释放连接，即使创建、写入或搜索失败也执行。
   // 无参数释放本例连接，成功 data 为 undefined。清理失败记录错误码。
   const closed = await vecdb.close()
   if (!closed.success)
     process.stderr.write(`Vecdb close failed: ${closed.error.code}\n`)
 }
 ```
+
+输出中应有 `id: "doc-1"` 和 `metadata.source: "wiki"`。`score` 越大越相似。以同一个查询做过滤测试时，可把 `minScore` 提高到 `1`，此示例将得到空数组。
 
 <a id="功能说明"></a>
 
@@ -224,6 +224,10 @@ existsResult2.data // false
 <a id="vectors"></a>
 
 ### 写入、检索和清理文档：`vecdb.vector`
+
+搜索结果的 `score` 在 0 到 1 之间，值越大越相似。例如 `minScore: 0.7` 会滤掉转换后小于 0.7 的条目。得分不是百分比，换用距离算法或数据库后，应重新用实际数据确认阈值。
+
+余弦使用 `(1 + cosine) / 2`，内积使用 `sigmoid(dotProduct)`，欧氏距离使用 `1 / (1 + distance)`。LanceDB 和 Chroma 返回的是欧氏距离的平方，其余后端使用欧氏距离。Qdrant 同样按模块转换后的分数筛选。
 
 LanceDB 和 pgvector 的大批次使用 Worker 构造 Arrow 批次或 SQL 参数。写入仍通过宿主提交。Qdrant 的大响应在线程内解码和校验，滚动读取保留完整的 uint64 游标。
 

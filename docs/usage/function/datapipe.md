@@ -23,40 +23,31 @@
 
 ### 接入示例
 
+在 Node 项目中安装依赖，将代码保存为 `text-demo.mts`，再运行 `node text-demo.mts`。示例把一段 HTML 清洗成纯文本，再按段落分块。
+
+```sh
+pnpm add @h-ai/datapipe
+```
+
 ```ts
-import { HaiDatapipeError, datapipe } from '@h-ai/datapipe'
+import process from 'node:process'
+import { datapipe } from '@h-ai/datapipe'
 
-const rawText = '<p>Hello framework.</p>'
-const text = '# Getting started\n\nHello framework.'
-
-// 输入原始 HTML 与清洗选项，成功的 data 为纯文本。
-// 清理 rawText 中的 HTML，成功 data 为 'Hello framework.'。配置或清洗失败读取 error。
-const cleaned = datapipe.clean(rawText, { removeHtml: true })
-if (!cleaned.success)
-  throw new Error(cleaned.error.message)
-
-// 输入 Markdown 和分块上限，成功的 data 为分块数组。
-// 按 Markdown 边界及 2000 的上限拆分 text，成功 data 为 DataChunk 数组，失败读取 error。
-const chunks = datapipe.chunk(text, { mode: 'markdown', maxSize: 2000 })
-if (!chunks.success)
-  throw new Error(chunks.error.message)
-
-// 配置链按顺序登记各步骤，run 读入原文并返回 { text, chunks }。
-// 无参数创建空的流水线构建器，下面的调用依次登记步骤。
+// 登记去标签、小写转换和段落分块，再处理这段 HTML。
 const result = await datapipe.pipeline()
-  // 登记去除标签和 URL 的清洗步骤，返回同一个构建器。
-  .clean({ removeHtml: true, removeUrls: true })
-  // 登记小写转换回调，接收清洗后的文本并交给下一步，返回构建器。
+  .clean({ removeHtml: true })
   .transform(text => text.toLowerCase())
-  // 登记段落分块，限制为 1000 且相邻块重叠 100，返回构建器。
-  .chunk({ mode: 'paragraph', maxSize: 1000, overlap: 100 })
-  // 登记只保留内容长度大于 50 的块，返回构建器。
-  .chunkTransform(chunks => chunks.filter(c => c.content.length > 50))
-  // 用上方 HTML 原文执行已登记步骤，成功 data 含 text、chunks，任一步失败读取 error。
-  .run(rawText)
+  .chunk({ mode: 'paragraph', maxSize: 80 })
+  .run('<p>Hello framework.</p>')
 if (!result.success)
   throw new Error(result.error.message)
+
+// 成功时输出纯文本和每个块的正文。
+const { text, chunks } = result.data
+process.stdout.write(`${JSON.stringify({ text, chunks: chunks.map(chunk => chunk.content) })}\n`)
 ```
+
+预期输出 `{"text":"hello framework.","chunks":["hello framework."]}`。下文的清洗和分块选项也可独立调用。
 
 <a id="功能说明"></a>
 

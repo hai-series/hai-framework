@@ -19,7 +19,11 @@
 
 ### Example
 
-Call device, camera, push, status bar, and preferences operations through `capacitor` after `capacitor.init()` succeeds. Create secure token storage with `capacitor.createTokenStorage()`; creating the adapter requires no initialization, while reads and writes require a native runtime and the secure storage plugin. Remove push listeners when changing accounts or leaving a screen.
+Install the bridge and Preferences in an existing Capacitor project. Place the code in an application test entry point. Build the web assets, then run `pnpm exec cap sync` to update the native project. Run on Android or iOS and confirm the theme preference reads back as `dark`.
+
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
 
 ```ts
 import { capacitor } from '@h-ai/capacitor'
@@ -38,7 +42,8 @@ try {
   const theme = await capacitor.preferences.get('theme')
   if (!theme.success)
     throw new Error(theme.error.message)
-  // theme.data is 'dark'; a key that has not been saved returns null.
+  if (theme.data !== 'dark')
+    throw new Error('Expected the dark theme')
 }
 catch (cause) {
   failures.push(cause)

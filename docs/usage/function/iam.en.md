@@ -27,7 +27,7 @@ IAM authenticates users, issues sessions and reads current grants on a Node.js s
 Install these packages in a Node.js project. Save the example as `src/iam-example.ts` and run it through your TypeScript runner. Each run uses a fresh in-memory SQLite database and Memory cache. Production instances share a relational database and Redis.
 
 ```sh
-pnpm add @h-ai/iam @h-ai/reldb @h-ai/cache @h-ai/core @h-ai/crypto
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 ```ts
@@ -101,7 +101,7 @@ Start IAM before accepting requests. At shutdown, close IAM before releasing hos
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `iam.init(config)` | Start IAM once RelDB and Cache are ready | `config: IamConfigInput` is required. An empty object uses defaults. See [configuration](../configuration/iam.en.md). | `void` | `await iam.init({})` |
+| `iam.init(config)` | Start IAM once RelDB and Cache are ready | `config: IamConfigInput` is required. An empty object uses defaults. See [configuration](../configuration/iam.en.md). | `Promise<HaiResult<void>>` | `await iam.init({})` |
 | `iam.close()` | Release IAM runtime resources | No arguments | `Promise<void>` | `await iam.close()` |
 | `iam.getPublicConfig()` | Read public policy including stored sensitive operations | No arguments | `IamPublicConfig` | `await iam.getPublicConfig()` |
 | `iam.config` | Read the current redacted config | Read-only property; no arguments | `IamConfig \| null` | `iam.config` |

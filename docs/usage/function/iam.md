@@ -30,7 +30,7 @@ IAM 在 Node.js 服务端验证身份、签发会话并读取当前授权。应�
 在 Node.js 项目中安装以下包。把示例保存为 `src/iam-example.ts` 并用项目的 TypeScript 运行入口执行。每次运行使用独立的 SQLite 内存数据库和 Memory 缓存。生产部署的各实例连接同一关系数据库和 Redis。
 
 ```sh
-pnpm add @h-ai/iam @h-ai/reldb @h-ai/cache @h-ai/core @h-ai/crypto
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 ```ts
@@ -106,7 +106,7 @@ else {
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `iam.init(config)` | 在 RelDB 和 Cache 就绪后启动 IAM | `config: IamConfigInput` 必填，可传空对象。字段见[配置参考](../configuration/iam.md)。 | `void` | `await iam.init({})` |
+| `iam.init(config)` | 在 RelDB 和 Cache 就绪后启动 IAM | `config: IamConfigInput` 必填，可传空对象。字段见[配置参考](../configuration/iam.md)。 | `Promise<HaiResult<void>>` | `await iam.init({})` |
 | `iam.close()` | 释放 IAM 运行时状态 | 无参数 | `Promise<void>` | `await iam.close()` |
 | `iam.getPublicConfig()` | 读取包含持久敏感操作规则的公开策略 | 无参数 | `IamPublicConfig` | `await iam.getPublicConfig()` |
 | `iam.config` | 读取当前脱敏配置 | 只读属性，无参数 | `IamConfig \| null` | `iam.config` |

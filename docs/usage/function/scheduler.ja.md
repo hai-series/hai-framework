@@ -22,7 +22,11 @@ Scheduler は Node.js サービスでタスクを定期実行または手動実�
 
 ### 利用例
 
-`pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler` でインストールします。この例ではメモリ内 SQLite を使い、`init({ tasks, hooks })` で日次売上のタスクと 4 つのフックを用意します。手動実行すると純売上は 1000 セントです。[設定の読み込み](../configuration/scheduler.ja.md)
+Node プロジェクトに依存先をインストールし、コードを `daily-summary.mts` に保存して `node daily-summary.mts` を実行します。`init({ tasks, hooks })` でインメモリ SQLite に日次集計ジョブを登録します。手動実行すると `netCents: 1000` がログに出ます。 [設定の読み込み](../configuration/scheduler.ja.md#configuration-entry)
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
 ```ts
 import { core } from '@h-ai/core'

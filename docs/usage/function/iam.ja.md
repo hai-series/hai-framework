@@ -29,7 +29,7 @@ IAM は Node.js サーバーで認証し、セッションを発行して現在�
 Node.js プロジェクトに次のパッケージを追加します。例を `src/iam-example.ts` に保存し、プロジェクトの TypeScript 実行環境で動かします。毎回、新しいメモリ内 SQLite データベースと Memory キャッシュを使います。本番のインスタンスは同じデータベースと Redis に接続します。
 
 ```sh
-pnpm add @h-ai/iam @h-ai/reldb @h-ai/cache @h-ai/core @h-ai/crypto
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 ```ts
@@ -105,7 +105,7 @@ else {
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `iam.init(config)` | RelDB と Cache の起動後に IAM を初期化 | `config: IamConfigInput` は必須。空オブジェクトは既定値を使う。[構成リファレンス](../configuration/iam.ja.md)を参照。 | `void` | `await iam.init({})` |
+| `iam.init(config)` | RelDB と Cache の起動後に IAM を初期化 | `config: IamConfigInput` は必須。空オブジェクトは既定値を使う。[構成リファレンス](../configuration/iam.ja.md)を参照。 | `Promise<HaiResult<void>>` | `await iam.init({})` |
 | `iam.close()` | IAM の実行時リソースを解放 | 引数なし | `Promise<void>` | `await iam.close()` |
 | `iam.getPublicConfig()` | 保存済み機密操作を含む公開方針を取得 | 引数なし | `IamPublicConfig` | `await iam.getPublicConfig()` |
 | `iam.config` | 現在のマスク済み設定を取得 | 読み取り専用プロパティ、引数なし | `IamConfig \| null` | `iam.config` |

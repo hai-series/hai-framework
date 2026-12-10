@@ -11,7 +11,7 @@ Identity and access management through a unified `iam` object for authentication
 Install the package in the project that uses it.
 
 ```sh
-pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 [Dependencies and setup order](../../docs/usage/function/iam.en.md#module-dependencies) · [Start the identity service and verify a sign-in session](../../docs/usage/function/iam.en.md#quick-start)

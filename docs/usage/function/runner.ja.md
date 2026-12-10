@@ -33,7 +33,7 @@ Runner は Node.js サービスに永続ジョブキューを提供します。�
 Node.js プロジェクトのディレクトリに 2 つのパッケージをインストールします。この後に作るファイルも同じ場所に保存します。
 
 ```sh
-pnpm add @h-ai/runner @h-ai/reldb
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 ```
 
 #### 2. レポートのハンドラーを用意する

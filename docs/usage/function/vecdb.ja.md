@@ -20,25 +20,27 @@
 
 ### 利用例
 
-開発環境で、空の `./data/vecdb` ディレクトリを使って実行します。接続を閉じた後も `docs` コレクションは残ります。再実行には別の空のディレクトリを使います。
+Node プロジェクトにパッケージをインストールします。LanceDB の任意依存関係も有効にします。コードを `vecdb-demo.mts` に保存し、`./data/vecdb/docs.lance` のないテスト用ディレクトリーから `node vecdb-demo.mts` を実行します。コレクションは保存されるため、やり直す場合は別のテストディレクトリーを使用します。
+
+```sh
+pnpm add @h-ai/vecdb
+```
 
 ```ts
+import process from 'node:process'
 import { vecdb } from '@h-ai/vecdb'
 
-// 打开本地 LanceDB 连接。
 // ./data/vecdb で LanceDB を開きます。成功時の data は undefined、接続失敗時は error です。
 const initialized = await vecdb.init({ type: 'lancedb', path: './data/vecdb' })
 if (!initialized.success)
   throw new Error(initialized.error.message)
 
 try {
-  // 创建余弦相似度集合，每个向量有 3 个数值。
   // docs を 3 次元のコサイン集合として作成します。成功時の data は undefined、重複などの失敗時は error です。
   const created = await vecdb.collection.create('docs', { dimension: 3, metric: 'cosine' })
   if (!created.success)
     throw new Error(created.error.message)
 
-  // 写入一条文档向量，content 和 metadata 会随结果返回。
   // ID、3 次元ベクトル、本文と出典を docs に挿入します。成功時の data は undefined、失敗時は error です。
   const inserted = await vecdb.vector.insert('docs', [
     {
@@ -51,23 +53,25 @@ try {
   if (!inserted.success)
     throw new Error(inserted.error.message)
 
-  // 用接近已写入向量的查询值，返回最多 5 条命中。
   // この 3 次元ベクトルで docs を検索し、0.7 以上の最大 5 件を取得します。結果はヒット配列か []、失敗時は error です。
   const matches = await vecdb.vector.search('docs', [0.9, 0.1, 0], { topK: 5, minScore: 0.7 })
   if (!matches.success)
     throw new Error(matches.error.message)
   // 命中项包含 id、score、content 和 metadata。
   const firstMatch = matches.data[0]
-  process.stdout.write(`${JSON.stringify(firstMatch)}\n`)
+  if (firstMatch && firstMatch.id !== 'doc-1')
+    throw new Error('doc-1 が検索結果にありません')
+  process.stdout.write(`${JSON.stringify(firstMatch ?? matches.data)}\n`)
 }
 finally {
-  // 释放连接，即使创建、写入或搜索失败也执行。
   // 引数なしで接続を閉じます。成功時の data は undefined、失敗時はエラーコードを記録します。
   const closed = await vecdb.close()
   if (!closed.success)
     process.stderr.write(`Vecdb close failed: ${closed.error.code}\n`)
 }
 ```
+
+出力に `id: "doc-1"` と `metadata.source: "wiki"` が含まれます。スコアが高いほど類似度が高くなります。このクエリーで `minScore: 1` に変更すると、検索結果は空配列になります。
 
 
 <a id="機能"></a>

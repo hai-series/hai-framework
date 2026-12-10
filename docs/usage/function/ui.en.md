@@ -21,9 +21,11 @@
 
 ### Example
 
-Import components through the public UI entry points. Keep authorization and persistence in the application. Supply controlled values and callbacks for interactive scenes.
+Install UI in an existing Svelte 5 project. Set up the [stylesheet entry](#styles), then place the code in a SvelteKit `+page.svelte` file or mount it as a regular Svelte component.
 
-Put this in a Svelte 5 page, such as `+page.svelte`.
+```sh
+pnpm add @h-ai/ui
+```
 
 ```svelte
 <script lang='ts'>

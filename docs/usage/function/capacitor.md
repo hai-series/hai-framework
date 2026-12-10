@@ -28,6 +28,12 @@
 
 ### 接入示例
 
+在现有的 Capacitor 项目中安装桥接包和 Preferences。把代码放入应用的测试入口，先构建 Web 资源，再用 `pnpm exec cap sync` 同步原生工程。在 Android 或 iOS 宿主中运行并重新读取偏好，预期为 `dark`。
+
+```sh
+pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
+```
+
 ```ts
 import { capacitor } from '@h-ai/capacitor'
 
@@ -45,7 +51,8 @@ try {
   const theme = await capacitor.preferences.get('theme')
   if (!theme.success)
     throw new Error(theme.error.message)
-  // theme.data 为 'dark'；尚未保存的键为 null。
+  if (theme.data !== 'dark')
+    throw new Error('未读到 dark 主题')
 }
 catch (cause) {
   failures.push(cause)

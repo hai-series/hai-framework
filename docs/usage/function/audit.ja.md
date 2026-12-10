@@ -28,9 +28,14 @@
 
 ### 利用例
 
-プロジェクトディレクトリで `pnpm add @h-ai/audit @h-ai/reldb` を実行してください。Node.js の開発環境で実行します。インメモリの SQLite を使って注文作成イベントを 1 件記録し、そのイベントを照会します。本番では共有 RelDB を接続してください。
+Node プロジェクトに依存先をインストールし、コードを `audit-demo.mts` に保存して `node audit-demo.mts` を実行します。インメモリ SQLite に注文作成イベントを記録し、同じ条件で検索します。
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
+```
 
 ```ts
+import process from 'node:process'
 import { audit } from '@h-ai/audit'
 import { reldb } from '@h-ai/reldb'
 
@@ -52,6 +57,7 @@ try {
   if (!found.success) throw new Error(found.error.message, { cause: found.error })
   if (!found.data.items.some(event => event.id === written.data.id))
     throw new Error('新しい監査イベントが見つかりません')
+  process.stdout.write('Recorded and found order-42\n')
 }
 finally {
   // Audit を先に閉じ、借用していた RelDB を閉じます。
@@ -61,6 +67,8 @@ finally {
   if (!closed.success) throw new Error(closed.error.message, { cause: closed.error })
 }
 ```
+
+成功時は `Recorded and found order-42` と表示されます。実際のサービスではリクエスト受付前に Audit を初期化し、デプロイ環境に合ったデータベースに接続します。
 
 
 <a id="機能"></a>

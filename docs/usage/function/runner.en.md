@@ -33,7 +33,7 @@ Use one Node.js process to submit and run a monthly report. The program prints a
 Install both packages in your Node.js project. Save the example files in that same directory.
 
 ```sh
-pnpm add @h-ai/runner @h-ai/reldb
+pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 ```
 
 #### 2. Write the report handler

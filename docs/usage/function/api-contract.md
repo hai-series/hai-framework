@@ -30,7 +30,7 @@
 在服务端和客户端都能导入的目录新建 `shared/report-contract.ts`。示例用 `GET /reports/{id}` 查询报告状态，`id` 取自路径，格式为 `r-` 加数字。
 
 ```sh
-pnpm add @h-ai/api-contract zod
+pnpm add @h-ai/api-contract zod@^4
 ```
 
 ```ts

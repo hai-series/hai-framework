@@ -22,7 +22,11 @@ Scheduler runs timed and manual jobs in Node.js. A task can call an HTTP endpoin
 
 ### Example
 
-Install `pnpm add @h-ai/core @h-ai/reldb @h-ai/scheduler`. This example runs a daily net sales calculation against in-memory SQLite. It configures a startup task and four hooks with `init({ tasks, hooks })`, then triggers the task and reports 1000 cents in net sales. [Configuration](../configuration/scheduler.en.md)
+Install the dependencies in a Node project. Save the code as `daily-summary.mts` and run `node daily-summary.mts`. It registers an in-memory SQLite task with `init({ tasks, hooks })`. The manual run logs `netCents: 1000`. [Configuration entry](../configuration/scheduler.en.md#configuration-entry)
+
+```sh
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
+```
 
 ```ts
 import { core } from '@h-ai/core'

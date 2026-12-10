@@ -11,7 +11,7 @@
 在使用本模块的项目中安装。
 
 ```sh
-pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam
+pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/iam @h-ai/crypto
 ```
 
 [依赖与接入顺序](../../docs/usage/function/iam.md#module-dependencies) · [初始化身份服务并验证一个登录会话](../../docs/usage/function/iam.md#quick-start)

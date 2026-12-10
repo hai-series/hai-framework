@@ -23,22 +23,35 @@
 
 ### 接入示例
 
-先检查初始化结果，再调用算法。算法返回 HaiResult，先判断 success，成功才读取 data；失败时由调用方返回原错误或交给应用的错误边界。后续算法场景在初始化后、关闭前运行。
+在 Node 项目中安装依赖，将代码保存为 `crypto-demo.mts`，再运行 `node crypto-demo.mts`。本例对 `abc` 计算默认的 SM3 摘要，输出由 64 个十六进制字符组成的结果。
+
+```sh
+pnpm add @h-ai/crypto
+```
 
 ```ts
+import process from 'node:process'
 import { crypto } from '@h-ai/crypto'
 
-// 用默认配置初始化加密模块，成功 data 为 undefined，配置或初始化失败读取 error。
+// 等待初始化成功，失败时保留原始错误。
 const initialized = await crypto.init()
 if (!initialized.success)
   throw new Error(initialized.error.message, { cause: initialized.error })
-// 对 abc 的 UTF-8 字节计算默认 SM3，data 为 64 位十六进制字符串，失败读取 error。
-const digestResult = crypto.hash.hash('abc')
-if (!digestResult.success)
-  throw new Error(digestResult.error.message, { cause: digestResult.error })
-const digest = digestResult.data
-// digest: 66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0
+
+try {
+  // 传入 UTF-8 文本，成功结果是十六进制摘要。
+  const digest = crypto.hash.hash('abc')
+  if (!digest.success)
+    throw new Error(digest.error.message, { cause: digest.error })
+  process.stdout.write(`${digest.data}\n`)
+}
+finally {
+  // 退出时释放加密实例。
+  await crypto.close()
+}
 ```
+
+本例输出 `66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0`。后续算法场景在初始化成功后、关闭前运行。
 
 <a id="功能说明"></a>
 
