@@ -12,7 +12,7 @@
 | Web、モバイル、デスクトップで API を共用する | API Contract で定義し、Serv で公開して各端末の API Client から呼ぶ | サービスとクライアントを個別に公開する |
 | 独立 API と SvelteKit 管理画面が既にある | 契約を共通にし、必要なホストに処理を組み込む | クライアントを段階的に移行する |
 
-例は共通契約の一部です。両方から読み込める TypeScript パッケージに保存し、`@h-ai/api-contract` とプロジェクトの `zod` を先に追加します。サーバーは同じスキーマでクエリと戻り値を検証し、ブラウザーはその契約から型付きクライアントを作ります。
+両方から読み込める TypeScript パッケージに `@h-ai/api-contract` と `zod@^4` を追加し、次の例を `orders-contract.mts` に保存します。サーバーは同じスキーマでクエリと戻り値を検証し、ブラウザーはその契約から型付きクライアントを作ります。
 
 ```ts
 import { apiContract } from '@h-ai/api-contract'

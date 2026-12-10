@@ -10,6 +10,11 @@ A CLI-generated server project loads environment variables before calling `core.
 
 The process environment takes precedence, followed by `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env` in that order. Core applies `HAI_*` overrides to YAML, expands remaining placeholders, and validates the result. Rebuild the frontend when changing a value compiled into browser code. See the relevant module page for runtime restart and reload behavior and defaults. [Loading and override rules](runtime.md#配置从哪里来)
 
+<a id="defaults-and-examples"></a>
+<a id="check-a-configuration-change"></a>
+
+An omitted field uses its schema or implementation default. A value already written by the template is a project setting, subject to the mode and override order. Follow the module guide to reload, restart, or rebuild. Verify the result with a test account. Run `pnpm check:usage-examples` to check schema-annotated examples. [Release verification and rollback](../operations/deployment.en.md)
+
 ## Configuration by task
 
 | Area | Where to look |
@@ -42,15 +47,3 @@ The process environment takes precedence, followed by `.env.<mode>.local`, `.env
 ### Build and execution
 
 [cli](cli.en.md) · [deploy](deploy.en.md) · [runner](runner.en.md)
-
-## Defaults and examples
-
-An omitted field uses the default defined by its schema or implementation. A CLI-generated project may already specify a different value in its configuration file. Example addresses, credential placeholders, capacities, and timeouts are specific to each scenario. Supply required values for the target environment and check the units and permitted ranges.
-
-## Check a configuration change
-
-1. Find where the setting is read and which mode the process uses. Check for overrides from higher priority sources. Keep credentials in the target environment's private configuration.
-2. Validate the settings and reload, restart, or rebuild as documented. Use test accounts and isolated data to check expected results, denial conditions, and recovery.
-3. Record the deployed version, verification results, artifacts, and backups needed for recovery. [Release verification and rollback](../operations/deployment.en.md)
-
-Run `pnpm check:usage-examples` to validate schema-annotated examples. Check external connectivity and business results in the running application.

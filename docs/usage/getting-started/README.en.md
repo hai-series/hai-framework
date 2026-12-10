@@ -2,6 +2,8 @@
 
 Create and run a web app with sign-in. By the end, you can sign in to the admin console and locate the pages, backend, and shared API contract in the generated project.
 
+<a id="prerequisites"></a>
+
 ## Prerequisites
 
 Install Git, a browser, Node.js `^22.23.4 || ^24.22.1 || ^26.12.1`, and pnpm `>=12.11.2`. Make sure your machine can reach the npm registry. In Windows PowerShell, use `pnpm.cmd` for the commands below. [Environment requirements](../overview/environment.en.md)
@@ -20,11 +22,13 @@ pnpm dev
 
 `pnpm dev` starts the web development server and the Serv backend. The local defaults use SQLite and an in-memory cache. Open the web address shown in the terminal.
 
+<a id="verify-sign-in"></a>
+
 ## Verify sign-in
 
 1. Open the project's `.env.dev.local` file in an editor and read the value of `HAI_ADMIN_DEFAULT_PASSWORD`. The CLI generates this password and keeps it in the private local environment file.
 2. Open the web address in your browser and sign in as `admin` with that password.
-3. Check that the console displays the user list, then reload the page and check that the session is restored.
+3. Open the user management page from the sidebar and check that the list loads. Reload and confirm that you are still signed in.
 
 If the browser reports an API connection error, check the terminal running `pnpm dev`. Serv listens on `127.0.0.1:3000` by default. Check the health endpoint from another terminal.
 
@@ -48,6 +52,8 @@ When you're done, press `Ctrl+C` in the terminal running `pnpm dev` to stop the 
 <a id="build-an-order-operations-console"></a>
 <a id="where-to-start"></a>
 <a id="extend-the-same-order-workflow"></a>
+<a id="next-steps"></a>
+
 ## Next steps
 
 - Add your own pages and endpoints. [Pages and APIs](../development/frontend-backend.en.md)

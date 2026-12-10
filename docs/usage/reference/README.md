@@ -1,13 +1,63 @@
 # 技术参考
 
-从你已经使用的 `@h-ai/*` 包出发，查证配置字段、调用签名或运行时记录。选择需要核对的契约，再按包名定位模块。
+按包名或要完成的工作查找。每个模块的配置页说明字段和生效时机，API 页给出依赖、最小示例与调用签名，数据页说明响应字段和记录由谁保存。
 
 [English](README.en.md) · [日本語](README.ja.md)
 
-| 要核对什么 | 从哪里查 |
-| --- | --- |
-| 配置文件、环境变量、默认值和覆盖顺序 | [配置参考](../configuration/README.md) |
-| 依赖、公开入口、参数、返回值和失败处理 | [API 参考](../function/README.md) |
-| 数据库表、缓存键、文件记录和保留规则 | [数据结构](../data/README.md) |
+[配置参考](../configuration/README.md) · [API 参考](../function/README.md) · [数据结构](../data/README.md)
 
-例如，接入 IAM 会话时，从 [IAM 配置](../configuration/iam.md) 确认会话有效期，从 [IAM API](../function/iam.md) 查登录和续期的调用方式，再从 [IAM 数据结构](../data/iam.md) 核对会话记录及缓存键。需要按步骤把会话接入页面时，见[登录与授权指南](../development/authentication.md)。
+## 运行基础与 HTTP
+
+| 模块 | 常见任务 | 配置 | API | 数据 |
+| --- | --- | --- | --- | --- |
+| `@h-ai/core` | 加载配置、写日志、处理 `HaiResult` | [配置](../configuration/core.md) | [API](../function/core.md) | [数据](../data/core.md) |
+| `@h-ai/api-contract` | 定义客户端与服务端共用的 API 契约 | [配置](../configuration/api-contract.md) | [API](../function/api-contract.md) | [数据](../data/api-contract.md) |
+| `@h-ai/api-client` | 调用类型化 API，处理会话刷新 | [配置](../configuration/api-client.md) | [API](../function/api-client.md) | [数据](../data/api-client.md) |
+| `@h-ai/crypto` | 加解密、哈希与密钥管理 | [配置](../configuration/crypto.md) | [API](../function/crypto.md) | [数据](../data/crypto.md) |
+| `@h-ai/serv` | 启动独立 HTTP 服务并挂载契约 | [配置](../configuration/serv.md) | [API](../function/serv.md) | [数据](../data/serv.md) |
+| `@h-ai/kit` | 在 SvelteKit 装配请求、鉴权与路由 | [配置](../configuration/kit.md) | [API](../function/kit.md) | [数据](../data/kit.md) |
+
+## 数据与文件
+
+| 模块 | 常见任务 | 配置 | API | 数据 |
+| --- | --- | --- | --- | --- |
+| `@h-ai/reldb` | 查询 SQL、编排事务与管理业务表 | [配置](../configuration/reldb.md) | [API](../function/reldb.md) | [数据](../data/reldb.md) |
+| `@h-ai/cache` | 读写缓存、设置过期并协调分布式锁 | [配置](../configuration/cache.md) | [API](../function/cache.md) | [数据](../data/cache.md) |
+| `@h-ai/storage` | 存放对象、控制读写或签发临时下载链接 | [配置](../configuration/storage.md) | [API](../function/storage.md) | [数据](../data/storage.md) |
+| `@h-ai/vecdb` | 建集合、保存向量并按相似度检索 | [配置](../configuration/vecdb.md) | [API](../function/vecdb.md) | [数据](../data/vecdb.md) |
+| `@h-ai/datapipe` | 清洗文本并切成供检索的片段 | [配置](../configuration/datapipe.md) | [API](../function/datapipe.md) | [数据](../data/datapipe.md) |
+
+## 业务功能与界面
+
+| 模块 | 常见任务 | 配置 | API | 数据 |
+| --- | --- | --- | --- | --- |
+| `@h-ai/iam` | 登录、会话、账号管理和授权 | [配置](../configuration/iam.md) | [API](../function/iam.md) | [数据](../data/iam.md) |
+| `@h-ai/audit` | 记录、查询并归档业务审计事件 | [配置](../configuration/audit.md) | [API](../function/audit.md) | [数据](../data/audit.md) |
+| `@h-ai/feedback` | 提交并跟进带附件的反馈 | [配置](../configuration/feedback.md) | [API](../function/feedback.md) | [数据](../data/feedback.md) |
+| `@h-ai/payment` | 创建和查询支付订单，处理通知与退款 | [配置](../configuration/payment.md) | [API](../function/payment.md) | [数据](../data/payment.md) |
+| `@h-ai/reach` | 发送通知，处理延迟投递与重试 | [配置](../configuration/reach.md) | [API](../function/reach.md) | [数据](../data/reach.md) |
+| `@h-ai/scheduler` | 定时或手动运行任务并查看执行记录 | [配置](../configuration/scheduler.md) | [API](../function/scheduler.md) | [数据](../data/scheduler.md) |
+| `@h-ai/ui` | 接入 Svelte 组件、主题与业务界面 | [配置](../configuration/ui.md) | [API](../function/ui.md) | [数据](../data/ui.md) |
+| `@h-ai/capacitor` | 在移动端使用安全存储、推送和设备能力 | [配置](../configuration/capacitor.md) | [API](../function/capacitor.md) | [数据](../data/capacitor.md) |
+
+## AI 与工具
+
+| 模块 | 常见任务 | 配置 | API | 数据 |
+| --- | --- | --- | --- | --- |
+| `@h-ai/ai` | 调用模型、检索知识并接入 Agent 协议 | [配置](../configuration/ai.md) | [API](../function/ai.md) | [数据](../data/ai.md) |
+| `@h-ai/tools` | 定义、校验和授权执行工具 | [配置](../configuration/tools.md) | [API](../function/tools.md) | [数据](../data/tools.md) |
+| `@h-ai/tools-runner` | 提交工具任务并按回执查询进度 | [配置](../configuration/tools-runner.md) | [API](../function/tools-runner.md) | [数据](../data/tools-runner.md) |
+
+## 构建、部署与执行
+
+| 模块 | 常见任务 | 配置 | API | 数据 |
+| --- | --- | --- | --- | --- |
+| `@h-ai/cli` | 新建应用、添加模块并构建、升级应用 | [配置](../configuration/cli.md) | [API](../function/cli.md) | [数据](../data/cli.md) |
+| `@h-ai/deploy` | 将构建产物发布到目标环境并核对结果 | [配置](../configuration/deploy.md) | [API](../function/deploy.md) | [数据](../data/deploy.md) |
+| `@h-ai/runner` | 异步运行任务并持久化状态、事件和结果 | [配置](../configuration/runner.md) | [API](../function/runner.md) | [数据](../data/runner.md) |
+
+## 示例应用
+
+用 Hai Agent 了解这些模块在一个部署中如何协作。
+
+[Hai Agent 配置](../configuration/agent.md) · [Hai Agent API](../function/agent.md) · [Hai Agent 数据](../data/agent.md)

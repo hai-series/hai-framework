@@ -55,6 +55,6 @@ curl --fail --silent --show-error http://127.0.0.1:3000/health
 
 Open the web address printed in the terminal. Sign in as `admin` using `HAI_ADMIN_DEFAULT_PASSWORD` in the project root's `.env.dev.local`. Later you'll use `HAI_BUSINESS_OPERATOR_PASSWORD` and `HAI_AUDIT_ADMIN_PASSWORD` from the same file. Keep these values in the private local environment file. Existing accounts keep their passwords.
 
-Once you see the user list, refresh the page to check that the session recovers. If the UI reports a connection error, look at the service terminal and the health endpoint first, then check that the web app points to the right API address. The order endpoints will reuse the template's sign-in, session refresh, and application-layer transport encryption.
+Open user management from the sidebar. Once the list loads, refresh the page and confirm that you are still signed in. If the UI reports a connection error, look at the service terminal and the health endpoint first, then check that the web app points to the right API address. The order endpoints will reuse the template's sign-in, session refresh, and application-layer transport encryption.
 
 [Next chapter, create a table and add the order API](serv.en.md)

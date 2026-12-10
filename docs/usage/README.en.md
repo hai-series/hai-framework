@@ -4,8 +4,6 @@
 
 Hai is a modular TypeScript application framework. Use the CLI to create projects with typed APIs, authentication, authorization, and data access, then integrate AI where you need it. Existing projects can adopt individual `@h-ai/*` packages. The Fullstack template shares an API contract across web, mobile, and desktop clients.
 
-[Quickstart](getting-started/README.en.md) [Framework overview](overview/README.en.md)
-
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 <a id="chapters"></a>
@@ -28,14 +26,8 @@ Hai is a modular TypeScript application framework. Use the CLI to create project
 
 ## Technical reference
 
-Find the interfaces, settings, and storage contracts for each module. [Reference index](reference/README.en.md)
-
-| What you need | Reference |
-| --- | --- |
-| Configuration files, environment variables, defaults, and precedence | [Configuration reference](configuration/README.en.md) |
-| Module dependencies, methods, parameters, results, and examples | [API reference](function/README.en.md) |
-| Database tables, cache keys, and files managed by each module | [Data structures](data/README.en.md) |
+Use the [module index](reference/README.en.md) to find configuration, APIs, and data structures by package or task.
 
 ## Versions and examples
 
-The `@latest` commands use the npm distribution tag. To pin the CLI, run `pnpm view @h-ai/cli@latest version` and use that version in the create command. When adopting a package, use the public interfaces for the version installed in your project. [Environment requirements](overview/environment.en.md)
+See the [development requirements and version selection](overview/environment.en.md#development-tools) before creating a project or pinning the CLI version.

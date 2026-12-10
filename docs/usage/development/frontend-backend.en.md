@@ -12,7 +12,7 @@ Get “find an order by ID” working with a few records. Then add a list, pagin
 | Web, mobile, and desktop share an API | Define endpoints with API Contract, mount them in Serv, and use API Client on each client | Deploy the API and its clients independently |
 | A separate API already serves a SvelteKit admin app | Keep the shared contract and mount handlers where needed | Migrate clients in stages |
 
-Put this contract node in a TypeScript package both sides can import. Install `@h-ai/api-contract` and the project's version of `zod` first. The server uses the schema to parse the query and validate its output. The browser uses the same contract to create a typed client.
+Install `@h-ai/api-contract` and `zod@^4` in a TypeScript package that both sides can import, then save this example as `orders-contract.mts`. The server uses the schema to parse the query and validate its output. The browser uses the same contract to create a typed client.
 
 ```ts
 import { apiContract } from '@h-ai/api-contract'

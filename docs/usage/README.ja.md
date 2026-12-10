@@ -4,8 +4,6 @@
 
 Hai は、必要な機能を組み合わせて使う TypeScript アプリケーションフレームワークです。CLI で型付き API、認証・認可、データアクセスを備えたプロジェクトを作成し、必要に応じて AI を導入できます。既存プロジェクトには個々の `@h-ai/*` パッケージを追加できます。Fullstack テンプレートでは、Web、モバイル、デスクトップのクライアントが API コントラクトを共有します。
 
-[クイックスタート](getting-started/README.ja.md) [フレームワーク概要](overview/README.ja.md)
-
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 <a id="章構成"></a>
@@ -28,16 +26,10 @@ Hai は、必要な機能を組み合わせて使う TypeScript アプリケー�
 
 ## 技術リファレンス
 
-モジュールごとのインターフェース、設定、保存データを確認します。 [リファレンス索引](reference/README.ja.md)
-
-| 調べたいこと | 参照先 |
-| --- | --- |
-| 設定ファイル、環境変数、既定値、上書き順 | [設定リファレンス](configuration/README.ja.md) |
-| モジュールの依存関係、公開メソッド、引数、戻り値、実行例 | [API リファレンス](function/README.ja.md) |
-| モジュールが管理するテーブル、キャッシュキー、ファイル | [データ構造](data/README.ja.md) |
+[モジュール索引](reference/README.ja.md)からパッケージ名や用途で設定、API、データ構造を探せます。
 
 <a id="versions-and-examples"></a>
 
 ## バージョンと実行例
 
-コマンドの `@latest` は npm の公開タグです。CLI を固定するには、`pnpm view @h-ai/cli@latest version` で取得したバージョンを作成コマンドに指定します。パッケージを導入する際は、プロジェクトにインストールされたバージョンの公開インターフェースを参照してください。 [動作環境](overview/environment.ja.md)
+プロジェクトの作成や CLI のバージョン固定については、[開発環境とバージョンの選び方](overview/environment.ja.md#development-tools)を参照してください。

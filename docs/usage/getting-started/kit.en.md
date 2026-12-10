@@ -129,6 +129,8 @@ Create `src/lib/pages/orders.svelte`. The app scans this folder and picks up the
 
 Stop any running development process, then run `pnpm typecheck` and `pnpm dev`. The message files compile before startup.
 
+Read both role passwords in `.env.dev.local` at the project root. Use `HAI_BUSINESS_OPERATOR_PASSWORD` for the operator and `HAI_AUDIT_ADMIN_PASSWORD` for the auditor. Use separate browser sessions to keep the logins independent.
+
 1. Sign in as `business_operator` and open Orders. The list starts empty. Enter “Demo customer” and `1250`. The page shows the order ID and 1250 cents.
 2. Refresh the page and restart the app. The order remains. Try submitting with an empty amount and check that the form asks for a value. The server also validates the allowed amount independently.
 3. Sign in as `audit_admin`. You can see the order, and the create button is hidden. To verify server authorization, use the initialized `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` directly in an audit-user test session and expect `success: false` with `error.httpStatus === 403`.

@@ -13,7 +13,7 @@
 | 网页、手机和桌面共享一组 API | 用 API Contract 定义接口、用 Serv 装配 API，各端使用 API Client | 服务端和客户端需要独立发布或复用 |
 | API 已独立，管理台仍使用 SvelteKit | 保留同一个契约，将处理器装配到需要的宿主 | 新旧客户端逐步迁移 |
 
-下面是共享契约中的一个节点。将代码放在各端都能导入的 TypeScript 包中，装配前安装 `@h-ai/api-contract` 与项目使用的 `zod`。服务端以同一个 schema 解析查询参数、校验返回值，浏览器从同一契约生成类型化客户端。
+在各端都能导入的 TypeScript 包中安装 `@h-ai/api-contract` 和 `zod@^4`，将下例保存为 `orders-contract.mts`。服务端以同一个 schema 解析查询参数、校验返回值，浏览器从同一契约生成类型化客户端。
 
 ```ts
 import { apiContract } from '@h-ai/api-contract'
