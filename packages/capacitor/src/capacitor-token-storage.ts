@@ -30,12 +30,13 @@ function mutateCredentials(operation: () => Promise<void>): Promise<void> {
 }
 
 /** 动态 import 自带模块缓存；不永久缓存平台检查失败或缺失插件的结果。 */
-async function loadSecureStoragePlugin(): Promise<SecureStoragePlugin> {
+async function loadSecureStoragePlugin(): Promise<{ storage: SecureStoragePlugin }> {
   const { Capacitor } = await import('@capacitor/core')
   if (!Capacitor.isNativePlatform())
     throw new Error(capacitorM('capacitor_notAvailable'))
   const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
-  return SecureStorage
+  // 用普通对象包裹代理，避免 Promise 解析时误调用插件代理的 then。
+  return { storage: SecureStorage }
 }
 
 /**
@@ -82,7 +83,7 @@ export function createCapacitorTokenStorage(): TokenStorage {
     const writeGeneration = credentialGeneration
     await mutateCredentials(async () => {
       try {
-        const storage = await loadSecureStoragePlugin()
+        const { storage } = await loadSecureStoragePlugin()
         await storage.setItem(key, token)
         if (writeGeneration === credentialGeneration) {
           if (key === PREF_ACCESS_TOKEN)
@@ -103,7 +104,7 @@ export function createCapacitorTokenStorage(): TokenStorage {
     async getAccessToken(): Promise<string | null> {
       const readGeneration = credentialGeneration
       await credentialMutationTail
-      const storage = await loadSecureStoragePlugin()
+      const { storage } = await loadSecureStoragePlugin()
       if (accessBlocked)
         return null
       const token = await storage.getItem(PREF_ACCESS_TOKEN)
@@ -115,7 +116,7 @@ export function createCapacitorTokenStorage(): TokenStorage {
     async getRefreshToken(): Promise<string | null> {
       const readGeneration = credentialGeneration
       await credentialMutationTail
-      const storage = await loadSecureStoragePlugin()
+      const { storage } = await loadSecureStoragePlugin()
       if (refreshBlocked)
         return null
       const token = await storage.getItem(PREF_REFRESH_TOKEN)
@@ -135,7 +136,7 @@ export function createCapacitorTokenStorage(): TokenStorage {
     async clear(): Promise<void> {
       blockCredentials()
       await mutateCredentials(async () => {
-        const storage = await loadSecureStoragePlugin()
+        const { storage } = await loadSecureStoragePlugin()
         // 两个删除全部完成才释放变更队列，失败也不能留下迟到的删除影响后续登录。
         const results = await Promise.allSettled([
           storage.removeItem(PREF_ACCESS_TOKEN),

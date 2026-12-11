@@ -60,6 +60,30 @@ beforeEach(async () => {
 })
 
 describe('capacitor.createTokenStorage', () => {
+  it('可通过原生 SecureStorage 代理读写和清除凭据', async () => {
+    const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
+    const { capacitor } = await import('../src/index.js')
+    const storage = capacitor.createTokenStorage()
+    Object.defineProperty(SecureStorage, 'then', {
+      configurable: true,
+      value() {
+        throw new Error('"SecureStorage.then()" is not implemented on android')
+      },
+    })
+
+    try {
+      await storage.setAccessToken('test-access')
+      await storage.setRefreshToken('test-refresh')
+      expect(await storage.getAccessToken()).toBe('test-access')
+      expect(await storage.getRefreshToken()).toBe('test-refresh')
+      await storage.clear()
+      expect(secureStore.size).toBe(0)
+    }
+    finally {
+      Reflect.deleteProperty(SecureStorage, 'then')
+    }
+  })
+
   it('原生环境使用 secure storage 设置和读取 access token', async () => {
     const { Preferences } = await import('@capacitor/preferences')
     const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
