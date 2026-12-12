@@ -180,6 +180,14 @@ const reportUrl = '/api/v1' + template.replace('{id}', encodeURIComponent('r-42'
 
 ### `apiContract.resolveAudioWebSocketPath` · Resolve the report audio WebSocket path
 
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `apiContract.resolveAudioWebSocketPath(apiPrefix, path?)` | Resolve the audio connection path | Required `apiPrefix` starting with `/`. Omit the trailing slash. Optional `path` is a full path starting with `/`. | Returns `path` directly or appends `/ai/audio` to the prefix. Slashes are preserved. | `apiContract.resolveAudioWebSocketPath('/api/v1')` |
+
+#### Scenario: Share the report prefix or use a dedicated audio path
+
 The reports service uses `/backoffice/api/v2`. When audio follows the API prefix, Serv and the deployment gateway both use `/backoffice/api/v2/ai/audio`. When the gateway publishes audio separately at `/voice/reports`, pass that complete site path.
 
 ```ts
@@ -433,14 +441,33 @@ Import `FeedbackContext` and `FeedbackHttpOperations` from `@h-ai/api-contract/f
 
 ### Declare feedback transport limits
 
-Import `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)` from `@h-ai/api-contract/feedback`. The first argument is the actual API prefix and defaults to `/api`. The second is the feedback setting for the total raw file size per write and defaults to 10 MiB. Merge the result into the host’s `routePlaintextBytes`. Submission and reply budgets include room for Base64 and JSON. Attachment reads use 16 MiB.
+Import these helpers from `@h-ai/api-contract/feedback`. File limits count raw bytes. The host's `transport.routePlaintextBytes` counts plaintext JSON bytes. Use the same submission limits to derive both settings.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `apiContract.feedbackRequestBytes(maxTotalFileBytes)` | Size a submission | Required total raw bytes per submission | `number`. Base64 length plus 1 MiB, rounded up to the next whole MiB with a 16 MiB floor | `apiContract.feedbackRequestBytes(12582912)` |
+| `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)` | Build three route budgets | Prefix defaults to `'/api'` with trailing slashes removed. Total defaults to 10 MiB. | `Record<string, number>`. Reports and messages use the calculated budget. Downloads use 16 MiB. | `apiContract.feedbackTransportRoutes('/api/v1')` |
+| `apiContract.createFeedbackWriteSchemas(settings)` | Apply server limits to input | `FeedbackLimits`, such as `data` from a successful `getLimits` | `{ submit, addMessage }`. Call `safeParse` on each schema to inspect the result. | `apiContract.createFeedbackWriteSchemas(settings)` |
+
+#### Scenario: Allow 12 MiB of files and limit text length
+
+For an API mounted at `/api/v1`, a combined file limit of 12 MiB takes 16 MiB after encoding and 17 MiB with JSON overhead. Merge `routes` into the host configuration. A body limit of five makes both outcomes easy to test.
 
 ```ts
-import { apiContract } from '@h-ai/api-contract/feedback'
+import { apiContract, FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
 
-// Allow 12 MiB of raw files per feedback write. Submission and reply routes get a 17 MiB plaintext budget.
-const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api/v1', 12 * 1024 * 1024)
-void routePlaintextBytes
+const settings = FeedbackLimitsSchema.parse({
+  limits: { maxBodyLength: 5, maxTotalFileBytes: 12 * 1024 * 1024 },
+})
+const routes = apiContract.feedbackTransportRoutes('/api/v1', settings.limits.maxTotalFileBytes)
+const { submit } = apiContract.createFeedbackWriteSchemas(settings)
+const id = 'a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93'
+const short = submit.safeParse({ id, body: '12345' })
+const long = submit.safeParse({ id, body: '123456' })
+if (!short.success || long.success || routes['/api/v1/feedback/reports'] !== 17825792)
+  throw new Error('Unexpected feedback limits')
 ```
 
 <a id="http-contract-extensions"></a>

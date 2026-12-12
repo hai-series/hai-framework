@@ -6,8 +6,6 @@
 
 [設定一覧](README.ja.md) · [API リファレンス](../function/api-client.ja.md) · [データ構造](../data/api-client.ja.md)
 
-<a id="configuration-fields"></a>
-
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み
@@ -15,6 +13,8 @@
 `@h-ai/api-client` に専用の設定ファイルや環境変数の接頭辞はありません。アプリが実行時設定を読み取り、資格情報の保存先と通信方式を選び、`apiClient.init(config)` または独立したインスタンスの `client.init(config)` に渡します。読み込みの優先順位と変更の反映時期はアプリが決めます。初期化の引数、必須条件、既定値は[呼び出しオプション](../function/api-client.ja.md#call-options)を参照してください。
 
 認証オプションとコールバックを含む実装例は、[ブラウザーのセッション更新](../function/api-client.ja.md#browser-refresh)と[同じ利用者での再ログイン](../function/api-client.ja.md#recover-session)を参照してください。
+
+<a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>
 

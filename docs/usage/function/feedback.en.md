@@ -54,7 +54,9 @@ try {
     process.stdout.write(`${denied.error.code}\n`)
   }
   finally {
-    await feedback.close()
+    const stopped = await feedback.close()
+    if (!stopped.success)
+      throw new Error(stopped.error.message)
   }
 }
 finally {
@@ -168,17 +170,21 @@ The host resolves the user, permissions, and business scope from a trusted serve
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `feedback.init(config)` | Prepare database tables | `{ appId }` | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
+| `feedback.isInitialized` | Check service readiness | Read-only property | `boolean` | `feedback.isInitialized` |
+| `feedback.config` | Read a copy of the validated configuration | Read-only property | `FeedbackConfig` or `null` before initialization | `feedback.config?.appId` |
+| `feedback.init(config)` | Prepare database tables | [`FeedbackConfigInput`](../configuration/feedback.en.md#configuration-fields) | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
 | `feedback.close()` | Stop accepting calls and wait for in-flight requests | None | `HaiResult<void>` | `await feedback.close()` |
-| `feedback.getLimits(context)` | Read submission and capture limits for the UI | Trusted session context | `{ limits, capture }` | `await feedback.getLimits(author)` |
-| `feedback.submit(input, context)` | File a report | UUID `id`, `body`, optional `attachments` and `capture` | Saved report | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | List the author's reports | `status?`, `page?`, `pageSize?` | Page of reports | `await feedback.listMine({}, author)` |
-| `feedback.list(query, context)` | List reports in the staff member's scope | Same as `listMine` | Page of reports | `await feedback.list({ status: 'pending' }, staff)` |
-| `feedback.get(id, context)` | Get a report and original file metadata | Report UUID | `{ report, attachments }` | `await feedback.get(id, author)` |
-| `feedback.listMessages(query, context)` | Read the conversation, newest first | `id`, `page?`, `pageSize?` | Page of messages and file metadata | `await feedback.listMessages({ id }, staff)` |
-| `feedback.addMessage(input, context)` | Reply or request information | Report `id`, UUID `messageId`, `kind: 'reply' \| 'request_info'`, `body`, optional `attachments` | Saved message | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
-| `feedback.setStatus(input, context)` | Mark Pending or Handled | `id`, `status: 'pending' \| 'handled'` | Updated report | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
-| `feedback.getAttachment(input, context)` | Read a single attachment | Report `id`, `attachmentId` | `name`, `contentType`, `dataBase64` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+| `feedback.getLimits(context)` | Read submission and capture limits for the UI | Trusted session context | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
+| `feedback.submit(input, context)` | File a report | UUID `id`, `body`, optional `attachments` and `capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
+| `feedback.listMine(query, context)` | List the author's reports | `status?`, `page?`, `pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.list(query, context)` | List reports in the staff member's scope | Same as `listMine` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
+| `feedback.get(id, context)` | Get a report and original file metadata | Report UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
+| `feedback.listMessages(query, context)` | Read the conversation, newest first | `id`, `page?`, `pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
+| `feedback.addMessage(input, context)` | Reply or request information | Report `id`, UUID `messageId`, `kind: 'reply' \| 'request_info'`, `body`, optional `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.en.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
+| `feedback.setStatus(input, context)` | Mark Pending or Handled | `id`, `status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
+| `feedback.getAttachment(input, context)` | Read a single attachment | Report `id`, `attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+All methods return promises. The table shows the type after `await`. The host builds `FeedbackContext` from trusted `userId`, `scopeId` and optional `permissions`. Page parameters accept numbers or numeric strings, with `page` from 1 to 1000000. Compare `error.code` with the codes in `HaiFeedbackError`, including `INVALID_INPUT` (400), `FORBIDDEN` (403), `NOT_FOUND` (404) and `CONFLICT` (409).
 
 Results are returned as `HaiResult`. Check `success` first. Queries default to page one and 20 items, with one to 20 allowed per page. Report lists sort by recent activity. Filter by `pending`, `awaiting_user`, or `handled`. To send a file alone, pass an empty string for `body`. For attachment `dataBase64`, pass the Base64 content itself.
 

@@ -93,6 +93,35 @@ Feedback の初期化時に、ホストが接続済みのリレーショナル�
 
 初回投稿では、投稿行と添付ファイルを一つのデータベーストランザクションで保存します。メッセージの送信では、メッセージ、添付ファイル、投稿の状態、最終更新時刻を一つのトランザクションで保存します。応答を受け取れなかった場合に保存済みのレコードを取得できるよう、呼び出し側で操作の UUID を保持します。再試行では元のレコードが返ります。編集した本文や添付を送る場合は、新しい操作 ID を使います。
 
+<a id="message-result"></a>
+
+### 送信時と保存後のメッセージ ID
+
+`feedback.addMessage` の入力の `id` は初回投稿、`messageId` は今回の送信を識別します。成功時の `data.id` はメッセージ ID、`data.reportId` は初回投稿 ID です。`createdAt` は Unix 時刻（ミリ秒）です。下の添付の取得には `{ id: message.reportId, attachmentId: message.attachments[0].id }` を渡します。
+
+```json
+{
+  "id": "deed074b-1ef4-4a47-9adf-731349dd1c56",
+  "reportId": "a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93",
+  "authorId": "operator-7",
+  "authorRole": "staff",
+  "kind": "request_info",
+  "body": "添付の手順で操作し、エラーの画面を送ってください",
+  "createdAt": 1795500300000,
+  "attachments": [
+    {
+      "id": "0ed0398d-475d-47bc-b769-d1eddcd820c4",
+      "kind": "file",
+      "name": "steps.txt",
+      "contentType": "application/octet-stream",
+      "size": 5
+    }
+  ]
+}
+```
+
+### 添付ファイルの内容を読む
+
 一覧では投稿の概要を返します。`get` は投稿と初回添付のメタデータ、`listMessages` はメッセージと各添付のメタデータを返します。メタデータには `id`、`kind`、`name`、`contentType`、`size` が含まれます。`getAttachment` で一つのファイルのバイナリデータを取得し、Base64 に変換します。次は手順ファイルの取得に成功したときの `data` です。`U3RlcHM=` をデコードすると `Steps` になります。
 
 ```json

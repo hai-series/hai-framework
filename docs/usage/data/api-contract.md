@@ -89,6 +89,29 @@ API 契约在共享代码中定义每个 HTTP 操作以及它的请求和响应�
 | `HaiErrorSchema` | `code` 为字符串或数字，`message` 为字符串。可选字段有 `traceId`（最多 128 字符）、`httpStatus`、`system`、`module`、`cause`、`suggestion` 和 `ext`。具体对外公开哪些诊断由宿主管理。 |
 | 其他响应 | 自定义端点可声明裸值或流。渠道回执遵循自身协议，例如支付宝通知成功时返回纯文本 `success`。 [自定义客户端响应](../function/api-client.md#custom-response-results) · [支付宝回执](../function/payment.md#alipay-notification-ack) |
 
+<a id="storage-dates"></a>
+
+### 文件时间在三个位置的类型
+
+| 在哪里取值 | `lastModified` 的类型 | 如何使用 |
+| --- | --- | --- |
+| 服务端 [`storage.file.head`](../function/storage.md#files) | `Date` | 在 `success` 分支调用 `data.lastModified.getTime()` |
+| `POST /storage/files/metadata` 的 JSON 正文 | ISO 字符串 | 标准 JSON 请求返回后，先判断 `success`。即使调用端声明了日期类型，直接拿到的值也可能仍是字符串 |
+| 显式用 `StorageFileMetadataSchema` 解析 `data` 后 | `Date` | 校验失败时检查响应字段，成功后再调用日期方法 |
+
+下面把上面的成功正文交给 `readTimestamp`。读 [`GET /storage/files` 的结果](storage.md#listing-page) 时，对整个 `data` 使用 `StorageListFilesDataSchema.safeParse`，其中每个文件的日期也会转换。
+
+```ts
+import { StorageFileMetadataSchema } from '@h-ai/api-contract'
+
+function readTimestamp(result: { success: boolean, data?: unknown }) {
+  if (!result.success)
+    return undefined
+  const file = StorageFileMetadataSchema.safeParse(result.data)
+  return file.success ? file.data.lastModified.getTime() : undefined
+}
+```
+
 <a id="paginated-data"></a>
 
 ### 分页请求与结果

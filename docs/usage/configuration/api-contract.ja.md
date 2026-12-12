@@ -2,15 +2,15 @@
 
 <a id="h-aiapi-contract-ファイル設定"></a>
 
-[简体中文](api-contract.md) · [English](api-contract.en.md)
-
-<a id="configuration-fields"></a>
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [API リファレンス](../function/api-contract.ja.md) · [データ構造](../data/api-contract.ja.md)
 
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み
 
 アプリは共有 TypeScript コードで HTTP 操作を定義し、必要なドメインを組み合わせます。このモジュール固有の YAML ファイルや環境変数はありません。アプリが機能の有効・無効を読み取って公開するドメインを選び、クライアントは対応する契約を使います。共有定義の変更後は、それを使うサーバーとクライアントを再ビルドしてデプロイします。 [ルートの定義](../function/api-contract.ja.md#declare-routes) · [ドメインの組み合わせ](../function/api-contract.ja.md#compose-domains)
+
+<a id="configuration-fields"></a>
 
 ## 利用側が管理する実行時設定
 

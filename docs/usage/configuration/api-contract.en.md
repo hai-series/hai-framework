@@ -2,15 +2,15 @@
 
 <a id="h-aiapi-contract-file-configuration"></a>
 
-[简体中文](api-contract.md) · [日本語](api-contract.ja.md)
-
-<a id="configuration-fields"></a>
+[简体中文](api-contract.md) · [日本語](api-contract.ja.md) · [API reference](../function/api-contract.en.md) · [Data structures](../data/api-contract.en.md)
 
 <a id="configuration-entry"></a>
 
 ## Configuration entry
 
 Applications declare HTTP operations and compose domains in shared TypeScript code. This module has no YAML file or environment variables of its own. The application reads its own feature switches to select domains to mount, and the client uses the corresponding contract. After changing a shared definition, rebuild and deploy the server and client that use it. [Declare a route](../function/api-contract.en.md#declare-routes) · [Compose domains](../function/api-contract.en.md#compose-domains)
+
+<a id="configuration-fields"></a>
 
 ## Settings owned by consumers
 

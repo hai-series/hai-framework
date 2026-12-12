@@ -84,6 +84,29 @@ When access is denied, the body uses the `success: false` branch. The caller can
 | `HaiErrorSchema` | `code` is a string or number and `message` is a string. Optional fields are `traceId` (up to 128 characters), `httpStatus`, `system`, `module`, `cause`, `suggestion` and `ext`. The host controls which diagnostics appear in responses. |
 | Other responses | Custom endpoints may declare a bare value or stream. Webhook acknowledgments follow the channel protocol. For example, a successful Alipay notification receives the plain text `success`. [Custom client responses](../function/api-client.en.md#custom-response-results) · [Alipay acknowledgment](../function/payment.en.md#alipay-notification-ack) |
 
+<a id="storage-dates"></a>
+
+### File timestamps at three boundaries
+
+| Where you read it | Type of `lastModified` | How to use it |
+| --- | --- | --- |
+| Server-side [`storage.file.head`](../function/storage.en.md#files) | `Date` | Call `data.lastModified.getTime()` in the success branch. |
+| JSON from `POST /storage/files/metadata` | ISO string | Check `success` first. The value from a JSON call may still be a string even when the client type declares a date. |
+| `data` after explicit parsing with `StorageFileMetadataSchema` | `Date` | Inspect validation failures before calling date methods. |
+
+Pass the successful response above to `readTimestamp`. For [`GET /storage/files`](storage.en.md#listing-page), apply `StorageListFilesDataSchema.safeParse` to the entire `data` payload to convert the date on each file.
+
+```ts
+import { StorageFileMetadataSchema } from '@h-ai/api-contract'
+
+function readTimestamp(result: { success: boolean, data?: unknown }) {
+  if (!result.success)
+    return undefined
+  const file = StorageFileMetadataSchema.safeParse(result.data)
+  return file.success ? file.data.lastModified.getTime() : undefined
+}
+```
+
 <a id="paginated-data"></a>
 
 ### Paginated requests and results

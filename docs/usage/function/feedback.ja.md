@@ -56,7 +56,9 @@ try {
     process.stdout.write(`${denied.error.code}\n`)
   }
   finally {
-    await feedback.close()
+    const stopped = await feedback.close()
+    if (!stopped.success)
+      throw new Error(stopped.error.message)
   }
 }
 finally {
@@ -172,17 +174,21 @@ Feedback は初期化後に自身のプロセスの Core ログを監視し、�
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `feedback.init(config)` | テーブルを準備 | `{ appId }` | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
+| `feedback.isInitialized` | 初期化済みか確認 | 読み取り専用 | `boolean` | `feedback.isInitialized` |
+| `feedback.config` | 検証済みの設定のコピーを取得 | 読み取り専用 | `FeedbackConfig`、未初期化時は `null` | `feedback.config?.appId` |
+| `feedback.init(config)` | テーブルを準備 | [`FeedbackConfigInput`](../configuration/feedback.ja.md#configuration-fields) | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
 | `feedback.close()` | 新規受付を止め、実行中の呼び出しを待つ | なし | `HaiResult<void>` | `await feedback.close()` |
-| `feedback.getLimits(context)` | 画面で使う送信と収集の上限を取得 | 信頼できるセッションのコンテキスト | `{ limits, capture }` | `await feedback.getLimits(author)` |
-| `feedback.submit(input, context)` | 新規投稿 | UUID の `id`、`body`、省略可能な `attachments`、`capture` | 保存済み投稿 | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | 自分の投稿一覧 | `status?`、`page?`、`pageSize?` | 投稿のページ | `await feedback.listMine({}, author)` |
-| `feedback.list(query, context)` | 業務スコープ内の共通一覧 | `listMine` と同じ | 投稿のページ | `await feedback.list({ status: 'pending' }, staff)` |
-| `feedback.get(id, context)` | 初回投稿と添付のメタデータ | 投稿の UUID | `{ report, attachments }` | `await feedback.get(id, author)` |
-| `feedback.listMessages(query, context)` | 新しい順に会話を取得 | 投稿の `id`、`page?`、`pageSize?` | メッセージのページと添付メタデータ | `await feedback.listMessages({ id }, staff)` |
-| `feedback.addMessage(input, context)` | 返信や情報追加の依頼 | 投稿の `id`、UUID の `messageId`、`kind: 'reply' \| 'request_info'`、`body`、省略可能な `attachments` | 保存済みメッセージ | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
-| `feedback.setStatus(input, context)` | 未処理または処理済みにする | `id`、`status: 'pending' \| 'handled'` | 更新済み投稿 | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
-| `feedback.getAttachment(input, context)` | 個別の添付を読む | 投稿の `id`、`attachmentId` | `name`、`contentType`、`dataBase64` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+| `feedback.getLimits(context)` | 画面で使う送信と収集の上限を取得 | 信頼できるセッションのコンテキスト | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
+| `feedback.submit(input, context)` | 新規投稿 | UUID の `id`、`body`、省略可能な `attachments`、`capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
+| `feedback.listMine(query, context)` | 自分の投稿一覧 | `status?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.list(query, context)` | 業務スコープ内の共通一覧 | `listMine` と同じ | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
+| `feedback.get(id, context)` | 初回投稿と添付のメタデータ | 投稿の UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
+| `feedback.listMessages(query, context)` | 新しい順に会話を取得 | 投稿の `id`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
+| `feedback.addMessage(input, context)` | 返信や情報追加の依頼 | 投稿の `id`、UUID の `messageId`、`kind: 'reply' \| 'request_info'`、`body`、省略可能な `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.ja.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
+| `feedback.setStatus(input, context)` | 未処理または処理済みにする | `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
+| `feedback.getAttachment(input, context)` | 個別の添付を読む | 投稿の `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+各メソッドは Promise を返します。表は `await` 後の型です。ホストは信頼済みの `userId`、`scopeId`、任意の `permissions` から `FeedbackContext` を構成します。ページ指定には数値または数値文字列が使え、`page` は 1〜1000000 です。失敗時は `error.code` を `HaiFeedbackError` の各コードと比較します。主な定義は `INVALID_INPUT`（400）、`FORBIDDEN`（403）、`NOT_FOUND`（404）、`CONFLICT`（409）です。
 
 結果は `HaiResult` で返るため、最初に `success` を確認します。一覧は既定で 1 ページ目を 20 件ずつ返し、1 ページの件数は 1〜20 です。投稿は最終更新の降順で、`status` は `pending`、`awaiting_user`、`handled` を指定できます。ファイルだけを送る場合は `body` に空文字を渡します。`dataBase64` には Base64 の内容を直接渡します。
 

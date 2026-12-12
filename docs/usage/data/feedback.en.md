@@ -93,6 +93,35 @@ In the example, the recording's `report_id` points to the report and its `messag
 
 The initial report and its files are saved in one relational database transaction. Sending a message saves the message, its files, the report status, and its activity time in one transaction. Keep the operation UUID to retry and retrieve the persisted record when a response goes missing. A retry returns the original record. Sending edited text or files is a new operation and requires a fresh ID.
 
+<a id="message-result"></a>
+
+### From message input to the saved message
+
+For `feedback.addMessage`, input `id` identifies the report and `messageId` identifies the send operation. On success, `data.id` identifies the message and `data.reportId` identifies the report. `createdAt` is Unix time in milliseconds. To download the attachment below, pass `{ id: message.reportId, attachmentId: message.attachments[0].id }`.
+
+```json
+{
+  "id": "deed074b-1ef4-4a47-9adf-731349dd1c56",
+  "reportId": "a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93",
+  "authorId": "operator-7",
+  "authorRole": "staff",
+  "kind": "request_info",
+  "body": "Follow the attached steps and send a screenshot of the error",
+  "createdAt": 1795500300000,
+  "attachments": [
+    {
+      "id": "0ed0398d-475d-47bc-b769-d1eddcd820c4",
+      "kind": "file",
+      "name": "steps.txt",
+      "contentType": "application/octet-stream",
+      "size": 5
+    }
+  ]
+}
+```
+
+### Reading the file contents
+
 A list returns report summaries. `get` returns one report and the initial attachment metadata. `listMessages` returns messages and their attachment metadata. Metadata includes `id`, `kind`, `name`, `contentType`, and `size`. `getAttachment` reads one file's binary content and encodes it as Base64. The following is the successful result's `data` for the steps file. `U3RlcHM=` decodes to `Steps`.
 
 ```json

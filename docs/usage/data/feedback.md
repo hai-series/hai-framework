@@ -93,6 +93,35 @@ Feedback 初始化时在宿主已连接的关系库中创建以下三张表和�
 
 提交首帖时，首帖及附件在同一次关系库事务中保存。发送消息时，消息、附件、反馈状态和最近活动时间在同一事务中保存。调用方应保留一次操作的 UUID，以便未收到响应时重试并取回已保存的记录。该重试返回原记录，编辑后的正文或附件需要使用新操作 ID 另行发送。
 
+<a id="message-result"></a>
+
+### 从发送参数到消息回执
+
+`feedback.addMessage` 的输入里，`id` 指向首帖，`messageId` 标识这次发送。成功后的 `data.id` 是消息 ID，首帖 ID 要从 `data.reportId` 取。`createdAt` 是 Unix 毫秒时间戳。下载下面的附件时，传 `{ id: message.reportId, attachmentId: message.attachments[0].id }`。
+
+```json
+{
+  "id": "deed074b-1ef4-4a47-9adf-731349dd1c56",
+  "reportId": "a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93",
+  "authorId": "operator-7",
+  "authorRole": "staff",
+  "kind": "request_info",
+  "body": "请按附件步骤操作，再发一张错误截图",
+  "createdAt": 1795500300000,
+  "attachments": [
+    {
+      "id": "0ed0398d-475d-47bc-b769-d1eddcd820c4",
+      "kind": "file",
+      "name": "steps.txt",
+      "contentType": "application/octet-stream",
+      "size": 5
+    }
+  ]
+}
+```
+
+### 读取附件正文
+
 列表返回反馈摘要。`get` 返回一份反馈和首帖附件元数据，`listMessages` 返回消息及各自的附件元数据。元数据含 `id`、`kind`、`name`、`contentType` 和 `size`。只有调用 `getAttachment` 时才读取单个二进制内容并编码为 Base64。以下是前述步骤文件的成功结果中的 `data`，`U3RlcHM=` 解码后为 `Steps`。
 
 ```json

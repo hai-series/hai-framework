@@ -182,6 +182,14 @@ const reportUrl = '/api/v1' + template.replace('{id}', encodeURIComponent('r-42'
 
 ### `apiContract.resolveAudioWebSocketPath` · レポート音声の WebSocket パスを解決する
 
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `apiContract.resolveAudioWebSocketPath(apiPrefix, path?)` | 音声接続のパスを決める | `apiPrefix` は必須で `/` から始め、末尾のスラッシュは省略。任意の `path` は `/` で始まる完全なパス | `path` をそのまま返す。省略時は接頭辞に `/ai/audio` を連結。スラッシュの正規化は行わない | `apiContract.resolveAudioWebSocketPath('/api/v1')` |
+
+#### 利用例：レポート API と共通または個別の音声パスを使う
+
 レポートサービスは `/backoffice/api/v2` を使用します。音声を業務 API と同じプレフィックスに置く場合、Serv とデプロイゲートウェイは `/backoffice/api/v2/ai/audio` を使用します。音声を `/voice/reports` で個別に公開する場合は、サイトの完全なパスを渡します。
 
 ```ts
@@ -435,14 +443,33 @@ console.info(parsed.data.data.total) // 1
 
 ### フィードバックの転送容量を宣言する
 
-`@h-ai/api-contract/feedback` から `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)` を読み込みます。第一引数は実際の API プレフィックスで、既定は `/api` です。第二引数は 1 回の書き込みで許可するファイルの合計サイズで、既定は 10 MiB です。返り値をホストの `routePlaintextBytes` に結合します。提出と返信の上限には Base64 と JSON の分が含まれ、添付の取得は 16 MiB です。
+次の関数は `@h-ai/api-contract/feedback` から読み込みます。ファイル上限は元のバイト数、ホストの `transport.routePlaintextBytes` は平文 JSON のバイト数です。同じ送信上限を使って両者を設定します。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `apiContract.feedbackRequestBytes(maxTotalFileBytes)` | 送信容量を計算 | 1 回分の元ファイルの合計バイト数、必須 | `number`。Base64 の長さに 1 MiB を加えて MiB 単位で切り上げ、最低 16 MiB | `apiContract.feedbackRequestBytes(12582912)` |
+| `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)` | 3 経路の上限を生成 | 既定の接頭辞は `'/api'`。末尾のスラッシュを除去。合計は既定 10 MiB | `Record<string, number>`。初回投稿とメッセージは計算値、添付の取得は 16 MiB | `apiContract.feedbackTransportRoutes('/api/v1')` |
+| `apiContract.createFeedbackWriteSchemas(settings)` | サービスの制限で入力を検証 | `FeedbackLimits`。`getLimits` 成功時の `data` を利用可能 | `{ submit, addMessage }`。各スキーマの `safeParse` で結果を確認 | `apiContract.createFeedbackWriteSchemas(settings)` |
+
+#### 利用例：合計 12 MiB のファイルを許可し本文を制限する
+
+`/api/v1` 配下でファイルの合計を 12 MiB にすると、エンコード後は 16 MiB、JSON の分を含めて 17 MiB 必要です。`routes` をホストの経路設定に統合します。本文の上限を 5 にすると、成功と失敗の両方を確認できます。
 
 ```ts
-import { apiContract } from '@h-ai/api-contract/feedback'
+import { apiContract, FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
 
-// 1 回の送信でファイルの合計を 12 MiB まで許可すると、提出と返信の平文上限は 17 MiB になります。
-const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api/v1', 12 * 1024 * 1024)
-void routePlaintextBytes
+const settings = FeedbackLimitsSchema.parse({
+  limits: { maxBodyLength: 5, maxTotalFileBytes: 12 * 1024 * 1024 },
+})
+const routes = apiContract.feedbackTransportRoutes('/api/v1', settings.limits.maxTotalFileBytes)
+const { submit } = apiContract.createFeedbackWriteSchemas(settings)
+const id = 'a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93'
+const short = submit.safeParse({ id, body: '12345' })
+const long = submit.safeParse({ id, body: '123456' })
+if (!short.success || long.success || routes['/api/v1/feedback/reports'] !== 17825792)
+  throw new Error('Unexpected feedback limits')
 ```
 
 <a id="http-contract-extensions"></a>

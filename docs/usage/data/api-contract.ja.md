@@ -87,6 +87,29 @@ API 契約は HTTP 操作とリクエスト・レスポンスのスキーマを�
 | `HaiErrorSchema` | `code` は文字列または数値、`message` は文字列です。`traceId`（128 文字まで）、`httpStatus`、`system`、`module`、`cause`、`suggestion`、`ext` は省略可能です。どの診断値を応答に含めるかはホストが管理します。 |
 | その他の応答 | アプリ独自の操作は値やストリームを直接返せます。Webhook の確認応答はチャネルごとの仕様に従います。例えば Alipay 通知の成功時はプレーンテキストの `success` を返します。 [クライアントの独自応答](../function/api-client.ja.md#custom-response-results) · [Alipay の確認応答](../function/payment.ja.md#alipay-notification-ack) |
 
+<a id="storage-dates"></a>
+
+### ファイルの更新日時を読む 3 つの場所
+
+| 取得場所 | `lastModified` の型 | 使い方 |
+| --- | --- | --- |
+| サーバーの [`storage.file.head`](../function/storage.ja.md#files) | `Date` | 成功時に `data.lastModified.getTime()` を呼びます。 |
+| `POST /storage/files/metadata` の JSON 本文 | ISO 文字列 | 先に `success` を確認します。クライアントの型が日付でも JSON の値は文字列のままの場合があります。 |
+| `StorageFileMetadataSchema` で `data` を明示的に解析した後 | `Date` | 検証の成功を確認して日付のメソッドを使います。 |
+
+上記の成功応答を `readTimestamp` に渡します。[`GET /storage/files` の結果](storage.ja.md#listing-page)は `data` 全体を `StorageListFilesDataSchema.safeParse` に渡すと、各ファイルの日時も変換されます。
+
+```ts
+import { StorageFileMetadataSchema } from '@h-ai/api-contract'
+
+function readTimestamp(result: { success: boolean, data?: unknown }) {
+  if (!result.success)
+    return undefined
+  const file = StorageFileMetadataSchema.safeParse(result.data)
+  return file.success ? file.data.lastModified.getTime() : undefined
+}
+```
+
 <a id="paginated-data"></a>
 
 ### ページングのリクエストと結果

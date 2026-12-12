@@ -4,7 +4,7 @@
 
 [ログインからログアウトまで](#browser-refresh) · [保存方法を選ぶ](#credentials) · [アプリ独自の API を呼ぶ](#custom-business-client)
 
-[简体中文](api-client.md) · [English](api-client.en.md)
+[简体中文](api-client.md) · [English](api-client.en.md) · [設定](../configuration/api-client.ja.md) · [データ構造](../data/api-client.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -835,6 +835,8 @@ export async function requestReportExport(
 | `client.storage.files.upload(input, options?)` | アプリケーション経由でアップロード | 認可されたオブジェクトの `key` と空でない `file: File` が必須。最大 5 MiB。 | `HaiResult` にメタデータが入る。同じキーに既存のオブジェクトがある場合は失敗。 | `await client.storage.files.upload({ key, file })` |
 | `client.storage.files.download(input, options?)` | アプリケーション経由で添付ファイルをダウンロード | 読み取りが許可されたオブジェクトの `key` が必須。サーバーの上限は 5 MiB。 | 成功時は `File`、失敗時は `HaiResult<never>` の失敗分岐。 | `await client.storage.files.download({ key })` |
 
+プレフィックスの一覧には `files.list`、アップロード時の業務属性には `files.getMetadata({ key })` を使います。HTTP JSON の `lastModified` は文字列です。日付の計算前に[ファイル応答のスキーマ](../data/api-contract.ja.md#storage-dates)で解析してください。
+
 #### 利用例：PDF のアップロード URL を発行する
 
 初期化済みでアップロードが許可されたクライアントを使用します。`key` はホストが利用者に割り当てた書き込み先、`file` はフォームで受け取った PDF です。署名取得後は、同じコンテンツ型でオブジェクトストレージの HTTPS URL に直接送信します。
@@ -1101,16 +1103,21 @@ export async function closeUnpaidOrder(client: ProjectClient, order: PaymentClos
 
 アプリの契約に `apiContract.feedback` を登録すると、ログイン済みの `client.feedback` から提出、参照、返信を行えます。対象範囲、利用者、権限はサーバーで信頼できるセッションから決定します。
 
-| API | 用途 | 呼び出し例 |
-| --- | --- | --- |
-| `client.feedback.reports.submit(input, options?)` | 本文と添付を提出 | `await client.feedback.reports.submit({ id, body, attachments })` |
-| `client.feedback.reports.listMine(input, options?)` | 自分の問題票を一覧表示 | `await client.feedback.reports.listMine({})` |
-| `client.feedback.reports.list(input, options?)` | 担当者が一覧を取得 | `await client.feedback.reports.list({ status: 'pending' })` |
-| `client.feedback.reports.get(input, options?)` | 本文と最初の添付を取得 | `await client.feedback.reports.get({ id })` |
-| `client.feedback.reports.listMessages(input, options?)` | 最新の返信をページで取得 | `await client.feedback.reports.listMessages({ id, page: 1 })` |
-| `client.feedback.reports.addMessage(input, options?)` | 返信または追加情報を依頼 | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
-| `client.feedback.reports.setStatus(input, options?)` | 未処理または処理済みに変更 | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
-| `client.feedback.attachments.get(input, options?)` | 選択した添付を取得 | `await client.feedback.attachments.get({ id, attachmentId })` |
+各非同期メソッドは `HaiResult<T>` を返し、表には成功時の `T` を示します。`success` を確認し、失敗時は `error.code` を処理します。`page` の既定値は 1、`pageSize` は 20（1〜20）。任意の `options` は 1 回分のリクエストに適用されます。契約に Feedback を含むインスタンスで呼びます。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `client.feedback.limits()` | 現在の送信・収集上限を取得 | 業務引数なし | [投稿と返信の検証](api-contract.ja.md#feedback-budget)に使う `FeedbackLimits` | `await client.feedback.limits()` |
+| `client.feedback.reports.submit(input, options?)` | 本文と添付を提出 | UUID `id`、`body`、任意の `attachments` と `capture` | `FeedbackReport` | `await client.feedback.reports.submit({ id, body, attachments })` |
+| `client.feedback.reports.listMine(input, options?)` | 自分の問題票を一覧表示 | 既定は `{}`。`status`、`page`、`pageSize` は任意 | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.listMine({})` |
+| `client.feedback.reports.list(input, options?)` | 担当者が一覧を取得 | `listMine` と同じ。状態は `pending`、`awaiting_user`、`handled` | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.list({ status: 'pending' })` |
+| `client.feedback.reports.get(input, options?)` | 本文と最初の添付を取得 | 初回投稿 UUID `id` | `FeedbackDetail` | `await client.feedback.reports.get({ id })` |
+| `client.feedback.reports.listMessages(input, options?)` | 最新の返信をページで取得 | 初回投稿 `id`、任意の `page` と `pageSize` | `PaginatedResult<FeedbackMessage>` | `await client.feedback.reports.listMessages({ id, page: 1 })` |
+| `client.feedback.reports.addMessage(input, options?)` | 返信または追加情報を依頼 | 初回投稿 `id`、操作 UUID `messageId`、`kind`（`reply` または `request_info`）、`body`、任意の `attachments` | [`FeedbackMessage`](../data/feedback.ja.md#message-result) | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
+| `client.feedback.reports.setStatus(input, options?)` | 未処理または処理済みに変更 | 初回投稿 `id`、`status` は `pending` または `handled` | `FeedbackReport` | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
+| `client.feedback.attachments.get(input, options?)` | 選択した添付を取得 | 初回投稿 `id` と添付の `attachmentId` | `FeedbackAttachmentData` | `await client.feedback.attachments.get({ id, attachmentId })` |
 
 #### 利用例：提出して詳細を開く
 

@@ -183,6 +183,14 @@ const reportUrl = '/api/v1' + template.replace('{id}', encodeURIComponent('r-42'
 
 ### `apiContract.resolveAudioWebSocketPath` · 解析报表语音的 WebSocket 路径
 
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `apiContract.resolveAudioWebSocketPath(apiPrefix, path?)` | 确定语音连接路径 | `apiPrefix` 必填，以 `/` 开头，末尾不加斜杠。可选 `path` 是以 `/` 开头的完整路径 | 直接返回 `path`，省略时拼接前缀和 `/ai/audio`。不做斜杠归一化 | `apiContract.resolveAudioWebSocketPath('/api/v1')` |
+
+#### 场景：语音入口与报表 API 共用或分开部署
+
 报表服务使用 `/backoffice/api/v2`。语音沿用业务前缀时，Serv 和部署网关都使用 `/backoffice/api/v2/ai/audio`。入口网关将语音单独发布到 `/voice/reports` 时，填写完整路径，前缀无需重复。
 
 ```ts
@@ -436,14 +444,33 @@ console.info(parsed.data.data.total) // 1
 
 ### 声明反馈传输容量
 
-从 `@h-ai/api-contract/feedback` 导入 `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)`。第一个参数是宿主的实际 API 前缀，默认 `/api`。第二个参数是反馈配置的单次原始文件总大小，默认 10 MiB。合并返回值到宿主的 `routePlaintextBytes`。报告提交和消息写入会为 Base64 与 JSON 预留空间，附件读取使用 16 MiB。
+从 `@h-ai/api-contract/feedback` 导入下列工具。文件上限按原始字节计算，宿主的 `transport.routePlaintextBytes` 按 JSON 明文字节计算。两处应使用同一组业务上限。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `apiContract.feedbackRequestBytes(maxTotalFileBytes)` | 计算提交所需空间 | 必填，单次文件总字节数 | `number`。Base64 长度加 1 MiB，向上取整到 MiB，至少 16 MiB | `apiContract.feedbackRequestBytes(12582912)` |
+| `apiContract.feedbackTransportRoutes(apiPrefix?, maxTotalFileBytes?)` | 生成三条路由的容量配置 | 前缀默认 `'/api'`，去掉末尾斜杠。总量默认 10 MiB | `Record<string, number>`。首帖、消息用计算值，附件下载固定 16 MiB | `apiContract.feedbackTransportRoutes('/api/v1')` |
+| `apiContract.createFeedbackWriteSchemas(settings)` | 按服务端实际限制校验输入 | `FeedbackLimits`，可取 `getLimits` 成功结果的 `data` | `{ submit, addMessage }`。分别用 `safeParse` 取得校验结果 | `apiContract.createFeedbackWriteSchemas(settings)` |
+
+#### 场景：允许 12 MiB 文件并限制正文长度
+
+假设 API 挂在 `/api/v1`，单次文件总量为 12 MiB。编码后的文件占 16 MiB，预留 JSON 开销后需要 17 MiB。把 `routes` 合并进宿主路由配置。示例把正文上限缩到 5，便于同时验证通过和拒绝两条路径。
 
 ```ts
-import { apiContract } from '@h-ai/api-contract/feedback'
+import { apiContract, FeedbackLimitsSchema } from '@h-ai/api-contract/feedback'
 
-// 运营台允许每次反馈带 12 MiB 原始文件，提交和消息端点因此使用 17 MiB 明文额度。
-const routePlaintextBytes = apiContract.feedbackTransportRoutes('/api/v1', 12 * 1024 * 1024)
-void routePlaintextBytes
+const settings = FeedbackLimitsSchema.parse({
+  limits: { maxBodyLength: 5, maxTotalFileBytes: 12 * 1024 * 1024 },
+})
+const routes = apiContract.feedbackTransportRoutes('/api/v1', settings.limits.maxTotalFileBytes)
+const { submit } = apiContract.createFeedbackWriteSchemas(settings)
+const id = 'a5f59b38-ef92-47bb-b0a0-b0f9c07f7f93'
+const short = submit.safeParse({ id, body: '12345' })
+const long = submit.safeParse({ id, body: '123456' })
+if (!short.success || long.success || routes['/api/v1/feedback/reports'] !== 17825792)
+  throw new Error('Unexpected feedback limits')
 ```
 
 <a id="http-contract-extensions"></a>

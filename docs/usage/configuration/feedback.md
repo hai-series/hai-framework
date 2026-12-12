@@ -12,9 +12,11 @@
 
 ## 配置清单
 
-**`appId`** 必填。首帖保存时写入 `app_id`，反馈列表、详情、消息和附件都在这个应用内查询。
+使用 Core 加载 `_feedback.yml` 时，可以通过[环境变量](#feedback-env)覆盖下列设置。
 
-填去掉首尾空白后长度为 1 到 128 的字符串，且不能包含 NUL。环境变量 `HAI_FEEDBACK_APPID`。
+| 配置项 | 默认值和取值范围 | 作用 |
+| --- | --- | --- |
+| `appId` | 必填。字符串，去除首尾空白后 1–128 个字符，禁止 NUL | 写入首帖的 `app_id`，限定列表、详情、消息与附件的查询范围 |
 
 共用关系库的多个应用应使用各自的 `appId`。同一应用的多个实例如果共用数据库，应使用相同的值。例：`orders` 和 `inventory` 可共用一套数据库表，两边的反馈列表各自独立。把 `orders` 改成 `orders-v2` 后，新实例查询的是新标识，原记录仍属于 `orders`。
 
@@ -22,21 +24,12 @@
 
 每次提交首帖、发回复或发送补充请求，都用这组配置单独检查。以下配置均为整数，省略时使用默认值。文件大小按 Base64 编码前的原始字节计算。
 
-- **`limits.maxBodyLength`** 限制每次发送的正文长度，按 UTF-16 代码单元计数。例如「问题😀」计 4 个。只发文件时，表单正文可以留空，直接调用 API 时给 `body` 传空字符串。
-
-  默认 `5000`，可填 `1`–`20000`。环境变量 `HAI_FEEDBACK_LIMITS_MAXBODYLENGTH`。
-
-- **`limits.maxFiles`** 限制一次发送可手动添加的文件数。计数只包含用户选中的文件，包括图片。
-
-  默认 `5` 个，可填 `1`–`20`。环境变量 `HAI_FEEDBACK_LIMITS_MAXFILES`。
-
-- **`limits.maxFileBytes`** 每个文件能有多大。手动附件和每份首帖现场材料分别与此上限比较。
-
-  默认 `5242880` 字节（5 MiB），可填 `1`–`10485760` 字节。环境变量 `HAI_FEEDBACK_LIMITS_MAXFILEBYTES`。
-
-- **`limits.maxTotalFileBytes`** 限制一次发送的文件总大小。首帖合计手动附件与保留的截图、浏览器日志、回放和录屏。回复和补充请求分别合计各自的附件。
-
-  默认 `10485760` 字节（10 MiB），可填 `1`–`25165824` 字节，至少等于单文件上限。环境变量 `HAI_FEEDBACK_LIMITS_MAXTOTALFILEBYTES`。
+| 配置项 | 默认值和取值范围 | 作用 |
+| --- | --- | --- |
+| `limits.maxBodyLength` | 默认 `5000`。整数 1–20000 UTF-16 单元 | 限制每次发送的正文长度，按 UTF-16 代码单元计数。例如「问题😀」计 4 个。只发文件时，表单正文可以留空，直接调用 API 时给 `body` 传空字符串。 |
+| `limits.maxFiles` | 默认 `5`。整数 1–20 个 | 限制一次发送可手动添加的文件数。计数只包含用户选中的文件，包括图片。 |
+| `limits.maxFileBytes` | 默认 `5242880`（5 MiB）。整数 1–10485760 B | 每个文件能有多大。手动附件和每份首帖现场材料分别与此上限比较。 |
+| `limits.maxTotalFileBytes` | 默认 `10485760`（10 MiB）。整数 1–25165824 B | 限制一次发送的文件总大小。首帖合计手动附件与保留的截图、浏览器日志、回放和录屏。回复和补充请求分别合计各自的附件。总上限不得低于 `limits.maxFileBytes`。 |
 
 内置表单限制正文输入的长度，选文件或发送时超限会提示错误。直接调用 API 时，服务端也会拒绝超限的提交。
 
@@ -48,37 +41,41 @@
 
 这些字段决定首帖能带上多少现场信息，省略时使用默认值。每份日志和回放的容量上限取各自配置与单文件上限中较小的值，文件同样计入首帖发送的合计容量。
 
-- **`capture.windowSeconds`** 向前回看多久。浏览器日志和操作回放以打开反馈弹窗的时间为基准。勾选的服务端日志以提交首帖的时间为基准。
-
-  默认 `300` 秒（5 分钟），可填 `1`–`1800` 秒。环境变量 `HAI_FEEDBACK_CAPTURE_WINDOWSECONDS`。
-
-- **`capture.maxLogEntries`** 每份日志最多保留多少条。浏览器日志和服务端日志分别计数，优先保留较新的记录。
-
-  默认 `1000` 条，可填 `1`–`5000` 条。环境变量 `HAI_FEEDBACK_CAPTURE_MAXLOGENTRIES`。
-
-- **`capture.maxLogBytes`** 每份日志 JSON 文件能有多大。按整个 JSON 文件的字节数计算，日志条数较少时也可能先达到容量上限。
-
-  默认 `524288` 字节（512 KiB），可填 `1`–`2097152` 字节。环境变量 `HAI_FEEDBACK_CAPTURE_MAXLOGBYTES`。
-
-- **`capture.maxReplayBytes`** 操作回放 JSON 文件能有多大。一次完整页面快照和随后的操作为一个回放片段。超限时，浏览器从最旧的片段开始丢弃。
-
-  默认 `2097152` 字节（2 MiB），可填 `1`–`8388608` 字节。环境变量 `HAI_FEEDBACK_CAPTURE_MAXREPLAYBYTES`。
-
-- **`capture.maxReplayEvents`** 一份操作回放能保留多少事件。完整页面快照、视口信息和点击等操作都计数，超限时也按上述片段丢弃。
-
-  默认 `2000` 个事件，可填 `1`–`10000`。环境变量 `HAI_FEEDBACK_CAPTURE_MAXREPLAYEVENTS`。
-
-- **`capture.maxRecordingSeconds`** 用户授权、录屏开始后能录多久。浏览器到时自动停止，文件接近单文件上限时也会提前停止。服务端对上传的录屏检查大小和格式。
-
-  默认 `60` 秒，可填 `1`–`300` 秒。环境变量 `HAI_FEEDBACK_CAPTURE_MAXRECORDINGSECONDS`。
+| 配置项 | 默认值和取值范围 | 作用 |
+| --- | --- | --- |
+| `capture.windowSeconds` | 默认 `300`。整数 1–1800 s | 向前回看多久。浏览器日志和操作回放以打开反馈弹窗的时间为基准。勾选的服务端日志以提交首帖的时间为基准。 |
+| `capture.maxLogEntries` | 默认 `1000`。整数 1–5000 条 | 每份日志最多保留多少条。浏览器日志和服务端日志分别计数，优先保留较新的记录。 |
+| `capture.maxLogBytes` | 默认 `524288`（512 KiB）。整数 1–2097152 B | 每份日志 JSON 文件能有多大。按整个 JSON 文件的字节数计算，日志条数较少时也可能先达到容量上限。 |
+| `capture.maxReplayBytes` | 默认 `2097152`（2 MiB）。整数 1–8388608 B | 操作回放 JSON 文件能有多大。一次完整页面快照和随后的操作为一个回放片段。超限时，浏览器从最旧的片段开始丢弃。 |
+| `capture.maxReplayEvents` | 默认 `2000`。整数 1–10000 个事件 | 一份操作回放能保留多少事件。完整页面快照、视口信息和点击等操作都计数，超限时也按上述片段丢弃。 |
+| `capture.maxRecordingSeconds` | 默认 `60`。整数 1–300 s | 用户授权、录屏开始后能录多久。浏览器到时自动停止，文件接近单文件上限时也会提前停止。服务端对上传的录屏检查大小和格式。 |
 
 ### 保留期限
 
-- **`retention.days`** 反馈在最后一次活动后还能查看多少天。提交首帖时开始计时，有新消息或状态变更时重新计时。填 `0` 则长期保留。
-
-  默认 `0`，可填 `0`–`3650` 天。环境变量 `HAI_FEEDBACK_RETENTION_DAYS`。
+| 配置项 | 默认值和取值范围 | 作用 |
+| --- | --- | --- |
+| `retention.days` | 默认 `0`。整数 0–3650 天 | 反馈在最后一次活动后还能查看多少天。提交首帖时开始计时，有新消息或状态变更时重新计时。填 `0` 则长期保留。 |
 
 例如设为 `90`，一次回复会把该反馈的到期时间推到这次回复之后 90 天。到期后，任何状态的反馈都会从列表消失，详情也无法再打开。服务启动时及每小时按应用分批删除到期反馈和对应的消息、附件。同一应用的多个实例应使用相同的设置。重启后，新设置会作用于既有记录。 [数据保留](../data/feedback.md#retention)
+
+<a id="feedback-env"></a>
+
+### 环境变量对照
+
+| 配置项 | 环境变量 |
+| --- | --- |
+| `appId` | `HAI_FEEDBACK_APPID` |
+| `limits.maxBodyLength` | `HAI_FEEDBACK_LIMITS_MAXBODYLENGTH` |
+| `limits.maxFiles` | `HAI_FEEDBACK_LIMITS_MAXFILES` |
+| `limits.maxFileBytes` | `HAI_FEEDBACK_LIMITS_MAXFILEBYTES` |
+| `limits.maxTotalFileBytes` | `HAI_FEEDBACK_LIMITS_MAXTOTALFILEBYTES` |
+| `capture.windowSeconds` | `HAI_FEEDBACK_CAPTURE_WINDOWSECONDS` |
+| `capture.maxLogEntries` | `HAI_FEEDBACK_CAPTURE_MAXLOGENTRIES` |
+| `capture.maxLogBytes` | `HAI_FEEDBACK_CAPTURE_MAXLOGBYTES` |
+| `capture.maxReplayBytes` | `HAI_FEEDBACK_CAPTURE_MAXREPLAYBYTES` |
+| `capture.maxReplayEvents` | `HAI_FEEDBACK_CAPTURE_MAXREPLAYEVENTS` |
+| `capture.maxRecordingSeconds` | `HAI_FEEDBACK_CAPTURE_MAXRECORDINGSECONDS` |
+| `retention.days` | `HAI_FEEDBACK_RETENTION_DAYS` |
 
 <a id="configuration-ownership"></a>
 

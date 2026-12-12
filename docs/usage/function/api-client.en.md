@@ -696,14 +696,16 @@ Use the mounted Storage endpoints to manage objects. Signed URLs send the browse
 
 | API | Purpose | Parameters and defaults | Return or failure | Example call |
 | --- | --- | --- | --- | --- |
-| `presignedUrls.createUpload(input, options?)` | Obtain a temporary object upload URL. | `key`, optional `contentType` and `expiresIn` (1–604,800 seconds). The standard service defaults to `application/octet-stream` and 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createUpload({ key, contentType: 'application/pdf' })` |
-| `presignedUrls.createDownload(input, options?)` | Obtain a temporary object download URL. | `key` and optional `expiresIn` (1–604,800 seconds). The standard service defaults to 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createDownload({ key, expiresIn: 60 })` |
-| `files.list(input, options?)` | List file metadata under a prefix. | Pass an object, using `{}` for default listing. Optional `prefix`, `maxKeys` (1–1,000), `delimiter`, and `continuationToken` from the previous page. | `HaiResult` containing files and pagination information. | `await client.storage.files.list({ prefix: 'reports/', maxKeys: 20 })` |
-| `files.getMetadata(input, options?)` | Read metadata for a known object key. | `{ key }` for an object the caller may read. | `HaiResult` containing size, content type, and other metadata. | `await client.storage.files.getMetadata({ key })` |
-| `files.delete(input, options?)` | Delete an object. | `{ key }` for an object the caller may delete. | `HaiResult<void>`. | `await client.storage.files.delete({ key })` |
-| `files.deleteMany(input, options?)` | Delete a batch of objects. | `{ keys }`, a nonempty array of up to 1,000 object keys. | `HaiResult` containing deletion progress. A partial failure can include the same structure in `error.ext.deleteMany`. | `await client.storage.files.deleteMany({ keys: [key] })` |
+| `client.storage.presignedUrls.createUpload(input, options?)` | Obtain a temporary object upload URL. | `key`, optional `contentType` and `expiresIn` (1–604,800 seconds). The standard service defaults to `application/octet-stream` and 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createUpload({ key, contentType: 'application/pdf' })` |
+| `client.storage.presignedUrls.createDownload(input, options?)` | Obtain a temporary object download URL. | `key` and optional `expiresIn` (1–604,800 seconds). The standard service defaults to 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createDownload({ key, expiresIn: 60 })` |
+| `client.storage.files.list(input, options?)` | List file metadata under a prefix. | Pass an object, using `{}` for default listing. Optional `prefix`, `maxKeys` (1–1,000), `delimiter`, and `continuationToken` from the previous page. | `HaiResult` containing files and pagination information. | `await client.storage.files.list({ prefix: 'reports/', maxKeys: 20 })` |
+| `client.storage.files.getMetadata(input, options?)` | Read metadata for a known object key. | `{ key }` for an object the caller may read. | `HaiResult` containing size, content type, and other metadata. | `await client.storage.files.getMetadata({ key })` |
+| `client.storage.files.delete(input, options?)` | Delete an object. | `{ key }` for an object the caller may delete. | `HaiResult<void>`. | `await client.storage.files.delete({ key })` |
+| `client.storage.files.deleteMany(input, options?)` | Delete a batch of objects. | `{ keys }`, a nonempty array of up to 1,000 object keys. | `HaiResult` containing deletion progress. A partial failure can include the same structure in `error.ext.deleteMany`. | `await client.storage.files.deleteMany({ keys: [key] })` |
 | `client.storage.files.upload(input, options?)` | Upload through the application server | Required authorized object `key` and a nonempty `file: File` of at most 5 MiB. | `HaiResult` with file metadata. An existing object at the same key causes a failure. | `await client.storage.files.upload({ key, file })` |
 | `client.storage.files.download(input, options?)` | Download an attachment through the application server | Required object `key` with read access. The service caps downloads at 5 MiB. | `File` on success or the failure branch of `HaiResult<never>`. | `await client.storage.files.download({ key })` |
+
+Use `files.list` to browse a prefix and `files.getMetadata({ key })` for an object's uploaded attributes. HTTP JSON carries `lastModified` as a string. Apply the [file response schemas](../data/api-contract.en.md#storage-dates) before doing date arithmetic.
 
 Use the returned URL directly for the object transfer. For a signed upload, use the signed method and matching content type. The signing procedure and the object transfer have separate outcomes.
 
@@ -983,16 +985,21 @@ export async function closeUnpaidOrder(client: ProjectClient, order: PaymentClos
 
 Mount `apiContract.feedback` in the application contract. The signed-in client uses `client.feedback` for submissions, reads, and replies. The server resolves scope, author, and permissions from the trusted session.
 
-| API | Purpose | Example |
-| --- | --- | --- |
-| `client.feedback.reports.submit(input, options?)` | Submit text and files | `await client.feedback.reports.submit({ id, body, attachments })` |
-| `client.feedback.reports.listMine(input, options?)` | List the current user’s reports | `await client.feedback.reports.listMine({})` |
-| `client.feedback.reports.list(input, options?)` | List reports for staff | `await client.feedback.reports.list({ status: 'pending' })` |
-| `client.feedback.reports.get(input, options?)` | Open the report and original files | `await client.feedback.reports.get({ id })` |
-| `client.feedback.reports.listMessages(input, options?)` | Page through the latest replies | `await client.feedback.reports.listMessages({ id, page: 1 })` |
-| `client.feedback.reports.addMessage(input, options?)` | Send a reply or request information | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
-| `client.feedback.reports.setStatus(input, options?)` | Mark Pending or Handled | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
-| `client.feedback.attachments.get(input, options?)` | Fetch the selected file | `await client.feedback.attachments.get({ id, attachmentId })` |
+These async calls return `HaiResult<T>`. The table shows `T` on success. Check `success` first and handle `error.code` on failure. Pagination defaults to `page` 1 and `pageSize` 20 (1–20). Optional `options` apply to one request. Use an instance whose contract includes Feedback.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `client.feedback.limits()` | Read current submission and capture limits | No business input | `FeedbackLimits` for [validating reports and replies](api-contract.en.md#feedback-budget) | `await client.feedback.limits()` |
+| `client.feedback.reports.submit(input, options?)` | Submit text and files | UUID `id`, `body`, optional `attachments` and `capture` | `FeedbackReport` | `await client.feedback.reports.submit({ id, body, attachments })` |
+| `client.feedback.reports.listMine(input, options?)` | List the current user’s reports | Pass `{}` for defaults. Optional `status`, `page` and `pageSize` | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.listMine({})` |
+| `client.feedback.reports.list(input, options?)` | List reports for staff | Same as `listMine`. Status can be `pending`, `awaiting_user` or `handled` | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.list({ status: 'pending' })` |
+| `client.feedback.reports.get(input, options?)` | Open the report and original files | Report UUID `id` | `FeedbackDetail` | `await client.feedback.reports.get({ id })` |
+| `client.feedback.reports.listMessages(input, options?)` | Page through the latest replies | Report `id`, optional `page` and `pageSize` | `PaginatedResult<FeedbackMessage>` | `await client.feedback.reports.listMessages({ id, page: 1 })` |
+| `client.feedback.reports.addMessage(input, options?)` | Send a reply or request information | Report `id`, operation UUID `messageId`, `kind` (`reply` or `request_info`), `body`, optional `attachments` | [`FeedbackMessage`](../data/feedback.en.md#message-result) | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
+| `client.feedback.reports.setStatus(input, options?)` | Mark Pending or Handled | Report `id`, `status` of `pending` or `handled` | `FeedbackReport` | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
+| `client.feedback.attachments.get(input, options?)` | Fetch the selected file | Report `id` and `attachmentId` | `FeedbackAttachmentData` | `await client.feedback.attachments.get({ id, attachmentId })` |
 
 #### Scenario: Open the report after submitting
 

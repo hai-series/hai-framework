@@ -754,6 +754,8 @@ export async function deleteSelectedUser(id: string, administratorPassword: stri
 | `client.storage.files.upload(input, options?)` | 通过应用服务上传 | 必填授权对象 `key` 和浏览器 `file: File`。非空文件最大 5 MiB。 | `HaiResult`。成功时返回对象元数据。已有同名对象时失败。 | `await client.storage.files.upload({ key, file })` |
 | `client.storage.files.download(input, options?)` | 通过应用服务下载附件 | 必填有读取权限的对象 `key`，服务端限制为 5 MiB。 | 成功为 `File`，失败为 `HaiResult<never>` 的失败分支。 | `await client.storage.files.download({ key })` |
 
+按前缀查列表用 `files.list`。要读指定对象上传时的业务属性，再调 `files.getMetadata({ key })`。HTTP JSON 中的 `lastModified` 是字符串，按日期计算前先用[文件响应 Schema](../data/api-contract.md#storage-dates)解析。
+
 如果批量删除只完成一部分，失败结果可能在 `error.ext.deleteMany` 提供已完成和失败的键。按这份结果更新列表并决定哪些对象需要重新处理。
 
 #### 场景：申请 PDF 上传地址
@@ -1023,16 +1025,21 @@ export async function closeUnpaidOrder(client: ProjectClient, order: PaymentClos
 
 服务端在应用契约中挂载 `apiContract.feedback` 后，从 `client.feedback` 调用相同的提交、查询和回复接口。服务端从可信会话确定业务范围、作者和权限。
 
-| API | 用途 | 调用示例 |
-| --- | --- | --- |
-| `client.feedback.reports.submit(input, options?)` | 提交正文和附件 | `await client.feedback.reports.submit({ id, body, attachments })` |
-| `client.feedback.reports.listMine(input, options?)` | 查看自己的反馈 | `await client.feedback.reports.listMine({})` |
-| `client.feedback.reports.list(input, options?)` | 在管理端查询反馈 | `await client.feedback.reports.list({ status: 'pending' })` |
-| `client.feedback.reports.get(input, options?)` | 打开正文和首帖附件 | `await client.feedback.reports.get({ id })` |
-| `client.feedback.reports.listMessages(input, options?)` | 分页读取最新回复 | `await client.feedback.reports.listMessages({ id, page: 1 })` |
-| `client.feedback.reports.addMessage(input, options?)` | 发送回复或请求补充 | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
-| `client.feedback.reports.setStatus(input, options?)` | 标记待处理或已处理 | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
-| `client.feedback.attachments.get(input, options?)` | 获取附件内容 | `await client.feedback.attachments.get({ id, attachmentId })` |
+这些异步方法返回 `HaiResult<T>`，下表列出成功时的 `T`。先检查 `success`，失败时按 `error.code` 处理。分页参数 `page` 默认 1，`pageSize` 默认 20（1–20）。`options` 是可选的单次请求选项。只有应用契约挂载了 Feedback 的实例才有这些方法。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `client.feedback.limits()` | 读取当前的发送和采集上限 | 无业务参数 | `FeedbackLimits`，用于[校验首帖与回复](api-contract.md#feedback-budget) | `await client.feedback.limits()` |
+| `client.feedback.reports.submit(input, options?)` | 提交正文和附件 | UUID `id`、`body`，可选 `attachments`、`capture` | `FeedbackReport` | `await client.feedback.reports.submit({ id, body, attachments })` |
+| `client.feedback.reports.listMine(input, options?)` | 查看自己的反馈 | 传 `{}` 使用默认分页。可选 `status`、`page`、`pageSize` | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.listMine({})` |
+| `client.feedback.reports.list(input, options?)` | 在管理端查询反馈 | 同 `listMine`，状态可选 `pending`、`awaiting_user`、`handled` | `PaginatedResult<FeedbackReport>` | `await client.feedback.reports.list({ status: 'pending' })` |
+| `client.feedback.reports.get(input, options?)` | 打开正文和首帖附件 | 首帖 UUID `id` | `FeedbackDetail` | `await client.feedback.reports.get({ id })` |
+| `client.feedback.reports.listMessages(input, options?)` | 分页读取最新回复 | 首帖 `id`，可选 `page`、`pageSize` | `PaginatedResult<FeedbackMessage>` | `await client.feedback.reports.listMessages({ id, page: 1 })` |
+| `client.feedback.reports.addMessage(input, options?)` | 发送回复或请求补充 | 首帖 `id`、本次 UUID `messageId`、`kind`（`reply` 或 `request_info`）、`body`，可选 `attachments` | [`FeedbackMessage`](../data/feedback.md#message-result) | `await client.feedback.reports.addMessage({ id, messageId, body, kind: 'reply' })` |
+| `client.feedback.reports.setStatus(input, options?)` | 标记待处理或已处理 | 首帖 `id`，`status` 为 `pending` 或 `handled` | `FeedbackReport` | `await client.feedback.reports.setStatus({ id, status: 'handled' })` |
+| `client.feedback.attachments.get(input, options?)` | 获取附件内容 | 首帖 `id` 和附件 `attachmentId` | `FeedbackAttachmentData` | `await client.feedback.attachments.get({ id, attachmentId })` |
 
 #### 场景：提交后查看自己的反馈
 

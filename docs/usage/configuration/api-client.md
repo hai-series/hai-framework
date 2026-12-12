@@ -6,8 +6,6 @@
 
 [配置索引](README.md) · [功能说明](../function/api-client.md) · [数据结构](../data/api-client.md)
 
-<a id="configuration-fields"></a>
-
 <a id="configuration-entry"></a>
 
 ## 配置入口
@@ -15,6 +13,8 @@
 `@h-ai/api-client` 没有独立配置文件或环境变量前缀。应用读取自己的运行配置，选择凭据存储和传输方式，再将值传给 `apiClient.init(config)` 或独立实例的 `client.init(config)`。读取顺序与生效时间由应用决定。初始化参数、必填条件和默认值见[调用参数](../function/api-client.md#call-options)。
 
 浏览器登录、刷新失败回调和原地恢复的完整配置见[刷新会话](../function/api-client.md#browser-refresh)和[恢复同一用户](../function/api-client.md#recover-session)。
+
+<a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>
 

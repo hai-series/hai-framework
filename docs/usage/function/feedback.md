@@ -57,7 +57,9 @@ try {
     process.stdout.write(`${denied.error.code}\n`)
   }
   finally {
-    await feedback.close()
+    const stopped = await feedback.close()
+    if (!stopped.success)
+      throw new Error(stopped.error.message)
   }
 }
 finally {
@@ -171,17 +173,21 @@ Feedback 初始化后观察当前进程的 Core 日志，在内存里缓冲能�
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `feedback.init(config)` | 初始化反馈表 | `{ appId }` | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
+| `feedback.isInitialized` | 查询当前是否已初始化 | 只读属性 | `boolean` | `feedback.isInitialized` |
+| `feedback.config` | 读取校验后的配置副本 | 只读属性 | `FeedbackConfig`，未初始化时为 `null` | `feedback.config?.appId` |
+| `feedback.init(config)` | 初始化反馈表 | [`FeedbackConfigInput`](../configuration/feedback.md#configuration-fields) | `HaiResult<void>` | `await feedback.init({ appId: 'orders' })` |
 | `feedback.close()` | 停止接受新调用，等待正在执行的请求 | 无 | `HaiResult<void>` | `await feedback.close()` |
-| `feedback.getLimits(context)` | 读取前端使用的发送和采集配置 | 可信会话上下文 | `{ limits, capture }` | `await feedback.getLimits(author)` |
-| `feedback.submit(input, context)` | 提交新的反馈 | UUID `id`、`body`、可选 `attachments` 和 `capture` | 已保存的反馈 | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | 列出自己的反馈 | `status?`、`page?`、`pageSize?` | 反馈分页 | `await feedback.listMine({}, author)` |
-| `feedback.list(query, context)` | 按权限列出同范围反馈 | 与 `listMine` 相同 | 反馈分页 | `await feedback.list({ status: 'pending' }, staff)` |
-| `feedback.get(id, context)` | 获取反馈正文和首帖附件元数据 | 反馈 UUID | `{ report, attachments }` | `await feedback.get(id, author)` |
-| `feedback.listMessages(query, context)` | 读取反馈对话，最新消息在前 | 反馈 `id`、`page?`、`pageSize?` | 消息分页和附件元数据 | `await feedback.listMessages({ id }, staff)` |
-| `feedback.addMessage(input, context)` | 回复或请求补充 | 反馈 `id`、本次操作 UUID `messageId`、`kind: 'reply' \| 'request_info'`、`body`、可选 `attachments` | 已保存的消息 | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
-| `feedback.setStatus(input, context)` | 标记待处理或已处理 | 反馈 `id`、`status: 'pending' \| 'handled'` | 更新后的反馈 | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
-| `feedback.getAttachment(input, context)` | 读取单个附件 | 反馈 `id`、`attachmentId` | `name`、`contentType`、`dataBase64` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+| `feedback.getLimits(context)` | 读取前端使用的发送和采集配置 | 可信会话上下文 | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
+| `feedback.submit(input, context)` | 提交新的反馈 | UUID `id`、`body`、可选 `attachments` 和 `capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
+| `feedback.listMine(query, context)` | 列出自己的反馈 | `status?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.list(query, context)` | 按权限列出同范围反馈 | 与 `listMine` 相同 | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
+| `feedback.get(id, context)` | 获取反馈正文和首帖附件元数据 | 反馈 UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
+| `feedback.listMessages(query, context)` | 读取反馈对话，最新消息在前 | 反馈 `id`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
+| `feedback.addMessage(input, context)` | 回复或请求补充 | 反馈 `id`、本次操作 UUID `messageId`、`kind: 'reply' \| 'request_info'`、`body`、可选 `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
+| `feedback.setStatus(input, context)` | 标记待处理或已处理 | 反馈 `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
+| `feedback.getAttachment(input, context)` | 读取单个附件 | 反馈 `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+除只读属性外，表中方法均返回 Promise，返回列列出 `await` 后的类型。`FeedbackContext` 由宿主从可信会话填入 `userId`、`scopeId` 和可选的 `permissions`。分页参数可用数字或数字字符串，`page` 范围为 1–1000000。失败时用 `error.code` 与 `HaiFeedbackError` 中的定义比较，常见的有参数无效 `INVALID_INPUT`（400）、权限不足 `FORBIDDEN`（403）、记录不存在 `NOT_FOUND`（404）和冲突 `CONFLICT`（409）。
 
 结果使用 `HaiResult`，先判断 `success`。查询默认第一页、每页 20 条，允许每页 1 至 20 条。反馈列表按最近活动时间倒序，`status` 可传 `pending`、`awaiting_user` 或 `handled`。如果只有文件，`body` 传空字符串。附件的 `dataBase64` 传纯 Base64 内容。
 

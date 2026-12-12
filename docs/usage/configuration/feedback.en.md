@@ -12,9 +12,11 @@ Place `config/_feedback.yml` in the application's server configuration directory
 
 ## Configuration reference
 
-**`appId`** is required. The service writes it to `app_id` on each new report and uses it to scope report lists, details, messages, and attachments to the application.
+When Core loads `_feedback.yml`, [environment variables](#feedback-env) can override these settings.
 
-Use a string of 1 to 128 characters after trimming, with no NUL. Environment variable `HAI_FEEDBACK_APPID`.
+| Setting | Default and range | Purpose |
+| --- | --- | --- |
+| `appId` | Required. String, 1–128 characters after trimming, no NUL | Stored as `app_id` on each report. Scopes lists, details, messages and attachments. |
 
 Applications sharing one database should use distinct `appId` values. Instances of the same application sharing a database should use the same value. For example, `orders` and `inventory` can use the same tables with separate feedback lists. After changing `orders` to `orders-v2`, the new instances query the new ID and existing records still belong to `orders`.
 
@@ -22,21 +24,12 @@ Applications sharing one database should use distinct `appId` values. Instances 
 
 Each initial report, reply, and information request is checked separately against these limits. Use integers for these settings. Omitted fields use their defaults. File sizes use raw bytes before Base64 encoding.
 
-- **`limits.maxBodyLength`** Caps the body text in one submission. Length is measured in UTF-16 code units, so “Hi😀” uses four. When sending files only, leave the form's body blank or pass an empty string for `body` when calling the API.
-
-  Defaults to `5000`. Accepts `1`–`20000`. Environment variable `HAI_FEEDBACK_LIMITS_MAXBODYLENGTH`.
-
-- **`limits.maxFiles`** Caps the number of files in one submission. Only files the author selects manually count, including images.
-
-  Defaults to `5` files. Accepts `1`–`20`. Environment variable `HAI_FEEDBACK_LIMITS_MAXFILES`.
-
-- **`limits.maxFileBytes`** Caps the size of each file. The limit applies separately to every manual attachment and every piece of first-post evidence.
-
-  Defaults to `5242880` bytes (5 MiB). Accepts `1`–`10485760` bytes. Environment variable `HAI_FEEDBACK_LIMITS_MAXFILEBYTES`.
-
-- **`limits.maxTotalFileBytes`** Caps the combined file size in one submission. For an initial report, add manual attachments and any retained screenshot, browser logs, replay, and recording. For a reply or information request, add its own attachments.
-
-  Defaults to `10485760` bytes (10 MiB). Accepts `1`–`25165824` bytes. The value must be at least the per-file limit. Environment variable `HAI_FEEDBACK_LIMITS_MAXTOTALFILEBYTES`.
+| Setting | Default and range | Purpose |
+| --- | --- | --- |
+| `limits.maxBodyLength` | Default `5000`. Integer 1–20000 UTF-16 units | Caps the body text in one submission. Length is measured in UTF-16 code units, so “Hi😀” uses four. When sending files only, leave the form's body blank or pass an empty string for `body` when calling the API. |
+| `limits.maxFiles` | Default `5`. Integer 1–20 files | Caps the number of files in one submission. Only files the author selects manually count, including images. |
+| `limits.maxFileBytes` | Default `5242880` (5 MiB). Integer 1–10485760 B | Caps the size of each file. The limit applies separately to every manual attachment and every piece of first-post evidence. |
+| `limits.maxTotalFileBytes` | Default `10485760` (10 MiB). Integer 1–25165824 B | Caps the combined file size in one submission. For an initial report, add manual attachments and any retained screenshot, browser logs, replay, and recording. For a reply or information request, add its own attachments. Must be at least `limits.maxFileBytes`. |
 
 The built-in form limits text entry and reports an error if the selection or submission exceeds the file limits. The service also rejects submissions that exceed the limits when called directly through the API.
 
@@ -48,37 +41,41 @@ If the author opts into server logs, the service uses the remaining space in the
 
 These fields control how much evidence an initial report can include. Omitted fields use their defaults. Each log and replay file uses the smaller of its own size limit and the per-file limit. These files also count toward the combined submission size.
 
-- **`capture.windowSeconds`** Sets how far back to look. Opening the feedback dialog freezes recent browser logs and replay. If server logs are requested, their window ends when the author submits the report.
-
-  Defaults to `300` seconds (5 minutes). Accepts `1`–`1800` seconds. Environment variable `HAI_FEEDBACK_CAPTURE_WINDOWSECONDS`.
-
-- **`capture.maxLogEntries`** Caps the number of entries in each log file. Browser and server logs are counted separately, and the newest entries take priority.
-
-  Defaults to `1000` entries. Accepts `1`–`5000` entries. Environment variable `HAI_FEEDBACK_CAPTURE_MAXLOGENTRIES`.
-
-- **`capture.maxLogBytes`** Caps the size of each entire JSON log file, including JSON formatting. A few long entries can reach this limit first.
-
-  Defaults to `524288` bytes (512 KiB). Accepts `1`–`2097152` bytes. Environment variable `HAI_FEEDBACK_CAPTURE_MAXLOGBYTES`.
-
-- **`capture.maxReplayBytes`** Caps the size of the interaction replay JSON file. Each segment includes a full page snapshot and the actions that follow. When the capture exceeds the limit, the browser discards the oldest segments first.
-
-  Defaults to `2097152` bytes (2 MiB). Accepts `1`–`8388608` bytes. Environment variable `HAI_FEEDBACK_CAPTURE_MAXREPLAYBYTES`.
-
-- **`capture.maxReplayEvents`** Caps the number of events in one replay. Full page snapshots, viewport metadata, and actions such as clicks all count. The browser again discards whole segments when this limit is exceeded.
-
-  Defaults to `2000` events. Accepts `1`–`10000`. Environment variable `HAI_FEEDBACK_CAPTURE_MAXREPLAYEVENTS`.
-
-- **`capture.maxRecordingSeconds`** Sets how long the browser can record after the author grants permission and recording begins. The browser stops at this limit or sooner if it nears the per-file size limit. The service checks the uploaded recording's size and format.
-
-  Defaults to `60` seconds. Accepts `1`–`300` seconds. Environment variable `HAI_FEEDBACK_CAPTURE_MAXRECORDINGSECONDS`.
+| Setting | Default and range | Purpose |
+| --- | --- | --- |
+| `capture.windowSeconds` | Default `300`. Integer 1–1800 s | Sets how far back to look. Opening the feedback dialog freezes recent browser logs and replay. If server logs are requested, their window ends when the author submits the report. |
+| `capture.maxLogEntries` | Default `1000`. Integer 1–5000 entries | Caps the number of entries in each log file. Browser and server logs are counted separately, and the newest entries take priority. |
+| `capture.maxLogBytes` | Default `524288` (512 KiB). Integer 1–2097152 B | Caps the size of each entire JSON log file, including JSON formatting. A few long entries can reach this limit first. |
+| `capture.maxReplayBytes` | Default `2097152` (2 MiB). Integer 1–8388608 B | Caps the size of the interaction replay JSON file. Each segment includes a full page snapshot and the actions that follow. When the capture exceeds the limit, the browser discards the oldest segments first. |
+| `capture.maxReplayEvents` | Default `2000`. Integer 1–10000 events | Caps the number of events in one replay. Full page snapshots, viewport metadata, and actions such as clicks all count. The browser again discards whole segments when this limit is exceeded. |
+| `capture.maxRecordingSeconds` | Default `60`. Integer 1–300 s | Sets how long the browser can record after the author grants permission and recording begins. The browser stops at this limit or sooner if it nears the per-file size limit. The service checks the uploaded recording's size and format. |
 
 ### Retention
 
-- **`retention.days`** Sets how many days a report remains accessible after its last activity. The clock starts at submission and resets with each new message or status change. Set `0` to keep reports indefinitely.
-
-  Defaults to `0`. Accepts `0`–`3650` days. Environment variable `HAI_FEEDBACK_RETENTION_DAYS`.
+| Setting | Default and range | Purpose |
+| --- | --- | --- |
+| `retention.days` | Default `0`. Integer 0–3650 days | Sets how many days a report remains accessible after its last activity. The clock starts at submission and resets with each new message or status change. Set `0` to keep reports indefinitely. |
 
 For example, with `90`, a reply moves the report's expiry to 90 days after that reply. At expiry, the report immediately becomes unavailable in lists and detail views, regardless of status. At startup and hourly, the service deletes expired reports and their messages and attachments in batches for its application. Use the same settings across instances of the application. New settings apply to existing reports after restart. [Data retention](../data/feedback.en.md#retention)
+
+<a id="feedback-env"></a>
+
+### Environment variable lookup
+
+| Setting | Environment variable |
+| --- | --- |
+| `appId` | `HAI_FEEDBACK_APPID` |
+| `limits.maxBodyLength` | `HAI_FEEDBACK_LIMITS_MAXBODYLENGTH` |
+| `limits.maxFiles` | `HAI_FEEDBACK_LIMITS_MAXFILES` |
+| `limits.maxFileBytes` | `HAI_FEEDBACK_LIMITS_MAXFILEBYTES` |
+| `limits.maxTotalFileBytes` | `HAI_FEEDBACK_LIMITS_MAXTOTALFILEBYTES` |
+| `capture.windowSeconds` | `HAI_FEEDBACK_CAPTURE_WINDOWSECONDS` |
+| `capture.maxLogEntries` | `HAI_FEEDBACK_CAPTURE_MAXLOGENTRIES` |
+| `capture.maxLogBytes` | `HAI_FEEDBACK_CAPTURE_MAXLOGBYTES` |
+| `capture.maxReplayBytes` | `HAI_FEEDBACK_CAPTURE_MAXREPLAYBYTES` |
+| `capture.maxReplayEvents` | `HAI_FEEDBACK_CAPTURE_MAXREPLAYEVENTS` |
+| `capture.maxRecordingSeconds` | `HAI_FEEDBACK_CAPTURE_MAXRECORDINGSECONDS` |
+| `retention.days` | `HAI_FEEDBACK_RETENTION_DAYS` |
 
 <a id="configuration-ownership"></a>
 

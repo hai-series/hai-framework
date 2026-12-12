@@ -6,8 +6,6 @@
 
 [Configuration index](README.en.md) · [API reference](../function/api-client.en.md) · [Data structures](../data/api-client.en.md)
 
-<a id="configuration-fields"></a>
-
 <a id="configuration-entry"></a>
 
 ## Configuration entry
@@ -15,6 +13,8 @@
 `@h-ai/api-client` has no configuration file or environment variable prefix of its own. The application reads its runtime settings, selects credential storage and transport, and passes those values to `apiClient.init(config)` or an independent instance's `client.init(config)`. The application controls precedence and when changes take effect. See [call options](../function/api-client.en.md#call-options) for the initialization arguments, requirements, and defaults.
 
 See [browser session refresh](../function/api-client.en.md#browser-refresh) and [same-user recovery](../function/api-client.en.md#recover-session) for complete authentication options and callbacks.
+
+<a id="configuration-fields"></a>
 
 <a id="configuration-sources"></a>
 
