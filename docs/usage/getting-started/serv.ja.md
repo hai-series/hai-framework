@@ -1,6 +1,6 @@
 # 注文を保存して API を公開する
 
-[前の章](create.ja.md)
+[チュートリアル目次](tutorial.ja.md) · [前の章](create.ja.md)
 
 前章で生成したフルスタックプロジェクトに注文機能を追加します。ブラウザーとサーバー間のデータを定義し、DB に保存し、処理を Serv に接続します。作業は `order-console` のルートから行います。この例で保存するのは顧客の表示名と金額です。
 
@@ -35,6 +35,8 @@ export const ordersContract = {
 ```
 
 同じディレクトリの `index.ts` に `export * from './orders-contract.js'` を追加します。`order-console-contract.ts` で `ordersContract` をインポートし、`orderConsoleContract` のトップレベルに `orders: ordersContract,` を追加すると、フロントエンドで `managementApi.orders.list()` と `managementApi.orders.create(input)` を呼べます。
+
+画面から `{ customer: "デモ顧客", amountCents: 1250 }` を送ります。顧客名は前後の空白を取り除き、空白だけの名前、0、小数、余分な項目は拒否します。登録成功時の `result.data` にはサーバーが発行した `id` が加わります。一覧取得時の `result.data` は配列で、初回は空です。
 
 <a id="orders-db"></a>
 
@@ -100,12 +102,16 @@ export function createOrdersProcedures() {
 }
 ```
 
-同じディレクトリの `index.ts` で `createOrdersProcedures` をインポートします。`createServerProcedures()` の戻り値に `orders: createOrdersProcedures(),` を追加します。次に `src/server/security-roles.ts` の `APP_DUTIES` を開き、既存権限に表の権限を追加します。
+同じディレクトリの `index.ts` で `createOrdersProcedures` をインポートします。`createServerProcedures(options)` の戻り値に `orders: createOrdersProcedures(),` を追加します。次に `src/server/security-roles.ts` の `APP_DUTIES` を開き、既存権限に表の権限を追加します。
 
 | テンプレートのアカウント・ロール | 追加する権限 |
 | --- | --- |
 | `business_operator` | `orders:read`, `orders:create` |
 | `audit_admin` | `orders:read` |
+
+起動時に `seedAppDuties()` が `APP_DUTIES` を IAM に反映します。ユーザー管理用の `admin` には注文権限を付与していません。権限を更新したらログインし直して確認します。
+
+<a id="check-orders-api"></a>
 
 ## 変更を確認する
 

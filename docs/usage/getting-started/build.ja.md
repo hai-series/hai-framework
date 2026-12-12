@@ -1,6 +1,6 @@
 # 検証・デプロイ・更新
 
-[前の章](acp-tools.ja.md)
+[チュートリアル目次](tutorial.ja.md) · [前の章](acp-tools.ja.md)
 
 同じ `order-console` を検証します。注文の登録と監査担当者の権限を確認してから、テスト環境に渡すイメージを作ります。アプリのバージョンとイメージのビルド ID を両方記録しておきます。
 
@@ -40,14 +40,14 @@ Docker または Podman と対象環境の設定を用意します。`serv` と 
 
 ```sh
 # CLI を直接呼び出す。成功すると今回のビルド結果が標準出力に出る。
-hai build --target image --json > build-result.json
+pnpm exec hai build --target image --json > build-result.json
 
 # マニフェストとアーカイブへのパスをリリース記録に保存する。
 # パスを置き換え、対象環境に書き込まずにデプロイ計画を確認する。
-hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
+pnpm exec hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
 ```
 
-`build-result.json` の `artifactDir` は今回の成果物ディレクトリで、`manifestPath` はマニフェストへのパスです。イメージの役割、バージョン、プラットフォーム、SHA-256 を確認してから、ディレクトリを `hai deploy` に渡します。初回はすべてのサービスが必要です。ヘルスチェック、ログイン、既存注文と新規注文を確認してから本番への展開を判断します。ロールバック前には旧アプリが現在の DB を読めるか確認します。 [デプロイとロールバックのガイド](../operations/deployment.ja.md) · [ビルドとデプロイ設定](../configuration/delivery.md)
+`build-result.json` の `artifactDir` は今回の成果物ディレクトリで、`manifestPath` はマニフェストへのパスです。イメージの役割、バージョン、プラットフォーム、SHA-256 を確認してから、ディレクトリを `pnpm exec hai deploy` に渡します。初回はすべてのサービスが必要です。ヘルスチェック、ログイン、既存注文と新規注文を確認してから本番への展開を判断します。ロールバック前には旧アプリが現在の DB を読めるか確認します。 [デプロイとロールバックのガイド](../operations/deployment.ja.md) · [ビルドとデプロイ設定](../configuration/delivery.md)
 
 <a id="upgrade"></a>
 
@@ -58,7 +58,7 @@ hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-b
 ```sh
 # 確認済みの正確なバージョンを変数に設定する。このコマンドは調査のみ。
 target_version=$(pnpm view @h-ai/cli@latest version)
-hai upgrade "$target_version"
+pnpm exec hai upgrade "$target_version"
 ```
 
 結果の `releaseComplete`、`releases`、プロジェクト固有の変更を確認します。依存関係と設定の変更には同じ検証手順を適用します。複製したデータでマイグレーション後のログイン、既存注文、監査を確認します。ロールバック条件を満たす場合に備えて、旧イメージとリリース前のバックアップを保管します。 [CLI の事前検査](../function/cli.ja.md)

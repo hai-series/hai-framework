@@ -1,6 +1,6 @@
 # 添加附件、通知与后台任务
 
-[上一步](kit.md)
+[教程目录](tutorial.md) · [上一步](kit.md)
 
 订单已经能保存。现在补上三项日常工作需要的能力：记录谁新建了订单，只让授权用户下载凭证，以及定期发送汇总。审计可以在现有本机项目验证，附件和通知按各节准备环境。
 
@@ -8,27 +8,24 @@
 
 ## 把订单和审计放在同一事务里
 
-在 `packages/order-console-serv/src/server/orders.ts` 导入 `audit`（`@h-ai/audit`）与 `HaiCommonError`（`@h-ai/core`），把原来的 `createOrder()` 替换为下方版本。生成项目已经初始化 Audit。
+在 `packages/order-console-serv/src/server/orders.ts` 导入 `audit`（`@h-ai/audit`），把原来的 `createOrder()` 替换为下方版本。生成项目已经初始化 Audit。
 
 把处理器签名改为 `({ input, context })`，调用 `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`。身份来自 Serv 的 `.permission('orders:create')` 守卫，业务输入仍是客户名和金额。
+
+把事务交给 `reldb.tx.wrapResult()` 管理。回调返回成功才提交。插入或审计任一步失败就返回该失败，框架会回滚。提交或回滚本身失败时，调用方收到事务失败，需要先核对数据库中的实际结果，再决定是否重试。
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
   const order: Order = { ...input, id: randomUUID() }
-  const started = await reldb.tx.begin()
-  if (!started.success)
-    return started
-  const tx = started.data
-  try {
+  return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
       'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
       [order.id, order.customer, order.amountCents, new Date().toISOString()],
     )
-    if (!saved.success) {
-      await tx.rollback()
+    if (!saved.success)
       return saved
-    }
-    // 审计随订单提交。只记录订单 ID、操作人和请求编号。
+
+    // 传入同一个 tx，让审计和订单一起提交。
     const recorded = await audit.log({
       action: 'orders.create',
       resource: 'orders',
@@ -37,25 +34,14 @@ export async function createOrder(input: OrderInput, actor: { userId: string, re
       userId: actor.userId,
       requestId: actor.requestId,
     }, tx)
-    if (!recorded.success) {
-      await tx.rollback()
+    if (!recorded.success)
       return recorded
-    }
-    const committed = await tx.commit()
-    if (!committed.success) {
-      await tx.rollback()
-      return committed
-    }
     return core.ok(order)
-  }
-  catch (error) {
-    await tx.rollback()
-    return core.err(HaiCommonError.INTERNAL_ERROR, undefined, error)
-  }
+  })
 }
 ```
 
-重启后新建一单，切到 `audit_admin` 在审计页按动作 `orders.create` 查找，资源 ID 应等于订单号。审计启用时，可在测试里让 `audit.log` 返回失败，确认订单也未写入。既有订单仍可查，历史事件无需补造。
+重启后新建一单，切到 `audit_admin` 在审计页按动作 `orders.create` 查找，资源 ID 应等于订单号。手动写入的业务审计不依赖自动采集开关。可在测试里让 `audit.log` 返回失败，确认订单也未写入。既有订单仍可查，历史事件无需补造。
 
 <a id="order-files"></a>
 
@@ -72,6 +58,8 @@ return core.ok({ url: link.data })
 ```
 
 签名 URL 在有效期内可被持有者使用。验收同一用户可下载、另一位无权用户取不到地址、地址过期后无法继续使用。若用 S3 直传，确认对象存在、大小和类型符合预期后再关联订单。 [Storage 下载与上传](../function/storage.md#signed-urls)
+
+<a id="order-summary"></a>
 
 ## 定时发送订单数量
 
@@ -178,6 +166,8 @@ if (run.data.status !== 'success')
 ```
 
 今天才新增订单时，昨天的汇总会是 0。为了验证边界，在测试数据中分别放一条昨天零点前、昨天零点和今天零点的订单，汇总应只计入中间一条。执行记录的 `result` 保存统计数和发送回执。控制台渠道即时返回 `delivery.messageId`。若 `delivery.deferred` 为 `true`，用 `delivery.queueId` 查询投递状态。生产中用报表日期和收件组组成业务键。发送超时先核对接收端，再决定是否补发。 [通知渠道配置](../configuration/reach.md) · [Scheduler 任务与回执](../function/scheduler.md)
+
+<a id="order-feedback"></a>
 
 ## 让运营能报告问题
 

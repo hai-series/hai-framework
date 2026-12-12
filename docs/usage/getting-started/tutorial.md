@@ -1,8 +1,14 @@
 # 构建订单运营台
 
-用同一个 Fullstack 项目练习从数据库和类型化 API 到浏览器界面的完整开发流程。完成基础部分后，可以用 `business_operator` 录入订单，再以 `audit_admin` 身份验证查询权限和审计记录。附件、通知、AI 与部署为后续练习，各步会说明接入前提。
+用同一个 Fullstack 项目练习从数据库和类型化 API 到浏览器界面的完整开发流程。完成基础部分后，可以用 `business_operator` 录入订单，再以 `audit_admin` 身份验证只读权限。审计记录、附件、通知、AI 与部署为后续练习，各步会说明接入前提。
 
 [English](tutorial.en.md) · [日本語](tutorial.ja.md)
+
+<a id="first-order"></a>
+
+## 先跑通一单
+
+只做前三章，就能从浏览器录入一笔 1250 分的订单并换账号查看。第四章的第一节给新订单加上审计。附件、通知、AI 和部署可以单独选做，跳过这些内容不影响基础录单。
 
 | 到这里为止，你可以…… | 这一章会接上 |
 | --- | --- |
@@ -13,13 +19,17 @@
 | [让 AI 回答订单问题并受控读取数据](acp-tools.md) | AI、Tools、Tools Runner、Runner、ACP |
 | [检查改动并交给测试环境](build.md) | CLI 构建、Deploy、升级预检 |
 
+<a id="tutorial-scope"></a>
+
 ## 开发环境与示例范围
 
-跟着前四章做完，就能在本机用 `business_operator` 录入订单，再换 `audit_admin` 查看。只准备 Node.js、pnpm 和浏览器即可。后面的模型、通知、对象存储和部署示例按需启用，各章注明所需服务。
+先按[环境要求](../overview/environment.md)准备 Git、Node.js、pnpm、浏览器和 npm registry 访问。初次运行用生成的本地配置即可。已按快速开始创建 `order-console` 时，可以直接[检查两个业务账号](create.md#first-run-check)。
 
 练习中的账号属于同一个运营团队。订单号由服务端生成，金额统一记整数分。接到多个商户时，从会话解析商户范围，把范围带进订单查询和附件授权，再开放接口。本机 SQLite、内存缓存和测试配置适合练习，部署多节点前要换成共享服务。
 
 已经有项目的读者可以直接找对应环节。SvelteKit 应用可把同一订单服务放在 Kit 的服务端路由下。需要确认完整配置项或模块返回值时，查阅各章末尾的模块文档。 [框架总览](../overview/README.md) · [模块 API](../function/README.md)
+
+<a id="extend-orders"></a>
 
 ## 同一套订单继续扩展
 

@@ -1,6 +1,6 @@
 # Store orders and expose the API
 
-[Previous chapter](create.en.md)
+[Tutorial contents](tutorial.en.md) · [Previous chapter](create.en.md)
 
 Add an orders feature to the full-stack project from the previous chapter. Define what the browser and server exchange, persist the data, and connect the handlers to Serv. Work from the `order-console` root. The example stores a customer display name and an amount.
 
@@ -35,6 +35,8 @@ export const ordersContract = {
 ```
 
 Add `export * from './orders-contract.js'` to `index.ts` in the same directory. In `order-console-contract.ts`, import `ordersContract` and add `orders: ordersContract,` to the top-level object in `orderConsoleContract`. The browser client now has `managementApi.orders.list()` and `managementApi.orders.create(input)`.
+
+Try `{ customer: "Demo customer", amountCents: 1250 }`. The schema trims the name and rejects blank names, zero, fractional cents and extra fields. After a successful create, `result.data` also has a server-generated `id`. A successful list returns an array in `result.data`, empty before the first order.
 
 <a id="orders-db"></a>
 
@@ -100,12 +102,16 @@ export function createOrdersProcedures() {
 }
 ```
 
-Import `createOrdersProcedures` in `index.ts` in the same directory. Add `orders: createOrdersProcedures(),` to the object returned by `createServerProcedures()`. In `src/server/security-roles.ts`, keep the existing permissions in `APP_DUTIES` and add those in the table.
+Import `createOrdersProcedures` in `index.ts` in the same directory. Add `orders: createOrdersProcedures(),` to the object returned by `createServerProcedures(options)`. In `src/server/security-roles.ts`, keep the existing permissions in `APP_DUTIES` and add those in the table.
 
 | Built-in account / role | Permissions to add |
 | --- | --- |
 | `business_operator` | `orders:read`, `orders:create` |
 | `audit_admin` | `orders:read` |
+
+At startup, `seedAppDuties()` synchronizes `APP_DUTIES` with IAM. The `admin` account can manage users and has no order grants here. Sign in again after changing the role grants.
+
+<a id="check-orders-api"></a>
 
 ## Check your changes
 

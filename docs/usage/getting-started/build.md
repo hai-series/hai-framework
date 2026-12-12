@@ -1,6 +1,6 @@
 # 验证、发布与升级
 
-[上一步](acp-tools.md)
+[教程目录](tutorial.md) · [上一步](acp-tools.md)
 
 用同一个 `order-console` 验收。先证明订单录入和审计权限仍然可用，再生成交付给测试环境的镜像。分别记录应用版本和镜像构建编号，方便出问题时追到那次构建。
 
@@ -40,14 +40,14 @@ pnpm test:e2e
 
 ```sh
 # 直接用 CLI，成功时 stdout 是本次构建结果。
-hai build --target image --json > build-result.json
+pnpm exec hai build --target image --json > build-result.json
 
 # 构建后将 manifest 和归档路径随发布记录保存。
 # 在替换路径后查看 test 发布计划，不写目标机器。
-hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
+pnpm exec hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
 ```
 
-`build-result.json` 的 `artifactDir` 是本次归档目录，`manifestPath` 指向清单。核对镜像角色、版本、平台和 SHA-256，再把具体路径传给 `hai deploy`。首次部署需要完整的服务组合。测完健康、登录、旧订单和新订单，再决定生产部署。回退前确认旧应用能读取当前数据库。 [发布与回退指南](../operations/deployment.md) · [构建与部署配置](../configuration/delivery.md)
+`build-result.json` 的 `artifactDir` 是本次归档目录，`manifestPath` 指向清单。核对镜像角色、版本、平台和 SHA-256，再把具体路径传给 `pnpm exec hai deploy`。首次部署需要完整的服务组合。测完健康、登录、旧订单和新订单，再决定生产部署。回退前确认旧应用能读取当前数据库。 [发布与回退指南](../operations/deployment.md) · [构建与部署配置](../configuration/delivery.md)
 
 <a id="upgrade"></a>
 
@@ -58,7 +58,7 @@ hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-b
 ```sh
 # 把已核对的精确版本填入变量。命令只检查，不改工程。
 target_version=$(pnpm view @h-ai/cli@latest version)
-hai upgrade "$target_version"
+pnpm exec hai upgrade "$target_version"
 ```
 
 从版本报告看 `releaseComplete`、`releases` 和本项目自定义项。依赖与配置改动走同一份验证清单。用数据副本验证迁移后仍能查询既有订单、登录和审计。保留旧镜像及上线前备份，以便在满足回退条件时恢复。 [CLI 预检说明](../function/cli.md)

@@ -1,6 +1,6 @@
 # Verify, deploy, and upgrade
 
-[Previous chapter](acp-tools.en.md)
+[Tutorial contents](tutorial.en.md) · [Previous chapter](acp-tools.en.md)
 
 Use the same `order-console` project. Check order creation and auditor access first, then build images for a test environment. Record both the application version and the build ID so you can find the exact artifacts later.
 
@@ -40,14 +40,14 @@ Prepare Docker or Podman and the configuration for the target environment. An im
 
 ```sh
 # Invoke the CLI directly. On success stdout contains this build’s result.
-hai build --target image --json > build-result.json
+pnpm exec hai build --target image --json > build-result.json
 
 # Save the manifest and archive paths with the release record.
 # Replace the path with your own. Inspect the test plan without writing to the target.
-hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
+pnpm exec hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
 ```
 
-`build-result.json` includes the batch directory in `artifactDir` and the manifest file in `manifestPath`. Check image roles, version, platform, and SHA-256 before passing the directory to `hai deploy`. A first deployment needs all its services. Check health, sign-in, existing orders, and new orders before deploying to production. Before rollback, confirm that the previous app can read the current database. [Deployment and rollback guide](../operations/deployment.en.md) · [Build and deployment configuration](../configuration/delivery.md)
+`build-result.json` includes the batch directory in `artifactDir` and the manifest file in `manifestPath`. Check image roles, version, platform, and SHA-256 before passing the directory to `pnpm exec hai deploy`. A first deployment needs all its services. Check health, sign-in, existing orders, and new orders before deploying to production. Before rollback, confirm that the previous app can read the current database. [Deployment and rollback guide](../operations/deployment.en.md) · [Build and deployment configuration](../configuration/delivery.md)
 
 <a id="upgrade"></a>
 
@@ -58,7 +58,7 @@ Keep the current lockfile and configuration on an upgrade branch. Preflight a pu
 ```sh
 # Set the variable to the exact version you reviewed. This command inspects the project.
 target_version=$(pnpm view @h-ai/cli@latest version)
-hai upgrade "$target_version"
+pnpm exec hai upgrade "$target_version"
 ```
 
 Check `releaseComplete`, `releases`, and your customizations in the report. Apply one verification plan to dependency and configuration changes. Migrate a copy of the data and verify sign-in, existing orders, and audit logs. Keep the previous image and pre-release backup for recovery where the rollback plan permits it. [CLI preflight reference](../function/cli.en.md)

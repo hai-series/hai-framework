@@ -1,6 +1,6 @@
 # 添付ファイル・通知・ジョブを追加する
 
-[前の章](kit.ja.md)
+[チュートリアル目次](tutorial.ja.md) · [前の章](kit.ja.md)
 
 注文を保存できるようになりました。次は登録した担当者の記録、権限付きの領収書ダウンロード、集計の定期送信を追加します。監査は今のローカル環境で確認できます。添付と通知に必要なサービスは各節で用意します。
 
@@ -8,27 +8,24 @@
 
 ## 注文と監査を同じトランザクションで記録する
 
-`packages/order-console-serv/src/server/orders.ts` で `@h-ai/audit` の `audit` と `@h-ai/core` の `HaiCommonError` をインポートし、`createOrder()` を以下に置き換えます。Audit はテンプレートが初期化します。
+`packages/order-console-serv/src/server/orders.ts` で `@h-ai/audit` の `audit` をインポートし、`createOrder()` を以下に置き換えます。Audit はテンプレートが初期化します。
 
 登録ハンドラーで `({ input, context })` を受け取り、`createOrder(input, { userId: context.session.userId, requestId: context.requestId })` を呼びます。Serv の `.permission('orders:create')` ガードが主体を確認します。リクエストの入力は顧客名と金額のままです。
+
+`reldb.tx.wrapResult()` にトランザクションを任せます。コールバックが成功したときだけコミットし、挿入か監査の失敗を返すとロールバックします。コミットやロールバック自体が失敗するとその失敗が返ります。再試行する前にデータベースを確認します。
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
   const order: Order = { ...input, id: randomUUID() }
-  const started = await reldb.tx.begin()
-  if (!started.success)
-    return started
-  const tx = started.data
-  try {
+  return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
       'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
       [order.id, order.customer, order.amountCents, new Date().toISOString()],
     )
-    if (!saved.success) {
-      await tx.rollback()
+    if (!saved.success)
       return saved
-    }
-    // 注文と監査を同時にコミットする。記録するのは注文 ID、実行者、リクエスト ID。
+
+    // 同じ tx に渡し、注文と監査を一緒にコミットする。
     const recorded = await audit.log({
       action: 'orders.create',
       resource: 'orders',
@@ -37,21 +34,10 @@ export async function createOrder(input: OrderInput, actor: { userId: string, re
       userId: actor.userId,
       requestId: actor.requestId,
     }, tx)
-    if (!recorded.success) {
-      await tx.rollback()
+    if (!recorded.success)
       return recorded
-    }
-    const committed = await tx.commit()
-    if (!committed.success) {
-      await tx.rollback()
-      return committed
-    }
     return core.ok(order)
-  }
-  catch (error) {
-    await tx.rollback()
-    return core.err(HaiCommonError.INTERNAL_ERROR, undefined, error)
-  }
+  })
 }
 ```
 
@@ -72,6 +58,8 @@ return core.ok({ url: link.data })
 ```
 
 署名 URL は期限内なら所有者が利用できます。許可ユーザーは取得できること、権限のないユーザーには URL が発行されないこと、期限切れの URL は失敗することを確認します。S3 に直接アップロードした場合は、オブジェクトの存在、サイズ、種類を確認してから注文にひも付けます。 [Storage のアップロードとダウンロード](../function/storage.ja.md#signed-urls)
+
+<a id="order-summary"></a>
 
 ## 注文数を定期送信する
 
@@ -178,6 +166,8 @@ if (run.data.status !== 'success')
 ```
 
 注文が当日分しかなければ、前日の集計は 0 件です。境界を調べるにはテストデータに前日 0 時の直前、前日 0 時、当日 0 時の注文を用意します。中央の一件だけが対象です。実行ログの `result` に件数と配信の受領結果が入ります。コンソールでは `delivery.messageId` がすぐに返ります。`delivery.deferred` が `true` の場合は `delivery.queueId` で配信状況を確認します。本番では集計日と宛先グループを業務キーとし、送信がタイムアウトしたら配信状況を確認してから再送を判断します。 [通知チャネルの設定](../configuration/reach.ja.md) · [Scheduler のタスクと受領結果](../function/scheduler.ja.md)
+
+<a id="order-feedback"></a>
 
 ## 運用担当者が問題を報告できるようにする
 

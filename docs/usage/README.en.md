@@ -15,8 +15,8 @@ Hai is a modular TypeScript application framework. Use the CLI to create project
 | Section | What you can do |
 | --- | --- |
 | [Overview](overview/README.en.md) | Explore the framework and choose an application architecture or adoption path. |
-| [Quickstart](getting-started/README.en.md) | Create and run a local web app with sign-in. |
-| [Tutorials](getting-started/tutorial.en.md) | Build a complete example that combines data, APIs, authorization, and AI. |
+| [Quick start](getting-started/README.en.md) | Create a web app, sign in, find your account and trace the API request. |
+| [Tutorials](getting-started/tutorial.en.md) | Add orders to the same project, test read-only access with a second account and optionally add auditing, notifications and AI. |
 | [Development guides](development/README.en.md) | Implement pages, APIs, authentication, transactions, file uploads, model calls, or agents. |
 | [Deployment and operations](operations/README.en.md) | Build and release apps, verify deployments, and investigate feedback and incidents. |
 | [Contributing](governance/README.en.md) | Review public contracts, authorization boundaries, and verification results for framework and template changes. |

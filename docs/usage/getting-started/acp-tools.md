@@ -1,8 +1,10 @@
 # 接入 AI 与可授权工具
 
-[上一步](develop.md)
+[教程目录](tutorial.md) · [上一步](develop.md)
 
 拿前面真实录入的订单做一次问答。用订单号定位金额，工具读取数据库，模型负责表达答案。先不接模型，单独验证工具和权限，再决定是否需要长任务或 ACP。
+
+<a id="order-tool"></a>
 
 ## 先把业务查询做成工具
 
@@ -10,7 +12,7 @@
 
 ```sh
 # 安装 Tools 后，在服务端注册读工具。
-hai add tools -C packages/order-console-serv
+pnpm exec hai add tools -C packages/order-console-serv
 ```
 
 ```ts
@@ -59,13 +61,15 @@ if (!registered.success)
 return registered.data.execute('order_amount', { id: orderId })
 ```
 
+<a id="order-chat"></a>
+
 ## 让模型调用同一个工具
 
 这个示例使用支持工具调用的远程测试模型。在工程根目录安装 AI。下面的 POSIX shell 命令跳过可选 CUDA 下载，适用于这个远程模型示例。
 
 ```sh
 # 安装到 API 服务包，Linux 和 macOS 在这次安装时跳过可选 CUDA 下载。
-ONNXRUNTIME_NODE_INSTALL_CUDA=skip hai add ai -C packages/order-console-serv
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
 在服务包的 `config/_ai.yml` 选择实际可用的 `llm.model` 和对应 `llm.baseUrl`。把 `HAI_AI_LLM_APIKEY` 放在工程根目录的 `.env.dev.local`。添加模块只会准备依赖和配置，下面的接线要加到服务包的 `src/server/runtime.ts`。
@@ -132,6 +136,8 @@ export async function answerOrderQuestion(session: ServSession, question: string
 ```
 
 重启后，在测试页面中用初始化好的 `managementApi.orders.ask({ question })` 调用接口。用可读订单的账号提问“订单 <刚才的 UUID> 金额是多少？”，核对工具返回数据库中的 1250 分。不存在的订单会产生工具错误回执；没有权限的账号应在接口入口收到 403。按请求 ID 核对服务端记录，或在集成测试观察注册器，确认真实调用发生。 [AI 模型配置](../configuration/ai.md) · [模型工具接口](../function/ai.md#model-tools)
+
+<a id="order-agent"></a>
 
 ## 需要持久任务或 ACP 时
 

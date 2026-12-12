@@ -16,8 +16,8 @@ Hai 是一个模块化 TypeScript 应用框架。用 CLI 创建项目，将有�
 | 章节 | 适用任务 |
 | --- | --- |
 | [概览](overview/README.md) | 了解框架能力，选择应用结构或接入方式。 |
-| [快速开始](getting-started/README.md) | 在本机创建并运行一个带登录的 Web 应用。 |
-| [教程](getting-started/tutorial.md) | 跟做一个完整例子，练习数据、接口、授权和 AI 的协作。 |
+| [快速开始](getting-started/README.md) | 创建 Web 应用，登录后查到自己的账号，再跟踪这次 API 请求。 |
+| [教程](getting-started/tutorial.md) | 在同一个项目中录入订单、换账号验证只读权限，再按需接入审计、通知和 AI。 |
 | [开发指南](development/README.md) | 在项目中实现页面与 API、认证、事务、附件、模型调用或智能体。 |
 | [部署与运维](operations/README.md) | 构建和发布应用，验证上线结果，处理反馈和故障。 |
 | [贡献指南](governance/README.md) | 修改框架或模板时，检查公共契约、权限边界和验证结果。 |

@@ -1,6 +1,6 @@
 # 保存订单并发布 API
 
-[上一步](create.md)
+[教程目录](tutorial.md) · [上一步](create.md)
 
 在上一章生成的 Fullstack 工程中添加一个订单领域。先约定浏览器和服务端传什么，再把数据落库，最后把接口交给 Serv。所有操作都在 `order-console` 根目录进行。示例只保存客户显示名和金额，不放支付凭据。
 
@@ -35,6 +35,8 @@ export const ordersContract = {
 ```
 
 在同目录的 `index.ts` 增加 `export * from './orders-contract.js'`。在 `order-console-contract.ts` 导入 `ordersContract`，再在 `orderConsoleContract` 的顶层对象加 `orders: ordersContract,`。这样前端会看到 `managementApi.orders.list()` 和 `managementApi.orders.create(input)`。
+
+用一笔订单对照契约。页面只传 `{ customer: "演示客户", amountCents: 1250 }`。`trim()` 去掉姓名两端的空白，空白姓名、0 分、小数或额外字段都会被拒绝。创建成功后 `result.data` 多出服务端生成的 `id`。查询成功时 `result.data` 是数组，第一单之前为空数组。
 
 <a id="orders-db"></a>
 
@@ -100,12 +102,16 @@ export function createOrdersProcedures() {
 }
 ```
 
-在同目录的 `index.ts` 导入 `createOrdersProcedures`，在 `createServerProcedures()` 返回的对象里增加 `orders: createOrdersProcedures(),`。然后找到 `src/server/security-roles.ts` 的 `APP_DUTIES`，保留现有权限并追加下表中的权限。
+在同目录的 `index.ts` 导入 `createOrdersProcedures`，在 `createServerProcedures(options)` 返回的对象里增加 `orders: createOrdersProcedures(),`。然后找到 `src/server/security-roles.ts` 的 `APP_DUTIES`，保留现有权限并追加下表中的权限。
 
 | 模板自带账户 / 角色 | 追加权限 |
 | --- | --- |
 | `business_operator` | `orders:read`, `orders:create` |
 | `audit_admin` | `orders:read` |
+
+启动时 `seedAppDuties()` 会把 `APP_DUTIES` 同步到 IAM。用 `admin` 看到用户列表，不代表它有订单权限。新增权限后重新登录，使用当前角色的权限验证。
+
+<a id="check-orders-api"></a>
 
 ## 检查改动
 

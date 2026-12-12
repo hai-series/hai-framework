@@ -1,8 +1,10 @@
 # Add AI and permission-checked tools
 
-[Previous chapter](develop.en.md)
+[Tutorial contents](tutorial.en.md) · [Previous chapter](develop.en.md)
 
 Ask about an order you entered earlier. Look it up by ID, read the amount through a tool, and let a model phrase the answer. Test the tool and permissions first without a model. Add durable jobs or ACP when the workflow needs them.
+
+<a id="order-tool"></a>
 
 ## Turn the lookup into a tool
 
@@ -10,7 +12,7 @@ Run the following command from the project root to add the module to `order-cons
 
 ```sh
 # Install Tools, then register a read tool on the server.
-hai add tools -C packages/order-console-serv
+pnpm exec hai add tools -C packages/order-console-serv
 ```
 
 ```ts
@@ -59,13 +61,15 @@ if (!registered.success)
 return registered.data.execute('order_amount', { id: orderId })
 ```
 
+<a id="order-chat"></a>
+
 ## Let a model call the same tool
 
 This example uses a remote test model that supports tool calls. Install AI from the project root. The POSIX shell command below skips the optional CUDA download for this remote model example.
 
 ```sh
 # Install AI in the API package, skipping the optional CUDA download for this install.
-ONNXRUNTIME_NODE_INSTALL_CUDA=skip hai add ai -C packages/order-console-serv
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
 Set `llm.model` and `llm.baseUrl` to an available model and its endpoint in the API package’s `config/_ai.yml`. Put `HAI_AI_LLM_APIKEY` in the project root’s `.env.dev.local`. Adding AI prepares dependencies and configuration. Wire the module into `src/server/runtime.ts` in the API package.
@@ -132,6 +136,8 @@ Add `ask` to `ordersContract` in `orders-contract.ts` with `POST /orders/ask`, i
 ```
 
 Restart the app and use the initialized `managementApi.orders.ask({ question })` from a test page. From an account with order read access, ask “How much was order <UUID from the orders page>?” Verify that the tool returns 1250 cents from the database. A missing order produces a tool error. An account without access should receive a 403 from the endpoint. Check server records by request ID or observe the registry in an integration test to confirm the call happened. [AI model configuration](../configuration/ai.en.md) · [Model tool API](../function/ai.en.md#model-tools)
+
+<a id="order-agent"></a>
 
 ## Add durable jobs or ACP when needed
 

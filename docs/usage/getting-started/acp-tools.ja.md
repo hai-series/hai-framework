@@ -1,8 +1,10 @@
 # AI と権限付きツールを追加する
 
-[前の章](develop.ja.md)
+[チュートリアル目次](tutorial.ja.md) · [前の章](develop.ja.md)
 
 前に登録した注文について質問します。ツールが注文 ID で金額を調べ、モデルが回答を文章にします。先にモデルを使わずツールと権限を確認し、必要に応じて永続ジョブや ACP を追加します。
+
+<a id="order-tool"></a>
 
 ## 注文の照会処理をツールにする
 
@@ -10,7 +12,7 @@
 
 ```sh
 # Tools をインストールしてサーバー側で読み取りツールを登録する。
-hai add tools -C packages/order-console-serv
+pnpm exec hai add tools -C packages/order-console-serv
 ```
 
 ```ts
@@ -59,13 +61,15 @@ if (!registered.success)
 return registered.data.execute('order_amount', { id: orderId })
 ```
 
+<a id="order-chat"></a>
+
 ## モデルから同じツールを呼び出す
 
 この例ではツール呼び出しに対応したリモートのテストモデルを使います。プロジェクトのルートで AI を追加します。次の POSIX シェルの例では、任意の CUDA ダウンロードを省きます。
 
 ```sh
 # API パッケージに AI を追加し、このインストールでは任意の CUDA を省く。
-ONNXRUNTIME_NODE_INSTALL_CUDA=skip hai add ai -C packages/order-console-serv
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
 API パッケージの `config/_ai.yml` に利用可能な `llm.model` と `llm.baseUrl` を設定します。`HAI_AI_LLM_APIKEY` はルートの `.env.dev.local` に入れます。モジュールの追加で準備されるのは依存関係と設定です。API パッケージの `src/server/runtime.ts` にモジュールを接続します。
@@ -132,6 +136,8 @@ export async function answerOrderQuestion(session: ServSession, question: string
 ```
 
 アプリを再起動し、テスト画面から初期化済みの `managementApi.orders.ask({ question })` を呼びます。注文を読めるアカウントで「注文 <先ほどの UUID> の金額は？」と尋ね、ツールがデータベースの 1250 セントを返したことを確認します。注文が見つからない場合はツールエラーになり、権限のないアカウントは API で 403 を受け取ります。リクエスト ID に対応する記録か結合テストで、ツールが実際に呼ばれたことを確認します。 [AI のモデル設定](../configuration/ai.ja.md) · [モデルツール API](../function/ai.ja.md#model-tools)
+
+<a id="order-agent"></a>
 
 ## 必要に応じて永続ジョブや ACP を追加する
 

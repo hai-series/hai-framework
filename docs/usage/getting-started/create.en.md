@@ -2,39 +2,27 @@
 
 [Tutorial contents](tutorial.en.md) · [Next chapter](serv.en.md)
 
-Start with the generated project and verify that you can sign in. This gives you a baseline to check against after you add the order logic.
+If you used `order-console` in the [quick start](README.en.md), skip to [checking the accounts](#first-run-check). To reuse `my-app`, replace `order-console` in paths and package names with `my-app` and use `myAppContract` for `orderConsoleContract`. Run one copy at a time.
+
+For a new project, run the commands below from its parent directory. Teams can replace `latest` with a verified release.
 
 <a id="install-cli"></a>
-
-## Get the CLI
-
-Use a supported version of Node.js and pnpm. Check which CLI version you installed. Teams can replace `latest` with a release they have verified. The generated `package.json` also lists the Node.js and pnpm requirements.
-
-```sh
-# Check the published version, then install the CLI.
-pnpm view @h-ai/cli@latest version
-pnpm add -g @h-ai/cli@latest
-hai --version
-```
-
-Use `pnpm.cmd` in PowerShell. [Environment requirements](../overview/environment.en.md)
-
 <a id="run-app"></a>
 
-## Generate the Web app and API
+## Create the web app and API
 
 ```sh
-# Scaffold the web frontend, shared contract, and standalone API service.
-hai create order-console --type fullstack --frontends web --defaults
+pnpm dlx @h-ai/cli@latest create order-console --type fullstack --frontends web --defaults
 cd order-console
-
-# Start from the project root and open the browser address printed in the terminal.
+pnpm exec hai --version
 pnpm dev
 ```
 
-If you used `--no-install`, run `pnpm install` before `pnpm dev`. The default Vite development server proxies API requests to the local Serv service. If startup reports a port in use, stop the other development process using it.
+Use `pnpm exec hai` for the project CLI throughout. If you added `--no-install`, run `pnpm install` in the root first.
 
 <a id="project-layout"></a>
+
+## Find the files you will edit
 
 | Location | What you'll add here |
 | --- | --- |
@@ -48,13 +36,14 @@ If you used `--no-install`, run `pnpm install` before `pnpm dev`. The default Vi
 
 ## Verify startup
 
-```sh
-# Check the HTTP listener from another terminal, then verify the page and login in a browser.
-curl --fail --silent --show-error http://127.0.0.1:3000/health
-```
+Sign in at the web address printed in the terminal (default `http://127.0.0.1:4173/`). Complete the [administrator search and startup check](README.en.md#verify-sign-in). Find the initial passwords in the root `.env.dev.local`. Existing accounts keep their passwords.
 
-Open the web address printed in the terminal. Sign in as `admin` using `HAI_ADMIN_DEFAULT_PASSWORD` in the project root's `.env.dev.local`. Later you'll use `HAI_BUSINESS_OPERATOR_PASSWORD` and `HAI_AUDIT_ADMIN_PASSWORD` from the same file. Keep these values in the private local environment file. Existing accounts keep their passwords.
+| Username | Password variable | Task in this tutorial |
+| --- | --- | --- |
+| `admin` | `HAI_ADMIN_DEFAULT_PASSWORD` | Check that both accounts below appear in Users. |
+| `business_operator` | `HAI_BUSINESS_OPERATOR_PASSWORD` | Enter and read orders. |
+| `audit_admin` | `HAI_AUDIT_ADMIN_PASSWORD` | Read orders and audit events. |
 
-Open user management from the sidebar. Once the list loads, refresh the page and confirm that you are still signed in. If the UI reports a connection error, look at the service terminal and the health endpoint first, then check that the web app points to the right API address. The order endpoints will reuse the template's sign-in, session refresh, and application-layer transport encryption.
+The Orders menu will appear after you wire up permissions, endpoints and the page. Stop the servers with `Ctrl+C`. Restart with `pnpm dev` after editing server code.
 
 [Next chapter, create a table and add the order API](serv.en.md)

@@ -1,8 +1,14 @@
 # Build an order operations console
 
-Use one full-stack project to build a feature from database and typed API through to the browser. After completing the core steps, you can create orders as `business_operator`, then verify read access and audit events as `audit_admin`. Later steps cover attachments, notifications, AI, and deployment, with prerequisites listed where needed.
+Use one full-stack project to build a feature from database and typed API through to the browser. After completing the core steps, you can create orders as `business_operator`, then verify read-only access as `audit_admin`. Later steps cover audit events, attachments, notifications, AI, and deployment, with prerequisites listed where needed.
 
 [简体中文](tutorial.md) · [日本語](tutorial.ja.md)
+
+<a id="first-order"></a>
+
+## Start with one order
+
+Complete the first three chapters to enter an order for 1250 cents and read it from a second account. The first section of chapter four adds an audit event to new orders. Attachments, notifications, AI and deployment are independent extensions.
 
 | What you can do after this chapter | Framework features |
 | --- | --- |
@@ -13,13 +19,17 @@ Use one full-stack project to build a feature from database and typed API throug
 | [Let AI answer order questions with controlled data access](acp-tools.en.md) | AI, Tools, Tools Runner, Runner, ACP |
 | [Verify your changes and hand them over to a test environment](build.en.md) | CLI builds, Deploy, upgrade preflight |
 
+<a id="tutorial-scope"></a>
+
 ## Prerequisites and scope
 
-After the first four chapters, you can create an order as `business_operator` and inspect it as `audit_admin`. You'll need Node.js, pnpm, and a browser. Later examples tell you which services to set up for models, notifications, object storage, and deployment.
+Prepare Git, Node.js, pnpm, a browser and npm registry access as described in [Requirements](../overview/environment.en.md). Use the generated local settings. If you created `order-console` in the quick start, [check the two business accounts](create.en.md#first-run-check).
 
 The tutorial assumes one operations team. The server generates order IDs, and amounts are integers in cents. Before serving multiple merchants, resolve the merchant scope from the session and enforce that scope in order queries and attachment authorization. SQLite, in-memory caching, and test settings work locally. Use shared services before deploying multiple nodes.
 
 If you have an existing project, start with the chapter you need. A SvelteKit app can use the same order service from a Kit server route. Each chapter links to the relevant configuration and API reference. [Framework overview](../overview/README.en.md) · [Module APIs](../function/README.en.md)
+
+<a id="extend-orders"></a>
 
 ## Extend the same order workflow
 

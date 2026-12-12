@@ -1,6 +1,6 @@
 # 登录后处理订单
 
-[上一步](serv.md)
+[教程目录](tutorial.md) · [上一步](serv.md)
 
 上一章已接好订单 API。现在来做一个浏览器页面，直接复用生成项目的登录、会话刷新和加密客户端。Fullstack 的前端是 Vite + Svelte，后端仍由 Serv 提供。页面放在共享包，之后加入移动端或桌面端时可以继续使用。
 
@@ -26,6 +26,8 @@
   "order_failed": "暂时无法完成订单操作"
 }
 ```
+
+<a id="order-page"></a>
 
 ## 编写订单页
 
@@ -125,16 +127,24 @@
 {/if}
 ```
 
+<a id="verify-orders"></a>
+
 ## 试一遍录单与只读访问
 
 停止运行中的开发服务，再运行 `pnpm typecheck` 和 `pnpm dev`。消息文件会在启动前编译。
 
-业务角色密码来自项目根目录的 `.env.dev.local`。操作员使用 `HAI_BUSINESS_OPERATOR_PASSWORD`，审计员使用 `HAI_AUDIT_ADMIN_PASSWORD`。可为两个角色分别打开浏览器无痕窗口，避免会话交叉。
+业务角色密码来自项目根目录的 `.env.dev.local`。操作员使用 `HAI_BUSINESS_OPERATOR_PASSWORD`，审计员使用 `HAI_AUDIT_ADMIN_PASSWORD`。使用一个普通窗口和一个无痕窗口，或先登出再换号。同一浏览器的多个无痕窗口可能共享登录状态。
 
 1. 用 `business_operator` 登录，打开订单。第一次应看到空列表。录入客户“演示客户”，金额 `1250`。页面显示订单号和 1250 分。
 2. 刷新页面并重启应用，记录仍在。故意留空金额，表单应要求补填。服务端还会独立校验输入范围。
 3. 换成 `audit_admin`，确认能找到记录，页面上没有录入按钮。要确认服务端权限，在同一测试会话里用已初始化的 `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` 直接发请求，期望 `success: false` 且 `error.httpStatus === 403`。
 4. 用独立浏览器会话访问 `/#/orders`，应用会先显示登录。
+
+![操作员录入演示客户的第一笔订单，列表显示 1250 分和订单号](../images/fullstack-order.png)
+
+看客户端结果时，先检查 `success`。加密响应在网络面板里可能是 HTTP 200，此时仍要看 `result.error.httpStatus` 判断授权失败。`managementApi` 是应用导入的模块变量，在测试代码里调用它。
+
+<a id="orders-sveltekit"></a>
 
 ## 已有 SvelteKit 项目怎么接
 

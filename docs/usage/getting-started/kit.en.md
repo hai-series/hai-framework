@@ -1,6 +1,6 @@
 # Sign in and process orders
 
-[Previous chapter](serv.en.md)
+[Tutorial contents](tutorial.en.md) · [Previous chapter](serv.en.md)
 
 The order API is ready. Add a browser page that uses the generated app’s login, session refresh, and encrypted client. Full-stack uses Vite and Svelte for the frontend and Serv for the backend. The page belongs in the shared package so mobile and desktop hosts can use it later.
 
@@ -26,6 +26,8 @@ The following paths are relative to `packages/order-console-shared/`.
   "order_failed": "Could not complete the order operation"
 }
 ```
+
+<a id="order-page"></a>
 
 ## Build the orders page
 
@@ -125,6 +127,8 @@ Create `src/lib/pages/orders.svelte`. The app scans this folder and picks up the
 {/if}
 ```
 
+<a id="verify-orders"></a>
+
 ## Try creating and reading an order
 
 Stop any running development process, then run `pnpm typecheck` and `pnpm dev`. The message files compile before startup.
@@ -135,6 +139,12 @@ Read both role passwords in `.env.dev.local` at the project root. Use `HAI_BUSIN
 2. Refresh the page and restart the app. The order remains. Try submitting with an empty amount and check that the form asks for a value. The server also validates the allowed amount independently.
 3. Sign in as `audit_admin`. You can see the order, and the create button is hidden. To verify server authorization, use the initialized `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` directly in an audit-user test session and expect `success: false` with `error.httpStatus === 403`.
 4. Open `/#/orders` in a clean browser session. The app asks you to sign in.
+
+![Operator view after entering a 1250-cent order with its generated ID (Chinese UI)](../images/fullstack-order.png)
+
+Check `success` first. The encrypted response can travel over HTTP 200 while `result.error.httpStatus` reports a permission failure. Call `managementApi` from test code that imports the initialized client.
+
+<a id="orders-sveltekit"></a>
 
 ## Using an existing SvelteKit project
 

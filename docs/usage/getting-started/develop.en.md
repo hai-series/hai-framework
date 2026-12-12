@@ -1,6 +1,6 @@
 # Add attachments, notifications, and jobs
 
-[Previous chapter](kit.en.md)
+[Tutorial contents](tutorial.en.md) · [Previous chapter](kit.en.md)
 
 Orders are already persisted. Add three everyday operations next. Record who created an order, restrict receipt downloads, and send periodic summaries. Verify auditing in the existing local app. Set up the additional services described for attachments and notifications.
 
@@ -8,27 +8,24 @@ Orders are already persisted. Add three everyday operations next. Record who cre
 
 ## Write the order and audit entry in the same transaction
 
-In `packages/order-console-serv/src/server/orders.ts`, import `audit` from `@h-ai/audit` and `HaiCommonError` from `@h-ai/core`. Replace `createOrder()` with the implementation below. The generated app already initializes Audit.
+In `packages/order-console-serv/src/server/orders.ts`, import `audit` from `@h-ai/audit`. Replace `createOrder()` with the implementation below. The generated app already initializes Audit.
 
 Change the create handler to accept `({ input, context })` and call `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`. The Serv `.permission('orders:create')` guard supplies the identity. The request input still contains the name and amount.
+
+Let `reldb.tx.wrapResult()` own the transaction. It commits only when the callback succeeds. Returning a failed insert or audit result triggers rollback. If commit or rollback itself fails, the caller receives that transaction failure. Check the database before retrying.
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
   const order: Order = { ...input, id: randomUUID() }
-  const started = await reldb.tx.begin()
-  if (!started.success)
-    return started
-  const tx = started.data
-  try {
+  return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
       'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
       [order.id, order.customer, order.amountCents, new Date().toISOString()],
     )
-    if (!saved.success) {
-      await tx.rollback()
+    if (!saved.success)
       return saved
-    }
-    // Commit the audit entry with the order. Keep only the order ID, actor, and request ID.
+
+    // Pass the same tx so both writes commit together.
     const recorded = await audit.log({
       action: 'orders.create',
       resource: 'orders',
@@ -37,21 +34,10 @@ export async function createOrder(input: OrderInput, actor: { userId: string, re
       userId: actor.userId,
       requestId: actor.requestId,
     }, tx)
-    if (!recorded.success) {
-      await tx.rollback()
+    if (!recorded.success)
       return recorded
-    }
-    const committed = await tx.commit()
-    if (!committed.success) {
-      await tx.rollback()
-      return committed
-    }
     return core.ok(order)
-  }
-  catch (error) {
-    await tx.rollback()
-    return core.err(HaiCommonError.INTERNAL_ERROR, undefined, error)
-  }
+  })
 }
 ```
 
@@ -72,6 +58,8 @@ return core.ok({ url: link.data })
 ```
 
 Anyone who holds a signed URL can use it until it expires. Check that an authorized user can download, an unauthorized user cannot obtain the URL, and an expired URL fails. For a direct S3 upload, check that the object exists and has the expected size and type before associating it with an order. [Storage uploads and downloads](../function/storage.en.md#signed-urls)
+
+<a id="order-summary"></a>
 
 ## Send a scheduled order count
 
@@ -178,6 +166,8 @@ if (run.data.status !== 'success')
 ```
 
 If your only orders were created today, yesterday’s summary is 0. To check the boundaries, seed three orders in test data. Put one just before yesterday’s midnight, one exactly at yesterday’s midnight, and one at today’s midnight. Only the middle record should count. The execution log’s `result` holds the count and send receipt. The console returns `delivery.messageId` immediately. If `delivery.deferred` is `true`, check delivery status using `delivery.queueId`. In production, form a business key from the reporting date and recipient group. After a timeout, check delivery before sending again. [Notification channel settings](../configuration/reach.en.md) · [Scheduler tasks and receipts](../function/scheduler.en.md)
+
+<a id="order-feedback"></a>
 
 ## Give operators a place to report problems
 
