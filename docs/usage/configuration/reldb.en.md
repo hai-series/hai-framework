@@ -16,7 +16,9 @@ Wait for a successful database connection before starting modules that need it, 
 
 ## Configuration reference
 
-The required string field `type` accepts `sqlite`, `postgresql`, or `mysql`. Use the fields for the selected database. Operation logging applies to all three.
+| Field | Type | Requirement or default | Purpose |
+| --- | --- | --- | --- |
+| `type` | `sqlite`, `postgresql`, `mysql` | Required | Select one of the connection groups below. Each supports operation logging. |
 
 ### SQLite
 

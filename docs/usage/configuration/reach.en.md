@@ -32,12 +32,12 @@ These fields go inside a `providers[]` entry with `type: smtp`.
 
 | Field | Type | Required or default | Purpose |
 | --- | --- | --- | --- |
-| `host` | Nonempty string | Required | SMTP server hostname |
-| `port` | Integer, 1–65535 | `465` | Server port |
-| `secure` | Boolean | `true` | Start the connection using TLS |
-| `user` | String | Optional | Username used when SMTP authentication is enabled |
-| `pass` | String | Optional | SMTP password from the server's private environment |
-| `from` | Nonempty string | Required | Sender address the email service allows |
+| `providers[].host` | Nonempty string | Required | SMTP server hostname |
+| `providers[].port` | Integer, 1–65535 | `465` | Server port |
+| `providers[].secure` | Boolean | `true` | Start the connection using TLS |
+| `providers[].user` | String | Optional | Username used when SMTP authentication is enabled |
+| `providers[].pass` | String | Optional | SMTP password from the server's private environment |
+| `providers[].from` | Nonempty string | Required | Sender address the email service allows |
 
 ### Alibaba Cloud SMS
 
@@ -45,16 +45,16 @@ These fields go inside a `providers[]` entry with `type: aliyun-sms`.
 
 | Field | Type | Required or default | Purpose |
 | --- | --- | --- | --- |
-| `accessKeyId` | Nonempty string | Required | Alibaba Cloud AccessKey ID used for signing |
-| `accessKeySecret` | Nonempty string | Required | Signing secret from the server's private environment |
-| `signName` | Nonempty string | Required | Approved SMS signature |
-| `endpoint` | String | `dysmsapi.aliyuncs.com` | Hostname for direct delivery |
-| `templateCodes` | Map of nonempty strings to nonempty strings | Optional | Look up approved codes by Reach template name. Direct sends need a mapped code or an explicit `extra.templateCode` |
-| `gateway` | Object | Optional | Forward the signed request through a gateway |
-| `gateway.url` | HTTP(S) URL | Required with `gateway` | Full path. Omit credentials, query strings, and fragments |
-| `gateway.allowInsecureHttp` | Boolean | `false` | Allow plain HTTP on a trusted private network |
-| `gateway.headers` | Map of strings to strings | Optional | Additional gateway headers. The HTTP client manages headers such as `Host` and `Content-Length` |
-| `gateway.body` | String, array, or object | Optional | Strings are sent as supplied. Arrays and objects are serialized as JSON |
+| `providers[].accessKeyId` | Nonempty string | Required | Alibaba Cloud AccessKey ID used for signing |
+| `providers[].accessKeySecret` | Nonempty string | Required | Signing secret from the server's private environment |
+| `providers[].signName` | Nonempty string | Required | Approved SMS signature |
+| `providers[].endpoint` | String | `dysmsapi.aliyuncs.com` | Hostname for direct delivery |
+| `providers[].templateCodes` | Map of nonempty strings to nonempty strings | Optional | Look up approved codes by Reach template name. Direct sends need a mapped code or an explicit `extra.templateCode` |
+| `providers[].gateway` | Object | Optional | Forward the signed request through a gateway |
+| `providers[].gateway.url` | HTTP(S) URL | Required with `gateway` | Full path. Omit credentials, query strings, and fragments |
+| `providers[].gateway.allowInsecureHttp` | Boolean | `false` | Allow plain HTTP on a trusted private network |
+| `providers[].gateway.headers` | Map of strings to strings | Optional | Additional gateway headers. The HTTP client manages headers such as `Host` and `Content-Length` |
+| `providers[].gateway.body` | String, array, or object | Optional | Strings are sent as supplied. Arrays and objects are serialized as JSON |
 
 ### HTTP API
 
@@ -62,13 +62,13 @@ These fields go inside a `providers[]` entry with `type: api`.
 
 | Field | Type | Required or default | Purpose |
 | --- | --- | --- | --- |
-| `url` | HTTP(S) URL | Required | Address that accepts notifications |
-| `method` | `POST` or `PUT` | `POST` | HTTP method used for the notification |
-| `headers` | Map of strings to strings | Optional | Additional headers such as `X-Api-Key`. Reach sets `Idempotency-Key` |
-| `timeout` | Nonnegative integer, milliseconds | `10000` | Time allowed for a request. `0` cancels the request when the timer fires |
-| `redirect` | `error` or `follow` | `error` | Rejects redirects by default. `follow` is available with HTTPS enforcement off |
-| `requireHttps` | Boolean | Optional | `true` requires an HTTPS URL and `redirect: error` |
-| `idempotent` | Boolean | `false` | Tells Reach that the receiver saves request IDs and uses them to deduplicate. Reach uses this setting when deciding whether to retry a queued request with an uncertain outcome. See the [warehouse example](#reach-example-warehouse) |
+| `providers[].url` | HTTP(S) URL | Required | Address that accepts notifications |
+| `providers[].method` | `POST` or `PUT` | `POST` | HTTP method used for the notification |
+| `providers[].headers` | Map of strings to strings | Optional | Additional headers such as `X-Api-Key`. Reach sets `Idempotency-Key` |
+| `providers[].timeout` | Nonnegative integer, milliseconds | `10000` | Time allowed for a request. `0` cancels the request when the timer fires |
+| `providers[].redirect` | `error` or `follow` | `error` | Rejects redirects by default. `follow` is available with HTTPS enforcement off |
+| `providers[].requireHttps` | Boolean | Optional | `true` requires an HTTPS URL and `redirect: error` |
+| `providers[].idempotent` | Boolean | `false` | Tells Reach that the receiver saves request IDs and uses them to deduplicate. Reach uses this setting when deciding whether to retry a queued request with an uncertain outcome. See the [warehouse example](#reach-example-warehouse) |
 
 ### Templates
 

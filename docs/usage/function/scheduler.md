@@ -22,7 +22,7 @@ Scheduler 在 Node.js 服务中定时或手动运行任务。执行方式有三�
 
 ### 接入示例
 
-在 Node 项目中安装依赖，将代码保存为 `daily-summary.mts`，再运行 `node daily-summary.mts`。示例在内存 SQLite 中登记日结任务，通过 `init({ tasks, hooks })` 装配回调，手动执行后在日志中看到 `netCents: 1000`。 [配置入口](../configuration/scheduler.md#configuration-entry)
+在 Node 项目中安装依赖，将代码保存为 `daily-summary.mts`，再运行 `node daily-summary.mts`。示例用内存 SQLite 保存执行记录，通过 `init({ tasks, hooks })` 装配回调，手动执行后在日志中看到 `netCents: 1000`。 [配置入口](../configuration/scheduler.md#configuration-entry)
 
 ```sh
 pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
@@ -66,8 +66,9 @@ try {
 
   const run = await scheduler.trigger('daily-net-sales', { source: 'ops', idempotencyKey: 'net-sales-2026-11-24' })
   if (!run.success) throw new Error(run.error.message)
-  if (run.data.status === 'success')
-    core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
+  if (run.data.status !== 'success')
+    throw new Error(`Daily summary ended with status ${run.data.status}`)
+  core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
 }
 finally {
   await scheduler.close()

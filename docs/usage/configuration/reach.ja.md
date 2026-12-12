@@ -32,12 +32,12 @@
 
 | 項目 | 型 | 必須または既定値 | 用途 |
 | --- | --- | --- | --- |
-| `host` | 空でない文字列 | 必須 | SMTP サーバーのホスト名 |
-| `port` | 整数、1–65535 | `465` | サーバーのポート |
-| `secure` | 真偽値 | `true` | 接続の開始時から TLS を使うか |
-| `user` | 文字列 | 省略可 | SMTP 認証を使う場合のユーザー名 |
-| `pass` | 文字列 | 省略可 | サーバーの非公開環境から渡す SMTP パスワード |
-| `from` | 空でない文字列 | 必須 | メールサービスで許可された差出人アドレス |
+| `providers[].host` | 空でない文字列 | 必須 | SMTP サーバーのホスト名 |
+| `providers[].port` | 整数、1–65535 | `465` | サーバーのポート |
+| `providers[].secure` | 真偽値 | `true` | 接続の開始時から TLS を使うか |
+| `providers[].user` | 文字列 | 省略可 | SMTP 認証を使う場合のユーザー名 |
+| `providers[].pass` | 文字列 | 省略可 | サーバーの非公開環境から渡す SMTP パスワード |
+| `providers[].from` | 空でない文字列 | 必須 | メールサービスで許可された差出人アドレス |
 
 ### Alibaba Cloud SMS
 
@@ -45,16 +45,16 @@
 
 | 項目 | 型 | 必須または既定値 | 用途 |
 | --- | --- | --- | --- |
-| `accessKeyId` | 空でない文字列 | 必須 | 署名に使う Alibaba Cloud の AccessKey ID |
-| `accessKeySecret` | 空でない文字列 | 必須 | サーバーの非公開環境から渡す署名用の AccessKey Secret |
-| `signName` | 空でない文字列 | 必須 | 審査済みの SMS 署名 |
-| `endpoint` | 文字列 | `dysmsapi.aliyuncs.com` | 直接送信する場合のホスト名 |
-| `templateCodes` | キーと値が空でない文字列の対応表 | 省略可 | Reach のテンプレート名から審査済みコードを引く。直接送信では対応表か `extra.templateCode` でコードを指定する |
-| `gateway` | オブジェクト | 省略可 | 署名付きリクエストをゲートウェイへ転送する |
-| `gateway.url` | HTTP(S) URL | `gateway` を使う場合は必須 | パスを含む URL。認証情報、クエリ、フラグメントは含めない |
-| `gateway.allowInsecureHttp` | 真偽値 | `false` | 信頼できる内部ネットワークで平文 HTTP を許可する |
-| `gateway.headers` | 文字列から文字列への対応表 | 省略可 | ゲートウェイ向けの追加ヘッダー。`Host` や `Content-Length` は HTTP クライアントが管理する |
-| `gateway.body` | 文字列、配列、またはオブジェクト | 省略可 | 文字列はそのまま送る。配列とオブジェクトは JSON にする |
+| `providers[].accessKeyId` | 空でない文字列 | 必須 | 署名に使う Alibaba Cloud の AccessKey ID |
+| `providers[].accessKeySecret` | 空でない文字列 | 必須 | サーバーの非公開環境から渡す署名用の AccessKey Secret |
+| `providers[].signName` | 空でない文字列 | 必須 | 審査済みの SMS 署名 |
+| `providers[].endpoint` | 文字列 | `dysmsapi.aliyuncs.com` | 直接送信する場合のホスト名 |
+| `providers[].templateCodes` | キーと値が空でない文字列の対応表 | 省略可 | Reach のテンプレート名から審査済みコードを引く。直接送信では対応表か `extra.templateCode` でコードを指定する |
+| `providers[].gateway` | オブジェクト | 省略可 | 署名付きリクエストをゲートウェイへ転送する |
+| `providers[].gateway.url` | HTTP(S) URL | `gateway` を使う場合は必須 | パスを含む URL。認証情報、クエリ、フラグメントは含めない |
+| `providers[].gateway.allowInsecureHttp` | 真偽値 | `false` | 信頼できる内部ネットワークで平文 HTTP を許可する |
+| `providers[].gateway.headers` | 文字列から文字列への対応表 | 省略可 | ゲートウェイ向けの追加ヘッダー。`Host` や `Content-Length` は HTTP クライアントが管理する |
+| `providers[].gateway.body` | 文字列、配列、またはオブジェクト | 省略可 | 文字列はそのまま送る。配列とオブジェクトは JSON にする |
 
 ### HTTP API
 
@@ -62,13 +62,13 @@
 
 | 項目 | 型 | 必須または既定値 | 用途 |
 | --- | --- | --- | --- |
-| `url` | HTTP(S) URL | 必須 | 通知の受信先 |
-| `method` | `POST` または `PUT` | `POST` | 通知の送信に使う HTTP メソッド |
-| `headers` | 文字列から文字列への対応表 | 省略可 | `X-Api-Key` などの追加ヘッダー。`Idempotency-Key` は Reach が設定する |
-| `timeout` | 0 以上の整数、ミリ秒 | `10000` | リクエストごとの待機時間。`0` はタイマーが発火した時点で中止する |
-| `redirect` | `error` または `follow` | `error` | 既定でリダイレクトを拒否する。HTTPS を必須にしていない場合は `follow` を選べる |
-| `requireHttps` | 真偽値 | 省略可 | `true` で HTTPS URL と `redirect: error` を必須にする |
-| `idempotent` | 真偽値 | `false` | 受信側がリクエスト番号を保存し、重複した処理を防ぐことを Reach に伝えます。結果が不明なキュー項目を再試行するかの判定に使います。[倉庫通知の例](#reach-example-warehouse)を参照 |
+| `providers[].url` | HTTP(S) URL | 必須 | 通知の受信先 |
+| `providers[].method` | `POST` または `PUT` | `POST` | 通知の送信に使う HTTP メソッド |
+| `providers[].headers` | 文字列から文字列への対応表 | 省略可 | `X-Api-Key` などの追加ヘッダー。`Idempotency-Key` は Reach が設定する |
+| `providers[].timeout` | 0 以上の整数、ミリ秒 | `10000` | リクエストごとの待機時間。`0` はタイマーが発火した時点で中止する |
+| `providers[].redirect` | `error` または `follow` | `error` | 既定でリダイレクトを拒否する。HTTPS を必須にしていない場合は `follow` を選べる |
+| `providers[].requireHttps` | 真偽値 | 省略可 | `true` で HTTPS URL と `redirect: error` を必須にする |
+| `providers[].idempotent` | 真偽値 | `false` | 受信側がリクエスト番号を保存し、重複した処理を防ぐことを Reach に伝えます。結果が不明なキュー項目を再試行するかの判定に使います。[倉庫通知の例](#reach-example-warehouse)を参照 |
 
 ### テンプレート
 

@@ -14,14 +14,14 @@
 
 模块没有 SQL 表或 Redis 键。文件内容、MIME 类型和自定义属性保存到所选的本地目录或 S3 兼容存储。业务表可以用对象键指向其中的文件，例如保存用户头像的对象键。
 
-| 字段           | 用途                                                                                                           |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `key`          | 调用方定义的对象标识，支持路径层级，UTF-8 长度上限 1024 字节                                                   |
-| `size`         | 字节数                                                                                                         |
-| `contentType`  | MIME 类型，上传时可指定                                                                                        |
-| `lastModified` | 后端报告的修改时间。S3 上传回执记录应用收到写入成功响应的时间                                                    |
-| `etag`         | 用于校验缓存的标记。本地存储根据大小和修改时间生成，S3 由服务端返回。要校验文件内容，请使用 `storage.checksum` |
-| `metadata`     | 自定义字符串键值映射，上传时可提供                                                                             |
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `key` | `string` | 业务对象键，最多 1024 个 UTF-8 字节。S3 返回给应用的键已去掉配置的前缀 |
+| `size` | `number` | 文件字节数 |
+| `contentType` | `string` | MIME 类型，上传时可指定 |
+| `lastModified` | `Date` | 修改时间。S3 上传回执用应用收到成功响应的时间 |
+| `etag` | `string`，可选 | 缓存校验标记。本地按大小和修改时间生成，S3 由服务端返回。内容校验用 `storage.checksum` |
+| `metadata` | `Record<string, string>`，可选 | 上传时提供的业务属性 |
 
 使用 S3 时，文件内容、MIME 类型和自定义属性写入配置的桶，保存多久及是否保留旧版本由桶的设置决定。S3 可按指定有效期生成访问链接。本地文件及 metadata 的路径见下方示例；内部 metadata 文件和上传临时文件不会列为业务对象。
 
@@ -29,7 +29,7 @@
 
 ### 文件的基本信息
 
-文件列表和文件详情用这份信息告诉应用文件在哪里、多大、是什么类型，不必下载正文。
+调用 `storage.file.head("reports/order-42.txt")` 后，读取成功结果的 `data` 即可拿到 `FileMetadata`。下面摘录其中几个字段。
 
 ```json
 {
@@ -43,7 +43,35 @@
 }
 ```
 
-reports/order-42.txt 是一个5字节的文本文件；lastModified 在代码里是 Date，JSON 显示为 UTC 日期字符串。
+这是一个 5 字节的文件。`lastModified` 在代码里是 `Date`，序列化为 JSON 后是 UTC 时间字符串。
+
+<a id="listing-page"></a>
+
+### 目录的一页结果
+
+用 [`storage.dir.list`](../function/storage.md#directories) 查询 `{ prefix: 'reports/', delimiter: '/', maxKeys: 2 }`，假设该目录只有这个文件和一个有内容的子目录。下面是本地存储返回的 `ListResult`。
+
+| 字段 | 类型 | 读取方式 |
+| --- | --- | --- |
+| `files` | `FileMetadata[]` | 本地按扩展名推断 MIME 类型，省略 `etag`。S3 的类型固定为 `application/octet-stream`，可能带 `etag`。两者都省略自定义 `metadata`，要读上传属性请另调 `head` |
+| `commonPrefixes` | `string[]` | 按分隔符折叠的子路径。文件和子路径合计占用 `maxKeys` 个名额（1–1000，默认 1000） |
+| `isTruncated` | `boolean` | `true` 表示还有下一页 |
+| `nextContinuationToken` | `string`，可选 | 有下一页时，把此值传给 `continuationToken`，保持后端、前缀与分隔符不变 |
+
+```json
+{
+  "files": [
+    {
+      "key": "reports/order-42.txt",
+      "size": 5,
+      "contentType": "text/plain",
+      "lastModified": "2026-11-17T00:00:00.000Z"
+    }
+  ],
+  "commonPrefixes": ["reports/2026/"],
+  "isTruncated": false
+}
+```
 
 ### 一次读取打开的对象
 

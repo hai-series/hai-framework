@@ -14,21 +14,31 @@ Core で `config/_cache.yml` を読み込み、キャッシュ設定を `cache.i
 
 ## 設定一覧
 
-| 項目 | 既定値・必須条件 | 用途 |
-| --- | --- | --- |
-| `type` | 必須 | `memory` または `redis` を選択。 |
-| `url` | 省略可 | 認証情報と論理データベース番号を含められる `redis://` または `rediss://` の URL。 |
-| `password` | 省略可 | 単体、Cluster、または Sentinel が検出したデータノードの認証パスワード。サーバーの環境変数に保持。 |
-| `host`, `port` | `localhost`, `6379` | 単体 Redis のアドレスとポート（1–65535 の整数）。 |
-| `db` | `0` | 単体の host/port 接続および Sentinel で使う論理データベース（0–15 の整数）。URL 接続では URL 内の番号、Cluster では 0 を使用。 |
-| `cluster` | 省略可 | 空でないノード一覧で Cluster を有効化。各ノードの `host` と `port`（1–65535）は必須。 |
-| `sentinel` | 省略可 | 監視対象の `name` と一つ以上のノードを含む `sentinels` が必須。各ノードで `host` と `port`（1–65535）を指定。 |
-| `connectTimeout` | `10000` | 接続タイムアウト（ミリ秒）。 |
-| `commandTimeout` | `5000` | 通常コマンドのタイムアウト（ミリ秒）。`blpop` と `brpop` の Redis 側の待機時間は呼び出し時の `timeout` で指定。 |
-| `keyPrefix` | 省略可 | アプリのキーを区分する接頭辞。検索パターンはアプリのキーを指定。 |
-| `tls` | `false` | TLS を有効化。 |
-| `readOnly` | `false` | 単体または Sentinel が検出したデータノードへの接続時に Redis の `READONLY` を送信。書き込み権限は Redis ACL が管理。Cluster ではノードの役割に応じてこの設定を管理し、既定でプライマリから読み取る。 |
-| `maxRetries`, `retryDelay` | `3`, `50` | 再試行上限と待機時間の基準値（ミリ秒）。いずれも非負の整数で、接続の再試行時は基準値に試行回数を掛ける。 |
+`type: memory` が使うのは `type` のみです。残りは `type: redis` で使用します。接続先は空でない `url`、空でない `cluster`、`sentinel`、`host` と `port` の順で選びます。切り替えるときは `HAI_CACHE_URL` などの環境変数も確認します。
+
+| 項目 | 型と制約 | 必須条件・既定値 | 用途 |
+| --- | --- | --- | --- |
+| `type` | `memory` または `redis` | 必須 | プロセス内メモリか Redis を選択。 |
+| `url` | 文字列 | 省略可 | `redis://` または `rediss://` の URL で認証情報と DB 番号を指定。 |
+| `host` | 文字列 | `localhost` | 単体接続のホスト。 |
+| `port` | 整数 1〜65535 | `6379` | 単体接続のポート。 |
+| `password` | 文字列 | 省略可 | 単体、Cluster、Sentinel が検出したデータノードのパスワード。 |
+| `db` | 整数 0〜15 | `0` | 単体と Sentinel の DB 番号。Cluster は 0。 |
+| `cluster` | ノード配列 | 省略可 | 空でない場合は Cluster を使用。 |
+| `cluster[].host` | 文字列 | ノードごとに必須 | 初期接続先。 |
+| `cluster[].port` | 整数 1〜65535 | ノードごとに必須 | 初期接続ポート。 |
+| `sentinel` | オブジェクト | 省略可 | Sentinel でプライマリを検出。 |
+| `sentinel.name` | 文字列 | Sentinel で必須 | 監視対象のプライマリ名。 |
+| `sentinel.sentinels` | 1 件以上の配列 | Sentinel で必須 | Sentinel のアドレス一覧。 |
+| `sentinel.sentinels[].host` | 文字列 | ノードごとに必須 | Sentinel のホスト名。 |
+| `sentinel.sentinels[].port` | 整数 1〜65535 | ノードごとに必須 | Sentinel のポート。 |
+| `connectTimeout` | 非負整数、ミリ秒 | `10000` | 接続タイムアウト。 |
+| `commandTimeout` | 非負整数、ミリ秒 | `5000` | 通常のコマンド用。`blpop` と `brpop` の待機は呼び出し時の `timeout` で指定。 |
+| `keyPrefix` | 文字列 | 省略可 | キーの接頭辞。テンプレートは `hai:` を使用。 |
+| `tls` | 真偽値 | `false` | TLS を有効化。 |
+| `maxRetries` | 非負整数 | `3` | 要求の再試行と再接続の上限。 |
+| `retryDelay` | 非負整数、ミリ秒 | `50` | 再試行回数を掛けた時間だけ再接続を待機。 |
+| `readOnly` | 真偽値 | `false` | 単体と Sentinel のデータ接続で `READONLY` を送信。Cluster は役割ごとに管理し、既定でプライマリから読み取ります。書き込み権限は Redis ACL で管理します。 |
 
 <a id="configuration-examples"></a>
 

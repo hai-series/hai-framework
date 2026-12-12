@@ -4,7 +4,7 @@
 
 [English](vecdb.en.md) · [日本語](vecdb.ja.md)
 
-[配置手册](README.md)
+[配置手册](README.md) · [API 参考](../function/vecdb.md) · [数据结构](../data/vecdb.md)
 
 <a id="configuration-entry"></a>
 
@@ -18,36 +18,30 @@
 
 ## 配置清单
 
-选 `type: qdrant` 时，省略 `url` 会连接 `http://localhost:6333`；使用远程服务时填写实际地址，其他后端的连接字段不适用。
+把下列字段直接写在 `config/_vecdb.yml` 顶层。`type` 决定哪些字段有效。例如 Qdrant 的连接地址写作 `url`。重启后核对 `vecdb.config` 中的类型和目标地址，避免输出凭据。
 
-| 配置项                   | 适用条件        | 默认值/必填               | 说明                                                                                            |
-| ------------------------ | --------------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `type`                   | `type=lancedb`  | 必填                      | 此处填写 `"lancedb"`                                                                            |
-| `path`                   | `type=lancedb`  | 必填                      | 嵌入式 LanceDB 的本地持久化目录。多节点的同名目录彼此独立                                       |
-| `metric`                 | `type=lancedb`  | `"cosine"`                | 距离度量。可填 `"cosine"`、`"euclidean"`、`"dot"`                                               |
-| `type`                   | `type=pgvector` | 必填                      | 此处填写 `"pgvector"`                                                                           |
-| `url`                    | `type=pgvector` | 可省略                    | PostgreSQL 连接串，优先于分开填写的连接参数                                                     |
-| `host`                   | `type=pgvector` | `"localhost"`             | 主机                                                                                            |
-| `port`                   | `type=pgvector` | `5432`                    | 端口。可填整数，1–65535                                                                         |
-| `database`               | `type=pgvector` | 必填                      | 数据库名称。可填字符串，至少 1 个字符                                                           |
-| `user`                   | `type=pgvector` | 可省略                    | 用户名                                                                                          |
-| `password`               | `type=pgvector` | 可省略                    | 密码                                                                                            |
-| `indexType`              | `type=pgvector` | `"hnsw"`                  | 索引类型。可填 `"ivfflat"`、`"hnsw"`                                                            |
-| `metric`                 | `type=pgvector` | `"cosine"`                | 距离度量。可填 `"cosine"`、`"euclidean"`、`"dot"`                                               |
-| `tablePrefix`            | `type=pgvector` | `"vec_"`                  | 表名前缀                                                                                        |
-| `type`                   | `type=qdrant`   | 必填                      | 此处填写 `"qdrant"`                                                                             |
-| `url`                    | `type=qdrant`   | `"http://localhost:6333"` | Qdrant 的 HTTP(S) 服务地址                                                                      |
-| `apiKey`                 | `type=qdrant`   | 可省略                    | Qdrant 的 API 密钥                                                                              |
-| `metric`                 | `type=qdrant`   | `"cosine"`                | 距离度量。可填 `"cosine"`、`"euclidean"`、`"dot"`                                               |
-| `type`                   | `type=chroma`   | 必填                      | 此处填写 `"chroma"`                                                                             |
-| `path`                   | `type=chroma`   | 可省略                    | 本地持久化路径（嵌入式模式：提供且无 url 时自动拉起本地服务）                                   |
-| `url`                    | `type=chroma`   | 可省略                    | Chroma 的 HTTP(S) 根端点，优先于 `host` 和 `port`。填写服务地址，不带凭据、路径前缀、查询或片段 |
-| `host`                   | `type=chroma`   | `"localhost"`             | 主机                                                                                            |
-| `port`                   | `type=chroma`   | `8000`                    | 端口。可填整数，1–65535                                                                         |
-| `apiKey`                 | `type=chroma`   | 可省略                    | 自托管 Chroma 或兼容网关使用的 `Authorization` Bearer token，空串表示未配置                     |
-| `serverCommand`          | `type=chroma`   | `"chroma"`                | 拉起本地服务的可执行命令                                                                        |
-| `startupTimeout`         | `type=chroma`   | `30000`                   | 拉起本地服务的就绪等待超时（毫秒，默认 30000）。正整数                                          |
-| `metric`                 | `type=chroma`   | `"cosine"`                | 距离度量。可填 `"cosine"`、`"euclidean"`、`"dot"`                                               |
+| 配置项 | 类型与适用条件 | 必填或默认值 | 用途 |
+| --- | --- | --- | --- |
+| `type` | `lancedb`、`pgvector`、`qdrant`、`chroma` | 必填 | 选择一个后端。 |
+| `metric` | `cosine`、`euclidean`、`dot` | `cosine` | 新建集合时的默认距离度量，显式集合参数优先。不会修改已有集合。 |
+| `path` | LanceDB，非空字符串 | 必填 | 本地持久化目录。不同机器上同名目录的数据彼此独立。 |
+| `url` | pgvector，字符串 | 可省略 | 非空时使用 PostgreSQL 连接串，忽略分开填写的连接参数。 |
+| `database` | pgvector，非空字符串 | 即使有 `url` 也必填 | 通过配置校验所需的数据库名，使用 URL 时请保持两者一致。 |
+| `host` | pgvector，字符串 | `localhost` | 分开配置时的主机。 |
+| `port` | pgvector，整数 1–65535 | `5432` | PostgreSQL 端口。 |
+| `user` | pgvector，字符串 | 可省略 | 数据库用户。 |
+| `password` | pgvector，字符串 | 可省略 | 数据库密码，由服务端私有环境提供。 |
+| `indexType` | pgvector，`hnsw` 或 `ivfflat` | `hnsw` | 新建集合使用的向量索引。 |
+| `tablePrefix` | pgvector，字符串 | `vec_` | 拼在集合名前的表名前缀。 |
+| `url` | Qdrant，URL | `http://localhost:6333` | 服务 HTTP(S) 地址。 |
+| `apiKey` | Qdrant，字符串 | 可省略 | 服务凭据。 |
+| `url` | Chroma，HTTP(S) 根地址 | 可省略 | 优先于 `path` 和主机端口。不能有凭据、路径前缀、查询或片段。 |
+| `path` | Chroma，字符串 | 可省略 | 提供路径且没有 `url` 时启动本地服务，用此目录保存数据。 |
+| `host` | Chroma，字符串 | `localhost` | 省略 URL 时的主机。 |
+| `port` | Chroma，整数 1–65535 | `8000` | 省略 URL 时的端口。 |
+| `apiKey` | Chroma，可打印 ASCII 字符串，不含空格 | 可省略 | Bearer 凭据，空串表示不发送。 |
+| `serverCommand` | Chroma，字符串 | `chroma` | 启动本地 Chroma 的可执行命令。 |
+| `startupTimeout` | Chroma，正整数，毫秒 | `30000` | 等待本地服务就绪的上限。 |
 
 <a id="operation-logging"></a>
 

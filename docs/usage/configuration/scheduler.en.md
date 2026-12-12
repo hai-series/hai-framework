@@ -12,14 +12,16 @@ Load `config/_scheduler.yml` and connect RelDB before initializing the scheduler
 
 ## Configuration reference
 
+| Field | Type and unit | When omitted | Purpose |
+| --- | --- | --- | --- |
+| `enableDb` | Only `true` | `true` | Save execution state in the initialized RelDB. |
+| `tickInterval` | Integer, 100–2147483647 ms | `1000` | Interval between scans for due tasks. |
+| `leaseMs` | Integer, 1000–86400000 ms | `300000` | Lease duration after a claim or renewal. |
+| `nodeId` | Nonempty string | Generated UUID | Identify the worker in diagnostics. |
+| `retentionDays` | Positive integer, days | No age limit | Expire logs by the start time of each attempt, `started_at`. |
+| `maxLogs` | Positive integer, rows | No row limit | Across all tasks, keep the newest N rows by `started_at` then `id`, both descending. |
 
-| Field | Default or requirement | Meaning |
-| --- | --- | --- |
-| `enableDb` | `true` | Store task schedules and execution state in the database. The only accepted value is `true`. |
-| `tickInterval` | `1000` | Interval between scans for work. Integer from 100 to 2147483647 milliseconds. |
-| `leaseMs` | `300000` (5 minutes) | How long the current node retains ownership after each claim or renewal. Integer from 1000 to 86400000 milliseconds. |
-| `nodeId` | UUID | Node identifier. The process generates one when omitted. |
-| `maxLogs`, `retentionDays` | Optional | Delete old logs by record cap or age. Neither limit is applied when omitted. |
+After saving logs, cleanup applies the age limit and then the row limit to `hai_scheduler_logs`. With 30 days and 1000 rows, 1200 entries from the last 30 days leave the newest 1000. Task definitions and [execution receipts](../data/scheduler.en.md#table-hai-scheduler-executions) remain available.
 
 <a id="execution-lease"></a>
 

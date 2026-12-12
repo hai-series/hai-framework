@@ -4,15 +4,13 @@
 
 [Data reference index](README.en.md) · [Configuration](../configuration/scheduler.en.md) · [API reference](../function/scheduler.en.md)
 
-Scheduler nodes share a database for task definitions and execution receipts. For example, scheduled and manual runs of a daily report share task ownership, and operators can look up individual attempt results.
+Scheduler nodes share a database for definitions saved by `register` and execution receipts from both registered and configured tasks. For example, scheduled and manual runs of a daily report share task ownership, and operators can look up individual attempt results.
 
 <a id="tables"></a>
 
 ## Database
 
-With database persistence enabled, Scheduler stores schedules, execution claims and results in [RelDB](reldb.en.md). Task timestamps are shown as dates. Execution and log times use Unix milliseconds.
-
-The module uses 3 tables.
+Connect [RelDB](reldb.en.md) before calling `scheduler.init()`. The scheduler prepares three shared tables at startup. Task timestamps are shown as dates. Execution and log times use Unix milliseconds.
 
 | Table | Purpose |
 | --- | --- |
@@ -23,6 +21,10 @@ The module uses 3 tables.
 <a id="table-hai-scheduler-tasks"></a>
 
 ### `hai_scheduler_tasks`
+
+`scheduler.register(task)` stores a definition here on success. The [order summary tutorial](../getting-started/develop.en.md#order-summary) supplies `tasks` to `scheduler.init()`, which loads definitions into the current process only. Even with an empty table, `scheduler.tasks.get('orders-daily-summary')` finds that task in the process. Each worker installs its own `hooks`. Both sources use the following two tables for executions and logs.
+
+The table uses RelDB logical types. SQLite stores `TIMESTAMP` as Unix milliseconds, `BOOLEAN` as 0 or 1 and `JSON` as text. Date strings show the equivalent instant.
 
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -100,7 +102,7 @@ Renewal, retry, and completion take `row.occurrenceId` from the claimed record a
 | `active_task` | `TEXT` | Yes | — | Task ID held by the current execution. Only one record can hold it. | `daily-report` |
 | `status` | `TEXT` | No | — | Current state of the execution. | `running` |
 | `owner` | `TEXT` | Yes | — | Identifier of the worker that claimed the execution. | `node-1:<claim-token>` |
-| `snapshot` | `JSON` | No | — | Task definition at first claim. Persisted definitions also carry an internal row ID to distinguish a later registration with the same task ID. | `{"id":"daily-report"}` |
+| `snapshot` | `JSON` | No | — | Task definition at first claim. Persisted definitions also carry an internal row ID to distinguish a later registration with the same task ID. | `{"id":"daily-report","name":"Daily report","cron":"0 0 * * *","definitionRowId":1}` |
 | `trigger_json` | `JSON` | No | — | Trigger type and source. The example shows an excerpt. | `{"type":"scheduled","source":null,"minute":29914560}` |
 | `log_json` | `JSON` | Yes | — | Final receipt, or the earliest retry time on the database clock while waiting. | `{"retryAt":1794873665000}` |
 | `logs_json` | `JSON` | Yes | — | Logs for completed attempts. Each log has a `result`, set to `null` when there is no recordable result. Takeover preserves these logs for repair after the final commit. | `NULL` |
@@ -177,3 +179,21 @@ Keep results, duration and diagnostics for management views; logs do not control
 ```
 
 This is B's second attempt. It starts at 00:01:05 and succeeds 125 milliseconds later. The log has its own `id` and refers to ledger row `X` through `occurrence_id`.
+
+<a id="task-receipt"></a>
+
+## Read an execution receipt
+
+`scheduler.trigger()` returns `HaiResult<TaskExecutionLog>`. Check `success` first. This excerpt from `data` shows an execution outcome and its independent log status.
+
+```json
+{
+  "taskId": "daily-net-sales",
+  "triggerType": "manual",
+  "status": "success",
+  "result": { "netCents": 1000 },
+  "persistence": { "status": "persisted" }
+}
+```
+
+The [quick start](../function/scheduler.en.md#quick-start) subtracts 200 refunded cents from 1200 cents. Other outcomes are `failed`, `interrupted` and `unknown`. With `persistence.status: "pending"`, let the scheduler repair the log without repeating the sale calculation. With `unconfirmed`, a final log is unconfirmed. Investigate the occurrence first.

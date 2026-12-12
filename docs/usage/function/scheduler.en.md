@@ -22,7 +22,7 @@ Scheduler runs timed and manual jobs in Node.js. A task can call an HTTP endpoin
 
 ### Example
 
-Install the dependencies in a Node project. Save the code as `daily-summary.mts` and run `node daily-summary.mts`. It registers an in-memory SQLite task with `init({ tasks, hooks })`. The manual run logs `netCents: 1000`. [Configuration entry](../configuration/scheduler.en.md#configuration-entry)
+Install the dependencies in a Node project. Save the code as `daily-summary.mts` and run `node daily-summary.mts`. It loads the task into the process with `init({ tasks, hooks })` and stores the execution in SQLite. The manual run logs `netCents: 1000`. [Configuration entry](../configuration/scheduler.en.md#configuration-entry)
 
 ```sh
 pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
@@ -66,8 +66,9 @@ try {
 
   const run = await scheduler.trigger('daily-net-sales', { source: 'ops', idempotencyKey: 'net-sales-2026-11-24' })
   if (!run.success) throw new Error(run.error.message)
-  if (run.data.status === 'success')
-    core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
+  if (run.data.status !== 'success')
+    throw new Error(`Daily summary ended with status ${run.data.status}`)
+  core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
 }
 finally {
   await scheduler.close()

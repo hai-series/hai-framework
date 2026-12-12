@@ -4,7 +4,7 @@
 
 [データ構造一覧](README.ja.md) · [設定](../configuration/scheduler.ja.md) · [API リファレンス](../function/scheduler.ja.md)
 
-Scheduler のノードはタスク定義と実行の受領情報を共有データベースに保存します。たとえば日次レポートの定期実行と手動実行は同じ実行枠を使い、管理者は各試行の結果を調べられます。
+共有データベースには `register` で登録したタスクの定義と、すべてのタスクの実行記録が保存されます。たとえば日次レポートの定期実行と手動実行は同じ実行枠を使い、管理者は各試行の結果を調べられます。
 
 <a id="tables"></a>
 
@@ -12,9 +12,7 @@ Scheduler のノードはタスク定義と実行の受領情報を共有デー�
 
 ## データベース
 
-永続化を有効にすると、Scheduler は予定、実行の占有、結果を [RelDB](reldb.ja.md) に保存します。タスクの時刻は日時、実行とログの時刻は Unix ミリ秒で示します。
-
-モジュールは 3 テーブルを使用します。
+[RelDB](reldb.ja.md) に接続した後に `scheduler.init()` を呼び、共有テーブルを 3 つ準備します。タスクの時刻は日時、実行とログの時刻は Unix ミリ秒で示します。
 
 | テーブル | 用途 |
 | --- | --- |
@@ -25,6 +23,10 @@ Scheduler のノードはタスク定義と実行の受領情報を共有デー�
 <a id="table-hai-scheduler-tasks"></a>
 
 ### `hai_scheduler_tasks`
+
+`scheduler.register(task)` が成功すると定義がこの表に保存されます。[注文集計の例](../getting-started/develop.ja.md#order-summary)のように `scheduler.init()` に渡す `tasks` はプロセス内に読み込まれます。表が空でもそのプロセスでは `scheduler.tasks.get('orders-daily-summary')` で確認できます。`hooks` は各ノードで設定します。どちらの方法でも実行とログは後の 2 表に記録します。
+
+表は RelDB の論理型を使います。SQLite では `TIMESTAMP` は Unix ミリ秒の整数、`BOOLEAN` は 0 または 1、`JSON` はテキストです。日時の文字列は同じ時刻を表します。
 
 | 項目 | 型 | NULL | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
@@ -101,7 +103,7 @@ daily-report は UTC 毎日0時です。idempotent:true だけで外部副作用
 | `active_task` | `TEXT` | 可 | — | 実行が占有しているタスク ID。一つの行だけが同じ値を持てます。 | `daily-report` |
 | `status` | `TEXT` | 不可 | — | 今回の実行状態。 | `running` |
 | `owner` | `TEXT` | 可 | — | 実行を取得したノードの識別子。 | `node-1:<claim-token>` |
-| `snapshot` | `JSON` | 不可 | — | 最初の取得時のタスク定義。永続化された定義には内部行 ID も入り、削除後に同じタスク ID で再登録した定義を区別します。 | `{"id":"daily-report"}` |
+| `snapshot` | `JSON` | 不可 | — | 最初の取得時のタスク定義。永続化された定義には内部行 ID も入り、削除後に同じタスク ID で再登録した定義を区別します。 | `{"id":"daily-report","name":"Daily report","cron":"0 0 * * *","definitionRowId":1}` |
 | `trigger_json` | `JSON` | 不可 | — | 起動方法と出所。例は抜粋。 | `{"type":"scheduled","source":null,"minute":29914560}` |
 | `log_json` | `JSON` | 可 | — | 確定した受領情報。再試行待ちの間は DB 時刻で最短の再試行時刻を保存します。 | `{"retryAt":1794873665000}` |
 | `logs_json` | `JSON` | 可 | — | 完了した試行のログ。各ログは `result` を持ち、記録できる結果がない場合は `null` を保存します。引き継ぎ時にもログを保持し、最終確定後にログテーブルを補完できます。 | `NULL` |
@@ -178,3 +180,21 @@ node-1 が daily-report を実行中です。資格の期限切れは外部操�
 ```
 
 B の二回目の試行です。00:01:05 に開始し、125 ミリ秒後に成功しました。ログには固有の `id` があり、`occurrence_id` で台帳の行 `X` を参照します。
+
+<a id="task-receipt"></a>
+
+## 実行結果の確認
+
+`scheduler.trigger()` は `HaiResult<TaskExecutionLog>` を返します。まず `success` を確認します。次の `data` の抜粋では業務結果とログの保存状態を別々に読み取ります。
+
+```json
+{
+  "taskId": "daily-net-sales",
+  "triggerType": "manual",
+  "status": "success",
+  "result": { "netCents": 1000 },
+  "persistence": { "status": "persisted" }
+}
+```
+
+[最小例](../function/scheduler.ja.md#quick-start)は 1200 セントから返金 200 セントを引きます。ほかの実行結果は `failed`、`interrupted`、`unknown` です。`persistence.status` が `pending` の場合は集計をやり直さず、ログの再保存を待ちます。`unconfirmed` では最終ログを確認できないため、先に実行 ID で調べます。

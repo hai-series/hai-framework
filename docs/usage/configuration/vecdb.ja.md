@@ -12,17 +12,30 @@
 
 ## 設定一覧
 
+以下の項目は `config/_vecdb.yml` の最上位に書きます。例えば Qdrant の接続先は `url` に指定します。再起動後に `vecdb.config` で種類と接続先を確認し、認証情報の出力は避けます。
 
-| 項目 | 既定値・必須条件 | 用途 |
-| --- | --- | --- |
-| `type`, `metric` | Required, `cosine` | `lancedb`、`pgvector`、`qdrant`、`chroma` と既定の距離尺度を選択。 |
-| `lancedb.path` | 必須 | LanceDB 使用時に `path` で渡すローカルディレクトリ。 |
-| `pgvector.host`, `port`, `database` | `localhost`, `5432`, required database | 接続項目。`url`、`user`、`password` も任意で指定可能。 |
-| `pgvector.indexType`, `tablePrefix` | `hnsw`, `vec_` | ベクトル索引の方式とテーブルの接頭辞。 |
-| `qdrant.url`, `apiKey` | `http://localhost:6333`, optional key | 外部サービスの URL と認証情報。 |
-| `chroma.host`, `port`, `serverCommand`, `startupTimeout` | `localhost`, `8000`, `chroma`, `30000` | Chroma の接続先とローカル起動設定。`path`、`url`、`apiKey` は任意。 |
-
-表のプロバイダー名は対象を示します。項目は選んだ設定オブジェクトに直接書きます。
+| 項目 | 型と対象 | 必須条件・既定値 | 用途 |
+| --- | --- | --- | --- |
+| `type` | `lancedb`、`pgvector`、`qdrant`、`chroma` | 必須 | バックエンドを 1 つ選びます。 |
+| `metric` | `cosine`、`euclidean`、`dot` | `cosine` | 新規コレクションの既定の距離尺度です。作成時の指定が優先され、既存の尺度は変わりません。 |
+| `path` | LanceDB、空でない文字列 | 必須 | ローカルの保存先です。別のマシンの同名ディレクトリとは共有されません。 |
+| `url` | pgvector、文字列 | 省略可 | 空でない接続文字列が個別の接続設定に優先します。 |
+| `database` | pgvector、空でない文字列 | `url` 指定時も必須 | 検証に必要な DB 名です。URL の DB 名と揃えます。 |
+| `host` | pgvector、文字列 | `localhost` | 個別設定時のホスト名。 |
+| `port` | pgvector、整数 1〜65535 | `5432` | PostgreSQL ポート。 |
+| `user` | pgvector、文字列 | 省略可 | DB ユーザー名。 |
+| `password` | pgvector、文字列 | 省略可 | サーバーの非公開環境から渡すパスワード。 |
+| `indexType` | pgvector、`hnsw` または `ivfflat` | `hnsw` | 新規コレクションの索引方式。 |
+| `tablePrefix` | pgvector、文字列 | `vec_` | コレクション名の前に付けるテーブル名の接頭辞。 |
+| `url` | Qdrant、URL | `http://localhost:6333` | HTTP(S) 接続先。 |
+| `apiKey` | Qdrant、文字列 | 省略可 | サービスの認証情報。 |
+| `url` | Chroma、HTTP(S) オリジン | 省略可 | `path` とホスト、ポートより優先。認証情報、パス接頭辞、クエリ、フラグメントは使用できません。 |
+| `path` | Chroma、文字列 | 省略可 | `url` がなくパスがある場合、ローカルサービスを起動してこのディレクトリに保存します。 |
+| `host` | Chroma、文字列 | `localhost` | URL 省略時のホスト。 |
+| `port` | Chroma、整数 1〜65535 | `8000` | URL 省略時のポート。 |
+| `apiKey` | Chroma、空白を除く表示可能な ASCII 文字 | 省略可 | Bearer トークン。空文字列なら送信しません。 |
+| `serverCommand` | Chroma、文字列 | `chroma` | ローカルサービスの起動コマンド。 |
+| `startupTimeout` | Chroma、正の整数、ミリ秒 | `30000` | ローカル起動の待ち時間の上限。 |
 
 <a id="operation-logging"></a>
 

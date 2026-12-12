@@ -327,7 +327,7 @@ Local と S3 の `maxKeys` は 1〜1000 の整数です。接頭辞、区切り�
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `storage.dir.list(options?)` | プレフィックス内をページ取得 | 任意の `options: ListOptions` で範囲とページを指定します。[一覧フィールド](#storage-list-options)を参照。 | `ListResult` | `await storage.dir.list({ prefix: 'backup/' })` |
+| `storage.dir.list(options?)` | プレフィックス内をページ取得 | 任意の `options: ListOptions` で範囲とページを指定します。[一覧フィールド](#storage-list-options)を参照。 | [`ListResult`](../data/storage.ja.md#listing-page) | `await storage.dir.list({ prefix: 'backup/' })` |
 | `storage.dir.delete(prefix)` | プレフィックス内を削除 | `prefix: string` は必須。オブジェクトキーの先頭が一致するものを削除。空文字列はすべてのキーに一致 | `void` | `await storage.dir.delete('backup/')` |
 
 <a id="storage-list-options"></a>

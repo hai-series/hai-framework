@@ -6,7 +6,7 @@
 
 [数据结构索引](README.md) · [模块配置](../configuration/scheduler.md) · [功能说明](../function/scheduler.md)
 
-调度节点用共享数据库保存任务定义和执行回执。例如日报的定时触发和手动触发共用一个任务占用标记，管理员仍可分别查询每次尝试的结果。
+调度节点用共享数据库保存通过 `register` 注册的任务定义，以及各类任务的执行回执。例如日报的定时触发和手动触发共用一个任务占用标记，管理员仍可分别查询每次尝试的结果。
 
 <a id="tables"></a>
 
@@ -15,8 +15,6 @@
 ## 数据库
 
 应用先连接 [RelDB](reldb.md)，再调用 `scheduler.init()` 准备三张共享表。任务表的时间用日期时间展示，执行表和日志表的时间用 Unix 毫秒。
-
-模块使用 3 张表。
 
 | 表名 | 用途 |
 | --- | --- |
@@ -27,6 +25,10 @@
 <a id="table-hai-scheduler-tasks"></a>
 
 ### `hai_scheduler_tasks`
+
+`scheduler.register(task)` 成功会在这里保存定义。相反，[订单汇总教程](../getting-started/develop.md#order-summary)把 `tasks` 交给 `scheduler.init()`，定义只加载到当前进程。即使这张表为空，`scheduler.tasks.get('orders-daily-summary')` 也能在该进程查到任务。每个执行节点都要装配自己的 `hooks`，两种来源的执行和日志都写到后面两张表。
+
+下表使用 RelDB 逻辑类型。SQLite 的 `TIMESTAMP` 是 Unix 毫秒整数，`BOOLEAN` 是 0 或 1，`JSON` 是文本。日期字符串表示同一个时刻。
 
 | 字段 | 类型 | 可空 | 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- | --- |
@@ -75,7 +77,7 @@ daily-report 每天 UTC 零点执行，参数指向 report-42。idempotent:true 
 
 ### `hai_scheduler_executions`
 
-**同一次触发只占一行，任务完成后仍保留。** `occurrence_id` 是这行的固定编号，`owner` 是当前领取者的执行凭据。成功、失败或确定跳过后释放 `active_task`。结果为 `unknown` 时保留占用，等待人工核对。日志清理只作用于日志表，执行账本仍可用来取回回执和补写日志。
+**同一次触发只占一行，任务完成后仍保留。** `occurrence_id` 是这行的固定编号，`owner` 是当前领取者的执行凭据。成功、失败、中断或人工确认丢弃后释放 `active_task`。结果为 `unknown` 时保留占用，等待人工核对。日志清理只作用于日志表，执行账本仍可用来取回回执和补写日志。
 
 <a id="occurrence-identity"></a>
 
@@ -102,12 +104,12 @@ daily-report 每天 UTC 零点执行，参数指向 report-42。idempotent:true 
 | `task_id` | `TEXT` | 否 | — | 对应任务 ID。 | `daily-report` |
 | `active_task` | `TEXT` | 是 | — | 当前占用的任务 ID。同一任务只有一条记录可填这个值。 | `daily-report` |
 | `status` | `TEXT` | 否 | — | 这次执行的状态。 | `running` |
-| `owner` | `TEXT` | 是 | — | 领取这次执行的节点标识。 | `node-1:<claim-token>` |
-| `snapshot` | `JSON` | 否 | — | 首次领取时的任务定义。持久定义还带内部行号，用于区分删除后重新注册的同名任务。 | `{"id":"daily-report"}` |
+| `owner` | `TEXT` | 是 | — | 节点标识与本次领取的 UUID。接管时更换。 | `node-1:<claim-token>` |
+| `snapshot` | `JSON` | 否 | — | 首次领取时的任务定义。持久定义还带内部行号，用于区分删除后重新注册的同名任务。 | `{"id":"daily-report","name":"Daily report","cron":"0 0 * * *","definitionRowId":1}` |
 | `trigger_json` | `JSON` | 否 | — | 触发方式和来源。示例节选。 | `{"type":"scheduled","source":null,"minute":29914560}` |
 | `log_json` | `JSON` | 是 | — | 终态回执；等待重试时保存 DB 时间的最早重试点。 | `{"retryAt":1794873665000}` |
 | `logs_json` | `JSON` | 是 | — | 已完成尝试的日志。每条日志包含 `result`，没有可记录的结果时写入 `null`。接管会保留这些记录，终态确认后可补写日志表。 | `NULL` |
-| `log_persistence` | `TEXT` | 否 | — | 日志是否已经持久化。 | `unconfirmed` |
+| `log_persistence` | `TEXT` | 否 | — | 日志写入状态，独立于业务状态。 | `unconfirmed` |
 | `leased_until` | `BIGINT` | 否 | — | 当前领取者的处理截止时间。 | `1794873630000` |
 | `attempt_count` | `BIGINT` | 否 | — | 已经执行的尝试次数。 | `1` |
 | `max_attempts` | `BIGINT` | 否 | — | 本次触发的尝试次数上限。 | `2` |
@@ -182,3 +184,21 @@ daily-report 每天 UTC 零点执行，参数指向 report-42。idempotent:true 
 模块不创建 Redis 键。服务实例利用本机计时器决定何时查找任务。能否领取、延长执行权或写入结果，以数据库里的记录与时间为准。
 
 表结构和索引见调度器的[任务](../../../packages/scheduler/src/repositories/scheduler-repository-task.ts)、[执行](../../../packages/scheduler/src/repositories/scheduler-repository-execution.ts)与[日志](../../../packages/scheduler/src/repositories/scheduler-repository-log.ts)表定义。
+
+<a id="task-receipt"></a>
+
+## 如何判断一次执行是否完成
+
+`scheduler.trigger()` 返回 `HaiResult<TaskExecutionLog>`。先检查 `success`。下面是一次成功调用的 `data` 节选，执行结果和日志保存进度要分开读。
+
+```json
+{
+  "taskId": "daily-net-sales",
+  "triggerType": "manual",
+  "status": "success",
+  "result": { "netCents": 1000 },
+  "persistence": { "status": "persisted" }
+}
+```
+
+[最小示例](../function/scheduler.md#quick-start)用 1200 分减去 200 分退款，得到 1000 分。`status` 还可能是 `failed`、`interrupted` 或 `unknown`。`persistence.status` 为 `pending` 时还需补写日志，无需重新执行日结。`unconfirmed` 表示没有可确认的终态日志，先按执行编号核对。

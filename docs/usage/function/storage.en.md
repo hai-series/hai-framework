@@ -321,7 +321,7 @@ Local and S3 require an integer `maxKeys` from 1 to 1000. Prefixes, delimiters a
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `storage.dir.list(options?)` | Paginate objects under a prefix | Optional `options: ListOptions` selects key ranges and handles paging. See [list fields](#storage-list-options). | `ListResult` | `await storage.dir.list({ prefix: 'backup/' })` |
+| `storage.dir.list(options?)` | Paginate objects under a prefix | Optional `options: ListOptions` selects key ranges and handles paging. See [list fields](#storage-list-options). | [`ListResult`](../data/storage.en.md#listing-page) | `await storage.dir.list({ prefix: 'backup/' })` |
 | `storage.dir.delete(prefix)` | Delete objects under a prefix | `prefix: string` is required. Matches the start of an object key. An empty string matches all keys | `void` | `await storage.dir.delete('backup/')` |
 
 <a id="storage-list-options"></a>

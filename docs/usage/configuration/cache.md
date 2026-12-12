@@ -4,7 +4,7 @@
 
 [English](cache.en.md) · [日本語](cache.ja.md)
 
-[配置手册](README.md)
+[配置手册](README.md) · [API 参考](../function/cache.md) · [数据结构](../data/cache.md)
 
 <a id="configuration-entry"></a>
 
@@ -20,32 +20,31 @@
 
 ## 配置清单
 
-用 `type` 选择 `memory` 或 `redis`。下表默认值来自模块 Schema。连接普通 Redis 时可只填 `host`，端口会使用表中的默认值。
+`type: memory` 只读取 `type`。其余字段只在 `type: redis` 时生效。按非空 `url`、非空 `cluster`、`sentinel`、`host` 和 `port` 的顺序选择一种连接方式。切换时检查环境覆盖，特别是残留的 `HAI_CACHE_URL`。
 
-| 配置项                      | 适用条件      | 默认值/必填   | 说明                                                                  |
-| --------------------------- | ------------- | ------------- | --------------------------------------------------------------------- |
-| `type`                      | `type=memory` | 必填          | 此处填写 `"memory"`                                                   |
-| `type`                      | `type=redis`  | 必填          | 此处填写 `"redis"`                                                    |
-| `url`                       | `type=redis`  | 可省略        | 完整 `redis://` 或 `rediss://` 连接地址，在 URL 中指定凭据与库编号    |
-| `host`                      | `type=redis`  | `"localhost"` | 主机地址                                                              |
-| `port`                      | `type=redis`  | `6379`        | 端口号。可填整数，1–65535                                             |
-| `password`                  | `type=redis`  | 可省略        | 单机、Cluster 和 Sentinel 数据节点的认证密码；url 模式使用 URL 内凭据 |
-| `db`                        | 单机 host/port、Sentinel | `0` | 数据库编号，整数 0–15。URL 模式从 URL 读取，Cluster 固定使用 0 |
-| `cluster`                   | `type=redis`  | 可省略        | 使用非空集群节点列表启用 Cluster                                      |
-| `cluster[].host`            | 配置 `cluster` 时 | 必填     | 集群节点主机地址                                                      |
-| `cluster[].port`            | 配置 `cluster` 时 | 必填     | 集群节点端口，范围 1–65535                                            |
-| `sentinel`                  | `type=redis`  | 可省略        | 哨兵配置；配置后以哨兵模式连接                                        |
-| `sentinel.sentinels`        | 配置 `sentinel` 时 | 必填    | 哨兵节点列表，至少 1 项                                               |
-| `sentinel.sentinels[].host` | 配置 `sentinel` 时 | 必填    | 哨兵节点主机地址                                                      |
-| `sentinel.sentinels[].port` | 配置 `sentinel` 时 | 必填    | 哨兵节点端口，范围 1–65535                                            |
-| `sentinel.name`             | 配置 `sentinel` 时 | 必填    | 哨兵监控的主节点名称                                                  |
-| `connectTimeout`            | `type=redis`  | `10000`       | 连接超时时间（毫秒）。非负整数                                        |
-| `commandTimeout`            | `type=redis`  | `5000`        | 普通命令的超时毫秒数，非负整数。`blpop` 和 `brpop` 的服务端等待由调用的 `timeout` 单独控制 |
-| `keyPrefix`                 | `type=redis`  | 可省略        | 键前缀（自动加在所有键前）                                            |
-| `tls`                       | `type=redis`  | `false`       | 是否开启 TLS                                                          |
-| `maxRetries`                | `type=redis`  | `3`           | 最大重试次数。非负整数                                                |
-| `retryDelay`                | `type=redis`  | `50`          | 重试间隔基数（毫秒）；实际间隔 = retryDelay × 重试次数。非负整数      |
-| `readOnly`                  | 单机、Sentinel | `false`       | 连接数据节点时发送 Redis `READONLY`。写权限由 Redis ACL 决定。Cluster 按节点角色管理此选项，默认从主节点读取 |
+| 配置项 | 类型与约束 | 必填或默认值 | 用途 |
+| --- | --- | --- | --- |
+| `type` | `memory` 或 `redis` | 必填 | 进程内缓存或 Redis。 |
+| `url` | 字符串 | 可省略 | `redis://` 或 `rediss://` 完整地址，凭据和库编号从 URL 读取。 |
+| `host` | 字符串 | `localhost` | 单机主机名。 |
+| `port` | 整数 1–65535 | `6379` | 单机端口。 |
+| `password` | 字符串 | 可省略 | 单机、Cluster 或 Sentinel 发现的数据节点密码。 |
+| `db` | 整数 0–15 | `0` | 单机和 Sentinel 的逻辑库。Cluster 固定使用 0。 |
+| `cluster` | 节点数组 | 可省略 | 非空时启用 Cluster。 |
+| `cluster[].host` | 字符串 | 每个节点必填 | 启动节点地址。 |
+| `cluster[].port` | 整数 1–65535 | 每个节点必填 | 启动节点端口。 |
+| `sentinel` | 对象 | 可省略 | 经哨兵发现主节点。 |
+| `sentinel.name` | 字符串 | 哨兵模式必填 | 受监控的主节点名称。 |
+| `sentinel.sentinels` | 至少一个节点 | 哨兵模式必填 | 哨兵地址列表。 |
+| `sentinel.sentinels[].host` | 字符串 | 每个节点必填 | 哨兵地址。 |
+| `sentinel.sentinels[].port` | 整数 1–65535 | 每个节点必填 | 哨兵端口。 |
+| `connectTimeout` | 非负整数，毫秒 | `10000` | 建连超时。 |
+| `commandTimeout` | 非负整数，毫秒 | `5000` | 普通命令超时。`blpop`、`brpop` 的服务端等待由调用时的 `timeout` 控制。 |
+| `keyPrefix` | 字符串 | 可省略 | 加在业务键前，模板选用 `hai:`。 |
+| `tls` | 布尔值 | `false` | 开启 TLS。 |
+| `maxRetries` | 非负整数 | `3` | 每次请求的最大重试次数，也限制重连次数。 |
+| `retryDelay` | 非负整数，毫秒 | `50` | 重新连接的等待时间为该值乘以重试序号。 |
+| `readOnly` | 布尔值 | `false` | 单机或 Sentinel 数据连接发送 `READONLY`。Cluster 按角色管理，默认读主节点。写权限由 Redis ACL 决定。 |
 
 <a id="configuration-examples"></a>
 

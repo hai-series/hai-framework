@@ -26,6 +26,7 @@ At startup, the generated app reads `config/_storage.yml` with `core.config.get(
 | `publicEndpoint` | S3 | May be omitted | Browser-facing endpoint for presigned URLs. A proxy prefix such as `/delivery/files` is allowed; remove it when forwarding and preserve the signed Host. Leave out the bucket name, credentials, query and fragment. |
 | `publicUrl` | S3 | May be omitted | Base URL for permanent links from `storage.presign.publicUrl()`. It does not grant public access to the bucket. |
 | `prefix` | S3 | `""` | Prefix of all keys in the bucket. An empty string uses the bucket root. |
+| `multipart` | S3 | Optional | Object. Omitting it still applies both defaults below. |
 | `multipart.partSizeBytes` | S3 | `5242880` | Bytes per server-side upload part, from 5 MiB to 5 GiB. |
 | `multipart.queueSize` | S3 | `2` | Maximum concurrent parts per upload, at least one. |
 | `root` | Local | Required | Directory for files. The server process needs read and write access. |
@@ -40,7 +41,7 @@ Local and S3 storage use the same logging settings. Storage logs write operation
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `operationLog` | Object | `{}` | Logging settings for file, directory, and signing operations. The defaults below apply when omitted. |
+| `operationLog` | Object | Optional | Logging settings for file, directory, and signing operations. The defaults below apply when omitted. |
 | `operationLog.read` | Boolean | `false` | Log read operations. |
 | `operationLog.write` | Boolean | `true` | Log write operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the diagnostic summary. `0` omits the summary. |

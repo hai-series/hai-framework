@@ -22,7 +22,7 @@ Scheduler は Node.js サービスでタスクを定期実行または手動実�
 
 ### 利用例
 
-Node プロジェクトに依存先をインストールし、コードを `daily-summary.mts` に保存して `node daily-summary.mts` を実行します。`init({ tasks, hooks })` でインメモリ SQLite に日次集計ジョブを登録します。手動実行すると `netCents: 1000` がログに出ます。 [設定の読み込み](../configuration/scheduler.ja.md#configuration-entry)
+Node プロジェクトに依存先をインストールし、コードを `daily-summary.mts` に保存して `node daily-summary.mts` を実行します。`init({ tasks, hooks })` で集計ジョブをプロセスに読み込み、実行記録はメモリ上の SQLite に保存します。手動実行すると `netCents: 1000` がログに出ます。 [設定の読み込み](../configuration/scheduler.ja.md#configuration-entry)
 
 ```sh
 pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
@@ -66,8 +66,9 @@ try {
 
   const run = await scheduler.trigger('daily-net-sales', { source: 'ops', idempotencyKey: 'net-sales-2026-11-24' })
   if (!run.success) throw new Error(run.error.message)
-  if (run.data.status === 'success')
-    core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
+  if (run.data.status !== 'success')
+    throw new Error(`Daily summary ended with status ${run.data.status}`)
+  core.logger.info('Daily summary is ready', { result: run.data.result, logStatus: run.data.persistence.status })
 }
 finally {
   await scheduler.close()

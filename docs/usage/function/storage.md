@@ -438,7 +438,7 @@ Local 和 S3 都要求 `maxKeys` 为 1–1000 的整数。前缀、分隔符和�
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `storage.dir.list(options?)` | 分页列出前缀内的对象 | 可省略的 `options: ListOptions` 控制范围与续页。见[列表字段](#storage-list-options)。 | `ListResult` | `await storage.dir.list({ prefix: 'reports/', maxKeys: 20 })` |
+| `storage.dir.list(options?)` | 分页列出前缀内的对象 | 可省略的 `options: ListOptions` 控制范围与续页。见[列表字段](#storage-list-options)。 | [`ListResult`](../data/storage.md#listing-page) | `await storage.dir.list({ prefix: 'reports/', maxKeys: 20 })` |
 | `storage.dir.delete(prefix)` | 删除指定前缀内的对象 | `prefix: string` 必填，匹配对象键的开头，空字符串会匹配全部对象 | `void` | `await storage.dir.delete('reports/')` |
 
 <a id="storage-list-options"></a>

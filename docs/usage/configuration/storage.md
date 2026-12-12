@@ -4,7 +4,7 @@
 
 [English](storage.en.md) · [日本語](storage.ja.md)
 
-[配置手册](README.md)
+[配置手册](README.md) · [API 参考](../function/storage.md) · [数据结构](../data/storage.md)
 
 <a id="configuration-entry"></a>
 
@@ -22,7 +22,7 @@
 
 | 配置项                    | 适用条件     | 默认值/必填             | 说明                                                                                                                   |
 | ------------------------- | ------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `type`                    | `type=s3`    | 必填                    | 存储类型。可填 `"s3"`                                                                                                  |
+| `type` | 通用 | 必填 | 选择 `local` 或 `s3`。下列后端专属字段直接写在文件顶层。 |
 | `bucket`                  | `type=s3`    | 必填                    | 存储桶名称。可填字符串，至少 1 个字符                                                                                  |
 | `createBucket`            | `type=s3`    | `false`                 | 初始化时检查并创建缺失的桶                                                                                             |
 | `region`                  | `type=s3`    | 必填                    | 区域。可填字符串，至少 1 个字符                                                                                        |
@@ -33,10 +33,9 @@
 | `forcePathStyle`          | `type=s3`    | `false`                 | 强制使用路径风格 URL（某些 S3 兼容服务需要）                                                                           |
 | `prefix`                  | `type=s3`    | `""`                    | S3 桶内对象键前缀，例如 my-app/uploads/，留空使用桶根                                                                  |
 | `publicUrl`               | `type=s3`    | 可省略                  | 公开访问基础 URL（用于生成公开 URL）。可填字符串，URL                                                                  |
-| `multipart`               | `type=s3`    | `{}`                    | S3 服务端流式上传的分片设置                                                                                            |
+| `multipart` | `type=s3` | 可省略 | 对象。省略时也会补齐下列两个字段。 |
 | `multipart.partSizeBytes` | `type=s3`    | `5242880`               | 每片字节数，默认 5 MiB，范围 5 MiB 至 5 GiB。可填整数，5242880–5368709120                                              |
 | `multipart.queueSize`     | `type=s3`    | `2`                     | 单次上传的最大并发片数，默认 2。至少 1 的整数                                                                          |
-| `type`                    | `type=local` | 必填                    | 存储类型。可填 `"local"`                                                                                               |
 | `root`                    | `type=local` | 必填                    | 根目录路径。可填字符串，至少 1 个字符                                                                                  |
 | `directoryMode`           | `type=local` | `0o755`（十进制 `493`） | 目录创建权限，POSIX 模式                                                                                               |
 | `fileMode`                | `type=local` | `0o644`（十进制 `420`） | 文件创建权限，POSIX 模式                                                                                               |
@@ -49,7 +48,7 @@
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `operationLog` | 对象 | `{}` | 文件、目录和签名操作的日志选项。省略时仍使用下列默认值。 |
+| `operationLog` | 对象 | 可省略 | 文件、目录和签名操作的日志选项。省略时仍使用下列默认值。 |
 | `operationLog.read` | 布尔值 | `false` | 记录读取操作。 |
 | `operationLog.write` | 布尔值 | `true` | 记录写入操作。 |
 | `operationLog.maxLength` | 非负整数 | `1000` | 诊断摘要的字符上限，`0` 省略摘要。 |

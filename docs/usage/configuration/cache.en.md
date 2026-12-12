@@ -14,21 +14,31 @@ Load `config/_cache.yml` through Core and pass the cache configuration to `cache
 
 ## Configuration reference
 
-| Field | Default or requirement | Meaning |
-| --- | --- | --- |
-| `type` | Required | Choose `memory` or `redis`. |
-| `url` | Optional | A `redis://` or `rediss://` URL containing any credentials and logical database number. |
-| `password` | Optional | Password for standalone, Cluster, or Sentinel-discovered data nodes. Keep it in the server environment. |
-| `host`, `port` | `localhost`, `6379` | Standalone address and integer port (1–65535). |
-| `db` | `0` | Logical database (integer 0–15) for standalone host/port and Sentinel. URL mode uses the database from the URL and Cluster uses database 0. |
-| `cluster` | Optional | A non-empty list enables Cluster. Each node requires `host` and `port` (1–65535). |
-| `sentinel` | Optional | Requires the monitored service `name` and a `sentinels` list with at least one node. Each node requires `host` and `port` (1–65535). |
-| `connectTimeout` | `10000` | Connection timeout in milliseconds. |
-| `commandTimeout` | `5000` | Ordinary command timeout in milliseconds. The call's `timeout` controls how long Redis waits for `blpop` or `brpop`. |
-| `keyPrefix` | Optional | Namespace keys for this application. Scan by the application's key pattern. |
-| `tls` | `false` | Enable TLS. |
-| `readOnly` | `false` | Send Redis `READONLY` when connecting to a standalone or Sentinel-discovered data node. Redis ACLs control write access. Cluster manages this option by node role and reads from primaries by default. |
-| `maxRetries`, `retryDelay` | `3`, `50` | Non-negative retry limit and delay base in milliseconds. The connection retry delay multiplies this base by the retry number. |
+`type: memory` reads only `type`. The remaining fields apply to `type: redis`. Connection precedence is nonempty `url`, nonempty `cluster`, `sentinel`, then `host` and `port`. When switching, check for environment overrides such as an existing `HAI_CACHE_URL`.
+
+| Field | Type and constraints | Requirement or default | Purpose |
+| --- | --- | --- | --- |
+| `type` | `memory` or `redis` | Required | Process memory or Redis. |
+| `url` | String | Optional | A `redis://` or `rediss://` URL supplies credentials and database number. |
+| `host` | String | `localhost` | Standalone host. |
+| `port` | Integer 1–65535 | `6379` | Standalone port. |
+| `password` | String | Optional | Password for standalone, Cluster or Sentinel-discovered data nodes. |
+| `db` | Integer 0–15 | `0` | Standalone or Sentinel database. Cluster uses 0. |
+| `cluster` | Node array | Optional | A nonempty list enables Cluster. |
+| `cluster[].host` | String | Required per node | Startup host. |
+| `cluster[].port` | Integer 1–65535 | Required per node | Startup port. |
+| `sentinel` | Object | Optional | Discover the primary via Sentinel. |
+| `sentinel.name` | String | Required with Sentinel | Monitored primary name. |
+| `sentinel.sentinels` | At least one node | Required with Sentinel | Sentinel addresses. |
+| `sentinel.sentinels[].host` | String | Required per node | Sentinel host. |
+| `sentinel.sentinels[].port` | Integer 1–65535 | Required per node | Sentinel port. |
+| `connectTimeout` | Nonnegative integer, ms | `10000` | Connection timeout. |
+| `commandTimeout` | Nonnegative integer, ms | `5000` | Ordinary command timeout. The call's `timeout` controls server waits for `blpop` and `brpop`. |
+| `keyPrefix` | String | Optional | Prefix for logical keys. The template uses `hai:`. |
+| `tls` | Boolean | `false` | Enable TLS. |
+| `maxRetries` | Nonnegative integer | `3` | Limit request retries and reconnection attempts. |
+| `retryDelay` | Nonnegative integer, ms | `50` | Multiply by the retry number for the reconnect delay. |
+| `readOnly` | Boolean | `false` | Send `READONLY` on standalone or Sentinel data connections. Cluster manages roles and reads primaries by default. Redis ACLs control writes. |
 
 <a id="configuration-examples"></a>
 

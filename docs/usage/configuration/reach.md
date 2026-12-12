@@ -32,12 +32,12 @@
 
 | 字段 | 类型 | 必填或默认值 | 用途 |
 | --- | --- | --- | --- |
-| `host` | 非空字符串 | 必填 | SMTP 服务器主机名 |
-| `port` | 整数，1–65535 | `465` | 服务器端口 |
-| `secure` | 布尔值 | `true` | 建立连接时是否直接使用 TLS |
-| `user` | 字符串 | 可省略 | 启用 SMTP 认证时使用的用户名 |
-| `pass` | 字符串 | 可省略 | SMTP 认证密码，由服务端私有环境提供 |
-| `from` | 非空字符串 | 必填 | 邮件服务允许使用的发件地址 |
+| `providers[].host` | 非空字符串 | 必填 | SMTP 服务器主机名 |
+| `providers[].port` | 整数，1–65535 | `465` | 服务器端口 |
+| `providers[].secure` | 布尔值 | `true` | 建立连接时是否直接使用 TLS |
+| `providers[].user` | 字符串 | 可省略 | 启用 SMTP 认证时使用的用户名 |
+| `providers[].pass` | 字符串 | 可省略 | SMTP 认证密码，由服务端私有环境提供 |
+| `providers[].from` | 非空字符串 | 必填 | 邮件服务允许使用的发件地址 |
 
 ### 阿里云短信
 
@@ -45,16 +45,16 @@
 
 | 字段 | 类型 | 必填或默认值 | 用途 |
 | --- | --- | --- | --- |
-| `accessKeyId` | 非空字符串 | 必填 | 用于签名的阿里云 AccessKey ID |
-| `accessKeySecret` | 非空字符串 | 必填 | 用于签名的 AccessKey Secret，由服务端私有环境提供 |
-| `signName` | 非空字符串 | 必填 | 已审核的短信签名 |
-| `endpoint` | 字符串 | `dysmsapi.aliyuncs.com` | 直连时的主机名 |
-| `templateCodes` | 键和值均为非空字符串的映射 | 可省略 | 从 Reach 模板名找到已审核编码。直连发送时要能在此找到编码，或由消息指定 `extra.templateCode` |
-| `gateway` | 对象 | 可省略 | 配置后将签名请求转发给网关 |
-| `gateway.url` | HTTP(S) URL | 配置 `gateway` 时必填 | 写完整路径。地址中不能有凭据、查询串或片段 |
-| `gateway.allowInsecureHttp` | 布尔值 | `false` | 允许受信内网使用明文 HTTP |
-| `gateway.headers` | 字符串到字符串的映射 | 可省略 | 网关附加请求头。`Host` 和 `Content-Length` 等由 HTTP 客户端管理 |
-| `gateway.body` | 字符串、数组或对象 | 可省略 | 字符串原样发送。数组和对象会转成 JSON |
+| `providers[].accessKeyId` | 非空字符串 | 必填 | 用于签名的阿里云 AccessKey ID |
+| `providers[].accessKeySecret` | 非空字符串 | 必填 | 用于签名的 AccessKey Secret，由服务端私有环境提供 |
+| `providers[].signName` | 非空字符串 | 必填 | 已审核的短信签名 |
+| `providers[].endpoint` | 字符串 | `dysmsapi.aliyuncs.com` | 直连时的主机名 |
+| `providers[].templateCodes` | 键和值均为非空字符串的映射 | 可省略 | 从 Reach 模板名找到已审核编码。直连发送时要能在此找到编码，或由消息指定 `extra.templateCode` |
+| `providers[].gateway` | 对象 | 可省略 | 配置后将签名请求转发给网关 |
+| `providers[].gateway.url` | HTTP(S) URL | 配置 `gateway` 时必填 | 写完整路径。地址中不能有凭据、查询串或片段 |
+| `providers[].gateway.allowInsecureHttp` | 布尔值 | `false` | 允许受信内网使用明文 HTTP |
+| `providers[].gateway.headers` | 字符串到字符串的映射 | 可省略 | 网关附加请求头。`Host` 和 `Content-Length` 等由 HTTP 客户端管理 |
+| `providers[].gateway.body` | 字符串、数组或对象 | 可省略 | 字符串原样发送。数组和对象会转成 JSON |
 
 ### HTTP API
 
@@ -62,13 +62,13 @@
 
 | 字段 | 类型 | 必填或默认值 | 用途 |
 | --- | --- | --- | --- |
-| `url` | HTTP(S) URL | 必填 | 接收通知的地址 |
-| `method` | `POST` 或 `PUT` | `POST` | 发送通知所用的 HTTP 方法 |
-| `headers` | 字符串到字符串的映射 | 可省略 | 附加请求头，例如 `X-Api-Key`。`Idempotency-Key` 由 Reach 填写 |
-| `timeout` | 非负整数，毫秒 | `10000` | 单次请求等待时间。`0` 会在计时器触发时取消请求 |
-| `redirect` | `error` 或 `follow` | `error` | 默认拒绝重定向。设为 `follow` 可跟随重定向，须满足 `requireHttps` 未开启 |
-| `requireHttps` | 布尔值 | 可省略 | `true` 只允许 HTTPS 地址，且要求 `redirect` 为 `error` |
-| `idempotent` | 布尔值 | `false` | 告诉 Reach，接收方会保存请求编号并按编号去重。Reach 据此判断结果不明的排队请求能否重试，见[仓库通知示例](#reach-example-warehouse) |
+| `providers[].url` | HTTP(S) URL | 必填 | 接收通知的地址 |
+| `providers[].method` | `POST` 或 `PUT` | `POST` | 发送通知所用的 HTTP 方法 |
+| `providers[].headers` | 字符串到字符串的映射 | 可省略 | 附加请求头，例如 `X-Api-Key`。`Idempotency-Key` 由 Reach 填写 |
+| `providers[].timeout` | 非负整数，毫秒 | `10000` | 单次请求等待时间。`0` 会在计时器触发时取消请求 |
+| `providers[].redirect` | `error` 或 `follow` | `error` | 默认拒绝重定向。设为 `follow` 可跟随重定向，须满足 `requireHttps` 未开启 |
+| `providers[].requireHttps` | 布尔值 | 可省略 | `true` 只允许 HTTPS 地址，且要求 `redirect` 为 `error` |
+| `providers[].idempotent` | 布尔值 | `false` | 告诉 Reach，接收方会保存请求编号并按编号去重。Reach 据此判断结果不明的排队请求能否重试，见[仓库通知示例](#reach-example-warehouse) |
 
 ### 模板
 

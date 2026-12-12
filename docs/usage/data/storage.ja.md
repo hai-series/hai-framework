@@ -12,20 +12,22 @@
 
 オブジェクトは呼び出し側のキーで保存先に置かれます。Storage は SQL テーブルや Redis キーを作成しません。
 
-| テーブル・キー・成果物 | 形式と管理元 |
-| --- | --- |
-| `key` | オブジェクトパス。UTF-8 で最大 1024 バイト。 |
-| `size`, `contentType`, `lastModified` | バイト数、MIME タイプ、保存先が返す更新日時。S3 のアップロード結果にはアプリが成功応答を受け取った時刻が入ります。 |
-| `etag` | キャッシュの検証値。ローカルはサイズと更新日時を使用し、S3 はサービスの値を使用。内容の検証には `storage.checksum` を使用。 |
-| `metadata` | アップロード時に設定する任意の文字列属性。 |
+| フィールド | 型 | 意味 |
+| --- | --- | --- |
+| `key` | `string` | 業務用のキー。UTF-8 で最大 1024 バイト。S3 の設定上のプレフィックスは取り除かれます。 |
+| `size` | `number` | ファイルのバイト数。 |
+| `contentType` | `string` | MIME タイプ。アップロード時に指定できます。 |
+| `lastModified` | `Date` | 更新日時。S3 のアップロード結果にはアプリが成功応答を受け取った時刻が入ります。 |
+| `etag` | `string`、任意 | キャッシュの検証値。ローカルはサイズと更新日時を使用し、S3 はサービスの値を使用します。内容の検証には `storage.checksum` を使います。 |
+| `metadata` | `Record<string, string>`、任意 | アップロード時に指定した業務属性。 |
 
-S3 では本文・MIME タイプ・カスタム属性を設定したバケットに保存し、保持期間と旧バージョンはバケット設定で管理します。有効期間を指定したアクセスリンクも生成できます。ローカルファイルと metadata ファイルの場所は上記の例を参照してください。内部の metadata ファイルやアップロードの一時ファイルは業務オブジェクトの一覧に含まれません。
+S3 では本文・MIME タイプ・カスタム属性を設定したバケットに保存し、保持期間と旧バージョンはバケット設定で管理します。有効期間を指定したアクセスリンクも生成できます。ローカルファイルと metadata ファイルの場所は下記の例を参照してください。内部の metadata ファイルやアップロードの一時ファイルは業務オブジェクトの一覧に含まれません。
 
 <a id="example-data"></a>
 
 ### ファイルの基本情報
 
-一覧や詳細で場所・サイズ・種類を伝え、本文をダウンロードせず確認できます。
+`storage.file.head("reports/order-42.txt")` の成功時に `data` から `FileMetadata` を取得できます。以下は一部のフィールドです。
 
 ```json
 {
@@ -39,7 +41,35 @@ S3 では本文・MIME タイプ・カスタム属性を設定したバケット
 }
 ```
 
-5バイトのテキストファイルです。lastModified はコードでは Date、JSON では UTC 文字列です。
+このファイルは 5 バイトです。`lastModified` はコードでは `Date`、JSON では UTC 文字列です。
+
+<a id="listing-page"></a>
+
+### ディレクトリの 1 ページ
+
+[`storage.dir.list`](../function/storage.ja.md#directories) に `{ prefix: 'reports/', delimiter: '/', maxKeys: 2 }` を渡します。このファイルと空でないサブディレクトリが 1 つずつある場合、ローカルの `ListResult` は次のようになります。
+
+| フィールド | 型 | 読み方 |
+| --- | --- | --- |
+| `files` | `FileMetadata[]` | ローカルは拡張子から MIME タイプを推定し、`etag` を省略します。S3 は `application/octet-stream` を返し、`etag` を含む場合があります。どちらも業務属性 `metadata` は省略するため、取得には `head` を使います。 |
+| `commonPrefixes` | `string[]` | 区切り文字でまとめたサブパス。ファイルとサブパスの合計が `maxKeys`（1〜1000、既定 1000）の対象です。 |
+| `isTruncated` | `boolean` | `true` なら続きがあります。 |
+| `nextContinuationToken` | `string`、任意 | 次のページでは保存先、プレフィックス、区切り文字を変えずにこの値を `continuationToken` に渡します。 |
+
+```json
+{
+  "files": [
+    {
+      "key": "reports/order-42.txt",
+      "size": 5,
+      "contentType": "text/plain",
+      "lastModified": "2026-11-17T00:00:00.000Z"
+    }
+  ],
+  "commonPrefixes": ["reports/2026/"],
+  "isTruncated": false
+}
+```
 
 ### 一度の読み取りで開いたオブジェクト
 

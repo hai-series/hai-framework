@@ -10,12 +10,14 @@ After uploading an invoice, the application uses the object key to fetch the fil
 
 Objects live on the backend under caller-supplied keys. Storage creates no SQL tables or Redis keys.
 
-| Table, key or artifact | Shape and ownership |
-| --- | --- |
-| `key` | Object path, at most 1024 UTF-8 bytes. |
-| `size`, `contentType`, `lastModified` | Size in bytes, MIME type and provider-reported modification time. An S3 upload receipt records when the application received the successful response. |
-| `etag` | Cache validator. Local storage builds it from size and modification time; S3 returns it. Use `storage.checksum` for content verification. |
-| `metadata` | Optional string-to-string attributes on upload. |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `key` | `string` | Application key, at most 1024 UTF-8 bytes. S3 removes the configured prefix from returned keys. |
+| `size` | `number` | File size in bytes. |
+| `contentType` | `string` | MIME type, optionally set on upload. |
+| `lastModified` | `Date` | Modification time. An S3 upload receipt records when the application received the success response. |
+| `etag` | Optional `string` | Cache validator based on size and modification time locally or supplied by S3. Use `storage.checksum` for content verification. |
+| `metadata` | Optional `Record<string, string>` | Custom attributes supplied on upload. |
 
 With S3, file contents, MIME type and custom attributes are stored in the configured bucket. Bucket settings control retention and old versions. S3 can generate access links with a specified lifetime. The local file and metadata paths are shown below; internal metadata and temporary upload files are not listed as application objects.
 
@@ -23,7 +25,7 @@ With S3, file contents, MIME type and custom attributes are stored in the config
 
 ### Information about a file
 
-Listings and file details describe location, size and type without downloading contents.
+After `storage.file.head("reports/order-42.txt")` succeeds, its `data` contains `FileMetadata`. Here are selected fields.
 
 ```json
 {
@@ -37,7 +39,35 @@ Listings and file details describe location, size and type without downloading c
 }
 ```
 
-reports/order-42.txt is a 5-byte text file. lastModified is a Date in code and a UTC date string in JSON.
+This file is five bytes long. `lastModified` is a `Date` in code and a UTC string in JSON.
+
+<a id="listing-page"></a>
+
+### One page of directory entries
+
+Call [`storage.dir.list`](../function/storage.en.md#directories) with `{ prefix: 'reports/', delimiter: '/', maxKeys: 2 }`. If the directory contains just this file and one nonempty subdirectory, local storage returns this `ListResult`.
+
+| Field | Type | How to read it |
+| --- | --- | --- |
+| `files` | `FileMetadata[]` | Local storage infers MIME type from the extension and omits `etag`. S3 reports `application/octet-stream` and may include `etag`. Both omit custom `metadata`. Call `head` for upload attributes. |
+| `commonPrefixes` | `string[]` | Subpaths grouped by delimiter. Files and subpaths count together toward `maxKeys` (1–1000, default 1000). |
+| `isTruncated` | `boolean` | `true` indicates another page. |
+| `nextContinuationToken` | Optional `string` | Pass this as `continuationToken` for the next page using the same backend, prefix and delimiter. |
+
+```json
+{
+  "files": [
+    {
+      "key": "reports/order-42.txt",
+      "size": 5,
+      "contentType": "text/plain",
+      "lastModified": "2026-11-17T00:00:00.000Z"
+    }
+  ],
+  "commonPrefixes": ["reports/2026/"],
+  "isTruncated": false
+}
+```
 
 ### An opened object
 

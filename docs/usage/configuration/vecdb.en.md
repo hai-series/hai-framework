@@ -12,17 +12,30 @@ Load `config/_vecdb.yml` and initialize the chosen backend. Choose a metric befo
 
 ## Configuration reference
 
+Write fields at the top level of `config/_vecdb.yml`. For Qdrant, for example, use `url`. Restart and check the type and destination in `vecdb.config` without logging credentials.
 
-| Field | Default or requirement | Meaning |
-| --- | --- | --- |
-| `type`, `metric` | Required, `cosine` | Choose `lancedb`, `pgvector`, `qdrant` or `chroma` and default similarity metric. |
-| `lancedb.path` | Required | Local directory passed as `path` when using LanceDB. |
-| `pgvector.host`, `port`, `database` | `localhost`, `5432`, required database | Connection fields. Optional `url`, `user`, and `password` are also supported. |
-| `pgvector.indexType`, `tablePrefix` | `hnsw`, `vec_` | Vector index type and table prefix. |
-| `qdrant.url`, `apiKey` | `http://localhost:6333`, optional key | Remote service address and credential. |
-| `chroma.host`, `port`, `serverCommand`, `startupTimeout` | `localhost`, `8000`, `chroma`, `30000` | Chroma address and local startup settings; `path`, `url` and `apiKey` are optional. |
-
-Provider names qualify the rows above. Fields are set directly inside the chosen configuration object.
+| Field | Type and backend | Requirement or default | Purpose |
+| --- | --- | --- | --- |
+| `type` | `lancedb`, `pgvector`, `qdrant`, `chroma` | Required | Select one backend. |
+| `metric` | `cosine`, `euclidean`, `dot` | `cosine` | Default for new collections. An explicit collection metric takes priority. Existing collections keep theirs. |
+| `path` | LanceDB, nonempty string | Required | Local directory. Identical paths on separate machines hold independent data. |
+| `url` | pgvector, string | Optional | A nonempty connection string takes precedence over separate connection fields. |
+| `database` | pgvector, nonempty string | Required even with `url` | The schema requires a database name. Keep it consistent with the URL. |
+| `host` | pgvector, string | `localhost` | Host when using separate fields. |
+| `port` | pgvector, integer 1–65535 | `5432` | PostgreSQL port. |
+| `user` | pgvector, string | Optional | Database username. |
+| `password` | pgvector, string | Optional | Database password from the private server environment. |
+| `indexType` | pgvector, `hnsw` or `ivfflat` | `hnsw` | Index for new collections. |
+| `tablePrefix` | pgvector, string | `vec_` | Prepend to the collection name to obtain the table name. |
+| `url` | Qdrant, URL | `http://localhost:6333` | HTTP(S) endpoint. |
+| `apiKey` | Qdrant, string | Optional | Service credential. |
+| `url` | Chroma, HTTP(S) origin | Optional | Takes precedence over `path` and host/port. Omit credentials, path prefixes, query and fragment. |
+| `path` | Chroma, string | Optional | Supply a directory without `url` to start a local service with persistent storage. |
+| `host` | Chroma, string | `localhost` | Host without a URL. |
+| `port` | Chroma, integer 1–65535 | `8000` | Port without a URL. |
+| `apiKey` | Chroma, printable ASCII excluding spaces | Optional | Bearer token. An empty string sends none. |
+| `serverCommand` | Chroma, string | `chroma` | Executable for a local service. |
+| `startupTimeout` | Chroma, positive integer in ms | `30000` | Time to wait for local startup. |
 
 ### Operation logging
 
