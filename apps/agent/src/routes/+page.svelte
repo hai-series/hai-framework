@@ -8,6 +8,7 @@
   import { enhance } from '$app/forms'
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import { core } from '@h-ai/core'
   import { Confirm, Drawer, LanguageSwitch, MarkdownRenderer, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
   import { AcpCommandMenu, AcpConfigOptions, AcpDiff, AcpElicitation, AcpPermission, AcpPlan, AcpSessionList, AcpStopButton, AcpTerminal, AcpThought, AcpToolCard } from '@h-ai/ui/components/scenes/ai/index'
 
@@ -26,6 +27,13 @@
   import { decision } from '#lib/workspace.js'
 
   const { data, form }: PageProps = $props()
+  ui.useToastFeedback(() => form?.error === 'logout-unconfirmed'
+    ? core.error.formatMessage({
+      message: m.logout_unconfirmed(),
+      traceId: form.traceId,
+    })
+    : undefined)
+
   const themeIds = ['light', 'dark', 'liquid-glass']
   let currentTheme = $state('light')
 
@@ -826,10 +834,7 @@
 {#snippet logoutFailure()}
   {#if form?.error === 'logout-unconfirmed'}
     <div class='mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-error/30 bg-error/5 p-3 text-sm text-error'>
-      <div role='alert'>
-        <p>{m.logout_unconfirmed()}</p>
-        {#if form.traceId}<p class='text-xs'>{m.logout_reference({ traceId: form.traceId })}</p>{/if}
-      </div>
+      <noscript><p role='alert'>{m.logout_unconfirmed()}</p></noscript>
       <form method='POST' action='?/logout' use:enhance={logout}>
         <button class='btn btn-outline btn-error btn-sm' disabled={loggingOut}>{m.logout_retry()}</button>
       </form>
