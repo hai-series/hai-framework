@@ -617,6 +617,18 @@ After stopping new requests and draining responses, await manager.close(), then 
 
 #### Protocol: Transport v2 encoding and verification
 
+Read these constants from `crypto.transport.protocol`. Protocol durations use milliseconds. `crypto.transport.timeLimits` and host settings use seconds.
+
+| Property | Value | Purpose |
+| --- | --- | --- |
+| `VERSION` | `2` | Authenticated protocol version |
+| `CLIENT_ID_HEADER` | `X-Client-Id` | Client ID obtained during the handshake |
+| `ENVELOPE_HEADER` | `X-Hai-Transport` | Authenticated envelope for requests without bodies |
+| `ENCRYPTED_HEADER`, `ENCRYPTED_HEADER_VALUE` | `X-Encrypted`, `true` (string) | Encryption marker header and value |
+| `DEFAULT_KEY_EXCHANGE_PATH` | `/api/v1/_hai/key-exchange` | Default path relative to the site root, independent of the application prefix |
+| `REQUEST_WINDOW_MS` | `300000` | Default request lifetime of 300 seconds |
+| `CLOCK_SKEW_MS` | `30000` | Default allowed future clock skew of 30 seconds |
+
 The handshake prepares keys. Each business exchange then encrypts and authenticates a message and restores a normal Response, using a new request ID and random symmetric keys.
 
 ![encryptedFetch: one request and response](../images/function-crypto-request.en.svg)

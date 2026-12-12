@@ -54,6 +54,8 @@ server:
 | `http.access.file` | 通常の `.yml` または `.yaml` ファイルのパス。最大 4096 文字 | ファイル参照の場合は必須 | 相対パスはサーバープロセスの作業ディレクトリを基準とする。リクエストハンドラーを組み立てるときに一度読み込む。ファイルサイズは最大 1 MiB。 |
 | `http.access.global` | インライン条件オブジェクト | 省略可 | ヘルスチェックを含め、現在のホストが処理する全リクエストに適用する。 |
 | `http.access.rules` | パスルールの配列。最大 1000 件 | `[]` | 共通条件と一致したすべてのルールを満たす必要がある。`encryption` で一致したメソッドとパスの通信暗号化を指定できる。 |
+| `http.access.rules[].id`、`paths`、`methods`、`encryption` | ID、パス、メソッド、暗号化 | 最初の 2 項目は必須 | 完全なパスを使用。既定では全メソッドに一致し、暗号化はホストに従います。[各項目の制約](core.ja.md#request-policy-fields) |
+| `http.access.global` と `http.access.rules[]` の条件 | `allowIps`、`denyIps`、`timezone`、`windows`（各要素に `days`、`start`、`end`） | 空の配列、`UTC` | [条件の形式](core.ja.md#request-policy-fields)は共通で、拒否が優先されます。 |
 
 時間帯、IP リスト、パスの照合、HTTP メソッド、暗号化モードの全フィールドと制約は Core のアクセス制御を参照してください。Serv は同じポリシーを `_serv.yml` の `http` の下で読み込みます。 [Core のアクセス制御](core.ja.md#request-access) · [Serv のアクセス制御](serv.ja.md#request-access)
 

@@ -552,7 +552,7 @@ core.context.run({ suppressLogObservers: true }, () => core.logger.warn('Collect
 | `core.sanitize.sanitizeSensitiveFields(value, options?)` | 生成脱敏后的数据副本 | `value` 是要复制与脱敏的值。可选 `options.matcher`、`options.replacement` 见下表。 | 脱敏后的数据 | `core.sanitize.sanitizeSensitiveFields({ password: 'example-only' })` |
 | `core.sanitize.sanitizeUrl(url, options?)` | 清理 URL 中的凭据 | 必填 `url` 字符串。可选 `options.matcher`、`options.replacement` 适用于 URL 中的凭据字段。 | `string`，解析失败返回 `(invalid url)` | `core.sanitize.sanitizeUrl('https://example.com/?token=example-only')` |
 | `core.sanitize.sanitizeText(text, secretValues?)` | 清理文本中有明确格式或已知值的凭据 | `text` 为待清理文本，`secretValues` 为调用方额外知道的秘密字符串数组，默认 `[]`。 | `string` | `core.sanitize.sanitizeText('Bearer example-only')` |
-| `core.sanitize.defaultSensitiveKeyRegex`、`defaultSensitiveReplacement` | 读取内置规则及替换值 | 只读常量 | `RegExp` 和 `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
+| `core.sanitize.defaultSensitiveKeyRegex`、`core.sanitize.defaultSensitiveReplacement` | 读取内置规则及替换值 | 只读常量 | `RegExp` 和 `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
 
 <a id="sanitize-options"></a>
 
@@ -705,7 +705,7 @@ if (!failed.success)
 | `core.i18n.runWithLocale(locale, operation)` | 给当前 Node 请求设置独立的语言 | `locale` 是请求语言，`operation` 是保留返回值的同步或异步回调。两者必填。 | 回调的返回值，与回调同步或异步行为一致 | `await core.i18n.runWithLocale('en-US', async () => core.i18n.coreM('core_errorNotFound'))` |
 | `core.i18n.createMessageGetter(messages)` | 从应用字典创建消息函数 | `messages` 必填，语言代码到消息键和译文的字典。 | `(key, options?) => string` | `const message = core.i18n.createMessageGetter({ 'zh-CN': { welcome: '欢迎' } })` |
 | `core.i18n.coreM(key, options?)` | 查询 Core 内置文案 | 必填消息 `key`。可选 `options.locale` 覆盖当前语言，`options.params` 为 `{name}` 等占位符供值。 | `string`，缺少对应键时返回键名 | `core.i18n.coreM('core_errorNotFound', { locale: 'en-US' })` |
-| `core.i18n.DEFAULT_LOCALE`、`DEFAULT_LOCALES` | 读取框架的默认和内置语言 | 只读常量 | `zh-CN` 和语言选项列表 | `const choices = core.i18n.DEFAULT_LOCALES` |
+| `core.i18n.DEFAULT_LOCALE`、`core.i18n.DEFAULT_LOCALES` | 读取框架的默认和内置语言 | 只读常量 | `zh-CN` 和语言选项列表 | `const choices = core.i18n.DEFAULT_LOCALES` |
 
 #### 场景：为当前请求选择消息语言
 
@@ -1099,6 +1099,42 @@ finally {
 
 在 Vite 应用中，将入口写在 Web Worker 构造函数中，例如 `() => new Worker(new URL("./stats-worker.js", import.meta.url), { type: "module" })`。Web Worker 入口用 `globalThis.addEventListener("message", ...)` 和 `postMessage()`。浏览器端的 `thread.exited` 在调用 `thread.terminate()` 或收到 Worker 错误时完成。只使用应用发布的可信脚本。普通消息通过结构化克隆传输，Node 转移 ArrayBuffer，浏览器也能转移 ImageBitmap 等对象。提交转移列表后由线程取得缓冲区所有权。
 
+<a id="auth-api"></a>
+
+### 校验会话与匹配权限 · `core.auth`
+
+Serv 和 Kit 接收请求后，先用宿主提供的验证函数检查令牌。处理接口需要区分已登录、匿名和验证服务故障三种情况。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `core.auth.verifySession(verifyToken, accessToken)` | 验证并提取[会话字段](../data/core.md#http-session) | 必填 `HttpVerifyToken` 回调和令牌字符串。回调返回 `Promise<HaiResult<HttpSession>>` | 返回 Promise。成功时 `data` 是会话，验证器返回 4xx 时为 `undefined`。5xx 保留状态码，抛错或其他异常状态返回 500，错误为 `INTERNAL_ERROR` | `await core.auth.verifySession(verify, token)` |
+| `core.auth.matchPermission(required, granted)` | 判断已授予的权限能否覆盖目标权限 | 必填权限字符串、只读字符串数组 | `boolean`。匹配完整名称、`*` 或以 `:*` 结尾的前缀，`orders:*` 覆盖 `orders:read` 和 `orders:item:read` | `core.auth.matchPermission('orders:read', ['orders:*'])` |
+
+#### 场景：决定是否显示订单入口
+
+示例用测试回调模拟有效和过期两种情况。实际接口应使用宿主的验证器，并在服务端检查目标资源的访问权限。
+
+```ts
+import { core, HaiCommonError, type HttpVerifyToken } from '@h-ai/core'
+
+const verify: HttpVerifyToken = async value => value === 'valid'
+  ? core.ok({ userId: 'user-7', roles: ['operator'], permissions: ['orders:*'] })
+  : core.err(HaiCommonError.UNAUTHORIZED)
+
+for (const token of ['valid', 'expired']) {
+  const result = await core.auth.verifySession(verify, token)
+  if (!result.success)
+    throw new Error(result.error.message)
+  const session = result.data
+  const visible = session !== undefined && core.auth.matchPermission('orders:read', session.permissions)
+  process.stdout.write(String(visible) + '\n')
+}
+```
+
+依次输出 `true` 和 `false`。
+
 <a id="access-api"></a>
 
 ### 请求访问检查：`core.access`（Node）
@@ -1125,8 +1161,6 @@ finally {
 | `core.access.createCors(options)` | 准备浏览器跨域策略 | 必填 `HttpCorsOptions`。 | `(request) => { preflight, headers } \| undefined`，未匹配路径时返回 `undefined`。 | `core.access.createCors({ origin: "https://console.example" })` |
 | `core.access.isCorsPreflight(request)` | 识别实际浏览器预检 | 当前 Fetch 请求。 | `boolean`。需要同时具备 OPTIONS、Origin 和目标方法头。 | `core.access.isCorsPreflight(request)` |
 | `core.access.applyCorsHeaders(response, headers)` | 给响应附加跨域头 | 当前响应与策略头。 | `Response`，合并 `Vary` 并保留响应体。 | `core.access.applyCorsHeaders(response, headers)` |
-
-Serv 和 Kit 使用 `core.auth.verifySession(verifyToken, token)` 投影可信会话，明确的 4xx 返回空会话，校验服务故障返回失败的 `HaiResult`。浏览器可用 `core.auth.matchPermission("orders:read", ["orders:*"])` 决定是否显示订单链接，业务接口仍需校验当前用户和资源权限。
 
 <a id="access-condition-options"></a>
 

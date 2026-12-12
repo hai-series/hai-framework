@@ -224,7 +224,7 @@ core.context.run({ requestId: 'request-2' }, () => {
 | `core.sanitize.sanitizeSensitiveFields(value, options?)` | 構造データをコピーしてマスク | コピーしてマスクする `value` が必須。任意の `options.matcher`、`options.replacement` は下表を参照。 | マスク済みコピー | `core.sanitize.sanitizeSensitiveFields({ password: 'example-only' })` |
 | `core.sanitize.sanitizeUrl(url, options?)` | URL の認証情報をマスク | `url` 文字列が必須。任意の `options.matcher` と `options.replacement` は URL 内の資格情報フィールドに適用。 | `string` / `(invalid url)` | `core.sanitize.sanitizeUrl('https://example.com/?token=example-only')` |
 | `core.sanitize.sanitizeText(text, secretValues?)` | 認証情報を含む文字列をマスク | マスク対象の `text` が必須。任意の `secretValues` に既知の秘密値の配列を渡す。既定値 `[]`。 | `string` | `core.sanitize.sanitizeText('Bearer example-only')` |
-| `core.sanitize.defaultSensitiveKeyRegex`、`defaultSensitiveReplacement` | 組み込みの判定規則と置換値を参照 | 読み取り専用定数 | `RegExp` / `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
+| `core.sanitize.defaultSensitiveKeyRegex`、`core.sanitize.defaultSensitiveReplacement` | 組み込みの判定規則と置換値を参照 | 読み取り専用定数 | `RegExp` / `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
 
 <a id="sanitize-options"></a>
 
@@ -301,7 +301,7 @@ for (const divisor of [2, 0]) {
 | `core.i18n.runWithLocale(locale, operation)` | Node の処理中だけ言語を指定 | リクエスト言語 `locale` と同期または非同期の `operation` が必須。コールバックの値をそのまま返す。 | 関数の戻り値 | `await core.i18n.runWithLocale('en-US', async () => core.i18n.coreM('core_errorNotFound'))` |
 | `core.i18n.createMessageGetter(messages)` | メッセージ取得関数を作成 | `messages` が必須。言語コードをキーとし、メッセージキーと訳文の辞書を値にする。 | `(key, options?) => string` | `const message = core.i18n.createMessageGetter({ 'zh-CN': { welcome: 'ようこそ' } })` |
 | `core.i18n.coreM(key, options?)` | 組み込みメッセージを取得 | メッセージ `key` が必須。任意の `options.locale` で言語を上書きし、`options.params` で `{name}` などを埋める。 | `string` | `core.i18n.coreM('core_errorNotFound', { locale: 'en-US' })` |
-| `core.i18n.DEFAULT_LOCALE`、`DEFAULT_LOCALES` | 対応言語を参照 | 読み取り専用定数 | 言語と候補一覧 | `const choices = core.i18n.DEFAULT_LOCALES` |
+| `core.i18n.DEFAULT_LOCALE`、`core.i18n.DEFAULT_LOCALES` | 対応言語を参照 | 読み取り専用定数 | 言語と候補一覧 | `const choices = core.i18n.DEFAULT_LOCALES` |
 
 #### 利用例：要求ごとのメッセージ言語
 
@@ -558,6 +558,42 @@ finally {
 
 Vite では `() => new Worker(new URL("./stats-worker.js", import.meta.url), { type: "module" })` のように Web Worker のコンストラクター内に入口を記述します。Worker の入口は `globalThis.addEventListener("message", ...)` と `postMessage()` を使います。ブラウザーでは `thread.terminate()` を呼び出すか、Worker のエラーを受信すると `thread.exited` が解決します。アプリと一緒に配布した信頼できるスクリプトを使用します。メッセージは構造化クローンで送信されます。Node では ArrayBuffer、ブラウザーでは ImageBitmap なども転送でき、転送リストを指定すると所有権が Worker に移ります。
 
+<a id="auth-api"></a>
+
+### セッションの検証と権限の照合 · `core.auth`
+
+Serv と Kit はホストの検証関数に受信トークンを渡します。ログイン済み、匿名、検証サービスの障害の 3 通りを区別します。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `core.auth.verifySession(verifyToken, accessToken)` | 検証して[セッション項目](../data/core.ja.md#http-session)を取り出す | `Promise<HaiResult<HttpSession>>` を返す `HttpVerifyToken` とトークン文字列。両方必須 | Promise。成功時の `data` はセッション、検証が 4xx のときは `undefined`。5xx は元のステータスを保持し、例外やその他の失敗は 500。エラーは `INTERNAL_ERROR` | `await core.auth.verifySession(verify, token)` |
+| `core.auth.matchPermission(required, granted)` | 必要な権限を照合 | 必須の権限文字列と読み取り専用の文字列配列 | `boolean`。完全一致、`*`、末尾が `:*` の前方一致に対応。`orders:*` は `orders:read` と `orders:item:read` を含む | `core.auth.matchPermission('orders:read', ['orders:*'])` |
+
+#### 利用例：注文リンクを表示するか決める
+
+テスト用の関数で有効な場合と期限切れを再現します。実際はホストの検証関数を使用し、対象リソースへのアクセス権をサーバーでも確認します。
+
+```ts
+import { core, HaiCommonError, type HttpVerifyToken } from '@h-ai/core'
+
+const verify: HttpVerifyToken = async value => value === 'valid'
+  ? core.ok({ userId: 'user-7', roles: ['operator'], permissions: ['orders:*'] })
+  : core.err(HaiCommonError.UNAUTHORIZED)
+
+for (const token of ['valid', 'expired']) {
+  const result = await core.auth.verifySession(verify, token)
+  if (!result.success)
+    throw new Error(result.error.message)
+  const session = result.data
+  const visible = session !== undefined && core.auth.matchPermission('orders:read', session.permissions)
+  process.stdout.write(String(visible) + '\n')
+}
+```
+
+順に `true`、`false` が出力されます。
+
 <a id="access-api"></a>
 
 ### 要求のアクセス判定：`core.access`（Node）
@@ -586,8 +622,6 @@ Vite では `() => new Worker(new URL("./stats-worker.js", import.meta.url), { t
 | `core.access.createCors(options)` | ブラウザー向け CORS 方針を準備 | `HttpCorsOptions` が必須。 | `{ preflight, headers }` を返す関数。対象外は `undefined`。 | `core.access.createCors({ origin: "https://console.example" })` |
 | `core.access.isCorsPreflight(request)` | ブラウザーのプリフライトを判定 | 現在の Fetch リクエスト。 | `boolean`。OPTIONS、Origin と要求するメソッドのヘッダーが必要。 | `core.access.isCorsPreflight(request)` |
 | `core.access.applyCorsHeaders(response, headers)` | レスポンスに CORS ヘッダーを追加 | レスポンスと方針が返したヘッダー。 | `Response`。`Vary` を結合し、本文を保持。 | `core.access.applyCorsHeaders(response, headers)` |
-
-Serv と Kit は `core.auth.verifySession(verifyToken, token)` で信頼済みセッションを取り出します。検証が 4xx を返すとセッションは空になります。認証サービス障害は失敗した `HaiResult` を返します。ブラウザーは `core.auth.matchPermission("orders:read", ["orders:*"])` で注文リンクの表示を判断できます。API は利用者と対象リソースへの権限を引き続き検証します。
 
 <a id="access-condition-options"></a>
 

@@ -621,6 +621,18 @@ async function decryptEnvelope(
 
 #### プロトコル：Transport v2 の形式と検証順序
 
+次の定数は `crypto.transport.protocol` で取得します。プロトコルの時間はミリ秒、`crypto.transport.timeLimits` とホスト設定は秒です。
+
+| プロパティ | 値 | 用途 |
+| --- | --- | --- |
+| `VERSION` | `2` | 認証プロトコルの版 |
+| `CLIENT_ID_HEADER` | `X-Client-Id` | ハンドシェイクで取得したクライアント ID |
+| `ENVELOPE_HEADER` | `X-Hai-Transport` | 本文のないリクエストの認証用エンベロープ |
+| `ENCRYPTED_HEADER`、`ENCRYPTED_HEADER_VALUE` | `X-Encrypted`、`true`（文字列） | 暗号化を示すヘッダー名と値 |
+| `DEFAULT_KEY_EXCHANGE_PATH` | `/api/v1/_hai/key-exchange` | サイトのルートからの既定パス。業務 API の接頭辞から独立 |
+| `REQUEST_WINDOW_MS` | `300000` | リクエストの有効期間。既定 300 秒 |
+| `CLOCK_SKEW_MS` | `30000` | 許容するクライアント時計の進み。既定 30 秒 |
+
 協商は鍵の準備です。その後、要求ごとの番号とランダムな共通鍵で暗号化・認証し、通常の Response に戻します。
 
 ![encryptedFetch：要求と応答の往復](../images/function-crypto-request.ja.svg)

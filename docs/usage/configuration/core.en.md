@@ -2,7 +2,7 @@
 
 <a id="core-settings"></a>
 
-[简体中文](core.md) · [日本語](core.ja.md) · [Configuration API](../function/core.en.md#config-api)
+[简体中文](core.md) · [日本語](core.ja.md) · [Configuration API](../function/core.en.md#config-api) · [Data structures](../data/core.en.md)
 
 <a id="configuration-entry"></a>
 
@@ -36,16 +36,30 @@ The HTTP service applies the policy. Put it under `http.access` in `config/_serv
 
 Omit `access` or set it to `false` to disable this policy. To enable it, write `global` and/or `rules` inside `access`. You can instead use `access.file` to point to a YAML file with `global` or `rules` at the top level. The file is read at startup, has a 1 MiB limit and is resolved relative to the server's working directory.
 
-| Field                         | Default                              | Effect                                                                                                                                                                          |
-| ----------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `global`                      | Optional                             | Applies its conditions to every request handled by the service                                                                                                                  |
-| `rules`                       | `[]`                                 | Up to 1,000 rules. Requests must pass the global conditions and every matching rule                                                                                             |
-| `allowIps`, `denyIps`         | `[]`                                 | Up to 1,000 entries for each list. IPv4, IPv6 or CIDR ranges in `global` or an individual rule. A nonempty allowlist restricts access to listed addresses. Denies take priority                                    |
-| `timezone`                    | `"UTC"`                              | IANA time zone used with the server clock                                                                                                                                       |
-| `windows`                     | `[]`                                 | Up to 100 windows. Allowed time windows from `start` (inclusive) to `end` (exclusive), in `HH:mm`. `days` uses 1 for Monday and 7 for Sunday. Use the start day for an overnight window            |
-| `rules[].id`, `rules[].paths` | Required                             | Unique rule ID (1–64 characters) and 1–100 paths (1–2,048 characters each), including the deployed prefix. A trailing `/**` also matches descendants                                                                   |
-| `rules[].methods`             | `[]`                                 | An empty list covers every HTTP method. List `HEAD` explicitly if the rule otherwise lists only `GET`                                                                           |
-| `rules[].encryption`          | Use the service's transport settings | `required` requires Hai request encryption and `disabled` uses the ordinary HTTP request format. Conflicting modes for the same path and method prevent creation of the checker |
+<a id="request-policy-fields"></a>
+
+| Host setting | Default | Constraints and behavior |
+| --- | --- | --- |
+| `http.access` | `false` | Optional. Choose an inline policy or a file. In a file, start with `global` and `rules` at the root. |
+| `http.access.file` | — | Required for file mode. A `.yml` or `.yaml` path, 1–4096 characters after trimming. Read once at startup relative to the working directory, up to 1 MiB. |
+| `http.access.global` | — | Optional conditions for all requests, including health checks. |
+| `http.access.rules` | `[]` | Up to 1000 rules. Requests must pass the global conditions and all matching rules. |
+| `http.access.rules[].id` | — | Required unique rule ID for logs. 1–64 ASCII letters, digits, underscores, dots or hyphens. |
+| `http.access.rules[].paths` | — | Required 1–100 absolute paths of 1–2048 characters including deployment prefixes. Omit query strings. A trailing `/**` also matches descendants. |
+| `http.access.rules[].methods` | `[]` | Up to nine entries. Empty matches all. `GET` excludes `HEAD`. `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `CONNECT`, `TRACE` |
+| `http.access.rules[].encryption` | — | Inherits the host setting. `required` enforces Hai encryption. `disabled` uses the ordinary HTTP format. Keep HTTPS in production. Conflicting modes for the same path and method prevent initialization. |
+
+These conditions apply both globally and per rule.
+
+| Global path | Per-rule path | Default | Constraints and behavior |
+| --- | --- | --- | --- |
+| `http.access.global.allowIps` | `http.access.rules[].allowIps` | `[]` | Up to 1000 IPv4, IPv6 or CIDR entries. A nonempty list restricts access to these addresses. |
+| `http.access.global.denyIps` | `http.access.rules[].denyIps` | `[]` | Up to 1000 addresses or CIDR ranges. Denies take priority. |
+| `http.access.global.timezone` | `http.access.rules[].timezone` | `"UTC"` | Uses the server clock and an IANA zone such as `Asia/Shanghai`. |
+| `http.access.global.windows` | `http.access.rules[].windows` | `[]` | Up to 100 allowed windows. Empty allows all day. |
+| `http.access.global.windows[].days` | `http.access.rules[].windows[].days` | — | Required 1–7 entries per window. Monday is 1 and Sunday is 7. Use the starting day for overnight windows. |
+| `http.access.global.windows[].start` | `http.access.rules[].windows[].start` | — | Required `HH:mm`, inclusive, 24-hour clock. |
+| `http.access.global.windows[].end` | `http.access.rules[].windows[].end` | — | Required `HH:mm`, exclusive. An earlier time crosses midnight, e.g. `22:00` to `02:00`. Start and end must differ. |
 
 <a id="configuration-examples"></a>
 

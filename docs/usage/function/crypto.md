@@ -622,6 +622,18 @@ async function decryptEnvelope(
 
 #### 协议：Transport v2 编码与接收顺序
 
+代码里从 `crypto.transport.protocol` 读取下面的常量。配置服务端时注意时间单位，协议常量使用毫秒，`crypto.transport.timeLimits` 和宿主配置使用秒。
+
+| 属性 | 值 | 用途 |
+| --- | --- | --- |
+| `VERSION` | `2` | 认证协议版本 |
+| `CLIENT_ID_HEADER` | `X-Client-Id` | 握手后取得的客户端 ID |
+| `ENVELOPE_HEADER` | `X-Hai-Transport` | 无正文请求的认证封装 |
+| `ENCRYPTED_HEADER`、`ENCRYPTED_HEADER_VALUE` | `X-Encrypted`、`true`（字符串） | 加密标记的头名和开启值 |
+| `DEFAULT_KEY_EXCHANGE_PATH` | `/api/v1/_hai/key-exchange` | 默认握手路径，从站点根开始，独立于业务前缀 |
+| `REQUEST_WINDOW_MS` | `300000` | 默认请求有效期，即 300 秒 |
+| `CLOCK_SKEW_MS` | `30000` | 默认允许的客户端未来偏差，即 30 秒 |
+
 握手只准备密钥。业务请求随后按下图加密、认证并还原成普通 Response；每次消息使用新的请求编号和随机对称密钥。
 
 ![encryptedFetch：一次请求和响应](../images/function-crypto-request.svg)

@@ -122,3 +122,18 @@ JSON には起動済み状態だけを示し、関数や DB 永続状態では�
   "code": 0
 }
 ```
+
+<a id="http-session"></a>
+
+### リクエストのセッション
+
+[`core.auth.verifySession`](../function/core.ja.md#auth-api) は検証後に `HttpSession` を `data` に入れます。文字列 `userId` と文字列配列 `roles`、`permissions` は必須です。文字列 `username`、`displayName`、`avatarUrl` は任意です。拡張項目を格納する任意の `data` からは直下の `_tokenPair` が除かれます。検証関数が 4xx を返すと成功結果の `data` は `undefined` になります。
+
+```json
+{
+  "userId": "user-7",
+  "roles": ["operator"],
+  "permissions": ["orders:*"],
+  "data": { "department": "fulfillment" }
+}
+```

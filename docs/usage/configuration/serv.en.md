@@ -91,6 +91,8 @@ Request `/docs` with and without authentication. Expect HTTP 200 and HTTP 401 re
 | `http.access.file` | Path to a regular `.yml` or `.yaml` file, up to 4,096 characters | Required for a file object | Relative to the server process working directory. Read once when assembling the request handler. Maximum file size 1 MiB. |
 | `http.access.global` | Inline conditions object | May be omitted | Applies to all requests handled by the current host, including health checks. |
 | `http.access.rules` | Array of up to 1,000 path rules | `[]` | A request must satisfy the global conditions and every matching rule. `encryption` can set transport requirements for a matching method and path. |
+| `http.access.rules[].id`, `paths`, `methods`, `encryption` | Rule ID, paths, methods, encryption | First two required | Use full paths. All methods match by default and encryption follows the host. [Field constraints](core.en.md#request-policy-fields) |
+| Conditions under `http.access.global` and `http.access.rules[]` | `allowIps`, `denyIps`, `timezone`, `windows` (each with `days`, `start`, `end`) | Empty lists, `UTC` | Both use [the same conditions](core.en.md#request-policy-fields). Denies take priority. |
 
 See the Core request access reference for every field and constraint for time windows, IP lists, paths, HTTP methods, and encryption modes. Kit uses the same policy under `http.access` in `_kit.yml`. [Core request access](core.en.md#request-access) · [Kit request access](kit.en.md#request-access)
 

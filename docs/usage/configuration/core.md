@@ -4,7 +4,7 @@
 
 [English](core.en.md) · [日本語](core.ja.md)
 
-[配置手册](README.md) · [Core 功能说明](../function/core.md)
+[配置手册](README.md) · [Core 功能说明](../function/core.md) · [数据结构](../data/core.md)
 
 <a id="configuration-entry"></a>
 
@@ -47,27 +47,30 @@ Core 提供检查请求的函数。应用启动时把访问策略交给负责接
 
 #### 请求访问策略字段
 
+<a id="request-policy-fields"></a>
 
-| 字段                 | 默认值             | 对请求的影响                                                                                                                                         |
-| -------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `global`             | 可省略             | 对所有交给此服务处理的请求生效，包括健康检查。省略时只检查匹配的路径规则。                                                                           |
-| `rules`              | `[]`               | 最多 1000 条路径规则。一次请求要满足全局条件和所有命中的规则。                                                                                       |
-| `rules[].id`         | 必填               | 记录到日志以定位规则。须唯一，长度 1–64，可用字母、数字、下划线、点或连字符。                                                                        |
-| `rules[].paths`      | 必填               | 1–100 个完整路径，每项 1–2048 个字符。保留实际部署的前缀，如 `/app/api/orders`。末尾 `/**` 同时匹配该路径和它的子路径。                              |
-| `rules[].methods`    | `[]`               | 空数组匹配所有 HTTP 方法。列出 `GET` 只匹配 GET，HEAD 要单独列出。                                                                                   |
-| `rules[].encryption` | 沿用服务的传输设置 | `required` 要求使用 Hai 的请求加密，`disabled` 使用普通 HTTP 请求格式。生产仍通过 HTTPS 传输。相同路径和方法命中互相矛盾的加密设置时，服务无法启动。 |
+| 宿主配置路径 | 默认值 | 约束和作用 |
+| --- | --- | --- |
+| `http.access` | `false` | 可省略。启用时在内联策略和独立文件之间选一种。独立文件从 `global`、`rules` 写起，省略 `http.access` 外层。 |
+| `http.access.file` | — | 独立文件模式必填。`.yml` 或 `.yaml`，去除首尾空白后 1–4096 字符。相对路径基于工作目录，启动时读一次，最大 1 MiB。 |
+| `http.access.global` | — | 可省略的条件对象，覆盖此服务接收的所有请求，包括健康检查。 |
+| `http.access.rules` | `[]` | 最多 1000 条规则。请求须通过全局条件和所有匹配规则。 |
+| `http.access.rules[].id` | — | 必填且唯一，供日志定位。1–64 个英文字母、数字、下划线、点或连字符。 |
+| `http.access.rules[].paths` | — | 必填 1–100 个含部署前缀的绝对路径，每项 1–2048 字符，不带查询串。末尾 `/**` 同时匹配该路径和子路径。 |
+| `http.access.rules[].methods` | `[]` | 最多 9 项。留空匹配全部，`GET` 不含 `HEAD`。 `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `CONNECT`, `TRACE` |
+| `http.access.rules[].encryption` | — | 省略时沿用宿主。`required` 要求请求加密，`disabled` 使用普通 HTTP 格式。生产仍用 HTTPS。同一路径与方法的加密要求冲突会导致初始化失败。 |
 
-`global` 和每条 `rules[]` 都可以填写以下地址及时段条件。
+以下条件可同时用于全局和单条规则。
 
-| 字段              | 默认值  | 对请求的影响                                                                                    |
-| ----------------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `allowIps`        | `[]`    | 最多 1000 个 IPv4、IPv6 地址或 CIDR 网段。非空时，只允许名单内的地址。                          |
-| `denyIps`         | `[]`    | 同样可填地址或网段。只要命中拒绝名单，即使也在允许名单里仍会被拒绝。                            |
-| `timezone`        | `"UTC"` | 使用服务器时钟，按 `Asia/Shanghai` 等 IANA 时区判断当前时间。                                   |
-| `windows`         | `[]`    | 最多 100 个允许时段。空数组允许全天。                                                           |
-| `windows[].days`  | 必填    | 至少 1 项，最多 7 项。周一填 `1`，周日填 `7`。跨午夜时填写开始当天。                            |
-| `windows[].start` | 必填    | 24 小时制 `HH:mm`。到达此时刻即可访问。                                                         |
-| `windows[].end`   | 必填    | 到达此时刻即停止允许访问。早于开始时刻表示跨午夜，例如 `22:00` 到次日 `02:00`。起止时刻须不同。 |
+| 全局路径 | 单条规则路径 | 默认值 | 约束和作用 |
+| --- | --- | --- | --- |
+| `http.access.global.allowIps` | `http.access.rules[].allowIps` | `[]` | 最多 1000 个 IPv4、IPv6 地址或 CIDR 网段。非空时只允许名单内的地址。 |
+| `http.access.global.denyIps` | `http.access.rules[].denyIps` | `[]` | 最多 1000 个地址或网段，拒绝优先于允许。 |
+| `http.access.global.timezone` | `http.access.rules[].timezone` | `"UTC"` | 按服务器时钟和 IANA 时区（如 `Asia/Shanghai`）判断。 |
+| `http.access.global.windows` | `http.access.rules[].windows` | `[]` | 最多 100 个允许时段。空数组允许全天。 |
+| `http.access.global.windows[].days` | `http.access.rules[].windows[].days` | — | 每个时段必填 1–7 项，周一为 1，周日为 7。跨午夜用开始当天。 |
+| `http.access.global.windows[].start` | `http.access.rules[].windows[].start` | — | 必填，24 小时制 `HH:mm`，含开始时刻。 |
+| `http.access.global.windows[].end` | `http.access.rules[].windows[].end` | — | 必填 `HH:mm`，不含结束时刻。早于开始时跨午夜，如 `22:00` 至次日 `02:00`。起止时刻须不同。 |
 
 <a id="configuration-examples"></a>
 

@@ -217,7 +217,7 @@ By default, structured fields, URL parameters and labeled text mask session IDs,
 | `core.sanitize.sanitizeSensitiveFields(value, options?)` | Copy and redact structured data | Required `value` to copy and redact. See the table below for optional `options.matcher` and `options.replacement`. | Redacted copy | `core.sanitize.sanitizeSensitiveFields({ password: 'example-only' })` |
 | `core.sanitize.sanitizeUrl(url, options?)` | Mask URL credentials | Required `url` string. Optional `options.matcher` and `options.replacement` affect credential fields in the URL. | `string` / `(invalid url)` | `core.sanitize.sanitizeUrl('https://example.com/?token=example-only')` |
 | `core.sanitize.sanitizeText(text, secretValues?)` | Mask credential text | Required `text` to redact. Optional `secretValues` lists additional known secret strings, default `[]`. | `string` | `core.sanitize.sanitizeText('Bearer example-only')` |
-| `core.sanitize.defaultSensitiveKeyRegex`, `defaultSensitiveReplacement` | Read the built-in matcher and replacement | Read-only constants | `RegExp` / `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
+| `core.sanitize.defaultSensitiveKeyRegex`, `core.sanitize.defaultSensitiveReplacement` | Read the built-in matcher and replacement | Read-only constants | `RegExp` / `string` | `const replacement = core.sanitize.defaultSensitiveReplacement` |
 
 <a id="sanitize-options"></a>
 
@@ -294,7 +294,7 @@ Choose a locale per request and read translated messages; avoid changing global 
 | `core.i18n.runWithLocale(locale, operation)` | Scope a Node request locale | Required request `locale` and sync or async callback `operation`, whose result is preserved. | Callback result | `await core.i18n.runWithLocale('en-US', async () => core.i18n.coreM('core_errorNotFound'))` |
 | `core.i18n.createMessageGetter(messages)` | Create a message lookup | Required `messages`, a map from locales to dictionaries of message keys and translations. | `(key, options?) => string` | `const message = core.i18n.createMessageGetter({ 'zh-CN': { welcome: 'Welcome' } })` |
 | `core.i18n.coreM(key, options?)` | Read a built-in message | Required message `key`. Optional `options.locale` overrides the current locale and `options.params` supplies placeholders such as `{name}`. | `string` | `core.i18n.coreM('core_errorNotFound', { locale: 'en-US' })` |
-| `core.i18n.DEFAULT_LOCALE`, `DEFAULT_LOCALES` | Read supported locales | Read-only constants | Locale and choices | `const choices = core.i18n.DEFAULT_LOCALES` |
+| `core.i18n.DEFAULT_LOCALE`, `core.i18n.DEFAULT_LOCALES` | Read supported locales | Read-only constants | Locale and choices | `const choices = core.i18n.DEFAULT_LOCALES` |
 
 #### Scenario: Select message language for a request
 
@@ -549,6 +549,42 @@ finally {
 
 In a Vite application, put the entry inside the Web Worker constructor, for example `() => new Worker(new URL("./stats-worker.js", import.meta.url), { type: "module" })`. The Web Worker entry uses `globalThis.addEventListener("message", ...)` and `postMessage()`. In a browser, `thread.exited` settles when you call `thread.terminate()` or the Worker reports an error. Load trusted scripts shipped with the application. Messages use structured clone. Node supports transferring ArrayBuffer, and browsers also support objects such as ImageBitmap. A submitted transfer list assigns ownership to the worker.
 
+<a id="auth-api"></a>
+
+### Verify a session and match permissions with `core.auth`
+
+Serv and Kit use the host verifier to check incoming tokens. Handle signed-in users, anonymous requests and verifier failures separately.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `core.auth.verifySession(verifyToken, accessToken)` | Verify and select [session fields](../data/core.en.md#http-session) | Required `HttpVerifyToken` returning `Promise<HaiResult<HttpSession>>` and a token string | Promise. Success carries a session in `data` or `undefined` for a verifier 4xx. A 5xx keeps its status. Exceptions and other failure statuses become 500. Failures use `INTERNAL_ERROR`. | `await core.auth.verifySession(verify, token)` |
+| `core.auth.matchPermission(required, granted)` | Test a permission against grants | Required string and read-only array of strings | `boolean`. Exact name, `*` or a prefix ending in `:*`. `orders:*` covers both `orders:read` and `orders:item:read`. | `core.auth.matchPermission('orders:read', ['orders:*'])` |
+
+#### Scenario: Decide whether to show the orders link
+
+The test callback simulates a valid and an expired token. Use the host verifier in production and check access to the resource on the server.
+
+```ts
+import { core, HaiCommonError, type HttpVerifyToken } from '@h-ai/core'
+
+const verify: HttpVerifyToken = async value => value === 'valid'
+  ? core.ok({ userId: 'user-7', roles: ['operator'], permissions: ['orders:*'] })
+  : core.err(HaiCommonError.UNAUTHORIZED)
+
+for (const token of ['valid', 'expired']) {
+  const result = await core.auth.verifySession(verify, token)
+  if (!result.success)
+    throw new Error(result.error.message)
+  const session = result.data
+  const visible = session !== undefined && core.auth.matchPermission('orders:read', session.permissions)
+  process.stdout.write(String(visible) + '\n')
+}
+```
+
+The output is `true` followed by `false`.
+
 <a id="access-api"></a>
 
 ### Check request access: `core.access` (Node)
@@ -577,8 +613,6 @@ A request must satisfy `global` and every matching rule. If none match, only `gl
 | `core.access.createCors(options)` | Prepare a browser CORS policy | Requires `HttpCorsOptions`. | A request checker returning `{ preflight, headers }` or `undefined` outside configured paths. | `core.access.createCors({ origin: "https://console.example" })` |
 | `core.access.isCorsPreflight(request)` | Recognize a browser preflight | Current Fetch request. | `boolean`. Requires OPTIONS, Origin, and the requested-method header. | `core.access.isCorsPreflight(request)` |
 | `core.access.applyCorsHeaders(response, headers)` | Add CORS headers | Response and computed policy headers. | `Response`, with combined `Vary` values and its original body. | `core.access.applyCorsHeaders(response, headers)` |
-
-Serv and Kit use `core.auth.verifySession(verifyToken, token)` to project trusted sessions. A verifier returning 4xx leaves the session empty. Identity-service failures return a failed `HaiResult`. The browser can use `core.auth.matchPermission("orders:read", ["orders:*"])` to decide whether to show an orders link. The API still verifies the user and resource access.
 
 <a id="access-condition-options"></a>
 

@@ -122,3 +122,18 @@ success 为 false 时只能读取 error；示例 message 是说明文字，实�
   "code": 0
 }
 ```
+
+<a id="http-session"></a>
+
+### 请求中的会话
+
+[`core.auth.verifySession`](../function/core.md#auth-api) 在验证通过后把以下 `HttpSession` 放进 `data`。`userId` 是必填字符串，`roles` 和 `permissions` 是必填字符串数组。`username`、`displayName`、`avatarUrl` 为可选字符串。可选的 `data` 保存扩展字段，其中第一层的 `_tokenPair` 会被移除。验证器返回 4xx 时，结果仍为成功，`data` 为 `undefined`。
+
+```json
+{
+  "userId": "user-7",
+  "roles": ["operator"],
+  "permissions": ["orders:*"],
+  "data": { "department": "fulfillment" }
+}
+```

@@ -122,3 +122,18 @@ Jobs and replies belong to their in-process pool. The owner closes the pool to r
   "code": 0
 }
 ```
+
+<a id="http-session"></a>
+
+### Session on a request
+
+[`core.auth.verifySession`](../function/core.en.md#auth-api) returns an `HttpSession` in `data` after verification. Required fields are a string `userId` and string arrays `roles` and `permissions`. The strings `username`, `displayName` and `avatarUrl` are optional. The optional `data` object carries extra fields with its top-level `_tokenPair` removed. A verifier 4xx produces a successful result with `data` set to `undefined`.
+
+```json
+{
+  "userId": "user-7",
+  "roles": ["operator"],
+  "permissions": ["orders:*"],
+  "data": { "department": "fulfillment" }
+}
+```

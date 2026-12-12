@@ -93,6 +93,8 @@ http:
 | `http.access.file` | 指向普通 `.yml`／`.yaml` 文件的路径，最多 4096 字符 | 文件对象必填 | 相对路径以服务进程的工作目录为基准。装配请求处理器时读取一次，文件最大 1 MiB。 |
 | `http.access.global` | 内联条件对象 | 可省略 | 应用于交给当前宿主处理的所有请求，包括健康检查。 |
 | `http.access.rules` | 最多 1000 条路径规则的数组 | `[]` | 请求必须通过全局条件和所有匹配规则。`encryption` 可对匹配的方法和路径指定传输加密要求。 |
+| `http.access.rules[].id`、`paths`、`methods`、`encryption` | 规则标识、路径、方法、加密要求 | 前两项必填 | 规则使用完整路径，方法默认匹配全部，加密默认沿用宿主。[各字段范围](core.md#request-policy-fields) |
+| `http.access.global` 和 `http.access.rules[]` 下的条件 | `allowIps`、`denyIps`、`timezone`、`windows`（每项含 `days`、`start`、`end`） | 列表为空，时区 `UTC` | 两处使用[同一组条件](core.md#request-policy-fields)，拒绝名单优先。 |
 
 日历、IP 列表、路径匹配、HTTP 方法和加密模式的完整字段与限制见 [Core 请求访问策略](core.md#request-access)。Kit 在 `_kit.yml` 的 `http.access` 使用同样的策略。 [Kit 请求访问](kit.md#request-access)
 

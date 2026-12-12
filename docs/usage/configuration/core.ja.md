@@ -2,7 +2,7 @@
 
 <a id="core-の設定"></a>
 
-[简体中文](core.md) · [English](core.en.md) · [設定 API](../function/core.ja.md#config-api)
+[简体中文](core.md) · [English](core.en.md) · [設定 API](../function/core.ja.md#config-api) · [データ構造](../data/core.ja.md)
 
 <a id="configuration-entry"></a>
 
@@ -36,16 +36,30 @@ Serv では `config/_serv.yml` の `http.access`、SvelteKit では `config/_kit
 
 `access` を省略するか `false` にするとアクセスルールは無効です。有効にするには `access` に `global` または `rules` を書きます。別ファイルを使う場合は `access.file` で指定し、ファイルの最上位に `global` または `rules` を書きます。起動時に作業ディレクトリから相対パスを解決して読み込みます。上限は 1 MiB です。
 
-| 項目                          | 既定値                   | 動作                                                                                                                                                                |
-| ----------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `global`                      | 任意                     | サービスが処理するリクエストすべてに適用                                                                                                                            |
-| `rules`                       | `[]`                     | 最大 1,000 件。`global` と一致したルールのすべてに通る必要があります                                                                                                |
-| `allowIps`、`denyIps`         | `[]`                     | 各リストに最大 1,000 件。全体またはルールごとに IPv4、IPv6、CIDR を指定。許可リストが空でなければ、登録されたアドレスに限定されます。拒否が優先です                                          |
-| `timezone`                    | `"UTC"`                  | サーバー時刻と組み合わせる IANA タイムゾーン                                                                                                                        |
-| `windows`                     | `[]`                     | 最大 100 件。許可する時間帯。`HH:mm` の `start` を含み、`end` は含みません。`days` は月曜が 1、日曜が 7。日付をまたぐ場合は開始日を指定                                          |
-| `rules[].id`、`rules[].paths` | 必須                     | 一意の ID（1～64 文字）と 1～100 件のパス（各 1～2048 文字）。配布先の接頭辞も含めます。末尾の `/**` は配下のパスにも一致                                                                                             |
-| `rules[].methods`             | `[]`                     | 空配列はすべてのメソッドに一致。`GET` だけを指定した場合、`HEAD` は別途指定                                                                                         |
-| `rules[].encryption`          | サービスの通信設定を使用 | `required` は Hai のリクエスト暗号化を必須にし、`disabled` は通常の HTTP リクエスト形式を使います。同一パス・メソッドに指定が競合するとチェック関数を作成できません |
+<a id="request-policy-fields"></a>
+
+| ホストの設定パス | 既定値 | 制約と用途 |
+| --- | --- | --- |
+| `http.access` | `false` | 省略可。インラインと別ファイルは排他。別ファイルの最上位に `global`、`rules` を置きます。 |
+| `http.access.file` | — | 別ファイル使用時は必須。`.yml` または `.yaml`、前後の空白を除いて 1〜4096 文字。作業ディレクトリを基準に起動時に一度読み込み、最大 1 MiB。 |
+| `http.access.global` | — | 任意の共通条件。ヘルスチェックを含むすべてのリクエストが対象です。 |
+| `http.access.rules` | `[]` | 最大 1000 件。共通条件と一致したすべてのルールを満たす必要があります。 |
+| `http.access.rules[].id` | — | ログ用の一意な ID が必須。英数字、下線、ドット、ハイフンで 1〜64 文字。 |
+| `http.access.rules[].paths` | — | 配備先の接頭辞を含む絶対パスが 1〜100 件必要。各 1〜2048 文字、クエリは除外。末尾の `/**` は自身と配下に一致します。 |
+| `http.access.rules[].methods` | `[]` | 最大 9 件。空ならすべてに一致。`GET` に `HEAD` は含まれません。 `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `CONNECT`, `TRACE` |
+| `http.access.rules[].encryption` | — | 省略時はホスト設定を継承。`required` はリクエスト暗号化を要求し、`disabled` は通常の HTTP 形式を使用。本番は HTTPS を使用します。同じパスとメソッドで指定が競合すると初期化に失敗します。 |
+
+次の条件は共通設定と個別ルールの両方で使えます。
+
+| 共通パス | ルール別のパス | 既定値 | 制約と用途 |
+| --- | --- | --- | --- |
+| `http.access.global.allowIps` | `http.access.rules[].allowIps` | `[]` | IPv4、IPv6、CIDR を最大 1000 件指定。空でなければ該当するアドレスのみ許可。 |
+| `http.access.global.denyIps` | `http.access.rules[].denyIps` | `[]` | アドレスまたは CIDR を最大 1000 件指定。拒否を優先。 |
+| `http.access.global.timezone` | `http.access.rules[].timezone` | `"UTC"` | サーバー時刻と `Asia/Tokyo` などの IANA タイムゾーンを使用。 |
+| `http.access.global.windows` | `http.access.rules[].windows` | `[]` | 許可する時間帯は最大 100 件。空なら終日許可。 |
+| `http.access.global.windows[].days` | `http.access.rules[].windows[].days` | — | 各時間帯に 1〜7 件必須。月曜が 1、日曜が 7。日をまたぐ場合は開始日を指定。 |
+| `http.access.global.windows[].start` | `http.access.rules[].windows[].start` | — | 必須、24 時間制の `HH:mm`。開始時刻を含む。 |
+| `http.access.global.windows[].end` | `http.access.rules[].windows[].end` | — | 必須の `HH:mm`、終了時刻は含まない。開始より早ければ翌日扱い（例 `22:00` から翌 `02:00`）。開始と同じ時刻は不可。 |
 
 <a id="configuration-examples"></a>
 
