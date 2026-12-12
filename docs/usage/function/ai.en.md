@@ -1218,6 +1218,7 @@ Inspect model capabilities before choosing complete or streaming audio. Browser 
 | --- | --- | --- | --- | --- |
 | `ai.audio.transcribe(request)` | Transcribe complete audio | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
 | `ai.audio.transcribeStream(request)` | Stream audio transcription | `request: TranscriptionStreamRequest`. Provide complete audio or an audio chunk stream. | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
+| `ai.serializePlayableAudio(audio)` | Convert `AudioContent` to a playable payload | WAV and MP3 are encoded directly. PCM16 needs a positive integer `sampleRate`, `channels` of 1 or 2 (default 1) and a byte length divisible by `2 × channels`. | Synchronous `HaiResult<PlayableAudio>` with `audioBase64`, `mimeType` and `format`. PCM16 becomes WAV. Errors include `AUDIO_UNSUPPORTED_INPUT` and `AUDIO_INVALID_REQUEST`. | `ai.serializePlayableAudio({ data: new Uint8Array(320), format: "pcm16", sampleRate: 16000 })` |
 | `ai.audio.synthesize(request)` | Synthesize a complete audio output | `request: SynthesisRequest` | `HaiResult<SynthesisResult>` with audio bytes, format, and optional sample metadata, `durationMs`, and generation metadata | `ai.audio.synthesize({ text: "你好" })` |
 | `ai.audio.synthesizeStream(request)` | Synthesize speech by segment | `request: SynthesisStreamRequest`. Provide one `{ id, text }` segment or an async iterable of those segments. | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
 | `ai.audio.getCapabilities(request)` | Check capabilities against the current model catalog | `request: AudioCapabilitiesRequest`. Choose `transcribe` or `synthesize` for `operation` and optionally select a model. | `Promise<HaiResult<AudioModelCapabilities>>`. Reads the merged catalog without calling the model service | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
@@ -1451,12 +1452,13 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 
 Distinguish local registrations from remote services and authorize each remote call using current identity.
 
-`ai.createMcpServer(info)` creates a standalone MCP SDK server on Node. Supply its `name` and `version`, register its tools, and connect a transport such as `new ai.StdioServerTransport()`. This server has its own tool registrations. Close it when its host exits. [Standalone server examples (Chinese)](ai.md#mcp)
+`ai.createMcpServer(info)` creates a standalone MCP SDK server on Node. Supply `name` and optionally `version`, register its tools, and connect a transport such as `new ai.StdioServerTransport()`. This server has its own tool registrations. Close it when its host exits. [Standalone server examples (Chinese)](ai.md#mcp)
 
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
+| `ai.createMcpServer(options)` | Create a standalone MCP SDK server in Node | Required `McpServerOptions.name`. `version` defaults to `"1.0.0"`. | Returns `McpServer` directly. Register tools, connect a transport and call `server.close()` at shutdown. | `ai.createMcpServer({ name: "reports" })` |
 | `ai.mcp.registerTool(definition, handler)` | Register a process-local tool | `definition: MCPToolDefinition, handler: MCPToolHandler<TInput, TOutput>` | `void` | `ai.mcp.registerTool(mcpToolDefinition, toolHandler)` |
 | `ai.mcp.registerResource(resource, handler)` | Register a resource | `resource: MCPResource, handler: () => Promise<MCPResourceContent>` | `void` | `ai.mcp.registerResource(resourceDefinition, readContent)` |
 | `ai.mcp.registerPrompt(prompt, handler)` | Register a prompt | `prompt: MCPPrompt, handler: (args: Record<string, string>) => Promise<MCPPromptMessage[]>` | `void` | `ai.mcp.registerPrompt(promptDefinition, buildMessages)` |
@@ -1593,6 +1595,24 @@ Publish Agent Cards, register executors and handle A2A requests with host-valida
 | `ai.a2a.getCallerIdentity(context)` | Read the trusted caller in the executor | `context: RequestContext` | `A2AHttpIdentity \| undefined` | `ai.a2a.getCallerIdentity(context)?.permissions` |
 | `ai.a2a.listMessages(filter)` | Query authorized message records | `filter: A2ATaskFilter` | `Promise<HaiResult<StorePage<A2AMessageRecord>>>` | `ai.a2a.listMessages(messageFilter)` |
 | `ai.a2a.callRemoteAgent(remoteUrl, message, options?)` | Call an approved remote agent | `remoteUrl: string, message: string, options?: A2ACallOptions` | `Promise<HaiResult<A2ACallResult>>` | `ai.a2a.callRemoteAgent("https://agent.example.com/a2a", "Analyze the orders")` |
+| `ai.Message.fromJSON(object)` | Read a message | ProtoJSON with role and parts | `Message` | `ai.Message.fromJSON({ messageId: 'm1', role: 'ROLE_AGENT', parts: [{ text: 'Done' }] })` |
+| `ai.Message.toJSON(message)` | Export a message | `Message` | ProtoJSON | `ai.Message.toJSON(message)` |
+| `ai.Part.fromJSON(object)` | Read a message part | One part in ProtoJSON | `Part` | `ai.Part.fromJSON({ text: 'Done' })` |
+| `ai.Part.toJSON(message)` | Export a part | `Part` | ProtoJSON | `ai.Part.toJSON(part)` |
+| `ai.SendMessageRequest.fromJSON(object)` | Read a send request | ProtoJSON with `message` | `SendMessageRequest` | `ai.SendMessageRequest.fromJSON({ message: input })` |
+| `ai.SendMessageRequest.toJSON(message)` | Export a send request | `SendMessageRequest` | ProtoJSON | `ai.SendMessageRequest.toJSON(request)` |
+| `ai.Task.fromJSON(object)` | Read a task | Task in ProtoJSON | `Task` | `ai.Task.fromJSON({ id: 't1', contextId: 'c1' })` |
+| `ai.Task.toJSON(message)` | Export a task | `Task` | ProtoJSON | `ai.Task.toJSON(task)` |
+| `ai.TaskStatus.fromJSON(object)` | Read task status | ProtoJSON with `state` | `TaskStatus` | `ai.TaskStatus.fromJSON({ state: 'TASK_STATE_WORKING' })` |
+| `ai.TaskStatus.toJSON(message)` | Export status | `TaskStatus` | ProtoJSON | `ai.TaskStatus.toJSON(status)` |
+| `ai.TaskStatusUpdateEvent.fromJSON(object)` | Read a status update | ProtoJSON with task ID and status | `TaskStatusUpdateEvent` | `ai.TaskStatusUpdateEvent.fromJSON(statusInput)` |
+| `ai.TaskStatusUpdateEvent.toJSON(message)` | Export a status update | `TaskStatusUpdateEvent` | ProtoJSON | `ai.TaskStatusUpdateEvent.toJSON(update)` |
+| `ai.TaskArtifactUpdateEvent.fromJSON(object)` | Read an artifact update | ProtoJSON with task ID and artifact | `TaskArtifactUpdateEvent` | `ai.TaskArtifactUpdateEvent.fromJSON(artifactInput)` |
+| `ai.TaskArtifactUpdateEvent.toJSON(message)` | Export an artifact update | `TaskArtifactUpdateEvent` | ProtoJSON | `ai.TaskArtifactUpdateEvent.toJSON(artifact)` |
+| `ai.AgentEvent.message(message)` | Wrap a message | `Message` | `kind: 'message'` | `ai.AgentEvent.message(message)` |
+| `ai.AgentEvent.task(task)` | Wrap a task | `Task` | `kind: 'task'` | `ai.AgentEvent.task(task)` |
+| `ai.AgentEvent.statusUpdate(event)` | Wrap a status update | `TaskStatusUpdateEvent` | `kind: 'statusUpdate'` | `ai.AgentEvent.statusUpdate(update)` |
+| `ai.AgentEvent.artifactUpdate(event)` | Wrap an artifact update | `TaskArtifactUpdateEvent` | `kind: 'artifactUpdate'` | `ai.AgentEvent.artifactUpdate(artifact)` |
 
 ##### A2A request, page, and call arguments
 
@@ -1608,7 +1628,7 @@ Publish Agent Cards, register executors and handle A2A requests with host-valida
 
 For `{ callerId: 'docs-reader', status: 'agent', limit: 10 }`, the page contains at most ten agent messages for that caller. Task outcomes are available on their corresponding task results.
 
-For custom A2A executors, import `ai` from `@h-ai/ai`. `ai.Message`, `ai.Part`, `ai.SendMessageRequest`, `ai.Task`, `ai.TaskStatus`, `ai.TaskArtifactUpdateEvent`, and `ai.TaskStatusUpdateEvent` expose `.fromJSON(input)` and `.toJSON(value)`. `ai.AgentEvent.message(message)`, `ai.AgentEvent.task(task)`, `ai.AgentEvent.statusUpdate(event)`, and `ai.AgentEvent.artifactUpdate(event)` wrap the corresponding SDK objects for the execution bus. Import types like `Message` and `Task` separately with `import type`.
+Import `ai` from `@h-ai/ai`. These SDK helpers return values directly. Pass a parsed protocol object to `fromJSON`. `toJSON` returns a serializable value typed as `unknown`. Validate external input first. `AgentEvent` creates `{ kind, data }` with the SDK object in `data`. To deliver it, call the executor’s `bus.publish`. Import the message and task types using `import type`.
 
 <a id="a2a-http-example"></a>
 

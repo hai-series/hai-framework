@@ -14,6 +14,8 @@ When a shipping support app opens `session-42` for `user-42`, it gets the title 
 
 The built-in relational store creates up to **30 tables**, listed below. An implementation passed to `ai.init(config, { storeProvider })` controls its own tables and retention. An in-process store releases its data when AI closes or the process exits. With Mem0 selected, Mem0 stores memory and the seven native memory tables are omitted.
 
+With fresh SQLite and LanceDB stores, native memory, no `a2a` and no knowledge collection, `ai.init()` creates 25 `hai_ai_` tables. Enabling `a2a` adds three and the first `ai.knowledge.setup()` prepares two more. When a table is missing, check its creation conditions below.
+
 | Table | Created when | Purpose |
 | --- | --- | --- |
 | [`hai_ai_chat_records`](#table-hai-ai-chat-records) | AI initialization | Look up model requests, replies and usage. |

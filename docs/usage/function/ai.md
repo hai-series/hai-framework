@@ -1553,6 +1553,7 @@ export async function compareDeliveryDates() {
 | --- | --- | --- | --- | --- |
 | `ai.audio.transcribe(request)` | 识别完整音频 | `request: TranscriptionRequest` | `TranscriptionResult: text, language?, segments?` | `ai.audio.transcribe({ audio: { data: wavBytes, format: "wav" } })` |
 | `ai.audio.transcribeStream(request)` | 持续语音识别 | `request: TranscriptionStreamRequest`。提供完整音频或音频分片流 | `AsyncIterable<TranscriptionEvent>` | `ai.audio.transcribeStream(transcriptionInput)` |
+| `ai.serializePlayableAudio(audio)` | 把 `AudioContent` 转为浏览器可播放的负载 | WAV、MP3 直接编码。PCM16 要求正整数 `sampleRate`、`channels` 为 1 或 2（默认 1）、字节数是 `2 × channels` 的倍数 | 同步 `HaiResult<PlayableAudio>`，含 `audioBase64`、`mimeType`、`format`。PCM16 封装为 WAV。格式不支持或参数无效时返回 `AUDIO_UNSUPPORTED_INPUT` 或 `AUDIO_INVALID_REQUEST` | `ai.serializePlayableAudio({ data: new Uint8Array(320), format: "pcm16", sampleRate: 16000 })` |
 | `ai.audio.synthesize(request)` | 合成完整语音 | `request: SynthesisRequest` | `HaiResult<SynthesisResult>`，`data` 为音频字节和格式，可含采样信息、`durationMs` 与生成元数据 | `ai.audio.synthesize({ text: "你好" })` |
 | `ai.audio.synthesizeStream(request)` | 按段合成 | `request: SynthesisStreamRequest`。提供一个 `{ id, text }` 文本段或这些文本段的异步流 | `AsyncIterable<SynthesisEvent>` | `ai.audio.synthesizeStream(synthesisInput)` |
 | `ai.audio.getCapabilities(request)` | 按当前模型目录检查能力 | `request: AudioCapabilitiesRequest`。`operation` 选 `transcribe` 或 `synthesize`，可指定模型 | `Promise<HaiResult<AudioModelCapabilities>>`。读取合并目录，无需调用模型服务 | `await ai.audio.getCapabilities({ operation: "synthesize" })` |
@@ -1960,6 +1961,7 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
+| `ai.createMcpServer(options)` | 在 Node 中创建独立 MCP SDK 服务端 | `McpServerOptions.name` 必填，`version` 默认 `"1.0.0"` | 同步返回 `McpServer`。自行注册工具并连接 transport，退出时调用 `server.close()` | `ai.createMcpServer({ name: "reports" })` |
 | `ai.mcp.registerTool(definition, handler)` | 注册本进程工具 | `definition: MCPToolDefinition, handler: MCPToolHandler<TInput, TOutput>` | `void` | `ai.mcp.registerTool(mcpToolDefinition, toolHandler)` |
 | `ai.mcp.registerResource(resource, handler)` | 注册资源 | `resource: MCPResource, handler: () => Promise<MCPResourceContent>` | `void` | `ai.mcp.registerResource(resourceDefinition, readContent)` |
 | `ai.mcp.registerPrompt(prompt, handler)` | 注册提示词 | `prompt: MCPPrompt, handler: (args: Record<string, string>) => Promise<MCPPromptMessage[]>` | `void` | `ai.mcp.registerPrompt(promptDefinition, buildMessages)` |
@@ -2210,6 +2212,24 @@ async function maintain_mcp_servers(definition: Parameters<typeof ai.mcp.servers
 | `ai.a2a.getCallerIdentity(context)` | 在执行器中读取可信调用方 | `context: RequestContext` | `A2AHttpIdentity \| undefined` | `ai.a2a.getCallerIdentity(context)?.permissions` |
 | `ai.a2a.listMessages(filter)` | 查询已授权的消息记录 | `filter: A2ATaskFilter` | `Promise<HaiResult<StorePage<A2AMessageRecord>>>` | `ai.a2a.listMessages(messageFilter)` |
 | `ai.a2a.callRemoteAgent(remoteUrl, message, options?)` | 调用获准的远端智能体 | `remoteUrl: string, message: string, options?: A2ACallOptions` | `Promise<HaiResult<A2ACallResult>>` | `ai.a2a.callRemoteAgent("https://agent.example.com/a2a", "请分析订单")` |
+| `ai.Message.fromJSON(object)` | 读一条消息 | 含角色、内容的 ProtoJSON | `Message` | `ai.Message.fromJSON({ messageId: 'm1', role: 'ROLE_AGENT', parts: [{ text: 'Done' }] })` |
+| `ai.Message.toJSON(message)` | 导出消息 | `Message` | ProtoJSON | `ai.Message.toJSON(message)` |
+| `ai.Part.fromJSON(object)` | 读消息片段 | 单个片段的 ProtoJSON | `Part` | `ai.Part.fromJSON({ text: 'Done' })` |
+| `ai.Part.toJSON(message)` | 导出片段 | `Part` | ProtoJSON | `ai.Part.toJSON(part)` |
+| `ai.SendMessageRequest.fromJSON(object)` | 读发送请求 | 含 `message` 的 ProtoJSON | `SendMessageRequest` | `ai.SendMessageRequest.fromJSON({ message: input })` |
+| `ai.SendMessageRequest.toJSON(message)` | 导出发送请求 | `SendMessageRequest` | ProtoJSON | `ai.SendMessageRequest.toJSON(request)` |
+| `ai.Task.fromJSON(object)` | 读任务 | 任务的 ProtoJSON | `Task` | `ai.Task.fromJSON({ id: 't1', contextId: 'c1' })` |
+| `ai.Task.toJSON(message)` | 导出任务 | `Task` | ProtoJSON | `ai.Task.toJSON(task)` |
+| `ai.TaskStatus.fromJSON(object)` | 读任务状态 | 含 `state` 的 ProtoJSON | `TaskStatus` | `ai.TaskStatus.fromJSON({ state: 'TASK_STATE_WORKING' })` |
+| `ai.TaskStatus.toJSON(message)` | 导出状态 | `TaskStatus` | ProtoJSON | `ai.TaskStatus.toJSON(status)` |
+| `ai.TaskStatusUpdateEvent.fromJSON(object)` | 读状态更新 | 含任务 ID 和状态的 ProtoJSON | `TaskStatusUpdateEvent` | `ai.TaskStatusUpdateEvent.fromJSON(statusInput)` |
+| `ai.TaskStatusUpdateEvent.toJSON(message)` | 导出状态更新 | `TaskStatusUpdateEvent` | ProtoJSON | `ai.TaskStatusUpdateEvent.toJSON(update)` |
+| `ai.TaskArtifactUpdateEvent.fromJSON(object)` | 读产物更新 | 含任务 ID 和产物的 ProtoJSON | `TaskArtifactUpdateEvent` | `ai.TaskArtifactUpdateEvent.fromJSON(artifactInput)` |
+| `ai.TaskArtifactUpdateEvent.toJSON(message)` | 导出产物更新 | `TaskArtifactUpdateEvent` | ProtoJSON | `ai.TaskArtifactUpdateEvent.toJSON(artifact)` |
+| `ai.AgentEvent.message(message)` | 包装消息 | `Message` | `kind: 'message'` | `ai.AgentEvent.message(message)` |
+| `ai.AgentEvent.task(task)` | 包装任务 | `Task` | `kind: 'task'` | `ai.AgentEvent.task(task)` |
+| `ai.AgentEvent.statusUpdate(event)` | 包装状态更新 | `TaskStatusUpdateEvent` | `kind: 'statusUpdate'` | `ai.AgentEvent.statusUpdate(update)` |
+| `ai.AgentEvent.artifactUpdate(event)` | 包装产物更新 | `TaskArtifactUpdateEvent` | `kind: 'artifactUpdate'` | `ai.AgentEvent.artifactUpdate(artifact)` |
 
 ##### A2A 请求、分页与调用参数
 
@@ -2291,7 +2311,7 @@ export async function requestBacklog(rawKey: string) {
 
 #### 场景：构造协议消息
 
-实现自定义 A2A 执行器时，从 `@h-ai/ai` 导入 `ai`，通过 `ai.Message`、`ai.Part`、`ai.SendMessageRequest`、`ai.Task`、`ai.TaskStatus`、`ai.TaskArtifactUpdateEvent`、`ai.TaskStatusUpdateEvent` 使用协议构建器。每个构建器提供 `.fromJSON(input)` 和 `.toJSON(value)`。`ai.AgentEvent.message(message)`、`ai.AgentEvent.task(task)`、`ai.AgentEvent.statusUpdate(event)`、`ai.AgentEvent.artifactUpdate(event)` 将对应 SDK 对象包装为执行事件。`Message`、`Task` 等同名类型以及 Agent Card 和请求上下文可用 `import type` 导入。
+这组 SDK 工具从 `@h-ai/ai` 的 `ai` 读取，直接返回结果。`fromJSON` 的参数是已解析的协议对象，`toJSON` 返回可序列化的值（类型为 `unknown`）。调用前先检查来自外部的数据。`AgentEvent` 返回 `{ kind, data }`，`data` 是传入的 SDK 对象，发布事件仍需调用执行器的 `bus.publish`。同名的消息和任务类型可用 `import type` 导入。
 
 ```ts
 import { ai } from '@h-ai/ai'

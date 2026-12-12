@@ -16,6 +16,8 @@
 
 下表为内置关系库存储最多创建的 **30 张表**。应用提供 `ai.init(config, { storeProvider })` 时，表与数据生命周期由该实现决定。进程内 Store 随 AI 关闭或进程退出释放数据。使用 Mem0 时由 Mem0 保存记忆，内置记忆的七张表不创建。
 
+用全新的 SQLite 和 LanceDB 核对时，内置记忆开启、未配 `a2a`、还没用知识库的服务，`ai.init()` 后能看到 25 张 `hai_ai_` 表。启用 `a2a` 再增加 3 张，第一次 `ai.knowledge.setup()` 再准备 2 张。排查少表时，先按下表的创建条件核对已经启用的能力。
+
 | 表名 | 创建条件 | 保存用途 |
 | --- | --- | --- |
 | [`hai_ai_chat_records`](#table-hai-ai-chat-records) | AI 初始化 | 查询模型调用的请求、回复和用量。 |

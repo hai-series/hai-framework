@@ -1432,6 +1432,14 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 ### `serv.createIamAudio` · IAM で監査レポート用のリアルタイム音声チケットを発行する
 
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `serv.createIamAudio(options)` | 音声チケットの発行と再検証を構成 | `ai`、`iam`、`config: ServConfig['audio']`、権限文字列 `permission` を渡す | `{ config, issueTicket }` を直接返す。音声設定がないと `config` は `undefined`。モデル指定や権限不足の場合は拒否 | `serv.createIamAudio({ ai, iam, config: config.audio, permission: 'reports:read' })` |
+
+#### 利用例：監査レポートの読み上げ
+
 初期化した `ai` と `iam`、解析済みの `config.audio`、業務権限を `serv.createIamAudio({ ai, iam, config, permission })` に渡します。戻り値の `config` を `serv.createApp({ audio })` に渡し、アプリの契約で `apiContract.extensions.ai.audio.issueTicket` と戻り値の `issueTicket` を対応付けます。呼び出し元はアクセストークンで短期の使い捨てチケットを取得します。接続時にはアカウントの状態と権限を再確認し、設定済みの既定音声モデルを使います。
 
 注文管理画面で `reports:read` を持つ監査担当者に、レポート要約のストリーミング音声を公開します。画面でチケットを取得して接続し、音声を再生します。 [発行からブラウザーでの再生まで](#audio-ticket-example)

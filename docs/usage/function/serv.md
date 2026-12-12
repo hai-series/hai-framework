@@ -1464,6 +1464,14 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 ### `serv.createIamAudio` · 用 IAM 为审计报表签发实时语音票据
 
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `serv.createIamAudio(options)` | 组装语音票据的签发与复核 | 传入 `ai`、`iam`、`config: ServConfig['audio']`、权限字符串 `permission` | 同步返回 `{ config, issueTicket }`。没有语音配置时 `config` 为 `undefined`。指定模型或缺少权限会被拒绝 | `serv.createIamAudio({ ai, iam, config: config.audio, permission: 'reports:read' })` |
+
+#### 场景：审计员朗读报表
+
 将初始化后的 `ai`、`iam`、解析后的 `config.audio` 和业务权限传给 `serv.createIamAudio({ ai, iam, config, permission })`。将返回的 `config` 传入 `serv.createApp({ audio })`，并在对应的应用契约中配对 `apiContract.extensions.ai.audio.issueTicket` 与返回的 `issueTicket`。调用者使用业务访问令牌领取短期的一次性票据。连接时复核当前账号和权限，并使用配置的默认语音模型。
 
 在订单运营台用 `reports:read` 控制报表摘要的实时朗读。页面点击后请求票据、连接并播放。 [从签发到浏览器播放](#audio-ticket-example)

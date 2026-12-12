@@ -1461,6 +1461,14 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 ### `serv.createIamAudio` · Issue real-time audio tickets for audit reports through IAM
 
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `serv.createIamAudio(options)` | Wire audio ticket issuance and verification | Supply `ai`, `iam`, `config: ServConfig['audio']` and a `permission` string | Returns `{ config, issueTicket }` directly. Without audio settings, `config` is `undefined`. Explicit model selection and missing permission are rejected. | `serv.createIamAudio({ ai, iam, config: config.audio, permission: 'reports:read' })` |
+
+#### Scenario: Read an audit report aloud
+
 Pass initialized `ai` and `iam`, the parsed `config.audio`, and the permission to `serv.createIamAudio({ ai, iam, config, permission })`. Pass the returned `config` to `serv.createApp({ audio })`. Pair `apiContract.extensions.ai.audio.issueTicket` with the returned `issueTicket` in your app. The caller exchanges their access token for a short-lived, single-use ticket. The connection rechecks current account status and permission and uses the configured default speech model.
 
 Use `reports:read` to let auditors in the orders console listen to report summaries as audio is generated. The page requests a ticket, connects, and starts playback. [From ticket issuance to browser playback](#audio-ticket-example)
