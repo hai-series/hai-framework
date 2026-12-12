@@ -580,7 +580,7 @@ const p = ui.usePlatform()
 
 Toast 默认右下角，FIFO 队列逐条展示并从展示时计时。默认 3 秒，notifyError 和 notifyWarning 默认 5 秒。`ui.toast.add` 支持六个位置，`duration: 0` 需手动关闭。悬停、聚焦或展开时暂停。验证 F8 聚焦或返回、Escape 关闭后焦点恢复，包含从 Modal 触发的提示。
 
-向 `ui.notifyError` 传原始错误对象或安全本地化文案。包装领域错误时用 Error 的 cause 保留关联，普通 Error 和 5xx 仍使用兜底。有效 traceId 在排查图标展开后查看和复制。响应式提示用 `ui.useToastFeedback` 去重，同一来源更新或清空时替换或移除旧通知。
+向 `ui.notifyError` 传原始错误对象或安全本地化文案。包装领域错误时用 Error 的 cause 保留关联，普通 Error 和 5xx 仍使用兜底。有效 traceId 在排查图标展开后查看和复制。不要把编号直接拼进正文或只传 `error.message`。需要本地化时，用 `core.error.formatMessage({ message, traceId })` 交给 Toast，确保 Tailwind 已启用 Tabler 图标。响应式提示用 `ui.useToastFeedback` 去重，同一来源更新或清空时替换或移除旧通知。
 
 ## Design Token 系统
 

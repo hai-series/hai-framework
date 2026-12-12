@@ -106,22 +106,28 @@ export class ManagementStore {
         onSessionExpired: () => this.expireSession(),
       })
       if (!init.success) {
-        this.error = init.error.code === HaiApiClientError.CONFIG_ERROR.code
-          ? m.api_not_configured()
-          : m.home_error()
+        this.error = core.error.formatMessage({
+          message: init.error.code === HaiApiClientError.CONFIG_ERROR.code
+            ? m.api_not_configured()
+            : m.home_error(),
+          traceId: init.error.traceId,
+        })
         return
       }
       const info = await managementApi.app.info()
       if (!info.success) {
-        this.error = info.error.httpStatus === 400
-          ? info.error.message
-          : m.home_error()
+        this.error = core.error.formatMessage({
+          message: info.error.httpStatus === 400
+            ? info.error.message
+            : m.home_error(),
+          traceId: info.error.traceId,
+        })
         return
       }
       this.info = info.data
       const authConfig = await managementApi.iam.auth.publicConfig()
       if (!authConfig.success) {
-        this.error = authConfig.error.message
+        this.error = ui.authErrorMessage(authConfig.error)
         return
       }
       this.authConfig = authConfig.data
@@ -133,13 +139,16 @@ export class ManagementStore {
         await this.navigate(this.router.path.slice(1))
       }
       else if (me.error.httpStatus !== 401) {
-        this.error = me.error.httpStatus === 400
-          ? me.error.message
-          : m.operation_failed()
+        this.error = core.error.formatMessage({
+          message: me.error.httpStatus === 400
+            ? me.error.message
+            : m.operation_failed(),
+          traceId: me.error.traceId,
+        })
       }
     }
-    catch {
-      this.error = m.home_error()
+    catch (error) {
+      this.error = ui.errorMessage(error, m.home_error())
     }
     finally {
       this.initializing = false

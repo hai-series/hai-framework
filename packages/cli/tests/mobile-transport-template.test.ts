@@ -44,7 +44,7 @@ function instantiate(options: { encrypted?: boolean, transport?: string, native?
       if (state.cryptoFailure) {
         return {
           success: false,
-          error: { message: 'Crypto unavailable' },
+          error: { code: 'unavailable', message: 'Crypto unavailable', traceId: 'Crypto-init' },
         }
       }
       state.cryptoInitialized = true
@@ -68,7 +68,7 @@ function instantiate(options: { encrypted?: boolean, transport?: string, native?
       return state.clientFailure
         ? {
             success: false,
-            error: { message: 'Client unavailable' },
+            error: { code: 'unavailable', message: 'Client unavailable', traceId: 'Client-init' },
           }
         : { success: true }
     }),
@@ -164,7 +164,10 @@ describe('generated mobile crypto transport', () => {
   it('crypto 初始化失败不能启动明文 client，恢复后可重试', async () => {
     const fixture = instantiate()
     fixture.state.cryptoFailure = true
-    await expect(fixture.application.initApi()).rejects.toThrow('Crypto unavailable')
+    await expect(fixture.application.initApi()).rejects.toMatchObject({
+      message: 'Crypto unavailable',
+      cause: { traceId: 'Crypto-init' },
+    })
     expect(fixture.client.init).not.toHaveBeenCalled()
     fixture.state.cryptoFailure = false
     await fixture.application.initApi()
@@ -174,7 +177,10 @@ describe('generated mobile crypto transport', () => {
   it('client 初始化失败后释放本次 crypto，存储失败也不遗留 crypto', async () => {
     const fixture = instantiate()
     fixture.state.clientFailure = true
-    await expect(fixture.application.initApi()).rejects.toThrow('Client unavailable')
+    await expect(fixture.application.initApi()).rejects.toMatchObject({
+      message: 'Client unavailable',
+      cause: { traceId: 'Client-init' },
+    })
     expect(fixture.state.cryptoInitialized).toBe(false)
     fixture.state.clientFailure = false
     fixture.state.storageFailure = true

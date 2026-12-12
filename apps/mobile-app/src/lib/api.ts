@@ -43,7 +43,7 @@ export async function initApi(): Promise<void> {
   if (transport) {
     const cryptoResult = await crypto.init()
     if (!cryptoResult.success)
-      throw new Error(`Crypto initialization failed: ${cryptoResult.error.message}`)
+      throw new Error(`Crypto initialization failed: ${cryptoResult.error.message}`, { cause: cryptoResult.error })
   }
 
   try {
@@ -66,7 +66,7 @@ export async function initApi(): Promise<void> {
       transport,
     })
     if (!initResult.success)
-      throw new Error(initResult.error.message)
+      throw new Error(initResult.error.message, { cause: initResult.error })
   }
   catch (error) {
     if (transport) {

@@ -108,7 +108,7 @@ async function createTokenStorage() {
  * await initApi()
  * try {
  *   const current = await apiClient.iam.auth.currentUser()
- *   if (!current.success) throw new Error(current.error.message)
+ *   if (!current.success) throw new Error(current.error.message, { cause: current.error })
  * }
  * finally { await closeApi() }
  * ```
@@ -140,7 +140,7 @@ export async function initApi(): Promise<void> {
  * await initialize()
  * try {
  *   const current = await apiClient.iam.auth.currentUser()
- *   if (!current.success) throw new Error(current.error.message)
+ *   if (!current.success) throw new Error(current.error.message, { cause: current.error })
  * }
  * finally { await closeApi() }
  * ```
@@ -154,7 +154,7 @@ async function initialize(): Promise<void> {
     if (transport && !crypto.isInitialized) {
       const result = await crypto.init()
       if (!result.success)
-        throw new Error(result.error.message)
+        throw new Error(result.error.message, { cause: result.error })
       ownsCrypto = true
     }
     const result = await apiClient.init({
@@ -169,7 +169,7 @@ async function initialize(): Promise<void> {
         : {}),
     })
     if (!result.success)
-      throw new Error(result.error.message)
+      throw new Error(result.error.message, { cause: result.error })
     initialized = true
   }
   catch (error) {
@@ -194,7 +194,7 @@ async function initialize(): Promise<void> {
     auth: { storage },
   })
   if (!result.success)
-    throw new Error(result.error.message)
+    throw new Error(result.error.message, { cause: result.error })
   initialized = true
 {{/if}}
 }
@@ -208,7 +208,7 @@ async function initialize(): Promise<void> {
  * await initApi()
  * try {
  *   const current = await apiClient.iam.auth.currentUser()
- *   if (!current.success) throw new Error(current.error.message)
+ *   if (!current.success) throw new Error(current.error.message, { cause: current.error })
  * }
  * finally { await closeApi() } // 先 client，再本客户端初始化的 crypto。
  * ```
