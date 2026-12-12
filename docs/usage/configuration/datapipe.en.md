@@ -2,7 +2,7 @@
 
 <a id="h-aidatapipe-file-configuration"></a>
 
-[Chinese](datapipe.md) · [日本語](datapipe.ja.md)
+[Chinese](datapipe.md) · [日本語](datapipe.ja.md) · [API reference](../function/datapipe.en.md) · [Data structures](../data/datapipe.en.md)
 
 <a id="configuration-entry"></a>
 

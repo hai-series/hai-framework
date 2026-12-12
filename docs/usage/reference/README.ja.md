@@ -6,6 +6,11 @@
 
 [設定リファレンス](../configuration/README.ja.md) · [API リファレンス](../function/README.ja.md) · [データ構造](../data/README.ja.md)
 
+- **ファイル一覧に注文 ID が出ない場合**は、[一覧と詳細の違い](../data/storage.ja.md#listing-page)を確認し、[キーで属性を取得](../function/storage.ja.md#files)します。
+- **フィードバックの添付容量を増やす場合**は、[ファイル単位と合計の上限](../configuration/feedback.ja.md#configuration-fields)を変更し、実際の API 接頭辞で[転送容量を計算](../function/api-contract.ja.md#feedback-budget)して[メッセージと添付の結果](../data/feedback.ja.md#message-result)を確認します。
+
+<a id="ref-runtime"></a>
+
 ## 実行基盤と HTTP
 
 | パッケージ | 主な用途 | 設定 | API | データ |
@@ -17,6 +22,8 @@
 | `@h-ai/serv` | 独立した HTTP サービスの起動と契約ルートの登録 | [設定](../configuration/serv.ja.md) | [API](../function/serv.ja.md) | [データ](../data/serv.ja.md) |
 | `@h-ai/kit` | SvelteKit のリクエスト処理、認証、ルート設定 | [設定](../configuration/kit.ja.md) | [API](../function/kit.ja.md) | [データ](../data/kit.ja.md) |
 
+<a id="ref-data"></a>
+
 ## データとファイル
 
 | パッケージ | 主な用途 | 設定 | API | データ |
@@ -26,6 +33,8 @@
 | `@h-ai/storage` | オブジェクトの保存、書き込み制御、一時ダウンロード URL の署名 | [設定](../configuration/storage.ja.md) | [API](../function/storage.ja.md) | [データ](../data/storage.ja.md) |
 | `@h-ai/vecdb` | コレクション作成、ベクトル保存、類似度検索 | [設定](../configuration/vecdb.ja.md) | [API](../function/vecdb.ja.md) | [データ](../data/vecdb.ja.md) |
 | `@h-ai/datapipe` | 検索用にテキストを整形・分割 | [設定](../configuration/datapipe.ja.md) | [API](../function/datapipe.ja.md) | [データ](../data/datapipe.ja.md) |
+
+<a id="ref-business"></a>
 
 ## 業務機能と UI
 
@@ -40,6 +49,8 @@
 | `@h-ai/ui` | Svelte コンポーネント、テーマ、業務画面の導入 | [設定](../configuration/ui.ja.md) | [API](../function/ui.ja.md) | [データ](../data/ui.ja.md) |
 | `@h-ai/capacitor` | モバイルでのセキュアストレージ、プッシュ通知、デバイス機能 | [設定](../configuration/capacitor.ja.md) | [API](../function/capacitor.ja.md) | [データ](../data/capacitor.ja.md) |
 
+<a id="ref-ai"></a>
+
 ## AI とツール
 
 | パッケージ | 主な用途 | 設定 | API | データ |
@@ -48,6 +59,8 @@
 | `@h-ai/tools` | ツールの定義、入力検証、実行の認可 | [設定](../configuration/tools.ja.md) | [API](../function/tools.ja.md) | [データ](../data/tools.ja.md) |
 | `@h-ai/tools-runner` | 永続ツールジョブの投入と受領情報による追跡 | [設定](../configuration/tools-runner.ja.md) | [API](../function/tools-runner.ja.md) | [データ](../data/tools-runner.ja.md) |
 
+<a id="ref-delivery"></a>
+
 ## ビルド・デプロイ・実行
 
 | パッケージ | 主な用途 | 設定 | API | データ |
@@ -55,6 +68,8 @@
 | `@h-ai/cli` | アプリ作成、モジュール追加、ビルド、アップグレード | [設定](../configuration/cli.ja.md) | [API](../function/cli.ja.md) | [データ](../data/cli.ja.md) |
 | `@h-ai/deploy` | 構築済み成果物のデプロイと結果の確認 | [設定](../configuration/deploy.ja.md) | [API](../function/deploy.ja.md) | [データ](../data/deploy.ja.md) |
 | `@h-ai/runner` | バックグラウンドジョブの実行と状態・イベント・結果の永続化 | [設定](../configuration/runner.ja.md) | [API](../function/runner.ja.md) | [データ](../data/runner.ja.md) |
+
+<a id="ref-example"></a>
 
 ## サンプルアプリケーション
 

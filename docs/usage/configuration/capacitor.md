@@ -4,7 +4,7 @@
 
 [English](capacitor.en.md) · [日本語](capacitor.ja.md)
 
-[配置手册](README.md)
+[配置手册](README.md) · [API 参考](../function/capacitor.md) · [数据结构](../data/capacitor.md)
 
 <a id="configuration-entry"></a>
 

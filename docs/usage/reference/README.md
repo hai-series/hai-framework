@@ -6,6 +6,11 @@
 
 [配置参考](../configuration/README.md) · [API 参考](../function/README.md) · [数据结构](../data/README.md)
 
+- **文件列表里没有订单号**。先看 [Storage 列表和详情的差别](../data/storage.md#listing-page)，再按对象键[读取文件属性](../function/storage.md#files)。
+- **调高反馈附件上限**。先改[单个文件和单次合计上限](../configuration/feedback.md#configuration-fields)，再按实际 API 前缀[计算传输容量](../function/api-contract.md#feedback-budget)，最后核对[消息和附件的回执](../data/feedback.md#message-result)。
+
+<a id="ref-runtime"></a>
+
 ## 运行基础与 HTTP
 
 | 模块 | 常见任务 | 配置 | API | 数据 |
@@ -17,6 +22,8 @@
 | `@h-ai/serv` | 启动独立 HTTP 服务并挂载契约 | [配置](../configuration/serv.md) | [API](../function/serv.md) | [数据](../data/serv.md) |
 | `@h-ai/kit` | 在 SvelteKit 装配请求、鉴权与路由 | [配置](../configuration/kit.md) | [API](../function/kit.md) | [数据](../data/kit.md) |
 
+<a id="ref-data"></a>
+
 ## 数据与文件
 
 | 模块 | 常见任务 | 配置 | API | 数据 |
@@ -26,6 +33,8 @@
 | `@h-ai/storage` | 存放对象、控制读写或签发临时下载链接 | [配置](../configuration/storage.md) | [API](../function/storage.md) | [数据](../data/storage.md) |
 | `@h-ai/vecdb` | 建集合、保存向量并按相似度检索 | [配置](../configuration/vecdb.md) | [API](../function/vecdb.md) | [数据](../data/vecdb.md) |
 | `@h-ai/datapipe` | 清洗文本并切成供检索的片段 | [配置](../configuration/datapipe.md) | [API](../function/datapipe.md) | [数据](../data/datapipe.md) |
+
+<a id="ref-business"></a>
 
 ## 业务功能与界面
 
@@ -40,6 +49,8 @@
 | `@h-ai/ui` | 接入 Svelte 组件、主题与业务界面 | [配置](../configuration/ui.md) | [API](../function/ui.md) | [数据](../data/ui.md) |
 | `@h-ai/capacitor` | 在移动端使用安全存储、推送和设备能力 | [配置](../configuration/capacitor.md) | [API](../function/capacitor.md) | [数据](../data/capacitor.md) |
 
+<a id="ref-ai"></a>
+
 ## AI 与工具
 
 | 模块 | 常见任务 | 配置 | API | 数据 |
@@ -48,6 +59,8 @@
 | `@h-ai/tools` | 定义、校验和授权执行工具 | [配置](../configuration/tools.md) | [API](../function/tools.md) | [数据](../data/tools.md) |
 | `@h-ai/tools-runner` | 提交工具任务并按回执查询进度 | [配置](../configuration/tools-runner.md) | [API](../function/tools-runner.md) | [数据](../data/tools-runner.md) |
 
+<a id="ref-delivery"></a>
+
 ## 构建、部署与执行
 
 | 模块 | 常见任务 | 配置 | API | 数据 |
@@ -55,6 +68,8 @@
 | `@h-ai/cli` | 新建应用、添加模块并构建、升级应用 | [配置](../configuration/cli.md) | [API](../function/cli.md) | [数据](../data/cli.md) |
 | `@h-ai/deploy` | 将构建产物发布到目标环境并核对结果 | [配置](../configuration/deploy.md) | [API](../function/deploy.md) | [数据](../data/deploy.md) |
 | `@h-ai/runner` | 异步运行任务并持久化状态、事件和结果 | [配置](../configuration/runner.md) | [API](../function/runner.md) | [数据](../data/runner.md) |
+
+<a id="ref-example"></a>
 
 ## 示例应用
 

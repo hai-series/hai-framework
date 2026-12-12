@@ -1,5 +1,7 @@
 # Configuration reference
 
+[简体中文](README.md) · [日本語](README.ja.md) · [Technical reference](../reference/README.en.md)
+
 Find the files and environment variables an application reads, their field defaults, and when changes take effect. Look up call arguments, setup dependencies, callbacks, and component props in the [API reference](../function/README.en.md). See [data structures](../data/README.en.md) for response and storage fields.
 
 <a id="configuration-lifecycle"></a>
@@ -32,18 +34,41 @@ An omitted field uses its schema or implementation default. A value already writ
 
 ## Configuration by module
 
-### Runtime and APIs
+<a id="runtime-and-apis"></a>
+<a id="ref-runtime"></a>
+
+### Runtime and HTTP
 
 [core](core.en.md) · [api-contract](api-contract.en.md) · [api-client](api-client.en.md) · [crypto](crypto.en.md) · [serv](serv.en.md) · [kit](kit.en.md)
+
+<a id="ref-data"></a>
 
 ### Data and files
 
 [reldb](reldb.en.md) · [cache](cache.en.md) · [storage](storage.en.md) · [vecdb](vecdb.en.md) · [datapipe](datapipe.en.md)
 
-### Application features
+<a id="application-features"></a>
+<a id="ref-business"></a>
 
-[iam](iam.en.md) · [ai](ai.en.md) · [tools](tools.en.md) · [tools-runner](tools-runner.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md) · [Hai Agent](agent.en.md)
+### Application features and UI
 
-### Build and execution
+[iam](iam.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md)
+
+<a id="ref-ai"></a>
+
+### AI and tools
+
+[ai](ai.en.md) · [tools](tools.en.md) · [tools-runner](tools-runner.en.md)
+
+<a id="build-and-execution"></a>
+<a id="ref-delivery"></a>
+
+### Build, deploy and execute
 
 [cli](cli.en.md) · [deploy](deploy.en.md) · [runner](runner.en.md)
+
+<a id="ref-example"></a>
+
+### Example application
+
+[Hai Agent](agent.en.md)

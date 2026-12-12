@@ -1,5 +1,7 @@
 # 配置参考
 
+[English](README.en.md) · [日本語](README.ja.md) · [技术参考](../reference/README.md)
+
 查找应用实际读取的配置文件、环境变量、字段默认值和生效条件。代码调用参数、初始化依赖、回调和组件 props 见 [API 参考](../function/README.md)。接口响应和存储字段见[数据结构](../data/README.md)。
 
 <a id="configuration-lifecycle"></a>
@@ -34,18 +36,41 @@ CLI 生成的服务端项目先加载环境变量，再调用 `core.init()` 读�
 
 ## 按模块查配置
 
-### 运行基础与接口
+<a id="运行基础与接口"></a>
+<a id="ref-runtime"></a>
+
+### 运行基础与 HTTP
 
 [core](core.md) · [api-contract](api-contract.md) · [api-client](api-client.md) · [crypto](crypto.md) · [serv](serv.md) · [kit](kit.md)
+
+<a id="ref-data"></a>
 
 ### 数据与文件
 
 [reldb](reldb.md) · [cache](cache.md) · [storage](storage.md) · [vecdb](vecdb.md) · [datapipe](datapipe.md)
 
-### 应用能力
+<a id="应用能力"></a>
+<a id="ref-business"></a>
 
-[iam](iam.md) · [ai](ai.md) · [tools](tools.md) · [tools-runner](tools-runner.md) · [audit](audit.md) · [feedback](feedback.md) · [payment](payment.md) · [reach](reach.md) · [scheduler](scheduler.md) · [ui](ui.md) · [capacitor](capacitor.md) · [Hai Agent](agent.md)
+### 业务功能与界面
 
-### 构建与执行
+[iam](iam.md) · [audit](audit.md) · [feedback](feedback.md) · [payment](payment.md) · [reach](reach.md) · [scheduler](scheduler.md) · [ui](ui.md) · [capacitor](capacitor.md)
+
+<a id="ref-ai"></a>
+
+### AI 与工具
+
+[ai](ai.md) · [tools](tools.md) · [tools-runner](tools-runner.md)
+
+<a id="构建与执行"></a>
+<a id="ref-delivery"></a>
+
+### 构建、部署与执行
 
 [cli](cli.md) · [deploy](deploy.md) · [runner](runner.md)
+
+<a id="ref-example"></a>
+
+### 示例应用
+
+[Hai Agent](agent.md)

@@ -1,5 +1,7 @@
 # 設定リファレンス
 
+[简体中文](README.md) · [English](README.en.md) · [技術リファレンス](../reference/README.ja.md)
+
 アプリが読み込むファイルと環境変数、各項目の既定値、変更を反映する条件を確認できます。呼び出し時の引数、初期化の依存関係、コールバック、コンポーネントの props は [API リファレンス](../function/README.ja.md)、レスポンスや保存項目は[データ構造](../data/README.ja.md)を参照してください。
 
 <a id="configuration-lifecycle"></a>
@@ -32,18 +34,41 @@ CLI が生成するサーバープロジェクトでは、環境変数を読み�
 
 ## モジュール別の設定
 
-### 実行基盤と API
+<a id="実行基盤と-api"></a>
+<a id="ref-runtime"></a>
+
+### 実行基盤と HTTP
 
 [core](core.ja.md) · [api-contract](api-contract.ja.md) · [api-client](api-client.ja.md) · [crypto](crypto.ja.md) · [serv](serv.ja.md) · [kit](kit.ja.md)
+
+<a id="ref-data"></a>
 
 ### データとファイル
 
 [reldb](reldb.ja.md) · [cache](cache.ja.md) · [storage](storage.ja.md) · [vecdb](vecdb.ja.md) · [datapipe](datapipe.ja.md)
 
-### アプリ機能
+<a id="アプリ機能"></a>
+<a id="ref-business"></a>
 
-[iam](iam.ja.md) · [ai](ai.ja.md) · [tools](tools.ja.md) · [tools-runner](tools-runner.ja.md) · [audit](audit.ja.md) · [feedback](feedback.ja.md) · [payment](payment.ja.md) · [reach](reach.ja.md) · [scheduler](scheduler.ja.md) · [ui](ui.ja.md) · [capacitor](capacitor.ja.md) · [Hai Agent](agent.ja.md)
+### 業務機能と UI
 
-### ビルドと実行
+[iam](iam.ja.md) · [audit](audit.ja.md) · [feedback](feedback.ja.md) · [payment](payment.ja.md) · [reach](reach.ja.md) · [scheduler](scheduler.ja.md) · [ui](ui.ja.md) · [capacitor](capacitor.ja.md)
+
+<a id="ref-ai"></a>
+
+### AI とツール
+
+[ai](ai.ja.md) · [tools](tools.ja.md) · [tools-runner](tools-runner.ja.md)
+
+<a id="ビルドと実行"></a>
+<a id="ref-delivery"></a>
+
+### ビルド・デプロイ・実行
 
 [cli](cli.ja.md) · [deploy](deploy.ja.md) · [runner](runner.ja.md)
+
+<a id="ref-example"></a>
+
+### サンプルアプリケーション
+
+[Hai Agent](agent.ja.md)
