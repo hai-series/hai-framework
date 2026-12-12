@@ -282,9 +282,11 @@ export const POST = kit.handler(async ({ request, locals }) => {
 
 ### 列表分页
 
+Local 和 S3 都要求 `maxKeys` 为 1–1000 的整数。前缀、分隔符和游标必须是有效的 Unicode 字符串，首页省略游标。非法参数或空游标返回 `INVALID_LIST_OPTIONS`。Local 续页跳过已读完的子目录。S3 返回缺键、超出前缀或页大小、游标矛盾的页面时，列表返回 `OPERATION_FAILED`。前缀删除在处理该页前停止，已完成的页面不会回滚。
+
 Local 的 `prefix` 是 key 字符串前缀，可匹配 `reports/2026-` 这类不以斜杠结尾的前缀。按 UTF-8 字节序返回，`maxKeys` 为 1–1000 的整数、默认 1000，`files` 与 `commonPrefixes` 合计占用预算。`delimiter` 按 prefix 后首次出现的位置分组，空字符串不分组；空物理目录不产生条目。分组与计数参照 [S3 ListObjectsV2](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html)。
 
-本地不透明游标绑定规范根目录、prefix 和 delimiter，不依赖进程缓存；同根目录的独立实例或重启后可以续页，下一页可调整 maxKeys。格式、版本或范围不匹配返回 `INVALID_LIST_OPTIONS`。只在确有下一条时返回 `isTruncated: true` 和 `nextContinuationToken`。游标不是授权凭据，HTTP 服务仍须授权 prefix；它不提供快照，并发增删可影响后续页。不同挂载路径不视为同一根目录。每次请求仍扫描排序匹配目录，大目录应缩小 prefix 或使用 S3。
+本地不透明游标绑定规范根目录、prefix 和 delimiter，不依赖进程缓存；同根目录的独立实例或重启后可以续页，下一页可调整 maxKeys。格式、版本或范围不匹配返回 `INVALID_LIST_OPTIONS`。只在确有下一条时返回 `isTruncated: true` 和 `nextContinuationToken`。游标不是授权凭据，HTTP 服务仍须授权 prefix；它不提供快照，并发增删可影响后续页。不同挂载路径不视为同一根目录。每页仍需读取并排序沿途目录的直接子项，大目录应缩小 prefix 或使用 S3。
 
 ```ts
 let continuationToken: string | undefined

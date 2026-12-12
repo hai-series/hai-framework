@@ -32,6 +32,8 @@ Passwords and API keys share the Crypto worker pool for SM3. Stored hashes are s
 
 [Browse the API list](../../docs/usage/function/iam.en.md#api-reference) for entry points, inputs, results and examples.
 
+User, permission and API key lists treat `search` as a literal substring. Default data initialization restores only missing grants.
+
 Account creation and role assignment commit together. Administrators can specify roles in `iam.user.createUser` and `iam.user.inviteUser`. Invitations are sent after commit. `iam.user.updateUserWithRoles` commits profile changes and role assignments together. One-time ticket keys use digests, and tickets are consumed after checking their purpose.
 
 For an LDAP upgrade, follow [Migrate existing LDAP identity bindings](../../docs/usage/function/iam.en.md#ldap-identity-migration).

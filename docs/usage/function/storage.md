@@ -432,6 +432,8 @@ const prefix = StoragePrefixSchema.safeParse('reports/fe')
 
 目录表示对象键前缀；分页列出其中的文件，删除前缀时应先确认授权和范围。
 
+Local 和 S3 都要求 `maxKeys` 为 1–1000 的整数。前缀、分隔符和游标必须是有效的 Unicode 字符串，首页省略游标。非法参数或空游标返回 `INVALID_LIST_OPTIONS`。Local 续页跳过已读完的子目录。S3 返回缺键、超出前缀或页大小、游标矛盾的页面时，列表返回 `OPERATION_FAILED`。前缀删除在处理该页前停止，已完成的页面不会回滚。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |

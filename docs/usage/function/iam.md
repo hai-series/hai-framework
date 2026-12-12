@@ -319,6 +319,8 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 
 本人操作绑定已认证的访问令牌，管理端操作使用授权后的目标用户 ID。提交多项资料和目标角色时用组合接口完成一次事务。
 
+用户、权限和 API Key 列表的 `search` 都按字面查找子串。例如 `50%_off!` 中的 `%`、`_` 和 `!` 都匹配字符本身。大小写规则取决于数据库和列的排序规则。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
@@ -426,6 +428,8 @@ async function finishReset(token: string, newPassword: string) {
 ### 分配角色与读取授权 · `iam.authz`
 
 角色和权限的关系使用数据库 ID；授权和守卫读取稳定的业务 code。调用端在进入管理接口前校验操作者可以管理的账号、角色和权限范围。
+
+启用 `seedDefaultData` 时，初始化会批量检查内置角色的默认授权。已有授权跳过写入和会话同步，缺少的关联会在启动时补齐。
 
 #### 接口清单
 

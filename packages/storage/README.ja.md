@@ -30,6 +30,8 @@ pnpm add @h-ai/storage
 
 進捗表示とキャンセルボタンの使い方は[アップロードのキャンセル例](../../docs/usage/function/storage.ja.md#cancel-upload)を参照してください。
 
+Local と S3 で `storage.dir.list` の `maxKeys` に指定できる値は 1〜1000 の整数です。S3 が無効なページを返すと、接頭辞による削除はそのページの処理前に停止します。
+
 `storage.dir.delete(prefix)` はキーの文字列プレフィックスに一致するオブジェクトをページ単位で削除します。たとえば `reports/draft-` は `reports/draft-1.txt` に、`reports/` はそのパス配下のキーに一致します。空のプレフィックスはコンテナ内の全オブジェクトに一致します。
 
 [API 一覧](../../docs/usage/function/storage.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。

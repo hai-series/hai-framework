@@ -30,6 +30,8 @@ pnpm add @h-ai/storage
 
 需要显示进度和允许用户取消时，参考[取消上传示例](../../docs/usage/function/storage.md#cancel-upload)。
 
+`storage.dir.list` 在 Local 和 S3 上使用相同的分页上限，`maxKeys` 取 1–1000 的整数。S3 返回异常页时，前缀删除会在处理该页之前停止。
+
 `storage.dir.delete(prefix)` 按对象键的字符串前缀逐页删除。例如 `reports/draft-` 匹配 `reports/draft-1.txt`，`reports/` 匹配该目录样式的键。空前缀清空容器中的对象。
 
 [查 API 清单](../../docs/usage/function/storage.md#api-reference)，包含调用入口、输入、返回值和用法。

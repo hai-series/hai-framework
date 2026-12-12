@@ -314,6 +314,8 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 
 Self-service operations use the holder’s access token. Administrative operations use an authorized target user ID. Use the combined method to commit profile and role changes in one transaction.
 
+User, permission and API key lists treat `search` as a literal substring. For example, `%`, `_` and `!` in `50%_off!` match those exact characters. Case sensitivity follows the database and column collation.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
@@ -421,6 +423,8 @@ Use `changeCurrentUserPassword` when a signed-in user supplies the current passw
 ### Assign roles and read current grants · `iam.authz`
 
 Relationships use database IDs, while authorization and guards use stable business codes. Before invoking management operations, check which accounts, roles and permissions the caller may administer.
+
+With `seedDefaultData` enabled, initialization checks the built-in role grants in one query. It restores missing grants and skips writes and session synchronization for grants already present.
 
 #### Interface list
 

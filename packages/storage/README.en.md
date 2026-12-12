@@ -30,6 +30,8 @@ In the browser, import `storage` from `@h-ai/storage/client` and call `storage.c
 
 See the [upload cancellation example](../../docs/usage/function/storage.en.md#cancel-upload) for progress reporting and a cancel button.
 
+For `storage.dir.list`, both Local and S3 accept a `maxKeys` value from 1 to 1000 in whole numbers. If S3 returns an invalid page, prefix deletion stops before deleting any object on that page.
+
 `storage.dir.delete(prefix)` deletes objects page by page based on the literal start of each key. For example, `reports/draft-` matches `reports/draft-1.txt`, and `reports/` matches keys under that path. An empty prefix clears the objects in the container.
 
 [Browse the API list](../../docs/usage/function/storage.en.md#api-reference) for entry points, inputs, results and examples.

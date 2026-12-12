@@ -26,6 +26,8 @@ Node の起動時に `core.init({ configDir: './config' })` を呼び出し、`c
 
 [設定 API](../../docs/usage/function/core.ja.md#config-api) · [Core API 全体](../../docs/usage/function/core.ja.md#api-reference)
 
+ログではラベル付きのセッション ID、アクセスキー、S3 の署名情報をマスクします。ラベルのない秘密値はテキストをマスクする際に明示してください。
+
 ログコンテキスト内の有効な JSON オブジェクト・配列文字列は、展開とマスキングを行ってから出力とログ監視に渡します。使い方と制限は[ログの記録](../../docs/usage/function/core.ja.md#logging-api)を参照してください。
 
 ## データ構造

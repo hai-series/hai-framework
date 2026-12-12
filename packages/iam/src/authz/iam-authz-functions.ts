@@ -682,9 +682,9 @@ function createRbacManager(config: RbacManagerConfig): AuthzOperations {
       }
 
       if (options?.search) {
-        const escaped = options.search.replace(/[%_\\]/g, '\\$&')
+        const escaped = options.search.replace(/[!%_]/g, '!$&')
         const pattern = `%${escaped}%`
-        whereClauses.push('(code LIKE ? ESCAPE \'\\\' OR name LIKE ? ESCAPE \'\\\')')
+        whereClauses.push('(code LIKE ? ESCAPE \'!\' OR name LIKE ? ESCAPE \'!\')')
         whereParams.push(pattern, pattern)
       }
 

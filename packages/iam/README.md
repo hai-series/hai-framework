@@ -32,6 +32,8 @@ IAM 通过 Reach 发内置验证码、密码重置和初始设密邀请时会跳
 
 [查 API 清单](../../docs/usage/function/iam.md#api-reference)，包含调用入口、输入、返回值和用法。
 
+用户、权限与 API Key 列表的 `search` 按字面匹配子串。启用默认数据时，启动只补齐缺失的默认授权。
+
 创建账号和分配角色一次提交。`iam.user.createUser` 和 `iam.user.inviteUser` 可由管理端指定角色，邀请在提交后发送。`iam.user.updateUserWithRoles` 一次提交账号资料和角色。一次性票据以摘要作为缓存键，并在核验用途后消费。
 
 <a id="可选-ldap-与通知接入"></a>

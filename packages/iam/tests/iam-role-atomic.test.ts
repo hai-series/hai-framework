@@ -18,6 +18,34 @@ describe('iam atomic role permission replacement', () => {
     await reldb.close()
   })
 
+  it('重复初始化跳过已有授权，只补齐缺失的关联', async () => {
+    const role = await iam.authz.getRoleByCode('user')
+    const permission = await iam.authz.getPermissionByCode('dashboard:view')
+    expect(role.success && role.data && permission.success && permission.data).toBeTruthy()
+    if (!role.success || !role.data || !permission.success || !permission.data)
+      return
+    // 重复写即使最终被唯一约束忽略，也会执行触发器并引发后续会话同步。
+    expect((await reldb.sql.execute(`CREATE TRIGGER reject_existing_grant BEFORE INSERT ON hai_iam_role_permissions
+      WHEN EXISTS (SELECT 1 FROM hai_iam_role_permissions WHERE role_id = NEW.role_id AND permission_id = NEW.permission_id)
+      BEGIN SELECT RAISE(ABORT, 'redundant grant'); END`)).success).toBe(true)
+    expect((await iam.authz.removePermissionFromRole(role.data.id, permission.data.id)).success).toBe(true)
+    await iam.close()
+    expect(await iam.init({})).toMatchObject({ success: true })
+    expect(await iam.authz.getRolePermissions(role.data.id)).toMatchObject({
+      success: true,
+      data: expect.arrayContaining([
+        expect.objectContaining({ id: permission.data.id }),
+      ]),
+    })
+    await iam.close()
+    const queries = vi.spyOn(reldb.sql, 'query')
+    try {
+      expect((await iam.init({})).success).toBe(true)
+      expect(queries.mock.calls.some(([sql]) => /SELECT DISTINCT user_id FROM hai_iam_user_roles/i.test(sql))).toBe(false)
+    }
+    finally { queries.mockRestore() }
+  })
+
   it('rolls back the account when registration cannot assign its default role', async () => {
     // 禁止补偿删除，凭此区分一次事务回滚与先注册再清理用户。
     expect((await reldb.sql.execute('CREATE TRIGGER reject_registration_role BEFORE INSERT ON hai_iam_user_roles BEGIN SELECT RAISE(ABORT, \'role write failed\'); END')).success).toBe(true)

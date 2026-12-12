@@ -206,10 +206,12 @@ core.logger.info('Revision update', { created: created.data, replaced: replaced.
 
 #### 场景：在 Redis Cluster 扫描和批量操作
 
-使用已初始化的 Redis Cluster。以 `demo:user:*` 匹配用户键，`count: 100` 向后端提示每次扫描的工作量。每次调用成功返回 `[nextCursor, batch]`，下一次传回 `nextCursor`。例如只存有 `demo:user:1` 和 `demo:user:2` 两个匹配键时，完整扫描后的日志包含这两个逻辑键，顺序取决于扫描结果。示例从 `@h-ai/core` 导入 `core`，并用 `core.ok()` 构造成功结果。
+使用已初始化的 Redis Cluster。示例用 `demo:user:*` 匹配用户键，调用 `core.ok()` 返回去重后的键。若只匹配 `demo:user:1` 和 `demo:user:2`，日志仅记录数量 `2`。示例中的 `Set` 占用的内存随匹配键数增长。扫描大量键时，可逐批处理并让重复处理同一个键的结果保持一致。
 
 ```ts
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
+
 async function scanUserKeys() {
   const keys = new Set<string>()
   let cursor = '0'
@@ -229,8 +231,8 @@ async function scanUserKeys() {
 }
 const users = await scanUserKeys()
 if (users.success)
-  // 将完整扫描得到的逻辑键写入 info 日志，无业务返回值。
-  core.logger.info('Matching cache keys', { keys: users.data })
+  // 仅记录去重后的数量，避免把用户标识写入日志。
+  core.logger.info('Matching cache keys', { count: users.data.length })
 else
   // 将中断扫描的错误码写入 error 日志，无业务返回值。
   core.logger.error('Cache scan failed', { code: users.error.code })

@@ -13,6 +13,7 @@ import type { PermissionType } from './authz/iam-authz-types.js'
 import type { AuthzOperations } from './iam-types.js'
 import { core } from '@h-ai/core'
 
+import { getExistingRoleGrants } from './authz/iam-authz-repository-relation.js'
 import { iamM } from './iam-i18n.js'
 import { HaiIamError } from './iam-types.js'
 
@@ -364,26 +365,34 @@ export async function seedIamData(
       }
     }
 
-    // 管理员分配所有权限
-    const adminRoleId = roleMap.get('admin')
-    if (adminRoleId) {
-      for (const [, permId] of permMap) {
-        const assigned = await authz.assignPermissionToRole(adminRoleId, permId)
+    // 只读取默认角色与默认权限的交集，避免关联数量随自定义权限增长。
+    const grants = await getExistingRoleGrants([
+      ...roleMap.values(),
+    ], [
+      ...permMap.values(),
+    ])
+    if (!grants.success)
+      return grants
+
+    // 仅补齐缺少的关联。并发启动时仍由原有幂等写入和会话同步处理竞争。
+    for (const [roleCode, codes] of [
+      [
+        'admin',
+        permMap.keys(),
+      ],
+      ['user', USER_ROLE_PERMISSIONS],
+    ] as const) {
+      const roleId = roleMap.get(roleCode)
+      if (!roleId)
+        continue
+      const existing = grants.data.get(roleId)
+      for (const code of codes) {
+        const permId = permMap.get(code)
+        if (!permId || existing?.has(permId))
+          continue
+        const assigned = await authz.assignPermissionToRole(roleId, permId)
         if (!assigned.success)
           return assigned
-      }
-    }
-
-    // 普通用户（user）分配基础权限（仪表盘 + 个人中心）
-    const userRoleId = roleMap.get('user')
-    if (userRoleId) {
-      for (const permCode of USER_ROLE_PERMISSIONS) {
-        const permId = permMap.get(permCode)
-        if (permId) {
-          const assigned = await authz.assignPermissionToRole(userRoleId, permId)
-          if (!assigned.success)
-            return assigned
-        }
       }
     }
 

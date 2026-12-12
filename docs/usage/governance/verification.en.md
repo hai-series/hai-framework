@@ -23,7 +23,7 @@ Run these selected checks from the repository root. Prepare dependencies accordi
 pnpm --filter framework-website typecheck
 pnpm --filter framework-website lint
 # Generate the GitHub Pages output before running the browser checks.
-pnpm --filter framework-website compile:pages
+pnpm --filter framework-website compile
 pnpm --filter framework-website test
 pnpm --filter framework-website test:e2e
 ```

@@ -15,6 +15,21 @@ describe('storage.dir', () => {
     // list
     // =========================================================================
 
+    it(`${label}: list 统一拒绝无效页大小、字符串和空游标`, async () => {
+      for (const options of [
+        ...[0, 1.5, 1001, Number.NaN].map(maxKeys => ({ maxKeys })),
+        { prefix: '\uD83D' },
+        { delimiter: '\uD83D' },
+        { continuationToken: '' },
+        { continuationToken: '\uD83D' },
+      ]) {
+        expect(await storage.dir.list(options)).toMatchObject({
+          success: false,
+          error: { code: HaiStorageError.INVALID_LIST_OPTIONS.code },
+        })
+      }
+    })
+
     it(`${label}: list 空目录应返回空文件列表`, async () => {
       const result = await storage.dir.list({ prefix: 'empty-ns/' })
       expect(result.success).toBe(true)

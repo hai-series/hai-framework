@@ -36,7 +36,7 @@ pnpm --filter framework-website dev
 pnpm --filter framework-website typecheck
 pnpm --filter framework-website lint
 pnpm --filter framework-website test
-pnpm --filter framework-website compile:pages
+pnpm --filter framework-website compile
 pnpm --filter framework-website test:e2e
 ```
 
@@ -45,7 +45,7 @@ pnpm --filter framework-website test:e2e
 ## GitHub Pages 构建与预览
 
 ```sh
-pnpm --filter framework-website compile:pages
+pnpm --filter framework-website compile
 pnpm --filter framework-website start
 ```
 

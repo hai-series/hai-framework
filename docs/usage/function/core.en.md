@@ -206,6 +206,8 @@ Use `core.context.run()` with correlation fields such as `requestId`, `userId`, 
 
 Clean sensitive object fields, URLs and text before diagnostics without altering business input.
 
+By default, structured fields, URL parameters and labeled text mask session IDs, access keys and S3 signing credentials. Examples include `sessionId`, `accessKeyId`, `secretAccessKey`, `X-Amz-Signature` and `X-Amz-Credential`. Pass unlabeled secrets to `sanitizeText` through `secretValues`.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
@@ -250,7 +252,32 @@ Define domain errors, build complete diagnostics and safe public responses, and 
 
 #### Scenario: Build domain failures and safe public messages
 
-A business caller checks `result.success` before reading `data` or `error`. Define codes once and translate messages when the failure occurs. Before sending an error over HTTP, strip internal causes with `core.error.toPublic()`. Return the visible error to the caller and correlate server logs using the trace ID. Import `core.ok` and `core.err` directly from `@h-ai/core`.
+Define codes once and translate messages when the failure occurs. Before sending an error over HTTP, strip internal causes with `core.error.toPublic()`. Return the visible error to the caller and correlate server logs using the trace ID.
+
+<a id="business-results"></a>
+
+#### Scenario: Return and read a business result
+
+Import `core` from `@h-ai/core` and call its `core.ok(data)` and `core.err(...)` methods. The caller checks `result.success` before reading `data` or `error`.
+
+```ts
+import { core, HaiCommonError, type HaiResult } from '@h-ai/core'
+
+function divide(a: number, b: number): HaiResult<number> {
+  if (b === 0)
+    // Return a validation error with a stable code and an English message.
+    return core.err(HaiCommonError.VALIDATION_ERROR, core.i18n.coreM('core_errorValidation', { locale: 'en-US' }))
+  return core.ok(a / b) // The quotient is available as data.
+}
+
+for (const divisor of [2, 0]) {
+  const result = divide(10, divisor)
+  if (result.success)
+    core.logger.info('Calculation completed', { value: result.data }) // Logs 5 for 10 / 2.
+  else
+    core.logger.warn('Calculation rejected', { code: result.error.code }) // Logs the validation code for 10 / 0.
+}
+```
 
 <a id="i18n-api"></a>
 

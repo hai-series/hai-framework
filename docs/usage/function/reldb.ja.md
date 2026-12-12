@@ -413,6 +413,8 @@ const escaped = reldb.escapeSqlString("O'Reilly") // "O''Reilly"
 
 複数の読み書きを一貫させるため同じトランザクションに入れます。手動開始では必ず確定・取消します。
 
+MySQL と PostgreSQL ではトランザクション制御に失敗して状態が不明になった接続を破棄します。コミット結果が不明な場合は再試行前に業務データを確認してください。書き込みの自動再実行はありません。両データベースの `reldb.sql.batch` または PostgreSQL の `prepareSchema` で処理とロールバックの両方が失敗すると、`error` に元のエラーを残し、`error.ext.cleanupError` にロールバックの失敗を記録します。
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |

@@ -28,6 +28,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 
 [API 一覧](../../docs/usage/function/reldb.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
 
+MySQL と PostgreSQL はトランザクション状態が不明な接続を破棄します。コミット結果が不明な場合は再試行の前に業務データを確認してください。
+
 `reldb.tx.wrapResult` はコールバックの業務結果に応じて確定または取り消し、取り消しが成功すると元の業務エラーを返します。
 
 ## データ構造

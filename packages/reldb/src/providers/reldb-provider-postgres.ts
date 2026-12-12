@@ -34,7 +34,7 @@ import {
   buildDefaultRenameTableSql,
 } from './reldb-ddl-builder.js'
 import { createBaseCrudManager, createBaseDdlOps, createBaseDmlOps, createBaseTxManager, queryPageAsync } from './reldb-provider-base.js'
-import { createTxHandle } from './reldb-tx-assembler.js'
+import { createTxHandle, runPooledTransaction } from './reldb-tx-assembler.js'
 
 const logger = core.logger.child({ module: 'reldb', scope: 'postgres' })
 
@@ -457,31 +457,11 @@ export function createPostgresProvider(): ReldbProvider {
       return core.ok({ changes: result.rowCount ?? 0 })
     },
     async batch(statements) {
-      let client: PgClient | null = null
-      try {
-        client = await pool!.connect()
-        await client.query('BEGIN')
-        for (const { sql: s, params } of statements) {
-          await client.query(convertPlaceholders(s), params)
-        }
-        await client.query('COMMIT')
-        return core.ok(undefined)
-      }
-      catch (error) {
-        if (client) {
-          await client.query('ROLLBACK').catch(() => { })
-        }
-        return core.err(HaiReldbError.QUERY_FAILED, reldbM('reldb_batchFailed', {
-          params: {
-            error: String(error),
-          },
-        }), error)
-      }
-      finally {
-        if (client) {
-          client.release()
-        }
-      }
+      return withPgTransaction(
+        'BEGIN',
+        client => createPgTxDmlOps(client).batch(statements),
+        error => core.err(HaiReldbError.QUERY_FAILED, reldbM('reldb_batchFailed'), error),
+      )
     },
     async queryPage<T>(options: PaginationQueryOptions): Promise<HaiResult<PaginatedResult<T>>> {
       const result = await queryPageAsync<T>(
@@ -582,38 +562,38 @@ export function createPostgresProvider(): ReldbProvider {
     }))
   }
 
-  const prepareSchema: ReldbFunctions['prepareSchema'] = async (key, prepare) => {
+  /** 批量写入和建表在整个借用期间持有连接池，关闭操作等待事务结算。 */
+  async function withPgTransaction<T>(
+    begin: string,
+    work: (client: PgClient, isConnected: () => boolean) => Promise<HaiResult<T>>,
+    failure: (error: unknown) => HaiResult<never>,
+  ): Promise<HaiResult<T>> {
     const releaseOwnership = retainTransaction()
     let client: PgClient | undefined
+    let discard = false
     try {
       client = await pool!.connect()
       const connection = client
-      await connection.query('BEGIN ISOLATION LEVEL READ COMMITTED')
-      await connection.query('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))', [key])
-      const transactionContext = {
-        ...ctx,
-        isConnected: () => client !== undefined,
-      }
-      const result = await prepare({
-        sql: createBaseDmlOps(transactionContext, createPgTxDmlOps(connection)),
-        ddl: createBaseDdlOps(transactionContext, createRawDdl((text, values) => connection.query(text, values), true)),
+      return await runPooledTransaction({
+        begin: () => connection.query(begin),
+        work: () => work(connection, () => client !== undefined),
+        commit: async () => {
+          const result = await connection.query('COMMIT')
+          if (result.command !== 'COMMIT')
+            throw new Error('PostgreSQL did not commit the transaction')
+        },
+        rollback: () => connection.query('ROLLBACK'),
+        discard: () => { discard = true },
+        failure,
       })
-      if (!result.success) {
-        await connection.query('ROLLBACK')
-        return result
-      }
-      const committed = await connection.query('COMMIT')
-      if (committed.command === 'ROLLBACK')
-        return core.err(HaiReldbError.DDL_FAILED, reldbM('reldb_ddlFailed'))
-      return result
     }
     catch (error) {
-      await client?.query('ROLLBACK').catch(() => {})
-      return core.err(HaiReldbError.DDL_FAILED, reldbM('reldb_ddlFailed'), error)
+      discard = true
+      return failure(error)
     }
     finally {
       try {
-        client?.release()
+        client?.release(discard)
       }
       finally {
         client = undefined
@@ -621,6 +601,19 @@ export function createPostgresProvider(): ReldbProvider {
       }
     }
   }
+
+  const prepareSchema: ReldbFunctions['prepareSchema'] = (key, prepare) => withPgTransaction(
+    'BEGIN ISOLATION LEVEL READ COMMITTED',
+    async (connection, isConnected) => {
+      await connection.query('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))', [key])
+      const transactionContext = { ...ctx, isConnected }
+      return prepare({
+        sql: createBaseDmlOps(transactionContext, createPgTxDmlOps(connection)),
+        ddl: createBaseDdlOps(transactionContext, createRawDdl((text, values) => connection.query(text, values), true)),
+      })
+    },
+    error => core.err(HaiReldbError.DDL_FAILED, reldbM('reldb_ddlFailed'), error),
+  )
 
   // ─── 组装 Provider ───
 

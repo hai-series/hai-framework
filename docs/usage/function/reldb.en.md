@@ -407,6 +407,8 @@ const escaped = reldb.escapeSqlString("O'Reilly") // "O''Reilly"
 
 Use one transaction for related reads and writes. Manually opened transactions must commit or roll back on every path.
 
+MySQL and PostgreSQL discard connections left in an uncertain state by a failed transaction command. Check the business record before retrying an uncertain commit. The framework never replays writes automatically. If `reldb.sql.batch` on either backend or `prepareSchema` on PostgreSQL fails and rollback also fails, `error` retains the original failure and `error.ext.cleanupError` records the rollback failure.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |

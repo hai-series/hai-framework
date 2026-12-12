@@ -11,7 +11,7 @@
 ## 文件命名与职责
 
 - 常规模块源文件使用 `<模块>[-<领域>]-<角色>[-<实体或实现>].ts`；同族文件的角色位置一致，例如 `scheduler-repository-task.ts`、`payment-provider-wechat.ts`。嵌套目录也保留模块前缀，便于日志、搜索和独立审阅定位。
-- 框架固定入口 `index.ts`、条件入口 `browser.ts`、Svelte 组件 `PascalCase.svelte` 及其局部工具保留实际契约；`api-contract` 按协议领域命名 `payment-schemas.ts` 等，不叠加无意义的包名前缀。审查依据与 22 包例外见[代码风格清单](module-conventions.md#文件族清单)。
+- 框架固定入口 `index.ts`、条件入口 `browser.ts`、Svelte 组件 `PascalCase.svelte` 及其局部工具保留实际契约；`api-contract` 按协议领域命名 `payment-schemas.ts` 等，不叠加无意义的包名前缀。各包约定见[文件族清单](#文件族清单)。
 - `xx-main.ts`：模块主入口，仅生命周期管理（init/close）和 API 编排，禁止具体业务逻辑（调度循环、数据处理等）
 - `xx-types.ts`：对外接口类型定义（public types）
 - `xx-config.ts`：配置定义与默认值、错误定义（现有模块通常在 xx-types.ts；以实际定义为准）
@@ -192,7 +192,7 @@ function register(tool: Tool): HaiResult<void> {
 
 ## 文件族清单
 
-本清单记录 22 个框架包的命名与导出边界。规则正文见[模块规范](module-conventions.md)，实际公开符号见[API 清单](../../scripts/generated/module-api-inventory.md)；不把普通源文件的 `export` 当作包的公开 API。
+下表按包说明文件命名和运行入口。核对可导入的子路径、条件和公开符号时，请查阅由构建产物生成的 [API 清单](../../scripts/generated/module-api-inventory.md)。
 
 ### 文件族
 
@@ -205,21 +205,24 @@ function register(tool: Tool): HaiResult<void> {
 | api-contract | 根入口及协议领域目录；`payment-schemas.ts`、`storage-contract.ts` 等直接表达对应协议                              |
 | audit        | `audit-*`；便捷记录器工厂只在模块内部复用                                                                         |
 | cache        | `cache-*`，后端为 `cache-provider-*`                                                                              |
-| capacitor    | `capacitor-*`，Node/Browser 条件入口保留对应构建契约                                                              |
+| capacitor    | `capacitor-*`，从根入口导入 `capacitor`，原生能力依赖宿主平台和对应插件 |
 | cli          | `cli-*`；命令启动入口与生成模板遵循 CLI、SvelteKit、Vite、Tauri 各自固定名称                                      |
 | core         | `core-*`、`core-function-*`、`core-util-*`；Node/Browser 入口保持实际环境差异                                     |
 | crypto       | `crypto-*`、`crypto-transport-*`；运行功能统一从 `crypto` 操作域进入，根入口同时支持 Node 与浏览器                                                    |
 | datapipe     | `datapipe-*`；纯函数与显式抛错工具按签名处理                                                                      |
 | deploy       | `deploy-*`、`deploy-<领域>-*`；容器与平台配置文件保留工具原生名称                                                 |
-| feedback     | `feedback-*`；根入口为 Node 服务，`/client` 为浏览器采集器，`/bundle` 为 Node/浏览器共享的纯离线协议与工具        |
+| feedback     | `feedback-*`，根入口提供服务端 `feedback`，跨端协议从 `@h-ai/api-contract/feedback` 导入 |
 | iam          | `iam-*`、`iam-<领域>-*`；Provider 与 Repository 在实际实现目录中                                                  |
 | kit          | `kit-*`；`browser.ts` 是已发布的条件入口，SvelteKit 路由文件保留框架名称                                          |
 | payment      | Provider 统一为 `payment-provider-<渠道>.ts`，渠道协议工具为 `payment-<渠道>-<角色>.ts`                           |
 | reach        | `reach-*`、`reach-provider-*`                                                                                     |
 | reldb        | `reldb-*`、`reldb-provider-*`；内部 Provider 契约留在 providers 目录；纯 schemas 子路径独立构建                                              |
+| runner       | `runner-*`，使用根入口 `runner` 或 `runner.create()` 创建的独立实例，每个实例分别初始化和关闭，共用宿主 RelDB |
 | scheduler    | `scheduler-*`；Repository 统一为 `scheduler-repository-<实体>.ts`                                                 |
 | serv         | `serv-*`、`serv-feature-*`、`serv-middleware-*`；App 工厂保持实际生命周期                                         |
 | storage      | `storage-*`、`storage-provider-*`；browser-safe schemas 子路径独立构建                                            |
+| tools        | `tools-*`，根入口的 `tools` 提供工具定义和注册器，需要宿主授权的文件操作从 `@h-ai/tools/server` 导入 `tools` |
+| tools-runner | `tools-runner-*`，通过 `toolsRunner` 创建工具服务和容器作业工具，由宿主管理 Runner 生命周期 |
 | ui           | Svelte 组件保留 `PascalCase.svelte`，局部工具按组件/场景命名，`.svelte.ts` 表示实际 rune 模块；不改组件公共导入名 |
 | vecdb        | `vecdb-*`、`vecdb-provider-*`；直接复用各可选 SDK 的真实类型                                                      |
 

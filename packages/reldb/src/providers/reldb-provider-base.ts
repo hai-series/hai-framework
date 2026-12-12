@@ -158,7 +158,10 @@ async function wrapOp<T>(
       'SQLITE_CONSTRAINT_UNIQUE',
       'SQLITE_CONSTRAINT_PRIMARYKEY',
     ].includes(String(fields.code)) || fields.errno === 1062)) {
-      definition = HaiReldbError.DUPLICATE_ENTRY
+      definition = {
+        ...definition,
+        ...HaiReldbError.DUPLICATE_ENTRY,
+      }
     }
     const secrets = new Set<string>()
     const seen = new WeakSet<object>()

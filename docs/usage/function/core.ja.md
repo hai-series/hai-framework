@@ -213,6 +213,8 @@ core.context.run({ requestId: 'request-2' }, () => {
 
 診断に使う前にオブジェクト・URL・文字列の秘密を隠し、元データは変えません。
 
+既定では、構造化フィールド、URL パラメーター、ラベル付きのテキストに含まれるセッション ID、アクセスキー、S3 の署名情報をマスクします。`sessionId`、`accessKeyId`、`secretAccessKey`、`X-Amz-Signature`、`X-Amz-Credential` などが対象です。ラベルのない秘密値は `sanitizeText` の `secretValues` に渡します。
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
@@ -257,7 +259,32 @@ core.context.run({ requestId: 'request-2' }, () => {
 
 #### 利用例：業務の失敗と安全な公開文言
 
-業務処理の呼び出し元は、`data` や `error` を読む前に `result.success` を確認します。エラーコードは共通の定義にまとめ、発生時にメッセージを翻訳します。HTTP で返す前に `core.error.toPublic()` で内部の原因情報を除去します。公開可能なエラーを返し、追跡 ID を使ってサーバーログと照合できます。`core.ok` と `core.err` は `@h-ai/core` から直接インポートします。
+エラーコードは共通の定義にまとめ、発生時にメッセージを翻訳します。HTTP で返す前に `core.error.toPublic()` で内部の原因情報を除去します。公開可能なエラーを返し、追跡 ID を使ってサーバーログと照合できます。
+
+<a id="business-results"></a>
+
+#### 利用例：業務処理の結果を返して読み取る
+
+`@h-ai/core` から `core` をインポートし、`core.ok(data)` または `core.err(...)` を呼び出します。呼び出し元は `result.success` を確認してから `data` または `error` を読み取ります。
+
+```ts
+import { core, HaiCommonError, type HaiResult } from '@h-ai/core'
+
+function divide(a: number, b: number): HaiResult<number> {
+  if (b === 0)
+    // 分母がゼロなら、検証エラーのコードと日本語のメッセージを返す。
+    return core.err(HaiCommonError.VALIDATION_ERROR, core.i18n.coreM('core_errorValidation', { locale: 'ja-JP' }))
+  return core.ok(a / b) // 成功時は data に商が入る。
+}
+
+for (const divisor of [2, 0]) {
+  const result = divide(10, divisor)
+  if (result.success)
+    core.logger.info('Calculation completed', { value: result.data }) // 10 / 2 の結果は 5。
+  else
+    core.logger.warn('Calculation rejected', { code: result.error.code }) // 10 / 0 の検証エラーコードを記録する。
+}
+```
 
 <a id="i18n-api"></a>
 

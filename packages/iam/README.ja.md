@@ -32,6 +32,8 @@ IAM の組み込みの確認コード、パスワード再設定、初期設定�
 
 [API 一覧](../../docs/usage/function/iam.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
 
+ユーザー、権限、API キーの一覧では `search` をそのまま部分一致で検索します。既定データの初期化では不足している権限の割り当てだけを追加します。
+
 アカウントの作成とロールの割当を一緒に確定します。管理者は `iam.user.createUser` と `iam.user.inviteUser` でロールを指定できます。招待は確定後に送信します。`iam.user.updateUserWithRoles` は利用者情報の変更とロールの割当を一緒に確定します。一回用チケットはキャッシュキーにダイジェストを使い、用途確認後に消費します。
 
 LDAP の更新時は[既存の ID 関連付けを移行する](../../docs/usage/function/iam.ja.md#ldap-identity-migration)を参照してください。

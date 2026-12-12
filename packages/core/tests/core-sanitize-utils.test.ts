@@ -9,6 +9,38 @@ import { core } from '../src/index.js'
 import { createSerializationFixture } from './fixtures/serialization.js'
 
 describe('core.sanitize', () => {
+  it.each([
+    'sessionId',
+    'session_id',
+    'X-Amz-Signature',
+    'X-Amz-Credential',
+    'X-Amz-Security-Token',
+    'accessKeyId',
+    'accessKeySecret',
+    'secretAccessKey',
+    'secret_access_key',
+  ])('结构化字段、URL 与诊断文本统一隐藏 %s', (key) => {
+    const marker = 'private-sentinel'
+    const url = `https://files.example.test/object?${key}=${marker}&limit=1#${key}=${marker}`
+    expect(core.sanitize.isSensitiveKey(key)).toBe(true)
+    expect(core.sanitize.sanitizeUrl(url)).toBe(`https://files.example.test/object?${key}=[REDACTED]&limit=1#${key}=[REDACTED]`)
+    expect(core.sanitize.sanitizeText(`${key}=${marker} status=failed`)).toBe('[REDACTED] status=failed')
+    const records: unknown[] = []
+    const stop = core.logger.observe(record => records.push(record))
+    try {
+      core.logger.warn('Request failed', {
+        url,
+        [key]: marker,
+        error: new Error(`${key}=${marker}`),
+        traceId: 'req-42',
+      })
+    }
+    finally { stop() }
+    expect(records).toHaveLength(1)
+    expect(JSON.stringify(records)).not.toContain(marker)
+    expect(JSON.stringify(records)).toContain('req-42')
+  })
+
   it('序列化回归：普通对象和类实例输出安全数据，不执行 toJSON 或访问器', () => {
     const { input, serialize, readAccessor } = createSerializationFixture()
     const snapshot = core.sanitize.sanitizeSensitiveFields(input)

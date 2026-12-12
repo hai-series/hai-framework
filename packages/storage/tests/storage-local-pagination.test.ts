@@ -1,11 +1,19 @@
 import type { ListOptions } from '../src/index.js'
 import { Buffer } from 'node:buffer'
 import { fork } from 'node:child_process'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { HaiStorageError, storage } from '../src/index.js'
 import { defineStorageSuite, localStorageEnv } from './helpers/storage-test-suite.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...original,
+    readdir: vi.fn(original.readdir),
+  }
+})
 
 /** 只比较可见逻辑条目；files 与 commonPrefixes 分开存放，但共享页大小。 */
 function keys(files: Array<{ key: string }>, commonPrefixes: string[]): string[] {
@@ -15,6 +23,31 @@ function keys(files: Array<{ key: string }>, commonPrefixes: string[]): string[]
   ]
     .sort((left, right) => Buffer.compare(Buffer.from(left), Buffer.from(right)))
 }
+
+defineStorageSuite('local-skip', localStorageEnv, () => {
+  it.each(['/', ''])('续页跳过游标之前的完整目录，分隔符为 "%s"', async (delimiter) => {
+    for (const key of [
+      'scope/a/child/one',
+      'scope/a/child/two',
+      'scope/b/child/one',
+      'scope/c/child/one',
+    ])
+      expect((await storage.file.put(key, 'value')).success).toBe(true)
+    const first = await storage.dir.list({
+      prefix: 'scope/',
+      delimiter,
+      maxKeys: delimiter ? 1 : 3,
+    })
+    if (!first.success || !first.data.nextContinuationToken)
+      throw new Error('Expected a second page')
+    vi.mocked(readdir).mockClear()
+    const next = await storage.dir.list({ prefix: 'scope/', delimiter, continuationToken: first.data.nextContinuationToken })
+    expect(next.success && keys(next.data.files, next.data.commonPrefixes)).toEqual(delimiter
+      ? ['scope/b/', 'scope/c/']
+      : ['scope/c/child/one'])
+    expect(vi.mocked(readdir).mock.calls.some(([path]) => String(path).endsWith(join('scope', 'a')))).toBe(false)
+  })
+})
 
 defineStorageSuite('local-cursor', localStorageEnv, () => {
   it('deletes all pages of a string prefix and leaves the container ready for new objects', async () => {

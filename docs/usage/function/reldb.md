@@ -439,6 +439,8 @@ const escaped = reldb.escapeSqlString("O'Reilly") // "O''Reilly"
 
 多条读写要保持一致时放入同一事务；分步事务必须在所有路径提交或回滚。
 
+MySQL 和 PostgreSQL 在事务控制命令失败后会淘汰状态不明的连接。提交结果不确定时，先核对业务记录再决定是否重试。框架不会自动重放写入。若 `reldb.sql.batch` 或 PostgreSQL 的 `prepareSchema` 操作失败且回滚也失败，原错误保留在 `error` 中，回滚诊断见 `error.ext.cleanupError`。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |

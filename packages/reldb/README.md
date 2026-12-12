@@ -32,6 +32,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 
 [事务用法](../../docs/usage/function/reldb.md#事务)
 
+MySQL 和 PostgreSQL 会淘汰事务状态不明的连接。提交结果未知时，先核对业务记录再决定是否重试。
+
 `reldb.tx.wrapResult` 根据回调返回的业务结果提交或回滚，并在成功回滚后保留原业务错误。
 
 ## 数据结构

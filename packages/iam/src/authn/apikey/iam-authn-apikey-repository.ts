@@ -242,9 +242,9 @@ class DbApiKeyRepository extends BaseReldbCrudRepository<StoredApiKey> implement
 
     if (options.search) {
       // 转义 LIKE 通配符，防止用户输入 % 或 _ 产生非预期匹配。
-      const escaped = options.search.replace(/[%_\\]/g, '\\$&')
+      const escaped = options.search.replace(/[!%_]/g, '!$&')
       const keyword = `%${escaped}%`
-      conditions.push('(name LIKE ? ESCAPE \'\\\' OR key_prefix LIKE ? ESCAPE \'\\\')')
+      conditions.push('(name LIKE ? ESCAPE \'!\' OR key_prefix LIKE ? ESCAPE \'!\')')
       params.push(keyword, keyword)
     }
 

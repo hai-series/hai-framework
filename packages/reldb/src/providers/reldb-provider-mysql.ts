@@ -32,7 +32,7 @@ import {
   buildColumnSqlBase,
 } from './reldb-ddl-builder.js'
 import { createBaseCrudManager, createBaseDdlOps, createBaseDmlOps, createBaseTxManager, queryPageAsync } from './reldb-provider-base.js'
-import { createTxHandle } from './reldb-tx-assembler.js'
+import { createTxHandle, runPooledTransaction } from './reldb-tx-assembler.js'
 
 const logger = core.logger.child({ module: 'reldb', scope: 'mysql' })
 const FOREIGN_KEY_ACTIONS = new Set([
@@ -54,7 +54,7 @@ const FOREIGN_KEY_ACTIONS = new Set([
 interface MysqlConnectionLease {
   connection: MysqlConnection
   deadline: number
-  release: () => void
+  release: (discard?: boolean) => void
 }
 
 /**
@@ -167,12 +167,15 @@ export function createMysqlProvider(): ReldbProvider {
             finish(core.ok({
               connection,
               deadline,
-              release: () => {
+              release: (discard = false) => {
                 if (released)
                   return
                 released = true
                 try {
-                  connection.release()
+                  if (discard)
+                    connection.destroy()
+                  else
+                    connection.release()
                 }
                 finally { releaseSlot() }
               },
@@ -210,18 +213,21 @@ export function createMysqlProvider(): ReldbProvider {
   }
 
   /** 所有池级 SQL/DDL 都先借用并归还连接，不能绕过获取超时或容量限制。 */
-  async function withConnection<T>(fn: (connection: MysqlConnection) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
+  async function withConnection<T>(fn: (connection: MysqlConnection, discard: () => void) => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
     const acquired = await acquireConnection()
     if (!acquired.success)
       return acquired
+    let discard = false
     try {
       if (!ready)
         return core.err(HaiReldbError.NOT_INITIALIZED, reldbM('reldb_notInitialized'))
       if (performance.now() >= acquired.data.deadline)
         return core.err(HaiReldbError.TIMEOUT, reldbM('reldb_mysqlPoolAcquireTimeout'))
-      return await fn(acquired.data.connection)
+      return await fn(acquired.data.connection, () => {
+        discard = true
+      })
     }
-    finally { acquired.data.release() }
+    finally { acquired.data.release(discard) }
   }
 
   /** 保留所有权直到释放成功；合并并发关闭且立即阻止新操作。 */
@@ -521,24 +527,14 @@ export function createMysqlProvider(): ReldbProvider {
       })
     },
     async batch(statements) {
-      return withConnection(async (connection) => {
-        try {
-          await connection.beginTransaction()
-          for (const { sql: s, params } of statements) {
-            await connection.execute({ sql: s, values: params })
-          }
-          await connection.commit()
-          return core.ok(undefined)
-        }
-        catch (error) {
-          await connection.rollback().catch(() => { })
-          return core.err(HaiReldbError.QUERY_FAILED, reldbM('reldb_batchFailed', {
-            params: {
-              error: String(error),
-            },
-          }), error)
-        }
-      })
+      return withConnection((connection, discard) => runPooledTransaction({
+        begin: () => connection.beginTransaction(),
+        work: () => createMysqlTxDmlOps(connection).batch(statements),
+        commit: () => connection.commit(),
+        rollback: () => connection.rollback(),
+        discard,
+        failure: error => core.err(HaiReldbError.QUERY_FAILED, reldbM('reldb_batchFailed'), error),
+      }))
     },
     async queryPage<T>(options: PaginationQueryOptions): Promise<HaiResult<PaginatedResult<T>>> {
       return withConnection(async (connection) => {
@@ -605,7 +601,7 @@ export function createMysqlProvider(): ReldbProvider {
       await connection.beginTransaction()
     }
     catch (error) {
-      acquired.data.release()
+      acquired.data.release(true)
       return core.err(HaiReldbError.TRANSACTION_FAILED, mysqlTxErrorMessage(String(error)), error)
     }
 
@@ -614,12 +610,19 @@ export function createMysqlProvider(): ReldbProvider {
       ...ctx,
       isConnected: () => connection !== null,
     }, txDmlOps)
+    let discard = true
     return core.ok(createTxHandle(guardedTxDmlOps, {
-      commit: async () => { await connection!.commit() },
-      rollback: async () => { await connection!.rollback() },
+      commit: async () => {
+        await connection!.commit()
+        discard = false
+      },
+      rollback: async () => {
+        await connection!.rollback()
+        discard = false
+      },
       release: () => {
         try {
-          acquired.data.release()
+          acquired.data.release(discard)
         }
         finally {
           connection = null

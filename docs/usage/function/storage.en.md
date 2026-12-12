@@ -315,6 +315,8 @@ const prefix = StoragePrefixSchema.safeParse('reports/fe')
 
 Directories are object-key prefixes. List them in pages and authorize the full prefix before deletion.
 
+Local and S3 require an integer `maxKeys` from 1 to 1000. Prefixes, delimiters and cursors must be well-formed Unicode strings. Omit the cursor on the first page. Invalid options or an empty cursor return `INVALID_LIST_OPTIONS`. Local skips completed subtrees on later pages. S3 returns `OPERATION_FAILED` for missing keys, keys outside the prefix, oversized pages or contradictory cursors. Prefix deletion stops before processing the invalid page. Earlier deletions remain in effect.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |

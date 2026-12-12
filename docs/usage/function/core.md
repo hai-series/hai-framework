@@ -28,7 +28,7 @@
 pnpm add @h-ai/core
 ```
 
-从 `@h-ai/core` 导入 `core` 后，就可以记录日志、读取消息或使用通用工具。`core.ok`、`core.err`、类型、Schema 和错误常量也从同一入口导入。运行自定义配置和表单校验示例前，请安装 Zod（`pnpm add zod`）。
+从 `@h-ai/core` 导入 `core` 后，就可以记录日志、读取消息或调用 `core.ok()` 和 `core.err()` 构造业务结果。类型、Schema 和错误常量也从该包导入。运行自定义配置和表单校验示例前，请安装 Zod（`pnpm add zod`）。
 
 ### 初始化：`core.init`
 
@@ -541,6 +541,8 @@ core.context.run({ suppressLogObservers: true }, () => core.logger.warn('Collect
 
 用于日志、诊断包或公开错误输出前清理凭据。可以判断字段名是否敏感、清理单个值、递归处理对象、遮蔽 URL 凭据，或清理文本中带标签的凭据和调用方已知的秘密值。
 
+默认规则会遮蔽结构化字段、URL 参数和带标签文本中的会话 ID、访问密钥及 S3 签名凭据，包括 `sessionId`、`accessKeyId`、`secretAccessKey`、`X-Amz-Signature` 和 `X-Amz-Credential`。未标注的秘密值应通过 `sanitizeText` 的 `secretValues` 传入。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
@@ -634,18 +636,21 @@ const message = core.error.formatMessage(publicError) // '资源不存在 (trace
 core.logger.warn('Order unavailable', { error: failure, publicMessage: message })
 ```
 
-#### 场景：共用结果类型与独立构造器
+<a id="场景共用结果类型与独立构造器"></a>
+<a id="business-results"></a>
 
-`HaiResult<T>` 用 success 区分 data 和 error。单独导入 `core.ok` / `core.err` 可构造成功或失败的结果。调用业务 API 后先检查 success；getter、工具与工厂按各自签名返回直接值或抛错。
+#### 场景：用 Core 构造和读取业务结果
+
+从 `@h-ai/core` 导入 `core`，在业务函数中调用 `core.ok(data)` 或 `core.err(...)`。调用方先检查 `result.success`，再读取 `data` 或 `error`。下面用同一个除法函数处理正常输入和分母为零的情况。
 
 ```ts
 
 import { type HaiResult, HaiCommonError, core } from '@h-ai/core'
 
-// 业务失败返回 err，成功返回 ok；共用构造器保持独立导入。
+// 两个分支共用 HaiResult<number>，调用方可以按 success 判断结果。
 function divide(a: number, b: number): HaiResult<number> {
   if (b === 0)
-    // 分母为 0 时，由 coreM 获取中文验证消息，err 返回含稳定错误定义与消息的失败结果。
+    // 分母为 0 时，core.err 返回校验错误码和中文提示。
     return core.err(HaiCommonError.VALIDATION_ERROR, core.i18n.coreM('core_errorValidation', { locale: 'zh-CN' }))
   return core.ok(a / b) // 如 core.ok(5) 返回 { success: true, data: 5 }。
 }

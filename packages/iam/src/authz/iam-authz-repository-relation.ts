@@ -147,6 +147,42 @@ export interface UserRoleRepository {
 
 const ROLE_PERMISSION_TABLE = 'hai_iam_role_permissions'
 const PERMISSION_TABLE = 'hai_iam_permissions'
+
+/**
+ * 批量读取种子授权，参数与结果规模均由内置角色、权限清单限定。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * const grants = await getExistingRoleGrants(['role-1'], ['permission-1'])
+ * if (grants.success) grants.data.get('role-1')?.has('permission-1')
+ * ```
+ */
+export async function getExistingRoleGrants(roleIds: string[], permissionIds: string[]): Promise<HaiResult<Map<string, Set<string>>>> {
+  const grants = new Map<string, Set<string>>()
+  if (!roleIds.length || !permissionIds.length)
+    return core.ok(grants)
+  const roles = roleIds.map(() => '?').join(', ')
+  const permissions = permissionIds.map(() => '?').join(', ')
+  const rows = await reldb.sql.query<{ role_id: string, permission_id: string }>(
+    `SELECT role_id, permission_id FROM ${ROLE_PERMISSION_TABLE} WHERE role_id IN (${roles}) AND permission_id IN (${permissions})`,
+    [
+      ...roleIds,
+      ...permissionIds,
+    ],
+  )
+  if (!rows.success) {
+    return core.err(HaiIamError.REPOSITORY_ERROR, iamM('iam_queryPermissionFailed', {
+      params: { message: rows.error.message },
+    }), rows.error)
+  }
+  for (const row of rows.data) {
+    const ids = grants.get(row.role_id) ?? new Set<string>()
+    ids.add(row.permission_id)
+    grants.set(row.role_id, ids)
+  }
+  return core.ok(grants)
+}
+
 const ROLE_PERMISSION_SCHEMA = {
   role_id: { type: 'TEXT' as const, notNull: true },
   permission_id: { type: 'TEXT' as const, notNull: true },

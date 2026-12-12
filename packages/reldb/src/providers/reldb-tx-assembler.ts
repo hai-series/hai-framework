@@ -22,6 +22,74 @@ import { createCrud } from '../reldb-crud-kernel.js'
 import { reldbM } from '../reldb-i18n.js'
 import { HaiReldbError } from '../reldb-types.js'
 
+const logger = core.logger.child({ module: 'reldb', scope: 'transaction' })
+
+/**
+ * 在已借用的连接上执行一次批量写入或建表事务。调用方在 finally 释放连接，
+ * 只有事务控制命令失败时才淘汰连接，提交结果未知时不重放操作。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * async function run(ops: Parameters<typeof runPooledTransaction<void>>[0]) {
+ *   return runPooledTransaction(ops)
+ * }
+ * ```
+ */
+export async function runPooledTransaction<T>(ops: {
+  begin: () => Promise<unknown>
+  work: () => Promise<HaiResult<T>>
+  commit: () => Promise<unknown>
+  rollback: () => Promise<unknown>
+  discard: () => void
+  failure: (cause: unknown) => HaiResult<never>
+}): Promise<HaiResult<T>> {
+  try {
+    await ops.begin()
+  }
+  catch (error) {
+    ops.discard()
+    return ops.failure(error)
+  }
+
+  let result: HaiResult<T>
+  try {
+    result = await ops.work()
+  }
+  catch (error) {
+    result = ops.failure(error)
+  }
+  try {
+    if (result.success)
+      await ops.commit()
+    else
+      await ops.rollback()
+    return result
+  }
+  catch (error) {
+    ops.discard()
+    if (result.success)
+      return ops.failure(error)
+
+    // 保留原操作的失败及追踪编号；清理诊断只携带错误码，避免将驱动原文暴露给调用方。
+    const traceId = result.error.traceId ?? core.context.get().traceId ?? core.context.get().requestId ?? core.id.uuid()
+    const cleanupError = {
+      ...HaiReldbError.TRANSACTION_FAILED,
+      message: reldbM('reldb_txFailed'),
+      traceId,
+    }
+    logger.error('Database transaction rollback failed, discarding connection', {
+      traceId,
+      errorCode: cleanupError.code,
+      operationErrorCode: result.error.code,
+    })
+    return core.err({
+      ...result.error,
+      traceId,
+      ext: { ...result.error.ext, cleanupError },
+    })
+  }
+}
+
 // ─── 事务回调接口 ───
 
 /**

@@ -22,6 +22,7 @@ import { core } from '@h-ai/core'
 
 import { deleteStoragePrefix, toStorageDeleteResult } from '../storage-delete.js'
 import { storageM } from '../storage-i18n.js'
+import { normalizeListOptions } from '../storage-list.js'
 import { getMimeType as getMimeTypeByExtension } from '../storage-mime.js'
 import { storageErrorContext } from '../storage-operation-log.js'
 import { createStorageReadStream, toByteStream } from '../storage-stream.js'
@@ -718,29 +719,19 @@ export function createLocalProvider(): StorageProvider {
     async list(options = {}): Promise<HaiResult<ListResult>> {
       try {
         const cfg = getConfig()
-        const prefix = options.prefix === undefined
-          ? ''
-          : options.prefix
-        const delimiter = options.delimiter === undefined
-          ? ''
-          : options.delimiter
-        const maxKeys = options.maxKeys === undefined
-          ? 1000
-          : options.maxKeys
-        if (typeof prefix !== 'string' || typeof delimiter !== 'string' || !Number.isInteger(maxKeys) || maxKeys < 1 || maxKeys > 1000
-          || Buffer.from(prefix).toString('utf8') !== prefix || Buffer.from(delimiter).toString('utf8') !== delimiter) {
-          return core.err(HaiStorageError.INVALID_LIST_OPTIONS, storageM('storage_listOptionsInvalid'))
-        }
+        const page = normalizeListOptions(options)
+        if (!page.success)
+          return page
+        const { prefix, delimiter, maxKeys, continuationToken: token } = page.data
 
         // 前缀只是 key 字符串，不能当作目录打开；从规范根目录遍历，子目录符号链接不会被跟随。
         safePath(cfg.root, prefix)
         const root = await fsp.realpath(cfg.root)
         const scope = crypto.createHash('sha256').update(JSON.stringify([root, prefix, delimiter])).digest('hex')
         let after = ''
-        if (options.continuationToken !== undefined) {
-          const token = options.continuationToken
+        if (token !== undefined) {
           try {
-            if (typeof token !== 'string' || token.length === 0 || token.length > 262_144)
+            if (token.length > 262_144)
               throw new Error('Invalid cursor encoding')
             const bytes = Buffer.from(token, 'base64url')
             if (bytes.toString('base64url') !== token)
@@ -760,8 +751,24 @@ export function createLocalProvider(): StorageProvider {
         const commonPrefixes: string[] = []
         const compare = (left: string, right: string) => Buffer.compare(Buffer.from(left), Buffer.from(right))
 
+        let previous = ''
+        function commonPrefix(key: string): string {
+          const index = delimiter
+            ? key.indexOf(delimiter, prefix.length)
+            : -1
+          return index < 0
+            ? ''
+            : key.slice(0, index + delimiter.length)
+        }
+
         // 按 name + '/' 排序目录，再深度遍历，可保持完整文件 key 的字节序（a.txt 在 a/x 之前）。
         async function* readDir(dirPath: string, directoryKey: string): AsyncGenerator<{ key: string, filePath: string }> {
+          // 游标落在子树内部时必须继续向下查找；完全在游标之前的子树无需打开。
+          if (after && !after.startsWith(directoryKey) && compare(directoryKey, after) < 0)
+            return
+          const group = commonPrefix(directoryKey)
+          if (group && (group === previous || compare(group, after) <= 0))
+            return
           const entries = await fsp.readdir(dirPath, { withFileTypes: true })
           entries.sort((left, right) => compare(left.name + (left.isDirectory()
             ? '/'
@@ -782,20 +789,18 @@ export function createLocalProvider(): StorageProvider {
             else if (entry.isFile() && key.startsWith(prefix)) {
               yield { key, filePath }
             }
+            // 至少找到一个实际文件后才能折叠目录，避免把空目录或符号链接返回给调用方。
+            if (group && previous === group)
+              return
           }
         }
 
-        let previous = ''
         let last = ''
         let count = 0
         let isTruncated = false
         for await (const entry of readDir(root, '')) {
-          const index = delimiter
-            ? entry.key.indexOf(delimiter, prefix.length)
-            : -1
-          const logicalKey = index < 0
-            ? entry.key
-            : entry.key.slice(0, index + delimiter.length)
+          const group = commonPrefix(entry.key)
+          const logicalKey = group || entry.key
           if (logicalKey === previous)
             continue
           previous = logicalKey
@@ -806,7 +811,7 @@ export function createLocalProvider(): StorageProvider {
             isTruncated = true
             break
           }
-          if (index >= 0) {
+          if (group) {
             commonPrefixes.push(logicalKey)
           }
           else {

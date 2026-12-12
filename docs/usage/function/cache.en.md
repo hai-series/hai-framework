@@ -195,10 +195,12 @@ The comparison and update of the JSON snapshot run in one operation. If another 
 
 #### Scenario: Scan and batch operations in Redis Cluster
 
-Use an initialized Redis Cluster cache. The pattern `demo:user:*` matches user keys and `count: 100` hints how much work to do per scan. Each successful call returns `[nextCursor, batch]`, and the next call takes `nextCursor`. If only `demo:user:1` and `demo:user:2` match, the completed scan logs both logical keys in the order found. This example also imports `core.ok` from `@h-ai/core`.
+Use an initialized Redis Cluster cache. The example matches `demo:user:*` and calls `core.ok()` to return the distinct keys. If only `demo:user:1` and `demo:user:2` match, the log records just the count, `2`. The `Set` grows with the number of distinct matches. For large scans, process each batch as it arrives and make repeated processing of the same key safe.
 
 ```ts
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
+
 async function scanUserKeys() {
   const keys = new Set<string>()
   let cursor = '0'
@@ -218,8 +220,8 @@ async function scanUserKeys() {
 }
 const users = await scanUserKeys()
 if (users.success)
-  // Log the successful array of matching keys.
-  core.logger.info('Matching cache keys', { keys: users.data })
+  // Log only the count to keep user identifiers out of logs.
+  core.logger.info('Matching cache keys', { count: users.data.length })
 else
   // Log the error code returned by the failed scan.
   core.logger.error('Cache scan failed', { code: users.error.code })

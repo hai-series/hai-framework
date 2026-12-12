@@ -36,6 +36,7 @@ import { core } from '@h-ai/core'
 import { PresignOptionsSchema, PresignUploadOptionsSchema } from '../storage-config.js'
 import { deleteStoragePrefix, toStorageDeleteResult } from '../storage-delete.js'
 import { storageM } from '../storage-i18n.js'
+import { isListString, normalizeListOptions } from '../storage-list.js'
 import { createStorageReadStream, toByteStream } from '../storage-stream.js'
 import {
 
@@ -752,31 +753,75 @@ export function createS3Provider(): StorageProvider {
         const s3Client = getClient()
         const s3Config = getConfig()
 
+        const page = normalizeListOptions(options)
+        if (!page.success)
+          return page
+        const { prefix, delimiter, maxKeys, continuationToken } = page.data
+        const physicalPrefix = withPrefix(prefix, s3Config.prefix)
         const response = await s3Client.send(new ListObjectsV2Command({
           Bucket: s3Config.bucket,
-          Prefix: withPrefix(options.prefix ?? '', s3Config.prefix) || undefined,
-          Delimiter: options.delimiter,
-          MaxKeys: options.maxKeys,
-          ContinuationToken: options.continuationToken,
+          Prefix: physicalPrefix || undefined,
+          Delimiter: delimiter || undefined,
+          // 未指定时沿用原有的 S3 请求形态，回执仍按默认 1000 项校验。
+          MaxKeys: options.maxKeys === undefined
+            ? undefined
+            : maxKeys,
+          ContinuationToken: continuationToken,
         }))
 
-        const files: FileMetadata[] = (response.Contents || []).map(item => ({
-          key: withoutPrefix(item.Key || '', s3Config.prefix),
-          size: item.Size || 0,
-          contentType: 'application/octet-stream', // ListObjects 不返回 ContentType
-          lastModified: item.LastModified || new Date(),
-          etag: item.ETag,
-        }))
+        // 删除也复用 list，整页验证完成前不能向调用方交付任何对象键。
+        const invalidPage = () => core.err(HaiStorageError.OPERATION_FAILED, storageM('storage_listPageInvalid'))
+        const {
+          Contents: contents = [],
+          CommonPrefixes: prefixes = [],
+          IsTruncated: isTruncated = false,
+          NextContinuationToken: next,
+          KeyCount: keyCount,
+        } = response
+        if (!Array.isArray(contents) || !Array.isArray(prefixes) || contents.length + prefixes.length > maxKeys
+          || (keyCount !== undefined && (!Number.isInteger(keyCount) || keyCount < 0 || keyCount > maxKeys))
+          || typeof isTruncated !== 'boolean' || isTruncated !== (next !== undefined)
+          || (next !== undefined && (!isListString(next) || !next || next === continuationToken))) {
+          return invalidPage()
+        }
 
-        const commonPrefixes = (response.CommonPrefixes || [])
-          .map(p => withoutPrefix(p.Prefix || '', s3Config.prefix))
-          .filter(p => p.length > 0)
-
+        // 去掉配置前缀后必须能还原原始物理键，防止再次拼接时指向别的对象。
+        const logicalKey = (key: string | undefined) => {
+          if (!isListString(key) || !key.startsWith(physicalPrefix))
+            return undefined
+          const logical = withoutPrefix(key, s3Config.prefix)
+          return withPrefix(logical, s3Config.prefix) === key
+            ? logical
+            : undefined
+        }
+        const files: FileMetadata[] = []
+        for (const item of contents) {
+          const key = logicalKey(item?.Key)
+          if (!key)
+            return invalidPage()
+          files.push({
+            key,
+            size: item.Size ?? 0,
+            contentType: 'application/octet-stream', // ListObjects 不返回 ContentType
+            lastModified: item.LastModified ?? new Date(),
+            etag: item.ETag,
+          })
+        }
+        const commonPrefixes: string[] = []
+        for (const item of prefixes) {
+          const group = item?.Prefix
+          const key = logicalKey(group)
+          if (!key || !group || !delimiter || !group.endsWith(delimiter)
+            || group.indexOf(delimiter, physicalPrefix.length) !== group.length - delimiter.length) {
+            return invalidPage()
+          }
+          commonPrefixes.push(key)
+        }
         return core.ok({
           files,
           commonPrefixes,
-          nextContinuationToken: response.NextContinuationToken,
-          isTruncated: response.IsTruncated || false,
+          nextContinuationToken: next,
+          isTruncated,
         })
       }
       catch (error) {

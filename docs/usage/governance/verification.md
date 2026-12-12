@@ -23,7 +23,7 @@
 pnpm --filter framework-website typecheck
 pnpm --filter framework-website lint
 # 生成 GitHub Pages 静态产物后再跑浏览器路径。
-pnpm --filter framework-website compile:pages
+pnpm --filter framework-website compile
 pnpm --filter framework-website test
 pnpm --filter framework-website test:e2e
 ```

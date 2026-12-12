@@ -174,6 +174,8 @@ feature:
 
 ### 日志 — `core.logger`
 
+默认规则会遮蔽结构化字段、URL 参数和带标签文本中的会话 ID、访问密钥及 S3 签名凭据，包括 `sessionId`、`accessKeyId`、`secretAccessKey`、`X-Amz-Signature` 和 `X-Amz-Credential`。未标注的秘密值应通过 `sanitizeText` 的 `secretValues` 传入。
+
 `core.logger` 既是默认 Logger 实例，也是日志管理的统一入口。
 
 `core.init` 加载 `_core.yml.logging`、`configure` 和 `setLevel` 会改变已有默认、模块及嵌套 child Logger 的后续实际输出；不需要重新创建模块 Logger。`create` 显式指定的 level/format/context 保持优先，未指定选项动态继承全局配置；调用时 context 覆盖固定 context，附加 redact 规则统一生效。

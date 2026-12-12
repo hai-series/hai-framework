@@ -203,10 +203,12 @@ JSON の保存内容を比較し、同じ操作で更新します。2 回目の�
 
 #### 利用例：Redis Cluster の走査と一括操作
 
-初期化済みの Redis Cluster を使います。`demo:user:*` でユーザーのキーを検索し、`count: 100` で各走査の作業量の目安を渡します。各呼び出しは `[nextCursor, batch]` を返し、次回は `nextCursor` を使います。一致するキーが `demo:user:1` と `demo:user:2` だけなら、走査完了時のログに見つかった順で二つの論理キーが出ます。この例では `@h-ai/core` から `core.ok` もインポートします。
+初期化済みの Redis Cluster を使います。`demo:user:*` でユーザーのキーを検索し、重複を除いたキーを `core.ok()` で返します。一致するキーが `demo:user:1` と `demo:user:2` だけなら、ログには件数の `2` だけを記録します。`Set` のメモリ使用量は一致するキーの数に応じて増えます。大量のキーを走査する場合は、バッチごとに処理し、同じキーを繰り返し処理しても結果が変わらないようにします。
 
 ```ts
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
+
 async function scanUserKeys() {
   const keys = new Set<string>()
   let cursor = '0'
@@ -226,8 +228,8 @@ async function scanUserKeys() {
 }
 const users = await scanUserKeys()
 if (users.success)
-  // 'Matching cache keys' と見つけた論理キーの配列を INFO ログに出す。戻り値はない。
-  core.logger.info('Matching cache keys', { keys: users.data })
+  // ユーザー ID をログに残さず、重複を除いた件数だけを記録する。
+  core.logger.info('Matching cache keys', { count: users.data.length })
 else
   // 走査に失敗したら 'Cache scan failed' とエラーコードを ERROR ログに出す。戻り値はない。
   core.logger.error('Cache scan failed', { code: users.error.code })

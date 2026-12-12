@@ -375,6 +375,8 @@ class UserRepository extends BaseReldbCrudRepository<User> {
 
 ### 事务 — `reldb.tx`
 
+MySQL 和 PostgreSQL 在事务控制命令失败后会淘汰状态不明的连接。提交结果不确定时，先核对业务记录再决定是否重试。框架不会自动重放写入。若 `reldb.sql.batch` 或 PostgreSQL 的 `prepareSchema` 操作失败且回滚也失败，原错误保留在 `error` 中，回滚诊断见 `error.ext.cleanupError`。
+
 开始 `commit()` 或 `rollback()` 后，事务立即拒绝新操作和重复结束请求，返回 `TRANSACTION_FAILED`。结束请求等待事务句柄已经接收的 SQL 操作完成，再向数据库发送提交或回滚命令。已经接收的 `tx.batch()` 会在当前事务内完成并返回成功或失败，即使调用方尚未等待它。业务代码仍要处理每次操作的结果，并等待结束请求的结果。
 
 SQLite 普通 SQL/DDL 按调用顺序排队等待连接空闲，上限为 30 秒。若在 `wrap()` 或 `wrapResult()` 的回调内使用全局 SQL/DDL，操作会立即失败。请使用回调参数 `tx`，手动事务使用 `begin()` 返回的句柄。SQLite 提交失败会尝试回滚，回滚失败的连接退出服务，需要 `close()` 后再 `init()`。PostgreSQL 如果将已中止事务的 `COMMIT` 执行为回滚，结果为 `TRANSACTION_FAILED`。
