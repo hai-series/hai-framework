@@ -32,8 +32,14 @@ export function createKitAuthActions(options: { apiFetch?: KitClient['apiFetch']
       return apiContract.haiResultSchema(schema).parse(await response.json())
     }
     catch (error) {
-      if (error instanceof TransportTimeError)
-        return core.err(HaiCryptoError.TRANSPORT_TIME_INVALID, error.message, { transportCode: error.code, serverTime: error.serverTime })
+      if (error instanceof TransportTimeError) {
+        return core.err({
+          ...HaiCryptoError.TRANSPORT_TIME_INVALID,
+          message: error.message,
+          traceId: error.traceId,
+          cause: { transportCode: error.code, serverTime: error.serverTime },
+        })
+      }
       throw error
     }
   }

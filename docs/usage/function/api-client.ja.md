@@ -1401,6 +1401,8 @@ export async function runReportProgressDemo() {
 | `PAYLOAD_TOO_LARGE` | `hai:api-client:020` | 413 | 送信または受信データが上限を超えた |
 | `UNKNOWN` | `hai:api-client:099` | 500 | 上の分類に当てはまらない失敗 |
 
+時刻のずれでリクエストが拒否されると、Kit と Serv はリクエストの有効な追跡番号を暗号化した応答に含めます。クライアントは `TransportTimeError.traceId` から読み取り、Kit の認証処理と API Client は `error.traceId` に保持します。通知にはサーバー時刻と時刻調整の案内が表示され、詳細アイコンから番号を確認、コピーできます。
+
 暗号化通信の時刻エラーは `VALIDATION_FAILED` として返り、`error.cause.transportCode` と `serverTime`（Unix ミリ秒）が診断に使えます。サイズ超過時は `direction`、`stage`、`limitBytes`、`actualBytes` などを確認できます。ローカル資格情報の読み書きやストリームの反復処理は Promise を拒否する場合があります。アプリのログには関連 ID、手続き、コードを使い、資格情報、本文、署名付き URL は記録しないでください。
 
 #### 利用例：待機期限とサービスからのエラーを扱う

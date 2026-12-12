@@ -1368,6 +1368,8 @@ Check `success` before reading `data` from a `HaiResult`. The client's error cod
 | `PAYLOAD_TOO_LARGE` | `hai:api-client:020` | HTTP 413 without a recognized business error, or a crypto plaintext limit was exceeded. |
 | `UNKNOWN` | `hai:api-client:099` | An unexpected client procedure lookup failure. |
 
+For clock skew errors, Kit and Serv include the valid trace ID from the request context in the encrypted response. The client exposes it as `TransportTimeError.traceId`. Kit authentication actions and API Client preserve it in `error.traceId`. The notification shows the server time and clock advice. Open diagnostics to view or copy the ID.
+
 For support diagnostics, use the public error code and trace ID. The client logs 4xx failures and trace-correlated service failures at debug level. It logs other response and transport failures at error level. Sanitized diagnostic fields can include the transport code and server time, or the body limit, direction, and stage. Present the message appropriate for the user's action in the application and use the structured diagnostics for investigation.
 
 #### Scenario: Handle a timed-out read

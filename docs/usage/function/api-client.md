@@ -1323,6 +1323,8 @@ export async function runReportProgressDemo() {
 | `PAYLOAD_TOO_LARGE` | `020` | 413 | 超出加密传输限制。 |
 | `UNKNOWN` | `099` | 500 | 其余无法分类的客户端错误。 |
 
+加密校时失败时，Kit 和 Serv 将请求上下文中的有效追踪编号放入加密响应。客户端通过 `TransportTimeError.traceId` 读取，Kit 认证操作和 API Client 将其保留在 `error.traceId`。界面默认显示服务器时间与校时建议，点击排查图标可查看和复制编号。
+
 这些错误码使用 `hai:api-client:` 前缀。加密时钟错误的 `cause.transportCode` 和 `cause.serverTime` 分别记录底层错误编号和服务端 Unix 毫秒。容量错误可在 `cause` 中带有 `direction`、`stage`、`limitBytes` 和 `actualBytes`。
 
 #### 场景：在资料页区分超时和服务端拒绝

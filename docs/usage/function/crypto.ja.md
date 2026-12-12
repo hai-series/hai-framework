@@ -676,7 +676,7 @@ interface Context {
 1. 上限内で読み取り、追加の項目を拒否します。ID、メソッド、パスは実際の HTTP Request から取得し、再計算したパスハッシュを比較します。
 2. 登録済み公開鍵で SM2 署名を検証し、鍵を復号し、定時間比較で HMAC を検証してから CBC を復号します。未認証値は CBC に渡しません。[RFC 7366](https://www.rfc-editor.org/rfc/rfc7366) の認証後復号の原則に従いますが、これは TLS レコードではありません。HMAC は [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) に従います。
 3. `issuedAt > now + futureSkew` または `now >= issuedAt + maxAge` は拒否します。未来差の境界は含み、失効境界は含みません。認証後だけ `(clientId, requestId)` を原子的に消費し、期限を再確認します。重複、保存失敗、処理中の失効は拒否し、業務失敗でも nonce を戻しません。
-4. 結合・署名・MAC が有効な時刻エラーだけに、検証時刻 `serverTime` を含む暗号化 400 / `hai:crypto:071` を返します。HEAD はヘッダーに載せます。クライアントは要求 context の全項目と実際の status を照合してから署名・MAC・復号を行い、時刻・容量診断を信頼します。マーカー欠落、形式違反、関連不一致は拒否し、平文へフォールバックしません。
+4. 結合・署名・MAC が有効な時刻エラーだけに、検証時刻 `serverTime` を含む暗号化 400 / `hai:crypto:071` を返します。HEAD はヘッダーに載せます。クライアントは要求 context の全項目と実際の status を照合してから署名・MAC・復号を行い、時刻・容量診断を信頼します。マーカー欠落、形式違反、関連不一致は拒否し、平文へフォールバックしません。 時刻のずれでリクエストが拒否されると、Kit と Serv はリクエストの有効な追跡番号を暗号化した応答に含めます。クライアントは `TransportTimeError.traceId` から読み取り、Kit の認証処理と API Client は `error.traceId` に保持します。通知にはサーバー時刻と時刻調整の案内が表示され、詳細アイコンから番号を確認、コピーできます。
 
 全メッセージは `X-Encrypted: true`、要求はさらに `X-Client-Id` を付けます。本文を持つメソッドは空平文でも JSON 封装を使います。GET/HEAD は空平文の封装を `X-Hai-Transport` に載せ、本文を付けません。通常応答は JSON、HEAD・204/205/304・実際に本文のない応答は同じヘッダーを使います。ヘッダーと本文に重複して載せません。CORS は同ヘッダーを許可・公開します。平文ルートはサーバーとクライアントで明示的に除外し、Kit に `requireEncryption` / `encryptResponse` の降格設定はありません。
 
@@ -780,7 +780,7 @@ await registry.get(clientId) // undefined
 | `crypto.transport.authenticateRequest(manager, request, limits?)` | HTTP リクエストを認証して復号 | サーバーマネージャー `manager` と実際の Request `request` が必須。 `limits` は任意の経路上限。省略時はマネージャーの上限。 | `Promise<HaiResult<{ plaintext, context }>>` | `await crypto.transport.authenticateRequest(manager, request)` |
 | `crypto.transport.createErrorResponse(error, authenticated?)` | 安全な容量・時刻エラー応答を作成 | 対応する時間または容量エラー `error` が必須。任意の `authenticated` は認証済みの `{ manager, context }` を渡し、応答を保護する。 | `Promise<Response>` | `await crypto.transport.createErrorResponse(error)` |
 | `new TransportBodyTooLargeError(limitBytes, actualBytes?, options?)` | 容量超過の方向・段階・バイト数を表す | 必須の `limitBytes` は上限、任意の `actualBytes` は実測値。 `options` で診断の方向と段階を指定。[本文の引数](#body-options)を参照。 | `hai:crypto:070` | `new TransportBodyTooLargeError(1024, 1025)` |
-| `new TransportTimeError(context, serverTime)` | 認証済みの時刻範囲エラーを表す | 両位置とも必須。認証済みの `context` または `undefined` と、Unix ミリ秒の `serverTime` を渡す。 | Error 子类，非法时间抛 RangeError | `new TransportTimeError(undefined, Date.now())` |
+| `new TransportTimeError(context, serverTime, traceId?)` | 認証済みの時刻範囲エラーを表す | 先頭の2引数は必須。認証済みの `context` または `undefined` と、Unix ミリ秒の `serverTime` を渡す。 省略可能な第3引数 `traceId` はサーバーの追跡番号です。 | Error 子类，非法时间抛 RangeError | `new TransportTimeError(undefined, Date.now())` |
 
 <a id="body-options"></a>
 

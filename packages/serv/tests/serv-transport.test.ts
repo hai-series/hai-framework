@@ -105,6 +105,7 @@ describe('serv.createApp({ transport })', () => {
         const request = new Request(input, init)
         if (request.url.endsWith('/_hai/key-exchange'))
           return app.fetch(request)
+        request.headers.set('x-request-id', 'clock-server-42')
         serverTime = Date.now() + offset
         const clock = vi.spyOn(Date, 'now').mockReturnValue(serverTime)
         try {
@@ -123,6 +124,7 @@ describe('serv.createApp({ transport })', () => {
       expect(error).toBeInstanceOf(TransportTimeError)
       expect(error).toMatchObject({
         serverTime,
+        traceId: 'clock-server-42',
         message: expect.stringContaining('UTC'),
       })
     }

@@ -1,6 +1,7 @@
 /** @h-ai/crypto — serv/kit 共用的安全传输错误响应。 */
 import type { TransportBodyTooLargeError } from './crypto-transport-body.js'
 import type { TransportEncryptionManager, TransportMessageContext } from './crypto-transport-types.js'
+import { core } from '@h-ai/core'
 import { cryptoM } from '../crypto-i18n.js'
 import { HaiCryptoError } from '../crypto-types.js'
 import { TRANSPORT_PROTOCOL } from './crypto-transport-types.js'
@@ -16,7 +17,10 @@ import { TRANSPORT_PROTOCOL } from './crypto-transport-types.js'
  */
 export class TransportTimeError extends Error {
   readonly code = HaiCryptoError.TRANSPORT_TIME_INVALID.code
-  constructor(readonly context: TransportMessageContext | undefined, readonly serverTime: number) {
+  /** 已认证响应中的服务端追踪编号，旧版响应可省略。 */
+  readonly traceId?: string
+
+  constructor(readonly context: TransportMessageContext | undefined, readonly serverTime: number, traceId?: string) {
     if (!Number.isSafeInteger(serverTime) || serverTime < 0 || serverTime > 8.64e15)
       throw new RangeError(cryptoM('crypto_transportTimeResponseInvalid'))
     super(cryptoM('crypto_transportTimeInvalidWithServerTime', {
@@ -25,6 +29,8 @@ export class TransportTimeError extends Error {
       },
     }))
     this.name = 'TransportTimeError'
+    if (traceId && /^[\w.:-]{1,128}$/.test(traceId))
+      this.traceId = traceId
   }
 }
 
@@ -68,10 +74,15 @@ export async function createTransportErrorResponse(
         },
   }
   if (authenticated) {
+    const request = core.context.get()
+    const traceId = request.traceId ?? request.requestId
     const encryptedError = isTimeError
       ? {
           ...publicError,
           message: error.message,
+          traceId: traceId && /^[\w.:-]{1,128}$/.test(traceId)
+            ? traceId
+            : error.traceId,
           details: { serverTime: error.serverTime },
         }
       : publicError

@@ -59,6 +59,20 @@ describe('authentication error localization', () => {
       httpStatus: 400,
       cause: { transportCode: 'hai:crypto:071' },
     })).toBe(message)
+    const formatted = ui.authErrorMessage({
+      code,
+      message,
+      httpStatus: 400,
+      traceId: 'clock-login',
+      cause: { transportCode: 'hai:crypto:071' },
+    })
+    const id = ui.toast.error(formatted)
+    try {
+      expect(ui.toast.items.find(item => item.id === id)).toMatchObject({ message, traceId: 'clock-login' })
+    }
+    finally {
+      ui.toast.remove(id)
+    }
     expect(ui.authErrorMessage({ code, message, httpStatus: 400 })).toBe('暂时无法完成认证请求，请稍后重试')
   })
 

@@ -26,6 +26,8 @@ Use `crypto.password.hashAsync()` and `verifyAsync()` in Node.js request handler
 
 Use `crypto.asymmetric/hash/symmetric/password` for algorithms and `crypto.transport` for transport factories, cache registration, key-ring parsing and HTTP helpers. Public-key validation accepts unknown input without initialization. Types and error classes remain named exports.
 
+For clock skew errors, Kit and Serv include the valid trace ID from the request context in the encrypted response. The client exposes it as `TransportTimeError.traceId`. Kit authentication actions and API Client preserve it in `error.traceId`. The notification shows the server time and clock advice. Open diagnostics to view or copy the ID.
+
 See the [transport protocol](../../docs/usage/function/crypto.en.md#transport-protocol) and [input compatibility](../../docs/usage/function/crypto.en.md#primitive-validation).
 
 [Browse the API list](../../docs/usage/function/crypto.en.md#api-reference) for entry points, inputs, results and examples.

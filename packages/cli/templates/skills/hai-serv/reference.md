@@ -343,7 +343,7 @@ transport:
     - /_hai/scalar.js
 ```
 
-在 `_serv.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。
+在 `_serv.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。已认证的校时错误在加密响应中携带有效的请求追踪编号 `error.traceId`。
 
 ## 核心 API
 

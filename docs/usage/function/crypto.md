@@ -675,7 +675,7 @@ interface Context {
 1. 有界读取并验证唯一 v2 结构。从实际 Request 取得客户端 ID、方法、pathname 和原始 search，不能用 payload 自证预期上下文。路径最多 8192 个 UTF-8 字节，不解码或重排查询串；重算 SM3 与 `pathHash` 比较，代理须保留原路径/查询。
 2. 查注册公钥，先验证 SM2 发送方签名，再解封两把密钥，以常量时间比较 HMAC，最后解密 CBC。认证失败不进入 CBC，单凭知道接收方公钥无法伪造发送方签名。此顺序遵循 [RFC 7366](https://www.rfc-editor.org/rfc/rfc7366) 的先认证后解密原则，HMAC 构造见 [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104)；本封装不是 TLS 报文。
 3. 服务端检查 `issuedAt > now + futureSkew` 或 `now >= issuedAt + maxAge` 即拒绝。未来偏差边界可接受，到期边界不可接受。完整认证后才原子消费 `(clientId, requestId)`，消费后再次检查期限；存储故障、重复或期间到期均拒绝，业务失败也不退还 nonce。
-4. 时间错误只在绑定、签名和 MAC 可信后返回加密的 400 / `hai:crypto:071` 和校验时的 `serverTime`。客户端先验证响应 context 与原请求逐字段一致、封装 status 与实际状态一致，再验签/MAC、解密并解释诊断。关联、格式或标记缺失均拒绝，不回退明文。
+4. 时间错误只在绑定、签名和 MAC 可信后返回加密的 400 / `hai:crypto:071` 和校验时的 `serverTime`。客户端先验证响应 context 与原请求逐字段一致、封装 status 与实际状态一致，再验签/MAC、解密并解释诊断。关联、格式或标记缺失均拒绝，不回退明文。 加密校时失败时，Kit 和 Serv 将请求上下文中的有效追踪编号放入加密响应。客户端通过 `TransportTimeError.traceId` 读取，Kit 认证操作和 API Client 将其保留在 `error.traceId`。界面默认显示服务器时间与校时建议，点击排查图标可查看和复制编号。
 
 所有消息设置 `X-Encrypted: true`，请求再带 `X-Client-Id`。POST 等带正文方法将完整封装放 JSON 正文，空明文也一样；GET/HEAD 将空明文封装放 `X-Hai-Transport`，不得再带正文。普通响应使用 JSON 正文，HEAD、无正文状态或实际无正文响应改用同名头；同一消息不能重复使用头和正文。CORS 必须允许并暴露此头。明文路由须通过服务端与客户端对应的排除规则显式隔离，Kit 没有 `requireEncryption` / `encryptResponse` 降级开关。
 
@@ -775,7 +775,7 @@ await registry.get(clientId) // undefined
 | `crypto.transport.authenticateRequest(manager, request, limits?)` | 认证并解密实际 HTTP 请求 | 必填 `manager` 为服务端管理器，`request` 为实际 Request。可选 `limits` 为本路由容量预算，省略时使用管理器的预算。 | `Promise<HaiResult<{ plaintext, context }>>`，读取/容量异常抛出 | `await crypto.transport.authenticateRequest(manager, request)` |
 | `crypto.transport.createErrorResponse(error, authenticated?)` | 创建脱敏的容量或时间错误响应 | 必填 `error` 是受支持的时间或容量错误。可选 `authenticated` 为已认证的 `{ manager, context }`，用于保护响应。 | `Promise<Response>`，有可信上下文时加密错误 | `await crypto.transport.createErrorResponse(error)` |
 | `new TransportBodyTooLargeError(limitBytes, actualBytes?, options?)` | 描述传输方向、阶段与超限字节 | 必填 `limitBytes` 是上限，可选 `actualBytes` 是实际字节数。 `options` 可指定诊断的方向和阶段。见[正文读取参数](#body-options)。 | RangeError 子类，`hai:crypto:070` | `new TransportBodyTooLargeError(1024, 1025)` |
-| `new TransportTimeError(context, serverTime)` | 描述已认证的时间窗口拒绝 | 两个位置参数均必填。`context` 传已经验证的上下文或 `undefined`。`serverTime` 为服务器 Unix 毫秒时间戳。 | Error 子类，非法时间抛 RangeError | `new TransportTimeError(undefined, Date.now())` |
+| `new TransportTimeError(context, serverTime, traceId?)` | 描述已认证的时间窗口拒绝 | 前两个参数必填。`context` 传已经验证的上下文或 `undefined`。`serverTime` 为服务器 Unix 毫秒时间戳。 可选的第三个参数 `traceId` 为服务端追踪编号。 | Error 子类，非法时间抛 RangeError | `new TransportTimeError(undefined, Date.now())` |
 
 <a id="body-options"></a>
 

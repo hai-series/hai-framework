@@ -100,7 +100,7 @@ export async function loadAuthPolicy(baseUrl: string) {
 
 非 2xx 响应中有效的失败 HaiResult 保留业务码、消息和 traceId，脱敏使用实际 HTTP 状态。测试 409、422、429 和 5xx，另外验证 HTTP 200 业务失败。UI 包装 Error 时通过 cause 保留 HaiError。日志级别与诊断用 [日志与错误诊断](../hai-app-create/logging.md)。
 
-Serv/Kit 对已经验证绑定、签名和 MAC 但超过时窗的请求返回加密 HTTP 400。API Client 将 `TransportTimeError`（`hai:crypto:071`）映射为 `VALIDATION_FAILED`，在 `cause.transportCode` 和 `cause.serverTime` 存入诊断。`serverTime` 是 Unix 毫秒，可提示用户校时。
+Serv/Kit 对已经验证绑定、签名和 MAC 但超过时窗的请求返回加密 HTTP 400。API Client 将 `TransportTimeError`（`hai:crypto:071`）映射为 `VALIDATION_FAILED`，在 `cause.transportCode` 和 `cause.serverTime` 存入诊断。`serverTime` 是 Unix 毫秒，可提示用户校时。优先保留加密响应里的服务端 `error.traceId`，缺失时沿用请求编号。
 
 ## 配置驱动认证页面
 

@@ -4,7 +4,7 @@
 
 命名空间公开类型为 `KitFunctions`（服务端）与 `BrowserKitFunctions`（浏览器）。浏览器条件入口包含同源客户端、CRUD、菜单权限匹配、页面 Token 与默认语言操作。服务端从 `@h-ai/kit` 根入口使用 `kit.crypto` 和路由守卫；用 `kit.createHandle({ a2a })` 挂载 AI 生成的 A2A HTTP 处理器，服务端认证 Cookie 的写入边界为 `AuthCookieWriter`。SvelteKit 浏览器入口 `@h-ai/kit/client` 还提供导航适配器，构建阶段从 `@h-ai/kit/adapter` 选择适配器。
 
-在 `_kit.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。`kit.client.createAuthActions()` 将已认证校时错误转为 `HaiResult`，供 AuthPanel 展示。
+在 `_kit.yml` 的 `transport` 块配置时间窗口，将字段传给服务端 transport 装配。已交付 `hai-crypto` 时，可在其校时参考核对 `TransportTimeError.serverTime`。`kit.client.createAuthActions()` 将已认证校时错误转为 `HaiResult`，供 AuthPanel 展示。校时提示保留加密响应的 `error.traceId`，由 Toast 折叠展示。
 
 ## 使用步骤
 

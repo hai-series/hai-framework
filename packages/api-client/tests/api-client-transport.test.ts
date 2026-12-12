@@ -1,6 +1,7 @@
 import type { TransportMessageContext } from '@h-ai/crypto'
 import { apiContract } from '@h-ai/api-contract'
 import { cache } from '@h-ai/cache'
+import { core } from '@h-ai/core'
 import { crypto, HaiCryptoError, TransportTimeError } from '@h-ai/crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -79,7 +80,7 @@ function makeServerFetch(
     if (!verified.success) {
       const time = verified.error.cause
       if (time instanceof TransportTimeError && time.context) {
-        return crypto.transport.createErrorResponse(time, { manager: mgr, context: time.context })
+        return core.context.run({ requestId: 'clock-api' }, () => crypto.transport.createErrorResponse(time, { manager: mgr, context: time.context! }))
       }
       throw new Error(verified.error.message)
     }
@@ -217,6 +218,7 @@ describe('api-client transport', () => {
         success: false,
         error: {
           code: HaiApiClientError.VALIDATION_FAILED.code,
+          traceId: 'clock-api',
           cause: {
             transportCode: HaiCryptoError.TRANSPORT_TIME_INVALID.code,
             serverTime: expect.any(Number),

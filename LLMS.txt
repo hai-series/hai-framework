@@ -48,7 +48,7 @@
 | @h-ai/payment | [订单、渠道验签、通知回执、查单和退款](packages/cli/templates/skills/hai-payment/SKILL.md) |
 | @h-ai/audit | [审计记录、按筛选统计、保留、归档与告警](packages/cli/templates/skills/hai-audit/SKILL.md) |
 | @h-ai/scheduler | [定时与手动任务、HTTP/JS/Hook 执行和共享回执](packages/cli/templates/skills/hai-scheduler/SKILL.md) |
-| @h-ai/crypto | [SM2/SM3/SM4、Node.js 异步密码哈希、缓存传输状态与共享配额](packages/cli/templates/skills/hai-crypto/SKILL.md) |
+| @h-ai/crypto | [SM2/SM3/SM4、Node.js 异步密码哈希、加密校时与追踪编号、缓存传输状态与共享配额](packages/cli/templates/skills/hai-crypto/SKILL.md) |
 | @h-ai/api-contract | [技能](packages/cli/templates/skills/hai-api-contract/SKILL.md) · [声明 HTTP 操作](docs/usage/function/api-contract.md#declare-routes) · [组合领域](docs/usage/function/api-contract.md#compose-domains) · [读取操作路径](docs/usage/function/api-contract.md#read-route-path) · [可选 HTTP 契约](docs/usage/function/api-contract.md#http-contract-extensions) · [Serv](docs/usage/function/api-contract.md#use-with-serv) / [Kit](docs/usage/function/api-contract.md#use-with-kit) / [API Client](docs/usage/function/api-contract.md#use-with-client) 接入 |
 | @h-ai/serv | [技能](packages/cli/templates/skills/hai-serv/SKILL.md) · [订单运营台教程](docs/usage/getting-started/serv.md) · [配置清单与示例](docs/usage/configuration/serv.md) · [独立 HTTP App、契约与适配器](docs/usage/function/serv.md#api-reference) · [从根入口挂载领域路由](docs/usage/function/serv.md#iam-procedures-api) · [IAM 语音票据](docs/usage/function/serv.md#iam-audio-api) |
 | @h-ai/kit | [技能](packages/cli/templates/skills/hai-kit/SKILL.md) · [订单运营台教程](docs/usage/getting-started/kit.md) · [配置清单与示例](docs/usage/configuration/kit.md) · [SvelteKit Hook、认证与同源客户端](docs/usage/function/kit.md#api-reference) · [服务端守卫与页面权限匹配](docs/usage/function/kit.md#kit-guard) |

@@ -26,6 +26,8 @@ Node.js 请求处理使用 `crypto.password.hashAsync()` 和 `verifyAsync()`，�
 
 算法使用 `crypto.asymmetric/hash/symmetric/password`，传输工厂、缓存登记、密钥环解析与 HTTP 工具统一使用 `crypto.transport`。公钥校验接受外部未知值，无需初始化；类型与错误类仍按命名导入。
 
+加密校时失败时，Kit 和 Serv 将请求上下文中的有效追踪编号放入加密响应。客户端通过 `TransportTimeError.traceId` 读取，Kit 认证操作和 API Client 将其保留在 `error.traceId`。界面默认显示服务器时间与校时建议，点击排查图标可查看和复制编号。
+
 传输的精确格式见[协议说明](../../docs/usage/function/crypto.md#transport-protocol)，算法输入边界见[输入校验](../../docs/usage/function/crypto.md#primitive-validation)。
 
 [查 API 清单](../../docs/usage/function/crypto.md#api-reference)，包含调用入口、输入、返回值和用法。

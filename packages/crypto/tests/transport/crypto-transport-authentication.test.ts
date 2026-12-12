@@ -76,6 +76,13 @@ function requestFor(payload: EncryptedRequestPayload, url = 'https://example.tes
 }
 
 describe('authenticated transport protocol', () => {
+  it('校时错误兼容缺少编号的响应并忽略非法编号', () => {
+    const now = Date.now()
+    expect(new TransportTimeError(undefined, now).traceId).toBeUndefined()
+    expect(new TransportTimeError(undefined, now, 'invalid trace').traceId).toBeUndefined()
+    expect(new TransportTimeError(undefined, now, 'x'.repeat(129)).traceId).toBeUndefined()
+  })
+
   beforeAll(async () => {
     expect((await crypto.init()).success).toBe(true)
     const server = crypto.asymmetric.generateKeyPair()

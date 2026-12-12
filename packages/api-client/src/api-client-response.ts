@@ -73,8 +73,14 @@ export function mapClientError(error: unknown) {
     : error instanceof Error && error.cause instanceof TransportTimeError
       ? error.cause
       : undefined
-  if (time)
-    return core.err(HaiApiClientError.VALIDATION_FAILED, time.message, { transportCode: time.code, serverTime: time.serverTime })
+  if (time) {
+    return core.err({
+      ...HaiApiClientError.VALIDATION_FAILED,
+      message: time.message,
+      traceId: time.traceId,
+      cause: { transportCode: time.code, serverTime: time.serverTime },
+    })
+  }
   const capacity = error instanceof TransportBodyTooLargeError
     ? error
     : error instanceof Error && error.cause instanceof TransportBodyTooLargeError
