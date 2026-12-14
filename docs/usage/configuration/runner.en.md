@@ -109,7 +109,7 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third fails at the limit with `LEASE_LOST`. If the handler keeps running and returns normally, the job still ends as `succeeded`, and the first two events remain readable by receipt ID. For a settled job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
+Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third fails at the limit with `EVENT_LIMIT`. If the handler keeps running and returns normally, the job still ends as `succeeded`, and the first two events remain readable by receipt ID. For a settled job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
 
 ### Scheduling and ordinary job resources
 

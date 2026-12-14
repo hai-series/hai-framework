@@ -268,7 +268,9 @@ describe('managed execution', () => {
       for (let index = 0; index < 32; index++)
         expect((await context.emit(event)).success).toBe(true)
       const overflow = await context.emit(event)
-      return { overflowAccepted: overflow.success }
+      return {
+        overflowCode: overflow.success ? 'accepted' : overflow.error.code,
+      }
     }).success).toBe(true)
     const submitted = await runner.submit({ scope, kind: 'events.v1', input: null })
     if (!submitted.success)
@@ -277,13 +279,56 @@ describe('managed execution', () => {
     expect(await runner.get(scope, submitted.data.id)).toMatchObject({
       success: true,
       data: {
-        output: { overflowAccepted: false },
+        output: { overflowCode: HaiRunnerError.EVENT_LIMIT.code },
       },
     })
     expect(await reldb.sql.get('SELECT COUNT(*) AS total FROM hai_runner_events WHERE execution_id = ?', [submitted.data.id]))
       .toEqual({
         success: true,
         data: { total: 32 },
+      })
+    expect(await reldb.sql.get('SELECT event_sequence, event_bytes FROM hai_runner_executions WHERE id = ?', [submitted.data.id]))
+      .toEqual({
+        success: true,
+        data: {
+          event_sequence: 32,
+          event_bytes: 32 * Buffer.byteLength(JSON.stringify({ value: event })),
+        },
+      })
+  })
+
+  it('identifies the event count limit separately from a lost lease', async () => {
+    expect((await runner.init({ nodeId: 'alpha', maxEvents: 1 })).success).toBe(true)
+    expect(runner.register('event-count.v1', async (_input, context) => {
+      expect((await context.emit('first')).success).toBe(true)
+      const overflow = await context.emit('second')
+      return {
+        overflowCode: overflow.success ? 'accepted' : overflow.error.code,
+      }
+    }).success).toBe(true)
+    const submitted = await runner.submit({ scope, kind: 'event-count.v1', input: null })
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    await status(submitted.data.id, 'succeeded')
+    expect(await runner.get(scope, submitted.data.id)).toMatchObject({
+      success: true,
+      data: {
+        output: { overflowCode: HaiRunnerError.EVENT_LIMIT.code },
+      },
+    })
+    expect(await runner.events(scope, submitted.data.id)).toMatchObject({
+      success: true,
+      data: [
+        { sequence: 1, data: 'first' },
+      ],
+    })
+    expect(await reldb.sql.get('SELECT event_sequence, event_bytes FROM hai_runner_executions WHERE id = ?', [submitted.data.id]))
+      .toEqual({
+        success: true,
+        data: {
+          event_sequence: 1,
+          event_bytes: Buffer.byteLength(JSON.stringify({ value: 'first' })),
+        },
       })
   })
 
@@ -757,7 +802,10 @@ describe('managed execution', () => {
     expect((await runner.register('write', async (_input, context) => {
       calls.push(context.id)
       await done.promise
-      expect((await context.emit({ late: true })).success).toBe(false)
+      expect(await context.emit({ late: true })).toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.LEASE_LOST.code },
+      })
       return 'written'
     })).success).toBe(true)
     try {

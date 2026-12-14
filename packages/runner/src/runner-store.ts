@@ -274,6 +274,10 @@ function lost() {
   return core.err(HaiRunnerError.LEASE_LOST, runnerM('runner_leaseLost'))
 }
 
+function eventLimit() {
+  return core.err(HaiRunnerError.EVENT_LIMIT, runnerM('runner_eventLimit'))
+}
+
 function missing() {
   return core.err(HaiRunnerError.NOT_FOUND, runnerM('runner_notFound'))
 }
@@ -1331,7 +1335,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
 
     /**
      * 追加一条持久事件。命中条件要求持有租约、未超运行期限、父任务仍运行，
-     * 且事件序号与累计字节都不超限；任一条不满足返回 LEASE_LOST。
+     * 且事件序号与累计字节都不超限；租约失效返回 LEASE_LOST，触及额度返回 EVENT_LIMIT。
      * 事件插入与执行行的计数更新在同一事务，读取端不会看到缺号。
      */
     async emit(id: string, value: RunnerJson): Promise<HaiResult<void>> {
@@ -1348,8 +1352,16 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           config.maxEvents,
           MAX_EVENT_BYTES - bytes,
         ]))
-        if (changed.changes !== 1)
-          return lost()
+        if (changed.changes !== 1) {
+          const current = data(await sql.get<{ event_sequence: number | string, event_bytes: number | string }>(`SELECT q.event_sequence, q.event_bytes
+            FROM ${EXECUTIONS} q LEFT JOIN ${EXECUTIONS} p ON p.id = q.parent_id
+            WHERE q.id = ? AND q.owner_generation = ? AND q.state = 'running' AND q.leased_until > ${now} AND q.run_until > ${now}
+              AND (q.parent_id IS NULL OR (p.state = 'running' AND p.owner_generation = q.owner_generation
+                AND p.leased_until > ${now} AND p.run_until > ${now}))`, [id, owner.generation]))
+          return current && (Number(current.event_sequence) >= config.maxEvents || Number(current.event_bytes) > MAX_EVENT_BYTES - bytes)
+            ? eventLimit()
+            : lost()
+        }
         const row = data(await sql.get<{ event_sequence: number | string }>(`SELECT event_sequence FROM ${EXECUTIONS} WHERE id = ?`, [id]))
         const sequence = Number(row?.event_sequence)
         const published = data(await sql.execute(`INSERT INTO ${EVENTS} (id, execution_id, sequence_number, event_json, created_at)

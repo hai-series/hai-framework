@@ -471,7 +471,7 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `runner.get(scope, id)` | 查当前状态与输出 | 原任务主体及回执里的 64 位十六进制执行编号 | `Promise<HaiResult<RunnerExecution>>`。查不到属于当前主体的记录时返回 `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id)` | 持久记录取消请求 | 原主体和执行编号 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
-| `context.emit(data)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；失租、超期或超额时失败，错误码为 `LEASE_LOST` | `await context.emit({ phase: 'reading' })` |
+| `context.emit(data)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；单条超限返回 `INVALID`，失租或超期返回 `LEASE_LOST`，事件条数或累计载荷超限返回 `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
 
 ##### 提交字段
 
@@ -1105,5 +1105,6 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 | `CONFLICT` | 同幂等键用于不同请求、重复登记、父任务不可用，或核验条件已变化 |
 | `UNAVAILABLE` | 依赖、执行引擎或持久存储不可用。排查原因后按原幂等键恢复 |
 | `CAPACITY` | 队列已满或请求资源超出允许上限 |
-| `LEASE_LOST` | 执行权失效，或事件写入超过任务的条数或字节限制。检查任务状态和事件额度，执行权失效时停止提交外部结果 |
+| `LEASE_LOST` | 执行权失效或超过运行期限。检查任务状态；执行权失效时停止提交外部结果 |
+| `EVENT_LIMIT` | 事件数量或累计载荷达到上限。按业务需要停止发送事件或结束处理器 |
 | `CLEANUP_UNCONFIRMED` | 清理期限已到或无法确认资源停止。查任务状态，必要时在原节点核验 |

@@ -111,7 +111,7 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败，错误码为 `LEASE_LOST`；处理器若继续正常返回，任务仍为 `succeeded`，用回执 ID 能读到前两条事件。对无子任务的已结算记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
+让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败，错误码为 `EVENT_LIMIT`；处理器若继续正常返回，任务仍为 `succeeded`，用回执 ID 能读到前两条事件。对无子任务的已结算记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
 
 ### 调度与普通任务资源
 

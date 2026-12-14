@@ -22,6 +22,7 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
   CAPACITY: '024:429',
   LEASE_LOST: '025:409',
   CLEANUP_UNCONFIRMED: '026:503',
+  EVENT_LIMIT: '027:413',
 })
 
 /**

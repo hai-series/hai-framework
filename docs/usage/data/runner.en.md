@@ -315,8 +315,8 @@ Runner limits the number of queued jobs, concurrent executions, and individual p
 | Limit | What it counts |
 | --- | --- |
 | `maxQueued` | Counts jobs without a parent and control child jobs separately. Each defaults to 5000 queued jobs. Settled records stay until pruning. |
-| Submission, output, and individual event | Each has a 512 KiB JSON limit. Submission measures the full request. An event measures the data passed to `context.emit`. |
-| Total events per job | Subject to `maxEvents` (default 10000 events) and 16 MiB including the stored event's `value` wrapper. A write fails at the limit. The handler decides how to handle that result. |
+| Submission, output, and individual event | Each has a 512 KiB JSON limit. Submission measures the full request. An event measures the data passed to `context.emit`; an oversized individual event returns `INVALID`. |
+| Total events per job | Subject to `maxEvents` (default 10000 events) and 16 MiB including the stored event's `value` wrapper. A write fails with `EVENT_LIMIT`, distinct from a lost lease (`LEASE_LOST`). |
 | Additional idempotency keys | Each new accepted key adds one row, removed with its execution. There is no separate per-execution limit for these rows. |
 
 For example, suppose 1000 jobs finish per day. Each stores 1 KiB of input, 1 KiB of output, and 10 events of 1 KiB each, including the `value` wrapper. With seven-day retention and pruning keeping up, expect about 7000 execution records, 70,000 events, and `7000 × (1 + 1 + 10) KiB ≈ 82 MiB` of application payload. Actual usage also includes queued work, unreconciled jobs, row overhead, indexes, WAL or transaction logs, and backups. Database space reclamation affects the disk footprint. [Queue and event settings](../configuration/runner.en.md#configuration-fields)

@@ -467,7 +467,7 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | `runner.get(scope, id)` | 現在の状態と結果を照会 | 元のスコープと受領情報の 64 桁の十六進数の実行 ID | `Promise<HaiResult<RunnerExecution>>`。このスコープで参照できない場合は `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.events(scope, id, after?, limit?)` | 永続化したイベントの続きから取得 | スコープと実行 ID。`after` は 0 以上の安全な整数で既定値は `0`。その連番より後を取得。`limit` は 1～100 で既定値は `100` | `Promise<HaiResult<RunnerEvent[]>>`。成功時に空のページが返れば、現在は追加のイベントなし | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id)` | キャンセル要求を永続化 | 元のスコープと実行 ID | `Promise<HaiResult<RunnerExecution>>`。待機中のジョブは直接 `cancelled` になり、実行中のジョブは通常まず `cancelling` になる。終了済みのジョブは状態を変えず、呼び出しは成功する。親ジョブをキャンセルすると制御子ジョブも停止し、待機中は `cancelled`、実行中は理由 `parent-ended` で `cancelling` になる | `await runner.cancel(scope, id)` |
-| `context.emit(data)` | ハンドラーから進捗イベントを保存 | `data: RunnerJson`。各イベントは最大 512 KiB で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは `events` で連番順に取得可能。リース喪失、期限切れ、上限超過時は `LEASE_LOST` で失敗 | `await context.emit({ phase: 'reading' })` |
+| `context.emit(data)` | ハンドラーから進捗イベントを保存 | `data: RunnerJson`。各イベントは最大 512 KiB で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは `events` で連番順に取得可能。単一イベントの超過は `INVALID`、リース喪失または期限切れは `LEASE_LOST`、件数または累計ペイロードの上限超過は `EVENT_LIMIT` で失敗 | `await context.emit({ phase: 'reading' })` |
 
 ##### 投入時の項目
 
@@ -1100,5 +1100,6 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 | `CONFLICT` | 冪等キーが別のリクエストで使用済み、重複登録、親ジョブを利用できない、または照合条件が変化 |
 | `UNAVAILABLE` | 依存先、実行エンジン、永続ストレージが利用不可。原因を解消し、元の冪等キーから復元 |
 | `CAPACITY` | キューが満杯か、要求したリソースが許容上限を超過 |
-| `LEASE_LOST` | 実行リースが無効か、イベント書き込みが件数またはバイト数の上限を超過。ジョブの状態とイベントの上限を確認。リースを失った場合は外部への結果の公開を停止 |
+| `LEASE_LOST` | 実行リースが無効か、実行期限を超過。ジョブの状態を確認し、リース喪失時は外部への結果の公開を停止 |
+| `EVENT_LIMIT` | イベント件数または累計ペイロードの上限に到達。必要に応じてイベント送信を停止するかハンドラーを終了 |
 | `CLEANUP_UNCONFIRMED` | 後処理の期限を超過したか、リソース停止を確認できない。ジョブの状態を確認し、必要なら元のノードで照合 |
