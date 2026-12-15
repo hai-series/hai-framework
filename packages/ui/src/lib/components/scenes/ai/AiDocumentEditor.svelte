@@ -4598,6 +4598,9 @@
     margin: 0;
     padding: 1rem;
     overflow-x: auto;
+    /* 长行折行展示，单行 JSON 等长内容不再只能横向滚动 */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     background: transparent;
   }
 

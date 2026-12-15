@@ -68,22 +68,91 @@ function createTableCellAttrs(cell: Tokens.TableCell): string {
     : ''
 }
 
+/** 删除 JSON 文本中字符串之外的空白，用于校验展示格式化是否改写了字面量。 */
+function stripJsonWhitespaceOutsideStrings(source: string): string {
+  let out = ''
+  let inString = false
+  let escaped = false
+  for (const ch of source) {
+    if (inString) {
+      out += ch
+      if (escaped) {
+        escaped = false
+      }
+      else if (ch === '\\') {
+        escaped = true
+      }
+      else if (ch === '"') {
+        inString = false
+      }
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      out += ch
+      continue
+    }
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      continue
+    }
+    out += ch
+  }
+  return out
+}
+
+/**
+ * 单行 JSON 代码在展示层展开为两空格缩进，仅影响渲染与复制文本。
+ *
+ * 只处理单行且通过 JSON.parse 的 json 代码；解析失败、多行原文保持不变。
+ * 格式化前后做去空白往返校验，任何字面量被改写（超大整数精度、1e999 溢出等）
+ * 时放弃格式化。源码页签、运行与改写映射始终以原文为准。
+ * @param language - 围栏语言标识，仅 json（忽略大小写）参与处理
+ * @param text - 代码原文
+ * @returns 展示用代码文本；无需处理时原样返回
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const example = formatJsonCodeDisplay('json', '{"a":1}')
+ * // '{\n  "a": 1\n}'
+ * ```
+ */
+export function formatJsonCodeDisplay(language: string | undefined, text: string): string {
+  if ((language ?? '').trim().toLowerCase() !== 'json') {
+    return text
+  }
+  const singleLine = text.trim()
+  if (!singleLine || /[\r\n]/.test(singleLine)) {
+    return text
+  }
+  try {
+    const formatted = JSON.stringify(JSON.parse(singleLine) as unknown, null, 2)
+    return stripJsonWhitespaceOutsideStrings(formatted) === stripJsonWhitespaceOutsideStrings(singleLine)
+      ? formatted
+      : text
+  }
+  catch {
+    return text
+  }
+}
+
 /** 围栏代码和 HTML 代码共用渲染，颜色与复制控件始终由框架生成。 */
 function renderCodeBlock(text: string, lang: string | undefined, options: Required<MarkdownParseOptions>): string {
   const language = lang && isLanguageSupported(lang)
     ? lang
     : ''
+  // 展示层格式化单行 JSON；复制按钮读取 DOM 文本，同样得到格式化结果。
+  const displayText = formatJsonCodeDisplay(language, text)
   let highlighted: string
 
   if (options.enableHighlight && language) {
-    highlighted = highlightCode(text, language)
+    highlighted = highlightCode(displayText, language)
   }
   else if (options.enableHighlight) {
     // 未指定语言时不做自动检测，直接转义
-    highlighted = escapeHtml(text)
+    highlighted = escapeHtml(displayText)
   }
   else {
-    highlighted = escapeHtml(text)
+    highlighted = escapeHtml(displayText)
   }
 
   const langLabel = language
