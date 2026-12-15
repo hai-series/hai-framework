@@ -3137,6 +3137,8 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 
 `mind/v1` のマインドマップを閲覧・編集します。ホストで検証済みの `mindMap` と `artifactId` を渡し、変更は `saveDraft` で保存します。ID を切り替えると前の成果物の編集履歴が消去されます。
 
+任意のトップレベル配列 `tags` に各タグの `key`、`value`、`color` を定義し、ノードの `tags` からキーで参照します。ツールバーでタグを管理し、選択中のノードに一括で設定できます。キャンバス上では Ctrl/Cmd + X、C、V で枝を切り取り、コピー、貼り付けでき、Ctrl/Cmd + D でその場に複製できます。移動ではノード ID が維持され、複製では枝全体に新しい ID が生成されます。
+
 ![AiMindMapEditor プレビュー](../images/ui-component-aimindmapeditor.png)
 
 ```svelte

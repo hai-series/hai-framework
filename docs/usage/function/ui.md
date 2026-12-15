@@ -3802,6 +3802,8 @@ import { ui } from '@h-ai/ui'
 
 查看和编辑 `mind/v1` 脑图。把宿主校验后的 `mindMap` 和产物标识 `artifactId` 传入，节点变更会通过 `saveDraft` 交给宿主保存；更换标识会清理上个产物的编辑历史。
 
+可选的顶层 `tags` 保存全图标签定义（`key`、`value`、`color`），节点的 `tags` 按 `key` 引用标签。可在工具栏管理标签，或给选中节点批量设置标签。在画布中用 Ctrl/Cmd + X、C、V 剪切、复制、粘贴分支，用 Ctrl/Cmd + D 在原位创建副本。移动保留节点 ID，复制会为整棵分支生成新 ID。
+
 ![AiMindMapEditor 示例截图](../images/ui-component-aimindmapeditor.png)
 
 ```svelte

@@ -3131,6 +3131,8 @@ Read a Markdown document with an outline and use the toolbar to copy or download
 
 View and edit a `mind/v1` mind map. Pass the validated `mindMap` and its `artifactId`, then use the host’s `saveDraft` callback to store edits. Changing the ID clears the previous artifact’s edit history.
 
+The optional top-level `tags` array defines each tag with a `key`, `value`, and `color`. Nodes reference tags by key. Use the toolbar to manage tags or apply them to selected nodes. On the canvas, use Ctrl/Cmd + X, C, or V to cut, copy, or paste branches, and Ctrl/Cmd + D to duplicate them in place. Moving a branch preserves its node IDs. Copying it generates fresh IDs throughout the branch.
+
 ![AiMindMapEditor Preview](../images/ui-component-aimindmapeditor.png)
 
 ```svelte

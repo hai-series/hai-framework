@@ -45,4 +45,74 @@ describe('mind Elixir adapter', () => {
     }
     expect(ui.toMindElixirData(data).direction).toBe(direction)
   })
+
+  it('preserves map and node tags outside the engine snapshot', () => {
+    const source = {
+      kind: 'mind/v1' as const,
+      layout: 'right' as const,
+      tags: [
+        { key: 'high', value: 'High', color: '#D92D20' },
+      ],
+      root: {
+        id: 'r',
+        text: 'Plan',
+        tags: ['high'],
+        children: [
+          {
+            id: 'c',
+            text: 'Child',
+            tags: [],
+            children: [],
+          },
+        ],
+      },
+    }
+    const engineData = ui.toMindElixirData(source)
+    expect(engineData.nodeData.tags).toEqual([
+      {
+        text: 'High',
+        className: 'mind-map-tag mind-map-tag-index-0',
+        style: { backgroundColor: '#D92D20', color: '#FFFFFF' },
+      },
+    ])
+    const roundTrip = ui.fromMindElixirData({ nodeData: engineData.nodeData }, 'right', source)
+    expect(roundTrip).toEqual(source)
+  })
+
+  it('keeps tag state by stable node ID after structural edits', () => {
+    const previous = {
+      kind: 'mind/v1' as const,
+      layout: 'right' as const,
+      tags: [
+        { key: 'high', value: 'High', color: '#D92D20' },
+      ],
+      root: {
+        id: 'r',
+        text: 'Plan',
+        tags: [],
+        children: [
+          {
+            id: 'c',
+            text: 'Old',
+            tags: ['high'],
+            children: [],
+          },
+        ],
+      },
+    }
+    const roundTrip = ui.fromMindElixirData({
+      nodeData: {
+        id: 'r',
+        topic: 'Plan',
+        children: [
+          { id: 'c', topic: 'New', children: [] },
+          { id: 'n', topic: 'New node', children: [] },
+        ],
+      },
+    }, 'right', previous)
+    expect(roundTrip.root.children.map(node => node.tags)).toEqual([
+      ['high'],
+      [],
+    ])
+  })
 })
