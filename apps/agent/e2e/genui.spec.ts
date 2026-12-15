@@ -3,7 +3,7 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { expect, test } from '@playwright/test'
 import { chartActivity, chartSnapshot } from '../src/lib/genui.js'
 import { sendSchema } from '../src/lib/workspace.js'
-import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
+import { fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
 
 test('固定数据下用同一个聊天组件显示实时图表并恢复归档快照', async ({ page, context }, testInfo) => {
   const receipt = 'genui-browser-fixture'
@@ -23,7 +23,7 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
   await context.addCookies([
     { name: 'PARAGLIDE_LOCALE', value: 'zh-CN', url: testInfo.project.use.baseURL! },
   ])
-  await page.route(url => url.pathname === '/api/workspace', async (route) => {
+  await page.route(url => url.pathname === '/api/workspace', guardRoute(async (route) => {
     const request = route.request()
     const query = new URL(request.url()).searchParams
     if (request.method() === 'GET' && !query.size) {
@@ -101,7 +101,7 @@ test('固定数据下用同一个聊天组件显示实时图表并恢复归档�
       return fulfillTaskView(route, response, view)
     }
     return route.continue()
-  })
+  }))
   await page.goto('/')
   await page.getByLabel('用户名', { exact: true }).fill(`genui-fixture-${Date.now()}`)
   await page.getByLabel('密码', { exact: true }).fill('Reliable-Passphrase-42')

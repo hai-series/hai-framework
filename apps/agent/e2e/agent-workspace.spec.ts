@@ -4,7 +4,7 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
+import { fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
 
 async function signup(page: Page, username: string) {
   await page.goto('/')
@@ -80,7 +80,7 @@ test('finds an older task by title and loads it from the next history page', asy
 test('sign-out can be retried when the server cannot confirm revocation', async ({ page }) => {
   await signup(page, `logout-${Date.now()}`)
   const endpoint = (url: URL) => url.searchParams.has('/logout')
-  await page.route(endpoint, async (route) => {
+  await page.route(endpoint, guardRoute(async (route) => {
     // 模拟 SvelteKit 的 503 action 回包，第二次提交走真实路由。
     await route.fulfill({
       status: 503,
@@ -94,7 +94,7 @@ test('sign-out can be retried when the server cannot confirm revocation', async 
         ]),
       },
     })
-  }, { times: 1 })
+  }), { times: 1 })
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   const alert = page.getByRole('alert')
@@ -118,7 +118,7 @@ test('reopening a conversation continues tracking the original unconfirmed turn'
   let confirmed = false
   let cancelled: string | undefined
   let sends = 0
-  await page.route(url => url.pathname === '/api/workspace', async (route) => {
+  await page.route(url => url.pathname === '/api/workspace', guardRoute(async (route) => {
     const request = route.request()
     const location = new URL(request.url())
     if (request.method() === 'GET' && location.searchParams.has('task')) {
@@ -158,7 +158,7 @@ test('reopening a conversation continues tracking the original unconfirmed turn'
       }
     }
     return route.continue()
-  })
+  }))
   await page.getByRole('button', { name: 'New task' }).click()
   await page.getByLabel('Message').fill('One original submission')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -176,7 +176,7 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
   await signup(page, `acp-controls-${Date.now()}`)
   let running: AgentTurn | undefined
   let finished = false
-  await page.route(url => url.pathname === '/api/workspace', async (route) => {
+  await page.route(url => url.pathname === '/api/workspace', guardRoute(async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (request.method() === 'GET' && url.searchParams.has('task') && running?.task === url.searchParams.get('task')) {
@@ -236,7 +236,7 @@ test('keeps one tool card through reconnect and shows its ACP file change', asyn
       }
     }
     return route.continue()
-  })
+  }))
   await page.getByRole('button', { name: 'New task', exact: true }).click()
   await page.getByLabel('Message').fill('Update release notes.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
