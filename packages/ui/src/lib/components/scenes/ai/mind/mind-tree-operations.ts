@@ -1,11 +1,26 @@
 import type { AiMindMapNode } from './mind-types.js'
 
+/**
+ * 为复制的节点提供候选 ID，树操作负责检查候选值是否冲突。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const makeId: IdFactory = node => createMindMapUniqueId(node.id)
+ * ```
+ */
 type IdFactory = (node: AiMindMapNode) => string
 
 /** 旧版浏览器容器中 UUID API 可能缺失；计数器仅在 Web Crypto 完全不可用时提供稳定去重后缀。 */
 let fallbackIdCounter = 0
 
-/** 在不同浏览器安全上下文中生成唯一 ID，优先使用 Web Crypto 的随机源。 */
+/**
+ * 在不同浏览器安全上下文中生成唯一 ID，优先使用 Web Crypto 的随机源。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const tagKey = createMindMapUniqueId('tag')
+ * ```
+ */
 export function createMindMapUniqueId(prefix = 'n'): string {
   const cryptoApi = globalThis.crypto
   if (typeof cryptoApi?.randomUUID === 'function')
@@ -23,25 +38,78 @@ export function createMindMapUniqueId(prefix = 'n'): string {
   return `${prefix}-${Date.now().toString(36)}-${fallbackIdCounter.toString(36)}`
 }
 
-/** 复制选中的完整分支；新分支及所有后代都会获得不冲突的新 ID。 */
+/**
+ * 复制选中的完整分支；新分支及所有后代都会获得不冲突的新 ID。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const root: AiMindMapNode = {
+ *   id: 'root',
+ *   text: '计划',
+ *   children: [{ id: 'branch-a', text: '设计', children: [] }],
+ * }
+ * const copies = copyMindMapNodes(root, ['branch-a'])
+ * ```
+ */
 export function copyMindMapNodes(root: AiMindMapNode, nodeIds: string[], idFactory: IdFactory = createNodeId): AiMindMapNode[] {
   const selected = collectSelectedRoots(root, nodeIds)
   const usedIds = collectNodeIds(root)
   return selected.map(node => cloneNode(node, usedIds, idFactory))
 }
 
-/** 读取剪切分支快照，保留原节点 ID 和标签引用。 */
+/**
+ * 读取剪切分支快照，保留原节点 ID 和标签引用。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const root: AiMindMapNode = {
+ *   id: 'root',
+ *   text: '计划',
+ *   children: [{ id: 'branch-a', text: '设计', children: [] }],
+ * }
+ * const cutBranches = getMindMapNodes(root, ['branch-a'])
+ * ```
+ */
 export function getMindMapNodes(root: AiMindMapNode, nodeIds: string[]): AiMindMapNode[] {
   return collectSelectedRoots(root, nodeIds).map(cloneNodeWithIds)
 }
 
-/** 删除选中的非根分支，根节点始终保留。 */
+/**
+ * 删除选中的非根分支，根节点始终保留。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const root: AiMindMapNode = {
+ *   id: 'root',
+ *   text: '计划',
+ *   children: [{ id: 'branch-a', text: '设计', children: [] }],
+ * }
+ * const remaining = removeMindMapNodes(root, ['branch-a'])
+ * ```
+ */
 export function removeMindMapNodes(root: AiMindMapNode, nodeIds: string[]): AiMindMapNode {
   const selected = new Set(collectSelectedRoots(root, nodeIds).map(node => node.id))
   return removeSelectedChildren(root, selected)
 }
 
-/** 把剪切或复制的完整分支追加到目标节点下，并校验树结构约束。 */
+/**
+ * 把剪切或复制的完整分支追加到目标节点下，并校验树结构约束。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const root: AiMindMapNode = {
+ *   id: 'root',
+ *   text: '计划',
+ *   children: [
+ *     { id: 'branch-a', text: '设计', children: [] },
+ *     { id: 'branch-b', text: '实现', children: [] },
+ *   ],
+ * }
+ * const branches = getMindMapNodes(root, ['branch-a'])
+ * const remaining = removeMindMapNodes(root, ['branch-a'])
+ * const moved = pasteMindMapNodes(remaining, 'branch-b', branches, true)
+ * ```
+ */
 export function pasteMindMapNodes(
   root: AiMindMapNode,
   targetId: string,
@@ -71,7 +139,19 @@ export function pasteMindMapNodes(
   return result.node
 }
 
-/** 将选中分支复制到各自原父节点的后方，根节点不能被复制为同级节点。 */
+/**
+ * 将选中分支复制到各自原父节点的后方，根节点不能被复制为同级节点。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * const root: AiMindMapNode = {
+ *   id: 'root',
+ *   text: '计划',
+ *   children: [{ id: 'branch-a', text: '设计', children: [] }],
+ * }
+ * const nextRoot = duplicateMindMapNodes(root, ['branch-a'])
+ * ```
+ */
 export function duplicateMindMapNodes(root: AiMindMapNode, nodeIds: string[], idFactory: IdFactory = createNodeId): AiMindMapNode {
   const selected = new Set(collectSelectedRoots(root, nodeIds).map(node => node.id))
   const usedIds = collectNodeIds(root)
