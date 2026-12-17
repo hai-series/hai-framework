@@ -445,7 +445,7 @@ export function createACPPlatform(deps: {
   const intents = deps.store.createRelStore<{ fingerprint: string }>('hai_ai_acp_managed_requests', maintenanceIndex)
   const approvals = deps.store.createRelStore<ApprovalRecord>('hai_ai_acp_managed_approvals', maintenanceIndex)
   const grants = deps.store.createRelStore<PermissionGrant>('hai_ai_acp_managed_grants', maintenanceIndex)
-  const receipts = deps.store.createRelStore<{ scope: RunnerScope, workerScope: RunnerScope, sessionId?: string, workerId?: string, steerUntil?: number }>('hai_ai_acp_managed_receipts', maintenanceIndex)
+  const receipts = deps.store.createRelStore<{ scope: RunnerScope, workerScope: RunnerScope, sessionId?: string, workerId?: string }>('hai_ai_acp_managed_receipts', maintenanceIndex)
   const workers = new Map<string, WorkerConnection>()
   const localWorkers = new Map<string, Promise<void>>()
   const owned = new Map<string, RunnerScope>()
@@ -537,16 +537,7 @@ export function createACPPlatform(deps: {
         limit: 64,
       }),
     ])
-    if (receipts.queryKeys && receipts.removeIfUnchanged) {
-      const due = await receipts.queryKeys({
-        where: {
-          steerUntil: { $lte: now },
-        },
-        limit: 64,
-      })
-      for (const entry of due)
-        await receipts.removeIfUnchanged(entry.id, entry.version)
-    }
+    // 追加指令同样由 createACPMaintenance 核对 Runner 实际淘汰状态，不能按交互过期时间删除。
     const removeGrant = grants.removeIfUnchanged.bind(grants)
     // 每批限制行数，并核对版本，避免删除刚重新批准的同 ID 规则。
     for (const entry of expiredApprovals)
@@ -2143,7 +2134,7 @@ export function createACPPlatform(deps: {
             queueTimeoutMs: effective.limits.queueTimeoutMs,
             runTimeoutMs: effective.limits.runTimeoutMs,
           }))
-          await receipts.save(accepted.id, { scope: state.scope, workerScope: state.workerScope, steerUntil: await receipts.currentTime() + 86_400_000 })
+          await receipts.save(accepted.id, { scope: state.scope, workerScope: state.workerScope })
           if (terminal(accepted) && accepted.status !== 'succeeded')
             throw new ACPFailure('closed', { taskId: accepted.id })
           const mode = !native

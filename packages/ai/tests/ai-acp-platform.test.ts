@@ -5,6 +5,7 @@ import { reldb } from '@h-ai/reldb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { elicitationFormSchema } from '../src/acp/ai-acp-interactions.js'
 import { ai, HaiAIError } from '../src/index.js'
+import { createMemoryStoreProvider } from '../src/store/providers/ai-store-provider-memory.js'
 
 const scope = { tenantId: 'engineering', userId: 'alice' }
 const environment = {
@@ -21,7 +22,7 @@ const environment = {
   },
 } as const
 
-async function initialize(acpPolicy?: ACPPlatformPolicy) {
+async function initialize(acpPolicy?: ACPPlatformPolicy, storeProvider?: ReturnType<typeof createMemoryStoreProvider>) {
   const unavailable = async () => core.err('fixture:unavailable', 'fixture')
   const runner: RunnerFunctions = {
     isExecutor: true,
@@ -61,13 +62,43 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
         },
       ],
     },
-  }, { runner, acpPolicy })).toMatchObject({ success: true })
+  }, { runner, acpPolicy, storeProvider })).toMatchObject({ success: true })
   return runner
 }
 
 afterEach(async () => ai.close())
 
 describe('managed ACP planning', () => {
+  it('定时清理保留普通回执，过期回复只留摘要且 24 小时后删除', async () => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'Date'],
+    })
+    try {
+      const store = createMemoryStoreProvider()
+      await initialize(undefined, store)
+      const tasks = store.createRelStore('hai_ai_acp_managed_receipts')
+      const interactions = store.createRelStore('hai_ai_acp_managed_approvals')
+      await tasks.save('task', { scope, workerScope: scope })
+      await interactions.save('approval', { scope, sessionId: 'session', deadline: Date.now() + 5000 })
+      const approvals = ai.acp.scoped(scope).approvals
+      const accepted = await approvals.respond('approval', 'allow-once')
+      expect(accepted.success).toBe(true)
+      await vi.advanceTimersByTimeAsync(31000)
+      expect(await tasks.get('task')).toBeDefined()
+      expect(await interactions.get('approval')).not.toHaveProperty('decision')
+      expect(await approvals.respond('approval', 'allow-once')).toEqual(accepted)
+      vi.setSystemTime(Date.now() + 86400000)
+      expect((await approvals.respond('approval', 'allow-once')).success).toBe(false)
+      await vi.advanceTimersByTimeAsync(31000)
+      expect(await interactions.get('approval')).toBeUndefined()
+      expect(await tasks.get('task')).toBeDefined()
+    }
+    finally {
+      await ai.close()
+      vi.useRealTimers()
+    }
+  })
+
   it('保留遮罩标记并在持久化和发送前删除默认值', () => {
     const form = elicitationFormSchema.parse({
       properties: {

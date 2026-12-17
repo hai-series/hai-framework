@@ -221,7 +221,7 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 可信宿主可用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次发布应用界面事件。使用回调提供的会话、执行编号和信号绑定工具投递。等 `publish(tool, content)` 成功后再确认工具结果。运行时以 Runner 的正文顺序提交 `tool-display`，结束后关闭本轮投递。
 
-从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理，追加指令的查询索引保留 24 小时。
+从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
 
 有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。
 
