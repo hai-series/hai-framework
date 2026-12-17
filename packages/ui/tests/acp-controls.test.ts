@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as acp from '../src/lib/acp.js'
 import AcpCommandMenu from '../src/lib/components/scenes/ai/acp/AcpCommandMenu.svelte'
 import AcpConfigOptions from '../src/lib/components/scenes/ai/acp/AcpConfigOptions.svelte'
 import AcpDiff from '../src/lib/components/scenes/ai/acp/AcpDiff.svelte'
@@ -24,6 +25,140 @@ beforeEach(() => setUILocale('en-US'))
 afterEach(() => setUILocale('zh-CN'))
 
 describe('acp controls', () => {
+  it('短入口导出原组件，已决审批只读，计划和工具支持自定义片段', async () => {
+    expect(Object.keys(acp)).toHaveLength(11)
+    expect(acp.AcpPermission).toBe(AcpPermission)
+    const target = host()
+    const snippet = createRawSnippet(() => ({
+      render: () => '<span>Metadata</span>',
+    }))
+    const permission = mount(acp.AcpPermission, {
+      target,
+      props: {
+        status: 'approved',
+        resolvedSummary: 'Allowed once',
+        details: snippet,
+        options: [
+          { id: 'again', label: 'Repeat' },
+        ],
+        onselect: vi.fn(),
+      },
+    })
+    const plan = mount(acp.AcpPlan, {
+      target,
+      props: {
+        entries: [
+          { content: 'Check', status: 'pending' },
+        ],
+        actions: snippet,
+      },
+    })
+    const onexpand = vi.fn()
+    const tool = mount(acp.AcpToolCard, {
+      target,
+      props: {
+        title: 'Tool',
+        onexpand,
+        meta: snippet,
+        statusBadge: snippet,
+      },
+    })
+    try {
+      expect(target.textContent).toContain('Approved')
+      expect(target.textContent).toContain('Allowed once')
+      expect(target.textContent?.match(/Metadata/gu)).toHaveLength(4)
+      expect(target.querySelector('button')).toBeNull()
+      expect(onexpand).not.toHaveBeenCalled()
+      const details = target.querySelector('details')!
+      details.open = true
+      await vi.waitFor(() => expect(onexpand).toHaveBeenCalledOnce())
+      details.open = false
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(onexpand).toHaveBeenCalledOnce()
+    }
+    finally {
+      await Promise.all([
+        unmount(permission),
+        unmount(plan),
+        unmount(tool),
+      ])
+      target.remove()
+    }
+  })
+
+  it('遮罩不回填默认值，受控链接只在宿主确认打开后答复', async () => {
+    const target = host()
+    const onrespond = vi.fn()
+    const form = mount(acp.AcpElicitation, {
+      target,
+      props: {
+        request: {
+          id: 'a',
+          mode: 'form',
+          message: 'Input',
+          fields: [
+            {
+              name: 'masked',
+              type: 'string',
+              label: 'Hidden',
+              writeOnly: true,
+              default: 'ignored',
+            },
+          ],
+        },
+        onrespond,
+      },
+    })
+    const open = vi.fn(async () => false)
+    const request = {
+      id: 'one',
+      mode: 'url' as const,
+      url: 'https://example.com/',
+      message: 'Confirm',
+    }
+    const link = mount(acp.AcpElicitation, {
+      target,
+      props: {
+        request,
+        onrespond,
+        onopenurl: open,
+        validateUrl: url => url === request.url,
+      },
+    })
+    const denied = mount(acp.AcpElicitation, {
+      target,
+      props: {
+        request: { ...request, id: 'two' },
+        onrespond,
+        validateUrl: () => false,
+      },
+    })
+    try {
+      expect(target.querySelector('input')).toMatchObject({ type: 'password', autocomplete: 'new-password', value: '' })
+      expect(target.innerHTML).not.toContain('ignored')
+      expect(target.querySelector('a')).toBeNull()
+      const button = [
+        ...target.querySelectorAll('button'),
+      ].find(b => b.textContent?.includes('Open requested page'))!
+      button.click()
+      button.click()
+      await vi.waitFor(() => expect(target.querySelector('[role=alert]')).toBeTruthy())
+      expect(open).toHaveBeenCalledOnce()
+      expect(onrespond).not.toHaveBeenCalled()
+      open.mockResolvedValueOnce(true)
+      button.click()
+      await vi.waitFor(() => expect(onrespond).toHaveBeenCalledWith({ action: 'accept' }))
+    }
+    finally {
+      await Promise.all([
+        unmount(form),
+        unmount(link),
+        unmount(denied),
+      ])
+      target.remove()
+    }
+  })
+
   it('only mounts expanded tool details and renders agent markdown without fetching remote images', async () => {
     const target = host()
     const tool = mount(AcpToolCard, {

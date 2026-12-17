@@ -450,6 +450,10 @@ const p = ui.usePlatform()
 
 ##### ACP 交互控件
 
+11 个 ACP 控件和配套类型也可从 `@h-ai/ui/acp` 导入。旧路径继续可用。`AcpElicitation` 的字符串字段支持 `writeOnly`，遮罩输入且不回填默认值。密码和令牌仍需外部授权。URL 必须为不带凭据的 HTTPS 地址。`validateUrl(href)` 可收紧条件，`onopenurl(href)` 由宿主打开，返回 false 或抛错时不确认。
+
+`AcpToolCard` 展开时调用 `onexpand`，可用 `statusBadge`、`meta` 片段定制标题区。`AcpPlan` 支持 `actions`。`AcpPermission` 的 `status` 默认为 `pending`，切为 `approved`、`denied`、`expired` 或 `cancelled` 后仅展示状态、`resolvedSummary` 和 `details`，不显示审批按钮。
+
 从 `@h-ai/ui/components/scenes/ai/index` 导入组件及展示类型。宿主按会话和工具调用 ID 合并流式更新，并根据 Agent 实际公布的能力、会话配置及到达的事件提供控件数据。
 
 | 交互 | 组件及宿主传入值 |

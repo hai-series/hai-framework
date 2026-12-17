@@ -1195,6 +1195,10 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 ### 展示与操作 ACP 会话
 
+11 个 ACP 控件和配套类型也可从 `@h-ai/ui/acp` 导入。旧路径继续可用。`AcpElicitation` 的字符串字段支持 `writeOnly`，遮罩输入且不回填默认值。密码和令牌仍需外部授权。URL 必须为不带凭据的 HTTPS 地址。`validateUrl(href)` 可收紧条件，`onopenurl(href)` 由宿主打开，返回 false 或抛错时不确认。
+
+`AcpToolCard` 展开时调用 `onexpand`，可用 `statusBadge`、`meta` 片段定制标题区。`AcpPlan` 支持 `actions`。`AcpPermission` 的 `status` 默认为 `pending`，切为 `approved`、`denied`、`expired` 或 `cancelled` 后仅展示状态、`resolvedSummary` 和 `details`，不显示审批按钮。
+
 从 `@h-ai/ui/components/scenes/ai/index` 导入。流式回答复用 `MarkdownRenderer`，可用 `remoteImages={false}` 将网络图片显示为替代文字。`AcpThought`、`AcpToolCard`、`AcpDiff`、`AcpTerminal` 和 `AcpPlan` 展示思考、工具状态、差异、终端输出和计划。
 
 `AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList` 和 `AcpStopButton` 通过回调交给宿主处理授权、信息收集、配置、命令、切换会话和取消。宿主根据协商能力和实际收到的事件提供数据，按会话和请求 ID 校验操作，再用服务端回执更新界面。 [控件参数与示例](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent 支持矩阵](../development/ai-acp.md#agent-compatibility)

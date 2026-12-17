@@ -1,7 +1,7 @@
 <script lang='ts'>
 
   import type { WorkspaceLeaveGuard } from '@h-ai/ui'
-  import type { AcpElicitationResponse } from '@h-ai/ui/components/scenes/ai/index'
+  import type { AcpElicitationResponse } from '@h-ai/ui/acp'
   import type { HomeView, KnowledgeView, TaskView } from '#lib/client.js'
   import type { AgentResource, AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry } from '#lib/workspace.js'
   import type { PageProps } from './$types'
@@ -10,7 +10,7 @@
   import { resolve } from '$app/paths'
   import { core } from '@h-ai/core'
   import { Confirm, Drawer, LanguageSwitch, MarkdownRenderer, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
-  import { AcpCommandMenu, AcpConfigOptions, AcpDiff, AcpElicitation, AcpPermission, AcpPlan, AcpSessionList, AcpStopButton, AcpTerminal, AcpThought, AcpToolCard } from '@h-ai/ui/components/scenes/ai/index'
+  import { AcpCommandMenu, AcpConfigOptions, AcpDiff, AcpElicitation, AcpPermission, AcpPlan, AcpSessionList, AcpStopButton, AcpTerminal, AcpThought, AcpToolCard } from '@h-ai/ui/acp'
 
   import { onDestroy, onMount } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
@@ -192,8 +192,9 @@
   const tools = $derived([
     ...activity.values(),
   ].flatMap(turn => turn.tools))
+  const resolvedApprovals = $derived(new Set(entries.filter(item => item.type === 'approval-resolved').map(item => item.approvalId)))
   const approvals = $derived(running
-    ? entries.filter(item => item.type === 'approval' && item.approvalId && !acknowledged.includes(item.approvalId))
+    ? entries.filter(item => item.type === 'approval' && item.approvalId && !acknowledged.includes(item.approvalId) && !resolvedApprovals.has(item.approvalId))
     : [])
   const elicitationReplies = $derived(new Set(entries.filter(item => item.type === 'elicitation-resolved').map(item => item.id)))
   const elicitations = $derived(running
@@ -992,6 +993,9 @@
                   {#each activity.get(turn.id)?.thoughts ?? [] as [id, content] (id)}
                     <div class='agent-acp-thought agent-acp-disclosure min-w-0'><AcpThought {content} /></div>
                   {/each}
+                  {#each activity.get(turn.id)?.decisions ?? [] as decision (decision.id)}
+                    <AcpPermission status={decision.status} resolvedSummary={decision.summary} />
+                  {/each}
                   {#each activity.get(turn.id)?.plans ?? [] as [id, plan] (id)}
                     <div class='agent-acp-plan min-w-0'><AcpPlan entries={plan.entries} markdown={plan.markdown} /></div>
                   {/each}
@@ -1045,7 +1049,7 @@
                 {@const request = toAcpElicitation(event)}
                 <div class='agent-acp-request min-w-0'>
                   {#if request}
-                    <AcpElicitation {request} {agentName} onrespond={response => respond(id, response)}
+                    <AcpElicitation {request} {agentName} validateUrl={url => !core.sanitize.sanitizeText(url).includes('[REDACTED]')} onrespond={response => respond(id, response)}
                                     pending={pendingReplies.has(id)} disabled={lastTurn?.status === 'cancelling'} />
                   {:else}
                     <AcpPermission description={m.acp_form_unavailable()} options={[approvalOptions[3]]}

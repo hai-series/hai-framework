@@ -112,6 +112,8 @@ export type AcpElicitationField = {
   required?: boolean
 } & ({
   type: 'string'
+  /** 仅控制输入遮罩，凭据应使用外部授权。 */
+  writeOnly?: boolean
   default?: string
   minLength?: number
   maxLength?: number

@@ -3,6 +3,7 @@ import type { ACPPlatformPolicy } from '../src/index.js'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { elicitationFormSchema } from '../src/acp/ai-acp-interactions.js'
 import { ai, HaiAIError } from '../src/index.js'
 
 const scope = { tenantId: 'engineering', userId: 'alice' }
@@ -67,6 +68,15 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
 afterEach(async () => ai.close())
 
 describe('managed ACP planning', () => {
+  it('保留遮罩标记并在持久化和发送前删除默认值', () => {
+    const form = elicitationFormSchema.parse({
+      properties: {
+        code: { type: 'string', writeOnly: true, default: 'ignored' },
+      },
+    })
+    expect(form.properties.code).toMatchObject({ writeOnly: true })
+    expect(JSON.stringify(form)).not.toContain('ignored')
+  })
   it('默认禁止指定 Worker，只有策略批准的节点才会透传给顶层任务', async () => {
     const runner = await initialize({
       allowNode: (subject, agentId, node) => subject.userId === 'alice' && agentId === 'assistant' && node === 'east',

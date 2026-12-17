@@ -11,6 +11,7 @@
   ```
 -->
 <script lang='ts'>
+  import type { Snippet } from 'svelte'
   import type { DataAttributes } from '../../../../types.js'
   import type { AcpPlanEntry } from './acp-types.js'
   import { uiM } from '../../../../messages.js'
@@ -28,11 +29,13 @@
   interface Props extends DataAttributes {
     entries?: readonly AcpPlanEntry[]
     markdown?: string
+    actions?: Snippet
   }
 
   const {
     entries = [],
     markdown,
+    actions,
     ...restProps
   }: Props = $props()
   const dataAttributes = $derived(getDataAttributes(restProps))
@@ -64,5 +67,6 @@
         {/each}
       </ol>
     {/if}
+    {@render actions?.()}
   </section>
 {/if}

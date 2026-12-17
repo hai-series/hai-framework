@@ -37,6 +37,11 @@
       "types": "./dist/ui-theme.d.ts",
       "import": "./dist/ui-theme.js"
     },
+    "./acp": {
+      "types": "./dist/acp.d.ts",
+      "svelte": "./dist/acp.js",
+      "import": "./dist/acp.js"
+    },
     "./guide": {
       "types": "./dist/guide.d.ts",
       "svelte": "./dist/guide.js",

@@ -279,6 +279,7 @@ export const elicitationFormSchema = z.object({
     z.object({
       ...fieldBase,
       type: z.literal('string'),
+      writeOnly: z.boolean().optional(),
       minLength: count,
       maxLength: count,
       // 原生正则来自不可信 Agent，当前宿主只接受有界的结构约束。
@@ -327,7 +328,13 @@ export const elicitationFormSchema = z.object({
   required: z.array(fieldName).max(24).nullish().transform(value => value ?? undefined),
 }).refine(value => Object.keys(value.properties).length <= 24
   && value.required?.every(name => Object.hasOwn(value.properties, name)) !== false
-  && Buffer.byteLength(JSON.stringify(value)) <= 32_768)
+  && Buffer.byteLength(JSON.stringify(value)) <= 32_768).transform((schema) => {
+  for (const field of Object.values(schema.properties)) {
+    if (field.type === 'string' && field.writeOnly)
+      delete field.default
+  }
+  return schema
+})
 
 /**
  * 校验待返回给原生 Agent 的用户决定。

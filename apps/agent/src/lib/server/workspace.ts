@@ -83,6 +83,8 @@ function projectOutput(input: unknown): AgentTurn['output'] {
 }
 
 const retainedEventTypes = new Set([
+  'approval',
+  'approval-resolved',
   'tool',
   'citation',
   'artifact',
@@ -134,7 +136,7 @@ async function conclude(scope: RunnerScope, turn: StoredTurn, status: string, ou
         continue
       const key = event.type === 'plan' || event.type === 'plan-removed'
         ? `plan:${event.planId ?? ''}`
-        : `${event.type}:${event.id ?? event.messageId ?? event.terminalId ?? ''}`
+        : `${event.type}:${event.approvalId ?? event.id ?? event.messageId ?? event.terminalId ?? ''}`
       const previous = details.get(key)
       if (event.type === 'thought') {
         details.set(key, {

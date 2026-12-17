@@ -1,4 +1,4 @@
-import type { AcpConfigOption, AcpElicitationField, AcpElicitationRequest } from '@h-ai/ui/components/scenes/ai/index'
+import type { AcpConfigOption, AcpElicitationField, AcpElicitationRequest } from '@h-ai/ui/acp'
 import type { AgentTurn, WorkspaceEntry } from '#lib/workspace.js'
 import { z } from 'zod'
 import { canAdjustAcpOption } from '#lib/workspace.js'
@@ -22,6 +22,7 @@ const fieldSchema = z.discriminatedUnion('type', [
   z.object({
     ...fieldBase,
     type: z.literal('string'),
+    writeOnly: z.boolean().optional(),
     default: z.string().nullish(),
     enum: z.array(z.string()).nullish(),
     oneOf: z.array(titledChoice).nullish(),
@@ -82,7 +83,7 @@ function elicitationField(name: string, input: unknown, required: boolean): AcpE
   switch (value.type) {
     case 'string': {
       const choices = value.oneOf?.map(namedChoice) ?? value.enum?.map(plainChoice)
-      return choices
+      return choices && !value.writeOnly
         ? {
             ...metadata,
             type: 'select',
@@ -92,7 +93,10 @@ function elicitationField(name: string, input: unknown, required: boolean): AcpE
         : {
             ...metadata,
             type: 'string',
-            default: value.default ?? undefined,
+            writeOnly: value.writeOnly,
+            default: value.writeOnly
+              ? undefined
+              : value.default ?? undefined,
             minLength: value.minLength ?? undefined,
             maxLength: value.maxLength ?? undefined,
             format: value.format ?? undefined,
@@ -166,11 +170,24 @@ export function acpActivity(turn: AgentTurn, live: readonly WorkspaceEntry[]) {
   const terminals = new Map<string, WorkspaceEntry>()
   const thoughts = new Map<string, string>()
   const plans = new Map<string, WorkspaceEntry>()
+  const decisions = new Map<string, { summary?: string, status?: 'approved' | 'denied' | 'expired' | 'cancelled' }>()
   for (const event of [
     ...turn.eventSummary ?? [],
     ...live,
   ]) {
-    if (event.type === 'tool' && event.id) {
+    if (event.type === 'approval' && event.approvalId) {
+      decisions.set(event.approvalId, { summary: event.summary })
+    }
+    else if (event.type === 'approval-resolved' && event.approvalId) {
+      const status = event.status
+      if (status === 'approved' || status === 'denied' || status === 'expired' || status === 'cancelled') {
+        decisions.set(event.approvalId, {
+          ...decisions.get(event.approvalId),
+          status,
+        })
+      }
+    }
+    else if (event.type === 'tool' && event.id) {
       tools.set(event.id, {
         ...tools.get(event.id),
         ...event,
@@ -204,6 +221,16 @@ export function acpActivity(turn: AgentTurn, live: readonly WorkspaceEntry[]) {
     })),
     thoughts: [...thoughts],
     plans: [...plans],
+    decisions: [...decisions].flatMap(([id, decision]) => {
+      const status = decision.status ?? (turn.status === 'cancelled'
+        ? 'cancelled'
+        : undefined)
+      return status
+        ? [
+            { id, status, summary: decision.summary },
+          ]
+        : []
+    }),
   }
 }
 

@@ -32,6 +32,8 @@
     agentName?: string
     request: AcpElicitationRequest
     onrespond: (response: AcpElicitationResponse) => void
+    validateUrl?: (url: string) => boolean
+    onopenurl?: (url: string) => void | boolean | Promise<void | boolean>
     pending?: boolean
     disabled?: boolean
   }
@@ -40,12 +42,16 @@
     agentName,
     request,
     onrespond,
+    validateUrl,
+    onopenurl,
     pending = false,
     disabled = false,
     ...restProps
   }: Props = $props()
   const dataAttributes = $derived(getDataAttributes(restProps))
 
+  let opening = $state(false)
+  let failed = $state<string>()
   const titleId = $props.id()
   const dateTimePattern = String.raw`\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|(\+|-)\d{2}:\d{2})`
   const target = $derived(request.mode === 'url'
@@ -55,11 +61,33 @@
   function safeExternalUrl(value: string) {
     try {
       const url = new URL(value)
-      if (url.protocol === 'https:' && !url.username && !url.password)
+      if (url.protocol === 'https:' && !url.username && !url.password && (!validateUrl || validateUrl(url.href) === true))
         return url
     }
     catch { /* 无法解析的 URL 只显示错误信息。 */ }
     return undefined
+  }
+
+  async function openTarget() {
+    if (!target || !onopenurl || pending || disabled || opening)
+      return
+    const { id } = request
+    const href = target.href
+    opening = true
+    failed = undefined
+    try {
+      const opened = await onopenurl(href)
+      if (opened === false)
+        failed = id
+      else if (request.id === id && target?.href === href && !disabled && !pending)
+        onrespond({ action: 'accept' })
+    }
+    catch {
+      failed = id
+    }
+    finally {
+      opening = false
+    }
   }
 
   function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -163,7 +191,9 @@
             {#if field.description}<p id={descriptionId} class='text-xs break-words text-base-content/70'>{field.description}</p>{/if}
             {#if field.type === 'string'}
               <input {id} name={field.name}
-                     type={field.format === 'uri'
+                     type={field.writeOnly
+                       ? 'password'
+                       : field.format === 'uri'
                        ? 'url'
                        : field.format === 'date-time'
                        ? 'text'
@@ -172,11 +202,13 @@
                        ? dateTimePattern
                        : undefined}
                      aria-describedby={descriptionId}
-                     value={field.default ?? ''}
+                     value={field.writeOnly
+                       ? ''
+                       : field.default ?? ''}
                      minlength={field.minLength}
                      maxlength={field.maxLength}
                      required={field.required}
-                     autocomplete='off'
+                     autocomplete={field.writeOnly ? 'new-password' : 'off'}
                      disabled={disabled || pending}
                      class='input input-sm w-full'>
             {:else if field.type === 'number' || field.type === 'integer'}
@@ -257,7 +289,12 @@
         <p role='status' class='text-sm text-error'>{uiM('acp_elicitation_invalid_url')}</p>
       {/if}
       <div class='flex flex-wrap gap-2'>
-        {#if target && !disabled && !pending}
+        {#if target && onopenurl}
+          <Button size='sm' disabled={disabled || pending || opening} loading={opening} onclick={openTarget}>{uiM('acp_elicitation_open')}</Button>
+          {#if failed === request.id}
+            <span role='alert'>{uiM('acp_elicitation_invalid_url')}</span>
+          {/if}
+        {:else if target && !disabled && !pending}
           <a href={target.href}
              target='_blank'
              rel='noopener noreferrer'
@@ -273,6 +310,6 @@
 </section>
 
 {#snippet alternativeActions()}
-  <Button size='sm' variant='ghost' disabled={disabled || pending} onclick={() => onrespond({ action: 'decline' })}>{uiM('acp_elicitation_decline')}</Button>
-  <Button size='sm' variant='ghost' disabled={disabled || pending} onclick={() => onrespond({ action: 'cancel' })}>{uiM('confirm_cancel')}</Button>
+  <Button size='sm' variant='ghost' disabled={disabled || pending || opening} onclick={() => onrespond({ action: 'decline' })}>{uiM('acp_elicitation_decline')}</Button>
+  <Button size='sm' variant='ghost' disabled={disabled || pending || opening} onclick={() => onrespond({ action: 'cancel' })}>{uiM('confirm_cancel')}</Button>
 {/snippet}

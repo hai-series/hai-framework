@@ -165,6 +165,7 @@ async function installAcpFixture(page: Page) {
       case 'approval':
         calls.push(action)
         events.push(
+          { type: 'approval-resolved', approvalId, status: 'approved' },
           {
             type: 'tool',
             id: 'edit-draft',
@@ -203,6 +204,12 @@ async function installAcpFixture(page: Page) {
               type: 'object',
               required: ['title', 'format'],
               properties: {
+                privateNote: {
+                  type: 'string',
+                  title: '内部备注',
+                  writeOnly: true,
+                  default: 'ignored',
+                },
                 title: { type: 'string', title: '发布标题', minLength: 2 },
                 format: {
                   type: 'string',
@@ -324,6 +331,11 @@ test('验收 ACP 工作台控件、回执与窄屏结果面板', async ({ page, 
   await expect(results.getByText('RELEASE.md', { exact: true })).toBeVisible()
   await expect(results.getByText('1 file checked, 0 issues', { exact: false })).toBeVisible()
   await expect(results.getByText('退出代码 0', { exact: true })).toBeVisible()
+  await expect(page.getByText('已批准', { exact: true })).toBeVisible()
+  const masked = page.getByLabel('内部备注')
+  await expect(masked).toHaveAttribute('type', 'password')
+  await expect(masked).toHaveAttribute('autocomplete', 'new-password')
+  await expect(masked).toHaveValue('')
   const titleField = page.getByRole('textbox', { name: '发布标题', exact: true })
   await titleField.fill('十一月发布说明')
   await page.getByRole('combobox', { name: '格式', exact: true }).selectOption({ label: 'Markdown' })
