@@ -26,6 +26,8 @@ pnpm add @h-ai/ui
 
 ## 機能
 
+11 個のコンポーネントを `@h-ai/ui/acp` または従来のパスから利用できます。入力マスク、外部リンク制御、遅延読み込み、承認履歴、計画の操作を追加できます。
+
 [API 一覧](../../docs/usage/function/ui.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
 
 [コンポーネント図鑑](../../docs/usage/function/ui.ja.md#component-catalog)で、すべての公開コンポーネントの用途、Svelte の利用例、スクリーンショットを確認できます。

@@ -26,6 +26,8 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 ## Features
 
+Use `runner.eventsPage()` to resume with an execution token. Reset local progress on `cursorExpired`. Before shutdown call `runner.drain()` and wait until `runner.nodes()` reports zero active tasks for that generation. Query `runner.stats()` for queue and retention metrics.
+
 [Browse the API list](../../docs/usage/function/runner.en.md#api-reference) for entry points, inputs, results and examples.
 
 - Submit, query, resume, and cancel: jobs live in a shared database. After a disconnect, continue from the execution ID or idempotency key.

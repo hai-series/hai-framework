@@ -26,6 +26,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 機能
 
+`runner.eventsPage()` で実行識別子を保存し、`cursorExpired` なら再取得します。停止前に `runner.drain()` を呼び、`runner.nodes()` で該当世代の実行数が 0 になるまで待ちます。`runner.stats()` で待機と削除の状況を確認できます。
+
 [API 一覧](../../docs/usage/function/runner.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
 
 - 投入・照会・続き読み取り・キャンセル: ジョブは共有データベースに保存されます。接続が切れても実行 ID か冪等キーで続きから読めます。

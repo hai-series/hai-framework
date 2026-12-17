@@ -26,6 +26,8 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
+Import all 11 controls from `@h-ai/ui/acp` or the existing AI scene path. Optional features include masked input, host-controlled navigation, lazy loading, read-only permission summaries and plan actions.
+
 [Browse the API list](../../docs/usage/function/ui.en.md#api-reference) for entry points, inputs, results and examples.
 
 Open the [component gallery](../../docs/usage/function/ui.en.md#component-catalog) for the purpose, Svelte usage and screenshot of every public component.

@@ -28,6 +28,8 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 
 ## Features
 
+Resume with `scoped.tasks.eventsPage()`. Node affinity requires `acpPolicy.allowNode`. Identical approvals and form replies return the original receipt for 24 hours. `session.steer` distinguishes a queued follow-up, pending acknowledgement and confirmed delivery.
+
 [Browse the API list](../../docs/usage/function/ai.en.md#api-reference) for entry points, inputs, results and examples.
 [Local parsing](../../docs/usage/function/ai.en.md#bounded-local-files) extracts private files in Node. Structured output supports a selected-field preview, and [browser recording](../../docs/usage/function/ai.en.md#browser-recording) shares microphone control and bounded WAV conversion.
 
