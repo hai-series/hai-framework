@@ -39,6 +39,7 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
     submit: vi.fn(unavailable),
     get: unavailable,
     events: unavailable,
+    eventsPage: unavailable,
     cancel: unavailable,
     reconcileUnknown: unavailable,
   }

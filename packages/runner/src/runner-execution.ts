@@ -779,12 +779,19 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       }
       return reconciled
     },
-    async events(scope, id, after = 0, limit = 100) {
+    async events(scope, id, after, limit) {
+      const result = await operations.eventsPage(scope, id, after, limit)
+      return result.success
+        ? core.ok(result.data.items)
+        : result
+    },
+    async eventsPage(scope, id, after = 0, limit = 100, executionToken) {
       const { store } = runtime
       if (!store)
         return inactive()
       return validAddress(scope, id) && Number.isSafeInteger(after) && after >= 0 && Number.isSafeInteger(limit) && limit >= 1 && limit <= 100
-        ? store.events(scope, id, after, limit)
+        && (executionToken === undefined || (typeof executionToken === 'string' && /^[a-f0-9]{32}$/.test(executionToken)))
+        ? store.eventsPage(scope, id, after, limit, executionToken)
         : invalidRunnerInput()
     },
   }

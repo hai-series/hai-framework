@@ -348,6 +348,7 @@ export interface AgentResource {
 }
 
 export interface WorkspaceCheckpoint {
+  executionToken?: string
   receipt?: string
   generation?: string
   sequence: number
@@ -364,6 +365,8 @@ export interface ResponseFragments {
 export function checkpointId(checkpoint: WorkspaceCheckpoint) {
   const { receipt, generation, sequence, fragment } = checkpoint
   return receipt
-    ? `${receipt}:${generation ?? '-'}:${sequence}:${fragment}`
+    ? `${receipt}:${generation ?? '-'}:${checkpoint.executionToken
+      ? `${checkpoint.executionToken}:`
+      : ''}${sequence}:${fragment}`
     : ''
 }

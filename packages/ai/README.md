@@ -28,6 +28,8 @@ pnpm add @h-ai/ai
 
 ## 功能说明
 
+断线续读用 `scoped.tasks.eventsPage`。保存执行标识和最后序号，遇到 `cursorExpired` 时清空旧进度并从头重读。
+
 [查 API 清单](../../docs/usage/function/ai.md#api-reference)，包含调用入口、输入、返回值和用法。
 私有文件可在 [Node 本地解析](../../docs/usage/function/ai.md#bounded-local-files)。模型流可预览指定 JSON 字段，[浏览器录音](../../docs/usage/function/ai.md#browser-recording)支持麦克风生命周期和有界 WAV 转换。
 

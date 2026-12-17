@@ -24,15 +24,16 @@ const states = new Map<string, SharedState>()
 
 export function workspaceCursor(requested: string | undefined, resume: string | null): WorkspaceCheckpoint {
   for (const value of [resume, requested]) {
-    const match = /^([a-f0-9]{64}):(-|[a-f0-9-]{36}):(0|[1-9]\d{0,5}):(0|[1-9]\d{0,5})$/u.exec(value ?? '')
-    if (match && Number(match[3]) <= 100_000 && Number(match[4]) <= 100_000) {
+    const match = /^([a-f0-9]{64}):(-|[a-f0-9-]{36}):(?:([a-f0-9]{32}):)?(0|[1-9]\d{0,5}):(0|[1-9]\d{0,5})$/u.exec(value ?? '')
+    if (match && Number(match[4]) <= 100_000 && Number(match[5]) <= 100_000) {
       return {
         receipt: match[1],
         generation: match[2] === '-'
           ? undefined
           : match[2],
-        sequence: Number(match[3]),
-        fragment: Number(match[4]),
+        executionToken: match[3],
+        sequence: Number(match[4]),
+        fragment: Number(match[5]),
       }
     }
   }
@@ -40,7 +41,7 @@ export function workspaceCursor(requested: string | undefined, resume: string | 
 }
 
 export async function workspaceStream(scope: RunnerScope, task: string, checkpoint: WorkspaceCheckpoint, requestSignal: AbortSignal) {
-  let { receipt, generation, sequence, fragment } = checkpoint
+  let { receipt, generation, executionToken, sequence, fragment } = checkpoint
   const key = `${owner(scope)}:${task}`
   const shared = states.get(key) ?? { subscribers: 0 }
   shared.subscribers++
@@ -69,8 +70,12 @@ export async function workspaceStream(scope: RunnerScope, task: string, checkpoi
     let current = await read(sequence)
     if (!current.events || !current.turns)
       throw new Error('A workspace task stream requires a task')
-    if (current.turns.at(-1)?.receipt !== receipt && sequence)
-      current = await read(0)
+    if (sequence && (current.turns.at(-1)?.receipt !== receipt || (current.executionToken && current.executionToken !== executionToken) || current.cursorExpired)) {
+      const first = await read(0)
+      if (!first.events)
+        throw new Error('A workspace task stream requires a task')
+      current = { ...first, cursorExpired: true }
+    }
     return current
   }
 
@@ -96,6 +101,7 @@ export async function workspaceStream(scope: RunnerScope, task: string, checkpoi
         const id = checkpointId({
           receipt,
           generation,
+          executionToken,
           sequence,
           fragment,
         })
@@ -113,19 +119,21 @@ export async function workspaceStream(scope: RunnerScope, task: string, checkpoi
             const turn = current.turns?.at(-1)
             const events = current.events ?? []
             const keepOpen = !!turn && live.has(turn.status)
-            if (receipt !== turn?.receipt)
+            const reset = receipt !== turn?.receipt || current.executionToken !== executionToken || current.cursorExpired
+            if (reset)
               sequence = 0
-            if (receipt !== turn?.receipt || generation !== current.generation) {
+            if (reset || generation !== current.generation) {
               fragment = 0
               lost = false
             }
             receipt = turn?.receipt
+            executionToken = current.executionToken
             generation = current.generation
             sequence = events.at(-1)?.sequence ?? sequence
             checkAt = events.length === 100
               ? now
               : now + stateInterval
-            const signature = `${turn?.id}:${receipt}:${turn?.status}:${generation}:${sequence}`
+            const signature = `${turn?.id}:${receipt}:${turn?.status}:${generation}:${executionToken}:${sequence}`
             if (!keepOpen || signature !== last) {
               last = signature
               send('workspace', current)

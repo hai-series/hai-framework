@@ -41,7 +41,7 @@ const pageQuery = z.object({
   offset: z.coerce.number().int().min(0).max(10_000).default(0),
   latest: z.literal('1').optional(),
   stream: z.literal('1').optional(),
-  checkpoint: z.string().max(124).optional(),
+  checkpoint: z.string().max(160).optional(),
 })
 
 function endpoint(operation: (event: Pick<Parameters<RequestHandler>[0], 'request' | 'url' | 'locals'>, scope: { tenantId: string, userId: string }) => Promise<Response>): RequestHandler {

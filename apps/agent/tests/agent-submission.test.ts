@@ -89,6 +89,7 @@ describe.each([
           output: { text: 'Done' },
         }),
         events: async () => core.ok([]),
+        eventsPage: async () => core.ok({ items: [] }),
       },
     })
 

@@ -261,6 +261,66 @@ describe('managed execution', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('rejects an earlier execution cursor even when the job ID, owner and sequence match', async () => {
+    expect((await runner.init({ nodeId: 'cursor', pollMs: 20 })).success).toBe(true)
+    const request = {
+      scope,
+      kind: 'cursor',
+      input: null,
+      idempotencyKey: 'twice',
+    }
+    expect(runner.register('cursor', async (_, context) => {
+      await context.emit('one')
+      await context.emit('two')
+      return true
+    }).success).toBe(true)
+    const submitted = await runner.submit(request)
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    const { id } = submitted.data
+    await status(id, 'succeeded')
+    const first = await runner.eventsPage(scope, id, 0, 1)
+    if (!first.success)
+      throw new Error(first.error.message)
+    expect(first.data).toMatchObject({
+      minRetainedSequence: 1,
+      latestSequence: 2,
+      state: 'succeeded',
+      cursorExpired: false,
+      items: [
+        { sequence: 1, data: 'one' },
+      ],
+    })
+    expect(await runner.eventsPage(other, id)).toMatchObject({
+      success: false,
+      error: { code: HaiRunnerError.NOT_FOUND.code },
+    })
+    const read = () => runner.eventsPage(scope, id, 2, 10, first.data.executionToken)
+    expect(await read()).toMatchObject({
+      success: true,
+      data: { items: [], cursorExpired: false },
+    })
+    expect((await reldb.sql.execute('DELETE FROM hai_runner_events WHERE execution_id = ? AND sequence_number = 1', [id])).success).toBe(true)
+    expect(await runner.eventsPage(scope, id)).toMatchObject({
+      success: true,
+      data: { cursorExpired: true, minRetainedSequence: 2 },
+    })
+    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+    await expect.poll(read, { timeout: 4000 }).toMatchObject({
+      success: false,
+      error: { code: HaiRunnerError.NOT_FOUND.code },
+    })
+    expect(await runner.submit(request)).toMatchObject({
+      success: true,
+      data: { id },
+    })
+    await status(id, 'succeeded')
+    expect(await read()).toMatchObject({
+      success: true,
+      data: { items: [], cursorExpired: true },
+    })
+  })
+
   it('limits individual events by UTF-8 bytes without reserving a sequence number', async () => {
     expect(await runner.init({ nodeId: 'alpha', maxEventBytes: 524289 })).toMatchObject({ success: false })
     expect((await runner.init({ nodeId: 'alpha', maxEventBytes: 5 })).success).toBe(true)

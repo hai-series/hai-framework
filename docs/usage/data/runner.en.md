@@ -362,3 +362,7 @@ Container jobs also use a private staging directory on the execution node. Runne
 When only the create attempt is recorded, Runner looks for a full container ID in the staging directory. If the ID is still unavailable, the operator first verifies that the original engine's create request has ended, then uses the attempt identifier to check for a container. Saved evidence with a full `id` and no `attempt` can still be checked against the original engine, container ID and staging identity.
 
 On a normal stop, the execution node cleans up the container and staging directory. `unknown` records with unconfirmed cleanup still occupy capacity. Database pruning applies to eligible records after retention. Any remaining resources require verification on the original node first. [Container evidence and reconciliation](../function/runner.en.md#reconciliation)
+
+### Resume after a disconnect
+
+`request_json.executionToken` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.

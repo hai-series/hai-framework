@@ -148,6 +148,23 @@ export interface RunnerEvent {
 }
 
 /**
+ * 同一快照中的事件和续读位置。保存最后已处理的序号和 executionToken，过期时丢弃本地进度。
+ * @example
+ * ```ts
+ * import type { RunnerEventPage } from '@h-ai/runner'
+ * function resume(page: RunnerEventPage) { return !page.cursorExpired && page.executionToken }
+ * ```
+ */
+export interface RunnerEventPage {
+  items: RunnerEvent[]
+  executionToken: string
+  minRetainedSequence: number
+  latestSequence: number
+  state: RunnerExecution['status']
+  cursorExpired: boolean
+}
+
+/**
  * 仅限可信处理器调用。工作目录默认 /workspace，配置文件置于 /state；
  * inputs 分配只读 /input 和 /output，workspace 初始化私有可写工作区。
  * 每个任务最多启动一次，命令由处理器选择，参数受字节和数量限制。
@@ -262,6 +279,8 @@ export interface RunnerFunctions {
   cancel: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerExecution>>
   /** 原执行节点管理入口；核验环境或原宿主进程已释放并审计，仍保留未知业务结果。 */
   reconcileUnknown: (scope: RunnerScope, id: string, review: RunnerReconciliation) => Promise<HaiResult<RunnerExecution>>
+  /** 保存执行标识，重连时一并传回，避免同一幂等键重建后误用旧进度。 */
+  eventsPage: (scope: RunnerScope, id: string, after?: number, limit?: number, executionToken?: string) => Promise<HaiResult<RunnerEventPage>>
   /** 分页读取保序事件。 */
   events: (scope: RunnerScope, id: string, after?: number, limit?: number) => Promise<HaiResult<RunnerEvent[]>>
 }

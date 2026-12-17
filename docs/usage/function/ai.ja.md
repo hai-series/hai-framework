@@ -1876,3 +1876,7 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 ## エラー処理
 
 `data` を読み取る前に `result.success` を確認します。`result.error.code` を `HaiAIError.CONTEXT_BUSY.code` などの該当する値と照合します。ストリームは反復中に失敗することがあります。ツール、セッション、タスクが中断したら、再試行前に保存済みの状態を確認します。 [エラーと結果](../../../packages/ai/REFERENCE.md)
+
+### 切断後の再開
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 削除後に同じキーで再投入すると実行識別子は変わります。旧データは ID と作成日時から算出します。イベントが残っていない場合の最小値は最新連番に 1 を加えた値です。

@@ -5,6 +5,7 @@ export { HaiRunnerError } from './runner-types.js'
 export type {
   RunnerContext,
   RunnerEvent,
+  RunnerEventPage,
   RunnerExecution,
   RunnerFunctions,
   RunnerHandler,

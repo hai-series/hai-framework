@@ -4,7 +4,7 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerEvent, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
+import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
@@ -119,6 +119,8 @@ const executions: ReldbTableDef = {
  * ```
  */
 interface StoredRequest {
+  /** 原任务清理后重提时重新生成。旧请求按创建时间派生。 */
+  executionToken?: string
   scope: RunnerScope
   input: RunnerJson
   locale?: RunnerSubmit['locale']
@@ -758,6 +760,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           return overflow()
 
         const saved: StoredRequest = {
+          executionToken: randomUUID().replaceAll('-', ''),
           scope: request.scope,
           input: request.input,
           locale: request.locale,
@@ -909,6 +912,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           randomUUID(),
         ])
         const request: StoredRequest = {
+          executionToken: randomUUID().replaceAll('-', ''),
           scope: { tenantId: '@runner', userId: '@warm' },
           input: null,
           environment,
@@ -1384,29 +1388,59 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         : unavailable()
     },
 
-    /** 按主体校验后按序号升序分页读取事件；空页表示目前没有更多已提交事件。 */
-    async events(scope: RunnerScope, id: string, after: number, limit: number): Promise<HaiResult<RunnerEvent[]>> {
-      const owner = await reldb.sql.get<{ id: string }>(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND scope_key = ?`, [
-        id,
-        hash([scope.tenantId, scope.userId]),
-      ])
-      if (!owner.success)
-        return unavailable()
-      if (!owner.data)
-        return missing()
-      const page = await reldb.sql.query<{ sequence_number: number | string, event_json: { value: RunnerJson } | string, created_at: number | string }>(
-        `SELECT sequence_number, event_json, created_at FROM ${EVENTS}
-          WHERE execution_id = ? AND sequence_number > ? ORDER BY sequence_number ASC LIMIT ?`,
-        [id, after, limit],
+    /** 单个语句读取归属、执行标识和事件，避免两次读之间发生清理或重建。 */
+    async eventsPage(scope: RunnerScope, id: string, after: number, limit: number, expected?: string): Promise<HaiResult<RunnerEventPage>> {
+      const token = reldb.json.extract('q.request_json', '$.executionToken')
+      const page = await reldb.sql.query<{
+        state: RunnerExecution['status']
+        token: string | null
+        started: number | string
+        latest: number | string
+        earliest: number | string | null
+        sequence_number: number | string | null
+        event_json: { value: RunnerJson } | string
+        created_at: number | string
+      }>(
+        `SELECT q.state, q.created_at AS started, q.event_sequence AS latest, ${token.sql} AS token,
+          (SELECT MIN(h.sequence_number) FROM ${EVENTS} h WHERE h.execution_id=q.id) AS earliest,
+          e.sequence_number, e.event_json, e.created_at
+          FROM ${EXECUTIONS} q LEFT JOIN ${EVENTS} e ON e.execution_id=q.id AND e.sequence_number > ?
+          WHERE q.id = ? AND q.scope_key = ? ORDER BY e.sequence_number ASC LIMIT ?`,
+        [
+          ...token.params,
+          after,
+          id,
+          hash([scope.tenantId, scope.userId]),
+          limit,
+        ],
       )
       if (!page.success)
         return unavailable()
+      const first = page.data[0]
+      if (!first)
+        return missing()
       try {
-        return core.ok(page.data.map(row => ({
-          sequence: Number(row.sequence_number),
-          data: databaseValue<{ value: RunnerJson }>(row.event_json).value,
-          createdAt: Number(row.created_at),
-        })))
+        const executionToken = first.token?.replace(/^"|"$/g, '') ?? hash([
+          id,
+          String(first.started),
+        ]).slice(0, 32)
+        const latestSequence = Number(first.latest)
+        const minRetainedSequence = Number(first.earliest ?? latestSequence + 1)
+        const changed = expected !== undefined && expected !== executionToken
+        return core.ok({
+          executionToken,
+          state: first.state,
+          minRetainedSequence,
+          latestSequence,
+          cursorExpired: changed || after < minRetainedSequence - 1 || after > latestSequence,
+          items: changed || first.sequence_number === null
+            ? []
+            : page.data.map(row => ({
+                sequence: Number(row.sequence_number),
+                data: databaseValue<{ value: RunnerJson }>(row.event_json).value,
+                createdAt: Number(row.created_at),
+              })),
+        })
       }
       catch {
         return unavailable()

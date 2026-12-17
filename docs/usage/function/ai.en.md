@@ -1874,3 +1874,7 @@ The shared HTTP contracts support chat deltas, memory editing, image generation,
 ## Error handling
 
 Check `result.success` before reading `data`. Compare `result.error.code` with operation-specific codes such as `HaiAIError.CONTEXT_BUSY.code`. Streams can fail during iteration. After an interrupted tool, session or task, check the stored state before retrying. [Errors and results](../../../packages/ai/REFERENCE.md)
+
+### Resume after a disconnect
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.

@@ -311,9 +311,9 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
     : undefined
   if (running)
     all[all.length - 1] = running
-  const events = running?.receipt && liveStates.has(running.status)
-    ? value(await acp(scope).tasks.events(running.receipt, after, 100))
-    : []
+  const page = running?.receipt && liveStates.has(running.status)
+    ? value(await acp(scope).tasks.eventsPage(running.receipt, after, 100))
+    : undefined
   return {
     task: cleanTask(current),
     turns: all.map((turn) => {
@@ -327,7 +327,9 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
     }),
     generation: running?.streamGeneration,
     // 事件形状仅包含受管展示字段。无法解析时仍推进游标。
-    events: events.map(({ data, sequence, createdAt }) => ({
+    executionToken: page?.executionToken,
+    cursorExpired: page?.cursorExpired,
+    events: (page?.items ?? []).map(({ data, sequence, createdAt }) => ({
       sequence,
       createdAt,
       data: workspaceEntry(data),

@@ -18,6 +18,8 @@ const generation = '6e000000-0000-4000-8000-000000000001'
 const scope = { tenantId: 'agent', userId: 'user' }
 function snapshot(status: 'running' | 'succeeded', sequence?: number) {
   return {
+    executionToken: undefined,
+    cursorExpired: undefined,
     task: {
       id: 'task',
       title: '',
@@ -64,6 +66,20 @@ describe('workspace event stream', () => {
     expect(messages).toContain('"status":"succeeded"')
     expect(view).toHaveBeenNthCalledWith(1, scope, 'task', 6, 0, true)
     expect(view).toHaveBeenNthCalledWith(2, scope, 'task', 7, 0, true)
+  })
+
+  it('同一回执重新执行后从首条重读并重置片段', async () => {
+    const executionToken = 'c'.repeat(32)
+    vi.mocked(view).mockResolvedValueOnce({
+      ...snapshot('running'),
+      executionToken,
+    }).mockResolvedValueOnce({
+      ...snapshot('running', 1),
+      executionToken,
+    }).mockResolvedValueOnce(snapshot('succeeded')).mockResolvedValueOnce(snapshot('succeeded'))
+    const response = await workspaceStream(scope, 'task', workspaceCursor(undefined, `${receipt}:${generation}:${'d'.repeat(32)}:8:5`), new AbortController().signal)
+    expect(await response.text()).toContain(`id: ${receipt}:${generation}:${executionToken}:1:0`)
+    expect(view).toHaveBeenNthCalledWith(2, scope, 'task', 0, 0, true)
   })
 
   it('resets the sequence when the newest turn has a different receipt', async () => {

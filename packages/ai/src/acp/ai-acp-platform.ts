@@ -2178,6 +2178,9 @@ export function createACPPlatform(deps: {
         }),
         /** 按任务 ID 查询当前主体已提交的执行状态。 */
         get: (id: string) => protectedCall(async () => unwrap(await getRunner().get(await receipt(id), id))),
+        /** 在任务归属校验后读取事件范围和可跨节点使用的执行标识。 */
+        eventsPage: (id: string, after?: number, limit?: number, executionToken?: string) =>
+          protectedCall(async () => unwrap(await getRunner().eventsPage(await receipt(id), id, after, limit, executionToken))),
         /** 读取当前主体的事件页，支持换节点重连。 */
         events: (id: string, after?: number, limit?: number) => protectedCall(async () => unwrap(await getRunner().events(await receipt(id), id, after, limit))),
         /** 持久提交取消请求，调用方继续查询终态。 */

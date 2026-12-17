@@ -2650,3 +2650,7 @@ if (!result.success) {
 - `hai:ai:060-068`：Image，含下载地址拒绝、资源超限与总超时。
 - `hai:ai:900-906`：Memory。
 - `hai:ai:980-984`：A2A。
+
+### 判断断线后能否续读
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。旧任务按编号和创建时间派生。无事件时最早序号为最新序号加一。

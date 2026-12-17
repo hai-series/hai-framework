@@ -28,6 +28,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 功能说明
 
+断线续读用 `runner.eventsPage`。保存执行标识和最后序号，遇到 `cursorExpired` 时清空旧进度并从头重读。
+
 [查 API 清单](../../docs/usage/function/runner.md#api-reference)，包含调用入口、输入、返回值和用法。
 
 - 提交、查询、续读和取消：任务存在共享数据库里，页面断线后按执行编号或幂等键接着读。

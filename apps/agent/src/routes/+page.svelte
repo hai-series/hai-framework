@@ -162,6 +162,7 @@
   let messageInput = $state<HTMLTextAreaElement>()
   let observer: AbortController | undefined
   let cursor = 0
+  let executionToken: string | undefined
   let offset = 0
   let receipt: string | undefined
   let generation: string | undefined
@@ -380,6 +381,7 @@
     cursor = 0
     offset = 0
     receipt = undefined
+    executionToken = undefined
     generation = undefined
     fragment = 0
     showTasks = false
@@ -391,9 +393,10 @@
 
   function applyTaskView(result: TaskView, latest: boolean, receiptAware = false) {
     const tail = result.turns.at(-1)
-    const changedReceipt = tail?.receipt !== receipt
+    const changedReceipt = tail?.receipt !== receipt || result.executionToken !== executionToken || result.cursorExpired
     const restart = changedReceipt && cursor > 0
     if (changedReceipt) {
+      executionToken = result.executionToken
       receipt = tail?.receipt
       cursor = 0
       entries = []
@@ -462,6 +465,7 @@
       stopWatch = observeTask(id, {
         receipt,
         generation,
+        executionToken,
         sequence: cursor,
         fragment,
       }, (update) => {

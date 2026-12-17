@@ -221,6 +221,8 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 可信宿主可用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次发布应用界面事件。使用回调提供的会话、执行编号和信号绑定工具投递。等 `publish(tool, content)` 成功后再确认工具结果。运行时以 Runner 的正文顺序提交 `tool-display`，结束后关闭本轮投递。
 
+断线续读用 `scoped.tasks.eventsPage(taskId, after, limit, executionToken)`。保存 `executionToken` 与序号，`cursorExpired` 时重置本地内容并从 0 重读。
+
 受管工作台通过 `scoped.tasks.events(taskId, after, limit)` 按序号读取展示事件。原有流式文本、工具摘要和审批之上，Agent 提供内容时可出现 `thought`、`plan`、`commands`、`config` 和带 `content` 的工具更新。按工具 ID 合并更新。终端日志由可信服务端的 `acpPolicy.readTerminal` 提供，回调需核验当前主体、会话及已存在终端的归属。
 
 需要短期正文续传的可信宿主可设置 `acpPolicy.publishText`。回调收到 `executionId`、Worker `generation`、正整数 `sequence`、正文及取消信号。配置后从专用展示通道读取正文，Runner 仍保存工具、权限和最终结果。返回 `false` 或抛错会停止本轮的展示写入，正文出口不参与结算。内嵌展示使用 `tool-display.textOffset` 指明在完整正文中的字符位置。示例见 [Agent 双 Worker 部署](https://github.com/hai-series/hai-framework/blob/main/apps/agent/deploy/README.md)。

@@ -14,6 +14,8 @@ export interface HomeView {
 }
 
 export interface TaskView {
+  executionToken?: string
+  cursorExpired?: boolean
   task: AgentTask
   turns: AgentTurn[]
   generation?: string
