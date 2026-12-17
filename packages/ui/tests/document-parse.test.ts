@@ -155,6 +155,24 @@ describe('renderMarkdownDocument', () => {
     ])
   })
 
+  it('单行 JSON 代码块展示层展开为缩进多行，codeBlocks 保留原文', () => {
+    const result = ui.renderMarkdownDocument('```json\n{"a":1}\n```', { enableHighlight: false })
+    const html = result.blocks
+      .filter(block => block.kind === 'html')
+      .map(block => block.html)
+      .join('\n')
+
+    expect(html).toContain('{\n  &quot;a&quot;: 1\n}')
+    // 源码页签、运行与改写映射继续使用未格式化原文。
+    expect(result.codeBlocks).toEqual([
+      {
+        id: 'hai-md-code-1',
+        code: '{"a":1}',
+        language: 'json',
+      },
+    ])
+  })
+
   it('code/preview 切换模式下 mermaid 仍走代码块渲染以保留源码视图', () => {
     const result = ui.renderMarkdownDocument('```mermaid\nflowchart TD\n  A --> B\n```', {
       showCodePreviewToggle: true,

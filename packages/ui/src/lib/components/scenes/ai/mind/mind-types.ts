@@ -14,6 +14,8 @@ export interface AiMindMapNode {
   id: string
   /** 用户可见的纯文本节点内容。 */
   text: string
+  /** 引用脑图顶层标签定义的稳定 key。 */
+  tags?: string[]
   /** 按兄弟节点展示顺序排列的子节点。 */
   children: AiMindMapNode[]
 }
@@ -32,6 +34,8 @@ export interface AiMindMapData {
   kind: 'mind/v1'
   /** 首版支持的根分支布局。 */
   layout: 'right' | 'left' | 'both'
+  /** 全图共享标签定义。 */
+  tags?: Array<{ key: string, value: string, color: string }>
   /** 脑图唯一根节点。 */
   root: AiMindMapNode
 }

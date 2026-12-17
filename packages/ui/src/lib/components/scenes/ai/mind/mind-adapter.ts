@@ -1,7 +1,7 @@
 import type { AiMindMapData, AiMindMapNode } from './mind-types.js'
 
 /**
- * 画布引擎接受的最小节点形状，只保留 id、主题和子树。
+ * 画布引擎接受的最小节点形状，包含 id、主题、标签样式和子树。
  *
  * @example 模块内部上下文
  * ```ts
@@ -11,6 +11,7 @@ import type { AiMindMapData, AiMindMapNode } from './mind-types.js'
 interface EngineNode {
   id: string
   topic: string
+  tags?: Array<{ text: string, className: string, style: Record<string, string> }>
   children?: EngineNode[]
 }
 
@@ -25,7 +26,7 @@ interface EngineNode {
  */
 export function toMindElixirData(data: AiMindMapData): { nodeData: EngineNode, direction: 0 | 1 | 2 } {
   return {
-    nodeData: toEngineNode(data.root),
+    nodeData: toEngineNode(data.root, data.tags ?? []),
     direction: data.layout === 'left'
       ? 0
       : data.layout === 'both'
@@ -36,6 +37,7 @@ export function toMindElixirData(data: AiMindMapData): { nodeData: EngineNode, d
 
 /**
  * 从引擎快照提取项目支持的节点字段，折叠等视图状态不会进入持久化数据。
+ * 传入最近一次协议快照可保留引擎不存储的标签定义和节点引用。
  *
  * @example
  * ```ts
@@ -43,21 +45,43 @@ export function toMindElixirData(data: AiMindMapData): { nodeData: EngineNode, d
  * const data = ui.fromMindElixirData({ nodeData: { id: 'root', topic: '中心主题' } }, 'right')
  * ```
  */
-export function fromMindElixirData(value: unknown, layout: AiMindMapData['layout']): AiMindMapData {
+export function fromMindElixirData(value: unknown, layout: AiMindMapData['layout'], previous?: AiMindMapData): AiMindMapData {
   if (!isRecord(value) || !isRecord(value.nodeData))
     throw new TypeError('Mind Elixir returned an invalid map')
+  const root = fromEngineNode(value.nodeData)
   return {
     kind: 'mind/v1',
     layout,
-    root: fromEngineNode(value.nodeData),
+    ...(previous?.tags
+      ? { tags: previous.tags }
+      : {}),
+    root: previous?.tags
+      ? mergeNodeTags(root, previous.root)
+      : root,
   }
 }
 
-function toEngineNode(node: AiMindMapNode): EngineNode {
+function toEngineNode(node: AiMindMapNode, definitions: NonNullable<AiMindMapData['tags']>): EngineNode {
+  const tags = node.tags?.flatMap((key) => {
+    const index = definitions.findIndex(tag => tag.key === key)
+    const definition = definitions[index]
+    return definition
+      ? [
+          {
+            text: definition.value,
+            className: `mind-map-tag mind-map-tag-index-${index}`,
+            style: { backgroundColor: definition.color, color: '#FFFFFF' },
+          },
+        ]
+      : []
+  })
   return {
     id: node.id,
     topic: node.text,
-    children: node.children.map(toEngineNode),
+    ...(tags?.length
+      ? { tags }
+      : {}),
+    children: node.children.map(child => toEngineNode(child, definitions)),
   }
 }
 
@@ -76,4 +100,22 @@ function fromEngineNode(value: Record<string, unknown>): AiMindMapNode {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 引擎不保存协议扩展字段，按稳定节点 ID 合并最近快照中的标签引用。 */
+function mergeNodeTags(node: AiMindMapNode, previous: AiMindMapNode): AiMindMapNode {
+  const oldById = new Map<string, AiMindMapNode>()
+  const stack = [previous]
+  while (stack.length) {
+    const current = stack.pop()!
+    oldById.set(current.id, current)
+    stack.push(...current.children)
+  }
+  const next = [node]
+  while (next.length) {
+    const current = next.pop()!
+    current.tags = oldById.get(current.id)?.tags ?? []
+    next.push(...current.children)
+  }
+  return node
 }

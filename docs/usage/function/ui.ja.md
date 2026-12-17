@@ -733,6 +733,8 @@ const markdown = ui.resolveDocumentMarkdownContent('const count = 42', 'code', '
 | `codeViewCodeLabel / codeViewPreviewLabel` | `Code / Preview` | 文書モードのみ。切り替えが有効な場合の 2 つのラベルです。 |
 | `codePreviewHint` | `''` | 文書モードのみ。言語ラベル横の任意のテキストです。 |
 
+コードブロック表示：単一行の `json` フェンスは表示時に 2 スペースインデントの複数行へ展開します。整形がリテラルを書き換える場合（巨大整数の精度、`1e999` のオーバーフロー等）は原文を保持します。すべてのコードブロックの長い行は横スクロールではなく折り返し表示です。変わるのは表示とコピーのテキストのみで、`codeBlocks`、ソースタブ、実行と書き換えマッピングは原文を使います。
+
 #### 利用例：文書を解析してプレビューする
 
 テキスト、Markdown、表、文書データを表示し、必要に応じて編集、ダウンロード、引用操作に接続します。 詳細は[中国語の手順](ui.md#documents)を参照してください。
@@ -3126,7 +3128,7 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 #### AiDocumentEditor
 
-Markdown 文書を目次付きで読み、ツールバーからコピーやダウンロードができます。ホストが `markdown` を渡し、非公開文書では `remoteImages={false}` でネットワーク画像の読み込みを止めます。
+Markdown 文書を目次付きで読み、ツールバーからコピーやダウンロードができます。ホストが `markdown` を渡し、非公開文書では `remoteImages={false}` でネットワーク画像の読み込みを止めます。コードブロックは[解析オプション](#markdown-parse-options)に従い、単一行の JSON はインデント付き複数行へ展開、長い行は折り返し表示されます。ソースタブでは引き続き原文を編集します。
 
 ![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.png)
 
@@ -3140,6 +3142,8 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 #### AiMindMapEditor
 
 `mind/v1` のマインドマップを閲覧・編集します。ホストで検証済みの `mindMap` と `artifactId` を渡し、変更は `saveDraft` で保存します。ID を切り替えると前の成果物の編集履歴が消去されます。
+
+任意のトップレベル配列 `tags` に各タグの `key`、`value`、`color` を定義し、ノードの `tags` からキーで参照します。ツールバーでタグを管理し、選択中のノードに一括で設定できます。キャンバス上では Ctrl/Cmd + X、C、V で枝を切り取り、コピー、貼り付けでき、Ctrl/Cmd + D でその場に複製できます。移動ではノード ID が維持され、複製では枝全体に新しい ID が生成されます。
 
 ![AiMindMapEditor プレビュー](../images/ui-component-aimindmapeditor.png)
 
@@ -3165,7 +3169,7 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 
 #### MarkdownRenderer
 
-メッセージ、コメント、ヘルプで Markdown を表示します。この例では見出し、太字、リストを読み取り専用で表示します。
+メッセージ、コメント、ヘルプで Markdown を表示します。この例では見出し、太字、リストを読み取り専用で表示します。コードブロックは[解析オプション](#markdown-parse-options)に従い、単一行の JSON はインデント付き複数行へ展開、長い行は折り返し表示されます。
 
 ![MarkdownRenderer プレビュー](../images/ui-component-markdownrenderer.png)
 

@@ -4,7 +4,7 @@ import type { AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry, WorkspacePa
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { expectWorkbenchWidth } from './workbench-flow.js'
-import { fetchTaskSnapshot, fulfillTaskView, viewAfter } from './workspace-events.js'
+import { fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
 
 const title = '发布说明核对'
 const agent = {
@@ -68,7 +68,7 @@ async function installAcpFixture(page: Page) {
   }
 
   // 登录、创建任务和历史列表走实际服务。仅替换 ACP 回执与事件，避免外部模型影响截图和断言。
-  await page.route(url => url.pathname === '/api/workspace', async (route) => {
+  await page.route(url => url.pathname === '/api/workspace', guardRoute(async (route) => {
     const request = route.request()
     const query = new URL(request.url()).searchParams
     if (request.method() === 'GET') {
@@ -281,7 +281,7 @@ async function installAcpFixture(page: Page) {
       default:
         return route.continue()
     }
-  })
+  }))
   return { calls, approvalId, formId, linkId }
 }
 

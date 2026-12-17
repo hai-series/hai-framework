@@ -13,6 +13,7 @@ import {
   extractPlainTextFromTokens,
 } from './editor-markdown-extensions.js'
 import { highlightCode, isLanguageSupported } from './highlight.js'
+import { formatJsonCodeDisplay } from './markdown-parse.js'
 import { isMermaidLanguage } from './mermaid-render.js'
 import {
   escapeHtml,
@@ -330,10 +331,13 @@ function createRendererObject(
         ? rawLanguage
         : ''
 
+      // displayText 仅用于展示层：单行 JSON 展开为缩进多行；codeBlocks 仍保存原文。
+      const displayText = formatJsonCodeDisplay(rawLanguage, text)
+
       // highlighted is the final HTML for the code content.
       const highlighted = options.enableHighlight && highlightLanguage
-        ? highlightCode(text, highlightLanguage)
-        : escapeHtml(text)
+        ? highlightCode(displayText, highlightLanguage)
+        : escapeHtml(displayText)
 
       // codeBlockId is used by run/copy hooks and DOM bindings.
       const codeBlockId = `hai-md-code-${state.codeBlocks.length + 1}`

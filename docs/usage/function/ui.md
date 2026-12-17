@@ -1097,6 +1097,8 @@ const markdown = ui.resolveDocumentMarkdownContent('const count = 42', 'code', '
 | `codeViewCodeLabel / codeViewPreviewLabel` | `Code / Preview` | 仅文档模式。切换开启时的两项标签文本。 |
 | `codePreviewHint` | `''` | 仅文档模式。代码块语言标签旁的文字，默认不显示。 |
 
+代码块展示：单行 `json` 围栏在展示层展开为两空格缩进多行；格式化会改写字面量（如超大整数精度、`1e999` 溢出）时保持原文。所有代码块长行折行显示，不再横向滚动。仅影响渲染与复制文本，`codeBlocks`、源码页签、运行与改写映射仍使用原文。
+
 #### 场景：解析和预览文档内容
 
 输入 Markdown '# Hello'，输出安全 HTML 和文档模型。markdown 是页面 $state 字符串；表格 columns/rows 采用 AiTableEditor 的公开类型。下载动作由 actions 和 download 宿主回调提供，拒绝 Promise 时交给页面错误边界。
@@ -3791,7 +3793,7 @@ import { ui } from '@h-ai/ui'
 
 #### AiDocumentEditor
 
-阅读带目录的 Markdown 文档，可用工具栏复制或下载原文。示例中的 `markdown` 由宿主提供，私有文档通过 `remoteImages={false}` 停止加载网络图片。
+阅读带目录的 Markdown 文档，可用工具栏复制或下载原文。示例中的 `markdown` 由宿主提供，私有文档通过 `remoteImages={false}` 停止加载网络图片。代码块按[解析选项](#markdown-parse-options)展示：单行 JSON 展开缩进多行，长行折行，源码页签仍编辑原文。
 
 ![AiDocumentEditor 示例截图](../images/ui-component-aidocumenteditor.png)
 
@@ -3805,6 +3807,8 @@ import { ui } from '@h-ai/ui'
 #### AiMindMapEditor
 
 查看和编辑 `mind/v1` 脑图。把宿主校验后的 `mindMap` 和产物标识 `artifactId` 传入，节点变更会通过 `saveDraft` 交给宿主保存；更换标识会清理上个产物的编辑历史。
+
+可选的顶层 `tags` 保存全图标签定义（`key`、`value`、`color`），节点的 `tags` 按 `key` 引用标签。可在工具栏管理标签，或给选中节点批量设置标签。在画布中用 Ctrl/Cmd + X、C、V 剪切、复制、粘贴分支，用 Ctrl/Cmd + D 在原位创建副本。移动保留节点 ID，复制会为整棵分支生成新 ID。
 
 ![AiMindMapEditor 示例截图](../images/ui-component-aimindmapeditor.png)
 
@@ -3830,7 +3834,7 @@ import { ui } from '@h-ai/ui'
 
 #### MarkdownRenderer
 
-在消息、评论或帮助页面中呈现 Markdown。此例把标题、加粗和列表渲染为只读内容。
+在消息、评论或帮助页面中呈现 Markdown。此例把标题、加粗和列表渲染为只读内容。代码块按[解析选项](#markdown-parse-options)展示：单行 JSON 展开缩进多行，长行折行。
 
 ![MarkdownRenderer 示例截图](../images/ui-component-markdownrenderer.png)
 

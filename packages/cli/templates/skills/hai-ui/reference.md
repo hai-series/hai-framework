@@ -417,7 +417,7 @@ const p = ui.usePlatform()
 | `AiDocumentDownloadMenu` | AI 文档下载菜单              |
 | `AiDocumentEditor`   | AI 文档编辑器（支持 Mermaid、受控代码预览，以及 `fontSize` / `allowHtmlTags`） |
 | `AiTableEditor`      | 用 `tableData` 传入 `table_columns` 与 `table_rows`，通过 `ontablechange` 接收更新快照，通过 `ondownloadtable` 接管 CSV 下载 |
-| `AiMindMapEditor`    | mind/v1 脑图查看与编辑；支持布局切换、撤销重做、JSON 导入及 JSON/CSV/XLSX/XMind 导出 |
+| `AiMindMapEditor`    | mind/v1 脑图查看与编辑；支持节点标签管理、分支剪切与复制、布局切换、撤销重做、JSON 导入及 JSON/CSV/XLSX/XMind 导出 |
 
 > AI 场景组件使用 Shiki（纯 ESM）进行代码高亮，支持 27 种语言，通过 CSS 变量 `--hai-hl-*` 自定义颜色。无需额外安装 Shiki，已内置。`AiDocumentEditor` 默认只允许 Markdown 内置预览；HTML / JS / CSS 等高风险预览需要显式启用 `allowUnsafeCodePreview`，或通过 `oncoderun` 返回受控的预览结果。
 >
@@ -430,6 +430,7 @@ const p = ui.usePlatform()
 > - `fontSize`：支持 `number`（按 px）或 CSS 长度字符串（如 `1.125rem`）
 > - `allowHtmlTags`：默认关闭；开启后按安全白名单解析 `<b>` / `<i>` / `<u>` / `<mark>` 等标签，危险标签与属性仍会被消毒
 > - 原始 `<img>` 的 `width` / `height` 仅接受 1–99999 的正整数像素值；为延迟加载图片预留空间，避免文档锚点和布局跳变。百分比、负数、小数、事件属性及任意 `style` 仍被移除。
+> - 代码块：单行 `json` 围栏展示层展开为两空格缩进多行（格式化会改写字面量时保持原文），长行折行显示；复制按钮取展示文本，`codeBlocks`、源码页签与改写映射仍用原文。
 
 私有文档可以设置 `AiDocumentEditor remoteImages={false}`，网络图片显示替代文字，任意 HTML 运行预览和 Mermaid 显示源码。`onrewrite` 可拿到经核对的可选 `sourceRange`，位置相对于传入的 `content`。应用提交前应检查当前版本和原文片段。
 

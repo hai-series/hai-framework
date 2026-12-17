@@ -223,6 +223,38 @@ describe('parseMarkdown - 代码块', () => {
     expect(html).toContain('hai-md-code-block')
     expect(html).toContain('<pre><code')
   })
+
+  it('单行 JSON 代码块展示为两空格缩进多行，仅影响展示文本', () => {
+    const html = ui.parseMarkdown('```json\n{"a":1,"b":[2,3]}\n```', { enableHighlight: false })
+    expect(html).toContain('{\n  &quot;a&quot;: 1,\n  &quot;b&quot;: [\n    2,\n    3\n  ]\n}')
+  })
+
+  it('格式化后的单行 JSON 按多行渲染行结构', () => {
+    const html = ui.parseMarkdown('```json\n{"a":1}\n```')
+    expect((html.match(/class="line"/g) ?? []).length).toBe(3)
+  })
+
+  it('非法 JSON、多行原文与其他语言的单行代码保持原文', () => {
+    const invalid = ui.parseMarkdown('```json\n{not json}\n```', { enableHighlight: false })
+    expect(invalid).toContain('{not json}')
+
+    // 多行且带非常规缩进的 JSON 不做归一化，保持作者原文。
+    const multiline = ui.parseMarkdown('```json\n{\n     "a":1\n}\n```', { enableHighlight: false })
+    expect(multiline).toContain('{\n     &quot;a&quot;:1\n}')
+
+    const script = ui.parseMarkdown('```js\nconst a=1\n```', { enableHighlight: false })
+    expect(script).toContain('const a=1')
+  })
+
+  it('格式化会改写字面量的单行 JSON 放弃格式化，避免精度或溢出失真', () => {
+    const big = ui.parseMarkdown('```json\n{"id":1234567890123456789}\n```', { enableHighlight: false })
+    expect(big).toContain('1234567890123456789')
+    expect(big).not.toContain('1234567890123456800')
+
+    const overflow = ui.parseMarkdown('```json\n{"v":1e999}\n```', { enableHighlight: false })
+    expect(overflow).toContain('1e999')
+    expect(overflow).not.toContain('null')
+  })
 })
 
 // =============================================================================

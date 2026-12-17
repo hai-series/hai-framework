@@ -727,6 +727,8 @@ Both parsers accept optional `options`. Override only the fields you need.
 | `codeViewCodeLabel / codeViewPreviewLabel` | `Code / Preview` | Document mode only. Labels for the two views when the toggle is enabled. |
 | `codePreviewHint` | `''` | Document mode only. Optional text alongside the language label. |
 
+Code block display: single-line `json` fences expand into two-space-indented lines at display time; when formatting would rewrite a literal (for example big-integer precision or `1e999` overflow) the source text is kept. Long lines in all code blocks wrap instead of scrolling horizontally. Only the rendered and copied text changes; `codeBlocks`, the source tab, run and rewrite mapping keep the original text.
+
 #### Scenario: Parse and preview document content
 
 Pass text, Markdown, tables or document data to viewers and connect editing, downloads and citation actions. For extended examples, see the [Chinese walkthrough](ui.md#documents).
@@ -3120,7 +3122,7 @@ Offer Word, PDF, and Markdown exports from the same Markdown document. Pass the 
 
 #### AiDocumentEditor
 
-Read a Markdown document with an outline and use the toolbar to copy or download it. The host supplies `markdown` and sets `remoteImages={false}` to block network images for private documents.
+Read a Markdown document with an outline and use the toolbar to copy or download it. The host supplies `markdown` and sets `remoteImages={false}` to block network images for private documents. Code blocks follow the [parse options](#markdown-parse-options): single-line JSON expands into indented lines and long lines wrap; the source tab still edits the original text.
 
 ![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.png)
 
@@ -3134,6 +3136,8 @@ Read a Markdown document with an outline and use the toolbar to copy or download
 #### AiMindMapEditor
 
 View and edit a `mind/v1` mind map. Pass the validated `mindMap` and its `artifactId`, then use the host’s `saveDraft` callback to store edits. Changing the ID clears the previous artifact’s edit history.
+
+The optional top-level `tags` array defines each tag with a `key`, `value`, and `color`. Nodes reference tags by key. Use the toolbar to manage tags or apply them to selected nodes. On the canvas, use Ctrl/Cmd + X, C, or V to cut, copy, or paste branches, and Ctrl/Cmd + D to duplicate them in place. Moving a branch preserves its node IDs. Copying it generates fresh IDs throughout the branch.
 
 ![AiMindMapEditor Preview](../images/ui-component-aimindmapeditor.png)
 
@@ -3159,7 +3163,7 @@ Edit a structured table and receive updated snapshots. The host supplies `tableD
 
 #### MarkdownRenderer
 
-Display Markdown in messages, comments, or help pages. This example renders a heading, bold text, and a list as read-only content.
+Display Markdown in messages, comments, or help pages. This example renders a heading, bold text, and a list as read-only content. Code blocks follow the [parse options](#markdown-parse-options): single-line JSON expands into indented lines and long lines wrap.
 
 ![MarkdownRenderer Preview](../images/ui-component-markdownrenderer.png)
 
