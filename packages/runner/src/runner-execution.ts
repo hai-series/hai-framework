@@ -145,6 +145,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   const standby = new Map<string, { handle: WarmContainer, pool: RunnerWarmPool, available: boolean, transferred: () => void }>()
   // 只给连续空领的类别退避，续租、其他队列和清理仍按原周期执行。
   const contention = new Map<RunnerCategory, { delay: number, until: number }>()
+  let retryToolClaim = false
   let warmAt = 0
   const poolKey = (kind: string, key: string) => `${kind}:${key}`
   const stillUnconfirmed = async () => false
@@ -414,6 +415,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         execution.cancellation ??= Promise.resolve(core.ok(undefined))
         warmReclaim = stopLocalExecution(current, claim.reclaimId, execution).finally(() => {
           warmReclaim = undefined
+          retryToolClaim = true
         })
       }
       return
@@ -517,6 +519,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         logger.warn('Managed execution queue probe failed', { code: queued.error.code })
         return
       }
+      // 回收期间的空领不能让排队任务继续退避。即使回收在本轮领取途中完成，也先等下一轮重试再补热。
+      if (retryToolClaim) {
+        contention.delete('tool')
+        retryToolClaim = false
+      }
       for (const category of queued.data) {
         if (runtime.closingRequested)
           return
@@ -534,7 +541,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
           toolClaim = undefined
         }
       }
-      if (!runtime.closingRequested && !stoppingClaims && !warmReclaim && performance.now() >= warmAt) {
+      if (!runtime.closingRequested && !stoppingClaims && !warmReclaim && !retryToolClaim && performance.now() >= warmAt) {
         warmAt = performance.now() + Math.max(250, settings.pollMs)
         for (const pool of [
           ...pools.values(),
@@ -567,6 +574,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     publishAt = performance.now() + config.leaseMs / 3
     pruneNodesAt = 0
     contention.clear()
+    retryToolClaim = false
     sweepAt = 0
     pruneAt = 0
     warmAt = 0

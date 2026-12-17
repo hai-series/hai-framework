@@ -888,10 +888,13 @@ describe('isolated artifact export', () => {
         success: true,
         data: { status: 'succeeded', output: 'cold-result' },
       })
-      expect(await reldb.sql.get('SELECT state, warm_state FROM hai_runner_executions WHERE id = ?', [standby.data.id]))
+      // 一次回收就应让排队任务拿到额度，不能反复补热、再取消直到碰巧领到。
+      expect(await reldb.sql.query('SELECT id, state, warm_state FROM hai_runner_executions WHERE warm_state IS NOT NULL AND state <> \'running\''))
         .toEqual({
           success: true,
-          data: { state: 'cancelled', warm_state: 'ready' },
+          data: [
+            { id: standby.data.id, state: 'cancelled', warm_state: 'ready' },
+          ],
         })
       const { stdout: remaining } = await cli(engine, [
         'container',
