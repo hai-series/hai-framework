@@ -212,6 +212,11 @@
             "type": "string",
             "const": "postgresql"
           },
+          "schema": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z_]\\w{0,127}$"
+          },
           "operationLog": {
             "type": "object",
             "properties": {
@@ -1455,6 +1460,12 @@
                               "maxLength": 100,
                               "pattern": "^[\\w.-]+$"
                             },
+                            "nodeId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "pattern": "^[\\w.-]+$"
+                            },
                             "resources": {
                               "type": "object",
                               "properties": {
@@ -1864,6 +1875,12 @@
                               "maxLength": 100,
                               "pattern": "^[\\w.-]+$"
                             },
+                            "nodeId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "pattern": "^[\\w.-]+$"
+                            },
                             "resources": {
                               "type": "object",
                               "properties": {
@@ -2248,6 +2265,12 @@
                               ]
                             },
                             "environmentId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "pattern": "^[\\w.-]+$"
+                            },
+                            "nodeId": {
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 100,

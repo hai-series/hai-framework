@@ -528,6 +528,14 @@
     "constraint": "字符串；取值：auto | shared | user | task"
   },
   {
+    "name": "HAI_AI_ACP_AGENTS_0_DEFAULTS_EXECUTION_NODEID",
+    "module": "ai",
+    "path": "ai.acp.agents.0.defaults.execution.nodeId",
+    "description": "顶层任务的目标节点，需部署策略显式授权。",
+    "value": "",
+    "constraint": "字符串；最小字符数 1；最大字符数 100；正则 ^[\\w.-]+$"
+  },
+  {
     "name": "HAI_AI_ACP_AGENTS_0_DEFAULTS_EXECUTION_RESOURCES",
     "module": "ai",
     "path": "ai.acp.agents.0.defaults.execution.resources",
@@ -3430,6 +3438,14 @@
     "description": "数据库端口 - PostgreSQL 默认 5432 - MySQL 默认 3306",
     "value": "5432",
     "constraint": "整数；>= 1；<= 65535"
+  },
+  {
+    "name": "HAI_DB_SCHEMA",
+    "module": "db",
+    "path": "db.schema",
+    "description": "已创建的业务 schema。保留大小写，排除 PostgreSQL 系统名称。",
+    "value": "",
+    "constraint": "字符串；最大字符数 63；正则 ^[a-z_]\\w{0,127}$"
   },
   {
     "name": "HAI_DB_SQLITE",
