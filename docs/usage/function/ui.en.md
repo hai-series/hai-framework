@@ -727,7 +727,7 @@ Both parsers accept optional `options`. Override only the fields you need.
 | `codeViewCodeLabel / codeViewPreviewLabel` | `Code / Preview` | Document mode only. Labels for the two views when the toggle is enabled. |
 | `codePreviewHint` | `''` | Document mode only. Optional text alongside the language label. |
 
-Code block display: single-line `json` fences expand into two-space-indented lines at display time; when formatting would rewrite a literal (for example big-integer precision or `1e999` overflow) the source text is kept. Long lines in all code blocks wrap instead of scrolling horizontally. Only the rendered and copied text changes; `codeBlocks`, the source tab, run and rewrite mapping keep the original text.
+Single-line `json` blocks use two-space indentation for display and copying. The original text is kept if the input exceeds 65,536 UTF-16 code units, nesting exceeds 64 levels, the formatted output exceeds 262,144 code units, or formatting would change literals or keys. Long code lines wrap. The `codeBlocks` array, source tab, execution and rewrite mapping always use the original text.
 
 #### Scenario: Parse and preview document content
 

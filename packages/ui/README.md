@@ -36,6 +36,8 @@ pnpm add @h-ai/ui
 
 [ACP 交互控件](../../docs/usage/function/ui.md#acp-controls)从 `@h-ai/ui/acp` 或原 AI 场景入口导入，支持遮罩字段、受控外跳、懒加载、只读审批和计划操作。可渲染智能体思考、工具状态、文件差异、终端输出、任务计划、授权和询问，并提供会话、命令、配置与停止任务的操作入口。宿主负责提供当前数据、处理回调和落实权限。
 
+[Markdown 代码块](../../docs/usage/function/ui.md#markdown-parse-options)支持长行折行和单行 JSON 缩进预览。复制代码时使用显示文本，运行代码仍使用原文。
+
 <a id="代码工作区"></a>
 
 [代码工作区](../../docs/usage/function/ui.md#代码工作区)

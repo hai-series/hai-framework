@@ -246,6 +246,26 @@ describe('parseMarkdown - 代码块', () => {
     expect(script).toContain('const a=1')
   })
 
+  it('深层、超长或缩进后过大的 JSON 保留原文，字符串内的括号不计入深度', () => {
+    const render = (source: string) => ui.parseMarkdown(['```json', source, '```'].join('\n'), { enableHighlight: false })
+    const nested = (depth: number, value: string) => '['.repeat(depth) + value + ']'.repeat(depth)
+    for (const source of [
+      nested(65, '0'),
+      nested(1, `${'0,'.repeat(32768)}1`),
+      nested(50, `${'0,'.repeat(3000)}1`),
+    ])
+      expect(render(source)).toContain(source)
+
+    const brackets = '['.repeat(100)
+    expect(render(JSON.stringify([brackets]))).toContain(`[\n  &quot;${brackets}&quot;\n]`)
+  })
+
+  it('保留重复键、负零和有意使用的转义写法', () => {
+    const source = '{"x":1,"x":-0,"v":"\\u0061"}'
+    const html = ui.parseMarkdown(['```json', source, '```'].join('\n'), { enableHighlight: false })
+    expect(html).toContain(source.replaceAll('"', '&quot;'))
+  })
+
   it('格式化会改写字面量的单行 JSON 放弃格式化，避免精度或溢出失真', () => {
     const big = ui.parseMarkdown('```json\n{"id":1234567890123456789}\n```', { enableHighlight: false })
     expect(big).toContain('1234567890123456789')

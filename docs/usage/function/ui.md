@@ -1097,7 +1097,7 @@ const markdown = ui.resolveDocumentMarkdownContent('const count = 42', 'code', '
 | `codeViewCodeLabel / codeViewPreviewLabel` | `Code / Preview` | 仅文档模式。切换开启时的两项标签文本。 |
 | `codePreviewHint` | `''` | 仅文档模式。代码块语言标签旁的文字，默认不显示。 |
 
-代码块展示：单行 `json` 围栏在展示层展开为两空格缩进多行；格式化会改写字面量（如超大整数精度、`1e999` 溢出）时保持原文。所有代码块长行折行显示，不再横向滚动。仅影响渲染与复制文本，`codeBlocks`、源码页签、运行与改写映射仍使用原文。
+单行 `json` 代码块在预览和复制时使用两空格缩进。输入超过 65,536 个 UTF-16 码元、嵌套超过 64 层、缩进后超过 262,144 个码元，或格式化会改变原文的值或写法（如大整数、重复键）时，保留原文。代码长行自动折行。`codeBlocks`、源码页签、运行和改写映射始终使用原文。
 
 #### 场景：解析和预览文档内容
 

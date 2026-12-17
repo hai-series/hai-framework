@@ -68,8 +68,14 @@ function createTableCellAttrs(cell: Tokens.TableCell): string {
     : ''
 }
 
-/** 删除 JSON 文本中字符串之外的空白，用于校验展示格式化是否改写了字面量。 */
-function stripJsonWhitespaceOutsideStrings(source: string): string {
+/** 渲染和高亮前限制单行 JSON 的体积，避免深层嵌套在缩进时放大数千倍。 */
+const maxJsonInputLength = 64 * 1024
+const maxJsonDepth = 64
+const maxJsonDisplayLength = 256 * 1024
+
+/** 仅在字符串外统计层数、移除空白，保留转义字符供字面量往返校验。 */
+function compactJsonForDisplay(source: string): string | undefined {
+  let depth = 0
   let out = ''
   let inString = false
   let escaped = false
@@ -92,7 +98,15 @@ function stripJsonWhitespaceOutsideStrings(source: string): string {
       out += ch
       continue
     }
-    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+    if (ch === '[' || ch === '{') {
+      depth += 1
+      if (depth > maxJsonDepth)
+        return undefined
+    }
+    else if (ch === ']' || ch === '}') {
+      depth -= 1
+    }
+    if (ch === ' ' || ch === '\t') {
       continue
     }
     out += ch
@@ -103,7 +117,7 @@ function stripJsonWhitespaceOutsideStrings(source: string): string {
 /**
  * 单行 JSON 代码在展示层展开为两空格缩进，仅影响渲染与复制文本。
  *
- * 只处理单行且通过 JSON.parse 的 json 代码；解析失败、多行原文保持不变。
+ * 仅展开有效的单行 JSON。超出长度或嵌套限制时保留原文。
  * 格式化前后做去空白往返校验，任何字面量被改写（超大整数精度、1e999 溢出等）
  * 时放弃格式化。源码页签、运行与改写映射始终以原文为准。
  * @param language - 围栏语言标识，仅 json（忽略大小写）参与处理
@@ -120,13 +134,17 @@ export function formatJsonCodeDisplay(language: string | undefined, text: string
   if ((language ?? '').trim().toLowerCase() !== 'json') {
     return text
   }
-  const singleLine = text.trim()
-  if (!singleLine || /[\r\n]/.test(singleLine)) {
+  if (!text || text.length > maxJsonInputLength || /[\r\n]/.test(text))
     return text
-  }
+  const compact = compactJsonForDisplay(text)
+  if (!compact)
+    return text
   try {
-    const formatted = JSON.stringify(JSON.parse(singleLine) as unknown, null, 2)
-    return stripJsonWhitespaceOutsideStrings(formatted) === stripJsonWhitespaceOutsideStrings(singleLine)
+    const value: unknown = JSON.parse(text)
+    if (JSON.stringify(value) !== compact)
+      return text
+    const formatted = JSON.stringify(value, null, 2)
+    return formatted.length <= maxJsonDisplayLength
       ? formatted
       : text
   }

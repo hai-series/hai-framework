@@ -38,6 +38,8 @@ Open the [component gallery](../../docs/usage/function/ui.en.md#component-catalo
 
 [ACP controls](../../docs/usage/function/ui.en.md#acp-controls) use the AI scene entry point to show agent thoughts, tool status, diffs, terminal output, plans, permission requests, and elicitation. The controls also let users select sessions, commands, and configuration options or stop a task. The host supplies current data, handles callbacks, and enforces permissions.
 
+[Markdown code blocks](../../docs/usage/function/ui.en.md#markdown-parse-options) wrap long lines and indent single-line JSON for display and copying. Code execution uses the original source.
+
 Use the [image policy and Markdown source range](../../docs/usage/function/ui.en.md#private-document-media) to control image requests and map a selection to the source document.
 
 

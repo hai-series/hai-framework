@@ -38,6 +38,8 @@ pnpm add @h-ai/ui
 
 [ACP コントロール](../../docs/usage/function/ui.ja.md#acp-controls)は、AI シーンのエントリーポイントからエージェントの思考、ツールの状態、差分、ターミナル出力、計画、許可や入力のリクエストを表示します。セッション、コマンド、設定項目の選択やタスクの停止にも利用できます。ホストがデータ、コールバック、権限を管理します。
 
+[Markdown コードブロック](../../docs/usage/function/ui.ja.md#markdown-parse-options)では長い行を折り返し、単一行の JSON をインデントして表示します。コピーには表示テキスト、実行には原文を使います。
+
 [画像ポリシーと Markdown 原文の範囲](../../docs/usage/function/ui.ja.md#private-document-media)で画像の通信を制御し、ユーザーが選択した原文を特定できます。
 
 
