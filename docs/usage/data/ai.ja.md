@@ -1088,3 +1088,7 @@ decision がないので未承認で、期限経過も同意を意味しませ�
   "metadata": { "filename": "shipping.txt", "charCount": 41 }
 }
 ```
+
+### ノードの認可と応答の再送
+
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。

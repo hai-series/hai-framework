@@ -1088,3 +1088,7 @@ The following `data` comes from a local `ai.file.parse` call for `shipping.txt`.
   "metadata": { "filename": "shipping.txt", "charCount": 41 }
 }
 ```
+
+### Node authorization and reply retries
+
+Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.

@@ -171,6 +171,7 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           },
         },
         acpPolicy: {
+          allowNode: (_scope, _agent, node) => node === 'acp-e2e-node',
           interactiveElicitation: true,
           readTerminal: async (scope, _session, terminalId) => scope.userId === 'alice' && terminalId === 'terminal-1'
             ? {
@@ -325,7 +326,10 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         output: { text: 'user' },
         effectiveOptions: { resolvedMode: 'user' },
       })
-      const review = value(await alice.sessions.create({ agentId: 'fixture' }))
+      const review = value(await alice.sessions.create({
+        agentId: 'fixture',
+        execution: { nodeId: 'acp-e2e-node' },
+      }))
       const queued = value(await review.submit({
         prompt: 'timeline',
         idempotencyKey: 'timeline-1',
@@ -457,13 +461,17 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         action: 'accept',
         content: { choice: 'invalid' },
       })).toMatchObject({ success: false })
-      value(await alice.elicitations.respond(elicitationId!, {
+      const formReceipt = value(await alice.elicitations.respond(elicitationId!, {
         action: 'accept',
         content: { choice: 'large' },
       }))
       expect(value(await answering)).toMatchObject({
         output: { text: 'large' },
       })
+      expect(value(await alice.elicitations.respond(elicitationId!, {
+        action: 'accept',
+        content: { choice: 'large' },
+      }))).toEqual(formReceipt)
       expect(await alice.elicitations.respond(elicitationId!, { action: 'cancel' })).toMatchObject({ success: false })
       const cancelled = value(await review.submit({ prompt: 'elicitation', idempotencyKey: 'form-cancel' }))
       let cancelledId: string | undefined
@@ -519,13 +527,20 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
       })
       await expect.poll(() => approvalId).toBeDefined()
       expect(await bob.approvals.respond(approvalId!, 'allow-session')).toMatchObject({ success: false })
-      value(await alice.approvals.respond(approvalId!, 'allow-session'))
+      const replies = await Promise.all([
+        alice.approvals.respond(approvalId!, 'allow-session'),
+        alice.approvals.respond(approvalId!, 'allow-session'),
+      ])
+      const receipt = value(replies[0])
+      expect(value(replies[1])).toEqual(receipt)
       expect(value(await waiting)).toMatchObject({
         output: { text: 'once' },
       })
       expect(value(await review.prompt('approval'))).toMatchObject({
         output: { text: 'once' },
       })
+      expect(value(await alice.approvals.respond(approvalId!, 'allow-session'))).toEqual(receipt)
+      expect(await alice.approvals.respond(approvalId!, 'deny')).toMatchObject({ success: false })
       const rules = value(await alice.approvals.rules())
       expect(rules).toMatchObject([
         { sessionId: review.id, summary: 'Read project' },

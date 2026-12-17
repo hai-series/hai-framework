@@ -2654,3 +2654,7 @@ if (!result.success) {
 ### 判断断线后能否续读
 
 `scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。旧任务按编号和创建时间派生。无事件时最早序号为最新序号加一。
+
+### 节点授权与重复回复
+
+可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。

@@ -1880,3 +1880,7 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 ### 切断後の再開
 
 `scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 削除後に同じキーで再投入すると実行識別子は変わります。旧データは ID と作成日時から算出します。イベントが残っていない場合の最小値は最新連番に 1 を加えた値です。
+
+### ノードの認可と応答の再送
+
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。

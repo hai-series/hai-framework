@@ -57,6 +57,8 @@ function backOffPoll(interval: number) {
  * ```
  */
 export interface ACPPlatformPolicy {
+  /** 指定节点必须经受信任的部署策略批准。共享模式同时核对共享主体。 */
+  allowNode?: (scope: RunnerScope, agentId: string, nodeId: string) => boolean | Promise<boolean>
   /** 只接受已由应用确认的主体和 Agent。默认禁止完全访问。 */
   allowFullAccess?: (scope: RunnerScope, agentId: string) => boolean | Promise<boolean>
   /** 授予显式单轮任务控制专属 Rootless Podman 的权限。默认拒绝。 */
@@ -155,6 +157,7 @@ interface ApprovalRecord {
   scope: RunnerScope
   sessionId: string
   deadline: number
+  receipt?: { digest: string, acceptedAt: number, type: 'approval' | 'elicitation' }
   decision?: ACPApprovalDecision
   elicitation?: {
     mode: 'form' | 'url'
@@ -288,10 +291,8 @@ function permissionScopeKey(scope: RunnerScope) {
   return hash(JSON.stringify({ tenantId: scope.tenantId, userId: scope.userId }))
 }
 
-function canonicalToolInput(value: unknown): string | undefined {
-  if (value === undefined || value === null)
-    return undefined
-  const sorted = JSON.stringify(value, (_key, item: unknown) => {
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) => {
     if (item && typeof item === 'object' && !Array.isArray(item)) {
       return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b
         ? -1
@@ -301,6 +302,12 @@ function canonicalToolInput(value: unknown): string | undefined {
     }
     return item
   })
+}
+
+function canonicalToolInput(value: unknown): string | undefined {
+  if (value === undefined || value === null)
+    return undefined
+  const sorted = canonicalJson(value)
   return Buffer.byteLength(sorted) <= maxPermissionInputBytes
     ? sorted
     : undefined
@@ -429,6 +436,71 @@ export function createACPPlatform(deps: {
   let maintenanceTimer: NodeJS.Timeout | undefined
   let maintenancePending: Promise<void> | undefined
 
+  // 已接收的答复仅供原执行读取。消费后移除答案和表单定义，保留 24 小时的去重凭据。
+  async function releaseInteraction(id: string, version?: string) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await approvals.readVersioned(id)
+      if (!current || (version !== undefined && version !== current.version))
+        return
+      const { receipt, sessionId, scope } = current.data
+      const deadline = (receipt?.acceptedAt ?? 0) + 86_400_000
+      if (receipt && deadline > await approvals.currentTime()) {
+        if (await approvals.compareAndSwap(id, {
+          expectedVersion: current.version,
+          data: { scope, sessionId, deadline, receipt },
+        })) {
+          return
+        }
+      }
+      else if (await approvals.removeIfUnchanged?.(id, current.version)) {
+        return
+      }
+    }
+  }
+
+  async function answer(subject: RunnerScope, id: string, decision: ACPApprovalDecision | z.output<typeof elicitationDecisionSchema>) {
+    const type = typeof decision === 'string'
+      ? 'approval'
+      : 'elicitation'
+    const digest = hash(canonicalJson([id, type, decision]))
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const previous = await approvals.readVersioned(id)
+      if (!previous || permissionScopeKey(previous.data.scope) !== permissionScopeKey(subject))
+        throw new ACPFailure('missing')
+      const { receipt, elicitation, deadline } = previous.data
+      const acceptedAt = await approvals.currentTime()
+      if (receipt) {
+        if (receipt.type !== type || acceptedAt >= receipt.acceptedAt + 86_400_000)
+          throw new ACPFailure('missing')
+        if (receipt.digest !== digest)
+          throw new ACPFailure('conflict')
+        return { id, acceptedAt: receipt.acceptedAt }
+      }
+      if (!!elicitation !== (type === 'elicitation'))
+        throw new ACPFailure('missing')
+      if (previous.data.decision || elicitation?.decision || acceptedAt >= deadline)
+        throw new ACPFailure('conflict')
+      const updated: ApprovalRecord = {
+        ...previous.data,
+        receipt: { digest, acceptedAt, type },
+      }
+      if (typeof decision === 'string') {
+        updated.decision = decision
+      }
+      else if (elicitation) {
+        if (decision.action === 'accept' && (elicitation.mode === 'url'
+          ? decision.content !== undefined
+          : !elicitation.form || !validElicitationContent(elicitation.form, decision.content ?? {}))) {
+          throw new ACPFailure('invalid')
+        }
+        updated.elicitation = { ...elicitation, decision }
+      }
+      if (await approvals.compareAndSwap(id, { expectedVersion: previous.version, data: updated, notAfter: deadline }))
+        return { id, acceptedAt }
+    }
+    throw new ACPFailure('conflict')
+  }
+
   async function maintainApprovals() {
     if (!approvals.queryKeys || !approvals.removeIfUnchanged || !grants.queryKeys || !grants.removeIfUnchanged)
       return
@@ -447,11 +519,10 @@ export function createACPPlatform(deps: {
         limit: 64,
       }),
     ])
-    const removeApproval = approvals.removeIfUnchanged.bind(approvals)
     const removeGrant = grants.removeIfUnchanged.bind(grants)
     // 每批限制行数，并核对版本，避免删除刚重新批准的同 ID 规则。
     for (const entry of expiredApprovals)
-      await removeApproval(entry.id, entry.version)
+      await releaseInteraction(entry.id, entry.version)
     for (const entry of expiredGrants)
       await removeGrant(entry.id, entry.version)
   }
@@ -473,6 +544,8 @@ export function createACPPlatform(deps: {
     const service = getRunner()
     const input = platformRequestSchema.parse(request)
     const agent = await deps.getAgent(input.agentId)
+    if (input.execution?.nodeId && checkAccess && !await policy?.allowNode?.(scope, agent.id, input.execution.nodeId))
+      throw new ACPFailure('missing', { parameter: 'execution.nodeId' })
     const adapter = Object.hasOwn(deps.adapters, agent.adapter)
       ? deps.adapters[agent.adapter]
       : undefined
@@ -966,6 +1039,7 @@ export function createACPPlatform(deps: {
     if (approval === 'never')
       return denied
     const approvalId = randomUUID()
+    let status: 'approved' | 'denied' | 'expired' | 'cancelled' = 'expired'
     const deadline = now + effective.limits.approvalTimeoutMs
     await approvals.save(approvalId, {
       scope: binding.scope,
@@ -984,6 +1058,7 @@ export function createACPPlatform(deps: {
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const current = await approvals.get(approvalId)
         if (current?.decision) {
+          status = 'denied'
           if (current.decision === 'deny')
             return denied
           const fresh = await policy.resolvePermission(binding.scope, sessionId, request.toolCall)
@@ -1007,6 +1082,7 @@ export function createACPPlatform(deps: {
               expires: now + 30 * 86_400_000,
             })
           }
+          status = 'approved'
           return once
         }
         await delay(interval, undefined, { signal: context.signal }).catch(() => {})
@@ -1015,7 +1091,10 @@ export function createACPPlatform(deps: {
       return denied
     }
     finally {
-      await approvals.remove(approvalId)
+      await releaseInteraction(approvalId)
+      if (context.signal.aborted)
+        status = 'cancelled'
+      await context.emit({ type: 'approval-resolved', approvalId, status })
     }
   }
 
@@ -1086,7 +1165,7 @@ export function createACPPlatform(deps: {
       return { action: 'cancel' }
     }
     finally {
-      await approvals.remove(id)
+      await releaseInteraction(id)
     }
   }
 
@@ -1758,6 +1837,7 @@ export function createACPPlatform(deps: {
           ...(singleTurn && effective.resolvedMode === 'task' && { singleTurnSession: id }),
         }),
         environmentId: effective.environmentId,
+        nodeId: workerRequest.execution?.nodeId,
         resources: effective.resources,
         queueTimeoutMs: effective.limits.queueTimeoutMs,
         runTimeoutMs: singleTurn && effective.resolvedMode === 'task'
@@ -2107,16 +2187,7 @@ export function createACPPlatform(deps: {
           ].includes(decision)) {
             throw new ACPFailure('invalid')
           }
-          const previous = await approvals.readVersioned(approvalId)
-          if (!previous || previous.data.elicitation || previous.data.scope.tenantId !== subject.tenantId || previous.data.scope.userId !== subject.userId)
-            throw new ACPFailure('missing')
-          if (previous.data.decision || !await approvals.compareAndSwap(approvalId, {
-            expectedVersion: previous.version,
-            data: { ...previous.data, decision },
-            notAfter: previous.data.deadline,
-          })) {
-            throw new ACPFailure('conflict')
-          }
+          return answer(subject, approvalId, decision)
         }),
       },
       elicitations: {
@@ -2133,27 +2204,7 @@ export function createACPPlatform(deps: {
         respond: (id: string, input: z.input<typeof elicitationDecisionSchema>) => protectedCall(async () => {
           const subject = scope()
           const decision = elicitationDecisionSchema.parse(input)
-          const previous = await approvals.readVersioned(id)
-          const pending = previous?.data.elicitation
-          if (!previous || !pending || previous.data.scope.tenantId !== subject.tenantId || previous.data.scope.userId !== subject.userId)
-            throw new ACPFailure('missing')
-          if (decision.action === 'accept') {
-            if (pending.mode === 'url'
-              ? decision.content !== undefined
-              : !pending.form || !validElicitationContent(pending.form, decision.content ?? {})) {
-              throw new ACPFailure('invalid')
-            }
-          }
-          if (pending.decision || !await approvals.compareAndSwap(id, {
-            expectedVersion: previous.version,
-            data: {
-              ...previous.data,
-              elicitation: { ...pending, decision },
-            },
-            notAfter: previous.data.deadline,
-          })) {
-            throw new ACPFailure('conflict')
-          }
+          return answer(subject, id, decision)
         }),
       },
       tasks: {

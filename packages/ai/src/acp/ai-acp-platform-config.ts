@@ -29,6 +29,8 @@ export const platformOptionsSchema = z.strictObject({
     mode: z.enum(['auto', 'shared', 'user', 'task']).optional(),
     /** 允许使用的已登记环境 ID。 */
     environmentId: id.optional(),
+    /** 顶层任务的目标节点，需部署策略显式授权。 */
+    nodeId: id.optional(),
     /** 在环境资源上限内请求的资源。 */
     resources: z.strictObject({
       /** CPU 核心数。 */

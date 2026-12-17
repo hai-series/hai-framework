@@ -67,6 +67,24 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
 afterEach(async () => ai.close())
 
 describe('managed ACP planning', () => {
+  it('默认禁止指定 Worker，只有策略批准的节点才会透传给顶层任务', async () => {
+    const runner = await initialize({
+      allowNode: (subject, agentId, node) => subject.userId === 'alice' && agentId === 'assistant' && node === 'east',
+    })
+    const scoped = ai.acp.scoped(scope)
+    const request = {
+      agentId: 'assistant',
+      execution: { mode: 'task' as const, nodeId: 'east' },
+    }
+    expect((await scoped.plan({
+      ...request,
+      execution: { nodeId: 'west' },
+    })).success).toBe(false)
+    expect((await scoped.plan(request)).success).toBe(true)
+    await scoped.sessions.create(request)
+    expect(runner.submit).toHaveBeenCalledWith(expect.objectContaining({ nodeId: 'east' }))
+  })
+
   it.each(['count', 'page'] as const)('surfaces a database failure in the approval %s query', async (stage) => {
     await initialize()
     const approvals = ai.acp.scoped(scope).approvals
