@@ -18,9 +18,14 @@ test('仅在原页面导航后容忍已释放响应，页面存活时暴露同�
   const response = await page.request.get('/')
   await response.dispose()
   await expect(guardRoute(() => response.body())(route)).rejects.toThrow('Response has been disposed')
+  await expect(guardRoute(() => response.json())(route)).rejects.toThrow('Response has been disposed')
   await expect(guardRoute(async () => {
     await page.reload()
     return response.body()
+  })(route)).resolves.toBeUndefined()
+  await expect(guardRoute(async () => {
+    await page.reload()
+    return response.json()
   })(route)).resolves.toBeUndefined()
   await expect(guardRoute(async () => {
     await page.reload()

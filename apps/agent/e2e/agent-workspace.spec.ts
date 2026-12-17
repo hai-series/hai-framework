@@ -4,7 +4,9 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
+import { drainWorkspaceRoutes, fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
+
+test.afterEach(drainWorkspaceRoutes)
 
 async function signup(page: Page, username: string) {
   await page.goto('/')

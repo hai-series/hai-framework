@@ -3,7 +3,9 @@ import type { AgentTurn } from '../src/lib/workspace.js'
 import { expect, test } from '@playwright/test'
 import { chartActivity, chartSnapshot } from '../src/lib/genui.js'
 import { sendSchema } from '../src/lib/workspace.js'
-import { fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
+import { drainWorkspaceRoutes, fetchTaskSnapshot, fulfillTaskView, guardRoute, viewAfter } from './workspace-events.js'
+
+test.afterEach(drainWorkspaceRoutes)
 
 test('固定数据下用同一个聊天组件显示实时图表并恢复归档快照', async ({ page, context }, testInfo) => {
   const receipt = 'genui-browser-fixture'

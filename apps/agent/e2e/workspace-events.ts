@@ -1,4 +1,4 @@
-import type { APIResponse, Frame, Route } from '@playwright/test'
+import type { APIResponse, Frame, Page, Route } from '@playwright/test'
 import type { TaskView } from '../src/lib/client.js'
 
 export function viewAfter(route: Route) {
@@ -35,7 +35,7 @@ export function fulfillTaskView(route: Route, response: APIResponse, view: TaskV
 function isRouteLifecycleGoneError(error: unknown): boolean {
   if (!(error instanceof Error))
     return false
-  const message = error.message.split('\n', 1)[0]!.replace(/^(?:route\.(?:fetch|fulfill|continue)|apiResponse\.body): /i, '')
+  const message = error.message.split('\n', 1)[0]!.replace(/^(?:route\.(?:fetch|fulfill|continue)|apiResponse\.(?:body|json)): /i, '')
   return [
     'Response has been disposed',
     'Fetch response has been disposed',
@@ -43,6 +43,11 @@ function isRouteLifecycleGoneError(error: unknown): boolean {
     'Target page, context or browser has been closed',
     'Frame was detached',
   ].includes(message)
+}
+
+/** 在 Playwright 释放页面和响应前停止拦截，等待已经开始的轮询处理完毕。 */
+export async function drainWorkspaceRoutes({ page }: { page: Page }): Promise<void> {
+  await page.unrouteAll({ behavior: 'wait' })
 }
 
 /** 仅在请求所属页面关闭或同一帧已导航、移除时容忍已释放的请求。 */
