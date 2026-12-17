@@ -65,6 +65,8 @@ export interface ACPClientOptions {
 export interface ACPAgentAdapter {
   /** 仅已验证无原生越权入口、能安全隔离并关闭会话的适配器可声明。 */
   sharedSessions?: true
+  /** 原生通道确认当前轮已接收后才能返回 true。缺少该能力时受管服务会排队续轮。 */
+  steer?: (command: { sessionId: string, taskId: string, commandId: string, text: string, signal: AbortSignal }) => Promise<boolean>
   /** 验证原生扩展并返回实际生效的选项。 */
   nativeOptions?: z.ZodType<Record<string, import('@h-ai/runner').RunnerJson>>
   /**

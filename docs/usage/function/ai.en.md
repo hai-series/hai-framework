@@ -1882,3 +1882,9 @@ Check `result.success` before reading `data`. Compare `result.error.code` with o
 ### Node authorization and reply retries
 
 Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+
+### Steering a running session
+
+Read owner.generation with tasks.get and executionToken with tasks.eventsPage. Retry `session.steer({ taskId, generation, executionToken, commandId, text })` unchanged to check delivery. A different payload conflicts. The returned taskId tracks a separate control task. Runner retention governs commands. The steering lookup index expires after 24 hours.
+
+An adapter with a native steer hook must return true only after delivery. The mode advances from `pending_worker_ack` to `injected_native`. This requires a spare control slot. Without the hook, `queued_next_turn` runs a new prompt after success. Cancellation or worker loss prevents continuation. Single-turn sessions reject queueing.

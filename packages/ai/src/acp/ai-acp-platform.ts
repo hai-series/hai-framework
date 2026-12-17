@@ -31,6 +31,13 @@ const submitTurnSchema = turnSchema.extend(platformRunSchema.pick({ prompt: true
   .extend({
     idempotencyKey: platformRunSchema.shape.idempotencyKey.unwrap(),
   })
+const steerSchema = z.strictObject({
+  taskId: z.string().regex(/^[a-f0-9]{64}$/u),
+  generation: z.string().uuid(),
+  executionToken: z.string().regex(/^[a-f0-9]{32}$/u),
+  commandId: submitTurnSchema.shape.idempotencyKey,
+  text: z.string().min(1).max(16384),
+})
 const historySummaryMaxBytes = 8192
 const historySchema = z.string().trim().min(1).refine(value => Buffer.byteLength(value) <= historySummaryMaxBytes)
 const openOptionsSchema = z.strictObject({
@@ -236,6 +243,16 @@ export type ACPTurnOptions = ACPRunObserver & Pick<ACPPlatformRequest, 'context'
 export type ACPSubmitTurn = z.input<typeof submitTurnSchema>
 
 /**
+ * 追加到指定执行的一条指令。执行标识来自 eventsPage，代次来自 tasks.get 的 owner。
+ * @example
+ * ```ts
+ * import type { ACPSteerCommand } from '@h-ai/ai'
+ * function retry(command: ACPSteerCommand) { return command.commandId }
+ * ```
+ */
+export type ACPSteerCommand = z.input<typeof steerSchema>
+
+/**
  * 持久的会话绑定只保存引用和调用配置。
  * @example 模块内部上下文
  * ```ts
@@ -264,6 +281,7 @@ interface SessionBinding {
 interface WorkerConnection {
   connection: ACPConnection
   sessions: Map<string, ReturnType<ACPConnection['channel']>>
+  prompts: Map<string, { taskId: string, signal: AbortSignal }>
   busy: Set<string>
   toolBindings: Map<string, { revoke: () => void | Promise<void>, signal: AbortSignal }>
   signal: AbortSignal
@@ -427,7 +445,7 @@ export function createACPPlatform(deps: {
   const intents = deps.store.createRelStore<{ fingerprint: string }>('hai_ai_acp_managed_requests', maintenanceIndex)
   const approvals = deps.store.createRelStore<ApprovalRecord>('hai_ai_acp_managed_approvals', maintenanceIndex)
   const grants = deps.store.createRelStore<PermissionGrant>('hai_ai_acp_managed_grants', maintenanceIndex)
-  const receipts = deps.store.createRelStore<{ scope: RunnerScope, workerScope: RunnerScope }>('hai_ai_acp_managed_receipts', maintenanceIndex)
+  const receipts = deps.store.createRelStore<{ scope: RunnerScope, workerScope: RunnerScope, sessionId?: string, workerId?: string, steerUntil?: number }>('hai_ai_acp_managed_receipts', maintenanceIndex)
   const workers = new Map<string, WorkerConnection>()
   const localWorkers = new Map<string, Promise<void>>()
   const owned = new Map<string, RunnerScope>()
@@ -519,6 +537,16 @@ export function createACPPlatform(deps: {
         limit: 64,
       }),
     ])
+    if (receipts.queryKeys && receipts.removeIfUnchanged) {
+      const due = await receipts.queryKeys({
+        where: {
+          steerUntil: { $lte: now },
+        },
+        limit: 64,
+      })
+      for (const entry of due)
+        await receipts.removeIfUnchanged(entry.id, entry.version)
+    }
     const removeGrant = grants.removeIfUnchanged.bind(grants)
     // 每批限制行数，并核对版本，避免删除刚重新批准的同 ID 规则。
     for (const entry of expiredApprovals)
@@ -908,6 +936,7 @@ export function createACPPlatform(deps: {
       connection,
       sessions: new Map(),
       busy: new Set(),
+      prompts: new Map(),
       toolBindings: new Map(),
       signal: context.signal,
       nativeIds: new Map(),
@@ -1177,6 +1206,59 @@ export function createACPPlatform(deps: {
     if (!worker)
       throw new ACPFailure('closed')
     const id = command.sessionId
+    if (command.op === 'steer') {
+      const target = steerSchema.parse(command.target)
+      const state = await bindings.get(id)
+      if (!state || state.closed || state.workerId !== context.parentId || target.generation !== context.owner.generation
+        || permissionScopeKey(state.workerScope) !== permissionScopeKey(context.scope)) {
+        throw new ACPFailure('conflict')
+      }
+      const source = await receipts.get(target.taskId)
+      if (source?.sessionId !== id || source.workerId !== state.workerId || permissionScopeKey(source.scope) !== permissionScopeKey(state.scope))
+        throw new ACPFailure('missing')
+      const { agent } = await plan(state.scope, state.request)
+      const adapter = deps.adapters[agent.adapter]
+      const original = unwrap(await getRunner().eventsPage(context.scope, target.taskId, 0, 1, target.executionToken))
+      if (original.executionToken !== target.executionToken)
+        throw new ACPFailure('conflict')
+      if (command.native) {
+        const prompt = worker.prompts.get(id)
+        const sessionId = worker.nativeIds.get(id)
+        if (!sessionId || !prompt || prompt.taskId !== target.taskId || original.state !== 'running' || !adapter?.steer)
+          throw new ACPFailure('closed')
+        const signal = AbortSignal.any([context.signal, prompt.signal, worker.signal])
+        signal.throwIfAborted()
+        const accepted = await adapter.steer({
+          sessionId,
+          taskId: target.taskId,
+          commandId: target.commandId,
+          text: target.text,
+          signal,
+        })
+        if (accepted !== true)
+          throw new ACPFailure('unsupported')
+        return { mode: 'injected_native' }
+      }
+      // 通用协议只允许串行 prompt。原轮取消或失联时不继续执行。
+      if (state.singleTurn)
+        throw new ACPFailure('unsupported')
+      for (;;) {
+        const task = unwrap(await getRunner().get(context.scope, target.taskId))
+        if (task.owner?.generation !== target.generation || (task.status !== 'running' && task.status !== 'succeeded'))
+          throw new ACPFailure('closed')
+        if (task.status === 'succeeded' && !worker.busy.has(id)) {
+          const latest = unwrap(await getRunner().eventsPage(context.scope, target.taskId, 0, 1, target.executionToken))
+          if (latest.executionToken !== target.executionToken || latest.state !== 'succeeded')
+            throw new ACPFailure('conflict')
+          if (!worker.busy.has(id))
+            break
+        }
+        await delay(100, undefined, { signal: context.signal })
+      }
+      context.signal.throwIfAborted()
+      command.op = 'prompt'
+      command.prompt = target.text
+    }
     if (worker.busy.has(id))
       return { error: 'busy' }
     worker.busy.add(id)
@@ -1662,6 +1744,7 @@ export function createACPPlatform(deps: {
         })
         acceptsDisplay = toolDisplay !== undefined
       }
+      worker.prompts.set(id, { taskId: context.id, signal: turnSignal })
       const response = await channel.prompt([
         ...supplement,
         ...skills,
@@ -1673,7 +1756,7 @@ export function createACPPlatform(deps: {
             ]
           : []),
         ...prompt,
-      ], turnSignal)
+      ], turnSignal).finally(() => worker.prompts.delete(id))
       acceptsDisplay = false
       if (toolSignal?.aborted)
         return { error: 'closed' }
@@ -1931,7 +2014,11 @@ export function createACPPlatform(deps: {
         runTimeoutMs: effective.limits.runTimeoutMs,
       }
       const accepted = unwrap(await service.submit(request))
-      await receipts.save(accepted.id, { scope: state.scope, workerScope: state.workerScope })
+      await receipts.save(accepted.id, {
+        scope: state.scope,
+        workerScope: state.workerScope,
+        ...(op === 'prompt' && { sessionId: id, workerId: state.workerId }),
+      })
       return {
         taskId: accepted.id,
         sessionId: id,
@@ -2003,6 +2090,68 @@ export function createACPPlatform(deps: {
           return terminal(worker)
             ? 'expired' as const
             : 'active' as const
+        }),
+        /**
+         * 追加指令并查询投递结果。使用完全相同的命令重试，返回的 taskId 可跟踪续轮。
+         * @example
+         * ```ts
+         * import { ai } from '@h-ai/ai'
+         * import type { ACPSteerCommand } from '@h-ai/ai'
+         * async function guide(id: string, command: ACPSteerCommand) {
+         *   const session = await ai.acp.scoped({ tenantId: 'team', userId: 'alice' }).sessions.get(id)
+         *   if (session.success) return session.data.steer(command)
+         * }
+         * ```
+         */
+        steer: (command: ACPSteerCommand) => protectedCall(async () => {
+          const target = steerSchema.parse(command)
+          const state = await binding(id)
+          const original = await receipts.get(target.taskId)
+          if (!original || original.sessionId !== id || original.workerId !== state.workerId || permissionScopeKey(original.scope) !== permissionScopeKey(state.scope))
+            throw new ACPFailure('missing')
+          const service = getRunner()
+          const { effective, agent } = await plan(state.scope, state.request)
+          const native = !!deps.adapters[agent.adapter]?.steer
+          if (!native && state.singleTurn)
+            throw new ACPFailure('unsupported')
+          const key = hash(canonicalJson([
+            'steer',
+            id,
+            target.taskId,
+            target.executionToken,
+            target.commandId,
+          ]))
+          const previous = unwrap(await service.find(state.workerScope, controlKind, key))
+          if (!previous) {
+            const task = unwrap(await service.get(state.workerScope, target.taskId))
+            const page = unwrap(await service.eventsPage(state.workerScope, target.taskId, 0, 1))
+            if (state.closed || task.status !== 'running' || page.state !== 'running' || task.owner?.generation !== target.generation || page.executionToken !== target.executionToken)
+              throw new ACPFailure('conflict')
+          }
+          // Runner 对同一键核对全量请求指纹，跨入口并发重试只会生成一个控制任务。
+          const accepted = unwrap(await service.submit({
+            scope: state.workerScope,
+            parentId: state.workerId,
+            kind: controlKind,
+            input: {
+              op: 'steer',
+              sessionId: id,
+              target,
+              native,
+            },
+            idempotencyKey: key,
+            queueTimeoutMs: effective.limits.queueTimeoutMs,
+            runTimeoutMs: effective.limits.runTimeoutMs,
+          }))
+          await receipts.save(accepted.id, { scope: state.scope, workerScope: state.workerScope, steerUntil: await receipts.currentTime() + 86_400_000 })
+          if (terminal(accepted) && accepted.status !== 'succeeded')
+            throw new ACPFailure('closed', { taskId: accepted.id })
+          const mode = !native
+            ? 'queued_next_turn' as const
+            : accepted.status === 'succeeded' && object(accepted.output ?? null).mode === 'injected_native'
+              ? 'injected_native' as const
+              : 'pending_worker_ack' as const
+          return { taskId: accepted.id, commandId: target.commandId, mode }
         }),
         /** 幂等提交一轮并立即返回持久回执；观察端断开不会取消执行。 */
         submit: (request: ACPSubmitTurn) => protectedCall(async () => {
@@ -2224,7 +2373,12 @@ export function createACPPlatform(deps: {
           const accepted = unwrap(await getRunner().find(state.workerScope, controlKind, turnKey(sessionId, key)))
           if (!accepted)
             return null
-          await receipts.save(accepted.id, { scope: state.scope, workerScope: state.workerScope })
+          await receipts.save(accepted.id, {
+            scope: state.scope,
+            workerScope: state.workerScope,
+            sessionId,
+            workerId: state.workerId,
+          })
           return { taskId: accepted.id, status: accepted.status }
         }),
         /** 按任务 ID 查询当前主体已提交的执行状态。 */

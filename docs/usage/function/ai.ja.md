@@ -1884,3 +1884,9 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 ### ノードの認可と応答の再送
 
 任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+
+### 実行中に指示を追加する
+
+tasks.get から owner.generation、tasks.eventsPage から executionToken を取得し、`session.steer({ taskId, generation, executionToken, commandId, text })` を呼びます。同じコマンドを再送して配信状態を確認します。内容が違うと競合します。返された taskId で制御タスクを追跡します。コマンドは Runner の保持期間、検索索引は 24 時間保持します。
+
+ネイティブの steer を持つアダプターは配信確認後のみ true を返します。空き制御枠が必要で、`pending_worker_ack` から `injected_native` になります。未対応なら `queued_next_turn` として元の処理の成功後に続行します。取消や通信断の際は続行しません。単一ターンでは予約できません。

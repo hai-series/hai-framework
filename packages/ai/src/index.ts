@@ -3,7 +3,7 @@ export type { A2AAgentCardConfig, A2AAgentCardDocument, A2AApiKeySecurity, A2AAu
 export { Role, TaskState } from './a2a/ai-a2a-types.js'
 export type { ACPConfig, ACPConfigInput } from './acp/ai-acp-config.js'
 export { ACPAgentSchema, ACPConfigSchema, ACPPublishSchema, ACPRepositorySchema, ACPWorkspaceSchema } from './acp/ai-acp-config.js'
-export type { ACPApprovalDecision, ACPCitation, ACPPlatformPolicy, ACPPlatformRequest, ACPRunObserver, ACPRunRequest, ACPSubmitTurn, ACPTurnOptions } from './acp/ai-acp-platform.js'
+export type { ACPApprovalDecision, ACPCitation, ACPPlatformPolicy, ACPPlatformRequest, ACPRunObserver, ACPRunRequest, ACPSteerCommand, ACPSubmitTurn, ACPTurnOptions } from './acp/ai-acp-platform.js'
 export type { ACPProjectChanges, ACPProjectSnapshot, ACPPublishSnapshot } from './acp/ai-acp-project.js'
 export * from './acp/ai-acp-types.js'
 export { A2AConfigSchema, A2ASkillConfigSchema, AIConfigSchema, ApiTypeSchema, AudioConfigSchema, AudioModelEntrySchema, AudioOperationSchema, AudioOperationsSchema, AudioProviderSchema, CompressConfigSchema, CompressionStrategySchema, EmbeddingConfigSchema, EntityTypeSchema, FileConfigSchema, ImageConfigSchema, ImageModelEntrySchema, ImageProviderSchema, KnowledgeConfigSchema, LLMConfigSchema, MCPConfigSchema, MCPExternalServerSchema, MCPServerCapabilitiesSchema, MCPServerConfigSchema, MemoryConfigSchema, MemoryTypeSchema, ModelCapabilitiesSchema, ModelEntrySchema, ModelScenarioSchema, OptionalSecretSchema, RetrievalConfigSchema, RetrievalSourceSchema, SummaryConfigSchema, TokenConfigSchema } from './ai-config.js'

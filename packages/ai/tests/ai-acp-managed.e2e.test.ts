@@ -127,6 +127,7 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
     ])
     const fixture = await readFile(new URL('./fixtures/acp-multiplex.mjs', import.meta.url), 'utf8')
     const runner = frameworkRunner.create()
+    const injected: string[] = []
     let toolCredential: { signal: AbortSignal, revoke: () => void } | undefined
     value(await runner.init({
       engine,
@@ -155,11 +156,30 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
               adapter: 'fixture',
               environmentIds: ['fixture'],
             },
+            {
+              id: 'guide',
+              name: 'Guide',
+              mode: 'embedded',
+              adapter: 'guide',
+              environmentIds: ['fixture'],
+            },
           ],
         },
       }, {
         runner,
         acpAdapters: {
+          guide: {
+            configure: () => ({
+              command: 'node',
+              args: ['/state/fixture.mjs'],
+              env: {},
+              files: { 'fixture.mjs': fixture },
+            }),
+            steer: async ({ text }) => {
+              injected.push(text)
+              return true
+            },
+          },
           fixture: {
             sharedSessions: true,
             configure: () => ({
@@ -473,6 +493,49 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         content: { choice: 'large' },
       }))).toEqual(formReceipt)
       expect(await alice.elicitations.respond(elicitationId!, { action: 'cancel' })).toMatchObject({ success: false })
+      for (const native of [false, true]) {
+        const handle = native
+          ? value(await alice.sessions.create({ agentId: 'guide' }))
+          : review
+        const current = value(await handle.submit({ prompt: 'elicitation', idempotencyKey: 'guided' }))
+        let interaction: string | undefined
+        await expect.poll(async () => {
+          for (const { data } of value(await alice.tasks.events(current.taskId))) {
+            if (data && typeof data === 'object' && !Array.isArray(data) && data.type === 'elicitation' && typeof data.id === 'string')
+              interaction = data.id
+          }
+          return interaction
+        }).toBeDefined()
+        const generation = value(await alice.tasks.get(current.taskId)).owner!.generation
+        const { executionToken } = value(await alice.tasks.eventsPage(current.taskId))
+        const command = {
+          taskId: current.taskId,
+          generation,
+          executionToken,
+          commandId: 'adjust',
+          text: 'more details',
+        }
+        expect((await handle.steer({ ...command, generation: '00000000-0000-4000-8000-000000000000' })).success).toBe(false)
+        const sent = value(await handle.steer(command))
+        expect(sent.mode).toBe(native ? 'pending_worker_ack' : 'queued_next_turn')
+        expect(value(await handle.steer(command)).taskId).toBe(sent.taskId)
+        expect(await handle.steer({ ...command, text: 'other' })).toMatchObject({
+          success: false,
+          error: { code: HaiAIError.ACP_CONFLICT.code },
+        })
+        if (native) {
+          await expect.poll(async () => value(await handle.steer(command)).mode).toBe('injected_native')
+          expect(injected).toEqual(['more details'])
+        }
+        value(await alice.elicitations.respond(interaction!, { action: 'decline' }))
+        await expect.poll(async () => value(await alice.tasks.get(sent.taskId)).status).toBe('succeeded')
+        if (!native)
+          expect(value(await alice.tasks.get(sent.taskId)).output).toMatchObject({ text: 'more details' })
+        await expect.poll(async () => value(await alice.tasks.get(current.taskId)).status).toBe('succeeded')
+        expect(value(await handle.steer(command)).taskId).toBe(sent.taskId)
+        if (native)
+          value(await handle.close())
+      }
       const cancelled = value(await review.submit({ prompt: 'elicitation', idempotencyKey: 'form-cancel' }))
       let cancelledId: string | undefined
       await expect.poll(async () => {
