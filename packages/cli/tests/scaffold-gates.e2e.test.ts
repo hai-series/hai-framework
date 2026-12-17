@@ -242,9 +242,11 @@ describe.skipIf(!runScaffoldGates)('generated scaffold quality gates', () => {
       '--cwd',
       projectPath,
     ])
-    // 新增的图表参考必须随实际生成工程交付，且不经过模板插值改写。
-    expect(await readFile(path.join(projectPath, '.agents/skills/hai-ui/charts.md'), 'utf8'))
-      .toBe(await readFile(path.resolve(process.cwd(), 'templates/skills/hai-ui/charts.md'), 'utf8'))
+    // 组件与图表参考必须随实际生成工程交付，且不经过模板插值改写。
+    for (const file of ['charts.md', 'reference.md']) {
+      expect(await readFile(path.join(projectPath, '.agents/skills/hai-ui', file), 'utf8'))
+        .toBe(await readFile(path.resolve(process.cwd(), 'templates/skills/hai-ui', file), 'utf8'))
+    }
     await replaceHaiPackageSpecifiers(projectPath)
     await addLocalHaiOverrides(projectPath)
     await removeReplacedHaiCatalogEntries(projectPath)

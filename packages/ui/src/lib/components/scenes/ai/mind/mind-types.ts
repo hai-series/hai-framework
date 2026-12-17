@@ -21,7 +21,7 @@ export interface AiMindMapNode {
 }
 
 /**
- * 由 Mate 领域校验后交给框架编辑器的 mind/v1 数据。
+ * 由宿主校验后交给框架编辑器的 mind/v1 数据。
  *
  * @example
  * ```ts
@@ -34,7 +34,7 @@ export interface AiMindMapData {
   kind: 'mind/v1'
   /** 首版支持的根分支布局。 */
   layout: 'right' | 'left' | 'both'
-  /** 全图共享标签定义。 */
+  /** 全图共享标签定义。旧图可省略，保存时与节点的标签引用一起保留。 */
   tags?: Array<{ key: string, value: string, color: string }>
   /** 脑图唯一根节点。 */
   root: AiMindMapNode
@@ -97,13 +97,13 @@ export interface AiMindMapSelection {
 export interface AiMindMapEditorProps extends DataAttributes {
   /** 宿主追加到编辑器根节点的布局类名。 */
   class?: string
-  /** 经 mind/v1 校验的完整脑图；同一 artifactKey 下替换时重置引擎历史。 */
+  /** 经 mind/v1 校验的完整脑图。回写最近一次变更保留历史，替换为其他内容会重置历史。 */
   data: AiMindMapData
   /** 产物身份变化时清理上一个实例的本地编辑历史。 */
   artifactKey: string
   /** 面板标题，由宿主 Artifact 元数据提供。 */
   title?: string
-  /** false 时禁用编辑和写入操作，同时保留导航能力。 */
+  /** false 时取消未提交的节点输入，禁用编辑和写入操作，保留导航能力。 */
   editable?: boolean
   /** 是否为深色主题，用于与宿主工作区保持一致。 */
   dark?: boolean

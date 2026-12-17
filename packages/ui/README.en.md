@@ -40,6 +40,8 @@ Open the [component gallery](../../docs/usage/function/ui.en.md#component-catalo
 
 [Markdown code blocks](../../docs/usage/function/ui.en.md#markdown-parse-options) wrap long lines and indent single-line JSON for display and copying. Code execution uses the original source.
 
+The [mind map editor](../../docs/usage/function/ui.en.md#component-aimindmapeditor) supports bulk tagging, moving and copying branches. Existing maps remain readable. Save the entire `mind/v1` snapshot to retain tags.
+
 Use the [image policy and Markdown source range](../../docs/usage/function/ui.en.md#private-document-media) to control image requests and map a selection to the source document.
 
 

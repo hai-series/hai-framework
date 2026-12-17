@@ -42,7 +42,9 @@ export function toMindElixirData(data: AiMindMapData): { nodeData: EngineNode, d
  * @example
  * ```ts
  * import { ui } from '@h-ai/ui'
- * const data = ui.fromMindElixirData({ nodeData: { id: 'root', topic: '中心主题' } }, 'right')
+ * const previous = { kind: 'mind/v1', layout: 'right', tags: [{ key: 'p1', value: '重点', color: '#1570EF' }], root: { id: 'root', text: '计划', tags: ['p1'], children: [] } } satisfies import('@h-ai/ui').AiMindMapData
+ * const data = ui.fromMindElixirData({ nodeData: { id: 'root', topic: '新计划' } }, 'right', previous)
+ * // data.root.tags 保留 ['p1']
  * ```
  */
 export function fromMindElixirData(value: unknown, layout: AiMindMapData['layout'], previous?: AiMindMapData): AiMindMapData {

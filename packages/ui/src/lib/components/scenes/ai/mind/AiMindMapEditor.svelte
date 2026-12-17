@@ -46,7 +46,6 @@
   /** onMount 注入的视口适应调度器，供数据同步路径在换图后触发首帧适应。 */
   let scheduleViewportFit: (() => void) | undefined
   let selectedNodeIds = $state<string[]>([])
-  let selectedSummary = $state('')
   /** 仅在当前编辑器实例中暂存分支；剪切模式保留 ID 供后续移动。 */
   let branchClipboard: { nodes: AiMindMapNode[], mode: 'cut' | 'copy' } | null = null
   /** 标签操作和管理以协议快照为准，引擎仅保存树结构。 */
@@ -76,7 +75,7 @@
 
   /** 初始化协议侧快照，避免把 Mind Elixir 不认识的标签状态放进引擎。 */
   function createInitialProtocolData(): AiMindMapData {
-    // Svelte 5 props may be proxies, which structuredClone cannot clone directly.
+    // 宿主可能传入响应式代理，用协议序列化隔离可撤销快照。
     return JSON.parse(JSON.stringify(data)) as AiMindMapData
   }
 
@@ -108,7 +107,7 @@
 
   /** 右键菜单和工具栏共用节点 ID，引用当前选中节点的实际文字。 */
   function requestRewrite(nodeIds = selectedNodeIds): void {
-    if (!onrewrite || nodeIds.length === 0)
+    if (!editable || !onrewrite || nodeIds.length === 0)
       return
     const text = nodeIds
       .map(id => engine?.getObjById(id, engine.nodeData)?.topic ?? findNode(data.root, id)?.text)
@@ -199,9 +198,6 @@
       ...protocolData,
       root: removeMindMapNodes(protocolData.root, nodeIds),
     }, 'cut-nodes')
-    selectedNodeIds = []
-    selectedSummary = ''
-    onselectionchange?.(null)
   }
 
   /** 将选中分支复制到当前编辑器的剪贴板，不修改脑图数据。 */
@@ -219,7 +215,10 @@
       return
     try {
       const existingIds = collectMindMapNodeIds(protocolData.root)
-      const root = pasteMindMapNodes(protocolData.root, nodeIds[0]!, branchClipboard.nodes, branchClipboard.mode === 'cut')
+      // 剪贴板可能早于删除或撤销标签的操作，粘贴时以当前有效定义为准。
+      const validTags = new Set(protocolData.tags?.map(tag => tag.key))
+      const branches = branchClipboard.nodes.map(node => filterNodeTags(node, key => validTags.has(key)))
+      const root = pasteMindMapNodes(protocolData.root, nodeIds[0]!, branches, branchClipboard.mode === 'cut')
       const insertedIds = collectAddedBranchRoots(root, existingIds)
       const nextData = { ...protocolData, root }
       commitProtocolData(nextData, branchClipboard.mode === 'cut'
@@ -249,19 +248,36 @@
     selectMindMapNodes(insertedIds)
   }
 
-  /** 结构更新后选中新节点，并同步宿主的选择状态。 */
-  function selectMindMapNodes(nodeIds: string[]): void {
+  /** 引擎事件只给出本次增减的节点，批量操作和宿主回调都读取完整选区。 */
+  function syncSelection(): void {
+    if (!engine || suppressChange)
+      return
+    const nodes = engine.currentNodes.map(topic => topic.nodeObj)
+    const nodeIds = nodes.map(node => node.id)
     selectedNodeIds = nodeIds
-    const nodes = nodeIds.map(id => findNode(protocolData.root, id)).filter((node): node is AiMindMapNode => Boolean(node))
-    selectedSummary = nodes.map(node => node.text).join(' · ')
-    onselectionchange?.(nodeIds.length
-      ? { nodeIds, scope: 'subtree', text: selectedSummary }
-      : null)
-    requestAnimationFrame(() => {
-      const topics = nodeIds.map(id => engine?.findEle(id)).filter((node): node is NonNullable<typeof node> => Boolean(node))
-      if (topics.length)
-        engine?.selectNodes(topics)
-    })
+    if (!nodes.length) {
+      onselectionchange?.(null)
+      return
+    }
+    const count = nodes.reduce((total, node) => total + countMindElixirNodes(node), 0)
+    const text = nodes.length === 1
+      ? `${nodes[0]!.topic} · ${count}`
+      : `${nodes.length} · ${count}`
+    const selection: AiMindMapSelection = { nodeIds, scope: 'subtree', text }
+    onselectionchange?.(selection)
+  }
+
+  /** 增量刷新同步替换画布节点，只选中仍然可见的分支，避免在换图后执行旧的选中命令。 */
+  function selectMindMapNodes(nodeIds: string[]): void {
+    if (!engine || !nodeIds.length)
+      return
+    const ids = new Set(nodeIds)
+    const topics = [
+      ...engine.container.querySelectorAll<typeof engine.currentNodes[number]>('.me-tpc'),
+    ]
+      .filter(topic => ids.has(topic.nodeObj.id))
+    if (topics.length)
+      engine.selectNodes(topics)
   }
 
   /** 结构操作前后用稳定 ID 集合区分新增节点。 */
@@ -322,15 +338,19 @@
       }
     }
     if (!insideContextMenu)
-      document.querySelectorAll<HTMLElement>('.context-menu:not([hidden])').forEach(menu => menu.setAttribute('hidden', ''))
+      canvas?.querySelectorAll<HTMLElement>('.context-menu:not([hidden])').forEach(menu => menu.setAttribute('hidden', ''))
   }
 
   /** 保存右键事件的真实节点目标，扩展菜单回调本身不包含该节点参数。 */
   function handleContextMenuShown(event: MouseEvent): void {
     const target = event.target
-    const topic = target instanceof Element
-      ? target.closest<HTMLElement>('.me-tpc')
-      : null
+    // 引擎延迟派发右键事件，此时宿主可能已经切换图或撤回权限。
+    if (!editable || !(target instanceof Element) || !canvas?.contains(target)) {
+      contextNodeId = ''
+      canvas?.querySelector<HTMLElement>('.context-menu')?.setAttribute('hidden', '')
+      return
+    }
+    const topic = target.closest<HTMLElement>('.me-tpc')
     const node = topic as (HTMLElement & { nodeObj?: { id?: string } }) | null
     contextNodeId = node?.nodeObj?.id ?? ''
   }
@@ -355,6 +375,7 @@
     /** 监听宿主主题类或 data-theme 的变化。 */
     let themeObserver: MutationObserver | undefined
     let panPointerId: number | null = null
+    let panMoved = false
     let panX = 0
     let panY = 0
     let fitFrame = 0
@@ -366,6 +387,7 @@
       event.preventDefault()
       event.stopImmediatePropagation()
       panPointerId = event.pointerId
+      panMoved = false
       panX = event.clientX
       panY = event.clientY
       engine?.container.setPointerCapture(event.pointerId)
@@ -374,6 +396,9 @@
     const handleCanvasPointerMove = (event: PointerEvent) => {
       if (event.pointerId !== panPointerId || !engine)
         return
+      if (event.clientX === panX && event.clientY === panY)
+        return
+      panMoved = true
       engine.move(event.clientX - panX, event.clientY - panY)
       panX = event.clientX
       panY = event.clientY
@@ -382,6 +407,9 @@
       if (event.pointerId !== panPointerId)
         return
       panPointerId = null
+      // 捕获平移事件时引擎收不到空白点击，只有未发生平移的点击才清空选择。
+      if (!panMoved && event.type === 'pointerup')
+        engine?.clearSelection()
       engine?.container.classList.remove('mind-map-panning')
       if (engine?.container.hasPointerCapture(event.pointerId))
         engine.container.releasePointerCapture(event.pointerId)
@@ -448,50 +476,31 @@
                   },
                 ]
                 : []),
-              ...(editable
-                ? [
-                  {
-                    name: uiM('mind_add_tag'),
-                    onclick: handleContextAddTag,
-                  },
-                ]
-                : []),
-              ...(editable
-                ? [
-                  {
-                    name: uiM('mind_cut'),
-                    key: 'Ctrl/Cmd + X',
-                    onclick: (event: MouseEvent) => handleBranchContextAction('cut', event),
-                  },
-                ]
-                : []),
-              ...(editable
-                ? [
-                  {
-                    name: uiM('mind_copy'),
-                    key: 'Ctrl/Cmd + C',
-                    onclick: (event: MouseEvent) => handleBranchContextAction('copy', event),
-                  },
-                ]
-                : []),
-              ...(editable
-                ? [
-                  {
-                    name: uiM('mind_paste'),
-                    key: 'Ctrl/Cmd + V',
-                    onclick: (event: MouseEvent) => handleBranchContextAction('paste', event),
-                  },
-                ]
-                : []),
-              ...(editable
-                ? [
-                  {
-                    name: uiM('mind_duplicate'),
-                    key: 'Ctrl/Cmd + D',
-                    onclick: (event: MouseEvent) => handleBranchContextAction('duplicate', event),
-                  },
-                ]
-                : []),
+              // 引擎仅在初始化时构造菜单。打开菜单和执行操作时再判断当前编辑权限。
+              {
+                name: uiM('mind_add_tag'),
+                onclick: handleContextAddTag,
+              },
+              {
+                name: uiM('mind_cut'),
+                key: 'Ctrl/Cmd + X',
+                onclick: (event: MouseEvent) => handleBranchContextAction('cut', event),
+              },
+              {
+                name: uiM('mind_copy'),
+                key: 'Ctrl/Cmd + C',
+                onclick: (event: MouseEvent) => handleBranchContextAction('copy', event),
+              },
+              {
+                name: uiM('mind_paste'),
+                key: 'Ctrl/Cmd + V',
+                onclick: (event: MouseEvent) => handleBranchContextAction('paste', event),
+              },
+              {
+                name: uiM('mind_duplicate'),
+                key: 'Ctrl/Cmd + D',
+                onclick: (event: MouseEvent) => handleBranchContextAction('duplicate', event),
+              },
             ],
           },
         })
@@ -506,7 +515,8 @@
           instance.destroy()
           return
         }
-        // Expose the engine only after init installs its plugins and history stack.
+        // 同步初始化前（包括动态导入期间）宿主已替换的图，后续变化由同步函数补刷。
+        protocolData = JSON.parse(initDataSnapshot) as AiMindMapData
         engine = instance
         engine.container.addEventListener('pointerdown', handleCanvasPointerDown, true)
         engine.container.addEventListener('pointermove', handleCanvasPointerMove)
@@ -535,29 +545,8 @@
           emitCurrentChange(operation.name)
         })
         engine.bus.addListener('showContextMenu', handleContextMenuShown)
-        engine.bus.addListener('selectNodes', (nodes) => {
-          selectedNodeIds = [
-            ...new Set(nodes.map(node => node.id)),
-          ]
-          const selectedNodes = selectedNodeIds
-            .map(id => engine?.getObjById(id, engine.nodeData))
-            .filter((node): node is NonNullable<typeof node> => Boolean(node))
-          const count = selectedNodes.reduce((total, node) => total + countMindElixirNodes(node), 0)
-          selectedSummary = selectedNodes.length === 1
-            ? `${selectedNodes[0]!.topic} · ${count}`
-            : `${selectedNodes.length} · ${count}`
-          const selection: AiMindMapSelection | null = selectedNodeIds.length > 0
-            ? { nodeIds: selectedNodeIds, scope: 'subtree', text: selectedSummary }
-            : null
-          onselectionchange?.(selection)
-        })
-        engine.bus.addListener('unselectNodes', () => {
-          if (suppressChange)
-            return
-          selectedNodeIds = []
-          selectedSummary = ''
-          onselectionchange?.(null)
-        })
+        engine.bus.addListener('selectNodes', syncSelection)
+        engine.bus.addListener('unselectNodes', syncSelection)
         // 用户平移/缩放会触发 move/scale 事件；此后视口由用户接管，尺寸变化不再自动重排。
         const handleViewportAdjusted = () => {
           if (!suppressViewportEvent)
@@ -597,6 +586,11 @@
       themeObserver?.disconnect()
       document.removeEventListener('pointerdown', handleNodeEditOutsidePointerDown, true)
       document.removeEventListener('pointerdown', handlePopoverOutsidePointerDown, true)
+      engine?.container.removeEventListener('pointerdown', handleCanvasPointerDown, true)
+      engine?.container.removeEventListener('pointermove', handleCanvasPointerMove)
+      engine?.container.removeEventListener('pointerup', handleCanvasPointerUp)
+      engine?.container.removeEventListener('pointercancel', handleCanvasPointerUp)
+      engine?.container.removeEventListener('click', handleNodeTagClick, true)
       engine?.container.removeEventListener('dblclick', handleNodeDoubleClick, true)
       engine?.container.removeEventListener('keydown', handleMindMapKeydown, true)
       engine?.destroy()
@@ -706,6 +700,7 @@
     const root = updateNodeTags(protocolData.root, selected, tagKey, checked)
     const nextData = { ...protocolData, root }
     commitProtocolData(nextData, 'set-node-tags')
+    selectMindMapNodes([...selected])
   }
 
   /** 双击节点时进入该节点的原位文字编辑状态。 */
@@ -832,7 +827,7 @@
     const nextData = {
       ...protocolData,
       tags: (protocolData.tags ?? []).filter(tag => tag.key !== tagKey),
-      root: removeNodeTag(protocolData.root, tagKey),
+      root: filterNodeTags(protocolData.root, key => key !== tagKey),
     }
     commitProtocolData(nextData, 'delete-tag')
     pendingDeleteTagKey = ''
@@ -846,6 +841,8 @@
   /** 点击空白处关闭标签管理层时清理未提交的编辑状态。 */
   function closeTagManager(): void {
     tagManagerOpen = false
+    newTagName = ''
+    tagError = ''
     editingTagKey = ''
     creatingTag = false
     pendingDeleteTagKey = ''
@@ -949,12 +946,12 @@
     }
   }
 
-  /** 清除标签定义时递归删除所有节点上的悬空引用。 */
-  function removeNodeTag(node: AiMindMapNode, tagKey: string): AiMindMapNode {
+  /** 对整棵分支清理失效引用，保留仍然有效的标签和顺序。 */
+  function filterNodeTags(node: AiMindMapNode, keep: (key: string) => boolean): AiMindMapNode {
     return {
       ...node,
-      tags: (node.tags ?? []).filter(key => key !== tagKey),
-      children: node.children.map(child => removeNodeTag(child, tagKey)),
+      tags: (node.tags ?? []).filter(keep),
+      children: node.children.map(child => filterNodeTags(child, keep)),
     }
   }
 
@@ -1012,11 +1009,27 @@
     return count
   }
 
+  /** 切换文档或撤回编辑权限时，废弃旧菜单、未提交的标签输入和剪贴板。 */
+  function resetEditingContext(): void {
+    // 引擎的 disableEdit 只禁止新编辑，已打开的输入框仍会在失焦时写回节点。
+    canvas?.querySelector<HTMLElement>('#input-box')?.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Escape',
+      cancelable: true,
+    }))
+    branchClipboard = null
+    contextNodeId = ''
+    tagMenu = null
+    closeTagManager()
+    canvas?.querySelector<HTMLElement>('.context-menu')?.setAttribute('hidden', '')
+  }
+
   $effect(() => {
-    if (engine) {
-      editable
-        ? engine.enableEdit()
-        : engine.disableEdit()
+    if (editable) {
+      engine?.enableEdit()
+    }
+    else {
+      engine?.disableEdit()
+      resetEditingContext()
     }
   })
 
@@ -1041,8 +1054,13 @@
     }
     suppressChange = true
     try {
-      protocolData = data
-      engine.diffRefresh(toMindElixirData(data))
+      protocolData = JSON.parse(nextSnapshot) as AiMindMapData
+      resetEditingContext()
+      if (selectedNodeIds.length) {
+        selectedNodeIds = []
+        onselectionchange?.(null)
+      }
+      engine.diffRefresh(toMindElixirData(protocolData))
       syncEngineDirection(data.layout)
       layoutSelection = data.layout
       undoStack = []
@@ -1050,9 +1068,6 @@
       canUndo = false
       canRedo = false
       if (artifactChanged) {
-        branchClipboard = null
-        tagMenu = null
-        closeTagManager()
         // 换图视同全新视口：恢复自动适应，并在稳定尺寸上重新收敛首帧。
         viewportAutoFit = true
         scheduleViewportFit?.()
@@ -1097,7 +1112,7 @@
               : uiM('mind_rewrite_selection_disabled')} aria-label={uiM('mind_rewrite_selection')} disabled={selectedNodeIds.length === 0 || !editable} onclick={() => requestRewrite()}>{uiM('mind_rewrite_selection')}</button>
           {/if}
           {#if editable}
-            <button type='button' title={uiM('mind_manage_tags')} aria-label={uiM('mind_manage_tags')} onclick={() => tagManagerOpen = true}>{uiM('mind_manage_tags')}</button>
+            <button type='button' title={uiM('mind_manage_tags')} aria-label={uiM('mind_manage_tags')} disabled={!engine} onclick={() => tagManagerOpen = true}>{uiM('mind_manage_tags')}</button>
             <select aria-label={uiM('mind_layout')} title={uiM('mind_layout')} value={layoutSelection} disabled={!engine} onchange={handleLayoutChange}>
               <option value='right'>{uiM('mind_layout_right')}</option>
               <option value='left'>{uiM('mind_layout_left')}</option>

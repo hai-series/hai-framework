@@ -3145,6 +3145,8 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 
 任意のトップレベル配列 `tags` に各タグの `key`、`value`、`color` を定義し、ノードの `tags` からキーで参照します。ツールバーでタグを管理し、選択中のノードに一括で設定できます。キャンバス上では Ctrl/Cmd + X、C、V で枝を切り取り、コピー、貼り付けでき、Ctrl/Cmd + D でその場に複製できます。移動ではノード ID が維持され、複製では枝全体に新しい ID が生成されます。
 
+保存時にはマップとノードの両方の `tags` を保持します。既存のマップには追加不要です。`ui.fromMindElixirData(snapshot, layout, previous)` を直接呼ぶ場合は、直前の `mind/v1` データを渡すとノード ID ごとにタグが復元されます。クリップボードは現在のマップ内でのみ有効で、削除済みのタグは貼り付け時に除外されます。`artifactKey` の変更や `editable={false}` への切り替えは未確定の入力を取り消します。入力を残すには、事前に `await editor.flushPendingChange()` を呼び、ホスト側の保存完了を待ってください。
+
 ![AiMindMapEditor プレビュー](../images/ui-component-aimindmapeditor.png)
 
 ```svelte

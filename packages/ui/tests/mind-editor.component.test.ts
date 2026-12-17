@@ -8,6 +8,8 @@ import AiMindMapEditor from '../src/lib/components/scenes/ai/mind/AiMindMapEdito
 
 /** 模拟引擎实例的可断言记录，覆盖挂载与竞态用例触达的引擎接口面。 */
 interface MindEngineMockRecord {
+  /** 引擎只在初始化时注册一次的右键菜单。 */
+  menuItems: string[]
   /** init 收到的脑图快照，用于断言初始化渲染的是哪一份数据。 */
   initCalls: unknown[]
   /** diffRefresh 收到的引擎快照，用于断言补刷的数据内容。 */
@@ -16,6 +18,10 @@ interface MindEngineMockRecord {
   scaleFitCalls: number
   /** 供用例模拟用户平移，触发引擎 move 事件。 */
   move: () => void
+  /** 模拟引擎对多选只派发增量事件。 */
+  select: (...ids: string[]) => void
+  /** 从当前画布发出分支编辑快捷键。 */
+  shortcut: (key: string) => void
   /** 模拟引擎原位输入及 blur 提交，验证组件到宿主的保存链路。 */
   beginEdit: (text: string) => HTMLElement
 }
@@ -48,6 +54,7 @@ vi.mock('mind-elixir', () => {
     el: HTMLElement
     direction: number
     nodeData: unknown
+    currentNodes: Array<{ nodeObj: { id: string, topic: string } }> = []
     container: HTMLElement
     historyStack = {
       canUndo: false,
@@ -73,13 +80,17 @@ vi.mock('mind-elixir', () => {
     diffRefreshCalls: Array<Record<string, unknown>> = []
     scaleFitCalls = 0
 
-    constructor(options: { el: HTMLElement, direction?: number }) {
+    menuItems: string[]
+
+    constructor(options: { el: HTMLElement, direction?: number, contextMenu: { extend: Array<{ name: string }> } }) {
+      this.menuItems = options.contextMenu.extend.map(item => item.name)
       this.el = options.el
       this.direction = options.direction ?? 1
       this.container = document.createElement('div')
       this.container.className = 'map-container'
       // jsdom 不实现指针捕获；保留画布平移的事件路径供外部点击用例覆盖。
       this.container.setPointerCapture = vi.fn()
+      this.container.hasPointerCapture = () => false
       this.el.appendChild(this.container)
       mindControls.instances.push(this)
     }
@@ -99,6 +110,12 @@ vi.mock('mind-elixir', () => {
       input.tabIndex = 0
       input.textContent = text
       this.container.appendChild(input)
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          input.textContent = (this.nodeData as { topic: string }).topic
+          input.blur()
+        }
+      })
       input.addEventListener('blur', () => {
         const node = this.nodeData as { topic: string }
         const previous = node.topic
@@ -118,6 +135,7 @@ vi.mock('mind-elixir', () => {
     diffRefresh(data: Record<string, unknown>): boolean {
       this.diffRefreshCalls.push(data)
       this.nodeData = data.nodeData
+      this.select()
       return true
     }
 
@@ -138,6 +156,23 @@ vi.mock('mind-elixir', () => {
     initSide(): void { this.direction = 2 }
     move(): void { this.bus.fire('move', { dx: 0, dy: 0 }) }
     selectNode(): void {}
+    select(...ids: string[]): void {
+      const previous = this.currentNodes
+      this.currentNodes = ids.map(id => ({
+        nodeObj: { id, topic: id },
+      }))
+      const added = this.currentNodes.filter(node => !previous.some(old => old.nodeObj.id === node.nodeObj.id))
+      if (added.length)
+        this.bus.fire('selectNodes', added.map(node => node.nodeObj))
+      else
+        this.bus.fire('unselectNodes', previous.filter(node => !ids.includes(node.nodeObj.id)).map(node => node.nodeObj))
+    }
+
+    shortcut(key: string): void {
+      this.container.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, cancelable: true }))
+    }
+
+    clearSelection(): void { this.select() }
     selectNodes(): void {}
   }
 
@@ -246,6 +281,163 @@ describe('aiMindMapEditor init race and viewport fit', () => {
         },
         reason: 'finishEdit',
       })
+    }
+    finally {
+      await unmount(component)
+    }
+  })
+
+  it('批量标签读取完整选区，复制后删除标签再粘贴会清除子树中的失效引用', async () => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const data = createMindMap('计划')
+    data.tags = [
+      { key: 'old', value: '旧', color: '#123456' },
+      { key: 'keep', value: '保留', color: '#123456' },
+    ]
+    data.root.children = [
+      {
+        id: 'a',
+        text: '设计',
+        tags: ['old'],
+        children: [
+          {
+            id: 'child',
+            text: '细节',
+            tags: ['old', 'keep'],
+            children: [],
+          },
+        ],
+      },
+      { id: 'b', text: '发布', children: [] },
+    ]
+    const onchange = vi.fn()
+    const onselectionchange = vi.fn()
+    const component = mount(AiMindMapEditor, {
+      target,
+      props: {
+        data,
+        artifactKey: 'tags',
+        onchange,
+        onselectionchange,
+      },
+    })
+    try {
+      await vi.waitFor(() => expect(mindControls.initGates).toHaveLength(1))
+      mindControls.initGates[0]!.resolve()
+      await vi.waitFor(() => expect(target.querySelector('.mind-loading')).toBeNull())
+      const engine = mindControls.instances[0]!
+      engine.select('a')
+      engine.select('a', 'b')
+      expect(onselectionchange.mock.lastCall?.[0].nodeIds).toEqual(['a', 'b'])
+      engine.select('a')
+      expect(onselectionchange.mock.lastCall?.[0].nodeIds).toEqual(['a'])
+      engine.select('a', 'b')
+      await tick()
+      target.querySelectorAll<HTMLInputElement>('.mind-tag-strip input')[1]!.click()
+      expect(onchange.mock.lastCall?.[0].data.root.children).toMatchObject([
+        {
+          tags: ['old', 'keep'],
+        },
+        {
+          tags: ['keep'],
+        },
+      ])
+
+      engine.select('a')
+      engine.shortcut('c')
+      target.querySelector<HTMLButtonElement>('button[aria-label="管理标签"]')!.click()
+      await tick()
+      target.querySelector<HTMLButtonElement>('.mind-delete-tag-button')!.click()
+      await tick()
+      target.querySelector<HTMLButtonElement>('.mind-confirm-delete-button')!.click()
+      await tick()
+      target.querySelector<HTMLElement>('.mind-dialog-backdrop')!.click()
+      await tick()
+      engine.select('b')
+      engine.shortcut('v')
+      const pasted = onchange.mock.lastCall?.[0].data.root.children[1].children[0]
+      expect(pasted).toMatchObject({
+        text: '设计',
+        tags: ['keep'],
+        children: [
+          {
+            tags: ['keep'],
+          },
+        ],
+      })
+      expect(pasted.id).not.toBe('a')
+    }
+    finally {
+      await unmount(component)
+    }
+  })
+
+  it('换图后废弃旧选区和剪贴板，切到只读时关闭标签编辑，不操作宿主菜单', async () => {
+    const target = document.createElement('div')
+    const hostMenu = document.createElement('div')
+    hostMenu.className = 'context-menu'
+    document.body.append(target, hostMenu)
+    const artifact = fromStore(writable('first'))
+    const editable = fromStore(writable(false))
+    const data = createMindMap('计划')
+    data.root.children = [
+      { id: 'a', text: '设计', children: [] },
+    ]
+    const onchange = vi.fn()
+    const onselectionchange = vi.fn()
+    const component = mount(AiMindMapEditor, {
+      target,
+      props: {
+        data,
+        get artifactKey() { return artifact.current },
+        get editable() { return editable.current },
+        onchange,
+        onselectionchange,
+      },
+    })
+    try {
+      await vi.waitFor(() => expect(mindControls.initGates).toHaveLength(1))
+      mindControls.initGates[0]!.resolve()
+      await vi.waitFor(() => expect(target.querySelector('.mind-loading')).toBeNull())
+      const engine = mindControls.instances[0]!
+      editable.current = true
+      await tick()
+      expect(engine.menuItems).toContain('添加标签')
+      const canvas = target.querySelector<HTMLElement>('.map-container')!
+      engine.select('a')
+      canvas.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+      canvas.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10 }))
+      canvas.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 10 }))
+      expect(onselectionchange.mock.lastCall?.[0].nodeIds).toEqual(['a'])
+      canvas.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
+      canvas.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }))
+      expect(onselectionchange).toHaveBeenLastCalledWith(null)
+      engine.select('a')
+      engine.shortcut('c')
+      artifact.current = 'second'
+      await tick()
+      expect(onselectionchange).toHaveBeenLastCalledWith(null)
+      engine.shortcut('d')
+      engine.select('root')
+      engine.shortcut('v')
+      expect(onchange).not.toHaveBeenCalled()
+      target.querySelector<HTMLButtonElement>('button[aria-label="管理标签"]')!.click()
+      await tick()
+      expect(target.querySelector('[role="dialog"]')).not.toBeNull()
+      const input = engine.beginEdit('撤回编辑权限前的未提交文字')
+      editable.current = false
+      await tick()
+      expect(input.isConnected).toBe(false)
+      expect(input.textContent).toBe('计划')
+      engine.select('a')
+      engine.shortcut('x')
+      expect(onchange).not.toHaveBeenCalled()
+      editable.current = true
+      await tick()
+      expect(target.querySelector('[role="dialog"]')).toBeNull()
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      expect(hostMenu.hidden).toBe(false)
     }
     finally {
       await unmount(component)

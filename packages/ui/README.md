@@ -38,6 +38,8 @@ pnpm add @h-ai/ui
 
 [Markdown 代码块](../../docs/usage/function/ui.md#markdown-parse-options)支持长行折行和单行 JSON 缩进预览。复制代码时使用显示文本，运行代码仍使用原文。
 
+[脑图编辑器](../../docs/usage/function/ui.md#component-aimindmapeditor)支持批量加标签、移动和复制分支。旧图可直接打开，保存时请保留整份 `mind/v1` 数据。
+
 <a id="代码工作区"></a>
 
 [代码工作区](../../docs/usage/function/ui.md#代码工作区)

@@ -3139,6 +3139,8 @@ View and edit a `mind/v1` mind map. Pass the validated `mindMap` and its `artifa
 
 The optional top-level `tags` array defines each tag with a `key`, `value`, and `color`. Nodes reference tags by key. Use the toolbar to manage tags or apply them to selected nodes. On the canvas, use Ctrl/Cmd + X, C, or V to cut, copy, or paste branches, and Ctrl/Cmd + D to duplicate them in place. Moving a branch preserves its node IDs. Copying it generates fresh IDs throughout the branch.
 
+Save both the map and node `tags` fields. Older maps can omit them. When calling `ui.fromMindElixirData(snapshot, layout, previous)` directly, pass the previous `mind/v1` data to restore tags by node ID. The clipboard belongs to one map. Pasting skips deleted tags. Changing `artifactKey` or setting `editable={false}` cancels pending node input. To keep it, call `await editor.flushPendingChange()` and wait for the host to save before switching.
+
 ![AiMindMapEditor Preview](../images/ui-component-aimindmapeditor.png)
 
 ```svelte

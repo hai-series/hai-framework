@@ -40,6 +40,8 @@ pnpm add @h-ai/ui
 
 [Markdown コードブロック](../../docs/usage/function/ui.ja.md#markdown-parse-options)では長い行を折り返し、単一行の JSON をインデントして表示します。コピーには表示テキスト、実行には原文を使います。
 
+[マインドマップエディター](../../docs/usage/function/ui.ja.md#component-aimindmapeditor)ではタグの一括設定と枝の移動・コピーができます。既存のマップも開けます。タグを保持するには `mind/v1` データ全体を保存してください。
+
 [画像ポリシーと Markdown 原文の範囲](../../docs/usage/function/ui.ja.md#private-document-media)で画像の通信を制御し、ユーザーが選択した原文を特定できます。
 
 

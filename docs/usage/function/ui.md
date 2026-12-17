@@ -3810,6 +3810,8 @@ import { ui } from '@h-ai/ui'
 
 可选的顶层 `tags` 保存全图标签定义（`key`、`value`、`color`），节点的 `tags` 按 `key` 引用标签。可在工具栏管理标签，或给选中节点批量设置标签。在画布中用 Ctrl/Cmd + X、C、V 剪切、复制、粘贴分支，用 Ctrl/Cmd + D 在原位创建副本。移动保留节点 ID，复制会为整棵分支生成新 ID。
 
+宿主保存时应保留顶层和节点两处的 `tags`。旧图无需补字段。自行调用 `ui.fromMindElixirData(snapshot, layout, previous)` 时传入上一次的 `mind/v1` 数据，才能按节点 ID 恢复标签。剪贴板仅在当前图内生效，粘贴时忽略已删除的标签。更换 `artifactKey` 或切到 `editable={false}` 会取消未提交的节点输入。若需先保存，请在切换前调用 `await editor.flushPendingChange()` 并等待宿主保存完成。
+
 ![AiMindMapEditor 示例截图](../images/ui-component-aimindmapeditor.png)
 
 ```svelte
