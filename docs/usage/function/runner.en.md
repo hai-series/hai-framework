@@ -1128,3 +1128,7 @@ Latency triples are p50 / p95 / p99. Gate includes SQL round trips, pool include
 | 50 | tuned | 34.07 | 2656 / 3793 / 3918 | 15.88 / 52.9 / 71.16 | 0.25 / 25.68 / 45.88 | 0.06 / 0.16 / 0.48 | 1064 | 6 | 3790 | 814 | 18299 | 446 / 8257807 |
 | 100 | baseline | 3.12 | 29567 / 40483 / 43491 | 251.41 / 1017.54 / 1370.03 | 2.73 / 325.17 / 866.48 | 0.05 / 0.14 / 1.15 | 27934 | 6 | 40195 | 3687 | 253645 | 463 / 304894103 |
 | 100 | tuned | 12.82 | 7175 / 9861 / 10096 | 44.74 / 291.32 / 519.84 | 1.35 / 74.68 / 265.92 | 0.09 / 0.19 / 1.43 | 3426 | 6 | 9974 | 2441 | 110561 | 448 / 32408000 |
+
+## Rolling upgrades
+
+Call `await runner.drain()` locally and check success and `runner.isDraining`. Pending claims may finish. Only control messages remain eligible. Idle warm resources retire while leases, cancellation and settlement continue. Use `await runner.nodes()` to find the exact nodeId and generation. Wait for active to reach zero before `runner.close()`, which cancels outstanding work. Slots include unresolved reservations across generations of the same node. A missing heartbeat after the lease interval does not establish physical cleanup.

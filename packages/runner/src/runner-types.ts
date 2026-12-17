@@ -261,6 +261,12 @@ export interface RunnerFunctions {
   stats: () => Promise<HaiResult<RunnerStats>>
   /** 当前实例已启动并承担执行角色。 */
   readonly isExecutor: boolean
+  /** 本地已停止领取新的顶层任务。 */
+  readonly isDraining: boolean
+  /** 等待已开始的领取完成，保留在途任务、续租及其控制消息。 */
+  drain: () => Promise<HaiResult<void>>
+  /** 查询心跳仍有效的执行进程及共享节点额度。 */
+  nodes: () => Promise<HaiResult<RunnerNode[]>>
   /** 启动前应先初始化 reldb。 */
   init: (config: RunnerConfigInput) => Promise<HaiResult<void>>
   /** 停止领取，取消本节点执行并核验清理。 */
@@ -305,4 +311,20 @@ export interface RunnerStats {
   oldestQueuedAt: number | null
   cleanup: { removed: number, failures: number, elapsedMs: number, perSecond: number }
   storage?: { table: string, tableBytes: number, indexBytes: number, deadTuples: number }[]
+}
+
+/**
+ * 一个执行进程的心跳。active 按代次统计，slots 按节点汇总，包含未核验占位。
+ * @example
+ * ```ts
+ * import type { RunnerNode } from '@h-ai/runner'
+ * function idle(node: RunnerNode) { return node.draining && node.active === 0 }
+ * ```
+ */
+export interface RunnerNode extends RunnerOwner {
+  draining: boolean
+  lastSeenAt: number
+  expiresAt: number
+  active: number
+  slots: Record<'default' | 'tool' | 'host-tool' | 'control', { used: number, limit: number }>
 }

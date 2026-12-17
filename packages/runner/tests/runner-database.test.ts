@@ -95,6 +95,93 @@ for (const [backend, setup] of [
         expect(stats.data.storage?.map(row => row.table)).toContain('hai_runner_executions')
     })
 
+    it('排空不抢新单，保留续租、事件和控制消息，关闭后移除心跳', async () => {
+      const worker = runner.create()
+      const hold = Promise.withResolvers<void>()
+      try {
+        expect((await worker.init({ nodeId: 'retiring', pollMs: 20, leaseMs: 1000 })).success).toBe(true)
+        expect(worker.register('retiring', async (input, context) => {
+          if (input === 'hold') {
+            await hold.promise
+            if (!(await context.emit('after')).success)
+              throw new Error('Lost lease')
+          }
+          return context.owner.nodeId
+        }).success).toBe(true)
+        const request = {
+          scope,
+          kind: 'retiring',
+          input: 'hold',
+          nodeId: 'retiring',
+        }
+        const task = await first.submit(request)
+        if (!task.success)
+          throw new Error(task.error.message)
+        await expect.poll(() => worker.get(scope, task.data.id)).toMatchObject({
+          data: { status: 'running' },
+        })
+        expect((await worker.drain()).success).toBe(true)
+        expect(worker.isDraining).toBe(true)
+        expect((await worker.drain()).success).toBe(true)
+        expect(await second.nodes()).toMatchObject({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              nodeId: 'retiring',
+              draining: true,
+              active: 1,
+              slots: expect.objectContaining({
+                default: { used: 1, limit: 8 },
+              }),
+            }),
+          ]),
+        })
+        const unregister = second.register(request.kind, async () => 'second')
+        if (!unregister.success)
+          throw new Error(unregister.error.message)
+        try {
+          for (const child of [false, true]) {
+            const next = await first.submit({
+              scope,
+              kind: request.kind,
+              input: 'another',
+              parentId: child ? task.data.id : undefined,
+            })
+            if (!next.success)
+              throw new Error(next.error.message)
+            await expect.poll(() => first.get(scope, next.data.id)).toMatchObject({
+              data: {
+                status: 'succeeded',
+                output: child ? 'retiring' : 'second',
+              },
+            })
+          }
+          await new Promise(resolve => setTimeout(resolve, 1100))
+          hold.resolve()
+          await expect.poll(() => first.get(scope, task.data.id)).toMatchObject({
+            data: { status: 'succeeded', output: 'retiring' },
+          })
+          expect(await first.eventsPage(scope, task.data.id)).toMatchObject({
+            data: {
+              latestSequence: 1,
+              items: [
+                { data: 'after' },
+              ],
+            },
+          })
+        }
+        finally { unregister.data() }
+      }
+      finally {
+        hold.resolve()
+        await worker.close()
+      }
+      expect(await first.nodes()).toMatchObject({
+        data: expect.not.arrayContaining([
+          expect.objectContaining({ nodeId: 'retiring' }),
+        ]),
+      })
+    })
+
     it.runIf(!!warmImage)('transfers one prewarmed container atomically between two executors', async () => {
       const pool = {
         key: 'tools',

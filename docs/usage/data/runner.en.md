@@ -59,7 +59,7 @@ Use `runner.get(scope, id)` for the latest receipt. On success, read `data.statu
 
 ## Database
 
-Runner uses four tables in shared RelDB: one job sheet, one progress log, one alias index, and one queue lock. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
+Runner uses five shared RelDB tables for jobs, events, aliases, the queue lock and heartbeats. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
 
 | Table | What it records (one line) | Who writes | When it is deleted |
 | --- | --- | --- | --- |
@@ -366,3 +366,9 @@ On a normal stop, the execution node cleans up the container and staging directo
 ### Resume after a disconnect
 
 `request_json.executionToken` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.
+
+### `hai_runner_nodes`
+
+`generation, node_id, draining, seen_at, expires_at, limits_json`
+
+Call `await runner.drain()` locally and check success and `runner.isDraining`. Pending claims may finish. Only control messages remain eligible. Idle warm resources retire while leases, cancellation and settlement continue. Use `await runner.nodes()` to find the exact nodeId and generation. Wait for active to reach zero before `runner.close()`, which cancels outstanding work. Slots include unresolved reservations across generations of the same node. A missing heartbeat after the lease interval does not establish physical cleanup.

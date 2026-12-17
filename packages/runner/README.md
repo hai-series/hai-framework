@@ -42,7 +42,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 查看[数据结构](../../docs/usage/data/runner.md)，了解持久任务、执行租约、事件、工作区和容器产物。
 
-管理端用 `runner.stats()` 查看积压和清理速度，参考[并发实测](../../docs/usage/function/runner.md#监控和复测并发容量)选择进程数。
+滚动升级时先在本节点调用 `runner.drain()`，通过 `runner.nodes()` 确认该代次没有在途任务后再关闭。管理端用 `runner.stats()` 查看积压和清理速度，参考[并发实测](../../docs/usage/function/runner.md#监控和复测并发容量)选择进程数。
 
 ## 开发测试
 

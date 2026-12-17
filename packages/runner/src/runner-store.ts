@@ -4,7 +4,7 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
+import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
@@ -20,6 +20,7 @@ import { HaiRunnerError } from './runner-types.js'
  */
 const EXECUTIONS = 'hai_runner_executions'
 const EVENTS = 'hai_runner_events'
+const NODES = 'hai_runner_nodes'
 const GATE = 'hai_runner_gate'
 const IDEMPOTENCY = 'hai_runner_idempotency'
 /** 仍占用执行额度、可续租或可取消的状态；未核验的 unknown 继续占位。 */
@@ -359,7 +360,7 @@ export async function readyStore(): Promise<HaiResult<void>> {
 }
 
 /**
- * 幂等创建四张表和索引，并核对已有表包含所有必需列；最后写入 id=1 的协调行。
+ * 幂等创建持久表和索引，并核对已有表包含所有必需列；最后写入 id=1 的协调行。
  * MySQL 缺少 CREATE INDEX IF NOT EXISTS，失败时改为核对实际列组成。
  */
 async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): Promise<HaiResult<void>> {
@@ -370,6 +371,17 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       {
         id: { ...integer, primaryKey: true },
         revision: integer,
+      },
+    ],
+    [
+      NODES,
+      {
+        generation: { ...text, primaryKey: true },
+        node_id: text,
+        draining: integer,
+        seen_at: integer,
+        expires_at: integer,
+        limits_json: payload,
       },
     ],
     [EXECUTIONS, executions],
@@ -633,6 +645,84 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
 
   const cleanup = { removed: 0, failures: 0, elapsedMs: 0 }
   return {
+    /** 用数据库时间记录独立代次，进程重启不会覆盖上一代的状态。 */
+    async publishNode(draining: boolean): Promise<HaiResult<void>> {
+      const update = databaseType === 'mysql'
+        ? 'ON DUPLICATE KEY UPDATE draining = VALUES(draining), seen_at = VALUES(seen_at), expires_at = VALUES(expires_at)'
+        : 'ON CONFLICT (generation) DO UPDATE SET draining = excluded.draining, seen_at = excluded.seen_at, expires_at = excluded.expires_at'
+      const saved = await reldb.sql.execute(`INSERT INTO ${NODES} (generation, node_id, draining, seen_at, expires_at, limits_json)
+        VALUES (?, ?, ?, ${now}, ${now} + ?, ${resultValue}) ${update}`, [
+        owner.generation,
+        owner.nodeId,
+        Number(draining),
+        config.leaseMs,
+        JSON.stringify({
+          'default': config.maxRunning,
+          'tool': config.toolMaxRunning,
+          'host-tool': config.hostToolMaxRunning,
+          'control': config.maxControlRunning,
+        }),
+      ])
+      return saved.success
+        ? core.ok(undefined)
+        : unavailable()
+    },
+    async retireNode() {
+      return reldb.sql.execute(`DELETE FROM ${NODES} WHERE generation = ?`, [owner.generation])
+    },
+    async pruneNodes() {
+      return reldb.sql.execute(`DELETE FROM ${NODES} WHERE expires_at <= ${statementTime}`)
+    },
+    async nodes(): Promise<HaiResult<RunnerNode[]>> {
+      const rows = await reldb.sql.query<{
+        generation: string
+        node_id: string
+        draining: number | string
+        seen_at: number | string
+        expires_at: number | string
+        limits_json: Record<RunnerCategory, number> | string
+        owner_generation: string | null
+        category: RunnerCategory | null
+        occupied: number | string | null
+      }>(`SELECT n.*, used.owner_generation, used.category, used.occupied FROM ${NODES} n
+        LEFT JOIN (SELECT owner_node, owner_generation,
+          CASE WHEN parent_id IS NULL THEN capacity_class ELSE 'control' END AS category, COUNT(*) AS occupied
+          FROM ${EXECUTIONS} WHERE ${ACTIVE} GROUP BY owner_node, owner_generation, capacity_class, parent_id) used
+        ON used.owner_node = n.node_id WHERE n.expires_at > ${statementTime} ORDER BY n.node_id, n.generation`)
+      if (!rows.success)
+        return unavailable()
+      const nodes = new Map<string, RunnerNode>()
+      try {
+        for (const row of rows.data) {
+          const limits = databaseValue<Record<RunnerCategory, number>>(row.limits_json)
+          const node = nodes.get(row.generation) ?? {
+            nodeId: row.node_id,
+            generation: row.generation,
+            draining: !!Number(row.draining),
+            lastSeenAt: Number(row.seen_at),
+            expiresAt: Number(row.expires_at),
+            active: 0,
+            slots: {
+              'default': { used: 0, limit: limits.default },
+              'tool': { used: 0, limit: limits.tool },
+              'host-tool': { used: 0, limit: limits['host-tool'] },
+              'control': { used: 0, limit: limits.control },
+            },
+          }
+          if (row.category)
+            node.slots[row.category].used += Number(row.occupied)
+          if (row.generation === row.owner_generation)
+            node.active += Number(row.occupied)
+          nodes.set(row.generation, node)
+        }
+        return core.ok([
+          ...nodes.values(),
+        ])
+      }
+      catch {
+        return unavailable()
+      }
+    },
     /** 单独调用以免在热路径执行全表统计。监控信息不参与调度决策。 */
     async stats(): Promise<HaiResult<RunnerStats>> {
       try {
@@ -649,7 +739,13 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         const storage = databaseType === 'postgresql'
           ? data(await reldb.sql.query<{ name: string, allocated: string, indexes: string, dead: string }>(`
             SELECT relname AS name, pg_table_size(relid) AS allocated, pg_indexes_size(relid) AS indexes, n_dead_tup AS dead
-            FROM pg_catalog.pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN (?, ?, ?, ?) ORDER BY relname`, [EXECUTIONS, EVENTS, IDEMPOTENCY, GATE])).map(row => ({
+            FROM pg_catalog.pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN (?, ?, ?, ?, ?) ORDER BY relname`, [
+              EXECUTIONS,
+              EVENTS,
+              IDEMPOTENCY,
+              GATE,
+              NODES,
+            ])).map(row => ({
               table: row.name,
               tableBytes: Number(row.allocated),
               indexBytes: Number(row.indexes),

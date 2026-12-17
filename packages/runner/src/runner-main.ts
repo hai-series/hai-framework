@@ -70,6 +70,15 @@ export function createRunner(): RunnerFunctions {
       store = makeStore(config, owner, podmanAdmission, config.executor
         ? await readRunnerProcess()
         : undefined)
+      if (config.executor) {
+        const published = await store.publishNode(false)
+        if (!published.success) {
+          config = undefined
+          owner = undefined
+          store = undefined
+          return published
+        }
+      }
       execution.start(config)
       return core.ok(undefined)
     }
@@ -104,6 +113,7 @@ export function createRunner(): RunnerFunctions {
   return {
     init,
     close,
+    get isDraining() { return !!config && execution.isDraining() },
     get isExecutor() {
       return config?.executor === true && !closingRequested
     },

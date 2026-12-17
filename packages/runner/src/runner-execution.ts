@@ -130,6 +130,9 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   let tick: Promise<void> | undefined
   let toolClaim: Promise<void> | undefined
   let warmReclaim: Promise<unknown> | undefined
+  let stoppingClaims = false
+  let publishAt = 0
+  let pruneNodesAt = 0
   let sweepAt = 0
   let pruneAt = 0
   let draining: Promise<boolean> | undefined
@@ -477,6 +480,18 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     if (tick || !current || !settings || !holder)
       return
     tick = (async () => {
+      if (!runtime.closingRequested && performance.now() >= publishAt) {
+        const result = await current.publishNode(stoppingClaims)
+        if (!result.success)
+          logger.warn('Runner heartbeat failed', { code: result.error.code })
+        publishAt = performance.now() + settings.leaseMs / 3
+      }
+      if (!runtime.closingRequested && performance.now() >= pruneNodesAt) {
+        const result = await current.pruneNodes()
+        if (!result.success)
+          logger.warn('Runner heartbeat cleanup failed', { code: result.error.code })
+        pruneNodesAt = performance.now() + 60_000
+      }
       if (!runtime.closingRequested && sweepAt <= performance.now()) {
         const maintenance = await current.sweep()
         if (!maintenance.success)
@@ -505,6 +520,8 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       for (const category of queued.data) {
         if (runtime.closingRequested)
           return
+        if (stoppingClaims && category !== 'control')
+          continue
         if ((contention.get(category)?.until ?? 0) > performance.now())
           continue
         const operation = claimWork(current, settings, holder, category)
@@ -517,12 +534,12 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
           toolClaim = undefined
         }
       }
-      if (!runtime.closingRequested && !warmReclaim && performance.now() >= warmAt) {
+      if (!runtime.closingRequested && !stoppingClaims && !warmReclaim && performance.now() >= warmAt) {
         warmAt = performance.now() + Math.max(250, settings.pollMs)
         for (const pool of [
           ...pools.values(),
         ]) {
-          if (runtime.closingRequested)
+          if (runtime.closingRequested || stoppingClaims)
             return
           const key = poolKey(pool.kind, pool.key)
           const registration = handlers.get(pool.kind)
@@ -546,6 +563,9 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
 
   /** 执行节点的轮询定时器不阻止进程退出，由宿主自己的生命周期维持常驻。 */
   function start(config: RunnerConfig) {
+    stoppingClaims = false
+    publishAt = performance.now() + config.leaseMs / 3
+    pruneNodesAt = 0
     contention.clear()
     sweepAt = 0
     pruneAt = 0
@@ -620,7 +640,12 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       if (remaining > 0)
         await delay(Math.min(FINALIZATION_RETRY_MS, remaining))
     }
-    return pendingCleanup.size === 0 && pendingFinalizations.size === 0
+    if (pendingCleanup.size || pendingFinalizations.size)
+      return false
+    // 心跳注销也受关闭期限约束。数据库异常时旧心跳仍会自然过期。
+    if (runtime.config?.executor)
+      await runtime.store?.retireNode()
+    return true
   }
 
   /**
@@ -655,7 +680,25 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
   }
 
-  const operations: Omit<RunnerFunctions, 'init' | 'close' | 'isExecutor'> = {
+  const operations: Omit<RunnerFunctions, 'init' | 'close' | 'isExecutor' | 'isDraining'> = {
+    async nodes() {
+      return runtime.store
+        ? runtime.store.nodes()
+        : inactive()
+    },
+    async drain() {
+      const { store, config } = runtime
+      if (!store || !config || runtime.closingRequested)
+        return inactive()
+      if (!config.executor)
+        return invalidRunnerInput()
+      stoppingClaims = true
+      await tick
+      if (runtime.closingRequested || runtime.store !== store)
+        return inactive()
+      stopWarmReservations(store, () => true)
+      return store.publishNode(true)
+    },
     async stats() {
       return runtime.store
         ? runtime.store.stats()
@@ -814,5 +857,10 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     },
   }
 
-  return { start, close, operations }
+  return {
+    start,
+    close,
+    operations,
+    isDraining: () => stoppingClaims,
+  }
 }

@@ -62,7 +62,7 @@ const id = accepted.data.id
 
 ## 数据库
 
-Runner 在共享 RelDB 中使用四张表：一张任务单、一张进度日志、一张别名索引和一把排队锁。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
+Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名、排队锁和节点心跳。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
 
 | 表名 | 记什么（一句话） | 谁写入 | 什么时候删 |
 | --- | --- | --- | --- |
@@ -368,3 +368,9 @@ Runner 的共享状态通过上面的关系表读写，模块没有自有缓存�
 ### 判断断线后能否续读
 
 `request_json.executionToken` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。旧任务按编号和创建时间派生。无事件时最早序号为最新序号加一。
+
+### `hai_runner_nodes`
+
+`generation, node_id, draining, seen_at, expires_at, limits_json`
+
+在待下线的执行进程调用 `await runner.drain()`，检查成功后用 `runner.isDraining` 确认。正在领取的任务可以完成领取。此后只接收控制消息，释放空闲预热，继续续租、响应取消和结算。管理端调用 `await runner.nodes()`，根据 nodeId 和 generation 查找该进程。等 active 为 0 再调用 `runner.close()`，提前关闭会取消任务。slots 按节点汇总，相同节点名的多代进程共享额度，未核验占位仍消耗容量。心跳消失只能说明超过租约时间，不能证明资源已释放。

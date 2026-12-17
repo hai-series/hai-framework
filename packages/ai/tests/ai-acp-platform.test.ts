@@ -24,6 +24,9 @@ async function initialize(acpPolicy?: ACPPlatformPolicy) {
   const unavailable = async () => core.err('fixture:unavailable', 'fixture')
   const runner: RunnerFunctions = {
     isExecutor: true,
+    isDraining: false,
+    drain: unavailable,
+    nodes: unavailable,
     init: async () => core.ok(undefined),
     close: vi.fn(async () => core.ok(undefined)),
     environment: id => id === 'isolated' || id === 'container-tests'

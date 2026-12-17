@@ -18,6 +18,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   for (const name of [
+    'hai_runner_nodes',
     'hai_runner_events',
     'hai_runner_idempotency',
     'hai_runner_executions',

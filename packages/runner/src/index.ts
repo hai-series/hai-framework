@@ -11,6 +11,7 @@ export type {
   RunnerHandler,
   RunnerJson,
   RunnerLaunch,
+  RunnerNode,
   RunnerOwner,
   RunnerProcess,
   RunnerReconciliation,
