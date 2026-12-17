@@ -79,6 +79,22 @@ for (const [backend, setup] of [
       }
     }, 30_000)
 
+    it('读取共享库使用量和本地清理进度', async () => {
+      const stats = await first.stats()
+      expect(stats).toMatchObject({
+        success: true,
+        data: {
+          executions: 0,
+          events: 0,
+          eventBytes: 0,
+          oldestDueAt: null,
+          cleanup: { failures: 0 },
+        },
+      })
+      if (stats.success && backend === 'postgresql')
+        expect(stats.data.storage?.map(row => row.table)).toContain('hai_runner_executions')
+    })
+
     it.runIf(!!warmImage)('transfers one prewarmed container atomically between two executors', async () => {
       const pool = {
         key: 'tools',

@@ -4,7 +4,7 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
+import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
@@ -626,12 +626,56 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       ) AS ${state}_candidates`
     })
     const params = RETENTION_STATES.flatMap(state => [state, config.retentionMs, limit])
-    return data(await sql.query<{ id: string }>(`
-      SELECT id FROM (${candidates.join(' UNION ALL ')}) AS expired
+    return data(await sql.query<{ id: string, ended_at: number | string }>(`
+      SELECT id, ended_at FROM (${candidates.join(' UNION ALL ')}) AS expired
       ORDER BY ended_at, updated_at, id LIMIT ?`, [...params, limit]))
   }
 
+  const cleanup = { removed: 0, failures: 0, elapsedMs: 0 }
   return {
+    /** 单独调用以免在热路径执行全表统计。监控信息不参与调度决策。 */
+    async stats(): Promise<HaiResult<RunnerStats>> {
+      try {
+        const counts = data(await reldb.sql.get<Record<string, number | string | null>>(`
+          SELECT COUNT(*) AS jobs, SUM(event_bytes) AS bytes_used,
+            SUM(CASE WHEN state='unknown' AND reconciled_at IS NULL THEN 1 ELSE 0 END) AS unresolved,
+            MIN(CASE WHEN state='queued' THEN created_at END) AS oldest,
+            (SELECT COUNT(*) FROM ${EVENTS}) AS events_count,
+            (SELECT COUNT(*) FROM ${IDEMPOTENCY}) AS keys_count
+          FROM ${EXECUTIONS}`))
+        if (!counts)
+          return unavailable()
+        const oldest = (await expired(reldb.sql, 1))[0]
+        const storage = databaseType === 'postgresql'
+          ? data(await reldb.sql.query<{ name: string, allocated: string, indexes: string, dead: string }>(`
+            SELECT relname AS name, pg_table_size(relid) AS allocated, pg_indexes_size(relid) AS indexes, n_dead_tup AS dead
+            FROM pg_catalog.pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN (?, ?, ?, ?) ORDER BY relname`, [EXECUTIONS, EVENTS, IDEMPOTENCY, GATE])).map(row => ({
+              table: row.name,
+              tableBytes: Number(row.allocated),
+              indexBytes: Number(row.indexes),
+              deadTuples: Number(row.dead),
+            }))
+          : undefined
+        return core.ok({
+          executions: Number(counts.jobs),
+          events: Number(counts.events_count),
+          eventBytes: Number(counts.bytes_used),
+          idempotencyKeys: Number(counts.keys_count),
+          unresolved: Number(counts.unresolved),
+          oldestDueAt: oldest
+            ? Number(oldest.ended_at) + config.retentionMs
+            : null,
+          oldestQueuedAt: counts.oldest === null
+            ? null
+            : Number(counts.oldest),
+          cleanup: { ...cleanup, perSecond: cleanup.removed * 1000 / Math.max(1, cleanup.elapsedMs) },
+          storage,
+        })
+      }
+      catch {
+        return unavailable()
+      }
+    },
     /** 先做一次无锁预检，避免所有空轮询都去竞争协调行；确认有过期任务后再串行结算。 */
     async sweep(): Promise<HaiResult<void>> {
       const due = await reldb.sql.get<{ id: string }>(`
@@ -653,6 +697,17 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 同一事务先删事件再删执行；附加幂等键由外键级联删除，删除父任务前已排除仍有子记录的行。
      */
     async prune(): Promise<HaiResult<number>> {
+      const started = performance.now()
+      const result = await this.pruneBatch()
+      if (result.success)
+        cleanup.removed += result.data
+      else
+        cleanup.failures++
+      if (!result.success || result.data)
+        cleanup.elapsedMs += performance.now() - started
+      return result
+    },
+    async pruneBatch(): Promise<HaiResult<number>> {
       try {
         if (!(await expired(reldb.sql, 1)).length)
           return core.ok(0)

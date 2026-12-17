@@ -15,6 +15,7 @@ export type {
   RunnerProcess,
   RunnerReconciliation,
   RunnerScope,
+  RunnerStats,
   RunnerSubmit,
   RunnerWarmPool,
 } from './runner-types.js'

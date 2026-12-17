@@ -42,6 +42,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 查看[数据结构](../../docs/usage/data/runner.md)，了解持久任务、执行租约、事件、工作区和容器产物。
 
+管理端用 `runner.stats()` 查看积压和清理速度，参考[并发实测](../../docs/usage/function/runner.md#监控和复测并发容量)选择进程数。
+
 ## 开发测试
 
 在仓库根目录执行（PowerShell 使用 `pnpm.cmd`）。SQLite 验证任务流程，PostgreSQL/MySQL 验证跨节点归属，Podman/Docker 验证真实容器限制、取消和产物。`HAI_TEST_CONTAINER_ENGINE` 可选择容器引擎；数据库测试还需可用的 Docker 兼容 Testcontainers 接口。`HAI_TEST_RUNNER_ARTIFACT_IMAGE` 指定预先构建的测试工具镜像，启用产物和跨节点预热测试。

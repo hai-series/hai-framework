@@ -42,6 +42,7 @@ interface LocalExecution {
  */
 interface PendingFinalization {
   commit: () => Promise<boolean>
+  retryMs: number
   nextAt: number
   renewUntil: number
   operation?: Promise<boolean>
@@ -139,6 +140,8 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   const pools = new Map<string, RunnerWarmPool>()
   const warmReservations = new Map<string, RunnerWarmPool>()
   const standby = new Map<string, { handle: WarmContainer, pool: RunnerWarmPool, available: boolean, transferred: () => void }>()
+  // 只给连续空领的类别退避，续租、其他队列和清理仍按原周期执行。
+  const contention = new Map<RunnerCategory, { delay: number, until: number }>()
   let warmAt = 0
   const poolKey = (kind: string, key: string) => `${kind}:${key}`
   const stillUnconfirmed = async () => false
@@ -150,7 +153,9 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         pendingFinalizations.delete(id)
         running.delete(id)
       }
-      pending.nextAt = performance.now() + FINALIZATION_RETRY_MS
+      // 结算重试错开下一波领取，初次失败时尽早释放占用的额度。
+      pending.nextAt = performance.now() + Math.random() * Math.min(FINALIZATION_RETRY_MS, pending.retryMs)
+      pending.retryMs = Math.min(FINALIZATION_RETRY_MS, pending.retryMs * 2)
       return committed
     }).finally(() => { pending.operation = undefined })
     return pending.operation
@@ -168,6 +173,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     const cancellation = await (requested ?? running.get(id)?.cancellation)
     let needsCancellation = cancellation !== undefined && !cancellation.success
     const pending: PendingFinalization = {
+      retryMs: 50,
       nextAt: 0,
       renewUntil: performance.now() + runtime.config!.leaseMs,
       commit: async () => {
@@ -392,8 +398,12 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       logger.warn('Managed execution claim failed', { code: claimed.error.code })
       return
     }
-    if (!claimed.data)
+    if (!claimed.data) {
+      const backoff = Math.min(500, (contention.get(category)?.delay ?? settings.pollMs) * 2)
+      contention.set(category, { delay: backoff, until: performance.now() + backoff * (0.5 + Math.random() / 2) })
       return
+    }
+    contention.delete(category)
     const claim = claimed.data
     if ('reclaimId' in claim) {
       const execution = running.get(claim.reclaimId)
@@ -495,6 +505,8 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       for (const category of queued.data) {
         if (runtime.closingRequested)
           return
+        if ((contention.get(category)?.until ?? 0) > performance.now())
+          continue
         const operation = claimWork(current, settings, holder, category)
         if (category === 'tool')
           toolClaim = operation
@@ -534,6 +546,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
 
   /** 执行节点的轮询定时器不阻止进程退出，由宿主自己的生命周期维持常驻。 */
   function start(config: RunnerConfig) {
+    contention.clear()
     sweepAt = 0
     pruneAt = 0
     warmAt = 0
@@ -643,6 +656,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   }
 
   const operations: Omit<RunnerFunctions, 'init' | 'close' | 'isExecutor'> = {
+    async stats() {
+      return runtime.store
+        ? runtime.store.stats()
+        : inactive()
+    },
     environment(id) {
       const { config } = runtime
       if (!config || runtime.closingRequested)

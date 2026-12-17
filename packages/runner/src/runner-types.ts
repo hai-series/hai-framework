@@ -257,6 +257,8 @@ export type RunnerHandler = (input: RunnerJson, context: RunnerContext) => Promi
  * ```
  */
 export interface RunnerFunctions {
+  /** 管理端按需查询。数据量来自共享库，清理计数仅反映本实例本次启动。 */
+  stats: () => Promise<HaiResult<RunnerStats>>
   /** 当前实例已启动并承担执行角色。 */
   readonly isExecutor: boolean
   /** 启动前应先初始化 reldb。 */
@@ -283,4 +285,24 @@ export interface RunnerFunctions {
   eventsPage: (scope: RunnerScope, id: string, after?: number, limit?: number, executionToken?: string) => Promise<HaiResult<RunnerEventPage>>
   /** 分页读取保序事件。 */
   events: (scope: RunnerScope, id: string, after?: number, limit?: number) => Promise<HaiResult<RunnerEvent[]>>
+}
+
+/**
+ * 执行库用量和本地清理进度。PostgreSQL 另外返回各表实际分配的空间和估计死元组数。
+ * @example
+ * ```ts
+ * import type { RunnerStats } from '@h-ai/runner'
+ * function backlog(stats: RunnerStats) { return stats.oldestDueAt }
+ * ```
+ */
+export interface RunnerStats {
+  executions: number
+  events: number
+  eventBytes: number
+  idempotencyKeys: number
+  unresolved: number
+  oldestDueAt: number | null
+  oldestQueuedAt: number | null
+  cleanup: { removed: number, failures: number, elapsedMs: number, perSecond: number }
+  storage?: { table: string, tableBytes: number, indexBytes: number, deadTuples: number }[]
 }

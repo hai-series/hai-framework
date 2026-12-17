@@ -1104,3 +1104,27 @@ A successful receipt has `status: 'unknown'` and `reconciledAt`, so the capacity
 | `LEASE_LOST` | The execution lease is no longer valid or the deadline passed. Check the job status and stop publishing external results after losing the lease |
 | `EVENT_LIMIT` | The individual event size, event count or cumulative payload limit was reached. Stop emitting events or end the handler as appropriate |
 | `CLEANUP_UNCONFIRMED` | The cleanup deadline passed or resource shutdown could not be verified. Check the job and reconcile on the original node if needed |
+
+## Monitoring and capacity tests
+
+Call `runner.stats()` sparingly from an admin service. It scans the tables and reports execution, event and alias counts, event bytes, unresolved executions and the oldest queue and retention timestamps in ms. Local cleanup counters track removals, failures, time and removals per busy second. On PostgreSQL compare table and index allocation with row counts and estimated dead tuples. Each batch removes up to 128 executions and their related data. Heavy writes can delay cleanup.
+
+```bash
+pnpm --filter @h-ai/runner build
+for n in 1 10 50 100; do node packages/runner/tests/fixtures/runner-load.mjs "$n" 160; done
+```
+
+i7-12700K, 20 logical cores, 32 GB, Node 26.13.1, Docker PostgreSQL 16.15. Each process uses two connections, a 20 ms poll and four slots. Eight scopes, six producers, 160 jobs of 35 or 370 ms, 130 expired jobs, two timeouts. Group/scope limits are 4/1 with one worker and 12/2 otherwise. Retry every ninth job and cancel every thirteenth. Check unique starts, sampled limits, idempotency, event continuity, pruning and completion within 150 s.
+
+Latency triples are p50 / p95 / p99. Gate includes SQL round trips, pool includes connections. Skipped counts busy gates. Locks and queue age are sampled peaks. Prune measures backlog clearance. CPU sums workers. PG counts block reads and hits. One local run includes background load. Keep the gate for cross-scope limits. Empty claims back off by category with jitter up to 500 ms. Settlement retries start sooner. Start with the default 50 ms and up to ten processes. Throughput flattens at 50 and falls at 100. Benchmark your workload before scaling.
+
+| Workers | Run | jobs/s | finish ms | submit ms | gate ms | pool ms | skipped | locks | queue ms | prune ms | CPU ms | PG read / hit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | baseline | 21.77 | 3768 / 6543 / 6914 | 8.3 / 34.61 / 46.52 | 0.17 / 14.24 / 34.15 | 0.01 / 0.56 / 1.72 | 61 | 5 | 6857 | 2063 | 722 | 180 / 1777107 |
+| 1 | tuned | 24.69 | 3471 / 5602 / 5854 | 11.35 / 36.15 / 49.83 | 0.19 / 16.29 / 34.73 | 0.02 / 0.8 / 2.02 | 70 | 5 | 5955 | 4087 | 803 | 178 / 1763803 |
+| 10 | baseline | 31.46 | 2991 / 4436 / 4648 | 11.18 / 29.94 / 37.48 | 0.17 / 15.1 / 25.79 | 0.02 / 0.1 / 0.42 | 1118 | 5 | 4560 | 495 | 3899 | 446 / 10418518 |
+| 10 | tuned | 33.9 | 2386 / 3829 / 4164 | 12.19 / 28.93 / 54.43 | 0.23 / 16.42 / 26.6 | 0.04 / 0.25 / 1.7 | 449 | 6 | 4093 | 728 | 3674 | 438 / 4035449 |
+| 50 | baseline | 7.38 | 12072 / 17315 / 17854 | 102.86 / 322.88 / 418.78 | 1.68 / 146.92 / 302.69 | 0.05 / 0.15 / 1.07 | 11461 | 6 | 17251 | 4446 | 86127 | 448 / 94514291 |
+| 50 | tuned | 34.07 | 2656 / 3793 / 3918 | 15.88 / 52.9 / 71.16 | 0.25 / 25.68 / 45.88 | 0.06 / 0.16 / 0.48 | 1064 | 6 | 3790 | 814 | 18299 | 446 / 8257807 |
+| 100 | baseline | 3.12 | 29567 / 40483 / 43491 | 251.41 / 1017.54 / 1370.03 | 2.73 / 325.17 / 866.48 | 0.05 / 0.14 / 1.15 | 27934 | 6 | 40195 | 3687 | 253645 | 463 / 304894103 |
+| 100 | tuned | 12.82 | 7175 / 9861 / 10096 | 44.74 / 291.32 / 519.84 | 1.35 / 74.68 / 265.92 | 0.09 / 0.19 / 1.43 | 3426 | 6 | 9974 | 2441 | 110561 | 448 / 32408000 |
