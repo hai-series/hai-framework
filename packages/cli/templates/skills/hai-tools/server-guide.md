@@ -2,6 +2,8 @@
 
 短时业务函数可直接走[轻量注册器](reference.md)。需要在请求返回后继续运行任务，或需要回执来恢复、查询和取消时，在 Node 安装 `@h-ai/tools-runner`、`@h-ai/runner` 和 `@h-ai/reldb`。宿主依次初始化 RelDB 和 Runner，再调用 `@h-ai/tools-runner` 的 `toolsRunner.createService()`。结束时先注销工具服务，再由宿主关闭 Runner 和数据库。
 
+Runner 的 `maxEventBytes` 默认 512 KiB。单条、总量或条数超限会返回 `EVENT_LIMIT`，大文件应保存在产物存储中，事件只传摘要和引用。
+
 ## 用现有 Runner 执行求和工具
 
 在本地接入验证时调用一次下面的 `runSum()`。示例直接导入 `@h-ai/tools` 和 `zod`，将两者也加入应用依赖。传入已初始化并可执行任务的 Runner，以及经宿主认证取得的主体 `scope`。示例只允许 `demo/alice` 调用工具。

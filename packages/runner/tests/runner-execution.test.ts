@@ -261,6 +261,30 @@ describe('managed execution', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('limits individual events by UTF-8 bytes without reserving a sequence number', async () => {
+    expect(await runner.init({ nodeId: 'alpha', maxEventBytes: 524289 })).toMatchObject({ success: false })
+    expect((await runner.init({ nodeId: 'alpha', maxEventBytes: 5 })).success).toBe(true)
+    expect(runner.register('bytes', async (_, context) => {
+      const large = await context.emit('汉字')
+      expect(large).toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.EVENT_LIMIT.code },
+      })
+      expect((await context.emit('汉')).success).toBe(true)
+      return 'large-output'
+    }).success).toBe(true)
+    const task = await runner.submit({ scope, kind: 'bytes', input: 'large-input' })
+    if (!task.success)
+      throw new Error(task.error.message)
+    await status(task.data.id, 'succeeded')
+    expect(await runner.events(scope, task.data.id)).toMatchObject({
+      success: true,
+      data: [
+        { sequence: 1, data: '汉' },
+      ],
+    })
+  })
+
   it('bounds the aggregate event payload of a single execution', async () => {
     expect((await runner.init({ nodeId: 'alpha' })).success).toBe(true)
     const event = Buffer.alloc(500 * 1024, 'x').toString()

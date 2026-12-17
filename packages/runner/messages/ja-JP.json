@@ -8,5 +8,5 @@
   "runner_capacity": "実行キューまたはリソースの上限に達しました",
   "runner_leaseLost": "実行のリースが期限切れです",
   "runner_cleanupUnconfirmed": "実行リソースの解放を確認できません",
-  "runner_eventLimit": "イベント件数または累計ペイロードの上限に達しました"
+  "runner_eventLimit": "イベント単体のサイズ、件数または累計ペイロードの上限に達しました"
 }

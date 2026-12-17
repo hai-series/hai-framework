@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 在[模块配置清单](../../docs/usage/configuration/runner.md)中查阅配置入口、默认值、取值限制和生效条件。
 
+`maxEventBytes` (512 KiB) 单条事件的 UTF-8 JSON 字节数。超限返回 `EVENT_LIMIT`，可改发摘要和引用。
+
 ## 功能说明
 
 [查 API 清单](../../docs/usage/function/runner.md#api-reference)，包含调用入口、输入、返回值和用法。

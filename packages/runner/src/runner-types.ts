@@ -27,7 +27,7 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
 
 /**
  * 可持久化的输入、事件和输出：对象、数组、字符串、有限数字、布尔或 null。
- * 单条事件和单次提交各有 512 KiB 上限，事件累计上限 16 MiB。
+ * 单条事件受 maxEventBytes 限制（默认 512 KiB），单次提交上限 512 KiB，事件累计上限 16 MiB。
  * @example
  * ```ts
  * import type { RunnerJson } from '@h-ai/runner'

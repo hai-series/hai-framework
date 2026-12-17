@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 設定の入口、既定値、指定できる値、反映の条件は[設定一覧](../../docs/usage/configuration/runner.ja.md)を参照してください。
 
+`maxEventBytes` (512 KiB) 1 件の UTF-8 JSON バイト数。`EVENT_LIMIT` なら概要と参照先を送ります。
+
 ## 機能
 
 [API 一覧](../../docs/usage/function/runner.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。

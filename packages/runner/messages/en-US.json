@@ -8,5 +8,5 @@
   "runner_capacity": "Execution queue or resource limit reached",
   "runner_leaseLost": "The execution lease expired",
   "runner_cleanupUnconfirmed": "Unable to verify release of all execution resources",
-  "runner_eventLimit": "The event count or cumulative payload limit has been reached"
+  "runner_eventLimit": "The individual event size, event count or cumulative payload limit has been reached"
 }

@@ -95,6 +95,7 @@ executor: true
 
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
+| `maxEventBytes` | Integer, 1–524288 | `524288` | UTF-8 JSON bytes per event. On `EVENT_LIMIT`, send a summary and reference. |
 | `maxEvents` | Integer, 1–100000 | `10000` | Maximum number of events written for one execution. Individual and cumulative byte limits also apply |
 | `retentionMs` | Integer, 3600000–31536000000 milliseconds | `604800000` (7 days) | Executors prune settled jobs, events, and additional idempotency keys. Unreconciled `unknown` jobs remain in the database |
 

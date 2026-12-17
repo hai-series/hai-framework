@@ -315,7 +315,7 @@ Runner limits the number of queued jobs, concurrent executions, and individual p
 | Limit | What it counts |
 | --- | --- |
 | `maxQueued` | Counts jobs without a parent and control child jobs separately. Each defaults to 5000 queued jobs. Settled records stay until pruning. |
-| Submission, output, and individual event | Each has a 512 KiB JSON limit. Submission measures the full request. An event measures the data passed to `context.emit`; an oversized individual event returns `INVALID`. |
+| Submission, output, and individual event | Each has a 512 KiB (`maxEventBytes`) JSON limit. Submission measures the full request. An event measures the data passed to `context.emit`; an oversized individual event returns `EVENT_LIMIT`. |
 | Total events per job | Subject to `maxEvents` (default 10000 events) and 16 MiB including the stored event's `value` wrapper. A write fails with `EVENT_LIMIT`, distinct from a lost lease (`LEASE_LOST`). |
 | Additional idempotency keys | Each new accepted key adds one row, removed with its execution. There is no separate per-execution limit for these rows. |
 

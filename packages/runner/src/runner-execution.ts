@@ -315,9 +315,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         signal: abort.signal,
         start,
         emit: async (value) => {
-          if (abort.signal.aborted || !bounded(value))
+          if (abort.signal.aborted)
             return invalidRunnerInput()
           try {
+            if (Buffer.byteLength(JSON.stringify(value)) > settings.maxEventBytes)
+              return core.err(HaiRunnerError.EVENT_LIMIT, runnerM('runner_eventLimit'))
             const parsed = json.safeParse(value)
             return parsed.success
               ? await current.emit(claim.id, parsed.data)
