@@ -39,6 +39,10 @@ export async function loadAuthPolicy(baseUrl: string) {
 
 操作的第一个参数按契约传业务输入。没有业务输入时，可用 `undefined` 占位后传 `options`。使用 `options.signal` 取消本次调用，`options.context.autoRefresh: false` 跳过本次调用的自动刷新。 `context.keepalive` 设置 Fetch 离页选项；浏览器仍可限制大小及发送时机。敏感操作传 `context.reauthentication`，允许重试时可用 `context.reauthorize` 提供新票据，返回 `null` 取消重试。
 
+`apiClient.sse(url, options)` 可独立使用，返回异步迭代器。认证和取消由调用方通过 headers 和 signal 提供，不自动读登录状态、刷新令牌或跟随重定向。只连接可信地址。按事件的 id 保存进度，用 cursor 恢复。默认发送 Last-Event-ID，cursorParam 指定查询参数名，勿把凭据放进游标。data 始终为文本。
+
+默认 45 秒无完整帧或注释心跳会断开重试。网络中断、提前结束和 5xx 默认最多额外尝试 3 次，从 500 毫秒开始指数退避并加随机抖动，最长 30 秒。204、取消或退出循环正常结束。4xx（包括 410）、格式错误、单帧超限或耗尽次数会抛错。可检查 code 和 HTTP status。410 时先重新读取快照。用 heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes 调整，单帧上限默认 256 KiB。原有契约流调用不变。
+
 标准业务结果先判断 `success`。自定义裸 JSON 或 SSE 成功时返回值或异步迭代器，调用或建立流失败时返回 `HaiResult<never>` 的失败分支。数字用 `typeof result === 'number'` 区分，流用 `Symbol.asyncIterator in result` 判断。流建立后的错误通过迭代抛出。可转换为 JSON Schema 的 Zod 输出按线上 JSON 校验，失败返回 `VALIDATION_FAILED`。
 
 `timeout` 默认 30000 毫秒，覆盖等待响应头、完整 JSON 和失败响应正文。用调用方的 `signal` 停止读取已经建立的流。超时发生在写入操作时，先查询服务端结果再决定是否重试。

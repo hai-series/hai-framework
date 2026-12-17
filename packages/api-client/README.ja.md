@@ -24,6 +24,8 @@ pnpm add @h-ai/api-client
 
 ## 機能
 
+[`apiClient.sse`](../../docs/usage/function/api-client.ja.md#sse-resume) で信頼できるイベント配信元に接続し、ヘッダー、再開位置、中止シグナル、再試行上限を指定できます。
+
 - 既定のクライアントを使うか、アプリの契約から独立したインスタンスを作成します。[クライアントのライフサイクル](../../docs/usage/function/api-client.ja.md#client-lifecycle)
 - ログイン、資格情報、セッション更新を扱います。[認証操作](../../docs/usage/function/api-client.ja.md#auth-actions)と[資格情報の更新](../../docs/usage/function/api-client.ja.md#credentials)
 - 呼び出しごとにリクエストのオプションを指定し、契約に従って `HaiResult`、ラップされていない JSON 値、または SSE ストリームを読み取ります。[リクエストオプション](../../docs/usage/function/api-client.ja.md#request-options)と[独自の応答](../../docs/usage/function/api-client.ja.md#custom-response-results)

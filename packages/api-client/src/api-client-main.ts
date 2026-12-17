@@ -4,6 +4,7 @@ import { apiContract } from '@h-ai/api-contract'
 import { createHttpOnlyCookieTokenStorage, createMemoryTokenStorage } from './api-client-auth.js'
 import { createApiClient } from './api-client-factory.js'
 import { createIamAuthActions } from './api-client-iam.js'
+import { createSseStream } from './api-client-sse.js'
 
 /** Token 存储方案集合：内存 / httpOnly Cookie。 */
 const tokenStorage = {
@@ -36,6 +37,7 @@ const defaultApiContract = apiContract.create({ iam: apiContract.iam, storage: a
  * ```
  */
 export type DefaultApiClient = ApiClient<typeof defaultApiContract> & {
+  readonly sse: typeof createSseStream
   readonly create: typeof createApiClient
   readonly tokenStorage: typeof tokenStorage
   readonly createAuthActions: typeof createIamAuthActions
@@ -63,6 +65,8 @@ export type DefaultApiClient = ApiClient<typeof defaultApiContract> & {
  */
 export const apiClient = new Proxy(createApiClient(defaultApiContract) as ApiClient<typeof defaultApiContract>, {
   get(target, property, receiver) {
+    if (property === 'sse')
+      return createSseStream
     if (property === 'create')
       return createApiClient
     if (property === 'tokenStorage')

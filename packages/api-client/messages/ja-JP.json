@@ -1,5 +1,6 @@
 {
   "apiClient_networkError": "ネットワークリクエストに失敗しました",
+  "apiClient_sseLimit": "イベントが受信サイズの上限を超えました",
   "apiClient_timeout": "リクエストがタイムアウトしました",
   "apiClient_serverError": "サーバーエラー（{status}）",
   "apiClient_unauthorized": "認証されていません。再度ログインしてください",

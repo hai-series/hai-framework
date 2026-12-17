@@ -24,6 +24,8 @@ The application reads runtime settings and passes the API address and options to
 
 ## Features
 
+Use [`apiClient.sse`](../../docs/usage/function/api-client.en.md#sse-resume) with trusted event sources. Pass explicit headers, resume from a cursor, cancel with a signal and set retry limits.
+
 - Use the default client or create an isolated instance from the application's contract. See [client lifecycle](../../docs/usage/function/api-client.en.md#client-lifecycle).
 - Handle sign-in, credentials, and session refresh. See [authentication actions](../../docs/usage/function/api-client.en.md#auth-actions) and [credential refresh](../../docs/usage/function/api-client.en.md#credentials).
 - Set per-call request options and read a `HaiResult`, bare JSON value, or SSE stream according to the contract. See [request options](../../docs/usage/function/api-client.en.md#request-options) and [custom responses](../../docs/usage/function/api-client.en.md#custom-response-results).

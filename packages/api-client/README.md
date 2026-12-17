@@ -24,6 +24,8 @@ pnpm add @h-ai/api-client
 
 ## 功能说明
 
+使用 [`apiClient.sse`](../../docs/usage/function/api-client.md#sse-resume) 连接可信事件源，可附加请求头、取消订阅、按游标续读并限制重试次数。
+
 - 使用默认客户端，或从应用自己的契约创建隔离实例。见[客户端生命周期](../../docs/usage/function/api-client.md#client-lifecycle)。
 - 处理登录、凭据和会话刷新。见[认证操作](../../docs/usage/function/api-client.md#auth-actions)和[凭据刷新](../../docs/usage/function/api-client.md#credentials)。
 - 设置单次调用的请求选项，按契约读取 `HaiResult`、裸 JSON 或 SSE。见[请求选项](../../docs/usage/function/api-client.md#request-options)和[自定义响应](../../docs/usage/function/api-client.md#custom-response-results)。

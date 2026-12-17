@@ -1426,3 +1426,22 @@ export async function readProfile(client: ApiClient<{ iam: typeof apiContract.ia
 ```
 
 設定の所有者は[クライアント設定](../configuration/api-client.ja.md)、応答や保存データは[クライアントのデータ構造](../data/api-client.ja.md)を参照してください。
+
+<a id="sse-resume"></a>
+
+## ヘッダー付き SSE の再開
+
+`apiClient.sse(url, options)` は独立した非同期イテレーターです。信頼できる接続先に headers と signal を渡します。認証の自動付与、更新、リダイレクトは行いません。id を cursor に保存し、既定の Last-Event-ID または cursorParam のクエリ名で再開します。URL に認証情報を含めないでください。data は文字列です。
+
+フレームまたはコメントが 45 秒間届かない場合、切断、EOF、5xx では最大 3 回再接続します。間隔は 500 ms から最大 30 秒の指数バックオフでランダムに分散します。中止、break、204 は正常終了です。410 を含む 4xx、形式違反、上限超過、再試行終了は例外で code と status を確認できます。410 はスナップショットを再取得します。heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes（既定 256 KiB）を指定できます。既存の契約ストリームは変更ありません。
+
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+async function watch(signal: AbortSignal, headers: HeadersInit, cursor: string) {
+  for await (const message of apiClient.sse('/api/events', { headers, cursor, signal })) {
+    if (message.event === 'done')
+      return message.id
+  }
+}
+```

@@ -1345,3 +1345,22 @@ export async function loadProfileForDisplay() {
 ```
 
 客户端对可关联服务端的结构化错误和 4xx 使用 `debug`，对网络、协议和未关联的 5xx 故障使用 `error`。记录诊断时保留追踪编号，应用界面显示当前语言的公开消息。更多见 [Core 错误](core.md)。
+
+<a id="sse-resume"></a>
+
+## 带请求头的通用 SSE 续读
+
+`apiClient.sse(url, options)` 可独立使用，返回异步迭代器。认证和取消由调用方通过 headers 和 signal 提供，不自动读登录状态、刷新令牌或跟随重定向。只连接可信地址。按事件的 id 保存进度，用 cursor 恢复。默认发送 Last-Event-ID，cursorParam 指定查询参数名，勿把凭据放进游标。data 始终为文本。
+
+默认 45 秒无完整帧或注释心跳会断开重试。网络中断、提前结束和 5xx 默认最多额外尝试 3 次，从 500 毫秒开始指数退避并加随机抖动，最长 30 秒。204、取消或退出循环正常结束。4xx（包括 410）、格式错误、单帧超限或耗尽次数会抛错。可检查 code 和 HTTP status。410 时先重新读取快照。用 heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes 调整，单帧上限默认 256 KiB。原有契约流调用不变。
+
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+async function watch(signal: AbortSignal, headers: HeadersInit, cursor: string) {
+  for await (const message of apiClient.sse('/api/events', { headers, cursor, signal })) {
+    if (message.event === 'done')
+      return message.id
+  }
+}
+```

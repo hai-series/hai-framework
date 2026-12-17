@@ -1394,3 +1394,22 @@ export async function readPolicyStatus(client: ApiClient<{ iam: typeof apiContra
   return { ok: true as const, policy: result.data }
 }
 ```
+
+<a id="sse-resume"></a>
+
+## Resume SSE with custom headers
+
+`apiClient.sse(url, options)` is a standalone async iterator. Pass explicit headers and signal for trusted endpoints. It neither supplies session tokens nor refreshes them. Redirects are disabled. Save id as cursor. Last-Event-ID is the default. Use cursorParam for a query parameter, keeping credentials out of the URL. Data is text.
+
+A 45-second gap without a frame or comment, network loss, EOF and 5xx trigger up to three retries in total with jittered exponential backoff from 500 ms up to 30 s. Abort, break and 204 end normally. A 4xx including 410, invalid content, oversized frames or exhausted retries throw an error with code and optional status. Reload the snapshot for 410. Configure heartbeatTimeoutMs, maxRetries, retryDelayMs and maxFrameBytes (default 256 KiB). Existing typed streams are unchanged.
+
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+async function watch(signal: AbortSignal, headers: HeadersInit, cursor: string) {
+  for await (const message of apiClient.sse('/api/events', { headers, cursor, signal })) {
+    if (message.event === 'done')
+      return message.id
+  }
+}
+```
