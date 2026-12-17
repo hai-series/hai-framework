@@ -12,6 +12,7 @@
   "reldb_batchFailed": "批量执行失败",
   "reldb_postgresTxFailed": "事务执行失败",
   "reldb_postgresOnlyPostgresql": "PostgreSQL Provider 仅支持 postgresql 类型",
+  "reldb_postgresSchemaUnavailable": "PostgreSQL 目标 schema 不存在或无访问权限",
   "reldb_postgresConnectionFailed": "连接 PostgreSQL 失败",
   "reldb_sqliteOnlySqlite": "SQLite Provider 仅支持 sqlite 类型",
   "reldb_sqliteNeedPath": "SQLite 需要提供数据库路径（database 字段）",

@@ -341,3 +341,70 @@ it.each([
   if (!success)
     expect((await reldb.init(config)).success).toBe(true)
 })
+
+it('按事务绑定预建 schema，连接复用、普通查询、批处理和建表均不能回退到 public', async () => {
+  if (config.type !== 'postgresql')
+    throw new Error('PostgreSQL required')
+  const shared = config
+  expect((await reldb.sql.execute('CREATE SCHEMA "OrderArea"')).success).toBe(true)
+  expect((await reldb.sql.execute('CREATE TABLE public.review_items (unrelated integer)')).success).toBe(true)
+  try {
+    for (const schema of [
+      'a.b',
+      'pg_temp',
+      'a'.repeat(64),
+      'bad,public',
+      '',
+    ]) {
+      expect(await reldb.init({ ...shared, schema })).toMatchObject({
+        success: false,
+        error: { code: HaiReldbError.CONFIG_ERROR.code },
+      })
+    }
+    expect(await reldb.init({ ...shared, schema: 'missing_area' })).toMatchObject({
+      success: false,
+      error: { code: HaiReldbError.CONFIG_ERROR.code },
+    })
+    expect((await reldb.init({ ...shared, schema: 'OrderArea' })).success).toBe(true)
+    expect((await reldb.prepareSchema('test:review', async ({ ddl }) => {
+      const table = await ddl.createTable('review_items', {
+        id: { type: 'INTEGER', primaryKey: true },
+      })
+      if (!table.success)
+        return table
+      return ddl.createIndex('review_items', 'review_idx', {
+        columns: ['id'],
+        where: 'id > 0',
+      })
+    })).success).toBe(true)
+    expect(await reldb.schemaColumns('review_items')).toEqual({
+      success: true,
+      data: ['id'],
+    })
+    expect((await reldb.sql.batch([
+      {
+        sql: 'INSERT INTO review_items VALUES (?)',
+        params: [7],
+      },
+    ])).success).toBe(true)
+    const rows = await Promise.all(Array.from({ length: 12 }, () => reldb.sql.get('SELECT id FROM review_items')))
+    for (const row of rows) {
+      expect(row).toEqual({
+        success: true,
+        data: { id: 7 },
+      })
+    }
+    expect(await reldb.tx.wrapResult(tx => tx.get('SELECT current_schema() AS name'))).toMatchObject({
+      success: true,
+      data: { name: 'OrderArea' },
+    })
+    expect((await reldb.sql.execute('DROP SCHEMA "OrderArea" CASCADE')).success).toBe(true)
+    expect((await reldb.sql.query('SELECT * FROM review_items')).success).toBe(false)
+  }
+  finally {
+    await reldb.close()
+    expect((await reldb.init(shared)).success).toBe(true)
+    await reldb.sql.execute('DROP SCHEMA IF EXISTS "OrderArea" CASCADE')
+    await reldb.sql.execute('DROP TABLE public.review_items')
+  }
+})

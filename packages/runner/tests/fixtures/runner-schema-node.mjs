@@ -18,7 +18,18 @@ async function main() {
       if (message === 'close')
         break
       const result = await node.init({ nodeId, executor: false })
-      process.send({ success: result.success })
+      if (result.success && database.schema) {
+        const accepted = await node.submit({
+          scope: { tenantId: 'review', userId: 'sample' },
+          kind: 'schema',
+          input: nodeId,
+          idempotencyKey: 'same-key',
+        })
+        process.send({ success: accepted.success })
+      }
+      else {
+        process.send({ success: result.success })
+      }
     }
   }
   finally {

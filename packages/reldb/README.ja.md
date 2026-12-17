@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 
 設定の入口、既定値、指定できる値、反映の条件は[設定一覧](../../docs/usage/configuration/reldb.ja.md)を参照してください。
 
+PostgreSQL `schema` — 作成済みのスキーマ。省略時は接続の既定値を使用。
+
 ## 機能
 
 `findAll({ orderBy, offset })` は指定した行数をスキップし、残りの行を返します。SQLite、PostgreSQL、MySQL では `limit` を省略できます。

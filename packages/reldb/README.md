@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/reldb
 
 在[模块配置清单](../../docs/usage/configuration/reldb.md)中查阅配置入口、默认值、取值限制和生效条件。
 
+PostgreSQL `schema` — 预建的业务 schema，未指定时沿用连接默认搜索路径。
+
 ## 功能说明
 
 `findAll({ orderBy, offset })` 会跳过指定条数并返回剩余记录，在 SQLite、PostgreSQL 和 MySQL 中均可省略 `limit`。

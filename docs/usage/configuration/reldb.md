@@ -38,6 +38,7 @@
 | 配置项 | 类型 | 必填或默认值 | 用途 |
 | --- | --- | --- | --- |
 | `database` | 字符串 | 必填 | 数据库名。配置中提供 `url` 时，Schema 仍要求此字段。 |
+| `schema` | 字符串 | 可省略 | 预建的业务 schema，未指定时沿用连接默认搜索路径。 |
 | `url` | 字符串 | 可省略 | PostgreSQL 连接字符串。由 `pg` 解析，其中提供的连接参数优先于单独字段。 |
 | `host` | 字符串 | `"localhost"` | 主机名或地址。 |
 | `port` | 1–65535 的整数 | 可省略 | 驱动使用 `PGPORT` 或默认端口 `5432`。 |
@@ -127,6 +128,10 @@ pool:
 ```
 
 建立连接后，在应用使用的会话执行 `SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`。结果为 `true` 表示该连接使用了 TLS。
+
+同库独立部署时，先创建各自的 schema 并授权，再给上面的配置加入 `schema: orders_app`。重启后用 `SELECT current_schema()` 核对结果为 `orders_app`。名称只允许 ASCII 字母、数字和下划线，不能以数字或 `pg_` 开头，最长 63 个字符，保留大小写，禁止 `information_schema`。无效名称返回 `CONFIG_ERROR`，目标不可用时初始化失败。
+
+启用后每个事务都设置本地搜索路径，独立语句也包在事务中，适用于事务池，会增加数据库往返。事务外命令请使用独立管理连接。旧表不会从 `public` 自动迁移。用数据库权限限制跨 schema 访问。
 
 ### 连接已有 MySQL 数据库
 

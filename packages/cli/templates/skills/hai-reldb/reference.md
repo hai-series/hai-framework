@@ -21,6 +21,8 @@
 
 ### 1. 配置
 
+同一 PostgreSQL 库中的独立应用可分别设置 `schema: orders_app` 等已创建并授权的名称。启动前安排旧表迁移，启动后检查 `SELECT current_schema()`。独立语句也会在事务内绑定路径，不能在事务中执行的管理操作使用单独连接。
+
 只做校验时从 `@h-ai/reldb/schemas` 导入同一组 Schema/类型；该入口只依赖 Zod，无数据库实例或驱动。MySQL `ssl` 只接受 `false` 或严格对象；`{}` 默认开启证书链和 DNS 身份验证，不能用 `true` 或 PostgreSQL 字符串模式。实际连接仍需服务端驱动。
 
 ```yaml

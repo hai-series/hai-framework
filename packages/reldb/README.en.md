@@ -22,6 +22,8 @@ Generated projects define the database type, address, and connection options in 
 
 See the [configuration reference](../../docs/usage/configuration/reldb.en.md) for configuration entry points, defaults, accepted values and when changes take effect.
 
+PostgreSQL `schema` — A provisioned schema. Omit to keep the connection default.
+
 ## Features
 
 `findAll({ orderBy, offset })` skips the specified number of rows and returns the rest. You can omit `limit` in SQLite, PostgreSQL, and MySQL.

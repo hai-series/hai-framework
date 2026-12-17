@@ -36,13 +36,14 @@ afterAll(async () => {
   }
 })
 
-function startNode(nodeId: string) {
+function startNode(nodeId: string, schema?: string) {
   const child = fork(fileURLToPath(new URL('./fixtures/runner-schema-node.mjs', import.meta.url)), [], {
     env: {
       ...process.env,
       HAI_TEST_RUNNER_SCHEMA: JSON.stringify({
         database: {
           ...database.config,
+          schema,
           pool: { max: 1 },
         },
         nodeId,
@@ -112,6 +113,34 @@ it('coordinates independent nodes on an empty PostgreSQL database', async () => 
     await held.rollback()
     await pending?.catch(() => {})
     await Promise.all(nodes.map(node => node.close()))
+  }
+}, 20_000)
+
+it('isolates identical submissions across PostgreSQL schemas and independent processes', async () => {
+  for (const schema of ['runner_one', 'runner_two'])
+    expect((await reldb.sql.execute(`CREATE SCHEMA ${schema}`)).success).toBe(true)
+  const nodes = [
+    startNode('one', 'runner_one'),
+    startNode('two', 'runner_two'),
+  ]
+  try {
+    expect(await Promise.all(nodes.map(node => node.init()))).toEqual([
+      { success: true },
+      { success: true },
+    ])
+    for (const schema of ['runner_one', 'runner_two']) {
+      expect(await reldb.sql.get(`SELECT count(*)::int AS count FROM ${schema}.hai_runner_executions`))
+        .toEqual({
+          success: true,
+          data: { count: 1 },
+        })
+    }
+    expect(await reldb.schemaColumns('hai_runner_executions')).toEqual({ success: true, data: [] })
+  }
+  finally {
+    await Promise.all(nodes.map(node => node.close()))
+    for (const schema of ['runner_one', 'runner_two'])
+      await reldb.sql.execute(`DROP SCHEMA ${schema} CASCADE`)
   }
 }, 20_000)
 

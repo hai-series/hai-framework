@@ -92,6 +92,9 @@ export function createPostgresProvider(): ReldbProvider {
   let pool: PgPool | null = null
   /** 只有健康检查完成的连接才可供业务使用；清理失败仍保留底层资源。 */
   let ready = false
+  // 关闭等待已借出的连接时，仍须使用原有路径。
+  let schema: string | undefined
+  const unavailableSchema = new Error(reldbM('reldb_postgresSchemaUnavailable'))
   let closing: Promise<HaiResult<void>> | null = null
   let activeTransactions = 0
   let transactionsDrained: Promise<void> = Promise.resolve()
@@ -313,6 +316,36 @@ export function createPostgresProvider(): ReldbProvider {
     })
   }
 
+  /** 事务池可能每次分配不同后端。在同一事务中绑定路径，且不回退到 public。 */
+  async function beginScoped(client: PgClient, begin: string) {
+    await client.query(begin)
+    if (!schema)
+      return
+    // pg_catalog 隐式优先。显式把 pg_temp 放在最后，避免它覆盖业务表。
+    await client.query('SELECT pg_catalog.set_config(\'search_path\', $1, true)', [`"${schema}", pg_temp`])
+    const check = await client.query('SELECT pg_catalog.current_schema() AS name')
+    if ((check.rows[0] as { name?: string } | undefined)?.name !== schema)
+      throw unavailableSchema
+  }
+
+  /** 独立语句也需借用同一个连接执行路径设置和业务查询，保留驱动错误供上层分类。 */
+  async function query(sql: string, params?: unknown[]) {
+    if (!schema)
+      return pool!.query(sql, params)
+    let original: unknown
+    const result = await withPgTransaction(
+      'BEGIN',
+      async client => core.ok(await client.query(sql, params)),
+      (error) => {
+        original = error
+        return core.err(HaiReldbError.QUERY_FAILED, reldbM('reldb_postgresTxFailed'), error)
+      },
+    )
+    if (!result.success)
+      throw original ?? new Error(result.error.message)
+    return result.data
+  }
+
   /** 通用 pg queryFn → rows 适配 */
   async function pgQueryRows(
     queryFn: (text: string, values?: unknown[]) => Promise<{ rows: unknown[], rowCount: number }>,
@@ -326,7 +359,7 @@ export function createPostgresProvider(): ReldbProvider {
   /** 仅重试自动提交、单条幂等建表/索引的 PostgreSQL 系统目录竞争。事务失败须由调用方回滚。 */
   async function executeStatement(sql: string, params?: unknown[]) {
     try {
-      return await pool!.query(sql, params)
+      return await query(sql, params)
     }
     catch (error) {
       const kind = /^\s*CREATE\s+(TABLE|(?:UNIQUE\s+)?INDEX)\s+IF\s+NOT\s+EXISTS\s+/i.exec(sql)?.[1]?.toUpperCase()
@@ -343,7 +376,7 @@ export function createPostgresProvider(): ReldbProvider {
       if (!kind || !single || !catalogConflict)
         throw error
       // 胜者已提交后原语句会命中 IF NOT EXISTS；第二次失败照常交由公共操作包装器返回。
-      return pool!.query(sql, params)
+      return query(sql, params)
     }
   }
 
@@ -445,11 +478,11 @@ export function createPostgresProvider(): ReldbProvider {
 
   const rawDml: DmlOperations = {
     async query<T>(sql: string, params?: unknown[]): Promise<HaiResult<T[]>> {
-      const rows = await pgQueryRows((t, v) => pool!.query(t, v), sql, params)
+      const rows = await pgQueryRows(query, sql, params)
       return core.ok(rows as T[])
     },
     async get<T>(sql: string, params?: unknown[]): Promise<HaiResult<T | null>> {
-      const rows = await pgQueryRows((t, v) => pool!.query(t, v), sql, params)
+      const rows = await pgQueryRows(query, sql, params)
       return core.ok((rows[0] as T) ?? null)
     },
     async execute(sql: string, params?: unknown[]): Promise<HaiResult<ExecuteResult>> {
@@ -466,7 +499,7 @@ export function createPostgresProvider(): ReldbProvider {
     async queryPage<T>(options: PaginationQueryOptions): Promise<HaiResult<PaginatedResult<T>>> {
       const result = await queryPageAsync<T>(
         async (sql, params) => {
-          const r = await pool!.query(convertPlaceholders(sql), params)
+          const r = await query(convertPlaceholders(sql), params)
           return r.rows
         },
         options,
@@ -518,7 +551,7 @@ export function createPostgresProvider(): ReldbProvider {
     const releaseOwnership = retainTransaction()
     try {
       client = await pool!.connect()
-      await client.query('BEGIN')
+      await beginScoped(client, 'BEGIN')
     }
     catch (error) {
       try {
@@ -575,7 +608,7 @@ export function createPostgresProvider(): ReldbProvider {
       client = await pool!.connect()
       const connection = client
       return await runPooledTransaction({
-        begin: () => connection.query(begin),
+        begin: () => beginScoped(connection, begin),
         work: () => work(connection, () => client !== undefined),
         commit: async () => {
           const result = await connection.query('COMMIT')
@@ -631,6 +664,7 @@ export function createPostgresProvider(): ReldbProvider {
         // Node ESM 按需加载驱动，避免构建器生成无法执行的动态 require。
         const { Pool } = createRequire(import.meta.url)('pg')
 
+        schema = config.schema
         pool = new Pool({
           connectionString: config.url,
           host: config.host,
@@ -663,7 +697,7 @@ export function createPostgresProvider(): ReldbProvider {
         // 新容器网络的 DNS 可能短暂未就绪；仅启动探测的 EAI_AGAIN 有界重试，不重放业务 SQL。
         for (let attempt = 0; ; attempt++) {
           try {
-            await pool.query('SELECT 1')
+            await query('SELECT 1')
             break
           }
           catch (error) {
@@ -680,11 +714,13 @@ export function createPostgresProvider(): ReldbProvider {
       }
       catch (error) {
         const cleanup = await closeResource()
-        const result = core.err(HaiReldbError.CONNECTION_FAILED, reldbM('reldb_postgresConnectionFailed', {
-          params: {
-            error: String(error),
-          },
-        }), error)
+        const result = error === unavailableSchema
+          ? core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_postgresSchemaUnavailable'))
+          : core.err(HaiReldbError.CONNECTION_FAILED, reldbM('reldb_postgresConnectionFailed', {
+              params: {
+                error: String(error),
+              },
+            }), error)
         return cleanup.success || result.success
           ? result
           : core.err({

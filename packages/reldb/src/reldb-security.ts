@@ -9,17 +9,10 @@ import type { HaiResult } from '@h-ai/core'
 import type { } from './reldb-types.js'
 import { core } from '@h-ai/core'
 import { reldbM } from './reldb-i18n.js'
+import { VALID_IDENTIFIER_RE } from './reldb-identifier.js'
 import { HaiReldbError } from './reldb-types.js'
 
 // ─── 标识符校验 ───
-
-/**
- * 合法 SQL 标识符正则
- *
- * 仅允许字母、数字、下划线，且必须以字母或下划线开头。
- * 本层限制 128 字符；具体数据库可能有更短上限，仍需遵守其标识符规则。
- */
-const VALID_IDENTIFIER_RE = /^[a-z_]\w{0,127}$/i
 
 /**
  * 校验 SQL 标识符合法性

@@ -12,6 +12,7 @@
   "reldb_batchFailed": "Batch execute failed",
   "reldb_postgresTxFailed": "Transaction failed",
   "reldb_postgresOnlyPostgresql": "PostgreSQL Provider only supports postgresql type",
+  "reldb_postgresSchemaUnavailable": "The configured PostgreSQL schema is missing or inaccessible",
   "reldb_postgresConnectionFailed": "Failed to connect to PostgreSQL",
   "reldb_sqliteOnlySqlite": "SQLite Provider only supports sqlite type",
   "reldb_sqliteNeedPath": "SQLite requires database path (database field)",

@@ -12,6 +12,7 @@
   "reldb_batchFailed": "バッチ実行に失敗しました",
   "reldb_postgresTxFailed": "トランザクションに失敗しました",
   "reldb_postgresOnlyPostgresql": "PostgreSQLプロバイダーはpostgresql型のみに対応しています",
+  "reldb_postgresSchemaUnavailable": "指定した PostgreSQL スキーマが存在しないか、アクセスできません",
   "reldb_postgresConnectionFailed": "PostgreSQLへの接続に失敗しました",
   "reldb_sqliteOnlySqlite": "SQLiteプロバイダーはsqlite型のみに対応しています",
   "reldb_sqliteNeedPath": "SQLiteにはデータベースのパス（databaseフィールド）が必要です",

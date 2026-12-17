@@ -36,6 +36,7 @@ Wait for a successful database connection before starting modules that need it, 
 | Field | Type | Requirement or default | Meaning |
 | --- | --- | --- | --- |
 | `database` | String | Required | Database name. The schema requires this field even when `url` is set. |
+| `schema` | String | Optional | A provisioned schema. Omit to keep the connection default. |
 | `url` | String | Optional | PostgreSQL connection string. The connection parameters parsed from this string by `pg` take precedence over separate fields. |
 | `host` | String | `"localhost"` | Hostname or address. |
 | `port` | Integer from 1 to 65535 | Optional | The driver uses `PGPORT` or the default port `5432`. |
@@ -123,6 +124,10 @@ pool:
 ```
 
 On an application connection, run `SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()`. A value of `true` confirms TLS on that connection.
+
+For independent services in one database, provision each schema and grant access first. Add `schema: orders_app` to the example above. Restart and verify that `SELECT current_schema()` returns `orders_app`. Names are case sensitive, with up to 63 ASCII letters, digits or underscores. A leading digit, the `pg_` prefix and `information_schema` are forbidden. Invalid names return `CONFIG_ERROR`. Initialization fails if the schema is unavailable.
+
+With `schema`, each transaction sets a local search path. Standalone statements also run in transactions for transaction pooling, adding round trips. Use a separate administrative connection for commands that cannot run in transactions. Migrate existing `public` data separately and restrict access with database privileges.
 
 ### Connect to an existing MySQL database
 
