@@ -29,39 +29,56 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { scheduler } from '@h-ai/scheduler'
 
-// 连接 scheduler.db 的 SQLite 数据库，成功 data 为 undefined，连接失败阻止持久化调度。
-const database = await reldb.init({ type: 'sqlite', database: './scheduler.db' })
-if (!database.success)
-  throw new Error(database.error.message)
-
-// 以下方参数启动数据库模式，创建或加载持久化记录。成功 data 为 undefined，失败返回错误。
-const initialized = await scheduler.init({
-  enableDb: true,
-  maxLogs: 1000,
-  retentionDays: 30,
-  hooks: {
-    onTaskStart(event) {
-      // 记录本次任务 ID 和触发来源，返回 void。
-      core.logger.info('Task started', { taskId: event.task.id, trigger: event.trigger })
-    },
-    onTaskExecute({ context, signal }) {
-      signal.throwIfAborted()
-      if (context.taskId !== 'cleanup')
-        throw new Error('Unsupported task')
-      return { taskId: context.taskId, checked: true }
-    },
-    onTaskInterrupted(event) {
-      // 在中断回调中记录任务 ID 与原因，返回 void。
-      core.logger.warn('Task interrupted', { taskId: event.task.id, reason: event.reason })
-    },
-    onTaskFinish(event) {
-      // 记录任务结束回调中的执行状态，返回 void。
-      core.logger.info('Task finished', { status: event.log.status })
-    },
+// 宿主拥有这两个模块，调度器启动失败时 runtime 自动清理并关闭数据库。
+const runtime = core.module.createRuntime([
+  {
+    name: 'reldb',
+    start: () => reldb.init({ type: 'sqlite', database: './scheduler.db' }),
+    close: () => reldb.close(),
   },
-})
-if (!initialized.success)
-  throw new Error(initialized.error.message)
+  {
+    name: 'scheduler',
+    start: () => scheduler.init({
+      enableDb: true,
+      maxLogs: 1000,
+      retentionDays: 30,
+      hooks: {
+        onTaskStart(event) {
+          // 记录本次任务 ID 和触发来源，返回 void。
+          core.logger.info('Task started', { taskId: event.task.id, trigger: event.trigger })
+        },
+        onTaskExecute({ context, signal }) {
+          signal.throwIfAborted()
+          if (context.taskId !== 'cleanup')
+            throw new Error('Unsupported task')
+          return { taskId: context.taskId, checked: true }
+        },
+        onTaskInterrupted(event) {
+          // 在中断回调中记录任务 ID 与原因，返回 void。
+          core.logger.warn('Task interrupted', { taskId: event.task.id, reason: event.reason })
+        },
+        onTaskFinish(event) {
+          // 记录任务结束回调中的执行状态，返回 void。
+          core.logger.info('Task finished', { status: event.log.status })
+        },
+      },
+    }),
+    close: () => scheduler.close(),
+  },
+])
+
+const started = await runtime.start()
+if (!started.success)
+  throw new Error(started.error.message, { cause: started.error })
+try {
+  // 在此注册下文的任务，并等待宿主停止接收工作。
+}
+finally {
+  // 先排空调度器，再释放数据库。
+  const closed = await runtime.close()
+  if (!closed.success)
+    throw new Error(closed.error.message, { cause: closed.error })
+}
 ```
 
 ### 2. 注册任务
@@ -155,8 +172,7 @@ const logs = await scheduler.getLogs({
 ### 持久化 JS 任务
 
 ```ts
-// 启用数据库持久化以便重启后恢复任务。成功 data 为 undefined，缺少数据库依赖时失败。
-await scheduler.init({ enableDb: true })
+// 复用上方已启用数据库持久化的调度器。
 
 // 注册名为 persisted-js 的 JS 任务，每十分钟触发，持久化保存其配置。 成功 data 为 undefined，配置有误则返回失败。
 await scheduler.register({
@@ -184,17 +200,16 @@ const adminLogs = await scheduler.getLogs({ triggerSource: 'admin-console' })
 
 ### 共享执行租约
 
+多节点使用共享数据库，将下列配置合入上方 `scheduler.init` 的参数。每个节点使用自己的稳定标识。沿用宿主的统一启动、失败清理和关闭流程。
+
 ```ts
-// 连接 scheduler.db 的 SQLite 数据库，成功 data 为 undefined，连接失败阻止持久化调度。
-await reldb.init({ type: 'sqlite', database: './scheduler.db' })
-// 以下方参数启动数据库模式，创建或加载持久化记录。成功 data 为 undefined，失败返回错误。
-await scheduler.init({
+const leaseOptions = {
   enableDb: true,
   maxLogs: 500,
   retentionDays: 14,
   leaseMs: 300000,
   nodeId: 'node-1',
-})
+}
 ```
 
 ### 日志失败与补写

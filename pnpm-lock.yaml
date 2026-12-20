@@ -1895,6 +1895,9 @@ importers:
       '@h-ai/reldb':
         specifier: workspace:*
         version: link:../reldb
+      '@h-ai/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
       '@h-ai/storage':
         specifier: workspace:*
         version: link:../storage

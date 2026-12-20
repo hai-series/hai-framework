@@ -66,6 +66,7 @@
     "@h-ai/payment": "workspace:*",
     "@h-ai/reach": "workspace:*",
     "@h-ai/reldb": "workspace:*",
+    "@h-ai/scheduler": "workspace:*",
     "@h-ai/storage": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
     "@types/fs-extra": "catalog:",

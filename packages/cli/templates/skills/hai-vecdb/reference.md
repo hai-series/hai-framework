@@ -157,7 +157,7 @@ LanceDB filter 只支持顶层字面量键的 AND 精确匹配，值为 string/�
 | `insert` | `(collection, documents) => HaiResult<void>`                  | 批量插入，已有 ID 的处理见下文 |
 | `upsert` | `(collection, documents) => HaiResult<void>`                  | 批量更新/插入 |
 | `delete` | `(collection, ids) => HaiResult<void>`                        | 按 ID 删除    |
-| `search` | `(collection, vector, options?) => HaiResult<SearchResult[]>` | 向量搜索      |
+| `search` | `(collection, vector, options?) => HaiResult<VectorSearchResult[]>` | 向量搜索      |
 | `count`  | `(collection) => HaiResult<number>`                           | 文档计数      |
 | `scan`   | `(collection, options?) => HaiResult<VectorScanPage>`          | 分页读取文档 ID |
 
@@ -166,7 +166,9 @@ LanceDB filter 只支持顶层字面量键的 AND 精确匹配，值为 string/�
 对已经存在的同一个 ID 再调用 `insert`，LanceDB 和 Chroma 保留旧文档并返回成功，pgvector 拒绝整批并返回 `INSERT_FAILED`，Qdrant 覆盖旧文档并返回成功。LanceDB 在同一批次出现重复 ID 时返回 `CONFIG_ERROR`。更新文档用 `upsert`。参见 [Chroma add 行为](https://docs.trychroma.com/docs/collections/add-data#behaviors)。
 
 ```typescript
-// 插入向量文档
+import { type VectorSearchResult, vecdb } from '@h-ai/vecdb'
+
+// 由应用提供同维度的 embedding、embedding2、queryVector 和 newEmbedding。
 // 将调用方准备的两个同维向量和文档字段写入 docs。成功无 data，维度或存储失败读取 error。
 await vecdb.vector.insert('docs', [
   { id: 'doc-1', vector: embedding, content: '文档内容', metadata: { source: 'wiki' } },
@@ -181,7 +183,8 @@ const result = await vecdb.vector.search('docs', queryVector, {
   filter: { source: 'wiki' },
 })
 if (result.success) {
-  for (const item of result.data) {
+  const matches: VectorSearchResult[] = result.data
+  for (const item of matches) {
     // item => { id, score, content, metadata }
   }
 }

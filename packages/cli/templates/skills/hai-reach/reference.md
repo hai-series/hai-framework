@@ -83,39 +83,54 @@ API Provider 只接受 HTTP(S) URL。回调地址若来自不可信输入，业�
 
 ### 2. 初始化与关闭
 
+以下示例由同一宿主管理 RelDB、Cache 和 Reach。借用已就绪的依赖时从列表移除对应步骤，交给原所有者关闭。关闭失败时保留该 runtime，处理原因后重试 `runtime.close()`。
+
 ```typescript
 import { CacheConfigSchema, cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
 import { ReachConfigSchema, reach } from '@h-ai/reach'
 import { ReldbConfigSchema, reldb } from '@h-ai/reldb'
 
-// 当前配置启用了 delay：数据库和队列表为必需依赖。
-// 从配置中心校验 db。成功 data 是延迟发送所需的数据库配置。
-const databaseConfig = core.config.validate('db', ReldbConfigSchema)
-if (!databaseConfig.success) throw new Error(databaseConfig.error.message)
-// 用校验后的配置初始化数据库。成功 data 为 undefined，连库失败从 error 诊断。
-const database = await reldb.init(databaseConfig.data)
-if (!database.success)
-  throw new Error(database.error.message)
-// 从配置中心校验 cache。成功 data 用来初始化 flush 分布式锁所需的缓存。
-const cacheConfig = core.config.validate('cache', CacheConfigSchema)
-if (!cacheConfig.success) throw new Error(cacheConfig.error.message)
-// 用已校验的配置初始化缓存。成功 data 为 undefined，失败时停止示例启动。
-const cached = await cache.init(cacheConfig.data) // 可选，启用 flush 分布式锁
-if (!cached.success)
-  throw new Error(cached.error.message)
+// 宿主已加载配置。delay 需要数据库，本例还启用了缓存协调扫描。
+const runtime = core.module.createRuntime([
+  {
+    name: 'reldb',
+    start() {
+      const config = core.config.validate('db', ReldbConfigSchema)
+      return config.success ? reldb.init(config.data) : config
+    },
+    close: () => reldb.close(),
+  },
+  {
+    name: 'cache',
+    start() {
+      const config = core.config.validate('cache', CacheConfigSchema)
+      return config.success ? cache.init(config.data) : config
+    },
+    close: () => cache.close(),
+  },
+  {
+    name: 'reach',
+    start() {
+      const config = core.config.validate('reach', ReachConfigSchema)
+      return config.success ? reach.init(config.data) : config
+    },
+    close: () => reach.close(),
+  },
+])
 
-// 再初始化触达模块（自动检测已初始化的 reldb/cache 单例）
-// 校验 reach 配置，成功 data 含 Provider、模板及免打扰选项。
-const reachConfig = core.config.validate('reach', ReachConfigSchema)
-if (!reachConfig.success) throw new Error(reachConfig.error.message)
-// 初始化 Reach 并接入已启动的依赖。成功 data 为 undefined，配置或依赖错误返回失败。
-const initialized = await reach.init(reachConfig.data)
-if (!initialized.success)
-  throw new Error(initialized.error.message)
-// ... 使用触达服务
-// 无参关闭 Reach 并等待它释放拥有的资源，返回 Promise<void>。
-await reach.close()
+// 任一步失败都由 runtime 逆序清理，包括已尝试启动的当前步骤。
+const started = await runtime.start()
+if (!started.success)
+  throw new Error(started.error.message, { cause: started.error })
+try {
+  // 在这里等待需要使用 Reach 的业务流程结束。
+}
+finally {
+  const closed = await runtime.close()
+  if (!closed.success)
+    throw new Error(closed.error.message, { cause: closed.error })
+}
 ```
 
 `reach.config` 返回的是脱敏后的配置快照；`api.url` / `endpoint`、授权头、SMTP `pass`、短信密钥等敏感值会自动隐藏。

@@ -72,28 +72,46 @@ rbac:
 ### 2. 初始化
 
 ```typescript
-
 import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
-import { type IamConfigSettingsInput, IamConfigSchema, iam } from '@h-ai/iam'
+import { IamConfigSchema, iam } from '@h-ai/iam'
 import { reldb } from '@h-ai/reldb'
 
-// 位于应用启动函数内；依赖初始化失败时立即返回，不能继续启动 IAM。
-// 加载 ./config 的配置并注册 IAM Schema，返回 void。
+// 以下为单机开发配置。宿主统一管理三个模块，借用的依赖由原所有者关闭。
 core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })
-// 连接 ./data.db 中的 SQLite 数据库。成功 data 为 undefined，连接失败返回 error。
-const db = await reldb.init({ type: 'sqlite', database: './data.db' })
-if (!db.success)
-  return db
-// 启动开发用的进程内缓存。成功 data 为 undefined，失败时不能继续初始化 IAM。
-const cached = await cache.init({ type: 'memory' })
-if (!cached.success)
-  return cached
-// 先从配置中心读取 iam，缺失时 getOrThrow 抛错。把取得的配置传给 iam.init，成功 data 为 undefined。
-const initialized = await iam.init(core.config.getOrThrow<IamConfigSettingsInput>('iam'))
-if (!initialized.success)
-  return initialized
-// 关闭时按 iam → cache → reldb 的反向依赖顺序执行。
+const runtime = core.module.createRuntime([
+  {
+    name: 'reldb',
+    start: () => reldb.init({ type: 'sqlite', database: './data.db' }),
+    close: () => reldb.close(),
+  },
+  {
+    name: 'cache',
+    start: () => cache.init({ type: 'memory' }),
+    close: () => cache.close(),
+  },
+  {
+    name: 'iam',
+    start() {
+      const config = core.config.validate('iam', IamConfigSchema)
+      return config.success ? iam.init(config.data) : config
+    },
+    close: () => iam.close(),
+  },
+])
+
+// 缓存或 IAM 启动失败时，runtime 自动反序清理。
+const started = await runtime.start()
+if (!started.success)
+  throw new Error(started.error.message, { cause: started.error })
+try {
+  // 在此处理请求，等待服务停止。
+}
+finally {
+  const closed = await runtime.close()
+  if (!closed.success)
+    throw new Error(closed.error.message, { cause: closed.error })
+}
 ```
 
 `iam.config` 返回的是脱敏后的配置快照；LDAP `url` / `bindPassword` 等敏感值会自动隐藏。
@@ -528,7 +546,7 @@ SvelteKit 使用 `kit.auth.createApi(iam)` 导出标准 handler，匿名端点�
 
 ## 相关 Skills
 
-- `hai-build`：模块初始化顺序（db → cache → iam）
+- [模块初始化顺序及失败清理](../hai-app-create/reference.md#初始化顺序)（db → cache → iam）
 - `hai-kit`：SvelteKit 集成（Bearer Token + 契约处理）
 - `hai-api-client`：客户端契约调用
 - `hai-reldb`：底层数据存储

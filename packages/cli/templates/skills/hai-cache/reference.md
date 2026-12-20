@@ -242,7 +242,7 @@ else {
 
 ## 相关 Skills
 
-- `hai-build`：模块初始化顺序（cache 在 iam 之前；cache 自身不依赖 reldb）
+- [模块初始化顺序及失败清理](../hai-app-create/reference.md#初始化顺序)（cache 在 iam 之前；cache 自身不依赖 reldb）
 - `hai-core`：配置与 HaiResult 模型
 - `hai-iam`：会话存储与权限缓存（底层使用 cache）
 - `hai-reach`：消息发送互斥锁（底层使用 cache.lock）

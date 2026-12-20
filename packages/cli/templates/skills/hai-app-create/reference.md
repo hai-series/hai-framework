@@ -217,34 +217,61 @@ export const POST = kit.handler(async ({ request, locals }) => {
 
 服务层位于 `#lib/server/services/`，处理业务逻辑。
 
-```typescript
+以下 SQLite 示例使用下文的[表结构](#schema-定义sql-ddl)和[类型定义](#类型定义)。先完成数据库初始化和建表。调用方校验标题、正文和权限，从已认证会话取得 `authorId`。创建和分页共用同一份行映射。
 
-import { type HaiResult, type PaginatedResult, core } from '@h-ai/core'
+```typescript
+import { HaiCommonError, type HaiResult, type PaginatedResult, type PaginationOptionsInput, core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 
-// Article/CreateArticleInput/ListParams 为应用类型；已完成建表。
-// 为 SQLite 中的 articles 表创建 CRUD 对象，按 id 定位并映射查询列。
-const articles = reldb.crud.table<Article>({
+// select 只接受列名。先转换字段名，再在服务边界校验读到的值。
+const articles = reldb.crud.table({
   table: 'articles',
   idColumn: 'id',
-  dbType: 'sqlite', // 与本例初始化后端一致；切换数据库时同步修改
-  select: ['id', 'title', 'created_at AS createdAt'],
+  dbType: 'sqlite',
+  select: ['id', 'title', 'content', 'author_id', 'status', 'created_at', 'updated_at'],
+  mapRow: row => ({
+    id: row.id,
+    title: row.title,
+    content: row.content,
+    authorId: row.author_id,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }),
 })
 
 export async function createArticle(input: CreateArticleInput): Promise<HaiResult<Article>> {
-  // 用无参 ID 生成器取得随机字符串，并和输入与创建时间合成 Article。
-  const article = { ...input, id: core.id.generate(), createdAt: new Date().toISOString() }
-  // DB 列映射由应用定义；create 返回 ExecuteResult，不是 Article。
-  // 把 Article 映射为 SQLite 列后插入，成功 data 包含写入统计。
-  const result = await articles.create({ id: article.id, title: article.title, created_at: article.createdAt })
-  if (!result.success) return result
-  // 将新 Article 放在 success=true 的 HaiResult.data 中。
-  return core.ok(article)
+  const id = core.id.generate()
+  // 写入和回读共用事务。任一步返回失败都会回滚。
+  return reldb.tx.wrapResult(async (tx) => {
+    const written = await articles.create({
+      id,
+      title: input.title,
+      content: input.content ?? null,
+      author_id: input.authorId,
+    }, tx)
+    if (!written.success)
+      return written
+    // create 只返回写入统计。按主键读取数据库生成的状态和时间。
+    const saved = await articles.getById(id, tx)
+    if (!saved.success)
+      return saved
+    const parsed = ArticleSchema.safeParse(saved.data)
+    return parsed.success
+      ? core.ok(parsed.data)
+      : core.err(HaiCommonError.INTERNAL_ERROR, 'Invalid stored article', parsed.error)
+  })
 }
 
-export async function listArticles(params: ListParams): Promise<HaiResult<PaginatedResult<Article>>> {
+export async function listArticles(params: PaginationOptionsInput): Promise<HaiResult<PaginatedResult<Article>>> {
   // 按调用方的页码和页大小读取文章，成功 data 包含 items、total、page 和 pageSize。
-  return articles.findPage({ pagination: params })
+  const page = await articles.findPage({ pagination: params })
+  if (!page.success)
+    return page
+  const items = ArticleSchema.array().safeParse(page.data.items)
+  return items.success
+    ? core.ok({ ...page.data, items: items.data })
+    : core.err(HaiCommonError.INTERNAL_ERROR, 'Invalid stored article', items.error)
 }
 ```
 
@@ -280,16 +307,19 @@ CREATE INDEX IF NOT EXISTS idx_articles_status ON articles(status);
 ### 类型定义
 
 ```typescript
-// 在服务文件或独立类型文件中定义
-interface Article {
-  id: string
-  title: string
-  content: string | null
-  authorId: string
-  status: 'draft' | 'published' | 'archived'
-  createdAt: string
-  updatedAt: string
-}
+import { z } from 'zod'
+
+// 将本段放在服务的表定义前。抽到共享文件时导出并在服务中导入相应类型与 Schema。
+const ArticleSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  content: z.string().nullable(),
+  authorId: z.string(),
+  status: z.enum(['draft', 'published', 'archived']),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+type Article = z.infer<typeof ArticleSchema>
 
 interface CreateArticleInput {
   title: string
@@ -343,7 +373,25 @@ H5 所有页面继承根布局的 header/footer；认证页隐藏底部导航，
 
 扩展这些配置前先核对当前安装版本及模块公开 Schema。在服务端 workspace 安装需要的依赖，在 `src/server/runtime.ts` 按依赖顺序校验/初始化、失败清理并反序关闭，再接入 contract/procedure。整份注释文件先去掉一层外层注释，可选块只开启需要的字段；切换 Provider 时替换旧连接块并保持名称唯一。配置文件存在不代表模块已启用。crypto.init() 无配置参数，datapipe 无生命周期，不增加虚构的 YAML。
 
-环境变量叶子覆盖只遍历 YAML 已有路径，注释键须先取消注释，或用 HAI_DB/HAI_CACHE 等整体对象覆盖。camelCase 不拆词，例如 connectTimeout → HAI_CACHE_CONNECTTIMEOUT；密钥仅写入被忽略的环境文件或部署环境。语言列表在前端/shared 的 project.inlang/settings.json 中同步，core 只配置 defaultLocale。
+宿主在 `core.init({ configDir, configSchemas })` 提供模块 Schema 后，环境变量可以补入 YAML 省略的合法字段。没有 Schema 或其他结构声明时，叶子覆盖只沿已有结构解析。数组索引只能更新已有元素。camelCase 不拆词，例如 `connectTimeout` 对应 `HAI_CACHE_CONNECTTIMEOUT`。
+
+下面用相同输入验证有无 Schema 时的区别。它只解析配置，不建立 Redis 连接。启动时仍须按实际模块校验并检查结果。
+
+```ts
+import { CacheConfigSchema } from '@h-ai/cache'
+import { core } from '@h-ai/core'
+
+const options = {
+  name: 'cache',
+  value: { type: 'redis' },
+  environment: { HAI_CACHE_CONNECTTIMEOUT: '1234' },
+}
+// 有 Schema 时结果含数字 connectTimeout，只有原结构时保留 type。
+const withSchema = core.config.resolve({ ...options, schema: CacheConfigSchema })
+const withoutSchema = core.config.resolve(options)
+```
+
+密钥仅写入被忽略的环境文件或部署环境。语言列表在前端/shared 的 project.inlang/settings.json 中同步，core 只配置 defaultLocale。
 
 Fullstack 的公共 `.env` 启用当前模块的运行参数，YAML 显式引用同名变量并保留本地回退；未启用模块与可选字段保留注释。环境文件的用途、加载优先级及私有值保存方式遵守 [环境配置规范](development.md#环境配置)，模块仍按公开 Schema 校验。
 
@@ -353,7 +401,7 @@ Fullstack 的公共 `.env` 启用当前模块的运行参数，YAML 显式引用
 core.init() → crypto.init() → reldb.init() → cache.init() → iam.init() → createBusinessTables()
 ```
 
-新增生命周期模块时按实际配置/依赖添加初始化、检查结果并反序关闭；关键依赖失败停止启动并清理已创建资源。core 无 close、datapipe 为纯函数、serv/kit/contract 为工厂或适配器，不能虚构 init/close。
+宿主可用 `core.module.createRuntime` 管理自己拥有的模块，借用的依赖由原所有者关闭。检查 `await runtime.start()` 的结果，每一步返回失败或抛错都会停止启动并反序清理已尝试的步骤。正常停机等待 `runtime.close()` 并检查结果。清理失败时保留原始错误及清理诊断，使用同一个 runtime 重试关闭。Core 无 close、Datapipe 为纯函数，Serv、Kit 和 Contract 按实际工厂或适配器契约使用。
 
 ## 容器交付
 
@@ -389,8 +437,8 @@ core.init() → crypto.init() → reldb.init() → cache.init() → iam.init() �
 
 ## 相关 Skills
 
-- `hai-build`：项目架构与模块初始化顺序
-- `hai-app-tests`：TDD 测试规范（Red 阶段详细指引）
+- [模块初始化顺序及失败清理](#初始化顺序)
+- [行为验证与 TDD 工作流](../hai-app-tests/reference.md#行为验证与-tdd-工作流)
 - `hai-app-review`：代码审查规范（Refactor 阶段参照）
 - `hai-kit`：SvelteKit 集成的完整 API
 - `hai-ui`：UI 组件库使用

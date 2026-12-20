@@ -334,15 +334,16 @@ await reldb.tx.wrap(async (tx) => {
 
 ### BaseReldbCrudRepository
 
-业务仓库基类，提供字段映射、自动建表与类型转换能力：
+业务仓库基类提供字段映射、自动建表与类型转换。用已初始化的 `reldb` 构造 `new UserRepository(reldb)`。按邮箱读取时复用基类的就绪检查和列映射，原始 SQL 的泛型参数不会转换字段或日期。
 
 ```typescript
-import { BaseReldbCrudRepository } from '@h-ai/reldb'
+import { core } from '@h-ai/core'
+import { BaseReldbCrudRepository, type DmlWithTxOperations, type ReldbFunctions } from '@h-ai/reldb'
 
 interface User { id: number, name: string, email: string, createdAt: Date, updatedAt: Date }
 
 class UserRepository extends BaseReldbCrudRepository<User> {
-  constructor() {
+  constructor(db: ReldbFunctions) {
     // 用初始化的 db 和 users 字段映射构建此仓库实例。
     super(db, {
       table: 'users',
@@ -359,8 +360,11 @@ class UserRepository extends BaseReldbCrudRepository<User> {
 
   /** 自定义查询示例 */
   async findByEmail(email: string, tx?: DmlWithTxOperations) {
-    // 使用传入 tx 的 SQL 接口（否则用默认连接），按 email 绑定查一条。成功 data 是 User 或 null。
-    return this.sql(tx).get<User>('SELECT * FROM users WHERE email = ?', [email])
+    // findAll 内部先等待 ensureReady，再使用同一事务查询并映射为 User。
+    const result = await this.findAll({ where: 'email = ?', params: [email], limit: 1 }, tx)
+    if (!result.success)
+      return result
+    return core.ok(result.data[0] ?? null)
   }
 }
 ```
@@ -600,7 +604,7 @@ if (!result.success)
 
 ## 相关 Skills
 
-- `hai-build`：模块初始化顺序
+- [模块初始化顺序及失败清理](../hai-app-create/reference.md#初始化顺序)
 - `hai-core`：配置管理、HaiResult 模型
 - `hai-iam`：IAM 模块内部使用 reldb 进行用户/角色/权限存储
 - `hai-cache`：缓存穿透保护中配合 reldb 使用

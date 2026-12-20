@@ -338,7 +338,7 @@ return storage.client.uploadWithPresignedUrl(result.data.url, file, { contentTyp
 
 ## 相关 Skills
 
-- `hai-build`：模块初始化顺序
+- [模块初始化顺序及失败清理](../hai-app-create/reference.md#初始化顺序)
 - `hai-core`：配置与 HaiResult 模型
 - `hai-kit`：SvelteKit API 端点集成（`kit.handler` + `kit.guard`）
 - `hai-ui`：Storage 场景组件（FileUpload/ImageUpload/AvatarUpload）
