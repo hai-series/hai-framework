@@ -3,10 +3,11 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { ai, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { skillExample } from './skill-example.js'
-import { execute, fixtureEnv } from './skill-runtime.js'
+import { execute, fixtureEnv, isolateConfig } from './skill-runtime.js'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -40,6 +41,86 @@ it('fullstack 登录只检查用例指定的账号，逐一匹配生成服务的
     await expect(check([role], { [key]: complete[key] })).resolves.toBeUndefined()
     await expect(check([role], {})).rejects.toThrow(key)
     await expect(check(roles, { ...complete, [key]: ' ' })).rejects.toThrow(key)
+  }
+})
+
+function storeExample() {
+  return `${skillExample('app-create', 'function createAiRuntime(', 'development')}
+  const runtime = createAiRuntime(config, plan)
+  const result = await runtime.start()
+  if (result.success)
+    expect((await runtime.close()).success).toBe(true)
+  return result`
+}
+
+it('应用的 AI 开发指南只为默认持久化方案启动两种数据库，并把自定义 Store 交给 AI', async () => {
+  const storeProvider = {}
+  const config = {}
+  for (const plan of [
+    'database',
+    { storeProvider },
+  ]) {
+    const steps: string[] = []
+    const step = (name: string) => ({
+      name,
+      start: () => { steps.push(name) },
+      close: () => { steps.push(`-${name}`) },
+    })
+    const init = vi.fn<(config: unknown, options?: { storeProvider: unknown }) => void>(step('ai').start)
+    const result = await execute(storeExample(), {
+      config,
+      plan,
+      expect,
+      dbStep: step('db'),
+      vectorStep: step('vecdb'),
+    }, {
+      '@h-ai/ai': {
+        ai: { init, close: step('ai').close },
+      },
+    })
+    expect(result).toMatchObject({ success: true })
+    expect(init).toHaveBeenCalledOnce()
+    expect(init.mock.calls[0][0]).toBe(config)
+    expect(init.mock.calls[0][1]?.storeProvider).toBe(plan === 'database'
+      ? undefined
+      : storeProvider)
+    expect(steps).toEqual(plan === 'database'
+      ? [
+          'db',
+          'vecdb',
+          'ai',
+          '-ai',
+          '-vecdb',
+          '-db',
+        ]
+      : ['ai', '-ai'])
+  }
+})
+
+it.each(['development', 'production'])('应用的 AI 未初始化数据库且未注入 Store 时按 %s 校验临时存储', async (environment) => {
+  isolateConfig()
+  vi.stubEnv('HAI_CORE_ENV', environment)
+  vi.stubEnv('NODE_ENV', environment)
+  try {
+    const result = await execute(storeExample(), { config: {}, plan: 'development', expect }, {
+      '@h-ai/ai': { ai },
+    })
+    if (environment === 'development') {
+      expect(result).toMatchObject({ success: true })
+    }
+    else {
+      expect(result).toMatchObject({
+        success: false,
+        error: {
+          ext: { module: 'ai', phase: 'start', code: HaiAIError.CONFIGURATION_ERROR.code },
+        },
+      })
+    }
+    expect(ai.isInitialized).toBe(false)
+  }
+  finally {
+    if (ai.isInitialized)
+      await ai.close()
   }
 })
 

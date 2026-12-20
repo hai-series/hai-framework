@@ -410,13 +410,22 @@ if (!t.success)
   return t
 // 用 Cherry 音色将欢迎合成为 PCM16，成功含字节与格式，不触发播放；失败返回 error。
 const s = await ai.audio.synthesize({ text: '欢迎', voice: 'Cherry', format: 'pcm16' })
+if (!s.success)
+  return s
+```
 
-// 实时识别：持续音频输入 → 增量文本（chunk.final 标记语句最终态，可直接覆盖临时文本）
+实时识别时，应用提供已初始化的 `ai`、采集器的 `micChunks` 和界面更新函数 `updateTranscript`。
+
+```ts
 // 用采集器的 16 kHz PCM16 分块开启识别流，逐项消费事件；不支持连续输入或上游故障时抛出。
 for await (const chunk of ai.audio.transcribeStream({ audio: { chunks: micChunks, format: 'pcm16', sampleRate: 16000 } })) {
-  updateTranscript(chunk.text, chunk.final)
+  // speech_started 和 speech_stopped 只表示说话状态，只有 transcript 带文本和最终标记。
+  if (chunk.type === 'transcript')
+    updateTranscript(chunk.text, chunk.final)
 }
+```
 
+```ts
 // 分段合成：稳定 ID 关联文本与音频，支持 AbortSignal 打断
 const controller = new AbortController()
 // 把 seg-1 的文本送给 Cherry 音色并传入取消信号，逐项收到音频和结束状态；连接故障从流抛出。

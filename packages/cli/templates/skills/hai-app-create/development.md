@@ -50,7 +50,33 @@ admin、website、h5 和 Fullstack Web 在入口 HTML 加载 `_hai/browser-check
 
 YAML 使用 `${HAI_DB_TYPE:sqlite}` 等显式引用，冒号后是未配置时的本地默认值。应用仍通过 `core.config.validate(name, ModuleConfigSchema)` 和模块初始化校验类型、枚举、范围和必填项；插值本身不能代替校验。只开启实际使用的模块，未启用模块的整份 YAML 保留注释。
 
-生产禁止使用进程内或节点本地状态。CLI 的 `.env.prod` 按已启用模块选择 PostgreSQL（保留明确选择的 MySQL）、Redis、S3、Qdrant，默认 Compose DNS 为 `db/cache/storage/vecdb`，容器外运行用私有环境覆盖连接地址。必须私有注入密码、S3/模型凭据及受保护 Qdrant 的 API Key。AI 硬依赖 reldb+vecdb，按数据库→向量库→AI 初始化，失败逆序释放并检查关闭结果，清理失败保留重试义务。生产 Reach 必须私有注入真实 `HAI_REACH_PROVIDERS` JSON；公共空数组有意拒绝启动，不能沿用 console。`hai add ai` 补包与配置，但现有业务入口仍须接入相同生命周期。
+需要跨节点共享的生产业务状态必须使用共享后端。CLI 的 `.env.prod` 按已启用模块选择 PostgreSQL（保留明确选择的 MySQL）、Redis、S3、Qdrant，默认 Compose DNS 为 `db/cache/storage/vecdb`，容器外运行用私有环境覆盖连接地址。必须私有注入密码、S3/模型凭据及受保护 Qdrant 的 API Key。生产 Reach 必须私有注入真实 `HAI_REACH_PROVIDERS` JSON；公共空数组有意拒绝启动，不能沿用 console。
+
+`hai add ai` 补齐包和配置，业务入口仍负责初始化。按[AI 存储与启动示例](#ai-存储与启动示例)选择依赖。CLI 默认持久化方案按关系库、向量库、AI 的顺序启动，生产使用 PostgreSQL/MySQL 和网络向量库。若应用已向 `ai.init(config, { storeProvider })` 注入符合共享状态、存储时钟和原子操作要求的 Store，则按该 Provider 的真实依赖准备。开发或显式测试可用临时 Store，生产不能回退到本机存储。启动失败时反序释放并检查关闭结果，清理失败时保留重试责任。
+
+#### AI 存储与启动示例
+
+下例把 AI 接入宿主的 `core.module.createRuntime`。`dbStep` 和 `vectorStep` 是宿主已定义的启动及关闭步骤。按实际方案选一条路径，已由外层启动的依赖不要重复登记。注入的 Provider 所需的其他依赖由宿主先准备。仅开发或显式测试在没有已初始化的两种库时选择临时存储，框架在生产环境会拒绝本地状态。
+
+```ts
+import { ai, type AIConfigInput, type AIStoreProvider } from '@h-ai/ai'
+import { core } from '@h-ai/core'
+
+type StorePlan = 'database' | 'development' | { storeProvider: AIStoreProvider }
+
+function createAiRuntime(config: AIConfigInput, plan: StorePlan) {
+  return core.module.createRuntime([
+    ...(plan === 'database' ? [dbStep, vectorStep] : []),
+    {
+      name: 'ai',
+      start: () => ai.init(config, typeof plan === 'object' ? plan : undefined),
+      close: () => ai.close(),
+    },
+  ])
+}
+```
+
+宿主调用 `await runtime.start()` 后先判断 `success`，退出时在 `finally` 中等待 `runtime.close()` 并检查结果。`development` 省略启动依赖，若两个库都已就绪，框架仍优先采用数据库。
 
 #### 命名和类型
 

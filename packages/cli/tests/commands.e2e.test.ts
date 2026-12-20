@@ -1998,7 +1998,7 @@ describe('addModule', () => {
     expect(await readText(dir, '.env.prod')).toBe(production)
   })
 
-  it('向已有项目添加 ai 模块', async () => {
+  it('向已有项目添加 ai 模块时应同步生成 GitHub/OpenCode Skill 文件与配置', async () => {
     const dir = path.join(tmpRoot, 'add-ai')
     await fse.ensureDir(dir)
     await fse.writeJson(path.join(dir, 'package.json'), {
@@ -2016,15 +2016,7 @@ describe('addModule', () => {
 
     const pkg = await fse.readJson(path.join(dir, 'package.json'))
     expect(pkg.dependencies['@h-ai/ai']).toBeDefined()
-  })
-
-  it('应生成对应的 config/ai.yml', async () => {
-    const dir = path.join(tmpRoot, 'add-ai')
     expect(await fse.pathExists(path.join(dir, 'config', '_ai.yml'))).toBe(true)
-  })
-
-  it('添加 ai 时应同步生成 GitHub/OpenCode Skill 文件与配置', async () => {
-    const dir = path.join(tmpRoot, 'add-ai')
     expect(await fse.pathExists(path.join(dir, '.agents/skills/hai-ai/SKILL.md'))).toBe(true)
     expect(await exists(dir, '.agents/skills/hai-spec-implement/workflow.md')).toBe(true)
     expect(await fse.pathExists(path.join(dir, '.github/skills'))).toBe(false)

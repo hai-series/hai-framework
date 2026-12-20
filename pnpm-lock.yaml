@@ -1865,6 +1865,9 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
+      '@h-ai/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@h-ai/api-client':
         specifier: workspace:*
         version: link:../api-client

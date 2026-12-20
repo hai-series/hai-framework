@@ -293,6 +293,29 @@ it('环境变量补充 Schema 声明过的可选键，未提供结构时只覆�
   })
 })
 
+it('转录示例只把临时和最终文本交给界面', async () => {
+  const updateTranscript = vi.fn()
+  const events = [
+    { type: 'speech_started' },
+    { type: 'transcript', text: '你', final: false },
+    { type: 'transcript', text: '你好', final: true },
+    { type: 'speech_stopped' },
+  ]
+  await execute(skillExample('ai', 'ai.audio.transcribeStream(', 'guide'), {
+    ai: {
+      audio: {
+        transcribeStream: () => events,
+      },
+    },
+    micChunks: [],
+    updateTranscript,
+  })
+  expect(updateTranscript.mock.calls).toEqual([
+    ['你', false],
+    ['你好', true],
+  ])
+})
+
 it.each([false, true])('运行 Playwright 示例时选择测试模式和独立数据目录，模拟外部覆盖 %s', async (overrideEnv) => {
   const config = skillExample('app-tests', 'webServer:')
   const command = await execute(`${config}\nreturn exports.default.webServer.command`, { URL }, {
