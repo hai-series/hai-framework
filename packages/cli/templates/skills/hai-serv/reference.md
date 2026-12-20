@@ -99,7 +99,7 @@ serv.listen(app, {
 
 ### 跨域 Web 与原生客户端共用 IAM
 
-同时服务 Web 和原生应用时，用下段替换上例的 `const app = serv.createApp(...)`。沿用上例已通过校验的 `validation`、契约和过程，从 `_core.yml` 读取运行环境。示例使用独立 `api` 模板的客户端名，Fullstack 改用 `<项目名>-app` 和 `<项目名>-desktop`。使用 IAM 已启动的缓存。启用限流时将示例命名空间换成项目名，多节点使用共享缓存。保留项目已有的传输等其他配置。
+同时服务 Web 和原生应用时，用下段替换上例的 `const app = serv.createApp(...)`。沿用上例已通过校验的 `validation`、契约和过程，从 `_core.yml` 读取运行环境。示例使用独立 `api` 模板的客户端名，Fullstack 改用 `<项目名>-app` 和 `<项目名>-desktop`。使用 IAM 已启动的缓存。启用限流时将示例命名空间换成项目名。`allowMemory: true` 允许单机开发和测试使用内存缓存，生产或多节点部署使用共享 Redis。保留项目已有的传输等其他配置。
 
 ```typescript
 import { cache } from '@h-ai/cache'
@@ -109,7 +109,7 @@ const servConfig = validation.data
 const coreConfig = core.config.getOrThrow<CoreConfig>('core')
 const rateLimit = servConfig.http.rateLimit && {
   ...servConfig.http.rateLimit,
-  store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders' }),
+  store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders', allowMemory: true }),
 }
 const { cors } = servConfig
 if (!cors || !cors.credentials)
@@ -339,7 +339,7 @@ const app = serv.createApp({
     ...http,
     rateLimit: http.rateLimit && {
       ...http.rateLimit,
-      store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders' }),
+      store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders', allowMemory: true }),
     },
   },
   transport: transportSettings !== false && ring?.success
@@ -541,7 +541,9 @@ const procedures = serv
 
 #### HTTP middleware
 
-请求限流通过 `serv.createApp({ http: { rateLimit } })` 启用。默认 `false`，窗口默认 60000 毫秒，容量默认 100 次。应用将 `core.access.createCacheRateLimitStore(cache, { namespace })` 创建的原子存储传入 `rateLimit.store`。同一可信 IP 在同一窗口内跨路由共用额度，多节点用同一 Redis 和命名空间。第 101 次计数返回 429，按 `Retry-After` 等待后再次请求。存储故障返回 503。密钥交换也计数，预检和内置探针单独处理。单进程开发可用 `core.access.createMemoryRateLimitStore()`。
+请求限流通过 `serv.createApp({ http: { rateLimit } })` 启用。默认 `false`，窗口默认 60000 毫秒，容量默认 100 次。应用将 `core.access.createCacheRateLimitStore(cache, { namespace, allowMemory: true })` 创建的原子存储传入 `rateLimit.store`。使用开发环境的内存缓存时须显式允许，否则首次计数就返回 503。生产环境仍要求共享 Redis，多节点使用同一命名空间。单进程开发也可用 `core.access.createMemoryRateLimitStore()`。
+
+同一可信 IP 在同一窗口内跨路由共用额度。第 101 次计数返回 429，按 `Retry-After` 等待后再次请求。存储故障返回 503。密钥交换也计数，预检和内置探针单独处理。
 
 适用于请求日志、trace、限流、CORS、租户头校验等 **HTTP 层** 横切逻辑，也可挂载不适合进入 JSON/oRPC contract 的 WebSocket、文件和二进制端点。常见 CORS 场景可直接复用 `serv.cors(...)`：
 

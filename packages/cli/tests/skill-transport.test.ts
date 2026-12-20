@@ -11,14 +11,16 @@ import { reldb } from '@h-ai/reldb'
 import { serv, ServConfigSchema } from '@h-ai/serv'
 import Handlebars from 'handlebars'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { parseDocument } from 'yaml'
 import { skillExample } from './skill-example.js'
 import { execute, isolateConfig } from './skill-runtime.js'
 
 const baseUrl = 'http://localhost:3000/api/v1'
+const limitedUrl = 'http://localhost:7319/shop/api/v2'
 const web = 'http://localhost:5173'
 const mobile = 'capacitor://localhost'
 
-async function createServer() {
+async function createServer(maxRequests?: number, example = 'nativeTokenTransport:') {
   const configDir = await mkdtemp(path.join(tmpdir(), 'hai-skill-cors-'))
   try {
     for (const name of ['core', 'serv']) {
@@ -28,17 +30,30 @@ async function createServer() {
         defaultLocale: 'zh-CN',
         features: { iam: true, cache: true },
       })
-      await writeFile(path.join(configDir, `_${name}.yml`), yaml)
+      const file = path.join(configDir, `_${name}.yml`)
+      if (name === 'serv' && maxRequests !== undefined) {
+        const settings = parseDocument(yaml)
+        settings.setIn(['http', 'apiPrefix'], new URL(limitedUrl).pathname)
+        settings.setIn(['http', 'rateLimit'], { windowMs: 60_000, maxRequests })
+        await writeFile(file, settings.toString())
+      }
+      else {
+        await writeFile(file, yaml)
+      }
     }
-    core.init({
+    const init = () => core.init({
       configDir,
       configSchemas: { serv: ServConfigSchema },
     })
+    init()
     const config = core.config.validate('serv', ServConfigSchema)
     if (!config.success)
       throw new Error(config.error.message)
+    expect(config.data.http.rateLimit).toEqual(maxRequests === undefined
+      ? false
+      : { windowMs: 60_000, maxRequests })
     const mount = vi.fn(serv.toFetch)
-    await execute(`${skillExample('serv', 'nativeTokenTransport:')}\nmount(app)`, {
+    await execute(`${skillExample('serv', example)}\nmount(app)`, {
       core,
       iam,
       serv,
@@ -50,6 +65,11 @@ async function createServer() {
       mount,
     }, {
       '@h-ai/cache': { cache },
+      '@h-ai/core': {
+        core: { ...core, init },
+      },
+      '@h-ai/serv': { serv, ServConfigSchema },
+      '@h-ai/crypto': {},
     })
     expect(mount).toHaveBeenCalledOnce()
     return mount.mock.results[0].value
@@ -87,12 +107,20 @@ async function createAccount() {
   return { identifier, password }
 }
 
-it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、重启刷新和退出，原生环境 %s', async (native) => {
-  const send = await createServer()
+it.each([
+  { native: false, limited: false },
+  { native: true, limited: false },
+  { native: false, limited: true },
+  { native: true, limited: true },
+])('移动端示例和 Serv 通过跨域预检、登录、重启刷新和退出，原生环境 $native，限流 $limited', async ({ native, limited }) => {
+  const target = limited ? limitedUrl : baseUrl
+  const send = await createServer(limited ? 100 : undefined)
   const origin = native ? mobile : web
   const storage = apiClient.tokenStorage.memory()
   const createTokenStorage = vi.fn(() => storage)
   let cookie = ''
+  const destinations: string[] = []
+  const loginResponses: { status: number, remaining: string | null }[] = []
   const checks: Array<{ names: string[], allowed: string[], method: boolean, origin: boolean, credentials: boolean, status: number }> = []
   const loginHeaders: Array<{ name: string | null, terminal: string | null, marker: string | null }> = []
   const refresh: Array<{ cookie: boolean, body: boolean }> = []
@@ -101,7 +129,8 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
   // Node Fetch 没有浏览器的预检和 Cookie 容器。只补这两项与 Origin，业务头和请求体全部由真实客户端生成。
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init)
-    const pathname = new URL(request.url).pathname
+    const { origin: apiOrigin, pathname } = new URL(request.url)
+    destinations.push(apiOrigin + pathname)
     if (pathname.endsWith('/auth/login')) {
       loginHeaders.push({
         name: request.headers.get('x-request-client'),
@@ -133,6 +162,12 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
       })
     }
     const response = await send(request)
+    if (pathname.endsWith('/auth/login')) {
+      loginResponses.push({
+        status: response.status,
+        remaining: response.headers.get('x-ratelimit-remaining'),
+      })
+    }
     checks.push({
       names,
       allowed: list('access-control-allow-headers'),
@@ -156,7 +191,7 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
     return response
   }
   const start = async () => {
-    const result = await execute(`${skillExample('capacitor', 'function initApi(')}\nreturn initApi(baseUrl)`, { baseUrl }, {
+    const result = await execute(`${skillExample('capacitor', 'function initApi(')}\nreturn initApi(baseUrl)`, { baseUrl: target }, {
       '@h-ai/api-client': {
         apiClient: {
           init: (options: ApiClientConfig) => apiClient.init({ ...options, fetch }),
@@ -174,6 +209,17 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
   const account = await createAccount()
   await start()
   const login = await apiClient.createAuthActions(apiClient).login(account)
+  // 客户端会把 fetch 异常包装成业务错误，在请求外核对真实目的地址和响应。
+  expect(destinations).toHaveLength(1)
+  const loginUrl = new URL(destinations[0])
+  expect(loginUrl.origin, 'login API origin').toBe(new URL(target).origin)
+  expect(loginUrl.pathname, 'login API path').toBe(`${new URL(target).pathname}/auth/login`)
+  expect(loginResponses, 'login status and rate limit').toEqual([
+    {
+      status: 200,
+      remaining: limited ? '99' : null,
+    },
+  ])
   if (!login.success)
     throw new Error(String(login.error.code))
   expect(loginHeaders).toEqual([
@@ -218,6 +264,11 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
   expect(Boolean(cookie)).toBe(false)
   expect((await apiClient.iam.auth.currentUser()).success).toBe(false)
 
+  const endpoints = ['login', 'me', 'refresh', 'logout'].map(action => `${target}/auth/${action}`)
+  expect(destinations, 'required API destinations').toEqual(expect.arrayContaining(endpoints))
+  for (const destination of destinations)
+    expect(endpoints, 'unexpected API destination').toContain(destination)
+
   const actual = new Set(checks.flatMap(check => check.names))
   for (const name of [
     'authorization',
@@ -236,6 +287,22 @@ it.each([false, true])('移动端示例和 Serv 通过跨域预检、登录、�
     })
     expect(check.allowed).toEqual(expect.arrayContaining(check.names))
   }
+})
+
+it.each(['nativeTokenTransport:', 'const { http, transport: transportSettings }'])('serv 示例 %s 在开发环境计数并于超额时返回 429', async (example) => {
+  const send = await createServer(1, example)
+  const account = await createAccount()
+  const login = () => send(`${limitedUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'origin': web },
+    body: JSON.stringify(account),
+  })
+  const first = await login()
+  expect(first.status, 'first request with development cache').toBe(200)
+  expect(first.headers.get('x-ratelimit-remaining')).toBe('0')
+  const blocked = await login()
+  expect(blocked.status).toBe(429)
+  expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
 })
 
 it('仅原生来源、客户端名和正文标记同时匹配时允许原生刷新', async () => {
