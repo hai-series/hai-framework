@@ -69,19 +69,7 @@ if (!closed.success)
 
 先复用应用已有的 API 初始化入口。示例中的 `apiBase` 由应用解析公开运行配置，已经包含 API 前缀，不重复拼接 `/api/v1`。Web 部署可通过 `runtime-config.js` 覆盖地址；原生包在复制静态资源前设置公开配置。
 
-```typescript
-import { apiClient } from '@h-ai/api-client'
-import { capacitor } from '@h-ai/capacitor'
-
-// 使用应用提供的 apiBase 和原生凭据存储配置客户端。初始化失败返回错误。
-await apiClient.init({
-  baseUrl: apiBase,
-  auth: {
-    // 创建安全令牌适配器供客户端持久化凭据，后续访问原生插件可能失败。
-    storage: capacitor.createTokenStorage(),
-  },
-})
-```
+按下文[客户端初始化示例](#token-存储--认证流程)区分原生与 Web，检查 `initApi(apiBase)` 的结果后再调用业务 API。
 
 `capacitor.createTokenStorage()` 返回 `TokenStorage` 实例（兼容 `@h-ai/api-client`），底层使用 `@aparajita/capacitor-secure-storage`：
 
@@ -163,19 +151,11 @@ if (version.success) {
 
 ### 4. 推送通知
 
+以下示例展示监听和清理。注册设备、上报 Token 和页面卸载时取消的处理见[推送通知完整流程](#推送通知完整流程)。
+
 ```typescript
 import { capacitor } from '@h-ai/capacitor'
 
-// 注册推送（请求权限 + 获取设备 Token）
-// 为当前设备请求推送权限并注册。成功包含设备 token，拒权或注册失败返回错误。
-const reg = await capacitor.push.register()
-if (reg.success) {
-  // 将 reg.data.token 上报给后端
-  // 把注册返回的 token 交给应用后端，成功后后端才能向该设备寻址。
-  await api.post('/push/register', { token: reg.data.token })
-}
-
-// 监听推送事件（返回 HaiResult 包裹的 async 清理函数）
 // 将下方两个回调注册为推送监听。成功返回异步清理函数，注册失败返回错误。
 const listenResult = await capacitor.push.listen({
   onReceived: (notification) => {
@@ -187,11 +167,12 @@ const listenResult = await capacitor.push.listen({
   },
 })
 
-// 停止监听
-if (listenResult.success) {
-  // 移除本次注册的监听。清理失败通过返回结果报告。
-  await listenResult.data()
-}
+if (!listenResult.success)
+  throw new Error(listenResult.error.message, { cause: listenResult.error })
+// 在页面离开时执行，清理失败时保留句柄供宿主重试。
+const closed = await listenResult.data()
+if (!closed.success)
+  throw new Error(closed.error.message, { cause: closed.error })
 ```
 
 ### 5. 相机
@@ -334,19 +315,22 @@ export default config
 
 ### Token 存储 + 认证流程
 
+下例使用 CLI 独立 `mobile-app` 与 `api` 模板的约定。Fullstack 项目保留按项目名生成的 `<项目名>-app`，与服务端允许的名称一致。服务端同时检查原生传输标记、客户端名称和允许的原生 Origin。Web 仅用浏览器 Cookie 续期。已有项目请保留原先的 `transport` 及其他配置，服务端策略和客户端配置一起验证。
+
+跨域接入时按独立 `api` 模板合并 CORS 请求头。在 YAML 的允许列表上补齐 `x-request-client`、`x-hai-terminal`、`x-hai-token-transport` 和 `x-hai-reauthentication`，保留授权、内容类型和自定义头。Web 配置明确的页面 Origin 并允许凭据，原生来源填入 `cors.nativeOrigins`。分别检查 OPTIONS、登录、重启后刷新和退出。Web 的刷新凭据仅由浏览器 Cookie 管理，原生应用从安全存储读取并通过请求体续期。Serv 刷新 Cookie 使用 `SameSite=Strict`。Web 页面与 API 应同站部署，例如同协议同主机的不同端口。跨站部署可通过站内反向代理转发 API。
+
 ```typescript
 // src/lib/api.ts
 import { apiClient } from '@h-ai/api-client'
 import { capacitor } from '@h-ai/capacitor'
 
 export async function initApi(apiBase: string) {
-  // 按调用方给出的 API 根地址和原生安全存储初始化。将成功或失败结果交回调用者。
+  const native = capacitor.isNative()
   return apiClient.init({
     baseUrl: apiBase,
-    auth: {
-      // 创建原生安全令牌适配器，供认证模块后续读写。
-      storage: capacitor.createTokenStorage(),
-    },
+    clientName: 'hai-mobile-app',
+    headers: native ? { 'x-hai-token-transport': 'body' } : {},
+    auth: native ? { storage: capacitor.createTokenStorage(), terminalType: 'app' } : {},
   })
 }
 
@@ -355,39 +339,28 @@ export { apiClient }
 
 ### 推送通知完整流程
 
+应用提供 `reportDevice`，通过已认证的注册接口上报设备。页面挂载时传入回调和该页的取消信号，离开时立即取消，防止注册期间卸载后又挂上监听。纯 Web 返回 `undefined`。原生端检查返回结果，成功时保存 `data` 中的清理函数，卸载时等待清理并检查结果。清理失败保留句柄并重试。
+
 ```typescript
-import { capacitor } from '@h-ai/capacitor'
+import { type PushNotificationCallbacks, capacitor } from '@h-ai/capacitor'
+import type { HaiResult } from '@h-ai/core'
 
-export async function setupPush() {
-  // 检测原生宿主。纯 Web 跳过推送流程。
-  if (!capacitor.isNative()) {
+export async function setupPush(
+  reportDevice: (device: { token: string, platform: string }) => Promise<HaiResult<void>>,
+  callbacks: PushNotificationCallbacks,
+  signal?: AbortSignal,
+) {
+  if (!capacitor.isNative())
     return
-  }
+  const reg = await capacitor.push.register({ signal })
+  if (!reg.success)
+    return reg
+  const reported = await reportDevice({ token: reg.data.token, platform: capacitor.getPlatform() })
+  if (!reported.success)
+    return reported
 
-  // 注册当前设备推送。成功提供 token，拒权或注册失败时直接返回。
-  const reg = await capacitor.push.register()
-  if (!reg.success) {
-    return
-  }
-
-  // 上报 Token 给后端
-  // 把注册返回的令牌及检测到的平台交给应用注册路由。
-  await api.post('/push/register', {
-    token: reg.data.token,
-    // 读取当前平台标识，作为后端的设备平台字段。
-    platform: capacitor.getPlatform(),
-  })
-
-  // 监听推送
-  // 为前台接收和通知点击注册两个回调。成功结果带异步清理函数，失败返回错误。
-  const listenResult = await capacitor.push.listen({
-    onReceived: (n) => {
-      // 前台通知处理
-    },
-    onActionPerformed: (n) => {
-      // 用户点击跳转
-    },
-  })
+  // 返回完整结果，让宿主处理监听错误并释放本次监听。
+  return capacitor.push.listen(callbacks, { signal })
 }
 ```
 

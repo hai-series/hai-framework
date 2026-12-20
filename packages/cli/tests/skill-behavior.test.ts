@@ -11,6 +11,7 @@ import * as iamModule from '@h-ai/iam'
 import * as reachModule from '@h-ai/reach'
 import * as database from '@h-ai/reldb'
 import { scheduler } from '@h-ai/scheduler'
+import { ServConfigSchema } from '@h-ai/serv'
 import { afterEach, expect, it, vi } from 'vitest'
 import { skillExample } from './skill-example.js'
 import { execute, fixtureEnv, isolateConfig } from './skill-runtime.js'
@@ -313,6 +314,202 @@ it('转录示例只把临时和最终文本交给界面', async () => {
   expect(updateTranscript.mock.calls).toEqual([
     ['你', false],
     ['你好', true],
+  ])
+})
+
+it.each([false, true])('使用 Serv 校验后的端口，配置无效时不启动监听，模拟外部覆盖 %s', async (overrideEnv) => {
+  const configDir = await mkdtemp(path.join(tmpdir(), 'hai-skill-serv-'))
+  const listen = vi.fn()
+  const serv = {
+    listen,
+    createApp: vi.fn(),
+    createIamProcedures: vi.fn(),
+    createAiProcedures: vi.fn(),
+    createStorageProcedures: vi.fn(),
+  }
+  try {
+    if (overrideEnv) {
+      vi.stubEnv('HAI_SERV_SERVER_PORT', '18080')
+    }
+    isolateConfig()
+    for (const [port, override] of [
+      [3000, '4321'],
+      [3000, '4322'],
+      [3210, undefined],
+      [-1, undefined],
+    ] as const) {
+      vi.stubEnv('PORT', override)
+      await writeFile(path.join(configDir, '_serv.yml'), `server:\n  port: ${port}\n`)
+      core.init({
+        configDir,
+        configSchemas: { serv: ServConfigSchema },
+      })
+      const boot = execute(skillExample('serv', 'serv.listen(app,'), {
+        closeApp: vi.fn(),
+      }, {
+        '@h-ai/api-contract': {
+          apiContract: {
+            create: vi.fn(),
+          },
+        },
+        '@h-ai/serv': { serv, ServConfigSchema },
+        '@h-ai/iam': {},
+        '@h-ai/storage': {},
+        '@h-ai/ai': {},
+      })
+      if (port > 0) {
+        await boot
+        expect(listen).toHaveBeenLastCalledWith(undefined, expect.objectContaining({
+          port: Number(override ?? port),
+        }))
+      }
+      else {
+        const validation = core.config.validate('serv', ServConfigSchema)
+        if (validation.success)
+          throw new Error('Expected invalid port')
+        await expect(boot).rejects.toMatchObject({
+          cause: { code: validation.error.code, message: validation.error.message },
+        })
+      }
+    }
+    expect(serv.createApp).toHaveBeenCalledTimes(3)
+    expect(listen).toHaveBeenCalledTimes(3)
+  }
+  finally {
+    await rm(configDir, { recursive: true, force: true })
+  }
+})
+
+it.each(['', '/console'])('服务端挂载目录 %j 传入已有 transport 并保留其他配置', async (basePath) => {
+  const settings = { crypto: {}, guards: [] }
+  const transport = { keyStore: {}, crypto: {} }
+  const createHandle = vi.fn()
+  await execute(skillExample('build', 'kit.createHandle(', 'paths'), { settings, transport, basePath }, {
+    '@h-ai/kit': {
+      kit: { createHandle },
+    },
+  })
+  expect(createHandle).toHaveBeenCalledExactlyOnceWith({
+    ...settings,
+    transport: { ...transport, basePath },
+  })
+})
+
+it.each(['register', 'report', 'listen'])('推送示例在 %s 阶段取消后不再投递通知', async (stage) => {
+  const controller = new AbortController()
+  const { signal } = controller
+  const failure = core.err(HaiCommonError.INTERNAL_ERROR, 'Cancelled')
+  const register = vi.fn(async (options?: { signal?: AbortSignal }) => {
+    if (stage === 'register')
+      controller.abort()
+    return options?.signal?.aborted
+      ? failure
+      : core.ok({ token: 'example' })
+  })
+  const reportDevice = vi.fn(async () => {
+    if (stage === 'report')
+      controller.abort()
+    return core.ok(undefined)
+  })
+  const callbacks = {
+    onReceived: vi.fn(),
+  }
+  const subscribers = new Set<() => void>()
+  const listen = vi.fn(async ({ onReceived }: typeof callbacks, options?: { signal?: AbortSignal }) => {
+    if (options?.signal?.aborted)
+      return failure
+    subscribers.add(onReceived)
+    const cleanup = () => subscribers.delete(onReceived)
+    options?.signal?.addEventListener('abort', cleanup, { once: true })
+    return core.ok(cleanup)
+  })
+  const result = await execute(`${skillExample('capacitor', 'function setupPush(')}
+    return setupPush(reportDevice, callbacks, signal)`, { reportDevice, callbacks, signal }, {
+    '@h-ai/capacitor': {
+      capacitor: {
+        isNative: () => true,
+        getPlatform: () => 'ios',
+        push: { register, listen },
+      },
+    },
+  })
+  expect(register).toHaveBeenCalledExactlyOnceWith({ signal })
+  expect(reportDevice).toHaveBeenCalledTimes(stage === 'register'
+    ? 0
+    : 1)
+  if (stage === 'register')
+    expect(listen).not.toHaveBeenCalled()
+  else
+    expect(listen).toHaveBeenCalledExactlyOnceWith(callbacks, { signal })
+  if (stage === 'listen') {
+    expect(result).toMatchObject({ success: true })
+    expect(subscribers.size).toBe(1)
+    controller.abort()
+  }
+  else {
+    expect(result).toEqual(failure)
+  }
+  expect(subscribers.size).toBe(0)
+})
+
+it('推送示例传递监听失败，页面重新挂载后仅保留一个回调', async () => {
+  const code = skillExample('capacitor', 'function setupPush(')
+  const failure = {
+    success: false,
+    error: { code: 'listen_failed' },
+  }
+  const subscribers = new Set<() => void>()
+  const listen = vi.fn().mockResolvedValueOnce(failure).mockImplementation(({ onReceived }: { onReceived: () => void }) => {
+    subscribers.add(onReceived)
+    return core.ok(async () => {
+      subscribers.delete(onReceived)
+      return core.ok(undefined)
+    })
+  })
+  const capacitor = {
+    isNative: () => true,
+    getPlatform: () => 'ios',
+    push: {
+      register: async () => core.ok({ token: 'example' }),
+      listen,
+    },
+  }
+  const start = (onReceived: () => void) => execute(`${code}
+    const active = await setupPush(reportDevice, { onReceived })
+    if (!active?.success) return active
+    deliver()
+    return active.data()
+  `, {
+    reportDevice: async () => core.ok(undefined),
+    onReceived,
+    deliver: () => subscribers.forEach(receive => receive()),
+  }, {
+    '@h-ai/capacitor': { capacitor },
+  })
+  expect(await start(vi.fn())).toEqual(failure)
+  const first = vi.fn()
+  const second = vi.fn()
+  expect(await start(first)).toEqual(core.ok(undefined))
+  expect(await start(second)).toEqual(core.ok(undefined))
+  expect(first).toHaveBeenCalledOnce()
+  expect(second).toHaveBeenCalledOnce()
+  expect(subscribers.size).toBe(0)
+
+  const cleanupFailure = core.err(HaiCommonError.INTERNAL_ERROR, 'Cleanup failed')
+  const cleanup = vi.fn().mockResolvedValueOnce(cleanupFailure).mockResolvedValueOnce(core.ok(undefined))
+  listen.mockResolvedValueOnce(core.ok(cleanup))
+  const retried = await execute(`${code}
+    const active = await setupPush(reportDevice, {})
+    if (!active?.success) return active
+    return [await active.data(), await active.data()]
+  `, {
+    reportDevice: async () => core.ok(undefined),
+  }, {
+    '@h-ai/capacitor': { capacitor },
+  })
+  expect(retried).toEqual([
+    cleanupFailure,
+    core.ok(undefined),
   ])
 })
 

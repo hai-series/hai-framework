@@ -58,7 +58,9 @@
   "devDependencies": {
     "@h-ai/ai": "workspace:*",
     "@h-ai/api-client": "workspace:*",
+    "@h-ai/api-contract": "workspace:*",
     "@h-ai/cache": "workspace:*",
+    "@h-ai/capacitor": "workspace:*",
     "@h-ai/crypto": "workspace:*",
     "@h-ai/datapipe": "workspace:*",
     "@h-ai/deploy": "workspace:*",
@@ -68,6 +70,7 @@
     "@h-ai/reach": "workspace:*",
     "@h-ai/reldb": "workspace:*",
     "@h-ai/scheduler": "workspace:*",
+    "@h-ai/serv": "workspace:*",
     "@h-ai/storage": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
     "@types/fs-extra": "catalog:",

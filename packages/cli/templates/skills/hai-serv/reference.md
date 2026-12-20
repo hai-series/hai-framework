@@ -40,13 +40,21 @@
 
 ### 2. 创建并启动 app
 
+宿主先调用 `core.init({ configDir: './config', configSchemas: { serv: ServConfigSchema } })`，并负责按依赖顺序启动和关闭业务模块。本段使用已就绪的 IAM、Storage、AI 和宿主提供的 `closeApp`。将配置校验放在启动流程中，校验失败时由宿主回收已启动的依赖。
+
 ```typescript
 import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
-import { type ServConfig, serv } from '@h-ai/serv'
+import { ServConfigSchema, serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
+
+// 校验并应用 HOST、PORT 和默认值。只调用 getOrThrow 不会执行 Schema 转换。
+const validation = core.config.validate('serv', ServConfigSchema)
+if (!validation.success)
+  throw new Error(validation.error.message, { cause: validation.error })
+const { server } = validation.data
 
 // 组合三个内置领域，返回 HTTP 路由契约。
 const contract = apiContract.create({ iam: apiContract.iam, storage: apiContract.storage, ai: apiContract.ai })
@@ -79,10 +87,7 @@ const app = serv.createApp({
   },
 })
 
-// Node.js 启动（host/port 来自 _serv.yml 的 server；HOST/PORT 环境变量高于配置文件；onClose 自动监听 SIGINT/SIGTERM）
-// 读取已加载的 Serv 监听配置。缺失时报错。
-const { server } = core.config.getOrThrow<ServConfig>('serv')
-// 用配置的地址与端口启动 HTTP 监听。应用提供 closeApp 关闭其业务依赖。
+// 用校验后的地址与端口启动 HTTP 监听，收到退出信号时调用 closeApp。
 serv.listen(app, {
   host: server.host,
   port: server.port,
@@ -92,42 +97,75 @@ serv.listen(app, {
 })
 ```
 
-生产部署先从 `_core.yml.env` 与 `_serv.yml.cors` 创建安全策略；不要在业务应用重复实现 Origin 解析：
+### 跨域 Web 与原生客户端共用 IAM
+
+同时服务 Web 和原生应用时，用下段替换上例的 `const app = serv.createApp(...)`。沿用上例已通过校验的 `validation`、契约和过程，从 `_core.yml` 读取运行环境。示例使用独立 `api` 模板的客户端名，Fullstack 改用 `<项目名>-app` 和 `<项目名>-desktop`。使用 IAM 已启动的缓存。启用限流时将示例命名空间换成项目名，多节点使用共享缓存。保留项目已有的传输等其他配置。
 
 ```typescript
-// 按当前环境及配置的 Web 和原生来源生成安全策略，结果供 CORS、文档和 Cookie 使用。
+import { cache } from '@h-ai/cache'
+import type { CoreConfig } from '@h-ai/core'
+
+const servConfig = validation.data
+const coreConfig = core.config.getOrThrow<CoreConfig>('core')
+const rateLimit = servConfig.http.rateLimit && {
+  ...servConfig.http.rateLimit,
+  store: core.access.createCacheRateLimitStore(cache, { namespace: 'orders' }),
+}
+const { cors } = servConfig
+if (!cors || !cors.credentials)
+  throw new Error('Cross-origin Cookie authentication requires CORS with credentials')
+
 const security = serv.createRuntimeSecurityPolicy({
   environment: coreConfig.env,
-  corsOrigin: servConfig.cors.origin,
-  nativeOrigins: servConfig.cors.nativeOrigins,
+  corsOrigin: cors.origin,
+  nativeOrigins: cors.nativeOrigins,
 })
 
-// 组装应用，按策略决定是否开放文档与是否设置安全刷新 Cookie。
 const app = serv.createApp({
   contract,
   procedures,
   http: {
     ...servConfig.http,
+    rateLimit,
     openapi: security.exposeApiDocs ? servConfig.http.openapi : false,
     docs: security.exposeApiDocs ? servConfig.http.docs : false,
   },
   auth: { iam },
-  refreshCookie: { secure: security.secureRefreshCookie },
-  middlewares: [{
-    // 使用允许来源和配置的请求头、响应头生成 CORS 中间件，不匹配的来源不取得跨域授权。
-    middleware: serv.cors({
-      origin: security.allowOrigin,
-      credentials: servConfig.cors.credentials,
-      allowedHeaders: [...servConfig.cors.allowedHeaders],
-      exposedHeaders: [...servConfig.cors.exposedHeaders],
-    }),
-  }],
+  refreshCookie: {
+    secure: security.secureRefreshCookie,
+    nativeTokenTransport: {
+      isRequest: request =>
+        request.headers.get('x-hai-token-transport') === 'body'
+        && ['hai-mobile-app', 'hai-desktop-app'].includes(request.headers.get('x-request-client') ?? '')
+        && security.isNativeOrigin(request.headers.get('origin') ?? ''),
+    },
+  },
+  cors: {
+    ...cors,
+    origin: security.allowOrigin,
+    credentials: cors.credentials,
+    // 保留 YAML 中的授权、内容类型和业务头，补齐客户端及二次认证发出的头。
+    allowedHeaders: [
+      ...new Set([
+        ...cors.allowedHeaders,
+        'x-request-client',
+        'x-hai-token-transport',
+        'x-hai-terminal',
+        'x-hai-reauthentication',
+      ]),
+    ],
+    exposedHeaders: [
+      ...cors.exposedHeaders,
+      ...(rateLimit ? ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'] : []),
+    ],
+  },
 })
 ```
 
+- Serv 刷新 Cookie 使用 `SameSite=Strict`。Web 页面与 API 应同站部署，例如同协议同主机的不同端口。跨站部署可通过站内反向代理转发 API。
 - 生产环境 `cors.origin` 禁止为空或 `*`，启动时 fail-fast。
 - 普通 Web Origin 仅接受 HTTP(S)；原生 Origin 通过 `cors.nativeOrigins` 显式允许 HTTP(S)、Capacitor 或 Tauri。
-- Origin 按完整规范化值精确匹配。配置 `allowedHeaders` 时，预检只声明名单中的头部。将业务和客户端实际使用的头加入配置，例如 `X-Hai-Terminal`。普通 OPTIONS 继续路由。
+- Origin 按完整规范化值精确匹配。配置 `allowedHeaders` 时，预检只声明名单中的头部。验收时对照真实客户端预检中的请求头，确认允许的方法和头完整，响应回显指定 Origin 并允许凭据。普通 OPTIONS 继续路由。
 - 生产环境默认给刷新 Cookie 加 `Secure`，并关闭 OpenAPI 和 docs。受控内网或 VPN 的 HTTP 入口可在后端进程设置 `HAI_SERV_REFRESH_COOKIE_SECURE=false`，重启并重新登录。HTTP 会明文传输刷新凭据，生产 CORS 仍须配置完整的实际 Origin。
 
 ### 2.1 Audio WebSocket 安全接入
@@ -888,29 +926,7 @@ route 实现器内置以下错误：
 
 ### 配置
 
-```typescript
-// 用已有契约、过程和 IAM 创建 HTTP App，按下方规则处理刷新凭据。
-const app = serv.createApp({
-  contract,
-  procedures,
-  http: { apiPrefix: '/api/v1' },
-  auth: { iam }, // IAM 同时验证会话与刷新令牌
-  refreshCookie: {
-    // cookieName?: string              默认 'hai_refresh_token'
-    // maxAge?: number                  默认 30 * 24 * 3600（30 天）
-    // secure?: boolean                 显式值优先于后端变量 HAI_SERV_REFRESH_COOKIE_SECURE
-    // onRefresh?: (token) => ...       可选：覆盖默认的 iam.session.refresh
-    nativeTokenTransport: {
-      // 必须 fail-closed：同时校验平台标识与允许的原生 Origin。
-      isRequest: request =>
-        request.headers.get('x-client-platform') === 'capacitor'
-        // 验证请求来源属于允许的原生来源。缺失或不匹配时不启用原生令牌传输。
-        && security.isNativeOrigin(request.headers.get('origin') ?? ''),
-    },
-  },
-  // ✅ auth.iam 同时提供 access token 校验与 refresh
-})
-```
+完整配置见[跨域 Web 与原生客户端共用 IAM](#跨域-web-与原生客户端共用-iam)。仅使用浏览器时可省去 `nativeTokenTransport`。`refreshCookie` 还可配置 `cookieName`（默认 `hai_refresh_token`）、`maxAge`（默认 30 天）和自定义 `onRefresh`（默认调用 `iam.session.refresh`）。显式 `secure` 优先于 `HAI_SERV_REFRESH_COOKIE_SECURE`。
 
 > **逃脱口**：不使用 `@h-ai/iam` 时，可传入 `auth.verifyToken`，返回 `HaiResult`。
 
@@ -937,6 +953,6 @@ pnpm --filter @h-ai/serv lint
 
 标准登出入口 `auth.logout` 从 input.accessToken 或 Authorization Bearer 取得要撤销的完整令牌，不要求 access 仍有效。它不接受 userId 授权或撤销目标；缺少令牌返回失败，未知令牌幂等成功。共享存储故障原样保留失败 HaiResult，Cookie middleware 只对成功结果清理 refresh Cookie。普通 procedure 继续使用既有 HTTP 200 / HaiResult 协议，客户端必须检查 success，不能只检查状态码。
 
-声明 JSDoc 的公共例子只从实际根入口或 features 子路径导入，内部 Hono/guard/router/transport 例子标注“模块内部上下文”。应用使用所安装版本的公开类型，并通过本应用已有的类型检查验证使用示例。启动工厂可显式抛配置异常，领域 procedure 必须检查 HaiResult；HTTP middleware 与普通 procedure 的状态语义分别处理。监听句柄 close 返回 Promise<void>，并不提供 serv.init/close 或替宿主管理业务模块。默认 AI JSON procedure 不支持 stream。
+公共示例从 `@h-ai/serv` 根入口导入。`features` 是内部源码目录。内部 Hono、guard、router、transport 示例标注“模块内部上下文”。应用使用所安装版本的公开类型，并通过本应用已有的类型检查验证使用示例。启动工厂可显式抛配置异常，领域 procedure 必须检查 HaiResult。HTTP middleware 与普通 procedure 的状态语义分别处理。监听句柄 close 返回 Promise<void>，并不提供 serv.init/close 或替宿主管理业务模块。默认 AI JSON procedure 不支持 stream。
 
 toFetch 统一使用标准 Request(input, init)：Request 输入也应用 method/headers/body/signal 等覆盖；非法、已消费或锁定正文以 Promise 拒绝。取消在派发前阻止 handler，进行中终止响应等待并传递有效 request.signal；完成/失败/取消均移除 adapter 监听器，丢弃的迟到响应会取消其正文。取消不回滚外部效果，Response 交付后的流由应用自行监听 request.signal 清理。原 Request 可否继续使用其正文遵循标准 Request 的流所有权规则，不承诺重复消费正文。

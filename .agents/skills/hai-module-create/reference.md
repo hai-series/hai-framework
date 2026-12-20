@@ -191,7 +191,7 @@ export const xxM = core.i18n.createMessageGetter<XxMessageKey>({
 ### R4.5 HTTP API 契约层（可选）
 
 - 契约统一放在 `packages/api-contract`：`packages/api-contract/src/{module}/`（Schema + oRPC Contract）。
-- 服务端 procedure 统一放在 `packages/serv/src/features/{module}-procedures.ts`。
+- 服务端 procedure 放在 `packages/serv/src/features/serv-feature-{module}.ts`，按同族文件组织。应用从 `@h-ai/serv` 根入口使用公开工厂。
 - 应用通过 `@h-ai/api-client` typed client 调用，不在业务模块内新增 `./api` 子路径。
 
 ### R4.6 浏览器端 Client

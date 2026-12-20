@@ -1871,9 +1871,15 @@ importers:
       '@h-ai/api-client':
         specifier: workspace:*
         version: link:../api-client
+      '@h-ai/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
       '@h-ai/cache':
         specifier: workspace:*
         version: link:../cache
+      '@h-ai/capacitor':
+        specifier: workspace:*
+        version: link:../capacitor
       '@h-ai/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -1901,6 +1907,9 @@ importers:
       '@h-ai/scheduler':
         specifier: workspace:*
         version: link:../scheduler
+      '@h-ai/serv':
+        specifier: workspace:*
+        version: link:../serv
       '@h-ai/storage':
         specifier: workspace:*
         version: link:../storage
