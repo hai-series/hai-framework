@@ -5,7 +5,7 @@ description: "审查 PR、提交或分支的实际 Git 差异，核对需求、�
 
 # hai-pr-review
 
-1. 按 [差异审查](../hai-app-review/differential.md) 固定 base/head 和实际文件范围，说明本地未提交改动是否纳入、哪些证据未获取。先对照需求、验收和已确认方案。
+1. 按 [差异审查](../hai-app-review/differential.md#1-固定比较对象) 固定 base/head 和实际文件范围。PR 核对共同祖先到 head 的贡献，单列合并验证和本地未提交改动，说明哪些证据未获取。先对照需求、验收和已确认方案。
 2. 追踪风险涉及的真实调用链、规格、配置、迁移和测试。删除权限、事务或错误检查时，核验替代约束覆盖原触发路径。应用层按 [hai-app-review](../hai-app-review/SKILL.md) 的调用链与用例审查，界面行为复用已交付的 `hai-ui-review` 证据，流水线及发布边界用 [hai-ci](../hai-ci/SKILL.md)。
 3. 核对证据对应最终差异与实际环境、required checks 状态和人工审批。区分通过、失败、进行中、未执行与无权读取；本地验证单独列出。已有修复授权时按 [hai-change-plan](../hai-change-plan/SKILL.md) 复核新增影响和所需确认，再复盘修复后的最终差异。
 4. 复核反证并合并同根因问题。报告比较范围、按优先级排列的文件位置、触发条件、可观察后果和验收方法，并列实际运行证据、同步项和交付阻塞。按 [报告与影响评估](../hai-app-create/collaboration.md#审查报告与变更影响评估) 使用同一组输入说明前后差异。

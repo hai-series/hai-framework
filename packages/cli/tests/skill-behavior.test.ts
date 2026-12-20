@@ -1,7 +1,10 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import * as cacheModule from '@h-ai/cache'
 import { core, HaiCommonError, HaiConfigError } from '@h-ai/core'
 import * as iamModule from '@h-ai/iam'
@@ -10,7 +13,7 @@ import * as database from '@h-ai/reldb'
 import { scheduler } from '@h-ai/scheduler'
 import { afterEach, expect, it, vi } from 'vitest'
 import { skillExample } from './skill-example.js'
-import { execute, isolateConfig } from './skill-runtime.js'
+import { execute, fixtureEnv, isolateConfig } from './skill-runtime.js'
 
 const { reldb } = database
 
@@ -288,4 +291,137 @@ it('环境变量补充 Schema 声明过的可选键，未提供结构时只覆�
       data: { type: 'redis' },
     },
   })
+})
+
+it.each([false, true])('运行 Playwright 示例时选择测试模式和独立数据目录，模拟外部覆盖 %s', async (overrideEnv) => {
+  const config = skillExample('app-tests', 'webServer:')
+  const command = await execute(`${config}\nreturn exports.default.webServer.command`, { URL }, {
+    'node:process': { env: {} },
+    '@playwright/test': {
+      defineConfig: (value: unknown) => value,
+    },
+  })
+  const preview = String(command).split('&&').map(part => part.trim().split(/\s+/)).find(([tool, task]) => tool === 'pnpm' && task === 'preview')
+  if (!preview)
+    throw new Error('Missing preview command')
+  const envDir = await mkdtemp(path.join(tmpdir(), 'hai-skill-preview-'))
+  try {
+    if (overrideEnv) {
+      vi.stubEnv('HAI_DB_DATABASE', path.join(envDir, 'outside.db'))
+    }
+    isolateConfig()
+    // 让 Vite 自己处理重复参数，配置加载后立即退出，不监听端口或运行文档内的 shell。
+    await writeFile(path.join(envDir, 'vite.config.mjs'), `import { writeFileSync } from 'node:fs'
+      export default ({ mode, isPreview }) => {
+        if (!isPreview) throw new Error('Expected preview')
+        writeFileSync('mode.txt', mode)
+        process.exit(0)
+      }`)
+    const vite = path.join(path.dirname(fileURLToPath(import.meta.resolve('vite/package.json'))), 'bin/vite.js')
+    execFileSync(process.execPath, [
+      vite,
+      ...preview.slice(1),
+    ], {
+      cwd: envDir,
+      env: fixtureEnv(envDir),
+      timeout: 10000,
+    })
+    const mode = await readFile(path.join(envDir, 'mode.txt'), 'utf8')
+    expect(mode).toBe('test')
+    for (const name of ['prod', 'test']) {
+      await writeFile(path.join(envDir, `.env.${name}`), [
+        `HAI_DB_DATABASE=./data/${name}/app.db`,
+        `HAI_STORAGE_ROOT=./data/${name}/uploads`,
+        `HAI_VECDB_PATH=./data/${name}/vecdb`,
+      ].join('\n'))
+    }
+    const loaded = core.config.loadEnvFiles({ mode, envDir })
+    expect(loaded).toMatchObject({
+      success: true,
+      data: {
+        HAI_DB_DATABASE: './data/test/app.db',
+        HAI_STORAGE_ROOT: './data/test/uploads',
+        HAI_VECDB_PATH: './data/test/vecdb',
+      },
+    })
+  }
+  finally {
+    await rm(envDir, { recursive: true, force: true })
+  }
+})
+
+it('审查 PR 时排除分叉后目标分支独有的改动', async () => {
+  const guide = await readFile(new URL('../templates/skills/hai-app-review/differential.md', import.meta.url), 'utf8')
+  const range = guide.match(/git diff --name-status --find-renames (<base>[. ]+<head>)/)?.[1]
+  expect(range).toBeDefined()
+  const cwd = await mkdtemp(path.join(tmpdir(), 'hai-skill-diff-'))
+  const outside = await mkdtemp(path.join(tmpdir(), 'hai-skill-staged-'))
+  const gitIn = (directory: string) => (...args: string[]) => execFileSync('git', [
+    '-c',
+    'user.name=Example',
+    '-c',
+    'user.email=author@example.test',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.hooksPath=disabled-hooks',
+    ...args,
+  ], {
+    cwd: directory,
+    env: fixtureEnv(directory),
+    encoding: 'utf8',
+  }).trim()
+  async function initialize(directory: string) {
+    const git = gitIn(directory)
+    git('init', '-q', '-b', 'main')
+    expect(await realpath(git('rev-parse', '--show-toplevel'))).toBe(await realpath(directory))
+    expect(await realpath(git('rev-parse', '--absolute-git-dir'))).toBe(await realpath(path.join(directory, '.git')))
+    return git
+  }
+  try {
+    const other = await initialize(outside)
+    other('commit', '-qm', 'outside', '--allow-empty')
+    const staged = path.join(outside, 'staged.md')
+    await writeFile(staged, 'staged')
+    other('add', 'staged.md')
+    await writeFile(staged, 'modified')
+    const snapshot = async () => ({
+      head: other('rev-parse', 'HEAD'),
+      branches: other('branch', '--list'),
+      index: other('ls-files', '--stage'),
+      status: other('status', '--porcelain'),
+      worktree: await readFile(staged, 'utf8'),
+    })
+    const before = await snapshot()
+    const otherGit = path.join(outside, '.git')
+    vi.stubEnv('GIT_DIR', otherGit)
+    vi.stubEnv('GIT_WORK_TREE', outside)
+    vi.stubEnv('GIT_INDEX_FILE', path.join(otherGit, 'index'))
+    vi.stubEnv('GIT_OBJECT_DIRECTORY', path.join(otherGit, 'objects'))
+    const git = await initialize(cwd)
+    git('commit', '-qm', 'base', '--allow-empty')
+    git('branch', 'feature')
+    for (const branch of ['main', 'feature']) {
+      git('switch', '-q', branch)
+      await writeFile(path.join(cwd, `${branch}.md`), branch)
+      git('add', `${branch}.md`)
+      git('commit', '-qm', branch)
+    }
+    const head = git('rev-parse', 'feature')
+    const changes = () => {
+      const args = String(range).replace('<base>', git('rev-parse', 'main')).replace('<head>', head).split(' ')
+      return git('diff', '--name-status', '--find-renames', ...args)
+    }
+    expect(changes()).toBe('A\tfeature.md')
+    git('switch', '-q', 'main')
+    await writeFile(path.join(cwd, 'next.md'), 'next')
+    git('add', 'next.md')
+    git('commit', '-qm', 'next')
+    expect(changes()).toBe('A\tfeature.md')
+    expect(await snapshot()).toEqual(before)
+  }
+  finally {
+    await rm(outside, { recursive: true, force: true })
+    await rm(cwd, { recursive: true, force: true })
+  }
 })

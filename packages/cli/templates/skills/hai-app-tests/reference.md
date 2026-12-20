@@ -178,7 +178,7 @@ describe('CreateUserSchema', () => {
 
 ### Playwright 配置
 
-优先复用 CLI 已生成的 `playwright.config.ts`。下列为 SvelteKit preview 示例；API/fullstack/Vite 使用自身已有 webServer/服务组合与 scripts，不照搬 `pnpm preview`：
+优先复用 CLI 已生成的 `playwright.config.ts`。下例适用于 SvelteKit。预览时用 `--mode test` 加载测试环境文件，检查数据库、上传和向量目录的实际路径。单设 `HAI_E2E=1` 不会让 Vite 切换模式。API、fullstack 和 Vite 单页应用沿用各自的服务组合与启动脚本。
 
 ```typescript
 // playwright.config.ts
@@ -227,8 +227,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `pnpm build && pnpm preview --host ${previewHost} --port ${previewPort} --strictPort`,
-    env: { HAI_E2E: '1', BASE_URL: baseURL },
+    command: `pnpm build && pnpm preview --mode test --host ${previewHost} --port ${previewPort} --strictPort`,
+    env: { BASE_URL: baseURL },
     url: baseURL,
     reuseExistingServer: false,
     timeout: 180_000,
@@ -424,23 +424,29 @@ E2E 测试（Playwright）：
 - 失败验收检查错误码/状态与“没有副作用”；事务中途失败、重复回调/写入、取消/关闭等按需求检查一致性与资源退出
 
 ```typescript
-// ✅ 单元测试断言
-// 将有效输入传给应用服务，预期成功且 data 含新资源 ID。
-const result = await service.create(input)
-expect(result.success).toBe(true)
-if (result.success) {
-  expect(result.data.id).toBeDefined()
-}
+import { HaiCommonError } from '@h-ai/core'
+import { expect, it } from 'vitest'
 
-// ✅ 单元测试错误断言
-// 将无效输入传给服务，预期 success=false 且错误码为 VALIDATION_FAILED。
-const result = await service.create(invalidInput)
-expect(result.success).toBe(false)
-if (!result.success) {
-  expect(result.error.code).toBe('VALIDATION_FAILED')
-}
+// 当前测试文件提供 service 和两份输入。错误码按应用实际约定选择。
+it('创建成功返回资源 ID', async () => {
+  const result = await service.create(input)
+  expect(result.success).toBe(true)
+  if (result.success)
+    expect(result.data.id).toBeDefined()
+})
 
-// ✅ E2E API 断言
+it('无效输入返回校验错误', async () => {
+  const result = await service.create(invalidInput)
+  expect(result.success).toBe(false)
+  if (!result.success)
+    expect(result.error.code).toBe(HaiCommonError.VALIDATION_ERROR.code)
+})
+```
+
+以下断言在 Playwright 用例中运行，使用该用例的 `request`、`page`、`input` 和 Playwright 的 `expect`。
+
+```typescript
+// E2E API 断言
 // 用下方 input 调用创建接口，预期得到 201 和成功的响应体。
 const response = await request.post('/api/articles', { data: input })
 expect(response.status()).toBe(201)
@@ -477,4 +483,5 @@ pnpm test
 
 - `hai-app-create`：应用功能创建规范（TDD Green 阶段参照）
 - `hai-app-review`：应用代码审查规范（TDD Refactor 阶段参照）
-- `hai-build`：项目架构总览与 TDD 工作流导航
+- [按需求选择应用能力](../hai-app-create/development.md#将需求映射到现有能力)
+- [行为验证与 TDD 工作流](#行为验证与-tdd-工作流)

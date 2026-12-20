@@ -343,8 +343,8 @@ export default defineConfig({
 ### `vitest.config.ts`
 
 ```ts
-import { defineConfig } from 'vitest/config'
-import { baseVitestConfig } from '../vitest.base'
+import { mergeConfig } from 'vitest/config'
+import { baseTestConfig } from '../vitest.base.ts'
 
-export default defineConfig({ ...baseVitestConfig })
+export default mergeConfig(baseTestConfig, {})
 ```

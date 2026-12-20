@@ -38,7 +38,28 @@
 - 首次改密、短会话和页面离开撤销等专项测试应集中到测试目录并说明用途，不给真实示例应用和 CLI 模板增加一套场景入口。框架仓库的深入功能用例先通过原样生成工程的普通启动和 E2E，再在本轮临时工程安装专项夹具。
 - 构建元数据用例从实际工程的 Git 记录独立取得预期提交号，不通过编译环境回传同一个值冒充核验。
 - 默认启动验收在实际应用目录执行真实 `pnpm dev`，加载它本来使用的公共及私有环境文件；不注入应用环境变量，不整体替换模块配置，不生成临时密钥和密码。前端在真实浏览器执行模块，服务通过页面或 health 触发初始化。专项用例仅将明确的测试条件写入真实 `.env.test`，退出后恢复；不能修改密钥环或用关闭加密替代加密用例。缺失、无效和不配对的密钥环及错误公共配置必须阻止启动。开发启动、构建后启动和生产后端分别报告。
-- 登录与再次验证读取应用实际环境中的 `HAI_ADMIN_DEFAULT_PASSWORD`、`HAI_AUDIT_ADMIN_PASSWORD`、`HAI_CONFIG_ADMIN_PASSWORD`、`HAI_BUSINESS_OPERATOR_PASSWORD`，缺项直接失败，不设测试密码回退。只记录来源和变量名，不记录值。部署浏览器用例使用其明确的目标地址和凭据来源，不替代本机默认启动验收。
+- 登录与再次验证按项目的账号来源和当前用例实际涉及的角色读取凭据。Fullstack 用例按下方[角色凭据检查](#fullstack-角色凭据检查)选择一个或多个账号。其它架构或自定义登录按自身配置验收。必要凭据缺失时直接失败，不设测试密码回退。只记录来源和变量名，不记录值。部署浏览器用例使用其明确的目标地址和凭据来源，不替代本机默认启动验收。
 - 最终报告各项门禁状态、执行/复用范围、修复结果和未验证原因；mock、容器、真实服务及原生结果分别说明。只陈述实际证据，不以“脚本执行完了”代表验证通过。
 
 公开 API 变更需验证 package.exports 实际入口与配套声明，核对根/子路径真实导入和浏览器打包；不使用 src/dist 深层导入绕过缺失公开产物。Svelte 默认组件、明确 selective/type-only 导出与 client/server 分隔按实际契约验收，不把内部 Provider/Deps 扩成公共 API。
+
+## Fullstack 角色凭据检查
+
+仅在服务端测试进程中使用。传入用例实际登录的账号和已加载的测试环境。单角色无需准备其他账号，多角色逐一检查。若账号已改密，用例应按项目实际的凭据来源取值。
+
+```ts
+const passwordKeys = {
+  admin: 'HAI_ADMIN_DEFAULT_PASSWORD',
+  audit_admin: 'HAI_AUDIT_ADMIN_PASSWORD',
+  config_admin: 'HAI_CONFIG_ADMIN_PASSWORD',
+  business_operator: 'HAI_BUSINESS_OPERATOR_PASSWORD',
+} as const
+
+function checkLoginAccounts(accounts: readonly (keyof typeof passwordKeys)[], env: Record<string, string | undefined>) {
+  for (const account of accounts) {
+    const key = passwordKeys[account]
+    if (!env[key]?.trim())
+      throw new Error(`Missing login credential: ${key}`)
+  }
+}
+```
