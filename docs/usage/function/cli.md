@@ -105,6 +105,8 @@ hai init
 
 `orders` 的模块 YAML 位于 `packages/orders-serv/config/`，生产环境文件位于工程根。如果模板已放置整份注释的配置示例，`add` 会保留它。接入 AI 时在服务入口完成模块初始化，再启用并填写实际配置。创建完成后若安装失败，进入已生成目录重试安装。添加模块中途失败时，重新执行同一条 `hai add` 可补齐缺失项。 [工程文件与归属](../data/cli.md#project-files)
 
+通用工程直接声明 `@h-ai/tools` 或 `@h-ai/tools-runner` 时，`hai init` 会把工具定义和持久任务指南补到 `.agents/skills/hai-tools/`。同时声明两个包也只生成一份指南。再次执行时会补齐缺失文件，并保留已经定制的内容。
+
 <a id="scaffolding"></a>
 
 ### 生成页面、接口和数据骨架（`hai generate`）

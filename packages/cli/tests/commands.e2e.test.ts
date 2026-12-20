@@ -2198,6 +2198,35 @@ describe('addModule', () => {
 // =============================================================================
 
 describe('initProject', () => {
+  it.each([
+    {
+      modules: ['tools'],
+    },
+    {
+      modules: ['tools-runner'],
+    },
+    {
+      modules: ['tools', 'tools-runner'],
+    },
+  ])('直接依赖 $modules 时补齐完整的 hai-tools 并保留项目定制', async ({ modules }) => {
+    const dir = path.join(tmpRoot, `init-${modules.join('-')}`)
+    await fse.outputJson(path.join(dir, 'package.json'), {
+      name: 'tools-example',
+      version: '1.0.0',
+      dependencies: Object.fromEntries(modules.map(name => [`@h-ai/${name}`, 'workspace:*'])),
+    })
+    const guide = '.agents/skills/hai-tools'
+    await initProject({ cwd: dir })
+    for (const file of ['SKILL.md', 'reference.md', 'server-guide.md']) {
+      expect(await readText(dir, `${guide}/${file}`)).toBe(await readText(skillTemplatesDir, `hai-tools/${file}`))
+    }
+    await fse.writeFile(path.join(dir, guide, 'SKILL.md'), '# custom tools\n')
+    await fse.remove(path.join(dir, guide, 'server-guide.md'))
+    await initProject({ cwd: dir })
+    expect(await readText(dir, `${guide}/SKILL.md`)).toBe('# custom tools\n')
+    expect(await readText(dir, `${guide}/server-guide.md`)).toBe(await readText(skillTemplatesDir, 'hai-tools/server-guide.md'))
+  })
+
   it('共享技能目录链接到项目外时不补写外部资源', async () => {
     const dir = path.join(tmpRoot, 'shared-outside-directory-link')
     const outside = path.join(tmpRoot, 'shared-outside-target')

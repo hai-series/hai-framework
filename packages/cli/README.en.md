@@ -26,6 +26,8 @@ See the [configuration reference](../../docs/usage/configuration/cli.en.md) for 
 
 ## Features
 
+Run `hai init` in an existing project to fill in missing configuration and AI guidance for declared dependencies. Existing guidance files are preserved.
+
 [Browse the API list](../../docs/usage/function/cli.en.md#api-reference) for entry points, inputs, results and examples.
 
 ## Data Structures

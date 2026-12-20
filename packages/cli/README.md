@@ -26,6 +26,8 @@ pnpm add -g @h-ai/cli@latest
 
 ## 功能说明
 
+对已有工程运行 `hai init` 可按声明的依赖补齐配置和 AI 指引，保留已有的指引文件。
+
 [查 API 清单](../../docs/usage/function/cli.md#api-reference)，包含调用入口、输入、返回值和用法。
 
 ## 数据结构

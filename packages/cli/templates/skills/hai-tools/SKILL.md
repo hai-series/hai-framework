@@ -1,11 +1,13 @@
 ---
 name: hai-tools
-description: "使用 @h-ai/tools 定义、注册和授权执行可选工具，并接入 AI 或独立业务调用。"
+description: "用 @h-ai/tools 定义、注册和执行工具，或用 @h-ai/tools-runner 提交、查询和恢复持久任务。"
 ---
 
 # hai-tools
 
 ## 选择接入方式
+
+通用项目在 `package.json` 直接声明 `@h-ai/tools` 或 `@h-ai/tools-runner` 后，运行 `hai init` 可补齐本指南。两者共用一份 `hai-tools`，已有文件会保留。
 
 | 要完成的任务 | 导入与操作 |
 | --- | --- |

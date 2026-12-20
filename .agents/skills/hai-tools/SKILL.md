@@ -1,6 +1,6 @@
 ---
 name: hai-tools
-description: "使用 @h-ai/tools 定义、注册和授权执行可选工具，并接入 AI 或独立业务调用。"
+description: "使用 @h-ai/tools 注册和执行工具，或使用 @h-ai/tools-runner 管理持久任务和回执。"
 ---
 
 # hai-tools

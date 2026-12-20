@@ -44,23 +44,29 @@ it.each([
 }, 30_000)
 
 const workflowSkills = resolveSkillNamesForPackages([])
+// 从实际模块与已有指南交集推导预期，遗漏的映射也必须进入测试。
+const templates = await readdir(new URL('../../packages/cli/templates/skills/', import.meta.url))
 const packageCases = (await readdir(new URL('../../packages/', import.meta.url), { withFileTypes: true }))
   .filter(entry => entry.isDirectory())
-  .map(({ name }) => {
-    const nameInManifest = `@h-ai/${name}`
-    return {
-      packageName: nameInManifest,
-      skills: resolveSkillNamesForPackages([nameInManifest]),
-    }
-  })
-  .filter(({ skills }) => skills.length > workflowSkills.length)
+  .map(({ name }) => ({
+    packageName: `@h-ai/${name}`,
+    guide: name === 'tools-runner'
+      ? 'hai-tools'
+      : `hai-${name}`,
+  }))
+  .filter(({ guide }) => templates.includes(guide))
 
 it.each([
-  { packageName: '无模块', skills: workflowSkills },
+  { packageName: '无模块' },
   ...packageCases,
-])('通用项目按 $packageName 补齐 skill 后引用闭合', async ({ skills }) => {
+])('通用项目按 $packageName 补齐 skill 后引用闭合', async ({ packageName, guide }) => {
   const root = await createProject()
+  const skills = guide
+    ? resolveSkillNamesForPackages([packageName])
+    : workflowSkills
   await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'generic-fixture', private: true }))
   await generateProjectAiSupport(root, skills, { overwriteSkills: false, overwriteBridgeFiles: false })
+  if (guide)
+    expect(await readdir(path.join(root, '.agents/skills'))).toContain(guide)
   await expectClosedReferences(root)
 }, 30_000)

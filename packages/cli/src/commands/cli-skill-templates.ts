@@ -105,6 +105,7 @@ const PACKAGE_SKILL_MAP: Record<string, string> = {
   '@h-ai/storage': 'hai-storage',
   '@h-ai/ai': 'hai-ai',
   '@h-ai/tools': 'hai-tools',
+  '@h-ai/tools-runner': 'hai-tools',
   '@h-ai/crypto': 'hai-crypto',
   '@h-ai/payment': 'hai-payment',
   '@h-ai/vecdb': 'hai-vecdb',

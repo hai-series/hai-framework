@@ -100,6 +100,8 @@ hai init
 
 Module YAML belongs in `packages/orders-serv/config/` and production environment files live at the project root. `add` preserves any fully commented YAML example supplied by the template. When enabling AI, initialize it in the service entry point and fill in the configuration it needs. If installation fails after creation, retry it from the generated directory. If `add` fails partway through, rerun the same command to fill in the remaining items. [Project file locations and owners](../data/cli.en.md#project-files)
 
+In a generic project that directly declares `@h-ai/tools` or `@h-ai/tools-runner`, `hai init` installs the guide to tool definitions and persistent jobs in `.agents/skills/hai-tools/`. Both packages share a single guide. Running the command again restores missing files and preserves local edits.
+
 <a id="scaffolding"></a>
 
 ### Generate pages, APIs and data scaffolds (`hai generate`)
