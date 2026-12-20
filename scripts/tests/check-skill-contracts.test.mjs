@@ -142,6 +142,49 @@ describe('skill reference delivery contract', () => {
     expect(referenceCount).toBe(4)
   })
 
+  it.each([
+    ['setup', 0, false],
+    ['setup', 1, true],
+    ['setup-1', 1, false],
+    ['setup-1', 2, true],
+  ])('excludes YAML metadata from local and cross-page anchors #%s with %i headings', async (fragment, count, valid) => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    const metadata = '---\nname: hai-sample\n# Setup\ndescription: Example\n---\n'
+    const body = `[Local](#${fragment})\n\n${'## Setup\n\n'.repeat(count)}`
+    await writeFile(path.join(skillPath, 'SKILL.md'), (metadata + body).replaceAll('\n', '\r\n'))
+    await writeFile(path.join(skillPath, 'guide.md'), `[Cross](SKILL.md#${fragment})`)
+    const result = await checkSkillContracts(root, [skillsRoot])
+    expect(result.referenceCount).toBe(2)
+    expect(result.failures.sort(), 'anchors must come from Markdown body').toEqual(valid
+      ? []
+      : [
+          `${path.join('skills', 'hai-sample', 'SKILL.md')}: 本地参考章节不存在: #${fragment}`,
+          `${path.join('skills', 'hai-sample', 'guide.md')}: 本地参考章节不存在: SKILL.md#${fragment}`,
+        ].sort())
+  })
+
+  it('ignores metadata links and uses only the body of a separately loaded target', async () => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    const metadata = contract.replace('description: Exercise a local skill resource.', 'description: "Read [metadata](absent.md)"')
+    await writeFile(path.join(skillPath, 'SKILL.md'), `${metadata}\n[Go](../../other.md#setup-1)`)
+    await writeFile(path.join(root, 'other.md'), '---\ntitle: Example\n# Setup\n---\n## Setup\n')
+    const result = await checkSkillContracts(root, [skillsRoot])
+    expect(result.referenceCount).toBe(1)
+    expect(result.failures).toEqual([
+      expect.stringContaining('本地参考章节不存在: ../../other.md#setup-1'),
+    ])
+  })
+
+  it('checks links in ordinary Markdown between thematic breaks', async () => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    await writeFile(path.join(skillPath, 'SKILL.md'), contract)
+    await writeFile(path.join(skillPath, 'guide.md'), '---\n## Contents\n\n[Missing](missing.md)\n\n---\n[Go](#contents)\n')
+    const result = await checkSkillContracts(root, [skillsRoot])
+    expect(result.failures).toEqual([
+      expect.stringContaining('本地参考文件不存在: missing.md'),
+    ])
+  })
+
   it('rejects stale section links even when the destination file exists', async () => {
     const { root, skillsRoot, skillPath } = await createSkill()
     await writeFile(path.join(skillPath, 'SKILL.md'), `${contract}\n[Guide](guide.md#old)\n[Local](#removed)\n`)

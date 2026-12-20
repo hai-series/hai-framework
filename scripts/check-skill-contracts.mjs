@@ -35,17 +35,15 @@ async function findSkillDirectories(directory) {
     .map(entry => findSkillDirectories(join(directory, entry.name))))).flat()
 }
 
-function validateSkill(root, path, content) {
+function validateSkill(root, path, { frontmatter, body }) {
   const failures = []
-  const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/u)
   if (!frontmatter)
     return [`${relative(root, path)}: 缺少完整的 YAML frontmatter`]
 
-  const document = parseDocument(frontmatter[1])
-  if (document.errors.length > 0)
-    failures.push(`frontmatter YAML 无效: ${document.errors.map(error => error.message.split('\n')[0]).join('; ')}`)
-  const metadata = isMap(document.contents)
-    ? document.contents
+  if (frontmatter.errors.length > 0)
+    failures.push(`frontmatter YAML 无效: ${frontmatter.errors.map(error => error.message.split('\n')[0]).join('; ')}`)
+  const metadata = isMap(frontmatter.contents)
+    ? frontmatter.contents
     : undefined
   const name = metadata?.get('name')
   const description = metadata?.get('description')
@@ -61,7 +59,7 @@ function validateSkill(root, path, content) {
     failures.push('frontmatter description 必须是非空字符串')
   else if ([...description].length > 1024)
     failures.push('frontmatter description 不得超过 1024 个字符')
-  if (!content.slice(frontmatter[0].length).trim())
+  if (!body.trim())
     failures.push('缺少 skill 操作指引正文')
 
   return failures.map(message => `${relative(root, path)}: ${message}`)
@@ -82,11 +80,17 @@ function collectHtmlAnchors(node, anchors) {
 
 /** 按 Markdown 节点区分真实链接、HTML 和示例。行内代码中的泛型也属于标题文本。 */
 function markdownNavigation(content) {
+  // 本页和跨页引用共用这份解析结果。仅剥离有效的 YAML 映射，保留普通 Markdown 分隔线。
+  const header = content.match(/^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/u)
+  const frontmatter = header && parseDocument(header[1])
+  const body = frontmatter && !frontmatter.errors.length && isMap(frontmatter.contents)
+    ? content.slice(header[0].length)
+    : content
   const anchors = new Set()
   const destinations = []
   const definitions = new Set()
   const slugger = new GithubSlugger()
-  marked.walkTokens(marked.lexer(content), (token) => {
+  marked.walkTokens(marked.lexer(body), (token) => {
     switch (token.type) {
       case 'heading': {
         const heading = parseFragment(marked.Parser.parseInline(token.tokens))
@@ -114,7 +118,12 @@ function markdownNavigation(content) {
     if (!destinations.includes(href))
       destinations.push(href)
   }
-  return { anchors, destinations }
+  return {
+    anchors,
+    destinations,
+    frontmatter,
+    body,
+  }
 }
 
 /** 检查 skill 内按需读取的本地文件和目标章节。 */
@@ -242,7 +251,7 @@ export async function checkSkillContracts(root = ROOT, skillRoots = SKILL_ROOTS.
     return {
       failures: [
         ...(basename(path) === 'SKILL.md'
-          ? validateSkill(root, path, content)
+          ? validateSkill(root, path, documents.get(path))
           : []),
         ...references.failures,
       ],
