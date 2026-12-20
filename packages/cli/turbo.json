@@ -4,6 +4,8 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.agents/skills/hai-module-create/reference.md",
+        "$TURBO_ROOT$/scripts/check-module-jsdoc.mjs",
         "$TURBO_ROOT$/scripts/test-process-identity.ts",
         "$TURBO_ROOT$/scripts/test-image-cleanup-setup.mjs",
         "$TURBO_ROOT$/scripts/cleanup-test-images.mjs",

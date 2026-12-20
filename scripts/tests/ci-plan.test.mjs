@@ -101,6 +101,23 @@ describe('ci 阶段输入与独立结果复用', () => {
       expect(stageFingerprint(stage, change(path))).not.toBe(stageFingerprint(stage, base))
   })
 
+  it.each([
+    '.agents/skills/hai-module-create/reference.md',
+    'scripts/check-module-jsdoc.mjs',
+  ])('修改 CLI 跨目录读取的 %s 同时影响 Turbo 测试和单元阶段的复用', (path) => {
+    const config = JSON.parse(readFileSync(new URL('../../packages/cli/turbo.json', import.meta.url), 'utf8'))
+    expect(config.tasks.test.inputs).toContain(`$TURBO_ROOT$/${path}`)
+    const files = [
+      ...base,
+      {
+        path,
+        mode: '100644',
+        object: 'e'.repeat(40),
+      },
+    ]
+    expect(stageFingerprint('unit', files)).not.toBe(fingerprint)
+  })
+
   it('未知应用、共享 helper 和新增文件保守纳入验证，不按名称猜测无影响', () => {
     for (const path of ['apps/new-app/e2e/flow.spec.ts', 'apps/admin-console/e2e/helpers.ts', 'pnpm-lock.yaml']) {
       expect(stageFingerprint('unit', [

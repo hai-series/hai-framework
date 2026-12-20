@@ -99,6 +99,8 @@ Agent 浏览器测试使用 Playwright 的两个分片。每个分片在独立 r
 
 不得让单元测试导入上述隔离的浏览器 spec。新增应用、修改 Vitest 收集范围、引入交叉读取时，同步审查 `.github/scripts/ci-plan.mjs` 的输入归属与回归用例；不确定的文件保留在所有相关指纹中。构建缓存与成功记录不同：恢复构建缓存不能自行使验证阶段通过。CI内部桥接变量属于该脚本所在的`.github`目录，不进入应用公开配置清单或生成应用的`.env.example`。
 
+CLI 测试从 Skill 正文提取示例，使用框架公开类型编译。包内模板由 Turbo 默认跟踪，仓库级模块范本和编译脚本列在 [CLI 测试输入](../../packages/cli/turbo.json) 中。新增跨目录示例时，用 `pnpm exec turbo run test --filter=@h-ai/cli --dry=json` 核对 `@h-ai/cli#test` 的 `inputs` 是否包含实际读取的文件。
+
 ## 查看结果与重新运行
 
 GitHub Release 保持 `prerelease: false`，包含版本名带 `-alpha`、`-beta`、`-rc` 的发布；这不改变版本的 SemVer 含义。npm 预发布版先进入 `alpha`、`beta`、`rc` 或 `next`，正式版先进入 `release`；发布包的步骤不直接改写 `latest`。自动发布在现有写入互斥锁内核对 npm `latest` 与 GitHub Latest 的真实 Git tag 来源：只有当前默认来源均为目标来源的祖先或同版本，才将 GitHub Release 设为 Latest 并推进 npm `latest`。未知 tag 或分叉来源保守保留默认值；迟到的旧流水线仍可补齐该版制品，不会覆盖更新的默认版本。判断使用 Git 祖先关系，不以历史预发布名称的 SemVer 排序代替发布顺序。
