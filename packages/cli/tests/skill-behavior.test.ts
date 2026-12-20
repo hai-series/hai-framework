@@ -12,11 +12,13 @@ import * as reachModule from '@h-ai/reach'
 import * as database from '@h-ai/reldb'
 import { scheduler } from '@h-ai/scheduler'
 import { ServConfigSchema } from '@h-ai/serv'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { skillExample } from './skill-example.js'
 import { execute, fixtureEnv, isolateConfig } from './skill-runtime.js'
 
 const { reldb } = database
+
+beforeEach(isolateConfig)
 
 afterEach(async () => {
   try {
@@ -39,7 +41,8 @@ afterEach(async () => {
 })
 
 async function prepareArticleService() {
-  expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
+  const initialized = await reldb.init({ type: 'sqlite', database: ':memory:' })
+  expect(initialized.success, 'article in-memory database initialization').toBe(true)
   const schema = await execute(`${skillExample('app-create', 'const BUSINESS_SCHEMA')}\nreturn BUSINESS_SCHEMA`)
   expect(typeof schema).toBe('string')
   for (const sql of String(schema).split(';').filter(statement => statement.trim()))
@@ -50,6 +53,16 @@ async function prepareArticleService() {
     skillExample('app-create', 'function createArticle('),
   ].join('\n')
 }
+
+it.each(['NODE_ENV', 'HAI_CORE_ENV'])('内存夹具隔离宿主生产标记 %s', async (key) => {
+  vi.stubEnv(key, 'production')
+  vi.stubEnv('HAI_E2E', undefined)
+  vi.stubEnv('HAI_E2E_MOCK', undefined)
+  expect(core.module.requiresSharedState(process.env)).toBe(true)
+  isolateConfig()
+  expect(core.module.requiresSharedState(process.env), 'fixture still requires shared state').toBe(false)
+  expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
+})
 
 it('文章示例写入完整数据并按同一模型读取数据库默认值', async () => {
   const service = await prepareArticleService()
@@ -88,6 +101,39 @@ it('文章示例写入完整数据并按同一模型读取数据库默认值', a
     success: true,
     data: { total: 2 },
   })
+})
+
+it('文章分页按请求的页码和页大小返回不重复的记录', async () => {
+  const service = await prepareArticleService()
+  const ids = ['a', 'b']
+  for (const id of ids) {
+    const inserted = await reldb.sql.execute('INSERT INTO articles (id, title, author_id) VALUES (?, ?, ?)', [id, id, 'alice'])
+    expect(inserted.success).toBe(true)
+  }
+  const pages = await execute(`${service}
+    const pages = []
+    for (const page of [1, 2]) {
+      const result = await listArticles({ page, pageSize: 1 })
+      if (!result.success) throw new Error(result.error.message)
+      const { items, total, pageSize } = result.data
+      pages.push({ page: result.data.page, total, pageSize, ids: items.map(item => item.id) })
+    }
+    return pages
+  `)
+  expect(pages, 'pagination metadata or item count').toEqual([1, 2].map(page => ({
+    page,
+    total: 2,
+    pageSize: 1,
+    ids: [
+      expect.any(String),
+    ],
+  })))
+  // 查询没有指定排序，按集合比对两页的实际记录。
+  expect(pages, 'pagination records must be distinct').toEqual(expect.arrayContaining(
+    ids.map(id => expect.objectContaining({
+      ids: [id],
+    })),
+  ))
 })
 
 it('异常数据库行返回失败结果，创建回读失败会回滚，分页不会抛出解析异常', async () => {
@@ -211,7 +257,6 @@ it.each([false, true])('缺少 Reach 配置时释放已启动的数据库和缓�
 })
 
 it.each(['iam', 'scheduler'])('%s 启动失败时依次关闭当前模块和它拥有的依赖', async (name) => {
-  isolateConfig()
   const configDir = await mkdtemp(path.join(tmpdir(), 'hai-skill-runtime-'))
   const { iam } = iamModule
   const { cache } = cacheModule

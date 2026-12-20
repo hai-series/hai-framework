@@ -44,6 +44,8 @@ export function fixtureEnv(home: string): NodeJS.ProcessEnv {
 }
 
 export function isolateConfig() {
+  // 内存夹具按测试环境启动。需要验证生产约束的用例在此之后显式切换。
+  vi.stubEnv('NODE_ENV', 'test')
   for (const key of Object.keys(process.env)) {
     if (key.startsWith('HAI_') || key === 'PORT' || key === 'HOST')
       vi.stubEnv(key, undefined)
