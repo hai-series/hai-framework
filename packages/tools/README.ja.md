@@ -32,10 +32,12 @@ pnpm add @h-ai/tools zod@^4
 
 ## 開発とテスト
 
-リポジトリのルートで実行します。
+リポジトリのルートで実行します。先に Python の仮想環境を有効にしてください。ジョブテストには Office ライブラリとバージョンを固定したプレビュー用コンパイラーも必要です。
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools
+python3 -m pip install -r packages/tools/jobs/tests/requirements.txt
+npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
 pnpm --filter @h-ai/tools test:jobs
 ```
 

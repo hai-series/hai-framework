@@ -51,9 +51,10 @@ ZIP 中若有普通文件同时占用另一个条目的目录路径，作业在�
 
 ## 开发测试
 
-在仓库根目录运行 Python 测试，检查 ZIP 路径校验、本地依赖解析与产物边界。
+在仓库根目录按预览工具自己的锁文件安装固定编译器，再运行 Python 测试，检查 ZIP 路径校验、本地依赖解析与产物边界。只安装仓库根依赖时，构建器可能读到其它版本并返回 `ENVIRONMENT_UNAVAILABLE`。
 
 ```sh
+npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
 python3 -B -m unittest discover -s packages/tools/jobs/tests -p test_preview_build.py
 ```
 

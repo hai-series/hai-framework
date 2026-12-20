@@ -411,7 +411,11 @@ rm -rf -- "${hai_job_work:?}"
 
 ## 开发测试
 
+在仓库根目录激活 Python 虚拟环境，安装文档生成用的 Office 库和预览工具的固定编译器。编译器使用与镜像相同的独立锁文件。
+
 ```sh
+python3 -m pip install -r packages/tools/jobs/tests/requirements.txt
+npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
 python3 -B -m unittest discover -s packages/tools/jobs/tests
 ```
 

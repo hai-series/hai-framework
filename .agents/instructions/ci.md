@@ -20,7 +20,7 @@ Vite 冷启动重建依赖时，浏览器可能收到 `504 Outdated Optimize Dep
 
 发布完成判定从版本标签读取当时的公开包清单，再核验这些包的 npm 版本、GitHub Release 和 npm `latest`。例如，标签之后才加入的包需要新版本，不会让已经完成的旧版本重新进入发布。尚无标签时使用当前提交的公开包清单。已有标签但其发布尚未完成时，从原标签提交恢复；其他提交使用同一版本会在规划阶段报错。
 
-需要实际执行单元阶段时，CI 先为 Tools 的 Python 测试创建虚拟环境，并从 [测试依赖清单](../../packages/tools/jobs/tests/requirements.txt) 安装 Office 库。生成真实 DOCX、XLSX 和 PPTX 的单元用例在 runner 上执行，后续镜像测试仍单独验证容器内的依赖和运行结果。
+需要实际执行单元阶段时，CI 在 [预览工具目录](../../packages/tools/jobs/preview_build/README.md#开发测试) 按独立的 npm 锁文件安装固定编译器，避免宿主测试加载仓库根目录的同名依赖。CI 还会为 Tools 的 Python 测试创建虚拟环境，并从 [测试依赖清单](../../packages/tools/jobs/tests/requirements.txt) 安装 Office 库。预览构建和生成真实 DOCX、XLSX、PPTX 的用例在 runner 上执行。镜像构建排除宿主的 node_modules，单独安装并验证容器依赖。
 
 Linux 上的共享构建和验证阶段安装依赖时设置 `ONNXRUNTIME_NODE_INSTALL_CUDA=skip`，使用 npm 包内的 CPU 运行时。Transformers 图片兼容性测试仍实际加载 ONNX Runtime，并解码和缩放图片。
 

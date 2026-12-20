@@ -213,6 +213,16 @@ describe('ci ACP 原生验收前置', () => {
       expect(existsSync(dirname(probe.environment.CODEX_HOME))).toBe(false)
   })
 
+  it('tools 作业测试先按预览工具的独立锁文件安装编译器', () => {
+    const stage = parse(readFileSync(new URL('../../.github/workflows/ci-stage.yml', import.meta.url), 'utf8'))
+    const steps = stage.jobs.check.steps
+    const execution = steps.findIndex(step => step.name === 'Execute verification')
+    expect(execution).toBeGreaterThan(0)
+    const install = steps.slice(0, execution).find(step => step.run?.includes('npm ci --prefix packages/tools/jobs/preview_build'))
+    expect(install?.if).toBe('steps.proof.outputs.run == \'true\' && inputs.stage == \'unit\'')
+    expect(install.run).toContain('--ignore-scripts')
+  })
+
   it('工作流仅向可信 main 的 unit 执行步骤提供密钥，并在失败后保留截图证据', () => {
     const workflow = parse(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'))
     const stage = parse(readFileSync(new URL('../../.github/workflows/ci-stage.yml', import.meta.url), 'utf8'))

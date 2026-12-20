@@ -32,10 +32,12 @@ pnpm add @h-ai/tools zod@^4
 
 ## 开发测试
 
-在仓库根目录执行。
+在仓库根目录执行。先激活 Python 虚拟环境。作业测试还需要 Office 库和独立的预览编译器。
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools
+python3 -m pip install -r packages/tools/jobs/tests/requirements.txt
+npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
 pnpm --filter @h-ai/tools test:jobs
 ```
 

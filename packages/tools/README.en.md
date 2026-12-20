@@ -32,10 +32,12 @@ The current process holds tool definitions and registrations. The host stores ar
 
 ## Development and Testing
 
-Run these commands from the repository root.
+Run these commands from the repository root. Activate a Python virtual environment first. The job tests also need the Office libraries and the pinned preview compiler.
 
 ```sh
 pnpm exec turbo run typecheck lint build test --filter=@h-ai/tools
+python3 -m pip install -r packages/tools/jobs/tests/requirements.txt
+npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
 pnpm --filter @h-ai/tools test:jobs
 ```
 

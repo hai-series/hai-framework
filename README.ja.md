@@ -108,7 +108,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI は型、ビルド、実行時の動作、ブラウザー操作を段階別に検証します。ネイティブ配布物は独立したワークフローで確認します。コンテナ、ミドルウェア、モデル、実機を使う検証の条件と証拠は [CI ガイド](.agents/instructions/ci.md) と [検証ガイド](docs/usage/governance/verification.md) にあります。
+CI は型、ビルド、実行時の動作、ブラウザー操作を段階別に検証します。ネイティブ配布物は独立したワークフローで確認します。コンテナ、ミドルウェア、モデル、実機を使う検証の条件と証拠は [CI ガイド](.agents/instructions/ci.md) と [検証ガイド](docs/usage/governance/verification.md) にあります。CI は [Tools のジョブテスト](packages/tools/README.ja.md#開発とテスト) の前に、バージョンを固定したプレビュー用コンパイラーを別途インストールします。
 
 ## ライセンス
 

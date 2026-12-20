@@ -108,7 +108,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI checks types, builds, runtime behavior, and browser flows in stages. A separate workflow verifies native packaging. See the [CI guide](.agents/instructions/ci.md) and [verification guide](docs/usage/governance/verification.md) for requirements and evidence involving containers, middleware, models, and target devices.
+CI checks types, builds, runtime behavior, and browser flows in stages. A separate workflow verifies native packaging. See the [CI guide](.agents/instructions/ci.md) and [verification guide](docs/usage/governance/verification.md) for requirements and evidence involving containers, middleware, models, and target devices. CI installs the pinned preview compiler separately before running the [Tools job tests](packages/tools/README.en.md#development-and-testing).
 
 ## License
 

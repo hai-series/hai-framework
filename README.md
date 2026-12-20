@@ -108,7 +108,7 @@ pnpm test
 pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-CI 按阶段验证类型、构建、运行和浏览器流程；原生打包由独立工作流验证。真实容器、中间件、模型和设备验收的环境条件与证据见 [CI 说明](.agents/instructions/ci.md) 和 [验证说明](docs/usage/governance/verification.md)。
+CI 按阶段验证类型、构建、运行和浏览器流程；原生打包由独立工作流验证。真实容器、中间件、模型和设备验收的环境条件与证据见 [CI 说明](.agents/instructions/ci.md) 和 [验证说明](docs/usage/governance/verification.md)。CI 在运行 [Tools 作业测试](packages/tools/README.md#开发测试) 前单独安装固定版本的预览编译器。
 
 ## 许可证
 

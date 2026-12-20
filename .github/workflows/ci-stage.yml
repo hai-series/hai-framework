@@ -125,6 +125,9 @@ jobs:
           for image in docker.io/library/postgres:16.15-alpine docker.io/library/mysql:8.4.11 docker.io/library/redis:7.4.11-alpine ghcr.io/rustfs/rustfs:1.0.1; do
             docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
           done
+      - name: Prepare preview compiler for Tools job unit tests
+        if: steps.proof.outputs.run == 'true' && inputs.stage == 'unit'
+        run: npm ci --prefix packages/tools/jobs/preview_build --ignore-scripts --no-audit --no-fund
       - name: Prepare Python for Tools job unit tests
         if: steps.proof.outputs.run == 'true' && inputs.stage == 'unit'
         run: |
