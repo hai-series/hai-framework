@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -90,23 +90,66 @@ describe('skill reference delivery contract', () => {
     expect(result.skillCount).toBe(2)
   })
 
-  it('checks reachable nested resources while ignoring remote, anchor and code example links', async () => {
+  it('resolves local headings and explicit anchors while ignoring remote and code example links', async () => {
     const { root, skillsRoot, skillPath } = await createSkill()
     await mkdir(path.join(skillPath, 'references'))
     await writeFile(path.join(skillPath, 'SKILL.md'), `${contract}
-[Guide](references/guide.md#usage)
+## Usage
+[Guide](references/guide.md#%E5%88%9D%E5%A7%8B%E5%8C%96)
+[Details](references/guide.md#details)
 [Remote](https://example.com/missing.md)
 [Section](#usage)
 \`\`\`markdown
 [Example](missing-example.md)
 \`\`\`
 `)
-    await writeFile(path.join(skillPath, 'references', 'guide.md'), '[Entry](../SKILL.md)\n')
+    await writeFile(path.join(skillPath, 'references', 'guide.md'), '## 初始化\n<a id="details"></a>\n[Entry](../SKILL.md)\n')
 
     const result = await checkSkillContracts(root, [skillsRoot])
     expect(result.failures).toEqual([])
     expect(result.skillCount).toBe(1)
-    expect(result.referenceCount).toBe(2)
+    expect(result.referenceCount).toBe(4)
+  })
+
+  it.each([
+    ['hairesultt', true],
+    ['hairesult', false],
+    ['setup', true],
+    ['setup-1', true],
+    ['setup-2', false],
+    ['snippet', false],
+    ['comment', false],
+    ['real', true],
+    ['named', true],
+    ['end#obsolete', false],
+  ])('resolves the displayed Markdown heading or HTML anchor #%s', async (fragment, valid) => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    const headings = [
+      '## `HaiResult<T>`',
+      '## __Setup__',
+      '## [Setup](#end)',
+      '## End',
+      '`<a id="snippet">` and `[example](missing.md)`',
+      '<!-- <a id="comment"></a> -->',
+      '<span id="real"></span> <a name="named"></a>',
+    ].join('\n\n')
+    await writeFile(path.join(skillPath, 'SKILL.md'), `${contract}\n[Local](#${fragment})\n[Remote](guide.md#${fragment})\n\n${headings}`)
+    await writeFile(path.join(skillPath, 'guide.md'), headings)
+    const { failures, referenceCount } = await checkSkillContracts(root, [skillsRoot])
+    expect(failures).toHaveLength(valid ? 0 : 2)
+    for (const failure of failures)
+      expect(failure).toContain(`#${fragment}`)
+    expect(referenceCount).toBe(4)
+  })
+
+  it('rejects stale section links even when the destination file exists', async () => {
+    const { root, skillsRoot, skillPath } = await createSkill()
+    await writeFile(path.join(skillPath, 'SKILL.md'), `${contract}\n[Guide](guide.md#old)\n[Local](#removed)\n`)
+    await writeFile(path.join(skillPath, 'guide.md'), '## New\n```md\n## Old\n```\n')
+    const { failures } = await checkSkillContracts(root, [skillsRoot])
+    expect(failures).toHaveLength(2)
+    expect(failures.join('\n')).toContain('guide.md#old')
+    expect(failures.join('\n')).toContain('#removed')
   })
 
   it('rejects missing references discovered only after loading a supporting guide', async () => {
@@ -170,4 +213,24 @@ describe('skill reference delivery contract', () => {
     await writeFile(path.join(templates, 'bridges/admin/AGENTS.md'), '[Shared](.agents/skills/hai-app-create/project.md)\n')
     expect((await checkTemplateEntrypoints(root)).failures).toEqual([])
   })
+})
+
+it('serv 的公开导入与包导出一致，内部过程范本能定位实际源码', async () => {
+  const root = new URL('../../', import.meta.url)
+  const read = file => readFile(new URL(file, root), 'utf8')
+  const moduleGuide = await read('.agents/skills/hai-module-create/reference.md')
+  const servGuide = await read('packages/cli/templates/skills/hai-serv/reference.md')
+  const manifest = JSON.parse(await read('packages/serv/package.json'))
+  const imports = [
+    ...servGuide.matchAll(/`(@h-ai\/serv(?:\/[\w/-]+)?)`/gu),
+  ].map(match => match[1])
+  expect(imports).toContain(manifest.name)
+  for (const specifier of new Set(imports))
+    expect(Object.keys(manifest.exports)).toContain(specifier.replace(manifest.name, '.'))
+  const testGuide = servGuide.split(/^## 测试\s*$/mu).at(-1)
+  expect(testGuide).toContain(`\`${manifest.name}\``)
+  const template = moduleGuide.match(/`(packages\/serv\/src\/features\/[^`]*\{module\}[^`]*)`/u)?.[1]
+  expect(template).toBeDefined()
+  for (const name of ['iam', 'storage', 'ai'])
+    await access(new URL(template.replace('{module}', name), root))
 })

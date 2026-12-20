@@ -2,6 +2,9 @@ import { access, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import GithubSlugger from 'github-slugger'
+import { marked } from 'marked'
+import { parseFragment } from 'parse5'
 import { isMap, parseDocument } from 'yaml'
 
 const ROOT = process.cwd()
@@ -64,29 +67,64 @@ function validateSkill(root, path, content) {
   return failures.map(message => `${relative(root, path)}: ${message}`)
 }
 
-/** 检查 skill 内按需读取的本地资源，跳过范本代码中的示例链接。 */
-async function validateReferences(root, path, content, resolveLocal = target => resolve(dirname(path), target)) {
+function visibleText(node) {
+  return node.value ?? node.childNodes?.map(visibleText).join('') ?? ''
+}
+
+function collectHtmlAnchors(node, anchors) {
+  for (const { name, value } of node.attrs ?? []) {
+    if (name === 'id' || (node.tagName === 'a' && name === 'name'))
+      anchors.add(value)
+  }
+  for (const child of node.childNodes ?? [])
+    collectHtmlAnchors(child, anchors)
+}
+
+/** 按 Markdown 节点区分真实链接、HTML 和示例。行内代码中的泛型也属于标题文本。 */
+function markdownNavigation(content) {
+  const anchors = new Set()
+  const destinations = []
+  const definitions = new Set()
+  const slugger = new GithubSlugger()
+  marked.walkTokens(marked.lexer(content), (token) => {
+    switch (token.type) {
+      case 'heading': {
+        const heading = parseFragment(marked.Parser.parseInline(token.tokens))
+        anchors.add(slugger.slug(visibleText(heading).trim()))
+        break
+      }
+      case 'html':
+        collectHtmlAnchors(parseFragment(token.text), anchors)
+        break
+      case 'def':
+        definitions.add(token.href)
+        break
+      case 'link':
+      case 'image':
+        destinations.push(token.href)
+        break
+      case 'paragraph':
+        // Claude 的独立 @文件 引用。
+        for (const [, target] of token.text.matchAll(/^@(\S+)\s*$/gmu))
+          destinations.push(target)
+        break
+    }
+  })
+  for (const href of definitions) {
+    if (!destinations.includes(href))
+      destinations.push(href)
+  }
+  return { anchors, destinations }
+}
+
+/** 检查 skill 内按需读取的本地文件和目标章节。 */
+async function validateReferences(root, path, content, resolveLocal = target => resolve(dirname(path), target), documents = new Map()) {
   const failures = []
   let referenceCount = 0
-  let fence
-  const prose = content.split(/\r?\n/u).filter((line) => {
-    const marker = line.trimStart().match(/^(?:`{3,}|~{3,})/u)?.[0]
-    if (marker && (!fence || marker.startsWith(fence))) {
-      fence = fence ? undefined : marker
-      return false
-    }
-    return !fence
-  }).join('\n')
+  if (!documents.has(path))
+    documents.set(path, markdownNavigation(content))
   const destinations = [
-    ...[
-      ...prose.matchAll(/\[[^\]\r\n]*\]\(([^)\r\n]*)\)/gu),
-    ].map(match => match[1]),
-    ...[
-      ...prose.matchAll(/^\s*\[[^\]\r\n]+\]:\s*(\S+)/gmu),
-    ].map(match => match[1]),
-    ...[
-      ...prose.matchAll(/^@(\S+)\s*$/gmu),
-    ].map(match => match[1]),
+    ...documents.get(path).destinations,
   ]
   if (basename(path) === 'opencode.json') {
     try {
@@ -100,19 +138,32 @@ async function validateReferences(root, path, content, resolveLocal = target => 
       failures.push(`${relative(root, path)}: OpenCode JSON 无效`)
     }
   }
-  for (const rawDestination of destinations) {
-    const target = rawDestination.trim().match(/^(?:<([^>]+)>|(\S+))/u)
-    const destination = target?.[1] ?? target?.[2]
+  for (const destination of destinations) {
     if (!destination)
       continue
-    if (/^(?:[a-z][a-z\d+.-]*:|#|\/\/)/iu.test(destination))
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/iu.test(destination))
       continue
     const localPath = destination.split(/[?#]/u)[0]
-    if (!localPath)
+    const separator = destination.indexOf('#')
+    const fragment = separator < 0
+      ? ''
+      : destination.slice(separator + 1)
+    if (!localPath && !fragment)
       continue
     referenceCount++
     try {
-      await access(resolveLocal(decodeURIComponent(localPath)))
+      const file = localPath
+        ? resolveLocal(decodeURIComponent(localPath))
+        : path
+      if (fragment && /\.md$/iu.test(file)) {
+        if (!documents.has(file))
+          documents.set(file, markdownNavigation(await readFile(file, 'utf8')))
+        if (!documents.get(file).anchors.has(decodeURIComponent(fragment)))
+          failures.push(`${relative(root, path)}: 本地参考章节不存在: ${destination}`)
+      }
+      else {
+        await access(file)
+      }
     }
     catch {
       failures.push(`${relative(root, path)}: 本地参考文件不存在: ${destination}`)
@@ -184,9 +235,10 @@ export async function checkSkillContracts(root = ROOT, skillRoots = SKILL_ROOTS.
     ...(await Promise.all(directories.map(findMarkdownFiles))).flat(),
     ...guidanceFiles,
   ]
+  const documents = new Map()
   const results = await Promise.all(files.map(async (path) => {
     const content = await readFile(path, 'utf8')
-    const references = await validateReferences(root, path, content)
+    const references = await validateReferences(root, path, content, undefined, documents)
     return {
       failures: [
         ...(basename(path) === 'SKILL.md'

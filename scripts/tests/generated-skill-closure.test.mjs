@@ -1,7 +1,8 @@
 /** 实际 CLI 交付目录的引用闭包，不以模板源目录可达代替生成后可达。 */
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { marked } from 'marked'
 import { afterEach, expect, it } from 'vitest'
 import { generateProjectAiSupport, generateSkillFiles, resolveSkillNamesForPackages } from '../../packages/cli/src/commands/cli-skill-templates.ts'
 import { checkSkillContracts } from '../check-skill-contracts.mjs'
@@ -70,3 +71,37 @@ it.each([
     expect(await readdir(path.join(root, '.agents/skills'))).toContain(guide)
   await expectClosedReferences(root)
 }, 30_000)
+
+it('生成后的初始化、TDD、角色凭据和 AI 存储导航指向相应工作流章节', async () => {
+  const root = await createProject()
+  await generateSkillFiles(root, [], 'fullstack', 'fixture')
+  const skills = path.join(root, '.agents/skills')
+  async function expectRoute(source, intent, target) {
+    const file = path.join(skills, source)
+    const links = []
+    marked.walkTokens(marked.lexer(await readFile(file, 'utf8')), (token) => {
+      if (token.type === 'link' && intent.test(token.text)) {
+        const [page, fragment = ''] = token.href.split('#')
+        const destination = page
+          ? path.resolve(path.dirname(file), page)
+          : file
+        links.push(`${path.relative(skills, destination).replaceAll('\\', '/')}#${decodeURIComponent(fragment)}`)
+      }
+    })
+    expect(links, source).toContain(target)
+  }
+  for (const name of [
+    'cache',
+    'core',
+    'iam',
+    'reldb',
+    'storage',
+    'app-create',
+  ])
+    await expectRoute(`hai-${name}/reference.md`, /初始化顺序/u, 'hai-app-create/reference.md#初始化顺序')
+  await expectRoute('hai-app-create/SKILL.md', /初始化顺序/u, 'hai-app-create/reference.md#初始化顺序')
+  for (const name of ['app-create', 'app-tests'])
+    await expectRoute(`hai-${name}/reference.md`, /TDD/iu, 'hai-app-tests/reference.md#行为验证与-tdd-工作流')
+  await expectRoute('hai-app-tests/validation.md', /角色凭据/u, 'hai-app-tests/validation.md#fullstack-角色凭据检查')
+  await expectRoute('hai-app-create/development.md', /AI 存储/u, 'hai-app-create/development.md#ai-存储与启动示例')
+})
