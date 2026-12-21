@@ -5,8 +5,7 @@ ARG HAI_AGENT_PACKAGES=
 # 基础运行环境与构建阶段选定的变体依赖。
 # 使用 Node 自带的公开 CA 引导 HTTPS，随后安装系统 CA；不关闭证书校验。
 RUN mkdir -p /etc/ssl/certs && node -e "require('node:fs').writeFileSync('/etc/ssl/certs/ca-certificates.crt', require('node:tls').rootCertificates.join('\\n'))"
-# 使用发行版的 bwrap 路径，使宿主的 AppArmor profile 能应用于容器内原生沙箱。
-RUN set -efu; packages="git ca-certificates bubblewrap"; \
+RUN set -efu; packages="git ca-certificates"; \
     sed -i -e "s|http://deb.debian.org/debian-security|${DEBIAN_SECURITY_MIRROR}|g" -e "s|http://deb.debian.org/debian|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
     apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update; apt-get install -y --no-install-recommends $packages $HAI_AGENT_PACKAGES; \
     rm -rf /var/lib/apt/lists/*; git --version; node --version
@@ -18,12 +17,14 @@ ENTRYPOINT ["codex-acp"]
 CMD []
 
 FROM base AS standard
-# ACP 适配器和原生 Codex CLI 都是镜像的明确组成部分，版本需匹配。
+# 两个变体都使用各自固定版本的 Codex 自带的 bwrap，避免发行版升级改变 /proc 挂载错误的格式。
+# 安装在 /usr/bin/bwrap，沿用宿主 AppArmor profile 匹配的路径。
 # 构建缓存单独清理，避免 Podman 把缓存复制到运行时容量受限的 /state。
 RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
+    && install -m 0755 /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap /usr/bin/bwrap \
     && rm -rf /tmp/hai-codex-npm-cache
 USER node
-RUN codex --version && codex-acp --version && rm -rf /state/.codex
+RUN bwrap --version && codex --version && codex-acp --version && rm -rf /state/.codex
 
 FROM base AS podman
 COPY --from=docker.io/library/docker:29.10.0-cli@sha256:34507eb5069d8be82c95dd3b6987d4250fd5fee49b82e2509b7d7a7030740d6d /usr/local/bin/docker /usr/local/bin/docker
@@ -38,8 +39,9 @@ RUN set -eu; \
     setcap cap_setgid=ep /usr/bin/newgidmap
 # 2.6.0 支持从 ACP 会话选择 Codex 命名权限配置。
 RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0 \
+    && install -m 0755 /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap /usr/bin/bwrap \
     && rm -rf /tmp/hai-codex-npm-cache
 COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman
 COPY podman-containers.conf /usr/local/share/hai-podman/containers.conf
 USER node
-RUN codex --version && codex-acp --version && docker compose version && rm -rf /state/.codex
+RUN bwrap --version && codex --version && codex-acp --version && docker compose version && rm -rf /state/.codex
