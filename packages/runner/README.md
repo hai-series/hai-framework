@@ -28,6 +28,10 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 功能说明
 
+可信服务端可用 `runner.getWithInput` 读取提交输入与回执，用 `runner.listInputs` 扫描各状态的输入。默认按保留期自动清理。提交时选 `retentionMode: 'manual'` 后，由应用按执行代次调用 `runner.purge`。[输入读取和手动清理](../../docs/usage/function/runner.md#stored-inputs)
+
+本版面向新执行库。表中新增 `execution_token` 和 `manual_retention`，初始化不会迁移旧表。共享执行库的 API 节点和执行节点须使用同一版表结构，禁止与旧节点混用。
+
 断线续读用 `runner.eventsPage`。保存执行标识和最后序号，遇到 `cursorExpired` 时清空旧进度并从头重读。
 
 [查 API 清单](../../docs/usage/function/runner.md#api-reference)，包含调用入口、输入、返回值和用法。

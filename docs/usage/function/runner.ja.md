@@ -466,6 +466,9 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | `runner.submit(request)` | ジョブを永続化して受け付ける | `request: RunnerSubmit`。`scope`、`kind`、`input` は必須 | `Promise<HaiResult<RunnerExecution>>`。新規ジョブは `queued` で、同じキーでの再投入は既存ジョブの状態を返す。パラメーターが不正なら `INVALID`、同じキーで内容が違う場合や親ジョブを利用できない場合は `CONFLICT`、待機数やリソースの超過は `CAPACITY`、未登録の環境は `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
 | `runner.find(scope, kind, key)` | 業務上の冪等キーで実行 ID を復元 | `scope: RunnerScope`、`kind: string`、その実行で使った任意の冪等キー（`reuseKey` で記録した別名を含む） | `Promise<HaiResult<RunnerExecution \| undefined>>`。該当なしは未作成または削除済みの場合がある | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | 現在の状態と結果を照会 | 元のスコープと受領情報の 64 桁の十六進数の実行 ID | `Promise<HaiResult<RunnerExecution>>`。このスコープで参照できない場合は `NOT_FOUND` | `await runner.get(scope, id)` |
+| `runner.getWithInput(scope, kind, id)` | 受付情報と入力を取得 | 信頼できるスコープ、種別、実行 ID | `Promise<HaiResult<{ execution: RunnerExecution, input: RunnerJson, executionToken: string }>>` | `await runner.getWithInput(scope, kind, id)` |
+| `runner.listInputs(scope, kind, page)` | 入力をページ単位で取得 | `page: { limit: number, cursor?: string }`、1 ページ 1～32 件 | `Promise<HaiResult<{ items: RunnerStoredInput[], nextCursor?: string }>>` | `await runner.listInputs(scope, kind, { limit: 16 })` |
+| `runner.purge(scope, kind, target)` | 手動保持した確定済みジョブを削除 | `target: { id: string, executionToken: string }` | `Promise<HaiResult<{ removed: boolean }>>` | `await runner.purge(scope, kind, { id, executionToken })` |
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 切断後の再開 | executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 永続化したイベントの続きから取得 | スコープと実行 ID。`after` は 0 以上の安全な整数で既定値は `0`。その連番より後を取得。`limit` は 1～100 で既定値は `100` | `Promise<HaiResult<RunnerEvent[]>>`。成功時に空のページが返れば、現在は追加のイベントなし | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | キャンセル要求を永続化 | 元のスコープと実行 ID。認可時の `executionToken` を指定すると、再作成時は `CONFLICT` を返します。省略時は現在の実行が対象です | `Promise<HaiResult<RunnerExecution>>`。待機中のジョブは直接 `cancelled` になり、実行中のジョブは通常まず `cancelling` になる。終了済みのジョブは状態を変えず、呼び出しは成功する。親ジョブをキャンセルすると制御子ジョブも停止し、待機中は `cancelled`、実行中は理由 `parent-ended` で `cancelling` になる | `await runner.cancel(scope, id)` |
@@ -479,16 +482,60 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | `kind` | 必須。英数字、アンダースコア、ピリオド、ハイフンで 1～100 文字。実行ノードは登録済みハンドラーと照合 |
 | `input` | 必須の JSON。入力が不要なジョブでは `null` を指定。投入データ全体と成功時の業務結果はそれぞれ最大 512 KiB |
 | `idempotencyKey` | 任意、1～200 文字。同じスコープ、種別、キーで同一リクエストを再投入すると同じ実行 ID を返す。内容が違えば `CONFLICT`。詳しくは[2 つのキーの違い](#keys) |
+| `retentionMode` | 任意。既定値は `auto`。`manual` の場合はアプリが [`purge`](#stored-inputs) を呼びます |
 | `reuseKey` | 任意、1～200 文字。「スコープ + `kind` + キー」で既存の実行を再利用する。同じ業務オブジェクトや枠のためで、内容が違えば `CONFLICT`。詳しくは[2 つのキーの違い](#keys) |
 | `locale` | 任意の 1～64 文字の言語タグ。先頭部分は半角英字、ハイフンに続く部分は半角英数字。ハンドラーは `context.locale` から取得。再投入しても初回の記録を使用 |
 | `environmentId` | 任意のコンテナー環境 ID。省略時はホストでハンドラーを実行。指定する場合は API ノードと実行ノードで同じ環境を登録 |
 | `resources` | 任意。`cpu`、`memoryMiB`、`pids`、`scratchMiB` のうち指定した項目を上書き。コンテナー環境の上限以内とし、`pids` は 2 以上。ホストジョブで上書きを指定した場合、省略した項目の既定値は CPU 1 コア、メモリ 64 MiB、16 プロセス、一時領域 16 MiB |
 | `nodeId` | 任意の対象ノード。省略時は条件を満たす実行ノードが取得可能 |
-| `parentId` | 任意。同じスコープの**実行中**の実行 ID で制御子ジョブを投入する。常に親のノードと同じ起動世代で実行される。指定できるのは `scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`locale`、2 つのタイムアウトを付けられる。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にする。それ以外は `INVALID` を返す |
+| `parentId` | 任意。同じスコープの**実行中**の実行 ID で制御子ジョブを投入する。常に親のノードと同じ起動世代で実行される。指定できるのは `scope`、`kind`、`input`、`parentId` のみで、任意で `idempotencyKey`、`retentionMode`、`locale`、2 つのタイムアウトを付けられる。`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` は省略し、`capacityClass` は省略するか `default` にする。それ以外は `INVALID` を返す |
 | `capacityClass` | 任意。既定値は `default`。信頼済みサービスはコンテナーツールに `tool`、ホストツールに `host-tool` を選択可能。ホストツールでは `environmentId`、`resources`、`parentId` を省略 |
 | `concurrency` | 任意の `{ key, limit }`。同じ種別とキーにノード横断の同時実行上限を適用。`limit` は 1～1000 の整数。稼働中の上限が異なる場合は小さい値を使用 |
 | `warmPool` | 任意、`true` のみ。`tool` を使い、`resources` を省略し、`kind` と同時実行キーが同じプールをこのインスタンスで `registerWarmPool` により登録しておく必要がある。`environmentId`、`concurrency.key`、`concurrency.limit` はプールと一致させる。そのプールを登録した後は、同じ `kind` と同時実行キーの投入に `warmPool: true` が必須で、省略すると `INVALID` になる |
 | `queueTimeoutMs`、`runTimeoutMs` | 任意。キューへの永続化、ジョブの取得からそれぞれ計測。単位はミリ秒、範囲は 1～86400000、既定値はいずれも 300000 |
+
+<a id="stored-inputs"></a>
+
+#### サーバーで元の入力を読み、手動保持したジョブを削除する
+
+帳票の再開に元のファイル一覧が必要なら、投入時に `retentionMode: 'manual'` を指定します。既定値は `auto` です。再送や既存実行の再利用でモードを変えると、別名を追加せずに `CONFLICT` を返します。手動保持で停止するのは期限による削除だけです。待機・実行のタイムアウト、キャンセル、リース更新、資源解放、照合は続きます。アプリ側で削除を計画し、滞留を監視してください。
+
+`getWithInput` は 1 回の照会で同じ実行の受付情報、Runner に投入した JSON 入力、`executionToken` を取得します。通常の状態照会には `get` を使います。対象が存在しない場合もスコープや種別が異なる場合も `NOT_FOUND` を返します。信頼できる認証情報から `scope` を決め、業務入力とプロジェクト権限を確認してください。入力、カーソル、トークンを公開 HTTP 応答に含めないでください。トークンは同じ ID の別の実行を区別する値で、アクセス権を与えません。
+
+`listInputs` は同じスコープと種別の全件を作成日時と ID の昇順で返します。キャンセル中と未照合の `unknown` も含みます。各項目は `id`、`kind`、`input`、`executionToken`、`status`、`createdAt`、`updatedAt`、任意の `reconciledAt`、`retentionMode` を持ち、結果とイベントは読み込みません。`nextCursor` がなくなるまでそのまま次のページに渡します。途中でスコープや種別を変えると `INVALID` が返ります。
+
+ページ間に投入や削除が起こり得ます。初回の走査では候補だけを選びます。共有資源を削除する前に、新しい参照を止め、進行中の投入結果を確認し、先頭から全件を再確認します。読み取りや入力検証が失敗した場合は削除を止めてください。Runner は独自のトランザクションを使用するため、アプリ側の外側のトランザクションでは投入とファイル削除を一括管理できません。
+
+次のサーバー関数では業務側で承認済みの削除依頼を再確認します。同じ ID が再利用されても、依頼に保存したトークンを `purge` に渡します。
+
+```ts
+import type { RunnerScope, RunnerStoredInput } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+const kind = 'reports.v1'
+
+export async function inspectReports(scope: RunnerScope, cursor?: string) {
+  const page = await runner.listInputs(scope, kind, { limit: 16, cursor })
+  if (!page.success)
+    return page
+  const first = page.data.items[0]
+  if (!first)
+    return page
+  const current = await runner.getWithInput(scope, kind, first.id)
+  if (!current.success)
+    return current
+  return { page: page.data, sameExecution: current.data.executionToken === first.executionToken }
+}
+
+export async function removeApprovedReport(scope: RunnerScope, target: Pick<RunnerStoredInput, 'id' | 'executionToken'>) {
+  const result = await runner.purge(scope, kind, target)
+  if (!result.success)
+    return result
+  return result.data
+}
+```
+
+`purge` に最低保持期間はありません。子の記録がなく、`manual` で、`succeeded`、`failed`、`cancelled` または照合済みの `unknown` の場合に限り削除できます。対象が存在しない場合やスコープ・種別が異なる場合は `removed: false` を返します。トークンやモードの不一致、未確定の状態、子の記録が残る場合は `CONFLICT` を返します。ジョブ、イベント、冪等キーの別名を同じトランザクションで削除します。外部ファイルは元のトークンと共有参照を確認してから別途削除します。
 
 <a id="keys"></a>
 
@@ -502,7 +549,7 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | 実行 ID を決めるか | 決める。同じスコープ、`kind`、キーなら常に同じ実行 ID | 決めない。実行 ID は `idempotencyKey` かランダム値で決まる |
 | 再投入時 | そのキーの実行を返す。内容が違えば `CONFLICT` | 「スコープ + `kind` + キー」で枠を占有している実行を返す。今回は別の `idempotencyKey` でも同じ |
 | 新しい冪等キーで再送 | 新しい実行を作る | 元の実行を返し、新しいキーを別名として記録する。以後どちらのキーでも見つかる |
-| いつ無効になるか | 保持期間の削除後 | 実行の終了、キャンセル、照合で即座に消える。照合前の `unknown` は保持する |
+| いつ無効になるか | 期限による削除または手動削除の後 | 実行の終了、キャンセル、照合で即座に消える。照合前の `unknown` は保持する |
 | このリポジトリでの例 | `@h-ai/tools-runner` は業務キーで同じツール呼び出しを 1 回だけ実行。ACP の task モードはセッション ID を使う | ACP の長期セッションは起動スナップショットのハッシュを使い、同じセッションを開き直すと既存 worker を再利用する |
 
 同じレポートの 2 回の再送:
@@ -1104,6 +1151,7 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 | `CAPACITY` | キューが満杯か、要求したリソースが許容上限を超過 |
 | `LEASE_LOST` | 実行リースが無効か、実行期限を超過。ジョブの状態を確認し、リース喪失時は外部への結果の公開を停止 |
 | `EVENT_LIMIT` | イベント単体のサイズ、件数または累計ペイロードの上限に到達。必要に応じてイベント送信を停止するかハンドラーを終了 |
+| `STORED_REQUEST_INVALID` | 保存したリクエストの破損またはスコープの不一致。単件またはページ全体の取得に失敗するため、削除を止めてデータを確認します |
 | `CLEANUP_UNCONFIRMED` | 後処理の期限を超過したか、リソース停止を確認できない。ジョブの状態を確認し、必要なら元のノードで照合 |
 
 ## 監視と負荷試験

@@ -26,6 +26,10 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 ## Features
 
+On a trusted server, read submitted input with the receipt using `runner.getWithInput` or page through every state with `runner.listInputs`. Jobs expire automatically by default. With `retentionMode: 'manual'`, the application calls `runner.purge` with the saved execution token. [Read inputs and remove jobs](../../docs/usage/function/runner.en.md#stored-inputs)
+
+Use a fresh Runner database for this release. Initialization does not migrate older tables to add `execution_token` and `manual_retention`. All API and execution nodes sharing a database must use the same schema. Keep older nodes on a separate database.
+
 Use `runner.eventsPage()` to resume with an execution token. Reset local progress on `cursorExpired`. Before shutdown call `runner.drain()` and wait until `runner.nodes()` reports zero active tasks for that generation. Query `runner.stats()` for queue and retention metrics.
 
 [Browse the API list](../../docs/usage/function/runner.en.md#api-reference) for entry points, inputs, results and examples.

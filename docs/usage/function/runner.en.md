@@ -466,6 +466,9 @@ Containers are a separate choice. Supply an `environmentId` when the job needs p
 | `runner.submit(request)` | Durably accept a job | `request: RunnerSubmit`. `scope`, `kind`, and `input` are required | `Promise<HaiResult<RunnerExecution>>`. New jobs are `queued`, and retrying the same key returns the existing job's state. Invalid parameters return `INVALID`, the same key with different content or an unavailable parent returns `CONFLICT`, a full queue or exceeded resources return `CAPACITY`, and an unregistered environment returns `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
 | `runner.find(scope, kind, key)` | Recover an execution using a business idempotency key | `scope: RunnerScope`, `kind: string`, and any idempotency key used for the execution, including aliases recorded through `reuseKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`. No match can mean the record has yet to be created or has been pruned | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | Read the current state and output | Original scope and the 64-character hexadecimal execution ID from the receipt | `Promise<HaiResult<RunnerExecution>>`. A missing record for this scope gives `NOT_FOUND` | `await runner.get(scope, id)` |
+| `runner.getWithInput(scope, kind, id)` | Read the receipt and submitted input | Trusted scope, kind and execution ID | `Promise<HaiResult<{ execution: RunnerExecution, input: RunnerJson, executionToken: string }>>` | `await runner.getWithInput(scope, kind, id)` |
+| `runner.listInputs(scope, kind, page)` | Page through inputs | `page: { limit: number, cursor?: string }`, 1–32 rows per page | `Promise<HaiResult<{ items: RunnerStoredInput[], nextCursor?: string }>>` | `await runner.listInputs(scope, kind, { limit: 16 })` |
+| `runner.purge(scope, kind, target)` | Remove a settled, manually retained job | `target: { id: string, executionToken: string }` | `Promise<HaiResult<{ removed: boolean }>>` | `await runner.purge(scope, kind, { id, executionToken })` |
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | Resume after a disconnect | Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | Continue reading persisted job events | Scope and execution ID. `after` is a nonnegative safe integer and defaults to `0`. Reads events after that sequence. `limit` defaults to `100` and accepts 1–100 | `Promise<HaiResult<RunnerEvent[]>>`. A successful empty page means no more events are currently available | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | Save a cancellation request | Original scope and execution ID. Pass the optional `executionToken` observed at authorization to reject a replacement with `CONFLICT`. Omitting it targets the current execution | `Promise<HaiResult<RunnerExecution>>`. A queued job changes directly to `cancelled`, and a running job usually returns `cancelling` first. A settled job keeps its state and the call still succeeds. Cancelling a parent also stops its control child jobs: queued children become `cancelled`, running ones move to `cancelling` with reason `parent-ended` | `await runner.cancel(scope, id)` |
@@ -479,16 +482,60 @@ Containers are a separate choice. Supply an `environmentId` when the job needs p
 | `kind` | Required, 1–100 letters, digits, underscores, periods, or hyphens. Execution nodes match this string against registered handlers |
 | `input` | Required JSON. Use `null` for jobs with no business input. The entire submission and a successful business output each have a 512 KiB limit |
 | `idempotencyKey` | Optional, 1–200 characters. Repeating the same request with the same scope, kind, and key returns the same execution ID; different content returns `CONFLICT`. See [`idempotencyKey` vs `reuseKey`](#keys) |
+| `retentionMode` | Optional, default `auto`. With `manual`, the application calls [`purge`](#stored-inputs) for cleanup |
 | `reuseKey` | Optional, 1–200 characters. Reuses an existing execution by "this scope + `kind` + key" for one business object or slot; different content returns `CONFLICT`. See [`idempotencyKey` vs `reuseKey`](#keys) |
 | `locale` | Optional language tag, 1–64 characters. The first segment uses ASCII letters. Hyphen-separated segments may contain ASCII letters or digits. A handler reads it through `context.locale`. Retries use the first recorded locale |
 | `environmentId` | Optional container environment ID. Omit it for a handler that runs directly on the host. When set, register the same environment on the API and execution nodes |
 | `resources` | Optional overrides for `cpu`, `memoryMiB`, `pids`, and `scratchMiB`. With a container, overrides cannot exceed the environment's limits and the process limit must be at least 2. When a host job supplies overrides, omitted fields default to 1 CPU, 64 MiB of memory, 16 processes, and 16 MiB of temporary storage |
 | `nodeId` | Optional target node. When omitted, any eligible execution node can claim the job |
-| `parentId` | Optional. Submit a control child job with the ID of a **running** execution in the same scope; it always runs on the parent's node and start generation. Only `scope`, `kind`, `input`, and `parentId` are allowed, with optional `idempotencyKey`, `locale`, and the two timeouts. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`; otherwise the call returns `INVALID` |
+| `parentId` | Optional. Submit a control child job with the ID of a **running** execution in the same scope; it always runs on the parent's node and start generation. Only `scope`, `kind`, `input`, and `parentId` are allowed, with optional `idempotencyKey`, `retentionMode`, `locale`, and the two timeouts. `nodeId`, `environmentId`, `resources`, `reuseKey`, and `concurrency` must be omitted, and `capacityClass` is omitted or `default`; otherwise the call returns `INVALID` |
 | `capacityClass` | Optional, defaults to `default`. Trusted services can use `tool` for the container tool budget or `host-tool` for the host tool budget. Omit `environmentId`, `resources`, and `parentId` for host tools |
 | `concurrency` | Optional `{ key, limit }`. The same kind and key share a concurrency limit across nodes. `limit` is an integer from 1 to 1000. When active limits differ, the smaller limit applies |
 | `warmPool` | Optional, only `true`. Requires `tool`, omits `resources`, and needs a pool registered on this instance through `registerWarmPool` with the same `kind` and concurrency key; `environmentId`, `concurrency.key`, and `concurrency.limit` must match the pool. Once that pool is registered, submissions with the same `kind` and concurrency key must set `warmPool: true`, otherwise they return `INVALID` |
 | `queueTimeoutMs`, `runTimeoutMs` | Optional deadlines measured from durable queuing and claim respectively. Each accepts 1–86400000 milliseconds and defaults to 300000 |
+
+<a id="stored-inputs"></a>
+
+#### Read stored input and remove retained jobs on the server
+
+For a report that needs the original file manifest on resume, submit with `retentionMode: 'manual'`. The default is `auto`. Retries and reuse must keep the original mode. A mismatch returns `CONFLICT` without recording an alias. Manual retention stops expiry only. Deadlines, cancellation, renewal, resource release and reconciliation still apply. Schedule cleanup and monitor the backlog.
+
+`getWithInput` reads the receipt, JSON input submitted to Runner and `executionToken` for one execution in one query. Keep using `get` for polling. A missing execution, wrong scope or wrong kind returns `NOT_FOUND`. Derive `scope` from a trusted identity, validate the application input and check project access. Keep input, cursors and tokens out of public HTTP receipts. A token distinguishes successive executions of the same ID and grants no access.
+
+`listInputs` returns every stored execution for the scope and kind in ascending creation time and ID order, including cancelling and unreconciled `unknown` jobs. Each item contains `id`, `kind`, `input`, `executionToken`, `status`, `createdAt`, `updatedAt`, optional `reconciledAt` and `retentionMode`. Pages omit results and events. Pass `nextCursor` unchanged until it is absent. Switching scope or kind with a cursor returns `INVALID`.
+
+Submissions and removals can occur between pages. Use the first scan to select candidates. Before deleting a shared resource, block new references, resolve outstanding submissions and scan again from the first page. Stop cleanup if a read or input validation fails. Runner manages its own transactions. An outer application transaction cannot coordinate submission with file deletion.
+
+This server function rechecks a cleanup record already approved by the application. Pass the token saved in the record to `purge`, even if the ID has since been reused.
+
+```ts
+import type { RunnerScope, RunnerStoredInput } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+const kind = 'reports.v1'
+
+export async function inspectReports(scope: RunnerScope, cursor?: string) {
+  const page = await runner.listInputs(scope, kind, { limit: 16, cursor })
+  if (!page.success)
+    return page
+  const first = page.data.items[0]
+  if (!first)
+    return page
+  const current = await runner.getWithInput(scope, kind, first.id)
+  if (!current.success)
+    return current
+  return { page: page.data, sameExecution: current.data.executionToken === first.executionToken }
+}
+
+export async function removeApprovedReport(scope: RunnerScope, target: Pick<RunnerStoredInput, 'id' | 'executionToken'>) {
+  const result = await runner.purge(scope, kind, target)
+  if (!result.success)
+    return result
+  return result.data
+}
+```
+
+`purge` has no minimum age. It accepts only childless `manual` records in `succeeded`, `failed`, `cancelled` or reconciled `unknown`. A missing row or mismatched scope or kind returns `removed: false`. A different token or mode, unsettled status or remaining child returns `CONFLICT`. The transaction removes the job, events and idempotency aliases together. Verify the original token and shared references before removing external files separately.
 
 <a id="keys"></a>
 
@@ -502,7 +549,7 @@ Both keys prevent a repeated submission from creating another execution, but the
 | Does it decide the execution ID | Yes. The same scope, `kind`, and key always give the same execution ID | No. The execution ID still comes from `idempotencyKey` or a random value |
 | On a repeated submission | Returns the execution for that key; different content returns `CONFLICT` | Finds the execution currently occupying that slot by "scope + `kind` + key" and returns it, even when the new submission carries a different `idempotencyKey` |
 | Retrying with a new idempotency key | Creates another execution | Returns the original execution and records the new key as an alias, so both keys find it later |
-| When it stops applying | After the record is pruned by retention | Cleared as soon as the job settles, is cancelled, or is reconciled; an unreconciled `unknown` job keeps it |
+| When it stops applying | After automatic expiry or manual removal | Cleared as soon as the job settles, is cancelled, or is reconciled; an unreconciled `unknown` job keeps it |
 | Used in this repository | `@h-ai/tools-runner` uses a business key so one tool call runs once; ACP task mode uses the session ID | ACP long-lived sessions use a launch-snapshot hash so reopening the same session reuses the existing worker instead of starting another container |
 
 Two retries of the same report:
@@ -1104,6 +1151,7 @@ A successful receipt has `status: 'unknown'` and `reconciledAt`, so the capacity
 | `CAPACITY` | The queue is full or requested resources exceed an allowed limit |
 | `LEASE_LOST` | The execution lease is no longer valid or the deadline passed. Check the job status and stop publishing external results after losing the lease |
 | `EVENT_LIMIT` | The individual event size, event count or cumulative payload limit was reached. Stop emitting events or end the handler as appropriate |
+| `STORED_REQUEST_INVALID` | The stored request is malformed or its scope is inconsistent. The read or entire page fails. Suspend cleanup and inspect the record |
 | `CLEANUP_UNCONFIRMED` | The cleanup deadline passed or resource shutdown could not be verified. Check the job and reconcile on the original node if needed |
 
 ## Monitoring and capacity tests

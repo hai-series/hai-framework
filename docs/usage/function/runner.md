@@ -470,6 +470,9 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `runner.submit(request)` | 持久接收工作 | `request: RunnerSubmit`。必填 `scope`、`kind`、`input`，其他字段见下表 | `Promise<HaiResult<RunnerExecution>>`。新任务为 `queued`，同键重试返回原任务状态。参数无效为 `INVALID`，同键不同内容或父任务不可用为 `CONFLICT`，排队或资源超额为 `CAPACITY`，环境未登记为 `NOT_FOUND` | `await runner.submit({ scope, kind: 'report.v1', input: { month: '2026-11' } })` |
 | `runner.find(scope, kind, key)` | 用业务幂等键找回执行编号 | `scope: RunnerScope`、`kind: string` 和首次提交的 `idempotencyKey` | `Promise<HaiResult<RunnerExecution \| undefined>>`。空结果可能是记录尚未建立或已经清理 | `await runner.find(scope, 'report.v1', 'report-2026-11')` |
 | `runner.get(scope, id)` | 查当前状态与输出 | 原任务主体及回执里的 64 位十六进制执行编号 | `Promise<HaiResult<RunnerExecution>>`。查不到属于当前主体的记录时返回 `NOT_FOUND` | `await runner.get(scope, id)` |
+| `runner.getWithInput(scope, kind, id)` | 读取回执和提交输入 | 可信主体、任务类型和执行 ID | `Promise<HaiResult<{ execution: RunnerExecution, input: RunnerJson, executionToken: string }>>` | `await runner.getWithInput(scope, kind, id)` |
+| `runner.listInputs(scope, kind, page)` | 分页枚举输入 | `page: { limit: number, cursor?: string }`，每页 1–32 条 | `Promise<HaiResult<{ items: RunnerStoredInput[], nextCursor?: string }>>` | `await runner.listInputs(scope, kind, { limit: 16 })` |
+| `runner.purge(scope, kind, target)` | 删除手动保留的已结算任务 | `target: { id: string, executionToken: string }` | `Promise<HaiResult<{ removed: boolean }>>` | `await runner.purge(scope, kind, { id, executionToken })` |
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 判断断线后能否续读 | 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | 持久记录取消请求 | 原主体和执行编号。可选参数 `executionToken` 来自授权时的读取，代次不符返回 `CONFLICT`。省略时取消该编号当前的执行 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
@@ -483,16 +486,60 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `kind` | 必填，1–100 字符，可使用英数字、下划线、点和连字符。执行节点按该字符串匹配处理器 |
 | `input` | 必填 JSON。无业务输入时传 `null`。整份提交参数最多 512 KiB，成功的业务输出也最多 512 KiB |
 | `idempotencyKey` | 可选，1–200 字符。同主体、同类型、同键重复提交同一请求时返回同一个执行编号；内容不同返回 `CONFLICT`。详见[两个键的区别](#keys) |
+| `retentionMode` | 可选，默认 `auto`。选 `manual` 时由应用调用 [`purge`](#stored-inputs) 清理 |
 | `reuseKey` | 可选，1–200 字符。按“本主体 + `kind` + 键”复用已有执行，用于同一个业务对象或槽位；内容与已有执行不同返回 `CONFLICT`。详见[两个键的区别](#keys) |
 | `locale` | 可选语言标签，1–64 字符，首段为英文字母，后续段用连字符分隔，可含英数字。处理器通过 `context.locale` 读取。重试沿用首次记录的语言 |
 | `environmentId` | 可选容器环境 ID。省略时只运行宿主处理器。指定时须在 API 和执行节点登记相同的环境 |
 | `resources` | 可选，覆盖 `cpu`、`memoryMiB`、`pids`、`scratchMiB` 中的指定项。有容器环境时以该环境为基准，覆盖不能超过环境上限，PID 至少为 2。宿主任务的资源用于调度核算，传此项时未填项使用 1 CPU、64 MiB 内存、16 PID 和 16 MiB 临时空间 |
 | `nodeId` | 可选，要求指定节点领取。省略时任何匹配条件的节点都可领取 |
-| `parentId` | 可选。用同主体下**运行中**的执行编号提交控制子任务，固定由父任务的节点和启动代次执行。此时只能写 `scope`、`kind`、`input`、`parentId`，可带 `idempotencyKey`、`locale` 和两个超时；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`，否则返回 `INVALID` |
+| `parentId` | 可选。用同主体下**运行中**的执行编号提交控制子任务，固定由父任务的节点和启动代次执行。此时只能写 `scope`、`kind`、`input`、`parentId`，可带 `idempotencyKey`、`retentionMode`、`locale` 和两个超时；`nodeId`、`environmentId`、`resources`、`reuseKey`、`concurrency` 必须省略，`capacityClass` 省略或写 `default`，否则返回 `INVALID` |
 | `capacityClass` | 可选，默认为 `default`。可信服务可用 `tool` 使用容器工具额度，或用 `host-tool` 使用宿主工具额度。宿主工具省略 `environmentId`、`resources` 和 `parentId` |
 | `concurrency` | 可选 `{ key, limit }`。同任务类型和键共享跨节点并发限额，`limit` 为 1–1000 整数，运行中有不同上限时取更小者 |
 | `warmPool` | 可选，只接受 `true`。须使用 `tool`、省略 `resources`，并在本实例用 `registerWarmPool` 登记过 `kind` 与并发键相同的池；`environmentId`、`concurrency.key` 和 `concurrency.limit` 都要与池一致。已登记这个池后，同一 `kind` 和并发键的提交必须带 `warmPool: true`，否则返回 `INVALID` |
 | `queueTimeoutMs`、`runTimeoutMs` | 可选，分别从持久入队和领取开始计算。单位毫秒，范围 1–86400000，各默认 300000 |
+
+<a id="stored-inputs"></a>
+
+#### 服务端读取原始输入与手动清理
+
+如果报表续跑依赖原任务的文件清单，提交时选 `retentionMode: 'manual'`。这是单次提交选项。省略时按 `auto` 处理。重发或复用已有执行时须沿用原模式，否则返回 `CONFLICT`，也不会补记别名。手动保留只停用到期删除，排队和运行超时、取消、续租、资源释放与失联核验仍然生效。服务端需安排回收并监控积压。
+
+`getWithInput` 在一次查询中返回同一代的回执、提交给 Runner 的 JSON 输入和 `executionToken`。普通轮询继续用 `get`。主体或类型不匹配和记录不存在都返回 `NOT_FOUND`。服务端须从可信身份构造 `scope`，按业务 Schema 校验输入并复核项目权限。不要将输入、游标或代次放入公开 HTTP 回执。代次用于识别同一 ID 的不同执行，不能代替授权。
+
+`listInputs` 按创建时间和 ID 升序返回该主体、该类型下所有仍在库的执行，包括取消中和未核验的 `unknown`。每项含 `id`、`kind`、`input`、`executionToken`、`status`、`createdAt`、`updatedAt`、可选的 `reconciledAt` 和 `retentionMode`。不加载结果和事件。将 `nextCursor` 原样传给下一页，缺省表示结束。跨主体或类型使用游标会返回 `INVALID`。
+
+分页期间可并发提交和删除。首次扫描只能筛选候选。删除共享资源前，业务端应阻止新引用，等待在途提交确认，再从第一页重新查全。任一页失败或业务输入无法验证时暂停删除。Runner 独立管理数据库事务，无法用宿主的外层事务把提交和文件回收绑定在一起。
+
+下面的服务端函数复查已经过业务核验的清理待办。把待办中保存的代次传给 `purge`，同号重建后继续使用原代次。
+
+```ts
+import type { RunnerScope, RunnerStoredInput } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+const kind = 'reports.v1'
+
+export async function inspectReports(scope: RunnerScope, cursor?: string) {
+  const page = await runner.listInputs(scope, kind, { limit: 16, cursor })
+  if (!page.success)
+    return page
+  const first = page.data.items[0]
+  if (!first)
+    return page
+  const current = await runner.getWithInput(scope, kind, first.id)
+  if (!current.success)
+    return current
+  return { page: page.data, sameExecution: current.data.executionToken === first.executionToken }
+}
+
+export async function removeApprovedReport(scope: RunnerScope, target: Pick<RunnerStoredInput, 'id' | 'executionToken'>) {
+  const result = await runner.purge(scope, kind, target)
+  if (!result.success)
+    return result
+  return result.data
+}
+```
+
+`purge` 无需等待保留期。仅允许无子记录的 `manual` 执行，状态须是 `succeeded`、`failed`、`cancelled` 或已核验的 `unknown`。不存在或主体、类型不符时返回 `removed: false`。代次、模式、状态或子记录检查不通过时返回 `CONFLICT`。任务、事件与幂等别名在同一事务内删除。外部文件由业务端单独回收，删除前核对原代次及所有共享引用。
 
 <a id="keys"></a>
 
@@ -506,7 +553,7 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | 是否决定执行 ID | 是。同主体、同 `kind`、同键永远得到同一个执行 ID | 否。执行 ID 仍由 `idempotencyKey` 或随机值决定 |
 | 重复提交时 | 返回该键对应的执行；内容不同返回 `CONFLICT` | 按“主体 + `kind` + 键”找到当前占用这个槽位的执行并返回，即使本次换了 `idempotencyKey` |
 | 换一个新幂等键重试 | 会新建一条执行 | 仍返回原执行，并把新键记成别名，之后两个键都能找到它 |
-| 什么时候失效 | 记录被保留期清理之后 | 执行结束、取消或核验时立即清空；未核验的 `unknown` 继续占用 |
+| 什么时候失效 | 记录到期清理或手动删除之后 | 执行结束、取消或核验时立即清空；未核验的 `unknown` 继续占用 |
 | 本工程用例 | `@h-ai/tools-runner` 用业务键保证同一次工具调用不重复执行；ACP 的 task 模式用会话 ID | ACP 的长期会话用启动快照哈希，重开同一会话时复用现有 worker，不再起容器 |
 
 同一份报表的两次重试：
@@ -1109,6 +1156,7 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 | `CAPACITY` | 队列已满或请求资源超出允许上限 |
 | `LEASE_LOST` | 执行权失效或超过运行期限。检查任务状态；执行权失效时停止提交外部结果 |
 | `EVENT_LIMIT` | 单条事件大小、事件数量或累计载荷达到上限。按业务需要停止发送事件或结束处理器 |
+| `STORED_REQUEST_INVALID` | 存储的执行请求损坏或主体不一致。单条或整页读取失败，暂停回收并检查数据 |
 | `CLEANUP_UNCONFIRMED` | 清理期限已到或无法确认资源停止。查任务状态，必要时在原节点核验 |
 
 ## 监控和复测并发容量

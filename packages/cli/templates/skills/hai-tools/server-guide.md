@@ -4,6 +4,8 @@
 
 升级节点先调用 `runner.drain()`，在 `runner.nodes()` 确认当前代次 active 为零再关闭。管理端可低频调用 `runner.stats()` 查看积压、事件字节及本实例清理速度，避免高频扫描。
 
+工具服务提交的执行沿用自动保留。直接接入 Runner 的可信宿主可用 `runner.getWithInput(scope, kind, id)` 读取同一代的回执和输入，按业务权限复核后再使用。`runner.listInputs` 可分页筛选候选，跨页可能有并发写入。清理共享资源前先阻止新增引用并重新查全，任一页失败就暂停。只有直接提交时指定 `retentionMode: 'manual'` 的执行才由宿主安排清理。结算并清完子记录后，按回收待办中的 ID 和代次调用 `runner.purge(scope, kind, { id, executionToken })`。代次不能代替授权，输入和代次都不进入公开回执。新表结构须在新执行库中统一部署。
+
 Runner 的 `maxEventBytes` 默认 512 KiB。单条、总量或条数超限会返回 `EVENT_LIMIT`，大文件应保存在产物存储中，事件只传摘要和引用。
 
 ## 用现有 Runner 执行求和工具

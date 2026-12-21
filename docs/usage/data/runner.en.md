@@ -63,7 +63,7 @@ Runner uses five shared RelDB tables for jobs, events, aliases, the queue lock a
 
 | Table | What it records (one line) | Who writes | When it is deleted |
 | --- | --- | --- | --- |
-| [`hai_runner_executions`](#table-hai-runner-executions) | One sheet per job: input, status, owner, reserved resources, result, and failure reason | Runner nodes that submit, claim, renew, and settle | In batches after the retention period |
+| [`hai_runner_executions`](#table-hai-runner-executions) | One sheet per job: input, status, owner, reserved resources, result, and failure reason | Runner nodes that submit, claim, renew, and settle | Automatic expiry or explicit `purge` |
 | [`hai_runner_events`](#table-hai-runner-events) | Progress messages written during a run, ordered by job and sequence | The handler on an execution node (`context.emit`) | Together with its job |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | An alias index: which job sheet a business idempotency key points to | The submitting node when `reuseKey` reuses an existing execution | Together with the original job (foreign-key cascade) |
 | [`hai_runner_gate`](#table-hai-runner-gate) | A database-wide queue lock: lets "check first, then write" operations in one at a time | Every node during submit, claim, cancel, settle, and reconcile | Never; exactly one row per database |
@@ -75,17 +75,20 @@ Using the monthly report as an example, the four tables divide the work like thi
 3. The handler calls `context.emit` → `events` gets one row, and `event_sequence` and `event_bytes` on `executions` increase in the same transaction.
 4. Retry with a different idempotency key and a `reuseKey` → `idempotency` gets one alias row pointing at the job sheet from step 1.
 5. Settlement → `executions` stores `state` and `result_json` or `reason`.
-6. Retention expires → delete the job's events first, then the execution row; aliases cascade with it.
+6. Automatic cleanup or `purge` removes events, then the execution and its aliases by cascade, all in one transaction.
 7. Steps 1, 2, 4, and 5 all pass through the same `gate` row so two nodes cannot make contradictory decisions at the same time.
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
 
+Use a fresh Runner database for this release. Initialization does not migrate older tables to add `execution_token` and `manual_retention`. All API and execution nodes sharing a database must use the same schema. Keep older nodes on a separate database.
+
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Execution primary key. With a business idempotency key it derives from the scope, job kind, and key; without one it is random. | `<report-id>` |
 | `execution_token` | `TEXT` | No | — | 32 lowercase hexadecimal digits unique to this execution. Renewals, events and settlement must match it. | `0123456789abcdef0123456789abcdef` |
+| `manual_retention` | `BIGINT` | No | `0` | `0` for automatic expiry, `1` to keep until manually removed. | `1` |
 | `scope_key` | `TEXT` | No | — | Hash of the tenant and user IDs used to scope reads and writes. | `<scope-hash>` |
 | `reuse_key` | `TEXT` | Yes | — | Hash of the scope, kind and reuse key, unique when present. Reuses an existing execution for the same business object; released after settlement or reconciliation. | `<reuse-hash>` |
 | `request_key` | `TEXT` | No | — | Fingerprint compared when the same idempotency or reuse key is submitted again. JSON property order does not matter; changing the input, timeouts, environment, resources, or similar fields changes the fingerprint and returns `CONFLICT`, while changing only `locale` does not. | `<request-hash>` |
@@ -134,7 +137,8 @@ The primary key protects the execution ID, and a unique constraint protects non-
 | `hai_runner_scope_idx` | `scope_key`, `capacity_class`, `state` |
 | `hai_runner_concurrency_idx` | `concurrency_key`, `state` |
 | `hai_runner_parent_idx` | `parent_id` |
-| `hai_runner_retention_idx` | `state`, `reconciled_at`, `updated_at`, `id` |
+| `hai_runner_input_idx` | `scope_key`, `kind`, `created_at`, `id` |
+| `hai_runner_retention_idx` | `manual_retention`, `state`, `reconciled_at`, `updated_at`, `id` |
 | `hai_runner_queue_due_idx` | `state`, `queue_until` |
 | `hai_runner_lease_due_idx` | `state`, `leased_until` |
 | `hai_runner_run_due_idx` | `state`, `run_until` |
@@ -253,7 +257,7 @@ Lookup path: `runner.find(scope, kind, key)` first looks up the ID in `execution
 
 `find` returns the original job sheet, and `data.id` is `<report-id>`, not the alias hash. Submitting different business content under an accepted key returns `CONFLICT`; with no matching record, `find` succeeds with `data` set to `undefined`.
 
-Alias rows are deleted with the job sheet (foreign-key cascade). After the job passes retention, the key "forgets" the original job and a later submission creates a new one; that is normal retention behavior, and an application needing a longer deduplication window must store it itself. Do not drop this table alone: the execution table only remembers the first key, accepted aliases cannot be rebuilt, and reinitializing an empty table cannot restore them. When investigating, follow `execution_id` back to the job sheet; the table holds no business content.
+Alias rows are deleted with the job sheet (foreign-key cascade). After the job is removed, the key "forgets" the original job and a later submission creates a new one; that is normal retention behavior, and an application needing a longer deduplication window must store it itself. Do not drop this table alone: the execution table only remembers the first key, accepted aliases cannot be rebuilt, and reinitializing an empty table cannot restore them. When investigating, follow `execution_id` back to the job sheet; the table holds no business content.
 
 <a id="table-hai-runner-gate"></a>
 
@@ -302,7 +306,8 @@ Operational notes:
 
 ## Retention and capacity held by `unknown`
 
-- Execution nodes prune by database time in batches of up to 128 execution records. `succeeded`, `failed`, and `cancelled` age from `updated_at`. Reconciled `unknown` records age from `reconciled_at`. `retentionMs` defaults to seven days and supports one hour through 365 days. Parent executions remain while child records exist. [Retention configuration](../configuration/runner.en.md#configuration-fields)
+- Execution nodes prune only `auto` jobs by database time in batches of up to 128 execution records. `succeeded`, `failed`, and `cancelled` age from `updated_at`. Reconciled `unknown` records age from `reconciled_at`. `retentionMs` defaults to seven days and supports one hour through 365 days. Parent executions remain while child records exist. [Retention configuration](../configuration/runner.en.md#configuration-fields)
+- A `manual` execution remains until `runner.purge` removes it. Totals include its events and aliases. `oldestDueAt` and `cleanup` from `stats()` describe automatic cleanup only. Use `listInputs` to track the count and oldest creation time of manually retained jobs.
 - Pruning runs during executor polling. After deleting records, the next check runs at least 250 ms later. After an empty batch or a failed check, it runs at least one second later. The actual rate depends on the polling interval, database, and workload. Expired records accumulate when you run API nodes alone or execution nodes are down. The execution nodes process them in batches after they return.
 - Pruning an execution removes its events in the same transaction; additional idempotency keys cascade through the foreign key. Afterward, `find` returns an empty result, and `get` and `events` return `NOT_FOUND`. Submitting with the original business key can start a new execution, even if it derives the same ID. The application is responsible for storing reports or business idempotency records that need to last longer.
 - When a queue deadline passes, an execution node marks the `queued` job as `failed` and retention starts from that update. A run deadline requests that the `running` job stop. `running`, `cancelling`, and unreconciled `unknown` all count against their execution capacity. Lease loss or unconfirmed cleanup can lead to `unknown`. Runner holds the reservation and reuse key until successful reconciliation sets `reconciledAt`, releases the reservation, and starts the retention period. [Reconcile on the original execution node](../function/runner.en.md#reconciliation)

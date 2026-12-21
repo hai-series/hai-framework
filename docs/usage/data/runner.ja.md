@@ -64,7 +64,7 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 
 | テーブル | 何を記録するか（一言） | 誰が書くか | いつ削除するか |
 | --- | --- | --- | --- |
-| [`hai_runner_executions`](#table-hai-runner-executions) | ジョブごとの票：入力、状態、担当ノード、確保した資源、結果、失敗理由 | 投入・取得・更新・決済を行う Runner ノード | 保持期間の経過後にまとめて削除 |
+| [`hai_runner_executions`](#table-hai-runner-executions) | ジョブごとの票：入力、状態、担当ノード、確保した資源、結果、失敗理由 | 投入・取得・更新・決済を行う Runner ノード | 期限による自動削除または `purge` による手動削除 |
 | [`hai_runner_events`](#table-hai-runner-events) | 実行中に書き込まれた進捗。ジョブと連番で並ぶ | 実行ノードのハンドラー（`context.emit`） | 所属ジョブと一緒に削除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 別名索引：ある業務冪等キーがどのジョブ票を指すか | `reuseKey` で既存実行を再利用したとき、投入ノードが追記 | 元のジョブと一緒に削除（外部キー連動） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | データベース共通の待機ロック：「先に確認してから書く」操作を 1 つずつ通す | 全ノードの投入・取得・キャンセル・決済・照合 | 削除しない。データベースごとに常に 1 行 |
@@ -76,17 +76,20 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 3. ハンドラーが `context.emit` → `events` に行を追加し、`executions` の `event_sequence` と `event_bytes` を同じトランザクションで増やす。
 4. 別の冪等キーで再送（`reuseKey` 付き）→ `idempotency` に別名行を追加し、1 のジョブ票を指す。
 5. 決済 → `executions` に `state` と `result_json` または `reason` を書く。
-6. 保持期間の経過 → まずジョブのイベントを削除し、次に実行行を削除する。別名は連動して削除される。
+6. 自動削除または `purge` では一つのトランザクション内でイベント、実行行の順に削除し、別名は連動して削除されます。
 7. 1、2、4、5 はすべて `gate` の同じ行を通るため、2 つのノードが同時に矛盾した判断をしない。
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
 
+この版では新しい実行用データベースを使用してください。初期化処理は既存テーブルに `execution_token` と `manual_retention` を追加しません。同じデータベースを使う API ノードと実行ノードのスキーマを揃え、旧版のノードと混在させないでください。
+
 | 項目 | 型 | NULL 可 | DB の既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | 実行の主キー。業務冪等キーがあればスコープ、ジョブ種別、キーから生成し、なければランダムに生成します。 | `<report-id>` |
 | `execution_token` | `TEXT` | 不可 | — | 実行ごとに発行する小文字の 16 進数 32 桁。リース更新、イベント記録、終了処理で照合します。 | `0123456789abcdef0123456789abcdef` |
+| `manual_retention` | `BIGINT` | 不可 | `0` | `0` は期限後に自動削除、`1` は手動削除まで保持。 | `1` |
 | `scope_key` | `TEXT` | 不可 | — | テナント ID とユーザー ID のハッシュ。参照や更新の範囲を限定します。 | `<scope-hash>` |
 | `reuse_key` | `TEXT` | 可 | — | スコープ、ジョブ種別、再利用キーのハッシュ。値がある場合は一意で、同じ業務オブジェクトの実行を再利用するために使います。終了確定または照合時に解放します。 | `<reuse-hash>` |
 | `request_key` | `TEXT` | 不可 | — | 同じ冪等キーや再利用キーで再送したときに内容の一致を比べるフィンガープリント。JSON のプロパティ順は結果に影響しません。入力、タイムアウト、環境、リソースなどの項目を変えるとフィンガープリントが変わり `CONFLICT` になりますが、`locale` だけの変更は影響しません。 | `<request-hash>` |
@@ -135,7 +138,8 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 | `hai_runner_scope_idx` | `scope_key`, `capacity_class`, `state` |
 | `hai_runner_concurrency_idx` | `concurrency_key`, `state` |
 | `hai_runner_parent_idx` | `parent_id` |
-| `hai_runner_retention_idx` | `state`, `reconciled_at`, `updated_at`, `id` |
+| `hai_runner_input_idx` | `scope_key`, `kind`, `created_at`, `id` |
+| `hai_runner_retention_idx` | `manual_retention`, `state`, `reconciled_at`, `updated_at`, `id` |
 | `hai_runner_queue_due_idx` | `state`, `queue_until` |
 | `hai_runner_lease_due_idx` | `state`, `leased_until` |
 | `hai_runner_run_due_idx` | `state`, `run_until` |
@@ -253,7 +257,7 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 
 `find` が返すのは元のジョブ票で、`data.id` は `<report-id>` であり別名のハッシュではありません。受理済みのキーで業務内容を変えて送信すると `CONFLICT`、一致する記録がなければ `find` は成功し `data` は `undefined` です。
 
-別名行はジョブ票と一緒に削除されます（外部キー連動）。保持期間を過ぎるとそのキーは元のジョブを「忘れ」、再送で新しいジョブが作られます。これは保持期間の正常な動作で、より長い重複排除が必要ならアプリ側で保存します。この表だけを削除しないでください。実行表は最初のキーしか覚えておらず、受理済みの別名は再構築できません。空の表を再初期化しても復元できません。調査時は `execution_id` からジョブ票をたどってください。表に業務内容はありません。
+別名行はジョブ票と一緒に削除されます（外部キー連動）。実行行が削除されるとそのキーは元のジョブを「忘れ」、再送で新しいジョブが作られます。これは保持期間の正常な動作で、より長い重複排除が必要ならアプリ側で保存します。この表だけを削除しないでください。実行表は最初のキーしか覚えておらず、受理済みの別名は再構築できません。空の表を再初期化しても復元できません。調査時は `execution_id` からジョブ票をたどってください。表に業務内容はありません。
 
 <a id="table-hai-runner-gate"></a>
 
@@ -302,7 +306,8 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 
 ## 保持期間と `unknown` が占有する容量
 
-- 実行ノードはデータベース時刻を基準に、最大 128 件ずつ実行記録を削除します。`succeeded`、`failed`、`cancelled` は `updated_at`、照合済みの `unknown` は `reconciled_at` から経過時間を数えます。`retentionMs` の既定値は 7 日で、1 時間から 365 日まで設定できます。子の記録が残る間は親の記録を保持します。 [保持期間の設定](../configuration/runner.ja.md#configuration-fields)
+- 実行ノードは `auto` のみデータベース時刻を基準に、最大 128 件ずつ実行記録を削除します。`succeeded`、`failed`、`cancelled` は `updated_at`、照合済みの `unknown` は `reconciled_at` から経過時間を数えます。`retentionMs` の既定値は 7 日で、1 時間から 365 日まで設定できます。子の記録が残る間は親の記録を保持します。 [保持期間の設定](../configuration/runner.ja.md#configuration-fields)
+- `manual` は `runner.purge` で削除するまで保持され、イベントや別名とともに総数に含まれます。`stats()` の `oldestDueAt` と `cleanup` は自動削除のみを対象とします。手動保持した件数と最も早い作成時刻は `listInputs` で確認します。
 - 実行ノードはポーリング中に削除を行います。1 件以上削除した後は、次の確認まで少なくとも 250 ミリ秒待ちます。削除対象がない場合や失敗した場合は、少なくとも 1 秒待ちます。実際の処理速度はポーリング間隔、データベース、負荷に左右されます。API ノードしか稼働していない間や実行ノードの停止中は、期限切れの記録が残ります。実行ノードの復旧後に順次削除します。
 - 実行の削除と同じトランザクションで関連するイベントを削除し、追加の冪等キーは外部キー連動で削除します。その後は `find` の検索結果が空になり、`get` と `events` は `NOT_FOUND` を返します。元の業務冪等キーで送信すると、同じ ID が生成される場合でも新しい実行を開始できます。より長く保持するレポートや業務冪等性の記録はアプリケーションが保存します。
 - 待機期限を過ぎると、実行ノードが `queued` を `failed` に更新し、その時刻から保持期間を数えます。`running` が実行期限に達すると停止を要求します。`running`、`cancelling`、未照合の `unknown` は実行容量に計上されます。リース喪失や後処理の未確認で `unknown` になると、照合まで容量と再利用キーを保持します。照合に成功すると `reconciledAt` が記録され、予約が解放されて保持期間が始まります。 [元の実行ノードでの照合](../function/runner.ja.md#reconciliation)

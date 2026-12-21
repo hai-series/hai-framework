@@ -101,6 +101,8 @@ executor: true
 | `maxEvents` | 整数，1–100000 | `10000` | 每次执行可写入的事件数。事件还受单次写入和累计字节限制 |
 | `retentionMs` | 整数，3600000–31536000000 毫秒 | `604800000`（7 天） | 由执行节点清理已结算任务、事件及附加幂等键。未核验的 `unknown` 继续保留 |
 
+`retentionMs` 只控制 `auto` 执行的保留期。需要自行决定清理时间时，在 `runner.submit` 传入 `retentionMode`，并安排[手动清理](../function/runner.md#stored-inputs)。
+
 #### 限制测试报表的事件数与保留时间
 
 把 `maxEvents` 和 `retentionMs` 写入执行节点的 `config/_runner.yml`，重启执行节点。以下完整配置适合临时测试实例。
@@ -112,7 +114,7 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败，错误码为 `EVENT_LIMIT`；处理器若继续正常返回，任务仍为 `succeeded`，用回执 ID 能读到前两条事件。对无子任务的已结算记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
+让测试处理器调用 `context.emit()` 写入三条小事件，逐次检查结果。前两条成功，第三条达到上限后返回失败，错误码为 `EVENT_LIMIT`；处理器若继续正常返回，任务仍为 `succeeded`，用回执 ID 能读到前两条事件。对无子任务的已结算 `auto` 记录，经过一小时保留期并完成下一次清理后，按原幂等键执行 `runner.find()` 应成功返回 `data: undefined`。未核验的 `unknown` 继续保留。 [大小限制与保留](../data/runner.md#size-and-retention)
 
 ### 调度与普通任务资源
 

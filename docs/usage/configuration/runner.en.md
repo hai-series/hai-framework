@@ -99,6 +99,8 @@ executor: true
 | `maxEvents` | Integer, 1–100000 | `10000` | Maximum number of events written for one execution. Individual and cumulative byte limits also apply |
 | `retentionMs` | Integer, 3600000–31536000000 milliseconds | `604800000` (7 days) | Executors prune settled jobs, events, and additional idempotency keys. Unreconciled `unknown` jobs remain in the database |
 
+`retentionMs` applies only to `auto` jobs. To choose the deletion time per job, set `retentionMode` in `runner.submit` and schedule [manual cleanup](../function/runner.en.md#stored-inputs).
+
 #### Limit events and retention for a test report
 
 Set `maxEvents` and `retentionMs` in the executor's `config/_runner.yml`, then restart it. This complete configuration is suitable for a temporary test instance.
@@ -110,7 +112,7 @@ maxEvents: 2
 retentionMs: 3600000
 ```
 
-Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third fails at the limit with `EVENT_LIMIT`. If the handler keeps running and returns normally, the job still ends as `succeeded`, and the first two events remain readable by receipt ID. For a settled job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
+Write three small events with `context.emit()` in the test handler and check each result. The first two succeed and the third fails at the limit with `EVENT_LIMIT`. If the handler keeps running and returns normally, the job still ends as `succeeded`, and the first two events remain readable by receipt ID. For a settled `auto` job with no child jobs, after an hour and the following cleanup pass, `runner.find()` with the original key should succeed with `data: undefined`. Unreconciled `unknown` jobs remain. [Size and retention limits](../data/runner.en.md#size-and-retention)
 
 ### Scheduling and ordinary job resources
 

@@ -66,7 +66,7 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 
 | 表名 | 记什么（一句话） | 谁写入 | 什么时候删 |
 | --- | --- | --- | --- |
-| [`hai_runner_executions`](#table-hai-runner-executions) | 每个任务一张单：输入、状态、被谁领走、预留了多少资源、结果和失败原因 | 提交、领取、续租和结算的 Runner 节点 | 保留期到期后按批删除 |
+| [`hai_runner_executions`](#table-hai-runner-executions) | 每个任务一张单：输入、状态、被谁领走、预留了多少资源、结果和失败原因 | 提交、领取、续租和结算的 Runner 节点 | 自动到期或显式调用 `purge` 时删除 |
 | [`hai_runner_events`](#table-hai-runner-events) | 任务执行中的进度消息，按任务和序号排队 | 执行节点的处理器（`context.emit`） | 跟随所属任务一起删除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 别名索引：某个业务幂等键指向哪张任务单 | 用 `reuseKey` 复用已有执行时，提交节点补记 | 跟随原任务一起删除（外键级联） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | 一把库内排队锁：让“先查后写”的操作一次只进一个 | 所有节点的提交、领取、取消、结算和核验 | 永不删除，每个库固定一行 |
@@ -78,17 +78,20 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 3. 处理器 `context.emit` → `events` 追加一行，`executions` 的 `event_sequence` 和 `event_bytes` 在同一事务里增加。
 4. 换一个幂等键重试（同时带 `reuseKey`）→ `idempotency` 补一行别名，指向第 1 步的任务单。
 5. 结算 → `executions` 写入 `state`、`result_json` 或 `reason`。
-6. 保留期到期 → 先删该任务的事件，再删执行行；别名随之级联删除。
+6. 自动清理或手动 `purge` → 在同一事务中先删事件，再删执行行，别名随之级联删除。
 7. 上述第 1、2、4、5 步都要先经过 `gate` 的同一行，保证两个节点不会同时做出互相矛盾的判断。
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
 
+本版面向新执行库。表中新增 `execution_token` 和 `manual_retention`，初始化不会迁移旧表。共享执行库的 API 节点和执行节点须使用同一版表结构，禁止与旧节点混用。
+
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 执行主键。带业务幂等键时，由主体、任务类型和该键派生；不带时随机生成。 | `<report-id>` |
 | `execution_token` | `TEXT` | 否 | — | 单次执行代次，32 位小写十六进制。续租、事件和结算都要匹配。 | `0123456789abcdef0123456789abcdef` |
+| `manual_retention` | `BIGINT` | 否 | `0` | `0` 按期限自动清理，`1` 保留至手动删除。 | `1` |
 | `scope_key` | `TEXT` | 否 | — | 租户 ID 和用户 ID 的哈希，用于约束任务查询和写入。 | `<scope-hash>` |
 | `reuse_key` | `TEXT` | 是 | — | 主体、任务类型和复用键的哈希，非空值唯一。用于按业务对象复用现有执行，终结或核验后释放。 | `<reuse-hash>` |
 | `request_key` | `TEXT` | 否 | — | 请求指纹，同一幂等键或复用键再次提交时用它比对内容是否一致。JSON 对象属性顺序不影响结果；改输入、超时、环境、资源等字段会改变指纹并得到 `CONFLICT`，只改 `locale` 不会。 | `<request-hash>` |
@@ -137,7 +140,8 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 | `hai_runner_scope_idx` | `scope_key`, `capacity_class`, `state` |
 | `hai_runner_concurrency_idx` | `concurrency_key`, `state` |
 | `hai_runner_parent_idx` | `parent_id` |
-| `hai_runner_retention_idx` | `state`, `reconciled_at`, `updated_at`, `id` |
+| `hai_runner_input_idx` | `scope_key`, `kind`, `created_at`, `id` |
+| `hai_runner_retention_idx` | `manual_retention`, `state`, `reconciled_at`, `updated_at`, `id` |
 | `hai_runner_queue_due_idx` | `state`, `queue_until` |
 | `hai_runner_lease_due_idx` | `state`, `leased_until` |
 | `hai_runner_run_due_idx` | `state`, `run_until` |
@@ -255,7 +259,7 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 
 `find` 命中后返回的仍是原任务单，`data.id` 为 `<report-id>`，不是别名哈希。用已受理的键提交不同业务内容返回 `CONFLICT`；`find` 没有匹配时返回成功，`data` 为 `undefined`。
 
-别名行随任务单一起删除（外键级联）。任务过保留期后，这个键也会“忘记”原任务，再用它会创建新任务；这是保留期的正常结果，需要更长的业务去重周期时由应用自己保存。不要单独删除这张表：执行表只记得第一个键，已受理的别名无法重建，重新初始化空表也恢复不了。排查时从 `execution_id` 回到任务单即可，表里没有业务内容。
+别名行随任务单一起删除（外键级联）。执行行被删除后，这个键也会“忘记”原任务，再用它会创建新任务；这是保留期的正常结果，需要更长的业务去重周期时由应用自己保存。不要单独删除这张表：执行表只记得第一个键，已受理的别名无法重建，重新初始化空表也恢复不了。排查时从 `execution_id` 回到任务单即可，表里没有业务内容。
 
 <a id="table-hai-runner-gate"></a>
 
@@ -304,7 +308,8 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 
 ## 保留期和 `unknown` 的容量
 
-- 执行节点按数据库时间分批清理，每批最多 128 条执行记录。`succeeded`、`failed`、`cancelled` 从 `updated_at` 起算，已核验的 `unknown` 从 `reconciled_at` 起算。`retentionMs` 默认七天，可设为一小时至 365 天。父任务在子记录尚存时继续保留。 [保留时间设置](../configuration/runner.md#configuration-fields)
+- 执行节点仅对 `auto` 按数据库时间分批清理，每批最多 128 条执行记录。`succeeded`、`failed`、`cancelled` 从 `updated_at` 起算，已核验的 `unknown` 从 `reconciled_at` 起算。`retentionMs` 默认七天，可设为一小时至 365 天。父任务在子记录尚存时继续保留。 [保留时间设置](../configuration/runner.md#configuration-fields)
+- `manual` 在调用 `runner.purge` 前持续保留，连同其事件和别名计入总量。`runner.stats()` 返回的 `oldestDueAt` 和 `cleanup` 只反映自动清理，不显示业务回收积压。通过 `listInputs` 分页统计手动任务并检查最早创建时间。
 - 清理随执行节点的轮询运行。成功删除记录后，至少间隔 250 毫秒再检查。无记录或清理失败时，至少间隔 1 秒。实际进度受轮询间隔、数据库和任务负载影响。仅部署 API 节点或执行节点中断期间，过期记录继续积压，待执行节点恢复后分批处理。
 - 清理一条执行时，同一事务删除其事件；附加幂等键由外键级联删除。之后 `find` 返回空，`get` 和 `events` 返回 `NOT_FOUND`。用原业务幂等键再次提交可获新执行，即使算出的执行 ID 与原记录一样。需要保留更久的报表或业务幂等约束由应用保存。
 - `queued` 达到排队期限后由执行节点标为 `failed`，再从失败时间计算保留期。`running` 达到运行期限时先请求停止。`running`、`cancelling` 和未核验的 `unknown` 仍计入相应的执行容量。失租或清理未确认可进入 `unknown`。未核验时保留占用和复用键，核验成功才登记 `reconciledAt`、释放预留并开始计算保留期。 [原执行节点核验入口](../function/runner.md#reconciliation)

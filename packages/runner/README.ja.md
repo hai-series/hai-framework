@@ -26,6 +26,10 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 機能
 
+信頼できるサーバーで `runner.getWithInput` を使うと入力と受付情報を取得でき、`runner.listInputs` で全状態の入力を列挙できます。既定では保持期限後に削除します。`retentionMode: 'manual'` を指定した場合は実行トークンを保存し、アプリ側で `runner.purge` を呼びます。[入力の取得と手動削除](../../docs/usage/function/runner.ja.md#stored-inputs)
+
+この版では新しい実行用データベースを使用してください。初期化処理は既存テーブルに `execution_token` と `manual_retention` を追加しません。同じデータベースを使う API ノードと実行ノードのスキーマを揃え、旧版のノードと混在させないでください。
+
 `runner.eventsPage()` で実行識別子を保存し、`cursorExpired` なら再取得します。停止前に `runner.drain()` を呼び、`runner.nodes()` で該当世代の実行数が 0 になるまで待ちます。`runner.stats()` で待機と削除の状況を確認できます。
 
 [API 一覧](../../docs/usage/function/runner.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
