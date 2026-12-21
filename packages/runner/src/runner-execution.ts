@@ -75,11 +75,15 @@ function notFound() {
   return core.err(HaiRunnerError.NOT_FOUND, runnerM('runner_notFound'))
 }
 
-/** 校验可信主体和执行 ID；查询、取消和核验都先过这一关，非法输入统一返回 INVALID。 */
-function validAddress(scope: RunnerScope, id: string) {
+/** 校验可信主体，非法输入统一返回 INVALID。 */
+function validScope(scope: RunnerScope) {
   return !!scope && typeof scope.tenantId === 'string' && typeof scope.userId === 'string'
     && scope.tenantId.length > 0 && scope.tenantId.length <= 200
-    && scope.userId.length > 0 && scope.userId.length <= 200 && /^[a-f\d]{64}$/u.test(id)
+    && scope.userId.length > 0 && scope.userId.length <= 200
+}
+
+function validAddress(scope: RunnerScope, id: string) {
+  return validScope(scope) && typeof id === 'string' && /^[a-f\d]{64}$/u.test(id)
 }
 
 /** 取消与事件续读可携带上次读取的执行代次。 */
@@ -806,7 +810,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
       const { store } = runtime
       if (!store)
         return inactive()
-      return validAddress(scope, '0'.repeat(64)) && runnerKind.safeParse(kind).success && typeof key === 'string' && key.length > 0 && key.length <= 200
+      return validScope(scope) && runnerKind.safeParse(kind).success && typeof key === 'string' && key.length > 0 && key.length <= 200
         ? store.find(scope, kind, key)
         : invalidRunnerInput()
     },
@@ -816,6 +820,15 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         return inactive()
       return validAddress(scope, id)
         ? store.get(scope, id)
+        : invalidRunnerInput()
+    },
+    async purge(scope, kind, target) {
+      const { store } = runtime
+      if (!store || runtime.closingRequested)
+        return inactive()
+      return validAddress(scope, target?.id) && runnerKind.safeParse(kind).success
+        && target.executionToken !== undefined && validToken(target.executionToken)
+        ? store.purge(scope, kind, target)
         : invalidRunnerInput()
     },
     async cancel(scope, id, executionToken) {

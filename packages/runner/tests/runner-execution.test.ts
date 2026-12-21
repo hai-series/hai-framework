@@ -5,6 +5,7 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HaiRunnerError, runner } from '../src/index.js'
+import { verifyRetention } from './helpers/runner-storage.js'
 
 const scope = { tenantId: 'studio', userId: 'alice' }
 const other = { ...scope, userId: 'bob' }
@@ -123,6 +124,149 @@ describe('managed execution', () => {
       release.resolve()
     }
   }, 10_000)
+
+  it('keeps manually retained jobs until a matching purge', async () => {
+    const api = runner.create()
+    try {
+      expect((await api.init({ nodeId: 'api', executor: false })).success).toBe(true)
+      expect((await runner.init({ nodeId: 'worker' })).success).toBe(true)
+      await verifyRetention(api, runner)
+    }
+    finally {
+      expect((await api.close()).success).toBe(true)
+    }
+  }, 15_000)
+
+  it('expires a manual queue deadline and requires a valid token for removal', async () => {
+    expect((await runner.init({ nodeId: 'alpha', pollMs: 20 })).success).toBe(true)
+    const kind = 'timeout'
+    const submitted = await runner.submit({
+      kind,
+      scope,
+      input: null,
+      retentionMode: 'manual',
+      queueTimeoutMs: 1,
+    })
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    const { id } = submitted.data
+    await status(id, 'failed')
+    expect(await runner.get(scope, id)).toMatchObject({
+      success: true,
+      data: { failure: 'queue-timeout' },
+    })
+    const page = await runner.eventsPage(scope, id)
+    if (!page.success)
+      throw new Error(page.error.message)
+    expect(await runner.purge(scope, kind, { id, executionToken: '' })).toMatchObject({
+      success: false,
+      error: { code: HaiRunnerError.INVALID.code },
+    })
+    expect(await runner.purge(scope, kind, { id, executionToken: page.data.executionToken })).toEqual({
+      success: true,
+      data: { removed: true },
+    })
+  })
+
+  it('rolls back event removal if the final purge affects no execution', async () => {
+    expect((await runner.init({ nodeId: 'alpha' })).success).toBe(true)
+    const kind = 'rollback'
+    const task = {
+      kind,
+      scope,
+      input: null,
+      retentionMode: 'manual' as const,
+      reuseKey: 'running',
+    }
+    const submitted = await runner.submit(task)
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    const { id } = submitted.data
+    expect((await runner.submit({ ...task, idempotencyKey: 'retry' })).success).toBe(true)
+    expect(runner.register(kind, async (_, context) => {
+      await context.emit(1)
+      return true
+    }).success).toBe(true)
+    await status(id, 'succeeded')
+    const page = await runner.eventsPage(scope, id)
+    if (!page.success)
+      throw new Error(page.error.message)
+    const target = { id, executionToken: page.data.executionToken }
+    expect((await reldb.sql.execute('CREATE TRIGGER refuse_delete BEFORE DELETE ON hai_runner_executions BEGIN SELECT RAISE(IGNORE); END')).success).toBe(true)
+    expect(await runner.purge(scope, kind, target)).toMatchObject({
+      success: false,
+      error: { code: HaiRunnerError.UNAVAILABLE.code },
+    })
+    expect(await runner.events(scope, id)).toMatchObject({
+      success: true,
+      data: [
+        { data: 1 },
+      ],
+    })
+    expect(await runner.find(scope, kind, 'retry')).toMatchObject({
+      success: true,
+      data: { id },
+    })
+  })
+
+  it('protects retained parents, unsettled children and unreconciled unknowns', async () => {
+    expect((await runner.init({ nodeId: 'alpha' })).success).toBe(true)
+    const kind = 'protected'
+    const task = {
+      scope,
+      kind,
+      input: null,
+      retentionMode: 'manual' as const,
+    }
+    const parent = await runner.submit(task)
+    if (!parent.success)
+      throw new Error(parent.error.message)
+    const { id } = parent.data
+    const hold = Promise.withResolvers<void>()
+    expect(runner.register(kind, async () => {
+      await hold.promise
+      return true
+    }).success).toBe(true)
+    try {
+      await status(id, 'running')
+      const page = await runner.eventsPage(scope, id)
+      if (!page.success)
+        throw new Error(page.error.message)
+      const target = { id, executionToken: page.data.executionToken }
+      const conflict = {
+        success: false,
+        error: { code: HaiRunnerError.CONFLICT.code },
+      }
+      expect(await runner.purge(scope, kind, target)).toMatchObject(conflict)
+      const child = await runner.submit({ ...task, parentId: id, kind: 'control' })
+      if (!child.success)
+        throw new Error(child.error.message)
+      expect((await runner.cancel(scope, id, target.executionToken)).success).toBe(true)
+      expect(await runner.purge(scope, kind, target)).toMatchObject(conflict)
+      hold.resolve()
+      await status(id, 'cancelled')
+      await status(child.data.id, 'cancelled')
+      expect(await runner.purge(scope, kind, target)).toMatchObject(conflict)
+      const childPage = await runner.eventsPage(scope, child.data.id)
+      if (!childPage.success)
+        throw new Error(childPage.error.message)
+      const control = { id: child.data.id, executionToken: childPage.data.executionToken }
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET state = \'unknown\' WHERE id = ?', [control.id])).success).toBe(true)
+      expect(await runner.purge(scope, 'control', control)).toMatchObject(conflict)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = 1 WHERE id = ?', [control.id])).success).toBe(true)
+      expect(await runner.purge(scope, 'control', control)).toEqual({
+        success: true,
+        data: { removed: true },
+      })
+      expect(await runner.purge(scope, kind, target)).toEqual({
+        success: true,
+        data: { removed: true },
+      })
+    }
+    finally {
+      hold.resolve()
+    }
+  })
 
   it('accepts the nested Podman definition on API nodes and rejects tools and reused workers', async () => {
     expect(await runner.init({

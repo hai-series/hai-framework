@@ -25,12 +25,12 @@ const GATE = 'hai_runner_gate'
 const IDEMPOTENCY = 'hai_runner_idempotency'
 /** 仍占用执行额度、可续租或可取消的状态；未核验的 unknown 继续占位。 */
 const ACTIVE = '(state IN (\'running\', \'cancelling\') OR (state = \'unknown\' AND reconciled_at IS NULL))'
-const RETENTION_STATES = [
+const RETENTION_STATES: readonly RunnerExecution['status'][] = [
   'succeeded',
   'failed',
   'cancelled',
   'unknown',
-] as const
+]
 /** 单次清理最多删除的执行数，限制事务长度和数据库压力。 */
 const RETENTION_BATCH = 128
 /** 单次执行累计事件 JSON 字节上限；与单条事件字节一起在 emit 中判断。 */
@@ -75,6 +75,7 @@ const payload = { type: 'JSON' } as const
 const executions: ReldbTableDef = {
   id: { ...text, primaryKey: true },
   execution_token: text,
+  manual_retention: { ...integer, defaultValue: 0 },
   scope_key: text,
   reuse_key: { ...nullableText, unique: true },
   request_key: text,
@@ -139,6 +140,7 @@ interface StoredRequest {
 interface ExecutionRow {
   id: string
   execution_token: string
+  manual_retention: number | string
   scope_key: string
   request_key: string
   kind: string
@@ -452,6 +454,7 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       EXECUTIONS,
       'hai_runner_retention_idx',
       [
+        'manual_retention',
         'state',
         'reconciled_at',
         'updated_at',
@@ -637,7 +640,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         : 'q.updated_at'
       return `SELECT * FROM (
         SELECT q.id, ${endedAt} AS ended_at, q.updated_at FROM ${EXECUTIONS} q
-        WHERE q.state = ? AND q.reconciled_at ${state === 'unknown'
+        WHERE q.manual_retention = 0 AND q.state = ? AND q.reconciled_at ${state === 'unknown'
           ? 'IS NOT NULL'
           : 'IS NULL'}
           AND ${endedAt} <= ${statementTime} - ?
@@ -649,6 +652,27 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     return data(await sql.query<{ id: string, ended_at: number | string }>(`
       SELECT id, ended_at FROM (${candidates.join(' UNION ALL ')}) AS expired
       ORDER BY ended_at, updated_at, id LIMIT ?`, [...params, limit]))
+  }
+
+  /** 调用方已在协调事务内核对状态和子记录。删除行数异常须抛错回滚事件与级联删除的幂等映射。 */
+  async function removeExecutions(sql: DmlOperations, ids: string[], manual?: { scopeKey: string, kind: string, executionToken: string }) {
+    const keys = ids.map(() => '?').join(', ')
+    data(await sql.execute(`DELETE FROM ${EVENTS} WHERE execution_id IN (${keys})`, ids))
+    const guard = manual
+      ? 'manual_retention = 1 AND scope_key = ? AND kind = ? AND execution_token = ?'
+      : 'manual_retention = 0'
+    const params = manual
+      ? [
+          ...ids,
+          manual.scopeKey,
+          manual.kind,
+          manual.executionToken,
+        ]
+      : ids
+    const removed = data(await sql.execute(`DELETE FROM ${EXECUTIONS} WHERE id IN (${keys}) AND ${guard}`, params))
+    if (removed.changes !== ids.length)
+      throw new Error('Runner execution deletion count mismatch')
+    return removed.changes
   }
 
   const cleanup = { removed: 0, failures: 0, elapsedMs: 0 }
@@ -823,12 +847,27 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         const entries = await expired(sql, RETENTION_BATCH)
         if (!entries.length)
           return core.ok(0)
-        const ids = entries.map(entry => entry.id)
-        const keys = ids.map(() => '?').join(', ')
-        data(await sql.execute(`DELETE FROM ${EVENTS} WHERE execution_id IN (${keys})`, ids))
-        const removed = data(await sql.execute(`DELETE FROM ${EXECUTIONS} WHERE id IN (${keys})`, ids))
-        return core.ok(removed.changes)
+        return core.ok(await removeExecutions(sql, entries.map(entry => entry.id)))
       }, core.ok(0))
+    },
+
+    /** 只接受已核验的 unknown 或普通终态。不存在与主体、类型不匹配均按已删除处理。 */
+    async purge(scope: RunnerScope, kind: string, { id, executionToken }: RunnerLease) {
+      const scopeKey = hash([scope.tenantId, scope.userId])
+      return serialized<{ removed: boolean }>(async (sql) => {
+        const row = data(await sql.get<Pick<ExecutionRow, 'kind' | 'execution_token' | 'manual_retention' | 'state' | 'reconciled_at'> & { has_children: number | boolean }>(`
+          SELECT q.kind, q.execution_token, q.manual_retention, q.state, q.reconciled_at,
+            EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id) AS has_children
+          FROM ${EXECUTIONS} q WHERE q.id = ? AND q.scope_key = ? AND q.kind = ?`, [id, scopeKey, kind]))
+        if (!row || row.kind !== kind)
+          return core.ok({ removed: false })
+        if (row.execution_token !== executionToken || Number(row.manual_retention) !== 1 || Number(row.has_children)
+          || !RETENTION_STATES.includes(row.state) || (row.state === 'unknown') !== (row.reconciled_at !== null)) {
+          return conflict()
+        }
+        await removeExecutions(sql, [id], { scopeKey, kind, executionToken })
+        return core.ok({ removed: true })
+      })
     },
 
     /**
@@ -845,6 +884,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         : hash([scopeKey, request.kind, request.reuseKey])
       // 界面语言可在重试时改变，执行仍沿用首次保存的语言。
       const requestKey = hash({
+        retentionMode: request.retentionMode,
         kind: request.kind,
         input: request.input,
         environmentId: request.environmentId ?? null,
@@ -927,11 +967,12 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           runTimeoutMs: request.runTimeoutMs,
         }
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
-          (id, execution_token, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
+          (id, execution_token, manual_retention, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
             leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, nested_podman, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
           id,
           randomUUID().replaceAll('-', ''),
+          Number(request.retentionMode === 'manual'),
           scopeKey,
           reuse,
           requestKey,

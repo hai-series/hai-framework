@@ -285,6 +285,8 @@ export interface RunnerFunctions {
   find: (scope: RunnerScope, kind: string, key: string) => Promise<HaiResult<RunnerExecution | undefined>>
   /** 根据可信主体读取任务。 */
   get: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerExecution>>
+  /** 仅删除该主体和类型下已结算、无子记录的手动保留执行。代次不一致返回 CONFLICT。 */
+  purge: (scope: RunnerScope, kind: string, target: { id: string, executionToken: string }) => Promise<HaiResult<{ removed: boolean }>>
   /** 持久记录取消请求。传入授权时读取的执行代次时，任务已重建则返回 CONFLICT。 */
   cancel: (scope: RunnerScope, id: string, executionToken?: string) => Promise<HaiResult<RunnerExecution>>
   /** 原执行节点管理入口；核验环境或原宿主进程已释放并审计，仍保留未知业务结果。 */

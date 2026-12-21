@@ -161,6 +161,8 @@ export const submitSchema = z.strictObject({
   kind: id,
   input: json,
   locale: z.string().max(64).regex(/^[A-Za-z]+(?:-[A-Za-z0-9]+)*$/u).optional(),
+  /** 手动保留只停用过期删除，仍参与超时、取消与失联核验。 */
+  retentionMode: z.enum(['auto', 'manual']).default('auto'),
   idempotencyKey: z.string().min(1).max(200).optional(),
   environmentId: id.optional(),
   resources: resources.partial().optional(),
