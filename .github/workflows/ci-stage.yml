@@ -90,9 +90,9 @@ jobs:
         if: steps.proof.outputs.run == 'true' && inputs.browser
         run: |
           chrome_ready() {
-            timeout 30s pnpm --filter admin-console exec node --input-type=module <<'JS'
+            timeout 60s pnpm --filter admin-console exec node --input-type=module <<'JS'
           import { chromium } from '@playwright/test'
-          const browser = await chromium.launch({ channel: 'chrome', timeout: 15000 })
+          const browser = await chromium.launch({ channel: 'chrome', timeout: 30000 })
           try {
             const page = await browser.newPage()
             await page.goto('about:blank', { timeout: 5000 })
@@ -103,9 +103,12 @@ jobs:
           }
           JS
           }
-          if chrome_ready; then
-            exit 0
-          fi
+          # 首次启动可能超时。再次验证预装的 Chrome，避免立即触发系统依赖安装。
+          for _ in 1 2; do
+            if chrome_ready; then
+              exit 0
+            fi
+          done
           for browser_attempt in 1 2 3; do
             if pnpm --filter admin-console exec playwright install --with-deps chrome && chrome_ready; then
               exit 0

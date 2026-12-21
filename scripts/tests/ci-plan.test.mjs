@@ -1,4 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { assertChecksPassed, assertLeakScanPassed, baselineFromChecks, canReuseStage, createStageProof, environmentFingerprint, stageFingerprint, stageIds } from '../../.github/scripts/ci-plan.mjs'
@@ -468,6 +472,30 @@ describe('ci 真实workflow依赖图', () => {
     expect(evidence.with.path).toContain('apps/*/test-results/**/startup*.json')
     expect(evidence.with.path).toContain('apps/*/test-results/**/startup*.log')
     expect(evidence.if).toContain('startsWith(inputs.stage, \'startup-\')')
+  })
+
+  it.runIf(process.platform === 'linux')('预装 Chrome 冷启动超时后先复测现有浏览器，避免直接触发系统安装', () => {
+    const prepare = stage.jobs.check.steps.find(step => step.name === 'Prepare Chrome for browser tests')
+    const cwd = mkdtempSync(join(tmpdir(), 'hai-chrome-probe-'))
+    try {
+      // 执行工作流原脚本，用临时 pnpm 模拟第一次启动超时、第二次启动成功。
+      writeFileSync(join(cwd, 'pnpm'), `#!/bin/sh
+case "$*" in
+  *"playwright install"*) echo install ;;
+  *"exec node"*) echo probe; test -f warm || { touch warm; exit 124; } ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 })
+      const output = execFileSync('bash', ['-e', '-c', prepare.run], {
+        cwd,
+        env: { ...process.env, PATH: `${cwd}:${process.env.PATH}` },
+        encoding: 'utf8',
+      })
+      expect(output.trim().split('\n')).toEqual(['probe', 'probe'])
+    }
+    finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
   })
 
   it('浏览器验证先启动 Chrome，安装后仍须通过同一探测', () => {
