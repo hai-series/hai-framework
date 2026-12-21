@@ -48,6 +48,8 @@ test.describe('h5-app core flows', () => {
   test('cart updates the total and removes items by touch', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/cart')
+    // 底部导航在 onMount 后启用，等页面绑定点击事件再操作服务端已渲染的数量按钮。
+    await expect(page.getByRole('navigation').getByRole('button', { name: /购物车|Cart|カート/ })).toBeEnabled()
     await expect(page.getByRole('button', { name: /去结算|Checkout|購入手続きへ/ })).toHaveCount(0)
 
     const total = page.getByText(/^(合计|合計|Total)/)
