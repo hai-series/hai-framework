@@ -4,12 +4,13 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerContext, RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
+import type { RunnerContext, RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerStoredInput, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
+import { storedRequestSchema } from './runner-config.js'
 import { runnerM } from './runner-i18n.js'
 import { HaiRunnerError } from './runner-types.js'
 
@@ -121,14 +122,7 @@ const executions: ReldbTableDef = {
  * function maxMillis(plan: StoredRequest) { return plan.runTimeoutMs }
  * ```
  */
-interface StoredRequest {
-  scope: RunnerScope
-  input: RunnerJson
-  locale?: RunnerSubmit['locale']
-  environment?: RunnerEnvironment
-  resources?: RunnerResources
-  runTimeoutMs: number
-}
+type StoredRequest = ReturnType<typeof storedRequestSchema.parse>
 
 /**
  * 事务使用的执行记录；时钟字段从 SQL 返回并在公开投影时转换。
@@ -170,6 +164,15 @@ interface ExecutionRow {
  * ```
  */
 type ExecutionSummary = Pick<ExecutionRow, 'id' | 'state' | 'reason' | 'owner_node' | 'owner_generation' | 'result_json' | 'created_at' | 'updated_at' | 'reconciled_at'>
+
+/**
+ * 输入枚举所需列。只在按 ID 查询时另外取结果和执行者。
+ * @example 模块内部上下文
+ * ```ts
+ * function mode(row: InputRow) { return Number(row.manual_retention) }
+ * ```
+ */
+type InputRow = Pick<ExecutionRow, 'id' | 'kind' | 'execution_token' | 'manual_retention' | 'request_json' | 'state' | 'created_at' | 'updated_at' | 'reconciled_at'>
 
 /**
  * 单次执行标识。重用幂等键时，同一进程也可能再次领取相同 ID。
@@ -250,6 +253,25 @@ function databaseValue<T>(value: T | string): T {
   return typeof value === 'string'
     ? JSON.parse(value) as T
     : value
+}
+
+/** 主体与请求快照必须相符。缺少 input 和合法的 JSON null 必须区分。 */
+function readStoredRequest(row: InputRow, scope: RunnerScope) {
+  try {
+    const saved = storedRequestSchema.safeParse(databaseValue(row.request_json))
+    if (saved.success && saved.data.scope.tenantId === scope.tenantId && saved.data.scope.userId === scope.userId
+      && /^[a-f0-9]{32}$/u.test(row.execution_token) && [0, 1].includes(Number(row.manual_retention))) {
+      return saved.data
+    }
+  }
+  catch {
+    // 驱动可能直接返回损坏的 JSON 字符串，不能跳过该行或把输入当作空值。
+  }
+  return undefined
+}
+
+function invalidStoredRequest() {
+  return core.err(HaiRunnerError.STORED_REQUEST_INVALID, runnerM('runner_storedRequestInvalid'))
 }
 
 /** 投影成公开回执；只有节点和启动代次都写入时才暴露 owner，output 从 value 包装中展开。 */
@@ -442,6 +464,16 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
     ],
     [
       EXECUTIONS,
+      'hai_runner_input_idx',
+      [
+        'scope_key',
+        'kind',
+        'created_at',
+        'id',
+      ],
+    ],
+    [
+      EXECUTIONS,
       'hai_runner_concurrency_idx',
       ['concurrency_key', 'state'],
     ],
@@ -533,6 +565,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       : []
   })
   const databaseType = reldb.config?.type
+  // MySQL 的默认排序规则可能忽略大小写；任务类型按原始标识精确匹配。
+  const kindFilter = databaseType === 'mysql'
+    ? 'kind = CAST(? AS BINARY)'
+    : 'kind = ?'
   const now = clock()
   const resultValue = databaseType === 'postgresql'
     ? 'CAST(? AS JSONB)'
@@ -1027,6 +1063,84 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       catch {
         return unavailable()
       }
+    },
+
+    /** 通过一次查询取得同一代的输入与回执，避免两次读取间发生清理和重建。 */
+    async getWithInput(scope: RunnerScope, kind: string, id: string) {
+      const scopeKey = hash([scope.tenantId, scope.userId])
+      const result = await reldb.sql.get<InputRow & ExecutionSummary>(`
+        SELECT id, kind, execution_token, manual_retention, request_json, state, created_at, updated_at, reconciled_at,
+          reason, owner_node, owner_generation, result_json
+        FROM ${EXECUTIONS} WHERE id = ? AND scope_key = ? AND ${kindFilter}`, [id, scopeKey, kind])
+      if (!result.success)
+        return unavailable()
+      const row = result.data
+      if (!row || row.kind !== kind)
+        return missing()
+      const request = readStoredRequest(row, scope)
+      if (!request)
+        return invalidStoredRequest()
+      try {
+        return core.ok({
+          execution: project(row, request.environment?.id),
+          input: request.input,
+          executionToken: row.execution_token,
+        })
+      }
+      catch {
+        return invalidStoredRequest()
+      }
+    },
+
+    /** 游标校验值用于防止串用，访问范围始终由调用方提供的可信主体和类型限定。 */
+    async listInputs(scope: RunnerScope, kind: string, { cursor, limit }: { cursor?: string, limit: number }) {
+      const scopeKey = hash([scope.tenantId, scope.userId])
+      const encode = (time: number, id: string) => `${time}.${id}.${hash([scopeKey, kind, time, id])}`
+      const params: (string | number)[] = [scopeKey, kind]
+      if (cursor !== undefined) {
+        const match = /^(\d{1,16})\.([a-f0-9]{64})\.[a-f0-9]{64}$/u.exec(cursor)
+        const time = Number(match?.[1])
+        if (!match || !Number.isSafeInteger(time) || encode(time, match[2]) !== cursor)
+          return core.err(HaiRunnerError.INVALID, runnerM('runner_invalid'))
+        params.push(time, time, match[2])
+      }
+      const after = cursor === undefined
+        ? ''
+        : 'AND (created_at > ? OR (created_at = ? AND id > ?))'
+      const result = await reldb.sql.query<InputRow>(`
+        SELECT id, kind, execution_token, manual_retention, request_json, state, created_at, updated_at, reconciled_at
+        FROM ${EXECUTIONS} WHERE scope_key = ? AND ${kindFilter} ${after}
+        ORDER BY created_at, id LIMIT ?`, [...params, limit + 1])
+      if (!result.success)
+        return unavailable()
+      const items: RunnerStoredInput[] = []
+      for (const row of result.data.slice(0, limit)) {
+        const request = readStoredRequest(row, scope)
+        if (!request || row.kind !== kind)
+          return invalidStoredRequest()
+        items.push({
+          id: row.id,
+          kind: row.kind,
+          executionToken: row.execution_token,
+          input: request.input,
+          status: row.state,
+          createdAt: Number(row.created_at),
+          updatedAt: Number(row.updated_at),
+          reconciledAt: row.reconciled_at === null
+            ? undefined
+            : Number(row.reconciled_at),
+          retentionMode: Number(row.manual_retention) === 1
+            ? 'manual'
+            : 'auto',
+        })
+      }
+      const last = items[limit - 1]
+      return core.ok({
+        items,
+        nextCursor: result.data.length > limit
+          ? encode(last.createdAt, last.id)
+          : undefined,
+      })
     },
 
     /**

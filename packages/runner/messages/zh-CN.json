@@ -8,5 +8,6 @@
   "runner_capacity": "运行队列或资源上限已达到",
   "runner_leaseLost": "当前执行租约已失效",
   "runner_cleanupUnconfirmed": "无法确认所有运行资源均已释放",
-  "runner_eventLimit": "单条事件大小、事件数量或累计载荷已达到上限"
+  "runner_eventLimit": "单条事件大小、事件数量或累计载荷已达到上限",
+  "runner_storedRequestInvalid": "已存储的执行请求格式无效"
 }

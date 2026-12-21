@@ -5,7 +5,7 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HaiRunnerError, runner } from '../src/index.js'
-import { verifyRetention } from './helpers/runner-storage.js'
+import { verifyRetention, verifyStoredInputs } from './helpers/runner-storage.js'
 
 const scope = { tenantId: 'studio', userId: 'alice' }
 const other = { ...scope, userId: 'bob' }
@@ -125,6 +125,75 @@ describe('managed execution', () => {
     }
   }, 10_000)
 
+  it('reads scoped stored inputs across page boundaries', async () => {
+    expect((await runner.init({ nodeId: 'api', executor: false })).success).toBe(true)
+    await verifyStoredInputs(runner, runner)
+  })
+
+  it('reads result and input in one query and excludes result and events from pages', async () => {
+    expect((await runner.init({ nodeId: 'api', executor: false })).success).toBe(true)
+    const kind = 'single'
+    const submitted = await runner.submit({
+      scope,
+      kind,
+      input: { origin: 'storage' },
+    })
+    if (!submitted.success)
+      throw new Error(submitted.error.message)
+    const { id } = submitted.data
+    expect((await reldb.sql.execute('UPDATE hai_runner_executions SET state = ?, result_json = ? WHERE id = ?', [
+      'succeeded',
+      JSON.stringify({
+        value: [42],
+      }),
+      id,
+    ])).success).toBe(true)
+    const get = vi.spyOn(reldb.sql, 'get')
+    const query = vi.spyOn(reldb.sql, 'query')
+    try {
+      expect(await runner.getWithInput(scope, kind, id)).toMatchObject({
+        success: true,
+        data: {
+          execution: {
+            id,
+            output: [42],
+          },
+          input: { origin: 'storage' },
+        },
+      })
+      expect(get).toHaveBeenCalledOnce()
+      expect(query).not.toHaveBeenCalled()
+      expect(await runner.listInputs(scope, kind, { limit: 1 })).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id, status: 'succeeded' },
+          ],
+        },
+      })
+      expect(query).toHaveBeenCalledOnce()
+      expect(query.mock.calls[0][0]).not.toMatch(/result_json|hai_runner_events|\*/iu)
+    }
+    finally {
+      get.mockRestore()
+      query.mockRestore()
+    }
+    const corrupt = {
+      success: false,
+      error: { code: HaiRunnerError.STORED_REQUEST_INVALID.code },
+    }
+    for (const stored of [
+      '{}',
+      '{',
+      JSON.stringify({ scope: other, input: 'private', runTimeoutMs: 3000 }),
+      JSON.stringify({ scope, runTimeoutMs: 3000 }),
+    ]) {
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET request_json = ? WHERE id = ?', [stored, id])).success).toBe(true)
+      expect(await runner.getWithInput(scope, kind, id)).toMatchObject(corrupt)
+      expect(await runner.listInputs(scope, kind, { limit: 1 })).toMatchObject(corrupt)
+    }
+  })
+
   it('keeps manually retained jobs until a matching purge', async () => {
     const api = runner.create()
     try {
@@ -238,11 +307,27 @@ describe('managed execution', () => {
         error: { code: HaiRunnerError.CONFLICT.code },
       }
       expect(await runner.purge(scope, kind, target)).toMatchObject(conflict)
+      expect(await runner.listInputs(scope, kind, { limit: 1 })).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id, status: 'running' },
+          ],
+        },
+      })
       const child = await runner.submit({ ...task, parentId: id, kind: 'control' })
       if (!child.success)
         throw new Error(child.error.message)
       expect((await runner.cancel(scope, id, target.executionToken)).success).toBe(true)
       expect(await runner.purge(scope, kind, target)).toMatchObject(conflict)
+      expect(await runner.listInputs(scope, kind, { limit: 1 })).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id, status: 'cancelling' },
+          ],
+        },
+      })
       hold.resolve()
       await status(id, 'cancelled')
       await status(child.data.id, 'cancelled')
@@ -252,8 +337,24 @@ describe('managed execution', () => {
         throw new Error(childPage.error.message)
       const control = { id: child.data.id, executionToken: childPage.data.executionToken }
       expect((await reldb.sql.execute('UPDATE hai_runner_executions SET state = \'unknown\' WHERE id = ?', [control.id])).success).toBe(true)
+      expect(await runner.listInputs(scope, 'control', { limit: 1 })).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id: control.id, status: 'unknown' },
+          ],
+        },
+      })
       expect(await runner.purge(scope, 'control', control)).toMatchObject(conflict)
       expect((await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = 1 WHERE id = ?', [control.id])).success).toBe(true)
+      expect(await runner.listInputs(scope, 'control', { limit: 1 })).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { id: control.id, status: 'unknown', reconciledAt: 1 },
+          ],
+        },
+      })
       expect(await runner.purge(scope, 'control', control)).toEqual({
         success: true,
         data: { removed: true },

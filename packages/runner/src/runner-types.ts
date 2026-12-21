@@ -23,6 +23,7 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
   LEASE_LOST: '025:409',
   CLEANUP_UNCONFIRMED: '026:503',
   EVENT_LIMIT: '027:413',
+  STORED_REQUEST_INVALID: '028:500',
 })
 
 /**
@@ -49,6 +50,7 @@ export type RunnerScope = RunnerSubmit['scope']
 /**
  * 不含密钥或本机文件路径的持久提交参数。可选 locale 由可信宿主提供，使用 1–64 个字符的语言标签；
  * 同一幂等任务沿用首条记录的语言。queueTimeoutMs 和 runTimeoutMs 都默认 300000 毫秒；
+ * retentionMode 默认 auto。选择 manual 后由可信服务在结算后调用 purge 清理，重发时保持首次模式。
  * 传 parentId 表示控制子任务，此时只允许本类型的公开子集字段。
  * `capacityClass: 'host-tool'` 为可信工具服务预留独立并发，不能指定容器环境或资源覆盖。
  * @example
@@ -94,6 +96,21 @@ export interface RunnerExecution {
   updatedAt: number
   /** 运维核验容器和本地暂存已清理的时间；未知业务副作用仍保留。 */
   reconciledAt?: number
+}
+
+/**
+ * 可信服务端枚举的已存任务，不含结果、事件与执行环境。时间均为 Unix 毫秒。
+ * @example
+ * ```ts
+ * import type { RunnerStoredInput } from '@h-ai/runner'
+ * function retained(item: RunnerStoredInput) { return item.retentionMode === 'manual' }
+ * ```
+ */
+export interface RunnerStoredInput extends Pick<RunnerExecution, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'reconciledAt'> {
+  kind: string
+  executionToken: string
+  input: RunnerJson
+  retentionMode: NonNullable<RunnerSubmit['retentionMode']>
 }
 
 /**
@@ -285,6 +302,10 @@ export interface RunnerFunctions {
   find: (scope: RunnerScope, kind: string, key: string) => Promise<HaiResult<RunnerExecution | undefined>>
   /** 根据可信主体读取任务。 */
   get: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerExecution>>
+  /** 可信服务端按主体和类型一次读取回执、提交输入和执行代次。 */
+  getWithInput: (scope: RunnerScope, kind: string, id: string) => Promise<HaiResult<{ execution: RunnerExecution, input: RunnerJson, executionToken: string }>>
+  /** 按创建时间和 ID 升序枚举所有状态，每页 1–32 条。跨页不保证快照一致性。 */
+  listInputs: (scope: RunnerScope, kind: string, page: { cursor?: string, limit: number }) => Promise<HaiResult<{ items: RunnerStoredInput[], nextCursor?: string }>>
   /** 仅删除该主体和类型下已结算、无子记录的手动保留执行。代次不一致返回 CONFLICT。 */
   purge: (scope: RunnerScope, kind: string, target: { id: string, executionToken: string }) => Promise<HaiResult<{ removed: boolean }>>
   /** 持久记录取消请求。传入授权时读取的执行代次时，任务已重建则返回 CONFLICT。 */

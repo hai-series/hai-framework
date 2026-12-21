@@ -7,7 +7,7 @@ import { reldb } from '@h-ai/reldb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mysqlEnv, postgresEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
 import { runner } from '../src/index.js'
-import { verifyRetention } from './helpers/runner-storage.js'
+import { verifyRetention, verifyStoredInputs } from './helpers/runner-storage.js'
 
 const warmImage = process.env.HAI_TEST_RUNNER_ARTIFACT_IMAGE
 const engine = (process.env.HAI_ACP_E2E_ENGINE ?? process.env.HAI_TEST_CONTAINER_ENGINE) === 'podman'
@@ -95,6 +95,8 @@ for (const [backend, setup] of [
       if (stats.success && backend === 'postgresql')
         expect(stats.data.storage?.map(row => row.table)).toContain('hai_runner_executions')
     })
+
+    it('reads scoped stored inputs across page boundaries', () => verifyStoredInputs(first, second), 20_000)
 
     it('keeps manually retained jobs until a matching purge', () => verifyRetention(first, second), 20_000)
 

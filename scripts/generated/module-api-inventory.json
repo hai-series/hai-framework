@@ -31051,6 +31051,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "RunnerStoredInput",
+              "kind": "type",
+              "declaration": "RunnerStoredInput",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "RunnerSubmit",
               "kind": "type",
               "declaration": "RunnerSubmit",
@@ -31193,6 +31199,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "RunnerStoredInput",
+              "kind": "type",
+              "declaration": "RunnerStoredInput",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "RunnerSubmit",
               "kind": "type",
               "declaration": "RunnerSubmit",
@@ -31332,6 +31344,12 @@
               "name": "RunnerStats",
               "kind": "type",
               "declaration": "RunnerStats",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerStoredInput",
+              "kind": "type",
+              "declaration": "RunnerStoredInput",
               "declarationKind": "InterfaceDeclaration"
             },
             {

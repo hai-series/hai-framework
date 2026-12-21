@@ -187,6 +187,22 @@ export const submitSchema = z.strictObject({
 })
 
 /**
+ * 已存请求使用提交时的完整环境与有效资源，读取时无需查询当前节点的配置。
+ * @example 模块内部上下文
+ * ```ts
+ * const saved = storedRequestSchema.safeParse({ scope: { tenantId: 'team', userId: 'alice' }, input: null, runTimeoutMs: 300000 })
+ * ```
+ */
+export const storedRequestSchema = z.object({
+  scope: submitSchema.shape.scope,
+  input: json,
+  locale: submitSchema.shape.locale,
+  environment: environment.optional(),
+  resources: resources.optional(),
+  runTimeoutMs: timeout,
+})
+
+/**
  * 验证仅由部署方登记的预热池。
  * @example 模块内部上下文
  * ```ts

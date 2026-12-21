@@ -822,6 +822,24 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         ? store.get(scope, id)
         : invalidRunnerInput()
     },
+    async getWithInput(scope, kind, id) {
+      const { store } = runtime
+      if (!store)
+        return inactive()
+      return validAddress(scope, id) && runnerKind.safeParse(kind).success
+        ? store.getWithInput(scope, kind, id)
+        : invalidRunnerInput()
+    },
+    async listInputs(scope, kind, page) {
+      const { store } = runtime
+      if (!store)
+        return inactive()
+      return validScope(scope) && runnerKind.safeParse(kind).success
+        && Number.isSafeInteger(page?.limit) && page.limit >= 1 && page.limit <= 32
+        && (page.cursor === undefined || typeof page.cursor === 'string')
+        ? store.listInputs(scope, kind, page)
+        : invalidRunnerInput()
+    },
     async purge(scope, kind, target) {
       const { store } = runtime
       if (!store || runtime.closingRequested)

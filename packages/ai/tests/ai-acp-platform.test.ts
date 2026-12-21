@@ -41,6 +41,8 @@ async function initialize(acpPolicy?: ACPPlatformPolicy, storeProvider?: ReturnT
       : core.err('fixture:not-found', 'fixture'),
     register: () => core.ok(() => {}),
     registerWarmPool: () => core.ok(() => {}),
+    getWithInput: unavailable,
+    listInputs: unavailable,
     purge: unavailable,
     find: async () => core.ok(undefined),
     submit: vi.fn(unavailable),
