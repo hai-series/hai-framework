@@ -85,6 +85,7 @@ Using the monthly report as an example, the four tables divide the work like thi
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Execution primary key. With a business idempotency key it derives from the scope, job kind, and key; without one it is random. | `<report-id>` |
+| `execution_token` | `TEXT` | No | — | 32 lowercase hexadecimal digits unique to this execution. Renewals, events and settlement must match it. | `0123456789abcdef0123456789abcdef` |
 | `scope_key` | `TEXT` | No | — | Hash of the tenant and user IDs used to scope reads and writes. | `<scope-hash>` |
 | `reuse_key` | `TEXT` | Yes | — | Hash of the scope, kind and reuse key, unique when present. Reuses an existing execution for the same business object; released after settlement or reconciliation. | `<reuse-hash>` |
 | `request_key` | `TEXT` | No | — | Fingerprint compared when the same idempotency or reuse key is submitted again. JSON property order does not matter; changing the input, timeouts, environment, resources, or similar fields changes the fingerprint and returns `CONFLICT`, while changing only `locale` does not. | `<request-hash>` |
@@ -365,7 +366,7 @@ On a normal stop, the execution node cleans up the container and staging directo
 
 ### Resume after a disconnect
 
-`request_json.executionToken` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.
+`execution_token` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. With no retained events the minimum is the latest sequence plus one.
 
 ### `hai_runner_nodes`
 

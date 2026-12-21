@@ -578,6 +578,7 @@ describe('ai.mcp.services', () => {
         throw new Error('Missing MCP job handler')
       const context = {
         id: 'fixture',
+        executionToken: 'a'.repeat(32),
         scope: principal,
         owner: { nodeId: 'fixture', generation: 'current' },
         signal: new AbortController().signal,
@@ -739,6 +740,7 @@ describe('ai.mcp.services', () => {
         throw new Error('Missing runner fixture')
       const context: RunnerContext = {
         id: 'fixture',
+        executionToken: 'a'.repeat(32),
         scope: principal,
         owner: { nodeId: 'fixture', generation: 'current' },
         signal: new AbortController().signal,

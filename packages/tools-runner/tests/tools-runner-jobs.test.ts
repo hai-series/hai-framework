@@ -144,6 +144,7 @@ it.each([
   const execution = {
     id: 'a'.repeat(64),
     scope,
+    executionToken: 'a'.repeat(32),
     owner: { nodeId: 'node', generation: 'one' },
     signal: new AbortController().signal,
     emit: vi.fn(async () => core.ok(undefined)),
@@ -242,6 +243,7 @@ it.each([
       execution: {
         id: 'a'.repeat(64),
         scope,
+        executionToken: 'a'.repeat(32),
         owner: { nodeId: 'node', generation: 'one' },
         signal: new AbortController().signal,
         emit: async () => core.ok(undefined),
@@ -360,6 +362,7 @@ it.each(['browser_navigate', 'web_capture'])('validates the %s URL before starti
       execution: {
         id: 'a'.repeat(64),
         scope,
+        executionToken: 'a'.repeat(32),
         owner: { nodeId: 'node', generation: 'one' },
         signal: new AbortController().signal,
         emit: async () => core.ok(undefined),
@@ -461,6 +464,7 @@ it('injects the trusted browser proxy into the actual launch without accepting i
   const execution = {
     id: 'a'.repeat(64),
     scope,
+    executionToken: 'a'.repeat(32),
     owner: { nodeId: 'node', generation: 'one' },
     signal: new AbortController().signal,
     emit: vi.fn(async () => core.ok(undefined)),

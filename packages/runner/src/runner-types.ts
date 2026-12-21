@@ -225,6 +225,8 @@ export interface RunnerProcess {
  */
 export interface RunnerContext {
   id: string
+  /** 本次领取的执行代次。私有制品按此隔离，不作为访问凭证。 */
+  executionToken: string
   scope: RunnerScope
   owner: RunnerOwner
   parentId?: string
@@ -283,8 +285,8 @@ export interface RunnerFunctions {
   find: (scope: RunnerScope, kind: string, key: string) => Promise<HaiResult<RunnerExecution | undefined>>
   /** 根据可信主体读取任务。 */
   get: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerExecution>>
-  /** 持久记录取消请求。 */
-  cancel: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerExecution>>
+  /** 持久记录取消请求。传入授权时读取的执行代次时，任务已重建则返回 CONFLICT。 */
+  cancel: (scope: RunnerScope, id: string, executionToken?: string) => Promise<HaiResult<RunnerExecution>>
   /** 原执行节点管理入口；核验环境或原宿主进程已释放并审计，仍保留未知业务结果。 */
   reconcileUnknown: (scope: RunnerScope, id: string, review: RunnerReconciliation) => Promise<HaiResult<RunnerExecution>>
   /** 保存执行标识，重连时一并传回，避免同一幂等键重建后误用旧进度。 */

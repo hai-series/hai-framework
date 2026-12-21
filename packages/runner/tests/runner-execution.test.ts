@@ -1,5 +1,6 @@
-import type { RunnerExecution } from '../src/index.js'
+import type { RunnerContext, RunnerExecution } from '../src/index.js'
 import { Buffer } from 'node:buffer'
+import { setTimeout as delay } from 'node:timers/promises'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,6 +33,97 @@ afterEach(async () => {
 })
 
 describe('managed execution', () => {
+  it('isolates a replacement from a lost settlement acknowledgement on the same executor', async () => {
+    expect((await runner.init({ nodeId: 'alpha', leaseMs: 1000, pollMs: 20 })).success).toBe(true)
+    const request = {
+      scope,
+      kind: 'replacement',
+      input: null,
+      idempotencyKey: 'same-key',
+    }
+    const release = Promise.withResolvers<void>()
+    const acknowledge = Promise.withResolvers<void>()
+    const contexts: RunnerContext[] = []
+    expect(runner.register(request.kind, async (_, context) => {
+      contexts.push(context)
+      if (contexts.length === 1)
+        return 'old'
+      await release.promise
+      return 'new'
+    }).success).toBe(true)
+
+    // 首次提交已持久化，仅阻塞数据库返回的确认。旧执行的重试发生在新处理器启动后。
+    const wrap = reldb.tx.wrap
+    let delayed = false
+    const fault = vi.spyOn(reldb.tx, 'wrap').mockImplementation(async (action) => {
+      let settling = false
+      const result = await wrap(async (tx) => {
+        const execute = tx.execute
+        tx.execute = (statement, params) => {
+          if (statement.includes('SET result_json = CASE'))
+            settling = true
+          return execute(statement, params)
+        }
+        return action(tx)
+      })
+      if (settling && result.success && !delayed) {
+        delayed = true
+        await acknowledge.promise
+        return core.err('test:runner:commit', 'Lost commit acknowledgement')
+      }
+      return result
+    })
+    try {
+      const task = await runner.submit(request)
+      if (!task.success)
+        throw new Error(task.error.message)
+      const { id } = task.data
+      await status(id, 'succeeded')
+      expect(delayed).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_runner_executions SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+      await expect.poll(() => runner.find(scope, request.kind, request.idempotencyKey), { timeout: 5000 })
+        .toEqual({ success: true, data: undefined })
+      expect(await runner.submit(request)).toMatchObject({
+        success: true,
+        data: { id },
+      })
+      await vi.waitFor(() => expect(contexts).toHaveLength(2))
+      acknowledge.resolve()
+      // 等待超过一轮租约，旧回调也不得从本地续租表移除新执行。
+      await delay(1250)
+      expect(await runner.get(scope, id)).toMatchObject({
+        success: true,
+        data: { status: 'running', output: undefined },
+      })
+      expect(contexts[0].executionToken).not.toBe(contexts[1].executionToken)
+      expect(await runner.cancel(scope, id, contexts[0].executionToken)).toMatchObject({
+        success: false,
+        error: { code: HaiRunnerError.CONFLICT.code },
+      })
+      expect((await contexts[1].emit('current')).success).toBe(true)
+      expect(await runner.eventsPage(scope, id)).toMatchObject({
+        success: true,
+        data: {
+          executionToken: contexts[1].executionToken,
+          items: [
+            { sequence: 1, data: 'current' },
+          ],
+        },
+      })
+      release.resolve()
+      await status(id, 'succeeded')
+      expect(await runner.get(scope, id)).toMatchObject({
+        success: true,
+        data: { output: 'new' },
+      })
+    }
+    finally {
+      fault.mockRestore()
+      acknowledge.resolve()
+      release.resolve()
+    }
+  }, 10_000)
+
   it('accepts the nested Podman definition on API nodes and rejects tools and reused workers', async () => {
     expect(await runner.init({
       nodeId: 'alpha',
@@ -269,7 +361,13 @@ describe('managed execution', () => {
       input: null,
       idempotencyKey: 'twice',
     }
+    const oldHandler = Promise.withResolvers<RunnerContext>()
+    const staleEvent = Promise.withResolvers<Awaited<ReturnType<RunnerContext['emit']>>>()
     expect(runner.register('cursor', async (_, context) => {
+      oldHandler.resolve(context)
+      const original = await oldHandler.promise
+      if (original !== context)
+        staleEvent.resolve(await original.emit('stale'))
       await context.emit('one')
       await context.emit('two')
       return true
@@ -315,6 +413,10 @@ describe('managed execution', () => {
       data: { id },
     })
     await status(id, 'succeeded')
+    expect(await staleEvent.promise).toMatchObject({
+      success: false,
+      error: { code: HaiRunnerError.LEASE_LOST.code },
+    })
     expect(await read()).toMatchObject({
       success: true,
       data: { items: [], cursorExpired: true },

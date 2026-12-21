@@ -208,6 +208,7 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | 字段 | 类型与含义 |
 | --- | --- |
 | `context.id` | 执行编号，等于回执中的 `id`。查询和取消都用它 |
+| `context.executionToken` | 本次执行的标识。用它隔离私有制品和进度缓存。同一编号重建后会换标识，不能用它代替权限校验。 |
 | `context.scope` | 提交时的可信主体。处理器可以直接用它复核数据归属 |
 | `context.owner` | `{ nodeId, generation }`，当前执行节点和它的启动代次。节点重启后 `generation` 会变 |
 | `context.parentId` | 只有控制子任务才有，值是父任务的执行编号 |
@@ -471,7 +472,7 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `runner.get(scope, id)` | 查当前状态与输出 | 原任务主体及回执里的 64 位十六进制执行编号 | `Promise<HaiResult<RunnerExecution>>`。查不到属于当前主体的记录时返回 `NOT_FOUND` | `await runner.get(scope, id)` |
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 判断断线后能否续读 | 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
-| `runner.cancel(scope, id)` | 持久记录取消请求 | 原主体和执行编号 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
+| `runner.cancel(scope, id, executionToken?)` | 持久记录取消请求 | 原主体和执行编号。可选参数 `executionToken` 来自授权时的读取，代次不符返回 `CONFLICT`。省略时取消该编号当前的执行 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
 | `context.emit(data)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB (`maxEventBytes`)，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；单条超限返回 `EVENT_LIMIT`，失租或超期返回 `LEASE_LOST`，事件条数或累计载荷超限返回 `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
 
 ##### 提交字段

@@ -4,7 +4,7 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
+import type { RunnerContext, RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerSubmit, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
@@ -74,6 +74,7 @@ const payload = { type: 'JSON' } as const
 /** 执行主表：状态、归属、租约、容量预留、结果与核验凭据都在同一行，领取和结算因此可以原子提交。 */
 const executions: ReldbTableDef = {
   id: { ...text, primaryKey: true },
+  execution_token: text,
   scope_key: text,
   reuse_key: { ...nullableText, unique: true },
   request_key: text,
@@ -120,8 +121,6 @@ const executions: ReldbTableDef = {
  * ```
  */
 interface StoredRequest {
-  /** 原任务清理后重提时重新生成。旧请求按创建时间派生。 */
-  executionToken?: string
   scope: RunnerScope
   input: RunnerJson
   locale?: RunnerSubmit['locale']
@@ -139,6 +138,7 @@ interface StoredRequest {
  */
 interface ExecutionRow {
   id: string
+  execution_token: string
   scope_key: string
   request_key: string
   kind: string
@@ -170,14 +170,22 @@ interface ExecutionRow {
 type ExecutionSummary = Pick<ExecutionRow, 'id' | 'state' | 'reason' | 'owner_node' | 'owner_generation' | 'result_json' | 'created_at' | 'updated_at' | 'reconciled_at'>
 
 /**
+ * 单次执行标识。重用幂等键时，同一进程也可能再次领取相同 ID。
+ * @example 模块内部上下文
+ * ```ts
+ * function token(lease: RunnerLease) { return lease.executionToken }
+ * ```
+ */
+export type RunnerLease = Pick<RunnerContext, 'id' | 'executionToken'>
+
+/**
  * 当前领取只供本节点调用其注册的处理器。
  * @example 模块内部上下文
  * ```ts
  * function input(claimed: RunnerClaim) { return claimed.request.input }
  * ```
  */
-export interface RunnerClaim {
-  id: string
+export interface RunnerClaim extends RunnerLease {
   kind: string
   parentId?: string
   warmId?: string
@@ -911,7 +919,6 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           return overflow()
 
         const saved: StoredRequest = {
-          executionToken: randomUUID().replaceAll('-', ''),
           scope: request.scope,
           input: request.input,
           locale: request.locale,
@@ -920,10 +927,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           runTimeoutMs: request.runTimeoutMs,
         }
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
-          (id, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
+          (id, execution_token, scope_key, reuse_key, request_key, kind, request_json, environment_key, state, pinned_node, pinned_generation, parent_id,
             leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib, nested_podman, created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, 0, ${now} + ?, 0, 0, ?, ?, ?, ?, ?, ${now}, ${now}, ?, ?, ?, ?, ?)`, [
           id,
+          randomUUID().replaceAll('-', ''),
           scopeKey,
           reuse,
           requestKey,
@@ -984,11 +992,13 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 持久记录取消：排队中的直接 cancelled，运行中的转 cancelling；
      * 同时把该执行的排队中子任务置为 cancelled、运行中子任务转 cancelling，原因记为 parent-ended。
      */
-    async cancel(scope: RunnerScope, id: string): Promise<HaiResult<RunnerExecution>> {
+    async cancel(scope: RunnerScope, id: string, executionToken?: string): Promise<HaiResult<RunnerExecution>> {
       return serialized(async (sql) => {
         const row = await find(sql, id, hash([scope.tenantId, scope.userId]))
         if (!row)
           return missing()
+        if (executionToken !== undefined && executionToken !== row.execution_token)
+          return conflict()
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelled', reuse_key = NULL, updated_at = ${now} WHERE id = ? AND state = 'queued'`, [id]))
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', updated_at = ${now} WHERE id = ? AND state = 'running'`, [id]))
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelled', reason = 'parent-ended', updated_at = ${now} WHERE parent_id = ? AND state = 'queued'`, [id]))
@@ -1062,8 +1072,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           owner.generation,
           randomUUID(),
         ])
+        const executionToken = randomUUID().replaceAll('-', '')
         const request: StoredRequest = {
-          executionToken: randomUUID().replaceAll('-', ''),
           scope: { tenantId: '@runner', userId: '@warm' },
           input: null,
           environment,
@@ -1071,12 +1081,13 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           runTimeoutMs: 86_400_000,
         }
         data(await sql.execute(`INSERT INTO ${EXECUTIONS}
-          (id, scope_key, request_key, kind, request_json, environment_key, state, owner_node, owner_generation,
+          (id, execution_token, scope_key, request_key, kind, request_json, environment_key, state, owner_node, owner_generation,
            leased_until, queue_until, run_until, event_sequence, cpu_milli, memory_mib, pids, scratch_mib,
            created_at, updated_at, capacity_class, concurrency_key, concurrency_limit, pool_fingerprint, pool_limit, warm_state)
-          VALUES (?, ?, ?, ?, ?, ?, 'running', ?, ?, ${now} + ?, 0, ${now} + ?, 0, ?, ?, ?, ?,
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ${now} + ?, 0, ${now} + ?, 0, ?, ?, ?, ?,
             ${now}, ${now}, 'tool', ?, ?, ?, ?, 'starting')`, [
           id,
+          executionToken,
           hash(['@runner', '@warm']),
           id,
           pool.kind,
@@ -1092,16 +1103,21 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           fingerprint,
           pool.maxTotal,
         ]))
-        return core.ok({ id, kind: pool.kind, request })
+        return core.ok({
+          id,
+          executionToken,
+          kind: pool.kind,
+          request,
+        })
       }, core.ok(null))
     },
 
     /** 待命容器就绪后把预热记录改为 ready；租约、运行期限或容器凭据任一失效都返回 LEASE_LOST。 */
-    async markWarmReady(id: string): Promise<HaiResult<void>> {
+    async markWarmReady({ id, executionToken }: RunnerLease): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET warm_state = 'ready', updated_at = ${now}
-          WHERE id = ? AND owner_generation = ? AND state = 'running' AND warm_state = 'starting'
-            AND leased_until > ${now} AND run_until > ${now} AND container_json IS NOT NULL`, [id, owner.generation])
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state = 'running' AND warm_state = 'starting'
+            AND leased_until > ${now} AND run_until > ${now} AND container_json IS NOT NULL`, [id, executionToken, owner.generation])
         return result.success && result.data.changes === 1
           ? core.ok(undefined)
           : lost()
@@ -1204,7 +1220,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           ? config.toolCapacity
           : config.capacity)
         return data(await sql.get<ExecutionRow>(`
-          SELECT q.id${includeRequest ? ', q.kind, q.request_json, q.parent_id, q.pool_fingerprint' : ''} FROM ${EXECUTIONS} q
+          SELECT q.id${includeRequest ? ', q.execution_token, q.kind, q.request_json, q.parent_id, q.pool_fingerprint' : ''} FROM ${EXECUTIONS} q
           WHERE q.state = 'queued' AND q.capacity_class = ? AND q.queue_until > ${now} AND q.parent_id ${parentFilter}
           AND (q.pinned_node IS NULL OR q.pinned_node = ?) AND (q.pinned_generation IS NULL OR q.pinned_generation = ?)
           AND q.kind IN (${kinds.map(() => '?').join(',')}) AND (q.environment_key IS NULL${eligibleEnvironment})
@@ -1320,6 +1336,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         return core.ok(changed.changes === 1
           ? {
               id: row.id,
+              executionToken: row.execution_token,
               kind: row.kind,
               parentId: row.parent_id ?? undefined,
               warmId: standby?.id,
@@ -1330,16 +1347,16 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     },
 
     /** 本节点主动停止一条已领取执行时使用；只对仍持有有效租约的 running 记录生效。 */
-    async cancelOwned(id: string, skipLocked = false): Promise<HaiResult<void>> {
+    async cancelOwned({ id, executionToken }: RunnerLease, skipLocked = false): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', updated_at = ${now}
-          WHERE id = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}`, [id, owner.generation])
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}`, [id, executionToken, owner.generation])
         if (!result.success)
           return unavailable()
         if (result.data.changes === 1)
           return core.ok(undefined)
-        const observed = await sql.get<{ id: string }>(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?
-          AND ((state = 'cancelling' AND leased_until > ${now}) OR state IN ('succeeded', 'failed', 'cancelled'))`, [id, owner.generation])
+        const observed = await sql.get<{ id: string }>(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND execution_token = ? AND owner_generation = ?
+          AND ((state = 'cancelling' AND leased_until > ${now}) OR state IN ('succeeded', 'failed', 'cancelled'))`, [id, executionToken, owner.generation])
         if (!observed.success)
           return unavailable()
         return observed.data
@@ -1354,16 +1371,17 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 记录容器创建尝试或完整身份；previous 作为条件值，保证只把同一尝试补记为完整 ID，
      * 避免两个并发创建互相覆盖。条件不满足说明任务已失租或已被别人改写，返回 LEASE_LOST。
      */
-    async recordContainer(id: string, container: RunnerContainerIdentity, previous?: RunnerContainerIdentity): Promise<HaiResult<void>> {
+    async recordContainer({ id, executionToken }: RunnerLease, container: RunnerContainerIdentity, previous?: RunnerContainerIdentity): Promise<HaiResult<void>> {
       return withExecutionLock(id, async (sql) => {
         const expected = previous
           ? `container_json = ${resultValue}`
           : 'container_json IS NULL'
         const result = await sql.execute(`UPDATE ${EXECUTIONS} SET container_json = ${resultValue}
-          WHERE id = ? AND owner_generation = ? AND state = 'running' AND ${expected}
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state = 'running' AND ${expected}
             AND leased_until > ${now} AND run_until > ${now}`, [
           JSON.stringify(container),
           id,
+          executionToken,
           owner.generation,
           ...(previous
             ? [
@@ -1390,15 +1408,17 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           || !row.owner_generation) {
           return conflict()
         }
+        const executionToken = row.execution_token
         if (row.container_json) {
           const container = databaseValue<RunnerContainerIdentity>(row.container_json)
           return container.engine === config.engine
-            ? core.ok({ container, generation: row.owner_generation })
+            ? core.ok({ executionToken, container, generation: row.owner_generation })
             : conflict()
         }
         if (row.environment_key !== null || !row.owner_process_json || !await parentSettled(reldb.sql, row))
           return conflict()
         return core.ok({
+          executionToken,
           container: undefined,
           process: databaseValue<RunnerProcessIdentity>(row.owner_process_json),
           generation: row.owner_generation,
@@ -1413,7 +1433,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 写入核验结果：条件更新同时匹配核验证据（容器身份或宿主进程凭据），失败说明证据已变化；
      * 成功后清空复用键并登记 reconciled_at，保留占用只有在这一步才真正释放。
      */
-    async reconcile(scope: RunnerScope, id: string, generation: string, review: RunnerReconciliation, container?: RunnerContainerIdentity): Promise<HaiResult<RunnerExecution>> {
+    async reconcile(scope: RunnerScope, { id, executionToken }: RunnerLease, generation: string, review: RunnerReconciliation, container?: RunnerContainerIdentity): Promise<HaiResult<RunnerExecution>> {
       return serialized(async (sql) => {
         const scopeKey = hash([scope.tenantId, scope.userId])
         if (!container) {
@@ -1426,10 +1446,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           : 'container_json IS NULL AND environment_key IS NULL AND owner_process_json IS NOT NULL'
         const result = data(await sql.execute(`UPDATE ${EXECUTIONS}
           SET reconciled_at = ${now}, reconciliation_json = ${resultValue}, reuse_key = NULL, updated_at = ${now}
-          WHERE id = ? AND scope_key = ? AND owner_node = ? AND owner_generation = ? AND state = 'unknown'
+          WHERE id = ? AND execution_token = ? AND scope_key = ? AND owner_node = ? AND owner_generation = ? AND state = 'unknown'
             AND reconciled_at IS NULL AND ${proof}`, [
           JSON.stringify(review),
           id,
+          executionToken,
           scopeKey,
           owner.nodeId,
           generation,
@@ -1452,10 +1473,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 续租并返回下一步状态：先按存储端时钟延长 leased_until，再判断运行期限和父任务是否还在；
      * 超出 run_until 或父任务已停时返回 cancelling，让执行器停止实际工作并结算。
      */
-    async renew(id: string, skipLocked = false): Promise<HaiResult<'running' | 'cancelling' | 'busy'>> {
+    async renew({ id, executionToken }: RunnerLease, skipLocked = false): Promise<HaiResult<'running' | 'cancelling' | 'busy'>> {
       const renewal = await withExecutionLock<void | 'busy'>(id, async (sql) => {
         const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${now} + ?, updated_at = ${now}
-          WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [config.leaseMs, id, owner.generation])
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [
+          config.leaseMs,
+          id,
+          executionToken,
+          owner.generation,
+        ])
         if (!renewed.success)
           return unavailable()
         return renewed.data.changes === 1
@@ -1474,13 +1500,13 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           CASE WHEN q.parent_id IS NOT NULL AND p.id IS NULL THEN 1 ELSE 0 END AS parent_stopped
         FROM ${EXECUTIONS} q LEFT JOIN ${EXECUTIONS} p ON p.id = q.parent_id
           AND p.owner_generation = q.owner_generation AND p.state = 'running' AND p.leased_until > ${now} AND p.run_until > ${now}
-        WHERE q.id = ? AND q.owner_generation = ? AND q.state IN ('running', 'cancelling') AND q.leased_until > ${now}`, [id, owner.generation])
+        WHERE q.id = ? AND q.execution_token = ? AND q.owner_generation = ? AND q.state IN ('running', 'cancelling') AND q.leased_until > ${now}`, [id, executionToken, owner.generation])
       if (!row.success)
         return unavailable()
       if (!row.data)
         return lost()
       if (row.data.parent_stopped) {
-        const cancelled = await this.cancelOwned(id, skipLocked)
+        const cancelled = await this.cancelOwned({ id, executionToken }, skipLocked)
         return cancelled.success
           ? core.ok('cancelling')
           : cancelled
@@ -1493,16 +1519,17 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 且事件序号与累计字节都不超限；租约失效返回 LEASE_LOST，触及额度返回 EVENT_LIMIT。
      * 事件插入与执行行的计数更新在同一事务，读取端不会看到缺号。
      */
-    async emit(id: string, value: RunnerJson): Promise<HaiResult<void>> {
+    async emit({ id, executionToken }: RunnerLease, value: RunnerJson): Promise<HaiResult<void>> {
       const encoded = JSON.stringify({ value })
       const bytes = Buffer.byteLength(encoded)
       const result = await reldb.tx.wrap(async (sql) => {
         await lockExecutionRow(sql, id)
         const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET event_sequence = event_sequence + 1, event_bytes = event_bytes + ?
-          WHERE id = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}
             AND run_until > ${now} AND event_sequence < ? AND event_bytes <= ?`, [
           bytes,
           id,
+          executionToken,
           owner.generation,
           config.maxEvents,
           MAX_EVENT_BYTES - bytes,
@@ -1510,9 +1537,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (changed.changes !== 1) {
           const current = data(await sql.get<{ event_sequence: number | string, event_bytes: number | string }>(`SELECT q.event_sequence, q.event_bytes
             FROM ${EXECUTIONS} q LEFT JOIN ${EXECUTIONS} p ON p.id = q.parent_id
-            WHERE q.id = ? AND q.owner_generation = ? AND q.state = 'running' AND q.leased_until > ${now} AND q.run_until > ${now}
+            WHERE q.id = ? AND q.execution_token = ? AND q.owner_generation = ? AND q.state = 'running' AND q.leased_until > ${now} AND q.run_until > ${now}
               AND (q.parent_id IS NULL OR (p.state = 'running' AND p.owner_generation = q.owner_generation
-                AND p.leased_until > ${now} AND p.run_until > ${now}))`, [id, owner.generation]))
+                AND p.leased_until > ${now} AND p.run_until > ${now}))`, [id, executionToken, owner.generation]))
           return current && (Number(current.event_sequence) >= config.maxEvents || Number(current.event_bytes) > MAX_EVENT_BYTES - bytes)
             ? eventLimit()
             : lost()
@@ -1541,24 +1568,21 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
 
     /** 单个语句读取归属、执行标识和事件，避免两次读之间发生清理或重建。 */
     async eventsPage(scope: RunnerScope, id: string, after: number, limit: number, expected?: string): Promise<HaiResult<RunnerEventPage>> {
-      const token = reldb.json.extract('q.request_json', '$.executionToken')
       const page = await reldb.sql.query<{
         state: RunnerExecution['status']
-        token: string | null
-        started: number | string
+        token: string
         latest: number | string
         earliest: number | string | null
         sequence_number: number | string | null
         event_json: { value: RunnerJson } | string
         created_at: number | string
       }>(
-        `SELECT q.state, q.created_at AS started, q.event_sequence AS latest, ${token.sql} AS token,
+        `SELECT q.state, q.event_sequence AS latest, q.execution_token AS token,
           (SELECT MIN(h.sequence_number) FROM ${EVENTS} h WHERE h.execution_id=q.id) AS earliest,
           e.sequence_number, e.event_json, e.created_at
           FROM ${EXECUTIONS} q LEFT JOIN ${EVENTS} e ON e.execution_id=q.id AND e.sequence_number > ?
           WHERE q.id = ? AND q.scope_key = ? ORDER BY e.sequence_number ASC LIMIT ?`,
         [
-          ...token.params,
           after,
           id,
           hash([scope.tenantId, scope.userId]),
@@ -1571,10 +1595,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       if (!first)
         return missing()
       try {
-        const executionToken = first.token?.replace(/^"|"$/g, '') ?? hash([
-          id,
-          String(first.started),
-        ]).slice(0, 32)
+        const executionToken = first.token
         const latestSequence = Number(first.latest)
         const minRetainedSequence = Number(first.earliest ?? latestSequence + 1)
         const changed = expected !== undefined && expected !== executionToken
@@ -1604,23 +1625,23 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 正常完成按是否有输出记 succeeded/failed。同一事务把该执行的排队子任务取消、
      * 运行子任务转为 cancelling（parent-ended），避免子任务在父任务消失后继续运行。
      */
-    async finish(id: string, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void>> {
+    async finish({ id, executionToken }: RunnerLease, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void>> {
       return serialized(async (sql) => {
         if (!await lockExecutionRow(sql, id, true)) {
-          const existing = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?`, [id, owner.generation]))
+          const existing = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND execution_token = ? AND owner_generation = ?`, [id, executionToken, owner.generation]))
           return existing
             ? unavailable()
             : lost()
         }
         if (!stopped) {
           const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'unknown', reason = 'cleanup-unconfirmed', updated_at = ${now}
-            WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [id, owner.generation]))
+            WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [id, executionToken, owner.generation]))
           if (changed.changes === 1)
             return core.ok(undefined)
         }
         const child = data(await sql.get<Pick<ExecutionRow, 'state' | 'reason' | 'parent_id'>>(
-          `SELECT state, reason, parent_id FROM ${EXECUTIONS} WHERE id = ? AND owner_generation = ?`,
-          [id, owner.generation],
+          `SELECT state, reason, parent_id FROM ${EXECUTIONS} WHERE id = ? AND execution_token = ? AND owner_generation = ?`,
+          [id, executionToken, owner.generation],
         ))
         if (!child)
           return lost()
@@ -1654,7 +1675,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             state = CASE WHEN reason = 'run-timeout' OR run_until <= ${now} THEN 'failed'
               WHEN state = 'cancelling' OR ? <= ${now} THEN 'cancelled' ELSE ? END,
             reuse_key = NULL, updated_at = ${now}
-          WHERE id = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [
+          WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [
           parentUntil,
           output === undefined
             ? null
@@ -1668,6 +1689,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             ? 'failed'
             : 'succeeded',
           id,
+          executionToken,
           owner.generation,
         ]))
         if (changed.changes !== 1)
