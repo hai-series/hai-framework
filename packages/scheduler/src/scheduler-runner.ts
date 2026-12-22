@@ -19,7 +19,7 @@ import { HaiSchedulerError } from './scheduler-types.js'
 
 const logger = core.logger.child({ module: 'scheduler', scope: 'runner' })
 const runningTasks = new Set<string>()
-const activeRuns = new Map<Promise<TaskExecutionLog>, AbortController>()
+const activeRuns = new Map<Promise<TaskExecutionLog | null>, AbortController>()
 const activeRepairs = new Set<Promise<HaiResult<void>>>()
 let tickTimer: ReturnType<typeof setInterval> | null = null
 let tickInProgress: ReturnType<typeof setInterval> | null = null
@@ -418,7 +418,7 @@ function scheduleDueTasks(databaseNow: number): void {
  * return log
  * ```
  */
-export function runTask(task: TaskDefinition, minuteTimestamp?: number, trigger: TaskTriggerInfo = { type: 'manual', source: null }, options?: TriggerTaskInput, recovery?: StoredExecution): Promise<TaskExecutionLog> {
+export function runTask(task: TaskDefinition, minuteTimestamp?: number, trigger: TaskTriggerInfo = { type: 'manual', source: null }, options?: TriggerTaskInput, recovery?: StoredExecution): Promise<TaskExecutionLog | null> {
   const controller = new AbortController()
   const run = runTaskExecution(task, minuteTimestamp, trigger, controller, options, recovery)
   activeRuns.set(run, controller)
@@ -426,7 +426,7 @@ export function runTask(task: TaskDefinition, minuteTimestamp?: number, trigger:
   return run
 }
 
-async function runTaskExecution(task: TaskDefinition, minute: number | undefined, trigger: TaskTriggerInfo, controller: AbortController, options?: TriggerTaskInput, recovery?: StoredExecution): Promise<TaskExecutionLog> {
+async function runTaskExecution(task: TaskDefinition, minute: number | undefined, trigger: TaskTriggerInfo, controller: AbortController, options?: TriggerTaskInput, recovery?: StoredExecution): Promise<TaskExecutionLog | null> {
   const repository = currentTaskRepo
   const executionRepo = currentExecutionRepo
   const logRepository = currentLogRepo
@@ -471,6 +471,13 @@ async function runTaskExecution(task: TaskDefinition, minute: number | undefined
       const replay = await replayTaskReceipt(executionRepo, occurrenceId)
       if (replay.success && replay.data)
         return replay.data
+    }
+    if (trigger.type === 'manual') {
+      const running = await executionRepo.isTaskRunning(task.id)
+      if (!running.success)
+        return interrupted(running.error.message, true)
+      if (running.data)
+        return null
     }
     return interrupted(schedulerM('scheduler_taskRunning', {
       params: { taskId: task.id },

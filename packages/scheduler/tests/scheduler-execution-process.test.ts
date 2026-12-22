@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { reldb } from '@h-ai/reldb'
 import { build } from 'tsup'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HaiSchedulerError } from '../src/index.js'
 
 const temporaryRoot = fileURLToPath(new URL('../tmp/', import.meta.url))
 let directory: string
@@ -283,7 +284,10 @@ describe('durable execution across actual processes', { concurrent: false }, () 
     expect(await state(nodeB, receipt)).toMatchObject({ status: 'running', attemptCount: 1 })
     for (const child of [nodeA, nodeB]) {
       const manual = await call<HaiResult<TaskExecutionLog>>(child, 'trigger', [task.id])
-      expect(!manual.success || manual.data.status === 'interrupted').toBe(true)
+      expect(manual).toMatchObject({
+        success: false,
+        error: { code: HaiSchedulerError.TASK_ALREADY_RUNNING.code },
+      })
     }
     expect(await effects()).toBe(1)
     expect(await call(nodeA, 'stop')).toMatchObject({ success: true })

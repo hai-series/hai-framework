@@ -414,6 +414,19 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
     return this.rows('log_persistence = ? AND status NOT IN (?, ?)', ['pending', 'claimed', 'running'], limit, offset)
   }
 
+  /** 仅报告仍持有效租约的任务运行占槽；unknown 不属于正在运行。 */
+  async isTaskRunning(taskId: string): Promise<HaiResult<boolean>> {
+    const rows = await this.rows(
+      `active_task = ? AND status IN (?, ?) AND leased_until > ${this.databaseClock()}`,
+      [taskId, 'claimed', 'running'],
+      1,
+      0,
+    )
+    return rows.success
+      ? core.ok(rows.data.length > 0)
+      : failed(rows.error)
+  }
+
   /**
    * 确认相同终态快照的日志投影；不变更业务状态，不重新领取任务。
    * @example await repository.confirmLogs(row, receipt)

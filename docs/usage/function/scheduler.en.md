@@ -191,7 +191,7 @@ const result = run.data.result
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | Manually run a task or retrieve its existing receipt | Task ID, optional `source` and `idempotencyKey` of 1–128 characters | `Promise<HaiResult<TaskExecutionLog>>` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | Manually run a task or retrieve its existing receipt | Task ID, optional `source` and `idempotencyKey` of 1–128 characters | `Promise<HaiResult<TaskExecutionLog>>`; returns `HaiSchedulerError.TASK_ALREADY_RUNNING` while the task is executing | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | Page through execution history | Filter by task, status, trigger type, source, and Unix millisecond range. Defaults to page 1 with 20 entries | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
 
 <a id="scheduler-trigger-query-fields"></a>

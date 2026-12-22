@@ -27,6 +27,7 @@ const SchedulerErrorInfo = {
   JS_COMPILE_FAILED: '030:500',
   HOOK_EXECUTION_FAILED: '031:500',
   LOG_PERSIST_FAILED: '032:500',
+  TASK_ALREADY_RUNNING: '033:409',
 } as const satisfies ErrorInfo
 
 /**

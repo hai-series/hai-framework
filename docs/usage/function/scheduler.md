@@ -192,7 +192,7 @@ const result = run.data.result
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | 手动运行或取回已有回执 | 任务 ID。可填 `source`（日志来源）及 `idempotencyKey`（1–128 字符） | `Promise<HaiResult<TaskExecutionLog>>` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | 手动运行或取回已有回执 | 任务 ID。可填 `source`（日志来源）及 `idempotencyKey`（1–128 字符） | `Promise<HaiResult<TaskExecutionLog>>`；任务正在执行时返回 `HaiSchedulerError.TASK_ALREADY_RUNNING` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | 分页读取历史 | 支持按任务、状态、触发类型、来源和 Unix 毫秒范围筛选。默认第 1 页、每页 20 条 | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
 
 <a id="scheduler-trigger-query-fields"></a>

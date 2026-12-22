@@ -53,6 +53,70 @@ describe('scheduler', () => {
   })
 
   describe('register / trigger', () => {
+    it('重复手动触发正在执行的任务时返回稳定错误码', async () => {
+      let entered!: () => void
+      let release!: () => void
+      const started = new Promise<void>((resolve) => {
+        entered = resolve
+      })
+      const blocked = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await scheduler.init({
+        enableDb: true,
+        hooks: {
+          onTaskExecute: async () => {
+            entered()
+            await blocked
+            return 'done'
+          },
+        },
+      })
+      await scheduler.register({ id: 'running-task', name: '运行中任务', cron: '* * * * *' })
+
+      const first = scheduler.trigger('running-task')
+      try {
+        await started
+        const duplicate = await scheduler.trigger('running-task')
+        expect(duplicate).toMatchObject({
+          success: false,
+          error: { code: HaiSchedulerError.TASK_ALREADY_RUNNING.code },
+        })
+      }
+      finally {
+        release()
+      }
+      expect(await first).toMatchObject({
+        success: true,
+        data: { status: 'success' },
+      })
+    })
+
+    it('真实执行失败仍作为成功 HaiResult 返回 failed 日志', async () => {
+      await scheduler.init({
+        enableDb: true,
+        hooks: {
+          onTaskExecute: () => {
+            throw new Error('expected failure')
+          },
+        },
+      })
+      await scheduler.register({
+        id: 'failed-task',
+        name: '失败任务',
+        cron: '* * * * *',
+        idempotent: true,
+      })
+
+      expect(await scheduler.trigger('failed-task')).toMatchObject({
+        success: true,
+        data: {
+          status: 'failed',
+          error: expect.stringContaining('expected failure'),
+        },
+      })
+    })
+
     it('共享时间读取失败时不回退本机分钟，恢复后仍能在同一分钟调度', async () => {
       vi.useFakeTimers()
       const clock = vi.spyOn(SchedulerExecutionRepository.prototype, 'currentTime')
@@ -64,6 +128,10 @@ describe('scheduler', () => {
       })).success).toBe(true)
       expect((await scheduler.register({ id: 'clock-read-failure', name: '共享时间恢复', cron: '* * * * *' })).success).toBe(true)
       expect(scheduler.start().success).toBe(true)
+      expect(scheduler.start()).toMatchObject({
+        success: false,
+        error: { code: HaiSchedulerError.ALREADY_RUNNING.code },
+      })
       await vi.advanceTimersByTimeAsync(200)
       expect(onTaskExecute).not.toHaveBeenCalled()
       clock.mockResolvedValue({

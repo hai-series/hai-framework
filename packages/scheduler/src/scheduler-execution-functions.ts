@@ -139,6 +139,14 @@ export function createExecutionOperations(state: {
       }
 
       const log = await runTask(task, undefined, normalizeTriggerInput(parsed.data), parsed.data)
+      if (!log) {
+        return core.err(
+          HaiSchedulerError.TASK_ALREADY_RUNNING,
+          schedulerM('scheduler_taskRunning', {
+            params: { taskId },
+          }),
+        )
+      }
       return core.ok(log)
     },
   }
