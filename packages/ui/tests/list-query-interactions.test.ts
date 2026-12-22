@@ -123,6 +123,7 @@ it('cRUD 默认复用卡片内查询栏，服务端排序与翻页只使用已�
     expect(navigate).toHaveBeenLastCalledWith(expect.stringContaining('search=draft'))
   }
   finally {
+    localStorage.removeItem('hai-ui:table:crud:records')
     await unmount(component)
     target.remove()
   }
@@ -161,6 +162,144 @@ it('cRUD 分页选择 20 条时，客户端控制器提交并显示 20 条', asy
     flushSync(() => option.click())
     await vi.waitFor(() => expect(controller.data.pageSize).toBe(20))
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, pageSize: 20 }), expect.anything())
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
+it('表格按 CRUD 资源恢复服务端排序，查询重置只清除排序，显式条件优先并支持关闭记忆', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const navigate = vi.fn()
+  const crud = ui.defineCrud({
+    name: 'members',
+    label: 'Members',
+    searchable: true,
+    fields: [
+      { id: 'name', label: 'Name', inList: true },
+      { id: 'role', label: 'Role', inList: true },
+    ],
+    api: {
+      list: async () => ({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      }),
+    },
+  })
+  const storageKey = 'hai-ui:table:crud:members'
+  const saved = JSON.stringify({
+    hidden: ['role'],
+    sort: { key: 'name', dir: 'asc' },
+  })
+  localStorage.setItem(storageKey, saved)
+  localStorage.setItem('hai-ui:table:custom', saved)
+  function visit(tablePreferencesKey?: string, sortBy?: string) {
+    const component = mount(CrudPage, {
+      target,
+      props: {
+        crud,
+        tablePreferencesKey,
+        sortableColumns: [
+          { key: 'name', label: 'Name' },
+        ],
+        data: {
+          items: [],
+          total: 0,
+          page: 1,
+          pageSize: 20,
+          filters: { search: 'Ada', sortBy, sortDirection: 'desc' },
+        },
+        nav: { pathname: '/members', navigate },
+      },
+    })
+    flushSync()
+    return component
+  }
+  let current = visit(undefined, 'name')
+  try {
+    expect(navigate).not.toHaveBeenCalled()
+    expect(target.querySelector('th')?.getAttribute('aria-sort')).toBe('descending')
+    await unmount(current)
+    current = visit()
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining('search=Ada'))
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining('sortBy=name&sortDirection=asc'))
+    expect(target.querySelectorAll('th')).toHaveLength(2)
+    const reset = [
+      ...target.querySelectorAll('form button'),
+    ].find(button => button.textContent?.includes('重置'))!
+    flushSync(() => reset.click())
+    expect(navigate).toHaveBeenLastCalledWith('/members')
+    await unmount(current)
+    navigate.mockClear()
+    current = visit()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(target.querySelectorAll('th')).toHaveLength(2)
+    await unmount(current)
+    current = visit('')
+    expect(target.querySelector('[aria-label="列设置"]')).toBeNull()
+    expect(target.querySelectorAll('th')).toHaveLength(3)
+    await unmount(current)
+    current = visit('custom')
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(target.querySelectorAll('th')).toHaveLength(2)
+  }
+  finally {
+    await unmount(current)
+    localStorage.removeItem(storageKey)
+    localStorage.removeItem('hai-ui:table:custom')
+    target.remove()
+  }
+})
+
+it('cRUD 本页全选保留其他页键，清空选择不发查询', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const navigate = vi.fn()
+  const onselectionchange = vi.fn()
+  const data = {
+    items: [
+      { id: 'u1', name: 'Ada' },
+      { id: 'u2', name: 'Lin' },
+    ],
+    total: 3,
+    page: 1,
+    pageSize: 2,
+  }
+  const crud = ui.defineCrud({
+    name: 'members',
+    label: 'Members',
+    fields: [
+      { id: 'name', label: 'Name', inList: true },
+    ],
+    api: {
+      list: async () => data,
+    },
+  })
+  const component = mount(CrudPage, {
+    target,
+    props: {
+      crud,
+      data,
+      nav: { pathname: '/members', navigate },
+      selection: 'multiple',
+      selectedKeys: ['u3'],
+      onselectionchange,
+      isRowSelectable: row => row.id !== 'u2',
+      showResultCount: true,
+    },
+  })
+  try {
+    flushSync()
+    flushSync(() => target.querySelector<HTMLInputElement>('thead input')!.click())
+    expect(onselectionchange).toHaveBeenLastCalledWith(['u3', 'u1'])
+    expect(target.textContent).toContain('已选 2 项')
+    flushSync(() => target.querySelector<HTMLButtonElement>('[aria-label="清空选择"]')!.click())
+    expect(onselectionchange).toHaveBeenLastCalledWith([])
+    expect(target.querySelector<HTMLInputElement>('tbody input')!.checked).toBe(false)
+    expect(navigate).not.toHaveBeenCalled()
   }
   finally {
     await unmount(component)

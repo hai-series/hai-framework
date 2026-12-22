@@ -1,4 +1,5 @@
 import { createDefaultCronBuilderState, cronBuilderStateToExpression, cronExpressionToBuilderState, isCronExpressionValid } from './components/compounds/cron-expression-builder.js'
+import { clearTableSort, readTableSort } from './components/compounds/data-table-preferences.js'
 import { normalizeScheduleInputConfig } from './components/compounds/schedule-input.js'
 import { downloadAiDocument, resolveDocumentDownloadActions, resolveDocumentMarkdownContent } from './components/scenes/ai/document-download.js'
 import { renderMarkdownDocument } from './components/scenes/ai/document-parse.js'
@@ -26,6 +27,7 @@ import { detectPlatform, isMobile, isNativeApp, usePlatform } from './utils/plat
 const helpers = {
   applyTheme,
   authErrorMessage,
+  clearTableSort,
   cn,
   createBrowserNavAdapter,
   createCrudController,
@@ -76,6 +78,7 @@ const helpers = {
   notifyWarning,
   parseMarkdown,
   portal,
+  readTableSort,
   registerClipboardHostWriter,
   renderMarkdownDocument,
   resolveDocumentDownloadActions,

@@ -59,6 +59,11 @@
     searchLabel = '',
     viewMode = $bindable('table'),
     showViewSwitch = false,
+    selectedCount = 0,
+    batchActions,
+    onclearselection,
+    filterSummary,
+    resultCount,
     primaryActionLabel = '',
     onPrimaryAction,
     onviewmodechange,
@@ -79,6 +84,16 @@
     searchLabel?: string
     viewMode?: 'table' | 'card'
     showViewSwitch?: boolean
+    /** 包括其他页的选择数。 */
+    selectedCount?: number
+    /** 已选择记录时的操作，不参与查询表单提交。 */
+    batchActions?: Snippet
+    /** 仅清空行选择。 */
+    onclearselection?: () => void
+    /** 展示已提交的条件与来源。 */
+    filterSummary?: Snippet
+    /** 匹配总数，与筛选条件数量独立。 */
+    resultCount?: number
     primaryActionLabel?: string
     onPrimaryAction?: () => void
     onviewmodechange?: (mode: 'table' | 'card') => void
@@ -91,6 +106,8 @@
   } & DataAttributes = $props()
 
   const dataAttributes = $derived(getDataAttributes(restProps))
+  const hasHeader = $derived(leading || children || showViewSwitch || (primaryActionLabel && onPrimaryAction))
+  const showQuery = $derived(searchable || filterFields.length > 0 || (!selectedCount && !filterSummary && resultCount == null))
   const toolbarId = $props.id()
   const filterControl = getFormControlSizeClasses('sm')
 
@@ -231,9 +248,13 @@
 {/snippet}
 
 <div {...dataAttributes} class={`hai-table-toolbar min-w-0 ${className}`}>
-  {#if leading || children || showViewSwitch || (primaryActionLabel && onPrimaryAction)}
+  {#if hasHeader}
     <div class='mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2'>
-      <div class='min-w-0 flex-1'>{#if leading}{@render leading()}{/if}</div>
+      <div class='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+        {@render leading?.()}
+        {#if resultCount != null}<span role='status' class='text-sm tabular-nums text-base-content/65'>{uiM('pagination_total', { count: resultCount })}</span>{/if}
+        {@render filterSummary?.()}
+      </div>
       <div class='flex max-w-full flex-wrap items-center gap-2'>
         {#if showViewSwitch}
           <div class='join' role='group' aria-label={uiM('toolbar_view_switch')}>
@@ -256,14 +277,25 @@
       </div>
     </div>
   {/if}
-  <form oninvalidcapture={() => { expanded = true }} onsubmit={(event) => {
-    event.preventDefault()
-    onsearch?.(searchValue)
-  }}>
-    <FilterBar bind:expanded activeCount={activeFilterCount} leading={searchable ? search : undefined} actions={buttons} onreset={handleReset} children={filterFields.length > 0
-      ? fields
-      : undefined} />
-  </form>
+  {#if showQuery || (!hasHeader && (filterSummary || resultCount != null))}
+    <form oninvalidcapture={() => { expanded = true }} onsubmit={(event) => {
+      event.preventDefault()
+      onsearch?.(searchValue)
+    }}>
+      <FilterBar bind:expanded filterSummary={hasHeader ? undefined : filterSummary} resultCount={hasHeader ? undefined : resultCount} activeCount={activeFilterCount} leading={searchable ? search : undefined} actions={showQuery ? buttons : undefined} onreset={showQuery ? handleReset : undefined} children={filterFields.length > 0
+        ? fields
+        : undefined} />
+    </form>
+  {/if}
+  {#if selectedCount > 0}
+    <div class='flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm not-first:mt-2'>
+      <span role='status' class='font-medium tabular-nums'>{uiM('table_selected', { count: selectedCount })}</span>
+      {#if onclearselection}
+        <button type='button' class='btn btn-xs btn-ghost' aria-label={uiM('table_clear')} onclick={onclearselection}>{uiM('table_clear')}</button>
+      {/if}
+      <div class='ml-auto flex flex-wrap items-center gap-2'>{@render batchActions?.()}</div>
+    </div>
+  {/if}
 </div>
 
 <style>

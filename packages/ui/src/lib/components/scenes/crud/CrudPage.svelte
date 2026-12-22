@@ -32,6 +32,7 @@
   import { getDataAttributes } from '../../../utils.js'
   import { workspaceContextKey } from '../../../workspace-context.js'
   import Card from '../../compounds/Card.svelte'
+  import { clearTableSort } from '../../compounds/data-table-preferences.js'
   import DataTable from '../../compounds/DataTable.svelte'
   import PageHeader from '../../compounds/PageHeader.svelte'
   import Pagination from '../../compounds/Pagination.svelte'
@@ -128,7 +129,7 @@
 
   // ─── Props ───
 
-  const {
+  let {
     crud,
     data,
     permissions = {},
@@ -148,6 +149,14 @@
     toolbarActions,
     card,
     sortableColumns = [],
+    tablePreferencesKey,
+    selection,
+    selectedKeys = $bindable([]),
+    isRowSelectable,
+    onselectionchange,
+    batchActions,
+    filterSummary,
+    showResultCount = false,
     onbeforedelete,
     onaftersubmit,
     onafterdelete,
@@ -200,6 +209,22 @@
     card?: Snippet<[Record<string, unknown>]>
     /** 后端支持的可排序列；为空时不显示排序按钮。 */
     sortableColumns?: Array<{ key: string, label: string }>
+    /** 表格偏好默认按资源名隔离，传空串关闭列设置和浏览器记忆。 */
+    tablePreferencesKey?: string
+    /** 表格行选择模式；省略时不显示选择列。 */
+    selection?: 'single' | 'multiple'
+    /** 按 keyField 选中的键，允许包含其他页的键，不写入浏览器。 */
+    selectedKeys?: (string | number)[]
+    /** 返回 false 时禁用此行，本页全选会跳过它。 */
+    isRowSelectable?: (item: Record<string, unknown>) => boolean
+    /** 行选择变化时返回完整键集合。 */
+    onselectionchange?: (keys: (string | number)[]) => void
+    /** 已选中时的操作，可访问绑定的 selectedKeys。 */
+    batchActions?: Snippet
+    /** 应用提供已提交条件、来源和清除来源的操作。 */
+    filterSummary?: Snippet
+    /** 在筛选区显示查询结果总数。 */
+    showResultCount?: boolean
     /** 删除前钩子，返回 false 时取消删除。 */
     onbeforedelete?: (item: Record<string, unknown>) => Promise<boolean> | boolean
     /** 新建或编辑成功后的回调。 */
@@ -354,11 +379,23 @@
   /** 筛选字段的当前草稿；查询时才提交。 */
   let filterValues = $state<Record<string, unknown>>({})
 
-  // 服务端排序状态由列头承接。
+  // 直接读取已提交的排序，表格挂载时不会用客户端偏好覆盖显式查询条件。
   /** 当前服务端排序字段。 */
-  let sortBy = $state('')
+  let sortBy = $derived(String(data.filters?.sortBy ?? ''))
   /** 当前服务端排序方向。 */
-  let sortDirection = $state<'asc' | 'desc'>('desc')
+  let sortDirection = $derived<'asc' | 'desc'>(data.filters?.sortDirection === 'asc'
+    ? 'asc'
+    : 'desc')
+  /** 跨页勾选由页面持有，不参与查询与浏览器偏好。 */
+  function updateSelection(keys: (string | number)[]) {
+    selectedKeys = keys
+    onselectionchange?.(keys)
+  }
+  const selectedCount = $derived(!card && selection
+    ? selectedKeys.length
+    : 0)
+  /** 列设置与查询重置使用同一表格标识。 */
+  const preferenceId = $derived(tablePreferencesKey?.trim() ?? `crud:${crud.resource.name}`)
 
   // 基础路径
   /** 用于生成列表查询 URL 的基础路径。 */
@@ -373,14 +410,10 @@
       : text
   }
 
-  // 同步 data.filters → 本地过滤/排序状态；没有 filters 时也要清空旧状态。
+  // 同步 data.filters → 本地过滤状态；没有 filters 时也要清空旧状态。
   $effect(() => {
     const filters = data.filters ?? {}
     searchValue = String(filters.search ?? '')
-    sortBy = String(filters.sortBy ?? '')
-    sortDirection = filters.sortDirection === 'asc'
-      ? 'asc'
-      : 'desc'
     const fv: Record<string, unknown> = {}
     for (const f of crud.getFilterFields()) {
       if (filters[f.id] !== undefined) {
@@ -471,6 +504,8 @@
     filterValues = {}
     sortBy = ''
     sortDirection = 'desc'
+    if (!card)
+      clearTableSort(preferenceId)
     void Promise.resolve(nav.navigate(currentBasePath)).then(() => nav.refresh?.())
   }
 
@@ -725,8 +760,12 @@
 
   <!-- 查询、数据区与分页共用卡片；数据区独立滚动。 -->
   <Card padding='none' class={listCardClass}>
-    {#if searchable || filterFields.length > 0}
-      <CrudFilterBar class='shrink-0 border-b border-base-content/8 p-3' {searchable} searchPlaceholder={searchPlaceholderText} bind:searchValue {filterFields} bind:filterValues onsearch={handleSearch} onreset={handleResetFilters} />
+    {#if searchable || filterFields.length > 0 || filterSummary || showResultCount || selectedCount}
+      <CrudFilterBar class='shrink-0 border-b border-base-content/8 p-3'
+                     {selectedCount} {batchActions} onclearselection={() => updateSelection([])}
+                     {filterSummary} resultCount={showResultCount && loaded
+                       ? data.total
+                       : undefined} {searchable} searchPlaceholder={searchPlaceholderText} bind:searchValue {filterFields} bind:filterValues onsearch={handleSearch} onreset={handleResetFilters} />
     {/if}
     {#if showQuerying}
       <!-- 首次查询：展示查询中占位，避免请求未回时误显示“暂无数据” -->
@@ -784,6 +823,8 @@
         <DataTable
           data={data.items}
           columns={dtColumns}
+          preferencesKey={preferenceId}
+          {selection} {selectedKeys} {isRowSelectable} onselectionchange={updateSelection}
           keyField={keyField}
           loading={false}
           striped={false}

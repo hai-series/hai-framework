@@ -35,17 +35,27 @@
     expanded?: boolean
     /** 已启用条件数量，收起时仍提示。 */
     activeCount?: number
+    /** 已提交条件和来源，独立于编辑中的筛选草稿。 */
+    filterSummary?: Snippet
+    /** 本次查询匹配总数。 */
+    resultCount?: number
     /** 清空查询与全部筛选；按钮文案由 UI 提供。 */
     onreset?: () => void
     class?: string
   }
-  let { leading, actions, children, expanded = $bindable(false), activeCount = 0, onreset, class: className = '', ...restProps }: Props = $props()
+  let { leading, actions, children, filterSummary, resultCount, expanded = $bindable(false), activeCount = 0, onreset, class: className = '', ...restProps }: Props = $props()
   const dataAttributes = $derived(getDataAttributes(restProps))
   const panelId = $props.id()
   const toggleLabel = $derived(uiM(expanded ? 'filter_bar_collapse' : 'filter_bar_expand'))
 </script>
 
 <div {...dataAttributes} class={cn('hai-filter-bar min-w-0 space-y-3 [&_.fieldset]:m-0 [&_.fieldset]:p-0 [&_.fieldset]:min-w-0', className)}>
+  {#if filterSummary || resultCount != null}
+    <div class='flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/80 [overflow-wrap:anywhere]'>
+      {@render filterSummary?.()}
+      {#if resultCount != null}<span role='status' class='ml-auto tabular-nums'>{uiM('pagination_total', { count: resultCount })}</span>{/if}
+    </div>
+  {/if}
   <div class='flex min-w-0 flex-wrap items-center gap-2'>
     {#if leading}<div class='flex min-w-0 max-w-full flex-[1_1_14rem] flex-wrap items-center gap-2'>{@render leading()}</div>{/if}
     <div class='ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2'>

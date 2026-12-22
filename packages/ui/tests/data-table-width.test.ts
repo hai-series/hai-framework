@@ -1,5 +1,5 @@
 import { render } from 'svelte/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import DataTable from '../src/lib/components/compounds/DataTable.svelte'
 import Drawer from '../src/lib/components/compounds/Drawer.svelte'
 
@@ -81,4 +81,31 @@ describe('data table 列宽', () => {
     expect(body).toContain('data-drawer-resize-handle')
     expect(body).toContain('aria-label="调整抽屉宽度"')
   })
+})
+
+it('服务端渲染按声明顺序输出表头，不读取浏览器偏好或触发受控排序', () => {
+  const getItem = vi.fn()
+  const onsort = vi.fn()
+  vi.stubGlobal('localStorage', { getItem })
+  try {
+    const { body } = render(DataTable, {
+      props: {
+        data: [],
+        columns: [
+          { key: 'name', label: 'Name', sortable: true },
+          { key: 'score', label: 'Score' },
+        ],
+        keyField: 'id',
+        preferencesKey: 'people',
+        onsort,
+      },
+    })
+    expect(body).toMatch(/Name[\s\S]+Score/)
+    expect(body).toContain('aria-label="列设置"')
+    expect(getItem).not.toHaveBeenCalled()
+    expect(onsort).not.toHaveBeenCalled()
+  }
+  finally {
+    vi.unstubAllGlobals()
+  }
 })

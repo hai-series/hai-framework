@@ -204,6 +204,22 @@ export interface CrudPageProps<T = Record<string, unknown>> extends DataAttribut
   card?: Snippet<[T]>
   /** 后端支持的可排序列；为空时不显示排序按钮。 */
   sortableColumns?: Array<{ key: string, label: string }>
+  /** 表格偏好默认按资源名隔离，传空串关闭列设置和浏览器记忆。 */
+  tablePreferencesKey?: string
+  /** 表格行选择模式；省略时不显示选择列。 */
+  selection?: 'single' | 'multiple'
+  /** 按 keyField 选中的键，允许包含其他页的键，不写入浏览器。 */
+  selectedKeys?: (string | number)[]
+  /** 返回 false 时禁用此行，本页全选会跳过它。 */
+  isRowSelectable?: (item: T) => boolean
+  /** 行选择变化时返回完整键集合。 */
+  onselectionchange?: (keys: (string | number)[]) => void
+  /** 已选中时的操作，可访问绑定的 selectedKeys。 */
+  batchActions?: Snippet
+  /** 应用提供已提交条件、来源和清除来源的操作。 */
+  filterSummary?: Snippet
+  /** 在筛选区显示查询结果总数。 */
+  showResultCount?: boolean
   /** 删除前钩子（返回 false 取消） */
   onbeforedelete?: (item: T) => Promise<boolean> | boolean
   /** 提交成功后钩子 */
