@@ -22,6 +22,8 @@
 </ReportCard>
 ```
 
+`MetricCard` 的 `actions` 片段放在标题旁，加载时隐藏。下钻入口使用可操作的链接或按钮，由页面传递条件和返回位置。保留图表的独立交互。
+
 示例文案由应用翻译模块提供。`value` 接受已格式化字符串或数值；缺失和非有限数显示“—”，零值正常显示。`trend={12.8}` 表示 +12.8%，`trendTone` 独立指定业务语义，不能把所有下降都标成坏结果。MetricCard children 可加入迷你趋势，不提供时不加载图形引擎。
 
 DashboardGrid 在容器小于 40rem 时一列，40rem 起最多两列，64rem 起使用 columns 指定的 1–4 列。ReportCard 复用 Card，支持 actions、children、footer，以及 loading/empty 状态；状态期间不挂载图形。对长标题、长数值和窄容器检查溢出。

@@ -26,12 +26,13 @@ pnpm add -g @h-ai/cli@latest
 
 ## 功能说明
 
-| 任务                 | 调用入口     | 专节                                              |
-| -------------------- | ------------ | ------------------------------------------------- |
-| 创建应用与工作区     | `hai create` | [用法](../../docs/usage/function/cli.md#projects) |
-| 补齐已声明模块的配置 | `hai init`   | [用法](../../docs/usage/function/cli.md#projects) |
-| 给 Hai 工程添加模块  | `hai add`    | [用法](../../docs/usage/function/cli.md#projects) |
-| 生成交付制品         | `hai build`  | [用法](../../docs/usage/function/cli.md#builds)   |
+| 任务                     | 调用入口     | 专节                                                     |
+| ------------------------ | ------------ | -------------------------------------------------------- |
+| 创建应用与工作区         | `hai create` | [用法](../../docs/usage/function/cli.md#projects)        |
+| 选择管理界面与跨端列设置 | `hai create` | [用法](../../docs/usage/function/cli.md#admin-templates) |
+| 补齐已声明模块的配置     | `hai init`   | [用法](../../docs/usage/function/cli.md#projects)        |
+| 给 Hai 工程添加模块      | `hai add`    | [用法](../../docs/usage/function/cli.md#projects)        |
+| 生成交付制品             | `hai build`  | [用法](../../docs/usage/function/cli.md#builds)          |
 
 [全部接口、参数与示例](../../docs/usage/function/cli.md#api-reference)
 

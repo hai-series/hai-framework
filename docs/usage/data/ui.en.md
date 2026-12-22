@@ -6,7 +6,7 @@
 
 [Components and examples](../function/ui.en.md#component-catalog)
 
-When a user returns to a page, the browser can restore the theme, language, guide progress and drawer width. UI creates no database tables, Redis keys or business files. The host application owns search, upload, authorization and business records.
+When a user returns to a page, the browser can restore the theme, language, guide progress, drawer width and table preferences. UI creates no database tables, Redis keys or business files. The host application owns search, upload, authorization and business records.
 
 ## Browser storage
 
@@ -18,8 +18,9 @@ When a user returns to a page, the browser can restore the theme, language, guid
 | `<persistKey>:<scope>:<id>` | JSON guide progress. Defaults to a cookie. localStorage and controller memory are also available. | The default prefix is `hai-guide`, the default scope is `anonymous`, and `id` identifies the tour. The default cookie expires after one year. Use `guide.reset(id)` to clear progress in the current scope. |
 | `<persistKey>-pending` | Pending guide as JSON in sessionStorage | Written before cross-route navigation and consumed on resume. It starts the tour only within five minutes and if scope and destination match. |
 | `Drawer.widthStorageKey` or `hai-ui:crud:<resource.name>:drawer-width` | Pixel width as a decimal string in localStorage | Read when side or detail drawer resizing is enabled and written after drag and keyboard resizing. CrudPage shares a key between the edit and detail drawers for the same resource. The value has no automatic expiry. |
+| `hai-ui:table:<preferencesKey>` | JSON object in localStorage with optional `order: string[]`, `hidden: string[]` and `sort: { key, dir }` | `DataTable` reads on mount and key changes, and writes on user changes. `CrudPage` defaults to `crud:<resource.name>` unless overridden by `tablePreferencesKey`. No automatic expiry. |
 
-When the browser blocks storage, theme and drawer changes can still apply to the current page. The guide controller keeps progress in memory. For SSR, create request-local or layout-local locale and guide state. Restore browser preferences on the client.
+When the browser blocks storage, theme, drawer and table changes can still apply to the current page. The guide controller keeps progress in memory. For SSR, create request-local or layout-local locale and guide state. Restore browser preferences on the client.
 
 <a id="example-data"></a>
 
@@ -60,6 +61,26 @@ The key `hai-guide:orders:intro` identifies the `intro` tour for the `orders` sc
 ### Remember the drawer width
 
 After the order edit drawer is set to 480 pixels, `hai-ui:crud:orders:drawer-width` contains the string `480`. The component constrains the width to the drawer's range and the viewport. Remove the browser key to restore the host's initial width.
+
+<a id="table-preferences"></a>
+
+### Remember table sorting and column layout
+
+The page owns `selectedKeys`. Table preferences never store row selections.
+
+Set `preferencesKey="orders"` on an orders table. The user sorts customers in descending order, hides the order ID and moves Status before Customer. The next visit restores these choices from `hai-ui:table:orders`.
+
+```json
+{
+  "order": ["id", "status", "customer"],
+  "hidden": ["id"],
+  "sort": { "key": "customer", "dir": "desc" }
+}
+```
+
+`order` lists all column keys, including hidden columns. `hidden` lists the hidden keys. By default the table shows all columns in declaration order. The optional `sort` records the chosen column and direction (`asc` or `desc`). Only column keys and the direction are stored. The host supplies row data. Pages with the same origin and key in the same browser share preferences. Include a non-sensitive account identifier in the key to separate accounts. Remove the key and reopen the page to restore the initial settings.
+
+Before the first query, call [`ui.readTableSort`](../function/ui.en.md#table-sort-storage) with the allowed fields. `ui.clearTableSort` removes only `sort`, keeping `order` and `hidden`. Web, App and Desktop use separate browser or WebView storage.
 
 <a id="runtime-data"></a>
 

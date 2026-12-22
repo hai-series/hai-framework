@@ -6,7 +6,7 @@
 
 [コンポーネントと利用例](../function/ui.ja.md#component-catalog)
 
-ページを開き直すと、ブラウザーはテーマ、言語、ガイドの進捗、ドロワーの幅を復元できます。UI はデータベースのテーブル、Redis キー、業務ファイルを作成しません。検索、アップロード、認可、業務データの保存はホストアプリが管理します。
+ページを開き直すと、ブラウザーはテーマ、言語、ガイドの進捗、ドロワーの幅、表の設定を復元できます。UI はデータベースのテーブル、Redis キー、業務ファイルを作成しません。検索、アップロード、認可、業務データの保存はホストアプリが管理します。
 
 <a id="browser-storage"></a>
 
@@ -20,8 +20,9 @@
 | `<persistKey>:<scope>:<id>` | ガイド進捗の JSON。既定は Cookie で、localStorage とコントローラーのメモリーも選べます。 | 既定の接頭辞は `hai-guide`、スコープは `anonymous`、`id` はガイド ID です。既定の Cookie は1年で失効し、`guide.reset(id)` で該当スコープの進捗を消せます。 |
 | `<persistKey>-pending` | sessionStorage に保存されるガイド起動情報の JSON | 別画面への移動前に保存し、再開時に読み取って消去します。5分以内で、スコープと対象のパスが一致すると起動します。 |
 | `Drawer.widthStorageKey` または `hai-ui:crud:<resource.name>:drawer-width` | localStorage に格納された幅のピクセル数。十進の文字列です。 | 横から開くドロワーで幅変更を有効にすると読み込み、ドラッグ終了時やキー操作による変更時に保存します。CrudPage は同一リソースの詳細と編集でキーを共有します。自動失効はありません。 |
+| `hai-ui:table:<preferencesKey>` | localStorage の JSON オブジェクト。任意項目は `order: string[]`、`hidden: string[]`、`sort: { key, dir }` | `DataTable` のマウント時とキー変更時に読み込み、利用者の操作で保存します。`CrudPage` の既定値は `crud:<resource.name>` で、`tablePreferencesKey` で変更できます。自動失効はありません。 |
 
-ブラウザーが保存を拒否しても、テーマとドロワーの幅は開いているページで変更できます。ガイドの進捗はメモリーに保持されます。SSR ではリクエストまたはレイアウトごとに言語とガイドの状態を作り、ブラウザーの設定はクライアントで復元します。
+ブラウザーが保存を拒否しても、テーマ、ドロワーの幅、表の設定は開いているページで変更できます。ガイドの進捗はメモリーに保持されます。SSR ではリクエストまたはレイアウトごとに言語とガイドの状態を作り、ブラウザーの設定はクライアントで復元します。
 
 <a id="example-data"></a>
 
@@ -62,6 +63,26 @@ JSON の起動スクリプトとテーマ ID 文字列の読み書きには別�
 ### ドロワーの幅を記憶
 
 注文編集のドロワーを480ピクセルにすると、`hai-ui:crud:orders:drawer-width` は文字列 `480` になります。幅はコンポーネントの上下限とビューポートの範囲に収まります。キーを削除するとホストの初期幅を使います。
+
+<a id="table-preferences"></a>
+
+### 並べ替えと列の配置を記憶する
+
+行の選択キー `selectedKeys` はページが管理し、表の設定には保存されません。
+
+注文表に `preferencesKey="orders"` を指定します。顧客名を降順にし、注文番号を非表示にして Status を Customer の前に移動すると、次回は `hai-ui:table:orders` から次の設定を復元します。
+
+```json
+{
+  "order": ["id", "status", "customer"],
+  "hidden": ["id"],
+  "sort": { "key": "customer", "dir": "desc" }
+}
+```
+
+`order` は非表示の列を含むすべての列キー、`hidden` は非表示の列キーです。省略時は定義順にすべての列を表示します。`sort` は選択した列と方向（`asc` または `desc`）を表し、初期状態では未指定です。保存するのは列キーと並べ替えの方向だけで、行データはホストが渡します。同じブラウザーでオリジンとキーが一致する画面は設定を共有します。アカウントごとに分ける場合は機密性のない識別子をキーに含めます。キーを削除して画面を開き直すと初期設定に戻ります。
+
+初回の検索前に、許可した列を [`ui.readTableSort`](../function/ui.ja.md#table-sort-storage) に渡して検証します。`ui.clearTableSort` は `sort` だけを削除し、`order` と `hidden` は保持します。Web、App、Desktop はそれぞれのブラウザーまたは WebView のローカルストレージを使用します。
 
 <a id="runtime-data"></a>
 

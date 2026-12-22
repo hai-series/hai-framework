@@ -29,7 +29,13 @@ This module has no standalone runtime configuration file. See [file ownership](.
 | Task | Entry point | Guide |
 | --- | --- | --- |
 | Bind a field | `Input` | [Usage](../../docs/usage/function/ui.en.md#forms) |
-| Show a paged table | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#tables) |
+| Sort rows and remember column layouts | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#tables) |
+| Restore the first query’s sort and reset it independently | `ui.readTableSort`, `ui.clearTableSort` | [Usage](../../docs/usage/function/ui.en.md#table-sort-storage) |
+| Combine dashboards, role details and audit logs | `MetricCard`, `TreeView`, `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#admin-workflows) |
+| Select rows across pages | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-selection) |
+| List and detail | `MasterDetail` | [Usage](../../docs/usage/function/ui.en.md#component-masterdetail) |
+| Tree navigation | `TreeView` | [Usage](../../docs/usage/function/ui.en.md#component-treeview) |
+| Structured logs | `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#component-logviewer) |
 | Render Markdown | `MarkdownRenderer` | [Usage](../../docs/usage/function/ui.en.md#documents) |
 | Browse component examples | `Button` | [Usage](../../docs/usage/function/ui.en.md#component-catalog) |
 
@@ -39,7 +45,7 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 The module creates no database tables of its own.
 
-See the [data reference](../../docs/usage/data/ui.en.md) for where themes, language settings, and onboarding progress are stored in the browser.
+See the [data reference](../../docs/usage/data/ui.en.md) for where themes, language settings, table preferences, and onboarding progress are stored in the browser.
 
 ## Development and Testing
 

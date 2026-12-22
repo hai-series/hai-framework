@@ -29,7 +29,13 @@ pnpm add @h-ai/ui
 | 操作 | 入口 | 詳細 |
 | --- | --- | --- |
 | フォームの値をバインド | `Input` | [使い方](../../docs/usage/function/ui.ja.md#forms) |
-| ページ付き一覧を表示 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#tables) |
+| 並べ替えと列の設定を保存 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#tables) |
+| 初回検索で並べ替えを復元し、列設定を保って解除 | `ui.readTableSort`, `ui.clearTableSort` | [使い方](../../docs/usage/function/ui.ja.md#table-sort-storage) |
+| 管理画面の指標、権限と監査ログを組み合わせる | `MetricCard`, `TreeView`, `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#admin-workflows) |
+| ページをまたぐ選択と一括操作 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-selection) |
+| 一覧と詳細 | `MasterDetail` | [使い方](../../docs/usage/function/ui.ja.md#component-masterdetail) |
+| 階層ツリー | `TreeView` | [使い方](../../docs/usage/function/ui.ja.md#component-treeview) |
+| 構造化ログ | `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#component-logviewer) |
 | Markdown を表示 | `MarkdownRenderer` | [使い方](../../docs/usage/function/ui.ja.md#documents) |
 | コンポーネントの例を探す | `Button` | [使い方](../../docs/usage/function/ui.ja.md#component-catalog) |
 
@@ -39,7 +45,7 @@ pnpm add @h-ai/ui
 
 モジュール独自のデータベーステーブルは作成しません。
 
-テーマ、言語、ガイド進捗のブラウザー内の保存先については[データ構造](../../docs/usage/data/ui.ja.md)を参照してください。
+テーマ、言語、表の設定、ガイド進捗のブラウザー内の保存先については[データ構造](../../docs/usage/data/ui.ja.md)を参照してください。
 
 ## 開発とテスト
 

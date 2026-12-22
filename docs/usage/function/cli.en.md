@@ -84,6 +84,14 @@ Use `create` to choose a project layout. In an existing Hai project, `add` adds 
 | `mobile-app` | Svelte, Vite and Capacitor client for a standalone API |
 | `fullstack` | pnpm workspace with a contract, Serv, shared UI, and the selected Web, App or Desktop clients |
 
+<a id="admin-templates"></a>
+
+#### Admin interface templates
+
+`admin` uses `MetricCard` for placeholder dashboard values. In `fullstack`, Web, App and Desktop share the user and audit pages. After a successful search, users can check the match count and remove individual filters. The audit page shows seven-day statistics and a chronological reader for the current page or selected events. Detail and backup permissions still apply.
+
+Each client stores column settings and sort order per origin, project and resource. The shared store [checks the saved sort](ui.en.md#table-sort-storage) before the first request. Reset restores newest-first order and keeps the column layout. Preferences exclude row data and selections and stay on that client.
+
 #### Scenario: Add missing modules and configuration to a project
 
 Create the `orders` workspace next to `storefront`. This example lets you review the files before installing dependencies.

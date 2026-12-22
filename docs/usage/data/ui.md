@@ -8,7 +8,7 @@
 
 [组件与示例](../function/ui.md#component-catalog)
 
-用户重新打开页面时，可恢复主题、语言、导览进度和抽屉宽度。UI 不创建数据库表、Redis 键或业务文件。查询、上传、鉴权和业务记录由宿主应用负责。
+用户重新打开页面时，可恢复主题、语言、导览进度、抽屉宽度和表格设置。UI 不创建数据库表、Redis 键或业务文件。查询、上传、鉴权和业务记录由宿主应用负责。
 
 <a id="browser-storage"></a>
 
@@ -22,8 +22,9 @@
 | `<persistKey>:<scope>:<id>` | 导览进度 JSON。默认 Cookie，也可选择 localStorage 或控制器内存 | `persistKey` 默认 `hai-guide`，`scope` 默认 `anonymous`，`id` 是导览 ID。默认 Cookie 有效一年，也可用 `guide.reset(id)` 清除指定范围的进度。 |
 | `<persistKey>-pending` | sessionStorage 中的待恢复导览 JSON | 跨路由启动时写入，恢复时读取并移除。5 分钟内且范围和目标路径匹配才启动。 |
 | `Drawer.widthStorageKey` 或 `hai-ui:crud:<resource.name>:drawer-width` | localStorage 中以十进制字符串存储的像素宽度 | 启用侧边抽屉调整时读，拖动结束或键盘改变宽度时写入。CrudPage 同一资源的详情和编辑共享键。没有自动过期。 |
+| `hai-ui:table:<preferencesKey>` | localStorage 中的 JSON 对象。可选字段有 `order: string[]`、`hidden: string[]`、`sort: { key, dir }` | `DataTable` 挂载或换键时读，用户调整时写。`CrudPage` 默认使用 `crud:<resource.name>`，可传 `tablePreferencesKey` 覆盖。无自动过期。 |
 
-浏览器阻止持久化时，主题和抽屉仍可在当前页面操作，导览控制器保留内存进度。服务端渲染时，为请求或布局创建独立语言和导览状态，浏览器偏好在客户端恢复。
+浏览器阻止持久化时，主题、抽屉和表格仍可在当前页面操作，导览控制器保留内存进度。服务端渲染时，为请求或布局创建独立语言和导览状态，浏览器偏好在客户端恢复。
 
 <a id="example-data"></a>
 
@@ -64,6 +65,26 @@ JSON 脚本与读写主题 ID 字符串的工具应使用不同的键。`ui.getT
 ### 记住抽屉宽度
 
 拖动订单编辑抽屉到 480 像素后，`hai-ui:crud:orders:drawer-width` 的值为字符串 `480`。操作尺寸会受抽屉的最小、最大宽度和视口约束。移除该浏览器键后会重新使用宿主提供的初始宽度。
+
+<a id="table-preferences"></a>
+
+### 记住表格排序和列布局
+
+行勾选 `selectedKeys` 由调用方在页面内维护，不写入这份偏好。
+
+订单表设置 `preferencesKey="orders"` 后，用户按客户降序排列，隐藏订单号并把状态移到客户前面。下次打开页面时，表格从 `hai-ui:table:orders` 恢复以下选择。
+
+```json
+{
+  "order": ["id", "status", "customer"],
+  "hidden": ["id"],
+  "sort": { "key": "customer", "dir": "desc" }
+}
+```
+
+`order` 包含隐藏列在内的全部列键，`hidden` 列出隐藏的键。未指定时使用声明顺序并显示全部列。`sort` 记录用户点选的字段和方向（`asc` 或 `desc`），默认无排序。只存列键和方向，行数据始终由宿主提供。同一浏览器、同源、相同键的页面共享选择。如需按账号隔离，给键加入非敏感的账号标识。清除这个键后再打开页面即可恢复初始设置。
+
+首次查询前用 [`ui.readTableSort`](../function/ui.md#table-sort-storage) 按允许的字段列表校验排序。`ui.clearTableSort` 只清除 `sort`，保留 `order` 和 `hidden`。Web、App 和 Desktop 各自使用所在浏览器或 WebView 的本地存储。
 
 <a id="runtime-data"></a>
 

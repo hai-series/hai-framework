@@ -447,8 +447,11 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 | --- | --- | --- | --- | --- |
 | [`<Card>`](#component-card) | 卡片容器 | `title` 设置标题；`bordered` 切换边框；`shadow` 设置阴影；`padding` 设置内容区域的内边距。 | 显示标题和内容 | `<Card title='Order'>Order 42</Card>` |
 | [`<JsonViewer>`](#component-jsonviewer) | JSON 树查看器 | `value` 传入当前值，支持的场合可双向绑定；`defaultExpandedDepth` 决定 JSON 树首次展开到第几层；`maxScalarLength` 限制单个标量值的预览长度；`showCopy` 切换复制按钮；`onCopy` 处理复制动作。 | 展示可展开 JSON | `<JsonViewer value={{ status: 'pending' }} />` |
-| [`<DataTable>`](#component-datatable) | 数据表格 | `data` 传入组件要显示的数据；`columns` 定义每列的数据显示方式和可选排序；`keyField` 选择每条记录的唯一标识字段；`loading` 显示等待状态；`sortKey` 指定当前排序列；`sortDir` 指定当前排序方向；`onsort` 接收用户请求的排序变化；`cell` 自定义单元格的内容；`onrowclick` 接收用户点击的行。 [字段表](#datatable-options) | 按列显示 rows；业务负责加载 | `<DataTable data={rows} {columns} keyField='id' />` |
+| [`<DataTable>`](#component-datatable) | 数据表格 | `data` 传入组件要显示的数据；`columns` 定义每列的数据显示方式和可选排序；`keyField` 选择每条记录的唯一标识字段；`preferencesKey` 开启列设置并记住选择。`loading` 显示等待状态；`sortKey` 指定当前排序列；`sortDir` 指定当前排序方向；`onsort` 接收用户请求的排序变化；`cell` 自定义单元格的内容；`onrowclick` 接收用户点击的行。 [字段表](#datatable-options) | 按列显示 rows；业务负责加载 | `<DataTable data={rows} {columns} keyField='id' />` |
 | [`<Accordion>`](#component-accordion) | 手风琴 | `items` 提供依次渲染的项目。 | 展开/收起给定内容 | `<Accordion items={accordionItems} />` |
+| [`<MasterDetail>`](#component-masterdetail) | 主从分栏 | `list`, `detail`, `empty`, `active`, `onback` | 窄屏可返回原列表 | `<MasterDetail {list} {detail} bind:active />` |
+| [`<TreeView>`](#component-treeview) | 层级目录 | `nodes`, `selected`, `expanded`, `query`, `searchable`, `item`, `onselect` | 显示匹配项及祖先 | `<TreeView {nodes} searchable bind:selected />` |
+| [`<LogViewer>`](#component-logviewer) | 结构化日志 | `entries`, `state`, `follow`, `level`, `query`, `onretry` | 跟随或定位最近错误 | `<LogViewer {entries} bind:follow />` |
 | [`<Timeline>`](#component-timeline) | 时间线 | `items` 提供依次渲染的项目。 | 依输入顺序显示时间线 | `<Timeline items={timelineItems} />` |
 | [`<Tabs>`](#component-tabs) | 标签页 | `items` 提供依次渲染的项目；`active` 指定当前选中的项目；`type` 选择组件的输入或显示类型；`size` 设置组件尺寸；`lazy` 首次打开前延迟渲染内容；`onactivate` 首次激活页签时调用。 | 切换后更新 activeTab | `<Tabs items={tabItems} bind:active={activeTab} />` |
 | [`<Pagination>`](#component-pagination) | 分页（统一 table 风格） | `page` 当前页码，从 1 开始；`total` 传入匹配记录的总数；`pageSize` 设置每页记录数；`showTotal` 显示记录总数；`showJumper` 显示页码跳转输入；`showSizeChanger` 允许切换每页记录数；`showPageInfo` 显示页码信息；`showFirstLast` 显示首页和末页按钮。 [字段表](#pagination-options) | 共3页，翻页更新 page | `<Pagination total={42} pageSize={20} bind:page />` |
@@ -474,8 +477,86 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 | `columns[].sortable` | `boolean` | 未启用 | 启用后点击表头排序。没有 `onsort` 时只对当前 `data` 排序。 |
 | `columns[].render` | `(item: T) => string` | 使用字段值 | 接收整行，生成单元格文字。提供 `cell` 片段时由片段渲染。 |
 | `columns[].onclick` | `(item: T) => void` | 未设置 | 点击这列的单元格时接收对应行。 |
+| `selection` | `single` / `multiple` | 关闭 | 在左侧添加单选或多选列。多选表头只操作本页可选行，部分选中显示半选。 |
+| `selectedKeys` | `(string \| number)[]` | `[]` | 通过 `bind:selectedKeys` 保留其他页的键。使用稳定且唯一的字符串或数字 `keyField`，勾选不写入表格偏好。 |
+| `isRowSelectable` | `(row: T) => boolean` | 全部可选 | 返回 `false` 禁用该行并排除在全选之外。 |
+| `onselectionchange` | `(keys) => void` | 可选 | 每次更改返回完整键列表，勾选不会触发 `onrowclick`。 |
+| `preferencesKey` | `string` | 省略或空串时关闭 | 为每张表提供稳定的键，启用表头「列设置」并在浏览器记住排序、列顺序和显隐。[存储示例](../data/ui.md#table-preferences) |
 | `sortKey / sortDir` | `string` / `asc` / `desc` / `null` | 未排序 | 提供 `onsort` 时，由这两个字段控制当前排序。 |
 | `onsort` | `(key, dir) => void` | 当前数据由组件排序 | 提供后由宿主读取排序请求并传入新数据，组件不再本地排序。 |
+
+启用偏好后，表格在客户端挂载或切换键时恢复列布局和排序。每列的 `key` 转为字符串后必须唯一。组件忽略已删除的列，在已有顺序后追加新列。浏览器禁止持久化时，当次操作仍然生效。
+
+受控表格优先采用宿主传入的 `sortKey` 和 `sortDir`。如果没有指定 `sortKey`，且已保存的列仍允许排序，组件会调用一次 `onsort(key, dir)` 请求恢复，可能触发额外查询。
+
+<a id="table-sort-storage"></a>
+
+#### 首次查询时恢复排序
+
+服务端分页的用户表可以在客户端首次查询前读取排序，避免先按默认顺序加载一遍。显式指定的排序优先。将最终的字段和方向同时传给请求和 `DataTable` 的 `sortKey`、`sortDir`，表格使用同一个 `preferencesKey`。
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `ui.readTableSort` | 读取已保存的排序 | 表格键和允许排序的字段数组，均必填 | 返回 `{ key, dir }`。没有有效偏好、字段不在允许范围或存储不可用时返回 `undefined` | `ui.readTableSort('users', ['username', 'createdAt'])` |
+| `ui.clearTableSort` | 只清除排序 | 表格键，必填 | 写入成功返回 `true`。空键或无法写入时返回 `false` | `ui.clearTableSort('users')` |
+
+```ts
+import { ui } from '@h-ai/ui'
+
+const preferencesKey = 'users'
+const sortableKeys = ['username', 'createdAt'] as const
+const defaults = { key: 'createdAt', dir: 'desc' } as const
+type UserSort = { key: typeof sortableKeys[number], dir: 'asc' | 'desc' }
+
+export function initialQuery(explicit?: UserSort) {
+  const sort = explicit ?? ui.readTableSort(preferencesKey, sortableKeys) ?? defaults
+  return { page: 1, sortBy: sort.key, sortDirection: sort.dir }
+}
+
+export function resetQuery() {
+  ui.clearTableSort(preferencesKey)
+  return initialQuery(defaults)
+}
+```
+
+重置时使用返回的查询参数重新加载第一页，同时更新受控表头。即使无法持久化，当前查询仍可恢复默认排序。清除排序会保留列顺序和显隐。「恢复默认列」保留排序。参见[表格偏好示例](../data/ui.md#table-preferences)。
+
+<a id="table-selection"></a>
+
+#### 跨页勾选与批量操作
+
+表头仅勾选本页可选记录。先勾选 ORD-42，再用表头勾选其余可选行，归档行保持禁用。翻页时只替换 `data`，保留 `selectedKeys`。筛选内已选数取结果与已选键的交集，服务端分页时由业务查询计算。批量按钮通过 `batchActions` 提供。
+
+![跨页勾选与批量操作](../images/ui-component-table-selection.png)
+
+```svelte
+<script lang='ts'>
+  import { DataTable, TableToolbar } from '@h-ai/ui'
+  let selectedKeys = $state<(number | string)[]>([])
+  const data = [
+    { id: 'ORD-42', status: 'Open' },
+    { id: 'ORD-43', status: 'Open' },
+    { id: 'ORD-44', status: 'Archived' },
+  ]
+  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+</script>
+
+<TableToolbar searchable={false} selectedCount={selectedKeys.length}
+  resultCount={data.length} onclearselection={() => selectedKeys = []} />
+<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
+  isRowSelectable={row => row.status !== 'Archived'} />
+```
+
+<a id="admin-workflows"></a>
+
+#### 后台业务页如何组合组件
+
+- **仪表盘与权限分布** 仪表盘用 `MetricCard` 显示数量，有访问权限时可点击进入对应列表。权限页区分匹配总数和本页统计，`Popover` 展示本页资源和操作的数量分布。
+- **角色与权限** 打开角色详情，用 `TreeView` 搜索权限目录。`MasterDetail` 在旁边列出当前分组的权限。切换分组只改变查看范围，不会修改授权。
+- **用户与审计** 用 `filterSummary` 展示已提交的筛选和来源，用 `resultCount` 显示匹配总数。移除一项只清除该项。编辑中的其他条件留到下次提交。
+- **阅读日志** 用 `DataTable` 勾选当前页的记录，在 `Drawer` 里通过 `LogViewer` 按时间正序阅读。换页或查询后清空勾选。摘要省略原始详情、资源路径的查询参数和片段。
+
+![角色详情中的权限目录与分组记录](../images/ui-admin-roles.png)
 
 <a id="pagination-options"></a>
 
@@ -1381,7 +1462,7 @@ const acceptedSubmission: ToolRun = {
 | `ui.createCrudController(crud, options?)` | 托管列表状态 | `crud` 是 `ui.defineCrud` 的资源定义；`options` 配置启动加载、旧数据及 URL 同步。见[列表控制器字段表](#crud-controller-options)。 | `controller data/nav/loading/loaded/error/load/reload` | `ui.createCrudController(crud, { autoLoad: false })` |
 | `ui.mapPaginated(result, map)` | 映射分页条目 | `result` 是原始分页结果；`map` 接收每条数据和下标，仅转换 `items`。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | 接入普通浏览器导航 | 无参数。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
-| [`<CrudPage>`](#component-crudpage) | CRUD 主页面 | `crud` 传入 `ui.defineCrud` 生成的资源定义；`data` 传入组件要显示的数据；`permissions` 提供界面判断操作权限用的信息；`form` 设置新建与编辑表单的容器和尺寸；`pagination` 配置分页栏的可用操作和信息；`density` 调整列表行和操作区的紧凑程度；`detailColumns` 限定点击哪几列可打开详情；`showHeader` 控制是否显示页面标题区；`toolbarLeading` 提供工具栏前置内容；`toolbarActions` 提供额外工具栏动作；`card` 配置卡片式列表的呈现；`tableCell` 自定义表格单元格，接收行和列键；`onrowclick` 接收用户点击的行；`sortableColumns` 指定支持排序的列；`nav` 提供列表的导航状态和处理方式；`loading` 显示等待状态；`loaded` 区分首次加载与已完成加载；`error` 设置错误信息或错误样式；`onRetry` 处理加载失败后的重试；`keepPreviousData` 决定刷新时是否继续显示旧数据。 | 列表、表单与资源回调 | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
+| [`<CrudPage>`](#component-crudpage) | CRUD 主页面 | `crud` 传入 `ui.defineCrud` 生成的资源定义；`data` 传入组件要显示的数据；`permissions` 提供界面判断操作权限用的信息；`form` 设置新建与编辑表单的容器和尺寸；`pagination` 配置分页栏的可用操作和信息；`density` 调整列表行和操作区的紧凑程度；`detailColumns` 限定点击哪几列可打开详情；`showHeader` 控制是否显示页面标题区；`toolbarLeading` 提供工具栏前置内容；`toolbarActions` 提供额外工具栏动作；`card` 配置卡片式列表的呈现；`tableCell` 自定义表格单元格，接收行和列键；`onrowclick` 接收用户点击的行；`tablePreferencesKey` 设置表格偏好键。`sortableColumns` 指定支持排序的列；`nav` 提供列表的导航状态和处理方式；`loading` 显示等待状态；`loaded` 区分首次加载与已完成加载；`error` 设置错误信息或错误样式；`onRetry` 处理加载失败后的重试；`keepPreviousData` 决定刷新时是否继续显示旧数据。 | 列表、表单与资源回调 | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
 | [`<CrudFilterBar>`](#component-crudfilterbar) | 过滤工具栏（搜索 + 多类型过滤 + 重置） | `filterFields` 指定可筛选的字段；`searchValue` 设置当前搜索词；`onsearch` 接收搜索输入或发起的查询；`onfilterchange` 接收筛选条件的变更；`onreset` 处理清空条件。 | 提交查询条件 | `<CrudFilterBar filterFields={filters} onsearch={search} />` |
 | [`<CrudDetailPanel>`](#component-cruddetailpanel) | 详情面板（抽屉/弹窗） | `open` 控制组件是否打开；`item` 传入要显示详情的记录；`fields` 指定显示或收集的字段；`variant` 选择视觉样式或状态；`drawerWidth` 抽屉模式下指定宽度；`modalSize` 弹窗模式下指定尺寸。 | 显示指定记录详情 | `<CrudDetailPanel bind:open={open} item={selected} fields={fields} />` |
 | [`<CrudEditPanel>`](#component-crudeditpanel) | 编辑面板（抽屉/弹窗） | `open` 控制组件是否打开；`fields` 指定显示或收集的字段；`variant` 选择视觉样式或状态；`drawerWidth` 抽屉模式下指定宽度；`modalSize` 弹窗模式下指定尺寸；`onsubmit` 收到表单提交时调用。 | 提交声明的可写字段 | `<CrudEditPanel bind:open={open} fields={fields} onsubmit={save} />` |
@@ -1436,6 +1517,8 @@ await controller.load()
 下图对应 CrudPage 配合 createCrudController 的查询场景。组件显示状态，controller 调用应用提供的数据服务。
 
 客户端列表会向查询传递日期范围的起止键，成功后回填筛选和排序。省略资源默认页大小时，客户端首次查询每页 10 条。用户选择 20 条后，下一次查询与分页栏均使用 20 条。删除前检查受本次确认约束。检查期间可以取消，已取消的检查结果会丢弃。删除请求失败后，确认框保持打开，可在原处重试。
+
+`CrudPage` 的表格视图默认按 `crud.resource.name` 保存列布局和排序。同一资源的多个视图可分别传入 `tablePreferencesKey`，传空串可关闭列设置和存储。只有 `sortableColumns` 声明的列能发起排序。已提交的 `data.filters.sortBy` 优先。重置查询会清除记住的排序并保留列布局，卡片视图不使用表格偏好。
 
 ![CRUD 列表：查询、旧数据和最新响应](../images/function-ui-crud-loading.svg)
 
@@ -1516,6 +1599,7 @@ await controller.load()
   }}
   density='compact'
   detailColumns={['name']}
+  tablePreferencesKey='admin.roles'
   sortableColumns={[
     { key: 'createdAt', label: '创建时间' },
   ]}
@@ -2310,6 +2394,8 @@ import { ui } from '@h-ai/ui'
 
 #### Combobox
 
+多选时 `maxVisibleTags={1}` 只显示首项和剩余数量。`option(item, selected)` 自定义选项，`summary(items)` 可替换多选摘要。两种摘要模式都保留清空入口。
+
 从一组选项中搜索并挑选。开启 `multiple` 后，`carriers` 保存选中的承运商 ID 数组。
 
 ![Combobox 示例截图](../images/ui-component-combobox.png)
@@ -2572,6 +2658,8 @@ import { ui } from '@h-ai/ui'
 
 #### Dropdown
 
+`items[].suffix` 在菜单项右侧显示数量等辅助文字。导出时分别计算当前筛选内的总数和已选数。
+
 将次要操作放在下拉菜单中，打开后选择某项，`onselect` 会接收对应的 `key`。
 
 ![Dropdown 示例截图](../images/ui-component-dropdown.png)
@@ -2695,6 +2783,8 @@ import { ui } from '@h-ai/ui'
 
 #### Popover
 
+使用 `align` 的 `start`、`center` 或 `end` 指定对齐边，`panelClass` 控制宽度与内边距。启用 `nativeTrigger` 时只向 `triggerContent` 传文字或图标，用 `triggerClass` 设置按钮样式，用 `ariaLabel` 命名面板。可在其中组合 `Tabs` 和搜索框，Esc 关闭并恢复焦点。
+
 在触发按钮旁显示一小块相关说明。点击按钮打开，按 Escape 关闭并返回触发位置。
 
 ![Popover 示例截图](../images/ui-component-popover.png)
@@ -2756,7 +2846,7 @@ import { ui } from '@h-ai/ui'
 
 ### 列表、导航和状态
 
-[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline)
+[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline) · [MasterDetail](#component-masterdetail) · [TreeView](#component-treeview) · [LogViewer](#component-logviewer)
 
 <a id="component-accordion"></a>
 
@@ -2845,8 +2935,14 @@ import { ui } from '@h-ai/ui'
   ]
 </script>
 
-<DataTable {data} {columns} keyField='id' />
+<DataTable {data} {columns} keyField='id' preferencesKey='orders' />
 ```
+
+连续点击两次 Customer 表头切换到降序。点击表头右侧的「列设置」，在按钮旁的浮层中取消勾选 Order，把 Status 上移一位。每次调整都会立即生效。点击浮层外、再次点击「列设置」或按 Esc 即可收起。
+
+刷新后表格依次显示 Status、Customer，第一行是 Delivered、Katherine Johnson。至少保留一个数据列，操作列始终固定在右侧。「恢复默认列」会还原列顺序并显示全部列，保留当前排序。
+
+![列设置中隐藏 Order，Status 已移到 Customer 前面](../images/ui-component-datatable-columns.png)
 
 <a id="component-empty"></a>
 
@@ -2871,6 +2967,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-filterbar"></a>
 
 #### FilterBar
+
+`filterSummary` 展示已提交条件或来源，`resultCount` 展示匹配总数。清除来源时只撤销来源条件，搜索草稿仍等用户提交。
 
 把搜索常驻在工具栏，低频条件放进可折叠区。状态有值时 `activeCount` 为 1，点击重置清空状态。
 
@@ -2993,6 +3091,8 @@ import { ui } from '@h-ai/ui'
 
 #### Steps
 
+`current` 表示执行位置，`selected` 表示正在查看的步骤，索引从 0 开始。可为单项设置 `status`（`completed`、`current`、`pending`、`failed`、`skipped`）、`description` 和 `disabled`。启用 `clickable` 后用回车或空格触发 `onchange`，页面保存查看位置和表单草稿。
+
 呈现结账流程的进度。示例的 `current=1` 表示第二步，点击其他步骤时，`onchange` 回传从 0 开始的下标。
 
 ![Steps 示例截图](../images/ui-component-steps.png)
@@ -3011,6 +3111,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-tabletoolbar"></a>
 
 #### TableToolbar
+
+透传 `filterSummary` 和 `resultCount`。`selectedCount` 大于零时显示跨页已选数、`batchActions` 和可选的 `onclearselection`。批量操作独立于查询表单。提交前由宿主检查权限、状态及筛选范围。
 
 集中呈现表格查询和可折叠筛选。修改 `searchValue` 只改变草稿，按 Enter 或点击查询后才调用 `onsearch`。
 
@@ -3083,6 +3185,79 @@ import { ui } from '@h-ai/ui'
   { id: 'packed', title: 'Packed', time: 'Jun 15', completed: true },
   { id: 'dispatch', title: 'Dispatch', description: 'Waiting for the carrier' },
 ]} boxed />
+```
+
+<a id="component-masterdetail"></a>
+
+#### MasterDetail
+
+用 `active` 表示当前记录仍在结果中。容器宽度小于 680 px 时一次显示一栏，返回时触发 `onback`。固定容器高度可让两栏分别滚动。筛选后当前记录消失时清空其键，详情会卸载，列表保持挂载。
+
+![MasterDetail 主从分栏](../images/ui-component-masterdetail.png)
+
+```svelte
+<script lang='ts'>
+  import { MasterDetail } from '@h-ai/ui'
+  const files = ['orders.ts', 'refund.ts', 'shipping.ts']
+  let file = $state(files[0])
+</script>
+
+<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+  {#snippet list()}
+    {#each files as name (name)}
+      <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
+        aria-pressed={file === name} onclick={() => file = name}>{name}</button>
+    {/each}
+  {/snippet}
+  {#snippet detail()}
+    <pre class='p-4'>src/{file}</pre>
+  {/snippet}
+</MasterDetail>
+```
+
+<a id="component-treeview"></a>
+
+#### TreeView
+
+每个 `TreeNode` 用全树唯一的 `id`。单击箭头切换展开，单击名称选择父项或叶项。↑↓ 移动，←→ 收起或展开，回车或空格选择。搜索 `label` 和 `description`，清空搜索后恢复原展开状态。`item` 可自定义节点内容。
+
+![TreeView 层级目录](../images/ui-component-treeview.png)
+
+```svelte
+<script lang='ts'>
+  import { TreeView } from '@h-ai/ui'
+  let selected = $state('orders')
+  let expanded = $state(['src'])
+  const nodes = [{ id: 'src', label: 'src', children: [
+    { id: 'orders', label: 'orders.ts' },
+    { id: 'refund', label: 'refund.ts' },
+  ] }]
+</script>
+
+<TreeView {nodes} searchable bind:selected bind:expanded />
+```
+
+<a id="component-logviewer"></a>
+
+#### LogViewer
+
+按时间顺序追加 `LogEntry`。`level` 取空串、`info`、`warning` 或 `error`。向上滚动会暂停跟随。定位最近错误时仅在有必要时清除过滤。`state` 支持 `pending`、`waiting`、`ready`、`failed`，失败时保留已有日志并可提供 `onretry`。正文按纯文本显示。宿主负责订阅、脱敏和保留条数。
+
+![LogViewer 结构化日志](../images/ui-component-logviewer.png)
+
+```svelte
+<script lang='ts'>
+  import type { LogEntry } from '@h-ai/ui'
+  import { LogViewer } from '@h-ai/ui'
+  let follow = $state(true)
+  const entries: LogEntry[] = [
+    { id: '1', time: '09:12:08', level: 'info', message: 'Build started', source: 'runner' },
+    { id: '2', time: '09:12:39', level: 'error', message: 'Read timeout', attempt: 1 },
+    { id: '3', time: '09:12:44', level: 'info', message: 'Build complete', attempt: 2 },
+  ]
+</script>
+
+<LogViewer {entries} bind:follow />
 ```
 
 <a id="components-mobile"></a>
@@ -3677,6 +3852,8 @@ import { ui } from '@h-ai/ui'
 
 #### CrudPage
 
+表格视图支持 `selection`、`bind:selectedKeys`、`isRowSelectable`、`onselectionchange` 和 `batchActions`。用 `showResultCount` 显示总数，用 `filterSummary` 提供查询上下文。切换筛选条件时由页面决定保留或清除选中键。
+
 按 `ui.defineCrud` 创建的 `crud` 渲染列表与增删改面板，示例的 `controller` 由 `ui.createCrudController(crud)` 创建并负责查询和分页。
 
 ![CrudPage 示例截图](../images/ui-component-crudpage.png)
@@ -3719,6 +3896,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-metriccard"></a>
 
 #### MetricCard
+
+通过 `actions` 在标题旁放置真实链接或按钮，带上筛选范围和返回信息。加载时隐藏操作，卡片内图表仍可独立交互。
 
 展示关键指标及趋势，`trend={12.8}` 显示为 `+12.8%`，趋势颜色由业务语义决定。
 
@@ -3844,6 +4023,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+将 `CodeWorkspaceSearchHit` 传给 `target`，用 `node`、`ancestors`、`range` 从外部打开文件并定位。重复定位传入新对象，保持 `source` 稳定。首次传入 `target` 优先于 `initialFile`。版本不一致时跳过旧范围。`onlocationchange(file, range)` 回传活动文件和范围，取消选区时范围为 `null`。关闭全部标签时文件也为 `null`。
 
 通过宿主的 `source` 浏览只读源码。实现 `listChildren` 和 `readFile` 加载目录与文件，并传入文件节点 `readme` 作为初始标签。
 

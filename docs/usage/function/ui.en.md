@@ -410,8 +410,11 @@ Pass loaded records and column definitions. Application callbacks load data when
 | --- | --- | --- | --- | --- |
 | [`<Card>`](#component-card) | Title and content | `title` sets the title. `bordered` toggles the border. `shadow` sets the shadow. `padding` sets the inner spacing. | Title and content | `<Card title='Order'>Order 42</Card>` |
 | [`<JsonViewer>`](#component-jsonviewer) | Expandable JSON | `value` supplies the current value and can be bound when supported. `defaultExpandedDepth` sets the initially expanded JSON depth. `maxScalarLength` limits the scalar preview length. `showCopy` toggles the copy button. `onCopy` handles the copy action. | Expandable JSON | `<JsonViewer value={{ status: 'pending' }} />` |
-| [`<DataTable>`](#component-datatable) | Rows rendered by columns; host loads data | `data` provides the data to display. `columns` defines display and sorting for each column. `keyField` chooses the field that uniquely identifies a row. `loading` shows a pending state. `sortKey` sets the active sort column. `sortDir` sets the active sort direction. `onsort` receives the requested sorting change. `cell` customizes table cell content. `onrowclick` receives the row the user clicked. [field table](#datatable-options) | Rows rendered by columns; host loads data | `<DataTable data={rows} {columns} keyField='id' />` |
+| [`<DataTable>`](#component-datatable) | Rows rendered by columns; host loads data | `data` provides the data to display. `columns` defines display and sorting for each column. `keyField` chooses the field that uniquely identifies a row. `preferencesKey` enables column settings and remembers choices. `loading` shows a pending state. `sortKey` sets the active sort column. `sortDir` sets the active sort direction. `onsort` receives the requested sorting change. `cell` customizes table cell content. `onrowclick` receives the row the user clicked. [field table](#datatable-options) | Rows rendered by columns; host loads data | `<DataTable data={rows} {columns} keyField='id' />` |
 | [`<Accordion>`](#component-accordion) | Expand and collapse supplied content | `items` supplies the items in display order. | Expand and collapse supplied content | `<Accordion items={accordionItems} />` |
+| [`<MasterDetail>`](#component-masterdetail) | List and detail | `list`, `detail`, `empty`, `active`, `onback` | Return to the list on small screens | `<MasterDetail {list} {detail} bind:active />` |
+| [`<TreeView>`](#component-treeview) | Tree navigation | `nodes`, `selected`, `expanded`, `query`, `searchable`, `item`, `onselect` | Keep matching paths visible | `<TreeView {nodes} searchable bind:selected />` |
+| [`<LogViewer>`](#component-logviewer) | Structured logs | `entries`, `state`, `follow`, `level`, `query`, `onretry` | Follow or jump to the latest error | `<LogViewer {entries} bind:follow />` |
 | [`<Timeline>`](#component-timeline) | Timeline in supplied order | `items` supplies the items in display order. | Timeline in supplied order | `<Timeline items={timelineItems} />` |
 | [`<Tabs>`](#component-tabs) | Tab selection updates activeTab | `items` supplies the items in display order. `active` selects the active item. `type` selects the input or display type. `size` sets the component size. `lazy` defers rendering a pane until it is first opened. `onactivate` runs the first time a tab is activated. | Tab selection updates activeTab | `<Tabs items={tabItems} bind:active={activeTab} />` |
 | [`<Pagination>`](#component-pagination) | Three pages; navigation updates page | `page` sets the current page, starting at 1. `total` supplies the total number of matching records. `pageSize` sets the number of records per page. `showTotal` shows the total record count. `showJumper` shows the page jump input. `showSizeChanger` shows the page size selector. `showPageInfo` shows page information. `showFirstLast` shows first and last page buttons. [field table](#pagination-options) | Three pages; navigation updates page | `<Pagination total={42} pageSize={20} bind:page />` |
@@ -437,8 +440,86 @@ Numeric fields with a camel-case `At` or snake-case `_at` suffix are shown as mi
 | `columns[].sortable` | `boolean` | Off | Enables sorting via the column heading. Without `onsort`, only the current `data` is sorted. |
 | `columns[].render` | `(item: T) => string` | Field value | Receives the row and formats cell text. A `cell` snippet takes over rendering when supplied. |
 | `columns[].onclick` | `(item: T) => void` | Unset | Receives the corresponding row when its cell in this column is clicked. |
+| `selection` | `single` / `multiple` | Off | Add a single or multiple selection column on the left. The header toggles eligible rows on this page and shows partial selection. |
+| `selectedKeys` | `(string \| number)[]` | `[]` | Bind with `bind:selectedKeys` to keep keys from other pages. Use a stable, unique string or number for `keyField`. Selections stay out of table preferences. |
+| `isRowSelectable` | `(row: T) => boolean` | All eligible | Return `false` to disable a row and exclude it from select all. |
+| `onselectionchange` | `(keys) => void` | Optional | Receives all selected keys after each change. Checking a row does not call `onrowclick`. |
+| `preferencesKey` | `string` | Off when omitted or empty | Give each table a stable key to enable Column settings and remember sorting, column order and visibility in the browser. [Storage example](../data/ui.en.md#table-preferences) |
 | `sortKey / sortDir` | `string` / `asc` / `desc` / `null` | Unsorted | Control the active sorting when `onsort` is supplied. |
 | `onsort` | `(key, dir) => void` | Table sorts the current data | When supplied, the host receives sort requests and passes in the updated rows. The table leaves their order intact. |
+
+The table restores preferences on the client when it mounts or its key changes. Each column needs a unique string representation of its `key`. The table ignores removed columns and appends new ones in declaration order. If the browser blocks storage, changes still apply to the current component.
+
+In controlled mode, the host’s `sortKey` and `sortDir` take priority. If the host omits `sortKey` and the saved column still supports sorting, the table calls `onsort(key, dir)` once to restore it. This can trigger an extra query.
+
+<a id="table-sort-storage"></a>
+
+#### Restore the sort before the first request
+
+For a server-paginated user list, read the saved sort on the client before loading the first page. Give explicit sort options priority. Use the same field and direction for the request and the table’s `sortKey` and `sortDir`. Pass the same `preferencesKey` to `DataTable`.
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ui.readTableSort` | Read a saved sort | Table key and array of allowed fields, both required | Returns `{ key, dir }` or `undefined` if the sort is missing, invalid, disallowed or inaccessible | `ui.readTableSort('users', ['username', 'createdAt'])` |
+| `ui.clearTableSort` | Clear only the sort | Table key, required | Returns `true` on a successful write and `false` for a blank key or a failed write | `ui.clearTableSort('users')` |
+
+```ts
+import { ui } from '@h-ai/ui'
+
+const preferencesKey = 'users'
+const sortableKeys = ['username', 'createdAt'] as const
+const defaults = { key: 'createdAt', dir: 'desc' } as const
+type UserSort = { key: typeof sortableKeys[number], dir: 'asc' | 'desc' }
+
+export function initialQuery(explicit?: UserSort) {
+  const sort = explicit ?? ui.readTableSort(preferencesKey, sortableKeys) ?? defaults
+  return { page: 1, sortBy: sort.key, sortDirection: sort.dir }
+}
+
+export function resetQuery() {
+  ui.clearTableSort(preferencesKey)
+  return initialQuery(defaults)
+}
+```
+
+On reset, reload page one with the returned parameters and update the controlled header. The current query can still use the default sort if storage is unavailable. Clearing the sort keeps column order and visibility. Resetting columns keeps the sort. See [stored table preferences](../data/ui.en.md#table-preferences).
+
+<a id="table-selection"></a>
+
+#### Select rows across pages
+
+The header covers eligible rows on this page. Select ORD-42 and then toggle the header. Archived rows remain disabled. Replace `data` on page changes and keep `selectedKeys`. Count selected matches by intersecting results with the keys. With server pagination, let the application query compute this count. Supply batch controls through `batchActions`.
+
+![Select rows across pages](../images/ui-component-table-selection.en.png)
+
+```svelte
+<script lang='ts'>
+  import { DataTable, TableToolbar } from '@h-ai/ui'
+  let selectedKeys = $state<(number | string)[]>([])
+  const data = [
+    { id: 'ORD-42', status: 'Open' },
+    { id: 'ORD-43', status: 'Open' },
+    { id: 'ORD-44', status: 'Archived' },
+  ]
+  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+</script>
+
+<TableToolbar searchable={false} selectedCount={selectedKeys.length}
+  resultCount={data.length} onclearselection={() => selectedKeys = []} />
+<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
+  isRowSelectable={row => row.status !== 'Archived'} />
+```
+
+<a id="admin-workflows"></a>
+
+#### Combine components in an admin workspace
+
+- **Dashboard and permission counts** Dashboard cards use `MetricCard` and link to lists when access is granted. On the permissions page, distinguish total matches from page counts. Use `Popover` for the breakdown by resource and action on this page.
+- **Roles and permissions** In a role’s details, search the permission directory with `TreeView`. `MasterDetail` lists the permissions in the current group. Switching groups leaves access grants unchanged.
+- **Users and audit records** Use `filterSummary` for the applied filters and their source, and `resultCount` for the number of matches. Remove one filter while keeping edits to other fields for the next search.
+- **Read events** Select rows on the current page with `DataTable`. Use `LogViewer` in a `Drawer` to read them oldest first. Clear the selection when results change. Omit raw details, query strings and fragments from the summary.
+
+![Permission groups and role details in the Chinese admin console](../images/ui-admin-roles.png)
 
 <a id="pagination-options"></a>
 
@@ -1163,7 +1244,7 @@ Resource definitions connect list, create, update and delete callbacks; controll
 | `ui.createCrudController(crud, options?)` | Manage record loading, navigation and query state | `crud` is the definition returned by `ui.defineCrud`. `options` configures initial loading, retention of old data and URL syncing. See [controller fields](#crud-controller-options). | `controller data/nav/loading/loaded/error/load/reload` | `ui.createCrudController(crud, { autoLoad: false })` |
 | `ui.mapPaginated(result, map)` | Map page items while retaining pagination metadata | `result` is the original page. `map` receives each item and its index and transforms only `items`. | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | Connect CRUD state to browser navigation | No arguments. | `NavAdapter` | `ui.createBrowserNavAdapter()` |
-| [`<CrudPage>`](#component-crudpage) | List, forms and resource callbacks | `crud` passes the resource definition from `ui.defineCrud`. `data` provides the data to display. `permissions` supplies permission information used by the UI. `form` configures the container and size for create/edit forms. `pagination` configures controls and information in the pager. `density` sets the density of rows and controls. `detailColumns` limits which columns open details when clicked. `showHeader` toggles the page header. `toolbarLeading` supplies leading toolbar content. `toolbarActions` supplies additional toolbar actions. `card` configures the card list layout. `tableCell` customizes a cell using its row and column key. `onrowclick` receives the row the user clicked. `sortableColumns` selects the sortable columns. `nav` supplies the list navigation adapter. `loading` shows a pending state. `loaded` distinguishes an initial load from a completed load. `error` supplies an error message or state. `onRetry` handles retry after a failed load. `keepPreviousData` controls whether old data stays visible during refresh. | List, forms and resource callbacks | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
+| [`<CrudPage>`](#component-crudpage) | List, forms and resource callbacks | `crud` passes the resource definition from `ui.defineCrud`. `data` provides the data to display. `permissions` supplies permission information used by the UI. `form` configures the container and size for create/edit forms. `pagination` configures controls and information in the pager. `density` sets the density of rows and controls. `detailColumns` limits which columns open details when clicked. `showHeader` toggles the page header. `toolbarLeading` supplies leading toolbar content. `toolbarActions` supplies additional toolbar actions. `card` configures the card list layout. `tableCell` customizes a cell using its row and column key. `onrowclick` receives the row the user clicked. `tablePreferencesKey` sets the table preference key. `sortableColumns` selects the sortable columns. `nav` supplies the list navigation adapter. `loading` shows a pending state. `loaded` distinguishes an initial load from a completed load. `error` supplies an error message or state. `onRetry` handles retry after a failed load. `keepPreviousData` controls whether old data stays visible during refresh. | List, forms and resource callbacks | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
 | [`<CrudFilterBar>`](#component-crudfilterbar) | Submits query criteria | `filterFields` sets which fields can be filtered. `searchValue` sets the current search text. `onsearch` receives search input or the submitted query. `onfilterchange` receives filter changes. `onreset` handles reset. | Submits query criteria | `<CrudFilterBar filterFields={filters} onsearch={search} />` |
 | [`<CrudDetailPanel>`](#component-cruddetailpanel) | Displays selected record | `open` controls whether it is open. `item` supplies the record to display. `fields` selects the fields to display or collect. `variant` selects the visual style or state. `drawerWidth` sets the width in drawer mode. `modalSize` sets the size in modal mode. | Displays selected record | `<CrudDetailPanel bind:open={open} item={selected} fields={fields} />` |
 | [`<CrudEditPanel>`](#component-crudeditpanel) | Submits declared writable fields | `open` controls whether it is open. `fields` selects the fields to display or collect. `variant` selects the visual style or state. `drawerWidth` sets the width in drawer mode. `modalSize` sets the size in modal mode. `onsubmit` runs on form submission. | Submits declared writable fields | `<CrudEditPanel bind:open={open} fields={fields} onsubmit={save} />` |
@@ -1218,6 +1299,8 @@ Creation does not query. After `load()`, `controller.data.items` is `[{ id: "j1"
 This follows CrudPage with createCrudController. The component displays state while the controller calls the application-provided data service.
 
 The client controller sends both date-range bounds to the query and restores filters and sorting after success. With no resource page size configured, the initial client query uses 10 rows. Choosing 20 uses 20 for the request and the paginator. A delete check belongs to the pending confirmation. The user can dismiss the dialog while the check is pending, which discards its result. A delete request failure leaves the dialog open for retry.
+
+The table view in `CrudPage` remembers settings by `crud.resource.name` by default. Pass a distinct `tablePreferencesKey` for each view of the same resource, or an empty string to disable column settings and storage. Only columns in `sortableColumns` support sorting. The committed `data.filters.sortBy` takes priority. Resetting the query clears the saved sort and keeps the column layout. Card views ignore table preferences.
 
 ![CRUD lists: query, previous data and latest response](../images/function-ui-crud-loading.en.svg)
 
@@ -1278,6 +1361,7 @@ The demo list callback returns one Ada record; it does not make an HTTP request 
   }}
   density='compact'
   detailColumns={['name']}
+  tablePreferencesKey='admin.roles'
   sortableColumns={[
     { key: 'createdAt', label: 'Created' },
   ]}
@@ -1984,6 +2068,8 @@ Show an interactive month calendar with an earliest delivery date. Create the da
 
 #### Combobox
 
+In multiple mode, `maxVisibleTags={1}` shows the first tag and a count. Use `option(item, selected)` to render an option and `summary(items)` to replace the tags. Both summary modes keep a clear button.
+
 Search a list and pick one or more matching options. With `multiple` enabled, `carriers` holds the array of selected IDs.
 
 ![Combobox Preview](../images/ui-component-combobox.png)
@@ -2246,6 +2332,8 @@ Show order details alongside a list. Bind `open` for visibility and use `positio
 
 #### Dropdown
 
+`items[].suffix` displays a count or hint on the right. For export, count all matches and selected matches separately.
+
 Put secondary actions in a menu. After the menu opens, selecting an action passes its `key` to `onselect`.
 
 ![Dropdown Preview](../images/ui-component-dropdown.png)
@@ -2369,6 +2457,8 @@ Open a details modal over the current page. Bind `open` to keep the host in sync
 
 #### Popover
 
+Set `align` to `start`, `center` or `end` and use `panelClass` for width and padding. With `nativeTrigger`, put only text or icons in `triggerContent`, style the button with `triggerClass` and name the panel with `ariaLabel`. Combine `Tabs` and search inside. Escape closes the panel and restores focus.
+
 Show a short explanation next to its trigger. Click the button to open it, and press Escape to close it and return focus.
 
 ![Popover Preview](../images/ui-component-popover.png)
@@ -2430,7 +2520,7 @@ Give a button a short hint on hover or keyboard focus. Set `portal` when a scrol
 
 ### Lists, navigation and status
 
-[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline)
+[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline) · [MasterDetail](#component-masterdetail) · [TreeView](#component-treeview) · [LogViewer](#component-logviewer)
 
 <a id="component-accordion"></a>
 
@@ -2519,8 +2609,14 @@ Display records in columns. Specify a unique `id` for each row and click a sorta
   ]
 </script>
 
-<DataTable {data} {columns} keyField='id' />
+<DataTable {data} {columns} keyField='id' preferencesKey='orders' />
 ```
+
+Click Customer twice to sort in descending order. Click Column settings on the right of the header. In the popover next to the button, uncheck Order and move Status up one position. Changes take effect immediately. Click outside the popover, click Column settings again, or press Esc to close it.
+
+Reload the page. The columns now read Status, Customer and the first row shows Delivered, Katherine Johnson. At least one data column stays visible. The actions column stays fixed on the right. Reset columns shows all columns in their original order and keeps the current sort.
+
+![Order hidden and Status moved above Customer in Column settings](../images/ui-component-datatable-columns.en.png)
 
 <a id="component-empty"></a>
 
@@ -2545,6 +2641,8 @@ Explain an empty order list and use the `action` snippet to offer a way to creat
 <a id="component-filterbar"></a>
 
 #### FilterBar
+
+Use `filterSummary` for applied criteria or the source and `resultCount` for matches. Removing the source should preserve manual criteria and leave drafts unsubmitted.
 
 Keep search visible while grouping optional filters in a collapsible panel. The status contributes to `activeCount`, and Reset clears it.
 
@@ -2667,6 +2765,8 @@ Reserve space for a heading and text while the order summary loads. The host rep
 
 #### Steps
 
+`current` tracks execution and `selected` tracks inspection. Both are zero-based. Each item can specify `status` (`completed`, `current`, `pending`, `failed`, `skipped`), `description` and `disabled`. With `clickable`, Enter or Space calls `onchange`. Keep the inspected step and form drafts in the page.
+
 Show checkout progress. `current=1` starts at the second step, and `onchange` receives the zero-based index of a clicked step.
 
 ![Steps Preview](../images/ui-component-steps.png)
@@ -2685,6 +2785,8 @@ Show checkout progress. `current=1` starts at the second step, and `onchange` re
 <a id="component-tabletoolbar"></a>
 
 #### TableToolbar
+
+Pass `filterSummary` and `resultCount` as for `FilterBar`. A positive `selectedCount` shows the cross-page count, `batchActions` and optional `onclearselection` outside the query form. Check permissions, state and scope in the host before submitting.
 
 Group table search and collapsible filters in one toolbar. Changes to `searchValue` stay in the draft until Enter or the search button calls `onsearch`.
 
@@ -2757,6 +2859,79 @@ Show order events in sequence. Mark completed milestones with `completed` and de
   { id: 'packed', title: 'Packed', time: 'Jun 15', completed: true },
   { id: 'dispatch', title: 'Dispatch', description: 'Waiting for the carrier' },
 ]} boxed />
+```
+
+<a id="component-masterdetail"></a>
+
+#### MasterDetail
+
+Set `active` while the current record is in the results. Below 680 px of container width the panes appear one at a time. Back calls `onback`. Set a height for independent scrolling. Clear the current key if filtering removes the record. The list stays mounted when the detail closes.
+
+![MasterDetail List and detail](../images/ui-component-masterdetail.png)
+
+```svelte
+<script lang='ts'>
+  import { MasterDetail } from '@h-ai/ui'
+  const files = ['orders.ts', 'refund.ts', 'shipping.ts']
+  let file = $state(files[0])
+</script>
+
+<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+  {#snippet list()}
+    {#each files as name (name)}
+      <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
+        aria-pressed={file === name} onclick={() => file = name}>{name}</button>
+    {/each}
+  {/snippet}
+  {#snippet detail()}
+    <pre class='p-4'>src/{file}</pre>
+  {/snippet}
+</MasterDetail>
+```
+
+<a id="component-treeview"></a>
+
+#### TreeView
+
+Give each `TreeNode` a unique `id`. Click the chevron to expand or the label to select a branch or leaf. Use ↑↓ to move, ←→ to collapse or expand, and Enter or Space to select. Search covers `label` and `description`. Clearing it restores expansion. Customize rows with `item`.
+
+![TreeView Tree navigation](../images/ui-component-treeview.en.png)
+
+```svelte
+<script lang='ts'>
+  import { TreeView } from '@h-ai/ui'
+  let selected = $state('orders')
+  let expanded = $state(['src'])
+  const nodes = [{ id: 'src', label: 'src', children: [
+    { id: 'orders', label: 'orders.ts' },
+    { id: 'refund', label: 'refund.ts' },
+  ] }]
+</script>
+
+<TreeView {nodes} searchable bind:selected bind:expanded />
+```
+
+<a id="component-logviewer"></a>
+
+#### LogViewer
+
+Append `LogEntry` records in chronological order. Use an empty string, `info`, `warning` or `error` for `level`. Scroll up to pause following. Jumping to the latest error clears filters only when needed. `state` accepts `pending`, `waiting`, `ready` and `failed`. A failure preserves earlier entries and can offer `onretry`. Messages render as plain text. The host controls subscriptions, redaction and retention.
+
+![LogViewer Structured logs](../images/ui-component-logviewer.en.png)
+
+```svelte
+<script lang='ts'>
+  import type { LogEntry } from '@h-ai/ui'
+  import { LogViewer } from '@h-ai/ui'
+  let follow = $state(true)
+  const entries: LogEntry[] = [
+    { id: '1', time: '09:12:08', level: 'info', message: 'Build started', source: 'runner' },
+    { id: '2', time: '09:12:39', level: 'error', message: 'Read timeout', attempt: 1 },
+    { id: '3', time: '09:12:44', level: 'info', message: 'Build complete', attempt: 2 },
+  ]
+</script>
+
+<LogViewer {entries} bind:follow />
 ```
 
 <a id="components-mobile"></a>
@@ -3351,6 +3526,8 @@ Collect a search term and draft filters, then let the app’s `runQuery` read th
 
 #### CrudPage
 
+The table view supports `selection`, `bind:selectedKeys`, `isRowSelectable`, `onselectionchange` and `batchActions`. Enable `showResultCount` for totals and supply `filterSummary` for context. The page decides whether to clear selected keys when filters change.
+
 Render a resource list and its create, edit, and delete flows from `crud` defined by `ui.defineCrud`, with the `controller` from `ui.createCrudController(crud)` handling queries and pagination.
 
 ![CrudPage Preview](../images/ui-component-crudpage.png)
@@ -3393,6 +3570,8 @@ Arrange metric and report cards in a responsive grid, with `columns` setting the
 <a id="component-metriccard"></a>
 
 #### MetricCard
+
+Use `actions` for a link or button beside the title. Carry filters and a return destination with it. Loading hides the action. Embedded charts retain their interactions.
 
 Show a key metric and its trend, displaying `trend={12.8}` as `+12.8%` with color chosen for its business meaning.
 
@@ -3518,6 +3697,8 @@ Preview and edit a selected artifact. Supply the artifact list and the host’s 
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+Pass a `CodeWorkspaceSearchHit` to `target` with `node`, `ancestors` and `range` to navigate externally. Use a new object for repeated requests and keep `source` stable. An initial target takes precedence over `initialFile`. A version mismatch skips the obsolete range. `onlocationchange(file, range)` reports the active file and range, with `null` for a cleared selection. Closing all tabs also sets the file to `null`.
 
 Browse read-only source through a host-provided `source`. Implement `listChildren` and `readFile` to load the tree and files, and pass the `readme` file node as the initial tab.
 

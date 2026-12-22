@@ -244,7 +244,7 @@ const p = ui.usePlatform()
 
 使用 `BareButton` 触发弹出内容时，通过 `ariaHasPopup` 声明内容类型，通过 `ariaExpanded` 同步宿主管理的展开状态。未传时省略原生属性，显式 `false` 保留。弹层开关和焦点由宿主管理。
 
-### 组合组件（Compounds，36 个）
+### 组合组件（Compounds）
 
 由原子组件 + Bits UI headless 交互组合。
 
@@ -256,8 +256,13 @@ const p = ui.usePlatform()
 | `FormField`  | `label`, `for`, `colSpan`, `labelPosition`, `error`, `hint`, `required`                       | 表单字段      |
 | `Modal`      | `open`, `title`, `size`, `closeOnBackdrop`                         | 模态框，内置对话框语义、焦点约束和关闭后焦点恢复 |
 | `Drawer`     | `open`, `position`, `size`, `width`, `resizable`, `widthStorageKey` | 可选拖动并记忆宽度的抽屉 |
-| `DataTable`  | `data`, `columns`, `keyField`, `sortKey`, `sortDir`, `onsort`, snippet slots | 数据表格（列定义 `sortable` 可排序） |
-| `Combobox`   | `options`, `value`, `multiple`, `placeholder`, `error`, `onchange` | 可搜索选择    |
+| `DataTable`  | `data`, `columns`, `keyField`, `selection`, `selectedKeys`, `isRowSelectable`, `preferencesKey`, `sortKey`, `sortDir`, `onsort`, snippet slots | `sortable` 开启表头排序。指定稳定的 `preferencesKey` 可记住列设置与排序。 |
+| `Combobox` | `options`, `value`, `multiple`, `option`, `summary`, `maxVisibleTags`, `onchange` | 自定义选项和多选摘要，折叠标签时仍可清空 |
+| `TableToolbar` / `FilterBar` | `filterSummary`, `resultCount` | 展示已提交的来源、条件和结果数 |
+| `MasterDetail` | `list`, `detail`, `empty`, `active`, `onback` | 窄容器单栏导航，返回后保留列表位置 |
+| `TreeView` | `nodes`, `searchable`, `query`, `expanded`, `selected`, `item`, `onselect` | 搜索保留祖先，父节点也可选 |
+| `Steps` | `items`, `current`, `selected`, `clickable`, `onchange` | 执行位置独立于查看位置，单项支持 status、description、disabled |
+| `LogViewer` | `entries`, `query`, `level`, `follow`, `state`, `onretry` | 筛选纯文本日志、跟随末尾、定位最近错误 |
 | `Calendar`   | `value`, `minValue`, `maxValue`                                    | 独立日历      |
 | `DatePicker` | `value`, `minValue`, `maxValue`, `error`, `ariaLabel`                           | 日期输入+弹出 |
 | `ScheduleInput` | `config`, `value`, `valid`, `name`, `required`, `disabled` | IANA 时区的分钟调度输入，可选五段 Cron |
@@ -272,6 +277,28 @@ const p = ui.usePlatform()
 从 `@h-ai/ui` 接入 `ScheduleInput`，将 `x-hai-input` 经 `ui.normalizeScheduleInputConfig` 后用于 `config`。日期时间模式复用 Select 选择两位数小时（00–23）和分钟（00–59）。默认北京时间，明确指定其他 IANA 时区可得到对应日期的 UTC 偏移。通过 `name` 提交 ISO 或五段 Cron 字符串。纯 Node schema 处理可导入 `@h-ai/ui/components/compounds/schedule-input`。
 
 滚动或裁剪容器中的 `Dropdown` 使用默认 `click` 或 `hover` 触发，菜单挂载到 `body`。由调用方控制开关时，使用 `trigger='manual'`，通过 `class` 切换 `dropdown-open` 显示内联菜单。`Popover` 默认挂载到 `body`，`click` 模式下键盘打开后焦点进入面板，Escape 关闭并返回触发控件。
+
+#### 表格偏好
+
+独立表格传入非空的 `preferencesKey` 后，点击表头「列设置」即可在按钮旁打开浮层。勾选显隐、上下移动和恢复默认列都立即生效。点击外部、再次点击按钮或按 Esc 收起浮层。至少保留一列，操作列固定。按稳定、唯一的列 `key` 恢复顺序、显隐和排序，新增列追加在末尾。相同来源和键共享浏览器偏好，需要区分账号或视图时分别指定非敏感键。列显隐只改变展示，宿主仍应按权限提供数据。
+
+未传 `onsort` 时只对传入的 `data` 排序。受控表格优先采用传入的 `sortKey` 和 `sortDir`，无 `sortKey` 时会通过 `onsort` 请求恢复一次仍可排序的字段，可能触发额外查询。存储不可用时可在当前组件内操作。
+
+受控列表要让首次查询就采用本地偏好，在发请求前从 `@h-ai/ui` 读取 `ui.readTableSort('orders', ['createdAt', 'amount'] as const)`。只传后端允许的字段，返回 `{ key, dir }` 或 `undefined`。显式路由排序优先，其次是通过校验的偏好，最后是业务默认值。把同一组排序传给请求和 DataTable。重置时调用 `ui.clearTableSort('orders')`，同步恢复受控字段和方向，从第一页重新查询。返回值表示存储写入是否成功。两个方法都使用表格的 `preferencesKey`。
+
+#### 列表选择与详情
+
+`DataTable` 和 `CrudPage` 表格模式可传 `selection='single'` 或 `selection='multiple'`，用 `bind:selectedKeys` 保存跨页键，或通过 `onselectionchange` 接收完整集合。行键使用稳定、唯一的字符串或数字。表头只控制本页可选行，`isRowSelectable` 返回 false 时禁用。行选择不写入浏览器。应用决定换条件时是否清空、筛选内勾选数量和批量操作权限。
+
+`TableToolbar` 传 `selectedCount`、`batchActions`、`onclearselection`。使用 `CrudPage` 时传 `batchActions`，计数和清空已接入，可开启 `showResultCount`。用 `filterSummary` 展示已提交条件，清除来源时保留手动条件。导出范围可在 `Dropdown` 的 `items[].suffix` 中分别显示数量。
+
+FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在请求成功后更新。移除一项从已生效的条件重新查询，保留其他草稿。分页可用 `showTotal={false}` 避免重复计数。审计页可将本页或所选记录按时间正序映射为 LogEntry，在 Drawer 中用 LogViewer 阅读。切换结果后清空所选键。资源路径去除查询参数和片段，详情单独按权限查看。
+
+列表与详情共用 `MasterDetail`，限制容器高度后两侧独立滚动。当前键与勾选键分开维护，结果中找不到当前项时关闭详情。历史版本先用 `Drawer`、`DataTable` 和 `Timeline` 组合，选择历史值只更新草稿。多列跨页添加用抽屉与分页。
+
+`TreeView` 的 `TreeNode.id` 在整棵树中唯一。搜索名称和描述时临时展开匹配路径。字段选择可组合 `Popover`、`Tabs` 和搜索框或目录，传 `align='end'`、`panelClass`、`ariaLabel`。启用 `nativeTrigger` 时 `triggerContent` 只放图标或文字，按钮样式用 `triggerClass`。
+
+执行日志用 `Steps.current` 标记运行位置，`selected` 控制查看位置。按时间顺序提供已脱敏的 `LogEntry[]`，级别用 `info`、`warning`、`error`。等待执行、等待日志、就绪和加载失败分别使用 `pending`、`waiting`、`ready`、`failed`。应用负责订阅、保留条数、取消和重试。
 
 #### 移动端组合组件（7 个）
 
@@ -342,6 +369,8 @@ const p = ui.usePlatform()
 内置中英日文翻译的业务场景组件。
 
 #### 代码工作区
+
+需要从外部定位时传 `target: CodeWorkspaceSearchHit`，保留同一个 `source`。每次请求创建新目标对象，文件节点带上版本、祖先路径和范围。复用已打开的标签，版本不符时跳过旧范围。用 `onlocationchange(file, range)` 同步当前文件与选区，清空选区时范围为 null，关闭所有标签时文件也为 null。
 
 `CodeWorkspace` 提供异步文件树、只读 Monaco 代码区和可选的检查面板。从 `@h-ai/ui/components/scenes/code/index` 导入组件和类型。
 
@@ -547,7 +576,8 @@ const p = ui.usePlatform()
 | `toolbarActions` | 工具栏业务操作 snippet |
 | `card` | 卡片列表项渲染 snippet；仍复用分页和独立滚动容器 |
 | `detailColumns` | 点击后打开详情抽屉的列 key，例如 `['title']` |
-| `sortableColumns` | 可执行服务端排序的列；为空时使用全部列表列 |
+| `sortableColumns` | 只声明后端支持的排序字段。为空时不显示排序按钮。 |
+| `tablePreferencesKey` | 表格视图默认按 `crud.resource.name` 记忆选择。可传独立键，传空串关闭。查询重置清除记住的排序，保留列布局。 |
 | `loading` / `loaded` / `error` / `onRetry` / `keepPreviousData` | 受控加载态：仅 `loaded && total===0` 显示空状态；首次显示查询中；失败显示错误+重试；`keepPreviousData`（默认 true）失败保留旧数据 |
 
 注意：`CrudPage` 会占满父级可用高度；表格无论是否有数据都会撑满剩余空间，仅数据区滚动，表头和分页栏固定。

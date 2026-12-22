@@ -414,8 +414,11 @@ const fallback = ui.resolveErrorPreset(undefined)
 | --- | --- | --- | --- | --- |
 | [`<Card>`](#component-card) | 見出しと内容 | `title` はタイトル。`bordered` は枠線の表示を切り替え。`shadow` は影。`padding` はコンテンツの内側の余白。 | 見出しと内容 | `<Card title='Order'>Order 42</Card>` |
 | [`<JsonViewer>`](#component-jsonviewer) | 展開可能な JSON | `value` は現在値を指定。対応時は双方向バインド可。`defaultExpandedDepth` はJSON ツリーを最初に展開する深さ。`maxScalarLength` は個々のスカラー値のプレビュー長を制限。`showCopy` はコピーのボタンを切り替え。`onCopy` はコピー操作を処理。 | 展開可能な JSON | `<JsonViewer value={{ status: 'pending' }} />` |
-| [`<DataTable>`](#component-datatable) | 列に従い rows を表示 | `data` は表示するデータ。`columns` は列ごとの表示方法と並べ替えを定義。`keyField` は各行の一意キーとなるフィールド。`loading` は処理中の状態を表示。`sortKey` は現在の並べ替え列。`sortDir` は現在の並べ替え方向。`onsort` は利用者が指定した並べ替えの変更を受け取る。`cell` はセルの表示内容を変更。`onrowclick` は利用者がクリックした行を受け取る。 [フィールド表](#datatable-options) | 列に従い rows を表示 | `<DataTable data={rows} {columns} keyField='id' />` |
+| [`<DataTable>`](#component-datatable) | 列に従い rows を表示 | `data` は表示するデータ。`columns` は列ごとの表示方法と並べ替えを定義。`keyField` は各行の一意キーとなるフィールド。`preferencesKey` で列の設定と保存を有効化。 `loading` は処理中の状態を表示。`sortKey` は現在の並べ替え列。`sortDir` は現在の並べ替え方向。`onsort` は利用者が指定した並べ替えの変更を受け取る。`cell` はセルの表示内容を変更。`onrowclick` は利用者がクリックした行を受け取る。 [フィールド表](#datatable-options) | 列に従い rows を表示 | `<DataTable data={rows} {columns} keyField='id' />` |
 | [`<Accordion>`](#component-accordion) | 指定内容を開閉 | `items` は表示順の項目一覧。 | 指定内容を開閉 | `<Accordion items={accordionItems} />` |
+| [`<MasterDetail>`](#component-masterdetail) | 一覧と詳細 | `list`, `detail`, `empty`, `active`, `onback` | 狭い画面では一覧に戻れる | `<MasterDetail {list} {detail} bind:active />` |
+| [`<TreeView>`](#component-treeview) | 階層ツリー | `nodes`, `selected`, `expanded`, `query`, `searchable`, `item`, `onselect` | 検索結果の親も表示 | `<TreeView {nodes} searchable bind:selected />` |
+| [`<LogViewer>`](#component-logviewer) | 構造化ログ | `entries`, `state`, `follow`, `level`, `query`, `onretry` | 最新行の追尾とエラーへの移動 | `<LogViewer {entries} bind:follow />` |
 | [`<Timeline>`](#component-timeline) | 指定順のタイムライン | `items` は表示順の項目一覧。 | 指定順のタイムライン | `<Timeline items={timelineItems} />` |
 | [`<Tabs>`](#component-tabs) | タブ選択で activeTab を更新 | `items` は表示順の項目一覧。`active` は現在選択中の項目。`type` は入力または表示の種類。`size` はコンポーネントのサイズ。`lazy` は初めて開くまで内容の描画を遅延。`onactivate` はタブが初めて有効になったときに呼び出す。 | タブ選択で activeTab を更新 | `<Tabs items={tabItems} bind:active={activeTab} />` |
 | [`<Pagination>`](#component-pagination) | 全3ページ、page を更新 | `page` は1 から始まる現在のページ番号。`total` は該当するレコードの総件数。`pageSize` はページごとの件数。`showTotal` はレコードの総件数を表示。`showJumper` はページ移動用の入力欄を表示。`showSizeChanger` はページサイズの選択欄を表示。`showPageInfo` はページ情報を表示。`showFirstLast` は先頭・最終ページのボタンを表示。 [フィールド表](#pagination-options) | 全3ページ、page を更新 | `<Pagination total={42} pageSize={20} bind:page />` |
@@ -441,8 +444,86 @@ const fallback = ui.resolveErrorPreset(undefined)
 | `columns[].sortable` | `boolean` | 無効 | 列見出しのクリックで並べ替えを有効にします。`onsort` がなければ現在の `data` だけを並べ替えます。 |
 | `columns[].render` | `(item: T) => string` | フィールドの値 | 行全体を受け取りセルの文言を整形します。`cell` スニペットがある場合はそちらで描画します。 |
 | `columns[].onclick` | `(item: T) => void` | 未設定 | この列のセルをクリックすると対象行を受け取ります。 |
+| `selection` | `single` / `multiple` | 無効 | 左端に単一または複数選択列を追加します。見出しは現在のページの選択可能な行のみを切り替え、一部選択にも対応します。 |
+| `selectedKeys` | `(string \| number)[]` | `[]` | `bind:selectedKeys` で別ページのキーも保持します。`keyField` は一意で安定した文字列または数値にします。行選択は表の設定に保存されません。 |
+| `isRowSelectable` | `(row: T) => boolean` | すべて選択可能 | `false` を返すとその行を無効にし、一括選択から除外します。 |
+| `onselectionchange` | `(keys) => void` | 省略可 | 変更のたびに選択キーの全件を受け取ります。チェック操作では `onrowclick` は発生しません。 |
+| `preferencesKey` | `string` | 省略または空文字で無効 | 表ごとに固定のキーを指定すると、見出しの「列の設定」が有効になり、並べ替え、列順、表示・非表示をブラウザーに保存します。[保存例](../data/ui.ja.md#table-preferences) |
 | `sortKey / sortDir` | `string` / `asc` / `desc` / `null` | 未設定 | `onsort` がある場合に現在の並べ替えを制御します。 |
 | `onsort` | `(key, dir) => void` | コンポーネントが現在のデータを並べ替え | 指定するとホストが並べ替え要求を受け取り、新しいデータを渡します。コンポーネントはその順序を保持します。 |
+
+クライアントでのマウント時とキーの変更時に設定を復元します。列の `key` は文字列に変換した後も一意になるようにします。削除済みの列は無視し、新しい列は定義順に末尾へ追加します。ブラウザーが保存を拒否した場合も、その画面内では変更が反映されます。
+
+制御モードではホストが渡す `sortKey` と `sortDir` が優先されます。`sortKey` が未指定で、保存された列が引き続き並べ替え可能な場合、復元のために `onsort(key, dir)` が一度呼ばれます。追加の検索が発生することがあります。
+
+<a id="table-sort-storage"></a>
+
+#### 初回のリクエストで並べ替えを復元する
+
+サーバーでページ分割するユーザー一覧では、最初のリクエストの前にクライアントで保存済みの並べ替えを読み取ります。明示的な指定があれば優先します。リクエストと表の `sortKey`、`sortDir` に同じ列と方向を渡し、`DataTable` には読み取りと同じ `preferencesKey` を指定します。
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `ui.readTableSort` | 並べ替えを読み取る | 表のキーと並べ替え可能な列の配列。どちらも必須 | 有効な場合は `{ key, dir }`。未設定、不正な値、対象外の列、読み取り不可の場合は `undefined` | `ui.readTableSort('users', ['username', 'createdAt'])` |
+| `ui.clearTableSort` | 並べ替えだけを解除する | 表のキー。必須 | 書き込みに成功すると `true`。空のキーまたは書き込み失敗時は `false` | `ui.clearTableSort('users')` |
+
+```ts
+import { ui } from '@h-ai/ui'
+
+const preferencesKey = 'users'
+const sortableKeys = ['username', 'createdAt'] as const
+const defaults = { key: 'createdAt', dir: 'desc' } as const
+type UserSort = { key: typeof sortableKeys[number], dir: 'asc' | 'desc' }
+
+export function initialQuery(explicit?: UserSort) {
+  const sort = explicit ?? ui.readTableSort(preferencesKey, sortableKeys) ?? defaults
+  return { page: 1, sortBy: sort.key, sortDirection: sort.dir }
+}
+
+export function resetQuery() {
+  ui.clearTableSort(preferencesKey)
+  return initialQuery(defaults)
+}
+```
+
+リセット時は戻り値で先頭ページを再取得し、表の見出しも更新します。保存できない場合も現在の検索には既定の並べ替えを適用できます。並べ替えを解除しても列順と表示設定は残ります。列の初期化では並べ替えが残ります。[保存例](../data/ui.ja.md#table-preferences)も参照してください。
+
+<a id="table-selection"></a>
+
+#### ページをまたぐ選択と一括操作
+
+ORD-42 を選び、表の見出しで現在のページの残りの行を選びます。アーカイブ済みの行は選択できません。ページを切り替えるときは `data` だけを更新し、`selectedKeys` を維持します。絞り込み結果と選択キーの共通部分から対象件数を計算します。サーバーでページ分割する場合はアプリのクエリで求めます。一括操作は `batchActions` に渡します。
+
+![ページをまたぐ選択と一括操作](../images/ui-component-table-selection.ja.png)
+
+```svelte
+<script lang='ts'>
+  import { DataTable, TableToolbar } from '@h-ai/ui'
+  let selectedKeys = $state<(number | string)[]>([])
+  const data = [
+    { id: 'ORD-42', status: 'Open' },
+    { id: 'ORD-43', status: 'Open' },
+    { id: 'ORD-44', status: 'Archived' },
+  ]
+  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+</script>
+
+<TableToolbar searchable={false} selectedCount={selectedKeys.length}
+  resultCount={data.length} onclearselection={() => selectedKeys = []} />
+<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
+  isRowSelectable={row => row.status !== 'Archived'} />
+```
+
+<a id="admin-workflows"></a>
+
+#### 管理画面でのコンポーネントの組み合わせ
+
+- **ダッシュボードと権限の集計** ダッシュボードの `MetricCard` には件数を表示し、権限があれば一覧へのリンクを付けます。権限画面では該当総数とページ内の件数を分け、`Popover` に現在のページのリソース別、操作別の内訳を表示します。
+- **ロールと権限** ロールの詳細で `TreeView` を使って権限を検索します。`MasterDetail` には選んだグループの権限が表示されます。グループを切り替えても付与済みの権限は変わりません。
+- **ユーザーと監査記録** `filterSummary` に適用済みの条件とその出所を、`resultCount` に該当件数を表示します。条件を一つ解除しても、ほかの入力内容は次の検索まで保持します。
+- **ログの閲覧** `DataTable` で現在のページの行を選択し、`Drawer` 内の `LogViewer` で古い順に読みます。検索結果の更新時には選択を解除します。概要には詳細の原文、リソースのクエリ文字列、フラグメントを含めません。
+
+![中国語版管理画面の権限ディレクトリとロールの詳細](../images/ui-admin-roles.png)
 
 <a id="pagination-options"></a>
 
@@ -1169,7 +1250,7 @@ const acceptedSubmission: ToolRun = {
 | `ui.createCrudController(crud, options?)` | 記録の読み込み・移動・検索状態を管理 | `crud` は `ui.defineCrud` の戻り値です。`options` は初回読み込み、既存データの保持、URL の同期を設定します。[コントローラーのフィールド](#crud-controller-options)を参照。 | `controller data/nav/loading/loaded/error/load/reload` | `ui.createCrudController(crud, { autoLoad: false })` |
 | `ui.mapPaginated(result, map)` | ページ情報を保って各要素を変換 | `result` は元のページです。`map` は各項目とその位置を受け取り、`items` を変換します。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | CRUD の状態をブラウザー移動に接続 | 引数はありません。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
-| [`<CrudPage>`](#component-crudpage) | 一覧・フォームとリソース操作 | `crud` は`ui.defineCrud` が返したリソース定義。`data` は表示するデータ。`permissions` は画面上の操作可否を決める権限情報。`form` は新規・編集フォームの容器やサイズ。`pagination` はページ移動欄の操作と表示情報。`density` は一覧の行や操作欄の密度。`detailColumns` はクリックで詳細を開ける列を限定。`showHeader` はページ見出しの表示を切り替え。`toolbarLeading` はツールバーの先頭に置く内容。`toolbarActions` はツールバーに追加する操作。`card` はカード形式の一覧表示を設定。`tableCell` は行と列キーを受け取りセルを描画。`onrowclick` は利用者がクリックした行を受け取る。`sortableColumns` は並べ替え可能な列を指定。`nav` は一覧のナビゲーションアダプター。`loading` は処理中の状態を表示。`loaded` は初回読み込み前と読み込み済みを区別。`error` はエラーメッセージやエラー状態。`onRetry` は読み込み失敗後の再試行を処理。`keepPreviousData` は更新中に既存データを表示し続けるか指定。 | 一覧・フォームとリソース操作 | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
+| [`<CrudPage>`](#component-crudpage) | 一覧・フォームとリソース操作 | `crud` は`ui.defineCrud` が返したリソース定義。`data` は表示するデータ。`permissions` は画面上の操作可否を決める権限情報。`form` は新規・編集フォームの容器やサイズ。`pagination` はページ移動欄の操作と表示情報。`density` は一覧の行や操作欄の密度。`detailColumns` はクリックで詳細を開ける列を限定。`showHeader` はページ見出しの表示を切り替え。`toolbarLeading` はツールバーの先頭に置く内容。`toolbarActions` はツールバーに追加する操作。`card` はカード形式の一覧表示を設定。`tableCell` は行と列キーを受け取りセルを描画。`onrowclick` は利用者がクリックした行を受け取る。`tablePreferencesKey` は表の設定を保存するキー。 `sortableColumns` は並べ替え可能な列を指定。`nav` は一覧のナビゲーションアダプター。`loading` は処理中の状態を表示。`loaded` は初回読み込み前と読み込み済みを区別。`error` はエラーメッセージやエラー状態。`onRetry` は読み込み失敗後の再試行を処理。`keepPreviousData` は更新中に既存データを表示し続けるか指定。 | 一覧・フォームとリソース操作 | `<CrudPage {crud} data={controller.data} nav={controller.nav} />` |
 | [`<CrudFilterBar>`](#component-crudfilterbar) | 検索条件を送信 | `filterFields` は絞り込み対象のフィールド。`searchValue` は現在の検索文字列。`onsearch` は入力された検索文字列や検索操作を受け取る。`onfilterchange` は絞り込み条件の変更を受け取る。`onreset` は条件のリセットを処理。 | 検索条件を送信 | `<CrudFilterBar filterFields={filters} onsearch={search} />` |
 | [`<CrudDetailPanel>`](#component-cruddetailpanel) | 指定レコードの詳細 | `open` は開閉状態。`item` は詳細を表示するレコード。`fields` は表示・入力するフィールドを指定。`variant` は外観や状態を選択。`drawerWidth` はドロワーモードでの幅。`modalSize` はダイアログモードでのサイズ。 | 指定レコードの詳細 | `<CrudDetailPanel bind:open={open} item={selected} fields={fields} />` |
 | [`<CrudEditPanel>`](#component-crudeditpanel) | 宣言した書込項目を送信 | `open` は開閉状態。`fields` は表示・入力するフィールドを指定。`variant` は外観や状態を選択。`drawerWidth` はドロワーモードでの幅。`modalSize` はダイアログモードでのサイズ。`onsubmit` はフォームの送信時に呼び出す。 | 宣言した書込項目を送信 | `<CrudEditPanel bind:open={open} fields={fields} onsubmit={save} />` |
@@ -1224,6 +1305,8 @@ await controller.load()
 CrudPage と createCrudController の検索です。コンポーネントが状態を表示し、controller がアプリのデータサービスを呼びます。
 
 クライアントコントローラーは日付範囲の両端を検索に渡し、取得後に絞り込みと並べ替えを画面に反映します。リソースのページサイズを省略すると、最初の取得は10件です。20件を選択すると、取得とページ表示の両方に20件を使います。削除前チェックはその確認操作に対して行われ、待機中に取り消すと結果を破棄します。削除リクエストが失敗した場合、確認ダイアログから再試行できます。
+
+`CrudPage` の表形式の一覧は、既定で `crud.resource.name` ごとに設定を保存します。同じリソースに複数の画面がある場合は、別々の `tablePreferencesKey` を指定できます。空文字で列の設定と保存を無効にできます。並べ替えは `sortableColumns` に指定した列だけで有効です。確定済みの `data.filters.sortBy` が優先されます。検索条件をリセットすると、保存済みの並べ替えだけが解除され、列の配置は残ります。カード表示では表の設定を使いません。
 
 ![CRUD 一覧：検索・前回データ・最新応答](../images/function-ui-crud-loading.ja.svg)
 
@@ -1284,6 +1367,7 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
   }}
   density='compact'
   detailColumns={['name']}
+  tablePreferencesKey='admin.roles'
   sortableColumns={[
     { key: 'createdAt', label: '作成日時' },
   ]}
@@ -1990,6 +2074,8 @@ import { ui } from '@h-ai/ui'
 
 #### Combobox
 
+複数選択で `maxVisibleTags={1}` を指定すると先頭の項目と残りの件数を表示します。`option(item, selected)` で候補を、`summary(items)` で選択内容の要約を変更できます。どちらの要約でも一括解除できます。
+
 候補を検索して選択します。`multiple` を有効にすると、選択した配送業者の ID 配列が `carriers` に入ります。
 
 ![Combobox プレビュー](../images/ui-component-combobox.png)
@@ -2252,6 +2338,8 @@ import { ui } from '@h-ai/ui'
 
 #### Dropdown
 
+`items[].suffix` に件数などの補足を指定できます。エクスポート時は絞り込み結果の全件数と選択件数を分けて計算します。
+
 副次的な操作をメニューにまとめます。メニューを開いて操作を選ぶと、`onselect` が項目の `key` を受け取ります。
 
 ![Dropdown プレビュー](../images/ui-component-dropdown.png)
@@ -2375,6 +2463,8 @@ import { ui } from '@h-ai/ui'
 
 #### Popover
 
+`align` は `start`、`center`、`end` から選び、`panelClass` で幅と余白を指定します。`nativeTrigger` を使う場合は `triggerContent` に文字やアイコンのみを渡し、`triggerClass` でボタンを装飾し、`ariaLabel` でパネルに名前を付けます。内部には `Tabs` と検索欄を配置できます。Esc で閉じるとフォーカスが戻ります。
+
 トリガーの近くに短い補足を表示します。ボタンを押して開き、Escape で閉じるとフォーカスがトリガーに戻ります。
 
 ![Popover プレビュー](../images/ui-component-popover.png)
@@ -2436,7 +2526,7 @@ import { ui } from '@h-ai/ui'
 
 ### 一覧・ナビゲーション・状態表示
 
-[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline)
+[Accordion](#component-accordion) · [Breadcrumb](#component-breadcrumb) · [Card](#component-card) · [DataTable](#component-datatable) · [Empty](#component-empty) · [FilterBar](#component-filterbar) · [JsonViewer](#component-jsonviewer) · [PageHeader](#component-pageheader) · [Pagination](#component-pagination) · [Result](#component-result) · [Skeleton](#component-skeleton) · [Steps](#component-steps) · [TableToolbar](#component-tabletoolbar) · [Tabs](#component-tabs) · [Timeline](#component-timeline) · [MasterDetail](#component-masterdetail) · [TreeView](#component-treeview) · [LogViewer](#component-logviewer)
 
 <a id="component-accordion"></a>
 
@@ -2525,8 +2615,14 @@ import { ui } from '@h-ai/ui'
   ]
 </script>
 
-<DataTable {data} {columns} keyField='id' />
+<DataTable {data} {columns} keyField='id' preferencesKey='orders' />
 ```
+
+Customer を2回クリックして降順にします。見出し右端の「列の設定」をクリックし、ボタンの横に開くポップオーバーで Order のチェックを外して Status を1つ上に移動します。変更はすぐに反映されます。ポップオーバーの外側をクリックするか、「列の設定」をもう一度クリックするか、Esc キーを押すと閉じます。
+
+再読み込みすると Status、Customer の順に表示され、先頭行は Delivered、Katherine Johnson になります。データ列は最低1列残り、操作列は右端に固定されます。「列を初期設定に戻す」で並べ替えを維持したまま、すべての列を元の順序で表示できます。
+
+![列の設定で Order を非表示にし、Status を Customer の前に移動](../images/ui-component-datatable-columns.ja.png)
 
 <a id="component-empty"></a>
 
@@ -2551,6 +2647,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-filterbar"></a>
 
 #### FilterBar
+
+`filterSummary` には適用済みの条件や遷移元を、`resultCount` には該当件数を渡します。遷移元の条件を解除しても手入力の条件と未送信の下書きは維持します。
 
 検索を常に表示し、任意の絞り込み条件を開閉可能な領域に入れます。ステータスが設定されていると `activeCount` は 1 になり、リセットで解除されます。
 
@@ -2673,6 +2771,8 @@ import { ui } from '@h-ai/ui'
 
 #### Steps
 
+`current` は実行中、`selected` は閲覧中の工程を 0 始まりで指定します。各項目には `status`（`completed`、`current`、`pending`、`failed`、`skipped`）、`description`、`disabled` を設定できます。`clickable` が有効なら Enter または Space で `onchange` が呼ばれます。閲覧位置と下書きはページ側で保持します。
+
 購入手続きの進み具合を示します。`current=1` は 2 番目の手順を示し、他の手順を押すと `onchange` が 0 始まりの番号を受け取ります。
 
 ![Steps プレビュー](../images/ui-component-steps.png)
@@ -2691,6 +2791,8 @@ import { ui } from '@h-ai/ui'
 <a id="component-tabletoolbar"></a>
 
 #### TableToolbar
+
+`FilterBar` と同様に `filterSummary` と `resultCount` を指定します。`selectedCount` が正の場合、検索フォーム外に全ページの選択件数、`batchActions`、任意の `onclearselection` を表示します。実行前にアプリで権限、状態、対象範囲を確認します。
 
 表の検索と開閉可能な絞り込みをまとめます。`searchValue` の変更は下書きに反映され、Enter または検索ボタンを押すと `onsearch` が呼ばれます。
 
@@ -2763,6 +2865,79 @@ import { ui } from '@h-ai/ui'
   { id: 'packed', title: 'Packed', time: 'Jun 15', completed: true },
   { id: 'dispatch', title: 'Dispatch', description: 'Waiting for the carrier' },
 ]} boxed />
+```
+
+<a id="component-masterdetail"></a>
+
+#### MasterDetail
+
+現在の項目が結果に含まれる間だけ `active` を有効にします。コンテナ幅が 680 px 未満では 1 ペインずつ表示し、戻る操作で `onback` を呼びます。高さを指定すると左右を個別にスクロールできます。絞り込みで対象が消えたらキーを解除します。詳細を閉じても一覧は保持されます。
+
+![MasterDetail 一覧と詳細](../images/ui-component-masterdetail.png)
+
+```svelte
+<script lang='ts'>
+  import { MasterDetail } from '@h-ai/ui'
+  const files = ['orders.ts', 'refund.ts', 'shipping.ts']
+  let file = $state(files[0])
+</script>
+
+<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+  {#snippet list()}
+    {#each files as name (name)}
+      <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
+        aria-pressed={file === name} onclick={() => file = name}>{name}</button>
+    {/each}
+  {/snippet}
+  {#snippet detail()}
+    <pre class='p-4'>src/{file}</pre>
+  {/snippet}
+</MasterDetail>
+```
+
+<a id="component-treeview"></a>
+
+#### TreeView
+
+各 `TreeNode` にツリー内で一意の `id` を指定します。矢印で開閉し、名前で親または子を選択します。↑↓ で移動、←→ で開閉、Enter または Space で選択できます。`label` と `description` を検索し、検索を解除すると展開状態が戻ります。`item` で表示を変更できます。
+
+![TreeView 階層ツリー](../images/ui-component-treeview.ja.png)
+
+```svelte
+<script lang='ts'>
+  import { TreeView } from '@h-ai/ui'
+  let selected = $state('orders')
+  let expanded = $state(['src'])
+  const nodes = [{ id: 'src', label: 'src', children: [
+    { id: 'orders', label: 'orders.ts' },
+    { id: 'refund', label: 'refund.ts' },
+  ] }]
+</script>
+
+<TreeView {nodes} searchable bind:selected bind:expanded />
+```
+
+<a id="component-logviewer"></a>
+
+#### LogViewer
+
+`LogEntry` は時刻順に追加します。`level` は空文字、`info`、`warning`、`error` です。上にスクロールすると追尾を停止します。直近のエラーに移動するときは必要な場合のみ絞り込みを解除します。`state` は `pending`、`waiting`、`ready`、`failed` に対応します。失敗時は既存ログを残し、`onretry` で再試行できます。本文はプレーンテキストです。購読、マスキング、保持件数はアプリ側で管理します。
+
+![LogViewer 構造化ログ](../images/ui-component-logviewer.ja.png)
+
+```svelte
+<script lang='ts'>
+  import type { LogEntry } from '@h-ai/ui'
+  import { LogViewer } from '@h-ai/ui'
+  let follow = $state(true)
+  const entries: LogEntry[] = [
+    { id: '1', time: '09:12:08', level: 'info', message: 'Build started', source: 'runner' },
+    { id: '2', time: '09:12:39', level: 'error', message: 'Read timeout', attempt: 1 },
+    { id: '3', time: '09:12:44', level: 'info', message: 'Build complete', attempt: 2 },
+  ]
+</script>
+
+<LogViewer {entries} bind:follow />
 ```
 
 <a id="components-mobile"></a>
@@ -3357,6 +3532,8 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### CrudPage
 
+表形式は `selection`、`bind:selectedKeys`、`isRowSelectable`、`onselectionchange`、`batchActions` に対応します。`showResultCount` で件数を表示し、`filterSummary` で検索条件を示します。条件変更時に選択キーを保持するかはページ側で決めます。
+
 `ui.defineCrud` で定義した `crud` から一覧、追加、編集、削除を表示します。検索とページ分割は `ui.createCrudController(crud)` で作成した `controller` が担当します。
 
 ![CrudPage プレビュー](../images/ui-component-crudpage.png)
@@ -3399,6 +3576,8 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 <a id="component-metriccard"></a>
 
 #### MetricCard
+
+`actions` でタイトル横にリンクやボタンを置き、条件と戻り先を渡せます。読み込み中は非表示になり、カード内のグラフは個別に操作できます。
 
 主要指標と変化率を表示します。`trend={12.8}` は `+12.8%` になり、色は業務上の意味に合わせて指定します。
 
@@ -3524,6 +3703,8 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+`target` に `CodeWorkspaceSearchHit` を渡し、`node`、`ancestors`、`range` で外部から移動します。同じ位置に再移動する場合は新しいオブジェクトを渡し、`source` は維持します。初回は `target` が `initialFile` より優先されます。バージョンが異なる場合は古い範囲を使いません。`onlocationchange(file, range)` は現在のファイルと範囲を返し、選択解除時は `null` を返します。すべてのタブを閉じるとファイルも `null` になります。
 
 ホストが提供する `source` でソースコードを読み取り専用で閲覧します。`listChildren` と `readFile` でツリーとファイルを読み込み、ファイルノード `readme` を最初のタブに指定します。
 

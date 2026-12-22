@@ -89,6 +89,14 @@ pnpm dev
 | `mobile-app` | Svelte、Vite 与 Capacitor 客户端，接入独立 API |
 | `fullstack` | pnpm workspace，包含契约、Serv、共享 UI 和选中的 Web、App 或 Desktop 前端 |
 
+<a id="admin-templates"></a>
+
+#### 管理界面模板
+
+`admin` 的仪表盘用 `MetricCard` 提供占位指标。使用 `fullstack` 时，Web、App 和 Desktop 共用用户和审计页面。查询成功后可查看匹配总数、移除单个条件。审计页还可查看近七天统计，按时间阅读本页或选中记录。单条详情和备份沿用原有权限。
+
+两个表格在各端按来源、项目和资源分别保存列设置与排序。首次查询前[校验保存的排序](ui.md#table-sort-storage)。重置查询会恢复创建时间倒序并保留列布局。偏好不保存行数据或勾选项，也不跨端同步。
+
 #### 场景：为已有工程补齐模块和配置
 
 从 `storefront` 的同级目录创建 `orders` 工作区。这个流程先检查写入结果，依赖安装可稍后执行。

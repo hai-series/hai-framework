@@ -26,12 +26,13 @@ Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.11.2` を使います�
 
 ## 機能
 
-| 操作                           | 入口         | 詳細                                                   |
-| ------------------------------ | ------------ | ------------------------------------------------------ |
-| アプリを作成                   | `hai create` | [使い方](../../docs/usage/function/cli.ja.md#projects) |
-| 宣言済みモジュールの設定を補完 | `hai init`   | [使い方](../../docs/usage/function/cli.ja.md#projects) |
-| Hai にモジュールを追加         | `hai add`    | [使い方](../../docs/usage/function/cli.ja.md#projects) |
-| 配布物をビルド                 | `hai build`  | [使い方](../../docs/usage/function/cli.ja.md#builds)   |
+| 操作                           | 入口         | 詳細                                                          |
+| ------------------------------ | ------------ | ------------------------------------------------------------- |
+| アプリを作成                   | `hai create` | [使い方](../../docs/usage/function/cli.ja.md#projects)        |
+| 管理画面と共通テーブルの設定   | `hai create` | [使い方](../../docs/usage/function/cli.ja.md#admin-templates) |
+| 宣言済みモジュールの設定を補完 | `hai init`   | [使い方](../../docs/usage/function/cli.ja.md#projects)        |
+| Hai にモジュールを追加         | `hai add`    | [使い方](../../docs/usage/function/cli.ja.md#projects)        |
+| 配布物をビルド                 | `hai build`  | [使い方](../../docs/usage/function/cli.ja.md#builds)          |
 
 [全 API・引数・利用例](../../docs/usage/function/cli.ja.md#api-reference)
 
