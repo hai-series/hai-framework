@@ -8,7 +8,7 @@ import { executionEntry, executionId } from './repositories/index.js'
 import { ExecutionResolutionSchema, TriggerTaskSchema } from './scheduler-config.js'
 import { getTask, loadPersistedTasks } from './scheduler-functions.js'
 import { schedulerM } from './scheduler-i18n.js'
-import { repairExecutionLogs, replayTaskReceipt, runTask } from './scheduler-runner.js'
+import { repairExecutionLogs, replayTaskReceipt, runManualTask } from './scheduler-runner.js'
 import { HaiSchedulerError } from './scheduler-types.js'
 
 const executionIdSchema = z.string().regex(/^[a-f\d]{64}$/)
@@ -138,16 +138,7 @@ export function createExecutionOperations(state: {
         )
       }
 
-      const log = await runTask(task, undefined, normalizeTriggerInput(parsed.data), parsed.data)
-      if (!log) {
-        return core.err(
-          HaiSchedulerError.TASK_ALREADY_RUNNING,
-          schedulerM('scheduler_taskRunning', {
-            params: { taskId },
-          }),
-        )
-      }
-      return core.ok(log)
+      return runManualTask(task, normalizeTriggerInput(parsed.data), parsed.data)
     },
   }
 }

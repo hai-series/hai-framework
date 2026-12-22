@@ -192,7 +192,7 @@ const result = run.data.result
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | 手動実行または既存の受領情報の取得 | タスク ID と任意の `source`、1〜128 文字の `idempotencyKey` | `Promise<HaiResult<TaskExecutionLog>>`。実行中のタスクには `HaiSchedulerError.TASK_ALREADY_RUNNING` を返す | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | 手動実行または既存の受領情報の取得 | タスク ID と任意の `source`、1〜128 文字の `idempotencyKey` | `Promise<HaiResult<TaskExecutionLog>>`。同じタスクの有効なリースを持つ `claimed`/`running` スロットにより拒否され、同じキーの受領情報を再取得できない場合のみ `HaiSchedulerError.TASK_ALREADY_RUNNING` を返す。既存の受領情報を優先し、`unknown`、期限切れスロット、保存・受領情報の読み取りエラーにはこのコードを使わない | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | 履歴をページ単位で取得 | タスク、状態、起動種別、起動元、Unix ミリ秒の範囲で絞り込み。既定は 1 ページ目、20 件 | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
 
 <a id="scheduler-trigger-query-fields"></a>

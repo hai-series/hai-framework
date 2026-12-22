@@ -9,7 +9,7 @@ import type { SchedulerExecutionEntry, SchedulerExecutionState, TaskDefinition, 
 import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { core } from '@h-ai/core'
-import { BaseReldbCrudRepository } from '@h-ai/reldb'
+import { BaseReldbCrudRepository, HaiReldbError } from '@h-ai/reldb'
 import { schedulerM } from '../scheduler-i18n.js'
 import { HaiSchedulerError } from '../scheduler-types.js'
 import { databaseClockSql } from './scheduler-database-clock.js'
@@ -414,17 +414,22 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
     return this.rows('log_persistence = ? AND status NOT IN (?, ?)', ['pending', 'claimed', 'running'], limit, offset)
   }
 
-  /** 仅报告仍持有效租约的任务运行占槽；unknown 不属于正在运行。 */
-  async isTaskRunning(taskId: string): Promise<HaiResult<boolean>> {
-    const rows = await this.rows(
-      `active_task = ? AND status IN (?, ?) AND leased_until > ${this.databaseClock()}`,
-      [taskId, 'claimed', 'running'],
-      1,
-      0,
+  private async rejectedClaim(taskId: string, rejectRunning: boolean): Promise<HaiResult<null>> {
+    const active = await this.db.sql.get<{ status: string, lease_valid: number | boolean }>(
+      `SELECT status, leased_until > ${this.databaseClock()} AS lease_valid FROM ${TABLE} WHERE active_task = ?`,
+      [taskId],
     )
-    return rows.success
-      ? core.ok(rows.data.length > 0)
-      : failed(rows.error)
+    if (!active.success)
+      return failed(active.error)
+    if (!active.data)
+      return core.ok(null)
+    if (rejectRunning && ['claimed', 'running'].includes(active.data.status)
+      && (active.data.lease_valid === true || active.data.lease_valid === 1)) {
+      return core.err(HaiSchedulerError.TASK_ALREADY_RUNNING, schedulerM('scheduler_taskRunning', {
+        params: { taskId },
+      }))
+    }
+    return core.ok(null)
   }
 
   /**
@@ -482,7 +487,7 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
    * 唯一 active_task 防止不同 occurrence 并行；同 occurrence 只可恢复安全的过期记录。
    * @example await repository.claim(task, id, trigger, nodeId, leaseMs)
    */
-  async claim(task: ExecutionTaskSnapshot, id: string, trigger: TaskTriggerInfo, nodeId: string, leaseMs: number): Promise<HaiResult<StoredExecution | null>> {
+  async claim(task: ExecutionTaskSnapshot, id: string, trigger: TaskTriggerInfo, nodeId: string, leaseMs: number, rejectRunning = false): Promise<HaiResult<StoredExecution | null>> {
     const ready = await this.ensureReady()
     if (!ready.success)
       return failed(ready.error)
@@ -517,21 +522,14 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
     catch (cause) {
       return failed(cause)
     }
-    if (postgres && !created.success)
+    if (!created.success && (postgres || created.error.code !== HaiReldbError.DUPLICATE_ENTRY.code))
       return failed(created.error)
     const existing = await this.byOccurrence(id)
     if (!existing.success)
       return existing
     if (!existing.data) {
       // 冲突可能来自另一个 occurrence 的串行槽；只有实际存在占用者才按正常竞争处理。
-      const active = await this.findAll({
-        where: 'active_task = ?',
-        params: [task.id],
-        limit: 1,
-      })
-      return active.success && active.data.length > 0
-        ? core.ok(null)
-        : failed(created.success ? undefined : created.error)
+      return this.rejectedClaim(task.id, rejectRunning)
     }
     const row = existing.data
     if ([
@@ -545,9 +543,9 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
     if (row.status === 'unknown')
       return core.ok(null)
     if (created.success && created.data.changes === 1) {
-      return core.ok(row.owner === owner
-        ? row
-        : null)
+      return row.owner === owner
+        ? core.ok(row)
+        : this.rejectedClaim(task.id, rejectRunning)
     }
 
     const recovered = await this.withExecutionLock(id, async (sql) => {
@@ -575,14 +573,14 @@ export class SchedulerExecutionRepository extends BaseReldbCrudRepository<Stored
     if (!recovered.success)
       return recovered
     if (!recovered.data)
-      return core.ok(null)
+      return this.rejectedClaim(task.id, rejectRunning)
 
     const current = await this.byOccurrence(id)
-    return current.success
-      ? core.ok(current.data?.owner === owner
-          ? current.data
-          : null)
-      : current
+    if (!current.success)
+      return current
+    return current.data?.owner === owner
+      ? core.ok(current.data)
+      : this.rejectedClaim(task.id, rejectRunning)
   }
 
   /** 外部副作用前的条件门闩，并原子递增持久尝试次数。@example await repository.begin(row, leaseMs) */
