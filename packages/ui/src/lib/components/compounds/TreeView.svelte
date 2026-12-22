@@ -26,7 +26,7 @@
     item,
     ariaLabel,
     class: className,
-    ...rest
+    ...restProps
   }: DataAttributes & {
     nodes: readonly TreeNode[]
     searchable?: boolean
@@ -38,6 +38,8 @@
     ariaLabel?: string
     class?: string
   } = $props()
+
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   let tree: HTMLDivElement
   let focused = $state<string>()
@@ -145,7 +147,7 @@
   }
 </script>
 
-<div {...getDataAttributes(rest)} class={cn('min-w-0 space-y-2 text-sm', className)}>
+<div {...dataAttributes} class={cn('min-w-0 space-y-2 text-sm', className)}>
   {#if searchable}
     <input class='input input-sm w-full' type='search' bind:value={query} aria-label={uiM('tree_search')} placeholder={uiM('tree_search')} />
   {/if}

@@ -206,7 +206,8 @@ it('目录查找保留祖先，展开和选中独立，方向键进入子级', a
   instance = mount(TreeView, {
     target,
     props: {
-      nodes: [
+      'data-testid': 'review-tree',
+      'nodes': [
         {
           id: 'a',
           label: 'Root',
@@ -216,11 +217,12 @@ it('目录查找保留祖先，展开和选中独立，方向键进入子级', a
         },
         { id: 'z', label: 'Other' },
       ],
-      searchable: true,
-      onselect: select,
+      'searchable': true,
+      'onselect': select,
     },
   })
   flushSync()
+  expect(node('[data-testid="review-tree"]')).toBe(target.firstElementChild)
   const arrow = () => flushSync(() => node('[role=treeitem]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
   arrow()
   arrow()
@@ -246,7 +248,8 @@ it('日志过滤保留条目来源和纯文本，跳到最近错误可恢复筛�
   instance = mount(LogViewer, {
     target,
     props: {
-      entries: [
+      'data-count': 0,
+      'entries': [
         { id: '1', level: 'info', message: '<b>safe</b>' },
         {
           id: '2',
@@ -258,6 +261,7 @@ it('日志过滤保留条目来源和纯文本，跳到最近错误可恢复筛�
     },
   })
   flushSync()
+  expect(target.firstElementChild?.getAttribute('data-count')).toBe('0')
   expect(target.textContent).toContain('<b>safe</b>')
   const filter = node<HTMLInputElement>('input[type=search]')
   filter.value = 'absent'
@@ -274,17 +278,20 @@ it('主从视图清空当前项后卸载旧详情，列表保持挂载', () => {
   instance = mount(MasterDetail, {
     target,
     props: {
-      get active() { return active.current },
-      list: content,
-      detail: content,
+      get 'data-active'() { return active.current },
+      get 'active'() { return active.current },
+      'list': content,
+      'detail': content,
     },
   })
   flushSync()
+  expect(target.firstElementChild?.getAttribute('data-active')).toBe('true')
   const list = node('[data-master-list]')
   expect(target.textContent?.match(/Demo/g)).toHaveLength(2)
   flushSync(() => {
     active.current = false
   })
+  expect(target.firstElementChild?.getAttribute('data-active')).toBe('false')
   expect(node('[data-master-list]')).toBe(list)
   expect(target.textContent?.match(/Demo/g)).toHaveLength(1)
 })

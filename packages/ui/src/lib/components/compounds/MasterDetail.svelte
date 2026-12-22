@@ -24,7 +24,7 @@
     active = $bindable(false),
     onback,
     class: className,
-    ...rest
+    ...restProps
   }: DataAttributes & {
     list: Snippet
     detail: Snippet
@@ -33,6 +33,8 @@
     onback?: () => void
     class?: string
   } = $props()
+
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   let width = $state(0)
   let backButton = $state<HTMLButtonElement>()
@@ -56,7 +58,7 @@
   }
 </script>
 
-<div {...getDataAttributes(rest)} bind:clientWidth={width}
+<div {...dataAttributes} bind:clientWidth={width}
      class={cn('grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-box border border-base-content/10 bg-base-100', narrow ? 'grid-cols-1' : 'grid-cols-[minmax(14rem,32%)_minmax(0,1fr)]', className)}>
   <div bind:this={listPanel} data-master-list hidden={narrow && active}
        class={cn('min-w-0 overflow-auto', !narrow && 'border-r border-base-content/10')}

@@ -22,7 +22,7 @@
     level = $bindable(''),
     onretry,
     class: className,
-    ...rest
+    ...restProps
   }: DataAttributes & {
     entries: readonly LogEntry[]
     state?: 'pending' | 'waiting' | 'ready' | 'failed'
@@ -32,6 +32,8 @@
     onretry?: () => void
     class?: string
   } = $props()
+
+  const dataAttributes = $derived(getDataAttributes(restProps))
 
   let viewport: HTMLDivElement
   const labels = $derived({
@@ -85,7 +87,7 @@
   }
 </script>
 
-<div {...getDataAttributes(rest)} class={cn('flex min-h-0 min-w-0 flex-col gap-3 text-sm', className)}>
+<div {...dataAttributes} class={cn('flex min-h-0 min-w-0 flex-col gap-3 text-sm', className)}>
   <div class='flex flex-wrap items-center gap-2'>
     <input type='search' class='input input-sm min-w-32 flex-1' placeholder={uiM('log_search')} aria-label={uiM('log_search')} bind:value={query} />
     <select class='select select-sm w-auto' aria-label={uiM('log_all')} bind:value={level}>
