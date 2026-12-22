@@ -167,6 +167,8 @@ test.describe('Corporate pages and partner flow', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/联系我们|Contact Us/)
 
     await page.goto('/')
+    // 首页的语言按钮由服务端先渲染，等根布局挂载后再触发客户端菜单。
+    await expect(page.locator('body > .hai-toast-layer')).toBeAttached()
     await page.getByRole('button', { name: /语言|language|言語/i }).click()
     await page.getByRole('button', { name: /English/ }).click()
     await expect(page.getByRole('link', { name: 'About', exact: true }).first()).toBeVisible()
