@@ -20,6 +20,7 @@ import type {
 import { core } from '@h-ai/core'
 import { createCrud } from '../reldb-crud-kernel.js'
 import { reldbM } from '../reldb-i18n.js'
+import { transactionAction } from '../reldb-identifier.js'
 import { HaiReldbError } from '../reldb-types.js'
 
 const logger = core.logger.child({ module: 'reldb', scope: 'transaction' })
@@ -58,16 +59,18 @@ export async function runPooledTransaction<T>(ops: {
   catch (error) {
     result = ops.failure(error)
   }
+  const action = transactionAction('work', result.success)
+  if (action !== 'commit' && action !== 'rollback') {
+    ops.discard()
+    return ops.failure(new Error('Invalid transaction action'))
+  }
   try {
-    if (result.success)
-      await ops.commit()
-    else
-      await ops.rollback()
+    await ops[action]()
     return result
   }
   catch (error) {
     ops.discard()
-    if (result.success)
+    if (transactionAction(action, false) !== 'cleanupError' || result.success)
       return ops.failure(error)
 
     // 保留原操作的失败及追踪编号；清理诊断只携带错误码，避免将驱动原文暴露给调用方。
@@ -283,7 +286,8 @@ export function createTxResultWrap(begin: TxManager['begin']): TxManager['wrapRe
       result = callbackFailure(error)
     }
 
-    const finished = result.success
+    const action = transactionAction('work', result.success)
+    const finished = action === 'commit'
       ? await tx.commit()
       : await tx.rollback()
     return finished.success ? result : finished

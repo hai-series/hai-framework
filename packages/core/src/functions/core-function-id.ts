@@ -1,67 +1,36 @@
-/**
- * @h-ai/core — ID 生成器
- *
- * 基于 nanoid 的 ID 生成工具。
- * @module core-function-id
- */
-
-import { nanoid } from 'nanoid'
+/** ID 桥接。宿主提供安全随机源，Rust 负责字符映射、格式化和校验。 */
+import { coreInput, coreWasm } from '../core-wasm.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 
-// ─── 常量 ───
+const DEFAULT_LENGTH = coreWasm.nano_size()
+const decoder = new TextDecoder()
 
-/** 默认 ID 长度 */
-const DEFAULT_LENGTH = 21
+function random(bytes: Uint8Array<ArrayBuffer>): void {
+  if (typeof globalThis.crypto?.getRandomValues !== 'function')
+    throw new TypeError(i18n.coreM('core_cryptoRandomUnavailable'))
+  globalThis.crypto.getRandomValues(bytes)
+}
 
-/** 短 ID 长度 */
-const SHORT_LENGTH = 10
+function nanoid(length = DEFAULT_LENGTH): string {
+  if (!Number.isSafeInteger(length) || length < 0)
+    throw new RangeError('Invalid ID length')
+  let result = ''
+  // Web Crypto 限制单次随机请求的字节数。每次只借用一个缓冲区。
+  for (let offset = 0; offset < length; offset += coreInput.bytes.length) {
+    const bytes = coreInput.bytes.subarray(0, length - offset)
+    random(bytes)
+    if (!coreWasm.nano(bytes.length))
+      throw new Error('Invalid ID buffer')
+    result += decoder.decode(bytes)
+  }
+  return result
+}
 
-/** UUID v4 正则 */
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-
-/** nanoid 正则缓存（按长度缓存，避免每次调用 isValidNanoId 时重建） */
-const NANOID_REGEX_CACHE = new Map<number, RegExp>()
-
-// ─── ID 生成 ───
-
-/**
- * 生成 UUID v4。
- *
- * 依次使用 randomUUID 或密码学安全的 getRandomValues；两者均不可用时明确抛错。
- * 不回退 Math.random；HTTP 页面也不能因此生成可预测的业务标识。
- *
- * @returns UUID v4 字符串
- * @throws 运行环境缺少密码学随机源。
- *
- * @example
- * ```ts
- * const uuid = id.uuid()
- * ```
- */
 function generateUUID(): string {
-  // 优先使用 Web Crypto API
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-
-  // 回退到手动生成
-  const bytes = new Uint8Array(16)
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes)
-  }
-  else {
-    throw new Error(i18n.coreM('core_cryptoRandomUnavailable'))
-  }
-
-  // 设置版本 (v4) 和变体
-  bytes[6] = (bytes[6] & 0x0F) | 0x40
-  bytes[8] = (bytes[8] & 0x3F) | 0x80
-
-  const hex = Array.from(bytes)
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+  random(coreInput.bytes.subarray(0, 16))
+  if (!coreWasm.uuid())
+    throw new Error('Invalid UUID buffer')
+  return decoder.decode(coreInput.bytes.subarray(0, 36))
 }
 
 /**
@@ -98,7 +67,7 @@ export const id = {
    * ```
    */
   short(): string {
-    return nanoid(SHORT_LENGTH)
+    return nanoid(10)
   },
 
   /**
@@ -161,7 +130,7 @@ export const id = {
    * ```
    */
   isValidUUID(uuid: string): boolean {
-    return UUID_REGEX.test(uuid)
+    return Boolean(coreWasm.valid_uuid(coreInput.encode(uuid)))
   },
 
   /**
@@ -176,11 +145,17 @@ export const id = {
    * ```
    */
   isValidNanoId(str: string, length: number = DEFAULT_LENGTH): boolean {
-    let regex = NANOID_REGEX_CACHE.get(length)
-    if (!regex) {
-      regex = new RegExp(`^[A-Za-z0-9_-]{${length}}$`)
-      NANOID_REGEX_CACHE.set(length, regex)
+    const value = String(str)
+    const size = coreInput.bytes.length
+    if (value.length !== length)
+      return false
+    if (value.length <= size)
+      return Boolean(coreWasm.valid_nano(coreInput.encode(value), length))
+    for (let i = 0; i < value.length; i += size) {
+      const part = value.slice(i, i + size)
+      if (!coreWasm.valid_nano(coreInput.encode(part), part.length))
+        return false
     }
-    return regex.test(str)
+    return true
   },
 }

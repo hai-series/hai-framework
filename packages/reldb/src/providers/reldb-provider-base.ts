@@ -24,6 +24,7 @@ import { reldbM } from '../reldb-i18n.js'
 import { buildPaginatedResult, normalizePagination, parseCount } from '../reldb-pagination.js'
 import { validateIdentifier, validateIdentifiers } from '../reldb-security.js'
 import { HaiReldbError } from '../reldb-types.js'
+import { sqlCommand } from '../reldb-wasm.js'
 import { createTxResultWrap, createTxWrap } from './reldb-tx-assembler.js'
 
 // ─── 操作上下文 ───
@@ -125,6 +126,9 @@ export function logReldbOperation(
   })
 }
 
+// 错误路径首次使用时加载，正常查询无需实例化 SQL 构造模块。
+let diagnosticFields: { text: string[], fields: string[] } | undefined
+
 // ─── 统一操作包装器 ───
 
 /**
@@ -152,12 +156,9 @@ async function wrapOp<T>(
       ? error as Record<string, unknown>
       : {}
     // 驱动差异在数据库层收敛；业务不解析本地化消息或依赖驱动类型。
-    if (definition.code === HaiReldbError.QUERY_FAILED.code && ([
-      '23505',
-      'ER_DUP_ENTRY',
-      'SQLITE_CONSTRAINT_UNIQUE',
-      'SQLITE_CONSTRAINT_PRIMARYKEY',
-    ].includes(String(fields.code)) || fields.errno === 1062)) {
+    if (definition.code === HaiReldbError.QUERY_FAILED.code && sqlCommand<boolean>('duplicate', String(fields.code), typeof fields.errno === 'number'
+      ? fields.errno
+      : undefined)) {
       definition = {
         ...definition,
         ...HaiReldbError.DUPLICATE_ENTRY,
@@ -186,28 +187,17 @@ async function wrapOp<T>(
     ]
     for (const payload of payloads) {
       collect(payload?.params)
-      for (const match of (typeof payload?.sql === 'string'
-        ? payload.sql
-        : '').matchAll(/'((?:''|[^'])*)'/g))
-        secrets.add(match[1].replaceAll('\'\'', '\''))
+      if (typeof payload?.sql === 'string') {
+        for (const literal of sqlCommand<string[]>('literals', payload.sql))
+          secrets.add(literal)
+      }
     }
     // 只复制驱动诊断白名单；完整 SQL、绑定参数和连接配置从不进入日志。
     const diagnostic: Record<string, unknown> = {}
+    const allowed = diagnosticFields ??= sqlCommand<{ text: string[], fields: string[] }>('diagnostics', '')
     for (const key of [
-      'name',
-      'message',
-      'stack',
-      'code',
-      'errno',
-      'sqlState',
-      'detail',
-      'hint',
-      'constraint',
-      'schema',
-      'routine',
-      'severity',
-      'table',
-      'column',
+      ...allowed.text,
+      ...allowed.fields,
     ]) {
       const value: unknown = error instanceof Error && key === 'message'
         ? error.message
@@ -215,16 +205,7 @@ async function wrapOp<T>(
           ? error.stack
           : fields[key]
       if (typeof value === 'string') {
-        if ([
-          'code',
-          'sqlState',
-          'schema',
-          'routine',
-          'severity',
-          'constraint',
-          'table',
-          'column',
-        ].includes(key)) {
+        if (allowed.fields.includes(key)) {
           diagnostic[key] = core.sanitize.sanitizeText(value)
         }
         else {
@@ -235,7 +216,7 @@ async function wrapOp<T>(
           const body = frames < 0
             ? value
             : value.slice(0, frames)
-          diagnostic[key] = core.sanitize.sanitizeText(body, [...secrets]).replace(/'(?:''|[^'])*'/g, '\'[REDACTED]\'') + (frames < 0
+          diagnostic[key] = sqlCommand('redact', core.sanitize.sanitizeText(body, [...secrets])) + (frames < 0
             ? ''
             : core.sanitize.sanitizeText(value.slice(frames)))
         }
@@ -511,14 +492,13 @@ export async function queryPageAsync<T>(
   const pagination = normalizePagination(options.pagination, options.overrides)
 
   // 独立 COUNT 查询
-  const countSql = `SELECT COUNT(*) as cnt FROM (${options.sql}) AS t`
+  const [countSql, dataSql] = sqlCommand<[string, string]>('pages', options.sql)
   const countRows = await queryRows(countSql, options.params)
   const total = (countRows as Record<string, unknown>[]).length > 0
     ? parseCount((countRows as Record<string, unknown>[])[0])
     : 0
 
   // 数据查询
-  const dataSql = `${options.sql} LIMIT ? OFFSET ?`
   const dataParams = [
     ...(options.params ?? []),
     pagination.limit,

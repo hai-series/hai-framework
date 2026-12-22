@@ -1,5 +1,6 @@
 /** HTTP 宿主共用的会话验证结果与权限匹配。 */
 import type { HttpSession, HttpVerifyToken } from '../core-types.js'
+import { textBinding } from '../core-text-wasm.js'
 import { err, HaiCommonError, ok } from '../core-types.js'
 
 async function verifySession(verifyToken: HttpVerifyToken, accessToken: string) {
@@ -16,15 +17,15 @@ async function verifySession(verifyToken: HttpVerifyToken, accessToken: string) 
         permissions,
       }
       if (data)
-        session.data = Object.fromEntries(Object.entries(data).filter(([name]) => name !== '_tokenPair'))
+        session.data = Object.fromEntries(Object.entries(data).filter(([name]) => textBinding.field('session', name)))
       return ok(session)
     }
-    const status = result.error.httpStatus ?? 500
-    if (Number.isInteger(status) && status >= 400 && status < 500)
-      return ok(undefined)
-    const httpStatus = Number.isInteger(status) && status >= 500 && status < 600
+    const status = result.error.httpStatus
+    const httpStatus = textBinding.verificationStatus(typeof status === 'number'
       ? status
-      : 500
+      : Number.NaN)
+    if (httpStatus === 0)
+      return ok(undefined)
     return err({ ...HaiCommonError.INTERNAL_ERROR, httpStatus }, 'Access token verification failed', result.error)
   }
   catch (cause) {
@@ -33,8 +34,7 @@ async function verifySession(verifyToken: HttpVerifyToken, accessToken: string) 
 }
 
 function matchPermission(required: string, granted: readonly string[]): boolean {
-  return granted.some(permission => permission === required || permission === '*'
-    || (permission.endsWith(':*') && required.startsWith(permission.slice(0, -1))))
+  return granted.some(permission => textBinding.matchPermission(required, permission))
 }
 
 /**

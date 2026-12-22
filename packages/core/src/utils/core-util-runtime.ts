@@ -1,5 +1,6 @@
 /** 顺序启动、反序关闭的薄编排，不持有模块配置、依赖容器或业务服务。 */
 import type { HaiError, HaiResult, ModuleRuntime, RuntimeStep } from '../core-types.js'
+import { createStepBinding } from '../core-text-wasm.js'
 import { HaiCommonError, HaiConfigError } from '../core-types.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 
@@ -93,69 +94,60 @@ function failure(module: string, phase: 'start' | 'close', detail?: unknown): { 
  */
 export function createRuntime(definitions: readonly RuntimeStep[]): ModuleRuntime {
   const steps = definitions.map(step => ({ ...step }))
-  const owned: RuntimeStep[] = []
-  let initialized = false
+  const plan = createStepBinding()
   let starting: Promise<HaiResult<void>> | undefined
   let closing: Promise<HaiResult<void>> | undefined
 
-  async function cleanup(): Promise<HaiResult<void>> {
-    initialized = false
-    while (owned.length) {
-      const step = owned.at(-1)!
+  // Rust 决定先后顺序与回滚位置。宿主只调用当前回调并保留原始诊断。
+  async function run(start: boolean): Promise<HaiResult<void>> {
+    plan.begin_steps(start, steps.length)
+    let first: ReturnType<typeof failure> | undefined
+    for (;;) {
+      const action = plan.step_action()
+      if (action < 0)
+        return first ?? { success: true, data: undefined }
+      const step = steps[Math.floor(action / 3)]
+      const phase = action % 3
+      let enabled = true
+      let error: ReturnType<typeof failure> | undefined
       try {
-        const result = await step.close()
-        if (result && !result.success)
-          return failure(step.name, 'close', result.error)
-        owned.pop()
+        if (phase === 0) {
+          enabled = step.enabled?.() ?? true
+        }
+        else {
+          const result = await (phase === 1
+            ? step.start()
+            : step.close())
+          if (result && !result.success) {
+            error = failure(step.name, phase === 1
+              ? 'start'
+              : 'close', result.error)
+          }
+        }
       }
       catch (cause) {
-        return failure(step.name, 'close', cause)
+        error = failure(step.name, phase === 2
+          ? 'close'
+          : 'start', cause)
       }
+      plan.step_complete(!error, enabled)
+      if (error && first)
+        first.error.ext = { ...first.error.ext, cleanup: error.error.ext }
+      else if (error)
+        first = error
     }
-    return { success: true, data: undefined }
-  }
-
-  async function initialize(): Promise<HaiResult<void>> {
-    if (owned.length) {
-      const cleaned = await cleanup()
-      if (!cleaned.success)
-        return cleaned
-    }
-    for (const step of steps) {
-      let startFailure: { success: false, error: HaiError } | undefined
-      try {
-        if (step.enabled && !step.enabled())
-          continue
-        // 先登记义务，覆盖 start 抛错或部分分配后失败的情况。
-        owned.push(step)
-        const result = await step.start()
-        if (result && !result.success)
-          startFailure = failure(step.name, 'start', result.error)
-      }
-      catch (cause) {
-        startFailure = failure(step.name, 'start', cause)
-      }
-      if (startFailure) {
-        const cleaned = await cleanup()
-        if (!cleaned.success)
-          startFailure.error.ext = { ...startFailure.error.ext, cleanup: cleaned.error.ext }
-        return startFailure
-      }
-    }
-    initialized = true
-    return { success: true, data: undefined }
   }
 
   return {
     get isInitialized() {
-      return initialized
+      return Boolean(plan.step_ready())
     },
     async start() {
       if (closing)
         await closing
-      if (initialized)
+      if (plan.step_ready())
         return { success: true, data: undefined }
-      starting ??= initialize().finally(() => {
+      starting ??= run(true).finally(() => {
         starting = undefined
       })
       return starting
@@ -163,7 +155,7 @@ export function createRuntime(definitions: readonly RuntimeStep[]): ModuleRuntim
     close() {
       closing ??= (async () => {
         await starting
-        return cleanup()
+        return run(false)
       })().finally(() => {
         closing = undefined
       })

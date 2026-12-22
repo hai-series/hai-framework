@@ -17,7 +17,7 @@
  * @module reldb-json
  */
 
-import { reldbM } from './reldb-i18n.js'
+import { sqlCommand } from './reldb-wasm.js'
 
 // ─── 类型定义 ───
 
@@ -166,8 +166,6 @@ export interface ReldbJsonOps {
   merge: (column: string, patch: Record<string, unknown>) => JsonSqlExpr
 }
 
-const JSON_PATH_OBJECT_SEGMENT_REGEX = /^([^.[]+)/
-
 // ─── 路径解析工具 ───
 
 /**
@@ -185,281 +183,7 @@ const JSON_PATH_OBJECT_SEGMENT_REGEX = /^([^.[]+)/
  * ```
  */
 export function parseJsonPath(path: string): string[] {
-  // 移除前缀 $
-  let remaining = path.startsWith('$')
-    ? path.slice(1)
-    : path
-  const segments: string[] = []
-
-  while (remaining.length > 0) {
-    if (remaining.startsWith('[')) {
-      // 数组索引：[0] 或 ['key'] 或 ["key"]
-      const end = remaining.indexOf(']')
-      if (end === -1)
-        break
-      let segment = remaining.slice(1, end)
-      // 去除首尾引号
-      if (
-        (segment.startsWith('"') && segment.endsWith('"'))
-        || (segment.startsWith('\'') && segment.endsWith('\''))
-      ) {
-        segment = segment.slice(1, -1)
-      }
-      segments.push(segment)
-      remaining = remaining.slice(end + 1)
-    }
-    else if (remaining.startsWith('.')) {
-      remaining = remaining.slice(1)
-      // 若下一段是 [ 则继续循环处理数组索引
-      if (remaining.startsWith('['))
-        continue
-      // 对象字段名（截取到下一个 . 或 [ 为止）
-      const match = remaining.match(JSON_PATH_OBJECT_SEGMENT_REGEX)
-      if (match) {
-        segments.push(match[1])
-        remaining = remaining.slice(match[1].length)
-      }
-    }
-    else {
-      break
-    }
-  }
-
-  return segments
-}
-
-// ─── 各数据库 JSON 操作实现 ───
-
-/**
- * 创建 SQLite 的 JSON 操作实现
- *
- * 使用 SQLite 内置的 JSON 函数（需 SQLite 3.38+ 或 json1 扩展）。
- * 路径格式遵循 JSON Path 标准（`$.key`）。
- */
-function createSqliteJsonOps(): ReldbJsonOps {
-  return {
-    extract(column, path) {
-      return {
-        sql: `json_extract(${column}, ?)`,
-        params: [path],
-      }
-    },
-
-    set(column, path, value) {
-      return {
-        sql: `json_set(${column}, ?, json(?))`,
-        params: [
-          path,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    insert(column, path, value) {
-      return {
-        sql: `json_insert(${column}, ?, json(?))`,
-        params: [
-          path,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    remove(column, path) {
-      return {
-        sql: `json_remove(${column}, ?)`,
-        params: [path],
-      }
-    },
-
-    merge(column, patch) {
-      return {
-        sql: `json_patch(${column}, ?)`,
-        params: [
-          JSON.stringify(patch),
-        ],
-      }
-    },
-  }
-}
-
-/**
- * 将对象 Merge Patch 编译为一次 PostgreSQL 表达式，逐步修改同一行版本。
- *
- * 不能先在应用读取再合并写回，否则跨节点并发更新会丢失。PostgreSQL 的 || 仅浅拼接，
- * 不删除 null，也不能保留未修改的嵌套兄弟字段；这里以参数化路径执行 RFC 7396 对象补丁。
- * 对象节点先建立或保留对象，随后应用子项；数组整体替换，null 只删除补丁所指向的键。
- * @param column - 开发者提供的静态 JSONB 列表达式，不接受外部输入。
- * @param patch - 可 JSON 序列化的对象补丁；与其他后端一致，undefined 字段被序列化忽略。
- * @returns SQL 片段及单个参数；无连接与初始化需求。
- * @throws 非 JSON 对象、循环引用或 BigInt 等无法序列化的输入。
- * @example 模块内部上下文
- * ```ts
- * const expression = buildPostgresMergePatch('profile', { settings: { theme: 'dark', obsolete: null } })
- * void expression.params // 值与路径均不拼接进 SQL。
- * ```
- */
-function buildPostgresMergePatch(column: string, patch: Record<string, unknown>): JsonSqlExpr {
-  const normalized: unknown = JSON.parse(JSON.stringify(patch))
-  if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized))
-    throw new TypeError(reldbM('reldb_jsonPatchObjectRequired'))
-
-  const steps: Array<{ path: string[], value: unknown, object: boolean }> = []
-  const pending: Array<{ path: string[], value: unknown }> = Object.entries(normalized).reverse().map(([key, value]) => ({
-    path: [key],
-    value,
-  }))
-  while (pending.length > 0) {
-    const entry = pending.pop()!
-    const object = entry.value !== null && typeof entry.value === 'object' && !Array.isArray(entry.value)
-    steps.push({
-      path: entry.path,
-      value: object
-        ? {}
-        : entry.value,
-      object,
-    })
-    if (object) {
-      for (const [key, value] of Object.entries(entry.value as Record<string, unknown>).reverse()) {
-        pending.push({
-          path: [...entry.path, key],
-          value,
-        })
-      }
-    }
-  }
-
-  return {
-    sql: `(WITH RECURSIVE
-      patch_steps AS (
-        SELECT ordinality AS step,
-          ARRAY(SELECT jsonb_array_elements_text(item->'path')) AS path,
-          item->'value' AS value, (item->>'object')::boolean AS object
-        FROM jsonb_array_elements(?::jsonb) WITH ORDINALITY AS input(item, ordinality)
-      ),
-      merged(step, document) AS (
-        SELECT 0::bigint, CASE WHEN jsonb_typeof(${column}) = 'object' THEN ${column} ELSE '{}'::jsonb END
-        UNION ALL
-        SELECT patch_steps.step,
-          CASE
-            WHEN patch_steps.object THEN jsonb_set(merged.document, patch_steps.path,
-              CASE WHEN jsonb_typeof(merged.document #> patch_steps.path) = 'object'
-                THEN merged.document #> patch_steps.path ELSE '{}'::jsonb END, true)
-            WHEN patch_steps.value = 'null'::jsonb THEN merged.document #- patch_steps.path
-            ELSE jsonb_set(merged.document, patch_steps.path, patch_steps.value, true)
-          END
-        FROM merged JOIN patch_steps ON patch_steps.step = merged.step + 1
-      )
-      SELECT document FROM merged ORDER BY step DESC LIMIT 1)`,
-    params: [
-      JSON.stringify(steps),
-    ],
-  }
-}
-
-/**
- * 创建 PostgreSQL 的 JSON 操作实现
- *
- * 使用 PostgreSQL JSONB 操作符和函数。
- * 路径以 `text[]` 形式传递（由 `parseJsonPath` 解析后发送）。
- */
-function createPostgresJsonOps(): ReldbJsonOps {
-  return {
-    extract(column, path) {
-      const segments = parseJsonPath(path)
-      return {
-        sql: `${column} #> ?::text[]`,
-        params: [segments],
-      }
-    },
-
-    set(column, path, value) {
-      const segments = parseJsonPath(path)
-      return {
-        sql: `jsonb_set(${column}, ?::text[], ?::jsonb)`,
-        params: [
-          segments,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    insert(column, path, value) {
-      const segments = parseJsonPath(path)
-      return {
-        sql: `jsonb_insert(${column}, ?::text[], ?::jsonb)`,
-        params: [
-          segments,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    remove(column, path) {
-      const segments = parseJsonPath(path)
-      return {
-        sql: `${column} #- ?::text[]`,
-        params: [segments],
-      }
-    },
-
-    merge(column, patch) {
-      return buildPostgresMergePatch(column, patch)
-    },
-  }
-}
-
-/**
- * 创建 MySQL 的 JSON 操作实现
- *
- * 使用 MySQL 内置 JSON 函数；本仓库使用真实 MySQL 8.4 验证，不声明 MariaDB 兼容。
- * 路径使用 JSON Path 标准格式（`$.key`）。
- */
-function createMysqlJsonOps(): ReldbJsonOps {
-  return {
-    extract(column, path) {
-      return {
-        sql: `JSON_EXTRACT(${column}, ?)`,
-        params: [path],
-      }
-    },
-
-    set(column, path, value) {
-      return {
-        sql: `JSON_SET(${column}, ?, CAST(? AS JSON))`,
-        params: [
-          path,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    insert(column, path, value) {
-      return {
-        sql: `JSON_INSERT(${column}, ?, CAST(? AS JSON))`,
-        params: [
-          path,
-          JSON.stringify(value),
-        ],
-      }
-    },
-
-    remove(column, path) {
-      return {
-        sql: `JSON_REMOVE(${column}, ?)`,
-        params: [path],
-      }
-    },
-
-    merge(column, patch) {
-      return {
-        sql: `JSON_MERGE_PATCH(${column}, CAST(? AS JSON))`,
-        params: [
-          JSON.stringify(patch),
-        ],
-      }
-    },
-  }
+  return sqlCommand('path', path)
 }
 
 // ─── 工厂函数 ───
@@ -479,12 +203,11 @@ function createMysqlJsonOps(): ReldbJsonOps {
  * ```
  */
 export function createJsonOps(dbType: 'sqlite' | 'postgresql' | 'mysql'): ReldbJsonOps {
-  switch (dbType) {
-    case 'sqlite':
-      return createSqliteJsonOps()
-    case 'postgresql':
-      return createPostgresJsonOps()
-    case 'mysql':
-      return createMysqlJsonOps()
+  return {
+    extract: (column, path) => sqlCommand('extract', dbType, column, path),
+    set: (column, path, value) => sqlCommand('set', dbType, column, path, JSON.stringify(value)),
+    insert: (column, path, value) => sqlCommand('insert', dbType, column, path, JSON.stringify(value)),
+    remove: (column, path) => sqlCommand('remove', dbType, column, path),
+    merge: (column, patch) => sqlCommand('merge', dbType, column, patch),
   }
 }

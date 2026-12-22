@@ -6,7 +6,9 @@
 
 ## 运行环境
 
-> ⚠️ **服务端模块（Node.js only）。** 浏览器通过服务端接口使用依赖缓存的功能，例如 IAM 会话。
+`@h-ai/cache` 在 Node.js 服务端使用。浏览器通过服务端接口使用依赖缓存的功能。生命周期并发控制、内存后端和 SET 期限校验由内置 Rust/WASM 执行，每次连接持有独立内存。Redis 通过服务端驱动连接。
+
+Rust 原生试点中，`cache.init(MemoryConfig)` 初始化进程内缓存，限本地开发与测试。可用 `cache.kv`、`cache.hash`、`cache.list`、`cache.set_`、`cache.zset`、`cache.lock`、`cache.ping()` 和 `cache.close()`。条件写入用 `Ok(true)`、`Ok(false)` 和 `Err` 区分成功、条件未满足与失败。单机 Redis 启用 `redis` 特性，Cluster 或 Sentinel 启用 `topology`。用 `let service = cache.init(RedisConfig::new(client))?;` 获取独立句柄，调用 `service.kv` 等接口，最后 `service.close()?`。集群扫描的游标只适用于同一拓扑、前缀和模式。
 
 ## 适用场景
 

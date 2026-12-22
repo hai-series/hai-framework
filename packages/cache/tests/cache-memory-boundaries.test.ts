@@ -65,6 +65,52 @@ defineCacheSuite('memory provider boundaries', memoryEnv, () => {
     })
   })
 
+  it('命令中每个值独立生成 JSON 快照，无快照的成员使整批失败', async () => {
+    const invalid = {
+      toJSON: () => undefined,
+    }
+    const root = {
+      toJSON: (key: string) => ({
+        key,
+        nested: [undefined],
+      }),
+    }
+    const key = 'key\n"\\'
+    const writes = await Promise.all([
+      cache.kv.mset([
+        [key, root],
+        ['other', invalid],
+      ]),
+      cache.kv.compareAndSwap(key, undefined, invalid),
+      cache.hash.hset('hash', { [key]: root, invalid }),
+      cache.hash.hset('hash', key, invalid),
+      cache.list.rpush('list', root, invalid),
+      cache.set_.sadd('set', root, invalid),
+    ])
+    for (const result of writes) {
+      expect(result).toMatchObject({
+        success: false,
+        error: { code: HaiCacheError.SERIALIZATION_FAILED.code },
+      })
+    }
+    expect(await cache.kv.keys('*')).toEqual({ success: true, data: [] })
+    const snapshot = {
+      success: true,
+      data: {
+        key: '',
+        nested: [null],
+      },
+    }
+    await cache.kv.mset([
+      [key, root],
+    ])
+    await cache.hash.hset('hash', { [key]: root })
+    await cache.list.lpush('list', root)
+    expect(await cache.kv.get(key)).toEqual(snapshot)
+    expect(await cache.hash.hget('hash', key)).toEqual(snapshot)
+    expect(await cache.list.lpop('list')).toEqual(snapshot)
+  })
+
   it('先生成 JSON 快照，序列化重入时 NX 和 CAS 各只有一次提交', async () => {
     let nestedSet: ReturnType<typeof cache.kv.set> | undefined
     const written = await cache.kv.set('nx', {

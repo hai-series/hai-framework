@@ -23,9 +23,33 @@ import type {
   ReldbTableDef,
 } from './reldb-types.js'
 import { core } from '@h-ai/core'
-import { executeMysqlUpsert } from './reldb-crud-kernel.js'
+import { executeUpsert } from './reldb-crud-kernel.js'
 import { reldbM } from './reldb-i18n.js'
 import { HaiReldbError } from './reldb-types.js'
+import { sqlCommand } from './reldb-wasm.js'
+
+/**
+ * Rust 编译的字段映射。序号引用当前仓库的定义，宿主不复制行值或回调。
+ * @example 模块内部上下文
+ * ```ts
+ * function selected(plan: FieldPlan) { return plan.select }
+ * ```
+ */
+interface FieldPlan {
+  codecs: {
+    read: 'boolean' | 'date' | 'json' | 'pass'
+    write: 'pass' | 'json' | Record<ReldbConfig['type'], 'bit' | 'boolean' | 'date' | 'milliseconds'>
+    normalizeDefault?: boolean
+  }[]
+  select: number[]
+  create: { index: number }[]
+  steps: Record<'create' | 'update', {
+    index: number
+    sources: ('input' | 'generate' | 'now' | 'default')[]
+    when?: 'changed' | 'upsert'
+  }[]>
+  updateColumns: string[]
+}
 
 /**
  * CRUD 仓库基类
@@ -65,8 +89,8 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
   protected readonly db: ReldbFunctions
   /** 字段定义列表 */
   private readonly fields: ReldbCrudFieldDefinition[]
-  /** 主键字段名（对象侧） */
-  private readonly idField?: string
+  /** 字段映射在构造阶段编译一次。 */
+  private readonly plan: FieldPlan
   /** 主键列名（数据库侧） */
   private readonly idColumn: string
   /** 主键生成器 */
@@ -75,12 +99,6 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
   private readonly nowProvider: () => number
   /** 初始化 Promise（自动建表等） */
   private readonly initPromise: Promise<HaiResult<void>>
-  /** 可查询列 */
-  private readonly selectColumns: string[]
-  /** 可插入列 */
-  private readonly createColumns: string[]
-  /** 可更新列 */
-  private readonly updateColumns: string[]
   /** 表名 */
   private readonly table: string
   /** 当前数据库类型（延迟读取，确保获取初始化后的值） */
@@ -101,7 +119,7 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
     this.table = config.table
     this.fields = config.fields
     this.idColumn = config.idColumn ?? 'id'
-    this.idField = config.idField ?? this.resolveIdField(config.fields, this.idColumn)
+    this.plan = sqlCommand<FieldPlan>('fields', this.idColumn, config.fields, config.idField)
     this.generateId = config.generateId ?? this.defaultIdGenerator()
     this.nowProvider = config.nowProvider ?? (() => Date.now())
 
@@ -113,21 +131,12 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
 
     this.initPromise = createTable
 
-    // 选择、创建、更新字段的列集合
-    this.selectColumns = this.fields.filter(field => field.select).map(field => field.columnName)
-    this.createColumns = this.fields.filter(field => field.create).map(field => field.columnName)
-    const updateColumns = this.fields.filter(field => field.update).map(field => field.columnName)
-    const updatedAtField = this.fields.find(field => this.isUpdatedAtField(field))
-    this.updateColumns = updatedAtField && !updateColumns.includes(updatedAtField.columnName)
-      ? [...updateColumns, updatedAtField.columnName]
-      : updateColumns
-
     this.crud = this.db.crud.table<TItem>({
       table: config.table,
       idColumn: this.idColumn,
-      select: this.selectColumns,
-      createColumns: this.createColumns,
-      updateColumns: this.updateColumns,
+      select: this.plan.select.map(index => this.fields[index].columnName),
+      createColumns: this.plan.create.map(({ index }) => this.fields[index].columnName),
+      updateColumns: this.plan.updateColumns,
       mapRow: (row: Record<string, unknown>) => this.mapRow(row),
       get dbType() { return db.config!.type },
     })
@@ -143,26 +152,6 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
    */
   protected sql(tx?: DmlWithTxOperations): DmlOperations {
     return tx ?? this.db.sql
-  }
-
-  /**
-   * 解析主键字段
-   *
-   * 优先使用声明为主键的字段；如果未声明主键，则回退到列名匹配。
-   *
-   * @param fields - 字段定义列表
-   * @param idColumn - 主键列名
-   * @returns 主键字段名（可能为空）
-   */
-  private resolveIdField(fields: ReldbCrudFieldDefinition[], idColumn: string): string | undefined {
-    const primary = fields.find(field => field.def.primaryKey)
-    if (primary) {
-      // 显式主键优先
-      return primary.fieldName
-    }
-    // 回退到列名匹配
-    const byColumn = fields.find(field => field.columnName === idColumn)
-    return byColumn?.fieldName
   }
 
   /**
@@ -186,267 +175,124 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
    * @returns 表结构定义
    */
   private buildReldbTableDef(fields: ReldbCrudFieldDefinition[]): ReldbTableDef {
-    const entries = fields.map(field => [
-      field.columnName,
-      this.normalizeReldbColumnDef(field.def),
-    ] as const)
-    return Object.fromEntries(entries)
+    return Object.fromEntries(fields.map(({ columnName, def }, index) => {
+      if (!this.plan.codecs[index].normalizeDefault)
+        return [columnName, def]
+      const defaultValue = this.toDbValue(def.defaultValue, index)
+      return [
+        columnName,
+        { ...def, defaultValue },
+      ]
+    }))
   }
 
-  /**
-   * 归一化列定义
-   *
-   * 用于处理不同数据库对默认值的兼容差异（例如 BOOLEAN）。
-   */
-  private normalizeReldbColumnDef(def: ReldbCrudFieldDefinition['def']): ReldbCrudFieldDefinition['def'] {
-    if (def.defaultValue === undefined || def.defaultValue === null) {
-      // 无默认值时直接返回
-      return def
-    }
-    if (def.type !== 'BOOLEAN' || typeof def.defaultValue === 'string') {
-      // 仅处理布尔且非字符串的默认值
-      return def
-    }
-
-    const normalized: ReldbCrudFieldDefinition['def'] = { ...def }
-    if (this.dbType === 'postgresql') {
-      // PostgreSQL 支持 true/false
-      normalized.defaultValue = Boolean(def.defaultValue)
-      return normalized
-    }
-    // SQLite/MySQL 使用 1/0
-    normalized.defaultValue = def.defaultValue ? 1 : 0
-    return normalized
-  }
-
-  /**
-   * 判断是否为创建时间字段
-   */
-  private isCreatedAtField(field: ReldbCrudFieldDefinition): boolean {
-    return field.fieldName === 'createdAt' || field.columnName === 'created_at'
-  }
-
-  /**
-   * 判断是否为更新时间字段
-   */
-  private isUpdatedAtField(field: ReldbCrudFieldDefinition): boolean {
-    return field.fieldName === 'updatedAt' || field.columnName === 'updated_at'
-  }
-
-  /**
-   * 将数据库值转换为业务值
-   *
-   * @param value - 数据库原始值
-   * @param def - 字段定义
-   * @returns 业务侧值（可能为 undefined）
-   */
-  private fromDbValue(value: unknown, def: ReldbCrudFieldDefinition['def']): unknown {
-    if (value === null || value === undefined) {
-      // DB 空值统一映射为 undefined
+  /** 保留驱动对象，按字段计划转换宿主的 Date、JSON 与布尔值。 */
+  private fromDbValue(value: unknown, index: number): unknown {
+    if (value === null || value === undefined)
       return undefined
-    }
-    if (def.type === 'BOOLEAN') {
-      // 兼容 0/1、true/false
-      return Boolean(value)
-    }
-    if (def.type === 'TIMESTAMP') {
-      if (value instanceof Date) {
-        return value
-      }
-      if (typeof value === 'number') {
-        return new Date(value)
-      }
-      // 尝试解析字符串时间
-      const parsed = Date.parse(String(value))
-      return Number.isNaN(parsed)
-        ? undefined
-        : new Date(parsed)
-    }
-    if (def.type === 'JSON') {
-      if (typeof value === 'string') {
-        try {
-          return JSON.parse(value) as unknown
-        }
-        catch {
-          // JSON 解析失败时返回 undefined
-          return undefined
-        }
-      }
-      return value
-    }
-    return value
-  }
-
-  /**
-   * 将业务值转换为数据库值
-   *
-   * @param value - 业务侧值
-   * @param def - 字段定义
-   * @returns 适配数据库的值
-   */
-  private toDbValue(value: unknown, def: ReldbCrudFieldDefinition['def']): unknown {
-    if (value === undefined) {
-      // undefined 表示不写入
-      return undefined
-    }
-    if (value === null) {
-      // null 保持为数据库 NULL
-      return null
-    }
-    if (def.type === 'BOOLEAN') {
-      if (this.dbType === 'postgresql') {
-        // PostgreSQL 直接使用 boolean
+    switch (this.plan.codecs[index].read) {
+      case 'boolean':
         return Boolean(value)
-      }
-      // SQLite/MySQL 使用 1/0
-      return value ? 1 : 0
-    }
-    if (def.type === 'TIMESTAMP') {
-      if (this.dbType === 'sqlite') {
-        if (value instanceof Date) {
-          return value.getTime()
-        }
-        if (typeof value === 'number') {
+      case 'date': {
+        if (value instanceof Date)
           return value
+        if (typeof value === 'number')
+          return new Date(value)
+        const ms = Date.parse(String(value))
+        return Number.isNaN(ms)
+          ? undefined
+          : new Date(ms)
+      }
+      case 'json':
+        if (typeof value === 'string') {
+          try {
+            return JSON.parse(value) as unknown
+          }
+          catch {
+            return undefined
+          }
         }
-        // SQLite 以毫秒时间戳存储
-        const parsed = Date.parse(String(value))
-        return Number.isNaN(parsed)
-          ? value
-          : parsed
-      }
-      if (value instanceof Date) {
-        return value
-      }
-      if (typeof value === 'number') {
-        return new Date(value)
-      }
-      return value
-    }
-    if (def.type === 'JSON') {
-      if (typeof value === 'string') {
-        // 已是 JSON 字符串
-        return value
-      }
-      // 统一序列化为字符串
-      return JSON.stringify(value)
     }
     return value
   }
 
-  /**
-   * 将查询行映射为业务模型
-   */
+  /** 写入参数留在驱动侧，方言差异由 Rust 一次性编译成指令。 */
+  private toDbValue(value: unknown, index: number): unknown {
+    if (value === undefined || value === null)
+      return value
+    const { write } = this.plan.codecs[index]
+    const codec = typeof write === 'string'
+      ? write
+      : write[this.dbType]
+    switch (codec) {
+      case 'boolean': return Boolean(value)
+      case 'bit': return Number(Boolean(value))
+      case 'date': return typeof value === 'number'
+        ? new Date(value)
+        : value
+      case 'milliseconds': {
+        if (value instanceof Date)
+          return value.getTime()
+        if (typeof value === 'number')
+          return value
+        const ms = Date.parse(String(value))
+        return Number.isNaN(ms)
+          ? value
+          : ms
+      }
+      case 'json': return typeof value === 'string'
+        ? value
+        : JSON.stringify(value)
+      case 'pass': return value
+    }
+  }
+
+  /** 用自有属性写入映射后的业务字段。 */
   private mapRow(row: QueryRow): TItem {
-    const result = {} as TItem
-    const resultRecord = result as Record<string, unknown>
-    for (const field of this.fields) {
-      if (!field.select) {
-        // 不可查询字段直接跳过
-        continue
-      }
-      const value = this.fromDbValue(row[field.columnName], field.def)
-      resultRecord[field.fieldName] = value
-    }
-    // 行映射结果为动态构建的对象，无法通过 TS 静态推导，需在最终返回时做单次对象断言
-    return result
+    return Object.fromEntries(this.plan.select.map((index) => {
+      const field = this.fields[index]
+      return [
+        field.fieldName,
+        this.fromDbValue(row[field.columnName], index),
+      ]
+    })) as TItem
   }
 
   /**
-   * 构建创建数据的列值映射
-   *
-   * 处理主键生成、默认值、createdAt/updatedAt 填充等规则。
+   * 按 Rust 编译的顺序取值，直接传递 JS 值和用户生成器的返回值。
+   * 只有 undefined 表示未提供，显式 null 不得被后续来源替换。
    */
-  private buildCreatePayload(data: Record<string, unknown>): Record<string, unknown> {
+  private bindPayload(data: Record<string, unknown>, operation: 'create' | 'update', upsert = false): Record<string, unknown> {
     const payload: Record<string, unknown> = {}
     const now = this.nowProvider()
-
-    let generatedId: string | number | undefined
-    const idFieldDef = this.fields.find(field => field.fieldName === this.idField)
-    if (this.idField && !idFieldDef?.def.autoIncrement) {
-      const currentId = data[this.idField]
-      if (currentId !== undefined) {
-        // 已提供主键，直接使用
-      }
-      else if (this.generateId) {
-        // 未提供主键，使用生成器
-        generatedId = this.generateId()
-      }
-    }
-
-    for (const field of this.fields) {
-      if (!field.create) {
-        // 不允许写入的字段跳过
+    let changed = false
+    for (const step of this.plan.steps[operation]) {
+      if ((step.when === 'changed' && !changed) || (step.when === 'upsert' && !upsert))
         continue
-      }
-
-      let value = data[field.fieldName]
-
-      if (value === undefined && field.def.autoIncrement) {
-        // 自增字段留给数据库生成
-        continue
-      }
-
-      if (field.fieldName === this.idField && value === undefined && generatedId !== undefined) {
-        // 使用自动生成的主键
-        value = generatedId
-      }
-
-      if (value === undefined) {
-        if (this.isCreatedAtField(field) || this.isUpdatedAtField(field)) {
-          // 默认填充创建/更新时间
-          value = now
+      const field = this.fields[step.index]
+      for (const source of step.sources) {
+        let value: unknown
+        switch (source) {
+          case 'input':
+            value = data[field.fieldName]
+            break
+          case 'generate':
+            value = this.generateId?.()
+            break
+          case 'now':
+            value = now
+            break
+          case 'default':
+            value = field.def.defaultValue
+            break
         }
-        else if (field.def.defaultValue !== undefined && typeof field.def.defaultValue !== 'string') {
-          // 非字符串默认值直接写入
-          value = field.def.defaultValue
+        if (value !== undefined) {
+          payload[field.columnName] = this.toDbValue(value, step.index)
+          changed = true
+          break
         }
       }
-
-      if (value === undefined) {
-        // 仍为空则跳过该列
-        continue
-      }
-
-      payload[field.columnName] = this.toDbValue(value, field.def)
     }
-
-    return payload
-  }
-
-  /**
-   * 构建更新数据的列值映射
-   *
-   * 当没有任何可更新字段时返回 null。
-   */
-  private buildUpdatePayload(data: Record<string, unknown>): Record<string, unknown> | null {
-    const payload: Record<string, unknown> = {}
-    const now = this.nowProvider()
-
-    for (const field of this.fields) {
-      if (!field.update) {
-        // 不允许更新的字段跳过
-        continue
-      }
-      const value = data[field.fieldName]
-      if (value === undefined) {
-        // 未提供更新值则跳过
-        continue
-      }
-      payload[field.columnName] = this.toDbValue(value, field.def)
-    }
-
-    if (Object.keys(payload).length === 0) {
-      // 无可更新字段
-      return null
-    }
-
-    const updatedAtField = this.fields.find(field => this.isUpdatedAtField(field))
-    if (updatedAtField) {
-      // 统一补写更新时间
-      payload[updatedAtField.columnName] = this.toDbValue(now, updatedAtField.def)
-    }
-
     return payload
   }
 
@@ -476,8 +322,7 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
     const columns = await this.db.schemaColumns(this.table)
     if (!columns.success)
       return columns
-    const names = new Set(columns.data)
-    if (names.size !== this.fields.length || this.fields.some(field => !names.has(field.columnName))) {
+    if (!sqlCommand<boolean>('schema', this.table, this.fields.map(field => field.columnName), columns.data)) {
       return core.err(HaiReldbError.DDL_FAILED, reldbM('reldb_schemaMismatch', {
         params: { table: this.table },
       }))
@@ -510,7 +355,7 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
     if (!ready.success) {
       return ready as HaiResult<ExecuteResult>
     }
-    const payload = this.buildCreatePayload(data)
+    const payload = this.bindPayload(data, 'create')
     if (Object.keys(payload).length === 0) {
       // 无可写入字段时返回配置错误
       return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudEmptyPayload'))
@@ -521,7 +366,7 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
   /**
    * 批量创建记录
    *
-   * 每条记录均通过 buildCreatePayload 处理，然后以 batch 方式写入。
+   * 每条记录均按 Rust 的创建步骤取值，然后以 batch 方式写入。
    *
    * @param items - 待插入的业务数据数组
    * @param tx - 可选事务句柄
@@ -543,7 +388,7 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
     if (!ready.success) {
       return ready as HaiResult<void>
     }
-    const payloads = items.map(item => this.buildCreatePayload(item))
+    const payloads = items.map(item => this.bindPayload(item, 'create'))
     return this.crud.createMany(payloads, tx)
   }
 
@@ -560,9 +405,9 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
    * 但 Repository 层的 INSERT 负载和
    * UPDATE 负载语义不同：
    *
-   * - **INSERT 负载**（buildCreatePayload）：包含自动生成的主键、createdAt、updatedAt、
+   * - **INSERT 负载**：包含自动生成的主键、createdAt、updatedAt、
    *   字段默认值（如 `status: 'active'`）等应用层填充值。
-   * - **UPDATE 负载**（buildUpdatePayload）：仅包含用户显式传入的可更新字段 + updatedAt，
+   * - **UPDATE 负载**：仅包含用户显式传入的可更新字段 + updatedAt，
    *   不包含 createdAt（避免覆盖原始创建时间）、不包含应用默认值（避免覆盖已有数据）。
    *
    * 若复用 kernel，冲突更新时会将 INSERT 的 createdAt、默认值等一并写入，破坏已有记录。
@@ -592,63 +437,13 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
 
     const dbType = this.dbType
 
-    // INSERT 负载：含 createdAt、默认值、生成的主键等应用层填充值
-    const createPayload = this.buildCreatePayload(data)
-
-    // 确保主键包含在插入负载中（upsert 需要主键来触发冲突检测）
-    // 当主键为 autoIncrement 且 create: false 时，buildCreatePayload 不会包含它
-    if (this.idField && data[this.idField] !== undefined) {
-      const idFieldDef = this.fields.find(f => f.fieldName === this.idField)
-      if (idFieldDef && !(idFieldDef.columnName in createPayload)) {
-        createPayload[idFieldDef.columnName] = this.toDbValue(data[this.idField], idFieldDef.def)
-      }
-    }
-
+    const createPayload = this.bindPayload(data, 'create', true)
     if (Object.keys(createPayload).length === 0) {
       return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudEmptyPayload'))
     }
 
-    const insertColumns = Object.keys(createPayload)
-    const insertValues = Object.values(createPayload)
-    const placeholders = insertColumns.map(() => '?').join(', ')
-    const insert = `INSERT INTO ${this.table} (${insertColumns.join(', ')}) VALUES (${placeholders})`
-    const ops = this.sql(tx)
-
-    // UPDATE 负载：仅用户显式传入的可更新字段 + updatedAt
-    // 与 INSERT 负载独立，不含 createdAt / 应用默认值，避免冲突更新时覆盖已有数据
-    const updatePayload = this.buildUpdatePayload(data)
-
-    if (!updatePayload) {
-      // 无可更新列，退化为普通 INSERT
-      return ops.execute(insert, insertValues)
-    }
-
-    if (dbType === 'mysql')
-      delete updatePayload[this.idColumn]
-    const updateColumns = Object.keys(updatePayload)
-    if (updateColumns.length === 0)
-      return ops.execute(insert, insertValues)
-    const updateValues = Object.values(updatePayload)
-    const updateSet = updateColumns.map(col => `${col} = ?`).join(', ')
-
-    if (dbType === 'mysql') {
-      const target = createPayload[this.idColumn]
-      if (target === undefined || target === null)
-        return ops.execute(insert, insertValues)
-
-      const update = {
-        sql: `UPDATE ${this.table} SET ${updateSet} WHERE ${this.idColumn} = ?`,
-        params: [...updateValues, target],
-      }
-      return executeMysqlUpsert(ops, { sql: insert, params: insertValues }, update, tx ? undefined : this.db.tx.wrapResult)
-    }
-    const sql = `${insert} ON CONFLICT(${this.idColumn}) DO UPDATE SET ${updateSet}`
-
-    // 参数顺序：先 INSERT 值，再 UPDATE 值（两组独立）
-    return ops.execute(sql, [
-      ...insertValues,
-      ...updateValues,
-    ])
+    // 创建时的字段默认值不能覆盖已有数据，更新部分使用独立的参数对象。
+    return executeUpsert(this.sql(tx), { table: this.table, idColumn: this.idColumn, dbType }, createPayload, this.bindPayload(data, 'update'), tx ? undefined : this.db.tx.wrapResult)
   }
 
   /**
@@ -783,8 +578,8 @@ export abstract class BaseReldbCrudRepository<TItem> implements ReldbCrudReposit
     if (!ready.success) {
       return ready as HaiResult<ExecuteResult>
     }
-    const payload = this.buildUpdatePayload(data)
-    if (!payload) {
+    const payload = this.bindPayload(data, 'update')
+    if (Object.keys(payload).length === 0) {
       // 无可更新字段时返回配置错误
       return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudEmptyPayload'))
     }

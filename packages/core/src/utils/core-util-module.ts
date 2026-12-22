@@ -1,4 +1,5 @@
 import type { HaiError, HaiErrorDef, HaiResult, NotInitializedKit } from '../core-types.js'
+import { coreWasm } from '../core-wasm.js'
 /**
  * @h-ai/core — 模块初始化工具
  *
@@ -113,5 +114,10 @@ export function createNotInitializedKit<E extends HaiError>(
  * ```
  */
 export function requiresSharedState(environment: { NODE_ENV?: string, HAI_CORE_ENV?: string, HAI_E2E?: string, HAI_E2E_MOCK?: string }): boolean {
-  return (environment.NODE_ENV === 'production' || environment.HAI_CORE_ENV === 'production') && environment.HAI_E2E !== '1' && environment.HAI_E2E_MOCK !== '1'
+  return Boolean(coreWasm.shared(
+    environment.NODE_ENV === 'production',
+    environment.HAI_CORE_ENV === 'production',
+    environment.HAI_E2E === '1',
+    environment.HAI_E2E_MOCK === '1',
+  ))
 }

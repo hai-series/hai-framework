@@ -2,6 +2,7 @@ import type {
   ValidationFormError,
   ZodMessageGetter,
 } from '../core-types.js'
+import { textBinding } from '../core-text-wasm.js'
 
 /**
  * @h-ai/core — Zod 校验错误的 i18n 映射工具
@@ -128,42 +129,6 @@ function createPrefixedZodMessageGetter<TMessageKey extends string>(
 }
 
 /**
- * 扁平化校验错误项；与 kit 的 `FormError` 形状对齐。
- *
- * `field` 为点号拼接的字段路径（例如 `'address.city'`），全局错误使用 `'_'`。
- *
- * @example
- * ```ts
- * const formError: ValidationFormError = {
- *   field: 'address.city',
- *   message: '请输入城市',
- * }
- * ```
- */
-
-// ─── 私有工具 ───
-
-/** Zod 默认英文消息的正则模式列表（模块级，避免每次调用重新编译）。 */
-const ZOD_DEFAULT_MESSAGE_PATTERNS: RegExp[] = [
-  /^Too small:/,
-  /^Too big:/,
-  /^Invalid input:/,
-  /^Invalid input$/, // Zod 4 custom/refine 未提供业务消息时的默认文案。
-  /^Invalid option:/,
-  /^Invalid string:/,
-  /^Invalid email$/,
-  /^Invalid email address$/,
-  /^Invalid url$/i,
-  /^Invalid UUID$/,
-  /^Invalid enum value/,
-  /^Unrecognized key(?:s|\(s\))?(?: in object)?:/,
-  /^Required$/,
-  /^String must contain/,
-  /^Number must be/,
-  /^Array must contain/,
-]
-
-/**
  * 从 ZodError 或序列化的校验错误中提取可映射的条目。
  *
  * @param error - Zod v3/v4 的错误对象或其他未知值
@@ -192,24 +157,6 @@ function extractZodIssues(error: unknown): ZodIssueLike[] {
     && 'path' in issue && Array.isArray(issue.path)
     && issue.path.every(part => typeof part === 'string' || typeof part === 'number' || typeof part === 'symbol'),
   )
-}
-
-/**
- * 判断 issue.message 是否为 Zod 自带默认英文消息。
- *
- * 仅默认英文消息会被替换为本地化文案；schema 显式传入的业务消息保留原样。
- *
- * @param message - `issue.message` 原始内容
- * @returns `true` 表示可以按默认规则本地化；`false` 表示应原样保留
- *
- * @example
- * ```ts
- * isDefaultZodMessage('Invalid email address') // true
- * isDefaultZodMessage('邮箱格式不正确') // false
- * ```
- */
-function isDefaultZodMessage(message: string): boolean {
-  return ZOD_DEFAULT_MESSAGE_PATTERNS.some(pattern => pattern.test(message))
 }
 
 function formatLimit(value: number | bigint | undefined): string | undefined {
@@ -258,59 +205,18 @@ function localizeZodIssue(
   issue: ZodIssueLike,
   getMessage: ZodMessageGetter,
 ): string {
-  if (!isDefaultZodMessage(issue.message))
-    return issue.message
-
-  const target = getIssueTarget(issue)
-  const format = getIssueFormat(issue)
   const min = formatLimit(issue.minimum)
   const max = formatLimit(issue.maximum)
-
-  if (issue.code === 'unrecognized_keys')
-    return getMessage('validationUnexpectedFields')
-
-  if (issue.code === 'too_small') {
-    if (target === 'string' && min)
-      return getMessage('validationStringMin', { min })
-    if ((target === 'number' || target === 'bigint') && min)
-      return getMessage('validationNumberMin', { min })
-    if (target === 'array' && min)
-      return getMessage('validationArrayMin', { min })
-    if (min)
-      return getMessage('validationTooSmall', { min })
-  }
-
-  if (issue.code === 'too_big') {
-    if (target === 'string' && max)
-      return getMessage('validationStringMax', { max })
-    if ((target === 'number' || target === 'bigint') && max)
-      return getMessage('validationNumberMax', { max })
-    if (target === 'array' && max)
-      return getMessage('validationArrayMax', { max })
-    if (max)
-      return getMessage('validationTooBig', { max })
-  }
-
-  if (issue.code === 'invalid_type') {
-    if (issue.received === 'undefined' || issue.message.includes('received undefined'))
-      return getMessage('validationRequired')
-    return getMessage('validationInvalidType')
-  }
-
-  if (issue.code === 'invalid_format' || issue.code === 'invalid_string') {
-    if (format === 'email')
-      return getMessage('validationEmail')
-    if (format === 'url')
-      return getMessage('validationUrl')
-    if (format === 'uuid')
-      return getMessage('validationUuid')
-    return getMessage('validationInvalid')
-  }
-
-  if (issue.code === 'invalid_value' || issue.code === 'invalid_enum_value')
-    return getMessage('validationEnum')
-
-  return getMessage('validationInvalid')
+  const flags = Number(min !== undefined) | (Number(max !== undefined) << 1) | (Number(issue.received === 'undefined') << 2)
+  const [messageKey, param] = textBinding.validation(issue.code, getIssueTarget(issue), getIssueFormat(issue), issue.message, flags)
+  const key = messageKey as Parameters<ZodMessageGetter>[0] | undefined
+  if (!key)
+    return issue.message
+  if (param === 'min')
+    return getMessage(key, { min: min! })
+  if (param === 'max')
+    return getMessage(key, { max: max! })
+  return getMessage(key)
 }
 
 /**

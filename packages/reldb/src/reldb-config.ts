@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod'
-import { VALID_IDENTIFIER_RE } from './reldb-identifier.js'
+import { isIdentifier } from './reldb-identifier.js'
 
 // ─── 数据库配置 Schema ───
 
@@ -322,7 +322,7 @@ export const SqliteConfigSchema = z.object({
 export const PostgresqlConfigSchema = NetworkConfigSchema.extend({
   type: z.literal('postgresql'),
   /** 已创建的业务 schema。保留大小写，排除 PostgreSQL 系统名称。 */
-  schema: z.string().max(63).regex(VALID_IDENTIFIER_RE).refine(name => !/^(?:pg_|information_schema$)/i.test(name)).optional(),
+  schema: z.string().max(63).refine(isIdentifier).refine(name => !/^(?:pg_|information_schema$)/i.test(name)).optional(),
   ...OperationLogConfigFieldSchema,
 })
 

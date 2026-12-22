@@ -40,6 +40,8 @@ Node の起動時に `core.init({ configDir: './config' })` を呼び出し、`c
 
 ## 開発とテスト
 
+Node とブラウザーでは、ID、文字列、配列、日付書式、権限、機密項目、公開エラー、検証メッセージ、タスクの制御を組み込みの Rust/WASM で処理します。Node のアクセス規則、レート制限、設定の統合も Rust を使います。ネイティブでは各ツールを直接使えるほか、`core.init(CoreOptions)` で YAML の読み込みとファイル監視ができます。専用スレッドには `core.worker.start`、プールには `core.worker.createPool` を使います。アプリのインポート、設定、ビルド手順は変わりません。[Rust API とビルド](../../rust/README.ja.md)を参照してください。
+
 リポジトリのルートで実行します。
 
 リポジトリールートで実行します（PowerShell は `pnpm.cmd`）。

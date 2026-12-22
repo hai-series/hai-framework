@@ -5,6 +5,8 @@ description: "使用 @h-ai/cache 接入 Redis 或开发 Memory，处理 TTL、�
 
 # hai-cache
 
+下列步骤适用于 Node 应用。Rust 原生内存、Redis 单机、Cluster、Sentinel 与共享游标规则见 [运行环境](reference.md#运行环境)。
+
 服务端通过 [配置与初始化](reference.md#使用步骤) 选择 Provider。生产使用共享 Redis；开发或显式测试可用单进程 Memory。先检查 init，再使用 KV 或集合，关闭时处理实际结果。缓存键、值结构和过期策略变化按 [hai-change-plan](../hai-change-plan/SKILL.md) 核对影响。
 
 - 条件写入和单键 CAS 同时判断 `success` 与布尔 `data`。TTL、范围与 Cluster 原子性见 [Cache API](reference.md#核心-api)。

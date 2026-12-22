@@ -48,6 +48,8 @@ pnpm add @h-ai/core
 
 ## 开发测试
 
+Node 与浏览器内置 Rust/WASM，处理 ID、字符串、集合、日期格式、权限、敏感字段、公开错误、校验消息和任务调度。Node 的访问策略、限流与配置合并也由 Rust 处理。原生 `core.init(CoreOptions)` 可选加载 YAML 和监听文件，纯工具可直接使用。原生独占线程用 `core.worker.start`，任务池用 `core.worker.createPool`。应用导入、配置和构建命令不变。详见 [Rust 接口与构建](../../rust/README.md)。
+
 在仓库根目录执行（PowerShell 使用 `pnpm.cmd`）：
 
 ```bash

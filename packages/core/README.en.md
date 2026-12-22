@@ -40,6 +40,8 @@ See the [data reference](../../docs/usage/data/core.en.md) for ownership of appl
 
 ## Development and Testing
 
+Node and browser entries use Rust/WASM for IDs, text, collections, date formatting, permissions, redaction rules, public errors, validation messages and task scheduling. Node also delegates access policies, rate limits and configuration merging to Rust. Native callers can use utilities directly or load YAML and watch files with `core.init(CoreOptions)`. Use `core.worker.start` for a dedicated native thread or `core.worker.createPool` for a pool. Application imports, configuration and build commands stay the same. See [Rust APIs and builds](../../rust/README.en.md).
+
 Run from the repository root (use `pnpm.cmd` in PowerShell):
 
 ```bash

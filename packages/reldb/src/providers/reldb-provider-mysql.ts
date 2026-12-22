@@ -15,7 +15,6 @@ import type {
   DmlWithTxOperations,
   ExecuteResult,
   PaginationQueryOptions,
-  ReldbColumnDef,
 } from '../reldb-types.js'
 import type { ReldbOpsContext } from './reldb-provider-base.js'
 
@@ -28,20 +27,11 @@ import { MysqlPoolConfigSchema } from '../reldb-config.js'
 import { reldbM } from '../reldb-i18n.js'
 import { HaiReldbError } from '../reldb-types.js'
 
-import {
-  buildColumnSqlBase,
-} from './reldb-ddl-builder.js'
+import { sqlCommand } from '../reldb-wasm.js'
 import { createBaseCrudManager, createBaseDdlOps, createBaseDmlOps, createBaseTxManager, queryPageAsync } from './reldb-provider-base.js'
 import { createTxHandle, runPooledTransaction } from './reldb-tx-assembler.js'
 
 const logger = core.logger.child({ module: 'reldb', scope: 'mysql' })
-const FOREIGN_KEY_ACTIONS = new Set([
-  'CASCADE',
-  'SET NULL',
-  'RESTRICT',
-  'NO ACTION',
-])
-
 /**
  * 借用真实驱动连接及其容量槽位；超时只约束借用完成前，不中止已启动 SQL。
  * @example 模块内部上下文
@@ -270,11 +260,6 @@ export function createMysqlProvider(): ReldbProvider {
 
   // ─── 辅助函数 ───
 
-  /** MySQL 标识符引用（反引号） */
-  function mysqlQuoteId(name: string): string {
-    return `\`${name.replaceAll('\`', '\`\`')}\``
-  }
-
   /** 事务错误消息生成 */
   function mysqlTxErrorMessage(detail: string): string {
     return reldbM('reldb_mysqlTxFailed', {
@@ -295,9 +280,7 @@ export function createMysqlProvider(): ReldbProvider {
   ): Promise<HaiResult<string | null>> {
     return withConnection(async (connection) => {
       const [rows] = await connection.query(
-        `SELECT TABLE_NAME as name FROM INFORMATION_SCHEMA.STATISTICS
-          WHERE TABLE_SCHEMA = DATABASE() AND INDEX_NAME = ?
-          GROUP BY TABLE_NAME, CAST(TABLE_NAME AS BINARY) LIMIT 2`,
+        sqlCommand('catalog', 'mysqlIndexTable'),
         [indexName],
       )
       const data = rows as Array<{ name: string }>
@@ -308,116 +291,6 @@ export function createMysqlProvider(): ReldbProvider {
       }
       return core.ok(data[0]?.name ?? null)
     })
-  }
-
-  /**
-   * 在 CREATE TABLE 与 ALTER TABLE 中生成同一表级外键约束。
-   * @param column - 当前表的外键列名。
-   * @param references - 父表、列和可选的更新、删除动作。
-   * @returns 表级外键 SQL。
-   * @throws 动作不在受支持的枚举中时抛出 TypeError，由 DDL 边界转换为 HaiResult。
-   * @example 模块内部上下文
-   * ```ts
-   * const constraint = mysqlBuildForeignKeySql('parent_id', { table: 'parents', column: 'id', onDelete: 'CASCADE' })
-   * void constraint
-   * ```
-   */
-  function mysqlBuildForeignKeySql(column: string, references: NonNullable<ReldbColumnDef['references']>): string {
-    const { onDelete, onUpdate } = references
-    if ((onDelete !== undefined && !FOREIGN_KEY_ACTIONS.has(onDelete))
-      || (onUpdate !== undefined && !FOREIGN_KEY_ACTIONS.has(onUpdate))) {
-      throw new TypeError(reldbM('reldb_mysqlForeignKeyActionInvalid'))
-    }
-    let sql = `FOREIGN KEY (${mysqlQuoteId(column)}) REFERENCES ${mysqlQuoteId(references.table)}(${mysqlQuoteId(references.column)})`
-    if (onDelete)
-      sql += ` ON DELETE ${onDelete}`
-    if (onUpdate)
-      sql += ` ON UPDATE ${onUpdate}`
-    return sql
-  }
-
-  // ─── MySQL 方言辅助 ───
-
-  /** MySQL 列类型映射 */
-  function mapMysqlType(def: ReldbColumnDef): string {
-    switch (def.type) {
-      case 'TEXT':
-        return 'VARCHAR(255)'
-      case 'INTEGER':
-        return def.autoIncrement ? 'BIGINT' : 'INT'
-      case 'BIGINT':
-        return 'BIGINT'
-      case 'REAL':
-        return 'DOUBLE'
-      case 'BLOB':
-        return 'BLOB'
-      case 'BOOLEAN':
-        return 'TINYINT(1)'
-      case 'TIMESTAMP':
-        return 'DATETIME'
-      case 'JSON':
-        return 'JSON'
-      default:
-        return 'TEXT'
-    }
-  }
-
-  /** MySQL buildColumnSql */
-  function mysqlBuildColumnSql(name: string, def: ReldbColumnDef): string {
-    return buildColumnSqlBase(name, def, {
-      quoteId: mysqlQuoteId,
-      mapType: mapMysqlType,
-      inlinePrimaryKey: false,
-      extraConstraints: (d) => {
-        const extras: string[] = []
-        // MySQL 主键需要显式 NOT NULL（base 的 notNull 检查排除了 primaryKey）
-        if (d.primaryKey)
-          extras.push('NOT NULL')
-        if (d.autoIncrement)
-          extras.push('AUTO_INCREMENT')
-        return extras
-      },
-      formatDefault: (d) => {
-        if (d.defaultValue === undefined)
-          return undefined
-        if (d.autoIncrement)
-          return null // 跳过 autoIncrement 列的默认值
-        if (typeof d.defaultValue === 'string'
-          && (d.defaultValue === 'NOW()' || d.defaultValue === 'CURRENT_TIMESTAMP')) {
-          return `DEFAULT ${d.defaultValue}`
-        }
-        if (typeof d.defaultValue === 'boolean') {
-          return `DEFAULT ${d.defaultValue ? 1 : 0}`
-        }
-        return undefined // 走通用逻辑
-      },
-    })
-  }
-
-  /** MySQL CREATE TABLE（含 PRIMARY KEY、FOREIGN KEY、ENGINE） */
-  function mysqlBuildCreateTableSql(quotedTable: string, columns: Record<string, ReldbColumnDef>, ifNotExists: boolean): string {
-    const columnDefs: string[] = []
-    let primaryKeyCol: string | null = null
-
-    for (const [name, def] of Object.entries(columns)) {
-      columnDefs.push(mysqlBuildColumnSql(name, def))
-      if (def.primaryKey) {
-        primaryKeyCol = name
-      }
-    }
-
-    if (primaryKeyCol) {
-      columnDefs.push(`PRIMARY KEY (${mysqlQuoteId(primaryKeyCol)})`)
-    }
-
-    // 外键约束
-    for (const [name, def] of Object.entries(columns)) {
-      if (def.references)
-        columnDefs.push(mysqlBuildForeignKeySql(name, def.references))
-    }
-
-    const ifNotExistsClause = ifNotExists ? 'IF NOT EXISTS ' : ''
-    return `CREATE TABLE ${ifNotExistsClause}${quotedTable} (${columnDefs.join(', ')}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   }
 
   // ─── DDL 操作 ───
@@ -432,31 +305,22 @@ export function createMysqlProvider(): ReldbProvider {
 
   const rawDdl: DdlOperations = {
     async createTable(name, columns, ifNotExists = true) {
-      const quotedTable = mysqlQuoteId(name)
-      const sql = mysqlBuildCreateTableSql(quotedTable, columns, ifNotExists)
-      return executeDdl(sql)
+      return executeDdl(sqlCommand('createTable', 'mysql', name, columns, ifNotExists))
     },
     async dropTable(name, ifExists) {
-      const ifExistsClause = ifExists ? 'IF EXISTS ' : ''
-      return executeDdl(`DROP TABLE ${ifExistsClause}${mysqlQuoteId(name)}`)
+      return executeDdl(sqlCommand('dropTable', 'mysql', name, ifExists))
     },
     async addColumn(table, column, def) {
-      const colSql = mysqlBuildColumnSql(column, def)
-      const foreignKey = def.references
-        ? `, ADD ${mysqlBuildForeignKeySql(column, def.references)}`
-        : ''
-      return executeDdl(`ALTER TABLE ${mysqlQuoteId(table)} ADD COLUMN ${colSql}${foreignKey}`)
+      return executeDdl(sqlCommand('addColumn', 'mysql', table, column, def))
     },
     async dropColumn(table, column) {
-      return executeDdl(`ALTER TABLE ${mysqlQuoteId(table)} DROP COLUMN ${mysqlQuoteId(column)}`)
+      return executeDdl(sqlCommand('dropColumn', 'mysql', table, column))
     },
     async renameTable(oldName, newName) {
-      return executeDdl(`RENAME TABLE ${mysqlQuoteId(oldName)} TO ${mysqlQuoteId(newName)}`)
+      return executeDdl(sqlCommand('renameTable', 'mysql', oldName, newName))
     },
     async createIndex(table, index, def) {
-      const uniqueClause = def.unique ? 'UNIQUE ' : ''
-      const columns = def.columns.map(c => mysqlQuoteId(c)).join(', ')
-      const statement = `CREATE ${uniqueClause}INDEX ${mysqlQuoteId(index)} ON ${mysqlQuoteId(table)} (${columns})`
+      const statement = sqlCommand('createIndex', 'mysql', table, index, def)
       return withConnection(async (connection) => {
         try {
           await connection.query(statement)
@@ -470,16 +334,8 @@ export function createMysqlProvider(): ReldbProvider {
             nonUnique: number | string
             prefixLength: number | null
             sortOrder: string | null
-          })[]>(`SELECT COLUMN_NAME AS name, NON_UNIQUE AS nonUnique, SUB_PART AS prefixLength, COLLATION AS sortOrder
-            FROM INFORMATION_SCHEMA.STATISTICS
-            WHERE TABLE_SCHEMA = DATABASE() AND CAST(TABLE_NAME AS BINARY) = CAST(? AS BINARY) AND INDEX_NAME = ?
-            ORDER BY SEQ_IN_INDEX`, [table, index])
-          const matches = parts.length === def.columns.length && parts.every((part, position) =>
-            part.name?.toLowerCase() === def.columns[position].toLowerCase()
-            && Number(part.nonUnique) === (def.unique ? 0 : 1)
-            && part.prefixLength === null
-            && part.sortOrder === 'A')
-          if (!matches)
+          })[]>(sqlCommand('catalog', 'mysqlIndexColumns'), [table, index])
+          if (!sqlCommand<boolean>('mysqlIndexMatches', table, def, parts))
             throw error
         }
         return core.ok(undefined)
@@ -498,7 +354,7 @@ export function createMysqlProvider(): ReldbProvider {
         }))
       }
 
-      return executeDdl(`DROP INDEX ${mysqlQuoteId(index)} ON ${mysqlQuoteId(tableResult.data)}`)
+      return executeDdl(sqlCommand('dropIndex', 'mysql', index, ifExists, tableResult.data))
     },
     async raw(sql) {
       return executeDdl(sql)

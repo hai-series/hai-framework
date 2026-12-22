@@ -360,6 +360,9 @@ catalogs:
     better-sqlite3:
       specifier: ^13.0.3
       version: 13.0.3
+    binaryen:
+      specifier: 130.0.0
+      version: 130.0.0
     bits-ui:
       specifier: ^2.20.6
       version: 2.20.6
@@ -585,6 +588,9 @@ importers:
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
+      binaryen:
+        specifier: 'catalog:'
+        version: 130.0.0
       eslint:
         specifier: 'catalog:'
         version: 10.14.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -1967,9 +1973,6 @@ importers:
 
   packages/core:
     dependencies:
-      nanoid:
-        specifier: 'catalog:'
-        version: 6.0.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -1980,6 +1983,9 @@ importers:
       eslint-plugin-format:
         specifier: 'catalog:'
         version: 2.0.1(eslint@10.14.0(jiti@2.7.0)(supports-color@7.2.0))
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       pino-pretty:
         specifier: 'catalog:'
         version: 13.2.0

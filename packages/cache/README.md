@@ -34,6 +34,8 @@ pnpm add @h-ai/cache
 
 ## 开发测试
 
+内存存储、过期、锁租期、Redis 扫描游标与重连间隔使用内置 Rust/WASM。原生 Rust 的 `redis` 特性支持单机，`topology` 支持 Cluster 和 Sentinel。CAS、锁和重放与 Node 共用脚本。应用导入、配置和构建命令不变。详见 [Rust 接口与构建](../../rust/README.md)。
+
 在仓库根目录执行。
 
 ```bash

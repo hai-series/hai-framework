@@ -6,11 +6,12 @@
  */
 
 import type { HaiResult } from '@h-ai/core'
-import type { } from './reldb-types.js'
 import { core } from '@h-ai/core'
 import { reldbM } from './reldb-i18n.js'
-import { VALID_IDENTIFIER_RE } from './reldb-identifier.js'
+import { isIdentifier } from './reldb-identifier.js'
 import { HaiReldbError } from './reldb-types.js'
+
+import { sqlCommand } from './reldb-wasm.js'
 
 // ─── 标识符校验 ───
 
@@ -32,7 +33,7 @@ import { HaiReldbError } from './reldb-types.js'
  * ```
  */
 export function validateIdentifier(name: string): HaiResult<string> {
-  if (VALID_IDENTIFIER_RE.test(name)) {
+  if (isIdentifier(name)) {
     return core.ok(name)
   }
   return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_invalidIdentifier', {
@@ -86,7 +87,7 @@ export function validateIdentifiers(names: string[]): HaiResult<void> {
  * ```
  */
 export function quoteIdentifier(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`
+  return sqlCommand('quote', name)
 }
 
 /**
@@ -105,5 +106,5 @@ export function quoteIdentifier(name: string): string {
  * ```
  */
 export function escapeSqlString(value: string): string {
-  return value.replace(/'/g, '\'\'')
+  return sqlCommand('escape', value)
 }

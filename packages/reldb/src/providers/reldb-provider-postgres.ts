@@ -14,7 +14,6 @@ import type {
   DmlWithTxOperations,
   ExecuteResult,
   PaginationQueryOptions,
-  ReldbColumnDef,
   ReldbFunctions,
 } from '../reldb-types.js'
 import type { ReldbOpsContext } from './reldb-provider-base.js'
@@ -26,20 +25,11 @@ import { core } from '@h-ai/core'
 import { reldbM } from '../reldb-i18n.js'
 import { quoteIdentifier } from '../reldb-security.js'
 import { HaiReldbError } from '../reldb-types.js'
-import {
-  buildColumnSqlBase,
-  buildDefaultCreateIndexSql,
-  buildDefaultCreateTableSql,
-  buildDefaultDropIndexSql,
-  buildDefaultRenameTableSql,
-} from './reldb-ddl-builder.js'
+import { sqlCommand } from '../reldb-wasm.js'
 import { createBaseCrudManager, createBaseDdlOps, createBaseDmlOps, createBaseTxManager, queryPageAsync } from './reldb-provider-base.js'
 import { createTxHandle, runPooledTransaction } from './reldb-tx-assembler.js'
 
 const logger = core.logger.child({ module: 'reldb', scope: 'postgres' })
-
-/** PostgreSQL 美元引号起始标记匹配（提至模块作用域避免每次调用重建） */
-const PG_DOLLAR_TAG_REGEX = /^\$([A-Z_]\w*)?\$/i
 
 // ─── pg 类型定义（避免强依赖） ───
 
@@ -94,6 +84,7 @@ export function createPostgresProvider(): ReldbProvider {
   let ready = false
   // 关闭等待已借出的连接时，仍须使用原有路径。
   let schema: string | undefined
+  let searchPath: [string, string, string] | undefined
   const unavailableSchema = new Error(reldbM('reldb_postgresSchemaUnavailable'))
   let closing: Promise<HaiResult<void>> | null = null
   let activeTransactions = 0
@@ -150,119 +141,8 @@ export function createPostgresProvider(): ReldbProvider {
 
   // ─── 辅助函数 ───
 
-  /**
-   * 将 ? 占位符转换为 PostgreSQL 的 $1, $2, ... 格式
-   *
-   * 需要跳过字符串字面量（单/双引号）、美元引号块（$tag$...$tag$）以及行/块注释中的 `?`，
-   * 避免 `SELECT 'a?b' WHERE x=?` 被错误重写为 `SELECT 'a$1' WHERE x=$2`。
-   */
   function convertPlaceholders(sql: string): string {
-    let out = ''
-    let index = 0
-    let i = 0
-    const len = sql.length
-
-    while (i < len) {
-      const ch = sql[i]
-
-      // 单引号字符串（含 SQL 标准 '' 转义）
-      if (ch === '\'') {
-        out += ch
-        i++
-        while (i < len) {
-          const c = sql[i]
-          out += c
-          i++
-          if (c === '\'') {
-            if (sql[i] === '\'') {
-              out += sql[i]
-              i++
-              continue
-            }
-            break
-          }
-        }
-        continue
-      }
-
-      // 双引号标识符（含 "" 转义）
-      if (ch === '"') {
-        out += ch
-        i++
-        while (i < len) {
-          const c = sql[i]
-          out += c
-          i++
-          if (c === '"') {
-            if (sql[i] === '"') {
-              out += sql[i]
-              i++
-              continue
-            }
-            break
-          }
-        }
-        continue
-      }
-
-      // PostgreSQL 美元引号：$tag$ ... $tag$ 或 $$ ... $$
-      if (ch === '$') {
-        const tagMatch = sql.slice(i).match(PG_DOLLAR_TAG_REGEX)
-        if (tagMatch) {
-          const tag = tagMatch[0]
-          const end = sql.indexOf(tag, i + tag.length)
-          if (end === -1) {
-            out += sql.slice(i)
-            i = len
-          }
-          else {
-            out += sql.slice(i, end + tag.length)
-            i = end + tag.length
-          }
-          continue
-        }
-      }
-
-      // 单行注释 -- ... \n
-      if (ch === '-' && sql[i + 1] === '-') {
-        const nl = sql.indexOf('\n', i)
-        if (nl === -1) {
-          out += sql.slice(i)
-          i = len
-        }
-        else {
-          out += sql.slice(i, nl + 1)
-          i = nl + 1
-        }
-        continue
-      }
-
-      // 块注释 /* ... */（支持简单嵌套处理：按首个结束标记终止）
-      if (ch === '/' && sql[i + 1] === '*') {
-        const endIdx = sql.indexOf('*/', i + 2)
-        if (endIdx === -1) {
-          out += sql.slice(i)
-          i = len
-        }
-        else {
-          out += sql.slice(i, endIdx + 2)
-          i = endIdx + 2
-        }
-        continue
-      }
-
-      // 占位符替换
-      if (ch === '?') {
-        out += `$${++index}`
-        i++
-        continue
-      }
-
-      out += ch
-      i++
-    }
-
-    return out
+    return sqlCommand('pg', sql)
   }
 
   /** 事务错误消息生成 */
@@ -272,58 +152,14 @@ export function createPostgresProvider(): ReldbProvider {
     })
   }
 
-  // ─── PostgreSQL 方言辅助 ───
-
-  /** PostgreSQL 列类型映射 */
-  function mapPgType(def: ReldbColumnDef): string {
-    switch (def.type) {
-      case 'TEXT':
-        return 'TEXT'
-      case 'INTEGER':
-        return def.autoIncrement ? 'BIGSERIAL' : 'INTEGER'
-      case 'BIGINT':
-        return 'BIGINT'
-      case 'REAL':
-        return 'DOUBLE PRECISION'
-      case 'BLOB':
-        return 'BYTEA'
-      case 'BOOLEAN':
-        return 'BOOLEAN'
-      case 'TIMESTAMP':
-        return 'TIMESTAMP'
-      case 'JSON':
-        return 'JSONB'
-      default:
-        return 'TEXT'
-    }
-  }
-
-  /** PostgreSQL buildColumnSql */
-  function pgBuildColumnSql(name: string, def: ReldbColumnDef): string {
-    return buildColumnSqlBase(name, def, {
-      quoteId: quoteIdentifier,
-      mapType: mapPgType,
-      inlinePrimaryKey: true,
-      formatDefault: (d) => {
-        if (d.defaultValue === undefined)
-          return undefined
-        if (typeof d.defaultValue === 'string'
-          && (d.defaultValue === 'NOW()' || d.defaultValue === 'CURRENT_TIMESTAMP')) {
-          return `DEFAULT ${d.defaultValue}`
-        }
-        return undefined // 走通用逻辑
-      },
-    })
-  }
-
   /** 事务池可能每次分配不同后端。在同一事务中绑定路径，且不回退到 public。 */
   async function beginScoped(client: PgClient, begin: string) {
     await client.query(begin)
-    if (!schema)
+    if (!searchPath)
       return
-    // pg_catalog 隐式优先。显式把 pg_temp 放在最后，避免它覆盖业务表。
-    await client.query('SELECT pg_catalog.set_config(\'search_path\', $1, true)', [`"${schema}", pg_temp`])
-    const check = await client.query('SELECT pg_catalog.current_schema() AS name')
+    const [bind, path, verify] = searchPath
+    await client.query(bind, [path])
+    const check = await client.query(verify)
     if ((check.rows[0] as { name?: string } | undefined)?.name !== schema)
       throw unavailableSchema
   }
@@ -362,18 +198,14 @@ export function createPostgresProvider(): ReldbProvider {
       return await query(sql, params)
     }
     catch (error) {
-      const kind = /^\s*CREATE\s+(TABLE|(?:UNIQUE\s+)?INDEX)\s+IF\s+NOT\s+EXISTS\s+/i.exec(sql)?.[1]?.toUpperCase()
-      const single = !sql.trim().replace(/;$/, '').includes(';')
-      const catalogConflict = typeof error === 'object' && error !== null && 'code' in error && (
-        (error.code === '23505' && 'schema' in error && error.schema === 'pg_catalog'
-          && 'constraint' in error && (error.constraint === 'pg_class_relname_nsp_index' || (kind === 'TABLE' && error.constraint === 'pg_type_typname_nsp_index')))
-        // 并发提交可能在系统目录检查之间触发重复关系或类型错误，此路径没有 schema/constraint。
-        || (kind === 'TABLE' && 'routine' in error && (
-          (error.routine === 'heap_create_with_catalog' && (error.code === '42P07' || error.code === '42710'))
-          || (error.routine === 'TypeCreate' && error.code === '42710')
-        ))
-      )
-      if (!kind || !single || !catalogConflict)
+      if (!error || typeof error !== 'object')
+        throw error
+      // 只把驱动白名单中的字符串传给 Rust，原始异常和绑定参数不离开宿主。
+      const fields = error as Record<string, unknown>
+      const field = (key: string) => typeof fields[key] === 'string'
+        ? fields[key]
+        : ''
+      if (!sqlCommand<boolean>('pgRetry', sql, field('code'), field('schema'), field('constraint'), field('routine')))
         throw error
       // 胜者已提交后原语句会命中 IF NOT EXISTS；第二次失败照常交由公共操作包装器返回。
       return query(sql, params)
@@ -384,15 +216,11 @@ export function createPostgresProvider(): ReldbProvider {
 
   /** 使用空临时表让 PostgreSQL 归一化新谓词，避免扫描或锁住业务表执行建索引。 */
   async function normalizeIndexPredicate(execute: PgClient['query'], table: string, where: string): Promise<string | undefined> {
-    const name = quoteIdentifier(`hai_reldb_index_${core.id.uuid().replaceAll('-', '')}`)
-    const tempTable = `pg_temp.${name}`
-    await execute(`CREATE TEMP TABLE ${tempTable} (LIKE ${table}) ON COMMIT DROP`)
-    await execute(`CREATE INDEX ON ${tempTable} ((1)) WHERE ${where}`)
-    const normalized = await execute(
-      'SELECT pg_catalog.pg_get_expr(indpred, indrelid) AS predicate FROM pg_catalog.pg_index WHERE indrelid = pg_catalog.to_regclass($1) AND indpred IS NOT NULL',
-      [tempTable],
-    )
-    await execute(`DROP TABLE ${tempTable}`)
+    const [createTable, createIndex, readPredicate, tempTable, dropTable] = sqlCommand<string[]>('pgPredicate', table, where, core.id.uuid())
+    await execute(createTable)
+    await execute(createIndex)
+    const normalized = await execute(readPredicate, [tempTable])
+    await execute(dropTable)
     return (normalized.rows[0] as { predicate?: string } | undefined)?.predicate
   }
 
@@ -401,49 +229,38 @@ export function createPostgresProvider(): ReldbProvider {
       async createTable(name, columns, ifNotExists = true) {
         const quotedTable = quoteIdentifier(name)
         if (scoped && ifNotExists) {
-          const found = await execute('SELECT 1 FROM pg_catalog.pg_class WHERE oid = pg_catalog.to_regclass($1) AND relkind IN (\'r\', \'p\')', [quotedTable])
+          const found = await execute(sqlCommand('catalog', 'pgTable'), [quotedTable])
           if (found.rows.length)
             return core.ok(undefined)
         }
-        await execute(buildDefaultCreateTableSql(pgBuildColumnSql, quotedTable, columns, ifNotExists && !scoped))
+        await execute(sqlCommand('createTable', 'postgresql', name, columns, ifNotExists && !scoped))
         return core.ok(undefined)
       },
       async dropTable(name, ifExists) {
-        const ifExistsClause = ifExists ? 'IF EXISTS ' : ''
-        await execute(`DROP TABLE ${ifExistsClause}${quoteIdentifier(name)}`)
+        await execute(sqlCommand('dropTable', 'postgresql', name, ifExists))
         return core.ok(undefined)
       },
       async addColumn(table, column, def) {
-        const colSql = pgBuildColumnSql(column, def)
-        await execute(`ALTER TABLE ${quoteIdentifier(table)} ADD COLUMN ${colSql}`)
+        await execute(sqlCommand('addColumn', 'postgresql', table, column, def))
         return core.ok(undefined)
       },
       async dropColumn(table, column) {
-        await execute(`ALTER TABLE ${quoteIdentifier(table)} DROP COLUMN ${quoteIdentifier(column)}`)
+        await execute(sqlCommand('dropColumn', 'postgresql', table, column))
         return core.ok(undefined)
       },
       async renameTable(oldName, newName) {
-        await execute(buildDefaultRenameTableSql(quoteIdentifier(oldName), quoteIdentifier(newName)))
+        await execute(sqlCommand('renameTable', 'postgresql', oldName, newName))
         return core.ok(undefined)
       },
       async createIndex(table, index, def) {
         const quotedTable = quoteIdentifier(table)
-        const statement = buildDefaultCreateIndexSql(quoteIdentifier, quotedTable, quoteIdentifier(index), def)
+        const statement = sqlCommand('createIndex', 'postgresql', table, index, def, !scoped)
         if (!scoped) {
           await execute(statement)
           return core.ok(undefined)
         }
         // 已有可用索引避免重复加表锁。同名其它对象由实际 CREATE INDEX 报错。
-        const existing = await execute(`
-          SELECT i.indisvalid AND i.indisunique = $3 AND i.indnatts = $4
-            AND (i.indpred IS NOT NULL) = $5 AND i.indexprs IS NULL
-            AND ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY AS k(num, pos)
-              JOIN pg_catalog.pg_attribute AS a ON a.attrelid = i.indrelid AND a.attnum = k.num
-              ORDER BY k.pos) = $6::text[] AS usable,
-            pg_catalog.pg_get_expr(i.indpred, i.indrelid) AS predicate
-          FROM pg_catalog.pg_index AS i JOIN pg_catalog.pg_class AS c ON c.oid = i.indexrelid
-          WHERE i.indrelid = pg_catalog.to_regclass($1) AND c.relname = $2
-        `, [
+        const existing = await execute(sqlCommand('catalog', 'pgIndex'), [
           quotedTable,
           index,
           !!def.unique,
@@ -453,17 +270,17 @@ export function createPostgresProvider(): ReldbProvider {
         ])
         const candidate = existing.rows[0] as { usable: boolean, predicate: string | null } | undefined
         if (candidate?.usable) {
-          if (!def.where || (candidate.predicate !== null && candidate.predicate === await normalizeIndexPredicate(execute, quotedTable, def.where)))
+          if (!def.where || (candidate.predicate !== null && candidate.predicate === await normalizeIndexPredicate(execute, table, def.where)))
             return core.ok(undefined)
           return core.err(HaiReldbError.DDL_FAILED, reldbM('reldb_schemaMismatch', {
             params: { table },
           }))
         }
-        await execute(statement.replace('INDEX IF NOT EXISTS ', 'INDEX '))
+        await execute(statement)
         return core.ok(undefined)
       },
       async dropIndex(index, ifExists = true) {
-        const sql = buildDefaultDropIndexSql(quoteIdentifier, index, ifExists)
+        const sql = sqlCommand('dropIndex', 'postgresql', index, ifExists)
         await execute(sql)
         return core.ok(undefined)
       },
@@ -638,7 +455,7 @@ export function createPostgresProvider(): ReldbProvider {
   const prepareSchema: ReldbFunctions['prepareSchema'] = (key, prepare) => withPgTransaction(
     'BEGIN ISOLATION LEVEL READ COMMITTED',
     async (connection, isConnected) => {
-      await connection.query('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))', [key])
+      await connection.query(sqlCommand('catalog', 'pgLock'), [key])
       const transactionContext = { ...ctx, isConnected }
       return prepare({
         sql: createBaseDmlOps(transactionContext, createPgTxDmlOps(connection)),
@@ -665,6 +482,9 @@ export function createPostgresProvider(): ReldbProvider {
         const { Pool } = createRequire(import.meta.url)('pg')
 
         schema = config.schema
+        searchPath = schema
+          ? sqlCommand('pgSearchPath', schema)
+          : undefined
         pool = new Pool({
           connectionString: config.url,
           host: config.host,
@@ -701,9 +521,13 @@ export function createPostgresProvider(): ReldbProvider {
             break
           }
           catch (error) {
-            if (attempt >= 2 || typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'EAI_AGAIN')
+            const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+              ? error.code
+              : ''
+            const wait = sqlCommand<number | null>('probe', code, attempt)
+            if (wait === null)
               throw error
-            await delay(250 * (attempt + 1))
+            await delay(wait)
           }
         }
 

@@ -9,6 +9,10 @@ description: "在 hai-framework 源码中创建模块、子功能或 Provider，
 
 按 [模块文档规范](../../instructions/module-documentation.md) 从读者任务出发，核对实际配置、公开类型、当前实现和调用结果，再写 API 清单与场景。用最终文档的配置和操作验证关键结果，同步受影响语言及导航。
 
+## Rust 试点
+
+改动 Core、RelDB、Cache 前先对照 [Rust 接口和验证步骤](../../../rust/README.md)。下方 TypeScript 范本用于 npm 包。原生实现按 Cargo crate 组织，用中文 Rustdoc 标明参数、资源和失败语义，保留模块对象、方法名及错误码。按入口、配置、类型、核心逻辑和后端拆分实现。将两端共用的行为放入对应 crate，JS 桥接只负责类型、导出、宿主资源、回调及 ABI 转换。验证后删除对应 JS 算法，禁止保留业务回退。变更 [WASM 桥接](../../../rust/bindings/wasm/src/lib.rs) 后重建产物并执行跨端对照。
+
 ## 新增、扩展或修改模块
 
 1. 查 [模块规范](../../instructions/module-conventions.md)、相邻真实实现和消费者。先区分生命周期（如 RelDB）、纯函数或定义（Datapipe、API Contract）、工厂（Serv）及组件（UI）。按公开签名决定返回值和资源管理。

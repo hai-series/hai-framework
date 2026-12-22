@@ -21,6 +21,8 @@
 **/test-results
 **/src-tauri/target
 **/hash-core/target
+rust/target
+rust/bindings/wasm/target
 tmp
 temp
 **/*.tar

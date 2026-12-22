@@ -30,6 +30,7 @@ export default antfu({
     '**/src-tauri/gen/**', // Tauri 自动生成的能力与平台 schema
     '**/docs/**/*.md', // 设计/报告文档（示例与伪代码片段）不参与 lint
     'scripts/generated/module-api-inventory.md', // API 清单沿用生成格式，由 check:api 核对快照
+    'rust/bindings/generated/*.json', // 预编译 WASM 由 rust/bindings/build.mjs --check 逐字节核对
     '**/.agents/skills/**/*.md', // 仓库内 AI Skill 文档（示例代码片段）不参与 lint
     '**/packages/cli/templates/skills/**/*.md', // Skill 模板文档（示例代码片段）不参与 lint
     '**/packages/ui/README*.md', // 三语 README 沿用现有 markdown 规则冲突豁免

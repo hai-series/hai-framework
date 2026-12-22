@@ -4,7 +4,9 @@
 
 ## 运行环境
 
-**Node.js + 浏览器双端可用。** 构建工具自动选择正确入口（`package.json` exports 条件导出）。
+`@h-ai/core` 由构建工具按条件导出选择 Node.js 或浏览器入口。UUID、Nano ID、字符串、数组运算、时间、敏感键、权限匹配、模块启动顺序和共享状态判断复用内置的 Rust/WASM，标识符的随机数由运行环境的 Web Crypto 提供。
+
+Rust 原生试点的纯工具直接使用 `core.id`、`core.array`、`core.object`、`core.typeUtils`、`core.string`、`core.time`、`core.auth` 和 `core.module`。默认的 `native` 特性提供 `core.init(CoreOptions)`、`core.config.load/validate/reload/watch`、`core.context.run`、`core.logger`、`core.error.toPublic`、`core.sanitize`、`core.i18n`、`core.zodValidation`、`core.worker.start`、`core.worker.createPool` 和 `core.r#async`。原生独占线程接收 Rust 闭包，`postMessage` 最多缓存一条待处理消息，`terminate()` 等待当前回调结束。配置校验使用 Rust 回调。请求上下文在线程内生效。启用 Cache 的 `rate-limit` 特性后，`core.access.createCacheRateLimitStore` 可使用原生缓存。原生接口返回 `Result` 时用 `?` 传播错误。下表与后续示例适用于 npm 包。
 
 | 能力 | Node.js | 浏览器 |
 |------|---------|--------|

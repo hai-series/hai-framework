@@ -1,6 +1,7 @@
 import type { RedisOptions } from 'ioredis'
 import type { CacheConfig } from '../cache-config.js'
 import Redis from 'ioredis'
+import { redisRetryDelay } from './cache-set-options.js'
 
 /**
  * 普通缓存和重放通道共用 Redis 拓扑、认证与键前缀配置。
@@ -18,9 +19,7 @@ export function createRedisClient(config: Extract<CacheConfig, { type: 'redis' }
     commandTimeout: config.commandTimeout,
     keyPrefix: config.keyPrefix,
     maxRetriesPerRequest: config.maxRetries,
-    retryStrategy: times => times > config.maxRetries
-      ? null
-      : config.retryDelay * times,
+    retryStrategy: times => redisRetryDelay(times, config.maxRetries, config.retryDelay),
     lazyConnect: true,
     ...(config.tls && { tls: {} }),
     ...(config.readOnly && { readOnly: true }),

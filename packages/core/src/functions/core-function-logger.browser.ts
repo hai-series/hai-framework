@@ -1,3 +1,4 @@
+import type { LogContext, LogFormat, Logger, LoggerFunctions, LoggerOptions, LoggingConfig, LogLevel } from '../core-types.js'
 /**
  * @h-ai/core — Logger（浏览器版本，基于 loglevel）
  *
@@ -5,9 +6,9 @@
  * @module core-function-logger.browser
  */
 
-import type { LogContext, LogFormat, Logger, LoggerFunctions, LoggerOptions, LoggingConfig, LogLevel } from '../core-types.js'
-
 import log from 'loglevel'
+
+import { textBinding } from '../core-text-wasm.js'
 import { sanitize as sanitizeUtils } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
 import { emitLogRecord, sanitizeLogFields } from './core-function-log-observer.js'
@@ -41,15 +42,6 @@ const LEVEL_MAP: Record<LogLevel, log.LogLevelDesc> = {
   warn: 'warn',
   error: 'error',
   fatal: 'error', // loglevel 没有 fatal
-}
-
-const LEVEL_PRIORITY: Record<LogLevel, number> = {
-  trace: 0,
-  debug: 1,
-  info: 2,
-  warn: 3,
-  error: 4,
-  fatal: 5,
 }
 
 /**
@@ -242,7 +234,7 @@ function createLogger(options: LoggerOptions = {}): Logger {
   const resolveLogger = (messageLevel: LogLevel): log.Logger | undefined => {
     // loglevel 共用 error 通道输出 fatal，由 Core 先执行六级阈值判断。
     const minimum = level ?? globalLevel
-    if (LEVEL_PRIORITY[messageLevel] < LEVEL_PRIORITY[minimum])
+    if (textBinding.logLevel(messageLevel) < textBinding.logLevel(minimum))
       return undefined
     const effectiveLevel = LEVEL_MAP[minimum]
     if (loggerInstance.getLevel() !== log.levels[String(effectiveLevel).toUpperCase() as keyof typeof log.levels])

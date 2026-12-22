@@ -1,5 +1,6 @@
 /** 结构化日志观察点，无数据库/传输依赖，不改变正常日志输出。 */
 import type { LogContext, LogObserver, LogRecord } from '../core-types.js'
+import { textBinding } from '../core-text-wasm.js'
 import { sanitize, sanitizeLogContext } from '../utils/core-util-sanitize.js'
 
 const observers = new Set<LogObserver>()
@@ -64,7 +65,7 @@ export function sanitizeLogFields(value: LogContext, paths: readonly string[]): 
   if (!result.traceId && result.requestId)
     result.traceId = result.requestId
   for (const path of paths)
-    redactPath(result, path.match(/\*|[^.[\]"']+/g) ?? [])
+    redactPath(result, textBinding.redactPath(path))
   return result
 }
 
@@ -76,7 +77,7 @@ function redactPath(value: unknown, segments: string[]): void {
   for (const key of segment === '*'
     ? Object.keys(record)
     : [segment!]) {
-    if (!Object.hasOwn(record, key) || ['__proto__', 'constructor', 'prototype'].includes(key))
+    if (!Object.hasOwn(record, key) || textBinding.field('protected', key))
       continue
     if (rest.length === 0)
       record[key] = '[REDACTED]'

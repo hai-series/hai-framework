@@ -1,3 +1,4 @@
+import type { LogContext, LogFormat, Logger, LoggerFunctions, LoggerOptions, LoggingConfig, LogLevel } from '../core-types.js'
 /**
  * @h-ai/core — Logger（Node.js 版本，基于 pino）
  *
@@ -5,12 +6,12 @@
  * @module core-function-logger.node
  */
 
-import type { LogContext, LogFormat, Logger, LoggerFunctions, LoggerOptions, LoggingConfig, LogLevel } from '../core-types.js'
-
 import { execSync } from 'node:child_process'
+
 import { createRequire } from 'node:module'
 import process from 'node:process'
 import pino from 'pino'
+import { textBinding } from '../core-text-wasm.js'
 import { sanitize } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
 import { emitLogRecord, sanitizeLogFields } from './core-function-log-observer.js'
@@ -301,13 +302,7 @@ function isPrettyTransportUnavailable(error: unknown): boolean {
         ? error
         : ''
 
-  const normalized = message.toLowerCase()
-
-  return normalized.includes('pino-pretty')
-    && (normalized.includes('cannot find module')
-      || normalized.includes('unable to determine transport target')
-      || normalized.includes('cannot load')
-      || normalized.includes('not found'))
+  return textBinding.prettyUnavailable(message)
 }
 
 // ─── 默认 Logger 实例 ───

@@ -1,0 +1,25 @@
+[package]
+name = "hai-cache"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["memory"]
+memory = ["dep:serde_json"]
+redis = ["memory", "dep:redis", "dep:ryu-js"]
+rate-limit = ["memory", "hai-core/native"]
+topology = ["redis", "redis/cluster", "redis/sentinel", "dep:sha2", "cursor"]
+cursor = ["memory", "dep:base64"]
+
+[dependencies]
+base64 = { version = "0.22.1", optional = true }
+sha2 = { version = "0.10", optional = true }
+redis = { version = "1", default-features = false, optional = true }
+ryu-js = { version = "1", optional = true }
+hai-core.workspace = true
+serde_json = { version = "1", features = ["preserve_order"], optional = true }

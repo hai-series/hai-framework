@@ -3,6 +3,7 @@
  * @module core-util-object
  */
 
+import { textBinding } from '../core-text-wasm.js'
 import { typeUtils } from './core-util-type.js'
 
 /** 仅普通对象参与递归，Date、集合和类实例按覆盖值处理。 */
@@ -48,7 +49,7 @@ function deepMerge<T extends Record<string, unknown>>(...objects: Partial<T>[]):
       if (!Object.hasOwn(obj, key))
         continue
       // 防止原型污染（拦截 JSON.parse 产生的 __proto__、constructor 等危险键）
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+      if (textBinding.field('protected', key))
         continue
       const val = obj[key]
       if (isPlainRecord(val) && isPlainRecord(result[key])) {

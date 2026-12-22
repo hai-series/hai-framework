@@ -1,3 +1,4 @@
+import type { HaiError, HaiErrorDef } from '../core-types'
 /**
  * @h-ai/core — 错误注册与处理
  *
@@ -6,7 +7,7 @@
  * @module core-function-error
  */
 
-import type { HaiError, HaiErrorDef } from '../core-types'
+import { textBinding } from '../core-text-wasm.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 import { sanitize } from '../utils/core-util-sanitize.js'
 import { requestContext } from './core-function-context.js'
@@ -21,8 +22,8 @@ import { id } from './core-function-id.js'
  * ```
  */
 function formatMessage(error: Pick<HaiError, 'message' | 'traceId'>): string {
-  return error.traceId && /^[\w.:-]{1,128}$/.test(error.traceId) && !error.message.endsWith(`(traceId: ${error.traceId})`)
-    ? `${error.message} (traceId: ${error.traceId})`
+  return error.traceId
+    ? textBinding.formatMessage(error.message, error.traceId)
     : error.message
 }
 
@@ -38,15 +39,13 @@ function formatMessage(error: Pick<HaiError, 'message' | 'traceId'>): string {
 function toPublic(error: HaiError, traceId?: string, locale?: string): HaiError {
   const context = requestContext.get()
   const candidate = traceId ?? context.traceId ?? context.requestId ?? error.traceId
-  const safeTraceId = candidate && /^[\w.:-]{1,128}$/.test(candidate)
+  const safeTraceId = candidate && textBinding.validTrace(candidate)
     ? candidate
     : id.uuid()
-  const httpStatus = typeof error.httpStatus === 'number' && Number.isInteger(error.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599
-    ? error.httpStatus
-    : 500
+  const { httpStatus, validation, internal } = textBinding.publicError(error.httpStatus)
   const result: HaiError = {
     code: error.code,
-    message: httpStatus >= 500
+    message: internal
       ? i18n.coreM('core_errorInternal', { locale })
       : sanitize.sanitizeText(error.message),
     traceId: safeTraceId,
@@ -61,7 +60,7 @@ function toPublic(error: HaiError, traceId?: string, locale?: string): HaiError 
   if (error.publicExt)
     result.ext = sanitize.sanitizeSensitiveFields(error.publicExt)
   // 字段校验只携带已本地化的 field/message，不复制 rejectedValue 或原始 Zod issue。
-  if ((httpStatus === 400 || httpStatus === 422) && Array.isArray(error.cause)) {
+  if (validation && Array.isArray(error.cause)) {
     result.cause = error.cause.flatMap((item: unknown) => item && typeof item === 'object' && 'field' in item && typeof item.field === 'string' && 'message' in item && typeof item.message === 'string'
       ? [
           {

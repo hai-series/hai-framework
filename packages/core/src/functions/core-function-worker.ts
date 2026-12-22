@@ -1,5 +1,6 @@
 import type { HaiResult, Locale } from '../core-types.js'
 import type { WorkerPool, WorkerPoolOptions, WorkerThread } from '../core-worker-types.js'
+import { textBinding } from '../core-text-wasm.js'
 import { err, HaiCommonError, ok } from '../core-types.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 
@@ -65,8 +66,7 @@ export function createWorkerPool<Input, Output>(
   start: () => PoolWorker<Input, Output>,
   { maxWorkers, maxQueuedJobs, idleTimeoutMs }: WorkerPoolOptions,
 ): WorkerPool<Input, Output> {
-  if (!Number.isSafeInteger(maxWorkers) || maxWorkers < 1 || !Number.isSafeInteger(maxQueuedJobs) || maxQueuedJobs < 0
-    || (idleTimeoutMs !== undefined && (!Number.isInteger(idleTimeoutMs) || idleTimeoutMs < 1 || idleTimeoutMs > 2_147_483_647))) {
+  if (!textBinding.poolOptions(maxWorkers, maxQueuedJobs, idleTimeoutMs)) {
     throw new RangeError('Invalid worker pool limits')
   }
   const workers = new Set<Slot<Input, Output>>()
@@ -127,7 +127,7 @@ export function createWorkerPool<Input, Output>(
       return
     while (queue.length) {
       let slot = findIdle()
-      if (!slot && workers.size >= maxWorkers)
+      if (!slot && !textBinding.accepts(workers.size, maxWorkers, 0, 0))
         return
       const job = queue.shift()!
       try {
@@ -153,7 +153,7 @@ export function createWorkerPool<Input, Output>(
       const locale = i18n.getGlobalLocale()
       if (closing)
         return Promise.resolve(workerClosed(locale))
-      if (queue.length >= maxQueuedJobs && workers.size >= maxWorkers && !findIdle())
+      if (!textBinding.accepts(workers.size, maxWorkers, queue.length, maxQueuedJobs) && !findIdle())
         return Promise.resolve(err(HaiCommonError.RATE_LIMIT_EXCEEDED, i18n.coreM('core_workerBusy', { locale })))
       return new Promise((finish) => {
         queue.push({ input, transfer, locale, finish })

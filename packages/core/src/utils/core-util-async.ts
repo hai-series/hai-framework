@@ -3,6 +3,7 @@
  * @module core-util-async
  */
 
+import { textBinding } from '../core-text-wasm.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 
 /**
@@ -70,7 +71,7 @@ async function retry<T>(
 ): Promise<T> {
   const { maxRetries = 3, delay: retryDelay = 1000 } = options
   // 至少执行一次，防止 maxRetries <= 0 时直接 throw undefined
-  const attempts = Math.max(1, maxRetries)
+  const attempts = textBinding.attempts(maxRetries)
   let lastError: unknown
   for (let i = 0; i < attempts; i++) {
     try {
@@ -105,7 +106,10 @@ async function parallel<T, R>(
   fn: (item: T, index: number) => Promise<R>,
   concurrency = 5,
 ): Promise<R[]> {
-  if (!Number.isSafeInteger(concurrency) || concurrency <= 0)
+  const count = textBinding.workerCount(items.length, typeof concurrency === 'number'
+    ? concurrency
+    : Number.NaN)
+  if (count < 0)
     throw new RangeError(i18n.coreM('core_parallelConcurrencyInvalid'))
   const results: R[] = []
   let index = 0
@@ -119,7 +123,7 @@ async function parallel<T, R>(
 
   const workers = Array.from(
     {
-      length: Math.min(concurrency, items.length),
+      length: count,
     },
     () => worker(),
   )
@@ -195,7 +199,7 @@ function throttle<Args extends unknown[]>(
   let lastTime = 0
   return (...args: Args) => {
     const now = Date.now()
-    if (now - lastTime >= ms) {
+    if (textBinding.throttle(now, lastTime, ms)) {
       lastTime = now
       fn(...args)
     }

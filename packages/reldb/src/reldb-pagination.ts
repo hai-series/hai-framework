@@ -8,46 +8,7 @@
 import type { PaginatedResult, PaginationOptions, PaginationOptionsInput } from '@h-ai/core'
 import type { NormalizedPagination, PaginationOverrides } from './reldb-types.js'
 
-/** 默认起始页码 */
-const DEFAULT_PAGE = 1
-
-/** 默认每页数量 */
-const DEFAULT_PAGE_SIZE = 20
-
-/** 每页最大允许数量（防止过大分页导致性能问题） */
-const MAX_PAGE_SIZE = 200
-
-/**
- * 规范化页码
- *
- * @param value - 原始页码
- * @param fallback - 默认页码
- * @returns 规范化后的页码
- */
-function normalizePage(value: number | undefined, fallback: number): number {
-  if (!value || value < 1) {
-    // 无值或非法时回退到默认页
-    return fallback
-  }
-  return Math.floor(value)
-}
-
-/**
- * 规范化每页大小
- *
- * @param value - 原始页大小
- * @param fallback - 默认页大小
- * @param maxSize - 最大页大小
- * @returns 规范化后的页大小
- */
-function normalizePageSize(value: number | undefined, fallback: number, maxSize: number): number {
-  if (!value || value < 1) {
-    // 无值或非法时回退到默认值
-    return fallback
-  }
-  // 限制最大值，避免过大分页
-  return Math.min(Math.floor(value), maxSize)
-}
+import { paginationBinding, sqlCommand } from './reldb-wasm.js'
 
 /**
  * 规范化分页参数
@@ -74,21 +35,7 @@ export function normalizePagination(
   options?: PaginationOptionsInput,
   overrides?: PaginationOverrides,
 ): NormalizedPagination {
-  const defaultPage = overrides?.defaultPage ?? DEFAULT_PAGE
-  const defaultPageSize = overrides?.defaultPageSize ?? DEFAULT_PAGE_SIZE
-  const maxPageSize = overrides?.maxPageSize ?? MAX_PAGE_SIZE
-
-  // 计算页码与大小，并推导 offset/limit
-  const page = normalizePage(options?.page, defaultPage)
-  const pageSize = normalizePageSize(options?.pageSize, defaultPageSize, maxPageSize)
-  const offset = (page - 1) * pageSize
-
-  return {
-    page,
-    pageSize,
-    offset,
-    limit: pageSize,
-  }
+  return paginationBinding(options, overrides)
 }
 
 /**
@@ -138,6 +85,8 @@ export const pagination = {
 
 // ─── 计数解析 ───
 
+let countFields: string[] | undefined
+
 /**
  * 解析 COUNT 查询返回值
  *
@@ -153,26 +102,11 @@ export const pagination = {
  * ```
  */
 export function parseCount(row: Record<string, unknown> | null | undefined): number {
-  if (!row) {
-    // 无数据默认 0
+  if (!row)
     return 0
-  }
-  if ('total' in row) {
-    // 常见别名 total
-    return Number(row.total ?? 0)
-  }
-  if ('__total__' in row) {
-    // 某些驱动使用 __total__
-    return Number(row.__total__ ?? 0)
-  }
-  if ('cnt' in row) {
-    // 默认别名 cnt
-    return Number(row.cnt ?? 0)
-  }
-  const value = Object.values(row)[0]
-  if (typeof value === 'bigint') {
-    // SQLite/PG bigint 处理
-    return Number(value)
-  }
-  return Number(value ?? 0)
+  const key = (countFields ??= sqlCommand<string[]>('countFields', '')).find(name => name in row)
+  // 驱动可能返回 bigint、字符串或 null，由 JS 做原位数值转换。
+  return Number((key
+    ? row[key]
+    : Object.values(row)[0]) ?? 0)
 }

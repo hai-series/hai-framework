@@ -18,15 +18,17 @@ import type {
 } from './reldb-types.js'
 import process from 'node:process'
 import { core } from '@h-ai/core'
-
+import { bindLifecycle } from '../../wasm.js'
 import { createBaseCrudManager } from './providers/reldb-provider-base.js'
-import { createMysqlProvider } from './providers/reldb-provider-mysql.js'
 
+import { createMysqlProvider } from './providers/reldb-provider-mysql.js'
 import { createPostgresProvider } from './providers/reldb-provider-postgres.js'
+
 import { createSqliteProvider } from './providers/reldb-provider-sqlite.js'
 import { createConfigView } from './reldb-config-view.js'
 import { ReldbConfigSchema } from './reldb-config.js'
 import { reldbM } from './reldb-i18n.js'
+import { lifecycleBinding } from './reldb-identifier.js'
 
 import { createJsonOps, parseJsonPath } from './reldb-json.js'
 
@@ -48,16 +50,10 @@ let currentConfig: ReldbConfig | null = null
 /** 缓存的 JSON 操作实例（dbType 在 init/close 间不变，无需每次 getter 重建） */
 let currentJsonOps: ReldbJsonOps | null = null
 
-/** 初始化进行中标记，防止并发调用导致 Provider 泄漏 */
-let initInProgress = false
+const lifecycle = bindLifecycle(lifecycleBinding, closeOwnedProvider)
 
 /** 尚未释放的候选/旧 Provider；绝不用于业务操作，清理成功后才能替换。 */
 let pendingProvider: ReldbProvider | null = null
-/** 初始化完成屏障，供 close 等待候选资源归属确定。 */
-let initCompletion: Promise<void> | null = null
-/** 合并并发关闭，避免同一连接重复释放。 */
-let closingPromise: Promise<HaiResult<void>> | null = null
-
 /** 停止发布资源并重试清理；失败时保留唯一所有权供下一次 close/init 重试。 */
 async function closeOwnedProvider(): Promise<HaiResult<void>> {
   if (currentProvider) {
@@ -218,18 +214,13 @@ export const reldb: ReldbFunctions = {
    * ```
    */
   async init(config: ReldbConfigInput): Promise<HaiResult<void>> {
-    if (initInProgress || closingPromise) {
+    if (!lifecycle.beginInit()) {
       logger.warn('RelDB module init is already in progress, skipping concurrent call')
       return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_configError', {
         params: { error: 'init already in progress' },
       }))
     }
 
-    initInProgress = true
-    let resolveInit!: () => void
-    initCompletion = new Promise<void>((resolve) => {
-      resolveInit = resolve
-    })
     try {
       logger.info('Initializing RelDB module')
 
@@ -278,9 +269,7 @@ export const reldb: ReldbFunctions = {
       }
     }
     finally {
-      initInProgress = false
-      initCompletion = null
-      resolveInit()
+      lifecycle.finishInit()
     }
   },
 
@@ -403,13 +392,6 @@ export const reldb: ReldbFunctions = {
    * ```
    */
   async close(): Promise<HaiResult<void>> {
-    if (!closingPromise) {
-      closingPromise = (async () => {
-        if (initCompletion)
-          await initCompletion
-        return await closeOwnedProvider()
-      })().finally(() => { closingPromise = null })
-    }
-    return await closingPromise
+    return await lifecycle.close()
   },
 }

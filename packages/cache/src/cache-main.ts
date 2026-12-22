@@ -11,12 +11,14 @@ import type { CacheCompositeOperations, CacheFunctions, HashOperations, KvOperat
 import type { CacheProvider } from './providers/cache-provider-types.js'
 import process from 'node:process'
 import { core } from '@h-ai/core'
+import { bindLifecycle } from '../../wasm.js'
 import { CacheConfigSchema } from './cache-config.js'
 import { cacheM } from './cache-i18n.js'
 import { createRedisReplay } from './cache-redis-replay.js'
 import { HaiCacheError } from './cache-types.js'
 import { createMemoryProvider } from './providers/cache-provider-memory.js'
 import { createRedisProvider, redisErrorDiagnostics } from './providers/cache-provider-redis.js'
+import { lifecycleBinding } from './providers/cache-set-options.js'
 
 const logger = core.logger.child({ module: 'cache', scope: 'main' })
 
@@ -35,16 +37,10 @@ interface ActiveCache extends Omit<CacheCompositeOperations, 'ping'> {
 }
 
 let currentCache: ActiveCache | null = null
-/** 并发初始化防护标志；防止多次 init() 同时执行导致资源泄漏 */
-let initInProgress = false
+const lifecycle = bindLifecycle(lifecycleBinding, closeOwnedProvider)
 
 /** 尚未释放的候选/旧 Provider；绝不用于业务操作，清理成功后才能替换。 */
 let pendingProvider: CacheProvider | null = null
-/** 初始化完成屏障，供 close 等待候选资源归属确定。 */
-let initCompletion: Promise<void> | null = null
-/** 合并并发关闭，避免同一连接重复释放。 */
-let closingPromise: Promise<HaiResult<void>> | null = null
-
 /** 停止发布资源并重试清理；失败时保留唯一所有权供下一次 close/init 重试。 */
 async function closeOwnedProvider(): Promise<HaiResult<void>> {
   if (currentCache) {
@@ -210,7 +206,7 @@ export const cache: CacheFunctions = {
    */
   async init(config: CacheConfigInput): Promise<HaiResult<void>> {
     // 并发初始化防护：避免多次 init 同时执行导致 Provider 泄漏
-    if (initInProgress || closingPromise) {
+    if (!lifecycle.beginInit()) {
       logger.warn('Cache init already in progress, skipping concurrent call')
       return core.err(
         HaiCacheError.OPERATION_FAILED,
@@ -219,12 +215,6 @@ export const cache: CacheFunctions = {
         }),
       )
     }
-    initInProgress = true
-    let resolveInit!: () => void
-    initCompletion = new Promise<void>((resolve) => {
-      resolveInit = resolve
-    })
-
     try {
       const cleanup = await closeOwnedProvider()
       if (!cleanup.success)
@@ -301,9 +291,7 @@ export const cache: CacheFunctions = {
       }
     }
     finally {
-      initInProgress = false
-      initCompletion = null
-      resolveInit()
+      lifecycle.finishInit()
     }
   },
 
@@ -347,13 +335,6 @@ export const cache: CacheFunctions = {
    * if (!closed.success) await cache.close()
    */
   async close(): Promise<HaiResult<void>> {
-    if (!closingPromise) {
-      closingPromise = (async () => {
-        if (initCompletion)
-          await initCompletion
-        return await closeOwnedProvider()
-      })().finally(() => { closingPromise = null })
-    }
-    return await closingPromise
+    return await lifecycle.close()
   },
 }

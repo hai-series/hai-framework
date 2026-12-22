@@ -16,8 +16,10 @@ import type BetterSqlite3 from 'better-sqlite3'
 import type { ExecuteResult } from '../../reldb-types.js'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { setTimeout as delay } from 'node:timers/promises'
+import process from 'node:process'
 import { core } from '@h-ai/core'
+import { sqliteModule, statementSlot } from '../../reldb-identifier.js'
+import { configureWal } from './reldb-sqlite-wal.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -107,61 +109,50 @@ export interface SqliteEngineOptions {
 export function createSyncSqliteEngine(options: SqliteEngineOptions): SqliteEngine {
   const Database = require('better-sqlite3')
   const db = new Database(options.database, { readonly: options.readonly }) as BetterSqlite3.Database
+  // 只持有当前连接的预编译句柄，绑定参数不随句柄保存。哈希碰撞时必须重新编译。
+  const handles: BetterSqlite3.Statement[] = []
+  let recent: BetterSqlite3.Statement | undefined
+  function prepare(sql: string) {
+    if (recent && recent.source === sql)
+      return recent
+    const slot = statementSlot(sql)
+    if (slot < 0)
+      return db.prepare(sql)
+    if (handles[slot]?.source !== sql)
+      handles[slot] = db.prepare(sql)
+    recent = handles[slot]
+    return recent
+  }
   let initialized = false
 
   return {
     async initialize() {
-      if (!initialized && options.walMode !== false) {
-        // 首次切换 WAL 的锁升级可能跳过原生 busy handler；只重试初始化，不重放业务 SQL。
-        // 与 worker 保持相同的单次 5 秒预算，原生等待和退避共同消耗该预算。
-        const deadline = performance.now() + 5000
-        let contention: unknown
-        try {
-          for (;;) {
-            if (contention && performance.now() >= deadline)
-              throw contention
-            db.pragma(`busy_timeout = ${Math.max(1, Math.ceil(deadline - performance.now()))}`)
-            try {
-              db.pragma('journal_mode = WAL')
-              break
-            }
-            catch (error) {
-              if (!error || typeof error !== 'object' || !('code' in error)
-                || typeof error.code !== 'string' || !/^SQLITE_BUSY(?:_|$)/.test(error.code)
-                || performance.now() >= deadline) {
-                throw error
-              }
-              contention = error
-              await delay(Math.min(25, Math.max(1, deadline - performance.now())))
-            }
-          }
-        }
-        finally {
-          db.pragma('busy_timeout = 5000')
-        }
-      }
+      if (!initialized && options.walMode !== false)
+        await configureWal(db, sqliteModule)
       initialized = true
     },
     async all(sql, params) {
-      const stmt = db.prepare(sql)
+      const stmt = prepare(sql)
       return params
         ? stmt.all(...params)
         : stmt.all()
     },
     async get(sql, params) {
-      const stmt = db.prepare(sql)
+      const stmt = prepare(sql)
       return (params
         ? stmt.get(...params)
         : stmt.get()) ?? null
     },
     async run(sql, params) {
-      const stmt = db.prepare(sql)
+      const stmt = prepare(sql)
       const result = params
         ? stmt.run(...params)
         : stmt.run()
       return { changes: result.changes, lastInsertRowid: result.lastInsertRowid }
     },
     async exec(sql) {
+      recent = undefined
+      handles.length = 0
       db.exec(sql)
     },
     async rollbackIfActive() {
@@ -171,7 +162,7 @@ export function createSyncSqliteEngine(options: SqliteEngineOptions): SqliteEngi
     async batch(statements) {
       const tx = db.transaction((items: SqliteStatement[]) => {
         for (const item of items) {
-          const stmt = db.prepare(item.sql)
+          const stmt = prepare(item.sql)
           if (item.params)
             stmt.run(...item.params)
           else stmt.run()
@@ -180,6 +171,8 @@ export function createSyncSqliteEngine(options: SqliteEngineOptions): SqliteEngi
       tx(statements)
     },
     async close() {
+      handles.length = 0
+      recent = undefined
       initialized = false
       if (db.open) {
         db.close()
@@ -241,10 +234,19 @@ export function createWorkerSqliteEngine(
   connectTimeoutMs: number,
 ): SqliteEngine {
   const worker = core.worker.start<
-    { id: number, op: string, sql?: string, params?: unknown[], statements?: SqliteStatement[] },
+    { id: number, op: string, slot?: number, sql?: string, params?: unknown[], statements?: SqliteStatement[] },
     WorkerResponse | { type: string, error?: { message: string } }
   >(resolveWorkerUrl(), {
-    workerData: { database: options.database, readonly: options.readonly, walMode: options.walMode },
+    // 内联 ESM 的 --input-type 不可传给有独立文件入口的 Worker。
+    execArgv: process.execArgv.some(arg => arg.startsWith('--input-type='))
+      ? process.execArgv.filter(arg => !arg.startsWith('--input-type='))
+      : undefined,
+    workerData: {
+      sqliteModule,
+      database: options.database,
+      readonly: options.readonly,
+      walMode: options.walMode,
+    },
   })
 
   let seq = 0
@@ -331,7 +333,14 @@ export function createWorkerSqliteEngine(
     return new Promise<unknown>((resolve, reject) => {
       pending.set(id, { resolve, reject })
       try {
-        worker.postMessage({ id, op, ...payload })
+        worker.postMessage({
+          id,
+          op,
+          slot: payload.sql && op !== 'exec'
+            ? statementSlot(payload.sql)
+            : undefined,
+          ...payload,
+        })
       }
       catch (error) {
         pending.delete(id)

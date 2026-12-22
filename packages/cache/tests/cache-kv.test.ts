@@ -8,6 +8,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cache, HaiCacheError } from '../src/index.js'
 import { defineCacheSuite, memoryEnv, redisEnv } from './helpers/cache-test-suite.js'
 
+defineCacheSuite('Redis SET 参数快照', redisEnv, () => {
+  it('校验后只使用已读取的选项，并保留相对期限和条件写入', async () => {
+    let reads = 0
+    const written = await cache.kv.set('expiry-snapshot', 'value', {
+      nx: true,
+      get px() {
+        reads++
+        return reads === 1
+          ? 60000
+          : 0
+      },
+    })
+    expect(written).toMatchObject({ success: true, data: true })
+    expect(reads).toBe(1)
+    const kept = await cache.kv.set('expiry-snapshot', 'next', { xx: true, keepTtl: true })
+    expect(kept).toMatchObject({ success: true, data: true })
+    const ttl = await cache.kv.ttl('expiry-snapshot')
+    expect(ttl.success && ttl.data > 0 && ttl.data <= 60).toBe(true)
+  })
+})
+
 defineCacheSuite('memory boundaries', memoryEnv, () => {
   afterEach(() => vi.restoreAllMocks())
   it.each(['hash', 'list', 'set', 'zset'] as const)('通用 key 操作与过期覆盖 %s', async (type) => {

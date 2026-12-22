@@ -1,9 +1,8 @@
 /** Redis 单节点/Cluster 的无进程游标状态扫描。 */
 import type { Cluster, Redis } from 'ioredis'
 import type { ScanOptions } from '../cache-types.js'
-import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { z } from 'zod'
+import { openBinding } from '../cache-wasm.node.js'
 
 /**
  * 内部校验错误，由 Provider 转换为 HaiResult。
@@ -19,29 +18,18 @@ export class RedisScanError extends Error {
   }
 }
 
-const PositionSchema = z.string().regex(/^\d{1,20}$/).refine(value => BigInt(value) <= 18_446_744_073_709_551_615n)
-const ClusterCursorSchema = z.object({
-  topology: z.string().regex(/^[a-f0-9]{64}$/),
-  node: z.number().int().nonnegative(),
-  position: PositionSchema,
-})
+let instance: ReturnType<typeof openBinding> | undefined
 
-/** 按连接地址稳定排序，游标不依赖某个应用进程保存状态。 */
-function sortedMasters(client: Cluster): Redis[] {
-  return client.nodes('master').sort((left, right) => {
-    const a = `${left.options.host}:${left.options.port}`
-    const b = `${right.options.host}:${right.options.port}`
-    return a < b
-      ? -1
-      : a > b
-        ? 1
-        : 0
-  })
-}
-
-/** keyPrefix 为字面量命名空间，不作为 Redis glob 解释。 */
-function escapeGlob(prefix: string): string {
-  return prefix.replace(/[\\*?[\]]/g, '\\$&')
+/** 宿主仅持有连接和摘要算法，节点顺序、游标与逻辑键由 Rust 返回。 */
+function scan<T>(...args: unknown[]): T {
+  const { io, binding } = instance ??= openBinding()
+  const status = binding.command(io.write(JSON.stringify(args)), Date.now())
+  if (status) {
+    throw new RedisScanError(status === 14
+      ? 'topology'
+      : 'invalid')
+  }
+  return io.read<T>()
 }
 
 /**
@@ -65,60 +53,27 @@ export async function scanRedisKeys(client: Redis | Cluster, cursor: string, opt
     ? client.options.redisOptions?.keyPrefix
     : '') ?? ''
   const count = options.count ?? 10
-  if (!Number.isSafeInteger(count) || count <= 0 || typeof cursor !== 'string' || cursor.length > 1024)
+  if (typeof count !== 'number' || typeof cursor !== 'string')
     throw new RedisScanError('invalid')
   const match = options.match ?? '*'
-  const pattern = `${escapeGlob(prefix)}${match}`
-  let node: Redis
-  let position = cursor
-  let state: z.infer<typeof ClusterCursorSchema> | undefined
+  const pattern = scan<string>('redisPattern', prefix, match, count, cursor.length)
+  let topology: string | undefined
   let masters: Redis[] = []
   if ('nodes' in client) {
-    masters = sortedMasters(client)
-    const topology = createHash('sha256').update(JSON.stringify({
+    const nodes = client.nodes('master')
+    const order = scan<number[]>('redisMasters', nodes.map(node => `${node.options.host}:${node.options.port}`))
+    masters = order.map(index => nodes[index]!)
+    topology = createHash('sha256').update(JSON.stringify({
       nodes: masters.map(master => [master.options.host, master.options.port]),
-      // slot 所有者变化也使旧游标失效，避免无提示地跳过迁移数据。
       slots: client.slots.map(nodes => nodes[0]),
       prefix,
       match,
     })).digest('hex')
-    if (cursor === '0') {
-      state = { topology, node: 0, position: '0' }
-    }
-    else {
-      if (!cursor.startsWith('c1.'))
-        throw new RedisScanError('invalid')
-      try {
-        state = ClusterCursorSchema.parse(JSON.parse(Buffer.from(cursor.slice(3), 'base64url').toString('utf8')))
-      }
-      catch {
-        throw new RedisScanError('invalid')
-      }
-      if (state.topology !== topology)
-        throw new RedisScanError('topology')
-    }
-    if (masters.length === 0 || state.node >= masters.length)
-      throw new RedisScanError('topology')
-    node = masters[state.node]!
-    position = state.position
   }
-  else {
-    if (!PositionSchema.safeParse(cursor).success)
-      throw new RedisScanError('invalid')
-    node = client
-  }
-  const [nextPosition, keys] = await node.scan(position, 'MATCH', pattern, 'COUNT', count)
-  const logicalKeys = keys.filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length))
-  if (!state)
-    return [nextPosition, logicalKeys]
-  if (nextPosition === '0') {
-    state.node++
-    state.position = '0'
-    if (state.node >= masters.length)
-      return ['0', logicalKeys]
-  }
-  else {
-    state.position = nextPosition
-  }
-  return [`c1.${Buffer.from(JSON.stringify(state)).toString('base64url')}`, logicalKeys]
+  const [index, position] = scan<[number, string]>('redisNode', cursor, topology, masters.length)
+  const node = 'nodes' in client
+    ? masters[index]!
+    : client
+  const [next, keys] = await node.scan(position, 'MATCH', pattern, 'COUNT', count)
+  return scan('redisPage', prefix, keys, index, masters.length, next, topology)
 }

@@ -19,6 +19,7 @@
   "browser": "./dist/browser.js",
   "types": "./dist/node.d.ts",
   "files": [
+    "LICENSE.fflate",
     "dist"
   ],
   "publishConfig": {
@@ -40,7 +41,6 @@
     "build:clean": "rimraf dist"
   },
   "dependencies": {
-    "nanoid": "catalog:",
     "zod": "catalog:"
   },
   "optionalDependencies": {
@@ -51,6 +51,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "eslint-plugin-format": "catalog:",
+    "fflate": "catalog:",
     "loglevel": "catalog:",
     "pino": "catalog:",
     "pino-pretty": "catalog:",

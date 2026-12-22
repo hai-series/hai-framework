@@ -1,5 +1,11 @@
 # 构建参考
 
+## 内置 WASM
+
+Core、RelDB 和 Cache 随 npm 包交付预编译的 WebAssembly。原有导入、配置、安装和构建命令保持不变，应用不需要安装 Rust、额外绑定包或手工复制二进制。Core 浏览器入口也使用 WebAssembly。若部署限制 WebAssembly 编译，先验证目标运行环境和站点策略。
+
+产物缺失或 ABI 不匹配时检查实际安装版本和构建输出，禁止自动重放写入或回退到另一份业务实现。回滚时恢复上一版已验证的应用及锁文件，重新构建并部署。
+
 ## 源码与静态网站
 
 先从入口和 scripts 区分 SvelteKit、独立 API、Fullstack 和 Vite SPA。独立 API 通常在 `apps/<项目>-serv`，Fullstack 后端通常在 `packages/<项目>-serv`，前端在 `apps/`。实际路径以项目为准。只在项目已使用 `@h-ai/kit/adapter` 时沿用该适配器，按项目的 Vite 插件与当前包签名切换模式。

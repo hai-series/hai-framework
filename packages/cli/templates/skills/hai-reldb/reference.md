@@ -7,7 +7,9 @@
 
 ## 运行环境
 
-> ⚠️ **服务端模块（Node.js only）。** 浏览器端请通过 `@h-ai/api-contract` + `@h-ai/serv` 暴露的 API 端点间接访问数据库。
+`@h-ai/reldb` 在 Node.js 服务端使用。浏览器通过服务端 API 访问数据库。内置 Rust/WASM 处理标识符、分页、DDL、CRUD 字段映射与 SQL、JSON 表达式和生命周期并发控制，连接与事务使用现有驱动。
+
+Rust 原生试点支持同步 `reldb.init`、`reldb.sql.get/query/execute/batch/queryPage`、`reldb.ddl`、`reldb.json()`、`reldb.crud.table(config)?`、`reldb.prepareSchema` 和 `reldb.close`。事务用 `reldb.tx.begin()?` 后显式提交或回滚，或用 `reldb.tx.wrapResult` 按 `Ok` 提交、`Err` 回滚。事务中使用 `tx`、`tx.ddl()`、`tx.crud()`，避免重入全局连接。生产要求共享状态时拒绝本地 SQLite。按需启用 `postgres` 或 `mysql` 特性，将已有的 `postgres::Client` 或 `mysql::Conn` 交给 `reldb.init`，连接由模块接管。
 
 ## 适用场景
 

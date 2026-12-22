@@ -5,6 +5,9 @@
     "scripts/typecheck.mjs",
     "scripts/vite-browser-startup.ts",
     "packages/cli/templates/shared/**",
+    "packages/wasm.ts",
+    "packages/wasm.node.ts",
+    "rust/bindings/generated/**",
     "packages/tsup.base.ts",
     "packages/vitest.base.ts"
   ],

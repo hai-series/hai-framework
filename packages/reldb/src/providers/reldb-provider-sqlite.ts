@@ -14,7 +14,6 @@ import type {
   DmlWithTxOperations,
   ExecuteResult,
   PaginationQueryOptions,
-  ReldbColumnDef,
   TxWrapCallback,
 } from '../reldb-types.js'
 import type { ReldbOpsContext } from './reldb-provider-base.js'
@@ -24,15 +23,8 @@ import type { SqliteEngine } from './sqlite/reldb-sqlite-engine.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { core } from '@h-ai/core'
 import { reldbM } from '../reldb-i18n.js'
-import { quoteIdentifier } from '../reldb-security.js'
 import { HaiReldbError } from '../reldb-types.js'
-import {
-  buildColumnSqlBase,
-  buildDefaultCreateIndexSql,
-  buildDefaultCreateTableSql,
-  buildDefaultDropIndexSql,
-  buildDefaultRenameTableSql,
-} from './reldb-ddl-builder.js'
+import { sqlCommand } from '../reldb-wasm.js'
 import { createBaseCrudManager, createBaseDdlOps, createBaseDmlOps, createBaseTxManager, queryPageAsync } from './reldb-provider-base.js'
 import { createTxHandle } from './reldb-tx-assembler.js'
 import { createSyncSqliteEngine, createWorkerSqliteEngine } from './sqlite/reldb-sqlite-engine.js'
@@ -162,46 +154,6 @@ export function createSqliteProvider(): ReldbProvider {
 
   // ─── SQLite 方言辅助 ───
 
-  /** SQLite 列类型映射 */
-  function mapSqliteType(def: ReldbColumnDef): string {
-    switch (def.type) {
-      case 'TEXT':
-      case 'JSON':
-        return 'TEXT'
-      case 'INTEGER':
-      case 'BIGINT':
-      case 'BOOLEAN':
-        return 'INTEGER'
-      case 'REAL':
-        return 'REAL'
-      case 'BLOB':
-        return 'BLOB'
-      case 'TIMESTAMP':
-        return 'INTEGER' // Unix timestamp
-      default:
-        return 'TEXT'
-    }
-  }
-
-  /** SQLite buildColumnSql */
-  function sqliteBuildColumnSql(name: string, def: ReldbColumnDef): string {
-    return buildColumnSqlBase(name, def, {
-      quoteId: quoteIdentifier,
-      mapType: mapSqliteType,
-      inlinePrimaryKey: true,
-      extraConstraints: (d) => {
-        const extras: string[] = []
-        if (d.primaryKey && d.autoIncrement)
-          extras.push('AUTOINCREMENT')
-        // SQLite 文本主键需要单独应用调用方声明的非空约束。
-        if (d.type === 'TEXT' && d.primaryKey && d.notNull)
-          extras.push('NOT NULL')
-        return extras
-      },
-    })
-  }
-
-  /** 事务错误消息生成 */
   function sqliteTxErrorMessage(detail: string): string {
     return reldbM('reldb_sqliteTxFailed', {
       params: { error: detail },
@@ -219,30 +171,25 @@ export function createSqliteProvider(): ReldbProvider {
 
   const rawDdl: DdlOperations = {
     createTable(name, columns, ifNotExists = true) {
-      const quotedTable = quoteIdentifier(name)
-      const sql = buildDefaultCreateTableSql(sqliteBuildColumnSql, quotedTable, columns, ifNotExists)
-      return executeDdl(sql)
+      return executeDdl(sqlCommand('createTable', 'sqlite', name, columns, ifNotExists))
     },
     dropTable(name, ifExists) {
-      const ifExistsClause = ifExists ? 'IF EXISTS ' : ''
-      return executeDdl(`DROP TABLE ${ifExistsClause}${quoteIdentifier(name)}`)
+      return executeDdl(sqlCommand('dropTable', 'sqlite', name, ifExists))
     },
     addColumn(table, column, def) {
-      const colSql = sqliteBuildColumnSql(column, def)
-      return executeDdl(`ALTER TABLE ${quoteIdentifier(table)} ADD COLUMN ${colSql}`)
+      return executeDdl(sqlCommand('addColumn', 'sqlite', table, column, def))
     },
     dropColumn(table, column) {
-      return executeDdl(`ALTER TABLE ${quoteIdentifier(table)} DROP COLUMN ${quoteIdentifier(column)}`)
+      return executeDdl(sqlCommand('dropColumn', 'sqlite', table, column))
     },
     renameTable(oldName, newName) {
-      return executeDdl(buildDefaultRenameTableSql(quoteIdentifier(oldName), quoteIdentifier(newName)))
+      return executeDdl(sqlCommand('renameTable', 'sqlite', oldName, newName))
     },
     createIndex(table, index, def) {
-      const sql = buildDefaultCreateIndexSql(quoteIdentifier, quoteIdentifier(table), quoteIdentifier(index), def)
-      return executeDdl(sql)
+      return executeDdl(sqlCommand('createIndex', 'sqlite', table, index, def))
     },
     dropIndex(index, ifExists = true) {
-      return executeDdl(buildDefaultDropIndexSql(quoteIdentifier, index, ifExists))
+      return executeDdl(sqlCommand('dropIndex', 'sqlite', index, ifExists))
     },
     raw: executeDdl,
   }

@@ -8,6 +8,21 @@ import { describe, expect, it } from 'vitest'
 import { core } from '../src/index.js'
 
 describe('core.array', () => {
+  it('保留对象身份，区分空槽和显式值，按 SameValueZero 匹配', () => {
+    const obj = { n: 1 }
+    const other = { n: 1 }
+    expect(core.array.unique([obj, obj, other])[1]).toBe(other)
+    expect(core.array.unique([-0, 0, Number.NaN, Number.NaN])).toEqual([0, Number.NaN])
+    expect(core.array.intersection([-0, 0, -0], [0])).toEqual([-0, 0, -0])
+    const sparse = Array.from<number | undefined>({ length: 3 })
+    delete sparse[1]
+    expect(core.array.intersection(sparse, [undefined])).toHaveLength(2)
+    expect(core.array.unique(sparse)).toEqual([undefined])
+    expect(core.array.chunk([1, 2], Number.MAX_SAFE_INTEGER)).toEqual([
+      [1, 2],
+    ])
+  })
+
   it('unique 应该去重', () => {
     expect(core.array.unique([1, 1, 2])).toEqual([1, 2])
   })

@@ -34,6 +34,8 @@ See the [data reference](../../docs/usage/data/cache.en.md) for Redis and memory
 
 ## Development and Testing
 
+Built-in Rust/WASM handles memory storage, expiry, lock leases, Redis scan cursors and reconnect delays. Native Rust supports standalone Redis with `redis`, and Cluster and Sentinel with `topology`. Both runtimes share the CAS, lock and replay scripts. Application imports, configuration and build commands stay the same. See [Rust APIs and builds](../../rust/README.en.md).
+
 Run these commands from the repository root.
 
 ```bash

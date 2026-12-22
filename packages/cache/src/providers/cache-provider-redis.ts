@@ -14,63 +14,15 @@ import type { CacheProvider } from './cache-provider-types.js'
 import { setMaxListeners } from 'node:events'
 import { core } from '@h-ai/core'
 import Redis from 'ioredis'
+import { lockPrefix, scripts } from '../../../../rust/bindings/generated/cache.json'
 import { cacheM } from '../cache-i18n.js'
 import { HaiCacheError } from '../cache-types.js'
 import { createRedisClient } from './cache-redis-client.js'
 import { RedisScanError, scanRedisKeys } from './cache-redis-scan.js'
-import { isValidLockOwner, isValidLockTtl, validateSetOptions } from './cache-set-options.js'
+import { casPolicy, clusterBatch, isValidLockOwner, isValidLockTtl, lockTtl, redisDiagnostic, redisSetArguments } from './cache-set-options.js'
 import { CacheSerializationError, serializeCacheValue } from './cache-value.js'
 
 const logger = core.logger.child({ module: 'cache', scope: 'redis' })
-
-const diagnosticNames = new Set([
-  'Error',
-  'TypeError',
-  'RangeError',
-  'ReplyError',
-  'AbortError',
-  'ParserError',
-  'AggregateError',
-  'ClusterAllFailedError',
-  'MaxRetriesPerRequestError',
-  'CacheSerializationError',
-  'RedisScanError',
-])
-
-const diagnosticCodes = new Set([
-  'ASK',
-  'BUSY',
-  'CLUSTERDOWN',
-  'CROSSSLOT',
-  'ERR',
-  'EXECABORT',
-  'LOADING',
-  'MASTERDOWN',
-  'MISCONF',
-  'MOVED',
-  'NOAUTH',
-  'NOPERM',
-  'NOREPLICAS',
-  'NOSCRIPT',
-  'OOM',
-  'READONLY',
-  'TRYAGAIN',
-  'WRONGPASS',
-  'WRONGTYPE',
-  'EAI_AGAIN',
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ENOTFOUND',
-  'EPIPE',
-  'ETIMEDOUT',
-  'CERT_HAS_EXPIRED',
-  'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'ERR_TLS_CERT_ALTNAME_INVALID',
-  'SELF_SIGNED_CERT_IN_CHAIN',
-  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-])
 
 /**
  * 把 Redis 异常投影到允许的诊断名和诊断码，供错误链与日志共用。
@@ -88,9 +40,6 @@ export function redisErrorDiagnostics(error: unknown): { causeName?: string, cau
   const code = cause && typeof cause === 'object' && 'code' in cause
     ? cause.code
     : undefined
-  const prefix = cause instanceof Error
-    ? /^[A-Z][A-Z0-9_]{0,63}\b/.exec(cause.message)?.[0]
-    : undefined
   const name = cause instanceof CacheSerializationError
     ? 'CacheSerializationError'
     : cause instanceof RedisScanError
@@ -98,15 +47,12 @@ export function redisErrorDiagnostics(error: unknown): { causeName?: string, cau
       : cause instanceof Error
         ? cause.name
         : undefined
-  const causeName = name !== undefined && diagnosticNames.has(name)
-    ? name
-    : undefined
-  const causeCode = [code, prefix].find((entry): entry is string => typeof entry === 'string' && diagnosticCodes.has(entry))
+  const causeName = redisDiagnostic('name', name)
+  const causeCode = redisDiagnostic('code', code) ?? redisDiagnostic('message', cause instanceof Error
+    ? cause.message
+    : undefined)
   const context = core.context.get()
-  const candidate = context.traceId ?? context.requestId
-  const traceId = candidate && /^[\w.:-]{1,128}$/.test(candidate)
-    ? candidate
-    : undefined
+  const traceId = redisDiagnostic('trace', context.traceId ?? context.requestId)
   return { causeName, causeCode, traceId }
 }
 
@@ -144,58 +90,6 @@ function deserializeScoredMembers(result: string[]): ZMember[] {
   }
   return members
 }
-
-/** 单键 CAS；比较、删除/替换和 TTL 在同一脚本内提交，不受租约过期影响。 */
-const COMPARE_AND_SWAP_SCRIPT = `
-  local current = redis.call('get', KEYS[1])
-  if ARGV[1] == 'missing' then
-    if current then return 0 end
-  elseif current ~= ARGV[2] then return 0 end
-  if ARGV[3] == 'delete' then
-    redis.call('del', KEYS[1])
-  elseif ARGV[5] == 'keep' then
-    redis.call('set', KEYS[1], ARGV[4], 'KEEPTTL')
-  elseif ARGV[5] == 'px' then
-    redis.call('set', KEYS[1], ARGV[4], 'PX', ARGV[6])
-  else
-    redis.call('set', KEYS[1], ARGV[4])
-  end
-  return 1
-`
-
-// ─── Lua 脚本常量（分布式锁） ───
-
-/** 原子核对租约的 owner；仅保存大于 1 的重入次数。 */
-const UPDATE_LOCK_SCRIPT = `
-  local key, owner, operation = KEYS[1], ARGV[1], ARGV[2]
-  local value = redis.call('get', key)
-  if not value then return 0 end
-
-  local depth = 1
-  local maxDepth = 9007199254740991
-  if value ~= owner then
-    local storedOwner, storedDepth = string.match(value, '^(.-)|([1-9]%d*)$')
-    if storedOwner ~= owner then return 0 end
-    depth = tonumber(storedDepth)
-    if depth < 2 or depth > maxDepth then return 0 end
-  end
-
-  if operation == 'extend' then
-    return redis.call('expire', key, ARGV[3])
-  end
-  if operation == 'release' then
-    if depth == 1 then return redis.call('del', key) end
-    depth = depth - 1
-  else
-    if depth == maxDepth then return 0 end
-    depth = depth + 1
-  end
-
-  local nextValue = owner
-  if depth > 1 then nextValue = owner .. '|' .. string.format('%.0f', depth) end
-  redis.call('set', key, nextValue, 'KEEPTTL')
-  return 1
-`
 
 /**
  * Provider 持有的专用锁连接与共享建连状态。
@@ -443,8 +337,11 @@ export function createRedisProvider(): CacheProvider {
   /** Cluster 独立 key 操作有界并发；返回顺序与输入一致，不承诺跨 slot 快照/原子性。 */
   async function mapIndependentKeys<T>(keys: string[], operation: (key: string) => Promise<T>): Promise<T[]> {
     const values: T[] = []
-    for (let offset = 0; offset < keys.length; offset += 64)
-      values.push(...await Promise.all(keys.slice(offset, offset + 64).map(operation)))
+    while (values.length < keys.length) {
+      const size = clusterBatch(keys.length - values.length)
+      const batch = keys.slice(values.length, values.length + size)
+      values.push(...await Promise.all(batch.map(operation)))
+    }
     return values
   }
 
@@ -453,9 +350,8 @@ export function createRedisProvider(): CacheProvider {
   const kv: KvOperations = {
     async compareAndSwap(key, expected, value, options) {
       return wrapOperation(async () => {
-        if ((options?.px !== undefined && (!Number.isSafeInteger(options.px) || options.px <= 0)) || (options?.px !== undefined && options.keepTtl))
-          throw new TypeError('Invalid compare-and-swap expiry')
-        return isRedisOne(await client!.eval(COMPARE_AND_SWAP_SCRIPT, 1, key, expected === undefined
+        const policy = casPolicy(options?.keepTtl, options?.px)
+        return isRedisOne(await client!.eval(scripts.cas, 1, key, expected === undefined
           ? 'missing'
           : 'value', expected === undefined
           ? ''
@@ -463,11 +359,7 @@ export function createRedisProvider(): CacheProvider {
           ? 'delete'
           : 'value', value === undefined
           ? ''
-          : serializeCacheValue(value), options?.keepTtl
-          ? 'keep'
-          : options?.px !== undefined
-            ? 'px'
-            : 'none', options?.px ?? 0))
+          : serializeCacheValue(value), policy, options?.px ?? 0))
       })
     },
     async get<T = CacheValue>(key: string): Promise<HaiResult<T | null>> {
@@ -478,24 +370,11 @@ export function createRedisProvider(): CacheProvider {
     },
 
     async set(key: string, value: CacheValue, options?: SetOptions): Promise<HaiResult<boolean>> {
-      const validated = validateSetOptions(options)
+      const validated = redisSetArguments(options)
       if (!validated.success)
         return validated
       return wrapOperation(async () => {
-        const policy = validated.data
-        const args: (string | number)[] = [
-          key,
-          serializeCacheValue(value),
-        ]
-        if (policy.expiry)
-          args.push(...policy.expiry)
-        if (policy.nx)
-          args.push('NX')
-        else if (policy.xx)
-          args.push('XX')
-        if (policy.keepTtl)
-          args.push('KEEPTTL')
-        const result = await client!.call('SET', ...args)
+        const result = await client!.call('SET', key, serializeCacheValue(value), ...validated.data)
         if (result !== 'OK' && result !== null)
           throw new Error(cacheM('cache_setUnexpectedReply'))
         return result === 'OK'
@@ -963,14 +842,11 @@ export function createRedisProvider(): CacheProvider {
 
   // ─── Lock 操作 ───
 
-  /** 锁前缀，用于区分锁键与普通 KV 键 */
-  const LOCK_PREFIX = '__lock:'
-
   async function updateLock(key: string, owner: string, operation: 'reenter' | 'release' | 'extend', ttl?: number): Promise<boolean> {
     const result = await runLockMutation(connection => connection.eval(
-      UPDATE_LOCK_SCRIPT,
+      scripts.lock,
       1,
-      `${LOCK_PREFIX}${key}`,
+      `${lockPrefix}${key}`,
       owner,
       operation,
       ...(ttl === undefined
@@ -983,9 +859,13 @@ export function createRedisProvider(): CacheProvider {
   const lock: LockOperations = {
     async acquire(key: string, options?: LockOptions): Promise<HaiResult<string | null>> {
       const { ttl, owner } = options ?? {}
-      if (owner !== undefined) {
-        if (ttl !== undefined)
-          return core.err(HaiCacheError.OPERATION_FAILED, cacheM('cache_invalidLockOwnerOptions'))
+      const seconds = lockTtl(owner !== undefined, ttl)
+      if (seconds < 0) {
+        return core.err(HaiCacheError.OPERATION_FAILED, cacheM(seconds === -2
+          ? 'cache_invalidLockOwnerOptions'
+          : 'cache_invalidLockTtl'))
+      }
+      if (seconds === 0) {
         return wrapOperation(async () => {
           if (!isValidLockOwner(owner))
             return null
@@ -994,16 +874,11 @@ export function createRedisProvider(): CacheProvider {
             : null
         })
       }
-      const lockTtl = ttl === undefined
-        ? 30
-        : ttl
-      if (!isValidLockTtl(lockTtl))
-        return core.err(HaiCacheError.OPERATION_FAILED, cacheM('cache_invalidLockTtl'))
       return wrapOperation(async () => {
-        const lockKey = `${LOCK_PREFIX}${key}`
+        const lockKey = `${lockPrefix}${key}`
         const token = core.id.uuid()
         // SET key value NX EX ttl — 原子获锁
-        const result = await runLockMutation(connection => connection.set(lockKey, token, 'EX', lockTtl, 'NX'))
+        const result = await runLockMutation(connection => connection.set(lockKey, token, 'EX', seconds, 'NX'))
         return result === 'OK'
           ? token
           : null
@@ -1020,7 +895,7 @@ export function createRedisProvider(): CacheProvider {
 
     async isLocked(key: string): Promise<HaiResult<boolean>> {
       return wrapOperation(async () => {
-        const lockKey = `${LOCK_PREFIX}${key}`
+        const lockKey = `${lockPrefix}${key}`
         const exists = await client!.exists(lockKey)
         return exists === 1
       })

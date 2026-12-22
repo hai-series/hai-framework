@@ -4,29 +4,13 @@ import type { SanitizeSensitiveFieldsOptions, SensitiveKeyMatcher } from '../cor
  * @module core-util-sanitize
  */
 
+import { patterns } from '../../../../rust/bindings/generated/text.json'
+import { arrayBinding, textBinding } from '../core-text-wasm.js'
 import { typeUtils } from './core-util-type.js'
 
 // 普通引号与一层 JSON 转义引号共用一套文本规则；结构化字段仍按下方键名规则处理。
-const CREDENTIAL_TEXT = /\b(?:Bearer|Basic)\s+[\w.~+/-]+=*|\b(?:[\w-]*[_-])?(?:password(?:[_-]?hash)?|passwd|passcode|secret(?:[_-]?key)?|token|session(?:[_-]?id)?|authorization|cookie|csrf|credential|captcha|reauthentication|ticket|api[_-]?key|private[_-]?key|access[_-]?key(?:[_-]?(?:id|secret))?|secret[_-]?access[_-]?key|x[_-]?amz[_-]?(?:signature|credential|security[_-]?token)|(?:access|refresh|id|csrf)token|(?:otp|totp|verification|verify|captcha|sms|email|auth|one[_-]?time|two[_-]?factor)[_-]?code)(?:\\?["'])?\s*[:=]\s*(?:(?:Bearer|Basic)\s+)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\\"(?:[^\\]|\\\\\\\\|\\\\\\"|\\\\[^"\\])*\\"|[^\s,;&}\]]+)/gi
-
-/**
- * 清理诊断文本中的显式凭据、URL 凭据及调用方已知的秘密值；不猜测无标签的任意文本。
- * @example
- * ```ts
- * import { core } from '@h-ai/core'
- * const safe = core.sanitize.sanitizeText('verificationCode=123456')
- * ```
- */
-export function sanitizeText(text: string, secretValues: readonly string[] = []): string {
-  let result = text
-  for (const value of [
-    ...new Set(secretValues),
-  ].filter(Boolean).sort((a, b) => b.length - a.length))
-    result = result.replaceAll(value, '[REDACTED]')
-  return result.replace(/\b[a-z][a-z\d+.-]*:\/\/[^\s<>"']+/gi, url => sanitizeUrl(url)).replace(CREDENTIAL_TEXT, match => match.includes('[REDACTED')
-    ? match
-    : '[REDACTED]')
-}
+const URL_TEXT = new RegExp(patterns.url, 'gi')
+const CREDENTIAL_TEXT = new RegExp(patterns.credential, 'gi')
 
 /**
  * 默认敏感字段匹配规则（仅针对凭证类字段）
@@ -36,7 +20,7 @@ export function sanitizeText(text: string, secretValues: readonly string[] = [])
  * const credential = core.sanitize.isSensitiveKey('apiKey') // true
  * ```
  */
-export const DEFAULT_SENSITIVE_KEY_REGEX = /(?:^|_)(?:pass|passwd|passcode|password(?:_hash)?|secret(?:_key)?|authorization|cookie|otp|captcha|reauthentication|ticket|session(?:_?id)?|token)$|^x_?amz_?(?:signature|credential|security_?token)$|(?:^|_)(?:otp|totp|verification|verify|captcha|sms|email|auth|one_time|two_factor)_code$|(?:^|_)private_key$|(?:^|_)access_key(?:_id|_secret)?$|(?:^|_)secret_access_key$|(?:^|_)api(?:_[a-z0-9]+)*_key$|^apikey$/i
+export const DEFAULT_SENSITIVE_KEY_REGEX = new RegExp(patterns.key, 'i')
 
 /**
  * 默认脱敏替换值
@@ -49,14 +33,32 @@ export const DEFAULT_SENSITIVE_KEY_REGEX = /(?:^|_)(?:pass|passwd|passcode|passw
  */
 export const DEFAULT_SENSITIVE_REPLACEMENT = '[REDACTED]'
 
-/** URL/URI/endpoint 键名匹配规则（基于已归一化的 snake_case） */
-const URL_LIKE_KEY_REGEX = /(?:^|_)(?:url|uri|endpoint)(?:_|$)/
+/**
+ * 清理诊断文本中的显式凭据、URL 凭据及调用方已知的秘密值；不猜测无标签的任意文本。
+ * @example
+ * ```ts
+ * import { core } from '@h-ai/core'
+ * const safe = core.sanitize.sanitizeText('verificationCode=123456')
+ * ```
+ */
+export function sanitizeText(text: string, secretValues: readonly string[] = []): string {
+  let result = text
+  if (secretValues.length) {
+    const secrets = Array.from(new Set(secretValues))
+    const indices = arrayBinding('secretOrder', secrets.map(value => value?.length ?? 0))
+    for (const i of indices)
+      result = result.replaceAll(secrets[i], DEFAULT_SENSITIVE_REPLACEMENT)
+  }
+  return result.replace(URL_TEXT, url => sanitizeUrl(url)).replace(CREDENTIAL_TEXT, match => textBinding.maskedCredential(match)
+    ? match
+    : DEFAULT_SENSITIVE_REPLACEMENT)
+}
 
 /** 小型键名缓存上限，避免日志热路径重复归一化/匹配 */
 const SENSITIVE_KEY_CACHE_LIMIT = 512
 
 /** Error 诊断子图的递归上限；普通对象的循环缓存策略保持不变。 */
-const ERROR_DIAGNOSTIC_MAX_DEPTH = 32
+const ERROR_DIAGNOSTIC_MAX_DEPTH = textBinding.logLimit(0)
 
 /**
  * 已编译的敏感键匹配函数；第二个参数是已归一化字段名。
@@ -104,18 +106,12 @@ function getCachedValue<K, V>(cache: Map<K, V>, key: K, createValue: () => V): V
 
 /** 统一字段名匹配形态（camelCase / kebab-case / snake_case → snake_case） */
 function normalizeKeyForMatching(key: string): string {
-  return getCachedValue(normalizedKeyCache, key, () => {
-    return key
-      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-      .replace(/[\s-]+/g, '_')
-      .replace(/_+/g, '_')
-      .toLowerCase()
-  })
+  return getCachedValue(normalizedKeyCache, key, () => textBinding.normalizeKey(key))
 }
 
 function matchesDefaultSensitiveKey(normalizedKey: string): boolean {
   return getCachedValue(defaultSensitiveKeyCache, normalizedKey, () => {
-    return DEFAULT_SENSITIVE_KEY_REGEX.test(normalizedKey)
+    return textBinding.field('sensitive', normalizedKey)
   })
 }
 
@@ -171,7 +167,7 @@ export function isSensitiveKey(
 }
 
 function isUrlLikeNormalizedKey(normalizedKey: string): boolean {
-  return getCachedValue(urlLikeKeyCache, normalizedKey, () => URL_LIKE_KEY_REGEX.test(normalizedKey))
+  return getCachedValue(urlLikeKeyCache, normalizedKey, () => textBinding.field('url', normalizedKey))
 }
 
 /**
@@ -228,7 +224,7 @@ function sanitizeUrlWithContext(url: string, context: SanitizeSensitiveContext):
 }
 
 function isProtectedPropertyKey(key: string): boolean {
-  return key === '__proto__' || key === 'constructor' || key === 'prototype' || key === 'toJSON'
+  return textBinding.field('log', key)
 }
 
 /** 只取自有可枚举数据属性，不调用访问器或把序列化钩子带入副本。 */
@@ -253,29 +249,11 @@ function createSanitizeSensitiveContext(
 }
 
 /** 日志只展开有界 JSON 对象/数组，超限或非 JSON 文本继续使用原文本规则。 */
-function parseLogJson(text: string): object | undefined {
-  if (text.length > 65_536)
-    return undefined
-  const input = text.trim()
-  if (!((input.startsWith('{') && input.endsWith('}')) || (input.startsWith('[') && input.endsWith(']'))))
+function parseLogJson(text: string, depth: number): object | undefined {
+  if (!textBinding.logJson(text, depth))
     return undefined
   try {
-    const parsed: unknown = JSON.parse(input)
-    if (!parsed || typeof parsed !== 'object')
-      return undefined
-    const pending = [
-      { value: parsed, depth: 0 },
-    ]
-    while (pending.length) {
-      const entry = pending.pop()!
-      if (entry.depth >= 32)
-        return undefined
-      for (const child of Object.values(entry.value) as unknown[]) {
-        if (child && typeof child === 'object')
-          pending.push({ value: child, depth: entry.depth + 1 })
-      }
-    }
-    return parsed
+    return JSON.parse(text.trim()) as object
   }
   catch {
     return undefined
@@ -332,9 +310,7 @@ function sanitizeSensitiveValueWithContext(
 
   if (typeof value === 'string' && context.logJsonDepth !== undefined) {
     // 必须在 Error 文本脱敏前展开，避免先替换凭据后破坏 JSON 和路径脱敏。
-    const parsed = context.logJsonDepth < 4
-      ? parseLogJson(value)
-      : undefined
+    const parsed = parseLogJson(value, context.logJsonDepth)
     if (parsed) {
       return sanitizeSensitiveValueWithContext(parsed, null, {
         ...context,

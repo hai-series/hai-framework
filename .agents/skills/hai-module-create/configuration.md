@@ -1,5 +1,7 @@
 # 配置、环境变量与消费点对应表
 
+本表描述 npm 包。[Rust 试点](../../../rust/README.md) 的 `core.init(CoreOptions)` 可加载 YAML 并注册监听，单项失败保留旧值，必需配置由调用方检查。数据库和缓存显式接收配置或驱动连接，初始化时通过 [Environment](../../../rust/core/src/config.rs) 判断共享状态要求。单机 Redis 启用 `redis`，集群和 Sentinel 启用 `topology`。Node 继续通过 YAML 和 Zod 接入，应用无需配置 WASM 路径。
+
 下表区分各框架包的 YAML 配置和代码调用参数。每个可通过 YAML 配置的字段，其单位、枚举及数值限制以[环境变量总表](../../../.env.example)和[CLI 配置目录](../../../packages/cli/src/commands/cli-config-catalog.json)为准；两者由实际公开 Schema 生成；赋值是供选择的示例建议值，必填枚举的首项不表示 Schema 有默认值。真实解析默认值以对应 Schema 的 default 及消费者父对象默认值为准，不另维护一份手写默认值。复杂的跨字段、Provider 和生产限制须同时阅读下面列出的实际消费点与模块说明。
 
 纯配置消费者可从 `@h-ai/reldb/schemas` 导入同一组数据库 Schema/类型；该入口只依赖 Zod，不创建实例或加载驱动。CLI 部署向导内联它，并在保存连接前按实际后端校验 TLS。

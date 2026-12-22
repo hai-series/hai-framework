@@ -1,3 +1,4 @@
+import type { AsyncLocalStorage } from 'node:async_hooks'
 /**
  * @h-ai/core — i18n 国际化工具
  *
@@ -5,11 +6,11 @@
  * @module core-i18n-utils
  */
 
-import type { AsyncLocalStorage } from 'node:async_hooks'
 import type { Locale, LocaleInfo, LocaleMessages, MessageOptions } from '../core-types.js'
 import messagesEnUS from '../../messages/en-US.json'
 import messagesJaJP from '../../messages/ja-JP.json'
 import messagesZhCN from '../../messages/zh-CN.json'
+import { textBinding } from '../core-text-wasm.js'
 
 // ─── 常量 ───
 
@@ -44,13 +45,7 @@ export function installRequestLocales(storage: AsyncLocalStorage<{ locale: Local
 
 /** 规范化公共语言简写，未知语言由消息获取器按字典回退。 */
 function normalizeLocale(locale: Locale): Locale {
-  return locale === 'en'
-    ? 'en-US'
-    : locale === 'zh'
-      ? 'zh-CN'
-      : locale === 'ja'
-        ? 'ja-JP'
-        : locale
+  return textBinding.locale(locale)
 }
 
 function getGlobalLocale(): Locale {
@@ -118,11 +113,7 @@ function createMessageGetter<K extends string>(
 ): (key: K, options?: MessageOptions) => string {
   return (key: K, options?: MessageOptions): string => {
     // 确定使用的 locale（允许通过 options 覆盖全局设置）
-    const requestLocale = normalizeLocale(options?.locale ?? getGlobalLocale())
-    const isSupported = DEFAULT_LOCALES.some(l => l.code === requestLocale)
-    const locale = isSupported ? requestLocale : DEFAULT_LOCALE
-
-    // 获取消息字典和模板
+    const locale = textBinding.locale(options?.locale ?? getGlobalLocale(), true)
     const dict = messages[locale] ?? messages[DEFAULT_LOCALE]
     const template = dict && Object.hasOwn(dict, key)
       ? dict[key]

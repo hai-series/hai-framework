@@ -3,6 +3,47 @@
  * @module core-util-array
  */
 
+import { arrayBinding, textBinding } from '../core-text-wasm.js'
+
+/** JS 对象只在本次调用中编号，保持对象引用、NaN 及 SameValueZero 语义。 */
+function select<T>(method: 'unique' | 'intersection' | 'difference', left: T[], right: T[] = []): T[] {
+  const indices: Map<T, number> & { getOrInsert?: (item: T, index: number) => number } = new Map()
+  const values: T[] = []
+  values.length = left.length
+  const ids = new Uint32Array(left.length + right.length)
+  let pos = 0
+  for (let i = 0; i < left.length; i++) {
+    if (method !== 'unique' && !(i in left))
+      continue
+    const item = left[i]
+    let index = indices.getOrInsert
+      ? indices.getOrInsert(item, indices.size)
+      : indices.get(item)
+    if (index === undefined) {
+      index = indices.size
+      indices.set(item, index)
+    }
+    ids[pos] = index
+    // Map 按 SameValueZero 比较，只有 unique 的结果需将 -0 归一为 +0。
+    values[pos++] = method === 'unique' && item === 0
+      ? 0 as T
+      : item
+  }
+  const split = pos
+  for (const item of right)
+    ids[pos++] = indices.get(item) ?? split
+  const selected = arrayBinding(method, pos === ids.length
+    ? ids
+    : ids.subarray(0, pos), split)
+  // Rust 返回单调递增的左侧位置，可以直接在私有快照上收紧结果，避免再分配一份数组。
+  if (selected.length !== split) {
+    for (let i = 0; i < selected.length; i++)
+      values[i] = values[selected[i]]
+  }
+  values.length = selected.length
+  return values
+}
+
 /**
  * 数组去重。
  * @param arr - 输入数组
@@ -15,9 +56,7 @@
  * ```
  */
 function unique<T>(arr: T[]): T[] {
-  return [
-    ...new Set(arr),
-  ]
+  return select('unique', arr)
 }
 
 /**
@@ -36,21 +75,31 @@ function groupBy<T, K extends string | number>(
   arr: T[],
   fn: (item: T) => K,
 ): Record<K, T[]> {
-  const result = {} as Record<K, T[]>
+  const keys = new Map<string, number>()
+  const ids: number[] = []
+  const items: T[] = []
   for (const item of arr) {
-    const key = fn(item)
-    // 定义自有数据属性，避免读取继承分组或触发 __proto__ setter。
-    if (!Object.hasOwn(result, key)) {
-      Object.defineProperty(result, key, {
-        value: [],
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      })
-    }
-    result[key].push(item)
+    const key = String(fn(item))
+    if (!keys.has(key))
+      keys.set(key, keys.size)
+    ids.push(keys.get(key)!)
+    items.push(item)
   }
-  return result
+  const names = [
+    ...keys.keys(),
+  ]
+  const groups = arrayBinding('groupBy', ids)
+  const entries: [string, T[]][] = []
+  for (let i = 0; i < groups.length;) {
+    const name = names[groups[i++]]
+    const count = groups[i++]
+    entries.push([
+      name,
+      Array.from(groups.subarray(i, i + count), index => items[index]),
+    ])
+    i += count
+  }
+  return Object.fromEntries(entries) as Record<K, T[]>
 }
 
 /**
@@ -66,13 +115,10 @@ function groupBy<T, K extends string | number>(
  * ```
  */
 function chunk<T>(arr: T[], size: number): T[][] {
-  if (!Number.isSafeInteger(size) || size <= 0)
-    return []
-  const result: T[][] = []
-  for (let i = 0; i < arr.length; i += size) {
-    result.push(arr.slice(i, i + size))
-  }
-  return result
+  const count = textBinding.chunkCount(arr.length, typeof size === 'number'
+    ? size
+    : Number.NaN)
+  return Array.from({ length: count }, (_, i) => arr.slice(i * size, (i + 1) * size))
 }
 
 /**
@@ -132,7 +178,8 @@ function flatten<T>(arr: T[][]): T[] {
  * ```
  */
 function compact<T>(arr: (T | null | undefined)[]): T[] {
-  return arr.filter((item): item is T => item !== null && item !== undefined)
+  const present = arr.map(item => Number(item !== null && item !== undefined))
+  return Array.from(arrayBinding('compact', present), index => arr[index] as T)
 }
 
 /**
@@ -147,12 +194,8 @@ function compact<T>(arr: (T | null | undefined)[]): T[] {
  * ```
  */
 function shuffle<T>(arr: T[]): T[] {
-  const result = [...arr]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-            ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
+  const random = Array.from({ length: arr.length }, () => Math.floor(Math.random() * 0x1_0000_0000))
+  return Array.from(arrayBinding('shuffle', random), index => arr[index])
 }
 
 /**
@@ -168,8 +211,7 @@ function shuffle<T>(arr: T[]): T[] {
  * ```
  */
 function intersection<T>(arr1: T[], arr2: T[]): T[] {
-  const set = new Set(arr2)
-  return arr1.filter(item => set.has(item))
+  return select('intersection', arr1, arr2)
 }
 
 /**
@@ -185,8 +227,7 @@ function intersection<T>(arr1: T[], arr2: T[]): T[] {
  * ```
  */
 function difference<T>(arr1: T[], arr2: T[]): T[] {
-  const set = new Set(arr2)
-  return arr1.filter(item => !set.has(item))
+  return select('difference', arr1, arr2)
 }
 
 /**

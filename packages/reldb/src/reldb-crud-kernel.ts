@@ -20,49 +20,70 @@ import type {
 } from './reldb-types.js'
 import { core } from '@h-ai/core'
 import { reldbM } from './reldb-i18n.js'
+import { upsertAction } from './reldb-identifier.js'
 import { parseCount } from './reldb-pagination.js'
 import { validateIdentifier, validateIdentifiers } from './reldb-security.js'
 import { HaiReldbError } from './reldb-types.js'
 
-const logger = core.logger.child({ module: 'reldb', scope: 'crud-kernel' })
-const ORDER_BY_SEGMENT_REGEX = /^(\w+)(?:\s+(ASC|DESC))?$/i
-// SQLite 与 MySQL 的 OFFSET 须带 LIMIT，各用方言的无上限写法。
-const OFFSET_ONLY_LIMIT = { sqlite: ' LIMIT -1', mysql: ' LIMIT 18446744073709551615', postgresql: '' }
-
-// ─── CRUD 工具方法 ───
+import { sqlCommand } from './reldb-wasm.js'
 
 /**
- * 构建查询列字符串
- *
- * @param select - 列名数组（空或未提供时返回 '*'）
- * @returns SQL SELECT 列片段
+ * 由 Rust 校验的语句和绑定顺序。更新列仅在单独提供更新参数时使用。
+ * @example 模块内部上下文
+ * ```ts
+ * const write: WritePlan = { sql: 'INSERT INTO orders (id) VALUES (?)', columns: ['id'], updates: [], onDuplicate: null }
+ * ```
  */
-function buildSelectColumns(select?: string[]): string {
-  if (!select || select.length === 0) {
-    // 未指定字段时默认全部列
-    return '*'
-  }
-  return select.join(', ')
+interface WritePlan {
+  sql: string
+  columns: string[]
+  updates: string[]
+  onDuplicate: string | null
+}
+
+function writePlan<T>(config: CrudConfig<T>, operation: string, data: Record<string, unknown>, updates?: Record<string, unknown>): HaiResult<WritePlan> {
+  const { table, dbType, idColumn = 'id', createColumns, updateColumns } = config
+  const keys = Object.keys(data ?? {})
+  const result = sqlCommand<WritePlan | null>('crud', dbType, table, { idColumn, createColumns, updateColumns }, operation, {
+    keys,
+    updates: updates && Object.keys(updates),
+    hasTarget: operation === 'createOrUpdate' && data?.[idColumn] != null,
+  })
+  if (!result)
+    return core.err(HaiReldbError.CONFIG_ERROR, reldbM(keys.length ? 'reldb_crudNoValidColumns' : 'reldb_crudEmptyPayload'))
+  return core.ok(result)
 }
 
 /**
- * 从数据对象中挑选允许的列和值
- *
- * @param data - 原始数据
- * @param allowList - 允许列清单（省略时不过滤）
- * @returns 列名与参数值数组
+ * 将 Rust 返回的参数位置映射到原始驱动值，保留 bigint、Date 和二进制对象。
+ * @example 模块内部上下文
+ * ```ts
+ * async function save(ops: DmlOperations) {
+ *   return executeUpsert(ops, { table: 'users', dbType: 'sqlite' }, { id: 1 })
+ * }
+ * ```
  */
-function pickColumns(
+export async function executeUpsert<T>(
+  ops: DmlOperations,
+  config: CrudConfig<T>,
   data: Record<string, unknown>,
-  allowList?: string[],
-): { columns: string[], values: unknown[] } {
-  const keys = Object.keys(data)
-  // 若提供 allowList，则仅保留白名单列
-  const columns = allowList
-    ? keys.filter(key => allowList.includes(key))
-    : keys
-  const values = columns.map(key => data[key])
-  return { columns, values }
+  updates?: Record<string, unknown>,
+  wrapResult?: TxManager['wrapResult'],
+): Promise<HaiResult<ExecuteResult>> {
+  const plan = writePlan(config, 'createOrUpdate', data, updates)
+  if (!plan.success)
+    return plan
+  const { sql, columns, updates: names, onDuplicate } = plan.data
+  const params = columns.map(column => data[column])
+  const updateValues = names.map(column => (updates ?? data)[column])
+  if (onDuplicate) {
+    updateValues.push(data[config.idColumn ?? 'id'])
+    return executeMysqlUpsert(ops, { sql, params }, { sql: onDuplicate, params: updateValues }, wrapResult)
+  }
+  return ops.execute(sql, [
+    ...params,
+    ...updateValues,
+  ])
 }
 
 /**
@@ -87,7 +108,7 @@ function pickColumns(
  * }
  * ```
  */
-export async function executeMysqlUpsert(
+async function executeMysqlUpsert(
   ops: DmlOperations,
   insert: { sql: string, params: unknown[] },
   update: { sql: string, params: unknown[] },
@@ -95,11 +116,14 @@ export async function executeMysqlUpsert(
 ): Promise<HaiResult<ExecuteResult>> {
   const save = async (txOps: DmlOperations): Promise<HaiResult<ExecuteResult>> => {
     const inserted = await txOps.execute(insert.sql, insert.params)
-    if (inserted.success || inserted.error.code !== HaiReldbError.DUPLICATE_ENTRY.code)
+    if (upsertAction('insert', inserted.success
+      ? ''
+      : String(inserted.error.code)) !== 'update') {
       return inserted
+    }
 
     const updated = await txOps.execute(update.sql, update.params)
-    return updated.success && updated.data.changes === 0
+    return upsertAction('update', updated.success ? updated.data.changes : undefined) === 'inserted'
       ? inserted
       : updated
   }
@@ -156,7 +180,6 @@ export function createCrud<TItem>(
 ): ReldbCrudRepository<TItem> {
   const table = config.table
   const idColumn = config.idColumn ?? 'id'
-  const selectColumns = buildSelectColumns(config.select)
   const mapRow = config.mapRow ?? ((row: QueryRow) => row as TItem)
   const dbType = config.dbType
 
@@ -189,53 +212,15 @@ export function createCrud<TItem>(
     }
   }
 
-  // SQL 片段拼接工具（仅在传入值时附加）
-
-  /** 构建 WHERE 子句，无条件时返回空字符串 */
-  const buildWhereClause = (where?: string): string => (where
-    ? ` WHERE ${where}`
-    : '')
-
-  /**
-   * 构建 ORDER BY 子句
-   *
-   * 对 orderBy 中的标识符逐一校验，防止 SQL 注入。
-   * 仅允许 `column`、`column ASC`、`column DESC` 格式。
-   * 校验失败时跳过非法排序字段并输出 debug 日志。
-   */
-  const buildOrderClause = (orderBy?: string): string => {
-    if (!orderBy)
-      return ''
-    // 解析并校验每个排序字段
-    const parts = orderBy.split(',').map(s => s.trim()).filter(Boolean)
-    const safeParts: string[] = []
-    for (const part of parts) {
-      // 匹配 "column" 或 "column ASC/DESC" 格式
-      const match = part.match(ORDER_BY_SEGMENT_REGEX)
-      if (!match) {
-        logger.debug('Skipped invalid orderBy segment', { table, segment: part })
-        continue
-      }
-      const colName = match[1]
-      const direction = match[2] ?? ''
-      const colValid = validateIdentifier(colName)
-      if (!colValid.success) {
-        logger.debug('Skipped invalid orderBy identifier', { table, column: colName })
-        continue
-      }
-      safeParts.push(direction
-        ? `${colName} ${direction.toUpperCase()}`
-        : colName)
-    }
-    if (safeParts.length === 0)
-      return ''
-    return ` ORDER BY ${safeParts.join(', ')}`
+  const meta = { idColumn, select: config.select }
+  function query(operation: string, options: CrudQueryOptions = {}): string {
+    return sqlCommand('crud', dbType, table, meta, operation, {
+      where: options.where,
+      orderBy: options.orderBy,
+      limit: typeof options.limit === 'number',
+      offset: typeof options.offset === 'number',
+    })
   }
-  /** 构建空负载错误结果（数据为空时报错） */
-  const createPayloadError = (): HaiResult<ExecuteResult> => core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudEmptyPayload'))
-
-  /** 构建无有效列错误结果（白名单过滤后无可写列时报错） */
-  const createColumnsError = (): HaiResult<ExecuteResult> => core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudNoValidColumns'))
 
   /** 解析实际数据操作接口：传入事务时使用事务接口，否则使用 reldb.sql */
   const resolveOps = (tx?: DmlWithTxOperations): DmlOperations => tx ?? ops
@@ -249,26 +234,10 @@ export function createCrud<TItem>(
      * @returns 插入结果（含 changes、lastInsertRowid）
      */
     async create(data: Record<string, unknown>, tx?: DmlWithTxOperations): Promise<HaiResult<ExecuteResult>> {
-      if (!data || Object.keys(data).length === 0) {
-        // 空数据直接报错
-        return createPayloadError()
-      }
-
-      const { columns, values } = pickColumns(data, config.createColumns)
-      if (columns.length === 0) {
-        // 白名单过滤后无可写列
-        return createColumnsError()
-      }
-
-      // 校验列名合法性，防止通过 data key 注入
-      const colValid = validateIdentifiers(columns)
-      if (!colValid.success) {
-        return core.err(colValid.error)
-      }
-
-      const placeholders = columns.map(() => '?').join(', ')
-      const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`
-      return resolveOps(tx).execute(sql, values)
+      const plan = writePlan(config, 'create', data)
+      if (!plan.success)
+        return plan
+      return resolveOps(tx).execute(plan.data.sql, plan.data.columns.map(column => data[column]))
     },
 
     /**
@@ -281,36 +250,18 @@ export function createCrud<TItem>(
      * @returns 批量插入结果
      */
     async createMany(items: Array<Record<string, unknown>>, tx?: DmlWithTxOperations): Promise<HaiResult<void>> {
-      if (!items || items.length === 0) {
-        // 空数组视为成功
+      if (!items?.length)
         return core.ok(undefined)
-      }
-
-      const statements: Array<{ sql: string, params?: unknown[] }> = []
-
+      const statements: Array<{ sql: string, params: unknown[] }> = []
       for (const item of items) {
-        if (!item || Object.keys(item).length === 0) {
-          // 任意项为空则整体失败
-          return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudEmptyPayload'))
-        }
-
-        const { columns, values } = pickColumns(item, config.createColumns)
-        if (columns.length === 0) {
-          // 过滤后无可写列
-          return core.err(HaiReldbError.CONFIG_ERROR, reldbM('reldb_crudNoValidColumns'))
-        }
-
-        // 校验列名合法性
-        const colValid = validateIdentifiers(columns)
-        if (!colValid.success) {
-          return core.err(colValid.error)
-        }
-
-        const placeholders = columns.map(() => '?').join(', ')
-        const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`
-        statements.push({ sql, params: values })
+        const plan = writePlan(config, 'create', item)
+        if (!plan.success)
+          return plan
+        statements.push({
+          sql: plan.data.sql,
+          params: plan.data.columns.map(column => item[column]),
+        })
       }
-
       return resolveOps(tx).batch(statements)
     },
 
@@ -324,51 +275,7 @@ export function createCrud<TItem>(
      * @returns 执行结果（含 changes）
      */
     async createOrUpdate(data: Record<string, unknown>, tx?: DmlWithTxOperations): Promise<HaiResult<ExecuteResult>> {
-      if (!data || Object.keys(data).length === 0) {
-        return createPayloadError()
-      }
-
-      const { columns, values } = pickColumns(data, config.createColumns)
-      if (columns.length === 0) {
-        return createColumnsError()
-      }
-
-      const colValid = validateIdentifiers(columns)
-      if (!colValid.success) {
-        return core.err(colValid.error)
-      }
-
-      const placeholders = columns.map(() => '?').join(', ')
-
-      // 从 updateColumns 中筛选：排除主键，且仅保留当前 INSERT 数据中存在的列
-      const updateCols = (config.updateColumns ?? columns)
-        .filter(col => col !== idColumn && columns.includes(col))
-
-      const insert = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`
-      const selectedOps = resolveOps(tx)
-      if (updateCols.length === 0) {
-        // 无可更新列，退化为普通 INSERT
-        return selectedOps.execute(insert, values)
-      }
-
-      if (dbType === 'mysql') {
-        const target = values[columns.indexOf(idColumn)]
-        if (target === undefined || target === null)
-          return selectedOps.execute(insert, values)
-
-        const updateSet = updateCols.map(col => `${col} = ?`).join(', ')
-        const update = {
-          sql: `UPDATE ${table} SET ${updateSet} WHERE ${idColumn} = ?`,
-          params: [
-            ...updateCols.map(col => values[columns.indexOf(col)]),
-            target,
-          ],
-        }
-        return executeMysqlUpsert(selectedOps, { sql: insert, params: values }, update, tx ? undefined : wrapResult)
-      }
-      const updateSet = updateCols.map(col => `${col} = excluded.${col}`).join(', ')
-      const sql = `${insert} ON CONFLICT(${idColumn}) DO UPDATE SET ${updateSet}`
-      return selectedOps.execute(sql, values)
+      return executeUpsert(resolveOps(tx), config, data, undefined, tx ? undefined : wrapResult)
     },
 
     /**
@@ -379,7 +286,7 @@ export function createCrud<TItem>(
      * @returns 记录对象或 null（未找到）
      */
     async findById(id: unknown, tx?: DmlWithTxOperations): Promise<HaiResult<TItem | null>> {
-      const sql = `SELECT ${selectColumns} FROM ${table} WHERE ${idColumn} = ?`
+      const sql = query('findById')
       const result = await resolveOps(tx).get<QueryRow>(sql, [id])
       if (!result.success) {
         // 透传查询错误
@@ -423,21 +330,14 @@ export function createCrud<TItem>(
      * @returns 记录数组
      */
     async findAll(options: CrudQueryOptions = {}, tx?: DmlWithTxOperations): Promise<HaiResult<TItem[]>> {
-      const whereClause = buildWhereClause(options.where)
-      const orderClause = buildOrderClause(options.orderBy)
+      const sql = query('findAll', options)
       const params = [
         ...(options.params ?? []),
       ]
-      let limitClause = ''
-      if (typeof options.limit === 'number') {
-        limitClause = ' LIMIT ?'
+      if (typeof options.limit === 'number')
         params.push(options.limit)
-      }
-      if (typeof options.offset === 'number') {
-        limitClause = `${limitClause || OFFSET_ONLY_LIMIT[dbType]} OFFSET ?`
+      if (typeof options.offset === 'number')
         params.push(options.offset)
-      }
-      const sql = `SELECT ${selectColumns} FROM ${table}${whereClause}${orderClause}${limitClause}`
       const result = await resolveOps(tx).query<QueryRow>(sql, params)
       if (!result.success) {
         // 透传查询错误
@@ -454,9 +354,7 @@ export function createCrud<TItem>(
      * @returns 分页结果（含 items、total、page、pageSize）
      */
     async findPage(options: CrudPageOptions, tx?: DmlWithTxOperations): Promise<HaiResult<PaginatedResult<TItem>>> {
-      const whereClause = buildWhereClause(options.where)
-      const orderClause = buildOrderClause(options.orderBy)
-      const sql = `SELECT ${selectColumns} FROM ${table}${whereClause}${orderClause}`
+      const sql = query('findAll', options)
       const pageResult = await resolveOps(tx).queryPage<QueryRow>({
         sql,
         params: options.params,
@@ -484,32 +382,13 @@ export function createCrud<TItem>(
      * @returns 更新结果（含 changes）
      */
     async updateById(id: unknown, data: Record<string, unknown>, tx?: DmlWithTxOperations): Promise<HaiResult<ExecuteResult>> {
-      if (!data || Object.keys(data).length === 0) {
-        // 空数据不允许更新
-        return createPayloadError()
-      }
-
-      const { columns } = pickColumns(data, config.updateColumns)
-      const filtered = columns.filter(column => column !== idColumn)
-
-      if (filtered.length === 0) {
-        // 过滤后无可更新列
-        return createColumnsError()
-      }
-
-      // 校验列名合法性，防止通过 data key 注入
-      const colValid = validateIdentifiers(filtered)
-      if (!colValid.success) {
-        return core.err(colValid.error)
-      }
-
-      const setClause = filtered.map(column => `${column} = ?`).join(', ')
-      const sql = `UPDATE ${table} SET ${setClause} WHERE ${idColumn} = ?`
-      const params = [
-        ...filtered.map(column => data[column]),
+      const plan = writePlan(config, 'updateById', data)
+      if (!plan.success)
+        return plan
+      return resolveOps(tx).execute(plan.data.sql, [
+        ...plan.data.columns.map(column => data[column]),
         id,
-      ]
-      return resolveOps(tx).execute(sql, params)
+      ])
     },
 
     /**
@@ -520,7 +399,7 @@ export function createCrud<TItem>(
      * @returns 删除结果（含 changes）
      */
     async deleteById(id: unknown, tx?: DmlWithTxOperations): Promise<HaiResult<ExecuteResult>> {
-      const sql = `DELETE FROM ${table} WHERE ${idColumn} = ?`
+      const sql = query('deleteById')
       return resolveOps(tx).execute(sql, [id])
     },
 
@@ -532,8 +411,7 @@ export function createCrud<TItem>(
      * @returns 记录数
      */
     async count(options: ReldbCrudCountOptions = {}, tx?: DmlWithTxOperations): Promise<HaiResult<number>> {
-      const whereClause = buildWhereClause(options.where)
-      const sql = `SELECT COUNT(*) as cnt FROM ${table}${whereClause}`
+      const sql = query('count', options)
       const result = await resolveOps(tx).get<QueryRow>(sql, options.params)
       if (!result.success) {
         // 透传查询错误
@@ -550,8 +428,7 @@ export function createCrud<TItem>(
      * @returns 是否存在
      */
     async exists(options: ReldbCrudCountOptions = {}, tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
-      const whereClause = buildWhereClause(options.where)
-      const sql = `SELECT 1 as exist_flag FROM ${table}${whereClause} LIMIT 1`
+      const sql = query('exists', options)
       const result = await resolveOps(tx).get<QueryRow>(sql, options.params)
       if (!result.success) {
         // 透传查询错误
@@ -569,7 +446,7 @@ export function createCrud<TItem>(
      * @returns 是否存在
      */
     async existsById(id: unknown, tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
-      const sql = `SELECT 1 as exist_flag FROM ${table} WHERE ${idColumn} = ? LIMIT 1`
+      const sql = query('existsById')
       const result = await resolveOps(tx).get<QueryRow>(sql, [id])
       if (!result.success) {
         // 透传查询错误

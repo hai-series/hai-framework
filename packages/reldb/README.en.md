@@ -42,6 +42,8 @@ See the [data reference](../../docs/usage/data/reldb.en.md) for connection pools
 
 ## Development and Testing
 
+Built-in Rust/WASM handles identifiers, DDL, CRUD, pagination, transaction state, SQLite WAL waits and diagnostic redaction. Node keeps the existing drivers. Native Rust supports SQLite, PostgreSQL and MySQL. Use `reldb.crud.table(config)?` to execute repository methods and `tx.crud()` inside a transaction. Application imports, configuration and build commands stay the same. See [Rust APIs and builds](../../rust/README.en.md).
+
 Run these commands from the repository root.
 
 ```bash

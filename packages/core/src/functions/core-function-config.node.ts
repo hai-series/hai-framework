@@ -16,6 +16,7 @@ import { parse, YAMLParseError } from 'yaml'
 // ─── 配置文件监听 ───
 
 import { CoreConfigSchema } from '../core-config.js'
+import { control } from '../core-control.node.js'
 import { err, HaiCommonError, HaiConfigError, ok } from '../core-types.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
 import { mergeEnv, parseEnvironment, resolveEnvironment, stringifyEnv, toEnv } from './core-function-environment.node.js'
@@ -285,7 +286,8 @@ function startFileWatcher(name: string, path: string): WatchEntry {
     debounceTimer: null,
   }
   watcher.on('change', (_eventType, changedName) => {
-    if (changedName !== null && changedName !== fileName)
+    const delay = control<number | null>('watchDelay', fileName, changedName)
+    if (delay === null)
       return
     if (entry.debounceTimer)
       clearTimeout(entry.debounceTimer)
@@ -293,7 +295,7 @@ function startFileWatcher(name: string, path: string): WatchEntry {
       entry.debounceTimer = null
       if (watchEntries.get(name) === entry)
         reloadAndNotify(name)
-    }, 100)
+    }, delay)
   })
   watcher.on('error', (cause) => {
     if (watchEntries.get(name) !== entry)
@@ -464,28 +466,19 @@ export const config = {
    * ```
    */
   loadEnvFiles(options: { mode: string, envDir?: string }): HaiResult<Record<string, string>> {
-    const mode = options.mode === 'development'
-      ? 'dev'
-      : options.mode === 'production'
-        ? 'prod'
-        : options.mode
-    if (!/^[a-z0-9][\w-]*$/i.test(mode))
+    const files = control<string[] | null>('envFiles', options.mode)
+    if (!files)
       return err(HaiConfigError.CONFIG_VALIDATION_ERROR, i18n.coreM('core_configValidationFailed'))
     const envDir = options.envDir ?? process.cwd()
     try {
       const layers: Array<Record<string, string | undefined>> = []
-      for (const name of [
-        '.env',
-        `.env.${mode}`,
-        '.env.local',
-        `.env.${mode}.local`,
-      ]) {
+      for (const name of files) {
         const file = join(envDir, name)
         if (existsSync(file))
           layers.push(parseEnvironment(readFileSync(file, 'utf8')))
       }
-      const declared = new Set(layers.flatMap(layer => Object.keys(layer)))
-      layers.push(Object.fromEntries(Object.entries(process.env).filter(([name]) => declared.has(name) || name.startsWith('HAI_'))))
+      const keys = control<string[]>('declaredKeys', layers.flatMap(layer => Object.keys(layer)), Object.keys(process.env))
+      layers.push(Object.fromEntries(keys.map(key => [key, process.env[key]])))
       const merged = mergeEnv(layers)
       return ok(merged)
     }
@@ -709,17 +702,19 @@ export const config = {
   },
 }
 
-const YAML_EXTENSION_REGEX = /\.ya?ml$/
-
 /**
  * 配置加载项（描述单个待加载的配置文件）。
  * @example 模块内部上下文
  * ```ts
- * const item: ConfigLoadItem = { name: 'core', filePath: join('/srv/app', 'config', '_core.yml') }
+ * const item: ConfigLoadItem = { name: 'core', coreSchema: true, configureLogger: true, filePath: join('/srv/app', 'config', '_core.yml') }
  * const cacheName = item.name
  * ```
  */
 interface ConfigLoadItem {
+  /** Rust 选择内置 Schema 或应用提供的结构提示。 */
+  coreSchema: boolean
+  /** 当前配置能否驱动日志初始化。 */
+  configureLogger: boolean
   /** 配置名称（用作缓存 key，如 'core'、'db'、'app'） */
   name: string
   /** 配置文件路径，与调用方传入的配置目录使用同一相对或绝对基准。 */
@@ -735,6 +730,7 @@ interface ConfigLoadItem {
  *
  * @param configDir - 配置目录路径
  * @param logger - 用来报告缺失配置目录的日志入口。
+ * @param explicitLogging - 调用方是否已指定日志选项。
  * @returns 配置加载项列表；目录不存在时返回空数组并输出警告
  * @throws 目录存在但不可读取等文件系统异常会向调用方传播。
  *
@@ -748,6 +744,7 @@ interface ConfigLoadItem {
 function scanConfigDir(
   configDir: string,
   logger: CoreLogger,
+  explicitLogging = false,
 ): ConfigLoadItem[] {
   const items: ConfigLoadItem[] = []
 
@@ -756,31 +753,11 @@ function scanConfigDir(
     return items
   }
 
-  const files = readdirSync(configDir).filter(f =>
-    f.endsWith('.yml') || f.endsWith('.yaml'),
-  )
-
-  for (const file of files) {
-    const filePath = join(configDir, file)
-    const baseName = file.replace(YAML_EXTENSION_REGEX, '')
-
-    // 判断是否为内置模块配置（以 _ 开头）
-    if (baseName.startsWith('_')) {
-      const moduleName = baseName.slice(1) // 去掉 _ 前缀
-      items.push({
-        name: moduleName,
-        filePath,
-      })
-    }
-    else {
-      // 业务配置（文件名作为配置名）
-      items.push({
-        name: baseName,
-        filePath,
-      })
-    }
-  }
-  return items
+  return control<(Omit<ConfigLoadItem, 'filePath'> & { file: string })[]>('configFiles', readdirSync(configDir), explicitLogging)
+    .map(({ file, ...item }) => ({
+      ...item,
+      filePath: join(configDir, file),
+    }))
 }
 
 /**
@@ -794,18 +771,17 @@ function scanConfigDir(
  */
 export function loadStartupConfig(options: CoreOptions, logger: CoreLogger): void {
   const configItems = options.configDir
-    ? scanConfigDir(options.configDir, logger)
+    ? scanConfigDir(options.configDir, logger, Boolean(options.logging))
     : []
 
   // 先应用 core 的日志配置，避免其它配置加载日志使用初始化前的级别与格式。
-  configItems.sort((left, right) => Number(right.name === 'core') - Number(left.name === 'core'))
 
   const loadedItems: ConfigLoadItem[] = []
   for (const item of configItems) {
     let result: HaiResult<unknown>
-    if (item.name === 'core') {
+    if (item.coreSchema) {
       const loaded = config.load(item.name, item.filePath, CoreConfigSchema)
-      if (loaded.success && !options.logging && loaded.data.logging)
+      if (loaded.success && item.configureLogger && loaded.data.logging)
         logger.configure(loaded.data.logging)
       result = loaded
     }

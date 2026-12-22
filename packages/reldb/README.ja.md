@@ -42,6 +42,8 @@ MySQL と PostgreSQL はトランザクション状態が不明な接続を破�
 
 ## 開発とテスト
 
+識別子、DDL、CRUD、ページング、トランザクション状態、SQLite WAL の待機、診断情報のマスキングを組み込みの Rust/WASM で処理します。Node は既存ドライバーを使用し、Rust は SQLite、PostgreSQL、MySQL に対応します。リポジトリの操作には `reldb.crud.table(config)?`、トランザクション内では `tx.crud()` を使います。アプリのインポート、設定、ビルド手順は変わりません。[Rust API とビルド](../../rust/README.ja.md)を参照してください。
+
 リポジトリのルートで実行します。
 
 ```bash

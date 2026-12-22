@@ -1,5 +1,7 @@
 # hai-module-create — 详细范本（reference）
 
+以下范本用于 TypeScript 包。修改 [Rust 试点](../../../rust/README.md) 时用 `src/lib.rs` 汇总公开入口，`config.rs` 和 `types.rs` 区分配置与接口，`runtime.rs` 维护模块对象。具体实现按操作或后端分文件，集成测试经公开入口调用。Rust 公共入口用 Rustdoc 说明，Node 接入层仍按下文的包导出、类型和浏览器隔离约定核对。
+
 > 本文件是 [SKILL.md](SKILL.md) 的范本附录，**仅在需要套用具体模板时主动加载**。
 >
 > 骨架和源码参考按实际模块类型选用，示例中的业务类型与依赖由模块提供。

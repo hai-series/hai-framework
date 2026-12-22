@@ -8,6 +8,14 @@ import { describe, expect, it } from 'vitest'
 import { core } from '../src/index.js'
 import { createSerializationFixture } from './fixtures/serialization.js'
 
+describe('跨端脱敏策略', () => {
+  it('按长度处理重叠的秘密值，忽略空串和重复项', () => {
+    const secrets = ['示例', '', '示例📦', '示例']
+    expect(core.sanitize.sanitizeText('示例📦/示例', secrets)).toBe('[REDACTED]/[REDACTED]')
+    expect(core.sanitize.sanitizeText('password=[REDACTED]')).toBe('password=[REDACTED]')
+  })
+})
+
 describe('core.sanitize', () => {
   it.each([
     'sessionId',

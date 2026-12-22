@@ -1,0 +1,29 @@
+[workspace]
+members = ["core", "reldb", "cache", "bindings/wasm", "pilot"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+hai-core = { path = "core", default-features = false }
+hai-cache = { path = "cache", default-features = false }
+hai-reldb = { path = "reldb", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = "symbols"
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+panic = "abort"

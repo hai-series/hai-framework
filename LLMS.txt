@@ -1,6 +1,6 @@
 # hai-framework — AI 使用索引
 
-本文件只导航，不重复维护 API、配置或迁移契约。先按任务选择一个入口，仅读取相关小节；签名以当前公开类型和 package.json.exports 为准。应用消费发布包时以实际安装版本为准，源码新能力不代表已发布。
+本文件只导航，不重复维护 API、配置或迁移契约。先按任务选择一个入口，仅读取相关小节。Node 和浏览器以公开类型和 `package.json.exports` 为准，Rust 以对应 crate 启用的特性和公开签名为准。应用消费发布包时以实际安装版本为准，源码新能力不代表已发布。
 
 ## 按任务读取
 
@@ -12,6 +12,7 @@
 | 在 Serv 和 Kit 共用 HTTP API | [双宿主接入](docs/usage/function/serv.md#host-capabilities)、[Kit 契约挂载](docs/usage/function/kit.md#kit-contract)、[加密自定义契约路径](docs/usage/function/kit.md#kit-custom-contract-transport)、[A2A 调用和执行器授权](docs/usage/function/ai.md#a2a-http-example) |
 | 新增或修改应用 | [hai-app-create](.agents/skills/hai-app-create/SKILL.md)；现有业务由用户需求决定，模板不是固定限制 |
 | 应用代码或界面审查 | [hai-app-review](.agents/skills/hai-app-review/SKILL.md)、[hai-ui-review](.agents/skills/hai-ui-review/SKILL.md) |
+| Rust 原生接口、内置 WASM 与双端对照 | [Core、RelDB、Cache 的构建与接口范围](rust/README.md) · [同参数基准与部署体积](rust/MEASUREMENTS.md) |
 | 创建或审查框架模块 | [hai-module-create](.agents/skills/hai-module-create/SKILL.md)、[hai-module-review](.agents/skills/hai-module-review/SKILL.md) |
 | 撰写或审查框架模块文档 | [模块文档规范](.agents/instructions/module-documentation.md) |
 | 需求/设计审查与文档驱动实施 | [hai-spec-review](.agents/skills/hai-spec-review/SKILL.md)、[hai-spec-implement](.agents/skills/hai-spec-implement/SKILL.md) |

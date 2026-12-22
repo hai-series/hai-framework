@@ -2,6 +2,8 @@
 
 ## §0 如何使用本文档
 
+文件名、Zod、JSDoc 和 package.exports 条目适用于 npm 包。审查 [Rust 试点](../../../rust/README.md) 时对应检查 Cargo 特性、公开类型、Rustdoc 和实际消费者。按 Rust 的 `Result`、`Option` 核对业务失败和缺失值，Node 入口仍核对 `HaiResult.success`。同名入口须对照参数、返回值及业务错误码。审查内置 WASM 时，确认迁移过的方法只保留一份业务实现，浏览器入口不引入 Node 驱动。
+
 > 先读 §1-§3，按问题类型读取对应小节。完整审查必须覆盖 §3-§9，不能只做基础 checklist 就结束。
 
 ## §1 审查契约

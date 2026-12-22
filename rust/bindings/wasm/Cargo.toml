@@ -1,0 +1,28 @@
+[package]
+name = "hai-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+control = ["hai-core/control", "dep:serde_json"]
+text = ["dep:hai-core"]
+sql = ["hai-reldb/dialects", "dep:serde_json"]
+core = ["dep:hai-core"]
+reldb = ["dep:hai-reldb", "dep:hai-core"]
+cache = ["dep:hai-cache", "dep:hai-core"]
+memory = ["dep:hai-core", "hai-cache/cursor", "dep:serde_json"]
+
+[dependencies]
+serde_json = { version = "1", optional = true }
+hai-core = { workspace = true, optional = true }
+hai-reldb = { workspace = true, optional = true }
+hai-cache = { workspace = true, optional = true }
+
+# 仅导出名使用 no_mangle。实现不接收或解引用宿主传入的裸指针。
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

@@ -3,7 +3,7 @@
  * @module core-util-string
  */
 
-const LEADING_LOWERCASE_REGEX = /^[a-z]/
+import { textBinding } from '../core-text-wasm.js'
 
 /**
  * 首字母大写。
@@ -17,7 +17,7 @@ const LEADING_LOWERCASE_REGEX = /^[a-z]/
  * ```
  */
 function capitalize(str: string): string {
-  return str.charAt(0).toUpperCase() + str.slice(1)
+  return textBinding.run('capitalize', str)
 }
 
 /**
@@ -33,10 +33,7 @@ function capitalize(str: string): string {
  * ```
  */
 function kebabCase(str: string): string {
-  return str
-    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
-    .toLowerCase()
+  return textBinding.run('kebabCase', str)
 }
 
 /**
@@ -51,7 +48,7 @@ function kebabCase(str: string): string {
  * ```
  */
 function camelCase(str: string): string {
-  return str.replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+  return textBinding.run('camelCase', str)
 }
 
 /**
@@ -67,11 +64,7 @@ function camelCase(str: string): string {
  * ```
  */
 function truncate(str: string, length: number, suffix = '...'): string {
-  if (length <= 0)
-    return str
-  return str.length > length
-    ? str.slice(0, length) + suffix
-    : str
+  return textBinding.run('truncate', str, length, suffix)
 }
 
 /**
@@ -87,10 +80,7 @@ function truncate(str: string, length: number, suffix = '...'): string {
  * ```
  */
 function snakeCase(str: string): string {
-  return str
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z])([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase()
+  return textBinding.run('snakeCase', str)
 }
 
 /**
@@ -105,9 +95,7 @@ function snakeCase(str: string): string {
  * ```
  */
 function pascalCase(str: string): string {
-  return str
-    .replace(/[-_]([a-z])/g, (_, c) => c.toUpperCase())
-    .replace(LEADING_LOWERCASE_REGEX, c => c.toUpperCase())
+  return textBinding.run('pascalCase', str)
 }
 
 /**
@@ -121,7 +109,7 @@ function pascalCase(str: string): string {
  * ```
  */
 function trim(str: string): string {
-  return str.trim()
+  return textBinding.run('trim', str)
 }
 
 /**
@@ -135,7 +123,7 @@ function trim(str: string): string {
  * ```
  */
 function isBlank(str: string): boolean {
-  return str.trim().length === 0
+  return trim(str).length === 0
 }
 
 /**
@@ -149,7 +137,7 @@ function isBlank(str: string): boolean {
  * ```
  */
 function isNotBlank(str: string): boolean {
-  return str.trim().length > 0
+  return trim(str).length > 0
 }
 
 /**
@@ -165,7 +153,7 @@ function isNotBlank(str: string): boolean {
  * ```
  */
 function padStart(str: string, length: number, char = ' '): string {
-  return str.padStart(length, char)
+  return textBinding.run('padStart', str, length, char)
 }
 
 /**
@@ -181,13 +169,13 @@ function padStart(str: string, length: number, char = ' '): string {
  * ```
  */
 function padEnd(str: string, length: number, char = ' '): string {
-  return str.padEnd(length, char)
+  return textBinding.run('padEnd', str, length, char)
 }
 
 /**
  * 无内容提前返回的字符串比较；Node 入口使用原生 timingSafeEqual 覆盖此实现。
  *
- * 浏览器 JavaScript 引擎不提供恒时保证，不能将此实现当作服务端凭证校验的安全边界。
+ * 浏览器 WASM 运行时不提供恒时保证，不能将此实现当作服务端凭证校验的安全边界。
  *
  * @param a - 字符串 a
  * @param b - 字符串 b
@@ -200,13 +188,7 @@ function padEnd(str: string, length: number, char = ' '): string {
  * ```
  */
 function constantTimeEqual(a: string, b: string): boolean {
-  // 保留两端精确字符串相等语义；执行时长仍受输入长度和 JavaScript 引擎影响。
-  const len = Math.max(a.length, b.length)
-  let result = a.length ^ b.length
-  for (let i = 0; i < len; i++) {
-    result |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
-  }
-  return result === 0
+  return textBinding.equal(a, b)
 }
 
 /**

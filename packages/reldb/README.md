@@ -46,6 +46,8 @@ MySQL 和 PostgreSQL 会淘汰事务状态不明的连接。提交结果未知�
 
 ## 开发测试
 
+内置 Rust/WASM 处理标识符、DDL、CRUD、分页、事务状态、SQLite WAL 等待和诊断脱敏。Node 沿用现有数据库驱动。原生 Rust 支持 SQLite、PostgreSQL 和 MySQL，使用 `reldb.crud.table(config)?` 取得可执行仓储，事务内使用 `tx.crud()`。应用导入、配置和构建命令不变。详见 [Rust 接口与构建](../../rust/README.md)。
+
 在仓库根目录执行。
 
 ```bash
