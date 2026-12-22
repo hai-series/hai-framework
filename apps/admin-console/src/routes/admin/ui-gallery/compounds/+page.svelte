@@ -15,6 +15,7 @@
   import DemoCard from '#lib/components/gallery/DemoCard.svelte'
   import DemoSection from '#lib/components/gallery/DemoSection.svelte'
   import InteractionPatterns from '#lib/components/gallery/InteractionPatterns.svelte'
+  import ReviewPatterns from '#lib/components/gallery/ReviewPatterns.svelte'
   import * as m from '#lib/paraglide/messages.js'
 
   // === 状态 ===
@@ -376,7 +377,11 @@
 <ActionSheet open={open} title='选择操作' items={items} onselect={...} onclose={...} />
 <InfiniteScroll hasMore={hasMore} onloadmore={loadMore}>...</InfiniteScroll>`
 
-  const codeDataTable = `<DataTable data={tableData} columns={columns} keyField='id'>
+  const codeDataTable = `<DataTable data={tableData} columns={[
+  { key: 'name', label: m.gallery_form_name(), sortable: true },
+  { key: 'role', label: m.gallery_filter_role(), sortable: true },
+  { key: 'status', label: m.iam_users_form_status(), sortable: true },
+]} keyField='id' preferencesKey='gallery.people'>
   {#snippet actions(item)}
     <Button size='xs' variant='ghost'>编辑</Button>
     <Button size='xs' variant='error'>删除</Button>
@@ -727,17 +732,21 @@
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_with_row_actions()}</p>
           <DataTable
             data={tableData}
+            preferencesKey='gallery.people'
             columns={[
               {
                 key: 'name',
+                sortable: true,
                 label: m.gallery_form_name(),
               },
               {
                 key: 'role',
+                sortable: true,
                 label: m.gallery_filter_role(),
               },
               {
                 key: 'status',
+                sortable: true,
                 label: m.iam_users_form_status(),
               },
             ]}
@@ -1194,4 +1203,5 @@
     </DemoCard>
   </DemoSection>
   <InteractionPatterns />
+  <ReviewPatterns />
 </div>

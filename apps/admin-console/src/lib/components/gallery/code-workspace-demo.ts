@@ -2,6 +2,7 @@ import type {
   CodeWorkspaceFileNode,
   CodeWorkspaceFolder,
   CodeWorkspaceRange,
+  CodeWorkspaceSearchHit,
   CodeWorkspaceSource,
 } from '@h-ai/ui/components/scenes/code/index'
 import * as m from '#lib/paraglide/messages.js'
@@ -18,6 +19,16 @@ function file(id: string, name: string): CodeWorkspaceFileNode {
 
 export const reviewRules = file('src/review/rules.ts', 'rules.ts')
 export const reviewAncestors = [src, review]
+export const redactLocation: CodeWorkspaceSearchHit = {
+  node: file('src/shared/redact.ts', 'redact.ts'),
+  ancestors: [src, shared],
+  range: {
+    startLine: 4,
+    startColumn: 1,
+    endLine: 5,
+    endColumn: 40,
+  },
+}
 
 const reviewText = [
   'import { redact } from \'../shared/redact\'',
@@ -84,7 +95,7 @@ export function createCodeWorkspaceDemoSource(): CodeWorkspaceSource {
       lines: ['export { hasNotes, previewLines, summarize } from \'./review/rules\''],
     },
     {
-      node: file('src/shared/redact.ts', 'redact.ts'),
+      node: redactLocation.node,
       ancestors: [src, shared],
       language: 'typescript',
       lines: [

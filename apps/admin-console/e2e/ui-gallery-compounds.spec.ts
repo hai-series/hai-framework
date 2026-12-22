@@ -1,6 +1,6 @@
 /**
  * =============================================================================
- * E2E 测试 - UI Gallery / Compounds（Combobox 多选）
+ * E2E 测试 - UI Gallery / Compounds
  * =============================================================================
  */
 
@@ -8,6 +8,62 @@ import { expect, test } from '@playwright/test'
 import { registerAndLogin, waitForHydration } from './helpers'
 
 test.describe('UI Gallery Compounds', () => {
+  test('DataTable 刷新后恢复列位置、显隐和降序，窄屏可用键盘恢复默认列', async ({ page, request }, testInfo) => {
+    await registerAndLogin(page, request, 'columns')
+    await page.goto('/admin/ui-gallery/compounds')
+    await waitForHydration(page)
+    const settings = page.getByRole('button', { name: '列设置', exact: true })
+    const table = page.getByRole('table').filter({ has: settings })
+    const dialog = page.getByRole('dialog', { name: '列设置' })
+    const name = table.getByRole('columnheader', { name: '姓名' })
+    await settings.click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog).not.toHaveAttribute('aria-modal', 'true')
+    await expect(dialog.getByRole('button', { name: '完成' })).toHaveCount(0)
+    const triggerBox = (await settings.boundingBox())!
+    const panelBox = (await dialog.boundingBox())!
+    expect(Math.abs(panelBox.x + panelBox.width - triggerBox.x - triggerBox.width)).toBeLessThan(10)
+    expect(Math.abs(panelBox.y - triggerBox.y - triggerBox.height)).toBeLessThan(10)
+    // 点击浮层外的表头时，同一次点击既要收起浮层，也要完成排序。
+    await name.getByRole('button').click()
+    await expect(dialog).toBeHidden()
+    await expect(name.getByRole('button')).toBeFocused()
+    await expect(name).toHaveAttribute('aria-sort', 'ascending')
+    await name.getByRole('button').click()
+    await expect(name).toHaveAttribute('aria-sort', 'descending')
+    const names = await table.locator('tbody td:first-child').allTextContents()
+    await settings.click()
+    await dialog.getByRole('checkbox', { name: '角色' }).uncheck()
+    const moveStatus = dialog.getByRole('button', { name: '上移状态' })
+    await moveStatus.click()
+    await moveStatus.click()
+    await expect(moveStatus).toBeDisabled()
+    await dialog.screenshot({
+      path: testInfo.outputPath('table-preferences.png'),
+      animations: 'disabled',
+    })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(settings).toBeFocused()
+
+    await page.reload()
+    await waitForHydration(page)
+    await expect(table.locator('thead th')).toHaveText(['状态', '姓名', '操作'])
+    await expect(name).toHaveAttribute('aria-sort', 'descending')
+    await expect(table.locator('tbody td:nth-child(2)')).toHaveText(names)
+    await expect(table.locator('tbody tr').first().locator('td').last()).toHaveCSS('position', 'sticky')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await settings.press('Enter')
+    await expect(dialog.getByRole('checkbox', { name: '角色' })).not.toBeChecked()
+    expect(await dialog.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
+    await dialog.getByRole('button', { name: '恢复默认列' }).press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeFocused()
+    await expect(table.locator('thead th')).toHaveText(['姓名', '角色', '状态', '操作'])
+    await expect(name).toHaveAttribute('aria-sort', 'descending')
+  })
+
   test('表单支持四种布局、自动与显式跨列，并按容器宽度收拢', async ({ page, request }, testInfo) => {
     const pageErrors: string[] = []
     page.on('pageerror', error => pageErrors.push(error.message))

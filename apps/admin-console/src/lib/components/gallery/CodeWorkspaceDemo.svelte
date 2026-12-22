@@ -1,10 +1,12 @@
 <script lang='ts'>
-  import type { CodeWorkspaceRange } from '@h-ai/ui/components/scenes/code/index'
+  import type { CodeWorkspaceRange, CodeWorkspaceSearchHit } from '@h-ai/ui/components/scenes/code/index'
   import { Button, CodeWorkspace } from '@h-ai/ui'
-  import { createCodeWorkspaceDemoSource, reviewAncestors, reviewFindingRange, reviewRules } from '#lib/components/gallery/code-workspace-demo.js'
+  import { createCodeWorkspaceDemoSource, redactLocation, reviewAncestors, reviewFindingRange, reviewRules } from '#lib/components/gallery/code-workspace-demo.js'
   import * as m from '#lib/paraglide/messages.js'
 
   const source = createCodeWorkspaceDemoSource()
+  let location = $state('')
+  let target = $state.raw<CodeWorkspaceSearchHit>()
   let showReviewTip = $state(false)
   let marked = $state<{ fileId: string, version: string | undefined, range: CodeWorkspaceRange }>()
 
@@ -19,8 +21,23 @@
 </script>
 
 <div data-testid='code-workspace-demo'>
+  <div class='mb-3 flex flex-wrap items-center gap-3'>
+    <Button data-testid='code-external' variant='outline' size='sm' onclick={() => target = { ...redactLocation }}>
+      <span class='icon-[tabler--file-code] size-4' aria-hidden='true'></span>
+      {m.gallery_review_locate()}
+    </Button>
+    <span class='font-mono text-xs text-base-content/70 wrap-anywhere' data-testid='code-location'>{location}</span>
+  </div>
   <CodeWorkspace
     {source}
+    {target}
+    onlocationchange={(file, range) => {
+      location = !file
+        ? ''
+        : range
+        ? `${file.node.id} · ${formatLines(range)}`
+        : file.node.id
+    }}
     initialFile={reviewRules}
     initialAncestors={reviewAncestors}
     height='38rem'
