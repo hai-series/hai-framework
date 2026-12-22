@@ -4,6 +4,8 @@
 
 [简体中文](tutorial.md) · [English](tutorial.en.md)
 
+**作成済みの場合**　`my-app` をそのまま使います。`order-console` は `my-app`、`orderConsoleContract` は `myAppContract` と読み替えて、起動中なら[アカウントの確認](create.ja.md#first-run-check)に進みます。
+
 <a id="first-order"></a>
 
 ## まず注文を 1 件登録する

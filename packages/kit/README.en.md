@@ -2,15 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-`@h-ai/kit` helps SvelteKit applications handle requests, check identity, and write APIs. When the same site serves both the page and the API, the browser can call the API using that site’s address.
-
-On the SvelteKit server, import `kit` from `@h-ai/kit` and use `kit.createHandle()` to create a request handler. In browser code, import `kit` from `@h-ai/kit/client` for HTTP clients, list and form utilities, page tokens, and locale settings. The root entry point uses `KitFunctions` for the server and `BrowserKitFunctions` for the browser. `AuthCookieWriter` describes the server methods for setting cookies on the current response, such as after sign-in.
-
-For a standalone HTTP service shared across platforms, define contracts with `@h-ai/api-contract`, mount routes with `@h-ai/serv`, and use the typed `@h-ai/api-client` to call them.
-
-- `kit.guard.matchPermission()` controls which actions the page displays. The server enforces permissions with `kit.guard.require()`.
-- `kit.crud.resolveText()` and `kit.crud.resolveOptions()` resolve labels and choices for lists and forms.
-- Pass `ai.a2a.createHttpHandler()` to `kit.createHandle({ a2a })` on the server. Use `kit.crypto` on the server and `@h-ai/kit/adapter` at build time.
+Use `@h-ai/kit` for server requests and sessions in a same-origin SvelteKit app. Use `@h-ai/kit/client` in the browser and `@h-ai/kit/adapter` at build time. For a standalone server, see [Serv](../serv/README.en.md).
 
 [Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md) · [@h-ai/iam](../iam/README.en.md)
 
@@ -26,6 +18,8 @@ Install Kit in an existing SvelteKit project.
 
 [Dependencies and setup order](../../docs/usage/function/kit.en.md#module-dependencies) · [Add the hook to SvelteKit and return a readiness response](../../docs/usage/function/kit.en.md#quick-start)
 
+The app starts and closes its dependencies. Verify identity with `iam.auth.verifyToken`. A nonempty token can be invalid.
+
 ## Configuration Reference
 
 The Node server in a generated project reads its listening address and port from `HOST` and `PORT`. Pass the `http` and `transport` settings from `config/_kit.yml` to `kit.createHandle({ http, transport })`. For enabled transport, inject initialized Crypto, the server key ring, and the shared registration store. Set trusted proxies and access rules under `http`, and use an origin-root absolute pathname for `transport.keyExchangePath`.
@@ -38,7 +32,14 @@ With transport enabled, Kit encrypts the mounted contract API by default. When u
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/kit.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                                | Entry point                 | Guide                                                    |
+| ----------------------------------- | --------------------------- | -------------------------------------------------------- |
+| Resolve the session in server hooks | `kit.createHandle`          | [Usage](../../docs/usage/function/kit.en.md#hooks)       |
+| Choose which actions to display     | `kit.guard.matchPermission` | [Usage](../../docs/usage/function/kit.en.md#kit-guard)   |
+| Enforce server permissions          | `kit.guard.require`         | [Usage](../../docs/usage/function/kit.en.md#kit-guard)   |
+| Handle endpoint failures            | `kit.handler`               | [Usage](../../docs/usage/function/kit.en.md#kit-handler) |
+
+[All APIs, parameters and examples](../../docs/usage/function/kit.en.md#api-reference)
 
 ## Data Structures
 
@@ -53,8 +54,6 @@ Run these commands from the repository root.
 ```bash
 pnpm --filter @h-ai/kit test
 ```
-
-Kit has no module-wide init/close. The application initializes and closes shared cache, IAM and crypto dependencies. See the [JSDoc conventions (Chinese)](../../.agents/instructions/module-conventions.md#jsdoc-与示例验证) for typechecked public examples. Authenticate requests with iam.auth.verifyToken; a nonempty token is not proof of identity.
 
 ## License
 

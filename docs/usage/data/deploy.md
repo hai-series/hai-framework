@@ -1,10 +1,10 @@
 # @h-ai/deploy 数据结构
 
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.md)
+
+[最小接入](../function/deploy.md#quick-start) · [接口参考](../function/deploy.md#api-reference) · [配置](../configuration/deploy.md)
+
 <a id="deploy-数据结构"></a>
-
-[English](deploy.en.md) · [日本語](deploy.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/deploy.md) · [功能说明](../function/deploy.md)
 
 构建机用 `buildId` 标识一批已导出的镜像。打包机针对选定环境生成 `deploymentId`，目标机用它命名步骤日志、结果和发布目录。同一 `buildId` 可以生成多个部署包。操作者按前者校验交付输入，按后者核对目标上的执行和恢复。
 

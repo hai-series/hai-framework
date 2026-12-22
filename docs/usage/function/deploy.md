@@ -1,8 +1,10 @@
 # @h-ai/deploy 功能说明
 
-[English](deploy.en.md) · [日本語](deploy.ja.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.md)
 
-[使用手册](README.md) · [模块配置](../configuration/deploy.md) · [数据结构](../data/deploy.md)
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/deploy.md) · [数据结构](../data/deploy.md)
+
+[识别项目](#lifecycle) · [核对计划与制品](#read-only-plan) · [执行发布](#delivery)
 
 `@h-ai/deploy` 在 Node.js 中扫描应用的依赖和部署环境，核对已有制品，并生成 Docker 交付物或发布预构建的 Vercel 应用。计划、打包、执行与核对可由不同操作者分步完成。
 

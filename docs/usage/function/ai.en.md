@@ -1,12 +1,12 @@
 # @h-ai/ai API Reference
 
-<!-- translation: partial -->
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.en.md)
 
-[简体中文](ai.md) · [日本語](ai.ja.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/ai.en.md) · [Data structures](../data/ai.en.md)
+
+[Models and streams](#chat) · [Retrieval](#knowledge) · [Memory](#memory) · [Tools and protocols](#mcp) · [Managed sessions](#acp) · [Resume events](#acp-resume)
 
 On the server, answer a support question with `ai.llm`, resume a conversation with `ai.context`, or cite a published shipping policy with `ai.knowledge` and `ai.rag`. The browser calls the app’s HTTP API. Use `@h-ai/ai/client` for live recording and playback.
-
-[Module README](../../../packages/ai/README.en.md) · [Configuration](../configuration/ai.en.md) · [Data structures](../data/ai.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -77,8 +77,6 @@ Run server examples after `await ai.init` succeeds. Shorthand return types show 
 | Parse content, publish knowledge and answer from sources | [Files](#files) · [Knowledge](#knowledge) · [Retrieval](#retrieval) · [Answers with citations](#rag) |
 | Transcribe recordings, synthesize speech or generate images | [Audio](#audio) · [Browser recording](#browser-recording) · [Images](#images) |
 | Connect a tool service, remote agent or coding session | [MCP](#mcp) · [A2A](#a2a) · [ACP](#acp) |
-
-The extended examples for [custom stores](ai.md#lifecycle), [manual voice-turn commits](ai.md#contexts), [provider stream options](ai.md#audio), [managed ACP recovery](ai.md#acp) and [A2A wire messages](ai.md#a2a) are currently available in Chinese.
 
 <a id="lifecycle"></a>
 
@@ -154,6 +152,68 @@ export async function updateDemoSource() {
 ```
 
 The updated source uses a limit of 5 before the sample removes it. An ID owned by config is read-only. On a concurrent update, reload the entry before deciding whether to replace it. Catalog reads return `value` and `source`. A database entry read by ID also returns `version`. [Catalog precedence](../configuration/ai.en.md#resource-catalogs)
+
+#### Scenario: Connect persistent stores before AI and close them last
+
+```sh
+pnpm add @h-ai/reldb @h-ai/vecdb
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+import { reldb } from '@h-ai/reldb'
+import { vecdb } from '@h-ai/vecdb'
+
+const failures: unknown[] = []
+try {
+  const database = await reldb.init({ type: 'sqlite', database: './ai.db' })
+  if (!database.success)
+    throw new Error(database.error.message)
+  const vectors = await vecdb.init({ type: 'lancedb', path: './ai-vec.db' })
+  if (!vectors.success)
+    throw new Error(vectors.error.message)
+  const initialized = await ai.init({
+    llm: { model: 'gpt-4o-mini', apiKey: process.env.HAI_AI_LLM_APIKEY },
+  })
+  if (!initialized.success)
+    throw new Error(initialized.error.message)
+  const result = await ai.llm.chat({
+    messages: [
+      { role: 'user', content: 'Hello!' }
+    ]
+  })
+  if (!result.success)
+    throw new Error(result.error.message)
+  const reply = result.data.choices[0]?.message.content ?? ''
+}
+catch (error) {
+  failures.push(error)
+}
+finally {
+  await ai.close()
+  for (const service of [vecdb, reldb]) {
+    const closed = await service.close()
+    if (!closed.success)
+      failures.push(new Error(closed.error.message))
+  }
+}
+if (failures.length)
+  throw new AggregateError(failures, 'AI operation or cleanup failed')
+```
+
+#### Scenario: Supply the host’s own state provider
+
+```ts
+
+import { type AIStoreProvider, ai } from '@h-ai/ai'
+
+export function startWithStore(storeProvider: AIStoreProvider) {
+  return ai.init(
+    { llm: { model: 'gpt-4o-mini', apiKey: process.env.HAI_AI_LLM_APIKEY } },
+    { storeProvider },
+  )
+}
+```
 
 <a id="chat"></a>
 
@@ -236,8 +296,6 @@ const models = modelsResult.data // configured model summaries
 
 Questions are concrete, but model text varies. Structured generation validates against a local schema below. Resource CRUD uses one stable model name; history uses server-verified identities and sessions.
 
-[Detailed parameters and workflows](ai.md#chat)
-
 #### Scenario: Maintain a stored definition
 
 Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
@@ -270,6 +328,51 @@ async function maintain_llm_models(definition: Parameters<typeof ai.llm.models.r
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
 }
+```
+
+#### Scenario: Choose a model and cancel an in-flight request
+
+```ts
+import { HaiAIError, ai } from '@h-ai/ai'
+
+const messages = [{ role: 'user' as const, content: 'Hello' }]
+const result = await ai.llm.chat({ messages })
+for await (const chunk of ai.llm.chatStream({ messages })) {
+  const delta = chunk.choices[0]?.delta?.content
+  if (delta) {
+    process.stdout.write(delta)
+  }
+}
+
+const controller = new AbortController()
+const cancellable = ai.llm.chat({ messages, signal: controller.signal })
+
+const claude = await ai.llm.chat({ messages, model: 'claude' })
+
+const temp = await ai.llm.chat({
+  messages,
+  tempModel: { model: 'claude-3-5-sonnet', protocol: 'anthropic', apiKey: process.env.TEMP_LLM_API_KEY },
+})
+```
+
+#### Scenario: Validate structured output with Zod
+
+```ts
+import { ai } from '@h-ai/ai'
+import { z } from 'zod'
+
+const result = await ai.llm.generateObject({
+  schema: z.object({
+    title: z.string()
+  }),
+  messages: [
+    { role: 'user', content: 'Title the release checklist.' }
+  ],
+  responseFormat: 'json_object',
+  maxRepairs: 1,
+})
+if (result.success)
+  process.stdout.write(result.data.title)
 ```
 
 <a id="streams"></a>
@@ -499,7 +602,73 @@ Execution ownership precedes turn mutation, and final writes still verify versio
 
 Factories and manager methods below connect messages, budget, chat, save/flush, reload/reset and turn commits. Session listing, renaming and deletion address persisted data, not an automatically managed background service.
 
-[Detailed parameters and workflows](ai.md#contexts)
+#### Scenario: Isolate a conversation by subject and session
+
+```ts
+const manager = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'sess-001' },
+  compress: { auto: true, strategy: 'hybrid', maxTokens: 8000 },
+  memory: { enable: true, enableExtract: true },
+  concurrency: 'reject',
+})
+if (manager.success) {
+  const reply = await manager.data.chat('Hello')
+  if (!reply.success)
+    return reply
+  const saved = await manager.data.save()
+  if (!saved.success)
+    return saved
+  const reset = await manager.data.reset()
+  if (!reset.success)
+    return reset
+}
+```
+
+#### Scenario: Commit only the audio the listener actually heard
+
+```ts
+async function runSpokenTurn(playback: {
+  enqueue: (text: string) => void
+  finish: () => Promise<void>
+  stop: () => void
+  spokenText: () => string
+}, signal: AbortSignal) {
+  const created = ai.context.createManager({
+    scope: { objectId: 'user-001', sessionId: 'sess-001' },
+    turnCommit: 'manual',
+  })
+  if (!created.success)
+    return created
+  const manager = created.data
+
+  for await (const event of manager.chatStream('Tell me more', { signal })) {
+    if (event.type === 'turn_started') {
+      const markTurnSpeakingResult = await manager.markTurnSpeaking(event.turnId)
+      if (!markTurnSpeakingResult.success)
+        return markTurnSpeakingResult
+    }
+    else if (event.type === 'delta') {
+      playback.enqueue(event.text)
+    }
+    else if (event.type === 'done') {
+      await playback.finish()
+      const spoken = { text: playback.spokenText() }
+      const operationResult = await (signal.aborted
+        ? manager.interruptTurn(event.turnId, spoken)
+        : manager.commitTurn(event.turnId, spoken))
+      if (!operationResult.success)
+        return operationResult
+    }
+    else if (event.type === 'cancelled') {
+      playback.stop()
+      const interruptTurnResult = await manager.interruptTurn(event.turnId, { text: playback.spokenText() })
+      if (!interruptTurnResult.success)
+        return interruptTurnResult
+    }
+  }
+  return manager.getTurns()
+}
+```
 
 <a id="personas"></a>
 
@@ -566,6 +735,33 @@ async function usePersona(objectId: string) {
     return removeResult
   return { profiles, prompt }
 }
+```
+
+#### Scenario: Compose the system prompt for a persona
+
+```ts
+const saveResult = await ai.persona.save({
+  id: 'xiaoq',
+  name: 'Little Q',
+  systemPrompt: 'You are an economist who takes a long-term view.',
+  traits: ['Evidence-based', 'Prefers real examples'],
+})
+if (!saveResult.success)
+  return saveResult
+saveResult.data
+
+const composed = await ai.persona.compose('xiaoq')
+if (!composed.success)
+  return composed
+const manager = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'persona-session' },
+  systemPrompt: composed.data,
+  memory: {
+    enable: true,
+    enableExtract: true,
+    scope: { personaId: 'xiaoq' }
+  },
+})
 ```
 
 <a id="memory"></a>
@@ -668,6 +864,21 @@ async function rememberPreference(objectId: string) {
 }
 ```
 
+#### Scenario: Retain a fact from a session in long-term memory
+
+```ts
+const created = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'sess-001' }
+})
+if (!created.success)
+  return created
+const result = await created.data.consolidate({
+  scope: { userId: 'user-001', personaId: 'xiaoq' }
+})
+if (result.success) {
+}
+```
+
 <a id="token-summary"></a>
 
 ### Estimate and compress context: `ai.token`, `summary`, `compress`
@@ -708,8 +919,6 @@ const messageTokens = ai.token.estimateMessages(messages) // estimate including 
 
 Concrete text and messages produce nonnegative estimates. Summary and compression call real models; options determine summaries and preserved messages.
 
-[Detailed parameters and workflows](ai.md#token-summary)
-
 <a id="files"></a>
 
 ### Parse text and files: `ai.file`
@@ -748,8 +957,6 @@ const plain = plainResult.data // parsed text result
 ```
 
 parse takes a file input and parseText takes text. Outputs carry text and metadata for later chunking/indexing. Unsupported formats or read failures stop ingestion.
-
-[Detailed parameters and workflows](ai.md#files)
 
 <a id="bounded-local-files"></a>
 
@@ -818,8 +1025,6 @@ const detailed = detailedResult.data // model, data, usage
 ```
 
 The inputs contain one or two texts. Values and dimensions depend on the model; index 0 identifies Install in the detailed response.
-
-[Detailed parameters and workflows](ai.md#embeddings)
 
 <a id="knowledge"></a>
 
@@ -956,8 +1161,6 @@ const failedIds = batch.data.results.filter(item => item.error).map(item => item
 ```
 
 Once both documents have been processed, `progress` contains `1/2: startup` and `2/2: backup` in that order. `failedIds` identifies the documents in this batch that need attention.
-
-[Detailed parameters and workflows](ai.md#knowledge)
 
 <a id="retrieval"></a>
 
@@ -1158,8 +1361,6 @@ for await (const event of ai.rag.queryStream('How do I deploy?', { sources: ['do
 
 docs must be registered and authorized. Text varies and citations refer to retrieved content. A failed stream must not become a complete successful answer.
 
-[Detailed parameters and workflows](ai.md#rag)
-
 <a id="reasoning"></a>
 
 ### Run multi-step reasoning: `ai.reasoning`
@@ -1287,8 +1488,6 @@ Qwen and Doubao apply the model `timeout` to a complete request, including the w
 
 For the browser client's `transcribeStream`, a complete audio buffer uses buffered transcription and yields one final result. An asynchronous stream of audio chunks uses continuous WebSocket input. The browser client rejects transcription options `timestampGranularities`, `vad`, and `strictCapabilities`, and synthesis options `language`, `speakerReference`, `styleReference`, `styleStrength`, `speed`, `strictCapabilities`, `targetDurationMs`, and `durationToleranceMs`. These options raise `AUDIO_UNSUPPORTED_INPUT` before the client requests a ticket. Use the Node API in your application's server for advanced audio options.
 
-[Detailed parameters and workflows](ai.md#audio)
-
 `ai.serializePlayableAudio(speech.data)` returns `HaiResult<PlayableAudio>` for a successful synthesis result. The Node helper adds a WAV container to PCM16 and encodes WAV or MP3 bytes as Base64. Use the returned `mimeType` and `audioBase64` in your browser response. Invalid PCM metadata or an unsupported audio format returns a failure.
 
 <a id="browser-recording"></a>
@@ -1356,6 +1555,123 @@ async function maintain_audio_models(definition: Parameters<typeof ai.audio.mode
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### Scenario: Select a speech provider and transcribe WAV input
+
+```ts
+const initializedAudio = await ai.init({
+  llm: {
+    apiKey: process.env.HAI_AI_LLM_APIKEY,
+  },
+  audio: {
+    inheritLlmApiKey: true,
+    models: [
+      {
+        id: 'asr',
+        provider: 'qwen',
+        model: 'qwen3-asr-flash-realtime',
+        operations: ['transcribe']
+      },
+      {
+        id: 'tts',
+        provider: 'qwen',
+        model: 'qwen3-tts-flash-realtime',
+        operations: ['synthesize']
+      },
+      {
+        id: 'whisper',
+        provider: 'whisper',
+        model: 'faster-whisper-large-v3',
+        operations: ['transcribe'],
+        baseUrl: 'http://127.0.0.1:8101/v1'
+      },
+      {
+        id: 'indextts',
+        provider: 'indextts',
+        model: 'indextts-2.5',
+        operations: ['synthesize'],
+        baseUrl: 'http://127.0.0.1:8102/v1'
+      },
+    ],
+    transcribeModel: 'asr',
+    synthesizeModel: 'tts',
+  },
+})
+
+if (!initializedAudio.success)
+  throw new Error(initializedAudio.error.message)
+
+const caps = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'tts' })
+if (caps.success && caps.data.synthesize?.streamingAudioOutput) {  }
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { AudioContent } from '@h-ai/ai'
+
+async function transcribeFile(wavBytes: Uint8Array) {
+  return ai.audio.transcribe({
+    audio: { data: wavBytes, format: 'wav' },
+    language: 'zh',
+    contextHints: ['Proper noun'],
+    timestampGranularities: ['segment', 'word'],
+    vad: true,
+    model: 'whisper',
+  })
+}
+
+async function cloneVoice(speakerWav: AudioContent, styleWav: AudioContent) {
+  return ai.audio.synthesize({
+    text: 'We leave at three.', language: 'zh', model: 'indextts',
+    speakerReference: { audio: speakerWav, language: 'ja' },
+    styleReference: { audio: styleWav },
+    styleStrength: 0.8,
+    targetDurationMs: 3280,
+    durationToleranceMs: 120,
+  })
+}
+```
+
+#### Scenario: Handle live transcription and synthesis events
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { SynthesisEvent, TranscriptionEvent } from '@h-ai/ai'
+
+async function readMicrophone(
+  chunks: AsyncIterable<Uint8Array>,
+  onEvent: (event: TranscriptionEvent) => Promise<void>,
+  signal: AbortSignal,
+) {
+  for await (const event of ai.audio.transcribeStream({
+    audio: { chunks, format: 'pcm16', sampleRate: 16000, channels: 1 }, signal,
+  })) {
+    await onEvent(event)
+  }
+}
+
+async function streamSpeech(onEvent: (event: SynthesisEvent) => Promise<void>, signal: AbortSignal) {
+  for await (const event of ai.audio.synthesizeStream({
+    text: { id: 'answer-1', text: 'Welcome to the interview.' },
+    voice: 'Cherry', instruction: 'Use a light tone', signal,
+  })) {
+    await onEvent(event)
+  }
+}
+```
+
+#### Scenario: Produce preview audio on the server
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function createPreviewAudio(text: string) {
+  const synthesized = await ai.audio.synthesize({ text, voice: 'Cherry' })
+  if (!synthesized.success)
+    return synthesized
+  return ai.serializePlayableAudio(synthesized.data)
 }
 ```
 
@@ -1443,6 +1759,31 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### Scenario: Generate an image from a prompt
+
+```ts
+const initializedImage = await ai.init({
+  image: {
+    models: [
+      { id: 'image', provider: 'openai', model: 'gpt-image-2' },
+      { id: 'free', provider: 'pollinations', model: 'zimage' },
+    ],
+    generateModel: 'image',
+  },
+})
+
+if (!initializedImage.success)
+  throw new Error(initializedImage.error.message)
+
+async function generateWithReference(referenceBytes: Uint8Array) {
+  return ai.image.generate({
+    prompt: 'A friendly robot building an open source framework',
+    size: { width: 1024, height: 1024 },
+    referenceImages: [{ data: referenceBytes, mimeType: 'image/png' }],
+  })
 }
 ```
 
@@ -1542,8 +1883,6 @@ if (!messages.success) throw new Error(messages.error.message)
 
 For offline `transport: job` services, supply Runner and `mcpJobFiles` to `ai.init`. The queue stores the source `fileId`. The executor calls `mcpJobFiles.authorize` with the `principal`, `taskId`, `serviceId`, `tool`, and `fileId` in `MCPJobFileContext` before reading and delivering results. It calls `publish` after confirming the container has stopped, with the artifact name, Base64 content, and `mediaType`. The callback returns the stored object ID.
 
-[Detailed parameters and workflows](ai.md#mcp)
-
 #### Scenario: Maintain a stored definition
 
 Supply a validated complete definition with an unused demo ID. File-backed entries are read-only. get supplies the version, update replaces the full definition, and remove retains external resources.
@@ -1575,6 +1914,107 @@ async function maintain_mcp_servers(definition: Parameters<typeof ai.mcp.servers
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### Scenario: Register a standalone MCP server and connect over stdio
+
+```ts
+import { crypto } from '@h-ai/crypto'
+import { ai } from '@h-ai/ai'
+import { z } from 'zod'
+
+const server = ai.createMcpServer({ name: 'my-server', version: '1.0.0' })
+server.registerTool('search', {
+  description: 'Search',
+  inputSchema: {
+    query: z.string()
+  },
+}, async ({ query }) => ({
+  content: [
+    { type: 'text', text: `Results for ${query}` }
+  ],
+}))
+await server.connect(new ai.StreamableHTTPServerTransport({
+  sessionIdGenerator: () => globalThis.crypto.randomUUID()
+}))
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+
+const stdio = ai.createMcpServer({ name: 'reports', version: '1.0.0' })
+await stdio.connect(new ai.StdioServerTransport())
+```
+
+#### Scenario: Call a remote tool with host authorization
+
+```ts
+import { type MCPServiceAuthorization, ai } from '@h-ai/ai'
+
+async function searchManual(access: MCPServiceAuthorization, query: string) {
+  const result = await ai.mcp.services.invoke({
+    serviceId: 'manual',
+    tool: 'search_manual',
+    arguments: { query }
+  }, access)
+  if (!result.success)
+    return result
+  return result.data.content
+}
+
+async function convertDocument(access: MCPServiceAuthorization, fileId: string) {
+  const result = await ai.mcp.services.invoke({
+    serviceId: 'office',
+    tool: 'office.convert',
+    arguments: { fileId }
+  }, access)
+  if (!result.success)
+    return result
+  return result.data.structuredContent
+}
+```
+
+```ts
+import { createServer } from 'node:http'
+import { type MCPServiceAuthorization, type MCPServiceBrokerOptions, ai } from '@h-ai/ai'
+
+function mountTools(options: MCPServiceBrokerOptions) {
+  const result = ai.mcp.services.createBroker(options)
+  if (!result.success)
+    throw new Error(result.error.message)
+  const broker = result.data
+  const server = createServer((req, res) => {
+    void broker.handleRequest(req, res)
+  })
+  return { broker, server }
+}
+
+async function bindManual(broker: ReturnType<typeof mountTools>['broker'], principal: MCPServiceAuthorization['principal'], sessionId: string, signal: AbortSignal) {
+  const result = await broker.bind({
+    principal,
+    taskId: sessionId,
+    signal,
+    tools: [
+      {
+        id: 'manual_search',
+        serviceId: 'manual',
+        tool: 'search_manual',
+        description: 'Search authorized manuals',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' }
+          },
+          required: ['query'],
+          additionalProperties: false
+        },
+      }
+    ]
+  })
+  if (!result.success)
+    throw new Error(result.error.message)
+  return result.data
 }
 ```
 
@@ -1696,19 +2136,56 @@ export async function requestBacklog(rawKey: string) {
 
 Sending, subscribing, and cancelling each track the execution generation selected when the request begins. If the task advances while a request waits, the request fails with a protocol error and the client can subscribe again using the same task ID. The journal reserves room for the final state. Older journals that are already full can still record interruption and deliver the final task to subscribers.
 
+#### Scenario: Construct a protocol message
+
+```ts
+import { ai } from '@h-ai/ai'
+
+const message = ai.Message.fromJSON({
+  messageId: 'm1',
+  role: 'ROLE_AGENT',
+  parts: [
+    { text: 'Done' }
+  ]
+})
+const json = ai.Message.toJSON(message)
+const event = ai.AgentEvent.message(message)
+```
+
 <a id="acp"></a>
 
 ### Manage agents, workspaces and ACP sessions: `ai.acp`
 
 Bind trusted identity, register agents/workspaces and create sessions. Verify approved snapshots and patches before repository publication.
 
+**Managed and native sessions**　Build `scoped` from the authenticated server identity. Use a successful `scoped.sessions.create/get` result as `managed`, including for `status` and `steer`. Native sessions returned by `ai.acp.sessions` have separate prompt, stream and close contracts. Shorthand `HaiResult` types below are awaited values. Iterate streams directly.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `ai.acp.scoped(scope)` | Create a subject-scoped agent API | `scope: RunnerScope`. The application supplies the scope from the authenticated identity. | `plan`; `sessions`; `tasks`; `approvals` | `const agent = ai.acp.scoped(identity)` |
+| `scoped.agents.describe(id)` | Inspect capabilities | `id: string` | `HaiResult` · `workerModes`, `protocols`, `nativeResume`, `modelIds`, `environmentIds` | `await scoped.agents.describe(agentId)` |
+| `scoped.plan(request)` | Preview placement | `ACPPlatformRequest` | `HaiResult` · `resolvedMode`, `environmentId`, `resources` | `await scoped.plan(request)` |
+| `scoped.run(request, observer?)` | Run one turn | `ACPRunRequest`, `ACPRunObserver?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await scoped.run({ ...request, prompt })` |
+| `scoped.sessions.create(request, options?)` | Start a managed session | `ACPPlatformRequest`, `{ idempotencyKey?, historySummary?, singleTurn?: boolean = false }` | `HaiResult` · `managed` | `await scoped.sessions.create(request)` |
+| `scoped.sessions.get(id)` | Reopen in the original scope | `id: string` | `HaiResult` · `managed` | `await scoped.sessions.get(sessionId)` |
+| `managed.submit(request)` | Submit and retain the receipt | `prompt`, `idempotencyKey`, `context?`, `limits?`, `output?` | `HaiResult<{ taskId, sessionId, status, effectiveOptions }>` | `await managed.submit({ prompt, idempotencyKey })` |
+| `managed.prompt(content, observer?)` | Wait for the turn | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await managed.prompt(prompt)` |
+| `managed.stream(content, options?)` | Consume events | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `AsyncGenerator<RunnerJson>` | `managed.stream(prompt)` |
+| `managed.changeExecution(execution)` | Confirm a change of execution | `acceptNewSession: true`, `historySummary?` | `HaiResult` · `resolvedMode`, `environmentId` | `await managed.changeExecution({ mode: 'task', acceptNewSession: true })` |
+| `managed.close()` | Close this session | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | Recover an accepted turn receipt | `sessionId: string, idempotencyKey: string`. Use the original session and the idempotency key from the submission. | `HaiResult<{ taskId, status }\|null>` with `null` when no execution is found | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
-| `scoped.elicitations.respond(id, response)` | Answer a pending request for the authenticated user | `id: string`. The action is `accept`, `decline`, or `cancel`. An accepted form may contain `content`. | `HaiResult<void>`. The server checks ownership, deadline, and form constraints. | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.tasks.get(id)` | Inspect status and owner | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | Resume and validate a cursor | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
+| `scoped.tasks.events(id, after?, limit?)` | Read events only | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
+| `scoped.tasks.cancel(id)` | Request cancellation | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
+| `scoped.approvals.rules(offset?, limit?)` | List active rules | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
+| `scoped.approvals.revoke(id)` | Revoke a rule for this subject | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
+| `scoped.approvals.respond(approvalId, decision)` | Submit a decision | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | Answer a pending request for the authenticated user | `id: string`. The action is `accept`, `decline`, or `cancel`. An accepted form may contain `content`. | `HaiResult<{ id: string, acceptedAt: number }>`. The server checks ownership, deadline, and form constraints. | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `session.status()` | Inspect a managed session | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
+| `session.steer(command)` | Steer a running task | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)` (managed session) | Change an option that the host policy allows between turns | `id: string, value: string \| boolean`. The value must match the advertised option. | `HaiResult` with the latest configuration snapshot. Shared sessions expose read-only options. | `await session.setConfigOption("speed", true)` |
 | `ai.acp.agents.list()` | List merged catalog entries | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
 | `ai.acp.agents.get(id)` | Read entry origin and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
@@ -1783,8 +2260,6 @@ If the submission response is lost, load the original session ID and idempotency
 The workflow covers resource CRUD, preparation, sessions and returned handles. Identity comes from the server. updateMain/publish mutate repositories; documentation checks do not publish anything.
 
 Use `ai.acp.sessions.resume(id)` to recover the original native history. Agent definitions are compared by JSON content regardless of object key order. After a preparation interruption, a trusted server that holds the task execution lease can use `ai.acp.sessions.resume(id, { restartNative: true })` if durable task state proves the first turn was never sent. Once the old execution environment has stopped and the Git worktree has been verified, the new native session uses the original framework session ID, directory, branch and files. Use default recovery if the first turn was sent or its dispatch status is uncertain.
-
-[Detailed parameters and workflows](ai.md#acp)
 
 <a id="acp-live-text"></a>
 
@@ -1863,28 +2338,122 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 }
 ```
 
+<a id="acp-resume"></a>
+
+#### Resume after a disconnect
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.
+
+<a id="acp-replies"></a>
+
+#### Node authorization and reply retries
+
+Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+
+An accepted form validates `content`. Omit it when accepting a URL. A receipt confirms acceptance of the reply only. [Receipt storage](../data/ai.en.md#table-hai-ai-acp-managed-approvals)
+
+Pass the authenticated scope and the elicitation ID from the event to this server function. Record the timestamp on success.
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { RunnerScope } from '@h-ai/runner'
+
+export async function decline(scope: RunnerScope, id: string) {
+  const scoped = ai.acp.scoped(scope)
+  const reply = await scoped.elicitations.respond(id, { action: 'decline' })
+  if (!reply.success)
+    return reply
+  const receipt: { id: string, acceptedAt: number } = reply.data
+  return receipt
+}
+```
+
+<a id="acp-steer"></a>
+
+#### Steering a running session
+
+Read owner.generation with tasks.get and executionToken with tasks.eventsPage. Retry `session.steer({ taskId, generation, executionToken, commandId, text })` unchanged to check delivery. A different payload conflicts. The returned taskId tracks a separate control task. Runner retention governs commands. After seven days the lookup index is eligible for cleanup once Runner confirms the task has been removed.
+
+An adapter with a native steer hook must return true only after delivery. The mode advances from `pending_worker_ack` to `injected_native`. This requires a spare control slot. Without the hook, `queued_next_turn` runs a new prompt after success. Cancellation or worker loss prevents continuation. Single-turn sessions reject queueing.
+
+#### Scenario: Run a managed turn and recover its receipt using the authenticated subject
+
+```ts
+import type { RunnerScope } from '@h-ai/runner'
+import { ai } from '@h-ai/ai'
+
+async function summarize(identity: RunnerScope, requestId: string) {
+  const agent = ai.acp.scoped(identity)
+  const options = {
+    agentId: 'assistant',
+    execution: { mode: 'auto' as const }
+  }
+  const plan = await agent.plan(options)
+  if (!plan.success)
+    return plan
+  const result = await agent.run({ ...options, prompt: 'List three release checks', idempotencyKey: requestId })
+  if (!result.success)
+    return result
+  const events = await agent.tasks.events(result.data.taskId, 0, 20)
+  if (!events.success)
+    return events
+  return { result: result.data, events: events.data }
+}
+```
+
+```ts
+import type { RunnerScope } from '@h-ai/runner'
+import { ai } from '@h-ai/ai'
+
+async function continueWork(identity: RunnerScope) {
+  const agent = ai.acp.scoped(identity)
+  const created = await agent.sessions.create({
+    agentId: 'assistant',
+    execution: { mode: 'user' }
+  })
+  if (!created.success)
+    return created
+  const session = created.data
+  const run = async () => {
+    const first = await session.prompt('Record acceptance criteria')
+    if (!first.success)
+      return first
+    const switched = await session.changeExecution({ mode: 'task', acceptNewSession: true })
+    if (!switched.success)
+      return switched
+    return await session.prompt('Prepare a separate checklist')
+  }
+  return run().finally(async () => {
+    const closed = await session.close()
+    if (!closed.success)
+      throw new Error(closed.error.message)
+  })
+}
+```
+
 <a id="http-contract-extensions"></a>
 
 ### Enable optional HTTP contracts
 
 The shared HTTP contracts support chat deltas, memory editing, image generation, transcription, and speech synthesis. Before opening a voice WebSocket, obtain a 30-second, single-use ticket with `audio.issueTicket`. [Endpoints and fields](api-contract.en.md#http-contract-extensions)
 
-<a id="error-handling"></a>
-
 ## Error handling
 
 Check `result.success` before reading `data`. Compare `result.error.code` with operation-specific codes such as `HaiAIError.CONTEXT_BUSY.code`. Streams can fail during iteration. After an interrupted tool, session or task, check the stored state before retrying. [Errors and results](../../../packages/ai/REFERENCE.md)
 
-### Resume after a disconnect
+### Distinguish missing initialization from an upstream error
 
-`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. Legacy tokens derive from the ID and creation time. With no retained events the minimum is the latest sequence plus one.
+```ts
+import { HaiAIError, ai } from '@h-ai/ai'
 
-### Node authorization and reply retries
-
-Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
-
-### Steering a running session
-
-Read owner.generation with tasks.get and executionToken with tasks.eventsPage. Retry `session.steer({ taskId, generation, executionToken, commandId, text })` unchanged to check delivery. A different payload conflicts. The returned taskId tracks a separate control task. Runner retention governs commands. After seven days the lookup index is eligible for cleanup once Runner confirms the task has been removed.
-
-An adapter with a native steer hook must return true only after delivery. The mode advances from `pending_worker_ack` to `injected_native`. This requires a spare control slot. Without the hook, `queued_next_turn` runs a new prompt after success. Cancellation or worker loss prevents continuation. Single-turn sessions reject queueing.
+const messages = [{ role: 'user' as const, content: 'Hello' }]
+const result = await ai.llm.chat({ messages })
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiAIError.NOT_INITIALIZED.code:
+      break
+    case HaiAIError.API_ERROR.code:
+      break
+  }
+}
+```

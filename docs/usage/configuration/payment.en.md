@@ -1,8 +1,8 @@
 # @h-ai/payment Configuration
 
-[Chinese source](payment.md) · [Data structures](../data/payment.en.md) · [API reference](../function/payment.en.md)
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/payment.en.md#quick-start) · [API reference](../function/payment.en.md#api-reference) · [Data structures](../data/payment.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -36,8 +36,6 @@ Enable the channels you use in `config/_payment.yml`. In the application startup
 | `stripe.successUrl` | Required HTTP(S) URL | Browser destination on Checkout completion. May contain `{CHECKOUT_SESSION_ID}`. |
 | `stripe.cancelUrl` | Optional HTTP(S) URL | Browser destination when the customer chooses to return. |
 | `stripe.webhookToleranceSeconds` | `300` | Positive integer. Maximum webhook signature clock skew in seconds. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

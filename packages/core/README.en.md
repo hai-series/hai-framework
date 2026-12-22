@@ -24,11 +24,13 @@ See the [configuration reference](../../docs/usage/configuration/core.en.md) for
 
 ## Features
 
-[Configuration API](../../docs/usage/function/core.en.md#config-api) · [All Core APIs](../../docs/usage/function/core.en.md#api-reference)
+| Task                       | Entry point        | Guide                                                          |
+| -------------------------- | ------------------ | -------------------------------------------------------------- |
+| Load and validate settings | `core.config.load` | [Usage](../../docs/usage/function/core.en.md#config-api)       |
+| Log a business event       | `core.logger.info` | [Usage](../../docs/usage/function/core.en.md#logging-api)      |
+| Return successful data     | `core.ok`          | [Usage](../../docs/usage/function/core.en.md#business-results) |
 
-The logger masks labeled session IDs, access keys and S3 signing credentials. Supply unlabeled secrets explicitly when sanitizing text.
-
-Valid JSON object/array strings in log context are expanded and redacted before output and log observation. See [logging](../../docs/usage/function/core.en.md#logging-api) for usage and limits.
+[All APIs, parameters and examples](../../docs/usage/function/core.en.md#api-reference)
 
 ## Data Structures
 

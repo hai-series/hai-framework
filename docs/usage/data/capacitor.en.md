@@ -1,8 +1,8 @@
 # @h-ai/capacitor Data Structures
 
-[简体中文](capacitor.md) · [日本語](capacitor.ja.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/capacitor.en.md) · [API reference](../function/capacitor.en.md)
+[Quick start](../function/capacitor.en.md#quick-start) · [API reference](../function/capacitor.en.md#api-reference) · [Configuration](../configuration/capacitor.en.md)
 
 A mobile application can store sign-in credentials in the secure device store and recover the session later. Device preferences separately hold ordinary settings such as the last opened tab.
 

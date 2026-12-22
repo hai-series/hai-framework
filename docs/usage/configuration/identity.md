@@ -1,10 +1,16 @@
 # 登录、密码、会话与权限策略
 
+[简体中文](identity.md) · [English](identity.en.md) · [日本語](identity.ja.md)
+
+[登录方式、注册与协议](#sign-in) · [密码复杂度、初始密码与复用](#password) · [会话有效期与终端配额](#session-limits) · [锁定、验证码与登录来源](#windows) · [权限、二次认证与 API Key](#authorization) · [账号生命周期与管理](#accounts) · [登录页外观](#appearance)
+
 [配置手册](README.md) · [认证页面和账号操作](../development/authentication.md)
 
 认证配置同时影响服务端判断和用户看到的步骤。先初始化 RelDB 和 Cache，再初始化 IAM。浏览器只接收 `await iam.getPublicConfig()` 的成功结果，不能下发完整服务端配置；同步 `iam.publicConfig` 是文件快照，不能代替数据库合并后的实际策略。
 
 把需要的示例合并到 `config/_iam.yml`。例如，只调整登录方式时只修改 `login`。服务重启后会读取新设置，旧会话和旧账号是否受影响要按具体策略确认。[IAM 字段和默认值](iam.md#配置清单) · [登录页能收到的配置](../data/api-contract.md#public-settings)
+
+<a id="sign-in"></a>
 
 ## 登录方式、注册与协议
 
@@ -58,6 +64,8 @@ ldap:
 
 将域名和 DN 换成实际目录信息，在私有配置中提供绑定密码。重启应用后，用专用目录账号验证正确密码、错误密码、不存在用户、目录不可达和超时；同时检查会话与应用角色。不要以 Schema 校验成功代替目录连通证明，也不要向浏览器下发绑定密码。本文示例未连接真实组织目录，证书和目录策略须在目标环境核验。
 
+<a id="password"></a>
+
 ## 密码复杂度、初始密码与复用
 
 密码复杂度同时使用显式字符类别规则和最少类别数。首次改密限制适用于带初始凭据标记的账号。开启期限限制前，先接入改密和恢复流程。[密码字段](iam.md#password)
@@ -96,6 +104,8 @@ passwordReset:
 
 用专用收件箱检查邀请/重置链接、过期、错误尝试和单次使用。Schema 通过不证明邮件发出；通知结果未知先查接收端和任务回执。
 
+<a id="session-limits"></a>
+
 ## 会话有效期与终端配额
 
 访问和刷新凭据分别计时。自动刷新不延长业务闲置期限，滑动续期仍受会话绝对期限约束。浏览器页面关闭时发送结束会话通知属于尽力送达，应同时配置服务端期限。[会话字段](iam.md#session)
@@ -126,6 +136,8 @@ session:
 前端登录请求应使用正确的终端类别。终端名是客户端声明的类别，不是物理设备识别；需要限制总登录数量时同时设置 `maxSessions`。
 
 ![同一账号的 Web、App 会话配额与未列出终端的处理](../images/iam-terminal-limits.svg)
+
+<a id="windows"></a>
 
 ## 锁定、验证码与登录来源
 
@@ -186,6 +198,8 @@ loginAccess:
 
 ![登录时段按指定时区和开始日判断](../images/iam-login-windows.svg)
 
+<a id="authorization"></a>
+
 ## 权限、二次认证与 API Key
 
 公开注册使用满足运行需要的最小权限角色。为敏感接口和对应按钮使用同一个操作 ID。服务端验证这次操作的再认证证明，并只接受一次。API Key 的 `scopes` 只能进一步缩小账号已有权限。
@@ -202,6 +216,8 @@ apikey: { maxKeysPerUser: 10, defaultExpirationDays: 30, prefix: 'orders_' }
 `apikey.prefix` 只是新生成 Key 的开头。例如 `orders_` 会生成形如 `orders_<随机内容>` 的 Key，便于区分应用；它不增加权限，也不应包含密码。修改前缀只影响之后创建的 Key，已有 Key 不会被重写。
 
 UI 使用 `ui.createSensitiveActions` 和 `ReauthenticationDialog`。服务端同时校验证明是否属于当前用户、会话、操作和资源，并将证明标记为已使用。取消验证不发送敏感业务请求。通过普通用户、管理员和跨资源 ID 的实际请求验证授权边界。
+
+<a id="accounts"></a>
 
 ## 账号生命周期与管理
 
@@ -271,6 +287,8 @@ Fullstack 的操作顺序如下：
 ### 账号数据备份与恢复
 
 变更账号策略或恢复业务环境前，备份数据库并记录账号、状态、有效期和角色清单。应用代码、数据库结构与配置必须匹配；容器制品回退不会恢复数据库内容。数据恢复按维护窗口执行，停止写入后恢复匹配的数据及配置，再检查登录、状态、角色和业务记录。不要通过编辑会话或凭据代际重新启用已经撤销的登录。
+
+<a id="appearance"></a>
 
 ## 登录页外观
 

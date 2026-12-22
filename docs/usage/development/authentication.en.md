@@ -10,7 +10,7 @@ Generated apps include standard sign-in. In a custom host, initialize RelDB, Cac
 
 ![Split sign-in layout in the admin application](../images/auth-login-split.png)
 
-Sign in, refresh, and sign out with a test account. Call the server's logout endpoint before cleaning up the client. Use independent browser contexts to verify that sessions expire according to policy. [IAM API](../function/iam.en.md) · [Identity configuration](../configuration/identity.md) · [Browser and API sessions](../function/api-client.en.md)
+Sign in, refresh, and sign out with a test account. Call the server's logout endpoint before cleaning up the client. Use independent browser contexts to verify that sessions expire according to policy. [IAM API](../function/iam.en.md) · [Identity configuration](../configuration/identity.en.md) · [Browser and API sessions](../function/api-client.en.md)
 
 <a id="check-permissions"></a>
 <a id="resource-authorization"></a>
@@ -41,7 +41,7 @@ export function createOrdersProcedures(findInScope: (userId: string, orderId: st
 }
 ```
 
-Wire Serv to initialized IAM through `auth.iam` or supply an equivalent trusted verifier through `auth.verifyToken`. In SvelteKit's `+server.ts`, wrap the handler with `kit.handler` and enforce the same operation with `kit.guard.require(event.locals.session, 'orders:read')` and use the same application query. For a cancellation that needs reauthentication, check the operation permission and the order scope before consuming proof tied to that session and operation. [Serv authorization](../function/serv.en.md#authentication) · [Kit sensitive-operation guard](../function/kit.en.md#kit-sensitive-guard)
+Wire Serv to initialized IAM through `auth.iam` or supply an equivalent trusted verifier through `auth.verifyToken`. In SvelteKit's `+server.ts`, wrap the handler with `kit.handler` and enforce the same operation with `kit.guard.require(event.locals.session && { ...event.locals.session }, 'orders:read')` and use the same application query. For a cancellation that needs reauthentication, check the operation permission and the order scope before consuming proof tied to that session and operation. [Serv authorization](../function/serv.en.md#authentication) · [Kit sensitive-operation guard](../function/kit.en.md#kit-sensitive-guard)
 
 Call this from your Serv cancellation handler after checking the operation and order access. Register the sensitive operation `orders.cancel` in IAM and send the one-time proof in the `X-Hai-Reauthentication` request header.
 
@@ -82,4 +82,4 @@ Before release, test the endpoint with each kind of identity.
 | Cancel an order with permission but an expired or consumed proof | The order stays in its original state |
 | Open another browser after reaching the session limit | Policy rejects the extra sign-in. Closing an allowed session lets you retry |
 
-[Account, lockout, and source policies](../configuration/identity.md)
+[Account, lockout, and source policies](../configuration/identity.en.md)

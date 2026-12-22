@@ -24,9 +24,16 @@ pnpm add @h-ai/cache
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/cache.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务             | 调用入口                  | 专节                                                    |
+| ---------------- | ------------------------- | ------------------------------------------------------- |
+| 设置值和过期秒数 | `cache.kv.set`            | [用法](../../docs/usage/function/cache.md#values)       |
+| 区分命中与过期   | `cache.kv.get`            | [用法](../../docs/usage/function/cache.md#values)       |
+| 协调并发写入     | `cache.lock.acquire`      | [用法](../../docs/usage/function/cache.md#locks)        |
+| 从 Redis 续读    | `cache.createRedisReplay` | [用法](../../docs/usage/function/cache.md#redis-replay) |
 
-使用独立连接进行[短期 Redis Streams 回放](../../docs/usage/function/cache.md#redis-replay)。
+`keyPrefix` 由 Redis 连接读取。单次写入的 `ex` 以秒计。条件写入未生效时，检查 `success` 后还要看 `data` 是否为 `false`。
+
+[全部接口、参数与示例](../../docs/usage/function/cache.md#api-reference)
 
 ## 数据结构
 

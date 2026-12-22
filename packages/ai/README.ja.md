@@ -2,9 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-共通の `ai` サービスで LLM 対話、画像生成、ツール、MCP、Embedding、記憶、検索/RAG、知識ベース、コンテキスト管理、ファイル解析、Rerank、音声（ASR/TTS）、A2A、ACP を提供します。Node.js では `ai.init()` で初期化し、ブラウザーからはアプリの API とクライアントを経由します。
-
-定義と実行は [Tools](../tools/README.ja.md) に集約します。`ai.tools.adapt` はモデルのプロトコルを変換し、`createBuiltinTools` は画像・音声・文書の書き換えと任意のURL動画制作フローを提供します。`createMcpTools/createBroker` は既存MCPを利用します。ファクトリーは直ちにモデルを呼び出さず、有効化・リソース権限・Runnerはホストが設定します。[AIツールガイド](../cli/templates/skills/hai-ai/tools.md)（中国語）を参照してください。
+Node.js からモデルを呼び、文書の引用、利用者の設定の参照、許可されたツールの実行を行います。ブラウザーはアプリの API を使い、長時間の処理には ACP セッションを利用できます。
 
 [フレームワークのホーム](../../README.ja.md) · [@h-ai/api-contract](../api-contract/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/datapipe](../datapipe/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md) · [@h-ai/vecdb](../vecdb/README.ja.md)
 
@@ -28,18 +26,17 @@ pnpm add @h-ai/ai
 
 ## 機能
 
-`scoped.tasks.eventsPage()` で再開できます。ノード指定には `acpPolicy.allowNode` の許可が必要です。同じ承認とフォームの再送には 24 時間同じ受付結果を返します。`session.steer` は次回予約、確認待ち、配信確認済みを区別します。
+| 操作                         | 入口                    | 詳細                                                     |
+| ---------------------------- | ----------------------- | -------------------------------------------------------- |
+| 応答を読む                   | `ai.llm.chat`           | [使い方](../../docs/usage/function/ai.ja.md#chat)        |
+| 応答を逐次表示               | `ai.llm.chatStream`     | [使い方](../../docs/usage/function/ai.ja.md#streams)     |
+| 公開資料を検索               | `ai.knowledge.retrieve` | [使い方](../../docs/usage/function/ai.ja.md#knowledge)   |
+| 登録したツールをモデルに提供 | `ai.tools.adapt`        | [使い方](../../docs/usage/function/ai.ja.md#model-tools) |
+| 利用者ごとにセッションを再開 | `ai.acp.scoped`         | [使い方](../../docs/usage/function/ai.ja.md#acp)         |
 
-[API 一覧](../../docs/usage/function/ai.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-非公開ファイルは [Node のローカル解析](../../docs/usage/function/ai.ja.md#bounded-local-files)を使えます。構造化出力は指定した項目をプレビューでき、[ブラウザー録音](../../docs/usage/function/ai.ja.md#browser-recording)でマイク制御と上限付き WAV 変換を利用できます。
+[MCP](../../docs/usage/function/ai.ja.md#mcp) · [A2A](../../docs/usage/function/ai.ja.md#a2a) · [ACP](../../docs/usage/function/ai.ja.md#acp-resume) · [Audio](../../docs/usage/function/ai.ja.md#audio) · [Image](../../docs/usage/function/ai.ja.md#images)
 
-- チャット配信、記憶の編集、画像生成、音声を共有 HTTP 契約で公開します。 [拡張 HTTP 契約](../../docs/usage/function/ai.ja.md#http-contract-extensions)
-- `await ai.audio.getCapabilities(...)` で現在の一覧に登録された音声モデルの機能を確認します。 [Node の音声 API](../../docs/usage/function/ai.ja.md#audio)
-- 実行器を登録し、Serv または Kit で A2A を公開します。注文アシスタントでは `ai.a2a.getCallerIdentity(context)` から連携先の識別情報と権限を取得してから、その呼び出し元に対応する注文を検索します。 [注文アシスタントの公開と呼び出し](../../docs/usage/function/ai.ja.md#a2a-http-example)
-- ACP でエージェントに接続し、ワークスペースやセッションを管理します。 [ACP の導入](../../docs/usage/function/ai.ja.md#acp)
-- 管理対象の ACP セッションでは、ツール操作、計画、入力要求をワークベンチに配信します。 [イベントと操作](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent 対応一覧](../../docs/usage/development/ai-acp.ja.md#agent-compatibility)
-
-- 信頼されたホストは `ACPPlatformPolicy.openToolDisplay` を使って、承認済みの独占テキストターンに表示イベントを順序どおりに追加できます。 [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
+[全 API・引数・利用例](../../docs/usage/function/ai.ja.md#api-reference)
 
 ## データ構造
 

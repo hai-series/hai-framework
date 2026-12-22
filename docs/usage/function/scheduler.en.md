@@ -1,8 +1,10 @@
 # @h-ai/scheduler API Reference
 
-[简体中文](scheduler.md) · [日本語](scheduler.ja.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.en.md)
 
-[Configuration](../configuration/scheduler.en.md) · [Data structures](../data/scheduler.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/scheduler.en.md) · [Data structures](../data/scheduler.en.md)
+
+[Register a daily job](#task-definitions) · [Trigger a run](#execution) · [Restore a missing log](#recovery)
 
 Scheduler runs timed and manual jobs in Node.js. A task can call an HTTP endpoint, run trusted JavaScript, or invoke the application's `onTaskExecute` hook. Nodes coordinate through shared RelDB.
 
@@ -81,7 +83,6 @@ Manual triggering works before the scanner starts. A long-running service calls 
 
 <a id="features"></a>
 
-<a id="api-reference"></a>
 <a id="task-definitions"></a>
 
 ## API Reference

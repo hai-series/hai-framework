@@ -1,8 +1,10 @@
 # @h-ai/kit 配置
 
-[English](kit.en.md) · [日本語](kit.ja.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.md)
 
-[配置手册](README.md) · [功能说明](../function/kit.md) · [数据结构](../data/kit.md) · [订单运营台教程](../getting-started/create.md)
+[最小接入](../function/kit.md#quick-start) · [接口参考](../function/kit.md#api-reference) · [数据结构](../data/kit.md) · [配置项与归属](#configuration-fields)
+
+[订单运营台教程](../getting-started/create.md)
 
 <a id="configuration-entry"></a>
 

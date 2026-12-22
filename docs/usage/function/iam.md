@@ -1,10 +1,12 @@
 # @h-ai/iam 功能说明
 
-[English](iam.en.md) · [日本語](iam.ja.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/iam.md) · [数据结构](../data/iam.md)
+
+[验证账号并登录](#authentication) · [查询会话](#sessions) · [在服务端检查业务权限](#authorization)
 
 IAM 在 Node.js 服务端验证身份、签发会话并读取当前授权。应用以认证结果为依据核对操作权限和资源归属。
-
-[README](../../../packages/iam/README.md) · [配置](../configuration/iam.md) · [数据结构](../data/iam.md)
 
 <a id="module-dependencies"></a>
 
@@ -200,6 +202,7 @@ async function publicSignInPolicy() {
 ![登录依次核对凭据与账号，再检查授权和会话容量](../images/function-iam-login.svg)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type RegisterOptions, iam } from '@h-ai/iam'
 
 async function registerWorkspace(input: RegisterOptions, context: AuthRequestContext) {
@@ -219,6 +222,7 @@ async function registerWorkspace(input: RegisterOptions, context: AuthRequestCon
 应用先接收用户输入的邮箱，请求发送并展示有效期限。用户收信后，在另一个请求中提交验证码。交互挑战按请求分别传入。通知回调只在凭据写入成功后执行，第三个参数给出 `idempotencyKey` 和 `expiresAt`。超时后凭据可能已送达，核对供应商回执再决定后续操作。
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, iam } from '@h-ai/iam'
 
 async function sendEmailCode(email: string, captcha?: string) {
@@ -263,6 +267,7 @@ async function submitPassword(identifier: string, password: string, id: string, 
 [目录连接示例](../configuration/iam.md#ldap)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
 
 async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {

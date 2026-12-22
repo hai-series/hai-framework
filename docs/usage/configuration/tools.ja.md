@@ -1,10 +1,10 @@
 # @h-ai/tools 設定
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.ja.md)
+
+[最小例](../function/tools.ja.md#quick-start) · [API 一覧](../function/tools.ja.md#api-reference) · [データ構造](../data/tools.ja.md) · [設定項目と担当](#configuration-fields)
+
 <a id="h-aitools-ファイル設定"></a>
-
-[简体中文](tools.md) · [English](tools.en.md)
-
-[設定一覧](README.ja.md) · [API リファレンス](../function/tools.ja.md) · [データ構造](../data/tools.ja.md)
 
 <a id="configuration-entry"></a>
 
@@ -18,7 +18,7 @@
 
 ## ファクトリーのオプションとサービス設定
 
-成果物ファクトリーに正の整数 `maxArtifactBytes` を渡すと、作成・編集・読み取り時の UTF-8 本文の上限を設定できます。既定値は 1,048,576 バイトです。 [設定とページ単位の読み取り](../function/tools.ja.md#artifact-byte-limit)
+`maxArtifactBytes` はファイルのファクトリーに渡します。[容量とページ取得](../function/tools.ja.md#artifact-byte-limit)
 
 <a id="local-service"></a>
 <a id="job-environments"></a>

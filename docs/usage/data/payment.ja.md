@@ -1,8 +1,8 @@
 # @h-ai/payment データ構造
 
-[简体中文](payment.md) · [English](payment.en.md)
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/payment.ja.md) · [API リファレンス](../function/payment.ja.md)
+[最小例](../function/payment.ja.md#quick-start) · [API 一覧](../function/payment.ja.md#api-reference) · [設定](../configuration/payment.ja.md)
 
 決済事業者は、決済側の注文と取引状態を管理します。アプリは、業務注文、決済通知の処理済み記録、商品提供タスクを保存します。
 
@@ -41,7 +41,6 @@
 | `created_at` | `BIGINT` | 不可 | — | 登録時のデータベース時刻。Unix 秒で、安全に再試行できる期限を判断します。 | `1794873600` |
 
 <a id="example-data"></a>
-
 
 #### 例 · Stripe 操作の結果を確認できたか
 

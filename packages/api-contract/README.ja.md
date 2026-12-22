@@ -22,13 +22,13 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/api-contract.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作                       | 入口                               | 詳細                                                                   |
+| -------------------------- | ---------------------------------- | ---------------------------------------------------------------------- |
+| リクエストと応答を定義     | `apiContract.route`                | [使い方](../../docs/usage/function/api-contract.ja.md#declare-routes)  |
+| ルートを統合               | `apiContract.create`               | [使い方](../../docs/usage/function/api-contract.ja.md#compose-domains) |
+| フィードバックの容量を計算 | `apiContract.feedbackRequestBytes` | [使い方](../../docs/usage/function/api-contract.ja.md#feedback-budget) |
 
-`route` で[単一操作を宣言](../../docs/usage/function/api-contract.ja.md#declare-routes)し、`create` で[ドメインを組み合わせ](../../docs/usage/function/api-contract.ja.md#compose-domains)、`pathOf` で[操作のパスを読み取り](../../docs/usage/function/api-contract.ja.md#read-route-path)ます。
-
-[Serv](../../docs/usage/function/api-contract.ja.md#use-with-serv)、[Kit のファイルルート](../../docs/usage/function/api-contract.ja.md#use-with-kit)または [API Client](../../docs/usage/function/api-contract.ja.md#use-with-client)での利用方法を参照してください。
-
-- ストリーミングチャット、AI メディア、IAM 管理、Storage ファイル、Audit、Payment の拡張契約を選択します。 [拡張 HTTP 契約](../../docs/usage/function/api-contract.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/api-contract.ja.md#api-reference)
 
 ## データ構造
 

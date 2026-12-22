@@ -1,10 +1,12 @@
 # @h-ai/audit 功能说明
 
-[English](audit.en.md) · [日本語](audit.ja.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/audit.md) · [数据结构](../data/audit.md)
+
+[写入订单事件](#events) · [按条件查询](#queries) · [核验归档](#backups) · [检查告警条件](#alerts)
 
 在服务端记录操作人、动作、结果和请求编号。可按条件查询、统计、清理或归档记录，也可在事件达到阈值时发送告警。
-
-[模块 README](../../../packages/audit/README.md) · [配置清单](../configuration/audit.md) · [数据结构](../data/audit.md)
 
 <a id="module-dependencies"></a>
 

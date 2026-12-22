@@ -1,12 +1,14 @@
 # @h-ai/crypto API Reference
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/crypto.en.md) · [Data structures](../data/crypto.en.md)
+
+[Prepare the runtime](#lifecycle) · [Verify a password](#passwords) · [Configure client transport](#transport)
+
 <a id="h-aicrypto-functions"></a>
 
-[中文](crypto.md) · [日本語](crypto.ja.md)
-
 Use SM2 for encryption and signatures, SM3 for digests and HMAC, SM4 for content encryption, and password hashing on the server. HTTP transport adds authentication, replay protection and body limits; applications still enforce authorization.
-
-[Module README](../../../packages/crypto/README.en.md) · [Configuration](../configuration/crypto.en.md) · [Data structures](../data/crypto.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -489,6 +491,8 @@ These are code arguments, not `_crypto.yml` fields.
 | Client `maxPlaintextBytes` | Follow server | An explicit local limit selects the smaller local/exchanged value. |
 | Client `fetch` | Global fetch | Standard Fetch implementation preserving body and cancellation semantics. |
 
+<a id="detailed-workflow"></a>
+
 #### Scenario: Build a server from a trusted Secret
 
 Prerequisites: Crypto and Cache are initialized. secret comes from a server Secret Manager or protected environment variable, as JSON or an object containing activeKeyId and keys. Invalid input returns a redacted failure; successful data is a manager.
@@ -593,6 +597,7 @@ crypto.transport.protocol.VERSION // 2
 Use this lower-level method only after a custom adapter has bounded and validated the envelope structure. payload remains unauthenticated; expected values come from the actual Request, never from payload. Successful data is plaintext. Normally use crypto.transport.authenticateRequest in the next section.
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import type { EncryptedRequestPayload, TransportEncryptionManager } from '@h-ai/crypto'
 
 async function decryptEnvelope(
@@ -678,8 +683,6 @@ Every message sets `X-Encrypted: true`; requests also set `X-Client-Id`. Body-be
 
 Custom adapters call `await crypto.transport.authenticateRequest(manager, request)` and use `data.plaintext` only on success; bind replies through `await manager.encryptResponse(data.context, json, status)`. For authenticated time failures, pass the error's trusted context to `crypto.transport.createErrorResponse()`. See [retention and recovery](../data/crypto.en.md#transport-state) and [capacity and deployment](crypto.en.md#transport-capacity).
 
-Still untranslated: extended worked examples. Read the [Chinese source section](crypto.md#detailed-workflow).
-
 <a id="registry"></a>
 
 ### Store public keys and used request IDs: `crypto.transport.createKeyStore`
@@ -710,7 +713,6 @@ Registered keys let the server verify client signatures; remembered request IDs 
 
 These application-wide safeguards bound cache growth and do not replace per-IP/user/route rate limits. Defaults are 10000 registrations and 100000 new IDs per 60-second window starting at first reservation. Full windows return 503 and recover on expiry; live keys/markers remain. See [examples](../data/crypto.en.md#transport-state). Raising limits also requires a Redis memory review.
 
-
 Each quota window starts with its first write and expires through cache TTL. CAS consumes capacity atomically while preserving the original TTL; application clock differences do not reset the window. All nodes use identical limits. Exhaustion or sustained contention returns `hai:crypto:072`, mapped by Serv/Kit to 503 without automatic replay. Failed writes and concurrent duplicates may conservatively consume quota; ordinary replays of existing nonces consume none. Keys, nonces and the two fixed quota counters all expire. No full-key scan or eviction of live nonces is used. State is bounded approximately by minute quota times retained minutes: default public keys span at most 61 windows; nonces at most 92. Configure Redis memory, noeviction and reliable persistence as well.
 
 #### Scenario: Observe registration and duplicate rejection with test IDs
@@ -724,6 +726,7 @@ Only public keys cross the handshake. The client private key stays in that objec
 Cache must be initialized. This isolated test registration does not reuse a manager requestId; production claims happen inside the manager after full authentication. The first claim returns true and the second false. Deleting a key does not delete used IDs. The built-in registry has no close hook; the application owns the connection. Custom stores may provide one.
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { cache } from '@h-ai/cache'
 
 // Create the registry from the initialized cache with a lifetime of 3,600 seconds and return the instance.
@@ -822,7 +825,7 @@ Input is a handshaken client POST to /api/echo with plaintext hello. The server 
 
 ```ts
 import type { TransportEncryptionManager } from '@h-ai/crypto'
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // Use 1 MiB by default and 8 MiB for routes matching the files wildcard. The policy allocates capacity by path.
 const policy = crypto.transport.createBodyPolicy(1024 * 1024, {
@@ -873,7 +876,7 @@ async function echo(manager: TransportEncryptionManager, request: Request): Prom
 These isolated diagnostic examples return 413 for a request body limit and 400 for time rejection. Encrypt diagnostics only with an authenticated context; never trust a self-reported client timestamp.
 
 ```ts
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // Construct the size error from limit 1,024 and observed size 1,025. Its code is hai:crypto:070.
 const oversized = new TransportBodyTooLargeError(1024, 1025)

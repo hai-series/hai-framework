@@ -5,16 +5,41 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://framework.hai-infra.com/')
-  const hero = page.getByRole('region', { name: '多端业务应用的 TypeScript 框架' })
+  const hero = page.getByRole('region', { name: /构建 AI 全栈应用/ })
   await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(hero.getByRole('img')).toHaveAttribute('src', '/guide-images/hai-framework.png')
+  await expect.poll(() => hero.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
   await expect(hero.getByRole('link', { name: '创建应用' })).toHaveAttribute('href', /\/docs\/getting-started\/?$/)
   await expect(hero.getByRole('link', { name: '浏览文档' })).toHaveAttribute('href', /\/docs\/?$/)
-  await expect(hero.locator('pre code')).toContainText('pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults')
-  const paths = page.getByRole('region', { name: '按任务查文档' })
-  await expect(paths.getByRole('link')).toHaveCount(3)
-  for (const link of await paths.getByRole('link').all()) {
-    const href = await link.getAttribute('href')
-    expect((await request.get(new URL(href!, page.url()).href)).status()).toBe(200)
+  await expect(hero.getByRole('link', { name: '接入一个包' })).toHaveAttribute('href', '/docs/getting-started/package/')
+  await expect(page.locator('main pre code')).toContainText('pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults')
+  const paths = page.getByRole('navigation', { name: '文档章节' }).getByRole('link')
+  await expect(paths).toHaveCount(6)
+  const chapters = [
+    'overview',
+    'getting-started/tutorial',
+    'development',
+    'reference',
+    'operations',
+    'governance',
+  ]
+  for (const [index, chapter] of chapters.entries()) {
+    const href = `/docs/${chapter}/`
+    await expect(paths.nth(index)).toHaveAttribute('href', href)
+    expect((await request.get(href)).status()).toBe(200)
+  }
+  const stories = page.getByRole('region', { name: '框架核心能力' })
+  await expect(stories.getByRole('article')).toHaveCount(3)
+  for (const story of await stories.getByRole('article').all()) {
+    const image = story.locator('img')
+    await image.scrollIntoViewIfNeeded()
+    await expect(image).toHaveJSProperty('complete', true)
+    expect(await image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0)
+    await expect(story.getByRole('link', { name: /查看原图/ })).toHaveAttribute('href', (await image.getAttribute('src'))!)
+    const guides = story.locator('a[href^="/docs/"]')
+    await expect(guides.first()).toBeVisible()
+    for (const link of await guides.all())
+      expect((await request.get((await link.getAttribute('href'))!)).status()).toBe(200)
   }
   const previews = page.locator('[data-template-preview]')
   await expect(previews).toHaveCount(4)
@@ -28,10 +53,6 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
     expect(target.origin).toBe(new URL(page.url()).origin)
     expect(target.pathname).toMatch(/^\/(?:guide-images|template-previews)\//)
     expect((await request.get(target.href)).status()).toBe(200)
-  }
-  for (const link of await page.locator('.feature-card > a').all()) {
-    const href = await link.getAttribute('href')
-    expect((await request.get(new URL(href!, page.url()).href)).status()).toBe(200)
   }
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({
@@ -84,9 +105,10 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   await expect(page.getByRole('heading', { level: 1 })).toContainText('发布、验收与回退')
   await expect(sidebar.locator('.doc-chapter[open]')).toHaveCount(1)
   await expect(sidebar.locator('[data-doc-section="operations"]')).toHaveAttribute('open')
-  await sidebar.getByRole('link', { name: '快速开始', exact: true }).click()
+  await sidebar.locator('[data-doc-section="getting-started"] > summary').click()
+  await sidebar.getByRole('link', { name: '创建应用并登录', exact: true }).click()
   await expect(page).toHaveURL('/docs/getting-started/')
-  await expect(sidebar.getByRole('link', { name: '快速开始', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(sidebar.getByRole('link', { name: '创建应用并登录', exact: true })).toHaveAttribute('aria-current', 'page')
   await page.locator('article a[href$="/getting-started/tutorial/"]').click()
   await expect(page).toHaveURL('/docs/getting-started/tutorial/')
   await expect(sidebar.locator('[data-doc-section="tutorials"]')).toHaveAttribute('open')
@@ -98,7 +120,10 @@ test('三语首页和深色主题可切换并保留选择', async ({ page }, tes
   await page.getByRole('button', { name: /语言|language|言語/i }).click()
   await page.getByRole('button', { name: /English/ }).click()
   await expect(page.getByRole('link', { name: 'Quick start', exact: true })).toHaveAttribute('href', /\/docs\/en\/getting-started\/?$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A TypeScript framework for multi-platform business apps')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Build full-stack AI apps')
+  await expect(page.getByRole('link', { name: 'Order console tutorial' })).toHaveAttribute('href', '/docs/en/getting-started/tutorial/')
+  await expect(page.getByRole('link', { name: 'Run Hai Agent' })).toHaveAttribute('href', '/docs/en/function/agent/#quick-start')
+  await expect(page.locator('#ai-agent img')).toHaveAttribute('src', '/guide-images/runtime-agent.en-US.png')
   await expect(page.getByRole('heading', { name: 'Application template previews' })).toBeAttached()
   await expect(page.getByRole('link', { name: 'Create an app', exact: true })).toHaveAttribute('href', /\/docs\/en\/getting-started\/?$/)
   await page.getByRole('button', { name: 'Select theme' }).click()
@@ -107,6 +132,8 @@ test('三语首页和深色主题可切换并保留选择', async ({ page }, tes
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('link', { name: 'Quick start', exact: true })).toBeVisible()
+  await expect(page.locator('#ai-agent img')).toHaveAttribute('src', '/guide-images/runtime-agent.en-US.png')
+  await expect(page.locator('#fullstack figure a')).toHaveAttribute('href', '/guide-images/order-flow.en-US.svg')
   await page.screenshot({
     path: testInfo.outputPath('website-home-dark-en.png'),
     fullPage: false,
@@ -114,18 +141,25 @@ test('三语首页和深色主题可切换并保留选择', async ({ page }, tes
   await page.getByRole('button', { name: /语言|language|言語/i }).click()
   await page.getByRole('button', { name: /日本語/ }).click()
   await expect(page.getByRole('link', { name: 'クイックスタート', exact: true })).toHaveAttribute('href', /\/docs\/ja\/getting-started\/?$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('マルチプラットフォーム業務アプリ向け TypeScript フレームワーク')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('AI フルスタック開発')
+  await expect(page.getByRole('link', { name: '技術リファレンス' })).toHaveAttribute('href', '/docs/ja/reference/')
+  await expect(page.locator('#clients img')).toHaveAttribute('src', '/guide-images/terminals.ja-JP.png')
   await expect(page.getByRole('heading', { name: 'アプリテンプレートのプレビュー' })).toBeAttached()
   await expect(page.getByRole('link', { name: 'アプリを作成', exact: true })).toHaveAttribute('href', /\/docs\/ja\/getting-started\/?$/)
   await page.reload()
   await expect(page.getByRole('link', { name: 'クイックスタート', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('マルチプラットフォーム業務アプリ向け TypeScript フレームワーク')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('AI フルスタック開発')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja-JP')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('#clients img')).toHaveAttribute('src', '/guide-images/terminals.ja-JP.png')
+  await expect(page.locator('#clients figure a')).toHaveAttribute('href', '/guide-images/terminals.ja-JP.png')
   await page.screenshot({
     path: testInfo.outputPath('website-home-dark-ja.png'),
     fullPage: false,
   })
+  await page.getByRole('link', { name: 'ネイティブアプリをビルド' }).click()
+  await expect(page).toHaveURL('/docs/ja/getting-started/build/#native-builds')
+  await expect(page.getByRole('heading', { name: 'ネイティブビルドとオフラインの前提' })).toBeInViewport()
 })
 
 test('液态玻璃主题刷新后保留，文档搜索浮层可用', async ({ page }, testInfo) => {
@@ -182,39 +216,67 @@ test('文档切换保留章节与共享锚点，目录和搜索使用当前语�
   await expect(page.locator('article')).toHaveAttribute('lang', 'en-US')
   await expect(page.locator('.document-translation-note')).toHaveCount(0)
   const sidebar = page.locator('.documentation-sidebar')
-  await expect(sidebar.locator('[data-doc-section="reference"] > summary')).toHaveText('Reference')
-  await expect(sidebar.locator('[data-doc-section="function"] > summary')).toHaveText('API reference')
-  await expect(sidebar.getByRole('link', { name: '@h-ai/core', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(sidebar.locator('[data-doc-section="reference"] > summary')).toHaveText('Technical reference')
+  await expect(sidebar.locator('[data-doc-section="function"] > summary')).toHaveText('Browse packages')
+  await expect(sidebar.locator('[data-doc-section="function-module-core"]').getByRole('link', { name: 'Setup and API' })).toHaveAttribute('aria-current', 'page')
   await picker.click()
   await page.getByRole('button', { name: /日本語/ }).click()
   await expect(page).toHaveURL(`${docs}/ja/function/core/#config-api`)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ja-JP')
   await expect(page.locator('article')).toHaveAttribute('lang', 'ja-JP')
-  await expect(sidebar.locator('[data-doc-section="reference"] > summary')).toHaveText('リファレンス')
-  await expect(sidebar.locator('[data-doc-section="function"] > summary')).toHaveText('API リファレンス')
+  await expect(sidebar.locator('[data-doc-section="reference"] > summary')).toHaveText('技術リファレンス')
+  await expect(sidebar.locator('[data-doc-section="function"] > summary')).toHaveText('パッケージ別')
   const searchIndex = page.waitForResponse(response => response.url().endsWith('/docs/ja/search-index.json'))
   await page.locator('.search-trigger').click()
   expect((await searchIndex).ok()).toBe(true)
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('searchbox').fill('日志采集与隐私')
-  const result = dialog.locator('a[href$="/docs/ja/configuration/runtime"]')
-  await expect(result).toContainText('中国語の原文')
+  await dialog.getByRole('searchbox').fill('hai_runner_nodes')
+  const result = dialog.locator('.search-results a').first()
+  await expect(result).toHaveAttribute('href', /\/ja\/data\/runner\/?#table-hai-runner-nodes$/)
   await result.click()
-  await expect(page).toHaveURL(`${docs}/ja/configuration/runtime/`)
-  await expect(page.locator('article')).toHaveAttribute('lang', 'zh-CN')
-  await expect(page.locator('.document-translation-note')).toContainText('まだ日本語に翻訳されていません')
-  await page.getByRole('link', { name: '中国語の原文を読む' }).click()
-  await expect(page).toHaveURL(`${docs}/configuration/runtime/`)
-  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
-  await expect(page.locator('.document-translation-note')).toHaveCount(0)
-
-  await page.goto(`${docs}/ja/function/reldb/#api-reference`)
+  await expect(page).toHaveURL(`${docs}/ja/data/runner/#table-hai-runner-nodes`)
+  await expect(page.getByRole('heading', { name: 'hai_runner_nodes', exact: true })).toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'hai_runner_nodes', exact: true })).toBeInViewport()
+  await expect(page.locator('.documentation-sidebar [aria-current="page"]')).toBeInViewport()
   await expect(page.locator('article')).toHaveAttribute('lang', 'ja-JP')
-  await expect(page.locator('.document-translation-note')).toContainText('このページは一部のみ翻訳されています')
-  await page.getByRole('link', { name: '中国語の原文を読む' }).click()
-  await expect(page).toHaveURL(`${docs}/function/reldb/`)
-  await expect(page.locator('article')).toHaveAttribute('lang', 'zh-CN')
+  await expect(page.locator('.document-translation-note')).toHaveCount(0)
+  await picker.click()
+  await page.getByRole('button', { name: /简体中文/ }).click()
+  await expect(page).toHaveURL(`${docs}/data/runner/#table-hai-runner-nodes`)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const mobile = page.locator('.mobile-doc-navigation')
+  await mobile.locator(':scope > summary').click()
+  const runner = mobile.locator('[data-doc-section="function-module-runner"]')
+  await expect(runner).toHaveAttribute('open')
+  await expect(runner.locator('[aria-current="page"]')).toBeInViewport()
+  await runner.getByRole('link', { name: '接入和 API' }).click()
+  await expect(page).toHaveURL(`${docs}/function/runner/`)
+  await expect(mobile).not.toHaveAttribute('open')
+  await mobile.locator(':scope > summary').click()
+  await runner.getByRole('link', { name: '配置', exact: true }).click()
+  await expect(page).toHaveURL(`${docs}/configuration/runner/`)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+  for (const path of ['configuration/runtime', 'function/reldb']) {
+    await page.goto(`${docs}/ja/${path}/`)
+    await expect(page.locator('article')).toHaveAttribute('lang', 'ja-JP')
+    await expect(page.locator('.document-translation-note')).toHaveCount(0)
+  }
+})
+
+test('从手册首页接入 Cache，能从最小示例继续查找 Redis 配置', async ({ page }) => {
+  await page.goto('/docs/')
+  const article = page.locator('article')
+  await article.getByRole('link', { name: '接入一个包', exact: true }).first().click()
+  await expect(page).toHaveURL('/docs/getting-started/package/')
+  await article.getByRole('link', { name: '最小示例' }).click()
+  await expect(page).toHaveURL('/docs/function/cache/#quick-start')
+  await expect(article.getByRole('heading', { name: '快速开始', exact: true })).toBeInViewport()
+  await expect(article.locator('pre').filter({ hasText: 'cache miss' }).first()).toContainText('Alice')
+  await article.getByRole('link', { name: 'Redis 配置', exact: true }).first().click()
+  await expect(page).toHaveURL('/docs/configuration/cache/')
+  await expect(article).toContainText('keyPrefix')
 })
 
 test('IAM 三份手册切换语言时保留章节并在窄屏可读', async ({ page }) => {
@@ -388,7 +450,7 @@ test('390像素官网预览和文档可操作，不出现整页横向溢出', as
     fullPage: false,
   })
   await page.goto('/')
-  for (const screenshot of await page.locator('[data-template-preview] img').all()) {
+  for (const screenshot of await page.locator('main img').all()) {
     await screenshot.scrollIntoViewIfNeeded()
     await expect(screenshot).toHaveJSProperty('complete', true)
     expect(await screenshot.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
@@ -404,6 +466,14 @@ test('390像素官网预览和文档可操作，不出现整页横向溢出', as
     path: testInfo.outputPath('website-templates-mobile.png'),
     fullPage: false,
   })
+  await page.getByRole('link', { name: '浏览文档' }).click()
+  await expect(page).toHaveURL('/docs/')
+  const manual = page.locator('article')
+  await expect(manual.getByRole('img')).toHaveAttribute('src', '/guide-images/hai-framework.png')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+  await manual.getByRole('link', { name: '查询订单金额' }).click()
+  await expect(page).toHaveURL('/docs/getting-started/acp-tools/#order-chat')
+  await expect(manual.getByRole('heading', { name: '让模型调用同一个工具' })).toBeInViewport()
 })
 
 test('搜索索引故障只提示一次，明确重试后恢复', async ({ page }) => {

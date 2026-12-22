@@ -1,8 +1,10 @@
 # @h-ai/cache API リファレンス
 
-[中文](cache.md) · [English](cache.en.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.ja.md)
 
-[モジュール README](../../../packages/cache/README.ja.md) · [設定](../configuration/cache.ja.md) · [データ構造](../data/cache.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/cache.ja.md) · [データ構造](../data/cache.ja.md)
+
+[値と有効秒数を設定](#values) · [同時書き込みを調整](#locks) · [Redis から再開](#redis-replay)
 
 <a id="module-dependencies"></a>
 
@@ -66,6 +68,8 @@ finally {
 以降のコードでは `cache` を読み込みます。ログを使うコードでは `@h-ai/core` を追加して `core` も読み込みます。
 
 以下のコードはクイックスタートでインポートした `cache` と `core` を使います。初期化を含まない例では、先にキャッシュを初期化し、それぞれ新しいキーを使います。`success` を確認してから `data` または `error` を読み取ります。表の戻り値は成功時の `data` を示します。設定と接続状態のプロパティはそのまま読み取れます。
+
+読み取りキーだけを `user:2` に変更すると `cache miss` になります。元に戻して `{ ex: 1 }` を指定し、1 秒を超えてから読むと同じ結果です。キーが存在する間に `{ nx: true }` で再度書き込むと、成功時の `data` は `false` で元の値が残ります。
 
 <a id="connection"></a>
 
@@ -738,7 +742,7 @@ Redis Streams の専用接続に、生成中の本文を一時保存します。
 
 #### インターフェース一覧
 
-| API | 用途 | 引数とデフォルト値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `cache.createRedisReplay(redisConfig, options)` | `cache.init()` から独立した接続を開く | `redisConfig` は `RedisConfigSchema` で検証します。`ttlMs`（ミリ秒）と `maxLength`（件数）は正の安全な整数で指定します | `replay` を返して接続を開始します。上限値が不正なら `RangeError` をスローします | `cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })` |
 | `replay.append(key, sequence, text)` | 本文を 1 断片追加する | `key` はアプリケーションで生成します。同じキーでは `sequence: 1` から 1 ずつ増やし、断片を `text` に渡します | `Promise<boolean>`。新規と再送は `true` で、再送は元の内容を保持します。連番に欠落がある場合、期限切れのストリームの途中から追加する場合は `false` | `await replay.append(key, 1, 'Order ')` |

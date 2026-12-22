@@ -1,8 +1,10 @@
 # @h-ai/payment API リファレンス
 
-<!-- translation: partial -->
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.ja.md)
 
-[原文（中国語）](payment.md) · [設定](../configuration/payment.ja.md) · [データ構造](../data/payment.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/payment.ja.md) · [データ構造](../data/payment.ja.md)
+
+[決済先で注文を作成](#orders) · [決済通知を検証](#notifications) · [返金を要求](#refunds)
 
 [WeChat JSAPI 決済](#wechat-jsapi-flow) · [Alipay モバイル Web 決済](#alipay-wap-flow)
 
@@ -79,14 +81,13 @@ export async function startPayment(orderData: PaymentOrder) {
 }
 ```
 
-
 <a id="機能"></a>
 
 <a id="api-reference"></a>
 
 ## API リファレンス
 
-各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。引数の詳細な既定値と高度な制約は中国語の対応節を参照してください。
+各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。
 
 <a id="providers"></a>
 
@@ -122,6 +123,31 @@ function installProvider(provider: PaymentProvider) {
 }
 // 未登録の not-registered を検索する。結果は undefined。
 payment.getProvider('not-registered') // undefined
+```
+
+#### 利用例：決済用 HTTP 契約を接続する
+
+```ts
+import { payment } from '@h-ai/payment'
+import { apiClient } from '@h-ai/api-client'
+import { apiContract } from '@h-ai/api-contract'
+
+const contract = apiContract.create({ payment: apiContract.payment })
+const api = apiClient.create(contract)
+const initialized = await api.init({ baseUrl: 'https://api.example.com/api/v1' })
+if (!initialized.success)
+  throw new Error(initialized.error.message)
+try {
+  const order = await api.payment.orders.create({
+    provider: 'alipay', amount: 100,
+    description: 'Demo', tradeType: 'h5',
+  })
+  if (!order.success)
+    throw new Error(order.error.message)
+}
+finally {
+  await api.close()
+}
 ```
 
 <a id="orders"></a>
@@ -246,6 +272,17 @@ async function refundWeChatOrder(orderNo: string, refundNo: string) {
 }
 ```
 
+#### 利用例：返金確定前に Alipay の業務応答を確認する
+
+```typescript
+const refund = await payment.refund('alipay', { orderNo: 'ORDER_1', refundNo: 'REFUND_1', amount: 100 })
+if (refund.success && refund.data.status === 'success') {
+}
+const closed = await payment.closeOrder('alipay', 'ORDER_2')
+if (closed.success) {
+}
+```
+
 <a id="notifications"></a>
 
 ### 決済通知の検証：`payment.handleNotify`
@@ -327,6 +364,10 @@ export function alipayNotification(
 ```
 
 WeChat と Stripe にも業務データのコミット後に応答します。WeChat は HTTP 200 または 204、Stripe は HTTP 2xx を受理します。モジュールは署名付き Stripe イベントを、アカウントとモードごとに保存されたセッション ID、注文、金額、通貨と照合します。セッション記録が未確定の場合や業務処理が失敗した場合は 2xx 以外を返し、Stripe の再送を待ちます。Checkout が完了しても `pending` のことがあり、履行は `paid` のときに行います。
+
+**全ノードで通知を検証**　`Wechatpay-Serial` で信頼する WeChat 鍵を選択し、切り替え時は新旧の鍵を全ノードに配布します。元の本文と加盟店、注文、通貨、金額を確認してから履行を確定します。リダイレクトは画面への復帰に使います。
+
+Payment の前に共有 RelDB を初期化します。Stripe の操作は `hai_payment_stripe_operations` に保存されます。結果が不明なら予約を残し、DB 時刻で 23 時間以内に限って同じキーと引数で再試行します。経過後は Stripe と照合してから記録を修復します。返金の `processing` は処理中です。Audit が有効な場合、監査の保存失敗は警告として記録され、決済の成功は変わりません。
 
 <a id="browser-payment"></a>
 
@@ -441,3 +482,42 @@ Alipay は画面復帰とは別に `notifyUrl` へフォーム通知を POST し
 ### 必要な HTTP 契約を有効にする
 
 共有の注文終了操作に `provider` と `orderNo` を渡します。ホストはセッションを認可し、チャネルと加盟店注文番号を信頼できる注文記録と照合します。 [エンドポイントと項目](api-contract.ja.md#http-contract-extensions)
+
+<a id="errors"></a>
+
+## エラー処理
+
+`data` の参照前に `success` を確認し、`error.code` を公開定数のコードと比較します。主な例を示します。
+
+| 定数 | コード | 意味 |
+| --- | --- | --- |
+| `HaiPaymentError.CREATE_ORDER_FAILED` | `hai:payment:001` | 注文作成失敗 |
+| `HaiPaymentError.NOT_INITIALIZED` | `hai:payment:010` | 初期化が必要 |
+| `HaiPaymentError.PROVIDER_NOT_FOUND` | `hai:payment:030` | 未登録のプロバイダー |
+| `HaiPaymentError.INVALID_AMOUNT` | `hai:payment:040` | 金額が不正 |
+| `HaiPaymentError.UNSUPPORTED_TRADE_TYPE` | `hai:payment:041` | 未対応の決済方式 |
+| `HaiPaymentError.NOTIFY_VERIFY_FAILED` | `hai:payment:050` | 通知検証失敗 |
+| `HaiPaymentError.NOTIFY_PARSE_FAILED` | `hai:payment:051` | 通知の解析失敗 |
+| `HaiPaymentError.CONFIG_ERROR` | `hai:payment:070` | 設定エラー |
+
+#### 利用例：再試行前に決済先と金額を確認する
+
+```typescript
+import { HaiPaymentError, payment } from '@h-ai/payment'
+
+const orderInput: Parameters<typeof payment.createOrder>[1] = {
+  orderNo: 'ORD-ERROR-1', amount: 100, description: 'Demo', tradeType: 'h5',
+  notifyUrl: 'https://api.example.com/payment/notify/alipay',
+}
+const result = await payment.createOrder('alipay', orderInput)
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiPaymentError.INVALID_AMOUNT.code:
+      break
+    case HaiPaymentError.PROVIDER_NOT_FOUND.code:
+      break
+    case HaiPaymentError.CREATE_ORDER_FAILED.code:
+      break
+  }
+}
+```

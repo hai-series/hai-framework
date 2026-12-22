@@ -24,9 +24,16 @@ pnpm add @h-ai/cache
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/cache.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作                 | 入口                      | 詳細                                                         |
+| -------------------- | ------------------------- | ------------------------------------------------------------ |
+| 値と有効秒数を設定   | `cache.kv.set`            | [使い方](../../docs/usage/function/cache.ja.md#values)       |
+| キャッシュミスを判定 | `cache.kv.get`            | [使い方](../../docs/usage/function/cache.ja.md#values)       |
+| 同時書き込みを調整   | `cache.lock.acquire`      | [使い方](../../docs/usage/function/cache.ja.md#locks)        |
+| Redis から再開       | `cache.createRedisReplay` | [使い方](../../docs/usage/function/cache.ja.md#redis-replay) |
 
-専用接続で[短期間の Redis Streams 再生](../../docs/usage/function/cache.ja.md#redis-replay)を行えます。
+`keyPrefix` は Redis 接続に設定し、`ex` は書き込みごとに秒で指定します。条件を満たさない書き込みでは `success: true` でも `data: false` が返ります。
+
+[全 API・引数・利用例](../../docs/usage/function/cache.ja.md#api-reference)
 
 ## データ構造
 

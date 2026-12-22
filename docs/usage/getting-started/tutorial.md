@@ -4,6 +4,8 @@
 
 [English](tutorial.en.md) · [日本語](tutorial.ja.md)
 
+**已有项目**　继续使用 `my-app`。下文的 `order-console` 对应 `my-app`，`orderConsoleContract` 对应 `myAppContract`。服务仍在运行时，直接[核对账号](create.md#first-run-check)。
+
 <a id="first-order"></a>
 
 ## 先跑通一单

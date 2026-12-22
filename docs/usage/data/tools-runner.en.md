@@ -1,8 +1,8 @@
 # @h-ai/tools-runner Data Structures
 
-[简体中文](tools-runner.md) · [日本語](tools-runner.ja.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.en.md)
 
-[Module README](../../../packages/tools-runner/README.md) · [Configuration](../configuration/tools-runner.en.md) · [API reference](../function/tools-runner.en.md)
+[Quick start](../function/tools-runner.en.md#quick-start) · [API reference](../function/tools-runner.en.md#api-reference) · [Configuration](../configuration/tools-runner.en.md)
 
 Tools Runner creates no tables and has no cache keys of its own. It turns each tool call into a **Runner job**, so all data lands in Runner's four tables. It keeps only two runtime objects:
 
@@ -126,8 +126,6 @@ A handler may call `context.emit` for progress; on failure the service writes a 
 After `inspect(receipt, context, { after: 0 })` reads sequence `1`, pass `next` (`1`) to the next call; each page returns at most 100 events. With no more events the page is empty and keeps the cursor. Custom tools can also emit business events such as `{ "type": "progress", "percent": 50 }`, and clients resume with the same cursor. `createdAt` is the database write time in milliseconds.
 
 On failure, read `status`/`failure` first, then the `tool-error` event: `code` and `httpStatus` classify the tool error, and `traceId` aligns with logs. Authorization denial can happen at both submit and execute; both return `FORBIDDEN`.
-
-<a id="size-and-retention"></a>
 
 ## Size and retention
 

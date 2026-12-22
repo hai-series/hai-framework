@@ -1,8 +1,8 @@
 # @h-ai/reldb データ構造
 
-[简体中文](reldb.md) · [English](reldb.en.md)
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/reldb.ja.md) · [API リファレンス](../function/reldb.ja.md)
+[最小例](../function/reldb.ja.md#quick-start) · [API 一覧](../function/reldb.ja.md#api-reference) · [設定](../configuration/reldb.ja.md)
 
 アプリが注文を照会すると、RelDB は現在の接続で SQL を実行し、アプリが定義した列を返します。テーブル、制約、保持期間はテーブルを定義したアプリやモジュールが管理します。
 

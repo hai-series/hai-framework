@@ -1,8 +1,8 @@
 # @h-ai/api-client Data Structures
 
-[简体中文](api-client.md) · [日本語](api-client.ja.md)
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.en.md)
 
-[Data structures index](README.en.md) · [Module configuration](../configuration/api-client.en.md) · [API reference](../function/api-client.en.md)
+[Quick start](../function/api-client.en.md#quick-start) · [API reference](../function/api-client.en.md#api-reference) · [Configuration](../configuration/api-client.en.md)
 
 The client writes login credentials to the application's chosen `TokenStorage`, returns endpoint responses to callers, and sends request summaries to subscribers. It creates no database tables, cache keys, or data files. [IAM](iam.en.md) stores server sessions and business modules store their own records. The application decides whether to retain endpoint results and request summaries.
 

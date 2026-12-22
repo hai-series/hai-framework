@@ -1,8 +1,14 @@
 # 数据库、缓存、文件与文本配置
 
+[简体中文](data.md) · [English](data.en.md) · [日本語](data.ja.md)
+
+[数据库类型与地址](#database) · [缓存与共享状态](#shared-cache) · [文件存储与临时签名](#private-files) · [AI 文本清洗与分块文件设置](#text)
+
 [配置手册](README.md) · [实际写读、事务和清理流程](../development/data.md)
 
 先按数据的使用范围选择后端。开发可使用 SQLite、`memory`、`local`；生产即使只有一个应用实例，也要按框架共享状态要求使用 PostgreSQL/MySQL、Redis 和共享文件后端。连接成功只证明能访问，不证明权限、备份、并发和恢复策略正确。
+
+<a id="database"></a>
 
 ## 数据库类型与地址
 
@@ -62,6 +68,8 @@ mysql: { charset: utf8mb4 }
 
 输入是目标数据库连接与有限队列预算；正常查询输出数据库结果，连接耗尽且超过等待期限时返回失败，不无限排队。TLS 连接需要目标证书和主机名匹配；私有 CA 通过 `ssl.ca` 提供 PEM 内容。不要把 PostgreSQL 的 `pool.min` 或 `ssl: require` 复制到这里。
 
+<a id="shared-cache"></a>
+
 ## 缓存与共享状态
 
 位置：`config/_cache.yml`。`type` 无默认，`memory` 仅开发/显式测试；会话、限流、锁和幂等状态在生产使用 Redis。
@@ -99,6 +107,8 @@ sentinel:
 ```
 
 Cluster 则填写 `cluster: [{ host: redis-a.internal.example, port: 6379 }]`，每项都是启动发现节点；不要同时混配两种拓扑。写入键 `probe`、设定短 TTL 后应能读回值，到期后读到未命中；完成一次受控主从切换后再核对相同业务流程。前缀只组织键，不是隔离不同用户权限的措施。
+
+<a id="private-files"></a>
 
 ## 文件存储与临时签名
 
@@ -194,6 +204,8 @@ prefix: private
 
 看到提示时，先回下载页面重新获取链接。重复失败时，管理员检查生效的 `HAI_STORAGE_PUBLICENDPOINT` 是否指向浏览器可访问的对象存储入口或已挂载的存储代理。调整后重新生成链接，并验证文件响应为 200、分段下载为 206。引入新代理规则的现有部署使用完整交付包更新。独立运行的静态 Web 镜像使用更新后的 CLI 模板重新构建。
 
+
+<a id="text"></a>
 
 ## AI 文本清洗与分块文件设置
 

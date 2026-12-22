@@ -24,7 +24,13 @@ pnpm add @h-ai/vecdb
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/vecdb.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作                         | 入口                      | 詳細                                                        |
+| ---------------------------- | ------------------------- | ----------------------------------------------------------- |
+| 次元と距離尺度を指定         | `vecdb.collection.create` | [使い方](../../docs/usage/function/vecdb.ja.md#collections) |
+| メタデータ付きベクトルを保存 | `vecdb.vector.upsert`     | [使い方](../../docs/usage/function/vecdb.ja.md#vectors)     |
+| 文書 ID を検索               | `vecdb.vector.search`     | [使い方](../../docs/usage/function/vecdb.ja.md#vectors)     |
+
+[全 API・引数・利用例](../../docs/usage/function/vecdb.ja.md#api-reference)
 
 ## データ構造
 

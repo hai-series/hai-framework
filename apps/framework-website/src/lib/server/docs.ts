@@ -40,7 +40,7 @@ function escapeAttribute(value: string): string {
 }
 
 function plainText(value: string): string {
-  return value.replace(/<[^>]*>/g, '').replace(/[`*_]/g, '').replace(/&(?:amp|lt|gt|quot|#39);/g, ' ').trim()
+  return value.replace(/<[^>]*>/g, '').replace(/[`*]/g, '').replace(/&(?:amp|lt|gt|quot|#39);/g, ' ').trim()
 }
 
 function headingSlug(value: string): string {
@@ -182,7 +182,9 @@ export async function getDocument(file: string, base: string, locale = docFileLo
     },
   })
   // 最终显示仍使用公共 MarkdownRenderer 的 HTML 消毒边界。
-  const html = await parser.parse(content)
+  // Marked 会将独立锚点包在段落内。先去掉这层段落，避免拆分后浏览器补全标签，
+  // 使静态 HTML 与客户端结构不同，刷新时丢失滚动位置。
+  const html = (await parser.parse(content)).replace(/<p>((?:<a id="[^"]+"><\/a>\s*)+)<\/p>/g, '$1')
   // 公共HTML消毒器不允许任意id；可信文档锚点由Svelte section属性承接，不放宽消毒边界。
   const sectionIds = new Set<string>()
   const sections = html.split(/(?=<h[1-6] id="|<a\s+id=["'])/).map((part) => {
@@ -232,23 +234,47 @@ export async function searchIndex(base: string, locale: DocLocale = 'zh-CN'): Pr
     docTitle(node, locale),
   ]))
   nodes.set('', navigation.locales[locale].title)
-  return Promise.all([
+  const pages = await Promise.all([
     ...nodes.entries(),
   ].map(async ([chapter, title]) => {
     const sources = chapters.get(chapter)
     const file = sources?.[locale] ?? sources?.['zh-CN']
-    if (!file)
+    const document = file && await getDocument(file, base, locale)
+    if (!document)
       throw new Error(`Missing documentation source: ${chapter}`)
-    const content = await readFile(path.join(usageRoot, file), 'utf8')
-    const sourceLocale = docFileLocale(file)
-    return {
-      title: sourceLocale === locale
-        ? content.split('\n').find(line => line.startsWith('# '))?.slice(2).trim() ?? title
+    const page = {
+      title: document.sourceLocale === locale
+        ? document.title
         : title,
-      href: docLink(file, base, locale),
-      text: content.replace(/<!--[\s\S]*?-->|!\[[^\]]*\]\([^)]*\)/g, '').replace(/[#`*_>|]/g, ' ').replace(/\s+/g, ' ').trim(),
-      sourceLocale,
-      partialTranslation: partialTranslation(content),
+      href: docLink(document.file, base, locale),
+      sourceLocale: document.sourceLocale,
+      partialTranslation: document.partialTranslation,
+      text: '',
     }
+    const entries = [page]
+    // 复用页面实际渲染的 ID，优先使用标题前的跨语言锚点。代码和表格归入所在小节。
+    let anchor: string | undefined
+    for (const section of document.sections) {
+      const heading = /^<h[23] [^>]*>(.*?)<\/h[23]>/.exec(section.html)
+        ?? (anchor
+          ? /^<h4 [^>]*>(.*?)<\/h4>/.exec(section.html)
+          : null)
+      if (heading && (anchor || section.id)) {
+        entries.push({
+          ...page,
+          title: `${page.title} · ${plainText(heading[1])}`,
+          href: `${page.href}#${anchor ?? section.id}`,
+          text: '',
+        })
+      }
+      const text = plainText(section.html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ')
+      if (text)
+        entries[entries.length - 1].text += ` ${text}`
+      anchor = !text && section.id && /^[a-z][a-z0-9-]+$/.test(section.id)
+        ? section.id
+        : undefined
+    }
+    return entries
   }))
+  return pages.flat()
 }

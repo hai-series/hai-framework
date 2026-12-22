@@ -1,14 +1,16 @@
 # @h-ai/runner 功能说明
 
-[English](runner.en.md) · [日本語](runner.ja.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/runner.md) · [数据结构](../data/runner.md)
+
+[提交月报](#tasks) · [清理手动保留的记录](#stored-inputs) · [核对代次与排空进度](#drain) · [核验未知任务](#reconciliation)
 
 Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行编号，处理器在后台领取任务并写入进度和结果。调用方可以断开连接，稍后拿着原编号或幂等键继续查询。单进程程序可直接执行可信的 TypeScript 或 JavaScript 处理器。需要隔离进程时，再为选定任务配置容器环境。
 
 本工程里已经有几处真实接入：`@h-ai/ai` 用它跑 ACP 会话、会话里的控制消息和 MCP 工具作业，`@h-ai/tools-runner` 用它跑业务工具调用。下面的说明都从这些场景出发，不另造演示业务。
 
 首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。想知道 `parentId`、`capacityClass`、`warmPool` 什么时候用，先看[工程里的五种任务形态](#task-kinds)。
-
-[模块 README](../../../packages/runner/README.md) · [配置](../configuration/runner.md) · [数据结构](../data/runner.md)
 
 <a id="module-dependencies"></a>
 
@@ -1141,25 +1143,53 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 
 成功时回执为 `status: 'unknown'` 且有 `reconciledAt`，意味着该任务占用的额度可以复用。核验失败时保留占用，按错误继续核对原节点和清理证据。是否补跑报表取决于业务系统是否已写入或发布原结果，按业务幂等规则决定。
 
-## 错误处理
+<a id="drain"></a>
 
-`HaiResult.success` 表示本次 API 调用有没有成功。`get()` 可以成功读到一个 `failed` 任务，`cancel()` 也可以成功记录一个仍在 `cancelling` 的任务。失败码由公开的 `HaiRunnerError` 导出。
+### 排空进程并检查容量 · `runner.nodes()`
 
-| 错误 | 常见场景与处理 |
-| --- | --- |
-| `NOT_INITIALIZED` | 尚未启动实例，或该操作在关闭期间不可用 |
-| `ALREADY_INITIALIZED` | 实例已启动，或初始化、关闭正在进行 |
-| `INVALID` | 参数、文件路径、配额组合或启动方式无效。按对应清单修正 |
-| `NOT_FOUND` | 环境未登记，或该主体读不到指定执行 |
-| `CONFLICT` | 同幂等键用于不同请求、重复登记、父任务不可用，或核验条件已变化 |
-| `UNAVAILABLE` | 依赖、执行引擎或持久存储不可用。排查原因后按原幂等键恢复 |
-| `CAPACITY` | 队列已满或请求资源超出允许上限 |
-| `LEASE_LOST` | 执行权失效或超过运行期限。检查任务状态；执行权失效时停止提交外部结果 |
-| `EVENT_LIMIT` | 单条事件大小、事件数量或累计载荷达到上限。按业务需要停止发送事件或结束处理器 |
-| `STORED_REQUEST_INVALID` | 存储的执行请求损坏或主体不一致。单条或整页读取失败，暂停回收并检查数据 |
-| `CLEANUP_UNCONFIRMED` | 清理期限已到或无法确认资源停止。查任务状态，必要时在原节点核验 |
+以下调用都要求 Runner 已初始化。只有执行节点能发起本地排空。
 
-## 监控和复测并发容量
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `runner.drain()` | 停止领取新顶层任务，等待在途领取结束 | 无参数 | `Promise<HaiResult<void>>` 提交专用节点调用失败 | `await runner.drain()` |
+| `runner.isDraining` | 查看本地排空标记 | 只读属性 | `boolean` | `runner.isDraining` |
+| `runner.nodes()` | 按代次查有效心跳 | 无参数，同一执行库 | `Promise<HaiResult<RunnerNode[]>>` | `await runner.nodes()` |
+| `runner.stats()` | 共享库积压和本实例清理统计 | 无参数，低频采样 | `Promise<HaiResult<RunnerStats>>` | `await runner.stats()` |
+
+#### 场景：确认进程是否可以关闭
+
+在待下线的执行进程调用，传入此前确认的 [节点心跳](../data/runner.md#table-hai-runner-nodes) 中的节点名和代次。
+
+```ts
+import { core } from '@h-ai/core'
+import { runner } from '@h-ai/runner'
+
+export async function checkWorkerDrain(nodeId: string, generation: string) {
+  // 通知本实例停止领取新的顶层任务。失败时停止本次判断并交回错误。
+  const drained = await runner.drain()
+  if (!drained.success)
+    return drained
+
+  // 查询仍有心跳的执行进程。读取失败时无法判断在途任务是否已经结束。
+  const nodes = await runner.nodes()
+  if (!nodes.success)
+    return nodes
+
+  // 只检查目标代次。找不到它时保留未知状态，交给运维核对。
+  const target = nodes.data.find(node => node.nodeId === nodeId && node.generation === generation)
+  if (!target)
+    return core.ok('unknown' as const)
+
+  // 目标代次已排空且在途数为零时，宿主才进入关闭步骤。
+  return core.ok(target.draining && target.active === 0 ? 'ready' : 'waiting')
+}
+```
+
+先检查 `success`。查询失败就暂停下线。三个字符串是示例函数的判断结果，见[滚动升级](../operations/nodes.md)。
+
+### 监控和复测并发容量
 
 管理端低频调用 `runner.stats()`，检查执行、事件、累计事件字节和附加幂等键数量，关注未核验记录、最老排队及最早应清理时间（毫秒时间戳）。cleanup 只累计本实例清理的条数、失败次数和有效批次耗时，perSecond 是按耗时折算的处理速度。PostgreSQL 还报告各表与索引的分配空间和估算死元组数。随行数对照增长趋势排查膨胀。统计会扫描表，不要放进轮询。每批最多清理 128 条执行及关联数据，写入密集时可能推迟，持续积压时先检查写入量和数据库锁，再评估缩短保留期。
 
@@ -1183,6 +1213,24 @@ i7-12700K，20 逻辑核，32 GB，Node 26.13.1，Docker PostgreSQL 16.15。独�
 | 100 | baseline | 3.12 | 29567 / 40483 / 43491 | 251.41 / 1017.54 / 1370.03 | 2.73 / 325.17 / 866.48 | 0.05 / 0.14 / 1.15 | 27934 | 6 | 40195 | 3687 | 253645 | 463 / 304894103 |
 | 100 | tuned | 12.82 | 7175 / 9861 / 10096 | 44.74 / 291.32 / 519.84 | 1.35 / 74.68 / 265.92 | 0.09 / 0.19 / 1.43 | 3426 | 6 | 9974 | 2441 | 110561 | 448 / 32408000 |
 
-## 不停掉旧任务的滚动升级
+### 不停掉旧任务的滚动升级
 
-在待下线的执行进程调用 `await runner.drain()`，检查成功后用 `runner.isDraining` 确认。正在领取的任务可以完成领取。此后只接收控制消息，释放空闲预热，继续续租、响应取消和结算。管理端调用 `await runner.nodes()`，根据 nodeId 和 generation 查找该进程。等 active 为 0 再调用 `runner.close()`，提前关闭会取消任务。slots 按节点汇总，相同节点名的多代进程共享额度，未核验占位仍消耗容量。心跳消失只能说明超过租约时间，不能证明资源已释放。
+[排空、关闭与核验](../operations/nodes.md)
+
+## 错误处理
+
+`HaiResult.success` 表示本次 API 调用有没有成功。`get()` 可以成功读到一个 `failed` 任务，`cancel()` 也可以成功记录一个仍在 `cancelling` 的任务。失败码由公开的 `HaiRunnerError` 导出。
+
+| 错误 | 常见场景与处理 |
+| --- | --- |
+| `NOT_INITIALIZED` | 尚未启动实例，或该操作在关闭期间不可用 |
+| `ALREADY_INITIALIZED` | 实例已启动，或初始化、关闭正在进行 |
+| `INVALID` | 参数、文件路径、配额组合或启动方式无效。按对应清单修正 |
+| `NOT_FOUND` | 环境未登记，或该主体读不到指定执行 |
+| `CONFLICT` | 同幂等键用于不同请求、重复登记、父任务不可用，或核验条件已变化 |
+| `UNAVAILABLE` | 依赖、执行引擎或持久存储不可用。排查原因后按原幂等键恢复 |
+| `CAPACITY` | 队列已满或请求资源超出允许上限 |
+| `LEASE_LOST` | 执行权失效或超过运行期限。检查任务状态；执行权失效时停止提交外部结果 |
+| `EVENT_LIMIT` | 单条事件大小、事件数量或累计载荷达到上限。按业务需要停止发送事件或结束处理器 |
+| `STORED_REQUEST_INVALID` | 存储的执行请求损坏或主体不一致。单条或整页读取失败，暂停回收并检查数据 |
+| `CLEANUP_UNCONFIRMED` | 清理期限已到或无法确认资源停止。查任务状态，必要时在原节点核验 |

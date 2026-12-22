@@ -1,8 +1,10 @@
 # @h-ai/serv 設定
 
-[简体中文](serv.md) · [English](serv.en.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.ja.md)
 
-[設定ハンドブック](README.ja.md) · [API リファレンス](../function/serv.ja.md) · [データ構造](../data/serv.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
+[最小例](../function/serv.ja.md#quick-start) · [API 一覧](../function/serv.ja.md#api-reference) · [データ構造](../data/serv.ja.md) · [設定項目と担当](#configuration-fields)
+
+[注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
 <a id="configuration-entry"></a>
 
@@ -10,7 +12,7 @@
 
 CLI で生成した独立 API サービスは、Core で `config/_serv.yml` を読み込み、`ServConfigSchema` で検証します。サーバーは `http`、`cors`、有効な `transport` を `serv.createApp()` に渡します。通信暗号化にはサーバーの鍵リングと共有鍵レジストリも必要です。A2A やリアルタイム音声を有効にするときは、対応する AI、IAM、業務認可の処理をアプリから渡します。 解決済みの `server.host` と `server.port` を `serv.listen()` に渡して待ち受けを開始します。 [アプリファクトリーの引数](../function/serv.ja.md#host-options)
 
-Core で読み込むときは、`HAI_SERV_<フィールドパス>` が YAML を上書きできます。たとえば、`HAI_SERV_HTTP_APIPREFIX` は `http.apiPrefix`、`HAI_SERV_TRANSPORT_MAXREQUESTAGESECONDS` は `transport.maxRequestAgeSeconds` に対応します。同じ設定元ではオブジェクト全体を適用した後、個別の項目で上書きします。優先順位はプロセス環境、モード別の非公開ファイル、共通の非公開ファイル、モード別の公開ファイル、基礎の環境ファイルの順です。設定を実際に読み込み、利用先に渡す処理はアプリにあります。 [設定元と優先順位（中国語）](runtime.md#配置从哪里来)
+Core で読み込むときは、`HAI_SERV_<フィールドパス>` が YAML を上書きできます。たとえば、`HAI_SERV_HTTP_APIPREFIX` は `http.apiPrefix`、`HAI_SERV_TRANSPORT_MAXREQUESTAGESECONDS` は `transport.maxRequestAgeSeconds` に対応します。同じ設定元ではオブジェクト全体を適用した後、個別の項目で上書きします。優先順位はプロセス環境、モード別の非公開ファイル、共通の非公開ファイル、モード別の公開ファイル、基礎の環境ファイルの順です。設定を実際に読み込み、利用先に渡す処理はアプリにあります。 [設定元と優先順位（中国語）](runtime.ja.md#sources)
 
 生成した独立 API と Fullstack のサーバーは、それぞれの `_serv.yml` で待ち受け先、API プレフィックス、プロキシ、CORS、有効な通信暗号化の設定を環境変数に対応付けています。登録したスキーマで任意項目も上書きできます。たとえば `HAI_SERV_TRANSPORT_ROUTEPLAINTEXTBYTES` には JSON のパスマップを指定します。`http.docs.requireAuth` は docs オブジェクトを有効にしたときに適用されます。変更後はサーバーを再起動し、ゲートウェイのルートやプローブを変更した場合はデプロイ設定も更新します。
 
@@ -61,7 +63,7 @@ server:
 
 ドキュメントページ、OpenAPI JSON、Scalar スクリプトには個別のパスを使用し、登録済みの GET または HEAD 契約パスと重複しないようにします。同一パスの競合はハンドラーの組み立て時に拒否されます。
 
-`serv.createRuntimeSecurityPolicy()` を使う生成プロジェクトでは、本番環境の OpenAPI JSON とドキュメントを無効にします。公開範囲には Core の環境設定、プロキシのルート、プローブの設定も影響します。 [デプロイとドキュメントのパス（中国語）](http.md#serv监听和路由)
+`serv.createRuntimeSecurityPolicy()` を使う生成プロジェクトでは、本番環境の OpenAPI JSON とドキュメントを無効にします。公開範囲には Core の環境設定、プロキシのルート、プローブの設定も影響します。 [デプロイとドキュメントのパス（中国語）](http.ja.md#listen)
 
 <a id="docs-health-example"></a>
 
@@ -137,7 +139,7 @@ http:
             end: '18:00'
 ```
 
-`reports:read` 権限を持つ監査担当者でサインインし、時間帯の内外で `GET /api/v1/reports/current` を実行します。時間帯内は 200、時間帯外の新規リクエストは 403 になります。運用担当者が独立して管理する場合は、ポリシーオブジェクトを別の YAML ファイルに保存して `http.access.file` で参照します。 [ポリシーの別ファイル管理（中国語）](request-access.md#4-运维人员携带独立-yaml-交付)
+`reports:read` 権限を持つ監査担当者でサインインし、時間帯の内外で `GET /api/v1/reports/current` を実行します。時間帯内は 200、時間帯外の新規リクエストは 403 になります。運用担当者が独立して管理する場合は、ポリシーオブジェクトを別の YAML ファイルに保存して `http.access.file` で参照します。 [ポリシーの別ファイル管理（中国語）](request-access.ja.md#file)
 
 <a id="http-rate-limit"></a>
 
@@ -343,4 +345,4 @@ audio:
 
 ## 設定の反映と確認
 
-再起動後に、利用者がアクセスするドメインからヘルスチェック、認証、API ルートを確認します。プロキシが伝えた信頼できるアドレス、ブラウザーのプリフライト、鍵交換の順に確認します。公開プロキシのパスやコンテナーのプローブを変更した場合は、デプロイ設定も更新します。 [アクセス制御と接続元（中国語）](request-access.md)
+再起動後に、利用者がアクセスするドメインからヘルスチェック、認証、API ルートを確認します。プロキシが伝えた信頼できるアドレス、ブラウザーのプリフライト、鍵交換の順に確認します。公開プロキシのパスやコンテナーのプローブを変更した場合は、デプロイ設定も更新します。 [アクセス制御と接続元（中国語）](request-access.ja.md)

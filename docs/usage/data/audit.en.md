@@ -1,8 +1,8 @@
 # @h-ai/audit Data Structures
 
-[简体中文](audit.md) · [日本語](audit.ja.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/audit.en.md) · [API reference](../function/audit.en.md)
+[Quick start](../function/audit.en.md#quick-start) · [API reference](../function/audit.en.md#api-reference) · [Configuration](../configuration/audit.en.md)
 
 When a user reads an order, Audit records the actor, target, outcome, and time. Operators can find matching events, export a time range, or apply a policy that limits deletion.
 

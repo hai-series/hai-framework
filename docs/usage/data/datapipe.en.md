@@ -1,10 +1,10 @@
 # @h-ai/datapipe Data Structures
 
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.en.md)
+
+[Quick start](../function/datapipe.en.md#quick-start) · [API reference](../function/datapipe.en.md#api-reference) · [Configuration](../configuration/datapipe.en.md)
+
 <a id="datapipe-data"></a>
-
-[简体中文](datapipe.md) · [日本語](datapipe.ja.md)
-
-[Data reference index](README.en.md) · [Configuration](../configuration/datapipe.en.md) · [API reference](../function/datapipe.en.md)
 
 When an application imports a document, Datapipe returns ordered chunks and processing statistics. The caller chooses where to store or index the chunks.
 

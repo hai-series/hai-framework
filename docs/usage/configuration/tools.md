@@ -1,10 +1,10 @@
 # @h-ai/tools 配置
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.md)
+
+[最小接入](../function/tools.md#quick-start) · [接口参考](../function/tools.md#api-reference) · [数据结构](../data/tools.md) · [配置项与归属](#configuration-fields)
+
 <a id="h-aitools-文件配置"></a>
-
-[English](tools.en.md) · [日本語](tools.ja.md)
-
-[配置索引](README.md) · [功能说明](../function/tools.md) · [数据结构](../data/tools.md)
 
 <a id="configuration-entry"></a>
 
@@ -18,7 +18,7 @@
 
 ## 工厂选项与服务配置
 
-产物工厂的 `maxArtifactBytes` 可设置为正整数，默认 1,048,576 字节。它限制创建、编辑和读取的 UTF-8 正文体积。 [配置和分页读取示例](../function/tools.md#artifact-byte-limit)
+将 `maxArtifactBytes` 传给文件工厂。详见[字节限制与分页读取](../function/tools.md#artifact-byte-limit)
 
 <a id="local-service"></a>
 <a id="job-environments"></a>

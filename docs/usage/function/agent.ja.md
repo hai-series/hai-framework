@@ -1,6 +1,10 @@
 # Hai Agent API リファレンス
 
-[設定](../configuration/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/agent.ja.md) · [データ構造](../data/agent.ja.md)
+
+[Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
 
 Hai Agent は、サインインしたユーザーがタスクを作り、管理対象の Agent とやり取りし、ツールの要求と成果物を確認する SvelteKit のワークベンチです。
 
@@ -41,7 +45,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `GET /`、`POST /?/login`、`POST /?/logout` | サインイン、登録、サインアウト | `username` は 3～100 文字、`password` は 1～128 文字。登録が有効なら `operation=signup`。 | 成功時にリダイレクト。サインアウトを確認できなければ、元のセッションで再試行できます。 | ホームのフォームを操作します。 |
 | `GET /api/workspace` | 現在の主体で利用できる設定を取得 | クエリなし。 | `HomeView`。個人設定、Agent、プロジェクト、ツール、スキル、音声の利用可否。 | `fetch(workspaceUrl)` |
@@ -71,7 +75,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `POST /api/workspace`、`send` | ターン送信 | `task` と `turn` は UUID。`text` は 1～24,000 文字、`knowledge/files/skills` は最大 6/8/8 件で既定は空。`memory` の省略時は個人設定に従います。 | `AgentTurn`、受理後は `receipt`。応答が途切れた場合は同じタスクから元の送信を照合します。 | `{type:'send',task:taskId,turn:crypto.randomUUID(),text:'リリースノートを確認'}` |
 | `GET /api/workspace?task=…&after=0&offset=0&latest=1` | タスクの再読込とイベントの続き | タスク UUID。`after` は 0～100,000、`offset` は 0～10,000、ともに既定は 0。`latest=1` の場合、最新ターンだけを返します。 | `{task,turns,events}`。実行中イベントは最大 100 件。 | 最後の `sequence` を次回の `after` に使います。 |
@@ -107,7 +111,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `GET /api/workspace?pane=…` | リソースまたはルールの取得 | `pane=knowledge/memory/files/artifacts/permissions`。添付と成果物は `cursor`、記憶は `query` を使用できます。 | リソースのページ、ナレッジと文書、記憶、またはルール。 | `GET /api/workspace?pane=artifacts` |
 | `POST /api/workspace`、multipart `file` | 非公開の添付をアップロード | 空でないファイル、最大 8 MiB、名前は最大 128 文字。 | リソース ID とメタデータ。無効なファイルは `file-type`。 | 入力欄からファイルを選びます。 |
@@ -127,7 +131,7 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `POST /api/workspace`、`personal` | 既定値と記憶の保存方針を変更 | `preferences` の `agentId/voice/preference` は空、`mode` は `auto`、`memoryRead` は `false`、`memoryWrite=none/confirm/on-success` は `confirm` が既定です。 | 個人設定を保存し、次の新規タスクに Agent と記憶の既定を反映します。 | 個人設定で保存します。 |
 | `POST /api/workspace`、`memory-add/edit/remove/confirm` | 本人の記憶の管理 | 追加・編集の `text` は 1～4,000 文字。編集・削除は項目 `id`、確定は提案 `id` と真偽値 `save`。 | 追加、変更、削除または提案を解決します。 | `{type:'memory-confirm',id:proposalId,save:true}` |

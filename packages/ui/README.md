@@ -26,31 +26,18 @@ pnpm add @h-ai/ui
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/ui.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务 | 调用入口 | 专节 |
+| --- | --- | --- |
+| 绑定表单字段 | `Input` | [用法](../../docs/usage/function/ui.md#forms) |
+| 显示可分页列表 | `DataTable` | [用法](../../docs/usage/function/ui.md#tables) |
+| 显示 Markdown | `MarkdownRenderer` | [用法](../../docs/usage/function/ui.md#documents) |
+| 查组件用法与示例 | `Button` | [用法](../../docs/usage/function/ui.md#component-catalog) |
 
-从[组件图鉴](../../docs/usage/function/ui.md#component-catalog)浏览每个公开组件的用途、Svelte 用法和截图。
-
-[主题切换](../../docs/usage/function/ui.md#theme)支持通过现有选择器应用浅色液态玻璃主题（`liquid-glass`）并保存偏好。宿主可通过 `ThemeSelector` 的 `themeIds` 限定可选的内置主题。
-
-[工具与产物工作台](../../docs/usage/function/ui.md#工具与产物工作台)提供参数表单、示例、任务进度、文档编辑、版本冲突与媒体预览；应用只需连接已授权的读写和执行回调。
-
-[ACP 交互控件](../../docs/usage/function/ui.md#acp-controls)从 `@h-ai/ui/acp` 或原 AI 场景入口导入，支持遮罩字段、受控外跳、懒加载、只读审批和计划操作。可渲染智能体思考、工具状态、文件差异、终端输出、任务计划、授权和询问，并提供会话、命令、配置与停止任务的操作入口。宿主负责提供当前数据、处理回调和落实权限。
-
-[Markdown 代码块](../../docs/usage/function/ui.md#markdown-parse-options)支持长行折行和单行 JSON 缩进预览。复制代码时使用显示文本，运行代码仍使用原文。
-
-[脑图编辑器](../../docs/usage/function/ui.md#component-aimindmapeditor)支持批量加标签、移动和复制分支。旧图可直接打开，保存时请保留整份 `mind/v1` 数据。
+[全部接口、参数与示例](../../docs/usage/function/ui.md#api-reference)
 
 <a id="代码工作区"></a>
 
 [代码工作区](../../docs/usage/function/ui.md#代码工作区)
-私有 Markdown 可使用 [图片策略与源码选区](../../docs/usage/function/ui.md#private-document-media)控制网络图片并定位用户选择的原文。
-
-
-[调度输入](../../docs/usage/function/ui.md#schedule-input)复用日期选择器和时分下拉框（小时 00–23、分钟 00–59），支持 IANA 时区、分钟精度和五段 Cron。
-
-[预览已授权文件](../../docs/usage/function/ui.md#file-preview)
-
-从 `@h-ai/ui/ag-ui` 导入 AG-UI 的 `AssistantMessage`、`ActivityMessage` 类型和 `ActivitySnapshotEventSchema`。该入口可在浏览器和服务端使用，应用可以据此为已有消息流加入结构化图表。 [AG-UI](../../docs/usage/function/ui.md#ag-ui-messages)
 
 ## 数据结构
 

@@ -1,8 +1,10 @@
 # @h-ai/scheduler 功能说明
 
-[English](scheduler.en.md) · [日本語](scheduler.ja.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.md)
 
-[模块配置](../configuration/scheduler.md) · [数据结构](../data/scheduler.md)
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/scheduler.md) · [数据结构](../data/scheduler.md)
+
+[登记日结任务](#task-definitions) · [手动执行](#execution) · [补写执行日志](#recovery)
 
 Scheduler 在 Node.js 服务中定时或手动运行任务。执行方式有三种：调用 HTTP 接口、运行受信任的 JavaScript，或调用应用的 `onTaskExecute`。各节点通过共享 RelDB 数据库协调。
 

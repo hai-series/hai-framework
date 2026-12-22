@@ -1,8 +1,10 @@
 # @h-ai/storage API リファレンス
 
-<!-- translation: partial -->
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.ja.md)
 
-[原文（中国語）](storage.md) · [設定](../configuration/storage.ja.md) · [データ構造](../data/storage.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/storage.ja.md) · [データ構造](../data/storage.ja.md)
+
+[キーを指定して保存](#files) · [一覧を取得](#directories) · [一時アップロード URL を発行](#signed-urls)
 
 <a id="module-dependencies"></a>
 
@@ -65,7 +67,6 @@ finally {
 
 `ready` が表示されます。Storage を閉じた後で、この例が作った一時ディレクトリを消します。常駐アプリでは起動時に永続ディレクトリまたは S3 バケットへ接続し、停止時に解放します。 [ストレージ設定](../configuration/storage.ja.md)
 
-
 ブラウザーの例では API Client を直接インポートします。フロントエンドのプロジェクトに両方のパッケージをインストールします。
 
 ```sh
@@ -99,7 +100,7 @@ export async function uploadImage(key: string, file: File) {
 
 ## API リファレンス
 
-各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。引数の詳細な既定値と高度な制約は中国語の対応節を参照してください。
+各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。
 
 モジュールの import は入門例と同じです。サーバーのファイル、ディレクトリー、署名操作は初期化成功後、終了前に実行します。`storage.checksum` と `storage.client` は初期化不要です。HaiResult を返す呼び出しでは success を確認し、失敗時は元の結果を返して、成功時だけ data を読みます。関数宣言のない例はアプリの非同期業務関数内の断片です。独立したテストデータと明示した後片付けを使います。
 
@@ -137,11 +138,17 @@ if (!closeResult.success)
 
 取得したストリームは読み切るか中止します。一括削除失敗時は再試行の前に error.ext.deleteMany を確認してください。結果が不明でも削除済みの場合があります。
 
-未翻訳：ストリーム整合性、一括削除の復旧、外部アップロードの手順。[中国語の該当節](storage.md#api-reference)を参照してください。
+#### 利用例：バックエンドの切り替え前に終了失敗を処理する
 
-<a id="download-authorization"></a>
+```ts
+const closed = await storage.close()
+if (!closed.success) {
+  const retried = await storage.close()
+  if (!retried.success)
+    throw new Error(retried.error.message)
+}
+```
 
-[引数と手順の詳細](storage.md#connection)
 
 <a id="files"></a>
 
@@ -278,7 +285,39 @@ S3 の `file.put()` は、その書き込みのバイト数と指定したメタ
 
 Local ストレージでは、`file.head()` と `file.copy()` がファイルの識別情報に対応するメタデータを必要とします。移行時はファイルの内容とメタデータを取得し、移行先に `file.put()` で書き込みます。[ローカルストレージのバックアップと復元](../data/storage.ja.md)
 
-[引数と手順の詳細](storage.md#files)
+#### 利用例：削除結果を調べて失敗したキーのみ再試行する
+
+```ts
+const result = await storage.file.deleteMany(['a.txt', 'b.txt'])
+if (!result.success) {
+  const progress = result.error.ext?.deleteMany
+  const knownFailures = progress?.failures.filter(item => item.outcome === 'failed' && item.retryable) ?? []
+}
+```
+
+#### 利用例：認可済みの API からアップロード URL を取得する
+
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+const result = await apiClient.storage.presignedUrls.createUpload({ key: 'avatar.png' })
+if (!result.success)
+  throw new Error(result.error.message)
+```
+
+#### 利用例：削除要求の前にキーを検証する
+
+```ts
+import { StorageDeleteFilesInputSchema } from '@h-ai/api-contract/storage'
+import { StorageKeySchema } from '@h-ai/storage/schemas'
+
+const key = StorageKeySchema.safeParse('users/u1/report.pdf')
+if (key.success) {
+  const input = StorageDeleteFilesInputSchema.parse({
+    keys: [key.data]
+  })
+}
+```
 
 <a id="key-validation"></a>
 
@@ -288,7 +327,7 @@ Local ストレージでは、`file.head()` と `file.copy()` がファイルの
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼出例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `storage.getKeyIssue(key, allowEmpty?)` | キーまたは一覧の接頭辞を検証 | 必須の `key: string` は元の入力です。`allowEmpty: boolean` の既定値は `false`。`true` は一覧の接頭辞として空文字列だけを許可し、空白のみの文字列は無効です。 | 有効なら `undefined`、無効なら `empty`、`tooLong`、`characters`、`segments`。業務エラーを throw しません。 | `storage.getKeyIssue('../private.txt')` |
 | `StorageKeySchema.safeParse(key)` | 空でないキーを検証 | 必須の `key: string` は UTF-8 で最大 1024 バイト。絶対パス、バックスラッシュ、制御文字、ドットのパス区間を拒否します。 | Zod の検証結果。成功時の `data` は元のキー、失敗時は `error` を読みます。 | `StorageKeySchema.safeParse('reports/february.pdf')` |
@@ -373,8 +412,6 @@ existsResult.data // false when no concurrent writer recreates it
 
 demo-prefix/ に限定します。一覧はメタデータと継続情報を返します。並行アップロードとは同一トランザクションではないため、削除後に再作成される場合があります。
 
-[引数と手順の詳細](storage.md#directories)
-
 <a id="signed-urls"></a>
 
 ### 直接転送用 URL の発行：`storage.presign`
@@ -429,11 +466,25 @@ const publicUrl = storage.presign.publicUrl('reports/demo.txt') // string or nul
 
 同じキーと 300 秒を入力します。ホスト名と署名は実環境によります。アップロードの Content-Type は署名時と合わせます。publicUrl は公開 URL の規則を適用するだけで、権限確認や公開設定の変更はしません。
 
+<a id="download-authorization"></a>
+
 #### 利用例：認可後のダウンロード URL 発行
 
-コード引数を扱うため設定手冊から移動しました。完全な手順は現在[中国語](storage.md#download-authorization)にあり、この節は部分翻訳です。
+URL 発行前にログイン状態、オブジェクトの所有者、ダウンロード権限を確認します。S3 の `publicEndpoint` はブラウザーから到達できる値にします。既定期限は HTTP が 900 秒、Node が 3,600 秒です。いずれも 1～604,800 の整数秒を指定できます。以下はブラウザーで 5 分間の URL を要求する例です。
 
-[引数と手順の詳細](storage.md#signed-urls)
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+export async function download(key: string) {
+  const link = await apiClient.storage.presignedUrls.createDownload({ key, expiresIn: 300 })
+  if (!link.success)
+    return link
+  window.location.assign(link.data.url)
+  return link
+}
+```
+
+署名済み GET URL はホスト、接頭辞、クエリを含めそのまま使います。リンク経由の取得なら大きな Blob を保持せずに済みます。期限切れ時は再度認可を受けます。HTTP アップロード署名は `key`、`contentType`、`expiresIn` を受け付けます。送信後に実物を検証します。ブラウザーで中止しても URL は失効しません。
 
 <a id="cancel-upload"></a>
 
@@ -533,8 +584,6 @@ verifyResult2.data // false
 
 同じ hello のバイト列は true、変更後は false です。チェックサムは認証情報ではなく、S3 の ETag とも同一ではありません。
 
-[引数と手順の詳細](storage.md#checksums)
-
 <a id="browser-files"></a>
 
 ### ブラウザのアップロード・保存：`storage.client`
@@ -600,3 +649,31 @@ async function transfer(file: File, uploadUrl: string, downloadUrl: string) {
 ### 必要な HTTP 契約を有効にする
 
 アプリケーションを経由するアップロードとダウンロードを登録できます。ファイルごとの上限は 5 MiB です。アップロードは新規オブジェクトを作成し、ダウンロードはホストが権限を確認した後に添付ファイルを返します。 [エンドポイントと項目](api-contract.ja.md#http-contract-extensions)
+
+<a id="errors"></a>
+
+## エラー処理
+
+`data` の参照前に `success` を確認し、`error.code` を公開定数のコードと比較します。主な例を示します。
+
+| 定数 | コード | 意味 |
+| --- | --- | --- |
+| `HaiStorageError.NOT_INITIALIZED` | `hai:storage:010` | 初期化が必要 |
+| `HaiStorageError.CONNECTION_FAILED` | `hai:storage:001` | 接続失敗 |
+| `HaiStorageError.OPERATION_FAILED` | `hai:storage:002` | ファイル操作失敗 |
+| `HaiStorageError.NOT_FOUND` | `hai:storage:003` | オブジェクトが見つからない |
+| `HaiStorageError.PERMISSION_DENIED` | `hai:storage:005` | 権限不足 |
+| `HaiStorageError.PRESIGN_FAILED` | `hai:storage:013` | 署名 URL の作成失敗 |
+| `HaiStorageError.UNSUPPORTED_OPERATION` | `hai:storage:018` | 未対応の操作 |
+| `HaiStorageError.INVALID_LIST_OPTIONS` | `hai:storage:019` | 一覧取得の引数エラー |
+| `HaiStorageError.CONFIG_ERROR` | `hai:storage:012` | 設定エラー |
+
+#### 利用例：オブジェクトが存在しない場合を区別する
+
+```ts
+import { HaiStorageError, storage } from '@h-ai/storage'
+
+const result = await storage.file.get('image.png')
+if (!result.success && result.error.code === HaiStorageError.NOT_INITIALIZED.code) {
+}
+```

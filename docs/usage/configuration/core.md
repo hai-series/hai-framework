@@ -1,10 +1,10 @@
 # @h-ai/core 配置
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.md)
+
+[最小接入](../function/core.md#quick-start) · [接口参考](../function/core.md#api-reference) · [数据结构](../data/core.md) · [配置项与归属](#configuration-fields)
+
 <a id="core-配置"></a>
-
-[English](core.en.md) · [日本語](core.ja.md)
-
-[配置手册](README.md) · [Core 功能说明](../function/core.md) · [数据结构](../data/core.md)
 
 <a id="configuration-entry"></a>
 

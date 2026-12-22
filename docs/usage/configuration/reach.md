@@ -1,10 +1,10 @@
 # @h-ai/reach 配置
 
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.md)
+
+[最小接入](../function/reach.md#quick-start) · [接口参考](../function/reach.md#api-reference) · [数据结构](../data/reach.md) · [配置项与归属](#configuration-fields)
+
 <a id="reach-配置"></a>
-
-[English](reach.en.md) · [日本語](reach.ja.md)
-
-[配置手册](README.md) · [数据结构](../data/reach.md) · [功能说明](../function/reach.md)
 
 <a id="configuration-entry"></a>
 

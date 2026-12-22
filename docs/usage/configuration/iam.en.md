@@ -1,8 +1,8 @@
 # @h-ai/iam Configuration
 
-[简体中文](iam.md) · [日本語](iam.ja.md) · [Configuration guide](README.en.md) · [API reference](../function/iam.en.md) · [Data structures](../data/iam.en.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/iam.en.md#quick-start) · [API reference](../function/iam.en.md#api-reference) · [Data structures](../data/iam.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -10,7 +10,7 @@ Generated projects with IAM enabled store settings in `config/_iam.yml` in the s
 
 Before starting IAM for the first time in production, initialize the permission read cache generation in shared Redis. [Initialization and recovery](../data/iam.en.md#iam-read-cache-recovery)
 
-Core overlays the YAML with a JSON setting in `HAI_IAM` or individual `HAI_IAM_*` variables. Within a single source it applies whole objects before individual fields. For example, `HAI_IAM_SESSION_MAXAGE=1800` sets `session.maxAge` to 1,800 seconds. It then expands any remaining `${VAR}` placeholders and validates types. The process environment takes precedence over environment files. Keep LDAP bind credentials in the private server environment. [Environment sources and precedence (Chinese)](runtime.md#配置从哪里来)
+Core overlays the YAML with a JSON setting in `HAI_IAM` or individual `HAI_IAM_*` variables. Within a single source it applies whole objects before individual fields. For example, `HAI_IAM_SESSION_MAXAGE=1800` sets `session.maxAge` to 1,800 seconds. It then expands any remaining `${VAR}` placeholders and validates types. The process environment takes precedence over environment files. Keep LDAP bind credentials in the private server environment. [Environment sources and precedence (Chinese)](runtime.en.md#sources)
 
 If schema validation fails in `iam.init()`, it returns `CONFIG_ERROR`. Check `error.ext.fields` for the rejected field paths and the server log's `issues` array for the corresponding errors. The browser obtains available login methods and page settings through the initialized client's `client.iam.auth.publicConfig()`. The host still verifies sessions and permissions for protected routes. [Public settings and authentication](../function/iam.en.md#authentication)
 
@@ -187,7 +187,7 @@ loginAccess:
     - { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
 ```
 
-Sign in on a weekday morning from an allowed address. Try again from a denied source or outside the window and expect `LOGIN_ACCESS_DENIED`. Verify the boundaries with the same test account. The window includes 09:00 and excludes 18:00. [Sign-in and host access policies (Chinese)](identity.md)
+Sign in on a weekday morning from an allowed address. Try again from a denied source or outside the window and expect `LOGIN_ACCESS_DENIED`. Verify the boundaries with the same test account. The window includes 09:00 and excludes 18:00. [Sign-in and host access policies (Chinese)](identity.en.md)
 
 ### `reauthentication`
 

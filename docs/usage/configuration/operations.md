@@ -1,6 +1,12 @@
 # 反馈、通知、审计与任务配置
 
+[简体中文](operations.md) · [English](operations.en.md) · [日本語](operations.ja.md)
+
+[Feedback 接入与验证](#feedback) · [Reach通道、免打扰与失败队列](#delivery) · [Audit采集、保留保护、归档与告警](#audit) · [Scheduler租约、时间与未知执行](#leases)
+
 [配置手册](README.md) · [收到问题后的操作和排查](../operations/feedback.md)
+
+<a id="feedback"></a>
 
 ## Feedback 接入与验证
 
@@ -11,6 +17,8 @@ appId: orders
 ```
 
 分别登录提交者和处理人员账号，验证首帖附件、补充请求、用户回复和状态变化。每次提交或消息原子保存正文和附件。遇到断网时，使用原操作 UUID 重试。传输加密和代理容量按反馈配置说明设置。 [Feedback 配置](feedback.md#configuration-fields) · [操作与排查](../operations/feedback.md)
+
+<a id="delivery"></a>
 
 ## Reach通道、免打扰与失败队列
 
@@ -72,6 +80,8 @@ templates:
 ```
 
 为 `order-ready` 提供测试变量 `orderId: demo-42` 时，`email` 渠道投递 `Order demo-42 is ready.`。使用 `order-ready-sms` 时，先将示例编码换为实际获批、接收 `orderId` 变量的编码。渠道受理只是投递过程中的一个状态。启用 `delay` 后，免打扰时段内普通通知先返回持久队列回执，时段结束后才尝试发送。`discard` 返回 `DND_BLOCKED`。
+
+<a id="audit"></a>
 
 ## Audit采集、保留保护、归档与告警
 
@@ -176,6 +186,8 @@ userNameColumn: display_name
 ```
 
 这些是应用维护者填写的表和列映射，不接收用户请求中的任意表名。
+
+<a id="leases"></a>
 
 ## Scheduler租约、时间与未知执行
 

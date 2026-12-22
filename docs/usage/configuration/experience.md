@@ -1,8 +1,14 @@
 # 支付与原生工程配置
 
+[简体中文](experience.md) · [English](experience.en.md) · [日本語](experience.ja.md)
+
+[支付渠道配置](#payments) · [原生地址、权限与安全存储](#device)
+
 [配置手册](README.md) · [页面操作指南](../development/frontend-backend.md#ui) · [支付/原生接入](../development/integrations.md)
 
 本页说明 `config/_payment.yml`、`capacitor.config.ts` 和原生工程中的设置。页面布局、主题、语言和 Toast 参数见 [UI 功能说明](../function/ui.md#call-options)。`PUBLIC_` 和 `VITE_` 变量可被前端读取，只放 API 地址等可以公开的信息。
+
+<a id="payments"></a>
 
 ## 支付渠道配置
 
@@ -50,6 +56,8 @@ alipay:
 ```
 
 输入使用授权沙箱账号。支付宝创建成功后的 `data.clientParams` 是 `{ gateway, fields }` 对象：浏览器向可信的渠道 `gateway` 提交已签名的 `fields` 表单，不把它当成链接或 HTML。`returnUrl` 只是导航，服务端查询或已验签通知才可推进订单状态。生产使用对应账号、密钥及 `sandbox: false`。上线前验证错误商户被拒绝、重复通知只处理一次，而且事务提交后通知端点返回纯文本 `success`。Stripe 的 `data.clientParams.checkoutUrl` 是支付页面地址，也需区分 test/live；`successUrl/cancelUrl` 都不能成为付款事实。
+
+<a id="device"></a>
 
 ## 原生地址、权限与安全存储
 

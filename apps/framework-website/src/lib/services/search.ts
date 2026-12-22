@@ -4,7 +4,10 @@ export function searchDocuments(query: string, entries: SearchEntry[]) {
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   if (!terms.length)
     return []
-  return entries.filter(entry => terms.every(term => `${entry.title} ${entry.text}`.toLocaleLowerCase().includes(term))).map((entry) => {
+  return entries.filter((entry) => {
+    const content = `${entry.title} ${entry.text}`.toLocaleLowerCase()
+    return terms.every(term => content.includes(term))
+  }).map((entry) => {
     const index = entry.text.toLocaleLowerCase().indexOf(terms[0])
     const start = Math.max(0, index - 35)
     return {

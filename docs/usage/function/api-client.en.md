@@ -1,10 +1,12 @@
 # @h-ai/api-client API Reference
 
-[简体中文](api-client.md) · [日本語](api-client.ja.md)
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/api-client.en.md) · [Data structures](../data/api-client.en.md)
+
+[Bind the shared contract](#client-lifecycle) · [Sign in and store tokens via a form](#auth-actions) · [Manage credentials after direct sign-in](#password-sign-in)
 
 Import `apiClient` to call the standard IAM, Storage, and AI endpoints. It is both the default client and the place to create a separate client. Use `apiClient.iam.auth.currentUser()` with the default client. In a snippet that declares `const client = apiClient.create(contract)`, `client` is the name given to that new instance. See [when to create a separate client](#client-lifecycle).
-
-[Module README](../../../packages/api-client/README.en.md) · [Configuration](../configuration/api-client.en.md) · [Data structures](../data/api-client.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -92,7 +94,7 @@ Use the default instance for one browser app connected to one API. Create a sepa
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.create(contract)` | Create an isolated instance. | Required `contract`, the route object shared with the server, for example the object returned by `apiContract.create({ iam: apiContract.iam })`. | `ApiClient<TContract>`. Call `init` before making requests. | `apiClient.create(contract)` |
 
@@ -107,7 +109,7 @@ Use `apiClient.init` for the default client, as in the browser example. A separa
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.init(config)` | Prepare the default client. | Required `config` with `baseUrl`. Optional fields follow. | `Promise<HaiResult<void>>`. Invalid settings or a second initialization while ready return `CONFIG_ERROR`. | `await apiClient.init({ baseUrl: '/api/v1' })` |
 | `apiClient.isInitialized` | Check readiness. | Read-only property. | `boolean`. | `apiClient.isInitialized` |
@@ -168,7 +170,7 @@ Only the client created in this example is affected. A separate request can use 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.tokenStorage.httpOnlyCookie()` | Create browser-oriented storage. | No arguments. This adapter is selected when `auth.storage` is omitted. | `TokenStorage`. Fetch includes the server-managed cookie. | `apiClient.tokenStorage.httpOnlyCookie()` |
 | `apiClient.tokenStorage.memory()` | Create independent in-memory storage. | No arguments. Both token values start empty. | `TokenStorage`. Values are held by that instance only. | `apiClient.tokenStorage.memory()` |
@@ -397,7 +399,7 @@ Supply values from the sign-in form or the trusted server flow. Once the adapter
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.createAuthActions(client)` | Bind form actions to a client. | An instance with the standard IAM contract. Initialize it with `auth` to save credentials. | A bound actions object. | `apiClient.createAuthActions(defaultClient)` |
 | `actions.login(input)` | Select the sign-in method, then save successful credentials. | `identifier` and `password`. The optional `method` defaults to `password` and can be `ldap`, `email`, or `sms`. For OTP use `password: ''` and the one-time `code`. Supply `captcha` when required and `expectedUserId` when recovering a session. | A `HaiResult` containing the user and credentials. Storage failure rejects the promise. | `await actions.login({ identifier, password })` |
@@ -476,13 +478,25 @@ export function startProfileRead() {
 If an authorized operation also requires a fresh password check, use the [reauthentication ticket workflow](#reauthentication). · [Serv authentication](serv.en.md#authentication) · [Kit authorization guards](kit.en.md#auth) · [IAM authorization](iam.en.md#authorization)
 
 <a id="iam-requests"></a>
+<a id="password-sign-in"></a>
+
 ### IAM authentication and session endpoints
 
 `apiClient.iam.auth` is the standard IAM endpoint group on the default client. For example, `apiClient.iam.auth.currentUser()` makes an HTTP request to the API. `apiClient.auth` is the local token manager for that same client. Use [sign-in actions](#auth-actions) to save credentials automatically. If you call `apiClient.iam.auth.login(input)` directly, check the result and pass its tokens to `apiClient.auth.setTokens(result.data.tokens)` yourself. A separate client created with an IAM contract has the same endpoint group. Each endpoint also accepts [per-call options](#request-options).
 
+For direct sign-in, save credentials on the same client that will issue subsequent requests. The example runs inside an async handler with a validated `input` and an initialized client. Propagate a failed login without changing the stored session.
+
+```ts
+const login = await apiClient.iam.auth.login(input)
+if (!login.success)
+  return login
+await apiClient.auth.setTokens(login.data.tokens)
+return apiClient.iam.auth.currentUser()
+```
+
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.iam.auth.publicConfig(input?, options?)` | Read the public authentication policy. | Omit the input or pass `undefined` before options. | `HaiResult`, with nullable policy data. | `await apiClient.iam.auth.publicConfig()` |
 | `apiClient.iam.auth.createCaptcha(input, options?)` | Create an authentication challenge. | `{ operation }`. | `HaiResult` containing the challenge. | `await apiClient.iam.auth.createCaptcha({ operation: 'login' })` |
@@ -567,7 +581,7 @@ The administration page calls the `users`, `roles`, and `permissions` groups on 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.iam.users.list(input, options?)` | Search and page through users. | Pagination and filters described below. | `HaiResult` containing a page of users. | `await apiClient.iam.users.list({ page: 1, pageSize: 20 })` |
 | `apiClient.iam.users.get(input, options?)` | Find a user by ID. | `{ id }`. | `HaiResult` containing a user or `null`. | `await apiClient.iam.users.get({ id })` |
@@ -625,7 +639,7 @@ Render the returned page of auditors or display the failure. The account module 
 
 Use the [application client](#http-contract-extensions) for these six operations. Serv checks `iam.roles.read` / `iam.roles.write` or `iam.apiKeys.read` / `iam.apiKeys.write` and access to the target account or role. API key sort fields are `name`, `createdAt`, `lastUsedAt`, and `expiresAt`. Reauthentication operation IDs are `iam.roles.replacePermissions`, `iam.apiKeys.create`, and `iam.apiKeys.delete`. Pass the matching ticket in `options.context.reauthentication`. On a role update conflict, reload its permissions and obtain a fresh ticket as required.
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.iam.roles.listPermissions(input, options?)` | List direct role permissions | Required role `id` from the roles list. | `HaiResult` with an array of permission records. | `await client.iam.roles.listPermissions({ id: roleId })` |
 | `client.iam.roles.replacePermissions(input, options?)` | Replace all direct role permissions | Required role `id` and the full `permissionIds` array. Use `[]` to clear it. Supply a reauthentication ticket when required. | `HaiResult<void>`. A concurrent edit sets `error.httpStatus` to 409. | `await client.iam.roles.replacePermissions({ id: roleId, permissionIds }, options)` |
@@ -694,7 +708,7 @@ Use the mounted Storage endpoints to manage objects. Signed URLs send the browse
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.storage.presignedUrls.createUpload(input, options?)` | Obtain a temporary object upload URL. | `key`, optional `contentType` and `expiresIn` (1–604,800 seconds). The standard service defaults to `application/octet-stream` and 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createUpload({ key, contentType: 'application/pdf' })` |
 | `client.storage.presignedUrls.createDownload(input, options?)` | Obtain a temporary object download URL. | `key` and optional `expiresIn` (1–604,800 seconds). The standard service defaults to 900 seconds. | `HaiResult` containing the signed URL, object key, and optional expiry. | `await client.storage.presignedUrls.createDownload({ key, expiresIn: 60 })` |
@@ -773,7 +787,7 @@ Once the service mounts the AI routes, the default client supports JSON chat com
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.ai.chats.createCompletion(input, options?)` | Request a non-streaming chat completion. | Required nonempty `messages`. Generation controls, tools, and ownership fields follow. | `HaiResult` containing completion choices and model metadata. | `await apiClient.ai.chats.createCompletion({ messages: [{ role: 'user', content: 'Hello' }] })` |
 | `apiClient.ai.chats.sendMessage(input, options?)` | Send one message to a session. | `message`, optional `sessionId` (defaults to `default`), `objectId`, `systemPrompt`, `model`, and `temperature` (0–2). | `HaiResult` containing reply content, model, and optional usage. | `await apiClient.ai.chats.sendMessage({ message, sessionId })` |
@@ -923,7 +937,7 @@ With `audit` in the [application contract](#http-contract-extensions), an admin 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.audit.logs.list(input, options?)` | List audit logs by page | Use `{}` for default paging. Optional pagination, category, outcome, severity, user, scope, resource, action, trace or request ID, ISO date range, and sort. | `HaiResult` with log entries in `data.items` and a count in `data.total`. | `await client.audit.logs.list({ page: 1, outcome: 'denied' })` |
 | `client.audit.logs.stats(input, options?)` | Count log entries by action | Optional `days` (0–365 days, default 7). Filters are `category`, `outcome`, `severity`, `scopeId`, `userId`, and `resource`. | `HaiResult<{ action, count }[]>` | `await client.audit.logs.stats({ days: 7 })` |
@@ -956,7 +970,7 @@ Use the [application’s order routes](#http-contract-extensions) to start payme
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.payment.orders.create(input, options?)` | Start checkout and obtain payment parameters | Required `provider`, integer `amount`, `description`, and `tradeType`. WeChat uses `jsapi` and requires a channel `userId`. Alipay and Stripe use `h5`. Optional `metadata`. | `HaiResult` with `clientParams` and optional `prepayId`. | `await client.payment.orders.create({ provider: 'stripe', tradeType: 'h5', amount, description })` |
 | `client.payment.orders.get(input, options?)` | Read an order’s status | Required `orderNo` from the application order record. | `HaiResult`. Read `status` on success. | `await client.payment.orders.get({ orderNo })` |
@@ -1022,7 +1036,7 @@ Enable application-layer transport encryption on the server first. Initialize a 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.init(config)` | Attach the transport manager to this client. | Set `baseUrl` and the transport options below. | `HaiResult<void>`. The client prepares local state at initialization and exchanges keys when a request needs a session. | `await client.init({ baseUrl, transport: { crypto } })` |
 
@@ -1107,7 +1121,7 @@ Use observations to match a failure to its procedure, elapsed time, and request 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.observeRequests(observer)` | Subscribe to settled logical request outcomes. | Required synchronous `observer(record: ApiRequestRecord)`. | Unsubscribe function. Close also removes subscriptions. Observer errors do not alter the request result. | `const unsubscribe = client.observeRequests(record => collect(record))` |
 
@@ -1147,7 +1161,7 @@ Place the report contract in a file shared by the server and browser. It defines
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `client.reports.exports.create(input, options?)` | Request a report export. | Required `reportId` from the report being displayed and `format` from the user's choice, `pdf` or `csv`. | `HaiResult<{ exportId: string }>`. A denied result retains the service error or maps HTTP 403 to `FORBIDDEN`. | `await client.reports.exports.create({ reportId: 'r-42', format: 'pdf' })` |
 
@@ -1221,7 +1235,7 @@ A successful [export submission](#custom-business-client) returns an `exportId`.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `eventIterator(schema)` | Declare an event stream. | Import from `@orpc/contract` and pass the schema for one event. | The client receives an asynchronous iterator. | `.output(eventIterator(ExportProgressSchema))` |
 | `progressClient.reports.exports.watchProgress(input, options?)` | Subscribe to one export job. | Pass `{ exportId }` from the export response and optionally the request `signal`. | A failure result if setup fails or an asynchronous iterator if it succeeds. | `await progressClient.reports.exports.watchProgress({ exportId }, { signal })` |
@@ -1347,7 +1361,7 @@ Check `success` before reading `data` from a `HaiResult`. The client's error cod
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `HaiApiClientError.<name>.code` | Identify a local client failure by its stable code. | A member listed below. | The machine-readable error code to compare with `result.error.code`. | `result.error.code === HaiApiClientError.TIMEOUT.code` |
 

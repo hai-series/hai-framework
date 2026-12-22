@@ -1,12 +1,10 @@
 # @h-ai/crypto Configuration
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.en.md)
+
+[Quick start](../function/crypto.en.md#quick-start) · [API reference](../function/crypto.en.md#api-reference) · [Data structures](../data/crypto.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="crypto-configuration-files"></a>
-
-[Chinese](crypto.md) · [日本語](crypto.ja.md)
-
-[Configuration handbook](README.en.md) · [API reference](../function/crypto.en.md) · [Data structures](../data/crypto.en.md)
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 

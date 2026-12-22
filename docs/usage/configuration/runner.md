@@ -1,10 +1,10 @@
 # @h-ai/runner 配置
 
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.md)
+
+[最小接入](../function/runner.md#quick-start) · [接口参考](../function/runner.md#api-reference) · [数据结构](../data/runner.md) · [配置项与归属](#configuration-fields)
+
 <a id="runner-配置"></a>
-
-[English](runner.en.md) · [日本語](runner.ja.md)
-
-[配置手册](README.md) · [功能说明](../function/runner.md) · [数据结构](../data/runner.md)
 
 <a id="configuration-entry"></a>
 

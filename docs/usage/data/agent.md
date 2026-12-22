@@ -1,6 +1,10 @@
 # Hai Agent 数据结构
 
-[功能说明](../function/agent.md) · [配置](../configuration/agent.md) · [ACP 运行与恢复](../development/ai-acp.md)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小接入](../function/agent.md#quick-start) · [接口参考](../function/agent.md#api-reference) · [配置](../configuration/agent.md)
+
+[ACP 运行与恢复](../development/ai-acp.md)
 
 重新打开任务时，网页用任务 ID 找到对话记录，用轮次 ID 核对原提交，再用 Runner 回执续读执行事件。任务、附件、知识库、产物和偏好均按登录主体隔离。应用用 `SHA256(JSON.stringify([tenantId, userId]))` 计算所有者 `owner`。`tenantId` 来自 `agent.tenant`，`userId` 来自已验证的 IAM 会话。
 

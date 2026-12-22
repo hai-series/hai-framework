@@ -1,8 +1,10 @@
 # @h-ai/kit データ構造
 
-[简体中文](kit.md) · [English](kit.en.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/kit.ja.md) · [API リファレンス](../function/kit.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md)
+[最小例](../function/kit.ja.md#quick-start) · [API 一覧](../function/kit.ja.md#api-reference) · [設定](../configuration/kit.ja.md)
+
+[注文運用コンソールのチュートリアル](../getting-started/kit.ja.md)
 
 注文運用コンソールがレポートを読み込むと、Kit は認証済みの監査担当者とリクエスト ID を SvelteKit のサーバーページや API に渡します。取引先向けレポートへのリクエストは、レート制限が有効なときに集計します。
 

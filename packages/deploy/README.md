@@ -26,13 +26,13 @@ pnpm add -D @h-ai/deploy
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/deploy.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务           | 调用入口                      | 专节                                                       |
+| -------------- | ----------------------------- | ---------------------------------------------------------- |
+| 识别项目       | `deploy.scan`                 | [用法](../../docs/usage/function/deploy.md#lifecycle)      |
+| 核对计划与制品 | `deploy.createDeploymentPlan` | [用法](../../docs/usage/function/deploy.md#read-only-plan) |
+| 执行发布       | `deploy.deployApp`            | [用法](../../docs/usage/function/deploy.md#delivery)       |
 
-自动化调用方可共用 CLI 构建回执，并按持久化的部署 ID 分步执行和核对。 [分步部署用法](../../docs/usage/function/deploy.md#programmatic-release-verification)
-
-发布前可以查看只读计划。SSH 上传校验归档后再解包，Vercel 发布区分就绪、构建中和失败。 [只读计划](../../docs/usage/function/deploy.md#read-only-plan)
-
-Docker 和 Podman 发布成功后，在目标机部署根目录可启动、停止或重启容器，并查看状态和日志。 [服务器容器管理](../../docs/usage/operations/deployment.md#manage-containers)
+[全部接口、参数与示例](../../docs/usage/function/deploy.md#api-reference)
 
 ## 数据结构
 

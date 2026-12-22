@@ -1,8 +1,10 @@
 # @h-ai/serv データ構造
 
-[简体中文](serv.md) · [English](serv.en.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/serv.ja.md) · [API リファレンス](../function/serv.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
+[最小例](../function/serv.ja.md#quick-start) · [API 一覧](../function/serv.ja.md#api-reference) · [設定](../configuration/serv.ja.md)
+
+[注文運用コンソールのチュートリアル](../getting-started/serv.ja.md)
 
 注文運用コンソールがレポートを読み込むと、Serv は認証済みの監査担当者とリクエスト ID をハンドラーに渡します。ログインや更新に成功すると、ブラウザーに次回の更新に使う Cookie を設定できます。
 

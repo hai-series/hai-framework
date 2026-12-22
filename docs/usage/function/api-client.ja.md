@@ -1,10 +1,14 @@
 # @h-ai/api-client API リファレンス
 
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/api-client.ja.md) · [データ構造](../data/api-client.ja.md)
+
+[共通契約を指定](#client-lifecycle) · [フォームからログインして資格情報を保存](#auth-actions) · [直接ログインして資格情報を自分で保存](#password-sign-in)
+
 ブラウザーでログインして自分のプロフィールを表示する Web アプリでは、パッケージから `apiClient` を読み込み、ログインとプロフィールの取得に同じインスタンスを使います。アプリ独自の API や、SSR で利用者ごとに分ける接続には、別のインスタンスを作れます。
 
 [ログインからログアウトまで](#browser-refresh) · [保存方法を選ぶ](#credentials) · [アプリ独自の API を呼ぶ](#custom-business-client)
-
-[简体中文](api-client.md) · [English](api-client.en.md) · [設定](../configuration/api-client.ja.md) · [データ構造](../data/api-client.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -525,9 +529,21 @@ export function startProfileLoad() {
 保護ルートの設定手順は [Serv の認証](serv.ja.md#authentication)または [Kit のガード](kit.ja.md#auth)を参照してください。
 
 <a id="iam-requests"></a>
+<a id="password-sign-in"></a>
+
 ### IAM の認証・セッション API
 
 下の `apiClient.iam.auth` は、既定インスタンスに入っている IAM の認証 API です。プロフィールの取得、パスワードの変更、ログアウトでは表のメソッドを直接呼べます。`apiClient.create(...)` で IAM を含む別のインスタンスを作った場合は、`apiClient` の部分にその変数名を使います。各操作は `HaiResult` を返します。任意の第 2 引数は[呼び出しごとのオプション](#request-options)を参照してください。
+
+直接ログインする場合は、次の API 呼び出しに使うクライアントに資格情報を保存します。以下は初期化済みのクライアントと検証済みの `input` を使う非同期ハンドラーの一部です。失敗時はセッションを変更せずに結果を返します。
+
+```ts
+const login = await apiClient.iam.auth.login(input)
+if (!login.success)
+  return login
+await apiClient.auth.setTokens(login.data.tokens)
+return apiClient.iam.auth.currentUser()
+```
 
 #### インターフェース一覧
 
@@ -686,7 +702,7 @@ export async function loadUsers(signal: AbortSignal) {
 
 [アプリのクライアント](#http-contract-extensions) で以下の 6 操作を呼び出します。Serv は `iam.roles.read` / `iam.roles.write` または `iam.apiKeys.read` / `iam.apiKeys.write` と対象アカウント／ロールへの権限を確認します。API キーの並べ替え項目は `name`、`createdAt`、`lastUsedAt`、`expiresAt` です。再認証の操作 ID は `iam.roles.replacePermissions`、`iam.apiKeys.create`、`iam.apiKeys.delete` です。対応するチケットを `options.context.reauthentication` に渡します。ロールの置換で競合した場合は、権限を再取得し、必要な新しいチケットを用意して再実行します。
 
-| API | 用途 | 引数と既定値 | 戻り値とエラー | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `client.iam.roles.listPermissions(input, options?)` | ロールに直接割り当てた権限を一覧取得 | ロール一覧で取得した `id` が必須。 | `HaiResult` の `data` は権限レコードの配列。 | `await client.iam.roles.listPermissions({ id: roleId })` |
 | `client.iam.roles.replacePermissions(input, options?)` | 直接付与された権限を一括置換 | ロールの `id`、変更後の全 `permissionIds` が必須。空配列で割り当てを解除。ポリシーに従い再認証チケットを渡す。 | `HaiResult<void>`。同時更新時は `error.httpStatus` が 409。 | `await client.iam.roles.replacePermissions({ id: roleId, permissionIds }, options)` |
@@ -1041,7 +1057,7 @@ export async function makeVoicePreview(client: ProjectClient, recording: File) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値とエラー | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `client.audit.logs.list(input, options?)` | 監査ログをページ取得 | 既定のページには `{}` を渡す。ページ、分類、結果、重大度、利用者、範囲、リソース、操作、追跡 ID、ISO 日時の期間、並び順は任意。 | `HaiResult` の `data.items` にログ、`data.total` に総数が入る。 | `await client.audit.logs.list({ page: 1, outcome: 'denied' })` |
 | `client.audit.logs.stats(input, options?)` | 操作ごとの件数を集計 | `days` は 0～365 日、既定 7 日。分類、結果、重大度、範囲、利用者、リソースで絞り込み可能。 | `HaiResult<{ action, count }[]>` | `await client.audit.logs.stats({ days: 7 })` |
@@ -1074,7 +1090,7 @@ export async function loadDeniedAudit(client: ProjectClient) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値とエラー | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `client.payment.orders.create(input, options?)` | 注文の支払いパラメーターを取得 | `provider`、整数の `amount`、`description`、`tradeType` が必須。WeChat は `jsapi` とチャネルの `userId` が必要。Alipay と Stripe は `h5`。`metadata` は任意。 | `HaiResult` は `clientParams` と任意の `prepayId` を返す。 | `await client.payment.orders.create({ provider: 'stripe', tradeType: 'h5', amount, description })` |
 | `client.payment.orders.get(input, options?)` | 注文の状態を確認 | 業務の注文レコードから得た `orderNo` が必須。 | `HaiResult`。成功時に `status` を確認できる。 | `await client.payment.orders.get({ orderNo })` |

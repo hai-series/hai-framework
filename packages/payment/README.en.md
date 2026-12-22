@@ -26,13 +26,14 @@ See the [configuration reference](../../docs/usage/configuration/payment.en.md) 
 
 ## Features
 
-`hai add payment` adds payment and database dependencies, configuration examples, and the payment skill. Define payment routes in the application and read the amount, owner, and payable state from the application order.
+| Task                    | Entry point            | Guide                                                          |
+| ----------------------- | ---------------------- | -------------------------------------------------------------- |
+| Create a provider order | `payment.createOrder`  | [Usage](../../docs/usage/function/payment.en.md#orders)        |
+| Verify a notification   | `payment.handleNotify` | [Usage](../../docs/usage/function/payment.en.md#notifications) |
+| Check provider status   | `payment.queryOrder`   | [Usage](../../docs/usage/function/payment.en.md#orders)        |
+| Request a refund        | `payment.refund`       | [Usage](../../docs/usage/function/payment.en.md#refunds)       |
 
-[Browse the API list](../../docs/usage/function/payment.en.md#api-reference) for entry points, inputs, results and examples.
-
-WeChat Pay and Alipay API responses are signature-verified. Stripe notifications are checked against the Checkout Session stored in the shared database. Use a plain-text acknowledgement for Alipay notifications. [Notification integration example](../../docs/usage/function/payment.en.md#alipay-notification-ack)
-
-- Close unpaid orders the current session can manage through the shared HTTP contract. [Optional HTTP contracts](../../docs/usage/function/payment.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/payment.en.md#api-reference)
 
 ## Data Structures
 

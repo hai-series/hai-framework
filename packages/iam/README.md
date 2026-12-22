@@ -26,27 +26,22 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 功能说明
 
-IAM 通过 Reach 发内置验证码、密码重置和初始设密邀请时会跳过免打扰。应用可用自定义回调接管发送。[夜间通知](../../docs/usage/function/reach.md#reach-quiet-hours)
+| 任务                 | 调用入口                     | 专节                                                    |
+| -------------------- | ---------------------------- | ------------------------------------------------------- |
+| 验证账号并登录       | `iam.auth.login`             | [用法](../../docs/usage/function/iam.md#authentication) |
+| 查询会话             | `iam.session.get`            | [用法](../../docs/usage/function/iam.md#sessions)       |
+| 在服务端检查业务权限 | `iam.authz.checkPermission`  | [用法](../../docs/usage/function/iam.md#authorization)  |
+| 撤销用户会话         | `iam.session.deleteByUserId` | [用法](../../docs/usage/function/iam.md#sessions)       |
 
-密码与 API Key 的 SM3 计算共用 Crypto 的后台线程池，已保存的哈希可继续使用。等待队列满时返回 `SECURITY_BUSY`（HTTP 429），登录不累计密码错误次数。
-
-[查 API 清单](../../docs/usage/function/iam.md#api-reference)，包含调用入口、输入、返回值和用法。
-
-用户、权限与 API Key 列表的 `search` 按字面匹配子串。启用默认数据时，启动只补齐缺失的默认授权。
-
-创建账号和分配角色一次提交。`iam.user.createUser` 和 `iam.user.inviteUser` 可由管理端指定角色，邀请在提交后发送。`iam.user.updateUserWithRoles` 一次提交账号资料和角色。一次性票据以摘要作为缓存键，并在核验用途后消费。
+[全部接口、参数与示例](../../docs/usage/function/iam.md#api-reference)
 
 <a id="可选-ldap-与通知接入"></a>
 
 [可选 LDAP 与通知接入](../../docs/usage/function/iam.md#可选-ldap-与通知接入)
-目录登录升级见[迁移现有身份绑定](../../docs/usage/function/iam.md#ldap-identity-migration)。
 
 <a id="使用可选-reach-自动发送"></a>
 
 [用 Reach 发送通知](../../docs/usage/function/iam.md#使用可选-reach-自动发送)
-
-- 用共享 HTTP 契约管理 API Key 及角色权限。 [扩展 HTTP 契约](../../docs/usage/function/iam.md#http-contract-extensions)
-- 服务间调用用 `iam.apiKey.verifyApiKey()` 校验 Key 和所属账户，无需创建会话。按返回的权限和用户 ID 检查业务操作及数据归属。 [程序凭据](../../docs/usage/function/iam.md#api-keys)
 
 ## 数据结构
 

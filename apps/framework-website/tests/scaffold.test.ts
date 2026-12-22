@@ -43,12 +43,11 @@ describe('generated scaffold', () => {
     expect(Object.keys(result).sort()).toEqual(['navigation', 'version'])
     expect(result.version).toMatch(/^\d+\.\d+\.\d+/)
     expect(result.navigation.sections.map(section => section.id)).toEqual([
-      'overview',
       'getting-started',
       'tutorials',
       'development',
-      'operations',
       'reference',
+      'operations',
       'governance',
     ])
     expect(JSON.stringify(result)).not.toContain('"password":')

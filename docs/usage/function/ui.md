@@ -1,10 +1,14 @@
 # @h-ai/ui 功能说明
 
-[English](ui.en.md) · [日本語](ui.ja.md)
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/ui.md) · [数据结构](../data/ui.md)
+
+[表单与事件](#forms) · [组件图鉴](#component-catalog) · [参数](#call-options) · [设计与验收](#design-checks)
 
 在 Svelte 5 组件里导入表单、表格和其他界面组件，通过属性和事件连接页面数据。主题、样式、语言状态和自动导入器有专用导入路径，按下文各节选用。
 
-[模块 README](../../../packages/ui/README.md) · [配置清单](../configuration/ui.md) · [数据结构](../data/ui.md) · [UI 接入](../development/frontend-backend.md#ui)
+[UI 接入](../development/frontend-backend.md#ui)
 
 [浏览全部组件的用途、示例和截图](#component-catalog) · [配置入口](../configuration/ui.md#configuration-fields) · [浏览器存储](../data/ui.md#browser-storage)
 
@@ -427,7 +431,6 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 
 #### 场景：弹层
 
-
 `Popover` 默认挂载到 `body`。在 `click` 模式下按 Enter 或空格打开后，焦点进入面板，按 Escape 关闭并返回触发控件。需要内联挂载时使用 `portal={false}`。
 
 在 Modal/Drawer 内，Popover 的 portal 内容参与所属弹窗的 Tab 与 Shift+Tab 顺序，保持在模态边界内；关闭后撤销登记并恢复触发位置。
@@ -505,7 +508,6 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 
 #### 场景：导航
 
-
 `Dropdown` 的 `click` 和 `hover` 模式将菜单挂载到 `body`。在 `manual` 模式下，调用方通过 `class` 切换 `dropdown-open` 来控制内联菜单。
 #### 场景：data-* 属性透传
 
@@ -550,8 +552,6 @@ ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这
 #### 场景：响应手机导航、刷新与加载操作
 
 应用为导航、底部操作面板和滑动单元格提供对应的操作项。`loadMore` 使下一页记录追加到列表，读取完最后一页后将 `hasMore` 设为 `false`。`refresh` 重新查询第一页。页面和独立列表都可以触底加载，异步查询由应用回调执行。
-
-
 
 <a id="workspace"></a>
 
@@ -940,7 +940,6 @@ AuthPanel 在 config.captcha.enabled 时通过 actions.createCaptcha 自动生�
 
 何时要求验证、验证失败后如何处理，见 [IAM 配置](../configuration/iam.md)和 [IAM 功能说明](./iam.md)。
 
-
 协议在 Modal 内显示并保留表单输入；使用 URL 时，协议页面须允许 iframe 嵌入，组件禁用其脚本，另提供新窗口查看入口。登录/注册表单使用 `header/extraFields/footer` snippet，AuthPanel 透传 `loginHeader/loginFields/loginFooter` 和 `registerHeader/registerFields/registerFooter`，底部保留内置导航。自定义字段由应用绑定状态和提交，不会隐式写入 IAM 用户模型。
 
 ```svelte
@@ -989,7 +988,6 @@ AuthPanel 在 config.captcha.enabled 时通过 actions.createCaptcha 自动生�
 
 #### 场景：Storage 存储
 
-
 上传组件不内置 presign、请求头或 PUT/POST 协议。应用层通过 `uploadHandler(file, { signal, onProgress })` 调用自己的 service，并返回 `{ url?, response? }`；图片和头像上传需要返回可展示的 `url`。未提供 handler 时，`FileUpload` 只选择文件，图片/头像组件只生成本地预览。
 #### 场景：输入约束与 HTTP 能力
 
@@ -1024,7 +1022,6 @@ plain/cipher 是页面 $state 字符串；digest、signature、publicKey 为服�
 输入变化立即清空 `encryptedValue`，只有当前输入的成功结果会回填；清空、回调替换和卸载均使旧请求失效。失败显示内置错误提示且密文保持为空；表单应仅在当前密文非空时提交需要加密的输入。
 
 `EncryptedInput` 必须由调用方通过 `onencrypt` 接入真实加密服务，`algorithm` 仅用于说明该服务所用算法。未配置回调时组件明确提示不可用，不生成密文；没有 Base64 等编码回退。
-
 
 默认算法与 `@h-ai/crypto` 对齐：加密输入使用 `SM4`，哈希展示使用 `SM3`，签名展示使用 `SM2`。
 
@@ -1122,7 +1119,6 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 ```
 
 #### 场景：AI 文档与表格
-
 
 > `AiDocumentEditor` 默认只允许 Markdown 内置预览。HTML / JS / CSS 等高风险预览需要显式设置 `allowUnsafeCodePreview`，或通过 `oncoderun` 返回受控的预览结果。
 >
@@ -1229,7 +1225,6 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 #### 场景：工具与产物工作台
 
 `ArtifactWorkspace` 和 `ToolWorkspace` 通过 `@h-ai/ui/components/scenes/tools/index` 或根入口使用。组件不调用业务 HTTP、不访问数据库，也不创建工具实现；宿主通过回调提供已授权的数据和操作。异步读取、创建、保存、历史、改写、运行、查询和取消回调接收 `AbortSignal`，宿主应继续传给实际请求；`onselect/onartifact/onerror/onleaveguard/onrunchange` 等通知按各自签名调用，不额外传入信号。
-
 
 提供 `oncreate({ title, kind, content }, signal)` 可启用内置新建表单，选择 Markdown、HTML、表格或图表模板；创建成功返回 `ArtifactDocument`。宿主将新产物加入列表；组件不会隐式持久化。
 
@@ -1445,7 +1440,6 @@ await controller.load()
 ![CRUD 列表：查询、旧数据和最新响应](../images/function-ui-crud-loading.svg)
 
 编辑筛选值不会自动查询，点击查询/Enter 才提交；翻页与排序使用已提交条件。controller 只接受最新请求结果，迟到响应不会覆盖新列表。首次失败显示错误和重试；刷新失败默认保留旧数据，只有 loaded 且 total=0 才显示空状态。
-
 
 > `CrudPage`、`FeedbackList` 统一使用卡片内的查询栏、独立滚动表格和底部分页。搜索、查询、重置始终可见，扩展筛选默认收起且保留输入；点击查询或 Enter 一次提交全部条件，修改字段不自动查询。翻页和排序沿用已提交条件；重置清空搜索、筛选和排序并回到第一页。排序按钮只在支持排序的列头显示，`sortableColumns` 应只列出后端支持的字段。`detailColumns` 配置详情入口，`toolbarLeading` / `toolbarActions` 配置卡片上方的说明和业务操作；`card` 与 `tableCell` 保留自定义内容。过滤字段支持 `select`、`boolean`、`number`、`date`、`date-range`、`text`。 未提供 `sortableColumns` 时不显示排序按钮，避免把当前页排序当成服务端排序。
 >
@@ -2284,7 +2278,6 @@ import { ui } from '@h-ai/ui'
 </fieldset>
 ```
 
-
 <a id="components-forms"></a>
 
 ### 表单、日期和调度
@@ -2481,7 +2474,6 @@ import { ui } from '@h-ai/ui'
 
 <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
 ```
-
 
 <a id="components-overlays"></a>
 
@@ -2759,7 +2751,6 @@ import { ui } from '@h-ai/ui'
   </Tooltip>
 </div>
 ```
-
 
 <a id="components-lists"></a>
 
@@ -3094,7 +3085,6 @@ import { ui } from '@h-ai/ui'
 ]} boxed />
 ```
 
-
 <a id="components-mobile"></a>
 
 ### 移动端操作
@@ -3254,7 +3244,6 @@ import { ui } from '@h-ai/ui'
 {#if action}<p class='mt-3'>Selected: {action}</p>{/if}
 ```
 
-
 <a id="components-layouts"></a>
 
 ### 主题、语言和工作区布局
@@ -3354,7 +3343,6 @@ import { ui } from '@h-ai/ui'
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
 ```
-
 
 <a id="components-auth"></a>
 
@@ -3528,7 +3516,6 @@ import { ui } from '@h-ai/ui'
   onsubmit={saveProfile} />
 ```
 
-
 <a id="components-files"></a>
 
 ### 文件和加密结果
@@ -3626,7 +3613,6 @@ import { ui } from '@h-ai/ui'
 ```svelte
 <SignatureDisplay {signature} {verified} algorithm='SM2' copyable />
 ```
-
 
 <a id="components-business"></a>
 
@@ -3769,7 +3755,6 @@ import { ui } from '@h-ai/ui'
 <ErrorPage status={404} homeUrl='/reports' showBack={false} />
 ```
 
-
 <a id="components-workspaces"></a>
 
 ### AI 内容与工具工作台
@@ -3880,7 +3865,6 @@ import { ui } from '@h-ai/ui'
 <ToolWorkspace {tools} onrun={runTool} />
 ```
 
-
 <a id="components-support"></a>
 
 ### 用户反馈和帮助
@@ -3968,8 +3952,6 @@ import { ui } from '@h-ai/ui'
 ```ts
 import { ui } from '@h-ai/ui'
 
-
-
 // Apply the light theme to the current document and persist the preference when browser storage is available.
 ui.applyTheme('light')
 // Create a locale store that falls back to zh-CN and uses orders-locale for persistence.
@@ -4009,13 +3991,13 @@ const guide = ui.createGuide({ tours: [], persistence: 'memory' })
 
 浏览器只保存主题和语言等外观偏好。服务端渲染时，为每次请求创建各自的语言状态。例如一个请求选择中文，另一个请求选择英文，两个页面都应显示各自的语言。手工接入时使用与 CLI 模板兼容的 Tailwind CSS 和 DaisyUI 版本。
 
+<a id="design-checks"></a>
 
 ## 设计与交互验收
 
 页面设计使用 [hai-ui-design](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md)，组件实现使用 [hai-ui](../../../packages/cli/templates/skills/hai-ui/SKILL.md)，真实界面走查使用 [hai-ui-review](../../../packages/cli/templates/skills/hai-ui-review/SKILL.md)。[设计约定](../../../.agents/instructions/ui-design.md) 说明布局、状态和示例。
 
 Tabs 支持方向键/Home/End、禁用项跳过和单一 Tab 入口；表格提供排序与加载状态和行键盘操作；分页导航/输入名称跟随语言，外部页码同步跳页输入；筛选展开遵循文档焦点顺序，视图按钮提供选中状态。Empty/Alert 支持长内容换行。theme.css 引入共享 tokens，焦点跟随当前主题，global.css 响应减少动态效果。应用仍需接入实际筛选、排序、分页与失败恢复。
-
 
 ## 错误处理
 

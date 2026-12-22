@@ -1,8 +1,8 @@
 # @h-ai/api-contract データ構造
 
-[简体中文](api-contract.md) · [English](api-contract.en.md)
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/api-contract.ja.md) · [API リファレンス](../function/api-contract.ja.md)
+[最小例](../function/api-contract.ja.md#quick-start) · [API 一覧](../function/api-contract.ja.md#api-reference) · [設定](../configuration/api-contract.ja.md)
 
 API 契約は HTTP 操作とリクエスト・レスポンスのスキーマを共通コードに定義します。サーバーはこの定義を基にエンドポイントを実装し、クライアントは送信する値と返ってくる値を確認します。例えば、ファイル詳細画面はオブジェクトのキーを送り、サイズ、メディアタイプ、最終更新日時を取得します。
 

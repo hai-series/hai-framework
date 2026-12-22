@@ -22,9 +22,14 @@ pnpm add @h-ai/tools zod@^4
 
 ## 功能说明
 
-根入口提供 `tools.define()`、`tools.createRegistry()`。Node 入口 `@h-ai/tools/server` 提供 `tools.createArtifactTools()`。 [完整功能参考](../../docs/usage/function/tools.md#api-reference)
+| 任务               | 调用入口                    | 专节                                                     |
+| ------------------ | --------------------------- | -------------------------------------------------------- |
+| 定义输入与执行函数 | `tools.define`              | [用法](../../docs/usage/function/tools.md#definitions)   |
+| 注册并授权         | `tools.createRegistry`      | [用法](../../docs/usage/function/tools.md#registry)      |
+| 校验后执行         | `registry.execute`          | [用法](../../docs/usage/function/tools.md#registry)      |
+| 在 Node 处理文件   | `tools.createArtifactTools` | [用法](../../docs/usage/function/tools.md#artifact-jobs) |
 
-`packages/tools/jobs` 保存 `hai-tool` 的实现和各作业的 Dockerfile。构建镜像后，可从终端执行一次请求，也可用 Tools Runner 将同一个镜像接入应用。 [镜像清单和使用手册](jobs/README.md#job-images)
+[全部接口、参数与示例](../../docs/usage/function/tools.md#api-reference)
 
 ## 数据结构
 

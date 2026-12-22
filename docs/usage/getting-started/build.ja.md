@@ -47,7 +47,7 @@ pnpm exec hai build --target image --json > build-result.json
 pnpm exec hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
 ```
 
-`build-result.json` の `artifactDir` は今回の成果物ディレクトリで、`manifestPath` はマニフェストへのパスです。イメージの役割、バージョン、プラットフォーム、SHA-256 を確認してから、ディレクトリを `pnpm exec hai deploy` に渡します。初回はすべてのサービスが必要です。ヘルスチェック、ログイン、既存注文と新規注文を確認してから本番への展開を判断します。ロールバック前には旧アプリが現在の DB を読めるか確認します。 [デプロイとロールバックのガイド](../operations/deployment.ja.md) · [ビルドとデプロイ設定](../configuration/delivery.md)
+`build-result.json` の `artifactDir` は今回の成果物ディレクトリで、`manifestPath` はマニフェストへのパスです。イメージの役割、バージョン、プラットフォーム、SHA-256 を確認してから、ディレクトリを `pnpm exec hai deploy` に渡します。初回はすべてのサービスが必要です。ヘルスチェック、ログイン、既存注文と新規注文を確認してから本番への展開を判断します。ロールバック前には旧アプリが現在の DB を読めるか確認します。 [デプロイとロールバックのガイド](../operations/deployment.ja.md) · [ビルドとデプロイ設定](../configuration/delivery.ja.md)
 
 <a id="upgrade"></a>
 
@@ -87,4 +87,4 @@ pnpm build --target desktop --platform linux --arch x64
 
 ### デスクトップアプリの更新
 
-Linux x64 AppImage と Windows x64 NSIS は任意で自動更新機能を使えます。保護された署名キーと HTTPS の更新マニフェストを用意します。隔離した端末で、旧バージョンでの通知、署名、インストール、再起動後のバージョンを確認します。 [デスクトップ更新の設定](../configuration/experience.md)
+Linux x64 AppImage と Windows x64 NSIS は任意で自動更新機能を使えます。保護された署名キーと HTTPS の更新マニフェストを用意します。隔離した端末で、旧バージョンでの通知、署名、インストール、再起動後のバージョンを確認します。 [デスクトップ更新の設定](../configuration/experience.ja.md)

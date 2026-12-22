@@ -104,4 +104,4 @@ export function readOrderStatus(orderId: string) {
 - オリジンをまたぐ Cookie には、明示的な許可元と credentials 設定が必要です。クライアント IP を報告できるプロキシと受理するヘッダーを確認します。
 - タイムアウト、ネットワークの切断、該当なし、再試行を確認します。書き込みボタンを二度押してデータベースを調べ、固定の業務 ID で二重送信を扱えることを確かめます。
 
-[HTTP 設定](../configuration/http.md) · [アクセス・制限・リクエスト暗号化](../configuration/request-access.md) · [公開とロールバック](../operations/deployment.ja.md)
+[HTTP 設定](../configuration/http.ja.md) · [アクセス・制限・リクエスト暗号化](../configuration/request-access.ja.md) · [公開とロールバック](../operations/deployment.ja.md)

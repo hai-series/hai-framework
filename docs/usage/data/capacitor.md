@@ -1,10 +1,10 @@
 # @h-ai/capacitor 数据结构
 
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.md)
+
+[最小接入](../function/capacitor.md#quick-start) · [接口参考](../function/capacitor.md#api-reference) · [配置](../configuration/capacitor.md)
+
 <a id="capacitor-数据结构"></a>
-
-[English](capacitor.en.md) · [日本語](capacitor.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/capacitor.md) · [功能说明](../function/capacitor.md)
 
 移动应用把登录凭据写入设备的安全存储，之后可以恢复会话。上次打开的页签等普通偏好另由设备偏好存储管理。
 

@@ -22,13 +22,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/tools-runner.md#api-reference)
+| 任务           | 调用入口                    | 专节                                                       |
+| -------------- | --------------------------- | ---------------------------------------------------------- |
+| 装配工具服务   | `toolsRunner.createService` | [用法](../../docs/usage/function/tools-runner.md#services) |
+| 提交并保留回执 | `service.submit`            | [用法](../../docs/usage/function/tools-runner.md#services) |
+| 恢复进度       | `service.inspect`           | [用法](../../docs/usage/function/tools-runner.md#services) |
+| 请求取消       | `service.cancel`            | [用法](../../docs/usage/function/tools-runner.md#services) |
 
-- `toolsRunner.createService(options)`：把工具集合变成可提交、查询、恢复和取消的服务；目录与授权分离，提交和执行各查一次授权。 [工具服务](../../docs/usage/function/tools-runner.md#services)
-- `toolsRunner.createJobTools(options)`：组装文档、Office、OCR、浏览器、网页、预览和视频容器工具；镜像由部署方准备，环境能力必须匹配。 [容器作业工具](../../docs/usage/function/tools-runner.md#job-tools)
-- `toolsRunner.runDocumentJob(input)` 在现有 Runner 处理器中执行固定离线文档作业，容器关闭后返回文本或待发布文件。 [容器作业工具](../../docs/usage/function/tools-runner.md#job-tools)
-- 嵌套编排：一个外层工具可以 `invoke` 多个容器作业，例如 `website_video` 组合 `web_capture` 与 `video_render`。 [视频编排](../../docs/usage/function/tools-runner.md#website-video)
-- 真实接入：agent 应用把服务投影成工作台 HTTP 与 MCP 入口，ACP 会话里的 agent 通过 MCP broker 调用同一套工具。 [工作台接入](../../docs/usage/function/tools-runner.md#agent-workbench)
+[全部接口、参数与示例](../../docs/usage/function/tools-runner.md#api-reference)
 
 ## 数据结构
 

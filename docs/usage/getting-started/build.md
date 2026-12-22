@@ -66,9 +66,9 @@ pnpm exec hai upgrade "$target_version"
 <a id="native-builds"></a>
 <a id="原生和离线条件"></a>
 
-## 原生和离线条件
+## 准备原生构建和离线交付环境
 
-本教程生成 Web；需要 App 或 Desktop 时，在生成新工程时选择相应的前端，再复用共享订单页。在已有工程加宿主时，参照同版本模板迁移。Android 需要 SDK/JDK 或容器，iOS 需要 macOS/Xcode，桌面依赖目标平台的 Tauri 工具链。
+本教程只生成 Web 前端。需要 App 或 Desktop 时，创建工程时选择相应的前端，再复用共享订单页。在已有工程加宿主时，参照同版本模板迁移。Android 需要 SDK/JDK 或容器，iOS 需要 macOS/Xcode，桌面依赖目标平台的 Tauri 工具链。
 
 ```sh
 # 先在启用相应宿主的工程中生成调试包装到真机。
@@ -79,7 +79,7 @@ pnpm build --target desktop --platform linux --arch x64
 
 <a id="原生应用名称"></a>
 
-### 原生应用名称
+### 设置原生应用的显示名称
 
 Fullstack App/ Desktop 的显示名默认读取服务包的 `config/_core.yml`，可用 `HAI_CORE_NAME` 覆盖。工程标识与发布版本仍以项目 `package.json` 为准。已有原生工程需同步 Android/iOS 平台显示名。
 

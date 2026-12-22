@@ -1,8 +1,10 @@
 # @h-ai/ui API リファレンス
 
-<!-- translation: partial -->
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.ja.md)
 
-[简体中文](ui.md) · [English](ui.en.md) · [設定](../configuration/ui.ja.md) · [データ構造](../data/ui.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/ui.ja.md) · [データ構造](../data/ui.ja.md)
+
+[フォームとイベント](#forms) · [コンポーネント図鑑](#component-catalog) · [引数](#call-options) · [デザインの確認](#design-checks)
 
 [全コンポーネントの用途・利用例・スクリーンショット](#component-catalog) · [設定の読み込み](../configuration/ui.ja.md#configuration-fields) · [ブラウザーの保存領域](../data/ui.ja.md#browser-storage)
 
@@ -73,7 +75,7 @@ import { THEMES, ui } from '@h-ai/ui/theme'
 
 ## API リファレンス
 
-UI に init/close はありません。Svelte がマウントを管理します。各機能で入出力と例を示し、認可と保存はホストが担当します。詳細手順の未訳部分は対応する中国語節へリンクします。
+UI に init/close はありません。Svelte がマウントを管理します。各機能で入出力と例を示し、認可と保存はホストが担当します。
 
 <a id="styles"></a>
 
@@ -98,6 +100,57 @@ import { ui } from '@h-ai/ui/auto-import'
 export default {
   // Install the Hai UI preprocessor before Vite's Svelte preprocessor. It supplies imports for Hai components in templates.
   preprocess: [ui.autoImport(), vitePreprocess()],
+}
+```
+
+#### 利用例：テーマを読み込み必要に応じてモバイル領域を配置する
+
+```css
+
+@import 'tailwindcss';
+@import '@h-ai/ui/styles/global.css';
+@import '@h-ai/ui/styles/theme.css';
+
+@import '@h-ai/ui/styles/design-tokens.css';
+@import '@h-ai/ui/styles/mobile.css';
+
+@source '../node_modules/@h-ai/ui/dist';
+
+@plugin "daisyui" {
+  themes:
+    light --default,
+    dark --prefersdark,
+    cupcake,
+    emerald,
+    corporate,
+    nord,
+    dracula,
+    night;
+}
+```
+
+```svelte
+<div class='hai-mobile-viewport'>
+  <div class='hai-mobile-shell max-w-lg'>
+
+    <AppBar title='Home' fixed={false} safeArea />
+    <main class='hai-mobile-main'>...</main>
+
+    <BottomNav items={items} active='home' centered maxWidth='lg' safeArea />
+  </div>
+</div>
+```
+
+#### 利用例：Tailwind に Tabler アイコンを追加する
+
+```bash
+pnpm add -D @iconify/tailwind4 @iconify-json/tabler
+```
+
+```css
+
+@plugin "@iconify/tailwind4" {
+  prefixes: tabler;
 }
 ```
 
@@ -179,7 +232,7 @@ Done を選ぶと `done` が表示されます。Archived は選択不可で、`
 
 #### 利用例：二つの入力で同じ日付を選ぶ
 
-値をページの状態に保存し、バインディングで更新します。検証後の送信はアプリのコールバックが処理します。 詳細は[中国語の手順](ui.md#forms)を参照してください。
+値をページの状態に保存し、バインディングで更新します。検証後の送信はアプリのコールバックが処理します。
 
 ```svelte
 <script lang='ts'>
@@ -229,6 +282,51 @@ Done を選ぶと `done` が表示されます。Archived は選択不可で、`
 
 Node のスキーマ処理では、正規化関数と型を `@h-ai/ui/components/compounds/schedule-input` から取得できます。この入口は Svelte を読み込みません。
 
+#### 利用例：幅 390 px で入力検証と保存失敗を試す
+
+```svelte
+<script lang='ts'>
+  import { Button, Form, FormField, Input, Textarea } from '@h-ai/ui'
+  let name = $state('')
+  let notes = $state('')
+  let submitted = $state<Record<string, unknown>>({})
+  const m = { name: () => '氏名', notes: () => '備考', save: () => '確認' }
+  const save = (data: Record<string, unknown>) => { submitted = data }
+</script>
+
+<Form columns={2} labelPosition='left' labelWidth='6rem' onsubmit={save}>
+
+  <FormField label={() => m.name()} required>
+
+    <Input name='name' bind:value={name} required />
+  </FormField>
+
+  <FormField label={() => m.notes()}>
+
+    <Textarea name='notes' bind:value={notes} />
+  </FormField>
+
+  <Button type='submit'>{m.save()}</Button>
+</Form>
+<p role='status'>{JSON.stringify(submitted)}</p>
+```
+
+```svelte
+<script lang='ts'>
+  import { FormField, FormLayout, Input } from '@h-ai/ui'
+  let name = $state('')
+  const m = { userName: () => '氏名' }
+</script>
+
+<FormLayout columns={2} labelPosition="left" labelWidth="6rem">
+
+  <FormField label={() => m.userName()} for="name">
+
+    <Input id="name" bind:value={name} required />
+  </FormField>
+</FormLayout>
+```
+
 <a id="overlays"></a>
 
 ### ダイアログとメニュー：オーバーレイ
@@ -248,7 +346,7 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 
 #### 利用例：注文詳細を開いて閉じる
 
-open 状態でダイアログ、ドロワー、確認操作を制御し、ページのボタンにメニューやヒントを付けます。 詳細は[中国語の手順](ui.md#overlays)を参照してください。
+open 状態でダイアログ、ドロワー、確認操作を制御し、ページのボタンにメニューやヒントを付けます。
 
 ```svelte
 <script lang='ts'>
@@ -262,6 +360,47 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 ```
 
 送信中に Modal/Drawer 内のフォーカス中の操作要素が無効化、非表示、削除された場合、利用可能な操作要素へフォーカスを移します。操作要素がなければパネルに保持し、Tab と Shift+Tab は背景へ移動しません。操作要素が復帰するとキーボードで再び操作できます。入れ子では最前面のダイアログだけがフォーカスを修復し、F8 で Toast へ移動して戻る操作も利用できます。
+
+#### 利用例：ツールチップの位置を指定する
+
+```ts
+import { ui } from '@h-ai/ui/toast'
+
+export function showSaved(message: string) {
+  return ui.toast.add({ message, variant: 'success', position: 'top-right' })
+}
+
+export function showNotice(message: string) {
+  return ui.toast.add({ message, position: 'bottom-center' })
+}
+```
+
+#### 利用例：共通の確認画面とエラーページを用意する
+
+```svelte
+<script lang='ts'>
+  import { Button, MessageBoxContainer, ui } from '@h-ai/ui'
+
+  let accepted = $state<boolean | undefined>(undefined)
+
+  async function ask() {
+    accepted = await ui.messageBox.confirm({ message: '保存しますか？' })
+  }
+</script>
+
+<MessageBoxContainer />
+<Button onclick={ask}>保存</Button>
+{#if accepted !== undefined}
+  <p>{accepted ? '確認済み' : '取消済み'}</p>
+{/if}
+```
+
+```ts
+import { ui } from '@h-ai/ui'
+
+const preset = ui.resolveErrorPreset(503)
+const fallback = ui.resolveErrorPreset(undefined)
+```
 
 <a id="tables"></a>
 
@@ -336,7 +475,7 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 
 #### 利用例：記録を表示してページを切り替える
 
-読み込み済みの記録と列定義を渡します。ページ、並び順、タブの変更時はアプリのコールバックが必要なデータを読み込みます。 詳細は[中国語の手順](ui.md#tables)を参照してください。
+読み込み済みの記録と列定義を渡します。ページ、並び順、タブの変更時はアプリのコールバックが必要なデータを読み込みます。
 
 ```svelte
 <script lang='ts'>
@@ -394,7 +533,7 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 
 #### 利用例：絞り込みと一覧をワークスペースに配置する
 
-見出し、操作、内容をワークスペースに配置し、検索条件はページの状態として保持します。 詳細は[中国語の手順](ui.md#workspace)を参照してください。
+見出し、操作、内容をワークスペースに配置し、検索条件はページの状態として保持します。
 
 ```svelte
 <script lang='ts'>
@@ -502,7 +641,7 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 
 #### 利用例：操作結果を表示して通知を管理する
 
-操作結果、エラー、確認を共通の表示領域に渡します。返された ID で個別の通知を削除できます。 詳細は[中国語の手順](ui.md#notifications)を参照してください。
+操作結果、エラー、確認を共通の表示領域に渡します。返された ID で個別の通知を削除できます。
 
 ```svelte
 <script>
@@ -591,7 +730,7 @@ const accepted = await ui.messageBox.confirm({
 
 #### 利用例：公開ポリシーと認証処理をページに接続する
 
-フォームは資格情報を集め、ホストの認証処理を呼び出します。公開ポリシーで選択肢を表示し、サーバーで認証します。 詳細は[中国語の手順](ui.md#auth)を参照してください。
+フォームは資格情報を集め、ホストの認証処理を呼び出します。公開ポリシーで選択肢を表示し、サーバーで認証します。
 
 ```svelte
 <!-- actions 为 Kit/API client 的标准认证动作；policy 为 IAM 公开再认证策略。 -->
@@ -619,6 +758,64 @@ const accepted = await ui.messageBox.confirm({
 />
 ```
 
+#### 利用例：公開認証設定から規約を表示する
+
+```yaml
+agreements:
+  showOnRegister: true
+  showOnLogin: false
+  userAgreementMarkdown: |
+
+    **利用規約**
+
+    - 認証情報を大切に管理してください。
+  privacyPolicyMarkdown: |
+
+    登録情報は管理に、セッションは認証に使用します。
+  # userAgreementUrl: https://example.com/terms
+  # privacyPolicyUrl: https://example.com/privacy
+```
+
+#### 利用例：パスワードの値をバインドする
+
+```svelte
+<script>
+  import { PasswordInput } from '@h-ai/ui'
+
+  let password = $state('')
+</script>
+
+<PasswordInput
+  value={password}
+  oninput={(e) => { password = e.currentTarget.value }}
+  placeholder='パスワードを入力'
+  showStrength
+/>
+```
+
+#### 利用例：任意の追加認証を組み込む
+
+```svelte
+<script lang='ts'>
+  import type { ComponentProps } from 'svelte'
+  import { AuthPanel } from '@h-ai/ui'
+  const { config, actions, loginHelp, subscribeLabel }: Pick<ComponentProps<typeof AuthPanel>, 'config' | 'actions'> & {
+    loginHelp: string
+    subscribeLabel: string
+  } = $props()
+  let subscribe = $state(false)
+</script>
+
+<AuthPanel {config} {actions}>
+  {#snippet loginHeader()}
+    <p>{loginHelp}</p>
+  {/snippet}
+  {#snippet registerFields()}
+    <label><input type='checkbox' bind:checked={subscribe} />{subscribeLabel}</label>
+  {/snippet}
+</AuthPanel>
+```
+
 <a id="uploads"></a>
 
 ### ファイル選択とアップロード：ストレージ部品
@@ -636,7 +833,7 @@ const accepted = await ui.messageBox.confirm({
 
 #### 利用例：ファイルを選んでアップロード処理に渡す
 
-ファイル選択後に uploadHandler を呼び、画像部品は成功時に URL を更新します。保存先はアプリが管理します。 詳細は[中国語の手順](ui.md#uploads)を参照してください。
+ファイル選択後に uploadHandler を呼び、画像部品は成功時に URL を更新します。保存先はアプリが管理します。
 
 転送に失敗したファイルは再試行できます。サイズや種類の検証に失敗したファイルは再試行できません。一覧の消去、ファイルの削除、コンポーネントのアンマウントで該当する待機中の項目を取り除き、処理中のアップロードに取消シグナルを送ります。画像とアバターは、取り消されていない最新リクエストの結果を反映します。
 
@@ -662,7 +859,7 @@ const accepted = await ui.messageBox.confirm({
 
 #### 利用例：実際の暗号文・要約・検証結果を表示する
 
-アプリが計算した暗号文、要約、検証結果を表示します。EncryptedInput の暗号化処理は onencrypt で渡します。 詳細は[中国語の手順](ui.md#crypto)を参照してください。
+アプリが計算した暗号文、要約、検証結果を表示します。EncryptedInput の暗号化処理は onencrypt で渡します。
 
 <a id="documents"></a>
 
@@ -737,7 +934,7 @@ const markdown = ui.resolveDocumentMarkdownContent('const count = 42', 'code', '
 
 #### 利用例：文書を解析してプレビューする
 
-テキスト、Markdown、表、文書データを表示し、必要に応じて編集、ダウンロード、引用操作に接続します。 詳細は[中国語の手順](ui.md#documents)を参照してください。
+テキスト、Markdown、表、文書データを表示し、必要に応じて編集、ダウンロード、引用操作に接続します。
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -793,6 +990,22 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 書き換えコールバックの `sourceRange` は現在の `content` で確認できる選択範囲です。UTF-16 の開始位置と終了位置、および元テキストを含みます。`**同じ** / **同じ**` の二つ目の語は `[11, 13)` です。アプリは書き換え前に版と元の文字列を再確認します。
 
+#### 利用例：Markdown を表示し文書を編集する
+
+```svelte
+
+<MarkdownRenderer content={markdown} fontSize='1.125rem' allowHtmlTags />
+
+<AiDocumentEditor
+  title='提案書'
+  content={documentMarkdown}
+  fontSize={18}
+  allowHtmlTags
+  showToolbar
+  showOutline={false}
+/>
+```
+
 <a id="ag-ui-messages"></a>
 
 ### AG-UI メッセージの検証
@@ -828,7 +1041,7 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 #### 利用例：ツールを実行して成果物を編集する
 
-ホストがツール一覧、送信処理、アクセス可能な成果物を渡し、ワークスペースが進行状況と結果を表示します。 詳細は[中国語の手順](ui.md#tool-workspaces)を参照してください。
+ホストがツール一覧、送信処理、アクセス可能な成果物を渡し、ワークスペースが進行状況と結果を表示します。
 
 ```svelte
 <script lang="ts">
@@ -851,6 +1064,38 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 <ArtifactWorkspace artifacts={[report]} onread={readArtifact} onsave={saveArtifact} />
 ```
 
+#### 利用例：一覧、実行、進捗を接続する
+
+```svelte
+<script lang="ts">
+  import { ToolWorkspace, type ToolCatalogItem, type ToolRun, type ToolRunRequest } from '@h-ai/ui/components/scenes/tools/index'
+  const catalog: ToolCatalogItem[] = [{
+    name: 'sum', description: '二つの数値の合計',
+    inputSchema: { type: 'object', required: ['a', 'b'], properties: { a: { type: 'number' }, b: { type: 'number' } } },
+    examples: [{ label: '2 + 3', input: { a: 2, b: 3 } }],
+  }]
+  async function run(request: ToolRunRequest): Promise<ToolRun> {
+    return { id: 'demo-run', status: 'succeeded', result: { total: Number(request.input.a) + Number(request.input.b) } }
+  }
+</script>
+
+<ToolWorkspace tools={catalog} onrun={run} />
+```
+
+```ts
+import type { ToolRun } from '@h-ai/ui/components/scenes/tools/index'
+
+const pendingSubmission: ToolRun = {
+  id: 'opaque-pending-reference',
+  status: 'unknown',
+  idempotencyKey: 'saved-user-action-key',
+}
+const acceptedSubmission: ToolRun = {
+  id: 'opaque-run-receipt',
+  status: 'unknown',
+}
+```
+
 <a id="charts"></a>
 
 ### 指標とグラフの表示：チャート
@@ -868,7 +1113,7 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 #### 利用例：業務データをグラフと指標で表示する
 
-グラフにはデータと項目を渡し、指標カードには計算済みの値を渡します。部品が業務サービスを検索することはありません。 詳細は[中国語の手順](ui.md#charts)を参照してください。
+グラフにはデータと項目を渡し、指標カードには計算済みの値を渡します。部品が業務サービスを検索することはありません。
 
 ```svelte
 <script lang='ts'>
@@ -890,6 +1135,24 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
   <!-- Render the Jan and Feb revenue and cost values side by side using the grouped-bar preset. -->
   <Chart preset='grouped-bar' {data} x='month' y={['revenue', 'cost']} />
 </ReportCard>
+```
+
+#### 利用例：時系列を描く
+
+```svelte
+
+<Chart
+  type='line'
+  data={trendData}
+  x='label'
+  y={['rateLimit', 'circuitBreak']}
+  series={trendSeries}
+  lineVariant='segmented-point'
+  tooltipMode='nearest'
+  showCrosshair
+  legend
+  grid
+/>
 ```
 
 <a id="crud"></a>
@@ -966,7 +1229,7 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 条件の編集中は検索せず、検索／Enter で確定します。ページ・並べ替えは確定済み条件を使い、最新の応答だけを反映します。初回失敗は再試行を表示し、更新失敗では既存データを保持します。空表示は loaded かつ total=0 の時だけです。
 
-リソース定義で検索、作成、更新、削除を接続し、コントローラーで読み込み、移動、編集状態を管理します。 詳細は[中国語の手順](ui.md#crud)を参照してください。
+リソース定義で検索、作成、更新、削除を接続し、コントローラーで読み込み、移動、編集状態を管理します。
 
 ```svelte
 <script lang='ts'>
@@ -993,6 +1256,41 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 デモの list は Ada を1件返し、HTTP 通信や永続化は行いません。createCrudController は既定で読み込みを開始します。遅延タブでは autoLoad: false にし、初めて開くときに load を呼びます。
 
+#### 利用例：宣言的な CRUD 画面を Kit と接続する
+
+```svelte
+<script lang='ts'>
+  import { kit } from '@h-ai/kit/client'
+  import { CrudPage } from '@h-ai/ui'
+
+  const { data } = $props()
+  const nav = kit.client.createSvelteKitNavAdapter()
+</script>
+
+<CrudPage
+  crud={roleCrud}
+  {data}
+  permissions={{ create: true, update: true, delete: true }}
+  form={{
+    variant: 'modal',
+    modalSize: '3xl',
+    columns: 2,
+    labelPosition: 'top',
+  }}
+  pagination={{
+    showSizeChanger: true,
+    showJumper: true,
+    pageSizeOptions: [10, 20, 50],
+  }}
+  density='compact'
+  detailColumns={['name']}
+  sortableColumns={[
+    { key: 'createdAt', label: '作成日時' },
+  ]}
+  {nav}
+/>
+```
+
 <a id="code"></a>
 
 ### ソースコードの閲覧：`CodeWorkspace`
@@ -1007,7 +1305,7 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 #### 利用例：ファイルとコードを閲覧する
 
-ファイル一覧と必要時の読み込み処理でコードを表示します。アクセス権と書き込みはホストが管理します。 詳細は[中国語の手順](ui.md#code)を参照してください。
+ファイル一覧と必要時の読み込み処理でコードを表示します。アクセス権と書き込みはホストが管理します。
 
 ```svelte
 <script lang='ts'>
@@ -1043,7 +1341,7 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 #### 利用例：ガイドを開始してヘルプ記事を開く
 
-手順、対象、記事をアプリで定義し、コントローラーで開始、次の手順、終了、完了記録を管理します。 詳細は[中国語の手順](ui.md#guide)を参照してください。
+手順、対象、記事をアプリで定義し、コントローラーで開始、次の手順、終了、完了記録を管理します。
 
 ```svelte
 <script lang='ts'>
@@ -1114,12 +1412,37 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 #### 利用例：設定を読み込んでテーマを切り替える
 
-最初の表示前に信頼済みの既定テーマを適用し、ページの選択部品で設定を読み取り、更新します。 詳細は[中国語の手順](ui.md#theme)を参照してください。
+最初の表示前に信頼済みの既定テーマを適用し、ページの選択部品で設定を読み取り、更新します。
 
 共有スタイルの `@h-ai/ui/styles/theme.css` には、半透明の面を使った明るいテーマ `liquid-glass` が含まれます。ダイアログやドロワーは背後のレイヤーをぼかし、メニューは重なる領域だけをぼかします。前面のコンテンツはくっきりと表示され、縁では光が屈折します。コントロールのハイライトはマウスに追従し、モーションを減らす設定では静止します。テーマセレクターで「リキッドガラス」を選ぶと、再読み込み後も選択が維持されます。UI のある CLI プロジェクトでは、標準でリキッドガラスを選べます。Fullstack プロジェクトで `fullstack.theme.themes` を明示的に設定する場合は、一覧に `liquid-glass` を追加してください。`ThemeSelector` の `themeIds` で組み込みテーマの候補を絞り込めます。省略するとすべての組み込みテーマを表示します。
 
 ```ts
 import { THEME_GROUPS, THEMES, ui } from '@h-ai/ui/theme'
+```
+
+#### 利用例：初回描画の前にテーマを設定する
+
+```html
+<head>
+  <script>
+    %theme_bootstrap%
+  </script>
+</head>
+```
+
+```ts
+import type { Handle } from '@sveltejs/kit/hooks'
+import { DEFAULT_THEME_COLOR_CSS_VAR, ui } from '@h-ai/ui/theme'
+
+const themeBootstrapScript = ui.createThemeBootstrapScript({
+  storageKey: 'hai-demo-preferences',
+  defaultThemeColor: '#5765f0',
+  colorCssVar: DEFAULT_THEME_COLOR_CSS_VAR,
+})
+
+export const handle: Handle = ({ event, resolve }) => resolve(event, {
+  transformPageChunk: ({ html }) => html.replace('%theme_bootstrap%', themeBootstrapScript),
+})
 ```
 
 <a id="locale"></a>
@@ -1166,6 +1489,12 @@ import { THEME_GROUPS, THEMES, ui } from '@h-ai/ui/theme'
     <option value={locale.code}>{locale.label}</option>
   {/each}
 </select>
+```
+
+#### 利用例：言語ユーティリティを読み込む
+
+```ts
+import { DEFAULT_LOCALE, DEFAULT_LOCALES, ui } from '@h-ai/ui/i18n'
 ```
 
 <a id="feedback"></a>
@@ -1215,7 +1544,7 @@ import { THEME_GROUPS, THEMES, ui } from '@h-ai/ui/theme'
 
 #### 利用例：スタイルを組み立てて診断番号をコピーする
 
-クラス名、画面用 ID、端末別スタイルを作ります。クリップボードと portal は対応するブラウザー機能を使います。 詳細は[中国語の手順](ui.md#utilities)を参照してください。
+クラス名、画面用 ID、端末別スタイルを作ります。クリップボードと portal は対応するブラウザー機能を使います。
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -1229,6 +1558,16 @@ ui.getVariantClass('primary', 'btn') // 'btn-primary'
 const id = ui.generateId('field') // generated field identifier
 // Copy the supplied trace ID. true means the browser copied it and false means it could not.
 const copied = await ui.writeTextToClipboard('trace-001') // true if copied; false on failure
+```
+
+#### 利用例：部品の型と UI ヘルパーを読み込む
+
+```ts
+import type { ButtonProps, InputProps, ModalProps } from '@h-ai/ui'
+```
+
+```ts
+import { ui } from '@h-ai/ui'
 ```
 
 <a id="component-catalog"></a>
@@ -1619,7 +1958,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 </fieldset>
 ```
 
-
 <a id="components-forms"></a>
 
 ### フォーム・日付・スケジュール
@@ -1816,7 +2154,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 
 <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
 ```
-
 
 <a id="components-overlays"></a>
 
@@ -2094,7 +2431,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
   </Tooltip>
 </div>
 ```
-
 
 <a id="components-lists"></a>
 
@@ -2429,7 +2765,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 ]} boxed />
 ```
 
-
 <a id="components-mobile"></a>
 
 ### モバイル操作
@@ -2589,7 +2924,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
 {#if action}<p class='mt-3'>Selected: {action}</p>{/if}
 ```
 
-
 <a id="components-layouts"></a>
 
 ### テーマ・言語・ワークスペース
@@ -2689,7 +3023,6 @@ const copied = await ui.writeTextToClipboard('trace-001') // true if copied; fal
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
 ```
-
 
 <a id="components-auth"></a>
 
@@ -2863,7 +3196,6 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
   onsubmit={saveProfile} />
 ```
 
-
 <a id="components-files"></a>
 
 ### ファイルと暗号化の結果
@@ -2961,7 +3293,6 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 ```svelte
 <SignatureDisplay {signature} {verified} algorithm='SM2' copyable />
 ```
-
 
 <a id="components-business"></a>
 
@@ -3104,7 +3435,6 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 <ErrorPage status={404} homeUrl='/reports' showBack={false} />
 ```
 
-
 <a id="components-workspaces"></a>
 
 ### AI コンテンツとツールワークスペース
@@ -3215,7 +3545,6 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 <ToolWorkspace {tools} onrun={runTool} />
 ```
 
-
 <a id="components-support"></a>
 
 ### フィードバックとヘルプ
@@ -3303,14 +3632,36 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 | `createThemeBootstrapScript: storageKey, defaultThemeId, defaultThemeColor` | `storageKey` は必須。テーマの既定値は `light` です。色を省略すると初期のカスタム色は設定されません。 |
 | `createThemeBootstrapScript: colorCssVar, toneDatasetKey, locale` | CSS 色と明暗属性の出力キーは任意。言語も初期化する場合は `key`、`defaultValue`、`supportedValues` を指定します。 |
 
+#### 利用例：レイアウトでテーマ、言語、ガイドの設定を共有する
+
+```ts
+import { ui } from '@h-ai/ui'
+
+ui.applyTheme('light')
+const locale = ui.createLocaleStore({ defaultLocale: 'zh-CN', persistKey: 'orders-locale' })
+const guide = ui.createGuide({ tours: [], persistence: 'memory' })
+```
+
 <a id="form-layout-guide"></a>
 
 ## フォーム配置
 
-詳細は[中国語ガイド](ui.md#form-layout-guide).
+画面で入力値と検証結果を管理します。ラベルとエラーを入力欄に関連付け、保存失敗時にも値を保持します。[フォーム例](#forms)をキーボードと幅 390 px で確認します。
 
 <a id="theme-locale-guide"></a>
 
 ## テーマと言語
 
-詳細は[中国語ガイド](ui.md#theme-locale-guide).
+初回描画前にテーマを適用し、SSR の言語は要求ごとに管理します。異なる言語の同時要求を試します。[テーマ](#theme) · [言語](#locale)
+
+<a id="design-checks"></a>
+
+## デザインと操作の確認
+
+Tab、矢印、Home、End と無効なタブのスキップを確認します。表のソート、読み込み中表示、行のキーボード操作、外部からのページ変更、長い警告の折り返しを試します。[設計ガイド](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md) · [図鑑](#component-catalog)
+
+<a id="errors"></a>
+
+## エラー処理
+
+読み込みと失敗の状態はホストから渡し、業務データの参照前に `success` を確認します。通知には翻訳した説明を表示し、調査には `error.traceId` を使います。サーバー側で応答前に `core.error.toPublic(error, traceId)` を適用できます。

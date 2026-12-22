@@ -1,10 +1,10 @@
 # @h-ai/reldb 配置
 
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.md)
+
+[最小接入](../function/reldb.md#quick-start) · [接口参考](../function/reldb.md#api-reference) · [数据结构](../data/reldb.md) · [配置项与归属](#configuration-fields)
+
 <a id="reldb-配置"></a>
-
-[English](reldb.en.md) · [日本語](reldb.ja.md)
-
-[配置手册](README.md) · [数据结构](../data/reldb.md) · [功能说明](../function/reldb.md)
 
 <a id="configuration-entry"></a>
 

@@ -1,12 +1,16 @@
 # Hai Agent 設定
 
-[機能と API](../function/agent.ja.md) · [データ構造](../data/agent.ja.md) · [Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小例](../function/agent.ja.md#quick-start) · [API 一覧](../function/agent.ja.md#api-reference) · [データ構造](../data/agent.ja.md)
+
+[Agent 対応一覧](../development/ai-acp.ja.md#agent-compatibility)
 
 <a id="configuration-entry"></a>
 
 ## 設定の入口
 
-`apps/agent` から起動すると Core が `./config/_*.yml` を読み込み、Schema で検証してからモジュールを初期化します。優先順はプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML です。非公開の値は Git の対象外の環境ファイルかデプロイの Secret に置き、設定を変更したノードを再起動します。例のパスはアプリのディレクトリからの相対パスです。 [環境の読み込み](runtime.md) · [環境変数の全例](../../../apps/agent/.env.example)
+`apps/agent` から起動すると Core が `./config/_*.yml` を読み込み、Schema で検証してからモジュールを初期化します。優先順はプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML です。非公開の値は Git の対象外の環境ファイルかデプロイの Secret に置き、設定を変更したノードを再起動します。例のパスはアプリのディレクトリからの相対パスです。 [環境の読み込み](runtime.ja.md) · [環境変数の全例](../../../apps/agent/.env.example)
 
 | ファイル | アプリの既定値と参照先 |
 | --- | --- |
@@ -95,7 +99,7 @@ acp:
       environmentIds: [release-agent]
 ```
 
-再起動してタスクを作成し、タスク設定で Agent を選択して実行計画をプレビューします。`release-agent` と `release-model` を確認した後、短いメッセージを送って受領情報と回答を確認します。計画、ツール、コマンド、ACP セッション設定は Agent のイベントに応じて表示します。端末ログにはホストの `readTerminal` コールバックが必要です。 [管理対象 ACP の操作](../development/ai-acp.md#managed-acp-interactions)
+再起動してタスクを作成し、タスク設定で Agent を選択して実行計画をプレビューします。`release-agent` と `release-model` を確認した後、短いメッセージを送って受領情報と回答を確認します。計画、ツール、コマンド、ACP セッション設定は Agent のイベントに応じて表示します。端末ログにはホストの `readTerminal` コールバックが必要です。 [管理対象 ACP の操作](../development/ai-acp.ja.md#managed-acp-interactions)
 
 <a id="enable-workbench"></a>
 
@@ -121,4 +125,4 @@ workbench:
 
 - Web ノードと実行ノードで同じビルド、主体の範囲、共有サービス、プロジェクトの基準を使います。実行ノードにはコンテナエンジンと登録済みのリソース容量が必要です。パッチの公開では Git と許可されたブランチへの認証情報も使います。
 - TLS リバースプロキシはクライアントの転送ヘッダーを取り除いてから信頼済みの値を設定します。アップロード時はプロキシと Node の本文サイズを確保します。例は `BODY_SIZE_LIMIT=12M` です。
-- モデルの認証情報はサーバーか用途を限定したリレーに置き、コンテナには必要な範囲だけ渡します。ウェブ用プロキシはホストが設定し、Agent の入力で変更できません。 [デプロイガイド](../operations/deployment.md)
+- モデルの認証情報はサーバーか用途を限定したリレーに置き、コンテナには必要な範囲だけ渡します。ウェブ用プロキシはホストが設定し、Agent の入力で変更できません。 [デプロイガイド](../operations/deployment.ja.md)

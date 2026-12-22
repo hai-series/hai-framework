@@ -26,13 +26,14 @@ pnpm add @h-ai/payment
 
 ## 機能
 
-`hai add payment` は決済・データベースの依存関係、設定例、決済 skill を追加します。決済ルートはアプリケーションで定義し、金額、所有者、決済可能な状態は業務注文から取得します。
+| 操作               | 入口                   | 詳細                                                            |
+| ------------------ | ---------------------- | --------------------------------------------------------------- |
+| 決済先で注文を作成 | `payment.createOrder`  | [使い方](../../docs/usage/function/payment.ja.md#orders)        |
+| 決済通知を検証     | `payment.handleNotify` | [使い方](../../docs/usage/function/payment.ja.md#notifications) |
+| 決済先の状態を照会 | `payment.queryOrder`   | [使い方](../../docs/usage/function/payment.ja.md#orders)        |
+| 返金を要求         | `payment.refund`       | [使い方](../../docs/usage/function/payment.ja.md#refunds)       |
 
-[API 一覧](../../docs/usage/function/payment.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-WeChat Pay と Alipay の同期 API 応答を署名検証します。Stripe の通知は共有 DB の Checkout セッションと照合します。Alipay の通知にはプレーンテキストで受領を返します。[通知の連携例](../../docs/usage/function/payment.ja.md#alipay-notification-ack)
-
-- 現在のセッションに権限がある未払い注文を共有 HTTP 契約で終了します。 [拡張 HTTP 契約](../../docs/usage/function/payment.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/payment.ja.md#api-reference)
 
 ## データ構造
 

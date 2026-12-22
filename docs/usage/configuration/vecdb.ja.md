@@ -1,6 +1,8 @@
 # @h-ai/vecdb 設定
 
-[原文（中国語）](vecdb.md) · [データ構造](../data/vecdb.ja.md) · [API リファレンス](../function/vecdb.ja.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.ja.md)
+
+[最小例](../function/vecdb.ja.md#quick-start) · [API 一覧](../function/vecdb.ja.md#api-reference) · [データ構造](../data/vecdb.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 

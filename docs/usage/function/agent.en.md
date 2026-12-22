@@ -1,6 +1,10 @@
 # Hai Agent API Reference
 
-[Configuration](../configuration/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/agent.en.md) · [Data structures](../data/agent.en.md)
+
+[Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 Hai Agent is a SvelteKit workbench for signed-in users to create tasks, work with managed agents, review tool requests, and deliver artifacts.
 
@@ -16,9 +20,7 @@ Hai Agent is a SvelteKit workbench for signed-in users to create tasks, work wit
 | `@h-ai/runner`, `@h-ai/ai`, `@h-ai/tools`, `@h-ai/tools-runner` | ACP, models, jobs, tools, and the Broker | Initialized by the app. Real tasks require a matching backend. | The app starts Runner, injects it and the host policy into AI, then creates the tool service and optional Broker. Startup stops on failure and shutdown is in reverse order. |
 | Container engine, pinned image, model gateway, and Git when required | Run agents, container tools, and project publication | When the corresponding feature is enabled | Prepare the environment and model, then register authorized projects and tools. [Configuration](../configuration/agent.en.md#enable-agent) |
 
-<a id="quick-start"></a>
-
-## Quick Start
+## Quick start
 
 1. Install dependencies, build the application's workspace dependencies, and start development from the repository root.
 
@@ -30,8 +32,6 @@ Hai Agent is a SvelteKit workbench for signed-in users to create tasks, work wit
 
 2. Open the address shown in the terminal. For local signup, set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` and restart. Sign in, create a task, and find it in Task History.
 3. Register a model and Runner environment before sending a real message. Select the agent in Task Settings, preview the execution plan, save, and send. Use the Results panel to inspect tools, sources, artifacts, and changes. [Register an agent](../configuration/agent.en.md#enable-agent)
-
-<a id="api-reference"></a>
 
 ## API Reference
 
@@ -48,8 +48,6 @@ Hai Agent is a SvelteKit workbench for signed-in users to create tasks, work wit
 | `GET /api/workspace?pane=tasks&query=&archived=0&cursor=…` | Search, filter, and page through task history | `query` up to 400 characters, `archived` is `0` or `1`. Use the prior page's `nextCursor` as `cursor`. | `{items,nextCursor?}`, up to 100 per page. | Search for a title and select Load more. |
 | `POST /api/workspace`, `new`, `rename`, `archive` | Create, rename, archive, or restore a task | Task UUID `id`. Rename takes `title` of 1–120 characters. Archive takes boolean `archived`. | Task record. An active turn can cause `busy`. | `{type:'archive',id:taskId,archived:true}` |
 | `POST /api/workspace`, `plan`, `settings` | Preview or save task settings | `id` and `settings`. A save can include `carry`, default `false`. | Preview returns effective mode, reason, model, and environment. Saving updates the task and detaches its prior managed session. | `{type:'plan',id:taskId,settings}` |
-
-<a id="task-settings"></a>
 
 ##### Task settings
 

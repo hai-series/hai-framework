@@ -1,6 +1,10 @@
 # @h-ai/tools-runner API Reference
 
-[简体中文](tools-runner.md) · [日本語](tools-runner.ja.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/tools-runner.en.md) · [Data structures](../data/tools-runner.en.md)
+
+[Create a tool service](#services)
 
 Tools Runner is the adapter between tools and Runner: it uses `@h-ai/tools` to define, validate, and authorize tools, and `@h-ai/runner` for the durable queue and pinned containers. It serves ACP/agent workbenches, HTTP routes, and AI built-in orchestration with resumable call receipts.
 
@@ -10,9 +14,7 @@ Real integrations in this repository:
 - **AI built-in orchestration**: the outer `website_video` tool is itself a tool job and invokes the `web_capture` and `video_render` container jobs inside it.
 - **Custom services**: an application calls `createService` directly to turn a business function such as `sum` or a report export into durable jobs (the quick start below).
 
-When you only need to run a function in the current process, use [`tools.createRegistry()`](tools.md#registry) instead.
-
-[Module README](../../../packages/tools-runner/README.md) · [Configuration](../configuration/tools-runner.en.md) · [Data ownership](../data/tools-runner.en.md)
+When you only need to run a function in the current process, use [`tools.createRegistry()`](tools.en.md#registry) instead.
 
 <a id="module-dependencies"></a>
 
@@ -239,7 +241,7 @@ The agent application serves every workbench tool from one service ([implementat
 - `runTimeoutMs` is `1200000` because video orchestration can run for a long time.
 - It exposes only three operation groups: `catalog(scope)`, `submit(...)`, and `inspect/find/cancel(receipt)`. `toolHost` stores no jobs; it projects `ToolRun` into page fields.
 
-Agents inside ACP sessions call tools through an MCP broker, which turns MCP calls into `service.invoke()` ([managed ACP](../development/ai-acp.md) · [MCP services](ai.md#mcp)). Tool calls and the manual workbench therefore share the same Runner jobs, capacity, and retention:
+Agents inside ACP sessions call tools through an MCP broker, which turns MCP calls into `service.invoke()` ([managed ACP](../development/ai-acp.en.md) · [MCP services](ai.en.md#mcp)). Tool calls and the manual workbench therefore share the same Runner jobs, capacity, and retention:
 
 ```ts
 import type { ToolService } from '@h-ai/tools-runner'

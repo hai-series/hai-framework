@@ -1,6 +1,10 @@
 # @h-ai/tools-runner 功能说明
 
-[English](tools-runner.en.md) · [日本語](tools-runner.ja.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/tools-runner.md) · [数据结构](../data/tools-runner.md)
+
+[装配工具服务](#services)
 
 Tools Runner 是「工具」和「Runner」之间的适配层：向下用 `@h-ai/tools` 定义、校验和授权工具，用 `@h-ai/runner` 的持久队列和固定容器执行；向上给 ACP/Agent 工作台、HTTP 路由和 AI 内置工具编排提供可恢复的调用回执。
 
@@ -11,8 +15,6 @@ Tools Runner 是「工具」和「Runner」之间的适配层：向下用 `@h-ai
 - **自定义服务**：应用直接 `createService`，把 `sum`、报表导出之类的业务函数变成持久任务（本页最小接入）。
 
 不需要持久任务、只想在当前进程立即执行函数时，直接用 [`tools.createRegistry()`](tools.md#registry)。
-
-[模块 README](../../../packages/tools-runner/README.md) · [配置](../configuration/tools-runner.md) · [数据归属](../data/tools-runner.md)
 
 <a id="module-dependencies"></a>
 

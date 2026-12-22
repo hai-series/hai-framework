@@ -26,19 +26,14 @@ Initialize the authorization cache revision in shared Redis before the first pro
 
 ## Features
 
-IAM sends built-in verification codes, password reset notices and initial password setup invitations through Reach during quiet hours. Applications can supply their own send callbacks. [Quiet-hours examples](../../docs/usage/function/reach.en.md#reach-quiet-hours)
+| Task                            | Entry point                  | Guide                                                       |
+| ------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| Authenticate an account         | `iam.auth.login`             | [Usage](../../docs/usage/function/iam.en.md#authentication) |
+| Look up a session               | `iam.session.get`            | [Usage](../../docs/usage/function/iam.en.md#sessions)       |
+| Check permissions on the server | `iam.authz.checkPermission`  | [Usage](../../docs/usage/function/iam.en.md#authorization)  |
+| Revoke user sessions            | `iam.session.deleteByUserId` | [Usage](../../docs/usage/function/iam.en.md#sessions)       |
 
-Passwords and API keys share the Crypto worker pool for SM3. Stored hashes are still valid. A full queue returns `SECURITY_BUSY` (HTTP 429) without recording a failed sign-in attempt.
-
-[Browse the API list](../../docs/usage/function/iam.en.md#api-reference) for entry points, inputs, results and examples.
-
-User, permission and API key lists treat `search` as a literal substring. Default data initialization restores only missing grants.
-
-Account creation and role assignment commit together. Administrators can specify roles in `iam.user.createUser` and `iam.user.inviteUser`. Invitations are sent after commit. `iam.user.updateUserWithRoles` commits profile changes and role assignments together. One-time ticket keys use digests, and tickets are consumed after checking their purpose.
-
-For an LDAP upgrade, follow [Migrate existing LDAP identity bindings](../../docs/usage/function/iam.en.md#ldap-identity-migration).
-
-- Manage API keys and role permissions through shared HTTP contracts. [Optional HTTP contracts](../../docs/usage/function/iam.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/iam.en.md#api-reference)
 
 ## Data Structures
 

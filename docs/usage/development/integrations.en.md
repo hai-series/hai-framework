@@ -2,6 +2,8 @@
 
 Once the console can update order state, connect payments, shipping updates, and mobile devices. Verify payment on the server, delivery with the channel or device, and the mobile view with the app's current order state.
 
+[Confirm payment](#confirm-payment) · [Send a notification](#shipping-notification) · [Push to a device](#native-push)
+
 <a id="confirm-payment"></a>
 
 ## Fulfill only after confirming payment

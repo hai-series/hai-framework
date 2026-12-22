@@ -20,7 +20,7 @@
 | --- | --- | --- | --- |
 | 快速开始 | Quick Start | クイックスタート | 实际安装方式、同语言的最小接入链接 `#quick-start` 和依赖链接 `#module-dependencies`。 |
 | 配置清单 | Configuration Reference | 設定一覧 | 配置入口和配置页链接。 |
-| 功能说明 | Features | 機能 | 按职责概览公开能力，链接功能页和重要入口。 |
+| 功能说明 | Features | 機能 | 用 3–5 个常见任务说明真实入口和运行环境，链接同语言专节和 `#api-reference`。 |
 | 数据结构 | Data Structures | データ構造 | 说明由谁保存数据，链接数据页。 |
 | 开发测试 | Development and Testing | 開発とテスト | 可执行的构建、检查和测试命令及其前提。 |
 | 许可证 | License | ライセンス | 许可证声明或链接。 |
@@ -91,7 +91,7 @@
 
 ## 三语与链接
 
-- GitHub Pages 直接使用 [使用手册](../../docs/usage/README.md) 和 [导航](../../docs/usage/navigation.json)。新增或移动章节时核对索引、上下文链接及已有中文入口。
+- GitHub Pages 直接使用 [使用手册](../../docs/usage/README.md) 和 [导航](../../docs/usage/navigation.json)。新增或移动章节时核对模块索引、三语互链和旧锚点。技术参考按包组织，每个包的接入和 API 下就近放置配置和数据页。搜索使用本页小节 ID，旧收藏兼容页保留路由并排除在索引外。
 - 英日使用 `.en.md` 和 `.ja.md`，优先链接同语言页面。同一章节共用稳定 ID，例如 `#quick-start`。标题已生成所需 ID 时沿用，其他情况在对应标题前声明显式锚点。同一页面的显式 ID 和自动 ID 都须唯一。合并或改名时，核对实际引用后保留仍需兼容的 ID，并使它指向对应内容。
 - 三语核对章节、接口、示例、图和结果的一致性。有缺译时保留 `<!-- translation: partial -->`，明确缺译范围并链接中文章节。整页未译使用已有的中文回退。
 
@@ -100,3 +100,7 @@
 1. **结构和事实**。逐页对照「各页面怎么写」，核对清单覆盖、章节顺序、实际入口和字段。逐个走一遍场景，确认读者能从配置找到正确的调用，并从结果判断下一步。新增说明放回对应章节，合并重复内容。
 2. **示例和门禁**。有公开 Schema 的完整配置示例，在 YAML 或 JSON 围栏标记 `schema=@h-ai/<包>:<Schema>`，执行 `pnpm check:usage-examples`。从实际公开入口检查关键代码示例的类型，并运行能区分所写结果的正常、失败或边界路径。运行受影响的检查，README 用 `pnpm check:readme`，skills 和规则用 `pnpm check:skills`。记录样例数据、替身和真实服务各自验证了什么。
 3. **网站和交付**。导航、标题、链接、语言或搜索受影响时，执行 `pnpm --filter framework-website compile`。在部署挂载路径核对旧链接、同章换语言、侧栏、搜索、缺译提示和桌面／窄屏呈现，可复用 [官网文档用例](../../apps/framework-website/e2e/website.spec.ts)。需要线上验收时，先确认对应提交已经发布，再检查线上页面。按 [工作规范](workspace.md#验证与交付) 报告已执行门禁、未验证原因、剩余缺译和运行时代码影响。
+
+### 定向验证示例与手册入口
+
+`pnpm check:readme` 检查模块六章顺序、同语言手册链接和关键入口。构建相关包后运行 `pnpm test:scripts scripts/tests/usage-contracts.test.mjs`，独立编译最小接入中的 TypeScript 示例，并核对 Runner 公开签名、SQLite 实际列与 ACP 示例。官网目录、搜索或锚点变更还要验证 `pnpm --filter framework-website compile`、对应单元测试和浏览器路径。

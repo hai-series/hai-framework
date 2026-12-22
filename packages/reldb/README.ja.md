@@ -26,13 +26,13 @@ PostgreSQL `schema` — 作成済みのスキーマ。省略時は接続の既�
 
 ## 機能
 
-`findAll({ orderBy, offset })` は指定した行数をスキップし、残りの行を返します。SQLite、PostgreSQL、MySQL では `limit` を省略できます。
+| 操作                               | 入口                    | 詳細                                                         |
+| ---------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| 注文テーブルを作成                 | `reldb.ddl.createTable` | [使い方](../../docs/usage/function/reldb.ja.md#schema)       |
+| ページ単位で取得                   | `reldb.sql.queryPage`   | [使い方](../../docs/usage/function/reldb.ja.md#sql)          |
+| 結果に応じて確定またはロールバック | `reldb.tx.wrapResult`   | [使い方](../../docs/usage/function/reldb.ja.md#transactions) |
 
-[API 一覧](../../docs/usage/function/reldb.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-MySQL と PostgreSQL はトランザクション状態が不明な接続を破棄します。コミット結果が不明な場合は再試行の前に業務データを確認してください。
-
-`reldb.tx.wrapResult` はコールバックの業務結果に応じて確定または取り消し、取り消しが成功すると元の業務エラーを返します。
+[全 API・引数・利用例](../../docs/usage/function/reldb.ja.md#api-reference)
 
 ## データ構造
 

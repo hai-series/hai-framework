@@ -30,15 +30,14 @@ Set request access, trusted proxies, and rate limiting under `http`. Supply a co
 
 ## Features
 
-`serv.storageAssets()` serves public read-only files and uses one Storage read for each GET response's headers and body.
+| Task                  | Entry point                  | Guide                                                               |
+| --------------------- | ---------------------------- | ------------------------------------------------------------------- |
+| Assemble the HTTP app | `serv.createApp`             | [Usage](../../docs/usage/function/serv.en.md#http-app)              |
+| Mount the contract    | `serv.createContractHandler` | [Usage](../../docs/usage/function/serv.en.md#serv-contract-handler) |
+| Listen on a port      | `serv.listen`                | [Usage](../../docs/usage/function/serv.en.md#listen-api)            |
+| Connect a Fetch host  | `serv.toFetch`               | [Usage](../../docs/usage/function/serv.en.md#fetch-api)             |
 
-[Browse the API list](../../docs/usage/function/serv.en.md#api-reference) for entry points, inputs, results and examples.
-
-- Display chat as it arrives, save writing preferences, and generate product illustrations. [Streaming chat](../../docs/usage/function/serv.en.md#ai-streaming-procedures-api) · [Memory writes](../../docs/usage/function/serv.en.md#ai-memory-write-procedures-api) · [Audio and image generation](../../docs/usage/function/serv.en.md#ai-media-procedures-api)
-- Issue real-time audio tickets for authorized auditors and play back report summaries. [IAM audio setup](../../docs/usage/function/serv.en.md#iam-audio-api)
-- Mount role permission and API key management, private file transfers, or payment order closure for admin apps. [IAM management](../../docs/usage/function/serv.en.md#iam-management-procedures-api) · [File transfers](../../docs/usage/function/serv.en.md#storage-transfer-procedures-api) · [Order closure](../../docs/usage/function/serv.en.md#payment-close-order-procedures-api)
-- Configure multipart, file, and SSE request limits for each mounted operation. [File and streaming routes](../../docs/usage/function/serv.en.md#http-contract-extensions)
-- Mount the same orders API in Kit with `serv.createContractHandler()`. Both hosts share the A2A handler, access policies, and rate limit options.
+[All APIs, parameters and examples](../../docs/usage/function/serv.en.md#api-reference)
 
 ## Data Structures
 

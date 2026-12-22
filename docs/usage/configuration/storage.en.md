@@ -1,8 +1,8 @@
 # @h-ai/storage Configuration
 
-[Chinese source](storage.md) · [Data structures](../data/storage.en.md) · [API reference](../function/storage.en.md)
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/storage.en.md#quick-start) · [API reference](../function/storage.en.md#api-reference) · [Data structures](../data/storage.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -11,7 +11,6 @@ At startup, the generated app reads `config/_storage.yml` with `core.config.get(
 <a id="configuration-fields"></a>
 
 ## Configuration reference
-
 
 | Field | Applies to | Default or requirement | Meaning |
 | --- | --- | --- | --- |
@@ -45,8 +44,6 @@ Local and S3 storage use the same logging settings. Storage logs write operation
 | `operationLog.read` | Boolean | `false` | Log read operations. |
 | `operationLog.write` | Boolean | `true` | Log write operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the diagnostic summary. `0` omits the summary. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

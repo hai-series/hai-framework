@@ -1,8 +1,12 @@
 # @h-ai/core 設定
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.ja.md)
+
+[最小例](../function/core.ja.md#quick-start) · [API 一覧](../function/core.ja.md#api-reference) · [データ構造](../data/core.ja.md) · [設定項目と担当](#configuration-fields)
+
 <a id="core-の設定"></a>
 
-[简体中文](core.md) · [English](core.en.md) · [設定 API](../function/core.ja.md#config-api) · [データ構造](../data/core.ja.md)
+[設定 API](../function/core.ja.md#config-api)
 
 <a id="configuration-entry"></a>
 
@@ -140,4 +144,4 @@ http:
 
 `file` を使う場合はすべてのルールを参照先に書きます。別の Node HTTP フレームワークでは、起動時に `core.access.createRequestCheck({ file: './config/security/request-access.yml' })` を呼び出します。返された関数にリクエストのパス、メソッド、確認済みのクライアント IP を渡します。
 
-ルール保存後にバックエンドを再起動します。リバースプロキシや別ファイルの詳しい手順は[リクエストアクセスガイド](request-access.md)（中国語）を参照してください。
+ルール保存後にバックエンドを再起動します。リバースプロキシや別ファイルの詳しい手順は[リクエストアクセスガイド](request-access.ja.md)（中国語）を参照してください。

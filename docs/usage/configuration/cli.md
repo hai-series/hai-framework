@@ -1,10 +1,10 @@
 # @h-ai/cli 配置
 
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.md)
+
+[最小接入](../function/cli.md#quick-start) · [接口参考](../function/cli.md#api-reference) · [数据结构](../data/cli.md) · [配置项与归属](#configuration-fields)
+
 <a id="cli-配置"></a>
-
-[English](cli.en.md) · [日本語](cli.ja.md)
-
-[配置手册](README.md) · [CLI 功能](../function/cli.md) · [文件与回执](../data/cli.md)
 
 <a id="configuration-entry"></a>
 

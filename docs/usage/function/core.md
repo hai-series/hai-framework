@@ -1,10 +1,14 @@
 # @h-ai/core 功能说明
 
-[English](core.en.md) · [日本語](core.ja.md)
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/core.md) · [数据结构](../data/core.md)
+
+[读取并校验配置](#config-api) · [记录业务事件](#logging-api) · [返回成功数据](#business-results)
 
 从 `@h-ai/core` 导入 `core`。在浏览器和 Node.js 中都能用它写日志、翻译消息和处理数据。在 Node.js 中还可以读取本地配置文件、为每个请求保存自己的编号，并检查访问条件。
 
-[模块 README](../../../packages/core/README.md) · [配置清单](../configuration/core.md) · [数据结构](../data/core.md) · [应用开发](../getting-started/develop.md)
+[应用开发](../getting-started/develop.md)
 
 <a id="module-dependencies"></a>
 
@@ -91,7 +95,7 @@ core.logger.warn('Request needs attention', { requestId })
 
 在浏览器调用 `core.config.get()` 会得到 `undefined`，`core.config.has()` 得到 `false`，`core.config.keys()` 得到空数组。`core.config.loadEnvFiles()`、`core.config.load()`、`core.config.validate()` 和 `core.config.reload()` 返回带 `SERVICE_UNAVAILABLE` 的失败结果。`core.config.getOrThrow()` 会抛出异常。`core.config.watch()` 会立即把同一错误交给你的回调，并返回一个调用后什么也不做的停止函数。
 
-## 运行环境
+### 运行环境
 
 两端都通过 `import { core } from '@h-ai/core'` 使用，由打包工具选择对应环境的代码。
 

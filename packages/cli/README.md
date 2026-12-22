@@ -26,9 +26,14 @@ pnpm add -g @h-ai/cli@latest
 
 ## 功能说明
 
-对已有工程运行 `hai init` 可按声明的依赖补齐配置和 AI 指引，保留已有的指引文件。
+| 任务                 | 调用入口     | 专节                                              |
+| -------------------- | ------------ | ------------------------------------------------- |
+| 创建应用与工作区     | `hai create` | [用法](../../docs/usage/function/cli.md#projects) |
+| 补齐已声明模块的配置 | `hai init`   | [用法](../../docs/usage/function/cli.md#projects) |
+| 给 Hai 工程添加模块  | `hai add`    | [用法](../../docs/usage/function/cli.md#projects) |
+| 生成交付制品         | `hai build`  | [用法](../../docs/usage/function/cli.md#builds)   |
 
-[查 API 清单](../../docs/usage/function/cli.md#api-reference)，包含调用入口、输入、返回值和用法。
+[全部接口、参数与示例](../../docs/usage/function/cli.md#api-reference)
 
 ## 数据结构
 

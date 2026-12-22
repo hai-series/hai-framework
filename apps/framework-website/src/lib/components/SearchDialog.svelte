@@ -63,9 +63,12 @@
     {:else}
       <ul>
         {#each results as result (result.href)}
-          <li><a href={resolve('/docs/[...slug]', {
-            slug: result.href.slice(`${base}/docs/`.length).replace(/\/$/, ''),
-          })} onclick={() => { open = false }}>
+          {@const [path, fragment] = result.href.split('#')}
+          <li><a href="{resolve('/docs/[...slug]', {
+            slug: path.slice(`${base}/docs/`.length).replace(/\/$/, ''),
+          })}{fragment
+            ? `#${fragment}`
+            : ''}" onclick={() => { open = false }}>
             <strong>{result.title}</strong>
             {#if result.sourceLocale !== locale}<small>{m.site_search_chinese_source()}</small>{/if}
             {#if result.partialTranslation}<small>{m.site_search_partial_translation()}</small>{/if}

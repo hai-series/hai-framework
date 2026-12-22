@@ -1,10 +1,10 @@
 # @h-ai/runner 数据结构
 
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.md)
+
+[最小接入](../function/runner.md#quick-start) · [接口参考](../function/runner.md#api-reference) · [配置](../configuration/runner.md)
+
 <a id="runner-数据结构"></a>
-
-[English](runner.en.md) · [日本語](runner.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/runner.md) · [功能说明](../function/runner.md)
 
 Alice 在 `demo` 租户生成 2026 年 11 月的报表。API 节点保存提交并返回执行 ID，执行节点领取任务、记录进度和最终结果。页面断线重连后，用同一主体和执行 ID 从上次的事件序号继续读。生成报表的宿主处理器无需容器，且这次执行没有父任务。
 
@@ -70,8 +70,9 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 | [`hai_runner_events`](#table-hai-runner-events) | 任务执行中的进度消息，按任务和序号排队 | 执行节点的处理器（`context.emit`） | 跟随所属任务一起删除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 别名索引：某个业务幂等键指向哪张任务单 | 用 `reuseKey` 复用已有执行时，提交节点补记 | 跟随原任务一起删除（外键级联） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | 一把库内排队锁：让“先查后写”的操作一次只进一个 | 所有节点的提交、领取、取消、结算和核验 | 永不删除，每个库固定一行 |
+| [`hai_runner_nodes`](#table-hai-runner-nodes) | 当前代次的心跳、排空标记及并发上限 | 执行进程 | 正常关闭或清理过期心跳 |
 
-以月报为例，四张表在一次任务里的分工是：
+以月报为例，五张表在一次任务里的分工是：
 
 1. 提交（带 `idempotencyKey`）→ `executions` 写入一行 `queued`，执行 ID 由主体、`kind` 和该键算出。
 2. 执行节点领取 → 同一行补上 `owner_node`、`owner_generation`、租约和 `run_until`，状态变 `running`。
@@ -80,13 +81,11 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 5. 结算 → `executions` 写入 `state`、`result_json` 或 `reason`。
 6. 自动清理或手动 `purge` → 在同一事务中先删事件，再删执行行，别名随之级联删除。
 7. 上述第 1、2、4、5 步都要先经过 `gate` 的同一行，保证两个节点不会同时做出互相矛盾的判断。
+8. 执行期间，`nodes` 按代次更新心跳。执行表的 `owner_generation` 标识领取任务的进程。
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
-
-本版面向新执行库。表中新增 `execution_token` 和 `manual_retention`，初始化不会迁移旧表。共享执行库的 API 节点和执行节点须使用同一版表结构，禁止与旧节点混用。
-
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 执行主键。带业务幂等键时，由主体、任务类型和该键派生；不带时随机生成。 | `<report-id>` |
@@ -304,6 +303,23 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 - 持锁期间只做必要的查询和写入，不要放业务处理。所有节点共用一把锁，长事务会拖慢其他节点的提交和领取。
 - 备份和恢复要包含这一行；它和执行表一起构成可恢复的最小状态。
 
+<a id="table-hai-runner-nodes"></a>
+
+### `hai_runner_nodes`
+
+一个执行进程每次启动写入一个新 `generation`。按 `node_id` 和该代次核对 [`runner.nodes()`](../function/runner.md#drain) 的结果。下表是同一条示例心跳。
+
+| 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
+| --- | --- | --- | --- | --- | --- |
+| `generation` | `TEXT` | 否 | — | 进程代次主键，每次启动需区分 | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
+| `node_id` | `TEXT` | 否 | — | 业务部署指定的节点标识 | `report-worker` |
+| `draining` | `BIGINT` | 否 | — | 应用写入 `0` 或 `1`，API 映射为布尔值 | `1` |
+| `seen_at` | `BIGINT` | 否 | — | 数据库时钟记录的最近心跳，Unix 毫秒 | `1794873600000` |
+| `expires_at` | `BIGINT` | 否 | — | 心跳截止时间，写入时按 `leaseMs` 计算 | `1794873610000` |
+| `limits_json` | `JSON` | 是 | — | 进程写入各类并发上限，正常心跳提供完整值 | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
+
+示例租期为 10,000 毫秒。到期后查询会排除该代次，过期行由后台清理。正常退出按代次删除。`active` 从执行表按代次计算，`slots` 汇总同名节点所有代次的占用，包含未核验的占位。
+
 <a id="size-and-retention"></a>
 
 ## 保留期和 `unknown` 的容量
@@ -374,9 +390,3 @@ Runner 的共享状态通过上面的关系表读写，模块没有自有缓存�
 ### 判断断线后能否续读
 
 `execution_token` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。无事件时最早序号为最新序号加一。
-
-### `hai_runner_nodes`
-
-`generation, node_id, draining, seen_at, expires_at, limits_json`
-
-在待下线的执行进程调用 `await runner.drain()`，检查成功后用 `runner.isDraining` 确认。正在领取的任务可以完成领取。此后只接收控制消息，释放空闲预热，继续续租、响应取消和结算。管理端调用 `await runner.nodes()`，根据 nodeId 和 generation 查找该进程。等 active 为 0 再调用 `runner.close()`，提前关闭会取消任务。slots 按节点汇总，相同节点名的多代进程共享额度，未核验占位仍消耗容量。心跳消失只能说明超过租约时间，不能证明资源已释放。

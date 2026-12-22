@@ -24,16 +24,13 @@ pnpm add @h-ai/api-client
 
 ## 機能
 
-[`apiClient.sse`](../../docs/usage/function/api-client.ja.md#sse-resume) で信頼できるイベント配信元に接続し、ヘッダー、再開位置、中止シグナル、再試行上限を指定できます。
+| 操作                                   | 入口                          | 詳細                                                                  |
+| -------------------------------------- | ----------------------------- | --------------------------------------------------------------------- |
+| 共通契約を指定                         | `apiClient.create`            | [使い方](../../docs/usage/function/api-client.ja.md#client-lifecycle) |
+| フォームからログインして資格情報を保存 | `apiClient.createAuthActions` | [使い方](../../docs/usage/function/api-client.ja.md#auth-actions)     |
+| 直接ログインして資格情報を自分で保存   | `apiClient.iam.auth.login`    | [使い方](../../docs/usage/function/api-client.ja.md#password-sign-in) |
 
-- 既定のクライアントを使うか、アプリの契約から独立したインスタンスを作成します。[クライアントのライフサイクル](../../docs/usage/function/api-client.ja.md#client-lifecycle)
-- ログイン、資格情報、セッション更新を扱います。[認証操作](../../docs/usage/function/api-client.ja.md#auth-actions)と[資格情報の更新](../../docs/usage/function/api-client.ja.md#credentials)
-- 呼び出しごとにリクエストのオプションを指定し、契約に従って `HaiResult`、ラップされていない JSON 値、または SSE ストリームを読み取ります。[リクエストオプション](../../docs/usage/function/api-client.ja.md#request-options)と[独自の応答](../../docs/usage/function/api-client.ja.md#custom-response-results)
-- 暗号化をサポートするサーバーに接続したり、リクエストの概要を購読したりできます。[通信の暗号化](../../docs/usage/function/api-client.ja.md#encrypted-requests)、[平文の容量](../../docs/usage/function/crypto.ja.md#transport-capacity)、[リクエストの監視](../../docs/usage/function/api-client.ja.md#transport-observation)
-
-[API 全一覧](../../docs/usage/function/api-client.ja.md#api-reference)
-
-- プロジェクトの契約から、チャットイベントや公開済み拡張操作を呼ぶクライアントを作成します。 [拡張 HTTP 契約](../../docs/usage/function/api-client.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/api-client.ja.md#api-reference)
 
 ## データ構造
 

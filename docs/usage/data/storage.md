@@ -1,10 +1,10 @@
 # @h-ai/storage 数据结构
 
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.md)
+
+[最小接入](../function/storage.md#quick-start) · [接口参考](../function/storage.md#api-reference) · [配置](../configuration/storage.md)
+
 <a id="storage-数据结构"></a>
-
-[English](storage.en.md) · [日本語](storage.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/storage.md) · [功能说明](../function/storage.md)
 
 上传发票后，应用用对象键重新读取文件，并可查字节数、内容类型或业务元数据。文件的实际位置与生命周期由所选后端管理。
 

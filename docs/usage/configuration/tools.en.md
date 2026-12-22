@@ -1,12 +1,10 @@
 # @h-ai/tools Configuration
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.en.md)
+
+[Quick start](../function/tools.en.md#quick-start) · [API reference](../function/tools.en.md#api-reference) · [Data structures](../data/tools.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="h-aitools-file-configuration"></a>
-
-[简体中文](tools.md) · [日本語](tools.ja.md)
-
-[Configuration index](README.en.md) · [API reference](../function/tools.en.md) · [Data structures](../data/tools.en.md)
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 
@@ -18,7 +16,7 @@ Applications can read tool options from their own configuration and refresh fact
 
 ## Factory options and service settings
 
-Set a positive integer `maxArtifactBytes` on the artifact factory to bound UTF-8 bodies when creating, editing, and reading. It defaults to 1,048,576 bytes. [Configuration and paginated reads](../function/tools.en.md#artifact-byte-limit)
+Pass `maxArtifactBytes` to the artifact factory. See [byte limits and pagination](../function/tools.en.md#artifact-byte-limit)
 
 <a id="local-service"></a>
 <a id="job-environments"></a>

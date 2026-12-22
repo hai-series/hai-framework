@@ -26,13 +26,13 @@ For an existing HTTPS gateway, configure Rootless Docker, the internal listener,
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/deploy.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                          | Entry point                   | Guide                                                          |
+| ----------------------------- | ----------------------------- | -------------------------------------------------------------- |
+| Inspect a project             | `deploy.scan`                 | [Usage](../../docs/usage/function/deploy.en.md#lifecycle)      |
+| Review the plan and artifacts | `deploy.createDeploymentPlan` | [Usage](../../docs/usage/function/deploy.en.md#read-only-plan) |
+| Deploy the app                | `deploy.deployApp`            | [Usage](../../docs/usage/function/deploy.en.md#delivery)       |
 
-Automation can share the CLI build receipt and execute and verify staged releases by their persisted deployment ID. [Staged release workflow](../../docs/usage/function/deploy.en.md#programmatic-release-verification)
-
-Use a read-only plan to inspect a release before applying it. SSH delivery verifies the archive before extraction. Vercel reports ready, building, and failed outcomes. [Read-only plan](../../docs/usage/function/deploy.en.md#read-only-plan)
-
-After a successful Docker or Podman release, use scripts in the target directory to start, stop or restart containers and view status or logs. [Target release files](../../docs/usage/data/deploy.en.md#remote-records)
+[All APIs, parameters and examples](../../docs/usage/function/deploy.en.md#api-reference)
 
 ## Data Structures
 

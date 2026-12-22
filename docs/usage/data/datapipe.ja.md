@@ -1,10 +1,10 @@
 # @h-ai/datapipe データ構造
 
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.ja.md)
+
+[最小例](../function/datapipe.ja.md#quick-start) · [API 一覧](../function/datapipe.ja.md#api-reference) · [設定](../configuration/datapipe.ja.md)
+
 <a id="datapipe-のデータ構造"></a>
-
-[简体中文](datapipe.md) · [English](datapipe.en.md)
-
-[データ構造一覧](README.ja.md) · [設定](../configuration/datapipe.ja.md) · [API リファレンス](../function/datapipe.ja.md)
 
 アプリが文書を取り込むと、Datapipe は順序付きのチャンクと処理統計を返します。保存先や索引先は呼び出し元が選びます。
 

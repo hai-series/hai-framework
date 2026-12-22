@@ -1,10 +1,10 @@
 # @h-ai/datapipe Configuration
 
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.en.md)
+
+[Quick start](../function/datapipe.en.md#quick-start) · [API reference](../function/datapipe.en.md#api-reference) · [Data structures](../data/datapipe.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="h-aidatapipe-file-configuration"></a>
-
-[Chinese](datapipe.md) · [日本語](datapipe.ja.md) · [API reference](../function/datapipe.en.md) · [Data structures](../data/datapipe.en.md)
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 
@@ -22,8 +22,6 @@ AI reads these fields when it imports knowledge. See the [AI knowledge settings]
 | --- | --- |
 | `knowledge.cleanOptions` | How to clean text before adding it to the knowledge base. |
 | `knowledge.chunkOptions` | How to split the cleaned text into chunks. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

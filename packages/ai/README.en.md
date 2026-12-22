@@ -2,9 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-The unified `ai` service provides LLM chat, image generation, tools, MCP, embeddings, memory, retrieval/RAG, knowledge bases, context management, file parsing, reranking, audio (ASR/TTS), A2A, and ACP. Initialize it with `ai.init()` on Node.js. Browsers access it through application APIs and clients.
-
-[Tools](../tools/README.en.md) owns shared definitions and execution. `ai.tools.adapt` handles model protocols; `createBuiltinTools` wraps images, audio, document rewriting and an optional full website-video workflow. `createMcpTools/createBroker` reuse MCP. Factories do not call models immediately; the host configures enabled tools, resource permissions and Runner. See the [AI tools guide](../cli/templates/skills/hai-ai/tools.md) (Chinese).
+Call models from Node.js to cite documents, recall preferences and use authorized tools. Browsers use your application API. Run longer tasks in managed ACP sessions.
 
 [Framework home](../../README.en.md) · [@h-ai/api-contract](../api-contract/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/datapipe](../datapipe/README.en.md) · [@h-ai/reldb](../reldb/README.en.md) · [@h-ai/vecdb](../vecdb/README.en.md)
 
@@ -28,18 +26,17 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 
 ## Features
 
-Resume with `scoped.tasks.eventsPage()`. Node affinity requires `acpPolicy.allowNode`. Identical approvals and form replies return the original receipt for 24 hours. `session.steer` distinguishes a queued follow-up, pending acknowledgement and confirmed delivery.
+| Task                        | Entry point             | Guide                                                   |
+| --------------------------- | ----------------------- | ------------------------------------------------------- |
+| Read a model reply          | `ai.llm.chat`           | [Usage](../../docs/usage/function/ai.en.md#chat)        |
+| Stream the reply            | `ai.llm.chatStream`     | [Usage](../../docs/usage/function/ai.en.md#streams)     |
+| Retrieve published material | `ai.knowledge.retrieve` | [Usage](../../docs/usage/function/ai.en.md#knowledge)   |
+| Expose registered tools     | `ai.tools.adapt`        | [Usage](../../docs/usage/function/ai.en.md#model-tools) |
+| Resume a scoped session     | `ai.acp.scoped`         | [Usage](../../docs/usage/function/ai.en.md#acp)         |
 
-[Browse the API list](../../docs/usage/function/ai.en.md#api-reference) for entry points, inputs, results and examples.
-[Local parsing](../../docs/usage/function/ai.en.md#bounded-local-files) extracts private files in Node. Structured output supports a selected-field preview, and [browser recording](../../docs/usage/function/ai.en.md#browser-recording) shares microphone control and bounded WAV conversion.
+[MCP](../../docs/usage/function/ai.en.md#mcp) · [A2A](../../docs/usage/function/ai.en.md#a2a) · [ACP](../../docs/usage/function/ai.en.md#acp-resume) · [Audio](../../docs/usage/function/ai.en.md#audio) · [Image](../../docs/usage/function/ai.en.md#images)
 
-- Publish chat streaming, memory edits, image generation, and speech through shared HTTP contracts. [Optional HTTP contracts](../../docs/usage/function/ai.en.md#http-contract-extensions)
-- Use `await ai.audio.getCapabilities(...)` to check capabilities for speech models in the current catalog. [Node audio setup](../../docs/usage/function/ai.en.md#audio)
-- Register an executor and publish A2A through Serv or Kit. The order assistant reads the partner’s identity and permissions through `ai.a2a.getCallerIdentity(context)` before querying orders for that caller. [Publish and call the order assistant](../../docs/usage/function/ai.en.md#a2a-http-example)
-- Connect an agent through ACP and manage its workspaces and sessions. [ACP setup](../../docs/usage/function/ai.en.md#acp)
-- Managed ACP sessions provide the workbench with tool activity, plans and interactive requests. [Events and interactions](../../docs/usage/development/ai-acp.md#managed-acp-interactions) · [Agent compatibility](../../docs/usage/development/ai-acp.en.md#agent-compatibility)
-
-- Trusted hosts can use `ACPPlatformPolicy.openToolDisplay` to publish ordered display events during an authorized isolated text turn. [ACP](../../docs/usage/development/ai-acp.md#managed-tool-display)
+[All APIs, parameters and examples](../../docs/usage/function/ai.en.md#api-reference)
 
 ## Data Structures
 

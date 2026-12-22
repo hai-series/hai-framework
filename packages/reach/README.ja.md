@@ -24,9 +24,13 @@ pnpm add @h-ai/reach
 
 ## 機能
 
-確認コードをすぐ送る場合は `reach.send()` に `ignoreDnd: true` を渡します。`sensitive: true` を指定すると、履歴には配信メタデータだけが残ります。 [送信例](../../docs/usage/function/reach.ja.md#reach-sms-code) · [SMS の送信履歴](../../docs/usage/data/reach.ja.md#sms-code-record)
+| 操作               | 入口                         | 詳細                                                     |
+| ------------------ | ---------------------------- | -------------------------------------------------------- |
+| 通知を送信         | `reach.send`                 | [使い方](../../docs/usage/function/reach.ja.md#sending)  |
+| 遅延と再試行を確認 | `reach.queue.get`            | [使い方](../../docs/usage/function/reach.ja.md#queue)    |
+| 配信結果を照合     | `reach.queue.resolveUnknown` | [使い方](../../docs/usage/function/reach.ja.md#recovery) |
 
-[API 一覧](../../docs/usage/function/reach.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+[全 API・引数・利用例](../../docs/usage/function/reach.ja.md#api-reference)
 
 ## データ構造
 

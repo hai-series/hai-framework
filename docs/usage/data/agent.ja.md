@@ -1,6 +1,10 @@
 # Hai Agent データ構造
 
-[機能と API](../function/agent.ja.md) · [設定](../configuration/agent.ja.md) · [ACP の実行と復旧](../development/ai-acp.md)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小例](../function/agent.ja.md#quick-start) · [API 一覧](../function/agent.ja.md#api-reference) · [設定](../configuration/agent.ja.md)
+
+[ACP の実行と復旧](../development/ai-acp.ja.md)
 
 タスクを開き直す際、タスク ID で会話履歴を読み、ターン ID で元の送信を照合し、Runner の受領情報で実行イベントの続きを取得します。タスク、添付、ナレッジ、成果物、個人設定は認証済みアカウントに紐付きます。所有者 `owner` は `SHA256(JSON.stringify([tenantId, userId]))` です。テナントは `agent.tenant`、ユーザー ID は検証済みの IAM セッションから取得します。
 

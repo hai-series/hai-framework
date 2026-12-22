@@ -1,6 +1,10 @@
 # @h-ai/serv API Reference
 
-[中文](serv.md) · [日本語](serv.ja.md) · [Module README](../../../packages/serv/README.en.md) · [Configuration](../configuration/serv.en.md) · [Data structures](../data/serv.en.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/serv.en.md) · [Data structures](../data/serv.en.md)
+
+[Assemble the HTTP app](#http-app) · [Mount the contract](#serv-contract-handler) · [Listen on a port](#listen-api) · [Connect a Fetch host](#fetch-api)
 
 Serv combines shared HTTP contracts and handlers into a Node application. The host can mount session guards, CORS, transport encryption, and predefined routes for IAM, Storage, AI, Feedback, Audit, and Payment.
 
@@ -201,6 +205,7 @@ The browser requests the ticket over HTTPS JSON and exchanges audio frames over 
 Save the shared contract as `voice-contract.mts`. This step adds one JSON operation. The client uses the same node to request a ticket.
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 export const voiceContract = {
@@ -342,25 +347,31 @@ import { crypto } from '@h-ai/crypto'
 import { bindReportReader } from './report-playback.mts'
 import { keyExchangePath } from './status-client.mts'
 
-const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
-const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
-if (!readReportButton || !reportAudioElement)
-  throw new Error('Report audio controls are missing')
+export function mountReportAudio(
+  report: { summary: string },
+  accessToken: string,
+  showReportAudioError: (cause: unknown) => void,
+) {
+  const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
+  const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
+  if (!readReportButton || !reportAudioElement)
+    throw new Error('Report audio controls are missing')
 
-const dispose = bindReportReader(
-  readReportButton,
-  reportAudioElement,
-  report.summary,
-  {
-    baseUrl: '/api/v1',
-    headers: { Authorization: 'Bearer ' + accessToken },
-    transport: { crypto, keyExchangePath },
-  },
-  showReportAudioError,
-)
+  return bindReportReader(
+    readReportButton,
+    reportAudioElement,
+    report.summary,
+    {
+      baseUrl: '/api/v1',
+      headers: { Authorization: 'Bearer ' + accessToken },
+      transport: { crypto, keyExchangePath },
+    },
+    showReportAudioError,
+  )
+}
 ```
 
-Call `dispose()` when the page unmounts. Click the button and wait for the player to load before pressing Play. In Network, expect a successful `POST /api/v1/ai/audio/tickets`, then a GET Upgrade (101) and WebSocket audio frames. A ticket request failure stops before connecting. Expired, consumed, or unauthorized tickets yield a WebSocket `error` and disconnect without returning partial audio as a success. After signing in, remove the report permission and try to connect with the previously issued ticket. Serv denies access before calling the speech model.
+Keep the cleanup function returned by `mountReportAudio(report, accessToken, showReportAudioError)` and call it when the page unmounts. Click the button and wait for the player to load before pressing Play. In Network, expect a successful `POST /api/v1/ai/audio/tickets`, then a GET Upgrade (101) and WebSocket audio frames. A ticket request failure stops before connecting. Expired, consumed, or unauthorized tickets yield a WebSocket `error` and disconnect without returning partial audio as a success. After signing in, remove the report permission and try to connect with the previously issued ticket. Serv denies access before calling the speech model.
 
 <a id="listen-api"></a>
 
@@ -845,11 +856,12 @@ Publish explicitly public objects at a fixed path, such as a storefront’s prom
 The orders console’s partner page at `https://app.example.com` needs to read a report cover from a separate API domain and inspect its pixels on a canvas. Initialize Storage, place the public object `public/report-cover.webp` with MIME type `image/webp`. Update `middlewares` in the Serv application setup. If transport encryption is enabled, add `/assets/public/report-cover.webp` to `transport.excludePaths`.
 
 ```ts
+import { serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 
-middlewares: [
+export const middlewares = [
   // Let the orders console’s partner page read the image and ETag. This public image request needs no credentials.
-  { middleware: serv.cors({ ...settings.cors, allowedHeaders: [...settings.cors.allowedHeaders, 'If-None-Match'], exposedHeaders: [...settings.cors.exposedHeaders, 'ETag'] }) },
+  { middleware: serv.cors({ origin: 'https://app.example.com', methods: ['GET'], allowedHeaders: ['If-None-Match'], exposedHeaders: ['ETag'], credentials: false, maxAge: 3600 }) },
   {
     path: '/assets/*',
     // Serve allowed WebP objects. Missing or disallowed objects return 404.
@@ -862,7 +874,7 @@ middlewares: [
       crossOriginResourcePolicy: 'cross-origin',
     }),
   },
-],
+]
 ```
 
 Run the following code on the orders console’s partner page.
@@ -1100,6 +1112,7 @@ Select the contract node for this task and take its implementation from the fact
 Initialize the AI chat service and expose the endpoint for a single completion. A signed-in user sends messages to `POST /api/v1/ai/chats/completions`. Omitting `objectId` uses the session user’s scope. A successful call returns the chat completion. Pass the dependencies prepared at startup to the function below to create the HTTP app. [Chat inputs and tool calls](ai.en.md)
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 import { type AiProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 
@@ -1274,6 +1287,7 @@ The order console has already loaded report content this user is allowed to see.
 Save the shared contract as `report-chat-contract.mts` so both the server and the page can import it.
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 const streamCompletion = apiContract.extensions.ai.chats.streamCompletion
@@ -1304,6 +1318,7 @@ export const app = serv.createApp({
 Install `@h-ai/api-client` and save the browser module as `report-chat-client.mts`.
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiClient } from '@h-ai/api-client'
 import { reportChatContract } from './report-chat-contract.mts'
 
@@ -1421,7 +1436,7 @@ Connect an assistant preferences editor to memory write routes. Select add, upda
 
 #### Interface list
 
-| API | Purpose | Arguments and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `serv.createAiMemoryWriteProcedures(deps)` | Mount memory writes | `AiMemoryWriteProcedureDeps` requires `ai`. Writes use `ai.memory.scoped`. Supply `resolveMemoryScope(request)` to determine the permitted subject and scope. By default, users can add, update, and remove one memory of their own. The app must grant a scope explicitly before clearing memories. | Returns `memories.add`, `update`, `remove`, and `clear`. Operations return a `HaiResult`. An unauthorized subject or scope returns `FORBIDDEN`. | `serv.createAiMemoryWriteProcedures({ ai, resolveMemoryScope })` |
 
@@ -1481,7 +1496,7 @@ Expose media operations to authorized users. Select audio capability queries, ti
 
 #### Interface list
 
-| API | Purpose | Arguments and defaults | Return value or failure | Call example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `serv.createAiMediaProcedures(deps)` | Mount audio and image operations | `AiMediaProcedureDeps` requires `ai` with `audio` or `image` for the operations in use. Calls require a grant from `authorizeMedia(request)`. Issuing a ticket also requires `audioTickets.issue`. | Returns `audio.getCapabilities`, `audio.issueTicket`, `audio.transcribe`, `audio.synthesize`, and `images.generate`. Missing capability or permission fails. Successful image generation and speech synthesis return a `File`. | `serv.createAiMediaProcedures({ ai, authorizeMedia })` |
 
@@ -1607,6 +1622,7 @@ Select the contract node for this task and take its implementation from the fact
 Initialize Payment and look up the merchant order ID and provider in the trusted order store. The app’s `authorizeClose` checks the caller and the order. Call `POST /api/v1/payment/orders/{orderNo}/close`. Serv calls the payment provider only when authorization succeeds and matches the requested order. Pass the dependencies prepared at startup to the function below to create the HTTP app. [Payment orders](payment.en.md)
 
 ```ts
+import { payment } from '@h-ai/payment'
 import { apiContract } from '@h-ai/api-contract'
 import { type PaymentCloseOrderProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 

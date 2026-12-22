@@ -1,6 +1,8 @@
 # @h-ai/capacitor 設定
 
-[原文（中国語）](capacitor.md) · [データ構造](../data/capacitor.ja.md) · [API リファレンス](../function/capacitor.ja.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.ja.md)
+
+[最小例](../function/capacitor.ja.md#quick-start) · [API 一覧](../function/capacitor.ja.md#api-reference) · [データ構造](../data/capacitor.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -11,7 +13,6 @@
 <a id="configuration-fields"></a>
 
 ## 設定一覧
-
 
 | 項目 | 既定値・必須条件 | 用途 |
 | --- | --- | --- |

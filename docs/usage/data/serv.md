@@ -1,8 +1,10 @@
 # @h-ai/serv 数据结构
 
-[English](serv.en.md) · [日本語](serv.ja.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.md)
 
-[数据结构索引](README.md) · [模块配置](../configuration/serv.md) · [功能说明](../function/serv.md) · [订单运营台教程](../getting-started/serv.md)
+[最小接入](../function/serv.md#quick-start) · [接口参考](../function/serv.md#api-reference) · [配置](../configuration/serv.md)
+
+[订单运营台教程](../getting-started/serv.md)
 
 订单运营台读取报表时，Serv 把已验证的审计员身份和请求编号交给报表处理函数。登录或刷新成功时，浏览器可保存下次续期所需的 Cookie。
 

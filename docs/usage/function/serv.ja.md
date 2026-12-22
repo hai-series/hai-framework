@@ -1,6 +1,10 @@
 # @h-ai/serv API リファレンス
 
-[中文](serv.md) · [English](serv.en.md) · [モジュール README](../../../packages/serv/README.ja.md) · [設定](../configuration/serv.ja.md) · [データ構造](../data/serv.ja.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/serv.ja.md) · [データ構造](../data/serv.ja.md)
+
+[HTTP アプリを構成](#http-app) · [契約を接続](#serv-contract-handler) · [ポートを開く](#listen-api) · [Fetch ホストに接続](#fetch-api)
 
 Serv は共有 HTTP 契約とハンドラーを Node アプリにまとめます。ホストはセッションガード、CORS、トランスポート暗号化、IAM・Storage・AI・Feedback・Audit・Payment の組み込みルートを登録できます。
 
@@ -72,7 +76,7 @@ HTTP 契約と業務ハンドラーを組み合わせて Fetch アプリを作�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createApp(options)` | HTTP アプリを構成 | `options.contract` と `procedures` が必須。[ファクトリー設定](#host-options)を参照。 | `ServHttpApp`。設定不正や構成に必要な依存がない場合は同期的に例外。 | `serv.createApp({ contract, procedures })` |
 | `app.request(input, init?)` | プロセス内のテストリクエストを処理 | 相対パスを含む `RequestInfo` または `URL` と任意の `RequestInit`。 | `Response` またはその Promise。HTTP ステータスと本文で失敗を確認。 | `await app.request("/health")` |
@@ -203,6 +207,7 @@ AI と IAM を初期化し、サーバーに report-tts 音声モデルを設定
 共通の契約を `voice-contract.mts` に保存します。この段階で追加する JSON 操作は一つです。クライアントも同じノードからチケットを取得します。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 export const voiceContract = {
@@ -344,25 +349,31 @@ import { crypto } from '@h-ai/crypto'
 import { bindReportReader } from './report-playback.mts'
 import { keyExchangePath } from './status-client.mts'
 
-const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
-const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
-if (!readReportButton || !reportAudioElement)
-  throw new Error('Report audio controls are missing')
+export function mountReportAudio(
+  report: { summary: string },
+  accessToken: string,
+  showReportAudioError: (cause: unknown) => void,
+) {
+  const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
+  const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
+  if (!readReportButton || !reportAudioElement)
+    throw new Error('Report audio controls are missing')
 
-const dispose = bindReportReader(
-  readReportButton,
-  reportAudioElement,
-  report.summary,
-  {
-    baseUrl: '/api/v1',
-    headers: { Authorization: 'Bearer ' + accessToken },
-    transport: { crypto, keyExchangePath },
-  },
-  showReportAudioError,
-)
+  return bindReportReader(
+    readReportButton,
+    reportAudioElement,
+    report.summary,
+    {
+      baseUrl: '/api/v1',
+      headers: { Authorization: 'Bearer ' + accessToken },
+      transport: { crypto, keyExchangePath },
+    },
+    showReportAudioError,
+  )
+}
 ```
 
-画面を離れるときに `dispose()` を呼びます。生成ボタンを押し、プレーヤーの準備ができたら再生します。Network では `POST /api/v1/ai/audio/tickets` の成功、GET Upgrade（101）、WebSocket の音声フレームを順に確認できます。チケット取得が失敗すれば接続前に停止します。期限切れ、使用済み、認可の不一致では WebSocket の `error` を受けて切断し、途中の音声を成功として返しません。ログイン後にレポート権限を取り消し、発行済みのチケットで接続します。Serv は音声モデルを呼び出す前に拒否します。
+画面を離れるときに `mountReportAudio(report, accessToken, showReportAudioError)` が返す解放関数を呼びます。生成ボタンを押し、プレーヤーの準備ができたら再生します。Network では `POST /api/v1/ai/audio/tickets` の成功、GET Upgrade（101）、WebSocket の音声フレームを順に確認できます。チケット取得が失敗すれば接続前に停止します。期限切れ、使用済み、認可の不一致では WebSocket の `error` を受けて切断し、途中の音声を成功として返しません。ログイン後にレポート権限を取り消し、発行済みのチケットで接続します。Serv は音声モデルを呼び出す前に拒否します。
 
 <a id="listen-api"></a>
 
@@ -372,7 +383,7 @@ const dispose = bindReportReader(
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ServConfigSchema` | アプリが読み込む `_serv.yml` を検証 | 入力は `ServConfigInput`、`server`・`http`・`cors`・`transport` は任意 | `safeParse` は解析済みの `ServConfig` または Zod の検証エラーを返す。 | `ServConfigSchema.safeParse({ server: { port: 3001 } })` |
 | `serv.listen(app, options?)` | Node の待ち受けを開始 | `app: ServHttpApp` が必須。[待ち受け設定](#listen-options)は任意。 | `server` と `address` を含む `ServNodeServer`。非同期のバインド失敗は Node の `error` イベントで通知。 | `const handle = serv.listen(app, { port: 0 })` |
@@ -432,7 +443,7 @@ API Client の `fetch` オプションなど、標準 Fetch 関数を受け取�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.toFetch(app)` | クライアントの標準 Fetch 関数としてアプリを渡す | `app: ServHttpApp` が必須。戻り値の関数は `RequestInfo` または `URL` と任意の `RequestInit` を受け取る。 | `ServFetchHandler`。リクエスト生成の失敗、キャンセル、下流の例外で Promise が拒否される。 | `await serv.toFetch(app)("http://localhost/health")` |
 
@@ -495,7 +506,7 @@ finally {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.implement(contract)` | 共有契約の実装を開始 | 型付き契約ツリーが必須。 | `ServImplementer` | `const implementation = serv.implement(contract)` |
 | `implementation.context<TContext>()` | procedure のコンテキスト型を指定 | `ServContext` またはその拡張型を指定。実行時引数なし。拡張フィールドはホストが提供。 | `ServRouterBuilder` | `implementation.context<ServContext>()` |
@@ -626,7 +637,7 @@ IAM 以外の認証サービスを使う場合は、トークン検証処理を�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.buildAuthContextFactory(verifyToken)` | リクエスト単位の検証処理を構成 | `(token: string) => Promise<HaiResult<ServSession>>` が必須。Bearer がある場合に実行。 | `CreateServContext`。トークンなし、または検証結果が 4xx の場合は匿名。例外や依存先障害で Promise が拒否される。 | `serv.buildAuthContextFactory(token => iam.auth.verifyToken(token))` |
 
@@ -682,7 +693,7 @@ assert.equal(denied.error.httpStatus, 401)
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.parseRequestContext(input)` | リクエストメタデータを抽出 | `input.request: Request` が必須。信頼済み `remoteAddress` または解決済み `ip` は任意。 | リクエスト ID・言語・未検証の Bearer を含む `ServContext`。セッションは作成しない。 | `serv.parseRequestContext({ request })` |
 
@@ -715,7 +726,7 @@ assert.equal(context.session, undefined)
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createRuntimeSecurityPolicy(input)` | デプロイのオリジンと既定のセキュリティ設定を確認 | `ServRuntimeSecurityPolicyInput` が必須。[環境とオリジン](#runtime-security-options)は任意。 | `allowOrigin`、`isNativeOrigin`、`secureRefreshCookie`、`exposeApiDocs`。設定不正や本番の明示オリジン不足で例外。 | `serv.createRuntimeSecurityPolicy({ environment: "production", corsOrigin: "https://app.example.com" })` |
 | `policy.allowOrigin(origin)` | CORS オリジンを判定 | ブラウザーの Origin ヘッダーから得た `origin: string`。 | `boolean` | `policy.allowOrigin("https://app.example.com")` |
@@ -759,7 +770,7 @@ Web フロントエンドと API のスキーム、ホスト、ポートのい�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.cors(config?)` | ブラウザーのプリフライトと CORS レスポンスヘッダーを処理 | 任意の `ServCorsConfig`。[設定](#serv-middleware-options)を参照。 | `ServMiddleware`。プリフライトは HTTP 204、アクセス方針で拒否されると 403。通常の OPTIONS はルーティングを継続。 | `serv.cors({ origin: policy.allowOrigin, credentials: true })` |
 
@@ -828,7 +839,7 @@ export async function inspectAccountLimit(accessToken: string) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.storageAssets(config)` | 公開リソースを読み取り専用で配信 | `ServStorageAssetsConfig` が必須。登録パスは `middlewares` で指定。 | `ServMiddleware`。GET/HEAD を受け付け、ETag 一致は 304、キー・MIME の不正、容量超過、読み取り失敗は 404。 | `serv.storageAssets(assetOptions)` |
 
@@ -847,11 +858,12 @@ export async function inspectAccountLimit(accessToken: string) {
 `https://app.example.com` の注文運用コンソールのパートナーページから別オリジンにあるレポートの表紙を取得し、Canvas 上のピクセルを読み取ります。Storage を初期化し、公開画像 `public/report-cover.webp` を MIME タイプ `image/webp` で登録します。Serv アプリの設定ファイル で `middlewares` を更新します。通信暗号化を有効にした場合は `/assets/public/report-cover.webp` を `transport.excludePaths` に追加します。
 
 ```ts
+import { serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 
-middlewares: [
+export const middlewares = [
   // 注文運用コンソールのパートナーページから画像と ETag を読めるようにする。公開画像なので認証情報は不要。
-  { middleware: serv.cors({ ...settings.cors, allowedHeaders: [...settings.cors.allowedHeaders, 'If-None-Match'], exposedHeaders: [...settings.cors.exposedHeaders, 'ETag'] }) },
+  { middleware: serv.cors({ origin: 'https://app.example.com', methods: ['GET'], allowedHeaders: ['If-None-Match'], exposedHeaders: ['ETag'], credentials: false, maxAge: 3600 }) },
   {
     path: '/assets/*',
     // 許可された WebP だけを配信する。対象が存在しないか条件外なら 404 を返す。
@@ -864,7 +876,7 @@ middlewares: [
       crossOriginResourcePolicy: 'cross-origin',
     }),
   },
-],
+]
 ```
 
 注文運用コンソールのパートナーページで次のコードを実行します。
@@ -897,7 +909,7 @@ bitmap.close()
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.validateInputOrFail(schema, input, locale?)` | ハンドラー内でデータを検証 | Zod の `schema` と `input` が必須。`locale: string` の既定は `zh-CN`。 | `HaiResult<TOutput>`。成功は解析済みデータ、失敗は `error.cause` に翻訳済みフィールド一覧。 | `serv.validateInputOrFail(schema, input, context.locale)` |
 
@@ -924,7 +936,7 @@ curl -i http://127.0.0.1:3000/api/v1/orders/preview \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.resolveRequestLocale(headers)` | リクエストの言語を解決 | `Headers` または文字列マップが必須。空でない `x-hai-locale` を優先し、なければ `Accept-Language`。 | 一覧の順に対応言語を選択し、`q=0` は除外。`zh-CN`・`en-US`・`ja-JP` に正規化し、既定は `zh-CN`。 | `serv.resolveRequestLocale(request.headers)` |
 | `serv.m(key, options?)` | Serv の翻訳メッセージを取得 | 登録済みメッセージキーが必須。`locale` と埋め込み用 `params` は任意。省略時は現在の Core 言語。 | `string`。言語の上書きはこの呼び出しにのみ適用。 | `serv.m("serv_errorForbidden", { locale: "en-US" })` |
@@ -956,7 +968,7 @@ assert.notEqual(message, serv.m('serv_errorForbidden', { locale: 'en-US' }))
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.generateSpec(contract, options?)` | 共有契約から OpenAPI 3.1 を生成 | `contract` が必須。`title`（既定 `hai-framework API`）、`version`（既定 `0.1.0`）、`description`、`apiPrefix` は任意。 | `Promise<OpenAPI.Document>`。スキーマ変換で失敗すると拒否。 | `await serv.generateSpec(contract, { title: "Orders", apiPrefix: "/api/v1" })` |
 
@@ -991,14 +1003,13 @@ Serv と Kit は契約の HTTP メソッドごとに操作を照合します。�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createIamProcedures(deps)` | 標準 IAM ログイン・アカウント・管理ルートを構成 | 初期化済みの `deps.iam` が必須。 | `apiContract.iam` 用のルーター。通常の呼び出しは `HaiResult`、管理操作は権限を確認。 | `serv.createIamProcedures({ iam })` |
 
 #### 利用例：コンソールにログインしてセッションを復元する
 
 初期化済みの IAM でログイン・アカウント・ログアウトを登録し、型付きクライアントでログインと更新を確認します。以下の平文コマンドを使う場合は、同じ IAM ルートを持つローカルテストサービスと有効なトークンが必要です。 [注文アプリへのログイン](../getting-started/kit.ja.md)
-
 
 ```sh
 set -o pipefail
@@ -1018,7 +1029,7 @@ curl -sS "$ORDERS_API_ROOT/auth/me" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createStorageProcedures(deps)` | 署名付き URL・一覧・メタデータ・削除を構成 | `storage` と `authorize({ operation, context, keys })` が必須。同期または非同期で明示的に true を返すと許可。 | `apiContract.storage` 用のルーター。未許可のキーが一つでもある場合はバッチ全体を拒否。 | `serv.createStorageProcedures({ storage, authorize: canUseKeys })` |
 
@@ -1062,7 +1073,7 @@ download_url="$(
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createAiProcedures(deps)` | 非ストリーミングのチャット・履歴・セッション・メモリ読み取りを構成 | `ai` が必須。`authorizeObject` は任意。別の主体にアクセスするには明示的な許可が必要。 | `apiContract.ai` 用のルーター。既定で `objectId` をセッションユーザーに結び付ける。 | `serv.createAiProcedures({ ai })` |
 
@@ -1071,6 +1082,7 @@ download_url="$(
 AI のチャット機能を初期化し、単一の回答を生成するエンドポイントを公開します。ログインしたユーザーは `POST /api/v1/ai/chats/completions` にメッセージを送ります。`objectId` を省略するとセッションユーザーの範囲が使われ、成功時にチャットの回答が返ります。 アプリの初期化で準備した依存関係を次の関数に渡し、HTTP アプリを作成します。 [チャットの入力とツール呼び出し](ai.ja.md)
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 import { type AiProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 
@@ -1151,7 +1163,7 @@ jq -nc --arg id "$report_id" '{id: $id, body: "The export omitted my selected ro
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createAuditProcedures(deps)` | 監査ログの一覧・統計・バックアップを構成 | `audit`・`resolveReadScope`・`authorizeBackup` が必須。読み取りスコープは `{ scopeId }`、明示的な `{ global: true }`、または null。バックアップ方針は `audit.backup` に結び付いた再認証を確認。 | `apiContract.extensions.audit` 用のルーター。スコープまたは再認証が一致しなければ拒否。 | `serv.createAuditProcedures({ audit, resolveReadScope, authorizeBackup })` |
 
@@ -1191,7 +1203,7 @@ curl -sS --get "$ORDERS_API_ROOT/audit/logs" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createIamManagementProcedures(deps)` | API キーとロール・権限の関連付けを構成 | 対象ユーザーまたはロールを確認する `authorize` と `iam` が必須。 | `apiContract.extensions.iam` 用のルーター。組み込み権限とホストの検査の両方に合格する必要がある。 | `serv.createIamManagementProcedures({ iam, authorize })` |
 
@@ -1232,7 +1244,7 @@ curl -sS "$ORDERS_API_ROOT/iam/roles/$role_id/permissions" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createAiStreamingProcedures(deps)` | チャット補完のイベントストリームを登録 | `AiStreamingProcedureDeps` には `ai` が必須。ストリーミングには `ai.llm.chatStream` を使用します。任意の `authorizeObject` で別の主体へのアクセスを許可できます。 | `apiContract.extensions.ai.chats` に対応する `chats.streamCompletion` を返します。機能が未設定なら 503、許可されていない主体へのアクセスは 403。SSE は `transportRoutes` で登録します。 | `serv.createAiStreamingProcedures({ ai })` |
 
@@ -1245,6 +1257,7 @@ curl -sS "$ORDERS_API_ROOT/iam/roles/$role_id/permissions" \
 契約を `report-chat-contract.mts` に保存し、サーバーと画面で共有します。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 const streamCompletion = apiContract.extensions.ai.chats.streamCompletion
@@ -1275,6 +1288,7 @@ export const app = serv.createApp({
 `@h-ai/api-client` をインストールし、ブラウザーモジュールを `report-chat-client.mts` に保存します。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiClient } from '@h-ai/api-client'
 import { reportChatContract } from './report-chat-contract.mts'
 
@@ -1392,7 +1406,7 @@ const disposeSummary = bindReportSummary(reportPanel, accessToken, report.summar
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createAiMemoryWriteProcedures(deps)` | 記憶を書き込む操作を登録 | `AiMemoryWriteProcedureDeps` には `ai` が必須。書き込みには `ai.memory.scoped` を使用します。`resolveMemoryScope(request)` で許可する主体と範囲を指定できます。既定では本人の記憶を追加、編集、個別削除できます。全消去にはアプリによる明示的な範囲の付与が必要です。 | `memories.add`、`update`、`remove`、`clear` を返します。各操作は `HaiResult` を返し、主体または範囲が許可されていなければ `FORBIDDEN` となります。 | `serv.createAiMemoryWriteProcedures({ ai, resolveMemoryScope })` |
 
@@ -1452,7 +1466,7 @@ curl -sS "$ORDERS_API_ROOT/ai/memories" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createAiMediaProcedures(deps)` | 音声と画像の操作を登録 | `AiMediaProcedureDeps` には `ai` が必須。操作に応じて `audio` または `image` を渡します。各呼び出しに `authorizeMedia(request)` の許可が必要です。チケットの発行には `audioTickets.issue` も必要です。 | `audio.getCapabilities`、`audio.issueTicket`、`audio.transcribe`、`audio.synthesize`、`images.generate` を返します。機能や権限がなければ失敗します。画像生成と音声合成の成功時には `File` を返します。 | `serv.createAiMediaProcedures({ ai, authorizeMedia })` |
 
@@ -1509,7 +1523,7 @@ curl -fsS "$ORDERS_API_ROOT/ai/images/generations" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createStorageTransferProcedures(deps)` | 認可付きファイル中継ルートを構成 | `storage.file.put`・`getStreamWithMetadata` とキー全体を検査する `authorize` が必須。 | `apiContract.extensions.storage` 用のルーター。multipart アップロードと添付ダウンロードの両方にトランスポート登録が必要。 | `serv.createStorageTransferProcedures({ storage, authorize: canUseKey })` |
 
@@ -1569,7 +1583,7 @@ curl -sS "$ORDERS_API_ROOT/storage/files/upload" \
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `serv.createPaymentCloseOrderProcedures(deps)` | 支払い注文のクローズを構成 | 初期化済み `payment.closeOrder` と `authorizeClose(input, context)` が必須。信頼できる注文の決済手段と加盟店注文番号、または失敗を返す。 | `apiContract.extensions.payment` 用のルーター。信頼できる記録と入力が一致しなければ拒否。 | `serv.createPaymentCloseOrderProcedures({ payment, authorizeClose })` |
 
@@ -1578,6 +1592,7 @@ curl -sS "$ORDERS_API_ROOT/storage/files/upload" \
 Payment を初期化し、信頼できる注文データから加盟店注文番号と決済事業者を取得します。`authorizeClose` は操作者と注文を確認します。`POST /api/v1/payment/orders/{orderNo}/close` を呼ぶと、認可に成功し対象が一致した場合に決済事業者へクローズを依頼します。 アプリの初期化で準備した依存関係を次の関数に渡し、HTTP アプリを作成します。 [決済注文](payment.ja.md)
 
 ```ts
+import { payment } from '@h-ai/payment'
 import { apiContract } from '@h-ai/api-contract'
 import { type PaymentCloseOrderProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 

@@ -1,32 +1,12 @@
 # @h-ai/tools 功能说明
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/tools.md) · [数据结构](../data/tools.md)
+
+[定义输入与执行函数](#definitions) · [注册并授权](#registry) · [在 Node 处理文件](#artifact-jobs)
+
 Tools 把输入规则和业务函数绑定成一个可调用的工具。在 Node 或浏览器定义、注册和直接执行工具，在 Node 还可通过宿主文件接口生成产物。
-
-[模块 README](../../../packages/tools/README.md) · [配置](../configuration/tools.md) · [数据归属](../data/tools.md)
-
-## 选择入口
-
-- **接入自己的业务能力。** 用 `tools.define()` 把查订单、查库存等已有业务函数提供给页面或智能体。 [查订单物流](#custom-tool-order) · [最小示例](#quick-start)
-- **读写产物。** 从 `@h-ai/tools/server` 导入 `tools`，用 `tools.createArtifactTools()` 配合宿主文件回调。 [产物示例](#artifact-example)
-- **运行现成的作业镜像。** 应用通过工具服务调用容器工具，终端或自有脚本也可直接运行镜像。 [镜像能力与调用入口](#job-images)
-
-浏览器使用 `@h-ai/tools` 根入口。在 Node 还可通过 `@h-ai/tools/server` 创建产物工具。
-
-<a id="services"></a>
-<a id="service-example"></a>
-
-### 排队并保存回执
-
-需要排队、断线后查回任务或续读事件时，使用 `@h-ai/tools-runner` 的 `toolsRunner.createService()`。直接定义的工具和产物工厂返回的工具都能交给这个服务。 [提交和恢复工具任务](tools-runner.md#quick-start)
-
-<a id="job-tools"></a>
-<a id="managed-job-example"></a>
-<a id="从项目构建网页预览"></a>
-<a id="web-preview"></a>
-<a id="从网址生成可编辑介绍视频"></a>
-<a id="website-video"></a>
-
-如果还需要由执行节点调用固定镜像，在同一个服务中加入 `toolsRunner.createJobTools()`，把工具绑定到已登记的 Runner 环境。 [受管容器作业与示例](tools-runner.md#job-tools)
 
 <a id="module-dependencies"></a>
 
@@ -88,6 +68,30 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 <a id="api-reference"></a>
 
 ## 接口参考
+
+### 选择入口
+
+- **接入自己的业务能力。** 用 `tools.define()` 把查订单、查库存等已有业务函数提供给页面或智能体。 [查订单物流](#custom-tool-order) · [最小示例](#quick-start)
+- **读写产物。** 从 `@h-ai/tools/server` 导入 `tools`，用 `tools.createArtifactTools()` 配合宿主文件回调。 [产物示例](#artifact-example)
+- **运行现成的作业镜像。** 应用通过工具服务调用容器工具，终端或自有脚本也可直接运行镜像。 [镜像能力与调用入口](#job-images)
+
+浏览器使用 `@h-ai/tools` 根入口。在 Node 还可通过 `@h-ai/tools/server` 创建产物工具。
+
+<a id="services"></a>
+<a id="service-example"></a>
+
+#### 排队并保存回执
+
+需要排队、断线后查回任务或续读事件时，使用 `@h-ai/tools-runner` 的 `toolsRunner.createService()`。直接定义的工具和产物工厂返回的工具都能交给这个服务。 [提交和恢复工具任务](tools-runner.md#quick-start)
+
+<a id="job-tools"></a>
+<a id="managed-job-example"></a>
+<a id="从项目构建网页预览"></a>
+<a id="web-preview"></a>
+<a id="从网址生成可编辑介绍视频"></a>
+<a id="website-video"></a>
+
+如果还需要由执行节点调用固定镜像，在同一个服务中加入 `toolsRunner.createJobTools()`，把工具绑定到已登记的 Runner 环境。 [受管容器作业与示例](tools-runner.md#job-tools)
 
 <a id="definitions"></a>
 

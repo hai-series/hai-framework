@@ -1,10 +1,12 @@
 # @h-ai/ui 数据结构
 
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.md)
+
+[最小接入](../function/ui.md#quick-start) · [接口参考](../function/ui.md#api-reference) · [配置](../configuration/ui.md)
+
 <a id="ui-数据结构"></a>
 
-[English](ui.en.md) · [日本語](ui.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/ui.md) · [组件与示例](../function/ui.md#component-catalog)
+[组件与示例](../function/ui.md#component-catalog)
 
 用户重新打开页面时，可恢复主题、语言、导览进度和抽屉宽度。UI 不创建数据库表、Redis 键或业务文件。查询、上传、鉴权和业务记录由宿主应用负责。
 

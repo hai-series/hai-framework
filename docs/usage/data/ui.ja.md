@@ -1,8 +1,10 @@
 # @h-ai/ui データ構造
 
-[简体中文](ui.md) · [English](ui.en.md)
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/ui.ja.md) · [コンポーネントと利用例](../function/ui.ja.md#component-catalog)
+[最小例](../function/ui.ja.md#quick-start) · [API 一覧](../function/ui.ja.md#api-reference) · [設定](../configuration/ui.ja.md)
+
+[コンポーネントと利用例](../function/ui.ja.md#component-catalog)
 
 ページを開き直すと、ブラウザーはテーマ、言語、ガイドの進捗、ドロワーの幅を復元できます。UI はデータベースのテーブル、Redis キー、業務ファイルを作成しません。検索、アップロード、認可、業務データの保存はホストアプリが管理します。
 

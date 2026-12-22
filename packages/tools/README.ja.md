@@ -22,9 +22,14 @@ pnpm add @h-ai/tools zod@^4
 
 ## 機能
 
-ルート入口は `tools.define()` と `tools.createRegistry()` を提供します。Node.js では `@h-ai/tools/server` の `tools.createArtifactTools()` を使えます。 [API リファレンス](../../docs/usage/function/tools.ja.md#api-reference)
+| 操作                  | 入口                        | 詳細                                                          |
+| --------------------- | --------------------------- | ------------------------------------------------------------- |
+| 入力と処理を定義      | `tools.define`              | [使い方](../../docs/usage/function/tools.ja.md#definitions)   |
+| 登録と認可            | `tools.createRegistry`      | [使い方](../../docs/usage/function/tools.ja.md#registry)      |
+| 検証して実行          | `registry.execute`          | [使い方](../../docs/usage/function/tools.ja.md#registry)      |
+| Node でファイルを操作 | `tools.createArtifactTools` | [使い方](../../docs/usage/function/tools.ja.md#artifact-jobs) |
 
-`packages/tools/jobs` には `hai-tool` の実装とジョブ用 Dockerfile が含まれます。イメージをビルドしてターミナルで 1 件の要求を処理するか、Tools Runner で同じイメージをアプリに接続できます。 [ジョブイメージ一覧と利用手順（中国語）](jobs/README.md#job-images)
+[全 API・引数・利用例](../../docs/usage/function/tools.ja.md#api-reference)
 
 ## データ構造
 

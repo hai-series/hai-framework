@@ -1,12 +1,16 @@
 # Hai Agent Configuration
 
-[Features and API](../function/agent.en.md) · [Data structures](../data/agent.en.md) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[Quick start](../function/agent.en.md#quick-start) · [API reference](../function/agent.en.md#api-reference) · [Data structures](../data/agent.en.md)
+
+[Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
 <a id="configuration-entry"></a>
 
 ## Configuration entry points
 
-When started from `apps/agent`, Core reads `./config/_*.yml` and validates the configuration before initializing modules. Highest precedence is the process environment, followed by `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env`, and YAML. Store private values in ignored local files or deployment secrets and restart the affected nodes after a change. Examples are relative to the application directory. [Environment loading](runtime.md) · [Complete environment example](../../../apps/agent/.env.example)
+When started from `apps/agent`, Core reads `./config/_*.yml` and validates the configuration before initializing modules. Highest precedence is the process environment, followed by `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env`, and YAML. Store private values in ignored local files or deployment secrets and restart the affected nodes after a change. Examples are relative to the application directory. [Environment loading](runtime.en.md) · [Complete environment example](../../../apps/agent/.env.example)
 
 | File | Application defaults and consumers |
 | --- | --- |
@@ -95,7 +99,7 @@ acp:
       environmentIds: [release-agent]
 ```
 
-Restart and create a task. Select the new agent in Task Settings and preview its execution plan. The result should show `release-agent` and `release-model`. Send a short message and verify the receipt and eventual reply. The workbench displays plans, tools, commands, and ACP session settings based on the agent's events. Native terminal logs require a host `readTerminal` callback. [Managed ACP interactions](../development/ai-acp.md#managed-acp-interactions)
+Restart and create a task. Select the new agent in Task Settings and preview its execution plan. The result should show `release-agent` and `release-model`. Send a short message and verify the receipt and eventual reply. The workbench displays plans, tools, commands, and ACP session settings based on the agent's events. Native terminal logs require a host `readTerminal` callback. [Managed ACP interactions](../development/ai-acp.en.md#managed-acp-interactions)
 
 <a id="enable-workbench"></a>
 
@@ -121,4 +125,4 @@ Restart and read the Tools workbench catalog. Choose an authorized file and subm
 
 - Use the same build, scope, shared services, and project baseline across web and execution nodes. Execution nodes need a container engine and sufficient registered capacity. Publishing project patches also requires Git and credentials for the permitted branches.
 - Use a TLS reverse proxy that removes supplied forwarding headers before adding trusted values. For uploads, give the proxy and Node enough request-body capacity, for example `BODY_SIZE_LIMIT=12M`.
-- Keep model credentials server-side or in a restricted relay and inject only scoped credentials into containers. The host sets the web proxy and agent input cannot override it. [Deployment guide](../operations/deployment.md)
+- Keep model credentials server-side or in a restricted relay and inject only scoped credentials into containers. The host sets the web proxy and agent input cannot override it. [Deployment guide](../operations/deployment.en.md)

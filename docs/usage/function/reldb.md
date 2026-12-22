@@ -1,10 +1,14 @@
 # @h-ai/reldb 功能说明
 
-[English](reldb.en.md) · [日本語](reldb.ja.md)
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/reldb.md) · [数据结构](../data/reldb.md)
+
+[定义订单表](#schema) · [分页读取](#sql) · [根据业务结果提交或回滚](#transactions)
 
 通过 `reldb` 连接 SQLite、PostgreSQL 或 MySQL，执行 SQL、事务及增删改查。使用框架模块时，由模块初始化自己的表。应用的订单等业务表由应用定义和迁移。
 
-[模块 README](../../../packages/reldb/README.md) · [配置清单](../configuration/reldb.md) · [数据结构](../data/reldb.md) · [数据服务接入](../development/data.md)
+[数据服务接入](../development/data.md)
 
 <a id="module-dependencies"></a>
 
@@ -83,7 +87,6 @@ finally {
 ## 接口参考
 
 下面的场景代码沿用最小接入的模块导入。SQL 和结构操作在初始化成功后、关闭前运行。分页和标识符工具可独立调用。每次调用后先检查 `HaiResult.success`，失败时返回原结果，成功后再读取 `data`。未给出函数声明的片段位于应用的异步业务函数内。各场景使用独立测试数据，不能把相邻片段当成无需清理的生产脚本。
-
 
 <a id="connection"></a>
 
@@ -854,40 +857,43 @@ class UserRepository extends BaseReldbCrudRepository<UserRow> {
 }
 
 // 使用
-const repo = new UserRepository()
-// 用示例姓名与邮件创建用户，库可生成主键，执行信息包含影响行数，失败时返回原失败结果。
-const createResult3 = await repo.create({ name: '张三', email: 'test@example.com' })
-if (!createResult3.success)
-  return createResult3
-createResult3.data
-// 用主键 1 查询，返回映射后的 UserRow 或 null，失败时返回原失败结果。
-const userResult = await repo.findById(1)
-if (!userResult.success)
-  return userResult
-const user = userResult.data // UserRow or null
+export async function tryUserRepository() {
+  const repo = new UserRepository()
+  // 用示例姓名与邮件创建用户，库可生成主键，执行信息包含影响行数，失败时返回原失败结果。
+  const createResult3 = await repo.create({ name: '张三', email: 'test@example.com' })
+  if (!createResult3.success)
+    return createResult3
+  createResult3.data
+  // 用主键 1 查询，返回映射后的 UserRow 或 null，失败时返回原失败结果。
+  const userResult = await repo.findById(1)
+  if (!userResult.success)
+    return userResult
+  const user = userResult.data // UserRow or null
 
-// 创建或更新（upsert）
-// 按 id 1 使用示例姓名和邮件更新或新增，返回执行信息，失败时返回原失败结果。
-const createOrUpdateResult = await repo.createOrUpdate({ id: 1, name: '李四', email: 'test@example.com' })
-if (!createOrUpdateResult.success)
-  return createOrUpdateResult
-createOrUpdateResult.data
-// id=1 已存在 → 更新 name；不存在 → 插入新记录
+  // 创建或更新（upsert）
+  // 按 id 1 使用示例姓名和邮件更新或新增，返回执行信息，失败时返回原失败结果。
+  const createOrUpdateResult = await repo.createOrUpdate({ id: 1, name: '李四', email: 'test@example.com' })
+  if (!createOrUpdateResult.success)
+    return createOrUpdateResult
+  createOrUpdateResult.data
+  // id=1 已存在 → 更新 name；不存在 → 插入新记录
 
-// tx.wrap 的回调正常返回就会提交，因此在回调内显式抛错触发回滚。
-// 用同一事务执行下面的两次仓库写入。全部成功则提交，无业务数据；失败由 wrap 回滚并返回失败结果。
-const wrapResult = await reldb.tx.wrap(async (tx) => {
-  // 使用回调传入的事务创建用户 A，执行信息含影响行数，插入失败触发回滚。
-  const createdA = await repo.create({ name: '用户A', email: 'a@test.com' }, tx)
-  if (!createdA.success)
-    throw new Error(createdA.error.message, { cause: createdA.error })
-  // 用同一事务创建用户 B，执行信息含影响行数，失败时两次写入一起回滚。
-  const createdB = await repo.create({ name: '用户B', email: 'b@test.com' }, tx)
-  if (!createdB.success)
-    throw new Error(createdB.error.message, { cause: createdB.error })
-})
-if (!wrapResult.success)
+  // tx.wrap 的回调正常返回就会提交，因此在回调内显式抛错触发回滚。
+  // 用同一事务执行下面的两次仓库写入。全部成功则提交，无业务数据；失败由 wrap 回滚并返回失败结果。
+  const wrapResult = await reldb.tx.wrap(async (tx) => {
+    // 使用回调传入的事务创建用户 A，执行信息含影响行数，插入失败触发回滚。
+    const createdA = await repo.create({ name: '用户A', email: 'a@test.com' }, tx)
+    if (!createdA.success)
+      throw new Error(createdA.error.message, { cause: createdA.error })
+    // 用同一事务创建用户 B，执行信息含影响行数，失败时两次写入一起回滚。
+    const createdB = await repo.create({ name: '用户B', email: 'b@test.com' }, tx)
+    if (!createdB.success)
+      throw new Error(createdB.error.message, { cause: createdB.error })
+  })
+  if (!wrapResult.success)
+    return wrapResult
   return wrapResult
+}
 ```
 
 <a id="json-fields"></a>

@@ -24,7 +24,13 @@ See the [configuration reference](../../docs/usage/configuration/capacitor.en.md
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/capacitor.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                      | Entry point                  | Guide                                                          |
+| ------------------------- | ---------------------------- | -------------------------------------------------------------- |
+| Save a theme preference   | `capacitor.preferences.set`  | [Usage](../../docs/usage/function/capacitor.en.md#preferences) |
+| Take a photo              | `capacitor.camera.takePhoto` | [Usage](../../docs/usage/function/capacitor.en.md#camera)      |
+| Register push on a device | `capacitor.push.register`    | [Usage](../../docs/usage/function/capacitor.en.md#push)        |
+
+[All APIs, parameters and examples](../../docs/usage/function/capacitor.en.md#api-reference)
 
 ## Data Structures
 

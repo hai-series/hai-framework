@@ -26,9 +26,14 @@ Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.11.2` を使います�
 
 ## 機能
 
-既存のプロジェクトで `hai init` を実行すると、宣言済みの依存関係に応じて設定と AI ガイドの不足分を補います。既存のガイドは保持されます。
+| 操作                           | 入口         | 詳細                                                   |
+| ------------------------------ | ------------ | ------------------------------------------------------ |
+| アプリを作成                   | `hai create` | [使い方](../../docs/usage/function/cli.ja.md#projects) |
+| 宣言済みモジュールの設定を補完 | `hai init`   | [使い方](../../docs/usage/function/cli.ja.md#projects) |
+| Hai にモジュールを追加         | `hai add`    | [使い方](../../docs/usage/function/cli.ja.md#projects) |
+| 配布物をビルド                 | `hai build`  | [使い方](../../docs/usage/function/cli.ja.md#builds)   |
 
-[API 一覧](../../docs/usage/function/cli.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+[全 API・引数・利用例](../../docs/usage/function/cli.ja.md#api-reference)
 
 ## データ構造
 

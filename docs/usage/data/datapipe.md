@@ -1,10 +1,10 @@
 # @h-ai/datapipe 数据结构
 
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.md)
+
+[最小接入](../function/datapipe.md#quick-start) · [接口参考](../function/datapipe.md#api-reference) · [配置](../configuration/datapipe.md)
+
 <a id="datapipe-数据结构"></a>
-
-[English](datapipe.en.md) · [日本語](datapipe.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/datapipe.md) · [功能说明](../function/datapipe.md)
 
 应用导入文档时，Datapipe 把原文处理成可按顺序保存或索引的分块，并返回处理统计。调用方选择这些分块的最终存放位置。
 

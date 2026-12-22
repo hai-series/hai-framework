@@ -1,6 +1,12 @@
 # @h-ai/kit API リファレンス
 
-[中文](kit.md) · [English](kit.en.md) · [注文運用コンソールのチュートリアル](../getting-started/kit.ja.md) · [設定](../configuration/kit.ja.md) · [データ構造](../data/kit.ja.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/kit.ja.md) · [データ構造](../data/kit.ja.md)
+
+[サーバーでセッションを解決](#hooks) · [ボタンの表示を判定](#kit-guard) · [エンドポイントのエラー処理](#kit-handler)
+
+[注文運用コンソールのチュートリアル](../getting-started/kit.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -130,6 +136,20 @@ export const handle = kit.createHandle({
 ### `kit.createHandle()`
 
 `kit.createHandle()` が返すフックを `src/hooks.server.ts` からエクスポートします。セッション、アクセス制御、レート制限を設定できます。各 API のエラー処理には [`kit.handler()`](#kit-handler) を使います。
+
+後述の認可例では `event.locals.session` を参照します。IAM を有効にしたテンプレートでは `src/app.d.ts` に宣言済みです。既存のアプリでは `App.Locals` に `session` を追加し、フックでセッションの解決を有効にしてください。型の宣言だけではセッションは作成されません。
+
+```ts
+declare global {
+  namespace App {
+    interface Locals {
+      session?: import('@h-ai/kit').SessionData
+    }
+  }
+}
+
+export {}
+```
 
 #### インターフェース一覧
 
@@ -375,7 +395,8 @@ import { z } from 'zod'
 const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
 
 export const POST = kit.handler(async ({ locals, request }) => {
-  kit.guard.require(locals.session, 'orders:write')
+  const session = locals.session
+  kit.guard.require(session && { ...session }, 'orders:write')
   const input = await kit.validate.body(request, PreviewInputSchema)
   return kit.response.ok({ preview: input })
 })
@@ -487,6 +508,8 @@ HTTP 201 に注文データが入り、204 の本文は空です。404 では `e
 
 ### `kit.guard`
 
+サーバーで検証したセッションを `const session = locals.session` で読みます。ガードが受け取る `SessionLike` は文字列のインデックスシグネチャを持ちますが、テンプレートの `SessionData` にはありません。`session && { ...session }` で検証済みのフィールドをプレーンオブジェクトにコピーし、未ログインなら `undefined` を渡します。
+
 `kit.guard.require()` は IAM が検証した `locals.session.permissions` を確認します。セッションがなければ 401、権限がなければ 403 を投げます。`requirePermission()` は `assertPermission()` と `matchPermission()` を使います。ロールやリソースの範囲はアプリの要件に従って確認します。 [ガードの実装](../../../packages/kit/src/guards/kit-permission.ts)
 
 #### インターフェース一覧
@@ -500,7 +523,7 @@ HTTP 201 に注文データが入り、204 の本文は空です。404 では `e
 
 #### 利用例：レポートの閲覧権限を持つ監査担当者に閲覧を許可する
 
-レポート処理で kit.guard.require(locals.session, 'reports:read') を呼び、その後で locals.session の auditor ロールとリソースの所有範囲を確認します。
+レポート処理で `kit.guard.require(session && { ...session }, 'reports:read')` を呼び、その後で locals.session の auditor ロールとリソースの所有範囲を確認します。
 
 #### 利用例：閲覧権限に応じてレポートのリンクを表示する
 
@@ -531,7 +554,8 @@ import { kit } from '@h-ai/kit'
 
 export const POST = kit.handler(async (event) => {
   // audit:backup を確認し、認証や権限の確認に失敗したら開始しません。
-  kit.guard.require(event.locals.session, 'audit:backup')
+  const session = event.locals.session
+  kit.guard.require(session && { ...session }, 'audit:backup')
   // audit.backup 専用の短期証明を検証します。失敗したら公開エラーを投げます。
   await kit.guard.requireSensitive(iam, event, 'audit.backup')
   // 入力を検証してバックアップを実行します。キャンセルのシグナルを Audit に渡します。
@@ -920,10 +944,12 @@ CORS の対象パスでは、フックがアクセス規則を適用してブラ
 注文管理画面を `/console` に配置し、監査担当者が共有契約の `GET /orders/status` で注文の状態を確認できるようにします。既存の暗号化とレイアウトを使い、既存の認証とアクセス規則に契約を追加します。ローカルモジュールは[共有契約の例](#kit-contract)の `contract` と `procedures` をエクスポートします。
 
 ```ts
+import { resolve } from '$app/paths'
 // src/hooks.server.ts
 import { serv } from '@h-ai/serv'
 import { contract, procedures } from './lib/server/orders-contract.js'
 
+const base = resolve('/').replace(/\/$/, '')
 const reports = serv.createContractHandler({
   contract,
   procedures,
@@ -954,6 +980,7 @@ kit.client.installBrowserTransport(untrack(() => data.kitConfig), {
 ポータルにはリクエスト全体の時間を測る `metrics` ミドルウェアがあります。前の例で初期化した Crypto、鍵リング、鍵管理ストアとパスの設定を `TransportEncryptionConfig` にまとめ、`enabled: true` を指定します。計測を暗号化層の外に置き、鍵交換、復号、エンドポイントの処理を計測に含めます。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { type Middleware, type TransportEncryptionConfig, kit } from '@h-ai/kit'
 
 export function createMeasuredPortalHandle(metrics: Middleware, config: TransportEncryptionConfig) {

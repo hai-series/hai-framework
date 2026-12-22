@@ -26,19 +26,17 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 機能
 
-信頼できるサーバーで `runner.getWithInput` を使うと入力と受付情報を取得でき、`runner.listInputs` で全状態の入力を列挙できます。既定では保持期限後に削除します。`retentionMode: 'manual'` を指定した場合は実行トークンを保存し、アプリ側で `runner.purge` を呼びます。[入力の取得と手動削除](../../docs/usage/function/runner.ja.md#stored-inputs)
+| 操作                     | 入口                      | 詳細                                                            |
+| ------------------------ | ------------------------- | --------------------------------------------------------------- |
+| 月報を投入               | `runner.submit`           | [使い方](../../docs/usage/function/runner.ja.md#tasks)          |
+| 切断後に再開             | `runner.eventsPage`       | [使い方](../../docs/usage/function/runner.ja.md#tasks)          |
+| 手動保持した記録を削除   | `runner.purge`            | [使い方](../../docs/usage/function/runner.ja.md#stored-inputs)  |
+| 世代ごとのドレインを確認 | `runner.nodes`            | [使い方](../../docs/usage/function/runner.ja.md#drain)          |
+| 結果不明のジョブを照合   | `runner.reconcileUnknown` | [使い方](../../docs/usage/function/runner.ja.md#reconciliation) |
 
-この版では新しい実行用データベースを使用してください。初期化処理は既存テーブルに `execution_token` と `manual_retention` を追加しません。同じデータベースを使う API ノードと実行ノードのスキーマを揃え、旧版のノードと混在させないでください。
+元の入力は信頼できるサーバーで `runner.getWithInput` を呼び出して取得します。更新前に確認します。 [ノードのドレイン](../../docs/usage/operations/nodes.ja.md) · [Podman](../../docs/usage/development/ai-acp.ja.md#nested-rootless-podman)
 
-`runner.eventsPage()` で実行識別子を保存し、`cursorExpired` なら再取得します。停止前に `runner.drain()` を呼び、`runner.nodes()` で該当世代の実行数が 0 になるまで待ちます。`runner.stats()` で待機と削除の状況を確認できます。
-
-[API 一覧](../../docs/usage/function/runner.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-- 投入・照会・続き読み取り・キャンセル: ジョブは共有データベースに保存されます。接続が切れても実行 ID か冪等キーで続きから読めます。
-- 役割の分離: API ノードは投入だけを行い、実行ノードが取得して結果を書き戻します。再起動後は `nodeId` で未確定のジョブを照合します。
-- 分離実行: 固定イメージとリソース上限でコマンドを実行し、`/output` の成果物やワークスペースのスナップショットを取得します。
-- ツールジョブとウォームプール: 頻繁に使うツール用に同時実行数とリソースを別枠で確保し、コンテナーを事前に起動します。結果不明のジョブは元のノードで照合して容量を解放します。
-- 認可された Codex の単一ターンタスクに、専用の Rootless Podman テストエンジンと容量制限付きファイルシステムを割り当てます。 [設定と受け入れ確認](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+[全 API・引数・利用例](../../docs/usage/function/runner.ja.md#api-reference)
 
 ## データ構造
 

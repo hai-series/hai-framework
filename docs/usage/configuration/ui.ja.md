@@ -1,10 +1,12 @@
 # @h-ai/ui 設定
 
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.ja.md)
+
+[最小例](../function/ui.ja.md#quick-start) · [API 一覧](../function/ui.ja.md#api-reference) · [データ構造](../data/ui.ja.md) · [設定項目と担当](#configuration-fields)
+
 <a id="h-aiui-ファイル設定"></a>
 
-[简体中文](ui.md) · [English](ui.en.md)
-
-[設定一覧](README.ja.md) · [コンポーネントと利用例](../function/ui.ja.md#component-catalog) · [ブラウザーの保存領域](../data/ui.ja.md#browser-storage)
+[コンポーネントと利用例](../function/ui.ja.md#component-catalog) · [ブラウザーの保存領域](../data/ui.ja.md#browser-storage)
 
 <a id="configuration-fields"></a>
 

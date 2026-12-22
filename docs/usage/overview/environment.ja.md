@@ -38,10 +38,10 @@ pnpm run test:e2e
 
 ## コンテナをビルドして配備する
 
-ビルド機では Docker または Podman を起動します。Windows では Linux コンテナを使います。配備先の Linux には `--pull never` 対応の Compose、ディレクトリへのアクセス権、ポート、ファイルロック、システムツールが必要です。オフラインの配備先では、アーカイブからイメージを読み込んで実行します。 [サーバーとオフラインの要件](../configuration/delivery.md#离线交付与服务器条件)
+ビルド機では Docker または Podman を起動します。Windows では Linux コンテナを使います。配備先の Linux には `--pull never` 対応の Compose、ディレクトリへのアクセス権、ポート、ファイルロック、システムツールが必要です。オフラインの配備先では、アーカイブからイメージを読み込んで実行します。 [サーバーとオフラインの要件](../configuration/delivery.ja.md#offline)
 
 <a id="native-tools"></a>
 
 ## ネイティブのインストーラーを作る
 
-Android には SDK、JDK、署名設定が必要です。iOS には macOS、Xcode、署名が必要です。デスクトップ版には対象 OS 向けの Rust、Tauri ツールチェーン、システム依存が必要です。`cap:sync` はネイティブプロジェクトのウェブ資産を更新します。デバイス権限、プッシュ通知、セキュアストレージは新しいパッケージをインストールして確認します。 [ネイティブ配布の設定](../configuration/delivery.md)
+Android には SDK、JDK、署名設定が必要です。iOS には macOS、Xcode、署名が必要です。デスクトップ版には対象 OS 向けの Rust、Tauri ツールチェーン、システム依存が必要です。`cap:sync` はネイティブプロジェクトのウェブ資産を更新します。デバイス権限、プッシュ通知、セキュアストレージは新しいパッケージをインストールして確認します。 [ネイティブ配布の設定](../configuration/delivery.ja.md)

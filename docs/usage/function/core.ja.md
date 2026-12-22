@@ -1,8 +1,12 @@
 # @h-ai/core API リファレンス
 
-<a id="core-api-リファレンス"></a>
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.ja.md)
 
-[中文完整参考](core.md) · [English](core.en.md) · [Core の設定](../configuration/core.ja.md) · [Core のデータ](../data/core.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/core.ja.md) · [データ構造](../data/core.ja.md)
+
+[設定を読み込み検証](#config-api) · [業務イベントを記録](#logging-api) · [成功データを返す](#business-results)
+
+<a id="core-api-リファレンス"></a>
 
 <a id="module-dependencies"></a>
 

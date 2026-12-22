@@ -1,10 +1,12 @@
 # @h-ai/api-contract API Reference
 
-[简体中文](api-contract.md) · [日本語](api-contract.ja.md)
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/api-contract.en.md) · [Data structures](../data/api-contract.en.md)
+
+[Define requests and responses](#declare-routes) · [Compose routes](#compose-domains) · [Size feedback requests](#feedback-budget)
 
 `apiContract` declares HTTP methods, paths, inputs, and outputs in TypeScript. Use `route` to declare one endpoint, `create` to compose the endpoints an application exposes, and `pathOf` to read a path from an endpoint definition. Mount the contract with Serv or reuse its schemas in SvelteKit routes with Kit. The same typed client can call either server.
-
-[Module README](../../../packages/api-contract/README.en.md) · [Configuration](../configuration/api-contract.en.md) · [Data structures](../data/api-contract.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -67,7 +69,7 @@ Put the HTTP metadata and the input and output schemas in one definition. In the
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiContract.route(route)` | Start an endpoint definition. | Required `route: Route`. See the fields below. | oRPC contract procedure builder that accepts chained schema declarations. | `apiContract.route({ method: 'GET', path: '/reports/{id}' })` |
 | `builder.input(schema)` | Describe the request input. | Required `schema`, such as `ReportIdSchema` for path parameters. Omit the call for an endpoint with no input schema. | Builder with the input schema. | `builder.input(ReportIdSchema)` |
@@ -101,7 +103,7 @@ Name the route groups an application will expose. The key `reports` creates `con
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiContract.create(options)` | Compose selected endpoints and route groups. | Required `options: CreateApiContractOptions`. See the entries below. | `CreatedApiContract<typeof options>` with the enabled keys. | `apiContract.create({ reports: reportRoutes })` |
 
@@ -156,7 +158,7 @@ Middleware, Fetch calls, and tests can read the path template from the contract.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiContract.pathOf(procedure)` | Read the business path declared on an endpoint. | Required `procedure: AnyContractProcedure`. Pass a single endpoint with a declared `path`. For explicit typing use `Parameters<typeof apiContract.pathOf>[0]`. | A template beginning with `/`. Throws `Error` if the endpoint has no declared `path`. | `apiContract.pathOf(reportRoutes.get)` returns `/reports/{id}`. |
 
@@ -205,7 +207,7 @@ Serv consumes the application contract and its handlers. It validates input befo
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `serv.implement(contract)` | Start implementing a router. | Required `contract`, the application router from `apiContract.create`. | Builder for registering handlers. | `serv.implement(contract).context<ServContext>()` |
 | `builder.route(path, handler)` | Bind an endpoint to a handler. | Required router key path, such as `reports.get`, and `handler` receiving validated `input`. | Builder for registering remaining endpoints. Call `.build()` when complete. | `builder.route('reports.get', handler)` |
@@ -279,7 +281,7 @@ SvelteKit maps the route directory, parameter names, and HTTP method export to a
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `kit.handler(fn)` | Wrap a `+server.ts` handler. | Required `fn`, which receives a request event and returns a `Response` or `Promise<Response>`. | A handler that can be exported as `GET` or `POST`. | `export const GET = kit.handler(fn)` |
 | `kit.validate.params(params, schema)` | Validate SvelteKit path parameters. | Required `params` and path parameter schema. | Validated parameters or an HTTP 400 response thrown and returned by `kit.handler`. | `kit.validate.params(params, ReportIdSchema)` |
@@ -320,7 +322,7 @@ Install `@h-ai/api-client` and import the shared `contract`. The same client can
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.create(contract)` | Create an isolated typed client. | Required application `contract`. | Methods inferred from contract keys and schemas, plus lifecycle operations. | `apiClient.create(contract)` |
 | `client.init(config)` | Configure the HTTP base address. | The example supplies `baseUrl` including `/api/v1`. | `HaiResult<void>`. Call endpoints after initialization succeeds. | `client.init({ baseUrl })` |
@@ -369,7 +371,7 @@ Business endpoints can reuse result and page schemas while defining their own pa
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiContract.haiResultSchema(dataSchema)` | Add success and failure branches. | Required `dataSchema` for the success branch's `data`. | Zod schema distinguished by `success: true` or `success: false`. | `apiContract.haiResultSchema(ReportDataSchema)` |
 | `apiContract.voidResultSchema` | Describe success with no business data. | Pass `data: undefined` when validating a JavaScript success value. The serializer omits that value in JSON. | Schema for `HaiResult<void>`. | `apiContract.voidResultSchema.safeParse({ success: true, data: undefined })` |
@@ -419,7 +421,7 @@ Select existing route groups from the root module. Each domain owns its business
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiContract.iam` | Authentication, users, roles, and permissions. | Property with no parameters. | IAM router. | `apiContract.iam.auth.login` |
 | `apiContract.storage` | Presigned URLs, file lists, metadata, and deletion. | Property with no parameters. | Storage router. | `apiContract.storage.presignedUrls.createUpload` |
@@ -478,7 +480,7 @@ Select the endpoints to publish from `apiContract.extensions`, mount the matchin
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `ai.chats.streamCompletion(input)` | Stream a reply · `POST /ai/chats/completions/stream` | `messages` with optional owner, session, model, tools, and generation options | SSE `AsyncIterable<AiChatStreamEvent>` | `await client.ai.chats.streamCompletion({ messages }, { signal })` |
 | `ai.memories.add(input)` | Add a memory · `POST /ai/memories` | `content`, `type`, optional `importance` and `objectId` | `HaiResult` with a memory entry containing `id`, `content`, and `type`. | `await client.ai.memories.add({ content, type: 'fact' })` |

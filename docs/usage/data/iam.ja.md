@@ -1,8 +1,8 @@
 # @h-ai/iam データ構造
 
-[简体中文](iam.md) · [English](iam.en.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/iam.ja.md) · [API リファレンス](../function/iam.ja.md)
+[最小例](../function/iam.ja.md#quick-start) · [API 一覧](../function/iam.ja.md#api-reference) · [設定](../configuration/iam.ja.md)
 
 注文を閲覧する利用者 `user-42` を例にします。ログイン可否はアカウント行で、注文を読めるかはロールの割り当てで決まります。ログイン後、IAM は共有キャッシュにセッションを記録します。パスワード、連絡先の紐付け、アカウント状態が変わると認証情報のバージョンが進み、以前のセッションでは認証できなくなります。以下は同一の架空の利用者、ロール、権限を使った抜粋で、秘密値は伏せています。
 

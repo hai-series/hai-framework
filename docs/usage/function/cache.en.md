@@ -1,8 +1,10 @@
 # @h-ai/cache API Reference
 
-[中文](cache.md) · [日本語](cache.ja.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.en.md)
 
-[Module README](../../../packages/cache/README.en.md) · [Configuration](../configuration/cache.en.md) · [Data structures](../data/cache.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/cache.en.md) · [Data structures](../data/cache.en.md)
+
+[Set a value and its TTL](#values) · [Coordinate writers](#locks) · [Resume from Redis](#redis-replay)
 
 <a id="module-dependencies"></a>
 
@@ -62,6 +64,8 @@ The script prints `Alice`. A missing or expired key returns a successful result 
 The following snippets import `cache`. Snippets that log a result also install `@h-ai/core` and import `core`.
 
 The snippets reuse the `cache` and `core` imports from the quick start. For examples that rely on an existing connection, initialize the cache first and use fresh keys for each example. Check `success` before reading `data` or `error`. The interface tables show the successful `data` unless stated otherwise. Configuration and readiness properties can be read directly.
+
+Repeat with read key `user:2` to get `cache miss`. Restore the key, set `{ ex: 1 }` and wait over a second before reading to see the same miss. A second write with `{ nx: true }` while the key exists succeeds with `data: false` and preserves the value.
 
 <a id="connection"></a>
 
@@ -720,7 +724,7 @@ Buffer live response text on a separate Redis Streams connection. The producer a
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `cache.createRedisReplay(redisConfig, options)` | Open a connection independent of `cache.init()` | Validate `redisConfig` with `RedisConfigSchema`. Supply positive safe integers for `ttlMs` (milliseconds) and `maxLength` (entries) | Returns `replay` and starts connecting. Invalid limits throw `RangeError` | `cache.createRedisReplay(redis, { ttlMs: 60_000, maxLength: 2 })` |
 | `replay.append(key, sequence, text)` | Append one fragment | The app chooses the `key`. Start with `sequence: 1` and increment once per fragment. `text` contains this fragment | `Promise<boolean>`. `true` for a new or repeated sequence. A repeat preserves the original text. `false` if the sequence skips a fragment or tries to resume an expired stream in the middle | `await replay.append(key, 1, 'Order ')` |

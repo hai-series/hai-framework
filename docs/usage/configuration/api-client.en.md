@@ -1,12 +1,10 @@
 # @h-ai/api-client Configuration
 
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.en.md)
+
+[Quick start](../function/api-client.en.md#quick-start) · [API reference](../function/api-client.en.md#api-reference) · [Data structures](../data/api-client.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="h-aiapi-client-file-configuration"></a>
-
-[简体中文](api-client.md) · [日本語](api-client.ja.md)
-
-[Configuration index](README.en.md) · [API reference](../function/api-client.en.md) · [Data structures](../data/api-client.en.md)
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 
@@ -31,6 +29,8 @@ Serv can load its API prefix and transport settings from the application's `conf
 In a Kit application, SvelteKit routes determine the mount path, Kit's server-side authentication handles cookies, and `kit.createHandle` integrates transport encryption. See [Kit configuration](kit.en.md), [Kit authentication](../function/kit.en.md#auth), and [Kit transport encryption](../function/kit.en.md#transport).
 
 <a id="mobile-api-base-example"></a>
+
+<a id="configuration-examples"></a>
 
 ## Configuration example
 

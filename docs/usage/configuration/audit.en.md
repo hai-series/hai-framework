@@ -1,12 +1,12 @@
 # @h-ai/audit Configuration
 
-[简体中文](audit.md) · [日本語](audit.ja.md) · [Data structures](../data/audit.en.md) · [API reference](../function/audit.en.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/audit.en.md#quick-start) · [API reference](../function/audit.en.md#api-reference) · [Data structures](../data/audit.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
-Generated applications read `config/_audit.yml` through `core.config.get('audit')` and pass the settings to `audit.init()` after connecting RelDB. Use the `HAI_AUDIT_` prefix for environment overrides. Changes take effect on the next successful initialization. See [configuration sources and precedence (Chinese)](runtime.md#配置从哪里来).
+Generated applications read `config/_audit.yml` through `core.config.get('audit')` and pass the settings to `audit.init()` after connecting RelDB. Use the `HAI_AUDIT_` prefix for environment overrides. Changes take effect on the next successful initialization. See [configuration sources and precedence (Chinese)](runtime.en.md#sources).
 
 Inject initialized Reach for alerts and initialized private Storage for backups. For recurring tasks, read the `audit.schedulerPlan` property and register its tasks and hooks with Scheduler. See the [scheduled audit example](../function/audit.en.md#scheduled-audit).
 
@@ -320,4 +320,4 @@ alerts:
     timezone: UTC
 ```
 
-See also the [operations guide (Chinese)](operations.md#audit采集保留保护归档与告警) for examples that configure several services together.
+See also the [operations guide (Chinese)](operations.en.md#audit) for examples that configure several services together.

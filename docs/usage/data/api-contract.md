@@ -1,10 +1,10 @@
 # @h-ai/api-contract 数据结构
 
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.md)
+
+[最小接入](../function/api-contract.md#quick-start) · [接口参考](../function/api-contract.md#api-reference) · [配置](../configuration/api-contract.md)
+
 <a id="api-contract-数据结构"></a>
-
-[English](api-contract.en.md) · [日本語](api-contract.ja.md)
-
-[数据结构索引](README.md) · [配置](../configuration/api-contract.md) · [功能说明](../function/api-contract.md)
 
 API 契约在共享代码中定义每个 HTTP 操作以及它的请求和响应结构。后端据此实现接口，客户端据此确定要传哪些值，以及怎样读取返回数据。例如文件详情页发送对象键，读取文件大小、媒体类型和修改时间。
 

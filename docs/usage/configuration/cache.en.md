@@ -1,8 +1,8 @@
 # @h-ai/cache Configuration
 
-[Chinese source](cache.md) · [Data structures](../data/cache.en.md) · [API reference](../function/cache.en.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/cache.en.md#quick-start) · [API reference](../function/cache.en.md#api-reference) · [Data structures](../data/cache.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -39,8 +39,6 @@ Load `config/_cache.yml` through Core and pass the cache configuration to `cache
 | `maxRetries` | Nonnegative integer | `3` | Limit request retries and reconnection attempts. |
 | `retryDelay` | Nonnegative integer, ms | `50` | Multiply by the retry number for the reconnect delay. |
 | `readOnly` | Boolean | `false` | Send `READONLY` on standalone or Sentinel data connections. Cluster manages roles and reads primaries by default. Redis ACLs control writes. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

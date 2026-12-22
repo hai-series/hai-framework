@@ -41,7 +41,7 @@ export function createOrdersProcedures(findInScope: (userId: string, orderId: st
 }
 ```
 
-用 `auth.iam` 给 Serv 装配已初始化的 IAM，也可以通过 `auth.verifyToken` 使用等价的可信会话验证器。在 SvelteKit 的 `+server.ts` 中用 `kit.handler` 包装处理函数，再用 `kit.guard.require(event.locals.session, 'orders:read')` 保护同一操作，并在业务层执行同一个订单查询。若取消订单需要二次认证，先验证操作权限和订单范围，再消费与当前会话及操作绑定的一次性凭据。 [Serv 授权](../function/serv.md#authentication) · [Kit 敏感操作守卫](../function/kit.md#kit-sensitive-guard)
+用 `auth.iam` 给 Serv 装配已初始化的 IAM，也可以通过 `auth.verifyToken` 使用等价的可信会话验证器。在 SvelteKit 的 `+server.ts` 中用 `kit.handler` 包装处理函数，再用 `kit.guard.require(event.locals.session && { ...event.locals.session }, 'orders:read')` 保护同一操作，并在业务层执行同一个订单查询。若取消订单需要二次认证，先验证操作权限和订单范围，再消费与当前会话及操作绑定的一次性凭据。 [Serv 授权](../function/serv.md#authentication) · [Kit 敏感操作守卫](../function/kit.md#kit-sensitive-guard)
 
 把下例放在 Serv 取消订单的处理函数中，在操作权限和订单归属已确认后调用。应用在 IAM 登记敏感操作 `orders.cancel`，通过 `X-Hai-Reauthentication` 请求头传入取得的一次性凭据。
 

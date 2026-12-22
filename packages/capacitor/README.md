@@ -24,7 +24,13 @@ pnpm add @h-ai/capacitor @capacitor/core @capacitor/preferences
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/capacitor.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务             | 调用入口                     | 专节                                                       |
+| ---------------- | ---------------------------- | ---------------------------------------------------------- |
+| 保存主题偏好     | `capacitor.preferences.set`  | [用法](../../docs/usage/function/capacitor.md#preferences) |
+| 请求相机拍照     | `capacitor.camera.takePhoto` | [用法](../../docs/usage/function/capacitor.md#camera)      |
+| 在设备上注册推送 | `capacitor.push.register`    | [用法](../../docs/usage/function/capacitor.md#push)        |
+
+[全部接口、参数与示例](../../docs/usage/function/capacitor.md#api-reference)
 
 <a id="android-容器打包"></a>
 

@@ -1,12 +1,16 @@
 # @h-ai/payment 功能说明
 
-[English](payment.en.md) · [日本語](payment.ja.md)
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/payment.md) · [数据结构](../data/payment.md)
+
+[创建渠道订单](#orders) · [核验支付通知](#notifications) · [发起退款](#refunds)
 
 在服务端用 `payment` 创建订单、接收支付平台发来的通知、查单和退款。浏览器接收后端返回的支付参数，再用对应平台的页面或原生界面发起付款。
 
 服务端以 `payment` 对象调用支付业务。浏览器需要引入 `@h-ai/payment/client` 的 `payment.client.invoke()`，它使用服务端已经创建的订单参数打开支付流程。
 
-[模块 README](../../../packages/payment/README.md) · [配置清单](../configuration/payment.md) · [数据结构](../data/payment.md) · [业务集成](../development/integrations.md)
+[业务集成](../development/integrations.md)
 
 [微信公众号 JSAPI 付款](#wechat-jsapi-flow) · [支付宝手机网站付款](#alipay-wap-flow)
 
@@ -137,6 +141,7 @@ payment.getProvider('not-registered') // undefined
 支付 HTTP API 由 `@h-ai/api-contract` 的 `apiContract.payment` 定义。组合进应用 contract 后，可通过 typed client 调用：
 
 ```ts
+import { payment } from '@h-ai/payment'
 import { apiClient } from '@h-ai/api-client'
 import { apiContract } from '@h-ai/api-contract'
 
@@ -553,7 +558,7 @@ export async function prepareAlipayPayment(
 收到 `HaiResult<T>` 时先检查 `result.success`。成功时读取 `result.data`，失败时查看 `result.error`。记录故障时保留错误码和追踪编号，便于从日志找到对应请求。
 
 ```typescript
-import { HaiPaymentError } from '@h-ai/payment'
+import { HaiPaymentError, payment } from '@h-ai/payment'
 
 const orderInput: Parameters<typeof payment.createOrder>[1] = {
   orderNo: 'ORD-ERROR-1', amount: 100, description: 'Demo', tradeType: 'h5',

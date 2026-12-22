@@ -1,8 +1,8 @@
 # @h-ai/vecdb Configuration
 
-[Chinese source](vecdb.md) · [Data structures](../data/vecdb.en.md) · [API reference](../function/vecdb.en.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/vecdb.en.md#quick-start) · [API reference](../function/vecdb.en.md#api-reference) · [Data structures](../data/vecdb.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -47,8 +47,6 @@ These settings apply to every backend. Enabled operation summaries use `debug` a
 | `operationLog.read` | Boolean | `false` | Summarize reads such as collection queries and vector search. |
 | `operationLog.write` | Boolean | `false` | Summarize collection changes, vector writes, and deletions. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Maximum characters in a safe summary. Use `0` to omit the summary. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

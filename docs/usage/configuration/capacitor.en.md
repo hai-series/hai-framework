@@ -1,8 +1,8 @@
 # @h-ai/capacitor Configuration
 
-[Chinese source](capacitor.md) · [Data structures](../data/capacitor.en.md) · [API reference](../function/capacitor.en.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.en.md)
 
-<a id="configuration-entry"></a>
+[Quick start](../function/capacitor.en.md#quick-start) · [API reference](../function/capacitor.en.md#api-reference) · [Data structures](../data/capacitor.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -12,15 +12,12 @@ Set `appId`, `appName` and the actual web output directory `webDir` in the nativ
 
 ## Configuration reference
 
-
 | Field | Default or requirement | Meaning |
 | --- | --- | --- |
 | `appId` | Project supplies | Unique application identifier in `capacitor.config.ts`. |
 | `appName` | Project supplies | Display name in the native project. |
 | `webDir` | Match build output | Directory copied into the native package. |
 | `CAPACITOR_SERVER_URL` | Optional | Template reads this environment value for device development; release builds use synced assets. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

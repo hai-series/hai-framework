@@ -1,8 +1,8 @@
 # @h-ai/storage Data Structures
 
-[简体中文](storage.md) · [日本語](storage.ja.md)
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/storage.en.md) · [API reference](../function/storage.en.md)
+[Quick start](../function/storage.en.md#quick-start) · [API reference](../function/storage.en.md#api-reference) · [Configuration](../configuration/storage.en.md)
 
 After uploading an invoice, the application uses the object key to fetch the file and inspect size, content type, or business metadata. The selected backend owns the bytes and their lifecycle.
 

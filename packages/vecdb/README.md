@@ -24,7 +24,13 @@ pnpm add @h-ai/vecdb
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/vecdb.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务               | 调用入口                  | 专节                                                   |
+| ------------------ | ------------------------- | ------------------------------------------------------ |
+| 指定维度与距离度量 | `vecdb.collection.create` | [用法](../../docs/usage/function/vecdb.md#collections) |
+| 写入带元数据的向量 | `vecdb.vector.upsert`     | [用法](../../docs/usage/function/vecdb.md#vectors)     |
+| 召回文档编号       | `vecdb.vector.search`     | [用法](../../docs/usage/function/vecdb.md#vectors)     |
+
+[全部接口、参数与示例](../../docs/usage/function/vecdb.md#api-reference)
 
 ## 数据结构
 

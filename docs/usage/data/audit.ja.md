@@ -1,8 +1,8 @@
 # @h-ai/audit データ構造
 
-[简体中文](audit.md) · [English](audit.en.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/audit.ja.md) · [API リファレンス](../function/audit.ja.md)
+[最小例](../function/audit.ja.md#quick-start) · [API 一覧](../function/audit.ja.md#api-reference) · [設定](../configuration/audit.ja.md)
 
 たとえばユーザーが注文を参照すると、Audit は実行者、対象、結果、時刻を保存します。管理者は条件でイベントを調べ、期間を指定して出力し、保持方針で削除を制限できます。
 
@@ -47,7 +47,6 @@
 `created_at` のインデックスを期間検索と保持期限後の削除に使います。MySQL のログテーブルには `utf8mb4_0900_bin` 照合順序を使います。文字列の絞り込みは、大文字と小文字、アクセント、末尾の空白を区別する完全一致です。
 
 <a id="example-data"></a>
-
 
 #### 例 · 誰が何をしたか後で確認
 

@@ -1,8 +1,10 @@
 # @h-ai/datapipe 配置
 
-<a id="h-aidatapipe-文件配置"></a>
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.md)
 
-[English](datapipe.en.md) · [日本語](datapipe.ja.md) · [API 参考](../function/datapipe.md) · [数据结构](../data/datapipe.md)
+[最小接入](../function/datapipe.md#quick-start) · [接口参考](../function/datapipe.md#api-reference) · [数据结构](../data/datapipe.md) · [配置项与归属](#configuration-fields)
+
+<a id="h-aidatapipe-文件配置"></a>
 
 <a id="configuration-entry"></a>
 

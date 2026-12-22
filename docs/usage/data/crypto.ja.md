@@ -1,10 +1,10 @@
 # @h-ai/crypto データ構造
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.ja.md)
+
+[最小例](../function/crypto.ja.md#quick-start) · [API 一覧](../function/crypto.ja.md#api-reference) · [設定](../configuration/crypto.ja.md)
+
 <a id="crypto-のデータ構造"></a>
-
-[中文](crypto.md) · [English](crypto.en.md)
-
-[データ一覧](README.ja.md) · [設定ファイル](../configuration/crypto.ja.md) · [API](../function/crypto.ja.md)
 
 通常の暗号化、復号、署名、ハッシュ計算は記録の保存を必要としません。HTTP 通信を暗号化する場合は、クライアントの公開鍵と「使用済みのリクエスト」を覚え、その増加速度を制限します。保存先は `@h-ai/cache` に統一し、Crypto はデータベース表を作りません。
 

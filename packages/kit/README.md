@@ -2,18 +2,7 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-`@h-ai/kit` 为 SvelteKit 项目处理请求、校验身份和编写 API。页面和 API 由同一站点提供时，可以直接通过当前网站地址调用 API。
-
-在 SvelteKit 服务端从 `@h-ai/kit` 导入 `kit`，用 `kit.createHandle()` 创建请求处理函数。浏览器代码从 `@h-ai/kit/client` 导入客户端、列表和表单工具、页面令牌操作和语言设置。根入口的命名空间类型为服务端 `KitFunctions` 和浏览器 `BrowserKitFunctions`。`AuthCookieWriter` 描述服务端认证需要的 Cookie 写入方法，例如登录后设置当前请求响应里的 Cookie。
-
-- `kit.createHandle()`：会话解析、路由守卫、中间件链、可选传输加密与 Cookie 加密
-- `kit.handler()`：API 端点异常边界
-- `kit.guard` / `kit.response` / `kit.validate` / `kit.auth` / `kit.client` / `kit.crud`
-- `kit.guard.matchPermission()` 用于页面判断是否显示操作。服务端通过 `kit.guard.require()` 校验请求权限。
-- `kit.crud.resolveText()` 和 `kit.crud.resolveOptions()` 在渲染列表和表单时解析文案与选项。
-- A2A 由服务端将 `ai.a2a.createHttpHandler()` 交给 `kit.createHandle({ a2a })`；`kit.crypto` 从服务端调用，`@h-ai/kit/adapter` 用于构建。
-
-独立的跨端 HTTP 服务可用 `@h-ai/api-contract` 声明契约、`@h-ai/serv` 装配路由，再由 `@h-ai/api-client` 提供类型化调用。
+在 SvelteKit 同源应用中，用 `@h-ai/kit` 处理服务端请求和会话。浏览器操作从 `@h-ai/kit/client` 导入，构建适配器从 `@h-ai/kit/adapter` 导入。独立 API 服务可选 [Serv](../serv/README.md)。
 
 [框架首页](../../README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/iam](../iam/README.md)
 
@@ -29,6 +18,8 @@ pnpm add @h-ai/kit
 
 [依赖与接入顺序](../../docs/usage/function/kit.md#module-dependencies) · [在 SvelteKit 中接入 Hook 并返回就绪响应](../../docs/usage/function/kit.md#quick-start)
 
+由应用负责启动和关闭依赖。会话验证使用 `iam.auth.verifyToken`，只检查令牌非空无法确认身份。
+
 ## 配置清单
 
 生成项目的 Node 服务从 `HOST` 和 `PORT` 读取监听地址和端口。应用从 `config/_kit.yml` 读取 `http` 和 `transport`，传给 `kit.createHandle({ http, transport })`。启用传输时，服务端注入已初始化的 Crypto、密钥环和共享密钥登记存储。其中 `http` 包含可信代理与访问控制，`transport.keyExchangePath` 使用从站点根开始的绝对路径。
@@ -41,7 +32,14 @@ Kit 的请求访问、可信代理与限流均通过 `http` 配置。启用 `htt
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/kit.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务                 | 调用入口                    | 专节                                                 |
+| -------------------- | --------------------------- | ---------------------------------------------------- |
+| 在服务端解析会话     | `kit.createHandle`          | [用法](../../docs/usage/function/kit.md#hooks)       |
+| 判断页面能否显示按钮 | `kit.guard.matchPermission` | [用法](../../docs/usage/function/kit.md#kit-guard)   |
+| 在服务端校验权限     | `kit.guard.require`         | [用法](../../docs/usage/function/kit.md#kit-guard)   |
+| 统一处理端点错误     | `kit.handler`               | [用法](../../docs/usage/function/kit.md#kit-handler) |
+
+[全部接口、参数与示例](../../docs/usage/function/kit.md#api-reference)
 
 ## 数据结构
 
@@ -56,8 +54,6 @@ Kit 的请求访问、可信代理与限流均通过 `http` 配置。启用 `htt
 ```bash
 pnpm --filter @h-ai/kit test
 ```
-
-模块无统一 init/close；共享缓存、IAM 与 crypto 由应用启动时初始化并统一关闭。示例使用真实公开入口并作类型检查，见[模块 JSDoc 约定](../../.agents/instructions/module-conventions.md#jsdoc-与示例验证)。请求认证必须调用 iam.auth.verifyToken，不能把非空 token 视为有效身份。
 
 ## 许可证
 

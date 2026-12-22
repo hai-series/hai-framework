@@ -1,8 +1,10 @@
 # @h-ai/kit Data Structures
 
-[简体中文](kit.md) · [日本語](kit.ja.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/kit.en.md) · [API reference](../function/kit.en.md) · [Order console tutorial](../getting-started/kit.en.md)
+[Quick start](../function/kit.en.md#quick-start) · [API reference](../function/kit.en.md#api-reference) · [Configuration](../configuration/kit.en.md)
+
+[Order console tutorial](../getting-started/kit.en.md)
 
 When the order console loads a report, Kit passes the verified auditor and request ID to SvelteKit server pages and endpoints. The configured rate-limit store counts partner requests for external reports.
 

@@ -1,8 +1,8 @@
 # @h-ai/iam Data Structures
 
-[简体中文](iam.md) · [日本語](iam.ja.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/iam.en.md) · [API reference](../function/iam.en.md)
+[Quick start](../function/iam.en.md#quick-start) · [API reference](../function/iam.en.md#api-reference) · [Configuration](../configuration/iam.en.md)
 
 Take the order reader `user-42`. Their account row determines whether they can sign in, and their role assignments determine whether they can read orders. After sign-in, IAM writes a session to the shared cache. Changing a password, rebinding contact details, or changing account state advances the credential version, so the old session can no longer authenticate. The examples share one fictional account, role, and permission. Stored records are excerpts with secrets redacted.
 

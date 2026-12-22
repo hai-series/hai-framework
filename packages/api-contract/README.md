@@ -22,13 +22,13 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/api-contract.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务             | 调用入口                           | 专节                                                              |
+| ---------------- | ---------------------------------- | ----------------------------------------------------------------- |
+| 定义请求与响应   | `apiContract.route`                | [用法](../../docs/usage/function/api-contract.md#declare-routes)  |
+| 组合业务路由     | `apiContract.create`               | [用法](../../docs/usage/function/api-contract.md#compose-domains) |
+| 计算反馈请求容量 | `apiContract.feedbackRequestBytes` | [用法](../../docs/usage/function/api-contract.md#feedback-budget) |
 
-[声明单个操作](../../docs/usage/function/api-contract.md#declare-routes)、[组合应用领域](../../docs/usage/function/api-contract.md#compose-domains)和[读取操作路径](../../docs/usage/function/api-contract.md#read-route-path)分别使用 `route`、`create` 和 `pathOf`。
-
-接入时按场景选择 [Serv 装配](../../docs/usage/function/api-contract.md#use-with-serv)、[Kit 文件路由](../../docs/usage/function/api-contract.md#use-with-kit)或 [API Client](../../docs/usage/function/api-contract.md#use-with-client)。
-
-- 选用流式聊天、AI 媒体、IAM 管理、Storage 文件、Audit 和 Payment 扩展契约。 [扩展 HTTP 契约](../../docs/usage/function/api-contract.md#http-contract-extensions)
+[全部接口、参数与示例](../../docs/usage/function/api-contract.md#api-reference)
 
 ## 数据结构
 

@@ -1,8 +1,8 @@
 # @h-ai/cache データ構造
 
-[简体中文](cache.md) · [English](cache.en.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/cache.ja.md) · [API リファレンス](../function/cache.ja.md)
+[最小例](../function/cache.ja.md#quick-start) · [API 一覧](../function/cache.ja.md#api-reference) · [設定](../configuration/cache.ja.md)
 
 アプリは注文数、プロフィールのスナップショット、処理待ち ID などを Cache に保存できます。同じ処理を担当するワーカーはロックで調整でき、プロセス間で共有できるかはバックエンドによって決まります。
 
@@ -34,7 +34,6 @@ Cache は SQL テーブルを作りません。Redis では接続設定のデー
 | カウンター | `number` | — | カウンター操作で数値をアトミックに更新します。 | `orders:total` → `3` |
 
 <a id="example-data"></a>
-
 
 #### 例 · 一時的な数値
 

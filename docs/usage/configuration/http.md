@@ -1,8 +1,14 @@
 # HTTP、客户端与传输边界
 
+[简体中文](http.md) · [English](http.en.md) · [日本語](http.ja.md)
+
+[Serv监听和路由](#listen) · [CORS与可信代理](#cors) · [生产 HTTP 入口的 Serv 刷新 Cookie](#refresh) · [Kit、Cookie与请求上下文](#hooks) · [加密传输与容量](#transport) · [代码接入入口](#client)
+
 [配置手册](README.md) · [前后端接入操作](../development/frontend-backend.md)
 
 本页只列 HTTP 服务实际读取的 `_serv.yml`、`_kit.yml` 和环境文件设置。服务端工厂、认证回调与客户端参数见各模块功能页。
+
+<a id="listen"></a>
 
 ## Serv监听和路由
 
@@ -28,6 +34,8 @@ transport: false
 
 默认健康入口为 `/health`；文档未启用时，`/docs` 返回 `404`。自定义路径后，用实际请求检查对应入口。
 
+<a id="cors"></a>
+
 ## CORS与可信代理
 
 跨源 Cookie 需要允许实际浏览器来源并启用 `cors.credentials`，按需放行原生来源和自定义请求头。[Serv](serv.md#配置清单) 与 [Kit](kit.md#配置清单) 都能配置可信代理，具体入口传递地址的方式见[请求访问策略](request-access.md)。
@@ -46,6 +54,8 @@ cors:
 
 示例和模板统一向 IAM、审计、限流和业务传递可信地址。受管 Nginx 用经过确认的 remote_addr 覆盖 XFF 和 X-Real-IP；外层负载均衡需显式配置 `provider.trustedEdgeProxies`。rootless 网络是否保留原始地址必须实测，条件和独立文件部署见[真实 IP 与请求策略](request-access.md#3-运维人员先确认真实-ip-的来源)。
 
+<a id="refresh"></a>
+
 ## 生产 HTTP 入口的 Serv 刷新 Cookie
 
 Serv 在生产默认给刷新 Cookie 加 `Secure`。使用受控内网或 VPN 的 HTTP 入口时，可在项目所用的 `.env.prod.local` 中设置以下值，然后用更新后的后端重新部署。将示例 Origin 替换为浏览器实际使用的地址和端口。
@@ -59,6 +69,8 @@ HAI_SERV_REFRESH_COOKIE_SECURE=false
 仅在工厂没有显式设置 `refreshCookie.secure` 时，该变量由后端进程独立读取；同名变量可以覆盖，`HAI_SERV` 父 JSON 不影响它。`false` 省略 `Secure`，`true` 强制添加，留空或省略时沿用环境默认值。工厂硬写 `secure: true` 时，仅修改环境变量不会关闭 Secure。容器部署会拒绝其他值。部署后可通过归档 `APPLY.txt` 的变量名清单确认打包输入。生产安全策略仍要求明确的 CORS 来源并关闭 API 文档。`HttpOnly`、`SameSite=Strict` 和刷新路径限制继续生效，HTTP 会明文传输刷新凭据。
 
 重新登录后，在浏览器网络面板确认登录响应的刷新 Cookie 省略了 `Secure`。重载页面时，确认 `POST /api/v1/auth/refresh` 携带该 Cookie、返回 `200` 并恢复登录。切回 HTTPS 时移除变量或设为 `true`，同步实际 HTTPS Origin，再重新登录确认 Cookie 带 `Secure`。
+
+<a id="hooks"></a>
 
 ## Kit、Cookie与请求上下文
 
@@ -74,6 +86,8 @@ transport: false
 ```
 
 使用项目现有 hooks 和标准 procedures，浏览器认证沿用HttpOnly Cookie/内存 `access` `token`流程。生产Cookie需适配HTTPS、`sameSite`、`path`和实际同源/跨源拓扑；不能把完整Token放`localStorage`。SSR locale 用 `runWithLocale` 包裹实际异步resolve，不能给每个请求改进程全局语言。限流store必须支持原子操作，生产使用共享后端。具体factory参数见[Kit公开说明](../../../packages/kit/README.md)。
+
+<a id="transport"></a>
 
 ## 加密传输与容量
 
@@ -105,6 +119,8 @@ transport:
 ![390像素宽度下的校时提示与刷新入口](../images/transport-clock-skew-mobile.png)
 
 在示例的默认窗口下，浏览器测试分别模拟设备时间快、慢 10 分钟。校正设备时间后，由用户点击刷新，登录表单重新出现，提示清除。
+
+<a id="client"></a>
 
 ## 代码接入入口
 

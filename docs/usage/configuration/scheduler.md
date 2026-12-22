@@ -1,10 +1,10 @@
 # @h-ai/scheduler 配置
 
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.md)
+
+[最小接入](../function/scheduler.md#quick-start) · [接口参考](../function/scheduler.md#api-reference) · [数据结构](../data/scheduler.md) · [配置项与归属](#configuration-fields)
+
 <a id="scheduler-配置"></a>
-
-[English](scheduler.en.md) · [日本語](scheduler.ja.md)
-
-[配置手册](README.md) · [API 参考](../function/scheduler.md) · [数据结构](../data/scheduler.md)
 
 <a id="configuration-entry"></a>
 

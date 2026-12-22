@@ -24,7 +24,13 @@ See the [configuration reference](../../docs/usage/configuration/vecdb.en.md) fo
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/vecdb.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                          | Entry point               | Guide                                                      |
+| ----------------------------- | ------------------------- | ---------------------------------------------------------- |
+| Choose dimensions and metric  | `vecdb.collection.create` | [Usage](../../docs/usage/function/vecdb.en.md#collections) |
+| Upsert a vector with metadata | `vecdb.vector.upsert`     | [Usage](../../docs/usage/function/vecdb.en.md#vectors)     |
+| Retrieve document IDs         | `vecdb.vector.search`     | [Usage](../../docs/usage/function/vecdb.en.md#vectors)     |
+
+[All APIs, parameters and examples](../../docs/usage/function/vecdb.en.md#api-reference)
 
 ## Data Structures
 

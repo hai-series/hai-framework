@@ -24,19 +24,14 @@ pnpm add @h-ai/storage
 
 ## 機能
 
-オブジェクト全体と MIME タイプや ETag を一度に取得するには、`storage.file.getStreamWithMetadata()` を使います。
+| 操作                        | 入口                     | 詳細                                                          |
+| --------------------------- | ------------------------ | ------------------------------------------------------------- |
+| キーを指定して保存          | `storage.file.put`       | [使い方](../../docs/usage/function/storage.ja.md#files)       |
+| 一覧を取得                  | `storage.dir.list`       | [使い方](../../docs/usage/function/storage.ja.md#directories) |
+| 属性のみ取得                | `storage.file.head`      | [使い方](../../docs/usage/function/storage.ja.md#files)       |
+| 一時アップロード URL を発行 | `storage.presign.putUrl` | [使い方](../../docs/usage/function/storage.ja.md#signed-urls) |
 
-ブラウザーでは `@h-ai/storage/client` から `storage` を import し、認可済み URL に `storage.client.uploadWithPresignedUrl()` でアップロードします。ダウンロード、保存、ファイル用ツールも `storage.client` に統一し、初期化は不要です。Node のルート入口と Browser 条件入口も同じ呼び出し方です。
-
-進捗表示とキャンセルボタンの使い方は[アップロードのキャンセル例](../../docs/usage/function/storage.ja.md#cancel-upload)を参照してください。
-
-Local と S3 で `storage.dir.list` の `maxKeys` に指定できる値は 1〜1000 の整数です。S3 が無効なページを返すと、接頭辞による削除はそのページの処理前に停止します。
-
-`storage.dir.delete(prefix)` はキーの文字列プレフィックスに一致するオブジェクトをページ単位で削除します。たとえば `reports/draft-` は `reports/draft-1.txt` に、`reports/` はそのパス配下のキーに一致します。空のプレフィックスはコンテナ内の全オブジェクトに一致します。
-
-[API 一覧](../../docs/usage/function/storage.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-- 共有 HTTP 契約でファイルのアップロードとダウンロードを認可し、中継します。 [拡張 HTTP 契約](../../docs/usage/function/storage.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/storage.ja.md#api-reference)
 
 ## データ構造
 

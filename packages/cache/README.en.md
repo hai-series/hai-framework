@@ -24,9 +24,16 @@ See the [configuration reference](../../docs/usage/configuration/cache.en.md) fo
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/cache.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                    | Entry point               | Guide                                                       |
+| ----------------------- | ------------------------- | ----------------------------------------------------------- |
+| Set a value and its TTL | `cache.kv.set`            | [Usage](../../docs/usage/function/cache.en.md#values)       |
+| Detect a miss           | `cache.kv.get`            | [Usage](../../docs/usage/function/cache.en.md#values)       |
+| Coordinate writers      | `cache.lock.acquire`      | [Usage](../../docs/usage/function/cache.en.md#locks)        |
+| Resume from Redis       | `cache.createRedisReplay` | [Usage](../../docs/usage/function/cache.en.md#redis-replay) |
 
-Open a separate connection for [short-lived Redis Streams replay](../../docs/usage/function/cache.en.md#redis-replay).
+The Redis connection sets `keyPrefix`. Pass `ex` in seconds on each write. A conditional write can return `success: true` and `data: false`.
+
+[All APIs, parameters and examples](../../docs/usage/function/cache.en.md#api-reference)
 
 ## Data Structures
 

@@ -1,10 +1,10 @@
 # @h-ai/cli 数据结构
 
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.md)
+
+[最小接入](../function/cli.md#quick-start) · [接口参考](../function/cli.md#api-reference) · [配置](../configuration/cli.md)
+
 <a id="cli-数据结构"></a>
-
-[English](cli.en.md) · [日本語](cli.ja.md)
-
-[数据结构索引](README.md) · [CLI 配置](../configuration/cli.md) · [CLI 功能](../function/cli.md)
 
 刚构建完 `orders`，想找到可交付的文件？从终端输出的目录开始找。下面从一次镜像构建讲起，再看部署时怎么选同一批文件。CLI 把构建结果写到磁盘，把计划和预检报告打印到终端。应用的订单等业务数据由应用模块保存，CLI 自身有 0 张数据库表和 0 类缓存键。
 

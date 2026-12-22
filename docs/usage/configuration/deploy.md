@@ -1,10 +1,10 @@
 # @h-ai/deploy 配置
 
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.md)
+
+[最小接入](../function/deploy.md#quick-start) · [接口参考](../function/deploy.md#api-reference) · [数据结构](../data/deploy.md) · [配置项与归属](#configuration-fields)
+
 <a id="deploy-配置"></a>
-
-[English](deploy.en.md) · [日本語](deploy.ja.md)
-
-[配置手册](README.md) · [数据结构](../data/deploy.md) · [功能说明](../function/deploy.md)
 
 <a id="configuration-sources"></a>
 

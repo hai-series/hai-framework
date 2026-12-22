@@ -1,10 +1,10 @@
 # @h-ai/reldb 数据结构
 
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.md)
+
+[最小接入](../function/reldb.md#quick-start) · [接口参考](../function/reldb.md#api-reference) · [配置](../configuration/reldb.md)
+
 <a id="reldb-数据结构"></a>
-
-[English](reldb.en.md) · [日本語](reldb.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/reldb.md) · [功能说明](../function/reldb.md)
 
 应用查询订单时，RelDB 使用当前数据库连接执行 SQL，并返回应用定义的列。表、约束和记录的保留期由建表的应用或模块决定。
 

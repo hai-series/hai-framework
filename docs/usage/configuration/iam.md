@@ -1,8 +1,10 @@
 # @h-ai/iam 配置
 
-<a id="iam-配置"></a>
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.md)
 
-[English](iam.en.md) · [日本語](iam.ja.md) · [配置手册](README.md) · [功能说明](../function/iam.md) · [数据结构](../data/iam.md)
+[最小接入](../function/iam.md#quick-start) · [接口参考](../function/iam.md#api-reference) · [数据结构](../data/iam.md) · [配置项与归属](#configuration-fields)
+
+<a id="iam-配置"></a>
 
 <a id="configuration-entry"></a>
 

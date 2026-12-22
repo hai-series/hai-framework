@@ -1,8 +1,8 @@
 # @h-ai/scheduler Data Structures
 
-[简体中文](scheduler.md) · [日本語](scheduler.ja.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/scheduler.en.md) · [API reference](../function/scheduler.en.md)
+[Quick start](../function/scheduler.en.md#quick-start) · [API reference](../function/scheduler.en.md#api-reference) · [Configuration](../configuration/scheduler.en.md)
 
 Scheduler nodes share a database for definitions saved by `register` and execution receipts from both registered and configured tasks. For example, scheduled and manual runs of a daily report share task ownership, and operators can look up individual attempt results.
 

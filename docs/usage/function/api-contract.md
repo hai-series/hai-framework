@@ -1,10 +1,12 @@
 # @h-ai/api-contract 功能说明
 
-[English](api-contract.en.md) · [日本語](api-contract.ja.md)
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/api-contract.md) · [数据结构](../data/api-contract.md)
+
+[定义请求与响应](#declare-routes) · [组合业务路由](#compose-domains) · [计算反馈请求容量](#feedback-budget)
 
 `apiContract` 用 TypeScript 声明 HTTP 接口的请求方法、路径、输入与输出。用 `route` 定义单个端点，用 `create` 组合应用提供的端点，用 `pathOf` 从端点定义读取路径。应用可以用 Serv 挂载契约，或在 SvelteKit 路由中通过 Kit 复用契约的 Schema。两种服务都可以由同一个 typed client 调用。
-
-[模块 README](../../../packages/api-contract/README.md) · [配置清单](../configuration/api-contract.md) · [数据结构](../data/api-contract.md)
 
 <a id="module-dependencies"></a>
 

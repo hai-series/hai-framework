@@ -1,10 +1,12 @@
 # @h-ai/core Configuration
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.en.md)
+
+[Quick start](../function/core.en.md#quick-start) · [API reference](../function/core.en.md#api-reference) · [Data structures](../data/core.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="core-settings"></a>
 
-[简体中文](core.md) · [日本語](core.ja.md) · [Configuration API](../function/core.en.md#config-api) · [Data structures](../data/core.en.md)
-
-<a id="configuration-entry"></a>
+[Configuration API](../function/core.en.md#config-api)
 
 ## Configuration entry
 
@@ -60,8 +62,6 @@ These conditions apply both globally and per rule.
 | `http.access.global.windows[].days` | `http.access.rules[].windows[].days` | — | Required 1–7 entries per window. Monday is 1 and Sunday is 7. Use the starting day for overnight windows. |
 | `http.access.global.windows[].start` | `http.access.rules[].windows[].start` | — | Required `HH:mm`, inclusive, 24-hour clock. |
 | `http.access.global.windows[].end` | `http.access.rules[].windows[].end` | — | Required `HH:mm`, exclusive. An earlier time crosses midnight, e.g. `22:00` to `02:00`. Start and end must differ. |
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 
@@ -140,4 +140,4 @@ http:
 
 Put all rules in the referenced file when `file` is set. On another Node HTTP framework, call `core.access.createRequestCheck({ file: './config/security/request-access.yml' })` at startup. Pass the request path, method, and trusted client IP to the returned checker.
 
-Restart the backend after editing the policy. For deployments with reverse proxies or a separate rule file, see the [request access guide in Chinese](request-access.md).
+Restart the backend after editing the policy. For deployments with reverse proxies or a separate rule file, see the [request access guide in Chinese](request-access.en.md).

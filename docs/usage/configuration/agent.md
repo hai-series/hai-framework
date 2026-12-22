@@ -1,6 +1,10 @@
 # Hai Agent 配置
 
-[功能说明](../function/agent.md) · [数据结构](../data/agent.md) · [Agent 兼容清单](../development/ai-acp.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小接入](../function/agent.md#quick-start) · [接口参考](../function/agent.md#api-reference) · [数据结构](../data/agent.md)
+
+[Agent 兼容清单](../development/ai-acp.md#agent-compatibility)
 
 <a id="configuration-entry"></a>
 

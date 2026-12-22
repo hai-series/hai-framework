@@ -1,10 +1,10 @@
 # @h-ai/crypto 数据结构
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.md)
+
+[最小接入](../function/crypto.md#quick-start) · [接口参考](../function/crypto.md#api-reference) · [配置](../configuration/crypto.md)
+
 <a id="crypto-数据结构"></a>
-
-[English](crypto.en.md) · [日本語](crypto.ja.md)
-
-[数据结构索引](README.md) · [文件配置](../configuration/crypto.md) · [功能说明](../function/crypto.md)
 
 普通的加密、解密、签名和哈希计算不需要保存记录。只有启用 HTTP 传输加密时，服务端才需要记住“这个客户端用哪把公钥”“哪些请求已经用过”，并限制新增记录的速度。这些数据统一保存在 `@h-ai/cache` 中，Crypto 不建数据库表。
 

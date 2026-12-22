@@ -1,8 +1,8 @@
 # @h-ai/deploy Data Structures
 
-[简体中文](deploy.md) · [日本語](deploy.ja.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/deploy.en.md) · [API reference](../function/deploy.en.md)
+[Quick start](../function/deploy.en.md#quick-start) · [API reference](../function/deploy.en.md#api-reference) · [Configuration](../configuration/deploy.en.md)
 
 The build machine uses a `buildId` to identify one batch of exported images. The packaging machine generates a `deploymentId` for the selected environment. The target uses it to name the step log, result and release directory. One `buildId` can produce several deployment bundles. Operators use the build ID to check the delivery input and the deployment ID to check execution and recovery on the target.
 

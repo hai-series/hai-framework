@@ -1,8 +1,10 @@
 # @h-ai/cli 功能说明
 
-[English](cli.en.md) · [日本語](cli.ja.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.md)
 
-[模块 API 索引](README.md) · [CLI 配置](../configuration/cli.md) · [文件与回执](../data/cli.md)
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/cli.md) · [数据结构](../data/cli.md)
+
+[创建应用与工作区](#projects) · [生成交付制品](#builds)
 
 `hai` 是本地命令行入口。用它生成工程和业务骨架、编译或打包应用，并检查同一批制品如何交付。
 

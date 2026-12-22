@@ -1,8 +1,8 @@
 # @h-ai/cli Configuration
 
-[简体中文](cli.md) · [日本語](cli.ja.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.en.md)
 
-[Configuration index](README.en.md) · [CLI reference](../function/cli.en.md) · [Files and receipts](../data/cli.en.md)
+[Quick start](../function/cli.en.md#quick-start) · [API reference](../function/cli.en.md#api-reference) · [Data structures](../data/cli.en.md) · [Settings and owners](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -36,7 +36,7 @@ By default, `hai build` runs `scripts.compile` in the current directory's `packa
 
 Deployment uses the target package's directory when it contains `.env` and the lockfile root otherwise. `--env-dir` overrides it, relative to `--cwd`. `--env test` requires `.env.test` in the selected directory. `development` and `production` resolve to `dev` and `prod`. `local` and `example` are reserved.
 
-Each host and module reads its own runtime configuration. In generated projects, precedence runs from process variables to `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env`, and finally the base values in YAML or `hai.json`. Keep private values in `.env.<mode>.local` or supply them through the target environment's secret configuration. The next command or application start reloads the files. [Environment files and configuration merging](runtime.md#配置从哪里来)
+Each host and module reads its own runtime configuration. In generated projects, precedence runs from process variables to `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env`, and finally the base values in YAML or `hai.json`. Keep private values in `.env.<mode>.local` or supply them through the target environment's secret configuration. The next command or application start reloads the files. [Environment files and configuration merging](runtime.en.md#sources)
 
 <a id="configuration-fields"></a>
 

@@ -28,19 +28,17 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 ## 功能说明
 
-可信服务端可用 `runner.getWithInput` 读取提交输入与回执，用 `runner.listInputs` 扫描各状态的输入。默认按保留期自动清理。提交时选 `retentionMode: 'manual'` 后，由应用按执行代次调用 `runner.purge`。[输入读取和手动清理](../../docs/usage/function/runner.md#stored-inputs)
+| 任务               | 调用入口                  | 专节                                                       |
+| ------------------ | ------------------------- | ---------------------------------------------------------- |
+| 提交月报           | `runner.submit`           | [用法](../../docs/usage/function/runner.md#tasks)          |
+| 断线后续读事件     | `runner.eventsPage`       | [用法](../../docs/usage/function/runner.md#tasks)          |
+| 清理手动保留的记录 | `runner.purge`            | [用法](../../docs/usage/function/runner.md#stored-inputs)  |
+| 核对代次与排空进度 | `runner.nodes`            | [用法](../../docs/usage/function/runner.md#drain)          |
+| 核验未知任务       | `runner.reconcileUnknown` | [用法](../../docs/usage/function/runner.md#reconciliation) |
 
-本版面向新执行库。表中新增 `execution_token` 和 `manual_retention`，初始化不会迁移旧表。共享执行库的 API 节点和执行节点须使用同一版表结构，禁止与旧节点混用。
+需要原始输入时从可信服务端调用 `runner.getWithInput`。更新执行库前阅读 [节点排空](../../docs/usage/operations/nodes.md) · [Podman](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
-断线续读用 `runner.eventsPage`。保存执行标识和最后序号，遇到 `cursorExpired` 时清空旧进度并从头重读。
-
-[查 API 清单](../../docs/usage/function/runner.md#api-reference)，包含调用入口、输入、返回值和用法。
-
-- 提交、查询、续读和取消：任务存在共享数据库里，页面断线后按执行编号或幂等键接着读。
-- 分开部署：API 节点只提交，执行节点领取并写回结果；节点重启后按 `nodeId` 核验没结算的任务。
-- 隔离执行：用固定镜像和资源上限运行命令，读回 `/output` 产物或抓取工作区快照。
-- 工具任务与预热池：给高频工具单独预留并发和资源，并提前启动容器；失联任务在原节点核验后释放额度。
-- Rootless Podman-in-Podman 在授权的 Codex 单轮任务内提供测试引擎和专属限额盘。 [配置与验收](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+[全部接口、参数与示例](../../docs/usage/function/runner.md#api-reference)
 
 ## 数据结构
 

@@ -1,8 +1,8 @@
 # @h-ai/payment Data Structures
 
-[简体中文](payment.md) · [日本語](payment.ja.md)
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/payment.en.md) · [API reference](../function/payment.en.md)
+[Quick start](../function/payment.en.md#quick-start) · [API reference](../function/payment.en.md#api-reference) · [Configuration](../configuration/payment.en.md)
 
 Payment providers store their orders and transaction states. The application stores its business orders, processed notification records, and fulfillment tasks.
 

@@ -1,10 +1,10 @@
 # @h-ai/storage 配置
 
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.md)
+
+[最小接入](../function/storage.md#quick-start) · [接口参考](../function/storage.md#api-reference) · [数据结构](../data/storage.md) · [配置项与归属](#configuration-fields)
+
 <a id="storage-配置"></a>
-
-[English](storage.en.md) · [日本語](storage.ja.md)
-
-[配置手册](README.md) · [API 参考](../function/storage.md) · [数据结构](../data/storage.md)
 
 <a id="configuration-entry"></a>
 

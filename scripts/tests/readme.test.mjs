@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { readmeIssues } from '../check-readme.mjs'
 
 describe('readme structure', () => {
+  it('checks localized module headings and links without constraining nested guides', () => {
+    const example = '## Quick Start\n\n[Example](../../docs/usage/function/cache.md#quick-start)'
+    const errors = readmeIssues(example, 'packages/cache/README.en.md')
+    expect(errors).toContain('Link to the same manual language: ../../docs/usage/function/cache.md')
+    expect(errors).toContain('Missing ../../docs/usage/function/cache.en.md#quick-start in Quick Start')
+    expect(errors.some(error => error.startsWith('Expected module sections'))).toBe(true)
+    expect(readmeIssues(example, 'packages/cache/guide/README.en.md')).toEqual([])
+  })
   it('ignores example headings inside fences and accepts a final license', () => {
     expect(readmeIssues('# Example\n\n## Usage\n\n```md\n## License\n```\n\n## License\n\nApache-2.0\n')).toEqual([])
   })

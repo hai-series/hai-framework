@@ -24,7 +24,13 @@ Capacitor プロジェクトで、プッシュ通知やカメラなど必要な�
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/capacitor.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作                     | 入口                         | 詳細                                                            |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------- |
+| テーマを保存             | `capacitor.preferences.set`  | [使い方](../../docs/usage/function/capacitor.ja.md#preferences) |
+| 写真を撮影               | `capacitor.camera.takePhoto` | [使い方](../../docs/usage/function/capacitor.ja.md#camera)      |
+| 実機でプッシュ通知を登録 | `capacitor.push.register`    | [使い方](../../docs/usage/function/capacitor.ja.md#push)        |
+
+[全 API・引数・利用例](../../docs/usage/function/capacitor.ja.md#api-reference)
 
 ## データ構造
 

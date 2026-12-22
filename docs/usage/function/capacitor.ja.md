@@ -1,6 +1,10 @@
 # @h-ai/capacitor API リファレンス
 
-[原文（中国語）](capacitor.md) · [設定](../configuration/capacitor.ja.md) · [データ構造](../data/capacitor.ja.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/capacitor.ja.md) · [データ構造](../data/capacitor.ja.md)
+
+[テーマを保存](#preferences) · [写真を撮影](#camera) · [実機でプッシュ通知を登録](#push)
 
 <a id="module-dependencies"></a>
 
@@ -443,7 +447,7 @@ CLI は次の順序で実行します。
 pnpm build --target app --platform android --runtime auto
 ```
 
-リリース版は `.hai/build/app/android/release/<バッチディレクトリー>/` に保存します。署名設定とオフライン準備は[ネイティブ・オフラインの前提](../getting-started/build.ja.md#native-builds)を参照してください。ダウンロードにはイメージレジストリー、Node.js/npm、Android ツール、Gradle、Google Maven、Maven Central への接続が必要です。通信設定は[ダウンロード元とプロキシ（中国語）](../configuration/delivery.md#下载源和代理)を参照してください。
+リリース版は `.hai/build/app/android/release/<バッチディレクトリー>/` に保存します。署名設定とオフライン準備は[ネイティブ・オフラインの前提](../getting-started/build.ja.md#native-builds)を参照してください。ダウンロードにはイメージレジストリー、Node.js/npm、Android ツール、Gradle、Google Maven、Maven Central への接続が必要です。通信設定は[ダウンロード元とプロキシ（中国語）](../configuration/delivery.ja.md#roles)を参照してください。
 
 `linux/amd64` はビルドコンテナーのアーキテクチャーです。APK の `arm64-v8a`、`armeabi-v7a` などの ABI は、アプリの Gradle 設定とネイティブプラグインで決まります。iOS は macOS/Xcode でビルドし、この Android イメージでは代替できません。
 

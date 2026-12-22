@@ -1,8 +1,8 @@
 # @h-ai/cache Data Structures
 
-[简体中文](cache.md) · [日本語](cache.ja.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/cache.en.md) · [API reference](../function/cache.en.md)
+[Quick start](../function/cache.en.md#quick-start) · [API reference](../function/cache.en.md#api-reference) · [Configuration](../configuration/cache.en.md)
 
 Applications can cache an order count, a profile snapshot, or a list of pending IDs. Workers coordinating the same job can use a lock token. Sharing these values across processes depends on the backend.
 

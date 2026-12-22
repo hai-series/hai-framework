@@ -1,8 +1,8 @@
 # @h-ai/reldb Data Structures
 
-[简体中文](reldb.md) · [日本語](reldb.ja.md)
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/reldb.en.md) · [API reference](../function/reldb.en.md)
+[Quick start](../function/reldb.en.md#quick-start) · [API reference](../function/reldb.en.md#api-reference) · [Configuration](../configuration/reldb.en.md)
 
 When an application queries orders, RelDB uses the active database connection and returns the columns the application defined. The application or module that defines the table owns its constraints and retention.
 

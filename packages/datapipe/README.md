@@ -22,7 +22,13 @@ pnpm add @h-ai/datapipe
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/datapipe.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务         | 调用入口            | 专节                                                    |
+| ------------ | ------------------- | ------------------------------------------------------- |
+| 清洗 HTML    | `datapipe.clean`    | [用法](../../docs/usage/function/datapipe.md#cleaning)  |
+| 把文本分块   | `datapipe.chunk`    | [用法](../../docs/usage/function/datapipe.md#chunking)  |
+| 串联处理步骤 | `datapipe.pipeline` | [用法](../../docs/usage/function/datapipe.md#pipelines) |
+
+[全部接口、参数与示例](../../docs/usage/function/datapipe.md#api-reference)
 
 ## 数据结构
 

@@ -24,11 +24,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/audit.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务         | 调用入口              | 专节                                               |
+| ------------ | --------------------- | -------------------------------------------------- |
+| 写入订单事件 | `audit.log`           | [用法](../../docs/usage/function/audit.md#events)  |
+| 按条件查询   | `audit.list`          | [用法](../../docs/usage/function/audit.md#queries) |
+| 核验归档     | `audit.backup.verify` | [用法](../../docs/usage/function/audit.md#backups) |
+| 检查告警条件 | `audit.checkAlerts`   | [用法](../../docs/usage/function/audit.md#alerts)  |
 
-用 `audit.countByOutcome(filters)` 统计当前列表命中的成功、失败和拒绝事件，仍可独立用 `getStats(7)` 查看最近一周的操作趋势。
-
-- 用共享 HTTP 契约分页查询、统计及手动归档。 [扩展 HTTP 契约](../../docs/usage/function/audit.md#http-contract-extensions)
+[全部接口、参数与示例](../../docs/usage/function/audit.md#api-reference)
 
 ## 数据结构
 

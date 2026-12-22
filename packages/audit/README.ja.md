@@ -24,11 +24,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/audit.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作               | 入口                  | 詳細                                                    |
+| ------------------ | --------------------- | ------------------------------------------------------- |
+| 注文イベントを記録 | `audit.log`           | [使い方](../../docs/usage/function/audit.ja.md#events)  |
+| 履歴を検索         | `audit.list`          | [使い方](../../docs/usage/function/audit.ja.md#queries) |
+| アーカイブを検証   | `audit.backup.verify` | [使い方](../../docs/usage/function/audit.ja.md#backups) |
+| 警告条件を確認     | `audit.checkAlerts`   | [使い方](../../docs/usage/function/audit.ja.md#alerts)  |
 
-`audit.countByOutcome(filters)` で一覧の成功、失敗、拒否を集計します。直近一週間の操作の傾向は `getStats(7)` で確認できます。
-
-- 共有 HTTP 契約でページ取得、集計、手動アーカイブを行います。 [拡張 HTTP 契約](../../docs/usage/function/audit.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/audit.ja.md#api-reference)
 
 ## データ構造
 

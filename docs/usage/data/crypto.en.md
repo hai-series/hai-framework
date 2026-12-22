@@ -1,10 +1,10 @@
 # @h-ai/crypto Data Structures
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.en.md)
+
+[Quick start](../function/crypto.en.md#quick-start) · [API reference](../function/crypto.en.md#api-reference) · [Configuration](../configuration/crypto.en.md)
+
 <a id="crypto-data-structures"></a>
-
-[中文](crypto.md) · [日本語](crypto.ja.md)
-
-[Data index](README.en.md) · [File configuration](../configuration/crypto.en.md) · [API](../function/crypto.en.md)
 
 Encryption, decryption, signing and hashing do not need saved records. HTTP transport encryption needs to remember each client's public key and which requests have already been used, and to limit how quickly these records grow. Crypto stores this state through `@h-ai/cache`; it creates no database tables.
 

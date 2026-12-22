@@ -1,10 +1,14 @@
 # @h-ai/datapipe 功能说明
 
-[English](datapipe.en.md) · [日本語](datapipe.ja.md)
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/datapipe.md) · [数据结构](../data/datapipe.md)
+
+[清洗 HTML](#cleaning) · [把文本分块](#chunking) · [串联处理步骤](#pipelines)
 
 通过 `datapipe.clean()` 清理文本，通过 `datapipe.chunk()` 把长文本拆成小段。两者立即返回结果。使用 `datapipe.pipeline()` 创建一套可复用的处理步骤，再调用返回对象的 `run()` 执行。
 
-[模块 README](../../../packages/datapipe/README.md) · [配置清单](../configuration/datapipe.md) · [数据结构](../data/datapipe.md) · [AI 与文档处理](../development/ai.md)
+[AI 与文档处理](../development/ai.md)
 
 <a id="module-dependencies"></a>
 

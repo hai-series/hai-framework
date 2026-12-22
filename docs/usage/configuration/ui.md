@@ -1,10 +1,12 @@
 # @h-ai/ui 配置
 
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.md)
+
+[最小接入](../function/ui.md#quick-start) · [接口参考](../function/ui.md#api-reference) · [数据结构](../data/ui.md) · [配置项与归属](#configuration-fields)
+
 <a id="h-aiui-文件配置"></a>
 
-[English](ui.en.md) · [日本語](ui.ja.md)
-
-[配置手册](README.md) · [组件与示例](../function/ui.md#component-catalog) · [浏览器存储](../data/ui.md#browser-storage)
+[组件与示例](../function/ui.md#component-catalog) · [浏览器存储](../data/ui.md#browser-storage)
 
 <a id="configuration-fields"></a>
 

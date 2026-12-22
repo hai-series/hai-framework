@@ -1,6 +1,8 @@
 # @h-ai/feedback 数据结构
 
-[English](feedback.en.md) · [日本語](feedback.ja.md) · [功能说明](../function/feedback.md) · [配置](../configuration/feedback.md)
+[简体中文](feedback.md) · [English](feedback.en.md) · [日本語](feedback.ja.md) · [README](../../../packages/feedback/README.md)
+
+[最小接入](../function/feedback.md#quick-start) · [接口参考](../function/feedback.md#api-reference) · [配置](../configuration/feedback.md)
 
 用户提交「订单详情点不开」并随首帖发一段录屏时，反馈状态写入首帖表，视频字节写入附件表。处理人员在同一份反馈中要求补充并附上操作步骤，新的消息写入消息表，步骤文件关联该消息。作者和处理人员按权限读取这同一组记录。
 

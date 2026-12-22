@@ -1,10 +1,10 @@
 # @h-ai/reach データ構造
 
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.ja.md)
+
+[最小例](../function/reach.ja.md#quick-start) · [API 一覧](../function/reach.ja.md#api-reference) · [設定](../configuration/reach.ja.md)
+
 <a id="reach-のデータ構造"></a>
-
-[简体中文](reach.md) · [English](reach.en.md)
-
-[データ構造一覧](README.ja.md) · [設定](../configuration/reach.ja.md) · [API リファレンス](../function/reach.ja.md)
 
 Reach はアプリの再起動後も必要なメッセージや、繰り返し使う文面をデータベースに保存します。アプリは元の受付番号で、待ち行列に入ったメッセージの進み具合を確認できます。キャッシュが使える場合は有効期限の短いロックを取り、複数のプロセスが同じ待ち行列を同時に調べるのを減らします。
 

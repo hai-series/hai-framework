@@ -24,7 +24,13 @@ See the [configuration reference](../../docs/usage/configuration/scheduler.en.md
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/scheduler.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                  | Entry point                     | Guide                                                               |
+| --------------------- | ------------------------------- | ------------------------------------------------------------------- |
+| Register a daily job  | `scheduler.register`            | [Usage](../../docs/usage/function/scheduler.en.md#task-definitions) |
+| Trigger a run         | `scheduler.trigger`             | [Usage](../../docs/usage/function/scheduler.en.md#execution)        |
+| Restore a missing log | `scheduler.execution.repairLog` | [Usage](../../docs/usage/function/scheduler.en.md#recovery)         |
+
+[All APIs, parameters and examples](../../docs/usage/function/scheduler.en.md#api-reference)
 
 ## Data Structures
 

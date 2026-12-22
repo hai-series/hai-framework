@@ -1,8 +1,10 @@
 # @h-ai/serv Data Structures
 
-[简体中文](serv.md) · [日本語](serv.ja.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/serv.en.md) · [API reference](../function/serv.en.md) · [Order console tutorial](../getting-started/serv.en.md)
+[Quick start](../function/serv.en.md#quick-start) · [API reference](../function/serv.en.md#api-reference) · [Configuration](../configuration/serv.en.md)
+
+[Order console tutorial](../getting-started/serv.en.md)
 
 When the order console loads a report, Serv passes the verified auditor and the request ID to the report handler. A successful sign-in or refresh can set the browser cookie used for the next refresh.
 

@@ -1,8 +1,8 @@
 # @h-ai/tools 数据结构
 
-[English](tools.en.md) · [日本語](tools.ja.md)
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.md)
 
-[数据结构索引](README.md) · [模块配置](../configuration/tools.md) · [功能说明](../function/tools.md)
+[最小接入](../function/tools.md#quick-start) · [接口参考](../function/tools.md#api-reference) · [配置](../configuration/tools.md)
 
 通过注册器执行工具时，定义保存在当前进程。需要读写文件时，宿主按业务权限和版本规则管理文件。
 

@@ -1,8 +1,8 @@
 # @h-ai/tools-runner 設定
 
-[简体中文](tools-runner.md) · [English](tools-runner.en.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.ja.md)
 
-[モジュール README](../../../packages/tools-runner/README.md) · [データ構造](../data/tools-runner.ja.md) · [API リファレンス](../function/tools-runner.ja.md)
+[最小例](../function/tools-runner.ja.md#quick-start) · [API 一覧](../function/tools-runner.ja.md#api-reference) · [データ構造](../data/tools-runner.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-fields"></a>
 

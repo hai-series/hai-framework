@@ -1,8 +1,8 @@
 # @h-ai/runner データ構造
 
-[简体中文](runner.md) · [English](runner.en.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/runner.ja.md) · [API リファレンス](../function/runner.ja.md)
+[最小例](../function/runner.ja.md#quick-start) · [API 一覧](../function/runner.ja.md#api-reference) · [設定](../configuration/runner.ja.md)
 
 Alice が `demo` テナントで 2026 年 11 月分のレポートを作成します。API ノードは送信内容を保存し、実行 ID を返します。実行ノードはジョブを取得し、進捗と最終結果を記録します。ページの接続が切れても、同じスコープと実行 ID で最後に読んだイベントの次から再開できます。このレポートはホスト側のハンドラーで動作し、コンテナーや親実行を必要としません。
 
@@ -68,8 +68,9 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 | [`hai_runner_events`](#table-hai-runner-events) | 実行中に書き込まれた進捗。ジョブと連番で並ぶ | 実行ノードのハンドラー（`context.emit`） | 所属ジョブと一緒に削除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 別名索引：ある業務冪等キーがどのジョブ票を指すか | `reuseKey` で既存実行を再利用したとき、投入ノードが追記 | 元のジョブと一緒に削除（外部キー連動） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | データベース共通の待機ロック：「先に確認してから書く」操作を 1 つずつ通す | 全ノードの投入・取得・キャンセル・決済・照合 | 削除しない。データベースごとに常に 1 行 |
+| [`hai_runner_nodes`](#table-hai-runner-nodes) | 世代ごとの心拍、ドレイン状態、上限 | 実行プロセス | 正常終了または期限切れの削除 |
 
-月次レポートを例にすると、4 テーブルの役割は次のとおりです。
+月次レポートを例にすると、5 テーブルの役割は次のとおりです。
 
 1. 投入（`idempotencyKey` 付き）→ `executions` に `queued` の行を 1 つ書き、実行 ID はスコープ、`kind`、キーから生成する。
 2. 実行ノードが取得 → 同じ行に `owner_node`、`owner_generation`、リース、`run_until` を書き、状態を `running` にする。
@@ -78,13 +79,11 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 5. 決済 → `executions` に `state` と `result_json` または `reason` を書く。
 6. 自動削除または `purge` では一つのトランザクション内でイベント、実行行の順に削除し、別名は連動して削除されます。
 7. 1、2、4、5 はすべて `gate` の同じ行を通るため、2 つのノードが同時に矛盾した判断をしない。
+8. 実行中は `nodes` に世代ごとの心拍を記録します。取得したプロセスは `owner_generation` で識別します。
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
-
-この版では新しい実行用データベースを使用してください。初期化処理は既存テーブルに `execution_token` と `manual_retention` を追加しません。同じデータベースを使う API ノードと実行ノードのスキーマを揃え、旧版のノードと混在させないでください。
-
 | 項目 | 型 | NULL 可 | DB の既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | 実行の主キー。業務冪等キーがあればスコープ、ジョブ種別、キーから生成し、なければランダムに生成します。 | `<report-id>` |
@@ -302,6 +301,23 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 - ロック中は必要な読み書きだけを行い、業務処理を入れないでください。全ノードが 1 つのロックを共有するため、長いトランザクションは他のノードの投入と取得を遅らせます。
 - バックアップと復元にはこの行を含めてください。実行表と合わせて最小の復元可能状態になります。
 
+<a id="table-hai-runner-nodes"></a>
+
+### `hai_runner_nodes`
+
+実行プロセスは起動ごとに新しい `generation` を書き込みます。`node_id` と世代を [`runner.nodes()`](../function/runner.ja.md#drain) の結果と照合します。以下は心拍 1 件の例です。
+
+| 列 | 型 | NULL | DB 既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `generation` | `TEXT` | 不可 | — | 起動ごとに変わる世代の主キー | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
+| `node_id` | `TEXT` | 不可 | — | デプロイで指定するノード名 | `report-worker` |
+| `draining` | `BIGINT` | 不可 | — | 格納値は `0` または `1`、API では真偽値 | `1` |
+| `seen_at` | `BIGINT` | 不可 | — | 最終心拍、DB 時刻の Unix ミリ秒 | `1794873600000` |
+| `expires_at` | `BIGINT` | 不可 | — | `leaseMs` を加えた心拍期限、Unix ミリ秒 | `1794873610000` |
+| `limits_json` | `JSON` | 可 | — | 起動時に記録する分類ごとの同時実行上限 | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
+
+例のリース期間は 10,000 ミリ秒です。期限切れの世代は検索対象から外れ、後で削除されます。正常終了時は自身の行を削除します。`active` は実行表から世代別に集計し、`slots` は同名ノードの全世代に残る未確認の予約も含みます。
+
 <a id="size-and-retention"></a>
 
 ## 保持期間と `unknown` が占有する容量
@@ -372,9 +388,3 @@ Runner は共有状態を上記のテーブルで読み書きし、独自のキ�
 ### 切断後の再開
 
 `execution_token` — executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 削除後に同じキーで再投入すると実行識別子は変わります。イベントが残っていない場合の最小値は最新連番に 1 を加えた値です。
-
-### `hai_runner_nodes`
-
-`generation, node_id, draining, seen_at, expires_at, limits_json`
-
-実行プロセスで `await runner.drain()` の成功と `runner.isDraining` を確認します。取得中の処理は完了でき、以後は制御メッセージのみ受け付けます。待機資源を解放し、リース更新、取消、確定を続けます。`await runner.nodes()` で nodeId と generation を照合し、active が 0 になってから `runner.close()` を呼びます。早く閉じると実行中の処理が取り消されます。slots は同じノードの全世代と未確認の予約を含みます。リース期限を過ぎた心拍の消失だけでは資源解放を確認できません。

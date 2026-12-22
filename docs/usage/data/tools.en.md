@@ -1,8 +1,8 @@
 # @h-ai/tools Data Structures
 
-[简体中文](tools.md) · [日本語](tools.ja.md)
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/tools.en.md) · [API reference](../function/tools.en.md)
+[Quick start](../function/tools.en.md#quick-start) · [API reference](../function/tools.en.md#api-reference) · [Configuration](../configuration/tools.en.md)
 
 The registry keeps tool definitions in the current process. When a tool needs files, the host manages their bytes, permissions, and versions.
 

@@ -1,14 +1,16 @@
 # @h-ai/runner API Reference
 
-[简体中文](runner.md) · [日本語](runner.ja.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/runner.en.md) · [Data structures](../data/runner.en.md)
+
+[Submit a report](#tasks) · [Remove manually retained records](#stored-inputs) · [Check drain progress by generation](#drain) · [Reconcile an unknown job](#reconciliation)
 
 Runner provides a durable job queue for Node.js services. Submitting a job returns an execution ID. A background handler claims the job and records progress and results. Callers can disconnect and resume with the original execution ID or idempotency key. A single process can run trusted TypeScript or JavaScript handlers directly. Configure container environments for jobs that need process isolation.
 
 This repository already wires Runner in a few real places: `@h-ai/ai` uses it for ACP sessions, the control messages inside a session, and MCP tool jobs, and `@h-ai/tools-runner` uses it for business tool calls. The sections below start from those cases instead of inventing a demo business.
 
 Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To see when `parentId`, `capacityClass`, or `warmPool` applies, read [the five job shapes used in this repository](#task-kinds).
-
-[Module README](../../../packages/runner/README.en.md) · [Configuration](../configuration/runner.en.md) · [Data structures](../data/runner.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -1136,25 +1138,49 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 
 A successful receipt has `status: 'unknown'` and `reconciledAt`, so the capacity reserved by the job is available for reuse. If reconciliation fails, the reservation stays in place. Use the error to check the original node and cleanup evidence. Before rerunning the report, check whether the business system saved or published the original result and apply its idempotency rules.
 
-## Error handling
+<a id="drain"></a>
 
-`HaiResult.success` reports whether the API call succeeded. A successful `get()` can read a `failed` job, and a successful `cancel()` can return a job still in `cancelling`. The package exports these codes through `HaiRunnerError`.
+### Drain a process and check capacity · `runner.nodes()`
 
-| Error | When it occurs and what to check |
-| --- | --- |
-| `NOT_INITIALIZED` | The instance has yet to start, or the operation is unavailable during shutdown |
-| `ALREADY_INITIALIZED` | The instance is already active, starting, or stopping |
-| `INVALID` | Invalid parameters, file paths, resource combinations, or launch settings. Check the relevant field table |
-| `NOT_FOUND` | The environment is unregistered or the specified execution is unavailable to this scope |
-| `CONFLICT` | A key was used for another request, a registration already exists, the parent is unavailable, or reconciliation conditions changed |
-| `UNAVAILABLE` | A dependency, execution engine, or durable store is unavailable. Resolve the cause and recover using the original idempotency key |
-| `CAPACITY` | The queue is full or requested resources exceed an allowed limit |
-| `LEASE_LOST` | The execution lease is no longer valid or the deadline passed. Check the job status and stop publishing external results after losing the lease |
-| `EVENT_LIMIT` | The individual event size, event count or cumulative payload limit was reached. Stop emitting events or end the handler as appropriate |
-| `STORED_REQUEST_INVALID` | The stored request is malformed or its scope is inconsistent. The read or entire page fails. Suspend cleanup and inspect the record |
-| `CLEANUP_UNCONFIRMED` | The cleanup deadline passed or resource shutdown could not be verified. Check the job and reconcile on the original node if needed |
+Initialize Runner first. Only an executor can begin draining locally.
 
-## Monitoring and capacity tests
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `runner.drain()` | Stop claiming new top-level jobs and await pending claims | None | `Promise<HaiResult<void>>` Fails on submit-only nodes | `await runner.drain()` |
+| `runner.isDraining` | Check local drain flag | Read-only | `boolean` | `runner.isDraining` |
+| `runner.nodes()` | List live generations | None, shared execution database | `Promise<HaiResult<RunnerNode[]>>` | `await runner.nodes()` |
+| `runner.stats()` | Shared backlog and local cleanup metrics | None, sample infrequently | `Promise<HaiResult<RunnerStats>>` | `await runner.stats()` |
+
+#### Example · Check whether shutdown can proceed
+
+Call this on the retiring executor with the [node heartbeat](../data/runner.en.md#table-hai-runner-nodes) identifiers captured for that process before draining.
+
+```ts
+import { core } from '@h-ai/core'
+import { runner } from '@h-ai/runner'
+
+export async function checkWorkerDrain(nodeId: string, generation: string) {
+  const drained = await runner.drain()
+  if (!drained.success)
+    return drained
+
+  const nodes = await runner.nodes()
+  if (!nodes.success)
+    return nodes
+
+  const target = nodes.data.find(node => node.nodeId === nodeId && node.generation === generation)
+  if (!target)
+    return core.ok('unknown' as const)
+
+  return core.ok(target.draining && target.active === 0 ? 'ready' : 'waiting')
+}
+```
+
+Check `success` first. Suspend shutdown on failure. The three strings are decisions made by this helper. See [rolling upgrades](../operations/nodes.en.md).
+
+### Monitoring and capacity tests
 
 Call `runner.stats()` sparingly from an admin service. It scans the tables and reports execution, event and alias counts, event bytes, unresolved executions and the oldest queue and retention timestamps in ms. Local cleanup counters track removals, failures, time and removals per busy second. On PostgreSQL compare table and index allocation with row counts and estimated dead tuples. Each batch removes up to 128 executions and their related data. Heavy writes can delay cleanup.
 
@@ -1178,6 +1204,24 @@ Latency triples are p50 / p95 / p99. Gate includes SQL round trips, pool include
 | 100 | baseline | 3.12 | 29567 / 40483 / 43491 | 251.41 / 1017.54 / 1370.03 | 2.73 / 325.17 / 866.48 | 0.05 / 0.14 / 1.15 | 27934 | 6 | 40195 | 3687 | 253645 | 463 / 304894103 |
 | 100 | tuned | 12.82 | 7175 / 9861 / 10096 | 44.74 / 291.32 / 519.84 | 1.35 / 74.68 / 265.92 | 0.09 / 0.19 / 1.43 | 3426 | 6 | 9974 | 2441 | 110561 | 448 / 32408000 |
 
-## Rolling upgrades
+### Rolling upgrades
 
-Call `await runner.drain()` locally and check success and `runner.isDraining`. Pending claims may finish. Only control messages remain eligible. Idle warm resources retire while leases, cancellation and settlement continue. Use `await runner.nodes()` to find the exact nodeId and generation. Wait for active to reach zero before `runner.close()`, which cancels outstanding work. Slots include unresolved reservations across generations of the same node. A missing heartbeat after the lease interval does not establish physical cleanup.
+[Drain, shut down and reconcile](../operations/nodes.en.md)
+
+## Error handling
+
+`HaiResult.success` reports whether the API call succeeded. A successful `get()` can read a `failed` job, and a successful `cancel()` can return a job still in `cancelling`. The package exports these codes through `HaiRunnerError`.
+
+| Error | When it occurs and what to check |
+| --- | --- |
+| `NOT_INITIALIZED` | The instance has yet to start, or the operation is unavailable during shutdown |
+| `ALREADY_INITIALIZED` | The instance is already active, starting, or stopping |
+| `INVALID` | Invalid parameters, file paths, resource combinations, or launch settings. Check the relevant field table |
+| `NOT_FOUND` | The environment is unregistered or the specified execution is unavailable to this scope |
+| `CONFLICT` | A key was used for another request, a registration already exists, the parent is unavailable, or reconciliation conditions changed |
+| `UNAVAILABLE` | A dependency, execution engine, or durable store is unavailable. Resolve the cause and recover using the original idempotency key |
+| `CAPACITY` | The queue is full or requested resources exceed an allowed limit |
+| `LEASE_LOST` | The execution lease is no longer valid or the deadline passed. Check the job status and stop publishing external results after losing the lease |
+| `EVENT_LIMIT` | The individual event size, event count or cumulative payload limit was reached. Stop emitting events or end the handler as appropriate |
+| `STORED_REQUEST_INVALID` | The stored request is malformed or its scope is inconsistent. The read or entire page fails. Suspend cleanup and inspect the record |
+| `CLEANUP_UNCONFIRMED` | The cleanup deadline passed or resource shutdown could not be verified. Check the job and reconcile on the original node if needed |

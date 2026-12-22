@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="334" viewBox="0 0 1120 334" role="img" aria-labelledby="title description" xml:lang="en-US">
+  <title id="title">Creating an order end to end</title>
+  <desc id="description">A Svelte form submits 1,250 cents. The Node.js service checks input and permissions. An operator gets the order ID. The auditor lacks permission to create orders.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="0.5">
+      <stop stop-color="#22204e"/>
+      <stop offset="1" stop-color="#111831"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1" fill="#d0ccff" opacity=".12"/>
+    </pattern>
+  </defs>
+  <rect width="1120" height="334" rx="22" fill="url(#background)"/>
+  <rect width="1120" height="334" rx="22" fill="url(#grid)"/>
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, Microsoft YaHei, Hiragino Sans, sans-serif" fill="#fff">
+    <rect x="32" y="24" width="82" height="36" rx="9" fill="#d8d3ff"/>
+    <text x="73" y="49" font-size="20" font-weight="700" fill="#342574" text-anchor="middle">POST</text>
+    <text x="132" y="50" font-size="24" font-family="Consolas, monospace">/api/v1/orders</text>
+    <text x="1086" y="49" text-anchor="end" font-size="21" fill="#dddafa">Shared contract · TypeScript + Zod</text>
+    <path d="M32 82H1088" stroke="#bcb8ff" stroke-opacity=".3"/>
+    <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none">
+      <path d="M310 206H365m-9-8 9 8-9 8" stroke="#b5aaff"/>
+      <path d="M649 206H678Q692 206 692 192V163Q692 149 706 149H732m-9-8 9 8-9 8" stroke="#54e2c9"/>
+      <path d="M678 206Q692 206 692 220V249Q692 263 706 263H732m-9-8 9 8-9 8" stroke="#ffa79b"/>
+    </g>
+    <g fill="#2b2a59" stroke="#64639d">
+      <rect x="32" y="130" width="278" height="152" rx="16"/>
+      <rect x="373" y="130" width="276" height="152" rx="16"/>
+    </g>
+    <g font-size="19" fill="#c8c1ff" font-weight="600">
+      <text x="54" y="167">Svelte · API Client</text>
+      <text x="395" y="167">Node.js · Serv · IAM</text>
+    </g>
+    <g font-size="23" font-weight="600">
+      <text x="54" y="208">Submit order</text>
+      <text x="395" y="208">Check permissions</text>
+    </g>
+    <g font-family="Consolas, monospace" font-size="20" fill="#e7e6ff">
+      <text x="54" y="250">amountCents: 1250</text>
+      <text x="395" y="250">orders:create</text>
+    </g>
+    <rect x="740" y="104" width="348" height="90" rx="16" fill="#103e44" stroke="#328577"/>
+    <rect x="740" y="218" width="348" height="90" rx="16" fill="#402735" stroke="#965662"/>
+    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m761 139 6 6 12-14" stroke="#68f1cf"/>
+      <path d="m762 245 14 14m0-14-14 14" stroke="#ffb3a7"/>
+    </g>
+    <g font-family="Consolas, monospace" font-size="21" font-weight="600">
+      <text x="795" y="145" fill="#82ffe0">business_operator</text>
+      <text x="795" y="259" fill="#ffb6ab">audit_admin</text>
+    </g>
+    <g font-size="20">
+      <text x="795" y="175">Save and return the order ID</text>
+      <text x="795" y="289" font-family="Consolas, monospace">error.httpStatus: 403</text>
+    </g>
+  </g>
+</svg>

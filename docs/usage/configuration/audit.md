@@ -1,10 +1,10 @@
 # @h-ai/audit 配置
 
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.md)
+
+[最小接入](../function/audit.md#quick-start) · [接口参考](../function/audit.md#api-reference) · [数据结构](../data/audit.md) · [配置项与归属](#configuration-fields)
+
 <a id="audit-配置"></a>
-
-[English](audit.en.md) · [日本語](audit.ja.md)
-
-[配置手册](README.md) · [数据结构](../data/audit.md) · [功能说明](../function/audit.md)
 
 <a id="configuration-entry"></a>
 
@@ -17,7 +17,6 @@
 <a id="configuration-fields"></a>
 
 ## 配置清单
-
 
 下文的 YAML 片段写入 `config/_audit.yml` 并与其他分组合并。同一分组的不同示例按需选用。修改后重启服务，再按示例核对实际结果。示例中的账号、收件地址和业务字段均为自定义值。
 
@@ -141,9 +140,6 @@ privacy:
 
 <a id="audit-user-mapping"></a>
 
-
-
-
 ### 用户字段映射
 
 按事件的 `userId` 查询用户名称，并把名称复制到事件的身份快照中。默认使用 IAM 用户表。名称查找使用已配置的表与列。调用方应传入可信的用户 ID，已保存名称不会随用户改名变化。
@@ -189,7 +185,6 @@ retention:
 ```
 
 <a id="change-retention"></a>
-
 
 #### 示例：将已启用的保护期延长至 120 天
 

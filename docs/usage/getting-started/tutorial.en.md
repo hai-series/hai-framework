@@ -4,6 +4,8 @@ Use one full-stack project to build a feature from database and typed API throug
 
 [简体中文](tutorial.md) · [日本語](tutorial.ja.md)
 
+**Already running the app?** Keep `my-app`. Read `order-console` as `my-app` and `orderConsoleContract` as `myAppContract`. Go straight to [verify the accounts](create.en.md#first-run-check).
+
 <a id="first-order"></a>
 
 ## Start with one order

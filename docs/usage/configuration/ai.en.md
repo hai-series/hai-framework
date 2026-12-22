@@ -1,16 +1,14 @@
 # @h-ai/ai Configuration
 
-[简体中文](ai.md) · [日本語](ai.ja.md)
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.en.md)
 
-[Configuration index](README.en.md) · [Data structures](../data/ai.en.md) · [API reference](../function/ai.en.md)
-
-<a id="configuration-entry"></a>
+[Quick start](../function/ai.en.md#quick-start) · [API reference](../function/ai.en.md#api-reference) · [Data structures](../data/ai.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
 Put `_ai.yml` in the server’s `config/` directory. Load it through `core.init({ configDir: "./config", configSchemas: { ai: AIConfigSchema } })`, check startup, then pass `core.config.get("ai")` to `ai.init`. An app that builds its configuration in code can pass the same object directly to `ai.init(config)`.
 
-The configuration sources in descending priority are the process environment, `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env` and YAML. Use `${MODEL_API_KEY}` in YAML to reference a private environment variable, or override `llm.apiKey` through `HAI_AI_LLM_APIKEY`. Array paths use zero-based indexes, for example `HAI_AI_LLM_MODELS_0_BASEURL`. In the same layer the parent JSON object is applied before narrower overrides. Replacing a whole group can replace its lower-priority fields. [Core configuration](core.en.md) · [Environment precedence](runtime.md#配置从哪里来)
+The configuration sources in descending priority are the process environment, `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env` and YAML. Use `${MODEL_API_KEY}` in YAML to reference a private environment variable, or override `llm.apiKey` through `HAI_AI_LLM_APIKEY`. Array paths use zero-based indexes, for example `HAI_AI_LLM_MODELS_0_BASEURL`. In the same layer the parent JSON object is applied before narrower overrides. Replacing a whole group can replace its lower-priority fields. [Core configuration](core.en.md) · [Environment precedence](runtime.en.md#sources)
 
 Reload the configuration and initialize AI successfully for startup changes to take effect. If preflight rejects the configuration, the active AI instance remains available. The default database store is selected when RelDB and VecDB are ready, or the app can supply a store. Deployments that require shared state need a shared store. Runner supplies the execution environment for ACP and container tools. Serv or Kit configures HTTP paths. [Setup and startup order](../function/ai.en.md#lifecycle)
 
@@ -374,6 +372,7 @@ Managed executions reference Runner’s `environments[].id` values through `acp.
 | Full path | Type and default | Purpose and conditions |
 | --- | --- | --- |
 | `acp.agents[].defaults.model.id`<br>`acp.agents[].defaults.model.reasoningEffort`<br>`acp.agents[].defaults.model.temperature`<br>`acp.agents[].defaults.model.maxOutputTokens` | ?ID<br>?ID<br>?number 0–2<br>?positive int (token) | Default model, reasoning effort, temperature and output budget within adapter and model capabilities. |
+| `acp.agents[].defaults.execution.nodeId` | `[A-Za-z0-9_.-]{1,100}` | Optional ID. The schema accepts the default, but it does not pin a worker on its own. Set `execution.nodeId` on the request. The host must grant `acpPolicy.allowNode`. Access is denied by default. [Node policy](../function/ai.en.md#acp-replies) |
 | `acp.agents[].defaults.execution.mode`<br>`acp.agents[].defaults.execution.environmentId`<br>`acp.agents[].defaults.execution.resources.cpu`<br>`acp.agents[].defaults.execution.resources.memoryMiB` | ?`auto` / `shared` / `user` / `task`<br>?ID<br>?number (0, 1024]<br>?int ≥16 MiB | Worker placement and environment, with CPU cores and memory within the environment limits. |
 | `acp.agents[].defaults.workspaceId`<br>`acp.agents[].defaults.context.fileIds`<br>`acp.agents[].defaults.context.knowledgeBaseIds`<br>`acp.agents[].defaults.context.skillIds` | ?ID<br>?ID[] (≤64) | IDs for the workspace and context inputs. The host policy authorizes their use. |
 | `acp.agents[].defaults.context.memory.scope`<br>`acp.agents[].defaults.context.memory.spaceId`<br>`acp.agents[].defaults.context.memory.write` | `none` / `user` / `space`<br>?ID<br>?`none` / `confirm` / `on-success` | A memory declaration requires scope. Only space requires spaceId. The write value selects the writeback policy. |
@@ -390,7 +389,7 @@ Put these fields under `acp.agents[].defaults`. When omitted, the deployment pol
 
 #### Example · Connect a local agent to a project
 
-Put this in `config/_ai.yml` and replace the endpoint, key, model name and project path. This uses an installed Codex adapter and a Responses endpoint. After initialization, check `ai.acp.agents.get("coder")` and `ai.acp.workspaces.get("project")`, then open a session as an authorized subject in that workspace. A remote agent uses `mode: custom-service` with its supported HTTP or WS transport and configures its own models. [Set up workspaces and sessions](../development/ai-acp.md)
+Put this in `config/_ai.yml` and replace the endpoint, key, model name and project path. This uses an installed Codex adapter and a Responses endpoint. After initialization, check `ai.acp.agents.get("coder")` and `ai.acp.workspaces.get("project")`, then open a session as an authorized subject in that workspace. A remote agent uses `mode: custom-service` with its supported HTTP or WS transport and configures its own models. [Set up workspaces and sessions](../development/ai-acp.en.md)
 
 ```yaml schema=@h-ai/ai:AIConfigSchema
 llm:

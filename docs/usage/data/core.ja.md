@@ -1,10 +1,10 @@
 # @h-ai/core データ構造
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.ja.md)
+
+[最小例](../function/core.ja.md#quick-start) · [API 一覧](../function/core.ja.md#api-reference) · [設定](../configuration/core.ja.md)
+
 <a id="core-のデータ"></a>
-
-[简体中文](core.md) · [English](core.en.md)
-
-[データ構造一覧](README.ja.md) · [設定](../configuration/core.ja.md) · [API リファレンス](../function/core.ja.md)
 
 サービスへのリクエストでは、読み込んだ設定、共通の追跡情報、操作結果を使用します。Core はこれらをプロセス内で管理し、ログの出力先はログバックエンドが決めます。
 

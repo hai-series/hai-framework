@@ -1,10 +1,10 @@
 # @h-ai/feedback Data Structures
 
-[简体中文](feedback.md) · [日本語](feedback.ja.md) · [API reference](../function/feedback.en.md) · [Configuration](../configuration/feedback.en.md)
+[简体中文](feedback.md) · [English](feedback.en.md) · [日本語](feedback.ja.md) · [README](../../../packages/feedback/README.en.md)
+
+[Quick start](../function/feedback.en.md#quick-start) · [API reference](../function/feedback.en.md#api-reference) · [Configuration](../configuration/feedback.en.md)
 
 When a user reports that their order details will not open and sends a recording, the report table stores the status and the attachment table stores the video bytes. A staff member can request more information in the same report and attach a set of steps. The message table stores the request and the file is linked to that message. The author and staff read these same records according to their permissions.
-
-<a id="database"></a>
 
 ## Database
 

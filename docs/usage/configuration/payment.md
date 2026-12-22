@@ -1,10 +1,10 @@
 # @h-ai/payment 配置
 
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.md)
+
+[最小接入](../function/payment.md#quick-start) · [接口参考](../function/payment.md#api-reference) · [数据结构](../data/payment.md) · [配置项与归属](#configuration-fields)
+
 <a id="payment-配置"></a>
-
-[English](payment.en.md) · [日本語](payment.ja.md)
-
-[配置手册](README.md) · [功能说明](../function/payment.md) · [数据结构](../data/payment.md)
 
 <a id="configuration-entry"></a>
 

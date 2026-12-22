@@ -1,8 +1,10 @@
 # @h-ai/cli API リファレンス
 
-[简体中文](cli.md) · [English](cli.en.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.ja.md)
 
-[モジュール API 一覧](README.ja.md) · [CLI 設定](../configuration/cli.ja.md) · [ファイルとビルド結果](../data/cli.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/cli.ja.md) · [データ構造](../data/cli.ja.md)
+
+[アプリを作成](#projects) · [配布物をビルド](#builds)
 
 `hai` は、プロジェクトの作成、アプリケーションのひな型生成、ビルド、指定した成果物のデプロイに使うコマンドです。
 
@@ -313,7 +315,7 @@ hai deploy packages/orders-serv --env prod --plan --inspect-remote --services we
 hai deploy packages/orders-serv --env prod --yes --services web --artifact-dir "$web_artifact_dir"
 ```
 
-`baseline.state` が `verified` なら、`baseline.release` で確認したリリース ID を参照できます。`missing` または `unavailable` の場合は、全体デプロイの状態と接続設定を確認します。実行が中断した場合は、表示されたデプロイ ID と結果ファイルでリモートの状態を確認してから次の操作を決めます。 [デプロイ手順、ヘルスチェック、復旧](../operations/deployment.md)
+`baseline.state` が `verified` なら、`baseline.release` で確認したリリース ID を参照できます。`missing` または `unavailable` の場合は、全体デプロイの状態と接続設定を確認します。実行が中断した場合は、表示されたデプロイ ID と結果ファイルでリモートの状態を確認してから次の操作を決めます。 [デプロイ手順、ヘルスチェック、復旧](../operations/deployment.ja.md)
 
 <a id="diagnostics"></a>
 

@@ -1,10 +1,10 @@
 # @h-ai/core 数据结构
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.md)
+
+[最小接入](../function/core.md#quick-start) · [接口参考](../function/core.md#api-reference) · [配置](../configuration/core.md)
+
 <a id="core-数据结构"></a>
-
-[English](core.en.md) · [日本語](core.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/core.md) · [功能说明](../function/core.md)
 
 一次服务请求可能同时使用已加载的配置、共享的追踪信息和操作返回值。Core 在进程中管理这些运行数据，日志的实际去向由日志后端决定。
 

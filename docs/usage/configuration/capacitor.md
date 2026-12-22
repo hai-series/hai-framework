@@ -1,10 +1,10 @@
 # @h-ai/capacitor 配置
 
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.md)
+
+[最小接入](../function/capacitor.md#quick-start) · [接口参考](../function/capacitor.md#api-reference) · [数据结构](../data/capacitor.md) · [配置项与归属](#configuration-fields)
+
 <a id="capacitor-配置"></a>
-
-[English](capacitor.en.md) · [日本語](capacitor.ja.md)
-
-[配置手册](README.md) · [API 参考](../function/capacitor.md) · [数据结构](../data/capacitor.md)
 
 <a id="configuration-entry"></a>
 

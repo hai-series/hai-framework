@@ -1,14 +1,16 @@
 # @h-ai/runner API リファレンス
 
-[简体中文](runner.md) · [English](runner.en.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/runner.ja.md) · [データ構造](../data/runner.ja.md)
+
+[月報を投入](#tasks) · [手動保持した記録を削除](#stored-inputs) · [世代ごとのドレインを確認](#drain) · [結果不明のジョブを照合](#reconciliation)
 
 Runner は Node.js サービスに永続ジョブキューを提供します。ジョブを投入すると実行 ID が発行され、バックグラウンドのハンドラーがジョブを取得して進捗と結果を記録します。接続が切れても、元の実行 ID や冪等キーで照会を再開できます。単一プロセスでは信頼済みの TypeScript や JavaScript のハンドラーを直接実行できます。プロセスを隔離するジョブにはコンテナー環境を設定します。
 
 このリポジトリではすでに実際の接続があります。`@h-ai/ai` は ACP セッション、セッション内の制御メッセージ、MCP ツールジョブに Runner を使い、`@h-ai/tools-runner` は業務ツールの呼び出しに使います。以下の説明はこれらの場面を出発点にし、架空の業務例は作りません。
 
 まず [1 つのプロセスでレポートを投入して実行](#quick-start)し、次に同じハンドラーを [API ノードと実行ノードに分けて実行](#two-node-example)します。`parentId`、`capacityClass`、`warmPool` をいつ使うかは、[このリポジトリでの 5 つのジョブ形態](#task-kinds)を参照してください。
-
-[モジュール README](../../../packages/runner/README.ja.md) · [設定](../configuration/runner.ja.md) · [データ構造](../data/runner.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -1136,25 +1138,49 @@ async function recordContainerCleanup(scope: RunnerScope, id: string, operatorId
 
 成功時の受領情報には `status: 'unknown'` と `reconciledAt` が入り、ジョブが予約していた容量を再利用できます。失敗時は予約を保持します。エラーに沿って元のノードと後処理の証拠を再確認してください。レポートの再実行を決める前に、業務システムで元の結果を保存または公開したかを確認し、業務上の冪等ルールに従います。
 
-## エラー処理
+<a id="drain"></a>
 
-`HaiResult.success` は API 呼び出しが成功したかを示します。`get()` の成功時に `failed` のジョブが返る場合や、`cancel()` の成功時にまだ `cancelling` の場合があります。パッケージは `HaiRunnerError` でエラーコードを公開します。
+### 実行プロセスをドレインして余力を確認する · `runner.nodes()`
 
-| エラー | 発生条件と対処 |
-| --- | --- |
-| `NOT_INITIALIZED` | インスタンスの起動前か、終了処理中に利用できない操作 |
-| `ALREADY_INITIALIZED` | インスタンスが起動済み、起動中、または終了処理中 |
-| `INVALID` | 引数、ファイルパス、容量の組み合わせ、起動設定が無効。該当する項目を確認 |
-| `NOT_FOUND` | 環境が未登録か、スコープから対象の実行を参照できない |
-| `CONFLICT` | 冪等キーが別のリクエストで使用済み、重複登録、親ジョブを利用できない、または照合条件が変化 |
-| `UNAVAILABLE` | 依存先、実行エンジン、永続ストレージが利用不可。原因を解消し、元の冪等キーから復元 |
-| `CAPACITY` | キューが満杯か、要求したリソースが許容上限を超過 |
-| `LEASE_LOST` | 実行リースが無効か、実行期限を超過。ジョブの状態を確認し、リース喪失時は外部への結果の公開を停止 |
-| `EVENT_LIMIT` | イベント単体のサイズ、件数または累計ペイロードの上限に到達。必要に応じてイベント送信を停止するかハンドラーを終了 |
-| `STORED_REQUEST_INVALID` | 保存したリクエストの破損またはスコープの不一致。単件またはページ全体の取得に失敗するため、削除を止めてデータを確認します |
-| `CLEANUP_UNCONFIRMED` | 後処理の期限を超過したか、リソース停止を確認できない。ジョブの状態を確認し、必要なら元のノードで照合 |
+Runner の初期化が必要です。ドレインを開始できるのは実行ノードだけです。
 
-## 監視と負荷試験
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `runner.drain()` | 新しい親ジョブの取得を止め、取得中の処理を待つ | なし | `Promise<HaiResult<void>>` 投入専用ノードでは失敗 | `await runner.drain()` |
+| `runner.isDraining` | 自プロセスのドレイン状態 | 読み取り専用 | `boolean` | `runner.isDraining` |
+| `runner.nodes()` | 有効な心拍を世代別に取得 | 引数なし、共通の実行 DB | `Promise<HaiResult<RunnerNode[]>>` | `await runner.nodes()` |
+| `runner.stats()` | 共通 DB の滞留と自プロセスの削除統計 | 引数なし、低頻度で取得 | `Promise<HaiResult<RunnerStats>>` | `await runner.stats()` |
+
+#### 利用例：終了できるかを確認する
+
+終了するプロセスで、事前に特定した[心拍](../data/runner.ja.md#table-hai-runner-nodes)のノード名と世代を渡します。
+
+```ts
+import { core } from '@h-ai/core'
+import { runner } from '@h-ai/runner'
+
+export async function checkWorkerDrain(nodeId: string, generation: string) {
+  const drained = await runner.drain()
+  if (!drained.success)
+    return drained
+
+  const nodes = await runner.nodes()
+  if (!nodes.success)
+    return nodes
+
+  const target = nodes.data.find(node => node.nodeId === nodeId && node.generation === generation)
+  if (!target)
+    return core.ok('unknown' as const)
+
+  return core.ok(target.draining && target.active === 0 ? 'ready' : 'waiting')
+}
+```
+
+まず `success` を確認し、失敗時は終了を保留します。3 種類の文字列はこの例独自の判定です。[ローリング更新](../operations/nodes.ja.md)を参照してください。
+
+### 監視と負荷試験
 
 管理サービスから低頻度で `runner.stats()` を呼びます。全表を走査し、実行・イベント・追加キーの件数、イベントのバイト数、未確認件数、最古の待機・削除期限をミリ秒で返します。cleanup は自ノードの削除数、失敗数、処理時間、処理中の毎秒削除数です。PostgreSQL ではテーブルと索引のサイズ、推定不要行数も確認できます。一度に最大 128 実行と関連データを削除し、書き込み集中時は延期されます。
 
@@ -1178,6 +1204,24 @@ i7-12700K、20 論理コア、32 GB、Node 26.13.1、Docker PostgreSQL 16.15。�
 | 100 | baseline | 3.12 | 29567 / 40483 / 43491 | 251.41 / 1017.54 / 1370.03 | 2.73 / 325.17 / 866.48 | 0.05 / 0.14 / 1.15 | 27934 | 6 | 40195 | 3687 | 253645 | 463 / 304894103 |
 | 100 | tuned | 12.82 | 7175 / 9861 / 10096 | 44.74 / 291.32 / 519.84 | 1.35 / 74.68 / 265.92 | 0.09 / 0.19 / 1.43 | 3426 | 6 | 9974 | 2441 | 110561 | 448 / 32408000 |
 
-## ローリング更新
+### ローリング更新
 
-実行プロセスで `await runner.drain()` の成功と `runner.isDraining` を確認します。取得中の処理は完了でき、以後は制御メッセージのみ受け付けます。待機資源を解放し、リース更新、取消、確定を続けます。`await runner.nodes()` で nodeId と generation を照合し、active が 0 になってから `runner.close()` を呼びます。早く閉じると実行中の処理が取り消されます。slots は同じノードの全世代と未確認の予約を含みます。リース期限を過ぎた心拍の消失だけでは資源解放を確認できません。
+[ドレイン、終了、照合](../operations/nodes.ja.md)
+
+## エラー処理
+
+`HaiResult.success` は API 呼び出しが成功したかを示します。`get()` の成功時に `failed` のジョブが返る場合や、`cancel()` の成功時にまだ `cancelling` の場合があります。パッケージは `HaiRunnerError` でエラーコードを公開します。
+
+| エラー | 発生条件と対処 |
+| --- | --- |
+| `NOT_INITIALIZED` | インスタンスの起動前か、終了処理中に利用できない操作 |
+| `ALREADY_INITIALIZED` | インスタンスが起動済み、起動中、または終了処理中 |
+| `INVALID` | 引数、ファイルパス、容量の組み合わせ、起動設定が無効。該当する項目を確認 |
+| `NOT_FOUND` | 環境が未登録か、スコープから対象の実行を参照できない |
+| `CONFLICT` | 冪等キーが別のリクエストで使用済み、重複登録、親ジョブを利用できない、または照合条件が変化 |
+| `UNAVAILABLE` | 依存先、実行エンジン、永続ストレージが利用不可。原因を解消し、元の冪等キーから復元 |
+| `CAPACITY` | キューが満杯か、要求したリソースが許容上限を超過 |
+| `LEASE_LOST` | 実行リースが無効か、実行期限を超過。ジョブの状態を確認し、リース喪失時は外部への結果の公開を停止 |
+| `EVENT_LIMIT` | イベント単体のサイズ、件数または累計ペイロードの上限に到達。必要に応じてイベント送信を停止するかハンドラーを終了 |
+| `STORED_REQUEST_INVALID` | 保存したリクエストの破損またはスコープの不一致。単件またはページ全体の取得に失敗するため、削除を止めてデータを確認します |
+| `CLEANUP_UNCONFIRMED` | 後処理の期限を超過したか、リソース停止を確認できない。ジョブの状態を確認し、必要なら元のノードで照合 |

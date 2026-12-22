@@ -22,7 +22,13 @@ RelDB に接続し、`config/_feedback.yml` のアプリ ID、送信と収集の
 
 ## 機能
 
-提出、自分の問題票の確認、返信、追加情報の依頼、状態変更、添付の取得方法を確認できます。 [API リファレンス](../../docs/usage/function/feedback.ja.md#api-reference)
+| 操作               | 入口                  | 詳細                                                       |
+| ------------------ | --------------------- | ---------------------------------------------------------- |
+| 投稿して ID を保存 | `feedback.submit`     | [使い方](../../docs/usage/function/feedback.ja.md#reports) |
+| 説明と添付を追加   | `feedback.addMessage` | [使い方](../../docs/usage/function/feedback.ja.md#reports) |
+| 対応状況を更新     | `feedback.setStatus`  | [使い方](../../docs/usage/function/feedback.ja.md#reports) |
+
+[全 API・引数・利用例](../../docs/usage/function/feedback.ja.md#api-reference)
 
 ## データ構造
 

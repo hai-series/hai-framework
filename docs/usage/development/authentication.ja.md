@@ -10,7 +10,7 @@
 
 ![管理画面の左右分割されたログインページ](../images/auth-login-split.png)
 
-テストアカウントでログイン、再読み込み、ログアウトを試します。ログアウト時はサーバーの終了処理を呼んでからクライアントの状態を片付けます。別々のブラウザーコンテキストで、ポリシーどおりにセッションが無効になるか確認します。[IAM API](../function/iam.ja.md) · [認証設定](../configuration/identity.md) · [ブラウザーと API のセッション](../function/api-client.ja.md)
+テストアカウントでログイン、再読み込み、ログアウトを試します。ログアウト時はサーバーの終了処理を呼んでからクライアントの状態を片付けます。別々のブラウザーコンテキストで、ポリシーどおりにセッションが無効になるか確認します。[IAM API](../function/iam.ja.md) · [認証設定](../configuration/identity.ja.md) · [ブラウザーと API のセッション](../function/api-client.ja.md)
 
 <a id="check-permissions"></a>
 <a id="resource-authorization"></a>
@@ -41,7 +41,7 @@ export function createOrdersProcedures(findInScope: (userId: string, orderId: st
 }
 ```
 
-Serv の `auth.iam` には初期化済み IAM を指定します。同等の信頼できる検証器は `auth.verifyToken` に設定できます。SvelteKit の `+server.ts` では処理を `kit.handler` で包み、 `kit.guard.require(event.locals.session, 'orders:read')` と同じ業務クエリを使えます。取消時に再認証を求める場合、権限と対象注文を確認した後、セッションと操作にひも付いた一度限りの証明を消費します。[Serv の認可](../function/serv.ja.md#authentication) · [Kit の再認証ガード](../function/kit.ja.md#kit-sensitive-guard)
+Serv の `auth.iam` には初期化済み IAM を指定します。同等の信頼できる検証器は `auth.verifyToken` に設定できます。SvelteKit の `+server.ts` では処理を `kit.handler` で包み、 `kit.guard.require(event.locals.session && { ...event.locals.session }, 'orders:read')` と同じ業務クエリを使えます。取消時に再認証を求める場合、権限と対象注文を確認した後、セッションと操作にひも付いた一度限りの証明を消費します。[Serv の認可](../function/serv.ja.md#authentication) · [Kit の再認証ガード](../function/kit.ja.md#kit-sensitive-guard)
 
 Serv の取消処理で、操作権限と対象注文へのアクセスを確認してから呼びます。IAM に機密操作 `orders.cancel` を登録し、一度限りの証明を `X-Hai-Reauthentication` リクエストヘッダーで渡します。
 
@@ -82,4 +82,4 @@ export async function confirmCancellation(
 | 取消権限があり、再認証の証明が期限切れまたは消費済み | 注文は元の状態を保つ |
 | セッション上限に達してから別のブラウザーでログインする | 上限を超えるログインは拒否される。許可済みセッションを一つ終了して再試行できる |
 
-[アカウント、ロックアウト、接続元のポリシー](../configuration/identity.md)
+[アカウント、ロックアウト、接続元のポリシー](../configuration/identity.ja.md)

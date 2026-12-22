@@ -24,7 +24,13 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/scheduler.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务         | 调用入口                        | 专节                                                            |
+| ------------ | ------------------------------- | --------------------------------------------------------------- |
+| 登记日结任务 | `scheduler.register`            | [用法](../../docs/usage/function/scheduler.md#task-definitions) |
+| 手动执行     | `scheduler.trigger`             | [用法](../../docs/usage/function/scheduler.md#execution)        |
+| 补写执行日志 | `scheduler.execution.repairLog` | [用法](../../docs/usage/function/scheduler.md#recovery)         |
+
+[全部接口、参数与示例](../../docs/usage/function/scheduler.md#api-reference)
 
 ## 数据结构
 

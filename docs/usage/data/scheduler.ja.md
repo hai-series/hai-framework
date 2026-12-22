@@ -1,8 +1,8 @@
 # @h-ai/scheduler データ構造
 
-[简体中文](scheduler.md) · [English](scheduler.en.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/scheduler.ja.md) · [API リファレンス](../function/scheduler.ja.md)
+[最小例](../function/scheduler.ja.md#quick-start) · [API 一覧](../function/scheduler.ja.md#api-reference) · [設定](../configuration/scheduler.ja.md)
 
 共有データベースには `register` で登録したタスクの定義と、すべてのタスクの実行記録が保存されます。たとえば日次レポートの定期実行と手動実行は同じ実行枠を使い、管理者は各試行の結果を調べられます。
 
@@ -46,7 +46,6 @@
 | `updated_at` | `TIMESTAMP` | 可 | — | タスクの最終更新時刻。 | `2026-11-17T00:00:00Z` |
 
 <a id="example-data"></a>
-
 
 #### 例 · どの作業をいつ実行するか
 

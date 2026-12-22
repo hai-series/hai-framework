@@ -1,8 +1,8 @@
 # @h-ai/cli Data Structures
 
-[简体中文](cli.md) · [日本語](cli.ja.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.en.md)
 
-[Data structure index](README.en.md) · [CLI configuration](../configuration/cli.en.md) · [CLI reference](../function/cli.en.md)
+[Quick start](../function/cli.en.md#quick-start) · [API reference](../function/cli.en.md#api-reference) · [Configuration](../configuration/cli.en.md)
 
 Just built `orders` and need the files to hand off? Start with the directory printed by the CLI. This page walks through an image build and shows how to select those same files for deployment. The CLI writes build files to disk and prints plans and preflight reports. App modules store orders and other business data. The CLI owns zero database tables and zero types of cache keys.
 

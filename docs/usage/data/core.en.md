@@ -1,10 +1,10 @@
 # @h-ai/core Data Structures
 
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.en.md)
+
+[Quick start](../function/core.en.md#quick-start) · [API reference](../function/core.en.md#api-reference) · [Configuration](../configuration/core.en.md)
+
 <a id="core-data"></a>
-
-[简体中文](core.md) · [日本語](core.ja.md)
-
-[Data reference index](README.en.md) · [Configuration](../configuration/core.en.md) · [API reference](../function/core.en.md)
 
 A server request can use loaded configuration, shared trace information, and operation results. Core manages these runtime values in the process. The logging backend controls where records are written.
 

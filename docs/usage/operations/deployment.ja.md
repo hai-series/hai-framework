@@ -1,6 +1,6 @@
 # リリース・確認・ロールバック
 
-Deploy を有効にした Fullstack の注文管理コンソールを例にします。コマンドはプロジェクトのルートで実行し、設定済みの隔離環境 `test` を使います。配備先には SSH の認証情報、コンテナ実行環境、ディレクトリ、ポートを準備します。初回リリースの前には DNS、HTTPS、永続データとバックアップも確認します。 [配備先の設定](../configuration/delivery.md)
+Deploy を有効にした Fullstack の注文管理コンソールを例にします。コマンドはプロジェクトのルートで実行し、設定済みの隔離環境 `test` を使います。配備先には SSH の認証情報、コンテナ実行環境、ディレクトリ、ポートを準備します。初回リリースの前には DNS、HTTPS、永続データとバックアップも確認します。 [配備先の設定](../configuration/delivery.ja.md)
 
 <a id="inspect-release-plan"></a>
 
@@ -15,7 +15,7 @@ pnpm run deploy --env test --plan
 pnpm run deploy --env test --plan --inspect-remote
 ```
 
-`baseline.state` が `verified` なら、`baseline.release` で確認済みのリリースを参照できます。`not-inspected` ならリモートを調べ、`unavailable` なら接続を確認します。初回リリースで `missing` なら全体を配備します。計画の環境が意図した対象であることも確認してください。パスワードとトークンは操作端末の非公開環境か設定済みの秘密情報の保管先から渡し、調査時は項目名を使います。 [環境変数と秘密情報](../configuration/delivery.md#环境和秘密的来源)
+`baseline.state` が `verified` なら、`baseline.release` で確認済みのリリースを参照できます。`not-inspected` ならリモートを調べ、`unavailable` なら接続を確認します。初回リリースで `missing` なら全体を配備します。計画の環境が意図した対象であることも確認してください。パスワードとトークンは操作端末の非公開環境か設定済みの秘密情報の保管先から渡し、調査時は項目名を使います。 [環境変数と秘密情報](../configuration/delivery.ja.md#environment)
 
 <a id="deliver-and-verify"></a>
 
@@ -34,7 +34,7 @@ pnpm run deploy --env test --build --bundle-only
 pnpm run deploy --env test --artifact-dir .hai/build/docker/example-build-id
 ```
 
-全体配備パッケージには、既定で `.tar.gz` と補助スクリプトが含まれます。アーカイブだけを Linux に持ち込む場合は、展開後に `APPLY.txt` を読みます。HTTPS の有効化や構成変更は全体配備で行います。既存証明書を用意するか、ドメインと Certbot の実行環境を準備します。 [パッケージと手動配備](../configuration/delivery.md#只复制归档时手工部署) · [HTTPS の設定](../configuration/delivery.md#可选https证书)
+全体配備パッケージには、既定で `.tar.gz` と補助スクリプトが含まれます。アーカイブだけを Linux に持ち込む場合は、展開後に `APPLY.txt` を読みます。HTTPS の有効化や構成変更は全体配備で行います。既存証明書を用意するか、ドメインと Certbot の実行環境を準備します。 [パッケージと手動配備](../configuration/delivery.ja.md#offline) · [HTTPS の設定](../configuration/delivery.ja.md#certificate)
 
 公開 URL からユーザー操作を試します。テストアカウントでログインし、既存注文の表示と絞り込みを確認してから、ページを再読み込みします。デプロイ ID、URL、アカウントのロール、結果を記録します。画像は生成された Fullstack アプリのログイン画面です。
 
@@ -67,7 +67,7 @@ cd /opt/hai/apps/order-console-test
 
 <a id="restart-with-config"></a>
 
-実行時の設定を変更するときは、配備ルートの `config/.env.runtime` をバックアップします。Serv は編集後に `./restart.sh serv` を実行し、SvelteKit SSR は `./restart.sh web` を使います。再起動後はヘルスチェックと対象機能を確認し、継続して使う設定は元の環境設定にも反映します。失敗した場合はファイルを戻して再起動します。静的 Web の設定、ポート、マウント、プロキシの変更には再配備が必要です。 [実行時設定の反映](../configuration/runtime.md#部署后重启加载运行配置)
+実行時の設定を変更するときは、配備ルートの `config/.env.runtime` をバックアップします。Serv は編集後に `./restart.sh serv` を実行し、SvelteKit SSR は `./restart.sh web` を使います。再起動後はヘルスチェックと対象機能を確認し、継続して使う設定は元の環境設定にも反映します。失敗した場合はファイルを戻して再起動します。静的 Web の設定、ポート、マウント、プロキシの変更には再配備が必要です。 [実行時設定の反映](../configuration/runtime.ja.md#restart)
 
 <a id="recover-a-release"></a>
 
@@ -92,4 +92,4 @@ fi
 
 最初のリリースがまだ成功していない場合は、`current` と管理スクリプトが存在しないことがあります。
 
-成功後に切り戻す場合は、対応する旧成果物と設定を用意し、データとスキーマの互換性を確認します。現在の CLI で新しい全体リリースとして配備します。旧成果物を指定し、`--build` と `--services` は付けません。新しいデプロイ ID でヘルスチェックと業務操作を確認します。デプロイツールが復元するのはコンテナと設定です。データベースの移行、送信済みの通知、完了した決済には、それぞれの復旧手順が必要です。データボリューム、認証情報、サーバーのバックエンド台帳は一緒にバックアップします。 [復旧状態と切り戻しの手順](../configuration/delivery.md#失败恢复与发布后回滚)
+成功後に切り戻す場合は、対応する旧成果物と設定を用意し、データとスキーマの互換性を確認します。現在の CLI で新しい全体リリースとして配備します。旧成果物を指定し、`--build` と `--services` は付けません。新しいデプロイ ID でヘルスチェックと業務操作を確認します。デプロイツールが復元するのはコンテナと設定です。データベースの移行、送信済みの通知、完了した決済には、それぞれの復旧手順が必要です。データボリューム、認証情報、サーバーのバックエンド台帳は一緒にバックアップします。 [復旧状態と切り戻しの手順](../configuration/delivery.ja.md#rollback)

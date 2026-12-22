@@ -1,8 +1,8 @@
 # @h-ai/tools データ構造
 
-[简体中文](tools.md) · [English](tools.en.md)
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/tools.ja.md) · [API リファレンス](../function/tools.ja.md)
+[最小例](../function/tools.ja.md#quick-start) · [API 一覧](../function/tools.ja.md#api-reference) · [設定](../configuration/tools.ja.md)
 
 レジストリはツール定義を現在のプロセスに保持します。ファイルが必要な場合は、ホストが内容、権限、バージョンを管理します。
 

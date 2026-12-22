@@ -1,6 +1,10 @@
 # @h-ai/tools-runner API リファレンス
 
-[简体中文](tools-runner.md) · [English](tools-runner.en.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/tools-runner.ja.md) · [データ構造](../data/tools-runner.ja.md)
+
+[ツールサービスを作成](#services)
 
 Tools Runner は「ツール」と「Runner」の間のアダプターです。下位では `@h-ai/tools` でツールを定義・検証・認可し、`@h-ai/runner` の永続キューと固定コンテナーで実行します。上位では ACP/Agent ワークベンチ、HTTP ルート、AI 組み込みオーケストレーションに、再開可能な呼び出し受領情報を提供します。
 
@@ -10,9 +14,7 @@ Tools Runner は「ツール」と「Runner」の間のアダプターです。�
 - **AI 組み込みオーケストレーション**: 外側の `website_video` ツール自体が 1 つのツールジョブで、内部で `web_capture` と `video_render` のコンテナージョブを `invoke` します。
 - **独自サービス**: アプリが `createService` を直接呼び、`sum` やレポート出力などの業務関数を永続ジョブにします（下のクイックスタート）。
 
-現在のプロセスで即時に関数を実行するだけでよい場合は [`tools.createRegistry()`](tools.md#registry) を使います。
-
-[モジュール README](../../../packages/tools-runner/README.md) · [設定](../configuration/tools-runner.ja.md) · [データ归属](../data/tools-runner.ja.md)
+現在のプロセスで即時に関数を実行するだけでよい場合は [`tools.createRegistry()`](tools.ja.md#registry) を使います。
 
 <a id="module-dependencies"></a>
 
@@ -241,7 +243,7 @@ agent アプリは 1 つのサービスでワークベンチの全ツールを�
 - `runTimeoutMs` は `1200000`。動画オーケストレーションは長時間になるためです。
 - 外部には `catalog(scope)`、`submit(...)`、`inspect/find/cancel(receipt)` の 3 種類だけを出します。`toolHost` はジョブを保存せず、`ToolRun` をページ用の項目に投影します。
 
-ACP セッション内の agent は MCP broker 経由でツールを呼び、broker が `service.invoke()` に変換します（[管理対象 ACP](../development/ai-acp.md) · [MCP サービス](ai.md#mcp)）。手動ワークベンチと同じ Runner ジョブ、実行枠、保持期間を共有します:
+ACP セッション内の agent は MCP broker 経由でツールを呼び、broker が `service.invoke()` に変換します（[管理対象 ACP](../development/ai-acp.ja.md) · [MCP サービス](ai.ja.md#mcp)）。手動ワークベンチと同じ Runner ジョブ、実行枠、保持期間を共有します:
 
 ```ts
 import type { ToolService } from '@h-ai/tools-runner'

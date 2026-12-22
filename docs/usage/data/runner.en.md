@@ -1,8 +1,8 @@
 # @h-ai/runner Data Structures
 
-[简体中文](runner.md) · [日本語](runner.ja.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/runner.en.md) · [API reference](../function/runner.en.md)
+[Quick start](../function/runner.en.md#quick-start) · [API reference](../function/runner.en.md#api-reference) · [Configuration](../configuration/runner.en.md)
 
 Alice generates a November 2026 report in the `demo` tenant. The API node saves the submission and returns an execution ID. An execution node claims the job and records its progress and final result. If the page disconnects, it can read the next events using the same scope, execution ID and last event sequence. This report runs in a host handler without a container or a parent execution.
 
@@ -67,8 +67,9 @@ Runner uses five shared RelDB tables for jobs, events, aliases, the queue lock a
 | [`hai_runner_events`](#table-hai-runner-events) | Progress messages written during a run, ordered by job and sequence | The handler on an execution node (`context.emit`) | Together with its job |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | An alias index: which job sheet a business idempotency key points to | The submitting node when `reuseKey` reuses an existing execution | Together with the original job (foreign-key cascade) |
 | [`hai_runner_gate`](#table-hai-runner-gate) | A database-wide queue lock: lets "check first, then write" operations in one at a time | Every node during submit, claim, cancel, settle, and reconcile | Never; exactly one row per database |
+| [`hai_runner_nodes`](#table-hai-runner-nodes) | Heartbeat, drain flag and limits per generation | Executor | Graceful shutdown or expired heartbeat cleanup |
 
-Using the monthly report as an example, the four tables divide the work like this:
+Using the monthly report as an example, the five tables divide the work like this:
 
 1. Submit with an `idempotencyKey` → `executions` gets one `queued` row; the execution ID is derived from the scope, `kind`, and that key.
 2. An execution node claims it → the same row gets `owner_node`, `owner_generation`, the lease, and `run_until`; the status becomes `running`.
@@ -77,13 +78,11 @@ Using the monthly report as an example, the four tables divide the work like thi
 5. Settlement → `executions` stores `state` and `result_json` or `reason`.
 6. Automatic cleanup or `purge` removes events, then the execution and its aliases by cascade, all in one transaction.
 7. Steps 1, 2, 4, and 5 all pass through the same `gate` row so two nodes cannot make contradictory decisions at the same time.
+8. During execution, `nodes` tracks heartbeats by generation. The execution’s `owner_generation` identifies the process that claimed it.
 
 <a id="table-hai-runner-executions"></a>
 
 ### `hai_runner_executions`
-
-Use a fresh Runner database for this release. Initialization does not migrate older tables to add `execution_token` and `manual_retention`. All API and execution nodes sharing a database must use the same schema. Keep older nodes on a separate database.
-
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Execution primary key. With a business idempotency key it derives from the scope, job kind, and key; without one it is random. | `<report-id>` |
@@ -302,6 +301,23 @@ Operational notes:
 - Keep the transaction short: only the necessary reads and writes while holding the lock, and no business processing. Every node shares this one lock, so a long transaction slows submissions and claims everywhere.
 - Include the row in backups and restores; together with the execution table it is the minimum recoverable state.
 
+<a id="table-hai-runner-nodes"></a>
+
+### `hai_runner_nodes`
+
+An executor writes a new `generation` on each start. Match it together with `node_id` in [`runner.nodes()`](../function/runner.en.md#drain). The values below form one sample heartbeat.
+
+| Field | Type | Nullable | Database default | Purpose | Example |
+| --- | --- | --- | --- | --- | --- |
+| `generation` | `TEXT` | No | — | Generation primary key, unique per start | `38be7f17-b70c-4931-ad32-0f8b9c583e82` |
+| `node_id` | `TEXT` | No | — | Node name from deployment settings | `report-worker` |
+| `draining` | `BIGINT` | No | — | Stored as `0` or `1`, exposed as a boolean | `1` |
+| `seen_at` | `BIGINT` | No | — | Last heartbeat, database time in Unix milliseconds | `1794873600000` |
+| `expires_at` | `BIGINT` | No | — | Heartbeat expiry in Unix milliseconds, using `leaseMs` | `1794873610000` |
+| `limits_json` | `JSON` | Yes | — | Concurrency limits by category, supplied on each new generation | `{"default":8,"tool":4,"host-tool":4,"control":8}` |
+
+The example lease lasts 10,000 ms. Queries exclude expired generations before cleanup. A clean exit removes its own row. `active` counts executions for this generation. `slots` includes unresolved reservations across generations of the same node.
+
 <a id="size-and-retention"></a>
 
 ## Retention and capacity held by `unknown`
@@ -372,9 +388,3 @@ On a normal stop, the execution node cleans up the container and staging directo
 ### Resume after a disconnect
 
 `execution_token` — Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. Reusing a key after retention creates a new token. With no retained events the minimum is the latest sequence plus one.
-
-### `hai_runner_nodes`
-
-`generation, node_id, draining, seen_at, expires_at, limits_json`
-
-Call `await runner.drain()` locally and check success and `runner.isDraining`. Pending claims may finish. Only control messages remain eligible. Idle warm resources retire while leases, cancellation and settlement continue. Use `await runner.nodes()` to find the exact nodeId and generation. Wait for active to reach zero before `runner.close()`, which cancels outstanding work. Slots include unresolved reservations across generations of the same node. A missing heartbeat after the lease interval does not establish physical cleanup.

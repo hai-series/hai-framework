@@ -1,10 +1,12 @@
 # @h-ai/reach API Reference
 
-<!-- translation: partial -->
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/reach.en.md) · [Data structures](../data/reach.en.md)
+
+[Send a notification](#sending) · [Inspect delivery attempts](#queue) · [Reconcile an uncertain delivery](#recovery)
 
 Use Reach on the server to send a sign-in code or tell the warehouse about a new order. A sign-in code typically needs an immediate attempt, while an order notice can wait until morning. The examples show how to send and check both.
-
-[Chinese source](reach.md) · [Configuration](../configuration/reach.en.md) · [Data structures](../data/reach.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -52,7 +54,6 @@ finally {
 ```
 
 `local` records the send in development and tests. A `messageId` starting with `console-` confirms the local call worked. Use `reach.isInitialized` to check whether the process has any providers and `reach.config` to read the active settings with credentials and header values masked. See the [local configuration example](../configuration/reach.en.md#reach-example-local) for the file version.
-
 
 <a id="features"></a>
 
@@ -328,8 +329,6 @@ if (!removeResult.success)
 
 Use the `local` provider from Quick start. The sample renders Hello Ada with `name: 'Ada'`. `render()` performs text substitution, and SMTP sends the body as HTML. Escape values from forms or other untrusted sources for their HTML context.
 
-[Detailed parameters and workflows](reach.md#templates)
-
 <a id="queue"></a>
 
 ### Inspect queued and failed sends: `reach.queue`
@@ -382,8 +381,6 @@ if (entries.length > 0) {
 
 Results depend on the queue. An empty array means no matching records; get returns null for a missing ID. Obtain IDs from send receipts or the list.
 
-[Detailed parameters and workflows](reach.md#queue)
-
 <a id="recovery"></a>
 
 ### Recover after checking outcomes: `reach.queue`
@@ -412,6 +409,7 @@ A provider may have sent a message even when its receipt was lost. Check provide
 Input is an authorized operator’s externally verified decision. Isolate the old sender first. Success has no business data and only confirms the stored resolution.
 
 ```ts
+import { reach } from '@h-ai/reach'
 import type { ReachUnknownResolution } from '@h-ai/reach'
 
 async function recordVerifiedDelivery(queueId: string, decision: ReachUnknownResolution) {
@@ -460,3 +458,30 @@ async function restoreDead(queueId: string) {
 ```
 
 Requeuing resets the attempt count and preserves the `queueId` and the retry schedule. If an earlier HTTP request may still arrive, first confirm that the receiver can deduplicate using the original ID. Use the manual reconciliation flow for `unknown` entries.
+
+<a id="errors"></a>
+
+## Error handling
+
+Check `success` before reading `data`. Match `error.code` against the exported error constant. Common cases follow.
+
+| Constant | Code | Meaning |
+| --- | --- | --- |
+| `HaiReachError.SEND_FAILED` | `hai:reach:001` | Send failed |
+| `HaiReachError.TEMPLATE_NOT_FOUND` | `hai:reach:002` | Unknown template |
+| `HaiReachError.TEMPLATE_RENDER_FAILED` | `hai:reach:003` | Template rendering failed |
+| `HaiReachError.INVALID_RECIPIENT` | `hai:reach:004` | Invalid recipient |
+| `HaiReachError.PROVIDER_NOT_FOUND` | `hai:reach:005` | Unknown provider |
+| `HaiReachError.DND_BLOCKED` | `hai:reach:006` | Suppressed during quiet hours |
+| `HaiReachError.NOT_INITIALIZED` | `hai:reach:010` | Initialize the module first |
+| `HaiReachError.UNSUPPORTED_TYPE` | `hai:reach:011` | Unsupported channel type |
+| `HaiReachError.CONFIG_ERROR` | `hai:reach:012` | Check the configuration |
+| `HaiReachError.DELIVERY_REJECTED` | `hai:reach:020` | Delivery rejected |
+
+#### Scenario: Handle an unsuccessful send
+
+```ts
+const result = await reach.send({ provider: 'email', to: 'user@example.com', body: 'hello' })
+if (!result.success) {
+}
+```

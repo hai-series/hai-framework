@@ -1,10 +1,10 @@
 # @h-ai/cache 配置
 
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.md)
+
+[最小接入](../function/cache.md#quick-start) · [接口参考](../function/cache.md#api-reference) · [数据结构](../data/cache.md) · [配置项与归属](#configuration-fields)
+
 <a id="cache-配置"></a>
-
-[English](cache.en.md) · [日本語](cache.ja.md)
-
-[配置手册](README.md) · [API 参考](../function/cache.md) · [数据结构](../data/cache.md)
 
 <a id="configuration-entry"></a>
 

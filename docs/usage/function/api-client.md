@@ -1,10 +1,12 @@
 # @h-ai/api-client 功能说明
 
-[English](api-client.en.md) · [日本語](api-client.ja.md)
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/api-client.md) · [数据结构](../data/api-client.md)
+
+[绑定共享契约](#client-lifecycle) · [用表单登录并保存凭据](#auth-actions) · [直接调用并自行保存凭据](#password-sign-in)
 
 用 `apiClient` 从浏览器、原生应用或 Node.js 调用 HTTP 接口。直接导入的 `apiClient` 已经是一个客户端，带有 IAM、Storage、AI 三组方法，例如 `apiClient.iam.auth.currentUser()`。应用有自己的报表接口，或者需要在 Node.js 中隔离不同用户的请求时，再用 `apiClient.create(contract)` 创建一个独立客户端。
-
-[模块 README](../../../packages/api-client/README.md) · [配置](../configuration/api-client.md) · [数据结构](../data/api-client.md)
 
 <a id="module-dependencies"></a>
 

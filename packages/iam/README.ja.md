@@ -26,19 +26,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 機能
 
-IAM の組み込みの確認コード、パスワード再設定、初期設定の招待は、通知を控える時間帯にも Reach で即時送信を試みます。独自の送信コールバックも指定できます。[夜間の通知](../../docs/usage/function/reach.ja.md#reach-quiet-hours)
+| 操作                       | 入口                         | 詳細                                                         |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| アカウントを認証           | `iam.auth.login`             | [使い方](../../docs/usage/function/iam.ja.md#authentication) |
+| セッションを照会           | `iam.session.get`            | [使い方](../../docs/usage/function/iam.ja.md#sessions)       |
+| サーバーで権限を確認       | `iam.authz.checkPermission`  | [使い方](../../docs/usage/function/iam.ja.md#authorization)  |
+| ユーザーのセッションを失効 | `iam.session.deleteByUserId` | [使い方](../../docs/usage/function/iam.ja.md#sessions)       |
 
-パスワードと API キーの SM3 計算は Crypto のワーカープールを共用します。保存済みのハッシュも引き続き有効です。キューが満杯の場合は `SECURITY_BUSY`（HTTP 429）を返し、ログイン失敗回数に加算しません。
-
-[API 一覧](../../docs/usage/function/iam.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-ユーザー、権限、API キーの一覧では `search` をそのまま部分一致で検索します。既定データの初期化では不足している権限の割り当てだけを追加します。
-
-アカウントの作成とロールの割当を一緒に確定します。管理者は `iam.user.createUser` と `iam.user.inviteUser` でロールを指定できます。招待は確定後に送信します。`iam.user.updateUserWithRoles` は利用者情報の変更とロールの割当を一緒に確定します。一回用チケットはキャッシュキーにダイジェストを使い、用途確認後に消費します。
-
-LDAP の更新時は[既存の ID 関連付けを移行する](../../docs/usage/function/iam.ja.md#ldap-identity-migration)を参照してください。
-
-- API キーとロール権限を共有 HTTP 契約で管理します。 [拡張 HTTP 契約](../../docs/usage/function/iam.ja.md#http-contract-extensions)
+[全 API・引数・利用例](../../docs/usage/function/iam.ja.md#api-reference)
 
 ## データ構造
 

@@ -1,6 +1,10 @@
 # @h-ai/capacitor API Reference
 
-[Chinese source](capacitor.md) · [Configuration](../configuration/capacitor.en.md) · [Data structures](../data/capacitor.en.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/capacitor.en.md) · [Data structures](../data/capacitor.en.md)
+
+[Save a theme preference](#preferences) · [Take a photo](#camera) · [Register push on a device](#push)
 
 <a id="module-dependencies"></a>
 
@@ -437,7 +441,7 @@ Prepare the existing `android/` project and supply `HAI_ANDROID_KEYSTORE`, `HAI_
 pnpm build --target app --platform android --runtime auto
 ```
 
-Release artifacts are archived under `.hai/build/app/android/release/<batch-directory>/`. See [native and offline prerequisites](../getting-started/build.en.md#native-builds) for signing and offline setup. Downloads require access to image registries, Node.js/npm, Android tools, Gradle, Google Maven, and Maven Central. See [download sources and proxies (Chinese)](../configuration/delivery.md#下载源和代理) for network settings.
+Release artifacts are archived under `.hai/build/app/android/release/<batch-directory>/`. See [native and offline prerequisites](../getting-started/build.en.md#native-builds) for signing and offline setup. Downloads require access to image registries, Node.js/npm, Android tools, Gradle, Google Maven, and Maven Central. See [download sources and proxies (Chinese)](../configuration/delivery.en.md#roles) for network settings.
 
 `linux/amd64` is the build container's architecture. Target APK ABIs such as `arm64-v8a` and `armeabi-v7a` still come from the application's Gradle project and native plugins. iOS builds use macOS/Xcode; this Android image cannot replace them.
 

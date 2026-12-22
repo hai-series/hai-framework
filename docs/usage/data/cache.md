@@ -1,10 +1,10 @@
 # @h-ai/cache 数据结构
 
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.md)
+
+[最小接入](../function/cache.md#quick-start) · [接口参考](../function/cache.md#api-reference) · [配置](../configuration/cache.md)
+
 <a id="cache-数据结构"></a>
-
-[English](cache.en.md) · [日本語](cache.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/cache.md) · [功能说明](../function/cache.md)
 
 应用可以用 Cache 保存订单总数、资料快照或等待处理的编号。例如同一任务的多个处理者可用锁凭据协调谁先执行，是否跨进程共享取决于后端。
 
@@ -36,7 +36,6 @@
 | 计数 | `number` | — | 计数操作原子更新数值。 | `orders:total` → `3` |
 
 <a id="example-data"></a>
-
 
 #### 示例 · 临时保存一个数
 

@@ -24,9 +24,13 @@ See the [configuration reference](../../docs/usage/configuration/reach.en.md) fo
 
 ## Features
 
-Pass `ignoreDnd: true` to `reach.send()` to try sending a code immediately. Pass `sensitive: true` to keep only delivery metadata in history. [Sending examples](../../docs/usage/function/reach.en.md#reach-sms-code) · [SMS history record](../../docs/usage/data/reach.en.md#sms-code-record)
+| Task                            | Entry point                  | Guide                                                   |
+| ------------------------------- | ---------------------------- | ------------------------------------------------------- |
+| Send a notification             | `reach.send`                 | [Usage](../../docs/usage/function/reach.en.md#sending)  |
+| Inspect delivery attempts       | `reach.queue.get`            | [Usage](../../docs/usage/function/reach.en.md#queue)    |
+| Reconcile an uncertain delivery | `reach.queue.resolveUnknown` | [Usage](../../docs/usage/function/reach.en.md#recovery) |
 
-[Browse the API list](../../docs/usage/function/reach.en.md#api-reference) for entry points, inputs, results and examples.
+[All APIs, parameters and examples](../../docs/usage/function/reach.en.md#api-reference)
 
 ## Data Structures
 

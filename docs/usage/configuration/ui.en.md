@@ -1,14 +1,14 @@
 # @h-ai/ui Configuration
 
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.en.md)
+
+[Quick start](../function/ui.en.md#quick-start) · [API reference](../function/ui.en.md#api-reference) · [Data structures](../data/ui.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="h-aiui-file-configuration"></a>
 
-[简体中文](ui.md) · [日本語](ui.ja.md)
-
-[Configuration reference](README.en.md) · [Components and examples](../function/ui.en.md#component-catalog) · [Browser storage](../data/ui.en.md#browser-storage)
+[Components and examples](../function/ui.en.md#component-catalog) · [Browser storage](../data/ui.en.md#browser-storage)
 
 <a id="configuration-fields"></a>
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 

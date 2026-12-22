@@ -24,9 +24,13 @@ pnpm add @h-ai/reach
 
 ## 功能说明
 
-用 `reach.send()` 发送验证码时，传 `ignoreDnd: true` 可立即尝试发送，传 `sensitive: true` 可在发送历史中只保留投递元数据。 [发送示例](../../docs/usage/function/reach.md#reach-sms-code) · [发送记录](../../docs/usage/data/reach.md#sms-code-record)
+| 任务                 | 调用入口                     | 专节                                                |
+| -------------------- | ---------------------------- | --------------------------------------------------- |
+| 发送一条通知         | `reach.send`                 | [用法](../../docs/usage/function/reach.md#sending)  |
+| 查看延迟与重试       | `reach.queue.get`            | [用法](../../docs/usage/function/reach.md#queue)    |
+| 核对不确定的投递结果 | `reach.queue.resolveUnknown` | [用法](../../docs/usage/function/reach.md#recovery) |
 
-[查 API 清单](../../docs/usage/function/reach.md#api-reference)，包含调用入口、输入、返回值和用法。
+[全部接口、参数与示例](../../docs/usage/function/reach.md#api-reference)
 
 ## 数据结构
 

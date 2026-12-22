@@ -24,27 +24,22 @@ pnpm add @h-ai/storage
 
 ## 功能说明
 
-读取完整对象并同时使用 MIME 或 ETag 时，用 `storage.file.getStreamWithMetadata()` 取得同一次读取的元数据和正文。
+| 任务             | 调用入口                 | 专节                                                     |
+| ---------------- | ------------------------ | -------------------------------------------------------- |
+| 按对象键上传     | `storage.file.put`       | [用法](../../docs/usage/function/storage.md#files)       |
+| 枚举文件         | `storage.dir.list`       | [用法](../../docs/usage/function/storage.md#directories) |
+| 只读文件属性     | `storage.file.head`      | [用法](../../docs/usage/function/storage.md#files)       |
+| 签发临时上传地址 | `storage.presign.putUrl` | [用法](../../docs/usage/function/storage.md#signed-urls) |
 
-浏览器从 `@h-ai/storage/client` 导入 `storage`，通过 `storage.client.uploadWithPresignedUrl()` 上传已授权的文件；下载、保存和文件工具也统一放在 `storage.client`，无需初始化。Node 根入口和 Browser 条件入口使用相同的客户端调用方式。
-
-需要显示进度和允许用户取消时，参考[取消上传示例](../../docs/usage/function/storage.md#cancel-upload)。
-
-`storage.dir.list` 在 Local 和 S3 上使用相同的分页上限，`maxKeys` 取 1–1000 的整数。S3 返回异常页时，前缀删除会在处理该页之前停止。
-
-`storage.dir.delete(prefix)` 按对象键的字符串前缀逐页删除。例如 `reports/draft-` 匹配 `reports/draft-1.txt`，`reports/` 匹配该目录样式的键。空前缀清空容器中的对象。
-
-[查 API 清单](../../docs/usage/function/storage.md#api-reference)，包含调用入口、输入、返回值和用法。
-
-<a id="api-概览"></a>
-
-[API 概览](../../docs/usage/function/storage.md#api-概览)
+[全部接口、参数与示例](../../docs/usage/function/storage.md#api-reference)
 
 <a id="存储输入约束与跨端能力"></a>
 
 [存储输入约束与跨端能力](../../docs/usage/function/storage.md#存储输入约束与跨端能力)
 
-- 用共享 HTTP 契约中转并授权上传和下载。 [扩展 HTTP 契约](../../docs/usage/function/storage.md#http-contract-extensions)
+<a id="api-概览"></a>
+
+[API 概览](../../docs/usage/function/storage.md#api-概览)
 
 ## 数据结构
 

@@ -1,8 +1,12 @@
 # @h-ai/core API Reference
 
-<a id="core-api-reference"></a>
+[简体中文](core.md) · [English](core.en.md) · [日本語](core.ja.md) · [README](../../../packages/core/README.en.md)
 
-[中文完整参考](core.md) · [日本語](core.ja.md) · [Core settings](../configuration/core.en.md) · [Core data](../data/core.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/core.en.md) · [Data structures](../data/core.en.md)
+
+[Load and validate settings](#config-api) · [Log a business event](#logging-api) · [Return successful data](#business-results)
+
+<a id="core-api-reference"></a>
 
 <a id="module-dependencies"></a>
 

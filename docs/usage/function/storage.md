@@ -1,12 +1,16 @@
 # @h-ai/storage 功能说明
 
-[English](storage.en.md) · [日本語](storage.ja.md)
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/storage.md) · [数据结构](../data/storage.md)
+
+[按对象键上传](#files) · [枚举文件](#directories) · [签发临时上传地址](#signed-urls)
 
 在 Node.js 服务端用 `storage` 读写本地文件或 S3 兼容对象存储。浏览器要直接上传或下载 S3 对象时，先向应用服务端取得为指定对象和操作签名的临时 URL。
 
 Node.js 进程中的文件操作从 `storage` 调用。浏览器用 `apiClient.storage` 向应用服务端申请签名地址，再从 `@h-ai/storage/client` 导入 `storage`，用 `storage.client` 上传、下载文件。
 
-[模块 README](../../../packages/storage/README.md) · [配置清单](../configuration/storage.md) · [数据结构](../data/storage.md) · [存储接入](../development/data.md)
+[存储接入](../development/data.md)
 
 <a id="module-dependencies"></a>
 

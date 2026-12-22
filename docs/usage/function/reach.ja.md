@@ -1,10 +1,12 @@
 # @h-ai/reach API リファレンス
 
-<!-- translation: partial -->
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/reach.ja.md) · [データ構造](../data/reach.ja.md)
+
+[通知を送信](#sending) · [遅延と再試行を確認](#queue) · [配信結果を照合](#recovery)
 
 Reach はサーバーからログイン確認コードを送ったり、新しい注文を倉庫へ通知したりするときに使います。確認コードはすぐに送信を試み、注文通知は翌朝まで待てる場合があります。以下の例で送信と確認の手順を示します。
-
-[原文（中国語）](reach.md) · [設定](../configuration/reach.ja.md) · [データ構造](../data/reach.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -54,7 +56,6 @@ finally {
 ```
 
 `local` は開発とテストで送信操作を記録します。`console-` で始まる `messageId` が返れば、ローカルの呼び出しは成功しています。`reach.isInitialized` で利用可能なチャネルを確認できます。`reach.config` は認証情報やヘッダー値を伏せた現在の設定を返します。ファイルで指定する方法は [ローカル送信の設定](../configuration/reach.ja.md#reach-example-local)を参照してください。
-
 
 <a id="機能"></a>
 
@@ -332,8 +333,6 @@ if (!removeResult.success)
 
 入門例の `local` を使います。`name: 'Ada'` を渡すと Hello Ada になります。`render()` はテキストを置換し、SMTP は本文を HTML として送信します。フォームなど信頼できない入力を本文に埋め込むときは、埋め込み先の HTML に合わせてエスケープします。
 
-[引数と手順の詳細](reach.md#templates)
-
 <a id="queue"></a>
 
 ### 待機・失敗した通知の確認：`reach.queue`
@@ -386,8 +385,6 @@ if (entries.length > 0) {
 
 結果は実際のキューによります。空配列は該当なし、get の null は番号が不存在です。番号は受付結果か一覧から取得します。
 
-[引数と手順の詳細](reach.md#queue)
-
 <a id="recovery"></a>
 
 ### 結果を確認して復旧する：`reach.queue`
@@ -416,6 +413,7 @@ if (entries.length > 0) {
 入力は外部記録を確認した権限者の判断。古い送信処理を先に停止し、成功は保存された判断の反映のみを表します。
 
 ```ts
+import { reach } from '@h-ai/reach'
 import type { ReachUnknownResolution } from '@h-ai/reach'
 
 async function recordVerifiedDelivery(queueId: string, decision: ReachUnknownResolution) {
@@ -464,3 +462,30 @@ async function restoreDead(queueId: string) {
 ```
 
 再登録すると試行回数がゼロになり、元の `queueId` と再試行の待機設定を使います。以前の HTTP リクエストがまだ届く可能性がある場合は、受信側が元の番号で重複処理を防げるか先に確認します。`unknown` の記録は運用担当者が照合します。
+
+<a id="errors"></a>
+
+## エラー処理
+
+`data` の参照前に `success` を確認し、`error.code` を公開定数のコードと比較します。主な例を示します。
+
+| 定数 | コード | 意味 |
+| --- | --- | --- |
+| `HaiReachError.SEND_FAILED` | `hai:reach:001` | 送信失敗 |
+| `HaiReachError.TEMPLATE_NOT_FOUND` | `hai:reach:002` | テンプレートが見つからない |
+| `HaiReachError.TEMPLATE_RENDER_FAILED` | `hai:reach:003` | テンプレート展開失敗 |
+| `HaiReachError.INVALID_RECIPIENT` | `hai:reach:004` | 無効な宛先 |
+| `HaiReachError.PROVIDER_NOT_FOUND` | `hai:reach:005` | 未登録のプロバイダー |
+| `HaiReachError.DND_BLOCKED` | `hai:reach:006` | 通知停止時間内 |
+| `HaiReachError.NOT_INITIALIZED` | `hai:reach:010` | 初期化が必要 |
+| `HaiReachError.UNSUPPORTED_TYPE` | `hai:reach:011` | 未対応のチャネル |
+| `HaiReachError.CONFIG_ERROR` | `hai:reach:012` | 設定エラー |
+| `HaiReachError.DELIVERY_REJECTED` | `hai:reach:020` | 配信拒否 |
+
+#### 利用例：送信失敗を処理する
+
+```ts
+const result = await reach.send({ provider: 'email', to: 'user@example.com', body: 'hello' })
+if (!result.success) {
+}
+```

@@ -1,8 +1,10 @@
 # @h-ai/datapipe 設定
 
-<a id="h-aidatapipe-ファイル設定"></a>
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.ja.md)
 
-[中国語](datapipe.md) · [English](datapipe.en.md) · [API リファレンス](../function/datapipe.ja.md) · [データ構造](../data/datapipe.ja.md)
+[最小例](../function/datapipe.ja.md#quick-start) · [API 一覧](../function/datapipe.ja.md#api-reference) · [データ構造](../data/datapipe.ja.md) · [設定項目と担当](#configuration-fields)
+
+<a id="h-aidatapipe-ファイル設定"></a>
 
 <a id="configuration-entry"></a>
 

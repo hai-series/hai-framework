@@ -1,36 +1,14 @@
 # @h-ai/tools API Reference
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/tools.en.md) · [Data structures](../data/tools.en.md)
+
+[Define input and handler](#definitions) · [Register and authorize](#registry) · [Work with files on Node](#artifact-jobs)
+
 <a id="h-aitools-features"></a>
 
 Tools pairs input validation with a business function. Define, register, and run tools directly in Node or in the browser. Node applications can also create artifacts using host file callbacks.
-
-[Module README](../../../packages/tools/README.en.md) · [Configuration](../configuration/tools.en.md) · [Data ownership](../data/tools.en.md)
-
-## Choose an entry point
-
-- **Expose your own business operations.** Use `tools.define()` to give application pages or agents access to existing operations such as order and inventory lookups. [Order lookup example](#custom-tool-order) · [Quick start](#quick-start)
-- **Create and read artifacts.** Import `tools` from `@h-ai/tools/server` and give `tools.createArtifactTools()` the host file callbacks. [Artifact example](#artifact-example)
-- **Run ready-made job images.** Call container tools through the tool service, or run an image from a terminal or your own script. [Job images and how to call them](#job-images)
-
-Browser code uses the `@h-ai/tools` root entry. Node applications can also use the artifact factory from `@h-ai/tools/server`.
-
-<a id="services"></a>
-<a id="service-example"></a>
-
-### Queue jobs and keep receipts
-
-Use `toolsRunner.createService()` from `@h-ai/tools-runner` to queue work, recover a job after disconnecting, or resume reading events. The service accepts tools you define and tools returned by the artifact factory. [Submit and recover tool jobs](tools-runner.en.md#quick-start)
-
-<a id="job-tools"></a>
-<a id="managed-job-example"></a>
-<a id="从项目构建网页预览"></a>
-<a id="web-preview"></a>
-<a id="build-a-website-preview-from-a-project"></a>
-<a id="从网址生成可编辑介绍视频"></a>
-<a id="website-video"></a>
-<a id="editable-introduction-videos-from-websites"></a>
-
-To run fixed images on worker nodes, add tools from `toolsRunner.createJobTools()` to the same service and bind them to registered Runner environments. [Managed container jobs and examples](tools-runner.en.md#job-tools)
 
 <a id="module-dependencies"></a>
 
@@ -42,9 +20,9 @@ To run fixed images on worker nodes, add tools from `toolsRunner.createJobTools(
 | Host file access | Read and write authorized files | Required by the artifact factory | Supply the host callbacks, then create artifact tools |
 | Podman or Docker | Run a fixed image directly | Required for standalone jobs. | Prepare the image and input files, then pass one JSON request. |
 
-<a id="quick-start"></a>
+<a id="minimal-integration"></a>
 
-## Minimal integration
+## Quick start
 
 Use the lightweight entry to add two numbers. Install the dependencies in a Node project and save the code as `sum-light.mts`. The example runs TypeScript directly on Node 26 within the framework's supported versions.
 
@@ -89,6 +67,32 @@ Standard output is `5, 5`. The first result comes from the direct call. The seco
 <a id="features"></a>
 
 ## API Reference
+
+### Choose an entry point
+
+- **Expose your own business operations.** Use `tools.define()` to give application pages or agents access to existing operations such as order and inventory lookups. [Order lookup example](#custom-tool-order) · [Quick start](#quick-start)
+- **Create and read artifacts.** Import `tools` from `@h-ai/tools/server` and give `tools.createArtifactTools()` the host file callbacks. [Artifact example](#artifact-example)
+- **Run ready-made job images.** Call container tools through the tool service, or run an image from a terminal or your own script. [Job images and how to call them](#job-images)
+
+Browser code uses the `@h-ai/tools` root entry. Node applications can also use the artifact factory from `@h-ai/tools/server`.
+
+<a id="services"></a>
+<a id="service-example"></a>
+
+#### Queue jobs and keep receipts
+
+Use `toolsRunner.createService()` from `@h-ai/tools-runner` to queue work, recover a job after disconnecting, or resume reading events. The service accepts tools you define and tools returned by the artifact factory. [Submit and recover tool jobs](tools-runner.en.md#quick-start)
+
+<a id="job-tools"></a>
+<a id="managed-job-example"></a>
+<a id="从项目构建网页预览"></a>
+<a id="web-preview"></a>
+<a id="build-a-website-preview-from-a-project"></a>
+<a id="从网址生成可编辑介绍视频"></a>
+<a id="website-video"></a>
+<a id="editable-introduction-videos-from-websites"></a>
+
+To run fixed images on worker nodes, add tools from `toolsRunner.createJobTools()` to the same service and bind them to registered Runner environments. [Managed container jobs and examples](tools-runner.en.md#job-tools)
 
 <a id="definitions"></a>
 

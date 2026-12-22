@@ -1,6 +1,10 @@
 # Hai Agent 功能说明
 
-[配置](../configuration/agent.md) · [数据结构](../data/agent.md) · [Agent 支持清单](../development/ai-acp.md#agent-compatibility)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/agent.md) · [数据结构](../data/agent.md)
+
+[Agent 支持清单](../development/ai-acp.md#agent-compatibility)
 
 Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作和交付产物的 SvelteKit 工作台。
 

@@ -26,19 +26,17 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 ## Features
 
-On a trusted server, read submitted input with the receipt using `runner.getWithInput` or page through every state with `runner.listInputs`. Jobs expire automatically by default. With `retentionMode: 'manual'`, the application calls `runner.purge` with the saved execution token. [Read inputs and remove jobs](../../docs/usage/function/runner.en.md#stored-inputs)
+| Task                               | Entry point               | Guide                                                          |
+| ---------------------------------- | ------------------------- | -------------------------------------------------------------- |
+| Submit a report                    | `runner.submit`           | [Usage](../../docs/usage/function/runner.en.md#tasks)          |
+| Resume events                      | `runner.eventsPage`       | [Usage](../../docs/usage/function/runner.en.md#tasks)          |
+| Remove manually retained records   | `runner.purge`            | [Usage](../../docs/usage/function/runner.en.md#stored-inputs)  |
+| Check drain progress by generation | `runner.nodes`            | [Usage](../../docs/usage/function/runner.en.md#drain)          |
+| Reconcile an unknown job           | `runner.reconcileUnknown` | [Usage](../../docs/usage/function/runner.en.md#reconciliation) |
 
-Use a fresh Runner database for this release. Initialization does not migrate older tables to add `execution_token` and `manual_retention`. All API and execution nodes sharing a database must use the same schema. Keep older nodes on a separate database.
+Use `runner.getWithInput` on a trusted server for original inputs. Before upgrading, see [Drain a node](../../docs/usage/operations/nodes.en.md) · [Podman](../../docs/usage/development/ai-acp.en.md#nested-rootless-podman)
 
-Use `runner.eventsPage()` to resume with an execution token. Reset local progress on `cursorExpired`. Before shutdown call `runner.drain()` and wait until `runner.nodes()` reports zero active tasks for that generation. Query `runner.stats()` for queue and retention metrics.
-
-[Browse the API list](../../docs/usage/function/runner.en.md#api-reference) for entry points, inputs, results and examples.
-
-- Submit, query, resume, and cancel: jobs live in a shared database. After a disconnect, continue from the execution ID or idempotency key.
-- Separate deployment: API nodes only submit; executors claim jobs and write results back. After a restart, an executor reconciles unsettled jobs by `nodeId`.
-- Isolation: run a command in a fixed image with resource limits, then read an `/output` artifact or capture a workspace snapshot.
-- Tool jobs and warm pools: reserve separate concurrency and resources for frequent tools and start containers in advance. Reconcile a lost job on its original node to release capacity.
-- An authorized single-turn Codex task gets a private, rootless Podman test engine and a bounded filesystem. [Setup and acceptance](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
+[All APIs, parameters and examples](../../docs/usage/function/runner.en.md#api-reference)
 
 ## Data Structures
 

@@ -1,10 +1,10 @@
 # @h-ai/reach 数据结构
 
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.md)
+
+[最小接入](../function/reach.md#quick-start) · [接口参考](../function/reach.md#api-reference) · [配置](../configuration/reach.md)
+
 <a id="reach-数据结构"></a>
-
-[English](reach.en.md) · [日本語](reach.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/reach.md) · [功能说明](../function/reach.md)
 
 Reach 把需要留存的消息和模板放进数据库。应用重启后，已经排队的消息还在，也可以用原来的回执编号查进度。配置了缓存时，Reach 会用一把短期锁减少多个进程重复检查同一批消息。
 

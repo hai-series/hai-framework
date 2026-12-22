@@ -1,12 +1,12 @@
 # @h-ai/ai API リファレンス
 
-<!-- translation: partial -->
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.ja.md)
 
-[简体中文](ai.md) · [English](ai.en.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/ai.ja.md) · [データ構造](../data/ai.ja.md)
+
+[モデルとストリーム](#chat) · [検索](#knowledge) · [記憶](#memory) · [ツールとプロトコル](#mcp) · [管理セッション](#acp) · [切断後の再開](#acp-resume)
 
 サーバーでは `ai.llm` で問い合わせに答え、`ai.context` で前の会話を再開し、`ai.knowledge` と `ai.rag` で公開済みの配送ポリシーを引用します。ブラウザーはアプリの HTTP API を呼び出します。リアルタイムの録音や再生には `@h-ai/ai/client` を利用できます。
-
-[モジュールの README](../../../packages/ai/README.ja.md) · [設定](../configuration/ai.ja.md) · [データ構造](../data/ai.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -79,8 +79,6 @@ finally {
 | 資料の解析、ナレッジの公開、出典付き回答 | [ファイル](#files) · [ナレッジ](#knowledge) · [検索](#retrieval) · [出典付き回答](#rag) |
 | 録音の文字起こし、音声合成、画像生成 | [音声](#audio) · [ブラウザーの録音](#browser-recording) · [画像](#images) |
 | ツールサービス、遠隔エージェント、開発セッションの接続 | [MCP](#mcp) · [A2A](#a2a) · [ACP](#acp) |
-
-[独自ストア](ai.md#lifecycle)、[再生した音声だけを確定する例](ai.md#contexts)、[プロバイダー別ストリームの詳細](ai.md#audio)、[管理型 ACP の復旧](ai.md#acp)、[A2A のプロトコルメッセージ](ai.md#a2a) の詳細な例は現在、中国語版で提供しています。
 
 <a id="lifecycle"></a>
 
@@ -156,6 +154,68 @@ export async function updateDemoSource() {
 ```
 
 候補上限を 5 件に変えた後にサンプル項目を削除します。設定ファイル所有の ID は読み取り専用です。並行更新で競合した場合は再取得してから置き換えるか判断します。カタログは `value` と `source` を返し、データベースの項目を ID で取得すると `version` も返します。 [カタログの優先順位](../configuration/ai.ja.md#resource-catalogs)
+
+#### 利用例：永続ストアを AI より先に接続し、最後に閉じる
+
+```sh
+pnpm add @h-ai/reldb @h-ai/vecdb
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+import { reldb } from '@h-ai/reldb'
+import { vecdb } from '@h-ai/vecdb'
+
+const failures: unknown[] = []
+try {
+  const database = await reldb.init({ type: 'sqlite', database: './ai.db' })
+  if (!database.success)
+    throw new Error(database.error.message)
+  const vectors = await vecdb.init({ type: 'lancedb', path: './ai-vec.db' })
+  if (!vectors.success)
+    throw new Error(vectors.error.message)
+  const initialized = await ai.init({
+    llm: { model: 'gpt-4o-mini', apiKey: process.env.HAI_AI_LLM_APIKEY },
+  })
+  if (!initialized.success)
+    throw new Error(initialized.error.message)
+  const result = await ai.llm.chat({
+    messages: [
+      { role: 'user', content: 'Hello!' }
+    ]
+  })
+  if (!result.success)
+    throw new Error(result.error.message)
+  const reply = result.data.choices[0]?.message.content ?? ''
+}
+catch (error) {
+  failures.push(error)
+}
+finally {
+  await ai.close()
+  for (const service of [vecdb, reldb]) {
+    const closed = await service.close()
+    if (!closed.success)
+      failures.push(new Error(closed.error.message))
+  }
+}
+if (failures.length)
+  throw new AggregateError(failures, 'AI operation or cleanup failed')
+```
+
+#### 利用例：ホストの状態ストアを渡す
+
+```ts
+
+import { type AIStoreProvider, ai } from '@h-ai/ai'
+
+export function startWithStore(storeProvider: AIStoreProvider) {
+  return ai.init(
+    { llm: { model: 'gpt-4o-mini', apiKey: process.env.HAI_AI_LLM_APIKEY } },
+    { storeProvider },
+  )
+}
+```
 
 <a id="chat"></a>
 
@@ -238,8 +298,6 @@ const models = modelsResult.data // configured model summaries
 
 具体的な質問を入力しても文言はモデル依存です。構造化出力は以下の Schema で検証し、モデル管理は同じ名前、履歴は確認済み主体で扱います。
 
-[引数と手順の詳細](ai.md#chat)
-
 #### 利用例：保存済み定義を管理
 
 未使用のデモ ID を持つ検証済み完全定義を入力。設定ファイルの定義は読み取り専用です。get の版で全置換し、remove は外部リソースを削除しません。
@@ -272,6 +330,51 @@ async function maintain_llm_models(definition: Parameters<typeof ai.llm.models.r
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
 }
+```
+
+#### 利用例：モデルを選び処理中の要求を中止する
+
+```ts
+import { HaiAIError, ai } from '@h-ai/ai'
+
+const messages = [{ role: 'user' as const, content: 'Hello' }]
+const result = await ai.llm.chat({ messages })
+for await (const chunk of ai.llm.chatStream({ messages })) {
+  const delta = chunk.choices[0]?.delta?.content
+  if (delta) {
+    process.stdout.write(delta)
+  }
+}
+
+const controller = new AbortController()
+const cancellable = ai.llm.chat({ messages, signal: controller.signal })
+
+const claude = await ai.llm.chat({ messages, model: 'claude' })
+
+const temp = await ai.llm.chat({
+  messages,
+  tempModel: { model: 'claude-3-5-sonnet', protocol: 'anthropic', apiKey: process.env.TEMP_LLM_API_KEY },
+})
+```
+
+#### 利用例：Zod で構造化出力を検証する
+
+```ts
+import { ai } from '@h-ai/ai'
+import { z } from 'zod'
+
+const result = await ai.llm.generateObject({
+  schema: z.object({
+    title: z.string()
+  }),
+  messages: [
+    { role: 'user', content: 'リリース確認表に題名を付けてください。' }
+  ],
+  responseFormat: 'json_object',
+  maxRepairs: 1,
+})
+if (result.success)
+  process.stdout.write(result.data.title)
 ```
 
 <a id="streams"></a>
@@ -501,7 +604,73 @@ export async function continueSupportSession(objectId: string, sessionId: string
 
 工場と manager でメッセージ・予算・対話・保存・再読込・ターン確定をつなぎます。一覧・改名・削除は永続データに対する操作です。
 
-[引数と手順の詳細](ai.md#contexts)
+#### 利用例：主体とセッションで会話を分離する
+
+```ts
+const manager = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'sess-001' },
+  compress: { auto: true, strategy: 'hybrid', maxTokens: 8000 },
+  memory: { enable: true, enableExtract: true },
+  concurrency: 'reject',
+})
+if (manager.success) {
+  const reply = await manager.data.chat('こんにちは')
+  if (!reply.success)
+    return reply
+  const saved = await manager.data.save()
+  if (!saved.success)
+    return saved
+  const reset = await manager.data.reset()
+  if (!reset.success)
+    return reset
+}
+```
+
+#### 利用例：実際に再生した音声だけを確定する
+
+```ts
+async function runSpokenTurn(playback: {
+  enqueue: (text: string) => void
+  finish: () => Promise<void>
+  stop: () => void
+  spokenText: () => string
+}, signal: AbortSignal) {
+  const created = ai.context.createManager({
+    scope: { objectId: 'user-001', sessionId: 'sess-001' },
+    turnCommit: 'manual',
+  })
+  if (!created.success)
+    return created
+  const manager = created.data
+
+  for await (const event of manager.chatStream('詳しく教えて', { signal })) {
+    if (event.type === 'turn_started') {
+      const markTurnSpeakingResult = await manager.markTurnSpeaking(event.turnId)
+      if (!markTurnSpeakingResult.success)
+        return markTurnSpeakingResult
+    }
+    else if (event.type === 'delta') {
+      playback.enqueue(event.text)
+    }
+    else if (event.type === 'done') {
+      await playback.finish()
+      const spoken = { text: playback.spokenText() }
+      const operationResult = await (signal.aborted
+        ? manager.interruptTurn(event.turnId, spoken)
+        : manager.commitTurn(event.turnId, spoken))
+      if (!operationResult.success)
+        return operationResult
+    }
+    else if (event.type === 'cancelled') {
+      playback.stop()
+      const interruptTurnResult = await manager.interruptTurn(event.turnId, { text: playback.spokenText() })
+      if (!interruptTurnResult.success)
+        return interruptTurnResult
+    }
+  }
+  return manager.getTurns()
+}
+```
 
 <a id="personas"></a>
 
@@ -568,6 +737,33 @@ async function usePersona(objectId: string) {
     return removeResult
   return { profiles, prompt }
 }
+```
+
+#### 利用例：ペルソナのシステムプロンプトを組み立てる
+
+```ts
+const saveResult = await ai.persona.save({
+  id: 'xiaoq',
+  name: 'リトルQ',
+  systemPrompt: '長期的な視点を持つ経済学者です。',
+  traits: ['データ重視', '実例を好む'],
+})
+if (!saveResult.success)
+  return saveResult
+saveResult.data
+
+const composed = await ai.persona.compose('xiaoq')
+if (!composed.success)
+  return composed
+const manager = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'persona-session' },
+  systemPrompt: composed.data,
+  memory: {
+    enable: true,
+    enableExtract: true,
+    scope: { personaId: 'xiaoq' }
+  },
+})
 ```
 
 <a id="memory"></a>
@@ -670,6 +866,21 @@ async function rememberPreference(objectId: string) {
 }
 ```
 
+#### 利用例：会話中の情報を長期記憶に保存する
+
+```ts
+const created = ai.context.createManager({
+  scope: { objectId: 'user-001', sessionId: 'sess-001' }
+})
+if (!created.success)
+  return created
+const result = await created.data.consolidate({
+  scope: { userId: 'user-001', personaId: 'xiaoq' }
+})
+if (result.success) {
+}
+```
+
 <a id="token-summary"></a>
 
 ### 文脈量の見積と圧縮：`ai.token`・`summary`・`compress`
@@ -710,8 +921,6 @@ const messageTokens = ai.token.estimateMessages(messages) // estimate including 
 
 具体的な本文とメッセージから非負の見積値を得ます。要約・圧縮は実モデルを使い、引数で保つ内容を決めます。
 
-[引数と手順の詳細](ai.md#token-summary)
-
 <a id="files"></a>
 
 ### 本文とファイルの解析：`ai.file`
@@ -750,8 +959,6 @@ const plain = plainResult.data // parsed text result
 ```
 
 parse はファイル、parseText は文字列を受け取り、後の分割・索引用の本文とメタデータを返します。未対応・読込失敗なら投入を止めます。
-
-[引数と手順の詳細](ai.md#files)
 
 <a id="bounded-local-files"></a>
 
@@ -820,8 +1027,6 @@ const detailed = detailedResult.data // model, data, usage
 ```
 
 一つまたは二つの文字列を入力します。数値と次元はモデル依存で、詳細応答の index 0 が Install に対応します。
-
-[引数と手順の詳細](ai.md#embeddings)
 
 <a id="knowledge"></a>
 
@@ -958,8 +1163,6 @@ const failedIds = batch.data.results.filter(item => item.error).map(item => item
 ```
 
 二件とも処理すると、`progress` に `1/2: startup`、`2/2: backup` の順で記録されます。`failedIds` にはこの一括取り込みで確認が必要な文書 ID が入ります。
-
-[引数と手順の詳細](ai.md#knowledge)
 
 <a id="retrieval"></a>
 
@@ -1160,8 +1363,6 @@ for await (const event of ai.rag.queryStream('How do I deploy?', { sources: ['do
 
 docs を登録・許可済みにします。文言は変わり、引用は実際の取得内容です。途中失敗を完成した成功回答にしません。
 
-[引数と手順の詳細](ai.md#rag)
-
 <a id="reasoning"></a>
 
 ### 複数段階の推論：`ai.reasoning`
@@ -1289,8 +1490,6 @@ Qwen と Doubao の一括処理では、プロバイダーの応答を待つ時�
 
 ブラウザークライアントの `transcribeStream` に音声全体を渡すと、バッファーを使って文字起こしし、最終結果を一件返します。チャンクの非同期ストリームを渡すと WebSocket に継続して送信します。文字起こしの `timestampGranularities`、`vad`、`strictCapabilities`、合成の `language`、`speakerReference`、`styleReference`、`styleStrength`、`speed`、`strictCapabilities`、`targetDurationMs`、`durationToleranceMs` を指定すると、チケット発行を要求する前に `AUDIO_UNSUPPORTED_INPUT` が発生します。高度な音声オプションはアプリケーションのサーバーで Node API を使って処理します。
 
-[引数と手順の詳細](ai.md#audio)
-
 合成に成功した `speech.data` を `ai.serializePlayableAudio(speech.data)` に渡すと、`HaiResult<PlayableAudio>` が返ります。Node 側で PCM16 に WAV ヘッダーを付け、WAV または MP3 のバイト列を Base64 化します。戻り値の `mimeType` と `audioBase64` をブラウザーに返します。PCM のメタデータや音声形式が対象外なら失敗を返します。
 
 <a id="browser-recording"></a>
@@ -1358,6 +1557,123 @@ async function maintain_audio_models(definition: Parameters<typeof ai.audio.mode
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### 利用例：音声モデルを選び WAV を文字起こしする
+
+```ts
+const initializedAudio = await ai.init({
+  llm: {
+    apiKey: process.env.HAI_AI_LLM_APIKEY,
+  },
+  audio: {
+    inheritLlmApiKey: true,
+    models: [
+      {
+        id: 'asr',
+        provider: 'qwen',
+        model: 'qwen3-asr-flash-realtime',
+        operations: ['transcribe']
+      },
+      {
+        id: 'tts',
+        provider: 'qwen',
+        model: 'qwen3-tts-flash-realtime',
+        operations: ['synthesize']
+      },
+      {
+        id: 'whisper',
+        provider: 'whisper',
+        model: 'faster-whisper-large-v3',
+        operations: ['transcribe'],
+        baseUrl: 'http://127.0.0.1:8101/v1'
+      },
+      {
+        id: 'indextts',
+        provider: 'indextts',
+        model: 'indextts-2.5',
+        operations: ['synthesize'],
+        baseUrl: 'http://127.0.0.1:8102/v1'
+      },
+    ],
+    transcribeModel: 'asr',
+    synthesizeModel: 'tts',
+  },
+})
+
+if (!initializedAudio.success)
+  throw new Error(initializedAudio.error.message)
+
+const caps = await ai.audio.getCapabilities({ operation: 'synthesize', model: 'tts' })
+if (caps.success && caps.data.synthesize?.streamingAudioOutput) {  }
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { AudioContent } from '@h-ai/ai'
+
+async function transcribeFile(wavBytes: Uint8Array) {
+  return ai.audio.transcribe({
+    audio: { data: wavBytes, format: 'wav' },
+    language: 'zh',
+    contextHints: ['固有名詞'],
+    timestampGranularities: ['segment', 'word'],
+    vad: true,
+    model: 'whisper',
+  })
+}
+
+async function cloneVoice(speakerWav: AudioContent, styleWav: AudioContent) {
+  return ai.audio.synthesize({
+    text: '午後 3 時に出発します。', language: 'zh', model: 'indextts',
+    speakerReference: { audio: speakerWav, language: 'ja' },
+    styleReference: { audio: styleWav },
+    styleStrength: 0.8,
+    targetDurationMs: 3280,
+    durationToleranceMs: 120,
+  })
+}
+```
+
+#### 利用例：リアルタイムの文字起こしと合成イベントを処理する
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { SynthesisEvent, TranscriptionEvent } from '@h-ai/ai'
+
+async function readMicrophone(
+  chunks: AsyncIterable<Uint8Array>,
+  onEvent: (event: TranscriptionEvent) => Promise<void>,
+  signal: AbortSignal,
+) {
+  for await (const event of ai.audio.transcribeStream({
+    audio: { chunks, format: 'pcm16', sampleRate: 16000, channels: 1 }, signal,
+  })) {
+    await onEvent(event)
+  }
+}
+
+async function streamSpeech(onEvent: (event: SynthesisEvent) => Promise<void>, signal: AbortSignal) {
+  for await (const event of ai.audio.synthesizeStream({
+    text: { id: 'answer-1', text: 'インタビューへようこそ。' },
+    voice: 'Cherry', instruction: '明るい口調で', signal,
+  })) {
+    await onEvent(event)
+  }
+}
+```
+
+#### 利用例：サーバーで試聴用の音声を作る
+
+```ts
+import { ai } from '@h-ai/ai'
+
+export async function createPreviewAudio(text: string) {
+  const synthesized = await ai.audio.synthesize({ text, voice: 'Cherry' })
+  if (!synthesized.success)
+    return synthesized
+  return ai.serializePlayableAudio(synthesized.data)
 }
 ```
 
@@ -1445,6 +1761,31 @@ async function maintain_image_models(definition: Parameters<typeof ai.image.mode
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### 利用例：プロンプトから画像を生成する
+
+```ts
+const initializedImage = await ai.init({
+  image: {
+    models: [
+      { id: 'image', provider: 'openai', model: 'gpt-image-2' },
+      { id: 'free', provider: 'pollinations', model: 'zimage' },
+    ],
+    generateModel: 'image',
+  },
+})
+
+if (!initializedImage.success)
+  throw new Error(initializedImage.error.message)
+
+async function generateWithReference(referenceBytes: Uint8Array) {
+  return ai.image.generate({
+    prompt: 'オープンソースのフレームワークを作るロボット',
+    size: { width: 1024, height: 1024 },
+    referenceImages: [{ data: referenceBytes, mimeType: 'image/png' }],
+  })
 }
 ```
 
@@ -1544,8 +1885,6 @@ if (!messages.success) throw new Error(messages.error.message)
 
 オフラインの `transport: job` を使う場合は、Runner と `mcpJobFiles` を `ai.init` に渡します。キューにはソースの `fileId` を保存します。実行ノードは `MCPJobFileContext` の `principal`、`taskId`、`serviceId`、`tool`、`fileId` を渡して `mcpJobFiles.authorize` を呼び出し、読み取り前と結果を返す前に現在の権限を確認します。コンテナーの停止を確認した後、成果物名、Base64 の内容、`mediaType` を渡して `publish` を呼び出し、保存先のオブジェクト ID を取得します。
 
-[引数と手順の詳細](ai.md#mcp)
-
 #### 利用例：保存済み定義を管理
 
 未使用のデモ ID を持つ検証済み完全定義を入力。設定ファイルの定義は読み取り専用です。get の版で全置換し、remove は外部リソースを削除しません。
@@ -1577,6 +1916,107 @@ async function maintain_mcp_servers(definition: Parameters<typeof ai.mcp.servers
   if (!removeResult.success)
     return removeResult
   return { created, listed, updated } // entries include value/source and database version
+}
+```
+
+#### 利用例：独立した MCP サーバーを登録し標準入出力で接続する
+
+```ts
+import { crypto } from '@h-ai/crypto'
+import { ai } from '@h-ai/ai'
+import { z } from 'zod'
+
+const server = ai.createMcpServer({ name: 'my-server', version: '1.0.0' })
+server.registerTool('search', {
+  description: '検索',
+  inputSchema: {
+    query: z.string()
+  },
+}, async ({ query }) => ({
+  content: [
+    { type: 'text', text: `Results for ${query}` }
+  ],
+}))
+await server.connect(new ai.StreamableHTTPServerTransport({
+  sessionIdGenerator: () => globalThis.crypto.randomUUID()
+}))
+```
+
+```ts
+import { ai } from '@h-ai/ai'
+
+const stdio = ai.createMcpServer({ name: 'reports', version: '1.0.0' })
+await stdio.connect(new ai.StdioServerTransport())
+```
+
+#### 利用例：ホストが許可したリモートツールを呼び出す
+
+```ts
+import { type MCPServiceAuthorization, ai } from '@h-ai/ai'
+
+async function searchManual(access: MCPServiceAuthorization, query: string) {
+  const result = await ai.mcp.services.invoke({
+    serviceId: 'manual',
+    tool: 'search_manual',
+    arguments: { query }
+  }, access)
+  if (!result.success)
+    return result
+  return result.data.content
+}
+
+async function convertDocument(access: MCPServiceAuthorization, fileId: string) {
+  const result = await ai.mcp.services.invoke({
+    serviceId: 'office',
+    tool: 'office.convert',
+    arguments: { fileId }
+  }, access)
+  if (!result.success)
+    return result
+  return result.data.structuredContent
+}
+```
+
+```ts
+import { createServer } from 'node:http'
+import { type MCPServiceAuthorization, type MCPServiceBrokerOptions, ai } from '@h-ai/ai'
+
+function mountTools(options: MCPServiceBrokerOptions) {
+  const result = ai.mcp.services.createBroker(options)
+  if (!result.success)
+    throw new Error(result.error.message)
+  const broker = result.data
+  const server = createServer((req, res) => {
+    void broker.handleRequest(req, res)
+  })
+  return { broker, server }
+}
+
+async function bindManual(broker: ReturnType<typeof mountTools>['broker'], principal: MCPServiceAuthorization['principal'], sessionId: string, signal: AbortSignal) {
+  const result = await broker.bind({
+    principal,
+    taskId: sessionId,
+    signal,
+    tools: [
+      {
+        id: 'manual_search',
+        serviceId: 'manual',
+        tool: 'search_manual',
+        description: 'Search authorized manuals',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' }
+          },
+          required: ['query'],
+          additionalProperties: false
+        },
+      }
+    ]
+  })
+  if (!result.success)
+    throw new Error(result.error.message)
+  return result.data
 }
 ```
 
@@ -1698,19 +2138,56 @@ export async function requestBacklog(rawKey: string) {
 
 メッセージ送信、購読、取り消しは、処理開始時に選択した実行世代に紐付きます。待機中にタスクが次の世代へ進むとプロトコルエラーになり、クライアントは同じタスク ID で再購読できます。ジャーナルには終端状態の領域が確保されます。上限に達した旧ジャーナルでも中断を記録し、購読者に終端状態のタスクを配信できます。
 
+#### 利用例：プロトコルメッセージを作成する
+
+```ts
+import { ai } from '@h-ai/ai'
+
+const message = ai.Message.fromJSON({
+  messageId: 'm1',
+  role: 'ROLE_AGENT',
+  parts: [
+    { text: 'Done' }
+  ]
+})
+const json = ai.Message.toJSON(message)
+const event = ai.AgentEvent.message(message)
+```
+
 <a id="acp"></a>
 
 ### エージェント・作業領域・ACP：`ai.acp`
 
 信頼する主体とエージェント・作業領域を設定してから会話を作り、公開前に承認済みの差分を確認します。
 
+**管理セッションとネイティブセッション**　サーバーで認証した主体から `scoped` を作ります。`scoped.sessions.create/get` の成功データを `managed` と呼び、`status`、`steer` もこのオブジェクトで使います。`ai.acp.sessions` が返すネイティブセッションは入力、ストリーム、終了の契約が異なります。表の `HaiResult` は await 後の値で、ストリームは直接反復します。
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ai.acp.scoped(scope)` | 主体の範囲を固定したエージェント API を作成 | `scope: RunnerScope`。アプリが認証済みの主体からスコープを指定します。 | `plan`; `sessions`; `tasks`; `approvals` | `const agent = ai.acp.scoped(identity)` |
+| `scoped.agents.describe(id)` | 機能を確認 | `id: string` | `HaiResult` · `workerModes`, `protocols`, `nativeResume`, `modelIds`, `environmentIds` | `await scoped.agents.describe(agentId)` |
+| `scoped.plan(request)` | 実行設定を事前確認 | `ACPPlatformRequest` | `HaiResult` · `resolvedMode`, `environmentId`, `resources` | `await scoped.plan(request)` |
+| `scoped.run(request, observer?)` | 1 ターン実行 | `ACPRunRequest`, `ACPRunObserver?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await scoped.run({ ...request, prompt })` |
+| `scoped.sessions.create(request, options?)` | 管理セッションを作成 | `ACPPlatformRequest`, `{ idempotencyKey?, historySummary?, singleTurn?: boolean = false }` | `HaiResult` · `managed` | `await scoped.sessions.create(request)` |
+| `scoped.sessions.get(id)` | 同一主体で再取得 | `id: string` | `HaiResult` · `managed` | `await scoped.sessions.get(sessionId)` |
+| `managed.submit(request)` | 投入して受領記録を保存 | `prompt`, `idempotencyKey`, `context?`, `limits?`, `output?` | `HaiResult<{ taskId, sessionId, status, effectiveOptions }>` | `await managed.submit({ prompt, idempotencyKey })` |
+| `managed.prompt(content, observer?)` | 結果を待つ | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await managed.prompt(prompt)` |
+| `managed.stream(content, options?)` | イベントを逐次取得 | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `AsyncGenerator<RunnerJson>` | `managed.stream(prompt)` |
+| `managed.changeExecution(execution)` | 実行設定の変更を承認 | `acceptNewSession: true`, `historySummary?` | `HaiResult` · `resolvedMode`, `environmentId` | `await managed.changeExecution({ mode: 'task', acceptNewSession: true })` |
+| `managed.close()` | 管理セッションを終了 | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 受理済みターンの受領情報を復元 | `sessionId: string, idempotencyKey: string`。元のセッションと、送信時に使った冪等キーを指定します。 | `HaiResult<{ taskId, status }\|null>`。実行記録が見つからない場合は `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
-| `scoped.elicitations.respond(id, response)` | 認証済みユーザーの入力要求に応答 | `id: string`、応答は `accept`、`decline`、`cancel`。フォームを受け入れる際は `content` を渡せます。 | `HaiResult<void>`。サーバーが所有者、期限、入力値を検証します。 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.tasks.get(id)` | 状態と所有者を確認 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | 再開してカーソルを確認 | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
+| `scoped.tasks.events(id, after?, limit?)` | イベントのみ取得 | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
+| `scoped.tasks.cancel(id)` | 取消を要求 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
+| `scoped.approvals.rules(offset?, limit?)` | 有効なルールを取得 | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
+| `scoped.approvals.revoke(id)` | 対象のルールを取り消す | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
+| `scoped.approvals.respond(approvalId, decision)` | 承認結果を送信 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | 認証済みユーザーの入力要求に応答 | `id: string`、応答は `accept`、`decline`、`cancel`。フォームを受け入れる際は `content` を渡せます。 | `HaiResult<{ id: string, acceptedAt: number }>`。サーバーが所有者、期限、入力値を検証します。 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `session.status()` | 管理セッションを確認 | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
+| `session.steer(command)` | 実行中に指示を追加 | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)`（管理対象のセッション） | ターンの間に許可済みの設定を更新 | `id: string, value: string \| boolean`。Agent が公開した選択肢に対応する値です。 | 最新の設定を含む `HaiResult`。共有セッションの設定は読み取り専用です。 | `await session.setConfigOption("speed", true)` |
 | `ai.acp.agents.list()` | 統合カタログを一覧表示 | 引数なし | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
 | `ai.acp.agents.get(id)` | 項目の登録元と版を取得 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
@@ -1785,8 +2262,6 @@ submit は再読込可能な受付情報、run は今回の結果を待ちます
 以下で CRUD・準備・会話と戻されたハンドルを扱います。主体はサーバー由来です。updateMain/publish はリポジトリを変えるため、文書確認で実際に公開しません。
 
 元のネイティブ履歴は `ai.acp.sessions.resume(id)` で復元します。エージェントの設定は JSON の内容で比較するため、オブジェクトのキーの順番は影響しません。準備中に中断した場合は、信頼できるサーバーがタスクの実行リースを保持し、永続タスク記録で最初のターンが未送信だと確認できたときに限り、`ai.acp.sessions.resume(id, { restartNative: true })` を使えます。元の実行環境が停止し、Git 作業ツリーが有効であれば、新しいネイティブセッションは元のフレームワークのセッション ID、ディレクトリ、ブランチ、ファイルを使用します。最初のターンが送信済み、または送信状況が不明な場合は、既定の復元を使います。
-
-[引数と手順の詳細](ai.md#acp)
 
 <a id="acp-live-text"></a>
 
@@ -1865,6 +2340,99 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 }
 ```
 
+<a id="acp-resume"></a>
+
+#### 切断後の再開
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 削除後に同じキーで再投入すると実行識別子は変わります。旧データは ID と作成日時から算出します。イベントが残っていない場合の最小値は最新連番に 1 を加えた値です。
+
+<a id="acp-replies"></a>
+
+#### ノードの認可と応答の再送
+
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+
+フォーム承諾時には `content` を検証します。URL の承諾時は省略します。受領記録が示すのは応答の受け付けまでです。 [受領記録](../data/ai.ja.md#table-hai-ai-acp-managed-approvals)
+
+サーバーで認証済みの主体とイベントの入力要求 ID を渡し、成功したら受領時刻を記録します。
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { RunnerScope } from '@h-ai/runner'
+
+export async function decline(scope: RunnerScope, id: string) {
+  const scoped = ai.acp.scoped(scope)
+  const reply = await scoped.elicitations.respond(id, { action: 'decline' })
+  if (!reply.success)
+    return reply
+  const receipt: { id: string, acceptedAt: number } = reply.data
+  return receipt
+}
+```
+
+<a id="acp-steer"></a>
+
+#### 実行中に指示を追加する
+
+tasks.get から owner.generation、tasks.eventsPage から executionToken を取得し、`session.steer({ taskId, generation, executionToken, commandId, text })` を呼びます。同じコマンドを再送して配信状態を確認します。内容が違うと競合します。返された taskId で制御タスクを追跡します。コマンドは Runner の保持期間に従います。検索索引は 7 日後に Runner から実行が削除されたことを確認してから消去します。
+
+ネイティブの steer を持つアダプターは配信確認後のみ true を返します。空き制御枠が必要で、`pending_worker_ack` から `injected_native` になります。未対応なら `queued_next_turn` として元の処理の成功後に続行します。取消や通信断の際は続行しません。単一ターンでは予約できません。
+
+#### 利用例：認証済みの主体で実行し受領記録から再開する
+
+```ts
+import type { RunnerScope } from '@h-ai/runner'
+import { ai } from '@h-ai/ai'
+
+async function summarize(identity: RunnerScope, requestId: string) {
+  const agent = ai.acp.scoped(identity)
+  const options = {
+    agentId: 'assistant',
+    execution: { mode: 'auto' as const }
+  }
+  const plan = await agent.plan(options)
+  if (!plan.success)
+    return plan
+  const result = await agent.run({ ...options, prompt: 'リリース確認項目を三つ列挙する', idempotencyKey: requestId })
+  if (!result.success)
+    return result
+  const events = await agent.tasks.events(result.data.taskId, 0, 20)
+  if (!events.success)
+    return events
+  return { result: result.data, events: events.data }
+}
+```
+
+```ts
+import type { RunnerScope } from '@h-ai/runner'
+import { ai } from '@h-ai/ai'
+
+async function continueWork(identity: RunnerScope) {
+  const agent = ai.acp.scoped(identity)
+  const created = await agent.sessions.create({
+    agentId: 'assistant',
+    execution: { mode: 'user' }
+  })
+  if (!created.success)
+    return created
+  const session = created.data
+  const run = async () => {
+    const first = await session.prompt('受け入れ条件を記録する')
+    if (!first.success)
+      return first
+    const switched = await session.changeExecution({ mode: 'task', acceptNewSession: true })
+    if (!switched.success)
+      return switched
+    return await session.prompt('独立した確認表を作る')
+  }
+  return run().finally(async () => {
+    const closed = await session.close()
+    if (!closed.success)
+      throw new Error(closed.error.message)
+  })
+}
+```
+
 <a id="http-contract-extensions"></a>
 
 ### 必要な HTTP 契約を有効にする
@@ -1877,16 +2445,19 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 
 `data` を読み取る前に `result.success` を確認します。`result.error.code` を `HaiAIError.CONTEXT_BUSY.code` などの該当する値と照合します。ストリームは反復中に失敗することがあります。ツール、セッション、タスクが中断したら、再試行前に保存済みの状態を確認します。 [エラーと結果](../../../packages/ai/REFERENCE.md)
 
-### 切断後の再開
+### 初期化漏れと上流エラーを区別する
 
-`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 削除後に同じキーで再投入すると実行識別子は変わります。旧データは ID と作成日時から算出します。イベントが残っていない場合の最小値は最新連番に 1 を加えた値です。
+```ts
+import { HaiAIError, ai } from '@h-ai/ai'
 
-### ノードの認可と応答の再送
-
-任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
-
-### 実行中に指示を追加する
-
-tasks.get から owner.generation、tasks.eventsPage から executionToken を取得し、`session.steer({ taskId, generation, executionToken, commandId, text })` を呼びます。同じコマンドを再送して配信状態を確認します。内容が違うと競合します。返された taskId で制御タスクを追跡します。コマンドは Runner の保持期間に従います。検索索引は 7 日後に Runner から実行が削除されたことを確認してから消去します。
-
-ネイティブの steer を持つアダプターは配信確認後のみ true を返します。空き制御枠が必要で、`pending_worker_ack` から `injected_native` になります。未対応なら `queued_next_turn` として元の処理の成功後に続行します。取消や通信断の際は続行しません。単一ターンでは予約できません。
+const messages = [{ role: 'user' as const, content: 'Hello' }]
+const result = await ai.llm.chat({ messages })
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiAIError.NOT_INITIALIZED.code:
+      break
+    case HaiAIError.API_ERROR.code:
+      break
+  }
+}
+```

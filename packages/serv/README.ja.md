@@ -30,15 +30,14 @@ pnpm add @h-ai/serv @h-ai/api-contract
 
 ## 機能
 
-`serv.storageAssets()` は公開ファイルを読み取り専用で配信し、GET 応答のヘッダーと本文を一度の Storage 読み取りから取得します。
+| 操作               | 入口                         | 詳細                                                                 |
+| ------------------ | ---------------------------- | -------------------------------------------------------------------- |
+| HTTP アプリを構成  | `serv.createApp`             | [使い方](../../docs/usage/function/serv.ja.md#http-app)              |
+| 契約を接続         | `serv.createContractHandler` | [使い方](../../docs/usage/function/serv.ja.md#serv-contract-handler) |
+| ポートを開く       | `serv.listen`                | [使い方](../../docs/usage/function/serv.ja.md#listen-api)            |
+| Fetch ホストに接続 | `serv.toFetch`               | [使い方](../../docs/usage/function/serv.ja.md#fetch-api)             |
 
-[API 一覧](../../docs/usage/function/serv.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
-
-- チャットの返信を逐次表示し、書式の好みを保存し、商品イラストを生成できます。 [ストリーミングチャット](../../docs/usage/function/serv.ja.md#ai-streaming-procedures-api) · [記憶の書き込み](../../docs/usage/function/serv.ja.md#ai-memory-write-procedures-api) · [音声と画像の生成](../../docs/usage/function/serv.ja.md#ai-media-procedures-api)
-- 権限付きの監査担当者に音声チケットを発行し、レポート要約を再生します。 [IAM 音声の組み立て](../../docs/usage/function/serv.ja.md#iam-audio-api)
-- 管理画面にロール権限や API キーの管理、非公開ファイルの中継、支払い注文のクローズを登録できます。 [IAM の管理](../../docs/usage/function/serv.ja.md#iam-management-procedures-api) · [ファイルの中継](../../docs/usage/function/serv.ja.md#storage-transfer-procedures-api) · [支払い注文のクローズ](../../docs/usage/function/serv.ja.md#payment-close-order-procedures-api)
-- 登録した操作ごとに multipart、ファイル、SSE の本文上限を設定します。 [ファイルとストリーミングのルート](../../docs/usage/function/serv.ja.md#http-contract-extensions)
-- `serv.createContractHandler()` で同じ注文 API を Kit にマウントできます。A2A の処理器、アクセスルール、頻度制限を両ホストで共用します。
+[全 API・引数・利用例](../../docs/usage/function/serv.ja.md#api-reference)
 
 ## データ構造
 

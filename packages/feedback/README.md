@@ -22,7 +22,13 @@ pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
 
 ## 功能说明
 
-查看采集现场、提交、读取本人反馈、回复、要求补充信息和标记状态的操作与接口。 [完整流程](../../docs/usage/function/feedback.md#feedback-workflow) · [功能说明](../../docs/usage/function/feedback.md#api-reference)
+| 任务               | 调用入口              | 专节                                                  |
+| ------------------ | --------------------- | ----------------------------------------------------- |
+| 创建反馈并保留编号 | `feedback.submit`     | [用法](../../docs/usage/function/feedback.md#reports) |
+| 补充说明与附件     | `feedback.addMessage` | [用法](../../docs/usage/function/feedback.md#reports) |
+| 更新处理状态       | `feedback.setStatus`  | [用法](../../docs/usage/function/feedback.md#reports) |
+
+[全部接口、参数与示例](../../docs/usage/function/feedback.md#api-reference)
 
 ## 数据结构
 

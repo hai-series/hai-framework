@@ -1,10 +1,10 @@
 # @h-ai/crypto 設定
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.ja.md)
+
+[最小例](../function/crypto.ja.md#quick-start) · [API 一覧](../function/crypto.ja.md#api-reference) · [データ構造](../data/crypto.ja.md) · [設定項目と担当](#configuration-fields)
+
 <a id="crypto-の設定ファイル"></a>
-
-[中国語](crypto.md) · [English](crypto.en.md)
-
-[設定手冊](README.ja.md) · [API リファレンス](../function/crypto.ja.md) · [データ構造](../data/crypto.ja.md)
 
 <a id="configuration-entry"></a>
 

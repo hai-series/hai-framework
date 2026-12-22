@@ -5,7 +5,34 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-export function readmeIssues(content) {
+const moduleSections = {
+  '': [
+    '快速开始',
+    '配置清单',
+    '功能说明',
+    '数据结构',
+    '开发测试',
+    '许可证',
+  ],
+  '.en': [
+    'Quick Start',
+    'Configuration Reference',
+    'Features',
+    'Data Structures',
+    'Development and Testing',
+    'License',
+  ],
+  '.ja': [
+    'クイックスタート',
+    '設定一覧',
+    '機能',
+    'データ構造',
+    '開発とテスト',
+    'ライセンス',
+  ],
+}
+
+export function readmeIssues(content, path = '') {
   const headings = []
   const lines = content.split(/\r?\n/)
   let fence
@@ -41,6 +68,29 @@ export function readmeIssues(content) {
   }
   const seen = new Set()
   const sections = headings.filter(({ title }) => title.startsWith('## '))
+  const module = /^packages\/([\w-]+)\/README(\.en|\.ja)?\.md$/.exec(path)
+  if (module) {
+    const [, name, locale = ''] = module
+    const expected = moduleSections[locale]
+    if (sections.length !== expected.length || sections.some(({ title }, index) => title !== `## ${expected[index]}`))
+      issues.push(`Expected module sections: ${expected.join(' / ')}`)
+    for (const [section, anchor] of [
+      [0, 'module-dependencies'],
+      [0, 'quick-start'],
+      [2, 'api-reference'],
+    ]) {
+      const target = `../../docs/usage/function/${name}${locale}.md#${anchor}`
+      if (!lines.slice(sections[section]?.index, sections[section + 1]?.index).join('\n').includes(`](${target})`))
+        issues.push(`Missing ${target} in ${expected[section]}`)
+    }
+  }
+  const entry = /^(?:packages\/[\w-]+\/)?README(\.en|\.ja)?\.md$/.exec(path)
+  if (entry) {
+    for (const [, target, suffix] of content.matchAll(/\]\(((?:\.\.\/)*docs\/usage\/[\w/-]+(\.en|\.ja)?\.md)(?:#[^)]*)?\)/g)) {
+      if (suffix !== entry[1])
+        issues.push(`Link to the same manual language: ${target}`)
+    }
+  }
   const development = sections.findIndex(({ title }) => /^##\s+(?:二次开发|开发测试|Development(?: and testing)?|開発(?:とテスト)?)$/i.test(title))
   if (development >= 0 && sections.slice(development + 1).some(heading => !licenses.includes(heading)))
     issues.push('Place feature sections before development/testing')
@@ -62,7 +112,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ], { encoding: 'utf8' }).split(/\r?\n/)),
   ]
     .filter(path => /(?:^|\/)README(?:\.[\w-]+)?\.md(?:\.hbs)?$/i.test(path) && existsSync(path))
-  const failures = paths.flatMap(path => readmeIssues(readFileSync(path, 'utf8')).map(issue => `${path}: ${issue}`))
+  const failures = paths.flatMap(path => readmeIssues(readFileSync(path, 'utf8'), path).map(issue => `${path}: ${issue}`))
   process.stdout.write(failures.length
     ? `${failures.join('\n')}\n`
     : `README structure valid: ${paths.length} files\n`)

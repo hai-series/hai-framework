@@ -1,8 +1,10 @@
 # @h-ai/kit 数据结构
 
-[English](kit.en.md) · [日本語](kit.ja.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.md)
 
-[数据结构索引](README.md) · [模块配置](../configuration/kit.md) · [功能说明](../function/kit.md) · [订单运营台教程](../getting-started/kit.md)
+[最小接入](../function/kit.md#quick-start) · [接口参考](../function/kit.md#api-reference) · [配置](../configuration/kit.md)
+
+[订单运营台教程](../getting-started/kit.md)
 
 订单运营台读取报表时，Kit 把已验证的审计员身份和请求编号交给 SvelteKit 的服务端页面和接口。合作方调用外部报表时，启用的限流存储会记录访问次数。
 

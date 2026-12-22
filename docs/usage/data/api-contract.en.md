@@ -1,8 +1,8 @@
 # @h-ai/api-contract Data Structures
 
-[简体中文](api-contract.md) · [日本語](api-contract.ja.md)
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/api-contract.en.md) · [API reference](../function/api-contract.en.md)
+[Quick start](../function/api-contract.en.md#quick-start) · [API reference](../function/api-contract.en.md#api-reference) · [Configuration](../configuration/api-contract.en.md)
 
 An API contract defines HTTP operations and their request and response schemas in shared code. The server uses these definitions to implement endpoints. The client uses them to determine what to send and what to read. For example, a file detail page sends an object key and reads the file size, media type and last modification time.
 

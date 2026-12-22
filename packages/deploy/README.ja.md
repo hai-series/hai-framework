@@ -26,13 +26,13 @@ pnpm add -D @h-ai/deploy
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/deploy.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作               | 入口                          | 詳細                                                            |
+| ------------------ | ----------------------------- | --------------------------------------------------------------- |
+| プロジェクトを識別 | `deploy.scan`                 | [使い方](../../docs/usage/function/deploy.ja.md#lifecycle)      |
+| 計画と配布物を確認 | `deploy.createDeploymentPlan` | [使い方](../../docs/usage/function/deploy.ja.md#read-only-plan) |
+| アプリをデプロイ   | `deploy.deployApp`            | [使い方](../../docs/usage/function/deploy.ja.md#delivery)       |
 
-CLI ビルド受領書を共有し、保存した配置 ID から段階的に公開と検証を行えます。 [段階的な公開手順](../../docs/usage/function/deploy.ja.md#programmatic-release-verification)
-
-適用前に読み取り専用の計画を確認できます。SSH 配置では展開前にアーカイブを検証し、Vercel では準備完了、ビルド中、失敗を区別します。 [読み取り専用の計画](../../docs/usage/function/deploy.ja.md#read-only-plan)
-
-Docker または Podman への配備に成功すると、配備ルートのスクリプトでコンテナの起動・停止・再起動と、状態やログの確認ができます。 [ターゲットのリリースファイル](../../docs/usage/data/deploy.ja.md#remote-records)
+[全 API・引数・利用例](../../docs/usage/function/deploy.ja.md#api-reference)
 
 ## データ構造
 

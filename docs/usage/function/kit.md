@@ -1,12 +1,16 @@
 # @h-ai/kit 功能说明
 
-[English](kit.en.md) · [日本語](kit.ja.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/kit.md) · [数据结构](../data/kit.md)
+
+[在服务端解析会话](#hooks) · [判断页面能否显示按钮](#kit-guard) · [统一处理端点错误](#kit-handler)
 
 在 SvelteKit 中使用 `kit` 组合处理请求的 hooks、编写 API 路由和创建同源 HTTP 客户端。根入口会按服务端或浏览器选择可用功能。需要 Node 部署适配器、传输加密中间件或 A2A 接入时，见下文对应的导入路径。
 
 SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和访问控制由服务端执行。浏览器可以创建同源客户端和绑定登录表单的操作。
 
-[模块 README](../../../packages/kit/README.md) · [订单运营台教程](../getting-started/kit.md) · [配置清单](../configuration/kit.md) · [数据结构](../data/kit.md) · [前后端接入](../development/frontend-backend.md)
+[订单运营台教程](../getting-started/kit.md) · [前后端接入](../development/frontend-backend.md)
 
 <a id="module-dependencies"></a>
 
@@ -136,6 +140,20 @@ export const handle = kit.createHandle({
 ### `kit.createHandle()`
 
 `kit.createHandle()` 返回需要从 `src/hooks.server.ts` 导出的服务端 Hook。在此配置会话、访问规则和限流。单个 API 端点的错误响应由 [`kit.handler()`](#kit-handler) 处理。
+
+后面的授权示例会读取 `event.locals.session`。在启用 IAM 的模板中，`src/app.d.ts` 已包含下列声明。已有项目请将 `session` 合并到 `App.Locals`，并在 Hook 中启用会话解析。类型声明本身不会创建会话。
+
+```ts
+declare global {
+  namespace App {
+    interface Locals {
+      session?: import('@h-ai/kit').SessionData
+    }
+  }
+}
+
+export {}
+```
 
 #### 接口清单
 
@@ -391,7 +409,8 @@ import { z } from 'zod'
 const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
 
 export const POST = kit.handler(async ({ locals, request }) => {
-  kit.guard.require(locals.session, 'orders:write')
+  const session = locals.session
+  kit.guard.require(session && { ...session }, 'orders:write')
   const input = await kit.validate.body(request, PreviewInputSchema)
   return kit.response.ok({ preview: input })
 })
@@ -503,6 +522,8 @@ assert.equal((await missing.json()).error.code, HaiCommonError.NOT_FOUND.code)
 
 ### `kit.guard`
 
+用 `const session = locals.session` 读取服务端验证后的会话。守卫要求的 `SessionLike` 带字符串索引签名，模板中的 `SessionData` 没有这个签名。`session && { ...session }` 将已验证的字段复制到普通对象，未登录时仍传 `undefined`。
+
 `kit.guard.require()` 检查 IAM 验证过的 `locals.session.permissions`。没有会话时抛 401，缺少权限时抛 403。`requirePermission()` 依次调用 `assertPermission()` 和 `matchPermission()`。角色与资源归属按应用需要单独检查。 [实现位置](../../../packages/kit/src/guards/kit-permission.ts)
 
 #### 接口清单
@@ -510,13 +531,13 @@ assert.equal((await missing.json()).error.code, HaiCommonError.NOT_FOUND.code)
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
 | `kit.guard.check(session, permission)` | 检查权限 | 必填 `session` 为当前会话，可为 `null`。必填 `permission` 是所需权限标识。 | `boolean` | `kit.guard.check(session, "orders:read")` |
-| `kit.guard.require(session, permission)` | 要求权限 | 必填 `session` 为当前会话，可为 `null`。必填 `permission` 是所需权限标识。 | `void; denied access throws Response` | `kit.guard.require(session, "orders:write")` |
-| `kit.guard.requireSensitive(iam, event, operation)` | 确认操作用途 | 必填已初始化的 `iam`、当前请求事件 `event` 和服务端登记的操作标识 `operation`。 | `Promise<void>; invalid proof throws Response` | `kit.guard.requireSensitive(iam, event, "orders.approve")` |
+| `kit.guard.require(session, permission)` | 要求权限 | 必填 `session` 为当前会话，可为 `null`。必填 `permission` 是所需权限标识。 | `void`。拒绝时抛出 `Response` | `kit.guard.require(session, "orders:write")` |
+| `kit.guard.requireSensitive(iam, event, operation)` | 确认操作用途 | 必填已初始化的 `iam`、当前请求事件 `event` 和服务端登记的操作标识 `operation`。 | `Promise<void>`。凭据无效时抛出 `Response` | `kit.guard.requireSensitive(iam, event, "orders.approve")` |
 | `@h-ai/kit` 的 `kit.guard.matchPermission(required, userPermissions)` | 按通配符匹配前端展示权限 | 必填 `required` 权限代码与可信会话的 `userPermissions` 代码数组。 | `boolean` | `kit.guard.matchPermission('reports:read', ['reports:read'])` |
 
 #### 场景：只允许具备读报告权限的审计员查看报告
 
-在报告路由先执行 kit.guard.require(locals.session, 'reports:read')，再按应用规则检查 locals.session 中的 auditor 角色和资源归属。
+在报告路由先执行 `kit.guard.require(session && { ...session }, 'reports:read')`，再按应用规则检查 locals.session 中的 auditor 角色和资源归属。
 
 #### 场景：按报告权限决定是否显示链接
 
@@ -547,7 +568,8 @@ import { kit } from '@h-ai/kit'
 
 export const POST = kit.handler(async (event) => {
   // 先校验 audit:backup 权限，匿名或越权直接拒绝。
-  kit.guard.require(event.locals.session, 'audit:backup')
+  const session = event.locals.session
+  kit.guard.require(session && { ...session }, 'audit:backup')
   // 核验短期单次凭据对应 audit.backup，失败会抛公开错误响应。
   await kit.guard.requireSensitive(iam, event, 'audit.backup')
   // 校验备份输入并执行归档。将当前请求的取消信号交给 Audit。
@@ -949,10 +971,12 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 订单运营台部署在 `/console`，用共享契约的 `GET /orders/status` 为审计员提供订单状态。在已有 Hook 中保留认证和访问策略，按下列方式挂载契约。示例从本地模块导入[共享契约示例](#kit-contract)中的 `contract` 和 `procedures`。
 
 ```ts
+import { resolve } from '$app/paths'
 // src/hooks.server.ts
 import { serv } from '@h-ai/serv'
 import { contract, procedures } from './lib/server/orders-contract.js'
 
+const base = resolve('/').replace(/\/$/, '')
 const reports = serv.createContractHandler({
   contract,
   procedures,
@@ -983,6 +1007,7 @@ kit.client.installBrowserTransport(untrack(() => data.kitConfig), {
 门户已有一个 `metrics` 中间件，负责记录每次请求的总耗时。将上一个场景中初始化的 Crypto、密钥环、密钥登记存储与路径配置合成 `TransportEncryptionConfig`，并设 `enabled: true`。把测量中间件放在加密层外面，这样测量范围同时包含协商、解密和业务处理。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { type Middleware, type TransportEncryptionConfig, kit } from '@h-ai/kit'
 
 export function createMeasuredPortalHandle(metrics: Middleware, config: TransportEncryptionConfig) {

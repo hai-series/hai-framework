@@ -10,7 +10,7 @@
 
 CLI が生成するサーバープロジェクトでは、環境変数を読み込んでから `core.init()` で `config/` を読み取ります。たとえば `config/_db.yml` は `db` として登録され、アプリが設定を `reldb.init()` に渡すとデータベースに接続します。ビルドとデプロイのコマンドは `hai.json` から設定を読み込みます。
 
-設定元の優先順位は、高い順にプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` です。Core は `HAI_*` で YAML を上書きし、残ったプレースホルダーを展開して検証します。ブラウザー用コードに組み込まれる値を変更したら、フロントエンドを再ビルドします。運用時の再起動、再読み込み、既定値は対象モジュールのページで確認できます。[設定の読み込みと上書き](runtime.md#配置从哪里来)
+設定元の優先順位は、高い順にプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` です。Core は `HAI_*` で YAML を上書きし、残ったプレースホルダーを展開して検証します。ブラウザー用コードに組み込まれる値を変更したら、フロントエンドを再ビルドします。運用時の再起動、再読み込み、既定値は対象モジュールのページで確認できます。[設定の読み込みと上書き](runtime.ja.md#sources)
 
 <a id="既定値と設定例"></a>
 <a id="設定変更の確認手順"></a>
@@ -21,14 +21,14 @@ CLI が生成するサーバープロジェクトでは、環境変数を読み�
 
 | 分野 | 主な設定場所 |
 | --- | --- |
-| [起動・ログ・ライフサイクル](runtime.md) | `_core.yml`、dotenv、アプリ起動コード |
-| [データベース・キャッシュ・ファイル・テキスト](data.md) | `_db.yml`、`_cache.yml`、`_storage.yml`、`_ai.yml.knowledge` |
-| [ID・セッション・認可](identity.md) | `_iam.yml`、[セッションの期限と上限](iam.ja.md#session) |
-| [HTTP・クライアント・通信](http.md) | `_serv.yml`、`_kit.yml`、[リクエストのアクセスポリシー](request-access.md) |
+| [起動・ログ・ライフサイクル](runtime.ja.md) | `_core.yml`、dotenv、アプリ起動コード |
+| [データベース・キャッシュ・ファイル・テキスト](data.ja.md) | `_db.yml`、`_cache.yml`、`_storage.yml`、`_ai.yml.knowledge` |
+| [ID・セッション・認可](identity.ja.md) | `_iam.yml`、[セッションの期限と上限](iam.ja.md#session) |
+| [HTTP・クライアント・通信](http.ja.md) | `_serv.yml`、`_kit.yml`、[リクエストのアクセスポリシー](request-access.ja.md) |
 | [AI モデルとナレッジベース](ai.ja.md) | `_ai.yml`、`_vecdb.yml`、明示的に設定するストア |
-| [フィードバック・通知・監査・ジョブ](operations.md) | `_feedback.yml`、`_reach.yml`、`_audit.yml`、`_scheduler.yml` |
-| [画面・決済・デバイス](experience.md) | `_payment.yml`、`capacitor.config.ts`、ネイティブプロジェクトの設定 |
-| [ビルド・デプロイ・復旧](delivery.md) | `hai.json` の `build` と `deploy`、`PUBLIC_BASE_PATH`、[Web サイトのサブディレクトリ](delivery.md#网站部署在子目录) |
+| [フィードバック・通知・監査・ジョブ](operations.ja.md) | `_feedback.yml`、`_reach.yml`、`_audit.yml`、`_scheduler.yml` |
+| [画面・決済・デバイス](experience.ja.md) | `_payment.yml`、`capacitor.config.ts`、ネイティブプロジェクトの設定 |
+| [ビルド・デプロイ・復旧](delivery.ja.md) | `hai.json` の `build` と `deploy`、`PUBLIC_BASE_PATH`、[Web サイトのサブディレクトリ](delivery.ja.md#subpath) |
 
 <a id="modules"></a>
 

@@ -1,6 +1,8 @@
 # @h-ai/iam 設定
 
-[简体中文](iam.md) · [English](iam.en.md) · [設定ガイド](README.ja.md) · [API リファレンス](../function/iam.ja.md) · [データ構造](../data/iam.ja.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.ja.md)
+
+[最小例](../function/iam.ja.md#quick-start) · [API 一覧](../function/iam.ja.md#api-reference) · [データ構造](../data/iam.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -10,7 +12,7 @@ IAM を有効にした生成プロジェクトでは、サーバーのワーク�
 
 本番環境で IAM を初めて起動する前に、共有 Redis に権限読み取りキャッシュの世代を初期化します。[初期化と復旧手順](../data/iam.ja.md#iam-read-cache-recovery)
 
-Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個別変数で上書きします。同じ設定元ではオブジェクト全体を適用してから個別の項目を適用します。例えば `HAI_IAM_SESSION_MAXAGE=1800` は `session.maxAge` を 1800 秒に設定します。その後、残っている `${VAR}` を展開し、型を検証します。プロセスの環境変数は環境ファイルより優先されます。LDAP のバインド資格情報はサーバーの非公開環境に保存します。[設定元と優先順位（中国語）](runtime.md#配置从哪里来)
+Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個別変数で上書きします。同じ設定元ではオブジェクト全体を適用してから個別の項目を適用します。例えば `HAI_IAM_SESSION_MAXAGE=1800` は `session.maxAge` を 1800 秒に設定します。その後、残っている `${VAR}` を展開し、型を検証します。プロセスの環境変数は環境ファイルより優先されます。LDAP のバインド資格情報はサーバーの非公開環境に保存します。[設定元と優先順位（中国語）](runtime.ja.md#sources)
 
 `iam.init()` のスキーマ検証に失敗すると `CONFIG_ERROR` が返ります。`error.ext.fields` で該当項目のパスを、サーバーログの `issues` 配列でエラーの詳細を確認できます。ブラウザーは 初期化済みクライアントの `client.iam.auth.publicConfig()` を通じて、利用可能なログイン方式と画面用設定を取得します。保護されたルートでは引き続きホストがセッションと権限を確認します。[公開設定と認証](../function/iam.ja.md#authentication)
 
@@ -187,7 +189,7 @@ loginAccess:
     - { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
 ```
 
-平日の午前中に許可された接続元からログインします。拒否された接続元や時間帯の外で再度試すと、`LOGIN_ACCESS_DENIED` が返ります。同じテストアカウントで境界も確認します。この例の時間帯は 09:00 を含み、18:00 を含みません。[ログインとホストのアクセスポリシー（中国語）](identity.md)
+平日の午前中に許可された接続元からログインします。拒否された接続元や時間帯の外で再度試すと、`LOGIN_ACCESS_DENIED` が返ります。同じテストアカウントで境界も確認します。この例の時間帯は 09:00 を含み、18:00 を含みません。[ログインとホストのアクセスポリシー（中国語）](identity.ja.md)
 
 ### `reauthentication`
 

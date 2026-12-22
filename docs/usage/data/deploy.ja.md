@@ -1,8 +1,8 @@
 # @h-ai/deploy データ構造
 
-[简体中文](deploy.md) · [English](deploy.en.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/deploy.ja.md) · [API リファレンス](../function/deploy.ja.md)
+[最小例](../function/deploy.ja.md#quick-start) · [API 一覧](../function/deploy.ja.md#api-reference) · [設定](../configuration/deploy.ja.md)
 
 ビルド機は `buildId` でエクスポートしたイメージのバッチを識別します。パッケージの作成時には、選んだ環境用の `deploymentId` を発行します。ターゲットはこの ID をステップログ、結果、リリースディレクトリの名前に使います。同じ `buildId` から複数のパッケージを作成できます。配布前はビルド ID で成果物を検査し、実行や回復の確認にはデプロイ ID を使います。
 

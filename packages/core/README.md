@@ -24,11 +24,13 @@ pnpm add @h-ai/core
 
 ## 功能说明
 
-[查 API 清单](../../docs/usage/function/core.md#api-reference)，包含调用入口、输入、返回值和用法。
+| 任务           | 调用入口           | 专节                                                       |
+| -------------- | ------------------ | ---------------------------------------------------------- |
+| 读取并校验配置 | `core.config.load` | [用法](../../docs/usage/function/core.md#config-api)       |
+| 记录业务事件   | `core.logger.info` | [用法](../../docs/usage/function/core.md#logging-api)      |
+| 返回成功数据   | `core.ok`          | [用法](../../docs/usage/function/core.md#business-results) |
 
-日志会遮蔽带标签的会话 ID、访问密钥和 S3 签名凭据。未标注的秘密值需要由调用方指定。
-
-日志上下文中的合法 JSON 对象/数组字符串会展开后脱敏，输出与日志观察器使用同一结构。用法与限制见[记录日志](../../docs/usage/function/core.md#logging-api)。
+[全部接口、参数与示例](../../docs/usage/function/core.md#api-reference)
 
 <a id="应用启动与关闭"></a>
 

@@ -10,7 +10,7 @@ Find the files and environment variables an application reads, their field defau
 
 A CLI-generated server project loads environment variables before calling `core.init()` to read `config/`. For example, `config/_db.yml` is registered as `db`. A database connection opens when the application passes that configuration to `reldb.init()`. Build and deployment commands read settings from `hai.json`.
 
-The process environment takes precedence, followed by `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env` in that order. Core applies `HAI_*` overrides to YAML, expands remaining placeholders, and validates the result. Rebuild the frontend when changing a value compiled into browser code. See the relevant module page for runtime restart and reload behavior and defaults. [Loading and override rules](runtime.md#配置从哪里来)
+The process environment takes precedence, followed by `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env` in that order. Core applies `HAI_*` overrides to YAML, expands remaining placeholders, and validates the result. Rebuild the frontend when changing a value compiled into browser code. See the relevant module page for runtime restart and reload behavior and defaults. [Loading and override rules](runtime.en.md#sources)
 
 <a id="defaults-and-examples"></a>
 <a id="check-a-configuration-change"></a>
@@ -21,14 +21,14 @@ An omitted field uses its schema or implementation default. A value already writ
 
 | Area | Where to look |
 | --- | --- |
-| [Startup, logging, and lifecycle](runtime.md) | `_core.yml`, dotenv, application startup code |
-| [Databases, caches, files, and text](data.md) | `_db.yml`, `_cache.yml`, `_storage.yml`, `_ai.yml.knowledge` |
-| [Identity, sessions, and authorization](identity.md) | `_iam.yml`, including [session limits and deadlines](iam.en.md#session) |
-| [HTTP, clients, and transport](http.md) | `_serv.yml`, `_kit.yml`, [request access policies](request-access.md) |
+| [Startup, logging, and lifecycle](runtime.en.md) | `_core.yml`, dotenv, application startup code |
+| [Databases, caches, files, and text](data.en.md) | `_db.yml`, `_cache.yml`, `_storage.yml`, `_ai.yml.knowledge` |
+| [Identity, sessions, and authorization](identity.en.md) | `_iam.yml`, including [session limits and deadlines](iam.en.md#session) |
+| [HTTP, clients, and transport](http.en.md) | `_serv.yml`, `_kit.yml`, [request access policies](request-access.en.md) |
 | [AI models and knowledge bases](ai.en.md) | `_ai.yml`, `_vecdb.yml`, explicitly configured stores |
-| [Feedback, notifications, audit, and jobs](operations.md) | `_feedback.yml`, `_reach.yml`, `_audit.yml`, `_scheduler.yml` |
-| [Pages, payments, and devices](experience.md) | `_payment.yml`, `capacitor.config.ts`, native project settings |
-| [Build, deployment, and recovery](delivery.md) | `build` and `deploy` in `hai.json`, `PUBLIC_BASE_PATH`, [website subdirectory](delivery.md#网站部署在子目录) |
+| [Feedback, notifications, audit, and jobs](operations.en.md) | `_feedback.yml`, `_reach.yml`, `_audit.yml`, `_scheduler.yml` |
+| [Pages, payments, and devices](experience.en.md) | `_payment.yml`, `capacitor.config.ts`, native project settings |
+| [Build, deployment, and recovery](delivery.en.md) | `build` and `deploy` in `hai.json`, `PUBLIC_BASE_PATH`, [website subdirectory](delivery.en.md#subpath) |
 
 <a id="modules"></a>
 

@@ -1,6 +1,10 @@
 # @h-ai/vecdb API Reference
 
-[Chinese source](vecdb.md) · [Configuration](../configuration/vecdb.en.md) · [Data structures](../data/vecdb.en.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/vecdb.en.md) · [Data structures](../data/vecdb.en.md)
+
+[Choose dimensions and metric](#collections) · [Upsert a vector with metadata](#vectors)
 
 <a id="module-dependencies"></a>
 
@@ -70,7 +74,6 @@ finally {
 ```
 
 Look for `id: "doc-1"` and `metadata.source: "wiki"` in the output. Higher scores indicate a closer match. Repeat with `minScore: 1` to see an empty hit array for this query.
-
 
 <a id="features"></a>
 

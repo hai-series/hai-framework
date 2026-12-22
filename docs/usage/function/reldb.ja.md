@@ -1,8 +1,10 @@
 # @h-ai/reldb API リファレンス
 
-<!-- translation: partial -->
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.ja.md)
 
-[原文（中国語）](reldb.md) · [設定](../configuration/reldb.ja.md) · [データ構造](../data/reldb.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/reldb.ja.md) · [データ構造](../data/reldb.ja.md)
+
+[注文テーブルを作成](#schema) · [ページ単位で取得](#sql) · [結果に応じて確定またはロールバック](#transactions)
 
 <a id="module-dependencies"></a>
 
@@ -71,17 +73,15 @@ finally {
 
 出力は `{"total":1,"items":[{"id":1,"name":"Ada"}]}` です。切断後にインメモリデータベースは解放されます。型付きリポジトリーは[業務テーブルの CRUD](#repositories)を参照してください。
 
-
 <a id="機能"></a>
 
 <a id="api-reference"></a>
 
 ## API リファレンス
 
-各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。引数の詳細な既定値と高度な制約は中国語の対応節を参照してください。
+各節では個別のインターフェースを列挙し、その後に作業の流れを説明します。入力欄は呼び出し例、出力欄は成功時のデータです。`HaiResult` は `success` を確認してから `data` を読みます。
 
 モジュールの import は入門例と同じです。SQL と構造の操作は初期化成功後、終了前に実行します。ページングと識別子のツールは単独で利用できます。各呼び出しで HaiResult.success を確認し、失敗時は元の結果を返し、成功時だけ data を読みます。関数宣言のない例はアプリの非同期業務関数内の断片です。独立したテストデータと明示した後片付けを使います。
-
 
 <a id="connection"></a>
 
@@ -100,10 +100,6 @@ SQLite、PostgreSQL、MySQL のいずれかに接続した後、`prepareSchema` 
 #### 利用例：接続と終了
 
 既存の接続がある場合、新しい設定がスキーマ検証または共有データベースの要件を満たさなければ、`init()` は設定エラーを返し、既存の接続は使用できます。設定が検証に通ると接続を置き換えます。新しい接続に失敗した場合は初期化をやり直します。
-
-未翻訳：SQL、JSON、トランザクション、リポジトリの各メソッドの例。[中国語の該当節](reldb.md#api-reference)を参照してください。
-
-[引数と手順の詳細](reldb.md#connection)
 
 <a id="prepare-schema"></a>
 
@@ -137,6 +133,17 @@ if (!removed.success)
 ```
 
 テーブルの作成後に読み取りが失敗すると、PostgreSQL は作成をロールバックします。SQLite と MySQL ではテーブルが既にコミットされている場合があるため、失敗結果を確認して各バックエンドの規則に従って処理します。
+
+#### 利用例：接続終了時の結果を確認する
+
+```ts
+const closed = await reldb.close()
+if (!closed.success) {
+  const retried = await reldb.close()
+  if (!retried.success)
+    throw new Error(retried.error.message)
+}
+```
 
 <a id="schema"></a>
 
@@ -227,8 +234,6 @@ if (!rawResult.success)
 
 新しい demo_ テーブルと索引を使います。schemaColumns は実際の列名です。raw は信頼する SQL だけに使い、DDL のトランザクション対応は DB ごとに確認します。
 
-[引数と手順の詳細](reldb.md#schema)
-
 <a id="sql"></a>
 
 ### パラメーター付き SQL とページング：`reldb.sql`・`reldb.pagination`
@@ -308,8 +313,6 @@ getResult.data // null
 ```
 
 o1 はバインド値です。get の null は正常な該当なし、query は配列、batch は業務データなしです。識別子を値パラメーターにしません。
-
-[引数と手順の詳細](reldb.md#sql)
 
 <a id="pagination-utils"></a>
 
@@ -451,7 +454,110 @@ const changed = await reldb.tx.wrapResult(tx =>
 if (!changed.success) throw new Error(changed.error.message)
 ```
 
-[引数と手順の詳細](reldb.md#transactions)
+#### 利用例：複数の書き込みをまとめて確定する
+
+```ts
+const result = await reldb.tx.wrap(async (tx) => {
+  for (const name of ['Alice', 'Bob']) {
+    const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', [name])
+    if (!inserted.success)
+      throw new Error(inserted.error.message, { cause: inserted.error })
+  }
+  return 'ok'
+})
+```
+
+#### 利用例：業務エラーを維持して明示的に確定する
+
+```ts
+const txResult = await reldb.tx.begin()
+if (!txResult.success)
+  return txResult
+const tx = txResult.data
+try {
+  for (const name of ['Alice', 'Bob']) {
+    const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', [name])
+    if (!inserted.success) {
+      const rolledBack = await tx.rollback()
+      return rolledBack.success ? inserted : rolledBack
+    }
+  }
+  return await tx.commit()
+}
+catch (error) {
+  const rolledBack = await tx.rollback()
+  if (!rolledBack.success)
+    return rolledBack
+  throw error
+}
+```
+
+#### 利用例：試した書き込みを取り消す
+
+```ts
+const txResult = await reldb.tx.begin()
+if (!txResult.success)
+  throw new Error(txResult.error.message, { cause: txResult.error })
+const tx = txResult.data
+const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', ['Alice'])
+const rolledBack = await tx.rollback()
+if (!inserted.success && !rolledBack.success)
+  throw new AggregateError([inserted.error, rolledBack.error], rolledBack.error.message)
+if (!inserted.success)
+  throw new Error(inserted.error.message, { cause: inserted.error })
+if (!rolledBack.success)
+  throw new Error(rolledBack.error.message, { cause: rolledBack.error })
+```
+
+#### 利用例：同じトランザクション内で一括保存とページ検索を行う
+
+```ts
+await reldb.tx.wrap(async (tx) => {
+  const inserted = await tx.batch([
+    {
+      sql: 'INSERT INTO users (name) VALUES (?)',
+      params: ['Alice']
+    },
+    {
+      sql: 'INSERT INTO users (name) VALUES (?)',
+      params: ['Bob']
+    },
+  ])
+  if (!inserted.success)
+    throw new Error(inserted.error.message, { cause: inserted.error })
+
+  const page = await tx.queryPage<{ id: number, name: string }>({
+    sql: 'SELECT id, name FROM users ORDER BY id',
+    pagination: { page: 1, pageSize: 10 },
+  })
+  if (!page.success)
+    throw new Error(page.error.message, { cause: page.error })
+  return page.data
+})
+```
+
+#### 利用例：リポジトリをトランザクションに結び付ける
+
+```ts
+const userCrud = reldb.crud.table<{ id: number, name: string, email: string }>({
+  table: 'users', idColumn: 'id', dbType: 'sqlite',
+  select: ['id', 'name', 'email'], createColumns: ['name', 'email'], updateColumns: ['name', 'email'],
+})
+await reldb.tx.wrap(async (tx) => {
+  const created = await userCrud.create({ name: 'Alice', email: 'alice@example.com' }, tx)
+  if (!created.success)
+    throw new Error(created.error.message, { cause: created.error })
+  if (created.data.lastInsertRowid === undefined)
+    throw new Error('Insert did not return an ID')
+  const updated = await userCrud.updateById(created.data.lastInsertRowid, { name: 'Alice Smith' }, tx)
+  if (!updated.success)
+    throw new Error(updated.error.message, { cause: updated.error })
+  const user = await userCrud.findById(created.data.lastInsertRowid, tx)
+  if (!user.success)
+    throw new Error(user.error.message, { cause: user.error })
+  return user.data
+})
+```
 
 <a id="repositories"></a>
 
@@ -516,7 +622,187 @@ ID `r1` と `r2` がある場合、`findAll({ orderBy: "id ASC", offset: 1 })` �
 
 以下の完全な定義から、インスタンスの入力・行・ページ・件数・該当なしを確認できます。独自実装には BaseReldbCrudRepository を使えます。
 
-[引数と手順の詳細](reldb.md#repositories)
+#### 利用例：同じレコードで登録、照会、更新、削除を試す
+
+```ts
+const createTableResult = await reldb.ddl.createTable('demo_repository', {
+  id: { type: 'TEXT', primaryKey: true },
+  name: { type: 'TEXT', notNull: true },
+})
+if (!createTableResult.success)
+  return createTableResult
+const repository = reldb.crud.table<{ id: string, name: string }>({
+  table: 'demo_repository', idColumn: 'id', dbType: 'sqlite',
+  select: ['id', 'name'], createColumns: ['id', 'name'], updateColumns: ['name'],
+})
+const createResult = await repository.create({ id: 'r1', name: 'Ada' })
+if (!createResult.success)
+  return createResult
+createResult.data.changes
+const createManyResult = await repository.createMany([{ id: 'r2', name: 'Lin' }])
+if (!createManyResult.success)
+  return createManyResult
+const createOrUpdateResult = await repository.createOrUpdate({ id: 'r1', name: 'Ada v2' })
+if (!createOrUpdateResult.success)
+  return createOrUpdateResult
+createOrUpdateResult.data.changes
+const findByIdResult2 = await repository.findById('r1')
+if (!findByIdResult2.success)
+  return findByIdResult2
+findByIdResult2.data
+const getByIdResult = await repository.getById('r1')
+if (!getByIdResult.success)
+  return getByIdResult
+getByIdResult.data
+const findAllResult = await repository.findAll({ orderBy: 'id ASC' })
+if (!findAllResult.success)
+  return findAllResult
+findAllResult.data.length
+const findPageResult = await repository.findPage({ orderBy: 'id ASC', pagination: { page: 1, pageSize: 10 } })
+if (!findPageResult.success)
+  return findPageResult
+findPageResult.data.total
+const countResult = await repository.count()
+if (!countResult.success)
+  return countResult
+countResult.data
+const existsResult = await repository.exists({ where: 'name = ?', params: ['Lin'] })
+if (!existsResult.success)
+  return existsResult
+existsResult.data
+const existsByIdResult = await repository.existsById('r2')
+if (!existsByIdResult.success)
+  return existsByIdResult
+existsByIdResult.data
+const updateByIdResult = await repository.updateById('r1', { name: 'Ada v3' })
+if (!updateByIdResult.success)
+  return updateByIdResult
+updateByIdResult.data.changes
+const deleteByIdResult = await repository.deleteById('r2')
+if (!deleteByIdResult.success)
+  return deleteByIdResult
+deleteByIdResult.data.changes
+const findByIdResult = await repository.findById('r2')
+if (!findByIdResult.success)
+  return findByIdResult
+findByIdResult.data
+const missing = await repository.getById('r2')
+const dropTableResult = await reldb.ddl.dropTable('demo_repository', true)
+if (!dropTableResult.success)
+  return dropTableResult
+```
+
+#### 利用例：独自リポジトリでフィールドを対応付ける
+
+```ts
+
+import { type DmlWithTxOperations, type ReldbCrudFieldDefinition, BaseReldbCrudRepository, reldb } from '@h-ai/reldb'
+
+interface UserRow {
+  id: number
+  name: string
+  email: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+const USER_FIELDS: ReldbCrudFieldDefinition[] = [
+  {
+    fieldName: 'id',
+    columnName: 'id',
+    def: { type: 'INTEGER', primaryKey: true, autoIncrement: true },
+    select: true,
+    create: false,
+    update: false
+  },
+  {
+    fieldName: 'name',
+    columnName: 'name',
+    def: { type: 'TEXT', notNull: true },
+    select: true,
+    create: true,
+    update: true
+  },
+  {
+    fieldName: 'email',
+    columnName: 'email',
+    def: { type: 'TEXT', notNull: true },
+    select: true,
+    create: true,
+    update: true
+  },
+  {
+    fieldName: 'createdAt',
+    columnName: 'created_at',
+    def: { type: 'TIMESTAMP', notNull: true },
+    select: true,
+    create: true,
+    update: false
+  },
+  {
+    fieldName: 'updatedAt',
+    columnName: 'updated_at',
+    def: { type: 'TIMESTAMP', notNull: true },
+    select: true,
+    create: true,
+    update: false
+  },
+]
+
+class UserRepository extends BaseReldbCrudRepository<UserRow> {
+  constructor() {
+    super(reldb, { table: 'users', idColumn: 'id', fields: USER_FIELDS })
+  }
+
+  async findByEmail(email: string) {
+    return this.findAll({
+      where: 'email = ?',
+      params: [email],
+      limit: 1
+    })
+  }
+
+  async insertRaw(data: { name: string, email: string }, tx?: DmlWithTxOperations) {
+    const ready = await this.ensureReady()
+    if (!ready.success)
+      return ready
+    const now = Date.now()
+    return this.sql(tx).execute(
+      'INSERT INTO users (name, email, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      [data.name, data.email, now, now],
+    )
+  }
+}
+
+export async function tryUserRepository() {
+  const repo = new UserRepository()
+  const createResult3 = await repo.create({ name: '田中', email: 'test@example.com' })
+  if (!createResult3.success)
+    return createResult3
+  createResult3.data
+  const userResult = await repo.findById(1)
+  if (!userResult.success)
+    return userResult
+  const user = userResult.data
+
+  const createOrUpdateResult = await repo.createOrUpdate({ id: 1, name: '佐藤', email: 'test@example.com' })
+  if (!createOrUpdateResult.success)
+    return createOrUpdateResult
+  createOrUpdateResult.data
+
+  const wrapResult = await reldb.tx.wrap(async (tx) => {
+    const createdA = await repo.create({ name: 'ユーザーA', email: 'a@test.com' }, tx)
+    if (!createdA.success)
+      throw new Error(createdA.error.message, { cause: createdA.error })
+    const createdB = await repo.create({ name: 'ユーザーB', email: 'b@test.com' }, tx)
+    if (!createdB.success)
+      throw new Error(createdB.error.message, { cause: createdB.error })
+  })
+  if (!wrapResult.success)
+    return wrapResult
+  return wrapResult
+}
+```
 
 <a id="json-fields"></a>
 
@@ -557,4 +843,88 @@ const expression = pgJson.extract('payload', path)
 expression // { sql: 'payload #> ?::text[]', params: [['profile', 'name']] }
 ```
 
-[引数と手順の詳細](reldb.md#json-fields)
+#### 利用例：注文 JSON を 1 項目ずつ変更する
+
+```ts
+const createTableResult = await reldb.ddl.createTable('demo_json', {
+  id: { type: 'TEXT', primaryKey: true }, payload: { type: 'JSON' },
+})
+if (!createTableResult.success)
+  return createTableResult
+const executeResult5 = await reldb.sql.execute('INSERT INTO demo_json (id, payload) VALUES (?, ?)', [
+  'j1', JSON.stringify({ status: 'draft', obsolete: true }),
+])
+if (!executeResult5.success)
+  return executeResult5
+executeResult5.data
+const initialStatus = reldb.json.extract('payload', '$.status')
+const getResult = await reldb.sql.get(`SELECT ${initialStatus.sql} AS status FROM demo_json WHERE id = ?`, [...initialStatus.params, 'j1'])
+if (!getResult.success)
+  return getResult
+getResult.data
+const changed = reldb.json.set('payload', '$.status', 'paid')
+const executeResult4 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${changed.sql} WHERE id = ?`, [...changed.params, 'j1'])
+if (!executeResult4.success)
+  return executeResult4
+executeResult4.data
+const inserted = reldb.json.insert('payload', '$.reviewer', 'Ada')
+const executeResult3 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${inserted.sql} WHERE id = ?`, [...inserted.params, 'j1'])
+if (!executeResult3.success)
+  return executeResult3
+executeResult3.data
+const removed = reldb.json.remove('payload', '$.obsolete')
+const executeResult2 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${removed.sql} WHERE id = ?`, [...removed.params, 'j1'])
+if (!executeResult2.success)
+  return executeResult2
+executeResult2.data
+const merged = reldb.json.merge('payload', { version: 2, reviewer: null })
+const executeResult = await reldb.sql.execute(`UPDATE demo_json SET payload = ${merged.sql} WHERE id = ?`, [...merged.params, 'j1'])
+if (!executeResult.success)
+  return executeResult
+executeResult.data
+const finalResult = await reldb.sql.get<{ payload: string }>('SELECT payload FROM demo_json WHERE id = ?', ['j1'])
+if (!finalResult.success)
+  return finalResult
+const final = finalResult.data
+if (final)
+  JSON.parse(final.payload)
+const dropTableResult = await reldb.ddl.dropTable('demo_json', true)
+if (!dropTableResult.success)
+  return dropTableResult
+```
+
+<a id="errors"></a>
+
+## エラー処理
+
+`data` の参照前に `success` を確認し、`error.code` を公開定数のコードと比較します。主な例を示します。
+
+| 定数 | コード | 意味 |
+| --- | --- | --- |
+| `HaiReldbError.NOT_INITIALIZED` | `hai:reldb:010` | 初期化が必要 |
+| `HaiReldbError.CONNECTION_FAILED` | `hai:reldb:001` | 接続失敗 |
+| `HaiReldbError.QUERY_FAILED` | `hai:reldb:002` | クエリ失敗 |
+| `HaiReldbError.CONSTRAINT_VIOLATION` | `hai:reldb:003` | 制約違反 |
+| `HaiReldbError.TRANSACTION_FAILED` | `hai:reldb:004` | トランザクション失敗 |
+| `HaiReldbError.DDL_FAILED` | `hai:reldb:020` | DDL 失敗 |
+| `HaiReldbError.CONFIG_ERROR` | `hai:reldb:013` | 設定エラー |
+| `HaiReldbError.TIMEOUT` | `hai:reldb:009` | タイムアウト |
+| `HaiReldbError.POOL_EXHAUSTED` | `hai:reldb:011` | 接続プール枯渇 |
+
+#### 利用例：検索失敗の原因を調べる
+
+```ts
+import { HaiReldbError, reldb } from '@h-ai/reldb'
+
+const result = await reldb.sql.query('SELECT * FROM users')
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiReldbError.NOT_INITIALIZED.code:
+      break
+    case HaiReldbError.QUERY_FAILED.code:
+      break
+    case HaiReldbError.CONSTRAINT_VIOLATION.code:
+      break
+  }
+}
+```

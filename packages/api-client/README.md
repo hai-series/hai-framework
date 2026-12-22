@@ -24,16 +24,13 @@ pnpm add @h-ai/api-client
 
 ## 功能说明
 
-使用 [`apiClient.sse`](../../docs/usage/function/api-client.md#sse-resume) 连接可信事件源，可附加请求头、取消订阅、按游标续读并限制重试次数。
+| 任务                   | 调用入口                      | 专节                                                             |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------- |
+| 绑定共享契约           | `apiClient.create`            | [用法](../../docs/usage/function/api-client.md#client-lifecycle) |
+| 用表单登录并保存凭据   | `apiClient.createAuthActions` | [用法](../../docs/usage/function/api-client.md#auth-actions)     |
+| 直接调用并自行保存凭据 | `apiClient.iam.auth.login`    | [用法](../../docs/usage/function/api-client.md#password-sign-in) |
 
-- 使用默认客户端，或从应用自己的契约创建隔离实例。见[客户端生命周期](../../docs/usage/function/api-client.md#client-lifecycle)。
-- 处理登录、凭据和会话刷新。见[认证操作](../../docs/usage/function/api-client.md#auth-actions)和[凭据刷新](../../docs/usage/function/api-client.md#credentials)。
-- 设置单次调用的请求选项，按契约读取 `HaiResult`、裸 JSON 或 SSE。见[请求选项](../../docs/usage/function/api-client.md#request-options)和[自定义响应](../../docs/usage/function/api-client.md#custom-response-results)。
-- 对接支持加密的服务端，或订阅请求摘要。见[加密传输](../../docs/usage/function/api-client.md#encrypted-requests)、[明文容量](../../docs/usage/function/crypto.md#transport-capacity)和[请求观察](../../docs/usage/function/api-client.md#transport-observation)。
-
-[完整 API 清单](../../docs/usage/function/api-client.md#api-reference)
-
-- 从项目契约创建客户端，接收流式聊天事件或调用已启用的扩展操作。 [扩展 HTTP 契约](../../docs/usage/function/api-client.md#http-contract-extensions)
+[全部接口、参数与示例](../../docs/usage/function/api-client.md#api-reference)
 
 ## 数据结构
 

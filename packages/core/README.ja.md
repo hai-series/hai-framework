@@ -24,11 +24,13 @@ Node の起動時に `core.init({ configDir: './config' })` を呼び出し、`c
 
 ## 機能
 
-[設定 API](../../docs/usage/function/core.ja.md#config-api) · [Core API 全体](../../docs/usage/function/core.ja.md#api-reference)
+| 操作               | 入口               | 詳細                                                            |
+| ------------------ | ------------------ | --------------------------------------------------------------- |
+| 設定を読み込み検証 | `core.config.load` | [使い方](../../docs/usage/function/core.ja.md#config-api)       |
+| 業務イベントを記録 | `core.logger.info` | [使い方](../../docs/usage/function/core.ja.md#logging-api)      |
+| 成功データを返す   | `core.ok`          | [使い方](../../docs/usage/function/core.ja.md#business-results) |
 
-ログではラベル付きのセッション ID、アクセスキー、S3 の署名情報をマスクします。ラベルのない秘密値はテキストをマスクする際に明示してください。
-
-ログコンテキスト内の有効な JSON オブジェクト・配列文字列は、展開とマスキングを行ってから出力とログ監視に渡します。使い方と制限は[ログの記録](../../docs/usage/function/core.ja.md#logging-api)を参照してください。
+[全 API・引数・利用例](../../docs/usage/function/core.ja.md#api-reference)
 
 ## データ構造
 

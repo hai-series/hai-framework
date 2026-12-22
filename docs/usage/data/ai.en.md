@@ -1,14 +1,12 @@
 # @h-ai/ai Data Structures
 
-[简体中文](ai.md) · [日本語](ai.ja.md)
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/ai.en.md) · [API reference](../function/ai.en.md)
+[Quick start](../function/ai.en.md#quick-start) · [API reference](../function/ai.en.md#api-reference) · [Configuration](../configuration/ai.en.md)
 
 When a shipping support app opens `session-42` for `user-42`, it gets the title from `ai.context.listSessions("user-42")` and displays the saved exchanges from `ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })`. The next `ai.context` turn reads the session’s saved messages, summaries and turns. To restore that experience after a restart, retain the session catalog, the working context and the call history you display.
 
 <a id="data-fields"></a>
-
-<a id="database"></a>
 
 ## Database
 
@@ -918,7 +916,7 @@ fingerprint is a digest placeholder, not prompt or response text. A mismatch mus
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Primary key of this record. | `approval-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | No | — | `scope` and `sessionId` identify ownership. `deadline` is the approval deadline and `decision` holds the result. | [Business data example](#an-operation-awaiting-human-approval) |
+| `data` | `JSON` | No | — | `scope`, `sessionId` and `deadline` identify ownership and expiry. Acceptance adds `receipt`. A pending decision lives in `decision` or `elicitation.decision` until consumption. | [Business data example](#an-operation-awaiting-human-approval) |
 | `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
 | `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
 
@@ -938,6 +936,16 @@ Persist pending approval and its deadline so another node can inspect or decide 
 ```
 
 The session has no decision yet. Passing deadline does not approve anything; waiting is not consent.
+
+##### Node authorization and reply retries
+
+Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+
+Excerpt from `data.receipt` after consumption. The timestamp is database time in Unix milliseconds. The digest is abbreviated. [Submit a reply](../function/ai.en.md#acp-replies)
+
+```json
+{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
 
@@ -1004,8 +1012,6 @@ Keep caller and worker scope evidence so recovery still checks the original call
 ```
 
 Both scopes are user-42 in team-1. Knowing the execution ID does not let another subject read its result.
-
-<a id="vector-collections"></a>
 
 ## Vector collections
 
@@ -1088,7 +1094,3 @@ The following `data` comes from a local `ai.file.parse` call for `shipping.txt`.
   "metadata": { "filename": "shipping.txt", "charCount": 41 }
 }
 ```
-
-### Node authorization and reply retries
-
-Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.

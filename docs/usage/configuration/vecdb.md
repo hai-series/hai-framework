@@ -1,10 +1,10 @@
 # @h-ai/vecdb 配置
 
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.md)
+
+[最小接入](../function/vecdb.md#quick-start) · [接口参考](../function/vecdb.md#api-reference) · [数据结构](../data/vecdb.md) · [配置项与归属](#configuration-fields)
+
 <a id="vecdb-配置"></a>
-
-[English](vecdb.en.md) · [日本語](vecdb.ja.md)
-
-[配置手册](README.md) · [API 参考](../function/vecdb.md) · [数据结构](../data/vecdb.md)
 
 <a id="configuration-entry"></a>
 

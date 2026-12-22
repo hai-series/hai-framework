@@ -1,6 +1,12 @@
 # @h-ai/kit API Reference
 
-[中文](kit.md) · [日本語](kit.ja.md) · [Orders Console tutorial](../getting-started/kit.en.md) · [Configuration](../configuration/kit.en.md) · [Data structures](../data/kit.en.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/kit.en.md) · [Data structures](../data/kit.en.md)
+
+[Resolve the session in server hooks](#hooks) · [Choose which actions to display](#kit-guard) · [Handle endpoint failures](#kit-handler)
+
+[Orders Console tutorial](../getting-started/kit.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -124,6 +130,20 @@ export const handle = kit.createHandle({
 ### `kit.createHandle()`
 
 `kit.createHandle()` returns the server hook to export from `src/hooks.server.ts`. Configure sessions, access rules, and rate limits here. Use [`kit.handler()`](#kit-handler) for errors from an individual API endpoint.
+
+The authorization examples below read `event.locals.session`. Templates with IAM already declare this field in `src/app.d.ts`. In an existing app, merge `session` into `App.Locals` and enable session resolution in the hook. Declaring the type alone does not create a session.
+
+```ts
+declare global {
+  namespace App {
+    interface Locals {
+      session?: import('@h-ai/kit').SessionData
+    }
+  }
+}
+
+export {}
+```
 
 #### Interface list
 
@@ -369,7 +389,8 @@ import { z } from 'zod'
 const PreviewInputSchema = z.object({ title: z.string().trim().min(1) })
 
 export const POST = kit.handler(async ({ locals, request }) => {
-  kit.guard.require(locals.session, 'orders:write')
+  const session = locals.session
+  kit.guard.require(session && { ...session }, 'orders:write')
   const input = await kit.validate.body(request, PreviewInputSchema)
   return kit.response.ok({ preview: input })
 })
@@ -481,6 +502,8 @@ HTTP 201 has order data and 204 has an empty body. The page can read `error.code
 
 ### `kit.guard`
 
+Read the server-verified session with `const session = locals.session`. The guard expects `SessionLike`, which has a string index signature. The template’s `SessionData` lacks that signature. Use `session && { ...session }` to copy verified fields into a plain object and pass `undefined` when signed out.
+
 `kit.guard.require()` checks `locals.session.permissions` after IAM verifies the session. It throws 401 for a missing session or 403 for a missing permission. The implementation goes through `requirePermission()`, `assertPermission()`, and `matchPermission()`. Check roles and resource access separately when required by the app. [Guard implementation](../../../packages/kit/src/guards/kit-permission.ts)
 
 #### Interface list
@@ -494,7 +517,7 @@ HTTP 201 has order data and 204 has an empty body. The page can read `error.code
 
 #### Scenario: Let auditors with report-read permission view the report
 
-In the report handler, call kit.guard.require(locals.session, 'reports:read'), then check the auditor role in locals.session and resource ownership.
+In the report handler, call `kit.guard.require(session && { ...session }, 'reports:read')`, then check the auditor role in locals.session and resource ownership.
 
 #### Scenario: Show the report link according to the user’s permissions
 
@@ -525,7 +548,8 @@ import { kit } from '@h-ai/kit'
 
 export const POST = kit.handler(async (event) => {
   // Require audit:backup permission. Stop anonymous and unauthorized calls before backup.
-  kit.guard.require(event.locals.session, 'audit:backup')
+  const session = event.locals.session
+  kit.guard.require(session && { ...session }, 'audit:backup')
   // Check the short-lived proof for audit.backup. Invalid proof throws a public error response.
   await kit.guard.requireSensitive(iam, event, 'audit.backup')
   // Validate the backup input and run the archive. Pass the request cancellation signal to Audit.
@@ -912,10 +936,12 @@ The figure starts with an encrypted business request that has reached the transp
 The orders console runs under `/console` and uses the shared contract’s `GET /orders/status` to show auditors the order status. Keep the transport and layout setup from Step 5. Add the contract to the existing hook alongside authentication and access rules. Here the local module exports `contract` and `procedures` from the [shared contract example](#kit-contract).
 
 ```ts
+import { resolve } from '$app/paths'
 // src/hooks.server.ts
 import { serv } from '@h-ai/serv'
 import { contract, procedures } from './lib/server/orders-contract.js'
 
+const base = resolve('/').replace(/\/$/, '')
 const reports = serv.createContractHandler({
   contract,
   procedures,
@@ -946,6 +972,7 @@ If the same site also offers A2A, use a dedicated A2A client to request the Agen
 The portal already has a `metrics` middleware that measures total request time. Combine the initialized Crypto, key ring, key store, and route settings from the preceding example into `TransportEncryptionConfig` with `enabled: true`. Put the timer outside the encryption layer to include exchange, decryption, and endpoint processing.
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { type Middleware, type TransportEncryptionConfig, kit } from '@h-ai/kit'
 
 export function createMeasuredPortalHandle(metrics: Middleware, config: TransportEncryptionConfig) {

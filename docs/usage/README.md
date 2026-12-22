@@ -1,37 +1,48 @@
 <a id="hai-framework-使用指南"></a>
+<a id="不同职责如何开始"></a>
+<a id="按今天要做的事开始"></a>
 
 # Hai Framework 文档
 
-Hai 是一个模块化 TypeScript 应用框架。用 CLI 创建项目，将有类型的 API、认证授权、数据访问与 AI 能力接入业务，也可以在已有项目中单独使用 `@h-ai/*` 包。Fullstack 模板让 Web、移动和桌面客户端共用 API 契约。
+用 TypeScript 构建 AI 全栈应用。Web、移动端和桌面端共享业务页面和 API，智能体通过授权工具查询同一份数据。
+
+![Hai 的智能体通过工具访问服务，三个客户端共用 API 和数据。](images/hai-framework.png)
+
+[新建应用](getting-started/README.md) [接入一个包](getting-started/package.md) [查配置或 API](reference/README.md) [部署与排查](operations/README.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-<a id="文档章节"></a>
-<a id="不同职责如何开始"></a>
 <a id="start-by-task"></a>
-<a id="按今天要做的事开始"></a>
 
-## 学习和开发
+## 按能力上手
 
-| 章节 | 适用任务 |
-| --- | --- |
-| [概览](overview/README.md) | 了解框架能力，选择应用结构或接入方式。 |
-| [快速开始](getting-started/README.md) | 创建 Web 应用，登录后查到自己的账号，再跟踪这次 API 请求。 |
-| [教程](getting-started/tutorial.md) | 在同一个项目中录入订单、换账号验证只读权限，再按需接入审计、通知和 AI。 |
-| [开发指南](development/README.md) | 在项目中实现页面与 API、认证、事务、附件、模型调用或智能体。 |
-| [部署与运维](operations/README.md) | 构建和发布应用，验证上线结果，处理反馈和故障。 |
-| [贡献指南](governance/README.md) | 修改框架或模板时，检查公共契约、权限边界和验证结果。 |
+- **AI 智能体**　[运行 Hai Agent](function/agent.md#quick-start)。在自己的应用里，让模型[查询订单金额](getting-started/acp-tools.md#order-chat)，或用[知识库检索](function/ai.md#rag)为回答提供依据。
+- **全栈开发**　[定义订单契约和 API](getting-started/serv.md)，在 [Svelte 页面](getting-started/kit.md#order-page)提交订单，再[切换账号验证只读权限](getting-started/kit.md#verify-orders)。
+- **多终端**　[选择 Web、移动和桌面客户端](function/cli.md#cli-projects-arguments)，在一个工程里共享页面和 API 调用，再[构建原生应用](getting-started/build.md#native-builds)。
 
-<a id="reference"></a>
+<a id="文档章节"></a>
+<a id="学习和开发"></a>
+<a id="chapters"></a>
+
+## 章节导航
+
+- **[开始使用](overview/README.md)** 选择工程结构，创建应用并登录，或在已有项目中接入一个包。
+- **[订单运营台教程](getting-started/tutorial.md)** 从空项目做到订单录入、查询与权限验证，再按需添加审计、通知和 AI。
+- **[开发指南](development/README.md)** 查找页面与 API、认证、事务、附件、模型调用和智能体的实现方法。
+- **[技术参考](reference/README.md)** 按包名定位最小接入示例、方法签名、配置字段和数据结构。
+- **[部署与运维](operations/README.md)** 构建并发布应用，验收结果，排查故障或回退版本。
+- **[贡献指南](governance/README.md)** 修改框架或模板时，核对公共契约、权限边界和验证范围。
+
 <a id="按模块查参考"></a>
+<a id="reference"></a>
 
 ## 技术参考
 
-打开[模块索引](reference/README.md)即可按包名或任务找到配置、API 和数据结构。
+[模块索引](reference/README.md) · [API 和用法](function/README.md) · [配置项](configuration/README.md) · [数据结构](data/README.md)
 
 <a id="版本示例与验证"></a>
 <a id="versions-and-examples"></a>
 
 ## 版本与示例
 
-准备创建项目或固定 CLI 版本时，查看[开发环境与版本选择](overview/environment.md#development-tools)。
+[核对 Node.js、pnpm 和 CLI 版本](overview/environment.md#development-tools)后，按[快速开始](getting-started/README.md)登录应用，或[用内存缓存验证单包接入](getting-started/package.md)。

@@ -1,12 +1,14 @@
 # @h-ai/crypto API リファレンス
 
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/crypto.ja.md) · [データ構造](../data/crypto.ja.md)
+
+[実行環境を準備](#lifecycle) · [パスワードを検証](#passwords) · [クライアント通信を設定](#transport)
+
 <a id="h-aicrypto-機能"></a>
 
-[中文](crypto.md) · [English](crypto.en.md)
-
 SM2 の暗号化・署名、SM3 のダイジェストと HMAC、SM4 の暗号化、サーバー側パスワードハッシュを用途に応じて使います。HTTP transport は認証、リプレイ防止、容量制限を提供し、業務権限はアプリケーションが確認します。
-
-[README](../../../packages/crypto/README.ja.md) · [設定](../configuration/crypto.ja.md) · [データ構造](../data/crypto.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -493,6 +495,8 @@ Node サーバーは専用の Worker プールで封入と開封を行います�
 | クライアント `maxPlaintextBytes` | サーバーに追従 | 明示値があればローカル値と交換値の小さい方。 |
 | クライアント `fetch` | グローバル fetch | 本文・キャンセルの契約を守る標準 Fetch 実装。 |
 
+<a id="detailed-workflow"></a>
+
 #### 利用例：安全な Secret からサーバーを作成
 
 Crypto と Cache を初期化済みとします。secret はサーバーの Secret Manager または保護された環境変数から得る activeKeyId と keys の JSON / オブジェクトです。不正な入力は秘密を伏せた失敗、成功データは manager です。
@@ -597,6 +601,7 @@ crypto.transport.protocol.VERSION // 2
 独自アダプターで容量と構造を検証済みの場合のみ使います。payload は未認証で、照合対象は実際の Request から取得し、payload からコピーしません。成功データは平文です。通常は次節の crypto.transport.authenticateRequest を使います。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import type { EncryptedRequestPayload, TransportEncryptionManager } from '@h-ai/crypto'
 
 async function decryptEnvelope(
@@ -682,8 +687,6 @@ interface Context {
 
 独自アダプターは `await crypto.transport.authenticateRequest(manager, request)` 成功後だけ `data.plaintext` を業務へ渡し、`await manager.encryptResponse(data.context, json, status)` で応答を関連付けます。認証済み時刻エラーは信頼できる context を `crypto.transport.createErrorResponse()` に渡します。[保持と復旧](../data/crypto.ja.md#transport-state)、[容量とデプロイ](crypto.ja.md#transport-capacity)も参照してください。
 
-未翻訳：詳細な使用例。[中国語の該当節](crypto.md#detailed-workflow)を参照してください。
-
 <a id="registry"></a>
 
 ### 公開鍵と使用済みリクエスト ID を保存：`crypto.transport.createKeyStore`
@@ -714,7 +717,6 @@ interface Context {
 
 アプリ全体のキャッシュ増加を守る枠で、IP・利用者・経路別の制限とは別です。最初の確保から60秒ごとに登録10000本、新規番号100000件が既定で、上限時503、期限後復旧します。公開鍵や印は消しません。[具体例](../data/crypto.ja.md#transport-state)を参照し、上限を増やす際は Redis メモリも確認します。
 
-
 窓は最初の書き込みから cache TTL で計測します。CAS で原子的に消費し、元の TTL を保持するため、アプリの時刻差で窓をリセットしません。全ノードで上限を一致させます。満杯・継続的な競合は `hai:crypto:072`、Serv/Kit では 503 とし、自動再送しません。失敗書き込み・並行重複は保守的に枠を消費する場合がありますが、既存 nonce の通常の再送は消費しません。公開鍵・nonce・固定二つのカウンターは全て期限付きです。全キー走査や有効 nonce の追い出しはしません。件数は分単位上限と保持分数で有界となり、既定の公開鍵は最大 61 窓、nonce は最大 92 窓をまたぎます。Redis のメモリ、noeviction、信頼できる永続化も設定してください。
 
 #### 利用例：テスト用 ID で登録と重複拒否を確認
@@ -728,6 +730,7 @@ interface Context {
 Cache を初期化済みとします。管理マネージャーと ID を共有しない独立したテストです。本番では認証完了後にマネージャーが消費します。最初の claimRequest は true、再実行は false。鍵削除でも使用済み ID は残ります。内蔵 registry に close はなく、接続はアプリが所有し、独自ストアのみ清掃フックを提供できます。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { cache } from '@h-ai/cache'
 
 // 初期化済みキャッシュと 3600 秒の期限で鍵登録先を作り、インスタンスを返します。
@@ -826,7 +829,7 @@ crypto.transport.timeLimits.maxRequestAgeSeconds // 3600；要求の最長有効
 
 ```ts
 import type { TransportEncryptionManager } from '@h-ai/crypto'
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // 既定 1 MiB、/files/* は 8 MiB の容量ポリシーを作ります。パス別に割り当てます。
 const policy = crypto.transport.createBodyPolicy(1024 * 1024, {
@@ -877,7 +880,7 @@ async function echo(manager: TransportEncryptionManager, request: Request): Prom
 独立した診断例で、リクエスト容量超過は413、時刻拒否は400です。暗号化診断には認証済みコンテキストだけを使い、クライアントの自己申告時刻を信用しません。
 
 ```ts
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // 上限 1024 と実測 1025 バイトで容量例外を作ります。コードは hai:crypto:070 です。
 const oversized = new TransportBodyTooLargeError(1024, 1025)

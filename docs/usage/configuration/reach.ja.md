@@ -1,10 +1,10 @@
 # @h-ai/reach 設定
 
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.ja.md)
+
+[最小例](../function/reach.ja.md#quick-start) · [API 一覧](../function/reach.ja.md#api-reference) · [データ構造](../data/reach.ja.md) · [設定項目と担当](#configuration-fields)
+
 <a id="reach-の設定"></a>
-
-[简体中文](reach.md) · [English](reach.en.md)
-
-[設定一覧](README.ja.md) · [データ構造](../data/reach.ja.md) · [API リファレンス](../function/reach.ja.md)
 
 <a id="configuration-entry"></a>
 
@@ -12,7 +12,7 @@
 
 生成したプロジェクトでは、送信チャネル、テンプレート、通知を控える時間帯を `config/_reach.yml` に書きます。アプリは起動時に設定を読み、`reach.init()` に渡します。設定を変えたらアプリを再起動します。テンプレート、遅延配信、認証情報の通知を使う場合は、先にデータベースに接続します。
 
-チャネルごとに `email` や `warehouse-webhook` など、異なる `name` を付けます。アプリはこの名前でチャネルを選びます。`${HAI_REACH_...}` の値はサーバーの非公開環境から読み込みます。[設定の読み込み順（中国語）](runtime.md#配置从哪里来)を参照してください。
+チャネルごとに `email` や `warehouse-webhook` など、異なる `name` を付けます。アプリはこの名前でチャネルを選びます。`${HAI_REACH_...}` の値はサーバーの非公開環境から読み込みます。[設定の読み込み順（中国語）](runtime.ja.md#sources)を参照してください。
 
 <a id="configuration-fields"></a>
 

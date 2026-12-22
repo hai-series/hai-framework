@@ -1,12 +1,10 @@
 # @h-ai/tools-runner Configuration
 
-[简体中文](tools-runner.md) · [日本語](tools-runner.ja.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.en.md)
 
-[Module README](../../../packages/tools-runner/README.md) · [Data structures](../data/tools-runner.en.md) · [API reference](../function/tools-runner.en.md)
+[Quick start](../function/tools-runner.en.md#quick-start) · [API reference](../function/tools-runner.en.md#api-reference) · [Data structures](../data/tools-runner.en.md) · [Settings and owners](#configuration-fields)
 
 <a id="configuration-fields"></a>
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 
@@ -78,8 +76,6 @@ Container job tools depend on Runner nodes and environments. These settings must
 | `leaseMs`, `pollMs` | Lease and poll interval for tool jobs |
 
 Full fields are in [Runner configuration](runner.en.md#configuration-fields), [container environments](runner.en.md#container-engine-and-environments), and [tool capacity](runner.en.md#tool-job-resources).
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docChapter, docLink, docSlug, docTitle } from '../src/lib/doc-links.js'
+import { docChapter, docLink, docLocales, docSlug } from '../src/lib/doc-links.js'
 import { contentHref, getDocument, getDocumentPage, getNavigation, routeDocuments, searchIndex } from '../src/lib/server/docs.js'
 import { searchDocuments } from '../src/lib/services/search.js'
 
@@ -36,7 +36,12 @@ describe('公开手册的静态阅读契约', () => {
     expect(new Set(routes.map(file => docSlug(file))).size).toBe(routes.length)
     const navigation = await getNavigation()
     const reference = navigation.sections.find(section => section.id === 'reference')
-    expect(reference?.children?.map(node => node.id)).toEqual(['configuration', 'function', 'data'])
+    expect(reference?.children?.map(node => node.id)).toEqual([
+      'function',
+      'configuration',
+      'data',
+      'function-app-agent',
+    ])
     const http = reference?.children?.find(node => node.id === 'configuration')?.children?.find(node => node.id === 'configuration-http')
     expect(http?.children?.map(node => node.path)).toContain('configuration/request-access.md')
     for (const file of routes) {
@@ -49,11 +54,44 @@ describe('公开手册的静态阅读契约', () => {
     expect(await getDocument('../../package.json', base)).toBeUndefined()
   })
 
+  it('三语页面的站内链接和锚点能在最终渲染的章节中找到', async () => {
+    const targets = new Map<string, Set<string>>()
+    const links: { source: string, target: string }[] = []
+    for (const file of await routeDocuments()) {
+      for (const locale of docLocales) {
+        const source = docLink(file, base, locale)
+        const document = await getDocumentPage({
+          slug: docSlug(file),
+          locale,
+        }, base)
+        if (!document)
+          throw new Error(`Missing document: ${source}`)
+        targets.set(source, new Set(document.sections.map(part => part.id).filter(id => id !== undefined)))
+        for (const part of document.sections) {
+          for (const match of part.html.matchAll(/href="((?:\/docs\/|#)[^"]*)"/g)) {
+            const href = decodeURIComponent(match[1])
+            links.push({
+              source,
+              target: href.startsWith('#')
+                ? source + href
+                : href,
+            })
+          }
+        }
+      }
+    }
+    const broken = links.filter(({ target }) => {
+      const [page, anchor] = target.split('#')
+      return !targets.has(page) || (anchor && !targets.get(page)?.has(anchor))
+    })
+    expect(broken).toEqual([])
+  })
+
   it('全文包含配置正文，空查询不误命中，所有词同时匹配且标题优先', async () => {
     const entries = await searchIndex(base)
     expect(searchDocuments('', entries)).toEqual([])
     const results = searchDocuments('maxAge', entries)
-    expect(results.some(result => result.href === '/docs/configuration/identity/')).toBe(true)
+    expect(results.some(result => result.href === '/docs/configuration/identity/#session-limits')).toBe(true)
     expect(searchDocuments('maxAge 非存在关键词xyz', entries)).toEqual([])
     expect(new Set(entries.map(entry => entry.href)).size).toBe(entries.length)
   })
@@ -92,19 +130,27 @@ describe('公开手册的静态阅读契约', () => {
     }
   })
 
-  it('缺译文时显示中文，并让侧栏、相关链接和搜索保留请求语言', async () => {
-    const fallback = await getDocumentPage({ slug: 'configuration/runtime', locale: 'ja-JP' }, base)
-    expect(fallback?.locale).toBe('ja-JP')
-    expect(fallback?.sourceLocale).toBe('zh-CN')
-    expect(fallback?.file).toBe('configuration/runtime.md')
-    expect(fallback?.sections.map(section => section.html).join('')).toContain('href="/docs/ja/configuration/"')
-    const navigation = await getNavigation()
-    const configuration = navigation.sections.find(node => node.id === 'reference')?.children?.find(node => node.id === 'configuration')
-    expect(docTitle(configuration!, 'ja-JP')).toContain('設定')
-    const entries = await searchIndex(base, 'ja-JP')
-    expect(entries.every(entry => entry.href.startsWith('/docs/ja/'))).toBe(true)
-    expect(entries.find(entry => entry.href.endsWith('/configuration/runtime/'))?.sourceLocale).toBe('zh-CN')
+  it.each(['zh-CN', 'en-US', 'ja-JP'] as const)('%s 按完整标识符定位到实际小节', async (locale) => {
+    const entries = await searchIndex(base, locale)
+    expect(entries.every(entry => entry.sourceLocale === locale && !entry.partialTranslation)).toBe(true)
     expect(new Set(entries.map(entry => entry.href)).size).toBe(entries.length)
+    for (const [term, file, anchor] of [
+      ['hai_runner_nodes', 'data/runner.md', 'table-hai-runner-nodes'],
+      ['hai_scheduler_logs', 'data/scheduler.md', 'table-hai-scheduler-logs'],
+      ['HAI_CACHE_KEYPREFIX', 'configuration/cache.md', 'configuration-entry'],
+      ['runner.nodes()', 'function/runner.md', 'drain'],
+    ]) {
+      const results = searchDocuments(term, entries)
+      const href = `${docLink(file, base, locale)}#${anchor}`
+      expect(results.map(result => result.href), term).toContain(href)
+      if (term.startsWith('hai_'))
+        expect(results[0].href).toBe(href)
+      const page = await getDocumentPage({
+        slug: docSlug(file),
+        locale,
+      }, base)
+      expect(page?.sections.some(section => section.id === anchor), href).toBe(true)
+    }
   })
 
   it('各模块手册列出 API，已完成译文在索引中不再标为部分', async () => {
@@ -112,7 +158,12 @@ describe('公开手册的静态阅读契约', () => {
     const reference = sections.find(section => section.id === 'reference')
     const modules = reference?.children?.find(section => section.id === 'function')?.children ?? []
     expect(modules.map(module => module.path)).toContain('function/tools.md')
+    expect(modules).toHaveLength(25)
     for (const module of modules) {
+      expect(module.children?.map(child => child.path)).toEqual([
+        module.path.replace('function/', 'configuration/'),
+        module.path.replace('function/', 'data/'),
+      ])
       const document = await getDocument(module.path, base)
       expect(document?.sections.some(section => section.id === 'api-reference'), module.path).toBe(true)
       expect(document?.sections.some(section => section.html.includes('<table>')), module.path).toBe(true)

@@ -24,19 +24,14 @@ See the [configuration reference](../../docs/usage/configuration/storage.en.md) 
 
 ## Features
 
-Use `storage.file.getStreamWithMetadata()` to read a full object and obtain its MIME type or ETag from the same read.
+| Task                        | Entry point              | Guide                                                        |
+| --------------------------- | ------------------------ | ------------------------------------------------------------ |
+| Write by key                | `storage.file.put`       | [Usage](../../docs/usage/function/storage.en.md#files)       |
+| List objects                | `storage.dir.list`       | [Usage](../../docs/usage/function/storage.en.md#directories) |
+| Inspect metadata            | `storage.file.head`      | [Usage](../../docs/usage/function/storage.en.md#files)       |
+| Sign a temporary upload URL | `storage.presign.putUrl` | [Usage](../../docs/usage/function/storage.en.md#signed-urls) |
 
-In the browser, import `storage` from `@h-ai/storage/client` and call `storage.client.uploadWithPresignedUrl()` with an authorized URL. Download, save and file helpers also use `storage.client` and require no initialization. The Node root and Browser conditional entry use the same client shape.
-
-See the [upload cancellation example](../../docs/usage/function/storage.en.md#cancel-upload) for progress reporting and a cancel button.
-
-For `storage.dir.list`, both Local and S3 accept a `maxKeys` value from 1 to 1000 in whole numbers. If S3 returns an invalid page, prefix deletion stops before deleting any object on that page.
-
-`storage.dir.delete(prefix)` deletes objects page by page based on the literal start of each key. For example, `reports/draft-` matches `reports/draft-1.txt`, and `reports/` matches keys under that path. An empty prefix clears the objects in the container.
-
-[Browse the API list](../../docs/usage/function/storage.en.md#api-reference) for entry points, inputs, results and examples.
-
-- Authorize and proxy file uploads and downloads through shared HTTP contracts. [Optional HTTP contracts](../../docs/usage/function/storage.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/storage.en.md#api-reference)
 
 ## Data Structures
 

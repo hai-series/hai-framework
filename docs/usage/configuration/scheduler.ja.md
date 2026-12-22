@@ -1,6 +1,8 @@
 # @h-ai/scheduler 設定
 
-[原文（中国語）](scheduler.md) · [データ構造](../data/scheduler.ja.md) · [API リファレンス](../function/scheduler.ja.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.ja.md)
+
+[最小例](../function/scheduler.ja.md#quick-start) · [API 一覧](../function/scheduler.ja.md#api-reference) · [データ構造](../data/scheduler.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 

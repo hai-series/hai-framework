@@ -1,8 +1,8 @@
 # @h-ai/ai 設定
 
-[简体中文](ai.md) · [English](ai.en.md)
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.ja.md)
 
-[設定一覧](README.ja.md) · [データ構造](../data/ai.ja.md) · [API リファレンス](../function/ai.ja.md)
+[最小例](../function/ai.ja.md#quick-start) · [API 一覧](../function/ai.ja.md#api-reference) · [データ構造](../data/ai.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -10,7 +10,7 @@
 
 サーバーの `config/` ディレクトリに `_ai.yml` を置きます。`core.init({ configDir: "./config", configSchemas: { ai: AIConfigSchema } })` で読み込み、起動結果を確認してから `core.config.get("ai")` を `ai.init` に渡します。コードで構成する場合は同じ構造を `ai.init(config)` に直接渡せます。
 
-設定の優先順位は、プロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML の順です。YAML の `${MODEL_API_KEY}` で非公開の環境変数を参照するか、`HAI_AI_LLM_APIKEY` で `llm.apiKey` を上書きします。配列は 0 始まりです。たとえば `HAI_AI_LLM_MODELS_0_BASEURL` は先頭の設定です。同じ環境層では親オブジェクトの JSON、個別項目の順に適用します。グループ全体の上書きは下位層の個別項目にも影響します。 [Core の設定](core.ja.md) · [環境設定の優先順位](runtime.md#配置从哪里来)
+設定の優先順位は、プロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML の順です。YAML の `${MODEL_API_KEY}` で非公開の環境変数を参照するか、`HAI_AI_LLM_APIKEY` で `llm.apiKey` を上書きします。配列は 0 始まりです。たとえば `HAI_AI_LLM_MODELS_0_BASEURL` は先頭の設定です。同じ環境層では親オブジェクトの JSON、個別項目の順に適用します。グループ全体の上書きは下位層の個別項目にも影響します。 [Core の設定](core.ja.md) · [環境設定の優先順位](runtime.ja.md#sources)
 
 起動時の設定変更は、設定の再読み込みと AI の初期化が成功した時点で反映されます。初期検証が設定を拒否した場合は動作中の AI を引き続き利用できます。RelDB と VecDB を初期化しておくと既定の DB ストアを選びます。アプリ独自のストアも渡せます。共有状態が必要なデプロイでは共有ストアを使用します。ACP やコンテナーツールの環境は Runner、HTTP のパスは Serv または Kit で設定します。 [接続と初期化の順序](../function/ai.ja.md#lifecycle)
 
@@ -370,6 +370,7 @@ a2a:
 | 完全なパス | 型と既定値 | 用途と適用条件 |
 | --- | --- | --- |
 | `acp.agents[].defaults.model.id`<br>`acp.agents[].defaults.model.reasoningEffort`<br>`acp.agents[].defaults.model.temperature`<br>`acp.agents[].defaults.model.maxOutputTokens` | ?ID<br>?ID<br>?数値 0–2<br>?正の整数 (token) | 既定のモデル、推論レベル、温度、出力上限。アダプターとモデルの対応範囲内で指定します。 |
+| `acp.agents[].defaults.execution.nodeId` | `[A-Za-z0-9_.-]{1,100}` | 任意の ID。スキーマはこの値を受理しますが、既定値だけではノードは固定されません。要求時に `execution.nodeId` を渡し、ホストの `acpPolicy.allowNode` で許可します。既定では拒否されます。 [ノードの認可](../function/ai.ja.md#acp-replies) |
 | `acp.agents[].defaults.execution.mode`<br>`acp.agents[].defaults.execution.environmentId`<br>`acp.agents[].defaults.execution.resources.cpu`<br>`acp.agents[].defaults.execution.resources.memoryMiB` | ?`auto` / `shared` / `user` / `task`<br>?ID<br>?数値 (0, 1024]<br>?整数 ≥16 MiB | 管理型ワーカーの割り当て方式と環境、環境上限内の CPU コア数とメモリ。 |
 | `acp.agents[].defaults.workspaceId`<br>`acp.agents[].defaults.context.fileIds`<br>`acp.agents[].defaults.context.knowledgeBaseIds`<br>`acp.agents[].defaults.context.skillIds` | ?ID<br>?ID[] (≤64) | 作業領域とコンテキスト資料の業務 ID。利用権限はホストの方針に従います。 |
 | `acp.agents[].defaults.context.memory.scope`<br>`acp.agents[].defaults.context.memory.spaceId`<br>`acp.agents[].defaults.context.memory.write` | `none` / `user` / `space`<br>?ID<br>?`none` / `confirm` / `on-success` | memory を指定する場合は scope が必須です。space の場合のみ spaceId が必要です。write は書き戻し方針を選びます。 |
@@ -384,7 +385,7 @@ a2a:
 
 #### 設定例 · プロジェクトにローカルエージェントを接続する
 
-以下を `config/_ai.yml` に置き、接続先、キー、モデル名、プロジェクトのパスを置き換えます。この例では導入済みの Codex アダプターと Responses エンドポイントを使用します。初期化後に `ai.acp.agents.get("coder")` と `ai.acp.workspaces.get("project")` で登録を確認し、許可された主体でその作業領域のセッションを開きます。遠隔エージェントは `mode: custom-service` と対応する HTTP または WS を宣言し、遠隔サービス側でモデルを設定します。 [作業領域とセッションの設定](../development/ai-acp.md)
+以下を `config/_ai.yml` に置き、接続先、キー、モデル名、プロジェクトのパスを置き換えます。この例では導入済みの Codex アダプターと Responses エンドポイントを使用します。初期化後に `ai.acp.agents.get("coder")` と `ai.acp.workspaces.get("project")` で登録を確認し、許可された主体でその作業領域のセッションを開きます。遠隔エージェントは `mode: custom-service` と対応する HTTP または WS を宣言し、遠隔サービス側でモデルを設定します。 [作業領域とセッションの設定](../development/ai-acp.ja.md)
 
 ```yaml schema=@h-ai/ai:AIConfigSchema
 llm:

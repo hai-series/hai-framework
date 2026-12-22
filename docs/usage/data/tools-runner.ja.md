@@ -1,8 +1,8 @@
 # @h-ai/tools-runner データ構造
 
-[简体中文](tools-runner.md) · [English](tools-runner.en.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.ja.md)
 
-[モジュール README](../../../packages/tools-runner/README.md) · [設定](../configuration/tools-runner.ja.md) · [API リファレンス](../function/tools-runner.ja.md)
+[最小例](../function/tools-runner.ja.md#quick-start) · [API 一覧](../function/tools-runner.ja.md#api-reference) · [設定](../configuration/tools-runner.ja.md)
 
 Tools Runner は独自のテーブルもキャッシュキーも作りません。各ツール呼び出しを **Runner ジョブ**に変換するため、データはすべて Runner の 4 テーブルに入ります。独自に持つのは次の 2 つの実行時オブジェクトだけです:
 

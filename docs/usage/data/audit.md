@@ -1,10 +1,10 @@
 # @h-ai/audit 数据结构
 
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.md)
+
+[最小接入](../function/audit.md#quick-start) · [接口参考](../function/audit.md#api-reference) · [配置](../configuration/audit.md)
+
 <a id="audit-数据结构"></a>
-
-[English](audit.en.md) · [日本語](audit.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/audit.md) · [功能说明](../function/audit.md)
 
 例如用户读取订单后，Audit 保存操作人、目标资源、结果与发生时间。管理员可以按规则查找事件、导出指定时间范围的记录，或用保留策略限制删除。
 
@@ -49,7 +49,6 @@
 按 `created_at` 建索引，用于时间范围查询和清理。MySQL 日志表使用 `utf8mb4_0900_bin` 排序规则，字符串筛选区分大小写、重音和尾随空格。
 
 <a id="example-data"></a>
-
 
 #### 示例 · 以后能查清谁做过什么
 

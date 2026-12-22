@@ -1,10 +1,10 @@
 # @h-ai/api-client 数据结构
 
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.md)
+
+[最小接入](../function/api-client.md#quick-start) · [接口参考](../function/api-client.md#api-reference) · [配置](../configuration/api-client.md)
+
 <a id="api-client-数据结构"></a>
-
-[English](api-client.en.md) · [日本語](api-client.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/api-client.md) · [功能说明](../function/api-client.md)
 
 客户端把登录凭据交给应用选定的 `TokenStorage`，将接口响应交给调用方，并向订阅者提供请求摘要。它不创建数据库表、缓存键或数据文件。[IAM](iam.md) 保存服务端会话，各业务模块保存各自记录，应用决定是否留存接口数据和请求摘要。
 

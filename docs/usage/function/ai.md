@@ -1,10 +1,14 @@
 # @h-ai/ai 功能说明
 
-[English](ai.en.md) · [日本語](ai.ja.md)
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/ai.md) · [数据结构](../data/ai.md)
+
+[模型与流](#chat) · [知识检索](#knowledge) · [记忆](#memory) · [工具与协议](#mcp) · [受管会话](#acp) · [断线续读](#acp-resume)
 
 服务端用 `ai.llm` 回答客服问题，用 `ai.context` 继续之前的会话，用 `ai.knowledge` 和 `ai.rag` 引用已发布的配送政策。浏览器通过应用的 HTTP API 发起请求，实时录音和播放可用 `@h-ai/ai/client`。
 
-[模块 README](../../../packages/ai/README.md) · [模块配置](../configuration/ai.md) · [数据结构](../data/ai.md) · [应用接入](../development/ai.md)
+[应用接入](../development/ai.md)
 
 <a id="module-dependencies"></a>
 
@@ -1672,6 +1676,7 @@ if (caps.success && caps.data.synthesize?.streamingAudioOutput) { /* 可实时 T
 完整识别输入应用读取的 WAV 字节，成功返回文本、检测语言及可选时间轴；时间单位为毫秒。说话人参考指定音色，风格参考指定表达方式，两者都传带格式的 `AudioContent`，不是裸字节：
 
 ```ts
+import { ai } from '@h-ai/ai'
 import type { AudioContent } from '@h-ai/ai'
 
 async function transcribeFile(wavBytes: Uint8Array) {
@@ -1702,6 +1707,7 @@ async function cloneVoice(speakerWav: AudioContent, styleWav: AudioContent) {
 流式识别输入应用提供的16 kHz单声道 PCM16 分片；流式合成输入带稳定编号的文本段。下面的 `onEvent` 由应用实现，分别更新转写结果、准备解码器或写入播放器。逐事件等待消费，不把整段录音或音频无限积压在数组中；应用结束会话时中止传入的 signal，并关闭录音与播放资源。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import type { SynthesisEvent, TranscriptionEvent } from '@h-ai/ai'
 
 async function readMicrophone(
@@ -2048,6 +2054,7 @@ if (!messages.success) throw new Error(messages.error.message)
 `ai.mcp` 是进程内注册表，独立 `ai.createMcpServer` 使用 SDK transport，两者不会自动互相注册。`ai.mcp` 在注册时编译工具 JSON Schema，调用时校验输入；资源输出必须恰好含 `text` / `blob` 之一；提示词参数与 SDK 消息输出均校验，支持图片和音频内容。HTTP 示例只展示 transport 连接，应用仍须挂载请求处理与认证，并在退出时关闭 server。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { ai } from '@h-ai/ai'
 import { z } from 'zod'
 
@@ -2354,13 +2361,34 @@ Task 与事件一次 CAS 持久化，任意节点可订阅；相同 message ID/�
 
 先绑定可信主体并登记智能体/工作区，再创建会话；仓库发布前核对批准的快照和补丁。工作区是应用登记的定义；按用户划分工作区、工作树和 Worker 的组合写法见[多用户应用的受管调用](../development/ai-acp.md#按用户划分工作区)。
 
+**受管会话与原生会话**　下表的 `scoped` 来自可信的服务端身份。`managed` 是 `scoped.sessions.create/get` 成功返回的会话，表中带 `session.status`、`steer` 的调用也使用这个对象。`ai.acp.sessions` 返回的原生会话有独立的 `prompt`、`stream` 和关闭约定。下表简写的 `HaiResult` 是等待后的值，流直接迭代。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
 | `ai.acp.scoped(scope)` | 给当前工作区或用户创建限定范围的 Agent API | `scope: RunnerScope`。作用域来自应用完成的身份认证 | 包含 `plan`、`sessions`、`tasks` 和 `approvals` 等方法的对象 | `const agent = ai.acp.scoped(identity)` |
+| `scoped.agents.describe(id)` | 核对智能体能力 | `id: string` | `HaiResult` · `workerModes`, `protocols`, `nativeResume`, `modelIds`, `environmentIds` | `await scoped.agents.describe(agentId)` |
+| `scoped.plan(request)` | 预览最终执行设置 | `ACPPlatformRequest` | `HaiResult` · `resolvedMode`, `environmentId`, `resources` | `await scoped.plan(request)` |
+| `scoped.run(request, observer?)` | 执行单轮任务 | `ACPRunRequest`, `ACPRunObserver?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await scoped.run({ ...request, prompt })` |
+| `scoped.sessions.create(request, options?)` | 创建受管会话 | `ACPPlatformRequest`, `{ idempotencyKey?, historySummary?, singleTurn?: boolean = false }` | `HaiResult` · `managed` | `await scoped.sessions.create(request)` |
+| `scoped.sessions.get(id)` | 按原主体取回会话 | `id: string` | `HaiResult` · `managed` | `await scoped.sessions.get(sessionId)` |
+| `managed.submit(request)` | 提交一轮并保存回执 | `prompt`, `idempotencyKey`, `context?`, `limits?`, `output?` | `HaiResult<{ taskId, sessionId, status, effectiveOptions }>` | `await managed.submit({ prompt, idempotencyKey })` |
+| `managed.prompt(content, observer?)` | 等待本轮结果 | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `HaiResult<{ taskId, output, effectiveOptions }>` | `await managed.prompt(prompt)` |
+| `managed.stream(content, options?)` | 逐条消费事件 | `string` / `ContentBlock[]`, `ACPTurnOptions?` | `AsyncGenerator<RunnerJson>` | `managed.stream(prompt)` |
+| `managed.changeExecution(execution)` | 确认切换执行设置 | `acceptNewSession: true`, `historySummary?` | `HaiResult` · `resolvedMode`, `environmentId` | `await managed.changeExecution({ mode: 'task', acceptNewSession: true })` |
+| `managed.close()` | 关闭受管会话 | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 核对原轮次的受理回执 | `sessionId: string, idempotencyKey: string`。传原会话和当时提交使用的幂等键 | `HaiResult<{ taskId, status }\|null>`，无记录时返回 `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
-| `scoped.elicitations.respond(id, response)` | 回复当前主体的询问 | `id: string`，响应为 `accept`、`decline` 或 `cancel`。表单接受时可传 `content` | `HaiResult<void>`。服务端校验归属、期限和表单约束 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `scoped.tasks.get(id)` | 核对状态和执行归属 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | 断线续读并检查游标 | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
+| `scoped.tasks.events(id, after?, limit?)` | 仅读事件 | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
+| `scoped.tasks.cancel(id)` | 请求取消 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
+| `scoped.approvals.rules(offset?, limit?)` | 查询有效规则 | `offset = 0, limit = 50` | `HaiResult<Array<{ id, summary, sessionId, expiresAt }>>` | `await scoped.approvals.rules()` |
+| `scoped.approvals.revoke(id)` | 撤销当前主体的规则 | `id: string` | `HaiResult<void>` | `await scoped.approvals.revoke(ruleId)` |
+| `scoped.approvals.respond(approvalId, decision)` | 提交审批结论 | `approvalId: string`, `allow-once` / `allow-session` / `always-allow` / `deny` | `HaiResult<{ id: string, acceptedAt: number }>` | `await scoped.approvals.respond(approvalId, 'deny')` |
+| `scoped.elicitations.respond(id, response)` | 回复当前主体的询问 | `id: string`，响应为 `accept`、`decline` 或 `cancel`。表单接受时可传 `content` | `HaiResult<{ id: string, acceptedAt: number }>`。服务端校验归属、期限和表单约束 | `await scoped.elicitations.respond(id, { action: "decline" })` |
+| `session.status()` | 检查受管会话 | — | `HaiResult<"active" \| "closed" \| "expired">` | `await session.status()` |
+| `session.steer(command)` | 向运行中的任务追加指令 | `{ taskId, generation, executionToken, commandId, text }` | `HaiResult<{ taskId, commandId, mode }>` | `await session.steer(command)` |
 | `session.setConfigOption(id, value)`（受管会话） | 在两轮之间修改经策略授权的选项 | `id: string, value: string \| boolean`，取值须符合 Agent 已公布的配置 | `HaiResult` 包含最新配置快照。共享会话为只读 | `await session.setConfigOption("speed", true)` |
 | `ai.acp.agents.list()` | 列出合并清单 | 无参数 | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.acp.agents.list()` |
 | `ai.acp.agents.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.acp.agents.get("coder")` |
@@ -2530,7 +2558,7 @@ async function continueWork(identity: RunnerScope) {
 
 提交响应丢失时，从可靠存储取回原会话 ID 和该轮幂等键，通过 `tasks.findSubmission` 查询受理。查询还会补写任务回执索引。查到 `taskId` 后可继续调用 `tasks.get`、`tasks.events` 或 `tasks.cancel`。`null` 表示目前查不到执行记录，应用可保留待核对状态。
 
-`acpPolicy` 负责 `workspaceId` 快照、知识库、记忆、文件、Skills 和工具的业务授权。`allowTools` 与 `bindTools` 可接入下文的 MCP 入口。应用取得 `approval` 事件中的 `approvalId` 后，从同一主体调用 `approvals.respond(id, 'allow-once' | 'allow-session' | 'always-allow' | 'deny')`，成功返回 `undefined`。`approvals.rules(offset, limit)` 分页返回仍可用的规则和 `expiresAt`，`approvals.revoke(ruleId)` 撤销当前主体的规则。`full-access` 需要应用明确允许且使用 `task`。`session.submit({ prompt, idempotencyKey, context })` 返回可续读的任务回执。浏览器带 `taskId` 和已读序号调用 `tasks.events`。`session.status()` 可发现空闲回收的会话，创建新会话时可带入用户确认的 `historySummary`。`workspaces.readGitSnapshot` 为独占环境读取普通文件树，成功后可保存改动补丁，并在用户确认后调用 `workspaces.publishSnapshot` 发布独立任务分支。更多示例见 [Agent 工作台](../../../apps/agent/README.md) 和 [受管调用](../development/ai-acp.md#多用户应用的受管调用)。
+`acpPolicy` 负责 `workspaceId` 快照、知识库、记忆、文件、Skills 和工具的业务授权。`allowTools` 与 `bindTools` 可接入下文的 MCP 入口。应用取得 `approval` 事件中的 `approvalId` 后，从同一主体调用 `approvals.respond(id, 'allow-once' | 'allow-session' | 'always-allow' | 'deny')`，成功返回 `{ id, acceptedAt }`。`approvals.rules(offset, limit)` 分页返回仍可用的规则和 `expiresAt`，`approvals.revoke(ruleId)` 撤销当前主体的规则。`full-access` 需要应用明确允许且使用 `task`。`session.submit({ prompt, idempotencyKey, context })` 返回可续读的任务回执。浏览器带 `taskId` 和已读序号调用 `tasks.events`。`session.status()` 可发现空闲回收的会话，创建新会话时可带入用户确认的 `historySummary`。`workspaces.readGitSnapshot` 为独占环境读取普通文件树，成功后可保存改动补丁，并在用户确认后调用 `workspaces.publishSnapshot` 发布独立任务分支。更多示例见 [Agent 工作台](../../../apps/agent/README.md) 和 [受管调用](../development/ai-acp.md#多用户应用的受管调用)。
 
 <a id="acp-live-text"></a>
 
@@ -2611,6 +2639,44 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 }
 ```
 
+<a id="acp-resume"></a>
+
+#### 判断断线后能否续读
+
+`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。旧任务按编号和创建时间派生。无事件时最早序号为最新序号加一。
+
+<a id="acp-replies"></a>
+
+#### 节点授权与重复回复
+
+可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
+
+表单模式接受时校验 `content`，URL 模式接受时省略它。回执只证明回复已被接收。 [回执存储](../data/ai.md#table-hai-ai-acp-managed-approvals)
+
+以下服务端函数接收认证得到的主体和事件中的询问编号。成功后按回执记录受理时间。
+
+```ts
+import { ai } from '@h-ai/ai'
+import type { RunnerScope } from '@h-ai/runner'
+
+export async function decline(scope: RunnerScope, id: string) {
+  const scoped = ai.acp.scoped(scope)
+  const reply = await scoped.elicitations.respond(id, { action: 'decline' })
+  if (!reply.success)
+    return reply
+  const receipt: { id: string, acceptedAt: number } = reply.data
+  return receipt
+}
+```
+
+<a id="acp-steer"></a>
+
+#### 给运行中的会话追加指令
+
+从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
+
+有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。
+
 <a id="http-contract-extensions"></a>
 
 ### 按需启用 HTTP 契约
@@ -2650,17 +2716,3 @@ if (!result.success) {
 - `hai:ai:060-068`：Image，含下载地址拒绝、资源超限与总超时。
 - `hai:ai:900-906`：Memory。
 - `hai:ai:980-984`：A2A。
-
-### 判断断线后能否续读
-
-`scoped.tasks.eventsPage(taskId, after?, limit?, executionToken?)` — 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 任务清理后用同一幂等键重建也会换执行标识。旧任务按编号和创建时间派生。无事件时最早序号为最新序号加一。
-
-### 节点授权与重复回复
-
-可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
-
-### 给运行中的会话追加指令
-
-从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
-
-有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。

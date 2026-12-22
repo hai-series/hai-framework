@@ -1,10 +1,10 @@
 # @h-ai/scheduler 数据结构
 
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.md)
+
+[最小接入](../function/scheduler.md#quick-start) · [接口参考](../function/scheduler.md#api-reference) · [配置](../configuration/scheduler.md)
+
 <a id="scheduler-数据结构"></a>
-
-[English](scheduler.en.md) · [日本語](scheduler.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/scheduler.md) · [功能说明](../function/scheduler.md)
 
 调度节点用共享数据库保存通过 `register` 注册的任务定义，以及各类任务的执行回执。例如日报的定时触发和手动触发共用一个任务占用标记，管理员仍可分别查询每次尝试的结果。
 
@@ -48,7 +48,6 @@
 | `updated_at` | `TIMESTAMP` | 是 | — | 任务最近修改时间。 | `2026-11-17T00:00:00Z` |
 
 <a id="example-data"></a>
-
 
 #### 示例 · 以后按什么计划运行什么任务
 

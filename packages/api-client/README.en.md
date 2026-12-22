@@ -24,16 +24,13 @@ The application reads runtime settings and passes the API address and options to
 
 ## Features
 
-Use [`apiClient.sse`](../../docs/usage/function/api-client.en.md#sse-resume) with trusted event sources. Pass explicit headers, resume from a cursor, cancel with a signal and set retry limits.
+| Task                                    | Entry point                   | Guide                                                                |
+| --------------------------------------- | ----------------------------- | -------------------------------------------------------------------- |
+| Bind the shared contract                | `apiClient.create`            | [Usage](../../docs/usage/function/api-client.en.md#client-lifecycle) |
+| Sign in and store tokens via a form     | `apiClient.createAuthActions` | [Usage](../../docs/usage/function/api-client.en.md#auth-actions)     |
+| Manage credentials after direct sign-in | `apiClient.iam.auth.login`    | [Usage](../../docs/usage/function/api-client.en.md#password-sign-in) |
 
-- Use the default client or create an isolated instance from the application's contract. See [client lifecycle](../../docs/usage/function/api-client.en.md#client-lifecycle).
-- Handle sign-in, credentials, and session refresh. See [authentication actions](../../docs/usage/function/api-client.en.md#auth-actions) and [credential refresh](../../docs/usage/function/api-client.en.md#credentials).
-- Set per-call request options and read a `HaiResult`, bare JSON value, or SSE stream according to the contract. See [request options](../../docs/usage/function/api-client.en.md#request-options) and [custom responses](../../docs/usage/function/api-client.en.md#custom-response-results).
-- Connect to a server that supports encrypted transport or subscribe to request summaries. See [encrypted transport](../../docs/usage/function/api-client.en.md#encrypted-requests), [plaintext capacity](../../docs/usage/function/crypto.en.md#transport-capacity), and [request observation](../../docs/usage/function/api-client.en.md#transport-observation).
-
-[Full API list](../../docs/usage/function/api-client.en.md#api-reference)
-
-- Create a client from the project contract to receive chat events or call mounted extensions. [Optional HTTP contracts](../../docs/usage/function/api-client.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/api-client.en.md#api-reference)
 
 ## Data Structures
 

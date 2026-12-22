@@ -1,8 +1,8 @@
 # @h-ai/tools-runner 数据结构
 
-[English](tools-runner.en.md) · [日本語](tools-runner.ja.md)
+[简体中文](tools-runner.md) · [English](tools-runner.en.md) · [日本語](tools-runner.ja.md) · [README](../../../packages/tools-runner/README.md)
 
-[模块 README](../../../packages/tools-runner/README.md) · [配置](../configuration/tools-runner.md) · [功能说明](../function/tools-runner.md)
+[最小接入](../function/tools-runner.md#quick-start) · [接口参考](../function/tools-runner.md#api-reference) · [配置](../configuration/tools-runner.md)
 
 Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工具调用变成一条 **Runner 任务**，数据全部落在 Runner 的四张表里；自己只维护两类运行时对象：
 

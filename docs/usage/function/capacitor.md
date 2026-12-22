@@ -1,12 +1,16 @@
 # @h-ai/capacitor 功能说明
 
-[English](capacitor.en.md) · [日本語](capacitor.ja.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/capacitor.md) · [数据结构](../data/capacitor.md)
+
+[保存主题偏好](#preferences) · [请求相机拍照](#camera) · [在设备上注册推送](#push)
 
 通过 `capacitor` 在 Capacitor 的 Android/iOS 应用中获取设备信息、注册推送、拍照或读写应用偏好。先安装需要的原生插件并将其同步到 Android/iOS 项目，运行时按需向用户请求权限。认证凭据使用独立的安全存储适配器。
 
 设备、相机、推送、状态栏和偏好设置操作统一从 `capacitor` 进入，在 `capacitor.init()` 成功后调用。为 API 客户端创建原生安全凭据存储时，调用 `capacitor.createTokenStorage()`；创建适配器无需先初始化，实际读写仍要求原生环境和安全存储插件可用。
 
-[模块 README](../../../packages/capacitor/README.md) · [配置清单](../configuration/capacitor.md) · [数据结构](../data/capacitor.md) · [构建和原生交付](../getting-started/build.md)
+[构建和原生交付](../getting-started/build.md)
 
 <a id="module-dependencies"></a>
 
@@ -522,7 +526,6 @@ docker build --platform linux/amd64 -t hai-capacitor-android:36 \
 ```
 
 `-f` 指定 Dockerfile，最后一个 `"$image_dir"` 指定[构建上下文](https://docs.docker.com/build/concepts/context/)；此处只需发送工具链定义所在目录。`hai-capacitor-android:36` 是这个手动镜像的本地名称，供自己的 CI 或容器命令使用。Hai CLI 会按工具定义生成自己的缓存标签，不会因为手动创建了这个名称就直接采用它。
-
 
 ## 错误处理
 

@@ -1,8 +1,8 @@
 # @h-ai/vecdb Data Structures
 
-[简体中文](vecdb.md) · [日本語](vecdb.ja.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/vecdb.en.md) · [API reference](../function/vecdb.en.md)
+[Quick start](../function/vecdb.en.md#quick-start) · [API reference](../function/vecdb.en.md#api-reference) · [Configuration](../configuration/vecdb.en.md)
 
 When an application indexes a document, it supplies an ID, embedding, content, and metadata to VecDB. The backend searches the selected collection by vector distance and returns matches.
 

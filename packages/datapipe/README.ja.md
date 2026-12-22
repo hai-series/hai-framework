@@ -22,7 +22,13 @@ pnpm add @h-ai/datapipe
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/datapipe.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作           | 入口                | 詳細                                                         |
+| -------------- | ------------------- | ------------------------------------------------------------ |
+| HTML を整形    | `datapipe.clean`    | [使い方](../../docs/usage/function/datapipe.ja.md#cleaning)  |
+| テキストを分割 | `datapipe.chunk`    | [使い方](../../docs/usage/function/datapipe.ja.md#chunking)  |
+| 処理を連結     | `datapipe.pipeline` | [使い方](../../docs/usage/function/datapipe.ja.md#pipelines) |
+
+[全 API・引数・利用例](../../docs/usage/function/datapipe.ja.md#api-reference)
 
 ## データ構造
 

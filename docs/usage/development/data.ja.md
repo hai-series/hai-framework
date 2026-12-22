@@ -87,4 +87,4 @@ export async function createReceiptLink(
 
 ## ローカルから共有サービスへ切り替える
 
-開発機では SQLite、インメモリー Cache、ローカルファイルを使えます。複数ノードでは注文、セッション、添付に共有サービスを使い、別ノードから書込後の読取、セッション無効化、オブジェクトの認可を確認します。移行前にバックアップからの復元を確認し、イメージの切戻しとデータ復旧を別々に試します。領収書や対応ルールを検索対象にする場合は、Datapipe でテキストを整形、分割して出典を残し、[AI の検索](ai.ja.md#policy-retrieval)につなぎます。[データ設定](../configuration/data.md) · [Datapipe のテキスト取込](../function/datapipe.ja.md#text-import-guide)
+開発機では SQLite、インメモリー Cache、ローカルファイルを使えます。複数ノードでは注文、セッション、添付に共有サービスを使い、別ノードから書込後の読取、セッション無効化、オブジェクトの認可を確認します。移行前にバックアップからの復元を確認し、イメージの切戻しとデータ復旧を別々に試します。領収書や対応ルールを検索対象にする場合は、Datapipe でテキストを整形、分割して出典を残し、[AI の検索](ai.ja.md#policy-retrieval)につなぎます。[データ設定](../configuration/data.ja.md) · [Datapipe のテキスト取込](../function/datapipe.ja.md#text-import-guide)

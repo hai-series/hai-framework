@@ -22,13 +22,13 @@ The application declares its contracts in code. The host reads the HTTP prefix a
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/api-contract.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                          | Entry point                        | Guide                                                                 |
+| ----------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
+| Define requests and responses | `apiContract.route`                | [Usage](../../docs/usage/function/api-contract.en.md#declare-routes)  |
+| Compose routes                | `apiContract.create`               | [Usage](../../docs/usage/function/api-contract.en.md#compose-domains) |
+| Size feedback requests        | `apiContract.feedbackRequestBytes` | [Usage](../../docs/usage/function/api-contract.en.md#feedback-budget) |
 
-Use `route` to [declare one operation](../../docs/usage/function/api-contract.en.md#declare-routes), `create` to [compose domains](../../docs/usage/function/api-contract.en.md#compose-domains) and `pathOf` to [read an operation path](../../docs/usage/function/api-contract.en.md#read-route-path).
-
-Connect the contract to [Serv](../../docs/usage/function/api-contract.en.md#use-with-serv), a [Kit file route](../../docs/usage/function/api-contract.en.md#use-with-kit) or [API Client](../../docs/usage/function/api-contract.en.md#use-with-client).
-
-- Select optional streaming chat, AI media, IAM admin, Storage file, Audit, and Payment contracts. [Optional HTTP contracts](../../docs/usage/function/api-contract.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/api-contract.en.md#api-reference)
 
 ## Data Structures
 

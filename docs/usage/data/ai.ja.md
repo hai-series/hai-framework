@@ -1,8 +1,8 @@
 # @h-ai/ai データ構造
 
-[简体中文](ai.md) · [English](ai.en.md)
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/ai.ja.md) · [API リファレンス](../function/ai.ja.md)
+[最小例](../function/ai.ja.md#quick-start) · [API 一覧](../function/ai.ja.md#api-reference) · [設定](../configuration/ai.ja.md)
 
 配送サポートアプリが `user-42` の `session-42` を開くと、`ai.context.listSessions("user-42")` でタイトルを取得し、`ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })` で保存済みのやり取りを表示します。次のターンを `ai.context` で生成するときは、保存済みのメッセージ、要約、ターンを読み込みます。再起動後も同じ操作を続けるには、セッション一覧、作業中のコンテキスト、表示する呼び出し履歴を保存します。
 
@@ -918,7 +918,7 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 不可 | — | `scope` と `sessionId` は所有範囲、`deadline` は承認期限、`decision` は結果です。 | [業務データの例](#人の承認を待つ操作) |
+| `data` | `JSON` | 不可 | — | `scope`、`sessionId`、`deadline` が所有者と期限を指定します。受け付けると `receipt` が加わります。消費前は `decision` または `elicitation.decision` に応答が入ります。 | [業務データの例](#人の承認を待つ操作) |
 | `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
 
@@ -938,6 +938,16 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 ```
 
 decision がないので未承認で、期限経過も同意を意味しません。
+
+##### ノードの認可と応答の再送
+
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+
+消費後の `data.receipt` の抜粋です。時刻は DB の Unix ミリ秒です。ダイジェストは省略しています。 [応答を送る](../function/ai.ja.md#acp-replies)
+
+```json
+{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
 
@@ -1088,7 +1098,3 @@ decision がないので未承認で、期限経過も同意を意味しませ�
   "metadata": { "filename": "shipping.txt", "charCount": 41 }
 }
 ```
-
-### ノードの認可と応答の再送
-
-任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。

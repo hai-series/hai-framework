@@ -24,11 +24,14 @@ See the [configuration reference](../../docs/usage/configuration/audit.en.md) fo
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/audit.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                  | Entry point           | Guide                                                  |
+| --------------------- | --------------------- | ------------------------------------------------------ |
+| Record an order event | `audit.log`           | [Usage](../../docs/usage/function/audit.en.md#events)  |
+| Filter the event log  | `audit.list`          | [Usage](../../docs/usage/function/audit.en.md#queries) |
+| Verify an archive     | `audit.backup.verify` | [Usage](../../docs/usage/function/audit.en.md#backups) |
+| Evaluate alerts       | `audit.checkAlerts`   | [Usage](../../docs/usage/function/audit.en.md#alerts)  |
 
-Use `audit.countByOutcome(filters)` to count successful, failed, and denied events in the filtered list. Use `getStats(7)` for the independent weekly activity trend.
-
-- Use shared HTTP contracts for paginated queries, statistics, and manual archival. [Optional HTTP contracts](../../docs/usage/function/audit.en.md#http-contract-extensions)
+[All APIs, parameters and examples](../../docs/usage/function/audit.en.md#api-reference)
 
 ## Data Structures
 

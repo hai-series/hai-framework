@@ -1,6 +1,8 @@
 # @h-ai/feedback データ構造
 
-[简体中文](feedback.md) · [English](feedback.en.md) · [API リファレンス](../function/feedback.ja.md) · [設定](../configuration/feedback.ja.md)
+[简体中文](feedback.md) · [English](feedback.en.md) · [日本語](feedback.ja.md) · [README](../../../packages/feedback/README.ja.md)
+
+[最小例](../function/feedback.ja.md#quick-start) · [API 一覧](../function/feedback.ja.md#api-reference) · [設定](../configuration/feedback.ja.md)
 
 利用者が「注文の詳細を開けない」と録画を添えて投稿すると、状態は投稿テーブルに、動画のバイト列は添付テーブルに保存されます。担当者は同じ投稿に情報の追加を依頼し、手順ファイルを添付できます。依頼はメッセージテーブルに入り、手順ファイルはそのメッセージに関連付きます。投稿者と担当者は権限の範囲で同じレコードを参照します。
 

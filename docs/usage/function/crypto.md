@@ -1,10 +1,12 @@
 # @h-ai/crypto 功能说明
 
-[English](crypto.en.md) · [日本語](crypto.ja.md)
+[简体中文](crypto.md) · [English](crypto.en.md) · [日本語](crypto.ja.md) · [README](../../../packages/crypto/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/crypto.md) · [数据结构](../data/crypto.md)
+
+[准备运行环境](#lifecycle) · [校验密码](#passwords) · [接入客户端传输](#transport)
 
 通过 SM2 加密与签名、SM3 摘要与 HMAC、SM4 内容加密和服务端密码哈希处理不同任务。HTTP 请求使用 transport 提供认证、防重放与容量约束；普通算法调用不代替业务授权。
-
-[模块 README](../../../packages/crypto/README.md) · [配置清单](../configuration/crypto.md) · [数据结构](../data/crypto.md)
 
 <a id="module-dependencies"></a>
 
@@ -598,6 +600,7 @@ crypto.transport.protocol.VERSION // 2
 仅当自定义适配器已读取并验证封装结构时使用此方法。payload 是待认证封装，expected 的方法、路径与客户端编号来自实际 Request，不能从 payload 复制。成功 data 是明文；通常直接使用下一节的 crypto.transport.authenticateRequest。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import type { EncryptedRequestPayload, TransportEncryptionManager } from '@h-ai/crypto'
 
 async function decryptEnvelope(
@@ -709,7 +712,6 @@ interface Context {
 
 这两项是全应用共享的缓存容量保底，不是按 IP、用户或接口的业务限流。默认每60秒10000次登记、100000个新请求编号；首次写入开始计时，满额503，到期后恢复。公钥/已用编号自身的保留期不会随计数清零而结束，见[周期、满额与限流的例子](../data/crypto.md#transport-state)。调大上限时同步核对 Redis 内存预算。
 
-
 两个配额窗口在首次写入时启动，由 cache TTL 统一计时；CAS 原子扣额，更新保留原 TTL，应用节点时钟偏差不会重置窗口。不同节点必须使用相同配额。用尽或持续争用时返回 `hai:crypto:072`，Serv/Kit 映射为 503，客户端不自动重放。失败写入和并发重复可能保守占额；已存在 nonce 的普通重放不占新额度。公钥、nonce 和固定两条配额键均过期，不扫描全量键、不驱逐有效 nonce。状态数量约受“每分钟配额 × 保留分钟数”限制；公钥默认最多覆盖 61 个窗口，nonce 最长覆盖 92 个窗口。部署仍须设置 Redis 内存预算、noeviction 和可靠持久化。
 
 #### 场景：用一次性测试编号观察登记与重复拒绝
@@ -723,6 +725,7 @@ interface Context {
 前提：Cache 已初始化。这个场景单独使用测试登记，不与 manager 共用 requestId；生产编号的消费由管理器在完整认证后完成。首次 claimRequest 输出 true，再次为 false；删除公钥不删除已用编号。内置 registry 不提供 close，连接由应用关闭；自定义存储可以提供清理钩子。
 
 ```ts
+import { crypto } from '@h-ai/crypto'
 import { cache } from '@h-ai/cache'
 
 // 用已初始化缓存和 3600 秒有效期构造公钥登记库，返回后续调用的实例。
@@ -821,7 +824,7 @@ crypto.transport.timeLimits.maxRequestAgeSeconds // 3600；最长请求有效期
 
 ```ts
 import type { TransportEncryptionManager } from '@h-ai/crypto'
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // 设置默认 1 MiB 和 /files/* 的 8 MiB 明文限制，返回可按路径分配资源名额的策略。
 const policy = crypto.transport.createBodyPolicy(1024 * 1024, {
@@ -872,7 +875,7 @@ async function echo(manager: TransportEncryptionManager, request: Request): Prom
 这些是单独的诊断示例：请求超限输出413，时间错误输出400。只有经过认证的请求上下文才能用于加密诊断；不能信任客户端自报的时间。
 
 ```ts
-import { TransportBodyTooLargeError, TransportTimeError } from '@h-ai/crypto'
+import { TransportBodyTooLargeError, TransportTimeError, crypto } from '@h-ai/crypto'
 
 // 用上限 1024 和实测 1025 字节构造容量异常，错误码为 hai:crypto:070。
 const oversized = new TransportBodyTooLargeError(1024, 1025)

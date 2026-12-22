@@ -22,9 +22,14 @@ Pass options when defining tools or creating a registry. Supply authorized file 
 
 ## Features
 
-The root entry provides `tools.define()` and `tools.createRegistry()`. Use `tools.createArtifactTools()` from `@h-ai/tools/server` in Node. [API reference](../../docs/usage/function/tools.en.md#api-reference)
+| Task                     | Entry point                 | Guide                                                        |
+| ------------------------ | --------------------------- | ------------------------------------------------------------ |
+| Define input and handler | `tools.define`              | [Usage](../../docs/usage/function/tools.en.md#definitions)   |
+| Register and authorize   | `tools.createRegistry`      | [Usage](../../docs/usage/function/tools.en.md#registry)      |
+| Validate and execute     | `registry.execute`          | [Usage](../../docs/usage/function/tools.en.md#registry)      |
+| Work with files on Node  | `tools.createArtifactTools` | [Usage](../../docs/usage/function/tools.en.md#artifact-jobs) |
 
-`packages/tools/jobs` contains the `hai-tool` implementation and the job Dockerfiles. Build an image and run it from the terminal for a single request, or connect the same image to an application through Tools Runner. [Job image list and guides in Chinese](jobs/README.md#job-images)
+[All APIs, parameters and examples](../../docs/usage/function/tools.en.md#api-reference)
 
 ## Data Structures
 

@@ -1,8 +1,8 @@
 # @h-ai/deploy Configuration
 
-[简体中文](deploy.md) · [日本語](deploy.ja.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.en.md)
 
-[Configuration index](README.en.md) · [Data structures](../data/deploy.en.md) · [API reference](../function/deploy.en.md)
+[Quick start](../function/deploy.en.md#quick-start) · [API reference](../function/deploy.en.md#api-reference) · [Data structures](../data/deploy.en.md)
 
 <a id="configuration-entry"></a>
 
@@ -82,7 +82,7 @@ A project's first release, partial updates, verification and recovery use the sa
 | `deploy.provider.expose.https.acceptTerms` | `true` | Required for `letsencrypt` | Set after accepting the terms. HTTP-01 requires `hostPort: 80` |
 | `deploy.provider.trustedEdgeProxies` | Array of IPv4, IPv6 or CIDR entries, up to 1000 entries | Optional | Hai's Nginx trusts forwarding information from those peers. Use the addresses that the container sees, including after Rootless forwarding |
 
-The artifact's `webBasePath` sets the public application path. Rebuild images to change that path. Create a new full deployment bundle to change the public domain, bind address, TLS or proxy topology. [Web path and release topology (Chinese)](delivery.md#网站部署在子目录)
+The artifact's `webBasePath` sets the public application path. Rebuild images to change that path. Create a new full deployment bundle to change the public domain, bind address, TLS or proxy topology. [Web path and release topology (Chinese)](delivery.en.md#subpath)
 
 <a id="services"></a>
 
@@ -98,7 +98,7 @@ The artifact's `webBasePath` sets the public application path. Rebuild images to
 | `deploy.services.email.provisioner`, `deploy.services.email.from`, `deploy.services.email.apiKey` | `resend`, email address, string | Reuses Resend. Use a sender on a verified domain and an API key that can list domains |
 | `deploy.services.sms.provisioner`, `deploy.services.sms.signName`, `deploy.services.sms.accessKeyId`, `deploy.services.sms.accessKeySecret` | `aliyun`, three strings | Reuses an enabled Alibaba Cloud SMS account and an approved signature. Initialization checks for non-empty values. Sending a real message verifies permissions |
 
-Configure existing database, Redis or storage connections through the owning module's runtime settings and environment variables. Provisioners can be used with Docker or Vercel. [Runtime environment and external services (Chinese)](delivery.md#连接已有数据库缓存和对象存储)
+Configure existing database, Redis or storage connections through the owning module's runtime settings and environment variables. Provisioners can be used with Docker or Vercel. [Runtime environment and external services (Chinese)](delivery.en.md#roles)
 
 <a id="container"></a>
 
@@ -114,8 +114,6 @@ Configure existing database, Redis or storage connections through the owning mod
 | `deploy.container.compose.services.web.extra_hosts` | Object mapping names to IPv4 or IPv6 addresses | Optional | Adds host mappings to the browser-site container |
 
 Hostnames are limited to 253 characters and must be unique without regard to case. Reserved names are `localhost`, `serv`, `web`, `gateway`, `certbot`, `db`, `cache`, `storage`, `vecdb`, `ldap`, `email` and `sms`. Roles are checked against the artifact's full topology. A partial build can retain settings for other roles in that topology.
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 
@@ -160,7 +158,7 @@ provider:
     publicUrl: https://app.example.com
 ```
 
-Configure the gateway's certificate and domain and have it set the Host, client address and scheme headers. If Hai's Nginx needs to trust the forwarded scheme, set `trustedEdgeProxies` to the gateway address the container actually sees. Run `hai deploy --env prod --plan` to check both entry points. After a full release, exercise the health route and login redirects through the public domain. [Gateway setup and acceptance checks (Chinese)](delivery.md#外部-https-网关)
+Configure the gateway's certificate and domain and have it set the Host, client address and scheme headers. If Hai's Nginx needs to trust the forwarded scheme, set `trustedEdgeProxies` to the gateway address the container actually sees. Run `hai deploy --env prod --plan` to check both entry points. After a full release, exercise the health route and login redirects through the public domain. [Gateway setup and acceptance checks (Chinese)](delivery.en.md#gateway)
 
 <a id="managed-https"></a>
 
@@ -194,7 +192,7 @@ provider:
       acceptTerms: true
 ```
 
-After a full release, check the certificate, the application's health route and redirection of an ordinary HTTP request from a client. Handle certificate private keys, issuance state and releases containing certificates as private files. [Certificate issuance and switching (Chinese)](delivery.md#可选https证书)
+After a full release, check the certificate, the application's health route and redirection of an ordinary HTTP request from a client. Handle certificate private keys, issuance state and releases containing certificates as private files. [Certificate issuance and switching (Chinese)](delivery.en.md#certificate)
 
 <a id="container-host-mapping"></a>
 

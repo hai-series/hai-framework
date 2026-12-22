@@ -1,10 +1,10 @@
 # @h-ai/ai 数据结构
 
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.md)
+
+[最小接入](../function/ai.md#quick-start) · [接口参考](../function/ai.md#api-reference) · [配置](../configuration/ai.md)
+
 <a id="ai-数据结构"></a>
-
-[English](ai.en.md) · [日本語](ai.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/ai.md) · [功能说明](../function/ai.md)
 
 物流客服应用打开 `user-42` 的 `session-42` 时，用 `ai.context.listSessions("user-42")` 找到会话标题，再用 `ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })` 显示已保存的问答。调用 `ai.context` 生成下一轮时，AI 读取该会话的消息、摘要和轮次记录。部署后要恢复对话，需要同时保留会话目录、待恢复的上下文和应用要展示的调用历史。
 
@@ -920,7 +920,7 @@ fingerprint 是请求摘要占位，不是用户文字或模型回复；内容�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 否 | — | `scope`、`sessionId` 标记归属，`deadline` 是审批期限，`decision` 保存结论。 | [业务数据示例](#哪项操作还在等人批准) |
+| `data` | `JSON` | 否 | — | `scope`、`sessionId`、`deadline` 确定归属和期限。受理后增加 `receipt`，消费前可有 `decision` 或 `elicitation.decision`。 | [业务数据示例](#哪项操作还在等人批准) |
 | `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
 
@@ -940,6 +940,16 @@ fingerprint 是请求摘要占位，不是用户文字或模型回复；内容�
 ```
 
 acp-session-42 的审批还没有 decision；deadline 到期后不能继续把它当有效批准，等待本身不等于同意。
+
+##### 节点授权与重复回复
+
+可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
+
+消费后 `data.receipt` 节选如下。时间是数据库 Unix 毫秒，摘要已省略。 [提交回复](../function/ai.md#acp-replies)
+
+```json
+{"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}
+```
 
 <a id="table-hai-ai-acp-managed-grants"></a>
 
@@ -1090,7 +1100,3 @@ grant-42 允许摘要所述的读取项目文件操作，expires 后不再使用
   "metadata": { "filename": "shipping.txt", "charCount": 41 }
 }
 ```
-
-### 节点授权与重复回复
-
-可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。

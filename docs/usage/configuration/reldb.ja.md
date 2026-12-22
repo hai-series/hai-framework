@@ -1,14 +1,14 @@
 # @h-ai/reldb 設定
 
-[简体中文](reldb.md) · [English](reldb.en.md)
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.ja.md)
 
-[設定一覧](README.ja.md) · [データ構造](../data/reldb.ja.md) · [API リファレンス](../function/reldb.ja.md)
+[最小例](../function/reldb.ja.md#quick-start) · [API 一覧](../function/reldb.ja.md#api-reference) · [データ構造](../data/reldb.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み
 
-生成したプロジェクトは `config/_db.yml` を使用します。アプリの起動時に `core.config` で `db` を読み込んで検証し、`reldb.init()` に渡します。サーバーの環境変数 `HAI_DB_*` で YAML の指定を上書きできます。たとえば `HAI_DB_POOL_MAX` は `pool.max` を上書きします。[設定の取得元と優先順位（中国語）](runtime.md#配置从哪里来)
+生成したプロジェクトは `config/_db.yml` を使用します。アプリの起動時に `core.config` で `db` を読み込んで検証し、`reldb.init()` に渡します。サーバーの環境変数 `HAI_DB_*` で YAML の指定を上書きできます。たとえば `HAI_DB_POOL_MAX` は `pool.max` を上書きします。[設定の取得元と優先順位（中国語）](runtime.ja.md#sources)
 
 データベースに接続してから、IAM や Audit などのモジュールを起動します。SQLite の `database: ":memory:"` は、接続を閉じるまで使用できるテスト用データベースを作成します。本番環境では PostgreSQL または MySQL を使用します。複数のプロセスで業務データを共有する場合は、同じデータベースに接続します。
 
@@ -169,4 +169,4 @@ sqlite:
 
 ### 反映と確認
 
-YAML や環境変数を変更したらアプリを再起動し、`reldb.init()` に新しい設定を渡します。初期化結果を確認した後、接続先、アカウント権限、TLS の設定を確認します。接続先を切り替えても、レコードは元のデータベースに残ります。必要に応じてデータを個別に移行します。[データベースの種類とアドレス（中国語）](data.md#数据库类型与地址)
+YAML や環境変数を変更したらアプリを再起動し、`reldb.init()` に新しい設定を渡します。初期化結果を確認した後、接続先、アカウント権限、TLS の設定を確認します。接続先を切り替えても、レコードは元のデータベースに残ります。必要に応じてデータを個別に移行します。[データベースの種類とアドレス（中国語）](data.ja.md#database)

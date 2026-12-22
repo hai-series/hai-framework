@@ -1,10 +1,10 @@
 # @h-ai/ai 配置
 
+[简体中文](ai.md) · [English](ai.en.md) · [日本語](ai.ja.md) · [README](../../../packages/ai/README.md)
+
+[最小接入](../function/ai.md#quick-start) · [接口参考](../function/ai.md#api-reference) · [数据结构](../data/ai.md) · [配置项与归属](#configuration-fields)
+
 <a id="ai知识会话记忆与向量配置"></a>
-
-[English](ai.en.md) · [日本語](ai.ja.md)
-
-[配置手册](README.md) · [数据结构](../data/ai.md) · [功能说明](../function/ai.md)
 
 <a id="configuration-entry"></a>
 
@@ -31,8 +31,6 @@ Core 先读取 YAML，再用环境设置覆盖。来源从高到低为进程环�
 `llm.models`、`audio.models`、`image.models`、`mcp.servers`、`retrieval.sources`、`acp.agents` 和 `acp.workspaces` 按 ID 合并启动配置和运行时数据库登记。配置条目优先且只读，数据库变更在下一次读取目录时生效。修改正在运行的 ACP 会话时使用对应的会话控制，目录调整会在重新绑定、创建或恢复时检查。模型定义及凭据由受信的管理端读取。 [资源登记用法](../function/ai.md#resource-registry)
 
 <a id="llm"></a>
-
-<a id="模型协议与场景路由"></a>
 
 ### 模型、协议与场景路由
 
@@ -384,6 +382,7 @@ a2a:
 | 完整路径 | 类型与默认值 | 用途及生效条件 |
 | --- | --- | --- |
 | `acp.agents[].defaults.model.id`<br>`acp.agents[].defaults.model.reasoningEffort`<br>`acp.agents[].defaults.model.temperature`<br>`acp.agents[].defaults.model.maxOutputTokens` | ?ID<br>?ID<br>?数值 0–2<br>?正整数 (Token) | 默认模型、推理档位、温度和输出上限，受所选适配器和模型能力约束。 |
+| `acp.agents[].defaults.execution.nodeId` | `[A-Za-z0-9_.-]{1,100}` | 可选 ID。Schema 接受该字段，当前单独配置它不会固定执行节点。需要指定时，在本次请求传 `execution.nodeId`，由宿主 `acpPolicy.allowNode` 授权，默认拒绝。 [节点授权](../function/ai.md#acp-replies) |
 | `acp.agents[].defaults.execution.mode`<br>`acp.agents[].defaults.execution.environmentId`<br>`acp.agents[].defaults.execution.resources.cpu`<br>`acp.agents[].defaults.execution.resources.memoryMiB` | ?`auto` / `shared` / `user` / `task`<br>?ID<br>?数值 (0, 1024]<br>?整数 ≥16 MiB | 为受管 Worker 选择分配方式和环境，可指定环境限额内的 CPU 核数及内存。 |
 | `acp.agents[].defaults.workspaceId`<br>`acp.agents[].defaults.context.fileIds`<br>`acp.agents[].defaults.context.knowledgeBaseIds`<br>`acp.agents[].defaults.context.skillIds` | ?ID<br>?ID[] (≤64) | 工作区和上下文材料的业务 ID，按宿主策略检查权限。 |
 | `acp.agents[].defaults.context.memory.scope`<br>`acp.agents[].defaults.context.memory.spaceId`<br>`acp.agents[].defaults.context.memory.write` | `none` / `user` / `space`<br>?ID<br>?`none` / `confirm` / `on-success` | 配置 memory 时 scope 必填，只有 space 要求 spaceId。write 决定写入策略。 |

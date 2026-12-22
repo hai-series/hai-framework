@@ -1,6 +1,8 @@
 # @h-ai/feedback Configuration
 
-[简体中文](feedback.md) · [日本語](feedback.ja.md) · [API reference](../function/feedback.en.md) · [Data structures](../data/feedback.en.md)
+[简体中文](feedback.md) · [English](feedback.en.md) · [日本語](feedback.ja.md) · [README](../../../packages/feedback/README.en.md)
+
+[Quick start](../function/feedback.en.md#quick-start) · [API reference](../function/feedback.en.md#api-reference) · [Data structures](../data/feedback.en.md) · [Settings and owners](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -14,9 +16,9 @@ Place `config/_feedback.yml` in the application's server configuration directory
 
 When Core loads `_feedback.yml`, [environment variables](#feedback-env) can override these settings.
 
-| Setting | Default and range | Purpose |
-| --- | --- | --- |
-| `appId` | Required. String, 1–128 characters after trimming, no NUL | Stored as `app_id` on each report. Scopes lists, details, messages and attachments. |
+| Setting | Type and constraints | Required or default | Purpose |
+| --- | --- | --- | --- |
+| `appId` | String, 1–128 characters after trimming, no NUL | Required | Stored as `app_id` on each report. Scopes lists, details, messages and attachments. |
 
 Applications sharing one database should use distinct `appId` values. Instances of the same application sharing a database should use the same value. For example, `orders` and `inventory` can use the same tables with separate feedback lists. After changing `orders` to `orders-v2`, the new instances query the new ID and existing records still belong to `orders`.
 
@@ -24,12 +26,12 @@ Applications sharing one database should use distinct `appId` values. Instances 
 
 Each initial report, reply, and information request is checked separately against these limits. Use integers for these settings. Omitted fields use their defaults. File sizes use raw bytes before Base64 encoding.
 
-| Setting | Default and range | Purpose |
-| --- | --- | --- |
-| `limits.maxBodyLength` | Default `5000`. Integer 1–20000 UTF-16 units | Caps the body text in one submission. Length is measured in UTF-16 code units, so “Hi😀” uses four. When sending files only, leave the form's body blank or pass an empty string for `body` when calling the API. |
-| `limits.maxFiles` | Default `5`. Integer 1–20 files | Caps the number of files in one submission. Only files the author selects manually count, including images. |
-| `limits.maxFileBytes` | Default `5242880` (5 MiB). Integer 1–10485760 B | Caps the size of each file. The limit applies separately to every manual attachment and every piece of first-post evidence. |
-| `limits.maxTotalFileBytes` | Default `10485760` (10 MiB). Integer 1–25165824 B | Caps the combined file size in one submission. For an initial report, add manual attachments and any retained screenshot, browser logs, replay, and recording. For a reply or information request, add its own attachments. Must be at least `limits.maxFileBytes`. |
+| Setting | Type and constraints | Required or default | Purpose |
+| --- | --- | --- | --- |
+| `limits.maxBodyLength` | Integer 1–20000 UTF-16 units | `5000` | Caps the body text in one submission. Length is measured in UTF-16 code units, so “Hi😀” uses four. When sending files only, leave the form's body blank or pass an empty string for `body` when calling the API. |
+| `limits.maxFiles` | Integer 1–20 files | `5` | Caps the number of files in one submission. Only files the author selects manually count, including images. |
+| `limits.maxFileBytes` | Integer 1–10485760 B | `5242880` (5 MiB) | Caps the size of each file. The limit applies separately to every manual attachment and every piece of first-post evidence. |
+| `limits.maxTotalFileBytes` | Integer 1–25165824 B | `10485760` (10 MiB) | Caps the combined file size in one submission. For an initial report, add manual attachments and any retained screenshot, browser logs, replay, and recording. For a reply or information request, add its own attachments. Must be at least `limits.maxFileBytes`. |
 
 The built-in form limits text entry and reports an error if the selection or submission exceeds the file limits. The service also rejects submissions that exceed the limits when called directly through the API.
 
@@ -41,20 +43,20 @@ If the author opts into server logs, the service uses the remaining space in the
 
 These fields control how much evidence an initial report can include. Omitted fields use their defaults. Each log and replay file uses the smaller of its own size limit and the per-file limit. These files also count toward the combined submission size.
 
-| Setting | Default and range | Purpose |
-| --- | --- | --- |
-| `capture.windowSeconds` | Default `300`. Integer 1–1800 s | Sets how far back to look. Opening the feedback dialog freezes recent browser logs and replay. If server logs are requested, their window ends when the author submits the report. |
-| `capture.maxLogEntries` | Default `1000`. Integer 1–5000 entries | Caps the number of entries in each log file. Browser and server logs are counted separately, and the newest entries take priority. |
-| `capture.maxLogBytes` | Default `524288` (512 KiB). Integer 1–2097152 B | Caps the size of each entire JSON log file, including JSON formatting. A few long entries can reach this limit first. |
-| `capture.maxReplayBytes` | Default `2097152` (2 MiB). Integer 1–8388608 B | Caps the size of the interaction replay JSON file. Each segment includes a full page snapshot and the actions that follow. When the capture exceeds the limit, the browser discards the oldest segments first. |
-| `capture.maxReplayEvents` | Default `2000`. Integer 1–10000 events | Caps the number of events in one replay. Full page snapshots, viewport metadata, and actions such as clicks all count. The browser again discards whole segments when this limit is exceeded. |
-| `capture.maxRecordingSeconds` | Default `60`. Integer 1–300 s | Sets how long the browser can record after the author grants permission and recording begins. The browser stops at this limit or sooner if it nears the per-file size limit. The service checks the uploaded recording's size and format. |
+| Setting | Type and constraints | Required or default | Purpose |
+| --- | --- | --- | --- |
+| `capture.windowSeconds` | Integer 1–1800 s | `300` | Sets how far back to look. Opening the feedback dialog freezes recent browser logs and replay. If server logs are requested, their window ends when the author submits the report. |
+| `capture.maxLogEntries` | Integer 1–5000 entries | `1000` | Caps the number of entries in each log file. Browser and server logs are counted separately, and the newest entries take priority. |
+| `capture.maxLogBytes` | Integer 1–2097152 B | `524288` (512 KiB) | Caps the size of each entire JSON log file, including JSON formatting. A few long entries can reach this limit first. |
+| `capture.maxReplayBytes` | Integer 1–8388608 B | `2097152` (2 MiB) | Caps the size of the interaction replay JSON file. Each segment includes a full page snapshot and the actions that follow. When the capture exceeds the limit, the browser discards the oldest segments first. |
+| `capture.maxReplayEvents` | Integer 1–10000 events | `2000` | Caps the number of events in one replay. Full page snapshots, viewport metadata, and actions such as clicks all count. The browser again discards whole segments when this limit is exceeded. |
+| `capture.maxRecordingSeconds` | Integer 1–300 s | `60` | Sets how long the browser can record after the author grants permission and recording begins. The browser stops at this limit or sooner if it nears the per-file size limit. The service checks the uploaded recording's size and format. |
 
 ### Retention
 
-| Setting | Default and range | Purpose |
-| --- | --- | --- |
-| `retention.days` | Default `0`. Integer 0–3650 days | Sets how many days a report remains accessible after its last activity. The clock starts at submission and resets with each new message or status change. Set `0` to keep reports indefinitely. |
+| Setting | Type and constraints | Required or default | Purpose |
+| --- | --- | --- | --- |
+| `retention.days` | Integer 0–3650 days | `0` | Sets how many days a report remains accessible after its last activity. The clock starts at submission and resets with each new message or status change. Set `0` to keep reports indefinitely. |
 
 For example, with `90`, a reply moves the report's expiry to 90 days after that reply. At expiry, the report immediately becomes unavailable in lists and detail views, regardless of status. At startup and hourly, the service deletes expired reports and their messages and attachments in batches for its application. Use the same settings across instances of the application. New settings apply to existing reports after restart. [Data retention](../data/feedback.en.md#retention)
 
@@ -92,8 +94,6 @@ The host connects the database, resolves permissions and business scope, and con
 | Retention | `retention.days` in `_feedback.yml`. | Expired reports disappear from views and the service cleans them up in batches. |
 
 [RelDB configuration](reldb.en.md) · [Permissions and evidence](../function/feedback.en.md#permissions) · [Data retention](../data/feedback.en.md#retention)
-
-<a id="configuration-examples"></a>
 
 ## Configuration examples
 

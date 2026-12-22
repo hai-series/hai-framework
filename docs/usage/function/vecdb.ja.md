@@ -1,6 +1,10 @@
 # @h-ai/vecdb API リファレンス
 
-[原文（中国語）](vecdb.md) · [設定](../configuration/vecdb.ja.md) · [データ構造](../data/vecdb.ja.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/vecdb.ja.md) · [データ構造](../data/vecdb.ja.md)
+
+[次元と距離尺度を指定](#collections) · [メタデータ付きベクトルを保存](#vectors)
 
 <a id="module-dependencies"></a>
 
@@ -72,7 +76,6 @@ finally {
 ```
 
 出力に `id: "doc-1"` と `metadata.source: "wiki"` が含まれます。スコアが高いほど類似度が高くなります。このクエリーで `minScore: 1` に変更すると、検索結果は空配列になります。
-
 
 <a id="機能"></a>
 

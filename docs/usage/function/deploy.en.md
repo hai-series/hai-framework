@@ -1,8 +1,10 @@
 # @h-ai/deploy API Reference
 
-[简体中文](deploy.md) · [日本語](deploy.ja.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.en.md)
 
-[Usage guide](README.en.md) · [Configuration](../configuration/deploy.en.md) · [Data structures](../data/deploy.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/deploy.en.md) · [Data structures](../data/deploy.en.md)
+
+[Inspect a project](#lifecycle) · [Review the plan and artifacts](#read-only-plan) · [Deploy the app](#delivery)
 
 `@h-ai/deploy` runs on Node.js. It scans application dependencies and environment settings, checks built artifacts, and packages a Docker delivery or publishes a prebuilt Vercel app. Different operators can plan, package, execute and verify a release in separate steps.
 
@@ -47,7 +49,7 @@ In a workspace, Deploy scans the service directory for dependencies and configur
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.scan(appDir, options?)` | Read dependencies, environment and middleware | `appDir` is the actual service directory. `options.environment` requires the matching environment file when specified and tries `prod` when omitted. `options.envDir` overrides the default environment directory | `Promise<HaiResult<ScanResult>>` | `await deploy.scan(appDir, { environment: 'test' })` |
 | `deploy.normalizeProjectName(name)` | Get the normalized name used for images and deployment resources | `name` is the root package name, optionally npm-scoped | `string`. The name drops the scope and normalizes to lowercase. Throws if no usable characters remain | `deploy.normalizeProjectName('@demo/orders')` |
@@ -95,7 +97,7 @@ Docker uses CLI `image` artifacts. Vercel uses version `3` of `.vercel/output`. 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.createDeploymentPlan(appDir, input, options?)` | Inspect service scope, target, artifact and baseline | `appDir` is the service directory and `input` is the target config. `options` includes environment, artifact and scope settings from the table below, and `inspectRemote` (default `false`) | `Promise<HaiResult<…>>`. The plan contains paths and variable names. An unsuccessful remote inspection reports baseline `unavailable` | `await deploy.createDeploymentPlan(appDir, input, { artifactDir })` |
 | `deploy.deployApp(appDir, options?)` | Prepare middleware and deliver a Docker bundle or upload Vercel output | Call `init` first. `appDir` is the service directory. See the options below | `Promise<HaiResult<DeployResult>>`. Success has status `ready`, `packaged` or `building`. An uninitialized workflow or failed release returns an error | `await deploy.deployApp(appDir, { artifactDir, bundleOnly: true })` |
@@ -166,7 +168,7 @@ export async function packageOrders(appDir: string, artifactDir: string, output:
 }
 ```
 
-Pass the `artifactDir` from the previous scenario and a local output name such as `.hai/orders-test.tar`. On success, hand off the entire directory at the returned location. When the machines can connect, the operator runs `deploy.sh` on Linux or macOS or `deploy.ps1` on Windows to upload and start the release. For isolated hosts, transfer the delivery through approved media and apply it on the target as described in `APPLY.txt`. The equivalent CLI invocation is `hai deploy --env test --yes --bundle-only --artifact-dir "$artifact_dir"`. [Bundle contents](../data/deploy.en.md#deployment-bundle) · [Offline delivery and target prerequisites (Chinese)](../configuration/delivery.md#离线交付与服务器条件)
+Pass the `artifactDir` from the previous scenario and a local output name such as `.hai/orders-test.tar`. On success, hand off the entire directory at the returned location. When the machines can connect, the operator runs `deploy.sh` on Linux or macOS or `deploy.ps1` on Windows to upload and start the release. For isolated hosts, transfer the delivery through approved media and apply it on the target as described in `APPLY.txt`. The equivalent CLI invocation is `hai deploy --env test --yes --bundle-only --artifact-dir "$artifact_dir"`. [Bundle contents](../data/deploy.en.md#deployment-bundle) · [Offline delivery and target prerequisites (Chinese)](../configuration/delivery.en.md#offline)
 
 <a id="online-delivery"></a>
 
@@ -174,7 +176,7 @@ Pass the `artifactDir` from the previous scenario and a local output name such a
 
 Configure the host and authentication for the selected mode. Check the artifact with the plan above and run `hai deploy --env test --yes --artifact-dir "$artifact_dir"`. A first installation uses complete images and the full release scope. After success, visit the returned URL and the application's health route. To update the browser app alone, build with `hai build --target image --images web --json`, then plan and publish that batch with `--services web`. Keep the deployment project, entry layout, Web path and existing dependencies consistent. Use a full release for container topology, TLS mode or path changes.
 
-A full Serv and Web topology uses a same-origin API proxy. Apply prepares the proxy and runtime files for the release. Middleware operators own application migrations, external data and data volumes. Deployment recovery restores deployment-managed configuration and services. A failed public HTTP check can occur after the server has committed `current`. In that case, query by deployment ID. [Deployment and recovery operations (Chinese)](../operations/deployment.md) · [Verify by receipt](#programmatic-release-verification)
+A full Serv and Web topology uses a same-origin API proxy. Apply prepares the proxy and runtime files for the release. Middleware operators own application migrations, external data and data volumes. Deployment recovery restores deployment-managed configuration and services. A failed public HTTP check can occur after the server has committed `current`. In that case, query by deployment ID. [Deployment and recovery operations (Chinese)](../operations/deployment.en.md) · [Verify by receipt](#programmatic-release-verification)
 
 <a id="vercel-delivery"></a>
 
@@ -190,7 +192,7 @@ Build the site with a configured adapter. Prepare `.env.prod` and the private to
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.provisionAll(projectName, services?)` | Run the initialized infrastructure provisioners | `projectName` names the resources. `services` is a `ServiceType[]`. Omission runs all configured provisioners. `[]` runs none | `Promise<HaiResult<ProvisionResult[]>>`. A failure may include processed resources and ones requiring lookup | `await deploy.provisionAll('orders-prod', ['db'])` |
 
@@ -229,7 +231,7 @@ The local user running the command owns the credentials file. Project-specific s
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.credentials.getPath()` | Find the credentials file | No arguments | `string`. The current user's `~/.hai/credentials.yml` | `deploy.credentials.getPath()` |
 | `deploy.credentials.load()` | Use saved credentials as defaults for the process environment | No arguments. Existing process variables and their parent overrides take precedence | `HaiResult<string[]>`. Success lists recognized names from the file | `deploy.credentials.load()` |
@@ -248,7 +250,7 @@ Environment helpers use the directory and mode supplied by the caller. They can 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.loadDeploymentEnvironment(options)` | Read variable layers for a mode | `options.environment` and `envDir` are required. `requireFile` defaults to `true`. Set it to `false` to allow a missing mode file | `HaiResult<DeploymentEnvironment>` | `deploy.loadDeploymentEnvironment({ environment: 'test', envDir })` |
 | `deploy.mergeEnvironmentLayers(layers, prefix?)` | Merge environment sources | `layers` is an array of records from lowest to highest priority. Omit `prefix` for all variables or provide it to select the matching key and underscore-prefixed children | Merged `Record<string, string>` | `deploy.mergeEnvironmentLayers([base, overrides], 'HAI_DB')` |
@@ -299,7 +301,7 @@ Use scanned requirements to find the database, cache, storage, email, SMS, vecto
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `DEPLOY_MIDDLEWARE` | Look up backends and their fields | Index by `db`, `cache`, `storage`, `email`, `sms`, `vecdb` or `ldap` | `Record<ServiceType, MiddlewareBackend[]>` with fields, provisioners and container support | `DEPLOY_MIDDLEWARE.db.find(item => item.backend === 'postgresql')` |
 | `deploy.describeMiddlewareBackend(backend)` | Describe the backend's purpose | A catalog entry or an object with `purpose` | Localized purpose text | `deploy.describeMiddlewareBackend(backend)` |
@@ -342,7 +344,7 @@ These settings are for subprocesses that prepare images on the operator machine.
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.resolveImageReference(reference, source?)` | Map an image reference to the selected pull source | `reference` is the original reference. `source.type` is `official` (default), `cn` or `custom` | `string`. Invalid input or a missing required mapping throws an `Error` | `deploy.resolveImageReference('nginx:1.28', source)` |
 | `deploy.resolveDownloadProxy(config?)` | Produce proxy variables for a download subprocess | `config.mode` is `inherit` (default), `system`, `custom` or `none` | `Record<string, string>` with upper- and lowercase variable names. Invalid configuration or unavailable system proxy settings throw an `Error` | `deploy.resolveDownloadProxy({ mode: 'none' })` |
@@ -374,7 +376,7 @@ The build manifest and the tar contents have separate checks. Business operation
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `DeploymentArtifactSchema.safeParse(input)` | Validate the shape of the image manifest | Candidate manifest object | Zod result. Success confirms the structure | `DeploymentArtifactSchema.safeParse(manifest)` |
 | `deploy.artifactChecksum(file, signal?)` | Stream a file to compute its SHA-256 | Local file path and optional `AbortSignal` | `Promise<string>`. Read failures or cancellation throw | `await deploy.artifactChecksum(bundlePath)` |
@@ -397,7 +399,7 @@ When automation separates build, packaging, transfer and verification, verify th
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Result or failure | Example call |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `deploy.buildReceipt(projectDir, projectName, manifest)` | Format the same receipt as a CLI image build | Required project directory, root package name and complete manifest object | `HaiResult<BuildReceipt>`. Success contains absolute paths derived from the project and the manifest | `deploy.buildReceipt(projectDir, 'orders', manifest)` |
 | `deploy.verifyBuildReceipt(stdout, expected)` | Verify the CLI receipt and artifacts on disk | `stdout` is the single-line JSON receipt. `expected` comes from a trusted project and build request | `Promise<HaiResult<BuildReceipt>>`. Verifies paths, source constraints, manifest and image digests | `await deploy.verifyBuildReceipt(stdout, expected)` |

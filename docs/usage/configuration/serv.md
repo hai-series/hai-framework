@@ -1,8 +1,10 @@
 # @h-ai/serv 配置
 
-[English](serv.en.md) · [日本語](serv.ja.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.md)
 
-[配置手册](README.md) · [功能说明](../function/serv.md) · [数据结构](../data/serv.md) · [订单运营台教程](../getting-started/serv.md)
+[最小接入](../function/serv.md#quick-start) · [接口参考](../function/serv.md#api-reference) · [数据结构](../data/serv.md) · [配置项与归属](#configuration-fields)
+
+[订单运营台教程](../getting-started/serv.md)
 
 <a id="configuration-entry"></a>
 

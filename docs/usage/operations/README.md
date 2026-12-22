@@ -16,5 +16,6 @@
 | --- | --- | --- |
 | 发布中断或公开入口不可用 | 部署 ID、目标机的 `result-<部署ID>.json` 和 `current`，再检查实际容器和公开路径 | [发布失败与回退](deployment.md#recover-a-release) |
 | 用户操作报错或反馈附件打不开 | 反馈时间、请求路径、追踪编号和业务记录状态。需要重试写入时先确认原操作的结果 | [反馈和故障排查](feedback.md) |
+| 执行节点准备下线 | 用 `nodeId` 和 `generation` 匹配心跳，检查 `draining` 和 `active` | [排空与核验](nodes.md) |
 
 排查涉及任务、审计、通知或反馈的故障时，可按配置文件定位对应模块。[运行能力配置](../configuration/operations.md)

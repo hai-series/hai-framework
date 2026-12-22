@@ -1,8 +1,10 @@
 # @h-ai/kit 設定
 
-[简体中文](kit.md) · [English](kit.en.md)
+[简体中文](kit.md) · [English](kit.en.md) · [日本語](kit.ja.md) · [README](../../../packages/kit/README.ja.md)
 
-[設定ハンドブック](README.ja.md) · [API リファレンス](../function/kit.ja.md) · [データ構造](../data/kit.ja.md) · [注文運用コンソールのチュートリアル](../getting-started/create.ja.md)
+[最小例](../function/kit.ja.md#quick-start) · [API 一覧](../function/kit.ja.md#api-reference) · [データ構造](../data/kit.ja.md) · [設定項目と担当](#configuration-fields)
+
+[注文運用コンソールのチュートリアル](../getting-started/create.ja.md)
 
 <a id="configuration-entry"></a>
 
@@ -10,7 +12,7 @@
 
 CLI で生成した SvelteKit サービスは、Core で `config/_kit.yml` を読み込み、`KitConfigSchema` で検証します。`hooks.server.ts` で `http`、`cors`、有効な通信設定を `kit.createHandle()` に渡します。A2A を有効にするときは AI のプロトコルハンドラーと認証も渡します。鍵リングと共有鍵レジストリはサーバー側で指定します。ブラウザーが受け取るのは必要な公開通信設定です。 [フックの引数](../function/kit.ja.md#host-options)
 
-Core で読み込むときは、`HAI_KIT_<フィールドパス>` が YAML を上書きできます。たとえば、`HAI_KIT_HTTP_TRUSTEDPROXIES` は `http.trustedProxies`、`HAI_KIT_TRANSPORT_MAXREQUESTAGESECONDS` は `transport.maxRequestAgeSeconds` に対応します。同じ設定元ではオブジェクト全体を適用した後、個別の項目で上書きします。優先順位はプロセス環境、モード別の非公開ファイル、共通の非公開ファイル、モード別の公開ファイル、基礎の環境ファイルの順です。設定を実際に読み込み、利用先に渡す処理はアプリにあります。 [設定元と優先順位（中国語）](runtime.md#配置从哪里来)
+Core で読み込むときは、`HAI_KIT_<フィールドパス>` が YAML を上書きできます。たとえば、`HAI_KIT_HTTP_TRUSTEDPROXIES` は `http.trustedProxies`、`HAI_KIT_TRANSPORT_MAXREQUESTAGESECONDS` は `transport.maxRequestAgeSeconds` に対応します。同じ設定元ではオブジェクト全体を適用した後、個別の項目で上書きします。優先順位はプロセス環境、モード別の非公開ファイル、共通の非公開ファイル、モード別の公開ファイル、基礎の環境ファイルの順です。設定を実際に読み込み、利用先に渡す処理はアプリにあります。 [設定元と優先順位（中国語）](runtime.ja.md#sources)
 
 サンプル管理画面の `_kit.yml` ではプロキシ、アクセス制御、待ち受け、通信暗号化の設定を環境変数に対応付けています。SvelteKit テンプレートは選択した機能に応じて通信暗号化を設定し、Core とスキーマで `HAI_KIT_` の上書きを読み込みます。生成プロジェクトの `pnpm start` では adapter-node が `HOST` と `PORT` を直接読み込み、既定で `0.0.0.0:3000` で待ち受けます。独自の Node 起動コードでは解析後の `server` 設定を使えます。変更後はサービスを再起動します。
 
@@ -100,7 +102,7 @@ http:
             end: '18:00'
 ```
 
-`reports:read` 権限を持つ監査担当者でサインインし、時間帯の内外で `GET /api/v1/reports/current` を実行します。時間帯内は 200、時間帯外の新規リクエストは 403 になります。運用担当者が独立して管理する場合は、ポリシーオブジェクトを別の YAML ファイルに保存して `http.access.file` で参照します。 [ポリシーの別ファイル管理（中国語）](request-access.md#4-运维人员携带独立-yaml-交付)
+`reports:read` 権限を持つ監査担当者でサインインし、時間帯の内外で `GET /api/v1/reports/current` を実行します。時間帯内は 200、時間帯外の新規リクエストは 403 になります。運用担当者が独立して管理する場合は、ポリシーオブジェクトを別の YAML ファイルに保存して `http.access.file` で参照します。 [ポリシーの別ファイル管理（中国語）](request-access.ja.md#file)
 
 <a id="http-rate-limit"></a>
 
@@ -326,4 +328,4 @@ curl --fail-with-body -sS "$orders_origin/partners/orders/a2a" \
 
 ## 設定を反映して確認する
 
-再起動後に、利用者がアクセスするドメインから認証 Cookie とアプリのルートを確認します。プロキシが伝えた信頼できるアドレス、条件を満たさないリクエストの拒否、暗号化を有効にした場合の鍵交換を確認します。 [アクセス制御と接続元（中国語）](request-access.md)
+再起動後に、利用者がアクセスするドメインから認証 Cookie とアプリのルートを確認します。プロキシが伝えた信頼できるアドレス、条件を満たさないリクエストの拒否、暗号化を有効にした場合の鍵交換を確認します。 [アクセス制御と接続元（中国語）](request-access.ja.md)

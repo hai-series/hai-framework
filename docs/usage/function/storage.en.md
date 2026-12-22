@@ -1,8 +1,10 @@
 # @h-ai/storage API Reference
 
-<!-- translation: partial -->
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.en.md)
 
-[Chinese source](storage.md) · [Configuration](../configuration/storage.en.md) · [Data structures](../data/storage.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/storage.en.md) · [Data structures](../data/storage.en.md)
+
+[Write by key](#files) · [List objects](#directories) · [Sign a temporary upload URL](#signed-urls)
 
 <a id="module-dependencies"></a>
 
@@ -63,7 +65,6 @@ finally {
 
 The script prints `ready`. After closing Storage, it removes the directory it created. A long-running app opens a persistent directory or S3 bucket at startup and closes Storage on shutdown. [Storage backends](../configuration/storage.en.md)
 
-
 The browser example imports API Client directly. Install both packages in the frontend project.
 
 ```sh
@@ -95,7 +96,7 @@ export async function uploadImage(key: string, file: File) {
 
 ## API Reference
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
+Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`.
 
 Import the module as in the quick start. Run server file, directory and presigning operations after initialization and before closure; `storage.checksum` and `storage.client` require no initialization. When a call returns HaiResult, check success before reading data and return the original failed result to the caller. Scenarios without a function declaration are fragments inside an async application function. Use isolated test data and explicit cleanup.
 
@@ -133,9 +134,17 @@ The output is successful HaiResult.data unless shown as a distinct result. publi
 
 Consume or cancel opened streams. After a failed bulk delete, inspect error.ext.deleteMany before retrying: a key with an unknown outcome may already be deleted.
 
-<a id="download-authorization"></a>
+#### Scenario: Handle a failed shutdown before changing backends
 
-[Detailed parameters and workflows](storage.md#connection)
+```ts
+const closed = await storage.close()
+if (!closed.success) {
+  const retried = await storage.close()
+  if (!retried.success)
+    throw new Error(retried.error.message)
+}
+```
+
 
 <a id="files"></a>
 
@@ -272,7 +281,39 @@ To abandon a download, abort its signal or call `return()` on its iterator to re
 
 With Local storage, `file.head()` and `file.copy()` require the metadata record tied to the file's identity. When moving objects, export their bytes and metadata and write them to the destination with `file.put()`. [Local backup and recovery](../data/storage.en.md)
 
-[Detailed parameters and workflows](storage.md#files)
+#### Scenario: Inspect partial deletion and retry failed keys only
+
+```ts
+const result = await storage.file.deleteMany(['a.txt', 'b.txt'])
+if (!result.success) {
+  const progress = result.error.ext?.deleteMany
+  const knownFailures = progress?.failures.filter(item => item.outcome === 'failed' && item.retryable) ?? []
+}
+```
+
+#### Scenario: Request a signed upload URL from an authorized endpoint
+
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+const result = await apiClient.storage.presignedUrls.createUpload({ key: 'avatar.png' })
+if (!result.success)
+  throw new Error(result.error.message)
+```
+
+#### Scenario: Validate object keys before requesting deletion
+
+```ts
+import { StorageDeleteFilesInputSchema } from '@h-ai/api-contract/storage'
+import { StorageKeySchema } from '@h-ai/storage/schemas'
+
+const key = StorageKeySchema.safeParse('users/u1/report.pdf')
+if (key.success) {
+  const input = StorageDeleteFilesInputSchema.parse({
+    keys: [key.data]
+  })
+}
+```
 
 <a id="key-validation"></a>
 
@@ -367,8 +408,6 @@ existsResult.data // false when no concurrent writer recreates it
 
 The input targets demo-prefix/. Pages include metadata and continuation details. Prefix deletion is not atomic with concurrent uploads, which can recreate objects.
 
-[Detailed parameters and workflows](storage.md#directories)
-
 <a id="signed-urls"></a>
 
 ### Authorize direct transfers: `storage.presign`
@@ -423,11 +462,25 @@ const publicUrl = storage.presign.publicUrl('reports/demo.txt') // string or nul
 
 Inputs use one key and a 300-second lifetime. Hosts and signatures vary. Upload Content-Type must match the signed value. publicUrl only applies public-address rules; it neither checks permission nor makes an object public.
 
+<a id="download-authorization"></a>
+
 #### Scenario: Authorize a download
 
-This integration guide was moved from the configuration handbook because it describes code arguments. The complete walkthrough is currently available in [Chinese](storage.md#download-authorization); this subsection is partially translated.
+Check sign-in, object ownership and download permission before issuing a URL. For S3, set a browser-reachable `publicEndpoint`. The HTTP default is 900 seconds and the Node default is 3,600 seconds. Both accept 1–604,800 whole seconds. This browser handler requests five minutes.
 
-[Detailed parameters and workflows](storage.md#signed-urls)
+```ts
+import { apiClient } from '@h-ai/api-client'
+
+export async function download(key: string) {
+  const link = await apiClient.storage.presignedUrls.createDownload({ key, expiresIn: 300 })
+  if (!link.success)
+    return link
+  window.location.assign(link.data.url)
+  return link
+}
+```
+
+Keep the signed GET URL intact, including host, prefix and query. A browser link avoids buffering a large Blob. To retry an expired link, request authorization again. The HTTP upload request accepts `key`, `contentType` and `expiresIn`. Verify the actual object after upload. A cancelled browser request does not revoke the URL.
 
 <a id="cancel-upload"></a>
 
@@ -527,8 +580,6 @@ verifyResult2.data // false
 
 The same hello bytes match; changed bytes return false. A digest is not an access credential, and an S3 ETag is not this content checksum.
 
-[Detailed parameters and workflows](storage.md#checksums)
-
 <a id="browser-files"></a>
 
 ### Upload, download and save in browsers: `storage.client`
@@ -594,3 +645,31 @@ async function transfer(file: File, uploadUrl: string, downloadUrl: string) {
 ### Enable optional HTTP contracts
 
 Mount upload and download to transfer files through the application. Each file has a 5 MiB limit. Uploads create new objects, and downloads return an attachment after the host verifies object access. [Endpoints and fields](api-contract.en.md#http-contract-extensions)
+
+<a id="errors"></a>
+
+## Error handling
+
+Check `success` before reading `data`. Match `error.code` against the exported error constant. Common cases follow.
+
+| Constant | Code | Meaning |
+| --- | --- | --- |
+| `HaiStorageError.NOT_INITIALIZED` | `hai:storage:010` | Initialize the module first |
+| `HaiStorageError.CONNECTION_FAILED` | `hai:storage:001` | Connection failed |
+| `HaiStorageError.OPERATION_FAILED` | `hai:storage:002` | File operation failed |
+| `HaiStorageError.NOT_FOUND` | `hai:storage:003` | Object missing |
+| `HaiStorageError.PERMISSION_DENIED` | `hai:storage:005` | Permission denied |
+| `HaiStorageError.PRESIGN_FAILED` | `hai:storage:013` | URL signing failed |
+| `HaiStorageError.UNSUPPORTED_OPERATION` | `hai:storage:018` | Backend does not implement the operation |
+| `HaiStorageError.INVALID_LIST_OPTIONS` | `hai:storage:019` | Invalid listing options |
+| `HaiStorageError.CONFIG_ERROR` | `hai:storage:012` | Check the configuration |
+
+#### Scenario: Handle a missing object separately
+
+```ts
+import { HaiStorageError, storage } from '@h-ai/storage'
+
+const result = await storage.file.get('image.png')
+if (!result.success && result.error.code === HaiStorageError.NOT_INITIALIZED.code) {
+}
+```

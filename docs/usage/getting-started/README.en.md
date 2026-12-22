@@ -64,10 +64,11 @@ Open the Network panel in your browser's developer tools, filter for `users/list
 
 <a id="troubleshooting"></a>
 
-## Troubleshooting
+## Troubleshoot startup and sign-in
 
 | Symptom | First check |
 | --- | --- |
+| Installation timed out after file generation | Check for `package.json` and `pnpm-workspace.yaml` in the generated directory. Once npm is reachable, run `pnpm install --prefer-offline` there to reuse cached packages, then `pnpm dev`. Keep the generated project. |
 | Startup never begins | Look for the root `package.json` and `pnpm-workspace.yaml` in the current directory. Run `pnpm install` if you skipped installation. |
 | A port is busy | Check for another example still running. Stop it with `Ctrl+C` in its terminal before starting this one. |
 | The page loads but the API is unavailable | Run the probes below in a second terminal. If either fails, find the first Serv startup error. If both pass, compare the proxy target in `apps/my-app-web/vite.config.ts` with the Serv address. |
@@ -85,7 +86,7 @@ The responses `{"status":"ok"}` and `{"status":"ready"}` confirm that the HTTP a
 <a id="extend-the-same-order-workflow"></a>
 <a id="next-steps"></a>
 
-## Next steps
+## Continue with this project
 
 Press `Ctrl+C` in the original terminal to stop both servers. Run `pnpm dev` from the project root to start them again.
 

@@ -1,10 +1,10 @@
 # @h-ai/api-contract Configuration
 
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.en.md)
+
+[Quick start](../function/api-contract.en.md#quick-start) · [API reference](../function/api-contract.en.md#api-reference) · [Data structures](../data/api-contract.en.md) · [Settings and owners](#configuration-fields)
+
 <a id="h-aiapi-contract-file-configuration"></a>
-
-[简体中文](api-contract.md) · [日本語](api-contract.ja.md) · [API reference](../function/api-contract.en.md) · [Data structures](../data/api-contract.en.md)
-
-<a id="configuration-entry"></a>
 
 ## Configuration entry
 

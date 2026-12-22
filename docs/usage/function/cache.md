@@ -1,10 +1,14 @@
 # @h-ai/cache 功能说明
 
-[English](cache.en.md) · [日本語](cache.ja.md)
+[简体中文](cache.md) · [English](cache.en.md) · [日本語](cache.ja.md) · [README](../../../packages/cache/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/cache.md) · [数据结构](../data/cache.md)
+
+[设置值和过期秒数](#values) · [协调并发写入](#locks) · [从 Redis 续读](#redis-replay)
 
 通过 `cache` 使用进程内缓存或 Redis，保存键值、列表和集合。多个进程可借助共享 Redis 获取同一把有时效的锁。先检查 `cache.init()` 成功，再读写数据或获取锁。
 
-[模块 README](../../../packages/cache/README.md) · [配置清单](../configuration/cache.md) · [数据结构](../data/cache.md) · [数据服务接入](../development/data.md)
+[数据服务接入](../development/data.md)
 
 <a id="module-dependencies"></a>
 
@@ -67,6 +71,8 @@ finally {
 ## 接口参考
 
 下面的片段导入 `cache`，记录日志的片段还需安装 `@h-ai/core` 并导入 `core`。除自带初始化的示例外，先初始化缓存，再用各自的新键执行。业务操作返回 `HaiResult`，先检查 `success`，再读取 `data` 或 `error`。接口表中的返回值指成功时的 `data`，配置和就绪状态可直接读取。
+
+再跑两次验证边界。把读取的键改为 `user:2`，应输出 `cache miss`。恢复原键，将写入选项改成 `{ ex: 1 }`，在读取前等待超过一秒，结果相同。若重复用 `{ nx: true }` 写入仍存在的键，第二次调用会成功返回 `false`，原值保持不变。
 
 <a id="connection"></a>
 

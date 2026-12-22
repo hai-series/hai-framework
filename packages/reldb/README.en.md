@@ -26,13 +26,13 @@ PostgreSQL `schema` — A provisioned schema. Omit to keep the connection defaul
 
 ## Features
 
-`findAll({ orderBy, offset })` skips the specified number of rows and returns the rest. You can omit `limit` in SQLite, PostgreSQL, and MySQL.
+| Task                          | Entry point             | Guide                                                       |
+| ----------------------------- | ----------------------- | ----------------------------------------------------------- |
+| Create an orders table        | `reldb.ddl.createTable` | [Usage](../../docs/usage/function/reldb.en.md#schema)       |
+| Read a page of rows           | `reldb.sql.queryPage`   | [Usage](../../docs/usage/function/reldb.en.md#sql)          |
+| Commit or roll back by result | `reldb.tx.wrapResult`   | [Usage](../../docs/usage/function/reldb.en.md#transactions) |
 
-[Browse the API list](../../docs/usage/function/reldb.en.md#api-reference) for entry points, inputs, results and examples.
-
-MySQL and PostgreSQL discard connections with an uncertain transaction state. If the commit outcome is unclear, check the business record before retrying.
-
-`reldb.tx.wrapResult` commits or rolls back according to the callback's business result and preserves the original business error after a successful rollback.
+[All APIs, parameters and examples](../../docs/usage/function/reldb.en.md#api-reference)
 
 ## Data Structures
 

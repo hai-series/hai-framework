@@ -1,14 +1,12 @@
 # @h-ai/reldb Configuration
 
-[简体中文](reldb.md) · [日本語](reldb.ja.md)
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.en.md)
 
-[Configuration index](README.en.md) · [Data structures](../data/reldb.en.md) · [API reference](../function/reldb.en.md)
-
-<a id="configuration-entry"></a>
+[Quick start](../function/reldb.en.md#quick-start) · [API reference](../function/reldb.en.md#api-reference) · [Data structures](../data/reldb.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
-Generated projects use `config/_db.yml`. At startup, the application loads and validates `db` through `core.config` and passes it to `reldb.init()`. The server environment can override corresponding YAML values through `HAI_DB_*`. For example, `HAI_DB_POOL_MAX` overrides `pool.max`. See [configuration sources and precedence (Chinese)](runtime.md#配置从哪里来).
+Generated projects use `config/_db.yml`. At startup, the application loads and validates `db` through `core.config` and passes it to `reldb.init()`. The server environment can override corresponding YAML values through `HAI_DB_*`. For example, `HAI_DB_POOL_MAX` overrides `pool.max`. See [configuration sources and precedence (Chinese)](runtime.en.md#sources).
 
 Wait for a successful database connection before starting modules that need it, such as IAM and Audit. An SQLite database at `database: ":memory:"` lasts until its connection closes. Use PostgreSQL or MySQL in production. Processes that share business records must connect to the same database.
 
@@ -93,8 +91,6 @@ These settings apply to every backend. Enabled operation summaries use `debug` a
 | `operationLog.write` | Boolean | `false` | Summarize schema changes, writes, batches, and transaction operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the summary of counts. `0` omits that summary. It contains no SQL text or bound values. |
 
-<a id="configuration-examples"></a>
-
 ## Configuration examples
 
 Each example goes in `config/_db.yml`. For local order storage, place the SQLite file in a writable `data` directory. After a successful startup, write and read a test order to confirm that the application uses the intended file.
@@ -167,4 +163,4 @@ sqlite:
 
 ### Apply and verify changes
 
-Restart the application after changing the YAML or environment so that startup passes the new settings to `reldb.init()`. Check the initialization result, then verify the connection target, account permissions, and TLS mode. Records remain in their original database after a connection change. Migrate them separately when needed. [Database types and addresses (Chinese)](data.md#数据库类型与地址)
+Restart the application after changing the YAML or environment so that startup passes the new settings to `reldb.init()`. Check the initialization result, then verify the connection target, account permissions, and TLS mode. Records remain in their original database after a connection change. Migrate them separately when needed. [Database types and addresses (Chinese)](data.en.md#database)

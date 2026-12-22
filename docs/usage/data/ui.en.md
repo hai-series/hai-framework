@@ -1,8 +1,10 @@
 # @h-ai/ui Data Structures
 
-[简体中文](ui.md) · [日本語](ui.ja.md)
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.en.md)
 
-[Data reference index](README.en.md) · [Configuration](../configuration/ui.en.md) · [Components and examples](../function/ui.en.md#component-catalog)
+[Quick start](../function/ui.en.md#quick-start) · [API reference](../function/ui.en.md#api-reference) · [Configuration](../configuration/ui.en.md)
+
+[Components and examples](../function/ui.en.md#component-catalog)
 
 When a user returns to a page, the browser can restore the theme, language, guide progress and drawer width. UI creates no database tables, Redis keys or business files. The host application owns search, upload, authorization and business records.
 

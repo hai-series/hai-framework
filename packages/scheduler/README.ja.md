@@ -24,7 +24,13 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 
 ## 機能
 
-[API 一覧](../../docs/usage/function/scheduler.ja.md#api-reference)で、呼び出し方、入力、戻り値、使用例を確認できます。
+| 操作           | 入口                            | 詳細                                                                 |
+| -------------- | ------------------------------- | -------------------------------------------------------------------- |
+| 日次処理を登録 | `scheduler.register`            | [使い方](../../docs/usage/function/scheduler.ja.md#task-definitions) |
+| 手動で実行     | `scheduler.trigger`             | [使い方](../../docs/usage/function/scheduler.ja.md#execution)        |
+| 実行ログを補完 | `scheduler.execution.repairLog` | [使い方](../../docs/usage/function/scheduler.ja.md#recovery)         |
+
+[全 API・引数・利用例](../../docs/usage/function/scheduler.ja.md#api-reference)
 
 ## データ構造
 

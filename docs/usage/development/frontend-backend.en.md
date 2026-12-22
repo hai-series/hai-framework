@@ -104,4 +104,4 @@ For longer diagnostic reports, use `CodeWorkspace` to show files the server has 
 - Cross-origin cookies require an explicit allowed origin and credentials configuration. Verify which proxy addresses may supply the client IP and which headers you accept from them.
 - Exercise timeouts, network failures, empty results, and retries. Double-click a write action and check the database. The app should recognize repeated submissions using a stable business identifier.
 
-[HTTP configuration](../configuration/http.md) · [Access, rate limits, and request encryption](../configuration/request-access.md) · [Deployment and rollback](../operations/deployment.en.md)
+[HTTP configuration](../configuration/http.en.md) · [Access, rate limits, and request encryption](../configuration/request-access.en.md) · [Deployment and rollback](../operations/deployment.en.md)

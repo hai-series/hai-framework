@@ -1,8 +1,10 @@
 # @h-ai/api-contract 設定
 
-<a id="h-aiapi-contract-ファイル設定"></a>
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.ja.md)
 
-[简体中文](api-contract.md) · [English](api-contract.en.md) · [API リファレンス](../function/api-contract.ja.md) · [データ構造](../data/api-contract.ja.md)
+[最小例](../function/api-contract.ja.md#quick-start) · [API 一覧](../function/api-contract.ja.md#api-reference) · [データ構造](../data/api-contract.ja.md) · [設定項目と担当](#configuration-fields)
+
+<a id="h-aiapi-contract-ファイル設定"></a>
 
 <a id="configuration-entry"></a>
 

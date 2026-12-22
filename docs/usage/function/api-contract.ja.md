@@ -1,10 +1,12 @@
 # @h-ai/api-contract API リファレンス
 
-[简体中文](api-contract.md) · [English](api-contract.en.md)
+[简体中文](api-contract.md) · [English](api-contract.en.md) · [日本語](api-contract.ja.md) · [README](../../../packages/api-contract/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/api-contract.ja.md) · [データ構造](../data/api-contract.ja.md)
+
+[リクエストと応答を定義](#declare-routes) · [ルートを統合](#compose-domains) · [フィードバックの容量を計算](#feedback-budget)
 
 `apiContract` は HTTP メソッド、パス、入力、出力を TypeScript で宣言します。`route` で個々のエンドポイントを定義し、`create` でアプリが公開するエンドポイントを組み合わせ、`pathOf` でエンドポイント定義からパスを取得します。Serv は契約を HTTP ルートに登録し、SvelteKit では Kit を使って同じ Schema を再利用できます。どちらのサービスも同じ型付きクライアントから呼び出せます。
-
-[モジュール README](../../../packages/api-contract/README.ja.md) · [設定一覧](../configuration/api-contract.ja.md) · [データ構造](../data/api-contract.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -480,7 +482,7 @@ if (!short.success || long.success || routes['/api/v1/feedback/reports'] !== 178
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値とエラー | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ai.chats.streamCompletion(input)` | 返信を逐次生成 · `POST /ai/chats/completions/stream` | `messages` と任意の対象、セッション、モデル、ツール、生成設定 | SSE `AsyncIterable<AiChatStreamEvent>` | `await client.ai.chats.streamCompletion({ messages }, { signal })` |
 | `ai.memories.add(input)` | 記憶を追加 · `POST /ai/memories` | `content`、`type`、任意の `importance`、`objectId` | `HaiResult`。記憶の `id`、`content`、`type` が `data` に入る。 | `await client.ai.memories.add({ content, type: 'fact' })` |

@@ -1,12 +1,14 @@
 # @h-ai/audit 設定
 
-[简体中文](audit.md) · [English](audit.en.md) · [データ構造](../data/audit.ja.md) · [API リファレンス](../function/audit.ja.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.ja.md)
+
+[最小例](../function/audit.ja.md#quick-start) · [API 一覧](../function/audit.ja.md#api-reference) · [データ構造](../data/audit.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み
 
-生成されたアプリは `core.config.get('audit')` で `config/_audit.yml` を読み込み、RelDB に接続した後で設定を `audit.init()` に渡します。環境変数で上書きする場合はプレフィックス `HAI_AUDIT_` を使います。変更は次回の初期化が成功した時点で反映されます。[設定の読み込み順（中国語）](runtime.md#配置从哪里来)を参照してください。
+生成されたアプリは `core.config.get('audit')` で `config/_audit.yml` を読み込み、RelDB に接続した後で設定を `audit.init()` に渡します。環境変数で上書きする場合はプレフィックス `HAI_AUDIT_` を使います。変更は次回の初期化が成功した時点で反映されます。[設定の読み込み順（中国語）](runtime.ja.md#sources)を参照してください。
 
 通知には初期化済みの Reach を、バックアップには初期化済みの非公開 Storage を渡します。定期実行では `audit.schedulerPlan` プロパティを読み取り、タスクとフックを Scheduler に登録します。[定期実行の利用例](../function/audit.ja.md#scheduled-audit)を参照してください。
 
@@ -182,7 +184,6 @@ retention:
 
 <a id="change-retention"></a>
 
-
 #### 設定例：有効な保持期間を 120 日に延長する
 
 `enabled: true` のまま、`minDays` を 90 から 120 に変更します。インスタンスをまとめて再起動すると、テスト用データベースの `audit.cleanup(0)` が削除対象にするのは 120 日より古い記録です。
@@ -317,4 +318,4 @@ alerts:
     timezone: UTC
 ```
 
-複数サービスをまとめて有効にする構成は[運用ガイド（中国語）](operations.md#audit采集保留保护归档与告警)を参照してください。
+複数サービスをまとめて有効にする構成は[運用ガイド（中国語）](operations.ja.md#audit)を参照してください。

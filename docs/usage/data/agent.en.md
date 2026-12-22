@@ -1,10 +1,12 @@
 # Hai Agent Data Structures
 
-[Features and API](../function/agent.en.md) · [Configuration](../configuration/agent.en.md) · [ACP execution and recovery](../development/ai-acp.md)
+[简体中文](agent.md) · [English](agent.en.md) · [日本語](agent.ja.md)
+
+[Quick start](../function/agent.en.md#quick-start) · [API reference](../function/agent.en.md#api-reference) · [Configuration](../configuration/agent.en.md)
+
+[ACP execution and recovery](../development/ai-acp.en.md)
 
 Reopening a task uses the task ID to load conversation history, the turn ID to reconcile its submission, and the Runner receipt to resume reading execution events. Tasks, files, knowledge bases, artifacts, and preferences belong to the authenticated account. The application computes `owner` as `SHA256(JSON.stringify([tenantId, userId]))`. The tenant comes from `agent.tenant` and the user ID from the verified IAM session.
-
-<a id="database"></a>
 
 ## Database
 

@@ -22,7 +22,13 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
-[Browse the API list](../../docs/usage/function/datapipe.en.md#api-reference) for entry points, inputs, results and examples.
+| Task                   | Entry point         | Guide                                                       |
+| ---------------------- | ------------------- | ----------------------------------------------------------- |
+| Clean HTML             | `datapipe.clean`    | [Usage](../../docs/usage/function/datapipe.en.md#cleaning)  |
+| Split text into chunks | `datapipe.chunk`    | [Usage](../../docs/usage/function/datapipe.en.md#chunking)  |
+| Chain transforms       | `datapipe.pipeline` | [Usage](../../docs/usage/function/datapipe.en.md#pipelines) |
+
+[All APIs, parameters and examples](../../docs/usage/function/datapipe.en.md#api-reference)
 
 ## Data Structures
 

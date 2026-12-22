@@ -1,8 +1,8 @@
 # @h-ai/cli データ構造
 
-[简体中文](cli.md) · [English](cli.en.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.ja.md)
 
-[データ構造の一覧](README.ja.md) · [CLI 設定](../configuration/cli.ja.md) · [CLI リファレンス](../function/cli.ja.md)
+[最小例](../function/cli.ja.md#quick-start) · [API 一覧](../function/cli.ja.md#api-reference) · [設定](../configuration/cli.ja.md)
 
 `orders` のビルドが終わったら、端末に表示されたディレクトリーから配布するファイルを探せます。ここではイメージを作り、その同じファイルをデプロイ時に選びます。CLI はビルド成果物をディスクに書き、デプロイ計画や事前確認レポートを端末に出力します。注文などの業務データはアプリのモジュールが保存します。CLI 自身のデータベーステーブルとキャッシュキーは 0 件です。
 

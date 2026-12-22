@@ -1,8 +1,10 @@
 # @h-ai/reldb API Reference
 
-<!-- translation: partial -->
+[简体中文](reldb.md) · [English](reldb.en.md) · [日本語](reldb.ja.md) · [README](../../../packages/reldb/README.en.md)
 
-[Chinese source](reldb.md) · [Configuration](../configuration/reldb.en.md) · [Data structures](../data/reldb.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/reldb.en.md) · [Data structures](../data/reldb.en.md)
+
+[Create an orders table](#schema) · [Read a page of rows](#sql) · [Commit or roll back by result](#transactions)
 
 <a id="module-dependencies"></a>
 
@@ -69,15 +71,13 @@ finally {
 
 Expected output is `{"total":1,"items":[{"id":1,"name":"Ada"}]}`. Closing the connection releases the in-memory database. To use a typed repository next, see [table CRUD](#repositories).
 
-
 <a id="features"></a>
 
 ## API Reference
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
+Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`.
 
 Import the module as in the quick start. Run SQL and schema operations after initialization and before closure. The pagination and identifier helpers also work independently. Each call checks HaiResult.success, returns the original failed result, and reads data only on success. Scenarios without a function declaration are fragments inside an async application function. Use isolated test data and explicit cleanup.
-
 
 <a id="connection"></a>
 
@@ -96,8 +96,6 @@ After connecting to SQLite, PostgreSQL, or MySQL, use `prepareSchema` to prepare
 #### Scenario: Connect and close
 
 If an active connection exists and new settings fail schema validation or the deployment check for a shared backend, `init()` returns a configuration error and keeps the existing connection usable. Valid settings enter the replacement flow. If the new connection fails, initialize again.
-
-[Detailed parameters and workflows](reldb.md#connection)
 
 <a id="prepare-schema"></a>
 
@@ -131,6 +129,17 @@ if (!removed.success)
 ```
 
 If table creation succeeds and the subsequent read fails, PostgreSQL rolls back the table creation. On SQLite and MySQL the table may already be committed. Check the failure and handle it under that backend’s rules.
+
+#### Scenario: Check the result when closing the database
+
+```ts
+const closed = await reldb.close()
+if (!closed.success) {
+  const retried = await reldb.close()
+  if (!retried.success)
+    throw new Error(retried.error.message)
+}
+```
 
 <a id="schema"></a>
 
@@ -221,8 +230,6 @@ if (!rawResult.success)
 
 Use new demo_ tables and indexes. schemaColumns returns actual column names. raw accepts trusted SQL; DDL transaction support varies by database.
 
-[Detailed parameters and workflows](reldb.md#schema)
-
 <a id="sql"></a>
 
 ### Parameterized queries and pages: `reldb.sql`, `reldb.pagination`
@@ -302,8 +309,6 @@ getResult.data // null
 ```
 
 o1 is a bound value. get returns successful null when missing, query returns an array and batch has no business data. Value parameters cannot substitute identifiers.
-
-[Detailed parameters and workflows](reldb.md#sql)
 
 <a id="pagination-utils"></a>
 
@@ -445,7 +450,110 @@ const changed = await reldb.tx.wrapResult(tx =>
 if (!changed.success) throw new Error(changed.error.message)
 ```
 
-[Detailed parameters and workflows](reldb.md#transactions)
+#### Scenario: Commit related writes together
+
+```ts
+const result = await reldb.tx.wrap(async (tx) => {
+  for (const name of ['Alice', 'Bob']) {
+    const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', [name])
+    if (!inserted.success)
+      throw new Error(inserted.error.message, { cause: inserted.error })
+  }
+  return 'ok'
+})
+```
+
+#### Scenario: Commit explicitly while preserving a domain error
+
+```ts
+const txResult = await reldb.tx.begin()
+if (!txResult.success)
+  return txResult
+const tx = txResult.data
+try {
+  for (const name of ['Alice', 'Bob']) {
+    const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', [name])
+    if (!inserted.success) {
+      const rolledBack = await tx.rollback()
+      return rolledBack.success ? inserted : rolledBack
+    }
+  }
+  return await tx.commit()
+}
+catch (error) {
+  const rolledBack = await tx.rollback()
+  if (!rolledBack.success)
+    return rolledBack
+  throw error
+}
+```
+
+#### Scenario: Roll back a test write
+
+```ts
+const txResult = await reldb.tx.begin()
+if (!txResult.success)
+  throw new Error(txResult.error.message, { cause: txResult.error })
+const tx = txResult.data
+const inserted = await tx.execute('INSERT INTO users (name) VALUES (?)', ['Alice'])
+const rolledBack = await tx.rollback()
+if (!inserted.success && !rolledBack.success)
+  throw new AggregateError([inserted.error, rolledBack.error], rolledBack.error.message)
+if (!inserted.success)
+  throw new Error(inserted.error.message, { cause: inserted.error })
+if (!rolledBack.success)
+  throw new Error(rolledBack.error.message, { cause: rolledBack.error })
+```
+
+#### Scenario: Write a batch and read a page in one transaction
+
+```ts
+await reldb.tx.wrap(async (tx) => {
+  const inserted = await tx.batch([
+    {
+      sql: 'INSERT INTO users (name) VALUES (?)',
+      params: ['Alice']
+    },
+    {
+      sql: 'INSERT INTO users (name) VALUES (?)',
+      params: ['Bob']
+    },
+  ])
+  if (!inserted.success)
+    throw new Error(inserted.error.message, { cause: inserted.error })
+
+  const page = await tx.queryPage<{ id: number, name: string }>({
+    sql: 'SELECT id, name FROM users ORDER BY id',
+    pagination: { page: 1, pageSize: 10 },
+  })
+  if (!page.success)
+    throw new Error(page.error.message, { cause: page.error })
+  return page.data
+})
+```
+
+#### Scenario: Bind a repository to the transaction
+
+```ts
+const userCrud = reldb.crud.table<{ id: number, name: string, email: string }>({
+  table: 'users', idColumn: 'id', dbType: 'sqlite',
+  select: ['id', 'name', 'email'], createColumns: ['name', 'email'], updateColumns: ['name', 'email'],
+})
+await reldb.tx.wrap(async (tx) => {
+  const created = await userCrud.create({ name: 'Alice', email: 'alice@example.com' }, tx)
+  if (!created.success)
+    throw new Error(created.error.message, { cause: created.error })
+  if (created.data.lastInsertRowid === undefined)
+    throw new Error('Insert did not return an ID')
+  const updated = await userCrud.updateById(created.data.lastInsertRowid, { name: 'Alice Smith' }, tx)
+  if (!updated.success)
+    throw new Error(updated.error.message, { cause: updated.error })
+  const user = await userCrud.findById(created.data.lastInsertRowid, tx)
+  if (!user.success)
+    throw new Error(user.error.message, { cause: user.error })
+  return user.data
+})
+```
 
 <a id="repositories"></a>
 
@@ -510,7 +618,187 @@ With IDs `r1` and `r2` stored, `findAll({ orderBy: "id ASC", offset: 1 })` skips
 
 The full repository definition below is followed by instance-method scenarios with input records, pages, counts and missing-record behavior. BaseReldbCrudRepository supports custom repositories.
 
-[Detailed parameters and workflows](reldb.md#repositories)
+#### Scenario: Create, read, update and delete one row
+
+```ts
+const createTableResult = await reldb.ddl.createTable('demo_repository', {
+  id: { type: 'TEXT', primaryKey: true },
+  name: { type: 'TEXT', notNull: true },
+})
+if (!createTableResult.success)
+  return createTableResult
+const repository = reldb.crud.table<{ id: string, name: string }>({
+  table: 'demo_repository', idColumn: 'id', dbType: 'sqlite',
+  select: ['id', 'name'], createColumns: ['id', 'name'], updateColumns: ['name'],
+})
+const createResult = await repository.create({ id: 'r1', name: 'Ada' })
+if (!createResult.success)
+  return createResult
+createResult.data.changes
+const createManyResult = await repository.createMany([{ id: 'r2', name: 'Lin' }])
+if (!createManyResult.success)
+  return createManyResult
+const createOrUpdateResult = await repository.createOrUpdate({ id: 'r1', name: 'Ada v2' })
+if (!createOrUpdateResult.success)
+  return createOrUpdateResult
+createOrUpdateResult.data.changes
+const findByIdResult2 = await repository.findById('r1')
+if (!findByIdResult2.success)
+  return findByIdResult2
+findByIdResult2.data
+const getByIdResult = await repository.getById('r1')
+if (!getByIdResult.success)
+  return getByIdResult
+getByIdResult.data
+const findAllResult = await repository.findAll({ orderBy: 'id ASC' })
+if (!findAllResult.success)
+  return findAllResult
+findAllResult.data.length
+const findPageResult = await repository.findPage({ orderBy: 'id ASC', pagination: { page: 1, pageSize: 10 } })
+if (!findPageResult.success)
+  return findPageResult
+findPageResult.data.total
+const countResult = await repository.count()
+if (!countResult.success)
+  return countResult
+countResult.data
+const existsResult = await repository.exists({ where: 'name = ?', params: ['Lin'] })
+if (!existsResult.success)
+  return existsResult
+existsResult.data
+const existsByIdResult = await repository.existsById('r2')
+if (!existsByIdResult.success)
+  return existsByIdResult
+existsByIdResult.data
+const updateByIdResult = await repository.updateById('r1', { name: 'Ada v3' })
+if (!updateByIdResult.success)
+  return updateByIdResult
+updateByIdResult.data.changes
+const deleteByIdResult = await repository.deleteById('r2')
+if (!deleteByIdResult.success)
+  return deleteByIdResult
+deleteByIdResult.data.changes
+const findByIdResult = await repository.findById('r2')
+if (!findByIdResult.success)
+  return findByIdResult
+findByIdResult.data
+const missing = await repository.getById('r2')
+const dropTableResult = await reldb.ddl.dropTable('demo_repository', true)
+if (!dropTableResult.success)
+  return dropTableResult
+```
+
+#### Scenario: Map fields in a custom repository
+
+```ts
+
+import { type DmlWithTxOperations, type ReldbCrudFieldDefinition, BaseReldbCrudRepository, reldb } from '@h-ai/reldb'
+
+interface UserRow {
+  id: number
+  name: string
+  email: string
+  createdAt: Date
+  updatedAt: Date
+}
+
+const USER_FIELDS: ReldbCrudFieldDefinition[] = [
+  {
+    fieldName: 'id',
+    columnName: 'id',
+    def: { type: 'INTEGER', primaryKey: true, autoIncrement: true },
+    select: true,
+    create: false,
+    update: false
+  },
+  {
+    fieldName: 'name',
+    columnName: 'name',
+    def: { type: 'TEXT', notNull: true },
+    select: true,
+    create: true,
+    update: true
+  },
+  {
+    fieldName: 'email',
+    columnName: 'email',
+    def: { type: 'TEXT', notNull: true },
+    select: true,
+    create: true,
+    update: true
+  },
+  {
+    fieldName: 'createdAt',
+    columnName: 'created_at',
+    def: { type: 'TIMESTAMP', notNull: true },
+    select: true,
+    create: true,
+    update: false
+  },
+  {
+    fieldName: 'updatedAt',
+    columnName: 'updated_at',
+    def: { type: 'TIMESTAMP', notNull: true },
+    select: true,
+    create: true,
+    update: false
+  },
+]
+
+class UserRepository extends BaseReldbCrudRepository<UserRow> {
+  constructor() {
+    super(reldb, { table: 'users', idColumn: 'id', fields: USER_FIELDS })
+  }
+
+  async findByEmail(email: string) {
+    return this.findAll({
+      where: 'email = ?',
+      params: [email],
+      limit: 1
+    })
+  }
+
+  async insertRaw(data: { name: string, email: string }, tx?: DmlWithTxOperations) {
+    const ready = await this.ensureReady()
+    if (!ready.success)
+      return ready
+    const now = Date.now()
+    return this.sql(tx).execute(
+      'INSERT INTO users (name, email, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      [data.name, data.email, now, now],
+    )
+  }
+}
+
+export async function tryUserRepository() {
+  const repo = new UserRepository()
+  const createResult3 = await repo.create({ name: 'Alex', email: 'test@example.com' })
+  if (!createResult3.success)
+    return createResult3
+  createResult3.data
+  const userResult = await repo.findById(1)
+  if (!userResult.success)
+    return userResult
+  const user = userResult.data
+
+  const createOrUpdateResult = await repo.createOrUpdate({ id: 1, name: 'Sam', email: 'test@example.com' })
+  if (!createOrUpdateResult.success)
+    return createOrUpdateResult
+  createOrUpdateResult.data
+
+  const wrapResult = await reldb.tx.wrap(async (tx) => {
+    const createdA = await repo.create({ name: 'UserA', email: 'a@test.com' }, tx)
+    if (!createdA.success)
+      throw new Error(createdA.error.message, { cause: createdA.error })
+    const createdB = await repo.create({ name: 'UserB', email: 'b@test.com' }, tx)
+    if (!createdB.success)
+      throw new Error(createdB.error.message, { cause: createdB.error })
+  })
+  if (!wrapResult.success)
+    return wrapResult
+  return wrapResult
+}
+```
 
 <a id="json-fields"></a>
 
@@ -551,4 +839,88 @@ const expression = pgJson.extract('payload', path)
 expression // { sql: 'payload #> ?::text[]', params: [['profile', 'name']] }
 ```
 
-[Detailed parameters and workflows](reldb.md#json-fields)
+#### Scenario: Modify an order document one field at a time
+
+```ts
+const createTableResult = await reldb.ddl.createTable('demo_json', {
+  id: { type: 'TEXT', primaryKey: true }, payload: { type: 'JSON' },
+})
+if (!createTableResult.success)
+  return createTableResult
+const executeResult5 = await reldb.sql.execute('INSERT INTO demo_json (id, payload) VALUES (?, ?)', [
+  'j1', JSON.stringify({ status: 'draft', obsolete: true }),
+])
+if (!executeResult5.success)
+  return executeResult5
+executeResult5.data
+const initialStatus = reldb.json.extract('payload', '$.status')
+const getResult = await reldb.sql.get(`SELECT ${initialStatus.sql} AS status FROM demo_json WHERE id = ?`, [...initialStatus.params, 'j1'])
+if (!getResult.success)
+  return getResult
+getResult.data
+const changed = reldb.json.set('payload', '$.status', 'paid')
+const executeResult4 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${changed.sql} WHERE id = ?`, [...changed.params, 'j1'])
+if (!executeResult4.success)
+  return executeResult4
+executeResult4.data
+const inserted = reldb.json.insert('payload', '$.reviewer', 'Ada')
+const executeResult3 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${inserted.sql} WHERE id = ?`, [...inserted.params, 'j1'])
+if (!executeResult3.success)
+  return executeResult3
+executeResult3.data
+const removed = reldb.json.remove('payload', '$.obsolete')
+const executeResult2 = await reldb.sql.execute(`UPDATE demo_json SET payload = ${removed.sql} WHERE id = ?`, [...removed.params, 'j1'])
+if (!executeResult2.success)
+  return executeResult2
+executeResult2.data
+const merged = reldb.json.merge('payload', { version: 2, reviewer: null })
+const executeResult = await reldb.sql.execute(`UPDATE demo_json SET payload = ${merged.sql} WHERE id = ?`, [...merged.params, 'j1'])
+if (!executeResult.success)
+  return executeResult
+executeResult.data
+const finalResult = await reldb.sql.get<{ payload: string }>('SELECT payload FROM demo_json WHERE id = ?', ['j1'])
+if (!finalResult.success)
+  return finalResult
+const final = finalResult.data
+if (final)
+  JSON.parse(final.payload)
+const dropTableResult = await reldb.ddl.dropTable('demo_json', true)
+if (!dropTableResult.success)
+  return dropTableResult
+```
+
+<a id="errors"></a>
+
+## Error handling
+
+Check `success` before reading `data`. Match `error.code` against the exported error constant. Common cases follow.
+
+| Constant | Code | Meaning |
+| --- | --- | --- |
+| `HaiReldbError.NOT_INITIALIZED` | `hai:reldb:010` | Initialize the module first |
+| `HaiReldbError.CONNECTION_FAILED` | `hai:reldb:001` | Connection failed |
+| `HaiReldbError.QUERY_FAILED` | `hai:reldb:002` | Query failed |
+| `HaiReldbError.CONSTRAINT_VIOLATION` | `hai:reldb:003` | Constraint violation |
+| `HaiReldbError.TRANSACTION_FAILED` | `hai:reldb:004` | Transaction failed |
+| `HaiReldbError.DDL_FAILED` | `hai:reldb:020` | Schema operation failed |
+| `HaiReldbError.CONFIG_ERROR` | `hai:reldb:013` | Check the configuration |
+| `HaiReldbError.TIMEOUT` | `hai:reldb:009` | Operation timed out |
+| `HaiReldbError.POOL_EXHAUSTED` | `hai:reldb:011` | No free connections |
+
+#### Scenario: Diagnose a failed query
+
+```ts
+import { HaiReldbError, reldb } from '@h-ai/reldb'
+
+const result = await reldb.sql.query('SELECT * FROM users')
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiReldbError.NOT_INITIALIZED.code:
+      break
+    case HaiReldbError.QUERY_FAILED.code:
+      break
+    case HaiReldbError.CONSTRAINT_VIOLATION.code:
+      break
+  }
+}
+```

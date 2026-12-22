@@ -1,8 +1,10 @@
 # @h-ai/cli API Reference
 
-[简体中文](cli.md) · [日本語](cli.ja.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.en.md)
 
-[Module API index](README.en.md) · [CLI configuration](../configuration/cli.en.md) · [Files and receipts](../data/cli.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/cli.en.md) · [Data structures](../data/cli.en.md)
+
+[Scaffold an app](#projects) · [Build artifacts](#builds)
 
 Use `hai` to create a project, generate application code, build artifacts, and check how a specific build will be deployed.
 
@@ -50,7 +52,7 @@ Use `create` to choose a project layout. In an existing Hai project, `add` adds 
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `hai create [name] [options]` | Generate a project | `name` names the destination directory. Prompts or `--defaults` fill unspecified values | Prints the created path and startup commands. Invalid options, generation, Git or installation errors exit nonzero | `hai create orders --type fullstack --frontends web --defaults --no-install --no-git` |
 | `hai add [module] [options]` | Add a module's dependencies and configuration | `module` selects a module ID. Omit it to choose from a list. Installation is enabled by default | Lists new dependencies and support files. Invalid projects, unknown modules and installation errors exit nonzero | `hai add ai --no-install` |
@@ -110,7 +112,7 @@ The generator uses the target package's layout and dependencies to select the ou
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `hai generate [type] [name] [options]` (`hai g`) | Generate a scaffold of the selected type | Prompts for missing `type` and `name`. Default output depends on the type | Lists written files. Target, dependency or file conflicts exit nonzero | `hai generate migration add-orders -w orders-serv` |
 | `hai g:page <name> [options]` | Generate a page | Requires `name`. Accepts `--workspace` | Writes the page and its server `load` | `hai g:page pricing` |
@@ -166,7 +168,7 @@ The compile target invokes the current package's `compile` script. Image and nat
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `hai build [options]` | Compile sources, export images or produce native installers | `--target` defaults to `compile`. Image, App and Desktop targets accept their respective options | The project defines compile output. Images can emit a JSON receipt. Native builds print installer paths. Failures exit nonzero | `hai build --target image --json` |
 
@@ -244,7 +246,7 @@ Use the same `appDir` to select dependencies and configuration and keep the arti
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `hai deploy [appDir] [options]` | Plan, package or deploy | `appDir` defaults to the current directory. For workspaces, pass the service package. Set the environment through `--env` or its prompt | Plans print JSON. Offline packaging prints the bundle path and instructions. Direct deployment reports the result and deployment ID. Failures exit nonzero | `hai deploy packages/orders-serv --env test --plan` |
 
@@ -309,7 +311,7 @@ hai deploy packages/orders-serv --env prod --plan --inspect-remote --services we
 hai deploy packages/orders-serv --env prod --yes --services web --artifact-dir "$web_artifact_dir"
 ```
 
-When `baseline.state` is `verified`, `baseline.release` identifies the release inspected. For `missing` or `unavailable`, check the full release and SSH connection details before proceeding. If an execution is interrupted, use the printed deployment ID and result path to establish the remote outcome before taking further action. [Delivery steps, health checks and recovery](../operations/deployment.md)
+When `baseline.state` is `verified`, `baseline.release` identifies the release inspected. For `missing` or `unavailable`, check the full release and SSH connection details before proceeding. If an execution is interrupted, use the printed deployment ID and result path to establish the remote outcome before taking further action. [Delivery steps, health checks and recovery](../operations/deployment.en.md)
 
 <a id="diagnostics"></a>
 
@@ -319,7 +321,7 @@ Use help to check the options in your installed CLI. Before upgrading, compare w
 
 #### Interface list
 
-| API | Purpose | Parameters and defaults | Return value or failure | Example |
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `hai [command] --help` | Show command usage | Omit the command for global help. `-h` is equivalent | Displays commands and options | `hai deploy --help` |
 | `hai --version` | Show the CLI version on PATH | `-V` is equivalent | Displays version and runtime details | `hai --version` |

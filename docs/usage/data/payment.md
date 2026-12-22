@@ -1,10 +1,10 @@
 # @h-ai/payment 数据结构
 
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.md)
+
+[最小接入](../function/payment.md#quick-start) · [接口参考](../function/payment.md#api-reference) · [配置](../configuration/payment.md)
+
 <a id="payment-数据结构"></a>
-
-[English](payment.en.md) · [日本語](payment.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/payment.md) · [功能说明](../function/payment.md)
 
 支付渠道保存渠道订单和交易状态。应用保存自己的业务订单、支付通知去重记录和履约任务。
 
@@ -43,7 +43,6 @@
 | `created_at` | `BIGINT` | 否 | — | 登记时间，由数据库给出。单位是 Unix 秒，用于判断安全重试窗口。 | `1794873600` |
 
 <a id="example-data"></a>
-
 
 #### 示例 · Stripe 操作有没有已确认的结果
 

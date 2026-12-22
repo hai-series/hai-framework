@@ -1,8 +1,8 @@
 # @h-ai/cli 設定
 
-[简体中文](cli.md) · [English](cli.en.md)
+[简体中文](cli.md) · [English](cli.en.md) · [日本語](cli.ja.md) · [README](../../../packages/cli/README.ja.md)
 
-[設定一覧](README.ja.md) · [CLI リファレンス](../function/cli.ja.md) · [ファイルとビルド結果](../data/cli.ja.md)
+[最小例](../function/cli.ja.md#quick-start) · [API 一覧](../function/cli.ja.md#api-reference) · [データ構造](../data/cli.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -36,7 +36,7 @@ orders/
 
 デプロイでは、対象パッケージに `.env` があればパッケージ内の環境ファイルを使い、省略されていればロックファイルのあるルートを使います。`--env-dir` で上書きでき、相対パスは `--cwd` が基準です。`--env test` には選択したディレクトリーの `.env.test` が必要です。`development` と `production` は `dev` と `prod` に変換されます。`local` と `example` は予約名です。
 
-実行時設定は各ホストとモジュールが読みます。生成プロジェクトでの優先順位は、プロセス環境変数、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML または `hai.json` の基礎設定の順です。秘密値は `.env.<mode>.local` または対象環境のシークレット機能で供給します。変更は次のコマンド実行またはアプリの起動時に読み込まれます。 [環境ファイルと設定のマージ](runtime.md#配置从哪里来)
+実行時設定は各ホストとモジュールが読みます。生成プロジェクトでの優先順位は、プロセス環境変数、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML または `hai.json` の基礎設定の順です。秘密値は `.env.<mode>.local` または対象環境のシークレット機能で供給します。変更は次のコマンド実行またはアプリの起動時に読み込まれます。 [環境ファイルと設定のマージ](runtime.ja.md#sources)
 
 <a id="configuration-fields"></a>
 

@@ -30,15 +30,14 @@ Serv 的请求访问、可信代理与限流均通过 `http` 配置。启用 `ht
 
 ## 功能说明
 
-`serv.storageAssets()` 提供公开只读文件。GET 从同一次 Storage 读取生成响应头并取得正文。
+| 任务               | 调用入口                     | 专节                                                            |
+| ------------------ | ---------------------------- | --------------------------------------------------------------- |
+| 装配独立 HTTP 应用 | `serv.createApp`             | [用法](../../docs/usage/function/serv.md#http-app)              |
+| 挂载契约           | `serv.createContractHandler` | [用法](../../docs/usage/function/serv.md#serv-contract-handler) |
+| 监听端口           | `serv.listen`                | [用法](../../docs/usage/function/serv.md#listen-api)            |
+| 对接 Fetch 宿主    | `serv.toFetch`               | [用法](../../docs/usage/function/serv.md#fetch-api)             |
 
-[查 API 清单](../../docs/usage/function/serv.md#api-reference)，包含调用入口、输入、返回值和用法。
-
-- 在报告助手中显示聊天增量、保存写作偏好，或在商品后台生成图像。 [流式聊天](../../docs/usage/function/serv.md#ai-streaming-procedures-api) · [记忆写入](../../docs/usage/function/serv.md#ai-memory-write-procedures-api) · [音频与图像生成](../../docs/usage/function/serv.md#ai-media-procedures-api)
-- 为授权的审计员签发实时语音票据并播放报告。 [IAM 语音装配](../../docs/usage/function/serv.md#iam-audio-api)
-- 为管理端挂载角色权限和 API Key 管理、私有文件中转或订单关单。 [IAM 管理](../../docs/usage/function/serv.md#iam-management-procedures-api) · [文件中转](../../docs/usage/function/serv.md#storage-transfer-procedures-api) · [支付关单](../../docs/usage/function/serv.md#payment-close-order-procedures-api)
-- 按已挂载的操作配置 multipart、文件和 SSE 请求上限。 [文件与流式传输](../../docs/usage/function/serv.md#http-contract-extensions)
-- 订单 API 可以通过 `serv.createContractHandler()` 挂到 Kit；两端使用相同的 A2A 处理器、访问策略和限流配置。
+[全部接口、参数与示例](../../docs/usage/function/serv.md#api-reference)
 
 ## 数据结构
 

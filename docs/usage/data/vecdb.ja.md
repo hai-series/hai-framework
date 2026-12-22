@@ -1,8 +1,8 @@
 # @h-ai/vecdb データ構造
 
-[简体中文](vecdb.md) · [English](vecdb.en.md)
+[简体中文](vecdb.md) · [English](vecdb.en.md) · [日本語](vecdb.ja.md) · [README](../../../packages/vecdb/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/vecdb.ja.md) · [API リファレンス](../function/vecdb.ja.md)
+[最小例](../function/vecdb.ja.md#quick-start) · [API 一覧](../function/vecdb.ja.md#api-reference) · [設定](../configuration/vecdb.ja.md)
 
 検索対象の文書を登録する際、アプリは文書 ID、埋め込み、本文、属性を VecDB に渡します。バックエンドは指定コレクションをベクトル距離で検索し、該当項目を返します。
 

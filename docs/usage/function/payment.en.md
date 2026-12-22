@@ -1,8 +1,10 @@
 # @h-ai/payment API Reference
 
-<!-- translation: partial -->
+[简体中文](payment.md) · [English](payment.en.md) · [日本語](payment.ja.md) · [README](../../../packages/payment/README.en.md)
 
-[Chinese source](payment.md) · [Configuration](../configuration/payment.en.md) · [Data structures](../data/payment.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/payment.en.md) · [Data structures](../data/payment.en.md)
+
+[Create a provider order](#orders) · [Verify a notification](#notifications) · [Request a refund](#refunds)
 
 [WeChat JSAPI payment](#wechat-jsapi-flow) · [Alipay mobile web payment](#alipay-wap-flow)
 
@@ -77,12 +79,11 @@ export async function startPayment(orderData: PaymentOrder) {
 }
 ```
 
-
 <a id="features"></a>
 
 ## API Reference
 
-Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`. Detailed parameter defaults and advanced constraints remain linked to the Chinese reference.
+Each section lists individual interfaces, then follows the calls through a task. Parameters and defaults describe the arguments; call examples show the invocation, and returns describe the result or successful data as noted below. Check `success` on `HaiResult` before reading `data`.
 
 <a id="providers"></a>
 
@@ -118,6 +119,31 @@ function installProvider(provider: PaymentProvider) {
 }
 // Look up the unregistered name not-registered. The result is undefined.
 payment.getProvider('not-registered') // undefined
+```
+
+#### Scenario: Connect the optional payment HTTP contract
+
+```ts
+import { payment } from '@h-ai/payment'
+import { apiClient } from '@h-ai/api-client'
+import { apiContract } from '@h-ai/api-contract'
+
+const contract = apiContract.create({ payment: apiContract.payment })
+const api = apiClient.create(contract)
+const initialized = await api.init({ baseUrl: 'https://api.example.com/api/v1' })
+if (!initialized.success)
+  throw new Error(initialized.error.message)
+try {
+  const order = await api.payment.orders.create({
+    provider: 'alipay', amount: 100,
+    description: 'Demo', tradeType: 'h5',
+  })
+  if (!order.success)
+    throw new Error(order.error.message)
+}
+finally {
+  await api.close()
+}
 ```
 
 <a id="orders"></a>
@@ -240,6 +266,17 @@ async function refundWeChatOrder(orderNo: string, refundNo: string) {
 }
 ```
 
+#### Scenario: Check the Alipay business response before marking a refund complete
+
+```typescript
+const refund = await payment.refund('alipay', { orderNo: 'ORDER_1', refundNo: 'REFUND_1', amount: 100 })
+if (refund.success && refund.data.status === 'success') {
+}
+const closed = await payment.closeOrder('alipay', 'ORDER_2')
+if (closed.success) {
+}
+```
+
 <a id="notifications"></a>
 
 ### Verify payment callbacks: `payment.handleNotify`
@@ -321,6 +358,10 @@ export function alipayNotification(
 ```
 
 Acknowledge WeChat and Stripe after the business commit as well. WeChat accepts HTTP 200 or 204. Stripe accepts HTTP 2xx. The module checks the signed Stripe event against the persisted account-and-mode-scoped Session ID, order, amount, and currency before returning it. Return a non-2xx response when the mapping has yet to be saved or application processing fails so Stripe can retry. A completed Checkout event can still be `pending`. Fulfill only on `paid`.
+
+**Verify callbacks on every node.** Select a trusted WeChat platform key by `Wechatpay-Serial`. Deploy overlapping keys before rotation. Verify the original body and check the merchant, order, currency and amount before committing fulfillment. A redirect only returns the user to the site.
+
+Start shared RelDB before Payment. Stripe operations persist in `hai_payment_stripe_operations`. For an unknown result keep the reservation and retry identical parameters with the original key only within 23 hours of database time. After that, reconcile with Stripe before repair. A refund in `processing` is still pending. If Audit is active, a failed audit write logs a warning without changing payment success.
 
 <a id="browser-payment"></a>
 
@@ -435,3 +476,42 @@ Alipay posts a separate form notification to `notifyUrl`. The [Alipay acknowledg
 ### Enable optional HTTP contracts
 
 Call the shared close operation with `provider` and `orderNo`. The host authorizes the session and checks the provider and merchant order number against its order record. [Endpoints and fields](api-contract.en.md#http-contract-extensions)
+
+<a id="errors"></a>
+
+## Error handling
+
+Check `success` before reading `data`. Match `error.code` against the exported error constant. Common cases follow.
+
+| Constant | Code | Meaning |
+| --- | --- | --- |
+| `HaiPaymentError.CREATE_ORDER_FAILED` | `hai:payment:001` | Order creation failed |
+| `HaiPaymentError.NOT_INITIALIZED` | `hai:payment:010` | Initialize the module first |
+| `HaiPaymentError.PROVIDER_NOT_FOUND` | `hai:payment:030` | Unknown provider |
+| `HaiPaymentError.INVALID_AMOUNT` | `hai:payment:040` | Invalid amount |
+| `HaiPaymentError.UNSUPPORTED_TRADE_TYPE` | `hai:payment:041` | Unsupported payment flow |
+| `HaiPaymentError.NOTIFY_VERIFY_FAILED` | `hai:payment:050` | Notification verification failed |
+| `HaiPaymentError.NOTIFY_PARSE_FAILED` | `hai:payment:051` | Invalid notification payload |
+| `HaiPaymentError.CONFIG_ERROR` | `hai:payment:070` | Check the configuration |
+
+#### Scenario: Check the provider and the amount before retrying an order
+
+```typescript
+import { HaiPaymentError, payment } from '@h-ai/payment'
+
+const orderInput: Parameters<typeof payment.createOrder>[1] = {
+  orderNo: 'ORD-ERROR-1', amount: 100, description: 'Demo', tradeType: 'h5',
+  notifyUrl: 'https://api.example.com/payment/notify/alipay',
+}
+const result = await payment.createOrder('alipay', orderInput)
+if (!result.success) {
+  switch (result.error.code) {
+    case HaiPaymentError.INVALID_AMOUNT.code:
+      break
+    case HaiPaymentError.PROVIDER_NOT_FOUND.code:
+      break
+    case HaiPaymentError.CREATE_ORDER_FAILED.code:
+      break
+  }
+}
+```

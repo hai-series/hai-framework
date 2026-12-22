@@ -1,8 +1,8 @@
 # @h-ai/runner 設定
 
-[简体中文](runner.md) · [English](runner.en.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.ja.md)
 
-[設定マニュアル](README.ja.md) · [API リファレンス](../function/runner.ja.md) · [データ構造](../data/runner.ja.md)
+[最小例](../function/runner.ja.md#quick-start) · [API 一覧](../function/runner.ja.md#api-reference) · [データ構造](../data/runner.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -39,7 +39,7 @@ if (!started.success) {
 
 設定ディレクトリ全体を読み込むアプリケーションでは、`core.init({ configDir: './config', configSchemas: { runner: RunnerConfigSchema } })` でスキーマを登録できます。`core.config.get('runner')` の戻り値を検証してから Runner に渡します。
 
-Core の環境変数による上書きを使うと、`HAI_RUNNER` で設定オブジェクト全体を指定でき、`HAI_RUNNER_EXECUTOR` などの変数で個別の項目を設定できます。Core は上書きを適用してから YAML に残ったプレースホルダーを展開し、スキーマで検証します。dotenv ファイルを読み込む場合の優先順位は、高い順にプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` です。ファイルや環境変数を変更したときは、対象サービスを再起動して Runner を初期化し直します。 [環境変数の読み込みと上書き（中国語）](runtime.md#配置从哪里来)
+Core の環境変数による上書きを使うと、`HAI_RUNNER` で設定オブジェクト全体を指定でき、`HAI_RUNNER_EXECUTOR` などの変数で個別の項目を設定できます。Core は上書きを適用してから YAML に残ったプレースホルダーを展開し、スキーマで検証します。dotenv ファイルを読み込む場合の優先順位は、高い順にプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` です。ファイルや環境変数を変更したときは、対象サービスを再起動して Runner を初期化し直します。 [環境変数の読み込みと上書き（中国語）](runtime.ja.md#sources)
 
 <a id="configuration-fields"></a>
 

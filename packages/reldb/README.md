@@ -26,17 +26,17 @@ PostgreSQL `schema` — 预建的业务 schema，未指定时沿用连接默认�
 
 ## 功能说明
 
-`findAll({ orderBy, offset })` 会跳过指定条数并返回剩余记录，在 SQLite、PostgreSQL 和 MySQL 中均可省略 `limit`。
+| 任务                   | 调用入口                | 专节                                                    |
+| ---------------------- | ----------------------- | ------------------------------------------------------- |
+| 定义订单表             | `reldb.ddl.createTable` | [用法](../../docs/usage/function/reldb.md#schema)       |
+| 分页读取               | `reldb.sql.queryPage`   | [用法](../../docs/usage/function/reldb.md#sql)          |
+| 根据业务结果提交或回滚 | `reldb.tx.wrapResult`   | [用法](../../docs/usage/function/reldb.md#transactions) |
 
-[查 API 清单](../../docs/usage/function/reldb.md#api-reference)，包含调用入口、输入、返回值和用法。
+[全部接口、参数与示例](../../docs/usage/function/reldb.md#api-reference)
 
 <a id="事务"></a>
 
 [事务用法](../../docs/usage/function/reldb.md#事务)
-
-MySQL 和 PostgreSQL 会淘汰事务状态不明的连接。提交结果未知时，先核对业务记录再决定是否重试。
-
-`reldb.tx.wrapResult` 根据回调返回的业务结果提交或回滚，并在成功回滚后保留原业务错误。
 
 ## 数据结构
 

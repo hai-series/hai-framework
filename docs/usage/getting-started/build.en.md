@@ -47,7 +47,7 @@ pnpm exec hai build --target image --json > build-result.json
 pnpm exec hai deploy packages/order-console-serv --env test --artifact-dir /path/to/this-build --plan
 ```
 
-`build-result.json` includes the batch directory in `artifactDir` and the manifest file in `manifestPath`. Check image roles, version, platform, and SHA-256 before passing the directory to `pnpm exec hai deploy`. A first deployment needs all its services. Check health, sign-in, existing orders, and new orders before deploying to production. Before rollback, confirm that the previous app can read the current database. [Deployment and rollback guide](../operations/deployment.en.md) · [Build and deployment configuration](../configuration/delivery.md)
+`build-result.json` includes the batch directory in `artifactDir` and the manifest file in `manifestPath`. Check image roles, version, platform, and SHA-256 before passing the directory to `pnpm exec hai deploy`. A first deployment needs all its services. Check health, sign-in, existing orders, and new orders before deploying to production. Before rollback, confirm that the previous app can read the current database. [Deployment and rollback guide](../operations/deployment.en.md) · [Build and deployment configuration](../configuration/delivery.en.md)
 
 <a id="upgrade"></a>
 
@@ -83,8 +83,6 @@ pnpm build --target desktop --platform linux --arch x64
 
 Full-stack native hosts get their display name from the service package’s `config/_core.yml`. Override it with `HAI_CORE_NAME`. The project identity and version come from its `package.json`. For existing native projects, also update the Android or iOS display name.
 
-<a id="desktop-updates"></a>
-
 ### Desktop updates
 
-Linux x64 AppImage and Windows x64 NSIS support optional updates. Prepare a protected signing key and an HTTPS update manifest. Verify the prompt, signature, installation, and the version after restart on an isolated device. [Desktop update configuration](../configuration/experience.md)
+Linux x64 AppImage and Windows x64 NSIS support optional updates. Prepare a protected signing key and an HTTPS update manifest. Verify the prompt, signature, installation, and the version after restart on an isolated device. [Desktop update configuration](../configuration/experience.en.md)

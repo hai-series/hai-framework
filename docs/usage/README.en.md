@@ -1,33 +1,43 @@
 <a id="hai-framework-usage-guide"></a>
+<a id="start-with-your-task"></a>
 
 # Hai Framework documentation
 
-Hai is a modular TypeScript application framework. Use the CLI to create projects with typed APIs, authentication, authorization, and data access, then integrate AI where you need it. Existing projects can adopt individual `@h-ai/*` packages. The Fullstack template shares an API contract across web, mobile, and desktop clients.
+Build full-stack AI apps in TypeScript. Web, mobile and desktop clients share pages and APIs. Agents query the same data through tools that check permissions.
+
+![Agents call tools and three clients share an API and data store.](images/hai-framework.png)
+
+[Create an app](getting-started/README.en.md) [Add a package](getting-started/package.en.md) [Settings and APIs](reference/README.en.md) [Deploy and troubleshoot](operations/README.en.md)
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-<a id="chapters"></a>
 <a id="start-by-task"></a>
-<a id="start-with-your-task"></a>
 
-## Learn and develop
+## Start with a task
 
-| Section | What you can do |
-| --- | --- |
-| [Overview](overview/README.en.md) | Explore the framework and choose an application architecture or adoption path. |
-| [Quick start](getting-started/README.en.md) | Create a web app, sign in, find your account and trace the API request. |
-| [Tutorials](getting-started/tutorial.en.md) | Add orders to the same project, test read-only access with a second account and optionally add auditing, notifications and AI. |
-| [Development guides](development/README.en.md) | Implement pages, APIs, authentication, transactions, file uploads, model calls, or agents. |
-| [Deployment and operations](operations/README.en.md) | Build and release apps, verify deployments, and investigate feedback and incidents. |
-| [Contributing](governance/README.en.md) | Review public contracts, authorization boundaries, and verification results for framework and template changes. |
+- **AI agents** [Run Hai Agent](function/agent.en.md#quick-start). In your own app, let a model [look up an order amount](getting-started/acp-tools.en.md#order-chat) or [retrieve sources](function/ai.en.md#rag) for its answers.
+- **Full-stack development** [Define the order contract and API](getting-started/serv.en.md), submit an order from a [Svelte page](getting-started/kit.en.md#order-page) and [test read-only access](getting-started/kit.en.md#verify-orders) with a second account.
+- **Multiple platforms** [Choose web, mobile and desktop clients](function/cli.en.md#cli-projects-arguments), share pages and API calls in one project and [build native apps](getting-started/build.en.md#native-builds).
 
-<a id="reference"></a>
+<a id="learn-and-develop"></a>
+<a id="chapters"></a>
+
+## Browse the chapters
+
+- **[Get started](overview/README.en.md)** Choose a project structure, create an app and sign in, or add a package to an existing project.
+- **[Order console tutorial](getting-started/tutorial.en.md)** Create and look up orders, verify permissions, then add auditing, notifications or AI.
+- **[Development guides](development/README.en.md)** Connect pages to APIs and work with sign-in, transactions, files, models and agents.
+- **[Technical reference](reference/README.en.md)** Find examples, method signatures, settings and data structures by package.
+- **[Deployment and operations](operations/README.en.md)** Build and release an app, verify a deployment, investigate incidents or roll back.
+- **[Contributing](governance/README.en.md)** Check contracts, permissions and test coverage when changing the framework or its templates.
+
 <a id="look-up-a-module"></a>
+<a id="reference"></a>
 
 ## Technical reference
 
-Use the [module index](reference/README.en.md) to find configuration, APIs, and data structures by package or task.
+[Module index](reference/README.en.md) · [APIs and examples](function/README.en.md) · [Configuration](configuration/README.en.md) · [Data structures](data/README.en.md)
 
 ## Versions and examples
 
-See the [development requirements and version selection](overview/environment.en.md#development-tools) before creating a project or pinning the CLI version.
+[Check Node.js, pnpm and CLI versions](overview/environment.en.md#development-tools). Then [create an app and sign in](getting-started/README.en.md) or [try the in-memory cache](getting-started/package.en.md) in an existing project.

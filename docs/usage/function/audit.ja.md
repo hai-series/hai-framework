@@ -1,10 +1,12 @@
 # @h-ai/audit API リファレンス
 
-[简体中文](audit.md) · [English](audit.en.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/audit.ja.md) · [データ構造](../data/audit.ja.md)
+
+[注文イベントを記録](#events) · [履歴を検索](#queries) · [アーカイブを検証](#backups) · [警告条件を確認](#alerts)
 
 サーバーで操作主体、操作、結果、リクエスト ID を記録します。イベントの照会、集計、削除、アーカイブができ、しきい値に達したときに通知できます。
-
-[モジュール README](../../../packages/audit/README.ja.md) · [設定一覧](../configuration/audit.ja.md) · [データ構造](../data/audit.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -69,7 +71,6 @@ finally {
 ```
 
 成功時は `Recorded and found order-42` と表示されます。実際のサービスではリクエスト受付前に Audit を初期化し、デプロイ環境に合ったデータベースに接続します。
-
 
 <a id="機能"></a>
 

@@ -1,10 +1,10 @@
 # @h-ai/reach Data Structures
 
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.en.md)
+
+[Quick start](../function/reach.en.md#quick-start) · [API reference](../function/reach.en.md#api-reference) · [Configuration](../configuration/reach.en.md)
+
 <a id="reach-data-structures"></a>
-
-[简体中文](reach.md) · [日本語](reach.ja.md)
-
-[Data reference index](README.en.md) · [Configuration](../configuration/reach.en.md) · [API reference](../function/reach.en.md)
 
 Reach keeps messages that need to survive a restart, along with reusable templates, in the database. Applications can use the original receipt to check a queued message after a restart. When caching is available, a short-lived lock saves multiple processes from checking the same queue at the same time.
 

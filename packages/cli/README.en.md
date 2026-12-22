@@ -26,9 +26,14 @@ See the [configuration reference](../../docs/usage/configuration/cli.en.md) for 
 
 ## Features
 
-Run `hai init` in an existing project to fill in missing configuration and AI guidance for declared dependencies. Existing guidance files are preserved.
+| Task                         | Entry point  | Guide                                                 |
+| ---------------------------- | ------------ | ----------------------------------------------------- |
+| Scaffold an app              | `hai create` | [Usage](../../docs/usage/function/cli.en.md#projects) |
+| Fill missing module settings | `hai init`   | [Usage](../../docs/usage/function/cli.en.md#projects) |
+| Add a module to a Hai app    | `hai add`    | [Usage](../../docs/usage/function/cli.en.md#projects) |
+| Build artifacts              | `hai build`  | [Usage](../../docs/usage/function/cli.en.md#builds)   |
 
-[Browse the API list](../../docs/usage/function/cli.en.md#api-reference) for entry points, inputs, results and examples.
+[All APIs, parameters and examples](../../docs/usage/function/cli.en.md#api-reference)
 
 ## Data Structures
 

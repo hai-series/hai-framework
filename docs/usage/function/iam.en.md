@@ -1,10 +1,12 @@
 # @h-ai/iam API Reference
 
-[简体中文](iam.md) · [日本語](iam.ja.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/iam.en.md) · [Data structures](../data/iam.en.md)
+
+[Authenticate an account](#authentication) · [Look up a session](#sessions) · [Check permissions on the server](#authorization)
 
 IAM authenticates users, issues sessions and reads current grants on a Node.js server. The application uses the verified identity to authorize the operation and access to the target resource.
-
-[README](../../../packages/iam/README.en.md) · [Configuration](../configuration/iam.en.md) · [Data structures](../data/iam.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -195,6 +197,7 @@ Public registration commits the account and its default role before attempting t
 ![Sign-in checks credentials and account state, then grants and session limits](../images/function-iam-login.en.svg)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type RegisterOptions, iam } from '@h-ai/iam'
 
 async function registerWorkspace(input: RegisterOptions, context: AuthRequestContext) {
@@ -214,6 +217,7 @@ Enable `login.otp` and `otp.email` and supply a working mail sender. Inject `onO
 Request delivery using the email address from the form and show the expiry. In a separate request, submit the code the user received. Pass separate challenge proofs when enabled. Delivery callbacks run after credential publication and receive `idempotencyKey` and `expiresAt` in their third argument. A timeout leaves delivery uncertain. Check provider records before deciding whether to send again.
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, iam } from '@h-ai/iam'
 
 async function sendEmailCode(email: string, captcha?: string) {
@@ -258,6 +262,7 @@ Enable `login.ldap` and configure the directory URL, search base, `directoryId`,
 [Directory configuration](../configuration/iam.en.md#ldap)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
 
 async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {

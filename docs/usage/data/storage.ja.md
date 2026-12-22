@@ -1,8 +1,8 @@
 # @h-ai/storage データ構造
 
-[简体中文](storage.md) · [English](storage.en.md)
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/storage.ja.md) · [API リファレンス](../function/storage.ja.md)
+[最小例](../function/storage.ja.md#quick-start) · [API 一覧](../function/storage.ja.md#api-reference) · [設定](../configuration/storage.ja.md)
 
 請求書をアップロードした後、アプリはオブジェクトキーでファイルを再取得し、サイズ、コンテンツタイプ、業務メタデータを確認できます。実データとライフサイクルは選択したバックエンドが管理します。
 

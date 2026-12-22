@@ -22,7 +22,13 @@ Connect RelDB, then initialize Feedback from `config/_feedback.yml` with the app
 
 ## Features
 
-Find APIs and examples for submitting, viewing your reports, replying, requesting information, updating status, and downloading files. [API reference](../../docs/usage/function/feedback.en.md#api-reference)
+| Task                        | Entry point           | Guide                                                     |
+| --------------------------- | --------------------- | --------------------------------------------------------- |
+| Submit and keep the ID      | `feedback.submit`     | [Usage](../../docs/usage/function/feedback.en.md#reports) |
+| Add details and attachments | `feedback.addMessage` | [Usage](../../docs/usage/function/feedback.en.md#reports) |
+| Update the case status      | `feedback.setStatus`  | [Usage](../../docs/usage/function/feedback.en.md#reports) |
+
+[All APIs, parameters and examples](../../docs/usage/function/feedback.en.md#api-reference)
 
 ## Data Structures
 

@@ -1,10 +1,14 @@
 # @h-ai/reach 功能说明
 
-[English](reach.en.md) · [日本語](reach.ja.md)
+[简体中文](reach.md) · [English](reach.en.md) · [日本語](reach.ja.md) · [README](../../../packages/reach/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/reach.md) · [数据结构](../data/reach.md)
+
+[发送一条通知](#sending) · [查看延迟与重试](#queue) · [核对不确定的投递结果](#recovery)
 
 用 Reach 在服务端把登录验证码发给用户，或在订单创建后通知仓库。验证码通常需要立即尝试发送，订单通知可以等到白天。下面用实际发送流程说明怎么发、怎么查。
 
-[模块 README](../../../packages/reach/README.md) · [配置清单](../configuration/reach.md) · [数据结构](../data/reach.md) · [业务集成](../development/integrations.md)
+[业务集成](../development/integrations.md)
 
 <a id="module-dependencies"></a>
 
@@ -412,6 +416,7 @@ if (entries.length > 0) {
 输入为已授权操作员在渠道核实后的决定；此函数不会自动替你作出决定。旧发送进程须先隔离。返回成功时没有业务数据，只表示数据库接受裁定。
 
 ```ts
+import { reach } from '@h-ai/reach'
 import type { ReachUnknownResolution } from '@h-ai/reach'
 
 async function recordVerifiedDelivery(queueId: string, decision: ReachUnknownResolution) {

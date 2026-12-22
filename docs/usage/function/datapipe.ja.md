@@ -1,8 +1,12 @@
 # @h-ai/datapipe API リファレンス
 
-<a id="datapipe-の-api"></a>
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.ja.md)
 
-[パッケージ README](../../../packages/datapipe/README.ja.md) · [設定](../configuration/datapipe.ja.md) · [データ構造](../data/datapipe.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/datapipe.ja.md) · [データ構造](../data/datapipe.ja.md)
+
+[HTML を整形](#cleaning) · [テキストを分割](#chunking) · [処理を連結](#pipelines)
+
+<a id="datapipe-の-api"></a>
 
 テキストを整形したり、短いチャンクに分割したりできます。複数の処理を組み合わせる場合は再利用できるパイプラインを作ります。
 

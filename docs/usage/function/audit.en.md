@@ -1,10 +1,12 @@
 # @h-ai/audit API Reference
 
-[简体中文](audit.md) · [日本語](audit.ja.md)
+[简体中文](audit.md) · [English](audit.en.md) · [日本語](audit.ja.md) · [README](../../../packages/audit/README.en.md)
+
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/audit.en.md) · [Data structures](../data/audit.en.md)
+
+[Record an order event](#events) · [Filter the event log](#queries) · [Verify an archive](#backups) · [Evaluate alerts](#alerts)
 
 Record who did what, the outcome, and the request ID on the server. Query, count, clean up, or archive events, and notify people when a rule reaches its threshold.
-
-[Module README](../../../packages/audit/README.en.md) · [Configuration](../configuration/audit.en.md) · [Data reference](../data/audit.en.md)
 
 <a id="module-dependencies"></a>
 
@@ -67,7 +69,6 @@ finally {
 ```
 
 Success prints `Recorded and found order-42`. Initialize Audit before serving requests and use the database selected for your deployment.
-
 
 <a id="features"></a>
 

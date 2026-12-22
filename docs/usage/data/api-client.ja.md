@@ -1,8 +1,8 @@
 # @h-ai/api-client データ構造
 
-[简体中文](api-client.md) · [English](api-client.en.md)
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [モジュールの設定](../configuration/api-client.ja.md) · [API リファレンス](../function/api-client.ja.md)
+[最小例](../function/api-client.ja.md#quick-start) · [API 一覧](../function/api-client.ja.md#api-reference) · [設定](../configuration/api-client.ja.md)
 
 クライアントは、アプリが選んだ `TokenStorage` にログインの資格情報を書き込み、API の応答を呼び出し元に返し、リクエストの概要を購読者に渡します。独自のデータベーステーブル、キャッシュキー、データファイルは作成しません。サーバーのセッションは [IAM](iam.ja.md) が保存し、業務レコードは各業務モジュールが保存します。API の結果とリクエストの概要を残すかどうかはアプリが決めます。
 

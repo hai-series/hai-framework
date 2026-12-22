@@ -1,8 +1,10 @@
 # @h-ai/deploy API リファレンス
 
-[简体中文](deploy.md) · [English](deploy.en.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.ja.md)
 
-[利用ガイド](README.ja.md) · [設定](../configuration/deploy.ja.md) · [データ構造](../data/deploy.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/deploy.ja.md) · [データ構造](../data/deploy.ja.md)
+
+[プロジェクトを識別](#lifecycle) · [計画と配布物を確認](#read-only-plan) · [アプリをデプロイ](#delivery)
 
 `@h-ai/deploy` は Node.js 上で、アプリの依存関係とデプロイ環境を調べ、ビルド済み成果物を検査します。Docker 用の配布物を作成するか、ビルド済みの Vercel アプリを公開します。計画、パッケージ作成、実行、検証は担当者を分けて進められます。
 
@@ -51,7 +53,7 @@ PostgreSQL を使う注文バックエンドの結果は、例えば `["db"]` �
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.scan(appDir, options?)` | 依存関係、環境、ミドルウェアを読む | `appDir` はサービスディレクトリ。`options.environment` を明示すると対象の環境ファイルが必要。省略時は `prod` を参照。`options.envDir` で既定の環境ディレクトリを上書き | `Promise<HaiResult<ScanResult>>` | `await deploy.scan(appDir, { environment: 'test' })` |
 | `deploy.normalizeProjectName(name)` | イメージとデプロイリソースの名前を正規化 | `name` はプロジェクトルートのパッケージ名。npm スコープ付きも可 | `string`。スコープを除き小文字に正規化。有効な文字が残らなければ例外 | `deploy.normalizeProjectName('@demo/orders')` |
@@ -99,7 +101,7 @@ Docker は CLI の `image` 成果物、Vercel はバージョン `3` の `.verce
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.createDeploymentPlan(appDir, input, options?)` | サービス範囲、対象、成果物、基準点を読み取り専用で確認 | `appDir` はサービスディレクトリ、`input` は対象設定。`options` には下表の環境・成果物・範囲の指定と `inspectRemote`（既定は `false`）を渡せる | `Promise<HaiResult<…>>`。パスと変数名を含む。リモート確認に失敗した場合の基準点は `unavailable` | `await deploy.createDeploymentPlan(appDir, input, { artifactDir })` |
 | `deploy.deployApp(appDir, options?)` | 必要なミドルウェアを準備し、Docker パッケージを配布するか Vercel 出力をアップロード | 事前に `init`。`appDir` はサービスディレクトリ。`options` は下表を参照 | `Promise<HaiResult<DeployResult>>`。成功時は `ready`、`packaged`、`building`。未初期化や適用失敗はエラー | `await deploy.deployApp(appDir, { artifactDir, bundleOnly: true })` |
@@ -170,7 +172,7 @@ export async function packageOrders(appDir: string, artifactDir: string, output:
 }
 ```
 
-前の例の `artifactDir` と、例として `.hai/orders-test.tar` のようなローカル出力名を指定します。成功したら、戻り値が示すディレクトリ全体を引き渡します。端末間で通信できる場合、Linux または macOS で `deploy.sh`、Windows で `deploy.ps1` を実行すると転送と起動が行われます。隔離されたホストには承認済みの媒体で転送し、ターゲットで `APPLY.txt` の手順に沿って適用します。CLI では `hai deploy --env test --yes --bundle-only --artifact-dir "$artifact_dir"` で同様の配布物を作れます。 [パッケージの内容](../data/deploy.ja.md#deployment-bundle) · [オフライン配布と対象要件（中国語）](../configuration/delivery.md#离线交付与服务器条件)
+前の例の `artifactDir` と、例として `.hai/orders-test.tar` のようなローカル出力名を指定します。成功したら、戻り値が示すディレクトリ全体を引き渡します。端末間で通信できる場合、Linux または macOS で `deploy.sh`、Windows で `deploy.ps1` を実行すると転送と起動が行われます。隔離されたホストには承認済みの媒体で転送し、ターゲットで `APPLY.txt` の手順に沿って適用します。CLI では `hai deploy --env test --yes --bundle-only --artifact-dir "$artifact_dir"` で同様の配布物を作れます。 [パッケージの内容](../data/deploy.ja.md#deployment-bundle) · [オフライン配布と対象要件（中国語）](../configuration/delivery.ja.md#offline)
 
 <a id="online-delivery"></a>
 
@@ -178,7 +180,7 @@ export async function packageOrders(appDir: string, artifactDir: string, output:
 
 選んだモードのホストと認証を設定します。上記の計画で成果物を確認し、`hai deploy --env test --yes --artifact-dir "$artifact_dir"` を実行します。初回は完全なイメージと全体範囲で公開します。成功後に返された URL とアプリのヘルスチェックを開きます。ブラウザーアプリだけを更新する場合は `hai build --target image --images web --json` でビルドし、そのバッチを `--services web` で計画して公開します。デプロイのプロジェクト、公開入口の構成、Web のパス、既存依存先を維持します。コンテナ構成、TLS モード、マウントパスを変える場合は全体を公開します。
 
-Serv と Web の両方がある場合は、同一オリジンの API プロキシを使用します。適用時にプロキシと実行時ファイルを確定します。アプリのマイグレーション、外部データ、データボリュームはミドルウェアの運用担当者が管理します。失敗時の回復ではデプロイが管理する設定とサービスを戻します。サーバーが `current` を更新した後に公開 HTTP 検査が失敗することもあります。その場合はデプロイ ID で照会します。 [運用と回復（中国語）](../operations/deployment.md) · [レシートで確認する](#programmatic-release-verification)
+Serv と Web の両方がある場合は、同一オリジンの API プロキシを使用します。適用時にプロキシと実行時ファイルを確定します。アプリのマイグレーション、外部データ、データボリュームはミドルウェアの運用担当者が管理します。失敗時の回復ではデプロイが管理する設定とサービスを戻します。サーバーが `current` を更新した後に公開 HTTP 検査が失敗することもあります。その場合はデプロイ ID で照会します。 [運用と回復（中国語）](../operations/deployment.ja.md) · [レシートで確認する](#programmatic-release-verification)
 
 <a id="vercel-delivery"></a>
 
@@ -194,7 +196,7 @@ Serv と Web の両方がある場合は、同一オリジンの API プロキ�
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.provisionAll(projectName, services?)` | 初期化済みのプロビジョナーを実行 | `projectName` はリソースの名前に使う。`services` は `ServiceType[]`。省略すると設定済みの全件、`[]` なら実行対象なし | `Promise<HaiResult<ProvisionResult[]>>`。失敗時に処理済みまたは要確認のリソースが含まれる場合がある | `await deploy.provisionAll('orders-prod', ['db'])` |
 
@@ -233,7 +235,7 @@ export async function provisionDatabase(input: DeployConfigInput) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.credentials.getPath()` | 認証情報のファイル位置を確認 | 引数なし | `string`。現在のユーザーの `~/.hai/credentials.yml` | `deploy.credentials.getPath()` |
 | `deploy.credentials.load()` | 保存済み認証情報でプロセスの未設定値を補う | 引数なし。既にある変数とその親の上書き値を優先 | `HaiResult<string[]>`。成功時はファイルで認識したキーの一覧 | `deploy.credentials.load()` |
@@ -252,7 +254,7 @@ export async function provisionDatabase(input: DeployConfigInput) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.loadDeploymentEnvironment(options)` | 指定モードの変数を読み取る | `options.environment`、`envDir` は必須。`requireFile` の既定値は `true`。`false` でモードファイルの省略を許可 | `HaiResult<DeploymentEnvironment>` | `deploy.loadDeploymentEnvironment({ environment: 'test', envDir })` |
 | `deploy.mergeEnvironmentLayers(layers, prefix?)` | 取得元ごとに環境変数を統合 | `layers` は優先度の低い順の変数マップ。`prefix` の省略時はすべて、指定時は同名キーとアンダースコアで続く子項目を対象 | 統合した `Record<string, string>` | `deploy.mergeEnvironmentLayers([base, overrides], 'HAI_DB')` |
@@ -303,7 +305,7 @@ export function setTestDatabaseHost(envDir: string) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `DEPLOY_MIDDLEWARE` | サービス別のバックエンドと項目を調べる | `db`、`cache`、`storage`、`email`、`sms`、`vecdb`、`ldap` で参照 | `Record<ServiceType, MiddlewareBackend[]>`。項目、プロビジョナー、コンテナのサポートを含む | `DEPLOY_MIDDLEWARE.db.find(item => item.backend === 'postgresql')` |
 | `deploy.describeMiddlewareBackend(backend)` | バックエンドの用途を表示する | カタログ項目または `purpose` を含むオブジェクト | 現在の言語の用途説明 | `deploy.describeMiddlewareBackend(backend)` |
@@ -346,7 +348,7 @@ export function parsePostgresPort(value: string) {
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.resolveImageReference(reference, source?)` | イメージ参照を選択した取得元に変換 | `reference` は元の参照。`source.type` は `official`（既定）、`cn`、`custom` | `string`。無効な入力や必要なマッピングの不足は `Error` を送出 | `deploy.resolveImageReference('nginx:1.28', source)` |
 | `deploy.resolveDownloadProxy(config?)` | ダウンロード用の環境変数を作る | `config.mode` は `inherit`（既定）、`system`、`custom`、`none` | 大文字と小文字の変数を含む `Record<string, string>`。無効な設定やシステムプロキシを取得できない場合は `Error` を送出 | `deploy.resolveDownloadProxy({ mode: 'none' })` |
@@ -378,7 +380,7 @@ process.stdout.write(JSON.stringify({ image, noProxy: environment.NO_PROXY }) + 
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `DeploymentArtifactSchema.safeParse(input)` | イメージマニフェストの構造を検査 | マニフェストの候補オブジェクト | Zod の結果。成功で構造の有効性を確認 | `DeploymentArtifactSchema.safeParse(manifest)` |
 | `deploy.artifactChecksum(file, signal?)` | ファイルをストリームで読み SHA-256 を計算 | ローカルファイルパスと任意の `AbortSignal` | `Promise<string>`。読み取り失敗や中断は例外 | `await deploy.artifactChecksum(bundlePath)` |
@@ -401,7 +403,7 @@ process.stdout.write(JSON.stringify({ image, noProxy: environment.NO_PROXY }) + 
 
 #### インターフェース一覧
 
-| API | 用途 | 引数と既定値 | 戻り値または失敗 | 呼び出し例 |
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `deploy.buildReceipt(projectDir, projectName, manifest)` | CLI のイメージビルドと同じ形式のレシートを作成 | プロジェクトディレクトリ、ルートパッケージ名、完全なマニフェストが必須 | `HaiResult<BuildReceipt>`。成功値はプロジェクトから計算した絶対パスとマニフェスト | `deploy.buildReceipt(projectDir, 'orders', manifest)` |
 | `deploy.verifyBuildReceipt(stdout, expected)` | CLI レシートとディスク上の成果物を検査 | `stdout` は 1 行の JSON レシート。`expected` は信頼できるプロジェクトとビルド要求から設定 | `Promise<HaiResult<BuildReceipt>>`。パス、ビルド元の条件、マニフェスト、イメージのハッシュを検査 | `await deploy.verifyBuildReceipt(stdout, expected)` |

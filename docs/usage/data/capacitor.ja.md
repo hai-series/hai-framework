@@ -1,8 +1,8 @@
 # @h-ai/capacitor データ構造
 
-[简体中文](capacitor.md) · [English](capacitor.en.md)
+[简体中文](capacitor.md) · [English](capacitor.en.md) · [日本語](capacitor.ja.md) · [README](../../../packages/capacitor/README.ja.md)
 
-[データ構造一覧](README.ja.md) · [設定](../configuration/capacitor.ja.md) · [API リファレンス](../function/capacitor.ja.md)
+[最小例](../function/capacitor.ja.md#quick-start) · [API 一覧](../function/capacitor.ja.md#api-reference) · [設定](../configuration/capacitor.ja.md)
 
 モバイルアプリはログイン資格情報を端末の安全なストレージに保存し、後でセッションを復元できます。最後に開いたタブなどの一般設定は端末の設定ストレージが管理します。
 

@@ -1,8 +1,8 @@
 # @h-ai/deploy 設定
 
-[简体中文](deploy.md) · [English](deploy.en.md)
+[简体中文](deploy.md) · [English](deploy.en.md) · [日本語](deploy.ja.md) · [README](../../../packages/deploy/README.ja.md)
 
-[設定一覧](README.ja.md) · [データ構造](../data/deploy.ja.md) · [API リファレンス](../function/deploy.ja.md)
+[最小例](../function/deploy.ja.md#quick-start) · [API 一覧](../function/deploy.ja.md#api-reference) · [データ構造](../data/deploy.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-sources"></a>
 
@@ -90,7 +90,7 @@ Docker ターゲットはイメージ成果物を使用します。Vercel はバ
 | `deploy.provider.expose.https.acceptTerms` | `true` | `letsencrypt` で必須 | 利用規約に同意して設定。HTTP-01 では `hostPort: 80` が必要 |
 | `deploy.provider.trustedEdgeProxies` | IPv4、IPv6、CIDR の配列、最大 1000 件 | 任意 | Hai の Nginx が転送情報を信頼する接続元。Rootless 転送後など、コンテナから見えるアドレスを指定 |
 
-公開パスは成果物の `webBasePath` を使います。パスを変更する場合はイメージを再ビルドします。公開ドメイン、待受アドレス、TLS、プロキシ構成を変更する場合は、全体デプロイ用のパッケージを作り直します。 [Web パスとリリース構成（中国語）](delivery.md#网站部署在子目录)
+公開パスは成果物の `webBasePath` を使います。パスを変更する場合はイメージを再ビルドします。公開ドメイン、待受アドレス、TLS、プロキシ構成を変更する場合は、全体デプロイ用のパッケージを作り直します。 [Web パスとリリース構成（中国語）](delivery.ja.md#subpath)
 
 <a id="services"></a>
 
@@ -106,7 +106,7 @@ Docker ターゲットはイメージ成果物を使用します。Vercel はバ
 | `deploy.services.email.provisioner`、`deploy.services.email.from`、`deploy.services.email.apiKey` | `resend`、メールアドレス、文字列 | Resend を再利用。検証済みドメインの送信元と、ドメイン一覧を取得できる API キーを使用 |
 | `deploy.services.sms.provisioner`、`deploy.services.sms.signName`、`deploy.services.sms.accessKeyId`、`deploy.services.sms.accessKeySecret` | `aliyun`、文字列 3 件 | 有効な Alibaba Cloud SMS と承認済みの署名を再利用。初期化は空値を検査。権限は実際の送信で確認 |
 
-既存のデータベース、Redis、ストレージなどには、各モジュールの実行時設定と環境変数を使用します。プロビジョナーは Docker と Vercel の両方で利用できます。 [実行環境と外部サービス（中国語）](delivery.md#连接已有数据库缓存和对象存储)
+既存のデータベース、Redis、ストレージなどには、各モジュールの実行時設定と環境変数を使用します。プロビジョナーは Docker と Vercel の両方で利用できます。 [実行環境と外部サービス（中国語）](delivery.ja.md#roles)
 
 <a id="container"></a>
 
@@ -168,7 +168,7 @@ provider:
     publicUrl: https://app.example.com
 ```
 
-ゲートウェイの証明書とドメインを用意し、Host、クライアントアドレス、スキームの各ヘッダーを設定します。Hai の Nginx が転送されたスキームを信頼する必要がある場合は、コンテナから実際に見えるゲートウェイのアドレスを `trustedEdgeProxies` に設定します。`hai deploy --env prod --plan` で両方の入口を確認します。全体をデプロイした後に、公開ドメインからヘルスチェックとログイン時のリダイレクトを確認します。 [ゲートウェイの設定と確認（中国語）](delivery.md#外部-https-网关)
+ゲートウェイの証明書とドメインを用意し、Host、クライアントアドレス、スキームの各ヘッダーを設定します。Hai の Nginx が転送されたスキームを信頼する必要がある場合は、コンテナから実際に見えるゲートウェイのアドレスを `trustedEdgeProxies` に設定します。`hai deploy --env prod --plan` で両方の入口を確認します。全体をデプロイした後に、公開ドメインからヘルスチェックとログイン時のリダイレクトを確認します。 [ゲートウェイの設定と確認（中国語）](delivery.ja.md#gateway)
 
 <a id="managed-https"></a>
 
@@ -202,7 +202,7 @@ provider:
       acceptTerms: true
 ```
 
-全体をデプロイした後、クライアントから証明書、実際のヘルスチェック、通常の HTTP リクエストのリダイレクトを確認します。秘密鍵、証明書の発行状態、証明書を含むリリース資料は非公開で管理します。 [証明書の発行と切り替え（中国語）](delivery.md#可选https证书)
+全体をデプロイした後、クライアントから証明書、実際のヘルスチェック、通常の HTTP リクエストのリダイレクトを確認します。秘密鍵、証明書の発行状態、証明書を含むリリース資料は非公開で管理します。 [証明書の発行と切り替え（中国語）](delivery.ja.md#certificate)
 
 <a id="container-host-mapping"></a>
 

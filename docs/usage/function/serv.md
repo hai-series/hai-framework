@@ -1,6 +1,10 @@
 # @h-ai/serv 功能说明
 
-[English](serv.en.md) · [日本語](serv.ja.md) · [模块 README](../../../packages/serv/README.md) · [配置](../configuration/serv.md) · [数据结构](../data/serv.md)
+[简体中文](serv.md) · [English](serv.en.md) · [日本語](serv.ja.md) · [README](../../../packages/serv/README.md)
+
+[最小接入](#quick-start) · [接口参考](#api-reference) · [配置](../configuration/serv.md) · [数据结构](../data/serv.md)
+
+[装配独立 HTTP 应用](#http-app) · [挂载契约](#serv-contract-handler) · [监听端口](#listen-api) · [对接 Fetch 宿主](#fetch-api)
 
 Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载会话守卫、CORS、传输加密及 IAM、存储、AI、反馈、审计和支付的预置路由。
 
@@ -205,6 +209,7 @@ export const app = serv.createApp({
 保存共享契约到 `voice-contract.mts`。这个阶段只新增一个 JSON 操作。客户端会用同一节点调用票据接口。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 export const voiceContract = {
@@ -346,25 +351,31 @@ import { crypto } from '@h-ai/crypto'
 import { bindReportReader } from './report-playback.mts'
 import { keyExchangePath } from './status-client.mts'
 
-const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
-const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
-if (!readReportButton || !reportAudioElement)
-  throw new Error('Report audio controls are missing')
+export function mountReportAudio(
+  report: { summary: string },
+  accessToken: string,
+  showReportAudioError: (cause: unknown) => void,
+) {
+  const readReportButton = document.querySelector<HTMLButtonElement>('#generate-report-audio')
+  const reportAudioElement = document.querySelector<HTMLAudioElement>('#report-audio')
+  if (!readReportButton || !reportAudioElement)
+    throw new Error('Report audio controls are missing')
 
-const dispose = bindReportReader(
-  readReportButton,
-  reportAudioElement,
-  report.summary,
-  {
-    baseUrl: '/api/v1',
-    headers: { Authorization: 'Bearer ' + accessToken },
-    transport: { crypto, keyExchangePath },
-  },
-  showReportAudioError,
-)
+  return bindReportReader(
+    readReportButton,
+    reportAudioElement,
+    report.summary,
+    {
+      baseUrl: '/api/v1',
+      headers: { Authorization: 'Bearer ' + accessToken },
+      transport: { crypto, keyExchangePath },
+    },
+    showReportAudioError,
+  )
+}
 ```
 
-页面卸载时调用 `dispose()`。点击按钮并等待播放器可用，再点击播放。Network 中应看到 `POST /api/v1/ai/audio/tickets` 成功，随后是 GET Upgrade（101）和 WebSocket 音频帧。签发失败会在建连前停止；过期、重复消费或授权不符会收到 WebSocket `error` 后断连，不能用部分音频当成功。登录后撤销报表读取权限，再用之前签发的票据连接，服务端应在调用语音模型前拒绝。
+页面卸载时调用 `mountReportAudio(report, accessToken, showReportAudioError)` 返回的释放函数。点击按钮并等待播放器可用，再点击播放。Network 中应看到 `POST /api/v1/ai/audio/tickets` 成功，随后是 GET Upgrade（101）和 WebSocket 音频帧。签发失败会在建连前停止；过期、重复消费或授权不符会收到 WebSocket `error` 后断连，不能用部分音频当成功。登录后撤销报表读取权限，再用之前签发的票据连接，服务端应在调用语音模型前拒绝。
 
 <a id="listen-api"></a>
 
@@ -849,11 +860,12 @@ export async function inspectAccountLimit(accessToken: string) {
 订单运营台的合作方页面 `https://app.example.com` 要从独立的 API 域读取报表封面并在 Canvas 取像素。先初始化 Storage，写入公开对象 `public/report-cover.webp`，MIME 为 `image/webp`。新选项加入应用的 Serv 装配文件。如果已启用加密，把 `/assets/public/report-cover.webp` 加入 `transport.excludePaths`。
 
 ```ts
+import { serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 
-middlewares: [
+export const middlewares = [
   // 允许订单运营台的合作方页面读取图片和 ETag。公开图片请求无需凭据。
-  { middleware: serv.cors({ ...settings.cors, allowedHeaders: [...settings.cors.allowedHeaders, 'If-None-Match'], exposedHeaders: [...settings.cors.exposedHeaders, 'ETag'] }) },
+  { middleware: serv.cors({ origin: 'https://app.example.com', methods: ['GET'], allowedHeaders: ['If-None-Match'], exposedHeaders: ['ETag'], credentials: false, maxAge: 3600 }) },
   {
     path: '/assets/*',
     // 只读取匹配规则的公开 WebP 对象。对象不存在或未通过规则时返回 404。
@@ -866,7 +878,7 @@ middlewares: [
       crossOriginResourcePolicy: 'cross-origin',
     }),
   },
-],
+]
 ```
 
 在订单运营台的合作方页面运行以下代码。
@@ -1031,7 +1043,6 @@ Serv 和 Kit 按契约的 HTTP 方法分别匹配操作。为同一路径声明 
 
 安装已初始化 IAM 的登录、账户资料与退出操作后，使用类型化客户端验证登录和刷新。下方明文请求只用于单独的本地明文测试服务，需要该服务先启用相同的 IAM 路由并取得有效令牌。 [订单登录](../getting-started/kit.md)
 
-
 ```sh
 set -o pipefail
 ORDERS_API_ROOT='http://127.0.0.1:3000/api/v1'
@@ -1103,6 +1114,7 @@ download_url="$(
 初始化 AI 的聊天能力，只开放一次完成的聊天端点。登录用户向 `POST /api/v1/ai/chats/completions` 提交消息；省略 `objectId` 时使用会话用户的业务范围。成功返回聊天结果。 启动时从应用初始化流程取得 `deps`，并用下方函数创建 HTTP 应用。 [聊天输入与工具调用](ai.md)
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 import { type AiProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 
@@ -1277,6 +1289,7 @@ curl -sS "$ORDERS_API_ROOT/iam/roles/$role_id/permissions" \
 把契约保存为 `report-chat-contract.mts`，供服务端和页面共同导入。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiContract } from '@h-ai/api-contract'
 
 const streamCompletion = apiContract.extensions.ai.chats.streamCompletion
@@ -1307,6 +1320,7 @@ export const app = serv.createApp({
 安装 `@h-ai/api-client` 后，把客户端代码保存为页面可导入的 `report-chat-client.mts`。
 
 ```ts
+import { ai } from '@h-ai/ai'
 import { apiClient } from '@h-ai/api-client'
 import { reportChatContract } from './report-chat-contract.mts'
 
@@ -1610,6 +1624,7 @@ curl -sS "$ORDERS_API_ROOT/storage/files/upload" \
 初始化 Payment 并从可信订单库取得商户订单号与渠道，应用的 `authorizeClose` 同时检查操作者和订单。调用 `POST /api/v1/payment/orders/{orderNo}/close`；授权结果与输入一致时才调用支付渠道关闭订单。 启动时从应用初始化流程取得 `deps`，并用下方函数创建 HTTP 应用。 [支付订单](payment.md)
 
 ```ts
+import { payment } from '@h-ai/payment'
 import { apiContract } from '@h-ai/api-contract'
 import { type PaymentCloseOrderProcedureDeps, type ServIam, serv } from '@h-ai/serv'
 

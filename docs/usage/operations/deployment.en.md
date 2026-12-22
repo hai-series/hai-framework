@@ -1,6 +1,6 @@
 # Release, verify and roll back
 
-This walkthrough uses a Fullstack order console with Deploy enabled. Run deployment commands from the project root. The `test` environment must already be isolated and configured. Prepare the SSH identity, container runtime, directories, and ports on the target first. For a first release, also verify DNS, HTTPS, persistent data, and backups. [Target setup](../configuration/delivery.md)
+This walkthrough uses a Fullstack order console with Deploy enabled. Run deployment commands from the project root. The `test` environment must already be isolated and configured. Prepare the SSH identity, container runtime, directories, and ports on the target first. For a first release, also verify DNS, HTTPS, persistent data, and backups. [Target setup](../configuration/delivery.en.md)
 
 <a id="inspect-release-plan"></a>
 
@@ -15,7 +15,7 @@ pnpm run deploy --env test --plan
 pnpm run deploy --env test --plan --inspect-remote
 ```
 
-When `baseline.state` is `verified`, `baseline.release` identifies the confirmed remote release. Inspect the host for `not-inspected`. Check the connection for `unavailable`. On a first release with `missing`, perform a full deployment. Ensure the plan names the intended environment. Supply credentials through the operator's private environment or a configured secret source. Use field names when troubleshooting. [Environment and secret sources](../configuration/delivery.md#环境和秘密的来源)
+When `baseline.state` is `verified`, `baseline.release` identifies the confirmed remote release. Inspect the host for `not-inspected`. Check the connection for `unavailable`. On a first release with `missing`, perform a full deployment. Ensure the plan names the intended environment. Supply credentials through the operator's private environment or a configured secret source. Use field names when troubleshooting. [Environment and secret sources](../configuration/delivery.en.md#environment)
 
 <a id="deliver-and-verify"></a>
 
@@ -34,7 +34,7 @@ pnpm run deploy --env test --build --bundle-only
 pnpm run deploy --env test --artifact-dir .hai/build/docker/example-build-id
 ```
 
-A full bundle includes a `.tar.gz` archive and companion scripts by default. If you copy only the archive to Linux, extract it and find `APPLY.txt`. Enabling HTTPS or changing its layout requires a full deployment. Bring an existing certificate or prepare the domain and Certbot environment. [Bundle and manual deployment](../configuration/delivery.md#只复制归档时手工部署) · [HTTPS configuration](../configuration/delivery.md#可选https证书)
+A full bundle includes a `.tar.gz` archive and companion scripts by default. If you copy only the archive to Linux, extract it and find `APPLY.txt`. Enabling HTTPS or changing its layout requires a full deployment. Bring an existing certificate or prepare the domain and Certbot environment. [Bundle and manual deployment](../configuration/delivery.en.md#offline) · [HTTPS configuration](../configuration/delivery.en.md#certificate)
 
 Verify a user workflow through the public entry point. Sign in with a test account, confirm an existing order is still visible, apply the filter, and reload the page. Record the deployment ID, URL, account role, and result. The screenshot shows the generated Fullstack sign-in page.
 
@@ -67,7 +67,7 @@ cd /opt/hai/apps/order-console-test
 
 <a id="restart-with-config"></a>
 
-Back up `config/.env.runtime` in the deployment directory before editing it. For Serv, run `./restart.sh serv` after the change. For SvelteKit SSR, use `./restart.sh web`. Check server health and the affected workflow, then sync durable changes back to the source environment. On failure, restore the file and restart. Static web configuration, port, mount, and proxy changes require redeployment. [How runtime configuration is loaded](../configuration/runtime.md#部署后重启加载运行配置)
+Back up `config/.env.runtime` in the deployment directory before editing it. For Serv, run `./restart.sh serv` after the change. For SvelteKit SSR, use `./restart.sh web`. Check server health and the affected workflow, then sync durable changes back to the source environment. On failure, restore the file and restart. Static web configuration, port, mount, and proxy changes require redeployment. [How runtime configuration is loaded](../configuration/runtime.en.md#restart)
 
 <a id="recover-a-release"></a>
 
@@ -92,4 +92,4 @@ fi
 
 On a first release that has yet to succeed, `current` and the management scripts might not exist.
 
-To roll back after a successful release, use the matching previous application artifact and configuration with compatible data and schema. Use the current CLI to deploy them as a new full release. Pass the old artifact and omit `--build` and `--services`. Use the new deployment ID to verify health and business behavior. The deployment tool restores containers and configuration. Schema migrations, sent notifications, and completed payments each have their own recovery procedure. Back up data volumes, credentials, and the server backend ledger together. [Recovery states and rollback procedure](../configuration/delivery.md#失败恢复与发布后回滚)
+To roll back after a successful release, use the matching previous application artifact and configuration with compatible data and schema. Use the current CLI to deploy them as a new full release. Pass the old artifact and omit `--build` and `--services`. Use the new deployment ID to verify health and business behavior. The deployment tool restores containers and configuration. Schema migrations, sent notifications, and completed payments each have their own recovery procedure. Back up data volumes, credentials, and the server backend ledger together. [Recovery states and rollback procedure](../configuration/delivery.en.md#rollback)

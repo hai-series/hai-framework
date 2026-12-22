@@ -38,10 +38,10 @@ pnpm run test:e2e
 
 ## Build and deploy containers
 
-The build host needs a running Docker or Podman engine. Use Linux containers on Windows. The Linux target needs Compose support for `--pull never`, access to the deployment directory and ports, file locking, and the required system tools. Offline targets load images from the archive and use the runtime dependencies in those images. [Server and offline requirements](../configuration/delivery.md#离线交付与服务器条件)
+The build host needs a running Docker or Podman engine. Use Linux containers on Windows. The Linux target needs Compose support for `--pull never`, access to the deployment directory and ports, file locking, and the required system tools. Offline targets load images from the archive and use the runtime dependencies in those images. [Server and offline requirements](../configuration/delivery.en.md#offline)
 
 <a id="native-tools"></a>
 
 ## Build native installers
 
-Android needs an SDK, JDK, and signing configuration. iOS needs macOS, Xcode, and signing. Desktop packages need Rust, Tauri tooling, and system dependencies for the target OS. The `cap:sync` command copies updated web assets into the native project. Install a built package to verify device permissions, push notifications, and secure storage. [Native delivery reference](../configuration/delivery.md)
+Android needs an SDK, JDK, and signing configuration. iOS needs macOS, Xcode, and signing. Desktop packages need Rust, Tauri tooling, and system dependencies for the target OS. The `cap:sync` command copies updated web assets into the native project. Install a built package to verify device permissions, push notifications, and secure storage. [Native delivery reference](../configuration/delivery.en.md)

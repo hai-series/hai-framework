@@ -26,13 +26,14 @@ pnpm add @h-ai/payment
 
 ## 功能说明
 
-`hai add payment` 添加支付及数据库依赖、配置示例和支付 skill。应用的支付路由由应用定义，金额、主体与可支付状态从业务订单读取。
+| 任务         | 调用入口               | 专节                                                       |
+| ------------ | ---------------------- | ---------------------------------------------------------- |
+| 创建渠道订单 | `payment.createOrder`  | [用法](../../docs/usage/function/payment.md#orders)        |
+| 核验支付通知 | `payment.handleNotify` | [用法](../../docs/usage/function/payment.md#notifications) |
+| 查询实际状态 | `payment.queryOrder`   | [用法](../../docs/usage/function/payment.md#orders)        |
+| 发起退款     | `payment.refund`       | [用法](../../docs/usage/function/payment.md#refunds)       |
 
-[查 API 清单](../../docs/usage/function/payment.md#api-reference)，包含调用入口、输入、返回值和用法。
-
-微信与支付宝的同步 API 响应会验签。Stripe 通知还会核对共享数据库中的 Checkout Session。接入支付宝时，使用渠道要求的纯文本成功回执。[通知接入示例](../../docs/usage/function/payment.md#alipay-notification-ack)
-
-- 用共享 HTTP 契约关闭当前会话有权处理的待支付订单。 [扩展 HTTP 契约](../../docs/usage/function/payment.md#http-contract-extensions)
+[全部接口、参数与示例](../../docs/usage/function/payment.md#api-reference)
 
 ## 数据结构
 

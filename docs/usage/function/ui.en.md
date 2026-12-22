@@ -1,8 +1,10 @@
 # @h-ai/ui API Reference
 
-<!-- translation: partial -->
+[简体中文](ui.md) · [English](ui.en.md) · [日本語](ui.ja.md) · [README](../../../packages/ui/README.en.md)
 
-[简体中文](ui.md) · [日本語](ui.ja.md) · [Configuration](../configuration/ui.en.md) · [Data structures](../data/ui.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/ui.en.md) · [Data structures](../data/ui.en.md)
+
+[Forms and events](#forms) · [Component gallery](#component-catalog) · [Options](#call-options) · [Design checks](#design-checks)
 
 [Browse every component, example and screenshot](#component-catalog) · [Configuration entry](../configuration/ui.en.md#configuration-fields) · [Browser storage](../data/ui.en.md#browser-storage)
 
@@ -69,7 +71,7 @@ import { THEMES, ui } from '@h-ai/ui/theme'
 
 ## API Reference
 
-UI has no init/close lifecycle. Svelte owns component mounting. Each task lists interfaces and example inputs/results; callbacks, authorization and persistence belong to the host. Advanced walkthroughs remain partially translated and link to the corresponding Chinese section.
+UI has no init/close lifecycle. Svelte owns component mounting. Each task lists interfaces and example inputs/results; callbacks, authorization and persistence belong to the host.
 
 <a id="styles"></a>
 
@@ -94,6 +96,57 @@ import { ui } from '@h-ai/ui/auto-import'
 export default {
   // Install the Hai UI preprocessor before Vite's Svelte preprocessor. It supplies imports for Hai components in templates.
   preprocess: [ui.autoImport(), vitePreprocess()],
+}
+```
+
+#### Scenario: Import the theme and add a mobile viewport when needed
+
+```css
+
+@import 'tailwindcss';
+@import '@h-ai/ui/styles/global.css';
+@import '@h-ai/ui/styles/theme.css';
+
+@import '@h-ai/ui/styles/design-tokens.css';
+@import '@h-ai/ui/styles/mobile.css';
+
+@source '../node_modules/@h-ai/ui/dist';
+
+@plugin "daisyui" {
+  themes:
+    light --default,
+    dark --prefersdark,
+    cupcake,
+    emerald,
+    corporate,
+    nord,
+    dracula,
+    night;
+}
+```
+
+```svelte
+<div class='hai-mobile-viewport'>
+  <div class='hai-mobile-shell max-w-lg'>
+
+    <AppBar title='Home' fixed={false} safeArea />
+    <main class='hai-mobile-main'>...</main>
+
+    <BottomNav items={items} active='home' centered maxWidth='lg' safeArea />
+  </div>
+</div>
+```
+
+#### Scenario: Add Tabler icons to the Tailwind build
+
+```bash
+pnpm add -D @iconify/tailwind4 @iconify-json/tabler
+```
+
+```css
+
+@plugin "@iconify/tailwind4" {
+  prefixes: tabler;
 }
 ```
 
@@ -175,7 +228,7 @@ Selecting Done displays `done`. Archived is disabled and leaves `status` unchang
 
 #### Scenario: Select the same date in two controls
 
-Keep field values in page state and update them through bindings. The application handles validated submissions. For extended examples, see the [Chinese walkthrough](ui.md#forms).
+Keep field values in page state and update them through bindings. The application handles validated submissions.
 
 ```svelte
 <script lang='ts'>
@@ -225,6 +278,51 @@ Choosing July 22, 2030 at 10:05 submits `2030-07-22T10:05:00-07:00`. A minute sk
 
 Node consumers can import the normalizer and type from `@h-ai/ui/components/compounds/schedule-input`. This entry does not load Svelte.
 
+#### Scenario: Validate the form and test a failed save at 390 px
+
+```svelte
+<script lang='ts'>
+  import { Button, Form, FormField, Input, Textarea } from '@h-ai/ui'
+  let name = $state('')
+  let notes = $state('')
+  let submitted = $state<Record<string, unknown>>({})
+  const m = { name: () => 'Name', notes: () => 'Notes', save: () => 'Review' }
+  const save = (data: Record<string, unknown>) => { submitted = data }
+</script>
+
+<Form columns={2} labelPosition='left' labelWidth='6rem' onsubmit={save}>
+
+  <FormField label={() => m.name()} required>
+
+    <Input name='name' bind:value={name} required />
+  </FormField>
+
+  <FormField label={() => m.notes()}>
+
+    <Textarea name='notes' bind:value={notes} />
+  </FormField>
+
+  <Button type='submit'>{m.save()}</Button>
+</Form>
+<p role='status'>{JSON.stringify(submitted)}</p>
+```
+
+```svelte
+<script lang='ts'>
+  import { FormField, FormLayout, Input } from '@h-ai/ui'
+  let name = $state('')
+  const m = { userName: () => 'Name' }
+</script>
+
+<FormLayout columns={2} labelPosition="left" labelWidth="6rem">
+
+  <FormField label={() => m.userName()} for="name">
+
+    <Input id="name" bind:value={name} required />
+  </FormField>
+</FormLayout>
+```
+
 <a id="overlays"></a>
 
 ### Open dialogs and menus: overlay components
@@ -244,7 +342,7 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 
 #### Scenario: Open and close order details
 
-Control dialogs, drawers and confirmation with open state; attach menus and hints to page controls. For extended examples, see the [Chinese walkthrough](ui.md#overlays).
+Control dialogs, drawers and confirmation with open state; attach menus and hints to page controls.
 
 ```svelte
 <script lang='ts'>
@@ -258,6 +356,47 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 ```
 
 If the focused control in a Modal/Drawer becomes disabled, hidden, or removed during submission, focus moves to an available control or stays on the panel when none remain. Tab and Shift+Tab stay within the dialog, and restored controls become keyboard accessible again. Only the topmost nested dialog repairs focus; F8 can still move to a Toast and back.
+
+#### Scenario: Place a tooltip
+
+```ts
+import { ui } from '@h-ai/ui/toast'
+
+export function showSaved(message: string) {
+  return ui.toast.add({ message, variant: 'success', position: 'top-right' })
+}
+
+export function showNotice(message: string) {
+  return ui.toast.add({ message, position: 'bottom-center' })
+}
+```
+
+#### Scenario: Mount global confirmations and an error page
+
+```svelte
+<script lang='ts'>
+  import { Button, MessageBoxContainer, ui } from '@h-ai/ui'
+
+  let accepted = $state<boolean | undefined>(undefined)
+
+  async function ask() {
+    accepted = await ui.messageBox.confirm({ message: 'Save these details?' })
+  }
+</script>
+
+<MessageBoxContainer />
+<Button onclick={ask}>Save</Button>
+{#if accepted !== undefined}
+  <p>{accepted ? 'Confirmed' : 'Cancelled'}</p>
+{/if}
+```
+
+```ts
+import { ui } from '@h-ai/ui'
+
+const preset = ui.resolveErrorPreset(503)
+const fallback = ui.resolveErrorPreset(undefined)
+```
 
 <a id="tables"></a>
 
@@ -332,7 +471,7 @@ The table starts with Bex, Ada. Clicking Name once reorders it to Ada, Bex. Ther
 
 #### Scenario: Display records and handle pagination
 
-Pass loaded records and column definitions. Application callbacks load data when the user changes pages, sort order or tabs. For extended examples, see the [Chinese walkthrough](ui.md#tables).
+Pass loaded records and column definitions. Application callbacks load data when the user changes pages, sort order or tabs.
 
 ```svelte
 <script lang='ts'>
@@ -390,7 +529,7 @@ Arrange headings, actions and content in a workspace while retaining query field
 
 #### Scenario: Combine filters and records in a workspace
 
-Arrange headings, actions and content in a workspace while retaining query fields in page state. For extended examples, see the [Chinese walkthrough](ui.md#workspace).
+Arrange headings, actions and content in a workspace while retaining query fields in page state.
 
 ```svelte
 <script lang='ts'>
@@ -498,7 +637,7 @@ Send results, errors and confirmation to shared hosts; use returned IDs to remov
 
 #### Scenario: Show results and manage notification lifetime
 
-Send results, errors and confirmation to shared hosts; use returned IDs to remove individual notifications. For extended examples, see the [Chinese walkthrough](ui.md#notifications).
+Send results, errors and confirmation to shared hosts; use returned IDs to remove individual notifications.
 
 ```svelte
 <script>
@@ -587,7 +726,7 @@ Forms collect credentials and call host authentication actions. Public policy co
 
 #### Scenario: Connect public policy and authentication actions
 
-Forms collect credentials and call host authentication actions. Public policy controls available choices; the server verifies access. For extended examples, see the [Chinese walkthrough](ui.md#auth).
+Forms collect credentials and call host authentication actions. Public policy controls available choices; the server verifies access.
 
 ```svelte
 <!-- actions 为 Kit/API client 的标准认证动作；policy 为 IAM 公开再认证策略。 -->
@@ -615,6 +754,64 @@ Forms collect credentials and call host authentication actions. Public policy co
 />
 ```
 
+#### Scenario: Render agreements from public authentication settings
+
+```yaml
+agreements:
+  showOnRegister: true
+  showOnLogin: false
+  userAgreementMarkdown: |
+
+    **Terms of use**
+
+    - Keep credentials private.
+  privacyPolicyMarkdown: |
+
+    Registration details manage accounts. Sessions verify identity.
+  # userAgreementUrl: https://example.com/terms
+  # privacyPolicyUrl: https://example.com/privacy
+```
+
+#### Scenario: Bind a controlled password field
+
+```svelte
+<script>
+  import { PasswordInput } from '@h-ai/ui'
+
+  let password = $state('')
+</script>
+
+<PasswordInput
+  value={password}
+  oninput={(e) => { password = e.currentTarget.value }}
+  placeholder='Enter password'
+  showStrength
+/>
+```
+
+#### Scenario: Wire an optional interactive challenge
+
+```svelte
+<script lang='ts'>
+  import type { ComponentProps } from 'svelte'
+  import { AuthPanel } from '@h-ai/ui'
+  const { config, actions, loginHelp, subscribeLabel }: Pick<ComponentProps<typeof AuthPanel>, 'config' | 'actions'> & {
+    loginHelp: string
+    subscribeLabel: string
+  } = $props()
+  let subscribe = $state(false)
+</script>
+
+<AuthPanel {config} {actions}>
+  {#snippet loginHeader()}
+    <p>{loginHelp}</p>
+  {/snippet}
+  {#snippet registerFields()}
+    <label><input type='checkbox' bind:checked={subscribe} />{subscribeLabel}</label>
+  {/snippet}
+</AuthPanel>
+```
+
 <a id="uploads"></a>
 
 ### Select and upload files: storage components
@@ -632,7 +829,7 @@ Call uploadHandler after selection; image controls update their URL on success. 
 
 #### Scenario: Choose files and call an upload service
 
-Call uploadHandler after selection; image controls update their URL on success. The application owns file storage. For extended examples, see the [Chinese walkthrough](ui.md#uploads).
+Call uploadHandler after selection; image controls update their URL on success. The application owns file storage.
 
 A failed transfer can be retried. Size or type validation failures prevent retry. Clearing the list, removing a file or unmounting discards the corresponding queued uploads and signals cancellation to active handlers. Image and avatar controls accept results only from the current, uncanceled request.
 
@@ -658,7 +855,7 @@ Display real computed results; these components do not own keys or verify signat
 
 #### Scenario: Display ciphertext, digests and verification
 
-Display computed ciphertext, digests and verification results; provide EncryptedInput encryption through onencrypt. For extended examples, see the [Chinese walkthrough](ui.md#crypto).
+Display computed ciphertext, digests and verification results; provide EncryptedInput encryption through onencrypt.
 
 <a id="documents"></a>
 
@@ -731,7 +928,7 @@ Single-line `json` blocks use two-space indentation for display and copying. The
 
 #### Scenario: Parse and preview document content
 
-Pass text, Markdown, tables or document data to viewers and connect editing, downloads and citation actions. For extended examples, see the [Chinese walkthrough](ui.md#documents).
+Pass text, Markdown, tables or document data to viewers and connect editing, downloads and citation actions.
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -787,6 +984,22 @@ Set `remoteImages={false}` on private documents to keep the rich text layout and
 
 The rewrite callback receives a `sourceRange` when the selection can be verified against the current `content` prop. Its offsets are half-open UTF-16 positions. The second word in `**repeat** / **repeat**` maps to `[15, 21)` with text `repeat`. Recheck the current revision and source slice before editing.
 
+#### Scenario: Display Markdown and edit a document
+
+```svelte
+
+<MarkdownRenderer content={markdown} fontSize='1.125rem' allowHtmlTags />
+
+<AiDocumentEditor
+  title='Proposal'
+  content={documentMarkdown}
+  fontSize={18}
+  allowHtmlTags
+  showToolbar
+  showOutline={false}
+/>
+```
+
 <a id="ag-ui-messages"></a>
 
 ### AG-UI messages and validation
@@ -822,7 +1035,7 @@ While a save is pending, the user can apply an existing rewrite. The response ad
 
 #### Scenario: Run tools and continue editing artifacts
 
-The host supplies tool catalogs, submission callbacks and accessible artifacts; the workspace displays progress and results. For extended examples, see the [Chinese walkthrough](ui.md#tool-workspaces).
+The host supplies tool catalogs, submission callbacks and accessible artifacts; the workspace displays progress and results.
 
 ```svelte
 <script lang="ts">
@@ -845,6 +1058,38 @@ The host supplies tool catalogs, submission callbacks and accessible artifacts; 
 <ArtifactWorkspace artifacts={[report]} onread={readArtifact} onsave={saveArtifact} />
 ```
 
+#### Scenario: Connect the catalog, submit action and progress
+
+```svelte
+<script lang="ts">
+  import { ToolWorkspace, type ToolCatalogItem, type ToolRun, type ToolRunRequest } from '@h-ai/ui/components/scenes/tools/index'
+  const catalog: ToolCatalogItem[] = [{
+    name: 'sum', description: 'Sum two numbers',
+    inputSchema: { type: 'object', required: ['a', 'b'], properties: { a: { type: 'number' }, b: { type: 'number' } } },
+    examples: [{ label: '2 + 3', input: { a: 2, b: 3 } }],
+  }]
+  async function run(request: ToolRunRequest): Promise<ToolRun> {
+    return { id: 'demo-run', status: 'succeeded', result: { total: Number(request.input.a) + Number(request.input.b) } }
+  }
+</script>
+
+<ToolWorkspace tools={catalog} onrun={run} />
+```
+
+```ts
+import type { ToolRun } from '@h-ai/ui/components/scenes/tools/index'
+
+const pendingSubmission: ToolRun = {
+  id: 'opaque-pending-reference',
+  status: 'unknown',
+  idempotencyKey: 'saved-user-action-key',
+}
+const acceptedSubmission: ToolRun = {
+  id: 'opaque-run-receipt',
+  status: 'unknown',
+}
+```
+
 <a id="charts"></a>
 
 ### Display metrics and charts: chart components
@@ -862,7 +1107,7 @@ Charts consume supplied data and fields; metric cards display computed values wi
 
 #### Scenario: Display records as charts and metrics
 
-Charts consume supplied data and fields; metric cards display computed values without querying business services. For extended examples, see the [Chinese walkthrough](ui.md#charts).
+Charts consume supplied data and fields; metric cards display computed values without querying business services.
 
 ```svelte
 <script lang='ts'>
@@ -884,6 +1129,24 @@ Charts consume supplied data and fields; metric cards display computed values wi
   <!-- Render the Jan and Feb revenue and cost values side by side using the grouped-bar preset. -->
   <Chart preset='grouped-bar' {data} x='month' y={['revenue', 'cost']} />
 </ReportCard>
+```
+
+#### Scenario: Plot a time series
+
+```svelte
+
+<Chart
+  type='line'
+  data={trendData}
+  x='label'
+  y={['rateLimit', 'circuitBreak']}
+  series={trendSeries}
+  lineVariant='segmented-point'
+  tooltipMode='nearest'
+  showCrosshair
+  legend
+  grid
+/>
 ```
 
 <a id="crud"></a>
@@ -960,7 +1223,7 @@ The client controller sends both date-range bounds to the query and restores fil
 
 Editing filters alone does not query; submit with Search/Enter. Paging and sorting use committed filters. Only the latest response can update the controller. Initial failure shows retry; refresh failure retains old data by default. Empty state requires loaded and total=0.
 
-Resource definitions connect list, create, update and delete callbacks; controllers manage loading, navigation and editing. For extended examples, see the [Chinese walkthrough](ui.md#crud).
+Resource definitions connect list, create, update and delete callbacks; controllers manage loading, navigation and editing.
 
 ```svelte
 <script lang='ts'>
@@ -987,6 +1250,41 @@ Resource definitions connect list, create, update and delete callbacks; controll
 
 The demo list callback returns one Ada record; it does not make an HTTP request or persist changes. createCrudController loads by default; use autoLoad: false and call load when a lazy tab first opens.
 
+#### Scenario: Connect a declarative CRUD page to Kit
+
+```svelte
+<script lang='ts'>
+  import { kit } from '@h-ai/kit/client'
+  import { CrudPage } from '@h-ai/ui'
+
+  const { data } = $props()
+  const nav = kit.client.createSvelteKitNavAdapter()
+</script>
+
+<CrudPage
+  crud={roleCrud}
+  {data}
+  permissions={{ create: true, update: true, delete: true }}
+  form={{
+    variant: 'modal',
+    modalSize: '3xl',
+    columns: 2,
+    labelPosition: 'top',
+  }}
+  pagination={{
+    showSizeChanger: true,
+    showJumper: true,
+    pageSizeOptions: [10, 20, 50],
+  }}
+  density='compact'
+  detailColumns={['name']}
+  sortableColumns={[
+    { key: 'createdAt', label: 'Created' },
+  ]}
+  {nav}
+/>
+```
+
 <a id="code"></a>
 
 ### Browse source code: `CodeWorkspace`
@@ -1001,7 +1299,7 @@ Display source with a file list and lazy read callback. The host controls file a
 
 #### Scenario: Browse files and inspect code
 
-Display source with a file list and lazy read callback. The host controls file access and writes. For extended examples, see the [Chinese walkthrough](ui.md#code).
+Display source with a file list and lazy read callback. The host controls file access and writes.
 
 ```svelte
 <script lang='ts'>
@@ -1037,7 +1335,7 @@ Define tour steps, targets and articles; the controller starts, advances and end
 
 #### Scenario: Start a tour and open help articles
 
-Define tour steps, targets and articles; the controller starts, advances and ends tours and records completion. For extended examples, see the [Chinese walkthrough](ui.md#guide).
+Define tour steps, targets and articles; the controller starts, advances and ends tours and records completion.
 
 ```svelte
 <script lang='ts'>
@@ -1108,12 +1406,37 @@ Apply a trusted default before first paint, then let theme controls read and upd
 
 #### Scenario: Read preferences and change theme
 
-Apply a trusted default before first paint, then let theme controls read and update browser preferences. For extended examples, see the [Chinese walkthrough](ui.md#theme).
+Apply a trusted default before first paint, then let theme controls read and update browser preferences.
 
 The shared `@h-ai/ui/styles/theme.css` includes `liquid-glass`, a light theme with translucent surfaces. Dialogs and drawers soften the layer beneath them, and menus soften the area they cover. Foreground content stays sharp, with refraction at the edges. Highlights follow the mouse over controls and stay still with reduced motion enabled. Choose “Liquid glass” in the theme selector to keep using it after a reload. CLI projects with a UI offer Liquid glass by default. If a Fullstack project explicitly sets `fullstack.theme.themes`, include `liquid-glass` in that list to make it selectable. Pass `themeIds` to `ThemeSelector` to limit the built-in choices. Omit the prop to show every built-in theme.
 
 ```ts
 import { THEME_GROUPS, THEMES, ui } from '@h-ai/ui/theme'
+```
+
+#### Scenario: Set the theme before the first paint
+
+```html
+<head>
+  <script>
+    %theme_bootstrap%
+  </script>
+</head>
+```
+
+```ts
+import type { Handle } from '@sveltejs/kit/hooks'
+import { DEFAULT_THEME_COLOR_CSS_VAR, ui } from '@h-ai/ui/theme'
+
+const themeBootstrapScript = ui.createThemeBootstrapScript({
+  storageKey: 'hai-demo-preferences',
+  defaultThemeColor: '#5765f0',
+  colorCssVar: DEFAULT_THEME_COLOR_CSS_VAR,
+})
+
+export const handle: Handle = ({ event, resolve }) => resolve(event, {
+  transformPageChunk: ({ html }) => html.replace('%theme_bootstrap%', themeBootstrapScript),
+})
 ```
 
 <a id="locale"></a>
@@ -1160,6 +1483,12 @@ On the server, wrap the render in `core.i18n.runWithLocale(locale, render)`. The
     <option value={locale.code}>{locale.label}</option>
   {/each}
 </select>
+```
+
+#### Scenario: Import locale utilities
+
+```ts
+import { DEFAULT_LOCALE, DEFAULT_LOCALES, ui } from '@h-ai/ui/i18n'
 ```
 
 <a id="feedback"></a>
@@ -1209,7 +1538,7 @@ Compose class names, create UI IDs and select platform styles. Clipboard and por
 
 #### Scenario: Compose styles and copy a diagnostic ID
 
-Compose class names, create UI IDs and select platform styles. Clipboard and portal operations require browser capabilities. For extended examples, see the [Chinese walkthrough](ui.md#utilities).
+Compose class names, create UI IDs and select platform styles. Clipboard and portal operations require browser capabilities.
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -1223,6 +1552,16 @@ ui.getVariantClass('primary', 'btn') // 'btn-primary'
 const id = ui.generateId('field') // generated field identifier
 // Copy the supplied trace ID. true means the browser copied it and false means it could not.
 const copied = await ui.writeTextToClipboard('trace-001') // true if copied; false on failure
+```
+
+#### Scenario: Import component props and UI helpers
+
+```ts
+import type { ButtonProps, InputProps, ModalProps } from '@h-ai/ui'
+```
+
+```ts
+import { ui } from '@h-ai/ui'
 ```
 
 <a id="component-catalog"></a>
@@ -1613,7 +1952,6 @@ Use native radio inputs in your own layout. Give each option a label and share t
 </fieldset>
 ```
 
-
 <a id="components-forms"></a>
 
 ### Forms, dates and schedules
@@ -1810,7 +2148,6 @@ Edit order labels. Press Enter to add typed text, or use a tag's remove button t
 
 <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
 ```
-
 
 <a id="components-overlays"></a>
 
@@ -2088,7 +2425,6 @@ Give a button a short hint on hover or keyboard focus. Set `portal` when a scrol
   </Tooltip>
 </div>
 ```
-
 
 <a id="components-lists"></a>
 
@@ -2423,7 +2759,6 @@ Show order events in sequence. Mark completed milestones with `completed` and de
 ]} boxed />
 ```
 
-
 <a id="components-mobile"></a>
 
 ### Mobile interactions
@@ -2583,7 +2918,6 @@ Swipe an order row left on a touch device to reveal actions on the right. Tappin
 {#if action}<p class='mt-3'>Selected: {action}</p>{/if}
 ```
 
-
 <a id="components-layouts"></a>
 
 ### Themes, locales and workspace layouts
@@ -2683,7 +3017,6 @@ Use this layout in a container with a bounded height to keep the title and actio
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
 ```
-
 
 <a id="components-auth"></a>
 
@@ -2857,7 +3190,6 @@ View or edit profile data loaded by the app as `account`, leaving edit mode only
   onsubmit={saveProfile} />
 ```
 
-
 <a id="components-files"></a>
 
 ### Files and cryptographic results
@@ -2955,7 +3287,6 @@ Display a signature, optional public key, and verification status using `signatu
 ```svelte
 <SignatureDisplay {signature} {verified} algorithm='SM2' copyable />
 ```
-
 
 <a id="components-business"></a>
 
@@ -3098,7 +3429,6 @@ Show an error preset for the route status and provide a recovery link through `h
 <ErrorPage status={404} homeUrl='/reports' showBack={false} />
 ```
 
-
 <a id="components-workspaces"></a>
 
 ### AI content and tool workspaces
@@ -3209,7 +3539,6 @@ Render the host’s `tools` catalog as a tool picker and parameter form. `runToo
 <ToolWorkspace {tools} onrun={runTool} />
 ```
 
-
 <a id="components-support"></a>
 
 ### Feedback and help
@@ -3297,14 +3626,36 @@ Search and read the app’s Markdown help entries in `articles`, using `onstart`
 | `createThemeBootstrapScript: storageKey, defaultThemeId, defaultThemeColor` | Pass `storageKey`; the fallback theme is `light`. An omitted color skips setting the initial custom color. |
 | `createThemeBootstrapScript: colorCssVar, toneDatasetKey, locale` | Optional output keys for the CSS color and light/dark attribute. For locale bootstrap, supply `key`, `defaultValue`, and `supportedValues`. |
 
+#### Scenario: Share theme, locale and guide settings in the layout
+
+```ts
+import { ui } from '@h-ai/ui'
+
+ui.applyTheme('light')
+const locale = ui.createLocaleStore({ defaultLocale: 'zh-CN', persistKey: 'orders-locale' })
+const guide = ui.createGuide({ tours: [], persistence: 'memory' })
+```
+
 <a id="form-layout-guide"></a>
 
 ## Form layout
 
-Details remain in the [Chinese guide](ui.md#form-layout-guide).
+Keep values and validation messages in the page. Bind inputs to state, associate every label and error with its control, and keep entered values after a failed save. Check the [form example](#forms) with a keyboard and at 390 px.
 
 <a id="theme-locale-guide"></a>
 
 ## Theme and locale guide
 
-Details remain in the [Chinese guide](ui.md#theme-locale-guide).
+Apply the initial theme before rendering. Create locale state per request for SSR. Check two simultaneous requests in different languages. [Theme](#theme) · [Locale](#locale)
+
+<a id="design-checks"></a>
+
+## Design and interaction checks
+
+Test Tab, arrow keys, Home and End, including disabled tabs. Confirm sorting, loading state and keyboard access for table rows. Check that pagination follows external changes and that long alerts wrap. Use the [design guide](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md) and [components](#component-catalog).
+
+<a id="errors"></a>
+
+## Error handling
+
+Pass loading and error states from the host. Check `success` before accessing business data. Use a localized message in the toast and keep `error.traceId` available for diagnostics. The server can apply `core.error.toPublic(error, traceId)` before responding.

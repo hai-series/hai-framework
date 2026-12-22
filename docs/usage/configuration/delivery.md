@@ -1,8 +1,14 @@
 # 构建、部署配置与失败恢复
 
+[简体中文](delivery.md) · [English](delivery.en.md) · [日本語](delivery.ja.md)
+
+[配置入口和角色](#roles) · [网站部署在子目录](#subpath) · [静态website与GitHub Pages](#pages) · [环境和秘密的来源](#environment) · [SSH、端口、中间件与云服务](#ssh) · [外部 HTTPS 网关](#gateway) · [可选HTTPS证书](#certificate) · [全量和增量怎样选择](#release) · [离线交付与服务器条件](#offline) · [持久凭据、数据和发布成功基线](#baseline) · [失败恢复与发布后回滚](#rollback)
+
 [配置手册](README.md) · [应用创建步骤](../getting-started/create.md) · [部署操作指南](../operations/deployment.md)
 
 全量部署更新项目的所有服务。增量部署以服务器上一次成功发布的版本为基础，只更新命令中选中的服务。两种方式都保留已有数据卷。准备回滚时分别记录旧的容器版本和数据库备份，恢复旧容器不会撤销已经写入的数据。
+
+<a id="roles"></a>
 
 ## 配置入口和角色
 
@@ -157,6 +163,8 @@ pnpm build --target image --image-source custom --image-mirrors "docker.io=mirro
 `docker pull` 和远程 `podman pull` 由引擎执行，构建参数不能配置该引擎的出口。CLI 单独提示预检结果；Docker Desktop 在代理设置中选择系统/手动代理，Linux Docker 在 daemon 服务中配置，Podman Machine/API 服务设置自身代理。[Docker 说明](https://docs.docker.com/engine/daemon/proxy/)和[Podman 说明](https://podman-desktop.io/docs/proxy)提供对应入口。修改这些设置及重启引擎需独立安排。
 
 自定义 Dockerfile 声明全局 `HAI_NODE_IMAGE`、适用的 `HAI_NGINX_IMAGE`，以及构建阶段的 `HAI_NPM_REGISTRY`、`COREPACK_NPM_REGISTRY`、`npm_config_registry`、`pnpm_config_registry`，才能接收源配置。生成的 Dockerfile 在 `corepack prepare` 命令上设置 `NODE_USE_ENV_PROXY=1`，使 Corepack 下载包管理器时读取配置的构建代理。所选源与 Dockerfile 不匹配时，CLI 在构建前指出文件。修改后重新构建，交付包保持不可变。
+
+<a id="subpath"></a>
 
 ## 网站部署在子目录
 
@@ -316,6 +324,8 @@ location /api/v1/ {
 
 两图来自390px真实浏览器，等待实际布局过渡结束后拍摄。Admin菜单按需打开，Escape关闭后焦点回到菜单按钮，导航选中项包含挂载目录。验收还核对运行配置、JS/CSS、注册登录、匿名拒绝、hash导航、页面刷新、无整页横向溢出；真实Nginx另验证多级目录、保查询的308跳转、页面回退和根目录运行配置404。Linux shell夹具验证匹配、遗漏、变化和异常目录元数据的增量边界；这些证据不代表已经在用户生产环境完成灾备演练。
 
+<a id="pages"></a>
+
 ## 静态website与GitHub Pages
 
 用于企业介绍、帮助和文档等纯展示站点。新建 website 默认 SSR，只安装 Core/Kit/UI，可直接切换静态构建；完整的注释配置及环境变量参考不启用模块。后续新增了服务端业务依赖、初始化或 API/`actions` 时，须先移除这些动态能力：
@@ -361,6 +371,8 @@ GitHub仓库Pages选择Actions，上传build时显式include-hidden-files:true�
 
 图中为合成测试输入；应用页脚版本来自演示配置，不代表npm框架版本。验证入口是框架仓库的 `pnpm --filter @h-ai/cli test:scaffold-gates`；正式网站仍需在自己的Pages地址检查HTTPS、项目路径、缓存及实际业务服务。
 
+<a id="environment"></a>
+
 ## 环境和秘密的来源
 
 应用根需要 `.env.<环境>`，例如 `.env.prod`。Core、Node/Vite 和部署 SDK 使用相同来源规则。
@@ -405,6 +417,8 @@ Fullstack 创建阶段为各环境生成独立的账号初始密码；打包阶�
 | 网站 `PUBLIC_BASE_PATH` | 重新构建并全量部署 |
 
 修改运行文件不会改写 SDK 策略快照、代理配置或镜像。恢复原文件并重启可撤销本次普通配置修改；长期设置同步回打包使用的源环境，下一次后端部署会重新生成配置。
+
+<a id="ssh"></a>
 
 ## SSH、端口、中间件与云服务
 
@@ -478,6 +492,8 @@ Docker 和 Podman 部署可以在项目根 `hai.json` 的 `deploy.container.comp
 docker exec hai-orders-prod-serv node -e 'require("node:dns").lookup("db.intranet.example", (error, address) => { if (error) throw error; process.stdout.write(address + "\n") })'
 ```
 
+<a id="gateway"></a>
+
 ## 外部 HTTPS 网关
 
 已有网关负责证书和域名时，在 `provider.expose` 一起填写 `hostAddress`、`hostPort` 和 `publicUrl`。例如同机网关把 `https://app.example.com/` 转发到 `http://127.0.0.1:18070`。网关不在同机时，选网关可达的具体私网地址，并用防火墙限制其访问。完整配置见[Rootless Docker 与外部 HTTPS 示例](deploy.md#rootless-docker-external-https)。
@@ -487,6 +503,8 @@ docker exec hai-orders-prod-serv node -e 'require("node:dns").lookup("db.intrane
 1. 由网关配置 DNS、TLS 和相应的 Web、API、健康路径。网关覆盖客户端提交的 Host、X-Forwarded-For 和单值 X-Forwarded-Proto。确认部署侧看见的网关地址后，再填入 `trustedEdgeProxies`。确认其它机器无法直连内部端口或伪造协议与客户地址。
 2. 用 `hai deploy --env prod --plan` 检查监听地址和公开域名，再执行全量发布。服务器用内部监听检查应用启动和恢复。在线部署从操作机检查公开入口。若结果为「服务器已完成发布，但公开入口未通过」，排查网关的证书与路由，再核对发布结果。离线脚本完成后由运维从网关外部检查。
 3. 用浏览器实际登录、刷新会话并调用 API。HTTPS 入口保留安全 Cookie 设置。修改网关域名或目标监听后，用新的全量包更新部署配置，旧域名跳转由网关维护。
+
+<a id="certificate"></a>
 
 ## 可选HTTPS证书
 
@@ -556,6 +574,8 @@ HTTP 默认 308 跳转至 HTTPS，健康检查及 ACME 挑战保留 HTTP 路由�
 
 ![已有证书与 Certbot 两种 HTTPS 配置的部署关系](../images/deployment-https.svg)
 
+<a id="release"></a>
+
 ## 全量和增量怎样选择
 
 如果服务引用独立 IP/时间策略文件，部署器会把经过验证的文件作为该次发布的只读快照交付，并同步 `.env.runtime` 的容器内路径。更新后端时更换快照，只更新其他服务时保留后端原策略；恢复旧服务时使用它原有的快照。准备文件、环境变量覆盖和恢复条件见[独立请求策略的交付](request-access.md#4-运维人员携带独立-yaml-交付)。
@@ -580,6 +600,8 @@ pnpm run deploy --env prod --build --services web
 计划中的 `root` 是工程根，`serviceDir` 是部署服务源码与配置所在目录（fullstack 通常为 `packages/<项目>-serv`）。`target.https` 仅含模式、域名和端口。`containers` 是本次更新的显式容器名，`retained` 列出保留服务，自建 S3 或 HTTPS 的 SSR/API 网关也在其中。`logicalVolumes` 列出完整拓扑的卷声明，包括未选服务和应用继续挂载的数据卷，不表示要重新创建这些卷；未选中间件的 action 为 keep。对象直连的配置、网络和安全边界见[文件存储](data.md#配置人员区分三个访问地址)。
 
 增量以服务器current成功状态为准，保留未选服务的配置、网络、卷和凭据。先恢复已停止/down的既有基线，检查未选依赖，再仅删除选中旧容器并up `--no-deps` `--no-build` `--pull` never `--no-recreate`；不会整个项目down。先中间件健康，再serv/web。容器替换有服务中断窗口，不能把该方式称为无停机发布；生产按可接受停机窗口安排，需零停机时另设计流量切换。
+
+<a id="offline"></a>
 
 ## 离线交付与服务器条件
 
@@ -639,6 +661,8 @@ images/                 # 本次镜像归档
 
 部署根目录的 `start.sh`、`stop.sh`、`restart.sh`、`status.sh` 和 `logs.sh` 通过 `current` 找到应操作的 Docker 或 Podman 发布。脚本由 `apply.sh` 在目标机健康检查通过后安装。 [服务器容器管理](../operations/deployment.md#manage-containers)
 
+<a id="baseline"></a>
+
 ## 持久凭据、数据和发布成功基线
 
 自建服务凭据存服务器`managed-secrets.env`（0600），打包机只给首次候选。部署锁内复用服务器值并定稿私有运行文件，交付tar保持不可变。有卷却缺受管凭据时，在改服务前拒绝，不能随机新密码覆盖旧数据。
@@ -657,6 +681,8 @@ images/                 # 本次镜像归档
 已有卷必须与受保护账本中的服务、后端家族和卷名匹配。活动卷丢失或没有匹配的账本记录时，部署在变更服务前停止。核对原部署身份和存储引擎后，恢复经过验证的凭据、账本和数据卷备份。
 
 部署用固定`.deploy.lock`内核锁覆盖更新和恢复，不能删/换锁文件或按时间抢锁。current只在服务器本地HTTP成功后原子推进。结果写result-<部署ID>.json，重复同一包会停止；同版本重建的新包可发布。
+
+<a id="rollback"></a>
 
 ## 失败恢复与发布后回滚
 

@@ -1,10 +1,12 @@
 # @h-ai/iam API リファレンス
 
-[简体中文](iam.md) · [English](iam.en.md)
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/iam.ja.md) · [データ構造](../data/iam.ja.md)
+
+[アカウントを認証](#authentication) · [セッションを照会](#sessions) · [サーバーで権限を確認](#authorization)
 
 IAM は Node.js サーバーで認証し、セッションを発行して現在の権限を取得します。アプリケーションは認証済みの主体について、操作の権限と対象リソースへのアクセスを確認します。
-
-[README](../../../packages/iam/README.ja.md) · [設定](../configuration/iam.ja.md) · [データ構造](../data/iam.ja.md)
 
 <a id="module-dependencies"></a>
 
@@ -199,6 +201,7 @@ async function publicSignInPolicy() {
 ![ログインは認証情報とアカウント状態から、権限とセッション上限まで確認する](../images/function-iam-login.ja.svg)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type RegisterOptions, iam } from '@h-ai/iam'
 
 async function registerWorkspace(input: RegisterOptions, context: AuthRequestContext) {
@@ -218,6 +221,7 @@ async function registerWorkspace(input: RegisterOptions, context: AuthRequestCon
 フォームのメールアドレスを使って送信を要求し、有効期限を表示します。別のリクエストで利用者が受信したコードを送ります。チャレンジが有効なら操作ごとに証明を渡します。コールバックは認証情報の保存後に動き、第 3 引数に `idempotencyKey` と `expiresAt` が入ります。タイムアウト後は配送済みの場合があるため、再送を決める前に配信事業者の記録を確認します。
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, iam } from '@h-ai/iam'
 
 async function sendEmailCode(email: string, captcha?: string) {
@@ -262,6 +266,7 @@ async function submitPassword(identifier: string, password: string, id: string, 
 [ディレクトリ設定](../configuration/iam.ja.md#ldap)
 
 ```ts
+import { core } from '@h-ai/core'
 import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
 
 async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {

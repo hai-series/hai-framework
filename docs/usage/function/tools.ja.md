@@ -1,36 +1,14 @@
 # @h-ai/tools API リファレンス
 
+[简体中文](tools.md) · [English](tools.en.md) · [日本語](tools.ja.md) · [README](../../../packages/tools/README.ja.md)
+
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/tools.ja.md) · [データ構造](../data/tools.ja.md)
+
+[入力と処理を定義](#definitions) · [登録と認可](#registry) · [Node でファイルを操作](#artifact-jobs)
+
 <a id="h-aitools-機能説明"></a>
 
 Tools は入力検証と業務関数を一つのツールにまとめます。Node.js またはブラウザーでツールを定義、登録、直接実行できます。Node.js ではホストのファイル操作を使って成果物を作成できます。
-
-[モジュール README](../../../packages/tools/README.ja.md) · [設定](../configuration/tools.ja.md) · [データの保存先](../data/tools.ja.md)
-
-## 入口を選ぶ
-
-- **アプリ固有の業務機能を公開する。** `tools.define()` で、注文や在庫の照会など既存の機能を画面やエージェントから使えるようにします。[注文を照会する例](#custom-tool-order) · [最小例](#quick-start)
-- **成果物を作成して読み取る。** `@h-ai/tools/server` の `tools.createArtifactTools()` にホストのファイル操作を渡します。 [成果物の利用例](#artifact-example)
-- **用意済みのジョブイメージを実行する。** アプリのツールサービスからコンテナーツールを呼び出すか、ターミナルや独自スクリプトから直接実行できます。[ジョブイメージの用途と呼び出し方](#job-images)
-
-ブラウザーでは `@h-ai/tools` のルート入口を使用します。Node.js では `@h-ai/tools/server` の成果物ファクトリーも使えます。
-
-<a id="services"></a>
-<a id="service-example"></a>
-
-### ジョブをキューに入れて受領情報を保存する
-
-ジョブをキューに入れ、切断後に検索したりイベントの取得を再開したりするには、`@h-ai/tools-runner` の `toolsRunner.createService()` を使います。自分で定義したツールも、成果物ファクトリーが返したツールも、このサービスに渡せます。 [ツールジョブの投入と再取得](tools-runner.ja.md#quick-start)
-
-<a id="job-tools"></a>
-<a id="managed-job-example"></a>
-<a id="从项目构建网页预览"></a>
-<a id="web-preview"></a>
-<a id="プロジェクトから-web-プレビューを構築"></a>
-<a id="从网址生成可编辑介绍视频"></a>
-<a id="website-video"></a>
-<a id="web-サイトから編集可能な紹介動画を作成"></a>
-
-実行ノードで固定イメージを起動する場合は、`toolsRunner.createJobTools()` が返したツールを同じサービスに加え、登録済みの Runner 環境に対応付けます。 [管理対象のコンテナージョブと利用例](tools-runner.ja.md#job-tools)
 
 <a id="module-dependencies"></a>
 
@@ -92,6 +70,32 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 <a id="api-reference"></a>
 
 ## API リファレンス
+
+### 入口を選ぶ
+
+- **アプリ固有の業務機能を公開する。** `tools.define()` で、注文や在庫の照会など既存の機能を画面やエージェントから使えるようにします。[注文を照会する例](#custom-tool-order) · [最小例](#quick-start)
+- **成果物を作成して読み取る。** `@h-ai/tools/server` の `tools.createArtifactTools()` にホストのファイル操作を渡します。 [成果物の利用例](#artifact-example)
+- **用意済みのジョブイメージを実行する。** アプリのツールサービスからコンテナーツールを呼び出すか、ターミナルや独自スクリプトから直接実行できます。[ジョブイメージの用途と呼び出し方](#job-images)
+
+ブラウザーでは `@h-ai/tools` のルート入口を使用します。Node.js では `@h-ai/tools/server` の成果物ファクトリーも使えます。
+
+<a id="services"></a>
+<a id="service-example"></a>
+
+#### ジョブをキューに入れて受領情報を保存する
+
+ジョブをキューに入れ、切断後に検索したりイベントの取得を再開したりするには、`@h-ai/tools-runner` の `toolsRunner.createService()` を使います。自分で定義したツールも、成果物ファクトリーが返したツールも、このサービスに渡せます。 [ツールジョブの投入と再取得](tools-runner.ja.md#quick-start)
+
+<a id="job-tools"></a>
+<a id="managed-job-example"></a>
+<a id="从项目构建网页预览"></a>
+<a id="web-preview"></a>
+<a id="プロジェクトから-web-プレビューを構築"></a>
+<a id="从网址生成可编辑介绍视频"></a>
+<a id="website-video"></a>
+<a id="web-サイトから編集可能な紹介動画を作成"></a>
+
+実行ノードで固定イメージを起動する場合は、`toolsRunner.createJobTools()` が返したツールを同じサービスに加え、登録済みの Runner 環境に対応付けます。 [管理対象のコンテナージョブと利用例](tools-runner.ja.md#job-tools)
 
 <a id="definitions"></a>
 

@@ -1,8 +1,10 @@
 # @h-ai/scheduler API リファレンス
 
-[简体中文](scheduler.md) · [English](scheduler.en.md)
+[简体中文](scheduler.md) · [English](scheduler.en.md) · [日本語](scheduler.ja.md) · [README](../../../packages/scheduler/README.ja.md)
 
-[設定](../configuration/scheduler.ja.md) · [データ構造](../data/scheduler.ja.md)
+[最小例](#quick-start) · [API 一覧](#api-reference) · [設定](../configuration/scheduler.ja.md) · [データ構造](../data/scheduler.ja.md)
+
+[日次処理を登録](#task-definitions) · [手動で実行](#execution) · [実行ログを補完](#recovery)
 
 Scheduler は Node.js サービスでタスクを定期実行または手動実行します。タスクは HTTP API、信頼できる JavaScript、またはアプリの `onTaskExecute` を使って処理できます。複数のノードは RelDB のデータベースを共有します。
 

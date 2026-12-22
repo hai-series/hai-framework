@@ -1,10 +1,10 @@
 # @h-ai/api-client 配置
 
+[简体中文](api-client.md) · [English](api-client.en.md) · [日本語](api-client.ja.md) · [README](../../../packages/api-client/README.md)
+
+[最小接入](../function/api-client.md#quick-start) · [接口参考](../function/api-client.md#api-reference) · [数据结构](../data/api-client.md) · [配置项与归属](#configuration-fields)
+
 <a id="h-aiapi-client-文件配置"></a>
-
-[English](api-client.en.md) · [日本語](api-client.ja.md)
-
-[配置索引](README.md) · [功能说明](../function/api-client.md) · [数据结构](../data/api-client.md)
 
 <a id="configuration-entry"></a>
 

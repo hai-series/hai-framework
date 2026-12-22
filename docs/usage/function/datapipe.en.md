@@ -1,8 +1,12 @@
 # @h-ai/datapipe API Reference
 
-<a id="datapipe-apis"></a>
+[简体中文](datapipe.md) · [English](datapipe.en.md) · [日本語](datapipe.ja.md) · [README](../../../packages/datapipe/README.en.md)
 
-[Package README](../../../packages/datapipe/README.en.md) · [Options](../configuration/datapipe.en.md) · [Data](../data/datapipe.en.md)
+[Quick start](#quick-start) · [API reference](#api-reference) · [Configuration](../configuration/datapipe.en.md) · [Data structures](../data/datapipe.en.md)
+
+[Clean HTML](#cleaning) · [Split text into chunks](#chunking) · [Chain transforms](#pipelines)
+
+<a id="datapipe-apis"></a>
 
 Clean plain text, split it into chunks, or combine those steps in a reusable pipeline.
 

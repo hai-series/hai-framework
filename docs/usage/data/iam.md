@@ -1,10 +1,10 @@
 # @h-ai/iam 数据结构
 
+[简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.md)
+
+[最小接入](../function/iam.md#quick-start) · [接口参考](../function/iam.md#api-reference) · [配置](../configuration/iam.md)
+
 <a id="iam-数据结构"></a>
-
-[English](iam.en.md) · [日本語](iam.ja.md)
-
-[数据结构索引](README.md) · [模块配置](../configuration/iam.md) · [功能说明](../function/iam.md)
 
 以订单查看员 `user-42` 为例，账号行决定该用户能否登录，角色关联决定其能否读取订单。登录成功后，IAM 在共享缓存写入会话。改密、联系方式换绑或账号状态变化会推进凭据代际，旧会话随后无法继续认证。下文使用同一组虚构账号、角色和权限。表和缓存示例是记录节选，秘密均已脱敏。
 

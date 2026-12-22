@@ -68,6 +68,7 @@ pnpm dev
 
 | 现象 | 先做这个检查 |
 | --- | --- |
+| 生成文件后安装超时 | 确认工程目录已有 `package.json` 和 `pnpm-workspace.yaml`。恢复 npm 连接后，在该目录执行 `pnpm install --prefer-offline` 复用缓存，再执行 `pnpm dev`。无须重新生成项目。 |
 | 创建后没有启动输出 | 确认依赖已安装，当前目录有根 `package.json` 和 `pnpm-workspace.yaml`。若跳过了安装，先运行 `pnpm install`。 |
 | 端口被占用 | 检查是否已有一个示例在运行。在原终端按 `Ctrl+C` 停止后再启动。 |
 | 页面能打开，API 连接失败 | 在第二个终端运行下方命令。若失败，查看 Serv 终端的首个启动错误。若成功，检查 `apps/my-app-web/vite.config.ts` 中的代理目标和服务地址。 |

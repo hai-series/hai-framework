@@ -1,10 +1,8 @@
 # @h-ai/runner Configuration
 
-[简体中文](runner.md) · [日本語](runner.ja.md)
+[简体中文](runner.md) · [English](runner.en.md) · [日本語](runner.ja.md) · [README](../../../packages/runner/README.en.md)
 
-[Configuration index](README.en.md) · [API reference](../function/runner.en.md) · [Data structures](../data/runner.en.md)
-
-<a id="configuration-entry"></a>
+[Quick start](../function/runner.en.md#quick-start) · [API reference](../function/runner.en.md#api-reference) · [Data structures](../data/runner.en.md) · [Settings and owners](#configuration-fields)
 
 ## Configuration entry
 
@@ -39,7 +37,7 @@ if (!started.success) {
 
 Applications that load a shared configuration directory can register the schema with `core.init({ configDir: './config', configSchemas: { runner: RunnerConfigSchema } })`, then validate the value from `core.config.get('runner')` and pass it to Runner.
 
-With Core's environment overrides, `HAI_RUNNER` can supply the whole configuration object, and a field-specific variable such as `HAI_RUNNER_EXECUTOR` can set an individual value. Core applies overrides, expands remaining placeholders in the YAML, and validates the result against the schema. For hosts loading dotenv files, the priority from highest to lowest is the process environment, `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env`. Restart the affected service after changing a file or environment variable to initialize Runner with the new settings. [Environment sources and override rules (Chinese)](runtime.md#配置从哪里来)
+With Core's environment overrides, `HAI_RUNNER` can supply the whole configuration object, and a field-specific variable such as `HAI_RUNNER_EXECUTOR` can set an individual value. Core applies overrides, expands remaining placeholders in the YAML, and validates the result against the schema. For hosts loading dotenv files, the priority from highest to lowest is the process environment, `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env`. Restart the affected service after changing a file or environment variable to initialize Runner with the new settings. [Environment sources and override rules (Chinese)](runtime.en.md#sources)
 
 <a id="configuration-fields"></a>
 

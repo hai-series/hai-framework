@@ -1,6 +1,8 @@
 # @h-ai/storage 設定
 
-[原文（中国語）](storage.md) · [データ構造](../data/storage.ja.md) · [API リファレンス](../function/storage.ja.md)
+[简体中文](storage.md) · [English](storage.en.md) · [日本語](storage.ja.md) · [README](../../../packages/storage/README.ja.md)
+
+[最小例](../function/storage.ja.md#quick-start) · [API 一覧](../function/storage.ja.md#api-reference) · [データ構造](../data/storage.ja.md) · [設定項目と担当](#configuration-fields)
 
 <a id="configuration-entry"></a>
 
@@ -11,7 +13,6 @@
 <a id="configuration-fields"></a>
 
 ## 設定一覧
-
 
 | 項目 | 適用先 | 既定値・必須条件 | 用途 |
 | --- | --- | --- | --- |
