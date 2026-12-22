@@ -1,7 +1,7 @@
 import type { AuditLog } from '@h-ai/audit'
 import { expect, it, vi } from 'vitest'
+import * as m from '#lib/paraglide/messages.js'
 import { auditLogCrud, createUserCrud, toAuditEntry } from '../src/lib/crud/admin-crud.js'
-import * as m from '../src/lib/paraglide/messages.js'
 
 // 展示层只读取字段定义，不加载依赖浏览器的二次验证面板。
 vi.mock('#lib/services/sensitive-actions.svelte.js', () => ({
