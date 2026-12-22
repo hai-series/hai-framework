@@ -1,4 +1,6 @@
+import type { AuditLog } from '@h-ai/audit'
 import type { CrudFieldDef, CrudResourceDef } from '@h-ai/kit'
+import type { LogEntry } from '@h-ai/ui'
 import { kit } from '@h-ai/kit'
 import * as m from '#lib/paraglide/messages.js'
 import { getLocale } from '#lib/paraglide/runtime.js'
@@ -101,6 +103,22 @@ function normalizeAccountInput(data: Record<string, unknown>): Record<string, un
   }
 }
 
+/** 下拉选项与表格、详情共用同一套显示名称，提交值仍然是原始枚举。 */
+function selectLabels(labels: Record<string, () => string>) {
+  return {
+    options: () => Object.entries(labels).map(([value, label]) => ({
+      value,
+      label: label(),
+    })),
+    render: (value: unknown) => {
+      const key = String(value ?? '-')
+      return Object.hasOwn(labels, key)
+        ? labels[key]!()
+        : key
+    },
+  }
+}
+
 /** 创建用户管理 CRUD 定义。 */
 export function createUserCrud(roles: Array<{ id: string, code: string, name: string }>) {
   const roleOptions = () => roles.map(r => ({ label: r.name, value: r.id }))
@@ -111,16 +129,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
       label: () => m.account_type(),
       type: 'select',
       defaultValue: 'permanent',
-      options: () => [
-        {
-          value: 'permanent',
-          label: m.account_permanent(),
-        },
-        {
-          value: 'temporary',
-          label: m.account_temporary(),
-        },
-      ],
+      ...selectLabels({ permanent: m.account_permanent, temporary: m.account_temporary }),
       order: 4,
     },
     {
@@ -129,20 +138,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
       type: 'select',
       filterable: true,
       defaultValue: 'active',
-      options: () => [
-        {
-          value: 'active',
-          label: m.account_active(),
-        },
-        {
-          value: 'dormant',
-          label: m.account_dormant(),
-        },
-        {
-          value: 'closed',
-          label: m.account_closed(),
-        },
-      ],
+      ...selectLabels({ active: m.account_active, dormant: m.account_dormant, closed: m.account_closed }),
       order: 5,
     },
     {
@@ -198,6 +194,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
       type: 'multi-select',
       options: roleOptions,
       inList: true,
+      inDetail: false,
       render: (_value, item) => {
         const roleNames = item.roleNames as string[] ?? []
         return roleNames.join(', ')
@@ -274,7 +271,7 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
     },
     {
       id: 'userCount',
-      label: () => m.iam_roles_user_count({ count: 0 }).replace('0', ''),
+      label: () => m.iam_roles_members(),
       type: 'number',
       inCreate: false,
       inEdit: false,
@@ -286,6 +283,8 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
       label: () => m.iam_roles_form_permissions(),
       type: 'multi-select',
       inList: true,
+      // 详情中按资源展示完整权限树，列表保留紧凑预览。
+      inDetail: false,
       options: permissionOptions,
       render: (value) => {
         const perms = value as string[] ?? []
@@ -299,14 +298,14 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
     },
     {
       id: 'isSystem',
-      label: () => m.iam_roles_type_system(),
+      label: () => m.iam_roles_type_label(),
       type: 'boolean',
       inList: true,
       inCreate: false,
       inEdit: false,
       render: value => value
         ? m.iam_roles_type_system()
-        : '-',
+        : m.iam_roles_type_custom(),
       order: 5,
     },
   ]
@@ -377,29 +376,8 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
       label: () => m.iam_permissions_col_type(),
       type: 'select',
       filterable: true,
-      options: () => [
-        {
-          label: m.iam_permissions_type_menu(),
-          value: 'menu',
-        },
-        {
-          label: m.iam_permissions_type_button(),
-          value: 'button',
-        },
-        {
-          label: m.iam_permissions_type_api(),
-          value: 'api',
-        },
-      ],
+      ...selectLabels({ menu: m.iam_permissions_type_menu, button: m.iam_permissions_type_button, api: m.iam_permissions_type_api }),
       defaultValue: 'api',
-      render: (value) => {
-        switch (value) {
-          case 'menu': return m.iam_permissions_type_menu()
-          case 'button': return m.iam_permissions_type_button()
-          case 'api': return m.iam_permissions_type_api()
-          default: return String(value ?? '-')
-        }
-      },
       order: 5,
     },
     {
@@ -408,7 +386,7 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
       type: 'string',
       inCreate: false,
       inEdit: false,
-      inDetail: true,
+      inDetail: false,
       render: (_value, item) => {
         const code = String(item.code ?? '')
         const roles = permissionRolesMap[code] ?? []
@@ -455,6 +433,35 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
   return kit.crud.define(resource)
 }
 
+const categoryLabels = selectLabels({ system: m.audit_category_system, business: m.audit_category_business })
+const outcomeLabels = selectLabels({ success: m.audit_success, failure: m.audit_failure, denied: m.audit_denied })
+const severityLabels = selectLabels({
+  info: m.audit_info,
+  warning: m.audit_warning,
+  error: m.audit_error,
+  critical: m.audit_critical,
+})
+
+/** 只投影阅读所需字段，避免将操作者、请求参数或原始详情带入文本检索。 */
+export function toAuditEntry(log: AuditLog): LogEntry {
+  return {
+    id: log.id,
+    level: log.severity === 'critical'
+      ? 'error'
+      : log.severity,
+    time: formatDateTime(log.createdAt),
+    source: log.resource.split(/[?#]/)[0],
+    message: [
+      translateAuditAction(log.action),
+      categoryLabels.render(log.category),
+      outcomeLabels.render(log.outcome),
+      log.severity === 'critical'
+        ? severityLabels.render(log.severity)
+        : '',
+    ].filter(Boolean).join(' · '),
+  }
+}
+
 const auditLogFields: CrudFieldDef[] = [
   {
     id: 'category',
@@ -463,16 +470,7 @@ const auditLogFields: CrudFieldDef[] = [
     filterable: true,
     inCreate: false,
     inEdit: false,
-    options: () => [
-      {
-        value: 'system',
-        label: m.audit_category_system(),
-      },
-      {
-        value: 'business',
-        label: m.audit_category_business(),
-      },
-    ],
+    ...categoryLabels,
     order: 2,
   },
   {
@@ -482,20 +480,7 @@ const auditLogFields: CrudFieldDef[] = [
     filterable: true,
     inCreate: false,
     inEdit: false,
-    options: () => [
-      {
-        value: 'success',
-        label: m.audit_success(),
-      },
-      {
-        value: 'failure',
-        label: m.audit_failure(),
-      },
-      {
-        value: 'denied',
-        label: m.audit_denied(),
-      },
-    ],
+    ...outcomeLabels,
     order: 3,
   },
   {
@@ -505,24 +490,7 @@ const auditLogFields: CrudFieldDef[] = [
     filterable: true,
     inCreate: false,
     inEdit: false,
-    options: () => [
-      {
-        value: 'info',
-        label: m.audit_info(),
-      },
-      {
-        value: 'warning',
-        label: m.audit_warning(),
-      },
-      {
-        value: 'error',
-        label: m.audit_error(),
-      },
-      {
-        value: 'critical',
-        label: m.audit_critical(),
-      },
-    ],
+    ...severityLabels,
     order: 4,
   },
   {

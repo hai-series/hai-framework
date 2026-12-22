@@ -7,7 +7,9 @@
   import { refreshAll } from '$app/navigation'
   import { kit } from '@h-ai/kit/client'
   import { Button, CrudPage, ui } from '@h-ai/ui'
+  import AppliedFilters from '#lib/components/AppliedFilters.svelte'
   import InviteUserDialog from '#lib/components/InviteUserDialog.svelte'
+  import RelatedRoles from '#lib/components/RelatedRoles.svelte'
   import { createUserCrud } from '#lib/crud/admin-crud.js'
   import * as m from '#lib/paraglide/messages.js'
 
@@ -122,10 +124,17 @@
   density='compact'
   detailColumns={['username']}
   sortableColumns={userSortableColumns}
-  pagination={{ showSizeChanger: true, showJumper: true }}
+  showResultCount
+  pagination={{ showTotal: false, showSizeChanger: true, showJumper: true }}
   onaftersubmit={handleAfterSubmit}
   {nav}
 >
+  {#snippet filterSummary()}
+    <AppliedFilters crud={userCrud} values={crudData.filters} />
+  {/snippet}
+  {#snippet detailExtra(item)}
+    <RelatedRoles names={data.users.find(user => user.id === item.id)?.roles ?? []} />
+  {/snippet}
   {#snippet toolbarActions()}
     {#if canCreate && data.iamPublicConfig.initialCredentials.enabled}<Button variant='outline' onclick={() => { inviteOpen = true }} data-testid='invite-user'>{m.invitation_title()}</Button>{/if}
   {/snippet}

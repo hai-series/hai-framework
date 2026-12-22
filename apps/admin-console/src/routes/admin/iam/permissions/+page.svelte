@@ -7,7 +7,9 @@
   import { refreshAll } from '$app/navigation'
   import { core, HaiCommonError } from '@h-ai/core'
   import { kit } from '@h-ai/kit/client'
-  import { Button, CrudPage, Modal, SensitiveOperationsForm, ui } from '@h-ai/ui'
+  import { Button, CrudPage, MetricCard, Modal, Popover, SensitiveOperationsForm, ui } from '@h-ai/ui'
+  import AppliedFilters from '#lib/components/AppliedFilters.svelte'
+  import RelatedRoles from '#lib/components/RelatedRoles.svelte'
   import { createPermissionCrud } from '#lib/crud/admin-crud.js'
   import * as m from '#lib/paraglide/messages.js'
   import { sensitiveFetch } from '#lib/services/sensitive-actions.svelte.js'
@@ -57,6 +59,19 @@
     },
   })
 
+  const distributions = $derived([
+    {
+      key: 'resource',
+      title: m.iam_permissions_stat_resources(),
+      values: data.resources,
+    },
+    {
+      key: 'action',
+      title: m.iam_permissions_stat_actions(),
+      values: data.actions,
+    },
+  ] as const)
+
   function handleBeforeDelete(item: Record<string, unknown>) {
     if (item.is_system) {
       return false
@@ -86,35 +101,61 @@
   <title>{m.iam_permissions_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<!-- 统计卡片 -->
-<div class='grid gap-3 grid-cols-2 lg:grid-cols-4 mb-4'>
-  <div class='bg-base-100 rounded-xl border border-base-content/6 p-4 shadow-sm'>
-    <p class='text-xs text-base-content/45'>{m.iam_permissions_stat_total()}</p>
-    <p class='text-2xl font-bold text-primary mt-1 tabular-nums'>{data.total}</p>
-  </div>
-  <div class='bg-base-100 rounded-xl border border-base-content/6 p-4 shadow-sm'>
-    <p class='text-xs text-base-content/45'>{m.iam_permissions_stat_resources()}</p>
-    <p class='text-2xl font-bold text-base-content mt-1 tabular-nums'>{data.resources.length}</p>
-  </div>
-  <div class='bg-base-100 rounded-xl border border-base-content/6 p-4 shadow-sm'>
-    <p class='text-xs text-base-content/45'>{m.iam_permissions_stat_actions()}</p>
-    <p class='text-2xl font-bold text-base-content mt-1 tabular-nums'>{data.actions.length}</p>
-  </div>
-  <div class='bg-base-100 rounded-xl border border-base-content/6 p-4 shadow-sm'>
-    <p class='text-xs text-base-content/45'>{m.iam_permissions_stat_system()}</p>
-    <p class='text-2xl font-bold text-secondary mt-1 tabular-nums'>
-      {data.permissions.filter(p => p.is_system).length}
-    </p>
-  </div>
+<!-- 总数来自整次查询，其余统计取自当前页。 -->
+<div class='mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4' data-testid='permission-metrics'>
+  <MetricCard title={m.iam_permissions_stat_total()} value={data.total}>
+    {#snippet actions()}<span class='icon-[tabler--key] size-5 shrink-0 text-primary' aria-hidden='true'></span>{/snippet}
+  </MetricCard>
+  {#each distributions as group (group.key)}
+    <MetricCard title={group.title} value={group.values.length}>
+      {#snippet actions()}
+        {#if data.permissions.length}
+          {@const title = m.iam_permissions_breakdown({ label: group.title })}
+          <Popover nativeTrigger align='end' ariaLabel={title} panelClass='w-64 p-3' triggerClass='btn btn-ghost btn-xs btn-square text-primary'>
+            {#snippet triggerContent()}
+              <span class='icon-[tabler--chart-bar] size-4.5' aria-hidden='true'></span>
+              <span class='sr-only'>{title}</span>
+            {/snippet}
+            <h3 class='mb-2 text-sm font-medium'>{title}</h3>
+            <ul class='max-h-[min(40dvh,18rem)] space-y-2 overflow-y-auto text-sm'>
+              {#each [...group.values, ''] as key (key)}
+                {@const count = data.permissions.filter(item => (item[group.key] || '') === key).length}
+                {@const value = key || m.iam_permissions_unspecified()}
+                {#if count}
+                  <li>
+                    <div class='flex items-baseline justify-between gap-3'>
+                      <span class='wrap-anywhere'>{value}</span>
+                      <span class='font-medium tabular-nums'>{count}</span>
+                    </div>
+                    <progress class='progress progress-primary block h-1 w-full' aria-label={value} value={count} max={data.permissions.length}></progress>
+                  </li>
+                {/if}
+              {/each}
+            </ul>
+          </Popover>
+        {/if}
+      {/snippet}
+    </MetricCard>
+  {/each}
+  <MetricCard title={m.iam_permissions_stat_system()} value={data.permissions.filter(p => p.is_system).length}>
+    {#snippet actions()}<span class='icon-[tabler--shield-check] size-5 shrink-0 text-emerald-600' aria-hidden='true'></span>{/snippet}
+  </MetricCard>
 </div>
 
 <CrudPage
   crud={permissionCrud}
   data={crudData}
+  pagination={{ showTotal: false }}
   permissions={{ create: canCreate, update: false, delete: canDelete }}
   onbeforedelete={handleBeforeDelete}
   {nav}
 >
+  {#snippet filterSummary()}
+    <AppliedFilters crud={permissionCrud} values={crudData.filters} />
+  {/snippet}
+  {#snippet detailExtra(item)}
+    <RelatedRoles names={data.permissionRolesMap[String(item.code)] ?? []} />
+  {/snippet}
   {#snippet listItemActions(item)}
     {#if data.iamPublicConfig.reauthentication.enabled && hasPerm('permission:manage')}
       <Button size='xs' variant='ghost' onclick={() => { editing = data.permissions.find(permission => permission.id === item.id) ?? null }}>{m.security_sensitive_operations()}</Button>

@@ -30,10 +30,11 @@
 - 📝 注册：新用户注册（`/auth/register`）
 - 🔑 忘记密码：邮箱验证找回密码（`/auth/forgot-password`）
 - 🔄 重置密码：Token 验证重置密码（`/auth/reset-password`）
-- 🏠 仪表盘：统计卡片、近期活动、快捷操作（`/admin`）
-- 👥 用户管理：用户 CRUD、角色分配（`/admin/iam/users`）
-- 🎭 角色管理：角色 CRUD、权限绑定（`/admin/iam/roles`）
-- 🛡️ 权限管理：权限 CRUD、审计日志（`/admin/iam/permissions`）
+- 🏠 仪表盘（`/admin`）显示统计和近期活动，有列表访问权限时可从指标卡直接进入列表，点击活跃人数可查看已激活账号。
+- 👥 用户管理（`/admin/iam/users`）支持用户 CRUD 和角色分配。列表显示已应用的筛选和匹配总数，移除单项会回到第一页并保留其他条件与排序。
+- 🎭 角色管理（`/admin/iam/roles`）支持角色 CRUD 和权限绑定。在详情中可按资源、名称或代码查找已分配权限，有用户读取权限时可查看该角色的成员。
+- 🛡️ 权限管理（`/admin/iam/permissions`）区分匹配总数与本页统计。资源和操作卡可展开查看当前页的数量分布，未设置的值单列统计。用户和权限详情都展示全部关联角色，有角色读取权限时可按名称进入角色列表。
+- 📋 审计日志（`/admin/logs`）可查看近七天统计，按时间顺序阅读本页或勾选的日志。在阅读视图中筛选不改变列表查询，翻页或重新查询会清空选择。
 - 🧩 UI Gallery：组件交互式展示（4 标签页）（`/admin/ui-gallery`）
 - 🔧 模块演示：Core / DB / Cache / Storage / AI（LLM、Audio、Image）/ Crypto 演示（`/admin/modules`）
 - 💬 问题反馈：顶栏提交和查看本人反馈，首帖可带截图、日志、操作回放和短录屏，处理列表位于 `/admin/feedback`。

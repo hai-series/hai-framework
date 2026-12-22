@@ -51,6 +51,40 @@ test.describe('IAM Users UI', () => {
     return page.locator('.drawer-side .menu').filter({ has: heading }).last()
   }
 
+  test('用户列表重访时恢复排序和隐藏列，查询重置后仅保留列设置', async ({ page, request }) => {
+    await registerAndLogin(page, request, 'usercols')
+    const path = '/admin/iam/users'
+    await page.goto(path)
+    await waitForHydration(page)
+    const table = page.getByRole('table')
+    const username = table.getByRole('columnheader', { name: '用户名' })
+    const email = table.getByRole('columnheader', { name: '邮箱' })
+    await expect(email).toBeVisible()
+    await username.getByRole('button').click()
+    await expect(page).toHaveURL(/sortBy=username&sortDirection=asc/)
+    const settings = table.getByRole('button', { name: '列设置' })
+    await settings.click()
+    const dialog = page.getByRole('dialog', { name: '列设置' })
+    await dialog.getByRole('checkbox', { name: '邮箱' }).uncheck()
+    await expect(email).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await settings.click()
+    await expect(dialog).toBeHidden()
+
+    await page.goto(path)
+    await waitForHydration(page)
+    await expect(page).toHaveURL(/sortBy=username&sortDirection=asc/)
+    await expect(username).toHaveAttribute('aria-sort', 'ascending')
+    await expect(email).toHaveCount(0)
+    await page.getByRole('button', { name: '重置', exact: true }).click()
+    await expect(page).toHaveURL(path)
+    await page.reload()
+    await waitForHydration(page)
+    await expect(page).toHaveURL(path)
+    await expect(username).toHaveAttribute('aria-sort', 'none')
+    await expect(email).toHaveCount(0)
+  })
+
   test('用户表格包含必要列头，并在宽屏充分使用内容区', async ({ page, request }, testInfo) => {
     await registerAndLogin(page, request, 'usrui')
     await page.goto('/admin/iam/users')

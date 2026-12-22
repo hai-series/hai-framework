@@ -4,7 +4,7 @@
 <script lang='ts'>
   import type { PageData } from './$types'
   import { resolve } from '$app/paths'
-  import { Badge, PageHeader, ui } from '@h-ai/ui'
+  import { Badge, MetricCard, PageHeader, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale } from '#lib/paraglide/runtime.js'
 
@@ -76,78 +76,65 @@
     }
   }
 
+  // 统计可见性与列表访问权限分开判断，入口复用快速导航的路由和权限。
   const statCards = $derived([
     {
+      key: 'users',
+      permission: 'user:read',
+      href: resolve('admin/iam/users'),
+      name: m.nav_users(),
       visible: data.canReadUsers,
       label: m.dashboard_total_users(),
       value: data.stats.userCount,
       sub: m.dashboard_active_count({ count: data.stats.activeUsers }),
       icon: 'icon-[tabler--users]',
       color: 'text-primary',
-      accent: 'bg-primary/8',
-      bar: 'bg-primary',
+      accent: 'bg-primary/10',
     },
     {
+      key: 'roles',
+      permission: 'role:read',
+      href: resolve('admin/iam/roles'),
+      name: m.nav_roles(),
       visible: data.canReadRoles,
       label: m.dashboard_total_roles(),
       value: data.stats.roleCount,
       sub: m.dashboard_role_desc(),
       icon: 'icon-[tabler--shield-check]',
       color: 'text-emerald-600',
-      accent: 'bg-emerald-500/8',
-      bar: 'bg-emerald-500',
+      accent: 'bg-emerald-500/10',
     },
     {
+      key: 'permissions',
+      permission: 'permission:read',
+      href: resolve('admin/iam/permissions'),
+      name: m.nav_permissions(),
       visible: data.canReadPermissions,
       label: m.dashboard_total_permissions(),
       value: data.stats.permissionCount,
       sub: m.dashboard_permission_desc(),
       icon: 'icon-[tabler--key]',
       color: 'text-amber-600',
-      accent: 'bg-amber-500/8',
-      bar: 'bg-amber-500',
+      accent: 'bg-amber-500/10',
     },
     {
+      key: 'logs',
+      permission: 'audit:read',
+      href: logsPath,
+      name: m.nav_logs(),
       visible: data.canReadAudit,
       label: m.dashboard_activity_7d(),
-      value: data.auditStats.reduce((sum: number, s: { count: number }) => sum + s.count, 0),
+      value: data.auditStats.reduce((sum, stat) => sum + stat.count, 0),
       sub: m.dashboard_audit_logs(),
-      icon: 'icon-[tabler--chart-bar]',
+      icon: 'icon-[tabler--file-text]',
       color: 'text-sky-600',
-      accent: 'bg-sky-500/8',
-      bar: 'bg-sky-500',
+      accent: 'bg-sky-500/10',
     },
-  ].filter(card => card.visible))
+  ])
+  const visibleCards = $derived(statCards.filter(card => card.visible))
 
   const quickLinks = $derived([
-    {
-      permission: 'user:read',
-      href: resolve('admin/iam/users'),
-      icon: 'icon-[tabler--users]',
-      label: m.nav_users(),
-      color: 'text-primary',
-    },
-    {
-      permission: 'role:read',
-      href: resolve('admin/iam/roles'),
-      icon: 'icon-[tabler--shield-check]',
-      label: m.nav_roles(),
-      color: 'text-emerald-600',
-    },
-    {
-      permission: 'permission:read',
-      href: resolve('admin/iam/permissions'),
-      icon: 'icon-[tabler--key]',
-      label: m.nav_permissions(),
-      color: 'text-amber-600',
-    },
-    {
-      permission: 'audit:read',
-      href: resolve('admin/logs'),
-      icon: 'icon-[tabler--file-text]',
-      label: m.nav_logs(),
-      color: 'text-sky-600',
-    },
+    ...statCards.map(card => ({ ...card, label: card.name })),
     {
       permission: 'profile:read',
       href: resolve('admin/ui-gallery'),
@@ -173,35 +160,48 @@
   <!-- 页面标题 -->
   <PageHeader title={m.nav_dashboard()} description={m.dashboard_subtitle()} class='mb-0' />
 
-  <!-- 统计卡片 -->
-  <div class='grid gap-3 grid-cols-2 lg:grid-cols-4'>
-    {#each statCards as card (card.icon)}
-      <div data-hai-glass-surface class='relative bg-base-100 rounded-xl border border-base-content/6 p-4 overflow-hidden group hover:-translate-y-0.5 hover:shadow-(--shadow-soft) transition-all duration-200'>
-        <!-- 左侧色条 -->
-        <div class='absolute left-0 top-3 bottom-3 w-0.75 rounded-full {card.bar} opacity-60'></div>
-        <div class='flex items-start justify-between pl-2.5'>
-          <div class='min-w-0'>
-            <p class='admin-dashboard-note text-xs font-medium text-base-content/50 truncate'>{card.label}</p>
-            <p class='text-2xl font-bold {card.color} mt-1 tabular-nums tracking-tight'>{card.value}</p>
-            <p class='admin-dashboard-note text-2xs text-base-content/35 mt-0.5 truncate'>{card.sub}</p>
-          </div>
-          <div class='w-9 h-9 rounded-lg {card.accent} flex items-center justify-center shrink-0'>
-            <span class='{card.icon} size-4.5 {card.color}'></span>
-          </div>
-        </div>
-      </div>
-    {/each}
-  </div>
+  {#if visibleCards.length}
+    <div class={['grid grid-cols-2 gap-3', visibleCards.length === 3 && 'lg:grid-cols-3 max-lg:[&>*:last-child]:col-span-2', visibleCards.length === 4 && 'lg:grid-cols-4']}>
+      {#each visibleCards as card (card.key)}
+        {@const showActiveUsers = card.key === 'users' && hasPerm(card.permission)}
+        <MetricCard title={card.label} value={card.value} description={showActiveUsers ? '' : card.sub} data-testid={`dashboard-stat-${card.key}`}
+                    class={`relative ${visibleCards.length === 1
+                      ? 'col-span-2'
+                      : ''}`}>
+          {#snippet actions()}
+            {#if hasPerm(card.permission)}
+              {@const title = m.admin_open_list({ name: card.name })}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 统计卡沿用快速入口已解析的地址。 -->
+              <a href={card.href} aria-label={title} {title} class='group flex items-center gap-1.5 after:absolute after:inset-0 after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary'>
+                <span class='grid size-8 place-items-center rounded-lg {card.accent} {card.color}'>
+                  <span class='{card.icon} size-4.5' aria-hidden='true'></span>
+                </span>
+                <span class='icon-[tabler--arrow-up-right] size-4 text-base-content/50 group-hover:text-primary' aria-hidden='true'></span>
+              </a>
+            {:else}
+              <span class='{card.icon} size-5 {card.color}' aria-hidden='true'></span>
+            {/if}
+          {/snippet}
+          {#if showActiveUsers}
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 从已解析的用户列表地址进入激活账号筛选。 -->
+            <a href={`${card.href}?accountStatus=active`} class='relative inline-flex items-center gap-1 self-start text-xs text-primary hover:underline'>
+              {card.sub}<span class='icon-[tabler--arrow-right] size-3.5' aria-hidden='true'></span>
+            </a>
+          {/if}
+        </MetricCard>
+      {/each}
+    </div>
+  {/if}
 
   <!-- 内容区 -->
-  <div class='grid gap-4 lg:grid-cols-3'>
+  <div class={['grid gap-4', data.canReadAudit && 'lg:grid-cols-3']}>
     <!-- 快速入口 -->
     <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/6 p-4'>
       <div class='flex items-center gap-2 mb-3'>
         <span class='icon-[tabler--rocket] size-4 text-base-content/40'></span>
         <h2 class='text-sm font-semibold text-base-content'>{m.dashboard_quick_actions()}</h2>
       </div>
-      <div class='grid grid-cols-2 gap-1'>
+      <div class={['grid grid-cols-2 gap-1', !data.canReadAudit && 'md:grid-cols-4']}>
         {#each quickLinks as link (link.href)}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
           <a href={link.href} class='flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150 group'>
