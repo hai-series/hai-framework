@@ -1452,6 +1452,14 @@ describe('createProject — fullstack 类型', () => {
     expect(sharedClient).toContain('credentials: \'include\'')
 
     const sharedStore = await readText(projectPath, 'packages/proj-fullstack-shared/src/lib/stores/management-store.svelte.ts')
+    for (const resource of ['users', 'audit']) {
+      const page = await readText(projectPath, `packages/proj-fullstack-shared/src/lib/pages/${resource}.svelte`)
+      expect(page).toContain(`preferencesKey={store.${resource}PreferencesKey}`)
+      expect(page).toContain(`ui.clearTableSort(store.${resource}PreferencesKey)`)
+      expect(page).toContain('{#snippet filterSummary()}')
+      expect(sharedStore).toContain(`'proj-fullstack:${resource}'`)
+      expect(sharedStore).toContain(`ui.readTableSort(this.${resource}PreferencesKey,`)
+    }
     expect(sharedStore).toContain('admin.users.list')
     expect(sharedStore).toContain('admin.roles.list')
     expect(sharedStore).toContain('admin.audit.list')

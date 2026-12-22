@@ -1683,6 +1683,8 @@ CLI 在根目录 .env.dev.local、.env.test.local、.env.prod.local 中为 admin
 
 安全策略的配置位置、默认开关、逐项启用步骤及使用影响见[配置化安全使用指南](docs/security-configuration.md)。
 
+Web、App 和 Desktop 共用 [管理界面](packages/${name}-shared/README.md)。用户和审计表按当前来源分别保存列布局和排序。查询重置恢复创建时间倒序并保留列设置。审计日志可按本页或勾选范围阅读。
+
 浏览器默认通过同源 Vite 代理访问 API。服务运行在其他本地端口时，设置代理进程的 \`SERVICE_BASE_URL\`。直接连接公网 API 时再设置 \`PUBLIC_API_BASE\`。例如 Android 模拟器访问宿主机时使用 \`http://10.0.2.2:3000/api/v1\`。自定义密钥交换时，服务端设置 \`transport.keyExchangePath\`，自管前端通过 \`PUBLIC_API_KEY_EXCHANGE_PATH\` 或公开运行配置使用同一绝对路径。托管网关会在公开运行配置中发布该路径。不要将密钥放入任何 \`PUBLIC_\` 或 \`VITE_\` 变量。
 
 服务端传输密钥环在创建时按环境分别生成：开发和测试示例值写入可提交的 \`.env.dev\`、\`.env.test\`，克隆后可直接使用；生产值只写入不提交 Git 的 \`.env.prod.local\`。变量为 \`HAI_CRYPTO_TRANSPORT_SERVERKEYRING\`，运行时不生成密钥。同一环境的所有节点使用同一 ring 和共享 registry。生产密钥由受保护配置或 Secret Manager 分发，不能进入 PUBLIC_/VITE_、日志或浏览器。

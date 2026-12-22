@@ -167,7 +167,7 @@ test('home page renders from browser', async ({ page }) => {
 })
 {{#if features.iam}}
 
-/** 实际注册和密码登录；截图只保存空白表单。 */
+/** 实际注册和密码登录。认证表单只截取空白状态，仪表盘只截取示例指标区域。 */
 test('configured IAM registration and password login', async ({ page, context }) => {
   test.setTimeout(90_000)
 {{#if_eq appType 'h5'}}
@@ -260,6 +260,20 @@ test('configured IAM registration and password login', async ({ page, context })
   await expect(page.locator('.login-form')).not.toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
+{{#if_eq appType 'admin'}}
+  await page.goto('./admin')
+  const dashboard = page.getByRole('main').last()
+  const metrics = dashboard.locator('.hai-metric-card')
+  await expect(metrics).toHaveCount(4)
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(metrics.last()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.evaluate(() => document.fonts.ready)
+    await dashboard.screenshot({ path: path.join(evidence, `{{projectName}}-dashboard-${width}.png`), animations: 'disabled' })
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+{{/if_eq}}
   if (!process.env.IAM_NOTIFICATION_URL)
     return
   await context.clearCookies()

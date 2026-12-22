@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { mkdir{{#if features.feedback}}, readFile{{/if}} } from 'node:fs/promises'
@@ -123,6 +123,26 @@ test('service rejects plaintext business requests', async ({ request }) => {
   expect(response.status()).toBe(400)
 })
 {{#if fullstack.e2eFrontend}}
+// 首次请求直接采用已保存的排序，不先按默认值加载再补一次请求。
+async function expectRestoredSort(page: Page, resource: string) {
+  const list = page.getByTestId(`${resource}-page`)
+  let requests = 0
+  function record(request: Request) {
+    if (new URL(request.url()).pathname.endsWith(`/admin/${resource}/list`))
+      requests++
+  }
+  page.on('request', record)
+  try {
+    await page.reload()
+    await expect(list.locator('tbody tr').first().getByRole('button').first()).toBeVisible()
+    await expect(list.locator('th[aria-sort]').first()).toHaveAttribute('aria-sort', 'ascending')
+    expect(requests).toBe(1)
+  }
+  finally {
+    page.off('request', record)
+  }
+}
+
 test('hash routing and responsive workspace preserve usable content width', async ({ page }, testInfo) => {
   await page.goto('./#/roles?source=direct')
   await login(page, 'admin', adminPassword)
@@ -155,6 +175,18 @@ test('hash routing and responsive workspace preserve usable content width', asyn
   const accountHeader = usersPage.locator('th').first()
   await accountHeader.getByRole('button').click()
   await expect(accountHeader).toHaveAttribute('aria-sort', 'ascending')
+  const settingsName = /列设置|Column settings|列の設定/
+  const settings = usersPage.getByRole('button', { name: settingsName })
+  const menu = page.getByRole('dialog', { name: settingsName })
+  await settings.click()
+  await menu.locator('li').nth(2).getByRole('checkbox').uncheck()
+  await expect(usersPage.locator('th')).toHaveCount(5)
+  await capture(page, '{{projectName}}-user-columns.png', testInfo.outputPath('user-columns.png'))
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expectRestoredSort(page, 'users')
+  await expect(usersPage.locator('tbody')).toContainText('admin')
+  await expect(usersPage.locator('th')).toHaveCount(5)
   const search = usersPage.getByTestId('users-search').locator('input')
   await search.fill('unsubmitted-query-draft')
   const sorted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/users/list'))
@@ -163,11 +195,20 @@ test('hash routing and responsive workspace preserve usable content width', asyn
   await expect(usersPage.locator('tbody')).toContainText('admin')
   await search.press('Enter')
   await expect(usersPage.locator('tbody')).not.toContainText('admin')
+  await expect(usersPage.getByTestId('users-filters').getByRole('button', { name: /unsubmitted-query-draft/ })).toBeVisible()
   const reset = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/users/list'))
   await usersPage.getByTestId('users-filters').getByRole('button', { name: /^(重置|Reset|リセット)$/ }).click()
   await reset
   await expect(search).toHaveValue('')
   await expect(usersPage.locator('tbody')).toContainText('admin')
+  await page.reload()
+  await expect(usersPage.locator('tbody')).toContainText('admin')
+  await expect(usersPage.locator('th')).toHaveCount(5)
+  await expect(usersPage.locator('th[aria-sort]').last()).toHaveAttribute('aria-sort', 'descending')
+  await settings.click()
+  await menu.getByRole('button', { name: /恢复默认列|Reset columns|列を初期設定に戻す/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(usersPage.locator('th')).toHaveCount(6)
   for (const width of [390, 1440, 1920, 2560, 3840]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -307,6 +348,45 @@ const additionalFrontends = [
 ].filter(frontend => frontend.target !== '{{fullstack.e2eFrontend.target}}')
 
 for (const frontend of additionalFrontends) {
+  test(`${frontend.target} preview restores and resets the user and audit sort on reload`, async ({ browser }, testInfo) => {
+    test.setTimeout(60_000)
+    for (const resource of ['users', 'audit']) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await page.goto(new URL(`#/${resource}`, frontend.url).href)
+        if (resource === 'users')
+          await login(page, 'admin', adminPassword)
+        else
+          await login(page, 'audit_admin', auditAdminPassword)
+        const list = page.getByTestId(`${resource}-page`)
+        const header = list.locator('th[aria-sort]').first()
+        const initial = list.locator('th[aria-sort="descending"]')
+        await expect(initial).toHaveCount(1)
+        await expect(list.locator('tbody tr').first().getByRole('button').first()).toBeVisible()
+        const sorted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/admin/${resource}/list`))
+        await header.getByRole('button').click()
+        await sorted
+        await expect(header).toHaveAttribute('aria-sort', 'ascending')
+        await expectRestoredSort(page, resource)
+        const file = `{{projectName}}-${frontend.target}-${resource}-sort.png`
+        await capture(page, file, testInfo.outputPath(file))
+        if (frontend.target === 'app') {
+          await page.setViewportSize({ width: 390, height: 844 })
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+          const mobile = `{{projectName}}-app-${resource}-narrow.png`
+          await capture(page, mobile, testInfo.outputPath(mobile))
+        }
+        await page.getByTestId(`${resource}-filters`).getByRole('button', { name: /^(重置|Reset|リセット)$/ }).click()
+        await expect(initial).toHaveCount(1)
+        await page.reload()
+        await expect(initial).toHaveCount(1)
+      }
+      finally {
+        await page.close()
+      }
+    }
+  })
+
   test(`${frontend.target} preview supports login, tour, help and profile navigation`, async ({ browser }, testInfo) => {
     const page = await browser.newPage({
       viewport: frontend.target === 'app'
@@ -557,9 +637,13 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await login(page, 'audit_admin', auditAdminPassword)
   await page.getByTestId('nav-audit').click()
   await expect(page.getByTestId('audit-page')).toBeVisible()
-  const timeHeader = page.getByTestId('audit-page').locator('th').first()
+  const auditPage = page.getByTestId('audit-page')
+  const timeHeader = auditPage.locator('th[aria-sort]').first()
+  const sortedAudit = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/audit/list'))
   await timeHeader.getByRole('button').click()
+  await sortedAudit
   await expect(timeHeader).toHaveAttribute('aria-sort', 'ascending')
+  await expectRestoredSort(page, 'audit')
   const filters = page.getByTestId('audit-filters')
   const toggle = filters.locator('button[aria-controls]')
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -612,6 +696,7 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await filters.getByRole('button', { name: /重置|Reset|リセット/, exact: true }).click()
   await reset
   await expect(resource).toHaveValue('')
+  await expect(timeHeader).toHaveAttribute('aria-sort', 'descending')
   await page.getByTestId('audit-category').getByRole('combobox').click()
   await page.getByRole('option', { name: /系统|System|システム/ }).click()
   const filtered = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/audit/list')).then(async (response) => {
@@ -620,10 +705,54 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   })
   await page.getByTestId('audit-action').locator('input').press('Enter')
   await filtered
-  await expect(page.getByTestId('audit-page').getByRole('cell', { name: 'system', exact: true }).first()).toBeVisible()
-  const categories = await page.getByTestId('audit-page').locator('tbody tr').evaluateAll(rows => rows.map(row => row.querySelectorAll('td')[3]?.textContent?.trim()))
-  expect(new Set(categories)).toEqual(new Set(['system']))
+  const rows = auditPage.locator('tbody tr')
+  await expect(rows.first().locator('[data-audit-category]')).toHaveText(/系统事件|System|システム/)
+  expect(await rows.filter({ has: page.locator('[data-audit-category="system"]') }).count()).toBe(await rows.count())
   await toggle.click()
+  const removeCategory = filters.getByRole('button', { name: /系统事件|System|システム/ })
+  await expect(removeCategory).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const statsName = /操作统计|Action counts|操作別の件数/
+  await auditPage.getByRole('button', { name: statsName }).click()
+  const stats = page.getByRole('dialog', { name: statsName })
+  await expect(stats.getByRole('listitem').first()).toBeVisible()
+  await capture(page, '{{projectName}}-audit-stats.png', testInfo.outputPath('audit-stats.png'))
+  await page.keyboard.press('Escape')
+  await expect(stats).toBeHidden()
+  await rows.first().getByRole('checkbox').check()
+  const readSelected = page.getByTestId('audit-read-selected')
+  const reader = page.getByTestId('audit-reader')
+  await readSelected.click()
+  await expect(reader).toBeAttached()
+  await page.keyboard.press('Escape')
+  await expect(reader).toHaveCount(0)
+  await expect(readSelected).toBeFocused()
+  await readSelected.click()
+  const entries = reader.getByRole('region').locator(':scope > div')
+  await expect(entries).toHaveCount(1)
+  const searchLogs = reader.getByRole('searchbox')
+  await expect(searchLogs).toBeFocused()
+  await searchLogs.fill('no_matching_event')
+  await expect(entries).toHaveCount(0)
+  await searchLogs.press('Escape')
+  await expect(reader).toBeHidden()
+  await page.getByTestId('audit-clear-selection').click()
+  await page.getByTestId('audit-read-page').click()
+  await expect(searchLogs).toBeFocused()
+  await expect(searchLogs).toHaveValue('')
+  await expect(entries).toHaveCount(await rows.count())
+  await capture(page, '{{projectName}}-audit-reader.png', testInfo.outputPath('audit-reader.png'))
+  await page.keyboard.press('Escape')
+  await expect(reader).toBeHidden()
+  await rows.first().getByRole('checkbox').check()
+  await capture(page, '{{projectName}}-audit-summary.png', testInfo.outputPath('audit-summary.png'))
+  const action = page.getByTestId('audit-action').locator('input')
+  await action.fill('pending-draft')
+  await removeCategory.click()
+  await expect(removeCategory).toBeHidden()
+  await expect(action).toHaveValue('pending-draft')
+  await expect(page.getByTestId('audit-read-selected')).toBeHidden()
+  await page.setViewportSize({ width: 320, height: 900 })
   await page.getByTestId('audit-page').getByRole('button', { name: /详情|Details/ }).first().click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.screenshot({

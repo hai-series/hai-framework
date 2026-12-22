@@ -3,7 +3,7 @@
   /**
    * 仪表盘页面
    */
-  import { Card, PageHeader } from '@h-ai/ui'
+  import { MetricCard, PageHeader } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
 
   const stats = $derived([
@@ -42,14 +42,10 @@
 
 <div class='grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4'>
   {#each stats as stat (stat.label)}
-    <Card shadow='sm' class='bg-base-100'>
-      <div class='flex items-center justify-between'>
-        <div>
-          <div class='text-sm text-base-content/55'>{stat.label}</div>
-          <div class='mt-1 text-3xl font-bold tracking-tight'>{stat.value}</div>
-        </div>
-        <span class='{stat.icon} {stat.accent} size-9'></span>
-      </div>
-    </Card>
+    <MetricCard title={stat.label} value={stat.value}>
+      {#snippet actions()}
+        <span class='{stat.icon} {stat.accent} size-6 shrink-0' aria-hidden='true'></span>
+      {/snippet}
+    </MetricCard>
   {/each}
 </div>

@@ -2,7 +2,7 @@
   import type { ChangePasswordFormData } from '@h-ai/ui'
   import type { AdminRoleCode, AdminUser } from '{{fullstack.contractPackageName}}'
   import type { ManagementStore } from '../stores/management-store.svelte.js'
-  import { Avatar, Badge, BareInput, Button, Card, ChangePasswordForm, DataTable, FilterBar, FormField, FormLayout, Input, Modal, PageHeader, Pagination, PasswordInput, Select, Skeleton } from '@h-ai/ui'
+  import { Avatar, Badge, BareInput, Button, Card, ChangePasswordForm, DataTable, FilterBar, FormField, FormLayout, Input, Modal, PageHeader, Pagination, PasswordInput, Select, Skeleton, Tag, ui } from '@h-ai/ui'
   import { AdminRoleCodeSchema } from '{{fullstack.contractPackageName}}'
   import * as m from '../paraglide/messages.js'
   import { roleLabel } from '../security/role-label.js'
@@ -72,6 +72,20 @@
       label: m.account_closed(),
     },
   ])
+
+  const applied = $derived(store.appliedUsersQuery)
+  const filters = $derived([
+    {
+      key: 'search',
+      label: m.keyword(),
+      value: applied.search,
+    },
+    {
+      key: 'accountStatus',
+      label: m.account_state(),
+      value: statusOptions.find(option => option.value === applied.accountStatus)?.label,
+    },
+  ] as const)
 
   function openEditor(user: AdminUser | null, useInvitation = false) {
     editing = user
@@ -158,22 +172,31 @@
       event.preventDefault()
       void store.queryUsers()
     }}>
-      <FilterBar activeCount={store.usersStatus === 'all'
-? 0
-: 1} onreset={() => {
+      <FilterBar resultCount={store.usersTotal} activeCount={filters.filter(filter => filter.value).length} onreset={() => {
+        ui.clearTableSort(store.usersPreferencesKey)
         store.usersSearch = ''
         store.usersStatus = 'all'
         store.usersSortBy = 'createdAt'
         store.usersSortDirection = 'desc'
         void store.queryUsers()
       }} data-testid='users-filters'>
+        {#snippet filterSummary()}
+          {#each filters as filter (filter.key)}
+            {#if filter.value}
+              {@const text = `${filter.label} · ${filter.value}`}
+              <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => void store.removeUserFilter(filter.key)}>
+                <span class='truncate' title={text}>{text}</span>
+              </Tag>
+            {/if}
+          {/each}
+        {/snippet}
         {#snippet leading()}<div class='min-w-0 flex-1'><Input type='search' size='sm' bind:value={store.usersSearch} placeholder={m.users_search()} data-testid='users-search' /></div>{/snippet}
         {#snippet actions()}<Button type='submit' submitHint size='sm' variant='outline' disabled={store.loading}>{m.search()}</Button>{/snippet}
         <div class='w-full sm:w-40'><Select size='sm' bind:value={store.usersStatus} options={statusOptions} /></div>
       </FilterBar>
     </form>
     <div class='hidden min-h-0 flex-1 overflow-auto md:flex md:flex-col'>
-      <DataTable data={store.users} {columns} keyField='id' loading={store.loading} striped={false} sortKey={store.usersSortBy} sortDir={store.usersSortDirection} onsort={(key, direction) => void store.sortUsers(key, direction)} class='min-h-0 flex-1 overflow-auto'>
+      <DataTable data={store.users} preferencesKey={store.usersPreferencesKey} {columns} keyField='id' loading={store.loading} striped={false} sortKey={store.usersSortBy} sortDir={store.usersSortDirection} onsort={(key, direction) => void store.sortUsers(key, direction)} class='min-h-0 flex-1 overflow-auto'>
         {#snippet cell(user, key)}
           {#if key === 'username'}
             <div class='flex items-center gap-3'>
@@ -238,7 +261,7 @@
       {/if}
     </div>
     <div class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'>
-      <Pagination page={store.usersPage} total={store.usersTotal} pageSize={store.pageSize} onchange={page => void store.loadUsers(page)} />
+      <Pagination showTotal={false} page={store.usersPage} total={store.usersTotal} pageSize={store.pageSize} onchange={page => void store.loadUsers(page)} />
     </div>
   </div>
 </section>

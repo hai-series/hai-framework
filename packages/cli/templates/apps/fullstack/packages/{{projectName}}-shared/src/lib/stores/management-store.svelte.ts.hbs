@@ -1,4 +1,4 @@
-import type { IamListUsersInput, IamPublicConfig } from '@h-ai/api-contract'
+import type { IamPublicConfig } from '@h-ai/api-contract'
 import type { HaiResult } from '@h-ai/core'
 import type { ChangePasswordFormData, UserProfileSubmitData } from '@h-ai/ui'
 import type { AdminAuditLog, AdminCreateUser, AdminInviteUser, AdminPermissionPolicy, AdminRole, AdminUpdateUser, AdminUser, AuditBackupReceipt, AvatarUpload, ProfileUpdate } from '{{fullstack.contractPackageName}}'
@@ -15,6 +15,23 @@ import * as m from '../paraglide/messages.js'
 import { getLocale, locales, setLocale } from '../paraglide/runtime.js'
 import { AVAILABLE_THEMES, DEFAULT_THEME, themeStore } from './theme-store.svelte.js'
 
+const userSortKeys = [
+  'username',
+  'email',
+  'accountStatus',
+  'createdAt',
+] as const
+const auditSortKeys = [
+  'createdAt',
+  'action',
+  'resource',
+  'category',
+  'outcome',
+  'severity',
+] as const
+type UserFilters = Partial<Pick<Parameters<typeof managementApi.admin.users.list>[0], 'search' | 'accountStatus'>>
+type AuditFilters = Partial<Pick<Parameters<typeof managementApi.admin.audit.list>[0], 'category' | 'outcome' | 'severity' | 'action' | 'resource' | 'startDate' | 'endDate'>>
+
 type ResultData<T> = T extends { success: true, data: infer D } ? D : never
 export type CurrentUser = ResultData<Awaited<ReturnType<typeof managementApi.iam.auth.currentUser>>>
 /** 页面目录对应的相对路径；例如 `reports/weekly`，新增页面无需修改类型或路由表。 */
@@ -28,6 +45,17 @@ export class ManagementStore {
    */
   constructor(router: HashRouter) {
     this.router = router
+    // 首次查询也使用白名单校验过的偏好，避免先按默认值发出额外查询。
+    const users = ui.readTableSort(this.usersPreferencesKey, userSortKeys)
+    if (users) {
+      this.usersSortBy = users.key
+      this.usersSortDirection = users.dir
+    }
+    const audit = ui.readTableSort(this.auditPreferencesKey, auditSortKeys)
+    if (audit) {
+      this.auditSortBy = audit.key
+      this.auditSortDirection = audit.dir
+    }
   }
 
   private readonly router: HashRouter
@@ -45,10 +73,13 @@ export class ManagementStore {
   usersPage = $state(1)
   usersSearch = $state('')
   usersStatus = $state<'all' | AdminUser['accountStatus']>('all')
-  usersSortBy = $state<NonNullable<IamListUsersInput['sortBy']>>('createdAt')
+  readonly usersPreferencesKey = '{{projectName}}:users'
+  readonly auditPreferencesKey = '{{projectName}}:audit'
+  usersSortBy = $state<typeof userSortKeys[number]>('createdAt')
   usersSortDirection = $state<'asc' | 'desc'>('desc')
-  private appliedUsersQuery: Partial<Pick<Parameters<typeof managementApi.admin.users.list>[0], 'search' | 'accountStatus'>> = {}
-  private appliedAuditQuery: Partial<Parameters<typeof managementApi.admin.audit.list>[0]> = {}
+  // 摘要跟随最后成功的请求，编辑中的条件独立保留。
+  appliedUsersQuery = $state.raw<UserFilters>({})
+  appliedAuditQuery = $state.raw<AuditFilters>({})
   roles = $state<AdminRole[]>([])
   permissionPolicies = $state<AdminPermissionPolicy[]>([])
   permissionPolicyPage = $state(1)
@@ -60,7 +91,7 @@ export class ManagementStore {
   auditCategory = $state<'system' | 'business' | ''>('')
   auditOutcome = $state<'success' | 'failure' | 'denied' | ''>('')
   auditSeverity = $state<'info' | 'warning' | 'error' | 'critical' | ''>('')
-  auditSortBy = $state<'createdAt' | 'action' | 'resource' | 'category' | 'outcome' | 'severity'>('createdAt')
+  auditSortBy = $state<typeof auditSortKeys[number]>('createdAt')
   auditSortDirection = $state<'asc' | 'desc'>('desc')
   auditStats = $state<{ action: string, count: number }[]>([])
   auditBackupEnabled = $state(false)
@@ -225,22 +256,24 @@ export class ManagementStore {
   }
 
   async queryUsers(): Promise<void> {
-    this.appliedUsersQuery = {
+    await this.loadUsers(1, {
       search: this.usersSearch.trim() || undefined,
       accountStatus: this.usersStatus === 'all'
         ? undefined
         : this.usersStatus,
-    }
-    await this.loadUsers()
+    })
+  }
+
+  async removeUserFilter(key: keyof UserFilters): Promise<void> {
+    if (key === 'search')
+      this.usersSearch = ''
+    else
+      this.usersStatus = 'all'
+    await this.loadUsers(1, { ...this.appliedUsersQuery, [key]: undefined })
   }
 
   async sortUsers(key: string, direction: 'asc' | 'desc'): Promise<void> {
-    const field = ([
-      'username',
-      'email',
-      'accountStatus',
-      'createdAt',
-    ] as const).find(field => field === key)
+    const field = userSortKeys.find(field => field === key)
     if (!field)
       return
     this.usersSortBy = field
@@ -248,16 +281,17 @@ export class ManagementStore {
     await this.loadUsers()
   }
 
-  async loadUsers(page = 1): Promise<void> {
+  async loadUsers(page = 1, filters = this.appliedUsersQuery): Promise<void> {
     await this.load(async (version) => {
       const result = await this.request(() => managementApi.admin.users.list({
         page,
         pageSize: this.pageSize,
-        ...this.appliedUsersQuery,
+        ...filters,
         sortBy: this.usersSortBy,
         sortDirection: this.usersSortDirection,
       }), version)
       if (result?.success && version === this.requestVersion) {
+        this.appliedUsersQuery = filters
         this.users = result.data.items.map(user => ({
           ...user,
           avatarUrl: resolveAvatarUrl(user.avatarUrl),
@@ -316,7 +350,7 @@ export class ManagementStore {
       this.error = m.audit_date_invalid()
       return
     }
-    this.appliedAuditQuery = {
+    await this.loadAudit(1, {
       category: this.auditCategory || undefined,
       outcome: this.auditOutcome || undefined,
       severity: this.auditSeverity || undefined,
@@ -328,19 +362,25 @@ export class ManagementStore {
       endDate: this.auditEndDate
         ? new SvelteDate(`${this.auditEndDate}T23:59:59.999`).toISOString()
         : undefined,
-    }
-    await this.loadAudit()
+    })
+  }
+
+  async removeAuditFilter(key: keyof AuditFilters): Promise<void> {
+    const fields = {
+      category: 'auditCategory',
+      outcome: 'auditOutcome',
+      severity: 'auditSeverity',
+      action: 'auditAction',
+      resource: 'auditResource',
+      startDate: 'auditStartDate',
+      endDate: 'auditEndDate',
+    } as const
+    this[fields[key]] = ''
+    await this.loadAudit(1, { ...this.appliedAuditQuery, [key]: undefined })
   }
 
   async sortAudit(key: string, direction: 'asc' | 'desc'): Promise<void> {
-    const field = ([
-      'createdAt',
-      'action',
-      'resource',
-      'category',
-      'outcome',
-      'severity',
-    ] as const).find(field => field === key)
+    const field = auditSortKeys.find(field => field === key)
     if (!field)
       return
     this.auditSortBy = field
@@ -348,16 +388,17 @@ export class ManagementStore {
     await this.loadAudit()
   }
 
-  async loadAudit(page = 1): Promise<void> {
+  async loadAudit(page = 1, filters = this.appliedAuditQuery): Promise<void> {
     await this.load(async (version) => {
       const result = await this.request(() => managementApi.admin.audit.list({
-        ...this.appliedAuditQuery,
+        ...filters,
         page,
         pageSize: this.pageSize,
         sortBy: this.auditSortBy,
         sortDirection: this.auditSortDirection,
       }), version)
       if (result?.success && version === this.requestVersion) {
+        this.appliedAuditQuery = filters
         this.auditStats = result.data.stats
         this.auditBackupEnabled = result.data.backupEnabled
         this.audit = result.data.items

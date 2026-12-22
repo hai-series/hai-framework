@@ -1,12 +1,107 @@
 <script lang="ts">
+  import type { LogEntry } from '@h-ai/ui'
   import type { AdminAuditLog } from '{{fullstack.contractPackageName}}'
   import type { ManagementStore } from '../stores/management-store.svelte.js'
-  import { Badge, Button, DataTable, FilterBar, FormField, FormLayout, Input, Modal, PageHeader, Pagination, Select } from '@h-ai/ui'
+  import { Button, DataTable, Drawer, FilterBar, FormField, FormLayout, Input, LogViewer, Modal, PageHeader, Pagination, Popover, Select, Tag, ui } from '@h-ai/ui'
   import * as m from '../paraglide/messages.js'
 
   interface Props { store: ManagementStore }
   const { store }: Props = $props()
   let selected = $state<AdminAuditLog | null>(null)
+  // 查询或翻页成功后，勾选范围随当前页一起更新。
+  let selectedKeys = $derived.by(() => {
+    void store.audit
+    return [] as (string | number)[]
+  })
+  let reading = $state<'page' | 'selected' | null>(null)
+  const categories = $derived({
+    system: m.audit_category_system(),
+    business: m.audit_category_business(),
+  })
+  const outcomes = $derived({
+    success: m.audit_success(),
+    failure: m.audit_failure(),
+    denied: m.audit_denied(),
+  })
+  const severities = $derived({
+    info: m.audit_info(),
+    warning: m.audit_warning(),
+    error: m.audit_error(),
+    critical: m.audit_critical(),
+  })
+
+  function options(labels: Record<string, string>) {
+    return [
+      {
+        label: m.audit_all(),
+        value: '',
+      },
+      ...Object.entries(labels).map(([value, label]) => ({ value, label })),
+    ]
+  }
+
+  const applied = $derived(store.appliedAuditQuery)
+  const filters = $derived([
+    {
+      key: 'action',
+      label: m.audit_action(),
+      value: applied.action,
+    },
+    {
+      key: 'resource',
+      label: m.audit_resource(),
+      value: applied.resource,
+    },
+    {
+      key: 'startDate',
+      label: m.audit_start(),
+      value: applied.startDate && store.localDateTime(applied.startDate).slice(0, 10),
+    },
+    {
+      key: 'endDate',
+      label: m.audit_end(),
+      value: applied.endDate && store.localDateTime(applied.endDate).slice(0, 10),
+    },
+    {
+      key: 'category',
+      label: m.audit_category(),
+      value: applied.category && categories[applied.category],
+    },
+    {
+      key: 'outcome',
+      label: m.audit_outcome(),
+      value: applied.outcome && outcomes[applied.outcome],
+    },
+    {
+      key: 'severity',
+      label: m.audit_severity(),
+      value: applied.severity && severities[applied.severity],
+    },
+  ] as const)
+
+  const entries = $derived.by((): LogEntry[] => {
+    if (!reading)
+      return []
+    const keys = new Set(selectedKeys)
+    return store.audit.filter(entry => reading === 'page' || keys.has(entry.id))
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+      .map(entry => ({
+        id: entry.id,
+        time: store.formatDate(entry.createdAt),
+        level: entry.severity === 'critical'
+          ? 'error'
+          : entry.severity ?? 'info',
+        source: entry.resource.split(/[?#]/)[0],
+        message: [
+          entry.action,
+          entry.category && categories[entry.category],
+          entry.outcome && outcomes[entry.outcome],
+          entry.severity === 'critical'
+            ? severities.critical
+            : '',
+        ].filter(Boolean).join(' · '),
+      }))
+  })
   const columns = $derived([
     {
       key: 'createdAt',
@@ -51,23 +146,44 @@
 
 <section class="flex min-h-0 flex-1 flex-col gap-3" data-testid="audit-page">
   <PageHeader title={m.nav_audit()} description={m.audit_description()} class='mb-0 shrink-0'>
-    {#snippet actions()}{#if store.auditBackupEnabled && store.hasPermission('audit:backup')}<Button size='sm' variant='outline' loading={store.saving} onclick={() => void store.backupAudit()} data-testid='audit-backup'>{m.audit_backup_run()}</Button>{/if}{/snippet}
+    {#snippet actions()}
+      <div class='flex flex-wrap items-center gap-2'>
+        <Popover nativeTrigger align='start' ariaLabel={m.audit_stats_title()} triggerClass='btn btn-ghost btn-sm' panelClass='w-80 p-3'>
+          {#snippet triggerContent()}
+            <span class='icon-[tabler--chart-bar] size-4 text-primary' aria-hidden='true'></span>
+            {m.audit_stats_title()}
+            <span class='icon-[tabler--chevron-down] size-4' aria-hidden='true'></span>
+          {/snippet}
+          <p class='mb-2 text-xs text-base-content/75'>{m.audit_stats_hint()}</p>
+          <ul class='max-h-[min(50dvh,25rem)] divide-y divide-base-content/8 overflow-y-auto text-sm'>
+            {#each store.auditStats as stat (stat.action)}
+              <li class='flex items-baseline justify-between gap-2 py-1.5'>
+                <span class='wrap-anywhere'>{stat.action}</span>
+                <span class='font-medium tabular-nums'>{stat.count}</span>
+              </li>
+            {:else}
+              <li>{m.audit_stats_empty()}</li>
+            {/each}
+          </ul>
+        </Popover>
+        <Button size='sm' variant='outline' disabled={!store.audit.length || store.loading} onclick={() => reading = 'page'} data-testid='audit-read-page'>
+          <span class='icon-[tabler--list-details] size-4' aria-hidden='true'></span>
+          {m.audit_read_page()}
+        </Button>
+        {#if store.auditBackupEnabled && store.hasPermission('audit:backup')}
+          <Button size='sm' variant='outline' loading={store.saving} onclick={() => void store.backupAudit()} data-testid='audit-backup'>{m.audit_backup_run()}</Button>
+        {/if}
+      </div>
+    {/snippet}
   </PageHeader>
   {#if store.auditBackupReceipt}<p class='break-all font-mono text-xs' data-testid='audit-backup-receipt'>{store.auditBackupReceipt.key} · {store.auditBackupReceipt.recordCount} · SHA-256: {store.auditBackupReceipt.sha256}</p>{/if}
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-base-content/8 bg-base-100">
-    <form class='shrink-0 border-b border-base-content/8 p-3' onsubmit={(event) => {
+    <form class='max-h-[48dvh] shrink-0 overflow-auto border-b border-base-content/8 p-3' onsubmit={(event) => {
       event.preventDefault()
       void store.queryAudit()
     }}>
-      <FilterBar data-testid='audit-filters' activeCount={[
-store.auditAction,
-store.auditResource,
-store.auditStartDate,
-store.auditEndDate,
-store.auditCategory,
-store.auditOutcome,
-store.auditSeverity,
-].filter(Boolean).length} onreset={() => {
+      <FilterBar data-testid='audit-filters' resultCount={store.auditTotal} activeCount={filters.filter(filter => filter.value).length} onreset={() => {
+        ui.clearTableSort(store.auditPreferencesKey)
         store.auditAction = ''
         store.auditResource = ''
         store.auditStartDate = ''
@@ -79,89 +195,61 @@ store.auditSeverity,
         store.auditSortDirection = 'desc'
         void store.queryAudit()
       }}>
+        {#snippet filterSummary()}
+          {#if selectedKeys.length}
+            <Button size='sm' variant='primary' disabled={store.loading} onclick={() => reading = 'selected'} data-testid='audit-read-selected'>{m.audit_read_selected({ count: selectedKeys.length })}</Button>
+            <Button size='sm' variant='ghost' onclick={() => selectedKeys = []} data-testid='audit-clear-selection'>{m.audit_clear_selection()}</Button>
+          {/if}
+          {#each filters as filter (filter.key)}
+            {#if filter.value}
+              {@const text = `${filter.label} · ${filter.value}`}
+              <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => void store.removeAuditFilter(filter.key)}>
+                <span class='truncate' title={text}>{text}</span>
+              </Tag>
+            {/if}
+          {/each}
+        {/snippet}
         {#snippet leading()}<div class='min-w-0 flex-1'><label class='sr-only' for='audit-action'>{m.audit_action()}</label><Input id='audit-action' size='sm' bind:value={store.auditAction} placeholder={m.audit_action_placeholder()} data-testid='audit-action' /></div>{/snippet}
         {#snippet actions()}<Button type='submit' submitHint size='sm' variant='outline' disabled={store.loading}>{m.search()}</Button>{/snippet}
         <FormLayout columns={2} class='w-full [--hai-form-gap:1rem_1.25rem]' data-testid='audit-advanced'>
           <FormField label={m.audit_resource()}><Input size='sm' id="audit-resource" bind:value={store.auditResource} placeholder={m.audit_resource_placeholder()} data-testid="audit-resource" /></FormField>
           <FormField label={m.audit_start()} for="audit-start"><input id="audit-start" type="date" class="input block h-9 min-w-0 w-full" bind:value={store.auditStartDate} /></FormField>
           <FormField label={m.audit_end()} for="audit-end"><input id="audit-end" type="date" class="input block h-9 min-w-0 w-full" bind:value={store.auditEndDate} /></FormField>
-          <FormField label={m.audit_category()}><Select size='sm' bind:value={store.auditCategory} options={[
-{
-value: '',
-label: m.audit_all(),
-},
-{
-value: 'system',
-label: m.audit_category_system(),
-},
-{
-value: 'business',
-label: m.audit_category_business(),
-},
-]} data-testid='audit-category' /></FormField>
-          <FormField label={m.audit_outcome()}><Select size='sm' bind:value={store.auditOutcome} options={[
-{
-value: '',
-label: m.audit_all(),
-},
-{
-value: 'success',
-label: m.audit_success(),
-},
-{
-value: 'failure',
-label: m.audit_failure(),
-},
-{
-value: 'denied',
-label: m.audit_denied(),
-},
-]} data-testid='audit-outcome' /></FormField>
-          <FormField label={m.audit_severity()}><Select size='sm' bind:value={store.auditSeverity} options={[
-{
-value: '',
-label: m.audit_all(),
-},
-{
-value: 'info',
-label: m.audit_info(),
-},
-{
-value: 'warning',
-label: m.audit_warning(),
-},
-{
-value: 'error',
-label: m.audit_error(),
-},
-{
-value: 'critical',
-label: m.audit_critical(),
-},
-]} data-testid='audit-severity' /></FormField>
+          <FormField label={m.audit_category()}><Select size='sm' bind:value={store.auditCategory} options={options(categories)} data-testid='audit-category' /></FormField>
+          <FormField label={m.audit_outcome()}><Select size='sm' bind:value={store.auditOutcome} options={options(outcomes)} data-testid='audit-outcome' /></FormField>
+          <FormField label={m.audit_severity()}><Select size='sm' bind:value={store.auditSeverity} options={options(severities)} data-testid='audit-severity' /></FormField>
         </FormLayout>
-      <div class='w-full space-y-2'>
-        <p class='text-xs text-base-content/60'>{m.audit_stats_hint()}</p>
-        <div class='flex flex-wrap gap-2'>{#each store.auditStats as stat (stat.action)}<Badge variant='ghost'>{stat.action}: {stat.count}</Badge>{/each}</div>
-      </div>
       </FilterBar>
     </form>
     <div class="flex min-h-32 flex-1 flex-col overflow-auto">
-      <DataTable data={store.audit} {columns} keyField="id" loading={store.loading} striped={false} sortKey={store.auditSortBy} sortDir={store.auditSortDirection} onsort={(key, direction) => void store.sortAudit(key, direction)} class="min-h-0 flex-1 overflow-auto">
+      <DataTable data={store.audit} preferencesKey={store.auditPreferencesKey} selection='multiple' bind:selectedKeys {columns} keyField="id" loading={store.loading} striped={false} sortKey={store.auditSortBy} sortDir={store.auditSortDirection} onsort={(key, direction) => void store.sortAudit(key, direction)} class="min-h-0 flex-1 overflow-auto">
         {#snippet cell(entry, key)}
           {#if key === 'createdAt'}<span class="whitespace-nowrap text-xs">{store.formatDate(entry.createdAt)}</span>
           {:else if key === 'username'}{entry.username || m.audit_system()}
           {:else if key === 'action'}<span class="rounded-md bg-base-200 px-2 py-1 font-mono text-xs">{entry.action}</span>
-          {:else if key === 'category' || key === 'outcome' || key === 'severity'}{entry[key] ?? '—'}
+          {:else if key === 'category'}<span data-audit-category={entry.category}>{entry.category ? categories[entry.category] : '—'}</span>
+          {:else if key === 'outcome'}{entry.outcome ? outcomes[entry.outcome] : '—'}
+          {:else if key === 'severity'}{entry.severity ? severities[entry.severity] : '—'}
           {:else if key === 'resource'}<span class="text-sm">{entry.resource}</span>
           {:else if key === 'ipAddress'}<span class="text-xs text-base-content/55">{entry.ipAddress || '—'}</span>{/if}
         {/snippet}
         {#snippet actions(entry)}<Button size="xs" variant="ghost" onclick={() => { selected = entry }}>{m.details()}</Button>{/snippet}
       </DataTable>
     </div>
-    <div class="mt-auto shrink-0 border-t border-base-content/8 px-3 py-2"><Pagination page={store.auditPage} total={store.auditTotal} pageSize={store.pageSize} onchange={page => void store.loadAudit(page)} /></div>
+    <div class="mt-auto shrink-0 border-t border-base-content/8 px-3 py-2"><Pagination showTotal={false} page={store.auditPage} total={store.auditTotal} pageSize={store.pageSize} onchange={page => void store.loadAudit(page)} /></div>
   </div>
 </section>
+
+<Drawer open={!!reading} onclose={() => reading = null} title={reading === 'selected'
+  ? m.audit_read_selected({ count: entries.length })
+  : m.audit_read_page()} width='56rem'>
+  {#if reading}
+    <div class='flex flex-col gap-3'>
+      <p class='text-sm text-base-content/75'>{m.audit_read_hint({ count: entries.length })}</p>
+      <LogViewer {entries} data-testid='audit-reader' class='h-[calc(100dvh-10rem)] [&_[role=region]]:max-h-none [&_[role=region]]:bg-base-100' />
+    </div>
+  {/if}
+</Drawer>
 
 <Modal open={!!selected} title={m.audit_details()} onclose={() => { selected = null }}>
   {#if selected}
