@@ -11,6 +11,8 @@ import type { DataAttributes } from '../../../types.js'
  * ```
  */
 export interface MetricCardProps extends DataAttributes {
+  /** 标题旁的链接或按钮，加载时隐藏。 */
+  actions?: Snippet
   /** 指标名称，由应用提供翻译。 */
   title: string
   /** 已格式化文本或数值；缺失和非有限数显示占位符，零值正常显示。 */

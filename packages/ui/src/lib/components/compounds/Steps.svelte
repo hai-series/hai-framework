@@ -20,11 +20,13 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, StepsProps } from '../../types.js'
+  import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   const {
     items = [],
     current = 0,
+    selected,
     direction = 'horizontal',
     size = 'md',
     clickable = false,
@@ -48,67 +50,69 @@
     lg: 'step-lg',
   }[size] || '')
 
-  function getStepStatus(index: number): 'completed' | 'current' | 'pending' {
-    if (index < current)
-      return 'completed'
-    if (index === current)
-      return 'current'
-    return 'pending'
-  }
-
-  function getStepClass(index: number) {
-    const status = getStepStatus(index)
-    return cn(
-      stepSizeClass,
-      status === 'completed' && 'step-primary',
-      status === 'current' && 'step-primary',
-      clickable && 'cursor-pointer',
-    )
-  }
-
-  function handleClick(index: number) {
-    if (clickable) {
-      onchange?.(index)
-    }
-  }
+  const labels = $derived({
+    completed: uiM('steps_completed'),
+    current: uiM('steps_current'),
+    pending: uiM('steps_pending'),
+    skipped: uiM('steps_skipped'),
+    failed: uiM('steps_failed'),
+  })
 </script>
 
 <ul {...dataAttributes} class='steps {containerClass}'>
   {#each items as item, index (index)}
-    {#if clickable}
-      <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
-      <li
-        class='step {getStepClass(index)}'
-        data-content={item.icon || (index < current
-          ? '✓'
-          : index + 1)}
-        onclick={() => handleClick(index)}
-        onkeydown={e => e.key === 'Enter' && handleClick(index)}
-        role='button'
-        tabindex='0'
-      >
-        <div class='step-content'>
-          <span class='font-medium'>{item.title}</span>
-          {#if item.description}
-            <span class='text-xs text-base-content/60'>{item.description}</span>
-          {/if}
+    {@const status = item.status ?? (index < current
+      ? 'completed'
+      : index === current
+      ? 'current'
+      : 'pending')}
+    {@const symbol = {
+      completed: '✓',
+      failed: '×',
+      skipped: '–',
+      current: index + 1,
+      pending: index + 1,
+    }[status]}
+    <li
+      class={cn('step', clickable && 'relative', stepSizeClass, (status === 'completed' || status === 'current') && 'step-primary', status === 'failed' && 'step-error')}
+      data-content={item.icon || symbol}
+    >
+      {#snippet content()}
+        <span class='font-medium'>{item.title}</span>
+        {#if item.status}
+          <span class={cn('text-xs', status === 'failed'
+            ? 'text-error'
+            : status === 'current'
+            ? 'text-primary'
+            : 'text-base-content/70')}>{labels[status]}</span>
+        {/if}
+        {#if item.description}
+          <span class='text-xs text-base-content/60'>{item.description}</span>
+        {/if}
+      {/snippet}
+      {#if clickable}
+        <button
+          type='button'
+          class='step-content cursor-pointer after:absolute after:inset-0 after:z-10 rounded-field px-2 py-1 hover:bg-base-200 aria-pressed:bg-primary/10 disabled:cursor-default disabled:opacity-60'
+          disabled={item.disabled}
+          aria-current={status === 'current'
+            ? 'step'
+            : undefined}
+          aria-pressed={selected === undefined
+            ? undefined
+            : selected === index}
+          onclick={() => onchange?.(index)}
+        >
+          {@render content()}
+        </button>
+      {:else}
+        <div class='step-content' aria-current={status === 'current'
+          ? 'step'
+          : undefined}>
+          {@render content()}
         </div>
-      </li>
-    {:else}
-      <li
-        class='step {getStepClass(index)}'
-        data-content={item.icon || (index < current
-          ? '✓'
-          : index + 1)}
-      >
-        <div class='step-content'>
-          <span class='font-medium'>{item.title}</span>
-          {#if item.description}
-            <span class='text-xs text-base-content/60'>{item.description}</span>
-          {/if}
-        </div>
-      </li>
-    {/if}
+      {/if}
+    </li>
   {/each}
 </ul>
 
@@ -119,21 +123,9 @@
     align-items: flex-start;
     text-align: left;
   }
-
-  .step[role='button']:hover::after,
-  .step[role='button']:hover>.step-icon {
-    background-color: color-mix(in oklab, var(--step-bg) 78%, var(--color-base-100));
-    border-color: color-mix(in oklab, var(--step-bg) 78%, var(--color-base-100));
-  }
-
   .steps:not(.steps-vertical) .step-content {
     align-self: start;
   }
-
-  .step[role='button']:hover .step-content>span {
-    color: var(--color-primary);
-  }
-
   .steps-vertical .step-content {
     margin-left: 0.5rem;
   }

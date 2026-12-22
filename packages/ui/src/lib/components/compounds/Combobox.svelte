@@ -26,6 +26,7 @@
   ```
 -->
 <script lang='ts'>
+  import type { Snippet } from 'svelte'
   import type { DataAttributes, FormText, Size } from '../../types.js'
   import { Combobox } from 'bits-ui'
   import { getFormFieldContext } from '../../internal/form-context.js'
@@ -80,6 +81,12 @@
     value?: string | string[]
     /** 是否多选模式 */
     multiple?: boolean
+    /** 自定义选项内容，选择和键盘操作仍由列表项处理。 */
+    option?: Snippet<[Option, boolean]>
+    /** 替换多选标签，提供所有选中项。 */
+    summary?: Snippet<[Option[]]>
+    /** 多选模式保留的标签数，超出部分用数量表示。 */
+    maxVisibleTags?: number
     /** 输入框占位符 */
     placeholder?: string
     /** 尺寸 */
@@ -100,6 +107,9 @@
     options,
     value = $bindable(),
     multiple = false,
+    option,
+    summary,
+    maxVisibleTags,
     placeholder = '',
     size = 'md',
     disabled = false,
@@ -171,7 +181,11 @@
       : [],
   )
 
-  /** 多选模式：提供给 Combobox.Root 的类型安全值 */
+  /** 仅限制标签展示数量，搜索和选择仍使用完整选项。 */
+  const visibleTags = $derived(maxVisibleTags === undefined
+    ? selectedOptions
+    : selectedOptions.slice(0, Math.max(0, maxVisibleTags)))
+  /** 多选模式下传给 Combobox.Root 的值。 */
   const multiVal = $derived(Array.isArray(value)
     ? value as string[]
     : [])
@@ -271,21 +285,37 @@
             controlStateClass,
           )}
         >
-          {#each selectedOptions as opt (opt.value)}
-            <span class='inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-sm text-primary'>
-              <span class='truncate max-w-32'>{opt.label}</span>
-              {#if !disabled}
-                <BareButton
-                  type='button'
-                  class='rounded p-0.5 transition-colors hover:bg-primary/20'
-                  onclick={(e: MouseEvent) => removeItem(opt.value, e)}
-                  ariaLabel="{uiM('combobox_remove')} {opt.label}"
-                >
-                  <span class='icon-[tabler--x] size-3'></span>
-                </BareButton>
-              {/if}
-            </span>
-          {/each}
+          {#if summary && selectedOptions.length}
+            {@render summary(selectedOptions)}
+          {:else}
+            {#each visibleTags as opt (opt.value)}
+              <span class='inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-sm text-primary'>
+                <span class='truncate max-w-32'>{opt.label}</span>
+                {#if !disabled}
+                  <BareButton
+                    type='button'
+                    class='rounded p-0.5 transition-colors hover:bg-primary/20'
+                    onclick={(e: MouseEvent) => removeItem(opt.value, e)}
+                    ariaLabel="{uiM('combobox_remove')} {opt.label}"
+                  >
+                    <span class='icon-[tabler--x] size-3'></span>
+                  </BareButton>
+                {/if}
+              </span>
+            {/each}
+            {#if visibleTags.length < selectedOptions.length}
+              <span class='rounded bg-base-200 px-2 py-1 text-xs tabular-nums'>+{selectedOptions.length - visibleTags.length}</span>
+            {/if}
+          {/if}
+          {#if !disabled && (summary || maxVisibleTags !== undefined) && multiVal.length}
+            <BareButton type='button' ariaLabel={uiM('table_clear')} class='btn btn-xs btn-ghost btn-square' onclick={(event) => {
+              event.stopPropagation()
+              handleMultiValueChange([])
+              inputRef?.focus()
+            }}>
+              <span class='icon-[tabler--x] size-4'></span>
+            </BareButton>
+          {/if}
 
           <Combobox.Input
             id={field?.controlId}
@@ -346,9 +376,13 @@
                     {/if}
                   </span>
                   <div class='flex-1 min-w-0'>
-                    <span>{opt.label}</span>
-                    {#if opt.description}
-                      <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                    {#if option}
+                      {@render option(opt, selected)}
+                    {:else}
+                      <span>{opt.label}</span>
+                      {#if opt.description}
+                        <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                      {/if}
                     {/if}
                   </div>
                 {/snippet}
@@ -426,9 +460,13 @@
                     {/if}
                   </span>
                   <div class='flex-1 min-w-0'>
-                    <span>{opt.label}</span>
-                    {#if opt.description}
-                      <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                    {#if option}
+                      {@render option(opt, selected)}
+                    {:else}
+                      <span>{opt.label}</span>
+                      {#if opt.description}
+                        <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                      {/if}
                     {/if}
                   </div>
                 {/snippet}

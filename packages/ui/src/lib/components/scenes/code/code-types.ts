@@ -346,6 +346,10 @@ export interface CodeWorkspaceActionContext extends CodeWorkspaceSelectionContex
 export interface CodeWorkspaceProps {
   source: CodeWorkspaceSource
   initialFile?: CodeWorkspaceFileNode
+  /** 外部定位请求，传入新对象可重复定位同一位置。首次传入时优先于 initialFile。 */
+  target?: CodeWorkspaceSearchHit
+  /** 当前文件或定位范围变化，未加载文件或未定位时对应参数为 null。 */
+  onlocationchange?: (file: CodeWorkspaceFile | null, range: CodeWorkspaceRange | null) => void
   initialAncestors?: readonly CodeWorkspaceFolder[]
   options?: CodeWorkspaceDisplay
   theme?: CodeWorkspaceTheme

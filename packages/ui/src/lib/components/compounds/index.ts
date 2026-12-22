@@ -58,6 +58,8 @@ export { default as FormLayout } from './FormLayout.svelte'
 export { default as InfiniteScroll } from './InfiniteScroll.svelte'
 // JSON 树查看器（可折叠、复制、主题自适应）
 export { default as JsonViewer } from './JsonViewer.svelte'
+export { default as LogViewer } from './LogViewer.svelte'
+export { default as MasterDetail } from './MasterDetail.svelte'
 // MessageBox 命令式弹框（类似 ElementUI MessageBox）
 export { default as MessageBoxContainer } from './MessageBoxContainer.svelte'
 export { default as MessageBoxDialog } from './MessageBoxDialog.svelte'
@@ -73,8 +75,8 @@ export { default as PullRefresh } from './PullRefresh.svelte'
 export { default as Result } from './Result.svelte'
 // 安全区域包裹
 export { default as SafeArea } from './SafeArea.svelte'
-
 export type { ScheduleInputConfig } from './schedule-input-config.js'
+
 // 日期时间与高级 Cron 调度输入
 export { default as ScheduleInput } from './ScheduleInput.svelte'
 export { default as Skeleton } from './Skeleton.svelte'
@@ -92,6 +94,7 @@ export { default as Timeline } from './Timeline.svelte'
 // Toast（统一使用 store 驱动模式）
 export { default as ToastContainer } from './ToastContainer.svelte'
 export { default as Tooltip } from './Tooltip.svelte'
+export { default as TreeView } from './TreeView.svelte'
 
 /**
  * 此组件子路径提供的运行工具。

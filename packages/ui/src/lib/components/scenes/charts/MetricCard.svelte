@@ -15,7 +15,7 @@
   import { cn, getDataAttributes } from '../../../utils.js'
   import Card from '../../compounds/Card.svelte'
 
-  const { title, value, unit = '', trend, trendLabel = '', trendTone = 'neutral', description = '', loading = false, children, class: className = '', ...restProps }: MetricCardProps = $props()
+  const { title, actions, value, unit = '', trend, trendLabel = '', trendTone = 'neutral', description = '', loading = false, children, class: className = '', ...restProps }: MetricCardProps = $props()
   const hasValue = $derived(value != null && (typeof value !== 'number' || Number.isFinite(value)))
   const hasTrend = $derived(typeof trend === 'number' && Number.isFinite(trend))
   const direction = $derived((trend ?? 0) > 0
@@ -34,7 +34,10 @@
 
 <Card {...getDataAttributes(restProps)} class={cn('hai-metric-card min-w-0', className)} shadow={false}>
   <div aria-busy={loading} class='flex min-w-0 flex-col gap-2'>
-    <h2 class='text-sm font-medium text-base-content/80'>{title}</h2>
+    <div class='flex min-w-0 items-center justify-between gap-2'>
+      <h2 class='min-w-0 text-sm font-medium text-base-content/80 [overflow-wrap:anywhere]'>{title}</h2>
+      {#if actions && !loading}{@render actions()}{/if}
+    </div>
     {#if loading}
       <div role='status' aria-label={uiM('chart_loading')} class='skeleton h-9 w-32'></div>
     {:else}

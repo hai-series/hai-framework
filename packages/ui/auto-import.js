@@ -54,6 +54,8 @@ const UI_COMPONENTS = new Set([
   'FormLayout',
   'InfiniteScroll',
   'JsonViewer',
+  'LogViewer',
+  'MasterDetail',
   'MessageContainer',
   'MessageBoxContainer',
   'MessageBoxDialog',
@@ -76,6 +78,7 @@ const UI_COMPONENTS = new Set([
   'Timeline',
   'ToastContainer',
   'Tooltip',
+  'TreeView',
   // scenes - app
   'FeedbackDetail',
   'FeedbackForm',

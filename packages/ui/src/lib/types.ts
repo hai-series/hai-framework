@@ -1084,6 +1084,8 @@ export interface AvatarProps extends DataAttributes {
  * ```
  */
 export interface DropdownItem {
+  /** 菜单项末端说明，例如导出范围内的记录数。 */
+  suffix?: string
   /** 唯一标识 */
   key: string
   /** 显示文本 */
@@ -1502,6 +1504,10 @@ export interface TagInputProps extends DataAttributes {
  * ```
  */
 export interface StepItem {
+  /** 单步状态，省略时根据 current 推算。 */
+  status?: 'completed' | 'current' | 'pending' | 'failed' | 'skipped'
+  /** 禁止跳转到此步。 */
+  disabled?: boolean
   /** 标题 */
   title: string
   /** 描述 */
@@ -1524,6 +1530,8 @@ export interface StepItem {
  * ```
  */
 export interface StepsProps extends DataAttributes {
+  /** 正在查阅的步骤下标，从零开始，与 current 运行位置独立。 */
+  selected?: number
   /** 步骤列表 */
   items?: StepItem[]
   /** 当前步骤 */
@@ -1592,6 +1600,16 @@ export interface IconButtonProps extends DataAttributes {
  * ```
  */
 export interface PopoverProps extends DataAttributes {
+  /** 沿触发器边缘对齐，默认居中。 */
+  align?: 'start' | 'center' | 'end'
+  /** 面板样式，可设置宽度和内边距。 */
+  panelClass?: string
+  /** 使用原生按钮作为触发器，triggerContent 此时只放非交互内容。 */
+  nativeTrigger?: boolean
+  /** 原生按钮的样式。 */
+  triggerClass?: string
+  /** 为弹出面板提供可访问名称。 */
+  ariaLabel?: string
   /** 是否打开 */
   open?: boolean
   /** 位置 */
@@ -1707,4 +1725,48 @@ export interface MessageOptions {
   duration?: number
   /** 是否可手动关闭，默认 true；与 Toast 共用队列。 */
   closable?: boolean
+}
+
+/**
+ * TreeView 目录项，父节点和叶节点使用同一套唯一标识。
+ *
+ * @example
+ * ```ts
+ * import type { TreeNode } from '@h-ai/ui'
+ * const root: TreeNode = { id: 'src', label: 'src', children: [{ id: 'lib', label: 'lib' }] }
+ * ```
+ */
+export interface TreeNode {
+  /** 全树唯一标识。 */
+  id: string
+  /** 展示名称。 */
+  label: string
+  /** 参与搜索的辅助说明。 */
+  description?: string
+  /** 下级目录。 */
+  children?: TreeNode[]
+}
+
+/**
+ * LogViewer 的纯文本日志，按时间从早到晚传入。
+ *
+ * @example
+ * ```ts
+ * import type { LogEntry } from '@h-ai/ui'
+ * const entry: LogEntry = { id: '1', level: 'info', message: 'Ready' }
+ * ```
+ */
+export interface LogEntry {
+  /** 列表内唯一标识。 */
+  id: string
+  /** 日志级别。 */
+  level: 'info' | 'warning' | 'error'
+  /** 经宿主脱敏的正文。 */
+  message: string
+  /** 已格式化的时间。 */
+  time?: string
+  /** 执行来源。 */
+  source?: string
+  /** 尝试次数。 */
+  attempt?: number
 }

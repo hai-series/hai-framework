@@ -229,7 +229,8 @@
 }}>
   <input {id} type='checkbox' class='drawer-toggle' tabindex='-1' aria-hidden='true' bind:checked={open} />
 
-  <div class={sideClass} inert={!open}>
+  <!-- 展开时立即允许聚焦，避免 visibility 的过渡延迟让 Esc 落到抽屉外。面板仍保留滑入动画。 -->
+  <div class={sideClass} inert={!open} style:transition-property={open ? 'opacity' : undefined}>
     <button
       type='button'
       tabindex='-1'

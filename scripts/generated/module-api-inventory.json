@@ -37109,6 +37109,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogEntry",
+              "kind": "type",
+              "declaration": "LogEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "LoginForm",
               "kind": "value+type",
               "declaration": "LoginForm",
@@ -37125,6 +37131,12 @@
               "kind": "type",
               "declaration": "LoginFormProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MarkdownBlockStyleKind",
@@ -37245,6 +37257,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxAction",
@@ -37947,6 +37965,18 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeNode",
+              "kind": "type",
+              "declaration": "TreeNode",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",
@@ -39333,6 +39363,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogEntry",
+              "kind": "type",
+              "declaration": "LogEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "LoginForm",
               "kind": "value+type",
               "declaration": "LoginForm",
@@ -39349,6 +39385,12 @@
               "kind": "type",
               "declaration": "LoginFormProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MarkdownBlockStyleKind",
@@ -39469,6 +39511,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxAction",
@@ -40171,6 +40219,18 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeNode",
+              "kind": "type",
+              "declaration": "TreeNode",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",
@@ -41557,6 +41617,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogEntry",
+              "kind": "type",
+              "declaration": "LogEntry",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "LoginForm",
               "kind": "value+type",
               "declaration": "LoginForm",
@@ -41573,6 +41639,12 @@
               "kind": "type",
               "declaration": "LoginFormProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MarkdownBlockStyleKind",
@@ -41693,6 +41765,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxAction",
@@ -42395,6 +42473,18 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeNode",
+              "kind": "type",
+              "declaration": "TreeNode",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",
@@ -43179,6 +43269,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MessageBoxContainer",
               "kind": "value+type",
               "declaration": "MessageBoxContainer",
@@ -43314,6 +43416,12 @@
               "name": "Tooltip",
               "kind": "value+type",
               "declaration": "Tooltip",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -43525,6 +43633,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MessageBoxContainer",
               "kind": "value+type",
               "declaration": "MessageBoxContainer",
@@ -43660,6 +43780,12 @@
               "name": "Tooltip",
               "kind": "value+type",
               "declaration": "Tooltip",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -43871,6 +43997,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MessageBoxContainer",
               "kind": "value+type",
               "declaration": "MessageBoxContainer",
@@ -44006,6 +44144,12 @@
               "name": "Tooltip",
               "kind": "value+type",
               "declaration": "Tooltip",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -45117,6 +45261,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MarkdownBlockStyleKind",
               "kind": "type",
               "declaration": "MarkdownBlockStyleKind",
@@ -45235,6 +45385,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxContainer",
@@ -45673,6 +45829,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",
@@ -46789,6 +46951,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MarkdownBlockStyleKind",
               "kind": "type",
               "declaration": "MarkdownBlockStyleKind",
@@ -46907,6 +47075,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxContainer",
@@ -47345,6 +47519,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",
@@ -48461,6 +48641,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "LogViewer",
+              "kind": "value+type",
+              "declaration": "LogViewer",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "MarkdownBlockStyleKind",
               "kind": "type",
               "declaration": "MarkdownBlockStyleKind",
@@ -48579,6 +48765,12 @@
               "kind": "type",
               "declaration": "MarkdownToolbarDownloadAction",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MasterDetail",
+              "kind": "value+type",
+              "declaration": "MasterDetail",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "MessageBoxContainer",
@@ -49017,6 +49209,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "TreeView",
+              "kind": "value+type",
+              "declaration": "TreeView",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "ui",

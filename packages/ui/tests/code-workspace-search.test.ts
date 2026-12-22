@@ -79,3 +79,48 @@ it('搜索分页及重试均使用同一个数据源实例和游标', async () =
     vi.unstubAllGlobals()
   }
 })
+
+it('外部定位优先于初始文件，版本不符时不向宿主报告旧范围', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  const target = document.body.appendChild(document.createElement('div'))
+  const source = {
+    listChildren: () => [],
+    readFile: vi.fn(() => ({ text: 'Ready', version: 'v2' })),
+  }
+  const onlocationchange = vi.fn()
+  const component = mount(CodeWorkspace, {
+    target,
+    props: {
+      source,
+      onlocationchange,
+      initialFile: { kind: 'file', id: 'a', name: 'a.ts' },
+      target: {
+        node: {
+          kind: 'file',
+          id: 'b',
+          name: 'b.ts',
+          version: 'v1',
+        },
+        range: {
+          startLine: 1,
+          startColumn: 1,
+          endLine: 1,
+          endColumn: 5,
+        },
+      },
+    },
+  })
+  try {
+    flushSync()
+    await vi.waitFor(() => expect(target.textContent).toContain(uiM('code_staleLocation')))
+    expect(source.readFile).toHaveBeenCalledOnce()
+    expect(onlocationchange).toHaveBeenLastCalledWith(expect.objectContaining({ version: 'v2' }), null)
+    flushSync(() => target.querySelector<HTMLButtonElement>('.close-tab')!.click())
+    expect(onlocationchange).toHaveBeenLastCalledWith(null, null)
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+    vi.unstubAllGlobals()
+  }
+})

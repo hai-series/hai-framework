@@ -106,6 +106,7 @@
     <span>{item.icon}</span>
   {/if}
   {item.label}
+  {#if item.suffix}<span class='ml-auto pl-3 text-xs tabular-nums text-base-content/65'>{item.suffix}</span>{/if}
 {/snippet}
 
 <div

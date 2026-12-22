@@ -110,6 +110,8 @@
   const {
     source,
     initialFile,
+    target: externalTarget,
+    onlocationchange,
     initialAncestors = [],
     options = {},
     theme = 'inherit',
@@ -143,7 +145,7 @@
   let search = $state<ReturnType<typeof CodeWorkspaceSearch>>()
   let tabs = $state.raw<Tab[]>([])
   let activeKey = $state<string>()
-  let selectionSnapshot = $state.raw<{ file: CodeWorkspaceFile, selection: CodeWorkspaceSelection }>()
+  let selectionSnapshot = $state.raw<{ file: CodeWorkspaceFile, selection: CodeWorkspaceSelection | null, request?: number }>()
   let location = $state.raw<Location>()
   let reveal = $state.raw<{ ancestors: readonly CodeWorkspaceFolder[], focus?: boolean, request: number }>()
   let request = 0
@@ -215,7 +217,7 @@
       location = undefined
       reveal = undefined
       mode = null
-      if (initialFile)
+      if (initialFile && !externalTarget)
         openFile(initialFile, initialAncestors, undefined, current)
     })
     return () => {
@@ -279,6 +281,23 @@
         reads.delete(tab.key)
     }
   }
+
+  // 仅新请求或数据源变更触发定位，切换标签不会重新打开上一次目标。
+  $effect(() => {
+    const requested = externalTarget
+    const current = source
+    if (requested)
+      untrack(() => openFile(requested.node, requested.ancestors, requested.range, current))
+  })
+
+  $effect(() => {
+    const file = activeFile
+    // 编辑器已经处理本次定位后，清空选区也必须同步给宿主。
+    const range = selectionSnapshot?.file === file && selectionSnapshot?.request === navigation?.request
+      ? selection?.range ?? null
+      : navigation?.range ?? null
+    untrack(() => onlocationchange?.(file ?? null, range))
+  })
 
   function revealAncestors(ancestors: readonly CodeWorkspaceFolder[], focus = false) {
     reveal = ancestors.length || focus
@@ -521,8 +540,8 @@
   }
 
   function onSelection(next: CodeWorkspaceSelection | null) {
-    selectionSnapshot = next && editorFile
-      ? { file: editorFile, selection: next }
+    selectionSnapshot = editorFile
+      ? { file: editorFile, selection: next, request: navigation?.request }
       : undefined
   }
 </script>
