@@ -200,6 +200,8 @@ Every process must start Runner before it can submit or query; processes that on
 | `runner.register(kind, handler)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Registering the same kind twice on one instance returns `CONFLICT`, and an instance holds at most 100 kinds. On an `executor: false` node the call succeeds but has no effect, and the returned unregister function does nothing | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | Stop claiming, cancel the node's running jobs, and wait for cleanup | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. Retries temporary failures when writing final states. Returns `CLEANUP_UNCONFIRMED` if local cleanup or outstanding finalization cannot be confirmed within the deadline. Keep the database open to retry shutdown or reconcile `unknown` jobs | `await runner.close()` |
 
+After local work drains, a failed heartbeat removal logs the `nodeId`, error code and trace ID. The old heartbeat expires naturally. Handle unconfirmed resource cleanup separately through `CLEANUP_UNCONFIRMED`.
+
 ##### Handler context fields
 
 The second argument of `handler(input, context)` describes this execution. `emit` is in [Submit jobs](#tasks) and `start` is in [Container execution](#containers); the remaining fields are below.

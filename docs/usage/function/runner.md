@@ -203,6 +203,8 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | `runner.register(kind, handler)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 的节点调用会成功但不会生效，返回的注销函数什么也不做 | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。重试暂时性终态写入失败。期限内无法确认本地清理或待写终态时返回 `CLEANUP_UNCONFIRMED`。保留数据库连接以重试关闭或核验 `unknown` 任务 | `await runner.close()` |
 
+本地执行已排空后，注销节点心跳失败会记录 `nodeId`、错误码和追踪编号。旧心跳到期后自然失效。资源清理仍未确认时，继续按 `CLEANUP_UNCONFIRMED` 处理。
+
 ##### 处理器上下文字段
 
 `handler(input, context)` 的第二个参数描述当前这次执行。`emit` 在[提交任务](#tasks)一节、`start` 在[容器执行](#containers)一节，其余字段见下表。

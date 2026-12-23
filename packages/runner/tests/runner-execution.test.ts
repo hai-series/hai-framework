@@ -34,6 +34,34 @@ afterEach(async () => {
 })
 
 describe('managed execution', () => {
+  it.each([false, true])('注销心跳失败保留可关联的告警，不阻塞已排空的执行器关闭（抛错 %s）', async (throws) => {
+    expect((await runner.init({ nodeId: 'retiring' })).success).toBe(true)
+    const execute = reldb.sql.execute.bind(reldb.sql)
+    const spy = vi.spyOn(reldb.sql, 'execute').mockImplementation((sql, params) => {
+      if (sql.includes('DELETE FROM hai_runner_nodes WHERE generation =')) {
+        if (throws)
+          return Promise.reject(new Error('offline'))
+        return Promise.resolve(core.err({ code: 'test:retire', message: 'offline', traceId: 'retire-01' }))
+      }
+      return execute(sql, params)
+    })
+    const observer = vi.fn()
+    const stop = core.logger.observe(observer)
+    try {
+      expect((await runner.close()).success).toBe(true)
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+        level: 'warn',
+        context: expect.objectContaining(throws
+          ? { nodeId: 'retiring' }
+          : { nodeId: 'retiring', errorCode: 'test:retire', traceId: 'retire-01' }),
+      }))
+    }
+    finally {
+      spy.mockRestore()
+      stop()
+    }
+  })
+
   it('isolates a replacement from a lost settlement acknowledgement on the same executor', async () => {
     expect((await runner.init({ nodeId: 'alpha', leaseMs: 1000, pollMs: 20 })).success).toBe(true)
     const request = {

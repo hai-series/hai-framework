@@ -200,6 +200,8 @@ Runner の機能は次の 8 項目で引けます。各項目は、解決する�
 | `runner.register(kind, handler)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。同じインスタンスで同じ種別を二重登録すると `CONFLICT`。1 インスタンスで登録できる種別は最大 100 件。`executor: false` のノードでは呼び出しは成功するが効果はなく、返る解除関数は何もしない | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | 取得を停止し、このノードで実行中のジョブをキャンセルして後処理を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。一時的な終状態の書き込み失敗は再試行。期限内にローカルの後処理や終状態を確認できない場合は `CLEANUP_UNCONFIRMED`。終了処理の再試行や `unknown` の照合に備え、データベース接続は開いたままにする | `await runner.close()` |
 
+ローカル処理の終了後にハートビートを削除できなかった場合、`nodeId`、エラーコード、追跡番号を記録します。古いハートビートは期限切れになります。リソース解放が未確認の場合は `CLEANUP_UNCONFIRMED` に従います。
+
 ##### ハンドラーのコンテキスト項目
 
 `handler(input, context)` の第 2 引数は、この実行の情報を提供します。`emit` は[ジョブの投入](#tasks)、`start` は[コンテナー実行](#containers)の節にあり、残りの項目を以下に示します。

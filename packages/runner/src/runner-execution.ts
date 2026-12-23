@@ -669,8 +669,22 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     if (pendingCleanup.size || pendingFinalizations.size)
       return false
     // 心跳注销也受关闭期限约束。数据库异常时旧心跳仍会自然过期。
-    if (runtime.config?.executor)
-      await runtime.store?.retireNode()
+    if (runtime.config?.executor && runtime.store) {
+      const nodeId = runtime.config.nodeId
+      try {
+        const retired = await runtime.store.retireNode()
+        if (!retired.success) {
+          logger.warn('Node retirement failed, heartbeat will expire', {
+            nodeId,
+            errorCode: retired.error.code,
+            traceId: retired.error.traceId,
+          })
+        }
+      }
+      catch {
+        logger.warn('Node retirement threw, heartbeat will expire', { nodeId })
+      }
+    }
     return true
   }
 
