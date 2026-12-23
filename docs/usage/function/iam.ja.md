@@ -19,6 +19,7 @@ IAM は Node.js サーバーで認証し、セッションを発行して現在�
 | `@h-ai/cache` | セッション、ログイン失敗回数、ワンタイムコード、チケットを管理します。 | 必須です。 | `iam.init()` の前に初期化します。 |
 | `@h-ai/core` | ログ、エラー、リクエストのコンテキストを提供します。 | IAM と一緒にインストールされます。 | ログ設定や共通設定を使う場合は先に Core を設定します。 |
 | `@h-ai/crypto` | パスワードのハッシュ化などの暗号機能を提供します。 | IAM と一緒にインストールされます。 | `iam.init()` は初期化済みの Crypto を再利用し、必要に応じて初期化します。 |
+| `@h-ai/credential` | LDAP バインドまたは OAuth2 クライアント用の認証情報を取得します。 | IAM と共にインストールされます。`credentialRef` を使う場合は[鍵の設定](../configuration/credential.ja.md#first-key)が必要です。 | 初期化済みのモジュールを再利用します。鍵がある場合は IAM が初期化と終了を担当できます。 |
 | `@h-ai/audit` | IAM のセキュリティイベントを収集します。 | IAM と一緒にインストールされます。監査収集を有効にしたアプリで使います。 | 先に `capture` を有効にして Audit を起動し、その後 IAM を起動します。終了時は IAM を先に閉じます。 |
 | `@h-ai/reach` | 標準テンプレートで確認コード、パスワード再設定、初回設定の招待を送信します。 | Reach で送信する場合にインストールします。アプリ独自の送信コールバックも使えます。 | Reach を初期化してから `iam.init({ ...config, reach })` に渡します。 |
 | LDAP ディレクトリと `ldapts` | ディレクトリに接続して LDAP サインインを行います。 | LDAP を使う場合は接続可能なディレクトリが必要です。標準クライアントを使う場合は `ldapts` をインストールします。 | IAM の初期化時に接続設定を渡します。独自クライアントを使う場合は `ldapClientFactory` を渡します。 |
@@ -115,6 +116,7 @@ else {
 | `iam.isInitialized` | 認証サービスの準備状態を確認 | 読み取り専用プロパティ、引数なし | `boolean` | `iam.isInitialized` |
 | `iam.isRegisterEnabled` | 登録の設定を読む | 読み取り専用 | `boolean` | [`iam.isRegisterEnabled`](#users) |
 | `iam.auth` | 認証操作 | 読み取り専用 | `AuthnOperations` | [`iam.auth`](#authentication) |
+| `iam.providers` | 外部認証プロバイダーの管理 | 読み取り専用 | `ProviderOperations` | [`iam.providers`](#provider-management) |
 | `iam.user` | アカウント操作 | 読み取り専用 | `UserOperations` | [`iam.user`](#users) |
 | `iam.authz` | 認可操作 | 読み取り専用 | `AuthzOperations` | [`iam.authz`](#authorization) |
 | `iam.session` | セッション操作 | 読み取り専用 | `SessionOperations` | [`iam.session`](#sessions) |
@@ -125,7 +127,7 @@ else {
 
 | 型または項目 | 値と動作 |
 | --- | --- |
-| `IamConfigInput` | `IamConfigSchema` が受け付ける既定値省略可能な設定を渡します。`reach`、`ldapClientFactory`、`ldapSyncUser`、送信コールバックを追加できます。 |
+| `IamConfigInput` | `IamConfigSchema` が受け付ける既定値省略可能な設定を渡します。`reach`、`ldapClientFactory`、送信コールバックを追加できます。 |
 | `IamPublicConfig` | ログイン、登録、チャレンジ、パスワード、再設定、再認証、規約、画面の公開項目。再認証が有効な場合、`getPublicConfig()` はファイルとデータベースのルールを統合します。 |
 | `config / publicConfig / isRegisterEnabled` | 最初の二項目は初期化前に `null` です。登録フラグは初期化前に真を返すため、先に初期化状態を確認します。`config` は機密項目を除いたサーバー向け設定です。 |
 
@@ -137,7 +139,6 @@ else {
 | --- | --- | --- |
 | `reach?` | `ReachFunctions` | Reach の追加、初期化、終了はアプリケーションが担当します。IAM は初期化済みのインスタンスでテンプレートを選び、明示したコールバックを優先します。どちらも利用できなければ対応する通知は利用できません。 |
 | `ldapClientFactory?` | `(config: LdapConfig) => Promise<HaiResult<LdapClient>>` | LDAP が有効で省略した場合は、アプリケーションが追加した `ldapts` の既定クライアントを使います。独自ファクトリーは `bind`、`search`、`unbind` を持つクライアントを返し、失敗は `HaiResult` で返します。 |
-| `ldapSyncUser?` | `boolean` | 既定の `true` ではローカル作成とプロフィール同期が有効です。`false` では、既存の紐付けがありログイン可能なアカウントだけを受け付けます。 |
 | `onPasswordResetRequest?` | `(user: User, token: string, context: IamNotificationContext) => Promise<void>` | メールまたは SMS で再設定トークンを送信します。初期パスワード設定の招待にも使います。省略時は Reach の再設定テンプレートで実装できます。 |
 | `onOtpSendEmail?` | `(email: string, code: string, context: IamNotificationContext) => Promise<void>` | メールの確認コードを送信します。省略時は Reach の `otp_email` テンプレートで実装できます。 |
 | `onOtpSendSms?` | `(phone: string, code: string, context: IamNotificationContext) => Promise<void>` | SMS の確認コードを送信します。省略時は Reach の `otp_sms` テンプレートで実装できます。 |
@@ -172,7 +173,6 @@ async function publicSignInPolicy() {
 | --- | --- | --- | --- | --- |
 | `iam.auth.login(credentials, context?)` | パスワード認証でセッションを作成 | `credentials: PasswordCredentials`、`context?: AuthRequestContext` · パスワード認証情報を渡し、ホスト情報で認証ポリシーと追跡を補う · [オブジェクト引数](#authentication-arguments) | `AuthResult` | `await iam.auth.login({ identifier, password })` |
 | `iam.auth.loginWithOtp(credentials, context?)` | ワンタイムコードで認証 | `credentials: OtpCredentials`、`context?: AuthRequestContext` · 識別子とワンタイムコード、ポリシーと追跡用のホスト情報 · [オブジェクト引数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithOtp({ identifier, code })` |
-| `iam.auth.loginWithLdap(credentials, context?)` | ディレクトリーで認証 | `credentials: LdapCredentials`、`context?: AuthRequestContext` · ディレクトリの認証情報と、ポリシーや追跡用のホスト情報 · [オブジェクト引数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithLdap({ username, password })` |
 | `iam.auth.loginWithApiKey(credentials, context?)` | API キーでスコープ付きセッションを作成 | `credentials: ApiKeyCredentials`、`context?: AuthRequestContext` · 発行済みのキーと、ポリシーや追跡用のホスト情報 · [オブジェクト引数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithApiKey({ key: rawKey })` |
 | `iam.auth.registerAndLogin(options, context?)` | 登録後に許可されたセッションを作成 | `options: RegisterOptions` 登録するアカウント、パスワード、プロフィールを指定します。`context` は新規セッションの端末とリクエスト情報です · [オブジェクト引数](#users-arguments) · `context?: AuthRequestContext` · [オブジェクト引数](#authentication-arguments) | `AuthResult` | `await iam.auth.registerAndLogin({ username, password })` |
 | `iam.auth.createCaptcha(input)` | 操作に対応するチャレンジを作成 | `input: { operation: CaptchaOperation }` は必須。`login`、`register`、`sendOtp`、`passwordReset`、`renewPassword` のいずれかを指定 | `IamCaptchaChallenge` | `await iam.auth.createCaptcha({ operation: 'login' })` |
@@ -259,46 +259,6 @@ async function submitPassword(identifier: string, password: string, id: string, 
 }
 ```
 
-#### 利用例：企業ディレクトリのアカウントでログインする
-
-`login.ldap` を有効にし、接続先、検索ベース、`directoryId` と不変の識別属性を指定します。既定クライアントには `pnpm add ldapts` が必要です。独自クライアントは `ldapClientFactory` を渡します。LDAPS または `useTls: true` の StartTLS を利用します。OpenLDAP の例は `entryUUID`、Active Directory の例は `objectGUID` です。紐付いたエントリーの名称変更後も IAM ユーザー ID は変わりません。`ldapSyncUser: false` では既存の紐付けが必須です。競合する紐付けや複数一致は拒否されます。
-
-[ディレクトリ設定](../configuration/iam.ja.md#ldap)
-
-```ts
-import { core } from '@h-ai/core'
-import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
-
-async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {
-  const login = await iam.auth.loginWithLdap(credentials, context)
-  if (!login.success) return login
-  return core.ok({ userId: login.data.user.id, tokens: login.data.tokens })
-}
-```
-
-<a id="ldap-identity-migration"></a>
-
-#### 利用例：既存アカウントを確認済みのディレクトリエントリーに紐付ける
-
-LDAP ログインを一時停止します。ディレクトリ管理者が対応関係を確認し、アプリケーションと同じディレクトリ識別子、ローカルユーザー ID、不変のエントリー識別子を `approved-bindings.json` に保存します。`private-db.json` は対象データベースの非公開設定です。
-
-```json
-{
-  "directoryId": "company-directory",
-  "identityAttribute": "entryUUID",
-  "bindings": [
-    { "entryId": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76", "userId": "user-42" }
-  ]
-}
-```
-
-```sh
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json --apply
-```
-
-事前確認で `newBindings` と `existingBindings` を読み、照合後に `--apply` を追加します。競合時は全件を取り消し、同じ紐付けの再適用では既存レコードを維持します。再開前にディレクトリアカウントでログインし、元の IAM ユーザー ID を確認します。
-
 #### 利用例：注文取消前に本人を再確認する
 
 `orders.cancel` をファイルまたは RBAC ルールに登録します。アプリケーションはセッション、操作権限、注文の帰属を先に確認します。証明が必要なら現在のパスワードを求め、返されたチケットとともに再送します。標準 HTTP ヘッダーは `x-hai-reauthentication` です。証明は現在のユーザー、セッション、用途に結び付き、一度だけ使えます。
@@ -317,6 +277,112 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 }
 ```
 
+<a id="external-login"></a>
+
+### 外部ログインと同名アカウント連携 · `iam.auth`
+
+[プロバイダー設定](../configuration/iam.ja.md#example-ldap)後、IAM は[外部 ID の連携](../data/iam.ja.md#table-hai-iam-external-identities)を検索します。一致すれば元のアカウントにログインします。未連携で同名の利用者がいなければ、アカウント、ランダムなパスワードのハッシュ、連携、既定ロールを同一トランザクションで登録します。同名なら既存アカウントを確認します。同じプロバイダーの別の連携は上書きできません。
+
+初回ログインが重なった場合、確定した連携を再確認します。プロバイダー ID、認証元のダイジェスト、主体 ID がすべて一致した場合のみ同じアカウントを使用します。別の主体は同名でも既存の連携を上書きできません。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `iam.auth.loginWithLdap(credentials, context?)` | ディレクトリで認証 | `LdapCredentials` の `username` と `password` は必須です。有効なディレクトリが 1 件なら `providerId` を省略できます。 | `ExternalLoginResult` | `await iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `iam.auth.startOAuth2(input, context?)` | 認可を開始 | `providerId` は必須。`captcha` と `expectedUserId` は任意です。 | `{ url: string, verifier: string }` | `await iam.auth.startOAuth2({ providerId: 'git' })` |
+| `iam.auth.loginWithOAuth2(input, context?)` | 認可を完了 | コールバックの `code`、`state`、任意の `iss` と、開始時の `verifier`。 | `ExternalLoginResult` | `await iam.auth.loginWithOAuth2({ code, state, verifier, iss })` |
+| `iam.auth.bindExternal(input, context?)` | 同名アカウントと連携 | 連携待ちの `ticket` と既存アカウントのローカル `password` を渡します。 | `AuthResult` | `await iam.auth.bindExternal({ ticket, password })` |
+
+`context` とチャレンジは[認証引数](#authentication-arguments)に従います。まず `success` を確認します。`ExternalLoginResult` で `bindingRequired: true` の場合はユーザー名、使い切りのチケット、期限が返ります。ユーザーとトークンを含む `AuthResult` が返るとログイン完了です。
+
+#### 利用例：LDAP でログインして同名アカウントを確認する
+
+以下は CAPTCHA を無効にしたサーバーの例です。ログイン画面でディレクトリのパスワードを、連携画面でローカルパスワードを受け取ります。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function signIn(username: string, password: string) {
+  const login = await iam.auth.loginWithLdap({ providerId: 'staff', username, password })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+
+async function link(ticket: string, localPassword: string) {
+  const bound = await iam.auth.bindExternal({ ticket, password: localPassword })
+  if (!bound.success) return bound
+  return bound.data
+}
+```
+
+`ticket` を受け取ったら 5 分以内に `link` を呼びます。パスワードの確認前にチケットを消費するため、失敗時は外部ログインからやり直します。新規利用者はプロフィールで[ローカルパスワードを設定](../data/iam.ja.md#table-hai-iam-users)できます。
+
+<a id="oauth2-login"></a>
+
+#### 利用例：GitLab の認可画面から戻る
+
+サーバーで `start` を呼びます。現在のタブに `verifier` を保持して `url` に移動します。戻ったらコールバック引数と保存した値を `callback` に渡します。PKCE の検証値は別途サーバーが保持します。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function start() {
+  const started = await iam.auth.startOAuth2({ providerId: 'git' })
+  if (!started.success) return started
+  return started.data
+}
+
+async function callback(code: string, state: string, verifier: string, iss?: string) {
+  const login = await iam.auth.loginWithOAuth2({ code, state, verifier, iss })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+```
+
+`state` は 5 分以内に 1 回だけ使えます。設定または認証情報のバージョンが変わった場合は認可をやり直します。同名の場合は上の `link` を使います。
+
+<a id="provider-management"></a>
+
+### 外部認証プロバイダーを管理する · `iam.providers`
+
+管理権限を確認してから[プロバイダー設定](../data/iam.ja.md#table-hai-iam-auth-providers)を操作します。ログイン画面には `iam.getPublicConfig()` の公開項目を使います。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `iam.providers.list()` | 結合後の設定を取得 | 引数なし。サーバーでの管理専用です。 | `{ id, provider, fromFile, override?, createdAt, createdBy, updatedAt, updatedBy }[]` | `await iam.providers.list()` |
+| `iam.providers.save(id, settings)` | 設定を保存 | `id: string` で対象を指定します。`settings` は設定一式または上書き項目で、文字列化後 12000 文字以内です。 | `void` | `await iam.providers.save('staff', { enabled: false })` |
+| `iam.providers.remove(id)` | データベースの設定を削除 | `id: string`。ファイル設定があれば復元し、なければ選択肢を削除します。 | `void` | `await iam.providers.remove('staff')` |
+
+`provider` は有効な設定、`override` はデータベースの上書き分です。`createdAt` と `updatedAt` は Unix ミリ秒、`createdBy` と `updatedBy` はサーバー側のユーザー ID です。操作者がなければ ID は `null` です。ファイルのみの項目は 4 つとも `null` です。編集画面では最終更新日時と更新者を確認できます。ログイン画面に公開するのは `id`、`kind`、`label` だけです。
+
+#### 利用例：ディレクトリの保守中にログインを停止する
+
+ファイルで `staff` が有効で、他の上書きはないものとします。保存時にプロバイダーの上書き項目がすべて置き換わります。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function setMaintenance(paused: boolean) {
+  const saved = paused
+    ? await iam.providers.save('staff', { enabled: false })
+    : await iam.providers.remove('staff')
+  if (!saved.success) return saved
+
+  const current = await iam.providers.list()
+  if (!current.success) return current
+  return current.data.find(row => row.id === 'staff')?.provider.enabled
+}
+```
+
+`setMaintenance(true)` は `false` を返し、保守後に `setMaintenance(false)` を呼ぶと `true` に戻ります。失敗時は該当の `HaiResult` が返ります。各ノードは次の読み取りで変更を反映します。
+
 <a id="users"></a>
 
 ### アカウント、プロフィール、パスワードの管理 · `iam.user`
@@ -334,7 +400,7 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `iam.user.inviteUser(options, management?)` | ユーザーを作成しパスワード設定に招待 | `options: Omit<RegisterOptions, "password">` にアカウント情報と招待の送信先を渡す。`management.roleIds` でロールを指定できる。 [オブジェクト引数](#users-arguments) | `RegisterResult` | `await iam.user.inviteUser({ username, email }, { roleIds: [reviewerRoleId] })` |
 | `iam.user.getUser(userId, options?)` | ID でユーザーを取得 | `userId: string` 対象ユーザー ID · `options?: { include?: 'roles'[] }` 必要に応じてロールも取得します · [オブジェクト引数](#users-arguments) | `User \| null` | `await iam.user.getUser(userId)` |
 | `iam.user.getUsers(userIds, options?)` | ユーザーと指定した関連情報を一括取得 | `userIds: readonly string[]` まとめて読み取るユーザー ID · `options?: { include?: 'roles'[] }` 必要に応じてロールも取得します · [オブジェクト引数](#users-arguments) | `User[]` | `await iam.user.getUsers([userId], { include: ['roles'] })` |
-| `iam.user.listUsers(options?)` | 絞り込んでユーザーをページ取得 | `options?: ListUsersOptions` · アカウントの範囲、順序、ページ、関連データを指定 · [オブジェクト引数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ page: 1, pageSize: 20 })` |
+| `iam.user.listUsers(options?)` | 絞り込んでユーザーをページ取得 | `options?: ListUsersOptions` · アカウントの範囲、順序、ページ、関連データを指定 · [オブジェクト引数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | 現在のトークン所有者の情報を取得 | `accessToken: string` 現在のセッションのアクセストークン | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | 現在のトークン所有者の情報を更新 | `accessToken: string` 現在のセッションのアクセストークン · `data: UpdateCurrentUserInput` · [オブジェクト引数](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
 | `iam.user.updateUser(userId, data)` | ID でユーザー情報を更新 | `userId: string` 対象ユーザー ID · `data: Partial<User>` に管理者が変更する項目を渡す。この節の変更可能項目を参照 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
@@ -343,7 +409,7 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `iam.user.adminResetPassword(userId, newPassword)` | 管理者としてパスワードを再設定 | `userId: string` 対象ユーザー ID · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | 元の資格情報で期限切れ・初期パスワードを更新 | `input` は必須。`identifier`、現在の `password`、`newPassword` と任意の `captcha` を指定 | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | 旧パスワード検証後に変更 | `userId: string` 対象ユーザー ID · `oldPassword: string` 現在のパスワード · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
-| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | トークン所有者のパスワードを変更 | `accessToken: string` 現在のセッションのアクセストークン · `oldPassword: string` 現在のパスワード · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
+| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | トークン所有者のパスワードを変更 | `accessToken` は現在のセッションを示します。`oldPassword` には現在のローカルパスワードを渡し、[初回設定の条件](../data/iam.ja.md#table-hai-iam-users)を満たす場合だけ空文字を指定できます。`newPassword` はポリシーに従います。 | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
 | `iam.user.requestPasswordReset(identifier, options?)` | 再設定通知を要求 | `identifier: string` 有効な経路で使うアカウント識別子（メールアドレスや電話番号など） · `options?: { captcha?: string }` 必要に応じてチャレンジの証明を渡す | `void` | `await iam.user.requestPasswordReset(identifier)` |
 | `iam.user.confirmPasswordReset(token, newPassword)` | 再設定資格情報を消費して変更 | `token: string` ユーザーに渡した一回限りの再設定用認証情報 · `newPassword: string` 現在のポリシーに従う新しいパスワード | `void` | `await iam.user.confirmPasswordReset(resetToken, newPassword)` |
 | `iam.user.validatePassword(password)` | パスワード方針を同期検証 | `password: string` パスワードポリシーで検証する値 | `void` | `iam.user.validatePassword(newPassword)` |
@@ -358,7 +424,8 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `RegisterOptions` | `username` と `password` が必須です。`email`、`phone`、`displayName`、`metadata`、公開登録の `captcha` は任意です。`accountType` の既定は `permanent` で、`temporary` には未来の `accountExpiresAt: Date` が必要です。`accountStatus` は `active`、`dormant`、`closed` のいずれかで、公開登録は `register.defaultAccountStatus` に従います。 |
 | `management.roleIds / UpdateUserWithRolesInput` | 管理者の作成・招待では、割り当てるロール ID をすべて指定します。省略時は既定ロール、`[]` は割り当てなしです。更新時の `profile` は差分で、`roleIds` の省略は現在の割り当てを維持し、`[]` は全解除します。ロールで失敗すると更新全体が取り消されます。 |
 | `UpdateCurrentUserInput` | 変更できるのは `username`、`email`、`phone`、`displayName`、`avatarUrl`、`metadata` です。省略した項目は維持されます。メールや電話の変更・削除時は該当の確認状態が解除され、旧セッションと再設定資格情報が失効します。表示名などの変更ではセッションを継続できます。 |
-| `ListUsersOptions / include` | `page` は 1 始まりです。`pageSize` は既定 20、上限 200 です。`search` はユーザー名、メール、電話、表示名を検索します。`roleCode` はページ分割前に完全一致で絞り込み、`accountStatus` は状態で絞り込みます。`sortBy` は `username`、`email`、`displayName`、`accountStatus`、`createdAt`、`updatedAt`、`sortDirection` は `asc` または `desc` です。既定は作成日時の降順です。`include: ['roles']` でロールを取得します。一括取得は最大 1000 ID で、入力順に重複を除き、未検出項目は省きます。 |
+| `ListUsersOptions / include` | `page` は 1 始まりです。`pageSize` は既定 20、上限 200 です。`search` はユーザー名、メール、電話、表示名を検索します。`roleCode` はページ分割前に完全一致で絞り込み、`accountStatus` は状態で絞り込みます。`sortBy` は `username`、`email`、`displayName`、`accountStatus`、`createdAt`、`sortDirection` は `asc` または `desc` です。既定は作成日時の降順です。`include: ['roles']` でロールを取得します。一括取得は最大 1000 ID で、入力順に重複を除き、未検出項目は省きます。 |
+| `ListUsersOptions.authSource` | ページ分割前に `local`、`ldap`、`oauth2` で絞り込みます。`include: ['authSource']` で重複のない `authSources` を取得します。未連携は `['local']` です。[応答例](../data/iam.ja.md#response-user-list) |
 | `User / RegisterResult` | `User` には公開プロフィール、アカウント状態、期限、連絡先の確認状態、時刻が含まれます。`RegisterResult` には任意の `agreements` が加わります。項目の開示もアプリケーションの権限判定に従います。 |
 
 #### 利用例：レビュー担当者を招待してロールを確認する

@@ -12022,6 +12022,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "IamExternalBindInputSchema",
+              "kind": "value",
+              "declaration": "IamExternalBindInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamExternalLoginSchema",
+              "kind": "value",
+              "declaration": "IamExternalLoginSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "IamInviteUserInput",
               "kind": "type",
               "declaration": "IamInviteUserInput",
@@ -12097,6 +12109,24 @@
               "name": "IamLogoutInputSchema",
               "kind": "value",
               "declaration": "IamLogoutInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthCallbackInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthCallbackInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartSchema",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -13316,6 +13346,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "IamExternalBindInputSchema",
+              "kind": "value",
+              "declaration": "IamExternalBindInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamExternalLoginSchema",
+              "kind": "value",
+              "declaration": "IamExternalLoginSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "IamInviteUserInput",
               "kind": "type",
               "declaration": "IamInviteUserInput",
@@ -13391,6 +13433,24 @@
               "name": "IamLogoutInputSchema",
               "kind": "value",
               "declaration": "IamLogoutInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthCallbackInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthCallbackInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartSchema",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -14610,6 +14670,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "IamExternalBindInputSchema",
+              "kind": "value",
+              "declaration": "IamExternalBindInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamExternalLoginSchema",
+              "kind": "value",
+              "declaration": "IamExternalLoginSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "IamInviteUserInput",
               "kind": "type",
               "declaration": "IamInviteUserInput",
@@ -14685,6 +14757,24 @@
               "name": "IamLogoutInputSchema",
               "kind": "value",
               "declaration": "IamLogoutInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthCallbackInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthCallbackInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartSchema",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -16364,6 +16454,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "IamExternalBindInputSchema",
+              "kind": "value",
+              "declaration": "IamExternalBindInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamExternalLoginSchema",
+              "kind": "value",
+              "declaration": "IamExternalLoginSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "IamInviteUserInput",
               "kind": "type",
               "declaration": "IamInviteUserInput",
@@ -16439,6 +16541,24 @@
               "name": "IamLogoutInputSchema",
               "kind": "value",
               "declaration": "IamLogoutInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthCallbackInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthCallbackInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartSchema",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -16788,6 +16908,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "IamExternalBindInputSchema",
+              "kind": "value",
+              "declaration": "IamExternalBindInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamExternalLoginSchema",
+              "kind": "value",
+              "declaration": "IamExternalLoginSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "IamInviteUserInput",
               "kind": "type",
               "declaration": "IamInviteUserInput",
@@ -16863,6 +16995,24 @@
               "name": "IamLogoutInputSchema",
               "kind": "value",
               "declaration": "IamLogoutInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthCallbackInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthCallbackInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartInputSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartInputSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "IamOAuthStartSchema",
+              "kind": "value",
+              "declaration": "IamOAuthStartSchema",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -21927,6 +22077,187 @@
       ]
     },
     {
+      "package": "@h-ai/credential",
+      "entries": [
+        {
+          "subpath": ".",
+          "conditions": [
+            "import"
+          ],
+          "target": "./dist/index.js",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "CreateCredentialSchema",
+              "kind": "value",
+              "declaration": "CreateCredentialSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "credential",
+              "kind": "value",
+              "declaration": "credential",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "CredentialConfigSchema",
+              "kind": "value",
+              "declaration": "CredentialConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "CredentialFunctions",
+              "kind": "type",
+              "declaration": "CredentialFunctions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialKeyUsage",
+              "kind": "type",
+              "declaration": "CredentialKeyUsage",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialMetadata",
+              "kind": "type",
+              "declaration": "CredentialMetadata",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialReencryptionResult",
+              "kind": "type",
+              "declaration": "CredentialReencryptionResult",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialScope",
+              "kind": "type",
+              "declaration": "CredentialScope",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "CredentialValueSchema",
+              "kind": "value",
+              "declaration": "CredentialValueSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "HaiCredentialError",
+              "kind": "value",
+              "declaration": "HaiCredentialError",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "ListCredentialsSchema",
+              "kind": "value",
+              "declaration": "ListCredentialsSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "ReencryptCredentialsSchema",
+              "kind": "value",
+              "declaration": "ReencryptCredentialsSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "RotateCredentialSchema",
+              "kind": "value",
+              "declaration": "RotateCredentialSchema",
+              "declarationKind": "VariableDeclaration"
+            }
+          ]
+        },
+        {
+          "subpath": ".",
+          "conditions": [
+            "types"
+          ],
+          "target": "./dist/index.d.ts",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "CreateCredentialSchema",
+              "kind": "value",
+              "declaration": "CreateCredentialSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "credential",
+              "kind": "value",
+              "declaration": "credential",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "CredentialConfigSchema",
+              "kind": "value",
+              "declaration": "CredentialConfigSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "CredentialFunctions",
+              "kind": "type",
+              "declaration": "CredentialFunctions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialKeyUsage",
+              "kind": "type",
+              "declaration": "CredentialKeyUsage",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialMetadata",
+              "kind": "type",
+              "declaration": "CredentialMetadata",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialReencryptionResult",
+              "kind": "type",
+              "declaration": "CredentialReencryptionResult",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CredentialScope",
+              "kind": "type",
+              "declaration": "CredentialScope",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "CredentialValueSchema",
+              "kind": "value",
+              "declaration": "CredentialValueSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "HaiCredentialError",
+              "kind": "value",
+              "declaration": "HaiCredentialError",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "ListCredentialsSchema",
+              "kind": "value",
+              "declaration": "ListCredentialsSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "ReencryptCredentialsSchema",
+              "kind": "value",
+              "declaration": "ReencryptCredentialsSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "RotateCredentialSchema",
+              "kind": "value",
+              "declaration": "RotateCredentialSchema",
+              "declarationKind": "VariableDeclaration"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "package": "@h-ai/crypto",
       "entries": [
         {
@@ -24691,6 +25022,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "ExternalLoginResult",
+              "kind": "type",
+              "declaration": "ExternalLoginResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProvider",
+              "kind": "type",
+              "declaration": "ExternalProvider",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProviderSchema",
+              "kind": "value",
+              "declaration": "ExternalProviderSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HaiIamError",
               "kind": "value",
               "declaration": "HaiIamError",
@@ -24875,6 +25224,12 @@
               "kind": "type",
               "declaration": "PermissionType",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ProviderOperations",
+              "kind": "type",
+              "declaration": "ProviderOperations",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "RbacConfig",
@@ -25212,6 +25567,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "ExternalLoginResult",
+              "kind": "type",
+              "declaration": "ExternalLoginResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProvider",
+              "kind": "type",
+              "declaration": "ExternalProvider",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProviderSchema",
+              "kind": "value",
+              "declaration": "ExternalProviderSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HaiIamError",
               "kind": "value",
               "declaration": "HaiIamError",
@@ -25396,6 +25769,12 @@
               "kind": "type",
               "declaration": "PermissionType",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ProviderOperations",
+              "kind": "type",
+              "declaration": "ProviderOperations",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "RbacConfig",
@@ -25732,6 +26111,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "ExternalLoginResult",
+              "kind": "type",
+              "declaration": "ExternalLoginResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProvider",
+              "kind": "type",
+              "declaration": "ExternalProvider",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProviderSchema",
+              "kind": "value",
+              "declaration": "ExternalProviderSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HaiIamError",
               "kind": "value",
               "declaration": "HaiIamError",
@@ -25922,6 +26319,12 @@
               "kind": "type",
               "declaration": "PermissionType",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ProviderOperations",
+              "kind": "type",
+              "declaration": "ProviderOperations",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "RbacConfig",
@@ -26258,6 +26661,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "ExternalLoginResult",
+              "kind": "type",
+              "declaration": "ExternalLoginResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProvider",
+              "kind": "type",
+              "declaration": "ExternalProvider",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProviderSchema",
+              "kind": "value",
+              "declaration": "ExternalProviderSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HaiIamError",
               "kind": "value",
               "declaration": "HaiIamError",
@@ -26448,6 +26869,12 @@
               "kind": "type",
               "declaration": "PermissionType",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ProviderOperations",
+              "kind": "type",
+              "declaration": "ProviderOperations",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "RbacConfig",
@@ -26784,6 +27211,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "ExternalLoginResult",
+              "kind": "type",
+              "declaration": "ExternalLoginResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProvider",
+              "kind": "type",
+              "declaration": "ExternalProvider",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ExternalProviderSchema",
+              "kind": "value",
+              "declaration": "ExternalProviderSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "HaiIamError",
               "kind": "value",
               "declaration": "HaiIamError",
@@ -26974,6 +27419,12 @@
               "kind": "type",
               "declaration": "PermissionType",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ProviderOperations",
+              "kind": "type",
+              "declaration": "ProviderOperations",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "RbacConfig",

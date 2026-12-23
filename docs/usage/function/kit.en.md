@@ -576,7 +576,7 @@ Missing permission or an unacceptable reauthentication proof stops the backup. A
 | `kit.auth.createApi(iam)` | Create authentication handlers | Pass the initialized `iam` service. The handlers use that instance and the cookie name configured for the current request. | `RequestHandler map for login/OTP/reset/config/etc.` | `kit.auth.createApi(iam)` |
 | `kit.auth.login(cookies, credentials, context?)` | Password sign-in | Required `cookies` and `credentials` with `identifier` and `password`. Optional `captcha` follows IAM policy and `expectedUserId` is for same-user recovery. See [authentication parameters](#kit-auth-context) for optional `context`. | `Promise<HaiResult<AuthResult>>; writes token cookies on success` | `kit.auth.login(cookies, { identifier: "alice", password })` |
 | `kit.auth.loginWithOtp(cookies, credentials, context?)` | OTP sign-in | Required `cookies` and `credentials` with `identifier` and `code`. Optional `captcha` follows IAM policy and `expectedUserId` is for same-user recovery. See [authentication parameters](#kit-auth-context) for optional `context`. | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithOtp(cookies, otpCredentials)` |
-| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP sign-in | Required `cookies` and `credentials` with `username` and `password`. Optional `captcha` follows IAM policy and `expectedUserId` is for same-user recovery. See [authentication parameters](#kit-auth-context) for optional `context`. | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
+| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP sign-in | Pass `cookies`, `username` and `password`. Supply `providerId` for multiple enabled directories. Optional `captcha`, `expectedUserId` and [context](#kit-auth-context). | `Promise<HaiResult<ExternalLoginResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
 | `kit.auth.loginWithApiKey(cookies, credentials, context?)` | API-key sign-in | Required `cookies` and `credentials` with `key`. See [authentication parameters](#kit-auth-context) for optional `context`. | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithApiKey(cookies, apiKeyCredentials)` |
 | `kit.auth.registerAndLogin(cookies, options, context?)` | Register and sign in | Required `cookies`, `options.username`, and `options.password`. See [authentication parameters](#kit-auth-context) for optional `context` and registration fields. | `Promise<HaiResult<AuthResult>>` | `kit.auth.registerAndLogin(cookies, registration)` |
 | `kit.auth.logout(cookies, accessToken?)` | Sign out explicitly | `cookies` is the current SvelteKit cookie writer. Optional `accessToken` revokes that session at the server. Cookies are cleared even when omitted. | `Promise<HaiResult<void>>` | `kit.auth.logout(cookies, accessToken)` |
@@ -605,7 +605,10 @@ For example, pass `{ terminalType: "desktop", requestId: "req-1" }` to classify 
 | --- | --- | --- |
 | `publicConfig` | `GET /config` | `actions.publicConfig()` |
 | `login` | `POST /login` | `actions.login(input)` |
-| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap' })` |
+| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap', providerId: 'staff' })` |
+| `startOAuth2` | `POST /login/oauth2/start` | `actions.startOAuth2({ providerId })` |
+| `loginWithOAuth2` | `POST /login/oauth2/callback` | `actions.loginWithOAuth2({ code, state, verifier })` |
+| `bindExternal` | `POST /login/bind` | `actions.bindExternal({ ticket, password })` |
 | `loginWithOtp` | `POST /login/otp` | `actions.login({ ...input, method: 'email', code })` |
 | `register` | `POST /register` | `actions.register(input)` |
 | `createCaptcha` | `POST /captcha` | `actions.createCaptcha(input)` |
@@ -615,6 +618,10 @@ For example, pass `{ terminalType: "desktop", requestId: "req-1" }` to classify 
 | `renewPassword` | `POST /password/renew` | `actions.renewPassword(input)` |
 | `reauthenticate` | `POST /reauthenticate` | `actions.reauthenticate(password, operation)` |
 | `closeSession` | `POST /session/close` | `actions.bindPageExit(options?)` |
+
+<a id="external-login"></a>
+
+The default prefix is `/api/auth`. LDAP and OAuth2 callback handlers from `kit.auth.createApi(iam)` return a linking `ticket` to the form without setting a sign-in cookie. A completed sign-in or successful `bindExternal` sets the cookie and returns the user. [External sign-in and linking](iam.en.md#external-login)
 
 <a id="authorization-example"></a>
 

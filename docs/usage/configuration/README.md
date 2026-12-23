@@ -54,7 +54,7 @@ CLI 生成的服务端项目先加载环境变量，再调用 `core.init()` 读�
 
 ### 业务功能与界面
 
-[iam](iam.md) · [audit](audit.md) · [feedback](feedback.md) · [payment](payment.md) · [reach](reach.md) · [scheduler](scheduler.md) · [ui](ui.md) · [capacitor](capacitor.md)
+[credential](credential.md) · [iam](iam.md) · [audit](audit.md) · [feedback](feedback.md) · [payment](payment.md) · [reach](reach.md) · [scheduler](scheduler.md) · [ui](ui.md) · [capacitor](capacitor.md)
 
 <a id="ref-ai"></a>
 

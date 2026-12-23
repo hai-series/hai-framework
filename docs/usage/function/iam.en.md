@@ -19,6 +19,7 @@ IAM authenticates users, issues sessions and reads current grants on a Node.js s
 | `@h-ai/cache` | Manages sessions, sign-in failure counts, one-time codes, and tickets. | Required. | Initialize before `iam.init()`. |
 | `@h-ai/core` | Provides logging, errors, and request context. | Installed with IAM. | Configure Core first when the application uses custom logging or shared settings. |
 | `@h-ai/crypto` | Provides password hashing and other cryptographic operations. | Installed with IAM. | `iam.init()` reuses the existing Crypto instance or initializes it as needed. |
+| `@h-ai/credential` | Read LDAP bind or OAuth2 client credentials. | Installed with IAM. A `credentialRef` requires a [key ring](../configuration/credential.en.md#first-key). | IAM reuses an initialized module or starts it with a nonempty key ring and closes it on shutdown. |
 | `@h-ai/audit` | Captures IAM security events. | Installed with IAM. Used when the application enables audit capture. | Start Audit with `capture` enabled before IAM. Close IAM first. |
 | `@h-ai/reach` | Sends verification codes, password resets, and initial password setup invitations using standard templates. | Install when Reach handles delivery. The application can also supply its own delivery callbacks. | Initialize Reach first, then pass it to `iam.init({ ...config, reach })`. |
 | LDAP directory and `ldapts` | Connects to a directory for LDAP sign-in. | LDAP sign-in requires a reachable directory. Install `ldapts` to use the default client. | Pass directory settings to IAM. To use a custom client, pass `ldapClientFactory`. |
@@ -111,6 +112,7 @@ Start IAM before accepting requests. At shutdown, close IAM before releasing hos
 | `iam.isInitialized` | Check whether IAM is ready | Read-only property; no arguments | `boolean` | `iam.isInitialized` |
 | `iam.isRegisterEnabled` | Read registration flag | Read-only property | `boolean` | [`iam.isRegisterEnabled`](#users) |
 | `iam.auth` | Authentication operations | Read-only property | `AuthnOperations` | [`iam.auth`](#authentication) |
+| `iam.providers` | Manage external providers | Read-only property | `ProviderOperations` | [`iam.providers`](#provider-management) |
 | `iam.user` | Account operations | Read-only property | `UserOperations` | [`iam.user`](#users) |
 | `iam.authz` | Authorization operations | Read-only property | `AuthzOperations` | [`iam.authz`](#authorization) |
 | `iam.session` | Session operations | Read-only property | `SessionOperations` | [`iam.session`](#sessions) |
@@ -121,7 +123,7 @@ Start IAM before accepting requests. At shutdown, close IAM before releasing hos
 
 | Type or field | Values and behavior |
 | --- | --- |
-| `IamConfigInput` | Pass defaultable configuration accepted by `IamConfigSchema`. Optionally add `reach`, `ldapClientFactory`, `ldapSyncUser` and delivery callbacks. |
+| `IamConfigInput` | Pass defaultable configuration accepted by `IamConfigSchema`. Optionally add `reach`, `ldapClientFactory` and delivery callbacks. |
 | `IamPublicConfig` | Public settings for sign-in, registration, challenges, passwords, resets, reauthentication, agreements and form appearance. When reauthentication is enabled, `getPublicConfig()` merges file and database rules. |
 | `config / publicConfig / isRegisterEnabled` | The first two properties are `null` before initialization. The registration flag defaults to true until initialization, so check readiness first. `config` is a redacted server-side snapshot. |
 
@@ -133,7 +135,6 @@ The browser entry exports schemas, public types and `HaiIamError`. `IamConfigSet
 | --- | --- | --- |
 | `reach?` | `ReachFunctions` | Install, initialize and close Reach in the application. IAM uses the initialized instance to resolve templates and gives explicit callbacks priority. Without either a usable callback or a template, the corresponding notification route is unavailable. |
 | `ldapClientFactory?` | `(config: LdapConfig) => Promise<HaiResult<LdapClient>>` | When LDAP is enabled and no factory is supplied, the application installs `ldapts` for the default client. Custom factories return a client with `bind`, `search` and `unbind` and report failures through `HaiResult`. |
-| `ldapSyncUser?` | `boolean` | Defaults to `true`, which allows local provisioning and profile synchronization. `false` accepts only an existing binding for an account that can sign in. |
 | `onPasswordResetRequest?` | `(user: User, token: string, context: IamNotificationContext) => Promise<void>` | Delivers reset tokens by email or SMS, including initial password setup invitations. If omitted, a Reach reset template can provide the implementation. |
 | `onOtpSendEmail?` | `(email: string, code: string, context: IamNotificationContext) => Promise<void>` | Sends an email verification code. If omitted, the Reach `otp_email` template can provide the implementation. |
 | `onOtpSendSms?` | `(phone: string, code: string, context: IamNotificationContext) => Promise<void>` | Sends an SMS verification code. If omitted, the Reach `otp_sms` template can provide the implementation. |
@@ -168,7 +169,6 @@ Use `iam.auth.verifyToken()` for protected requests. After locating the session,
 | --- | --- | --- | --- | --- |
 | `iam.auth.login(credentials, context?)` | Authenticate with a password and create a session | `credentials: PasswordCredentials`, `context?: AuthRequestContext` · Password credentials; trusted host context supplies sign-in policy and tracing metadata · [Object arguments](#authentication-arguments) | `AuthResult` | `await iam.auth.login({ identifier, password })` |
 | `iam.auth.loginWithOtp(credentials, context?)` | Authenticate with a one-time code | `credentials: OtpCredentials`, `context?: AuthRequestContext` · Account identifier and one-time code; context supplies policy and tracing metadata · [Object arguments](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithOtp({ identifier, code })` |
-| `iam.auth.loginWithLdap(credentials, context?)` | Authenticate against a directory | `credentials: LdapCredentials`, `context?: AuthRequestContext` · Directory credentials; context supplies policy and tracing metadata · [Object arguments](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithLdap({ username, password })` |
 | `iam.auth.loginWithApiKey(credentials, context?)` | Create a scoped session with an API key | `credentials: ApiKeyCredentials`, `context?: AuthRequestContext` · An issued key; context supplies policy and tracing metadata · [Object arguments](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithApiKey({ key: rawKey })` |
 | `iam.auth.registerAndLogin(options, context?)` | Register and create a session when allowed | `options: RegisterOptions` provides the account, password and profile to register. `context` supplies terminal and request details for the new session · [Object arguments](#users-arguments) · `context?: AuthRequestContext` · [Object arguments](#authentication-arguments) | `AuthResult` | `await iam.auth.registerAndLogin({ username, password })` |
 | `iam.auth.createCaptcha(input)` | Create a challenge for an operation | `input: { operation: CaptchaOperation }` is required. Set `operation` to `login`, `register`, `sendOtp`, `passwordReset`, or `renewPassword` | `IamCaptchaChallenge` | `await iam.auth.createCaptcha({ operation: 'login' })` |
@@ -255,46 +255,6 @@ async function submitPassword(identifier: string, password: string, id: string, 
 }
 ```
 
-#### Scenario: Sign in with a company directory account
-
-Enable `login.ldap` and configure the directory URL, search base, `directoryId`, and immutable identity attribute. The default client requires `pnpm add ldapts`. A custom host can inject `ldapClientFactory`. Use LDAPS or enable StartTLS with `useTls: true`. OpenLDAP commonly uses `entryUUID`, and Active Directory can use `objectGUID`. A renamed bound entry retains its IAM user ID. With `ldapSyncUser: false`, only existing bindings are accepted. Conflicts and ambiguous matches are rejected.
-
-[Directory configuration](../configuration/iam.en.md#ldap)
-
-```ts
-import { core } from '@h-ai/core'
-import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
-
-async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {
-  const login = await iam.auth.loginWithLdap(credentials, context)
-  if (!login.success) return login
-  return core.ok({ userId: login.data.user.id, tokens: login.data.tokens })
-}
-```
-
-<a id="ldap-identity-migration"></a>
-
-#### Scenario: Bind existing accounts to verified directory entries
-
-Pause LDAP sign-in. Have a directory administrator verify the mapping independently, then save the matching directory identifier, local user ID, and immutable entry ID in `approved-bindings.json`. `private-db.json` contains the private RelDB settings for the target database.
-
-```json
-{
-  "directoryId": "company-directory",
-  "identityAttribute": "entryUUID",
-  "bindings": [
-    { "entryId": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76", "userId": "user-42" }
-  ]
-}
-```
-
-```sh
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json --apply
-```
-
-Read `newBindings` and `existingBindings` from the dry run before applying. A conflict rolls back the batch, while importing the same binding again leaves it as it was. Check that the directory account signs in with its original IAM user ID before reopening sign-in.
-
 #### Scenario: Confirm identity before cancelling an order
 
 Register `orders.cancel` in the file or RBAC policy. The application first checks the session, grants and ownership of the order. If proof is required, ask for the current password and resubmit with the returned ticket. The standard HTTP header is `x-hai-reauthentication`. Proof is single-use and bound to the current user, session and operation.
@@ -313,6 +273,112 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 }
 ```
 
+<a id="external-login"></a>
+
+### External sign-in and linking · `iam.auth`
+
+After [provider setup](../configuration/iam.en.md#example-ldap), IAM resolves the [external identity](../data/iam.en.md#table-hai-iam-external-identities) first. An exact link signs in to the original account. A new name creates the account, random password hash, link and default role in one transaction. A matching username requires local verification. Another identity cannot replace an existing link for that provider.
+
+For concurrent first sign-ins, IAM checks the committed link again. Requests share an account only when the provider ID, issuer digest and subject all match. A different subject with the same username cannot replace the link.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `iam.auth.loginWithLdap(credentials, context?)` | Verify a directory identity | Pass `username` and `password` in `LdapCredentials`. Omit `providerId` only with one enabled directory. | `ExternalLoginResult` | `await iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `iam.auth.startOAuth2(input, context?)` | Start authorization | Required `providerId`. Optional `captcha` and `expectedUserId`. | `{ url: string, verifier: string }` | `await iam.auth.startOAuth2({ providerId: 'git' })` |
+| `iam.auth.loginWithOAuth2(input, context?)` | Complete the callback | Callback `code`, `state`, optional `iss` and the original `verifier`. | `ExternalLoginResult` | `await iam.auth.loginWithOAuth2({ code, state, verifier, iss })` |
+| `iam.auth.bindExternal(input, context?)` | Confirm a matching account | Use the challenge `ticket` and the existing local `password`. | `AuthResult` | `await iam.auth.bindExternal({ ticket, password })` |
+
+Use the [authentication arguments](#authentication-arguments) for `context` and challenges. Check `success` first. An `ExternalLoginResult` with `bindingRequired: true` supplies a username, one-time ticket and deadline. Only an `AuthResult` carries the user and tokens for a session.
+
+#### Scenario: Sign in with LDAP and link a matching account
+
+These server functions assume CAPTCHA is disabled. The sign-in form collects the directory password. A separate linking form collects the local password.
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function signIn(username: string, password: string) {
+  const login = await iam.auth.loginWithLdap({ providerId: 'staff', username, password })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+
+async function link(ticket: string, localPassword: string) {
+  const bound = await iam.auth.bindExternal({ ticket, password: localPassword })
+  if (!bound.success) return bound
+  return bound.data
+}
+```
+
+Call `link` within five minutes of receiving `ticket`. The ticket is consumed before password verification. After an incorrect password, start external sign-in again. New users can [set a local password](../data/iam.en.md#table-hai-iam-users) in their profile.
+
+<a id="oauth2-login"></a>
+
+#### Scenario: Return from GitLab authorization
+
+Call `start` on the server. Keep `verifier` in the current tab and navigate to `url`. Pass the callback parameters and the saved value to `callback`. The server separately holds the PKCE verifier.
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function start() {
+  const started = await iam.auth.startOAuth2({ providerId: 'git' })
+  if (!started.success) return started
+  return started.data
+}
+
+async function callback(code: string, state: string, verifier: string, iss?: string) {
+  const login = await iam.auth.loginWithOAuth2({ code, state, verifier, iss })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+```
+
+Use `state` once within five minutes. Restart authorization if the settings or credential version change. For a matching name, use `link` above.
+
+<a id="provider-management"></a>
+
+### Manage external providers · `iam.providers`
+
+Check administrator permissions before reading or writing [provider settings](../data/iam.en.md#table-hai-iam-auth-providers). Sign-in pages use `iam.getPublicConfig()` for public options.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `iam.providers.list()` | Read merged settings | No arguments. For server administration only. | `{ id, provider, fromFile, override?, createdAt, createdBy, updatedAt, updatedBy }[]` | `await iam.providers.list()` |
+| `iam.providers.save(id, settings)` | Save settings | `id: string` selects a provider. `settings` is a complete object or file override of up to 12,000 serialized characters. | `void` | `await iam.providers.save('staff', { enabled: false })` |
+| `iam.providers.remove(id)` | Remove database settings | `id: string`. Restore the file settings or remove a database-only option. | `void` | `await iam.providers.remove('staff')` |
+
+`provider` is the effective configuration and `override` contains only the database fields. `createdAt` and `updatedAt` use Unix milliseconds. `createdBy` and `updatedBy` are server-side user IDs or `null` without an operator. All four values are `null` for file-only entries. The editor shows the last change and operator. Public sign-in settings expose only the provider’s `id`, `kind` and `label`.
+
+#### Scenario: Pause sign-in for directory maintenance
+
+Assume `staff` is enabled in the file and has no other overrides. Saving replaces all overrides for that provider.
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function setMaintenance(paused: boolean) {
+  const saved = paused
+    ? await iam.providers.save('staff', { enabled: false })
+    : await iam.providers.remove('staff')
+  if (!saved.success) return saved
+
+  const current = await iam.providers.list()
+  if (!current.success) return current
+  return current.data.find(row => row.id === 'staff')?.provider.enabled
+}
+```
+
+`setMaintenance(true)` reads back `false`. After maintenance, `setMaintenance(false)` restores `true`. Failures return the corresponding `HaiResult`. Each node sees committed changes on its next read.
+
 <a id="users"></a>
 
 ### Maintain accounts, profiles and passwords · `iam.user`
@@ -330,7 +396,7 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 | `iam.user.inviteUser(options, management?)` | Create a user and send a password-setup invitation | `options: Omit<RegisterOptions, "password">` supplies account details and the contact for the invitation. Use `management.roleIds` to specify roles. [Object arguments](#users-arguments) | `RegisterResult` | `await iam.user.inviteUser({ username, email }, { roleIds: [reviewerRoleId] })` |
 | `iam.user.getUser(userId, options?)` | Find a user by ID | `userId: string` target user ID · `options?: { include?: 'roles'[] }` requests roles when needed · [Object arguments](#users-arguments) | `User \| null` | `await iam.user.getUser(userId)` |
 | `iam.user.getUsers(userIds, options?)` | Read users and requested relations in bulk | `userIds: readonly string[]` user IDs to look up together · `options?: { include?: 'roles'[] }` requests roles when needed · [Object arguments](#users-arguments) | `User[]` | `await iam.user.getUsers([userId], { include: ['roles'] })` |
-| `iam.user.listUsers(options?)` | Filter and paginate users | `options?: ListUsersOptions` · Select accounts, ordering, pagination, and included relations · [Object arguments](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ page: 1, pageSize: 20 })` |
+| `iam.user.listUsers(options?)` | Filter and paginate users | `options?: ListUsersOptions` · Select accounts, ordering, pagination, and included relations · [Object arguments](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | Read the current token holder profile | `accessToken: string` access token for the current session | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | Update the current token holder profile | `accessToken: string` access token for the current session · `data: UpdateCurrentUserInput` · [Object arguments](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
 | `iam.user.updateUser(userId, data)` | Update a user by ID | `userId: string` target user ID · `data: Partial<User>` contains fields to change. See the writable-fields guidance in this section | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
@@ -339,7 +405,7 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 | `iam.user.adminResetPassword(userId, newPassword)` | Reset a password as an administrator | `userId: string` target user ID · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | Replace an expired or initial password using original credentials | `input` requires `identifier`, current `password`, `newPassword`, and optional `captcha` | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | Change a password after verifying the old one | `userId: string` target user ID · `oldPassword: string` current password · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
-| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | Change the token holder password | `accessToken: string` access token for the current session · `oldPassword: string` current password · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
+| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | Change the token holder password | `accessToken` identifies the session. Pass the current local password in `oldPassword`. An empty string is allowed only for [eligible initial setup](../data/iam.en.md#table-hai-iam-users). `newPassword` must satisfy policy. | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
 | `iam.user.requestPasswordReset(identifier, options?)` | Request reset delivery | `identifier: string` account identifier for the enabled channel, such as email or phone · `options?: { captcha?: string }` supplies the challenge proof when asked for it | `void` | `await iam.user.requestPasswordReset(identifier)` |
 | `iam.user.confirmPasswordReset(token, newPassword)` | Consume reset credentials and replace a password | `token: string` one-time reset credential delivered to the user · `newPassword: string` new password subject to the current policy | `void` | `await iam.user.confirmPasswordReset(resetToken, newPassword)` |
 | `iam.user.validatePassword(password)` | Check the password policy synchronously | `password: string` password checked against the password policy | `void` | `iam.user.validatePassword(newPassword)` |
@@ -354,7 +420,8 @@ User, permission and API key lists treat `search` as a literal substring. For ex
 | `RegisterOptions` | `username` and `password` are required. Optional fields are `email`, `phone`, `displayName`, `metadata` and the public registration proof `captcha`. `accountType` defaults to `permanent`. A `temporary` account needs a future `accountExpiresAt: Date`. `accountStatus` is `active`, `dormant` or `closed`. Public registration uses `register.defaultAccountStatus`. |
 | `management.roleIds / UpdateUserWithRolesInput` | On creation and invitation, supply the complete set of role IDs. Omit it to use the default role or pass `[]` to assign none. For updates, `profile` is a partial patch. Omitted `roleIds` preserves assignments and `[]` clears them. A role error rolls back the entire update. |
 | `UpdateCurrentUserInput` | Writable fields are `username`, `email`, `phone`, `displayName`, `avatarUrl` and `metadata`. Omitted fields are preserved. Changing or clearing email or phone clears its verification and invalidates existing sessions and reset credentials. Ordinary profile changes such as display name allow the session to continue. |
-| `ListUsersOptions / include` | `page` starts at 1. `pageSize` defaults to 20 and is capped at 200. `search` matches username, email, phone or display name. `roleCode` matches exactly before pagination. `accountStatus` filters account state. `sortBy` accepts `username`, `email`, `displayName`, `accountStatus`, `createdAt` and `updatedAt`. `sortDirection` is `asc` or `desc`, with newest creation first by default. `include: ['roles']` loads roles. Batch reads accept up to 1000 IDs, deduplicate in input order and omit missing records. |
+| `ListUsersOptions / include` | `page` starts at 1. `pageSize` defaults to 20 and is capped at 200. `search` matches username, email, phone or display name. `roleCode` matches exactly before pagination. `accountStatus` filters account state. `sortBy` accepts `username`, `email`, `displayName`, `accountStatus` and `createdAt`. `sortDirection` is `asc` or `desc`, with newest creation first by default. `include: ['roles']` loads roles. Batch reads accept up to 1000 IDs, deduplicate in input order and omit missing records. |
+| `ListUsersOptions.authSource` | Filter by `local`, `ldap` or `oauth2` before paging. Use `include: ['authSource']` for distinct `authSources`. Unlinked accounts return `['local']`. [Response example](../data/iam.en.md#response-user-list) |
 | `User / RegisterResult` | `User` carries public profile details, account status, expiry, contact verification flags and timestamps. `RegisterResult` adds optional `agreements`. Applications still authorize field disclosure. |
 
 #### Scenario: Invite a reviewer and confirm their role

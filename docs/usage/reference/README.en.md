@@ -41,6 +41,7 @@ Look up a package by name or task. Configuration pages describe settings and whe
 
 | Package | Common tasks | Quick start | Configuration | API | Data |
 | --- | --- | --- | --- | --- | --- |
+| `@h-ai/credential` | Scoped access | [Try it](../function/credential.en.md#quick-start) | [Configuration](../configuration/credential.en.md) | [API](../function/credential.en.md) | [Data](../data/credential.en.md) |
 | `@h-ai/iam` | Sign in and manage sessions, users, and permissions | [Try it](../function/iam.en.md#quick-start) | [Configuration](../configuration/iam.en.md) | [API](../function/iam.en.md) | [Data](../data/iam.en.md) |
 | `@h-ai/audit` | Record, query, and archive audit events | [Try it](../function/audit.en.md#quick-start) | [Configuration](../configuration/audit.en.md) | [API](../function/audit.en.md) | [Data](../data/audit.en.md) |
 | `@h-ai/feedback` | Submit and follow up on feedback with attachments | [Try it](../function/feedback.en.md#quick-start) | [Configuration](../configuration/feedback.en.md) | [API](../function/feedback.en.md) | [Data](../data/feedback.en.md) |

@@ -350,9 +350,9 @@ export async function startBrowserSession(
     success: true as const,
     data: {
       async signIn(input: IamAuthLoginInput) {
-        // フォームの入力を送信します。成功して戻った時点でトークンは保存済みです。
+        // 連携待ちの応答にはトークンが含まれません。
         const result = await actions.login(input)
-        if (!result.success)
+        if (!result.success || 'bindingRequired' in result.data)
           return result
         updateExpiry(result.data.tokens.expiresIn)
         return { success: true as const, data: result.data.user }
@@ -439,9 +439,15 @@ export async function createRecoveringClient(
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `apiClient.createAuthActions(client)` | フォーム操作をクライアントに結び付ける | 標準の IAM 契約を持ち、資格情報を保存する場合は `auth` を指定して初期化したインスタンス | インスタンスに対応する操作 | `apiClient.createAuthActions(defaultClient)` |
-| `actions.login(input)` | ログイン方式を選び、成功時に資格情報を保存 | `identifier` と `password`。任意の `method` は既定の `password`、`ldap`、`email`、`sms`。OTP の場合は `password: ''` と `code`。必要時に `captcha`、同じ利用者のセッション復旧時に `expectedUserId` | 利用者とトークンを含む `HaiResult`。保存障害は Promise を拒否 | `await actions.login({ identifier, password })` |
+| `actions.login(input)` | パスワード、LDAP、確認コードのいずれかでログインします。 | `method` の既定は `password` です。`ldap` では `identifier` を `username` に変換し、複数のディレクトリがあれば `providerId` を指定します。`email` と `sms` は `code` と空のパスワードを渡します。必要に応じて `captcha` と `expectedUserId` を指定します。 | セッションまたは `bindingRequired` の連携確認。ユーザーとトークンはセッションのみ。 | `await actions.login({ identifier, password })` |
 | `actions.register(input)` | 利用者を登録し、成功時に資格情報を保存 | 必須の `username` と `password`。任意の `email`、`phone`、`displayName`、`metadata`、`captcha` | 利用者とトークンを含む `HaiResult`。保存障害は Promise を拒否 | `await actions.register({ username, password })` |
 | `actions.bindPageExit(options?)` | ブラウザーが文書から離れるときにセッションの終了を依頼 | `options.enabled` は既定で `false`。公開設定の `session.endOnPageHide` を渡す | リスナーの解除関数 | `actions.bindPageExit({ enabled: policy.session.endOnPageHide })` |
+
+<a id="external-login"></a>
+
+##### 外部ログインのフォーム操作
+
+`actions.startOAuth2(input)`、`actions.loginWithOAuth2(input)`、`actions.bindExternal(input)` の引数は[同名の IAM API](#iam-requests)と共通です。フォーム操作はセッションが発行された場合だけトークンを保存します。`bindingRequired` が返ったらローカルアカウントを確認し、連携後に画面遷移します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
 
 同じオブジェクトから [IAM の各 API](#iam-requests) をフォーム用の引数で呼び出せます。`actions.publicConfig()` と `actions.createCaptcha(input)` は引数をそのまま渡します。`actions.sendOtp(identifier, { captcha })`、`actions.requestPasswordReset(identifier, { captcha })` はフォーム値を入力オブジェクトにまとめます。`actions.confirmPasswordReset(token, newPassword)` と `actions.renewPassword(input)` はパスワードの更新を送信し、`actions.reauthenticate(password, operation)` は[同じ再認証 API](#reauthentication)を呼びます。
 
@@ -552,7 +558,10 @@ return apiClient.iam.auth.currentUser()
 | `apiClient.iam.auth.publicConfig(input?, options?)` | 公開認証設定を取得 | 業務入力なし | 設定または `null` | `await apiClient.iam.auth.publicConfig()` |
 | `apiClient.iam.auth.createCaptcha(input, options?)` | チャレンジを開始 | 必須の `operation`。[認証フォームの接続](#auth-actions)を参照 | CAPTCHA チャレンジ | `await apiClient.iam.auth.createCaptcha({ operation: 'login' })` |
 | `apiClient.iam.auth.login(input, options?)` | パスワードでログイン | 必須の `identifier` と `password`。任意の `captcha`、`expectedUserId` | 利用者とトークン | `await apiClient.iam.auth.login({ identifier, password })` |
-| `apiClient.iam.auth.loginWithLdap(input, options?)` | LDAP でログイン | 必須の `username` と `password`。任意の `captcha`、`expectedUserId` | 利用者とトークン | `await apiClient.iam.auth.loginWithLdap({ username, password })` |
+| `apiClient.iam.auth.loginWithLdap(input, options?)` | LDAP でログイン | `username` と `password` は必須です。有効なディレクトリが複数あれば `providerId` を指定します。`captcha` と `expectedUserId` は任意です。 | セッションまたは `bindingRequired` の連携確認。ユーザーとトークンはセッションのみ。 | `await apiClient.iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `apiClient.iam.auth.startOAuth2(input, options?)` | OAuth2 認可を開始 | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` | `await apiClient.iam.auth.startOAuth2({ providerId: 'git' })` |
+| `apiClient.iam.auth.loginWithOAuth2(input, options?)` | コールバックを送信 | `code`, `state`, `verifier`, `iss?` | セッションまたは `bindingRequired` の連携確認。ユーザーとトークンはセッションのみ。 | `await apiClient.iam.auth.loginWithOAuth2({ code, state, verifier })` |
+| `apiClient.iam.auth.bindExternal(input, options?)` | 同名アカウントを確認 | `ticket`, `password` | 連携済みアカウントのセッション。 | `await apiClient.iam.auth.bindExternal({ ticket, password })` |
 | `apiClient.iam.auth.loginWithOtp(input, options?)` | OTP でログイン | 必須の `identifier` と `code`。任意の `captcha`、`expectedUserId` | 利用者とトークン | `await apiClient.iam.auth.loginWithOtp({ identifier, code })` |
 | `apiClient.iam.auth.sendOtp(input, options?)` | OTP を要求 | 必須の `identifier`。任意の `captcha` | 有効期限 | `await apiClient.iam.auth.sendOtp({ identifier })` |
 | `apiClient.iam.auth.register(input, options?)` | 新規登録 | 必須の `username` と `password`。任意の `email`、`phone`、`displayName`、`metadata`、`captcha` | 利用者とトークン | `await apiClient.iam.auth.register({ username, password })` |
@@ -649,7 +658,7 @@ export type ProjectClient = Awaited<ReturnType<typeof connectProjectClient>>['cl
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `apiClient.iam.users.list(input, options?)` | 利用者を一覧表示 | 必須のオブジェクト。`{}` で既定。絞り込みは[管理用項目](#iam-admin-inputs)を参照 | 利用者一覧のページ | `await apiClient.iam.users.list({ page: 1, pageSize: 20 })` |
+| `apiClient.iam.users.list(input, options?)` | 利用者を一覧表示 | 必須のオブジェクト。`{}` で既定。絞り込みは[管理用項目](#iam-admin-inputs)を参照 | 利用者一覧のページ | `await apiClient.iam.users.list({ authSource: 'ldap', include: ['authSource'] })` |
 | `apiClient.iam.users.get(input, options?)` | 利用者を取得 | 必須の `id` は既存の利用者 ID | 利用者または `null` | `await apiClient.iam.users.get({ id: userId })` |
 | `apiClient.iam.users.create(input, options?)` | 利用者を作成 | 必須の `username` と `password`。[管理用項目](#iam-admin-inputs)を参照 | 作成された利用者 | `await apiClient.iam.users.create({ username, password })` |
 | `apiClient.iam.users.invite(input, options?)` | 招待通知を送信 | 必須の `username` と通知先 `email` または `phone`。[管理用項目](#iam-admin-inputs)を参照 | 作成された利用者 | `await apiClient.iam.users.invite({ username, email })` |
@@ -666,6 +675,8 @@ export type ProjectClient = Awaited<ReturnType<typeof connectProjectClient>>['cl
 | `apiClient.iam.permissions.create(input, options?)` | 権限を作成 | 必須の `code` と `name`。[管理用項目](#iam-admin-inputs)を参照 | 作成された権限 | `await apiClient.iam.permissions.create({ code: 'reports:read', name: 'Read reports' })` |
 | `apiClient.iam.permissions.setSensitiveOperations(input, options?)` | 再認証対象の操作を更新 | 必須の権限 `id` と `sensitiveOperations`。`[]` で解除 | 業務データなし | `await apiClient.iam.permissions.setSensitiveOperations({ id: permissionId, sensitiveOperations: ['iam.users.delete'] })` |
 | `apiClient.iam.permissions.delete(input, options?)` | 権限を削除 | 必須の `id` は対象の権限 ID | 業務データなし | `await apiClient.iam.permissions.delete({ id: permissionId })` |
+
+`authSource` は `local`、`ldap`、`oauth2` で絞り込めます。`include: ['authSource']` でページ内の各ユーザーに重複を除いた `authSources` が返ります。 [外部 ID の連携](../data/iam.ja.md#table-hai-iam-external-identities)
 
 ##### IAM 管理用項目
 

@@ -52,7 +52,7 @@ An omitted field uses its schema or implementation default. A value already writ
 
 ### Application features and UI
 
-[iam](iam.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md)
+[credential](credential.en.md) · [iam](iam.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md)
 
 <a id="ref-ai"></a>
 

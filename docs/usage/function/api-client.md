@@ -53,9 +53,9 @@ export async function signIn(form: IamAuthLoginInput) {
   // 把表单动作绑定到这个已初始化的 apiClient，登录成功时动作会先保存凭据。
   const actions = apiClient.createAuthActions(apiClient)
   const result = await actions.login(form)
-  if (!result.success)
+  if (!result.success || 'bindingRequired' in result.data)
     return result
-  // 页面凭 success 导航，凭据已经留在客户端。
+  // 先处理待绑定分支，取得完整会话后再导航。
   return { success: true as const }
 }
 
@@ -287,7 +287,7 @@ export async function loadProfileWithRecovery(
         // 服务端只允许恢复原账号。动作成功时，令牌已保存到 profileClient。
         const actions = apiClient.createAuthActions(profileClient)
         const signedIn = await actions.login({ ...form, expectedUserId: userId })
-        return signedIn.success
+        return signedIn.success && 'user' in signedIn.data
       },
     },
   })
@@ -388,7 +388,7 @@ export function startProfileRead() {
 | `apiClient.createAuthActions(targetClient)` | 将表单动作绑定到指定实例 | 传入已启动的 `apiClient`。独立实例也可传入，须包含标准 IAM 认证路由。 | 绑定到指定客户端的动作对象。 | `apiClient.createAuthActions(apiClient)` |
 | `actions.publicConfig()` | 读取认证策略。对应 `apiClient.iam.auth.publicConfig()`。 | 无参数 | `HaiResult`，成功数据为公开策略或 `null`。 | `await actions.publicConfig()` |
 | `actions.createCaptcha(input)` | 为指定用途请求交互挑战。对应 `apiClient.iam.auth.createCaptcha(input)`。 | `input.operation` 必填。见下表。 | 挑战数据或失败结果。 | `await actions.createCaptcha({ operation: 'login' })` |
-| `actions.login(input)` | 提交密码、LDAP 或验证码登录。按方式转发到 `apiClient.iam.auth.login(input)`、`loginWithLdap({ username, password, captcha?, expectedUserId? })` 或 `loginWithOtp({ identifier, code, captcha?, expectedUserId? })`。LDAP 使用 `username`，验证码登录需要 `code`。 | `input` 是表单整理后的 `IamAuthLoginInput`，见下表。 | 成功时返回用户和凭据，并已完成本地写入。 | `await actions.login({ identifier, password })` |
+| `actions.login(input)` | 按表单选择密码、LDAP 或验证码登录。 | `method` 默认为 `password`。`ldap` 把 `identifier` 映射为 `username`，多目录时指定 `providerId`。`email` 和 `sms` 传 `code` 和空密码。按需传 `captcha` 和 `expectedUserId`。 | 完整会话或 `bindingRequired` 单次绑定挑战。只有完整会话含用户和令牌。 | `await actions.login({ identifier, password })` |
 | `actions.register(input)` | 注册并接入本地凭据。对应 `apiClient.iam.auth.register(input)`。 | 必填注册用户名 `username` 和密码 `password`；可选 `email`、`phone`、`displayName`、`metadata` 和挑战证明 `captcha`。 | 新用户和凭据，成功时已完成本地写入。 | `await actions.register({ username, password })` |
 | `actions.sendOtp(identifier, options?)` | 请求验证码。对应 `apiClient.iam.auth.sendOtp({ identifier, captcha })`。 | `identifier` 是用户填入的邮箱或手机；如启用挑战，传 `options.captcha`。 | 验证码有效期 `expiresAt` 或失败结果。 | `await actions.sendOtp(identifier, { captcha })` |
 | `actions.requestPasswordReset(identifier, options?)` | 请求密码重置通知。对应 `apiClient.iam.auth.requestPasswordReset({ identifier, captcha })`。 | `identifier` 是待重置账号的标识；如启用挑战，传 `options.captcha`。 | 成功时无业务数据。 | `await actions.requestPasswordReset(identifier)` |
@@ -396,6 +396,12 @@ export function startProfileRead() {
 | `actions.renewPassword(input)` | 续期已到期密码或替换初始密码。对应 `apiClient.iam.auth.renewPassword(input)`。 | 必填账号 `identifier`、原密码 `password` 和 `newPassword`；按策略传 `captcha`。 | 成功时无业务数据。 | `await actions.renewPassword({ identifier, password, newPassword })` |
 | `actions.reauthenticate(password, operation)` | 取得单次敏感操作票据。对应 `apiClient.iam.auth.reauthenticate({ password, operation })`。见[票据处理链](#reauthentication)。 | 必填当前密码与服务端登记的敏感操作标识，长度 1–128。 | 票据 `ticket` 和到期时间 `expiresAt`。 | `await actions.reauthenticate(password, operation)` |
 | `actions.bindPageExit(options?)` | 在浏览器离开文档时尝试结束会话 | `options.enabled` 默认 `false`。设为 `true` 才监听 `pagehide`。 | 取消绑定函数。 | `actions.bindPageExit({ enabled: true })` |
+
+<a id="external-login"></a>
+
+##### 外部登录表单动作
+
+`actions.startOAuth2(input)`、`actions.loginWithOAuth2(input)` 和 `actions.bindExternal(input)` 沿用[同名 IAM 接口](#iam-requests)的输入。表单动作只在收到完整会话后保存令牌。若返回 `bindingRequired`，先让用户验证本地账号，绑定成功后再导航。 [外部登录和同名绑定](iam.md#external-login)
 
 ##### 登录和交互挑战的输入
 
@@ -445,7 +451,10 @@ export async function bindAccountPageExit() {
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `apiClient.iam.auth.loginWithLdap(input, options?)` | 使用目录账号登录 | 必填 `username`、`password`，可选 `captcha`、`expectedUserId`。服务端须启用 LDAP。 | `HaiResult`，成功时含用户和令牌 | `await apiClient.iam.auth.loginWithLdap({ username, password })` |
+| `apiClient.iam.auth.loginWithLdap(input, options?)` | 使用目录账号登录 | `username`、`password` 必填。多个目录启用时须传 `providerId`。按需传 `captcha` 和 `expectedUserId`。 | 完整会话或 `bindingRequired` 单次绑定挑战。只有完整会话含用户和令牌。 | `await apiClient.iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `apiClient.iam.auth.startOAuth2(input, options?)` | 发起 OAuth2 授权 | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` | `await apiClient.iam.auth.startOAuth2({ providerId: 'git' })` |
+| `apiClient.iam.auth.loginWithOAuth2(input, options?)` | 提交回调参数 | `code`, `state`, `verifier`, `iss?` | 完整会话或 `bindingRequired` 单次绑定挑战。只有完整会话含用户和令牌。 | `await apiClient.iam.auth.loginWithOAuth2({ code, state, verifier })` |
+| `apiClient.iam.auth.bindExternal(input, options?)` | 确认同名账号 | `ticket`, `password` | 已绑定账号的会话。 | `await apiClient.iam.auth.bindExternal({ ticket, password })` |
 | `apiClient.iam.auth.loginWithOtp(input, options?)` | 使用收到的一次性验证码登录 | 必填 `identifier`、`code`，可选 `captcha`、`expectedUserId`。先申请验证码。 | `HaiResult`，成功时含用户和令牌 | `await apiClient.iam.auth.loginWithOtp({ identifier, code })` |
 | `apiClient.iam.auth.currentUser(input?, options?)` | 读取当前账号 | 无业务参数，`input` 可省略。传第二个参数时使用 `undefined` 占位。 | 当前用户以及角色和权限 | `await apiClient.iam.auth.currentUser()` |
 | `apiClient.iam.auth.updateCurrentUser(input, options?)` | 更新本人资料 | `input` 为对象。可按需传 `username`、`email`、`displayName`、`avatarUrl`、`phone`、`metadata`。只提交要更新的字段。 | 更新后的用户资料 | `await apiClient.iam.auth.updateCurrentUser({ displayName: 'Mina' })` |
@@ -552,7 +561,7 @@ export async function loginAndExportReport(baseUrl: string, form: IamAuthLoginIn
   try {
     const actions = apiClient.createAuthActions(reportsClient)
     const login = await actions.login(form)
-    if (!login.success)
+    if (!login.success || 'bindingRequired' in login.data)
       return login
 
     // 调用时使用上一步保存的访问令牌。报告 ID 用于路由，格式随请求体提交。
@@ -635,7 +644,7 @@ export type ProjectClient = Awaited<ReturnType<typeof connectProjectClient>>['cl
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `apiClient.iam.users.list(input, options?)` | 分页查询用户 | `input` 必填，可传 `{}`。分页、排序和过滤见 [IAM 管理字段](#iam-admin-inputs)。 | 用户分页 | `await apiClient.iam.users.list({ page: 1, pageSize: 20 })` |
+| `apiClient.iam.users.list(input, options?)` | 分页查询用户 | `input` 必填，可传 `{}`。分页、排序和过滤见 [IAM 管理字段](#iam-admin-inputs)。 | 用户分页 | `await apiClient.iam.users.list({ authSource: 'ldap', include: ['authSource'] })` |
 | `apiClient.iam.users.get(input, options?)` | 读取用户 | `input.id` 必填，为前一步取得的用户编号字符串。 | 用户资料，或 `null` | `await apiClient.iam.users.get({ id: userId })` |
 | `apiClient.iam.users.create(input, options?)` | 创建用户 | 必填 `input.username` 和 `input.password`，账号类型、期限及资料见 [IAM 管理字段](#iam-admin-inputs)。 | 新用户资料 | `await apiClient.iam.users.create({ username, password })` |
 | `apiClient.iam.users.invite(input, options?)` | 发出邀请 | 必填 `input.username`，按通知渠道提供 `email` 或 `phone`。`accountStatus` 只允许 `active`。其他字段见 [IAM 管理字段](#iam-admin-inputs)。 | 已创建的待激活用户资料 | `await apiClient.iam.users.invite({ username, email })` |
@@ -652,6 +661,8 @@ export type ProjectClient = Awaited<ReturnType<typeof connectProjectClient>>['cl
 | `apiClient.iam.permissions.create(input, options?)` | 创建权限 | 必填 `input.code` 与 `input.name`。可选 `description`、`resource`、`action`、`type` 和 `sensitiveOperations`，见 [IAM 管理字段](#iam-admin-inputs)。 | 新权限 | `await apiClient.iam.permissions.create({ code: 'reports:read', name: 'Read reports' })` |
 | `apiClient.iam.permissions.setSensitiveOperations(input, options?)` | 配置敏感操作 | `input.id` 为必填权限编号。`sensitiveOperations` 传最多 1000 个操作标识，每个 1–128 字符，`[]` 清除。 | 无业务数据 | `await apiClient.iam.permissions.setSensitiveOperations({ id: permissionId, sensitiveOperations: ['iam.users.delete'] })` |
 | `apiClient.iam.permissions.delete(input, options?)` | 删除权限 | `input.id` 必填，为前一步取得的权限编号字符串。 | 无业务数据 | `await apiClient.iam.permissions.delete({ id: permissionId })` |
+
+按 `authSource` 筛选 `local`、`ldap` 或 `oauth2`。`include: ['authSource']` 在当页用户中返回去重后的 `authSources`。 [身份绑定](../data/iam.md#table-hai-iam-external-identities)
 
 ##### 管理字段
 

@@ -1035,6 +1035,14 @@ Each factory returns a router shaped like its contract. Select the nodes the app
 | --- | --- | --- | --- | --- |
 | `serv.createIamProcedures(deps)` | Mount standard IAM login, account, and admin routes | Requires initialized `deps.iam`. | Router for `apiContract.iam`. Ordinary calls return `HaiResult`, and admin actions check permissions. | `serv.createIamProcedures({ iam })` |
 
+<a id="external-login"></a>
+
+##### Mount external sign-in routes
+
+Mount `loginWithLdap`, `startOAuth2`, `loginWithOAuth2` and `bindExternal` under `iam.auth`. With `apiPrefix` set to `/api/v1`, submit callbacks to `POST /api/v1/auth/login/oauth2/callback`. [External sign-in routes](api-contract.en.md#external-login)
+
+Check `success` first. If `data.bindingRequired` is `true`, send `data.ticket` and the existing local password to `bindExternal`. A session is still pending. [External sign-in and linking](iam.en.md#external-login)
+
 #### Scenario: Sign in and restore a console session
 
 Mount the sign-in, profile, and sign-out operations using initialized IAM, then verify login and refresh through the typed client. The plaintext commands below require a separate local test service with the same IAM routes and a valid access token. [Order sign-in](../getting-started/kit.en.md)

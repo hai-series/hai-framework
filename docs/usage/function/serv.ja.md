@@ -1007,6 +1007,14 @@ Serv と Kit は契約の HTTP メソッドごとに操作を照合します。�
 | --- | --- | --- | --- | --- |
 | `serv.createIamProcedures(deps)` | 標準 IAM ログイン・アカウント・管理ルートを構成 | 初期化済みの `deps.iam` が必須。 | `apiContract.iam` 用のルーター。通常の呼び出しは `HaiResult`、管理操作は権限を確認。 | `serv.createIamProcedures({ iam })` |
 
+<a id="external-login"></a>
+
+##### 外部ログインのルートを組み込む
+
+`iam.auth` 配下に `loginWithLdap`、`startOAuth2`、`loginWithOAuth2`、`bindExternal` を組み込みます。`apiPrefix` が `/api/v1` ならコールバックは `POST /api/v1/auth/login/oauth2/callback` に送ります。 [外部ログインのルート](api-contract.ja.md#external-login)
+
+最初に `success` を確認します。`data.bindingRequired` が `true` の場合はセッションが未発行です。`data.ticket` と既存のローカルパスワードを `bindExternal` に渡します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
+
 #### 利用例：コンソールにログインしてセッションを復元する
 
 初期化済みの IAM でログイン・アカウント・ログアウトを登録し、型付きクライアントでログインと更新を確認します。以下の平文コマンドを使う場合は、同じ IAM ルートを持つローカルテストサービスと有効なトークンが必要です。 [注文アプリへのログイン](../getting-started/kit.ja.md)

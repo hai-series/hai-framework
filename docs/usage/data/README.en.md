@@ -28,7 +28,7 @@ When checking whether records are shared across instances or survive a restart, 
 
 ## Application features and UI
 
-[iam](iam.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md)
+[credential](credential.en.md) · [iam](iam.en.md) · [audit](audit.en.md) · [feedback](feedback.en.md) · [payment](payment.en.md) · [reach](reach.en.md) · [scheduler](scheduler.en.md) · [ui](ui.en.md) · [capacitor](capacitor.en.md)
 
 <a id="ref-ai"></a>
 

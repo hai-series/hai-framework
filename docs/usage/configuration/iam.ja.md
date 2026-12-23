@@ -2,17 +2,17 @@
 
 [简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.ja.md)
 
-[最小例](../function/iam.ja.md#quick-start) · [API 一覧](../function/iam.ja.md#api-reference) · [データ構造](../data/iam.ja.md) · [設定項目と担当](#configuration-fields)
+[最小例](../function/iam.ja.md#quick-start) · [API 一覧](../function/iam.ja.md#api-reference) · [データ構造](../data/iam.ja.md) · [設定項目と担当](#configuration-fields) · [ポリシーの確認](identity.ja.md)
 
 <a id="configuration-entry"></a>
 
 ## 設定の読み込み
 
-IAM を有効にした生成プロジェクトでは、サーバーのワークスペースにある `config/_iam.yml` に設定を保存します。起動コードは `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` でファイルをロードし、`core.config.getOrThrow('iam')` で取得した設定とランタイム依存先を `iam.init()` に渡します。RelDB と Cache を先に初期化します。Crypto は初期化済みのものを再利用し、必要に応じて IAM が初期化します。変更後はサービスを再起動し、初期化に成功してから認証リクエストを受け付けます。[依存関係と起動順序](../function/iam.ja.md#module-dependencies)
+IAM を有効にした生成プロジェクトでは、サーバーのワークスペースにある `config/_iam.yml` に設定を保存します。起動コードは `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` でファイルをロードし、`core.config.getOrThrow('iam')` で取得した設定とランタイム依存先を `iam.init()` に渡します。RelDB と Cache を先に初期化します。Crypto は初期化済みのものを再利用し、必要に応じて IAM が初期化します。初期化に成功してから認証リクエストを受け付けます。[外部認証の設定](#ldap) は実行中に更新でき、他の設定は IAM の再初期化後に反映されます。[依存関係と起動順序](../function/iam.ja.md#module-dependencies)
 
 本番環境で IAM を初めて起動する前に、共有 Redis に権限読み取りキャッシュの世代を初期化します。[初期化と復旧手順](../data/iam.ja.md#iam-read-cache-recovery)
 
-Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個別変数で上書きします。同じ設定元ではオブジェクト全体を適用してから個別の項目を適用します。例えば `HAI_IAM_SESSION_MAXAGE=1800` は `session.maxAge` を 1800 秒に設定します。その後、残っている `${VAR}` を展開し、型を検証します。プロセスの環境変数は環境ファイルより優先されます。LDAP のバインド資格情報はサーバーの非公開環境に保存します。[設定元と優先順位（中国語）](runtime.ja.md#sources)
+Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個別変数で上書きします。同じ設定元ではオブジェクト全体を適用してから個別の項目を適用します。例えば `HAI_IAM_SESSION_MAXAGE=1800` は `session.maxAge` を 1800 秒に設定します。その後、残っている `${VAR}` を展開し、型を検証します。プロセスの環境変数は環境ファイルより優先されます。LDAP バインドアカウントはサーバーの認証情報 ID で参照します。[設定元と優先順位（中国語）](runtime.ja.md#sources)
 
 `iam.init()` のスキーマ検証に失敗すると `CONFIG_ERROR` が返ります。`error.ext.fields` で該当項目のパスを、サーバーログの `issues` 配列でエラーの詳細を確認できます。ブラウザーは 初期化済みクライアントの `client.iam.auth.publicConfig()` を通じて、利用可能なログイン方式と画面用設定を取得します。保護されたルートでは引き続きホストがセッションと権限を確認します。[公開設定と認証](../function/iam.ja.md#authentication)
 
@@ -24,7 +24,7 @@ Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個�
 
 <a id="設定例"></a>
 
-使う設定例をサーバーの `config/_iam.yml` に取り込み、サービスを再起動して実際の動作を確認します。
+使う設定例をサーバーの `config/_iam.yml` に取り込み、各節の説明に従って動作を確認します。
 
 ### `login`
 
@@ -32,7 +32,6 @@ Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個�
 | --- | --- | --- | --- |
 | `login.password` | 真偽値 | `true` | 通常のパスワードログインを有効にします。 |
 | `login.otp` | 真偽値 | `true` | OTP ログインを有効にします。`otp` オブジェクトと利用可能な送信経路が一つ以上必要です。 |
-| `login.ldap` | 真偽値 | `false` | ディレクトリログインを有効にします。完全な `ldap` 設定とクライアントが必要です。 |
 | `login.apikey` | 真偽値 | `false` | API キーの検証、ログイン、管理を有効にします。管理操作の権限はアプリケーションが確認します。 |
 
 ### `register`
@@ -40,7 +39,7 @@ Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個�
 | パス | 型と制約 | 既定値・必須条件 | 効果 |
 | --- | --- | --- | --- |
 | `register.enabled` | 真偽値 | `true` | セルフサービスの新規登録と OTP による初回登録を許可します。既存ユーザーのログインと管理者による作成は独立しています。 |
-| `register.defaultAccountStatus` | `active` または `dormant` | `active` | セルフサービス登録、OTP の初回登録、LDAP 同期で作成するアカウントの初期状態です。休眠アカウントは管理者が有効化してからログインできます。 |
+| `register.defaultAccountStatus` | `active` または `dormant` | `active` | セルフサービス登録、OTP の初回登録、外部ログインで作成するアカウントの初期状態です。休眠アカウントは管理者が有効化してからログインできます。 |
 
 <a id="password"></a>
 
@@ -73,42 +72,85 @@ Core は YAML を読み取り、`HAI_IAM` の JSON または `HAI_IAM_*` の個�
 
 メールコードの送信と初回パスワード設定を併用するには、[メールコードと招待の設定例](#example-email-otp-invite)を参照してください。
 
-### `ldap`
+<a id="ldap"></a>
+
+### `externalProviders`
+
+Core が読み込んだ `externalProviders` の参照を保って設定を `iam.init` に渡すと、IAM は `_iam.yml` のプロバイダー設定を監視します。検証失敗時は直前の有効なファイル設定を維持します。読み取りごとに ID で[データベース設定](../data/iam.ja.md#table-hai-iam-auth-providers)を結合し、同名の項目はデータベースを優先します。
 
 | パス | 型と制約 | 既定値・必須条件 | 効果 |
 | --- | --- | --- | --- |
-| `ldap` | オブジェクト | `login.ldap: true` の場合に必須 | 組織のディレクトリに接続し、安定したディレクトリ ID からローカルユーザーを特定します。 |
-| `ldap.url` | `ldap://` または `ldaps://` の URL | `ldap` を指定する場合に必須 | ディレクトリのアドレスです。LDAPS は接続時から TLS を使います。 |
-| `ldap.bindDn` | 文字列 | `ldap` を指定する場合に必須 | ディレクトリを検索するサービスアカウントの DN です。 |
-| `ldap.bindPassword` | 文字列 | `ldap` を指定する場合に必須 | サービスアカウントのパスワードです。既定クライアントは空のパスワードを拒否します。 |
-| `ldap.searchBase` | 文字列 | `ldap` を指定する場合に必須 | ユーザー検索のベース DN です。 |
-| `ldap.directoryId` | 英小文字、数字、`.`、`_`、`-` の 1–96 文字。先頭は英小文字または数字 | LDAP ログインを有効にする場合に必須 | 同じディレクトリを利用する全ノードで共通の安定した ID です。 |
-| `ldap.identityAttribute` | `entryUUID` または `objectGUID` | `entryUUID` | エントリーの不変 ID です。Active Directory では `objectGUID` を使います。 |
-| `ldap.searchFilter` | 文字列 | `(uid={{username}})` | 検索フィルターです。IAM がプレースホルダーをエスケープ済みのユーザー名に置き換えます。 |
-| `ldap.usernameAttribute` | 文字列 | `uid` | ローカルアカウント作成時に読み取るユーザー名の属性です。 |
-| `ldap.emailAttribute` | 文字列 | `mail` | メールアドレスの同期に使う属性です。 |
-| `ldap.displayNameAttribute` | 文字列 | `cn` | 表示名の同期に使う属性です。 |
-| `ldap.useTls` | 真偽値 | `false` | 既定クライアントで `ldap://` 接続の StartTLS を有効にします。 |
-| `ldap.connectTimeout` | 整数、1000 ミリ秒以上 | `5000` | 既定クライアントの接続と LDAP 操作のタイムアウトです。 |
+| `externalProviders` | プロバイダー ID をキーとするオブジェクト | `{}` | ログインの選択肢を登録します。`<id>` は `^[a-z0-9][a-z0-9._-]{0,95}$` に一致する任意の名前です。 |
+| `externalProviders.<id>.kind` | `ldap` / `oauth2` | 必須 | 認証方式を選びます。 |
+| `externalProviders.<id>.label` | 文字列、1–80 文字 | 必須 | ログイン画面の表示名です。 |
+| `externalProviders.<id>.enabled` | 真偽値 | `true` | データベースの `enabled` は `NULL` ならファイルの値を継承し、`0` なら無効、`1` なら有効です。無効化すると選択肢を隠し、新規ログイン、認証コールバック、連携の確認を拒否します。既存のセッションと連携は維持されます。 |
+| `externalProviders.<id>.credentialRef` | `<id>` と同じ形式の認証情報 ID | LDAP は必須。OAuth2 は `clientId` といずれか一方 | LDAP は `password`、OAuth2 の機密クライアントは `clientSecret` を参照します。 |
+
+#### LDAP ディレクトリ
+
+| パス | 型と制約 | 既定値・必須条件 | 効果 |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.url` | `ldap://` / `ldaps://` | 必須 | 認証情報の `target` と一致するディレクトリ URL。 |
+| `externalProviders.<id>.searchBase` | 文字列 | 必須 | ユーザー検索の基点 DN。 |
+| `externalProviders.<id>.identityAttribute` | `entryUUID` / `objectGUID` | `entryUUID` | 改名後も変わらない ID を取得します。Active Directory では `objectGUID` を使います。 |
+| `externalProviders.<id>.searchFilter` | 文字列 · `{{username}}` | `(uid={{username}})` | 必須のプレースホルダーをエスケープ済みのユーザー名で置換します。検索結果は 1 件に限ります。 |
+| `externalProviders.<id>.usernameAttribute` | 文字列 | `uid` | 同名確認とアカウント作成に使うユーザー名。 |
+| `externalProviders.<id>.emailAttribute` | 文字列 | `mail` | 検索時に要求するメール属性。ローカルの再設定用連絡先は維持されます。 |
+| `externalProviders.<id>.displayNameAttribute` | 文字列 | `cn` | 新規アカウントの表示名。 |
+| `externalProviders.<id>.useTls` | 真偽値 | `false` | `true` の場合、既定クライアントは `ldap://` に StartTLS を適用します。`ldaps://` は TLS を使用します。 |
+| `externalProviders.<id>.connectTimeout` | 1000 ミリ秒以上の整数 | `5000` | 既定クライアントの接続と操作のタイムアウト。 |
+
+#### OAuth2 / OIDC
+
+各 URL は 2048 文字以内の HTTPS です。`localhost`、`127.0.0.1`、`[::1]` に限り HTTP を許可します。LDAP を含め URL にユーザー情報、クエリ、フラグメントは指定できません。
+
+| パス | 型と制約 | 既定値・必須条件 | 効果 |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.issuer` | エンドポイント URL | 必須 | 認可サーバーの発行者識別子。 |
+| `externalProviders.<id>.authorizationEndpoint` | エンドポイント URL | 必須 | ブラウザーの認可先。 |
+| `externalProviders.<id>.tokenEndpoint` | エンドポイント URL | 必須 | 認可コードをトークンと交換する URL。認証情報の `target` と一致させます。 |
+| `externalProviders.<id>.redirectUri` | エンドポイント URL | 必須 | プロバイダーに登録したアプリのコールバック URL。 |
+| `externalProviders.<id>.clientId` | 文字列、1–256 文字 | `credentialRef` がなければ必須 | 公開クライアントの ID。機密クライアントは ID とシークレットを認証情報から読み込みます。 |
+| `externalProviders.<id>.clientAuth` | `basic` / `post` | `basic` | HTTP Basic またはフォームでクライアントを認証します。 |
+| `externalProviders.<id>.scope` | 空白区切り、最大 1024 文字 | `openid profile` | `openid` があれば OIDC、それ以外は OAuth2 を使用します。 |
+| `externalProviders.<id>.jwksUri` | エンドポイント URL | OIDC で必須 | ID トークンの署名検証用公開鍵を取得します。 |
+| `externalProviders.<id>.userInfoEndpoint` | エンドポイント URL | 通常の OAuth2 で必須 | プロフィールを取得します。OIDC では ID トークンの情報を補足します。 |
+| `externalProviders.<id>.subjectAttribute` | 文字列、1–96 文字 | `sub` | OAuth2 の不変 ID の項目。OIDC は常に `sub` を使います。 |
+| `externalProviders.<id>.usernameAttribute` | 文字列、1–96 文字 | `preferred_username` | 同名確認とアカウント作成に使うユーザー名の項目。 |
+
+データベースに保存する JSON は [LDAP](../data/iam.ja.md#provider-settings-ldap) と [OAuth2](../data/iam.ja.md#provider-settings-oauth2) の例を参照してください。
 
 <a id="example-ldap"></a>
 
-#### 社内の LDAP ディレクトリに接続する
+#### ログイン画面に社内ディレクトリと GitLab を表示する
 
-IAM サーバーのワークスペースに `ldapts` をインストールするか、起動コードで独自クライアントを渡します。URL、DN、ディレクトリ ID を実際の値に置き換えます。すべてのノードで同じディレクトリ ID を使い、`HAI_IAM_LDAP_BINDPASSWORD` はサーバーの非公開環境に保存します。LDAP を使わない環境では、`ldap` 節と関連する環境変数をすべて省略します。バインドパスワードの環境変数だけが残ると、不完全な設定になります。
+先に管理画面で[認証情報を登録して利用を許可](../function/credential.ja.md#console)します。`staff-bind` にバインド DN とパスワード、`git-client` にクライアント ID とシークレットを保存します。`config/_iam.yml` に次の設定を追加し、接続先、検索基点、コールバックを置き換えます。`staff` と `git` は任意のプロバイダー ID です。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, ldap: true }
-ldap:
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  directoryId: company-directory
-  identityAttribute: entryUUID
+externalProviders:
+  staff:
+    kind: ldap
+    label: Staff
+    credentialRef: staff-bind
+    url: ldaps://directory.example.org
+    searchBase: ou=people,dc=example,dc=org
+    identityAttribute: entryUUID
+  git:
+    kind: oauth2
+    label: GitLab
+    credentialRef: git-client
+    issuer: https://git.example.org
+    authorizationEndpoint: https://git.example.org/oauth/authorize
+    tokenEndpoint: https://git.example.org/oauth/token
+    userInfoEndpoint: https://git.example.org/api/v4/user
+    clientAuth: post
+    scope: read_user
+    subjectAttribute: id
+    usernameAttribute: username
+    redirectUri: https://app.example.org/auth/login
 ```
 
-本番環境と同等の環境で証明書の信頼設定、サービスアカウントの検索権限、ログインルートを確認します。専用のディレクトリテストアカウントで、ログイン成功、誤ったパスワードの拒否、初回ログイン後のローカルロールを確認します。既存ユーザーの移行では ID の関連付けを先に検証します。[LDAP ID の関連付けを移行する](../function/iam.ja.md#ldap-identity-migration)
+画面を再読み込みすると Staff と GitLab が表示されます。外部認証で `staff` を無効にすると次の `iam.getPublicConfig()` の `externalProviders` には `git` だけが残ります。上書きを削除すれば Staff が戻ります。[ログインと連携の例](../function/iam.ja.md#external-login)
 
 ### `apikey`
 
@@ -160,6 +202,8 @@ passwordReset: { enabled: true, mode: email, resetUrl: https://app.example.inval
 
 各ノードは Redis でアカウントのロック状態を共有します。この状態を読み書きできない場合、ロックポリシーの対象となる認証は失敗します。本番環境では全ノードで同じ Redis を使用し、信頼できる永続化と `noeviction` を設定します。[失敗回数、ロック、パスワード再設定の例](../data/iam.ja.md#cache-iam-login-failures)
 
+<a id="login-access"></a>
+
 ### `loginAccess`
 
 | パス | 型と制約 | 既定値・必須条件 | 効果 |
@@ -189,7 +233,7 @@ loginAccess:
     - { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
 ```
 
-平日の午前中に許可された接続元からログインします。拒否された接続元や時間帯の外で再度試すと、`LOGIN_ACCESS_DENIED` が返ります。同じテストアカウントで境界も確認します。この例の時間帯は 09:00 を含み、18:00 を含みません。[ログインとホストのアクセスポリシー（中国語）](identity.ja.md)
+平日の午前中に許可された接続元からログインします。拒否された接続元や時間帯の外で再度試すと、`LOGIN_ACCESS_DENIED` が返ります。同じテストアカウントで境界も確認します。この例の時間帯は 09:00 を含み、18:00 を含みません。[日付をまたぐ時間帯を確認する](identity.ja.md#windows)
 
 ### `reauthentication`
 
@@ -249,10 +293,10 @@ reauthentication:
 
 #### パスワードログインと 30 分のアイドル期限を設定する
 
-次の設定をアプリの `config/_iam.yml` に追加します。管理者が用意したテストアカウントでログインします。画面にはパスワードログインだけが表示され、セルフ登録は拒否されます。
+次の設定をアプリの `config/_iam.yml` に追加します。管理者が用意したテストアカウントでログインします。画面にはパスワードログインだけが表示され、セルフ登録は拒否されます。ファイルとデータベースの両方で[外部プロバイダー](#ldap)が有効になっていないことも確認します。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false }
 password: { minLength: 12 }
 session:
@@ -288,6 +332,8 @@ session:
 
 同じテストアカウントで Web セッション二つとアプリセッション一つを作成します。その後の Web ログインと `desktop` ログインでは `SESSION_LIMIT_EXCEEDED` が返り、既存セッションは引き続き利用できます。同じ種別の端末を入れ替える場合は `replace` に変更し、三回目の Web ログインが最も古い Web セッションを置き換えることを確認します。[セッション設定](#session)
 
+<a id="account-settings"></a>
+
 ### `accounts`、`rbac`、初期データ
 
 | パス | 型と制約 | 既定値・必須条件 | 効果 |
@@ -298,6 +344,8 @@ session:
 | `rbac.superAdminRole` | 文字列 | `super_admin` | スーパー管理者の判定に使うロールコードです。必要に応じて作成、割り当てます。 |
 | `rbac.defaultRole` | 文字列 | `user` | ロール指定のない新規アカウントに適用する既存ロールのコードです。空文字列で既定ロールの割り当てを省略します。 |
 | `seedDefaultData` | 真偽値 | `true` | 起動時に `admin`、`user`、`guest` と基本権限を初期化します。独自の初期データを使う場合は、参照する既定ロールを用意します。 |
+
+<a id="sign-in-appearance"></a>
 
 ### `agreements` と `ui`
 
@@ -319,4 +367,4 @@ session:
 
 ### 起動コードで渡すランタイム依存先
 
-サーバーの起動コードから `iam.init()` に、初期化済みの Reach、送信コールバック、独自の LDAP クライアントを渡せます。既定の LDAP クライアントを使用する場合は、サーバーワークスペースに `ldapts` が必要です。LDAP の新規アカウントとプロフィールは既定で同期します。`ldapSyncUser: false` を渡すと、既存の有効な関連付けを持つユーザーだけがログインできます。[LDAP と通知の接続](../function/iam.ja.md#authentication)
+初期化済みの Reach、通知コールバック、`ldapClientFactory` は `iam.init` に渡します。既定の LDAP クライアントを使う場合はサーバー側に `ldapts` を追加します。[実行時の依存関係](../function/iam.ja.md#module-dependencies)

@@ -10,7 +10,7 @@ Take the order reader `user-42`. Their account row determines whether they can s
 
 [RelDB](reldb.en.md) is authoritative for accounts and authorization. Use IAM user and authorization operations for writes so IAM maintains associations and invalidates affected cached reads. The tables use RelDB logical types. A dash in the SQL default column means there is no explicit default. A nullable column is `NULL` when neither the application nor the database supplies a value.
 
-IAM uses seven tables. It prepares the five base tables during `iam.init()`. It prepares the API Key table when `login.apikey` is enabled, and the LDAP identity table when `login.ldap` is enabled and a directory is configured. Trusted LDAP identity import also prepares the LDAP table.
+IAM prepares seven tables at initialization and another when API keys are enabled.
 
 | Table | Purpose |
 | --- | --- |
@@ -20,7 +20,8 @@ IAM uses seven tables. It prepares the five base tables during `iam.init()`. It 
 | [`hai_iam_user_roles`](#table-hai-iam-user-roles) | Look up which roles were granted to a user. |
 | [`hai_iam_role_permissions`](#table-hai-iam-role-permissions) | Look up the permissions granted by a role. |
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | Look up a programmatic credential's owner, hash and scopes. |
-| [`hai_iam_ldap_identities`](#table-hai-iam-ldap-identities) | Link a stable directory identity to a local account. |
+| [`hai_iam_external_identities`](#table-hai-iam-external-identities) | Link a stable LDAP or OAuth2 identity to a local account. |
+| [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | Store standalone provider settings or overrides for file settings. |
 
 <a id="table-hai-iam-users"></a>
 
@@ -28,11 +29,13 @@ IAM uses seven tables. It prepares the five base tables during `iam.init()`. It 
 
 `id` is the primary key and `username` has a database uniqueness constraint. Email and phone have no column-level uniqueness constraint. Account operations enforce their business rules, and OTP requires a unique normalized contact on its channel. SQLite stores `TIMESTAMP` as Unix milliseconds, `BOOLEAN` as an integer, and `JSON` as text. PostgreSQL uses `TIMESTAMP`, `BOOLEAN`, and `JSONB`. MySQL maps logical `TEXT` to `VARCHAR(255)` and uses `DATETIME`, `TINYINT(1)`, and `JSON`. Examples express the shared meaning with ISO 8601 dates, booleans, and JSON.
 
-On account creation IAM generates the ID and writes the creation and update times. Self-service registration normally writes `permanent` and `register.defaultAccountStatus`. Administrators can set the type, state, and expiry, and a temporary account requires an expiry. Password registration sets the hash and password-set time and starts with both contact flags `false`. OTP-only or LDAP-only accounts can have no local password. SQL initializes credential and reset versions to `""`, and later security operations write new versions.
+On account creation IAM generates the ID and writes the creation and update times. Self-service registration normally writes `permanent` and `register.defaultAccountStatus`. Administrators can set the type, state, and expiry, and a temporary account requires an expiry. Password registration sets the hash and password-set time and starts with both contact flags `false`. OTP-only accounts can have no local password. SQL initializes credential and reset versions to `""`, and later security operations write new versions.
 
 RelDB uses `login_lockout_version` to select the account’s [login failure record](#cache-iam-login-failures). Confirming a password reset writes a new UUID in the same SQL statement that saves the new password. Later authentication reads the new version and the previous key expires on its original deadline. Ordinary profile updates and administrator password changes preserve the existing lockout deadline.
 
 Requesting a password reset sets `reset_attempts` to `0`, and checking the current valid token consumes one attempt. Users need a new token after expiry or exhaustion. A successful reset clears the hash and expiry and advances the credential version. The inactivity scan marks eligible active accounts `dormant` according to `accounts.dormantAfterDays` and advances their credential versions. Expired and dormant account rows remain until an administrator deletes them.
+
+When external sign-in creates an account, IAM stores the hash of a random password in `password_hash` and sets `local_password_pending` to `true`. The profile uses `User.localPasswordPending` to offer first-time setup. Within five minutes of signing in with the linked identity, the user can set a password without the old one. A local password change or reset clears the flag. Later changes require the current local password. These operations affect only the local account.
 
 | Column | Type | Nullable | SQL default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -45,6 +48,7 @@ Requesting a password reset sets `reset_attempts` to `0`, and checking the curre
 | `email_verified` | `BOOLEAN` | Yes | `false` | Whether the email address is verified. | `false` |
 | `phone_verified` | `BOOLEAN` | Yes | `false` | Whether the phone number is verified. | `false` |
 | `password_hash` | `TEXT` | Yes | — | Password hash. NULL is possible for accounts without a local password. | `null` |
+| `local_password_pending` | `BOOLEAN` | No | `false` | Whether an account created by external sign-in still needs its first local password. | `false` |
 | `password_updated_at` | `TIMESTAMP` | Yes | — | Time the password was last set. | `NULL` |
 | `login_lockout_version` | `TEXT` | No | `initial` | Selects the current login failure record. Confirming a password reset writes a new UUID. | `initial` |
 | `metadata` | `JSON` | Yes | — | Application-specific user details. | `{"department":"Support"}` |
@@ -75,6 +79,7 @@ Store identity and whether the account may be used; login and authorization chec
   "username": "example-user",
   "email": "reader@example.invalid",
   "password_hash": "<hash:redacted>",
+  "local_password_pending": false,
   "account_type": "permanent",
   "account_status": "active",
   "must_change_password": false,
@@ -250,33 +255,183 @@ Allow a script to call limited APIs for a user, storing a digest for verificatio
 
 `apikey-42` belongs to `user-42` and is scoped to `orders:read`. The example redacts `key_hash` and `key_prefix`.
 
-<a id="table-hai-iam-ldap-identities"></a>
+<a id="external-identities"></a>
 
-### `hai_iam_ldap_identities`
+<a id="table-hai-iam-external-identities"></a>
 
-`idx_ldap_identity_entry` and `idx_ldap_identity_user` enforce uniqueness of `(directory_id, entry_id)` and `(directory_id, user_id)` respectively. The `user_id` foreign key references `hai_iam_users.id` and cascades on account deletion. The directory ID comes from `ldap.directoryId` or the import input. The entry ID is the directory’s stable identifier. The application writes all three IDs when it creates the binding. Changing the directory login name or DN preserves that binding.
+### `hai_iam_external_identities`
+
+`provider_id` selects the sign-in provider. For `staff`, IAM reads `externalProviders.staff` from `_iam.yml` and applies the non-null shared configuration columns and the protocol fields in `settings` from the row where `hai_iam_auth_providers.id = 'staff'`. File-only providers may have no database row, so the shared ID is a logical link without a foreign key. [Look up a provider](#provider-lookup)
+
+IAM inserts a row when it creates an account or [links a matching username](../function/iam.en.md#external-login). Sign-in looks up the local account by the unique tuple `(provider_id, issuer, subject)`. A second unique constraint on `(provider_id, user_id)` allows only one identity per provider for each account. The foreign key `user_id` references `hai_iam_users.id`. Deleting the account cascades to its links.
 
 | Column | Type | Nullable | SQL default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
-| `directory_id` | `TEXT` | No | — | Directory ID used to distinguish LDAP directories. | `company-directory` |
-| `entry_id` | `TEXT` | No | — | Stable entry ID in the unique pair with `directory_id`. | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
-| `user_id` | `TEXT` | No | — | References the local user. Unique with `directory_id`. Deleting the user also removes the binding. | `user-42` |
+| `provider_id` | `VARCHAR(96)` | No | — | Matches [`hai_iam_auth_providers.id`](#table-hai-iam-auth-providers) or the provider key in the file. | `staff` |
+| `kind` | `VARCHAR(12)` | No | — | Authentication method, either `ldap` or `oauth2`. | `ldap` |
+| `issuer` | `VARCHAR(96)` | No | — | Identifies the directory or authorization service. [Derived by IAM](#identity-issuer). | `ad69d01c…b52b267c` |
+| `subject` | `VARCHAR(255)` | No | — | Stable, case-sensitive subject within the provider. MySQL uses `VARBINARY(1024)`. | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
+| `user_id` | `VARCHAR(255)` | No | — | Linked local user ID. | `user-42` |
+| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | Yes | — | User ID of the creator. | `user-42` |
+| `updated_at` | `BIGINT` | No | — | Last update in Unix milliseconds. | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | Yes | — | User ID of the last operator. | `user-42` |
 
-IAM returns the original API key only when issuing it. Update accounts, roles, and permissions through APIs such as `iam.user` and `iam.authz` so IAM can update the related sessions and cache.
+After enrollment or local verification, IAM records the confirmed local user ID as both creator and last operator. Later sign-ins leave the existing link unchanged.
 
-<a id="bind-a-directory-entry-to-a-local-account"></a>
+<a id="example-external-identity"></a>
 
-#### Example · Bind a directory entry to a local account
+#### Example · Keep the same account after a directory rename
 
-The company directory’s stable entry ID is bound to `user-42`. The same binding is used after a directory rename.
+In the `staff` directory, IAM stores the lowercase `entryUUID` of `example-user` as `subject`. This row shows the completed link to the local account.
 
 ```json
 {
-  "directory_id": "company-directory",
-  "entry_id": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
-  "user_id": "user-42"
+  "provider_id": "staff",
+  "kind": "ldap",
+  "issuer": "ad69d01c3b5b4adf6d6b2dd49c7d23b07c7450c36a090b62cb6449f8b52b267c",
+  "subject": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
+  "user_id": "user-42",
+  "created_at": 1800000000000,
+  "created_by": "user-42",
+  "updated_at": 1800000000000,
+  "updated_by": "user-42"
 }
 ```
+
+Renaming the directory user leaves `provider_id`, `issuer` and `subject` unchanged. IAM still resolves the account to `user-42`. Only accounts without external links count as `local`. [User list response](#response-user-list)
+
+<a id="identity-issuer"></a>
+
+#### Why a link needs both `provider_id` and `issuer`
+
+Suppose an administrator keeps the ID `staff` but switches from directory A to directory B. The same `subject` in the two directories could represent different people. IAM builds an array in the order below, serializes it with `JSON.stringify`, hashes its UTF-8 bytes with SHA-256 and stores the 64 lowercase hexadecimal characters in the link’s `issuer`. Each sign-in recomputes this value. All three fields must match to reuse a link.
+
+| Method | Ordered inputs to `issuer` | Source of `subject` |
+| --- | --- | --- |
+| LDAP | `kind`, `url`, `identityAttribute` | `entryUUID` / `objectGUID` |
+| OAuth2 / OIDC | `kind`, `issuer`, `authorizationEndpoint`, `tokenEndpoint`, `userInfoEndpoint`, `jwksUri`, `subjectAttribute` | Plain OAuth2 uses the field named by `subjectAttribute`. OIDC always uses `sub`. |
+
+With the [company directory settings](#provider-settings-ldap), the exact text for the example above is
+
+```text
+["ldap","ldaps://directory.example.org","entryUUID"]
+```
+
+In OAuth2 settings, `settings.issuer` is the issuer URL, one of the inputs above. Missing optional endpoints occupy `null` entries. Changing `label` or rotating the service credential leaves the digest unchanged. Changing the directory URL changes the digest. The old link remains and IAM will not automatically transfer it to a new identity.
+
+<a id="providers"></a>
+
+<a id="table-hai-iam-auth-providers"></a>
+
+### `hai_iam_auth_providers`
+
+The primary key `id` matches a key under `externalProviders` in `_iam.yml`. Each call to `iam.providers.save` replaces the entire database entry for that ID. On read, database fields take precedence. IAM validates the merged settings and preserves the protocol of a file entry. A database-only provider requires a complete configuration.
+
+| Column | Type | Nullable | SQL default | Meaning | Example |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `VARCHAR(96)` | No | — | Provider ID matching `provider_id` on identity links. | `staff` |
+| `kind` | `VARCHAR(12)` | Yes | — | Authentication method, `ldap` or `oauth2`. | `ldap` |
+| `label` | `VARCHAR(80)` | Yes | — | Sign-in option label. | `Staff` |
+| `enabled` | `INTEGER` | Yes | — | `1` enables, `0` disables, `NULL` inherits the file value. | `0` |
+| `credential_ref` | `VARCHAR(96)` | Yes | — | Service credential ID from `credentialRef`. | `staff-bind` |
+| `settings` | `TEXT` | No | — | JSON text for protocol fields. Use `{}` when overriding only shared fields. | `{}` |
+| `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | Yes | — | User ID of the creator. | `admin-7` |
+| `updated_at` | `BIGINT` | No | — | Last update in Unix milliseconds. | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | Yes | — | User ID of the last operator. | `admin-7` |
+
+<a id="provider-settings"></a>
+
+#### Fields stored in `settings`
+
+Pass a flat object shaped like `externalProviders.<id>` to `iam.providers.save(id, settings)`. The serialized input is limited to 12,000 characters. IAM writes `kind`, `label`, `enabled` and `credentialRef` to separate columns. Only protocol fields go into `settings`. Omit shared fields, the `externalProviders` wrapper and plaintext credentials from that JSON column. [Field constraints and defaults](../configuration/iam.en.md#ldap)
+
+For a file override, omitted shared fields are `NULL` and omitted protocol fields are absent from the JSON. A standalone database entry needs a method, a label and the required protocol fields. Omitting `enabled` writes `1`. The operator comes from `core.context.get().userId` or is `NULL`. Subsequent saves preserve creation details. Each example below separates the shared columns from the result of `JSON.parse(row.settings)`.
+
+<a id="provider-settings-ldap"></a>
+
+#### Example · Look up employees in LDAP
+
+`id = staff`, `kind = ldap`, `label = Staff`, `enabled = 1`, `credential_ref = staff-bind`. The [service credential](credential.en.md#table-hai-credentials) of type `password` holds the reader’s bind DN and password. Its scope must match `service = ldap`, `target = url` and `purpose = login`.
+
+```json
+{
+  "url": "ldaps://directory.example.org",
+  "searchBase": "ou=people,dc=example,dc=org",
+  "searchFilter": "(uid={{username}})",
+  "identityAttribute": "entryUUID",
+  "usernameAttribute": "uid",
+  "emailAttribute": "mail",
+  "displayNameAttribute": "cn",
+  "useTls": false,
+  "connectTimeout": 5000
+}
+```
+
+For `example-user`, IAM searches under `searchBase` with `(uid=example-user)`. After matching one entry and verifying its DN and password, IAM uses `entryUUID` to look up the link and `uid` to check for a matching username. New accounts get their display name from `cn`. Active Directory can use `objectGUID` as the stable ID.
+
+<a id="provider-settings-oauth2"></a>
+
+#### Example · Read a GitLab account using OAuth2
+
+`id = git`, `kind = oauth2`, `label = GitLab`, `enabled = 1`, `credential_ref = git-client`. The `clientSecret` credential holds the client ID and secret. Authorize `service = oauth2`, `target = tokenEndpoint` and `purpose = login`. For a standalone public client leave `credential_ref` as `NULL` and include `clientId` in `settings`.
+
+```json
+{
+  "issuer": "https://git.example.org",
+  "authorizationEndpoint": "https://git.example.org/oauth/authorize",
+  "tokenEndpoint": "https://git.example.org/oauth/token",
+  "redirectUri": "https://app.example.org/auth/login",
+  "scope": "read_user",
+  "userInfoEndpoint": "https://git.example.org/api/v4/user",
+  "subjectAttribute": "id",
+  "usernameAttribute": "username",
+  "clientAuth": "post"
+}
+```
+
+The browser goes to `authorizationEndpoint` and returns to `redirectUri`. With `clientAuth: post` the server sends client credentials in the token request body to `tokenEndpoint`. This `scope` omits `openid`, so `userInfoEndpoint` is required. A response of `{"id":42,"username":"example-user"}` gives `provider_id = git` and `subject = "42"`. The name check uses `example-user`.
+
+For OIDC, include `openid` in `scope` and configure `jwksUri` to verify ID token signatures. `userInfoEndpoint` is optional. Use `sub` as the stable ID and `usernameAttribute` to identify the username field.
+
+<a id="example-auth-provider"></a>
+
+#### Example · Temporarily disable a file-defined LDAP provider
+
+An administrator disables `staff` in External authentication. Overriding only `enabled` produces this row.
+
+```json
+{
+  "id": "staff",
+  "kind": null,
+  "label": null,
+  "enabled": 0,
+  "credential_ref": null,
+  "settings": "{}",
+  "created_at": 1800000000000,
+  "created_by": "admin-7",
+  "updated_at": 1800000000000,
+  "updated_by": "admin-7"
+}
+```
+
+On the next read, each node hides this option and rejects new sign-ins, callbacks and linking requests. Existing sessions and links remain. The file still supplies the URL and `credentialRef`. Calling `iam.providers.remove("staff")` deletes the entire override and restores the file’s enablement flag.
+
+<a id="provider-lookup"></a>
+
+#### Example · Find the provider behind a user link
+
+Use a left join on `provider_id = id` to inspect every link for `user-42`, including providers defined only in the file.
+
+```sql
+SELECT i.user_id, i.provider_id, i.kind, p.enabled, p.credential_ref, p.settings
+FROM hai_iam_external_identities AS i
+LEFT JOIN hai_iam_auth_providers AS p ON p.id = i.provider_id
+WHERE i.user_id = 'user-42';
+```
+
+A `NULL` in `p.settings` means there is no database row. Check the file for that ID. After disabling the example, the query returns `enabled = 0`, `credential_ref = NULL`, and `settings = "{}"`. Find `staff` by ID in [`iam.providers.list()`](../function/iam.en.md#provider-management). Its `override` is `{ enabled: false }`, `fromFile` is `true` and the merged `provider.credentialRef` is still `staff-bind`.
 
 <a id="data-fields"></a>
 
@@ -329,6 +484,7 @@ In the table, `sessions.*` refers to the entry under any access-token key. Verif
 | `session.avatarUrl` | `string` | — | Optional avatar URL. | `https://images.example.invalid/user-42.png` |
 | `session.version` | `string` | — | Updated when a session is explicitly changed. Sliding refresh preserves it. | `session-version-42` |
 | `session.credentialVersion` | `string` | — | Credential version bound at issuance, used to refuse old sessions after a password change. | `credential-version-42` |
+| `session.externalProviderId` | `string` | — | Provider ID for external sign-in. Refresh preserves this ID and `startedAt`, so the five-minute setup window stays fixed. | `staff` |
 | `session.terminalType` | `string` | `web` / `api` | `web`, `app`, `desktop`, or `api`. When omitted, password and other standard sign-ins use `web`, while API Key sign-in uses `api`. | `web` |
 | `session.apiKeyId` | `string` | — | Bound key ID on sessions issued from an API key. | `apikey-42` |
 | `session.apiKeyScopes` | `string[]` | — | Optional scopes copied when issuing a session from an API Key. | `["orders:read"]` |
@@ -482,6 +638,8 @@ Keep the challenge and server secrets to check the intended operation and one-ti
 ### `hai:iam:ticket:sha256:<digest>`
 
 `digest` is the hexadecimal SHA-256 digest of the original ticket. Issuing records the subject, purpose, grant, and expiry. Omitted `grant` becomes `{}`, and the default lifetime is 30,000 milliseconds. Successful consumption deletes the record atomically. A purpose mismatch leaves the ticket in place. Fresh-authentication tickets use the same format and bind the operation, session version, and credential version in the grant.
+
+OAuth2 state and account linking use separate one-time tickets, each valid for five minutes. The first binds the provider and PKCE data. The second binds the verified identity to the target account. [Linking response](#response-external-login)
 
 | Value field | Type | Default | Meaning | Example |
 | --- | --- | --- | --- | --- |
@@ -757,6 +915,26 @@ These excerpts show successful `HaiResult` responses. Check `success` first and 
 }
 ```
 
+<a id="response-external-login"></a>
+
+### External sign-in awaiting account linking
+
+Before the [directory link](#table-hai-iam-external-identities) exists, a user signs in through `staff` as `example-user`. The directory verifies the user, but the local username already exists. Both `iam.auth.loginWithLdap` and `iam.auth.loginWithOAuth2` return this shape for a matching name.
+
+```json
+{
+  "success": true,
+  "data": {
+    "bindingRequired": true,
+    "username": "example-user",
+    "ticket": "<ticket:redacted>",
+    "expiresAt": 1794873900000
+  }
+}
+```
+
+`expiresAt` is in Unix milliseconds. Show the linking form. Submit the existing local password and `ticket` to [link the account](../function/iam.en.md#external-login) and receive the [sign-in result](#response-login).
+
 <a id="response-refresh"></a>
 
 ### Session refresh
@@ -796,6 +974,35 @@ These excerpts show successful `HaiResult` responses. Check `success` first and 
   }
 }
 ```
+
+<a id="response-user-list"></a>
+
+### List users by authentication source
+
+After linking, call `iam.user.listUsers({ authSource: 'ldap', include: ['authSource'] })`. This excerpt assumes only `user-42` matches and shows the sources and local password flag.
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "user-42",
+        "username": "example-user",
+        "authSources": [
+          "ldap"
+        ],
+        "localPasswordPending": false
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1
+  }
+}
+```
+
+`authSources` reflects current links. The existing local password makes `localPasswordPending` false. Signing in later with that password still leaves the account in the `ldap` results.
 
 <a id="response-api-key"></a>
 
@@ -857,10 +1064,18 @@ These excerpts show successful `HaiResult` responses. Check `success` first and 
     "login": {
       "password": true,
       "otp": true,
-      "ldap": false,
+      "ldap": true,
+      "oauth2": false,
       "email": true,
       "sms": false
     },
+    "externalProviders": [
+      {
+        "id": "staff",
+        "kind": "ldap",
+        "label": "Staff"
+      }
+    ],
     "passwordReset": {
       "enabled": true,
       "mode": "email"

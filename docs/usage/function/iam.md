@@ -19,6 +19,7 @@ IAM 在 Node.js 服务端验证身份、签发会话并读取当前授权。应�
 | `@h-ai/cache` | 管理会话、登录失败计数、验证码和票据。 | 必需。 | 在 `iam.init()` 前初始化。 |
 | `@h-ai/core` | 提供日志、错误和请求上下文。 | 随 IAM 安装。 | 应用使用自定义日志或共享配置时先配置 Core。 |
 | `@h-ai/crypto` | 提供密码哈希等加密能力。 | 随 IAM 安装。 | `iam.init()` 复用已就绪的 Crypto，并在需要时自行初始化。 |
+| `@h-ai/credential` | 读取 LDAP 绑定账号或 OAuth2 客户端凭证。 | 随 IAM 安装。配置 `credentialRef` 时需要[密钥环](../configuration/credential.md#first-key)。 | IAM 复用已初始化的模块。发现非空密钥环时可自行初始化，并在关闭时释放。 |
 | `@h-ai/audit` | 采集 IAM 安全事件。 | 随 IAM 安装。应用启用审计采集时使用。 | 先启动 Audit 并启用 `capture`，再启动 IAM。关闭时先停 IAM。 |
 | `@h-ai/reach` | 通过标准模板发送验证码、密码重置及初始设密邀请。 | 使用 Reach 发送时安装。应用也可以提供自己的发送回调。 | 先初始化 Reach，再传给 `iam.init({ ...config, reach })`。 |
 | LDAP 目录与 `ldapts` | 连接目录执行 LDAP 登录。 | 启用 LDAP 需要可访问的目录。使用默认客户端时安装 `ldapts`。 | 初始化 IAM 时传目录配置。使用自定义客户端时传 `ldapClientFactory`。 |
@@ -116,6 +117,7 @@ else {
 | `iam.isInitialized` | 检查身份服务是否就绪 | 只读属性，无参数 | `boolean` | `iam.isInitialized` |
 | `iam.isRegisterEnabled` | 读取注册开关 | 只读属性 | `boolean` | [`iam.isRegisterEnabled`](#users) |
 | `iam.auth` | 认证操作 | 只读属性 | `AuthnOperations` | [`iam.auth`](#authentication) |
+| `iam.providers` | 管理外部认证提供方 | 只读属性 | `ProviderOperations` | [`iam.providers`](#provider-management) |
 | `iam.user` | 账号操作 | 只读属性 | `UserOperations` | [`iam.user`](#users) |
 | `iam.authz` | 授权操作 | 只读属性 | `AuthzOperations` | [`iam.authz`](#authorization) |
 | `iam.session` | 会话操作 | 只读属性 | `SessionOperations` | [`iam.session`](#sessions) |
@@ -126,7 +128,7 @@ else {
 
 | 类型或字段 | 取值与行为 |
 | --- | --- |
-| `IamConfigInput` | 传 `IamConfigSchema` 接受的可省略默认值配置。可追加 `reach`、`ldapClientFactory`、`ldapSyncUser` 和通知回调。 |
+| `IamConfigInput` | 传 `IamConfigSchema` 接受的可省略默认值配置。可追加 `reach`、`ldapClientFactory` 和通知回调。 |
 | `IamPublicConfig` | 登录、注册、挑战、密码、重置、再鉴别、协议和界面的公开字段。启用再鉴别时 `getPublicConfig()` 将文件规则与数据库规则合并。 |
 | `config / publicConfig / isRegisterEnabled` | 前两项在未初始化时为 `null`。未初始化时注册标记默认为真，使用前检验 `isInitialized`。`config` 是服务端脱敏配置。 |
 
@@ -138,7 +140,6 @@ else {
 | --- | --- | --- |
 | `reach?` | `ReachFunctions` | 应用安装、初始化并关闭 Reach。IAM 使用已初始化实例匹配模板，显式注入的回调优先。缺少可用回调和模板时，相应通知入口不可用。 |
 | `ldapClientFactory?` | `(config: LdapConfig) => Promise<HaiResult<LdapClient>>` | 启用 LDAP 且省略时使用默认客户端，由应用安装 `ldapts`。自定义工厂返回实现 `bind`、`search` 和 `unbind` 的客户端，失败通过 `HaiResult` 返回。 |
-| `ldapSyncUser?` | `boolean` | 默认 `true`，允许创建本地账号并同步目录资料。设为 `false` 时仅接受已有且可登录的身份绑定。 |
 | `onPasswordResetRequest?` | `(user: User, token: string, context: IamNotificationContext) => Promise<void>` | 发送邮件或短信重置令牌，也用于初始设密邀请。缺省时可由 Reach 的重置模板提供。 |
 | `onOtpSendEmail?` | `(email: string, code: string, context: IamNotificationContext) => Promise<void>` | 发送邮件验证码。缺省时可由 Reach 的 `otp_email` 模板提供。 |
 | `onOtpSendSms?` | `(phone: string, code: string, context: IamNotificationContext) => Promise<void>` | 发送短信验证码。缺省时可由 Reach 的 `otp_sms` 模板提供。 |
@@ -173,7 +174,6 @@ async function publicSignInPolicy() {
 | --- | --- | --- | --- | --- |
 | `iam.auth.login(credentials, context?)` | 用密码验证身份并创建会话 | `credentials: PasswordCredentials`、`context?: AuthRequestContext` · 前者提供密码凭据，上下文由宿主用于登录策略和追踪 · [对象参数](#authentication-arguments) | `AuthResult` | `await iam.auth.login({ identifier, password })` |
 | `iam.auth.loginWithOtp(credentials, context?)` | 用验证码验证身份并创建会话 | `credentials: OtpCredentials`、`context?: AuthRequestContext` · 前者提供账号标识和验证码，上下文用于策略和追踪 · [对象参数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithOtp({ identifier, code })` |
-| `iam.auth.loginWithLdap(credentials, context?)` | 用目录账号验证身份 | `credentials: LdapCredentials`、`context?: AuthRequestContext` · 前者提供目录账号密码，上下文用于策略和追踪 · [对象参数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithLdap({ username, password })` |
 | `iam.auth.loginWithApiKey(credentials, context?)` | 用程序凭据建立受限会话 | `credentials: ApiKeyCredentials`、`context?: AuthRequestContext` · 前者提供已签发密钥，上下文用于策略和追踪 · [对象参数](#authentication-arguments) | `AuthResult` | `await iam.auth.loginWithApiKey({ key: rawKey })` |
 | `iam.auth.registerAndLogin(options, context?)` | 注册并在允许时创建会话 | `options: RegisterOptions` 提供注册账号、密码和资料；`context` 补充本次登录会话的终端与请求信息 · [对象参数](#users-arguments) · `context?: AuthRequestContext` · [对象参数](#authentication-arguments) | `AuthResult` | `await iam.auth.registerAndLogin({ username, password })` |
 | `iam.auth.createCaptcha(input)` | 为指定操作创建交互挑战 | `input: { operation: CaptchaOperation }` 必填，指定 `login`、`register`、`sendOtp`、`passwordReset` 或 `renewPassword` | `IamCaptchaChallenge` | `await iam.auth.createCaptcha({ operation: 'login' })` |
@@ -260,46 +260,6 @@ async function submitPassword(identifier: string, password: string, id: string, 
 }
 ```
 
-#### 场景：用企业目录账号登录
-
-启用 `login.ldap` 并配置目录地址、搜索基点、`directoryId` 和不可变身份属性。默认客户端需要 `pnpm add ldapts`，自定义宿主可注入 `ldapClientFactory`。使用 LDAPS，或以 `useTls: true` 启用 StartTLS。OpenLDAP 常用 `entryUUID`，Active Directory 可用 `objectGUID`。已绑定条目重命名后继续使用原用户 ID。若设置 `ldapSyncUser: false`，仅接受已有绑定；映射冲突和多条匹配均拒绝。
-
-[目录连接示例](../configuration/iam.md#ldap)
-
-```ts
-import { core } from '@h-ai/core'
-import { type AuthRequestContext, type LdapCredentials, iam } from '@h-ai/iam'
-
-async function signInAtWork(credentials: LdapCredentials, context: AuthRequestContext) {
-  const login = await iam.auth.loginWithLdap(credentials, context)
-  if (!login.success) return login
-  return core.ok({ userId: login.data.user.id, tokens: login.data.tokens })
-}
-```
-
-<a id="ldap-identity-migration"></a>
-
-#### 场景：将现有账号与已核验的目录条目绑定
-
-暂时停止 LDAP 登录。目录管理员独立核验映射，在 `approved-bindings.json` 保存与应用一致的目录标识、本地用户 ID 和不可变条目标识。`private-db.json` 是目标 RelDB 的私有配置。
-
-```json
-{
-  "directoryId": "company-directory",
-  "identityAttribute": "entryUUID",
-  "bindings": [
-    { "entryId": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76", "userId": "user-42" }
-  ]
-}
-```
-
-```sh
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json
-node ./node_modules/@h-ai/iam/dist/ldap-bindings.js --database private-db.json --manifest approved-bindings.json --apply
-```
-
-先读预检报告的 `newBindings` 与 `existingBindings`；核对后添加 `--apply`。冲突会回滚整批，重复导入相同绑定不改动已有记录。用已绑定目录账号核对原用户 ID 后恢复登录。
-
 #### 场景：取消订单前再次验证
 
 在文件或 RBAC 配置登记 `orders.cancel`。应用先验证会话、操作权限和资源归属。第一次请求缺票据时提示再次输入密码。用 `reauthenticate` 的结果重发，标准 HTTP 传 `x-hai-reauthentication`。证明绑定当前用户、会话和用途，只使用一次。
@@ -318,6 +278,112 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 }
 ```
 
+<a id="external-login"></a>
+
+### 外部登录和同名绑定 · `iam.auth`
+
+完成[提供方配置](../configuration/iam.md#example-ldap)后，IAM 先按[外部身份绑定](../data/iam.md#table-hai-iam-external-identities)查找用户。匹配时登录原账号。未绑定且用户名可用时，IAM 在一个事务内创建本地账号、随机密码摘要、绑定和默认角色。同名时先验证现有账号，同一提供方下已有其他绑定时拒绝覆盖。
+
+若两次首登同时到达，IAM 会复查已提交的绑定。只有提供方 ID、身份域摘要和主体标识都相同，两个请求才会使用同一账号。不同主体即使同名也不能覆盖已有绑定。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `iam.auth.loginWithLdap(credentials, context?)` | 验证目录身份 | `LdapCredentials` 传 `username`、`password`。仅有一个启用的目录时可省略 `providerId`。 | `ExternalLoginResult` | `await iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `iam.auth.startOAuth2(input, context?)` | 发起授权 | `providerId` 必填。可传 `captcha` 和 `expectedUserId`。 | `{ url: string, verifier: string }` | `await iam.auth.startOAuth2({ providerId: 'git' })` |
+| `iam.auth.loginWithOAuth2(input, context?)` | 确认授权回调 | 回调的 `code`、`state`、可选 `iss` 和发起时返回的 `verifier`。 | `ExternalLoginResult` | `await iam.auth.loginWithOAuth2({ code, state, verifier, iss })` |
+| `iam.auth.bindExternal(input, context?)` | 验证并绑定同名账号 | `ticket` 来自待绑定结果，`password` 为原账号的本地密码。 | `AuthResult` | `await iam.auth.bindExternal({ ticket, password })` |
+
+`context` 和登录挑战沿用[认证参数](#authentication-arguments)。先检查 `success`。`ExternalLoginResult` 中出现 `bindingRequired: true` 时只有用户名、单次票据和截止时间，尚未建立会话。完整的 `AuthResult` 才含用户和令牌。
+
+#### 场景：用公司目录登录并确认同名账号
+
+以下函数在服务端执行，假设未启用验证码。登录表单提交目录密码，绑定表单单独提交本地密码。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function signIn(username: string, password: string) {
+  const login = await iam.auth.loginWithLdap({ providerId: 'staff', username, password })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+
+async function link(ticket: string, localPassword: string) {
+  const bound = await iam.auth.bindExternal({ ticket, password: localPassword })
+  if (!bound.success) return bound
+  return bound.data
+}
+```
+
+收到 `ticket` 后，在五分钟内用本地密码调用 `link`。票据在验证密码前消费，输错后须重新完成外部登录。新建账号的用户可在个人中心[首次设置本地密码](../data/iam.md#table-hai-iam-users)。
+
+<a id="oauth2-login"></a>
+
+#### 场景：从 GitLab 授权页返回应用
+
+服务端调用 `start`。页面把 `verifier` 暂存在当前标签页，然后跳转到 `url`。返回时将回调参数和该校验值交给 `callback`。PKCE 校验值由服务端另行保存。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function start() {
+  const started = await iam.auth.startOAuth2({ providerId: 'git' })
+  if (!started.success) return started
+  return started.data
+}
+
+async function callback(code: string, state: string, verifier: string, iss?: string) {
+  const login = await iam.auth.loginWithOAuth2({ code, state, verifier, iss })
+  if (!login.success) return login
+  if ('bindingRequired' in login.data)
+    return { username: login.data.username, ticket: login.data.ticket, expiresAt: login.data.expiresAt }
+  return login.data
+}
+```
+
+`state` 五分钟内仅可使用一次。配置或凭证版本变化时重新发起授权。同名时复用上例的 `link`。
+
+<a id="provider-management"></a>
+
+### 管理外部认证提供方 · `iam.providers`
+
+管理端先校验操作者权限，再读写[提供方设置](../data/iam.md#table-hai-iam-auth-providers)。登录页使用 `iam.getPublicConfig()` 取得可公开的入口。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `iam.providers.list()` | 读取合并配置 | 无参数。结果仅供服务端管理使用。 | `{ id, provider, fromFile, override?, createdAt, createdBy, updatedAt, updatedBy }[]` | `await iam.providers.list()` |
+| `iam.providers.save(id, settings)` | 保存配置 | `id: string` 选择提供方。`settings` 为完整配置或文件覆盖对象，序列化后最长 12000 个字符。 | `void` | `await iam.providers.save('staff', { enabled: false })` |
+| `iam.providers.remove(id)` | 移除数据库设置 | `id: string`。有文件配置时恢复文件值，否则移除入口。 | `void` | `await iam.providers.remove('staff')` |
+
+`provider` 是当前生效配置，`override` 只包含数据库覆盖。`createdAt` 和 `updatedAt` 使用 Unix 毫秒，`createdBy` 和 `updatedBy` 是服务端用户 ID，无操作者时为 `null`。纯文件项的四项审计值均为 `null`。管理台编辑页显示最近更新时间和更新人，公开登录配置只返回提供方的 `id`、`kind` 和 `label`。
+
+#### 场景：目录维护期间停用登录
+
+假设文件中已启用 `staff`，且没有其他数据库覆盖。每次保存会替换这项提供方的全部覆盖字段。
+
+```ts
+import { iam } from '@h-ai/iam'
+
+async function setMaintenance(paused: boolean) {
+  const saved = paused
+    ? await iam.providers.save('staff', { enabled: false })
+    : await iam.providers.remove('staff')
+  if (!saved.success) return saved
+
+  const current = await iam.providers.list()
+  if (!current.success) return current
+  return current.data.find(row => row.id === 'staff')?.provider.enabled
+}
+```
+
+调用 `setMaintenance(true)` 后读到 `false`，维护结束调用 `setMaintenance(false)` 后恢复为 `true`。失败时返回对应的 `HaiResult`，各节点在下一次读取时看到已提交的改动。
+
 <a id="users"></a>
 
 ### 管理账号、资料和密码 · `iam.user`
@@ -335,7 +401,7 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `iam.user.inviteUser(options, management?)` | 创建用户并发送单次设密邀请 | `options: Omit<RegisterOptions, "password">` · 新账号资料及接收邀请的联系方式。可用 `management.roleIds` 指定角色 · [对象参数](#users-arguments) | `RegisterResult` | `await iam.user.inviteUser({ username, email }, { roleIds: [reviewerRoleId] })` |
 | `iam.user.getUser(userId, options?)` | 按 ID 查询用户 | `userId: string` 目标用户 ID · `options?: { include?: 'roles'[] }` 决定是否同时读取角色 · [对象参数](#users-arguments) | `User \| null` | `await iam.user.getUser(userId)` |
 | `iam.user.getUsers(userIds, options?)` | 批量查询用户及关联资料 | `userIds: readonly string[]` 要批量读取的用户 ID · `options?: { include?: 'roles'[] }` 决定是否同时读取角色 · [对象参数](#users-arguments) | `User[]` | `await iam.user.getUsers([userId], { include: ['roles'] })` |
-| `iam.user.listUsers(options?)` | 筛选并分页查询用户 | `options?: ListUsersOptions` · 选择账号范围并设置排序、分页和关联资料 · [对象参数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ page: 1, pageSize: 20 })` |
+| `iam.user.listUsers(options?)` | 筛选并分页查询用户 | `options?: ListUsersOptions` · 选择账号范围并设置排序、分页和关联资料 · [对象参数](#users-arguments) | `PaginatedResult<User>` | `await iam.user.listUsers({ authSource: 'ldap', include: ['authSource', 'roles'] })` |
 | `iam.user.getCurrentUser(accessToken)` | 按当前令牌读取本人资料 | `accessToken: string` 当前会话的访问令牌 | `User` | `await iam.user.getCurrentUser(accessToken)` |
 | `iam.user.updateCurrentUser(accessToken, data)` | 按当前令牌更新本人资料 | `accessToken: string` 当前会话的访问令牌 · `data: UpdateCurrentUserInput` · [对象参数](#users-arguments) | `User` | `await iam.user.updateCurrentUser(accessToken, { displayName: 'Alice' })` |
 | `iam.user.updateUser(userId, data)` | 按 ID 修改用户资料 | `userId: string` 目标用户 ID · `data: Partial<User>` 由管理员传入要修改的字段，参见本节可写字段说明 | `User` | `await iam.user.updateUser(userId, { displayName: 'Alice' })` |
@@ -344,7 +410,7 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `iam.user.adminResetPassword(userId, newPassword)` | 由管理端重设用户密码 | `userId: string` 目标用户 ID · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.adminResetPassword(userId, newPassword)` |
 | `iam.user.renewPassword(input)` | 用原凭据完成到期或首次改密 | `input` 必填，含 `identifier`、当前 `password`、`newPassword` 和可选 `captcha` | `void` | `await iam.user.renewPassword({ identifier, password, newPassword })` |
 | `iam.user.changePassword(userId, oldPassword, newPassword)` | 验证旧密码后修改密码 | `userId: string` 目标用户 ID · `oldPassword: string` 当前密码 · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.changePassword(userId, oldPassword, newPassword)` |
-| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | 为当前令牌持有者修改密码 | `accessToken: string` 当前会话的访问令牌 · `oldPassword: string` 当前密码 · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
+| `iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` | 为当前令牌持有者修改密码 | `accessToken` 标识当前会话。`oldPassword` 传本地旧密码，仅符合[首次设密条件](../data/iam.md#table-hai-iam-users)时可传空字符串。`newPassword` 须满足密码策略。 | `void` | `await iam.user.changeCurrentUserPassword(accessToken, oldPassword, newPassword)` |
 | `iam.user.requestPasswordReset(identifier, options?)` | 请求发送重置链接或验证码 | `identifier: string` 按启用渠道识别的账号标识，例如邮箱或手机号 · `options?: { captcha?: string }` 为当前操作提供交互挑战证明 | `void` | `await iam.user.requestPasswordReset(identifier)` |
 | `iam.user.confirmPasswordReset(token, newPassword)` | 消费重置凭据并更新密码 | `token: string` 发送给用户的一次性重置凭据 · `newPassword: string` 要按当前策略设置的新密码 | `void` | `await iam.user.confirmPasswordReset(resetToken, newPassword)` |
 | `iam.user.validatePassword(password)` | 同步检查密码策略 | `password: string` 按密码策略校验的密码 | `void` | `iam.user.validatePassword(newPassword)` |
@@ -359,7 +425,8 @@ async function checkCancellationProof(accessToken: string, ticket: string) {
 | `RegisterOptions` | `username` 与 `password` 必填；可提供 `email`、`phone`、`displayName`、`metadata` 和公开注册挑战 `captcha`。`accountType` 默认 `permanent`，`temporary` 要求未来的 `accountExpiresAt: Date`。`accountStatus` 为 `active`、`dormant` 或 `closed`，公开注册由 `register.defaultAccountStatus` 决定。 |
 | `management.roleIds / UpdateUserWithRolesInput` | 管理端创建/邀请传完整角色 ID 集合。省略使用默认角色，`[]` 表示无角色。更新接口的 `profile` 是局部资料，`roleIds` 省略保留原分配，`[]` 清空。角色错误回滚整笔资料、状态与角色写入。 |
 | `UpdateCurrentUserInput` | 可修改 `username`、`email`、`phone`、`displayName`、`avatarUrl`、`metadata`。省略字段保留原值。更换或清空邮箱或手机会清除相应验证，并使旧会话与重置凭据失效。仅修改显示名等普通资料可继续使用当前会话。 |
-| `ListUsersOptions / include` | `page` 从 1 开始，`pageSize` 默认 20、上限 200。`search` 匹配用户名、邮箱、手机或显示名，`roleCode` 在分页前精确匹配。`accountStatus` 可按状态筛选。`sortBy` 可用 `username`、`email`、`displayName`、`accountStatus`、`createdAt`、`updatedAt`，`sortDirection` 为 `asc` 或 `desc`，默认按创建时间降序。`include: ['roles']` 加载角色。批量读取最多 1000 个 ID，去重并保留输入顺序，省略未找到项。 |
+| `ListUsersOptions / include` | `page` 从 1 开始，`pageSize` 默认 20、上限 200。`search` 匹配用户名、邮箱、手机或显示名，`roleCode` 在分页前精确匹配。`accountStatus` 可按状态筛选。`sortBy` 可用 `username`、`email`、`displayName`、`accountStatus`、`createdAt`，`sortDirection` 为 `asc` 或 `desc`，默认按创建时间降序。`include: ['roles']` 加载角色。批量读取最多 1000 个 ID，去重并保留输入顺序，省略未找到项。 |
+| `ListUsersOptions.authSource` | 分页前按 `local`、`ldap` 或 `oauth2` 筛选。传 `include: ['authSource']` 返回去重后的 `authSources`。无绑定时为 `['local']`。[响应示例](../data/iam.md#response-user-list) |
 | `User / RegisterResult` | `User` 含公开资料、账号状态、期限、联系方式验证状态和时间戳。`RegisterResult` 另有可选 `agreements`。管理查询还要遵循应用字段权限。 |
 
 #### 场景：邀请审核员并核对角色

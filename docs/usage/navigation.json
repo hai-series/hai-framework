@@ -166,6 +166,15 @@
               ]
             },
             {
+              "id": "function-module-credential",
+              "title": "@h-ai/credential",
+              "path": "function/credential.md",
+              "children": [
+                { "id": "configuration-module-credential", "title": "配置", "titles": { "en-US": "Configuration", "ja-JP": "設定" }, "path": "configuration/credential.md" },
+                { "id": "data-module-credential", "title": "数据结构", "titles": { "en-US": "Data structures", "ja-JP": "データ構造" }, "path": "data/credential.md" }
+              ]
+            },
+            {
               "id": "function-module-iam",
               "title": "@h-ai/iam",
               "path": "function/iam.md",

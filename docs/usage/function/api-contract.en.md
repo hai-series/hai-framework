@@ -429,6 +429,21 @@ Select existing route groups from the root module. Each domain owns its business
 | `apiContract.payment` | Orders and payment-channel notifications. | Property with no parameters. | Payment router. | `apiContract.payment.orders.create` |
 | `apiContract.feedback` | Reports, conversations, status, and attachments. | Property with no parameters. | Feedback router. | `apiContract.feedback.reports.listMine` |
 
+<a id="external-login"></a>
+
+##### External sign-in endpoints
+
+These endpoints belong to `apiContract.iam.auth`. Paths are relative to the host API prefix. A `?` marks optional input. Specify `providerId` when multiple directories are enabled.
+
+| Endpoint | Method and path | Input | Success data |
+| --- | --- | --- | --- |
+| `loginWithLdap` | `POST /auth/login/ldap` | `username`, `password`, `providerId?`, `captcha?`, `expectedUserId?` | Session or linking challenge |
+| `startOAuth2` | `POST /auth/login/oauth2/start` | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` |
+| `loginWithOAuth2` | `POST /auth/login/oauth2/callback` | `code`, `state`, `verifier`, `iss?` | Session or linking challenge |
+| `bindExternal` | `POST /auth/login/bind` | `ticket`, `password` | Session for the linked account |
+
+Check `success` first. If `data.bindingRequired` is `true`, send `data.ticket` and the existing local password to `bindExternal`. A session is still pending. [External sign-in and linking](iam.en.md#external-login)
+
 #### Scenario: Select domains and their implementations
 
 - **IAM**. Load policies from `auth.publicConfig` and use the corresponding sign-in, CAPTCHA, and reset routes. See [IAM mounting](#serv-iam-wiring) for protected access. [IAM API reference](iam.en.md#api-reference)

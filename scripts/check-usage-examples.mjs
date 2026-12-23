@@ -1,5 +1,6 @@
-/** 校验指南标注的完整配置；凭据占位使用固定非秘密样例，不读环境、不联网。 */
+/** 校验指南标注的完整配置；凭据占位使用非生产样例，不读环境、不联网。 */
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
@@ -8,6 +9,8 @@ import { parse } from 'yaml'
 function placeholders(value) {
   if (typeof value === 'string' && /^\$\{[A-Z\d_]+\}$/.test(value)) {
     const name = value.slice(2, -1)
+    if (name === 'HAI_CREDENTIAL_KEYS_V1' || name === 'HAI_CREDENTIAL_KEYS_V2')
+      return randomBytes(32).toString('base64')
     if (name === 'STRIPE_SECRET_KEY')
       return 'sk_test_documentation_placeholder'
     if (name === 'WECHATPAY_API_V3_KEY' || name === 'WECHAT_API_V3_KEY')

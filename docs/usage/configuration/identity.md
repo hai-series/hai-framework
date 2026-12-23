@@ -6,18 +6,16 @@
 
 [配置手册](README.md) · [认证页面和账号操作](../development/authentication.md)
 
-认证配置同时影响服务端判断和用户看到的步骤。先初始化 RelDB 和 Cache，再初始化 IAM。浏览器只接收 `await iam.getPublicConfig()` 的成功结果，不能下发完整服务端配置；同步 `iam.publicConfig` 是文件快照，不能代替数据库合并后的实际策略。
-
-把需要的示例合并到 `config/_iam.yml`。例如，只调整登录方式时只修改 `login`。服务重启后会读取新设置，旧会话和旧账号是否受影响要按具体策略确认。[IAM 字段和默认值](iam.md#配置清单) · [登录页能收到的配置](../data/api-contract.md#public-settings)
+按下面的场景选择策略，把示例合并到服务端的 `config/_iam.yml`，再用测试账号核对登录页、会话和管理操作。[IAM 配置清单](iam.md#configuration-fields)列出各字段的默认值和约束。[外部登录入口](iam.md#ldap)支持热更新，其他配置重新初始化 IAM 后生效。
 
 <a id="sign-in"></a>
 
 ## 登录方式、注册与协议
 
-企业应用可关闭公开注册；需要先人工激活时，设置 `register.defaultAccountStatus: dormant`。OTP 登录还需应用提供发送回调或接入 Reach。协议 Markdown 与 URL 由应用维护并选择展示位置。
+下面的企业应用只向已开通的账号提供密码登录，关闭公开注册，并在登录页显示用户协议和隐私政策。先确认没有已启用的外部登录入口。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false, defaultAccountStatus: active }
 agreements:
   showOnRegister: true
@@ -26,43 +24,11 @@ agreements:
   privacyPolicyUrl: https://app.example.invalid/privacy
 ```
 
-用未登录账号打开登录页，确认只有配置的登录方式和协议入口；直接调用被关闭的注册/登录方式也应被服务端拒绝。本例不代替 OTP/LDAP 实际连通验收。
+用新浏览器会话打开登录页。核对 [`iam.getPublicConfig()` 的返回值](../data/iam.md#response-public-config)与可见入口是否一致，检查两份协议能否打开，并确认服务端拒绝注册请求。
 
-只使用密码与权限管理时，不需要初始化 Reach。需要验证码或密码重置时，应用在调用 `iam.init()` 时提供发送函数。也可以先用 `reach.init()` 连接邮件或短信渠道，再由发送函数调用 Reach。发送函数和模板的用法见 [IAM 通知接入](../function/iam.md#使用可选-reach-自动发送)。Console 日志不代表用户已收到验证码。
+若启用验证码或找回密码，按 [IAM 通知示例](../function/iam.md#使用可选-reach-自动发送)接入发送回调或 Reach，并用测试邮箱核对实际投递。
 
-### 使用组织目录登录
-
-已有 LDAP 目录的应用可启用 `login.ldap`，由服务账号查找用户，再验证用户自己的目录密码。前置条件是目录可达、服务账号拥有必要的查询权限，以及应用信任目录证书；仅打开登录方式不会自动提供这些条件。
-
-| `ldap` 配置 | 框架默认 | 用途与取值影响 |
-| --- | --- | --- |
-| `directoryId` | 启用 LDAP 时必填 | 目录的稳定标识。连接同一目录的所有服务节点使用相同值 |
-| `url` | 必填，无默认 | 目录地址，协议为 ldap 或 ldaps；LDAPS 直接建立 TLS 连接 |
-| `bindDn` / `bindPassword` | 必填，无默认 | 查询目录所用服务账号及密码；使用最小查询权限，密码放私有环境或 Secret |
-| `searchBase` | 必填，无默认 | 用户查询的起始 DN；范围过窄找不到用户，范围过宽应核对唯一性 |
-| `searchFilter` | `(uid={{username}})` | 账号查找规则；占位符由框架替换并转义，按目录实际属性配置 |
-| `usernameAttribute` | uid | 目录条目中作为应用用户名的属性 |
-| `emailAttribute` / `displayNameAttribute` | mail / cn | 同步邮箱和显示名称所读取的属性；不改变目录侧权限 |
-| `useTls` | `false` | 对 `ldap://` 连接启用 StartTLS；`ldaps://` 已使用 TLS，不重复执行 StartTLS |
-| `connectTimeout` | 5000 毫秒 | 连接及目录操作的超时预算，最小 1000；提高值会延长依赖故障时的等待 |
-
-```yaml schema=@h-ai/iam:IamConfigSchema
-login: { ldap: true }
-ldap:
-  directoryId: company-directory
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  searchFilter: '(uid={{username}})'
-  usernameAttribute: uid
-  emailAttribute: mail
-  displayNameAttribute: cn
-  useTls: false
-  connectTimeout: 5000
-```
-
-将域名和 DN 换成实际目录信息，在私有配置中提供绑定密码。重启应用后，用专用目录账号验证正确密码、错误密码、不存在用户、目录不可达和超时；同时检查会话与应用角色。不要以 Schema 校验成功代替目录连通证明，也不要向浏览器下发绑定密码。本文示例未连接真实组织目录，证书和目录策略须在目标环境核验。
+使用公司目录或 GitLab 登录时，先按[提供方配置示例](iam.md#example-ldap)登记服务凭证和登录入口。再用专用账号核对[首次登录与同名绑定](../function/iam.md#external-login)。
 
 <a id="password"></a>
 
@@ -127,13 +93,9 @@ session:
 
 ### `terminalLimits`：同一账号可在哪些终端登录
 
-上例允许一个账号同时保留两个浏览器会话和一个 App 会话，总数仍受 `maxSessions: 3` 限制。终端名只接受 `web`、`app`、`desktop`、`api`；数字表示该类终端最多保留多少个会话，必须是正整数。
+用同一个账号建立两个 Web 会话和一个 App 会话，再尝试第三次 Web 登录。上例选择 `reject`，新登录应被拒绝，已有会话均可访问。退出一个 Web 会话后再试，应能登录。换用未列出的 Desktop 终端，即使还有总名额也应拒绝。
 
-- `terminalLimits: {}`：不按终端类别限额，仍检查总会话数和单设备策略。
-- `terminalLimits: { web: 2, app: 1 }`：只允许 Web 和 App 新登录，未列出的 Desktop、API 终端会被拒绝。
-- `terminalLimitMode: reject`：达到该类终端的配额时，拒绝新登录；`replace` 则让旧会话退出，为新会话腾出位置。
-
-前端登录请求应使用正确的终端类别。终端名是客户端声明的类别，不是物理设备识别；需要限制总登录数量时同时设置 `maxSessions`。
+要验证 `replace`，先将总上限调至高于测试会话数，再检查新 Web 登录是否替换最早的 Web 会话。终端类别由客户端声明，限制总会话数时还要设置 `maxSessions`。[终端配额字段](iam.md#session)
 
 ![同一账号的 Web、App 会话配额与未列出终端的处理](../images/iam-terminal-limits.svg)
 
@@ -157,7 +119,7 @@ otp: { email: true, sms: false, length: 6, expiresIn: 300, maxAttempts: 3, resen
 
 公开登录和初始改密统一显示“用户名或密码不正确”。不存在、无本地口令、休眠、注销、到期和锁定账号都采用同一反馈；受限期间即使输入正确密码也不能登录或换密，且不会继续累计失败次数。这能避免通过提示或锁定期间的密码尝试判断账号状态和密码是否命中。用户确认凭据无误后，应联系管理员；管理员在已认证的账号管理中核对生命周期、有效期和锁定状态，再按实际原因处理。密码计算、数据库等依赖故障保留为系统错误供开发人员追踪，不误计为用户输错密码。
 
-`loginAccess` 可省略，默认 `enabled`=false、`allowIps`/`denyIps`/`windows`为空、`timezone`=UTC。启用后按可信地址和时间窗限制新登录；days 使用1–7，时段是 HH:mm，时区必须明确。应用应先配置 Serv 或 Kit 识别受信代理，确保 IAM 得到真实客户端 IP，再应用下面的例子，文档网段必须替换：
+先配置 Serv 或 Kit 识别受信代理，将下例网段替换为测试入口的实际网段。在允许网段与其他网段分别尝试登录。[来源、时区与时间窗字段](iam.md#login-access)
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
 loginAccess:
@@ -173,16 +135,7 @@ loginAccess:
 
 ### `windows`：只在指定时段允许新登录
 
-上例按北京时间，只允许周一至周五的 09:00（包含）至 18:00（不包含）登录。先将 `loginAccess.enabled` 设为 `true`，再填写时段；只写时段而未启用策略不会生效。
-
-| 字段 | 填写方法 |
-| --- | --- |
-| `timezone` | IANA 时区，例如 `Asia/Shanghai`。默认 `UTC`，不能把北京时间直接填进 UTC 时段 |
-| `windows` | 允许时段的数组，空数组 `[]` 表示不限制登录时间；多个时段满足任意一个即可 |
-| `days` | 周一为 `1`，周日为 `7`，例如 `[1, 3, 5]` 表示周一、三、五 |
-| `start` / `end` | 用引号包住的 24 小时时间，例如 `'09:00'`。开始与结束不能相同 |
-
-跨午夜时，星期按**开始日**填写。例如只允许周五 22:00 到周六 02:00：
+按北京时间在周一 09:00 和 18:00 各登录一次。前者应允许，后者应拒绝。在下一组测试中，把时段改成周五 22:00 至周六 02:00，按开始日填写 `days: [5]`。周六 01:00 应允许，02:00 起应拒绝。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
 loginAccess:
@@ -225,7 +178,7 @@ UI 使用 `ui.createSensitiveActions` 和 `ReauthenticationDialog`。服务端�
 
 ### 账号只有一种生命周期状态
 
-账号统一使用 `accountStatus`，列表、筛选、排序和管理接口使用同一个字段。
+用 `accountStatus` 核对列表、筛选和管理操作中的账号状态。[自动休眠和默认角色](iam.md#account-settings)
 
 | 状态 | 用户会遇到什么 | 管理人员如何处理 |
 | --- | --- | --- |
@@ -292,7 +245,7 @@ Fullstack 的操作顺序如下：
 
 ## 登录页外观
 
-`ui.variant` 对象内默认 card；split 显示品牌区。`title`/`subtitle`/`brandTitle`/`brandText`/`logoUrl`/`illustrationUrl` 无配置默认，图片接受可信 HTTP(S) 或站内绝对路径。外观不改变认证策略。
+用下例将登录页切换为分栏布局。保持认证策略不变，比较桌面与手机上的品牌区、插图和表单。[外观字段](iam.md#sign-in-appearance)
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
 ui:

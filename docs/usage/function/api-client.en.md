@@ -56,7 +56,7 @@ export async function startAccountSession(showSignIn: () => void) {
       // The login action saves credentials before the page asks for the profile.
       async signIn(input: IamAuthLoginInput) {
         const login = await actions.login(input)
-        if (!login.success)
+        if (!login.success || 'bindingRequired' in login.data)
           return login
         return apiClient.iam.auth.currentUser()
       },
@@ -316,7 +316,7 @@ export async function openRecoverableSession(
         if (!input || userId !== expectedUserId)
           return false
         const result = await apiClient.createAuthActions(client).login({ ...input, expectedUserId })
-        return result.success
+        return result.success && 'user' in result.data
       },
     },
   })
@@ -327,7 +327,7 @@ export async function openRecoverableSession(
   return {
     async signIn(input: IamAuthLoginInput) {
       const result = await actions.login(input)
-      if (result.success)
+      if (result.success && 'user' in result.data)
         userId = result.data.user.id
       return result
     },
@@ -402,9 +402,15 @@ Supply values from the sign-in form or the trusted server flow. Once the adapter
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `apiClient.createAuthActions(client)` | Bind form actions to a client. | An instance with the standard IAM contract. Initialize it with `auth` to save credentials. | A bound actions object. | `apiClient.createAuthActions(defaultClient)` |
-| `actions.login(input)` | Select the sign-in method, then save successful credentials. | `identifier` and `password`. The optional `method` defaults to `password` and can be `ldap`, `email`, or `sms`. For OTP use `password: ''` and the one-time `code`. Supply `captcha` when required and `expectedUserId` when recovering a session. | A `HaiResult` containing the user and credentials. Storage failure rejects the promise. | `await actions.login({ identifier, password })` |
+| `actions.login(input)` | Submit a password, LDAP or OTP sign-in form. | `method` defaults to `password`. For `ldap`, `identifier` maps to `username`. Select `providerId` for multiple directories. For `email` or `sms`, pass `code` and an empty password. Include `captcha` and `expectedUserId` as needed. | A session or a one-time `bindingRequired` challenge. Only a session includes a user and tokens. | `await actions.login({ identifier, password })` |
 | `actions.register(input)` | Register a user and save successful credentials. | Required `username` and `password`. Optional `email`, `phone`, `displayName`, `metadata`, and `captcha`. | A `HaiResult` containing the user and credentials. Storage failure rejects the promise. | `await actions.register({ username, password })` |
 | `actions.bindPageExit(options?)` | Request session revocation when the browser leaves the document. | `options.enabled` defaults to `false`. Pass the value from `session.endOnPageHide` in the public policy. | A listener cleanup function. | `actions.bindPageExit({ enabled: policy.session.endOnPageHide })` |
+
+<a id="external-login"></a>
+
+##### External sign-in form actions
+
+`actions.startOAuth2(input)`, `actions.loginWithOAuth2(input)` and `actions.bindExternal(input)` take the same inputs as their [IAM endpoints](#iam-requests). Form actions save tokens only on a complete session. If the result contains `bindingRequired`, verify the local account before navigating. [External sign-in and linking](iam.en.md#external-login)
 
 The same object also offers wrappers for the [IAM endpoints](#iam-requests). `actions.publicConfig()` and `actions.createCaptcha(input)` forward their arguments directly. `actions.sendOtp(identifier, { captcha })` and `actions.requestPasswordReset(identifier, { captcha })` turn the form values into an input object. `actions.confirmPasswordReset(token, newPassword)` and `actions.renewPassword(input)` submit password changes. The `actions.reauthenticate(password, operation)` wrapper forwards to the [same reauthentication endpoint](#reauthentication).
 
@@ -501,7 +507,10 @@ return apiClient.iam.auth.currentUser()
 | `apiClient.iam.auth.publicConfig(input?, options?)` | Read the public authentication policy. | Omit the input or pass `undefined` before options. | `HaiResult`, with nullable policy data. | `await apiClient.iam.auth.publicConfig()` |
 | `apiClient.iam.auth.createCaptcha(input, options?)` | Create an authentication challenge. | `{ operation }`. | `HaiResult` containing the challenge. | `await apiClient.iam.auth.createCaptcha({ operation: 'login' })` |
 | `apiClient.iam.auth.login(input, options?)` | Sign in with a password. | `identifier`, `password`, optional `captcha` and `expectedUserId`. | `HaiResult` containing user and credentials. | `await apiClient.iam.auth.login({ identifier, password })` |
-| `apiClient.iam.auth.loginWithLdap(input, options?)` | Sign in through LDAP. | `username`, `password`, optional `captcha` and `expectedUserId`. | `HaiResult` containing user and credentials. | `await apiClient.iam.auth.loginWithLdap({ username, password })` |
+| `apiClient.iam.auth.loginWithLdap(input, options?)` | Sign in through LDAP. | Required `username` and `password`. Specify `providerId` for multiple enabled directories. Optional `captcha` and `expectedUserId`. | A session or a one-time `bindingRequired` challenge. Only a session includes a user and tokens. | `await apiClient.iam.auth.loginWithLdap({ providerId: 'staff', username, password })` |
+| `apiClient.iam.auth.startOAuth2(input, options?)` | Start OAuth2 authorization | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` | `await apiClient.iam.auth.startOAuth2({ providerId: 'git' })` |
+| `apiClient.iam.auth.loginWithOAuth2(input, options?)` | Submit the callback | `code`, `state`, `verifier`, `iss?` | A session or a one-time `bindingRequired` challenge. Only a session includes a user and tokens. | `await apiClient.iam.auth.loginWithOAuth2({ code, state, verifier })` |
+| `apiClient.iam.auth.bindExternal(input, options?)` | Confirm account ownership | `ticket`, `password` | Session for the linked account. | `await apiClient.iam.auth.bindExternal({ ticket, password })` |
 | `apiClient.iam.auth.loginWithOtp(input, options?)` | Sign in using a delivered code. | `identifier`, `code`, optional `captcha` and `expectedUserId`. | `HaiResult` containing user and credentials. | `await apiClient.iam.auth.loginWithOtp({ identifier, code })` |
 | `apiClient.iam.auth.register(input, options?)` | Register and start an IAM session. | `username`, `password`, optional `email`, `phone`, `displayName`, `metadata`, and `captcha`. | `HaiResult` containing user and credentials. | `await apiClient.iam.auth.register({ username, password })` |
 | `apiClient.iam.auth.sendOtp(input, options?)` | Request delivery of an OTP. | `identifier` and optional `captcha`. | `HaiResult` containing `expiresAt`. | `await apiClient.iam.auth.sendOtp({ identifier })` |
@@ -583,7 +592,7 @@ The administration page calls the `users`, `roles`, and `permissions` groups on 
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `apiClient.iam.users.list(input, options?)` | Search and page through users. | Pagination and filters described below. | `HaiResult` containing a page of users. | `await apiClient.iam.users.list({ page: 1, pageSize: 20 })` |
+| `apiClient.iam.users.list(input, options?)` | Search and page through users. | Pagination and filters described below. | `HaiResult` containing a page of users. | `await apiClient.iam.users.list({ authSource: 'ldap', include: ['authSource'] })` |
 | `apiClient.iam.users.get(input, options?)` | Find a user by ID. | `{ id }`. | `HaiResult` containing a user or `null`. | `await apiClient.iam.users.get({ id })` |
 | `apiClient.iam.users.create(input, options?)` | Create a user with supplied initial credentials. | Required `username` and `password`, plus optional profile and account fields. | `HaiResult` containing the created user. | `await apiClient.iam.users.create({ username, password })` |
 | `apiClient.iam.users.invite(input, options?)` | Create a user with a one-time setup invitation. | Required `username`, plus optional account and profile fields. `accountStatus` may only be `active`. | `HaiResult` containing the invited user. | `await apiClient.iam.users.invite({ username, email })` |
@@ -600,6 +609,8 @@ The administration page calls the `users`, `roles`, and `permissions` groups on 
 | `apiClient.iam.permissions.create(input, options?)` | Create a permission. | `code`, `name`, optional `description`, `resource`, `action`, `type`, and `sensitiveOperations`, which defaults to `[]`. | `HaiResult` containing the created permission. | `await apiClient.iam.permissions.create({ code, name })` |
 | `apiClient.iam.permissions.setSensitiveOperations(input, options?)` | Replace a permission's sensitive operation list. | `id` and `sensitiveOperations`, up to 1,000 identifiers. | `HaiResult<void>`. | `await apiClient.iam.permissions.setSensitiveOperations({ id, sensitiveOperations })` |
 | `apiClient.iam.permissions.delete(input, options?)` | Delete a permission. | `{ id }`. | `HaiResult<void>`. | `await apiClient.iam.permissions.delete({ id })` |
+
+Filter `authSource` by `local`, `ldap` or `oauth2`. Use `include: ['authSource']` to return distinct `authSources` for each user on this page. [Identity links](../data/iam.en.md#table-hai-iam-external-identities)
 
 ##### IAM administration fields
 

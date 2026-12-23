@@ -596,7 +596,7 @@ export const POST = kit.handler(async (event) => {
 | `kit.auth.createApi(iam)` | 认证 handler 集合 | 传入已初始化的 `iam`。处理器直接使用该 IAM 实例，Cookie 名称按当前请求的 Hook 配置。 | `RequestHandler map for login/OTP/reset/config/etc.` | `kit.auth.createApi(iam)` |
 | `kit.auth.login(cookies, credentials, context?)` | 密码登录 | 必填 `cookies` 与 `credentials`，其中必填 `identifier` 和 `password`。`captcha` 按策略传入，`expectedUserId` 用于恢复同一用户。 可选 `context` 见[认证参数](#kit-auth-context)。 | `Promise<HaiResult<AuthResult>>; writes token cookies on success` | `kit.auth.login(cookies, { identifier: "alice", password })` |
 | `kit.auth.loginWithOtp(cookies, credentials, context?)` | 验证码登录 | 必填 `cookies` 与 `credentials`，其中必填 `identifier` 和 `code`。`captcha` 按策略传入，`expectedUserId` 用于恢复同一用户。 可选 `context` 见[认证参数](#kit-auth-context)。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithOtp(cookies, otpCredentials)` |
-| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP 登录 | 必填 `cookies` 与 `credentials`，其中必填 `username` 和 `password`。`captcha` 按策略传入，`expectedUserId` 用于恢复同一用户。 可选 `context` 见[认证参数](#kit-auth-context)。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
+| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP 登录 | `cookies` 和目录凭据 `username`、`password` 必填。多个目录启用时须指定 `providerId`。可传 `captcha`、`expectedUserId` 和[认证上下文](#kit-auth-context)。 | `Promise<HaiResult<ExternalLoginResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
 | `kit.auth.loginWithApiKey(cookies, credentials, context?)` | API Key 登录 | 必填 `cookies` 与 `credentials`，其中必填 `key`。 可选 `context` 见[认证参数](#kit-auth-context)。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithApiKey(cookies, apiKeyCredentials)` |
 | `kit.auth.registerAndLogin(cookies, options, context?)` | 注册并登录 | 必填 `cookies` 与 `options.username`、`options.password`。可选 `context` 和注册字段见[认证参数](#kit-auth-context)。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.registerAndLogin(cookies, registration)` |
 | `kit.auth.logout(cookies, accessToken?)` | 显式退出 | `cookies` 是当前 SvelteKit Cookie 写入器。可传本会话的 `accessToken` 让服务端撤销它，省略时仍清理 Cookie。 | `Promise<HaiResult<void>>` | `kit.auth.logout(cookies, accessToken)` |
@@ -625,7 +625,10 @@ export const POST = kit.handler(async (event) => {
 | --- | --- | --- |
 | `publicConfig` | `GET /config` | `actions.publicConfig()` |
 | `login` | `POST /login` | `actions.login(input)` |
-| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap' })` |
+| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap', providerId: 'staff' })` |
+| `startOAuth2` | `POST /login/oauth2/start` | `actions.startOAuth2({ providerId })` |
+| `loginWithOAuth2` | `POST /login/oauth2/callback` | `actions.loginWithOAuth2({ code, state, verifier })` |
+| `bindExternal` | `POST /login/bind` | `actions.bindExternal({ ticket, password })` |
 | `loginWithOtp` | `POST /login/otp` | `actions.login({ ...input, method: 'email', code })` |
 | `register` | `POST /register` | `actions.register(input)` |
 | `createCaptcha` | `POST /captcha` | `actions.createCaptcha(input)` |
@@ -635,6 +638,10 @@ export const POST = kit.handler(async (event) => {
 | `renewPassword` | `POST /password/renew` | `actions.renewPassword(input)` |
 | `reauthenticate` | `POST /reauthenticate` | `actions.reauthenticate(password, operation)` |
 | `closeSession` | `POST /session/close` | `actions.bindPageExit(options?)` |
+
+<a id="external-login"></a>
+
+默认前缀为 `/api/auth`。`kit.auth.createApi(iam)` 的 LDAP 登录和 OAuth2 回调在待绑定时把 `ticket` 返回给表单，此时不会写入登录 Cookie。直接登录或 `bindExternal` 成功后，处理器写入 Cookie 并向页面返回用户资料。 [外部登录和同名绑定](iam.md#external-login)
 
 <a id="authorization-example"></a>
 

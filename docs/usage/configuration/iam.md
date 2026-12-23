@@ -2,7 +2,7 @@
 
 [简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.md)
 
-[最小接入](../function/iam.md#quick-start) · [接口参考](../function/iam.md#api-reference) · [数据结构](../data/iam.md) · [配置项与归属](#configuration-fields)
+[最小接入](../function/iam.md#quick-start) · [接口参考](../function/iam.md#api-reference) · [数据结构](../data/iam.md) · [配置项与归属](#configuration-fields) · [策略与验收](identity.md)
 
 <a id="iam-配置"></a>
 
@@ -10,11 +10,11 @@
 
 ## 配置入口
 
-启用 IAM 的生成项目在服务端工作区的 `config/_iam.yml` 保存设置。启动代码用 `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` 加载配置，读取 `core.config.getOrThrow('iam')`，再把设置和运行时依赖传给 `iam.init()`。先初始化 RelDB 和 Cache。IAM 复用已初始化的 Crypto，必要时自动初始化。生成项目修改配置后重启服务，待初始化成功再开放认证请求。[依赖和启动顺序](../function/iam.md#module-dependencies)
+启用 IAM 的生成项目在服务端工作区的 `config/_iam.yml` 保存设置。启动代码用 `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })` 加载配置，读取 `core.config.getOrThrow('iam')`，再把设置和运行时依赖传给 `iam.init()`。先初始化 RelDB 和 Cache。IAM 复用已初始化的 Crypto，必要时自动初始化。初始化成功后再开放认证请求。`externalProviders` 支持[热更新](#ldap)，其他设置在重新初始化 IAM 后生效。[依赖和启动顺序](../function/iam.md#module-dependencies)
 
 生产环境首次启动 IAM 前，先初始化共享 Redis 中的权限读取缓存代次。[初始化和恢复步骤](../data/iam.md#iam-read-cache-recovery)
 
-Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖。同一来源先应用整块，再应用单项。例如 `HAI_IAM_SESSION_MAXAGE=1800` 把 `session.maxAge` 设为 1800 秒。Core 随后展开尚存的 `${VAR}` 占位符并校验类型。进程环境优先于环境文件。把 LDAP 绑定密码留在服务端私有环境。[环境变量来源与优先级](runtime.md#配置从哪里来)
+Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖。同一来源先应用整块，再应用单项。例如 `HAI_IAM_SESSION_MAXAGE=1800` 把 `session.maxAge` 设为 1800 秒。Core 随后展开尚存的 `${VAR}` 占位符并校验类型。进程环境优先于环境文件。通过服务端凭证 ID 引用 LDAP 绑定账号。[环境变量来源与优先级](runtime.md#配置从哪里来)
 
 如果 `iam.init()` 的 Schema 校验失败，返回 `CONFIG_ERROR`，可从 `error.ext.fields` 查看字段路径，服务端日志的 `issues` 列出对应错误。浏览器通过已初始化客户端的 `client.iam.auth.publicConfig()` 读取服务端白名单，包含可用登录方式和页面所需字段。宿主仍需对受保护路由校验会话与权限。[公开配置和认证操作](../function/iam.md#authentication)
 
@@ -26,7 +26,7 @@ Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖
 
 <a id="配置示例"></a>
 
-把对应片段合并到服务端的 `config/_iam.yml`，并在服务重启后核对该场景。
+把对应片段合并到服务端的 `config/_iam.yml`，按各节说明核对效果。
 
 ### `login`
 
@@ -34,7 +34,6 @@ Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖
 | --- | --- | --- | --- |
 | `login.password` | 布尔值 | `true` | 启用普通密码登录。 |
 | `login.otp` | 布尔值 | `true` | 启用验证码登录开关。还需提供 `otp` 对象及至少一个可用发送渠道。 |
-| `login.ldap` | 布尔值 | `false` | 启用目录登录。同时需要完整的 `ldap` 配置和目录客户端。 |
 | `login.apikey` | 布尔值 | `false` | 启用 API Key 验证、登录及密钥管理。应用负责为管理操作授权。 |
 
 ### `register`
@@ -42,7 +41,7 @@ Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖
 | 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
 | --- | --- | --- | --- |
 | `register.enabled` | 布尔值 | `true` | 允许访客自助注册及 OTP 首次注册。已有用户仍可使用启用的登录方式，管理员可独立创建账号。 |
-| `register.defaultAccountStatus` | `active` 或 `dormant` | `active` | 自助注册、OTP 首次注册和 LDAP 同步新账号的初始状态。休眠账号由管理员激活后登录。 |
+| `register.defaultAccountStatus` | `active` 或 `dormant` | `active` | 自助注册、OTP 首次注册和外部登录新账号的初始状态。休眠账号由管理员激活后登录。 |
 
 <a id="password"></a>
 
@@ -75,42 +74,85 @@ Core 在 YAML 基础上应用 `HAI_IAM` 整体 JSON 或 `HAI_IAM_*` 字段覆盖
 
 邮件验证码与初始设密的联合配置见[邮件验证码和邀请示例](#example-email-otp-invite)。
 
-### `ldap`
+<a id="ldap"></a>
+
+### `externalProviders`
+
+将 Core 加载的配置传给 `iam.init` 并保留 `externalProviders` 对象引用，IAM 就会监听 `_iam.yml` 中的提供方变更。校验失败时沿用上次有效文件配置。每次读取时再按 ID 合并[数据库配置](../data/iam.md#table-hai-iam-auth-providers)，同名字段以数据库为准。
 
 | 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
 | --- | --- | --- | --- |
-| `ldap` | 对象 | `login.ldap: true` 时必填 | 连接组织目录并从稳定目录身份解析本地用户。 |
-| `ldap.url` | `ldap://` 或 `ldaps://` URL | 提供 `ldap` 时必填 | 目录地址，LDAPS 自带 TLS。 |
-| `ldap.bindDn` | 字符串 | 提供 `ldap` 时必填 | 查询目录的服务账号 DN。 |
-| `ldap.bindPassword` | 字符串 | 提供 `ldap` 时必填 | 服务账号密码。默认 LDAP 客户端拒绝空密码。 |
-| `ldap.searchBase` | 字符串 | 提供 `ldap` 时必填 | 用户查询的基础 DN。 |
-| `ldap.directoryId` | 字符串，1–96 个小写字母、数字、`.`、`_` 或 `-`，首字符为字母或数字 | 启用 LDAP 时必填 | 同一目录在所有节点使用相同的稳定标识。 |
-| `ldap.identityAttribute` | `entryUUID` 或 `objectGUID` | `entryUUID` | 目录条目的不可变标识，Active Directory 使用 `objectGUID`。 |
-| `ldap.searchFilter` | 字符串 | `(uid={{username}})` | 查询过滤器，IAM 用转义后的用户名替换占位符。 |
-| `ldap.usernameAttribute` | 字符串 | `uid` | 创建本地账号时读取的用户名属性。 |
-| `ldap.emailAttribute` | 字符串 | `mail` | 同步邮箱时读取的属性。 |
-| `ldap.displayNameAttribute` | 字符串 | `cn` | 同步显示名称时读取的属性。 |
-| `ldap.useTls` | 布尔值 | `false` | 默认客户端对 `ldap://` 连接启用 StartTLS。 |
-| `ldap.connectTimeout` | 整数，至少 1000 毫秒 | `5000` | 默认客户端的连接和 LDAP 操作超时。 |
+| `externalProviders` | 按提供方 ID 索引的对象 | `{}` | 登记登录入口。`<id>` 由应用命名，须匹配 `^[a-z0-9][a-z0-9._-]{0,95}$`。 |
+| `externalProviders.<id>.kind` | `ldap` / `oauth2` | 必填 | 选择认证协议。 |
+| `externalProviders.<id>.label` | 字符串，1–80 个字符 | 必填 | 登录页显示的名称。 |
+| `externalProviders.<id>.enabled` | 布尔值 | `true` | 数据库列 `enabled` 为 `NULL` 时沿用文件，`0` 禁用，`1` 启用。禁用时隐藏入口并拒绝新登录、授权回调和绑定确认。已有会话及绑定保留。 |
+| `externalProviders.<id>.credentialRef` | 凭证 ID，格式同 `<id>` | LDAP 必填。OAuth2 与 `clientId` 二选一 | LDAP 引用 `password`，OAuth2 机密客户端引用 `clientSecret`。 |
+
+#### LDAP 目录
+
+| 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.url` | `ldap://` / `ldaps://` | 必填 | 目录地址，须与凭证的 `target` 一致。 |
+| `externalProviders.<id>.searchBase` | 字符串 | 必填 | 搜索用户的基础 DN。 |
+| `externalProviders.<id>.identityAttribute` | `entryUUID` / `objectGUID` | `entryUUID` | 读取不随改名变化的条目标识。Active Directory 使用 `objectGUID`。 |
+| `externalProviders.<id>.searchFilter` | 字符串 · `{{username}}` | `(uid={{username}})` | 必须包含占位符，IAM 用转义后的用户名替换。搜索须恰好命中一条。 |
+| `externalProviders.<id>.usernameAttribute` | 字符串 | `uid` | 检查重名和建号时读取的用户名。 |
+| `externalProviders.<id>.emailAttribute` | 字符串 | `mail` | 目录查询请求的邮箱属性。IAM 保留本地找回密码的联系方式。 |
+| `externalProviders.<id>.displayNameAttribute` | 字符串 | `cn` | 新建账号时读取的显示名。 |
+| `externalProviders.<id>.useTls` | 布尔值 | `false` | 设为 `true` 时，默认客户端对 `ldap://` 启用 StartTLS。`ldaps://` 自带 TLS。 |
+| `externalProviders.<id>.connectTimeout` | 整数，至少 1000 毫秒 | `5000` | 默认客户端的连接及操作超时。 |
+
+#### OAuth2 / OIDC
+
+端点使用 HTTPS，只有 `localhost`、`127.0.0.1` 和 `[::1]` 允许 HTTP。每个地址最长 2048 个字符。端点和 LDAP 地址均不得带用户名、密码、查询参数或片段。
+
+| 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.issuer` | 端点 URL | 必填 | 授权服务器的签发方标识。 |
+| `externalProviders.<id>.authorizationEndpoint` | 端点 URL | 必填 | 浏览器发起授权的地址。 |
+| `externalProviders.<id>.tokenEndpoint` | 端点 URL | 必填 | 服务端用授权码换取令牌的地址，须与凭证的 `target` 一致。 |
+| `externalProviders.<id>.redirectUri` | 端点 URL | 必填 | 在提供方登记的应用回调地址。 |
+| `externalProviders.<id>.clientId` | 字符串，1–256 个字符 | 未指定 `credentialRef` 时必填 | 公开客户端的 ID。机密客户端从凭证读取 ID 和密钥。 |
+| `externalProviders.<id>.clientAuth` | `basic` / `post` | `basic` | 机密客户端通过 HTTP Basic 或表单字段提交凭据。 |
+| `externalProviders.<id>.scope` | 空格分隔，最多 1024 个字符 | `openid profile` | 含 `openid` 时启用 OIDC，否则按普通 OAuth2 读取用户资料。 |
+| `externalProviders.<id>.jwksUri` | 端点 URL | OIDC 必填 | 获取验证 ID Token 签名的公钥。 |
+| `externalProviders.<id>.userInfoEndpoint` | 端点 URL | 普通 OAuth2 必填 | 读取用户资料。OIDC 可用它补充 ID Token 中的信息。 |
+| `externalProviders.<id>.subjectAttribute` | 字符串，1–96 个字符 | `sub` | 普通 OAuth2 的稳定主体字段。OIDC 固定使用 `sub`。 |
+| `externalProviders.<id>.usernameAttribute` | 字符串，1–96 个字符 | `preferred_username` | 检查重名和建号时使用的用户名字段。 |
+
+数据库存储格式见 [LDAP](../data/iam.md#provider-settings-ldap) 和 [OAuth2](../data/iam.md#provider-settings-oauth2) 示例。
 
 <a id="example-ldap"></a>
 
-#### 连接公司的 LDAP 目录
+#### 在登录页同时提供公司目录和 GitLab
 
-在 IAM 服务端工作区安装 `ldapts`，或在启动代码中注入自定义客户端。将示例地址、DN 和目录 ID 换成实际值，所有节点使用同一个目录 ID。把 `HAI_IAM_LDAP_BINDPASSWORD` 放在服务端私有环境。未使用 LDAP 的部署应省略整个 `ldap` 节及相关环境覆盖。仅保留绑定密码覆盖会形成不完整的对象。
+先在管理台[登记并授权凭证](../function/credential.md#console)。`staff-bind` 保存 Bind DN 和密码，`git-client` 保存客户端 ID 和密钥。把以下内容写入 `config/_iam.yml`，将示例地址、搜索基点和回调地址换成实际值。`staff` 和 `git` 是应用选用的提供方 ID。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, ldap: true }
-ldap:
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  directoryId: company-directory
-  identityAttribute: entryUUID
+externalProviders:
+  staff:
+    kind: ldap
+    label: Staff
+    credentialRef: staff-bind
+    url: ldaps://directory.example.org
+    searchBase: ou=people,dc=example,dc=org
+    identityAttribute: entryUUID
+  git:
+    kind: oauth2
+    label: GitLab
+    credentialRef: git-client
+    issuer: https://git.example.org
+    authorizationEndpoint: https://git.example.org/oauth/authorize
+    tokenEndpoint: https://git.example.org/oauth/token
+    userInfoEndpoint: https://git.example.org/api/v4/user
+    clientAuth: post
+    scope: read_user
+    subjectAttribute: id
+    usernameAttribute: username
+    redirectUri: https://app.example.org/auth/login
 ```
 
-在目标环境核对证书信任、目录账号的查询权限和可用登录路由。用专用目录账号验证成功登录、错误密码拒绝和初次登录的本地角色。已有目录账号执行身份绑定核对后迁移。[LDAP 身份绑定迁移](../function/iam.md#ldap-identity-migration)
+刷新登录页应看到 Staff 和 GitLab。在「外部认证」停用 `staff` 后，再次读取 `iam.getPublicConfig()` 时，`externalProviders` 只剩 `git`。删除覆盖后 Staff 恢复。[登录和绑定示例](../function/iam.md#external-login)
 
 ### `apikey`
 
@@ -162,6 +204,8 @@ passwordReset: { enabled: true, mode: email, resetUrl: https://app.example.inval
 
 账号锁定状态由所有节点共享 Redis。Redis 无法读取或写入时，受锁定策略保护的鉴别失败。生产节点必须使用同一 Redis，启用可靠持久化并使用 `noeviction`。[查看计数、锁定和密码重置示例](../data/iam.md#cache-iam-login-failures)
 
+<a id="login-access"></a>
+
 ### `loginAccess`
 
 | 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
@@ -191,7 +235,7 @@ loginAccess:
     - { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
 ```
 
-在工作日上午从允许的来源登录。再用被拒绝的来源或窗口外的时间尝试，应用应收到 `LOGIN_ACCESS_DENIED`。使用相同账号核对边界，09:00 包含在内，18:00 不包含。[登录与宿主访问策略](identity.md)
+在工作日上午从允许的来源登录。再用被拒绝的来源或窗口外的时间尝试，应用应收到 `LOGIN_ACCESS_DENIED`。使用相同账号核对边界，09:00 包含在内，18:00 不包含。[核对跨午夜的登录时段](identity.md#windows)
 
 ### `reauthentication`
 
@@ -251,10 +295,10 @@ reauthentication:
 
 #### 只允许密码登录，并在闲置 30 分钟后结束会话
 
-将下面的配置写入应用的 `config/_iam.yml`。用管理员开通的测试账号登录。登录页只提供密码登录，自助注册应失败。
+将下面的配置写入应用的 `config/_iam.yml`。用管理员开通的测试账号登录。登录页只提供密码登录，自助注册应失败。同时确认文件和数据库中都没有启用的[外部提供方](#ldap)。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false }
 password: { minLength: 12 }
 session:
@@ -290,6 +334,8 @@ session:
 
 同一个测试账号建立两个 Web 和一个 App 会话。下一次 Web 登录及 `desktop` 登录均应返回 `SESSION_LIMIT_EXCEEDED`，已有会话仍能访问。如果业务需要同终端换设备，把 `terminalLimitMode` 改为 `replace` 后验证第三个 Web 登录替换最早的 Web 会话。[会话配置](#session)
 
+<a id="account-settings"></a>
+
 ### `accounts`、`rbac` 与种子数据
 
 | 路径 | 类型与约束 | 缺省或必填条件 | 作用 |
@@ -300,6 +346,8 @@ session:
 | `rbac.superAdminRole` | 字符串 | `super_admin` | 用于超级管理员判断的角色代码。应用应在需要时创建并分配该角色。 |
 | `rbac.defaultRole` | 字符串 | `user` | 新账号未显式指定角色时使用的已有角色代码。设置为空字符串时跳过默认角色分配。 |
 | `seedDefaultData` | 布尔值 | `true` | 启动时初始化 `admin`、`user`、`guest` 及基础权限。使用自有种子时先准备引用到的默认角色。 |
+
+<a id="sign-in-appearance"></a>
 
 ### `agreements` 与 `ui`
 
@@ -321,4 +369,4 @@ session:
 
 ### 启动代码注入的依赖
 
-服务端可在 `iam.init()` 时注入已初始化的 Reach、通知回调或自定义 LDAP 客户端。启用 LDAP 且使用默认客户端时，服务端工作区须安装 `ldapts`。默认会同步 LDAP 新账号和资料。应用传入 `ldapSyncUser: false` 时，仅允许已有有效绑定登录。[LDAP 与通知接入](../function/iam.md#可选-ldap-与通知接入)
+服务端可在 `iam.init` 时传入已初始化的 Reach、通知回调或 `ldapClientFactory`。启用 LDAP 且使用默认客户端时，在服务端工作区安装 `ldapts`。[运行时依赖](../function/iam.md#module-dependencies)

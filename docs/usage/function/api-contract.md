@@ -432,6 +432,21 @@ console.info(parsed.data.data.total) // 1
 | `apiContract.payment` | 订单与渠道通知。 | 属性，无参数。 | Payment 路由组。 | `apiContract.payment.orders.create` |
 | `apiContract.feedback` | 提交、查询、回复、处理和附件。 | 属性，无参数。 | Feedback 路由组。 | `apiContract.feedback.reports.listMine` |
 
+<a id="external-login"></a>
+
+##### 外部登录端点
+
+以下端点属于 `apiContract.iam.auth`，路径均相对于宿主的 API 前缀。`?` 表示可省略。多个目录同时启用时，LDAP 登录须指定 `providerId`。
+
+| 端点 | 方法与路径 | 请求参数 | 成功数据 |
+| --- | --- | --- | --- |
+| `loginWithLdap` | `POST /auth/login/ldap` | `username`, `password`, `providerId?`, `captcha?`, `expectedUserId?` | 会话或绑定挑战 |
+| `startOAuth2` | `POST /auth/login/oauth2/start` | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` |
+| `loginWithOAuth2` | `POST /auth/login/oauth2/callback` | `code`, `state`, `verifier`, `iss?` | 会话或绑定挑战 |
+| `bindExternal` | `POST /auth/login/bind` | `ticket`, `password` | 已绑定账号的会话 |
+
+先检查 `success`。若 `data.bindingRequired` 为 `true`，将 `data.ticket` 与原账号的本地密码交给 `bindExternal`。此时尚无可用会话。 [外部登录和同名绑定](iam.md#external-login)
+
 #### 场景：选择领域与处理方式
 
 - **IAM**。登录表单从 `auth.publicConfig` 读公开策略，从各登录、验证码和找回密码接口执行操作。受保护访问见 [IAM 接入](#serv-iam-wiring)。[IAM 功能说明](iam.md#api-reference)

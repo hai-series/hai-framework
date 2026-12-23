@@ -2,15 +2,15 @@
 
 [简体中文](iam.md) · [English](iam.en.md) · [日本語](iam.ja.md) · [README](../../../packages/iam/README.en.md)
 
-[Quick start](../function/iam.en.md#quick-start) · [API reference](../function/iam.en.md#api-reference) · [Data structures](../data/iam.en.md) · [Settings and owners](#configuration-fields)
+[Quick start](../function/iam.en.md#quick-start) · [API reference](../function/iam.en.md#api-reference) · [Data structures](../data/iam.en.md) · [Settings and owners](#configuration-fields) · [Policy scenarios](identity.en.md)
 
 ## Configuration entry
 
-Generated projects with IAM enabled store settings in `config/_iam.yml` in the server workspace. Startup loads the file through `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })`, reads `core.config.getOrThrow('iam')`, and passes the settings and runtime dependencies to `iam.init()`. Initialize RelDB and Cache first. IAM reuses Crypto or initializes it when needed. Restart the generated service to apply changes and wait for successful initialization before accepting authentication requests. [Dependencies and startup order](../function/iam.en.md#module-dependencies)
+Generated projects with IAM enabled store settings in `config/_iam.yml` in the server workspace. Startup loads the file through `core.init({ configDir: './config', configSchemas: { iam: IamConfigSchema } })`, reads `core.config.getOrThrow('iam')`, and passes the settings and runtime dependencies to `iam.init()`. Initialize RelDB and Cache first. IAM reuses Crypto or initializes it when needed. Accept requests after initialization succeeds. [Provider changes](#ldap) can take effect at runtime. Other settings require IAM to be initialized again. [Dependencies and startup order](../function/iam.en.md#module-dependencies)
 
 Before starting IAM for the first time in production, initialize the permission read cache generation in shared Redis. [Initialization and recovery](../data/iam.en.md#iam-read-cache-recovery)
 
-Core overlays the YAML with a JSON setting in `HAI_IAM` or individual `HAI_IAM_*` variables. Within a single source it applies whole objects before individual fields. For example, `HAI_IAM_SESSION_MAXAGE=1800` sets `session.maxAge` to 1,800 seconds. It then expands any remaining `${VAR}` placeholders and validates types. The process environment takes precedence over environment files. Keep LDAP bind credentials in the private server environment. [Environment sources and precedence (Chinese)](runtime.en.md#sources)
+Core overlays the YAML with a JSON setting in `HAI_IAM` or individual `HAI_IAM_*` variables. Within a single source it applies whole objects before individual fields. For example, `HAI_IAM_SESSION_MAXAGE=1800` sets `session.maxAge` to 1,800 seconds. It then expands any remaining `${VAR}` placeholders and validates types. The process environment takes precedence over environment files. Reference an LDAP bind account through its service credential ID. [Environment sources and precedence (Chinese)](runtime.en.md#sources)
 
 If schema validation fails in `iam.init()`, it returns `CONFIG_ERROR`. Check `error.ext.fields` for the rejected field paths and the server log's `issues` array for the corresponding errors. The browser obtains available login methods and page settings through the initialized client's `client.iam.auth.publicConfig()`. The host still verifies sessions and permissions for protected routes. [Public settings and authentication](../function/iam.en.md#authentication)
 
@@ -22,7 +22,7 @@ The tables show framework defaults. Fields with defaults can be omitted. The lis
 
 <a id="configuration-examples"></a>
 
-Merge the relevant snippet into the server's `config/_iam.yml`, restart the service, and verify the workflow.
+Merge the relevant snippet into the server's `config/_iam.yml` and verify the workflow as described in that section.
 
 ### `login`
 
@@ -30,7 +30,6 @@ Merge the relevant snippet into the server's `config/_iam.yml`, restart the serv
 | --- | --- | --- | --- |
 | `login.password` | Boolean | `true` | Enables ordinary password sign-in. |
 | `login.otp` | Boolean | `true` | Enables the OTP switch. The `otp` object and at least one working delivery channel are also required. |
-| `login.ldap` | Boolean | `false` | Enables directory sign-in. Complete `ldap` settings and a directory client are also required. |
 | `login.apikey` | Boolean | `false` | Enables API key verification, sign-in, and key management. Applications authorize key management operations. |
 
 ### `register`
@@ -38,7 +37,7 @@ Merge the relevant snippet into the server's `config/_iam.yml`, restart the serv
 | Path | Type and constraints | Default or requirement | Effect |
 | --- | --- | --- | --- |
 | `register.enabled` | Boolean | `true` | Permits public registration and first-time OTP registration. Existing users keep their enabled sign-in methods and administrators can still create accounts. |
-| `register.defaultAccountStatus` | `active` or `dormant` | `active` | Initial status for public registration, first-time OTP registration, and new LDAP-synchronized accounts. An administrator must activate a dormant account before it can sign in. |
+| `register.defaultAccountStatus` | `active` or `dormant` | `active` | Initial status for public registration, first-time OTP registration, and new external accounts. An administrator must activate a dormant account before it can sign in. |
 
 <a id="password"></a>
 
@@ -71,42 +70,85 @@ Merge the relevant snippet into the server's `config/_iam.yml`, restart the serv
 
 For email code delivery and initial password setup together, see the [email OTP and invitation example](#example-email-otp-invite).
 
-### `ldap`
+<a id="ldap"></a>
+
+### `externalProviders`
+
+Pass the configuration loaded by Core to `iam.init` and preserve the `externalProviders` object reference to watch provider changes in `_iam.yml`. Invalid updates leave the last valid file settings in use. Each read merges [database settings](../data/iam.en.md#table-hai-iam-auth-providers) by ID, giving database fields precedence.
 
 | Path | Type and constraints | Default or requirement | Effect |
 | --- | --- | --- | --- |
-| `ldap` | Object | Required with `login.ldap: true` | Connects the organizational directory and resolves local users from stable directory identities. |
-| `ldap.url` | `ldap://` or `ldaps://` URL | Required when supplying `ldap` | Directory address. LDAPS starts with TLS. |
-| `ldap.bindDn` | String | Required when supplying `ldap` | DN of the service account that searches the directory. |
-| `ldap.bindPassword` | String | Required when supplying `ldap` | Service account password. The default client rejects empty passwords. |
-| `ldap.searchBase` | String | Required when supplying `ldap` | Base DN for user searches. |
-| `ldap.directoryId` | String of 1–96 lowercase letters, digits, `.`, `_` or `-`, starting with a letter or digit | Required when LDAP sign-in is enabled | Stable identifier shared by all nodes using this directory. |
-| `ldap.identityAttribute` | `entryUUID` or `objectGUID` | `entryUUID` | Immutable directory entry identifier. Use `objectGUID` with Active Directory. |
-| `ldap.searchFilter` | String | `(uid={{username}})` | Search filter. IAM substitutes the escaped username for the placeholder. |
-| `ldap.usernameAttribute` | String | `uid` | Username attribute read when creating a local account. |
-| `ldap.emailAttribute` | String | `mail` | Attribute used to synchronize the email address. |
-| `ldap.displayNameAttribute` | String | `cn` | Attribute used to synchronize the display name. |
-| `ldap.useTls` | Boolean | `false` | Turns on StartTLS for `ldap://` connections in the default client. |
-| `ldap.connectTimeout` | Integer, at least 1,000 milliseconds | `5000` | Default client timeout for connections and LDAP operations. |
+| `externalProviders` | Object keyed by provider ID | `{}` | Define sign-in options. Choose each `<id>` to match `^[a-z0-9][a-z0-9._-]{0,95}$`. |
+| `externalProviders.<id>.kind` | `ldap` / `oauth2` | Required | Choose the sign-in protocol. |
+| `externalProviders.<id>.label` | String, 1–80 characters | Required | Name shown on the sign-in page. |
+| `externalProviders.<id>.enabled` | Boolean | `true` | Database `enabled` inherits the file value when `NULL`. Use `0` to disable or `1` to enable. Disabling hides the option and rejects new sign-ins, callbacks and linking. Existing sessions and links remain. |
+| `externalProviders.<id>.credentialRef` | Credential ID with the same format as `<id>` | Required for LDAP. For OAuth2 specify this or `clientId` | Select a `password` for LDAP or a `clientSecret` for a confidential OAuth2 client. |
+
+#### LDAP directory
+
+| Path | Type and constraints | Default or requirement | Effect |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.url` | `ldap://` / `ldaps://` | Required | Directory URL matching the credential target. |
+| `externalProviders.<id>.searchBase` | String | Required | Base DN for user searches. |
+| `externalProviders.<id>.identityAttribute` | `entryUUID` / `objectGUID` | `entryUUID` | Read an immutable entry ID. Use `objectGUID` for Active Directory. |
+| `externalProviders.<id>.searchFilter` | String · `{{username}}` | `(uid={{username}})` | Include the placeholder for the escaped username. Exactly one entry must match. |
+| `externalProviders.<id>.usernameAttribute` | String | `uid` | Username used for collision checks and account creation. |
+| `externalProviders.<id>.emailAttribute` | String | `mail` | Email attribute requested from the directory. IAM preserves local recovery contacts. |
+| `externalProviders.<id>.displayNameAttribute` | String | `cn` | Display name for new accounts. |
+| `externalProviders.<id>.useTls` | Boolean | `false` | When `true`, the default client uses StartTLS for `ldap://`. `ldaps://` already uses TLS. |
+| `externalProviders.<id>.connectTimeout` | Integer, at least 1000 ms | `5000` | Connection and operation timeout for the default client. |
+
+#### OAuth2 / OIDC
+
+Use HTTPS. HTTP is allowed only for `localhost`, `127.0.0.1` and `[::1]`. Each endpoint accepts up to 2048 characters. Omit user information, query strings and fragments from endpoints and LDAP URLs.
+
+| Path | Type and constraints | Default or requirement | Effect |
+| --- | --- | --- | --- |
+| `externalProviders.<id>.issuer` | Endpoint URL | Required | Authorization server issuer identifier. |
+| `externalProviders.<id>.authorizationEndpoint` | Endpoint URL | Required | Browser destination for authorization. |
+| `externalProviders.<id>.tokenEndpoint` | Endpoint URL | Required | Exchange the code for tokens here. Match the credential target. |
+| `externalProviders.<id>.redirectUri` | Endpoint URL | Required | Application callback registered with the provider. |
+| `externalProviders.<id>.clientId` | String, 1–256 characters | Required without `credentialRef` | ID of a public client. Confidential clients read both ID and secret from the credential. |
+| `externalProviders.<id>.clientAuth` | `basic` / `post` | `basic` | Send client credentials using HTTP Basic or form fields. |
+| `externalProviders.<id>.scope` | Space-separated, up to 1024 characters | `openid profile` | Use OIDC when `openid` is present and plain OAuth2 otherwise. |
+| `externalProviders.<id>.jwksUri` | Endpoint URL | Required for OIDC | Fetch public keys to verify ID token signatures. |
+| `externalProviders.<id>.userInfoEndpoint` | Endpoint URL | Required for plain OAuth2 | Read the profile. With OIDC this can supplement ID token claims. |
+| `externalProviders.<id>.subjectAttribute` | String, 1–96 characters | `sub` | Stable subject field for plain OAuth2. OIDC always uses `sub`. |
+| `externalProviders.<id>.usernameAttribute` | String, 1–96 characters | `preferred_username` | Username field for collision checks and account creation. |
+
+See the [LDAP](../data/iam.en.md#provider-settings-ldap) and [OAuth2](../data/iam.en.md#provider-settings-oauth2) examples for the stored JSON.
 
 <a id="example-ldap"></a>
 
-#### Connect to the company LDAP directory
+#### Offer the company directory and GitLab on one sign-in page
 
-Install `ldapts` in the IAM server workspace or pass a custom client from startup code. Replace the sample URL, DNs and directory ID with actual values. Use the same directory ID on all nodes. Store `HAI_IAM_LDAP_BINDPASSWORD` in the private server environment. Deployments without LDAP should omit the entire `ldap` section and its environment overrides. A bind password override alone creates an incomplete object.
+First [register and authorize the credentials](../function/credential.en.md#console). Use `staff-bind` for the bind DN and password and `git-client` for the client ID and secret. Add this to `config/_iam.yml` and replace the URLs, search base and callback. The application chooses `staff` and `git` as provider IDs.
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, ldap: true }
-ldap:
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  directoryId: company-directory
-  identityAttribute: entryUUID
+externalProviders:
+  staff:
+    kind: ldap
+    label: Staff
+    credentialRef: staff-bind
+    url: ldaps://directory.example.org
+    searchBase: ou=people,dc=example,dc=org
+    identityAttribute: entryUUID
+  git:
+    kind: oauth2
+    label: GitLab
+    credentialRef: git-client
+    issuer: https://git.example.org
+    authorizationEndpoint: https://git.example.org/oauth/authorize
+    tokenEndpoint: https://git.example.org/oauth/token
+    userInfoEndpoint: https://git.example.org/api/v4/user
+    clientAuth: post
+    scope: read_user
+    subjectAttribute: id
+    usernameAttribute: username
+    redirectUri: https://app.example.org/auth/login
 ```
 
-In the target environment, verify certificate trust, the service account's search permissions, and the sign-in route. With a dedicated directory test user, check successful sign-in, refusal of an incorrect password, and the local role assigned at first sign-in. Verify bindings before migrating existing LDAP users. [LDAP identity migration](../function/iam.en.md#ldap-identity-migration)
+Reload the sign-in page to see Staff and GitLab. Disable `staff` in External authentication. The next `iam.getPublicConfig()` returns only `git` in `externalProviders`. Removing the override restores Staff. [Sign-in and linking](../function/iam.en.md#external-login)
 
 ### `apikey`
 
@@ -158,6 +200,8 @@ Replace the reset URL with the actual application page. Check that public settin
 
 All nodes share account lockout state in Redis. Authentication protected by this policy fails when Redis cannot read or write that state. In production, use the same Redis with reliable persistence and `noeviction` on every node. [See how counting, lockout and password reset work](../data/iam.en.md#cache-iam-login-failures)
 
+<a id="login-access"></a>
+
 ### `loginAccess`
 
 | Path | Type and constraints | Default or requirement | Effect |
@@ -187,7 +231,7 @@ loginAccess:
     - { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
 ```
 
-Sign in on a weekday morning from an allowed address. Try again from a denied source or outside the window and expect `LOGIN_ACCESS_DENIED`. Verify the boundaries with the same test account. The window includes 09:00 and excludes 18:00. [Sign-in and host access policies (Chinese)](identity.en.md)
+Sign in on a weekday morning from an allowed address. Try again from a denied source or outside the window and expect `LOGIN_ACCESS_DENIED`. Verify the boundaries with the same test account. The window includes 09:00 and excludes 18:00. [Test an overnight sign-in window](identity.en.md#windows)
 
 ### `reauthentication`
 
@@ -247,10 +291,10 @@ Each token stops working at the earliest of its own expiry, the idle deadline, a
 
 #### Use passwords with a 30-minute idle timeout
 
-Add this to the application’s `config/_iam.yml`. Sign in with a test account provisioned by an administrator. The page offers password sign-in, and self-registration fails.
+Add this to the application’s `config/_iam.yml`. Sign in with a test account provisioned by an administrator. The page offers password sign-in, and self-registration fails. Check that no [external providers](#ldap) are enabled in either the file or the database.
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false }
 password: { minLength: 12 }
 session:
@@ -286,6 +330,8 @@ session:
 
 Open two web sessions and one app session with the same test user. A further web sign-in and a `desktop` sign-in should return `SESSION_LIMIT_EXCEEDED`. Existing sessions should still work. If users need to replace a device within a group, change the mode to `replace` and verify that the third web sign-in replaces the oldest web session. [Session settings](#session)
 
+<a id="account-settings"></a>
+
 ### `accounts`, `rbac` and seed data
 
 | Path | Type and constraints | Default or requirement | Effect |
@@ -296,6 +342,8 @@ Open two web sessions and one app session with the same test user. A further web
 | `rbac.superAdminRole` | String | `super_admin` | Role code used for super administrator checks. Create and assign it where needed. |
 | `rbac.defaultRole` | String | `user` | Existing role code for newly created accounts without explicitly assigned roles. An empty string skips default assignment. |
 | `seedDefaultData` | Boolean | `true` | Seeds `admin`, `user`, `guest` and basic permissions at startup. Prepare referenced default roles when supplying your own seeds. |
+
+<a id="sign-in-appearance"></a>
 
 ### `agreements` and `ui`
 
@@ -317,4 +365,4 @@ Open two web sessions and one app session with the same test user. A further web
 
 ### Runtime dependencies passed by startup code
 
-Server startup code can pass initialized Reach, delivery callbacks, or a custom LDAP client to `iam.init()`. Using the default LDAP client requires `ldapts` in the server workspace. IAM synchronizes new LDAP accounts and profiles by default. Pass `ldapSyncUser: false` to allow sign-in only through an existing valid binding. [LDAP and notification integration](../function/iam.en.md#authentication)
+Pass an initialized Reach instance, notification callbacks or `ldapClientFactory` to `iam.init`. Install `ldapts` in the server workspace for the default LDAP client. [Runtime dependencies](../function/iam.en.md#module-dependencies)

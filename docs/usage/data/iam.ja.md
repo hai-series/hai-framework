@@ -12,7 +12,7 @@
 
 アカウントと認可の正本は [RelDB](reldb.ja.md) にあります。更新に IAM のユーザー・認可操作を使うと、関連行と読み取りキャッシュも管理されます。表の型は RelDB の論理型です。SQL 既定値の「—」は明示的な既定値がないことを示します。NULL を許す列は、アプリとデータベースのどちらも値を指定しなければ `NULL` になります。
 
-IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` で準備します。API Key の表は `login.apikey` を有効にすると準備します。LDAP の表は `login.ldap` を有効にしてディレクトリを設定した場合、または信頼済みの LDAP ID をインポートする場合に準備します。
+IAM は初期化時に 7 テーブル、API Key 有効時にさらに 1 テーブルを用意します。
 
 | テーブル | 用途 |
 | --- | --- |
@@ -22,7 +22,8 @@ IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` �
 | [`hai_iam_user_roles`](#table-hai-iam-user-roles) | 利用者に付与されたロールを検索します。 |
 | [`hai_iam_role_permissions`](#table-hai-iam-role-permissions) | ロールが付与する権限を検索します。 |
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | プログラム用認証情報の所有者、ハッシュ、許可範囲を確認します。 |
-| [`hai_iam_ldap_identities`](#table-hai-iam-ldap-identities) | ディレクトリの安定した識別子をローカルアカウントに紐付けます。 |
+| [`hai_iam_external_identities`](#table-hai-iam-external-identities) | LDAP または OAuth2 の識別子をローカルアカウントに紐付けます。 |
+| [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | 外部認証プロバイダーの設定またはファイル設定の上書き分を保存します。 |
 
 <a id="table-hai-iam-users"></a>
 
@@ -36,6 +37,8 @@ IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` �
 
 再設定の申請で `reset_attempts` は `0` に戻り、現在有効なトークンを確認すると 1 回を消費します。期限切れまたは上限に達したら再発行が必要です。再設定に成功するとハッシュと期限を消去し、認証情報のバージョンを進めます。`accounts.dormantAfterDays` に該当する有効アカウントはスキャンで `dormant` になり、認証情報のバージョンも進みます。期限切れや休眠の行は管理者が削除するまで残ります。
 
+外部ログインでアカウントを作成すると、IAM はランダムなパスワードのハッシュを `password_hash` に保存し、`local_password_pending` を `true` にします。プロフィールは `User.localPasswordPending` を見て初回設定を案内します。連携済みの外部 ID でログインしてから 5 分以内なら旧パスワードを省略できます。設定またはリセットでフラグは `false` に戻り、以後の変更には現在のローカルパスワードが必要です。更新対象はローカルアカウントだけです。
+
 | 項目 | 型 | NULL | SQL 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | 利用者の主キー。 | `user-42` |
@@ -47,6 +50,7 @@ IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` �
 | `email_verified` | `BOOLEAN` | 可 | `false` | メールアドレスの確認済みフラグ。 | `false` |
 | `phone_verified` | `BOOLEAN` | 可 | `false` | 電話番号の確認済みフラグ。 | `false` |
 | `password_hash` | `TEXT` | 可 | — | パスワードのハッシュ。ローカルパスワードがないアカウントは NULL の場合があります。 | `null` |
+| `local_password_pending` | `BOOLEAN` | 不可 | `false` | 外部ログインで作成したアカウントがローカルパスワードの初回設定を待っているかどうか。 | `false` |
 | `password_updated_at` | `TIMESTAMP` | 可 | — | パスワードの最終設定時刻。 | `NULL` |
 | `login_lockout_version` | `TEXT` | 不可 | `initial` | 現在のログイン失敗レコードを指定します。パスワード再設定の確定時に新しい UUID を保存します。 | `initial` |
 | `metadata` | `JSON` | 可 | — | アプリが保存する追加情報。 | `{"department":"Support"}` |
@@ -75,6 +79,7 @@ IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` �
   "username": "example-user",
   "email": "reader@example.invalid",
   "password_hash": "<hash:redacted>",
+  "local_password_pending": false,
   "account_type": "permanent",
   "account_status": "active",
   "must_change_password": false,
@@ -250,31 +255,183 @@ IAM のテーブルは 7 つです。基本の 5 テーブルは `iam.init()` �
 
 `apikey-42` は `user-42` が所有し、`orders:read` に制限されます。例では `key_hash` と `key_prefix` を伏せています。
 
-<a id="table-hai-iam-ldap-identities"></a>
+<a id="external-identities"></a>
 
-### `hai_iam_ldap_identities`
+<a id="table-hai-iam-external-identities"></a>
 
-一意インデックス `idx_ldap_identity_entry` と `idx_ldap_identity_user` はそれぞれ `(directory_id, entry_id)` と `(directory_id, user_id)` を制約します。外部キー `user_id` は `hai_iam_users.id` を参照し、アカウントの削除時に関連行も削除します。ディレクトリ ID は `ldap.directoryId` またはインポート入力、エントリー ID はディレクトリの安定した識別子です。紐付け時にアプリが 3 つの ID を保存します。ディレクトリのログイン名や DN が変わっても紐付けは維持されます。
+### `hai_iam_external_identities`
+
+`provider_id` はログインに使うプロバイダーを示します。`staff` の場合、`_iam.yml` の `externalProviders.staff` を読み、`hai_iam_auth_providers.id = 'staff'` の行で `NULL` 以外の共通設定列と `settings` 中のプロトコル固有の値を使って同名の項目を上書きします。ファイルだけで定義できるため、同じ ID で照合し、外部キーは設定していません。[対応行を検索する](#provider-lookup)
+
+IAM はアカウントの作成時または[同名アカウントとの連携](../function/iam.ja.md#external-login)が完了した時点で行を追加します。ログイン時には一意な組 `(provider_id, issuer, subject)` からアカウントを特定します。`(provider_id, user_id)` にも一意制約があり、同じアカウントが 1 つのプロバイダーに紐付けられる ID は 1 つです。外部キー `user_id` は `hai_iam_users.id` を参照し、アカウントの削除時に連携も削除されます。
 
 | 項目 | 型 | NULL | SQL 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
-| `directory_id` | `TEXT` | 不可 | — | LDAP ディレクトリを区別する ID。 | `company-directory` |
-| `entry_id` | `TEXT` | 不可 | — | エントリーの安定した ID。`directory_id` と一意の組になります。 | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
-| `user_id` | `TEXT` | 不可 | — | ローカル利用者を参照し、`directory_id` と一意の組になります。利用者の削除時に紐付けも削除されます。 | `user-42` |
+| `provider_id` | `VARCHAR(96)` | 不可 | — | [`hai_iam_auth_providers.id`](#table-hai-iam-auth-providers) またはファイルのプロバイダーキー。 | `staff` |
+| `kind` | `VARCHAR(12)` | 不可 | — | 認証方式。`ldap` または `oauth2`。 | `ldap` |
+| `issuer` | `VARCHAR(96)` | 不可 | — | 接続先のディレクトリまたは認可サービスを識別します。[算出方法](#identity-issuer) | `ad69d01c…b52b267c` |
+| `subject` | `VARCHAR(255)` | 不可 | — | プロバイダー内の不変 ID。大文字と小文字を区別し、MySQL では `VARBINARY(1024)` で保存します。 | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
+| `user_id` | `VARCHAR(255)` | 不可 | — | 連携先のローカルユーザー ID。 | `user-42` |
+| `created_at` | `BIGINT` | 不可 | — | 作成日時。Unix ミリ秒。 | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | 可 | — | 作成者のユーザー ID。 | `user-42` |
+| `updated_at` | `BIGINT` | 不可 | — | 最終更新日時。Unix ミリ秒。 | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | 可 | — | 最終更新者のユーザー ID。 | `user-42` |
 
-<a id="ディレクトリエントリーをローカル利用者に関連付ける"></a>
+初回登録または同名アカウントの確認後、確定したローカルユーザー ID を作成者と更新者に記録します。連携済みアカウントのログインでは更新しません。
 
-#### 例 · ディレクトリエントリーをローカル利用者に関連付ける
+<a id="example-external-identity"></a>
 
-会社のディレクトリの安定したエントリー ID を `user-42` に紐付けます。ディレクトリで名前を変更した後も、この紐付けを使います。
+#### 例 · ディレクトリで改名後も同じアカウントにログインする
+
+`staff` ディレクトリの `example-user` の `entryUUID` を小文字に変換して `subject` に保存します。以下はローカルアカウントとの連携後の行です。
 
 ```json
 {
-  "directory_id": "company-directory",
-  "entry_id": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
-  "user_id": "user-42"
+  "provider_id": "staff",
+  "kind": "ldap",
+  "issuer": "ad69d01c3b5b4adf6d6b2dd49c7d23b07c7450c36a090b62cb6449f8b52b267c",
+  "subject": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
+  "user_id": "user-42",
+  "created_at": 1800000000000,
+  "created_by": "user-42",
+  "updated_at": 1800000000000,
+  "updated_by": "user-42"
 }
 ```
+
+ディレクトリで改名しても `provider_id`、`issuer`、`subject` は変わらず、IAM は `user-42` を特定できます。外部連携がない場合だけ `local` です。[ユーザー一覧の応答](#response-user-list)
+
+<a id="identity-issuer"></a>
+
+#### `provider_id` と `issuer` の両方が必要な理由
+
+管理者が `staff` という ID を保ったまま接続先をディレクトリ A から B に変更すると、同じ `subject` が別人を指す場合があります。IAM は下表の順序で配列を作り、`JSON.stringify` で文字列化した UTF-8 バイト列の SHA-256 を計算し、小文字の 16 進数 64 文字を連携行の `issuer` に保存します。ログインごとに再計算し、3 項目すべてが一致した場合だけ元の連携を使います。
+
+| 方式 | `issuer` の計算に使う項目の順序 | `subject` の取得元 |
+| --- | --- | --- |
+| LDAP | `kind`, `url`, `identityAttribute` | `entryUUID` / `objectGUID` |
+| OAuth2 / OIDC | `kind`, `issuer`, `authorizationEndpoint`, `tokenEndpoint`, `userInfoEndpoint`, `jwksUri`, `subjectAttribute` | OAuth2 は `subjectAttribute` が指定した値、OIDC は `sub`。 |
+
+上の[社内ディレクトリの設定](#provider-settings-ldap)に対応する入力文字列は次のとおりです。
+
+```text
+["ldap","ldaps://directory.example.org","entryUUID"]
+```
+
+OAuth2 の `settings.issuer` は発行者 URL で、上表の入力の一つです。未設定の任意 URL は配列内で `null` になります。`label` の変更やサービス認証情報の更新では値は変わりません。ディレクトリ URL が変わると値も変わります。以前の連携は残り、新しい外部 ID には自動で引き継がれません。
+
+<a id="providers"></a>
+
+<a id="table-hai-iam-auth-providers"></a>
+
+### `hai_iam_auth_providers`
+
+主キー `id` は `_iam.yml` の `externalProviders` 配下のキーに対応します。`iam.providers.save` はその ID のデータベース設定全体を置き換えます。読み取り時に同名の項目はデータベースを優先し、結合後に検証します。ファイルにあるプロバイダーの方式は変更できません。データベースだけで登録する場合は設定一式が必要です。
+
+| 項目 | 型 | NULL | SQL 既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `VARCHAR(96)` | 不可 | — | 連携テーブルの `provider_id` に対応するプロバイダー ID。 | `staff` |
+| `kind` | `VARCHAR(12)` | 可 | — | 認証方式。`ldap` または `oauth2`。 | `ldap` |
+| `label` | `VARCHAR(80)` | 可 | — | ログイン画面の表示名。 | `Staff` |
+| `enabled` | `INTEGER` | 可 | — | `1` は有効、`0` は無効、`NULL` はファイルの値を継承。 | `0` |
+| `credential_ref` | `VARCHAR(96)` | 可 | — | `credentialRef` に対応するサービス認証情報 ID。 | `staff-bind` |
+| `settings` | `TEXT` | 不可 | — | プロトコル固有の JSON。共通列だけを変更する場合は `{}`。 | `{}` |
+| `created_at` | `BIGINT` | 不可 | — | 作成日時。Unix ミリ秒。 | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | 可 | — | 作成者のユーザー ID。 | `admin-7` |
+| `updated_at` | `BIGINT` | 不可 | — | 最終更新日時。Unix ミリ秒。 | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | 可 | — | 最終更新者のユーザー ID。 | `admin-7` |
+
+<a id="provider-settings"></a>
+
+#### `settings` に保存する項目
+
+`iam.providers.save(id, settings)` には `externalProviders.<id>` と同じ形式のオブジェクトを渡します。シリアライズ後の上限は 12000 文字です。`kind`、`label`、`enabled`、`credentialRef` は個別の列に保存し、`settings` にはプロトコル固有の項目だけを入れます。共通項目、`externalProviders` の外枠、平文の認証情報を JSON 列に含めないでください。[制約と既定値](../configuration/iam.ja.md#ldap)
+
+ファイルを上書きする場合、省略した共通列は `NULL` になり、指定しない固有項目は JSON に含まれません。データベースだけで定義する場合は方式、表示名、必須の固有項目が必要です。`enabled` を省略すると `1` が入ります。操作者は `core.context.get().userId` から取得し、ユーザーがなければ `NULL` になります。再保存しても作成情報は保持されます。以下では共通列と `JSON.parse(row.settings)` の結果を分けて示します。
+
+<a id="provider-settings-ldap"></a>
+
+#### 例 · LDAP で社内ディレクトリを検索する
+
+`id = staff`、`kind = ldap`、`label = Staff`、`enabled = 1`、`credential_ref = staff-bind` です。`password` 型の[サービス認証情報](credential.ja.md#table-hai-credentials)に検索用のバインド DN とパスワードを保存し、`service = ldap`、`target = url`、`purpose = login` に利用を許可します。
+
+```json
+{
+  "url": "ldaps://directory.example.org",
+  "searchBase": "ou=people,dc=example,dc=org",
+  "searchFilter": "(uid={{username}})",
+  "identityAttribute": "entryUUID",
+  "usernameAttribute": "uid",
+  "emailAttribute": "mail",
+  "displayNameAttribute": "cn",
+  "useTls": false,
+  "connectTimeout": 5000
+}
+```
+
+`example-user` を入力すると `searchBase` 配下を `(uid=example-user)` で検索します。1 件に絞り、本人の DN とパスワードを確認した後、`entryUUID` で連携を検索し、`uid` で同名アカウントを確認します。新規作成時の表示名は `cn` から取得します。Active Directory では `objectGUID` を使えます。
+
+<a id="provider-settings-oauth2"></a>
+
+#### 例 · OAuth2 で GitLab のアカウントを取得する
+
+`id = git`、`kind = oauth2`、`label = GitLab`、`enabled = 1`、`credential_ref = git-client` です。`clientSecret` 型の認証情報にクライアント ID とシークレットを保存し、`service = oauth2`、`target = tokenEndpoint`、`purpose = login` に利用を許可します。公開クライアントを単独で登録する場合は `credential_ref` を `NULL` とし、`settings` に `clientId` を指定します。
+
+```json
+{
+  "issuer": "https://git.example.org",
+  "authorizationEndpoint": "https://git.example.org/oauth/authorize",
+  "tokenEndpoint": "https://git.example.org/oauth/token",
+  "redirectUri": "https://app.example.org/auth/login",
+  "scope": "read_user",
+  "userInfoEndpoint": "https://git.example.org/api/v4/user",
+  "subjectAttribute": "id",
+  "usernameAttribute": "username",
+  "clientAuth": "post"
+}
+```
+
+ブラウザーは `authorizationEndpoint` へ移動し、認可後 `redirectUri` に戻ります。`clientAuth: post` では `tokenEndpoint` にクライアント情報をフォームで送ります。`scope` に `openid` がないので `userInfoEndpoint` は必須です。応答が `{"id":42,"username":"example-user"}` なら `provider_id = git`、`subject = "42"` を保存し、`example-user` で同名確認を行います。
+
+OIDC では `scope` に `openid` を含め、ID トークンの署名検証に `jwksUri` を設定します。`userInfoEndpoint` は省略可能です。識別子は `sub`、ユーザー名は `usernameAttribute` で指定した項目から取得します。
+
+<a id="example-auth-provider"></a>
+
+#### 例 · ファイルに設定した LDAP を一時停止する
+
+管理者が外部認証画面で `staff` を無効にします。`enabled` だけを上書きした場合の行は次のとおりです。
+
+```json
+{
+  "id": "staff",
+  "kind": null,
+  "label": null,
+  "enabled": 0,
+  "credential_ref": null,
+  "settings": "{}",
+  "created_at": 1800000000000,
+  "created_by": "admin-7",
+  "updated_at": 1800000000000,
+  "updated_by": "admin-7"
+}
+```
+
+次回の読み取りから各ノードはこの選択肢を非表示にし、新規ログイン、認証コールバック、連携の確認を拒否します。既存のセッションと連携は維持されます。URL と `credentialRef` はファイルの値です。`iam.providers.remove("staff")` で上書き全体を削除すると、有効状態もファイルの値に戻ります。
+
+<a id="provider-lookup"></a>
+
+#### 例 · ユーザーの連携からプロバイダー設定を調べる
+
+`provider_id = id` で左外部結合すると、ファイルだけで設定したプロバイダーを含む `user-42` の全連携を確認できます。
+
+```sql
+SELECT i.user_id, i.provider_id, i.kind, p.enabled, p.credential_ref, p.settings
+FROM hai_iam_external_identities AS i
+LEFT JOIN hai_iam_auth_providers AS p ON p.id = i.provider_id
+WHERE i.user_id = 'user-42';
+```
+
+`p.settings` が `NULL` の場合はデータベースに該当行がないので、同じ ID をファイルで確認します。上記の無効化後は `enabled = 0`、`credential_ref = NULL`、`settings = "{}"` が返ります。サーバーで [`iam.providers.list()`](../function/iam.ja.md#provider-management) の結果から `staff` を選ぶと、`override` は `{ enabled: false }`、`fromFile` は `true`、結合後の `provider.credentialRef` は `staff-bind` です。
 
 <a id="data-fields"></a>
 
@@ -329,6 +486,7 @@ hai:iam:sessions:{6d894aa3ee802549d7f340e7c1cf0d1c1cb14cd84f768d92ffaa6785337c49
 | `session.avatarUrl` | `string` | — | 任意のアバター URL。 | `https://images.example.invalid/user-42.png` |
 | `session.version` | `string` | — | 明示的な変更で更新し、スライド延長時は維持します。 | `session-version-42` |
 | `session.credentialVersion` | `string` | — | 発行時の認証情報の版。パスワード変更後の旧セッションを拒否します。 | `credential-version-42` |
+| `session.externalProviderId` | `string` | — | 外部ログイン時のプロバイダー ID。更新しても ID と `startedAt` を引き継ぎ、初回設定の 5 分間は延長されません。 | `staff` |
 | `session.terminalType` | `string` | `web` / `api` | `web`、`app`、`desktop`、`api` のいずれかです。省略時は通常のログインが `web`、API Key ログインが `api` になります。 | `web` |
 | `session.apiKeyId` | `string` | — | API Key から発行したセッションのキー ID。 | `apikey-42` |
 | `session.apiKeyScopes` | `string[]` | — | API Key 由来のセッションを発行する際に保存する任意の許可範囲。 | `["orders:read"]` |
@@ -482,6 +640,8 @@ Redis の原子的な比較と更新で各ノードの失敗を集計し、上�
 ### `hai:iam:ticket:sha256:<digest>`
 
 `digest` は元のチケットの SHA-256 十六進ダイジェストです。発行時に主体、用途、許可内容、期限を保存します。`grant` の省略時は `{}`、期限の既定は 30,000 ミリ秒です。使用に成功すると原子的にレコードを削除し、用途の不一致ではチケットを保持します。再認証にも同じ形式を使い、操作名、セッションのバージョン、認証情報のバージョンを許可内容に関連付けます。
+
+OAuth2 の状態と同名アカウントの連携には、それぞれ 5 分間有効な使い切りチケットを使います。前者はプロバイダーと PKCE の情報、後者は確認済みの外部 ID と連携先を保持します。[連携待ちの応答](#response-external-login)
 
 | 値の項目 | 型 | 既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- |
@@ -757,6 +917,26 @@ IAM 固有のデータファイルはありません。SQLite を使う場合、
 }
 ```
 
+<a id="response-external-login"></a>
+
+### 外部ログインの連携待ち
+
+[ディレクトリ連携](#table-hai-iam-external-identities)の登録前に、`staff` の `example-user` が初めてログインします。外部認証に成功し、同名のローカルアカウントがある場合、`iam.auth.loginWithLdap` と `iam.auth.loginWithOAuth2` は次の形式を返します。
+
+```json
+{
+  "success": true,
+  "data": {
+    "bindingRequired": true,
+    "username": "example-user",
+    "ticket": "<ticket:redacted>",
+    "expiresAt": 1794873900000
+  }
+}
+```
+
+`expiresAt` は Unix ミリ秒です。連携フォームで既存のローカルパスワードと `ticket` を送信し、[連携が完了](../function/iam.ja.md#external-login)すると[ログイン結果](#response-login)が返ります。
+
 <a id="response-refresh"></a>
 
 ### セッション更新
@@ -796,6 +976,35 @@ IAM 固有のデータファイルはありません。SQLite を使う場合、
   }
 }
 ```
+
+<a id="response-user-list"></a>
+
+### 認証元でユーザーを絞り込む
+
+連携後に `iam.user.listUsers({ authSource: 'ldap', include: ['authSource'] })` を呼びます。`user-42` だけが該当する場合の応答から認証元と初回設定フラグを抜粋します。
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "user-42",
+        "username": "example-user",
+        "authSources": [
+          "ldap"
+        ],
+        "localPasswordPending": false
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1
+  }
+}
+```
+
+`authSources` は現在の連携を表します。既にローカルパスワードがあるため `localPasswordPending` は `false` です。次回ローカルパスワードでログインしても `ldap` の検索結果に残ります。
 
 <a id="response-api-key"></a>
 
@@ -857,10 +1066,18 @@ IAM 固有のデータファイルはありません。SQLite を使う場合、
     "login": {
       "password": true,
       "otp": true,
-      "ldap": false,
+      "ldap": true,
+      "oauth2": false,
       "email": true,
       "sms": false
     },
+    "externalProviders": [
+      {
+        "id": "staff",
+        "kind": "ldap",
+        "label": "Staff"
+      }
+    ],
     "passwordReset": {
       "enabled": true,
       "mode": "email"

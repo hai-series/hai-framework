@@ -14,7 +14,7 @@
 
 [RelDB](reldb.md) 是账号与授权的权威存储。通过 IAM 的用户和授权入口写入时，IAM 同时维护关联并作废相关缓存。下列类型是 RelDB 逻辑类型。SQL 默认值的「—」表示没有显式默认值。应用和数据库都未提供值时，可空列为 `NULL`。
 
-IAM 有 7 张表，其中 5 张基础表随 `iam.init()` 准备。API Key 表在 `login.apikey` 启用时准备。LDAP 表在 `login.ldap` 启用并配置目录时准备，受信的 LDAP 身份导入也会准备该表。
+IAM 初始化时准备七张表。启用 API Key 后另建一张表。
 
 | 表名 | 用途 |
 | --- | --- |
@@ -24,7 +24,8 @@ IAM 有 7 张表，其中 5 张基础表随 `iam.init()` 准备。API Key 表在
 | [`hai_iam_user_roles`](#table-hai-iam-user-roles) | 查询用户被授予的角色。 |
 | [`hai_iam_role_permissions`](#table-hai-iam-role-permissions) | 查询角色授予的权限。 |
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | 查程序凭据的归属、摘要和可用范围。 |
-| [`hai_iam_ldap_identities`](#table-hai-iam-ldap-identities) | 将目录中的稳定身份关联到本地账号。 |
+| [`hai_iam_external_identities`](#table-hai-iam-external-identities) | 将 LDAP 或 OAuth2 的稳定身份关联到本地账号。 |
+| [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | 保存外部认证提供方的独立配置或对文件配置的覆盖。 |
 
 <a id="table-hai-iam-users"></a>
 
@@ -32,11 +33,13 @@ IAM 有 7 张表，其中 5 张基础表随 `iam.init()` 准备。API Key 表在
 
 `id` 是主键，`username` 有数据库唯一约束。邮箱和手机号没有列级唯一约束。账号入口按业务规则检查重复，OTP 仅接受渠道内唯一的规范化联系方式。SQLite 将 `TIMESTAMP` 存为 Unix 毫秒整数，将 `BOOLEAN` 存为整数，将 `JSON` 存为文本。PostgreSQL 使用 `TIMESTAMP`、`BOOLEAN` 和 `JSONB`。MySQL 将逻辑 `TEXT` 映射为 `VARCHAR(255)`，并使用 `DATETIME`、`TINYINT(1)` 和 `JSON`。示例以 ISO 8601 日期、布尔值和 JSON 表示共同语义。
 
-IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常写入 `permanent` 和 `register.defaultAccountStatus`。管理端可指定类型、状态和到期点，临时账号必须有期限。密码注册写入摘要和设密时间，联系方式验证标记初始为 `false`。只用 OTP 或 LDAP 建立的账号可无本地密码。SQL 将凭据代和重置代初始化为 `""`，后续安全操作写入新的版本。
+IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常写入 `permanent` 和 `register.defaultAccountStatus`。管理端可指定类型、状态和到期点，临时账号必须有期限。密码注册写入摘要和设密时间，联系方式验证标记初始为 `false`。只用 OTP 建立的账号可无本地密码。SQL 将凭据代和重置代初始化为 `""`，后续安全操作写入新的版本。
 
 关系数据库用 `login_lockout_version` 指向账号当前的[登录失败记录](#cache-iam-login-failures)。确认密码重置时，IAM 在保存新密码的同一条 SQL 中写入新的 UUID，后续鉴别只读取新版本，旧键按原期限过期。普通资料更新和管理员重设密码保留原锁定期限。
 
 重置申请将 `reset_attempts` 置为 `0`，核对当前有效令牌时计一次，用尽次数或到期后须重新申请。成功设密清除重置摘要及期限，并推进账号凭据代。闲置扫描会把符合 `accounts.dormantAfterDays` 的活跃账号改为 `dormant` 并推进凭据代。到期和休眠都会保留账号行，物理删除由管理端发起。
+
+外部登录新建账号时，IAM 将随机密码的摘要写入 `password_hash`，并把 `local_password_pending` 设为 `true`。个人中心通过 `User.localPasswordPending` 判断是否显示首次设密入口。用户在匹配绑定的外部登录后五分钟内可免输旧密码。设置或重置本地密码后标记变为 `false`，后续改密需验证本地旧密码。该操作只更新本地账号。
 
 | 字段 | 类型 | 可空 | SQL 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- | --- |
@@ -49,6 +52,7 @@ IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常
 | `email_verified` | `BOOLEAN` | 是 | `false` | 邮箱是否验证过。 | `false` |
 | `phone_verified` | `BOOLEAN` | 是 | `false` | 手机号是否验证过。 | `false` |
 | `password_hash` | `TEXT` | 是 | — | 密码摘要。无本地密码的账号可为空。 | `null` |
+| `local_password_pending` | `BOOLEAN` | 否 | `false` | 外部登录创建的账号是否仍待首次设置本地密码。 | `false` |
 | `password_updated_at` | `TIMESTAMP` | 是 | — | 最近一次设置密码的时间。 | `NULL` |
 | `login_lockout_version` | `TEXT` | 否 | `initial` | 当前登录失败记录的版本。确认密码重置时更新为 UUID。 | `initial` |
 | `metadata` | `JSON` | 是 | — | 应用保存的扩展资料。 | `{"department":"Support"}` |
@@ -77,6 +81,7 @@ IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常
   "username": "example-user",
   "email": "reader@example.invalid",
   "password_hash": "<hash:redacted>",
+  "local_password_pending": false,
   "account_type": "permanent",
   "account_status": "active",
   "must_change_password": false,
@@ -252,31 +257,183 @@ IAM 创建用户时生成 ID 并填入创建和更新时间。自助注册通常
 
 `apikey-42` 属于 `user-42`，限制在 `orders:read` 范围内。示例已隐藏 `key_hash` 和 `key_prefix`。
 
-<a id="table-hai-iam-ldap-identities"></a>
+<a id="external-identities"></a>
 
-### `hai_iam_ldap_identities`
+<a id="table-hai-iam-external-identities"></a>
 
-`idx_ldap_identity_entry` 和 `idx_ldap_identity_user` 分别约束 `(directory_id, entry_id)` 和 `(directory_id, user_id)` 唯一。`user_id` 是引用 `hai_iam_users.id` 的外键，账号删除时级联删除。目录 ID 来自 `ldap.directoryId` 或导入输入，条目 ID 来自目录的稳定标识。绑定时写入三个 ID。目录登录名或 DN 变化时，稳定绑定保留。
+### `hai_iam_external_identities`
+
+`provider_id` 指向登录入口。以 `staff` 为例，IAM 读取 `_iam.yml` 的 `externalProviders.staff`，再查找 `hai_iam_auth_providers.id = 'staff'` 的记录，用非 `NULL` 的公共配置列和 `settings` 中的协议参数覆盖同名字段。提供方可以只在文件中定义，所以 `provider_id` 与提供方表通过相同的 ID 关联，数据库没有为它建外键。[查询关联记录](#provider-lookup)
+
+IAM 在新建账号或完成[同名账号绑定](../function/iam.md#external-login)时写入此表。`(provider_id, issuer, subject)` 唯一，登录时据此查找本地账号。`(provider_id, user_id)` 也唯一，同一账号在同一提供方下只能绑定一个身份。`user_id` 是引用 `hai_iam_users.id` 的外键，删除账号时级联删除绑定。
 
 | 字段 | 类型 | 可空 | SQL 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- | --- |
-| `directory_id` | `TEXT` | 否 | — | 目录 ID，用于区分不同 LDAP 目录。 | `company-directory` |
-| `entry_id` | `TEXT` | 否 | — | 目录条目的稳定 ID，与 `directory_id` 组成唯一组合。 | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
-| `user_id` | `TEXT` | 否 | — | 引用本地用户。与 `directory_id` 组成唯一组合，删除用户会级联清除绑定。 | `user-42` |
+| `provider_id` | `VARCHAR(96)` | 否 | — | 对应 [`hai_iam_auth_providers.id`](#table-hai-iam-auth-providers) 或文件中的提供方键。 | `staff` |
+| `kind` | `VARCHAR(12)` | 否 | — | 认证方式，取 `ldap` 或 `oauth2`。 | `ldap` |
+| `issuer` | `VARCHAR(96)` | 否 | — | 标识实际连接的目录或授权服务。由 IAM [根据配置计算](#identity-issuer)。 | `ad69d01c…b52b267c` |
+| `subject` | `VARCHAR(255)` | 否 | — | 提供方内稳定的主体标识，区分大小写。MySQL 用 `VARBINARY(1024)` 保存。 | `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76` |
+| `user_id` | `VARCHAR(255)` | 否 | — | 绑定的本地用户 ID。 | `user-42` |
+| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | 是 | — | 创建人用户 ID。 | `user-42` |
+| `updated_at` | `BIGINT` | 否 | — | 最近更新时间，Unix 毫秒。 | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | 是 | — | 最后一次操作的用户 ID。 | `user-42` |
 
-<a id="记录目录条目与本地用户的归属"></a>
+首次建号和同名验证成功后，IAM 将已确认的本地用户 ID 写入创建人和更新人。后续使用已有绑定登录时不改写这条记录。
 
-#### 示例 · 记录目录条目与本地用户的归属
+<a id="example-external-identity"></a>
 
-示例将公司目录的稳定条目 ID 绑定到 `user-42`。目录条目重命名后仍使用此绑定。
+#### 示例 · 目录账号改名后仍登录原账号
+
+`staff` 目录中，`example-user` 的 `entryUUID` 为 `3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76`。IAM 将它转为小写存入 `subject`。下例是该用户与本地账号完成绑定后的记录。
 
 ```json
 {
-  "directory_id": "company-directory",
-  "entry_id": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
-  "user_id": "user-42"
+  "provider_id": "staff",
+  "kind": "ldap",
+  "issuer": "ad69d01c3b5b4adf6d6b2dd49c7d23b07c7450c36a090b62cb6449f8b52b267c",
+  "subject": "3dd5e1a0-6199-49b7-a8e3-9f2d260f7b76",
+  "user_id": "user-42",
+  "created_at": 1800000000000,
+  "created_by": "user-42",
+  "updated_at": 1800000000000,
+  "updated_by": "user-42"
 }
 ```
+
+目录账号改名后，`provider_id`、`issuer`、`subject` 都没变，IAM 仍找到 `user-42`。用户列表按绑定类型筛选，只有没有外部绑定的账号才归入 `local`。[用户列表响应](#response-user-list)
+
+<a id="identity-issuer"></a>
+
+#### 为什么有了 `provider_id` 还需要 `issuer`
+
+假设管理员沿用 `staff` 这个 ID，把它从公司目录 A 改接到目录 B。两边即使有相同的 `subject`，也可能是不同的人。IAM 将表示认证来源的配置值按下表顺序放入数组，用 `JSON.stringify` 序列化，按 UTF-8 计算 SHA-256，再将 64 个小写十六进制字符写入绑定表的 `issuer`。登录时用当前配置重新计算，只有三个字段都匹配才沿用原绑定。
+
+| 方式 | 计算 `issuer` 的输入顺序 | `subject` 的来源 |
+| --- | --- | --- |
+| LDAP | `kind`, `url`, `identityAttribute` | `entryUUID` / `objectGUID` |
+| OAuth2 / OIDC | `kind`, `issuer`, `authorizationEndpoint`, `tokenEndpoint`, `userInfoEndpoint`, `jwksUri`, `subjectAttribute` | 普通 OAuth2 读取 `subjectAttribute` 指定的字段。OIDC 固定使用 `sub`。 |
+
+上例使用[公司目录配置](#provider-settings-ldap)，计算前的完整文本如下。
+
+```text
+["ldap","ldaps://directory.example.org","entryUUID"]
+```
+
+OAuth2 配置中的 `settings.issuer` 是签发方 URL，它只是上表中的一个输入。未配置的可选端点在数组里保留为 `null`。修改显示名 `label` 或轮换服务凭证不会改变摘要。更换目录 URL 后摘要会改变，旧绑定仍保留，IAM 不会自动把新身份绑定到原账号。
+
+<a id="providers"></a>
+
+<a id="table-hai-iam-auth-providers"></a>
+
+### `hai_iam_auth_providers`
+
+`id` 是主键，对应 `_iam.yml` 中 `externalProviders` 下的键。`iam.providers.save` 每次替换该 ID 的整份数据库设置。读取时同名字段以数据库为准，合并后校验，文件中已有的提供方不能改换协议。仅在数据库中登记的提供方须提交完整配置。
+
+| 字段 | 类型 | 可空 | SQL 默认值 | 说明 | 示例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `VARCHAR(96)` | 否 | — | 提供方 ID，与绑定表的 `provider_id` 对应。 | `staff` |
+| `kind` | `VARCHAR(12)` | 是 | — | 认证方式，`ldap` 或 `oauth2`。 | `ldap` |
+| `label` | `VARCHAR(80)` | 是 | — | 登录页显示名称。 | `Staff` |
+| `enabled` | `INTEGER` | 是 | — | `1` 启用，`0` 禁用，`NULL` 继承文件。 | `0` |
+| `credential_ref` | `VARCHAR(96)` | 是 | — | 对应 `credentialRef`，引用服务凭证 ID。 | `staff-bind` |
+| `settings` | `TEXT` | 否 | — | 协议参数的 JSON 文本。只覆盖公共字段时写入 `{}`。 | `{}` |
+| `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1800000000000` |
+| `created_by` | `VARCHAR(255)` | 是 | — | 创建人用户 ID。 | `admin-7` |
+| `updated_at` | `BIGINT` | 否 | — | 最近更新时间，Unix 毫秒。 | `1800000000000` |
+| `updated_by` | `VARCHAR(255)` | 是 | — | 最后一次操作的用户 ID。 | `admin-7` |
+
+<a id="provider-settings"></a>
+
+#### `settings` 保存哪些字段
+
+调用 `iam.providers.save(id, settings)` 时传入与 `externalProviders.<id>` 相同的扁平对象，序列化后最长 12000 个字符。IAM 把 `kind`、`label`、`enabled`、`credentialRef` 分别写入上表的独立列，剩余协议参数才写入 `settings`。不要在 JSON 列里重复公共字段、包裹 `externalProviders` 或放入明文凭证。[字段约束和默认值](../configuration/iam.md#ldap)
+
+覆盖文件时，未指定的公共列为 `NULL`，未指定的协议字段在 JSON 中省略。独立数据库配置必须提供方式、名称和必需的协议参数，省略 `enabled` 时写入 `1`。创建人和更新人来自 `core.context.get().userId`，没有用户时写入 `NULL`。再次保存保留创建信息。下例分别列出独立配置的公共列和 `JSON.parse(row.settings)`。
+
+<a id="provider-settings-ldap"></a>
+
+#### 示例 · 用 LDAP 查询公司目录
+
+`id = staff`，`kind = ldap`，`label = Staff`，`enabled = 1`，`credential_ref = staff-bind`。对应的[服务凭证](credential.md#table-hai-credentials)类型为 `password`，保存查询目录的 Bind DN 和密码。授权范围须匹配 `service = ldap`、`target = url` 和 `purpose = login`。
+
+```json
+{
+  "url": "ldaps://directory.example.org",
+  "searchBase": "ou=people,dc=example,dc=org",
+  "searchFilter": "(uid={{username}})",
+  "identityAttribute": "entryUUID",
+  "usernameAttribute": "uid",
+  "emailAttribute": "mail",
+  "displayNameAttribute": "cn",
+  "useTls": false,
+  "connectTimeout": 5000
+}
+```
+
+输入 `example-user` 时，IAM 在 `searchBase` 下按 `(uid=example-user)` 查询。命中唯一条目并用该用户的 DN 和密码验证成功后，用 `entryUUID` 查绑定，用 `uid` 检查同名账号。新建账号时从 `cn` 读取显示名。Active Directory 可选 `objectGUID` 作为稳定标识。
+
+<a id="provider-settings-oauth2"></a>
+
+#### 示例 · 用 OAuth2 读取 GitLab 账号
+
+`id = git`，`kind = oauth2`，`label = GitLab`，`enabled = 1`，`credential_ref = git-client`。该凭证类型为 `clientSecret`，包含客户端 ID 和密钥。授权范围须匹配 `service = oauth2`、`target = tokenEndpoint` 和 `purpose = login`。独立配置公开客户端时，让 `credential_ref` 为 `NULL`，在 `settings` 中填写 `clientId`。
+
+```json
+{
+  "issuer": "https://git.example.org",
+  "authorizationEndpoint": "https://git.example.org/oauth/authorize",
+  "tokenEndpoint": "https://git.example.org/oauth/token",
+  "redirectUri": "https://app.example.org/auth/login",
+  "scope": "read_user",
+  "userInfoEndpoint": "https://git.example.org/api/v4/user",
+  "subjectAttribute": "id",
+  "usernameAttribute": "username",
+  "clientAuth": "post"
+}
+```
+
+浏览器前往 `authorizationEndpoint`，授权后返回 `redirectUri`。服务端按 `clientAuth: post` 在表单中提交客户端凭据，到 `tokenEndpoint` 换取令牌。这里 `scope` 不含 `openid`，必须配置 `userInfoEndpoint`。若它返回 `{"id":42,"username":"example-user"}`，绑定行保存 `provider_id = git` 和 `subject = "42"`，同名检查使用 `example-user`。
+
+使用 OIDC 时，`scope` 包含 `openid`，另须配置 `jwksUri` 供 IAM 验证 ID Token 的签名。`userInfoEndpoint` 可省略。稳定标识固定取 `sub`，用户名来自 `usernameAttribute` 指定的字段。
+
+<a id="example-auth-provider"></a>
+
+#### 示例 · 临时停用文件中的 LDAP 入口
+
+管理员在「外部认证」中停用 `staff`。如果只覆盖 `enabled`，数据库中的一行如下。
+
+```json
+{
+  "id": "staff",
+  "kind": null,
+  "label": null,
+  "enabled": 0,
+  "credential_ref": null,
+  "settings": "{}",
+  "created_at": 1800000000000,
+  "created_by": "admin-7",
+  "updated_at": 1800000000000,
+  "updated_by": "admin-7"
+}
+```
+
+下次读取时，各节点隐藏该入口并拒绝新登录、授权回调和绑定确认。已有会话和绑定保留。目录地址和 `credentialRef` 仍来自文件。执行 `iam.providers.remove("staff")` 删除整份覆盖后，启停状态也恢复为文件值。
+
+<a id="provider-lookup"></a>
+
+#### 示例 · 从用户绑定查提供方配置
+
+要检查 `user-42` 的所有绑定，用 `provider_id = id` 做左连接，保留只在文件中配置的提供方。
+
+```sql
+SELECT i.user_id, i.provider_id, i.kind, p.enabled, p.credential_ref, p.settings
+FROM hai_iam_external_identities AS i
+LEFT JOIN hai_iam_auth_providers AS p ON p.id = i.provider_id
+WHERE i.user_id = 'user-42';
+```
+
+`p.settings` 为 `NULL` 表示没有数据库行，需检查同名文件项。上例停用后查询得到 `enabled = 0`、`credential_ref = NULL`、`settings = "{}"`。在服务端调用 [`iam.providers.list()`](../function/iam.md#provider-management)，按 `id` 找到 `staff`。此时 `override` 为 `{ enabled: false }`，`fromFile` 为 `true`，合并后的 `provider.credentialRef` 仍为 `staff-bind`。
 
 <a id="data-fields"></a>
 
@@ -331,6 +488,7 @@ hai:iam:sessions:{6d894aa3ee802549d7f340e7c1cf0d1c1cb14cd84f768d92ffaa6785337c49
 | `session.avatarUrl` | `string` | — | 头像地址，可省略。 | `https://images.example.invalid/user-42.png` |
 | `session.version` | `string` | — | 显式修改会话时更新，例行滑动续期保留。 | `session-version-42` |
 | `session.credentialVersion` | `string` | — | 签发时绑定的凭据版本，改密码后用来拒绝旧会话。 | `credential-version-42` |
+| `session.externalProviderId` | `string` | — | 外部登录时记录提供方 ID。刷新沿用原 ID 和 `startedAt`，不会延长首次设密的五分钟期限。 | `staff` |
 | `session.terminalType` | `string` | `web` / `api` | `web`、`app`、`desktop`、`api`。未指定时，普通登录写入 `web`，API Key 登录写入 `api`。 | `web` |
 | `session.apiKeyId` | `string` | — | 仅 API Key 派生会话保存关联密钥 ID。 | `apikey-42` |
 | `session.apiKeyScopes` | `string[]` | — | 可选的 Key 范围。签发 Key 会话时写入。 | `["orders:read"]` |
@@ -484,6 +642,8 @@ Redis 通过原子比较和更新合并各节点的失败次数，达到阈值�
 ### `hai:iam:ticket:sha256:<digest>`
 
 `digest` 是原始票据的 SHA-256 十六进制摘要。IAM 在签发时保存主体、业务用途、授权参数及截止时间。`grant` 省略时写入 `{}`，缺省期限 30000 毫秒。成功消费会原子删除记录，已使用和到期的票据不能继续授权。用途不匹配时保留票据。再认证也用此结构，授权参数另绑定操作、会话版本和凭据代。
+
+OAuth2 授权状态和同名绑定分别使用单次票据，有效期均为五分钟。前者关联提供方和 PKCE 校验信息，后者关联已验证的外部身份与目标账号。[待绑定响应](#response-external-login)
 
 | 值字段 | 类型 | 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- |
@@ -766,6 +926,26 @@ IAM 没有自有数据文件。SQLite 文件由应用在 RelDB 配置中选择�
 }
 ```
 
+<a id="response-external-login"></a>
+
+### 外部登录待绑定
+
+在写入[目录绑定](#table-hai-iam-external-identities)之前，`staff` 中的用户首次以 `example-user` 登录。目录验证通过，本地已有同名账号，`iam.auth.loginWithLdap` 返回以下结果。`iam.auth.loginWithOAuth2` 遇到同名账号时也返回这一结构。
+
+```json
+{
+  "success": true,
+  "data": {
+    "bindingRequired": true,
+    "username": "example-user",
+    "ticket": "<ticket:redacted>",
+    "expiresAt": 1794873900000
+  }
+}
+```
+
+`expiresAt` 是 Unix 毫秒。页面此时只显示绑定表单。用原账号的本地密码和 `ticket` [完成绑定](../function/iam.md#external-login)后才收到[登录结果](#response-login)。
+
 <a id="response-refresh"></a>
 
 ### 会话刷新
@@ -805,6 +985,35 @@ IAM 没有自有数据文件。SQLite 文件由应用在 RelDB 配置中选择�
   }
 }
 ```
+
+<a id="response-user-list"></a>
+
+### 按认证来源查询用户
+
+绑定后执行 `iam.user.listUsers({ authSource: 'ldap', include: ['authSource'] })`。假设只有 `user-42` 匹配，以下节选保留来源和首次设密标记。
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "user-42",
+        "username": "example-user",
+        "authSources": [
+          "ldap"
+        ],
+        "localPasswordPending": false
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1
+  }
+}
+```
+
+`authSources` 来自当前绑定。`user-42` 原有本地密码，所以 `localPasswordPending` 为 `false`。即使下次用本地密码登录，该账号仍能按 `ldap` 查到。
 
 <a id="response-api-key"></a>
 
@@ -866,10 +1075,18 @@ IAM 没有自有数据文件。SQLite 文件由应用在 RelDB 配置中选择�
     "login": {
       "password": true,
       "otp": true,
-      "ldap": false,
+      "ldap": true,
+      "oauth2": false,
       "email": true,
       "sms": false
     },
+    "externalProviders": [
+      {
+        "id": "staff",
+        "kind": "ldap",
+        "label": "Staff"
+      }
+    ],
     "passwordReset": {
       "enabled": true,
       "mode": "email"

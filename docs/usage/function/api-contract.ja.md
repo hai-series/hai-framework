@@ -431,6 +431,21 @@ console.info(parsed.data.data.total) // 1
 | `apiContract.payment` | 注文と決済サービスからの通知。 | プロパティ。引数なし。 | Payment ルートグループ。 | `apiContract.payment.orders.create` |
 | `apiContract.feedback` | フィードバックの提出、参照、会話、状態、添付。 | プロパティ。引数なし。 | Feedback ルートグループ。 | `apiContract.feedback.reports.listMine` |
 
+<a id="external-login"></a>
+
+##### 外部ログインのエンドポイント
+
+以下は `apiContract.iam.auth` のエンドポイントです。パスはホストの API プレフィックスからの相対パスです。`?` は省略可能な項目で、複数のディレクトリが有効な場合は `providerId` が必要です。
+
+| エンドポイント | メソッドとパス | 入力 | 成功時のデータ |
+| --- | --- | --- | --- |
+| `loginWithLdap` | `POST /auth/login/ldap` | `username`, `password`, `providerId?`, `captcha?`, `expectedUserId?` | セッションまたは連携確認 |
+| `startOAuth2` | `POST /auth/login/oauth2/start` | `providerId`, `captcha?`, `expectedUserId?` | `{ url, verifier }` |
+| `loginWithOAuth2` | `POST /auth/login/oauth2/callback` | `code`, `state`, `verifier`, `iss?` | セッションまたは連携確認 |
+| `bindExternal` | `POST /auth/login/bind` | `ticket`, `password` | 連携済みアカウントのセッション |
+
+最初に `success` を確認します。`data.bindingRequired` が `true` の場合はセッションが未発行です。`data.ticket` と既存のローカルパスワードを `bindExternal` に渡します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
+
 #### 利用例：ドメインと処理を選ぶ
 
 - **IAM**。ログインフォームは `auth.publicConfig` で公開ポリシーを取得し、各ログイン操作、CAPTCHA、パスワード再設定のエンドポイントを利用します。保護された操作は [IAM の接続例](#serv-iam-wiring)を参照してください。[IAM の API リファレンス](iam.ja.md#api-reference)

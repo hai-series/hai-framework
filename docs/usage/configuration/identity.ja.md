@@ -4,16 +4,16 @@
 
 [ログイン手段を選ぶ](#sign-in) · [初期パスワードを変更する](#password) · [セッション期限と端末上限](#session-limits) · [ログインを制限する](#windows) · [権限を適用する](#authorization) · [アカウントを管理する](#accounts) · [ログイン画面を確認する](#appearance)
 
+シナリオを選び、サーバーの `config/_iam.yml` に設定を追加してテスト用アカウントで動作を確認します。各項目の既定値と制約は [IAM 設定一覧](iam.ja.md#configuration-fields) を参照してください。[外部認証](iam.ja.md#ldap)は実行中に更新でき、他の設定は IAM の再初期化後に反映されます。
+
 <a id="sign-in"></a>
 
 ## ログイン手段を選ぶ
 
-RelDB と Cache を先に起動します。ログイン画面には `await iam.getPublicConfig()` の成功データを渡します。`iam.publicConfig` はファイルの値です。新しいセッションで認証方式と規約、登録可否を確認します。
-
-`config/_iam.yml` で表示する操作を選びます。公開設定の応答と、新規に開いたログイン画面の操作を照合します。
+この例ではパスワードログインを有効、公開登録を無効にし、規約を 2 件表示します。外部認証が無効であることを確認し、新しいセッションで[公開設定の応答](../data/iam.ja.md#response-public-config)と表示内容を比較します。登録は拒否されることを確認します。
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false, defaultAccountStatus: active }
 agreements:
   showOnRegister: true
@@ -22,25 +22,7 @@ agreements:
   privacyPolicyUrl: https://app.example.invalid/privacy
 ```
 
-ディレクトリアカウントを使う場合は LDAP を設定します。既知のテスト用アカウントと検索範囲外のアカウントで確認します。
-
-```yaml schema=@h-ai/iam:IamConfigSchema
-login: { ldap: true }
-ldap:
-  directoryId: company-directory
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  searchFilter: '(uid={{username}})'
-  usernameAttribute: uid
-  emailAttribute: mail
-  displayNameAttribute: cn
-  useTls: false
-  connectTimeout: 5000
-```
-
-[iam](iam.ja.md)
+社内ディレクトリまたは GitLab でログインする場合、[設定例](iam.ja.md#example-ldap)に従って認証情報とプロバイダーを登録し、テスト用アカウントで[初回ログインと連携](../function/iam.ja.md#external-login)を確認します。
 
 <a id="password"></a>
 
@@ -76,13 +58,13 @@ passwordReset:
   maxAttempts: 3
 ```
 
-[iam](iam.ja.md)
+[パスワードポリシー](iam.ja.md#password)
 
 <a id="session-limits"></a>
 
 ## セッション期限と端末上限
 
-`session.maxAge` の既定値は 86,400 秒、`session.refreshTokenMaxAge` は 604,800 秒です。延長、アイドル期限、`terminalLimits` を確認して Web とアプリを比較します。セッション失効後にもう一度認証付きで読み取ります。
+Web とアプリのログインを比較します。セッションを失効させ、保護されたリクエストが拒否されることを確認します。
 
 下の例では `maxAge` を 30 分に短縮します。Web 2 件とアプリ 1 件で上限です。`reject` では 3 件目の Web ログインが拒否されます。既存の Web セッションを一つ終了してやり直します。
 
@@ -99,7 +81,7 @@ session:
   endOnPageHide: false
 ```
 
-[iam](iam.ja.md)
+[セッション設定](iam.ja.md#session)
 
 <a id="windows"></a>
 
@@ -143,7 +125,7 @@ loginAccess:
       end: '02:00'
 ```
 
-[iam](iam.ja.md)
+[接続元と時間帯](iam.ja.md#login-access)
 
 <a id="authorization"></a>
 
@@ -162,7 +144,7 @@ reauthentication:
 apikey: { maxKeysPerUser: 10, defaultExpirationDays: 30, prefix: 'orders_' }
 ```
 
-[iam](iam.ja.md)
+[再認証の設定](iam.ja.md#example-sensitive-operation)
 
 <a id="accounts"></a>
 
@@ -177,7 +159,7 @@ register: { defaultAccountStatus: dormant }
 accounts: { dormantAfterDays: 90, scanIntervalSeconds: 3600 }
 ```
 
-[iam](iam.ja.md)
+[休眠と既定のロール](iam.ja.md#account-settings)
 
 <a id="appearance"></a>
 
@@ -194,4 +176,4 @@ ui:
   illustrationUrl: /iam-illustration.svg
 ```
 
-[ui](ui.ja.md)
+[ログイン画面の設定](iam.ja.md#sign-in-appearance)

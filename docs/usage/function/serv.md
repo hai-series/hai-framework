@@ -1039,6 +1039,14 @@ Serv 和 Kit 按契约的 HTTP 方法分别匹配操作。为同一路径声明 
 | --- | --- | --- | --- | --- |
 | `serv.createIamProcedures(deps)` | 装配标准 IAM 登录、账户和管理路由 | 必填 `deps.iam`，已初始化。 | `apiContract.iam` router；普通调用返回 `HaiResult`，管理操作按权限检查。 | `serv.createIamProcedures({ iam })` |
 
+<a id="external-login"></a>
+
+##### 挂载外部登录路由
+
+在同一 `iam.auth` 路由组挂载 `loginWithLdap`、`startOAuth2`、`loginWithOAuth2` 和 `bindExternal`。例如 `apiPrefix` 为 `/api/v1` 时，回调请求提交到 `POST /api/v1/auth/login/oauth2/callback`。 [外部登录路由](api-contract.md#external-login)
+
+先检查 `success`。若 `data.bindingRequired` 为 `true`，将 `data.ticket` 与原账号的本地密码交给 `bindExternal`。此时尚无可用会话。 [外部登录和同名绑定](iam.md#external-login)
+
 #### 场景：让订单运营台用户登录和恢复会话
 
 安装已初始化 IAM 的登录、账户资料与退出操作后，使用类型化客户端验证登录和刷新。下方明文请求只用于单独的本地明文测试服务，需要该服务先启用相同的 IAM 路由并取得有效令牌。 [订单登录](../getting-started/kit.md)

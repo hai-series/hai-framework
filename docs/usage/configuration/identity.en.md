@@ -4,16 +4,16 @@
 
 [Choose sign-in methods](#sign-in) · [Change an initial password](#password) · [Session lifetime and device limits](#session-limits) · [Limit sign-in attempts](#windows) · [Enforce access](#authorization) · [Manage accounts](#accounts) · [Check the sign-in page](#appearance)
 
+Choose a scenario, merge its settings into `config/_iam.yml` and verify the result with a test account. The [IAM configuration reference](iam.en.md#configuration-fields) lists field constraints and defaults. [External providers](iam.en.md#ldap) support live updates. Reinitialize IAM for other changes.
+
 <a id="sign-in"></a>
 
 ## Choose sign-in methods
 
-Start RelDB and Cache before IAM. Return the successful result of `await iam.getPublicConfig()` to the sign-in page. `iam.publicConfig` is the file snapshot. Verify enabled methods, agreements and registration on a new session.
-
-In `config/_iam.yml` choose which actions to show. Compare the public response with the available controls on a fresh sign-in page.
+The example enables password sign-in, disables public registration and shows two agreements. Check that no external providers are enabled. Open a fresh session and compare the controls with the [public IAM response](../data/iam.en.md#response-public-config). Verify that registration fails.
 
 ```yaml schema=@h-ai/iam:IamConfigSchema
-login: { password: true, otp: false, ldap: false, apikey: false }
+login: { password: true, otp: false, apikey: false }
 register: { enabled: false, defaultAccountStatus: active }
 agreements:
   showOnRegister: true
@@ -22,25 +22,7 @@ agreements:
   privacyPolicyUrl: https://app.example.invalid/privacy
 ```
 
-For a directory account, configure LDAP separately. Verify a known test account and an account outside the search base.
-
-```yaml schema=@h-ai/iam:IamConfigSchema
-login: { ldap: true }
-ldap:
-  directoryId: company-directory
-  url: ldaps://directory.example.invalid:636
-  bindDn: cn=app-reader,ou=services,dc=example,dc=invalid
-  bindPassword: ${HAI_IAM_LDAP_BINDPASSWORD}
-  searchBase: ou=people,dc=example,dc=invalid
-  searchFilter: '(uid={{username}})'
-  usernameAttribute: uid
-  emailAttribute: mail
-  displayNameAttribute: cn
-  useTls: false
-  connectTimeout: 5000
-```
-
-[iam](iam.en.md)
+For directory or GitLab sign-in, register credentials and providers using the [configuration example](iam.en.md#example-ldap). Verify [first sign-in and linking](../function/iam.en.md#external-login) with test accounts.
 
 <a id="password"></a>
 
@@ -76,13 +58,13 @@ passwordReset:
   maxAttempts: 3
 ```
 
-[iam](iam.en.md)
+[Password policy](iam.en.md#password)
 
 <a id="session-limits"></a>
 
 ## Session lifetime and device limits
 
-`session.maxAge` defaults to 86,400 seconds. `session.refreshTokenMaxAge` defaults to 604,800 seconds. Check sliding renewal, idle timeout and `terminalLimits` before comparing web and app sign-in. Revoke a session and repeat an authenticated read.
+Compare web and app sign-in. Revoke a session, then confirm that a protected request fails.
 
 The override below shortens `maxAge` to 30 minutes. Two web sessions and one app session exhaust the allowance. A third web sign-in should be rejected in `reject` mode. End an existing web session and try again.
 
@@ -99,7 +81,7 @@ session:
   endOnPageHide: false
 ```
 
-[iam](iam.en.md)
+[Session settings](iam.en.md#session)
 
 <a id="windows"></a>
 
@@ -143,7 +125,7 @@ loginAccess:
       end: '02:00'
 ```
 
-[iam](iam.en.md)
+[Sign-in networks and windows](iam.en.md#login-access)
 
 <a id="authorization"></a>
 
@@ -162,7 +144,7 @@ reauthentication:
 apikey: { maxKeysPerUser: 10, defaultExpirationDays: 30, prefix: 'orders_' }
 ```
 
-[iam](iam.en.md)
+[Sensitive operation settings](iam.en.md#example-sensitive-operation)
 
 <a id="accounts"></a>
 
@@ -177,7 +159,7 @@ register: { defaultAccountStatus: dormant }
 accounts: { dormantAfterDays: 90, scanIntervalSeconds: 3600 }
 ```
 
-[iam](iam.en.md)
+[Inactivity and default roles](iam.en.md#account-settings)
 
 <a id="appearance"></a>
 
@@ -194,4 +176,4 @@ ui:
   illustrationUrl: /iam-illustration.svg
 ```
 
-[ui](ui.en.md)
+[Sign-in appearance settings](iam.en.md#sign-in-appearance)

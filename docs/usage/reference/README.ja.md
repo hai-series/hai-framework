@@ -41,6 +41,7 @@
 
 | パッケージ | 主な用途 | 最小例 | 設定 | API | データ |
 | --- | --- | --- | --- | --- | --- |
+| `@h-ai/credential` | 用途を限定して利用 | [最小例](../function/credential.ja.md#quick-start) | [設定](../configuration/credential.ja.md) | [API](../function/credential.ja.md) | [データ](../data/credential.ja.md) |
 | `@h-ai/iam` | ログイン、セッション、ユーザーと権限の管理 | [最小例](../function/iam.ja.md#quick-start) | [設定](../configuration/iam.ja.md) | [API](../function/iam.ja.md) | [データ](../data/iam.ja.md) |
 | `@h-ai/audit` | 業務監査イベントの記録、検索、アーカイブ | [最小例](../function/audit.ja.md#quick-start) | [設定](../configuration/audit.ja.md) | [API](../function/audit.ja.md) | [データ](../data/audit.ja.md) |
 | `@h-ai/feedback` | 添付付きフィードバックの送信と対応 | [最小例](../function/feedback.ja.md#quick-start) | [設定](../configuration/feedback.ja.md) | [API](../function/feedback.ja.md) | [データ](../data/feedback.ja.md) |

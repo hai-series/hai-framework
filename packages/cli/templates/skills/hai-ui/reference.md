@@ -240,7 +240,9 @@ const p = ui.usePlatform()
 | `Avatar`     | `src`, `name`, `size`, `shape`                                | 头像     |
 | `Tag`        | `text`, `variant`, `closable`                                 | 标签     |
 | `Spinner`    | `size`, `variant`                                             | 加载动画 |
-| `Progress`   | `value`, `max`, `striped`, `animated`                         | 进度条   |
+| `Progress`   | `value`, `max`, `showLabel`, `variant`, `size`                   | 进度条   |
+
+分批任务将本次确认的总量传给 `max`，将已提交的数量传给 `value`。例如重加密 230 个版本，首批提交 100 个后，`<Progress value={100} max={230} showLabel />` 显示 43%。请求中断后重新读取服务端剩余量。
 
 使用 `BareButton` 触发弹出内容时，通过 `ariaHasPopup` 声明内容类型，通过 `ariaExpanded` 同步宿主管理的展开状态。未传时省略原生属性，显式 `false` 保留。弹层开关和焦点由宿主管理。
 
@@ -710,7 +712,9 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 
 配置同时提供协议 Markdown 正文和 URL 时，弹窗先显示正文，链接提供另一个查看入口。使用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制。仅有 URL 时使用隔离 iframe。协议字段可从安装版本的公开 IAM 配置或已交付的 `hai-iam` 核对。
 
-AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。登录凭据错误、安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
+AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。登录凭据错误、安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
+
+`AuthPanel` 根据 `config.externalProviders` 显示 LDAP 目录和 OAuth2 按钮。回调地址指向同源登录页。仅启用 OAuth2 时同时提供 `startOAuth2` 和 `loginWithOAuth2`，由面板显示失败提示。收到 `bindingRequired` 时通过 `bindExternal` 验证本地密码，取消后清空表单，绑定完成前不触发 `onauthenticated`。个人中心将 `requireOldPassword` 设为 `!user.localPasswordPending`，由服务端验证首次设密资格。
 
 开启 `config.captcha.enabled` 时保留标准认证 actions 的 `createCaptcha` 和提交字段，取消或卸载时结束当次鉴别。会话失效用 `ui.createSessionRecovery` 与 `SessionRecoveryDialog`，按原身份恢复并使用请求级回调。敏感操作用 `ui.createSensitiveActions` 与 `ReauthenticationDialog`，取消时不发业务请求，一次性证明仅用于本次请求，服务端仍核对权限与用途。
 

@@ -582,7 +582,7 @@ export const POST = kit.handler(async (event) => {
 | `kit.auth.createApi(iam)` | 認証ハンドラーを作成 | 初期化済みの `iam` を渡す。ハンドラーはこのサービスと現在のリクエストで設定された Cookie 名を使う。 | `RequestHandler map for login/OTP/reset/config/etc.` | `kit.auth.createApi(iam)` |
 | `kit.auth.login(cookies, credentials, context?)` | パスワード認証 | `cookies` と `identifier` と `password` を含む `credentials` が必須。 `captcha` は IAM 方針に従い、`expectedUserId` は同じ利用者の復旧用。 任意の `context` は[認証の引数](#kit-auth-context)を参照。 | `Promise<HaiResult<AuthResult>>; writes token cookies on success` | `kit.auth.login(cookies, { identifier: "alice", password })` |
 | `kit.auth.loginWithOtp(cookies, credentials, context?)` | ワンタイムコード認証 | `cookies` と `identifier` と `code` を含む `credentials` が必須。 `captcha` は IAM 方針に従い、`expectedUserId` は同じ利用者の復旧用。 任意の `context` は[認証の引数](#kit-auth-context)を参照。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithOtp(cookies, otpCredentials)` |
-| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP 認証 | `cookies` と `username` と `password` を含む `credentials` が必須。 `captcha` は IAM 方針に従い、`expectedUserId` は同じ利用者の復旧用。 任意の `context` は[認証の引数](#kit-auth-context)を参照。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
+| `kit.auth.loginWithLdap(cookies, credentials, context?)` | LDAP 認証 | `cookies`、`username`、`password` は必須です。ディレクトリが複数あれば `providerId` を指定します。`captcha`、`expectedUserId` と[認証コンテキスト](#kit-auth-context)は任意です。 | `Promise<HaiResult<ExternalLoginResult>>` | `kit.auth.loginWithLdap(cookies, ldapCredentials)` |
 | `kit.auth.loginWithApiKey(cookies, credentials, context?)` | API キー認証 | `cookies` と `key` を含む `credentials` が必須。 任意の `context` は[認証の引数](#kit-auth-context)を参照。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.loginWithApiKey(cookies, apiKeyCredentials)` |
 | `kit.auth.registerAndLogin(cookies, options, context?)` | 登録してログイン | `cookies`、`options.username`、`options.password` が必須。任意の `context` と登録項目は[認証の引数](#kit-auth-context)を参照。 | `Promise<HaiResult<AuthResult>>` | `kit.auth.registerAndLogin(cookies, registration)` |
 | `kit.auth.logout(cookies, accessToken?)` | 明示的なログアウト | 現在の SvelteKit Cookie ライター `cookies` が必須。`accessToken` を渡すとサーバーで無効化し、省略時も Cookie は削除。 | `Promise<HaiResult<void>>` | `kit.auth.logout(cookies, accessToken)` |
@@ -611,7 +611,10 @@ export const POST = kit.handler(async (event) => {
 | --- | --- | --- |
 | `publicConfig` | `GET /config` | `actions.publicConfig()` |
 | `login` | `POST /login` | `actions.login(input)` |
-| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap' })` |
+| `loginWithLdap` | `POST /login/ldap` | `actions.login({ ...input, method: 'ldap', providerId: 'staff' })` |
+| `startOAuth2` | `POST /login/oauth2/start` | `actions.startOAuth2({ providerId })` |
+| `loginWithOAuth2` | `POST /login/oauth2/callback` | `actions.loginWithOAuth2({ code, state, verifier })` |
+| `bindExternal` | `POST /login/bind` | `actions.bindExternal({ ticket, password })` |
 | `loginWithOtp` | `POST /login/otp` | `actions.login({ ...input, method: 'email', code })` |
 | `register` | `POST /register` | `actions.register(input)` |
 | `createCaptcha` | `POST /captcha` | `actions.createCaptcha(input)` |
@@ -621,6 +624,10 @@ export const POST = kit.handler(async (event) => {
 | `renewPassword` | `POST /password/renew` | `actions.renewPassword(input)` |
 | `reauthenticate` | `POST /reauthenticate` | `actions.reauthenticate(password, operation)` |
 | `closeSession` | `POST /session/close` | `actions.bindPageExit(options?)` |
+
+<a id="external-login"></a>
+
+既定のプレフィックスは `/api/auth` です。`kit.auth.createApi(iam)` の LDAP ログインと OAuth2 コールバックは連携待ちのとき `ticket` を返し、Cookie は書き込みません。ログインまたは `bindExternal` の完了時に Cookie を設定してユーザー情報を返します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
 
 <a id="authorization-example"></a>
 

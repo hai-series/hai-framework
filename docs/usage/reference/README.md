@@ -41,6 +41,7 @@
 
 | 模块 | 常见任务 | 最小接入 | 配置 | API | 数据 |
 | --- | --- | --- | --- | --- | --- |
+| `@h-ai/credential` | 按用途使用 | [最小接入](../function/credential.md#quick-start) | [配置](../configuration/credential.md) | [API](../function/credential.md) | [数据](../data/credential.md) |
 | `@h-ai/iam` | 登录、会话、账号管理和授权 | [最小接入](../function/iam.md#quick-start) | [配置](../configuration/iam.md) | [API](../function/iam.md) | [数据](../data/iam.md) |
 | `@h-ai/audit` | 记录、查询并归档业务审计事件 | [最小接入](../function/audit.md#quick-start) | [配置](../configuration/audit.md) | [API](../function/audit.md) | [数据](../data/audit.md) |
 | `@h-ai/feedback` | 提交并跟进带附件的反馈 | [最小接入](../function/feedback.md#quick-start) | [配置](../configuration/feedback.md) | [API](../function/feedback.md) | [数据](../data/feedback.md) |
