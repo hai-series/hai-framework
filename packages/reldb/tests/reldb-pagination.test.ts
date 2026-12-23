@@ -9,7 +9,40 @@ import { reldb } from '../src/index.js'
 import { defineDbSuite, mysqlEnv, postgresEnv, sqliteMemoryEnv } from './helpers/reldb-test-suite.js'
 
 describe('reldb.sql.queryPage', () => {
+  it('分页覆盖值无效或偏移溢出时采用安全的默认值', () => {
+    expect(reldb.pagination.normalize({ page: Number.MAX_SAFE_INTEGER }, {
+      defaultPage: Number.MAX_SAFE_INTEGER,
+      defaultPageSize: Number.NaN,
+      maxPageSize: Number.POSITIVE_INFINITY,
+    })).toEqual({
+      page: 1,
+      pageSize: 20,
+      offset: 0,
+      limit: 20,
+    })
+    expect(reldb.pagination.normalize({ page: Number.POSITIVE_INFINITY }, {
+      defaultPage: 2,
+      maxPageSize: 5,
+    })).toEqual({
+      page: 2,
+      pageSize: 5,
+      offset: 5,
+      limit: 5,
+    })
+  })
+
   const defineCommon = (label: 'sqlite' | 'mysql' | 'postgresql') => {
+    it.each([Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER])('非法或溢出的分页偏移量回退到第一页 %s', async (page) => {
+      const result = await reldb.sql.queryPage({
+        sql: 'SELECT 1 AS id',
+        pagination: { page, pageSize: 10 },
+      })
+      expect(result).toMatchObject({
+        success: true,
+        data: { page: 1, pageSize: 10, total: 1 },
+      })
+    })
+
     it(`${label}: 应返回正确分页`, async () => {
       await reldb.ddl.dropTable('users', true)
       const createTable = await reldb.ddl.createTable('users', {

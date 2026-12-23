@@ -18,35 +18,17 @@ const DEFAULT_PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 200
 
 /**
- * 规范化页码
+ * 规范化页码或页大小
  *
  * @param value - 原始页码
  * @param fallback - 默认页码
  * @returns 规范化后的页码
  */
-function normalizePage(value: number | undefined, fallback: number): number {
-  if (!value || value < 1) {
-    // 无值或非法时回退到默认页
-    return fallback
-  }
-  return Math.floor(value)
-}
-
-/**
- * 规范化每页大小
- *
- * @param value - 原始页大小
- * @param fallback - 默认页大小
- * @param maxSize - 最大页大小
- * @returns 规范化后的页大小
- */
-function normalizePageSize(value: number | undefined, fallback: number, maxSize: number): number {
-  if (!value || value < 1) {
-    // 无值或非法时回退到默认值
-    return fallback
-  }
-  // 限制最大值，避免过大分页
-  return Math.min(Math.floor(value), maxSize)
+function positiveInteger(value: number | undefined, fallback: number): number {
+  const integer = Math.floor(value ?? 0)
+  return Number.isSafeInteger(integer) && integer > 0
+    ? integer
+    : fallback
 }
 
 /**
@@ -74,13 +56,18 @@ export function normalizePagination(
   options?: PaginationOptionsInput,
   overrides?: PaginationOverrides,
 ): NormalizedPagination {
-  const defaultPage = overrides?.defaultPage ?? DEFAULT_PAGE
-  const defaultPageSize = overrides?.defaultPageSize ?? DEFAULT_PAGE_SIZE
-  const maxPageSize = overrides?.maxPageSize ?? MAX_PAGE_SIZE
+  const defaultPage = positiveInteger(overrides?.defaultPage, DEFAULT_PAGE)
+  const defaultSize = positiveInteger(overrides?.defaultPageSize, DEFAULT_PAGE_SIZE)
+  const maxSize = positiveInteger(overrides?.maxPageSize, MAX_PAGE_SIZE)
+  const pageSize = Math.min(positiveInteger(options?.pageSize, defaultSize), maxSize)
+  let page = positiveInteger(options?.page, defaultPage)
 
-  // 计算页码与大小，并推导 offset/limit
-  const page = normalizePage(options?.page, defaultPage)
-  const pageSize = normalizePageSize(options?.pageSize, defaultPageSize, maxPageSize)
+  // 即使两项都是安全整数，乘积仍可能丢失精度。异常页码回退到有效默认页。
+  if (!Number.isSafeInteger((page - 1) * pageSize)) {
+    page = Number.isSafeInteger((defaultPage - 1) * pageSize)
+      ? defaultPage
+      : DEFAULT_PAGE
+  }
   const offset = (page - 1) * pageSize
 
   return {

@@ -382,6 +382,8 @@ export async function readReport(baseUrl: string, id: string) {
 | `IdParamSchema` | 汎用のパス ID を検証する。 | ルートの名前付きエクスポート。空でない文字列 `id` が必須です。 | `id` を持つオブジェクトの Schema。 | `IdParamSchema.safeParse({ id: 'r-42' })` |
 | `HaiErrorSchema` | 公開エラーのデータを検証する。 | ルートの名前付きエクスポート。`code` と `message` が必須です。他の項目はデータ構造のページを参照してください。 | 失敗時の `error` の Schema。 | `HaiErrorSchema.safeParse({ code: 'reports:missing', message: 'Report not found' })` |
 
+ページ応答の `total` は 0 以上の整数、`page` と `pageSize` は正の整数です。同時更新でページが空になっても有効です。
+
 #### 利用例：レポート一覧のレスポンスを検証する
 
 アプリは HTTP レスポンスから生の JSON を取得します。各レポートに `ReportDataSchema`、ページのデータに `paginatedSchema` を使い、レスポンス全体に共通の業務結果形式を適用します。

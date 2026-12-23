@@ -179,7 +179,7 @@ const previewPath = '/api/v1' + apiContract.pathOf(widgetContract.preview)
 
 #### 场景：为列表接口复用分页约定
 
-创建组件列表操作时，从 `PaginationQuerySchema` 读取分页参数，用 `paginatedSchema` 描述成功数据。处理器可在省略页码或页大小时自行选择默认值。
+创建组件列表操作时，从 `PaginationQuerySchema` 读取分页参数，用 `paginatedSchema` 描述成功数据。处理器可在省略页码或页大小时自行选择默认值。分页响应的 `total` 只能是非负整数，`page` 和 `pageSize` 只能是正整数。
 
 ```ts
 import { PaginationQuerySchema, apiContract } from '@h-ai/api-contract'

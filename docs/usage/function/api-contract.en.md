@@ -380,6 +380,8 @@ Business endpoints can reuse result and page schemas while defining their own pa
 | `IdParamSchema` | Validate a generic resource ID. | Named root export. Required nonempty string `id`. | Object schema with `id`. | `IdParamSchema.safeParse({ id: 'r-42' })` |
 | `HaiErrorSchema` | Validate public error data. | Named root export. `code` and `message` are required. Additional fields are in the data reference. | Schema for the failure branch's `error`. | `HaiErrorSchema.safeParse({ code: 'reports:missing', message: 'Report not found' })` |
 
+A paginated response requires a non-negative integer `total` and positive integer `page` and `pageSize` values. An empty page is valid during concurrent writes.
+
 #### Scenario: Validate a report list response
 
 The application has read the raw JSON. Use `ReportDataSchema` for each item, `paginatedSchema` for page metadata, and the result envelope for the complete response.

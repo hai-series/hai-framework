@@ -427,7 +427,7 @@ return tx.commit()
 
 ### 分页 — `reldb.pagination`
 
-常规列表优先调用 `reldb.sql.queryPage()` 或仓库的 `findPage()`。当应用自行编写计数和列表两条查询时，用 `normalize(options?, overrides?)` 把页码和每页条数换成 SQL 的 `limit`、`offset`，查询完成后用 `build(items, total, pagination)` 把本页数据、匹配总数和页码组成列表响应。
+常规列表优先调用 `reldb.sql.queryPage()` 或仓库的 `findPage()`。当应用自行编写计数和列表两条查询时，用 `normalize(options?, overrides?)` 把页码和每页条数换成 SQL 的 `limit`、`offset`，查询完成后用 `build(items, total, pagination)` 把本页数据、匹配总数和页码组成列表响应。取整后无效的参数使用默认值。计算偏移量超过安全整数时回退到安全的默认页或首页。
 
 以下订单列表在查询条目时关联明细，统计总数时只数已支付的订单。数据库已初始化。示例中 `orders` 有主键 `id` 和 `status`，`order_items` 有主键 `id` 和关联列 `order_id`。五张已支付订单按 ID 排为 `o1` 到 `o5`，其中 `o3` 有两条明细，`o4` 没有明细。
 

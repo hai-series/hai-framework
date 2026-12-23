@@ -383,6 +383,8 @@ export async function readReport(baseUrl: string, id: string) {
 | `IdParamSchema` | 检查通用路径编号。 | 根包命名导出。必填 `id` 为非空字符串。 | 带 `id` 的对象 Schema。 | `IdParamSchema.safeParse({ id: 'r-42' })` |
 | `HaiErrorSchema` | 校验公开错误数据。 | 根包命名导出。必填 `code` 与 `message`，其他字段见数据页。 | 失败分支 `error` 的 Schema。 | `HaiErrorSchema.safeParse({ code: 'reports:missing', message: 'Report not found' })` |
 
+分页响应的 `total` 必须是非负整数，`page` 和 `pageSize` 必须是正整数。并发写入时允许当前页为空。
+
 #### 场景：校验报告列表响应
 
 应用从 HTTP 响应取得原始 JSON。单条报告沿用 `ReportDataSchema`，分页数据交给 `paginatedSchema`，完整响应再加业务包络。

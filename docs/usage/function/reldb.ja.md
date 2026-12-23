@@ -252,6 +252,8 @@ if (!rawResult.success)
 | `reldb.pagination.normalize(options?, overrides?)` | クエリ前にページ指定を SQL の `LIMIT` と `OFFSET` に変換 | 任意の `options: PaginationOptionsInput` と `overrides: PaginationOverrides`。[ページ指定](#reldb-sql-page-options)を参照。 | `NormalizedPagination` | `reldb.pagination.normalize({ page: 1, pageSize: 20 })` |
 | `reldb.pagination.build(items, total, pagination)` | 取得済みの行と総件数からレスポンスを組み立てる | `items: T[], total: number, pagination: PaginationOptions` 現在ページの行、全一致件数、ページ番号とページサイズ | `PaginatedResult<T>` | `reldb.pagination.build([], 0, { page: 1, pageSize: 20 })` |
 
+ページ番号と件数は切り捨て後に正の安全な整数である必要があります。無効な値には既定値を使い、件数には上限を適用します。オフセットが安全な範囲を超えた場合は有効な既定ページ、または先頭ページを使います。
+
 <a id="reldb-sql-page-options"></a>
 
 **SQL ページ照会と既定値**

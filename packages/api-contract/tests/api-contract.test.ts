@@ -11,6 +11,29 @@ import {
 } from '../src/index.js'
 
 describe('@h-ai/api-contract', () => {
+  it('分页元数据拒绝负总数、零页码和非整数，允许空页', () => {
+    const schema = apiContract.paginatedSchema(z.string())
+    const empty = {
+      items: [],
+      page: 2,
+      pageSize: 20,
+      total: 0,
+    }
+    expect(schema.safeParse(empty).success).toBe(true)
+    for (const invalid of [
+      { page: 0 },
+      { total: -1 },
+      { total: 0.5 },
+      { pageSize: 0 },
+      { pageSize: 1.5 },
+    ]) {
+      expect(schema.safeParse({
+        ...empty,
+        ...invalid,
+      }).success).toBe(false)
+    }
+  })
+
   it('apiContract.create 过滤未启用领域', () => {
     const contract = apiContract.create({
       ai: apiContract.ai,

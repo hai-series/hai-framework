@@ -248,6 +248,8 @@ Pass dynamic values as parameters, distinguish query rows from execution counts 
 | `reldb.pagination.normalize(options?, overrides?)` | Convert the requested page and page size into SQL `LIMIT` and `OFFSET` before querying | Optional `options: PaginationOptionsInput` and `overrides: PaginationOverrides`. See [pagination fields](#reldb-sql-page-options). | `NormalizedPagination` | `reldb.pagination.normalize({ page: 1, pageSize: 20 })` |
 | `reldb.pagination.build(items, total, pagination)` | Assemble the response after the rows and count have been fetched | `items: T[], total: number, pagination: PaginationOptions` Current rows, total matches, and normalized page and page size | `PaginatedResult<T>` | `reldb.pagination.build([], 0, { page: 1, pageSize: 20 })` |
 
+Page numbers and sizes must be positive safe integers after rounding down. Invalid inputs use defaults and valid sizes are capped. If the offset exceeds the safe integer range, the query uses a safe default page or falls back to page one.
+
 <a id="reldb-sql-page-options"></a>
 
 **SQL page query and defaults**

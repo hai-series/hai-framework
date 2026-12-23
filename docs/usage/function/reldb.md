@@ -276,6 +276,8 @@ if (!rawResult.success)
 | `reldb.pagination.normalize(options?, overrides?)` | 在查询前把页码和每页条数换算成 SQL 的 `LIMIT` 和 `OFFSET` | 可省略 `options: PaginationOptionsInput` 和 `overrides: PaginationOverrides`。见[分页字段](#reldb-sql-page-options)。 | `NormalizedPagination` | `reldb.pagination.normalize({ page: 1, pageSize: 20 })` |
 | `reldb.pagination.build(items, total, pagination)` | 在查询后组装列表响应，带上匹配总数和实际页码 | `items: T[], total: number, pagination: PaginationOptions` 当前页数据、匹配的总条数及页码/每页条数 | `PaginatedResult<T>` | `reldb.pagination.build([], 0, { page: 1, pageSize: 20 })` |
 
+页码和每页条数取整后须为正安全整数。非法值采用默认值，超出上限的有效页大小按上限截断。若计算出的偏移量超出安全整数范围，使用有效的默认页，必要时回到第一页。
+
 <a id="reldb-sql-page-options"></a>
 
 **SQL 查询分页与默认值**
