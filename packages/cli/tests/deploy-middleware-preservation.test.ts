@@ -69,8 +69,7 @@ function fixture(config: Record<string, unknown>, service: MiddlewareRequirement
       }
     : configName === 'iam'
       ? {
-          login: { ldap: true },
-          ldap: config,
+          externalProviders: { staff: config },
         }
       : config))
 }
@@ -213,8 +212,9 @@ const preservedCases: Array<{ service: MiddlewareRequirement['service'], configN
     configName: 'iam',
     config: {
       url: 'ldap://old:389',
-      bindDn: 'cn=admin',
-      bindPassword: 'fixture-password',
+      kind: 'ldap',
+      label: 'Staff',
+      credentialRef: 'staff-bind',
       searchBase: 'dc=old',
       searchFilter: '(mail={{username}})',
       usernameAttribute: 'mail',

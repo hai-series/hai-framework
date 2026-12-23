@@ -44,8 +44,6 @@ const connectionFields: Partial<Record<ServiceType, readonly string[]>> = {
   ],
   ldap: [
     'url',
-    'bindDn',
-    'bindPassword',
     'searchBase',
     'useTls',
   ],

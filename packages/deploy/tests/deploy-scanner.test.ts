@@ -60,8 +60,18 @@ describe('deploy.scan', () => {
       fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'ldap-activation' }))
       fs.mkdirSync(path.join(root, 'config'))
       fs.writeFileSync(path.join(root, 'config/_iam.yml'), stringify({
-        login: { ldap: enabled },
-        ldap: { url: 'ldap://directory.test:389' },
+        externalProviders: enabled === undefined
+          ? {}
+          : {
+              staff: {
+                kind: 'ldap',
+                enabled,
+                label: 'Staff',
+                credentialRef: 'staff-bind',
+                url: 'ldap://directory.test:389',
+                searchBase: 'dc=example,dc=test',
+              },
+            },
       }))
       fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), stringify({
         importers: {
@@ -438,17 +448,17 @@ describe('deploy.scan', () => {
         packages: { '@h-ai/iam@1': {}, '@h-ai/reldb@1': {}, '@h-ai/cache@1': {} },
         snapshots: { '@h-ai/iam@1': {}, '@h-ai/reldb@1': {}, '@h-ai/cache@1': {} },
       }))
-      fs.writeFileSync(path.join(root, '.env.prod'), 'HAI_DB_TYPE=postgresql\nHAI_CACHE_TYPE=redis\nHAI_IAM_LOGIN_LDAP=true\n')
+      fs.writeFileSync(path.join(root, '.env.prod'), 'HAI_DB_TYPE=postgresql\nHAI_CACHE_TYPE=redis\nHAI_IAM_EXTERNALPROVIDERS_STAFF_ENABLED=true\n')
       fs.writeFileSync(path.join(root, 'config/_db.yml'), `type: \${HAI_DB_TYPE:sqlite}\ndatabase: app\n`)
       fs.writeFileSync(path.join(root, 'config/_cache.yml'), `type: \${HAI_CACHE_TYPE:memory}\n`)
-      fs.writeFileSync(path.join(root, 'config/_iam.yml'), `login:\n  ldap: \${HAI_IAM_LOGIN_LDAP:false}\nldap:\n  url: ldap://directory:389\n`)
+      fs.writeFileSync(path.join(root, 'config/_iam.yml'), `externalProviders:\n  staff:\n    enabled: \${HAI_IAM_EXTERNALPROVIDERS_STAFF_ENABLED:false}\n    kind: ldap\n    url: ldap://directory:389\n`)
       const result = await deploy.scan(root, { environment: 'prod' })
       expect(result.success).toBe(true)
       if (result.success) {
         expect(result.data.serviceBackends).toMatchObject({ db: 'postgresql', cache: 'redis', ldap: 'ldap' })
         expect(result.data.requiredServices).toEqual(expect.arrayContaining(['db', 'cache', 'ldap']))
         expect(result.data.middlewares?.find(item => item.service === 'ldap')).toMatchObject({
-          envPrefix: 'HAI_IAM_LDAP',
+          envPrefix: 'HAI_IAM_EXTERNALPROVIDERS_STAFF',
           config: { url: 'ldap://directory:389' },
         })
       }

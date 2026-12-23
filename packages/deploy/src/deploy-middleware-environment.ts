@@ -42,8 +42,6 @@ export function canKeepMiddleware(requirement: MiddlewareRequirement, backend: M
   catch {
     return false
   }
-  if (requirement.service === 'ldap' && backend.backend === 'disabled')
-    return targetValues.HAI_IAM_LOGIN_LDAP === 'false'
   const structures: Record<string, Record<string, unknown>> = configurationShapes
   function empty(value: unknown): unknown {
     if (Array.isArray(value))
@@ -82,6 +80,8 @@ export function canKeepMiddleware(requirement: MiddlewareRequirement, backend: M
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return false
   const target = value as Record<string, unknown>
+  if (requirement.service === 'ldap' && backend.backend === 'disabled')
+    return target.enabled === false
   if (requirement.service !== 'ldap' && target.type !== backend.backend)
     return false
   const url = typeof target.url === 'string' && target.url
@@ -247,7 +247,12 @@ export function saveMiddlewareEnvironment(environment: DeploymentEnvironment, op
     const updates = { ...options.updates }
     if (options.configuration) {
       const configuration = requirement.service === 'ldap'
-        ? options.configuration
+        ? {
+            ...requirement.config,
+            ...options.configuration,
+            kind: 'ldap',
+            enabled: backend !== 'disabled',
+          }
         : { ...options.configuration, type: backend }
       if (requirement.service === 'db') {
         const validated = ReldbConfigSchema.safeParse(configuration)
@@ -259,14 +264,9 @@ export function saveMiddlewareEnvironment(environment: DeploymentEnvironment, op
           }))
         }
       }
-      if (requirement.service === 'ldap') {
-        updates.HAI_IAM_LOGIN_LDAP = backend !== 'disabled'
-        if (backend !== 'disabled')
-          updates[requirement.envPrefix] = configuration
-      }
-      else {
+      // 只切换当前提供方；未配置目录无需写入不完整的禁用记录。
+      if (backend !== 'disabled' || Object.keys(requirement.config).length)
         updates[requirement.envPrefix] = configuration
-      }
     }
     const directory = join(options.appDir, 'config')
     mkdirSync(directory, { recursive: true })
@@ -289,8 +289,6 @@ export function saveMiddlewareEnvironment(environment: DeploymentEnvironment, op
         ? { name: requirement.config.name, type: backend }
         : {}))
     }
-    if (requirement.service === 'ldap' && !document.hasIn(['login', 'ldap']))
-      document.setIn(['login', 'ldap'], false)
     const content = document.toString()
     if (!existsSync(path) || readLocalFile(path).toString('utf8') !== content)
       writeLocalFile(path, content)

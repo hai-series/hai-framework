@@ -657,6 +657,36 @@
       }
     ]
   },
+  "credential": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "activeKeyId": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+      },
+      "keys": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "minLength": 44,
+          "maxLength": 44,
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+        }
+      }
+    },
+    "required": [
+      "activeKeyId",
+      "keys"
+    ],
+    "additionalProperties": false
+  },
   "iam": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -946,67 +976,179 @@
           }
         }
       },
-      "ldap": {
+      "externalProviders": {
+        "default": {},
         "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "format": "uri"
-          },
-          "bindDn": {
-            "type": "string"
-          },
-          "bindPassword": {
-            "type": "string"
-          },
-          "searchBase": {
-            "type": "string"
-          },
-          "directoryId": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
-          },
-          "identityAttribute": {
-            "default": "entryUUID",
-            "type": "string",
-            "enum": [
-              "entryUUID",
-              "objectGUID"
-            ]
-          },
-          "searchFilter": {
-            "default": "(uid={{username}})",
-            "type": "string"
-          },
-          "usernameAttribute": {
-            "default": "uid",
-            "type": "string"
-          },
-          "emailAttribute": {
-            "default": "mail",
-            "type": "string"
-          },
-          "displayNameAttribute": {
-            "default": "cn",
-            "type": "string"
-          },
-          "useTls": {
-            "default": false,
-            "type": "boolean"
-          },
-          "connectTimeout": {
-            "default": 5000,
-            "type": "integer",
-            "minimum": 1000,
-            "maximum": 9007199254740991
-          }
+        "propertyNames": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
         },
-        "required": [
-          "url",
-          "bindDn",
-          "bindPassword",
-          "searchBase"
-        ]
+        "additionalProperties": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "searchBase": {
+                  "type": "string"
+                },
+                "identityAttribute": {
+                  "default": "entryUUID",
+                  "type": "string",
+                  "enum": [
+                    "entryUUID",
+                    "objectGUID"
+                  ]
+                },
+                "searchFilter": {
+                  "default": "(uid={{username}})",
+                  "type": "string"
+                },
+                "usernameAttribute": {
+                  "default": "uid",
+                  "type": "string"
+                },
+                "emailAttribute": {
+                  "default": "mail",
+                  "type": "string"
+                },
+                "displayNameAttribute": {
+                  "default": "cn",
+                  "type": "string"
+                },
+                "useTls": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "connectTimeout": {
+                  "default": 5000,
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 9007199254740991
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "credentialRef": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "ldap"
+                }
+              },
+              "required": [
+                "url",
+                "searchBase",
+                "label",
+                "credentialRef",
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "credentialRef": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "oauth2"
+                },
+                "issuer": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "authorizationEndpoint": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "tokenEndpoint": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "userInfoEndpoint": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "jwksUri": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "redirectUri": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "format": "uri"
+                },
+                "clientId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "scope": {
+                  "default": "openid profile",
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "subjectAttribute": {
+                  "default": "sub",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96
+                },
+                "usernameAttribute": {
+                  "default": "preferred_username",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 96
+                },
+                "clientAuth": {
+                  "default": "basic",
+                  "type": "string",
+                  "enum": [
+                    "basic",
+                    "post"
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "kind",
+                "issuer",
+                "authorizationEndpoint",
+                "tokenEndpoint",
+                "redirectUri"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
       },
       "apikey": {
         "type": "object",
@@ -1066,7 +1208,6 @@
         "default": {
           "password": true,
           "otp": true,
-          "ldap": false,
           "apikey": false
         },
         "type": "object",
@@ -1077,10 +1218,6 @@
           },
           "otp": {
             "default": true,
-            "type": "boolean"
-          },
-          "ldap": {
-            "default": false,
             "type": "boolean"
           },
           "apikey": {

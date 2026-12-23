@@ -212,8 +212,15 @@ async function middlewareFixture(configs: Record<string, unknown>, partial = fal
 it('实际 LDAP 和 SMTP 沿用 Compose 服务命名，逻辑卷不冒充引擎卷名', async () => {
   const directory = await middlewareFixture({
     iam: {
-      login: { ldap: true },
-      ldap: { url: 'ldap://directory.example.test' },
+      externalProviders: {
+        staff: {
+          kind: 'ldap',
+          label: 'Staff',
+          credentialRef: 'staff-bind',
+          url: 'ldap://directory.example.test',
+          searchBase: 'dc=example,dc=test',
+        },
+      },
     },
     reach: {
       providers: [

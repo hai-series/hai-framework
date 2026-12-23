@@ -458,7 +458,7 @@ export function planSidecars(
       else
         planQdrantVecdb(plan, projectName, net)
     }
-    else if (service === 'ldap' && backends.ldap === 'ldap' && !provisionEnv.HAI_IAM_LDAP) {
+    else if (service === 'ldap' && backends.ldap === 'ldap' && !provisionEnv.HAI_IAM_EXTERNALPROVIDERS) {
       const password = secrets.ldapPassword ?? secrets.dbPassword
       plan.services.push('ldap')
       plan.dependsOn.push('ldap')
@@ -477,15 +477,27 @@ export function planSidecars(
         LDAP_ADMIN_PASSWORD: password,
         LDAP_TLS: 'false',
       })
-      Object.assign(plan.env, {
-        HAI_IAM_LOGIN_LDAP: 'true',
-        HAI_IAM_LDAP: JSON.stringify({
-          url: 'ldap://ldap:389',
-          bindDn: 'cn=admin,dc=example,dc=org',
-          bindPassword: password,
-          searchBase: 'dc=example,dc=org',
-        }),
-      })
+      // 镜像初始密码不能作为 IAM 绑定凭证。运维需为此 URL 单独创建并授权 credentialRef。
+      const directory = {
+        kind: 'ldap',
+        url: 'ldap://ldap:389',
+        searchBase: 'dc=example,dc=org',
+      }
+      const directories = scan.middlewares?.filter(item => item.service === 'ldap') ?? []
+      for (const item of directories) {
+        const mode = options?.serviceModes?.[item.envPrefix] ?? options?.serviceModes?.ldap ?? 'default'
+        if (mode === 'default' && !provisionEnv[item.envPrefix]) {
+          plan.env[item.envPrefix] = JSON.stringify({
+            ...directory,
+            credentialRef: item.config.credentialRef ?? 'ldap-bind',
+          })
+        }
+      }
+      if (!directories.length) {
+        plan.env.HAI_IAM_EXTERNALPROVIDERS = JSON.stringify({
+          ldap: { ...directory, label: 'LDAP', credentialRef: 'ldap-bind' },
+        })
+      }
       plan.secrets.push(password)
     }
     else if (service === 'email' && (scan.middlewares

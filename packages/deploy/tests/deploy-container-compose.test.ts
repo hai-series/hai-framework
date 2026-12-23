@@ -166,7 +166,7 @@ describe('buildRuntimeEnv 按功能追加 sidecar', () => {
     {
       service: 'ldap' as const,
       backend: 'ldap',
-      prefix: 'HAI_IAM_LDAP',
+      prefix: 'HAI_IAM_EXTERNALPROVIDERS_STAFF',
       configName: 'iam',
       config: {
         searchFilter: '(mail={{username}})',
@@ -174,9 +174,10 @@ describe('buildRuntimeEnv 按功能追加 sidecar', () => {
         emailAttribute: 'email',
         displayNameAttribute: 'displayName',
         connectTimeout: 9000,
-        bindPassword: 'old-password',
+        credentialRef: 'staff-bind',
       },
       retained: {
+        credentialRef: 'staff-bind',
         searchFilter: '(mail={{username}})',
         usernameAttribute: 'mail',
         emailAttribute: 'email',
@@ -364,7 +365,8 @@ describe('buildRuntimeEnv 按功能追加 sidecar', () => {
   it('adds LDAP/SMTP containers with matching connection configuration', () => {
     const { env, sidecar } = buildRuntimeEnv(tmpDir, 'directory', makeScan(['ldap', 'email'], { ldap: 'ldap', email: 'smtp' }), {}, 3000)
     expect(sidecar.services).toEqual(['ldap', 'email'])
-    expect(JSON.parse(env.HAI_IAM_LDAP)).toMatchObject({ url: 'ldap://ldap:389', bindDn: 'cn=admin,dc=example,dc=org' })
+    expect(JSON.parse(env.HAI_IAM_EXTERNALPROVIDERS).ldap).toMatchObject({ url: 'ldap://ldap:389', credentialRef: 'ldap-bind' })
+    expect(JSON.stringify(env)).not.toContain(sidecar.containerEnv.LDAP_ADMIN_PASSWORD)
     expect(sidecar.containerEnv.LDAP_ADMIN_PASSWORD).toBeTruthy()
     expect(JSON.parse(env.HAI_REACH_PROVIDERS_0)).toMatchObject({
       type: 'smtp',

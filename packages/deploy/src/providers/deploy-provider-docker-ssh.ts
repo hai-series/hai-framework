@@ -727,7 +727,7 @@ export function createDockerSshProvider(
       if (selected) {
         const keys = new Set(scan.middlewares?.filter(item => selected.includes(item.service)).map(item => item.envPrefix))
         if (selected.includes('ldap'))
-          keys.add('HAI_IAM_LOGIN_LDAP')
+          keys.add('HAI_IAM_EXTERNALPROVIDERS')
         managed = Object.fromEntries(Object.entries(managed).filter(([name]) => keys.has(name)))
       }
       const connections = mergeEnvironmentLayers([managed, provisionEnv])

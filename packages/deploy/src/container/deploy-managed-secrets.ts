@@ -24,7 +24,6 @@ const appPrefixes: Record<string, string> = {
   db: 'HAI_DB',
   vecdb: 'HAI_VECDB',
   storage: 'HAI_STORAGE',
-  ldap: 'HAI_IAM_LDAP',
 }
 
 /**
@@ -105,7 +104,9 @@ export function createManagedSecretAssets(projectName: string, nativeEnvironment
       const service = compose.services[name]
       if (!service?.env_file)
         continue
-      bindings.add(`${group.name} ${appPrefixes[name]} prefix`)
+      // LDAP 管理员密码只交给容器。IAM 的只读绑定账号由凭证模块独立管理。
+      if (appPrefixes[name])
+        bindings.add(`${group.name} ${appPrefixes[name]} prefix`)
       for (const volume of resolveComposeNamedVolumes(projectName, service.volumes, compose.volumes))
         volumes.add(`${group.name} ${volume}`)
     }

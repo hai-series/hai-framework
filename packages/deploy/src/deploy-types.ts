@@ -106,7 +106,7 @@ export interface DeployScanOptions {
 }
 
 /**
- * 已启用能力对应的中间件；例如 LDAP 仅在 `iam.login.ldap` 为 true 时纳入扫描。
+ * 已启用能力对应的中间件；例如 LDAP 仅扫描 `iam.externalProviders` 中启用的目录。
  * @example
  * ```ts
  * import type { MiddlewareRequirement } from '@h-ai/deploy'

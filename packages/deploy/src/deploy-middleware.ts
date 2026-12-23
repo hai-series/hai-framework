@@ -250,11 +250,7 @@ export const DEPLOY_MIDDLEWARE: Record<ServiceType, MiddlewareBackend[]> = {
       purpose: 'deploy_purposeLdap',
       fields: [
         required('url', 'ldap://localhost:389', 'url'),
-        required('bindDn', 'cn=admin,dc=example,dc=org'),
-        {
-          ...required('bindPassword'),
-          secret: true,
-        },
+        required('credentialRef', 'ldap-bind'),
         required('searchBase', 'dc=example,dc=org'),
         field('searchFilter', '(uid={{username}})'),
         field('usernameAttribute', 'uid'),

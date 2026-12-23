@@ -158,7 +158,8 @@ it('声明实际原生凭据、应用范围和卷身份，不把外部配置加�
   })
   expect(Object.keys(parseEnv(assets['managed-candidates.env']!)).sort()).toEqual(['DB_PASSWORD', 'LDAP_PASSWORD', 'STORAGE_PASSWORD'])
   expect(assets['managed-bindings']).toContain('DB_PASSWORD HAI_VECDB prefix')
-  expect(assets['managed-bindings']).toContain('LDAP_PASSWORD HAI_IAM_LDAP prefix')
+  expect(assets['managed-bindings']).toContain('LDAP_PASSWORD LDAP_ADMIN_PASSWORD exact')
+  expect(assets['managed-bindings']).not.toContain('LDAP_PASSWORD HAI_')
   expect(assets['managed-volumes']).toBe('DB_PASSWORD hai-demo-test_db-data\nDB_PASSWORD explicit-vector-volume\nSTORAGE_PASSWORD storage-data\nLDAP_PASSWORD hai-demo-test_ldap-data\n')
   const external = createManagedSecretAssets('demo-test', `POSTGRES_PASSWORD=${password}\n`, {
     services: {

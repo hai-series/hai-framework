@@ -116,12 +116,9 @@ function applyManagedPasswords(values, bindings, state) {
     }
     const passwordField = prefix === 'HAI_STORAGE'
       ? 'secretAccessKey'
-      : prefix === 'HAI_IAM_LDAP'
-        ? 'bindPassword'
-        : 'password'
+      : 'password'
     if (![
       'HAI_STORAGE',
-      'HAI_IAM_LDAP',
       'HAI_DB',
       'HAI_VECDB',
     ].includes(prefix)) {

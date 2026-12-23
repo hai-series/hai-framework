@@ -201,9 +201,13 @@ export function scanDeploymentApp(inputDir: string, options?: DeployScanOptions)
       add('storage', String(configs.storage.type ?? 'local'))
     if (enabledConfigs.has('vecdb'))
       add('vecdb', String(configs.vecdb.type ?? 'lancedb'))
-    if (iam && record(configs.iam.login).ldap === true) {
-      const ldap = record(configs.iam.ldap)
-      add('ldap', 'ldap', 'iam', ['ldap'], ldap, '@h-ai/iam (LDAP)')
+    // 仅扫描文件和环境中启用的目录。数据库中的动态配置由应用在运行时读取。
+    if (iam) {
+      for (const [id, settings] of Object.entries(record(configs.iam.externalProviders))) {
+        const provider = record(settings)
+        if (provider.kind === 'ldap' && provider.enabled !== false)
+          add('ldap', 'ldap', 'iam', ['externalProviders', id], provider, `@h-ai/iam (LDAP ${id})`)
+      }
     }
     const providers = configs.reach.providers
     if (enabledConfigs.has('reach') && Array.isArray(providers)) {
