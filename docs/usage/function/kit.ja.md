@@ -915,8 +915,6 @@ export async function loadOrderNotices(list: CrudApiDef<OrderNotice>['list']) {
 
 CORS の対象パスでは、フックがアクセス規則を適用してブラウザーのプリフライトに応答します。それ以外の `OPTIONS` にはルートのアクセス、レート制限、暗号化の規則を適用します。 [通信設定](../configuration/kit.ja.md#transport)
 
-ポータルに準備状態の表示を追加します。この章の最小例にある GET /api/status を使い、loadReadiness() が成功したら payload.data.status を表示します。
-
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
@@ -939,8 +937,6 @@ CORS の対象パスでは、フックがアクセス規則を適用してブラ
 <a id="transport-example"></a>
 
 #### 利用例：JSON の状態確認リクエストを暗号化する
-
-ポータルに準備状態の表示を追加します。この章の最小例にある GET /api/status を使い、loadReadiness() が成功したら payload.data.status を表示します。
 
 図は通信暗号化層に届いた業務リクエストの流れです。既定の IP 単位のレート制限は入口で適用します。稼働確認ボタンが暗号化した GET を送ると、フックが復号し、ルートが稼働状態を返し、通信暗号化層がレスポンスを暗号化します。
 

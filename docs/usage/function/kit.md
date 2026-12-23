@@ -942,8 +942,6 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 
 在 CORS 配置覆盖的路径上，Hook 检查请求访问规则后处理浏览器预检。其余 `OPTIONS` 请求和其他业务请求一样，执行适用的访问、限流与加密规则。 [传输设置](../configuration/kit.md#transport)
 
-给门户页加一个就绪指示。以本章最小接入创建的 GET /api/status 为例，浏览器调用 loadReadiness()，成功时用 payload.data.status 显示状态。
-
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
@@ -966,8 +964,6 @@ SvelteKit 应用用 `kit.createHandle({ transport })` 启用服务端加密，�
 <a id="transport-example"></a>
 
 #### 场景：加密一条 JSON 状态请求
-
-给门户页加一个就绪指示。以本章最小接入创建的 GET /api/status 为例，浏览器调用 loadReadiness()，成功时用 payload.data.status 显示状态。
 
 图中从已进入传输层的加密业务请求开始。默认按 IP 限流在入口进行。以状态按钮发出的加密 GET 为例，Hook 解密请求，让路由返回就绪状态，再加密响应。
 

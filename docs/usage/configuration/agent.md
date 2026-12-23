@@ -20,6 +20,8 @@
 | `_runner.yml` | 本地默认 `nodeId: agent-local`、`executor: true`、`engine: podman`、`environments: []`。为作业和 Agent 登记固定镜像、能力、网络和限额。生产每个节点使用唯一且重启稳定的 ID，纯 Web 节点设 `executor: false`。 [Runner](runner.md) |
 | `_agent.yml` | 应用自有配置。可用 `HAI_AGENT` JSON 或 `HAI_AGENT_*` 的合法路径覆盖。任务内的模型选择、审批及会话选项属于 [功能操作](../function/agent.md#task-settings)。 |
 
+只关闭工具工作台时，在 `apps/agent/.env.dev.local` 设置 `HAI_AGENT_WORKBENCH_TOOLS=false` 并重启，产物开关保持原值。工作台用 `HAI_AGENT_WORKBENCH_ENVIRONMENTS='{"documents":"docs-offline"}'` 选择已在 Runner 注册的环境。这个 JSON 会替换整个映射，已有其他用途时要一并保留。
+
 <a id="workspace-settings"></a>
 
 ## 工作台配置清单

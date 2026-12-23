@@ -17,6 +17,34 @@ The process environment takes precedence, followed by `.env.<mode>.local`, `.env
 
 An omitted field uses its schema or implementation default. A value already written by the template is a project setting, subject to the mode and override order. Follow the module guide to reload, restart, or rebuild. Verify the result with a test account. Run `pnpm check:usage-examples` to check schema-annotated examples. [Release verification and rollback](../operations/deployment.en.md)
 
+<a id="file-map"></a>
+
+## Find the directory to edit
+
+The workspace `.env.example` is an index. For a sample app, start with its own `.env.example` and copy only the overrides you need into an environment file beside it. Editing the workspace `.env` does not update every example.
+
+| Project | Directory for server environment files | Module directory |
+| --- | --- | --- |
+| Workspace sample | `apps/<app>/` | `apps/<app>/config/` |
+| Generated Fullstack project | Project root | `packages/<name>-serv/config/` |
+| Generated API project | `apps/<name>-serv/` | `apps/<name>-serv/config/` |
+| Other single server application | Application root | `config/` |
+
+Look for these files under the appropriate `config/`. A setting takes effect when the host loads it, validates it and passes it to the module. A fully commented template shows an optional integration. Install its dependencies and wire it into startup before using it.
+
+| Purpose | File | Variable prefixes in file order |
+| --- | --- | --- |
+| App and logging | `_core.yml` | `HAI_CORE_` |
+| Database, cache and files | `_db.yml` · `_cache.yml` · `_storage.yml` | `HAI_DB_` · `HAI_CACHE_` · `HAI_STORAGE_` |
+| Vectors, models and job execution | `_vecdb.yml` · `_ai.yml` · `_runner.yml` | `HAI_VECDB_` · `HAI_AI_` · `HAI_RUNNER_` |
+| Identity and credentials | `_iam.yml` · `_credential.yml` | `HAI_IAM_` · `HAI_CREDENTIAL_` |
+| HTTP and web applications | `_serv.yml` · `_kit.yml` | `HAI_SERV_` · `HAI_KIT_` |
+| Notifications, feedback and payments | `_reach.yml` · `_feedback.yml` · `_payment.yml` | `HAI_REACH_` · `HAI_FEEDBACK_` · `HAI_PAYMENT_` |
+| Auditing and scheduling | `_audit.yml` · `_scheduler.yml` | `HAI_AUDIT_` · `HAI_SCHEDULER_` |
+| Agent app and partner admin | `_agent.yml` · `partner.yml` | `HAI_AGENT_` · `HAI_PARTNER_` |
+
+See [CLI](cli.en.md) and [Deploy](deploy.en.md) for build and deployment in `hai.json`. See the module pages for client, UI, tool and data processing options. The desktop sample uses `_crypto.yml` at build time. Keep `PUBLIC_` and `VITE_` values public because they may reach the browser.
+
 ## Configuration by task
 
 | Area | Where to look |

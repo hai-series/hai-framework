@@ -151,10 +151,10 @@ workbench:
     web: web-internal
     browser: web-internal
     video: web-internal
-  browserProxy: ${HAI_AGENT_BROWSER_PROXY}
+  browserProxy: ${HAI_AGENT_WORKBENCH_BROWSERPROXY}
 ```
 
-`workbench.environments` values must match Runner `environments[].id`. Networked tools need `HAI_AGENT_BROWSER_PROXY` (`http://IPv4:port`).
+`workbench.environments` values must match Runner `environments[].id`. Networked tools need `HAI_AGENT_WORKBENCH_BROWSERPROXY` (`http://IPv4:port`).
 
 **Factory wiring** (application code): `workbench`, `allowed`, and `files` come from the application configuration and file access; the full wiring is in the [workbench scenario](../function/tools-runner.en.md#agent-workbench).
 

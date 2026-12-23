@@ -43,6 +43,15 @@ if (!started.success) {
 
 使用 Core 的环境覆盖时，`HAI_RUNNER` 可设置整个配置对象，`HAI_RUNNER_EXECUTOR` 之类的单项覆盖可进一步指定字段。Core 先应用覆盖，再展开保留下来的 YAML 占位符，最后按 Schema 校验。宿主如果读取 dotenv 文件，环境来源按进程环境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` 的顺序降低优先级。修改文件或环境变量后，重启对应服务以重新初始化 Runner。 [环境来源和覆盖规则](runtime.md#配置从哪里来)
 
+单机开发时，把下面几行写入 `apps/agent/.env.dev.local` 并重启 Agent。普通任务并发上限变为 2，租约为 15 秒。`capacity` 有一组整体默认值。原 YAML 没写这个块时，只填 `HAI_RUNNER_CAPACITY_MEMORYMIB` 会缺 CPU、进程数和临时空间，校验失败。下面先提供完整对象，再把内存改为 2048 MiB。增加环境用 `HAI_RUNNER_ENVIRONMENTS` 传入完整 JSON 数组。
+
+```dotenv
+HAI_RUNNER_MAXRUNNING=2
+HAI_RUNNER_LEASEMS=15000
+HAI_RUNNER_CAPACITY='{"cpu":4,"memoryMiB":4096,"pids":512,"scratchMiB":2048}'
+HAI_RUNNER_CAPACITY_MEMORYMIB=2048
+```
+
 <a id="configuration-fields"></a>
 
 ## 配置清单

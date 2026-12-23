@@ -17,6 +17,34 @@ CLI が生成するサーバープロジェクトでは、環境変数を読み�
 
 省略した項目はスキーマまたは実装の既定値を使います。テンプレートが書き込んだ値はプロジェクト設定として起動モードと上書き順に従います。モジュールの説明に従って再読み込み、再起動、または再ビルドし、テスト用アカウントで結果を確認します。スキーマ付き設定例は `pnpm check:usage-examples` で検証できます。 [リリースの確認とロールバック](../operations/deployment.ja.md)
 
+<a id="file-map"></a>
+
+## 編集するディレクトリを確認する
+
+リポジトリ直下の `.env.example` は変数の索引です。サンプルを動かすときはアプリ内の `.env.example` を参照し、上書きしたい項目だけを同じディレクトリの環境ファイルに記入します。リポジトリ直下の `.env` を変えても全サンプルには反映されません。
+
+| プロジェクト | サーバーの環境ファイルの場所 | モジュールの設定場所 |
+| --- | --- | --- |
+| リポジトリのサンプル | `apps/<app>/` | `apps/<app>/config/` |
+| CLI で作成した Fullstack | プロジェクト直下 | `packages/<name>-serv/config/` |
+| CLI で作成した API | `apps/<name>-serv/` | `apps/<name>-serv/config/` |
+| その他の単一サーバーアプリ | アプリ直下 | `config/` |
+
+次のファイルを該当の `config/` で探します。ホストが設定を読み込んで検証し、モジュールに渡すと反映されます。全体がコメントのファイルは任意機能の例です。利用する場合は依存関係を追加し、起動処理に組み込みます。
+
+| 用途 | 設定ファイル | 変数の接頭辞（ファイル順） |
+| --- | --- | --- |
+| 基本情報とログ | `_core.yml` | `HAI_CORE_` |
+| データベース、キャッシュ、ファイル | `_db.yml` · `_cache.yml` · `_storage.yml` | `HAI_DB_` · `HAI_CACHE_` · `HAI_STORAGE_` |
+| ベクトル、モデル、ジョブ実行 | `_vecdb.yml` · `_ai.yml` · `_runner.yml` | `HAI_VECDB_` · `HAI_AI_` · `HAI_RUNNER_` |
+| 認証と資格情報 | `_iam.yml` · `_credential.yml` | `HAI_IAM_` · `HAI_CREDENTIAL_` |
+| HTTP と Web アプリ | `_serv.yml` · `_kit.yml` | `HAI_SERV_` · `HAI_KIT_` |
+| 通知、フィードバック、決済 | `_reach.yml` · `_feedback.yml` · `_payment.yml` | `HAI_REACH_` · `HAI_FEEDBACK_` · `HAI_PAYMENT_` |
+| 監査とスケジュール | `_audit.yml` · `_scheduler.yml` | `HAI_AUDIT_` · `HAI_SCHEDULER_` |
+| Agent アプリと提携先管理 | `_agent.yml` · `partner.yml` | `HAI_AGENT_` · `HAI_PARTNER_` |
+
+`hai.json` のビルドとデプロイについては [CLI](cli.ja.md) と [Deploy](deploy.ja.md) を参照してください。クライアント、UI、ツール、データ処理の設定は各モジュールのページにあります。デスクトップのサンプルはビルド時に `_crypto.yml` を読みます。`PUBLIC_` と `VITE_` の値はブラウザーに届くことがあるため、公開できる情報だけを入れます。
+
 ## 分野別の設定
 
 | 分野 | 主な設定場所 |

@@ -155,10 +155,10 @@ workbench:
     web: web-internal
     browser: web-internal
     video: web-internal
-  browserProxy: ${HAI_AGENT_BROWSER_PROXY}
+  browserProxy: ${HAI_AGENT_WORKBENCH_BROWSERPROXY}
 ```
 
-`workbench.environments` 的值要与 Runner 的 `environments[].id` 一致；联网工具需要部署提供 `HAI_AGENT_BROWSER_PROXY`（`http://IPv4:端口`）。
+`workbench.environments` 的值要与 Runner 的 `environments[].id` 一致；联网工具需要部署提供 `HAI_AGENT_WORKBENCH_BROWSERPROXY`（`http://IPv4:端口`）。
 
 **工厂装配**（应用代码）：下面的 `workbench`、`allowed`、`files` 由应用配置和文件实现提供，完整装配见[工作台场景](../function/tools-runner.md#agent-workbench)。
 

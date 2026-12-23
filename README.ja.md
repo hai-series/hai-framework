@@ -98,6 +98,12 @@ Web フロントエンド、Node サービス、両者が共有する API 契約
 
 [既存のアプリで試す](docs/usage/getting-started/package.ja.md) · [用途別に探す](docs/usage/reference/README.ja.md)
 
+## 設定と環境変数
+
+[モジュール別のファイルと変数の接頭辞](docs/usage/configuration/README.ja.md#file-map)を確認し、[リポジトリ直下の変数一覧](.env.example)で変数名を検索します。各サンプルはアプリのディレクトリにある環境ファイルを読みます。例えば開発時に手元の Agent のログだけを調整するには、`apps/agent/.env.dev.local` に `HAI_CORE_LOGGING_LEVEL=info` を追加し、`pnpm --filter agent dev` を再起動します。プロセス環境に同名の変数があれば、その値が優先されます。
+
+このリポジトリの設定を変更したら、対象パッケージをビルドし、`pnpm generate:env` で一覧とサンプルを更新してから `pnpm check:env` で確認します。実際に適用される値は[読み込み順と起動コード](docs/usage/configuration/runtime.ja.md#sources)で確認してください。
+
 <a id="役割別の読み方"></a>
 
 ## ビルドしてリリースする

@@ -907,8 +907,6 @@ Use `kit.createHandle({ transport })` for server-side encryption and [`kit.clien
 
 When CORS covers the path, the hook checks request access before responding to a browser preflight. Other `OPTIONS` requests follow the access, rate-limit, and encryption rules that apply to their route. [Transport configuration](../configuration/kit.en.md#transport)
 
-Add a readiness indicator to the portal. Use GET /api/status from the quick start in this chapter. The component calls loadReadiness() and displays payload.data.status on success.
-
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
@@ -931,8 +929,6 @@ Add a readiness indicator to the portal. Use GET /api/status from the quick star
 <a id="transport-example"></a>
 
 #### Scenario: Encrypt a JSON status request
-
-Add a readiness indicator to the portal. Use GET /api/status from the quick start in this chapter. The component calls loadReadiness() and displays payload.data.status on success.
 
 The figure starts with an encrypted business request that has reached the transport layer. The default IP quota is enforced at entry. When the readiness button sends an encrypted GET, the hook decrypts it, the route returns its status, and the transport encrypts that response.
 

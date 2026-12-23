@@ -98,6 +98,12 @@ Install `@h-ai/cache` to read back `Alice` in memory. Switch to Redis when proce
 
 [Add a package to an existing app](docs/usage/getting-started/package.en.md) · [Browse packages by task](docs/usage/reference/README.en.md)
 
+## Configuration and environment variables
+
+Find the [module file and variable prefix](docs/usage/configuration/README.en.md#file-map), then search the [workspace variable index](.env.example). Each example app reads its own environment files. To change Agent logging for local development, add `HAI_CORE_LOGGING_LEVEL=info` to `apps/agent/.env.dev.local` and restart `pnpm --filter agent dev`. A value set in the process environment takes precedence.
+
+When maintaining this repository, build the affected packages first. Run `pnpm generate:env` to refresh the catalog and examples, then `pnpm check:env` to verify them. Check the [loading order and application startup code](docs/usage/configuration/runtime.en.md#sources) to confirm which values take effect.
+
 <a id="reading-paths"></a>
 
 ## Build locally and release

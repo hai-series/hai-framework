@@ -10,7 +10,9 @@
 
 ## 配置入口
 
-Crypto 没有独立的 `config/_crypto.yml`，`crypto.init()` 不接收文件配置。算法选项、传输管理器参数和缓存 registry 的 TTL/分钟配额均由代码调用传入，见[调用参数](../function/crypto.md#call-options)。
+应用直接调用 `crypto.init()`。桌面示例的 `config/_crypto.yml` 由 Vite 读取，只把 `transport` 的公开设置传给客户端。开发时可通过 `HAI_CRYPTO_TRANSPORT_KEYEXCHANGEPATH` 设置与服务端一致的路径。构建时该入口跳过模式文件，修改后重新构建。
+
+算法选项、传输管理器参数和缓存 registry 的 TTL/分钟配额均由代码调用传入，见[调用参数](../function/crypto.md#call-options)。
 
 HTTP 服务的文件配置分别在 `config/_serv.yml` 和 `config/_kit.yml`，字段及生效方式见 [Serv 配置](serv.md)和 [Kit 配置](kit.md)。缓存后端的文件配置见 [Cache](cache.md)；生产私钥由可信启动代码提供，不能写进公开配置。
 

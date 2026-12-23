@@ -155,10 +155,10 @@ workbench:
     web: web-internal
     browser: web-internal
     video: web-internal
-  browserProxy: ${HAI_AGENT_BROWSER_PROXY}
+  browserProxy: ${HAI_AGENT_WORKBENCH_BROWSERPROXY}
 ```
 
-`workbench.environments` の値は Runner の `environments[].id` と一致させます。ネットワーク作業には `HAI_AGENT_BROWSER_PROXY`（`http://IPv4:ポート`）が必要です。
+`workbench.environments` の値は Runner の `environments[].id` と一致させます。ネットワーク作業には `HAI_AGENT_WORKBENCH_BROWSERPROXY`（`http://IPv4:ポート`）が必要です。
 
 **ファクトリの組み立て**（アプリコード）: `workbench`、`allowed`、`files` はアプリの設定とファイル実装が提供します。全体の組み立ては[ワークベンチの利用例](../function/tools-runner.ja.md#agent-workbench)を参照してください。
 

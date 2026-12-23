@@ -10,17 +10,28 @@
 
 プロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` の順に優先します。Core は YAML の `HAI_*` を上書きし、残るプレースホルダーを展開して検証します。`config/_cache.yml` の `keyPrefix` には `HAI_CACHE_KEYPREFIX` を使います。ホストからモジュールに渡した時点で反映されます。
 
-同じ設定元では、`HAI_STORAGE_PUBLICENDPOINT` などの個別指定が `HAI_STORAGE` 内の対応する項目を上書きします。プロセス環境の空文字も明示的な入力です。ファイルを変更する前に、どのプロセスがアプリを起動するか確認します。
+同じ設定元では行の順序にかかわらず、`HAI_STORAGE_PUBLICENDPOINT` が `HAI_STORAGE` 内の対応する項目を上書きします。優先順位が高い設定元でオブジェクト全体を指定すると、優先順位が低い設定元の子項目は破棄されます。ファイル内で同名の変数を重複させないでください。
+
+生成した Node の起動処理は `core.init()` より先に環境ファイルを読みます。独自の起動処理では `core.config.loadEnvFiles()` の成否を確認し、結果をプロセス環境に設定してから初期化します。スキーマを登録すると YAML にない項目も指定できます。配列は先に全要素を定義します。添字 `0` は既存の先頭要素を指し、要素の追加には使えません。
 
 [cache](cache.ja.md)
+
+<a id="required-values"></a>
+
+### 機能を有効にする前に確認する値
+
+[ファイルと接頭辞の一覧](README.ja.md#file-map)で対象ディレクトリを確認します。開発、テスト、本番は順に `dev`、`test`、`prod` です。空文字も YAML を上書きするため、既定値を使う場合は変数を省略します。秘密情報はサーバーのモード別非公開ファイルかプロセス環境から渡します。
+
+- [Credential](credential.ja.md) では `HAI_CREDENTIAL_ACTIVEKEYID` で指定した ID が `HAI_CREDENTIAL_KEYS` に必要です。例の `keys: {}` は記入用の空欄です。
+- [S3](storage.ja.md) では `HAI_STORAGE_BUCKET`、`HAI_STORAGE_REGION`、`HAI_STORAGE_ACCESSKEYID`、`HAI_STORAGE_SECRETACCESSKEY` を確認します。Agent の Compose はバケット名を渡します。本番サービスを単独で起動する場合も指定してください。
+- [Reach](reach.ja.md) の本番例にある `HAI_REACH_PROVIDERS=[]` は配信先が未設定の状態です。空でない JSON 配列を指定してから `HAI_REACH_PROVIDERS_0_TYPE` などで既存の要素を上書きします。console はログのみを出力します。
+- 企業サイトの起動には `HAI_PARTNER_PASSWORD` が必要です。AI チャットを使う場合は `HAI_AI_LLM_APIKEY` と `HAI_AI_LLM_BASEURL` の有効な URL を確認します。
 
 <a id="app-locale"></a>
 
 ## 既定の言語を決める
 
-アプリ設定の `defaultLocale` を指定します。新規ブラウザーで確認した後、利用者の保存値とリクエストの言語を調べます。
-
-`config/_core.yml` にアプリの情報とロケールを設定します。言語を保存していない新しいセッションで画面の表示言語を確認します。
+`config/_core.yml` にアプリ情報と `defaultLocale` を設定します。新しいセッションで初期表示の言語を確認します。既存セッションでは保存済みの設定やリクエストの言語も確認してください。
 
 ```yaml schema=@h-ai/core:CoreConfigSchema
 name: Orders
@@ -40,9 +51,7 @@ logging:
 
 ## ログ収集とプライバシー
 
-サービスの `logging.level` と `logging.format` を指定し、個人情報のパスを `logging.redact` に追加します。架空の連絡先を使って出力を確認します。本文には個人情報を入れません。
-
-マスキングするフィールドのパスを指定します。顧客情報は構造化フィールドに渡してください。メッセージ本文に埋め込んだ値はこのパスではマスキングできません。
+サービスの `logging.level` と `logging.format` を指定し、個人情報のパスを `logging.redact` に追加します。顧客情報は構造化フィールドに渡します。メッセージ本文に埋め込んだ値はマスキングできません。架空の連絡先で出力を確認してください。
 
 ```yaml
 logging:
@@ -69,9 +78,7 @@ logging:
 
 ## デプロイ後の再読み込み
 
-配布先の `config/.env.runtime` をバックアップして変更し、対象サービスを再起動します。稼働状態と公開可能な実効値を確認します。ブラウザーに組み込む値は再ビルドします。
-
-デプロイ済みの Node サービスでは配置先の `config/.env.runtime` を更新し、対象のサービスを再起動します。一時ファイル URL の公開ホストなど、秘密を含まない値を実際の操作で確認してください。
+Node サービスの配置先で `config/.env.runtime` をバックアップし、編集後に対象のサービスを再起動します。稼働状態を確認し、一時ファイル URL の公開ホストなどを実際の操作で確かめます。検証に失敗したらバックアップを復元し、再起動します。ブラウザーに組み込む値を変更した場合は再ビルドします。
 
 [deploy](deploy.ja.md)
 

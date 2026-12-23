@@ -98,6 +98,12 @@ pnpm dev
 
 [在现有项目接入一个包](docs/usage/getting-started/package.md) · [按任务选包](docs/usage/reference/README.md)
 
+## 配置与环境变量
+
+先查[模块配置文件与变量前缀](docs/usage/configuration/README.md#file-map)，再到[根目录变量总表](.env.example)搜索变量名。仓库示例各自读取应用目录中的环境文件。例如只想调整本机 Agent 开发日志，在 `apps/agent/.env.dev.local` 写入 `HAI_CORE_LOGGING_LEVEL=info`，重启 `pnpm --filter agent dev`。进程中已设置的同名变量优先。
+
+维护本仓库时，先构建涉及的模块，再运行 `pnpm generate:env` 更新清单和示例，用 `pnpm check:env` 核对结果。实际生效值还取决于[环境文件优先级和应用启动代码](docs/usage/configuration/runtime.md#sources)。
+
 <a id="按角色阅读文档"></a>
 
 ## 从本地构建到发布

@@ -39,6 +39,15 @@ Applications that load a shared configuration directory can register the schema 
 
 With Core's environment overrides, `HAI_RUNNER` can supply the whole configuration object, and a field-specific variable such as `HAI_RUNNER_EXECUTOR` can set an individual value. Core applies overrides, expands remaining placeholders in the YAML, and validates the result against the schema. For hosts loading dotenv files, the priority from highest to lowest is the process environment, `.env.<mode>.local`, `.env.local`, `.env.<mode>`, and `.env`. Restart the affected service after changing a file or environment variable to initialize Runner with the new settings. [Environment sources and override rules (Chinese)](runtime.en.md#sources)
 
+For local development put these lines in `apps/agent/.env.dev.local` and restart Agent. The regular job limit becomes two and the lease lasts 15 seconds. Defaults apply to the whole `capacity` object. When the YAML omits it, setting only `HAI_RUNNER_CAPACITY_MEMORYMIB` leaves CPU, process and scratch limits missing and validation fails. Supply the complete object first, then override memory to 2048 MiB. To add environments, set `HAI_RUNNER_ENVIRONMENTS` to a complete JSON array.
+
+```dotenv
+HAI_RUNNER_MAXRUNNING=2
+HAI_RUNNER_LEASEMS=15000
+HAI_RUNNER_CAPACITY='{"cpu":4,"memoryMiB":4096,"pids":512,"scratchMiB":2048}'
+HAI_RUNNER_CAPACITY_MEMORYMIB=2048
+```
+
 <a id="configuration-fields"></a>
 
 ## Configuration reference

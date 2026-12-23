@@ -20,6 +20,8 @@ When started from `apps/agent`, Core reads `./config/_*.yml` and validates the c
 | `_runner.yml` | Local defaults are `nodeId: agent-local`, `executor: true`, `engine: podman`, and `environments: []`. Register pinned images with capabilities, networks, and limits. Use a unique, restart-stable node ID in production and `executor: false` on web-only nodes. [Runner](runner.en.md) |
 | `_agent.yml` | Application settings. Override with `HAI_AGENT` JSON or supported `HAI_AGENT_*` paths. Per-task model, approval, and session settings are covered in [Task settings](../function/agent.en.md#task-settings). |
 
+Set `HAI_AGENT_WORKBENCH_TOOLS=false` in `apps/agent/.env.dev.local` and restart to disable tools while keeping the artifact setting. Use `HAI_AGENT_WORKBENCH_ENVIRONMENTS='{"documents":"docs-offline"}'` to select an environment registered in Runner. The JSON replaces the full mapping. Include any other mappings you need to keep.
+
 <a id="workspace-settings"></a>
 
 ## Workbench settings

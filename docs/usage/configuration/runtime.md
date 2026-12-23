@@ -63,6 +63,17 @@ Core 只替换原始 YAML 里的占位符。例如 YAML 写 `name: ${APP_TITLE}`
 
 ![应用启动时先合并环境变量，再用它们处理 YAML，校验后把配置交给模块](../images/configuration-sources.svg)
 
+<a id="required-values"></a>
+
+### 启用前要填哪些值
+
+先按[文件与变量对照表](README.md#file-map)找到项目目录。开发、测试和生产分别使用 `dev`、`test`、`prod`。示例空值也会覆盖 YAML，想用回退值时要省略变量。私有值写入服务端模式私有文件或进程环境。
+
+- [Credential](credential.md) 的 `HAI_CREDENTIAL_KEYS` 必须包含 `HAI_CREDENTIAL_ACTIVEKEYID` 指定的编号。示例 `keys: {}` 只是占位。
+- [S3](storage.md) 需要核对 `HAI_STORAGE_BUCKET`、`HAI_STORAGE_REGION`、`HAI_STORAGE_ACCESSKEYID` 和 `HAI_STORAGE_SECRETACCESSKEY`。Agent 的 Compose 会传入桶名，单独启动生产服务也要提供。
+- [Reach](reach.md) 生产示例里的 `HAI_REACH_PROVIDERS=[]` 表示通道待填。先提供非空 JSON 数组，再用 `HAI_REACH_PROVIDERS_0_TYPE` 等变量覆盖已有项。控制台通道只写日志。
+- 企业站启动需要 `HAI_PARTNER_PASSWORD`。启用客服时检查 `HAI_AI_LLM_APIKEY` 和 `HAI_AI_LLM_BASEURL`，后者须为有效服务地址。
+
 <a id="app-locale"></a>
 
 ## 应用信息与语言
@@ -159,11 +170,11 @@ core.logger.info('Customer updated', { customer: { email } })
 
 ## 部署后重启加载运行配置
 
-Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>/config/.env.runtime`。应用配置与托管连接在此合并，修改 `HAI_STORAGE_PUBLICENDPOINT` 等细项后重启对应后端即可；同一来源的细项覆盖父 JSON。配置目录只读挂载到 `/run/hai/config`，编辑器原子替换文件也会被下一次启动读取。私有代理标记和 Node 启动参数由部署装配管理；静态 Web、中间件原生环境、端口/挂载、Nginx 路由与限额变更仍需部署。仅更新 Web/中间件保留当前应用配置；后端局部更新保留服务器托管连接，其余值来自新包，全量更新采用新包并按已有凭据状态定稿。手工修改先备份，长期配置同步回源环境。
+Node 后端（Serv / SvelteKit SSR）每次启动读取服务器 `<部署目录>/config/.env.runtime`。应用配置与托管连接在此合并，修改 `HAI_STORAGE_PUBLICENDPOINT` 等细项后重启对应后端即可；同一来源的细项覆盖父 JSON。配置目录只读挂载到 `/run/hai/config`，编辑器原子替换文件也会被下一次启动读取。私有代理标记和 Node 启动参数由部署装配管理；静态 Web、中间件原生环境、端口/挂载、Nginx 路由与限额变更仍需部署。仅更新 Web/中间件保留当前应用配置；后端局部更新保留服务器托管连接，其余值来自新包，全量更新采用新包并按已有凭据状态定稿。长期配置同步回源环境。
 
 容器打包时，监听地址采用 `0.0.0.0`，端口采用制品声明值（未声明时采用部署配置），并生成 `HOST`、`PORT` 和 Serv 的对应细项。本机 `.env` 中的回环地址与开发端口继续用于本地运行。修改容器端口时更新制品与部署布局后重新部署。
 
-后端使用服务器 `<部署目录>/config/.env.runtime`，每次发布还会在该版本的目录里保存一份运行文件。用服务器的文件权限保护其中的凭据，容器以只读方式挂载配置目录。修改前先备份，改完重启后检查健康接口和一条受影响的业务请求。读文件或配置校验失败时，恢复备份后再重启。运行中的容器不会持续监听该文件。
+每次发布还会在该版本的目录里保存一份运行文件。用服务器的文件权限保护其中的凭据。修改前先备份，改完重启后检查健康接口和一条受影响的业务请求。读文件或配置校验失败时，恢复备份后再重启。运行中的容器不会持续监听该文件。
 
 归档同名文件是本次部署的输入。外部 PostgreSQL 密码来自打包源环境，包含主应用的发布会用新包值定稿。Hai 随包运行的 PostgreSQL 使用服务器 `managed-secrets.env`，受管状态同时用于生成应用连接和镜像原生变量。只有 Compose 引用的中间件使用 `.hai/middleware-runtime.env`。
 

@@ -20,6 +20,8 @@
 | `_runner.yml` | 本機の既定は `nodeId: agent-local`、`executor: true`、`engine: podman`、`environments: []` です。固定したイメージ、機能、ネットワーク、上限を登録します。本番では再起動後も同じ一意のノード ID を使い、Web 専用ノードは `executor: false` にします。 [Runner](runner.ja.md) |
 | `_agent.yml` | アプリ独自の設定です。`HAI_AGENT` の JSON または対応する `HAI_AGENT_*` で上書きします。タスクのモデル、権限、セッション設定は [タスク設定](../function/agent.ja.md#task-settings) を参照してください。 |
 
+`apps/agent/.env.dev.local` に `HAI_AGENT_WORKBENCH_TOOLS=false` を設定して再起動すると、成果物の設定を維持したままツールを無効にできます。`HAI_AGENT_WORKBENCH_ENVIRONMENTS='{"documents":"docs-offline"}'` で Runner に登録済みの環境を選びます。JSON は対応表全体を置き換えるため、残したい他の設定も含めてください。
+
 <a id="workspace-settings"></a>
 
 ## ワークベンチの設定項目

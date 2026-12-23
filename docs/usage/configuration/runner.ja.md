@@ -41,6 +41,15 @@ if (!started.success) {
 
 Core の環境変数による上書きを使うと、`HAI_RUNNER` で設定オブジェクト全体を指定でき、`HAI_RUNNER_EXECUTOR` などの変数で個別の項目を設定できます。Core は上書きを適用してから YAML に残ったプレースホルダーを展開し、スキーマで検証します。dotenv ファイルを読み込む場合の優先順位は、高い順にプロセス環境、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env` です。ファイルや環境変数を変更したときは、対象サービスを再起動して Runner を初期化し直します。 [環境変数の読み込みと上書き（中国語）](runtime.ja.md#sources)
 
+ローカル開発では次の行を `apps/agent/.env.dev.local` に記入して Agent を再起動します。通常ジョブの同時実行上限は 2 件、リースは 15 秒になります。`capacity` の既定値はオブジェクト全体に適用されます。YAML にこの設定がないときに `HAI_RUNNER_CAPACITY_MEMORYMIB` だけを指定すると、CPU、プロセス数、一時領域が欠けて検証に失敗します。次の例では全項目を渡してからメモリを 2048 MiB に変更します。環境を追加するときは `HAI_RUNNER_ENVIRONMENTS` に JSON 配列全体を指定します。
+
+```dotenv
+HAI_RUNNER_MAXRUNNING=2
+HAI_RUNNER_LEASEMS=15000
+HAI_RUNNER_CAPACITY='{"cpu":4,"memoryMiB":4096,"pids":512,"scratchMiB":2048}'
+HAI_RUNNER_CAPACITY_MEMORYMIB=2048
+```
+
 <a id="configuration-fields"></a>
 
 ## 設定一覧
