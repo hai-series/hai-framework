@@ -639,6 +639,8 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await expect(page.getByTestId('audit-page')).toBeVisible()
   const auditPage = page.getByTestId('audit-page')
   const timeHeader = auditPage.locator('th[aria-sort]').first()
+  // 表头先于首批数据可用，等首行就绪后再监听排序响应，避免把首次加载当成排序完成。
+  await expect(auditPage.locator('tbody tr').first().getByRole('button').first()).toBeVisible()
   const sortedAudit = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/audit/list'))
   await timeHeader.getByRole('button').click()
   await sortedAudit
