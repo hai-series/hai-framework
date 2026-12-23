@@ -122,3 +122,35 @@ describe('userProfile avatar policy', () => {
     }
   })
 })
+
+it.each([undefined, '/profile/photo'])('头像地址交给上传回调，保留原单参数调用 %s', async (avatarUploadUrl) => {
+  const target = document.createElement('div')
+  const onavatarchange = vi.fn()
+  const component = mount(UserProfile, {
+    target,
+    props: {
+      fields: ['avatar'],
+      editable: true,
+      alwaysEditable: true,
+      avatarUploadUrl,
+      onavatarchange,
+    },
+  })
+  try {
+    flushSync()
+    const file = new File(['image'], 'test.png', { type: 'image/png' })
+    const input = target.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(input, 'files', {
+      value: [file],
+    })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(onavatarchange.mock.calls).toEqual([
+      avatarUploadUrl
+        ? [file, avatarUploadUrl]
+        : [file],
+    ])
+  }
+  finally {
+    await unmount(component)
+  }
+})

@@ -50,6 +50,7 @@
       'phone',
     ],
     fieldConstraints = {},
+    avatarUploadUrl,
     avatarAccept = 'image/*',
     avatarHint,
     class: className = '',
@@ -187,7 +188,10 @@
   function handleAvatarChange(e: Event & { currentTarget: HTMLInputElement }) {
     const file = e.currentTarget.files?.[0]
     if (file) {
-      onavatarchange?.(file)
+      if (avatarUploadUrl !== undefined)
+        onavatarchange?.(file, avatarUploadUrl)
+      else
+        onavatarchange?.(file)
       e.currentTarget.value = ''
     }
   }

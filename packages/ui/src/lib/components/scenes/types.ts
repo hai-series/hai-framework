@@ -659,7 +659,7 @@ export interface UserProfileProps extends FormLayoutOptions, DataAttributes {
   fields?: UserProfileField[]
   /** 按业务规则声明字段的原生约束，复用控件失焦校验。 */
   fieldConstraints?: Partial<Record<Exclude<UserProfileField, 'avatar'>, Pick<InputProps, 'required' | 'minlength' | 'maxlength' | 'pattern' | 'validationMessage'>>>
-  /** 头像上传地址 */
+  /** 提供给头像回调的上传地址，组件不主动上传。 */
   avatarUploadUrl?: string
   /** 文件选择器允许的头像类型；最终校验由业务上传服务负责。 */
   avatarAccept?: string
@@ -672,7 +672,7 @@ export interface UserProfileProps extends FormLayoutOptions, DataAttributes {
   /** 保存事件；只有 true 表示成功并退出编辑，false 保留编辑器与草稿。 */
   onsubmit?: (data: UserProfileSubmitData) => boolean | Promise<boolean>
   /** 头像变更事件 */
-  onavatarchange?: (file: File) => void | Promise<void>
+  onavatarchange?: (file: File, avatarUploadUrl?: string) => void | Promise<void>
 }
 
 // ─── Storage 相关类型 ───
