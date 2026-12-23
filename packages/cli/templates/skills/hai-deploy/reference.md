@@ -2,6 +2,8 @@
 
 ## 只读计划
 
+使用模块接口时，`deploy.config` 提供独立快照。需要修改部署目标时使用新的配置调用 `deploy.init()`。
+
 `hai deploy --env prod --plan` 使用已有制品校验工程根、服务目录、项目/环境、构建版本、配置来源、保留范围和恢复目录。它不构建、不创建凭据、不改变目标。只有需要远端证据时才加 `--inspect-remote`，以 SSH 读取 `current` 及成功发布目录，区分 verified、missing、unavailable 与未检查。计划失败时保留诊断。容器实际名称与 Compose 管理的服务分开，逻辑卷键不等于引擎卷名。
 
 ## 容器交付

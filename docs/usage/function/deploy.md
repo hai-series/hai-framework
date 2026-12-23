@@ -67,6 +67,8 @@ process.stdout.write(JSON.stringify(scanned.data.requiredServices) + '\n')
 | `deploy.isInitialized` | 检查当前是否已有可用工作流 | 只读属性 | `boolean` | `if (deploy.isInitialized) { /* ... */ }` |
 | `deploy.close()` | 清除当前工作流 | 无参数。完成在途操作后调用 | `Promise<void>`。已经开始的操作各自完成 | `await deploy.close()` |
 
+`deploy.config` 是独立的配置快照。修改嵌套的端口或服务参数不会改变当前部署目标，切换目标请用新配置调用 `deploy.init()`。
+
 #### 场景：在不连接服务器时核对 SDK 目标
 
 下面为订单项目校验仅打离线包需要的目标。来自配置向导的 `input` 可作为待验证的对象传入。Docker 初始化此例无需 SSH。配置了真实云账号的 `init()` 可访问对应平台。

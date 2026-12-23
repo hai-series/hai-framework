@@ -319,7 +319,7 @@ export const deploy: DeployFunctions = {
   },
 
   get config(): DeployConfig | null {
-    return current?.config ?? null
+    return structuredClone(current?.config ?? null)
   },
 
   get isInitialized(): boolean {

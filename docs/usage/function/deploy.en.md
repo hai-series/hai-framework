@@ -60,6 +60,8 @@ In a workspace, Deploy scans the service directory for dependencies and configur
 | `deploy.isInitialized` | Check whether the workflow is available | Read-only property | `boolean` | `if (deploy.isInitialized) { /* ... */ }` |
 | `deploy.close()` | Clear the active workflow | No arguments. Call when in-flight work is complete | `Promise<void>`. Started operations complete independently | `await deploy.close()` |
 
+`deploy.config` is an independent snapshot. Editing nested ports or service settings leaves the deployment target unchanged. Pass new settings to `deploy.init()` to switch targets.
+
 #### Scenario: Check an SDK target without reaching a server
 
 This checks the settings for an offline orders bundle. Pass the candidate `input` from the configuration wizard. The Docker configuration in this example can initialize without SSH. With cloud accounts configured, `init()` can reach those services.

@@ -84,6 +84,12 @@ describe('deploy singleton', () => {
       expect(result.success).toBe(true)
       expect(deploy.isInitialized).toBe(true)
       expect(deploy.config?.provider.type).toBe('docker-ssh')
+      const snapshot = deploy.config?.provider
+      if (snapshot?.type === 'docker-ssh' && snapshot.expose.type === 'port')
+        snapshot.expose.hostPort = 9999
+      expect(deploy.config?.provider).toMatchObject({
+        expose: { hostPort: 18080 },
+      })
       // 未发起任何网络请求（容器 Provider 在部署时才连接远程）
       expect(mockFetch).not.toHaveBeenCalled()
 
