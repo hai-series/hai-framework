@@ -131,13 +131,16 @@ SQLite 文本主键需显式设 `notNull: true`。对已有表可用 `PRAGMA tab
 
 `reldb.prepareSchema(key, prepare)` 在 SQLite、PostgreSQL 和 MySQL 上均可调用。PostgreSQL 按共同键加事务锁，回调内的 `ddl` 和 `sql` 在同一连接执行，失败时回滚。重复准备部分索引时会核对已有定义，定义不符或无法校验时报错，需要显式迁移。校验已有部分索引的谓词需要创建临时表的权限。SQLite 和 MySQL 直接运行回调并遵循各自的 DDL 规则，`key` 不参与加锁。
 
-**ReldbTableDef**（列名到列定义的映射）：
+用公开的 `ReldbTableDef` 描述表。短字段适合做键，允许超过 255 字符的正文、提示词或序列化文本用 `LONGTEXT`。
 
-```typescript
+```ts
+import type { ReldbTableDef } from '@h-ai/reldb'
+
 const columns: ReldbTableDef = {
   id: { type: 'INTEGER', primaryKey: true, autoIncrement: true },
   name: { type: 'TEXT', notNull: true },
   email: { type: 'TEXT', unique: true },
+  message: { type: 'LONGTEXT', notNull: true },
   score: { type: 'REAL', defaultValue: 0 },
   active: { type: 'BOOLEAN' },
   metadata: { type: 'JSON' },
@@ -145,25 +148,12 @@ const columns: ReldbTableDef = {
 }
 ```
 
-**ReldbColumnDef**（列类型与约束）：
-
-```typescript
-interface ReldbColumnDef {
-  type: 'TEXT' | 'INTEGER' | 'BIGINT' | 'REAL' | 'BLOB' | 'BOOLEAN' | 'TIMESTAMP' | 'JSON'
-  primaryKey?: boolean
-  autoIncrement?: boolean
-  notNull?: boolean
-  unique?: boolean
-  defaultValue?: string | number | boolean | null
-  references?: { table: string, column: string, onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT' | 'NO ACTION', onUpdate?: '...' }
-}
-```
-
-**跨数据库类型映射**：
+列定义使用包导出的 `ReldbColumnDef`。外键的 `references` 指定 `table`、`column`，`onUpdate` 和 `onDelete` 均可选 `CASCADE`、`SET NULL`、`RESTRICT` 或 `NO ACTION`。
 
 | 类型      | SQLite  | PostgreSQL       | MySQL        |
 | --------- | ------- | ---------------- | ------------ |
 | TEXT      | TEXT    | TEXT             | VARCHAR(255) |
+| LONGTEXT  | TEXT    | TEXT             | LONGTEXT     |
 | INTEGER   | INTEGER | INTEGER/BIGSERIAL | INT/BIGINT   |
 | BIGINT    | INTEGER（64 位） | BIGINT | BIGINT |
 | REAL      | REAL    | DOUBLE PRECISION | DOUBLE       |
@@ -172,11 +162,17 @@ interface ReldbColumnDef {
 | TIMESTAMP | INTEGER | TIMESTAMP        | DATETIME     |
 | JSON      | TEXT    | JSONB            | JSON         |
 
-> MySQL 将 TEXT 映射为 VARCHAR(255) 以支持索引和 UNIQUE 约束。INTEGER + autoIncrement 在 MySQL 映射为 BIGINT。
+MySQL 将 `TEXT` 映射为 `VARCHAR(255)` 以支持索引和唯一约束。将长正文与检索键分列。已有表需先备份并显式扩列，重复调用 `createTable` 不会改变旧列宽。验证 255、256 字符和最长合法内容均可原样写入和读回。
 
 Unix 毫秒使用 BIGINT，不能使用 PostgreSQL/MySQL 的普通 INTEGER。原始 SQL/CRUD 与 BaseReldbCrudRepository 的 BIGINT 保留 driver 的 number/string/bigint 类型；业务需要 number 时须在读取边界校验非负整数和 Number.isSafeInteger，拒绝精度丢失。TIMESTAMP 经 BaseReldbCrudRepository 映射为 Date。
 
 原始 `sql.query<T>` / `queryPage<T>` 的泛型只声明类型，不执行字段/日期/JSON 转换；JOIN 等自定义查询须自行加引号保留别名大小写，并在仓库边界映射驱动值。基类读取将 SQL NULL 映射为 undefined、JSON 解析为对象；若业务公开契约要求 null 或 JSON 字符串，仓库需显式归一化。
+
+#### 验证列宽、时间和旧表
+
+- 从业务允许的最大输入追到最终落库值。正文、标签和通知参数按实际编码或 JSON 序列化后的长度验证，包含引号、转义和多字节内容。通过真实写入和查询入口比较完整值，超出业务上限的请求应在写入前被拒绝。
+- 用目标驱动回读时间并检查页面显示和排序。兼容旧数字文本的场景要带旧记录。比较查询区间时先解析为同一单位的时间值，用同一秒内相差 500 毫秒、带不同时区偏移的等价时刻验证边界。
+- 表结构变更分别验证空库建表和含旧数据的副本升级。核对行数、最长值、索引、旧记录顺序及新写入。明确停写、备份、恢复条件，回退到更窄类型前先核对新增数据能否容纳。
 
 ### SQL — `reldb.sql`
 

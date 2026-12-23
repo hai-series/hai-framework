@@ -36,6 +36,8 @@ PostgreSQL `schema` — A provisioned schema. Omit to keep the connection defaul
 
 ## Data Structures
 
+Use `TEXT` for short keys, `LONGTEXT` for message bodies and `BIGINT` for epoch milliseconds. Change existing column types explicitly.
+
 The module creates no database tables of its own.
 
 See the [data reference](../../docs/usage/data/reldb.en.md) for connection pools, application tables, DDL conventions and transaction state.
@@ -45,6 +47,9 @@ See the [data reference](../../docs/usage/data/reldb.en.md) for connection pools
 Run these commands from the repository root.
 
 ```bash
+pnpm --filter @h-ai/reldb typecheck
+pnpm --filter @h-ai/reldb lint
+pnpm --filter @h-ai/reldb build
 pnpm --filter @h-ai/reldb test
 ```
 

@@ -343,6 +343,8 @@ export function createMysqlProvider(): ReldbProvider {
     switch (def.type) {
       case 'TEXT':
         return 'VARCHAR(255)'
+      case 'LONGTEXT':
+        return 'LONGTEXT'
       case 'INTEGER':
         return def.autoIncrement ? 'BIGINT' : 'INT'
       case 'BIGINT':

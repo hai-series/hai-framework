@@ -36,6 +36,8 @@ PostgreSQL `schema` — 作成済みのスキーマ。省略時は接続の既�
 
 ## データ構造
 
+短いキーは `TEXT`、本文は `LONGTEXT`、Unix 時刻のミリ秒は `BIGINT` で保存します。既存列の型は別途変更します。
+
 モジュール独自のデータベーステーブルは作成しません。
 
 接続プール、アプリテーブル、DDL の規約、トランザクション状態については[データ構造](../../docs/usage/data/reldb.ja.md)を参照してください。
@@ -45,6 +47,9 @@ PostgreSQL `schema` — 作成済みのスキーマ。省略時は接続の既�
 リポジトリのルートで実行します。
 
 ```bash
+pnpm --filter @h-ai/reldb typecheck
+pnpm --filter @h-ai/reldb lint
+pnpm --filter @h-ai/reldb build
 pnpm --filter @h-ai/reldb test
 ```
 

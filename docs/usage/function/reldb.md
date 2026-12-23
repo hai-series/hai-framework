@@ -197,7 +197,7 @@ SQLite 新建文本主键列时显式写 `notNull: true`，以拒绝空值。已
 
 | 字段 | 类型 | 必填与默认 | 用途及生效条件 |
 | --- | --- | --- | --- |
-| `ReldbColumnDef.type` | `ColumnType` | 必填 | 数据库无关的列类型，如 TEXT、INTEGER、BIGINT 或 JSON。 |
+| `ReldbColumnDef.type` | `ColumnType` | 必填 | 可选 `TEXT`, `LONGTEXT`, `INTEGER`, `BIGINT`, `REAL`, `BLOB`, `BOOLEAN`, `TIMESTAMP`, `JSON`。 |
 | `ReldbColumnDef.primaryKey / autoIncrement` | `boolean` | `false` | 分别标记主键与自增，自增只在主键上生效。 |
 | `ReldbColumnDef.notNull / unique` | `boolean` | `false` | 分别限制空值和重复值。 |
 | `ReldbColumnDef.defaultValue` | `string \| number \| boolean \| null` | 可省略 | 插入时未指定该列时使用的数据库默认值。 |
@@ -205,6 +205,8 @@ SQLite 新建文本主键列时显式写 `notNull: true`，以拒绝空值。已
 | `ReldbIndexDef.columns` | `string[]` | 必填 | 索引列名列表，保持列顺序。 |
 | `ReldbIndexDef.unique` | `boolean` | `false` | 禁止已索引的键值组合重复。 |
 | `ReldbIndexDef.where` | `string` | 可省略 | 支持部分索引的后端用可信静态 SQL 条件缩小索引范围。 |
+
+短键使用 `TEXT`，在 MySQL 中对应 `VARCHAR(255)`。长正文、提示词和序列化文本使用 `LONGTEXT`，在 SQLite 和 PostgreSQL 中对应 `TEXT`，在 MySQL 中对应 `LONGTEXT`。把需要索引的键和正文分列。毫秒时间戳用 `BIGINT`，原生查询可能返回数字、数字字符串或 bigint，转换后须检查 `Number.isSafeInteger`。
 
 例如列映射 `{ id: { type: "TEXT", primaryKey: true }, paid: { type: "BOOLEAN", defaultValue: false } }` 建立文本主键与付款标记。插入时省略 `paid` 会采用 `false`。
 

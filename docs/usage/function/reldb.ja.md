@@ -177,7 +177,7 @@ MySQL の `addColumn()` は、列と `references` で指定した外部キー制
 
 | フィールド | 型 | 必須と既定値 | 用途と適用条件 |
 | --- | --- | --- | --- |
-| `ReldbColumnDef.type` | `ColumnType` | 必須 | TEXT、INTEGER、BIGINT、JSON などのポータブルな列型。 |
+| `ReldbColumnDef.type` | `ColumnType` | 必須 | 指定可能な値は `TEXT`, `LONGTEXT`, `INTEGER`, `BIGINT`, `REAL`, `BLOB`, `BOOLEAN`, `TIMESTAMP`, `JSON` です。 |
 | `ReldbColumnDef.primaryKey / autoIncrement` | `boolean` | `false` | 主キーと自動採番を指定。自動採番は主キーだけに適用。 |
 | `ReldbColumnDef.notNull / unique` | `boolean` | `false` | NULL と重複をそれぞれ制限。 |
 | `ReldbColumnDef.defaultValue` | `string \| number \| boolean \| null` | 任意 | 挿入時に列を省略した場合のデータベース既定値。 |
@@ -185,6 +185,8 @@ MySQL の `addColumn()` は、列と `references` で指定した外部キー制
 | `ReldbIndexDef.columns` | `string[]` | 必須 | インデックス列名の順序付き一覧。 |
 | `ReldbIndexDef.unique` | `boolean` | `false` | インデックスキーの組み合わせの重複を禁止。 |
 | `ReldbIndexDef.where` | `string` | 任意 | 対応するバックエンドで部分インデックスの対象を絞る信頼できる静的 SQL 条件。 |
+
+短いキーには `TEXT` を使用します。MySQL では `VARCHAR(255)` です。本文、プロンプト、シリアライズした文字列には `LONGTEXT` を使います。SQLite と PostgreSQL では `TEXT`、MySQL では `LONGTEXT` になります。索引を付けるキーは本文と分けてください。ミリ秒は `BIGINT` で保存します。取得値は数値、数字の文字列、bigint のいずれかなので、変換後に `Number.isSafeInteger` で確認します。
 
 例えば `{ id: { type: "TEXT", primaryKey: true }, paid: { type: "BOOLEAN", defaultValue: false } }` は文字列の主キーと支払いフラグを定義し、挿入で `paid` を省略すると `false` が入ります。
 

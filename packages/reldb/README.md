@@ -40,6 +40,8 @@ PostgreSQL `schema` — 预建的业务 schema，未指定时沿用连接默认�
 
 ## 数据结构
 
+短键用 `TEXT`，长正文用 `LONGTEXT`，Unix 毫秒用 `BIGINT`。已有表需要显式变更列类型。
+
 模块没有自建数据库表。
 
 查看[数据结构](../../docs/usage/data/reldb.md)，了解连接池、应用表、DDL 约定与事务状态。
@@ -49,6 +51,9 @@ PostgreSQL `schema` — 预建的业务 schema，未指定时沿用连接默认�
 在仓库根目录执行。
 
 ```bash
+pnpm --filter @h-ai/reldb typecheck
+pnpm --filter @h-ai/reldb lint
+pnpm --filter @h-ai/reldb build
 pnpm --filter @h-ai/reldb test
 ```
 

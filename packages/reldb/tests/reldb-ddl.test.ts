@@ -179,6 +179,22 @@ describe('reldb.ddl', () => {
       expect(dup.success).toBe(false)
     })
 
+    it(`${options.label}: LONGTEXT 完整保存超过 64 KiB 的正文，短键仍可设唯一约束`, async () => {
+      const table = await reldb.ddl.createTable('long_messages', {
+        code: { type: 'TEXT', unique: true, notNull: true },
+        body: { type: 'LONGTEXT', notNull: true },
+      })
+      expect(table.success).toBe(true)
+      const body = '文'.repeat(24000)
+      const saved = await reldb.sql.execute('INSERT INTO long_messages (code, body) VALUES (?, ?)', ['msg', body])
+      expect(saved.success).toBe(true)
+      const read = await reldb.sql.get('SELECT body FROM long_messages WHERE code=?', ['msg'])
+      expect(read).toEqual({
+        success: true,
+        data: { body },
+      })
+    })
+
     it(`${options.label}: BIGINT 应支持 Unix 毫秒时间戳`, async () => {
       await reldb.ddl.dropTable('timestamp_values', true)
       const createTable = await reldb.ddl.createTable('timestamp_values', {

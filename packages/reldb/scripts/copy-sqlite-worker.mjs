@@ -7,6 +7,7 @@
 
 import { copyFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
@@ -18,4 +19,4 @@ const dest = join(packageDir, 'dist/providers/sqlite/reldb-sqlite-worker.mjs')
 await mkdir(dirname(dest), { recursive: true })
 await copyFile(src, dest)
 
-console.log(`[reldb] copied sqlite worker → ${dest}`)
+process.stdout.write(`[reldb] copied sqlite worker → ${dest}\n`)

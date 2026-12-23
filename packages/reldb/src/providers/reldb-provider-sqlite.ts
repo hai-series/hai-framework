@@ -166,6 +166,7 @@ export function createSqliteProvider(): ReldbProvider {
   function mapSqliteType(def: ReldbColumnDef): string {
     switch (def.type) {
       case 'TEXT':
+      case 'LONGTEXT':
       case 'JSON':
         return 'TEXT'
       case 'INTEGER':

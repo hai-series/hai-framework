@@ -278,6 +278,7 @@ export function createPostgresProvider(): ReldbProvider {
   function mapPgType(def: ReldbColumnDef): string {
     switch (def.type) {
       case 'TEXT':
+      case 'LONGTEXT':
         return 'TEXT'
       case 'INTEGER':
         return def.autoIncrement ? 'BIGSERIAL' : 'INTEGER'

@@ -173,7 +173,7 @@ Use `notNull: true` on a new SQLite text primary key to reject null values. For 
 
 | Field | Type | Required and default | Purpose and when it applies |
 | --- | --- | --- | --- |
-| `ReldbColumnDef.type` | `ColumnType` | Required | Portable column type such as TEXT, INTEGER, BIGINT or JSON. |
+| `ReldbColumnDef.type` | `ColumnType` | Required | Allowed values `TEXT`, `LONGTEXT`, `INTEGER`, `BIGINT`, `REAL`, `BLOB`, `BOOLEAN`, `TIMESTAMP`, `JSON`. |
 | `ReldbColumnDef.primaryKey / autoIncrement` | `boolean` | `false` | Mark a primary key and auto-increment respectively. Auto-increment applies to primary keys only. |
 | `ReldbColumnDef.notNull / unique` | `boolean` | `false` | Restrict null and duplicate values respectively. |
 | `ReldbColumnDef.defaultValue` | `string \| number \| boolean \| null` | Optional | Database default when an insert omits the column. |
@@ -181,6 +181,8 @@ Use `notNull: true` on a new SQLite text primary key to reject null values. For 
 | `ReldbIndexDef.columns` | `string[]` | Required | Ordered list of index column names. |
 | `ReldbIndexDef.unique` | `boolean` | `false` | Disallow duplicate indexed key combinations. |
 | `ReldbIndexDef.where` | `string` | Optional | Trusted static SQL condition to restrict a partial index on supporting backends. |
+
+Use `TEXT` for short keys. MySQL maps it to `VARCHAR(255)`. Use `LONGTEXT` for bodies, prompts and serialized text. It maps to `TEXT` on SQLite and PostgreSQL and to `LONGTEXT` on MySQL. Keep indexed keys separate. Store epoch milliseconds in `BIGINT`. Raw queries may return a number, numeric string or bigint. Check `Number.isSafeInteger` after conversion.
 
 For example, `{ id: { type: "TEXT", primaryKey: true }, paid: { type: "BOOLEAN", defaultValue: false } }` defines a text primary key and payment flag. Inserts omitting `paid` use `false`.
 
