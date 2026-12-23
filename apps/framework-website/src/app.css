@@ -920,7 +920,7 @@ body:has(.home-shell) .header-inner {
   .main-nav {
     order: 3;
     flex-wrap: wrap;
-    gap: .45rem .8rem;
+    gap: 0.45rem 0.8rem;
     width: 100%;
     justify-content: center;
   }
