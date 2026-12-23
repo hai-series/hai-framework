@@ -917,7 +917,7 @@ export interface ReachFunctions extends SendOperations {
   /** 模板注册表 */
   readonly template: ReachTemplateRegistry
   /**
-   * 关闭连接并释放资源
+   * 关闭连接并释放资源。渠道关闭失败时拒绝，下一次关闭只重试未释放的渠道。
    *
    * @example
    * ```ts

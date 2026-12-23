@@ -75,6 +75,8 @@ Run the remaining examples on the server. Pass the [Reach configuration](../conf
 | `reach.config` | Read the current redacted configuration | None | `ReachConfig \| null` | `reach.config` |
 | `reach.send(message)` | Send a message or enqueue it durably | Required `message: ReachMessage` supplies recipient and content. See [message fields](#reach-message-fields). | `Promise<HaiResult<SendResult>>` · [Returned IDs](#reach-send-result) | `await reach.send(message)` |
 
+Failed configuration, hook or dependency checks leave the active instance in place. If `reach.close()` rejects, another close or a valid initialization retries only providers still awaiting cleanup. Use the logged `queueId` and trace ID to reconcile a failed state update before resending.
+
 <a id="reach-message-fields"></a>
 
 ##### Message fields (`ReachMessage`)

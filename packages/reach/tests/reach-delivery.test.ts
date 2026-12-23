@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { createServer as createSmtpServer } from 'node:net'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -131,6 +132,41 @@ afterEach(async () => {
 })
 
 describe('delivery ownership and external effects', { concurrent: false }, () => {
+  it('队列扫描锁释放返回失败时记录错误编号和追踪编号', async () => {
+    expect((await cache.init({ type: 'memory' })).success).toBe(true)
+    const release = vi.spyOn(cache.lock, 'release').mockResolvedValueOnce(core.err({
+      code: 'test:release',
+      message: 'offline',
+      traceId: 'lock-01',
+    }))
+    const observer = vi.fn()
+    const stop = core.logger.observe(observer)
+    try {
+      vi.spyOn(Date.prototype, 'getHours').mockReturnValue(12)
+      expect((await reach.init({
+        providers: [
+          { name: 'job', type: 'console' },
+        ],
+        dnd: {
+          enabled: true,
+          strategy: 'delay',
+          start: '22:00',
+          end: '08:00',
+        },
+      })).success).toBe(true)
+      await vi.waitFor(() => expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+        level: 'warn',
+        context: expect.objectContaining({ errorCode: 'test:release', traceId: 'lock-01' }),
+      })))
+    }
+    finally {
+      stop()
+      release.mockRestore()
+      await reach.close()
+      await cache.close()
+    }
+  })
+
   it.each(['关闭', '进入免打扰'] as const)('%s期间允许已开始的投递提交，但不领取下一条', async (boundary) => {
     const started = deferred<void>()
     const respond = deferred<void>()
@@ -467,6 +503,64 @@ describe('delivery ownership and external effects', { concurrent: false }, () =>
     expect(effects).toBe(1)
     expect((await repository.releaseClaim(row.id, 'old')).success).toBe(false)
     expect(await repository.claimPendingBatch('third')).toMatchObject({ success: true, data: [] })
+  })
+
+  it('支持幂等的渠道拒绝投递时，写回失败不会替代投递错误', async () => {
+    const row = await queued('rejected')
+    const provider = await api('http://127.0.0.1:1')
+    const send = vi.spyOn(provider, 'send').mockResolvedValue(core.err(HaiReachError.DELIVERY_REJECTED, 'rejected'))
+    const save = vi.spyOn(repository, 'failClaim').mockResolvedValue(core.err({
+      code: 'test:save',
+      message: 'save failed',
+      traceId: 'save-02',
+    }))
+    const observer = vi.fn()
+    const stop = core.logger.observe(observer)
+    try {
+      expect(await deliverClaimedMessage(row, 'rejected', provider, repository)).toMatchObject({
+        success: false,
+        error: {
+          code: HaiReachError.SEND_FAILED.code,
+          cause: { code: HaiReachError.DELIVERY_REJECTED.code },
+        },
+      })
+      expect(send).toHaveBeenCalledOnce()
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+        level: 'warn',
+        context: expect.objectContaining({ queueId: row.queueId, errorCode: 'test:save', traceId: 'save-02' }),
+      }))
+    }
+    finally {
+      stop()
+      save.mockRestore()
+      send.mockRestore()
+    }
+  })
+
+  it('状态写回失败时保留原始投递错误，记录队列和追踪编号', async () => {
+    const row = await queued('offline')
+    const provider = createApiProvider()
+    const save = vi.spyOn(repository, 'failClaim').mockResolvedValueOnce(core.err({
+      ...HaiReachError.SEND_FAILED,
+      message: 'save failed',
+      traceId: 'write-123',
+    }))
+    const observer = vi.fn()
+    const stop = core.logger.observe(observer)
+    try {
+      expect(await deliverClaimedMessage(row, 'offline', provider, repository)).toMatchObject({
+        success: false,
+        error: { code: HaiReachError.NOT_INITIALIZED.code },
+      })
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+        level: 'warn',
+        context: expect.objectContaining({ queueId: row.queueId, errorCode: HaiReachError.SEND_FAILED.code, traceId: 'write-123' }),
+      }))
+    }
+    finally {
+      stop()
+      save.mockRestore()
+    }
   })
 
   it('明确尚未开始的未连接 Provider 不会被误标为未知外部副作用', async () => {

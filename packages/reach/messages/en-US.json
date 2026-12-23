@@ -2,6 +2,7 @@
   "reach_sendLogIndexRequired": "The send log table requires a unique index on receipt IDs",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "reach_notInitialized": "Reach module not initialized, call reach.init() first",
+  "reach_closeFailed": "Some delivery providers failed to close. Retry close().",
   "reach_initFailed": "Reach module initialization failed: {error}",
   "reach_unsupportedType": "Unsupported reach type: {type}",
   "reach_sendFailed": "Send failed: {error}",

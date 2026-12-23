@@ -47,6 +47,19 @@ export async function deliverClaimedMessage(
   leaseMs = DEFAULT_LEASE_MS,
   mayStart = () => true,
 ): Promise<HaiResult<void>> {
+  // 状态写回失败不能覆盖原始投递错误，也不能触发非幂等重发。
+  async function recordFailure(operation: 'markUnknown' | 'failClaim', write: () => Promise<HaiResult<void>>) {
+    const context = { queueId: row.queueId, id: row.id, operation }
+    try {
+      const result = await write()
+      if (!result.success)
+        logger.warn('Delivery state write failed', { ...context, errorCode: result.error.code, traceId: result.error.traceId })
+    }
+    catch {
+      logger.warn('Delivery state write threw', context)
+    }
+  }
+
   const returnToQueue = async () => {
     const released = await repo.cancelUnsentClaim(row, owner)
     return released.success
@@ -58,11 +71,11 @@ export async function deliverClaimedMessage(
 
   const retrySafe = provider.supportsIdempotency
   if (!row.queueId || (row.retrySafe && !retrySafe)) {
-    await repo.markUnknown(row.id, owner)
+    await recordFailure('markUnknown', () => repo.markUnknown(row.id, owner))
     return core.err(HaiReachError.SEND_FAILED, reachM('reach_deliveryUnknown'))
   }
   if (!provider.isConnected()) {
-    await repo.failClaim(row, owner, 'provider_unavailable')
+    await recordFailure('failClaim', () => repo.failClaim(row, owner, 'provider_unavailable'))
     return core.err(HaiReachError.NOT_INITIALIZED, reachM('reach_notInitialized'))
   }
 
@@ -84,15 +97,15 @@ export async function deliverClaimedMessage(
   }
   catch (cause) {
     // 坏持久化载荷不会随重试改善；尚未调用外部服务，直接进入死信。
-    await repo.failClaim(row, owner, 'invalid_message', true)
+    await recordFailure('failClaim', () => repo.failClaim(row, owner, 'invalid_message', true))
     return core.err(HaiReachError.SEND_FAILED, reachM('reach_sendRecordSaveFailed'), cause)
   }
 
   const started = await repo.beginDelivery(row.id, owner, retrySafe, leaseMs)
-  if (!mayStart())
-    return returnToQueue()
   if (!started.success)
     return started
+  if (!mayStart())
+    return returnToQueue()
 
   let stopped = false
   let lost = false
@@ -102,8 +115,17 @@ export async function deliverClaimedMessage(
     try {
       const result = await repo.renewClaim(row.id, owner, leaseMs)
       lost = !result.success
+      if (!result.success) {
+        logger.warn('Delivery claim renewal failed', {
+          queueId: row.queueId,
+          id: row.id,
+          errorCode: result.error.code,
+          traceId: result.error.traceId,
+        })
+      }
     }
     catch {
+      logger.warn('Delivery claim renewal threw', { queueId: row.queueId, id: row.id })
       lost = true
     }
     if (!stopped && !lost) {
@@ -134,24 +156,22 @@ export async function deliverClaimedMessage(
 
   if (lost) {
     if (!retrySafe)
-      await repo.markUnknown(row.id, owner)
+      await recordFailure('markUnknown', () => repo.markUnknown(row.id, owner))
     return core.err(HaiReachError.SEND_FAILED, reachM('reach_claimLost'))
   }
   if (outcome.success && outcome.data.success) {
     const marked = await repo.markSent(row.id, owner, outcome.data.messageId)
     if (!marked.success && !retrySafe)
-      await repo.markUnknown(row.id, owner)
+      await recordFailure('markUnknown', () => repo.markUnknown(row.id, owner))
     return marked
   }
   if (!retrySafe) {
-    await repo.markUnknown(row.id, owner)
+    await recordFailure('markUnknown', () => repo.markUnknown(row.id, owner))
     logger.warn('Delivery outcome is unknown; automatic redelivery stopped', { queueId: row.queueId, provider: row.provider })
     return core.err(HaiReachError.SEND_FAILED, reachM('reach_deliveryUnknown'), outcome.success ? undefined : outcome.error)
   }
   // 接收端持久去重时，响应丢失也可以在之后使用同一个 queueId 重试。
   const permanent = !outcome.success && [HaiReachError.DELIVERY_REJECTED.code, HaiReachError.INVALID_RECIPIENT.code].includes(outcome.error.code)
-  const released = await repo.failClaim(row, owner, permanent ? 'permanent_rejection' : 'transient_failure', permanent)
-  if (!released.success)
-    return released
+  await recordFailure('failClaim', () => repo.failClaim(row, owner, permanent ? 'permanent_rejection' : 'transient_failure', permanent))
   return core.err(HaiReachError.SEND_FAILED, reachM('reach_deliveryUnknown'), outcome.success ? undefined : outcome.error)
 }

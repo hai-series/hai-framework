@@ -53,8 +53,6 @@ let templateRegistry: ReachTemplateRegistry = createTemplateRegistry()
 /** 发送日志存储（db 可用时初始化） */
 let sendLogRepo: SendLogRepository | null = null
 
-/** 模板存储（db 可用时初始化） */
-
 /** 初始化进行中标志（防止并发调用） */
 let initInProgress = false
 let initCompletion: Promise<HaiResult<void>> | null = null
@@ -149,18 +147,34 @@ const notInitialized = core.module.createNotInitializedKit(
 
 // ─── 关闭逻辑 ───
 
+// 发布中的渠道与待释放的渠道分离。已成功关闭的资源不再调用 close。
+const pendingClose = new Map<string, ReachProvider>()
+
+async function releaseProviders() {
+  for (const [name, provider] of pendingClose) {
+    try {
+      await provider.close()
+      pendingClose.delete(name)
+    }
+    catch {
+      logger.error('Reach provider close failed', { name })
+    }
+  }
+}
+
 /**
  * 关闭所有 Provider 并释放资源（内部实现）
  */
 async function doClose(): Promise<void> {
-  if (providers.size === 0 && currentConfig === null) {
+  if (!providers.size && !currentConfig && !pendingClose.size) {
     logger.info('Reach module already closed, skipping')
     return
   }
 
   logger.info('Closing reach module')
 
-  const closingProviders = providers
+  for (const [name, provider] of providers)
+    pendingClose.set(name, provider)
   providers = new Map()
   currentConfig = null
   dndConfig = undefined
@@ -168,18 +182,12 @@ async function doClose(): Promise<void> {
   sendLogRepo = null
 
   await stopDndScheduler()
-  for (const [name, provider] of closingProviders.entries()) {
-    try {
-      await provider.close()
-    }
-    catch (error) {
-      logger.error('Provider close failed', { name, error })
-    }
-  }
-
+  await releaseProviders()
   resetSendLogRepoSingleton()
   resetTemplateRepoSingleton()
 
+  if (pendingClose.size)
+    throw new Error(reachM('reach_closeFailed'))
   logger.info('Reach module closed')
 }
 
@@ -189,11 +197,6 @@ async function doClose(): Promise<void> {
  * 实际的初始化逻辑（由 init 包裹并发防护后调用）
  */
 async function doInit(config: ReachConfigInput, options?: ReachInitOptions): Promise<HaiResult<void>> {
-  if (providers.size > 0) {
-    logger.warn('Reach module is already initialized, reinitializing')
-    await doClose()
-  }
-
   logger.info('Initializing reach module')
 
   const parseResult = ReachConfigSchema.safeParse(config)
@@ -220,14 +223,19 @@ async function doInit(config: ReachConfigInput, options?: ReachInitOptions): Pro
   if (parsed.templates?.length && !reldb.isInitialized)
     return core.err(HaiReachError.CONFIG_ERROR, reachM('reach_templatePersistenceRequired'))
 
+  const needsQueue = parsed.dnd?.enabled && parsed.dnd.strategy === 'delay'
+  if (needsQueue && !reldb.isInitialized)
+    return core.err(HaiReachError.CONFIG_ERROR, reachM('reach_dndPersistenceRequired'))
+
   const newProviders = new Map<string, ReachProvider>()
   let published = false
   try {
+    if (currentConfig || pendingClose.size)
+      await doClose()
+
     // delay 队列是可靠发送前置；连接任何 Provider、发布模块状态前先确认表已就绪。
     let requiredQueue: SendLogRepository | null = null
-    if (parsed.dnd?.enabled && parsed.dnd.strategy === 'delay') {
-      if (!reldb.isInitialized)
-        return core.err(HaiReachError.CONFIG_ERROR, reachM('reach_dndPersistenceRequired'))
+    if (needsQueue) {
       const queue = await createSendLogRepository(reldb)
       if (!queue.success)
         return core.err(HaiReachError.CONFIG_ERROR, reachM('reach_dndPersistenceRequired'), queue.error)
@@ -295,15 +303,10 @@ async function doInit(config: ReachConfigInput, options?: ReachInitOptions): Pro
     )
   }
   finally {
-    if (!published) {
-      for (const [name, provider] of newProviders) {
-        try {
-          await provider.close()
-        }
-        catch {
-          logger.error('Candidate provider cleanup failed', { name })
-        }
-      }
+    if (!published && newProviders.size) {
+      for (const [name, provider] of newProviders)
+        pendingClose.set(name, provider)
+      await releaseProviders()
     }
   }
 }

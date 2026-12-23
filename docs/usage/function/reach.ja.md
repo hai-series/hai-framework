@@ -79,6 +79,8 @@ finally {
 | `reach.config` | 機密項目を伏せた現在の設定を取得 | なし | `ReachConfig \| null` | `reach.config` |
 | `reach.send(message)` | 通知を送信・永続キューに追加 | 宛先と内容を含む `message: ReachMessage` が必須。[メッセージ項目](#reach-message-fields)を参照。 | `Promise<HaiResult<SendResult>>` · [返される番号](#reach-send-result) | `await reach.send(message)` |
 
+設定、フック、依存関係の事前検証に失敗すると元のインスタンスを維持します。`reach.close()` が拒否された場合、次の終了処理または検証済みの初期化で未解放の配信先だけを再試行します。状態更新に失敗した場合は再送前にログの `queueId` と追跡番号で照合してください。
+
 <a id="reach-message-fields"></a>
 
 ##### メッセージ項目 (`ReachMessage`)

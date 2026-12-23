@@ -82,6 +82,8 @@ finally {
 | `reach.config` | 读取当前脱敏配置 | 无参数 | `ReachConfig \| null` | `reach.config` |
 | `reach.send(message)` | 发送消息或交给持久队列 | 必填 `message: ReachMessage` 包含收件人和内容，见[消息字段](#reach-message-fields)。 | `Promise<HaiResult<SendResult>>` · [返回的编号](#reach-send-result) | `await reach.send({ template: 'welcome', to: 'user@example.com', vars: { userName: 'Alice' } })` |
 
+配置、渠道钩子或必要依赖未通过预检时保留原实例。若 `reach.close()` 拒绝，后续关闭或通过预检的初始化只会重试未释放的渠道。队列状态写回失败时，用日志中的 `queueId` 和追踪编号核对投递结果，避免重复发送。
+
 <a id="reach-message-fields"></a>
 
 ##### 发送字段 (`ReachMessage`)

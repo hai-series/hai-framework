@@ -370,8 +370,14 @@ async function flushPendingMessages(
         return
       if (!mayStart()) {
         const cancelled = await repo.cancelUnsentClaim(row, flushOwner)
-        if (!cancelled.success)
-          logger.warn('Failed to return unstarted pending message', { id: row.id, errorCode: cancelled.error.code })
+        if (!cancelled.success) {
+          logger.warn('Failed to return unstarted pending message', {
+            queueId: row.queueId,
+            id: row.id,
+            errorCode: cancelled.error.code,
+            traceId: cancelled.error.traceId,
+          })
+        }
         return
       }
 
@@ -379,22 +385,41 @@ async function flushPendingMessages(
       const provider = providers.get(row.provider)
       if (!provider) {
         const releaseResult = await repo.failClaim(row, flushOwner, 'provider_unavailable')
-        if (!releaseResult.success)
-          logger.warn('Failed to release pending message claim', { id: row.id, errorCode: releaseResult.error.code })
+        if (!releaseResult.success) {
+          logger.warn('Failed to release pending message claim', {
+            queueId: row.queueId,
+            id: row.id,
+            errorCode: releaseResult.error.code,
+            traceId: releaseResult.error.traceId,
+          })
+        }
         continue
       }
 
       const sent = await deliverClaimedMessage(row, flushOwner, provider, repo, FLUSH_CLAIM_LOCK_MS, mayStart)
-      if (!sent.success)
-        logger.warn('Pending message delivery did not commit', { id: row.id, errorCode: sent.error.code })
+      if (!sent.success) {
+        logger.warn('Pending message delivery did not commit', {
+          queueId: row.queueId,
+          id: row.id,
+          errorCode: sent.error.code,
+          traceId: sent.error.traceId,
+        })
+      }
     }
   }
   finally {
     // 释放锁
     if (lockOwner) {
-      await cache.lock.release(FLUSH_LOCK_KEY, lockOwner).catch((error: unknown) => {
-        logger.warn('Failed to release flush lock', { error })
-      })
+      try {
+        const released = await cache.lock.release(FLUSH_LOCK_KEY, lockOwner)
+        if (!released.success)
+          logger.warn('Failed to release flush lock', { errorCode: released.error.code, traceId: released.error.traceId })
+        else if (!released.data)
+          logger.debug('Flush lock ownership already expired')
+      }
+      catch {
+        logger.warn('Flush lock release threw')
+      }
     }
   }
 }

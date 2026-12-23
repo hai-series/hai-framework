@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/reach.en.md) fo
 
 ## Features
 
+If a provider fails to close, `reach.close()` rejects. Call it again to retry only outstanding providers.
+
 | Task                            | Entry point                  | Guide                                                   |
 | ------------------------------- | ---------------------------- | ------------------------------------------------------- |
 | Send a notification             | `reach.send`                 | [Usage](../../docs/usage/function/reach.en.md#sending)  |

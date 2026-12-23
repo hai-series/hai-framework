@@ -29,6 +29,34 @@ describe('reach.init', { concurrent: false }, () => {
     expect(reach.config).not.toBeNull()
   })
 
+  it('非法配置保留旧实例，关闭仅重试未释放的渠道', async () => {
+    const first = consoleProviders.createConsoleProvider()
+    const second = consoleProviders.createConsoleProvider()
+    const closed = vi.spyOn(first, 'close')
+    const retry = vi.spyOn(second, 'close').mockRejectedValueOnce(new Error('busy'))
+    vi.spyOn(consoleProviders, 'createConsoleProvider').mockReturnValueOnce(first).mockReturnValueOnce(second)
+    expect((await reach.init({
+      providers: [
+        { name: 'one', type: 'console' },
+        { name: 'two', type: 'console' },
+      ],
+    })).success).toBe(true)
+    expect(await reach.init({ providers: [] })).toMatchObject({
+      success: false,
+      error: { code: HaiReachError.CONFIG_ERROR.code },
+    })
+    expect(reach.isInitialized).toBe(true)
+    expect(closed).not.toHaveBeenCalled()
+    await expect(reach.close()).rejects.toThrow()
+    expect(reach.isInitialized).toBe(false)
+    await Promise.all([
+      reach.close(),
+      reach.close(),
+    ])
+    expect(closed).toHaveBeenCalledOnce()
+    expect(retry).toHaveBeenCalledTimes(2)
+  })
+
   it('多个 provider: init 后应处于已初始化状态', async () => {
     const result = await reach.init({
       providers: [
