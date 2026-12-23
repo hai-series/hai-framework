@@ -41,6 +41,8 @@ export function workspaceCursor(requested: string | undefined, resume: string | 
 }
 
 export async function workspaceStream(scope: RunnerScope, task: string, checkpoint: WorkspaceCheckpoint, requestSignal: AbortSignal) {
+  // 已经取消的信号不会再向新监听器派发 abort，必须在订阅计数增加前退出。
+  requestSignal.throwIfAborted()
   let { receipt, generation, executionToken, sequence, fragment } = checkpoint
   const key = `${owner(scope)}:${task}`
   const shared = states.get(key) ?? { subscribers: 0 }
@@ -81,7 +83,6 @@ export async function workspaceStream(scope: RunnerScope, task: string, checkpoi
 
   let next: Awaited<ReturnType<typeof refresh>> | undefined
   try {
-    signal.throwIfAborted()
     next = await refresh()
   }
   catch (error) {

@@ -57,6 +57,22 @@ function snapshot(status: 'running' | 'succeeded', sequence?: number) {
 describe('workspace event stream', () => {
   beforeEach(() => vi.resetAllMocks())
 
+  it('进入处理前已取消的请求不占用订阅，最后一个读者关闭后重新加载快照', async () => {
+    const open = (signal: AbortSignal) => workspaceStream(scope, 'cancelled', { sequence: 0, fragment: 0 }, signal)
+    vi.mocked(view).mockResolvedValue(snapshot('succeeded'))
+    await expect(open(AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+    expect(view).not.toHaveBeenCalled()
+    const responses = await Promise.all([
+      open(new AbortController().signal),
+      open(new AbortController().signal),
+    ])
+    await Promise.all(responses.map(response => response.text()))
+    expect(view).toHaveBeenCalledOnce()
+    const fresh = await open(new AbortController().signal)
+    await fresh.text()
+    expect(view).toHaveBeenCalledTimes(2)
+  })
+
   it('continues from the received event ID and sends the terminal snapshot', async () => {
     vi.mocked(view).mockResolvedValueOnce(snapshot('running', 7)).mockResolvedValueOnce(snapshot('succeeded'))
     const response = await workspaceStream(scope, 'task', workspaceCursor(`${receipt}:${generation}:1:0`, `${receipt}:${generation}:6:0`), new AbortController().signal)
