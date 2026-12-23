@@ -95,6 +95,8 @@ finally {
 | `audit.isInitialized` | 監査サービスの準備状態を確認 | 読み取り専用プロパティ、引数なし | `boolean` | `audit.isInitialized` |
 | `audit.schedulerPlan` | バックアップとアラートの実行計画を取得 | 引数なしの読み取り専用プロパティ | 定期タスクが有効なら `tasks` と `hooks`、それ以外は `null` | `const plan = audit.schedulerPlan` |
 
+再初期化ではテーブル名、列名、通知先、バックアップの依存関係を先に検証します。検証に失敗した場合も既存の設定は有効です。直ちに停止するには `audit.close()` を呼びます。
+
 #### 利用例：監査サービスの準備
 
 起動中に終了した場合は、開始済みの DB 準備を待ち、その初期化によるサービス公開を取り消します。

@@ -8,6 +8,7 @@
   "audit_sortInvalid": "排序字段或方向无效",
   "audit_schemaLockFailed": "无法获取或释放审计数据库结构锁",
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "audit_databaseRequired": "请先初始化关系数据库",
   "audit_notInitialized": "审计模块尚未初始化，请先调用 audit.init()",
   "audit_initFailed": "审计模块初始化失败：{error}",
   "audit_logFailed": "审计日志记录失败：{error}",

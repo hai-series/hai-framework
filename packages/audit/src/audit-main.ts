@@ -175,13 +175,6 @@ export const audit: AuditFunctions = {
     const isCurrent = () => generation === lifecycleGeneration
 
     try {
-      if (currentRepo) {
-        logger.warn('Audit module is already initialized, reinitializing')
-        await drainCurrentAudit()
-      }
-      if (!isCurrent())
-        return notInitialized.result()
-
       logger.info('Initializing audit module')
 
       const parseResult = AuditInitConfigSchema.safeParse(config ?? {})
@@ -196,6 +189,8 @@ export const audit: AuditFunctions = {
         )
       }
       const parsed = parseResult.data
+      if (!reldb.isInitialized)
+        return core.err(HaiAuditError.CONFIG_ERROR, auditM('audit_databaseRequired'))
       if (parsed.alerts.enabled && (!config?.reach?.isInitialized || parsed.alerts.rules.some(rule => rule.targets.some(target => !config.reach?.config?.providers.some(provider => provider.name === target.provider)))))
         return core.err(HaiAuditError.CONFIG_ERROR, auditM('audit_alertReachRequired'))
       if (parsed.backup.enabled && !config?.storage?.isInitialized)
@@ -214,6 +209,13 @@ export const audit: AuditFunctions = {
           identifierResult.error,
         )
       }
+
+      if (currentRepo) {
+        logger.warn('Audit module is already initialized, reinitializing')
+        await drainCurrentAudit()
+      }
+      if (!isCurrent())
+        return notInitialized.result()
 
       const candidate = new AuditLogRepository({
         userTable: parsed.userTable,

@@ -5,7 +5,7 @@
 SQLite 的 `INTEGER` 与 PostgreSQL/MySQL 的 `BIGINT` 时间列均使用 Unix 毫秒，API 返回 `createdAt: Date`、`details: string | null`（JSON 字符串），缺失的可空字段为 `null`。日期筛选使用毫秒。清理和相对统计使用数据库执行时钟，每天按 24 小时计算。基本字符串筛选精确匹配，包括大小写、重音和末尾空格。`getStats()` 在数量超出安全整数范围时返回 `STATS_FAILED`。
 
 
-`audit.init()` 等待当前表结构、索引和配置对应的触发器就绪。`audit.close()` 等待已开始的工作，取消的初始化不会发布仓库。关闭成功后再关闭共享 RelDB。
+`audit.init()` 等待当前表结构、索引和配置对应的触发器就绪。`audit.close()` 等待已开始的工作，取消的初始化不会发布仓库。关闭成功后再关闭共享 RelDB。替换时会先核对标识符、归档存储及告警渠道，预检失败保留原实例。
 
 ## 运行环境
 

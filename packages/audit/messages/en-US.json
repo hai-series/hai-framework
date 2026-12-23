@@ -8,6 +8,7 @@
   "audit_sortInvalid": "Invalid sort field or direction",
   "audit_schemaLockFailed": "Unable to acquire or release the audit schema lock",
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "audit_databaseRequired": "Initialize the relational database first",
   "audit_notInitialized": "Audit module not initialized, call audit.init() first",
   "audit_initFailed": "Audit module initialization failed: {error}",
   "audit_logFailed": "Failed to record audit log: {error}",

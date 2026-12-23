@@ -96,6 +96,8 @@ finally {
 | `audit.isInitialized` | 检查审计服务是否就绪 | 只读属性，无参数 | `boolean` | `audit.isInitialized` |
 | `audit.schedulerPlan` | 读取自动备份和告警计划 | 只读属性，无参数 | 启用定时任务时返回 `tasks` 和 `hooks`，其余情况返回 `null` | `const plan = audit.schedulerPlan` |
 
+重新初始化时先校验表名、列名、告警渠道和备份依赖。预检失败时原实例仍在运行。若需要立即停用原策略，请显式调用 `audit.close()`。
+
 #### 场景：准备审计服务
 
 启动期间关闭 Audit 时，会等待已开始的数据库准备操作，并取消该次初始化的发布。

@@ -79,6 +79,15 @@ describe('audit.init / audit.close', () => {
 
   // ─── 重新初始化 ───
 
+  it('替换配置失败后仍可使用旧实例', async () => {
+    expect((await audit.init({})).success).toBe(true)
+    expect(await audit.init({ userTable: 'bad table' })).toMatchObject({
+      success: false,
+      error: { code: HaiAuditError.CONFIG_ERROR.code },
+    })
+    expect(audit.isInitialized).toBe(true)
+  })
+
   it('重复 init 应先关闭再重新初始化', async () => {
     await audit.init()
     await audit.log({ action: 'test', resource: 'test' })

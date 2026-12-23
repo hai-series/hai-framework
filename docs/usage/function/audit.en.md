@@ -91,6 +91,8 @@ Follow the [quick start](#quick-start) to open and close the services. Read `aud
 | `audit.isInitialized` | Check whether audit is ready | Read-only property; no arguments | `boolean` | `audit.isInitialized` |
 | `audit.schedulerPlan` | Read the backup and alert schedule | Read-only property with no arguments | The plan contains `tasks` and `hooks` if a scheduled task is enabled, or `null` | `const plan = audit.schedulerPlan` |
 
+Reinitialization checks identifiers, alert channels and backup dependencies first. Failed checks leave the current instance active. Call `audit.close()` to stop the previous policy immediately.
+
 #### Scenario: Prepare audit services
 
 Closing during startup waits for database preparation already underway and prevents that initialization from publishing the service.

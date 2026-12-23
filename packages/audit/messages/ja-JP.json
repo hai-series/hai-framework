@@ -8,6 +8,7 @@
   "audit_sortInvalid": "並べ替え項目または方向が無効です",
   "audit_schemaLockFailed": "監査スキーマロックを取得または解放できません",
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "audit_databaseRequired": "先にリレーショナルデータベースを初期化してください",
   "audit_notInitialized": "監査モジュールが初期化されていません。先にaudit.init()を呼び出してください",
   "audit_initFailed": "監査モジュールの初期化に失敗しました: {error}",
   "audit_logFailed": "監査ログの記録に失敗しました: {error}",
