@@ -107,17 +107,15 @@ export function createAdminProcedures() {
         })
       : result
   }).route('audit.list').permission('audit:read').handle(async ({ input, context }) => {
-    if (input.startDate && input.endDate && input.startDate > input.endDate)
+    const startDate = input.startDate
+      ? new Date(input.startDate)
+      : undefined
+    const endDate = input.endDate
+      ? new Date(input.endDate)
+      : undefined
+    if (startDate && endDate && startDate > endDate)
       return core.err(HaiCommonError.VALIDATION_ERROR, serverM('invalidDateRange', { locale: context.locale }))
-    const result = await audit.list({
-      ...input,
-      startDate: input.startDate
-        ? new Date(input.startDate)
-        : undefined,
-      endDate: input.endDate
-        ? new Date(input.endDate)
-        : undefined,
-    })
+    const result = await audit.list({ ...input, startDate, endDate })
     if (!result.success)
       return result
     const stats = await audit.getStats(7, {

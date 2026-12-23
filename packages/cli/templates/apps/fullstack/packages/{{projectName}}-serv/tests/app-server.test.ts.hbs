@@ -442,6 +442,20 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
       throw new Error(login.error.message)
     const logs = await call<{ items: { action: string, details: string | null }[], total: number }>('/admin/audit/list', { page: 1, pageSize: 100 }, login.data.tokens.accessToken)
     expect(logs.success).toBe(true)
+    const endDate = '2026-01-01T00:00:00.500Z'
+    for (const [startDate, valid] of [
+      ['2026-01-01T00:00:00Z', true],
+      ['2026-01-01T00:00:00.000Z', true],
+      ['2026-01-01T00:00:01Z', false],
+    ] as const) {
+      const result = await call('/admin/audit/list', {
+        page: 1,
+        pageSize: 100,
+        startDate,
+        endDate,
+      }, login.data.tokens.accessToken)
+      expect(result.success).toBe(valid)
+    }
     if (logs.success) {
       expect(logs.data.total).toBeGreaterThan(0)
       expect(JSON.stringify(logs.data)).not.toContain(TEST_PASSWORD)
