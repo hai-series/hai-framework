@@ -228,10 +228,6 @@ export const storage: StorageFunctions = {
     })
 
     try {
-      const cleanup = await closeOwnedProvider()
-      if (!cleanup.success)
-        return cleanup
-
       logger.debug('Initializing storage module')
 
       const parseResult = StorageConfigSchema.safeParse(config)
@@ -250,6 +246,11 @@ export const storage: StorageFunctions = {
         logger.error('Storage initialization requires a shared provider', { code: HaiStorageError.CONFIG_ERROR.code, provider: parsed.type })
         return core.err(HaiStorageError.CONFIG_ERROR, storageM('storage_sharedBackendRequired'))
       }
+
+      // 配置或运行环境不满足约束时，旧实例仍可继续服务。
+      const cleanup = await closeOwnedProvider()
+      if (!cleanup.success)
+        return cleanup
 
       const provider = createProvider(parsed)
       pendingProvider = provider

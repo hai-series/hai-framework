@@ -113,6 +113,8 @@ Local directories and S3 use the same file API; the application owns startup and
 | `storage.init(config)` | Open the selected backend | `config: StorageConfigInput` is required. Set `type` to `local` or `s3`. See [storage configuration](../configuration/storage.en.md) for backend fields and defaults | `void` | `await storage.init(config)` |
 | `storage.close()` | Stop new operations and release the backend | None | `void` | `await storage.close()` |
 
+Configuration and shared backend requirements are checked before replacement. A failed check leaves the current instance available. Call `storage.close()` to retire it immediately. Handle connection failures separately.
+
 #### Scenario: Connect and close
 
 ```ts
@@ -364,6 +366,8 @@ Local and S3 require an integer `maxKeys` from 1 to 1000. Prefixes, delimiters a
 | --- | --- | --- | --- | --- |
 | `storage.dir.list(options?)` | Paginate objects under a prefix | Optional `options: ListOptions` selects key ranges and handles paging. See [list fields](#storage-list-options). | [`ListResult`](../data/storage.en.md#listing-page) | `await storage.dir.list({ prefix: 'backup/' })` |
 | `storage.dir.delete(prefix)` | Delete objects under a prefix | `prefix: string` is required. Matches the start of an object key. An empty string matches all keys | `void` | `await storage.dir.delete('backup/')` |
+
+On failure, `error.ext.deletePrefix.completedPages` counts fully processed pages. `deletedCount` includes confirmed deletions on the failed page. See `error.ext.deleteMany` for that batch. List remaining objects again before retrying if writes may have occurred.
 
 <a id="storage-list-options"></a>
 

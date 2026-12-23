@@ -1,6 +1,6 @@
 /** Local/S3 共用的批量删除与前缀删除。 */
 
-import type { HaiResult } from '@h-ai/core'
+import type { HaiError, HaiResult } from '@h-ai/core'
 import type { DirOperations, FileOperations, StorageDeleteResult, StorageDeleteSummary } from './storage-types.js'
 import { core } from '@h-ai/core'
 import { storageM } from './storage-i18n.js'
@@ -21,23 +21,40 @@ import { HaiStorageError } from './storage-types.js'
  * ```
  */
 export async function deleteStoragePrefix(prefix: string, list: DirOperations['list'], deleteMany: FileOperations['deleteMany']): Promise<HaiResult<void>> {
+  let completedPages = 0
+  let deletedCount = 0
+  // 仅累计已确认的进度，失败当页的明细沿用 deleteMany，避免保留全部对象键。
+  function failure(error: HaiError) {
+    return core.err({
+      ...error,
+      ext: {
+        ...error.ext,
+        deletePrefix: { completedPages, deletedCount },
+      },
+    })
+  }
+
   let continuationToken: string | undefined
   const visited = new Set<string>()
   do {
     const page = await list({ prefix, continuationToken, maxKeys: 1000 })
     if (!page.success)
-      return page
+      return failure(page.error)
     const next = page.data.nextContinuationToken
     // 截断但没有游标会漏删，重复游标会重放删除。处理本页之前先验证翻页回执。
     if (page.data.isTruncated !== Boolean(next) || (next && visited.has(next)))
-      return core.err(HaiStorageError.OPERATION_FAILED, storageM('storage_listPageInvalid'))
+      return failure(core.error.buildHaiErrorInst(HaiStorageError.OPERATION_FAILED, storageM('storage_listPageInvalid')))
     if (next)
       visited.add(next)
     if (page.data.files.length) {
       const deleted = await deleteMany(page.data.files.map(file => file.key))
-      if (!deleted.success)
-        return deleted
+      if (!deleted.success) {
+        deletedCount += deleted.error.ext?.deleteMany?.deletedKeys.length ?? 0
+        return failure(deleted.error)
+      }
+      deletedCount += deleted.data.deletedKeys.length
     }
+    completedPages++
     continuationToken = next
   } while (continuationToken)
   return core.ok(undefined)

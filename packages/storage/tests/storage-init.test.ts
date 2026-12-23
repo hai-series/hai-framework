@@ -21,6 +21,15 @@ afterAll(() => {
 
 describe('storage.init', () => {
   const defineCommon = (label: 'local' | 's3') => {
+    it('非法替换配置保留当前存储', async () => {
+      expect(await storage.init({ type: 'local', root: '' })).toMatchObject({
+        success: false,
+        error: { code: HaiStorageError.CONFIG_ERROR.code },
+      })
+      expect(storage.isInitialized).toBe(true)
+      expect(storage.config?.type).toBe(label)
+    })
+
     it(`${label}: 初始化配置脱敏，关闭后入口受保护，重复关闭幂等`, async () => {
       expect(storage.isInitialized).toBe(true)
       expect(storage.config?.type).toBe(label)

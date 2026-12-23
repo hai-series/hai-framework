@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/storage.en.md) 
 
 ## Features
 
+If prefix deletion fails, `error.ext.deletePrefix` reports completed pages and confirmed deletions.
+
 | Task                        | Entry point              | Guide                                                        |
 | --------------------------- | ------------------------ | ------------------------------------------------------------ |
 | Write by key                | `storage.file.put`       | [Usage](../../docs/usage/function/storage.en.md#files)       |

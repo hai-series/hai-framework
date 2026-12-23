@@ -551,6 +551,7 @@ export interface DirOperations {
    *
    * @param prefix - 对象键前缀，空字符串清空容器内的对象。
    * @returns 删除结果，列举失败或部分删除失败时返回原错误。
+   * @remarks 失败时 error.ext.deletePrefix 含完整页数 completedPages 和已确认数量 deletedCount（含失败页）。当页明细见 ext.deleteMany。
    * @example
    * ```ts
    * import { storage } from '@h-ai/storage'

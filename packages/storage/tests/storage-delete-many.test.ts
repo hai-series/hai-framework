@@ -231,6 +231,55 @@ describe('s3 deleteMany', () => {
     await provider.close()
   })
 
+  it('前缀删除累计已完成的页和失败当页已确认的对象', async () => {
+    const { provider, send } = await s3Provider()
+    try {
+      send.mockResolvedValueOnce({
+        Contents: [
+          { Key: 'tenant/dir/a', Size: 1 },
+        ],
+        IsTruncated: true,
+        NextContinuationToken: 'next',
+      })
+        .mockResolvedValueOnce({
+          Deleted: [
+            { Key: 'tenant/dir/a' },
+          ],
+        })
+        .mockResolvedValueOnce({
+          Contents: [
+            { Key: 'tenant/dir/b', Size: 1 },
+            { Key: 'tenant/dir/c', Size: 1 },
+          ],
+        })
+        .mockResolvedValueOnce({
+          Deleted: [
+            { Key: 'tenant/dir/b' },
+          ],
+          Errors: [
+            { Key: 'tenant/dir/c', Code: 'AccessDenied' },
+          ],
+        })
+      expect(await provider.dir.delete('dir/')).toMatchObject({
+        success: false,
+        error: {
+          ext: {
+            deletePrefix: { completedPages: 1, deletedCount: 2 },
+            deleteMany: {
+              deletedKeys: ['dir/b'],
+              failures: [
+                { key: 'dir/c' },
+              ],
+            },
+          },
+        },
+      })
+    }
+    finally {
+      await provider.close()
+    }
+  })
+
   it('目录删除传播逐项失败，不宣称目录已清空', async () => {
     const { provider, send } = await s3Provider()
     send.mockImplementation(async (command) => {

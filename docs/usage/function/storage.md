@@ -128,6 +128,8 @@ export async function uploadImage(key: string, file: File) {
 | `storage.init(config)` | 准备本地路径或 S3 存储客户端 | 必填 `config: StorageConfigInput`，用 `type` 选择 `local` 或 `s3`。后端字段与默认值见[存储配置](../configuration/storage.md) | `Promise<HaiResult<void>>` | `await storage.init({ type: 'local', root: './data/files' })` |
 | `storage.close()` | 释放存储客户端；已保存的文件仍由原后端持有 | 无 | `Promise<HaiResult<void>>` | `await storage.close()` |
 
+替换配置前会校验配置和共享存储要求。预检失败时原实例仍可用。若要立即停用旧实例，显式调用 `storage.close()`。新连接故障仍需单独处理。
+
 #### 场景：连接与关闭
 
 ```ts
@@ -444,6 +446,8 @@ Local 和 S3 都要求 `maxKeys` 为 1–1000 的整数。前缀、分隔符和�
 | --- | --- | --- | --- | --- |
 | `storage.dir.list(options?)` | 分页列出前缀内的对象 | 可省略的 `options: ListOptions` 控制范围与续页。见[列表字段](#storage-list-options)。 | [`ListResult`](../data/storage.md#listing-page) | `await storage.dir.list({ prefix: 'reports/', maxKeys: 20 })` |
 | `storage.dir.delete(prefix)` | 删除指定前缀内的对象 | `prefix: string` 必填，匹配对象键的开头，空字符串会匹配全部对象 | `void` | `await storage.dir.delete('reports/')` |
+
+前缀删除失败时，`error.ext.deletePrefix.completedPages` 是完整处理的页数，`deletedCount` 包含失败页已确认的删除数。该页的逐项结果见 `error.ext.deleteMany`。并发写入时先重新列举剩余对象，再决定删除范围。
 
 <a id="storage-list-options"></a>
 

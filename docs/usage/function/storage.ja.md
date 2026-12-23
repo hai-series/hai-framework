@@ -117,6 +117,8 @@ export async function uploadImage(key: string, file: File) {
 | `storage.init(config)` | 指定のストレージを開く | `config: StorageConfigInput` は必須。`type` に `local` または `s3` を指定。バックエンドの項目と既定値は[ストレージ設定](../configuration/storage.ja.md)を参照 | `void` | `await storage.init(config)` |
 | `storage.close()` | 新規処理を止めてバックエンドを解放 | なし | `void` | `await storage.close()` |
 
+切り替え前に設定と共有バックエンドの条件を確認します。事前検証の失敗時は既存インスタンスを維持します。直ちに停止するには `storage.close()` を実行します。新規接続の失敗は別途処理してください。
+
 #### 利用例：接続と終了
 
 ```ts
@@ -368,6 +370,8 @@ Local と S3 の `maxKeys` は 1〜1000 の整数です。接頭辞、区切り�
 | --- | --- | --- | --- | --- |
 | `storage.dir.list(options?)` | プレフィックス内をページ取得 | 任意の `options: ListOptions` で範囲とページを指定します。[一覧フィールド](#storage-list-options)を参照。 | [`ListResult`](../data/storage.ja.md#listing-page) | `await storage.dir.list({ prefix: 'backup/' })` |
 | `storage.dir.delete(prefix)` | プレフィックス内を削除 | `prefix: string` は必須。オブジェクトキーの先頭が一致するものを削除。空文字列はすべてのキーに一致 | `void` | `await storage.dir.delete('backup/')` |
+
+失敗時の `error.ext.deletePrefix.completedPages` は完了したページ数です。`deletedCount` は失敗ページで削除を確認した件数も含みます。そのページの明細は `error.ext.deleteMany` にあります。同時書き込みがある場合は対象を再取得してから再試行します。
 
 <a id="storage-list-options"></a>
 
