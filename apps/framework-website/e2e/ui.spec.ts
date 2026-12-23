@@ -144,6 +144,26 @@ test('分栏支持指针、键盘、分别收起两侧和恢复草稿', async ({
   await expect(page.locator('[data-layout-example="admin"]').getByRole('button', { name: '通知' })).toBeVisible()
 })
 
+test('设置页切换长短表单时分隔线始终抵达底部，窄屏时隐藏', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/ui/layouts/#settings')
+  const demo = page.locator('[data-layout-example="settings"]')
+  const bar = demo.getByRole('separator')
+  await expect(bar).toBeVisible()
+  for (const name of ['我的账户', '外观', '通知']) {
+    await demo.getByRole('button', { name, exact: true }).click()
+    const gap = await demo.evaluate((frame) => {
+      const divider = frame.querySelector('[role="separator"]')!
+      return frame.getBoundingClientRect().bottom - divider.getBoundingClientRect().bottom
+    })
+    // 只保留预览外框的一像素边线。
+    expect(Math.abs(gap), name).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(bar).toBeHidden()
+  await expect(demo.getByRole('button', { name: '保存' })).toBeVisible()
+})
+
 test('窄屏保留列表与返回位置，App 详情隐藏导航，示例不撑宽页面', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ui/layouts/#inbox')

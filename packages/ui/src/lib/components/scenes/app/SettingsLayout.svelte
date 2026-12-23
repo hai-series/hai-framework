@@ -86,7 +86,7 @@
   }
 </script>
 
-<div {...dataAttributes} class={cn('@container space-y-4', className)}>
+<div {...dataAttributes} class={cn('@container flex flex-col space-y-4', className)}>
   <!-- 标题区 -->
   {#if title || description || headerActions}
     <PageHeader {title} {description} actions={headerActions} class='mb-0' />
@@ -117,7 +117,7 @@
     {/if}
 
   {/snippet}
-  <SplitPane {handlePosition} {resizable} first={navigation ?? (sections.length ? menu : undefined)} width={208} minSecond={320}>
+  <SplitPane class='grow' {handlePosition} {resizable} first={navigation ?? (sections.length ? menu : undefined)} width={208} minSecond={320}>
     <!-- 内容区 -->
     <div class='min-w-0 space-y-5'>
       {#if children}
