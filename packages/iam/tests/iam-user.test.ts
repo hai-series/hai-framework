@@ -317,7 +317,7 @@ describe('iam.user', () => {
     // =========================================================================
 
     describe('getUser', () => {
-      it('应能通过 ID 获取用户', async () => {
+      it('通过 ID 获取正确的用户且不返回 passwordHash', async () => {
         const regResult = await getIam().user.register({
           username: 'user_get_by_id',
           password: TEST_PASSWORD,
@@ -330,6 +330,7 @@ describe('iam.user', () => {
         expect(result.success).toBe(true)
         if (result.success) {
           expect(result.data?.username).toBe('user_get_by_id')
+          expect(result.data).not.toHaveProperty('passwordHash')
         }
       })
 
@@ -338,22 +339,6 @@ describe('iam.user', () => {
         expect(result.success).toBe(true)
         if (result.success) {
           expect(result.data).toBeNull()
-        }
-      })
-
-      it('返回的用户不应包含 passwordHash', async () => {
-        const regResult = await getIam().user.register({
-          username: 'user_no_hash',
-          password: TEST_PASSWORD,
-        })
-        if (!regResult.success)
-          return
-
-        const result = await getIam().user.getUser(regResult.data.user.id)
-        expect(result.success).toBe(true)
-        if (result.success && result.data) {
-          // eslint-disable-next-line ts/no-explicit-any
-          expect((result.data as any).passwordHash).toBeUndefined()
         }
       })
     })
@@ -406,7 +391,7 @@ describe('iam.user', () => {
     // =========================================================================
 
     describe('listUsers', () => {
-      it('应返回分页用户列表', async () => {
+      it('分页列表有实际数据且每项均不返回 passwordHash', async () => {
         const created = await getIam().user.createUser({ username: 'pagination_local', password: TEST_PASSWORD })
         expect(created.success).toBe(true)
         const result = await getIam().user.listUsers({ page: 1, pageSize: 10 })
@@ -415,6 +400,9 @@ describe('iam.user', () => {
           expect(result.data.items).toBeInstanceOf(Array)
           expect(typeof result.data.total).toBe('number')
           expect(result.data.total).toBeGreaterThan(0)
+          expect(result.data.items.length).toBeGreaterThan(0)
+          for (const user of result.data.items)
+            expect(user).not.toHaveProperty('passwordHash')
           expect(result.data.items[0]).not.toHaveProperty('authSource')
           expect(result.data.page).toBe(1)
           expect(result.data.pageSize).toBe(10)
@@ -426,17 +414,6 @@ describe('iam.user', () => {
         expect(result.success).toBe(true)
         if (result.success) {
           expect(result.data.items).toBeInstanceOf(Array)
-        }
-      })
-
-      it('返回的用户列表不应包含 passwordHash', async () => {
-        const result = await getIam().user.listUsers({ page: 1, pageSize: 5 })
-        expect(result.success).toBe(true)
-        if (result.success) {
-          for (const user of result.data.items) {
-            // eslint-disable-next-line ts/no-explicit-any
-            expect((user as any).passwordHash).toBeUndefined()
-          }
         }
       })
 

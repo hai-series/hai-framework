@@ -120,6 +120,14 @@ function createOps(
   return createContextOperations(compressConfig, tokenOps, compressOps)
 }
 
+/** 每次调用都创建独立的对话依赖，避免工具调用、提交和并发测试共享状态。 */
+function createOpsWithDeps(llm: LLMOperations) {
+  const tokenOps = createTokenOperations(defaultTokenConfig)
+  const summaryOps = createSummaryOperations(defaultLLMConfig, llm, tokenOps, defaultSummaryConfig)
+  const compressOps = createCompressOperations(defaultCompressConfig, tokenOps, summaryOps, 8000)
+  return createContextOperations(defaultCompressConfig, tokenOps, compressOps, undefined, undefined, { llm })
+}
+
 // ─── createManager 测试 ───
 
 describe('context createManager', () => {
@@ -543,18 +551,6 @@ describe('context session management', () => {
 // =============================================================================
 
 describe('context chat / chatStream', () => {
-  function createOpsWithDeps(llm: LLMOperations) {
-    const tokenOps = createTokenOperations(defaultTokenConfig)
-    const summaryOps = createSummaryOperations(defaultLLMConfig, llm, tokenOps, defaultSummaryConfig)
-    const compressOps = createCompressOperations(
-      defaultCompressConfig,
-      tokenOps,
-      summaryOps,
-      8000,
-    )
-    return createContextOperations(defaultCompressConfig, tokenOps, compressOps, undefined, undefined, { llm })
-  }
-
   it('chat 发送消息并获取回复', async () => {
     const llm = createMockLLM([
       { content: '你好！很高兴认识你。' },
@@ -714,13 +710,6 @@ describe('context chat / chatStream', () => {
 // =============================================================================
 
 describe('context conversation commit layer', () => {
-  function createOpsWithDeps(llm: LLMOperations) {
-    const tokenOps = createTokenOperations(defaultTokenConfig)
-    const summaryOps = createSummaryOperations(defaultLLMConfig, llm, tokenOps, defaultSummaryConfig)
-    const compressOps = createCompressOperations(defaultCompressConfig, tokenOps, summaryOps, 8000)
-    return createContextOperations(defaultCompressConfig, tokenOps, compressOps, undefined, undefined, { llm })
-  }
-
   it('auto 模式（默认）：chat 自动提交完整生成文本', async () => {
     const llm = createMockLLM([
       { content: '完整回答一千字' },
@@ -1020,21 +1009,6 @@ describe('context consolidate (memory lifecycle)', () => {
 // =============================================================================
 
 describe('context chat tool call loop', () => {
-  /**
-   * 创建带 LLM 依赖的 ContextOperations
-   */
-  function createOpsWithDeps(llm: LLMOperations) {
-    const tokenOps = createTokenOperations(defaultTokenConfig)
-    const summaryOps = createSummaryOperations(defaultLLMConfig, llm, tokenOps, defaultSummaryConfig)
-    const compressOps = createCompressOperations(
-      defaultCompressConfig,
-      tokenOps,
-      summaryOps,
-      8000,
-    )
-    return createContextOperations(defaultCompressConfig, tokenOps, compressOps, undefined, undefined, { llm })
-  }
-
   /**
    * 创建返回 tool_calls 后再返回文本的 LLM mock
    *
@@ -1785,13 +1759,6 @@ describe('context concurrency + reset', () => {
       release: () => releaseFn(),
       callCount: () => calls,
     }
-  }
-
-  function createOpsWithDeps(llm: LLMOperations) {
-    const tokenOps = createTokenOperations(defaultTokenConfig)
-    const summaryOps = createSummaryOperations(defaultLLMConfig, llm, tokenOps, defaultSummaryConfig)
-    const compressOps = createCompressOperations(defaultCompressConfig, tokenOps, summaryOps, 8000)
-    return createContextOperations(defaultCompressConfig, tokenOps, compressOps, undefined, undefined, { llm })
   }
 
   it('concurrency=reject（默认）：活动生成期间第二次 chat 返回 CONTEXT_BUSY', async () => {
