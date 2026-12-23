@@ -8,6 +8,7 @@ import { PasswordInput, UserProfile } from '../src/lib/components/scenes/iam/ind
 import { setUILocale } from '../src/lib/messages.js'
 import { ui } from '../src/lib/ui-toast.js'
 import ControlledValidationHarness from './fixtures/ControlledValidationHarness.svelte'
+import FieldNames from './fixtures/FieldNames.svelte'
 import FormLayoutHarness from './fixtures/FormLayoutHarness.svelte'
 import FormVisibilityHarness from './fixtures/FormVisibilityHarness.svelte'
 
@@ -636,4 +637,47 @@ describe('crud create and edit validation', () => {
       element.remove()
     }
   })
+})
+
+it('表单字段提供提交字段名，子控件显式指定时优先', async () => {
+  const element = target()
+  const component = mount(FormLayoutHarness, { target: element })
+  try {
+    flushSync()
+    const form = element.querySelector('form')!
+    input(form.querySelector<HTMLInputElement>('[data-field=name] input')!, 'Yuki')
+    const data = new FormData(form)
+    expect(data.get('name')).toBe('Yuki')
+    expect(data.has('email')).toBe(true)
+    expect(data.has('fieldEmail')).toBe(false)
+    expect(data.has('notes')).toBe(true)
+    expect(form.querySelector('select')?.name).toBe('role')
+  }
+  finally {
+    await unmount(component)
+    element.remove()
+  }
+})
+
+it('单选和评分提交选中值，调度字段只提交一个完整时间', async () => {
+  const element = target()
+  const component = mount(FieldNames, {
+    target: element,
+    props: { name: 'active' },
+  })
+  try {
+    flushSync()
+    const data = new FormData(element.querySelector('form')!)
+    expect([...data]).toEqual([
+      ['active', 'on'],
+      ['visible', 'on'],
+      ['grade', '3'],
+      ['size', 'xs'],
+      ['when', '2030-01-02T12:01:00+08:00'],
+    ])
+  }
+  finally {
+    await unmount(component)
+    element.remove()
+  }
 })

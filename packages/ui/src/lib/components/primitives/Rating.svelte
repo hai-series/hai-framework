@@ -21,6 +21,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes } from '../../types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
@@ -71,12 +72,14 @@
     half = false,
     clearable = false,
     disabled = false,
-    name = `rating-${Math.random().toString(36).slice(2, 9)}`,
+    name,
     onchange,
     class: className = '',
     ...restProps
   }: Props & DataAttributes = $props()
 
+  const fallbackName = $props.id()
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   const sizeClass = $derived({
     xs: 'rating-xs',
@@ -160,7 +163,10 @@
     {#each items as item (item.value)}
       <input
         type='radio'
-        {name}
+        name={name ?? field?.name ?? `rating-${fallbackName}`}
+        {...(name === undefined && field?.name
+          ? { value: item.value }
+          : {})}
         class={cn(
           item.value === 0
             ? 'rating-hidden'

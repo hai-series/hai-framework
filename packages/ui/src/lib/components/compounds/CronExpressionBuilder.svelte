@@ -14,6 +14,7 @@
     CronExpressionBuilderWeekdayOption,
     CronWeekdayValue,
   } from './cron-expression-builder-types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { getDataAttributes } from '../../utils.js'
   import {
     createDefaultCronBuilderState,
@@ -78,7 +79,7 @@
 
   let {
     id = 'cron-expression',
-    name = 'cronExpression',
+    name,
     value = $bindable(''),
     disabled = false,
     required = false,
@@ -91,6 +92,7 @@
     ...restProps
   }: Props & DataAttributes = $props()
 
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   let builderState = $state<CronBuilderState>(createDefaultCronBuilderState())
   let lastSyncedValue = $state('')
@@ -305,7 +307,7 @@
 />
 
 <div {...dataAttributes} bind:this={rootElement} class='task-cron-builder'>
-  <input type='hidden' {name} value={activeExpression} />
+  <input type='hidden' name={name ?? field?.name ?? 'cronExpression'} value={activeExpression} />
 
   <div class='task-cron-builder__dropdown'>
     <div class='task-cron-builder__field'>

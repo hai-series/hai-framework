@@ -20,12 +20,13 @@
 -->
 <script lang='ts' generics="T = string">
   import type { DataAttributes, RadioProps, SelectOption } from '../../types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { cn, getDataAttributes, getSizeClass } from '../../utils.js'
 
   let {
     value = $bindable() as T,
     options = [] as SelectOption<T>[],
-    name = '',
+    name,
     size = 'md',
     disabled = false,
     direction = 'vertical',
@@ -34,6 +35,7 @@
     ...restProps
   }: RadioProps<T> & DataAttributes = $props()
 
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   const containerClass = $derived(
     cn(
@@ -64,7 +66,12 @@
     <label class='label cursor-pointer gap-2 justify-start'>
       <input
         type='radio'
-        {name}
+        name={name ?? field?.name ?? ''}
+        {...(name === undefined && field?.name
+          ? {
+            value: String(option.value),
+          }
+          : {})}
         class={radioClass}
         checked={value === option.value}
         disabled={disabled || option.disabled}

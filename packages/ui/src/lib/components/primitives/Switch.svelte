@@ -20,6 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, SwitchProps } from '../../types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { cn, generateId, getDataAttributes, getSizeClass } from '../../utils.js'
 
   let {
@@ -32,6 +33,7 @@
     ...restProps
   }: SwitchProps & DataAttributes = $props()
 
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   const id = generateId('switch')
 
@@ -58,6 +60,7 @@
   <label class='label cursor-pointer gap-2' for={id}>
     <input
       {id}
+      name={field?.name}
       type='checkbox'
       class={toggleClass}
       {disabled}

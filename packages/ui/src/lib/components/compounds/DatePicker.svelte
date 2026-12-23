@@ -150,6 +150,7 @@
     onValueChange={v => onchange?.(v)}
   >
     <BitsDatePicker.Input
+      name={field?.name}
       bind:ref={input}
       onclick={openCalendar}
       aria-label={ariaLabel}

@@ -28,6 +28,7 @@
   import { cn, getDataAttributes } from '../../utils.js'
 
   const {
+    name,
     label = '',
     error = '',
     hint = '',
@@ -59,6 +60,7 @@
   const position = $derived(labelPosition ?? layout?.labelPosition ?? 'top')
   const width = $derived(labelWidth ?? layout?.labelWidth ?? '8rem')
   setContext(FORM_FIELD_CONTEXT, {
+    get name() { return name },
     get label() { return resolvedLabel },
     get controlId() { return controlId },
     get labelId() { return labelId },

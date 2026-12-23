@@ -91,7 +91,7 @@
        id={id ?? field?.controlId}
        aria-invalid={ariaInvalid ?? (field?.error ? true : undefined)}
        aria-describedby={ariaDescribedby ?? field?.messageId}
-       {name}
+       name={name ?? field?.name}
        {type}
        {placeholder}
        {disabled}

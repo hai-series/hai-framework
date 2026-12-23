@@ -68,6 +68,7 @@
       {id}
       aria-invalid={field?.error ? true : undefined}
       aria-describedby={field?.messageId}
+      name={field?.name}
       type='checkbox'
       class={checkboxClass}
       disabled={disabled || readonly}

@@ -10,7 +10,8 @@
   import type { DataAttributes, FormText, Size } from '../../types.js'
   import type { ScheduleDateTimeDraft, ScheduleInputConfig } from './schedule-input.js'
   import { parseDate } from '@internationalized/date'
-  import { getFormFieldContext } from '../../internal/form-context.js'
+  import { setContext } from 'svelte'
+  import { FORM_FIELD_CONTEXT, getFormFieldContext } from '../../internal/form-context.js'
   import { resolveFormText, useControlFeedback } from '../../internal/form-validation.svelte.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
@@ -101,6 +102,16 @@
 
   const dataAttributes = $derived(getDataAttributes(restProps))
   const field = getFormFieldContext()
+  // 只有完整调度值参与提交，内部日期和时间选择器保留提示关联，不继承提交名。
+  if (field) {
+    setContext(FORM_FIELD_CONTEXT, {
+      get label() { return field.label },
+      get controlId() { return field.controlId },
+      get labelId() { return field.labelId },
+      get messageId() { return field.messageId },
+      get error() { return field.error },
+    })
+  }
   const uniqueId = $props.id()
   const controlId = $derived(id ?? field?.controlId ?? `${uniqueId}-control`)
   const messageId = `${uniqueId}-error`
@@ -404,7 +415,7 @@
         ? messageId
         : '',
     ].filter(Boolean).join(' ') || undefined}
-    {name}
+    name={name ?? field?.name}
     {required}
     {disabled}
     value={value}

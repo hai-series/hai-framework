@@ -338,7 +338,7 @@
     class='sr-only'
     tabindex='-1'
     aria-hidden='true'
-    {name}
+    name={name ?? field?.name}
     {required}
     {disabled}
     value={nativeValue}

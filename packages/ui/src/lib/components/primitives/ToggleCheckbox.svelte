@@ -20,6 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, ToggleCheckboxProps } from '../../types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { getDataAttributes } from '../../utils.js'
 
   let {
@@ -32,6 +33,7 @@
     ...restProps
   }: ToggleCheckboxProps & DataAttributes = $props()
 
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   function handleChange(e: Event & { currentTarget: HTMLInputElement }) {
     checked = e.currentTarget.checked
@@ -41,7 +43,7 @@
 
 <input {...dataAttributes}
        {id}
-       {name}
+       name={name ?? field?.name}
        type='checkbox'
        class={className}
        {disabled}

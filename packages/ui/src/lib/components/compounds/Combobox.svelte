@@ -265,6 +265,7 @@
   {#if multiple}
     <!-- 多选模式 -->
     <Combobox.Root
+      name={field?.name}
       type='multiple'
       items={filteredOptions}
       inputValue={multiInputValue}
@@ -395,6 +396,7 @@
   {:else}
     <!-- 单选模式 -->
     <Combobox.Root
+      name={field?.name}
       type='single'
       items={filteredOptions}
       inputValue={singleInputValue}

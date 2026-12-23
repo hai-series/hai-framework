@@ -128,7 +128,7 @@
           ? messageId
           : '',
       ].filter(Boolean).join(' ') || undefined}
-      {name}
+      name={name ?? field?.name}
       {placeholder}
       {rows}
       {disabled}
