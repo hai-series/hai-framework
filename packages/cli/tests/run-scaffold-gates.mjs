@@ -100,7 +100,10 @@ try {
       process.execPath,
       [
         vitestCli,
-        listGate ? 'list' : 'run',
+        // 静态扫描无法展开 skipIf、each 和按工程循环注册的用例。
+        ...(listGate
+          ? ['list', '--no-static-parse']
+          : ['run']),
         ...files,
         ...namePattern,
         ...(deployGate

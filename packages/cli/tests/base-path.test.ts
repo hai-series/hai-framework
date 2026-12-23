@@ -1,10 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { runInNewContext } from 'node:vm'
-import { core } from '@h-ai/core'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli-template-engine.js'
 
 it('生成的公开目录 helper 在 checkJs 严格检查下满足 Kit 路径类型', async () => {
@@ -63,16 +61,11 @@ it.each(['admin', 'h5', 'website'] as const)('svelteKit %s使用同一公开挂�
       features: [],
       packageManager: 'pnpm',
     }))
-    const source = (await readFile(path.join(root, 'scripts/public-base-path.mjs'), 'utf8')).replace(/^import[^\n]*\n/gm, '').replace(/^export /gm, '')
-    const evaluate = (base: string | undefined) => runInNewContext(`${source}\nresolvePublicBasePath()`, {
-      core,
-      process: {
-        env: { PUBLIC_BASE_PATH: base },
-      },
-    })
-    expect(evaluate(undefined)).toBe('')
-    expect(evaluate('/yyy')).toBe('/yyy')
-    expect(evaluate('/yyy/sub')).toBe('/yyy/sub')
+    const { resolvePublicBasePath }: { resolvePublicBasePath: () => string } = await import(pathToFileURL(path.join(root, 'scripts/public-base-path.mjs')).href)
+    for (const base of [undefined, '/yyy', '/yyy/sub']) {
+      vi.stubEnv('PUBLIC_BASE_PATH', base)
+      expect(resolvePublicBasePath()).toBe(base ?? '')
+    }
     for (const value of [
       '/',
       '//host',
@@ -84,10 +77,13 @@ it.each(['admin', 'h5', 'website'] as const)('svelteKit %s使用同一公开挂�
       '/a?x=1',
       '/a#b',
       '/a\\b',
-    ])
-      expect(() => evaluate(value)).toThrow('PUBLIC_BASE_PATH')
+    ]) {
+      vi.stubEnv('PUBLIC_BASE_PATH', value)
+      expect(resolvePublicBasePath).toThrow('PUBLIC_BASE_PATH')
+    }
   }
   finally {
+    vi.unstubAllEnvs()
     await rm(root, { recursive: true, force: true })
   }
 })

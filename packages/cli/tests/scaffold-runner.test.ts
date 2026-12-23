@@ -1,4 +1,4 @@
-/** 用受控进程结果执行真实 runner，验证分批发现、失败收集、取消和清理，不构建或安装。 */
+/** 真实命令验证用例发现，受控进程验证分批、失败收集、取消和清理。 */
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -6,6 +6,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it, vi } from 'vitest'
+import { runPnpmTestCommand } from './helpers/deploy-test-command.js'
 
 const scriptUrl = new URL('./run-scaffold-gates.mjs', import.meta.url).href
 const source = readFileSync(new URL(scriptUrl), 'utf8')
@@ -135,12 +136,18 @@ describe('scaffold runner 批次契约', () => {
     expect(result.exitCode).toBe(1)
   })
 
-  it('list 一次完整发现而不拆分 JSON 输出', () => {
-    const result = runRunner([], ['--list', '--json'])
-    expect(result.calls).toHaveLength(1)
-    expect(result.calls[0]?.[1]).toBe('list')
-    expect(result.calls[0]?.filter(argument => argument.endsWith('.test.ts'))).toHaveLength(6)
-  })
+  it('list 通过真实 Vitest 收集动态注册的工程，输出一份可解析的清单', async () => {
+    const output = await runPnpmTestCommand([
+      'exec',
+      'node',
+      'tests/run-scaffold-gates.mjs',
+      '--list',
+      '--json',
+    ], { timeoutMs: 15_000 })
+    const tests: { file: string, name: string }[] = JSON.parse(output)
+    expect(new Set(tests.map(test => test.file)).size).toBe(6)
+    expect(tests.some(test => test.name.includes('fullstack scaffold passes'))).toBe(true)
+  }, 20_000)
 
   it('pnpm JS 路径与带空格的测试正则作为独立参数传递，不经过 shell', () => {
     const entry = path.join(tmpdir(), 'pnpm entry.cjs')

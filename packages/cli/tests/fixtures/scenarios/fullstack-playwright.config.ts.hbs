@@ -56,7 +56,7 @@ export default defineConfig({
       HAI_CORE_VERSION: '9.8.7',
     }, {
       name: '{{fullstack.servPackageName}}',
-      command: 'pnpm compile && pnpm --filter {{fullstack.servPackageName}} start:test',
+      command: 'pnpm start:test',
       url: `${serviceBaseURL}/health`,
       reuseExistingServer: false,
       timeout: 120_000,

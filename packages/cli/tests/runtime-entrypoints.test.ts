@@ -1,25 +1,33 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import process from 'node:process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { runInNewContext } from 'node:vm'
-import { core } from '@h-ai/core'
-import ts from 'typescript'
 import { expect, it } from 'vitest'
-import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli-template-engine.js'
+import { createProject } from '../src/commands/cli-create.js'
 import { runPnpmTestCommand } from './helpers/deploy-test-command.js'
 
+// 完整创建流程还会写入配置文件，单独渲染模板无法验证 Vite 实际依赖。
+async function createRuntimeProject(cwd: string, appType: 'admin' | 'api' | 'mobile-app' | 'fullstack') {
+  const name = 'runtime-entrypoints'
+  await createProject({
+    cwd,
+    name,
+    appType,
+    defaults: true,
+    install: false,
+    git: false,
+    frontends: appType === 'fullstack'
+      ? ['web', 'app', 'desktop']
+      : undefined,
+    packageManager: 'pnpm',
+  })
+  return path.join(cwd, name)
+}
+
 it.each(['admin', 'api', 'fullstack'] as const)('%s 生成工程的公开 start:test 脚本读取模式公共文件', async (appType) => {
-  const directory = await mkdtemp(path.join(process.cwd(), '.tmp-runtime-entrypoints-'))
+  const root = await mkdtemp(path.join(process.cwd(), '.tmp-runtime-entrypoints-'))
   try {
-    await generateFromTemplates(directory, buildTemplateContext({
-      name: 'runtime-entrypoints',
-      appType,
-      features: [],
-      frontends: ['web'],
-      packageManager: 'pnpm',
-    }))
+    const directory = await createRuntimeProject(root, appType)
     const service = appType === 'admin'
       ? directory
       : path.join(directory, appType === 'api'
@@ -53,77 +61,37 @@ it.each(['admin', 'api', 'fullstack'] as const)('%s 生成工程的公开 start:
       timeoutMs: 15_000,
     })).rejects.toMatchObject({ reason: 'exit', localTermination: 'confirmed', exitCode: 1 })
   }
-  finally { await rm(directory, { recursive: true, force: true }) }
+  finally { await rm(root, { recursive: true, force: true }) }
 }, 45_000)
 
 it.each(['admin', 'mobile-app', 'fullstack'] as const)('%s 的 E2E Vite 入口仍读取公共环境文件并拒绝文件错误', async (appType) => {
-  const directory = await mkdtemp(path.join(process.cwd(), '.tmp-runtime-entrypoints-'))
+  const root = await mkdtemp(path.join(process.cwd(), '.tmp-runtime-entrypoints-'))
   try {
-    await generateFromTemplates(directory, buildTemplateContext({
-      name: 'runtime-entrypoints',
-      appType,
-      features: [],
-      frontends: ['web', 'app', 'desktop'],
-      packageManager: 'pnpm',
-    }))
+    const directory = await createRuntimeProject(root, appType)
     const targets = appType === 'fullstack'
-      ? ['web', 'app', 'desktop'].map(target => `apps/runtime-entrypoints-${target}/vite.config.ts`)
-      : ['vite.config.ts']
-    await writeFile(path.join(directory, '.env'), 'HAI_STARTUP_SENTINEL=from-public-file\n')
-    for (const target of targets) {
-      const source = await readFile(path.join(directory, target), 'utf8')
-      const environment: Record<string, string> = { HAI_E2E: '1' }
-      evaluateVite(source, path.join(directory, target), directory, environment)
-      expect(environment.HAI_STARTUP_SENTINEL).toBe('from-public-file')
-      await writeFile(path.join(directory, '.env.dev'), 'HAI_STARTUP_SENTINEL=first\nHAI_STARTUP_SENTINEL=duplicate\n')
-      expect(() => evaluateVite(source, path.join(directory, target), directory, { HAI_E2E: '1' })).toThrow()
-      await rm(path.join(directory, '.env.dev'))
-    }
-  }
-  finally { await rm(directory, { recursive: true, force: true }) }
-}, 30_000)
+      ? ['web', 'app', 'desktop'].map(target => path.join(directory, 'apps', `runtime-entrypoints-${target}`))
+      : [directory]
+    await appendFile(path.join(directory, '.env'), '\nHAI_STARTUP_SENTINEL=from-public-file\n')
+    // 让 Vite 加载生成的原配置及全部插件。每次使用新进程，避免上次的环境或模块缓存掩盖错误。
+    const load = (cwd: string) => runPnpmTestCommand([
+      'exec',
+      'node',
+      '--input-type=module',
+      '--eval',
+      `import { loadConfigFromFile } from 'vite'
+       await loadConfigFromFile({ command: 'serve', mode: 'dev' }, 'vite.config.ts')
+       process.stdout.write('loaded:' + process.env.HAI_STARTUP_SENTINEL)`,
+    ], {
+      cwd,
+      env: { HAI_E2E: '1', HAI_STARTUP_SENTINEL: undefined },
+      timeoutMs: 10_000,
+    })
+    for (const target of targets)
+      expect(await load(target)).toContain('loaded:from-public-file')
 
-/** 执行生成的 Vite 配置；环境文件走真实 Core，插件不启动浏览器或改写产物。 */
-function evaluateVite(source: string, configPath: string, directory: string, environment: Record<string, string>): void {
-  const sandbox = {
-    config: undefined,
-    process: {
-      env: environment,
-      cwd: () => directory,
-    },
-    URL,
-    path,
-    fileURLToPath,
-    core: {
-      init: () => {},
-      config: {
-        loadEnvFiles: core.config.loadEnvFiles,
-        getOrThrow: () => ({
-          name: 'Runtime',
-          version: '1',
-          env: 'dev',
-          defaultLocale: 'zh-CN',
-        }),
-      },
-    },
-    defineConfig: (input: (options: { mode: string, command: string }) => unknown) => input({ mode: 'dev', command: 'serve' }),
-    resolveBuildMetadata: () => ({ appVersion: '1', buildId: 'test', commit: 'unknown' }),
-    resolvePublicBasePath: () => '',
-    sveltekit: () => ({}),
-    ui: {
-      autoImport: () => ({}),
-    },
-    vitePreprocess: () => ({}),
-    adapter: () => ({}),
-    svelte: () => ({}),
-    paraglideVitePlugin: () => ({}),
-    tailwindcss: () => ({}),
-    publicRuntimeConfig: () => ({}),
-    haiOptimizeExclude: [],
-    haiPrebundledDeps: [],
+    await appendFile(path.join(directory, '.env.dev'), '\nHAI_STARTUP_SENTINEL=first\nHAI_STARTUP_SENTINEL=duplicate\n')
+    for (const target of targets)
+      await expect(load(target)).rejects.toMatchObject({ reason: 'exit', localTermination: 'confirmed', exitCode: 1 })
   }
-  const executable = source.replace(/^import[^\n]*\n/gm, '').replace('export default', 'config =').replaceAll('import.meta.url', JSON.stringify(pathToFileURL(configPath).href))
-  runInNewContext(ts.transpileModule(executable, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText, sandbox)
-}
+  finally { await rm(root, { recursive: true, force: true }) }
+}, 30_000)

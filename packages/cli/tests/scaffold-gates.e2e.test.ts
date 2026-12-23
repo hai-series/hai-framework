@@ -481,7 +481,7 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
       try {
         if (scenario.title === 'mobile-app')
           closeService = await startNativeApiService(root, 'http://127.0.0.1:3000')
-        await runQualityGates(projectPath, {}, scenario)
+        await runQualityGates(projectPath, scenario)
         await installScenarios(projectPath, scenario)
         if (scenario.title.startsWith('fullstack') || scenario.title === 'mobile-app') {
           const pageRoot = scenario.title.startsWith('fullstack')
@@ -1207,9 +1207,8 @@ export default defineConfig({
   })
 }
 
-async function runQualityGates(projectPath: string, envOptions: GateEnvOptions, scenario: ScaffoldGateCase): Promise<void> {
-  await runPnpm(projectPath, ['install', '--prefer-offline'], envOptions)
-  await runPnpm(projectPath, ['typecheck'], envOptions)
+async function checkProjectTypes(projectPath: string): Promise<void> {
+  await runPnpm(projectPath, ['typecheck'])
   if (existsSync(path.join(projectPath, 'tsconfig.capabilities.json'))) {
     await runPnpm(projectPath, [
       'exec',
@@ -1217,15 +1216,23 @@ async function runQualityGates(projectPath: string, envOptions: GateEnvOptions, 
       '--noEmit',
       '-p',
       'tsconfig.capabilities.json',
-    ], envOptions)
+    ])
   }
-  await runPnpm(projectPath, ['lint'], envOptions)
+}
+
+async function runQualityGates(projectPath: string, scenario: ScaffoldGateCase): Promise<void> {
+  await runPnpm(projectPath, ['install', '--prefer-offline'])
+  await checkProjectTypes(projectPath)
+  await runPnpm(projectPath, ['lint'])
   // 独立构建隔离场景：私有 sentinel 属于本轮临时工程，实际 build 必须忽略该文件。
   const sentinel = 'hai-build-must-ignore-local-1792584600'
   const checksBuildIsolation = existsSync(path.join(projectPath, 'vite.config.ts'))
   if (checksBuildIsolation) {
     appendFileSync(path.join(projectPath, '.env.local'), `\nPUBLIC_BUILD_ISOLATION_PROBE='${sentinel}'\n`)
-    await runPnpm(projectPath, ['build'], envOptions)
+  }
+  // 多端工程的 Vite 配置在子包中，根目录同样必须能执行用户拿到的构建命令。
+  await runPnpm(projectPath, ['build'])
+  if (checksBuildIsolation) {
     let checkedFiles = 0
     for (const output of ['build', 'dist', '.svelte-kit/output']) {
       const directory = path.join(projectPath, output)
@@ -1240,7 +1247,7 @@ async function runQualityGates(projectPath: string, envOptions: GateEnvOptions, 
     }
     expect(checkedFiles, 'Build isolation requires actual generated output files').toBeGreaterThan(0)
   }
-  await runPnpm(projectPath, ['test'], envOptions)
+  await runPnpm(projectPath, ['test'])
   // 首先验证原样生成工程：实际 dev 和用户拿到的原生 Playwright 入口均不接收应用环境覆盖。
   const evidence = path.resolve(process.env.HAI_AUTH_EVIDENCE_DIR || '../../tmp/validation/module-review/scaffold-browser', scenario.title)
   await runDefaultDev(projectPath, {
@@ -1252,16 +1259,7 @@ async function runQualityGates(projectPath: string, envOptions: GateEnvOptions, 
 async function runScenarioGates(projectPath: string, envOptions: GateEnvOptions, scenario: ScaffoldGateCase): Promise<void> {
   if (scenario.title === 'admin')
     await runPnpm(projectPath, ['install', '--no-frozen-lockfile', '--prefer-offline'])
-  await runPnpm(projectPath, ['typecheck'])
-  if (existsSync(path.join(projectPath, 'tsconfig.capabilities.json'))) {
-    await runPnpm(projectPath, [
-      'exec',
-      'tsc',
-      '--noEmit',
-      '-p',
-      'tsconfig.capabilities.json',
-    ])
-  }
+  await checkProjectTypes(projectPath)
   // 深入功能场景仅安装到本次临时工程；不增加用户模板和 package scripts 的内容。
   await runPnpm(projectPath, [
     'exec',
@@ -1272,9 +1270,10 @@ async function runScenarioGates(projectPath: string, envOptions: GateEnvOptions,
     '--fix',
   ])
   await runPnpm(projectPath, ['lint'])
-  await runPnpm(projectPath, ['test'])
+  // 安装专项用例后只构建一次，两个 Playwright 分组分别启动同一份新产物。
   if (scenario.title.startsWith('fullstack'))
-    await runPnpm(projectPath, ['compile'])
+    await runPnpm(projectPath, ['build'])
+  await runPnpm(projectPath, ['test'])
   await runPnpm(projectPath, [
     'exec',
     'node',
@@ -1324,7 +1323,7 @@ async function runPnpm(cwd: string, args: string[], envOptions: GateEnvOptions =
 
 /** 只传测试客户端地址和报告位置，不提供 HAI_* 应用配置、PUBLIC_API_BASE 或替代密钥。 */
 function buildChildEnv(envOptions: GateEnvOptions = {}): NodeJS.ProcessEnv {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     ...(envOptions.baseUrl
       ? { BASE_URL: envOptions.baseUrl }
