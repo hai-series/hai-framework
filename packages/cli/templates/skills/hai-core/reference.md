@@ -168,7 +168,7 @@ feature:
 
 每个入口是应用发布的受信任 Worker 脚本。Node 传入 `new URL('./job-worker.mjs', import.meta.url)`。Vite 浏览器使用 `() => new Worker(new URL('./job-worker.js', import.meta.url), { type: 'module' })`。
 
-- `core.worker.createPool<Input, Output>(entry, { maxWorkers, maxQueuedJobs, idleTimeoutMs? })` 按需起线程。每个线程收到一个任务后回复一次。等待队列满、池关闭、线程或消息失败分别返回通用的限流、未初始化、内部错误。对 `pool.run(input)` 检查 `success`，在所有者关闭时等待 `pool.close()`。
+- `core.worker.createPool<Input, Output>(entry, { maxWorkers, maxQueuedJobs, idleTimeoutMs? })` 按需起线程。每个线程收到一个任务后回复一次。等待队列满、池关闭、线程或消息失败分别返回通用的限流、未初始化、内部错误。对 `pool.run(input)` 检查 `success`，在所有者关闭时等待 `pool.close()`。终止失败时，按告警的 `stage` 和 `failedCount` 核对未回收线程，重复关闭只重试未退出的线程。
 - `core.worker.start<Input, Output>(entry, options?)` 建立独占线程。用 `postMessage()` 发送、`onMessage()` 订阅并取得退订函数、`exited` 观察退出、`terminate()` 等待关闭。Node 选项支持 `workerData` 和 `execArgv`。状态协调和事务协议由调用模块管理。
 - 消息使用结构化克隆。转移列表交出缓冲区所有权，Node 接收 ArrayBuffer，浏览器还可转移 ImageBitmap 等对象。传递业务操作所需的最小输入。
 
@@ -404,7 +404,7 @@ core.array.intersection([1, 2], [2, 3]) // [2]
 
 `delay` / `withTimeout` / `retry` / `parallel` / `serial` / `debounce` / `throttle`
 
-超时不取消底层任务；重试只处理抛错/reject，不识别失败 HaiResult。当前 `maxRetries` 按总尝试次数计算，至少执行一次。`parallel` 验证并发参数为大于 0 的安全整数，非法值拒绝为 RangeError，任何任务均不执行；正常结果按输入顺序返回。debounce/throttle 保留传入回调的参数类型。
+超时不取消底层任务；重试只处理抛错/reject，不识别失败 HaiResult。`maxRetries` 为非负安全整数，按总尝试次数计算，0 仍调用一次。非法次数在调用前拒绝为 `RangeError`。`parallel` 验证并发参数为大于 0 的安全整数，非法值拒绝为 RangeError，任何任务均不执行；正常结果按输入顺序返回。debounce/throttle 保留传入回调的参数类型。
 
 ```typescript
 // 等待 1000 毫秒，Promise 完成时无返回数据。

@@ -453,6 +453,8 @@ Use a Worker for large document processing or batch computation while the callin
 | `thread.exited` | Observe exit | None | `Promise<WorkerExit>` | `await thread.exited` |
 | `thread.terminate()` | Stop the thread | None | `Promise<void>` | `await thread.terminate()` |
 
+`pool.close()` waits for every termination attempt to settle. If termination fails, check `stage` and `failedCount` in the warning and verify worker state on the host. Another `close()` retries only workers that have yet to exit.
+
 <a id="worker-options"></a>
 
 #### Worker pool and dedicated thread options
@@ -911,6 +913,8 @@ Delay, time out, retry or limit concurrency as needed, and debounce or throttle 
 | `core.async.serial(items, fn)` | Run one action at a time in input order | Required `items` and async `fn(item, index)`. Waits for each item in input order. | `Promise<R[]>` | `await core.async.serial([1, 2], async n => n * 2)` |
 | `core.async.debounce(fn, ms)` | Run the latest call after a quiet period | Required callback `fn` and wait interval `ms` in milliseconds. | `wrapper` | `core.async.debounce(callback, 100)` |
 | `core.async.throttle(fn, ms)` | Run the first call immediately and skip later calls during the interval | Required callback `fn` and wait interval `ms` in milliseconds. | `wrapper` | `core.async.throttle(callback, 100)` |
+
+`maxRetries` must be a non-negative safe integer. Zero runs the operation once. Invalid counts reject with `RangeError` before the first call. Returning a failed `HaiResult` ends the retry loop.
 
 #### Scenario: Apply timeouts, retries and concurrency limits
 

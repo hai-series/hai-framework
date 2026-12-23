@@ -55,6 +55,7 @@
   "core_configWatchUnavailable": "Unable to watch the file for config '{name}'",
   "core_configUnsupportedInBrowser": "Browser does not support file-based config; use core.config on the server or pass browser options through core.init({ logging })",
   "core_cryptoRandomUnavailable": "Cryptographic random source is unavailable",
+  "core_retryAttemptsInvalid": "Attempt count must be a non-negative safe integer",
   "core_parallelConcurrencyInvalid": "Concurrency must be a positive safe integer",
   "core_runtimeStartFailed": "Module {module} failed to start",
   "core_runtimeCloseFailed": "Module {module} failed to close; retry cleanup",

@@ -2,13 +2,14 @@ import type { WorkerOptions } from 'node:worker_threads'
 import type { NodeWorkerFunctions, WorkerEntry, WorkerExit, WorkerPoolOptions } from '../core-worker-types.js'
 import type { PoolWorker } from './core-function-worker.js'
 import { Worker } from 'node:worker_threads'
+import { logger } from './core-function-logger.node.js'
 import { startWebWorker } from './core-function-worker.browser.js'
 import { createWorkerPool } from './core-function-worker.js'
 
 function startNodeWorker<Input, Output>(entry: WorkerEntry, options?: WorkerOptions): PoolWorker<Input, Output> {
   if (typeof entry === 'function') {
     return {
-      thread: startWebWorker(entry),
+      thread: startWebWorker(entry, logger),
     }
   }
 
@@ -22,7 +23,9 @@ function startNodeWorker<Input, Output>(entry: WorkerEntry, options?: WorkerOpti
     })
     native.on('messageerror', (failure) => {
       error = failure
-      void native.terminate().catch(() => {})
+      void native.terminate().catch(() => {
+        logger.getLogger().warn('Worker termination failed', { stage: 'messageerror', failedCount: 1 })
+      })
     })
     native.once('exit', code => resolve({ code, error }))
   })
@@ -64,6 +67,6 @@ export const worker: NodeWorkerFunctions = {
     return startNodeWorker<Input, Output>(entry, options).thread
   },
   createPool<Input, Output>(entry: WorkerEntry, options: WorkerPoolOptions) {
-    return createWorkerPool(() => startNodeWorker<Input, Output>(entry, { execArgv: [] }), options)
+    return createWorkerPool(() => startNodeWorker<Input, Output>(entry, { execArgv: [] }), options, logger)
   },
 }

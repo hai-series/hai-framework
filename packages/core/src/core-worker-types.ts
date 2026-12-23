@@ -88,7 +88,7 @@ export interface WorkerPool<Input, Output> {
    * 转移的缓冲区由调用方保留到任务派发，提交后应停止写入。
    */
   run: (input: Input, transfer?: readonly WorkerTransfer[]) => Promise<HaiResult<Output>>
-  /** 结算未完成的任务并等待线程退出。 */
+  /** 结算未完成任务，等待所有终止操作。失败时记录告警，再次关闭只重试未退出的线程。 */
   close: () => Promise<void>
 }
 

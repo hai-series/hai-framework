@@ -55,6 +55,7 @@
   "core_configWatchUnavailable": "无法监听配置 '{name}' 的文件变更",
   "core_configUnsupportedInBrowser": "浏览器环境不支持文件配置，请在服务端使用 core.config 或通过 core.init({ logging }) 传入浏览器端选项",
   "core_cryptoRandomUnavailable": "当前运行环境缺少密码学安全的随机源",
+  "core_retryAttemptsInvalid": "重试总次数必须是非负安全整数",
   "core_parallelConcurrencyInvalid": "并发数必须是大于 0 的安全整数",
   "core_runtimeStartFailed": "模块 {module} 启动失败",
   "core_runtimeCloseFailed": "模块 {module} 关闭失败，请重试清理",

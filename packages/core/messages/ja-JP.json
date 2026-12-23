@@ -55,6 +55,7 @@
   "core_configWatchUnavailable": "設定「{name}」のファイル変更を監視できません",
   "core_configUnsupportedInBrowser": "ブラウザーはファイルベースの設定に対応していません。サーバー側でcore.configを使用するか、core.init({ logging })でブラウザー用のオプションを渡してください",
   "core_cryptoRandomUnavailable": "暗号学的乱数の生成元を利用できません",
+  "core_retryAttemptsInvalid": "試行回数には 0 以上の安全な整数を指定してください",
   "core_parallelConcurrencyInvalid": "並行数は 0 より大きい安全な整数にしてください",
   "core_runtimeStartFailed": "モジュール {module} の起動に失敗しました",
   "core_runtimeCloseFailed": "モジュール {module} の終了に失敗しました。後処理を再試行してください",

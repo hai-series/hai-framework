@@ -56,7 +56,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  * @param options.maxRetries - 含第一次的总尝试次数，默认 3；传入 0 时仍执行一次
  * @param options.delay - 两次尝试间的等待时长，默认 1000 毫秒
  * @returns 成功的结果
- * @throws 耗尽后以最后一次拒绝原因失败
+ * @throws 次数不是非负安全整数时抛出 RangeError；耗尽后以最后一次拒绝原因失败
  * @remarks 回调正常返回失败 HaiResult 时，重试结束，由调用方处理该结果。
  *
  * @example
@@ -69,7 +69,9 @@ async function retry<T>(
   options: { maxRetries?: number, delay?: number } = {},
 ): Promise<T> {
   const { maxRetries = 3, delay: retryDelay = 1000 } = options
-  // 至少执行一次，防止 maxRetries <= 0 时直接 throw undefined
+  if (!Number.isSafeInteger(maxRetries) || maxRetries < 0)
+    throw new RangeError(i18n.coreM('core_retryAttemptsInvalid'))
+  // 设为 0 表示禁用重试，首次调用仍执行。
   const attempts = Math.max(1, maxRetries)
   let lastError: unknown
   for (let i = 0; i < attempts; i++) {

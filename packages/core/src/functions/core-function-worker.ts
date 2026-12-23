@@ -1,4 +1,4 @@
-import type { HaiResult, Locale } from '../core-types.js'
+import type { HaiResult, Locale, LoggerFunctions } from '../core-types.js'
 import type { WorkerPool, WorkerPoolOptions, WorkerThread } from '../core-worker-types.js'
 import { err, HaiCommonError, ok } from '../core-types.js'
 import { i18n } from '../i18n/core-i18n-utils.js'
@@ -13,7 +13,7 @@ import { i18n } from '../i18n/core-i18n-utils.js'
  * ```
  */
 export interface PoolWorker<Input, Output> {
-  thread: WorkerThread<Input, Output>
+  thread: WorkerThread<Input, Output> & { readonly pendingTermination?: boolean }
   setReferenced?: (referenced: boolean) => void
 }
 
@@ -41,7 +41,7 @@ interface Job<Input, Output> {
 interface Slot<Input, Output> extends PoolWorker<Input, Output> {
   job?: Job<Input, Output>
   idleTimer?: ReturnType<typeof setTimeout>
-  retiring?: boolean
+  retiring?: Promise<void>
 }
 
 function workerFailed(locale: Locale): HaiResult<never> {
@@ -56,21 +56,26 @@ function workerClosed(locale: Locale): HaiResult<never> {
  * 接收平台适配器并管理单任务线程、等待队列、失败及关闭。
  * @example 模块内部上下文
  * ```ts
- * function oneThread(create: () => PoolWorker<string, number>) {
- *   return createWorkerPool(create, { maxWorkers: 1, maxQueuedJobs: 2 })
+ * function oneThread(create: () => PoolWorker<string, number>, logger: LoggerFunctions) {
+ *   return createWorkerPool(create, { maxWorkers: 1, maxQueuedJobs: 2 }, logger)
  * }
  * ```
  */
 export function createWorkerPool<Input, Output>(
   start: () => PoolWorker<Input, Output>,
   { maxWorkers, maxQueuedJobs, idleTimeoutMs }: WorkerPoolOptions,
+  logger: LoggerFunctions,
 ): WorkerPool<Input, Output> {
   if (!Number.isSafeInteger(maxWorkers) || maxWorkers < 1 || !Number.isSafeInteger(maxQueuedJobs) || maxQueuedJobs < 0
     || (idleTimeoutMs !== undefined && (!Number.isInteger(idleTimeoutMs) || idleTimeoutMs < 1 || idleTimeoutMs > 2_147_483_647))) {
     throw new RangeError('Invalid worker pool limits')
   }
   const workers = new Set<Slot<Input, Output>>()
+  // 浏览器收到线程错误时任务已失败，底层终止仍可能未完成。
+  const pendingTermination = new Set<Slot<Input, Output>>()
   const queue: Job<Input, Output>[] = []
+  // 关闭后永远拒绝新任务。一次回收结束后仍可单独重试未退出的线程。
+  let closed = false
   let closing: Promise<void> | undefined
 
   function idle(slot: Slot<Input, Output>): void {
@@ -79,9 +84,10 @@ export function createWorkerPool<Input, Output>(
       return
     slot.idleTimer = setTimeout(() => {
       slot.idleTimer = undefined
-      slot.retiring = true
-      void slot.thread.terminate().catch(() => {
-        slot.retiring = false
+      slot.retiring = slot.thread.terminate()
+      void slot.retiring.catch(() => {
+        logger.getLogger().warn('Worker termination failed', { stage: 'idle', failedCount: 1 })
+        slot.retiring = undefined
         dispatch()
       })
     }, idleTimeoutMs)
@@ -97,13 +103,15 @@ export function createWorkerPool<Input, Output>(
       slot.job = undefined
       job?.finish(ok(output))
       dispatch()
-      if (!slot.job && !closing)
+      if (!slot.job && !closed)
         idle(slot)
     })
     void slot.thread.exited.then(() => {
       unsubscribe()
       clearTimeout(slot.idleTimer)
       if (workers.delete(slot)) {
+        if (slot.thread.pendingTermination)
+          pendingTermination.add(slot)
         const job = slot.job
         slot.job = undefined
         if (job)
@@ -123,7 +131,7 @@ export function createWorkerPool<Input, Output>(
   }
 
   function dispatch(): void {
-    if (closing)
+    if (closed)
       return
     while (queue.length) {
       let slot = findIdle()
@@ -151,7 +159,7 @@ export function createWorkerPool<Input, Output>(
   return {
     run(input, transfer) {
       const locale = i18n.getGlobalLocale()
-      if (closing)
+      if (closed)
         return Promise.resolve(workerClosed(locale))
       if (queue.length >= maxQueuedJobs && workers.size >= maxWorkers && !findIdle())
         return Promise.resolve(err(HaiCommonError.RATE_LIMIT_EXCEEDED, i18n.coreM('core_workerBusy', { locale })))
@@ -163,18 +171,31 @@ export function createWorkerPool<Input, Output>(
     close() {
       if (closing)
         return closing
+      closed = true
       for (const job of queue.splice(0))
         job.finish(workerClosed(job.locale))
-      const stopping = [...workers].map((slot) => {
+      const stopping = [
+        ...workers,
+        ...pendingTermination,
+      ].map(async (slot) => {
         clearTimeout(slot.idleTimer)
         const job = slot.job
         slot.job = undefined
         if (job)
           job.finish(workerClosed(job.locale))
-        return slot.thread.terminate()
+        // 空闲回收尚在进行时复用同一次终止，避免重复请求。
+        await (slot.retiring ?? slot.thread.terminate())
+        workers.delete(slot)
+        pendingTermination.delete(slot)
       })
-      workers.clear()
-      closing = Promise.allSettled(stopping).then(() => undefined)
+      // 逐个等待终止，部分失败也不跳过其他线程；只记录汇总，避免输出线程输入。
+      closing = Promise.allSettled(stopping).then((results) => {
+        const failedCount = results.filter(result => result.status === 'rejected').length
+        if (failedCount) {
+          closing = undefined
+          logger.getLogger().warn('Worker termination failed', { stage: 'close', failedCount })
+        }
+      })
       return closing
     },
   }

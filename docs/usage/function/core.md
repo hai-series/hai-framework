@@ -1003,6 +1003,8 @@ core.module.requiresSharedState({ NODE_ENV: 'production', HAI_E2E: '1' }) // fal
 | `thread.exited` | 观察退出 | 无 | `Promise<WorkerExit>` | `await thread.exited` |
 | `thread.terminate()` | 终止线程 | 无 | `Promise<void>` | `await thread.terminate()` |
 
+`pool.close()` 等待全部线程终止操作结算。若有失败，查看告警中的 `stage` 和 `failedCount`，并核对宿主的线程状态。再次调用 `close()` 只会重试未退出的线程。
+
 <a id="worker-options"></a>
 
 #### 线程池与独占线程参数
@@ -1571,6 +1573,8 @@ core.array.difference([2, 3], [1, 2]) // [3]：交换参数会改变结果。
 | `core.async.serial(items, fn)` | 按输入顺序逐项执行 | 必填 `items` 数组与异步 `fn(item, index)`，按输入顺序逐项等待。 | `Promise<R[]>` | `await core.async.serial([1, 2], async n => n * 2)` |
 | `core.async.debounce(fn, ms)` | 等调用停止一段时间后处理最后一次输入 | 必填回调 `fn` 和以毫秒计的等待间隔 `ms`。 | `wrapper` | `core.async.debounce(callback, 100)` |
 | `core.async.throttle(fn, ms)` | 立即处理第一次，在间隔内跳过后续调用 | 必填回调 `fn` 和以毫秒计的等待间隔 `ms`。 | `wrapper` | `core.async.throttle(callback, 100)` |
+
+`maxRetries` 必须是非负安全整数。设为 `0` 仍调用一次。非法次数会在调用前以 `RangeError` 拒绝，正常返回的失败 `HaiResult` 也会结束重试。
 
 #### 场景：限时、重试与限制并发
 

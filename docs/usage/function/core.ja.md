@@ -462,6 +462,8 @@ if (!afterClose.success)
 | `thread.exited` | 終了を監視 | なし | `Promise<WorkerExit>` | `await thread.exited` |
 | `thread.terminate()` | スレッドを終了 | なし | `Promise<void>` | `await thread.terminate()` |
 
+`pool.close()` は全スレッドの終了処理を待ちます。失敗時は警告の `stage` と `failedCount` を確認し、ホスト上のスレッドの状態を調べます。再度の `close()` は未終了のスレッドのみを再試行します。
+
 <a id="worker-options"></a>
 
 #### プールと専用スレッドのオプション
@@ -922,6 +924,8 @@ Node では長さが等しい UTF-16 のバイト列をネイティブ関数で�
 | `core.async.serial(items, fn)` | 入力順に一項目ずつ処理 | 配列 `items` と非同期の `fn(item, index)` が必須。入力順に各処理を待機。 | `Promise<R[]>` | `await core.async.serial([1, 2], async n => n * 2)` |
 | `core.async.debounce(fn, ms)` | 呼び出しが途切れてから最後の入力を処理 | コールバック `fn` と待ち時間 `ms`（ミリ秒）が必須。 | `wrapper` | `core.async.debounce(callback, 100)` |
 | `core.async.throttle(fn, ms)` | 初回をすぐに実行し、間隔内の後続呼び出しを飛ばす | コールバック `fn` と待ち時間 `ms`（ミリ秒）が必須。 | `wrapper` | `core.async.throttle(callback, 100)` |
+
+`maxRetries` には 0 以上の安全な整数を指定します。0 でも 1 回実行します。無効な値は実行前に `RangeError` で拒否され、失敗の `HaiResult` が返った場合も再試行を終了します。
 
 #### 利用例：期限・再試行・並列数の調整
 

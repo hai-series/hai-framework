@@ -77,6 +77,18 @@ describe('core.async', () => {
     expect(count).toBe(3)
   })
 
+  it.each([
+    -1,
+    0.5,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ])('非法尝试次数 %s 在调用回调前失败', async (maxRetries) => {
+    const task = vi.fn(async () => 'ok')
+    await expect(core.async.retry(task, { maxRetries })).rejects.toBeInstanceOf(RangeError)
+    expect(task).not.toHaveBeenCalled()
+  })
+
   it('retry maxRetries=0 应至少执行一次', async () => {
     let count = 0
     const result = await core.async.retry(async () => {

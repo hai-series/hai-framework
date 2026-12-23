@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { core, HaiCommonError } from '../src/index.js'
 
 interface Job {
@@ -60,6 +60,89 @@ it('replaces a failed thread and transfers an owned buffer', async () => {
     expect(bytes.byteLength).toBe(0)
   }
   finally { await pool.close() }
+})
+
+it('消息错误与底层终止失败同时发生时仍结算在途任务，关闭时重试', async () => {
+  const terminate = vi.fn().mockImplementationOnce(() => {
+    throw new Error('busy')
+  })
+  const worker = Object.assign(new EventTarget(), {
+    onerror: null,
+    onmessage: null,
+    onmessageerror: null,
+    postMessage() {},
+    terminate,
+  })
+  const pool = core.worker.createPool(() => worker, { maxWorkers: 1, maxQueuedJobs: 1 })
+  const observer = vi.fn()
+  const stop = core.logger.observe(observer)
+  try {
+    const pending = pool.run(1)
+    worker.dispatchEvent(new Event('messageerror'))
+    const finish = vi.fn()
+    void pending.then(finish)
+    await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(expect.objectContaining({
+      success: false,
+      error: expect.objectContaining({ code: HaiCommonError.INTERNAL_ERROR.code }),
+    })))
+    expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+      level: 'warn',
+      context: expect.objectContaining({ stage: 'messageerror', failedCount: 1 }),
+    }))
+    await pool.close()
+    expect(terminate).toHaveBeenCalledTimes(2)
+  }
+  finally {
+    stop()
+    await pool.close()
+  }
+})
+
+it('reports termination failures once while settling every job', async () => {
+  const observer = vi.fn()
+  const stop = core.logger.observe(observer)
+  const terminate = vi.fn().mockImplementationOnce(() => {
+    throw new Error('busy')
+  })
+  const pool = core.worker.createPool(() => Object.assign(new EventTarget(), {
+    onerror: null,
+    onmessage: null,
+    onmessageerror: null,
+    postMessage() {},
+    terminate,
+  }), { maxWorkers: 2, maxQueuedJobs: 1 })
+  try {
+    const jobs = [
+      pool.run(1),
+      pool.run(2),
+      pool.run(3),
+    ]
+    await Promise.all([
+      pool.close(),
+      pool.close(),
+    ])
+    expect(terminate).toHaveBeenCalledTimes(2)
+    expect(await pool.run(4)).toMatchObject({
+      success: false,
+      error: { code: HaiCommonError.NOT_INITIALIZED.code },
+    })
+    await pool.close()
+    expect(terminate).toHaveBeenCalledTimes(3)
+    for (const job of await Promise.all(jobs)) {
+      expect(job).toMatchObject({
+        success: false,
+        error: { code: HaiCommonError.NOT_INITIALIZED.code },
+      })
+    }
+    expect(observer).toHaveBeenCalledWith(expect.objectContaining({
+      level: 'warn',
+      context: expect.objectContaining({ stage: 'close', failedCount: 1 }),
+    }))
+  }
+  finally {
+    stop()
+    await pool.close()
+  }
 })
 
 it('settles running and queued jobs when the owner closes the pool', async () => {
