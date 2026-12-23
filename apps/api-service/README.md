@@ -257,7 +257,8 @@ if (!upload.success)
 - `_serv.yml`：`@h-ai/serv` 的 HTTP、CORS 与加密 transport 配置；配置文件是生产传输约定的权威来源。
 - `_db.yml`：关系数据库配置。
 - `_cache.yml`：缓存配置。
-- `_iam.yml`：认证与 RBAC 配置。
+- `_iam.yml` 配置认证与 RBAC。
+- `_credential.yml` 用于[服务端密钥环](../../docs/usage/configuration/credential.md#first-key)。更换加密密钥时先用 [credential.keyUsage()](../../docs/usage/function/credential.md#key-usage) 统计全库引用，再按[维护示例](../../docs/usage/function/credential.md#reencrypt)分批重加密历史版本。服务端扩展可通过 [credential.list](../../docs/usage/function/credential.md#list) 分页获取元数据，按用途使用凭证时先校验操作者权限。
 - `_storage.yml`：对象存储配置。
 - `_vecdb.yml`：向量数据库配置。
 - `_ai.yml`：AI 与 A2A 配置。在 `_serv.yml.a2a` 启用后，应用注册示例执行器并挂载 Agent Card 和 JSON-RPC。 [Serv 与 Kit 的接入区别](../../docs/usage/function/serv.md#host-capabilities)
@@ -290,7 +291,7 @@ camelCase key 不拆词，例如 `cors.nativeOrigins` 对应
 
 协议支持配置中的 userAgreementMarkdown/privacyPolicyMarkdown 正文及 URL；同主题优先 Markdown，由安全渲染器在弹窗显示。
 
-认证方式、注册、重置、协议和品牌由服务端 config/_iam.yml 控制。SvelteKit 页面消费 iam.publicConfig；移动/桌面页面从 API 服务读取公开配置。选用 Reach 时，初始化成功后传入 iam.init({ ...settings, reach })，使用标准通知模板。多节点共享 DB 与 Redis。UI 复用 AuthPanel/LoginForm 和框架认证动作，应用只负责业务导航与用户状态。
+服务端用 `config/_iam.yml` 管理登录方式、注册、重置、协议和品牌。客户端通过 `apiClient.iam.auth.publicConfig()` 读取合并后的公开配置。多节点部署共享数据库和 Redis。
 
 [完整配置与安全约束](../../packages/iam/README.md)
 
@@ -316,7 +317,8 @@ pnpm run deploy --env prod --build --bundle-only --output release-prod.tar
 
 ### 可选集成
 
-LDAP 与 Reach 为可选集成。需要默认 LDAP 客户端时，在负责 IAM 的服务端 workspace 安装 ldapts，设置 `login.ldap: true` 与 LDAP 连接配置；也可注入自定义工厂。邮件/短信可以选择 Reach 标准模板，或直接注入 `onOtpSendEmail/onOtpSendSms/onPasswordResetRequest` 回调，投递失败须拒绝 Promise；回调第三参数 context 提供 expiresAt/idempotencyKey，发送服务按稳定键持久化去重，异常/超时为结果未知且不自动重发。协议在弹窗内展示；LoginForm/RegisterForm 的 `header/extraFields/footer` 和 AuthPanel 的 `login*/register*` snippet 可用于应用扩展。完整配置与自定义发送示例见 [IAM 用法](../../packages/iam/README.md#可选-ldap-与通知接入)。
+- 在 `externalProviders` 配置 [LDAP 和 OAuth2](../../docs/usage/configuration/iam.md#example-ldap)，通过 `credentialRef` 引用已授权的服务凭证。默认 LDAP 客户端需在服务端安装 `ldapts`，也可注入 `ldapClientFactory`。
+- 邮件和短信可使用 [Reach 标准模板或自定义发送回调](../../docs/usage/function/iam.md#使用可选-reach-自动发送)。自定义回调按 `context.idempotencyKey` 持久化去重，投递失败时拒绝 Promise。超时后先核对投递结果。
 
 ## 框架能力导航
 
@@ -330,6 +332,7 @@ LDAP 与 Reach 为可选集成。需要默认 LDAP 客户端时，在负责 IAM 
 | [@h-ai/cache](../../packages/cache/README.md)               | 共享缓存与会话状态                   |
 | [@h-ai/core](../../packages/core/README.md)                 | 配置、日志、结果与国际化             |
 | [@h-ai/crypto](../../packages/crypto/README.md)             | 认证加密传输和密码能力               |
+| [@h-ai/credential](../../packages/credential/README.md)     | 服务凭证、授权与轮换                 |
 | [@h-ai/iam](../../packages/iam/README.md)                   | 身份、会话与权限                     |
 | [@h-ai/reach](../../packages/reach/README.md)               | 邮件、短信与通知                     |
 | [@h-ai/reldb](../../packages/reldb/README.md)               | 关系型数据库与事务                   |

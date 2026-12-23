@@ -108,10 +108,10 @@ function application() {
   directoryLink(path.resolve('packages/cache'), path.join(source, 'node_modules/@h-ai/cache'))
   mkdirSync(path.join(source, 'config'))
   // eslint-disable-next-line no-template-curly-in-string -- 真实 Core YAML 环境占位符。
-  writeFileSync(path.join(source, 'config/_iam.yml'), 'login:\n  ldap: ${HAI_IAM_LOGIN_LDAP:false}\n')
+  writeFileSync(path.join(source, 'config/_iam.yml'), 'login:\n  password: ${HAI_IAM_LOGIN_PASSWORD:true}\nexternalProviders: {}\n')
   // eslint-disable-next-line no-template-curly-in-string -- 真实 Core YAML 环境占位符。
   writeFileSync(path.join(source, 'config/_serv.yml'), 'server:\n  host: 127.0.0.1\n  port: ${PORT:3000}\n')
-  writeFileSync(path.join(source, '.env'), 'HAI_IAM_LOGIN_LDAP=\'false\'\n')
+  writeFileSync(path.join(source, '.env'), 'HAI_IAM_LOGIN_PASSWORD=\'true\'\n')
   const key = createECDH('SM2')
   key.generateKeys()
   const ring = JSON.stringify({
@@ -213,7 +213,7 @@ it.each(['missing', 'invalid-json', 'mismatched-pair'])('开发密钥环 %s 必�
 
 it('真实公共 LDAP 坏配置必须阻止默认启动', async () => {
   const { root, source } = application()
-  writeFileSync(path.join(source, '.env'), 'HAI_IAM_LOGIN_LDAP=false\nHAI_IAM_LDAP_BINDPASSWORD=\'\'\n')
+  writeFileSync(path.join(source, '.env'), 'HAI_IAM_EXTERNALPROVIDERS=\'{"staff":{"kind":"ldap"}}\'\n')
   await expect(runDefaultDev(source, {
     evidence: path.join(root, 'evidence'),
     timeoutMs: 30_000,
@@ -222,7 +222,7 @@ it('真实公共 LDAP 坏配置必须阻止默认启动', async () => {
 
 it('已配置的合法私有覆盖按真实优先级生效', async () => {
   const { root, source } = application()
-  writeFileSync(path.join(source, '.env'), 'HAI_IAM_LOGIN_LDAP=false\nHAI_IAM_LDAP_BINDPASSWORD=\'\'\n')
+  writeFileSync(path.join(source, '.env'), 'HAI_IAM_EXTERNALPROVIDERS=\'{"staff":{"kind":"ldap"}}\'\n')
   writeFileSync(path.join(source, '.env.dev.local'), 'HAI_IAM=\'{}\'\n')
   const evidence = path.join(root, 'evidence')
   await runDefaultDev(source, { evidence, timeoutMs: 30_000 })

@@ -77,7 +77,8 @@ pnpm --filter h5-app preview --mode test
 - `config/_core.yml`：应用名称、版本、运行环境
 - `config/_db.yml`：数据库连接（SQLite / PostgreSQL / MySQL）
 - `config/_cache.yml`：缓存类型及连接参数（memory / Redis）
-- `config/_iam.yml`：认证策略、密码策略、JWT
+- `config/_iam.yml` 配置认证方式、密码策略和会话期限。
+- `config/_credential.yml` 用于 LDAP 和 OAuth2 的[服务端密钥环](../../docs/usage/configuration/credential.md#first-key)。`externalProviders` 通过 `credentialRef` 引用凭证。H5 客户端只读取公开登录配置。通过[管理台](../../docs/usage/function/credential.md#console-keys)或[服务端维护任务](../../docs/usage/function/credential.md#reencrypt)核对密钥引用并重加密历史版本。
 - `config/_storage.yml`：存储类型及参数（local / S3）
 - `config/_vecdb.yml`：向量存储（开发 LanceDB，生产共享 Qdrant；URL/API Key 仅服务端）
 - `config/_ai.yml`：AI 模型配置（多模态识别）
@@ -108,7 +109,7 @@ pnpm --filter h5-app preview --mode test
 
 协议支持配置中的 userAgreementMarkdown/privacyPolicyMarkdown 正文及 URL；同主题优先 Markdown，由安全渲染器在弹窗显示。
 
-认证方式、注册、重置、协议和品牌由服务端 config/_iam.yml 控制。SvelteKit 页面消费 iam.publicConfig；移动/桌面页面从 API 服务读取公开配置。选用 Reach 时，初始化成功后传入 iam.init({ ...settings, reach })，使用标准通知模板。多节点共享 DB 与 Redis。UI 复用 AuthPanel/LoginForm 和框架认证动作，应用只负责业务导航与用户状态。
+服务端用 `config/_iam.yml` 管理登录方式、注册、重置、协议和品牌。登录页使用 `AuthPanel` 和框架认证动作，只读取服务端返回的公开配置。多节点部署共享数据库和 Redis。
 
 `session.endOnPageHide` 默认关闭。启用时，登录后页面取得当前会话的指纹，离开页面时浏览器尝试只关闭该会话。页面关闭通知可能无法送达，部署时还需设置服务端闲置和绝对会话期限。 [Kit 会话操作](../../docs/usage/function/kit.md#auth)
 
@@ -157,18 +158,19 @@ pnpm --filter h5-app paraglide:compile # 编译 i18n 翻译文件
 
 本应用的启动、页面和业务操作按上文执行；各框架模块的完整用途、输入输出、配置和错误处理见下表。不要从应用示例推断模块全部能力；服务端与浏览器入口按对应模块契约选择。
 
-| 模块                                              | 本应用相关能力                 |
-| ------------------------------------------------- | ------------------------------ |
-| [@h-ai/ai](../../packages/ai/README.md)           | 模型、记忆与工具流程           |
-| [@h-ai/cache](../../packages/cache/README.md)     | 共享缓存与会话状态             |
-| [@h-ai/core](../../packages/core/README.md)       | 配置、日志、结果与国际化       |
-| [@h-ai/iam](../../packages/iam/README.md)         | 身份、会话与权限               |
-| [@h-ai/kit](../../packages/kit/README.md)         | SvelteKit 路由、请求与页面集成 |
-| [@h-ai/reach](../../packages/reach/README.md)     | 邮件、短信与通知               |
-| [@h-ai/reldb](../../packages/reldb/README.md)     | 关系型数据库与事务             |
-| [@h-ai/storage](../../packages/storage/README.md) | 私有文件与对象存储             |
-| [@h-ai/ui](../../packages/ui/README.md)           | 页面、表单和交互组件           |
-| [@h-ai/vecdb](../../packages/vecdb/README.md)     | 向量集合与检索                 |
+| 模块                                                    | 本应用相关能力                 |
+| ------------------------------------------------------- | ------------------------------ |
+| [@h-ai/ai](../../packages/ai/README.md)                 | 模型、记忆与工具流程           |
+| [@h-ai/cache](../../packages/cache/README.md)           | 共享缓存与会话状态             |
+| [@h-ai/core](../../packages/core/README.md)             | 配置、日志、结果与国际化       |
+| [@h-ai/credential](../../packages/credential/README.md) | 服务凭证、授权与轮换           |
+| [@h-ai/iam](../../packages/iam/README.md)               | 身份、会话与权限               |
+| [@h-ai/kit](../../packages/kit/README.md)               | SvelteKit 路由、请求与页面集成 |
+| [@h-ai/reach](../../packages/reach/README.md)           | 邮件、短信与通知               |
+| [@h-ai/reldb](../../packages/reldb/README.md)           | 关系型数据库与事务             |
+| [@h-ai/storage](../../packages/storage/README.md)       | 私有文件与对象存储             |
+| [@h-ai/ui](../../packages/ui/README.md)                 | 页面、表单和交互组件           |
+| [@h-ai/vecdb](../../packages/vecdb/README.md)           | 向量集合与检索                 |
 
 ## 开发测试
 

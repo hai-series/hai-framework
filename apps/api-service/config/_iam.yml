@@ -11,22 +11,34 @@ login:
   # 说明：是否启用 OTP 登录
   # 取值：true | false
   otp: ${HAI_IAM_LOGIN_OTP:false}
-  # 说明：是否启用 LDAP 登录；需要显式开启并提供 ldap 配置。
-  # 取值：true | false
-  ldap: ${HAI_IAM_LOGIN_LDAP:false}
 
   # 说明：是否启用 API Key 登录
   # 取值：true | false
   apikey: ${HAI_IAM_LOGIN_APIKEY:false}
 
-# LDAP 可选：安装 ldapts 后开启 login.ldap，或注入自定义客户端。
-# ldap: # 说明：LDAP 配置；取值：配置块（填写下方缩进字段）
-#   url: ldaps://ldap.example.com:636 # 说明：LDAP 服务器 URL；取值：字符串；格式 uri
-#   bindDn: cn=service,dc=example,dc=com # 说明：绑定 DN；取值：字符串
-#   bindPassword: '${HAI_IAM_LDAP_BINDPASSWORD}' # 说明：绑定密码；取值：字符串
-#   searchBase: ou=users,dc=example,dc=com # 说明：搜索基础 DN；取值：字符串
-#   directoryId: company-directory # 说明：启用 LDAP 时必填。对同一目录的所有节点应使用同一个稳定的命名空间。；取值：字符串；正则 ^[a-z0-9][a-z0-9._-]{0,95}$
-#   identityAttribute: entryUUID # 说明：由目录分配且在重命名时保持不变的条目标识。；取值：字符串；取值：entryUUID | objectGUID
+# 启用时移除下一项的 {}，取消所需目录或授权服务的注释，替换示例地址并先授权对应的凭证 ID。
+# 说明：外部提供方，数据库按相同的 ID 覆盖文件字段。
+# 取值：配置块（填写下方缩进字段）
+externalProviders: {}
+#  staff:
+#    kind: ldap
+#    label: Staff
+#    url: ldaps://directory.example.org
+#    searchBase: ou=people,dc=example,dc=org
+#    credentialRef: staff-bind
+#  git:
+#    kind: oauth2
+#    label: GitLab
+#    credentialRef: git-client
+#    issuer: https://git.example.org
+#    authorizationEndpoint: https://git.example.org/oauth/authorize
+#    tokenEndpoint: https://git.example.org/oauth/token
+#    userInfoEndpoint: https://git.example.org/api/v4/user
+#    clientAuth: post
+#    scope: read_user
+#    subjectAttribute: id
+#    usernameAttribute: username
+#    redirectUri: https://app.example.org/auth/login
 
 # 说明：注册配置
 # 取值：配置块（填写下方缩进字段）
@@ -103,7 +115,7 @@ passwordReset:
   # 说明：最大验证尝试次数（默认 3）
   # 取值：整数；>= 1
   maxAttempts: ${HAI_IAM_PASSWORDRESET_MAXATTEMPTS:3}
-  # resetUrl: https://example.com/auth/reset-password # 说明：重置页面的绝对地址，通知模板可使用 resetUrl。；取值：字符串；格式 uri
+  # resetUrl: https://example.com/auth/reset-password
 # 说明：协议展示配置
 # 取值：配置块（填写下方缩进字段）
 agreements:
@@ -126,17 +138,17 @@ agreements:
     # 隐私政策示例
 
     注册资料用于账户管理，会话信息用于身份认证。
-  # userAgreementUrl: https://example.com/terms # 说明：用户协议 URL；取值：字符串；格式 uri
-  # privacyPolicyUrl: https://example.com/privacy # 说明：隐私协议 URL；取值：字符串；格式 uri
+  # userAgreementUrl: https://example.com/terms
+  # privacyPolicyUrl: https://example.com/privacy
 # 说明：认证页外观
 # 取值：配置块（填写下方缩进字段）
 ui:
   # 说明：认证页布局样式
   # 取值：字符串；取值：card | split
   variant: card
-  # title: Account center # 说明：认证面板标题；取值：字符串
-  # subtitle: Welcome back # 说明：认证面板副标题；取值：字符串
-  # brandTitle: Your application # 说明：认证页品牌区域标题；取值：字符串
-  # brandText: Sign in securely # 说明：认证页品牌介绍正文；取值：字符串
-  # logoUrl: /logo.svg # 说明：认证页品牌 Logo URL；取值：字符串
-  # illustrationUrl: /auth-illustration.svg # 说明：认证页插图 URL；取值：字符串
+  # title: Account center
+  # subtitle: Welcome back
+  # brandTitle: Your application
+  # brandText: Sign in securely
+  # logoUrl: /logo.svg
+  # illustrationUrl: /auth-illustration.svg
