@@ -242,6 +242,8 @@ Node 的 `pipeline.run()` 会把达到 128 Ki 个 UTF-16 代码单元的正文�
 | `pipeline.chunkTransform(fn)` | 登记分块转换 | `fn` 必填。接收现有 `DataChunk[]`，返回 `DataChunk[]` 或 `Promise<DataChunk[]>`。当前分块为空时跳过回调 | 同一构造器。回调抛错或拒绝时，`run` 返回 `PIPELINE_FAILED` | `pipeline.chunkTransform(parts => parts.filter(p => p.content.trim() !== "beta"))` |
 | `pipeline.run(text)` | 依序执行已登记步骤 | `text: string` 必填，传入原始正文 | `Promise<HaiResult<PipelineResult>>`，步骤失败时返回错误 | `await pipeline.run("<p>ALPHA BETA GAMMA</p>")` |
 
+自定义文本步骤须返回字符串，允许空串。分块步骤可返回空数组，每个块须有字符串 `content` 和非负安全整数 `index`。`metadata` 可扩展。形状错误分别返回 `TRANSFORM_FAILED` 和 `PIPELINE_FAILED`。
+
 #### 场景：组合可复用处理步骤
 
 链式调用只登记步骤，run(text) 才开始执行。下面对应先清洗、再转换正文、分块、最后处理分块的常见顺序。

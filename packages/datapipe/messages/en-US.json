@@ -2,6 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "datapipe_cleanFailed": "Failed to clean text: {error}",
   "datapipe_chunkFailed": "Failed to chunk text: {error}",
+  "datapipe_invalidTransform": "Text transforms must return a string",
+  "datapipe_invalidChunks": "Chunk transforms must return an array of chunks with valid content and indices",
   "datapipe_transformFailed": "Failed to transform text: {error}",
   "datapipe_pipelineFailed": "Pipeline execution failed: {error}",
   "datapipe_configError": "Datapipe config validation failed: {error}",

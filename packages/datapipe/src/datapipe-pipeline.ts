@@ -143,6 +143,9 @@ async function runPipeline(
       case 'transform': {
         try {
           currentText = await step.fn(currentText)
+          // JavaScript 插件可能跳过类型检查，错误应归属当前步骤。
+          if (typeof currentText !== 'string')
+            return core.err(HaiDatapipeError.TRANSFORM_FAILED, datapipeM('datapipe_invalidTransform'))
         }
         catch (error) {
           return core.err(HaiDatapipeError.TRANSFORM_FAILED, datapipeM('datapipe_transformFailed', {
@@ -158,6 +161,12 @@ async function runPipeline(
         if (chunks.length > 0) {
           try {
             chunks = await step.fn(chunks)
+            if (!Array.isArray(chunks))
+              return core.err(HaiDatapipeError.PIPELINE_FAILED, datapipeM('datapipe_invalidChunks'))
+            for (const chunk of chunks) {
+              if (typeof chunk?.content !== 'string' || !Number.isSafeInteger(chunk.index) || chunk.index < 0)
+                return core.err(HaiDatapipeError.PIPELINE_FAILED, datapipeM('datapipe_invalidChunks'))
+            }
           }
           catch (error) {
             return core.err(HaiDatapipeError.PIPELINE_FAILED, datapipeM('datapipe_pipelineFailed', {

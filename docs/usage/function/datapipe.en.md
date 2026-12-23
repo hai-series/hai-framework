@@ -227,6 +227,8 @@ Register cleaning, text transforms, chunking, and chunk transforms, then run tha
 | `pipeline.chunkTransform(fn)` | Register a chunk transform | Required `fn` receives the current `DataChunk[]` and returns `DataChunk[]` or `Promise<DataChunk[]>`. The callback runs when there are chunks. | Same builder. A thrown error or rejection makes `run` return `PIPELINE_FAILED`. | `pipeline.chunkTransform(parts => parts.filter(p => p.content.trim() !== "beta"))` |
 | `pipeline.run(text)` | Run steps in order | Required `text: string` contains the source text. | `Promise<HaiResult<PipelineResult>>`. A step failure returns an error result. | `await pipeline.run("<p>ALPHA BETA GAMMA</p>")` |
 
+A text transform must return a string, including an empty one. A chunk transform may return an empty array. Each chunk needs string `content` and a non-negative safe integer `index`. Custom `metadata` is allowed. Invalid results return `TRANSFORM_FAILED` or `PIPELINE_FAILED`, respectively.
+
 #### Scenario: Compose reusable steps
 
 Chained calls register steps; run(text) executes them. This example cleans, transforms the text, chunks it and then transforms the chunks.

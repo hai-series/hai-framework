@@ -109,6 +109,8 @@ interface DataChunk {
 
 ### 管线 — `datapipe.pipeline()`
 
+文本回调允许返回空串，分块回调允许返回空数组。每个块提供字符串 `content`、非负安全整数 `index`，自定义元数据放入 `metadata`。无效返回值在当前步骤报告失败。
+
 ```typescript
 // 无参创建一个新的管线构建器。
 datapipe.pipeline()

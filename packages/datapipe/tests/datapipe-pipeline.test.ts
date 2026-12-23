@@ -5,9 +5,33 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { datapipe } from '../src/index.js'
+import { datapipe, HaiDatapipeError } from '../src/index.js'
 
 describe('datapipe.pipeline', () => {
+  it('插件返回无效形状时由当前步骤返回失败，保留空串和空分块', async () => {
+    // 通过动态数据模拟没有 TypeScript 约束的插件。
+    const invalid = datapipe.pipeline().transform(() => JSON.parse('null')).clean()
+    expect(await invalid.run('input')).toMatchObject({
+      success: false,
+      error: { code: HaiDatapipeError.TRANSFORM_FAILED.code },
+    })
+    for (const value of ['null', '[{}]', '[{"content":"x","index":-1}]']) {
+      const pipeline = datapipe.pipeline().chunk({ mode: 'paragraph' }).chunkTransform(() => JSON.parse(value))
+      expect(await pipeline.run('input')).toMatchObject({
+        success: false,
+        error: { code: HaiDatapipeError.PIPELINE_FAILED.code },
+      })
+    }
+    expect(await datapipe.pipeline().transform(() => '').run('input')).toMatchObject({
+      success: true,
+      data: { text: '' },
+    })
+    expect(await datapipe.pipeline().chunk({ mode: 'paragraph' }).chunkTransform(() => []).run('input')).toMatchObject({
+      success: true,
+      data: { chunks: [] },
+    })
+  })
+
   it('clean + chunk 基本管线', async () => {
     const html = '<p>First part.</p>\n\n<p>Second part.</p>'
     const result = await datapipe.pipeline()

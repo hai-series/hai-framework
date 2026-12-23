@@ -2,6 +2,8 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "datapipe_cleanFailed": "テキストのクリーニングに失敗しました: {error}",
   "datapipe_chunkFailed": "テキストの分割に失敗しました: {error}",
+  "datapipe_invalidTransform": "テキスト変換は文字列を返す必要があります",
+  "datapipe_invalidChunks": "チャンク変換は有効な内容とインデックスを持つチャンクの配列を返す必要があります",
   "datapipe_transformFailed": "テキストの変換に失敗しました: {error}",
   "datapipe_pipelineFailed": "パイプラインの実行に失敗しました: {error}",
   "datapipe_configError": "データパイプ設定の検証に失敗しました: {error}",

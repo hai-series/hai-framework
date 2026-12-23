@@ -231,6 +231,8 @@ Node の `pipeline.run()` は本文が UTF-16 の 128 Ki コード単位に達�
 | `pipeline.chunkTransform(fn)` | 分割結果の変換を登録 | `fn` は必須です。現在の `DataChunk[]` を受け取り、`DataChunk[]` または `Promise<DataChunk[]>` を返します。配列が空なら実行しません。 | 同じビルダー。例外や拒否が発生すると、`run` が `PIPELINE_FAILED` を返します。 | `pipeline.chunkTransform(parts => parts.filter(p => p.content.trim() !== "beta"))` |
 | `pipeline.run(text)` | 順に処理を実行 | 原文 `text: string` は必須です。 | `Promise<HaiResult<PipelineResult>>`。手順が失敗した場合はエラー結果が返ります。 | `await pipeline.run("<p>ALPHA BETA GAMMA</p>")` |
 
+テキスト変換は空文字列を含む文字列を返します。チャンク変換は空配列も返せます。各要素には文字列の `content` と 0 以上の安全な整数の `index` が必要です。`metadata` は拡張できます。不正な戻り値はそれぞれ `TRANSFORM_FAILED`、`PIPELINE_FAILED` になります。
+
 #### 利用例：再利用する処理手順
 
 チェーンは手順を登録し、run(text) で実行します。例は整形、本文変換、分割、チャンク変換の順です。
