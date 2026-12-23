@@ -22,7 +22,7 @@ MySQL 首次初始化允许多个节点并发建索引：仅接受 mysql2 明确
 | `ai.context` | 是 | LLM + Store + 可选 Memory/RAG/Reasoning |
 | `ai.a2a` | 是 | 接收请求需本地 executor；调用远端无需注册 executor |
 
-关闭必须使用 `await ai.close()`，这样才能确定释放自定义 `AIStoreProvider.close()`。
+使用 `await ai.close()` 停止接单，按顺序释放 A2A、ACP、注册表和存储。任一步骤失败时保留宿主依赖，再次调用 `ai.close()` 或用有效配置初始化，从失败步骤重试。
 
 重初始化先校验新配置和存储要求。校验失败时仍可使用当前实例。
 

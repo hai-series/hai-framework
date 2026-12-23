@@ -100,6 +100,8 @@ Pure helpers under `ai.tools` and `ai.stream` can run directly. Local Node file 
 | `ai.resolveAudioModel(audioConfig, operation, explicit?, llmApiKey?)` | Resolve an audio model | `audioConfig: AudioConfig, operation: 'transcribe' \| 'synthesize', explicit?: string, llmApiKey?: string` | `HaiResult<ResolvedAudioModel>` | `ai.resolveAudioModel(audioConfig, 'transcribe')` |
 | `ai.ensureAudioCredential(model)` | Check audio model credentials | `model: ResolvedAudioModel` | `HaiError or null` | `ai.ensureAudioCredential(model)` |
 
+Shutdown stops new work before releasing A2A, ACP, registries and the store in order. If a step fails, `ai.close()` rejects. Keep host dependencies available and call `close()` again or `init()` with valid settings to resume at the failed step.
+
 ##### Initialization dependencies and model selection arguments
 
 | Method or object | Fields | Requirements, defaults, and conditions |

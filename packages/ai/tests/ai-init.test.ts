@@ -5,7 +5,7 @@
 import type { AIStoreProvider } from '../src/index.js'
 
 import { tools } from '@h-ai/tools'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { ai, AIConfigSchema, HaiAIError, OptionalSecretSchema } from '../src/index.js'
@@ -206,6 +206,48 @@ describe('ai.close', () => {
     await ai.close()
     await ai.close()
     expect(ai.isInitialized).toBe(false)
+  })
+
+  it('存储关闭失败后停止接单，下次关闭只重试未释放的存储', async () => {
+    let attempts = 0
+    const storeProvider = createMemoryStoreProvider()
+    const release = storeProvider.close?.bind(storeProvider)
+    storeProvider.close = async () => {
+      if (++attempts === 1)
+        throw new Error('store unavailable')
+      await release?.()
+    }
+    expect((await ai.init({}, { storeProvider })).success).toBe(true)
+    await expect(ai.close()).rejects.toThrow('store unavailable')
+    expect(ai.isInitialized).toBe(false)
+    await Promise.all([
+      ai.close(),
+      ai.close(),
+    ])
+    await ai.close()
+    expect(attempts).toBe(2)
+  })
+
+  it('aCP 清理失败后停止向新调用发布实例，再次关闭先完成 ACP 再释放存储', async () => {
+    const provider = createMemoryStoreProvider()
+    const release = vi.spyOn(provider, 'close')
+    expect((await ai.init({}, { storeProvider: provider })).success).toBe(true)
+    const close = vi.spyOn(ai.acp, 'close').mockRejectedValueOnce(new Error('busy'))
+    try {
+      await expect(ai.close()).rejects.toThrow('busy')
+      expect(ai.isInitialized).toBe(false)
+      expect(ai.config).toBeNull()
+      expect((await ai.llm.ask('closed')).success).toBe(false)
+      expect(release).not.toHaveBeenCalled()
+      await ai.close()
+      expect(close).toHaveBeenCalledTimes(2)
+      expect(release).toHaveBeenCalledOnce()
+    }
+    finally {
+      close.mockRestore()
+      release.mockRestore()
+      await ai.close()
+    }
   })
 
   it('关闭时释放自定义 storeProvider', async () => {

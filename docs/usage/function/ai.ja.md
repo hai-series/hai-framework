@@ -102,6 +102,8 @@ finally {
 | `ai.resolveAudioModel(audioConfig, operation, explicit?, llmApiKey?)` | 音声モデルを選択 | `audioConfig: AudioConfig, operation: 'transcribe' \| 'synthesize', explicit?: string, llmApiKey?: string` | `HaiResult<ResolvedAudioModel>` | `ai.resolveAudioModel(audioConfig, 'transcribe')` |
 | `ai.ensureAudioCredential(model)` | 音声モデルの資格情報を確認 | `model: ResolvedAudioModel` | `HaiError or null` | `ai.ensureAudioCredential(model)` |
 
+新規リクエストの受付を停止し、A2A、ACP、レジストリ、ストアの順に解放します。途中で失敗すると `ai.close()` は拒否されます。ホスト側の依存先を維持したまま、再度 `close()` を呼ぶか、有効な設定で `init()` を呼ぶと失敗した手順から再開できます。
+
 ##### 初期化依存とモデル選択の引数
 
 | メソッドまたはオブジェクト | 項目 | 必須条件、既定値、条件 |

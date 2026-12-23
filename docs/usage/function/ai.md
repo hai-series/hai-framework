@@ -107,6 +107,8 @@ finally {
 | `ai.resolveAudioModel(audioConfig, operation, explicit?, llmApiKey?)` | 选择语音模型 | `audioConfig: AudioConfig, operation: 'transcribe' \| 'synthesize', explicit?: string, llmApiKey?: string` | `HaiResult<ResolvedAudioModel>` | `ai.resolveAudioModel(audioConfig, 'transcribe')` |
 | `ai.ensureAudioCredential(model)` | 检查语音模型凭据 | `model: ResolvedAudioModel` | `HaiError or null` | `ai.ensureAudioCredential(model)` |
 
+关闭时先停止接收新请求，再依次释放 A2A、ACP、注册表和存储。若某一步失败，`ai.close()` 会拒绝。保留宿主依赖，调用 `close()` 或使用有效配置调用 `init()`，即可从未完成的步骤重试。
+
 ##### 初始化依赖和模型选择参数
 
 | 方法或对象 | 字段 | 必填、默认及条件 |

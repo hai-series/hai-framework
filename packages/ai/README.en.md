@@ -26,6 +26,8 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 
 ## Features
 
+Shutdown stops new work first. If cleanup fails, `ai.close()` rejects. Call it again to resume at the failed step.
+
 | Task                        | Entry point             | Guide                                                   |
 | --------------------------- | ----------------------- | ------------------------------------------------------- |
 | Read a model reply          | `ai.llm.chat`           | [Usage](../../docs/usage/function/ai.en.md#chat)        |

@@ -111,7 +111,7 @@ let currentStoreProvider: AIStoreProvider | null = null
 const a2aLazyOperations: A2AOperations = createA2ALazyProxy({
   isInitialized: () => currentConfig !== null,
   getA2AConfig: () => currentA2AConfig ?? null,
-  getA2AImpl: () => currentA2AImpl,
+  getA2AImpl: () => currentConfig ? currentA2AImpl : null,
   setA2AImpl: (impl) => { currentA2AImpl = impl },
   getStores: () => currentA2AStores,
   notInitializedResult,
@@ -121,14 +121,9 @@ const a2aLazyOperations: A2AOperations = createA2ALazyProxy({
 
 /** 重置所有子功能引用并释放 StoreProvider（用于 close 和 init 失败清理） */
 async function resetAllState(): Promise<void> {
-  const storeProvider = currentStoreProvider
-  await currentA2AImpl?.close()
-
-  await currentACP?.close()
+  // 先撤下所有公开入口。清理可能中断，不能继续发布已部分关闭的子系统。
+  currentConfig = null
   currentLLM = null
-  await currentRegistriesClose?.()
-  currentRegistriesClose = null
-  currentACP = null
   currentMCP = null
   currentEmbedding = null
   currentReasoning = null
@@ -146,18 +141,22 @@ async function resetAllState(): Promise<void> {
   currentAudio = null
   currentImage = null
   currentA2AConfig = undefined
-  currentA2AImpl = null
   currentA2AStores = null
-  currentStoreProvider = null
-  currentConfig = null
 
-  if (storeProvider?.close) {
-    try {
-      await storeProvider.close()
-    }
-    catch (error) {
-      logger.error('AI store provider close failed', { error })
-    }
+  // 依赖方先关，每一步成功再丢弃引用。上游清理失败时保留它用到的存储供重试。
+  await currentA2AImpl?.close()
+  currentA2AImpl = null
+  await currentACP?.close()
+  currentACP = null
+  await currentRegistriesClose?.()
+  currentRegistriesClose = null
+  try {
+    await currentStoreProvider?.close?.()
+    currentStoreProvider = null
+  }
+  catch (error) {
+    logger.error('AI store provider close failed', { provider: currentStoreProvider?.name })
+    throw error
   }
 }
 
@@ -257,8 +256,8 @@ export const ai: AIFunctions = {
       const selectedStore = selectAIStoreProvider(options?.storeProvider, logger)
       if (!selectedStore.success)
         return selectedStore
-      if (currentConfig) {
-        logger.warn('AI module is already initialized, reinitializing')
+      if (currentConfig || currentStoreProvider) {
+        logger.info('Releasing previous AI resources')
         await resetAllState()
       }
       const storeProvider = selectedStore.data
@@ -333,7 +332,9 @@ export const ai: AIFunctions = {
 
   get llm(): ManagedLLMOperations { return currentLLM ?? notInitializedOperations.llm },
   get acp(): ACPOperations {
-    return currentACP ?? notInitializedOperations.acp
+    return currentConfig && currentACP
+      ? currentACP
+      : notInitializedOperations.acp
   },
   get mcp(): ManagedMCPOperations { return currentMCP ?? notInitializedOperations.mcp },
   get tools(): ToolsOperations { return toolsOperations },

@@ -322,7 +322,7 @@ export interface AIFunctions {
    * 关闭 AI 服务，释放内部状态
    *
    * 关闭后 `llm`、`mcp` 操作将返回 `NOT_INITIALIZED` 错误。
-   * 重复关闭不会报错。
+   * 先停止接单，再依次释放 A2A、ACP、注册表及存储。任一步骤失败会拒绝，后续关闭从该步骤重试。
    */
   close: () => Promise<void>
   /** 当前脱敏后的配置快照（未初始化时为 `null`） */
