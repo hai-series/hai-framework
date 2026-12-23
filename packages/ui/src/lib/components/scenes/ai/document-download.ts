@@ -296,15 +296,6 @@ function downloadBlob(blob: Blob, filename: string): void {
   }, 1000)
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
 function buildDocumentExportStyles(): string {
   return `
       .${DOCUMENT_EXPORT_ROOT_CLASS} {
@@ -436,7 +427,7 @@ function buildDocumentExportHtml(title: string, bodyHtml: string): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(title)}</title>
+    <title>${escapeExportHtml(title)}</title>
     <style>${buildDocumentExportStyles()}</style>
   </head>
   <body class="${DOCUMENT_EXPORT_ROOT_CLASS}">

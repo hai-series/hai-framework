@@ -125,7 +125,7 @@ describe('图表类型', () => {
   })
 })
 
-describe('aI 文档编辑器类型', () => {
+describe('文档编辑器类型', () => {
   it('兼容保留旧的 block / inline 格式 union', () => {
     expectTypeOf<MarkdownBlockStyleKind>().toEqualTypeOf<
       | 'paragraph'
@@ -179,12 +179,6 @@ describe('原子组件 Props', () => {
     expectTypeOf<BareButtonProps>().toHaveProperty('onclick')
     expectTypeOf<BareButtonProps['ariaExpanded']>().toEqualTypeOf<HTMLButtonAttributes['aria-expanded']>()
     expectTypeOf<BareButtonProps['ariaHasPopup']>().toEqualTypeOf<HTMLButtonAttributes['aria-haspopup']>()
-  })
-
-  it('formProps 应该包含正确的属性', () => {
-    expectTypeOf<FormProps>().toHaveProperty('id')
-    expectTypeOf<FormProps>().toHaveProperty('loading')
-    expectTypeOf<FormProps>().toHaveProperty('onsubmit')
   })
 
   it('inputProps 应该包含正确的属性', () => {
@@ -285,7 +279,7 @@ describe('组合组件 Props', () => {
 
   it('alertProps 应该包含正确的属性', () => {
     expectTypeOf<AlertProps>().toHaveProperty('variant')
-    expectTypeOf<AlertProps>().toHaveProperty('closable')
+    expectTypeOf<AlertProps>().toHaveProperty('dismissible').toEqualTypeOf<boolean | undefined>()
   })
 
   it('toastProps 应该包含正确的属性', () => {
@@ -301,12 +295,14 @@ describe('组合组件 Props', () => {
     expectTypeOf<CardProps>().toHaveProperty('bordered')
   })
 
-  it('formProps 应该包含正确的属性', () => {
+  it('表单支持标识、加载状态和提交回调', () => {
+    expectTypeOf<FormProps>().toHaveProperty('id')
     expectTypeOf<FormProps>().toHaveProperty('loading')
     expectTypeOf<FormProps>().toHaveProperty('onsubmit')
   })
 
   it('formFieldProps 应该包含正确的属性', () => {
+    expectTypeOf<FormFieldProps>().toHaveProperty('name')
     expectTypeOf<FormFieldProps>().toHaveProperty('label')
     expectTypeOf<FormFieldProps>().toHaveProperty('error')
     expectTypeOf<FormFieldProps>().toHaveProperty('required')
@@ -318,8 +314,9 @@ describe('组合组件 Props', () => {
   })
 
   it('paginationProps 应该包含正确的属性', () => {
-    expectTypeOf<PaginationProps>().toHaveProperty('currentPage')
-    expectTypeOf<PaginationProps>().toHaveProperty('totalPages')
+    expectTypeOf<PaginationProps>().toHaveProperty('page').toEqualTypeOf<number>()
+    expectTypeOf<PaginationProps>().toHaveProperty('total').toEqualTypeOf<number>()
+    expectTypeOf<PaginationProps>().toHaveProperty('pageSize').toEqualTypeOf<number | undefined>()
     expectTypeOf<PaginationProps>().toHaveProperty('onchange')
   })
 
@@ -372,7 +369,7 @@ describe('组合组件 Props', () => {
   })
 })
 
-describe('新增类型覆盖', () => {
+describe('控件属性和选项类型', () => {
   it('iconButtonProps.icon 应支持 string 和 Snippet', () => {
     expectTypeOf<IconButtonProps>().toHaveProperty('icon')
     // icon 类型应该是 string | Snippet | undefined
@@ -414,14 +411,14 @@ describe('新增类型覆盖', () => {
     expectTypeOf<BreadcrumbProps>().toHaveProperty('items')
   })
 
-  it('tabItem 应该有 label 和 value', () => {
+  it('tabItem 应该有 label 和 key', () => {
     expectTypeOf<TabItem>().toHaveProperty('label')
-    expectTypeOf<TabItem>().toHaveProperty('value')
+    expectTypeOf<TabItem>().toHaveProperty('key').toEqualTypeOf<string>()
   })
 
-  it('dropdownItem 应该有 label', () => {
+  it('dropdownItem 应该有 label 和 key', () => {
     expectTypeOf<DropdownItem>().toHaveProperty('label')
-    expectTypeOf<DropdownItem>().toHaveProperty('onclick')
+    expectTypeOf<DropdownItem>().toHaveProperty('key').toEqualTypeOf<string>()
   })
 
   it('dropdownProps 应该有 items 和 trigger', () => {
@@ -430,13 +427,7 @@ describe('新增类型覆盖', () => {
     expectTypeOf<DropdownProps>().toHaveProperty('triggerClass')
   })
 
-  it('stepItem 应该有 label', () => {
-    expectTypeOf<StepItem>().toHaveProperty('label')
-  })
-
-  it('popoverProps 应该有 trigger 和 position', () => {
-    expectTypeOf<PopoverProps>().toHaveProperty('open')
-    expectTypeOf<PopoverProps>().toHaveProperty('position')
-    expectTypeOf<PopoverProps>().toHaveProperty('trigger')
+  it('stepItem 应该有 title', () => {
+    expectTypeOf<StepItem>().toHaveProperty('title').toEqualTypeOf<string>()
   })
 })
