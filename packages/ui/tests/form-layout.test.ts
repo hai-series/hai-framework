@@ -659,7 +659,7 @@ it('表单字段提供提交字段名，子控件显式指定时优先', async (
   }
 })
 
-it('单选和评分提交选中值，调度字段只提交一个完整时间', async () => {
+it('单选和评分按指定或继承的名称提交选中值，禁用字段和辅助输入不参与提交', async () => {
   const element = target()
   const component = mount(FieldNames, {
     target: element,
@@ -673,8 +673,50 @@ it('单选和评分提交选中值，调度字段只提交一个完整时间', a
       ['visible', 'on'],
       ['grade', '3'],
       ['size', 'xs'],
+      ['score', '2.5'],
+      ['fit', 'xs'],
+      ['tags', 'blue'],
       ['when', '2030-01-02T12:01:00+08:00'],
     ])
+  }
+  finally {
+    await unmount(component)
+    element.remove()
+  }
+})
+
+it('标签编辑中只提交已确认的值，达到上限和删除后仍能读取标签', async () => {
+  const element = target()
+  const component = mount(FieldNames, {
+    target: element,
+    props: { name: 'active' },
+  })
+  try {
+    flushSync()
+    const form = element.querySelector('form')!
+    const tags = () => new FormData(form).getAll('tags')
+    const input = form.querySelector<HTMLInputElement>('[data-form-wide] input[type=text]')!
+    input.value = 'red'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    expect(tags()).toEqual(['blue'])
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    flushSync()
+    expect(tags()).toEqual(['blue', 'red'])
+    expect(input.isConnected).toBe(false)
+    form.querySelector<HTMLButtonElement>('[data-form-wide] button')!.click()
+    flushSync()
+    expect(tags()).toEqual(['red'])
+    const chooser = form.querySelector<HTMLInputElement>('input[type=file]')!
+    Object.defineProperty(chooser, 'files', {
+      value: [
+        new File(['demo'], 'sample.txt'),
+      ],
+    })
+    chooser.dispatchEvent(new Event('change', { bubbles: true }))
+    flushSync()
+    expect(form.textContent).toContain('sample.txt')
+    expect(new FormData(form).has('attachment')).toBe(false)
   }
   finally {
     await unmount(component)

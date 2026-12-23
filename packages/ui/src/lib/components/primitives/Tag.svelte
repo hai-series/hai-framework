@@ -20,6 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, TagProps } from '../../types.js'
+  import { uiM } from '../../messages.js'
   import { cn, getDataAttributes, getSizeClass, getVariantClass } from '../../utils.js'
 
   const {
@@ -29,7 +30,7 @@
     closable = false,
     outline = false,
     /** 移除按钮的 aria-label */
-    removeLabel = 'Remove tag',
+    removeLabel,
     class: className = '',
     onclose,
     children,
@@ -39,7 +40,7 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const tagClass = $derived(
     cn(
-      'badge gap-1',
+      'badge h-auto min-h-[var(--size)] min-w-0 max-w-full gap-1',
       getVariantClass(variant, 'badge'),
       getSizeClass(size, 'badge'),
       outline && 'badge-outline',
@@ -57,14 +58,14 @@
   {#if children}
     {@render children()}
   {:else}
-    {text}
+    <span class='min-w-0 [overflow-wrap:anywhere]'>{text}</span>
   {/if}
 
   {#if closable}
     <button
       type='button'
-      class='-mr-1 flex size-4 shrink-0 items-center justify-center rounded-full text-current/70 transition-colors hover:bg-current/15 hover:text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40'
-      aria-label={removeLabel}
+      class='-mr-1 flex size-4 shrink-0 pointer-coarse:size-6 items-center justify-center rounded-full text-current/70 transition-colors hover:bg-current/15 hover:text-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40'
+      aria-label={removeLabel ?? uiM('tag_remove')}
       onclick={handleClose}
     >
       <span class='icon-[tabler--x] size-3' aria-hidden='true'></span>

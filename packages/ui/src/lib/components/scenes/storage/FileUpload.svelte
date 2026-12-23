@@ -29,6 +29,7 @@
   import BareInput from '../../primitives/BareInput.svelte'
   import IconButton from '../../primitives/IconButton.svelte'
   import Progress from '../../primitives/Progress.svelte'
+  import { formatSize } from './file-size.js'
 
   const MAX_PARALLEL_UPLOADS = 3
 
@@ -60,7 +61,7 @@
 
   const containerClass = $derived(
     cn(
-      'file-upload',
+      'file-upload min-w-0 max-w-full',
       disabled && 'opacity-50 pointer-events-none',
       className,
     ),
@@ -68,20 +69,10 @@
 
   const dropzoneClass = $derived(
     cn(
-      'border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer',
-      isDragging ? 'border-primary bg-primary/10' : 'border-base-300 hover:border-primary',
+      'group cursor-pointer rounded-xl border border-dashed px-4 py-6 text-center transition-colors',
+      isDragging ? 'border-primary bg-primary/10' : 'border-base-content/25 bg-base-200/40 hover:border-primary hover:bg-primary/5 focus-visible:border-primary',
     ),
   )
-
-  // 格式化文件大小
-  function formatSize(bytes: number): string {
-    if (bytes === 0)
-      return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
-  }
 
   // 验证文件
   function validateFile(file: File): string | null {
@@ -110,19 +101,6 @@
     }
 
     return null
-  }
-
-  function registerActiveRequest(fileId: string, controller: AbortController): void {
-    activeRequests.set(fileId, controller)
-  }
-
-  function clearActiveRequest(fileId: string, controller?: AbortController): void {
-    const current = activeRequests.get(fileId)
-    if (!current || (controller && current !== controller)) {
-      return
-    }
-
-    activeRequests.delete(fileId)
   }
 
   function abortActiveRequest(fileId: string): void {
@@ -229,7 +207,7 @@
     files = [...files]
 
     const controller = new AbortController()
-    registerActiveRequest(uploadFile.id, controller)
+    activeRequests.set(uploadFile.id, controller)
 
     try {
       const result = await uploadHandler(uploadFile.file, {
@@ -249,23 +227,33 @@
       uploadFile.state = 'success'
       uploadFile.progress = 100
       uploadFile.response = result.response ?? result.url
-      onupload?.(uploadFile)
     }
     catch (error) {
-      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+      // 仅组件主动移除、清空或卸载时静默取消。处理器自行中止也要允许重试。
+      if (controller.signal.aborted)
         return
-      }
 
       uploadFile.state = 'error'
       uploadFile.error = errorMessage(error, uiM('file_upload_failed'))
       operationError = uploadFile.error
       onerror?.(uploadFile.error)
+      return
     }
     finally {
-      clearActiveRequest(uploadFile.id, controller)
+      if (activeRequests.get(uploadFile.id) === controller)
+        activeRequests.delete(uploadFile.id)
     }
 
-    files = [...files]
+    // 对象已经写入。业务回调失败时保留上传结果，防止重试导致重复写入。
+    try {
+      await onupload?.(uploadFile)
+    }
+    catch (error) {
+      if (destroyed || !files.some(file => file.id === uploadFile.id))
+        return
+      operationError = errorMessage(error, uiM('file_upload_callback_failed'))
+      onerror?.(operationError)
+    }
   }
 
   // 移除文件
@@ -372,6 +360,7 @@
   >
     <BareInput
       type='file'
+      name=''
       class='hidden'
       bind:inputRef={inputElement}
       {accept}
@@ -380,61 +369,64 @@
       onchange={handleChange}
     />
 
-    <div class='flex flex-col items-center gap-2'>
-      <svg xmlns='http://www.w3.org/2000/svg' class='h-12 w-12 text-base-content/30' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
-        <path stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12' />
-      </svg>
-      <div class='text-base-content/70'>
-        {#if dragDrop}
-          <span>{uiM('file_upload_drag_hint')}</span>
-        {/if}
-        <span class='text-primary'>{uiM('file_upload_click_to_select')}</span>
-      </div>
-      <div class='text-xs text-base-content/50'>
-        {#if accept !== '*'}
-          {uiM('file_upload_supported_formats')} {accept}，
-        {/if}
-        {uiM('file_upload_max_size')} {formatSize(maxSize)}
-        {#if maxFiles > 1}
-          ，{uiM('file_upload_max_files_hint')} {maxFiles} {uiM('file_upload_files_unit')}
-        {/if}
+    <div class='flex min-w-0 flex-col items-center gap-3'>
+      <span class='grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary' aria-hidden='true'>
+        <span class='icon-[tabler--cloud-upload] size-6'></span>
+      </span>
+      <div class='space-y-1.5 [overflow-wrap:anywhere]'>
+        <div class='text-sm leading-relaxed text-base-content'>
+          {#if dragDrop}
+            <span>{uiM('file_upload_drag_hint')}</span>
+          {/if}
+          <span class='font-semibold text-base-content underline decoration-primary/70 underline-offset-4 group-hover:decoration-2'>{uiM('file_upload_click_to_select')}</span>
+        </div>
+        <div class='flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs leading-relaxed text-base-content/70'>
+          {#if accept !== '*'}
+            <span>{uiM('file_upload_supported_formats')} {accept}</span>
+          {/if}
+          <span>{uiM('file_upload_max_size')} {formatSize(maxSize)}</span>
+          {#if maxFiles > 1}
+            <span>{uiM('file_upload_max_files_hint')} {maxFiles} {uiM('file_upload_files_unit')}</span>
+          {/if}
+        </div>
       </div>
     </div>
   </div>
 
   <!-- 文件列表 -->
   {#if showList && files.length > 0}
-    <div class='mt-4 space-y-2'>
+    <div class='mt-3 space-y-2'>
       {#each files as file (file.id)}
-        <div class='flex items-center gap-3 p-3 bg-base-200 rounded-lg'>
+        <div class='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-base-content/10 bg-base-100 p-3'>
           <!-- 文件图标 -->
-          <div class='text-base-content/50'>
-            <svg xmlns='http://www.w3.org/2000/svg' class='h-8 w-8' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
-              <path stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' />
-            </svg>
-          </div>
+          <span class='grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary' aria-hidden='true'>
+            <span class='icon-[tabler--file] size-5'></span>
+          </span>
 
           <!-- 文件信息 -->
-          <div class='flex-1 min-w-0'>
-            <div class='flex items-center gap-2'>
-              <span class='truncate font-medium'>{file.name}</span>
-              <span class='text-xs text-base-content/50'>{formatSize(file.size)}</span>
+          <div class='min-w-0 flex-[1_1_5rem]'>
+            <div class='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+              <span class='truncate text-sm font-medium' title={file.name}>{file.name}</span>
+              <span class='text-xs tabular-nums text-base-content/70'>{formatSize(file.size)}</span>
             </div>
 
             {#if file.state === 'uploading'}
               <div class='mt-1'>
                 <Progress value={file.progress} max={100} size='xs' />
-                <span class='text-xs text-base-content/50'>{file.progress}%</span>
+                <span class='text-xs tabular-nums text-base-content/70'>{file.progress}%</span>
               </div>
             {:else if file.state === 'error'}
               <div class='text-xs text-base-content/60 mt-1'>{uiM('file_upload_failed')}</div>
             {:else if file.state === 'success'}
-              <div class='text-xs text-success mt-1'>{uiM('file_upload_success')}</div>
+              <div class='mt-1 flex items-center gap-1 text-xs text-base-content/75'>
+                <span class='icon-[tabler--circle-check] size-4 text-success' aria-hidden='true'></span>
+                {uiM('file_upload_success')}
+              </div>
             {/if}
           </div>
 
           <!-- 操作按钮 -->
-          <div class='flex gap-1'>
+          <div class='ml-auto flex shrink-0 items-center gap-1 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]'>
             {#if uploadHandler && file.state === 'error' && !validateFile(file.file)}
               <IconButton
                 size='xs'

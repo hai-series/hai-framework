@@ -24,9 +24,11 @@
   import { getUILocale, uiM } from '../../../messages.js'
   import { toast } from '../../../toast.svelte.js'
   import { cn, getDataAttributes } from '../../../utils.js'
+  import Empty from '../../compounds/Empty.svelte'
   import Modal from '../../compounds/Modal.svelte'
   import Button from '../../primitives/Button.svelte'
   import IconButton from '../../primitives/IconButton.svelte'
+  import { formatSize } from './file-size.js'
   import FilePdfPreview from './FilePdfPreview.svelte'
 
   const {
@@ -50,22 +52,12 @@
 
   const containerClass = $derived(
     cn(
-      'file-list',
+      'file-list min-w-0 max-w-full',
       layout === 'grid' && 'grid grid-cols-2 md:grid-cols-4 gap-4',
       layout === 'list' && 'space-y-2',
       className,
     ),
   )
-
-  // 格式化文件大小
-  function formatSize(bytes: number): string {
-    if (bytes === 0)
-      return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
-  }
 
   // 格式化日期
   function formatDate(date: Date | string): string {
@@ -84,20 +76,20 @@
   // 获取文件图标
   function getFileIcon(type: string): string {
     if (type.startsWith('image/'))
-      return '🖼️'
+      return 'icon-[tabler--photo]'
     if (type.startsWith('video/'))
-      return '🎬'
+      return 'icon-[tabler--video]'
     if (type.startsWith('audio/'))
-      return '🎵'
+      return 'icon-[tabler--music]'
     if (type.includes('pdf'))
-      return '📄'
+      return 'icon-[tabler--file-type-pdf]'
     if (type.includes('word') || type.includes('document'))
-      return '📝'
+      return 'icon-[tabler--file-type-doc]'
     if (type.includes('excel') || type.includes('spreadsheet'))
-      return '📊'
+      return 'icon-[tabler--file-spreadsheet]'
     if (type.includes('zip') || type.includes('rar') || type.includes('archive'))
-      return '📦'
-    return '📁'
+      return 'icon-[tabler--file-zip]'
+    return 'icon-[tabler--file]'
   }
 
   // 是否可预览
@@ -135,33 +127,28 @@
     <span class='loading loading-spinner loading-lg'></span>
   </div>
 {:else if files.length === 0}
-  <div class='text-center py-8 text-base-content/50'>
-    <svg xmlns='http://www.w3.org/2000/svg' class='h-16 w-16 mx-auto mb-4 opacity-30' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
-      <path stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z' />
-    </svg>
-    <p>{uiM('file_list_no_files')}</p>
-  </div>
+  <Empty icon='file' title={uiM('file_list_no_files')} />
 {:else}
   <div class={containerClass}>
     {#each files as file (file.id)}
       {#if layout === 'grid'}
         <!-- 网格布局 -->
-        <div class='card bg-base-200 overflow-hidden'>
+        <div class='card min-w-0 overflow-hidden border border-base-content/10 bg-base-100'>
           {#if file.type.startsWith('image/') && file.url}
-            <figure class='aspect-square bg-base-300'>
+            <figure class='aspect-square bg-base-200/60'>
               <img src={file.url} alt={file.name} class='object-cover w-full h-full' />
             </figure>
           {:else}
-            <figure class='aspect-square bg-base-300 flex items-center justify-center'>
-              <span class='text-4xl'>{getFileIcon(file.type)}</span>
+            <figure class='aspect-square bg-base-200/60 flex items-center justify-center'>
+              <span class='size-10 text-primary {getFileIcon(file.type)}' aria-hidden='true'></span>
             </figure>
           {/if}
           <div class='card-body p-3'>
-            <h3 class='card-title text-sm truncate'>{file.name}</h3>
+            <h3 class='truncate text-sm font-medium' title={file.name}>{file.name}</h3>
             {#if showSize}
-              <p class='text-xs text-base-content/50'>{formatSize(file.size)}</p>
+              <p class='text-xs tabular-nums text-base-content/70'>{formatSize(file.size)}</p>
             {/if}
-            <div class='card-actions justify-end mt-2'>
+            <div class='card-actions mt-1 justify-end gap-1 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]'>
               {#if showPreview && canPreview(file)}
                 <Button variant='ghost' size='xs' onclick={() => handlePreview(file)}>
                   {uiM('file_list_preview')}
@@ -182,20 +169,20 @@
         </div>
       {:else}
         <!-- 列表布局 -->
-        <div class='flex items-center gap-3 p-3 bg-base-200 rounded-lg hover:bg-base-300 transition-colors'>
+        <div class='flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-base-content/10 bg-base-100 p-3 transition-colors hover:border-base-content/20'>
           <!-- 文件图标/缩略图 -->
-          <div class='w-12 h-12 flex items-center justify-center bg-base-300 rounded'>
+          <div class='grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-primary/10 text-primary'>
             {#if file.type.startsWith('image/') && file.url}
               <img src={file.url} alt={file.name} class='w-full h-full object-cover rounded' />
             {:else}
-              <span class='text-2xl'>{getFileIcon(file.type)}</span>
+              <span class='size-6 {getFileIcon(file.type)}' aria-hidden='true'></span>
             {/if}
           </div>
 
           <!-- 文件信息 -->
-          <div class='flex-1 min-w-0'>
-            <h3 class='font-medium truncate'>{file.name}</h3>
-            <div class='flex gap-3 text-xs text-base-content/50'>
+          <div class='min-w-0 flex-[1_1_5rem]'>
+            <h3 class='truncate text-sm font-medium' title={file.name}>{file.name}</h3>
+            <div class='mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-base-content/70'>
               {#if showSize}
                 <span>{formatSize(file.size)}</span>
               {/if}
@@ -206,7 +193,7 @@
           </div>
 
           <!-- 操作按钮 -->
-          <div class='flex gap-1'>
+          <div class='ml-auto flex shrink-0 items-center gap-1 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]'>
             {#if showPreview && canPreview(file)}
               <IconButton
                 variant='ghost'

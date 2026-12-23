@@ -12,7 +12,7 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 分割レイアウトでは `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
 
-`FormField.name` で内側の入力欄の送信名を指定できます。`UserProfile` は `onavatarchange` でファイルと任意のアップロード先をアプリに渡します。
+`FormField.name` は送信名の既定値です。確定済みのタグは `FormData.getAll()` で取得します。選択したファイルと転送結果はコールバックで受け取ります。`onupload` が失敗しても再転送は行いません。`UserProfile` は `onavatarchange` でファイルと任意のアップロード先をアプリに渡します。
 
 ## クイックスタート
 

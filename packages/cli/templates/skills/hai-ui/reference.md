@@ -30,22 +30,18 @@
 - **优先复用 `@h-ai/ui` 现有组件**，不要在 app 中重复实现同类按钮、表格、表单、弹层或场景页面。
 - **页面级文案与业务逻辑放在应用层**；`@h-ai/ui` 负责展示与交互，不承接业务服务、数据库访问或页面级 i18n 管理。
 - **场景组件自带内置中英日文文案**（如 IAM / CRUD / AI / Storage 场景），除非组件显式提供覆盖 prop，否则不要把页面翻译样板再传进去。
-- **自动导入不是全能魔法**：`toast`、类型导入和 `Range` 仍需显式 `import`；其它公开 Svelte 组件可交给 `ui.autoImport()`。
-- **移动端组件不是样式糖**：使用 `SafeArea` / `BottomNav` / `PullRefresh` / `ActionSheet` 时，务必同步引入 `design-tokens.css` 与 `mobile.css`。
+- `Range` 与 DOM 的同名构造器冲突，须显式导入。类型用 `import type`。提示操作从 `@h-ai/ui/toast` 导入 `ui`，使用 `ui.toast` 或 `ui.notifyError`。
+- 使用 `SafeArea` / `BottomNav` / `PullRefresh` / `ActionSheet` 时，务必同步引入 `design-tokens.css` 与 `mobile.css`。
 
 ## AI 使用顺序（先判断，再落地）
 
 ### 1. 先确认项目集成是否完整
-
-至少检查以下四项：
 
 - SvelteKit 3 在 `vite.config.*` 的 `sveltekit({...})` 中设置预处理；纯 Svelte/Vite 使用 `svelte.config.*`。两者都先执行 `vitePreprocess()` 或其他样式/模板语言转换，再执行 `ui.autoImport()`；后者按整份 Svelte AST 定位实例脚本，不直接接受转换前的 SCSS/Pug，直接 markup 调用保持同步。
 - 自动导入只补模板中实际使用且未被脚本或模板局部作用域绑定的组件；注释、textarea 与脚本字符串里的组件示例不触发导入。
 - `vite.config.*`：`ssr.noExternal` 包含 `@h-ai/ui` 和 `@h-ai/kit`，`optimizeDeps.exclude` 包含 `bits-ui`。
 - `app.css`：已导入 `global.css` / `theme.css`；移动端还要导入 `design-tokens.css` / `mobile.css`。
 - Tailwind：已配置 `@source` 扫描 `@h-ai/ui/dist/**/*.{svelte,js,ts}`。
-
-如果这四项不完整，优先先补集成，再写页面；否则组件很容易出现“能编译但没样式 / SSR 报错 / 自动导入失效”。
 
 ### 2. 再选组件层级
 
@@ -235,9 +231,9 @@ const p = ui.usePlatform()
 | `Select`     | `value`, `options: SelectOption[]`, `placeholder`             | 下拉选择 |
 | `Checkbox`   | `checked`, `label`, `indeterminate`                           | 复选框   |
 | `Switch`     | `checked`, `label`, `size`                                    | 开关     |
-| `Radio`      | `value`, `options`, `direction`                               | 单选组   |
-| `Range`      | `value`, `min`, `max`, `step`, `variant`, `size`              | 滑块     |
-| `Rating`     | `value`, `max`                                                | 评分     |
+| `Radio`      | `name`, `value`, `options`, `direction` | 单选组 |
+| `Range`      | `value`, `min`, `max`, `step`, `showSteps`, `variant`, `size` | 滑块。步长须为有限正数，超过 101 个刻度时隐藏刻度，保留滑动精度 |
+| `Rating`     | `name`, `value`, `max`, `half` | 评分 |
 | `Badge`      | `variant`, `size`, `outline`                                  | 徽标     |
 | `Avatar`     | `src`, `name`, `placeholder`, `ring`, `size`, `shape`                                | 头像     |
 | `Tag`        | `text`, `variant`, `closable`                                 | 标签     |
@@ -273,7 +269,8 @@ const p = ui.usePlatform()
 | `Calendar`   | `value`, `minValue`, `maxValue`                                    | 独立日历      |
 | `DatePicker` | `value`, `minValue`, `maxValue`, `error`, `ariaLabel`                           | 日期输入+弹出 |
 | `ScheduleInput` | `config`, `value`, `valid`, `name`, `required`, `disabled` | IANA 时区的分钟调度输入，可选五段 Cron |
-| `CronExpressionBuilder` | `value`, `presets`, `labels`, `error` | 可视化或手工编辑 Cron |
+| `CronExpressionBuilder` | `name`, `value`, `presets`, `labels`, `error`, `disabled` | 可视化或手工编辑 Cron |
+| `TagInput` | `tags`, `maxTags`, `allowDuplicates`, `disabled` | 编辑标签 |
 | `Tabs`       | `items: TabItem[]`, `active`, `type`                               | 标签页        |
 | `Pagination` | `page`, `total`, `pageSize`, `showTotal`, `showJumper`, `showSizeChanger`, `showPageInfo`, `showFirstLast`, `onchange` | 分页（统一为 shadcn table 风格） |
 | `Dropdown`   | `items: DropdownItem[]`, `trigger`                                 | 下拉菜单      |
@@ -443,7 +440,9 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `AvatarUpload` | `value`, `uploadHandler`, `size`, `fallback`      | 头像上传 |
 | `FileList`    | `files: FileItem[]`, `layout`, `showPreview`   | 文件列表 |
 
-上传协议属于应用 service：组件通过 `uploadHandler(file, { signal, onProgress })` 注入实现，并接收 `{ url?, response? }`。不要把 presign、认证头或 PUT/POST 细节塞进 UI 组件；图片与头像 handler 必须返回安全的 `url`。未提供 handler 时组件只负责文件选择或本地预览。宿主应把 `signal` 传给实际请求。清空列表、移除文件或卸载会停止相应的排队和在途上传，验证失败的文件不能重试。替换正在上传的图片或头像时，只采纳当前仍有效的请求结果。
+`FileUpload` 通过 `onchange` 提供选择列表。文件选择器不会以外层字段名提交空文件。传输失败或处理器自行取消后可重试。上传成功后若 `onupload` 失败，`onerror` 通知应用，文件保持成功状态，应用可用已返回的结果重试后续处理。
+
+组件通过 `uploadHandler(file, { signal, onProgress })` 注入实现，并接收 `{ url?, response? }`。不要把 presign、认证头或 PUT/POST 细节塞进 UI 组件；图片与头像 handler 必须返回安全的 `url`。未提供 handler 时组件只负责文件选择或本地预览。宿主应把 `signal` 传给实际请求。清空列表、移除文件或卸载会停止相应的排队和在途上传，验证失败的文件不能重试。替换正在上传的图片或头像时，只采纳当前仍有效的请求结果。
 
 `FileList` 的内置 PDF 预览逐页绘制到画布，关闭时取消读取并释放渲染资源。传入已授权的同源 HTTP(S)、可经 CORS 读取的地址或同源 Blob URL。响应须声明 `application/pdf` 并包含有效的 PDF 文件头，文件上限 20 MiB。应用可通过 `onpreview(file)` 接管预览。
 
@@ -771,7 +770,7 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 
 1. **Svelte 5 Runes**：使用 `$state`、`$derived`、`$effect`
 2. **Snippet 插槽**：使用 `{#snippet name()}...{/snippet}` 语法
-3. **自动导入例外**：`toast`、类型导入与 `Range` 必须显式 `import`；其余公开 Svelte 组件可自动导入
+3. 自动导入只处理支持的模板组件。配置和例外见[使用边界](#使用边界)。
 4. **Combobox 统一单选/多选**：`MultiSelect` 已删除
 5. **移动端样式**：务必引入 `design-tokens.css` + `mobile.css`，使用 SafeArea 包裹原生 App 页面
 6. **`@source` 必须配置**：未配置则 TailwindCSS 无法扫描 `@h-ai/ui` 组件中的 class，样式会丢失
@@ -789,8 +788,8 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 | `@h-ai/ui/theme`           | 轻量主题元数据与工具，不经过组件根入口 |
 | `@h-ai/ui/i18n`            | 轻量语言工具，供状态层使用，不加载组件或引导 CSS |
 | `@h-ai/ui/auto-import`     | Svelte 预处理器：组件自动导入          |
-| `@h-ai/ui/components/primitives/index` 等明确 barrel | 仅 package.exports 列出的组件目录；组件默认导出经 barrel 转发 |
-| `@h-ai/ui/components/primitives/index` | 公开原子组件目录入口，如 Button/Input |
+| `@h-ai/ui/toast` | 通过 `ui` 发送或撤销通知 |
+| `@h-ai/ui/components/primitives/index` | 按名称导入 Button、Input 等原子组件，其他组件路径以包的 `exports` 为准 |
 | `@h-ai/ui/components/scenes/code/index` | `CodeWorkspace` 与代码工作区接入类型 |
 | `@h-ai/ui/styles/global.css`       | 全局基础样式（重置/滚动条/焦点）       |
 | `@h-ai/ui/styles/theme.css`        | Tailwind v4 `@theme` Token            |
@@ -806,7 +805,7 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 
 ## 表单布局与错误提示
 
-`FormField.name` 提供内部 UI 控件的默认提交名，控件自身的 `name` 优先。原生输入元素需直接指定 `name`。
+`FormField.name` 提供内部 UI 控件的默认提交名，控件自身的 `name` 优先。原生输入元素需直接指定 `name`。`Radio`、`Rating` 提交选中的值，禁用的 `CronExpressionBuilder` 不参与提交。将 `TagInput` 放在 `<FormField name="tags">` 内，用 `new FormData(form).getAll('tags')` 读取已确认的标签，草稿不参与提交。
 
 数据新增/修改统一使用 `Form`（托管提交）或原生 `<form>` + `FormLayout`，不要在应用复制字段 grid。两者支持 `columns={1 | 2}`、`labelPosition='top' | 'left'`、`labelWidth`；默认单列/标签在上，窄容器自动收拢。`FormField.colSpan='auto'` 自动让多行文本、上传和多选占两列，`1` / `2` 可覆盖；自定义宽控件标注 `data-form-wide`。已有控件 ID 或原生控件给 FormField 配 `for`，避免重复或失效的标签。
 

@@ -20,6 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, TagInputProps } from '../../types.js'
+  import { getFormFieldContext } from '../../internal/form-context.js'
   import { attachGlassPointer } from '../../internal/glass-pointer.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
@@ -39,6 +40,7 @@
     ...restProps
   }: TagInputProps & DataAttributes = $props()
 
+  const field = getFormFieldContext()
   const dataAttributes = $derived(getDataAttributes(restProps))
   const sizeClasses = $derived(getFormControlSizeClasses(size))
   let inputValue = $state('')
@@ -48,7 +50,7 @@
 
   const containerClass = $derived(
     cn(
-      'hai-control-surface flex h-auto w-full min-w-0 flex-wrap items-center gap-1 rounded-lg border border-base-content/15 bg-base-100 py-1 transition-[border-color,box-shadow] duration-150 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10',
+      'hai-control-surface flex h-auto w-full min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-base-content/15 bg-base-100 py-1 transition-[border-color,box-shadow] duration-150 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10',
       sizeClasses.minHeight,
       sizeClasses.spacing,
       disabled && 'cursor-not-allowed opacity-50',
@@ -103,11 +105,14 @@
     tabindex='-1'
   >
     {#each tags as tag, index (index)}
+      {#if field?.name}
+        <input type='hidden' name={field.name} value={tag} {disabled} />
+      {/if}
       <Tag
         text={tag}
         size='sm'
         variant='primary'
-        class='badge-soft'
+        class='badge-soft bg-primary/10 py-0.5 text-base-content'
         closable={!disabled}
         onclose={() => removeTag(index)}
       />
@@ -116,7 +121,8 @@
     {#if canAddMore && !disabled}
       <BareInput
         type='text'
-        class='flex-1 min-w-[100px] bg-transparent border-none outline-none'
+        name=''
+        class='flex-1 min-w-[min(100%,7rem)] bg-transparent border-none outline-none'
         bind:value={inputValue}
         bind:inputRef={inputElement}
         placeholder={displayPlaceholder}

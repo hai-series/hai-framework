@@ -12,7 +12,7 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 分栏布局可用 `handlePosition` 设置手柄位置，用 `resizable={false}` 固定宽度。
 
-用 `FormField.name` 为内部控件指定提交名。`UserProfile` 通过 `onavatarchange` 把文件和可选上传地址交给应用。
+`FormField.name` 提供默认提交名。用 `FormData.getAll()` 读取已确认的标签。文件选择和上传结果通过回调交给应用，`onupload` 失败后不会重传文件。 `UserProfile` 通过 `onavatarchange` 把文件和可选上传地址交给应用。
 
 ## 快速开始
 

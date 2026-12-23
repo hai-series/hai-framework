@@ -12,7 +12,7 @@ HTTP/UI boundaries expose business messages only for explicit valid 4xx statuses
 
 Set `handlePosition` to move the split handle and `resizable={false}` to disable manual resizing.
 
-Set `FormField.name` to supply a default form name. `UserProfile` passes the file and optional upload URL to the app through `onavatarchange`.
+`FormField.name` supplies the default field name. Read confirmed tags with `FormData.getAll()`. File selection and upload results use callbacks. A failed `onupload` does not trigger another transfer. `UserProfile` passes the file and optional upload URL to the app through `onavatarchange`.
 
 ## Quick Start
 

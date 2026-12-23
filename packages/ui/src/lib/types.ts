@@ -1260,7 +1260,7 @@ export interface FormFieldProps extends DataAttributes {
   labelWidth?: string
   /** 双列时的占用列数，默认 auto；多行文本、上传和多选自动占两列。 */
   colSpan?: FormColSpan
-  /** 字段名 */
+  /** 内部框架控件的默认提交名。子控件显式名称优先，原生元素仍需自行指定名称。 */
   name?: string
   /** 错误消息 */
   error?: FormText
@@ -1476,7 +1476,7 @@ export interface TagProps extends DataAttributes {
  * ```
  */
 export interface TagInputProps extends DataAttributes {
-  /** 标签列表 */
+  /** 已确认的标签列表。在命名的 FormField 中按同名多值提交。 */
   tags?: string[]
   /** 占位符 */
   placeholder?: string

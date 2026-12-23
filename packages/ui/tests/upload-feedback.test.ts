@@ -233,3 +233,59 @@ it.each(['图片', '头像'])('%s上传仅接收最新结果，卸载后不触�
     target.remove()
   }
 })
+
+it('完成回调抛错时保留上传结果，提示业务处理失败但不允许重传', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const uploadHandler = vi.fn(async () => ({ url: '/done' }))
+  const onerror = vi.fn()
+  const onupload = vi.fn(() => {
+    throw new Error('Private callback details (traceId: callback-request)')
+  })
+  const component = mount(FileUpload, {
+    target,
+    props: { uploadHandler, onupload, onerror },
+  })
+  try {
+    selectFiles(target, [
+      new File(['report'], 'report.txt'),
+    ])
+    await vi.waitFor(() => expect(onerror).toHaveBeenCalledOnce())
+    flushSync()
+    expect(onerror).toHaveBeenCalledWith('文件已上传，后续处理失败 (traceId: callback-request)')
+    expect(onupload).toHaveBeenCalledWith(expect.objectContaining({ response: '/done', state: 'success' }))
+    expect(target.querySelector(`[aria-label="${uiM('file_upload_retry')}"]`)).toBeNull()
+    await component.upload()
+    expect(uploadHandler).toHaveBeenCalledOnce()
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
+it('处理器自行中止传输后可重试，重试成功只通知一次', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const uploadHandler = vi.fn<UploadHandler>()
+    .mockRejectedValueOnce(new DOMException('stopped', 'AbortError'))
+    .mockResolvedValueOnce({ url: '/done' })
+  const onupload = vi.fn()
+  const onerror = vi.fn()
+  const component = mount(FileUpload, {
+    target,
+    props: { uploadHandler, onupload, onerror },
+  })
+  try {
+    selectFiles(target, [
+      new File(['report'], 'report.txt'),
+    ])
+    await vi.waitFor(() => expect(onerror).toHaveBeenCalledOnce())
+    target.querySelector<HTMLButtonElement>(`[aria-label="${uiM('file_upload_retry')}"]`)!.click()
+    await vi.waitFor(() => expect(onupload).toHaveBeenCalledOnce())
+    expect(uploadHandler).toHaveBeenCalledTimes(2)
+    expect(onupload).toHaveBeenCalledWith(expect.objectContaining({ state: 'success', progress: 100 }))
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})

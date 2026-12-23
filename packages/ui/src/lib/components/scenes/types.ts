@@ -806,9 +806,9 @@ export interface FileUploadProps extends DataAttributes {
   class?: string
   /** 文件变化事件 */
   onchange?: (files: UploadFile[]) => void
-  /** 上传成功事件 */
+  /** 上传成功后通知应用。回调异常会通知 onerror，保留已上传的文件和响应。 */
   onupload?: (file: UploadFile) => void
-  /** 上传失败事件 */
+  /** 选择、传输或完成回调失败的本地化提示。只有传输失败可重传。 */
   onerror?: (error: string) => void
   /** 移除文件事件 */
   onremove?: (file: UploadFile) => void

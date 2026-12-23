@@ -307,7 +307,7 @@
 />
 
 <div {...dataAttributes} bind:this={rootElement} class='task-cron-builder'>
-  <input type='hidden' name={name ?? field?.name ?? 'cronExpression'} value={activeExpression} />
+  <input type='hidden' name={name ?? field?.name ?? 'cronExpression'} value={activeExpression} {disabled} />
 
   <div class='task-cron-builder__dropdown'>
     <div class='task-cron-builder__field'>

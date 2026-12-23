@@ -67,11 +67,7 @@
       <input
         type='radio'
         name={name ?? field?.name ?? ''}
-        {...(name === undefined && field?.name
-          ? {
-            value: String(option.value),
-          }
-          : {})}
+        value={String(option.value)}
         class={radioClass}
         checked={value === option.value}
         disabled={disabled || option.disabled}

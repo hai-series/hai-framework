@@ -25,6 +25,7 @@
   import { errorMessage, toast, useToastFeedback } from '../../../toast.svelte.js'
   import { cn, getDataAttributes } from '../../../utils.js'
   import BareInput from '../../primitives/BareInput.svelte'
+  import { formatSize } from './file-size.js'
 
   const SAFE_HTTP_URL_REGEX = /^https?:\/\//i
   const SAFE_RELATIVE_URL_REGEX = /^(?:\/(?!\/)|\.\.?\/)/
@@ -63,23 +64,13 @@
 
   const containerClass = $derived(
     cn(
-      'avatar-upload relative rounded-full overflow-hidden',
+      'avatar-upload relative overflow-hidden rounded-full ring-1 ring-base-content/10',
       !disabled && 'cursor-pointer group',
       disabled && 'opacity-50 cursor-not-allowed',
       sizeClass,
       className,
     ),
   )
-
-  // 格式化文件大小
-  function formatSize(bytes: number): string {
-    if (bytes === 0)
-      return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
-  }
 
   // 验证文件
   function validateFile(file: File): string | null {
@@ -196,6 +187,7 @@
 >
   <BareInput
     type='file'
+    name=''
     class='hidden'
     bind:inputRef={inputElement}
     {accept}
@@ -204,7 +196,7 @@
   />
 
   <!-- 头像图片或占位符 -->
-  <div class='w-full h-full bg-neutral flex items-center justify-center text-neutral-content'>
+  <div class='w-full h-full flex items-center justify-center bg-primary/10 text-base-content'>
     {#if value}
       <img
         src={value}
@@ -220,7 +212,7 @@
 
   <!-- 遮罩层 -->
   {#if !disabled}
-    <div class='absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center'>
+    <div class='absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100' class:opacity-0={!loading}>
       {#if loading}
         <span class='loading loading-spinner text-white'></span>
       {:else}

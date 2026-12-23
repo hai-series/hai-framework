@@ -28,6 +28,7 @@
   import BareInput from '../../primitives/BareInput.svelte'
   import IconButton from '../../primitives/IconButton.svelte'
   import Spinner from '../../primitives/Spinner.svelte'
+  import { formatSize } from './file-size.js'
 
   const SAFE_HTTP_URL_REGEX = /^https?:\/\//i
   const SAFE_RELATIVE_URL_REGEX = /^(?:\/(?!\/)|\.\.?\/)/
@@ -58,10 +59,10 @@
 
   const containerClass = $derived(
     cn(
-      'image-upload relative overflow-hidden rounded-lg border-2 border-dashed transition-colors',
-      !disabled && 'cursor-pointer hover:border-primary',
+      'image-upload group relative max-w-full overflow-hidden rounded-xl border border-dashed transition-colors',
+      !disabled && 'cursor-pointer hover:border-primary hover:bg-primary/5 focus-visible:border-primary',
       disabled && 'opacity-50 cursor-not-allowed',
-      previewUrl ? 'border-transparent' : 'border-base-300',
+      previewUrl ? 'border-transparent' : 'border-base-content/25 bg-base-200/40',
       className,
     ),
   )
@@ -74,16 +75,6 @@
       !width && !height && !aspectRatio && 'width: 200px; height: 200px',
     ].filter(Boolean).join('; '),
   )
-
-  // 格式化文件大小
-  function formatSize(bytes: number): string {
-    if (bytes === 0)
-      return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return `${Number.parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
-  }
 
   // 验证文件
   function validateFile(file: File): string | null {
@@ -223,6 +214,7 @@
 >
   <BareInput
     type='file'
+    name=''
     class='hidden'
     bind:inputRef={inputElement}
     {accept}
@@ -240,7 +232,7 @@
 
     <!-- 遮罩层 -->
     {#if !disabled}
-      <div class='absolute inset-0 bg-black/50 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center gap-2'>
+      <div class='absolute inset-0 flex items-center justify-center gap-2 bg-black/50 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:items-end pointer-coarse:bg-linear-to-t pointer-coarse:from-black/60 pointer-coarse:to-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]' class:opacity-0={!loading}>
         {#if loading}
           <Spinner size='md' class='text-white' />
         {:else}
@@ -271,15 +263,15 @@
     {/if}
   {:else}
     <!-- 占位符 -->
-    <div class='w-full h-full flex flex-col items-center justify-center text-base-content/50 p-4'>
+    <div class='flex size-full flex-col items-center justify-center-safe overflow-auto p-3 text-center text-primary'>
       {#if loading}
         <Spinner size='lg' />
       {:else}
-        <svg xmlns='http://www.w3.org/2000/svg' class='h-12 w-12 mb-2' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
-          <path stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z' />
-        </svg>
-        <span class='text-sm text-center'>{placeholder || uiM('image_upload_placeholder')}</span>
-        <span class='text-xs mt-1'>{uiM('image_upload_max_size_hint')} {formatSize(maxSize)}</span>
+        <span class='mb-3 grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary' aria-hidden='true'>
+          <span class='icon-[tabler--photo-plus] size-6'></span>
+        </span>
+        <span class='text-sm font-semibold text-base-content [overflow-wrap:anywhere]'>{placeholder || uiM('image_upload_placeholder')}</span>
+        <span class='mt-1.5 text-xs text-base-content/70'>{uiM('image_upload_max_size_hint')} {formatSize(maxSize)}</span>
       {/if}
     </div>
   {/if}

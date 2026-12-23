@@ -164,9 +164,7 @@
       <input
         type='radio'
         name={name ?? field?.name ?? `rating-${fallbackName}`}
-        {...(name === undefined && field?.name
-          ? { value: item.value }
-          : {})}
+        value={item.value}
         class={cn(
           item.value === 0
             ? 'rating-hidden'
