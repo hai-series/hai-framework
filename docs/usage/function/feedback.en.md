@@ -103,6 +103,8 @@ In SvelteKit, mount `kit.createFeedbackHandler({ feedback, resolveContext })` as
 | `feedback.setStatus(input, context)` | Mark Pending or Handled | `id`, `status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | Read a single attachment | Report `id`, `attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
 
+Use one `id` per report and one `messageId` per message. Retry the same request if the response is lost. Generate a new ID after editing the text, message kind or selected files to avoid `CONFLICT`. The comparison excludes logs captured on the server.
+
 All methods return promises. The table shows the type after `await`. The host builds `FeedbackContext` from trusted `userId`, `scopeId` and optional `permissions`. Page parameters accept numbers or numeric strings, with `page` from 1 to 1000000. Compare `error.code` with the codes in `HaiFeedbackError`, including `INVALID_INPUT` (400), `FORBIDDEN` (403), `NOT_FOUND` (404) and `CONFLICT` (409).
 
 Results are returned as `HaiResult`. Check `success` first. Queries default to page one and 20 items, with one to 20 allowed per page. Report lists sort by recent activity. Filter by `pending`, `awaiting_user`, or `handled`. To send a file alone, pass an empty string for `body`. For attachment `dataBase64`, pass the Base64 content itself.

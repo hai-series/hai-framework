@@ -10,6 +10,15 @@ import { BaseReldbCrudRepository, reldb } from '@h-ai/reldb'
 import { feedbackM } from './feedback-i18n.js'
 import { HaiFeedbackError } from './feedback-types.js'
 
+// 保留期以数据库时钟为准，避免写入、读取和清理节点的时差改变有效期。
+function clockSql() {
+  return reldb.config?.type === 'sqlite'
+    ? 'CAST(ROUND((julianday(\'now\')-2440587.5)*86400000) AS INTEGER)'
+    : reldb.config?.type === 'postgresql'
+      ? 'CAST(FLOOR(EXTRACT(EPOCH FROM clock_timestamp())*1000) AS BIGINT)'
+      : 'TIMESTAMPDIFF(MICROSECOND, \'1970-01-01 00:00:00\', UTC_TIMESTAMP(3)) DIV 1000'
+}
+
 const reports = 'hai_feedback_reports'
 const messages = 'hai_feedback_messages'
 const attachments = 'hai_feedback_attachments'
@@ -198,25 +207,31 @@ export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow>
     })
   }
 
-  private retentionCutoff() {
-    const { days } = this.settings.retention
-    return days > 0
-      ? Date.now() - days * 86_400_000
-      : undefined
+  async activityTime(tx: DmlWithTxOperations, previous = 0) {
+    // 在取得写锁后取时，同一毫秒的连续回复也要保持严格递增。
+    const clock = await tx.get<{ now_ms: number | bigint | string }>(`SELECT ${clockSql()} AS now_ms`)
+    if (!clock.success)
+      return clock
+    const now = Number(clock.data?.now_ms)
+    const time = Math.max(now, previous + 1)
+    if (!Number.isSafeInteger(now) || now <= 0 || !Number.isSafeInteger(time))
+      return core.err(HaiFeedbackError.OPERATION_FAILED, feedbackM('feedback_operationFailed'))
+    return core.ok(time)
   }
 
-  isExpired(updatedAt: ReportRow['updated_at']) {
-    const cutoff = this.retentionCutoff()
-    return cutoff !== undefined && Number(updatedAt) <= cutoff
+  private retentionFilter(params: unknown[], expired = false) {
+    const { days } = this.settings.retention
+    if (!days)
+      return expired ? '1 = 0' : '1 = 1'
+    params.push(days * 86_400_000)
+    return `updated_at ${expired ? '<=' : '>'} (SELECT ${clockSql()}) - ?`
   }
 
   async deleteExpired(limit: number): Promise<HaiResult<boolean>> {
-    const cutoff = this.retentionCutoff()
-    if (cutoff === undefined)
+    if (!this.settings.retention.days)
       return core.ok(false)
     const params: unknown[] = []
-    const where = `${identityEquals('app_id', this.settings.appId, params)} AND updated_at <= ?`
-    params.push(cutoff)
+    const where = `${identityEquals('app_id', this.settings.appId, params)} AND ${this.retentionFilter(params, true)}`
     const batch = await reldb.sql.query<Pick<ReportRow, 'id'>>(
       `SELECT id FROM ${reports} WHERE ${where} ORDER BY updated_at, id LIMIT ?`,
       [...params, limit],
@@ -332,7 +347,19 @@ export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow>
     const lock = tx && reldb.config?.type !== 'sqlite'
       ? ' FOR UPDATE'
       : ''
-    return sql.get<ReportRow>(`SELECT ${reportColumns.join(', ')} FROM ${reports} WHERE ${where}${lock}`, params)
+    // 区分尚未清理的过期记录与从未写入的 ID，防止重试走到重复插入。
+    const expiryParams: unknown[] = []
+    const expired = this.retentionFilter(expiryParams, true)
+    const row = await sql.get<ReportRow & { expired: number | bigint | string }>(
+      `SELECT ${reportColumns.join(', ')}, CASE WHEN ${expired} THEN 1 ELSE 0 END AS expired FROM ${reports} WHERE ${where}${lock}`,
+      [
+        ...expiryParams,
+        ...params,
+      ],
+    )
+    if (row.success && Number(row.data?.expired) === 1)
+      return core.err(HaiFeedbackError.NOT_FOUND, feedbackM('feedback_notFound'))
+    return row
   }
 
   list(appId: string, scopeId: string, query: FeedbackListInput, userId?: string) {
@@ -343,15 +370,11 @@ export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow>
     ]
     if (userId !== undefined)
       conditions.push(identityEquals('user_id', userId, params))
-    const cutoff = this.retentionCutoff()
-    if (cutoff !== undefined) {
-      conditions.push('updated_at > ?')
-      params.push(cutoff)
-    }
     if (query.status) {
       params.push(query.status)
       conditions.push('status = ?')
     }
+    conditions.push(this.retentionFilter(params))
     return reldb.sql.queryPage<ReportRow>({
       sql: `SELECT ${reportColumns.join(', ')} FROM ${reports} WHERE ${conditions.join(' AND ')} ORDER BY updated_at DESC, id DESC`,
       params,
@@ -385,6 +408,31 @@ export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow>
 
   updateActivity(id: string, status: FeedbackReport['status'], time: number, tx: DmlWithTxOperations) {
     return tx.execute(`UPDATE ${reports} SET status = ?, updated_at = ? WHERE id = ?`, [status, time, id])
+  }
+
+  /** 只在重试时读取原附件。附件以集合展示，按内容逐个匹配，保留重复文件的数量。 */
+  async matchesFiles(reportId: string, messageId: string | null, files: Array<FeedbackAttachmentData & { kind?: FeedbackAttachmentKind }>, sql: DmlOperations = reldb.sql) {
+    const saved = await sql.query<Pick<AttachmentRow, 'name' | 'content_type' | 'kind'> & { content: Uint8Array }>(
+      `SELECT name, content_type, kind, content FROM ${attachments}
+       WHERE report_id = ? AND ${messageId ? 'message_id = ?' : 'message_id IS NULL'} AND kind <> 'server_logs'`,
+      messageId
+        ? [reportId, messageId]
+        : [reportId],
+    )
+    if (!saved.success)
+      return saved
+    if (saved.data.length !== files.length)
+      return core.ok(false)
+    for (const file of files) {
+      const content = Buffer.from(file.dataBase64, 'base64')
+      const kind = file.kind ?? 'file'
+      const type = safeMediaType(file.contentType, kind, content, this.settings.capture)
+      const index = saved.data.findIndex(row => row.kind === kind && row.name === file.name && row.content_type === type && content.equals(row.content))
+      if (index < 0)
+        return core.ok(false)
+      saved.data.splice(index, 1)
+    }
+    return core.ok(true)
   }
 
   async files(reportId: string, messageIds: string[] | null, sql: DmlOperations = reldb.sql) {

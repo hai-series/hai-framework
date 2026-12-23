@@ -4283,7 +4283,7 @@
     "name": "HAI_FEEDBACK_RETENTION_DAYS",
     "module": "feedback",
     "path": "feedback.retention.days",
-    "description": "从最近一次活动起算的保留天数，0 表示长期保留",
+    "description": "从数据库记录的最近一次活动起算的保留天数，0 表示长期保留",
     "value": "0",
     "constraint": "整数；>= 0；<= 3650"
   },

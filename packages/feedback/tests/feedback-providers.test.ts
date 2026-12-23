@@ -94,6 +94,110 @@ describe.each([
     })
   })
 
+  it('写入和清理节点的时钟偏差不会提前隐藏或清理反馈', async () => {
+    const id = randomUUID()
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now - 86_400_000 + 30_000)
+    try {
+      expect((await feedback.submit({ id, body: 'Fresh' }, owner)).success).toBe(true)
+      clock.mockReturnValue(now + 60_000)
+      expect((await feedback.init({
+        appId: 'order-app',
+        retention: { days: 1 },
+      })).success).toBe(true)
+      expect(await feedback.get(id, owner)).toMatchObject({
+        success: true,
+        data: {
+          report: { id },
+        },
+      })
+    }
+    finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('已过期的 ID 在清理前重试不会重新插入', async () => {
+    expect((await feedback.init({
+      appId: 'order-app',
+      retention: { days: 1 },
+    })).success).toBe(true)
+    const input = {
+      id: randomUUID(),
+      body: 'Expired',
+    }
+    expect((await feedback.submit(input, owner)).success).toBe(true)
+    expect((await reldb.sql.execute('UPDATE hai_feedback_reports SET updated_at = 0 WHERE id = ?', [input.id])).success).toBe(true)
+    expect(await feedback.submit(input, owner)).toMatchObject({
+      success: false,
+      error: { code: HaiFeedbackError.NOT_FOUND.code },
+    })
+  })
+
+  if (_label === 'PostgreSQL') {
+    it('删除等待行锁期间有新活动时，提交后复核最新时间并保留反馈', async () => {
+      const id = randomUUID()
+      const created = await feedback.submit({ id, body: 'Updated while blocked' }, owner)
+      if (!created.success)
+        throw new Error(created.error.message)
+      expect((await reldb.sql.execute('UPDATE hai_feedback_reports SET updated_at = 0 WHERE id = ?', [id])).success).toBe(true)
+
+      // 在真实清理流程选出候选后再持锁，避免建表检查阻塞在同一事务上。
+      const selected = Promise.withResolvers<void>()
+      const resume = Promise.withResolvers<void>()
+      const execute = reldb.sql.execute.bind(reldb.sql)
+      const spy = vi.spyOn(reldb.sql, 'execute').mockImplementation(async (sql, params) => {
+        if (sql.startsWith('DELETE FROM hai_feedback_reports')) {
+          selected.resolve()
+          await resume.promise
+        }
+        return execute(sql, params)
+      })
+      try {
+        expect((await feedback.init({
+          appId: 'order-app',
+          retention: { days: 1 },
+        })).success).toBe(true)
+        await selected.promise
+        const begun = await reldb.tx.begin()
+        if (!begun.success)
+          throw new Error(begun.error.message)
+        const tx = begun.data
+        let committed = false
+        try {
+          expect((await tx.execute('UPDATE hai_feedback_reports SET updated_at = ? WHERE id = ?', [created.data.updatedAt, id])).success).toBe(true)
+          const session = await tx.get<{ pid: number }>('SELECT pg_backend_pid() AS pid')
+          if (!session.success || !session.data)
+            throw new Error('Missing PostgreSQL session')
+          const { pid } = session.data
+          resume.resolve()
+          await vi.waitFor(async () => {
+            const blocked = await reldb.sql.get('SELECT pid FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))', [pid])
+            expect(blocked.success && blocked.data).toBeTruthy()
+          })
+          committed = (await tx.commit()).success
+          expect(committed).toBe(true)
+        }
+        finally {
+          if (!committed)
+            await tx.rollback()
+        }
+      }
+      finally {
+        resume.resolve()
+        spy.mockRestore()
+        await feedback.close()
+      }
+      expect((await feedback.init({ appId: 'order-app' })).success).toBe(true)
+      expect(await feedback.get(id, owner)).toMatchObject({
+        success: true,
+        data: {
+          report: { id },
+        },
+      })
+    })
+  }
+
   it('启动时只级联清理本应用到期反馈，同库的其他应用继续保留', async () => {
     const id = randomUUID()
     const otherAppId = randomUUID()

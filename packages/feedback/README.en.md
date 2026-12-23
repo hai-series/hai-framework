@@ -22,6 +22,8 @@ Connect RelDB, then initialize Feedback from `config/_feedback.yml` with the app
 
 ## Features
 
+Retry the same request with its original UUID. Use a new UUID after edits. Retention starts at the last activity recorded by the database.
+
 | Task                        | Entry point           | Guide                                                     |
 | --------------------------- | --------------------- | --------------------------------------------------------- |
 | Submit and keep the ID      | `feedback.submit`     | [Usage](../../docs/usage/function/feedback.en.md#reports) |

@@ -1151,7 +1151,7 @@ appId: \${HAI_FEEDBACK_APPID:my-app}
 #   maxReplayEvents: 2000
 #   maxRecordingSeconds: 60
 
-# 最近一次活动起保留的天数，0 为长期保留。
+# 按数据库时间从最近一次活动起保留的天数，0 为长期保留。
 # retention:
 #   days: 0
 `

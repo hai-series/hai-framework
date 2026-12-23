@@ -61,10 +61,6 @@ function conflict() {
   return core.err(HaiFeedbackError.CONFLICT, feedbackM('feedback_conflict'))
 }
 
-function activityTime(updatedAt: number) {
-  return Math.max(Date.now(), updatedAt + 1)
-}
-
 /**
  * 用已准备的关系库、实际发送限额和日志快照回调装配业务操作。
  * 各操作按可信上下文执行，在拒绝授权、校验或存储失败时返回 HaiResult 失败。
@@ -84,21 +80,13 @@ export function createFeedbackOperations(
   const { appId, limits, capture: captureLimits } = config
   const writes = apiContract.createFeedbackWriteSchemas(config)
 
-  function existingReport(row: ReportRow, context: FeedbackContext) {
-    if (row.user_id !== context.userId)
-      return conflict()
-    return repo.isExpired(row.updated_at)
-      ? missing()
-      : core.ok(repo.report(row))
-  }
-
   async function access(id: string, context: FeedbackContext, tx?: DmlWithTxOperations) {
     if (!validContext(context))
       return forbidden()
     const result = await repo.find(appId, context.scopeId, id, tx)
     if (!result.success)
       return result
-    if (!result.data || repo.isExpired(result.data.updated_at))
+    if (!result.data)
       return missing()
     if (result.data.user_id !== context.userId && !permitted(context, 'feedback:read'))
       return forbidden()
@@ -137,12 +125,6 @@ export function createFeedbackOperations(
       if (!parsed.success)
         return invalid()
       const { id, body, attachments = [], capture } = parsed.data
-      const saved = await repo.find(appId, context.scopeId, id)
-      if (!saved.success)
-        return saved
-      if (saved.data)
-        return existingReport(saved.data, context)
-
       const files: Array<FeedbackAttachmentInput & { kind?: FeedbackAttachmentKind }> = [...attachments]
       if (capture) {
         const sources = [
@@ -155,32 +137,56 @@ export function createFeedbackOperations(
           if (file)
             files.push({ ...file, kind })
         }
-        if (capture.includeServerLogs) {
-          const remainingBytes = limits.maxTotalFileBytes - files.reduce((sum, file) => sum + Buffer.byteLength(file.dataBase64, 'base64'), 0)
-          const logs = serverLogs(context, remainingBytes)
-          if (logs)
-            files.push({ ...logs, kind: 'server_logs' })
-        }
       }
-      if (!body && !files.length)
+      // 仅核对用户提交的数据，服务端日志会随时间变化，不参与幂等比较。
+      async function existingReport(row: ReportRow) {
+        if (row.user_id !== context.userId || row.body !== body)
+          return conflict()
+        const matches = await repo.matchesFiles(id, null, files)
+        if (!matches.success)
+          return matches
+        return matches.data
+          ? core.ok(repo.report(row))
+          : conflict()
+      }
+
+      const saved = await repo.find(appId, context.scopeId, id)
+      if (!saved.success)
+        return saved
+      if (saved.data)
+        return existingReport(saved.data)
+
+      let logs: FeedbackAttachmentInput | undefined
+      if (capture?.includeServerLogs) {
+        const remainingBytes = limits.maxTotalFileBytes - files.reduce((sum, file) => sum + Buffer.byteLength(file.dataBase64, 'base64'), 0)
+        logs = serverLogs(context, remainingBytes)
+      }
+      if (!body && !files.length && !logs)
         return invalid()
 
-      const time = Date.now()
-      const report = {
-        id,
-        app_id: appId,
-        scope_id: context.scopeId,
-        user_id: context.userId,
-        body,
-        status: 'pending' as const,
-        created_at: time,
-        updated_at: time,
-      }
       const stored = await reldb.tx.wrapResult(async (tx) => {
+        const time = await repo.activityTime(tx)
+        if (!time.success)
+          return time
+        const report = {
+          id,
+          app_id: appId,
+          scope_id: context.scopeId,
+          user_id: context.userId,
+          body,
+          status: 'pending' as const,
+          created_at: time.data,
+          updated_at: time.data,
+        }
         const created = await repo.create(report, tx)
         if (!created.success)
           return created
-        const storedFiles = await repo.addFiles(id, null, files, tx)
+        const storedFiles = await repo.addFiles(id, null, logs
+          ? [
+              ...files,
+              { ...logs, kind: 'server_logs' },
+            ]
+          : files, tx)
         return storedFiles.success
           ? core.ok(repo.report(report))
           : storedFiles
@@ -191,7 +197,7 @@ export function createFeedbackOperations(
       // 同一个 UUID 的并发请求可能已经写入，读回该作者已保存的记录。
       const concurrent = await repo.find(appId, context.scopeId, id)
       if (concurrent.success && concurrent.data)
-        return existingReport(concurrent.data, context)
+        return existingReport(concurrent.data)
       return stored
     },
 
@@ -271,7 +277,12 @@ export function createFeedbackOperations(
         if (!existing.success)
           return existing
         if (existing.data) {
-          if (existing.data.report_id !== message.id || existing.data.author_id !== context.userId || existing.data.kind !== message.kind)
+          if (existing.data.report_id !== message.id || existing.data.author_id !== context.userId || existing.data.kind !== message.kind || existing.data.body !== message.body)
+            return conflict()
+          const matches = await repo.matchesFiles(message.id, message.messageId, message.attachments ?? [], tx)
+          if (!matches.success)
+            return matches
+          if (!matches.data)
             return conflict()
           const files = await repo.files(message.id, [message.messageId], tx)
           return files.success
@@ -279,7 +290,10 @@ export function createFeedbackOperations(
             : files
         }
 
-        const now = activityTime(report.data.updatedAt)
+        const time = await repo.activityTime(tx, report.data.updatedAt)
+        if (!time.success)
+          return time
+        const now = time.data
         const saved = await repo.addMessage(message, context.userId, role, now, tx)
         if (!saved.success)
           return saved
@@ -318,7 +332,10 @@ export function createFeedbackOperations(
         const report = await access(id, context, tx)
         if (!report.success || report.data.status === status)
           return report
-        const updatedAt = activityTime(report.data.updatedAt)
+        const time = await repo.activityTime(tx, report.data.updatedAt)
+        if (!time.success)
+          return time
+        const updatedAt = time.data
         const result = await repo.updateActivity(id, status, updatedAt, tx)
         return result.success
           ? core.ok({ ...report.data, status, updatedAt })

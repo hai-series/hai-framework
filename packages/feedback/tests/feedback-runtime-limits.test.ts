@@ -226,7 +226,7 @@ it('到期即禁止查询和回复，在下一次清理中移除反馈及关联�
       file(3),
     ],
   }, author)).toMatchObject({ success: true })
-  vi.setSystemTime(now + 300_000)
+  vi.setSystemTime(now - 60_000)
   const reply = await feedback.addMessage({
     id,
     messageId,
@@ -242,7 +242,9 @@ it('到期即禁止查询和回复，在下一次清理中移除反馈及关联�
   const attachmentId = reply.data.attachments[0]!.id
   vi.setSystemTime(now + 86_400_000)
   expect(await feedback.get(id, staff)).toMatchObject({ success: true })
-  vi.setSystemTime(reply.data.createdAt + 86_400_000)
+  expect(reply.data.createdAt).toBeGreaterThanOrEqual(now)
+  // 应用节点时间不决定保留期，用真实过期记录验证读、写与后台清理。
+  expect(await reldb.sql.execute('UPDATE hai_feedback_reports SET updated_at = ? WHERE id = ?', [now - 86_400_000, id])).toMatchObject({ success: true })
   expect(await feedback.listMine({}, author)).toMatchObject({
     success: true,
     data: { total: 0 },
@@ -252,6 +254,13 @@ it('到期即禁止查询和回复，在下一次清理中移除反馈及关联�
     error: { code: HaiFeedbackError.NOT_FOUND.code },
   }
   expect(await feedback.get(id, staff)).toMatchObject(notFound)
+  expect(await feedback.submit({
+    id,
+    body: 'Order',
+    attachments: [
+      file(3),
+    ],
+  }, author)).toMatchObject(notFound)
   expect(await feedback.getAttachment({ id, attachmentId }, author)).toMatchObject(notFound)
   expect(await feedback.addMessage({
     id,

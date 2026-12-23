@@ -238,7 +238,18 @@ describe('反馈会话', () => {
       body: 'Steps?',
       attachments: [instructions],
     }
+    const conflict = {
+      success: false,
+      error: { code: HaiFeedbackError.CONFLICT.code },
+    }
+    expect(await feedback.submit({ ...input, body: 'Changed' }, author)).toMatchObject(conflict)
+    expect(await feedback.submit({
+      ...input,
+      attachments: [instructions],
+    }, author)).toMatchObject(conflict)
     expect((await feedback.addMessage(message, staff)).success).toBe(true)
+    expect(await feedback.addMessage({ ...message, body: 'Changed' }, staff)).toMatchObject(conflict)
+    expect(await feedback.addMessage({ ...message, attachments: [] }, staff)).toMatchObject(conflict)
     expect((await feedback.addMessage({
       id,
       messageId: randomUUID(),

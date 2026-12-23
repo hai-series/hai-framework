@@ -14,8 +14,8 @@ export const FeedbackConfigSchema = z.strictObject({
   appId: z.string().trim().min(1).max(128).refine(value => !value.includes('\0')),
   ...FeedbackLimitsSchema.shape,
   retention: z.strictObject({
-    /** 最近一次活动后的保留天数，0 表示长期保留。 */
-    days: z.int().min(0).max(3650).default(0).describe('从最近一次活动起算的保留天数，0 表示长期保留'),
+    /** 按数据库时间计算的最近一次活动后的保留天数，0 表示长期保留。 */
+    days: z.int().min(0).max(3650).default(0).describe('从数据库记录的最近一次活动起算的保留天数，0 表示长期保留'),
   }).prefault({}).describe('反馈、消息和附件的保留设置'),
 })
 

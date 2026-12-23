@@ -4562,7 +4562,7 @@
         "properties": {
           "days": {
             "default": 0,
-            "description": "从最近一次活动起算的保留天数，0 表示长期保留",
+            "description": "从数据库记录的最近一次活动起算的保留天数，0 表示长期保留",
             "type": "integer",
             "minimum": 0,
             "maximum": 3650

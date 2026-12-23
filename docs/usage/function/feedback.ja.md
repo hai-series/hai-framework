@@ -105,6 +105,8 @@ SvelteKit は `kit.createFeedbackHandler({ feedback, resolveContext })` を GET�
 | `feedback.setStatus(input, context)` | 未処理または処理済みにする | `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | 個別の添付を読む | 投稿の `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
 
+初回投稿の `id` とメッセージの `messageId` は操作ごとに発行します。応答を受け取れなかった場合は同じ内容で再試行します。本文、種別、選択ファイルを変更した場合は新しい ID を発行してください。同じ ID では `CONFLICT` になります。サーバーが採取したログは比較から除外します。
+
 各メソッドは Promise を返します。表は `await` 後の型です。ホストは信頼済みの `userId`、`scopeId`、任意の `permissions` から `FeedbackContext` を構成します。ページ指定には数値または数値文字列が使え、`page` は 1〜1000000 です。失敗時は `error.code` を `HaiFeedbackError` の各コードと比較します。主な定義は `INVALID_INPUT`（400）、`FORBIDDEN`（403）、`NOT_FOUND`（404）、`CONFLICT`（409）です。
 
 結果は `HaiResult` で返るため、最初に `success` を確認します。一覧は既定で 1 ページ目を 20 件ずつ返し、1 ページの件数は 1〜20 です。投稿は最終更新の降順で、`status` は `pending`、`awaiting_user`、`handled` を指定できます。ファイルだけを送る場合は `body` に空文字を渡します。`dataBase64` には Base64 の内容を直接渡します。

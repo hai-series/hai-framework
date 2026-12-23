@@ -104,9 +104,10 @@ it('表单显示已配置的容量并拦住超大文件', async () => {
   }
 })
 
-it('提交失败保留正文和文件，使用同一个 UUID 再发送', async () => {
+it('提交失败保留正文和文件，原样重试沿用 UUID，编辑后使用新 UUID', async () => {
   const target = document.body.appendChild(document.createElement('div'))
   const onsubmit = vi.fn<FeedbackSubmitAction>()
+    .mockResolvedValueOnce(core.err(HaiCommonError.SERVICE_UNAVAILABLE, 'Retry'))
     .mockResolvedValueOnce(core.err(HaiCommonError.SERVICE_UNAVAILABLE, 'Retry'))
     .mockResolvedValueOnce(core.ok(undefined))
   const component = mount(FeedbackForm, {
@@ -137,6 +138,17 @@ it('提交失败保留正文和文件，使用同一个 UUID 再发送', async (
     expect(onsubmit.mock.calls[0]?.[0]?.attachments).toEqual([
       { name: 'steps.txt', contentType: 'text/plain', dataBase64: 'aW5zdHJ1Y3Rpb25z' },
     ])
+    const editor = target.querySelector('textarea')!
+    await vi.waitFor(() => expect(editor.disabled).toBe(false))
+    editor.value = 'Changed'
+    editor.dispatchEvent(new Event('input', { bubbles: true }))
+    flushSync()
+    send()
+    await vi.waitFor(() => expect(onsubmit).toHaveBeenCalledTimes(3))
+    const edited = onsubmit.mock.calls[2]![0]
+    expect(edited.id).toBeTruthy()
+    expect(edited.id).not.toBe(onsubmit.mock.calls[0]?.[0]?.id)
+    expect(edited.body).toBe('Changed')
     await vi.waitFor(() => expect(target.textContent).not.toContain('steps.txt'))
   }
   finally {

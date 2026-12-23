@@ -58,6 +58,8 @@ These fields control how much evidence an initial report can include. Omitted fi
 | --- | --- | --- | --- |
 | `retention.days` | Integer 0–3650 days | `0` | Sets how many days a report remains accessible after its last activity. The clock starts at submission and resets with each new message or status change. Set `0` to keep reports indefinitely. |
 
+The database clock governs retention. Cleanup rechecks the last activity time and keeps reports updated after selection.
+
 For example, with `90`, a reply moves the report's expiry to 90 days after that reply. At expiry, the report immediately becomes unavailable in lists and detail views, regardless of status. At startup and hourly, the service deletes expired reports and their messages and attachments in batches for its application. Use the same settings across instances of the application. New settings apply to existing reports after restart. [Data retention](../data/feedback.en.md#retention)
 
 <a id="feedback-env"></a>

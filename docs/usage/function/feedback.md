@@ -106,6 +106,8 @@ SvelteKit 用 `kit.createFeedbackHandler({ feedback, resolveContext })` 挂载 G
 | `feedback.setStatus(input, context)` | 标记待处理或已处理 | 反馈 `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | 读取单个附件 | 反馈 `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
 
+首帖 `id` 和消息 `messageId` 分别标识一次操作。响应丢失时用同一份请求重试。修改正文、消息类型或所选附件后生成新编号，否则返回 `CONFLICT`。服务端临时采集的日志不参与比对。
+
 除只读属性外，表中方法均返回 Promise，返回列列出 `await` 后的类型。`FeedbackContext` 由宿主从可信会话填入 `userId`、`scopeId` 和可选的 `permissions`。分页参数可用数字或数字字符串，`page` 范围为 1–1000000。失败时用 `error.code` 与 `HaiFeedbackError` 中的定义比较，常见的有参数无效 `INVALID_INPUT`（400）、权限不足 `FORBIDDEN`（403）、记录不存在 `NOT_FOUND`（404）和冲突 `CONFLICT`（409）。
 
 结果使用 `HaiResult`，先判断 `success`。查询默认第一页、每页 20 条，允许每页 1 至 20 条。反馈列表按最近活动时间倒序，`status` 可传 `pending`、`awaiting_user` 或 `handled`。如果只有文件，`body` 传空字符串。附件的 `dataBase64` 传纯 Base64 内容。
