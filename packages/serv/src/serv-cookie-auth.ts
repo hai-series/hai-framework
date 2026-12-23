@@ -160,6 +160,8 @@ interface ResolvedRefreshCookieConfig {
 const IAM_AUTH_PATHS = {
   login: apiContract.pathOf(apiContract.iam.auth.login),
   loginWithOtp: apiContract.pathOf(apiContract.iam.auth.loginWithOtp),
+  loginWithOAuth2: apiContract.pathOf(apiContract.iam.auth.loginWithOAuth2),
+  bindExternal: apiContract.pathOf(apiContract.iam.auth.bindExternal),
   loginWithLdap: apiContract.pathOf(apiContract.iam.auth.loginWithLdap),
   register: apiContract.pathOf(apiContract.iam.auth.register),
   logout: apiContract.pathOf(apiContract.iam.auth.logout),
@@ -313,6 +315,8 @@ export function mountRefreshCookieRoutes(
   const loginPaths = [
     `${apiPrefix}${IAM_AUTH_PATHS.login}`,
     `${apiPrefix}${IAM_AUTH_PATHS.loginWithOtp}`,
+    `${apiPrefix}${IAM_AUTH_PATHS.loginWithOAuth2}`,
+    `${apiPrefix}${IAM_AUTH_PATHS.bindExternal}`,
     `${apiPrefix}${IAM_AUTH_PATHS.loginWithLdap}`,
     `${apiPrefix}${IAM_AUTH_PATHS.register}`,
   ]

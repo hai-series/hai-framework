@@ -18,6 +18,9 @@ export const DEFAULT_REFRESH_PATH = apiContract.pathOf(apiContract.iam.auth.refr
 const AUTH_ENTRY_PATHS = [
   apiContract.pathOf(apiContract.iam.auth.login),
   apiContract.pathOf(apiContract.iam.auth.loginWithOtp),
+  apiContract.pathOf(apiContract.iam.auth.startOAuth2),
+  apiContract.pathOf(apiContract.iam.auth.loginWithOAuth2),
+  apiContract.pathOf(apiContract.iam.auth.bindExternal),
   apiContract.pathOf(apiContract.iam.auth.loginWithLdap),
   apiContract.pathOf(apiContract.iam.auth.requestPasswordReset),
   apiContract.pathOf(apiContract.iam.auth.confirmPasswordReset),

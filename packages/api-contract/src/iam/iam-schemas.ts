@@ -81,6 +81,8 @@ export const IamCaptchaChallengeSchema = z.object({
  * ```
  */
 export const IamUserSchema = z.object({
+  authSources: z.array(z.enum(['local', 'ldap', 'oauth2'])).optional(),
+  localPasswordPending: z.boolean().optional(),
   id: z.string(),
   username: z.string(),
   email: z.string().optional(),
@@ -252,6 +254,7 @@ export const IamSessionErrorCodeSchema = z.enum([
  * ```
  */
 export const IamLdapLoginInputSchema = z.object({
+  providerId: z.string().min(1).max(96).optional(),
   username: z.string().trim().min(1),
   password: z.string().min(1),
   captcha: captchaProofSchema,
@@ -406,7 +409,13 @@ export const IamPublicConfigSchema = z.object({
   register: z.object({
     enabled: z.boolean(),
   }),
+  externalProviders: z.array(z.object({
+    id: z.string(),
+    kind: z.enum(['ldap', 'oauth2']),
+    label: z.string(),
+  })).default([]),
   login: z.object({
+    oauth2: z.boolean().default(false),
     password: z.boolean(),
     otp: z.boolean(),
     ldap: z.boolean(),
@@ -579,7 +588,7 @@ export const IamRegisterInputSchema = z.object({
  * ```
  */
 export const IamChangePasswordInputSchema = z.object({
-  oldPassword: z.string().min(1),
+  oldPassword: z.string().default(''),
   newPassword: z.string().min(1),
 })
 
@@ -613,6 +622,8 @@ export const IamUpdateCurrentUserInputSchema = z.object({
  * ```
  */
 export const IamListUsersInputSchema = PaginationQuerySchema.extend({
+  authSource: z.enum(['local', 'ldap', 'oauth2']).optional(),
+  include: z.array(z.enum(['authSource', 'roles'])).optional(),
   sortBy: z.enum([
     'username',
     'email',
@@ -1274,3 +1285,76 @@ export type IamListPermissionsInput = z.infer<typeof IamListPermissionsInputSche
  * ```
  */
 export type IamCreatePermissionInput = z.infer<typeof IamCreatePermissionInputSchema>
+
+/**
+ * 发起外部授权。
+ * @example
+ * ```ts
+ * import { IamOAuthStartInputSchema } from '@h-ai/api-contract'
+ * function validate(input:unknown){return IamOAuthStartInputSchema.safeParse(input)}
+ * ```
+ */
+export const IamOAuthStartInputSchema = z.strictObject({
+  providerId: z.string().min(1).max(96),
+  captcha: captchaProofSchema,
+  expectedUserId: z.string().min(1).max(200).optional(),
+})
+
+/**
+ * 授权 URL 和浏览器校验值。
+ * @example
+ * ```ts
+ * import { IamOAuthStartSchema } from '@h-ai/api-contract'
+ * function validate(input:unknown){return IamOAuthStartSchema.safeParse(input)}
+ * ```
+ */
+export const IamOAuthStartSchema = z.strictObject({
+  url: z.url(),
+  verifier: z.string().min(1),
+})
+
+/**
+ * 使用一次性授权码完成回调。
+ * @example
+ * ```ts
+ * import { IamOAuthCallbackInputSchema } from '@h-ai/api-contract'
+ * function validate(input:unknown){return IamOAuthCallbackInputSchema.safeParse(input)}
+ * ```
+ */
+export const IamOAuthCallbackInputSchema = z.strictObject({
+  code: z.string().min(1).max(4096),
+  state: z.string().min(1).max(256),
+  verifier: z.string().min(1).max(128),
+  iss: z.string().max(2048).optional(),
+})
+
+/**
+ * 验证同名账号的本地密码。
+ * @example
+ * ```ts
+ * import { IamExternalBindInputSchema } from '@h-ai/api-contract'
+ * function validate(input:unknown){return IamExternalBindInputSchema.safeParse(input)}
+ * ```
+ */
+export const IamExternalBindInputSchema = z.strictObject({
+  ticket: z.string().min(1).max(256),
+  password: z.string().min(1).max(1024),
+})
+
+/**
+ * 外部登录成功或待绑定挑战。
+ * @example
+ * ```ts
+ * import { IamExternalLoginSchema } from '@h-ai/api-contract'
+ * function validate(input:unknown){return IamExternalLoginSchema.safeParse(input)}
+ * ```
+ */
+export const IamExternalLoginSchema = z.union([
+  IamAuthResultSchema,
+  z.strictObject({
+    bindingRequired: z.literal(true),
+    ticket: z.string(),
+    username: z.string(),
+    expiresAt: z.number(),
+  }),
+])

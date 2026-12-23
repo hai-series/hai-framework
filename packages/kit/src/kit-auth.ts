@@ -6,7 +6,7 @@
  */
 
 import type { HaiResult } from '@h-ai/core'
-import type { ApiKeyCredentials, AuthRequestContext, AuthResult, LdapCredentials, OtpCredentials, PasswordCredentials, RegisterOptions } from '@h-ai/iam'
+import type { ApiKeyCredentials, AuthRequestContext, AuthResult, ExternalLoginResult, LdapCredentials, OtpCredentials, PasswordCredentials, RegisterOptions } from '@h-ai/iam'
 import type { Cookies } from '@sveltejs/kit'
 import type { AuthCookieWriter, AuthOperations, HandleAuthConfig } from './kit-types.js'
 import { core } from '@h-ai/core'
@@ -223,17 +223,17 @@ function authNotConfiguredError(): HaiResult<never> {
  * @param credentials - 认证凭证
  * @param run - 具体 IAM 认证操作
  */
-async function runAuthLogin<TCredentials>(
+async function runAuthLogin<TCredentials, T extends ExternalLoginResult>(
   cookies: CookieWriter,
   credentials: TCredentials,
-  run: (ops: AuthOperations, credentials: TCredentials) => Promise<HaiResult<AuthResult>>,
-): Promise<HaiResult<AuthResult>> {
+  run: (ops: AuthOperations, credentials: TCredentials) => Promise<HaiResult<T>>,
+): Promise<HaiResult<T>> {
   const ops = getAuthOperations(cookies)
   if (!ops)
     return authNotConfiguredError()
 
   const result = await run(ops, credentials)
-  if (result.success) {
+  if (result.success && 'tokens' in result.data) {
     setAuthTokenCookie(cookies, result.data.tokens.accessToken, result.data.tokens.expiresIn)
   }
   return result
@@ -307,7 +307,7 @@ export async function loginWithLdap(
   cookies: CookieWriter,
   credentials: LdapCredentials,
   context?: AuthRequestContext,
-): Promise<HaiResult<AuthResult>> {
+): Promise<HaiResult<ExternalLoginResult>> {
   return runAuthLogin(cookies, credentials, (ops, input) => ops.loginWithLdap(input, context))
 }
 

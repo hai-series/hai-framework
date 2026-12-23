@@ -8,7 +8,7 @@
 import type { HttpContractHandler } from '@h-ai/api-contract'
 import type { core, HaiError, HaiResult, HttpA2AHandler, HttpCorsConfig, HttpCorsConfigInput, HttpCorsOptions, HttpHostA2AConfig, HttpHostA2AConfigInput, HttpRateLimitConfig, HttpRateLimitConfigInput, HttpRateLimitContext, HttpRateLimitOptions, HttpSession, HttpVerifyToken, RequestAccessConfigInput, TrustedProxies } from '@h-ai/core'
 import type { CryptoFunctions, TransportKeyStore, TransportServerKeyRing } from '@h-ai/crypto'
-import type { ApiKeyCredentials, AuthnOperations, AuthRequestContext, AuthResult, LdapCredentials, OtpCredentials, PasswordCredentials, RegisterOptions } from '@h-ai/iam'
+import type { ApiKeyCredentials, AuthnOperations, AuthRequestContext, AuthResult, ExternalLoginResult, LdapCredentials, OtpCredentials, PasswordCredentials, RegisterOptions } from '@h-ai/iam'
 import type { RequestEvent } from '@sveltejs/kit'
 
 import type { createKitAuthActions } from './client/kit-client-auth.js'
@@ -116,7 +116,7 @@ export interface KitFunctions {
     sessionFingerprint: typeof createSessionFingerprint
     login: (cookies: AuthCookieWriter, credentials: PasswordCredentials, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
     loginWithOtp: (cookies: AuthCookieWriter, credentials: OtpCredentials, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
-    loginWithLdap: (cookies: AuthCookieWriter, credentials: LdapCredentials, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
+    loginWithLdap: (cookies: AuthCookieWriter, credentials: LdapCredentials, context?: AuthRequestContext) => Promise<HaiResult<ExternalLoginResult>>
     loginWithApiKey: (cookies: AuthCookieWriter, credentials: ApiKeyCredentials, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
     registerAndLogin: (cookies: AuthCookieWriter, options: RegisterOptions, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
     logout: (cookies: AuthCookieWriter, accessToken?: string | null) => Promise<HaiResult<void>>

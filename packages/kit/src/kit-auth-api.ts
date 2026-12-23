@@ -1,15 +1,18 @@
 import type { HaiResult } from '@h-ai/core'
 /** SvelteKit 标准认证端点，统一验证、Cookie 和 HaiResult 处理。 */
-import type { AuthRequestContext, AuthResult, IamFunctions } from '@h-ai/iam'
+import type { AuthRequestContext, ExternalLoginResult, IamFunctions } from '@h-ai/iam'
 import type { RequestEvent } from '@sveltejs/kit'
 import type { AuthCookieWriter } from './kit-types.js'
 import { createHash } from 'node:crypto'
 import {
   IamConfirmPasswordResetInputSchema,
   IamCreateCaptchaInputSchema,
+  IamExternalBindInputSchema,
   IamLdapLoginInputSchema,
   IamLoginInputSchema,
   IamLogoutInputSchema,
+  IamOAuthCallbackInputSchema,
+  IamOAuthStartInputSchema,
   IamOtpLoginInputSchema,
   IamReauthenticateInputSchema,
   IamRegisterInputSchema,
@@ -39,6 +42,9 @@ export const authApiPublicPaths = [
   '/api/auth/captcha',
   '/api/auth/config',
   '/api/auth/login',
+  '/api/auth/login/oauth2/start',
+  '/api/auth/login/oauth2/callback',
+  '/api/auth/login/bind',
   '/api/auth/login/ldap',
   '/api/auth/login/otp',
   '/api/auth/register',
@@ -103,9 +109,11 @@ export function createAuthApi(iam: IamFunctions) {
       ? ok(result.data)
       : fromError(result.error)
   }
-  function loginResponse(cookies: AuthCookieWriter, result: HaiResult<AuthResult>): Response {
+  function loginResponse(cookies: AuthCookieWriter, result: HaiResult<ExternalLoginResult>): Response {
     if (!result.success)
       return fromError(result.error)
+    if ('bindingRequired' in result.data)
+      return ok(result.data)
     const { tokens, user } = result.data
     setAuthTokenCookie(cookies, tokens.accessToken, tokens.expiresIn)
     return ok({ user })
@@ -143,6 +151,18 @@ export function createAuthApi(iam: IamFunctions) {
       const { request, cookies } = event
       const input = await validateFormOrFail(request, IamLoginInputSchema)
       return loginResponse(cookies, await iam.auth.login(input, requestContext(event)))
+    }),
+    startOAuth2: handler(async (event) => {
+      const input = await validateFormOrFail(event.request, IamOAuthStartInputSchema)
+      return response(await iam.auth.startOAuth2(input, requestContext(event)))
+    }),
+    loginWithOAuth2: handler(async (event) => {
+      const input = await validateFormOrFail(event.request, IamOAuthCallbackInputSchema)
+      return loginResponse(event.cookies, await iam.auth.loginWithOAuth2(input, requestContext(event)))
+    }),
+    bindExternal: handler(async (event) => {
+      const input = await validateFormOrFail(event.request, IamExternalBindInputSchema)
+      return loginResponse(event.cookies, await iam.auth.bindExternal(input, requestContext(event)))
     }),
     loginWithLdap: handler(async (event) => {
       const { request, cookies } = event

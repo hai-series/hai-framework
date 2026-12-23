@@ -43,7 +43,7 @@ export function clearIamPageExitBindings(auth: object): void {
  * const input: IamAuthLoginInput = { identifier: 'alice@example.com', password: '', method: 'email', code: '123456' }
  * ```
  */
-export type IamAuthLoginInput = IamLoginInput & { method?: 'password' | 'ldap' | 'email' | 'sms', code?: string }
+export type IamAuthLoginInput = IamLoginInput & { method?: 'password' | 'ldap' | 'email' | 'sms', code?: string, providerId?: string }
 
 /**
  * 将含标准 IAM 契约的客户端绑定为认证表单动作；包用户通过 apiClient.createAuthActions 调用。
@@ -70,7 +70,7 @@ export type IamAuthLoginInput = IamLoginInput & { method?: 'password' | 'ldap' |
  * ```
  */
 export function createIamAuthActions(client: {
-  iam: { auth: Pick<ApiClient<{ iam: typeof apiContract.iam }>['iam']['auth'], 'publicConfig' | 'createCaptcha' | 'closeSession' | 'login' | 'loginWithLdap' | 'loginWithOtp' | 'register' | 'sendOtp' | 'requestPasswordReset' | 'confirmPasswordReset' | 'renewPassword' | 'reauthenticate'> }
+  iam: { auth: Pick<ApiClient<{ iam: typeof apiContract.iam }>['iam']['auth'], 'publicConfig' | 'createCaptcha' | 'closeSession' | 'login' | 'loginWithLdap' | 'startOAuth2' | 'loginWithOAuth2' | 'bindExternal' | 'loginWithOtp' | 'register' | 'sendOtp' | 'requestPasswordReset' | 'confirmPasswordReset' | 'renewPassword' | 'reauthenticate'> }
   auth: Pick<ApiClient<{ iam: typeof apiContract.iam }>['auth'], 'setTokens'>
 }) {
   function beginAuthentication() {
@@ -93,8 +93,8 @@ export function createIamAuthActions(client: {
    * if (!result.success) { const message = result.error.message }
    * ```
    */
-  async function save<T extends { tokens: TokenPair }>(result: HaiResult<T>, commit: ReturnType<typeof beginAuthentication>): Promise<HaiResult<T>> {
-    if (result.success && !await commit(result.data.tokens))
+  async function save<T extends { tokens: TokenPair } | { bindingRequired: true }>(result: HaiResult<T>, commit: ReturnType<typeof beginAuthentication>): Promise<HaiResult<T>> {
+    if (result.success && 'tokens' in result.data && !await commit(result.data.tokens))
       return core.err(HaiApiClientError.UNAUTHORIZED, apiClientM('apiClient_authChanged'))
     return result
   }
@@ -130,11 +130,21 @@ export function createIamAuthActions(client: {
     },
     publicConfig: () => client.iam.auth.publicConfig(),
     createCaptcha: (input: Parameters<typeof client.iam.auth.createCaptcha>[0]) => client.iam.auth.createCaptcha(input),
+    startOAuth2: (input: Parameters<typeof client.iam.auth.startOAuth2>[0]) => client.iam.auth.startOAuth2(input),
+    loginWithOAuth2: async (input: Parameters<typeof client.iam.auth.loginWithOAuth2>[0]) => {
+      const commit = beginAuthentication()
+      return save(await client.iam.auth.loginWithOAuth2(input), commit)
+    },
+    bindExternal: async (input: Parameters<typeof client.iam.auth.bindExternal>[0]) => {
+      const commit = beginAuthentication()
+      return save(await client.iam.auth.bindExternal(input), commit)
+    },
     login: async (input: IamAuthLoginInput) => {
       const commit = beginAuthentication()
       const result = input.method === 'ldap'
         ? await client.iam.auth.loginWithLdap({
             username: input.identifier,
+            providerId: input.providerId,
             password: input.password,
             captcha: input.captcha,
             expectedUserId: input.expectedUserId,

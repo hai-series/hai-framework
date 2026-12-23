@@ -3,7 +3,7 @@
 import type { IamCreateCaptchaInputSchema, IamLoginInput, IamPublicConfig, IamRegisterInput } from '@h-ai/api-contract'
 import type { HaiResult } from '@h-ai/core'
 import type { KitClient } from './kit-client.js'
-import { apiContract, IamCaptchaChallengeSchema, IamPublicConfigSchema, IamReauthenticationProofSchema } from '@h-ai/api-contract'
+import { apiContract, IamCaptchaChallengeSchema, IamOAuthStartSchema, IamPublicConfigSchema, IamReauthenticationProofSchema } from '@h-ai/api-contract'
 import { core } from '@h-ai/core'
 import { HaiCryptoError, TransportTimeError } from '@h-ai/crypto'
 import { z } from 'zod'
@@ -83,10 +83,18 @@ export function createKitAuthActions(options: { apiFetch?: KitClient['apiFetch']
     publicConfig(): Promise<HaiResult<IamPublicConfig | null>> {
       return request(IamPublicConfigSchema.nullable(), `${base}/config`, undefined, { recoverSession: false })
     },
-    login(input: IamLoginInput & { method?: 'password' | 'ldap' | 'email' | 'sms', code?: string }) {
+    startOAuth2: (input: { providerId: string, captcha?: string, expectedUserId?: string }) => request(IamOAuthStartSchema, `${base}/login/oauth2/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }, { recoverSession: false }),
+    loginWithOAuth2: (input: { code: string, state: string, verifier: string, iss?: string }) => post('login/oauth2/callback', input),
+    bindExternal: (input: { ticket: string, password: string }) => post('login/bind', input),
+    login(input: IamLoginInput & { method?: 'password' | 'ldap' | 'email' | 'sms', code?: string, providerId?: string }) {
       if (input.method === 'ldap') {
         return post('login/ldap', {
           username: input.identifier,
+          providerId: input.providerId,
           password: input.password,
           captcha: input.captcha,
           expectedUserId: input.expectedUserId,
