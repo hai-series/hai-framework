@@ -31,6 +31,7 @@
 
   const {
     methods = ['password'],
+    directories = [],
     autoFocus = true,
     initialIdentifier = '',
     otpLength = 6,
@@ -64,6 +65,8 @@
 
   let username = $state(untrack(() => initialIdentifier))
   let password = $state('')
+  let directory = $state('')
+  const providerId = $derived(directories.find(item => item.id === directory)?.id ?? directories[0]?.id)
   let selectedMethod = $state<AuthLoginMethod>('password')
   const method = $derived(methods.includes(selectedMethod)
     ? selectedMethod
@@ -159,6 +162,9 @@
       username,
       password,
       method,
+      providerId: method === 'ldap'
+        ? providerId
+        : undefined,
       code: isOtp ? code : undefined,
     }
 
@@ -202,6 +208,16 @@
           </button>
         {/each}
       </div>
+    {/if}
+    {#if method === 'ldap' && directories.length > 1}
+      <FormField for='login-directory' label={uiM('login_directory')}>
+        <select id='login-directory' class='select w-full' value={providerId} onchange={(event) => {
+          directory = event.currentTarget.value
+          password = ''
+        }} disabled={loading || disabled}>
+          {#each directories as item (item.id)}<option value={item.id}>{item.label}</option>{/each}
+        </select>
+      </FormField>
     {/if}
     {#if method === 'ldap'}<p class='text-sm text-base-content/70'>{uiM('login_method_ldap_hint')}</p>{/if}
     {#if method}

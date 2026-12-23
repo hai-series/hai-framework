@@ -88,6 +88,7 @@ export interface AgreementDisplay {
  * ```
  */
 export interface LoginFormData {
+  providerId?: string
   /** 当前登录方式；省略时使用密码。 */
   method?: AuthLoginMethod
   /** 邮件/短信验证码 */
@@ -116,6 +117,7 @@ export interface LoginFormProps extends FormLayoutOptions, DataAttributes {
   initialIdentifier?: string
   /** 实际可用的方式；空数组表示无可用登录方式。 */
   methods?: AuthLoginMethod[]
+  directories?: { id: string, label: string }[]
   /** 验证码长度 */
   otpLength?: number
   /** 重发间隔（秒） */
@@ -469,7 +471,8 @@ export interface PasswordPolicy {
 export interface AuthPanelConfig {
   captcha?: { enabled: boolean }
   /** 只有已启用且具备运行时依赖的方式才应为 true。 */
-  login: { password: boolean, ldap: boolean, email: boolean, sms: boolean }
+  login: { password: boolean, ldap: boolean, oauth2?: boolean, email: boolean, sms: boolean }
+  externalProviders?: { id: string, label: string, kind: 'oauth2' | 'ldap' }[]
   register: { enabled: boolean }
   passwordReset: { enabled: boolean, mode?: 'email' | 'phone' }
   password: PasswordPolicy
@@ -501,10 +504,16 @@ export interface AuthPanelConfig {
  * ```
  */
 export interface AuthPanelActions {
+  /** 返回授权地址和本次浏览器的校验值，面板按 state 在当前标签页暂存校验值。 */
+  startOAuth2?: (input: { providerId: string, captcha?: string }) => Promise<HaiResult<{ url: string, verifier: string }>>
+  /** 同源回调消费授权码和校验值。成功时可能仍需验证同名本地账号。 */
+  loginWithOAuth2?: (input: { state: string, code: string, verifier: string, iss?: string }) => Promise<HaiResult<unknown>>
+  /** 用一次性票据和本地密码确认绑定。验证失败后需重新进行外部登录。 */
+  bindExternal?: (input: { ticket: string, password: string }) => Promise<HaiResult<unknown>>
   /** 仅启用交互挑战时需要；动作返回可公开挑战，签名秘密保留在服务端。 */
   createCaptcha?: (input: { operation: 'login' | 'register' | 'sendOtp' | 'passwordReset' | 'renewPassword' }) => Promise<HaiResult<{ id: string, challenge: Challenge }>>
   /** password/ldap 使用 password，email/sms 使用 code；成功后由工厂保存凭证。 */
-  login: (input: { identifier: string, password: string, method?: AuthLoginMethod, code?: string, captcha?: string, expectedUserId?: string }) => Promise<HaiResult<unknown>>
+  login: (input: { identifier: string, password: string, method?: AuthLoginMethod, providerId?: string, code?: string, captcha?: string, expectedUserId?: string }) => Promise<HaiResult<unknown>>
   /** 注册并登录；禁用新账户的待启用状态由面板单独提示。 */
   register: (input: { username: string, password: string, email?: string, phone?: string, displayName?: string, captcha?: string }) => Promise<HaiResult<unknown>>
   sendOtp: (identifier: string, options?: { captcha?: string }) => Promise<HaiResult<unknown>>

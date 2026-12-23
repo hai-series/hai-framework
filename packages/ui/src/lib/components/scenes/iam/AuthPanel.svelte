@@ -44,6 +44,7 @@
   import ChangePasswordForm from './ChangePasswordForm.svelte'
   import ForgotPasswordForm from './ForgotPasswordForm.svelte'
   import LoginForm from './LoginForm.svelte'
+  import PasswordInput from './PasswordInput.svelte'
   import RegisterForm from './RegisterForm.svelte'
   import ResetPasswordForm from './ResetPasswordForm.svelte'
 
@@ -51,6 +52,10 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   let mode = $state<AuthPanelMode>(untrack(() => initialMode))
   let loading = $state(false)
+  let pending = $state<{ ticket: string, username: string }>()
+  let localPassword = $state('')
+  const directories = $derived(config?.externalProviders?.filter(p => p.kind === 'ldap') ?? [])
+  const oauth = $derived(config?.externalProviders?.filter(p => p.kind === 'oauth2') ?? [])
   let renewalIdentifier = $state('')
   let actionError = $state<HaiError>()
   let networkFailed = $state(false)
@@ -70,11 +75,42 @@
   let captchaController: AbortController | undefined
   onMount(() => {
     interactive = true
+    if (mode === 'login' && actions.loginWithOAuth2) {
+      const url = new URL(window.location.href)
+      const state = url.searchParams.get('state')
+      const code = url.searchParams.get('code')
+      const iss = url.searchParams.get('iss') ?? undefined
+      if (state && (code || url.searchParams.has('error'))) {
+        const key = `hai:oauth:${state}`
+        const verifier = sessionStorage.getItem(key)
+        sessionStorage.removeItem(key)
+        for (const param of [
+          'code',
+          'state',
+          'iss',
+          'error',
+          'error_description',
+          'error_uri',
+        ]) {
+          url.searchParams.delete(param)
+        }
+        window.history.replaceState(window.history.state, '', url)
+        const finish = actions.loginWithOAuth2
+        void run(async () => code && verifier
+          ? finish({ code, state, verifier, iss })
+          : core.err(HaiCommonError.UNAUTHORIZED, uiM('auth_external_retry')), true)
+      }
+    }
     return () => captchaController?.abort()
   })
   const methods = $derived(config
     ? (['password', 'ldap', 'email', 'sms'] as AuthLoginMethod[]).filter(method => config.login[method])
     : [])
+  // 只有 OAuth2 按钮时不渲染 LoginForm，登录失败由面板接收。混合登录沿用表单的提示。
+  const showLoginForm = $derived(methods.length > 0 || oauth.length === 0)
+  useToastFeedback(() => mode === 'login' && !showLoginForm
+    ? errors.general
+    : '')
   const title = $derived(mode === 'register'
     ? uiM('register_title')
     : mode === 'forgot'
@@ -127,6 +163,35 @@
       }
     }
   }
+  async function authorize(providerId: string) {
+    const start = actions.startOAuth2
+    if (!start)
+      return
+    await run(async () => {
+      const result = await withCaptcha('login', captcha => start({ providerId, captcha }))
+      if (!result.success)
+        return result
+      const url = new URL(result.data.url)
+      const state = url.searchParams.get('state')
+      if (!state || !['https:', 'http:'].includes(url.protocol))
+        return core.err(HaiCommonError.UNAUTHORIZED, uiM('auth_external_retry'))
+      sessionStorage.setItem(`hai:oauth:${state}`, result.data.verifier)
+      window.location.assign(url)
+      return core.ok(undefined)
+    })
+  }
+
+  function confirmBinding(event: SubmitEvent) {
+    event.preventDefault()
+    const bind = actions.bindExternal
+    if (!pending || !bind || loading)
+      return
+    const input = { ticket: pending.ticket, password: localPassword }
+    localPassword = ''
+    pending = undefined
+    void run(() => bind(input), true)
+  }
+
   async function run(operation: () => Promise<HaiResult<unknown>>, authenticate = false, successNotice: UIMessageKey | '' = '') {
     if (loading)
       return
@@ -149,6 +214,16 @@
         }
       }
       else if (authenticate) {
+        const data = result.data
+        if (data && typeof data === 'object' && 'bindingRequired' in data) {
+          if (actions.bindExternal && 'ticket' in data && typeof data.ticket === 'string' && 'username' in data && typeof data.username === 'string') {
+            pending = { ticket: data.ticket, username: data.username }
+          }
+          else {
+            actionError = core.err(HaiCommonError.UNAUTHORIZED, uiM('auth_external_retry')).error
+          }
+          return
+        }
         await onauthenticated?.()
       }
       else {
@@ -215,29 +290,51 @@
           ? uiM('auth_captcha_verifying')
           : ''}</span>
         {#if mode === 'login'}
-          <LoginForm {initialIdentifier} submitText={verifying
-            ? uiM('auth_captcha_verifying')
-            : undefined} {columns} {labelPosition} {labelWidth} {methods} {loading} {errors} header={loginHeader} extraFields={loginFields} showForgotPassword={config.passwordReset.enabled} {forgotPasswordUrl}
-                     onforgotpassword={forgotPasswordUrl
-                       ? undefined
-                       : () => switchMode('forgot')}
-                     otpLength={config.otp.length} resendInterval={config.otp.resendInterval} onsendotp={identifier => withCaptcha('sendOtp', captcha => actions.sendOtp(identifier, { captcha }))}
-                     agreements={config.agreements.showOnLogin ? config.agreements : undefined}
-                     onsubmit={(data) => {
-                       renewalIdentifier = data.username
-                       return run(() => withCaptcha('login', captcha => actions.login({
-                         identifier: data.username,
-                         password: data.password,
-                         method: data.method,
-                         code: data.code,
-                         captcha,
-                       })), true)
-                     }}>
-            {#snippet footer()}
-              {#if loginFooter}{@render loginFooter()}{/if}
-              {#if config?.register.enabled}<div class='text-center text-sm'>{uiM('login_no_account')} {@render link('register', uiM('login_register_now'), registerUrl)}</div>{/if}
-            {/snippet}
-          </LoginForm>
+          {#if pending}
+            <form class='space-y-4' onsubmit={confirmBinding}>
+              <p class='text-sm'>{uiM('auth_external_bind_info', { username: pending.username })}</p>
+              <FormField for='bind-password' label={uiM('auth_local_password')}>
+                <PasswordInput id='bind-password' bind:value={localPassword} autocomplete='current-password' required showStrength={false} />
+              </FormField>
+              <Button type='submit' class='w-full' variant='primary' {loading}>{uiM('auth_external_bind')}</Button>
+              <Button type='button' class='w-full' variant='ghost' onclick={() => {
+                localPassword = ''
+                pending = undefined
+              }}>{uiM('confirm_cancel')}</Button>
+            </form>
+          {:else}
+            {#if showLoginForm}
+              <LoginForm {directories} {initialIdentifier} submitText={verifying
+                ? uiM('auth_captcha_verifying')
+                : undefined} {columns} {labelPosition} {labelWidth} {methods} {loading} {errors} header={loginHeader} extraFields={loginFields} showForgotPassword={config.passwordReset.enabled} {forgotPasswordUrl}
+                         onforgotpassword={forgotPasswordUrl
+                           ? undefined
+                           : () => switchMode('forgot')}
+                         otpLength={config.otp.length} resendInterval={config.otp.resendInterval} onsendotp={identifier => withCaptcha('sendOtp', captcha => actions.sendOtp(identifier, { captcha }))}
+                         agreements={config.agreements.showOnLogin ? config.agreements : undefined}
+                         onsubmit={(data) => {
+                           renewalIdentifier = data.username
+                           return run(() => withCaptcha('login', captcha => actions.login({
+                             identifier: data.username,
+                             password: data.password,
+                             method: data.method,
+                             providerId: data.providerId,
+                             code: data.code,
+                             captcha,
+                           })), true)
+                         }}>
+                {#snippet footer()}
+                  {#if loginFooter}{@render loginFooter()}{/if}
+                  {#if config?.register.enabled}<div class='text-center text-sm'>{uiM('login_no_account')} {@render link('register', uiM('login_register_now'), registerUrl)}</div>{/if}
+                {/snippet}
+              </LoginForm>
+            {/if}
+            {#if actions.startOAuth2 && actions.loginWithOAuth2}
+              {#each oauth as provider (provider.id)}
+                <Button class='w-full mt-3' type='button' variant='outline' disabled={loading} onclick={() => authorize(provider.id)}>{uiM('auth_external_continue', { label: provider.label })}</Button>
+              {/each}
+            {/if}
+          {/if}
         {:else if mode === 'register'}
           <RegisterForm submitText={verifying
             ? uiM('auth_captcha_verifying')

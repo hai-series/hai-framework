@@ -74,6 +74,54 @@ describe('authentication form extensions and agreements', () => {
     }
   })
 
+  it.each([false, true])('oAuth2 失败只提示一次，密码登录启用状态为 %s', async (password) => {
+    const target = document.createElement('div')
+    document.body.append(target)
+    const action = async () => core.ok(undefined)
+    const onauthenticated = vi.fn()
+    const component = mount(AuthPanel, {
+      target,
+      props: {
+        config: {
+          ...config,
+          login: { ...config.login, password },
+          externalProviders: [
+            { id: 'git', kind: 'oauth2', label: 'GitLab' },
+          ],
+        },
+        actions: {
+          login: action,
+          startOAuth2: async () => core.err({
+            code: 'hai:iam:002',
+            message: 'Private provider detail',
+            httpStatus: 401,
+            traceId: 'oauth-start',
+          }),
+          loginWithOAuth2: action,
+          register: action,
+          sendOtp: action,
+          requestPasswordReset: action,
+          confirmPasswordReset: action,
+        },
+        onauthenticated,
+      },
+    })
+    try {
+      flushSync()
+      const button = Array.from(target.querySelectorAll('button')).find(item => item.textContent?.includes('GitLab'))!
+      button.click()
+      await vi.waitFor(() => expect(ui.toast.items).toHaveLength(1))
+      expect(ui.toast.items[0].message).toContain('用户名或密码不正确')
+      expect(ui.toast.items[0].traceId).toBe('oauth-start')
+      expect(button.disabled).toBe(false)
+      expect(onauthenticated).not.toHaveBeenCalled()
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
   it('首次改密失败使用柔和错误样式和安全原因，保留追踪编号且成功前不授权', async () => {
     const target = document.createElement('div')
     document.body.append(target)
