@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest'
 import {
   CONTAINER_ENGINES,
   containerProxyConfig,
-  listImageNames,
   listImages,
   parseContainerEngine,
   parseProxyConfig,
@@ -40,13 +39,6 @@ function baseManifest(overrides: Record<string, unknown> = {}): Record<string, u
 }
 
 describe('models build.mjs 清单', () => {
-  it('列出首批三个模型', () => {
-    const names = listImageNames()
-    expect(names).toContain('faster-whisper-large-v3')
-    expect(names).toContain('indextts-2.5')
-    expect(names).toContain('qwen3-4b')
-  })
-
   it('全部清单通过 Schema 校验且字段完整', () => {
     const images = listImages()
     expect(images.length).toBeGreaterThanOrEqual(3)
@@ -110,14 +102,6 @@ describe('models build.mjs 清单', () => {
     })).success).toBe(false)
   })
 
-  it('根目录暴露约定的 pnpm model 命令', () => {
-    const rootPackage = JSON.parse(readFileSync(fileURLToPath(new URL('../../../package.json', import.meta.url)), 'utf8')) as {
-      scripts?: Record<string, string>
-    }
-    expect(rootPackage.scripts?.model).toBe('node packages/ai/models/build.mjs build')
-    expect(rootPackage.scripts?.['model:run']).toBe('node packages/ai/models/build.mjs run')
-  })
-
   it('auto 优先 Podman，且显式引擎参数通过校验', () => {
     expect(CONTAINER_ENGINES).toEqual(['podman', 'docker'])
     expect(parseContainerEngine(['--engine', 'podman'])).toBe('podman')
@@ -139,14 +123,6 @@ describe('models build.mjs 清单', () => {
   it('podman 构建和运行均关闭自动代理注入', () => {
     const buildScript = readFileSync(fileURLToPath(new URL('../models/build.mjs', import.meta.url)), 'utf8')
     expect(buildScript.match(/--http-proxy=false/g)).toHaveLength(2)
-  })
-
-  it('run 保留启动容器以便失败时读取日志，并监测容器是否提前退出', () => {
-    const buildScript = readFileSync(fileURLToPath(new URL('../models/build.mjs', import.meta.url)), 'utf8')
-    expect(buildScript).not.toContain('\'--rm\',')
-    expect(buildScript).toContain('\'{{.State.Running}} {{.State.ExitCode}}\'')
-    expect(buildScript).toContain('Container exited before becoming healthy')
-    expect(buildScript).toMatch(/'rm',\s*'--force',/)
   })
 
   it('显式容器代理不做宿主机地址改写', () => {

@@ -25,8 +25,6 @@
  * @module models/build
  */
 
-/* eslint-disable no-console -- 构建工具 CLI 通过 stdout 输出进度与结果 */
-
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -48,6 +46,11 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+
+/** 模型命令的可重定向输出。进度和结果写入标准输出，诊断写入标准错误。 */
+function printLine(message) {
+  process.stdout.write(`${message}\n`)
+}
 
 // 使用 fileURLToPath 保证 Windows `C:\...` 路径正确（不要直接用 URL.pathname）
 const CURRENT_FILE = fileURLToPath(import.meta.url)
@@ -529,10 +532,10 @@ export function containerProxyConfig(args, proxy, engine) {
     && [proxy.http, proxy.https, proxy.all].some(isLoopbackProxy)
 
   if (omitPodmanLoopback) {
-    console.warn(
+    process.stderr.write(
       'Podman cannot reach a host loopback-only proxy from its VM; '
       + 'the proxy remains enabled for image pulls but is omitted inside build/run containers. '
-      + 'Use --container-proxy with a VM-reachable address to override.',
+      + 'Use --container-proxy with a VM-reachable address to override.\n',
     )
   }
 
@@ -847,7 +850,7 @@ export function prepareSourceContext(manifest, proxy) {
     }
 
     if (pending.length > 0) {
-      console.log(
+      printLine(
         `Fetching ${pending.length / 2} source files `
         + `from ${manifest.source.repository}#${manifest.source.revision}`,
       )
@@ -1260,14 +1263,14 @@ function cmdList() {
   const images = listImages()
 
   if (images.length === 0) {
-    console.log('No model images found.')
+    printLine('No model images found.')
     return
   }
 
-  console.log('Model images:')
+  printLine('Model images:')
 
   for (const manifest of images) {
-    console.log(
+    printLine(
       `  ${manifest.name.padEnd(28)} `
       + `provides=${manifest.provides.join(',')} `
       + `protocol=${manifest.protocol} `
@@ -1289,7 +1292,7 @@ function cmdInspect(name) {
   const manifest
     = loadManifest(name)
 
-  console.log(
+  printLine(
     JSON.stringify(
       manifest,
       null,
@@ -1320,7 +1323,7 @@ function cmdPrepare(name, args) {
   const proxy
     = parseProxyConfig(args)
 
-  console.log(
+  printLine(
     `Preparing weights for ${manifest.name} -> ${outputDir}`,
   )
 
@@ -1489,7 +1492,7 @@ function cmdBuild(name, args) {
 
   buildArgs.push(imageDir)
 
-  console.log(
+  printLine(
     `Building ${tag} `
     + `(engine=${engine}, `
     + `device=${device}, `
@@ -1680,7 +1683,7 @@ export async function cmdRun(name, args) {
     tag,
   )
 
-  console.log(
+  printLine(
     `Starting ${tag} `
     + `on port ${hostPort} `
     + `(engine=${engine})`,
@@ -1732,11 +1735,11 @@ export async function cmdRun(name, args) {
       containerId,
     )
 
-    console.log(
+    printLine(
       `Service healthy: ${healthUrl}`,
     )
 
-    console.log(
+    printLine(
       `Container: ${containerId}`,
     )
   }
@@ -1896,7 +1899,7 @@ async function main() {
       break
 
     default:
-      console.log(
+      printLine(
         'Usage: '
         + 'node models/build.mjs '
         + '<list|inspect|prepare|build|run> '
@@ -1918,11 +1921,10 @@ if (
   === process.argv[1]
 ) {
   main().catch((error) => {
-    console.error(
-      error instanceof Error
-        ? error.message
-        : String(error),
-    )
+    const message = error instanceof Error
+      ? error.message
+      : String(error)
+    process.stderr.write(`${message}\n`)
 
     process.exitCode = 1
   })
