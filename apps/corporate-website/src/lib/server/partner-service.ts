@@ -91,7 +91,7 @@ export async function ensurePartnerTables(): Promise<void> {
     phone: { type: 'TEXT', notNull: true },
     cooperation_type: { type: 'TEXT', notNull: true },
     budget_range: { type: 'TEXT', notNull: true, defaultValue: 'unknown' },
-    message: { type: 'TEXT', notNull: true },
+    message: { type: 'LONGTEXT', notNull: true },
     source: { type: 'TEXT', notNull: true, defaultValue: 'website' },
     status: { type: 'TEXT', notNull: true, defaultValue: 'pending' },
     created_at: { type: 'TEXT', notNull: true },

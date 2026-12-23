@@ -1,24 +1,45 @@
+import { reldb } from '@h-ai/reldb'
 import { describe, expect, it } from 'vitest'
 import {
+  createPartnerLead,
+  ensurePartnerTables,
+  listPartnerLeads,
   PartnerAdminLoginSchema,
   PartnerLeadQuerySchema,
   PartnerLeadSchema,
 } from './partner-service.js'
 
 describe('partner-service schemas', () => {
-  it('accepts valid partner lead payload', () => {
-    const result = PartnerLeadSchema.safeParse({
+  it('完整保存并回读 3000 字留言，拒绝超长输入', async () => {
+    const payload = {
       companyName: 'Hai Enterprise',
       contactName: 'Alice',
       email: 'alice@example.com',
       phone: '13800138000',
       cooperationType: 'solution',
       budgetRange: '100k-500k',
-      message: 'We want to discuss a long-term enterprise solution partnership.',
+      message: '文'.repeat(3000),
       source: 'website',
-    })
-
-    expect(result.success).toBe(true)
+    }
+    expect(PartnerLeadSchema.safeParse({ ...payload, message: `${payload.message}文` }).success).toBe(false)
+    const input = PartnerLeadSchema.parse(payload)
+    expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
+    try {
+      await ensurePartnerTables()
+      expect((await createPartnerLead(input)).success).toBe(true)
+      const leads = await listPartnerLeads(PartnerLeadQuerySchema.parse({}))
+      expect(leads).toMatchObject({
+        success: true,
+        data: {
+          items: [
+            { message: payload.message },
+          ],
+        },
+      })
+    }
+    finally {
+      await reldb.close()
+    }
   })
 
   it('rejects invalid admin login payload', () => {
