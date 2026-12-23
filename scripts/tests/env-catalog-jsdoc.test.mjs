@@ -1,6 +1,6 @@
 /** 实际环境目录生成器必须区分文档注释与可执行/生成模板中的变量引用。 */
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, glob, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -15,34 +15,11 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
   if (path.dirname(root) !== tmpdir() || !path.basename(root).startsWith('hai-env-doc-'))
     throw new Error('Unexpected fixture path')
   try {
-    // Schema 仍由真实包入口加载；只复制生成器读取的源码说明，不模拟另一套配置实现。
-    for (const name of [
-      'core',
-      'reldb',
-      'cache',
-      'storage',
-      'iam',
-      'ai',
-      'vecdb',
-      'reach',
-      'payment',
-      'audit',
-      'scheduler',
-      'deploy',
-      'serv',
-      'kit',
-      'datapipe',
-      'crypto',
-      'feedback',
-    ]) {
-      const directory = path.join(repository, 'packages', name, 'src')
-      for (const file of await readdir(directory, { recursive: true })) {
-        if (!/(?:config|types)\.ts$/.test(file) || file.endsWith('.d.ts'))
-          continue
-        const destination = path.join(root, 'packages', name, 'src', file)
-        await mkdir(path.dirname(destination), { recursive: true })
-        await copyFile(path.join(directory, file), destination)
-      }
+    // Schema 仍由真实包入口加载。按生成器读取的文件类型复制源码，避免新增模块时漏掉配置说明。
+    for await (const file of glob('packages/*/src/**/*{config,types}.ts', { cwd: repository })) {
+      const destination = path.join(root, file)
+      await mkdir(path.dirname(destination), { recursive: true })
+      await copyFile(path.join(repository, file), destination)
     }
     await mkdir(path.join(root, 'packages/cli/src/commands'), { recursive: true })
     await mkdir(path.join(root, 'packages/ai/tmp/probe'), { recursive: true })
@@ -94,6 +71,7 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
     })
     expect(result.status, result.stdout + result.stderr).toBe(0)
     const catalog = JSON.parse(await readFile(path.join(root, 'packages/cli/src/commands/cli-config-catalog.json'), 'utf8'))
+    expect(catalog.find(entry => entry.path === 'credential.activeKeyId')?.description).toContain('密钥编号')
     for (const module of ['kit', 'serv']) {
       const transport = catalog.find(entry => entry.path === `${module}.transport.maxPlaintextBytes`)
       expect(transport?.description).toContain('auto')
