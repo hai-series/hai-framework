@@ -89,8 +89,6 @@
   <title>{m.gallery_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<MessageBoxContainer />
-
 <div class='space-y-6'>
   <PageHeader title={m.gallery_title()} description={m.gallery_desc()} />
   <Tabs items={tabs} active={activeTab} type='card' onchange={handleTabChange} />

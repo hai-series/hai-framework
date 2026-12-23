@@ -1,10 +1,11 @@
 /** 真实表单 → IAM → Reach HTTP 收件箱；截图中不包含凭据。 */
 import type { Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
-import { waitForHydration } from './helpers'
+import { dutyAccounts, loginOnPage, waitForHydration } from './helpers'
 
 const evidence = process.env.HAI_AUTH_EVIDENCE_DIR || path.resolve('test-results/auth-screenshots')
 async function screenshot(page: Page, name: string) {
@@ -12,6 +13,7 @@ async function screenshot(page: Page, name: string) {
   await page.screenshot({
     path: path.join(evidence, `${name}.png`),
     fullPage: true,
+    animations: 'disabled',
   })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 }
@@ -25,6 +27,187 @@ async function notification(page: Page, to: string, template: string) {
   return messages.findLast(message => message.template === template)?.vars
 }
 
+test('外部认证配置热更新与 OAuth2 同名账号绑定', async ({ page }) => {
+  await loginOnPage(page, dutyAccounts.config.username, dutyAccounts.config.password)
+  await open(page, '/admin/providers')
+  const row = page.getByRole('row').filter({ hasText: 'GitLab' })
+  await expect(row).toBeVisible()
+  await screenshot(page, 'admin-providers')
+  const query = page.getByPlaceholder('搜索登录页名称、提供方 ID 或地址…')
+  await query.fill('staff')
+  await query.press('Enter')
+  await expect(row).toHaveCount(0)
+  await page.getByRole('button', { name: '重置' }).click()
+  await expect(row).toBeVisible()
+  await row.getByRole('button', { name: '编辑' }).click()
+  await expect(page.locator('#provider-id')).toHaveValue('git')
+  await screenshot(page, 'admin-provider-edit')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('button', { name: '保存' })).toBeInViewport()
+  await screenshot(page, 'admin-provider-edit-mobile')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#provider-id')).toHaveCount(0)
+  await row.getByRole('button', { name: '停用' }).click()
+  await expect(row.getByText('数据库覆盖', { exact: false })).toBeVisible()
+  const listing = await (await page.request.get('/api/iam/providers')).json() as {
+    data: { id: string, updatedBy: string | null }[]
+  }
+  const actor = listing.data.find(item => item.id === 'git')?.updatedBy
+  expect(actor).toBeTruthy()
+  await row.getByRole('button', { name: '编辑' }).click()
+  await expect(page.locator('#providers-edit')).toContainText(`更新人 ${actor}`)
+  await page.keyboard.press('Escape')
+  expect(JSON.stringify(await (await page.request.get('/api/auth/config')).json())).not.toContain('GitLab')
+  await row.getByRole('button', { name: '启用', exact: true }).click()
+  await expect(row.getByRole('button', { name: '停用' })).toBeVisible()
+  await page.context().clearCookies()
+  const local = { username: 'oauthui', email: 'oauthui@example.org', password: 'FixtureOAuthPass789' }
+  expect((await page.request.post('/api/auth/register', {
+    data: { ...local, confirmPassword: local.password },
+  })).ok()).toBe(true)
+  await page.context().clearCookies()
+  await open(page)
+  await page.getByRole('button', { name: '使用 GitLab 登录' }).click()
+  await expect(page.locator('#bind-password')).toBeVisible()
+  await expect(page).not.toHaveURL(/code=/)
+  await screenshot(page, 'admin-external-binding')
+  await page.locator('#bind-password').fill(local.password)
+  await page.getByRole('button', { name: '绑定并登录' }).click()
+  await expect(page).toHaveURL(/\/admin/)
+  expect((await page.request.get('/api/credentials')).status()).toBe(403)
+  await page.context().clearCookies()
+  await open(page)
+  await page.getByRole('button', { name: '使用 GitLab 登录' }).click()
+  await expect(page).toHaveURL(/\/admin/)
+})
+
+test('企业账号登录后，用户列表按认证来源筛选并保留其他条件', async ({ page }) => {
+  await loginOnPage(page, dutyAccounts.config.username, dutyAccounts.config.password)
+  await open(page, '/admin/credentials')
+  await page.getByRole('button', { name: '创建' }).click()
+  for (const [key, value] of Object.entries({
+    id: 'staff-bind',
+    name: 'OpenLDAP',
+    service: 'ldap',
+    purpose: 'login',
+    target: 'ldap://127.0.0.1:12583',
+    username: 'cn=admin,dc=example,dc=org',
+    password: 'admin',
+  })) {
+    await page.locator(`#cred-${key}`).fill(value)
+  }
+  await page.getByRole('button', { name: '保存' }).click()
+  await page.getByRole('button', { name: '授权使用' }).click()
+  await page.getByRole('button', { name: '确认', exact: true }).click()
+  await expect(page.getByRole('cell', { name: '已授权' })).toBeVisible()
+  await screenshot(page, 'admin-credentials')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await screenshot(page, 'admin-credentials-mobile')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  // 预定新版本并在生效前吊销，随后用当前有效版本完成真实登录。
+  await page.getByRole('button', { name: '轮换' }).click()
+  await page.locator('#cred-username').fill('cn=future,dc=example,dc=org')
+  await page.locator('#cred-password').fill('FixtureFuturePassword')
+  await page.locator('#cred-start').fill('2099-01-01T10:00')
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(page.locator('#cred-start')).toHaveCount(0)
+  await page.getByRole('button', { name: '凭证版本' }).click()
+  const next = page.getByTestId('credential-version-2')
+  await next.getByRole('button', { name: '吊销' }).click()
+  await page.getByRole('button', { name: '确认', exact: true }).click()
+  await expect(next).toContainText('已吊销')
+  await expect(next).toContainText(/更新人 [^—\s]/)
+  const metadata = await (await page.request.get('/api/credentials')).text()
+  expect(metadata).not.toContain('cn=future')
+  expect(metadata).not.toContain('FixtureFuturePassword')
+  await screenshot(page, 'admin-credential-versions')
+  // 未到生效时间的已吊销版本不能改变当前版本的筛选结果。
+  const filtered = await page.request.get('/api/credentials?keyword=staff&service=ldap&status=active&authorized=true')
+  expect(await filtered.json()).toMatchObject({
+    data: {
+      page: 1,
+      pageSize: 20,
+      total: 1,
+      items: [
+        {
+          id: 'staff-bind',
+          references: ['staff'],
+          versions: [
+            { version: 2 },
+            { version: 1 },
+          ],
+        },
+      ],
+    },
+  })
+  await open(page, '/admin/providers')
+  await page.getByRole('row').filter({ hasText: 'LDAP' }).getByRole('button', { name: '编辑' }).click()
+  await expect(page.locator('#credential-refs option[value="staff-bind"]')).toHaveCount(1)
+  await page.locator('#provider-ref').fill('other')
+  await expect(page.locator('#credential-refs option')).toHaveCount(0)
+  await page.context().clearCookies()
+  await open(page)
+  await page.getByRole('button', { name: '企业账号', exact: true }).click()
+  await screenshot(page, 'admin-ldap-desktop')
+  await page.locator('#login-username').fill('ldapui')
+  await page.locator('input[type="password"]').fill('LdapUiTest123')
+  await page.locator('button[type="submit"]').click()
+  await expect(page).toHaveURL(/\/admin/)
+  await open(page, '/admin/iam/users?accountStatus=active&pageSize=100')
+  if (await page.getByTestId('guide-later').isVisible())
+    await page.getByTestId('guide-later').click()
+  const table = page.getByRole('table')
+  const ldapRow = table.getByRole('row').filter({ hasText: 'ldapui' })
+  const localRow = table.getByRole('row').filter({ hasText: 'audit_admin' })
+  await expect(table.getByRole('columnheader', { name: '认证来源' })).toBeVisible()
+  await expect(ldapRow.getByRole('cell', { name: 'LDAP', exact: true })).toBeVisible()
+  await expect(localRow.getByRole('cell', { name: '本地', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /展开筛选/ }).click()
+  const source = page.getByLabel('认证来源', { exact: true })
+  await source.selectOption('ldap')
+  await page.getByRole('button', { name: /^查询/ }).click()
+  await expect(page).toHaveURL(/authSource=ldap/)
+  await expect(ldapRow).toBeVisible()
+  await expect(localRow).toHaveCount(0)
+  const applied = page.locator('[data-filter="authSource"]')
+  await expect(applied).toContainText('认证来源 · LDAP')
+  await screenshot(page, 'admin-users-ldap')
+  await applied.click()
+  await expect(page).toHaveURL(/accountStatus=active/)
+  await expect(localRow).toBeVisible()
+  await expect(applied).toHaveCount(0)
+
+  const response = await page.request.get('/api/iam/users?authSource=ldap&search=ldapui')
+  expect(response.ok()).toBe(true)
+  expect(await response.json()).toMatchObject({
+    data: {
+      total: 1,
+      users: [
+        {
+          username: 'ldapui',
+          authSources: ['ldap'],
+        },
+      ],
+    },
+  })
+  const local = await page.request.get('/api/iam/users?authSource=local&search=ldapui')
+  expect(await local.json()).toMatchObject({
+    data: { total: 0, users: [] },
+  })
+  expect((await page.request.get('/api/iam/users?authSource=invalid')).status()).toBe(400)
+  await open(page, '/admin/profile')
+  const form = page.getByTestId('profile-password-card')
+  await expect(form.locator('input[type=password]')).toHaveCount(2)
+  for (const input of await form.locator('input[type=password]').all()) await input.fill('LocalDirectoryPass345')
+  await form.locator('button[type=submit]').click()
+  await expect(page).toHaveURL(/\/auth\/login/)
+  const localLogin = await page.request.post('/api/auth/login', {
+    data: { identifier: 'ldapui', password: 'LocalDirectoryPass345' },
+  })
+  expect(localLogin.ok()).toBe(true)
+})
+
 test('邮件/短信登录、注册协议、密码重置与窄屏布局', async ({ page, context }) => {
   test.setTimeout(90_000)
   const suffix = Date.now()
@@ -34,14 +217,6 @@ test('邮件/短信登录、注册协议、密码重置与窄屏布局', async (
   await open(page)
   await expect(page.getByRole('button', { name: '邮件验证码', exact: true })).toBeVisible()
   await screenshot(page, 'admin-login-desktop')
-  await page.getByRole('button', { name: '企业账号', exact: true }).click()
-  await screenshot(page, 'admin-ldap-desktop')
-  await page.locator('#login-username').fill('ldapui')
-  await page.locator('input[type="password"]').fill('LdapUiTest123')
-  await page.locator('button[type="submit"]').click()
-  await expect(page).toHaveURL(/\/admin/)
-  await context.clearCookies()
-  await open(page)
   await page.locator('a[href="/auth/register"]').click()
   await expect(page).toHaveURL(/\/auth\/register$/)
   await waitForHydration(page)
@@ -134,4 +309,164 @@ test('邮件/短信登录、注册协议、密码重置与窄屏布局', async (
   await page.locator('input[type="password"]').fill('LinkResetPassword789')
   await page.locator('button[type="submit"]').click()
   await expect(page).toHaveURL(/\/admin/)
+})
+
+test('外部认证和凭证列表随可用内容区伸缩，收起侧栏立即回收空间', async ({ page }) => {
+  await loginOnPage(page, dutyAccounts.config.username, dutyAccounts.config.password)
+  for (const section of ['providers', 'credentials']) {
+    await open(page, `/admin/${section}`)
+    const table = page.getByRole('table')
+    await expect(table).toBeVisible()
+    // 校验相对主区域的尺寸，允许主题边框和像素取整误差，不把截图宽度当成容器宽度。
+    async function measure() {
+      const measured = await table.evaluate((node) => {
+        const main = node.closest('main')!
+        const style = getComputedStyle(main)
+        const usable = main.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+        return {
+          usable,
+          viewport: node.parentElement!.getBoundingClientRect().width,
+          table: node.getBoundingClientRect().width,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }
+      })
+      expect(measured.overflow).toBeLessThanOrEqual(0)
+      expect(Math.abs(measured.usable - measured.viewport)).toBeLessThanOrEqual(3)
+      expect(measured.table).toBeGreaterThanOrEqual(measured.viewport - 1)
+      await expect(page.locator('.hai-pagination__navigation')).toBeInViewport()
+      return measured.viewport
+    }
+    for (const width of [390, 1024, 1440, 1920, 2560, 3840]) {
+      await page.setViewportSize({ width, height: 900 })
+      await measure()
+      if (width === 1920 || width === 390)
+        await screenshot(page, `admin-${section}-${width}`)
+    }
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const expanded = await measure()
+    const toggle = page.locator('aside > div:last-child button').first()
+    await toggle.click()
+    await expect.poll(() => table.locator('..').evaluate(node => node.clientWidth)).toBeGreaterThan(expanded + 100)
+    await measure()
+    await screenshot(page, `admin-${section}-collapsed`)
+    await toggle.click()
+    await expect.poll(() => table.locator('..').evaluate(node => node.clientWidth)).toBeLessThanOrEqual(expanded + 1)
+  }
+  for (const locale of ['en-US', 'ja-JP']) {
+    await page.context().addCookies([
+      { name: 'PARAGLIDE_LOCALE', value: locale, url: new URL(page.url()).origin },
+    ])
+    await open(page, '/admin/providers')
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+    await screenshot(page, `admin-providers-${locale}`)
+  }
+})
+
+test('凭证分页与组合筛选保留已提交条件，重置后恢复列表', async ({ page }) => {
+  await loginOnPage(page, dutyAccounts.config.username, dutyAccounts.config.password)
+  await open(page, '/admin/credentials')
+  for (const id of ['paging-a', 'paging-b']) {
+    await page.getByRole('button', { name: '创建' }).click()
+    for (const [key, value] of Object.entries({
+      id,
+      name: id,
+      service: 'postgresql',
+      purpose: 'paging',
+      target: 'db.example.org:5432/reports',
+      username: 'reader',
+      password: randomBytes(24).toString('hex'),
+    })) {
+      await page.locator(`#cred-${key}`).fill(value)
+    }
+    await page.getByRole('button', { name: '保存' }).click()
+    await expect(page.getByRole('button', { name: id })).toBeVisible()
+  }
+  const response = await page.request.get('/api/credentials?page=2&pageSize=1&purpose=paging&authorized=false')
+  expect(await response.json()).toMatchObject({
+    data: {
+      total: 2,
+      page: 2,
+      pageSize: 1,
+      items: [
+        { id: 'paging-b' },
+      ],
+    },
+  })
+  for (const query of [
+    'pageSize=101',
+    'status=unknown',
+    'enabled=0',
+    'keywordIds=paging-b',
+  ]) {
+    expect((await page.request.get(`/api/credentials?${query}`)).status()).toBe(400)
+  }
+  await open(page, '/admin/credentials?pageSize=1')
+  await page.getByRole('button', { name: /展开筛选/ }).click()
+  await page.getByLabel('服务类型', { exact: true }).fill('postgresql')
+  await page.getByLabel('用途', { exact: true }).fill('paging')
+  await page.getByLabel('凭证类型', { exact: true }).selectOption('password')
+  await page.getByLabel('授权状态', { exact: true }).selectOption('false')
+  await page.getByLabel('版本状态', { exact: true }).selectOption('active')
+  await page.getByRole('button', { name: /^查询/ }).click()
+  await expect(page).toHaveURL(/authorized=false/)
+  await expect(page.getByRole('button', { name: 'paging-a' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'paging-b' })).toHaveCount(0)
+  await screenshot(page, 'credential-filters')
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(page).toHaveURL(/page=2/)
+  await expect(page.getByRole('button', { name: 'paging-b' })).toBeVisible()
+  await page.reload()
+  await waitForHydration(page)
+  await expect(page.getByRole('button', { name: 'paging-b' })).toBeVisible()
+  await page.getByRole('button', { name: '重置' }).click()
+  await expect(page).not.toHaveURL(/authorized=|purpose=|page=2/)
+})
+
+test('版本抽屉跨过生效和过期时间后立即更新，过期不回退', async ({ page }) => {
+  await loginOnPage(page, dutyAccounts.config.username, dutyAccounts.config.password)
+  const id = 'scheduled-reports'
+  const value = {
+    type: 'token',
+    token: randomBytes(24).toString('hex'),
+  }
+  const validFrom = Date.now() + 120_000
+  for (const data of [
+    {
+      id,
+      action: 'create',
+      name: id,
+      service: 'gitlab',
+      target: 'https://git.example.org',
+      purpose: 'read',
+      value,
+    },
+    {
+      id,
+      action: 'rotate',
+      validFrom,
+      expiresAt: validFrom + 1000,
+      value,
+    },
+  ]) {
+    const saved = await page.request.put('/api/credentials', { data })
+    expect(await saved.json()).toMatchObject({ success: true })
+  }
+
+  // 数据由服务端正常写入，仅推进浏览器时钟，在同一个抽屉内观察两次状态变化。
+  await page.clock.install({
+    time: new Date(validFrom - 60_000),
+  })
+  await open(page, `/admin/credentials?id=${id}`)
+  await page.getByRole('button', { name: id }).click()
+  const previous = page.getByTestId('credential-version-1')
+  const next = page.getByTestId('credential-version-2')
+  await expect(previous).toContainText('当前版本')
+  await page.clock.pauseAt(new Date(validFrom - 1))
+  await expect(next).toContainText('待生效')
+  await page.clock.runFor(1)
+  await expect(next).toContainText('当前版本')
+  await expect(previous).toContainText('历史版本')
+  await page.clock.runFor(1000)
+  await expect(next).toContainText('已过期')
+  await expect(previous).toContainText('历史版本')
 })

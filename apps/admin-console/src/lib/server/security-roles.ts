@@ -47,7 +47,15 @@ export const ADMIN_DUTIES = {
     'audit:read',
     'audit:backup',
   ],
-  config_admin: [...common, 'system:settings'],
+  config_admin: [
+    ...common,
+    'system:settings',
+    'credential:read',
+    'credential:write',
+    'credential:rotate',
+    'credential:revoke',
+    'credential:authorize',
+  ],
   business_operator: [
     ...common,
     'feedback:create',

@@ -170,6 +170,18 @@
       requiredPermissions: ['feedback:read'],
     },
     {
+      icon: 'icon-[tabler--key]',
+      title: m.credential_title(),
+      path: resolve('admin/credentials'),
+      requiredPermissions: ['credential:read'],
+    },
+    {
+      icon: 'icon-[tabler--user-shield]',
+      title: m.provider_title(),
+      path: resolve('admin/providers'),
+      requiredPermissions: ['system:settings'],
+    },
+    {
       icon: 'icon-[tabler--settings]',
       title: m.nav_settings(),
       path: resolve('admin/settings'),

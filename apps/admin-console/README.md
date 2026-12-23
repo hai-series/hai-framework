@@ -15,7 +15,7 @@
 - 🎨 **现代化 UI** — Svelte 5 Runes + TailwindCSS v4 + DaisyUI，主题切换
 - 🔒 **API 传输加密** — 浏览器与 `/api/*` 默认通过 `@h-ai/crypto` 做密钥协商与请求/响应加解密
 - 🔐 **完整认证流** — 登录 / 注册 / 忘记密码 / 重置密码，均基于 @h-ai/ui 场景组件
-- 👥 **IAM 管理** — 用户、角色、权限 CRUD，操作审计日志；用户按角色 code 在数据库分页前筛选，总数与结果一致
+- 👥 **IAM 管理** — 用户、角色、权限 CRUD，操作审计日志；用户可按角色、账号状态和认证来源组合筛选，分页总数按匹配的用户计算
 - 💬 **问题反馈** — 从顶栏提交和查看自身反馈，业务操作员可回复、请求补充及标记状态
 - 🧩 **UI Gallery** — @h-ai/ui 组件的交互式展览（4 分类标签页）
 - 校验错误演示由“显示校验提示”按钮触发，可清除并恢复；页面初始不推送预设错误，未配置加密示例按需打开。
@@ -31,7 +31,9 @@
 - 🔑 忘记密码：邮箱验证找回密码（`/auth/forgot-password`）
 - 🔄 重置密码：Token 验证重置密码（`/auth/reset-password`）
 - 🏠 仪表盘（`/admin`）显示统计和近期活动，有列表访问权限时可从指标卡直接进入列表，点击活跃人数可查看已激活账号。
-- 👥 用户管理（`/admin/iam/users`）支持用户 CRUD 和角色分配。列表显示已应用的筛选和匹配总数，移除单项会回到第一页并保留其他条件与排序。
+- 配置管理员在 `/admin/credentials` 创建、授权和轮换服务凭证，在 `/admin/providers` 设置 LDAP、OAuth2 和 OIDC。先在私有环境注入 [服务端密钥环](../../docs/usage/configuration/credential.md)。数据库覆盖下次读取生效，移除后恢复文件配置。编辑提供方或打开凭证版本详情可查看最近更新时间和更新人。纯文件配置没有数据库操作记录。
+- 👥 用户管理（`/admin/iam/users`）支持用户 CRUD 和角色分配。在「展开筛选」中选择「认证来源」并点击「查询」。按绑定显示 LDAP、OAuth2 或两者，无外部绑定显示为本地。列表显示已应用的筛选和匹配总数，移除单项会回到第一页并保留其他条件与排序。
+  同一筛选也适用于 `GET /api/iam/users?authSource=ldap`。传 `local` 查询未绑定账号，省略参数查询全部。每条结果的 `authSources` 数组列出当前认证来源。
 - 🎭 角色管理（`/admin/iam/roles`）支持角色 CRUD 和权限绑定。在详情中可按资源、名称或代码查找已分配权限，有用户读取权限时可查看该角色的成员。
 - 🛡️ 权限管理（`/admin/iam/permissions`）区分匹配总数与本页统计。资源和操作卡可展开查看当前页的数量分布，未设置的值单列统计。用户和权限详情都展示全部关联角色，有角色读取权限时可按名称进入角色列表。
 - 📋 审计日志（`/admin/logs`）可查看近七天统计，按时间顺序阅读本页或勾选的日志。在阅读视图中筛选不改变列表查询，翻页或重新查询会清空选择。
@@ -148,7 +150,8 @@ HAI_ADMIN_DEFAULT_PASSWORD=<change-me-to-a-strong-local-password>
 - `config/_core.yml`：应用名称、版本、locale、功能开关
 - `config/_db.yml`：数据库连接（SQLite / PostgreSQL / MySQL）
 - `config/_cache.yml`：缓存类型与连接参数（memory / redis）
-- `config/_iam.yml`：认证策略、密码策略、JWT、RBAC、种子数据
+- `config/_iam.yml` 用于认证策略、密码策略、JWT、RBAC 和种子数据。
+- `config/_credential.yml` 管理服务端凭证的写入密钥编号及密钥环。`GET /api/credentials` 需要 `credential:read`，支持[分页和组合筛选](../../docs/usage/function/credential.md#list)。管理台在 URL 中保留查询条件，返回的 `data.items` 附带提供方引用。
 - `config/_kit.yml`：可信代理、访问规则、固定窗口限流和同源传输加密
 - `config/_storage.yml`：存储类型及参数（local / S3）
 
@@ -164,13 +167,14 @@ HAI_ADMIN_DEFAULT_PASSWORD=<change-me-to-a-strong-local-password>
 
 协议支持配置中的 userAgreementMarkdown/privacyPolicyMarkdown 正文及 URL；同主题优先 Markdown，由安全渲染器在弹窗显示。
 
-认证方式、注册、重置、协议和品牌由服务端 config/_iam.yml 控制。SvelteKit 页面消费 iam.publicConfig；移动/桌面页面从 API 服务读取公开配置。选用 Reach 时，初始化成功后传入 iam.init({ ...settings, reach })，使用标准通知模板。多节点共享 DB 与 Redis。UI 复用 AuthPanel/LoginForm 和框架认证动作，应用只负责业务导航与用户状态。
+服务端用 `config/_iam.yml` 管理登录方式、注册、重置、协议和品牌。布局通过 `iam.getPublicConfig()` 读取合并后的公开配置，交给 `AuthPanel`。多节点部署共享数据库和 Redis。
 
 登录与注册页统一使用 `AuthPanel`，`ui` 可配置布局、标题、副标题、品牌、Logo 和配图。个人资料使用限宽布局与上下标签；用户名和邮箱规则通过 `UserProfile.fieldConstraints` 在失焦时显示，CRUD 新建/编辑也复用 UI 的失焦校验与错误修正。
 
 [完整配置与安全约束](../../packages/iam/README.md)
 
-LDAP 与 Reach 为可选集成。需要默认 LDAP 客户端时，在负责 IAM 的服务端 workspace 安装 ldapts，设置 `login.ldap: true` 与 LDAP 连接配置；也可注入自定义工厂。邮件/短信可以选择 Reach 标准模板，或直接注入 `onOtpSendEmail/onOtpSendSms/onPasswordResetRequest` 回调，投递失败须拒绝 Promise；回调第三参数 context 提供 expiresAt/idempotencyKey，发送服务按稳定键持久化去重，异常/超时为结果未知且不自动重发。协议在弹窗内展示；LoginForm/RegisterForm 的 `header/extraFields/footer` 和 AuthPanel 的 `login*/register*` snippet 可用于应用扩展。完整配置与自定义发送示例见 [IAM 用法](../../packages/iam/README.md#可选-ldap-与通知接入)。
+- 在 `externalProviders` 配置 [LDAP 和 OAuth2](../../docs/usage/configuration/iam.md#example-ldap)，通过 `credentialRef` 引用已授权的服务凭证。默认 LDAP 客户端需在服务端安装 `ldapts`，也可注入 `ldapClientFactory`。
+- 邮件和短信可使用 [Reach 标准模板或自定义发送回调](../../docs/usage/function/iam.md#使用可选-reach-自动发送)。自定义回调按 `context.idempotencyKey` 持久化去重，投递失败时拒绝 Promise。超时后先核对投递结果。
 
 ### 🌍 国际化 (i18n)
 
@@ -282,6 +286,7 @@ pnpm paraglide:compile # 编译 i18n 翻译文件
 | [@h-ai/crypto](../../packages/crypto/README.md)             | 认证加密传输和密码能力         |
 | [@h-ai/datapipe](../../packages/datapipe/README.md)         | 文本清洗、分块与管线           |
 | [@h-ai/feedback](../../packages/feedback/README.md)         | 反馈、对话和附件               |
+| [@h-ai/credential](../../packages/credential/README.md)     | 服务凭证、授权与轮换           |
 | [@h-ai/iam](../../packages/iam/README.md)                   | 身份、会话与权限               |
 | [@h-ai/kit](../../packages/kit/README.md)                   | SvelteKit 路由、请求与页面集成 |
 | [@h-ai/reach](../../packages/reach/README.md)               | 邮件、短信与通知               |

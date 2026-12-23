@@ -1,17 +1,50 @@
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
 /** 仅 E2E 使用的通知收件箱；真实 HTTP 往返，不输出或持久化验证码/令牌。 */
 import { createServer } from 'node:http'
 import process from 'node:process'
 import { core } from '@h-ai/core'
 import { GenericContainer, Wait } from 'testcontainers'
 
+const codes = new Map()
 const messages = new Map()
 let ldap
 const port = Number(process.env.IAM_NOTIFICATION_PORT ?? 12580)
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`)
   response.setHeader('Content-Type', 'application/json')
+  // 仅向测试站点回调，真实走浏览器跳转和服务端授权码交换。
+  if (url.pathname === '/authorize' && url.searchParams.get('redirect_uri') === 'http://localhost:4173/auth/login') {
+    const code = randomUUID()
+    codes.set(code, url.searchParams.get('code_challenge'))
+    const redirect = new URL('http://localhost:4173/auth/login')
+    redirect.searchParams.set('state', url.searchParams.get('state'))
+    redirect.searchParams.set('code', code)
+    response.writeHead(302, { Location: redirect.href })
+    response.end()
+    return
+  }
+  if (url.pathname === '/token') {
+    let body = ''
+    for await (const chunk of request)body += chunk
+    const fields = new URLSearchParams(body)
+    const code = fields.get('code')
+    const challenge = codes.get(code)
+    codes.delete(code)
+    if (challenge && challenge === createHash('sha256').update(fields.get('code_verifier') ?? '').digest('base64url')) {
+      response.end(JSON.stringify({ access_token: 'local-access', token_type: 'Bearer' }))
+    }
+    else {
+      response.writeHead(400)
+      response.end(JSON.stringify({ error: 'invalid_grant' }))
+    }
+    return
+  }
+  if (url.pathname === '/me' && request.headers.authorization === 'Bearer local-access') {
+    response.end(JSON.stringify({ id: 'fixture-id', login: 'oauthui' }))
+    return
+  }
   if (request.method === 'POST' && url.pathname === '/shutdown') {
     const container = ldap
     ldap = undefined

@@ -1,5 +1,8 @@
 /** 仅用于普通认证功能场景；测试条件在同目录 iam-flow.env，不改变开发配置。 */
+import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { parseEnv } from 'node:util'
 import { defineConfig } from '@playwright/test'
 import { testServer } from '../../../../packages/cli/tests/fixtures/scenarios/test-server.js'
 
@@ -30,7 +33,16 @@ export default defineConfig({
       timeout: 90_000,
       reuseExistingServer: false,
     },
-    testServer('e2e/configs/iam-flow.env', {
+    testServer({
+      ...parseEnv(readFileSync(path.join(cwd, 'e2e/configs/iam-flow.env'), 'utf8')),
+      // 每次测试单独生成密钥，随测试数据库和环境一同释放。
+      HAI_CREDENTIAL_ACTIVEKEYID: 'v2',
+      HAI_CREDENTIAL_KEYS: JSON.stringify({
+        v0: randomBytes(32).toString('base64'),
+        v1: randomBytes(32).toString('base64'),
+        v2: randomBytes(32).toString('base64'),
+      }),
+    }, {
       command: 'pnpm build && pnpm preview --mode test',
       cwd,
       url: baseURL,

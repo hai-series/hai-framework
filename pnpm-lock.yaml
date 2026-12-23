@@ -651,6 +651,9 @@ importers:
       '@h-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@h-ai/credential':
+        specifier: workspace:*
+        version: link:../../packages/credential
       '@h-ai/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto

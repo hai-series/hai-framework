@@ -45,6 +45,7 @@
     "@h-ai/audit": "workspace:*",
     "@h-ai/cache": "workspace:*",
     "@h-ai/core": "workspace:*",
+    "@h-ai/credential": "workspace:*",
     "@h-ai/crypto": "workspace:*",
     "@h-ai/datapipe": "workspace:*",
     "@h-ai/feedback": "workspace:*",
