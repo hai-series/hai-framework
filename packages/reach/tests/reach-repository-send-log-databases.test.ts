@@ -1,6 +1,7 @@
 import type { ReldbConfigInput } from '@h-ai/reldb'
 import type { StartedTestContainer } from 'testcontainers'
 import type { SendLogRepository } from '../src/repositories/reach-repository-send-log.js'
+import { randomBytes } from 'node:crypto'
 import { reldb } from '@h-ai/reldb'
 import { GenericContainer, Wait } from 'testcontainers'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -22,7 +23,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
         const postgres = type === 'postgresql'
         const port = postgres ? 5432 : 3306
         const database = 'reach_epoch_test'
-        const password = 'reach_epoch_test'
+        const password = randomBytes(24).toString('hex')
         container = await new GenericContainer(postgres ? 'docker.io/library/postgres:16.15-alpine' : 'docker.io/library/mysql:8.4.11')
           .withExposedPorts(port)
           .withEnvironment(postgres
@@ -88,7 +89,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
     }
 
     it('模板按唯一名称并发保存时两次都成功', async () => {
-      const template = { name: 'shared-notice', provider: 'local', body: 'Notification {name}' }
+      const template = { name: 'shared-notice', provider: 'local', body: `${'通知'.repeat(1500)} {name}` }
       expect(await reach.init({
         providers: [
           { name: 'local', type: 'console' },
@@ -111,6 +112,30 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
       finally {
         await reach.close()
       }
+    })
+
+    it('延迟通知的长正文和序列化参数原样回读', async () => {
+      const body = '文'.repeat(3000)
+      const varsJson = JSON.stringify({ body })
+      const extraJson = JSON.stringify({ text: body })
+      const saved = await repository.create({
+        queueId: crypto.randomUUID(),
+        provider: 'test',
+        toAddr: 'long-message',
+        status: 'pending',
+        body,
+        varsJson,
+        extraJson,
+        createdAt: milliseconds,
+        updatedAt: milliseconds,
+      })
+      expect(saved.success).toBe(true)
+      expect(await repository.findPending()).toMatchObject({
+        success: true,
+        data: [
+          { body, varsJson, extraJson },
+        ],
+      })
     })
 
     it('为已有日志表补建队列索引，保留已入队消息', async () => {

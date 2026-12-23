@@ -192,7 +192,7 @@ const TEMPLATE_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'body',
     columnName: 'body',
-    def: { type: 'TEXT' as const, notNull: true },
+    def: { type: 'LONGTEXT' as const, notNull: true },
     select: true,
     create: true,
     update: true,

@@ -529,7 +529,7 @@ const SEND_LOG_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'body',
     columnName: 'body',
-    def: { type: 'TEXT' as const },
+    def: { type: 'LONGTEXT' as const },
     select: true,
     create: true,
     update: false,
@@ -545,7 +545,7 @@ const SEND_LOG_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'varsJson',
     columnName: 'vars_json',
-    def: { type: 'TEXT' as const },
+    def: { type: 'LONGTEXT' as const },
     select: true,
     create: true,
     update: false,
@@ -553,7 +553,7 @@ const SEND_LOG_FIELDS: ReldbCrudFieldDefinition[] = [
   {
     fieldName: 'extraJson',
     columnName: 'extra_json',
-    def: { type: 'TEXT' as const },
+    def: { type: 'LONGTEXT' as const },
     select: true,
     create: true,
     update: false,

@@ -36,10 +36,10 @@ An [SMS verification code](#sms-code-record) and a [daytime API send](#direct-ap
 | `provider` | `TEXT` | No | — | Channel `name` from `_reach.yml` | `warehouse-webhook` |
 | `to_addr` | `TEXT` | No | — | Actual recipient | `warehouse` |
 | `subject` | `TEXT` | Yes | `NULL` | Subject used for the send | `Order received` |
-| `body` | `TEXT` | Yes | `NULL` | Message with its variables filled in. The queue keeps this copy for later delivery | `Order order-42 was received.` |
+| `body` | `LONGTEXT` | Yes | `NULL` | Message with its variables filled in. The queue keeps this copy for later delivery | `Order order-42 was received.` |
 | `template` | `TEXT` | Yes | `NULL` | Template name used for the send | `order-received` |
-| `vars_json` | `TEXT` | Yes | `NULL` | Template variables serialized as a JSON string | `{"orderId":"order-42"}` |
-| `extra_json` | `TEXT` | Yes | `NULL` | Extra channel parameters serialized as a JSON string | `{"event":"order.received","orderId":"order-42"}` |
+| `vars_json` | `LONGTEXT` | Yes | `NULL` | Template variables serialized as a JSON string | `{"orderId":"order-42"}` |
+| `extra_json` | `LONGTEXT` | Yes | `NULL` | Extra channel parameters serialized as a JSON string | `{"event":"order.received","orderId":"order-42"}` |
 | `status` | `TEXT` | No | — | Current state. The meanings are listed below | `pending` |
 | `message_id` | `TEXT` | Yes | `NULL` | Message ID supplied by the channel, such as the SMS acceptance ID | `provider-order-43` |
 | `processing_owner` | `TEXT` | Yes | `NULL` | Internal ID of the worker that claimed a message. The database checks it before accepting a result | `reach:<node-id>:<scan-id>` |
@@ -198,7 +198,7 @@ Store wording you send often in `hai_reach_template`. At startup, Reach saves th
 | `name` | `TEXT` | No | — | Unique template name selected by the sending application | `order-received` |
 | `provider` | `TEXT` | No | — | Default channel. An explicit `provider` from the application takes precedence | `warehouse-webhook` |
 | `subject` | `TEXT` | Yes | `NULL` | Subject template, which can contain `{variable}` placeholders | `Order received` |
-| `body` | `TEXT` | No | — | Body template. Reach replaces `{variable}` placeholders with business values when rendering | `Order {orderId} was received.` |
+| `body` | `LONGTEXT` | No | — | Body template. Reach replaces `{variable}` placeholders with business values when rendering | `Order {orderId} was received.` |
 | `created_at` | `TIMESTAMP` | No | — | Time Reach first saved the template | `2026-11-23T14:00:00+08:00` |
 | `updated_at` | `TIMESTAMP` | No | — | Time Reach last saved the template | `2026-11-23T14:00:00+08:00` |
 

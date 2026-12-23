@@ -36,6 +36,8 @@ pnpm add @h-ai/reach
 
 ## データ構造
 
+通知とテンプレートの本文、`vars_json`、`extra_json` には `LONGTEXT` を使います。[更新前に既存列の長さを確認してください](../../docs/usage/getting-started/build.ja.md#stored-text-and-time)。
+
 通知ジョブ、結果、デッドレター、冪等性レコード、共有ロックについては[データ構造](../../docs/usage/data/reach.ja.md)を参照してください。
 
 ## 開発とテスト
@@ -43,6 +45,9 @@ pnpm add @h-ai/reach
 リポジトリのルートで実行します。
 
 ```bash
+pnpm --filter @h-ai/reach typecheck
+pnpm --filter @h-ai/reach lint
+pnpm --filter @h-ai/reach build
 pnpm --filter @h-ai/reach test
 ```
 

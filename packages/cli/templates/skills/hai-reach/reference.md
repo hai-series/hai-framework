@@ -17,6 +17,8 @@ Provider 名称必须唯一，重名在连接前返回 CONFIG_ERROR。`reach.clo
 | `@h-ai/cache` | 为延迟队列的扫描提供分布式锁 | 多节点需要减少重复扫描时可选 | 使用共享缓存时，在 `reach.init()` 前初始化 Cache |
 | 通知服务（SMTP、短信或 HTTP） | 将消息送到外部渠道 | 使用对应渠道时。SMTP 需要可选驱动 `nodemailer` | 准备服务端点、所需凭据及所选渠道的驱动，再调用 `reach.init()` |
 
+MySQL 中，`hai_reach_template.body` 和 `hai_reach_send_log` 的 `body`、`vars_json`、`extra_json` 使用 `LONGTEXT`。升级已有库前暂停投递、备份并核对列宽。新版本初始化不会自动扩列。用超过 255 字符的模板和延迟消息核对保存、领取与回读结果。
+
 ## 适用场景
 
 - 同时使用邮件、短信、API 回调发送通知

@@ -36,6 +36,8 @@ If a provider fails to close, `reach.close()` rejects. Call it again to retry on
 
 ## Data Structures
 
+Message and template bodies, `vars_json` and `extra_json` use `LONGTEXT`. [Check existing column widths before upgrading](../../docs/usage/getting-started/build.en.md#stored-text-and-time).
+
 See the [data reference](../../docs/usage/data/reach.en.md) for notification jobs, results, dead letters, idempotency records and shared locks.
 
 ## Development and Testing
@@ -43,6 +45,9 @@ See the [data reference](../../docs/usage/data/reach.en.md) for notification job
 Run these commands from the repository root.
 
 ```bash
+pnpm --filter @h-ai/reach typecheck
+pnpm --filter @h-ai/reach lint
+pnpm --filter @h-ai/reach build
 pnpm --filter @h-ai/reach test
 ```
 

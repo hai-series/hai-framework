@@ -36,6 +36,8 @@ pnpm add @h-ai/reach
 
 ## 数据结构
 
+通知和模板的正文、队列的 `vars_json` 和 `extra_json` 使用 `LONGTEXT`。升级前请[核对已有列宽](../../docs/usage/getting-started/build.md#stored-text-and-time)。
+
 查看[数据结构](../../docs/usage/data/reach.md)，了解通知任务、结果、死信、幂等记录和共享锁。
 
 ## 开发测试
@@ -43,10 +45,13 @@ pnpm add @h-ai/reach
 在仓库根目录执行。
 
 ```bash
+pnpm --filter @h-ai/reach typecheck
+pnpm --filter @h-ai/reach lint
+pnpm --filter @h-ai/reach build
 pnpm --filter @h-ai/reach test
 ```
 
-跨库时间回归用例 `tests/reach-repository-send-log-databases.test.ts` 通过 Testcontainers 启动隔离 PostgreSQL 16.15 / MySQL 8.4.11，并在结束时清理容器；须提供可用的 Docker API。使用 Podman 时，将 `DOCKER_HOST` 指向其兼容 socket；rootless 环境可按 Testcontainers 要求设置 `TESTCONTAINERS_RYUK_DISABLED=true`。
+跨库时间、长正文和队列回归用例 `tests/reach-repository-send-log-databases.test.ts` 通过 Testcontainers 启动隔离 PostgreSQL 16.15 / MySQL 8.4.11，并在结束时清理容器；须提供可用的 Docker API。使用 Podman 时，将 `DOCKER_HOST` 指向其兼容 socket；rootless 环境可按 Testcontainers 要求设置 `TESTCONTAINERS_RYUK_DISABLED=true`。
 
 ## 许可证
 

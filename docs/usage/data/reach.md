@@ -36,10 +36,10 @@ Reach 使用应用通过 `@h-ai/reldb` 连接的数据库，共有 **2 张表**�
 | `provider` | `TEXT` | 否 | — | `_reach.yml` 中渠道的 `name` | `warehouse-webhook` |
 | `to_addr` | `TEXT` | 否 | — | 实际收件目标 | `warehouse` |
 | `subject` | `TEXT` | 是 | `NULL` | 发送时使用的主题 | `Order received` |
-| `body` | `TEXT` | 是 | `NULL` | 替换变量后的实际正文。排队时先存好，稍后发送这一份内容 | `Order order-42 was received.` |
+| `body` | `LONGTEXT` | 是 | `NULL` | 替换变量后的实际正文。排队时先存好，稍后发送这一份内容 | `Order order-42 was received.` |
 | `template` | `TEXT` | 是 | `NULL` | 发送时使用的模板名 | `order-received` |
-| `vars_json` | `TEXT` | 是 | `NULL` | 模板变量序列化后的 JSON 字符串 | `{"orderId":"order-42"}` |
-| `extra_json` | `TEXT` | 是 | `NULL` | 渠道附加参数序列化后的 JSON 字符串 | `{"event":"order.received","orderId":"order-42"}` |
+| `vars_json` | `LONGTEXT` | 是 | `NULL` | 模板变量序列化后的 JSON 字符串 | `{"orderId":"order-42"}` |
+| `extra_json` | `LONGTEXT` | 是 | `NULL` | 渠道附加参数序列化后的 JSON 字符串 | `{"event":"order.received","orderId":"order-42"}` |
 | `status` | `TEXT` | 否 | — | 当前进度。下方说明各状态的含义 | `pending` |
 | `message_id` | `TEXT` | 是 | `NULL` | 渠道提供的消息编号，例如短信受理编号 | `provider-order-43` |
 | `processing_owner` | `TEXT` | 是 | `NULL` | 后台任务领取排队消息后获得的内部标识。写回结果时数据库会核对它 | `reach:<节点编号>:<本轮编号>` |
@@ -198,7 +198,7 @@ Reach 保存发送时的正文和变量。发送历史的保留时间由应用�
 | `name` | `TEXT` | 否 | — | 应用发送时选择的模板名，唯一 | `order-received` |
 | `provider` | `TEXT` | 否 | — | 默认发送渠道。应用显式传入 `provider` 时使用应用指定的渠道 | `warehouse-webhook` |
 | `subject` | `TEXT` | 是 | `NULL` | 主题模板，可以使用 `{变量名}` | `Order received` |
-| `body` | `TEXT` | 否 | — | 正文模板。发送时用业务值替换其中的 `{变量名}` | `Order {orderId} was received.` |
+| `body` | `LONGTEXT` | 否 | — | 正文模板。发送时用业务值替换其中的 `{变量名}` | `Order {orderId} was received.` |
 | `created_at` | `TIMESTAMP` | 否 | — | Reach 首次保存模板的时间 | `2026-11-23T14:00:00+08:00` |
 | `updated_at` | `TIMESTAMP` | 否 | — | Reach 最近一次保存模板的时间 | `2026-11-23T14:00:00+08:00` |
 

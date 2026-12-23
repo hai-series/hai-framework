@@ -36,10 +36,10 @@ Reach は `@h-ai/reldb` で接続したアプリのデータベースに **2 つ
 | `provider` | `TEXT` | 不可 | — | `_reach.yml` に設定したチャネルの `name` | `warehouse-webhook` |
 | `to_addr` | `TEXT` | 不可 | — | 実際の宛先 | `warehouse` |
 | `subject` | `TEXT` | 可 | `NULL` | 送信に使う件名 | `Order received` |
-| `body` | `TEXT` | 可 | `NULL` | 変数を置き換えた後の本文。待ち行列に入れた時点の内容があとで送られる | `Order order-42 was received.` |
+| `body` | `LONGTEXT` | 可 | `NULL` | 変数を置き換えた後の本文。待ち行列に入れた時点の内容があとで送られる | `Order order-42 was received.` |
 | `template` | `TEXT` | 可 | `NULL` | 送信に使ったテンプレート名 | `order-received` |
-| `vars_json` | `TEXT` | 可 | `NULL` | テンプレート変数を JSON 文字列にしたもの | `{"orderId":"order-42"}` |
-| `extra_json` | `TEXT` | 可 | `NULL` | チャネル固有の追加パラメーターを JSON 文字列にしたもの | `{"event":"order.received","orderId":"order-42"}` |
+| `vars_json` | `LONGTEXT` | 可 | `NULL` | テンプレート変数を JSON 文字列にしたもの | `{"orderId":"order-42"}` |
+| `extra_json` | `LONGTEXT` | 可 | `NULL` | チャネル固有の追加パラメーターを JSON 文字列にしたもの | `{"event":"order.received","orderId":"order-42"}` |
 | `status` | `TEXT` | 不可 | — | 現在の状態。各値の意味は表の下を参照 | `pending` |
 | `message_id` | `TEXT` | 可 | `NULL` | SMS の受付番号など、チャネルが返した番号 | `provider-order-43` |
 | `processing_owner` | `TEXT` | 可 | `NULL` | メッセージを引き受けた処理の内部 ID。結果を確定するときにデータベースが照合する | `reach:<ノード番号>:<走査番号>` |
@@ -198,7 +198,7 @@ WHERE provider = 'sms' AND template = 'otp_sms' AND message_id = 'aliyun-42';
 | `name` | `TEXT` | 不可 | — | 送信時にアプリが指定する一意のテンプレート名 | `order-received` |
 | `provider` | `TEXT` | 不可 | — | 既定のチャネル。アプリが `provider` を指定した場合はそのチャネルが優先される | `warehouse-webhook` |
 | `subject` | `TEXT` | 可 | `NULL` | 件名のひな形。`{変数名}` を使える | `Order received` |
-| `body` | `TEXT` | 不可 | — | 本文のひな形。送信時に `{変数名}` を実際の値に置き換える | `Order {orderId} was received.` |
+| `body` | `LONGTEXT` | 不可 | — | 本文のひな形。送信時に `{変数名}` を実際の値に置き換える | `Order {orderId} was received.` |
 | `created_at` | `TIMESTAMP` | 不可 | — | テンプレートを最初に保存した時刻 | `2026-11-23T14:00:00+08:00` |
 | `updated_at` | `TIMESTAMP` | 不可 | — | テンプレートを最後に保存した時刻 | `2026-11-23T14:00:00+08:00` |
 
