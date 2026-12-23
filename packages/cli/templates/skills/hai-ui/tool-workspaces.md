@@ -55,4 +55,8 @@ HTML 宿主还需配置父页面 CSP frame-src:[self]（实际响应为 frame-sr
 
 ## 只读原型预览
 
-从 `@h-ai/ui` 读取 `ui.prototypeCatalog`。宿主按权限选择 `allowed`，用 `ui.validatePrototype(input, allowed)` 校验整份文档，返回 `null` 时保留原版本。将通过的快照交给 `<PrototypePreview input={snapshot} {allowed} pageId="home" />`。仅支持布局、文本、禁用按钮和禁用输入框。禁止额外属性、脚本、资源和动态组件。宿主负责编辑、保存、版本冲突和切页。见[原型格式](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#prototype)。
+从 `@h-ai/ui` 读取 `ui.prototypeCatalog`。宿主按权限选择 `allowed`，用 `ui.validatePrototype(input, allowed)` 校验整份文档，返回 `null` 时保留原版本。将通过的快照交给 `<PrototypePreview input={snapshot} {allowed} pageId="home" />`。仅支持布局、文本、禁用按钮和禁用输入框。禁止额外属性、脚本、资源和动态组件。宿主负责切页、权限和持久化。见[原型格式](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#prototype)。
+
+## 按 ID 修改原型
+
+读取 `{ revision, document }`，调用 `ui.patchPrototype(current, { catalog: ui.prototypeCatalog.id, baseRevision: current.revision, operations }, allowed)`。对节点使用 `addNode`、`replaceNode` 和 `removeNode`，对页面使用 `addPage`、`replacePage` 和 `removePage`。替换传完整的单个节点或页面，排序时改布局的 `children`。操作失败要保留原稿。成功后用 `result.data.document` 预览，再由服务端按原修订号条件写入。若返回 `conflict`，重新读取并请编辑者核对修改，不能只改修订号并重试。

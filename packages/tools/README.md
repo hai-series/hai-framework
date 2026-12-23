@@ -22,12 +22,13 @@ pnpm add @h-ai/tools zod@^4
 
 ## 功能说明
 
-| 任务               | 调用入口                    | 专节                                                     |
-| ------------------ | --------------------------- | -------------------------------------------------------- |
-| 定义输入与执行函数 | `tools.define`              | [用法](../../docs/usage/function/tools.md#definitions)   |
-| 注册并授权         | `tools.createRegistry`      | [用法](../../docs/usage/function/tools.md#registry)      |
-| 校验后执行         | `registry.execute`          | [用法](../../docs/usage/function/tools.md#registry)      |
-| 在 Node 处理文件   | `tools.createArtifactTools` | [用法](../../docs/usage/function/tools.md#artifact-jobs) |
+| 任务               | 调用入口                     | 专节                                                       |
+| ------------------ | ---------------------------- | ---------------------------------------------------------- |
+| 定义输入与执行函数 | `tools.define`               | [用法](../../docs/usage/function/tools.md#definitions)     |
+| 注册并授权         | `tools.createRegistry`       | [用法](../../docs/usage/function/tools.md#registry)        |
+| 校验后执行         | `registry.execute`           | [用法](../../docs/usage/function/tools.md#registry)        |
+| 在 Node 处理文件   | `tools.createArtifactTools`  | [用法](../../docs/usage/function/tools.md#artifact-jobs)   |
+| 在 Node 修改原型   | `tools.createPrototypeTools` | [用法](../../docs/usage/function/tools.md#prototype-tools) |
 
 [全部接口、参数与示例](../../docs/usage/function/tools.md#api-reference)
 

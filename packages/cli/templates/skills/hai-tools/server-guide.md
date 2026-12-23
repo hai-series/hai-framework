@@ -91,3 +91,9 @@ export async function runSum(runner: RunnerFunctions, scope: ToolServiceContext[
 使用 `toolsRunner.createBrowserSessionTools(options)`，检查 `success` 后把 `data.createTools` 注册到 `createService` 并启用 `browser_session` 组。每个会话只创建一次。宿主绑定主体、会话、Runner 节点和代次、期限、允许的 HTTPS 源与文件限额，提供隔离的 `open`、逐次 `authorize` 和文件 `publish`。宿主拦截每次连接、跳转和下载。旧的 `browser_navigate` 仍是单次截图。
 
 填写和选择只传 `ref`、`inputRef`，由宿主在原进程取值。不要把值、状态或临时链接写进任务。每个动作使用独立幂等键，回执丢失时先用 `find` 和 `inspect` 核对，结果未知时不自动重做。释放会话时检查 `await data.close()`。见[受管浏览器](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/tools-runner.md#browser-session)。
+
+## 在服务端修改原型
+
+应用安装 `@h-ai/ui` 后，用 `import * as prototype from '@h-ai/ui/prototype'` 取得不依赖 Svelte 编译器的清单和校验规则。向 `@h-ai/tools/server` 的 `tools.createPrototypeTools` 传入 `prototype`、可信的 `context`、可选组件清单 `allowed`、`authorize`、`read` 和 `compareAndSwap`。检查 `registry.registerMany(set.tools)` 的结果。只给允许的操作授权，身份与组件范围由宿主绑定。
+
+`prototype_read` 返回文档和 `revision`。`prototype_patch` 接收资源 ID 和带 `baseRevision` 的补丁。存储端按归属、ID 和旧修订号原子更新，`expectedRevision: null` 只允许新建。条件不匹配返回 `core.ok(false)`，由工具报告 `HaiToolsError.REVISION_CONFLICT`。保留用户的修改，重读后再确认，禁止自动覆盖。见[完整示例](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/tools.md#prototype-tools)。

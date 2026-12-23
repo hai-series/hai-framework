@@ -28,7 +28,7 @@ pnpm add @h-ai/ui
 
 ## 機能
 
-[プロトタイプのプレビュー](../../docs/usage/function/ui.ja.md#prototype)は `ui.validatePrototype` で検証し、`PrototypePreview` で読み取り専用表示します。
+[プロトタイプの編集とプレビュー](../../docs/usage/function/ui.ja.md#prototype)では `ui.validatePrototype` で検証し、`ui.patchPrototype` で ID ごとに変更し、`PrototypePreview` で読み取り専用表示します。
 
 | 操作 | 入口 | 詳細 |
 | --- | --- | --- |

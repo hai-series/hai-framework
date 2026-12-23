@@ -35838,6 +35838,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypeToolOptions",
+              "kind": "type",
+              "declaration": "PrototypeToolOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ToolArtifact",
               "kind": "type",
               "declaration": "ToolArtifact",
@@ -35935,6 +35941,12 @@
               "name": "ArtifactToolOptions",
               "kind": "type",
               "declaration": "ArtifactToolOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "PrototypeToolOptions",
+              "kind": "type",
+              "declaration": "PrototypeToolOptions",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -38544,6 +38556,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -40834,6 +40864,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -43122,6 +43170,24 @@
               "kind": "type",
               "declaration": "UiPrototype",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "UploadFile",
@@ -46528,6 +46594,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -48254,6 +48338,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -49978,6 +50080,24 @@
               "kind": "type",
               "declaration": "UiPrototype",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "UploadFile",
@@ -54916,6 +55036,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -56166,6 +56304,24 @@
               "kind": "type",
               "declaration": "UiPrototype",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "UploadFile",
@@ -57420,6 +57576,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "UploadFile",
               "kind": "type",
               "declaration": "UploadFile",
@@ -57724,6 +57898,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "WorkspaceLeaveGuard",
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
@@ -57860,6 +58052,24 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "WorkspaceLeaveGuard",
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
@@ -57994,6 +58204,24 @@
               "kind": "type",
               "declaration": "UiPrototype",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "WorkspaceLeaveGuard",
@@ -58347,6 +58575,122 @@
               "name": "ui",
               "kind": "value",
               "declaration": "ui",
+              "declarationKind": "VariableDeclaration"
+            }
+          ]
+        },
+        {
+          "subpath": "./prototype",
+          "conditions": [
+            "import"
+          ],
+          "target": "./dist/prototype.js",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ui",
+              "kind": "value",
+              "declaration": "ui",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchSchema",
+              "kind": "value",
+              "declaration": "UiPrototypePatchSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "UiPrototypeSchema",
+              "kind": "value",
+              "declaration": "UiPrototypeSchema",
+              "declarationKind": "VariableDeclaration"
+            }
+          ]
+        },
+        {
+          "subpath": "./prototype",
+          "conditions": [
+            "types"
+          ],
+          "target": "./dist/prototype.d.ts",
+          "exists": true,
+          "symbols": [
+            {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "ui",
+              "kind": "value",
+              "declaration": "ui",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatch",
+              "kind": "type",
+              "declaration": "UiPrototypePatch",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchResult",
+              "kind": "type",
+              "declaration": "UiPrototypePatchResult",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "UiPrototypePatchSchema",
+              "kind": "value",
+              "declaration": "UiPrototypePatchSchema",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototypeRevision",
+              "kind": "type",
+              "declaration": "UiPrototypeRevision",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "UiPrototypeSchema",
+              "kind": "value",
+              "declaration": "UiPrototypeSchema",
               "declarationKind": "VariableDeclaration"
             }
           ]

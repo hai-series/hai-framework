@@ -99,6 +99,10 @@ JSON 脚本与读写主题 ID 字符串的工具应使用不同的键。`ui.getT
 
 例如，`{ "id": "report-42", "baseVersion": 3, "content": "# Updated report" }` 表示用户要在第 3 版上保存草稿。如果服务器上已经是第 4 版，宿主应返回冲突，工作区保留草稿。工具回执 `{ "id": "run-42", "status": "running", "progress": 0.5 }` 表示仍在运行且完成了一半。比例范围为 0 到 1，省略时显示不定进度。[工具与产物工作台](../function/ui.md#tool-workspaces)
 
+### 局部修改与只读预览
+
+原型草稿由宿主保存。`UiPrototypeRevision` 将正安全整数 `revision` 与 `document` 分开。`document.version` 固定为 `ui/prototype/v1`，`catalog` 为 `hai-basic-1`。从第 7 版编辑时，`UiPrototypePatch` 带上 `baseRevision: 7`、清单 ID 和 `operations`。整批成功只产生一份第 8 版快照。宿主保存前仍须检查当前修订号。见[原型修改](../function/ui.md#prototype)。
+
 ### 查询结果和受理回执
 
 订单列表的数据来自宿主查询。下面是第 2 页的响应示例，展示该页的一条记录、匹配的总记录数和已应用的筛选。控制器初始为第 1 页，资源未配置页大小时每页 10 条。

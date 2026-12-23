@@ -1031,9 +1031,9 @@ Import the components from `@h-ai/ui/components/scenes/ai/index`. Use `MarkdownR
 
 <a id="prototype"></a>
 
-### Preview a read-only prototype `ui.validatePrototype` / `PrototypePreview`
+### Edit by ID and preview a read-only prototype `ui.patchPrototype` / `PrototypePreview`
 
-The host selects the permitted components and page. It handles editing, storage, revision conflicts and authorization.
+The host chooses the permitted components and page. An edit produces a snapshot. The host authorizes the write and checks the revision when saving.
 
 #### Interface list
 
@@ -1041,9 +1041,14 @@ The host selects the permitted components and page. It handles editing, storage,
 | --- | --- | --- | --- | --- |
 | `ui.prototypeCatalog` | Read the catalog | None | Read-only `DesignSystemCatalog` with versions, properties and limits | `ui.prototypeCatalog.components` |
 | `ui.validatePrototype(input, allowed?)` | Validate every page | `input: unknown`. Omit `allowed` to allow all catalog components | An independent `UiPrototype` snapshot or `null` on failure | `ui.validatePrototype(input, ['text'])` |
+| `ui.patchPrototype(current, patch, allowed?)` | Apply edits by ID | `current: { revision, document }`, `patch: UiPrototypePatch`, optional component allowlist `allowed` | `UiPrototypePatchResult` with a new snapshot on success. Failure leaves the original intact | `ui.patchPrototype(current, patch)` |
 | `<PrototypePreview {input} {allowed} pageId="home" />` | Show a static page | `PrototypePreviewProps` with the same `allowed`. Omit `pageId` for the first page | Revalidates and renders nothing on failure or a missing page | `<PrototypePreview {input} />` |
 
 Each page references a tree via `root`. Node IDs are unique, begin with a lowercase letter and contain up to 64 ASCII letters, digits, underscores or hyphens. Limits are 8 pages, 128 nodes, 12 levels and 32 children per `row` or `column` stack. Text allows 2,000 characters, labels and placeholders 120. Shared, cyclic, dangling and unreachable nodes are invalid. Markup is text. Extra properties, events and imports are rejected. Buttons and inputs are disabled.
+
+Supply 1 to 272 ordered operations. Pass a full `node` to `addNode` or `replaceNode`, a full `page` to `addPage` or `replacePage`, and an `id` to `removeNode` or `removePage`. Add requires an unused ID. Replace and remove require an existing ID. Replacement preserves position and additions go last. To reorder a layout, replace the `stack` with its `children` in the desired order.
+
+A batch may reference a node before adding it. The tree is checked at the end and a failure discards the whole batch. The same original, catalog and operations produce the same output. The `@h-ai/ui/prototype` entry exposes `ui` without loading Svelte. Its `UiPrototypeSchema` and `UiPrototypePatchSchema` describe tool input shapes. Use `ui.validatePrototype` or `ui.patchPrototype` to also check references and permissions.
 
 #### Scenario: Preview two pages before saving
 
@@ -1070,6 +1075,28 @@ Each page references a tree via `root`. Node IDs are unique, begin with a lowerc
   <PrototypePreview input={draft} {allowed} pageId="done" />
 {/if}
 ```
+
+#### Edit only the submit button
+
+```ts
+import { ui, type UiPrototypePatch } from '@h-ai/ui/prototype'
+
+const document = {
+  version: ui.prototypeCatalog.version,
+  catalog: ui.prototypeCatalog.id,
+  pages: [{ id: 'home', root: 'send' }],
+  nodes: [{ id: 'send', kind: 'button', label: 'Submit' }],
+}
+const patch: UiPrototypePatch = {
+  catalog: document.catalog,
+  baseRevision: 7,
+  operations: [{ op: 'replaceNode', node: { id: 'send', kind: 'button', label: 'Confirm' } }],
+}
+const result = ui.patchPrototype({ revision: 7, document }, patch, ['button'])
+const preview = result.success ? result.data.document : null
+```
+
+On success, pass `preview` to `PrototypePreview` to display revision 8. Applying the old patch to revision 8 returns `conflict`. Reload and review the edits before saving. A result of `invalid` indicates a bad document, operation, catalog or limit. See [prototype tools and conditional writes](tools.en.md#prototype-tools).
 
 <a id="tool-workspaces"></a>
 

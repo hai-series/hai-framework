@@ -18,6 +18,7 @@ Tools は入力検証と業務関数を一つのツールにまとめます。No
 | --- | --- | --- | --- |
 | `@h-ai/core`、`zod` | 共通の結果型と入力検証 | Tools と一緒に入ります。アプリから直接 import する依存関係は個別に追加してください。 | ルート入口ではツールを定義するか、レジストリを作ります。 |
 | ホストのファイル操作 | 許可されたファイルの読み書き | 成果物ファクトリーを使う場合 | ホストの操作を渡して成果物ツールを作成 |
+| `@h-ai/ui/prototype` | カタログと検証規則 | プロトタイプツールの利用時に `@h-ai/ui` を追加 | モジュールを読み込み、ホストの読み書き処理を渡す |
 | Podman または Docker | 固定イメージを直接実行 | 独立ジョブを使う場合に必要です。 | イメージと入力を準備し、JSON リクエストを送ります。 |
 
 <a id="最小構成"></a>
@@ -75,6 +76,7 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 - **アプリ固有の業務機能を公開する。** `tools.define()` で、注文や在庫の照会など既存の機能を画面やエージェントから使えるようにします。[注文を照会する例](#custom-tool-order) · [最小例](#quick-start)
 - **成果物を作成して読み取る。** `@h-ai/tools/server` の `tools.createArtifactTools()` にホストのファイル操作を渡します。 [成果物の利用例](#artifact-example)
+- [プロトタイプツール](#prototype-tools) で ID を指定してページやノードを編集し、ほかの人の変更を保護します。
 - **用意済みのジョブイメージを実行する。** アプリのツールサービスからコンテナーツールを呼び出すか、ターミナルや独自スクリプトから直接実行できます。[ジョブイメージの用途と呼び出し方](#job-images)
 
 ブラウザーでは `@h-ai/tools` のルート入口を使用します。Node.js では `@h-ai/tools/server` の成果物ファクトリーも使えます。
@@ -247,6 +249,78 @@ async function manageSum() {
 ```
 
 ツールをモデルから呼び出すには、同じレジストリを `ai.tools.adapt(registry)` に渡します。サービスはブローカー経由でネイティブエージェントにも接続できます。[AI ツールアダプターと MCP](ai.ja.md) を参照してください。
+
+<a id="prototype-tools"></a>
+
+### ID でプロトタイプを編集する `tools.createPrototypeTools`
+
+`@h-ai/tools/server` の `tools.createPrototypeTools(options)` は `ToolSet` を返します。`registry.registerMany(set.tools)` で登録します。グループ名は `prototype` です。ホストは要求ごとに利用者を紐づけ、[条件付き保存](../data/tools.ja.md#prototype-storage)を実装します。`PrototypeToolOptions` には `context`、`prototype`、`authorize`、`read`、`compareAndSwap` が必要です。`allowed` を省略すると全種類、空配列を渡すと何も許可しません。
+
+#### インターフェース一覧
+
+| ツール | 入力 | 成功時 |
+| --- | --- | --- |
+| `prototype_catalog` | `{}` | 許可されたコンポーネントの一覧 |
+| `prototype_validate` | `{ document }` | `{ valid: true }` |
+| `prototype_read` | `{ id }` | `{ id, revision, document }` 検証済みの独立したコピー |
+| `prototype_create` | `{ id, document }` | `{ id, revision: 1 }` 新規のみ |
+| `prototype_patch` | `{ id, patch }` | `{ id, revision }` 一括で 1 回保存 |
+
+リソース ID は 1〜200 文字です。各呼び出しで `authorize(context, action, id?)` の許可が必要です。操作は `catalog`、`validate`、`read`、`create`、`patch` で、先頭の 2 つは ID を使いません。入力不正は `VALIDATION_FAILED`、権限不足は `FORBIDDEN`、対象なしは `NOT_FOUND` を返します。[変更の形式](ui.ja.md#prototype)も参照してください。
+
+#### 同じタイトルを 2 回変更する
+
+この Node の例ではメモリ上の下書き 1 件だけに編集を許可します。どちらの要求もリビジョン 7 から始めます。
+
+```ts
+import { core } from '@h-ai/core'
+import { HaiToolsError } from '@h-ai/tools'
+import { tools } from '@h-ai/tools/server'
+import * as prototype from '@h-ai/ui/prototype'
+
+const registry = tools.createRegistry()
+let draft: prototype.UiPrototypeRevision = {
+  revision: 7,
+  document: {
+    version: prototype.ui.prototypeCatalog.version,
+    catalog: prototype.ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'title' }],
+    nodes: [{ id: 'title', kind: 'text', text: '下書き' }],
+  },
+}
+const set = tools.createPrototypeTools({
+  prototype,
+  context: { scope: { tenantId: 'demo', userId: 'editor' } },
+  allowed: ['text'],
+  authorize: ({ scope }, action, id) => scope.tenantId === 'demo'
+    && scope.userId === 'editor' && action === 'patch' && id === 'draft',
+  read: async () => core.ok(draft),
+  compareAndSwap: async ({ signal }, change) => {
+    signal?.throwIfAborted()
+    if (change.id !== 'draft' || draft.revision !== change.expectedRevision)
+      return core.ok(false)
+    draft = { revision: change.revision, document: change.document }
+    return core.ok(true)
+  },
+})
+const registered = registry.registerMany(set.tools)
+if (!registered.success) throw new Error(registered.error.message)
+const edit = {
+  id: 'draft',
+  patch: {
+    baseRevision: 7,
+    catalog: draft.document.catalog,
+    operations: [{ op: 'replaceNode', node: { id: 'title', kind: 'text', text: 'リリースノート' } }],
+  },
+}
+const first = await registry.execute('prototype_patch', edit)
+if (!first.success) throw new Error(first.error.message)
+const second = await registry.execute('prototype_patch', edit)
+const reload = !second.success && second.error.code === HaiToolsError.REVISION_CONFLICT.code
+registry.clear()
+```
+
+1 回目の `first.data` は `{ id: 'draft', revision: 8 }` です。2 回目は `HaiToolsError.REVISION_CONFLICT`（`hai:tools:027`、HTTP 409）を返し、`reload` が `true` になります。再読み込みして内容を確認してください。自動再試行や番号だけの差し替えは避けてください。
 
 <a id="artifact-jobs"></a>
 

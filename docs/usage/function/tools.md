@@ -16,6 +16,7 @@ Tools 把输入规则和业务函数绑定成一个可调用的工具。在 Node
 | --- | --- | --- | --- |
 | `@h-ai/core`、`zod` | 统一结果和参数校验 | 随 Tools 安装。示例直接导入的包在应用中显式安装。 | 使用根入口时直接定义工具，或创建注册器。 |
 | 宿主文件接口 | 读写已授权文件 | 使用产物工厂时需要 | 由宿主提供读写回调，再创建产物工具 |
+| `@h-ai/ui/prototype` | 提供原型清单及校验规则 | 仅启用原型工具时安装 `@h-ai/ui` | 从该子路径导入模块，传入宿主读写回调 |
 | Podman 或 Docker | 直接运行固定镜像 | 使用独立作业时需要。 | 先准备镜像和输入文件，再提交一条 JSON 请求。 |
 
 <a id="最小接入"></a>
@@ -73,6 +74,7 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 - **接入自己的业务能力。** 用 `tools.define()` 把查订单、查库存等已有业务函数提供给页面或智能体。 [查订单物流](#custom-tool-order) · [最小示例](#quick-start)
 - **读写产物。** 从 `@h-ai/tools/server` 导入 `tools`，用 `tools.createArtifactTools()` 配合宿主文件回调。 [产物示例](#artifact-example)
+- 用 [原型工具](#prototype-tools) 按 ID 修改指定节点或页面，保存时拒绝覆盖其他人的修改。
 - **运行现成的作业镜像。** 应用通过工具服务调用容器工具，终端或自有脚本也可直接运行镜像。 [镜像能力与调用入口](#job-images)
 
 浏览器使用 `@h-ai/tools` 根入口。在 Node 还可通过 `@h-ai/tools/server` 创建产物工具。
@@ -113,7 +115,7 @@ process.stdout.write(`${direct.data}, ${named.data}\n`)
 
 工具名使用 1～64 个 ASCII 字符，以字母开头，其余为字母、数字、下划线或连字符。无效名称、默认超时或处理函数组合属于开发配置错误，定义时抛出 `TypeError`。供模型使用的参数须能转换成 JSON Schema，通常使用对象 Schema；`z.date()` 等不可表达类型不能直接用作模型参数。
 
-错误常量 `HaiToolsError` 包含 NOT_FOUND、ALREADY_REGISTERED、VALIDATION_FAILED、EXECUTION_FAILED、FORBIDDEN、TIMEOUT、CANCELLED，使用 `hai:tools` 命名空间。参数、授权、超时和取消返回失败 `HaiResult`；`resultHandler` 保留已有业务错误，模型 JSON 解析错误仍由 AI 适配层处理。
+错误常量 `HaiToolsError` 包含 NOT_FOUND、ALREADY_REGISTERED、VALIDATION_FAILED、EXECUTION_FAILED、FORBIDDEN、TIMEOUT、CANCELLED、REVISION_CONFLICT，使用 `hai:tools` 命名空间。参数、授权、超时和取消返回失败 `HaiResult`；`resultHandler` 保留已有业务错误，模型 JSON 解析错误仍由 AI 适配层处理。
 
 <a id="call-options"></a>
 
@@ -247,6 +249,78 @@ async function manageSum() {
 ```
 
 需要将工具提供给模型时，把同一个注册器传给 `ai.tools.adapt(registry)`。已有的服务也可通过 Broker 接入原生智能体。参见 [AI 工具适配与 MCP](ai.md)。
+
+<a id="prototype-tools"></a>
+
+### 按 ID 修改原型 `tools.createPrototypeTools`
+
+从 `@h-ai/tools/server` 调用 `tools.createPrototypeTools(options)` 得到 `ToolSet`，用 `registry.registerMany(set.tools)` 登记。组名为 `prototype`。宿主按请求绑定身份并实现[条件保存](../data/tools.md#prototype-storage)。`PrototypeToolOptions` 必填 `context`、`prototype`、`authorize`、`read`、`compareAndSwap`。`allowed` 省略时允许全部静态组件，空数组不允许任何组件。
+
+#### 接口清单
+
+| 工具 | 输入 | 成功结果 |
+| --- | --- | --- |
+| `prototype_catalog` | `{}` | 按宿主权限裁剪的组件清单 |
+| `prototype_validate` | `{ document }` | `{ valid: true }` |
+| `prototype_read` | `{ id }` | `{ id, revision, document }` 已校验的独立快照 |
+| `prototype_create` | `{ id, document }` | `{ id, revision: 1 }` 只允许新建 |
+| `prototype_patch` | `{ id, patch }` | `{ id, revision }` 整批提交一次 |
+
+资源 `id` 长 1 到 200 个字符。每次执行都要通过 `authorize(context, action, id?)`。操作名为 `catalog`、`validate`、`read`、`create` 或 `patch`，前两项没有资源 ID。校验失败返回 `VALIDATION_FAILED`，授权失败返回 `FORBIDDEN`，找不到原型返回 `NOT_FOUND`。补丁使用 [UI 操作格式](ui.md#prototype)。
+
+#### 两次修改同一份标题
+
+这个 Node 示例只授权编辑一份内存草稿，模拟两个请求都基于第 7 版。
+
+```ts
+import { core } from '@h-ai/core'
+import { HaiToolsError } from '@h-ai/tools'
+import { tools } from '@h-ai/tools/server'
+import * as prototype from '@h-ai/ui/prototype'
+
+const registry = tools.createRegistry()
+let draft: prototype.UiPrototypeRevision = {
+  revision: 7,
+  document: {
+    version: prototype.ui.prototypeCatalog.version,
+    catalog: prototype.ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'title' }],
+    nodes: [{ id: 'title', kind: 'text', text: '草稿' }],
+  },
+}
+const set = tools.createPrototypeTools({
+  prototype,
+  context: { scope: { tenantId: 'demo', userId: 'editor' } },
+  allowed: ['text'],
+  authorize: ({ scope }, action, id) => scope.tenantId === 'demo'
+    && scope.userId === 'editor' && action === 'patch' && id === 'draft',
+  read: async () => core.ok(draft),
+  compareAndSwap: async ({ signal }, change) => {
+    signal?.throwIfAborted()
+    if (change.id !== 'draft' || draft.revision !== change.expectedRevision)
+      return core.ok(false)
+    draft = { revision: change.revision, document: change.document }
+    return core.ok(true)
+  },
+})
+const registered = registry.registerMany(set.tools)
+if (!registered.success) throw new Error(registered.error.message)
+const edit = {
+  id: 'draft',
+  patch: {
+    baseRevision: 7,
+    catalog: draft.document.catalog,
+    operations: [{ op: 'replaceNode', node: { id: 'title', kind: 'text', text: '发布说明' } }],
+  },
+}
+const first = await registry.execute('prototype_patch', edit)
+if (!first.success) throw new Error(first.error.message)
+const second = await registry.execute('prototype_patch', edit)
+const reload = !second.success && second.error.code === HaiToolsError.REVISION_CONFLICT.code
+registry.clear()
+```
+
+第一次成功，`first.data` 是 `{ id: 'draft', revision: 8 }`。第二次返回 `HaiToolsError.REVISION_CONFLICT`（`hai:tools:027`，HTTP 409），`reload` 为 `true`。重新读取并核对内容后再决定如何修改，切勿自动重试或仅替换修订号。
 
 <a id="artifact-jobs"></a>
 

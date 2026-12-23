@@ -22,12 +22,13 @@ Pass options when defining tools or creating a registry. Supply authorized file 
 
 ## Features
 
-| Task                     | Entry point                 | Guide                                                        |
-| ------------------------ | --------------------------- | ------------------------------------------------------------ |
-| Define input and handler | `tools.define`              | [Usage](../../docs/usage/function/tools.en.md#definitions)   |
-| Register and authorize   | `tools.createRegistry`      | [Usage](../../docs/usage/function/tools.en.md#registry)      |
-| Validate and execute     | `registry.execute`          | [Usage](../../docs/usage/function/tools.en.md#registry)      |
-| Work with files on Node  | `tools.createArtifactTools` | [Usage](../../docs/usage/function/tools.en.md#artifact-jobs) |
+| Task                     | Entry point                  | Guide                                                          |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------- |
+| Define input and handler | `tools.define`               | [Usage](../../docs/usage/function/tools.en.md#definitions)     |
+| Register and authorize   | `tools.createRegistry`       | [Usage](../../docs/usage/function/tools.en.md#registry)        |
+| Validate and execute     | `registry.execute`           | [Usage](../../docs/usage/function/tools.en.md#registry)        |
+| Work with files on Node  | `tools.createArtifactTools`  | [Usage](../../docs/usage/function/tools.en.md#artifact-jobs)   |
+| Edit prototypes on Node  | `tools.createPrototypeTools` | [Usage](../../docs/usage/function/tools.en.md#prototype-tools) |
 
 [All APIs, parameters and examples](../../docs/usage/function/tools.en.md#api-reference)
 

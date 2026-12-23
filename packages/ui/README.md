@@ -28,7 +28,7 @@ pnpm add @h-ai/ui
 
 ## 功能说明
 
-[原型预览](../../docs/usage/function/ui.md#prototype)先用 `ui.validatePrototype` 校验，再用 `PrototypePreview` 显示只读页面。
+[原型编辑与预览](../../docs/usage/function/ui.md#prototype)用 `ui.validatePrototype` 校验、`ui.patchPrototype` 按 ID 修改，再用 `PrototypePreview` 显示只读页面。
 
 | 任务 | 调用入口 | 专节 |
 | --- | --- | --- |

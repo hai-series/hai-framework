@@ -18,6 +18,8 @@ Applications can read tool options from their own configuration and refresh fact
 
 Pass `maxArtifactBytes` to the artifact factory. See [byte limits and pagination](../function/tools.en.md#artifact-byte-limit)
 
+Prototype tools take a catalog, an optional component allowlist and authorized host callbacks. See [prototype tools](../function/tools.en.md#prototype-tools).
+
 <a id="local-service"></a>
 <a id="job-environments"></a>
 

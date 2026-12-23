@@ -1037,9 +1037,9 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 <a id="prototype"></a>
 
-### プロトタイプを読み取り専用で表示する `ui.validatePrototype` / `PrototypePreview`
+### 部分編集と読み取り専用プレビュー `ui.patchPrototype` / `PrototypePreview`
 
-表示するコンポーネントとページはホストが選択します。編集、保存、版の競合と権限はホストが管理します。
+表示するコンポーネントとページはホストが選択します。変更すると新しいスナップショットが返ります。ホストは書き込みを認可し、保存時にリビジョンを確認します。
 
 #### インターフェース一覧
 
@@ -1047,9 +1047,14 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 | --- | --- | --- | --- | --- |
 | `ui.prototypeCatalog` | 一覧取得 | なし | バージョン、属性と上限を含む読み取り専用の `DesignSystemCatalog` | `ui.prototypeCatalog.components` |
 | `ui.validatePrototype(input, allowed?)` | 全ページの検証 | `input: unknown`。`allowed` 省略時は一覧内の全種類を許可 | 独立した `UiPrototype` のコピー。失敗時は `null` | `ui.validatePrototype(input, ['text'])` |
+| `ui.patchPrototype(current, patch, allowed?)` | ID で一括変更 | `current: { revision, document }`、`patch: UiPrototypePatch`、任意の許可リスト `allowed` | `UiPrototypePatchResult`。成功時は新しいスナップショットが返り、失敗時は原稿が維持されます | `ui.patchPrototype(current, patch)` |
 | `<PrototypePreview {input} {allowed} pageId="home" />` | 静的ページ表示 | `PrototypePreviewProps`。同じ `allowed` を渡し、`pageId` 省略時は先頭ページ | 再検証に失敗した場合やページがない場合は非表示 | `<PrototypePreview {input} />` |
 
 各ページの `root` は独立したツリーを参照します。ノード ID は一意で英小文字から始まり、英数字とハイフン、下線を合わせて 64 字以内です。最大 8 ページ、128 ノード、12 階層で、`row` または `column` の子は 32 件までです。本文は 2000 字、ボタンと入力ヒントは 120 字までです。共有、循環、参照切れ、到達不能なノードを拒否します。タグは文字列として表示し、追加属性、イベントとインポートは許可しません。ボタンと入力は無効です。
+
+1 回に 1〜272 件の操作を順番に適用します。`addNode` と `replaceNode` には完全な `node`、`addPage` と `replacePage` には完全な `page`、`removeNode` と `removePage` には `id` を渡します。追加には未使用の ID、置換と削除には既存の ID を指定します。置換は位置を維持し、追加は末尾に入ります。配置順を変えるには `children` を並べ替えて `stack` を置換します。
+
+同じ一括変更の中では、参照先を後から追加できます。最後にツリー全体を検証し、途中で失敗した場合は変更をすべて破棄します。同じ原稿、カタログ、操作からは同じ結果が得られます。`@h-ai/ui/prototype` の `ui` は Svelte を読み込みません。`UiPrototypeSchema` と `UiPrototypePatchSchema` はツールの入力構造を定義します。参照と権限は `ui.validatePrototype` または `ui.patchPrototype` で検証してください。
 
 #### 利用例：保存前に 2 ページの下書きを確認する
 
@@ -1076,6 +1081,28 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
   <PrototypePreview input={draft} {allowed} pageId="done" />
 {/if}
 ```
+
+#### 送信ボタンだけを変更する
+
+```ts
+import { ui, type UiPrototypePatch } from '@h-ai/ui/prototype'
+
+const document = {
+  version: ui.prototypeCatalog.version,
+  catalog: ui.prototypeCatalog.id,
+  pages: [{ id: 'home', root: 'send' }],
+  nodes: [{ id: 'send', kind: 'button', label: '送信' }],
+}
+const patch: UiPrototypePatch = {
+  catalog: document.catalog,
+  baseRevision: 7,
+  operations: [{ op: 'replaceNode', node: { id: 'send', kind: 'button', label: '送信を確定' } }],
+}
+const result = ui.patchPrototype({ revision: 7, document }, patch, ['button'])
+const preview = result.success ? result.data.document : null
+```
+
+成功時は `preview` を `PrototypePreview` に渡してリビジョン 8 を表示できます。古い変更をリビジョン 8 に適用すると `conflict` が返ります。再読み込みして変更を確認してください。`invalid` は文書、操作、カタログ、上限のいずれかが不正な場合です。保存は[プロトタイプの条件付き書き込み](tools.ja.md#prototype-tools)を参照してください。
 
 <a id="tool-workspaces"></a>
 

@@ -95,6 +95,10 @@ Before the first query, call [`ui.readTableSort`](../function/ui.en.md#table-sor
 
 For example, `{ "id": "report-42", "baseVersion": 3, "content": "# Updated report" }` asks to save a draft on version 3. If the server already has version 4, the host returns a conflict and the workspace keeps the draft. A receipt of `{ "id": "run-42", "status": "running", "progress": 0.5 }` describes a run halfway complete. The progress fraction ranges from 0 to 1. Omit it for an indeterminate indicator. [Tool and artifact workspaces](../function/ui.en.md#tool-workspaces)
 
+### Edit by ID and preview a read-only prototype
+
+The host stores drafts. `UiPrototypeRevision` keeps the positive safe integer `revision` separate from `document`. The document uses `version: 'ui/prototype/v1'` and `catalog: 'hai-basic-1'`. For revision 7, `UiPrototypePatch` carries `baseRevision: 7`, the catalog ID and `operations`. A successful batch produces one snapshot at revision 8. The host checks the stored revision when saving. See [prototype edits](../function/ui.en.md#prototype).
+
 ### Query results and acceptance receipts
 
 The host supplies the order list data. This sample shows one record on page 2, the total number of matching records and the applied filter. The controller starts at page 1 and uses 10 rows per page when the resource has no page size configured.

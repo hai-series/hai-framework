@@ -47,6 +47,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@h-ai/ui": "workspace:*",
     "rimraf": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",

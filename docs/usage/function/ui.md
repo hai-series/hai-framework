@@ -1214,9 +1214,9 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 <a id="prototype"></a>
 
-### 只读预览原型 `ui.validatePrototype` / `PrototypePreview`
+### 局部修改与只读预览 `ui.patchPrototype` / `PrototypePreview`
 
-宿主选择允许的组件和页面。保存、编辑、版本冲突与用户权限由宿主处理。
+宿主选择可用组件和页面。修改只产生新快照，宿主决定是否允许保存，并在写入时核对修订号。
 
 #### 接口清单
 
@@ -1224,9 +1224,14 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 | --- | --- | --- | --- | --- |
 | `ui.prototypeCatalog` | 读取清单 | 无 | 只读的 `DesignSystemCatalog`，含版本、组件属性和数量上限 | `ui.prototypeCatalog.components` |
 | `ui.validatePrototype(input, allowed?)` | 检查整份文档 | `input: unknown`，`allowed` 默认允许清单内全部组件 | 返回独立的 `UiPrototype` 快照，失败返回 `null` | `ui.validatePrototype(input, ['text'])` |
+| `ui.patchPrototype(current, patch, allowed?)` | 按 ID 批量修改 | `current: { revision, document }`、`patch: UiPrototypePatch`、可选的组件清单 `allowed` | `UiPrototypePatchResult`，成功得到新快照，失败原稿不变 | `ui.patchPrototype(current, patch)` |
 | `<PrototypePreview {input} {allowed} pageId="home" />` | 显示静态页面 | `PrototypePreviewProps`，沿用相同的 `allowed`，省略 `pageId` 显示第一页 | 再次校验，失败或页面不存在时不显示 | `<PrototypePreview {input} />` |
 
 每个页面通过 `root` 引用一棵树。节点 ID 必须唯一，以小写字母开头，最多 64 个 ASCII 字母、数字、下划线或连字符。最多 8 页、128 个节点、12 层，每个布局最多 32 个子节点。布局方向为 `row` 或 `column`。正文最多 2000 字符，按钮文字和输入提示最多 120 字符。禁止共享、循环、悬空和不可达节点。标签只作文本显示，不接受额外属性、事件或导入。按钮和输入框禁用。
+
+每批含 1 到 272 条有序操作。用 `addNode`、`replaceNode` 传完整的 `node`，用 `addPage`、`replacePage` 传完整的 `page`。用 `removeNode`、`removePage` 传 `id`。新增 ID 必须不存在，替换和删除的 ID 必须已存在。替换保留位置，新增追加到末尾。调整布局顺序时替换对应的 `stack`，按目标顺序填写 `children`。
+
+同一批可先改引用再新增目标。整批完成后才检查整棵树，任一步失败都丢弃这批修改。使用相同的原稿、清单和指令能得到相同输出。`@h-ai/ui/prototype` 提供不加载 Svelte 的 `ui` 入口和工具参数结构 `UiPrototypeSchema`、`UiPrototypePatchSchema`。结构检查通过后仍须由 `ui.validatePrototype` 或 `ui.patchPrototype` 检查引用和组件权限。
 
 #### 场景：在保存前预览两页草稿
 
@@ -1253,6 +1258,28 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
   <PrototypePreview input={draft} {allowed} pageId="done" />
 {/if}
 ```
+
+#### 只修改提交按钮
+
+```ts
+import { ui, type UiPrototypePatch } from '@h-ai/ui/prototype'
+
+const document = {
+  version: ui.prototypeCatalog.version,
+  catalog: ui.prototypeCatalog.id,
+  pages: [{ id: 'home', root: 'send' }],
+  nodes: [{ id: 'send', kind: 'button', label: '提交' }],
+}
+const patch: UiPrototypePatch = {
+  catalog: document.catalog,
+  baseRevision: 7,
+  operations: [{ op: 'replaceNode', node: { id: 'send', kind: 'button', label: '确认提交' } }],
+}
+const result = ui.patchPrototype({ revision: 7, document }, patch, ['button'])
+const preview = result.success ? result.data.document : null
+```
+
+成功时 `preview` 为第 8 版文档，可直接传入 `PrototypePreview`。若另一人已经保存第 8 版，旧补丁得到 `conflict`，应重新读取后确认要保留的修改。`invalid` 表示文档、指令、清单或范围不合法。实际保存见 [原型工具与条件写入](tools.md#prototype-tools)。
 
 <a id="tool-workspaces"></a>
 

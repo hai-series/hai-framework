@@ -1,9 +1,10 @@
 import type { ToolsFunctions } from './tools-types.js'
 import { createArtifactTools } from './tools-artifact-functions.js'
 import { tools as lightweightTools } from './tools-main.js'
+import { createPrototypeTools } from './tools-prototype-functions.js'
 
 /**
- * Node 工具入口的类型，包含轻量工具和产物工具工厂。
+ * Node 工具入口的类型，包含轻量工具、产物和原型工具工厂。
  * @example
  * ```ts
  * import { type ToolsServerFunctions, tools } from '@h-ai/tools/server'
@@ -12,6 +13,7 @@ import { tools as lightweightTools } from './tools-main.js'
  */
 export interface ToolsServerFunctions extends ToolsFunctions {
   createArtifactTools: typeof createArtifactTools
+  createPrototypeTools: typeof createPrototypeTools
 }
 
 /**
@@ -27,6 +29,7 @@ export interface ToolsServerFunctions extends ToolsFunctions {
 export const tools: ToolsServerFunctions = {
   ...lightweightTools,
   createArtifactTools,
+  createPrototypeTools,
 }
 export type { ArtifactToolOptions } from './tools-artifact-functions.js'
 export type { ToolArtifact, ToolArtifactAccess, ToolArtifactPublishInput, ToolArtifactReference } from './tools-artifact-types.js'
@@ -40,3 +43,4 @@ export type {
   ToolSet,
   ToolSubmitRequest,
 } from './tools-invocation-types.js'
+export type { PrototypeToolOptions } from './tools-prototype-functions.js'

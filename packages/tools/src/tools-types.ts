@@ -18,6 +18,7 @@ export const HaiToolsError = core.error.buildHaiErrorsDef('tools', {
   FORBIDDEN: '024:403',
   TIMEOUT: '025:504',
   CANCELLED: '026:499',
+  REVISION_CONFLICT: '027:409',
 })
 
 /**

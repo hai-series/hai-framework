@@ -18,6 +18,14 @@ Registered tools live in the current process. Call `registry.getNames()` to see 
 | Enabled tools and permissions | The application's server configuration and authorization system | The host supplies a policy that checks the caller and validated input during direct execution |
 | File bytes, ownership, versions, and retention | The host's file store and business service | The host reads and writes files for the current principal and checks permissions and versions at publication or save time |
 
+<a id="prototype-storage"></a>
+
+## Prototype snapshots and conditional writes
+
+The host reads `{ revision, document }` via `read(context, id)` within the tenant and user’s permissions and returns `core.ok(null)` for a missing record. All nodes share the same storage. Tools keep no drafts.
+
+In `compareAndSwap(context, { id, expectedRevision, revision, document })`, check authorization and cancellation at write time. With `expectedRevision: null`, insert revision 1 only if the key is unused. For edits, update the document and revision in one statement conditioned on tenant, ID and previous revision. If two writes require revision 7, the first advances to 8 and the second affects zero rows. Return `core.ok(true)` on a successful write and `core.ok(false)` on a mismatch. Propagate storage errors. After a lost response, check the stored contents first.
+
 <a id="artifact-access"></a>
 
 ## Artifact access contract

@@ -18,6 +18,7 @@ Tools pairs input validation with a business function. Define, register, and run
 | --- | --- | --- | --- |
 | `@h-ai/core`, `zod` | Shared results and input validation | Installed with Tools. Add any packages that your application imports directly. | For the root entry, define a tool or create a registry. |
 | Host file access | Read and write authorized files | Required by the artifact factory | Supply the host callbacks, then create artifact tools |
+| `@h-ai/ui/prototype` | Prototype catalog and rules | Install `@h-ai/ui` only when enabling prototype tools | Import the module and supply host storage callbacks |
 | Podman or Docker | Run a fixed image directly | Required for standalone jobs. | Prepare the image and input files, then pass one JSON request. |
 
 <a id="minimal-integration"></a>
@@ -72,6 +73,7 @@ Standard output is `5, 5`. The first result comes from the direct call. The seco
 
 - **Expose your own business operations.** Use `tools.define()` to give application pages or agents access to existing operations such as order and inventory lookups. [Order lookup example](#custom-tool-order) · [Quick start](#quick-start)
 - **Create and read artifacts.** Import `tools` from `@h-ai/tools/server` and give `tools.createArtifactTools()` the host file callbacks. [Artifact example](#artifact-example)
+- Use [prototype tools](#prototype-tools) to edit a node or page by ID without overwriting concurrent edits.
 - **Run ready-made job images.** Call container tools through the tool service, or run an image from a terminal or your own script. [Job images and how to call them](#job-images)
 
 Browser code uses the `@h-ai/tools` root entry. Node applications can also use the artifact factory from `@h-ai/tools/server`.
@@ -114,7 +116,7 @@ Use `tools.define()` when an agent needs to look up live orders, inventory, or o
 
 Tool names contain 1–64 ASCII characters: start with a letter, followed by letters, digits, underscores or hyphens. Invalid names, default timeouts or handler combinations are definition errors and throw `TypeError`. Model parameters must convert to JSON Schema, usually an object Schema; unrepresentable types such as `z.date()` cannot be used directly.
 
-`HaiToolsError` includes NOT_FOUND, ALREADY_REGISTERED, VALIDATION_FAILED, EXECUTION_FAILED, FORBIDDEN, TIMEOUT and CANCELLED under `hai:tools`. Input, authorization, timeout and cancellation failures return failed `HaiResult` values. `resultHandler` preserves existing business errors; model JSON parsing errors remain in the AI adapter.
+`HaiToolsError` includes NOT_FOUND, ALREADY_REGISTERED, VALIDATION_FAILED, EXECUTION_FAILED, FORBIDDEN, TIMEOUT, CANCELLED and REVISION_CONFLICT under `hai:tools`. Input, authorization, timeout and cancellation failures return failed `HaiResult` values. `resultHandler` preserves existing business errors; model JSON parsing errors remain in the AI adapter.
 
 <a id="call-options"></a>
 
@@ -248,6 +250,78 @@ async function manageSum() {
 ```
 
 To expose a tool to a model, pass the same registry to `ai.tools.adapt(registry)`. A service can also connect to a native agent through the broker. See the [AI tool adapter and MCP reference](ai.en.md).
+
+<a id="prototype-tools"></a>
+
+### Edit a prototype by ID `tools.createPrototypeTools`
+
+Call `tools.createPrototypeTools(options)` from `@h-ai/tools/server` to get a `ToolSet`. Register it with `registry.registerMany(set.tools)`. The group name is `prototype`. The host binds the caller per request and implements [conditional writes](../data/tools.en.md#prototype-storage). `PrototypeToolOptions` requires `context`, `prototype`, `authorize`, `read` and `compareAndSwap`. Omit `allowed` to permit all static components. An empty array permits none.
+
+#### Interface list
+
+| Tool | Input | Success |
+| --- | --- | --- |
+| `prototype_catalog` | `{}` | Catalog restricted to permitted components |
+| `prototype_validate` | `{ document }` | `{ valid: true }` |
+| `prototype_read` | `{ id }` | `{ id, revision, document }` An independent, validated snapshot |
+| `prototype_create` | `{ id, document }` | `{ id, revision: 1 }` Create only |
+| `prototype_patch` | `{ id, patch }` | `{ id, revision }` One write for the batch |
+
+Resource IDs contain 1 to 200 characters. Each call requires `authorize(context, action, id?)` approval. Actions are `catalog`, `validate`, `read`, `create` and `patch`. The first two have no resource ID. Invalid input returns `VALIDATION_FAILED`, denied access returns `FORBIDDEN` and a missing prototype returns `NOT_FOUND`. Use the [UI patch format](ui.en.md#prototype).
+
+#### Edit the same title twice
+
+This Node example grants permission to edit one in-memory draft. Both requests start from revision 7.
+
+```ts
+import { core } from '@h-ai/core'
+import { HaiToolsError } from '@h-ai/tools'
+import { tools } from '@h-ai/tools/server'
+import * as prototype from '@h-ai/ui/prototype'
+
+const registry = tools.createRegistry()
+let draft: prototype.UiPrototypeRevision = {
+  revision: 7,
+  document: {
+    version: prototype.ui.prototypeCatalog.version,
+    catalog: prototype.ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'title' }],
+    nodes: [{ id: 'title', kind: 'text', text: 'Draft' }],
+  },
+}
+const set = tools.createPrototypeTools({
+  prototype,
+  context: { scope: { tenantId: 'demo', userId: 'editor' } },
+  allowed: ['text'],
+  authorize: ({ scope }, action, id) => scope.tenantId === 'demo'
+    && scope.userId === 'editor' && action === 'patch' && id === 'draft',
+  read: async () => core.ok(draft),
+  compareAndSwap: async ({ signal }, change) => {
+    signal?.throwIfAborted()
+    if (change.id !== 'draft' || draft.revision !== change.expectedRevision)
+      return core.ok(false)
+    draft = { revision: change.revision, document: change.document }
+    return core.ok(true)
+  },
+})
+const registered = registry.registerMany(set.tools)
+if (!registered.success) throw new Error(registered.error.message)
+const edit = {
+  id: 'draft',
+  patch: {
+    baseRevision: 7,
+    catalog: draft.document.catalog,
+    operations: [{ op: 'replaceNode', node: { id: 'title', kind: 'text', text: 'Release notes' } }],
+  },
+}
+const first = await registry.execute('prototype_patch', edit)
+if (!first.success) throw new Error(first.error.message)
+const second = await registry.execute('prototype_patch', edit)
+const reload = !second.success && second.error.code === HaiToolsError.REVISION_CONFLICT.code
+registry.clear()
+```
+
+The first write returns `{ id: 'draft', revision: 8 }` in `first.data`. The second returns `HaiToolsError.REVISION_CONFLICT` (`hai:tools:027`, HTTP 409), so `reload` is `true`. Reload and review the changes. Never retry automatically or change only the revision number.
 
 <a id="artifact-jobs"></a>
 

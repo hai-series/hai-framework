@@ -28,6 +28,10 @@
       "svelte": "./dist/ui-i18n.js",
       "import": "./dist/ui-i18n.js"
     },
+    "./prototype": {
+      "types": "./dist/prototype.d.ts",
+      "import": "./dist/prototype.js"
+    },
     "./toast": {
       "types": "./dist/ui-toast.d.ts",
       "svelte": "./dist/ui-toast.js",

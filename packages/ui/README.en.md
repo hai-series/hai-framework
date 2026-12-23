@@ -28,7 +28,7 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
-[Prototype previews](../../docs/usage/function/ui.en.md#prototype) use `ui.validatePrototype` and `PrototypePreview` for read-only rendering.
+[Edit and preview prototypes](../../docs/usage/function/ui.en.md#prototype) with `ui.validatePrototype`, `ui.patchPrototype` for edits by ID, and `PrototypePreview` for read-only rendering.
 
 | Task | Entry point | Guide |
 | --- | --- | --- |

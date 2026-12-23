@@ -12,6 +12,7 @@ description: "用 @h-ai/tools 定义、注册和执行工具，或用 @h-ai/tool
 | 要完成的任务 | 导入与操作 |
 | --- | --- |
 | 直接校验和执行短时业务函数 | 从 `@h-ai/tools` 导入 `tools`，使用 `define()` 或 `createRegistry()`。 [独立调用示例](reference.md) |
+| 校验和局部修改 UI 原型 | 从 `@h-ai/tools/server` 使用 [原型工具](server-guide.md#在服务端修改原型)，由宿主授权并执行条件写入。 |
 | 读取、保存或分析应用文件 | 在 Node 从 `@h-ai/tools/server` 导入 `tools`，给 `tools.createArtifactTools()` 提供宿主的资源访问回调。 [产物接入](server-guide.md#接入现成作业) |
 | 保存任务和回执，之后查询、恢复或取消 | 在 Node 从 `@h-ai/tools-runner` 导入 `toolsRunner`，将初始化完成的 Runner 交给 `toolsRunner.createService()`。 [求和服务与回执示例](server-guide.md) |
 | 调用文档、Office、OCR、网页与视频容器 | 在 `toolsRunner.createService()` 的工具集合里加入 `toolsRunner.createJobTools()` 返回的工具和环境绑定。 [容器环境](server-guide.md#接入现成作业) |

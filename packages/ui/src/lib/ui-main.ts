@@ -13,7 +13,7 @@ import { authErrorMessage } from './components/scenes/iam/auth-error-message.js'
 import { matchPermission, setPermissionContext, usePermission } from './components/scenes/iam/permission-context.svelte.js'
 import { createSensitiveActions } from './components/scenes/iam/sensitive-actions.svelte.js'
 import { createSessionRecovery } from './components/scenes/iam/session-recovery.svelte.js'
-import { prototypeCatalog, validatePrototype } from './components/scenes/tools/prototype.js'
+import { patchPrototype, prototypeCatalog, validatePrototype } from './components/scenes/tools/prototype.js'
 import { createGuide, resolveGuideText } from './guide.svelte.js'
 import { createLocaleStore, detectBrowserLocale, getGlobalLocale, interpolate, isLocaleSupported, resolveLocale } from './i18n.svelte.js'
 import { registerClipboardHostWriter, writeTextToClipboard } from './internal/browser-safety.js'
@@ -78,6 +78,7 @@ const helpers = {
   notifySuccess,
   notifyWarning,
   parseMarkdown,
+  patchPrototype,
   portal,
   prototypeCatalog,
   readTableSort,

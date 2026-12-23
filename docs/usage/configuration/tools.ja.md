@@ -20,6 +20,8 @@
 
 `maxArtifactBytes` はファイルのファクトリーに渡します。[容量とページ取得](../function/tools.ja.md#artifact-byte-limit)
 
+プロトタイプツールはホストからカタログ、任意の許可リスト、認可済みの読み書き処理を受け取ります。[プロトタイプツール](../function/tools.ja.md#prototype-tools)を参照してください。
+
 <a id="local-service"></a>
 <a id="job-environments"></a>
 

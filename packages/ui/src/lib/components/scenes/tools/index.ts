@@ -1,6 +1,6 @@
 /** @h-ai/ui — 工具与产物工作台场景公开入口。 */
 export { default as ArtifactWorkspace } from './ArtifactWorkspace.svelte'
-export type { DesignSystemCatalog, PrototypePreviewProps, UiPrototype } from './prototype.js'
+export type { DesignSystemCatalog, PrototypePreviewProps, UiPrototype, UiPrototypePatch, UiPrototypePatchResult, UiPrototypeRevision } from './prototype.js'
 export { default as PrototypePreview } from './PrototypePreview.svelte'
 export { default as ToolWorkspace } from './ToolWorkspace.svelte'
 export type {

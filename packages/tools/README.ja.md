@@ -22,12 +22,13 @@ pnpm add @h-ai/tools zod@^4
 
 ## 機能
 
-| 操作                  | 入口                        | 詳細                                                          |
-| --------------------- | --------------------------- | ------------------------------------------------------------- |
-| 入力と処理を定義      | `tools.define`              | [使い方](../../docs/usage/function/tools.ja.md#definitions)   |
-| 登録と認可            | `tools.createRegistry`      | [使い方](../../docs/usage/function/tools.ja.md#registry)      |
-| 検証して実行          | `registry.execute`          | [使い方](../../docs/usage/function/tools.ja.md#registry)      |
-| Node でファイルを操作 | `tools.createArtifactTools` | [使い方](../../docs/usage/function/tools.ja.md#artifact-jobs) |
+| 操作                      | 入口                         | 詳細                                                            |
+| ------------------------- | ---------------------------- | --------------------------------------------------------------- |
+| 入力と処理を定義          | `tools.define`               | [使い方](../../docs/usage/function/tools.ja.md#definitions)     |
+| 登録と認可                | `tools.createRegistry`       | [使い方](../../docs/usage/function/tools.ja.md#registry)        |
+| 検証して実行              | `registry.execute`           | [使い方](../../docs/usage/function/tools.ja.md#registry)        |
+| Node でファイルを操作     | `tools.createArtifactTools`  | [使い方](../../docs/usage/function/tools.ja.md#artifact-jobs)   |
+| Node でプロトタイプを編集 | `tools.createPrototypeTools` | [使い方](../../docs/usage/function/tools.ja.md#prototype-tools) |
 
 [全 API・引数・利用例](../../docs/usage/function/tools.ja.md#api-reference)
 

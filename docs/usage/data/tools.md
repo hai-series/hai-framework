@@ -18,6 +18,14 @@
 | 启用范围和权限 | 应用的服务端配置和业务权限系统 | 授权规则由宿主提供，直接执行时检查当前调用者与已经校验的参数 |
 | 文件字节、归属、版本和保留期 | 宿主的文件存储和业务服务 | 宿主根据当前身份读写文件，并在发布或保存时检查权限和版本 |
 
+<a id="prototype-storage"></a>
+
+## 原型快照与条件保存
+
+宿主的 `read(context, id)` 按租户、用户权限与 ID 读取 `{ revision, document }`，不存在时返回 `core.ok(null)`。所有节点共用同一份存储，工具本身不保存草稿。
+
+`compareAndSwap(context, { id, expectedRevision, revision, document })` 在写入时复核权限与取消状态。`expectedRevision: null` 要求该 ID 不存在，按唯一键插入第 1 版。更新时用一条带租户、ID 和旧修订号条件的语句，同时写入文档与新修订号。例如两次都要求第 7 版时，第一次改为第 8 版，第二次影响 0 行。写成返回 `core.ok(true)`，条件不匹配返回 `core.ok(false)`，存储故障保留失败结果。响应丢失时先核对已保存内容。
+
 <a id="artifact-access"></a>
 
 ## 产物访问契约

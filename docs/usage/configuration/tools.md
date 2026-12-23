@@ -20,6 +20,8 @@
 
 将 `maxArtifactBytes` 传给文件工厂。详见[字节限制与分页读取](../function/tools.md#artifact-byte-limit)
 
+原型工具使用宿主注入的清单、可选组件范围和授权读写回调，无需框架配置文件。见[原型工具](../function/tools.md#prototype-tools)。
+
 <a id="local-service"></a>
 <a id="job-environments"></a>
 
