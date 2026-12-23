@@ -22,6 +22,8 @@ Settings come in two layers: the service ID, tool set, enabled range, and author
 
 ## Features
 
+With an explicit idempotency key, cancelling a wait leaves the shared job active. Use the receipt to inspect or cancel it.
+
 | Task                        | Entry point                 | Guide                                                          |
 | --------------------------- | --------------------------- | -------------------------------------------------------------- |
 | Create a tool service       | `toolsRunner.createService` | [Usage](../../docs/usage/function/tools-runner.en.md#services) |

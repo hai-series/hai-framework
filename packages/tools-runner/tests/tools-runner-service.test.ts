@@ -1088,7 +1088,85 @@ describe('toolsRunner.createService', () => {
     }
   })
 
-  it('invoke取消请求写入Runner并等待协作处理器结算为cancelled', async () => {
+  it('底层取消抛错时，已受理的调用仍可用回执查询', async () => {
+    const controller = new AbortController()
+    const service = createService()
+    const pause = pauseRunnerSubmit()
+    const cancel = vi.spyOn(runner, 'cancel').mockRejectedValueOnce(new Error('offline'))
+    try {
+      const pending = service.invoke({
+        name: 'echo',
+        input: { value: 'ok' },
+      }, { scope, signal: controller.signal })
+      await pause.entered
+      controller.abort()
+      pause.release()
+      const result = await pending
+      if (result.success)
+        throw new Error('Expected cancellation')
+      expect(result.error.code).toBe(HaiToolsError.CANCELLED.code)
+      expect(cancel).toHaveBeenCalledOnce()
+      const receipt = z.object({
+        id: z.string(),
+        key: z.string(),
+      }).parse(result.error.ext?.receipt)
+      expect((await service.inspect(receipt, { scope })).success).toBe(true)
+    }
+    finally {
+      pause.release()
+      pause.restore()
+      cancel.mockRestore()
+    }
+  })
+
+  it('两个调用等待同一任务，先离开的调用不影响另一个取得结果', async () => {
+    const release = Promise.withResolvers<string>()
+    const handler = vi.fn(() => release.promise)
+    const service = createService(['shared'], {
+      createTools: () => ({
+        tools: [
+          tools.define({
+            name: 'shared',
+            description: 'Shared',
+            parameters: z.object({}),
+            handler,
+          }),
+        ],
+      }),
+    })
+    const controller = new AbortController()
+    const request = { name: 'shared', input: {}, idempotencyKey: 'shared-operation' }
+    const cancel = vi.spyOn(runner, 'cancel')
+    const submit = vi.spyOn(runner, 'submit')
+    try {
+      const first = service.invoke(request, { scope, signal: controller.signal })
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce())
+      const second = service.invoke(request, { scope })
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
+      await submit.mock.results[1]!.value
+      controller.abort()
+      expect(await first).toMatchObject({
+        success: false,
+        error: {
+          code: HaiToolsError.CANCELLED.code,
+          ext: {
+            receipt: { key: request.idempotencyKey },
+          },
+        },
+      })
+      expect(cancel).not.toHaveBeenCalled()
+      release.resolve('done')
+      expect(await second).toMatchObject({ success: true, data: 'done' })
+      expect(handler).toHaveBeenCalledOnce()
+    }
+    finally {
+      release.resolve('done')
+      submit.mockRestore()
+      cancel.mockRestore()
+    }
+  })
+
+  it.each([false, true])('运行中取消保留回执，显式键只停止等待，主动取消后可查询终态（%s）', async (shared) => {
     let started: () => void = () => {}
     const entered = new Promise<void>((resolve) => {
       started = resolve
@@ -1119,14 +1197,31 @@ describe('toolsRunner.createService', () => {
       throw new Error(created.error.message)
     closed.push(created.data.close)
     const controller = new AbortController()
-    const invoked = created.data.invoke({ name: 'waiting', input: {}, idempotencyKey: 'abort' }, { scope, signal: controller.signal })
+    const request = {
+      name: 'waiting',
+      input: {},
+      idempotencyKey: shared ? 'abort' : undefined,
+    }
+    const invoked = created.data.invoke(request, { scope, signal: controller.signal })
     await entered
     controller.abort()
     const result = await invoked
     expect(result.success).toBe(false)
-    if (!result.success)
-      expect(result.error.code).toBe('hai:tools:026')
-    const found = await runner.find(scope, 'hai.tools.cancellation.v1', 'abort')
+    if (result.success)
+      throw new Error('Expected cancellation')
+    expect(result.error.code).toBe(HaiToolsError.CANCELLED.code)
+    const receipt = z.object({
+      id: z.string(),
+      key: z.string(),
+    }).parse(result.error.ext?.receipt)
+    if (shared) {
+      expect(await created.data.inspect(receipt, { scope })).toMatchObject({
+        success: true,
+        data: { status: 'running' },
+      })
+      expect(await created.data.cancel(receipt, { scope })).toMatchObject({ success: true })
+    }
+    const found = await runner.find(scope, 'hai.tools.cancellation.v1', receipt.key)
     expect(found.success).toBe(true)
     if (!found.success || !found.data)
       throw new Error('Expected the persistent execution')
@@ -1139,5 +1234,20 @@ describe('toolsRunner.createService', () => {
       status = checked.data.status
     }
     expect(status).toBe('cancelled')
+    // 已知取消终态后无需再次读取事件，事件存储故障也不能覆盖回执。
+    const events = vi.spyOn(runner, 'events').mockResolvedValue(core.err(HaiRunnerError.NOT_INITIALIZED, 'offline'))
+    try {
+      expect(await created.data.invoke({ ...request, idempotencyKey: receipt.key }, { scope })).toMatchObject({
+        success: false,
+        error: {
+          code: HaiToolsError.CANCELLED.code,
+          ext: { receipt },
+        },
+      })
+      expect(events).not.toHaveBeenCalled()
+    }
+    finally {
+      events.mockRestore()
+    }
   })
 })

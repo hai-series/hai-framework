@@ -131,7 +131,7 @@ export interface ToolService extends ToolInvoker {
   submit: (request: ToolSubmitRequest, context: ToolServiceContext) => Promise<HaiResult<ToolRun>>
   inspect: (receipt: ToolReceipt, context: ToolServiceContext, options?: { after?: number }) => Promise<HaiResult<ToolRun>>
   cancel: (receipt: ToolReceipt, context: ToolServiceContext) => Promise<HaiResult<ToolRun>>
-  /** 等待工具终态。提交期间取消且已受理时，错误的 ext.receipt 提供完整回执。 */
+  /** 等待工具终态。受理后取消可从 ext.receipt 取回执。指定幂等键时中止仅停止等待，主动终止共享任务用 cancel。 */
   invoke: (request: ToolSubmitRequest, context: ToolServiceContext) => Promise<HaiResult<RunnerJson>>
   /** 停止请求准备。已进入持久化的提交按真实结果结算。 */
   close: () => void

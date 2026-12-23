@@ -2,7 +2,7 @@
 
 短时业务函数可直接走[轻量注册器](reference.md)。需要在请求返回后继续运行任务，或需要回执来恢复、查询和取消时，在 Node 安装 `@h-ai/tools-runner`、`@h-ai/runner` 和 `@h-ai/reldb`。宿主依次初始化 RelDB 和 Runner，再调用 `@h-ai/tools-runner` 的 `toolsRunner.createService()`。结束时先注销工具服务，再由宿主关闭 Runner 和数据库。
 
-升级节点先调用 `runner.drain()`，在 `runner.nodes()` 确认当前代次 active 为零再关闭。管理端可低频调用 `runner.stats()` 查看积压、事件字节及本实例清理速度，避免高频扫描。
+升级节点先调用 `runner.drain()`，在 `runner.nodes()` 确认当前代次 active 为零再关闭。注销失败时按告警中的节点和追踪编号核对心跳过期，资源未释放时仍需处理 `CLEANUP_UNCONFIRMED`。管理端可低频调用 `runner.stats()` 查看积压、事件字节及本实例清理速度，避免高频扫描。
 
 工具服务提交的执行沿用自动保留。直接接入 Runner 的可信宿主可用 `runner.getWithInput(scope, kind, id)` 读取同一代的回执和输入，按业务权限复核后再使用。`runner.listInputs` 可分页筛选候选，跨页可能有并发写入。清理共享资源前先阻止新增引用并重新查全，任一页失败就暂停。只有直接提交时指定 `retentionMode: 'manual'` 的执行才由宿主安排清理。结算并清完子记录后，按回收待办中的 ID 和代次调用 `runner.purge(scope, kind, { id, executionToken })`。代次不能代替授权，输入和代次都不进入公开回执。新表结构须在新执行库中统一部署。
 
@@ -65,7 +65,7 @@ export async function runSum(runner: RunnerFunctions, scope: ToolServiceContext[
 - 请求可以先返回时用 `service.submit(request, context)`。成功的 `data` 有 `receipt: { id, key }` 和当前 `status`。保存完整回执。
 - 响应中断时，用原键调用 `service.find(key, context)`。同一主体和服务下有记录就返回现有任务，未找到时 `data` 为 `undefined`。
 - 用 `service.inspect(receipt, context, { after })` 查看状态，以返回的 `next` 继续读事件。`queued`、`running`、`cancelling` 都需继续观察。成功看 `output`，失败看 `failure` 和错误事件。
-- 用 `service.cancel(receipt, context)` 发出停止请求，再查最终状态。写入 Runner 已开始时，`submit()` 等实际受理结果。若 `invoke()` 在此期间被取消且已有回执，可在 `error.ext.receipt` 找回任务。服务生成键的任务会被请求取消，调用方给键时由调用方结合回执决定。
+- 用 `service.cancel(receipt, context)` 发出停止请求，再查最终状态。写入 Runner 已开始时，`submit()` 等实际受理结果。受理后 `invoke()` 的所有取消结果都带 `error.ext.receipt`。有显式幂等键时中止仅结束本次等待，停止共享任务需调用 `cancel()`。自动生成键时也会请求取消任务。
 - `service.catalog(context)` 返回当前启用的工具定义和分组，适合构建选择列表。按主体控制可见项应在 `enabled` 或 `createTools` 中完成。
 
 `enabled` 可选定 `tools`、`groups`，再用 `exclude` 排除。空选择全部停用。默认运行和排队时限各为 300000 毫秒。执行授权拿到的 `context.signal` 包含工具期限。执行节点使用首次提交的语言生成错误事件。

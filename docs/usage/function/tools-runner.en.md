@@ -191,6 +191,8 @@ The service stores no jobs: Runner persists them, and the service projects Runne
 | `service.invoke(request, context)` | Submit and wait for a terminal state | Same request as `submit` | `Promise<HaiResult<RunnerJson>>`. Failures return errors; a cancellation after acceptance carries `ext.receipt` | `await service.invoke(request, context)` |
 | `service.close()` | Stop submissions still in preparation and unregister the service handler | No arguments | `void`. Existing jobs stay with Runner | `service.close()` |
 
+After acceptance, pass `error.ext.receipt` from a cancelled `invoke` to `inspect`. With a caller-supplied `idempotencyKey`, abort stops only that caller’s wait. Use `cancel` to stop the shared job. With a generated key, abort also requests job cancellation.
+
 #### Requests, context, and receipts
 
 | Object | Fields | Meaning |

@@ -276,9 +276,15 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
   }
 
   async function requestCancellation(scope: ToolServiceContext['scope'], executionId: string): Promise<void> {
-    const stopped = await options.runner.cancel(scope, executionId)
-    if (!stopped.success)
-      logger.warn('Tool cancellation could not be requested', { executionId, code: stopped.error.code })
+    // 任务已经受理，即使底层撤销请求失败也要把回执交还给调用方。
+    try {
+      const stopped = await options.runner.cancel(scope, executionId)
+      if (!stopped.success)
+        logger.warn('Tool cancellation could not be requested', { executionId, errorCode: stopped.error.code, traceId: stopped.error.traceId })
+    }
+    catch {
+      logger.warn('Tool cancellation request threw', { executionId })
+    }
   }
 
   const service: ToolService = {
@@ -418,8 +424,10 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
         return submitted
       const { receipt } = submitted.data
       let current: Pick<RunnerExecution, 'status' | 'output' | 'failure'> = submitted.data
+      // 显式键可能被其他等待者复用，只有独占调用随等待信号取消任务。
+      const ownsExecution = request.idempotencyKey === undefined
       if (input.signal?.aborted) {
-        if (request.idempotencyKey === undefined && live.has(current.status))
+        if (ownsExecution && live.has(current.status))
           await requestCancellation(input.scope, receipt.id)
         return cancelled(input.signal.reason, receipt)
       }
@@ -443,6 +451,9 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
         }
         if (current.status === 'succeeded')
           return core.ok(current.output ?? null)
+        // 已有明确取消终态，无需依赖事件存储才能交付回执。
+        if (current.status === 'cancelled')
+          return cancelled(undefined, receipt)
         // 任务终态后读取完整失败事件，保留最后一条公开工具错误。
         let lastError: HaiError | undefined
         let after = 0
@@ -459,23 +470,27 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
             break
           after = events.data.at(-1)!.sequence
         }
+        if (lastError?.code === HaiToolsError.CANCELLED.code) {
+          return core.err({
+            ...lastError,
+            ext: { receipt },
+          })
+        }
         if (lastError)
           return core.err(lastError)
-        if (current.status === 'cancelled')
-          return cancelled()
         if (current.failure === 'run-timeout' || current.failure === 'queue-timeout')
           return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'))
         return failed()
       }
       catch (cause) {
         if (input.signal?.aborted)
-          return cancelled(cause)
+          return cancelled(cause, receipt)
         if (signal.aborted)
           return core.err(HaiToolsError.TIMEOUT, toolsRunnerM('tools_timeout'), cause)
         return operationFailed(cause)
       }
       finally {
-        if (signal.aborted && live.has(current.status))
+        if (ownsExecution && signal.aborted && live.has(current.status))
           await requestCancellation(input.scope, receipt.id)
       }
     },

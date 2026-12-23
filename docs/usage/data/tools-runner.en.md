@@ -48,7 +48,7 @@ After acceptance, Runner returns at least a `queued` status and the full receipt
 | `cancelled` | Cancelled while queued or stopped while running; verify business writes that already happened |
 | `unknown` | Runner cannot confirm the outcome; verify business effects before retrying and use [reconciliation](../function/runner.en.md#reconciliation) to release resources |
 
-When `invoke()` receives a cancellation signal during persistence and Runner has accepted the job, the `CANCELLED` error carries `ext.receipt`. Jobs with a service-generated key are cancelled automatically; with a caller-supplied key, check the existing job by key before deciding to `cancel()`.
+After acceptance, pass `error.ext.receipt` from a cancelled `invoke` to `inspect`. With a caller-supplied `idempotencyKey`, abort stops only that caller’s wait. Use `cancel` to stop the shared job. With a generated key, abort also requests job cancellation.
 
 <a id="example-data"></a>
 

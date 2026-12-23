@@ -48,7 +48,7 @@ Tools Runner は独自のテーブルもキャッシュキーも作りません�
 | `cancelled` | 待機中のキャンセル、または実行中の停止。既に行われた業務書き込みは別途確認 |
 | `unknown` | 結果を確認できない。再試行前に業務効果を確認し、[照合](../function/runner.ja.md#reconciliation)で資源を解放する |
 
-`invoke()` が永続化中にキャンセル信号を受け、Runner が受理済みの場合、`CANCELLED` エラーに `ext.receipt` が入ります。サービス生成キーのジョブはキャンセルを試み、呼び出し側のキーなら同キーの状態を確認してから `cancel()` を判断します。
+受理後に `invoke` がキャンセルされた場合は `error.ext.receipt` を `inspect` に渡します。`idempotencyKey` を指定した場合、中断するのはその呼び出しの待機だけです。共有ジョブを止めるには `cancel` を呼びます。キーを省略すると待機中断時にジョブのキャンセルも要求します。
 
 <a id="example-data"></a>
 

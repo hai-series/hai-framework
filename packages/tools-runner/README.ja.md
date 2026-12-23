@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/
 
 ## 機能
 
+冪等キーを指定した場合、待機を中断しても共有ジョブは継続します。受領情報を使って確認または停止します。
+
 | 操作                   | 入口                        | 詳細                                                            |
 | ---------------------- | --------------------------- | --------------------------------------------------------------- |
 | ツールサービスを作成   | `toolsRunner.createService` | [使い方](../../docs/usage/function/tools-runner.ja.md#services) |

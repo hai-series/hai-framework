@@ -193,6 +193,8 @@ tools-runner ハンドラー       ← 一覧、認可、環境を再確認し�
 | `service.invoke(request, context)` | 投入して終了状態まで待つ | `submit` と同じリクエスト | `Promise<HaiResult<RunnerJson>>`。失敗はエラー。受理後のキャンセルは `ext.receipt` 付き | `await service.invoke(request, context)` |
 | `service.close()` | 準備中の投入を中止し、このサービスのハンドラー登録を解除 | 引数なし | `void`。既存ジョブは Runner が管理 | `service.close()` |
 
+受理後に `invoke` がキャンセルされた場合は `error.ext.receipt` を `inspect` に渡します。`idempotencyKey` を指定した場合、中断するのはその呼び出しの待機だけです。共有ジョブを止めるには `cancel` を呼びます。キーを省略すると待機中断時にジョブのキャンセルも要求します。
+
 #### リクエスト、コンテキスト、受領情報
 
 | オブジェクト | 項目 | 意味 |

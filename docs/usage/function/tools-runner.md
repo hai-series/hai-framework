@@ -196,6 +196,8 @@ tools-runner 处理器        ← 复核目录、授权、环境后执行；写�
 | `service.invoke(request, context)` | 提交并等待终态 | 请求与 `submit` 相同 | `Promise<HaiResult<RunnerJson>>`。失败时返回错误；取消且已受理时错误带 `ext.receipt` | `await service.invoke(request, context)` |
 | `service.close()` | 停止准备中的提交并注销本服务的处理器 | 无参数 | `void`。已有任务继续由 Runner 管理 | `service.close()` |
 
+任务受理后，`invoke` 因取消返回的 `error.ext.receipt` 可传给 `inspect`。传入 `idempotencyKey` 时，中止信号只结束本次等待，其他调用方仍可等同一个任务。要停止共享任务，请显式调用 `cancel`。省略键时，中止等待也会请求取消任务。
+
 #### 请求、上下文与回执
 
 | 对象 | 字段 | 说明 |

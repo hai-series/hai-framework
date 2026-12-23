@@ -48,7 +48,7 @@ Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工�
 | `cancelled` | 排队中取消或运行中停止；已发生的业务写入仍需核对 |
 | `unknown` | Runner 无法确认结果；先核对业务效果，再按[核验流程](../function/runner.md#reconciliation)释放资源 |
 
-`invoke()` 在持久化期间收到取消信号且 Runner 已受理时，`CANCELLED` 错误的 `ext.receipt` 给出完整回执。服务生成键的任务会尝试取消；调用方提供键时，可先查同键任务的状态再决定是否 `cancel()`。
+任务受理后，`invoke` 因取消返回的 `error.ext.receipt` 可传给 `inspect`。传入 `idempotencyKey` 时，中止信号只结束本次等待，其他调用方仍可等同一个任务。要停止共享任务，请显式调用 `cancel`。省略键时，中止等待也会请求取消任务。
 
 <a id="example-data"></a>
 
