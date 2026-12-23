@@ -5,12 +5,14 @@
   import { resolve } from '$app/paths'
   import { tick, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
+  import { memberPath, parameterText } from '../../ui-catalog.js'
   import { controlValue, editable, exampleCode, exampleText, exampleValues } from './examples.js'
   import { loadExample } from './loaders.js'
   import { scenarios } from './scenarios.js'
   import Source from './Source.svelte'
 
   const { item, fields }: { item: UiEntry & { entry: string, example: string, image?: string }, fields: UiField[] } = $props()
+  const id = $props.id()
   const name = $derived(item.name)
   const original = untrack(() => exampleValues(item.name))
   const presets = untrack(() => scenarios(item.name, fields, original))
@@ -27,15 +29,6 @@
   let error = $state('')
   let history = $state<string[]>([])
   const controls = $derived(editable(fields, values))
-  const labels: Partial<Record<string, () => string>> = {
-    'resizable': m.ui_resizable,
-    'handlePosition': m.ui_handle_position,
-    'options.lineNumbers': m.ui_line_numbers,
-    'options.minimap': m.ui_minimap,
-    'options.breadcrumbs': m.ui_breadcrumbs,
-    'options.wordWrap': m.ui_word_wrap,
-    'theme': m.ui_editor_theme,
-  }
   const positions: Partial<Record<string, () => string>> = {
     top: m.ui_top,
     center: m.ui_center,
@@ -144,16 +137,21 @@
   }
 </script>
 
+{#snippet caption(key: string)}
+  {@const info = parameterText(name, key)}
+  <span class='flex flex-wrap items-baseline gap-x-1.5' title={info.description}>
+    <span id='{id}-{key}' class='text-sm font-medium'>{info.label}<span class='sr-only'> {info.description}</span></span>
+    <code class='text-xs text-base-content/70'>{key}</code>
+  </span>
+{/snippet}
+
 {#snippet editor(field: UiField)}
   {@const key = field.name}
   {@const value = controlValue(values, field)}
   <label class='control'>
-    <span class='flex flex-wrap items-baseline gap-x-1.5'>
-      {#if labels[key]}<span class='text-sm font-medium'>{labels[key]()}</span>{/if}
-      <code class='text-xs text-base-content/70'>{key}</code>
-    </span>
+    {@render caption(key)}
     {#if field.choices}
-      <select class='select select-sm' aria-label={key} value={String(value)}
+      <select class='select select-sm' aria-label={key} aria-describedby='{id}-{key}' value={String(value)}
               onchange={event => update(key, field.choices?.find(choice => String(choice) === event.currentTarget.value))}>
         {#if !field.required && field.initial === undefined}<option value=''>—</option>{/if}
         {#each field.choices as choice (choice)}
@@ -169,7 +167,7 @@
         {/each}
       </select>
     {:else if field.type === 'DateValue'}
-      <input class='input input-sm' type='date' aria-label={key} value={String(value)}
+      <input class='input input-sm' type='date' aria-label={key} aria-describedby='{id}-{key}' value={String(value)}
              min={key !== 'minValue'
                ? String(values.minValue ?? '')
                : undefined}
@@ -181,17 +179,17 @@
                  update(key, event.currentTarget.value || undefined)
              }} />
     {:else if field.kind === 'boolean'}
-      <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} checked={Boolean(value)} onchange={event => update(key, event.currentTarget.checked)} />
+      <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} aria-describedby='{id}-{key}' checked={Boolean(value)} onchange={event => update(key, event.currentTarget.checked)} />
     {:else if typeof value === 'object'}
-      <textarea class='textarea mt-1 h-32 w-full font-mono text-xs' aria-label={key} value={JSON.stringify(value, null, 2)}
+      <textarea class='textarea mt-1 h-32 w-full font-mono text-xs' aria-label={key} aria-describedby='{id}-{key}' value={JSON.stringify(value, null, 2)}
                 onchange={event => setJson(field, event.currentTarget.value)}></textarea>
       {#if error === key}<small class='text-error' role='alert'>{m.ui_invalid()}</small>{/if}
     {:else if field.kind === 'number' || typeof value === 'number'}
-      <input class='input input-sm' aria-label={key} type='number' value={value} oninput={event => update(key, event.currentTarget.value === ''
+      <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' type='number' value={value} oninput={event => update(key, event.currentTarget.value === ''
         ? undefined
         : event.currentTarget.valueAsNumber)} />
     {:else}
-      <input class='input input-sm' aria-label={key} value={String(value)} oninput={event => update(key, event.currentTarget.value)} />
+      <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' value={String(value)} oninput={event => update(key, event.currentTarget.value)} />
     {/if}
   </label>
 {/snippet}
@@ -260,7 +258,7 @@
           : m.ui_props()}</h2>
         <div class='controls'>
           {#if text}
-            <label class='control'><span class='font-mono text-xs'>{text.key}</span><input class='input input-sm' aria-label={text.key} bind:value={content} /></label>
+            <label class='control'>{@render caption(text.key)}<input class='input input-sm' aria-label={text.key} aria-describedby='{id}-{text.key}' bind:value={content} /></label>
           {/if}
           {#each controls.slice(0, 7) as field (field.name)}{@render editor(field)}{/each}
         </div>
@@ -308,10 +306,12 @@
         <thead class='bg-base-200'><tr><th>{m.ui_props()}</th><th>{m.ui_type()}</th><th>{m.ui_default()}</th></tr></thead>
         <tbody>
           {#each fields as field (field.name)}
+            {@const info = parameterText(name, field.name)}
             {@const key = fieldControl(field)}
             {@const scene = fieldPreset(field.name)}
             <tr>
               <td>
+                <div class='font-medium'>{info.label}</div>
                 {#if key}
                   <button type='button' class='inline-flex cursor-pointer items-center gap-1 text-primary hover:underline'
                           aria-label={m.ui_edit_prop({ name: field.name })} onclick={() => edit(key)}>
@@ -341,13 +341,21 @@
                   </div>
                 {/if}
                 {#if field.required}<div class='text-xs text-primary'>{m.ui_required()}</div>{/if}
+                <p class='mt-1 text-sm text-base-content/75'>{info.description}</p>
               </td>
               <td>
                 <code>{field.type}</code>
                 {#if field.choices}<div class='mt-1 text-xs opacity-65'>{field.choices.join(' · ')}</div>{/if}
                 {#if field.fields?.length}
                   <details><summary class='cursor-pointer text-primary'>{m.ui_props()} ({field.fields.length})</summary>
-                    {#each field.fields as member (member)}<div class='mt-1 font-mono text-xs'>{member}</div>{/each}
+                    {#each field.fields as member (member)}
+                      {@const child = parameterText(name, memberPath(field.name, member))}
+                      <div class='mt-2'>
+                        <span class='me-1 font-medium'>{child.label}</span>
+                        <code>{member}</code>
+                        <p class='text-sm text-base-content/75'>{child.description}</p>
+                      </div>
+                    {/each}
                   </details>
                 {/if}
               </td>
@@ -377,9 +385,11 @@
     max-height: 42rem; overflow: auto;
   }
   .controls { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
-  .control { display: flex; flex-direction: column; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
+  .control { display: grid; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
+  /* 长译名换行时，同一行的控件仍共用输入框起点。 */
+  .control:not(:has(textarea)) { grid-row: span 2; grid-template-rows: subgrid; align-items: start; }
   .control :is(.input,.select) { width: 100%; }
-  .control .toggle { margin-top: .3rem; }
+  .control .toggle { margin-top: .3rem; justify-self: start; }
   .control:has(textarea) { grid-column: 1 / -1; }
   @media (max-width: 520px) {
     .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }

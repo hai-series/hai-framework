@@ -1643,6 +1643,8 @@ import { ui } from '@h-ai/ui'
 
 [UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/)
 
+各パラメーターには、ページの言語に合わせた名前とコード上の名前が並びます。設定一覧で各項目の用途を確認できます。オブジェクトを展開すると、子項目の説明も読めます。
+
 表示例を選ぶか、設定一覧で調整アイコンの付いた項目をクリックすると、プレビューとコードが連動します。テーマの変更はこのブラウザーの UI カタログだけに適用され、個別にリセットできます。
 
 `SplitPane`、`MasterDetail`、`SettingsLayout`、分割表示の `AuthShell` では、次の 2 つのオプションが使えます。`handlePosition` は `top`、`center`（既定）、`bottom`、`hidden` から選べます。ハンドルを隠しても幅を調整でき、閉じた列には復元用の矢印が残ります。`resizable` の既定値は `true` です。`false` にするとドラッグ、キー操作による幅調整とダブルクリックによるリセットが無効になります。折りたたみと狭い画面での表示は変わりません。

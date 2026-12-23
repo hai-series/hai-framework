@@ -1959,7 +1959,7 @@ import { ui } from '@h-ai/ui'
 
 ## UI 组件
 
-在组件页调整参数、查看事件和完整配置。布局示例覆盖认证、后台、设置、移动端、列表详情和门户。
+在组件页调整参数、查看事件和完整配置。参数名称随页面语言切换，旁边保留代码名。完整配置会解释各参数的用途，展开对象可查看子字段说明。布局示例覆盖认证、后台、设置、移动端、列表详情和门户。
 
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 

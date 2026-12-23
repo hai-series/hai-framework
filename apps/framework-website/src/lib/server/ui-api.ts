@@ -104,7 +104,9 @@ function inspect() {
         const shape = checker.getIndexTypeOfType(type, ts.IndexKind.Number) ?? type
         const fields = kind === 'object' && !shape.isUnion() && !shape.getCallSignatures().length
           && !checker.isArrayType(shape) && !(shape.flags & ts.TypeFlags.StringLike)
-          ? shape.getProperties().filter(field => !field.name.startsWith('__')).map((field) => {
+          // DOM 引用与数字等内建类型的原型成员不是组件配置项。
+          ? shape.getProperties().filter(field => !field.name.startsWith('__')
+            && !field.declarations?.every(declaration => program.isSourceFileDefaultLibrary(declaration.getSourceFile()))).map((field) => {
               const member = checker.getTypeOfSymbolAtLocation(field, node)
               return `${field.name}${field.flags & ts.SymbolFlags.Optional
                 ? '?'

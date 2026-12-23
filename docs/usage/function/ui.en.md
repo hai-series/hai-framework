@@ -1637,6 +1637,8 @@ Edit props, inspect events and view the full configuration. Layout examples cove
 
 [UI components](https://framework.hai-infra.com/ui/en/) · [Layouts](https://framework.hai-infra.com/ui/en/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/en/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/en/page-layout/)
 
+Each parameter shows a localized label alongside its code name. The full configuration table explains what each parameter does. Expand an object to read about its fields.
+
 Choose an example or click a parameter with the controls icon in the full configuration table. The preview and code update together. Theme overrides apply only to this browser’s UI catalog and can be reset separately.
 
 `SplitPane`, `MasterDetail`, `SettingsLayout`, and `AuthShell` in split mode share two options. Set `handlePosition` to `top`, `center` (default), `bottom`, or `hidden`. Hiding the handle still allows resizing and keeps a restore arrow for a collapsed pane. `resizable` defaults to `true`. Set it to `false` to disable dragging, keyboard resizing, and double-click reset. Collapse and narrow layouts still work.

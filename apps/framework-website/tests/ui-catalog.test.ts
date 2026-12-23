@@ -7,6 +7,7 @@ import { docLocales, siteLocale } from '../src/lib/doc-links.js'
 import { searchIndex } from '../src/lib/server/docs.js'
 import { uiApi } from '../src/lib/server/ui-api.js'
 import { uiCatalog } from '../src/lib/server/ui-catalog.js'
+import { memberPath, parameterText } from '../src/lib/ui-catalog.js'
 
 describe('官网 UI 组件目录', () => {
   let publicNames: string[]
@@ -45,6 +46,31 @@ describe('官网 UI 组件目录', () => {
       expect(code).not.toContain('<example>')
       expect(() => compile(code, { generate: false }), name).not.toThrow()
     }
+  })
+  it.each(docLocales)('%s 的控件、完整配置和子字段均有名称及说明', (locale) => {
+    const missing: string[] = []
+    for (const [name, { fields }] of uiApi()) {
+      const paths = new Set(fields.map(field => field.name))
+      for (const field of fields) {
+        for (const member of field.fields ?? [])
+          paths.add(memberPath(field.name, member))
+      }
+      for (const control of editable(fields, exampleValues(name)))
+        paths.add(control.name)
+      const text = exampleText(name, fields)
+      if (text)
+        paths.add(text.key)
+      for (const path of paths) {
+        const { label, description } = parameterText(name, path, locale)
+        if (!label.trim() || !description.trim() || label === path || description === label || description === path
+          || (locale !== 'en-US' && !/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u.test(description))) {
+          missing.push(`${name}.${path}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+    expect(parameterText('SplitPane', 'width', locale).description).not.toBe(parameterText('Modal', 'width', locale).description)
+    expect(uiApi().get('Input')?.fields.find(field => field.name === 'inputRef')?.fields ?? []).toHaveLength(0)
   })
   it('从声明和实际解构读取选项、默认值、绑定、回调和插槽', () => {
     const button = uiApi().get('Button')?.fields

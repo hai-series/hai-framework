@@ -58,6 +58,44 @@ test('组件目录显示本地名称和代码名，桌面和手机均可按当�
   }
 })
 
+test('预览和完整配置按组件解释参数，三种语言共用代码名', async ({ page }) => {
+  for (const [locale, width, children, title, wrap] of [
+    ['', '首栏宽度', '右栏内容', '工作区标题', '自动换行'],
+    [
+      'en/',
+      'First pane width',
+      'Second pane content',
+      'Workspace title',
+      'Word wrap',
+    ],
+    [
+      'ja/',
+      '先頭ペインの幅',
+      '第2ペインの内容',
+      'ワークスペースのタイトル',
+      '折り返し',
+    ],
+  ]) {
+    await page.goto(`/ui/${locale}split-pane/`)
+    const control = (key: string) => page.locator('.control').filter({
+      has: page.getByLabel(key, { exact: true }),
+    })
+    await expect(control('width')).toContainText(width)
+    await expect(control('width').getByRole('spinbutton')).toHaveAccessibleDescription(new RegExp(width))
+    await expect(control('children')).toContainText(children)
+    await expect(page.locator('#api tr').filter({ hasText: 'bind:width' })).toContainText(width)
+    await page.goto(`/ui/${locale}code-workspace/`)
+    await expect(control('label')).toContainText(title)
+    await expect(control('options.wordWrap')).toContainText(wrap)
+    const options = page.locator('#api tr').filter({ hasText: 'CodeWorkspaceDisplay' })
+    await options.locator('summary').click()
+    await expect(options).toContainText(wrap)
+    await page.setViewportSize({ width: 375, height: 812 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await page.setViewportSize({ width: 1280, height: 900 })
+  }
+})
+
 test('分栏支持指针、键盘、分别收起两侧和恢复草稿', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.goto('/ui/layouts/#auth')
