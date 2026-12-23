@@ -10,6 +10,8 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 
+分栏布局可用 `handlePosition` 设置手柄位置，用 `resizable={false}` 固定宽度。
+
 ## 快速开始
 
 在使用本模块的项目中安装。

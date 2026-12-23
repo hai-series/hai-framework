@@ -11,7 +11,7 @@
   ```
 -->
 <script lang='ts'>
-  import type { Snippet } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import type { DataAttributes } from '../../types.js'
   import { tick } from 'svelte'
   import { uiM } from '../../messages.js'
@@ -23,6 +23,8 @@
     detail,
     empty,
     active = $bindable(false),
+    handlePosition = 'center',
+    resizable = true,
     onback,
     class: className,
     ...restProps
@@ -31,6 +33,10 @@
     detail: Snippet
     empty?: Snippet
     active?: boolean
+    /** 是否允许手动调节分栏宽度。 */
+    resizable?: boolean
+    /** 大屏分栏的收起按钮位置，不影响窄屏返回操作。 */
+    handlePosition?: ComponentProps<typeof SplitPane>['handlePosition']
     onback?: () => void
     class?: string
   } = $props()
@@ -61,7 +67,7 @@
 
 <div {...dataAttributes} bind:clientWidth={width}
      class={cn('grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-box border border-base-content/10 bg-base-100', className)}>
-  <SplitPane minFirst={224} minSecond={288} compact={active ? 'second' : 'first'}>
+  <SplitPane minFirst={224} minSecond={288} {handlePosition} {resizable} compact={active ? 'second' : 'first'}>
     {#snippet first()}
       <div bind:this={listPanel} data-master-list hidden={narrow && active}
            class='min-h-0 min-w-0 flex-1 overflow-auto'

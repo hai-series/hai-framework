@@ -1226,7 +1226,7 @@ Show order events in sequence. Mark completed milestones with `completed` and de
 
 #### MasterDetail
 
-Set `active` while the current record is in the results. Below 680 px of container width the panes appear one at a time. Back calls `onback`. Set a height for independent scrolling. Clear the current key if filtering removes the record. The list stays mounted when the detail closes.
+Set `active` while the current record is in the results. Below 680 px of container width the panes appear one at a time. Back calls `onback`. Set a height for independent scrolling. Clear the current key if filtering removes the record. The list stays mounted when the detail closes. In a split layout, set `handlePosition` to place the handle or `resizable={false}` to disable manual resizing.
 
 ![MasterDetail List and detail](../images/ui-component-masterdetail.png)
 
@@ -1237,7 +1237,7 @@ Set `active` while the current record is in the results. Below 680 px of contain
   let file = $state(files[0])
 </script>
 
-<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+<MasterDetail resizable={false} active={!!file} onback={() => file = ''} class='h-48'>
   {#snippet list()}
     {#each files as name (name)}
       <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
@@ -1476,7 +1476,7 @@ Offer application languages in a toolbar. The host supplies `locale` and applies
 
 #### SettingsLayout
 
-Arrange a settings page with a title, section navigation, and content. Supply the host’s `sections`, update `activeSection` through `setSection`, and render the active section in the body.
+Arrange a settings page with a title, section navigation, and content. Supply the host’s `sections`, update `activeSection` through `setSection`, and render the active section in the body. In a split layout, set `handlePosition` to place the handle or `resizable={false}` to disable manual resizing.
 
 ![SettingsLayout Preview](../images/ui-component-settingslayout.png)
 
@@ -1560,7 +1560,9 @@ Supply header, children and footer independently. Use mobile for the app shell a
 
 #### SplitPane
 
-Drag or use arrow keys to resize and double-click to reset. Collapse either pane without losing its state.
+Drag or use arrow keys to resize and double-click to reset. Collapse either pane without losing its state. Set `handlePosition` to `top`, `center` (default), `bottom`, or `hidden`. Hiding the handle still allows resizing and keeps a restore arrow for a collapsed pane. `resizable` defaults to `true`. Set it to `false` to disable dragging, keyboard resizing, and double-click reset. Collapse and narrow layouts still work.
+
+![SplitPane Preview](../images/ui-component-splitpane.png)
 
 ```svelte
 <script lang='ts'>
@@ -1570,7 +1572,7 @@ Drag or use arrow keys to resize and double-click to reset. Collapse either pane
   let collapsed = $state<'none' | 'first' | 'second'>('none')
 </script>
 
-<SplitPane bind:width bind:collapsed minFirst={180} minSecond={320} breakpoint={680}>
+<SplitPane bind:width bind:collapsed handlePosition='top' minFirst={180} minSecond={320} breakpoint={680}>
   {#snippet first()}<aside>Navigation</aside>{/snippet}
   <section>Workspace</section>
 </SplitPane>
@@ -1616,7 +1618,7 @@ In the [interactive example](https://framework.hai-infra.com/ui/en/auth-panel/),
 
 #### AuthShell
 
-Wrap an authentication form in a branded split layout or centered card, with `submitLogin` supplied by the app to handle sign-in.
+Wrap an authentication form in a branded split layout or centered card, with `submitLogin` supplied by the app to handle sign-in. In a split layout, set `handlePosition` to place the handle or `resizable={false}` to disable manual resizing.
 
 ![AuthShell Preview](../images/ui-component-authshell.png)
 
@@ -2098,6 +2100,8 @@ Preview and edit a selected artifact. Supply the artifact list and the host’s 
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+Open files, search for `pageSize`, and choose Code review to inspect the selected range. Adjust `theme` and `options` to try editor colors, line numbers, the minimap, breadcrumbs, and word wrap.
 
 Pass a `CodeWorkspaceSearchHit` to `target` with `node`, `ancestors` and `range` to navigate externally. Use a new object for repeated requests and keep `source` stable. An initial target takes precedence over `initialFile`. A version mismatch skips the obsolete range. `onlocationchange(file, range)` reports the active file and range, with `null` for a cleared selection. Closing all tabs also sets the file to `null`.
 

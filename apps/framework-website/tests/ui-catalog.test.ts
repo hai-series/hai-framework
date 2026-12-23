@@ -1,22 +1,37 @@
 import { compile } from 'svelte/compiler'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createProject } from '../src/lib/components/ui/code-project.js'
 import { editable, exampleCode, exampleText, exampleValues } from '../src/lib/components/ui/examples.js'
+import { scenarios } from '../src/lib/components/ui/scenarios.js'
 import { docLocales, siteLocale } from '../src/lib/doc-links.js'
 import { searchIndex } from '../src/lib/server/docs.js'
 import { uiApi } from '../src/lib/server/ui-api.js'
 import { uiCatalog } from '../src/lib/server/ui-catalog.js'
 
 describe('官网 UI 组件目录', () => {
+  let publicNames: string[]
+  beforeAll(() => {
+    // 解析整包声明是三种语言共用的准备工作，单独计时。
+    publicNames = Array.from(uiApi().keys()).sort()
+  })
+
   it.each(docLocales)('%s 的名称与公开组件逐个对应，每个地址都进入搜索', async (locale) => {
     const entries = uiCatalog(locale)
-    expect(entries.map(entry => entry.name).sort()).toEqual([
-      ...uiApi().keys(),
-    ].sort())
+    expect(entries.map(entry => entry.name).sort()).toEqual(publicNames)
     expect(new Set(entries.map(item => item.slug)).size).toBe(entries.length)
     const links = (await searchIndex('', locale)).filter(link => link.href.startsWith('/ui/'))
     expect(links).toHaveLength(entries.length)
-    for (const item of links)
+    for (const item of links) {
       expect(siteLocale(item.href, '')).toBe(locale)
+      if (locale !== 'en-US')
+        expect(item.title, item.href).toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u)
+    }
+    const avatar = links.find(link => link.href.endsWith('/avatar/'))
+    expect(avatar?.title).toBe({
+      'zh-CN': 'UI · Avatar · 头像',
+      'en-US': 'UI · Avatar',
+      'ja-JP': 'UI · Avatar · アバター',
+    }[locale])
   })
   it('所有组件的当前用法均可通过 Svelte 编译，文本值不会变成标签', () => {
     for (const [name, api] of uiApi()) {
@@ -43,4 +58,56 @@ describe('官网 UI 组件目录', () => {
     expect(uiApi().get('SplitPane')?.fields).toContainEqual(expect.objectContaining({ name: 'collapsed', binding: true, initial: '\'none\'' }))
     expect(uiApi().get('DataTable')?.fields).toContainEqual(expect.objectContaining({ name: 'columns', required: true }))
   })
+  it('各场景只使用公开参数，示例代码可编译，布尔值和数字保持原类型', () => {
+    for (const [name, { fields }] of uiApi()) {
+      const base = exampleValues(name)
+      const presets = scenarios(name, fields, base)
+      expect(presets.length, name).toBeGreaterThan(0)
+      for (const preset of presets) {
+        const context = `${name} / ${preset.label}`
+        for (const [key, value] of Object.entries(preset.props)) {
+          const field = fields.find(field => field.name === key)
+          expect(field, `${context} / ${key}`).toBeDefined()
+          if (field?.choices)
+            expect(field.choices, context).toContain(value)
+        }
+        const code = exampleCode(name, fields, {
+          ...base,
+          ...preset.props,
+        }, preset.content ?? '')
+        expect(() => compile(code, { generate: false }), context).not.toThrow()
+      }
+    }
+  })
+  it('演示数据源按文件名和内容搜索，返回可定位到原文的范围', async () => {
+    const { source, target } = createProject('note')
+    const signal = new AbortController().signal
+    const files = await source.search!({ mode: 'files', query: 'INDEX.TS' }, signal)
+    expect(files.hits[0].ancestors?.[0].name).toBe('src')
+    const content = await source.search!({ mode: 'content', query: 'pageSize' }, signal)
+    expect(content.hits[0]).toMatchObject(target)
+    expect(new Set(content.hits.map(hit => hit.node.id)).size).toBe(3)
+    for (const hit of content.hits) {
+      const file = await source.readFile(hit.node, signal)
+      const range = hit.range!
+      expect(file.text.split('\n')[range.startLine - 1].slice(range.startColumn - 1, range.endColumn - 1)).toBe('pageSize')
+    }
+  })
+})
+
+it('演示区可调编辑器显示选项、卡片阴影和表单提示，不开放宿主行为', () => {
+  const keys = (name: string) => editable(uiApi().get(name)!.fields, exampleValues(name)).map(field => field.name)
+  expect(keys('CodeWorkspace')).toEqual(expect.arrayContaining([
+    'theme',
+    'options.lineNumbers',
+    'options.wordWrap',
+    'options.minimap',
+    'options.breadcrumbs',
+  ]))
+  expect(keys('Card')).toContain('shadow')
+  expect(keys('Input')).toContain('error')
+  expect(keys('Calendar')).toContain('minValue')
+  expect(keys('AiDocumentEditor')).not.toContain('allowUnsafeCodePreview')
+  expect(keys('DataTable')).not.toContain('preferencesKey')
+  expect(keys('AuthPanel')).not.toContain('actions')
 })

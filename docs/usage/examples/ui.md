@@ -1226,7 +1226,7 @@
 
 #### MasterDetail
 
-用 `active` 表示当前记录仍在结果中。容器宽度小于 680 px 时一次显示一栏，返回时触发 `onback`。固定容器高度可让两栏分别滚动。筛选后当前记录消失时清空其键，详情会卸载，列表保持挂载。
+用 `active` 表示当前记录仍在结果中。容器宽度小于 680 px 时一次显示一栏，返回时触发 `onback`。固定容器高度可让两栏分别滚动。筛选后当前记录消失时清空其键，详情会卸载，列表保持挂载。分栏时可用 `handlePosition` 调整手柄位置，`resizable={false}` 禁止手动调宽。
 
 ![MasterDetail 主从分栏](../images/ui-component-masterdetail.png)
 
@@ -1237,7 +1237,7 @@
   let file = $state(files[0])
 </script>
 
-<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+<MasterDetail resizable={false} active={!!file} onback={() => file = ''} class='h-48'>
   {#snippet list()}
     {#each files as name (name)}
       <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
@@ -1476,7 +1476,7 @@
 
 #### SettingsLayout
 
-给设置页加标题、栏目导航和正文。把宿主的 `sections` 传给导航，`setSection` 更新 `activeSection` 后在正文展示对应设置。
+给设置页加标题、栏目导航和正文。把宿主的 `sections` 传给导航，`setSection` 更新 `activeSection` 后在正文展示对应设置。分栏时可用 `handlePosition` 调整手柄位置，`resizable={false}` 禁止手动调宽。
 
 ![SettingsLayout 示例截图](../images/ui-component-settingslayout.png)
 
@@ -1560,7 +1560,9 @@
 
 #### SplitPane
 
-拖动分隔条或用左右键调整宽度，双击恢复。两栏可分别收起，再次展开时保留内容。
+拖动分隔条或用左右键调整宽度，双击恢复。两栏可分别收起，再次展开时保留内容。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
+
+![SplitPane 示例截图](../images/ui-component-splitpane.png)
 
 ```svelte
 <script lang='ts'>
@@ -1570,7 +1572,7 @@
   let collapsed = $state<'none' | 'first' | 'second'>('none')
 </script>
 
-<SplitPane bind:width bind:collapsed minFirst={180} minSecond={320} breakpoint={680}>
+<SplitPane bind:width bind:collapsed handlePosition='top' minFirst={180} minSecond={320} breakpoint={680}>
   {#snippet first()}<aside>导航</aside>{/snippet}
   <section>工作区</section>
 </SplitPane>
@@ -1616,7 +1618,7 @@
 
 #### AuthShell
 
-用品牌分栏或居中卡片包裹认证表单，示例中的 `submitLogin` 是宿主提供的登录提交回调。
+用品牌分栏或居中卡片包裹认证表单，示例中的 `submitLogin` 是宿主提供的登录提交回调。分栏时可用 `handlePosition` 调整手柄位置，`resizable={false}` 禁止手动调宽。
 
 ![AuthShell 示例截图](../images/ui-component-authshell.png)
 
@@ -2098,6 +2100,8 @@
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+在文件树中切换标签，搜索 `pageSize`，再用「批注定位」查看选区。通过 `theme` 和 `options` 调整编辑器配色、行号、缩略图、面包屑与自动换行。
 
 将 `CodeWorkspaceSearchHit` 传给 `target`，用 `node`、`ancestors`、`range` 从外部打开文件并定位。重复定位传入新对象，保持 `source` 稳定。首次传入 `target` 优先于 `initialFile`。版本不一致时跳过旧范围。`onlocationchange(file, range)` 回传活动文件和范围，取消选区时范围为 `null`。关闭全部标签时文件也为 `null`。
 

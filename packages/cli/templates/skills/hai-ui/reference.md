@@ -263,7 +263,7 @@ const p = ui.usePlatform()
 | `DataTable`  | `data`, `columns`, `keyField`, `selection`, `selectedKeys`, `isRowSelectable`, `preferencesKey`, `sortKey`, `sortDir`, `onsort`, snippet slots | `sortable` 开启表头排序。指定稳定的 `preferencesKey` 可记住列设置与排序。 |
 | `Combobox` | `options`, `value`, `multiple`, `option`, `summary`, `maxVisibleTags`, `onchange` | 自定义选项和多选摘要，折叠标签时仍可清空 |
 | `TableToolbar` / `FilterBar` | `filterSummary`, `resultCount` | 展示已提交的来源、条件和结果数 |
-| `MasterDetail` | `list`, `detail`, `empty`, `active`, `onback` | 窄容器单栏导航，返回后保留列表位置 |
+| `MasterDetail` | `list`, `detail`, `empty`, `active`, `onback`, `handlePosition`, `resizable` | 窄容器单栏导航，返回后保留列表位置 |
 | `TreeView` | `nodes`, `searchable`, `query`, `expanded`, `selected`, `item`, `onselect` | 搜索保留祖先，父节点也可选 |
 | `Steps` | `items`, `current`, `selected`, `clickable`, `onchange` | 执行位置独立于查看位置，单项支持 status、description、disabled |
 | `LogViewer` | `entries`, `query`, `level`, `follow`, `state`, `onretry` | 筛选纯文本日志、跟随末尾、定位最近错误 |
@@ -722,6 +722,8 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 | 门户 | `PageLayout` 以 header、children、footer 组合页面，正文按需嵌入分栏。 |
 
 `SplitPane` 可嵌套。首栏默认占可用宽度的 32%，或用 `bind:width` 指定像素。`minFirst`、`minSecond` 限制两栏宽度。`bind:collapsed` 取 `none`、`first`、`second`，隐藏后内容仍挂载。容器低于 breakpoint（默认 680px）或放不下两栏时改用 compact 的 stack、first、second 或 inline。inline 适合由宿主管理移动抽屉。拖动和方向键调整，Home/End 到边界，双击重置。宽度不自动持久化。
+
+`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
 
 ## 配置驱动认证页面
 

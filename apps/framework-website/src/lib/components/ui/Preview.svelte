@@ -1,14 +1,17 @@
 <script lang='ts'>
+  import type { CodeWorkspaceActionContext, CodeWorkspaceInspectorContext } from '@h-ai/ui/components/scenes/code/index'
   import type { Component } from 'svelte'
   import type { UiField } from '../../ui-catalog.js'
   import type { Values } from './examples.js'
   import { core } from '@h-ai/core'
-  import { SplitPane } from '@h-ai/ui/components/compounds/index'
+  import { FormField, SplitPane } from '@h-ai/ui/components/compounds/index'
   import { Button, Input } from '@h-ai/ui/components/primitives/index'
   import { MetricCard } from '@h-ai/ui/components/scenes/charts/index'
+  import { parseDate } from '@internationalized/date'
   import { onDestroy, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
   import { demoActions, demoConfig } from './auth-demo.js'
+  import { createProject } from './code-project.js'
 
   import CredentialProgressExample from './CredentialProgressExample.svelte'
   import CredentialTableExample from './CredentialTableExample.svelte'
@@ -28,7 +31,15 @@
   const body = m.ui_design_text()
   const guide = untrack(() => name === 'GuideHost'
     ? ui?.createGuide({
-      tours: [],
+      tours: [
+        {
+          id: 'demo',
+          title,
+          steps: [
+            { target: 'ui-help', title, description: body },
+          ],
+        },
+      ],
       persistence: 'memory',
       articles: [
         { id: 'demo', title, content: body },
@@ -56,6 +67,13 @@
       update('active', false)
     if (event === 'onback' || event === 'onhome' || event === 'onsubmit')
       return
+    if (event === 'onselectionchange' && Array.isArray(payload))
+      update('selectedKeys', payload)
+    if (event === 'onchange' && (name === 'Calendar' || name === 'DatePicker')) {
+      update('value', payload
+        ? String(payload)
+        : undefined)
+    }
     if (event === 'oninput' && payload instanceof Event && name === 'Input' && payload.target instanceof HTMLInputElement && payload.target.type !== 'password')
       update('value', payload.target.value)
     if (event === 'onchange' || event === 'onselect') {
@@ -76,6 +94,11 @@
         Range: 'value',
         Rating: 'value',
         Combobox: 'value',
+        Accordion: 'value',
+        TreeView: 'selected',
+        ArtifactWorkspace: 'selectedId',
+        CronExpressionBuilder: 'value',
+        ScheduleInput: 'value',
         ThemeColorPicker: 'value',
       }
       if (keys[name] && !(payload instanceof Event))
@@ -116,7 +139,10 @@
     }),
     addMessage: async () => core.ok({ ...record, attachments: [] }),
   }
-  const file = { kind: 'file', id: 'hello', name: 'hello.ts' }
+  // 改显示选项时保持数据源身份，保留用户打开的标签页。
+  const project = untrack(() => name === 'CodeWorkspace'
+    ? createProject(m.ui_code_note())
+    : undefined)
   const local: Record<string, Values> = {
     AuthPanel: {
       actions,
@@ -135,6 +161,22 @@
       },
     },
     GuideHost: { guide },
+    SettingsModal: {
+      onthemechange: (theme: string) => {
+        update('currentTheme', theme)
+        report('onthemechange')
+      },
+      onlanguagechange: (language: string) => {
+        update('currentLanguage', language)
+        report('onlanguagechange')
+      },
+    },
+    SensitiveOperationsForm: {
+      onsubmit: async () => {
+        report('onsubmit')
+        return core.ok(undefined)
+      },
+    },
     FeedbackList: { actions: feedback },
     FeedbackDetail: { actions: feedback },
     FeedbackForm: {
@@ -149,30 +191,23 @@
         return core.ok(record)
       },
     },
-    CodeWorkspace: {
-      source: {
-        listChildren: () => [file],
-        readFile: () => ({ text: 'export const hello = "hai"', language: 'typescript' }),
-      },
-      initialFile: file,
-    },
     ToolWorkspace: {
       onrun: async () => {
         report('onrun')
-        return {
-          content: [
-            { type: 'text', text: body },
-          ],
-        }
+        return { id: 'demo', status: 'succeeded', result: body }
       },
     },
     ArtifactWorkspace: {
-      onread: async () => ({
-        id: '1',
-        title,
+      onread: async (id: string) => ({
+        id,
+        title: id === '2'
+          ? m.ui_team()
+          : title,
         kind: 'markdown',
         version: 1,
-        content: body,
+        content: id === '2'
+          ? m.ui_team_text()
+          : body,
       }),
     },
     CrudPage: {
@@ -225,11 +260,17 @@
       Object.assign(props, { header: first, footer: last })
     if (name === 'MasterDetail')
       Object.assign(props, { list, detail: block })
-    return {
-      ...props,
-      ...local[name],
-      ...values,
+    if (name === 'PermGuard')
+      props.fallback = denied
+    if (name === 'DataTable' || name === 'CrudPage')
+      props.onselectionchange = (keys: unknown) => handle('onselectionchange', keys)
+    Object.assign(props, local[name], values)
+    for (const field of fields) {
+      const value = values[field.name]
+      if (field.type === 'DateValue' && typeof value === 'string')
+        props[field.name] = parseDate(value)
     }
+    return props
   })
 
   function splitWidth() {
@@ -273,17 +314,38 @@
   }
 </script>
 
+{#snippet inspector({ file, selection, reveal }: CodeWorkspaceInspectorContext)}
+  <div class='space-y-3 p-3 text-sm'>
+    <strong>{file.node.name}</strong>
+    {#each file.annotations ?? [] as note (note)}
+      <button class='block cursor-pointer text-start text-primary hover:underline' type='button' onclick={() => reveal(note.range)}>{note.label}</button>
+    {/each}
+    {#if selection}<pre class='whitespace-pre-wrap break-all'>{selection.text}</pre>{/if}
+  </div>
+{/snippet}
+{#snippet selectionActions({ openInspector }: CodeWorkspaceActionContext)}
+  <button type='button' class='btn btn-xs' onclick={openInspector}>{m.ui_file_inspector()}</button>
+{/snippet}
+
+{#snippet denied()}<span class='text-sm text-base-content/65'>{m.ui_access_denied()}</span>{/snippet}
 {#snippet first()}<div class='flex flex-1 items-center bg-base-200 p-5 font-semibold'>{title}</div>{/snippet}
 {#snippet last()}<div class='border-t border-base-300 p-4 text-sm'>© hai / studio</div>{/snippet}
 {#snippet trigger()}<span class='btn btn-sm'>{m.ui_open()}</span>{/snippet}
-{#snippet list()}<Button onclick={() => update('active', true)}>{m.ui_design()}</Button>{/snippet}
+{#snippet list()}<div class='p-4'><Button onclick={() => update('active', true)}>{m.ui_design()}</Button></div>{/snippet}
 {#snippet block()}
   {#if name === 'IconButton'}
     <span class='icon-[tabler--settings] size-5' title={content}></span>
-  {:else if name === 'FormField' || name === 'Form' || name === 'FormLayout'}
+  {:else if name === 'FormLayout'}
+    <FormField label={m.ui_name()}><Input placeholder={content} /></FormField>
+    <FormField label={m.ui_account()}><Input placeholder='Yuki' /></FormField>
+  {:else if name === 'FormField' || name === 'Form'}
     <Input placeholder={content} />
   {:else if name === 'DashboardGrid' || name === 'ReportCard'}
     <MetricCard title={content} value={28} />
+    {#if name === 'DashboardGrid'}
+      <MetricCard title={m.ui_tasks()} value={12} />
+      <MetricCard title={m.ui_members()} value={6} />
+    {/if}
   {:else if name === 'AuthShell'}
     <div class='space-y-4'><Input placeholder={m.ui_name()} /><Button variant='primary'>{content}</Button></div>
   {:else if name === 'Dropdown' || name === 'Tooltip'}
@@ -303,6 +365,7 @@
 <div class='demo-host' data-preview={name} class:wide={[
   'SplitPane',
   'SettingsLayout',
+  'FormLayout',
   'WorkspaceLayout',
   'MasterDetail',
   'AuthShell',
@@ -330,9 +393,15 @@
     'MessageContainer',
     'MessageBoxContainer',
   ].includes(name)}
-    <Button variant='primary' onclick={launch}>{m.ui_open()}</Button>
+    <Button data-guide={guide ? 'ui-help' : undefined} variant='primary' onclick={launch}>{m.ui_open()}</Button>
   {/if}
-  {#if name === 'SplitPane'}
+  {#if project}
+    <!-- 单独传入稳定的 source，避免解构整个参数对象时重置文件树和标签页。 -->
+    <Demo source={project.source} initialFile={project.initialFile} initialAncestors={project.initialAncestors}
+          target={values.target} options={values.options} theme={values.theme} height={values.height} label={values.label}
+          inspector={values.target ? inspector : undefined} selectionActions={values.target ? selectionActions : undefined}
+          onlocationchange={() => report('onlocationchange')} />
+  {:else if name === 'SplitPane'}
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
   {:else if name === 'Progress'}
     <CredentialProgressExample {properties} {report} />

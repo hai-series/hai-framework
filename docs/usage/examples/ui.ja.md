@@ -1226,7 +1226,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 #### MasterDetail
 
-現在の項目が結果に含まれる間だけ `active` を有効にします。コンテナ幅が 680 px 未満では 1 ペインずつ表示し、戻る操作で `onback` を呼びます。高さを指定すると左右を個別にスクロールできます。絞り込みで対象が消えたらキーを解除します。詳細を閉じても一覧は保持されます。
+現在の項目が結果に含まれる間だけ `active` を有効にします。コンテナ幅が 680 px 未満では 1 ペインずつ表示し、戻る操作で `onback` を呼びます。高さを指定すると左右を個別にスクロールできます。絞り込みで対象が消えたらキーを解除します。詳細を閉じても一覧は保持されます。分割時は `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
 
 ![MasterDetail 一覧と詳細](../images/ui-component-masterdetail.png)
 
@@ -1237,7 +1237,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
   let file = $state(files[0])
 </script>
 
-<MasterDetail active={!!file} onback={() => file = ''} class='h-48'>
+<MasterDetail resizable={false} active={!!file} onback={() => file = ''} class='h-48'>
   {#snippet list()}
     {#each files as name (name)}
       <button type='button' class='btn btn-ghost w-full justify-start aria-pressed:text-primary'
@@ -1476,7 +1476,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 #### SettingsLayout
 
-設定ページにタイトル、項目ナビゲーション、本文を配置します。ホストの `sections` を渡し、`setSection` で `activeSection` を更新して対応する設定を表示します。
+設定ページにタイトル、項目ナビゲーション、本文を配置します。ホストの `sections` を渡し、`setSection` で `activeSection` を更新して対応する設定を表示します。分割時は `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
 
 ![SettingsLayout プレビュー](../images/ui-component-settingslayout.png)
 
@@ -1560,7 +1560,9 @@ header、children、footer を個別に置き換え、mobile でアプリ用の�
 
 #### SplitPane
 
-ドラッグまたは左右キーで幅を調整し、ダブルクリックで戻せます。各列を閉じても状態を保持します。
+ドラッグまたは左右キーで幅を調整し、ダブルクリックで戻せます。各列を閉じても状態を保持します。`handlePosition` は `top`、`center`（既定）、`bottom`、`hidden` から選べます。ハンドルを隠しても幅を調整でき、閉じた列には復元用の矢印が残ります。`resizable` の既定値は `true` です。`false` にするとドラッグ、キー操作による幅調整とダブルクリックによるリセットが無効になります。折りたたみと狭い画面での表示は変わりません。
+
+![SplitPane プレビュー](../images/ui-component-splitpane.png)
 
 ```svelte
 <script lang='ts'>
@@ -1570,7 +1572,7 @@ header、children、footer を個別に置き換え、mobile でアプリ用の�
   let collapsed = $state<'none' | 'first' | 'second'>('none')
 </script>
 
-<SplitPane bind:width bind:collapsed minFirst={180} minSecond={320} breakpoint={680}>
+<SplitPane bind:width bind:collapsed handlePosition='top' minFirst={180} minSecond={320} breakpoint={680}>
   {#snippet first()}<aside>ナビゲーション</aside>{/snippet}
   <section>ワークスペース</section>
 </SplitPane>
@@ -1616,7 +1618,7 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### AuthShell
 
-認証フォームをブランド付きの分割レイアウトまたは中央のカードに配置します。`submitLogin` はアプリが用意するログイン処理です。
+認証フォームをブランド付きの分割レイアウトまたは中央のカードに配置します。`submitLogin` はアプリが用意するログイン処理です。分割時は `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
 
 ![AuthShell プレビュー](../images/ui-component-authshell.png)
 
@@ -2098,6 +2100,8 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 <a id="component-codeworkspace"></a>
 
 #### CodeWorkspace
+
+ファイルを開いて `pageSize` を検索し、「注釈へ移動」で選択範囲を確認できます。`theme` と `options` で配色、行番号、ミニマップ、パンくず、折り返しを変更できます。
 
 `target` に `CodeWorkspaceSearchHit` を渡し、`node`、`ancestors`、`range` で外部から移動します。同じ位置に再移動する場合は新しいオブジェクトを渡し、`source` は維持します。初回は `target` が `initialFile` より優先されます。バージョンが異なる場合は古い範囲を使いません。`onlocationchange(file, range)` は現在のファイルと範囲を返し、選択解除時は `null` を返します。すべてのタブを閉じるとファイルも `null` になります。
 

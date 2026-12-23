@@ -79,8 +79,15 @@ function inspect() {
         const literals = type.isUnion()
           ? type.types
           : [type]
-        const choices = literals.every(value => value.isStringLiteral() || value.isNumberLiteral())
-          ? literals.map(value => value.value)
+        // 联合类型保留字面量的原始类型。编辑器的自定义主题对象由宿主提供。
+        const options = label === 'CodeWorkspaceTheme'
+          ? literals.filter(value => value.isStringLiteral())
+          : literals
+        const choices = label !== 'boolean' && options.length && options.every(value =>
+          value.isStringLiteral() || value.isNumberLiteral() || Boolean(value.flags & ts.TypeFlags.BooleanLiteral))
+          ? options.map(value => value.isStringLiteral() || value.isNumberLiteral()
+              ? value.value
+              : checker.typeToString(value) === 'true')
           : undefined
         const kind = label.includes('Snippet')
           ? 'snippet'
@@ -88,9 +95,11 @@ function inspect() {
             ? 'event'
             : choices
               ? 'enum'
-              : label === 'boolean' || label === 'number' || label === 'string'
-                ? label
-                : 'object'
+              : label === 'FormText' || label === 'string | number'
+                ? 'string'
+                : label === 'boolean' || label === 'number' || label === 'string'
+                  ? label
+                  : 'object'
         const data = values.get(prop.name)
         const shape = checker.getIndexTypeOfType(type, ts.IndexKind.Number) ?? type
         const fields = kind === 'object' && !shape.isUnion() && !shape.getCallSignatures().length

@@ -10,6 +10,8 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 [UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/)
 
+分割レイアウトでは `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
+
 ## クイックスタート
 
 このモジュールを使用するプロジェクトに追加します。

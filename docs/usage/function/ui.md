@@ -1963,6 +1963,10 @@ import { ui } from '@h-ai/ui'
 
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 
+选择演示场景或点击完整配置中带调节图标的参数，预览与「当前用法」会一起更新。自定义主题只在当前浏览器的组件目录生效，可单独恢复默认。
+
+`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
+
 <a id="call-options"></a>
 
 ## 调用参数与接入选项

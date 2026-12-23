@@ -6,6 +6,7 @@ import { open, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Marked } from 'marked'
 import { parseFragment } from 'parse5'
+import * as m from '#lib/paraglide/messages.js'
 import { docFileLocale, docLink, docSlug, docTitle, localizedDocSlug } from '../doc-links.js'
 
 import { uiIndex } from './ui-catalog.js'
@@ -298,13 +299,18 @@ export async function searchIndex(base: string, locale: DocLocale = 'zh-CN'): Pr
     }
     return entries
   }))
-  const components = uiIndex(locale).map(item => ({
-    title: `UI · ${item.name}`,
-    href: `${base}/ui/${localizedDocSlug(item.slug, locale)}/`,
-    text: `${item.group} ${item.description}`,
-    sourceLocale: locale,
-    partialTranslation: false,
-  }))
+  const components = uiIndex(locale).map((item) => {
+    const label = m.ui_component_name({ name: item.name }, { locale })
+    return {
+      title: label === item.name
+        ? `UI · ${item.name}`
+        : `UI · ${item.name} · ${label}`,
+      href: `${base}/ui/${localizedDocSlug(item.slug, locale)}/`,
+      text: `${item.group} ${item.description}`,
+      sourceLocale: locale,
+      partialTranslation: false,
+    }
+  })
   return [
     ...components,
     ...pages.flat(),

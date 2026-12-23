@@ -1,8 +1,26 @@
 import type { UiField } from '../../ui-catalog.js'
 import * as m from '#lib/paraglide/messages.js'
 import { demoConfig } from './auth-demo.js'
+import projectSource from './code-project.ts?raw'
 
 export type Values = Record<string, unknown>
+
+export function colorPresets() {
+  return [
+    {
+      label: m.ui_indigo(),
+      value: '#4f46e5',
+    },
+    {
+      label: m.ui_jade(),
+      value: '#0f766e',
+    },
+    {
+      label: m.ui_amber(),
+      value: '#d97706',
+    },
+  ]
+}
 
 /** 预览用的 JSON 初值与可复制的示例共享。含行为的接口由预览宿主单独注入。 */
 export function exampleValues(name: string): Values {
@@ -63,7 +81,7 @@ export function exampleValues(name: string): Values {
       value: '',
     },
     Radio: { options, value: '0' },
-    Combobox: { options, placeholder: title },
+    Combobox: { options, placeholder: title, value: '0' },
     Select: { options, value: '0', clearable: true },
     Switch: {
       label: m.ui_notice(),
@@ -96,6 +114,7 @@ export function exampleValues(name: string): Values {
       hint: m.ui_demo(),
     },
     Accordion: {
+      value: '0',
       items: entries.map(item => ({ id: item.id, title: item.title, content: item.description })),
     },
     Breadcrumb: {
@@ -106,6 +125,7 @@ export function exampleValues(name: string): Values {
       columns,
       keyField: 'id',
       striped: true,
+      selectedKeys: [],
     },
     TreeView: {
       nodes: [
@@ -119,7 +139,7 @@ export function exampleValues(name: string): Values {
       entries: labels.map((message, i) => ({
         id: String(i),
         message,
-        level: 'info',
+        level: ['info', 'warning', 'error'][i],
         time: `10:0${i}`,
       })),
     },
@@ -128,7 +148,13 @@ export function exampleValues(name: string): Values {
       active: '0',
     },
     Steps: { items: entries, current: 1, clickable: true },
-    Pagination: { page: 2, total: 88, pageSize: 10 },
+    Pagination: {
+      page: 2,
+      total: 88,
+      pageSize: 10,
+      pageSizeOptions: [10, 20, 50],
+      labels: {},
+    },
     Result: {
       status: 'success',
       title: m.ui_done(),
@@ -157,6 +183,7 @@ export function exampleValues(name: string): Values {
     },
     InfiniteScroll: { hasMore: false },
     SplitPane: { width: 240, breakpoint: 540 },
+    MasterDetail: { class: 'h-52' },
     PageLayout: { class: 'min-h-64 flex flex-col' },
     PageHeader: { title, description },
     WorkspaceLayout: { title },
@@ -165,7 +192,17 @@ export function exampleValues(name: string): Values {
       active: '0',
       title: m.ui_settings(),
     },
-    SettingsModal: { open: false, currentTheme: 'light' },
+    SettingsModal: {
+      open: false,
+      currentLanguage: 'zh-CN',
+      currentTheme: 'light',
+      languages: [
+        { value: 'zh-CN', label: '简体中文' },
+        { value: 'en-US', label: 'English' },
+        { value: 'ja-JP', label: '日本語' },
+      ],
+      themes: ['light', 'dark', 'liquid-glass'].map(value => ({ value, label: value })),
+    },
     FilterBar: { activeCount: 1 },
     TableToolbar: {
       searchable: true,
@@ -206,24 +243,95 @@ export function exampleValues(name: string): Values {
       embedded: true,
       initialMode: 'login',
     },
-    LoginForm: { showTitle: true, showRegisterLink: false, showForgotPassword: false },
-    RegisterForm: { showTitle: true, showLoginLink: false },
-    ForgotPasswordForm: { showBackLink: false },
-    ResetPasswordForm: { showBackLink: false },
+    LoginForm: {
+      showTitle: true,
+      showRegisterLink: false,
+      showForgotPassword: false,
+      methods: ['password'],
+      errors: {},
+      directories: [
+        {
+          id: 'staff',
+          label: m.ui_directory_staff(),
+        },
+        {
+          id: 'partners',
+          label: m.ui_directory_partners(),
+        },
+      ],
+    },
+    RegisterForm: {
+      showTitle: true,
+      showLoginLink: false,
+      errors: {},
+      passwordPolicy: demoConfig.password,
+      fields: [
+        'username',
+        'email',
+        'password',
+        'confirmPassword',
+      ],
+    },
+    ForgotPasswordForm: { showBackLink: false, errors: {} },
+    ResetPasswordForm: { showBackLink: false, errors: {}, passwordPolicy: demoConfig.password },
+    ChangePasswordForm: { errors: {}, passwordPolicy: demoConfig.password },
     ReauthenticationDialog: { open: false },
     SensitiveOperationsForm: {
       operations: ['account.update'],
     },
     UserProfile: {
       user: { id: '1', username: 'Yuki', displayName: 'Yuki Lin' },
+      fields: [
+        'avatar',
+        'username',
+        'displayName',
+        'email',
+        'bio',
+      ],
+      fieldConstraints: {
+        displayName: { maxlength: 40 },
+      },
+      errors: {},
+    },
+    LanguageSwitch: {
+      languages: [
+        { value: 'zh-CN', label: '简体中文', flag: 'CN' },
+        { value: 'en-US', label: 'English', flag: 'US' },
+        { value: 'ja-JP', label: '日本語', flag: 'JP' },
+      ],
     },
     ThemeSelector: {
       currentTheme: 'light',
       themeIds: ['light', 'dark', 'liquid-glass'],
     },
-    ThemeToggle: { currentTheme: 'light' },
-    ThemeColorPicker: { value: '#2563eb' },
-    CronExpressionBuilder: { value: '0 9 * * 1-5' },
+    ThemeToggle: { currentTheme: 'light', labels: {} },
+    ThemeColorPicker: {
+      value: '#4f46e5',
+      presets: colorPresets(),
+    },
+    CronExpressionBuilder: {
+      value: '0 9 * * 1-5',
+      presets: [
+        {
+          expression: '0 9 * * 1-5',
+          label: m.ui_design(),
+        },
+        {
+          expression: '0 18 * * 5',
+          label: m.ui_release(),
+        },
+      ],
+      labels: {},
+    },
+    ScheduleInput: {
+      config: {
+        kind: 'schedule',
+        timezone: 'Asia/Shanghai',
+        precision: 'minute',
+        allowCron: true,
+      },
+      modeLabels: { cron: 'Cron' },
+    },
     FileList: {
       files: [
         {
@@ -235,14 +343,41 @@ export function exampleValues(name: string): Values {
       ],
     },
     FileUpload: { autoUpload: false },
-    HashDisplay: { value: 'a84b74a394f2ae1958cb74a395ed1354' },
-    SignatureDisplay: { signature: 'ZXhhbXBsZQ==', verified: true },
+    HashDisplay: {
+      value: 'a84b74a394f2ae1958cb74a395ed1354',
+      labels: {
+        copyHash: m.ui_copy(),
+      },
+    },
+    SignatureDisplay: {
+      signature: 'ZXhhbXBsZQ==',
+      publicKey: 'ZGVtby1wdWJsaWMta2V5',
+      verified: true,
+      labels: {
+        copySignature: m.ui_copy(),
+      },
+    },
     JsonViewer: {
       value: { title, data },
     },
-    MarkdownRenderer: { content: markdown },
+    MarkdownRenderer: { content: markdown, fontSize: '1rem' },
     AiDocumentDownloadMenu: { content: markdown, title },
-    AiDocumentEditor: { title, content: markdown, class: 'h-96' },
+    AiDocumentEditor: {
+      title,
+      content: markdown,
+      class: 'h-96',
+      fontSize: '1rem',
+    },
+    CodeWorkspace: {
+      theme: 'inherit',
+      options: {
+        lineNumbers: true,
+        minimap: true,
+        breadcrumbs: true,
+        wordWrap: false,
+      },
+      height: '26rem',
+    },
     AiMindMapEditor: {
       artifactKey: 'sample',
       data: {
@@ -279,6 +414,12 @@ export function exampleValues(name: string): Values {
           title,
           version: 1,
         },
+        {
+          id: '2',
+          kind: 'markdown',
+          title: m.ui_team(),
+          version: 1,
+        },
       ],
     },
     PrototypePreview: {
@@ -309,6 +450,7 @@ export function exampleValues(name: string): Values {
         ],
       },
       pageId: 'form',
+      allowed: ['text', 'button', 'stack', 'input'],
     },
     ToolWorkspace: {
       tools: [
@@ -316,12 +458,26 @@ export function exampleValues(name: string): Values {
           name: 'demo',
           title,
           description,
-          inputSchema: { type: 'object', properties: {} },
+          inputSchema: {
+            type: 'object',
+            properties: {
+              file: { type: 'string', format: 'artifact-id' },
+              format: {
+                type: 'string',
+                enum: ['JSON', 'CSV'],
+                default: 'JSON',
+              },
+            },
+          },
         },
+      ],
+      resources: [
+        { id: 'report', title: 'report.csv' },
+        { id: 'data', title: 'data.json' },
       ],
     },
     Chart: {
-      data: labels.map((label, i) => ({ label, count: [15, 28, 21][i] })),
+      data: labels.map((label, i) => ({ label, count: [15, 28, 21][i], target: [24, 20, 26][i] })),
       x: 'label',
       y: 'count',
       type: 'bar',
@@ -335,6 +491,15 @@ export function exampleValues(name: string): Values {
       trendTone: 'success',
     },
     CrudPage: {
+      selectedKeys: [],
+      detailColumns: ['name', 'status'],
+      sortableColumns: [columns[0]],
+      pagination: {
+        showTotal: true,
+        showSizeChanger: true,
+        pageSizeOptions: [10, 20, 50],
+      },
+      form: { variant: 'drawer', columns: 1 },
       data: {
         items: data,
         total: data.length,
@@ -342,7 +507,24 @@ export function exampleValues(name: string): Values {
         pageSize: 10,
       },
     },
-    CrudFilterBar: { searchable: true, expanded: true },
+    CrudFilterBar: {
+      searchable: true,
+      expanded: true,
+      filterValues: {},
+      filterFields: [
+        {
+          id: 'name',
+          type: 'text',
+          label: m.ui_name(),
+        },
+        {
+          id: 'status',
+          type: 'select',
+          label: m.ui_status(),
+          options,
+        },
+      ],
+    },
     CrudEditPanel: {
       title,
       fields: [
@@ -363,6 +545,14 @@ export function exampleValues(name: string): Values {
     },
     CrudDeleteConfirm: { title, message: description, open: false },
     FeedbackDetail: { id: '1', canReply: false },
+    FeedbackForm: {
+      limits: {
+        maxBodyLength: 500,
+        maxFiles: 3,
+        maxFileBytes: 1048576,
+        maxTotalFileBytes: 3145728,
+      },
+    },
     FeedbackModal: { open: false },
     HelpCenter: {
       articles: entries.map(entry => ({ ...entry, content: markdown })),
@@ -422,9 +612,51 @@ export function exampleValues(name: string): Values {
 
 /** 只开放展示用数据，导航地址、宿主节点、权限开关与持久化键不可从预览注入。 */
 export function editable(fields: UiField[], values: Values) {
-  return fields.filter(field => !['snippet', 'event'].includes(field.kind)
-    && !/Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^form$|^autocomplete$|^id$/.test(field.name)
-    && (field.kind !== 'object' || Object.hasOwn(values, field.name)))
+  const controls: UiField[] = []
+  for (const field of fields) {
+    if (['snippet', 'event'].includes(field.kind)
+      || /Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^form$|^autocomplete$|^id$|^target$/.test(field.name)) {
+      continue
+    }
+    if (field.type === 'CodeWorkspaceDisplay') {
+      for (const key of [
+        'lineNumbers',
+        'minimap',
+        'breadcrumbs',
+        'wordWrap',
+      ]) {
+        controls.push({
+          ...field,
+          name: `options.${key}`,
+          kind: key === 'lineNumbers'
+            ? 'enum'
+            : 'boolean',
+          choices: key === 'lineNumbers'
+            ? [true, 'relative', false]
+            : undefined,
+        })
+      }
+    }
+    else if (field.kind !== 'object' || field.type === 'DateValue' || Object.hasOwn(values, field.name)) {
+      controls.push(field)
+    }
+  }
+  // 先展示能改变外观的控制项，大块数据留在下方。
+  const priority = (field: UiField) => {
+    if (field.name === 'resizable' || field.name === 'handlePosition')
+      return 0
+    if (field.kind === 'object' && typeof values[field.name] === 'object')
+      return 2
+    return 1
+  }
+  return controls.sort((a, b) => priority(a) - priority(b))
+}
+
+export function controlValue(values: Values, field: UiField) {
+  const options = values.options
+  if (field.name.startsWith('options.') && options && typeof options === 'object')
+    return (options as Values)[field.name.slice('options.'.length)]
+  return values[field.name] ?? displayDefault(field)
 }
 
 export function displayDefault(prop: UiField) {
@@ -515,17 +747,48 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   let active = $state(${Boolean(values.active)})
 </script>
 
-<MasterDetail bind:active>
-  {#snippet list()}<Button onclick={() => active = true}>{${literal(m.ui_design())}}</Button>{/snippet}
+<MasterDetail bind:active${['class', 'handlePosition', 'resizable'].filter(key => values[key] !== undefined).map(key => ` ${key}={${literal(values[key])}}`).join('')}>
+  {#snippet list()}<div class="p-4"><Button onclick={() => active = true}>{${literal(m.ui_design())}}</Button></div>{/snippet}
   {#snippet detail()}{${literal(content)}}{/snippet}
 </MasterDetail>`
   }
-  const attrs = Object.entries(values).filter(([, value]) => value !== undefined).map(([key, value]) =>
-    value === true
-      ? key
-      : `${key}={${literal(value)}}`)
-  const host = fields.filter(field => field.required && field.kind !== 'snippet' && values[field.name] === undefined)
+  const attrs: string[] = []
+  const snippets: string[] = []
   const script = [`  import { ${name} } from '${source}'`]
+  const dates = fields.filter(field => field.type === 'DateValue' && values[field.name]).map(field => field.name)
+  if (dates.length)
+    script.push('  import { parseDate } from \'@internationalized/date\'')
+  if (name === 'CodeWorkspace') {
+    script.push(projectSource.trim().replace(/^/gm, '  '), `  const { source, initialFile, initialAncestors${values.target ? ', target' : ''} } = createProject(${literal(m.ui_code_note())})`)
+    attrs.push('{source}', '{initialFile}', '{initialAncestors}')
+    if (values.target) {
+      attrs.push('{target}')
+      snippets.push(`  {#snippet inspector({ file, selection, reveal })}
+    <div class="p-3">
+      <strong>{file.node.name}</strong>
+      {#each file.annotations ?? [] as note}
+        <button type="button" onclick={() => reveal(note.range)}>{note.label}</button>
+      {/each}
+      {#if selection}<pre>{selection.text}</pre>{/if}
+    </div>
+  {/snippet}
+  {#snippet selectionActions({ openInspector })}
+    <button type="button" onclick={openInspector}>{${literal(m.ui_file_inspector())}}</button>
+  {/snippet}`)
+    }
+  }
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined || (name === 'CodeWorkspace' && key === 'target'))
+      continue
+    const expression = dates.includes(key)
+      ? `parseDate(${literal(value)})`
+      : literal(value)
+    attrs.push(value === true
+      ? key
+      : `${key}={${expression}}`)
+  }
+  const host = fields.filter(field => field.required && field.kind !== 'snippet' && values[field.name] === undefined
+    && !(name === 'CodeWorkspace' && field.name === 'source'))
   if (host.length) {
     const keys = host.map(field => field.name)
     script.unshift('  import type { ComponentProps } from \'svelte\'')
@@ -535,7 +798,6 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       : `{${key}}`))
   }
   const opening = [`<${name}`, ...attrs].join('\n  ')
-  const snippets: string[] = []
   if (name === 'SplitPane')
     snippets.push(`  {#snippet first()}{${literal(m.ui_title())}}{/snippet}`)
   if (name === 'PageLayout') {
@@ -544,8 +806,24 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   }
   if (name === 'Popover')
     snippets.push(`  {#snippet triggerContent()}{${literal(m.ui_open())}}{/snippet}`)
-  if (fields.some(field => field.name === 'children'))
+  if (name === 'PermGuard')
+    snippets.push(`  {#snippet fallback()}{${literal(m.ui_access_denied())}}{/snippet}`)
+  if (name === 'DashboardGrid' || name === 'ReportCard') {
+    script.push('  import { MetricCard } from \'@h-ai/ui\'')
+    snippets.push(`  <MetricCard title={${literal(content)}} value={28} />`)
+    if (name === 'DashboardGrid') {
+      snippets.push(`  <MetricCard title={${literal(m.ui_tasks())}} value={12} />`)
+      snippets.push(`  <MetricCard title={${literal(m.ui_members())}} value={6} />`)
+    }
+  }
+  else if (name === 'FormLayout') {
+    script.push('  import { FormField, Input } from \'@h-ai/ui\'')
+    snippets.push(`  <FormField label={${literal(m.ui_name())}}><Input placeholder={${literal(content)}} /></FormField>`)
+    snippets.push(`  <FormField label={${literal(m.ui_account())}}><Input placeholder="Yuki" /></FormField>`)
+  }
+  else if (fields.some(field => field.name === 'children')) {
     snippets.push(`  {${literal(content)}}`)
+  }
   const body = snippets.length
     ? `>\n${snippets.join('\n')}\n</${name}>`
     : ' />'

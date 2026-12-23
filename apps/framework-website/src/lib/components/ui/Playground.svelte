@@ -3,15 +3,21 @@
   import type { Values } from './examples.js'
   import { browser } from '$app/env'
   import { resolve } from '$app/paths'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
-  import { displayDefault, editable, exampleCode, exampleText, exampleValues } from './examples.js'
+  import { controlValue, editable, exampleCode, exampleText, exampleValues } from './examples.js'
   import { loadExample } from './loaders.js'
+  import { scenarios } from './scenarios.js'
   import Source from './Source.svelte'
 
   const { item, fields }: { item: UiEntry & { entry: string, example: string, image?: string }, fields: UiField[] } = $props()
   const name = $derived(item.name)
   const original = untrack(() => exampleValues(item.name))
+  const presets = untrack(() => scenarios(item.name, fields, original))
+  let active = $state(0)
+  let expanded = $state(false)
+  let panel = $state<HTMLDivElement>()
+  let canvas: HTMLDivElement
   let values = $state<Values>({ ...original })
   const text = untrack(() => exampleText(item.name, fields))
   let content = $state(text?.value ?? '')
@@ -20,7 +26,22 @@
   let revision = $state(0)
   let error = $state('')
   let history = $state<string[]>([])
-  const controls = $derived(editable(fields, original))
+  const controls = $derived(editable(fields, values))
+  const labels: Partial<Record<string, () => string>> = {
+    'resizable': m.ui_resizable,
+    'handlePosition': m.ui_handle_position,
+    'options.lineNumbers': m.ui_line_numbers,
+    'options.minimap': m.ui_minimap,
+    'options.breadcrumbs': m.ui_breadcrumbs,
+    'options.wordWrap': m.ui_word_wrap,
+    'theme': m.ui_editor_theme,
+  }
+  const positions: Partial<Record<string, () => string>> = {
+    top: m.ui_top,
+    center: m.ui_center,
+    bottom: m.ui_bottom,
+    hidden: m.ui_no_lines,
+  }
   const code = $derived(exampleCode(name, fields, values, content))
   const tabs = $derived([
     {
@@ -41,17 +62,70 @@
     ? untrack(() => loadExample(item.entry, item.name))
     : undefined
 
-  function reset() {
-    values = { ...original }
+  function reset(index = 0) {
+    active = index
+    values = structuredClone({
+      ...original,
+      ...presets[index - 1]?.props,
+    })
     history = []
     error = ''
-    content = text?.value ?? ''
+    content = presets[index - 1]?.content ?? text?.value ?? ''
     revision++
   }
   function update(key: string, value: unknown) {
-    if (key === 'initialMode' || key === 'initialIdentifier')
+    if ([
+      'initialMode',
+      'initialIdentifier',
+      'initialRun',
+      'methods',
+      'operations',
+      'initialId',
+    ].includes(key)) {
       revision++
+    }
+    active = -1
+    if (key === 'ratio' && name === 'SplitPane')
+      values.width = undefined
+    if (key.startsWith('options.')) {
+      values.options = { ...values.options as Values, [key.slice('options.'.length)]: value }
+      return
+    }
+    if (key === 'multiple' && (name === 'Accordion' || name === 'Combobox')) {
+      const previous = values.value
+      values.value = value
+        ? (previous
+          ? [previous]
+          : [])
+        : Array.isArray(previous)
+        ? previous[0] ?? ''
+        : ''
+    }
     values[key] = value
+  }
+  function fieldControl(field: UiField) {
+    if (field.name === text?.key || field.name === text?.key.split('.')[0])
+      return text.key
+    return controls.find(control => control.name === field.name || control.name.startsWith(`${field.name}.`))?.name
+  }
+  // 需要完整数据源或插槽的效果由预编译的场景展示。
+  function fieldPreset(key: string) {
+    if (name === 'CodeWorkspace' && ['inspector', 'selectionActions'].includes(key))
+      return presets.findIndex(item => item.props.target)
+    return presets.findIndex(item => Object.hasOwn(item.props, key))
+  }
+  function showPreset(index: number) {
+    reset(index + 1)
+    canvas.focus({ preventScroll: true })
+    canvas.scrollIntoView({ block: 'center' })
+  }
+  async function edit(key: string) {
+    if (controls.findIndex(field => field.name === key) >= 7)
+      expanded = true
+    await tick()
+    const input = panel?.querySelector<HTMLElement>(`[aria-label="${CSS.escape(key)}"]`)
+    input?.focus({ preventScroll: true })
+    input?.scrollIntoView({ block: 'center' })
   }
   function report(event: string) {
     history = [event, ...history].slice(0, 20)
@@ -59,7 +133,7 @@
   function setJson(field: UiField, raw: string) {
     try {
       const input: unknown = JSON.parse(raw)
-      if (input === null || typeof input !== 'object' || Array.isArray(input) !== Array.isArray(original[field.name]))
+      if (input === null || typeof input !== 'object' || Array.isArray(input) !== Array.isArray(values[field.name]))
         throw new TypeError('Invalid data shape')
       update(field.name, input)
       error = ''
@@ -72,17 +146,40 @@
 
 {#snippet editor(field: UiField)}
   {@const key = field.name}
-  {@const value = values[key] ?? displayDefault(field)}
+  {@const value = controlValue(values, field)}
   <label class='control'>
-    <span class='font-mono text-xs'>{key}</span>
+    <span class='flex flex-wrap items-baseline gap-x-1.5'>
+      {#if labels[key]}<span class='text-sm font-medium'>{labels[key]()}</span>{/if}
+      <code class='text-xs text-base-content/70'>{key}</code>
+    </span>
     {#if field.choices}
       <select class='select select-sm' aria-label={key} value={String(value)}
               onchange={event => update(key, field.choices?.find(choice => String(choice) === event.currentTarget.value))}>
-        {#if value === ''}<option value=''>—</option>{/if}
+        {#if !field.required && field.initial === undefined}<option value=''>—</option>{/if}
         {#each field.choices as choice (choice)}
-          <option value={String(choice)}>{choice}</option>
+          <option value={String(choice)}>{key === 'handlePosition'
+            ? positions[String(choice)]?.() ?? choice
+            : key === 'options.lineNumbers'
+            ? choice === true
+              ? m.ui_normal_lines()
+              : choice === false
+              ? m.ui_no_lines()
+              : m.ui_relative_lines()
+            : String(choice)}</option>
         {/each}
       </select>
+    {:else if field.type === 'DateValue'}
+      <input class='input input-sm' type='date' aria-label={key} value={String(value)}
+             min={key !== 'minValue'
+               ? String(values.minValue ?? '')
+               : undefined}
+             max={key !== 'maxValue'
+               ? String(values.maxValue ?? '')
+               : undefined}
+             onchange={(event) => {
+               if (event.currentTarget.reportValidity())
+                 update(key, event.currentTarget.value || undefined)
+             }} />
     {:else if field.kind === 'boolean'}
       <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} checked={Boolean(value)} onchange={event => update(key, event.currentTarget.checked)} />
     {:else if typeof value === 'object'}
@@ -114,13 +211,22 @@
             ? m.ui_wide()
             : m.ui_phone()}
         </button>
-        <button class='btn btn-sm btn-ghost' type='button' onclick={reset}>
+        <button class='btn btn-sm btn-ghost' type='button' onclick={() => reset()}>
           <span class='icon-[tabler--restore] size-4'></span>{m.ui_reset()}
         </button>
         <a href='#api' class='btn btn-sm btn-outline'>{m.ui_api()}</a>
       </div>
     </div>
-    <div class='canvas'>
+    {#if presets.length}
+      <div class='presets' role='group' aria-label={m.ui_scenarios()}>
+        <span class='text-xs font-medium opacity-65'>{m.ui_scenarios()}</span>
+        <button type='button' aria-pressed={active === 0} onclick={() => reset()}>{m.ui_baseline()}</button>
+        {#each presets as preset, i (preset.label)}
+          <button type='button' aria-pressed={active === i + 1} onclick={() => reset(i + 1)}>{preset.label}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class='canvas' bind:this={canvas} tabindex='-1'>
       <div class='mx-auto grid min-h-56 w-full min-w-0 place-items-center' class:max-w-sm={narrow}>
         {#key revision}
           <svelte:boundary>
@@ -138,6 +244,9 @@
         {/key}
       </div>
     </div>
+    {#if name === 'CodeWorkspace'}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_code_hint()}</p>
+    {/if}
     {#if /Auth|Login|Register|Password|Recovery|Feedback|Upload/.test(name)}
       <p class='px-5 pb-3 text-sm text-base-content/60'>
         {m.ui_local()}
@@ -145,16 +254,18 @@
       </p>
     {/if}
     {#if controls.length || text}
-      <div class='border-t border-base-300 p-4'>
-        <h2 class='mb-3 font-semibold'>{m.ui_props()}</h2>
+      <div bind:this={panel} class='border-t border-base-300 p-4'>
+        <h2 class='mb-3 font-semibold'>{name === 'CodeWorkspace'
+          ? m.ui_display_options()
+          : m.ui_props()}</h2>
         <div class='controls'>
           {#if text}
-            <label class='control'><span class='font-mono text-xs'>{text.key}</span><input class='input input-sm' bind:value={content} /></label>
+            <label class='control'><span class='font-mono text-xs'>{text.key}</span><input class='input input-sm' aria-label={text.key} bind:value={content} /></label>
           {/if}
           {#each controls.slice(0, 7) as field (field.name)}{@render editor(field)}{/each}
         </div>
         {#if controls.length > 7}
-          <details class='mt-4'>
+          <details class='mt-4' bind:open={expanded}>
             <summary class='cursor-pointer text-sm font-medium text-primary'>{m.ui_more()} ({controls.length - 7})</summary>
             <div class='controls mt-4'>
               {#each controls.slice(7) as field (field.name)}{@render editor(field)}{/each}
@@ -197,8 +308,38 @@
         <thead class='bg-base-200'><tr><th>{m.ui_props()}</th><th>{m.ui_type()}</th><th>{m.ui_default()}</th></tr></thead>
         <tbody>
           {#each fields as field (field.name)}
+            {@const key = fieldControl(field)}
+            {@const scene = fieldPreset(field.name)}
             <tr>
-              <td><code>{field.binding ? 'bind:' : ''}{field.name}</code>
+              <td>
+                {#if key}
+                  <button type='button' class='inline-flex cursor-pointer items-center gap-1 text-primary hover:underline'
+                          aria-label={m.ui_edit_prop({ name: field.name })} onclick={() => edit(key)}>
+                    <code>{field.binding ? 'bind:' : ''}{field.name}</code>
+                    <span class='icon-[tabler--adjustments-horizontal] size-3.5 shrink-0'></span>
+                  </button>
+                {:else if scene >= 0}
+                  <button type='button' class='inline-flex cursor-pointer items-center gap-1 text-primary hover:underline'
+                          aria-label={m.ui_try_prop({ name: field.name })} onclick={() => showPreset(scene)}>
+                    <code>{field.name}</code>
+                    <span class='icon-[tabler--player-play] size-3.5 shrink-0'></span>
+                  </button>
+                  <div class='text-xs opacity-65'>{presets[scene].label}</div>
+                {:else}
+                  <code>{field.binding ? 'bind:' : ''}{field.name}</code>
+                  <div class='text-xs opacity-65'>
+                    {name === 'CodeWorkspace' && [
+                      'source',
+                      'initialFile',
+                      'initialAncestors',
+                      'onlocationchange',
+                    ].includes(field.name)
+                      ? m.ui_prop_example()
+                      : field.kind === 'event' || field.kind === 'snippet' || field.required
+                      ? m.ui_prop_host()
+                      : m.ui_prop_reference()}
+                  </div>
+                {/if}
                 {#if field.required}<div class='text-xs text-primary'>{m.ui_required()}</div>{/if}
               </td>
               <td>
@@ -222,6 +363,14 @@
 </div>
 
 <style>
+  .presets {
+    display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; padding: .65rem 1rem;
+    border-bottom: 1px solid var(--color-base-300);
+  }
+  .presets span { margin-inline-end: .4rem; }
+  .presets button { padding: .35rem .65rem; border-radius: var(--radius-field); font-size: .8rem; line-height: 1.4; cursor: pointer; }
+  .presets button:hover { background: var(--color-base-200); }
+  .presets button[aria-pressed='true'] { color: var(--color-primary-content); background: var(--color-primary); }
   .canvas {
     padding: clamp(.65rem, 3vw, 2rem);
     background: radial-gradient(color-mix(in oklab, var(--color-base-content) 12%, transparent) .8px, transparent .8px) 0 0 / 15px 15px;

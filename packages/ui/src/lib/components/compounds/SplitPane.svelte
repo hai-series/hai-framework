@@ -7,7 +7,7 @@
   import type { ComponentProps } from 'svelte'
   import { SplitPane } from '@h-ai/ui'
   const panel = createRawSnippet(() => ({ render: () => '<p>内容</p>' }))
-  const props: ComponentProps<typeof SplitPane> = { first: panel, children: panel, width: 240 }
+  const props: ComponentProps<typeof SplitPane> = { first: panel, children: panel, width: 240, handlePosition: 'top' }
   ```
 -->
 <script lang='ts'>
@@ -22,6 +22,8 @@
     children,
     width = $bindable(),
     collapsed = $bindable('none'),
+    handlePosition = 'center',
+    resizable = true,
     ratio = 0.32,
     minFirst = 160,
     minSecond = 240,
@@ -37,6 +39,10 @@
     width?: number
     /** 收起一栏，另一栏占满剩余空间。 */
     collapsed?: 'none' | 'first' | 'second'
+    /** 收起按钮的位置。隐藏时仍可调宽，已收起的栏保留恢复按钮。 */
+    handlePosition?: 'top' | 'center' | 'bottom' | 'hidden'
+    /** 是否允许拖动、双击或使用键盘调宽，与收起按钮独立。 */
+    resizable?: boolean
     ratio?: number
     minFirst?: number
     minSecond?: number
@@ -81,6 +87,11 @@
     ? `minmax(0,1fr) ${rail}px`
     : `${firstTrack} ${rail}px minmax(0,1fr)`)
   const dataAttributes = $derived(getDataAttributes(restProps))
+
+  $effect(() => {
+    if (!resizable)
+      drag = undefined
+  })
 
   function clamp(value: number) {
     return Math.round(Math.min(max, Math.max(min, value)))
@@ -141,14 +152,18 @@
        : undefined}>
   {#if first}
     <div id='{id}-first' class='pane' hidden={hidden === 'first'}>{@render first()}</div>
-    <div class='rail' hidden={mode !== 'split'}>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (可聚焦分隔条支持方向键调宽) -->
-      <div role='separator' tabindex='0' aria-orientation='vertical' aria-label={uiM('split_resize')}
-           aria-controls='{id}-first' aria-valuemin={min} aria-valuemax={max} aria-valuenow={current}
-           title={uiM('split_resize')} hidden={hidden !== 'none'}
-           onpointerdown={begin} onpointermove={move} onpointercancel={stop} onpointerup={stop}
-           onlostpointercapture={stop} onkeydown={adjust} ondblclick={() => width = initialWidth}></div>
-      <div class='tools'>
+    <div class='rail' hidden={mode !== 'split'} data-handle-position={handlePosition}>
+      {#if resizable}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (可聚焦分隔条支持方向键调宽) -->
+        <div role='separator' tabindex='0' aria-orientation='vertical' aria-label={uiM('split_resize')}
+             aria-controls='{id}-first' aria-valuemin={min} aria-valuemax={max} aria-valuenow={current}
+             title={uiM('split_resize')} hidden={hidden !== 'none'}
+             onpointerdown={begin} onpointermove={move} onpointercancel={stop} onpointerup={stop}
+             onlostpointercapture={stop} onkeydown={adjust} ondblclick={() => width = initialWidth}></div>
+      {:else}
+        <div role='separator' aria-orientation='vertical' hidden={hidden !== 'none'}></div>
+      {/if}
+      <div class='tools' data-folded={hidden} hidden={handlePosition === 'hidden' && hidden === 'none'}>
         {#each ['first', 'second'] as side (side)}
           {@const folded = hidden === side}
           {@const label = side === 'first'
@@ -165,7 +180,12 @@
                     : side === 'first'
                     ? 'first'
                     : 'second'}>
-            <span aria-hidden='true' class:reverse={(side === 'first') === folded}></span>
+            <svg aria-hidden='true' viewBox='0 0 16 16' width='14' height='14' fill='none' stroke='currentColor'
+                 stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>
+              <path d={(side === 'first') === folded
+                ? 'm6 4 4 4-4 4'
+                : 'm10 4-4 4 4 4'} />
+            </svg>
           </button>
         {/each}
       </div>
@@ -182,20 +202,43 @@
   .pane:last-child, [data-layout='first'] > .pane { flex: 1; }
   [data-layout='inline'] > .pane { display: contents; }
   [hidden] { display: none !important; }
-  .rail { position: relative; background: var(--color-base-100); color: var(--color-base-content); }
-  [role='separator'] { position: absolute; inset: 0; cursor: col-resize; touch-action: none; user-select: none; }
+  .rail {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    background: var(--color-base-100); color: var(--color-base-content);
+  }
+  .rail::before, .rail::after { content: ''; flex: 1; }
+  [data-handle-position='top']::before, [data-handle-position='bottom']::after { flex: 0 1 1rem; }
+  [role='separator'] { position: absolute; inset: 0; }
+  [role='separator'][tabindex] { cursor: col-resize; touch-action: none; user-select: none; }
   [role='separator']::before {
     content: ''; display: block; height: 100%; width: 1px; margin: auto;
     background: currentColor; opacity: .15;
   }
-  [role='separator']:is(:hover, :focus-visible, :active)::before { width: 3px; opacity: 1; background: var(--color-primary); }
-  .tools { position: sticky; top: min(42vh, 20rem); display: grid; gap: 2px; padding-block: 4px; }
-  button {
-    display: grid; place-items: center; height: 28px; cursor: pointer; border-radius: 4px;
-    background: var(--color-base-200); color: color-mix(in srgb, currentColor 68%, transparent);
+  [role='separator'][tabindex]:is(:hover, :focus-visible, :active)::before { width: 3px; opacity: 1; background: var(--color-primary); }
+  .tools {
+    position: sticky; top: 1rem; display: grid; flex: none;
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 999px; background: var(--color-base-100);
+    box-shadow: 0 1px 4px color-mix(in srgb, currentColor 8%, transparent);
   }
-  button:is(:hover, :focus-visible) { background: var(--color-primary); color: var(--color-primary-content); }
-  span { width: 6px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); }
-  .reverse { transform: rotate(225deg); }
-  .tools:dir(rtl) span { scale: -1 1; }
+  .tools[data-folded='first'] { align-self: flex-start; }
+  .tools[data-folded='second'] { align-self: flex-end; }
+  .tools[data-folded='none']::after {
+    content: ''; position: absolute; inset: 50% 5px auto; height: 1px; pointer-events: none;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  button {
+    display: grid; place-items: center; width: 18px; height: 22px; cursor: pointer;
+    border-radius: inherit; color: color-mix(in srgb, var(--color-base-content) 68%, transparent);
+  }
+  .tools[data-folded='none'] button:first-child { border-radius: 999px 999px 0 0; }
+  .tools[data-folded='none'] button:last-child { border-radius: 0 0 999px 999px; }
+  button:is(:hover, :focus-visible) {
+    color: var(--color-primary); background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+  button:focus-visible { outline: 2px solid var(--hai-focus-color, var(--color-primary)); outline-offset: 1px; }
+  .tools:dir(rtl) svg { scale: -1 1; }
+  @media (pointer: coarse) {
+    button { width: 32px; height: var(--hai-touch-target-min, 44px); }
+  }
 </style>

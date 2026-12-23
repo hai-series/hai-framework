@@ -5,7 +5,7 @@ export interface UiField {
   required: boolean
   binding: boolean
   kind: 'string' | 'number' | 'boolean' | 'enum' | 'snippet' | 'event' | 'object'
-  choices?: (string | number)[]
+  choices?: (string | number | boolean)[]
   initial?: string
   fields?: string[]
 }

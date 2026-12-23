@@ -18,7 +18,7 @@
   ```
 -->
 <script lang='ts'>
-  import type { Snippet } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import type { DataAttributes } from '../../../types.js'
   import { cn, getDataAttributes } from '../../../utils.js'
   import PageHeader from '../../compounds/PageHeader.svelte'
@@ -55,6 +55,8 @@
     onselect,
     children,
     headerActions,
+    handlePosition = 'center',
+    resizable = true,
     class: className = '',
     ...restProps
   }: {
@@ -66,6 +68,10 @@
     onselect?: (id: string) => void
     children?: Snippet
     headerActions?: Snippet
+    /** 分栏时的收起按钮位置。 */
+    handlePosition?: ComponentProps<typeof SplitPane>['handlePosition']
+    /** 是否允许手动调节分栏宽度。 */
+    resizable?: boolean
     class?: string
   } & DataAttributes = $props()
 
@@ -111,7 +117,7 @@
     {/if}
 
   {/snippet}
-  <SplitPane first={navigation ?? (sections.length ? menu : undefined)} width={208} minSecond={320}>
+  <SplitPane {handlePosition} {resizable} first={navigation ?? (sections.length ? menu : undefined)} width={208} minSecond={320}>
     <!-- 内容区 -->
     <div class='min-w-0 space-y-5'>
       {#if children}

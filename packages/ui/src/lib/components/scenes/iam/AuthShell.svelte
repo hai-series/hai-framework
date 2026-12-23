@@ -18,7 +18,7 @@
   ```
 -->
 <script lang='ts'>
-  import type { Snippet } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import type { DataAttributes } from '../../../types.js'
   import { cn, getDataAttributes } from '../../../utils.js'
   import SplitPane from '../../compounds/SplitPane.svelte'
@@ -39,6 +39,8 @@
     brand,
     footer,
     children,
+    handlePosition = 'center',
+    resizable = true,
     class: className = '',
     ...restProps
   }: {
@@ -71,6 +73,10 @@
     footer?: Snippet
     /** 表单内容 */
     children?: Snippet
+    /** 分栏时的收起按钮位置。 */
+    handlePosition?: ComponentProps<typeof SplitPane>['handlePosition']
+    /** 是否允许手动调节分栏宽度。 */
+    resizable?: boolean
     class?: string
   } & DataAttributes = $props()
 
@@ -106,7 +112,7 @@
 {#if embedded}
   <div {...dataAttributes} class={className}>{#if children}{@render children()}{/if}</div>
 {:else if isSplit}
-  <SplitPane class={cn('@container min-h-screen', className)} ratio={0.5} minFirst={280} minSecond={360} breakpoint={800} compact='second' bind:collapsed>
+  <SplitPane {handlePosition} {resizable} class={cn('@container min-h-screen', className)} ratio={0.5} minFirst={280} minSecond={360} breakpoint={800} compact='second' bind:collapsed>
     {#snippet first()}
       <!-- 品牌区 -->
       <div class='relative flex flex-1 overflow-hidden bg-primary p-10 text-primary-content'>
