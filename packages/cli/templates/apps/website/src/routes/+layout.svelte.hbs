@@ -15,7 +15,7 @@
   import { kit } from '@h-ai/kit/client'
 {{/if}}
 {{/if}}
-  import { LanguageSwitch, ThemeSelector, ToastContainer, ui } from '@h-ai/ui'
+  import { LanguageSwitch, PageLayout, ThemeSelector, ToastContainer, ui } from '@h-ai/ui'
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
@@ -89,33 +89,33 @@
   <title>{page.data.appConfig.name}</title>
 </svelte:head>
 
-<div class='min-h-screen flex flex-col'>
-  <header class='navbar flex-wrap bg-base-100 shadow-sm'>
-    <div class='flex-1'>
-      <a href={resolve('/')} class='btn btn-ghost text-xl font-black tracking-tight'>{page.data.appConfig.name}</a>
-    </div>
-    <nav class='w-full flex-none sm:w-auto'>
-      <ul class='menu menu-horizontal flex-wrap px-1'>
-        {#each navItems as item (item.path)}
-          <li><!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-            <a href={item.path}>{item.label}</a>
-            <!-- eslint-enable svelte/no-navigation-without-resolve --></li>
-        {/each}
-      </ul>
-    </nav>
-    <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} />
-    <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
-  </header>
-
-  <main class='flex-1'>
-    {@render children()}
-  </main>
-
-  <footer class='footer footer-center p-4 bg-base-300 text-base-content'>
-    <span>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</span>
-    <p>{m.footer_copyright({
-      year: new Date().getFullYear(),
-    })}</p>
-  </footer>
-</div>
+<PageLayout>
+  {#snippet header()}
+    <header class='navbar flex-wrap bg-base-100 shadow-sm'>
+      <div class='flex-1'>
+        <a href={resolve('/')} class='btn btn-ghost text-xl font-black tracking-tight'>{page.data.appConfig.name}</a>
+      </div>
+      <nav class='w-full flex-none sm:w-auto'>
+        <ul class='menu menu-horizontal flex-wrap px-1'>
+          {#each navItems as item (item.path)}
+            <li><!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
+              <a href={item.path}>{item.label}</a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve --></li>
+          {/each}
+        </ul>
+      </nav>
+      <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} />
+      <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
+    </header>
+  {/snippet}
+  {@render children()}
+  {#snippet footer()}
+    <footer class='footer footer-center p-4 bg-base-300 text-base-content'>
+      <span>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</span>
+      <p>{m.footer_copyright({
+        year: new Date().getFullYear(),
+      })}</p>
+    </footer>
+  {/snippet}
+</PageLayout>
 <ToastContainer />

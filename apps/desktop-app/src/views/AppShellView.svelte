@@ -5,7 +5,7 @@
 -->
 <script lang='ts'>
   import type { Snippet } from 'svelte'
-  import { AppBar, Button, LanguageSwitch, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
+  import { AppBar, Button, LanguageSwitch, SplitPane, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
 
   import { currentUser, hasPermission, logout } from '../lib/auth-store.svelte.js'
   import { localeStore, desktopM as m } from '../lib/messages.svelte.js'
@@ -73,24 +73,26 @@
     {/snippet}
   </AppBar>
 
-  <div class='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sm:flex-row'>
-    <aside class='bg-base-200 border-base-300 flex w-full shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 sm:w-56 sm:flex-col sm:border-r sm:border-b-0 sm:p-3'>
-      {#each navItems as item (item.path)}
-        <Button
-          variant={currentPathname() === item.path
-            ? 'primary'
-            : 'ghost'}
-          size='sm'
-          class='shrink-0 justify-start'
-          onclick={() => navigate(item.path)}
-        >
-          {item.label}
-        </Button>
-      {/each}
-    </aside>
+  <SplitPane width={224} minFirst={164} minSecond={368} breakpoint={640} class='flex-1 overflow-hidden'>
+    {#snippet first()}
+      <aside class='bg-base-200 border-base-300 flex w-full shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 sm:flex-1 sm:flex-col sm:border-r sm:border-b-0 sm:p-3'>
+        {#each navItems as item (item.path)}
+          <Button
+            variant={currentPathname() === item.path
+              ? 'primary'
+              : 'ghost'}
+            size='sm'
+            class='shrink-0 justify-start'
+            onclick={() => navigate(item.path)}
+          >
+            {item.label}
+          </Button>
+        {/each}
+      </aside>
+    {/snippet}
 
     <WorkspaceLayout>
       {@render children()}
     </WorkspaceLayout>
-  </div>
+  </SplitPane>
 </div>

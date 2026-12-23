@@ -3,7 +3,7 @@
   import type { ChangePasswordFormData, UserProfileSubmitData } from '@h-ai/ui'
   import type { PageData } from './$types'
   import { refreshAll } from '$app/navigation'
-  import { ui } from '@h-ai/ui'
+  import { SplitPane, ui } from '@h-ai/ui'
 
   import * as m from '#lib/paraglide/messages.js'
   import { changeProfilePassword, updateProfile, uploadProfileAvatar } from '#lib/services/profile-api.js'
@@ -277,35 +277,37 @@
     {/snippet}
   </PageHeader>
 
-  <div class='grid grid-cols-1 items-start gap-5 xl:grid-cols-[16rem_minmax(0,1fr)]'>
-    <aside class='card hidden bg-base-100 border border-base-content/6 rounded-xl xl:block'>
-      <div class='card-body gap-4'>
-        <div class='flex items-center gap-3 pb-2 border-b border-base-content/6'>
-          <Avatar
-            name={profileUser.displayName || profileUser.username || 'Admin'}
-            src={profileUser.avatarUrl}
-            size='lg'
-            ring
-          />
-          <div class='min-w-0'>
-            <p class='text-sm font-semibold text-base-content truncate'>{profileUser.displayName || profileUser.username || '-'}</p>
-            <p class='text-xs text-base-content/45 truncate'>@{profileUser.username || '-'}</p>
+  <SplitPane width={256} minFirst={206} minSecond={420} breakpoint={840} compact='second'>
+    {#snippet first()}
+      <aside class='card bg-base-100 border border-base-content/6 rounded-xl'>
+        <div class='card-body gap-4'>
+          <div class='flex items-center gap-3 pb-2 border-b border-base-content/6'>
+            <Avatar
+              name={profileUser.displayName || profileUser.username || 'Admin'}
+              src={profileUser.avatarUrl}
+              size='lg'
+              ring
+            />
+            <div class='min-w-0'>
+              <p class='text-sm font-semibold text-base-content truncate'>{profileUser.displayName || profileUser.username || '-'}</p>
+              <p class='text-xs text-base-content/45 truncate'>@{profileUser.username || '-'}</p>
+            </div>
+          </div>
+          <div class='space-y-1'>
+            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_username()}</p>
+            <p class='text-base font-semibold text-base-content' data-testid='profile-username'>{profileUser.username || '-'}</p>
+          </div>
+          <div class='space-y-1'>
+            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_display_name()}</p>
+            <p class='text-sm text-base-content'>{profileUser.displayName || '-'}</p>
+          </div>
+          <div class='space-y-1'>
+            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_email()}</p>
+            <p class='text-sm text-base-content/70 break-all' data-testid='profile-email'>{profileUser.email || '-'}</p>
           </div>
         </div>
-        <div class='space-y-1'>
-          <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_username()}</p>
-          <p class='text-base font-semibold text-base-content' data-testid='profile-username'>{profileUser.username || '-'}</p>
-        </div>
-        <div class='space-y-1'>
-          <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_display_name()}</p>
-          <p class='text-sm text-base-content'>{profileUser.displayName || '-'}</p>
-        </div>
-        <div class='space-y-1'>
-          <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_email()}</p>
-          <p class='text-sm text-base-content/70 break-all' data-testid='profile-email'>{profileUser.email || '-'}</p>
-        </div>
-      </div>
-    </aside>
+      </aside>
+    {/snippet}
 
     <section class='card min-w-0 bg-base-100 border border-base-content/6 rounded-xl' data-guide='admin-profile-form'>
       <div class='card-body gap-4'>
@@ -342,28 +344,30 @@
         />
       </div>
     </section>
-  </div>
+  </SplitPane>
 
   <section class='card bg-base-100 border border-base-content/6 rounded-xl overflow-hidden' data-testid='profile-password-card' data-guide='admin-password'>
-    <div class='grid grid-cols-1 lg:grid-cols-12'>
-      <aside class='lg:col-span-4 bg-base-content/2 border-b lg:border-b-0 lg:border-r border-base-content/6 p-5 space-y-4'>
-        <div>
-          <h2 class='text-sm font-semibold text-base-content'>{m.iam_users_form_password()}</h2>
-          <p class='text-xs text-base-content/50 mt-1.5'>
-            {m.profile_password_security_desc()}
-          </p>
-        </div>
-        <div class='rounded-lg bg-base-100 px-4 py-3'>
-          <p class='text-xs font-medium text-base-content/70 mb-2'>{m.profile_password_rules_title()}</p>
-          <ul class='text-xs text-base-content/70 space-y-1'>
-            <li>{m.profile_password_rule_min_length({ minLength: MIN_PASSWORD_LENGTH })}</li>
-            <li>{m.profile_password_rule_not_same()}</li>
-            <li>{m.profile_password_rule_confirm_match()}</li>
-          </ul>
-        </div>
-      </aside>
+    <SplitPane minFirst={224} minSecond={384} breakpoint={760}>
+      {#snippet first()}
+        <aside class='flex-1 bg-base-content/2 border-b lg:border-b-0 lg:border-r border-base-content/6 p-5 space-y-4'>
+          <div>
+            <h2 class='text-sm font-semibold text-base-content'>{m.iam_users_form_password()}</h2>
+            <p class='text-xs text-base-content/50 mt-1.5'>
+              {m.profile_password_security_desc()}
+            </p>
+          </div>
+          <div class='rounded-lg bg-base-100 px-4 py-3'>
+            <p class='text-xs font-medium text-base-content/70 mb-2'>{m.profile_password_rules_title()}</p>
+            <ul class='text-xs text-base-content/70 space-y-1'>
+              <li>{m.profile_password_rule_min_length({ minLength: MIN_PASSWORD_LENGTH })}</li>
+              <li>{m.profile_password_rule_not_same()}</li>
+              <li>{m.profile_password_rule_confirm_match()}</li>
+            </ul>
+          </div>
+        </aside>
+      {/snippet}
 
-      <div class='lg:col-span-8 p-6 lg:p-8'>
+      <div class='p-6 lg:p-8'>
         <ChangePasswordForm
           requireOldPassword={!data.profile.localPasswordPending}
           passwordPolicy={data.iamPublicConfig?.password}
@@ -374,6 +378,6 @@
           onsubmit={handlePasswordSubmit}
         />
       </div>
-    </div>
+    </SplitPane>
   </section>
 </div>

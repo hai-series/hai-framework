@@ -9,7 +9,7 @@
   import { afterNavigate, beforeNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { core } from '@h-ai/core'
-  import { Confirm, Drawer, LanguageSwitch, MarkdownRenderer, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
+  import { Confirm, Drawer, LanguageSwitch, MarkdownRenderer, SplitPane, ThemeSelector, ui, WorkspaceLayout } from '@h-ai/ui'
   import { AcpCommandMenu, AcpConfigOptions, AcpDiff, AcpElicitation, AcpPermission, AcpPlan, AcpSessionList, AcpStopButton, AcpTerminal, AcpThought, AcpToolCard } from '@h-ai/ui/acp'
 
   import { onDestroy, onMount } from 'svelte'
@@ -866,312 +866,325 @@
   </main>
 {:else}
   <div class='agent-shell relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh lg:flex-row'>
-    <aside aria-label={m.task_history()} class="agent-rail agent-divider w-full shrink-0 flex-col border-b lg:w-[232px] lg:border-r lg:border-b-0 {showTasks ? 'flex' : 'hidden lg:flex'}">
-      <div class='flex items-center gap-2.5 px-4 py-4'>
-        <span class='agent-mark' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
-        <span class='text-base font-semibold tracking-tight'>{m.app_name()}</span>
-      </div>
-      <div class='px-3 pb-3'>
-        <button class='agent-new-task btn btn-sm w-full justify-start' disabled={!home} onclick={newTask}><span class='icon-[tabler--plus] agent-icon' aria-hidden='true'></span>{m.new_task()}</button>
-      </div>
-      <nav class='grid gap-0.5 px-3 pb-4 text-sm' aria-label={m.workspace()}>
-        {#each [
-          { id: 'workspace', icon: 'icon-[tabler--layout-sidebar]' },
-          ...(home?.workbench?.tools
-            ? [
-              { id: 'tools', icon: 'icon-[tabler--tools]' },
-            ]
-            : []),
-          ...(home?.workbench?.artifacts
-            ? [
-              { id: 'artifacts', icon: 'icon-[tabler--files]' },
-            ]
-            : []),
-          { id: 'knowledge', icon: 'icon-[tabler--books]' },
-          { id: 'memory', icon: 'icon-[tabler--brain]' },
-          { id: 'files', icon: 'icon-[tabler--paperclip]' },
-          { id: 'personal', icon: 'icon-[tabler--adjustments]' },
-          { id: 'permissions', icon: 'icon-[tabler--shield-check]' },
-        ] as item (item.id)}
-          <button class:btn-active={pane === item.id} class='btn btn-ghost btn-sm justify-start' disabled={!home} onclick={() => {
-            void navigatePane(item.id as Pane)
-          }}><span class={`${item.icon} agent-icon`}></span>{labels[item.id as keyof typeof labels]()}</button>
-        {/each}
-      </nav>
-      <div class='flex min-h-0 flex-1 flex-col border-t agent-divider px-3 py-3'>
-        <div class='mb-2 flex items-center justify-between'>
-          <h2 class='agent-muted text-xs font-semibold uppercase tracking-wide'>{archived
-            ? m.archived()
-            : m.task_history()}</h2>
-          <button class='btn btn-square btn-ghost btn-xs' title={m.archived()} aria-label={m.archived()} aria-pressed={archived} onclick={() => { archived = !archived }}><span class='icon-[tabler--archive] agent-icon'></span></button>
-        </div>
-        <input class='input input-sm w-full' aria-label={m.search_tasks()} placeholder={m.search_tasks()} maxlength='400' bind:value={query} />
-        <div class='mt-2 grid content-start gap-0.5 overflow-auto' aria-busy={taskListLoading}>
-          <AcpSessionList {sessions} currentId={selection} onselect={openTask}
-                          onloadmore={nextTaskCursor
-                            ? () => loadTaskHistory(query.trim(), archived, nextTaskCursor)
-                            : undefined}
-                          loading={taskListLoading} />
-        </div>
-      </div>
-      <form method='POST' action='?/logout' use:enhance={logout} class='flex items-center justify-between border-t agent-divider px-3 py-3'>
-        <span class='truncate text-sm font-medium'>{data.user.name}</span>
-        <button class='btn btn-ghost btn-square btn-sm' title={m.logout()} aria-label={m.logout()} disabled={loggingOut}><span class='icon-[tabler--logout] agent-icon'></span></button>
-      </form>
-    </aside>
-
-    <WorkspaceLayout class='min-h-dvh lg:min-h-0' title={pane === 'workspace'
-      ? task?.title || m.workspace()
-      : labels[pane]()}>
-      {#snippet leading()}<button class='btn btn-square btn-ghost btn-sm lg:hidden' onclick={() => { showTasks = !showTasks }} aria-label={m.show_tasks()}><span class='icon-[tabler--menu-2] agent-icon'></span></button>{/snippet}
-      {#snippet actions()}
-        {#if task && pane === 'workspace'}
-          <button class='btn btn-ghost btn-sm' onclick={() => navigatePane('settings')} title={m.settings()} aria-label={m.settings()}><span class='icon-[tabler--settings] agent-icon'></span><span class='hidden sm:inline'>{m.settings()}</span></button>
-          <div class='dropdown dropdown-end'>
-            <button class='btn btn-ghost btn-square btn-sm' title={m.task_history()} aria-label={m.task_history()}><span class='icon-[tabler--dots] agent-icon'></span></button>
-            <ul class='dropdown-content menu z-30 mt-2 w-36 rounded-box border agent-divider bg-base-100 p-1 shadow-lg'>
-              <li><button onclick={() => {
-                renameTitle = task?.title ?? ''
-                rename = true
-              }}>{m.rename()}</button></li>
-              <li><button onclick={() => task && change({ type: 'archive', id: task.id, archived: !task.archived })}>{task.archived
-                ? m.restore()
-                : m.archive()}</button></li>
-            </ul>
+    <!-- 留出内层编辑区、分隔条和结果栏的最小宽度。 -->
+    <SplitPane class='flex-1' width={232} minFirst={188} minSecond={652} breakpoint={1024} compact='inline'>
+      {#snippet first()}
+        <aside aria-label={m.task_history()} class="agent-rail agent-divider w-full shrink-0 flex-col border-b lg:flex-1 lg:border-r lg:border-b-0 {showTasks ? 'flex' : 'hidden lg:flex'}">
+          <div class='flex items-center gap-2.5 px-4 py-4'>
+            <span class='agent-mark' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
+            <span class='text-base font-semibold tracking-tight'>{m.app_name()}</span>
           </div>
-        {/if}
-        <LanguageSwitch currentLanguage={getLocale()} onchange={(value) => { void setLocale(value as ReturnType<typeof getLocale>) }} compact />
-        <ThemeSelector {currentTheme} {themeIds} onchange={changeTheme} compact grouped={false} />
-        {#if pane === 'workspace' && !desktopResults}
-          <button type='button' class='btn btn-square btn-ghost btn-sm xl:hidden' onclick={() => openResults()}
-                  aria-label={m.show_results()} aria-haspopup='dialog' aria-expanded={showResults}><span class='icon-[tabler--layout-sidebar-right] agent-icon'></span></button>
-        {/if}
+          <div class='px-3 pb-3'>
+            <button class='agent-new-task btn btn-sm w-full justify-start' disabled={!home} onclick={newTask}><span class='icon-[tabler--plus] agent-icon' aria-hidden='true'></span>{m.new_task()}</button>
+          </div>
+          <nav class='grid gap-0.5 px-3 pb-4 text-sm' aria-label={m.workspace()}>
+            {#each [
+              { id: 'workspace', icon: 'icon-[tabler--layout-sidebar]' },
+              ...(home?.workbench?.tools
+                ? [
+                  { id: 'tools', icon: 'icon-[tabler--tools]' },
+                ]
+                : []),
+              ...(home?.workbench?.artifacts
+                ? [
+                  { id: 'artifacts', icon: 'icon-[tabler--files]' },
+                ]
+                : []),
+              { id: 'knowledge', icon: 'icon-[tabler--books]' },
+              { id: 'memory', icon: 'icon-[tabler--brain]' },
+              { id: 'files', icon: 'icon-[tabler--paperclip]' },
+              { id: 'personal', icon: 'icon-[tabler--adjustments]' },
+              { id: 'permissions', icon: 'icon-[tabler--shield-check]' },
+            ] as item (item.id)}
+              <button class:btn-active={pane === item.id} class='btn btn-ghost btn-sm justify-start' disabled={!home} onclick={() => {
+                void navigatePane(item.id as Pane)
+              }}><span class={`${item.icon} agent-icon`}></span>{labels[item.id as keyof typeof labels]()}</button>
+            {/each}
+          </nav>
+          <div class='flex min-h-0 flex-1 flex-col border-t agent-divider px-3 py-3'>
+            <div class='mb-2 flex items-center justify-between'>
+              <h2 class='agent-muted text-xs font-semibold uppercase tracking-wide'>{archived
+                ? m.archived()
+                : m.task_history()}</h2>
+              <button class='btn btn-square btn-ghost btn-xs' title={m.archived()} aria-label={m.archived()} aria-pressed={archived} onclick={() => { archived = !archived }}><span class='icon-[tabler--archive] agent-icon'></span></button>
+            </div>
+            <input class='input input-sm w-full' aria-label={m.search_tasks()} placeholder={m.search_tasks()} maxlength='400' bind:value={query} />
+            <div class='mt-2 grid content-start gap-0.5 overflow-auto' aria-busy={taskListLoading}>
+              <AcpSessionList {sessions} currentId={selection} onselect={openTask}
+                              onloadmore={nextTaskCursor
+                                ? () => loadTaskHistory(query.trim(), archived, nextTaskCursor)
+                                : undefined}
+                              loading={taskListLoading} />
+            </div>
+          </div>
+          <form method='POST' action='?/logout' use:enhance={logout} class='flex items-center justify-between border-t agent-divider px-3 py-3'>
+            <span class='truncate text-sm font-medium'>{data.user?.name}</span>
+            <button class='btn btn-ghost btn-square btn-sm' title={m.logout()} aria-label={m.logout()} disabled={loggingOut}><span class='icon-[tabler--logout] agent-icon'></span></button>
+          </form>
+        </aside>
       {/snippet}
-      {@render logoutFailure()}
-      {#if errorText}
-        <div role='alert' class='mx-auto mb-2 flex w-full max-w-4xl items-center gap-2 rounded-lg border border-error/30 bg-error/5 p-2 text-sm text-error'>
-          <span class='flex-1'>{errorText}</span><button class='btn btn-ghost btn-xs' onclick={() => { errorText = '' }}>{m.close()}</button>
-        </div>
-      {/if}
-      {#if !home}
-        <div class='grid flex-1 place-items-center agent-muted'>{m.loading()}</div>
-      {:else if pane === 'settings' && task}
-        <TaskSettings {task} {home} onerror={problem} onclose={() => navigatePane('workspace')} onsave={() => {
-          void navigatePane('workspace')
-          void refresh(selection)
-        }} />
-      {:else if (pane === 'artifacts' || pane === 'tools') && home.workbench?.[pane]}
-        <AgentWorkbench {pane} selectedId={artifactSelection || undefined} onerror={problem} onleaveguard={registerLeaveGuard} onopen={async (id) => {
-          if (await navigatePane('artifacts'))
-            artifactSelection = id
-        }} />
-      {:else if pane !== 'workspace' && pane !== 'settings' && pane !== 'artifacts' && pane !== 'tools'}
-        {#key pane}
-          <Library {pane} {home} onerror={problem} onpreferences={(prefs) => {
-            if (home)
-              home.preferences = prefs
-          }} />
-        {/key}
-      {:else}
-        <div class='flex min-h-0 min-w-0 flex-1 flex-col'>
-          <div class='mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 overflow-auto px-2 pt-1 pb-5 sm:px-5' bind:this={feed}>
-            {#if !turns.length}
-              <div class='mx-auto my-auto max-w-xl pb-6 pt-8 text-center'>
-                <span class='agent-mark mx-auto mb-4' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
-                <h2 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.compose_title()}</h2>
-                <p class='agent-muted mt-2 text-sm'>{m.compose_hint()}</p>
-                {#if !task}<button class='btn btn-primary btn-sm mt-5 lg:hidden' onclick={newTask}>{m.new_task()}</button>{/if}
+      <SplitPane class='flex-1' ratio={tab === 'changes' && preview
+        ? 0.54
+        : 0.66} minFirst={360} minSecond={280} breakpoint={0}
+                 children={pane === 'workspace' && desktopResults
+                   ? results
+                   : undefined}>
+        {#snippet first()}
+          <WorkspaceLayout class='min-h-dvh lg:min-h-0' title={pane === 'workspace'
+            ? task?.title || m.workspace()
+            : labels[pane]()}>
+            {#snippet leading()}<button class='btn btn-square btn-ghost btn-sm lg:hidden' onclick={() => { showTasks = !showTasks }} aria-label={m.show_tasks()}><span class='icon-[tabler--menu-2] agent-icon'></span></button>{/snippet}
+            {#snippet actions()}
+              {#if task && pane === 'workspace'}
+                <button class='btn btn-ghost btn-sm' onclick={() => navigatePane('settings')} title={m.settings()} aria-label={m.settings()}><span class='icon-[tabler--settings] agent-icon'></span><span class='hidden sm:inline'>{m.settings()}</span></button>
+                <div class='dropdown dropdown-end'>
+                  <button class='btn btn-ghost btn-square btn-sm' title={m.task_history()} aria-label={m.task_history()}><span class='icon-[tabler--dots] agent-icon'></span></button>
+                  <ul class='dropdown-content menu z-30 mt-2 w-36 rounded-box border agent-divider bg-base-100 p-1 shadow-lg'>
+                    <li><button onclick={() => {
+                      renameTitle = task?.title ?? ''
+                      rename = true
+                    }}>{m.rename()}</button></li>
+                    <li><button onclick={() => task && change({ type: 'archive', id: task.id, archived: !task.archived })}>{task.archived
+                      ? m.restore()
+                      : m.archive()}</button></li>
+                  </ul>
+                </div>
+              {/if}
+              <LanguageSwitch currentLanguage={getLocale()} onchange={(value) => { void setLocale(value as ReturnType<typeof getLocale>) }} compact />
+              <ThemeSelector {currentTheme} {themeIds} onchange={changeTheme} compact grouped={false} />
+              {#if pane === 'workspace' && !desktopResults}
+                <button type='button' class='btn btn-square btn-ghost btn-sm xl:hidden' onclick={() => openResults()}
+                        aria-label={m.show_results()} aria-haspopup='dialog' aria-expanded={showResults}><span class='icon-[tabler--layout-sidebar-right] agent-icon'></span></button>
+              {/if}
+            {/snippet}
+            {@render logoutFailure()}
+            {#if errorText}
+              <div role='alert' class='mx-auto mb-2 flex w-full max-w-4xl items-center gap-2 rounded-lg border border-error/30 bg-error/5 p-2 text-sm text-error'>
+                <span class='flex-1'>{errorText}</span><button class='btn btn-ghost btn-xs' onclick={() => { errorText = '' }}>{m.close()}</button>
               </div>
+            {/if}
+            {#if !home}
+              <div class='grid flex-1 place-items-center agent-muted'>{m.loading()}</div>
+            {:else if pane === 'settings' && task}
+              <TaskSettings {task} {home} onerror={problem} onclose={() => navigatePane('workspace')} onsave={() => {
+                void navigatePane('workspace')
+                void refresh(selection)
+              }} />
+            {:else if (pane === 'artifacts' || pane === 'tools') && home.workbench?.[pane]}
+              <AgentWorkbench {pane} selectedId={artifactSelection || undefined} onerror={problem} onleaveguard={registerLeaveGuard} onopen={async (id) => {
+                if (await navigatePane('artifacts'))
+                  artifactSelection = id
+              }} />
+            {:else if pane !== 'workspace' && pane !== 'settings' && pane !== 'artifacts' && pane !== 'tools'}
+              {#key pane}
+                <Library {pane} {home} onerror={problem} onpreferences={(prefs) => {
+                  if (home)
+                    home.preferences = prefs
+                }} />
+              {/key}
             {:else}
-              {#if turns.length >= 40}<button class='btn btn-ghost btn-xs self-center' onclick={() => { void older().catch(problem) }}>{m.older()}</button>{/if}
-              {#each turns as turn (turn.id)}
-                {@const messages = turn.responseMessages ?? (turn.id === lastTurn?.id
-                  ? liveMessages
-                  : [])}
-                <article class='grid min-w-0 gap-3.5'>
-                  <div class='agent-user-message max-w-[88%] justify-self-end rounded-2xl px-4 py-2.5 text-sm wrap-anywhere whitespace-pre-wrap'>{turn.text}</div>
-                  {#each activity.get(turn.id)?.thoughts ?? [] as [id, content] (id)}
-                    <div class='agent-acp-thought agent-acp-disclosure min-w-0'><AcpThought {content} /></div>
-                  {/each}
-                  {#each activity.get(turn.id)?.decisions ?? [] as decision (decision.id)}
-                    <AcpPermission status={decision.status} resolvedSummary={decision.summary} />
-                  {/each}
-                  {#each activity.get(turn.id)?.plans ?? [] as [id, plan] (id)}
-                    <div class='agent-acp-plan min-w-0'><AcpPlan entries={plan.entries} markdown={plan.markdown} /></div>
-                  {/each}
-                  {#if messages.length || turn.output?.text}
-                    <div class='agent-answer grid min-w-0 gap-3 text-sm leading-relaxed'>
-                      {#each messages as message (message.id)}
-                        {#if message.role === 'assistant'}
-                          <MarkdownRenderer content={message.content} remoteImages={false} />
-                        {:else}
-                          <InlineChart content={message.content} />
-                        {/if}
-                      {:else}
-                        {#if turn.output?.text}<MarkdownRenderer content={turn.output.text} remoteImages={false} />{/if}
-                      {/each}
-                      {#if turn.output?.json}<pre class='overflow-auto rounded-lg border agent-divider p-3'>{JSON.stringify(turn.output.json, null, 2)}</pre>{/if}
-                      {#if home.speech.tts && turn.output?.text}
-                        <button class='btn btn-ghost btn-xs mt-2' onclick={() => speaking
-                          ? stopSpeech()
-                          : readAnswer(turn.output?.text ?? '')}><span class='icon-[tabler--volume] agent-icon'></span>{speaking
-                          ? m.stop_audio()
-                          : m.speak()}</button>
-                      {/if}
+              <div class='flex min-h-0 min-w-0 flex-1 flex-col'>
+                <div class='mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 overflow-auto px-2 pt-1 pb-5 sm:px-5' bind:this={feed}>
+                  {#if !turns.length}
+                    <div class='mx-auto my-auto max-w-xl pb-6 pt-8 text-center'>
+                      <span class='agent-mark mx-auto mb-4' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
+                      <h2 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.compose_title()}</h2>
+                      <p class='agent-muted mt-2 text-sm'>{m.compose_hint()}</p>
+                      {#if !task}<button class='btn btn-primary btn-sm mt-5 lg:hidden' onclick={newTask}>{m.new_task()}</button>{/if}
                     </div>
-                  {/if}
-                  <div class='agent-muted flex flex-wrap items-center gap-2 text-xs'>
-                    <span class='agent-turn-status' data-turn-status={turn.status}>{statuses[turn.status]?.() ?? turn.status}</span>
-                    {#if turn.plan}<span>{turn.plan.modelId ?? ''} · {modes[turn.plan.resolvedMode]?.() ?? turn.plan.resolvedMode} · {reasons[turn.plan.reason]?.() ?? turn.plan.reason}</span>{/if}
-                    {#if turn.compressed}<span>{m.compacted()}</span>{/if}
-                    {#if turn.estimate}<span>{m.estimated()} {turn.estimate.used}{turn.estimate.size
-                      ? ` / ${turn.estimate.size}`
-                      : ''}</span>{/if}
-                    {#if ['failed', 'cancelled', 'unknown'].includes(turn.status)}
-                      <button class='btn btn-ghost btn-xs' onclick={() => { draft = turn.text }}>{m.retry()}</button>
-                    {/if}
-                  </div>
-                </article>
-              {/each}
-            {/if}
-            {#each approvals as event (event.approvalId)}
-              {#if event.approvalId}
-                {@const id = event.approvalId}
-                <div class='agent-acp-request agent-acp-permission min-w-0'>
-                  <AcpPermission description={event.summary} options={approvalOptions} onselect={option => allow(id, option)}
-                                 pending={pendingReplies.get(id)} disabled={lastTurn?.status === 'cancelling'} />
-                </div>
-              {/if}
-            {/each}
-            {#each elicitations as event (event.id)}
-              {#if event.id}
-                {@const id = event.id}
-                {@const request = toAcpElicitation(event)}
-                <div class='agent-acp-request min-w-0'>
-                  {#if request}
-                    <AcpElicitation {request} {agentName} validateUrl={url => !core.sanitize.sanitizeText(url).includes('[REDACTED]')} onrespond={response => respond(id, response)}
-                                    pending={pendingReplies.has(id)} disabled={lastTurn?.status === 'cancelling'} />
                   {:else}
-                    <AcpPermission description={m.acp_form_unavailable()} options={[approvalOptions[3]]}
-                                   onselect={() => respond(id, { action: 'decline' })} pending={pendingReplies.has(id)
-                                     ? 'deny'
-                                     : undefined} />
+                    {#if turns.length >= 40}<button class='btn btn-ghost btn-xs self-center' onclick={() => { void older().catch(problem) }}>{m.older()}</button>{/if}
+                    {#each turns as turn (turn.id)}
+                      {@const messages = turn.responseMessages ?? (turn.id === lastTurn?.id
+                        ? liveMessages
+                        : [])}
+                      <article class='grid min-w-0 gap-3.5'>
+                        <div class='agent-user-message max-w-[88%] justify-self-end rounded-2xl px-4 py-2.5 text-sm wrap-anywhere whitespace-pre-wrap'>{turn.text}</div>
+                        {#each activity.get(turn.id)?.thoughts ?? [] as [id, content] (id)}
+                          <div class='agent-acp-thought agent-acp-disclosure min-w-0'><AcpThought {content} /></div>
+                        {/each}
+                        {#each activity.get(turn.id)?.decisions ?? [] as decision (decision.id)}
+                          <AcpPermission status={decision.status} resolvedSummary={decision.summary} />
+                        {/each}
+                        {#each activity.get(turn.id)?.plans ?? [] as [id, plan] (id)}
+                          <div class='agent-acp-plan min-w-0'><AcpPlan entries={plan.entries} markdown={plan.markdown} /></div>
+                        {/each}
+                        {#if messages.length || turn.output?.text}
+                          <div class='agent-answer grid min-w-0 gap-3 text-sm leading-relaxed'>
+                            {#each messages as message (message.id)}
+                              {#if message.role === 'assistant'}
+                                <MarkdownRenderer content={message.content} remoteImages={false} />
+                              {:else}
+                                <InlineChart content={message.content} />
+                              {/if}
+                            {:else}
+                              {#if turn.output?.text}<MarkdownRenderer content={turn.output.text} remoteImages={false} />{/if}
+                            {/each}
+                            {#if turn.output?.json}<pre class='overflow-auto rounded-lg border agent-divider p-3'>{JSON.stringify(turn.output.json, null, 2)}</pre>{/if}
+                            {#if home.speech.tts && turn.output?.text}
+                              <button class='btn btn-ghost btn-xs mt-2' onclick={() => speaking
+                                ? stopSpeech()
+                                : readAnswer(turn.output?.text ?? '')}><span class='icon-[tabler--volume] agent-icon'></span>{speaking
+                                ? m.stop_audio()
+                                : m.speak()}</button>
+                            {/if}
+                          </div>
+                        {/if}
+                        <div class='agent-muted flex flex-wrap items-center gap-2 text-xs'>
+                          <span class='agent-turn-status' data-turn-status={turn.status}>{statuses[turn.status]?.() ?? turn.status}</span>
+                          {#if turn.plan}<span>{turn.plan.modelId ?? ''} · {modes[turn.plan.resolvedMode]?.() ?? turn.plan.resolvedMode} · {reasons[turn.plan.reason]?.() ?? turn.plan.reason}</span>{/if}
+                          {#if turn.compressed}<span>{m.compacted()}</span>{/if}
+                          {#if turn.estimate}<span>{m.estimated()} {turn.estimate.used}{turn.estimate.size
+                            ? ` / ${turn.estimate.size}`
+                            : ''}</span>{/if}
+                          {#if ['failed', 'cancelled', 'unknown'].includes(turn.status)}
+                            <button class='btn btn-ghost btn-xs' onclick={() => { draft = turn.text }}>{m.retry()}</button>
+                          {/if}
+                        </div>
+                      </article>
+                    {/each}
                   {/if}
-                </div>
-              {/if}
-            {/each}
-            {#if tools.length && !desktopResults}
-              <button class='btn btn-ghost btn-sm self-start' onclick={() => openResults('activity')} aria-haspopup='dialog'><span class='icon-[tabler--tool] agent-icon' aria-hidden='true'></span>{m.activity()} <span class='agent-muted'>{tools.length}</span></button>
-            {/if}
-          </div>
-
-          {#if task && !task.archived}
-            <form class='agent-composer mx-auto w-full max-w-3xl shrink-0 rounded-2xl border p-3' onsubmit={(event) => {
-              event.preventDefault()
-              void submit()
-            }}>
-              {#if attachments.length}
-                <div class='mb-2 flex flex-wrap gap-1'>
-                  {#each attachments as file (file.id)}
-                    <button type='button' class='btn btn-sm btn-ghost border agent-divider' onclick={() => { attachments = attachments.filter(item => item.id !== file.id) }}><span class='icon-[tabler--paperclip] agent-icon'></span>{file.title}<span class='icon-[tabler--x] agent-icon'></span></button>
+                  {#each approvals as event (event.approvalId)}
+                    {#if event.approvalId}
+                      {@const id = event.approvalId}
+                      <div class='agent-acp-request agent-acp-permission min-w-0'>
+                        <AcpPermission description={event.summary} options={approvalOptions} onselect={option => allow(id, option)}
+                                       pending={pendingReplies.get(id)} disabled={lastTurn?.status === 'cancelling'} />
+                      </div>
+                    {/if}
                   {/each}
-                </div>
-              {/if}
-              {#if nativeOptions.length}
-                <details class='agent-acp-settings agent-acp-disclosure mb-1'>
-                  <summary class='cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium'>{m.acp_session_settings()}</summary>
-                  <div class='mt-1 max-h-48 overflow-auto'>
-                    <AcpConfigOptions options={nativeOptions} onchange={configure} pending={configuring} disabled={running || pending} />
-                  </div>
-                </details>
-              {/if}
-              <textarea aria-label={m.message()} placeholder={m.placeholder()} class='w-full resize-y rounded-lg bg-transparent px-2 py-1.5 text-sm outline-none' rows='3' maxlength='24000' bind:value={draft} bind:this={messageInput}
-                        onkeydown={(event) => {
-                          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
-                            event.preventDefault()
-                            void submit()
-                          }
-                        }}></textarea>
-              <div class='flex flex-wrap items-center justify-between gap-2'>
-                <div class='flex flex-wrap items-center gap-1'>
-                  <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.attach()} title={m.attach()} onclick={() => attachmentInput?.click()}><span class='icon-[tabler--paperclip] agent-icon'></span></button>
-                  {#if home.speech.asr}
-                    <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={recording
-                      ? m.stop_record()
-                      : m.microphone()} title={recording
-                      ? m.stop_record()
-                      : m.microphone()} onclick={voiceRecord}><span class={recording ? 'icon-[tabler--player-stop] agent-icon text-error' : 'icon-[tabler--microphone] agent-icon'}></span></button>
-                    <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.audio_file()} title={m.audio_file()} onclick={() => audioInput?.click()}><span class='icon-[tabler--wave-sine] agent-icon'></span></button>
+                  {#each elicitations as event (event.id)}
+                    {#if event.id}
+                      {@const id = event.id}
+                      {@const request = toAcpElicitation(event)}
+                      <div class='agent-acp-request min-w-0'>
+                        {#if request}
+                          <AcpElicitation {request} {agentName} validateUrl={url => !core.sanitize.sanitizeText(url).includes('[REDACTED]')} onrespond={response => respond(id, response)}
+                                          pending={pendingReplies.has(id)} disabled={lastTurn?.status === 'cancelling'} />
+                        {:else}
+                          <AcpPermission description={m.acp_form_unavailable()} options={[approvalOptions[3]]}
+                                         onselect={() => respond(id, { action: 'decline' })} pending={pendingReplies.has(id)
+                                           ? 'deny'
+                                           : undefined} />
+                        {/if}
+                      </div>
+                    {/if}
+                  {/each}
+                  {#if tools.length && !desktopResults}
+                    <button class='btn btn-ghost btn-sm self-start' onclick={() => openResults('activity')} aria-haspopup='dialog'><span class='icon-[tabler--tool] agent-icon' aria-hidden='true'></span>{m.activity()} <span class='agent-muted'>{tools.length}</span></button>
                   {/if}
-                  <details class='dropdown dropdown-top'>
-                    <summary class='btn btn-ghost btn-sm' onclick={showKnowledge}><span class='icon-[tabler--books] agent-icon'></span>{m.choose_knowledge()}{chosenKnowledge.length
-                      ? ` · ${chosenKnowledge.length}`
-                      : ''}</summary>
-                    <div class='dropdown-content z-30 mb-2 max-h-52 w-56 overflow-auto rounded-lg border agent-divider bg-base-100 p-2 shadow'>
-                      {#each knowledge as base (base.id)}
-                        <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenKnowledge} value={base.id} />{base.title}</label>
-                      {:else}<p class='agent-muted p-2 text-xs'>{m.empty_list()}</p>{/each}
-                    </div>
-                  </details>
-                  {#if home.skills.length}
-                    <details class='dropdown dropdown-top'>
-                      <summary class='btn btn-ghost btn-sm'>{m.skills()}</summary>
-                      <div class='dropdown-content z-30 mb-2 w-48 rounded-lg border agent-divider bg-base-100 p-2 shadow'>
-                        {#each home.skills as skill (skill.id)}
-                          <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenSkills} value={skill.id} />{skill.id === 'data-visualization'
-                            ? m.data_visualization()
-                            : skill.title}</label>
+                </div>
+
+                {#if task && !task.archived}
+                  <form class='agent-composer mx-auto w-full max-w-3xl shrink-0 rounded-2xl border p-3' onsubmit={(event) => {
+                    event.preventDefault()
+                    void submit()
+                  }}>
+                    {#if attachments.length}
+                      <div class='mb-2 flex flex-wrap gap-1'>
+                        {#each attachments as file (file.id)}
+                          <button type='button' class='btn btn-sm btn-ghost border agent-divider' onclick={() => { attachments = attachments.filter(item => item.id !== file.id) }}><span class='icon-[tabler--paperclip] agent-icon'></span>{file.title}<span class='icon-[tabler--x] agent-icon'></span></button>
                         {/each}
                       </div>
-                    </details>
-                  {/if}
-                  <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.use_memory()} aria-pressed={useMemory} title={m.use_memory()} onclick={() => { useMemory = !useMemory }}>
-                    <span class={`icon-[tabler--brain] agent-icon ${useMemory ? 'text-primary' : ''}`}></span>
-                  </button>
-                </div>
-                <div class='flex items-center gap-1'>
-                  {#if commands.length}
-                    <div class='agent-acp-commands'>
-                      <AcpCommandMenu {commands} disabled={running || pending} onselect={(command) => {
-                        const prefix = `/${command.name}`
-                        draft = draft.startsWith('/')
-                          ? draft.replace(/^\/\S*/u, prefix)
-                          : `${prefix} ${draft}`
-                        messageInput?.focus()
-                      }} />
+                    {/if}
+                    {#if nativeOptions.length}
+                      <details class='agent-acp-settings agent-acp-disclosure mb-1'>
+                        <summary class='cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium'>{m.acp_session_settings()}</summary>
+                        <div class='mt-1 max-h-48 overflow-auto'>
+                          <AcpConfigOptions options={nativeOptions} onchange={configure} pending={configuring} disabled={running || pending} />
+                        </div>
+                      </details>
+                    {/if}
+                    <textarea aria-label={m.message()} placeholder={m.placeholder()} class='w-full resize-y rounded-lg bg-transparent px-2 py-1.5 text-sm outline-none' rows='3' maxlength='24000' bind:value={draft} bind:this={messageInput}
+                              onkeydown={(event) => {
+                                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+                                  event.preventDefault()
+                                  void submit()
+                                }
+                              }}></textarea>
+                    <div class='flex flex-wrap items-center justify-between gap-2'>
+                      <div class='flex flex-wrap items-center gap-1'>
+                        <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.attach()} title={m.attach()} onclick={() => attachmentInput?.click()}><span class='icon-[tabler--paperclip] agent-icon'></span></button>
+                        {#if home.speech.asr}
+                          <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={recording
+                            ? m.stop_record()
+                            : m.microphone()} title={recording
+                            ? m.stop_record()
+                            : m.microphone()} onclick={voiceRecord}><span class={recording ? 'icon-[tabler--player-stop] agent-icon text-error' : 'icon-[tabler--microphone] agent-icon'}></span></button>
+                          <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.audio_file()} title={m.audio_file()} onclick={() => audioInput?.click()}><span class='icon-[tabler--wave-sine] agent-icon'></span></button>
+                        {/if}
+                        <details class='dropdown dropdown-top'>
+                          <summary class='btn btn-ghost btn-sm' onclick={showKnowledge}><span class='icon-[tabler--books] agent-icon'></span>{m.choose_knowledge()}{chosenKnowledge.length
+                            ? ` · ${chosenKnowledge.length}`
+                            : ''}</summary>
+                          <div class='dropdown-content z-30 mb-2 max-h-52 w-56 overflow-auto rounded-lg border agent-divider bg-base-100 p-2 shadow'>
+                            {#each knowledge as base (base.id)}
+                              <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenKnowledge} value={base.id} />{base.title}</label>
+                            {:else}<p class='agent-muted p-2 text-xs'>{m.empty_list()}</p>{/each}
+                          </div>
+                        </details>
+                        {#if home.skills.length}
+                          <details class='dropdown dropdown-top'>
+                            <summary class='btn btn-ghost btn-sm'>{m.skills()}</summary>
+                            <div class='dropdown-content z-30 mb-2 w-48 rounded-lg border agent-divider bg-base-100 p-2 shadow'>
+                              {#each home.skills as skill (skill.id)}
+                                <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenSkills} value={skill.id} />{skill.id === 'data-visualization'
+                                  ? m.data_visualization()
+                                  : skill.title}</label>
+                              {/each}
+                            </div>
+                          </details>
+                        {/if}
+                        <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.use_memory()} aria-pressed={useMemory} title={m.use_memory()} onclick={() => { useMemory = !useMemory }}>
+                          <span class={`icon-[tabler--brain] agent-icon ${useMemory ? 'text-primary' : ''}`}></span>
+                        </button>
+                      </div>
+                      <div class='flex items-center gap-1'>
+                        {#if commands.length}
+                          <div class='agent-acp-commands'>
+                            <AcpCommandMenu {commands} disabled={running || pending} onselect={(command) => {
+                              const prefix = `/${command.name}`
+                              draft = draft.startsWith('/')
+                                ? draft.replace(/^\/\S*/u, prefix)
+                                : `${prefix} ${draft}`
+                              messageInput?.focus()
+                            }} />
+                          </div>
+                        {/if}
+                        <button type='button' class='btn btn-ghost btn-sm max-w-48' onclick={() => navigatePane('settings')}><span class='truncate'>{home.agents.find(agent => agent.id === task?.settings.agentId)?.name ?? m.backend()}</span> · {modes[task.settings.mode]?.()}</button>
+                        {#if running && lastTurn?.receipt}
+                          {@const id = lastTurn.id}
+                          <AcpStopButton onstop={() => stopTurn(id)} pending={stopping === id || lastTurn.status === 'cancelling'} />
+                        {:else}
+                          <button class='btn btn-primary btn-sm' type='submit' disabled={pending || running || !draft.trim() || !task.settings.agentId}><span class='icon-[tabler--arrow-up] agent-icon'></span>{pending
+                            ? m.submitting()
+                            : m.send()}</button>
+                        {/if}
+                      </div>
                     </div>
-                  {/if}
-                  <button type='button' class='btn btn-ghost btn-sm max-w-48' onclick={() => navigatePane('settings')}><span class='truncate'>{home.agents.find(agent => agent.id === task?.settings.agentId)?.name ?? m.backend()}</span> · {modes[task.settings.mode]?.()}</button>
-                  {#if running && lastTurn?.receipt}
-                    {@const id = lastTurn.id}
-                    <AcpStopButton onstop={() => stopTurn(id)} pending={stopping === id || lastTurn.status === 'cancelling'} />
-                  {:else}
-                    <button class='btn btn-primary btn-sm' type='submit' disabled={pending || running || !draft.trim() || !task.settings.agentId}><span class='icon-[tabler--arrow-up] agent-icon'></span>{pending
-                      ? m.submitting()
-                      : m.send()}</button>
-                  {/if}
-                </div>
+                    {#if !home.agents.length}<p class='agent-muted mt-2 px-2 text-xs'>{m.backend_offline()}</p>{/if}
+                    <input type='file' class='hidden' bind:this={attachmentInput} onchange={attach} />
+                    <input type='file' class='hidden' accept='audio/wav,audio/mpeg' bind:this={audioInput} onchange={voiceInput} />
+                  </form>
+                {/if}
+                {#if rename && task}
+                  <form class='mx-auto flex w-full max-w-3xl gap-2 pt-2' onsubmit={(event) => {
+                    event.preventDefault()
+                    if (task)
+                      void change({ type: 'rename', id: task.id, title: renameTitle })
+                    rename = false
+                  }}>
+                    <input class='input flex-1' aria-label={m.rename_task()} bind:value={renameTitle} required maxlength='120' />
+                    <button class='btn btn-primary'>{m.save()}</button>
+                    <button type='button' class='btn btn-ghost' onclick={() => { rename = false }}>{m.cancel()}</button>
+                  </form>
+                {/if}
               </div>
-              {#if !home.agents.length}<p class='agent-muted mt-2 px-2 text-xs'>{m.backend_offline()}</p>{/if}
-              <input type='file' class='hidden' bind:this={attachmentInput} onchange={attach} />
-              <input type='file' class='hidden' accept='audio/wav,audio/mpeg' bind:this={audioInput} onchange={voiceInput} />
-            </form>
-          {/if}
-          {#if rename && task}
-            <form class='mx-auto flex w-full max-w-3xl gap-2 pt-2' onsubmit={(event) => {
-              event.preventDefault()
-              if (task)
-                void change({ type: 'rename', id: task.id, title: renameTitle })
-              rename = false
-            }}>
-              <input class='input flex-1' aria-label={m.rename_task()} bind:value={renameTitle} required maxlength='120' />
-              <button class='btn btn-primary'>{m.save()}</button>
-              <button type='button' class='btn btn-ghost' onclick={() => { rename = false }}>{m.cancel()}</button>
-            </form>
-          {/if}
-        </div>
-      {/if}
-    </WorkspaceLayout>
+            {/if}
+          </WorkspaceLayout>
+        {/snippet}
+      </SplitPane>
+    </SplitPane>
 
     {#snippet resultContents()}
       <div class='agent-result-tabs flex shrink-0 items-center gap-1 overflow-x-auto px-3 pb-2' role='group' aria-label={m.results_panel()}>
@@ -1226,21 +1239,18 @@
         {/if}
       </div>
     {/snippet}
-    {#if pane === 'workspace'}
-      {#if desktopResults}
-        <aside aria-label={m.results_panel()} class="agent-rail agent-divider flex min-w-0 shrink-0 flex-col border-l {tab === 'changes' && preview
-          ? 'w-[520px]'
-          : 'w-[360px]'}">
-          <h2 class='px-4 pt-4 pb-3 text-sm font-semibold'>{m.results_panel()}</h2>
+    {#snippet results()}
+      <aside aria-label={m.results_panel()} class='agent-rail agent-divider flex min-h-0 min-w-0 flex-1 flex-col border-l'>
+        <h2 class='px-4 pt-4 pb-3 text-sm font-semibold'>{m.results_panel()}</h2>
+        {@render resultContents()}
+      </aside>
+    {/snippet}
+    {#if pane === 'workspace' && !desktopResults && showResults}
+      <div class='absolute top-0 left-0'>
+        <Drawer bind:open={showResults} title={m.results_panel()} width='min(100vw, 28rem)' class='h-dvh min-h-0 gap-0 bg-base-100'>
           {@render resultContents()}
-        </aside>
-      {:else if showResults}
-        <div class='absolute top-0 left-0'>
-          <Drawer bind:open={showResults} title={m.results_panel()} width='min(100vw, 28rem)' class='h-dvh min-h-0 gap-0 bg-base-100'>
-            {@render resultContents()}
-          </Drawer>
-        </div>
-      {/if}
+        </Drawer>
+      </div>
     {/if}
     <Confirm bind:open={confirmPublish} title={m.publish()} message={m.confirm_publish()} confirmText={m.publish()} loading={publishing} onconfirm={publish} />
   </div>

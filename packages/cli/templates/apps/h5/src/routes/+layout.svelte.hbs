@@ -17,7 +17,7 @@
   import { kit } from '@h-ai/kit/client'
 {{/if}}
 {{/if}}
-  import { AppBar, BottomNav, LanguageSwitch, ThemeSelector, ui } from '@h-ai/ui'
+  import { AppBar, BottomNav, LanguageSwitch, PageLayout, ThemeSelector, ui } from '@h-ai/ui'
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
@@ -106,22 +106,26 @@
 </svelte:head>
 
 <div class='hai-mobile-viewport'>
-  <div class='hai-mobile-shell min-w-0'>
-    <AppBar title={page.data.appConfig.name} safeArea fixed={false}>
-      {#snippet trailing()}
-        <div class='flex items-center gap-1'>
-          <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
-          <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped={false} />
-        </div>
-      {/snippet}
-    </AppBar>
-    <main class='hai-mobile-main'>{@render children()}</main>
-    <footer class='border-t border-base-300 bg-base-100 p-2 text-center text-xs text-base-content/60'>
-      {page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}
-    </footer>
-    {#if !isAuthPage}
-      <BottomNav items={navItems} active={activeNav} onchange={handleNavigation} centered maxWidth='none' safeArea />
-    {/if}
-  </div>
+  <PageLayout mobile class='hai-mobile-shell min-w-0'>
+    {#snippet header()}
+      <AppBar title={page.data.appConfig.name} safeArea fixed={false}>
+        {#snippet trailing()}
+          <div class='flex items-center gap-1'>
+            <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
+            <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped={false} />
+          </div>
+        {/snippet}
+      </AppBar>
+    {/snippet}
+    {@render children()}
+    {#snippet footer()}
+      <footer class='border-t border-base-300 bg-base-100 p-2 text-center text-xs text-base-content/60'>
+        {page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}
+      </footer>
+      {#if !isAuthPage}
+        <BottomNav items={navItems} active={activeNav} onchange={handleNavigation} centered maxWidth='none' safeArea />
+      {/if}
+    {/snippet}
+  </PageLayout>
 </div>
 <ToastContainer />

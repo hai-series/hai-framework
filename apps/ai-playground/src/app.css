@@ -30,13 +30,13 @@ body {
 }
 
 .lab-shell {
-  display: grid;
+  display: flex;
   min-height: calc(100vh - 4rem);
-  grid-template-columns: 14rem minmax(0, 1fr);
 }
 
 .lab-rail {
   display: flex;
+  flex: 1;
   min-width: 0;
   flex-direction: column;
   border-inline-end-width: 1px;
@@ -59,15 +59,10 @@ body {
 .lab-content {
   width: 100%;
   max-width: 105rem;
-  justify-self: center;
+  margin-inline: auto;
 }
 
 @media (max-width: 767px) {
-  .lab-shell {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-  }
-
   .lab-rail {
     flex-direction: column-reverse;
     border-inline-end: 0;

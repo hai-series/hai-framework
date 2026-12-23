@@ -10,7 +10,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { kit } from '@h-ai/kit/client'
-  import { FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, ui, WorkspaceLayout } from '@h-ai/ui'
+  import { FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout } from '@h-ai/ui'
 
   import { SvelteSet } from 'svelte/reactivity'
   import { createAdminGuide } from '#lib/guide/admin-guide.js'
@@ -75,6 +75,7 @@
   ui.setPermissionContext(() => userPermissions)
   const { hasPerm } = ui.usePermission()
 
+  let sidebarWidth = $state(240)
   let sidebarCollapsed = $state(false)
   let mobileMenuOpen = $state(false)
   let userMenuOpen = $state(false)
@@ -231,6 +232,13 @@
     else expandedMenus.add(path)
   }
 
+  function resizeSidebar(value: number | undefined) {
+    if (value !== undefined) {
+      sidebarWidth = value
+      sidebarCollapsed = value === 68
+    }
+  }
+
   function toggleSidebar(event: MouseEvent) {
     event.preventDefault()
     event.stopPropagation()
@@ -287,208 +295,212 @@
   {/if}
 
   <!-- 侧边栏 -->
-  <aside
-    class="fixed lg:static top-0 left-0 z-50 h-full flex flex-col
-      bg-base-100 border-r border-base-content/6
-      transition-all duration-300 ease-out-expo
-      {sidebarCollapsed ? 'w-17' : 'w-60'}
-      {mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
-  >
-    <!-- Logo -->
-    <div class='h-12 flex items-center gap-2.5 px-4 shrink-0 border-b border-base-content/6'>
-      <div class='w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0'>
-        <span class='text-primary-content font-bold text-sm'>h</span>
-      </div>
-      {#if !sidebarCollapsed}
-        <div class='flex flex-col overflow-hidden'>
-          <span class='text-sm font-semibold text-base-content truncate leading-tight'>{appName}</span>
-          <span class='text-2xs text-base-content/40 leading-tight'>v{appVersion}</span>
-        </div>
-      {/if}
-    </div>
-
-    <!-- 导航 -->
-    <nav class='flex-1 py-3 overflow-y-auto overflow-x-hidden'>
-      <ul class='space-y-0.5 px-2'>
-        {#each menuItems as item (item.path)}
-          <li>
-            {#if item.children}
-              <BareButton
-                type='button'
-                class="flex items-center w-full rounded-lg px-2.5 py-2 text-left transition-colors duration-150
-                  {isActive(item.path)
-                    ? 'text-primary bg-primary/6'
-                    : 'text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80'}"
-                onclick={(e: MouseEvent) => toggleSubmenu(e, item.path)}
-              >
-                <span class='{item.icon} size-4.5 shrink-0'></span>
-                {#if !sidebarCollapsed}
-                  <span class='ml-2.5 flex-1 text-[13px] font-medium'>{item.title}</span>
-                  <span class="icon-[tabler--chevron-down] size-3.5 transition-transform duration-200 opacity-40
-                    {expandedMenus.has(item.path)
-                      ? 'rotate-180'
-                      : ''}"></span>
-                {/if}
-              </BareButton>
-
-              {#if !sidebarCollapsed && expandedMenus.has(item.path)}
-                <ul class='mt-0.5 space-y-0.5 ml-4.5 pl-3 border-l border-base-content/8'>
-                  {#each item.children as child (child.path)}
-                    <li>
-                      <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-                      <a
-                        href={child.path}
-                        class="block rounded-md px-2.5 py-1.5 text-[13px] transition-colors duration-150
-                          {currentPath === child.path
-                            ? 'text-primary font-medium bg-primary/6'
-                            : 'text-base-content/50 hover:text-base-content/70 hover:bg-base-content/4'}"
-                        onclick={closeMobileMenu}
-                      >
-                        {child.title}
-                      </a>
-                      <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            {:else}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-              <a
-                href={item.path}
-                class="flex items-center rounded-lg px-2.5 py-2 transition-colors duration-150
-                  {isActive(item.path)
-                    ? 'text-primary bg-primary/6 font-medium'
-                    : 'text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80'}"
-                onclick={closeMobileMenu}
-              >
-                <span class='{item.icon} size-4.5 shrink-0'></span>
-                {#if !sidebarCollapsed}
-                  <span class='ml-2.5 text-[13px] font-medium'>{item.title}</span>
-                {/if}
-              </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    </nav>
-
-    <!-- 侧边栏底部 -->
-    <div class='p-2 shrink-0 border-t border-base-content/6'>
-      <BareButton
-        type='button'
-        class='flex items-center w-full rounded-lg px-2.5 py-2 text-base-content/40 hover:bg-base-content/4 hover:text-base-content/60 transition-colors duration-150'
-        onclick={toggleSidebar}
+  <SplitPane bind:width={() => sidebarCollapsed ? 68 : sidebarWidth, resizeSidebar} minFirst={sidebarCollapsed ? 68 : 192} minSecond={480} breakpoint={1024} compact='inline' class='flex-1'>
+    {#snippet first()}
+      <aside
+        class="fixed lg:static lg:w-full top-0 left-0 z-50 h-full flex flex-col
+          bg-base-100 border-r border-base-content/6
+          transition-transform duration-300 ease-out-expo
+          {sidebarCollapsed ? 'w-17' : 'w-60'}
+          {mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
       >
-        <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
-          {sidebarCollapsed ? 'rotate-180' : ''}"></span>
-        {#if !sidebarCollapsed}
-          <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
-        {/if}
-      </BareButton>
-    </div>
-  </aside>
-
-  <WorkspaceLayout title={pageTitle} data-guide='admin-content'>
-    {#snippet leading()}
-      <BareButton type='button' class='rounded-lg p-1.5 text-base-content/50 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
-      <a href={adminHomePath} class='hidden whitespace-nowrap text-sm text-base-content/40 transition-colors hover:text-base-content/60 sm:inline'>{m.nav_home()}</a>
-      <span class='hidden text-base-content/20 sm:inline'>/</span>
-    {/snippet}
-    {#snippet actions()}
-      {#if data.feedbackEnabled && hasPerm('feedback:create')}
-        <Button variant='ghost' size='sm' ariaLabel={m.feedback_open()} onclick={() => { feedbackOpen = true }} data-testid='feedback-open'>
-          <span class='icon-[tabler--message-report] size-4'></span><span class='hidden sm:inline'>{m.feedback_open()}</span>
-        </Button>
-      {/if}
-      {#if data.feedbackEnabled}
-        <Button variant='ghost' size='sm' ariaLabel={m.feedback_mine()} onclick={() => openMyFeedback()} data-testid='feedback-mine'>
-          <span aria-hidden='true' class='icon-[tabler--messages] size-4'></span><span class='hidden sm:inline'>{m.feedback_mine()}</span>
-        </Button>
-      {/if}
-      {#if data.appConfig?.env === 'development'}
-        <span data-testid='app-environment-badge' class='hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/15'>
-          {m.common_dev_env()}
-        </span>
-      {/if}
-
-      <!-- 主题快速切换 -->
-      <div data-guide='admin-theme'><ThemeSelector {currentTheme} onchange={handleThemeChange} compact /></div>
-
-      <Button variant='ghost' size='sm' ariaLabel={m.guide_help_title()} onclick={() => guide.openHelp()} data-guide='admin-help' data-testid='admin-help'>
-        <span class='icon-[tabler--help-circle] size-4'></span>
-        <span class='hidden sm:inline'>{m.guide_help_title()}</span>
-      </Button>
-
-      <!-- 用户菜单 -->
-      <div class='relative user-menu-container' data-guide='admin-profile'>
-        <BareButton
-          type='button'
-          class='flex items-center gap-2 px-2 py-1.5 -mr-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150'
-          onclick={toggleUserMenu}
-        >
-          <Avatar
-            name={data.user?.displayName || data.user?.username || 'Guest'}
-            src={data.user?.avatarUrl}
-            size='sm'
-          />
-          <span class='hidden sm:block text-[13px] font-medium text-base-content/80'>
-            {data.user?.displayName || data.user?.username || 'Guest'}
-          </span>
-          <span class='icon-[tabler--chevron-down] size-3.5 text-base-content/30 hidden sm:block'></span>
-        </BareButton>
-
-        {#if userMenuOpen}
-          <div class='absolute right-0 top-full mt-1.5 w-52 bg-base-100 rounded-xl border border-base-content/8 shadow-(--shadow-float) py-1 z-50 hai-scale-in origin-top-right'>
-            <div class='px-3.5 py-2.5 border-b border-base-content/6'>
-              <p class='text-sm font-medium text-base-content leading-tight'>{data.user?.displayName || data.user?.username || 'Guest'}</p>
-              <p class='text-2xs text-base-content/40 mt-0.5'>@{data.user?.username ?? 'guest'}</p>
-              <p class='text-2xs text-base-content/40 mt-0.5'>{data.user?.roles?.join(', ') ?? m.common_guest()}</p>
+        <!-- Logo -->
+        <div class='h-12 flex items-center gap-2.5 px-4 shrink-0 border-b border-base-content/6'>
+          <div class='w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0'>
+            <span class='text-primary-content font-bold text-sm'>h</span>
+          </div>
+          {#if !sidebarCollapsed}
+            <div class='flex flex-col overflow-hidden'>
+              <span class='text-sm font-semibold text-base-content truncate leading-tight'>{appName}</span>
+              <span class='text-2xs text-base-content/40 leading-tight'>v{appVersion}</span>
             </div>
-            <div class='py-0.5'>
-              <a
-                href={adminProfilePath}
-                class='flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
-                onclick={() => { userMenuOpen = false }}
-              >
-                <span class='icon-[tabler--user] size-4'></span>
-                {m.nav_profile()}
-              </a>
-              {#if hasPerm('system:settings')}
+          {/if}
+        </div>
+
+        <!-- 导航 -->
+        <nav class='flex-1 py-3 overflow-y-auto overflow-x-hidden'>
+          <ul class='space-y-0.5 px-2'>
+            {#each menuItems as item (item.path)}
+              <li>
+                {#if item.children}
+                  <BareButton
+                    type='button'
+                    class="flex items-center w-full rounded-lg px-2.5 py-2 text-left transition-colors duration-150
+                      {isActive(item.path)
+                        ? 'text-primary bg-primary/6'
+                        : 'text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80'}"
+                    onclick={(e: MouseEvent) => toggleSubmenu(e, item.path)}
+                  >
+                    <span class='{item.icon} size-4.5 shrink-0'></span>
+                    {#if !sidebarCollapsed}
+                      <span class='ml-2.5 flex-1 text-[13px] font-medium'>{item.title}</span>
+                      <span class="icon-[tabler--chevron-down] size-3.5 transition-transform duration-200 opacity-40
+                        {expandedMenus.has(item.path)
+                          ? 'rotate-180'
+                          : ''}"></span>
+                    {/if}
+                  </BareButton>
+
+                  {#if !sidebarCollapsed && expandedMenus.has(item.path)}
+                    <ul class='mt-0.5 space-y-0.5 ml-4.5 pl-3 border-l border-base-content/8'>
+                      {#each item.children as child (child.path)}
+                        <li>
+                          <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
+                          <a
+                            href={child.path}
+                            class="block rounded-md px-2.5 py-1.5 text-[13px] transition-colors duration-150
+                              {currentPath === child.path
+                                ? 'text-primary font-medium bg-primary/6'
+                                : 'text-base-content/50 hover:text-base-content/70 hover:bg-base-content/4'}"
+                            onclick={closeMobileMenu}
+                          >
+                            {child.title}
+                          </a>
+                          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                        </li>
+                      {/each}
+                    </ul>
+                  {/if}
+                {:else}
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
+                  <a
+                    href={item.path}
+                    class="flex items-center rounded-lg px-2.5 py-2 transition-colors duration-150
+                      {isActive(item.path)
+                        ? 'text-primary bg-primary/6 font-medium'
+                        : 'text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80'}"
+                    onclick={closeMobileMenu}
+                  >
+                    <span class='{item.icon} size-4.5 shrink-0'></span>
+                    {#if !sidebarCollapsed}
+                      <span class='ml-2.5 text-[13px] font-medium'>{item.title}</span>
+                    {/if}
+                  </a>
+                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </nav>
+
+        <!-- 侧边栏底部 -->
+        <div class='p-2 shrink-0 border-t border-base-content/6'>
+          <BareButton
+            type='button'
+            class='flex items-center w-full rounded-lg px-2.5 py-2 text-base-content/40 hover:bg-base-content/4 hover:text-base-content/60 transition-colors duration-150'
+            onclick={toggleSidebar}
+          >
+            <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
+              {sidebarCollapsed ? 'rotate-180' : ''}"></span>
+            {#if !sidebarCollapsed}
+              <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
+            {/if}
+          </BareButton>
+        </div>
+      </aside>
+    {/snippet}
+
+    <WorkspaceLayout title={pageTitle} data-guide='admin-content'>
+      {#snippet leading()}
+        <BareButton type='button' class='rounded-lg p-1.5 text-base-content/50 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
+        <a href={adminHomePath} class='hidden whitespace-nowrap text-sm text-base-content/40 transition-colors hover:text-base-content/60 sm:inline'>{m.nav_home()}</a>
+        <span class='hidden text-base-content/20 sm:inline'>/</span>
+      {/snippet}
+      {#snippet actions()}
+        {#if data.feedbackEnabled && hasPerm('feedback:create')}
+          <Button variant='ghost' size='sm' ariaLabel={m.feedback_open()} onclick={() => { feedbackOpen = true }} data-testid='feedback-open'>
+            <span class='icon-[tabler--message-report] size-4'></span><span class='hidden sm:inline'>{m.feedback_open()}</span>
+          </Button>
+        {/if}
+        {#if data.feedbackEnabled}
+          <Button variant='ghost' size='sm' ariaLabel={m.feedback_mine()} onclick={() => openMyFeedback()} data-testid='feedback-mine'>
+            <span aria-hidden='true' class='icon-[tabler--messages] size-4'></span><span class='hidden sm:inline'>{m.feedback_mine()}</span>
+          </Button>
+        {/if}
+        {#if data.appConfig?.env === 'development'}
+          <span data-testid='app-environment-badge' class='hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/15'>
+            {m.common_dev_env()}
+          </span>
+        {/if}
+
+        <!-- 主题快速切换 -->
+        <div data-guide='admin-theme'><ThemeSelector {currentTheme} onchange={handleThemeChange} compact /></div>
+
+        <Button variant='ghost' size='sm' ariaLabel={m.guide_help_title()} onclick={() => guide.openHelp()} data-guide='admin-help' data-testid='admin-help'>
+          <span class='icon-[tabler--help-circle] size-4'></span>
+          <span class='hidden sm:inline'>{m.guide_help_title()}</span>
+        </Button>
+
+        <!-- 用户菜单 -->
+        <div class='relative user-menu-container' data-guide='admin-profile'>
+          <BareButton
+            type='button'
+            class='flex items-center gap-2 px-2 py-1.5 -mr-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150'
+            onclick={toggleUserMenu}
+          >
+            <Avatar
+              name={data.user?.displayName || data.user?.username || 'Guest'}
+              src={data.user?.avatarUrl}
+              size='sm'
+            />
+            <span class='hidden sm:block text-[13px] font-medium text-base-content/80'>
+              {data.user?.displayName || data.user?.username || 'Guest'}
+            </span>
+            <span class='icon-[tabler--chevron-down] size-3.5 text-base-content/30 hidden sm:block'></span>
+          </BareButton>
+
+          {#if userMenuOpen}
+            <div class='absolute right-0 top-full mt-1.5 w-52 bg-base-100 rounded-xl border border-base-content/8 shadow-(--shadow-float) py-1 z-50 hai-scale-in origin-top-right'>
+              <div class='px-3.5 py-2.5 border-b border-base-content/6'>
+                <p class='text-sm font-medium text-base-content leading-tight'>{data.user?.displayName || data.user?.username || 'Guest'}</p>
+                <p class='text-2xs text-base-content/40 mt-0.5'>@{data.user?.username ?? 'guest'}</p>
+                <p class='text-2xs text-base-content/40 mt-0.5'>{data.user?.roles?.join(', ') ?? m.common_guest()}</p>
+              </div>
+              <div class='py-0.5'>
                 <a
-                  href={adminSettingsPath}
+                  href={adminProfilePath}
                   class='flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
                   onclick={() => { userMenuOpen = false }}
                 >
-                  <span class='icon-[tabler--settings] size-4'></span>
-                  {m.nav_settings()}
+                  <span class='icon-[tabler--user] size-4'></span>
+                  {m.nav_profile()}
                 </a>
-              {/if}
+                {#if hasPerm('system:settings')}
+                  <a
+                    href={adminSettingsPath}
+                    class='flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
+                    onclick={() => { userMenuOpen = false }}
+                  >
+                    <span class='icon-[tabler--settings] size-4'></span>
+                    {m.nav_settings()}
+                  </a>
+                {/if}
+              </div>
+              <div class='border-t border-base-content/6 py-0.5'>
+                <Button
+                  variant='ghost'
+                  class='flex items-center gap-2.5 w-full justify-start text-error/70 hover:bg-error/6 hover:text-error text-[13px] px-3.5'
+                  onclick={handleLogout}
+                >
+                  <span class='icon-[tabler--logout] size-4'></span>
+                  {m.nav_logout()}
+                </Button>
+              </div>
             </div>
-            <div class='border-t border-base-content/6 py-0.5'>
-              <Button
-                variant='ghost'
-                class='flex items-center gap-2.5 w-full justify-start text-error/70 hover:bg-error/6 hover:text-error text-[13px] px-3.5'
-                onclick={handleLogout}
-              >
-                <span class='icon-[tabler--logout] size-4'></span>
-                {m.nav_logout()}
-              </Button>
-            </div>
-          </div>
-        {/if}
+          {/if}
+        </div>
+      {/snippet}
+      <div class='flex min-h-0 w-full min-w-0 flex-1 flex-col'>
+        {#if data.appConfig.notice}<p class='mb-4 rounded-lg bg-info/10 p-3 text-sm' data-testid='business-notice'>{data.appConfig.notice}</p>{/if}
+        {@render children()}
       </div>
-    {/snippet}
-    <div class='flex min-h-0 w-full min-w-0 flex-1 flex-col'>
-      {#if data.appConfig.notice}<p class='mb-4 rounded-lg bg-info/10 p-3 text-sm' data-testid='business-notice'>{data.appConfig.notice}</p>{/if}
-      {@render children()}
-    </div>
-    {#snippet footer()}
-      <p class='text-2xs text-base-content/30 tracking-wide'>
-        {appName} v{appVersion}
-      </p>
-    {/snippet}
-  </WorkspaceLayout>
+      {#snippet footer()}
+        <p class='text-2xs text-base-content/30 tracking-wide'>
+          {appName} v{appVersion}
+        </p>
+      {/snippet}
+    </WorkspaceLayout>
+  </SplitPane>
 </div>
 {#if data.feedbackEnabled && hasPerm('feedback:create')}
   <FeedbackModal bind:open={feedbackOpen} captureKey={data.user.id} getLimits={getFeedbackLimits} onsubmit={submitFeedback} oncomplete={openMyFeedback} />

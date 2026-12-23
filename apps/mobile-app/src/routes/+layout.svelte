@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import { ui } from '@h-ai/ui'
+  import { PageLayout, ui } from '@h-ai/ui'
 
   import { onMount } from 'svelte'
   import { closeApi, initApi } from '#lib/api.js'
@@ -154,23 +154,23 @@
     {@render children()}
   {:else}
     <div class='hai-mobile-viewport'>
-      <div class='hai-mobile-shell min-w-0'>
-        <AppBar title={m.app_title()} safeArea fixed={false} class='bg-base-100/95 backdrop-blur border-base-content/8' />
-
-        <main class='hai-mobile-main'>
-          {@render children()}
-        </main>
-
-        <BottomNav
-          items={navItems}
-          active={activeTab}
-          onchange={handleTabChange}
-          safeArea
-          centered
-          maxWidth='none'
-          class='border-base-content/8 shadow-[0_-12px_32px_rgba(15,23,42,0.08)]'
-        />
-      </div>
+      <PageLayout mobile class='hai-mobile-shell min-w-0'>
+        {#snippet header()}
+          <AppBar title={m.app_title()} safeArea fixed={false} class='bg-base-100/95 backdrop-blur border-base-content/8' />
+        {/snippet}
+        {@render children()}
+        {#snippet footer()}
+          <BottomNav
+            items={navItems}
+            active={activeTab}
+            onchange={handleTabChange}
+            safeArea
+            centered
+            maxWidth='none'
+            class='border-base-content/8 shadow-[0_-12px_32px_rgba(15,23,42,0.08)]'
+          />
+        {/snippet}
+      </PageLayout>
     </div>
   {/if}
 {/key}

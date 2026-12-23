@@ -6,7 +6,7 @@
 {{#if features.iam}}
   import { apiClient } from '@h-ai/api-client'
 {{/if}}
-  import { {{#if features.iam}}AuthPanel, {{/if}}LanguageSwitch, ui } from '@h-ai/ui'
+  import { {{#if features.iam}}AuthPanel, {{/if}}LanguageSwitch, PageLayout, ui } from '@h-ai/ui'
   import { onMount } from 'svelte'
 
   import { closeApi, initApi, usesNativeTokenStorage } from './lib/api.js'
@@ -119,42 +119,44 @@
 </script>
 
 <div class='hai-mobile-viewport'>
-  <div class='hai-mobile-shell min-w-0'>
-    <AppBar title={appConfig.name} safeArea fixed={false} class='bg-base-100/95 backdrop-blur border-base-content/8'>
-      {#snippet trailing()}
-        <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
-      {/snippet}
-    </AppBar>
-    <main class='hai-mobile-main'>
-      {#if booting}
-        <div class='grid min-h-64 place-items-center'><span class='loading loading-spinner loading-lg'></span></div>
-      {:else if bootError}
-        <section class='flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center'>
-          <h1 class='text-lg font-bold'>{m.boot_failed_title()}</h1>
-          <Button variant='primary' size='sm' onclick={() => location.reload()}>{m.common_retry()}</Button>
-        </section>
-{{#if features.iam}}
-      {:else if !authenticated}
-        <AuthPanel config={authConfig} actions={authActions} {resetToken} initialMode={resetToken ? 'reset' : 'login'} onauthenticated={handleAuthenticated} />
-{{/if}}
-      {:else}
-        {#await pageComponent}
-          <div class='grid min-h-64 place-items-center'><span class='loading loading-spinner'></span></div>
-        {:then { default: Page }}
-          <Page {nativeRuntime} {nativeTokenStorage} />
-        {/await}
-      {/if}
-    </main>
-    <footer class='border-t border-base-content/8 bg-base-100 p-2 text-center text-xs text-base-content/50'>
-      {appConfig.name} · {appConfig.version} · {appConfig.env}
-    </footer>
-{{#if features.iam}}
-    {#if authenticated && !booting && !bootError}
-      <BottomNav items={navItems} active={router.path.slice(1)} onchange={handleTabChange} safeArea centered maxWidth='none' />
+  <PageLayout mobile class='hai-mobile-shell min-w-0'>
+    {#snippet header()}
+      <AppBar title={appConfig.name} safeArea fixed={false} class='bg-base-100/95 backdrop-blur border-base-content/8'>
+        {#snippet trailing()}
+          <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
+        {/snippet}
+      </AppBar>
+    {/snippet}
+    {#if booting}
+      <div class='grid min-h-64 place-items-center'><span class='loading loading-spinner loading-lg'></span></div>
+    {:else if bootError}
+      <section class='flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center'>
+        <h1 class='text-lg font-bold'>{m.boot_failed_title()}</h1>
+        <Button variant='primary' size='sm' onclick={() => location.reload()}>{m.common_retry()}</Button>
+      </section>
+    {{#if features.iam}}
+    {:else if !authenticated}
+      <AuthPanel config={authConfig} actions={authActions} {resetToken} initialMode={resetToken ? 'reset' : 'login'} onauthenticated={handleAuthenticated} />
+    {{/if}}
+    {:else}
+      {#await pageComponent}
+        <div class='grid min-h-64 place-items-center'><span class='loading loading-spinner'></span></div>
+      {:then { default: Page }}
+        <Page {nativeRuntime} {nativeTokenStorage} />
+      {/await}
     {/if}
-{{else}}
-    <BottomNav items={navItems} active={router.path.slice(1)} onchange={handleTabChange} safeArea centered maxWidth='none' />
-{{/if}}
-  </div>
+    {#snippet footer()}
+      <footer class='border-t border-base-content/8 bg-base-100 p-2 text-center text-xs text-base-content/50'>
+        {appConfig.name} · {appConfig.version} · {appConfig.env}
+      </footer>
+      {{#if features.iam}}
+      {#if authenticated && !booting && !bootError}
+        <BottomNav items={navItems} active={router.path.slice(1)} onchange={handleTabChange} safeArea centered maxWidth='none' />
+      {/if}
+      {{else}}
+      <BottomNav items={navItems} active={router.path.slice(1)} onchange={handleTabChange} safeArea centered maxWidth='none' />
+      {{/if}}
+    {/snippet}
+  </PageLayout>
 </div>
 <ToastContainer />

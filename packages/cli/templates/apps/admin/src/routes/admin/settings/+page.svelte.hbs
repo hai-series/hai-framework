@@ -3,7 +3,7 @@
   /**
    * 设置页面
    */
-  import { Card, PageHeader } from '@h-ai/ui'
+  import { Card, SettingsLayout } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
 </script>
 
@@ -11,12 +11,12 @@
   <title>{m.page_settings_title()}</title>
 </svelte:head>
 
-<PageHeader title={m.page_settings_title()} description={m.page_settings_subtitle()} />
-
-<Card shadow='sm' class='bg-base-100'>
-  <div class='flex items-center gap-2'>
-    <span class='icon-[tabler--adjustments] size-5 text-primary'></span>
-    <h2 class='text-base font-semibold'>{m.page_settings_basic()}</h2>
-  </div>
-  <p class='mt-2 text-sm text-base-content/60'>{m.page_settings_desc()}</p>
-</Card>
+<SettingsLayout title={m.page_settings_title()} description={m.page_settings_subtitle()}>
+  <Card shadow='sm' class='bg-base-100'>
+    <div class='flex items-center gap-2'>
+      <span class='icon-[tabler--adjustments] size-5 text-primary'></span>
+      <h2 class='text-base font-semibold'>{m.page_settings_basic()}</h2>
+    </div>
+    <p class='mt-2 text-sm text-base-content/60'>{m.page_settings_desc()}</p>
+  </Card>
+</SettingsLayout>

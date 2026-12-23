@@ -7,7 +7,7 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import { AppBar, BottomNav, LanguageSwitch, ThemeSelector, ui } from '@h-ai/ui'
+  import { AppBar, BottomNav, LanguageSwitch, PageLayout, ThemeSelector, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import { authActions } from '#lib/services/auth.js'
@@ -85,54 +85,55 @@
   {@render children()}
 {:else}
   <div class='hai-mobile-viewport'>
-    <div class='hai-mobile-shell min-w-0'>
-      <!-- 顶部应用栏 -->
-      <AppBar title={m.app_title()} safeArea fixed={false} class='h5-topbar relative z-20 bg-base-100/95 backdrop-blur border-base-content/8'>
-        {#snippet trailing()}
-          <div class='flex items-center gap-1'>
-            <LanguageSwitch currentLanguage={currentLanguage} onchange={handleLanguageChange} compact />
-            <ThemeSelector currentTheme={currentTheme} onchange={handleThemeChange} showPreview compact grouped={false} />
-          </div>
-        {/snippet}
-      </AppBar>
+    <PageLayout mobile class='hai-mobile-shell min-w-0'>
+      {#snippet header()}
+        <!-- 顶部应用栏 -->
+        <AppBar title={m.app_title()} safeArea fixed={false} class='h5-topbar relative z-20 bg-base-100/95 backdrop-blur border-base-content/8'>
+          {#snippet trailing()}
+            <div class='flex items-center gap-1'>
+              <LanguageSwitch currentLanguage={currentLanguage} onchange={handleLanguageChange} compact />
+              <ThemeSelector currentTheme={currentTheme} onchange={handleThemeChange} showPreview compact grouped={false} />
+            </div>
+          {/snippet}
+        </AppBar>
 
-      <!-- 页面内容区（可滚动） -->
-      <main class='hai-mobile-main'>
-        {@render children()}
-      </main>
-
-      <!-- 底部导航栏 -->
-      <BottomNav
-        items={[
-          {
-            id: 'home',
-            label: m.tab_home(),
-            iconClass: 'icon-[tabler--home]',
-          },
-          {
-            id: 'discover',
-            label: m.tab_discover(),
-            iconClass: 'icon-[tabler--camera]',
-          },
-          {
-            id: 'cart',
-            label: m.cart_title(),
-            iconClass: 'icon-[tabler--shopping-cart]',
-          },
-          {
-            id: 'profile',
-            label: m.tab_profile(),
-            iconClass: 'icon-[tabler--user]',
-          },
-        ]}
-        active={activeTab}
-        onchange={handleTabChange}
-        safeArea
-        centered
-        maxWidth='none'
-        class='border-base-content/8 shadow-[0_-12px_32px_rgba(15,23,42,0.08)]'
-      />
-    </div>
+        <!-- 页面内容区（可滚动） -->
+      {/snippet}
+      {@render children()}
+      {#snippet footer()}
+        <!-- 底部导航栏 -->
+        <BottomNav
+          items={[
+            {
+              id: 'home',
+              label: m.tab_home(),
+              iconClass: 'icon-[tabler--home]',
+            },
+            {
+              id: 'discover',
+              label: m.tab_discover(),
+              iconClass: 'icon-[tabler--camera]',
+            },
+            {
+              id: 'cart',
+              label: m.cart_title(),
+              iconClass: 'icon-[tabler--shopping-cart]',
+            },
+            {
+              id: 'profile',
+              label: m.tab_profile(),
+              iconClass: 'icon-[tabler--user]',
+            },
+          ]}
+          active={activeTab}
+          onchange={handleTabChange}
+          safeArea
+          centered
+          maxWidth='none'
+          class='border-base-content/8 shadow-[0_-12px_32px_rgba(15,23,42,0.08)]'
+        />
+      {/snippet}
+    </PageLayout>
   </div>
 {/if}
 <ToastContainer />

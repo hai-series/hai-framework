@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import { WorkspaceLayout } from '@h-ai/ui'
+  import { SplitPane, WorkspaceLayout } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
 
   interface Props {
@@ -43,33 +43,32 @@
 
 <svelte:window onkeydown={handleDrawerKeydown} />
 
-<div class='drawer min-h-0 flex-1 lg:drawer-open'>
-  <input id='admin-drawer' type='checkbox' class='drawer-toggle' bind:checked={drawerOpen} />
-  <div class='drawer-content flex min-h-0 min-w-0 flex-col overflow-hidden'>
-    <button bind:this={menuButton} type='button' class='btn btn-ghost btn-sm drawer-button m-1 shrink-0 self-start lg:hidden' aria-label={m.nav_open_sidebar()} aria-expanded={drawerOpen} aria-controls='admin-sidebar' onclick={() => drawerOpen = !drawerOpen}>
-      <span class='icon-[tabler--menu-2] size-5'></span>
-    </button>
-    <WorkspaceLayout>{@render children()}</WorkspaceLayout>
-  </div>
-  <div id='admin-sidebar' class='drawer-side'>
-    <button type='button' class='drawer-overlay' aria-label={m.nav_close_sidebar()} onclick={closeDrawer}></button>
-    <nav class='menu p-4 w-64 min-h-full gap-1 bg-base-100 text-base-content border-r border-base-300/60'>
-      <div class='flex items-center gap-2 px-2 mb-6 text-xl font-bold'>
-        <span class='icon-[tabler--cube] size-6 text-primary'></span>
-        {page.data.appConfig.name}
-      </div>
-      <ul class='gap-1'>
-        {#each navItems as item (item.path)}
-          <li>
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-            <a href={item.path} class:menu-active={page.url.pathname === item.path} onclick={closeDrawer}>
-              <span class='{item.icon} size-5'></span>
-              {item.label}
-            </a>
-            <!-- eslint-enable svelte/no-navigation-without-resolve -->
-          </li>
-        {/each}
-      </ul>
-    </nav>
-  </div>
-</div>
+<SplitPane width={256} minFirst={188} minSecond={420} breakpoint={1024} compact='inline' class='flex-1'>
+  {#snippet first()}
+    <div id='admin-sidebar' class="fixed inset-0 z-40 lg:static lg:flex lg:h-full {drawerOpen ? 'flex' : 'hidden'}">
+      <button type='button' class='absolute inset-0 bg-black/25 lg:hidden' aria-label={m.nav_close_sidebar()} onclick={closeDrawer}></button>
+      <nav class='menu relative w-64 p-4 lg:w-full min-h-full gap-1 bg-base-100 text-base-content border-r border-base-300/60'>
+        <div class='flex items-center gap-2 px-2 mb-6 text-xl font-bold'>
+          <span class='icon-[tabler--cube] size-6 text-primary'></span>
+          {page.data.appConfig.name}
+        </div>
+        <ul class='gap-1'>
+          {#each navItems as item (item.path)}
+            <li>
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
+              <a href={item.path} class:menu-active={page.url.pathname === item.path} onclick={closeDrawer}>
+                <span class='{item.icon} size-5'></span>
+                {item.label}
+              </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
+            </li>
+          {/each}
+        </ul>
+      </nav>
+    </div>
+  {/snippet}
+  <button bind:this={menuButton} type='button' class='btn btn-ghost btn-sm m-1 shrink-0 self-start lg:hidden' aria-label={m.nav_open_sidebar()} aria-expanded={drawerOpen} aria-controls='admin-sidebar' onclick={() => drawerOpen = !drawerOpen}>
+    <span class='icon-[tabler--menu-2] size-5'></span>
+  </button>
+  <WorkspaceLayout>{@render children()}</WorkspaceLayout>
+</SplitPane>
