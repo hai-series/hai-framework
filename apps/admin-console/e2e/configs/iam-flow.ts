@@ -36,6 +36,8 @@ export default defineConfig({
     testServer({
       ...parseEnv(readFileSync(path.join(cwd, 'e2e/configs/iam-flow.env'), 'utf8')),
       // 每次测试单独生成密钥，随测试数据库和环境一同释放。
+      HAI_IAM_REAUTHENTICATION_ENABLED: 'true',
+      HAI_IAM_REAUTHENTICATION_OPERATIONS: JSON.stringify(['credential.reencrypt']),
       HAI_CREDENTIAL_ACTIVEKEYID: 'v2',
       HAI_CREDENTIAL_KEYS: JSON.stringify({
         v0: randomBytes(32).toString('base64'),

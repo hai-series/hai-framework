@@ -1,9 +1,12 @@
 /** 真实表单 → IAM → Reach HTTP 收件箱；截图中不包含凭据。 */
 import type { Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
+import { parseEnv } from 'node:util'
+import { credential, CredentialConfigSchema } from '@h-ai/credential'
+import { reldb } from '@h-ai/reldb'
 import { expect, test } from '@playwright/test'
 import { dutyAccounts, loginOnPage, waitForHydration } from './helpers'
 
@@ -76,6 +79,10 @@ test('外部认证配置热更新与 OAuth2 同名账号绑定', async ({ page }
   await page.getByRole('button', { name: '绑定并登录' }).click()
   await expect(page).toHaveURL(/\/admin/)
   expect((await page.request.get('/api/credentials')).status()).toBe(403)
+  expect((await page.request.get('/api/credentials/keys')).status()).toBe(403)
+  expect((await page.request.post('/api/credentials/reencrypt', {
+    data: { action: 'preview', fromKeyId: 'v1' },
+  })).status()).toBe(403)
   await page.context().clearCookies()
   await open(page)
   await page.getByRole('button', { name: '使用 GitLab 登录' }).click()
@@ -469,4 +476,172 @@ test('版本抽屉跨过生效和过期时间后立即更新，过期不回退',
   await page.clock.runFor(1000)
   await expect(next).toContainText('已过期')
   await expect(previous).toContainText('历史版本')
+})
+
+// 只在临时测试库预置切换写入编号之前的历史版本，管理台服务端已经切到 v2。
+async function seedKeyHistory(activeKeyId: string, count: number, rotations: number) {
+  const env = parseEnv(await readFile(path.resolve(import.meta.dirname, '../.env.test'), 'utf8'))
+  const database = env.HAI_DB_DATABASE
+  if (!database || path.dirname(database) !== process.env.HAI_E2E_DATA_ROOT)
+    throw new Error('Expected a managed test database')
+  const ring = CredentialConfigSchema.parse({
+    activeKeyId,
+    keys: JSON.parse(env.HAI_CREDENTIAL_KEYS),
+  })
+  const ready = await reldb.init({ type: 'sqlite', database })
+  if (!ready.success)
+    throw new Error(ready.error.code)
+  try {
+    const started = await credential.init(ring)
+    if (!started.success)
+      throw new Error(started.error.code)
+    for (let index = 0; index < count; index++) {
+      const id = `legacy-${activeKeyId}-${index}`
+      const value = {
+        type: 'token' as const,
+        token: randomBytes(24).toString('hex'),
+      }
+      const created = await credential.create({
+        id,
+        name: 'Key history',
+        service: 'gitlab',
+        target: 'https://git.example.org',
+        purpose: 'maintenance',
+        value,
+      })
+      if (!created.success)
+        throw new Error(created.error.code)
+      if (index < rotations) {
+        const rotated = await credential.rotate({ id, value })
+        if (!rotated.success)
+          throw new Error(rotated.error.code)
+      }
+    }
+  }
+  finally {
+    await credential.close()
+    await reldb.close()
+  }
+}
+
+async function confirmReencryption(page: Page) {
+  await page.getByRole('button', { name: '开始重加密', exact: true }).click()
+  await page.getByRole('button', { name: '确认重加密', exact: true }).click()
+  await page.getByLabel('当前密码').fill(dutyAccounts.config.password)
+  await page.getByRole('button', { name: '验证并继续' }).click()
+}
+
+test('加密密钥全库统计、预览、二次确认、批间停止和恢复', async ({ page }) => {
+  test.setTimeout(60_000)
+  const { username, password } = dutyAccounts.config
+  await loginOnPage(page, username, password)
+  // 使用系统减少动态效果的偏好，截图可直接核对提交后的进度条。
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, '/admin/credentials?service=ldap')
+  const keys = page.getByRole('button', { name: '加密密钥', exact: true })
+  await expect(keys).toBeVisible()
+  await seedKeyHistory('v1', 120, 110)
+  await keys.click()
+  const source = page.getByTestId('credential-key-v1')
+  await expect(source).toContainText('120')
+  await expect(source).toContainText('230')
+  await expect(page.getByTestId('credential-key-v2')).toContainText('当前写入')
+  await expect(page.getByTestId('credential-key-v0')).toContainText('无引用')
+  await screenshot(page, 'credential-keys')
+  const preview = source.getByRole('button', { name: '预览重加密' })
+  await preview.click()
+  await expect(page.getByText('v1 → v2', { exact: true })).toBeVisible()
+  await screenshot(page, 'credential-keys-preview')
+  const start = page.getByRole('button', { name: '开始重加密', exact: true })
+  await start.click()
+  await page.getByRole('dialog').filter({ hasText: '确认重加密' }).getByRole('button', { name: '取消' }).click()
+  await expect(source).toContainText('230')
+
+  const endpoint = '/api/credentials/reencrypt'
+  const response = await page.request.post(endpoint, {
+    data: { action: 'preview', fromKeyId: 'v1' },
+  })
+  const plan = await response.json() as { data: { ticket: string } }
+  // 预览票据不能用于续批，未通过已启用的再鉴别也不能启动。
+  for (const action of ['continue', 'confirm']) {
+    const rejected = await page.request.post(endpoint, {
+      data: { action, ticket: plan.data.ticket },
+    })
+    expect(rejected.ok()).toBe(false)
+  }
+  // 首批已在服务端提交，延迟浏览器收到响应的时间，确保停止按钮作用在批次边界。
+  const received = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  await page.route('**/api/credentials/reencrypt', async (route) => {
+    const response = await route.fetch()
+    received.resolve()
+    await resume.promise
+    await route.fulfill({ response })
+  }, { times: 1 })
+  try {
+    await confirmReencryption(page)
+    await received.promise
+    await page.getByRole('button', { name: '本批结束后停止' }).click()
+  }
+  finally { resume.resolve() }
+  await expect(source).toContainText('130')
+  await expect(page.getByText('已停止', { exact: true })).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value', '100')
+  await screenshot(page, 'credential-keys-stopped')
+  await page.reload()
+  await waitForHydration(page)
+  await keys.click()
+  await expect(source).toContainText('130')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await preview.click()
+  await expect(start).toBeInViewport()
+  await screenshot(page, 'credential-keys-mobile')
+  await confirmReencryption(page)
+  await expect(source).toContainText('无引用')
+  await expect(page.getByText('重加密完成', { exact: true })).toBeVisible()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value', '130')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('max', '130')
+  await screenshot(page, 'credential-keys-finished')
+  await open(page, '/admin/credentials?id=legacy-v1-0')
+  await page.getByRole('button', { name: 'Key history' }).click()
+  await expect(page.getByTestId('credential-version-1')).toContainText('v2')
+  await expect(page.getByTestId('credential-version-2')).toContainText('v2')
+})
+
+test('批次提交后断网，重新读取剩余引用，收起面板后继续完成', async ({ page }) => {
+  const { username, password } = dutyAccounts.config
+  await loginOnPage(page, username, password)
+  await seedKeyHistory('v0', 60, 50)
+  await open(page, '/admin/credentials')
+  const keys = page.getByRole('button', { name: '加密密钥', exact: true })
+  await keys.click()
+  const source = page.getByTestId('credential-key-v0')
+  const preview = source.getByRole('button', { name: '预览重加密' })
+  await expect(source).toContainText('110 个版本')
+  await preview.click()
+  // 真实请求已提交，只丢弃响应。浏览器必须重新查库，不能将未知结果记成已处理或自动重试。
+  await page.route('**/api/credentials/reencrypt', async (route) => {
+    const response = await route.fetch()
+    expect(response.ok()).toBe(true)
+    await route.abort('failed')
+  }, { times: 1 })
+  await confirmReencryption(page)
+  await expect(page.getByText('处理已中断', { exact: true })).toBeVisible()
+  await expect(source).toContainText('10 个版本')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('value', '0')
+  await preview.click()
+  const resume = Promise.withResolvers<void>()
+  await page.route('**/api/credentials/reencrypt', async (route) => {
+    await resume.promise
+    await route.continue()
+  }, { times: 1 })
+  try {
+    await confirmReencryption(page)
+    await page.getByRole('button', { name: '收起', exact: true }).click()
+    await expect(page.getByRole('button', { name: /加密密钥.*0\/10/ })).toBeVisible()
+  }
+  finally { resume.resolve() }
+  await expect(keys).toBeVisible()
+  await keys.click()
+  await expect(source).toContainText('无引用')
 })

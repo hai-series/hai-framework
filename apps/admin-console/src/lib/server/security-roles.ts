@@ -53,6 +53,7 @@ export const ADMIN_DUTIES = {
     'credential:read',
     'credential:write',
     'credential:rotate',
+    'credential:reencrypt',
     'credential:revoke',
     'credential:authorize',
   ],

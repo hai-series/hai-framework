@@ -152,6 +152,7 @@ HAI_ADMIN_DEFAULT_PASSWORD=<change-me-to-a-strong-local-password>
 - `config/_cache.yml`：缓存类型与连接参数（memory / redis）
 - `config/_iam.yml` 用于认证策略、密码策略、JWT、RBAC 和种子数据。
 - `config/_credential.yml` 管理服务端凭证的写入密钥编号及密钥环。`GET /api/credentials` 需要 `credential:read`，支持[分页和组合筛选](../../docs/usage/function/credential.md#list)。管理台在 URL 中保留查询条件，返回的 `data.items` 附带提供方引用。
+- [凭证管理 → 加密密钥](../../docs/usage/function/credential.md#console-keys) 通过 `GET /api/credentials/keys` 显示各编号的全库引用。`credential:read` 和独立的 `credential:reencrypt` 权限允许在 `POST /api/credentials/reencrypt` 预览、确认和续批。需要再次验证密码时，在 `_iam.yml` 启用再鉴别并将 `credential.reencrypt` 加入 `reauthentication.operations`。每批最多 100 个版本，离开页面后要重新预览剩余量。先[切换所有写入节点](../../docs/usage/configuration/credential.md#key-rotation)，清零后检查副本和备份，再移除旧密钥。
 - `config/_kit.yml`：可信代理、访问规则、固定窗口限流和同源传输加密
 - `config/_storage.yml`：存储类型及参数（local / S3）
 

@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { Button, Drawer, IconButton, ui } from '@h-ai/ui'
+  import CredentialKeys from '#lib/components/CredentialKeys.svelte'
   import ExternalSettingsList from '#lib/components/ExternalSettingsList.svelte'
   import ExternalSettingsUpdate from '#lib/components/ExternalSettingsUpdate.svelte'
   import * as m from '#lib/paraglide/messages.js'
@@ -313,6 +314,9 @@
                         searchPlaceholder={m.credential_search()} oncreate={hasPerm('credential:write')
                           ? () => start()
                           : undefined}>
+    {#snippet tools()}
+      <CredentialKeys canReencrypt={hasPerm('credential:reencrypt')} />
+    {/snippet}
     {#snippet cell(item, key)}
       {#if key === 'name'}
         <button type='button' class='block max-w-full truncate text-left font-medium text-primary hover:underline' onclick={() => versionId = item.id}>{item.name}</button>
@@ -423,6 +427,7 @@
           <div class='flex flex-wrap items-center gap-3 p-4 text-sm' data-testid={`credential-version-${version.version}`}>
             <div class='min-w-0 flex-1 space-y-1'>
               <p><strong class='mr-2'>v{version.version}</strong>{status(version)}</p>
+              <p class='wrap-anywhere text-xs text-base-content/70'>{m.credential_key_id()} · <span class='font-mono'>{version.keyId}</span></p>
               <p class='text-xs tabular-nums text-base-content/70'>{new Date(version.validFrom).toLocaleString(getLocale())} – {version.expiresAt
                 ? new Date(version.expiresAt).toLocaleString(getLocale())
                 : m.credential_never()}</p>
