@@ -378,7 +378,12 @@
     // 顶部下载菜单动作列表。
     downloadActions = [],
     // “历史版本”按钮文案。
-    historyActionLabel = uiM('markdown_history'),
+    historyActionLabel,
+    versionActionLabel,
+    eyebrow,
+    metaText,
+    saveState,
+    statusText,
     // 关闭回调。
     onclose,
     // 返回按钮是否禁用。
@@ -2720,9 +2725,17 @@
               </button>
             {/if}
 
-            {#if showPinnedTitle && title}
+            {#if (showPinnedTitle && title) || eyebrow || metaText || statusText || saveState}
               <div class='hai-ai-doc-title-block'>
-                <h2>{title}</h2>
+                {#if eyebrow}<div class='text-xs font-medium text-primary'>{eyebrow}</div>{/if}
+                {#if showPinnedTitle && title}<h2>{title}</h2>{/if}
+                {#if metaText || statusText || saveState}
+                  <div class='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-base-content/70'>
+                    {#if metaText}<span>{metaText}</span>{/if}
+                    {#if statusText}<span>{statusText}</span>{/if}
+                    {#if saveState}<span class='rounded bg-base-200 px-1.5 py-0.5' role='status'>{saveState}</span>{/if}
+                  </div>
+                {/if}
               </div>
             {/if}
           </div>
@@ -2812,7 +2825,7 @@
                 class='hai-ai-doc-toolbar-action'
                 onclick={onhistory}
               >
-                {historyActionLabel}
+                {historyActionLabel ?? versionActionLabel ?? uiM('markdown_history')}
               </button>
             {/if}
 
@@ -3544,6 +3557,7 @@
   }
 
   .hai-ai-doc-meta-bar {
+    flex-wrap: wrap;
     padding: 0.75rem 0;
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
     justify-content: space-between;
@@ -3710,7 +3724,10 @@
   }
 
   .hai-ai-doc-title-block {
+    display: grid;
+    gap: 0.25rem;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .hai-ai-doc-title-block h2 {

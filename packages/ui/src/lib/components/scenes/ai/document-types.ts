@@ -376,7 +376,7 @@ export interface AiDocumentEditorProps extends DataAttributes {
   previewHost?: HTMLElement | null
   /** 标题上方的辅助标签。 */
   eyebrow?: string
-  /** 优先显示的头部说明。 */
+  /** 显示在工具栏标题下方的说明。 */
   metaText?: string
   /** 标题附近的状态标签。 */
   saveState?: string
@@ -386,7 +386,7 @@ export interface AiDocumentEditorProps extends DataAttributes {
   downloadActions?: MarkdownToolbarDownloadAction[]
   /** 历史记录操作文案。 */
   historyActionLabel?: string
-  /** 查看版本操作文案。 */
+  /** 未指定 historyActionLabel 时的历史按钮文案，需提供 onhistory。 */
   versionActionLabel?: string
   /** 向宿主同步滚动状态的回调。 */
   ondocumentscroll?: (event: Event) => void

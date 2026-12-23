@@ -113,3 +113,35 @@ describe('可视 Markdown 改写选区的精确源码映射', () => {
     expect(readMarkdownSelection(source, host, snapshot(host, first)).success).toBe(false)
   })
 })
+
+it.each([undefined, '查看记录'])('文档工具栏显示辅助信息，历史按钮优先显示 %s', async (historyActionLabel) => {
+  const target = document.createElement('div')
+  const onhistory = vi.fn()
+  const component = mount(AiDocumentEditor, {
+    target,
+    props: {
+      eyebrow: '内部文档',
+      metaText: '编辑组',
+      statusText: '已发布',
+      saveState: '已保存',
+      historyActionLabel,
+      versionActionLabel: '版本记录',
+      onhistory,
+      showOutline: false,
+    },
+  })
+  try {
+    flushSync()
+    const header = target.querySelector('header')!
+    for (const label of ['内部文档', '编辑组', '已发布', '已保存'])
+      expect(header.textContent).toContain(label)
+    const history = [
+      ...header.querySelectorAll('button'),
+    ].find(button => button.textContent?.trim() === (historyActionLabel ?? '版本记录'))
+    history?.click()
+    expect(onhistory).toHaveBeenCalledOnce()
+  }
+  finally {
+    await unmount(component)
+  }
+})
