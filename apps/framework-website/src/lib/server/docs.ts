@@ -4,13 +4,19 @@ import { Buffer } from 'node:buffer'
 import { open, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Marked } from 'marked'
-import { docFileLocale, docLink, docSlug, docTitle } from '../doc-links.js'
+import { docFileLocale, docLink, docSlug, docTitle, localizedDocSlug } from '../doc-links.js'
+
+import { uiIndex } from './ui-catalog.js'
 
 const repository = 'https://github.com/hai-series/hai-framework'
 const usageRoot = path.resolve('../../docs/usage')
 
 /** 只处理公开仓库路径，拒绝发布机器路径、私有验收目录和危险协议。 */
 export function contentHref(href: string, source: string, base: string, locale = docFileLocale(source)): string {
+  if (href.startsWith('https://framework.hai-infra.com/ui/')) {
+    const url = new URL(href)
+    return `${base}${url.pathname}${url.search}${url.hash}`
+  }
   if (/^(?:https?:|mailto:|#)/i.test(href))
     return href
   if (/^[a-z][\w+.-]*:/i.test(href) || href.startsWith('//'))
@@ -276,5 +282,15 @@ export async function searchIndex(base: string, locale: DocLocale = 'zh-CN'): Pr
     }
     return entries
   }))
-  return pages.flat()
+  const components = uiIndex(locale).map(item => ({
+    title: `UI · ${item.name}`,
+    href: `${base}/ui/${localizedDocSlug(item.slug, locale)}/`,
+    text: `${item.group} ${item.description}`,
+    sourceLocale: locale,
+    partialTranslation: false,
+  }))
+  return [
+    ...components,
+    ...pages.flat(),
+  ]
 }

@@ -158,7 +158,8 @@ describe('公开手册的静态阅读契约', () => {
     const reference = sections.find(section => section.id === 'reference')
     const modules = reference?.children?.find(section => section.id === 'function')?.children ?? []
     expect(modules.map(module => module.path)).toContain('function/tools.md')
-    expect(modules).toHaveLength(25)
+    expect(modules.map(module => module.path)).toContain('function/credential.md')
+    expect(modules).toHaveLength(26)
     for (const module of modules) {
       expect(module.children?.map(child => child.path)).toEqual([
         module.path.replace('function/', 'configuration/'),

@@ -55,12 +55,16 @@ export function parseDocSlug(slug: string): DocChapter {
   return { slug, locale: 'zh-CN' }
 }
 
-export function docChapter(pathname: string, base: string): DocChapter | undefined {
-  const prefix = `${base}/docs`
+export function docChapter(pathname: string, base: string, area: 'docs' | 'ui' = 'docs'): DocChapter | undefined {
+  const prefix = `${base}/${area}`
   if (pathname === prefix)
     return parseDocSlug('')
   if (pathname.startsWith(`${prefix}/`))
     return parseDocSlug(pathname.slice(prefix.length + 1).replace(/\/$/, ''))
+}
+
+export function siteLocale(pathname: string, base: string) {
+  return (docChapter(pathname, base) ?? docChapter(pathname, base, 'ui'))?.locale
 }
 
 export function docTitle(node: DocNode, locale: DocLocale): string {

@@ -8,6 +8,8 @@ HTTP/UI boundaries expose business messages only for explicit valid 4xx statuses
 
 [Framework home](../../README.en.md) · [@h-ai/core](../core/README.en.md)
 
+[UI components](https://framework.hai-infra.com/ui/en/) · [Layouts](https://framework.hai-infra.com/ui/en/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/en/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/en/page-layout/)
+
 ## Quick Start
 
 Install the package in the project that uses it.
@@ -33,9 +35,9 @@ This module has no standalone runtime configuration file. See [file ownership](.
 | Restore the first query’s sort and reset it independently | `ui.readTableSort`, `ui.clearTableSort` | [Usage](../../docs/usage/function/ui.en.md#table-sort-storage) |
 | Combine dashboards, role details and audit logs | `MetricCard`, `TreeView`, `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#admin-workflows) |
 | Select rows across pages | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-selection) |
-| List and detail | `MasterDetail` | [Usage](../../docs/usage/function/ui.en.md#component-masterdetail) |
-| Tree navigation | `TreeView` | [Usage](../../docs/usage/function/ui.en.md#component-treeview) |
-| Structured logs | `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#component-logviewer) |
+| List and detail | `MasterDetail` | [Usage](https://framework.hai-infra.com/ui/en/master-detail/) |
+| Tree navigation | `TreeView` | [Usage](https://framework.hai-infra.com/ui/en/tree-view/) |
+| Structured logs | `LogViewer` | [Usage](https://framework.hai-infra.com/ui/en/log-viewer/) |
 | Render Markdown | `MarkdownRenderer` | [Usage](../../docs/usage/function/ui.en.md#documents) |
 | Browse component examples | `Button` | [Usage](../../docs/usage/function/ui.en.md#component-catalog) |
 

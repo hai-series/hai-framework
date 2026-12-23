@@ -1,16 +1,22 @@
 <script lang='ts'>
   import type { PageProps } from './$types'
-  import { afterNavigate } from '$app/navigation'
+  import { afterNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { MarkdownRenderer } from '@h-ai/ui'
   import DocTree from '#lib/components/DocTree.svelte'
-  import { docSlug } from '#lib/doc-links.js'
+  import { docSlug, localizedDocSlug } from '#lib/doc-links.js'
   import * as m from '#lib/paraglide/messages.js'
 
   const { data }: PageProps = $props()
   const hasScreenshots = $derived(data.document.sections.some(section => section.html.includes('<img ')))
   let mobileNavigation: HTMLDetailsElement
   afterNavigate(() => {
+    const component = data.componentLinks?.[window.location.hash]
+    if (component) {
+      void goto(resolve('/ui/[...slug]', {
+        slug: localizedDocSlug(component, data.document.locale),
+      }), { replaceState: true })
+    }
     if (mobileNavigation)
       mobileNavigation.open = false
   })

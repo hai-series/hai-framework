@@ -113,6 +113,7 @@ summary {
   font-size: 0.85rem;
 }
 .main-nav a {
+  white-space: nowrap;
   color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
   text-decoration: none;
 }
@@ -918,6 +919,8 @@ body:has(.home-shell) .header-inner {
   }
   .main-nav {
     order: 3;
+    flex-wrap: wrap;
+    gap: .45rem .8rem;
     width: 100%;
     justify-content: center;
   }

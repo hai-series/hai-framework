@@ -8,6 +8,8 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 [フレームワークのホーム](../../README.ja.md) · [@h-ai/core](../core/README.ja.md)
 
+[UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/)
+
 ## クイックスタート
 
 このモジュールを使用するプロジェクトに追加します。
@@ -33,9 +35,9 @@ pnpm add @h-ai/ui
 | 初回検索で並べ替えを復元し、列設定を保って解除 | `ui.readTableSort`, `ui.clearTableSort` | [使い方](../../docs/usage/function/ui.ja.md#table-sort-storage) |
 | 管理画面の指標、権限と監査ログを組み合わせる | `MetricCard`, `TreeView`, `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#admin-workflows) |
 | ページをまたぐ選択と一括操作 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-selection) |
-| 一覧と詳細 | `MasterDetail` | [使い方](../../docs/usage/function/ui.ja.md#component-masterdetail) |
-| 階層ツリー | `TreeView` | [使い方](../../docs/usage/function/ui.ja.md#component-treeview) |
-| 構造化ログ | `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#component-logviewer) |
+| 一覧と詳細 | `MasterDetail` | [使い方](https://framework.hai-infra.com/ui/ja/master-detail/) |
+| 階層ツリー | `TreeView` | [使い方](https://framework.hai-infra.com/ui/ja/tree-view/) |
+| 構造化ログ | `LogViewer` | [使い方](https://framework.hai-infra.com/ui/ja/log-viewer/) |
 | Markdown を表示 | `MarkdownRenderer` | [使い方](../../docs/usage/function/ui.ja.md#documents) |
 | コンポーネントの例を探す | `Button` | [使い方](../../docs/usage/function/ui.ja.md#component-catalog) |
 

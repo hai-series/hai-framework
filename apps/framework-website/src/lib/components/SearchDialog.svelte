@@ -2,7 +2,9 @@
   import type { DocLocale } from '#lib/doc-links.js'
   import type { SearchEntry } from '#lib/docs-types.js'
   import { resolve } from '$app/paths'
-  import { Input, Modal, ui } from '@h-ai/ui'
+  import { Modal } from '@h-ai/ui/components/compounds/index'
+  import { Input } from '@h-ai/ui/components/primitives/index'
+  import { ui } from '@h-ai/ui/toast'
 
   import { untrack } from 'svelte'
   import { searchIndexLink } from '#lib/doc-links.js'
@@ -64,9 +66,13 @@
       <ul>
         {#each results as result (result.href)}
           {@const [path, fragment] = result.href.split('#')}
-          <li><a href="{resolve('/docs/[...slug]', {
-            slug: path.slice(`${base}/docs/`.length).replace(/\/$/, ''),
-          })}{fragment
+          <li><a href="{path.startsWith(`${base}/ui/`)
+            ? resolve('/ui/[...slug]', {
+              slug: path.slice(`${base}/ui/`.length).replace(/\/$/, ''),
+            })
+            : resolve('/docs/[...slug]', {
+              slug: path.slice(`${base}/docs/`.length).replace(/\/$/, ''),
+            })}{fragment
             ? `#${fragment}`
             : ''}" onclick={() => { open = false }}>
             <strong>{result.title}</strong>
