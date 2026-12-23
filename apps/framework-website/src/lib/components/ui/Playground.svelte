@@ -6,9 +6,9 @@
   import { tick, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
   import { memberPath, optionLabel, parameterText } from '../../ui-catalog.js'
-  import { controlValue, editable, exampleCode, exampleText, exampleValues, isReserved, parameterExample } from './examples.js'
+  import { controlValue, editable, exampleCode, exampleText, exampleValues, parameterExample } from './examples.js'
   import { loadExample } from './loaders.js'
-  import { scenarios } from './scenarios.js'
+  import { scenarios, usesHostAction } from './scenarios.js'
   import Source from './Source.svelte'
 
   const { item, fields }: { item: UiEntry & { entry: string, example: string, image?: string }, fields: UiField[] } = $props()
@@ -29,8 +29,8 @@
   let revision = $state(0)
   let error = $state('')
   let history = $state<string[]>([])
-  const controls = $derived(editable(fields, values, name))
-  const integrations = $derived(fields.filter(field => !isReserved(name, field.name) && !fieldControl(field) && fieldPreset(field.name) < 0))
+  const controls = $derived(editable(fields, values))
+  const integrations = $derived(fields.filter(field => !fieldControl(field) && fieldPreset(field.name) < 0))
   let selected = $state('')
   const integration = $derived(integrations.find(field => field.name === selected) ?? integrations[0])
   let sourcePanel: HTMLDivElement
@@ -132,6 +132,8 @@
       return presets.findIndex(item => item.props.target)
     if (name === 'AiDocumentEditor' && ['onpreviewinput', 'onpreviewblur'].includes(key))
       return presets.findIndex(item => item.props.editable)
+    if (key === 'onhistory' || key === 'onavatarchange')
+      return presets.findIndex(item => usesHostAction(name, key, item.props))
     if (key === 'isDateUnavailable')
       return presets.findIndex(item => item.mode === 'weekdays')
     if (key === 'onsave')
@@ -281,6 +283,8 @@
     </div>
     {#if name === 'AiDocumentEditor'}
       <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_document_hint()}</p>
+    {:else if name === 'UserProfile' && values.avatarUploadUrl}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_avatar_local()}</p>
     {:else if name === 'ArtifactWorkspace'}
       <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_local_save_hint()}</p>
     {:else if name === 'CodeWorkspace'}
@@ -379,16 +383,13 @@
                     <span class='icon-[tabler--player-play] size-3.5 shrink-0'></span>
                   </button>
                   <div class='text-xs opacity-65'>{presets[scene].label}</div>
-                {:else if !isReserved(name, field.name)}
+                {:else}
                   <button type='button' class='inline-flex cursor-pointer items-center gap-1 text-primary hover:underline'
                           aria-label={m.ui_host_link({ name: field.name })} onclick={() => showIntegration(field)}>
                     <code>{field.binding ? 'bind:' : ''}{field.name}</code>
                     <span class='icon-[tabler--code] size-3.5 shrink-0'></span>
                   </button>
                   <div class='text-xs opacity-65'>{m.ui_host_sample()}</div>
-                {:else}
-                  <code>{field.binding ? 'bind:' : ''}{field.name}</code>
-                  <div class='text-xs opacity-65'>{m.ui_prop_reference()}</div>
                 {/if}
                 {#if field.required}<div class='text-xs text-primary'>{m.ui_required()}</div>{/if}
                 <p class='mt-1 text-sm text-base-content/75'>{info.description}</p>

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 
 test('UI 一级菜单、参数、事件、配置与多语言链接使用同一组件', async ({ page, context }) => {
@@ -555,4 +556,79 @@ test('宿主场景能启动导览，模拟提交完成后可退出弹窗', async
   await expect(cancel).toBeEnabled()
   await cancel.click()
   await expect(dialog).not.toBeVisible()
+})
+
+test('头像、分隔符、步进和字段名示例与可复制用法同步', async ({ page }) => {
+  const scene = (name: string) => page.locator('.presets').getByRole('button', { name, exact: true }).click()
+  const code = page.locator('.content pre').last()
+  await page.goto('/ui/avatar/')
+  await scene('头像占位文字')
+  const avatar = page.locator('[data-preview=Avatar] .avatar > div')
+  await expect(avatar).toHaveText('YK')
+  await expect(avatar).not.toHaveCSS('box-shadow', 'none')
+  await expect(code).toContainText('ring')
+  await page.goto('/ui/breadcrumb/')
+  await scene('分隔符')
+  await expect(page.locator('[data-preview=Breadcrumb] li').nth(1)).toContainText('/')
+  await expect(code).toContainText('separator={"/"}')
+  await page.goto('/ui/progress/')
+  await scene('进度步长')
+  const bar = page.locator('[data-preview=Progress]')
+  await expect(bar.locator('progress')).toHaveJSProperty('value', 60)
+  await expect(bar).toContainText('60%')
+  await expect(code).toContainText('step={10}')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await scene('进度动画')
+  const stripes = bar.locator('progress + span')
+  await expect(stripes).not.toHaveCSS('animation-name', 'none')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(stripes).toHaveCSS('animation-name', 'none')
+  await page.goto('/ui/form-field/')
+  await scene('字段名')
+  await expect(page.locator('[data-preview=FormField] input')).toHaveAttribute('name', 'displayName')
+  await expect(code).toContainText('name={"displayName"}')
+})
+
+test('文档状态随语言切换，历史按钮触发宿主事件', async ({ page }) => {
+  for (const [locale, scene, saved, versions] of [
+    ['', '文档状态', '已保存', '版本记录'],
+    [
+      'en/',
+      'Document status',
+      'Saved',
+      'Version history',
+    ],
+    ['ja/', '文書の状態', '保存済み', 'バージョン履歴'],
+  ]) {
+    await page.goto(`/ui/${locale}ai-document-editor/`)
+    await page.locator('.presets').getByText(scene).click()
+    const header = page.locator('[data-preview=AiDocumentEditor] header')
+    await expect(header.getByRole('status')).toHaveText(saved)
+    await expect(page.locator('.content pre').last()).toContainText('{onhistory}')
+    await header.getByRole('button', { name: versions }).click()
+    await page.getByRole('button', { name: /操作记录|Events|操作履歴/ }).click()
+    const events = page.getByText(/^\d+ · onhistory$/)
+    await expect(events).toHaveCount(1)
+    await expect(events).toBeVisible()
+  }
+})
+
+test('头像地址示例只记录回调，文件留在本地', async ({ page }) => {
+  const uploads: string[] = []
+  await page.route('**/api/profile/avatar', async (route) => {
+    uploads.push(route.request().url())
+    await route.abort()
+  })
+  await page.goto('/ui/user-profile/')
+  await page.locator('.presets').getByText('头像上传地址').click()
+  const preview = page.locator('[data-preview=UserProfile]')
+  await expect(page.locator('.content pre').last()).toContainText('avatarUploadUrl={"/api/profile/avatar"}')
+  await preview.locator('input[type=file]').setInputFiles({
+    name: 'avatar.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('demo'),
+  })
+  await page.getByRole('button', { name: /操作记录/ }).click()
+  await expect(page.getByText(/^1 · onavatarchange$/)).toBeVisible()
+  expect(uploads).toEqual([])
 })

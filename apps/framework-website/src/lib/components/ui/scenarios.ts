@@ -6,6 +6,13 @@ import { createProject } from './code-project.js'
 
 export type DemoMode = 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
 
+// 回调由宿主提供。预览只记录事件名，复制的代码显式接收同一回调。
+export function usesHostAction(name: string, key: string, values: Values) {
+  if (name === 'AiDocumentEditor' && key === 'onhistory')
+    return Boolean(values.historyActionLabel || values.versionActionLabel)
+  return name === 'UserProfile' && key === 'onavatarchange' && Boolean(values.avatarUploadUrl)
+}
+
 export const fileLimits = {
   limits: {
     maxBodyLength: 120,
@@ -295,6 +302,15 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
           showOutline: false,
           content,
         }),
+        preset(m.ui_document_status(), {
+          showToolbar: true,
+          showOutline: false,
+          eyebrow: m.ui_team(),
+          metaText: m.ui_design(),
+          statusText: m.ui_read_only(),
+          saveState: m.ui_document_saved(),
+          versionActionLabel: m.ui_document_versions(),
+        }),
         preset(m.ui_outline_numbers(), { showOutline: true, showOutlineNumbering: true, content }),
         preset(m.ui_read_mode(), {
           showToolbar: false,
@@ -387,6 +403,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'Avatar':
       return [
+        preset(label('placeholder'), { placeholder: 'YK', ring: true }),
         preset(optionLabel('shape', 'square'), { shape: 'square' }),
         preset('64 px', { size: 64 }),
       ]
@@ -464,6 +481,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'Breadcrumb':
       return [
+        preset(label('separator'), { separator: '/' }),
         preset(m.ui_with_description(), {
           items: [
             {
@@ -785,6 +803,10 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'FormField':
       return [
+        preset(label('name'), {
+          name: 'displayName',
+          hint: m.ui_field_name_hint(),
+        }),
         preset(m.ui_validation(), {
           error: m.ui_validation_text(),
           required: true,
@@ -991,6 +1013,8 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'Progress':
       return [
+        preset(label('step'), { value: 67, step: 10, striped: true }),
+        preset(label('animated'), { animated: true, size: 'xl' }),
         preset(m.ui_quota(), { max: 230, value: 230, variant: 'success' }),
         preset(m.ui_thin(), { size: 'xs', value: 24, showLabel: false }),
         preset(m.ui_attention(), { variant: 'warning', value: 85 }),
@@ -1322,6 +1346,12 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'UserProfile':
       return [
+        preset(label('avatarUploadUrl'), {
+          editable: true,
+          alwaysEditable: true,
+          fields: ['avatar'],
+          avatarUploadUrl: '/api/profile/avatar',
+        }),
         preset(m.ui_edit_mode(), { editable: true, alwaysEditable: true }),
         preset(m.ui_contact(), {
           editable: true,

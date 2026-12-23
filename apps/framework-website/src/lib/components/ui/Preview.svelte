@@ -19,7 +19,7 @@
   import CredentialTableExample from './CredentialTableExample.svelte'
 
   import { documentInput } from './document-example.js'
-  import { fileLimits, guideOptions, sampleDocuments } from './scenarios.js'
+  import { fileLimits, guideOptions, sampleDocuments, usesHostAction } from './scenarios.js'
 
   const { Demo, ui, name, fields, values, content, mode, update, report }: {
     mode?: DemoMode
@@ -293,7 +293,7 @@
     const props: Values = {}
     for (const field of fields) {
       const key = field.name
-      if (field.kind === 'event' && (field.required || /^(?:onclick|onchange|oninput|onselect|onsubmit|onclose|oncancel|onconfirm|onrefresh|onstop|onback|onhome|onopen|onrowclick|onrespond|onPrimaryAction|onsearch|onreset)$/.test(key)))
+      if (field.kind === 'event' && (field.required || usesHostAction(name, key, values) || /^(?:onclick|onchange|oninput|onselect|onsubmit|onclose|oncancel|onconfirm|onrefresh|onstop|onback|onhome|onopen|onrowclick|onrespond|onPrimaryAction|onsearch|onreset)$/.test(key)))
         props[key] = (value: unknown) => handle(key, value)
     }
     if (name !== 'TableToolbar' && name !== 'Empty' && fields.some(field => field.name === 'children'))

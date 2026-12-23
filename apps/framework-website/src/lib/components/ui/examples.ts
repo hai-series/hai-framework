@@ -5,7 +5,7 @@ import artifactSource from './artifact-example.ts?raw'
 import { demoConfig } from './auth-demo.js'
 import projectSource from './code-project.ts?raw'
 import documentSource from './document-example.ts?raw'
-import { fileLimits, guideOptions, sampleDocuments } from './scenarios.js'
+import { fileLimits, guideOptions, sampleDocuments, usesHostAction } from './scenarios.js'
 
 export type Values = Record<string, unknown>
 
@@ -656,30 +656,11 @@ export function exampleValues(name: string): Values {
   return demo[name] ?? {}
 }
 
-/** 类型已声明、组件还未消费的字段保留在配置表里。 */
-export function isReserved(name: string, key: string) {
-  const reserved: Record<string, string[]> = {
-    AiDocumentEditor: [
-      'eyebrow',
-      'metaText',
-      'saveState',
-      'statusText',
-      'versionActionLabel',
-    ],
-    Avatar: ['placeholder', 'ring'],
-    Breadcrumb: ['separator'],
-    FormField: ['name'],
-    Progress: ['step', 'striped', 'animated'],
-    UserProfile: ['avatarUploadUrl'],
-  }
-  return reserved[name]?.includes(key) ?? false
-}
-
 /** 只开放展示用数据，导航地址、宿主节点、权限开关与持久化键不可从预览注入。 */
-export function editable(fields: UiField[], values: Values, name: string) {
+export function editable(fields: UiField[], values: Values) {
   const controls: UiField[] = []
   for (const field of fields) {
-    if (isReserved(name, field.name) || ['snippet', 'event'].includes(field.kind)
+    if (['snippet', 'event'].includes(field.kind)
       || /Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^autocomplete$|^id$|^target$|^captureKey$/.test(field.name)
       || (field.name === 'form' && typeof values.form !== 'object')) {
       continue
@@ -985,7 +966,7 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       ? key
       : `${key}={${expression}}`)
   }
-  const host = fields.filter(field => (field.required || (name === 'EncryptedInput' && field.name === 'onencrypt') || (field.name === 'onPrimaryAction' && values.primaryActionLabel)) && field.kind !== 'snippet' && values[field.name] === undefined
+  const host = fields.filter(field => (field.required || usesHostAction(name, field.name, values) || (name === 'EncryptedInput' && field.name === 'onencrypt') || (field.name === 'onPrimaryAction' && values.primaryActionLabel)) && field.kind !== 'snippet' && values[field.name] === undefined
     && !handled.has(field.name))
   if (host.length) {
     const keys = host.map(field => field.name)
