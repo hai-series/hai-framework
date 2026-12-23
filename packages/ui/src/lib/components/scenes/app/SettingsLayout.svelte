@@ -22,6 +22,7 @@
   import type { DataAttributes } from '../../../types.js'
   import { cn, getDataAttributes } from '../../../utils.js'
   import PageHeader from '../../compounds/PageHeader.svelte'
+  import SplitPane from '../../compounds/SplitPane.svelte'
   import BareButton from '../../primitives/BareButton.svelte'
 
   /**
@@ -49,6 +50,7 @@
     title = '',
     description = '',
     sections = [],
+    navigation,
     active = '',
     onselect,
     children,
@@ -59,6 +61,7 @@
     title?: string
     description?: string
     sections?: SettingsSection[]
+    navigation?: Snippet
     active?: string
     onselect?: (id: string) => void
     children?: Snippet
@@ -77,17 +80,17 @@
   }
 </script>
 
-<div {...dataAttributes} class={cn('space-y-4', className)}>
+<div {...dataAttributes} class={cn('@container space-y-4', className)}>
   <!-- 标题区 -->
   {#if title || description || headerActions}
     <PageHeader {title} {description} actions={headerActions} class='mb-0' />
   {/if}
 
-  <div class='grid gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]'>
+  {#snippet menu()}
     <!-- 左侧分区导航 -->
     {#if sections.length > 0}
-      <aside class='lg:sticky lg:top-4 lg:self-start'>
-        <nav class='flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible'>
+      <aside class='sticky top-4'>
+        <nav class='flex gap-1 overflow-x-auto @min-[680px]:flex-col @min-[680px]:overflow-visible'>
           {#each sections as section (section.id)}
             {#if section.href}
               <a href={section.href} class={navItemClass(section.id)} aria-current={section.id === active
@@ -107,11 +110,13 @@
       </aside>
     {/if}
 
+  {/snippet}
+  <SplitPane first={navigation ?? (sections.length ? menu : undefined)} width={208} minSecond={320}>
     <!-- 内容区 -->
     <div class='min-w-0 space-y-5'>
       {#if children}
         {@render children()}
       {/if}
     </div>
-  </div>
+  </SplitPane>
 </div>

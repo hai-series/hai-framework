@@ -8,6 +8,7 @@ import WorkspaceLayoutHarness from './fixtures/WorkspaceLayoutHarness.svelte'
 
 const closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   // jsdom 尚未提供原生 dialog.close；本套件验证标题与工具栏，不验证弹窗宿主。
   Object.defineProperty(HTMLDialogElement.prototype, 'close', {
     configurable: true,
@@ -52,7 +53,6 @@ it.each(['header', 'settings'] as const)('%s 导航保留单一页面标题，�
 })
 
 it('导航已承载CRUD标题时，未启用搜索也保留新建及自定义操作', async () => {
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   const target = document.createElement('div')
   document.body.append(target)
   const component = mount(WorkspaceLayoutHarness, {

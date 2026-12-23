@@ -56,6 +56,8 @@ const UI_COMPONENTS = new Set([
   'JsonViewer',
   'LogViewer',
   'MasterDetail',
+  'PageLayout',
+  'SplitPane',
   'MessageContainer',
   'MessageBoxContainer',
   'MessageBoxDialog',

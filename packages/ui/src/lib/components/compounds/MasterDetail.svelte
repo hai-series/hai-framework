@@ -16,6 +16,7 @@
   import { tick } from 'svelte'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
+  import SplitPane from './SplitPane.svelte'
 
   let {
     list,
@@ -59,32 +60,36 @@
 </script>
 
 <div {...dataAttributes} bind:clientWidth={width}
-     class={cn('grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-box border border-base-content/10 bg-base-100', narrow ? 'grid-cols-1' : 'grid-cols-[minmax(14rem,32%)_minmax(0,1fr)]', className)}>
-  <div bind:this={listPanel} data-master-list hidden={narrow && active}
-       class={cn('min-w-0 overflow-auto', !narrow && 'border-r border-base-content/10')}
-       onfocusin={(event) => {
-         if (event.target instanceof HTMLElement)
-           lastItem = event.target
-       }}
-  >
-    {@render list()}
-  </div>
-  {#if !narrow || active}
-    <div data-master-detail class='flex min-h-0 min-w-0 flex-col'>
-      {#if narrow}
-        <button type='button' bind:this={backButton} class='btn btn-ghost btn-sm m-2 self-start' onclick={goBack}>
-          <span class='icon-[tabler--arrow-left] size-4' aria-hidden='true'></span>{uiM('master_back')}
-        </button>
-      {/if}
-      {#if active}
-        <div class='min-h-0 flex-1 overflow-auto'>
-          {@render detail()}
-        </div>
-      {:else if empty}
-        {@render empty()}
-      {:else}
-        <div class='m-auto p-6 text-center text-sm text-base-content/65'>{uiM('master_empty')}</div>
-      {/if}
-    </div>
-  {/if}
+     class={cn('grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-box border border-base-content/10 bg-base-100', className)}>
+  <SplitPane minFirst={224} minSecond={288} compact={active ? 'second' : 'first'}>
+    {#snippet first()}
+      <div bind:this={listPanel} data-master-list hidden={narrow && active}
+           class='min-h-0 min-w-0 flex-1 overflow-auto'
+           onfocusin={(event) => {
+             if (event.target instanceof HTMLElement)
+               lastItem = event.target
+           }}
+      >
+        {@render list()}
+      </div>
+    {/snippet}
+    {#if !narrow || active}
+      <div data-master-detail class='flex min-h-0 min-w-0 flex-1 flex-col'>
+        {#if narrow}
+          <button type='button' bind:this={backButton} class='btn btn-ghost btn-sm m-2 self-start' onclick={goBack}>
+            <span class='icon-[tabler--arrow-left] size-4' aria-hidden='true'></span>{uiM('master_back')}
+          </button>
+        {/if}
+        {#if active}
+          <div class='min-h-0 flex-1 overflow-auto'>
+            {@render detail()}
+          </div>
+        {:else if empty}
+          {@render empty()}
+        {:else}
+          <div class='m-auto p-6 text-center text-sm text-base-content/65'>{uiM('master_empty')}</div>
+        {/if}
+      </div>
+    {/if}
+  </SplitPane>
 </div>

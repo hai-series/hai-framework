@@ -21,6 +21,7 @@
   import type { Snippet } from 'svelte'
   import type { DataAttributes } from '../../../types.js'
   import { cn, getDataAttributes } from '../../../utils.js'
+  import SplitPane from '../../compounds/SplitPane.svelte'
 
   const {
     variant = 'card',
@@ -76,7 +77,10 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const isSplit = $derived(variant === 'split')
   // split 模式下品牌区已展示 Logo，表单区仅在小屏展示，避免桌面端重复
-  const logoWrapClass = $derived(isSplit ? 'mb-6 flex justify-center lg:hidden' : 'mb-6 flex justify-center')
+  let collapsed = $state<'first' | 'second' | 'none'>('none')
+  const logoWrapClass = $derived(isSplit && collapsed !== 'first'
+    ? 'mb-6 flex justify-center @min-[800px]:hidden'
+    : 'mb-6 flex justify-center')
 </script>
 
 {#snippet formPanel()}
@@ -102,55 +106,57 @@
 {#if embedded}
   <div {...dataAttributes} class={className}>{#if children}{@render children()}{/if}</div>
 {:else if isSplit}
-  <div class={cn('grid min-h-screen lg:grid-cols-2', className)}>
-    <!-- 品牌区 -->
-    <div class='relative hidden overflow-hidden bg-primary p-10 text-primary-content lg:flex'>
-      <div class='pointer-events-none absolute inset-0 opacity-20' style='background-image: radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px); background-size: 28px 28px;'></div>
-      {#if brand}
-        {@render brand()}
-      {:else}
-        <div class='relative z-10 flex w-full flex-1 flex-col justify-between gap-10'>
-          <div class='space-y-6'>
-            {#if logo}
-              <div>{@render logo()}</div>
-            {:else if logoUrl}
-              <img src={logoUrl} alt={brandTitle || title} class='h-12 max-w-full self-start object-contain' />
-            {/if}
-            {#if illustration}
-              <div class='overflow-hidden rounded-2xl border border-primary-content/15 bg-primary-content/5 p-2'>
-                {@render illustration()}
-              </div>
-            {:else if illustrationUrl}
-              <img src={illustrationUrl} alt='' class='max-h-96 w-full rounded-2xl object-contain' />
-            {/if}
-          </div>
-
-          <div class='space-y-4'>
-            {#if brandTitle}
-              <h2 class='text-3xl font-semibold leading-snug'>{brandTitle}</h2>
-            {/if}
-            {#if description}
-              <div class='max-w-xl text-sm text-primary-content/85'>
-                {@render description()}
-              </div>
-            {:else if brandText}
-              <p class='max-w-xl text-sm text-primary-content/80'>{brandText}</p>
-            {/if}
-          </div>
-
-          {#if highlights}
-            <div class='max-w-xl text-sm text-primary-content/90'>
-              {@render highlights()}
+  <SplitPane class={cn('@container min-h-screen', className)} ratio={0.5} minFirst={280} minSecond={360} breakpoint={800} compact='second' bind:collapsed>
+    {#snippet first()}
+      <!-- 品牌区 -->
+      <div class='relative flex flex-1 overflow-hidden bg-primary p-10 text-primary-content'>
+        <div class='pointer-events-none absolute inset-0 opacity-20' style='background-image: radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px); background-size: 28px 28px;'></div>
+        {#if brand}
+          {@render brand()}
+        {:else}
+          <div class='relative z-10 flex w-full flex-1 flex-col justify-between gap-10'>
+            <div class='space-y-6'>
+              {#if logo}
+                <div>{@render logo()}</div>
+              {:else if logoUrl}
+                <img src={logoUrl} alt={brandTitle || title} class='h-12 max-w-full self-start object-contain' />
+              {/if}
+              {#if illustration}
+                <div class='overflow-hidden rounded-2xl border border-primary-content/15 bg-primary-content/5 p-2'>
+                  {@render illustration()}
+                </div>
+              {:else if illustrationUrl}
+                <img src={illustrationUrl} alt='' class='max-h-96 w-full rounded-2xl object-contain' />
+              {/if}
             </div>
-          {/if}
-        </div>
-      {/if}
-    </div>
+
+            <div class='space-y-4'>
+              {#if brandTitle}
+                <h2 class='text-3xl font-semibold leading-snug'>{brandTitle}</h2>
+              {/if}
+              {#if description}
+                <div class='max-w-xl text-sm text-primary-content/85'>
+                  {@render description()}
+                </div>
+              {:else if brandText}
+                <p class='max-w-xl text-sm text-primary-content/80'>{brandText}</p>
+              {/if}
+            </div>
+
+            {#if highlights}
+              <div class='max-w-xl text-sm text-primary-content/90'>
+                {@render highlights()}
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/snippet}
     <!-- 表单区 -->
-    <div class='flex items-center justify-center p-6 sm:p-10'>
+    <div class='flex flex-1 items-center justify-center p-6 sm:p-10'>
       {@render formPanel()}
     </div>
-  </div>
+  </SplitPane>
 {:else}
   <div class={cn('flex min-h-screen items-center justify-center bg-base-200/40 p-6', className)}>
     <div class='w-full max-w-md rounded-2xl border border-base-content/8 bg-base-100 p-8 shadow-sm sm:p-10'>

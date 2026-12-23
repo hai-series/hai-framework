@@ -80,6 +80,7 @@ export type { ScheduleInputConfig } from './schedule-input-config.js'
 // 日期时间与高级 Cron 调度输入
 export { default as ScheduleInput } from './ScheduleInput.svelte'
 export { default as Skeleton } from './Skeleton.svelte'
+export { default as SplitPane } from './SplitPane.svelte'
 export { default as Steps } from './Steps.svelte'
 // 滑动操作
 export type { SwipeCellAction } from './swipe-cell-types.js'

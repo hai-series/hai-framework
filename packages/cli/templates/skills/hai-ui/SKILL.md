@@ -10,6 +10,7 @@ description: "使用 @h-ai/ui 实现 Svelte 5 界面的表单、列表、看板�
 | 任务 | 按需读取 |
 | --- | --- |
 | Vite、Tailwind、主题和公开导入 | [项目配置](reference.md#项目配置从-npm-安装)、[主题系统](reference.md#主题系统) |
+| 认证、后台、设置、App、门户与可调整分栏 | [页面布局与分栏](reference.md#页面布局与分栏) |
 | 表单、校验、反馈或列表筛选 | [表单与布局](reference.md#表单布局与错误提示)、[CRUD](reference.md#crudpage-配置重点) |
 | 列设置、排序与查询重置 | [表格偏好](reference.md#表格偏好) |
 | 表格选择、分栏、目录与执行日志 | [列表选择与详情](reference.md#列表选择与详情) |

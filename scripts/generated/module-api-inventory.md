@@ -109,9 +109,9 @@
 | @h-ai/tools-runner | `. (default)` | 11 |
 | @h-ai/tools-runner | `. (import)` | 11 |
 | @h-ai/tools-runner | `. (types)` | 11 |
-| @h-ai/ui | `. (import)` | 374 |
-| @h-ai/ui | `. (svelte)` | 374 |
-| @h-ai/ui | `. (types)` | 374 |
+| @h-ai/ui | `. (import)` | 376 |
+| @h-ai/ui | `. (svelte)` | 376 |
+| @h-ai/ui | `. (types)` | 376 |
 | @h-ai/ui | `./acp (import)` | 21 |
 | @h-ai/ui | `./acp (svelte)` | 21 |
 | @h-ai/ui | `./acp (types)` | 21 |

@@ -37812,6 +37812,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -38116,6 +38122,12 @@
               "kind": "type",
               "declaration": "SpinnerProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "StepItem",
@@ -40066,6 +40078,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -40370,6 +40388,12 @@
               "kind": "type",
               "declaration": "SpinnerProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "StepItem",
@@ -42320,6 +42344,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -42624,6 +42654,12 @@
               "kind": "type",
               "declaration": "SpinnerProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "StepItem",
@@ -43810,6 +43846,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Steps",
               "kind": "value+type",
               "declaration": "Steps",
@@ -44174,6 +44216,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Steps",
               "kind": "value+type",
               "declaration": "Steps",
@@ -44535,6 +44583,12 @@
               "name": "Skeleton",
               "kind": "value+type",
               "declaration": "Skeleton",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -45892,6 +45946,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -46123,6 +46183,12 @@
               "name": "Spinner",
               "kind": "value+type",
               "declaration": "Spinner",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -47582,6 +47648,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -47813,6 +47885,12 @@
               "name": "Spinner",
               "kind": "value+type",
               "declaration": "Spinner",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -49272,6 +49350,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "Pagination",
               "kind": "value+type",
               "declaration": "Pagination",
@@ -49503,6 +49587,12 @@
               "name": "Spinner",
               "kind": "value+type",
               "declaration": "Spinner",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "SplitPane",
+              "kind": "value+type",
+              "declaration": "SplitPane",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -51370,6 +51460,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "SettingsLayout",
               "kind": "value+type",
               "declaration": "SettingsLayout",
@@ -51458,6 +51554,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "SettingsLayout",
               "kind": "value+type",
               "declaration": "SettingsLayout",
@@ -51543,6 +51645,12 @@
               "name": "LanguageSwitch",
               "kind": "value+type",
               "declaration": "LanguageSwitch",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
               "declarationKind": "VariableDeclaration"
             },
             {
@@ -54346,6 +54454,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "PasswordInput",
               "kind": "value+type",
               "declaration": "PasswordInput",
@@ -55568,6 +55682,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
               "name": "PasswordInput",
               "kind": "value+type",
               "declaration": "PasswordInput",
@@ -56788,6 +56908,12 @@
               "kind": "type",
               "declaration": "NavAdapter",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "PageLayout",
+              "kind": "value+type",
+              "declaration": "PageLayout",
+              "declarationKind": "VariableDeclaration"
             },
             {
               "name": "PasswordInput",

@@ -706,6 +706,21 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 }
 ```
 
+## 页面布局与分栏
+
+在[布局模板](https://framework.hai-infra.com/ui/layouts/)切换六种页面，按应用已有路由和权限替换 Svelte 5 Snippet。使用 [UI 组件](https://framework.hai-infra.com/ui/)试参数、查看事件、默认值和完整配置。演示数据与本地回调只用于预览。
+
+| 任务 | 组合与扩展点 |
+| --- | --- |
+| 登录、注册、找回与重置密码 | `AuthPanel` 使用现有 config 和 actions。自定义外壳用 `AuthShell` 包裹 embedded 面板，按需替换 brand、children、footer。 |
+| 后台与多栏工作区 | `SplitPane` 的 first 放侧栏，children 放 `WorkspaceLayout`。leading、actions、footer 各自可省略。 |
+| 分区设置 | `SettingsLayout` 使用 sections、active、onselect 或替换 navigation，表单放 children，操作放 headerActions。 |
+| 手机 App | `PageLayout mobile` 配合移动样式、AppBar、SafeArea 和 BottomNav。详情页提供返回入口，按路由省略底栏。 |
+| 列表详情 | `MasterDetail` 替换 list、detail 和 empty，通过 bind:active 切换窄屏视图。 |
+| 门户 | `PageLayout` 以 header、children、footer 组合页面，正文按需嵌入分栏。 |
+
+`SplitPane` 可嵌套。首栏默认占可用宽度的 32%，或用 `bind:width` 指定像素。`minFirst`、`minSecond` 限制两栏宽度。`bind:collapsed` 取 `none`、`first`、`second`，隐藏后内容仍挂载。容器低于 breakpoint（默认 680px）或放不下两栏时改用 compact 的 stack、first、second 或 inline。inline 适合由宿主管理移动抽屉。拖动和方向键调整，Home/End 到边界，双击重置。宽度不自动持久化。
+
 ## 配置驱动认证页面
 
 密码登录只接收 identifier/password；AuthPanel 将 LoginForm 的 username 映射为 identifier。会话期限来自服务端 session.maxAge/refreshTokenMaxAge，不增加未实现的登录偏好字段或持久会话选择框。

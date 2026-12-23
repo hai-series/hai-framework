@@ -68,6 +68,8 @@ declare global {
   const InfiniteScroll: typeof import('@h-ai/ui')['InfiniteScroll']
   const LogViewer: typeof import('@h-ai/ui')['LogViewer']
   const MasterDetail: typeof import('@h-ai/ui')['MasterDetail']
+  const PageLayout: typeof import('@h-ai/ui')['PageLayout']
+  const SplitPane: typeof import('@h-ai/ui')['SplitPane']
   const TreeView: typeof import('@h-ai/ui')['TreeView']
   const JsonViewer: typeof import('@h-ai/ui')['JsonViewer']
   const MessageContainer: typeof import('@h-ai/ui')['MessageContainer']
