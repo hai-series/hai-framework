@@ -7,6 +7,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capacitor, HaiCapacitorError } from '../src/index.js'
 
+const getPhoto = vi.hoisted(() => vi.fn())
+vi.mock('@capacitor/camera', () => ({
+  Camera: { getPhoto },
+  CameraSource: { Prompt: 'prompt' },
+  CameraResultType: { Uri: 'uri', Base64: 'base64', DataUrl: 'dataUrl' },
+}))
+
 // mock @capacitor/core
 vi.mock('@capacitor/core', () => ({
   Capacitor: {
@@ -19,6 +26,24 @@ describe('capacitor main', () => {
     await capacitor.close()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['uri', 'webPath'],
+    ['base64', 'base64String'],
+    ['dataUrl', 'dataUrl'],
+  ] as const)('相机按 %s 校验插件实际返回的字段', async (resultType, field) => {
+    vi.stubGlobal('window', { Capacitor: {} })
+    expect((await capacitor.init()).success).toBe(true)
+    getPhoto.mockResolvedValueOnce({ format: 'png' }).mockResolvedValueOnce({ format: 'png', [field]: 'image' })
+    expect(await capacitor.camera.takePhoto({ resultType })).toMatchObject({
+      success: false,
+      error: { code: HaiCapacitorError.CAMERA_FAILED.code },
+    })
+    expect(await capacitor.camera.takePhoto({ resultType })).toMatchObject({
+      success: true,
+      data: { format: 'png', data: 'image' },
+    })
   })
 
   it('初始状态为未初始化', () => {

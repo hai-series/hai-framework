@@ -137,6 +137,8 @@ Let the user choose a camera or photo source and choose uri, base64 or dataUrl f
 | --- | --- | --- | --- | --- |
 | `capacitor.camera.takePhoto(options?)` | Capture or select an image | Optional `options` selects the source, quality, dimensions, and output format. See [photo options](#camera-options). | `Promise<HaiResult<PhotoResult>>` | `await capacitor.camera.takePhoto({ source: 'camera' })` |
 
+For `uri`, `base64` and `dataUrl`, the plugin must supply a nonempty `webPath`, `base64String` and `dataUrl`, respectively. Missing data returns `CAMERA_FAILED`.
+
 <a id="camera-options"></a>
 
 #### Photo options

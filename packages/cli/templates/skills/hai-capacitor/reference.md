@@ -236,6 +236,8 @@ await capacitor.statusBar.show()
 | `capacitor.statusBar.show()` | 显示状态栏 | `HaiResult<void>` |
 | `capacitor.statusBar.hide()` | 隐藏状态栏 | `HaiResult<void>` |
 
+`uri`、`base64`、`dataUrl` 分别读取 `webPath`、`base64String`、`dataUrl`。缺少所需数据时返回 `CAMERA_FAILED`，先判断成功再显示照片。
+
 ## 错误码 — `HaiCapacitorError`
 
 | 错误码                                       | code                   | 说明                 |

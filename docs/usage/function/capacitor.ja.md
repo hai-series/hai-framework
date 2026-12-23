@@ -141,6 +141,8 @@ if (!closeResult.success)
 | --- | --- | --- | --- | --- |
 | `capacitor.camera.takePhoto(options?)` | 画像を撮影または選択 | 任意の `options` で取得元、画質、サイズ、返却形式を指定。[撮影オプション](#camera-options)を参照。 | `Promise<HaiResult<PhotoResult>>` | `await capacitor.camera.takePhoto({ source: 'camera' })` |
 
+`uri`、`base64`、`dataUrl` の指定に応じてプラグインの `webPath`、`base64String`、`dataUrl` が必要です。該当データが空の場合は `CAMERA_FAILED` を返します。
+
 <a id="camera-options"></a>
 
 #### 撮影オプション

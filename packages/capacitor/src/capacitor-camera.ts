@@ -64,17 +64,14 @@ export async function takePhoto(options?: PhotoOptions): Promise<HaiResult<Photo
       height: options?.height,
     })
 
-    // 根据 resultType 返回对应数据
-    let data: string
-    if (resultType === 'base64') {
-      data = photo.base64String ?? ''
-    }
-    else if (resultType === 'dataUrl') {
-      data = photo.dataUrl ?? ''
-    }
-    else {
-      data = photo.webPath ?? ''
-    }
+    // 插件各结果字段都是可选的，仅检查调用方选中的形式。
+    const data = resultType === 'base64'
+      ? photo.base64String
+      : resultType === 'dataUrl'
+        ? photo.dataUrl
+        : photo.webPath
+    if (typeof data !== 'string' || !data.trim())
+      return core.err(HaiCapacitorError.CAMERA_FAILED, capacitorM('capacitor_cameraFailed'))
 
     return core.ok({
       data,

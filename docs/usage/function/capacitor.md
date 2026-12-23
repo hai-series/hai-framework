@@ -154,6 +154,8 @@ if (!closeResult.success)
 | --- | --- | --- | --- | --- |
 | `capacitor.camera.takePhoto(options?)` | 拍照或选择相册图片 | 可选 `options`，控制来源、画质、尺寸和返回格式。见[拍照选项](#camera-options)。 | `Promise<HaiResult<{ data: string, format: string }>>` | `await capacitor.camera.takePhoto({ source: "photos", resultType: "dataUrl" })` |
 
+选择 `uri`、`base64` 或 `dataUrl` 后，插件须分别提供非空的 `webPath`、`base64String` 或 `dataUrl`。缺少目标数据时返回 `CAMERA_FAILED`。
+
 <a id="camera-options"></a>
 
 #### 拍照选项
