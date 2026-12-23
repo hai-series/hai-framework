@@ -1,3 +1,5 @@
+import type { HaiResult } from '@h-ai/core'
+import type { IamConfig } from './iam-config.js'
 /**
  * @h-ai/iam — IAM 服务主入口
  *
@@ -5,17 +7,17 @@
  * @module iam-main
  */
 
-import type { HaiResult } from '@h-ai/core'
-import type { IamConfig } from './iam-config.js'
 import type { IamPublicConfig } from './iam-public-config.js'
-
 import type { ApiKeyOperations, AuthnOperations, AuthzOperations, IamConfigInput, IamFunctions, SessionOperations, TicketOperations, UserOperations } from './iam-types.js'
 import { cache } from '@h-ai/cache'
+
 import { core } from '@h-ai/core'
+import { credential } from '@h-ai/credential'
 import { crypto } from '@h-ai/crypto'
 import { reldb } from '@h-ai/reldb'
-
 import { resetApiKeyRepoSingleton } from './authn/apikey/iam-authn-apikey-repository.js'
+
+import { createProviderOperations } from './authn/iam-authn-external-repository.js'
 import { createAuthnOperations, withIamRegistration } from './authn/iam-authn-functions.js'
 import { resetOtpRepoSingleton } from './authn/otp/iam-authn-otp-repository-otp.js'
 import { createAuthzOperations } from './authz/iam-authz-functions.js'
@@ -47,6 +49,9 @@ const accountScan = createIamAccountScan(logger)
 
 let initInProgress: Promise<void> | undefined
 let closeInProgress: Promise<void> | undefined
+let ownsCredentials = false
+let stopProviderWatch: (() => void) | undefined
+let currentProviders: IamFunctions['providers'] | null = null
 let currentConfig: IamConfig | null = null
 let currentPublicConfig: IamPublicConfig | null = null
 let currentAuth: AuthnOperations | null = null
@@ -63,6 +68,7 @@ const notInitialized = core.module.createNotInitializedKit(
   () => iamM('iam_notInitialized'),
 )
 
+const unavailableProviders = notInitialized.proxy<IamFunctions['providers']>()
 const notInitializedAuth = notInitialized.proxy<AuthnOperations>()
 const notInitializedAuthz = notInitialized.proxy<AuthzOperations>()
 const notInitializedSession = notInitialized.proxy<SessionOperations>()
@@ -100,9 +106,16 @@ async function closeRuntime(): Promise<void> {
     return
 
   logger.info('Closing IAM module')
+  stopProviderWatch?.()
+  stopProviderWatch = undefined
   await accountScan.stop()
   await stopIamReadCacheMaintenance()
 
+  currentProviders = null
+  if (ownsCredentials) {
+    await credential.close()
+    ownsCredentials = false
+  }
   currentAuth = null
   currentUser = null
   currentAuthz = null
@@ -152,7 +165,7 @@ export const iam: IamFunctions = {
         logger.warn('IAM module is already initialized, reinitializing')
         await closeRuntime()
       }
-      const { ldapClientFactory, ldapSyncUser } = config
+      const { ldapClientFactory } = config
 
       logger.info('Initializing IAM module')
 
@@ -247,13 +260,14 @@ export const iam: IamFunctions = {
       }
       const authorization = observeAuthorization(authzResult.data)
 
+      const providers = createProviderOperations(parsed)
       const authnResult = await createAuthnOperations({
         config: parsed,
         sessionFunctions: sessions,
         verifyCurrentSession,
         authzFunctions: authorization,
         ldapClientFactory,
-        ldapSyncUser,
+        providers,
         onOtpSendEmail,
         onOtpSendSms,
       })
@@ -282,12 +296,20 @@ export const iam: IamFunctions = {
         }
       }
 
-      const publicConfig = buildIamPublicConfig(parsed, {
+      const ring = core.config.get<Parameters<typeof credential.init>[0]>('credential')
+      if (ring && Object.keys(ring.keys ?? {}).length && !credential.isInitialized) {
+        const ready = await credential.init(ring)
+        if (!ready.success)
+          return ready
+        ownsCredentials = true
+      }
+      const runtime = {
         ...config,
         onPasswordResetRequest,
         onOtpSendEmail,
         onOtpSendSms,
-      })
+      }
+      const publicConfig = buildIamPublicConfig(parsed, runtime)
       const apiKey = authnResult.data.apiKeyFunctions
         ? observeApiKeys(authnResult.data.apiKeyFunctions)
         : null
@@ -303,10 +325,27 @@ export const iam: IamFunctions = {
       currentAuthz = authorization
       currentUser = users
       currentConfig = parsed
+      currentProviders = providers
       currentPublicConfig = publicConfig
       currentApiKey = apiKey
       currentTicket = ticket
       currentAuth = auth
+      // 只有宿主沿用 Core 加载的配置对象时才订阅文件，避免覆盖自行传入的提供方。
+      // 仅替换通过校验的外部配置。密码策略、定时任务及已有会话保持原生命周期。
+      const loaded = core.config.get<IamConfigInput>('iam')
+      if (loaded && config.externalProviders === loaded.externalProviders) {
+        stopProviderWatch = core.config.watch('iam', (value, error) => {
+          if (currentConfig !== parsed)
+            return
+          const next = IamConfigSchema.safeParse(value)
+          if (error || !next.success) {
+            logger.warn('IAM provider reload rejected', { errorCode: error?.code ?? HaiIamError.CONFIG_ERROR.code })
+            return
+          }
+          parsed.externalProviders = next.data.externalProviders
+          currentPublicConfig = buildIamPublicConfig(parsed, runtime)
+        })
+      }
       logger.info('IAM module initialized')
       return core.ok(undefined)
     }
@@ -331,7 +370,20 @@ export const iam: IamFunctions = {
   get auth(): AuthnOperations {
     return currentAuth ?? notInitializedAuth
   },
-  getPublicConfig: () => readIamPublicConfig(currentPublicConfig, currentAuthz, notInitialized.result),
+  get providers() { return currentProviders ?? unavailableProviders },
+  async getPublicConfig() {
+    const snapshot = await readIamPublicConfig(currentPublicConfig, currentAuthz, notInitialized.result)
+    if (!snapshot.success)
+      return snapshot
+    const result = await this.providers.list()
+    if (!result.success)
+      return result
+    const publicProviders = result.data.filter(row => row.provider.enabled).map(({ id, provider }) => ({ id, kind: provider.kind, label: provider.label }))
+    snapshot.data.externalProviders = publicProviders
+    snapshot.data.login.ldap = publicProviders.some(p => p.kind === 'ldap')
+    snapshot.data.login.oauth2 = publicProviders.some(p => p.kind === 'oauth2')
+    return snapshot
+  },
   get user(): UserOperations {
     return currentUser ?? notInitializedUser
   },

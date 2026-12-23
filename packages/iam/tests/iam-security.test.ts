@@ -428,13 +428,14 @@ function tests() {
   it('关闭自助注册后管理员仍可建用户，公开配置不暴露 LDAP 密码', async () => {
     const iam = await initIam({
       register: { enabled: false },
-      login: { ldap: true },
-      ldap: {
-        url: 'ldap://localhost',
-        bindDn: 'cn=admin',
-        bindPassword: 'test-only',
-        searchBase: 'dc=test',
-        directoryId: 'security-test',
+      externalProviders: {
+        staff: {
+          kind: 'ldap',
+          url: 'ldap://localhost',
+          searchBase: 'dc=test',
+          credentialRef: 'test-only',
+          label: 'LDAP',
+        },
       },
     })
     expect((await iam.user.register({ username: 'blocked', password: TEST_PASSWORD })).success).toBe(false)

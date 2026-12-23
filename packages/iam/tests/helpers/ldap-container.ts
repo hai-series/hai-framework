@@ -40,7 +40,7 @@ export interface LdapContainerLease {
     displayName: string
     dn: string
   }
-  ldapConfig: LdapConfig
+  ldapConfig: LdapConfig & { directoryId: string, bindDn: string, bindPassword: string }
   release: () => Promise<void>
 }
 
@@ -73,17 +73,19 @@ export async function acquireLdapContainer(): Promise<LdapContainerLease> {
   // 通过 heredoc + ldapadd 创建测试 OU 和用户
   await seedTestData(container)
 
-  const ldapConfig: LdapConfig = LdapConfigSchema.parse({
-    url,
+  const ldapConfig = {
+    ...LdapConfigSchema.parse({
+      url,
+      searchBase: `ou=users,${LDAP_BASE_DN}`,
+      searchFilter: '(uid={{username}})',
+      usernameAttribute: 'uid',
+      emailAttribute: 'mail',
+      displayNameAttribute: 'cn',
+    }),
     bindDn: LDAP_ADMIN_DN,
     bindPassword: LDAP_ADMIN_PASSWORD,
-    searchBase: `ou=users,${LDAP_BASE_DN}`,
     directoryId: 'test-directory',
-    searchFilter: '(uid={{username}})',
-    usernameAttribute: 'uid',
-    emailAttribute: 'mail',
-    displayNameAttribute: 'cn',
-  })
+  }
 
   return {
     host,

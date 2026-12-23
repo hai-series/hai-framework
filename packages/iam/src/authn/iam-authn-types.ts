@@ -7,7 +7,7 @@
 
 import type { HaiResult } from '@h-ai/core'
 import type { Challenge } from 'altcha/lib'
-import type { AuthStrategyType } from '../iam-config.js'
+import type { AuthStrategyType, ExternalProvider } from '../iam-config.js'
 import type { AuthResult, Session } from '../session/iam-session-types.js'
 import type { IssuedTicket } from '../ticket/iam-ticket-types.js'
 import type { RegisterOptions, User } from '../user/iam-user-types.js'
@@ -100,6 +100,8 @@ export interface OtpCredentials {
  * ```
  */
 export interface LdapCredentials {
+  /** 多目录时必须指定。 */
+  providerId?: string
   /** 会话恢复限定原主体；其他账号鉴别成功也不签发恢复会话。 */
   expectedUserId?: string
   captcha?: string
@@ -162,7 +164,7 @@ export interface AuthenticatedUser extends User {
 /**
  * 认证策略接口
  *
- * 所有认证方式（密码/OTP/LDAP）都实现此接口
+ * 单步鉴别策略返回本地用户。LDAP 和 OAuth2 另有待绑定分支，见 ExternalLoginResult。
  * @example
  * ```ts
  * import type { AuthStrategy, Credentials } from '@h-ai/iam'
@@ -187,6 +189,51 @@ export interface AuthStrategy {
    * @returns 认证成功返回用户信息；失败返回对应错误码（INVALID_CREDENTIALS / USER_LOCKED 等）
    */
   authenticate: (credentials: Credentials) => Promise<HaiResult<AuthenticatedUser>>
+}
+
+/**
+ * 外部登录成功后，已绑定或新建账号返回会话。同名待绑定时只返回用户名、单次票据和过期时间（Unix 毫秒）。
+ * @example
+ * ```ts
+ * import type { ExternalLoginResult } from '@h-ai/iam'
+ * function next(result: ExternalLoginResult) {
+ *   if ('bindingRequired' in result)
+ *     return { step: 'verify-local-password', username: result.username }
+ *   return { step: 'signed-in', userId: result.user.id }
+ * }
+ * ```
+ */
+export type ExternalLoginResult = AuthResult | { bindingRequired: true, ticket: string, username: string, expiresAt: number }
+
+/**
+ * 服务端管理认证提供方。save 替换指定 ID 的整份覆盖，remove 恢复文件设置。
+ * @example
+ * ```ts
+ * import { iam, type ProviderOperations } from '@h-ai/iam'
+ * const providers: ProviderOperations = iam.providers
+ * const result = await providers.list()
+ * if (result.success) {
+ *   const enabledIds = result.data.filter(row => row.provider.enabled).map(row => row.id)
+ * }
+ * ```
+ */
+export interface ProviderOperations {
+  /** 读取合并后的配置。fromFile 表示同名文件项存在，override 仅包含数据库中保存的字段。 */
+  list: () => Promise<HaiResult<{
+    id: string
+    provider: ExternalProvider
+    override?: Record<string, unknown>
+    fromFile: boolean
+    /** 审计信息只属于数据库记录。时间为 Unix 毫秒，纯文件配置的四个字段均为空。 */
+    createdAt: number | null
+    createdBy: string | null
+    updatedAt: number | null
+    updatedBy: string | null
+  }[]>>
+  /** 按 ID 替换覆盖对象。合并后须通过 ExternalProviderSchema 校验，独立数据库配置需传完整字段。 */
+  save: (id: string, settings: Record<string, unknown>) => Promise<HaiResult<void>>
+  /** 删除数据库设置。没有同名文件配置时，该入口随即消失，原有账号绑定保留。 */
+  remove: (id: string) => Promise<HaiResult<void>>
 }
 
 // ─── 认证操作接口 ───
@@ -254,11 +301,17 @@ export interface AuthnOperations {
   /**
    * 使用 LDAP 登录
    *
-   * @param credentials - LDAP 凭证（username + password）
+   * @param credentials - 目录用户名和密码。启用多个目录时还需传 providerId。
    * @param context - 宿主提供的可信登录元数据，不从凭据输入复制 IP。
-   * @returns 成功返回 AuthResult（自动同步本地用户）；失败返回错误
+   * @returns 成功返回会话或待绑定挑战；失败返回错误
    */
-  loginWithLdap: (credentials: LdapCredentials, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
+  loginWithLdap: (credentials: LdapCredentials, context?: AuthRequestContext) => Promise<HaiResult<ExternalLoginResult>>
+  /** 生成授权地址和浏览器单次校验值。 */
+  startOAuth2: (input: { providerId: string, captcha?: string, expectedUserId?: string }, context?: AuthRequestContext) => Promise<HaiResult<{ url: string, verifier: string }>>
+  /** 校验授权码、状态和浏览器绑定，完成登录或签发绑定挑战。 */
+  loginWithOAuth2: (input: { code: string, state: string, verifier: string, iss?: string }, context?: AuthRequestContext) => Promise<HaiResult<ExternalLoginResult>>
+  /** 用原账号的本地密码确认绑定。票据在五分钟内可提交一次，验证失败后需要重新登录外部提供方。 */
+  bindExternal: (input: { ticket: string, password: string }, context?: AuthRequestContext) => Promise<HaiResult<AuthResult>>
 
   /**
    * 使用 API Key 登录

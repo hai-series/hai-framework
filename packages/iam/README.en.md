@@ -4,7 +4,7 @@
 
 Identity and access management through a unified `iam` object for authentication, sessions, authorization, and user management.
 
-[Framework home](../../README.en.md) · [@h-ai/audit](../audit/README.en.md) · [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/crypto](../crypto/README.en.md) · [@h-ai/reldb](../reldb/README.en.md) · [@h-ai/reach](../reach/README.en.md)
+[Framework home](../../README.en.md) · [@h-ai/audit](../audit/README.en.md) · [@h-ai/cache](../cache/README.en.md) · [@h-ai/core](../core/README.en.md) · [@h-ai/credential](../credential/README.en.md) · [@h-ai/crypto](../crypto/README.en.md) · [@h-ai/reldb](../reldb/README.en.md) · [@h-ai/reach](../reach/README.en.md)
 
 ## Quick Start
 
@@ -26,12 +26,14 @@ Initialize the authorization cache revision in shared Redis before the first pro
 
 ## Features
 
-| Task                            | Entry point                  | Guide                                                       |
-| ------------------------------- | ---------------------------- | ----------------------------------------------------------- |
-| Authenticate an account         | `iam.auth.login`             | [Usage](../../docs/usage/function/iam.en.md#authentication) |
-| Look up a session               | `iam.session.get`            | [Usage](../../docs/usage/function/iam.en.md#sessions)       |
-| Check permissions on the server | `iam.authz.checkPermission`  | [Usage](../../docs/usage/function/iam.en.md#authorization)  |
-| Revoke user sessions            | `iam.session.deleteByUserId` | [Usage](../../docs/usage/function/iam.en.md#sessions)       |
+| Task                                           | Entry point                                      | Guide                                                            |
+| ---------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| Authenticate an account                        | `iam.auth.login`                                 | [Usage](../../docs/usage/function/iam.en.md#authentication)      |
+| External sign-in and linking                   | `iam.auth.loginWithLdap`, `iam.auth.startOAuth2` | [Usage](../../docs/usage/function/iam.en.md#external-login)      |
+| Enable providers and inspect the last operator | `iam.providers.list`, `iam.providers.save`       | [Usage](../../docs/usage/function/iam.en.md#provider-management) |
+| Check permissions on the server                | `iam.authz.checkPermission`                      | [Usage](../../docs/usage/function/iam.en.md#authorization)       |
+| Look up or revoke sessions                     | `iam.session.get`, `iam.session.deleteByUserId`  | [Usage](../../docs/usage/function/iam.en.md#sessions)            |
+| Filter by authentication source                | `iam.user.listUsers`                             | [Usage](../../docs/usage/function/iam.en.md#users)               |
 
 [All APIs, parameters and examples](../../docs/usage/function/iam.en.md#api-reference)
 

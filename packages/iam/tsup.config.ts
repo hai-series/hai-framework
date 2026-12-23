@@ -6,7 +6,6 @@ export default defineConfig({
   entry: {
     'index': 'src/index.ts',
     'browser': 'src/iam-index.browser.ts',
-    'ldap-bindings': 'src/authn/ldap/iam-authn-ldap-migrate.ts',
     'read-cache-maintenance': 'src/iam-cache-maintenance.ts',
   },
   external: [
@@ -18,6 +17,8 @@ export default defineConfig({
     '@h-ai/reach',
     'zod',
     'ldapts',
+    'openid-client',
+    '@h-ai/credential',
     'altcha/lib',
   ],
 })

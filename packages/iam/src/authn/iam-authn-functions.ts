@@ -14,7 +14,7 @@ import type { UserRepository } from '../user/iam-user-repository-user.js'
 import type { User, UserOperations } from '../user/iam-user-types.js'
 import type { ApiKeyStrategyResult } from './apikey/iam-authn-apikey-strategy.js'
 import type { ApiKey, ApiKeyOperations } from './apikey/iam-authn-apikey-types.js'
-import type { ApiKeyCredentials, AuthenticatedUser, AuthnOperations, AuthRequestContext, AuthStrategy, Credentials, LdapCredentials, OtpCredentials, PasswordCredentials } from './iam-authn-types.js'
+import type { ApiKeyCredentials, AuthenticatedUser, AuthnOperations, AuthRequestContext, AuthStrategy, Credentials, OtpCredentials, PasswordCredentials, ProviderOperations } from './iam-authn-types.js'
 import type { LdapClientFactory } from './ldap/iam-authn-ldap-strategy.js'
 import type { OtpStrategyResult } from './otp/iam-authn-otp-strategy.js'
 
@@ -33,10 +33,10 @@ import { applyApiKeyScopes } from './apikey/iam-authn-apikey-scope.js'
 import { createApiKeyStrategy } from './apikey/iam-authn-apikey-strategy.js'
 import { createLoginAccessCheck } from './iam-authn-access.js'
 import { createIamCaptcha, verifyIamCaptcha } from './iam-authn-captcha.js'
+import { prepareExternalIdentities } from './iam-authn-external-repository.js'
+import { createExternalLogin } from './iam-authn-external.js'
 import { rejectMissingPasswordCredentials } from './iam-authn-utils.js'
 import { loadLdapClientFactory } from './ldap/iam-authn-ldap-client.js'
-import { prepareLdapIdentities } from './ldap/iam-authn-ldap-repository.js'
-import { createLdapStrategy } from './ldap/iam-authn-ldap-strategy.js'
 import { createCacheOtpRepository } from './otp/iam-authn-otp-repository-otp.js'
 import { createOtpStrategy } from './otp/iam-authn-otp-strategy.js'
 import { createPasswordStrategy } from './password/iam-authn-password-strategy.js'
@@ -50,8 +50,8 @@ const logger = core.logger.child({ module: 'iam', scope: 'authn' })
  * @internal
  * @example 模块内部上下文
  * ```ts
- * async function assemble(config: IamConfig, sessionFunctions: SessionOperations, authzFunctions: AuthzOperations, verifyCurrentSession: AuthnOperations['verifyToken']) {
- *   const deps: AuthnOperationsDeps = { config, sessionFunctions, authzFunctions, verifyCurrentSession }
+ * async function assemble(providers: ProviderOperations, config: IamConfig, sessionFunctions: SessionOperations, authzFunctions: AuthzOperations, verifyCurrentSession: AuthnOperations['verifyToken']) {
+ *   const deps: AuthnOperationsDeps = { providers,config, sessionFunctions, authzFunctions, verifyCurrentSession }
  *   return createAuthnOperations(deps)
  * }
  * ```
@@ -63,7 +63,7 @@ export interface AuthnOperationsDeps {
   verifyCurrentSession: AuthnOperations['verifyToken']
   authzFunctions: AuthzOperations
   ldapClientFactory?: LdapClientFactory
-  ldapSyncUser?: boolean
+  providers: ProviderOperations
   /** OTP 邮件发送回调（由业务层注入） */
   onOtpSendEmail?: IamConfigInput['onOtpSendEmail']
   /** OTP 短信发送回调（由业务层注入） */
@@ -115,7 +115,7 @@ export interface AuthnOperationsResult {
  */
 export async function createAuthnOperations(deps: AuthnOperationsDeps): Promise<HaiResult<AuthnOperationsResult>> {
   try {
-    const { config, sessionFunctions, verifyCurrentSession, authzFunctions, ldapClientFactory, ldapSyncUser, onOtpSendEmail, onOtpSendSms } = deps
+    const { config, sessionFunctions, verifyCurrentSession, authzFunctions, ldapClientFactory, providers, onOtpSendEmail, onOtpSendSms } = deps
 
     const userRepository = await createDbUserRepository()
     const securityConfig = SecurityConfigSchema.parse(config.security ?? {})
@@ -169,31 +169,15 @@ export async function createAuthnOperations(deps: AuthnOperationsDeps): Promise<
       })
     }
 
-    // LDAP 策略
-    let ldapStrategy: AuthStrategy | undefined
-    if (loginConfig.ldap) {
-      if (!config.ldap?.directoryId)
-        return core.err(HaiIamError.CONFIG_ERROR, iamM('iam_ldapDirectoryRequired'))
-      // 仅在启用目录认证且未注入工厂时加载可选 SDK；缺少 SDK 在 init 时返回配置错误。
-      const clientFactory = ldapClientFactory ?? await loadLdapClientFactory()
-      const storage = await prepareLdapIdentities()
-      if (!storage.success)
-        return core.err(HaiIamError.REPOSITORY_ERROR, iamM('iam_ldapRepositoryFailed'), storage.error)
-      ldapStrategy = createLdapStrategy({
-        ldapConfig: config.ldap,
-        directoryId: config.ldap.directoryId,
-        userRepository,
-        ldapClientFactory: clientFactory,
-        syncUser: ldapSyncUser ?? true,
-        defaultAccountStatus: config.register.defaultAccountStatus,
-        maxLoginAttempts: securityConfig.maxLoginAttempts,
-        lockoutEnabled: securityConfig.lockoutEnabled,
-        failureWindow: securityConfig.failureWindow,
-        lockoutDuration: securityConfig.lockoutDuration,
-        getRegistrationRole,
-        assignRegistrationRole: authzFunctions.assignRole,
-      })
-    }
+    const storage = await prepareExternalIdentities()
+    if (!storage.success)
+      return core.err(HaiIamError.REPOSITORY_ERROR, iamM('iam_externalRepositoryFailed'), storage.error)
+    const effective = await providers.list()
+    if (!effective.success)
+      return effective
+    const ldapFactory = ldapClientFactory ?? (effective.data.some(row => row.provider.kind === 'ldap' && row.provider.enabled)
+      ? await loadLdapClientFactory()
+      : undefined)
 
     // API Key 策略
     let apiKeyStrategy: ApiKeyStrategyResult['strategy'] | undefined
@@ -218,7 +202,9 @@ export async function createAuthnOperations(deps: AuthnOperationsDeps): Promise<
       passwordStrategy: passwordResult,
       otpStrategy: otpResult?.strategy,
       otpChallenge: otpResult?.challenge,
-      ldapStrategy,
+      providers,
+      ldapFactory,
+      getRegistrationRole,
       apiKeyStrategy,
       sessionFunctions,
       verifyCurrentSession,
@@ -262,7 +248,9 @@ interface BuildAuthnDeps {
   passwordStrategy: PasswordStrategyResult
   otpStrategy?: AuthStrategy
   otpChallenge?: (identifier: string) => Promise<HaiResult<{ expiresAt: Date }>>
-  ldapStrategy?: AuthStrategy
+  providers: ProviderOperations
+  ldapFactory?: LdapClientFactory
+  getRegistrationRole: () => Promise<HaiResult<string | null>>
   apiKeyStrategy?: ApiKeyStrategyResult['strategy']
   sessionFunctions: SessionOperations
   verifyCurrentSession: AuthnOperations['verifyToken']
@@ -280,7 +268,9 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
     passwordStrategy,
     otpStrategy,
     otpChallenge,
-    ldapStrategy,
+    providers,
+    ldapFactory,
+    getRegistrationRole,
     apiKeyStrategy,
     sessionFunctions,
     verifyCurrentSession,
@@ -299,7 +289,7 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
    * @param type - 登录方式类型
    * @returns 禁用时返回错误 HaiResult，否则返回 null
    */
-  function loginDisabled(type: 'password' | 'otp' | 'ldap' | 'apikey'): HaiResult<never> | null {
+  function loginDisabled(type: 'password' | 'otp' | 'apikey'): HaiResult<never> | null {
     if (!loginConfig[type]) {
       return core.err(
         HaiIamError.LOGIN_DISABLED,
@@ -320,7 +310,7 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
    * @param strategy - 已注册的策略实例（可选）
    * @returns 策略实例，或策略不支持错误
    */
-  function resolveStrategy(type: 'password' | 'otp' | 'ldap' | 'apikey', strategy?: AuthStrategy): HaiResult<AuthStrategy> {
+  function resolveStrategy(type: 'password' | 'otp' | 'apikey', strategy?: AuthStrategy): HaiResult<AuthStrategy> {
     if (strategy) {
       return core.ok(strategy)
     }
@@ -329,13 +319,6 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
       return core.err(
         HaiIamError.STRATEGY_NOT_SUPPORTED,
         iamM('iam_otpStrategyRequired'),
-      )
-    }
-
-    if (type === 'ldap') {
-      return core.err(
-        HaiIamError.STRATEGY_NOT_SUPPORTED,
-        iamM('iam_ldapStrategyRequired'),
       )
     }
 
@@ -353,7 +336,7 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
    * @param user - 已认证的用户信息
    * @returns 包含用户信息、访问令牌、过期时间和协议展示的认证结果
    */
-  async function buildAuthResult(user: AuthenticatedUser, apiKey?: ApiKey, context?: AuthRequestContext): Promise<HaiResult<AuthResult>> {
+  async function buildAuthResult(user: AuthenticatedUser, apiKey?: ApiKey, context?: AuthRequestContext, externalProviderId?: string): Promise<HaiResult<AuthResult>> {
     const permitted = checkAccess(context)
     if (!permitted.success)
       return permitted
@@ -377,6 +360,7 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
     const sessionResult = await sessionFunctions.create({
       userId: user.id,
       expectedCredentialVersion: user.credentialVersion,
+      externalProviderId,
       username: user.username,
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
@@ -428,8 +412,8 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
    * @returns 认证结果（包含用户、令牌、协议）
    */
   async function loginWithStrategy(
-    type: 'password' | 'otp' | 'ldap',
-    credentials: PasswordCredentials | OtpCredentials | LdapCredentials,
+    type: 'password' | 'otp',
+    credentials: PasswordCredentials | OtpCredentials,
     strategy?: AuthStrategy,
     context?: AuthRequestContext,
   ): Promise<HaiResult<AuthResult>> {
@@ -546,9 +530,16 @@ function buildAuthnOperations(deps: BuildAuthnDeps): Pick<AuthnOperationsResult,
         return loginWithStrategy('otp', credentials, otpStrategy, context)
       },
 
-      async loginWithLdap(credentials: LdapCredentials, context?: AuthRequestContext): Promise<HaiResult<AuthResult>> {
-        return loginWithStrategy('ldap', credentials, ldapStrategy, context)
-      },
+      ...createExternalLogin({
+        config,
+        providers,
+        ldapFactory,
+        userRepository,
+        passwordStrategy,
+        getRegistrationRole,
+        assignRole: authzFunctions.assignRole,
+        complete: (user, id, context) => buildAuthResult(user, undefined, context, id),
+      }),
 
       async loginWithApiKey(credentials: ApiKeyCredentials, context?: AuthRequestContext): Promise<HaiResult<AuthResult>> {
         const disabled = loginDisabled('apikey')

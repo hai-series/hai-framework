@@ -54,9 +54,11 @@
     "@h-ai/audit": "workspace:*",
     "@h-ai/cache": "workspace:*",
     "@h-ai/core": "workspace:*",
+    "@h-ai/credential": "workspace:*",
     "@h-ai/crypto": "workspace:*",
     "@h-ai/reldb": "workspace:*",
     "altcha": "catalog:",
+    "openid-client": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

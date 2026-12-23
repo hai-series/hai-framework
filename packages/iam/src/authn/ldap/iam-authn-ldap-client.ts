@@ -30,7 +30,7 @@ export async function loadLdapClientFactory(): Promise<LdapClientFactory> {
         await client.startTLS({ minVersion: 'TLSv1.2' })
       return core.ok({
         async bind(dn, password) {
-        // 空密码的 simple bind 可能被服务器当作匿名认证，必须先拒绝。
+          // 空密码的 simple bind 可能被服务器当作匿名认证，必须先拒绝。
           if (!password)
             return core.err(HaiIamError.INVALID_CREDENTIALS, iamM('iam_passwordWrong'))
           try {

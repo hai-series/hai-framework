@@ -36,11 +36,11 @@ export function normalizeIamContact(channel: 'email' | 'phone', value: string | 
  * function check(user: StoredUser, policy: PasswordConfig) { return checkPasswordState(user, policy) }
  * ```
  */
-export function checkPasswordState(user: Pick<StoredUser, 'mustChangePassword' | 'passwordHash' | 'passwordUpdatedAt'>, policy?: PasswordConfig): HaiResult<void> {
+export function checkPasswordState(user: Pick<StoredUser, 'localPasswordPending' | 'mustChangePassword' | 'passwordHash' | 'passwordUpdatedAt'>, policy?: PasswordConfig): HaiResult<void> {
   if (policy?.requireInitialChange && user.mustChangePassword)
     return core.err(HaiIamError.PASSWORD_CHANGE_REQUIRED, iamM('iam_passwordChangeRequired'))
   const days = policy?.expirationDays ?? 0
-  if (days > 0 && user.passwordHash && (!user.passwordUpdatedAt || user.passwordUpdatedAt.getTime() + days * 86400_000 <= Date.now()))
+  if (days > 0 && !user.localPasswordPending && user.passwordHash && (!user.passwordUpdatedAt || user.passwordUpdatedAt.getTime() + days * 86400_000 <= Date.now()))
     return core.err(HaiIamError.PASSWORD_EXPIRED, iamM('iam_passwordExpired'))
   return core.ok(undefined)
 }
@@ -103,6 +103,7 @@ export function toUser(storedUser: StoredUser): User {
     accountStatus: storedUser.accountStatus ?? 'active',
     accountExpiresAt: storedUser.accountExpiresAt ?? null,
     lastLoginAt: storedUser.lastLoginAt ?? null,
+    localPasswordPending: Boolean(storedUser.localPasswordPending),
     mustChangePassword: storedUser.mustChangePassword ?? false,
     emailVerified: storedUser.emailVerified,
     phoneVerified: storedUser.phoneVerified,

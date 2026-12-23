@@ -98,6 +98,7 @@ export function buildSession(options: CreateSessionOptions, now: Date, sessionTt
   return {
     version: crypto.randomUUID(),
     credentialVersion,
+    externalProviderId: options.externalProviderId,
     apiKeyId: options.apiKeyId,
     apiKeyScopes: options.apiKeyScopes,
     userId: options.userId,

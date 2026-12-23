@@ -28,6 +28,7 @@ import { crypto, HaiCryptoError } from '@h-ai/crypto'
 import { HaiReldbError, reldb } from '@h-ai/reldb'
 
 import { verifyIamCaptcha } from '../authn/iam-authn-captcha.js'
+import { EXTERNAL_IDENTITY_TABLE } from '../authn/iam-authn-external-repository.js'
 import { checkAccountLock, mapPasswordWorkError, recordLoginFailure, rejectMissingPasswordCredentials, resetLoginFailures } from '../authn/iam-authn-utils.js'
 import { buildAgreementDisplay } from '../iam-agreement.js'
 import { AgreementConfigSchema, PasswordResetConfigSchema, RegisterConfigSchema, SecurityConfigSchema } from '../iam-config.js'
@@ -504,6 +505,18 @@ function buildUserQueryOps(ctx: UserFnContext): Pick<UserOperations, 'getCurrent
         params.push(options.accountStatus)
       }
 
+      const source = options?.authSource
+      const includeSource = options?.include?.includes('authSource')
+      if (source !== undefined && !['local', 'ldap', 'oauth2'].includes(source))
+        return core.err(HaiIamError.INVALID_ARGUMENT, iamM('iam_authSourceInvalid'))
+      if (source === 'local') {
+        conditions.push(`id NOT IN (SELECT user_id FROM ${EXTERNAL_IDENTITY_TABLE})`)
+      }
+      else if (source) {
+        conditions.push(`id IN (SELECT user_id FROM ${EXTERNAL_IDENTITY_TABLE} WHERE kind = ?)`)
+        params.push(source)
+      }
+
       if (options?.roleCode) {
         // 关系表属于 IAM 内部；应用只传角色 code，不接触表结构或先分页后过滤。
         conditions.push('EXISTS (SELECT 1 FROM hai_iam_user_roles ur JOIN hai_iam_roles r ON r.id = ur.role_id WHERE ur.user_id = hai_iam_users.id AND r.code = ?)')
@@ -535,6 +548,26 @@ function buildUserQueryOps(ctx: UserFnContext): Pick<UserOperations, 'getCurrent
       }
 
       const items = usersResult.data.items.map(toUser)
+
+      if (includeSource && items.length > 0) {
+        // 按用户批量读取所有来源，即使已按其中一种来源筛选。
+        const ids = items.map(u => u.id)
+        const bindings = await reldb.sql.query<{ user_id: string, kind: 'ldap' | 'oauth2' }>(
+          `SELECT DISTINCT user_id,kind FROM ${EXTERNAL_IDENTITY_TABLE} WHERE user_id IN (${ids.map(() => '?').join(', ')}) ORDER BY kind`,
+          ids,
+        )
+        if (!bindings.success)
+          return core.err(HaiIamError.REPOSITORY_ERROR, iamM('iam_externalRepositoryFailed'), bindings.error)
+        const byUser = new Map<string, ('ldap' | 'oauth2')[]>()
+        for (const row of bindings.data) {
+          byUser.set(row.user_id, [
+            ...byUser.get(row.user_id) ?? [],
+            row.kind,
+          ])
+        }
+        for (const user of items)
+          user.authSources = byUser.get(user.id) ?? ['local']
+      }
 
       if (options?.include?.includes('roles') && items.length > 0) {
         const userIds = items.map(u => u.id)
@@ -732,6 +765,84 @@ function buildPasswordChangeOps(ctx: UserFnContext): Pick<UserOperations, 'admin
   const { userRepository, sessionFunctions, revokeCredentialSessions } = ctx
   const { hashPassword } = ctx
 
+  async function changeLocalPassword(userId: string, oldPassword: string, newPassword: string, proof?: { providerId: string, version: string }): Promise<HaiResult<void>> {
+    // 获取用户
+    const userResult = await userRepository.findById(userId)
+    if (!userResult.success) {
+      return mapRepositoryError('iam_queryUserFailed', userResult.error.message) as HaiResult<void>
+    }
+    if (!userResult.data) {
+      return core.err(
+        HaiIamError.USER_NOT_FOUND,
+        iamM('iam_userNotExist'),
+      )
+    }
+
+    const user = userResult.data
+
+    // 受限期间不比较口令；公开 renewPassword 会掩码，已有会话的操作保留具体错误。
+    if (!isUserActive(user))
+      return core.err(HaiIamError.ACCOUNT_UNAVAILABLE, iamM('iam_accountUnavailable'))
+    const unlocked = await checkAccountLock(user, ctx.loginConfig)
+    if (!unlocked.success)
+      return unlocked
+
+    // 首次设密必须同时匹配当前账号、未变更的本地密码版本和仍然存在的外部绑定。
+    if (user.localPasswordPending && proof && (user.credentialVersion ?? '') === proof.version) {
+      const binding = await reldb.sql.get(`SELECT user_id FROM ${EXTERNAL_IDENTITY_TABLE} WHERE user_id = ? AND provider_id = ?`, [userId, proof.providerId])
+      if (!binding.success || !binding.data)
+        return rejectMissingPasswordCredentials()
+    }
+    else {
+      // 验证旧密码
+      if (!user.passwordHash)
+        return rejectMissingPasswordCredentials()
+
+      const verifyResult = await crypto.password.verifyAsync(oldPassword, user.passwordHash)
+      if (!verifyResult.success)
+        return mapPasswordWorkError(verifyResult.error)
+      if (!verifyResult.data) {
+        // 记录失败计数 / 触发锁定，防止通过 changePassword 端点暴力枚举旧密码
+        const failureResult = await recordLoginFailure(user, ctx.loginConfig)
+        if (!failureResult.success)
+          return failureResult
+        return core.err(
+          HaiIamError.INVALID_CREDENTIALS,
+          iamM('iam_originalPasswordWrong'),
+        )
+      }
+    }
+    // 成功验证旧密码后重置失败计数
+    const resetResult = await resetLoginFailures(userRepository, user, ctx.loginConfig)
+    if (!resetResult.success)
+      return resetResult
+
+    // 验证新密码强度
+    const validateResult = await validatePasswordReplacement(ctx, user, newPassword)
+    if (!validateResult.success)
+      return validateResult
+
+    // 哈希新密码
+    const hashResult = await hashPassword(newPassword)
+    if (!hashResult.success)
+      return hashResult as HaiResult<void>
+
+    // 更新密码
+    const updateResult = await userRepository.setPassword({ userId, expectedVersion: user.credentialVersion ?? '', passwordHash: hashResult.data })
+    if (!updateResult.success)
+      return updateResult
+    if (!updateResult.data)
+      return core.err(HaiIamError.CONFLICT, iamM('iam_securityStateFailed'))
+
+    // 新密码已可登录，清理不得撤销随后签发的新代会话。
+    const revoked = await revokeCredentialSessions(userId, user.credentialVersion ?? '')
+    if (!revoked.success)
+      return revoked
+
+    logger.info('Password changed', { userId })
+    return core.ok(undefined)
+  }
+
   return {
     async adminResetPassword(userId: string, newPassword: string): Promise<HaiResult<void>> {
       logger.debug('Admin resetting user password', { userId })
@@ -775,76 +886,7 @@ function buildPasswordChangeOps(ctx: UserFnContext): Pick<UserOperations, 'admin
       return core.ok(undefined)
     },
 
-    async changePassword(userId: string, oldPassword: string, newPassword: string): Promise<HaiResult<void>> {
-      // 获取用户
-      const userResult = await userRepository.findById(userId)
-      if (!userResult.success) {
-        return mapRepositoryError('iam_queryUserFailed', userResult.error.message) as HaiResult<void>
-      }
-      if (!userResult.data) {
-        return core.err(
-          HaiIamError.USER_NOT_FOUND,
-          iamM('iam_userNotExist'),
-        )
-      }
-
-      const user = userResult.data
-
-      // 受限期间不比较口令；公开 renewPassword 会掩码，已有会话的操作保留具体错误。
-      if (!isUserActive(user))
-        return core.err(HaiIamError.ACCOUNT_UNAVAILABLE, iamM('iam_accountUnavailable'))
-      const unlocked = await checkAccountLock(user, ctx.loginConfig)
-      if (!unlocked.success)
-        return unlocked
-
-      // 验证旧密码
-      if (!user.passwordHash)
-        return rejectMissingPasswordCredentials()
-
-      const verifyResult = await crypto.password.verifyAsync(oldPassword, user.passwordHash)
-      if (!verifyResult.success)
-        return mapPasswordWorkError(verifyResult.error)
-      if (!verifyResult.data) {
-        // 记录失败计数 / 触发锁定，防止通过 changePassword 端点暴力枚举旧密码
-        const failureResult = await recordLoginFailure(user, ctx.loginConfig)
-        if (!failureResult.success)
-          return failureResult
-        return core.err(
-          HaiIamError.INVALID_CREDENTIALS,
-          iamM('iam_originalPasswordWrong'),
-        )
-      }
-
-      // 成功验证旧密码后重置失败计数
-      const resetResult = await resetLoginFailures(userRepository, user, ctx.loginConfig)
-      if (!resetResult.success)
-        return resetResult
-
-      // 验证新密码强度
-      const validateResult = await validatePasswordReplacement(ctx, user, newPassword)
-      if (!validateResult.success)
-        return validateResult
-
-      // 哈希新密码
-      const hashResult = await hashPassword(newPassword)
-      if (!hashResult.success)
-        return hashResult as HaiResult<void>
-
-      // 更新密码
-      const updateResult = await userRepository.setPassword({ userId, expectedVersion: user.credentialVersion ?? '', passwordHash: hashResult.data })
-      if (!updateResult.success)
-        return updateResult
-      if (!updateResult.data)
-        return core.err(HaiIamError.CONFLICT, iamM('iam_securityStateFailed'))
-
-      // 新密码已可登录，清理不得撤销随后签发的新代会话。
-      const revoked = await revokeCredentialSessions(userId, user.credentialVersion ?? '')
-      if (!revoked.success)
-        return revoked
-
-      logger.info('Password changed', { userId })
-      return core.ok(undefined)
-    },
+    changePassword: (userId, oldPassword, newPassword) => changeLocalPassword(userId, oldPassword, newPassword),
 
     /**
      * 通过访问令牌定位当前用户并执行改密。
@@ -860,7 +902,13 @@ function buildPasswordChangeOps(ctx: UserFnContext): Pick<UserOperations, 'admin
         return verifyResult as HaiResult<void>
       }
 
-      return this.changePassword(verifyResult.data.userId, oldPassword, newPassword)
+      const session = verifyResult.data
+      // 会话刷新继承最初的开始时间，不延长首次设密的五分钟窗口。
+      const age = Date.now() - session.startedAt.getTime()
+      const proof = session.externalProviderId && age >= 0 && age < 300_000 && !session.apiKeyId
+        ? { providerId: session.externalProviderId, version: session.credentialVersion }
+        : undefined
+      return changeLocalPassword(session.userId, oldPassword, newPassword, proof)
     },
   }
 }

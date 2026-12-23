@@ -38,11 +38,7 @@
   "iam_ldapConnectionFailed": "LDAPサーバーに接続できません",
   "iam_ldapAdminBindFailed": "LDAP管理者のバインドに失敗しました",
   "iam_ldapSearchFailed": "LDAP検索に失敗しました",
-  "iam_ldapStrategyRequired": "LDAP認証にはLDAP戦略の設定が必要です",
-  "iam_ldapDirectoryRequired": "LDAP ログインには ldap.directoryId の設定が必要です",
-  "iam_ldapRepositoryFailed": "LDAP ID の関連付けを利用できません",
-  "iam_ldapManifestInvalid": "LDAP 関連付けの一覧の形式が無効です",
-  "iam_ldapManifestRowInvalid": "LDAP 関連付けの一覧の {row} 番目の項目が無効であるか、既存の関連付けと競合しています",
+  "iam_authSourceInvalid": "ローカル、LDAP または OAuth2 を選択してください",
   "iam_tokenExpired": "トークンの有効期限が切れています",
   "iam_tokenInvalid": "トークンが無効です",
   "iam_ticketInvalid": "チケットが無効、使用済み、または不明です",
@@ -208,5 +204,7 @@
   "iam_captchaDisabled": "セキュリティ確認は無効です",
   "iam_captchaUnavailable": "セキュリティ確認を一時的に利用できません",
   "iam_sensitiveOperationsInvalid": "重要操作 ID は最大1000件、各1～128文字で指定してください。",
-  "iam_terminalTypeInvalid": "端末種別は web、app、desktop、api のいずれかを指定してください。"
+  "iam_terminalTypeInvalid": "端末種別は web、app、desktop、api のいずれかを指定してください。",
+  "iam_externalRepositoryFailed": "外部 ID の関連付けを利用できません",
+  "iam_externalConfigInvalid": "外部認証設定が無効か認証情報を利用できません"
 }

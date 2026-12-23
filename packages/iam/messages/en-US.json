@@ -38,11 +38,7 @@
   "iam_ldapConnectionFailed": "Unable to connect to LDAP server",
   "iam_ldapAdminBindFailed": "LDAP admin bind failed",
   "iam_ldapSearchFailed": "LDAP search failed",
-  "iam_ldapStrategyRequired": "LDAP authentication requires LDAP strategy configuration",
-  "iam_ldapDirectoryRequired": "LDAP login requires ldap.directoryId",
-  "iam_ldapRepositoryFailed": "LDAP identity bindings are temporarily unavailable",
-  "iam_ldapManifestInvalid": "Invalid LDAP binding manifest",
-  "iam_ldapManifestRowInvalid": "LDAP binding manifest entry {row} is invalid or conflicts with an existing binding",
+  "iam_authSourceInvalid": "Choose Local, LDAP or OAuth2",
   "iam_tokenExpired": "Token has expired",
   "iam_tokenInvalid": "Invalid token",
   "iam_ticketInvalid": "Invalid, already used, or unknown ticket",
@@ -208,5 +204,7 @@
   "iam_captchaDisabled": "Security challenges are disabled",
   "iam_captchaUnavailable": "Security check is temporarily unavailable",
   "iam_sensitiveOperationsInvalid": "Invalid sensitive operation IDs: use at most 1000 entries of 1–128 characters each.",
-  "iam_terminalTypeInvalid": "Invalid terminal type: use web, app, desktop or api."
+  "iam_terminalTypeInvalid": "Invalid terminal type: use web, app, desktop or api.",
+  "iam_externalRepositoryFailed": "External identity bindings unavailable",
+  "iam_externalConfigInvalid": "Invalid provider configuration or unavailable credential"
 }

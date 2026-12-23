@@ -81,21 +81,24 @@ describe('iam.init', () => {
       const stop = core.logger.observe(record => records.push(record))
       try {
         const result = await iam.init({
-          ldap: {
-            url: 'https://PRIVATE_LDAP_URL.example.com',
-            bindDn: 'PRIVATE_BIND_DN',
-            bindPassword: 'PRIVATE_BIND_PASSWORD',
-            searchBase: 'PRIVATE_SEARCH_BASE',
+          externalProviders: {
+            ldap: {
+              kind: 'ldap',
+              label: 'Directory',
+              credentialRef: 'staff',
+              url: 'https://PRIVATE_LDAP_URL.example.com',
+              searchBase: 'PRIVATE_SEARCH_BASE',
+            },
           },
         })
         expect(result.success).toBe(false)
         if (result.success)
           throw new Error('Expected invalid LDAP configuration')
         expect(result.error.code).toBe(HaiIamError.CONFIG_ERROR.code)
-        expect(result.error.message).toContain('ldap.url')
+        expect(result.error.message).toContain('externalProviders.ldap.url')
         expect(result.error.message).not.toContain('[')
         expect(result.error.ext).toMatchObject({
-          fields: ['ldap.url'],
+          fields: ['externalProviders.ldap.url'],
         })
         expect(result.error.cause).toBeInstanceOf(ZodError)
         expect(records).toContainEqual(expect.objectContaining({
@@ -104,7 +107,7 @@ describe('iam.init', () => {
           context: expect.objectContaining({
             issues: [
               expect.objectContaining({
-                path: 'ldap.url',
+                path: 'externalProviders.ldap.url',
                 code: 'custom',
                 message: expect.any(String),
               }),
@@ -238,21 +241,20 @@ describe('iam.init', () => {
       await iam.close()
     })
 
-    it('ldap 配置快照应脱敏 URL 凭证与 bindPassword', async () => {
+    it('拒绝带内嵌凭证的提供方 URL', async () => {
       await iam.close()
       const result = await iam.init({
-        ldap: {
-          url: 'ldap://admin:secret@ldap.example.com:389',
-          bindDn: 'cn=admin,dc=example,dc=com',
-          bindPassword: 'bind-secret',
-          searchBase: 'ou=users,dc=example,dc=com',
+        externalProviders: {
+          staff: {
+            kind: 'ldap',
+            label: 'Directory',
+            credentialRef: 'staff',
+            url: 'ldap://admin:secret@example.com',
+            searchBase: 'dc=test',
+          },
         },
       })
-
-      expect(result.success).toBe(true)
-      expect(iam.config?.ldap?.url).toBe('ldap://[REDACTED]:[REDACTED]@ldap.example.com:389')
-      expect(iam.config?.ldap?.bindPassword).toBe('[REDACTED]')
-      await iam.close()
+      expect(result.success).toBe(false)
     })
   }
 

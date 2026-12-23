@@ -7,10 +7,9 @@
 
 import { AccessConditionSchema } from '@h-ai/core'
 import { z } from 'zod'
-import { iamM } from './iam-i18n.js'
 
 /** 浏览器可访问链接仅接受 HTTP(S)，避免配置被用于脚本协议。 */
-const WebUrlSchema = z.url().refine(value => ['http:', 'https:'].includes(new URL(value).protocol))
+const WebUrlSchema = z.url().refine(value => URL.canParse(value) && ['http:', 'https:'].includes(new URL(value).protocol))
 
 // ─── 认证策略配置 ───
 
@@ -21,6 +20,7 @@ const WebUrlSchema = z.url().refine(value => ['http:', 'https:'].includes(new UR
  * - `password` - 用户名/邮箱 + 密码
  * - `otp` - 邮箱/短信 + 验证码
  * - `ldap` - LDAP 目录认证
+ * - `oauth2` - OAuth2 或 OIDC 认证
  * - `apikey` - API Key 认证并按 scopes 收敛权限
  * @example
  * ```ts
@@ -31,7 +31,13 @@ const WebUrlSchema = z.url().refine(value => ['http:', 'https:'].includes(new UR
  * }
  * ```
  */
-export const AuthStrategyTypeSchema = z.enum(['password', 'otp', 'ldap', 'apikey'])
+export const AuthStrategyTypeSchema = z.enum([
+  'password',
+  'otp',
+  'ldap',
+  'oauth2',
+  'apikey',
+])
 
 /**
  * 认证策略类型
@@ -164,25 +170,16 @@ export type PasswordResetConfig = z.infer<typeof PasswordResetConfigSchema>
  * @example
  * ```ts
  * import { LdapConfigSchema } from '@h-ai/iam'
- * const bindPassword = process.env.LDAP_BIND_PASSWORD
- * if (bindPassword) {
- *   const result = LdapConfigSchema.safeParse({ url: 'ldaps://directory.example.com', bindDn: 'cn=service,dc=example,dc=com', bindPassword: bindPassword, searchBase: 'ou=users,dc=example,dc=com' })
- *   if (result.success)
- *     result.data.searchBase
- * }
+ * const result = LdapConfigSchema.safeParse({ url: 'ldaps://directory.example.com', searchBase: 'ou=users,dc=example,dc=com' })
+ * if (result.success)
+ *   result.data.searchBase
  * ```
  */
 export const LdapConfigSchema = z.object({
   /** LDAP 服务器 URL */
-  url: z.url().refine(value => ['ldap:', 'ldaps:'].includes(new URL(value).protocol)),
-  /** 绑定 DN */
-  bindDn: z.string(),
-  /** 绑定密码 */
-  bindPassword: z.string(),
+  url: z.url().refine(value => URL.canParse(value) && ['ldap:', 'ldaps:'].includes(new URL(value).protocol)),
   /** 搜索基础 DN */
   searchBase: z.string(),
-  /** 启用 LDAP 时必填。对同一目录的所有节点应使用同一个稳定的命名空间。 */
-  directoryId: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,95}$/u).optional(),
   /** 由目录分配且在重命名时保持不变的条目标识。 */
   identityAttribute: z.enum(['entryUUID', 'objectGUID']).default('entryUUID'),
   /** 搜索过滤器（默认使用 uid） */
@@ -204,14 +201,85 @@ export const LdapConfigSchema = z.object({
  * @example
  * ```ts
  * import { LdapConfigSchema, type LdapConfig } from '@h-ai/iam'
- * const bindPassword = process.env.LDAP_BIND_PASSWORD
- * if (bindPassword) {
- *   const value: LdapConfig = LdapConfigSchema.parse({ url: 'ldaps://directory.example.com', bindDn: 'cn=service,dc=example,dc=com', bindPassword: bindPassword, searchBase: 'ou=users,dc=example,dc=com' })
- *   value.url
- * }
+ * const value: LdapConfig = LdapConfigSchema.parse({ url: 'ldaps://directory.example.com', searchBase: 'ou=users,dc=example,dc=com' })
+ * value.url
  * ```
  */
 export type LdapConfig = z.infer<typeof LdapConfigSchema>
+const providerId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,95}$/u)
+const endpoint = z.url().max(2048).refine((value) => {
+  if (!URL.canParse(value))
+    return false
+  const url = new URL(value)
+  return !url.username && !url.password && !url.hash && !url.search && (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+})
+const providerFields = {
+  label: z.string().trim().min(1).max(80),
+  enabled: z.boolean().default(true),
+  credentialRef: providerId.optional(),
+}
+
+/**
+ * 按提供方 ID 叠加的外部认证配置。只接受凭证引用。
+ * @example
+ * ```ts
+ * import { ExternalProviderSchema } from '@h-ai/iam'
+ * const provider = ExternalProviderSchema.safeParse({
+ *   kind: 'ldap', label: 'Staff', credentialRef: 'staff-bind',
+ *   url: 'ldaps://directory.example.org', searchBase: 'ou=people,dc=example,dc=org',
+ * })
+ * if (provider.success)
+ *   provider.data.enabled // 默认为 true
+ * ```
+ */
+export const ExternalProviderSchema = z.discriminatedUnion('kind', [
+  LdapConfigSchema.extend({
+    ...providerFields,
+    credentialRef: providerId,
+    kind: z.literal('ldap'),
+  }).strict().refine((p) => {
+    if (!URL.canParse(p.url))
+      return false
+    const url = new URL(p.url)
+    return !url.username && !url.password && !url.search && !url.hash && p.searchFilter.includes('{{username}}')
+  }),
+  z.strictObject({
+    ...providerFields,
+    kind: z.literal('oauth2'),
+    /** 授权服务的签发者 URL，OIDC 返回的 iss 必须一致。 */
+    issuer: endpoint,
+    authorizationEndpoint: endpoint,
+    /** 服务端换取令牌的地址，同时是机密客户端凭证的目标。 */
+    tokenEndpoint: endpoint,
+    /** 普通 OAuth2 从此读取主体和用户名。OIDC 仅在需要补充资料时配置。 */
+    userInfoEndpoint: endpoint.optional(),
+    /** scope 包含 openid 时必填，用于校验 ID Token 的签名。 */
+    jwksUri: endpoint.optional(),
+    redirectUri: endpoint,
+    /** 公共客户端只填写 clientId，机密客户端只填写 credentialRef。 */
+    clientId: z.string().trim().min(1).max(256).optional(),
+    scope: z.string().trim().max(1024).default('openid profile'),
+    /** 普通 OAuth2 的稳定主体字段，OIDC 固定读取 sub。 */
+    subjectAttribute: z.string().min(1).max(96).default('sub'),
+    usernameAttribute: z.string().min(1).max(96).default('preferred_username'),
+    clientAuth: z.enum(['basic', 'post']).default('basic'),
+  }).refine(p => (p.credentialRef
+    ? !p.clientId
+    : !!p.clientId) && (p.scope.split(/\s+/u).includes('openid')
+    ? !!p.jwksUri
+    : !!p.userInfoEndpoint)),
+])
+/**
+ * 服务端已校验的提供方设置。
+ * @example
+ * ```ts
+ * import type { ExternalProvider } from '@h-ai/iam'
+ * function address(provider: ExternalProvider) {
+ *   return provider.kind === 'ldap' ? provider.url : provider.issuer
+ * }
+ * ```
+ */
+export type ExternalProvider = z.infer<typeof ExternalProviderSchema>
 
 /**
  * API Key 配置 Schema
@@ -261,8 +329,6 @@ export const LoginConfigSchema = z.object({
   password: z.boolean().default(true),
   /** 是否启用 OTP 登录 */
   otp: z.boolean().default(true),
-  /** 是否启用 LDAP 登录；需要显式开启并提供 ldap 配置。 */
-  ldap: z.boolean().default(false),
   /** 是否启用 API Key 登录 */
   apikey: z.boolean().default(false),
 })
@@ -576,8 +642,8 @@ export const IamConfigSchema = z.object({
   /** OTP 配置 */
   otp: OtpConfigSchema.optional(),
 
-  /** LDAP 配置 */
-  ldap: LdapConfigSchema.optional(),
+  /** 外部提供方，数据库按相同的 ID 覆盖文件字段。 */
+  externalProviders: z.record(providerId, ExternalProviderSchema).default({}),
 
   /** API Key 配置 */
   apikey: ApiKeyConfigSchema.optional(),
@@ -589,7 +655,6 @@ export const IamConfigSchema = z.object({
   login: LoginConfigSchema.default({
     password: true,
     otp: true,
-    ldap: false,
     apikey: false,
   }),
 
@@ -630,9 +695,6 @@ export const IamConfigSchema = z.object({
 
   /** 是否初始化默认角色和权限（默认 true） */
   seedDefaultData: z.boolean().default(true),
-}).refine(config => !config.login.ldap || config.ldap?.directoryId !== undefined, {
-  path: ['ldap', 'directoryId'],
-  error: () => iamM('iam_ldapDirectoryRequired'),
 })
 
 /**

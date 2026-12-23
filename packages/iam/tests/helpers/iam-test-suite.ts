@@ -13,7 +13,9 @@ import type { IamConfigInput, IamFunctions } from '../../src/iam-types.js'
 import type { LdapContainerLease } from './ldap-container.js'
 import type { PostgresContainerLease } from './postgres-container.js'
 import type { RedisContainerLease } from './redis-container.js'
+import { randomBytes } from 'node:crypto'
 import { cache } from '@h-ai/cache'
+import { credential } from '@h-ai/credential'
 import { reldb } from '@h-ai/reldb'
 import { afterAll, beforeAll, describe, expect } from 'vitest'
 import { iam } from '../../src/index.js'
@@ -246,7 +248,52 @@ export async function fullIntegrationEnv(): Promise<IamTestEnv & { ldapLease: Ld
 // =============================================================================
 
 /** 测试用的 IAM 设置类型 */
-type IamTestSettings = IamConfigInput
+type IamTestSettings = IamConfigInput & { directory?: { url: string, bindDn: string, bindPassword: string, searchBase: string, directoryId: string } }
+async function prepareSettings({ directory, ...config }: IamTestSettings): Promise<IamConfigInput> {
+  if (!directory)
+    return config
+  if (!credential.isInitialized) {
+    const initialized = await credential.init({
+      activeKeyId: 'test',
+      keys: {
+        test: randomBytes(32).toString('base64'),
+      },
+    })
+    if (!initialized.success)
+      throw new Error(initialized.error.message)
+  }
+  const { bindDn, bindPassword, directoryId, ...fields } = directory
+  const id = directoryId
+  const list = await credential.list({ id })
+  if (!list.success)
+    throw new Error(list.error.message)
+  if (list.data.total === 0) {
+    const created = await credential.create({
+      id,
+      name: 'Directory',
+      service: 'ldap',
+      target: directory.url,
+      purpose: 'login',
+      value: { type: 'password', username: bindDn, password: bindPassword },
+    })
+    if (!created.success)
+      throw new Error(created.error.message)
+    const allowed = await credential.authorize(id, true)
+    if (!allowed.success)
+      throw new Error(allowed.error.message)
+  }
+  return {
+    ...config,
+    externalProviders: {
+      [id]: {
+        ...fields,
+        kind: 'ldap',
+        label: 'LDAP',
+        credentialRef: id,
+      },
+    },
+  }
+}
 
 /**
  * 定义 IAM 测试套件
@@ -276,7 +323,7 @@ export function defineIamSuite(
         ? iamSettings()
         : (iamSettings ?? {})
 
-      const result = await iam.init(resolvedSettings)
+      const result = await iam.init(await prepareSettings(resolvedSettings))
       if (!result.success) {
         throw new Error(`IAM init failed in "${label}": ${JSON.stringify(result.error)}`)
       }
@@ -284,6 +331,7 @@ export function defineIamSuite(
 
     afterAll(async () => {
       await iam.close()
+      await credential.close()
       await envRef.env?.cleanup()
       envRef.env = null
     }, 300_000)
@@ -333,9 +381,9 @@ export function defineIamEnvSuite(
  * db / cache 需已初始化。用于需要不同配置的子场景。
  * 注意：会重置当前 IAM 状态。
  */
-export async function initIam(settings?: IamConfigInput): Promise<IamFunctions> {
+export async function initIam(settings?: IamTestSettings): Promise<IamFunctions> {
   await iam.close()
-  const result = await iam.init(settings ?? {})
+  const result = await iam.init(await prepareSettings(settings ?? {}))
   if (!result.success) {
     throw new Error(`IAM init failed: ${JSON.stringify(result.error)}`)
   }

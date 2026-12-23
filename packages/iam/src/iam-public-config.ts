@@ -26,7 +26,9 @@ export interface IamPublicConfig {
   /** 自助注册开关；管理端创建账户仍需要独立授权。 */
   register: { enabled: boolean }
   /** 方式开关同时考虑配置和发送回调就绪状态，避免展示无法使用的入口。 */
-  login: { password: boolean, otp: boolean, ldap: boolean, email: boolean, sms: boolean }
+  login: { password: boolean, otp: boolean, ldap: boolean, oauth2: boolean, email: boolean, sms: boolean }
+  /** 只显示可选项，完整热更新列表通过 getPublicConfig 获取。 */
+  externalProviders: { id: string, kind: 'ldap' | 'oauth2', label: string }[]
   /** 重置能力同时要求配置启用和通知发送回调就绪。 */
   passwordReset: { enabled: boolean, mode: 'email' | 'phone' }
   /** 单位：验证码位数、重发间隔秒；安全计数与期限只由服务端执行。 */
@@ -61,14 +63,19 @@ export function buildIamPublicConfig(config: IamConfig, runtime: IamConfigInput)
   const session = SessionConfigSchema.parse(config.session ?? {})
   const email = config.login.otp && !!config.otp && otp.email && !!runtime.onOtpSendEmail
   const sms = config.login.otp && !!config.otp && otp.sms && !!runtime.onOtpSendSms
+  const externalProviders = Object.entries(config.externalProviders)
+    .filter(([, provider]) => provider.enabled)
+    .map(([id, provider]) => ({ id, label: provider.label, kind: provider.kind }))
   return {
+    externalProviders,
     captcha: { enabled: config.captcha.enabled },
     password: PasswordConfigSchema.parse(config.password ?? {}),
     register: { enabled: config.register.enabled },
     login: {
       password: config.login.password,
       otp: email || sms,
-      ldap: config.login.ldap && !!config.ldap,
+      ldap: externalProviders.some(p => p.kind === 'ldap'),
+      oauth2: externalProviders.some(p => p.kind === 'oauth2'),
       email,
       sms,
     },

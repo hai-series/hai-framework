@@ -4,7 +4,7 @@
 
 共通の `iam` オブジェクトで認証、セッション、認可、ユーザー管理を提供する Identity and Access Management モジュールです。
 
-[フレームワークのホーム](../../README.ja.md) · [@h-ai/audit](../audit/README.ja.md) · [@h-ai/cache](../cache/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md) · [@h-ai/reach](../reach/README.ja.md)
+[フレームワークのホーム](../../README.ja.md) · [@h-ai/audit](../audit/README.ja.md) · [@h-ai/cache](../cache/README.ja.md) · [@h-ai/core](../core/README.ja.md) · [@h-ai/credential](../credential/README.ja.md) · [@h-ai/crypto](../crypto/README.ja.md) · [@h-ai/reldb](../reldb/README.ja.md) · [@h-ai/reach](../reach/README.ja.md)
 
 ## クイックスタート
 
@@ -26,12 +26,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 機能
 
-| 操作                       | 入口                         | 詳細                                                         |
-| -------------------------- | ---------------------------- | ------------------------------------------------------------ |
-| アカウントを認証           | `iam.auth.login`             | [使い方](../../docs/usage/function/iam.ja.md#authentication) |
-| セッションを照会           | `iam.session.get`            | [使い方](../../docs/usage/function/iam.ja.md#sessions)       |
-| サーバーで権限を確認       | `iam.authz.checkPermission`  | [使い方](../../docs/usage/function/iam.ja.md#authorization)  |
-| ユーザーのセッションを失効 | `iam.session.deleteByUserId` | [使い方](../../docs/usage/function/iam.ja.md#sessions)       |
+| 操作                               | 入口                                             | 詳細                                                              |
+| ---------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| アカウントを認証                   | `iam.auth.login`                                 | [使い方](../../docs/usage/function/iam.ja.md#authentication)      |
+| 外部ログインと同名アカウント連携   | `iam.auth.loginWithLdap`、`iam.auth.startOAuth2` | [使い方](../../docs/usage/function/iam.ja.md#external-login)      |
+| プロバイダーの有効化と更新者の確認 | `iam.providers.list`、`iam.providers.save`       | [使い方](../../docs/usage/function/iam.ja.md#provider-management) |
+| サーバーで権限を確認               | `iam.authz.checkPermission`                      | [使い方](../../docs/usage/function/iam.ja.md#authorization)       |
+| セッションの照会と失効             | `iam.session.get`、`iam.session.deleteByUserId`  | [使い方](../../docs/usage/function/iam.ja.md#sessions)            |
+| 認証元で絞り込む                   | `iam.user.listUsers`                             | [使い方](../../docs/usage/function/iam.ja.md#users)               |
 
 [全 API・引数・利用例](../../docs/usage/function/iam.ja.md#api-reference)
 

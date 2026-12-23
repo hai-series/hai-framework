@@ -27,10 +27,7 @@ it('aD 标识以 LDAP 返回字节原序编码，属性名大小写不影响读�
   const factory = await loadLdapClientFactory()
   const result = await factory(LdapConfigSchema.parse({
     url: 'ldaps://directory.invalid',
-    bindDn: 'cn=reader,dc=test',
-    bindPassword: 'fixture-only',
     searchBase: 'dc=test',
-    directoryId: 'company-directory',
     identityAttribute: 'objectGUID',
   }))
   expect(result.success).toBe(true)

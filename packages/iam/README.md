@@ -4,7 +4,7 @@
 
 身份与访问管理模块，提供统一的 `iam` 对象实现认证、会话、授权与用户管理。
 
-[框架首页](../../README.md) · [@h-ai/audit](../audit/README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/reldb](../reldb/README.md) · [@h-ai/reach](../reach/README.md)
+[框架首页](../../README.md) · [@h-ai/audit](../audit/README.md) · [@h-ai/cache](../cache/README.md) · [@h-ai/core](../core/README.md) · [@h-ai/credential](../credential/README.md) · [@h-ai/crypto](../crypto/README.md) · [@h-ai/reldb](../reldb/README.md) · [@h-ai/reach](../reach/README.md)
 
 ## 快速开始
 
@@ -26,12 +26,14 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 功能说明
 
-| 任务                 | 调用入口                     | 专节                                                    |
-| -------------------- | ---------------------------- | ------------------------------------------------------- |
-| 验证账号并登录       | `iam.auth.login`             | [用法](../../docs/usage/function/iam.md#authentication) |
-| 查询会话             | `iam.session.get`            | [用法](../../docs/usage/function/iam.md#sessions)       |
-| 在服务端检查业务权限 | `iam.authz.checkPermission`  | [用法](../../docs/usage/function/iam.md#authorization)  |
-| 撤销用户会话         | `iam.session.deleteByUserId` | [用法](../../docs/usage/function/iam.md#sessions)       |
+| 任务                   | 调用入口                                         | 专节                                                         |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| 验证账号并登录         | `iam.auth.login`                                 | [用法](../../docs/usage/function/iam.md#authentication)      |
+| 外部登录和同名绑定     | `iam.auth.loginWithLdap`、`iam.auth.startOAuth2` | [用法](../../docs/usage/function/iam.md#external-login)      |
+| 启停提供方与查询更新人 | `iam.providers.list`、`iam.providers.save`       | [用法](../../docs/usage/function/iam.md#provider-management) |
+| 在服务端检查业务权限   | `iam.authz.checkPermission`                      | [用法](../../docs/usage/function/iam.md#authorization)       |
+| 查询或撤销会话         | `iam.session.get`、`iam.session.deleteByUserId`  | [用法](../../docs/usage/function/iam.md#sessions)            |
+| 按认证来源筛选用户     | `iam.user.listUsers`                             | [用法](../../docs/usage/function/iam.md#users)               |
 
 [全部接口、参数与示例](../../docs/usage/function/iam.md#api-reference)
 

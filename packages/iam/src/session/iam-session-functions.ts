@@ -390,6 +390,7 @@ function buildSessionFunctions(config: SessionBuilderConfig): SessionRuntimeOper
           source: oldSession.source,
           terminalType: oldSession.terminalType,
           maxAge: oldSession.maxAge,
+          externalProviderId: oldSession.externalProviderId,
           data: oldSession.data,
         }, oldSession.credentialVersion)
 

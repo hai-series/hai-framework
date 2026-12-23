@@ -3,7 +3,7 @@
 import type { CreateAuditLogInput } from '@h-ai/audit'
 import type { HaiResult } from '@h-ai/core'
 import type { DmlWithTxOperations } from '@h-ai/reldb'
-import type { ApiKeyOperations, AuthnOperations, AuthRequestContext, AuthResult, AuthzOperations, SessionOperations, UserOperations } from './iam-types.js'
+import type { ApiKeyOperations, AuthnOperations, AuthRequestContext, AuthzOperations, ExternalLoginResult, SessionOperations, UserOperations } from './iam-types.js'
 import { audit } from '@h-ai/audit'
 import { core } from '@h-ai/core'
 
@@ -49,19 +49,30 @@ async function observe<T>(operation: () => Promise<HaiResult<T>>, event: CreateA
   return result
 }
 
-function loginEvent(method: string, result: HaiResult<AuthResult>, context?: AuthRequestContext): CreateAuditLogInput {
+function loginEvent(method: string, result: HaiResult<ExternalLoginResult>, context?: AuthRequestContext): CreateAuditLogInput {
+  if (result.success && 'bindingRequired' in result.data) {
+    return {
+      action: 'auth.binding.challenge',
+      resource: 'iam.auth',
+      details: { method },
+      requestId: context?.requestId,
+    }
+  }
+  const auth = result.success && 'user' in result.data
+    ? result.data
+    : null
   return {
     action: 'auth.login',
     resource: 'iam.auth',
     details: { method },
     // 登录结果本身已完成鉴别，不把客户端提交的标识声明当成已验证主体。
-    userId: result.success ? result.data.user.id : null,
-    actorSnapshot: result.success
+    userId: auth?.user.id ?? null,
+    actorSnapshot: auth
       ? {
-          id: result.data.user.id,
-          username: result.data.user.username,
-          displayName: result.data.user.displayName,
-          roles: result.data.roles,
+          id: auth.user.id,
+          username: auth.user.username,
+          displayName: auth.user.displayName,
+          roles: auth.roles,
         }
       : null,
     ipAddress: context?.ip,
@@ -83,6 +94,8 @@ export function observeAuth(operations: AuthnOperations): AuthnOperations {
     login: (credentials, context) => observe(() => operations.login(credentials, context), result => loginEvent('password', result, context)),
     loginWithOtp: (credentials, context) => observe(() => operations.loginWithOtp(credentials, context), result => loginEvent('otp', result, context)),
     loginWithLdap: (credentials, context) => observe(() => operations.loginWithLdap(credentials, context), result => loginEvent('ldap', result, context)),
+    loginWithOAuth2: (input, context) => observe(() => operations.loginWithOAuth2(input, context), result => loginEvent('oauth2', result, context)),
+    bindExternal: (input, context) => observe(() => operations.bindExternal(input, context), result => loginEvent('bind', result, context)),
     loginWithApiKey: (credentials, context) => observe(() => operations.loginWithApiKey(credentials, context), result => loginEvent('apikey', result, context)),
     registerAndLogin: (options, context) => observe(() => operations.registerAndLogin(options, context), result => loginEvent('registration', result, context)),
     logout: token => observe(() => operations.logout(token), { action: 'auth.logout', resource: 'iam.auth' }),

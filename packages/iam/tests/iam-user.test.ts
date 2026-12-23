@@ -407,12 +407,15 @@ describe('iam.user', () => {
 
     describe('listUsers', () => {
       it('应返回分页用户列表', async () => {
+        const created = await getIam().user.createUser({ username: 'pagination_local', password: TEST_PASSWORD })
+        expect(created.success).toBe(true)
         const result = await getIam().user.listUsers({ page: 1, pageSize: 10 })
         expect(result.success).toBe(true)
         if (result.success) {
           expect(result.data.items).toBeInstanceOf(Array)
           expect(typeof result.data.total).toBe('number')
           expect(result.data.total).toBeGreaterThan(0)
+          expect(result.data.items[0]).not.toHaveProperty('authSource')
           expect(result.data.page).toBe(1)
           expect(result.data.pageSize).toBe(10)
         }

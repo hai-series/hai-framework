@@ -35,7 +35,7 @@ export type UserSortDirection = 'asc' | 'desc'
  * @example
  * ```ts
  * import type { ListUsersOptions } from '@h-ai/iam'
- * const value: ListUsersOptions = { page: 1, pageSize: 20, accountStatus: 'active', roleCode: 'user', include: ['roles'] }
+ * const value: ListUsersOptions = { page: 1, pageSize: 20, authSource: 'ldap', roleCode: 'user', include: ['roles', 'authSource'] }
  * ```
  */
 export interface ListUsersOptions extends PaginationOptionsInput {
@@ -45,12 +45,14 @@ export interface ListUsersOptions extends PaginationOptionsInput {
   search?: string
   /** 按账号生命周期过滤，不传则返回全部。 */
   accountStatus?: User['accountStatus']
+  /** 按当前 LDAP 绑定关系在分页前筛选，省略时包含全部用户。 */
+  authSource?: 'local' | 'ldap' | 'oauth2'
   /** 服务端排序字段；未指定时保持按创建时间倒序的历史行为。 */
   sortBy?: UserSortField
   /** 服务端排序方向；仅在指定 sortBy 时生效，默认 desc。 */
   sortDirection?: UserSortDirection
-  /** 包含关联数据（如 'roles' 表示同时返回用户角色列表） */
-  include?: ('roles')[]
+  /** 按需返回角色和认证来源。 */
+  include?: ('roles' | 'authSource')[]
 }
 
 // ─── 用户类型 ───
@@ -86,6 +88,8 @@ export interface User {
   lastLoginAt?: Date | null
   /** 初始凭据尚未更换；此时不能签发或使用普通业务会话。 */
   mustChangePassword?: boolean
+  /** 外部首登生成了随机摘要，尚未自行设置本地密码。 */
+  localPasswordPending?: boolean
   /** 是否邮箱验证 */
   emailVerified?: boolean
   /** 是否手机验证 */
@@ -96,6 +100,8 @@ export interface User {
   updatedAt: Date
   /** 扩展属性 */
   metadata?: Record<string, unknown>
+  /** 仅 listUsers 显式展开时返回。返回去重后的绑定类型，无绑定为 local，与最近登录方式无关。 */
+  authSources?: ('local' | 'ldap' | 'oauth2')[]
   /** 用户角色列表（仅在 include: ['roles'] 时返回） */
   roles?: Role[]
 }
@@ -337,7 +343,7 @@ export interface UserOperations {
   /**
    * 获取用户列表（分页 + 搜索 + 过滤）
    *
-   * @param options - 查询选项（页码、每页数量、搜索关键字、启用状态过滤）
+   * @param options - 分页、排序、搜索、账号状态、角色、认证来源筛选及关联数据
    * @returns 成功返回分页用户列表
    */
   listUsers: (options?: ListUsersOptions) => Promise<HaiResult<PaginatedResult<User>>>

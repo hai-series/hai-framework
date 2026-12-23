@@ -38,11 +38,7 @@
   "iam_ldapConnectionFailed": "无法连接到 LDAP 服务器",
   "iam_ldapAdminBindFailed": "LDAP 管理员绑定失败",
   "iam_ldapSearchFailed": "LDAP 搜索失败",
-  "iam_ldapStrategyRequired": "LDAP 认证需要配置 LDAP 策略",
-  "iam_ldapDirectoryRequired": "启用 LDAP 登录需要配置 ldap.directoryId",
-  "iam_ldapRepositoryFailed": "LDAP 身份绑定暂时不可用",
-  "iam_ldapManifestInvalid": "LDAP 绑定清单格式无效",
-  "iam_ldapManifestRowInvalid": "LDAP 绑定清单第 {row} 条记录无效或冲突",
+  "iam_authSourceInvalid": "请选择本地、LDAP 或 OAuth2",
   "iam_tokenExpired": "令牌已过期",
   "iam_tokenInvalid": "令牌无效",
   "iam_ticketInvalid": "票据无效、已使用或不存在",
@@ -208,5 +204,7 @@
   "iam_captchaDisabled": "安全验证未启用",
   "iam_captchaUnavailable": "安全验证暂不可用，请稍后重试",
   "iam_sensitiveOperationsInvalid": "敏感操作 ID 列表无效：最多 1000 项，每项为 1–128 字符。",
-  "iam_terminalTypeInvalid": "终端类型无效，请使用 web、app、desktop 或 api。"
+  "iam_terminalTypeInvalid": "终端类型无效，请使用 web、app、desktop 或 api。",
+  "iam_externalRepositoryFailed": "外部身份绑定暂时不可用",
+  "iam_externalConfigInvalid": "外部认证配置无效或凭证不可用"
 }

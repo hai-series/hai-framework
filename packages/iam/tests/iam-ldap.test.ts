@@ -264,8 +264,7 @@ describe('iam.ldap', () => {
       beforeAll(async () => {
         lockIam = await initIam({
           security: { maxLoginAttempts: 3, lockoutDuration: 60 },
-          login: { password: true, ldap: true },
-          ldap: ldapLease.ldapConfig,
+          directory: ldapLease.ldapConfig,
         })
       })
 
@@ -309,8 +308,7 @@ describe('iam.ldap', () => {
     sqliteMemoryEnv(),
     getIam => defineCommon(getIam),
     () => ({
-      login: { password: true, ldap: true },
-      ldap: ldapLease.ldapConfig,
+      directory: ldapLease.ldapConfig,
     }),
   )
 
@@ -319,8 +317,7 @@ describe('iam.ldap', () => {
     postgresRedisEnv,
     getIam => defineCommon(getIam),
     () => ({
-      login: { password: true, ldap: true },
-      ldap: ldapLease.ldapConfig,
+      directory: ldapLease.ldapConfig,
     }),
   )
 })

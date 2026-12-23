@@ -1,5 +1,8 @@
 /** 可选依赖不可加载时，密码、自定义通知和注入 LDAP 工厂仍可独立使用。 */
 import type { LdapClientFactory } from '../src/index.js'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { core } from '@h-ai/core'
 import { expect, it, vi } from 'vitest'
 import { HaiIamError, iam, IamConfigSchema } from '../src/index.js'
@@ -23,7 +26,7 @@ const ldap = {
 
 defineIamSuite('optional integrations', sqliteMemoryEnv(), () => {
   it('基础注册与密码登录不加载 Reach 或 LDAP，默认关闭目录登录', async () => {
-    expect(iam.config?.login.ldap).toBe(false)
+    expect(iam.config?.externalProviders).toEqual({})
     expect(iam.publicConfig?.login).toMatchObject({
       password: true,
       ldap: false,
@@ -36,7 +39,18 @@ defineIamSuite('optional integrations', sqliteMemoryEnv(), () => {
   })
 
   it('只声明 LDAP 连接不会隐式启用或加载 SDK', async () => {
-    await initIam({ ldap })
+    await initIam({
+      externalProviders: {
+        staff: {
+          kind: 'ldap',
+          url: ldap.url,
+          searchBase: ldap.searchBase,
+          credentialRef: 'directory',
+          label: 'LDAP',
+          enabled: false,
+        },
+      },
+    })
     expect(iam.publicConfig?.login.ldap).toBe(false)
     expect(await iam.auth.loginWithLdap({ username: 'directory', password: TEST_PASSWORD })).toMatchObject({
       success: false,
@@ -44,29 +58,69 @@ defineIamSuite('optional integrations', sqliteMemoryEnv(), () => {
     })
   })
 
-  it('只有启用 LDAP 时 Schema 和初始化才要求目录标识', async () => {
-    const { directoryId: _directoryId, ...connection } = ldap
-    expect(IamConfigSchema.safeParse({ ldap: connection }).success).toBe(true)
-    const config = {
-      login: { ldap: true },
-      ldap: connection,
+  it('真实文件更新后重新叠加数据库设置，校验失败保留旧快照，关闭时解除监听', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'iam-providers-'))
+    const path = join(root, '_iam.yml')
+    const directory = {
+      kind: 'ldap',
+      label: 'Staff',
+      credentialRef: 'directory',
+      url: ldap.url,
+      searchBase: ldap.searchBase,
     }
-    const parsed = IamConfigSchema.safeParse(config)
-    expect(parsed.success).toBe(false)
-    if (!parsed.success) {
-      expect(parsed.error.issues).toContainEqual(expect.objectContaining({
-        path: ['ldap', 'directoryId'],
+    try {
+      writeFileSync(path, 'externalProviders: {}')
+      const loaded = core.config.load('iam', path, IamConfigSchema)
+      if (!loaded.success)
+        throw new Error(loaded.error.message)
+      await initIam(loaded.data)
+      expect(core.config.isWatching('iam')).toBe(true)
+      writeFileSync(path, JSON.stringify({
+        externalProviders: { staff: directory },
       }))
-    }
-    expect(await iam.init(config)).toMatchObject({
-      success: false,
-      error: {
-        code: HaiIamError.CONFIG_ERROR.code,
-        ext: {
-          fields: ['ldap.directoryId'],
+      await vi.waitFor(() => expect(iam.publicConfig?.externalProviders[0]?.label).toBe('Staff'))
+      expect((await iam.providers.save('staff', { label: 'Database' })).success).toBe(true)
+      writeFileSync(path, JSON.stringify({
+        externalProviders: {
+          staff: { ...directory, label: 'New' },
         },
+      }))
+      await vi.waitFor(() => expect(iam.publicConfig?.externalProviders[0]?.label).toBe('New'))
+      expect(await iam.getPublicConfig()).toMatchObject({
+        success: true,
+        data: {
+          externalProviders: [
+            { label: 'Database' },
+          ],
+        },
+      })
+      writeFileSync(path, 'externalProviders: { staff: { kind: ldap, url: invalid } }')
+      expect(core.config.reload('iam').success).toBe(false)
+      expect((await iam.providers.remove('staff')).success).toBe(true)
+      expect(await iam.getPublicConfig()).toMatchObject({
+        success: true,
+        data: {
+          externalProviders: [
+            { label: 'New' },
+          ],
+        },
+      })
+      await iam.close()
+      expect(core.config.isWatching('iam')).toBe(false)
+    }
+    finally {
+      core.config.clear('iam')
+      // 仅移除本例生成的临时配置目录。
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('目录只能引用独立凭证', () => {
+    expect(IamConfigSchema.safeParse({
+      externalProviders: {
+        directory: { ...ldap, kind: 'ldap', label: 'Staff' },
       },
-    })
+    }).success).toBe(false)
   })
 
   it('启用 LDAP 并注入工厂后不需要 ldapts', async () => {
@@ -86,8 +140,7 @@ defineIamSuite('optional integrations', sqliteMemoryEnv(), () => {
       unbind: async () => core.ok(undefined),
     })
     await initIam({
-      login: { ldap: true },
-      ldap,
+      directory: ldap,
       ldapClientFactory: factory,
     })
     expect((await iam.auth.loginWithLdap({ username: 'directory', password: TEST_PASSWORD })).success).toBe(true)
@@ -96,8 +149,15 @@ defineIamSuite('optional integrations', sqliteMemoryEnv(), () => {
   it('显式启用 LDAP 却缺少默认 SDK 时返回初始化错误', async () => {
     await iam.close()
     const result = await iam.init({
-      login: { ldap: true },
-      ldap,
+      externalProviders: {
+        staff: {
+          kind: 'ldap',
+          url: ldap.url,
+          searchBase: ldap.searchBase,
+          credentialRef: 'directory',
+          label: 'LDAP',
+        },
+      },
     })
     expect(result).toMatchObject({
       success: false,

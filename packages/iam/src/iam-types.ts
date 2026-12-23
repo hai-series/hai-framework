@@ -12,7 +12,7 @@
 import type { ErrorInfo, HaiResult } from '@h-ai/core'
 import type { ReachFunctions } from '@h-ai/reach'
 import type { ApiKeyOperations } from './authn/apikey/iam-authn-apikey-types.js'
-import type { AuthnOperations } from './authn/iam-authn-types.js'
+import type { AuthnOperations, ProviderOperations } from './authn/iam-authn-types.js'
 import type { LdapClientFactory } from './authn/ldap/iam-authn-ldap-strategy.js'
 import type { AuthzOperations } from './authz/iam-authz-types.js'
 import type { IamConfig, IamConfigSettingsInput } from './iam-config.js'
@@ -148,8 +148,6 @@ export interface IamConfigInput extends IamConfigSettingsInput {
   reach?: ReachFunctions
   /** LDAP 客户端工厂（可选）；启用 LDAP 且未注入时才加载应用安装的 ldapts。 */
   ldapClientFactory?: LdapClientFactory
-  /** LDAP 用户同步开关（默认 true） */
-  ldapSyncUser?: boolean
   /**
    * 密码重置令牌回调（可选）
    *
@@ -261,6 +259,8 @@ export interface IamFunctions {
   readonly isRegisterEnabled: boolean
   /** 认证操作（登录、登出、令牌验证等） */
   readonly auth: AuthnOperations
+  /** 外部认证配置管理，仅限受信任服务端。 */
+  readonly providers: ProviderOperations
   /** 用户管理（注册、查询、更新、密码管理等） */
   readonly user: UserOperations
   /** 授权管理（角色/权限 CRUD、用户角色分配、权限检查） */
@@ -276,7 +276,7 @@ export interface IamFunctions {
 // ─── 子功能类型 re-export ───
 
 export type { ApiKey, ApiKeyOperations, ApiKeySortDirection, ApiKeySortField, CreateApiKeyOptions, CreateApiKeyResult, ListApiKeysOptions, VerifiedApiKey } from './authn/apikey/iam-authn-apikey-types.js'
-export type { ApiKeyCredentials, AuthnOperations, AuthRequestContext, AuthStrategy, CaptchaOperation, Credentials, IamCaptchaChallenge, LdapCredentials, OtpCredentials, PasswordCredentials } from './authn/iam-authn-types.js'
+export type { ApiKeyCredentials, AuthnOperations, AuthRequestContext, AuthStrategy, CaptchaOperation, Credentials, ExternalLoginResult, IamCaptchaChallenge, LdapCredentials, OtpCredentials, PasswordCredentials, ProviderOperations } from './authn/iam-authn-types.js'
 export type { LdapClientFactory } from './authn/ldap/iam-authn-ldap-strategy.js'
 export type { AuthzOperations, Permission, PermissionQueryOptions, PermissionType, Role } from './authz/iam-authz-types.js'
 export type { IamPublicConfig } from './iam-public-config.js'

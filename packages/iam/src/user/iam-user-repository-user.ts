@@ -161,6 +161,14 @@ export async function updateIamUserProfile(repository: UserRepository, tx: DmlWi
  */
 const USER_FIELDS: ReldbCrudFieldDefinition[] = [
   {
+    fieldName: 'localPasswordPending',
+    columnName: 'local_password_pending',
+    def: { type: 'BOOLEAN', notNull: true, defaultValue: false },
+    select: true,
+    create: true,
+    update: false,
+  },
+  {
     fieldName: 'mustChangePassword',
     columnName: 'must_change_password',
     def: { type: 'BOOLEAN', notNull: true, defaultValue: false },
@@ -471,7 +479,7 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
   /** 改密推进凭据代际；会话存储清理失败也不能让旧凭据恢复授权。 */
   async setPassword(input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }): Promise<HaiResult<boolean>> {
     const result = await reldb.sql.execute(
-      `UPDATE ${TABLE_NAME} SET password_hash = ?, password_updated_at = ?, credential_version = ?, reset_version = ?, must_change_password = ?, reset_hash = NULL, reset_expires_at = NULL, reset_attempts = 0 WHERE id = ? AND credential_version = ?`,
+      `UPDATE ${TABLE_NAME} SET password_hash = ?, local_password_pending = FALSE, password_updated_at = ?, credential_version = ?, reset_version = ?, must_change_password = ?, reset_hash = NULL, reset_expires_at = NULL, reset_attempts = 0 WHERE id = ? AND credential_version = ?`,
       [
         input.passwordHash,
         reldb.config?.type === 'sqlite'
@@ -549,7 +557,7 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
   /** 与新密码一同推进锁定代际，让迟到的失败计数继续停留在旧键中。 */
   async commitPasswordReset(input: { user: StoredUser, tokenHash: string, passwordHash: string }): Promise<HaiResult<boolean>> {
     const result = await reldb.sql.execute(
-      `UPDATE ${TABLE_NAME} SET password_hash = ?, password_updated_at = ?, credential_version = ?, reset_version = ?, login_lockout_version = ?, must_change_password = FALSE, reset_hash = NULL, reset_expires_at = NULL, reset_attempts = 0 WHERE id = ? AND reset_hash = ? AND reset_version = ? AND credential_version = ? AND reset_expires_at > ${this.databaseNow()} AND account_status = ?`,
+      `UPDATE ${TABLE_NAME} SET password_hash = ?, local_password_pending = FALSE, password_updated_at = ?, credential_version = ?, reset_version = ?, login_lockout_version = ?, must_change_password = FALSE, reset_hash = NULL, reset_expires_at = NULL, reset_attempts = 0 WHERE id = ? AND reset_hash = ? AND reset_version = ? AND credential_version = ? AND reset_expires_at > ${this.databaseNow()} AND account_status = ?`,
       [
         input.passwordHash,
         reldb.config?.type === 'sqlite'
