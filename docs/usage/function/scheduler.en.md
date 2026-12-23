@@ -128,6 +128,10 @@ Each callback receives a `signal`. Pass it to downstream operations that support
 | `scheduler.refreshTasks()` | Load current database definitions on this node | None | `Promise<HaiResult<void>>` | `await scheduler.refreshTasks()` |
 | `scheduler.tasks` | Inspect loaded definitions | Read-only map | `ReadonlyMap<string, TaskDefinition>` | `scheduler.tasks.get('carrier-health')` |
 
+Settings, task definitions and duplicate IDs are checked before replacement. Failed checks leave the scheduler running. `tasks`, `config` and `hooks` are snapshots. Change tasks and callbacks through `updateTask` and `setHooks`.
+
+Task definitions are persisted as JSON. Parameters may be serializable proxies. Initialization, registration and updates copy the input. Hooks can change parameters for the current attempt without changing the registered definition. Pass functions via `hooks`.
+
 | Task field | Default and behavior |
 | --- | --- |
 | `id`, `name`, `cron` | Required. Use minute, hour, day of month, month, and day of week |

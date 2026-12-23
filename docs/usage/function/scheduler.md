@@ -129,6 +129,10 @@ finally {
 | `scheduler.refreshTasks()` | 从数据库刷新本节点定义 | 无 | `Promise<HaiResult<void>>` | `await scheduler.refreshTasks()` |
 | `scheduler.tasks` | 查看本节点已加载的定义 | 只读映射 | `ReadonlyMap<string, TaskDefinition>` | `scheduler.tasks.get('carrier-health')` |
 
+替换前会校验配置、任务定义和重复 ID。校验失败时保留原调度器。`tasks`、`config` 和 `hooks` 都是快照，修改任务或回调请调用 `updateTask` 或 `setHooks`。
+
+任务定义按 JSON 持久化，参数支持可序列化的代理对象。初始化、注册、更新时会复制输入。回调可以修改当次执行的参数，后续执行仍使用原定义。函数请通过 `hooks` 传入。
+
 | 任务字段 | 默认值和行为 |
 | --- | --- |
 | `id`、`name`、`cron` | 必填。Cron 按分、时、日、月、周填写 |

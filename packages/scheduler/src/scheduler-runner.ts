@@ -571,7 +571,7 @@ async function runTaskExecution(task: TaskDefinition, minute: number | undefined
       if (!task.handler && !hooks.onTaskExecute) {
         const now = await executionRepo.currentTime()
         log = {
-          ...await interruptTask(task, trigger, schedulerM('scheduler_taskHandlerMissing', {
+          ...await interruptTask(structuredClone(task), trigger, schedulerM('scheduler_taskHandlerMissing', {
             params: { taskId: task.id },
           }), hooks, controller.signal, now.success ? now.data : undefined),
           occurrenceId,
@@ -583,7 +583,8 @@ async function runTaskExecution(task: TaskDefinition, minute: number | undefined
         lost = true
         break
       }
-      log = await executeTask(task, trigger, hooks, controller.signal, {
+      // 回调可在当次执行内携带临时参数，不能改写注册表、重试策略或一次性任务的核对依据。
+      log = await executeTask(structuredClone(task), trigger, hooks, controller.signal, {
         occurrenceId,
         executionToken: row.owner,
         sequence: row.sequence,

@@ -389,34 +389,75 @@ async function refreshPersistedTasks(taskRepo: SchedulerTaskRepository, epoch: n
   return core.ok(undefined)
 }
 
+// 定义会写入 JSON 执行快照。可序列化的响应式代理不支持 structuredClone，
+// 遇到这类输入时沿用持久化表示。运行时回调由 setHooks 单独保存。
+function copyTaskInput<T extends TaskDefinition | TaskUpdateInput>(taskId: string, input: T): HaiResult<T> {
+  try {
+    const serialized = JSON.stringify(input)
+    try {
+      return core.ok(structuredClone(input))
+    }
+    catch {
+      return core.ok(JSON.parse(serialized) as T)
+    }
+  }
+  catch (error) {
+    return core.err(HaiSchedulerError.CONFIG_ERROR, schedulerM('scheduler_invalidTaskData', {
+      params: { taskId },
+    }), error)
+  }
+}
+
 /**
- * 顺序校验并加载初始化配置的本地投影；公共初始化随后按真实生命周期接入仓库。
- *
- * @example
+ * 在关闭原调度器前校验整批本地任务，重复 ID 只在本次配置内判断。
+ * @example 模块内部上下文
  * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * const loaded = await loadConfigTasks([{ id: 'daily-report', name: '每日报表', cron: '0 2 * * *', timezone: 'UTC' }])
- * if (!loaded.success) return loaded
- * return [...getTaskRegistry().values()]
+ * const tasks = prepareConfigTasks([{ id: 'daily', name: '日报', cron: '0 1 * * *' }])
+ * if (tasks.success) await loadConfigTasks(tasks.data)
  * ```
  */
-export async function loadConfigTasks(tasks: TaskDefinition[], execution?: SchedulerExecutionRepository): Promise<HaiResult<void>> {
+export function prepareConfigTasks(tasks: TaskDefinition[]) {
+  const prepared = new Map<string, { definition: TaskDefinition, cron: Cron }>()
   for (const task of tasks) {
-    const registerResult = await registerTask(task)
-    if (!registerResult.success)
-      return registerResult
+    const snapshot = copyTaskInput(task.id, task)
+    if (!snapshot.success)
+      return snapshot
+    const item = prepareTask(snapshot.data, prepared.has(task.id))
+    if (!item.success)
+      return item
+    prepared.set(task.id, item.data)
+  }
+  return core.ok(prepared)
+}
+
+/**
+ * 发布已校验的本地任务，检查持久任务重名及一次性任务完成状态。
+ * @example 模块内部上下文
+ * ```ts
+ * const tasks = prepareConfigTasks([])
+ * if (tasks.success) await loadConfigTasks(tasks.data)
+ * ```
+ */
+export async function loadConfigTasks(tasks: Map<string, { definition: TaskDefinition, cron: Cron }>, execution?: SchedulerExecutionRepository): Promise<HaiResult<void>> {
+  for (const [id, { definition, cron }] of tasks) {
+    if (hasTask(id)) {
+      return core.err(HaiSchedulerError.TASK_ALREADY_EXISTS, schedulerM('scheduler_taskAlreadyExists', {
+        params: { taskId: id },
+      }))
+    }
+    setTask(id, definition)
+    setCron(id, cron)
   }
   if (execution) {
-    for (const task of tasks) {
-      const definition = getTask(task.id)
-      if (!definition?.deleteAfterRun)
+    for (const { definition } of tasks.values()) {
+      if (!definition.deleteAfterRun)
         continue
       const completed = await execution.completedDefinition(definition)
       if (!completed.success)
         return completed
       if (completed.data) {
-        deleteTask(task.id)
-        deleteCron(task.id)
+        deleteTask(definition.id)
+        deleteCron(definition.id)
       }
     }
   }
@@ -440,13 +481,16 @@ export async function registerTask(
   task: TaskDefinition,
   taskRepo?: SchedulerTaskRepository | null,
 ): Promise<HaiResult<void>> {
+  const snapshot = copyTaskInput(task.id, task)
+  if (!snapshot.success)
+    return snapshot
   return withTaskDefinitions(async (signal) => {
     const refreshed = await refreshTaskDefinitions(taskRepo ?? null, signal)
     if (!refreshed.success)
       return refreshed
     if (signal.aborted)
       return core.err(HaiSchedulerError.EXECUTION_FAILED, schedulerM('scheduler_closing'))
-    return registerTaskDefinition(task, taskRepo)
+    return registerTaskDefinition(snapshot.data, taskRepo)
   })
 }
 
@@ -454,6 +498,32 @@ async function registerTaskDefinition(
   task: TaskDefinition,
   taskRepo?: SchedulerTaskRepository | null,
 ): Promise<HaiResult<void>> {
+  const prepared = prepareTask(task, hasTask(task.id))
+  if (!prepared.success)
+    return prepared
+  const { definition, cron } = prepared.data
+  if (taskRepo) {
+    const saveResult = await taskRepo.saveTask(definition)
+    if (!saveResult.success) {
+      return core.err(
+        HaiSchedulerError.DB_SAVE_FAILED,
+        schedulerM('scheduler_dbSaveFailed', {
+          params: { error: saveResult.error.message },
+        }),
+        saveResult.error,
+      )
+    }
+    persistedTaskIds.add(task.id)
+  }
+
+  // 成功落库后才开放调度，失败的保存不能提前执行。
+  setTask(task.id, definition)
+  setCron(task.id, cron)
+  return core.ok(undefined)
+}
+
+/** 配置预检与动态注册使用同一套规则，不读取或修改运行中的调度器。 */
+function prepareTask(task: TaskDefinition, duplicate: boolean): HaiResult<{ definition: TaskDefinition, cron: Cron }> {
   if ((task.handler && !TaskHandlerConfigSchema.safeParse(task.handler).success)
     || (task.idempotent !== undefined && typeof task.idempotent !== 'boolean')) {
     return core.err(HaiSchedulerError.CONFIG_ERROR, schedulerM('scheduler_invalidHandlerConfig', {
@@ -467,7 +537,7 @@ async function registerTaskDefinition(
     )
   }
 
-  if (hasTask(task.id)) {
+  if (duplicate) {
     return core.err(
       HaiSchedulerError.TASK_ALREADY_EXISTS,
       schedulerM('scheduler_taskAlreadyExists', {
@@ -497,25 +567,7 @@ async function registerTaskDefinition(
     params: task.params ?? {},
   }
 
-  if (taskRepo) {
-    const saveResult = await taskRepo.saveTask(normalizedTask)
-    if (!saveResult.success) {
-      return core.err(
-        HaiSchedulerError.DB_SAVE_FAILED,
-        schedulerM('scheduler_dbSaveFailed', {
-          params: { error: saveResult.error.message },
-        }),
-        saveResult.error,
-      )
-    }
-    persistedTaskIds.add(task.id)
-  }
-
-  // 成功落库后才开放调度，失败的保存不能提前执行。
-  setTask(task.id, normalizedTask)
-  setCron(task.id, cronResult.data)
-
-  return core.ok(undefined)
+  return core.ok({ definition: normalizedTask, cron: cronResult.data })
 }
 
 /**
@@ -612,13 +664,16 @@ export async function updateRegisteredTask(
   updates: TaskUpdateInput,
   taskRepo?: SchedulerTaskRepository | null,
 ): Promise<HaiResult<void>> {
+  const snapshot = copyTaskInput(taskId, updates)
+  if (!snapshot.success)
+    return snapshot
   return withTaskDefinitions(async (signal) => {
     const refreshed = await refreshTaskDefinitions(taskRepo ?? null, signal)
     if (!refreshed.success)
       return refreshed
     if (signal.aborted)
       return core.err(HaiSchedulerError.EXECUTION_FAILED, schedulerM('scheduler_closing'))
-    return updateTaskDefinition(taskId, updates, taskRepo)
+    return updateTaskDefinition(taskId, snapshot.data, taskRepo)
   })
 }
 

@@ -129,6 +129,10 @@ finally {
 | `scheduler.refreshTasks()` | DB からこのノードへ定義を再読み込み | なし | `Promise<HaiResult<void>>` | `await scheduler.refreshTasks()` |
 | `scheduler.tasks` | 読み込んだ定義を参照 | 読み取り専用マップ | `ReadonlyMap<string, TaskDefinition>` | `scheduler.tasks.get('carrier-health')` |
 
+設定、タスク定義、ID の重複を切り替え前に検証します。失敗時は既存のスケジューラーを維持します。`tasks`、`config`、`hooks` はスナップショットです。変更には `updateTask` と `setHooks` を使います。
+
+タスク定義は JSON で保存し、パラメーターにはシリアライズ可能なプロキシも使用できます。初期化、登録、更新時に入力をコピーします。実行中のパラメーターを変更しても登録済みの定義には影響しません。関数は `hooks` に渡します。
+
 | タスク項目 | 既定値と動作 |
 | --- | --- |
 | `id`、`name`、`cron` | 必須。Cron の順序は分、時、日、月、曜日 |

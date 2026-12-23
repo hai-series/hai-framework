@@ -35,6 +35,90 @@ describe('scheduler', () => {
       expect(scheduler.hooks.onTaskStart).toBe(onTaskStart)
     })
 
+    it('无效配置与无效任务均保留旧调度器，公开快照不能篡改任务和回调', async () => {
+      const onTaskStart = vi.fn()
+      const task = {
+        id: 'daily',
+        name: 'Daily',
+        cron: '0 1 * * *',
+        params: {
+          key: { value: 1 },
+        },
+      }
+      expect((await scheduler.init({
+        tasks: [task],
+        hooks: { onTaskStart },
+      })).success).toBe(true)
+      expect(await scheduler.init({ tickInterval: -1 })).toMatchObject({
+        success: false,
+        error: { code: HaiSchedulerError.CONFIG_ERROR.code },
+      })
+      expect((await scheduler.init({
+        tasks: [
+          { ...task, cron: 'broken' },
+        ],
+      })).success).toBe(false)
+      const tasks = scheduler.tasks
+      const snapshot = tasks.get(task.id)
+      if (!snapshot)
+        throw new Error('Expected the original task')
+      snapshot.name = 'Edited'
+      Object.assign(snapshot.params?.key ?? {}, { value: 2 })
+      if (tasks instanceof Map)
+        tasks.clear()
+      Object.assign(scheduler.hooks, { onTaskStart: undefined })
+      Object.assign(scheduler.config ?? {}, { tickInterval: -1 })
+      expect(scheduler.tasks.get(task.id)).toMatchObject(task)
+      expect(scheduler.hooks.onTaskStart).toBe(onTaskStart)
+      expect(scheduler.config?.tickInterval).toBeGreaterThan(0)
+    })
+
+    it('接收可持久化的代理参数，配置、注册和更新均隔离调用方持有的对象', async () => {
+      const task = { id: 'imported', name: 'Imported', cron: '0 1 * * *' }
+      const options = { value: 1 }
+      const params = new Proxy({ options }, {})
+      expect((await scheduler.init({
+        tasks: [
+          { ...task, params },
+        ],
+      })).success).toBe(true)
+      options.value = 2
+      expect(scheduler.tasks.get(task.id)?.params?.options).toEqual({ value: 1 })
+      expect((await scheduler.register({ ...task, id: 'saved', params })).success).toBe(true)
+      options.value = 3
+      expect(scheduler.tasks.get('saved')?.params?.options).toEqual({ value: 2 })
+      expect((await scheduler.updateTask('saved', { params })).success).toBe(true)
+      options.value = 4
+      expect(scheduler.tasks.get('saved')?.params?.options).toEqual({ value: 3 })
+    })
+
+    it('不能持久化的配置不替换旧任务，执行回调也不能改写注册表', async () => {
+      const task = {
+        id: 'mutable',
+        name: 'Original',
+        cron: '0 1 * * *',
+        params: { value: 1 },
+      }
+      expect((await scheduler.init({
+        tasks: [task],
+        hooks: {
+          onTaskExecute({ context }) {
+            context.params.value = 2
+            context.task.name = 'Changed'
+          },
+        },
+      })).success).toBe(true)
+      const circular: Record<string, unknown> = {}
+      circular.self = circular
+      expect((await scheduler.init({
+        tasks: [
+          { ...task, params: circular },
+        ],
+      })).success).toBe(false)
+      expect((await scheduler.trigger(task.id)).success).toBe(true)
+      expect(scheduler.tasks.get(task.id)).toMatchObject(task)
+    })
+
     it('并发调用 init 应拒绝后续调用', async () => {
       const [r1, r2] = await Promise.all([
         scheduler.init({ enableDb: true }),

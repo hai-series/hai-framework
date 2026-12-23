@@ -15,7 +15,7 @@ import { reldb } from '@h-ai/reldb'
 import { SchedulerExecutionRepository, SchedulerLogRepository, SchedulerTaskRepository } from './repositories/index.js'
 import { SchedulerConfigSchema } from './scheduler-config.js'
 import { createExecutionOperations } from './scheduler-execution-functions.js'
-import { cancelTaskDefinitionReads, clearHooks, drainTaskDefinitions, getHooks, getTaskRegistry, loadConfigTasks, loadPersistedTasks, queryTaskLogs, registerTask, resetTaskState, setHooks, unregisterTask, updateRegisteredTask } from './scheduler-functions.js'
+import { cancelTaskDefinitionReads, clearHooks, drainTaskDefinitions, getHooks, getTaskRegistry, loadConfigTasks, loadPersistedTasks, prepareConfigTasks, queryTaskLogs, registerTask, resetTaskState, setHooks, unregisterTask, updateRegisteredTask } from './scheduler-functions.js'
 import { schedulerM } from './scheduler-i18n.js'
 import { clearJsTaskHandlerCache } from './scheduler-js-compiler.js'
 import { configureExecution, drainRunner, isTimerRunning, resetRunner, setLogRepository, setTaskRepository, startTimer, stopTimer } from './scheduler-runner.js'
@@ -89,12 +89,6 @@ async function initializeScheduler(config: SchedulerInitInput | undefined, previ
     if (previousClose)
       await previousClose
     signal.throwIfAborted()
-    if (currentConfig) {
-      logger.warn('Scheduler module is already initialized, reinitializing')
-      await disposeScheduler()
-    }
-    signal.throwIfAborted()
-
     logger.info('Initializing scheduler module')
     const { tasks = [], hooks = {}, ...options } = config ?? {}
     const parsed = SchedulerConfigSchema.safeParse(options)
@@ -109,13 +103,22 @@ async function initializeScheduler(config: SchedulerInitInput | undefined, previ
       )
     }
 
+    const prepared = prepareConfigTasks(tasks)
+    if (!prepared.success)
+      return prepared
     const repositories = await initDatabase()
     signal.throwIfAborted()
+    if (currentConfig) {
+      logger.warn('Scheduler module is already initialized, reinitializing')
+      await disposeScheduler()
+    }
+    signal.throwIfAborted()
+
     const persisted = await loadPersistedTasks(repositories.task)
     signal.throwIfAborted()
     if (!persisted.success)
       return persisted
-    const configured = await loadConfigTasks(tasks, repositories.execution)
+    const configured = await loadConfigTasks(prepared.data, repositories.execution)
     signal.throwIfAborted()
     if (!configured.success)
       return configured
@@ -314,15 +317,18 @@ export const scheduler: SchedulerFunctions = {
   },
 
   get tasks(): ReadonlyMap<string, TaskDefinition> {
-    return getTaskRegistry()
+    // 仅向公共调用方复制快照。内部扫描仍直接访问注册表。
+    return structuredClone(getTaskRegistry())
   },
 
   get config(): SchedulerConfig | null {
-    return currentConfig
+    return currentConfig && { ...currentConfig }
   },
 
   get hooks(): Readonly<SchedulerTaskHooks> {
-    return getHooks()
+    return {
+      ...getHooks(),
+    }
   },
 
   get isInitialized(): boolean {

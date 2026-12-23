@@ -26,6 +26,7 @@
   "scheduler_jsCompileFailed": "JSタスクのコンパイルに失敗しました: {error}",
   "scheduler_hookExecutionFailed": "タスクのライフサイクルフックの実行に失敗しました: {error}",
   "scheduler_taskHandlerMissing": "実行可能なハンドラーもグローバルexecuteフックも設定されていません: {taskId}",
+  "scheduler_invalidTaskData": "タスク {taskId} の定義を JSON として保存できません。パラメーターとハンドラーのデータを確認してください。",
   "scheduler_invalidHandlerConfig": "タスクハンドラーの設定が無効です: {taskId}",
   "scheduler_invalidRetryConfig": "タスクの再試行ポリシーの設定が無効です: {taskId}",
   "scheduler_reldbNotInitialized": "enableDbはtrueですが、@h-ai/reldbが初期化されていません。先にreldb.init()を呼び出してください",
