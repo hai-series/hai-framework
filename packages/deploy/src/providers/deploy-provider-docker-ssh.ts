@@ -874,7 +874,12 @@ export function createDockerSshProvider(
       const resultFile = `${remoteDir}/result-${deploymentId}.json`
       const state = getDeployCommandState(started.error)
       // 独立连接只读核对，绝不因超时自动再运行 apply 或无条件恢复容器。
-      const checked = await ssh.exec(`if [ -f ${shellArgument(resultFile)} ]; then cat -- ${shellArgument(resultFile)}; fi`, { timeoutMs: 20_000, maxCaptureChars: 8192 })
+      // 路径通过标准输入单独交付，固定命令不包含目录、项目名或部署编号。
+      const checked = await ssh.exec('IFS= read -r file || exit 1; if [ -f "$file" ] && [ ! -L "$file" ]; then cat -- "$file"; fi', {
+        input: `${resultFile}\n`,
+        timeoutMs: 20_000,
+        maxCaptureChars: 8192,
+      })
       let terminal: z.infer<typeof ServerResultSchema> | undefined
       if (checked.success && !checked.data.stdoutTruncated) {
         try {

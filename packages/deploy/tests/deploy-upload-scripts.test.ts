@@ -19,6 +19,10 @@ const shell = process.platform === 'win32'
   ? 'C:/Program Files/Git/usr/bin/bash.exe'
   : '/bin/sh'
 
+it('远端参数拒绝无法传入进程的空字节', () => {
+  expect(() => shellArgument('invalid\0name')).toThrow()
+})
+
 it('远端结果文件路径中的空格和引号保留在同一个参数内', () => {
   const file = '/opt/QA Team/Jo\'s app/result.json'
   const result = execFileSync(shell, ['-c', `set -- ${shellArgument(file)}; printf '%s\\n' "$#" "$1"`], { encoding: 'utf8' })
@@ -450,6 +454,7 @@ describe.each<Script>(['sh', 'ps1'])('deploy.%s target configuration', (script) 
         ? '-p'
         : '-P'
       expect(call[call.indexOf(portFlag) + 1]).toBe(String(target.port))
+      expect(call[call.indexOf(portFlag) + 2]).toBe('--')
       expect(call[call.indexOf('-i') + 1]).toBe(target.identityFile)
       expect(call).toContain('IdentitiesOnly=yes')
       expect(call).toContain('StrictHostKeyChecking=no')

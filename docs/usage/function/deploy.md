@@ -360,6 +360,8 @@ export function parsePostgresPort(value: string) {
 | `deploy.resolveImageReference(reference, source?)` | 把镜像引用换成指定源的拉取引用 | `reference` 为原引用。`source.type` 可为 `official`（缺省）、`cn` 或 `custom` | `string`。输入无效或缺少所需映射时抛出 `Error` | `deploy.resolveImageReference('nginx:1.28', source)` |
 | `deploy.resolveDownloadProxy(config?)` | 生成下载子进程的代理变量 | `config.mode` 可为 `inherit`（缺省）、`system`、`custom` 或 `none` | `Record<string, string>`，包含大小写代理变量。配置无效或系统代理不可用时抛出 `Error` | `deploy.resolveDownloadProxy({ mode: 'none' })` |
 
+镜像名填写单个引用，如 `nginx:1.28`。原始引用和镜像站映射结果都不能以 `-` 开头，不能包含空白或空路径段。打包时，即使镜像已经缓存在本机，框架也会在查询缓存前检查原始引用。
+
 `cn` 为 Docker Hub 与 GHCR 提供预置映射。`custom` 的 `registries` 键为原仓库主机，值为允许的 HTTPS 镜像主机及可选路径。`inherit` 优先大写变量，`system` 读取 Windows 或 macOS 静态代理，`custom` 要求 `url` 为无认证的 HTTP(S) 代理地址，`none` 清空代理变量。可选 `bypass` 为逗号分隔的例外，`none` 模式不使用它。
 
 #### 场景：只为本次打包使用内网镜像站并直连

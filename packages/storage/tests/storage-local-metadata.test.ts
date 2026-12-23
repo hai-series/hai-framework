@@ -317,6 +317,30 @@ it.each(['close', 'abort'] as const)('releases an opened file before the first r
   }
 })
 
+it.skipIf(process.platform !== 'win32')('rejects a replaced read link on Windows without deleting the replacement', async () => {
+  expect((await storage.file.put('report.txt', 'content')).success).toBe(true)
+  const original = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+  let replacement = ''
+  const link = vi.spyOn(fileSystem, 'link').mockImplementationOnce(async (source, target) => {
+    await original.link(source, target)
+    replacement = String(target)
+    await original.unlink(target)
+    await original.writeFile(target, 'replacement')
+  })
+  try {
+    const result = await storage.file.getStreamWithMetadata('report.txt')
+    expect(result).toMatchObject({
+      success: false,
+      error: { code: HaiStorageError.INVALID_PATH.code },
+    })
+    expect(await readFile(replacement, 'utf8')).toBe('replacement')
+    expect(await readFile(join(root, 'report.txt'), 'utf8')).toBe('content')
+  }
+  finally {
+    link.mockRestore()
+  }
+})
+
 it.skipIf(process.platform !== 'win32').each(['open', 'unlink'] as const)('cleans the Windows read link and handle when %s fails', async (operation) => {
   expect((await storage.file.put('report.txt', 'content')).success).toBe(true)
   const before = (await readdir(root, { recursive: true })).sort()

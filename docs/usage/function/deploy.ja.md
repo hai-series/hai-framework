@@ -355,6 +355,8 @@ export function parsePostgresPort(value: string) {
 | `deploy.resolveImageReference(reference, source?)` | イメージ参照を選択した取得元に変換 | `reference` は元の参照。`source.type` は `official`（既定）、`cn`、`custom` | `string`。無効な入力や必要なマッピングの不足は `Error` を送出 | `deploy.resolveImageReference('nginx:1.28', source)` |
 | `deploy.resolveDownloadProxy(config?)` | ダウンロード用の環境変数を作る | `config.mode` は `inherit`（既定）、`system`、`custom`、`none` | 大文字と小文字の変数を含む `Record<string, string>`。無効な設定やシステムプロキシを取得できない場合は `Error` を送出 | `deploy.resolveDownloadProxy({ mode: 'none' })` |
 
+イメージ参照は `nginx:1.28` のように 1 件だけ指定します。元の参照とミラーへの変換結果のいずれも、先頭のハイフン、空白、空のパス要素は使用できません。パッケージ作成時にはローカルキャッシュを調べる前に元の参照を検証します。
+
 `cn` には Docker Hub と GHCR のマッピングがあります。`custom` の `registries` は元のレジストリーホストごとに、HTTPS のミラーホストと任意のパスを指定します。`inherit` は大文字の変数を優先し、`system` は Windows または macOS の静的設定を読みます。`custom` の `url` は認証情報を含まない HTTP(S) のプロキシです。`none` はプロキシ変数を空にします。任意の `bypass` はカンマ区切りで、プロキシを使うモードに適用されます。
 
 #### 利用例：今回のパッケージ作成だけ社内ミラーに直接接続する

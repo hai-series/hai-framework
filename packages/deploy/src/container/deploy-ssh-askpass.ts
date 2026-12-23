@@ -103,9 +103,9 @@ printf '%s\n' "$HAI_DEPLOY_ASKPASS_PASSWORD"
  * Windows PowerShell 5/.NET Framework 编译；不使用不支持原生 ConsoleApplication 的 pwsh。
  * @example 模块内部上下文
  * ```ts
- * // compiler 是系统 Windows PowerShell 5；两个文件路径均由本次私有目录分配。
- * async function compileHelper(compiler: string, sourceFile: string, outputFile: string) {
- *   const compiled = await runCommand(compiler, ['-NoProfile', '-NonInteractive', '-Command', compileAskpassScript], {
+ * // Windows Job 使用当前 PowerShell 的安装目录，两个文件路径均由本次私有目录分配。
+ * async function compileHelper(sourceFile: string, outputFile: string) {
+ *   const compiled = await runCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', compileAskpassScript], {
  *     env: { HAI_DEPLOY_ASKPASS_SOURCE: sourceFile, HAI_DEPLOY_ASKPASS_OUTPUT: outputFile, HAI_DEPLOY_ASKPASS_PASSWORD: '' },
  *     timeoutMs: 30000,
  *   })
@@ -191,8 +191,7 @@ export async function prepareSshAskpass(password: string, deadline: number, term
       helper = join(directory, 'askpass.exe')
       const source = join(directory, 'askpass.cs')
       writeFileSync(source, windowsAskpassSource, { mode: 0o600 })
-      const compiler = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-      const compiled = await runCommand(compiler, [
+      const compiled = await runCommand('powershell.exe', [
         '-NoProfile',
         '-NonInteractive',
         '-Command',

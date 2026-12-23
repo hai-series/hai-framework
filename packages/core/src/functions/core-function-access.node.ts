@@ -4,7 +4,7 @@
  */
 import type { AccessCondition, AccessDecision, AccessFunctions, RequestAccessCheck, RequestAccessConfigInput, RequestAccessPolicy, RequestEncryptionMode, TrustedProxies } from '../core-types.js'
 import { Buffer } from 'node:buffer'
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs'
+import { closeSync, constants, fstatSync, openSync, readSync, realpathSync, statSync } from 'node:fs'
 import { BlockList, isIP } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
@@ -231,12 +231,14 @@ function loadPolicy(input: RequestAccessConfigInput = false, baseDirectory = pro
   let descriptor: number | undefined
   let content: string
   try {
-    // 非阻塞打开保证 FIFO 等特殊文件能先被 fstat 拒绝，不在启动时等候写入者。
-    descriptor = openSync(path.resolve(baseDirectory, config.file), constants.O_RDONLY | constants.O_NONBLOCK)
-    const stat = fstatSync(descriptor)
-    if (!stat.isFile() || stat.size > maximumPolicyBytes)
+    // 保留配置挂载使用的链接，打开解析后的目标；非阻塞读取避免 FIFO 阻塞启动。
+    const file = path.resolve(baseDirectory, config.file)
+    const target = realpathSync.native(file)
+    descriptor = openSync(target, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0) | (constants.O_NOCTTY ?? 0))
+    const stat = fstatSync(descriptor, { bigint: true })
+    if (!stat.isFile() || stat.size < 0n || stat.size > BigInt(maximumPolicyBytes))
       throw new Error('Invalid policy file size or type')
-    const bytes = Buffer.alloc(Math.min(stat.size + 1, maximumPolicyBytes + 1))
+    const bytes = Buffer.alloc(Number(stat.size) + 1)
     let length = 0
     while (length < bytes.length) {
       const read = readSync(descriptor, bytes, length, bytes.length - length, null)
@@ -244,8 +246,13 @@ function loadPolicy(input: RequestAccessConfigInput = false, baseDirectory = pro
         break
       length += read
     }
-    if (length > maximumPolicyBytes || length !== stat.size)
+    // 读完既要检查同长度改写，也要检查配置路径是否已指向另一版本。
+    const after = fstatSync(descriptor, { bigint: true })
+    const current = statSync(file, { bigint: true })
+    if (length !== Number(stat.size) || [after, current].some(entry => entry.dev !== stat.dev || entry.ino !== stat.ino
+      || entry.size !== stat.size || entry.mtimeNs !== stat.mtimeNs || entry.ctimeNs !== stat.ctimeNs)) {
       throw new Error('Policy file changed while reading')
+    }
     content = bytes.subarray(0, length).toString('utf8')
   }
   catch {

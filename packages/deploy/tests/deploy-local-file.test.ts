@@ -1,5 +1,5 @@
 import type { PathLike } from 'node:fs'
-import { appendFileSync, linkSync, lstatSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -82,6 +82,20 @@ it('fstat后增长也只读原大小加一字节并拒绝变化', () => {
   writeFileSync(file, 'ab', { mode: 0o600 })
   hooks.afterFstat = () => appendFileSync(file, 'x'.repeat(100_000))
   expect(() => readLocalFile(file, { maxBytes: 65536 })).toThrow()
+})
+
+it.skipIf(process.platform === 'win32')('文件句柄未变但上级目录已切换时不返回旧配置', () => {
+  const folder = join(root, 'current')
+  const file = join(folder, 'config.json')
+  mkdirSync(folder)
+  writeFileSync(file, '{"version":1}')
+  hooks.afterFstat = () => {
+    renameSync(folder, join(root, 'previous'))
+    mkdirSync(folder)
+    writeFileSync(file, '{"version":2}')
+  }
+  expect(() => readLocalFile(file)).toThrow()
+  expect(readLocalFile(file).toString()).toBe('{"version":2}')
 })
 
 it('硬链接输入不能被读取或原地写入，外部别名内容不变', () => {

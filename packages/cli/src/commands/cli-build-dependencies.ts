@@ -149,8 +149,13 @@ export function prepareDependencyInputs(cwd: string): void {
   const unchanged = (before: BigIntStats, after: BigIntStats): boolean => same(before, after)
     && before.size === after.size && before.mtimeNs === after.mtimeNs && before.ctimeNs === after.ctimeNs
   const inputStable = (input: Input): void => {
-    if (!Buffer.isBuffer(input) && !unchanged(input.metadata, fstatSync(input.fd, { bigint: true })))
+    if (Buffer.isBuffer(input))
+      return
+    const current = lstatSync(input.file, { bigint: true })
+    if (!current.isFile() || current.nlink !== 1n || !unchanged(input.metadata, current)
+      || !unchanged(input.metadata, fstatSync(input.fd, { bigint: true }))) {
       throw unsafe(input.file, 'changed')
+    }
   }
   const block = (input: Input, offset: number, bytes: Buffer): void => {
     if (Buffer.isBuffer(input)) {
@@ -237,7 +242,6 @@ export function prepareDependencyInputs(cwd: string): void {
         block(input, offset, next)
         writeFileSync(fd, next)
       }
-      inputStable(input)
       fsyncSync(fd)
       closeSync(fd)
       fd = undefined
@@ -245,6 +249,8 @@ export function prepareDependencyInputs(cwd: string): void {
       const candidate = checked(temporary)
       if (!candidate || !same(owned, candidate))
         throw unsafe(temporary, 'changed')
+      // 落盘和缓存路径核验期间源文件仍可能变化，在发布当前文件前复核一次。
+      inputStable(input)
       renameSync(temporary, file)
     }
     catch (error) {
@@ -309,14 +315,15 @@ export function prepareDependencyInputs(cwd: string): void {
       if (!entry.isFile() || !(entry.name === 'package.json' || entry.name === '.pnpmfile.cjs' || /\.(?:tgz|patch)$/.test(entry.name)))
         continue
       const file = relative(context, source)
-      const before = lstatSync(source, { bigint: true })
       let fd: number | undefined
       try {
-        fd = openSync(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+        fd = openSync(source, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0))
         const metadata = fstatSync(fd, { bigint: true })
-        if (!metadata.isFile() || metadata.nlink !== 1n || !same(before, metadata) || metadata.size < 0n || metadata.size > BigInt(Number.MAX_SAFE_INTEGER))
+        if (!metadata.isFile() || metadata.nlink !== 1n || metadata.size < 0n || metadata.size > BigInt(Number.MAX_SAFE_INTEGER))
           throw unsafe(source, 'changed')
-        publish(join(destination, file), { fd, metadata, file: source }, Number(metadata.mode & 0o777n))
+        const input = { fd, metadata, file: source }
+        inputStable(input)
+        publish(join(destination, file), input, Number(metadata.mode & 0o777n))
       }
       catch (error) {
         throw unsafe(source, 'read', error)

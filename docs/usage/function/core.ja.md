@@ -754,7 +754,7 @@ async function handlePartnerAccess(
 
 Serv と Kit では、サービス設定の `http.access` に規則、`http.trustedProxies` にプロキシを指定します。フレームワークが判定を行います。 [リクエストポリシーの設定](../configuration/core.ja.md#request-access)に設定例があります。
 
-設定が不正なら判定関数の作成時に例外が発生します。別ファイルを変更したら、再起動するか判定関数を作り直します。`check.encryption(pathname, method)` は `'required'`、`'disabled'` または `undefined`（サービスの設定を使う）を返します。これは HTTPS とは別のアプリケーション層の暗号化設定で、アクセスの許可とは別です。`check.requiresEncryption` が `true` の場合、Serv と Kit はアプリケーション層の通信暗号化設定を必要とします。
+設定が不正なら判定関数の作成時に例外が発生します。設定ファイルは最大 1 MiB で、通常ファイルへのシンボリックリンクも使えます。読み込み中にファイルの変更を検出すると例外が発生します。更新が完了してから再起動するか判定関数を作り直します。`check.encryption(pathname, method)` は `'required'`、`'disabled'` または `undefined`（サービスの設定を使う）を返します。これは HTTPS とは別のアプリケーション層の暗号化設定で、アクセスの許可とは別です。`check.requiresEncryption` が `true` の場合、Serv と Kit はアプリケーション層の通信暗号化設定を必要とします。
 
 [リクエストポリシーの設定](../configuration/core.ja.md#request-access)
 

@@ -120,8 +120,9 @@ export async function createDeploymentBundle(options: {
           params: { service: name },
         }))
       }
+      // 缓存命中时也会执行 inspect 和 save，先校验原始引用，不提前要求镜像站映射。
       if (typeof service.image === 'string')
-        references.add(service.image)
+        references.add(resolveImageReference(service.image))
       if (service.depends_on) {
         for (const dependency of Array.isArray(service.depends_on)
           ? service.depends_on as string[]
@@ -162,9 +163,7 @@ export async function createDeploymentBundle(options: {
       }
       else {
         if (!runtime) {
-          const candidates = options.runtime === 'auto'
-            ? ['podman', 'docker'] as const
-            : [options.runtime]
+          const candidates = (['podman', 'docker'] as const).filter(name => options.runtime === 'auto' || options.runtime === name)
           for (const candidate of candidates) {
             if ((await runCommand(candidate, ['version'])).success) {
               runtime = candidate

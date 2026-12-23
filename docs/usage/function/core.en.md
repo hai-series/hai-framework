@@ -743,7 +743,7 @@ async function handlePartnerAccess(
 
 In Serv and Kit, put the rules under `http.access` and the proxies under `http.trustedProxies` in the service configuration. The frameworks run the checks. [request policy settings](../configuration/core.en.md#request-access) for configuration examples.
 
-Invalid policies throw when the checker is created. A referenced file is read only at creation; restart or recreate the checker after changing it. `check.encryption(pathname, method)` returns `'required'`, `'disabled'`, or `undefined` to keep the server's setting. It controls application-level encryption separately from HTTPS and does not grant access. If `check.requiresEncryption` is true, Serv and Kit require application-level transport encryption to be configured.
+Invalid policies throw when the checker is created. The checker reads a policy file of up to 1 MiB at creation. A symbolic link to a regular file is supported. If the loader detects a change during the read, it throws. Wait for the update to finish, then restart or recreate the checker. `check.encryption(pathname, method)` returns `'required'`, `'disabled'`, or `undefined` to keep the server's setting. It controls application-level encryption separately from HTTPS and does not grant access. If `check.requiresEncryption` is true, Serv and Kit require application-level transport encryption to be configured.
 
 [Request policy settings](../configuration/core.en.md#request-access)
 

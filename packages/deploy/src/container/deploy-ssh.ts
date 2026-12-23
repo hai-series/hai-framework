@@ -10,6 +10,7 @@
 import type { HaiResult } from '@h-ai/core'
 import type { SshConfig } from '../deploy-config.js'
 import type { CommandOptions, CommandResult } from './deploy-command.js'
+import { isAbsolute } from 'node:path'
 import { core } from '@h-ai/core'
 import { deployM } from '../deploy-i18n.js'
 import { getDeployCommandState } from '../deploy-recovery.js'
@@ -32,7 +33,7 @@ const logger = core.logger.child({ module: 'deploy', scope: 'ssh' })
  */
 export interface SshExecutor {
   /** 在远程主机执行命令（通过远程登录 shell 运行） */
-  exec: (remoteCommand: string, options?: Pick<CommandOptions, 'signal' | 'timeoutMs' | 'terminationTimeoutMs' | 'secrets' | 'maxCaptureChars' | 'onOutput' | 'discardOutput'>) => Promise<HaiResult<CommandResult>>
+  exec: (remoteCommand: string, options?: Pick<CommandOptions, 'input' | 'signal' | 'timeoutMs' | 'terminationTimeoutMs' | 'secrets' | 'maxCaptureChars' | 'onOutput' | 'discardOutput'>) => Promise<HaiResult<CommandResult>>
   /** 上传本地文件到远程路径 */
   upload: (localPath: string, remotePath: string, options?: Pick<CommandOptions, 'signal'>) => Promise<HaiResult<void>>
   /** 远程连通性预检（执行 true 命令） */
@@ -101,6 +102,7 @@ export function buildSshExecArgs(config: SshConfig, remoteCommand: string, isola
     ...buildConnectOptions(config, isolated),
     '-p',
     String(config.port),
+    '--',
     `${config.username}@${config.host}`,
     remoteCommand,
   ]
@@ -124,7 +126,11 @@ export function buildScpUploadArgs(config: SshConfig, localPath: string, remoteP
     ...buildConnectOptions(config, isolated),
     '-P',
     String(config.port),
-    localPath,
+    '--',
+    // scp 还会解析冒号。相对文件显式限定为本地路径。
+    isAbsolute(localPath) || localPath.startsWith('./')
+      ? localPath
+      : `./${localPath}`,
     `${config.username}@${config.host.includes(':')
       ? `[${config.host}]`
       : config.host}:${remotePath}`,
@@ -146,7 +152,7 @@ export function buildScpUploadArgs(config: SshConfig, localPath: string, remoteP
  */
 export function createSshExecutor(config: SshConfig, isolated = false): SshExecutor {
   /** 密码 helper 与实际 SSH 共用预算；不引入全局凭据缓存或长连接生命周期。 */
-  const runAuthenticated = async (command: string, args: string[], options: CommandOptions): Promise<HaiResult<CommandResult>> => {
+  const runAuthenticated = async (command: 'ssh' | 'scp', args: string[], options: CommandOptions): Promise<HaiResult<CommandResult>> => {
     if (!usesSshPassword(config))
       return runCommand(command, args, options)
     if (!config.password || (options.timeoutMs !== undefined && (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs <= 0 || options.timeoutMs > 2147483647))) {
@@ -210,6 +216,7 @@ export function createSshExecutor(config: SshConfig, isolated = false): SshExecu
 
   const exec: SshExecutor['exec'] = async (remoteCommand, options) => {
     const result = await runAuthenticated('ssh', buildSshExecArgs(config, remoteCommand, isolated), {
+      input: options?.input,
       signal: options?.signal,
       discardOutput: options?.discardOutput,
       timeoutMs: options?.timeoutMs,

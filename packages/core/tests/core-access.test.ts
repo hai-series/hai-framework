@@ -1,11 +1,31 @@
 /** 验证实际策略判定与启动文件快照；性能数据由独立基准记录，单元测试不使用易抖动的耗时阈值。 */
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { renameSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { networkInterfaces, tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AccessConditionSchema, core, RequestAccessConfigSchema, RequestAccessPolicySchema } from '../src/index.js'
 
+const policyRead = vi.hoisted(() => ({ afterStat: undefined as (() => void) | undefined }))
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...original,
+    fstatSync(fd: number, options?: { bigint?: boolean }) {
+      const stat = options?.bigint
+        ? original.fstatSync(fd, { bigint: true })
+        : original.fstatSync(fd)
+      const change = policyRead.afterStat
+      policyRead.afterStat = undefined
+      change?.()
+      return stat
+    },
+  }
+})
+
 afterEach(() => {
+  policyRead.afterStat = undefined
   vi.useRealTimers()
   vi.unstubAllEnvs()
 })
@@ -138,6 +158,41 @@ it('规则文件只在启动读取，拒绝未知字段、别名、重复键和�
     expect(RequestAccessConfigSchema.safeParse({ file, rules: [] }).success).toBe(false)
   }
   finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+it.each(['rewrite', 'replace'])('规则文件在读取期间发生同长度变化时中止启动（%s）', async (operation) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'hai-policy-change-'))
+  const file = path.join(directory, 'policy.yaml')
+  try {
+    await writeFile(file, 'rules: []\n')
+    const replacement = path.join(directory, 'next.yaml')
+    await writeFile(replacement, 'rules: []\n')
+    policyRead.afterStat = () => {
+      if (operation === 'replace') {
+        renameSync(replacement, file)
+        return
+      }
+      writeFileSync(file, 'rules: [] ')
+      utimesSync(file, 1, 1)
+    }
+    expect(() => core.access.loadPolicy({ file })).toThrow(/could not be read/)
+    expect(core.access.loadPolicy({ file })).toMatchObject({ rules: [] })
+  }
+  finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+it.skipIf(process.platform === 'win32')('稳定的策略文件符号链接仍可用于启动', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'hai-policy-link-'))
+  try {
+    await writeFile(path.join(directory, 'config.yaml'), 'rules: []\n')
+    await symlink('config.yaml', path.join(directory, 'current.yaml'))
+    expect(core.access.loadPolicy({ file: 'current.yaml' }, directory)).toMatchObject({ rules: [] })
+  }
+  finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
 
 it('启动拒绝重复编号、正则路径、无效 IP/时区和相同起止时间', () => {

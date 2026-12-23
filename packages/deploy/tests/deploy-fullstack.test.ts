@@ -1530,7 +1530,7 @@ it.each([
 ])('ssh 失败只读核对匹配终态结果，保留准确执行状态且不重跑 (%s)', async (mode) => {
   await initialize()
   let applyCalls = 0
-  ssh.exec.mockImplementation(async (command: string) => {
+  ssh.exec.mockImplementation(async (command: string, options?: { input?: string }) => {
     const data = {
       code: 0,
       stdout: command.includes('check_deployment_compose')
@@ -1553,8 +1553,10 @@ it.each([
         },
       }
     }
-    if (command.includes('result-')) {
-      const id = /result-([a-z0-9-]+)\.json/.exec(command)?.[1]
+    if (options?.input) {
+      expect(command).not.toContain('result-')
+      const id = /\/result-([a-z0-9-]+)\.json\n$/.exec(options.input)?.[1]
+      expect(id).toBeDefined()
       data.stdout = mode === 'missing'
         ? ''
         : JSON.stringify({

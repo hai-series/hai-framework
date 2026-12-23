@@ -20,6 +20,23 @@ it.each([
   expect(deploy.resolveImageReference(reference, { type: 'official' })).toBe(reference)
 })
 
+it.each([
+  '--help',
+  '-demo:1',
+  'image:1\n',
+  'image:1\0',
+  'repo//demo:1',
+  'demo;tag',
+])('拒绝非法镜像参数 %j', (reference) => {
+  expect(() => deploy.resolveImageReference(reference)).toThrow()
+  expect(() => deploy.resolveImageReference(reference, { type: 'cn' })).toThrow()
+})
+
+it('保留自建仓库的地址、端口与版本', () => {
+  const reference = '[2001:db8::1]:5000/team/demo:1.0-rc_2'
+  expect(deploy.resolveImageReference(reference)).toBe(reference)
+})
+
 it('自定义源保留原始仓库对应关系和摘要', () => {
   const digest = `sha256:${'a'.repeat(64)}`
   expect(deploy.resolveImageReference(`ghcr.io/rustfs/rustfs@${digest}`, {
@@ -38,6 +55,7 @@ it.each([
   'mirror.example.com/a/../b',
   'mirror.example.com?token=private-value',
   'mirror.example.com/a%2fb',
+  '-mirror.example.com/cache',
 ])('拒绝非法镜像映射且不回显私密值：%s', (replacement) => {
   const resolve = (): string => deploy.resolveImageReference('node:24.22.1-bookworm-slim', {
     type: 'custom',

@@ -4,6 +4,15 @@ import { execFileSync } from 'node:child_process'
 import process from 'node:process'
 import { deployM } from './deploy-i18n.js'
 
+/** 进入容器工具的引用必须是单个镜像参数，原始引用和镜像站映射结果执行同一检查。 */
+function imageArgument(reference: string): string {
+  if (typeof reference !== 'string' || !/^(?:[a-z0-9]|\[[\da-f:.]+\])[\w.:@+/-]*$/i.test(reference)
+    || reference.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error(deployM('deploy_downloadInvalid'))
+  }
+  return reference
+}
+
 /**
  * 将镜像引用映射到所选下载源，保留命名空间、版本与摘要。
  * @param reference - Docker/OCI 镜像引用。
@@ -18,8 +27,7 @@ import { deployM } from './deploy-i18n.js'
  * ```
  */
 export function resolveImageReference(reference: string, source?: ImageSourceConfig): string {
-  if (!reference || /[\s\\?#]/.test(reference) || reference.includes('://') || reference.split('/').some(part => part === '.' || part === '..'))
-    throw new Error(deployM('deploy_downloadInvalid'))
+  imageArgument(reference)
   if (!source || source.type === 'official')
     return reference
   if (!['cn', 'custom'].includes(source.type))
@@ -53,7 +61,7 @@ export function resolveImageReference(reference: string, source?: ImageSourceCon
     || !/^[\w./-]*$/.test(url.pathname) || url.pathname.split('/').some(part => part === '.' || part === '..')) {
     throw new Error(deployM('deploy_downloadInvalid'))
   }
-  return `${url.host}${url.pathname.replace(/\/$/, '')}/${parts.join('/')}`
+  return imageArgument(`${url.host}${url.pathname.replace(/\/$/, '')}/${parts.join('/')}`)
 }
 
 /** 系统代理只读取静态设置；PAC 不在打包进程中执行。 */

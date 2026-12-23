@@ -95,7 +95,12 @@ async function createGateway(upstream: string) {
       requests.push(observation)
       if (response.destroyed)
         return
-      const result = await fetch(`${upstream}${path}${url.search}`, {
+      // 容器租约决定连接目标，每个请求只设置集合路径和查询，不跟随重定向。
+      const target = new URL(upstream)
+      target.pathname = path
+      target.search = url.search
+      const result = await fetch(target, {
+        redirect: 'error',
         method: request.method,
         headers: { 'content-type': 'application/json' },
         body: raw || undefined,
@@ -122,10 +127,37 @@ async function createGateway(upstream: string) {
   }
 }
 
+it('keeps vector queries on the test container and does not follow redirects', async () => {
+  const requests: string[] = []
+  const upstream = createServer((request, response) => {
+    requests.push(request.url ?? '')
+    if (request.url === '/collections/fixture')
+      response.writeHead(302, { location: '/redirected' }).end()
+    else
+      response.end('{}')
+  })
+  upstream.listen(0, '127.0.0.1')
+  await once(upstream, 'listening')
+  let gateway: Awaited<ReturnType<typeof createGateway>> | undefined
+  try {
+    gateway = await createGateway(`http://127.0.0.1:${(upstream.address() as AddressInfo).port}`)
+    const base = `${gateway.url}/vector/one/collections`
+    expect((await fetch(`${base}?limit=1`)).status).toBe(200)
+    expect((await fetch(`${base}/fixture`)).status).toBe(503)
+    expect(requests).toEqual(['/collections?limit=1', '/collections/fixture'])
+  }
+  finally {
+    await gateway?.close()
+    upstream.close()
+    upstream.closeAllConnections()
+    await once(upstream, 'close')
+  }
+})
+
 function value<T>(result: HaiResult<T>): T {
   expect(result.success).toBe(true)
   if (!result.success)
-    throw new Error(result.error.code)
+    throw new Error(String(result.error.code))
   return result.data
 }
 

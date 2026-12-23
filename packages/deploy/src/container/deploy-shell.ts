@@ -1,3 +1,5 @@
+import { deployM } from '../deploy-i18n.js'
+
 /**
  * 将可信配置编码为一个 shell 参数。
  * @param value - 受信值，编码为一个远端 shell 参数。
@@ -9,6 +11,8 @@
  * ```
  */
 export function shellArgument(value: string): string {
+  if (typeof value !== 'string' || value.includes('\0'))
+    throw new TypeError(deployM('deploy_commandExecutionFailed'))
   return `'${value.replaceAll('\'', '\'"\'"\'')}'`
 }
 

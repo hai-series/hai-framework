@@ -52,7 +52,7 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(directory, { recursive: true, force: true }))
 
-async function bundle(): Promise<string> {
+async function bundle(image = 'ghcr.io/rustfs/rustfs:1.0.1'): Promise<string> {
   const artifactDir = join(directory, 'artifacts')
   mkdirSync(artifactDir)
   const bytes = 'prebuilt app image'
@@ -78,7 +78,7 @@ async function bundle(): Promise<string> {
   })
   if (config.type !== 'docker-ssh')
     throw new Error('Expected docker SSH config')
-  writeFileSync(join(directory, 'docker-compose-1.2.3.yml'), 'services:\n  serv:\n    image: localhost/download-test:1.2.3\n    env_file: [.env.runtime]\n  storage:\n    image: ghcr.io/rustfs/rustfs:1.0.1\n    volumes: [storage-data:/data]\nvolumes:\n  storage-data: {}\n')
+  writeFileSync(join(directory, 'docker-compose-1.2.3.yml'), `services:\n  serv:\n    image: localhost/download-test:1.2.3\n    env_file: [.env.runtime]\n  storage:\n    image: ${image}\n    volumes: [storage-data:/data]\nvolumes:\n  storage-data: {}\n`)
   writeFileSync(join(directory, '.env.runtime'), 'APP_PUBLIC_LABEL=application\n')
   const result = await createDeploymentBundle({
     directory,
@@ -113,6 +113,12 @@ it('中间件从所选源下载，归档与 Compose 保留原始引用，代理�
   expect(compose).toContain('ghcr.io/rustfs/rustfs:1.0.1')
   expect(compose).not.toContain('ghcr.1ms.run')
   expect(readFileSync(path).includes('http://127.0.0.1:10808')).toBe(false)
+})
+
+it('在探测本地缓存之前拒绝形似选项的镜像引用', async () => {
+  state.cached = true
+  await expect(bundle('-demo:1')).rejects.toThrow()
+  expect(state.calls).toEqual([])
 })
 
 it('已有原始镜像时复用本地缓存，不请求镜像源', async () => {

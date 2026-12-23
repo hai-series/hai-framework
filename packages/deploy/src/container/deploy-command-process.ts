@@ -2,9 +2,20 @@
 import type { ChildProcessWithoutNullStreams, SpawnOptionsWithoutStdio } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { readdir, readFile } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
 import process from 'node:process'
 import { setTimeout } from 'node:timers/promises'
 import { windowsCommand, windowsJobProbe } from './deploy-command-windows.js'
+
+/** 只有内置部署工具可以从 PATH 查找，其他受信调用必须提供完整的本机程序路径。 */
+const deploymentTools = new Set([
+  'docker',
+  'podman',
+  'tar',
+  'ssh',
+  'scp',
+  'powershell.exe',
+])
 
 /** Linux 的孤儿 zombie 已退出，不能把未回收的 PID 当作仍执行的进程。 */
 async function groupExited(pid: number): Promise<boolean> {
@@ -89,7 +100,7 @@ export interface CommandProcess {
 /**
  * 启动受管理进程；Windows helper/Job 失败时没有裸进程降级路径。
  * 由 runCommand 负责输出、异常与超时编排；此低层入口本身不提供 HaiResult 或脱敏。
- * @param command - 本地可执行文件名或绝对路径，不是 shell 命令串。
+ * @param command - 内置部署工具名或受信可执行文件的绝对路径。
  * @param args - 逐项传入的参数数组，不再自行拼接 shell。
  * @param options - 本次操作选项；字段含义见各子项。
  * @returns 受管理子进程及本地进程树检查/终止句柄。
@@ -104,6 +115,8 @@ export interface CommandProcess {
  * ```
  */
 export function spawnCommand(command: string, args: string[], options: Pick<SpawnOptionsWithoutStdio, 'cwd' | 'env'>): CommandProcess {
+  if (!deploymentTools.has(command) && !isAbsolute(command))
+    throw new TypeError('Invalid deployment executable')
   const job = process.platform === 'win32'
     ? windowsCommand(command, args)
     : undefined

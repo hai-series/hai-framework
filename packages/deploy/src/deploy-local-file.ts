@@ -42,14 +42,13 @@ function sameFile(left: BigIntStats, right: BigIntStats): boolean {
  * ```
  */
 export function readLocalFile(path: string, options: ReadOptions = {}): Buffer {
-  const before = lstatSync(path, { bigint: true })
-  regular(before, options)
-  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0))
   try {
     const opened = fstatSync(fd, { bigint: true })
     regular(opened, options)
-    if (!sameFile(before, opened))
-      throw new Error('Local file changed before opening')
+    // 先绑定句柄，再核对目录项。没有 O_NOFOLLOW 的平台也必须拒绝链接。
+    if (!sameVersion(opened, existingFile(path)))
+      throw new Error('Local file changed while opening')
     // 最多读取已检查大小加一个字节，增长不能触发无界分配或无界读取。
     const size = Number(opened.size)
     const bytes = Buffer.alloc(size + 1)
@@ -62,8 +61,7 @@ export function readLocalFile(path: string, options: ReadOptions = {}): Buffer {
     }
     const after = fstatSync(fd, { bigint: true })
     regular(after, options)
-    if (!sameFile(opened, after) || length !== size || opened.size !== after.size
-      || opened.mtimeNs !== after.mtimeNs || opened.ctimeNs !== after.ctimeNs) {
+    if (length !== size || !sameVersion(opened, after) || !sameVersion(opened, existingFile(path))) {
       throw new Error('Local file changed while reading')
     }
     return bytes.subarray(0, length)

@@ -8,7 +8,7 @@
 
 - Serv：服务端 `_serv.yml` 的 `http.access` / `http.trustedProxies`，转发到 `serv.createApp({ http })`。
 - SvelteKit：服务端 `_kit.yml` 的 `http.access` / `http.trustedProxies`，初始化后一次性传给 `kit.createHandle({ http })`。仅加载配置不代表安装守卫。
-- `access` 默认 `false`。内联对象与 `{ file: './config/security/request-access.yml' }` 二选一，不能混合。文件按服务工作目录解析，最大 1 MiB，只在创建宿主时读取；缺失、未知字段、重复键、YAML 别名导致启动失败。修改后重建 App/Handle，不在请求中轮询文件。
+- `access` 默认 `false`。内联对象与 `{ file: './config/security/request-access.yml' }` 二选一，不能混合。文件按服务工作目录解析，最大 1 MiB，只在创建宿主时读取。文件缺失、读取期间检测到文件变化、未知字段、重复键或 YAML 别名都会导致启动失败。修改后重建 App/Handle，不在请求中轮询文件。
 - `global` 约束宿主处理的全部请求，包括健康检查；`rules` 按完整 URL pathname 限制指定入口。静态服务器和 S3 直接返回的资源不经过 Node 守卫，另设入口/对象授权。
 
 ```yaml

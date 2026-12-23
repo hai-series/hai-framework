@@ -89,7 +89,7 @@ export function maskSecrets(text: string, secrets: string[] = []): string {
 /**
  * 执行外部命令，捕获与回调在UTF-8解码后以逻辑流为单位脱敏。
  * 无 shell 启动命令；stdout 回调接收按顺序脱敏的完整流，捕获结果仅保留有界尾部。超时后核验本地树退出；SSH 的远端状态由上层单独核对。
- * @param command - 可执行文件名或路径，不使用shell
+ * @param command - 内置部署工具名或受信可执行文件的绝对路径，不使用 shell。
  * @param args - 独立参数
  * @param options - 超时、输入、已知秘密及安全输出选项
  * @returns 失败返回REMOTE_COMMAND_FAILED；ext.commandExecution 记录终止核验，不暴露原始异常cause

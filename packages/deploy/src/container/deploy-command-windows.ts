@@ -164,7 +164,9 @@ ${nativeJob}
 '@
   $inputConfig = [Environment]::GetEnvironmentVariable('${key}') | ConvertFrom-Json
   [Environment]::SetEnvironmentVariable('${key}', $null)
-  exit ([HaiCommandJob]::Run([string]$inputConfig.name, [string]$inputConfig.command, [string[]]$inputConfig.args))
+  $tool = [string]$inputConfig.command
+  if ($tool -eq 'powershell.exe') { $tool = [System.IO.Path]::Combine($PSHOME, 'powershell.exe') }
+  exit ([HaiCommandJob]::Run([string]$inputConfig.name, $tool, [string[]]$inputConfig.args))
 } catch { [Console]::Error.WriteLine('Windows command job failed'); exit 125 }`
   return {
     name,

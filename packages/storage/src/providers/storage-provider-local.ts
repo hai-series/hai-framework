@@ -161,7 +161,7 @@ async function openReadHandle(filePath: string): Promise<fsp.FileHandle> {
   if (process.platform !== 'win32')
     return fsp.open(filePath, flags)
 
-  const source = await fsp.lstat(filePath)
+  const source = await fsp.lstat(filePath, { bigint: true })
   if (source.isDirectory()) {
     throw Object.assign(new Error(storageM('storage_pathIsDir', {
       params: { key: '' },
@@ -171,26 +171,27 @@ async function openReadHandle(filePath: string): Promise<fsp.FileHandle> {
     throw createInvalidPathError()
 
   const temporaryPath = path.join(path.dirname(filePath), `${crypto.randomUUID()}.upload.tmp`)
-  let linked = false
-  let handle: fsp.FileHandle | undefined
-  try {
-    await fsp.link(filePath, temporaryPath)
-    linked = true
-    const snapshot = await fsp.lstat(temporaryPath, { bigint: true })
-    if (!snapshot.isFile())
-      throw createInvalidPathError()
-    handle = await fsp.open(temporaryPath, flags)
-    // Windows 没有 O_NOFOLLOW；核对打开的文件身份，拒绝链接被替换后的句柄。
-    if (metadataGeneration(snapshot) !== metadataGeneration(await handle.stat({ bigint: true })))
+  // 临时名称可能在打开或清理前被替换，不能删除其他进程留下的文件。
+  const removeReadLink = async () => {
+    const current = await fsp.lstat(temporaryPath, { bigint: true })
+    if (!current.isFile() || current.dev !== source.dev || current.ino !== source.ino || current.birthtimeNs !== source.birthtimeNs)
       throw createInvalidPathError()
     await fsp.unlink(temporaryPath)
-    linked = false
+  }
+  let handle: fsp.FileHandle | undefined
+  await fsp.link(filePath, temporaryPath)
+  try {
+    handle = await fsp.open(temporaryPath, flags)
+    // Windows 没有 O_NOFOLLOW，必须与创建链接前的源文件版本比较。
+    const opened = await handle.stat({ bigint: true })
+    if (!opened.isFile() || metadataGeneration(source) !== metadataGeneration(opened))
+      throw createInvalidPathError()
+    await removeReadLink()
     return handle
   }
   catch (error) {
     await handle?.close().catch(cause => logger.warn('Local file read cleanup failed', storageErrorContext(HaiStorageError.IO_ERROR.code, cause)))
-    if (linked)
-      await fsp.unlink(temporaryPath).catch(cause => logger.warn('Local read link cleanup failed', storageErrorContext(HaiStorageError.IO_ERROR.code, cause)))
+    await removeReadLink().catch(cause => logger.warn('Local read link cleanup failed', storageErrorContext(HaiStorageError.IO_ERROR.code, cause)))
     throw error
   }
 }

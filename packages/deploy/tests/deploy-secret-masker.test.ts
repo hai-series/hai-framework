@@ -73,7 +73,7 @@ describe('stream secret masking', () => {
   // 三种独立失败分别保留默认时限，避免把 Windows Job 启动和退出核验成本累计到一个用例。
   it.each(['exit', 'spawn', 'output'] as const)('真实 %s 失败结果不带秘密原文或cause', async (kind) => {
     const command = kind === 'spawn'
-      ? `hai-missing-${secret}`
+      ? `${process.execPath}-missing-${secret}`
       : process.execPath
     const args = kind === 'exit'
       ? ['-e', `process.stderr.write(${JSON.stringify(secret)});process.exit(4)`]

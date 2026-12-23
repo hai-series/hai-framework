@@ -691,9 +691,16 @@ it.each(['true', 'false', '2'])('静态构建标记不接受含糊值：%s', asy
   expect(state.calls).toEqual([])
 })
 
-it.each(['docker', 'app', 'desktop'] as const)('静态开关不改变%s目标的既有交付策略', async (target) => {
+it.each(['image', 'app', 'desktop'] as const)('静态开关不改变%s目标的既有交付策略', async (target) => {
   vi.stubEnv('HAI_BUILD_STATIC', '1')
-  await expect(buildCommand({ cwd: root, target })).rejects.toThrow()
+  await expect(buildCommand({ cwd: root, target })).rejects.toThrow('HAI_BUILD_STATIC')
+  expect(state.calls).toEqual([])
+})
+
+it('静态开关不会将容器引擎名当作构建目标', async () => {
+  vi.stubEnv('HAI_BUILD_STATIC', '1')
+  // @ts-expect-error 模拟未经过类型检查的 CLI 输入，docker 只能作为 runtime。
+  await expect(buildCommand({ cwd: root, target: 'docker' })).rejects.toThrow('target')
   expect(state.calls).toEqual([])
 })
 
@@ -955,6 +962,27 @@ it('依赖缓存安全：tracking在检查后被硬链接替换时读取同一�
   await expect(buildCommand({ cwd: root, target: 'image', images: 'serv' })).rejects.toThrow()
   expect(state.dependencyLstatReplacements).toBe(1)
   expect(readFileSync(outside, 'utf8')).toBe('{"keep":true}')
+})
+
+it('依赖缓存安全：发布前依赖源已改写时保留已有缓存和清单', async () => {
+  const { context, destination } = dependencyContext()
+  await buildCommand({ cwd: root, target: 'image', images: 'serv' })
+  const source = join(context, 'package.json')
+  const cached = join(destination, 'package.json')
+  const before = readFileSync(cached, 'utf8')
+  const tracking = join(destination, '.managed.json')
+  const manifest = readFileSync(tracking, 'utf8')
+  writeFileSync(source, '{"name":"second"}')
+  state.afterDependencyLstat = (file) => {
+    if (!file.startsWith(join(destination, '.hai-dependency-')))
+      return
+    state.afterDependencyLstat = undefined
+    writeFileSync(source, '{"name":"third"}')
+  }
+  await expect(buildCommand({ cwd: root, target: 'image', images: 'serv' })).rejects.toThrow(/CACHE_CHANGED/)
+  expect(readFileSync(cached, 'utf8')).toBe(before)
+  expect(readFileSync(tracking, 'utf8')).toBe(manifest)
+  expect(readdirSync(destination).sort()).toEqual(['.managed.json', 'package.json'])
 })
 
 it('依赖缓存安全：发布失败保留原文件并清理自有临时文件，之后可恢复构建', async () => {

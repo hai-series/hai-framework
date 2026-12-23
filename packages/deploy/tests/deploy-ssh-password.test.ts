@@ -135,6 +135,15 @@ describe('ssh password execution boundary', () => {
     expect(calls[0]?.options.env?.SSH_ASKPASS).toBeUndefined()
   })
 
+  it('回执路径只通过标准输入交给固定命令', async () => {
+    const ssh = createSshExecutor(config())
+    const input = '/opt/QA Team/Jo\'s app/result-demo.json\n'
+    const result = await ssh.exec('IFS= read -r file', { input })
+    expect(result.success).toBe(true)
+    expect(calls[0]?.options.input).toBe(input)
+    expect(calls[0]?.args.join(' ')).not.toContain('result-demo.json')
+  })
+
   it('仅向受控子进程环境传密码，自动纳入脱敏并回收无秘密helper', async () => {
     const ssh = createSshExecutor(config({ auth: 'password', password: secret }))
     expect((await ssh.exec('true', {

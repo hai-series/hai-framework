@@ -7,6 +7,7 @@
  * 使用跨平台可用的 node 可执行文件，避免依赖 docker/podman。
  */
 
+import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, it, vi } from 'vitest'
 import * as commandProcess from '../src/container/deploy-command-process.js'
@@ -52,8 +53,20 @@ describe('runCommand', () => {
     }
   })
 
+  it.each(['not-a-deploy-tool', './tool', 'docker version'])('非部署工具名 %s 在启动前拒绝', async (name) => {
+    const result = await runCommand(name, ['--version'])
+    expect(result).toMatchObject({
+      success: false,
+      error: {
+        ext: {
+          commandExecution: { reason: 'configuration', localTermination: 'not-started' },
+        },
+      },
+    })
+  })
+
   it('无法启动的命令返回失败', async () => {
-    const result = await runCommand('hai-nonexistent-binary-xyz', ['--version'])
+    const result = await runCommand(join(process.cwd(), 'hai-nonexistent-binary-xyz'), ['--version'])
     expect(result.success).toBe(false)
   })
 

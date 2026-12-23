@@ -791,13 +791,13 @@ if [ -n "$known_hosts" ]; then
   set -- "$@" -o "UserKnownHostsFile=\"$known_hosts\""
 fi
 printf '[1/3] Connecting to %s\n' "$host"
-run_native ssh "$@" -p "$port" "$user@$host" "sh -c $prepare_script sh '$remote' '$transfer'"
+run_native ssh "$@" -p "$port" -- "$user@$host" "sh -c $prepare_script sh '$remote' '$transfer'"
 printf '[2/3] Uploading %s\n' "$bundle"
 scp_host=$host
 case "$host" in *:*) scp_host="[$host]";; esac
 total=$(wc -c < "./$bundle" | tr -d '[:space:]')
 printf '[UPLOAD] 0%% (0/%s bytes)\n' "$total"
-run_native scp "$@" -P "$port" "./$bundle" "$user@$scp_host:$remote_archive" &
+run_native scp "$@" -P "$port" -- "./$bundle" "$user@$scp_host:$remote_archive" &
 upload=$!
 (
   pause=''
@@ -808,7 +808,7 @@ upload=$!
     wait "$pause" || exit 1
     pause=''
     kill -0 "$upload" 2>/dev/null || break
-    received=$(run_native ssh "$@" -p "$port" "$user@$host" "wc -c < '$remote_archive'" 2>/dev/null) || continue
+    received=$(run_native ssh "$@" -p "$port" -- "$user@$host" "wc -c < '$remote_archive'" 2>/dev/null) || continue
     received=$(printf '%s' "$received" | tr -d '[:space:]')
     case "$received" in ''|*[!0-9]*) continue;; esac
     LC_ALL=C awk -v done="$received" -v total="$total" 'BEGIN {percent=total>0 ? done*100/total : 0; if(percent>99) percent=99; printf "[UPLOAD] %.0f%% (%s/%s bytes)\n",percent,done,total}'
@@ -823,7 +823,7 @@ monitor=''
 if [ "$upload_code" -ne 0 ]; then printf '[FAIL] Upload failed (exit %s). Check SSH output above.\n' "$upload_code" >&2; exit "$upload_code"; fi
 printf '[UPLOAD] 100%% (%s/%s bytes)\n' "$total" "$total"
 printf '[3/3] Applying package and checking HTTP access\n'
-if run_native ssh "$@" -p "$port" "$user@$host" "sh -c $apply_script sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"; then
+if run_native ssh "$@" -p "$port" -- "$user@$host" "sh -c $apply_script sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"; then
   :
 else
   code=$?
@@ -938,7 +938,7 @@ function Invoke-Step([string]$Name, [string]$Command, [string[]]$Arguments) {
           try {
             $probe = New-Object System.Diagnostics.ProcessStartInfo
             $probe.FileName = (Get-Command ssh -ErrorAction Stop).Source
-            $probeArgs = $options + @('-p', [string]$port, $destination, "wc -c < '$remoteArchive'")
+            $probeArgs = $options + @('-p', [string]$port, '--', $destination, "wc -c < '$remoteArchive'")
             if ($auth -eq 'password') { $probeArgs = @('--run', $probe.FileName) + $probeArgs; $probe.FileName = $env:SSH_ASKPASS }
             $probe.UseShellExecute = $false; $probe.CreateNoWindow = $true
             $probe.RedirectStandardOutput = $true; $probe.RedirectStandardError = $true
@@ -1016,13 +1016,13 @@ try {
     $env:DISPLAY = 'hai-deploy:0'
     $env:HAI_DEPLOY_ASKPASS_PASSWORD = $password
   }
-  Invoke-Step '1/3 Connect' 'ssh' ($options + @('-p', [string]$port, $destination, "sh -c $prepareScript sh '$remote' '$transfer'"))
+  Invoke-Step '1/3 Connect' 'ssh' ($options + @('-p', [string]$port, '--', $destination, "sh -c $prepareScript sh '$remote' '$transfer'"))
   $uploadBytes = (Get-Item -LiteralPath "./$bundle").Length
   Write-Host "[UPLOAD] 0% (0/$uploadBytes bytes)"
-  Invoke-Step '2/3 Upload' 'scp' ($options + @('-P', [string]$port, "./$bundle", "$($scpDestination):$remoteArchive"))
+  Invoke-Step '2/3 Upload' 'scp' ($options + @('-P', [string]$port, '--', "./$bundle", "$($scpDestination):$remoteArchive"))
   Write-Host "[UPLOAD] 100% ($uploadBytes/$uploadBytes bytes)"
   $applying = $true
-  Invoke-Step '3/3 Apply and verify HTTP' 'ssh' ($options + @('-p', [string]$port, $destination, "sh -c $applyScript sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"))
+  Invoke-Step '3/3 Apply and verify HTTP' 'ssh' ($options + @('-p', [string]$port, '--', $destination, "sh -c $applyScript sh '$remote' '$transfer' '$bundle' '$checksum' 'apply.sh'"))
 } catch {
   if ($applying) {
     if ($LASTEXITCODE -gt 0 -and $LASTEXITCODE -lt 128) { [Console]::Error.WriteLine("[FAIL] Remote deployment failed (exit $LASTEXITCODE). Inspect $remote/result-<deploymentId>.json (ID in README.txt) and startup diagnostics.") }

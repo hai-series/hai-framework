@@ -59,8 +59,7 @@ describe('buildSshExecArgs', () => {
   it('远程命令作为单一末尾参数传入（防注入）', () => {
     const remoteCommand = 'cd /opt && docker compose -p hai-demo up -d'
     const args = buildSshExecArgs(makeSshConfig(), remoteCommand)
-    expect(args.at(-1)).toBe(remoteCommand)
-    expect(args).toContain('deploy@10.0.0.10')
+    expect(args.slice(-3)).toEqual(['--', 'deploy@10.0.0.10', remoteCommand])
     expect(args).toContain('-p')
   })
 })
@@ -71,7 +70,11 @@ describe('buildScpUploadArgs', () => {
     const file = '/tmp/QA Team/release \'B\'.tar'
     const args = buildScpUploadArgs(makeSshConfig({ identityFile: identity }), file, '/opt/app/release.tar')
     expect(args[args.indexOf('-i') + 1]).toBe(identity)
-    expect(args.slice(-2)).toEqual([file, 'deploy@10.0.0.10:/opt/app/release.tar'])
+    expect(args.slice(-3)).toEqual(['--', file, 'deploy@10.0.0.10:/opt/app/release.tar'])
+  })
+  it('相对文件名在选项结束后传入，不会被解释为远端地址', () => {
+    const args = buildScpUploadArgs(makeSshConfig(), '-release:demo.tar', '/opt/app/release.tar')
+    expect(args.slice(-3)).toEqual(['--', './-release:demo.tar', 'deploy@10.0.0.10:/opt/app/release.tar'])
   })
   it('ipv6 上传地址使用方括号区分主机与远程路径', () => {
     expect(buildScpUploadArgs(makeSshConfig({ host: '2001:db8::1' }), '/local/image.tar', '/opt/image.tar')).toContain('deploy@[2001:db8::1]:/opt/image.tar')

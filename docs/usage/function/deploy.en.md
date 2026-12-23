@@ -351,6 +351,8 @@ These settings are for subprocesses that prepare images on the operator machine.
 | `deploy.resolveImageReference(reference, source?)` | Map an image reference to the selected pull source | `reference` is the original reference. `source.type` is `official` (default), `cn` or `custom` | `string`. Invalid input or a missing required mapping throws an `Error` | `deploy.resolveImageReference('nginx:1.28', source)` |
 | `deploy.resolveDownloadProxy(config?)` | Produce proxy variables for a download subprocess | `config.mode` is `inherit` (default), `system`, `custom` or `none` | `Record<string, string>` with upper- and lowercase variable names. Invalid configuration or unavailable system proxy settings throw an `Error` | `deploy.resolveDownloadProxy({ mode: 'none' })` |
 
+Use a single image reference such as `nginx:1.28`. Both the original and mapped references must be free of leading hyphens, whitespace and empty path segments. Bundle preparation checks the original reference before looking in the local image cache.
+
 `cn` has mappings for Docker Hub and GHCR. In `custom`, `registries` maps each source registry host to its HTTPS mirror host and optional path. `inherit` prefers uppercase process variables. `system` reads static Windows or macOS proxy settings. `custom` requires an HTTP(S) `url` without authentication. `none` clears the proxy variables. Optional `bypass` is a comma-separated list of exceptions and applies to modes that use a proxy.
 
 #### Scenario: Use an internal mirror and direct network access for one bundle

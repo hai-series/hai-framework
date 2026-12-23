@@ -1308,7 +1308,7 @@ const check = core.access.createRequestCheck({ file: './config/security/request-
 const decision = check('/api/v1/external/sync', 'GET', '192.0.2.7')
 ```
 
-- 文件只在创建检查器时读取，改完需要重启服务或重新创建检查器。文件最大 1 MiB，读不到或内容无效时会抛错；不要带着无效策略继续启动。
+- 文件只在创建检查器时读取，改完需要重启服务或重新创建检查器。文件最大 1 MiB，可以使用指向普通文件的符号链接。文件不可读、内容无效或读取期间检测到文件变化时，加载会抛错。等文件写入完成并核对配置后再启动。
 - `denyIps` 优先于 `allowIps`。允许名单为空时不额外限制来源，但拒绝名单仍然有效。时段列表为空时不限制时间；有时段时按服务器时钟判断，默认使用 UTC。
 - `check.encryption(pathname, method)` 只按路径和方法返回 `'required'`、`'disabled'` 或 `undefined`。没有显式设置时返回 `undefined`，由 HTTP 服务沿用自己的设置。若规则的加密模式互相冲突，检查器创建失败；若 `check.requiresEncryption` 为 `true`，Serv 和 Kit 没有配置应用层传输加密时会拒绝启动。
 
