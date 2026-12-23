@@ -25,6 +25,9 @@
   const {
     value,
     max = 100,
+    step,
+    striped = false,
+    animated = false,
     size = 'md',
     variant = 'primary',
     showLabel = false,
@@ -44,7 +47,14 @@
     '4xl': 'h-8',
   }
 
-  const percentage = $derived(Math.min(100, Math.max(0, (value / max) * 100)))
+  const displayed = $derived.by(() => {
+    if (!step || !Number.isFinite(step) || step <= 0 || value <= 0 || value >= max)
+      return value
+    // 十进制整步可能略小于整数，例如 0.3 / 0.1。
+    const units = value / step
+    return Math.min(value, Math.floor(units + Number.EPSILON * units) * step)
+  })
+  const percentage = $derived(Math.min(100, Math.max(0, (displayed / max) * 100)))
 
   const progressClass = $derived(
     cn(
@@ -56,12 +66,11 @@
   )
 </script>
 
-<div {...dataAttributes} class='w-full'>
-  <progress
-    class={progressClass}
-    {value}
-    {max}
-  ></progress>
+<div {...dataAttributes} class='w-full' class:decorated={striped || animated}>
+  <progress class={progressClass} value={displayed} {max}></progress>
+  {#if striped || animated}
+    <span aria-hidden='true' class='stripes' class:animated style:width={`${percentage}%`}></span>
+  {/if}
 
   {#if showLabel}
     <div class='text-xs text-center mt-1'>
@@ -69,3 +78,31 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .decorated {
+    display: grid;
+  }
+
+  .decorated progress,
+  .stripes {
+    grid-area: 1 / 1;
+  }
+
+  .stripes {
+    position: relative;
+    border-radius: var(--radius-box);
+    pointer-events: none;
+    background: linear-gradient(135deg, #fff4 25%, transparent 25% 50%, #fff4 50% 75%, transparent 75%) 0 0 / 1rem 1rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .animated {
+      animation: slide 0.8s linear infinite;
+    }
+  }
+
+  @keyframes slide {
+    to { background-position: 1rem 0; }
+  }
+</style>

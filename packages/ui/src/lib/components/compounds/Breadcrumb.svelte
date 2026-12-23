@@ -24,6 +24,7 @@
 
   const {
     items,
+    separator,
     class: className = '',
     ...restProps
   }: BreadcrumbProps & DataAttributes = $props()
@@ -38,9 +39,12 @@
 </script>
 
 <div {...dataAttributes} class={breadcrumbClass}>
-  <ul>
+  <ul class:custom={separator !== undefined}>
     {#each items as item, index (item.href ?? `${item.label}:${index}`)}
       <li>
+        {#if index > 0 && separator}
+          <span class='divider-text' aria-hidden='true'>{separator}</span>
+        {/if}
         {#if item.href && index < items.length - 1}
           <a href={item.href}>
             {#if item.icon}
@@ -60,3 +64,15 @@
     {/each}
   </ul>
 </div>
+
+<style>
+  .custom > li + li::before {
+    content: none;
+  }
+
+  .divider-text {
+    margin-inline: 0.625rem;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+</style>

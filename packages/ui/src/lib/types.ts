@@ -799,7 +799,7 @@ export interface ProgressProps extends DataAttributes {
   value: number
   /** 最大值 */
   max?: number
-  /** 步进值（number 类型） */
+  /** 显示值向下取整到正步长的整数倍，达到最大值时显示满格。 */
   step?: number
   /** 尺寸 */
   size?: Size
@@ -809,7 +809,7 @@ export interface ProgressProps extends DataAttributes {
   showLabel?: boolean
   /** 是否有条纹 */
   striped?: boolean
-  /** 是否动画 */
+  /** 显示移动条纹，系统减少动效时使用静态条纹。 */
   animated?: boolean
   /** 自定义类名 */
   class?: string

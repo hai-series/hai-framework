@@ -22,6 +22,8 @@
     src = '',
     alt = '',
     name = '',
+    placeholder,
+    ring = false,
     size = 'md',
     shape = 'circle',
     class: className = '',
@@ -97,6 +99,7 @@
       shape === 'circle'
         ? 'rounded-full'
         : 'rounded-lg',
+      ring && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100',
       !src && `bg-gradient-to-br ${colorPair()[0]} ${colorPair()[1]}`,
       className,
     ),
@@ -115,7 +118,7 @@
       <span class={typeof size === 'string'
         ? textSizeMap[size]
         : 'text-lg'}>
-        {initials()}
+        {placeholder ?? initials()}
       </span>
     {/if}
   </div>
