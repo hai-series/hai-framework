@@ -66,6 +66,19 @@ describe('iam.init', () => {
       await iam.close()
     })
 
+    it('配置校验失败不会关闭已初始化的 IAM', async () => {
+      expect((await iam.init({ seedDefaultData: false })).success).toBe(true)
+      const sessions = iam.session
+      expect(await iam.init({
+        session: { maxAge: -1 },
+      })).toMatchObject({
+        success: false,
+        error: { code: HaiIamError.CONFIG_ERROR.code },
+      })
+      expect(iam.isInitialized).toBe(true)
+      expect(iam.session).toBe(sessions)
+    })
+
     it('正常初始化应成功', async () => {
       await iam.close()
       const result = await iam.init({})

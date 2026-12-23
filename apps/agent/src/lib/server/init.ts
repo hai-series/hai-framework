@@ -1,4 +1,5 @@
 import type { BuiltinToolBroker } from '@h-ai/ai'
+import type { IamConfigSettingsInput } from '@h-ai/iam'
 import type { Server } from 'node:http'
 import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
@@ -121,7 +122,8 @@ export const runtime = core.module.createRuntime([
   },
   {
     name: 'iam',
-    start: () => iam.init(IamConfigSchema.parse(core.config.get('iam'))),
+    // 保留 Core 已校验的外部认证配置引用，以便 IAM 订阅热更新。
+    start: () => iam.init(core.config.getOrThrow<IamConfigSettingsInput>('iam')),
     close: () => iam.close(),
   },
   {

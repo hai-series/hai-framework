@@ -26,6 +26,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 機能
 
+Core の設定更新を利用する場合は検証済みの設定を `iam.init` に渡し、`externalProviders` の参照を保持してください。
+
 | 操作                               | 入口                                             | 詳細                                                              |
 | ---------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
 | アカウントを認証                   | `iam.auth.login`                                 | [使い方](../../docs/usage/function/iam.ja.md#authentication)      |

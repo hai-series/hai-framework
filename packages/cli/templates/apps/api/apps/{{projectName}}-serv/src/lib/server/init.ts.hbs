@@ -4,6 +4,9 @@
 import type { AgentExecutor } from '@h-ai/ai'
 {{/if}}
 {{/if}}
+{{#if features.iam}}
+import type { IamConfigSettingsInput } from '@h-ai/iam'
+{{/if}}
 import type { ServConfig } from '@h-ai/serv'
 {{#if features.ai}}
 import { ai, AIConfigSchema } from '@h-ai/ai'
@@ -181,7 +184,8 @@ const runtime = core.module.createRuntime([
   {
     name: 'iam',
     start: () => iam.init({
-      ...IamConfigSchema.parse(core.config.getOrThrow('iam')),
+      // 保留 Core 已校验的外部认证配置引用，以便 IAM 订阅热更新。
+      ...core.config.getOrThrow<IamConfigSettingsInput>('iam'),
 {{#if features.reach}}
       reach,
 {{/if}}

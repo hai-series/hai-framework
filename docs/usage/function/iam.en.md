@@ -119,6 +119,8 @@ Start IAM before accepting requests. At shutdown, close IAM before releasing hos
 | `iam.apiKey` | API key operations | Read-only property | `ApiKeyOperations` | [`iam.apiKey`](#api-keys) |
 | `iam.ticket` | Single-use ticket operations | Read-only property | `TicketOperations` | [`iam.ticket`](#tickets) |
 
+When Core loads `_iam.yml`, read `core.config.getOrThrow<IamConfigSettingsInput>('iam')` and add runtime dependencies at the top level. Keep the `externalProviders` reference for file updates. If validation fails, the running IAM instance stays active.
+
 ##### Object arguments and fields
 
 | Type or field | Values and behavior |

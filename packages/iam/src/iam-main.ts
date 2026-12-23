@@ -161,10 +161,6 @@ export const iam: IamFunctions = {
     })
 
     try {
-      if (currentConfig !== null) {
-        logger.warn('IAM module is already initialized, reinitializing')
-        await closeRuntime()
-      }
       const { ldapClientFactory } = config
 
       logger.info('Initializing IAM module')
@@ -185,18 +181,6 @@ export const iam: IamFunctions = {
             params: { dep: 'cache' },
           }),
         )
-      }
-
-      // 确保 crypto 已初始化（密码哈希依赖）
-      if (!crypto.isInitialized) {
-        const cryptoResult = await crypto.init()
-        if (!cryptoResult.success) {
-          return core.err(
-            HaiIamError.CONFIG_ERROR,
-            iamM('iam_initFailed'),
-            cryptoResult.error,
-          )
-        }
       }
 
       // Schema 只保留声明的设置字段，运行时模块和发送回调不会进入配置快照。
@@ -225,6 +209,18 @@ export const iam: IamFunctions = {
       }
       const parsed = parseResult.data
 
+      // 确保 crypto 已初始化（密码哈希依赖）
+      if (!crypto.isInitialized) {
+        const cryptoResult = await crypto.init()
+        if (!cryptoResult.success) {
+          return core.err(
+            HaiIamError.CONFIG_ERROR,
+            iamM('iam_initFailed'),
+            cryptoResult.error,
+          )
+        }
+      }
+
       // Reach 是可选的外部依赖；通知回调解析在基础依赖和配置验证成功后执行。
       const { onPasswordResetRequest, onOtpSendEmail, onOtpSendSms } = await resolveIamNotifications(config)
       logger.info('IAM notification channels resolved', {
@@ -233,6 +229,10 @@ export const iam: IamFunctions = {
         passwordReset: Boolean(onPasswordResetRequest),
       })
 
+      if (currentConfig !== null) {
+        logger.warn('IAM module is already initialized, reinitializing')
+        await closeRuntime()
+      }
       // 创建子功能（按依赖顺序），使用局部变量暂存，全部成功后再原子性赋值
       const credentialUsers = await createDbUserRepository()
       const sessionResult = await createSessionOperations({

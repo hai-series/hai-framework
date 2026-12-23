@@ -43,6 +43,8 @@
 
 ### 1. 配置
 
+向 Core 注册 `IamConfigSchema` 后读取 `core.config.getOrThrow<IamConfigSettingsInput>('iam')`，仅在顶层补运行时依赖。再次解析会改变 `externalProviders` 的引用，导致 IAM 无法订阅文件更新。无效的替换配置会保留原实例。
+
 ```yaml
 # config/_iam.yml
 password:

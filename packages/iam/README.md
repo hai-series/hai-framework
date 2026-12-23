@@ -26,6 +26,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 功能说明
 
+使用 Core 的配置热更新时，向 `iam.init` 传递已校验的配置，并保留 `externalProviders` 对象引用。
+
 | 任务                   | 调用入口                                         | 专节                                                         |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------------ |
 | 验证账号并登录         | `iam.auth.login`                                 | [用法](../../docs/usage/function/iam.md#authentication)      |

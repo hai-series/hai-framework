@@ -26,6 +26,8 @@ Initialize the authorization cache revision in shared Redis before the first pro
 
 ## Features
 
+For Core configuration updates, pass the validated settings to `iam.init` and preserve the `externalProviders` object reference.
+
 | Task                                           | Entry point                                      | Guide                                                            |
 | ---------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
 | Authenticate an account                        | `iam.auth.login`                                 | [Usage](../../docs/usage/function/iam.en.md#authentication)      |

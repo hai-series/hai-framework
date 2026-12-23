@@ -123,6 +123,8 @@ else {
 | `iam.apiKey` | API キー操作 | 読み取り専用 | `ApiKeyOperations` | [`iam.apiKey`](#api-keys) |
 | `iam.ticket` | ワンタイムチケット操作 | 読み取り専用 | `TicketOperations` | [`iam.ticket`](#tickets) |
 
+Core で `_iam.yml` を読み込んだら `core.config.getOrThrow<IamConfigSettingsInput>('iam')` に実行時依存をトップレベルで追加します。ファイル更新の購読には `externalProviders` の参照を維持してください。新設定が検証に失敗しても既存の IAM は稼働を続けます。
+
 ##### オブジェクト引数と項目
 
 | 型または項目 | 値と動作 |

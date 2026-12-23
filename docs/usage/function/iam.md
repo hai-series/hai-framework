@@ -124,6 +124,8 @@ else {
 | `iam.apiKey` | 程序凭据操作 | 只读属性 | `ApiKeyOperations` | [`iam.apiKey`](#api-keys) |
 | `iam.ticket` | 一次性票据操作 | 只读属性 | `TicketOperations` | [`iam.ticket`](#tickets) |
 
+使用 Core 加载 `_iam.yml` 时，直接读取 `core.config.getOrThrow<IamConfigSettingsInput>('iam')`，只在顶层补入运行时依赖。保留 `externalProviders` 引用才能订阅文件更新。新配置校验失败时，原 IAM 实例继续工作。
+
 ##### 对象参数与字段
 
 | 类型或字段 | 取值与行为 |
