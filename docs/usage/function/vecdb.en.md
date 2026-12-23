@@ -237,6 +237,8 @@ Insert and search vectors of the same dimension. Update or delete by ID; scan ID
 | `vecdb.vector.count(collection)` | Count documents. Qdrant counts all points in the collection | `collection: string` Required collection name | `number` | `await vecdb.vector.count('documents')` |
 | `vecdb.vector.scan(collection, options?)` | Page through document IDs | `collection: string` Required collection name. `options?: VectorScanOptions` See [scan fields](#vecdb-vector-options) | `VectorScanPage` | `await vecdb.vector.scan('documents', { limit: 32 })` |
 
+Each Chroma or LanceDB hit needs a finite distance. Zero is valid under the selected metric. A missing or non-finite distance or a mismatch in hit and distance counts fails the query with `QUERY_FAILED`.
+
 <a id="vecdb-vector-options"></a>
 
 **Document, search and scan fields**

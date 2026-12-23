@@ -436,25 +436,26 @@ export function createLancedbProvider(): VecdbProvider {
 
         const results = await query.toArray()
 
-        const searchResults: VectorSearchResult[] = results
-          .map((row: Record<string, unknown>) => {
-            // 距离按集合 metric 解释；dot 距离为 1 - 内积，不能套用 L2 公式。
-            const distance = (row._distance as number) ?? 0
-            const score = vectorScoreFromDistance(meta.metric === 'dot'
-              ? distance - 1
-              : distance, meta.metric)
-
-            return {
-              id: row.id as string,
-              score,
-              content: (row.content as string) || undefined,
-              metadata: row.metadata
-                ? JSON.parse(row.metadata as string) as Record<string, unknown>
-                : undefined,
-            }
+        const searchResults: VectorSearchResult[] = []
+        for (const row of results) {
+          // dot 距离为 1 - 内积；零是有效距离，缺失或非有限值则无法解释。
+          const distance: unknown = row._distance
+          if (typeof distance !== 'number' || !Number.isFinite(distance))
+            return core.err(HaiVecdbError.QUERY_FAILED, vecdbM('vecdb_invalidDistance'))
+          const score = vectorScoreFromDistance(meta.metric === 'dot'
+            ? distance - 1
+            : distance, meta.metric)
+          if (score < minScore)
+            continue
+          searchResults.push({
+            id: row.id as string,
+            score,
+            content: (row.content as string) || undefined,
+            metadata: row.metadata
+              ? JSON.parse(row.metadata as string) as Record<string, unknown>
+              : undefined,
           })
-          .filter((r: VectorSearchResult) => r.score >= minScore)
-
+        }
         return core.ok(searchResults)
       })
     },

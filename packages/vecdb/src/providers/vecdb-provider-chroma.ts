@@ -616,11 +616,17 @@ export function createChromaProvider(): VecdbProvider {
 
       const ids = response.ids[0] ?? []
       const distances = response.distances?.[0] ?? []
+      // 缺失距离不能按零距离计分，过滤低分前先核对所有命中。
+      if (distances.length !== ids.length)
+        return core.err(HaiVecdbError.QUERY_FAILED, vecdbM('vecdb_invalidDistance'))
       const metadatas = response.metadatas?.[0] ?? []
 
       const results: VectorSearchResult[] = []
       for (let i = 0; i < ids.length; i++) {
-        const score = distanceToScore(distances[i] ?? 0, metric.data)
+        const distance = distances[i]
+        if (typeof distance !== 'number' || !Number.isFinite(distance))
+          return core.err(HaiVecdbError.QUERY_FAILED, vecdbM('vecdb_invalidDistance'))
+        const score = distanceToScore(distance, metric.data)
         if (score < minScore)
           continue
         const metadata = metadatas[i] ?? {}

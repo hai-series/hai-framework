@@ -241,6 +241,8 @@ LanceDB と pgvector の大きな書き込みバッチでは、Worker が Arrow 
 | `vecdb.vector.count(collection)` | 文書数を集計。Qdrant ではコレクション内の全ポイントを集計 | `collection: string` 必須のコレクション名 | `number` | `await vecdb.vector.count('documents')` |
 | `vecdb.vector.scan(collection, options?)` | 文書 ID をページ単位で取得 | `collection: string` 必須のコレクション名。`options?: VectorScanOptions` [走査項目](#vecdb-vector-options)を参照 | `VectorScanPage` | `await vecdb.vector.scan('documents', { limit: 32 })` |
 
+Chroma と LanceDB の検索結果には各項目の有限な距離が必要です。ゼロは指定の距離指標で採点します。距離の欠落、非有限値、件数の不一致があると検索全体が `QUERY_FAILED` になります。
+
 <a id="vecdb-vector-options"></a>
 
 **文書・検索・走査のフィールド**

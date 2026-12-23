@@ -132,7 +132,7 @@ interface CollectionCreateOptions {
 
 pgvector 在同一个事务内建表、建向量索引并保存列的 metric 注释。建索引失败会回滚本次建表。Chroma、pgvector 和 Qdrant 并发创建同名集合时，后续创建调用返回 `COLLECTION_ALREADY_EXISTS`。使用共享集合前核对其维度和度量。Qdrant 删除不存在的集合会返回 `COLLECTION_NOT_FOUND`。
 
-Chroma 集合的 `collection.info()` 和 `vector.search()` 以原生索引定义中的度量为准，仅在集合元数据中设置度量会返回 `CONFIG_ERROR`。通过 Chroma 原生接口创建的集合，`collection.info()` 在写入第一条向量前返回维度 0。首次写入后使用服务端保存的维度，删空文档后维度仍保留。通过 VecDB 创建集合时显式传入 `options.dimension`。
+Chroma 集合的 `collection.info()` 和 `vector.search()` 以原生索引定义中的度量为准，仅在集合元数据中设置度量会返回 `CONFIG_ERROR`。通过 Chroma 原生接口创建的集合，`collection.info()` 在写入第一条向量前返回维度 0。首次写入后使用服务端保存的维度，删空文档后维度仍保留。通过 VecDB 创建集合时显式传入 `options.dimension`。Chroma 与 LanceDB 每个命中都必须有有限的距离，缺失或无效时返回 `QUERY_FAILED`。距离为零是有效结果。
 
 LanceDB 将向量维度存于 Arrow 固定长度 vector 字段，将集合 metric 存于同一 schema 的 metadata；空表也可正确恢复。`collection.create` 中的 metric 优先于连接配置，连接 metric 仅是新集合的默认值。重启或更换默认值不会改变已有集合。每次操作读取持久 schema，并检查其它连接的提交；缺少有效集合定义时返回 `CONFIG_ERROR`，不探测假向量或猜测 metric。导入已有文档时，先创建带完整维度和距离度量的集合。
 

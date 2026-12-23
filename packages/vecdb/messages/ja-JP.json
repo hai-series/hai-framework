@@ -20,6 +20,7 @@
   "vecdb_insertFailed": "ベクトルの挿入に失敗しました: {error}",
   "vecdb_deleteFailed": "ベクトルの削除に失敗しました: {error}",
   "vecdb_updateFailed": "ベクトルの更新に失敗しました: {error}",
+  "vecdb_invalidDistance": "ベクトル検索結果の距離が欠落しているか無効です",
   "vecdb_queryFailed": "ベクトルの検索に失敗しました: {error}",
   "vecdb_indexBuildFailed": "インデックスの構築に失敗しました: {error}",
   "vecdb_serializationFailed": "シリアライズまたはデシリアライズに失敗しました: {error}",

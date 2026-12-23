@@ -29,7 +29,12 @@ const chroma = vi.hoisted(() => {
   }>()
   const ctorMock = vi.fn()
   const heartbeatMock = vi.fn(async () => 1)
-  return { store, ctorMock, heartbeatMock }
+  return {
+    store,
+    ctorMock,
+    heartbeatMock,
+    distances: vi.fn<(size: number) => number[]>(),
+  }
 })
 
 vi.mock('chromadb', () => {
@@ -61,7 +66,7 @@ vi.mock('chromadb', () => {
             entries.map(([id]) => id),
           ],
           distances: [
-            entries.map(() => 0),
+            chroma.distances(entries.length) ?? entries.map(() => 0),
           ],
           metadatas: [
             entries.map(([, record]) => record.metadata),
@@ -310,6 +315,18 @@ describe('createChromaProvider', () => {
     const countResult = await provider.vector.count('docs')
     expect(countResult.success && countResult.data).toBe(2)
 
+    for (const distances of [
+      [],
+      [Number.NaN],
+      [Number.POSITIVE_INFINITY],
+      [0, 1],
+    ]) {
+      chroma.distances.mockReturnValueOnce(distances)
+      expect(await provider.vector.search('docs', [0.1, 0.2, 0.3], { topK: 1 })).toMatchObject({
+        success: false,
+        error: { code: HaiVecdbError.QUERY_FAILED.code },
+      })
+    }
     const searchResult = await provider.vector.search('docs', [0.1, 0.2, 0.3], { topK: 1 })
     expect(searchResult.success).toBe(true)
     if (!searchResult.success)

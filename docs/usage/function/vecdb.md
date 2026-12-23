@@ -248,6 +248,8 @@ LanceDB 和 pgvector 的大批次使用 Worker 构造 Arrow 批次或 SQL 参数
 | `vecdb.vector.count(collection)` | 统计集合中的文档数。Qdrant 返回集合中点的总数 | `collection: string` 必填的集合名 | `number` | `await vecdb.vector.count('documents')` |
 | `vecdb.vector.scan(collection, options?)` | 按页列出文档 ID | `collection: string` 必填的集合名。`options?: VectorScanOptions` 见[扫描字段](#vecdb-vector-options) | `VectorScanPage` | `await vecdb.vector.scan('documents', { limit: 32 })` |
 
+Chroma 与 LanceDB 返回的每个命中都需要有效距离。距离为零时按所选度量正常计分。距离缺失、非有限或与命中条数不符时，整次查询返回 `QUERY_FAILED`。
+
 <a id="vecdb-vector-options"></a>
 
 **文档、搜索与扫描选项**

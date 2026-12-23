@@ -20,6 +20,7 @@
   "vecdb_insertFailed": "Failed to insert vectors: {error}",
   "vecdb_deleteFailed": "Failed to delete vectors: {error}",
   "vecdb_updateFailed": "Failed to update vectors: {error}",
+  "vecdb_invalidDistance": "Vector search returned a missing or invalid distance",
   "vecdb_queryFailed": "Failed to query vectors: {error}",
   "vecdb_indexBuildFailed": "Failed to build index: {error}",
   "vecdb_serializationFailed": "Serialization/deserialization failed: {error}",
