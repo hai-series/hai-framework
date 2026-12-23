@@ -730,6 +730,8 @@ const accepted = await ui.messageBox.confirm({
 
 [AuthPanel](https://framework.hai-infra.com/ui/ja/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/ja/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/ja/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/ja/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/ja/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/ja/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/ja/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/ja/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/ja/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/ja/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/ja/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/ja/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/ja/sensitive-operations-form/)
 
+`LoginForm` は再送可能時刻までの残り秒数を表示し、期限到達時またはアンマウント時にタイマーを止めます。再送の可否はサーバーが判定します。
+
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ui.matchPermission(required, userPermissions)` | 表示用の権限を照合 | `required` は画面操作に必要な権限、`userPermissions` は現在の利用者に付与された権限キーの一覧です。 | `boolean; not server authorization` | `ui.matchPermission("orders:read", ["orders:*"])` |

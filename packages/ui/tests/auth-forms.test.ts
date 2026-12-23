@@ -42,6 +42,48 @@ function snippet(text: string) {
 }
 
 describe('authentication form extensions and agreements', () => {
+  it('验证码到期后停止计时并允许再次发送，卸载时释放仍在运行的计时器', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+    })
+    const target = document.createElement('div')
+    document.body.append(target)
+    const component = mount(LoginForm, {
+      target,
+      props: {
+        methods: ['email'],
+        initialIdentifier: 'reader@example.invalid',
+        autoFocus: false,
+        resendInterval: 2,
+        onsendotp: async () => core.ok(undefined),
+      },
+    })
+    try {
+      flushSync()
+      const send = target.querySelector<HTMLButtonElement>('button[type="button"]')!
+      send.click()
+      await vi.advanceTimersByTimeAsync(0)
+      flushSync()
+      expect(send.disabled).toBe(true)
+      expect(vi.getTimerCount()).toBe(1)
+      await vi.advanceTimersByTimeAsync(2000)
+      flushSync()
+      expect(send.disabled).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+      send.click()
+      await vi.advanceTimersByTimeAsync(0)
+      flushSync()
+      expect(vi.getTimerCount()).toBe(1)
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+      const remaining = vi.getTimerCount()
+      vi.useRealTimers()
+      expect(remaining).toBe(0)
+    }
+  })
+
   it('确认密码逐字符比较，兼容字符差异显示字段提示且不能静默进入提交层', async () => {
     const target = document.createElement('div')
     document.body.append(target)

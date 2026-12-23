@@ -107,10 +107,16 @@
   const remaining = $derived(Math.max(0, Math.ceil((resendAt - now) / 1000)))
   // 倒计时只负责 UI 提示；服务端独立校验 resendInterval，刷新页面不能绕过限制。
   $effect(() => {
-    if (resendAt <= Date.now())
+    const deadline = resendAt
+    const started = Date.now()
+    now = started
+    if (deadline <= started)
       return
+    // 后台标签恢复后按截止时刻纠正显示，到期即停止唤醒。
     const timer = setInterval(() => {
       now = Date.now()
+      if (now >= deadline)
+        clearInterval(timer)
     }, 1000)
     return () => clearInterval(timer)
   })

@@ -843,6 +843,8 @@ const accepted = await ui.messageBox.confirm({
 
 [AuthPanel](https://framework.hai-infra.com/ui/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/sensitive-operations-form/)
 
+`LoginForm` 按验证码的重发截止时刻更新剩余秒数，到期或组件卸载时停止计时。实际能否发送由服务端判断。
+
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
 | `ui.matchPermission(required, userPermissions)` | 前端权限显示 | `required` 是界面动作所需的权限；`userPermissions` 是当前用户已获授的权限键列表。 | `boolean; not server authorization` | `ui.matchPermission("orders:read", ["orders:*"])` |

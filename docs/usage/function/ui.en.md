@@ -726,6 +726,8 @@ Forms collect credentials and call host authentication actions. Public policy co
 
 [AuthPanel](https://framework.hai-infra.com/ui/en/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/en/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/en/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/en/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/en/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/en/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/en/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/en/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/en/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/en/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/en/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/en/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/en/sensitive-operations-form/)
 
+`LoginForm` counts down to the resend deadline and stops its timer at expiry or unmount. The server decides whether another code can be sent.
+
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `ui.matchPermission(required, userPermissions)` | Check permission for frontend presentation | `required` is the permission the UI action needs. `userPermissions` lists the permission keys granted to the current user. | `boolean; not server authorization` | `ui.matchPermission("orders:read", ["orders:*"])` |
