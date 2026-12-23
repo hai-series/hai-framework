@@ -226,10 +226,6 @@ export const cache: CacheFunctions = {
     })
 
     try {
-      const cleanup = await closeOwnedProvider()
-      if (!cleanup.success)
-        return cleanup
-
       logger.info('Initializing cache module')
 
       const parseResult = CacheConfigSchema.safeParse(config)
@@ -246,6 +242,11 @@ export const cache: CacheFunctions = {
       const parsed = parseResult.data
       if (core.module.requiresSharedState(process.env) && (parsed.type === 'memory'))
         return core.err(HaiCacheError.CONFIG_ERROR, cacheM('cache_sharedBackendRequired'))
+
+      // 配置或运行环境不满足约束时，旧实例仍可继续服务。
+      const cleanup = await closeOwnedProvider()
+      if (!cleanup.success)
+        return cleanup
 
       try {
         const providerResult = createProvider(parsed)

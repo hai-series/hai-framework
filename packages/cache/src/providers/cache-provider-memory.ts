@@ -12,7 +12,7 @@ import { Buffer } from 'node:buffer'
 import { core } from '@h-ai/core'
 import { cacheM } from '../cache-i18n.js'
 import { HaiCacheError } from '../cache-types.js'
-import { isValidLockOwner, isValidLockTtl, validateSetOptions } from './cache-set-options.js'
+import { isValidLockOwner, isValidLockTtl, validateSetOptions, validateSwapOptions } from './cache-set-options.js'
 import { CacheSerializationError, serializeCacheValue } from './cache-value.js'
 
 // ─── 内部类型 ───
@@ -308,9 +308,10 @@ export function createMemoryProvider(): CacheProvider {
 
   const kv: KvOperations = {
     async compareAndSwap(key, expected, value, options) {
+      const checked = validateSwapOptions(options)
+      if (!checked.success)
+        return checked
       try {
-        if ((options?.px !== undefined && (!Number.isSafeInteger(options.px) || options.px <= 0)) || (options?.px !== undefined && options.keepTtl))
-          throw new TypeError('Invalid compare-and-swap expiry')
         // 先生成两个快照，防止自定义 toJSON 在比较和写入之间重入。
         const expectedSnapshot = expected === undefined
           ? undefined
@@ -330,9 +331,7 @@ export function createMemoryProvider(): CacheProvider {
           store.delete(key)
         }
         else {
-          const expiresAt = options?.px !== undefined
-            ? Date.now() + options.px
-            : options?.keepTtl ? entry?.expiresAt : undefined
+          const expiresAt = checked.data.keepTtl ? entry?.expiresAt : checked.data.expiresAt
           store.set(key, { value: valueSnapshot, expiresAt })
         }
         return core.ok(true)

@@ -1,7 +1,7 @@
 /** SET 和锁操作的共同输入边界。 */
 
 import type { HaiResult } from '@h-ai/core'
-import type { SetOptions } from '../cache-types.js'
+import type { CompareAndSwapOptions, SetOptions } from '../cache-types.js'
 import { core } from '@h-ai/core'
 import { cacheM } from '../cache-i18n.js'
 import { HaiCacheError } from '../cache-types.js'
@@ -98,4 +98,20 @@ export function validateSetOptions(options?: SetOptions): HaiResult<ValidatedSet
     result.expiresAt = expiresAt
   }
   return core.ok(result)
+}
+
+/**
+ * 条件替换只支持 px 和 keepTtl，期限换算与普通 SET 共用同一安全整数检查。
+ * @example 模块内部上下文
+ * ```ts
+ * const checked = validateSwapOptions({ px: 1000 })
+ * if (checked.success) checked.data.expiresAt
+ * ```
+ */
+export function validateSwapOptions(options?: CompareAndSwapOptions): HaiResult<ValidatedSetOptions> {
+  if (options !== undefined && (!options || typeof options !== 'object' || Array.isArray(options)
+    || Object.keys(options).some(key => key !== 'px' && key !== 'keepTtl'))) {
+    return core.err(HaiCacheError.INVALID_SET_OPTIONS, cacheM('cache_invalidSetOptions'))
+  }
+  return validateSetOptions({ px: options?.px, keepTtl: options?.keepTtl })
 }

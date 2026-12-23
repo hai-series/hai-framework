@@ -87,6 +87,8 @@ finally {
 | `cache.config` | 現在のマスク済み設定を取得 | 読み取り専用プロパティ、引数なし | `CacheConfig \| null` | `cache.config` |
 | `cache.isInitialized` | キャッシュ操作が利用できるか確認 | 読み取り専用プロパティ、引数なし | `boolean` | `cache.isInitialized` |
 
+切り替え前に設定と共有バックエンドの条件を確認します。事前検証の失敗時は既存インスタンスを維持します。直ちに停止するには `cache.close()` を実行します。新規接続の失敗は別途処理してください。
+
 #### 利用例：接続と終了
 
 ```ts
@@ -153,6 +155,8 @@ finally {
 | `cache.kv.decrBy(key, decrement)` | 指定量を減算 | `key: string` 必須の論理キャッシュキー。`decrement: number` 減算量 | `number` | `await cache.kv.decrBy('stock', 2)` |
 | `cache.kv.keys(pattern)` | パターンに一致するキーを列挙 | `pattern: string` 論理キー名に一致する glob パターン | `string[]` | `await cache.kv.keys('u:*')` |
 | `cache.kv.scan(cursor, options?)` | 一致するキーを分割して走査 | `cursor` は初回 `"0"`、以降は前ページの値。`options.match` はキーの glob パターン（既定はすべて）。`count` は正の安全な整数（既定 10、Redis では処理量の目安） | `[string, string[]]` | `await cache.kv.scan('0', { match: 'u:*', count: 100 })` |
+
+条件付き置換の指定は `px` と `keepTtl` のみです。期限の設定と維持は同時に指定できません。`px` と換算後の絶対時刻は正の安全な整数である必要があります。`INVALID_SET_OPTIONS` の場合は値と期限を維持します。
 
 <a id="cache-kv-options"></a>
 

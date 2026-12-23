@@ -18,7 +18,7 @@ import { cacheM } from '../cache-i18n.js'
 import { HaiCacheError } from '../cache-types.js'
 import { createRedisClient } from './cache-redis-client.js'
 import { RedisScanError, scanRedisKeys } from './cache-redis-scan.js'
-import { isValidLockOwner, isValidLockTtl, validateSetOptions } from './cache-set-options.js'
+import { isValidLockOwner, isValidLockTtl, validateSetOptions, validateSwapOptions } from './cache-set-options.js'
 import { CacheSerializationError, serializeCacheValue } from './cache-value.js'
 
 const logger = core.logger.child({ module: 'cache', scope: 'redis' })
@@ -452,9 +452,10 @@ export function createRedisProvider(): CacheProvider {
 
   const kv: KvOperations = {
     async compareAndSwap(key, expected, value, options) {
+      const checked = validateSwapOptions(options)
+      if (!checked.success)
+        return checked
       return wrapOperation(async () => {
-        if ((options?.px !== undefined && (!Number.isSafeInteger(options.px) || options.px <= 0)) || (options?.px !== undefined && options.keepTtl))
-          throw new TypeError('Invalid compare-and-swap expiry')
         return isRedisOne(await client!.eval(COMPARE_AND_SWAP_SCRIPT, 1, key, expected === undefined
           ? 'missing'
           : 'value', expected === undefined
@@ -463,11 +464,11 @@ export function createRedisProvider(): CacheProvider {
           ? 'delete'
           : 'value', value === undefined
           ? ''
-          : serializeCacheValue(value), options?.keepTtl
+          : serializeCacheValue(value), checked.data.keepTtl
           ? 'keep'
-          : options?.px !== undefined
+          : checked.data.expiry
             ? 'px'
-            : 'none', options?.px ?? 0))
+            : 'none', checked.data.expiry?.[1] ?? 0))
       })
     },
     async get<T = CacheValue>(key: string): Promise<HaiResult<T | null>> {

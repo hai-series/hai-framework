@@ -1,6 +1,6 @@
 /** CAS 的未命中、并发、TTL 和空值契约在 Memory/Redis 一致。 */
 import { expect, it } from 'vitest'
-import { cache } from '../src/index.js'
+import { cache, HaiCacheError } from '../src/index.js'
 import { defineCacheSuite, memoryEnv, redisEnv } from './helpers/cache-test-suite.js'
 
 function tests() {
@@ -47,9 +47,15 @@ function tests() {
       { px: 0 },
       { px: -1 },
       { px: 1.5 },
+      { px: Number.MAX_SAFE_INTEGER },
       { px: 1, keepTtl: true },
     ]) {
-      expect((await cache.kv.compareAndSwap('cas:ttl', 'second', 'invalid', options)).success).toBe(false)
+      expect(await cache.kv.compareAndSwap('cas:ttl', 'second', 'invalid', options)).toMatchObject({
+        success: false,
+        error: { code: HaiCacheError.INVALID_SET_OPTIONS.code },
+      })
+      const remaining = await cache.kv.ttl('cas:ttl')
+      expect(remaining.success && remaining.data).toBeGreaterThan(0)
       expect(await cache.kv.get('cas:ttl')).toEqual({ success: true, data: 'second' })
     }
   })

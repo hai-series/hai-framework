@@ -95,6 +95,15 @@ describe('cache.init', () => {
       }
     })
 
+    it('非法替换配置保留旧缓存与已有数据', async () => {
+      expect((await cache.kv.set('before', 'v1')).success).toBe(true)
+      expect(await cache.init({ type: 'redis', port: -1 })).toMatchObject({
+        success: false,
+        error: { code: HaiCacheError.CONFIG_ERROR.code },
+      })
+      expect(await cache.kv.get('before')).toMatchObject({ success: true, data: 'v1' })
+    })
+
     it('memory: 重复 init 应先关闭再重新初始化', async () => {
       await cache.kv.set('before', 'v1')
       const initResult = await cache.init({ type: 'memory' })

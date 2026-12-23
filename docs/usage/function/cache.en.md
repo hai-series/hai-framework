@@ -83,6 +83,8 @@ Choose a backend at startup, use it after its health check, and close dependent 
 | `cache.config` | Read the current redacted config | Read-only property; no arguments | `CacheConfig \| null` | `cache.config` |
 | `cache.isInitialized` | Check whether cache operations are available | Read-only property; no arguments | `boolean` | `cache.isInitialized` |
 
+Configuration and shared backend requirements are checked before replacement. A failed check leaves the current instance available. Call `cache.close()` to retire it immediately. Handle connection failures separately.
+
 #### Scenario: Connect and close
 
 ```ts
@@ -145,6 +147,8 @@ Use business keys for serializable values. Compare and swap prevents replacing a
 | `cache.kv.decrBy(key, decrement)` | Decrement by a given amount | `key: string` Required logical cache key. `decrement: number` Amount to subtract | `number` | `await cache.kv.decrBy('stock', 2)` |
 | `cache.kv.keys(pattern)` | List keys matching a pattern | `pattern: string` Glob pattern for logical key names | `string[]` | `await cache.kv.keys('u:*')` |
 | `cache.kv.scan(cursor, options?)` | Scan matching keys in batches | `cursor` starts at `"0"` and then uses the previous page cursor. `options.match` is a key glob (all keys by default). `count` is a positive safe integer (default 10, a work hint in Redis) | `[string, string[]]` | `await cache.kv.scan('0', { match: 'u:*', count: 100 })` |
+
+Conditional replacement accepts only `px` and `keepTtl`. Choose a new expiry or keep the old one. Both `px` and the resulting absolute millisecond timestamp must be positive safe integers. `INVALID_SET_OPTIONS` leaves the value and expiry unchanged.
 
 <a id="cache-kv-options"></a>
 

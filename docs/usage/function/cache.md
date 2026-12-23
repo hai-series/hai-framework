@@ -90,6 +90,8 @@ finally {
 | `cache.config` | 读取当前脱敏配置 | 只读属性，无参数 | `CacheConfig \| null` | `cache.config` |
 | `cache.isInitialized` | 检查缓存能否接收操作 | 只读属性，无参数 | `boolean` | `cache.isInitialized` |
 
+替换配置前会校验配置和共享存储要求。预检失败时原实例仍可用。若要立即停用旧实例，显式调用 `cache.close()`。新连接故障仍需单独处理。
+
 #### 场景：连接与关闭
 
 ```ts
@@ -158,6 +160,8 @@ Redis 的 QUIT 失败后会强制 disconnect；只有实际释放成功才报告
 | `cache.kv.decrBy(key, decrement)` | 按减量减少计数 | `key: string` 必填逻辑缓存键。`decrement: number` 扣减量 | `number` | `await cache.kv.decrBy('stock', 2)` |
 | `cache.kv.keys(pattern)` | 列出符合模式的键 | `pattern: string` 匹配逻辑键名的 glob 模式 | `string[]` | `await cache.kv.keys('u:*')` |
 | `cache.kv.scan(cursor, options?)` | 分批扫描符合模式的键 | `cursor` 首页为 `"0"`，其后使用上一页游标；`options.match` 为键名 glob 模式（默认全部），`count` 为正安全整数（默认 10，Redis 作为工作量提示） | `[string, string[]]` | `await cache.kv.scan('0', { match: 'u:*', count: 100 })` |
+
+条件替换只接收 `px` 和 `keepTtl`，不能同时设置有效期限和保留原期限。`px` 为正安全整数，换算出的绝对毫秒时间也必须精确。参数无效返回 `INVALID_SET_OPTIONS`，保留旧值与期限。
 
 <a id="cache-kv-options"></a>
 
