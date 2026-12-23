@@ -224,9 +224,12 @@
                 onchange={event => setJson(field, event.currentTarget.value)}></textarea>
       {#if error === key}<small class='text-error' role='alert'>{m.ui_invalid()}</small>{/if}
     {:else if field.kind === 'number' || typeof value === 'number'}
-      <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' type='number' value={value} oninput={event => update(key, event.currentTarget.value === ''
-        ? undefined
-        : event.currentTarget.valueAsNumber)} />
+      {@const invalidStep = name === 'Range' && key === 'step' && typeof value === 'number' && (!Number.isFinite(value) || value <= 0)}
+      <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' aria-invalid={invalidStep || undefined}
+             type='number' value={value} oninput={event => update(key, event.currentTarget.value === ''
+               ? undefined
+               : event.currentTarget.valueAsNumber)} />
+      {#if invalidStep}<small class='text-error' role='alert'>{m.ui_invalid()}</small>{/if}
     {:else}
       <input class='input input-sm' aria-label={key} aria-describedby='{id}-{key}' value={String(value)} oninput={event => update(key, event.currentTarget.value)} />
     {/if}

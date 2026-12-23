@@ -507,5 +507,9 @@
   [data-preview$='Form'], [data-preview='FormLayout'], [data-preview='UserProfile'], [data-preview='Skeleton'] { width: min(100%, 26rem); }
   [data-preview='BottomNav'], [data-preview='AppBar'] { transform: translateZ(0); min-height: 6rem; width: 100%; }
   [data-preview='AuthPanel'] { width: min(100%, 24rem); }
+  [data-preview='Alert'], [data-preview='FileList'], [data-preview='FileUpload'],
+  [data-preview='TagInput'], [data-preview='Range'] { width: min(100%, 26rem); }
+  [data-preview='Steps'] { width: min(100%, 42rem); }
+  [data-preview='Steps'] :global(.steps) { width: 100%; }
   .demo-host :global(.min-h-screen) { min-height: 22rem; }
 </style>

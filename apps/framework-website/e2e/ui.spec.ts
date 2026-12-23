@@ -632,3 +632,55 @@ test('头像地址示例只记录回调，文件留在本地', async ({ page }) 
   await expect(page.getByText(/^1 · onavatarchange$/)).toBeVisible()
   expect(uploads).toEqual([])
 })
+
+test('Range 纠正无效步长后恢复刻度并保留演示', async ({ page }) => {
+  await page.goto('/ui/range/')
+  await page.locator('.presets').getByText('显示刻度', { exact: true }).click()
+  const slider = page.locator('[data-preview="Range"] input[type=range]')
+  const step = page.getByRole('spinbutton', { name: 'step', exact: true, includeHidden: true })
+  if (!await step.isVisible())
+    await page.locator('details:has(input[aria-label=step]) summary').first().click()
+  await expect(slider).toHaveAttribute('step', '10')
+  await step.fill('0')
+  await expect(step).toHaveAttribute('aria-invalid', 'true')
+  await expect(slider).toBeVisible()
+  await step.fill('5')
+  await expect(slider).toHaveAttribute('step', '5')
+  await expect(page.locator('[data-preview="Range"] span')).toHaveCount(21)
+  await expect(page.locator('.canvas [role=alert]')).toHaveCount(0)
+})
+
+test('窄屏长标签完整换行，触摸设备可操作文件列表', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+  })
+  try {
+    await page.goto('/ui/tag-input/')
+    const tags = page.locator('[data-preview=TagInput]')
+    const draft = tags.locator('input[type=text]')
+    const value = `Report-${'0123456789'.repeat(8)}`
+    await draft.fill(value)
+    await draft.press('Enter')
+    const tag = tags.locator('.badge').filter({ hasText: value })
+    await expect(tag).toBeVisible()
+    expect(await tag.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1)
+    expect(await tags.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+    await tag.getByRole('button').tap()
+    await expect(tag).toHaveCount(0)
+
+    await page.goto('/ui/file-list/')
+    const list = page.locator('[data-preview=FileList]')
+    const actions = list.getByRole('button')
+    await expect(actions).toHaveCount(3)
+    for (const action of await actions.all()) {
+      const box = await action.boundingBox()
+      expect(box?.width).toBeGreaterThanOrEqual(44)
+      expect(box?.height).toBeGreaterThanOrEqual(44)
+    }
+    expect(await list.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  finally {
+    await page.close()
+  }
+})

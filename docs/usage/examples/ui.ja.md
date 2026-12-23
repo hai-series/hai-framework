@@ -565,18 +565,20 @@
 
 #### TagInput
 
-注文のタグを編集します。入力して Enter を押すと追加し、タグの削除ボタンを押すと取り除きます。操作は `tags` に反映されます。
+注文のタグを編集します。入力して Enter を押すと追加し、タグの削除ボタンを押すと取り除きます。操作は `tags` に反映されます。 名前のあるフォーム項目では `FormData.getAll('tags')` で確定済みの値を取得できます。
 
 ![TagInput プレビュー](../images/ui-component-taginput.png)
 
 ```svelte
 <script lang='ts'>
-  import { TagInput } from '@h-ai/ui'
+  import { FormField, TagInput } from '@h-ai/ui'
 
   let tags = $state(['Priority', 'Gift wrap', 'Fragile'])
 </script>
 
-<TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+<FormField name='tags'>
+  <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+</FormField>
 ```
 
 <a id="components-overlays"></a>

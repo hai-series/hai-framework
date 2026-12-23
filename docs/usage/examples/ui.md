@@ -565,18 +565,20 @@
 
 #### TagInput
 
-编辑订单标签。输入文字后按 Enter 添加，点击标签上的移除按钮删除，`tags` 保持同步。
+编辑订单标签。输入文字后按 Enter 添加，点击标签上的移除按钮删除，`tags` 保持同步。 在命名的表单字段里用 `FormData.getAll('tags')` 读取已确认的值。
 
 ![TagInput 示例截图](../images/ui-component-taginput.png)
 
 ```svelte
 <script lang='ts'>
-  import { TagInput } from '@h-ai/ui'
+  import { FormField, TagInput } from '@h-ai/ui'
 
   let tags = $state(['Priority', 'Gift wrap', 'Fragile'])
 </script>
 
-<TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+<FormField name='tags'>
+  <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+</FormField>
 ```
 
 <a id="components-overlays"></a>

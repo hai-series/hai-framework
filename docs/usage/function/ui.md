@@ -64,12 +64,10 @@ pnpm add @h-ai/ui
 启用自动导入后可直接在模板中使用，无需逐个 import：
 
 ```svelte
-<!-- 无需 import { Button } from '@h-ai/ui' -->
-<!-- Render a primary submit-labelled button after the preprocessor injects the import. -->
 <Button variant='primary'>提交</Button>
 ```
 
-> 除 `toast`、类型导入与 `Range`（会和 DOM `Range` 构造器冲突）外，其余公开 Svelte 组件都可通过 `@h-ai/ui/auto-import` 自动注入。
+> `Range` 与 DOM 构造器同名，请显式导入。类型使用 `import type`。消息提示从 `@h-ai/ui/toast` 导入 `ui`，再调用 `ui.toast` 或 `ui.notifyError`。
 
 管理后台等只使用部分组件的页面，可直接使用公开组件目录入口；主题工具通过轻量 `@h-ai/ui/theme` 导入，避免主题消费加载根入口中的 AI、图表等组件。状态层的语言工具使用 `@h-ai/ui/i18n`，不加载组件与引导 CSS。组件路径以已安装版本的 exports 为准，不导入包内 `src/` 或 `dist/`。
 
@@ -198,6 +196,10 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 `<Progress value={67} step={10} striped showLabel />` 显示 60%，完成时显示 100%。`animated` 启用移动条纹，并尊重系统的减少动效设置。
 
 `<FormField name="email"><Input /></FormField>` 提交时使用 `email`。内部框架控件显式传入的 `name` 优先。原生元素需自己设置 `name`。
+
+`Radio` 和 `Rating` 提交选中值。例如选中 `xs` 和 3 星后，按控件名读取的结果是 `"xs"` 和 `"3"`。`CronExpressionBuilder` 禁用时不提交。把 `TagInput` 放入 `<FormField name="tags">`，用 `new FormData(form).getAll('tags')` 读取已确认的标签。草稿不参与提交，达到数量上限时仍可读到所有标签。
+
+`Range.step` 应为有限正数。无效时滑块采用步长 1 并隐藏刻度。超过 101 个刻度时，滑块仍按原步长移动，只隐藏刻度。
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
@@ -871,10 +873,6 @@ const accepted = await ui.messageBox.confirm({
 
 若收到 `bindingRequired`，面板显示同名账号的本地密码输入框。提交时由 `actions.bindExternal` 完成验证，成功后再触发登录回调。 [外部登录和同名绑定](iam.md#external-login)
 
-#### 场景：把公开策略和认证动作接入页面
-
-下文给出实际输入及页面变化。表格中的数据和回调由应用按公开 Props 提供；组件不会隐式加载业务数据。
-
 <a id="配置驱动认证页面"></a>
 
 #### 场景：配置驱动认证页面
@@ -1007,13 +1005,12 @@ AuthPanel 在 config.captcha.enabled 时通过 actions.createCaptcha 自动生�
 
 #### 场景：选择文件并交给上传服务
 
-表格的 files 来自已授权文件列表，upload/uploadImage 是应用上传服务。上传回调输入浏览器 File 及取消/进度选项，输出 { url?, response? }；图片/头像要返回可显示 URL。失败应拒绝 Promise，组件保留可重试的选择。具体上传往返见 [Storage 浏览器示例](storage.md#browser-files)。
+`FileUpload` 通过 `onchange` 提供所选文件列表。文件选择器不会以外层字段名提交空文件。宿主提供 `uploadHandler(file, { signal, onProgress })`，将取消信号传给实际请求，并返回 `{ url?, response? }`。图片和头像需要能显示的 `url`。未传处理器时文件仅保留在选择列表中，图片和头像仅在本地预览。[浏览器上传示例](storage.md#browser-files)
 
-传输失败后可以重试，超过大小或类型限制的文件不能重试。清空列表、移除文件或卸载时，组件会移除相应的排队请求，并向正在进行的上传发出取消信号。图片和头像只采用未取消的当前请求结果。
+传输失败或处理器自行取消时，`FileUpload` 允许重试。大小或类型校验不通过时需重新选择。清空列表、移除文件或卸载组件会取消相应的排队和在途请求。图片和头像只采用当前有效请求的结果。
 
-#### 场景：Storage 存储
+如果传输成功后 `onupload` 抛错，文件仍显示上传成功，`onerror` 会收到后续处理失败的提示。应用可用已返回的结果重试业务操作，无需再传文件。
 
-上传组件不内置 presign、请求头或 PUT/POST 协议。应用层通过 `uploadHandler(file, { signal, onProgress })` 调用自己的 service，并返回 `{ url?, response? }`；图片和头像上传需要返回可展示的 `url`。未提供 handler 时，`FileUpload` 只选择文件，图片/头像组件只生成本地预览。
 #### 场景：输入约束与 HTTP 能力
 
 对象键、上传能力、批量删除及预签名地址的共同规则见[存储 API 能力](./storage.md#存储输入约束与跨端能力)。
@@ -1306,10 +1303,6 @@ const preview = result.success ? result.data.document : null
 #### 接口清单
 
 [ArtifactWorkspace](https://framework.hai-infra.com/ui/artifact-workspace/) · [ToolWorkspace](https://framework.hai-infra.com/ui/tool-workspace/)
-
-#### 场景：运行工具并继续编辑产物
-
-下文给出实际输入及页面变化。表格中的数据和回调由应用按公开 Props 提供；组件不会隐式加载业务数据。
 
 <a id="工具与产物工作台"></a>
 
@@ -1620,10 +1613,6 @@ await controller.load()
 #### 接口清单
 
 [CodeWorkspace](https://framework.hai-infra.com/ui/code-workspace/)
-
-#### 场景：浏览文件并查看代码
-
-下文给出实际输入及页面变化。表格中的数据和回调由应用按公开 Props 提供；组件不会隐式加载业务数据。
 
 <a id="代码工作区"></a>
 

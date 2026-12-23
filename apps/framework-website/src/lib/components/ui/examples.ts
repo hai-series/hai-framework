@@ -59,10 +59,15 @@ export function exampleValues(name: string): Values {
       label: m.ui_status(),
     },
   ]
+  const descriptions = [
+    description,
+    m.ui_release_text(),
+    m.ui_team_text(),
+  ]
   const entries = labels.map((label, i) => ({
     id: String(i),
     title: label,
-    description,
+    description: descriptions[i],
     time: `10:0${i}`,
   }))
   const markdown = `# ${title}\n\n${description}\n\n${labels.map(label => `- ${label}`).join('\n')}`
@@ -152,7 +157,20 @@ export function exampleValues(name: string): Values {
       active: '0',
     },
     Steps: {
-      items: entries.map(({ title, description }) => ({ title, description })),
+      items: [
+        {
+          title: m.ui_design(),
+          description: m.ui_step_design(),
+        },
+        {
+          title: m.ui_release(),
+          description: m.ui_step_release(),
+        },
+        {
+          title: m.ui_team(),
+          description: m.ui_step_team(),
+        },
+      ],
       current: 1,
       clickable: true,
     },

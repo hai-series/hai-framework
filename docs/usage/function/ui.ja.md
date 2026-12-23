@@ -63,6 +63,8 @@ pnpm add @h-ai/ui
 <Button variant='primary'>プレビュー</Button>
 ```
 
+> `Range` は DOM のコンストラクターと同名なので明示的にインポートします。型には `import type` を使います。通知には `@h-ai/ui/toast` から `ui` をインポートして `ui.toast` または `ui.notifyError` を使います。
+
 ```ts
 import { Card } from '@h-ai/ui/components/compounds/index'
 import { Button } from '@h-ai/ui/components/primitives/index'
@@ -172,6 +174,10 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 
 `<FormField name="email"><Input /></FormField>` の送信名は `email` です。内側の UI コントロールで指定した `name` が優先されます。ネイティブ要素には直接 `name` を指定してください。
 
+`Radio` と `Rating` は選択した値を送信します。サイズ `xs` と星 3 つを選ぶと、各項目の値は `"xs"` と `"3"` になります。無効な `CronExpressionBuilder` は送信対象外です。`TagInput` を `<FormField name="tags">` に入れ、`new FormData(form).getAll('tags')` で確定したタグを読み取ります。入力途中の文字は送信せず、上限に達した後も全件取得できます。
+
+`Range.step` には有限の正数を指定します。無効な値のときは刻み幅を 1 にして目盛りを隠します。目盛りが 101 個を超えるときは指定した刻み幅を保ち、目盛りだけを隠します。
+
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ui.normalizeScheduleInputConfig(value)` | 調度スキーマを判定 | `value` は `x-hai-input` の値です。`kind: 'schedule'`、有効な IANA `timezone`、`precision: 'minute'` を指定します。`allowCron` は省略できます。 | 正規化した `ScheduleInputConfig`。無効な値は `undefined` | `ui.normalizeScheduleInputConfig(rawMetadata)` |
@@ -216,8 +222,6 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 Done を選ぶと `done` が表示されます。Archived は選択不可で、`status` は変化しません。
 
 #### 利用例：二つの入力で同じ日付を選ぶ
-
-値をページの状態に保存し、バインディングで更新します。検証後の送信はアプリのコールバックが処理します。
 
 ```svelte
 <script lang='ts'>
@@ -323,8 +327,6 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 [Modal](https://framework.hai-infra.com/ui/ja/modal/) · [Drawer](https://framework.hai-infra.com/ui/ja/drawer/) · [Confirm](https://framework.hai-infra.com/ui/ja/confirm/) · [Popover](https://framework.hai-infra.com/ui/ja/popover/) · [Dropdown](https://framework.hai-infra.com/ui/ja/dropdown/) · [Tooltip](https://framework.hai-infra.com/ui/ja/tooltip/)
 
 #### 利用例：注文詳細を開いて閉じる
-
-open 状態でダイアログ、ドロワー、確認操作を制御し、ページのボタンにメニューやヒントを付けます。
 
 ```svelte
 <script lang='ts'>
@@ -517,8 +519,6 @@ ORD-42 を選び、表の見出しで現在のページの残りの行を選び�
 
 #### 利用例：記録を表示してページを切り替える
 
-読み込み済みの記録と列定義を渡します。ページ、並び順、タブの変更時はアプリのコールバックが必要なデータを読み込みます。
-
 ```svelte
 <script lang='ts'>
   import { Button, Input, Modal } from '@h-ai/ui'
@@ -560,8 +560,6 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 [SettingsModal](https://framework.hai-infra.com/ui/ja/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/ja/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/ja/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/ja/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/ja/table-toolbar/)
 
 #### 利用例：絞り込みと一覧をワークスペースに配置する
-
-見出し、操作、内容をワークスペースに配置し、検索条件はページの状態として保持します。
 
 ```svelte
 <script lang='ts'>
@@ -668,8 +666,6 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 
 #### 利用例：操作結果を表示して通知を管理する
 
-操作結果、エラー、確認を共通の表示領域に渡します。返された ID で個別の通知を削除できます。
-
 ```svelte
 <script>
   import { ToastContainer, ui } from '@h-ai/ui'
@@ -759,8 +755,6 @@ OAuth2 のみでもログイン失敗を通知します。複数方式の場合�
 `bindingRequired` が返ると同名アカウントのパスワード入力欄を表示します。`actions.bindExternal` の成功後にログイン完了を通知します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
 
 #### 利用例：公開ポリシーと認証処理をページに接続する
-
-フォームは資格情報を集め、ホストの認証処理を呼び出します。公開ポリシーで選択肢を表示し、サーバーで認証します。
 
 ```svelte
 <!-- actions 为 Kit/API client 的标准认证动作；policy 为 IAM 公开再认证策略。 -->
@@ -858,9 +852,11 @@ agreements:
 
 #### 利用例：ファイルを選んでアップロード処理に渡す
 
-ファイル選択後に uploadHandler を呼び、画像部品は成功時に URL を更新します。保存先はアプリが管理します。
+`FileUpload` では `onchange` で選択済みのファイルを受け取ります。フォームに空のファイルは送信されません。`uploadHandler(file, { signal, onProgress })` から実際のリクエストに `signal` を渡し、`{ url?, response? }` を返します。画像とアバターには表示可能な `url` が必要です。ハンドラーを省略するとファイルは選択のみとなり、画像はローカルでプレビューされます。[ブラウザーからのアップロード例](storage.ja.md#browser-files)
 
-転送に失敗したファイルは再試行できます。サイズや種類の検証に失敗したファイルは再試行できません。一覧の消去、ファイルの削除、コンポーネントのアンマウントで該当する待機中の項目を取り除き、処理中のアップロードに取消シグナルを送ります。画像とアバターは、取り消されていない最新リクエストの結果を反映します。
+転送の失敗やハンドラーによる中断後は `FileUpload` で再試行できます。サイズや形式が合わない場合は選び直してください。一覧の消去、項目の削除、アンマウント時に該当する待機中と実行中のリクエストを取り消します。画像とアバターは最新の有効な結果だけを反映します。
+
+転送完了後に `onupload` が失敗してもアップロード済みの状態は維持され、`onerror` に後続処理の失敗が通知されます。保存済みの結果を使ってアプリ側の処理だけを再試行できます。
 
 <a id="file-preview"></a>
 
@@ -954,8 +950,6 @@ const markdown = ui.resolveDocumentMarkdownContent('const count = 42', 'code', '
 単一行の `json` コードブロックは表示とコピーの際に 2 スペースでインデントします。入力が 65,536 UTF-16 コード単位、ネストが 64 階層、整形後が 262,144 コード単位のいずれかを超える場合や、整形でリテラルやキーが変わる場合は原文を保持します。長いコード行は折り返します。`codeBlocks`、ソースタブ、実行、書き換え位置の特定には常に原文を使います。
 
 #### 利用例：文書を解析してプレビューする
-
-テキスト、Markdown、表、文書データを表示し、必要に応じて編集、ダウンロード、引用操作に接続します。
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -1133,8 +1127,6 @@ const preview = result.success ? result.data.document : null
 
 #### 利用例：ツールを実行して成果物を編集する
 
-ホストがツール一覧、送信処理、アクセス可能な成果物を渡し、ワークスペースが進行状況と結果を表示します。
-
 ```svelte
 <script lang="ts">
   import { ArtifactWorkspace, type ArtifactDocument, type ArtifactSaveRequest, type ArtifactSaveResponse } from '@h-ai/ui/components/scenes/tools/index'
@@ -1199,8 +1191,6 @@ const acceptedSubmission: ToolRun = {
 [Chart](https://framework.hai-infra.com/ui/ja/chart/) · [DashboardGrid](https://framework.hai-infra.com/ui/ja/dashboard-grid/) · [MetricCard](https://framework.hai-infra.com/ui/ja/metric-card/) · [ReportCard](https://framework.hai-infra.com/ui/ja/report-card/)
 
 #### 利用例：業務データをグラフと指標で表示する
-
-グラフにはデータと項目を渡し、指標カードには計算済みの値を渡します。部品が業務サービスを検索することはありません。
 
 ```svelte
 <script lang='ts'>
@@ -1315,8 +1305,6 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 条件の編集中は検索せず、検索／Enter で確定します。ページ・並べ替えは確定済み条件を使い、最新の応答だけを反映します。初回失敗は再試行を表示し、更新失敗では既存データを保持します。空表示は loaded かつ total=0 の時だけです。
 
-リソース定義で検索、作成、更新、削除を接続し、コントローラーで読み込み、移動、編集状態を管理します。
-
 ```svelte
 <script lang='ts'>
   import { CrudPage, ui } from '@h-ai/ui'
@@ -1390,8 +1378,6 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 #### 利用例：ファイルとコードを閲覧する
 
-ファイル一覧と必要時の読み込み処理でコードを表示します。アクセス権と書き込みはホストが管理します。
-
 ```svelte
 <script lang='ts'>
   import type { CodeWorkspaceSource } from '@h-ai/ui/components/scenes/code/index'
@@ -1425,8 +1411,6 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 | `ui.resolveGuideText(text?)` | 固定値または遅延翻訳の案内文を取得 | 任意の `text` は表示する文字列、または現在の言語の翻訳を取得する関数です。 | `string` | `ui.resolveGuideText(() => m.help())` |
 
 #### 利用例：ガイドを開始してヘルプ記事を開く
-
-手順、対象、記事をアプリで定義し、コントローラーで開始、次の手順、終了、完了記録を管理します。
 
 ```svelte
 <script lang='ts'>
@@ -1495,8 +1479,6 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 | `ui.getSavedTheme(fallbackTheme?)` | 保存されたテーマ設定を取得 | `fallbackTheme` は有効な設定を読み取れない場合に返すテーマで、既定は `light` です。 | `theme ID string` | `ui.getSavedTheme("light")` |
 
 #### 利用例：設定を読み込んでテーマを切り替える
-
-最初の表示前に信頼済みの既定テーマを適用し、ページの選択部品で設定を読み取り、更新します。
 
 共有スタイルの `@h-ai/ui/styles/theme.css` には、半透明の面を使った明るいテーマ `liquid-glass` が含まれます。ダイアログやドロワーは背後のレイヤーをぼかし、メニューは重なる領域だけをぼかします。前面のコンテンツはくっきりと表示され、縁では光が屈折します。コントロールのハイライトはマウスに追従し、モーションを減らす設定では静止します。テーマセレクターで「リキッドガラス」を選ぶと、再読み込み後も選択が維持されます。UI のある CLI プロジェクトでは、標準でリキッドガラスを選べます。Fullstack プロジェクトで `fullstack.theme.themes` を明示的に設定する場合は、一覧に `liquid-glass` を追加してください。`ThemeSelector` の `themeIds` で組み込みテーマの候補を絞り込めます。省略するとすべての組み込みテーマを表示します。
 
@@ -1623,8 +1605,6 @@ import { DEFAULT_LOCALE, DEFAULT_LOCALES, ui } from '@h-ai/ui/i18n'
 | `ui.getProgressVariantClass(variant)` | 進捗表示の配色クラスを取得 | `variant` は CSS クラスに変換する表示状態です。 | `string class name` | `ui.getProgressVariantClass("primary")` |
 
 #### 利用例：スタイルを組み立てて診断番号をコピーする
-
-クラス名、画面用 ID、端末別スタイルを作ります。クリップボードと portal は対応するブラウザー機能を使います。
 
 ```ts
 import { ui } from '@h-ai/ui'

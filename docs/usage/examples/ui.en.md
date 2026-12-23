@@ -565,18 +565,20 @@ Capture a date and time for a scheduled task. The default zone is Beijing time; 
 
 #### TagInput
 
-Edit order labels. Press Enter to add typed text, or use a tag's remove button to delete it. Both actions update `tags`.
+Edit order labels. Press Enter to add typed text, or use a tag's remove button to delete it. Both actions update `tags`. In a named field, read confirmed values with `FormData.getAll('tags')`.
 
 ![TagInput Preview](../images/ui-component-taginput.png)
 
 ```svelte
 <script lang='ts'>
-  import { TagInput } from '@h-ai/ui'
+  import { FormField, TagInput } from '@h-ai/ui'
 
   let tags = $state(['Priority', 'Gift wrap', 'Fragile'])
 </script>
 
-<TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+<FormField name='tags'>
+  <TagInput bind:tags maxTags={5} placeholder='Type a label and press Enter' />
+</FormField>
 ```
 
 <a id="components-overlays"></a>

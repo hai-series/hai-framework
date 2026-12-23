@@ -61,6 +61,8 @@ With the auto-import plugin configured, a component used in a template can be im
 <Button variant='primary'>Preview</Button>
 ```
 
+> Import `Range` explicitly because its name matches a DOM constructor. Use `import type` for types. For notifications, import `ui` from `@h-ai/ui/toast` and use `ui.toast` or `ui.notifyError`.
+
 ```ts
 import { Card } from '@h-ai/ui/components/compounds/index'
 import { Button } from '@h-ai/ui/components/primitives/index'
@@ -168,6 +170,10 @@ Without an image, `Avatar` shows `placeholder` or falls back to initials. Use `r
 
 `<FormField name="email"><Input /></FormField>` submits under `email`. A nested UI control can override this with its own `name`. Set `name` directly on native elements.
 
+`Radio` and `Rating` submit the selected value. Choosing `xs` and three stars gives `"xs"` and `"3"` under their respective field names. A disabled `CronExpressionBuilder` omits its field. Wrap `TagInput` in `<FormField name="tags">` and use `new FormData(form).getAll('tags')` to read confirmed tags. Draft text is excluded and reaching the tag limit preserves all values.
+
+Set `Range.step` to a finite positive number. Invalid steps fall back to 1 and hide the ticks. Above 101 ticks, the slider hides the ticks while keeping the requested step.
+
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `ui.normalizeScheduleInputConfig(value)` | Recognize schedule schema metadata | `value` is the `x-hai-input` value. It needs `kind: 'schedule'`, a valid IANA `timezone`, and `precision: 'minute'`. `allowCron` is optional. | Normalized `ScheduleInputConfig` or `undefined` for invalid input | `ui.normalizeScheduleInputConfig(rawMetadata)` |
@@ -212,8 +218,6 @@ In the [credentials console](credential.en.md#console-keys), set `max` to the co
 Selecting Done displays `done`. Archived is disabled and leaves `status` unchanged.
 
 #### Scenario: Select the same date in two controls
-
-Keep field values in page state and update them through bindings. The application handles validated submissions.
 
 ```svelte
 <script lang='ts'>
@@ -319,8 +323,6 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 [Modal](https://framework.hai-infra.com/ui/en/modal/) · [Drawer](https://framework.hai-infra.com/ui/en/drawer/) · [Confirm](https://framework.hai-infra.com/ui/en/confirm/) · [Popover](https://framework.hai-infra.com/ui/en/popover/) · [Dropdown](https://framework.hai-infra.com/ui/en/dropdown/) · [Tooltip](https://framework.hai-infra.com/ui/en/tooltip/)
 
 #### Scenario: Open and close order details
-
-Control dialogs, drawers and confirmation with open state; attach menus and hints to page controls.
 
 ```svelte
 <script lang='ts'>
@@ -513,8 +515,6 @@ The table starts with Bex, Ada. Clicking Name once reorders it to Ada, Bex. Ther
 
 #### Scenario: Display records and handle pagination
 
-Pass loaded records and column definitions. Application callbacks load data when the user changes pages, sort order or tabs.
-
 ```svelte
 <script lang='ts'>
   import { Button, Input, Modal } from '@h-ai/ui'
@@ -556,8 +556,6 @@ Arrange headings, actions and content in a workspace while retaining query field
 [SettingsModal](https://framework.hai-infra.com/ui/en/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/en/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/en/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/en/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/en/table-toolbar/)
 
 #### Scenario: Combine filters and records in a workspace
-
-Arrange headings, actions and content in a workspace while retaining query fields in page state.
 
 ```svelte
 <script lang='ts'>
@@ -664,8 +662,6 @@ Send results, errors and confirmation to shared hosts; use returned IDs to remov
 
 #### Scenario: Show results and manage notification lifetime
 
-Send results, errors and confirmation to shared hosts; use returned IDs to remove individual notifications.
-
 ```svelte
 <script>
   import { ToastContainer, ui } from '@h-ai/ui'
@@ -755,8 +751,6 @@ Pass [public IAM settings](../data/iam.en.md#response-public-config) and [API Cl
 When `bindingRequired` is present, the panel asks for the existing account’s local password. It calls `actions.bindExternal` before reporting successful sign-in. [External sign-in and linking](iam.en.md#external-login)
 
 #### Scenario: Connect public policy and authentication actions
-
-Forms collect credentials and call host authentication actions. Public policy controls available choices; the server verifies access.
 
 ```svelte
 <!-- actions 为 Kit/API client 的标准认证动作；policy 为 IAM 公开再认证策略。 -->
@@ -854,9 +848,11 @@ Call uploadHandler after selection; image controls update their URL on success. 
 
 #### Scenario: Choose files and call an upload service
 
-Call uploadHandler after selection; image controls update their URL on success. The application owns file storage.
+Read selected files from `FileUpload.onchange`. The picker omits the empty file field from native form submissions. Supply `uploadHandler(file, { signal, onProgress })`, pass the signal to the request, and return `{ url?, response? }`. Images and avatars require a displayable `url`. Without a handler, files stay in the selection list and images use local previews. [Browser upload example](storage.en.md#browser-files)
 
-A failed transfer can be retried. Size or type validation failures prevent retry. Clearing the list, removing a file or unmounting discards the corresponding queued uploads and signals cancellation to active handlers. Image and avatar controls accept results only from the current, uncanceled request.
+`FileUpload` allows a retry after a failed transfer or cancellation by the handler. Size and type errors require a new selection. Clearing the list, removing a file or unmounting cancels the affected queued and active requests. Images and avatars use only the latest active result.
+
+If `onupload` fails after transfer, the item stays uploaded and `onerror` reports the follow-up failure. Retry the application step using the existing upload result.
 
 <a id="file-preview"></a>
 
@@ -948,8 +944,6 @@ Both parsers accept optional `options`. Override only the fields you need.
 Single-line `json` blocks use two-space indentation for display and copying. The original text is kept if the input exceeds 65,536 UTF-16 code units, nesting exceeds 64 levels, the formatted output exceeds 262,144 code units, or formatting would change literals or keys. Long code lines wrap. The `codeBlocks` array, source tab, execution and rewrite mapping always use the original text.
 
 #### Scenario: Parse and preview document content
-
-Pass text, Markdown, tables or document data to viewers and connect editing, downloads and citation actions.
 
 ```ts
 import { ui } from '@h-ai/ui'
@@ -1127,8 +1121,6 @@ While a save is pending, the user can apply an existing rewrite. The response ad
 
 #### Scenario: Run tools and continue editing artifacts
 
-The host supplies tool catalogs, submission callbacks and accessible artifacts; the workspace displays progress and results.
-
 ```svelte
 <script lang="ts">
   import { ArtifactWorkspace, type ArtifactDocument, type ArtifactSaveRequest, type ArtifactSaveResponse } from '@h-ai/ui/components/scenes/tools/index'
@@ -1193,8 +1185,6 @@ Charts consume supplied data and fields; metric cards display computed values wi
 [Chart](https://framework.hai-infra.com/ui/en/chart/) · [DashboardGrid](https://framework.hai-infra.com/ui/en/dashboard-grid/) · [MetricCard](https://framework.hai-infra.com/ui/en/metric-card/) · [ReportCard](https://framework.hai-infra.com/ui/en/report-card/)
 
 #### Scenario: Display records as charts and metrics
-
-Charts consume supplied data and fields; metric cards display computed values without querying business services.
 
 ```svelte
 <script lang='ts'>
@@ -1309,8 +1299,6 @@ The table view in `CrudPage` remembers settings by `crud.resource.name` by defau
 
 Editing filters alone does not query; submit with Search/Enter. Paging and sorting use committed filters. Only the latest response can update the controller. Initial failure shows retry; refresh failure retains old data by default. Empty state requires loaded and total=0.
 
-Resource definitions connect list, create, update and delete callbacks; controllers manage loading, navigation and editing.
-
 ```svelte
 <script lang='ts'>
   import { CrudPage, ui } from '@h-ai/ui'
@@ -1384,8 +1372,6 @@ Display source with a file list and lazy read callback. The host controls file a
 
 #### Scenario: Browse files and inspect code
 
-Display source with a file list and lazy read callback. The host controls file access and writes.
-
 ```svelte
 <script lang='ts'>
   import type { CodeWorkspaceSource } from '@h-ai/ui/components/scenes/code/index'
@@ -1419,8 +1405,6 @@ Define tour steps, targets and articles; the controller starts, advances and end
 | `ui.resolveGuideText(text?)` | Resolve static or deferred guide text | Optional `text` is display text or a callback that reads the translation for the current locale. | `string` | `ui.resolveGuideText(() => m.help())` |
 
 #### Scenario: Start a tour and open help articles
-
-Define tour steps, targets and articles; the controller starts, advances and ends tours and records completion.
 
 ```svelte
 <script lang='ts'>
@@ -1489,8 +1473,6 @@ Apply a trusted default before first paint, then let theme controls read and upd
 | `ui.getSavedTheme(fallbackTheme?)` | Read the saved theme preference | `fallbackTheme` is the theme returned when no valid preference can be read. It defaults to `light`. | `theme ID string` | `ui.getSavedTheme("light")` |
 
 #### Scenario: Read preferences and change theme
-
-Apply a trusted default before first paint, then let theme controls read and update browser preferences.
 
 The shared `@h-ai/ui/styles/theme.css` includes `liquid-glass`, a light theme with translucent surfaces. Dialogs and drawers soften the layer beneath them, and menus soften the area they cover. Foreground content stays sharp, with refraction at the edges. Highlights follow the mouse over controls and stay still with reduced motion enabled. Choose “Liquid glass” in the theme selector to keep using it after a reload. CLI projects with a UI offer Liquid glass by default. If a Fullstack project explicitly sets `fullstack.theme.themes`, include `liquid-glass` in that list to make it selectable. Pass `themeIds` to `ThemeSelector` to limit the built-in choices. Omit the prop to show every built-in theme.
 
@@ -1617,8 +1599,6 @@ Compose class names, create UI IDs and select platform styles. Clipboard and por
 | `ui.getProgressVariantClass(variant)` | Get progress color classes | `variant` is the visual state to turn into a CSS class. | `string class name` | `ui.getProgressVariantClass("primary")` |
 
 #### Scenario: Compose styles and copy a diagnostic ID
-
-Compose class names, create UI IDs and select platform styles. Clipboard and portal operations require browser capabilities.
 
 ```ts
 import { ui } from '@h-ai/ui'
