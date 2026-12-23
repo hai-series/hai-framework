@@ -166,6 +166,12 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 
 [Button](https://framework.hai-infra.com/ui/ja/button/) · [IconButton](https://framework.hai-infra.com/ui/ja/icon-button/) · [BareButton](https://framework.hai-infra.com/ui/ja/bare-button/) · [Input](https://framework.hai-infra.com/ui/ja/input/) · [BareInput](https://framework.hai-infra.com/ui/ja/bare-input/) · [Textarea](https://framework.hai-infra.com/ui/ja/textarea/) · [Select](https://framework.hai-infra.com/ui/ja/select/) · [Checkbox](https://framework.hai-infra.com/ui/ja/checkbox/) · [Switch](https://framework.hai-infra.com/ui/ja/switch/) · [Radio](https://framework.hai-infra.com/ui/ja/radio/) · [ToggleCheckbox](https://framework.hai-infra.com/ui/ja/toggle-checkbox/) · [ToggleInput](https://framework.hai-infra.com/ui/ja/toggle-input/) · [ToggleRadio](https://framework.hai-infra.com/ui/ja/toggle-radio/) · [Range](https://framework.hai-infra.com/ui/ja/range/) · [Rating](https://framework.hai-infra.com/ui/ja/rating/) · [Badge](https://framework.hai-infra.com/ui/ja/badge/) · [Avatar](https://framework.hai-infra.com/ui/ja/avatar/) · [Tag](https://framework.hai-infra.com/ui/ja/tag/) · [Spinner](https://framework.hai-infra.com/ui/ja/spinner/) · [Progress](https://framework.hai-infra.com/ui/ja/progress/) · [Form](https://framework.hai-infra.com/ui/ja/form/) · [FormField](https://framework.hai-infra.com/ui/ja/form-field/) · [FormLayout](https://framework.hai-infra.com/ui/ja/form-layout/) · [TagInput](https://framework.hai-infra.com/ui/ja/tag-input/) · [Combobox](https://framework.hai-infra.com/ui/ja/combobox/) · [Calendar](https://framework.hai-infra.com/ui/ja/calendar/) · [DatePicker](https://framework.hai-infra.com/ui/ja/date-picker/) · [ScheduleInput](https://framework.hai-infra.com/ui/ja/schedule-input/) · [CronExpressionBuilder](https://framework.hai-infra.com/ui/ja/cron-expression-builder/)
 
+`Avatar` は画像がない場合に `placeholder` を表示し、省略時はイニシャルを使います。`ring` で枠を表示します。`Breadcrumb` では `separator="/"` で既定の矢印を変更できます。
+
+`<Progress value={67} step={10} striped showLabel />` の表示は 60% で、完了時には 100% になります。`animated` でストライプが動きます。システムの動きを減らす設定にも従います。
+
+`<FormField name="email"><Input /></FormField>` の送信名は `email` です。内側の UI コントロールで指定した `name` が優先されます。ネイティブ要素には直接 `name` を指定してください。
+
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
 | `ui.normalizeScheduleInputConfig(value)` | 調度スキーマを判定 | `value` は `x-hai-input` の値です。`kind: 'schedule'`、有効な IANA `timezone`、`precision: 'minute'` を指定します。`allowCron` は省略できます。 | 正規化した `ScheduleInputConfig`。無効な値は `undefined` | `ui.normalizeScheduleInputConfig(rawMetadata)` |
@@ -730,6 +736,8 @@ const accepted = await ui.messageBox.confirm({
 
 [AuthPanel](https://framework.hai-infra.com/ui/ja/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/ja/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/ja/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/ja/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/ja/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/ja/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/ja/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/ja/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/ja/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/ja/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/ja/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/ja/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/ja/sensitive-operations-form/)
 
+`UserProfile` は画像選択時に `onavatarchange(file)` を呼びます。`avatarUploadUrl` を指定すると `onavatarchange(file, avatarUploadUrl)` を呼びます。ファイルと送信先の検証、アップロードはアプリが担当します。
+
 `LoginForm` は再送可能時刻までの残り秒数を表示し、期限到達時またはアンマウント時にタイマーを止めます。再送の可否はサーバーが判定します。
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
@@ -885,6 +893,8 @@ agreements:
 #### インターフェース一覧
 
 [MarkdownRenderer](https://framework.hai-infra.com/ui/ja/markdown-renderer/) · [AiDocumentDownloadMenu](https://framework.hai-infra.com/ui/ja/ai-document-download-menu/) · [AiDocumentEditor](https://framework.hai-infra.com/ui/ja/ai-document-editor/) · [AiTableEditor](https://framework.hai-infra.com/ui/ja/ai-table-editor/)
+
+`AiDocumentEditor` のツールバーで `eyebrow` と `metaText` に補足情報、`statusText` に文書の状態、`saveState` に保存結果を表示できます。`onhistory` がある場合は履歴ボタンが表示され、`historyActionLabel`、`versionActionLabel`、既定の翻訳の順に表示名が決まります。
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |

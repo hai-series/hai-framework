@@ -12,6 +12,8 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 分栏布局可用 `handlePosition` 设置手柄位置，用 `resizable={false}` 固定宽度。
 
+用 `FormField.name` 为内部控件指定提交名。`UserProfile` 通过 `onavatarchange` 把文件和可选上传地址交给应用。
+
 ## 快速开始
 
 在使用本模块的项目中安装。

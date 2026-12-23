@@ -193,6 +193,12 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 [Button](https://framework.hai-infra.com/ui/button/) · [IconButton](https://framework.hai-infra.com/ui/icon-button/) · [BareButton](https://framework.hai-infra.com/ui/bare-button/) · [Input](https://framework.hai-infra.com/ui/input/) · [BareInput](https://framework.hai-infra.com/ui/bare-input/) · [Textarea](https://framework.hai-infra.com/ui/textarea/) · [Select](https://framework.hai-infra.com/ui/select/) · [Checkbox](https://framework.hai-infra.com/ui/checkbox/) · [Switch](https://framework.hai-infra.com/ui/switch/) · [Radio](https://framework.hai-infra.com/ui/radio/) · [ToggleCheckbox](https://framework.hai-infra.com/ui/toggle-checkbox/) · [ToggleInput](https://framework.hai-infra.com/ui/toggle-input/) · [ToggleRadio](https://framework.hai-infra.com/ui/toggle-radio/) · [Range](https://framework.hai-infra.com/ui/range/) · [Rating](https://framework.hai-infra.com/ui/rating/) · [Badge](https://framework.hai-infra.com/ui/badge/) · [Avatar](https://framework.hai-infra.com/ui/avatar/) · [Tag](https://framework.hai-infra.com/ui/tag/) · [Spinner](https://framework.hai-infra.com/ui/spinner/) · [Progress](https://framework.hai-infra.com/ui/progress/) · [Form](https://framework.hai-infra.com/ui/form/) · [FormField](https://framework.hai-infra.com/ui/form-field/) · [FormLayout](https://framework.hai-infra.com/ui/form-layout/) · [TagInput](https://framework.hai-infra.com/ui/tag-input/) · [Combobox](https://framework.hai-infra.com/ui/combobox/) · [Calendar](https://framework.hai-infra.com/ui/calendar/) · [DatePicker](https://framework.hai-infra.com/ui/date-picker/) · [ScheduleInput](https://framework.hai-infra.com/ui/schedule-input/) · [CronExpressionBuilder](https://framework.hai-infra.com/ui/cron-expression-builder/)
 
+`Avatar` 无图时优先显示 `placeholder`，未设置时使用姓名缩写。`ring` 绘制头像外圈。`Breadcrumb` 可用 `separator="/"` 替换默认箭头。
+
+`<Progress value={67} step={10} striped showLabel />` 显示 60%，完成时显示 100%。`animated` 启用移动条纹，并尊重系统的减少动效设置。
+
+`<FormField name="email"><Input /></FormField>` 提交时使用 `email`。内部框架控件显式传入的 `name` 优先。原生元素需自己设置 `name`。
+
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
 | `ui.normalizeScheduleInputConfig(value)` | 识别调度 schema | `value` 是 `x-hai-input` 的值。需要 `kind: 'schedule'`、有效的 IANA `timezone`、`precision: 'minute'`，`allowCron` 可省略。 | 归一化的 `ScheduleInputConfig`，无效值返回 `undefined` | `ui.normalizeScheduleInputConfig(rawMetadata)` |
@@ -843,6 +849,8 @@ const accepted = await ui.messageBox.confirm({
 
 [AuthPanel](https://framework.hai-infra.com/ui/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/sensitive-operations-form/)
 
+`UserProfile` 在选中头像时调用 `onavatarchange(file)`。传入 `avatarUploadUrl` 时调用 `onavatarchange(file, avatarUploadUrl)`。应用验证文件和上传地址并负责发送。
+
 `LoginForm` 按验证码的重发截止时刻更新剩余秒数，到期或组件卸载时停止计时。实际能否发送由服务端判断。
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
@@ -1049,6 +1057,8 @@ plain/cipher 是页面 $state 字符串；digest、signature、publicKey 为服�
 #### 接口清单
 
 [MarkdownRenderer](https://framework.hai-infra.com/ui/markdown-renderer/) · [AiDocumentDownloadMenu](https://framework.hai-infra.com/ui/ai-document-download-menu/) · [AiDocumentEditor](https://framework.hai-infra.com/ui/ai-document-editor/) · [AiTableEditor](https://framework.hai-infra.com/ui/ai-table-editor/)
+
+在 `AiDocumentEditor` 的工具栏中，用 `eyebrow` 和 `metaText` 说明文档归属，用 `statusText` 和 `saveState` 区分文档状态和保存结果。提供 `onhistory` 后出现历史按钮，依次采用 `historyActionLabel`、`versionActionLabel` 或默认译文。
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |

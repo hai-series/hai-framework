@@ -239,10 +239,12 @@ const p = ui.usePlatform()
 | `Range`      | `value`, `min`, `max`, `step`, `variant`, `size`              | 滑块     |
 | `Rating`     | `value`, `max`                                                | 评分     |
 | `Badge`      | `variant`, `size`, `outline`                                  | 徽标     |
-| `Avatar`     | `src`, `name`, `size`, `shape`                                | 头像     |
+| `Avatar`     | `src`, `name`, `placeholder`, `ring`, `size`, `shape`                                | 头像     |
 | `Tag`        | `text`, `variant`, `closable`                                 | 标签     |
 | `Spinner`    | `size`, `variant`                                             | 加载动画 |
-| `Progress`   | `value`, `max`, `showLabel`, `variant`, `size`                   | 进度条   |
+| `Progress`   | `value`, `max`, `step`, `striped`, `animated`, `showLabel`, `variant`, `size`                   | 进度条   |
+
+设置正数 `step` 时，`Progress` 按步长向下取整显示，完成时显示满格。`animated` 使用移动条纹并响应减少动效设置。
 
 分批任务将本次确认的总量传给 `max`，将已提交的数量传给 `value`。例如重加密 230 个版本，首批提交 100 个后，`<Progress value={100} max={230} showLabel />` 显示 43%。请求中断后重新读取服务端剩余量。
 
@@ -257,7 +259,8 @@ const p = ui.usePlatform()
 | 组件         | Props 要点                                                         | 说明          |
 | ------------ | ------------------------------------------------------------------ | ------------- |
 | `Form`       | `columns`, `labelPosition`, `labelWidth`, `loading`, `disabled`, `onsubmit`                                  | 表单容器      |
-| `FormField`  | `label`, `for`, `colSpan`, `labelPosition`, `error`, `hint`, `required`                       | 表单字段      |
+| `Breadcrumb` | `items`, `separator` | 自定义相邻层级的分隔文字 |
+| `FormField`  | `name`, `label`, `for`, `colSpan`, `labelPosition`, `error`, `hint`, `required`                       | 表单字段      |
 | `Modal`      | `open`, `title`, `size`, `closeOnBackdrop`                         | 模态框，内置对话框语义、焦点约束和关闭后焦点恢复 |
 | `Drawer`     | `open`, `position`, `size`, `width`, `resizable`, `widthStorageKey` | 可选拖动并记忆宽度的抽屉 |
 | `DataTable`  | `data`, `columns`, `keyField`, `selection`, `selectedKeys`, `isRowSelectable`, `preferencesKey`, `sortKey`, `sortDir`, `onsort`, snippet slots | `sortable` 开启表头排序。指定稳定的 `preferencesKey` 可记住列设置与排序。 |
@@ -420,6 +423,8 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `RegisterForm` | `fields`, `minPasswordLength`, `errors`         | 注册表单 |
 | `UserProfile`  | `user`, `editable`, `fields`, `avatarAccept`, `avatarHint` | 用户资料，选择器和提示对齐业务校验；最终验证和上传仍由回调负责 |
 
+提供 `avatarUploadUrl` 后，`UserProfile` 将上传地址作为 `onavatarchange(file, avatarUploadUrl)` 的第二个参数传给应用。由应用校验文件、确认目标并上传。
+
 `UserProfile.onsubmit` 必须返回 `true` / `false` 表示保存成功 / 失败；仅成功退出编辑，失败保留编辑器与草稿。宿主在失败时更新错误提示并返回 `false`，不要把失败转换成正常关闭。
 
 #### 错误页 / 设置场景组件
@@ -466,6 +471,8 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 > - `allowHtmlTags`：默认关闭；开启后按安全白名单解析 `<b>` / `<i>` / `<u>` / `<mark>` 等标签，危险标签与属性仍会被消毒
 > - 原始 `<img>` 的 `width` / `height` 仅接受 1–99999 的正整数像素值；为延迟加载图片预留空间，避免文档锚点和布局跳变。百分比、负数、小数、事件属性及任意 `style` 仍被移除。
 > - 代码块：单行 `json` 围栏展示层展开为两空格缩进多行（输入超过 65,536 个 UTF-16 码元、嵌套超过 64 层、输出超过 262,144 个码元或字面量会被改写时保持原文），长行折行显示；复制按钮取展示文本，`codeBlocks`、源码页签与改写映射仍用原文。
+
+`AiDocumentEditor` 的 `eyebrow`、`metaText`、`statusText` 和 `saveState` 显示在工具栏。设置 `onhistory` 显示历史按钮，`historyActionLabel` 优先于 `versionActionLabel`。
 
 私有文档可以设置 `AiDocumentEditor remoteImages={false}`，网络图片显示替代文字，任意 HTML 运行预览和 Mermaid 显示源码。`onrewrite` 可拿到经核对的可选 `sourceRange`，位置相对于传入的 `content`。应用提交前应检查当前版本和原文片段。
 
@@ -798,6 +805,8 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 - `hai-api-client`：客户端数据获取
 
 ## 表单布局与错误提示
+
+`FormField.name` 提供内部 UI 控件的默认提交名，控件自身的 `name` 优先。原生输入元素需直接指定 `name`。
 
 数据新增/修改统一使用 `Form`（托管提交）或原生 `<form>` + `FormLayout`，不要在应用复制字段 grid。两者支持 `columns={1 | 2}`、`labelPosition='top' | 'left'`、`labelWidth`；默认单列/标签在上，窄容器自动收拢。`FormField.colSpan='auto'` 自动让多行文本、上传和多选占两列，`1` / `2` 可覆盖；自定义宽控件标注 `data-form-wide`。已有控件 ID 或原生控件给 FormField 配 `for`，避免重复或失效的标签。
 

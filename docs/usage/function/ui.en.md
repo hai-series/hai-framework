@@ -162,6 +162,12 @@ Keep field values in page state and update them through bindings. The applicatio
 
 [Button](https://framework.hai-infra.com/ui/en/button/) · [IconButton](https://framework.hai-infra.com/ui/en/icon-button/) · [BareButton](https://framework.hai-infra.com/ui/en/bare-button/) · [Input](https://framework.hai-infra.com/ui/en/input/) · [BareInput](https://framework.hai-infra.com/ui/en/bare-input/) · [Textarea](https://framework.hai-infra.com/ui/en/textarea/) · [Select](https://framework.hai-infra.com/ui/en/select/) · [Checkbox](https://framework.hai-infra.com/ui/en/checkbox/) · [Switch](https://framework.hai-infra.com/ui/en/switch/) · [Radio](https://framework.hai-infra.com/ui/en/radio/) · [ToggleCheckbox](https://framework.hai-infra.com/ui/en/toggle-checkbox/) · [ToggleInput](https://framework.hai-infra.com/ui/en/toggle-input/) · [ToggleRadio](https://framework.hai-infra.com/ui/en/toggle-radio/) · [Range](https://framework.hai-infra.com/ui/en/range/) · [Rating](https://framework.hai-infra.com/ui/en/rating/) · [Badge](https://framework.hai-infra.com/ui/en/badge/) · [Avatar](https://framework.hai-infra.com/ui/en/avatar/) · [Tag](https://framework.hai-infra.com/ui/en/tag/) · [Spinner](https://framework.hai-infra.com/ui/en/spinner/) · [Progress](https://framework.hai-infra.com/ui/en/progress/) · [Form](https://framework.hai-infra.com/ui/en/form/) · [FormField](https://framework.hai-infra.com/ui/en/form-field/) · [FormLayout](https://framework.hai-infra.com/ui/en/form-layout/) · [TagInput](https://framework.hai-infra.com/ui/en/tag-input/) · [Combobox](https://framework.hai-infra.com/ui/en/combobox/) · [Calendar](https://framework.hai-infra.com/ui/en/calendar/) · [DatePicker](https://framework.hai-infra.com/ui/en/date-picker/) · [ScheduleInput](https://framework.hai-infra.com/ui/en/schedule-input/) · [CronExpressionBuilder](https://framework.hai-infra.com/ui/en/cron-expression-builder/)
 
+Without an image, `Avatar` shows `placeholder` or falls back to initials. Use `ring` to outline the avatar and `separator="/"` to replace the default arrow in `Breadcrumb`.
+
+`<Progress value={67} step={10} striped showLabel />` displays 60% and reaches 100% at completion. `animated` moves the stripes unless the system requests reduced motion.
+
+`<FormField name="email"><Input /></FormField>` submits under `email`. A nested UI control can override this with its own `name`. Set `name` directly on native elements.
+
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
 | `ui.normalizeScheduleInputConfig(value)` | Recognize schedule schema metadata | `value` is the `x-hai-input` value. It needs `kind: 'schedule'`, a valid IANA `timezone`, and `precision: 'minute'`. `allowCron` is optional. | Normalized `ScheduleInputConfig` or `undefined` for invalid input | `ui.normalizeScheduleInputConfig(rawMetadata)` |
@@ -726,6 +732,8 @@ Forms collect credentials and call host authentication actions. Public policy co
 
 [AuthPanel](https://framework.hai-infra.com/ui/en/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/en/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/en/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/en/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/en/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/en/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/en/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/en/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/en/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/en/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/en/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/en/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/en/sensitive-operations-form/)
 
+`UserProfile` calls `onavatarchange(file)` when an image is selected. With `avatarUploadUrl`, it calls `onavatarchange(file, avatarUploadUrl)`. The app validates the file and destination and performs the upload.
+
 `LoginForm` counts down to the resend deadline and stops its timer at expiry or unmount. The server decides whether another code can be sent.
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
@@ -881,6 +889,8 @@ Pass text, Markdown, tables or document data to viewers and connect editing, dow
 #### Interface list
 
 [MarkdownRenderer](https://framework.hai-infra.com/ui/en/markdown-renderer/) · [AiDocumentDownloadMenu](https://framework.hai-infra.com/ui/en/ai-document-download-menu/) · [AiDocumentEditor](https://framework.hai-infra.com/ui/en/ai-document-editor/) · [AiTableEditor](https://framework.hai-infra.com/ui/en/ai-table-editor/)
+
+In the `AiDocumentEditor` toolbar, use `eyebrow` and `metaText` for context, `statusText` for the document state and `saveState` for the save result. With `onhistory`, the history button uses `historyActionLabel`, then `versionActionLabel`, then the localized default.
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |

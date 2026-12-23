@@ -515,8 +515,8 @@
   import { FormField, Input } from '@h-ai/ui'
 </script>
 
-<FormField label='Order reference' hint='Use the number shown on your receipt.' required>
-  <Input name='reference' value='ORD-42' required />
+<FormField name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
+  <Input value='ORD-42' required />
 </FormField>
 ```
 
