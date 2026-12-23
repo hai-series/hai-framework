@@ -433,13 +433,126 @@ test('配置区可跳转到折叠参数，场景切换同步多系列、日期�
   await expect(page.getByLabel('data', { exact: true })).toBeFocused()
   await page.locator('.presets').getByText('多系列对比').click()
   await expect(page.locator('.content pre')).toContainText('series={[')
-  await page.locator('.presets').getByText('donut').click()
+  await page.locator('.presets').getByText('环形图').click()
   await expect(page.locator('.content pre')).not.toContainText('series={[')
   await page.goto('/ui/calendar/')
-  await page.locator('.presets').getByText('minValue – maxValue').click()
+  await page.locator('.presets').getByText('限制日期范围').click()
   await expect(page.getByLabel('minValue', { exact: true })).toHaveValue('2026-05-04')
   await expect(page.locator('.content pre')).toContainText('parseDate("2026-05-12")')
   await page.goto('/ui/card/')
   await page.getByLabel('shadow', { exact: true }).selectOption('false')
   await expect(page.locator('.content pre')).toContainText('shadow={false}')
+})
+
+test('文档编辑、配置选项和本地化的场景名称同步到当前用法', async ({ page }) => {
+  for (const [locale, edit, label, document, outline, numbered] of [
+    [
+      '',
+      '可视化编辑',
+      '允许编辑',
+      '文档',
+      '编号大纲',
+      '大纲编号',
+    ],
+    [
+      'en/',
+      'Visual editing',
+      'Editable',
+      'Document',
+      'Numbered outline',
+      'Outline numbering',
+    ],
+    [
+      'ja/',
+      'ビジュアル編集',
+      '編集可能',
+      'ドキュメント',
+      '番号付きの目次',
+      '見出し番号',
+    ],
+  ]) {
+    await page.goto(`/ui/${locale}ai-document-editor/`)
+    const demo = page.locator('[data-preview=AiDocumentEditor]')
+    const article = demo.locator('article')
+    const presets = page.locator('.presets')
+    const editable = page.locator('input[aria-label="editable"]')
+    await expect(article).toHaveAttribute('contenteditable', 'false')
+    await expect(editable).toBeVisible()
+    await expect(editable).toHaveAccessibleDescription(new RegExp(label))
+    await presets.getByText(edit, { exact: true }).click()
+    await expect(editable).toBeChecked()
+    await expect(article).toHaveAttribute('contenteditable', 'true')
+    await expect(page.locator('select[aria-label="sourceKind"] option:checked')).toHaveText(document)
+    const paragraph = article.locator('p').first()
+    await paragraph.click()
+    await page.keyboard.press('End')
+    await page.keyboard.insertText(' edit 123')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('textarea[aria-label=content]')).toHaveValue(/^# .*edit 123.*\n\n## /s)
+    await expect(page.locator('.content pre').last()).toContainText('edit 123')
+    await expect(page.locator('.content pre').last()).toContainText('onpreviewinput')
+    await presets.getByText(outline, { exact: true }).click()
+    await expect(editable).not.toBeChecked()
+    await expect(page.locator('input[aria-label=showOutlineNumbering]')).toHaveAccessibleDescription(new RegExp(numbered))
+    await expect(demo.locator('aside nav button')).toHaveCount(3)
+    await expect(article).not.toContainText('edit 123')
+    await presets.getByText('TypeScript', { exact: true }).click()
+    await expect(article).toContainText('pageSize')
+    await expect(page.locator('select[aria-label=sourceKind]')).toHaveValue('code')
+  }
+})
+
+test('文档工作区可以切换源码和保存本页草稿，重置清空修改', async ({ page }) => {
+  await page.goto('/ui/artifact-workspace/')
+  const demo = page.locator('[data-preview=ArtifactWorkspace]')
+  await expect(demo).toBeVisible()
+  await page.locator('.presets').getByText('本页编辑与保存').click()
+  await demo.getByRole('button', { name: '源码', exact: true }).click()
+  await demo.locator('textarea').fill('# 本地草稿\n\n修改内容')
+  await demo.getByRole('button', { name: '保存版本' }).click()
+  await expect(demo).toContainText('版本 2')
+  await demo.getByRole('button', { name: '预览', exact: true }).click()
+  await expect(demo.locator('article')).toContainText('本地草稿')
+  await page.getByRole('button', { name: '重置', exact: true }).click()
+  await expect(demo.locator('article')).not.toContainText('本地草稿')
+  await expect(demo).toContainText('版本 1')
+})
+
+test('配置表定位接入示例，日期值和布尔值保持原始类型', async ({ page }) => {
+  await page.goto('/ui/calendar/')
+  await page.locator('[data-preview=Calendar]').waitFor()
+  await page.getByRole('button', { name: '演示 isDateUnavailable' }).click()
+  await expect(page.locator('.content pre')).toContainText('isWeekend')
+  await page.getByLabel('weekStartsOn', { exact: true }).selectOption({ label: '星期日' })
+  await expect(page.locator('.content pre')).toContainText('weekStartsOn={0}')
+  await page.goto('/ui/bare-button/')
+  await page.getByRole('button', { name: '调节 ariaExpanded', exact: true }).click()
+  const expanded = page.getByLabel('ariaExpanded', { exact: true })
+  await expanded.selectOption('true')
+  await expect(page.locator('.content pre')).toContainText('ariaExpanded\n')
+  await expanded.selectOption('"true"')
+  await expect(page.locator('.content pre')).toContainText('ariaExpanded={"true"}')
+  await page.goto('/ui/file-upload/')
+  await page.getByRole('button', { name: '查看 uploadHandler 的接入示例' }).click()
+  await expect(page.locator('.content pre')).toContainText('uploadHandler={')
+  await expect(page.getByRole('combobox', { name: '参数接入' })).toHaveValue('uploadHandler')
+})
+
+test('宿主场景能启动导览，模拟提交完成后可退出弹窗', async ({ page }) => {
+  await page.goto('/ui/help-center/')
+  await page.locator('[data-preview=HelpCenter]').waitFor()
+  await page.locator('.presets').getByText('开始导览').click()
+  await page.getByTestId('guide-tour-demo').click()
+  await expect(page.locator('.driver-popover-title')).toHaveText('项目空间')
+  await page.locator('.driver-popover-close-btn').click()
+  await expect(page.locator('.driver-popover')).toHaveCount(0)
+  await page.goto('/ui/confirm/')
+  await page.locator('[data-preview=Confirm]').waitFor()
+  await page.locator('.presets').getByText('提交中').click()
+  const dialog = page.getByRole('dialog')
+  const cancel = dialog.getByRole('button', { name: '取消' })
+  await expect(cancel).toBeDisabled()
+  await expect(cancel).toBeEnabled()
+  await cancel.click()
+  await expect(dialog).not.toBeVisible()
 })

@@ -1,13 +1,15 @@
 <script lang='ts'>
   import type { Values } from './examples.js'
   import { DataTable, Pagination, TableToolbar } from '@h-ai/ui/components/compounds/index'
+  import { untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
 
   interface Props {
     properties: Values
+    update: (key: string, value: unknown) => void
     report: (event: string) => void
   }
-  const { properties, report }: Props = $props()
+  const { properties, report, update }: Props = $props()
   // 只演示草稿、已提交条件和翻页之间的关系，不连接凭证库。
   const records = [
     { id: 'office', service: 'ldap' },
@@ -28,8 +30,11 @@
   ]
   const pageSize = 2
   let page = $state(1)
-  let filterValues = $state<Record<string, unknown>>({})
-  let applied = $state({ keyword: '', service: '' })
+  const filterValues = $derived(properties.filterValues as Values)
+  let applied = $state({
+    keyword: '',
+    service: untrack(() => String(filterValues.service ?? '')),
+  })
   const matches = $derived(records.filter((row) => {
     const serviceMatches = !applied.service || row.service === applied.service
     return serviceMatches && row.id.includes(applied.keyword)
@@ -49,7 +54,7 @@
   }
 </script>
 
-<TableToolbar {...properties} bind:filterValues resultCount={matches.length}
+<TableToolbar {...properties} bind:filterValues={() => filterValues, value => update('filterValues', value)} resultCount={matches.length}
               onsearch={search} onclearfilters={reset} onfilterchange={() => report('onfilterchange')} />
 <DataTable class='my-3' {columns} keyField='id' data={matches.slice((page - 1) * pageSize, page * pageSize)} density='compact' />
 <Pagination {page} {pageSize} total={matches.length} size='xs' showTotal={false} onchange={next => page = next} />

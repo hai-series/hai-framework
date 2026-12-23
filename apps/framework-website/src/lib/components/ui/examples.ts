@@ -1,7 +1,11 @@
 import type { UiField } from '../../ui-catalog.js'
+import type { DemoMode } from './scenarios.js'
 import * as m from '#lib/paraglide/messages.js'
+import artifactSource from './artifact-example.ts?raw'
 import { demoConfig } from './auth-demo.js'
 import projectSource from './code-project.ts?raw'
+import documentSource from './document-example.ts?raw'
+import { fileLimits, guideOptions, sampleDocuments } from './scenarios.js'
 
 export type Values = Record<string, unknown>
 
@@ -147,7 +151,11 @@ export function exampleValues(name: string): Values {
       items: items.map(item => ({ key: item.id, label: item.label })),
       active: '0',
     },
-    Steps: { items: entries, current: 1, clickable: true },
+    Steps: {
+      items: entries.map(({ title, description }) => ({ title, description })),
+      current: 1,
+      clickable: true,
+    },
     Pagination: {
       page: 2,
       total: 88,
@@ -171,7 +179,12 @@ export function exampleValues(name: string): Values {
     },
     Modal: { title, open: false },
     Drawer: { title, open: false },
-    ActionSheet: { title, items, open: false },
+    ActionSheet: {
+      title,
+      items,
+      open: false,
+      cancelText: m.ui_reencrypt_cancel(),
+    },
     Confirm: { title, message: description, open: false },
     AppBar: { title, fixed: false },
     BottomNav: {
@@ -181,7 +194,11 @@ export function exampleValues(name: string): Values {
     SwipeCell: {
       actions: items.slice(0, 1),
     },
-    InfiniteScroll: { hasMore: false },
+    InfiniteScroll: {
+      hasMore: false,
+      loadingText: m.ui_busy(),
+      noMoreText: m.ui_show_all(),
+    },
     SplitPane: { width: 240, breakpoint: 540 },
     MasterDetail: { class: 'h-52' },
     PageLayout: { class: 'min-h-64 flex flex-col' },
@@ -201,10 +218,24 @@ export function exampleValues(name: string): Values {
         { value: 'en-US', label: 'English' },
         { value: 'ja-JP', label: '日本語' },
       ],
-      themes: ['light', 'dark', 'liquid-glass'].map(value => ({ value, label: value })),
+      themes: [
+        {
+          value: 'light',
+          label: m.ui_light(),
+        },
+        {
+          value: 'dark',
+          label: m.ui_dark(),
+        },
+        {
+          value: 'liquid-glass',
+          label: m.ui_glass(),
+        },
+      ],
     },
     FilterBar: { activeCount: 1 },
     TableToolbar: {
+      filterValues: {},
       searchable: true,
       searchPlaceholder: m.ui_credential_search(),
       filterFields: [
@@ -344,6 +375,7 @@ export function exampleValues(name: string): Values {
     },
     FileUpload: { autoUpload: false },
     HashDisplay: {
+      truncateLength: 10,
       value: 'a84b74a394f2ae1958cb74a395ed1354',
       labels: {
         copyHash: m.ui_copy(),
@@ -360,11 +392,13 @@ export function exampleValues(name: string): Values {
     JsonViewer: {
       value: { title, data },
     },
-    MarkdownRenderer: { content: markdown, fontSize: '1rem' },
+    MarkdownRenderer: { content: markdown, fontSize: '1rem', remoteImages: false },
     AiDocumentDownloadMenu: { content: markdown, title },
     AiDocumentEditor: {
       title,
-      content: markdown,
+      content: `# ${title}\n\n${description}\n\n## ${m.ui_team()}\n\n${m.ui_team_text()}`,
+      remoteImages: false,
+      editable: false,
       class: 'h-96',
       fontSize: '1rem',
     },
@@ -493,7 +527,12 @@ export function exampleValues(name: string): Values {
     CrudPage: {
       selectedKeys: [],
       detailColumns: ['name', 'status'],
-      sortableColumns: [columns[0]],
+      sortableColumns: [
+        {
+          key: 'name',
+          label: m.ui_name(),
+        },
+      ],
       pagination: {
         showTotal: true,
         showSizeChanger: true,
@@ -555,7 +594,12 @@ export function exampleValues(name: string): Values {
     },
     FeedbackModal: { open: false },
     HelpCenter: {
-      articles: entries.map(entry => ({ ...entry, content: markdown })),
+      articles: entries.map(({ id, title, description }) => ({
+        id,
+        title,
+        description,
+        content: markdown,
+      })),
     },
     AcpCommandMenu: {
       commands: [
@@ -598,24 +642,46 @@ export function exampleValues(name: string): Values {
         status: i ? 'pending' : 'completed',
       })),
     },
-    AcpSessionList: { sessions: entries },
+    AcpSessionList: {
+      sessions: entries.map(({ id, title }) => ({ id, title })),
+    },
     AcpTerminal: { output: '$ pnpm build\n✔ 128 modules transformed.\n✓ built in 2.8s', exitCode: 0 },
     AcpThought: { content: description, open: true },
     AcpToolCard: {
       title,
-      input: { id: 1 },
+      input: '{"id":1}',
       output: description,
     },
   }
   return demo[name] ?? {}
 }
 
+/** 类型已声明、组件还未消费的字段保留在配置表里。 */
+export function isReserved(name: string, key: string) {
+  const reserved: Record<string, string[]> = {
+    AiDocumentEditor: [
+      'eyebrow',
+      'metaText',
+      'saveState',
+      'statusText',
+      'versionActionLabel',
+    ],
+    Avatar: ['placeholder', 'ring'],
+    Breadcrumb: ['separator'],
+    FormField: ['name'],
+    Progress: ['step', 'striped', 'animated'],
+    UserProfile: ['avatarUploadUrl'],
+  }
+  return reserved[name]?.includes(key) ?? false
+}
+
 /** 只开放展示用数据，导航地址、宿主节点、权限开关与持久化键不可从预览注入。 */
-export function editable(fields: UiField[], values: Values) {
+export function editable(fields: UiField[], values: Values, name: string) {
   const controls: UiField[] = []
   for (const field of fields) {
-    if (['snippet', 'event'].includes(field.kind)
-      || /Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^form$|^autocomplete$|^id$|^target$/.test(field.name)) {
+    if (isReserved(name, field.name) || ['snippet', 'event'].includes(field.kind)
+      || /Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^autocomplete$|^id$|^target$|^captureKey$/.test(field.name)
+      || (field.name === 'form' && typeof values.form !== 'object')) {
       continue
     }
     if (field.type === 'CodeWorkspaceDisplay') {
@@ -643,9 +709,22 @@ export function editable(fields: UiField[], values: Values) {
   }
   // 先展示能改变外观的控制项，大块数据留在下方。
   const priority = (field: UiField) => {
-    if (field.name === 'resizable' || field.name === 'handlePosition')
+    if ([
+      'resizable',
+      'handlePosition',
+      'editable',
+      'sourceKind',
+      'showToolbar',
+      'showOutline',
+      'showOutlineNumbering',
+      'fontSize',
+      'filterable',
+      'multiple',
+      'selection',
+    ].includes(field.name)) {
       return 0
-    if (field.kind === 'object' && typeof values[field.name] === 'object')
+    }
+    if (field.name === 'content' || (field.kind === 'object' && typeof values[field.name] === 'object'))
       return 2
     return 1
   }
@@ -669,7 +748,10 @@ export function displayDefault(prop: UiField) {
   }
   if (prop.initial === 'undefined')
     return ''
-  return prop.initial?.replace(/^['"]|['"]$/g, '') ?? ''
+  const initial = prop.initial?.split(' as ')[0] ?? ''
+  if (initial.startsWith('$bindable(') || initial.startsWith('uiM('))
+    return ''
+  return initial.replace(/^['"]|['"]$/g, '')
 }
 
 const messageCalls: Record<string, string> = {
@@ -680,6 +762,8 @@ const messageCalls: Record<string, string> = {
 
 /** 没有文本属性的宿主改用真实调用参数，避免给组件伪造属性。 */
 export function exampleText(name: string, fields: UiField[]) {
+  if (name === 'Empty' || name === 'TableToolbar')
+    return
   if (name === 'MasterDetail') {
     return {
       key: 'detail',
@@ -712,19 +796,58 @@ export function exampleText(name: string, fields: UiField[]) {
   }
 }
 
+/** 单独示范无法在控件里输入的回调、绑定和插槽。其余必填项交给父组件传入。 */
+export function parameterExample(name: string, field: UiField, label: string) {
+  const key = field.name
+  const source = name.startsWith('Acp')
+    ? '@h-ai/ui/acp'
+    : '@h-ai/ui'
+  const lines = [
+    '<script lang="ts">',
+    '  import type { ComponentProps } from \'svelte\'',
+    `  import { ${name} } from '${source}'`,
+    `  type Props = ComponentProps<typeof ${name}>`,
+    field.required
+      ? `  type Rest = Omit<Props, '${key}'>`
+      : '  type Rest = Props',
+  ]
+  const end = '</script>\n'
+  if (field.kind === 'snippet') {
+    const text = JSON.stringify(label).replaceAll('<', '\\u003c')
+    lines.push('  const { props }: { props: Rest } = $props()', end, `<${name} {...props}>`, `  {#snippet ${key}()}<span>{${text}}</span>{/snippet}`, `</${name}>`)
+  }
+  else if (field.binding) {
+    lines.push(`  let { props, value = $bindable() }: { props: Rest, value: Props['${key}'] } = $props()`, end, `<${name} {...props} bind:${key}={value} />`)
+  }
+  else {
+    const variable = field.kind === 'event'
+      ? key
+      : 'value'
+    lines.push(`  const { props, ${variable} }: { props: Rest, ${variable}: NonNullable<Props['${key}']> } = $props()`, end, `<${name} {...props} ${key}={${variable}} />`)
+  }
+  return lines.join('\n')
+}
+
 /** 使用方注入的行为通过组件入参显式声明，生成的示例不序列化任何函数。 */
-export function exampleCode(name: string, fields: UiField[], values: Values, content: string) {
+export function exampleCode(name: string, fields: UiField[], values: Values, content: string, mode?: DemoMode) {
   const source = name.startsWith('Acp')
     ? '@h-ai/ui/acp'
     : '@h-ai/ui'
   const literal = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c')
   if (messageCalls[name]) {
+    const method = mode === 'confirm'
+      ? 'messageBox.confirm'
+      : mode === 'error'
+        ? name === 'ToastContainer'
+          ? 'toast.error'
+          : 'message.error'
+        : messageCalls[name]
     return `<script lang="ts">
   import { Button, ${name}, ui } from '@h-ai/ui'
 </script>
 
 <${name} />
-<Button onclick={() => { void ui.${messageCalls[name]}(${literal(content)}) }}>{${literal(m.ui_open())}}</Button>`
+<Button onclick={() => { void ui.${method}(${literal(content)}) }}>{${literal(m.ui_open())}}</Button>`
   }
   if (name === 'SessionRecoveryDialog') {
     return `<script lang="ts">
@@ -733,7 +856,9 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   const { actions, config }: { actions: AuthPanelActions, config: AuthPanelConfig } = $props()
   const recovery = ui.createSessionRecovery()
   function open() {
-    recovery.configure(config, { id: '1', username: ${literal(content)} })
+    recovery.configure(${mode === 'phone'
+      ? '{ ...config, login: { ...config.login, sms: true } }'
+      : 'config'}, { id: '1', username: ${literal(content)} })
     void recovery.recover()
   }
 </script>
@@ -755,11 +880,84 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   const attrs: string[] = []
   const snippets: string[] = []
   const script = [`  import { ${name} } from '${source}'`]
+  const handled = new Set<string>()
+  const include = (raw: string) => script.push(raw.trim().replace('export function ', 'function ').replace(/^/gm, '  '))
+  if (name === 'GuideHost') {
+    script.push('  import { ui } from \'@h-ai/ui\'', `  const guide = ui.createGuide(${literal(guideOptions(mode))})`)
+    attrs.push('{guide}')
+    handled.add('guide')
+  }
+  if (name === 'HelpCenter' && values.tours) {
+    script.push('  import { GuideHost, ui, type GuideTour } from \'@h-ai/ui\'', `  const tours: GuideTour[] = ${literal(values.tours)}`, '  const guide = ui.createGuide({ tours, persistence: \'memory\' })')
+    attrs.push('{tours}', 'data-guide="ui-help"', 'onstart={id => { void guide.start(id) }}')
+    handled.add('tours')
+  }
+  if (values.open && values.loading) {
+    script.push('  import { onMount } from \'svelte\'', '  let loading = $state(true)', '  onMount(() => {', '    const timer = setTimeout(() => loading = false, 1800)', '    return () => clearTimeout(timer)', '  })')
+    attrs.push('{loading}')
+    handled.add('loading')
+  }
+  if (mode === 'limits') {
+    script.push('  import { core } from \'@h-ai/core\'')
+    attrs.push(`getLimits={async () => core.ok(${literal(fileLimits)})}`)
+  }
+  if (name === 'ArtifactWorkspace') {
+    include(artifactSource)
+    script.push(`  const artifacts: ArtifactSummary[] = ${literal(values.artifacts)}`, `  const { onread${mode === 'save'
+      ? ', onsave'
+      : ''} } = createArtifacts(artifacts, ${literal(sampleDocuments())})`)
+    attrs.push('{artifacts}', '{onread}')
+    if (mode === 'save')
+      attrs.push('{onsave}')
+    handled.add('artifacts')
+    handled.add('onread')
+  }
+  if (name === 'AiDocumentEditor' && values.editable) {
+    include(documentSource)
+    script.push(`  let content = $state(${literal(values.content)})`, '  let unsupported = $state(false)', '  const { onpreviewinput, onpreviewblur } = documentInput(text => content = text, value => unsupported = value)')
+    attrs.push('{content}', '{onpreviewinput}', '{onpreviewblur}')
+    handled.add('content')
+  }
+  if (name === 'AiTableEditor' || name === 'AiMindMapEditor' || name === 'AcpConfigOptions') {
+    const table = name === 'AiTableEditor'
+    const config = name === 'AcpConfigOptions'
+    const key = table
+      ? 'tableData'
+      : config ? 'options' : 'data'
+    const type = table
+      ? 'AiTableData'
+      : config ? 'AcpConfigOption' : 'AiMindMapData'
+    script.push(`  import type { ${type} } from '${source}'`, `  let ${key} = $state<${type}${config ? '[]' : ''}>(${literal(values[key])})`)
+    attrs.push(`{${key}}`, table
+      ? 'ontablechange={({ nextData }) => { tableData = nextData }}'
+      : config ? 'onchange={(id, value) => { options = options.map(item => item.id === id && typeof item.value === typeof value ? { ...item, value } as AcpConfigOption : item) }}' : 'onchange={event => { data = event.data }}')
+    handled.add(key)
+    if (config)
+      handled.add('onchange')
+  }
+  if (name === 'InfiniteScroll') {
+    script.push(`  let hasMore = $state(${Boolean(values.hasMore)})`)
+    attrs.push('{hasMore}', 'onloadmore={async () => { hasMore = false }}')
+    handled.add('hasMore')
+  }
   const dates = fields.filter(field => field.type === 'DateValue' && values[field.name]).map(field => field.name)
-  if (dates.length)
-    script.push('  import { parseDate } from \'@internationalized/date\'')
+  const imports = [
+    ...dates.length
+      ? ['parseDate']
+      : [],
+    ...mode === 'weekdays'
+      ? ['isWeekend']
+      : [],
+  ]
+  if (imports.length)
+    script.push(`  import { ${imports.join(', ')} } from '@internationalized/date'`)
+  if (mode === 'weekdays')
+    attrs.push('isDateUnavailable={date => isWeekend(date, \'en-US\')}')
   if (name === 'CodeWorkspace') {
-    script.push(projectSource.trim().replace(/^/gm, '  '), `  const { source, initialFile, initialAncestors${values.target ? ', target' : ''} } = createProject(${literal(m.ui_code_note())})`)
+    include(projectSource)
+    script.push(`  const { source, initialFile, initialAncestors${values.target ? ', target' : ''} } = createProject(${literal(m.ui_code_note())})`)
+    handled.add('source')
+    handled.add('target')
     attrs.push('{source}', '{initialFile}', '{initialAncestors}')
     if (values.target) {
       attrs.push('{target}')
@@ -778,7 +976,7 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     }
   }
   for (const [key, value] of Object.entries(values)) {
-    if (value === undefined || (name === 'CodeWorkspace' && key === 'target'))
+    if (value === undefined || handled.has(key))
       continue
     const expression = dates.includes(key)
       ? `parseDate(${literal(value)})`
@@ -787,14 +985,16 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       ? key
       : `${key}={${expression}}`)
   }
-  const host = fields.filter(field => field.required && field.kind !== 'snippet' && values[field.name] === undefined
-    && !(name === 'CodeWorkspace' && field.name === 'source'))
+  const host = fields.filter(field => (field.required || (name === 'EncryptedInput' && field.name === 'onencrypt') || (field.name === 'onPrimaryAction' && values.primaryActionLabel)) && field.kind !== 'snippet' && values[field.name] === undefined
+    && !handled.has(field.name))
   if (host.length) {
     const keys = host.map(field => field.name)
     script.unshift('  import type { ComponentProps } from \'svelte\'')
     script.push(`  const { ${keys.join(', ')} }: Pick<ComponentProps<typeof ${name}>, ${keys.map(key => `'${key}'`).join(' | ')}> = $props()`)
     attrs.push(...keys.map(key => name === 'MessageBoxDialog' && key === 'item'
-      ? `item={{ ...item, message: ${literal(content)} }}`
+      ? `item={{ ...item, type: '${mode === 'confirm'
+        ? 'confirm'
+        : 'alert'}', message: ${literal(content)} }}`
       : `{${key}}`))
   }
   const opening = [`<${name}`, ...attrs].join('\n  ')
@@ -816,16 +1016,37 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       snippets.push(`  <MetricCard title={${literal(m.ui_members())}} value={6} />`)
     }
   }
-  else if (name === 'FormLayout') {
+  else if (name === 'FormLayout' || name === 'Form') {
     script.push('  import { FormField, Input } from \'@h-ai/ui\'')
-    snippets.push(`  <FormField label={${literal(m.ui_name())}}><Input placeholder={${literal(content)}} /></FormField>`)
-    snippets.push(`  <FormField label={${literal(m.ui_account())}}><Input placeholder="Yuki" /></FormField>`)
+    const disabled = values.disabled ? ' disabled' : ''
+    snippets.push(`  <FormField label={${literal(m.ui_name())}}><Input${disabled} placeholder={${literal(content)}} /></FormField>`)
+    snippets.push(`  <FormField label={${literal(m.ui_account())}}><Input${disabled} placeholder="Yuki" /></FormField>`)
   }
-  else if (fields.some(field => field.name === 'children')) {
+  else if (name === 'FormField' || name === 'AuthShell') {
+    script.push('  import { Input } from \'@h-ai/ui\'')
+    if (name === 'FormField') {
+      snippets.push(`  <Input placeholder={${literal(content)}} />`)
+    }
+    else {
+      script.push('  import { Button } from \'@h-ai/ui\'')
+      snippets.push(`  <Input placeholder={${literal(m.ui_name())}} /><Button variant="primary">{${literal(content)}}</Button>`)
+    }
+  }
+  else if (name === 'IconButton') {
+    snippets.push(`  <span class="icon-[tabler--settings] size-5" title={${literal(content)}}></span>`)
+  }
+  else if (name !== 'Empty' && name !== 'TableToolbar' && fields.some(field => field.name === 'children')) {
     snippets.push(`  {${literal(content)}}`)
   }
   const body = snippets.length
     ? `>\n${snippets.join('\n')}\n</${name}>`
     : ' />'
-  return `<script lang="ts">\n${script.join('\n')}\n</script>\n\n${opening}${body}`
+  const after = name === 'HelpCenter' && values.tours
+    ? '\n<GuideHost {guide} />'
+    : name === 'GuideHost'
+      ? `\n<button type="button" data-guide="ui-help" onclick={() => guide.openHelp()}>{${literal(m.ui_open())}}</button>`
+      : name === 'AiDocumentEditor' && values.editable
+        ? `\n{#if unsupported}<p role="status">{${literal(m.ui_document_unsupported())}}</p>{/if}`
+        : ''
+  return `<script lang="ts">\n${script.join('\n')}\n</script>\n\n${opening}${body}${after}`
 }

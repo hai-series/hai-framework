@@ -1,22 +1,28 @@
 <script lang='ts'>
+  import type { AiMindMapChangePayload, AiTableEditorChangePayload, ArtifactSummary } from '@h-ai/ui'
   import type { CodeWorkspaceActionContext, CodeWorkspaceInspectorContext } from '@h-ai/ui/components/scenes/code/index'
   import type { Component } from 'svelte'
   import type { UiField } from '../../ui-catalog.js'
   import type { Values } from './examples.js'
+  import type { DemoMode } from './scenarios.js'
   import { core } from '@h-ai/core'
   import { FormField, SplitPane } from '@h-ai/ui/components/compounds/index'
   import { Button, Input } from '@h-ai/ui/components/primitives/index'
   import { MetricCard } from '@h-ai/ui/components/scenes/charts/index'
-  import { parseDate } from '@internationalized/date'
+  import { isWeekend, parseDate } from '@internationalized/date'
   import { onDestroy, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
+  import { createArtifacts } from './artifact-example.js'
   import { demoActions, demoConfig } from './auth-demo.js'
   import { createProject } from './code-project.js'
-
   import CredentialProgressExample from './CredentialProgressExample.svelte'
   import CredentialTableExample from './CredentialTableExample.svelte'
 
-  const { Demo, ui, name, fields, values, content, update, report }: {
+  import { documentInput } from './document-example.js'
+  import { fileLimits, guideOptions, sampleDocuments } from './scenarios.js'
+
+  const { Demo, ui, name, fields, values, content, mode, update, report }: {
+    mode?: DemoMode
     Demo: Component<Values>
     ui?: typeof import('@h-ai/ui').ui
     name: string
@@ -30,31 +36,33 @@
   const title = m.ui_title()
   const body = m.ui_design_text()
   const guide = untrack(() => name === 'GuideHost'
-    ? ui?.createGuide({
-      tours: [
-        {
-          id: 'demo',
-          title,
-          steps: [
-            { target: 'ui-help', title, description: body },
-          ],
-        },
-      ],
-      persistence: 'memory',
-      articles: [
-        { id: 'demo', title, content: body },
-      ],
-    })
+    ? ui?.createGuide(guideOptions(mode))
+    : undefined)
+  const helpGuide = untrack(() => name === 'HelpCenter' && values.tours
+    ? ui?.createGuide({ tours: values.tours as import('@h-ai/ui').GuideTour[], persistence: 'memory' })
     : undefined)
   const recovery = untrack(() => name === 'SessionRecoveryDialog'
     ? ui?.createSessionRecovery()
     : undefined)
   onDestroy(() => {
     guide?.stop()
+    helpGuide?.stop()
     recovery?.cancel()
   })
 
   let visible = $state(false)
+  // 确认弹窗在提交期间会禁用取消和 Esc，演示结束后须恢复退出操作。
+  $effect(() => {
+    if (!values.open || !values.loading)
+      return
+    const timer = setTimeout(update, 1800, 'loading', false)
+    return () => clearTimeout(timer)
+  })
+  let unsupported = $state(false)
+  const editor = documentInput(text => update('content', text), value => unsupported = value)
+  const documents = untrack(() => name === 'ArtifactWorkspace'
+    ? createArtifacts(values.artifacts as ArtifactSummary[], sampleDocuments())
+    : undefined)
 
   function handle(event: string, payload?: unknown) {
     // 仅记事件名，表单、文件与认证数据不进入日志或代码区。
@@ -74,8 +82,10 @@
         ? String(payload)
         : undefined)
     }
-    if (event === 'oninput' && payload instanceof Event && name === 'Input' && payload.target instanceof HTMLInputElement && payload.target.type !== 'password')
+    if (event === 'oninput' && payload instanceof Event && ['Input', 'BareInput', 'Textarea'].includes(name)
+      && (payload.target instanceof HTMLTextAreaElement || (payload.target instanceof HTMLInputElement && !['password', 'file'].includes(payload.target.type)))) {
       update('value', payload.target.value)
+    }
     if (event === 'onchange' || event === 'onselect') {
       const keys: Record<string, string> = {
         ThemeToggle: 'currentTheme',
@@ -87,6 +97,10 @@
         Pagination: 'page',
         Switch: 'checked',
         Checkbox: 'checked',
+        ToggleCheckbox: 'checked',
+        ToggleInput: 'checked',
+        ToggleRadio: 'checked',
+        AcpSessionList: 'currentId',
         Steps: 'current',
         TagInput: 'tags',
         Select: 'value',
@@ -138,6 +152,11 @@
       pageSize: 10,
     }),
     addMessage: async () => core.ok({ ...record, attachments: [] }),
+    setStatus: async ({ status }: { status: string }) => {
+      record.status = status
+      report('setStatus')
+      return core.ok({ ...record })
+    },
   }
   // 改显示选项时保持数据源身份，保留用户打开的标签页。
   const project = untrack(() => name === 'CodeWorkspace'
@@ -161,6 +180,15 @@
       },
     },
     GuideHost: { guide },
+    HelpCenter: {
+      onstart: (id: string) => {
+        report('onstart')
+        void helpGuide?.start(id)
+      },
+    },
+    EncryptedInput: {
+      onencrypt: async () => m.ui_mock_output(),
+    },
     SettingsModal: {
       onthemechange: (theme: string) => {
         update('currentTheme', theme)
@@ -186,6 +214,9 @@
       },
     },
     FeedbackModal: {
+      getLimits: untrack(() => mode === 'limits'
+        ? async () => core.ok(fileLimits)
+        : undefined),
       onsubmit: async () => {
         report('onsubmit')
         return core.ok(record)
@@ -198,17 +229,43 @@
       },
     },
     ArtifactWorkspace: {
-      onread: async (id: string) => ({
-        id,
-        title: id === '2'
-          ? m.ui_team()
-          : title,
-        kind: 'markdown',
-        version: 1,
-        content: id === '2'
-          ? m.ui_team_text()
-          : body,
-      }),
+      onread: documents?.onread,
+      onsave: untrack(() => mode === 'save'
+        ? documents?.onsave
+        : undefined),
+    },
+    AiMindMapEditor: {
+      onchange: ({ data }: AiMindMapChangePayload) => {
+        report('onchange')
+        update('data', data)
+      },
+    },
+    AiTableEditor: {
+      ontablechange: ({ nextData }: AiTableEditorChangePayload) => {
+        report('ontablechange')
+        update('tableData', nextData)
+      },
+    },
+    AcpConfigOptions: {
+      onchange: (id: string, value: string | boolean) => {
+        report('onchange')
+        update('options', (values.options as Values[]).map(option => option.id === id
+          ? { ...option, value }
+          : option))
+      },
+    },
+    InfiniteScroll: {
+      onloadmore: async () => {
+        report('onloadmore')
+        update('hasMore', false)
+      },
+    },
+    Pagination: {
+      onpagesizechange: (size: number) => {
+        report('onpagesizechange')
+        update('pageSize', size)
+        update('page', 1)
+      },
     },
     CrudPage: {
       crud: {
@@ -239,14 +296,29 @@
       if (field.kind === 'event' && (field.required || /^(?:onclick|onchange|oninput|onselect|onsubmit|onclose|oncancel|onconfirm|onrefresh|onstop|onback|onhome|onopen|onrowclick|onrespond|onPrimaryAction|onsearch|onreset)$/.test(key)))
         props[key] = (value: unknown) => handle(key, value)
     }
-    if (name !== 'TableToolbar' && fields.some(field => field.name === 'children'))
+    if (name !== 'TableToolbar' && name !== 'Empty' && fields.some(field => field.name === 'children'))
       props.children = block
+    if (mode === 'weekdays')
+      props.isDateUnavailable = (date: ReturnType<typeof parseDate>) => isWeekend(date, 'en-US')
+    if (name === 'AiDocumentEditor' && values.editable) {
+      props.onpreviewinput = (event: Event) => {
+        report('onpreviewinput')
+        editor.onpreviewinput(event)
+      }
+      props.onpreviewblur = () => {
+        report('onpreviewblur')
+        editor.onpreviewblur()
+      }
+    }
     if (name === 'MessageBoxDialog') {
       props.item = {
         id: 'demo',
         title,
         message: content,
-        type: 'alert',
+        type: mode === 'confirm'
+          ? 'confirm'
+          : 'alert',
+        cancelText: m.ui_reencrypt_cancel(),
         iconType: 'info',
         confirmText: m.ui_back(),
         confirmVariant: 'primary',
@@ -290,19 +362,30 @@
   function launch() {
     report('open')
     if (name === 'ToastContainer') {
-      ui?.toast.success(content)
+      if (mode === 'error')
+        ui?.toast.error(content)
+      else ui?.toast.success(content)
     }
     else if (name === 'MessageContainer') {
-      ui?.message.info(content)
+      if (mode === 'error')
+        ui?.message.error(content)
+      else ui?.message.info(content)
     }
     else if (name === 'MessageBoxContainer') {
-      void ui?.messageBox.alert(content)
+      if (mode === 'confirm')
+        void ui?.messageBox.confirm(content)
+      else void ui?.messageBox.alert(content)
     }
     else if (guide) {
       guide.openHelp()
     }
     else if (recovery) {
-      recovery.configure(demoConfig, { id: '1', username: content })
+      recovery.configure(mode === 'phone'
+        ? {
+          ...demoConfig,
+          login: { ...demoConfig.login, sms: true },
+        }
+        : demoConfig, { id: '1', username: content })
       void recovery.recover()
     }
     else if (name === 'MessageBoxDialog') {
@@ -335,10 +418,10 @@
 {#snippet block()}
   {#if name === 'IconButton'}
     <span class='icon-[tabler--settings] size-5' title={content}></span>
-  {:else if name === 'FormLayout'}
-    <FormField label={m.ui_name()}><Input placeholder={content} /></FormField>
-    <FormField label={m.ui_account()}><Input placeholder='Yuki' /></FormField>
-  {:else if name === 'FormField' || name === 'Form'}
+  {:else if name === 'FormLayout' || name === 'Form'}
+    <FormField label={m.ui_name()}><Input disabled={Boolean(values.disabled)} placeholder={content} /></FormField>
+    <FormField label={m.ui_account()}><Input disabled={Boolean(values.disabled)} placeholder='Yuki' /></FormField>
+  {:else if name === 'FormField'}
     <Input placeholder={content} />
   {:else if name === 'DashboardGrid' || name === 'ReportCard'}
     <MetricCard title={content} value={28} />
@@ -401,14 +484,20 @@
           target={values.target} options={values.options} theme={values.theme} height={values.height} label={values.label}
           inspector={values.target ? inspector : undefined} selectionActions={values.target ? selectionActions : undefined}
           onlocationchange={() => report('onlocationchange')} />
+  {:else if helpGuide}
+    <Demo {...properties} data-guide='ui-help' />
+    {#await import('@h-ai/ui/components/scenes/guide/index') then module}
+      <module.GuideHost guide={helpGuide} />
+    {/await}
   {:else if name === 'SplitPane'}
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
   {:else if name === 'Progress'}
     <CredentialProgressExample {properties} {report} />
   {:else if name === 'TableToolbar'}
-    <CredentialTableExample {properties} {report} />
+    <CredentialTableExample {properties} {report} {update} />
   {:else if name !== 'MessageBoxDialog' || visible}
     <Demo {...properties} />
+    {#if unsupported}<p class='mt-2 text-sm text-warning' role='status'>{m.ui_document_unsupported()}</p>{/if}
   {/if}
 </div>
 

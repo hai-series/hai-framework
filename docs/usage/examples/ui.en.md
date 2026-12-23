@@ -2034,13 +2034,16 @@ Offer Word, PDF, and Markdown exports from the same Markdown document. Pass the 
 
 #### AiDocumentEditor
 
-Read a Markdown document with an outline and use the toolbar to copy or download it. The host supplies `markdown` and sets `remoteImages={false}` to block network images for private documents. Code blocks follow the [parse options](#markdown-parse-options): single-line JSON expands into indented lines and long lines wrap; the source tab still edits the original text.
+The document and outline are read-only by default. Choose Visual editing to change headings and paragraphs directly. Use `onpreviewinput` to read the document element and `onpreviewblur` to sync the draft. The app handles saving. Try [ArtifactWorkspace](#component-artifactworkspace) to switch to source view and save changes.
+
+Use the toolbar to copy or download the source. Set `remoteImages={false}` to block network images. The [parse options](#markdown-parse-options) control JSON indentation and line wrapping without changing the source.
 
 ![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.png)
 
 ```svelte
 <AiDocumentEditor content={markdown} title='Weekly review' sourceKind='document'
-  showOutline showToolbar remoteImages={false} />
+  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
+  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
 ```
 
 <a id="component-aimindmapeditor"></a>

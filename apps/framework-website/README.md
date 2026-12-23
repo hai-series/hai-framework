@@ -10,6 +10,9 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 - 侧栏、组件卡片和搜索结果同时显示本地化名称与代码名，两者相同时只显示一次。新增组件时在三种语言的 `messages/*.json` 中给 `ui_component_name` 补上对应的名称。
 - 组件目录顶部的「自定义主题」支持 HEX、取色器与圆角预览。只在当前浏览器记录有效设置，恢复默认后清除记录。进入其他栏目时恢复原有样式。
 - 在组件页切换演示场景，或点击完整配置中带调节图标的参数。当前用法随参数更新。代码工作区可检索本地文件、定位批注和查看选区，演示源码与复制代码共用[示例工程](src/lib/components/ui/code-project.ts)。
+- 每个组件在基础用法之外还有可切换的场景。配置表里的播放图标直达场景，代码图标打开回调、插槽或宿主参数的接入示例。只在类型中预留的参数标注为「仅供查阅」。
+- 枚举、星期和布尔选项在 `ui_option_label` 中维护中英日译名。相同代码值有不同含义时使用参数名加下划线和选项值，如 `collapsed_none`。传入组件和复制到代码的值保留原始类型。
+- `AiDocumentEditor` 的「可视化编辑」演示在失焦时同步纯文本标题和段落。切换到 `ArtifactWorkspace` 的「本页编辑与保存」可试用源码编辑与本地保存，重置场景或刷新后清除修改。
 - 参数旁保留代码名，完整配置中可查看用途和子字段。在[三语消息](messages)的 `ui_parameter_label` 和 `ui_parameter_description` 中成对维护名称与说明。通用项用字段名，同名不同义时用组件名和字段路径，如 `SplitPane_width`、`Chart_series_value`。[组件目录测试](tests/ui-catalog.test.ts)会检查所有公开参数、预览控件和可展开子字段的译文。
 - `/ui/auth-panel/` 可模拟 LDAP 选目录、同名绑定和取消。`/ui/table-toolbar/` 用虚构凭证演示组合查询、翻页和重置。两处只用本地数据，操作记录只保存事件名。
 - 新增组件时，先构建 `@h-ai/ui`，再核对[示例数据](src/lib/components/ui/examples.ts)、[演示场景](src/lib/components/ui/scenarios.ts)与[预览宿主](src/lib/components/ui/Preview.svelte)。静态构建从公开入口声明和随包分发的 Svelte 文件提取属性、绑定及默认值。交互仅运行预编译组件，认证、文件、反馈等场景使用本地数据。勿在文档演示中输入真实凭据。

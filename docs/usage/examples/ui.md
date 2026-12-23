@@ -2034,13 +2034,16 @@
 
 #### AiDocumentEditor
 
-阅读带目录的 Markdown 文档，可用工具栏复制或下载原文。示例中的 `markdown` 由宿主提供，私有文档通过 `remoteImages={false}` 停止加载网络图片。代码块按[解析选项](#markdown-parse-options)展示：单行 JSON 展开缩进多行，长行折行，源码页签仍编辑原文。
+默认展示只读正文和大纲。选择「可视化编辑」可直接修改标题和段落。应用用 `onpreviewinput` 读取正文元素，在 `onpreviewblur` 时同步草稿。组件不会自动保存文档。需要切换源码和保存时，可试用 [ArtifactWorkspace](#component-artifactworkspace)。
+
+工具栏可复制或下载原文。`remoteImages={false}` 可阻止加载网络图片。根据[解析选项](#markdown-parse-options)，单行 JSON 可缩进展示，长行可自动折行，原始代码保持不变。
 
 ![AiDocumentEditor 示例截图](../images/ui-component-aidocumenteditor.png)
 
 ```svelte
-<AiDocumentEditor content={markdown} title='Weekly review' sourceKind='document'
-  showOutline showToolbar remoteImages={false} />
+<AiDocumentEditor content={markdown} title='团队周报' sourceKind='document'
+  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
+  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
 ```
 
 <a id="component-aimindmapeditor"></a>

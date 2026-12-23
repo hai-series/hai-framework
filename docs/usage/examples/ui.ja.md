@@ -2034,13 +2034,16 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 #### AiDocumentEditor
 
-Markdown 文書を目次付きで読み、ツールバーからコピーやダウンロードができます。ホストが `markdown` を渡し、非公開文書では `remoteImages={false}` でネットワーク画像の読み込みを止めます。コードブロックは[解析オプション](#markdown-parse-options)に従い、単一行の JSON はインデント付き複数行へ展開、長い行は折り返し表示されます。ソースタブでは引き続き原文を編集します。
+初期状態では本文と目次は閲覧専用です。「ビジュアル編集」を選ぶと見出しと段落を直接編集できます。`onpreviewinput` で本文要素を取得し、`onpreviewblur` で下書きを同期します。保存はアプリ側で行います。ソース表示や保存は [ArtifactWorkspace](#component-artifactworkspace) で試せます。
+
+ツールバーから原文をコピーまたはダウンロードできます。`remoteImages={false}` でネットワーク画像の読み込みを止めます。[解析オプション](#markdown-parse-options)で原文を変更せずに JSON のインデントや長い行の折り返しを設定できます。
 
 ![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.png)
 
 ```svelte
-<AiDocumentEditor content={markdown} title='Weekly review' sourceKind='document'
-  showOutline showToolbar remoteImages={false} />
+<AiDocumentEditor content={markdown} title='チーム週報' sourceKind='document'
+  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
+  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
 ```
 
 <a id="component-aimindmapeditor"></a>

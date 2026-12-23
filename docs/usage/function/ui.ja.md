@@ -1003,6 +1003,8 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 #### 利用例：Markdown を表示し文書を編集する
 
+`editable` を有効にすると本文を直接編集できます。`onpreviewinput` で本文要素を取得し、フォーカスが外れたときに `onpreviewblur` で変更を反映します。変換と保存はホスト側で実装します。
+
 ```svelte
 
 <MarkdownRenderer content={markdown} fontSize='1.125rem' allowHtmlTags />
@@ -1010,6 +1012,9 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 <AiDocumentEditor
   title='提案書'
   content={documentMarkdown}
+  editable
+  onpreviewinput={handleInput}
+  onpreviewblur={syncDraft}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1646,6 +1651,8 @@ import { ui } from '@h-ai/ui'
 各パラメーターには、ページの言語に合わせた名前とコード上の名前が並びます。設定一覧で各項目の用途を確認できます。オブジェクトを展開すると、子項目の説明も読めます。
 
 表示例を選ぶか、設定一覧で調整アイコンの付いた項目をクリックすると、プレビューとコードが連動します。テーマの変更はこのブラウザーの UI カタログだけに適用され、個別にリセットできます。
+
+選択肢はページの言語で表示され、コピーしたコードには元の値と型が残ります。設定一覧の再生アイコンで表示例を試し、コードアイコンでパラメーターの組み込み例を確認できます。
 
 `SplitPane`、`MasterDetail`、`SettingsLayout`、分割表示の `AuthShell` では、次の 2 つのオプションが使えます。`handlePosition` は `top`、`center`（既定）、`bottom`、`hidden` から選べます。ハンドルを隠しても幅を調整でき、閉じた列には復元用の矢印が残ります。`resizable` の既定値は `true` です。`false` にするとドラッグ、キー操作による幅調整とダブルクリックによるリセットが無効になります。折りたたみと狭い画面での表示は変わりません。
 

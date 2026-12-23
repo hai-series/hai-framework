@@ -5,8 +5,8 @@
   import { resolve } from '$app/paths'
   import { tick, untrack } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
-  import { memberPath, parameterText } from '../../ui-catalog.js'
-  import { controlValue, editable, exampleCode, exampleText, exampleValues } from './examples.js'
+  import { memberPath, optionLabel, parameterText } from '../../ui-catalog.js'
+  import { controlValue, editable, exampleCode, exampleText, exampleValues, isReserved, parameterExample } from './examples.js'
   import { loadExample } from './loaders.js'
   import { scenarios } from './scenarios.js'
   import Source from './Source.svelte'
@@ -17,6 +17,7 @@
   const original = untrack(() => exampleValues(item.name))
   const presets = untrack(() => scenarios(item.name, fields, original))
   let active = $state(0)
+  let mode = $state<import('./scenarios.js').DemoMode>()
   let expanded = $state(false)
   let panel = $state<HTMLDivElement>()
   let canvas: HTMLDivElement
@@ -28,19 +29,38 @@
   let revision = $state(0)
   let error = $state('')
   let history = $state<string[]>([])
-  const controls = $derived(editable(fields, values))
-  const positions: Partial<Record<string, () => string>> = {
-    top: m.ui_top,
-    center: m.ui_center,
-    bottom: m.ui_bottom,
-    hidden: m.ui_no_lines,
+  const controls = $derived(editable(fields, values, name))
+  const integrations = $derived(fields.filter(field => !isReserved(name, field.name) && !fieldControl(field) && fieldPreset(field.name) < 0))
+  let selected = $state('')
+  const integration = $derived(integrations.find(field => field.name === selected) ?? integrations[0])
+  let sourcePanel: HTMLDivElement
+  async function showIntegration(field: UiField) {
+    selected = field.name
+    tab = 'host'
+    await tick()
+    sourcePanel.querySelector('select')?.focus({ preventScroll: true })
+    sourcePanel.scrollIntoView({ block: 'center' })
   }
-  const code = $derived(exampleCode(name, fields, values, content))
+  // ARIA 同时接收布尔值和同名字符串，不能把两种值都提交为 "true"。
+  function optionKey(field: UiField, value: unknown) {
+    return typeof value === 'string' && field.choices?.some(choice => typeof choice === 'boolean' && String(choice) === value)
+      ? JSON.stringify(value)
+      : String(value)
+  }
+  const code = $derived(exampleCode(name, fields, values, content, mode))
   const tabs = $derived([
     {
       key: 'current',
       title: m.ui_current(),
     },
+    ...(integration
+      ? [
+        {
+          key: 'host',
+          title: m.ui_host_sample(),
+        },
+      ]
+      : []),
     ...(item.example
       ? [
         {
@@ -57,6 +77,8 @@
 
   function reset(index = 0) {
     active = index
+    tab = 'current'
+    mode = presets[index - 1]?.mode
     values = structuredClone({
       ...original,
       ...presets[index - 1]?.props,
@@ -71,6 +93,9 @@
       'initialMode',
       'initialIdentifier',
       'initialRun',
+      'initialOutlineCollapsed',
+      'artifacts',
+      'tours',
       'methods',
       'operations',
       'initialId',
@@ -105,6 +130,14 @@
   function fieldPreset(key: string) {
     if (name === 'CodeWorkspace' && ['inspector', 'selectionActions'].includes(key))
       return presets.findIndex(item => item.props.target)
+    if (name === 'AiDocumentEditor' && ['onpreviewinput', 'onpreviewblur'].includes(key))
+      return presets.findIndex(item => item.props.editable)
+    if (key === 'isDateUnavailable')
+      return presets.findIndex(item => item.mode === 'weekdays')
+    if (key === 'onsave')
+      return presets.findIndex(item => item.mode === 'save')
+    if (key === 'getLimits')
+      return presets.findIndex(item => item.mode === 'limits')
     return presets.findIndex(item => Object.hasOwn(item.props, key))
   }
   function showPreset(index: number) {
@@ -151,19 +184,14 @@
   <label class='control'>
     {@render caption(key)}
     {#if field.choices}
-      <select class='select select-sm' aria-label={key} aria-describedby='{id}-{key}' value={String(value)}
-              onchange={event => update(key, field.choices?.find(choice => String(choice) === event.currentTarget.value))}>
-        {#if !field.required && field.initial === undefined}<option value=''>—</option>{/if}
+      <select class='select select-sm' aria-label={key} aria-describedby='{id}-{key}' value={optionKey(field, value)}
+              onchange={event => update(key, field.choices?.find(choice => optionKey(field, choice) === event.currentTarget.value))}>
+        {#if !field.required && (field.initial === undefined || field.initial === 'undefined') && !field.choices.includes('')}<option value=''>{m.ui_default_option()}</option>{/if}
         {#each field.choices as choice (choice)}
-          <option value={String(choice)}>{key === 'handlePosition'
-            ? positions[String(choice)]?.() ?? choice
-            : key === 'options.lineNumbers'
-            ? choice === true
-              ? m.ui_normal_lines()
-              : choice === false
-              ? m.ui_no_lines()
-              : m.ui_relative_lines()
-            : String(choice)}</option>
+          {@const token = optionKey(field, choice)}
+          <option value={token}>{optionLabel(key, choice)}{token !== String(choice)
+            ? ` (${token})`
+            : ''}</option>
         {/each}
       </select>
     {:else if field.type === 'DateValue'}
@@ -180,6 +208,15 @@
              }} />
     {:else if field.kind === 'boolean'}
       <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} aria-describedby='{id}-{key}' checked={Boolean(value)} onchange={event => update(key, event.currentTarget.checked)} />
+    {:else if typeof value === 'string' && [
+      'content',
+      'output',
+      'patch',
+      'oldText',
+      'newText',
+    ].includes(key)}
+      <textarea class='textarea h-28 w-full font-mono text-sm' aria-label={key} aria-describedby='{id}-{key}' value={value}
+                oninput={event => update(key, event.currentTarget.value)}></textarea>
     {:else if typeof value === 'object'}
       <textarea class='textarea mt-1 h-32 w-full font-mono text-xs' aria-label={key} aria-describedby='{id}-{key}' value={JSON.stringify(value, null, 2)}
                 onchange={event => setJson(field, event.currentTarget.value)}></textarea>
@@ -230,7 +267,7 @@
           <svelte:boundary>
             {#if preview}
               {#await preview then module}
-                <module.Preview Demo={module.Demo} ui={module.ui} {name} {fields} {values} {content} {report} {update} />
+                <module.Preview Demo={module.Demo} ui={module.ui} {name} {fields} {values} {content} {mode} {report} {update} />
               {:catch}
                 <p class='text-sm' role='alert'>{m.ui_example_error()}</p>
               {/await}
@@ -242,10 +279,14 @@
         {/key}
       </div>
     </div>
-    {#if name === 'CodeWorkspace'}
+    {#if name === 'AiDocumentEditor'}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_document_hint()}</p>
+    {:else if name === 'ArtifactWorkspace'}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_local_save_hint()}</p>
+    {:else if name === 'CodeWorkspace'}
       <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_code_hint()}</p>
     {/if}
-    {#if /Auth|Login|Register|Password|Recovery|Feedback|Upload/.test(name)}
+    {#if /Auth|Login|Register|Password|Recovery|Feedback|Upload|EncryptedInput/.test(name)}
       <p class='px-5 pb-3 text-sm text-base-content/60'>
         {m.ui_local()}
         {#if name === 'AuthPanel'}{m.ui_directory_hint()}{/if}
@@ -273,11 +314,22 @@
       </div>
     {/if}
   </div>
-  <div class='flex flex-wrap gap-2'>
+  <div class='flex flex-wrap gap-2' bind:this={sourcePanel}>
     {#each tabs as option (option.key)}
       <button type='button' class='btn btn-sm btn-ghost' class:btn-active={tab === option.key} aria-pressed={tab === option.key}
               onclick={() => tab = option.key}>{option.title}</button>
     {/each}
+    {#if tab === 'host' && integration}
+      <div class='mt-2 basis-full min-w-0 space-y-2'>
+        <select class='select select-sm w-full sm:max-w-sm' aria-label={m.ui_host_sample()} value={integration.name} onchange={event => selected = event.currentTarget.value}>
+          {#each integrations as field (field.name)}
+            <option value={field.name}>{parameterText(name, field.name).label} · {field.name}</option>
+          {/each}
+        </select>
+        <p class='text-sm'>{parameterText(name, integration.name).description}</p>
+        <p class='text-xs text-base-content/70'>{m.ui_host_hint()}</p>
+      </div>
+    {/if}
   </div>
   {#if tab === 'events'}
     <div class='space-y-2 rounded-xl border border-base-300 p-5'>
@@ -289,7 +341,9 @@
       {/each}
     </div>
   {:else}
-    <Source code={tab === 'source'
+    <Source code={tab === 'host' && integration
+      ? parameterExample(name, integration, parameterText(name, integration.name).label)
+      : tab === 'source'
       ? item.example
       : code} />
     {#if tab === 'source' && item.image}
@@ -325,27 +379,33 @@
                     <span class='icon-[tabler--player-play] size-3.5 shrink-0'></span>
                   </button>
                   <div class='text-xs opacity-65'>{presets[scene].label}</div>
+                {:else if !isReserved(name, field.name)}
+                  <button type='button' class='inline-flex cursor-pointer items-center gap-1 text-primary hover:underline'
+                          aria-label={m.ui_host_link({ name: field.name })} onclick={() => showIntegration(field)}>
+                    <code>{field.binding ? 'bind:' : ''}{field.name}</code>
+                    <span class='icon-[tabler--code] size-3.5 shrink-0'></span>
+                  </button>
+                  <div class='text-xs opacity-65'>{m.ui_host_sample()}</div>
                 {:else}
                   <code>{field.binding ? 'bind:' : ''}{field.name}</code>
-                  <div class='text-xs opacity-65'>
-                    {name === 'CodeWorkspace' && [
-                      'source',
-                      'initialFile',
-                      'initialAncestors',
-                      'onlocationchange',
-                    ].includes(field.name)
-                      ? m.ui_prop_example()
-                      : field.kind === 'event' || field.kind === 'snippet' || field.required
-                      ? m.ui_prop_host()
-                      : m.ui_prop_reference()}
-                  </div>
+                  <div class='text-xs opacity-65'>{m.ui_prop_reference()}</div>
                 {/if}
                 {#if field.required}<div class='text-xs text-primary'>{m.ui_required()}</div>{/if}
                 <p class='mt-1 text-sm text-base-content/75'>{info.description}</p>
               </td>
               <td>
                 <code>{field.type}</code>
-                {#if field.choices}<div class='mt-1 text-xs opacity-65'>{field.choices.join(' · ')}</div>{/if}
+                {#if field.choices}
+                  <div class='mt-1 text-xs text-base-content/75'>
+                    {field.choices.map((choice) => {
+                      const label = optionLabel(field.name, choice)
+                      const key = optionKey(field, choice)
+                      return label === key
+                        ? key
+                        : `${label} (${key || '""'})`
+                    }).join(' · ')}
+                  </div>
+                {/if}
                 {#if field.fields?.length}
                   <details><summary class='cursor-pointer text-primary'>{m.ui_props()} ({field.fields.length})</summary>
                     {#each field.fields as member (member)}

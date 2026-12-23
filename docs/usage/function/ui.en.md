@@ -997,6 +997,8 @@ The rewrite callback receives a `sourceRange` when the selection can be verified
 
 #### Scenario: Display Markdown and edit a document
 
+Set `editable` to edit text in the document. Read the document element in `onpreviewinput` and handle `onpreviewblur` when focus leaves the document. The host converts and saves edited content.
+
 ```svelte
 
 <MarkdownRenderer content={markdown} fontSize='1.125rem' allowHtmlTags />
@@ -1004,6 +1006,9 @@ The rewrite callback receives a `sourceRange` when the selection can be verified
 <AiDocumentEditor
   title='Proposal'
   content={documentMarkdown}
+  editable
+  onpreviewinput={handleInput}
+  onpreviewblur={syncDraft}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1640,6 +1645,8 @@ Edit props, inspect events and view the full configuration. Layout examples cove
 Each parameter shows a localized label alongside its code name. The full configuration table explains what each parameter does. Expand an object to read about its fields.
 
 Choose an example or click a parameter with the controls icon in the full configuration table. The preview and code update together. Theme overrides apply only to this browser’s UI catalog and can be reset separately.
+
+Options use the page language. Copied code keeps the original values and types. In the configuration table, use the play icon to try a scenario or the code icon for a prop example.
 
 `SplitPane`, `MasterDetail`, `SettingsLayout`, and `AuthShell` in split mode share two options. Set `handlePosition` to `top`, `center` (default), `bottom`, or `hidden`. Hiding the handle still allows resizing and keeps a restore arrow for a collapsed pane. `resizable` defaults to `true`. Set it to `false` to disable dragging, keyboard resizing, and double-click reset. Collapse and narrow layouts still work.
 

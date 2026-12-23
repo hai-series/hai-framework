@@ -36,6 +36,23 @@ export function parameterText(component: string, path: string, locale?: DocLocal
   }
 }
 
+/** 只翻译展示文字，原始枚举值和类型用于更新预览、复制代码。 */
+export function optionLabel(path: string, value: string | number | boolean, locale?: DocLocale) {
+  if (path === 'options.lineNumbers') {
+    return value === true
+      ? m.ui_normal_lines({}, { locale })
+      : value === false
+        ? m.ui_no_lines({}, { locale })
+        : m.ui_relative_lines({}, { locale })
+  }
+  const key = value === ''
+    ? 'all'
+    : String(value)
+  return m.ui_option_label({ key: `${path}_${key}` }, { locale })
+    || m.ui_option_label({ key }, { locale })
+    || key
+}
+
 /** 类型提取器将对象成员写成 name?: Type，译文只使用成员名。 */
 export function memberPath(field: string, member: string) {
   return `${field}.${member.split(':', 1)[0].replace(/\?$/, '')}`

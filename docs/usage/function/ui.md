@@ -1143,14 +1143,18 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 > - HTML 中的 `<pre><code class="language-yaml">` 等代码块也会安全重建高亮和复制按钮，不保留输入的任意样式或事件。支持 YAML、TypeScript、Shell、PowerShell、dotenv、Nginx、Dockerfile 和 Svelte 等常用语言。
 > - 原始 `<img>` 可保留 `width` / `height`（1–99999 的正整数像素值），用于在图片延迟加载前预留空间，减少文档布局和锚点位置跳变；百分比、负数、小数、事件及任意 `style` 不保留。
 
+启用 `editable` 后可在正文中直接修改文字。输入时通过 `onpreviewinput` 获取正文元素，失去焦点时由宿主处理 `onpreviewblur`。请在应用里实现内容转换和保存。
+
 ```svelte
 <!-- Render the supplied Markdown at 1.125rem. Supported raw HTML still goes through sanitization. -->
 <MarkdownRenderer content={markdown} fontSize='1.125rem' allowHtmlTags />
 
-<!-- Render the editable proposal Markdown with tool controls and an 18px font. The outline pane is hidden. -->
 <AiDocumentEditor
   title='方案文档'
   content={documentMarkdown}
+  editable
+  onpreviewinput={handleInput}
+  onpreviewblur={syncDraft}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1964,6 +1968,8 @@ import { ui } from '@h-ai/ui'
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 
 选择演示场景或点击完整配置中带调节图标的参数，预览与「当前用法」会一起更新。自定义主题只在当前浏览器的组件目录生效，可单独恢复默认。
+
+选项按页面语言显示，复制代码保留原始值和类型。点击配置表的播放图标可以切换场景，代码图标则打开对应的参数接入示例。
 
 `SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
 

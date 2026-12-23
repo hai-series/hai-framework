@@ -1,13 +1,13 @@
 import { compile } from 'svelte/compiler'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createProject } from '../src/lib/components/ui/code-project.js'
-import { editable, exampleCode, exampleText, exampleValues } from '../src/lib/components/ui/examples.js'
+import { editable, exampleCode, exampleText, exampleValues, isReserved, parameterExample } from '../src/lib/components/ui/examples.js'
 import { scenarios } from '../src/lib/components/ui/scenarios.js'
 import { docLocales, siteLocale } from '../src/lib/doc-links.js'
 import { searchIndex } from '../src/lib/server/docs.js'
 import { uiApi } from '../src/lib/server/ui-api.js'
 import { uiCatalog } from '../src/lib/server/ui-catalog.js'
-import { memberPath, parameterText } from '../src/lib/ui-catalog.js'
+import { memberPath, optionLabel, parameterText } from '../src/lib/ui-catalog.js'
 
 describe('官网 UI 组件目录', () => {
   let publicNames: string[]
@@ -36,7 +36,7 @@ describe('官网 UI 组件目录', () => {
   })
   it('所有组件的当前用法均可通过 Svelte 编译，文本值不会变成标签', () => {
     for (const [name, api] of uiApi()) {
-      const controls = editable(api.fields, exampleValues(name))
+      const controls = editable(api.fields, exampleValues(name), name)
       const field = exampleText(name, api.fields)
       expect(field || controls.length, name).toBeTruthy()
       const content = field
@@ -55,7 +55,7 @@ describe('官网 UI 组件目录', () => {
         for (const member of field.fields ?? [])
           paths.add(memberPath(field.name, member))
       }
-      for (const control of editable(fields, exampleValues(name)))
+      for (const control of editable(fields, exampleValues(name), name))
         paths.add(control.name)
       const text = exampleText(name, fields)
       if (text)
@@ -71,6 +71,37 @@ describe('官网 UI 组件目录', () => {
     expect(missing).toEqual([])
     expect(parameterText('SplitPane', 'width', locale).description).not.toBe(parameterText('Modal', 'width', locale).description)
     expect(uiApi().get('Input')?.fields.find(field => field.name === 'inputRef')?.fields ?? []).toHaveLength(0)
+  })
+  it.each(docLocales)('%s 枚举选项的译名与代码值分开', (locale) => {
+    for (const [name, { fields }] of uiApi()) {
+      const controls = editable(fields, exampleValues(name), name)
+      for (const field of [
+        ...fields,
+        ...controls,
+      ]) {
+        for (const value of field.choices ?? []) {
+          const label = optionLabel(field.name, value, locale)
+          expect(label, `${name}.${field.name}=${String(value)}`).toBeTruthy()
+          if (typeof value === 'string' && !/^SM[234]$/.test(value) && locale !== 'en-US')
+            expect(label, `${name}.${field.name}=${value}`).toMatch(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u)
+        }
+      }
+    }
+    expect(optionLabel('weekStartsOn', 1, locale)).toBe({ 'zh-CN': '星期一', 'en-US': 'Monday', 'ja-JP': '月曜日' }[locale])
+    expect(optionLabel('collapsed', 'none', locale)).not.toBe(optionLabel('icon', 'none', locale))
+  })
+  it('行为、绑定和插槽均可单独复制接入示例', () => {
+    for (const [name, { fields }] of uiApi()) {
+      const controls = editable(fields, exampleValues(name), name)
+      for (const field of fields) {
+        if (isReserved(name, field.name) || controls.some(item => item.name === field.name))
+          continue
+        const code = parameterExample(name, field, '<demo>')
+        expect(code).toContain(field.name)
+        expect(code).not.toContain('<demo>')
+        expect(() => compile(code, { generate: false }), `${name}.${field.name}`).not.toThrow()
+      }
+    }
   })
   it('从声明和实际解构读取选项、默认值、绑定、回调和插槽', () => {
     const button = uiApi().get('Button')?.fields
@@ -88,9 +119,15 @@ describe('官网 UI 组件目录', () => {
     for (const [name, { fields }] of uiApi()) {
       const base = exampleValues(name)
       const presets = scenarios(name, fields, base)
-      expect(presets.length, name).toBeGreaterThan(0)
+      expect(presets.length, name).toBeGreaterThanOrEqual(2)
+      expect(new Set(presets.map(item => item.label.trim())).size, name).toBe(presets.length)
+      const origin = exampleText(name, fields)?.value ?? ''
+      const examples = new Set([
+        exampleCode(name, fields, base, origin),
+      ])
       for (const preset of presets) {
         const context = `${name} / ${preset.label}`
+        expect(preset.label.trim(), name).toBeTruthy()
         for (const [key, value] of Object.entries(preset.props)) {
           const field = fields.find(field => field.name === key)
           expect(field, `${context} / ${key}`).toBeDefined()
@@ -100,7 +137,9 @@ describe('官网 UI 组件目录', () => {
         const code = exampleCode(name, fields, {
           ...base,
           ...preset.props,
-        }, preset.content ?? '')
+        }, preset.content ?? origin, preset.mode)
+        expect(examples.has(code), context).toBe(false)
+        examples.add(code)
         expect(() => compile(code, { generate: false }), context).not.toThrow()
       }
     }
@@ -122,7 +161,7 @@ describe('官网 UI 组件目录', () => {
 })
 
 it('演示区可调编辑器显示选项、卡片阴影和表单提示，不开放宿主行为', () => {
-  const keys = (name: string) => editable(uiApi().get(name)!.fields, exampleValues(name)).map(field => field.name)
+  const keys = (name: string) => editable(uiApi().get(name)!.fields, exampleValues(name), name).map(field => field.name)
   expect(keys('CodeWorkspace')).toEqual(expect.arrayContaining([
     'theme',
     'options.lineNumbers',
@@ -134,6 +173,16 @@ it('演示区可调编辑器显示选项、卡片阴影和表单提示，不开�
   expect(keys('Input')).toContain('error')
   expect(keys('Calendar')).toContain('minValue')
   expect(keys('AiDocumentEditor')).not.toContain('allowUnsafeCodePreview')
+  expect(keys('AiDocumentEditor').slice(0, 7)).toEqual(expect.arrayContaining([
+    'editable',
+    'showOutline',
+    'showToolbar',
+    'showOutlineNumbering',
+    'fontSize',
+    'sourceKind',
+  ]))
+  expect(keys('Progress')).not.toContain('striped')
+  expect(keys('FeedbackModal')).not.toContain('captureKey')
   expect(keys('DataTable')).not.toContain('preferencesKey')
   expect(keys('AuthPanel')).not.toContain('actions')
 })
