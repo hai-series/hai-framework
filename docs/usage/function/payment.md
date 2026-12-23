@@ -117,6 +117,8 @@ export async function startPayment(orderData: PaymentOrder) {
 | `payment.getProvider(name)` | 取得已注册支付渠道 | `name: string` 已注册渠道名，用于读取进程内实例 | `PaymentProvider \| undefined` | `payment.getProvider(providerName)` |
 | `payment.registerProvider(provider)` | 注册应用提供的支付渠道 | `provider: PaymentProvider` 完整实现支付渠道接口的实例，同名会替换当前进程的注册项 | `void` | `payment.registerProvider(paymentProvider)` |
 
+新配置或 Stripe 依赖校验失败时，原渠道继续服务。`payment.config` 返回独立快照。自定义渠道抛错时，模块返回该操作的失败码。下单、退款结果不明确时，先用原订单号或退款号查账，模块不会自动重发。
+
 #### 场景：连接支付渠道
 
 先完成 `payment.init()`，再注册应用实现的渠道。用 `payment.isInitialized` 检查模块状态，用 `payment.config` 读取服务端配置。关闭后分别返回 `false` 和 `null`。

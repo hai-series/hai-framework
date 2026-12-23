@@ -102,6 +102,8 @@ Prepare providers with validated server settings. Custom providers implement the
 | `payment.getProvider(name)` | Read a registered payment provider | `name: string` Registered name used to look up the instance in this process | `PaymentProvider or undefined` | `payment.getProvider(name)` |
 | `payment.registerProvider(provider)` | Register an application payment provider | `provider: PaymentProvider` Fully implemented provider instance. Registering the same name replaces it in this process | `void` | `payment.registerProvider(customProvider)` |
 
+If configuration or Stripe dependency checks fail, the previous providers remain active. `payment.config` returns a snapshot. A thrown provider error becomes an operation-specific failure. Reconcile uncertain charges or refunds by their original identifiers before retrying. The module never resends them automatically.
+
 #### Scenario: Connect payment providers
 
 Finish `payment.init()` before registering an application provider. Read `payment.isInitialized` to check module state and `payment.config` for the server-side configuration. After closing, they read `false` and `null`.

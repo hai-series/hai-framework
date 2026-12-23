@@ -244,7 +244,7 @@ if (!payResult.data.invoked)
 - **alipay** — 支付宝开放平台
 - **stripe** — Stripe Checkout Session 模式
 
-自定义 Provider 通过 `payment.registerProvider(provider)` 注册。
+自定义 Provider 通过 `payment.registerProvider(provider)` 注册。自定义渠道抛错会返回对应操作的失败码。下单或退款结果不明时用原业务号查账，避免重复提交。配置预检失败时原渠道仍有效，修改 `payment.config` 快照不会更新渠道。
 
 ### HTTP API 契约
 

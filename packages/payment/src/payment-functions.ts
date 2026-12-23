@@ -28,8 +28,24 @@ async function auditLog(input: CreateAuditLogInput): Promise<void> {
   }
 }
 
-/** 记录渠道失败诊断，同时将原始结果交给业务方。 */
-function reportProviderResult<T>(provider: string, operation: keyof PaymentProvider, result: HaiResult<T>): HaiResult<T> {
+// 渠道抛错时远端可能已经执行，按原业务号核对，不在这里重发。
+const providerFailures = {
+  createOrder: [HaiPaymentError.CREATE_ORDER_FAILED, 'payment_createOrderFailed'],
+  handleNotify: [HaiPaymentError.NOTIFY_PARSE_FAILED, 'payment_notifyParseFailed'],
+  queryOrder: [HaiPaymentError.QUERY_ORDER_FAILED, 'payment_queryOrderFailed'],
+  refund: [HaiPaymentError.REFUND_FAILED, 'payment_refundFailed'],
+  closeOrder: [HaiPaymentError.CLOSE_ORDER_FAILED, 'payment_closeOrderFailed'],
+} as const
+
+async function callProvider<T>(provider: string, operation: keyof typeof providerFailures, invoke: () => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
+  let result: HaiResult<T>
+  try {
+    result = await invoke()
+  }
+  catch (cause) {
+    const [definition, key] = providerFailures[operation]
+    result = core.err(definition, paymentM(key), cause)
+  }
   if (!result.success) {
     logger.warn('Payment provider operation failed', {
       provider,
@@ -46,32 +62,13 @@ function isValidAmount(amount: number): boolean {
   return Number.isSafeInteger(amount) && amount > 0
 }
 
-function validateCreateOrderInput(input: CreateOrderInput): HaiResult<void> {
-  if (!isValidAmount(input.amount)) {
+// 下单与退款都要求最小货币单位的正整数。传入原订单金额时，退款额不得超过它。
+function validateAmount(amount: number, totalAmount?: number): HaiResult<void> {
+  if (!isValidAmount(amount) || (totalAmount !== undefined && (!isValidAmount(totalAmount) || totalAmount < amount))) {
     return core.err(
       HaiPaymentError.INVALID_AMOUNT,
       paymentM('payment_invalidAmount'),
     )
-  }
-
-  return core.ok(undefined)
-}
-
-function validateRefundInput(input: RefundInput): HaiResult<void> {
-  if (!isValidAmount(input.amount)) {
-    return core.err(
-      HaiPaymentError.INVALID_AMOUNT,
-      paymentM('payment_invalidAmount'),
-    )
-  }
-
-  if (input.totalAmount !== undefined) {
-    if (!isValidAmount(input.totalAmount) || input.totalAmount < input.amount) {
-      return core.err(
-        HaiPaymentError.INVALID_AMOUNT,
-        paymentM('payment_invalidAmount'),
-      )
-    }
   }
 
   return core.ok(undefined)
@@ -153,11 +150,11 @@ export async function createOrder(
   if (!result.success)
     return result
 
-  const validateResult = validateCreateOrderInput(input)
+  const validateResult = validateAmount(input.amount)
   if (!validateResult.success)
-    return validateResult as HaiResult<PaymentOrder>
+    return validateResult
 
-  const orderResult = await result.data.createOrder(input)
+  const orderResult = await callProvider(providerName, 'createOrder', () => result.data.createOrder(input))
   if (orderResult.success) {
     await auditLog({
       action: 'create_order',
@@ -166,7 +163,7 @@ export async function createOrder(
       details: { provider: providerName, amount: input.amount, tradeType: input.tradeType },
     })
   }
-  return reportProviderResult(providerName, 'createOrder', orderResult)
+  return orderResult
 }
 
 /**
@@ -195,7 +192,7 @@ export async function handleNotify(
   const result = requireProvider(providerName)
   if (!result.success)
     return result
-  const notifyResult = await result.data.handleNotify(request)
+  const notifyResult = await callProvider(providerName, 'handleNotify', () => result.data.handleNotify(request))
   if (notifyResult.success) {
     await auditLog({
       action: 'payment_notify',
@@ -211,7 +208,7 @@ export async function handleNotify(
       },
     })
   }
-  return reportProviderResult(providerName, 'handleNotify', notifyResult)
+  return notifyResult
 }
 
 /**
@@ -236,7 +233,7 @@ export async function queryOrder(
   const result = requireProvider(providerName)
   if (!result.success)
     return result
-  return reportProviderResult(providerName, 'queryOrder', await result.data.queryOrder(orderNo))
+  return callProvider(providerName, 'queryOrder', () => result.data.queryOrder(orderNo))
 }
 
 /**
@@ -262,11 +259,11 @@ export async function refund(
   if (!result.success)
     return result
 
-  const validateResult = validateRefundInput(input)
+  const validateResult = validateAmount(input.amount, input.totalAmount)
   if (!validateResult.success)
-    return validateResult as HaiResult<RefundResult>
+    return validateResult
 
-  const refundResult = await result.data.refund(input)
+  const refundResult = await callProvider(providerName, 'refund', () => result.data.refund(input))
   if (refundResult.success) {
     await auditLog({
       action: 'refund',
@@ -275,7 +272,7 @@ export async function refund(
       details: { provider: providerName, refundNo: input.refundNo, amount: input.amount },
     })
   }
-  return reportProviderResult(providerName, 'refund', refundResult)
+  return refundResult
 }
 
 /**
@@ -300,7 +297,7 @@ export async function closeOrder(
   const result = requireProvider(providerName)
   if (!result.success)
     return result
-  const closeResult = await result.data.closeOrder(orderNo)
+  const closeResult = await callProvider(providerName, 'closeOrder', () => result.data.closeOrder(orderNo))
   if (closeResult.success) {
     await auditLog({
       action: 'close_order',
@@ -309,7 +306,7 @@ export async function closeOrder(
       details: { provider: providerName },
     })
   }
-  return reportProviderResult(providerName, 'closeOrder', closeResult)
+  return closeResult
 }
 
 /**

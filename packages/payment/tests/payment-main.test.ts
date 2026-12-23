@@ -55,6 +55,56 @@ afterEach(async () => {
 })
 
 describe('payment.init', () => {
+  it('渠道异常转换为对应失败，不自动重试，也不清除已注册渠道', async () => {
+    expect((await payment.init({})).success).toBe(true)
+    const reject = vi.fn(async () => {
+      throw new Error('provider unavailable')
+    })
+    const fail = vi.fn(() => {
+      throw new Error('provider unavailable')
+    })
+    payment.registerProvider({
+      name: 'custom',
+      createOrder: reject,
+      handleNotify: fail,
+      queryOrder: fail,
+      refund: reject,
+      closeOrder: reject,
+    })
+    expect(await payment.init({
+      stripe: { secretKey: '', webhookSecret: '' },
+    })).toMatchObject({
+      success: false,
+      error: { code: HaiPaymentError.CONFIG_ERROR.code },
+    })
+    expect(payment.isInitialized).toBe(true)
+    const results = await Promise.all([
+      payment.createOrder('custom', {
+        orderNo: 'o1',
+        amount: 10,
+        description: 'Item',
+        tradeType: 'jsapi',
+        notifyUrl: 'https://example.com/notify',
+      }),
+      payment.handleNotify('custom', { body: '{}', headers: {} }),
+      payment.queryOrder('custom', 'o1'),
+      payment.refund('custom', { orderNo: 'o1', refundNo: 'r1', amount: 10 }),
+      payment.closeOrder('custom', 'o1'),
+    ])
+    expect(results).toMatchObject([
+      HaiPaymentError.CREATE_ORDER_FAILED,
+      HaiPaymentError.NOTIFY_PARSE_FAILED,
+      HaiPaymentError.QUERY_ORDER_FAILED,
+      HaiPaymentError.REFUND_FAILED,
+      HaiPaymentError.CLOSE_ORDER_FAILED,
+    ].map(({ code }) => ({
+      success: false,
+      error: { code },
+    })))
+    expect(reject).toHaveBeenCalledTimes(3)
+    expect(fail).toHaveBeenCalledTimes(2)
+  })
+
   it('close 使尚未完成的初始化失效，不能在关闭后发布', async () => {
     const pending = payment.init({})
     await payment.close()
@@ -76,7 +126,6 @@ describe('payment.init', () => {
   })
 
   it('并发 init 时第二次返回 CONFIG_ERROR', async () => {
-    // 先初始化一次，使后续 init 进入 reinit 路径（会 await close()，产生微任务让步）
     await payment.init({})
 
     const [r1, r2] = await Promise.all([
@@ -108,6 +157,10 @@ describe('payment.init', () => {
       },
     })
 
+    const snapshot = payment.config
+    if (snapshot?.wechat)
+      snapshot.wechat.platformKeys.PUB_KEY_ID_TEST = 'changed'
+    expect(payment.config?.wechat?.platformKeys.PUB_KEY_ID_TEST).toBe('platform-pem')
     const provider = payment.getProvider('wechat')
     expect(provider).toBeDefined()
     expect(provider!.name).toBe('wechat')

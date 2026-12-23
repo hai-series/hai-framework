@@ -106,6 +106,8 @@ export async function startPayment(orderData: PaymentOrder) {
 | `payment.getProvider(name)` | 登録済み決済プロバイダーを取得 | `name: string` このプロセス内でインスタンスを検索する登録名 | `PaymentProvider or undefined` | `payment.getProvider(name)` |
 | `payment.registerProvider(provider)` | 独自決済プロバイダーを登録 | `provider: PaymentProvider` 決済インターフェースを実装したインスタンス。同名ならこのプロセス内の登録を置換 | `void` | `payment.registerProvider(customProvider)` |
 
+設定や Stripe の依存関係の検証に失敗すると既存の決済手段を維持します。`payment.config` は独立したコピーです。プロバイダーの例外は操作別の失敗コードで返ります。注文や返金の結果が不明な場合は元の番号で照合してください。自動再送は行いません。
+
 #### 利用例：決済経路への接続
 
 `payment.init()` の完了後にアプリ独自の事業者を登録します。`payment.isInitialized` でモジュールの状態、`payment.config` でサーバー側の設定を参照できます。終了後の値はそれぞれ `false` と `null` です。

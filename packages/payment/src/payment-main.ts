@@ -103,12 +103,6 @@ export const payment: PaymentFunctions = {
       await Promise.resolve()
       if (generation !== lifecycleGeneration)
         return notInitialized.result()
-      if (currentConfig !== null) {
-        logger.warn('Payment module is already initialized, reinitializing')
-        clearProviders()
-        currentConfig = null
-      }
-
       logger.info('Initializing payment module')
       const parseResult = PaymentConfigSchema.safeParse(config)
       if (!parseResult.success) {
@@ -137,7 +131,7 @@ export const payment: PaymentFunctions = {
         stripeProvider = createStripeProvider(parsed.stripe, repository)
       }
 
-      // 清除旧注册
+      // 配置与依赖全部就绪后再一次性替换渠道，失败时保留原注册。
       clearProviders()
 
       // 按配置自动注册 Provider
@@ -194,7 +188,7 @@ export const payment: PaymentFunctions = {
     logger.info('Payment module closed')
   },
 
-  get config() { return currentConfig },
+  get config() { return structuredClone(currentConfig) },
   get isInitialized() { return currentConfig !== null },
 
   /** 创建支付订单 */
