@@ -221,6 +221,7 @@
         'backend-unavailable': m.backend_offline,
         'hai:ai:075': m.incompatible,
         'hai:ai:083': m.incompatible,
+        'hai:ai:085': m.private_delivery_unavailable,
         'hai:ai:073': m.not_found,
       }
       errorText = localized[error.code]?.() ?? m.operation_failed()

@@ -281,6 +281,35 @@ export function exampleValues(name: string): Values {
         },
       ],
     },
+    PrototypePreview: {
+      input: {
+        version: 'ui/prototype/v1',
+        catalog: 'hai-basic-1',
+        pages: [
+          { id: 'form', root: 'layout' },
+        ],
+        nodes: [
+          {
+            id: 'layout',
+            kind: 'stack',
+            direction: 'column',
+            children: ['intro', 'field', 'action'],
+          },
+          { id: 'intro', kind: 'text', text: title },
+          {
+            id: 'field',
+            kind: 'input',
+            placeholder: m.ui_name(),
+          },
+          {
+            id: 'action',
+            kind: 'button',
+            label: m.ui_open(),
+          },
+        ],
+      },
+      pageId: 'form',
+    },
     ToolWorkspace: {
       tools: [
         {

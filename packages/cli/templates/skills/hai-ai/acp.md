@@ -225,7 +225,7 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。
 
-可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
+可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。普通审批和非敏感表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
 
 断线续读用 `scoped.tasks.eventsPage(taskId, after, limit, executionToken)`。保存 `executionToken` 与序号，`cursorExpired` 时重置本地内容并从 0 重读。
 
@@ -234,6 +234,8 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 需要短期正文续传的可信宿主可设置 `acpPolicy.publishText`。回调收到 `executionId`、Worker `generation`、正整数 `sequence`、正文及取消信号。配置后从专用展示通道读取正文，Runner 仍保存工具、权限和最终结果。返回 `false` 或抛错会停止本轮的展示写入，正文出口不参与结算。内嵌展示使用 `tool-display.textOffset` 指明在完整正文中的字符位置。示例见 [Agent 双 Worker 部署](https://github.com/hai-series/hai-framework/blob/main/apps/agent/deploy/README.md)。
 
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。
+
+若任一字符串字段带 `writeOnly: true`，整份表单的 `delivery` 为 `memory`。宿主仅向原执行进程提交一次，无法定向时应在展示前拒绝。受理后只保存无答案、无内容摘要的回执。遇到 `ACP_DELIVERY_UNAVAILABLE` 请回原节点或重新发起并填写，禁止自动重发。
 
 对受管会话的原生配置，应用使用 `acpPolicy.allowSessionConfig` 明确授权选项和值。获授权后可在两轮之间调用 `session.setConfigOption(id, value)`，以返回的选项更新界面。共享执行的配置为只读。通用 Svelte 控件由 [Hai UI](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#acp-controls) 提供。
 

@@ -28,6 +28,8 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
+[Prototype previews](../../docs/usage/function/ui.en.md#prototype) use `ui.validatePrototype` and `PrototypePreview` for read-only rendering.
+
 | Task | Entry point | Guide |
 | --- | --- | --- |
 | Bind a field | `Input` | [Usage](../../docs/usage/function/ui.en.md#forms) |

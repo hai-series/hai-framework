@@ -134,13 +134,14 @@ git('clone', '--bare', project, '/workspace/remote.git');
           '-e',
           'process.stdout.write(require(\'node:fs\').readFileSync(\'/workspace/upstream.json\',\'utf8\'))',
         ]))
-        expect(request.model).toBe('fixture-model')
-        expect(request.authorization).toBe('Bearer fixture-key')
-        expect(request.repoInstructions).toBe(true)
-        expect(request.repoSkill).toBe(true)
-        expect(request.url).toContain(agent.protocol === 'responses'
-          ? '/responses'
-          : '/chat/completions')
+        expect(request).toEqual({
+          responses: agent.protocol === 'responses',
+          chat: agent.protocol === 'chat',
+          expectedModel: true,
+          authorized: true,
+          repoInstructions: true,
+          repoSkill: true,
+        })
         value(await session.close())
       }
       finally {

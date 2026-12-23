@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/runner @h-ai/
 
 ## 功能说明
 
+[连续浏览器操作](../../docs/usage/function/tools-runner.md#browser-session)通过 `toolsRunner.createBrowserSessionTools` 接入宿主隔离的浏览器。
+
 显式指定幂等键后，取消等待仍保留共享任务。用回执查询或主动停止任务。
 
 | 任务           | 调用入口                    | 专节                                                       |

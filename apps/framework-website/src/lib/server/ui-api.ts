@@ -1,12 +1,22 @@
 import type { UiField } from '../ui-catalog.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { parse } from 'svelte/compiler'
 import ts from 'typescript'
 
 /** 从发布包里的 Svelte 源码读取解构默认值，仅展示表达式，不执行示例。 */
 function defaults(file: string) {
   const source = readFileSync(file.replace(/\.d\.ts$/, ''), 'utf8')
-  const ast = ts.createSourceFile('props.ts', source.match(/<script\b[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '', ts.ScriptTarget.Latest, true)
+  const script = parse(source, { modern: true }).instance?.content
+  let code = ''
+  if (script) {
+    const start = 'start' in script && script.start
+    const end = 'end' in script && script.end
+    if (typeof start !== 'number' || typeof end !== 'number')
+      throw new TypeError('Missing component script positions')
+    code = source.slice(start, end)
+  }
+  const ast = ts.createSourceFile('props.ts', code, ts.ScriptTarget.Latest, true)
   const result = new Map<string, { initial?: string, binding: boolean }>()
   for (const statement of ast.statements) {
     if (!ts.isVariableStatement(statement))

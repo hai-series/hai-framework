@@ -21,6 +21,7 @@ export type ACPFailureKind
     | 'timeout'
     | 'output'
     | 'conflict'
+    | 'delivery'
     | 'partial'
     | 'closed'
     | 'runtime'
@@ -83,6 +84,7 @@ const mappings = {
   timeout: ['ACP_TIMEOUT', 'ai_acpTimeout'],
   output: ['ACP_OUTPUT_INVALID', 'ai_acpOutput'],
   conflict: ['ACP_CONFLICT', 'ai_acpConflict'],
+  delivery: ['ACP_DELIVERY_UNAVAILABLE', 'ai_acpDeliveryUnavailable'],
   partial: ['ACP_PARTIAL_FAILURE', 'ai_acpPartial'],
   closed: ['ACP_CLOSED', 'ai_acpClosed'],
   runtime: ['ACP_RUNTIME_UNAVAILABLE', 'ai_acpRuntime'],

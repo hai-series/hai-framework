@@ -220,7 +220,7 @@
             pending = { ticket: data.ticket, username: data.username }
           }
           else {
-            actionError = core.err(HaiCommonError.UNAUTHORIZED, uiM('auth_external_retry')).error
+            actionError = core.error.buildHaiErrorInst(HaiCommonError.UNAUTHORIZED, uiM('auth_external_retry'))
           }
           return
         }

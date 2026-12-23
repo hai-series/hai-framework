@@ -252,7 +252,8 @@ if (result.data.persistence.status === 'pending' && result.data.occurrenceId) {
 | `HaiSchedulerError.JS_EXECUTION_FAILED` | `hai:scheduler:024` | JS 执行失败 |
 | `HaiSchedulerError.API_EXECUTION_FAILED` | `hai:scheduler:025` | API 执行失败 |
 | `HaiSchedulerError.DB_SAVE_FAILED` | `hai:scheduler:026` | DB 保存失败 |
-| `HaiSchedulerError.ALREADY_RUNNING` | `hai:scheduler:027` | 已在运行 |
+| `HaiSchedulerError.ALREADY_RUNNING` | `hai:scheduler:027` | 调度器已经启动 |
+| `HaiSchedulerError.TASK_ALREADY_RUNNING` | `hai:scheduler:033` | 手动触发被运行中的同一任务拒绝，返回 409。即使随后原任务结束也不报告成功。已有同键回执优先返回，处理器失败另查日志状态 `failed` |
 | `HaiSchedulerError.NOT_RUNNING` | `hai:scheduler:028` | 未在运行 |
 | `HaiSchedulerError.JS_COMPILE_FAILED` | `hai:scheduler:030` | JS 编译失败 |
 | `HaiSchedulerError.HOOK_EXECUTION_FAILED` | `hai:scheduler:031` | Hook 执行失败 |

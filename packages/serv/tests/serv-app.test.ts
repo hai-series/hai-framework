@@ -210,6 +210,21 @@ describe('@h-ai/serv', () => {
     ]).toEqual([0x89, 0x50, 0x4E, 0x47])
   })
 
+  it('文档路径与 GET 契约重叠时拒绝启动', () => {
+    const routes = {
+      help: apiContract.route({ method: 'GET', path: '/help' }),
+    }
+    const handlers = serv.implement(routes).context<ServContext>().route('help').handle(() => core.ok({})).build()
+    expect(() => serv.createContractHandler({
+      contract: routes,
+      procedures: handlers,
+      http: {
+        apiPrefix: '/api',
+        docs: { path: '/api/help' },
+      },
+    })).toThrow('HTTP documentation path conflicts with a contract operation')
+  })
+
   it('supports path-scoped custom middlewares', async () => {
     const app = serv.createApp({
       contract,

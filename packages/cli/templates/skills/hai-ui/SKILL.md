@@ -18,6 +18,7 @@ description: "使用 @h-ai/ui 实现 Svelte 5 界面的表单、列表、看板�
 | 操作结果、错误和追踪编号 | [Toast 反馈](reference.md#toast-反馈) |
 | 指标卡、图表、看板 | [图表与看板](charts.md) |
 | 操作引导、Cookie 提示、帮助中心 | [引导](guide.md) |
+| 工具工作台、产物与受限原型预览 | [宿主接入与预览](tool-workspaces.md) |
 | AI 内容、源码工作区或 ACP | [AI 场景](reference.md#ai-场景组件)、[代码工作区](reference.md#代码工作区)、[ACP 控件](reference.md#acp-交互控件) |
 
 应用提供数据、回调、权限和业务文案。组件内置翻译沿公开接口使用。SSR 避免直接访问浏览器全局，AI 文本、Markdown 和代码执行分别按实际内容边界处理。按真实页面验窄容器、长内容、键盘、主题、失败和重试；列表保留已提交条件和独立滚动，表单保持错误定位及可恢复输入。

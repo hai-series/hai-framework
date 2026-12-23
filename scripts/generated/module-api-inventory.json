@@ -36037,6 +36037,30 @@
           "exists": true,
           "symbols": [
             {
+              "name": "BrowserSessionAction",
+              "kind": "type",
+              "declaration": "BrowserSessionAction",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "BrowserSessionDriver",
+              "kind": "type",
+              "declaration": "BrowserSessionDriver",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionOptions",
+              "kind": "type",
+              "declaration": "BrowserSessionOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionTools",
+              "kind": "type",
+              "declaration": "BrowserSessionTools",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "DocumentJobInput",
               "kind": "type",
               "declaration": "DocumentJobInput",
@@ -36113,6 +36137,30 @@
           "exists": true,
           "symbols": [
             {
+              "name": "BrowserSessionAction",
+              "kind": "type",
+              "declaration": "BrowserSessionAction",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "BrowserSessionDriver",
+              "kind": "type",
+              "declaration": "BrowserSessionDriver",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionOptions",
+              "kind": "type",
+              "declaration": "BrowserSessionOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionTools",
+              "kind": "type",
+              "declaration": "BrowserSessionTools",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "DocumentJobInput",
               "kind": "type",
               "declaration": "DocumentJobInput",
@@ -36188,6 +36236,30 @@
           "target": "./dist/index.d.ts",
           "exists": true,
           "symbols": [
+            {
+              "name": "BrowserSessionAction",
+              "kind": "type",
+              "declaration": "BrowserSessionAction",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "BrowserSessionDriver",
+              "kind": "type",
+              "declaration": "BrowserSessionDriver",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionOptions",
+              "kind": "type",
+              "declaration": "BrowserSessionOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "BrowserSessionTools",
+              "kind": "type",
+              "declaration": "BrowserSessionTools",
+              "declarationKind": "InterfaceDeclaration"
+            },
             {
               "name": "DocumentJobInput",
               "kind": "type",
@@ -37182,6 +37254,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -37896,6 +37974,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -38446,6 +38536,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -39448,6 +39544,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -40162,6 +40264,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -40712,6 +40826,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -41714,6 +41834,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -42428,6 +42554,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -42978,6 +43116,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -45520,6 +45664,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -46000,6 +46150,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -46358,6 +46520,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -47222,6 +47390,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -47702,6 +47876,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -48060,6 +48246,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -48924,6 +49116,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "Drawer",
               "kind": "value+type",
               "declaration": "Drawer",
@@ -49404,6 +49602,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "PullRefresh",
               "kind": "value+type",
               "declaration": "PullRefresh",
@@ -49762,6 +49972,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -54136,6 +54352,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "EncryptedInput",
               "kind": "value+type",
               "declaration": "EncryptedInput",
@@ -54490,6 +54712,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ReauthenticationDialog",
               "kind": "value+type",
               "declaration": "ReauthenticationDialog",
@@ -54674,6 +54908,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -55364,6 +55604,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "EncryptedInput",
               "kind": "value+type",
               "declaration": "EncryptedInput",
@@ -55718,6 +55964,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ReauthenticationDialog",
               "kind": "value+type",
               "declaration": "ReauthenticationDialog",
@@ -55902,6 +56160,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -56592,6 +56856,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
               "name": "EncryptedInput",
               "kind": "value+type",
               "declaration": "EncryptedInput",
@@ -56946,6 +57216,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ReauthenticationDialog",
               "kind": "value+type",
               "declaration": "ReauthenticationDialog",
@@ -57130,6 +57412,12 @@
               "kind": "value",
               "declaration": "ui",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "UploadFile",
@@ -57370,6 +57658,24 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ToolCatalogItem",
               "kind": "type",
               "declaration": "ToolCatalogItem",
@@ -57410,6 +57716,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "WorkspaceLeaveGuard",
@@ -57482,6 +57794,24 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ToolCatalogItem",
               "kind": "type",
               "declaration": "ToolCatalogItem",
@@ -57522,6 +57852,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "WorkspaceLeaveGuard",
@@ -57594,6 +57930,24 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "DesignSystemCatalog",
+              "kind": "type",
+              "declaration": "DesignSystemCatalog",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "PrototypePreview",
+              "kind": "value+type",
+              "declaration": "PrototypePreview",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "PrototypePreviewProps",
+              "kind": "type",
+              "declaration": "PrototypePreviewProps",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ToolCatalogItem",
               "kind": "type",
               "declaration": "ToolCatalogItem",
@@ -57634,6 +57988,12 @@
               "kind": "type",
               "declaration": "ToolWorkspaceProps",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "UiPrototype",
+              "kind": "type",
+              "declaration": "UiPrototype",
+              "declarationKind": "TypeAliasDeclaration"
             },
             {
               "name": "WorkspaceLeaveGuard",

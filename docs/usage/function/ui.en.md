@@ -1029,6 +1029,48 @@ Import the components from `@h-ai/ui/components/scenes/ai/index`. Use `MarkdownR
 
 `AcpPermission`, `AcpElicitation`, `AcpConfigOptions`, `AcpCommandMenu`, `AcpSessionList`, and `AcpStopButton` pass user actions to host callbacks. The host supplies data based on negotiated capabilities and received events, validates actions against their session and request IDs, and updates the UI from server responses. [Props and example in Chinese](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent compatibility](../development/ai-acp.en.md#agent-compatibility)
 
+<a id="prototype"></a>
+
+### Preview a read-only prototype `ui.validatePrototype` / `PrototypePreview`
+
+The host selects the permitted components and page. It handles editing, storage, revision conflicts and authorization.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `ui.prototypeCatalog` | Read the catalog | None | Read-only `DesignSystemCatalog` with versions, properties and limits | `ui.prototypeCatalog.components` |
+| `ui.validatePrototype(input, allowed?)` | Validate every page | `input: unknown`. Omit `allowed` to allow all catalog components | An independent `UiPrototype` snapshot or `null` on failure | `ui.validatePrototype(input, ['text'])` |
+| `<PrototypePreview {input} {allowed} pageId="home" />` | Show a static page | `PrototypePreviewProps` with the same `allowed`. Omit `pageId` for the first page | Revalidates and renders nothing on failure or a missing page | `<PrototypePreview {input} />` |
+
+Each page references a tree via `root`. Node IDs are unique, begin with a lowercase letter and contain up to 64 ASCII letters, digits, underscores or hyphens. Limits are 8 pages, 128 nodes, 12 levels and 32 children per `row` or `column` stack. Text allows 2,000 characters, labels and placeholders 120. Shared, cyclic, dangling and unreachable nodes are invalid. Markup is text. Extra properties, events and imports are rejected. Buttons and inputs are disabled.
+
+#### Scenario: Preview two pages before saving
+
+```svelte
+<script lang="ts">
+  import { PrototypePreview, ui } from '@h-ai/ui'
+
+  const allowed = ['stack', 'text', 'button', 'input'] as const
+  const draft = ui.validatePrototype({
+    version: ui.prototypeCatalog.version,
+    catalog: ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'form' }, { id: 'done', root: 'result' }],
+    nodes: [
+      { id: 'form', kind: 'stack', direction: 'column', children: ['name', 'send'] },
+      { id: 'name', kind: 'input', placeholder: 'Name' },
+      { id: 'send', kind: 'button', label: 'Submit' },
+      { id: 'result', kind: 'text', text: 'Submitted' },
+    ],
+  }, allowed)
+</script>
+
+{#if draft}
+  <PrototypePreview input={draft} {allowed} pageId="home" />
+  <PrototypePreview input={draft} {allowed} pageId="done" />
+{/if}
+```
+
 <a id="tool-workspaces"></a>
 
 ### Run tools and edit artifacts: workspaces

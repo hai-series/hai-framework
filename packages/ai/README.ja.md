@@ -26,6 +26,8 @@ pnpm add @h-ai/ai
 
 ## 機能
 
+[機密フォーム](../../docs/usage/function/ai.ja.md#acp-replies)は `elicitations.respond` で元のプロセスへ一度だけ送信し、入力値を受領記録に残しません。
+
 終了時はまず新規受付を停止します。解放に失敗すると `ai.close()` が拒否され、次の呼び出しで失敗した手順から再開します。
 
 | 操作                         | 入口                    | 詳細                                                     |

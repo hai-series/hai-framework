@@ -19,3 +19,8 @@ it('扩大写入预算，保留单文件读取预算', () => {
     '/api/feedback/reports/*/attachments/*': 16 * 1024 * 1024,
   })
 })
+
+it('只去除前缀末尾的连续斜杠，根路径与空前缀一致', () => {
+  expect(apiContract.feedbackTransportRoutes('/services/v1///')).toEqual(apiContract.feedbackTransportRoutes('/services/v1'))
+  expect(apiContract.feedbackTransportRoutes('/')).toEqual(apiContract.feedbackTransportRoutes(''))
+})

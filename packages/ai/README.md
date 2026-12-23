@@ -26,6 +26,8 @@ pnpm add @h-ai/ai
 
 ## 功能说明
 
+[敏感表单](../../docs/usage/function/ai.md#acp-replies)使用 `elicitations.respond`，仅在原进程交付一次，回执不含输入。
+
 关闭会先停止接单。若资源释放失败，`ai.close()` 会拒绝，再次调用会从失败步骤重试。
 
 | 任务                 | 调用入口                | 专节                                                |

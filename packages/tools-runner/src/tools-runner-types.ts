@@ -1,6 +1,6 @@
 import type { HaiResult } from '@h-ai/core'
-import type { RunnerContext, RunnerEvent, RunnerExecution, RunnerFunctions, RunnerJson } from '@h-ai/runner'
-import type { ToolInvoker, ToolSelection, ToolServiceContext, ToolSet, ToolSubmitRequest } from '@h-ai/tools/server'
+import type { RunnerContext, RunnerEvent, RunnerExecution, RunnerFunctions, RunnerJson, RunnerOwner, RunnerScope } from '@h-ai/runner'
+import type { ToolArtifactAccess, ToolInvoker, ToolSelection, ToolServiceContext, ToolSet, ToolSubmitRequest } from '@h-ai/tools/server'
 
 /**
  * 宿主绑定的工具上下文。处理器运行时由适配器附加真实的 Runner 执行句柄。
@@ -135,4 +135,68 @@ export interface ToolService extends ToolInvoker {
   invoke: (request: ToolSubmitRequest, context: ToolServiceContext) => Promise<HaiResult<RunnerJson>>
   /** 停止请求准备。已进入持久化的提交按真实结果结算。 */
   close: () => void
+}
+
+/**
+ * 浏览器只接受宿主分配的元素和输入引用。不得将填写值放进工具参数。
+ * @example
+ * ```ts
+ * import type { BrowserSessionAction } from '@h-ai/tools-runner'
+ * const action: BrowserSessionAction = { type: 'type', ref: 'field-1', inputRef: 'value-2' }
+ * ```
+ */
+export type BrowserSessionAction
+  = | { type: 'open' | 'navigate', url: string }
+    | { type: 'inspect' | 'screenshot' | 'close' }
+    | { type: 'click' | 'wait' | 'download', ref: string }
+    | { type: 'type' | 'select', ref: string, inputRef: string }
+
+/**
+ * 宿主创建的独立浏览器。宿主须限制每次连接与跳转，在本地解析输入引用，并响应取消信号。
+ * @example
+ * ```ts
+ * import type { BrowserSessionDriver } from '@h-ai/tools-runner'
+ * function dispose(driver: BrowserSessionDriver) { return driver.close() }
+ * ```
+ */
+export interface BrowserSessionDriver {
+  url: () => string
+  perform: (action: BrowserSessionAction, signal: AbortSignal) => Promise<void | {
+    elements: { ref: string, role: string }[]
+  } | { data: Uint8Array, mediaType: string }>
+  close: () => Promise<void>
+}
+
+/**
+ * 单个会话的可信宿主策略。deadline 使用 Unix 毫秒，文件交付沿用工具服务的发布接口。
+ * @example
+ * ```ts
+ * import type { BrowserSessionOptions } from '@h-ai/tools-runner'
+ * function deadline(options: BrowserSessionOptions) { return options.deadline }
+ * ```
+ */
+export interface BrowserSessionOptions {
+  scope: RunnerScope
+  sessionId: string
+  owner: RunnerOwner
+  deadline: number
+  signal?: AbortSignal
+  allowedOrigins: readonly string[]
+  maxFileBytes: number
+  authorize: (request: { action: BrowserSessionAction, url: string, signal: AbortSignal }) => boolean | Promise<boolean>
+  open: (url: string, signal: AbortSignal) => Promise<BrowserSessionDriver>
+  publish: ToolArtifactAccess['publish']
+}
+
+/**
+ * 仅由宿主持有的会话句柄。按调用上下文生成工具，多次关闭共享同一清理。
+ * @example
+ * ```ts
+ * import type { BrowserSessionTools } from '@h-ai/tools-runner'
+ * function dispose(session: BrowserSessionTools) { return session.close() }
+ * ```
+ */
+export interface BrowserSessionTools {
+  createTools: (context: RunnerToolServiceContext) => RunnerToolSet
+  close: () => Promise<HaiResult<void>>
 }

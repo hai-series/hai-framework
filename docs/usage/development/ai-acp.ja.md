@@ -102,6 +102,8 @@ export function previewPolicyTask(
 
 `tasks.events` でツール、計画、許可要求を順に処理します。本文の既定の配信方式を使う場合は、本文の断片も同じイベントページに含まれます。エージェントが公開したスラッシュコマンドや設定を画面に表示します。承認には現在の利用者の `scoped.approvals.respond` を使います。`interactiveElicitation` を有効にした場合、フォームと URL の要求には `scoped.elicitations.respond` で応答します。URL の承諾は開く許可です。外部操作は別の完了イベントで確かめます。端末出力はホストの `acpPolicy.readTerminal` が利用者、セッション、端末 ID に基づいて取得します。
 
+`delivery: "memory"` の場合は元のプロセスへ回答できるときだけ表示し、送信後に機密入力を消去します。配送を確認できない場合は再入力を依頼します。
+
 <a id="resume-response-text"></a>
 
 ### 接続が切れた後で本文を復元する

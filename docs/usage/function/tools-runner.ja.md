@@ -156,6 +156,7 @@ Tools Runner の入口は 2 つです。機能は次の 6 項目で引けます:
 | 4 | コンテナージョブツール | `toolsRunner.createJobTools(options)` | 固定イメージの文書/Web/動画機能を同じカタログに入れる | 文書抽出、Office 変換、Web プレビュー、動画描画 |
 | 5 | ネストしたオーケストレーション | ハンドラー内での `invoke` | 外側ツールが複数のコンテナージョブを調整する | `website_video` |
 | 6 | 配備と終了 | `service.close()`、Runner ノード設定 | ハンドラー解除、ローリング更新、保持期間 | 複数ノード配備 |
+| 7 | ブラウザーセッション | [`toolsRunner.createBrowserSessionTools(options)`](#browser-session) | 隔離ウィンドウを再利用 | 入力、撮影、ダウンロード |
 
 <a id="services"></a>
 
@@ -471,6 +472,51 @@ website_video（外側ツールジョブ、通常の実行枠、ホストの Nod
 入力は HTTPS の `url` と、任意の `goal`、6〜30 秒の `durationSeconds`（既定 15）、キャンバス `width/height`（既定 1280×720、偶数、16:9/9:16/1:1、最大 1920×1080 総画素）、`language`（既定 zh-CN）、`voice/model/brandColor` です。再試行では `captureId` で取得を再利用し、絵コンテ Markdown を編集したら `storyboardId` と `audioIds` で未変更の音声を再利用できます。プロジェクト ZIP を `video_render` に直接渡して再描画もできます。
 
 ホストは `web_capture` と `video_render` がグローバル選択で実際に有効であることを確認します（video グループだけ、website_video だけでは不十分）。実際の LLM、TTS、web/video 環境、`browserProxy` が必要で、長いフローではサービスの `runTimeoutMs` を `1200000` にします。
+
+<a id="browser-session"></a>
+
+### 同じウィンドウで連続操作する `toolsRunner.createBrowserSessionTools`
+
+単発の撮影には従来の `browser_navigate` を使います。連続操作ではホストがセッションごとに一つのハンドルを作り、元のプロセスで保持します。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `toolsRunner.createBrowserSessionTools(options)` | ポリシーを指定 | 下記の `BrowserSessionOptions` | `HaiResult<BrowserSessionTools>`。無効な設定は拒否 | `toolsRunner.createBrowserSessionTools(options)` |
+| `session.createTools(context)` | ツール生成 | 実行時にタスクを含む `RunnerToolServiceContext` | `RunnerToolSet`。別主体や別セッションの一覧は空 | `session.createTools(context)` |
+| `session.close()` | ウィンドウを解放 | なし | `Promise<HaiResult<void>>`。再度終了可能 | `await session.close()` |
+
+ホストが認証済みの `scope`、`sessionId`、ノードと世代の `owner`、24 時間以内の Unix ミリ秒 `deadline`、任意の `signal`、HTTPS の `allowedOrigins` と最大 50 MiB の `maxFileBytes` を渡します。`open(url, signal)` は隔離した `BrowserSessionDriver` を作成します。ドライバーは `url()`、`perform(action, signal)`、`close()` を実装し、接続、リダイレクト、ポップアップとダウンロードを制限します。`authorize` で操作ごとに確認します。ファイルは `publish` に渡し、相対キーを `id` として返します。
+
+最大 256 回まで順に実行します。要素一覧は `ref` と `role` のみ返します。入力と選択は参照だけを渡してホストが元のプロセスで解決します。値、一時 URL、ブラウザー状態を引数やイベントに含めないでください。画像は PNG です。ファイルの結果は `key`、`size`、`mediaType`、`sha256` のみです。
+
+| ツール | 入力 |
+| --- | --- |
+| `browser_session_open`, `browser_session_navigate` | `{ url }` |
+| `browser_inspect`, `browser_screenshot`, `browser_session_close` | `{}` |
+| `browser_click`, `browser_wait`, `browser_download` | `{ ref }` |
+| `browser_type`, `browser_select` | `{ ref, inputRef }` |
+
+#### 利用例：認可されたツールサービスを設定する
+
+```ts
+import { toolsRunner, type BrowserSessionOptions, type ToolServiceOptions } from '@h-ai/tools-runner'
+
+export async function bindSession(options: BrowserSessionOptions, host: Pick<ToolServiceOptions, 'runner' | 'id' | 'authorize'>) {
+  const created = toolsRunner.createBrowserSessionTools(options)
+  if (!created.success) return created
+  const session = created.data
+  const result = toolsRunner.createService({ ...host, createTools: session.createTools, enabled: { groups: ['browser_session'] } })
+  if (!result.success) {
+    const cleanup = await session.close()
+    return cleanup.success ? result : cleanup
+  }
+  return { success: true, service: result.data, session }
+}
+```
+
+操作ごとに別の冪等キーを使い、切断後は元のキーから `service.find` と `service.inspect` で確認します。不明な操作を自動再実行しません。期限切れ、キャンセルやドライバー障害でウィンドウは無効になります。終了時は `service.close()` 後に `await session.close()` の結果を確認します。再開前に新規ハンドルを認可します。
 
 ## エラー処理
 

@@ -18,6 +18,13 @@ const temporary: string[] = []
 const shell = process.platform === 'win32'
   ? 'C:/Program Files/Git/usr/bin/bash.exe'
   : '/bin/sh'
+
+it('远端结果文件路径中的空格和引号保留在同一个参数内', () => {
+  const file = '/opt/QA Team/Jo\'s app/result.json'
+  const result = execFileSync(shell, ['-c', `set -- ${shellArgument(file)}; printf '%s\\n' "$#" "$1"`], { encoding: 'utf8' })
+  expect(result.trim().split(/\r?\n/)).toEqual(['1', file])
+})
+
 const powershell = process.platform === 'win32'
   ? 'powershell.exe'
   : 'pwsh'

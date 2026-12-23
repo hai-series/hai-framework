@@ -4,11 +4,11 @@
  * =============================================================================
  */
 
+import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
 function uniqueUser() {
-  const entropy = `${Date.now().toString(36)}${process.pid.toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  const id = entropy.slice(-10)
+  const id = randomBytes(5).toString('hex')
   return {
     username: `api_${id}`.slice(0, 20),
     email: `api_${id}@test.local`,

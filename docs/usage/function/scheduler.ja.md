@@ -196,8 +196,10 @@ const result = run.data.result
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | 手動実行または既存の受領情報の取得 | タスク ID と任意の `source`、1〜128 文字の `idempotencyKey` | `Promise<HaiResult<TaskExecutionLog>>` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | 手動実行または既存の受領情報の取得 | タスク ID と任意の `source`、1〜128 文字の `idempotencyKey` | `Promise<HaiResult<TaskExecutionLog>>`。同一キーの受領記録を優先し、重複実行を拒否した場合は `HaiSchedulerError.TASK_ALREADY_RUNNING` を返します。 | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | 履歴をページ単位で取得 | タスク、状態、起動種別、起動元、Unix ミリ秒の範囲で絞り込み。既定は 1 ページ目、20 件 | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
+
+実行中の重複要求は、再確認の直前に最初の処理が完了しても `hai:scheduler:033`（409）を返します。`unknown` や期限切れは実行記録を確認してください。保存エラーは個別に返されます。ハンドラーの失敗は成功した受領結果の `data.status === "failed"` で確認します。
 
 <a id="scheduler-trigger-query-fields"></a>
 

@@ -66,6 +66,13 @@ describe('buildSshExecArgs', () => {
 })
 
 describe('buildScpUploadArgs', () => {
+  it('保留含空格、引号的本地路径和独立身份文件参数', () => {
+    const identity = '/home/QA Team/Jo\'s identity'
+    const file = '/tmp/QA Team/release \'B\'.tar'
+    const args = buildScpUploadArgs(makeSshConfig({ identityFile: identity }), file, '/opt/app/release.tar')
+    expect(args[args.indexOf('-i') + 1]).toBe(identity)
+    expect(args.slice(-2)).toEqual([file, 'deploy@10.0.0.10:/opt/app/release.tar'])
+  })
   it('ipv6 上传地址使用方括号区分主机与远程路径', () => {
     expect(buildScpUploadArgs(makeSshConfig({ host: '2001:db8::1' }), '/local/image.tar', '/opt/image.tar')).toContain('deploy@[2001:db8::1]:/opt/image.tar')
   })

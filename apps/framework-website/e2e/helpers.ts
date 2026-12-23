@@ -3,12 +3,12 @@
  */
 
 import type { APIRequestContext, Page } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 
 /** 生成唯一测试用户 */
 export function uniqueUser(prefix = 'e2e') {
   const safePrefix = (prefix.replace(/\W/g, '') || 'e2e').slice(0, 8)
-  const entropy = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  const id = entropy.slice(-10)
+  const id = randomBytes(5).toString('hex')
   const username = `${safePrefix}_${id}`.slice(0, 20)
   return {
     username,

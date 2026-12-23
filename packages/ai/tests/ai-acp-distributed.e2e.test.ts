@@ -221,6 +221,24 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
       await call(reconnect, 'end', { sessionId })
 
       const review = await call<string>(right, 'open')
+      let privateId: string | undefined
+      const privateForm = call(right, 'prompt', { sessionId: review, prompt: 'private-form' }, (event) => {
+        if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && typeof event.id === 'string')
+          privateId = event.id
+      })
+      void privateForm.catch(() => {})
+      await expect.poll(() => privateId).toBeDefined()
+      expect(await call(reconnect, 'answerPrivate', { id: privateId })).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:085' },
+      })
+      expect(await call(executor, 'answerPrivate', { id: privateId })).toMatchObject({ success: true })
+      expect(await privateForm).toMatchObject({
+        success: true,
+        data: {
+          output: { text: 'received' },
+        },
+      })
       let approvalId: string | undefined
       const permission = call(right, 'prompt', { sessionId: review, prompt: 'approval' }, (event) => {
         if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'approval' && typeof event.approvalId === 'string')
@@ -258,7 +276,22 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
       expect(await call(reconnect, 'rules')).toEqual({ success: true, data: [] })
       expect(await call(reconnect, 'prompt', { sessionId: authorized, prompt: 'approval' })).toMatchObject({ success: false })
       await call(reconnect, 'end', { sessionId: authorized })
+      const beforeRestart = await call<string>(reconnect, 'open')
+      let abandoned: string | undefined
+      const interrupted = call(reconnect, 'prompt', { sessionId: beforeRestart, prompt: 'private-form' }, (event) => {
+        if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && typeof event.id === 'string')
+          abandoned = event.id
+      })
+      void interrupted.catch(() => {})
+      await expect.poll(() => abandoned).toBeDefined()
       await stop(executor)
+      const replacement = await start('executor', true)
+      expect(await call(replacement, 'answerPrivate', { id: abandoned })).toMatchObject({
+        success: false,
+        error: { code: 'hai:ai:085' },
+      })
+      await interrupted
+      await stop(replacement)
     }
     finally {
       try {

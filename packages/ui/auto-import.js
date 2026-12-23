@@ -125,6 +125,7 @@ const UI_COMPONENTS = new Set([
   'MarkdownRenderer',
   // scenes - tools
   'ArtifactWorkspace',
+  'PrototypePreview',
   'ToolWorkspace',
   // scenes - crud
   'CrudDeleteConfirm',

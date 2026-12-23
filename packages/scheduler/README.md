@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 
 ## 功能说明
 
+手动重复运行被拒绝时返回 `TASK_ALREADY_RUNNING`，已完成的同键请求仍可取回原回执。
+
 | 任务         | 调用入口                        | 专节                                                            |
 | ------------ | ------------------------------- | --------------------------------------------------------------- |
 | 登记日结任务 | `scheduler.register`            | [用法](../../docs/usage/function/scheduler.md#task-definitions) |

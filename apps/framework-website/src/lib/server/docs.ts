@@ -1,9 +1,11 @@
+import type { DefaultTreeAdapterTypes } from 'parse5'
 import type { DocChapter, DocLocale } from '../doc-links.js'
 import type { DocNavigation, DocNode, SearchEntry } from '../docs-types.js'
 import { Buffer } from 'node:buffer'
 import { open, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Marked } from 'marked'
+import { parseFragment } from 'parse5'
 import { docFileLocale, docLink, docSlug, docTitle, localizedDocSlug } from '../doc-links.js'
 
 import { uiIndex } from './ui-catalog.js'
@@ -45,8 +47,22 @@ function escapeAttribute(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
-function plainText(value: string): string {
-  return value.replace(/<[^>]*>/g, '').replace(/[`*]/g, '').replace(/&(?:amp|lt|gt|quot|#39);/g, ' ').trim()
+// 搜索和标题只读取文本节点，保留行内标记中的文字，不把解析结果当 HTML 输出。
+function plainText(value: string, separator = ''): string {
+  const pending: DefaultTreeAdapterTypes.Node[] = [
+    parseFragment(value),
+  ]
+  const text: string[] = []
+  while (pending.length) {
+    const entry = pending.pop()!
+    if ('value' in entry)
+      text.push(entry.value)
+    if ('childNodes' in entry && !('tagName' in entry && ['script', 'style'].includes(entry.tagName))) {
+      for (let i = entry.childNodes.length - 1; i >= 0; i--)
+        pending.push(entry.childNodes[i])
+    }
+  }
+  return text.join(separator).replace(/[`*]/g, '').trim()
 }
 
 function headingSlug(value: string): string {
@@ -273,7 +289,7 @@ export async function searchIndex(base: string, locale: DocLocale = 'zh-CN'): Pr
           text: '',
         })
       }
-      const text = plainText(section.html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ')
+      const text = plainText(section.html, ' ').replace(/\s+/g, ' ')
       if (text)
         entries[entries.length - 1].text += ` ${text}`
       anchor = !text && section.id && /^[a-z][a-z0-9-]+$/.test(section.id)

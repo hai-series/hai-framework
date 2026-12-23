@@ -25,6 +25,31 @@ import { ACPFailure, ACPStartupCleanupFailure } from './ai-acp-errors.js'
 import { windowsACPCommand } from './ai-acp-process-windows.js'
 import { baseEnvironment, stopProcess } from './ai-acp-process.js'
 
+// SDK 会丢弃已知类型上的扩展字段，通过它保留的字段元数据传递 writeOnly。
+// 只保留标记，敏感默认值在协议解码前移除。
+const privateFlag = 'hai.ai/writeOnly'
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function preservePrivateFields(params: unknown) {
+  if (!record(params) || !record(params.requestedSchema) || !record(params.requestedSchema.properties))
+    return
+  for (const field of Object.values(params.requestedSchema.properties)) {
+    if (!record(field))
+      continue
+    if (record(field._meta))
+      delete field._meta[privateFlag]
+    if (field.writeOnly === undefined || field.writeOnly === false)
+      continue
+    delete field.default
+    field._meta = {
+      ...(record(field._meta) && field._meta),
+      [privateFlag]: field.type === 'string' && field.writeOnly === true,
+    }
+  }
+}
+
 /**
  * 创建实际 ACP 连接，失败和关闭都等待拥有的子进程退出。
  * @param transport - 实际原生传输配置。
@@ -155,6 +180,8 @@ export async function connectACP(
           ) {
             requests.delete(message.id)
           }
+          if ('method' in message && message.method === methods.client.elicitation.create && 'params' in message)
+            preservePrivateFields(message.params)
           controller.enqueue(message)
         },
       }),
@@ -267,6 +294,16 @@ export async function connectACP(
       || !requests.has(context.params.requestId)
     ) {
       throw new ACPFailure('missing')
+    }
+    if ('requestedSchema' in context.params && record(context.params.requestedSchema) && record(context.params.requestedSchema.properties)) {
+      for (const field of Object.values(context.params.requestedSchema.properties)) {
+        if (record(field) && record(field._meta) && Object.hasOwn(field._meta, privateFlag)) {
+          if (field._meta[privateFlag] !== true)
+            return { action: 'decline' }
+          delete field._meta[privateFlag]
+          Object.assign(field, { writeOnly: true })
+        }
+      }
     }
     const handler = handlers['elicitation/create']
     if (!handler)

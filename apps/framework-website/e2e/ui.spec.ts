@@ -230,3 +230,14 @@ test('AuthPanel 本地演示切换 LDAP 目录、取消和确认绑定，只记�
   expect(requests).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('原型目录展示只读表单，切换不存在的页面时移除旧内容', async ({ page }) => {
+  await page.goto('/ui/prototype-preview/')
+  const preview = page.locator('[data-preview="PrototypePreview"]')
+  await expect(preview.locator('input')).toBeDisabled()
+  await expect(preview.locator('button')).toBeDisabled()
+  await page.getByLabel('pageId', { exact: true }).fill('missing')
+  await expect(preview.locator('input')).toHaveCount(0)
+  await page.getByLabel('pageId', { exact: true }).fill('form')
+  await expect(preview.locator('input')).toBeDisabled()
+})

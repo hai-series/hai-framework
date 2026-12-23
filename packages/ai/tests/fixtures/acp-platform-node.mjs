@@ -67,6 +67,7 @@ const methods = {
         },
       },
       acpPolicy: {
+        interactiveElicitation: true,
         resolvePermission: (_scope, _session, tool) => tool.kind === 'read'
           ? { key: 'read:fixture', summary: 'Read fixture' }
           : undefined,
@@ -130,6 +131,12 @@ const methods = {
   },
   async approve({ approvalId }) {
     return alice().approvals.respond(approvalId, 'always-allow')
+  },
+  async answerPrivate({ id }) {
+    return alice().elicitations.respond(id, {
+      action: 'accept',
+      content: { choice: 'synthetic-input' },
+    })
   },
   async rules({ other } = {}) {
     return (other

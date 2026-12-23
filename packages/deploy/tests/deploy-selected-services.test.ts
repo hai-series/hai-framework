@@ -41,7 +41,10 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
   let previousVariables: Array<{ key: string, target: string[] }> = []
   const requests: Array<{ url: string, method?: string, body?: string }> = []
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
-    const url = String(input)
+    const url = input instanceof Request
+      ? input.url
+      : String(input)
+    const { hostname } = new URL(url)
     requests.push({
       url,
       method: options?.method,
@@ -49,7 +52,7 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
         ? options.body
         : undefined,
     })
-    if (url.includes('console.neon.tech')) {
+    if (hostname === 'console.neon.tech') {
       return Response.json(options?.method === 'POST'
         ? {
             project: { id: 'neon-created' },
@@ -59,7 +62,7 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
           }
         : { projects: [] })
     }
-    if (url.includes('api.upstash.com'))
+    if (hostname === 'api.upstash.com')
       return Response.json([])
     if (url.includes('/v2/user')) {
       return Response.json({
@@ -86,13 +89,13 @@ it('creates the selected cloud database, skips a kept cache and persists actual 
       cache: { provisioner: 'upstash', email: 'operator@example.test', apiKey: 'test-upstash-key' },
     },
   })).toMatchObject({ success: true })
-  expect(requests.some(request => request.url.includes('api.upstash.com'))).toBe(true)
+  expect(requests.some(request => new URL(request.url).hostname === 'api.upstash.com')).toBe(true)
   requests.length = 0
   const result = await deploy.deployApp(root, {
     serviceModes: { db: 'default', cache: 'keep' },
   })
   expect(result.success).toBe(true)
-  expect(requests.some(request => request.url.includes('console.neon.tech') && request.method === 'POST')).toBe(true)
+  expect(requests.some(request => new URL(request.url).hostname === 'console.neon.tech' && request.method === 'POST')).toBe(true)
   expect(requests.some(request => request.url.includes('upstash'))).toBe(false)
   expect(requests.some(request => request.url.includes('/v10/projects/selected-test'))).toBe(true)
   const settings = requests.find(request => request.url.includes('/env?upsert=true'))

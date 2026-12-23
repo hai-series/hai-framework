@@ -2352,7 +2352,9 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 
 #### ノードの認可と応答の再送
 
-任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。通常の承認と機密項目のないフォームでは、`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+
+文字列項目の一つでも `writeOnly: true` ならイベントに `delivery: "memory"` が付きます。回答全体は元の実行プロセスで一度だけ受け取ります。表示前にそのプロセスへ送信できることを確認してください。サーバーが主体、セッション、タスク、実行世代、期限と各項目の制約を再確認します。待機中は所有者と配送情報のみを記録し、受理後は回答やそのダイジェストを含まない受領記録を 24 時間保持します。二重送信は `ACP_CONFLICT`、別ノード、再起動後や配送未確認の場合は `ACP_DELIVERY_UNAVAILABLE`（`hai:ai:085`、409）を返します。元のノードに戻るか新しいフォームを要求し、自動再送は避けてください。
 
 フォーム承諾時には `content` を検証します。URL の承諾時は省略します。受領記録が示すのは応答の受け付けまでです。 [受領記録](../data/ai.ja.md#table-hai-ai-acp-managed-approvals)
 

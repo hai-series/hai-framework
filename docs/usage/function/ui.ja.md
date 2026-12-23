@@ -1035,6 +1035,48 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 `AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList`、`AcpStopButton` はユーザー操作をホストのコールバックに渡します。ホストは協議済みの機能と受信したイベントに基づいてデータを渡し、セッションとリクエストの ID を照合して操作を検証し、サーバー応答に合わせて画面を更新します。 [引数と利用例（中国語）](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [エージェントの対応状況](../development/ai-acp.ja.md#agent-compatibility)
 
+<a id="prototype"></a>
+
+### プロトタイプを読み取り専用で表示する `ui.validatePrototype` / `PrototypePreview`
+
+表示するコンポーネントとページはホストが選択します。編集、保存、版の競合と権限はホストが管理します。
+
+#### インターフェース一覧
+
+| API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
+| --- | --- | --- | --- | --- |
+| `ui.prototypeCatalog` | 一覧取得 | なし | バージョン、属性と上限を含む読み取り専用の `DesignSystemCatalog` | `ui.prototypeCatalog.components` |
+| `ui.validatePrototype(input, allowed?)` | 全ページの検証 | `input: unknown`。`allowed` 省略時は一覧内の全種類を許可 | 独立した `UiPrototype` のコピー。失敗時は `null` | `ui.validatePrototype(input, ['text'])` |
+| `<PrototypePreview {input} {allowed} pageId="home" />` | 静的ページ表示 | `PrototypePreviewProps`。同じ `allowed` を渡し、`pageId` 省略時は先頭ページ | 再検証に失敗した場合やページがない場合は非表示 | `<PrototypePreview {input} />` |
+
+各ページの `root` は独立したツリーを参照します。ノード ID は一意で英小文字から始まり、英数字とハイフン、下線を合わせて 64 字以内です。最大 8 ページ、128 ノード、12 階層で、`row` または `column` の子は 32 件までです。本文は 2000 字、ボタンと入力ヒントは 120 字までです。共有、循環、参照切れ、到達不能なノードを拒否します。タグは文字列として表示し、追加属性、イベントとインポートは許可しません。ボタンと入力は無効です。
+
+#### 利用例：保存前に 2 ページの下書きを確認する
+
+```svelte
+<script lang="ts">
+  import { PrototypePreview, ui } from '@h-ai/ui'
+
+  const allowed = ['stack', 'text', 'button', 'input'] as const
+  const draft = ui.validatePrototype({
+    version: ui.prototypeCatalog.version,
+    catalog: ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'form' }, { id: 'done', root: 'result' }],
+    nodes: [
+      { id: 'form', kind: 'stack', direction: 'column', children: ['name', 'send'] },
+      { id: 'name', kind: 'input', placeholder: '名前' },
+      { id: 'send', kind: 'button', label: '送信' },
+      { id: 'result', kind: 'text', text: '送信済み' },
+    ],
+  }, allowed)
+</script>
+
+{#if draft}
+  <PrototypePreview input={draft} {allowed} pageId="home" />
+  <PrototypePreview input={draft} {allowed} pageId="done" />
+{/if}
+```
+
 <a id="tool-workspaces"></a>
 
 ### ツール実行と成果物編集：ワークスペース

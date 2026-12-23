@@ -154,6 +154,7 @@ Tools Runner has two entry points. Look it up by the six capabilities below:
 | 4 | Container job tools | `toolsRunner.createJobTools(options)` | Bring fixed-image document/web/video capabilities into the same catalog | Document extraction, Office conversion, web preview, video rendering |
 | 5 | Nested orchestration | `invoke` inside a tool handler | One outer tool coordinates several container jobs | `website_video` |
 | 6 | Deploy and close | `service.close()`, Runner node settings | Unregister handlers, roll deployments, keep retention | Multi-node deployments |
+| 7 | Browser sessions | [`toolsRunner.createBrowserSessionTools(options)`](#browser-session) | Reuse an isolated window | Fill, capture and download |
 
 <a id="services"></a>
 
@@ -469,6 +470,51 @@ The outer job writes the script, storyboard, TTS, and project assembly; the inne
 Input is an HTTPS `url`, with optional `goal`, `durationSeconds` (6–30, default 15), canvas `width/height` (default 1280×720, even numbers, 16:9/9:16/1:1, at most 1920×1080 total pixels), `language` (default zh-CN), `voice/model/brandColor`. Retries can pass `captureId` to reuse a capture, `storyboardId` after editing the storyboard Markdown, and `audioIds` to reuse unchanged voice tracks; the project ZIP can go straight back to `video_render`.
 
 The host must ensure `web_capture` and `video_render` are enabled in the global selection (selecting only the video group or only website_video is not enough). Real LLM, TTS, web/video environments, and `browserProxy` are required; set the service `runTimeoutMs` to `1200000` for long flows.
+
+<a id="browser-session"></a>
+
+### Use one window for a sequence of actions `toolsRunner.createBrowserSessionTools`
+
+Keep `browser_navigate` for one-shot screenshots. For multiple actions create one handle per session and keep it in the original process.
+
+#### Interface list
+
+| API | Purpose | Parameters and defaults | Return value or failure | Call example |
+| --- | --- | --- | --- | --- |
+| `toolsRunner.createBrowserSessionTools(options)` | Bind the session policy | `BrowserSessionOptions` as listed below | `HaiResult<BrowserSessionTools>`. Invalid settings are rejected | `toolsRunner.createBrowserSessionTools(options)` |
+| `session.createTools(context)` | Resolve tools | `RunnerToolServiceContext`, including the Runner task during execution | `RunnerToolSet`. Other subjects and sessions receive an empty set | `session.createTools(context)` |
+| `session.close()` | Release the window | None | `Promise<HaiResult<void>>`. Safe to repeat | `await session.close()` |
+
+Supply the authenticated `scope`, `sessionId`, node and generation `owner`, a Unix millisecond `deadline` within 24 hours, optional `signal`, HTTPS `allowedOrigins` and `maxFileBytes` up to 50 MiB. In `open(url, signal)`, create an isolated `BrowserSessionDriver` with `url()`, `perform(action, signal)` and `close()`. The driver must constrain each connection, redirect, popup and download. The host checks each action with `authorize` and publishes files with `publish`. Its returned `id` must be a relative key.
+
+Run up to 256 actions sequentially. Inspection returns only `ref` and `role`. Send opaque input references for the host to resolve locally. Keep raw values, temporary links and browser state out of arguments and events. Screenshots use PNG. File results contain only `key`, `size`, `mediaType` and `sha256`.
+
+| Tools | Input |
+| --- | --- |
+| `browser_session_open`, `browser_session_navigate` | `{ url }` |
+| `browser_inspect`, `browser_screenshot`, `browser_session_close` | `{}` |
+| `browser_click`, `browser_wait`, `browser_download` | `{ ref }` |
+| `browser_type`, `browser_select` | `{ ref, inputRef }` |
+
+#### Scenario: Configure an authorized tool service
+
+```ts
+import { toolsRunner, type BrowserSessionOptions, type ToolServiceOptions } from '@h-ai/tools-runner'
+
+export async function bindSession(options: BrowserSessionOptions, host: Pick<ToolServiceOptions, 'runner' | 'id' | 'authorize'>) {
+  const created = toolsRunner.createBrowserSessionTools(options)
+  if (!created.success) return created
+  const session = created.data
+  const result = toolsRunner.createService({ ...host, createTools: session.createTools, enabled: { groups: ['browser_session'] } })
+  if (!result.success) {
+    const cleanup = await session.close()
+    return cleanup.success ? result : cleanup
+  }
+  return { success: true, service: result.data, session }
+}
+```
+
+Give each action a separate idempotency key. After disconnection use `service.find` and `service.inspect` with the original key. Never repeat an unconfirmed action automatically. Expiry, cancellation or driver failure invalidates the window. Call `service.close()` and check the result of `await session.close()`. Authorize a fresh handle before reopening.
 
 ## Error handling
 

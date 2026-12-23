@@ -141,6 +141,7 @@ declare global {
   const MarkdownRenderer: typeof import('@h-ai/ui')['MarkdownRenderer']
   // scenes - tools
   const ArtifactWorkspace: typeof import('@h-ai/ui')['ArtifactWorkspace']
+  const PrototypePreview: typeof import('@h-ai/ui')['PrototypePreview']
   const ToolWorkspace: typeof import('@h-ai/ui')['ToolWorkspace']
 
   // scenes - crud

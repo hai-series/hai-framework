@@ -139,7 +139,7 @@ input.on('line', (line) => {
         return undefined
       }
       const text = params.prompt.at(-1).text
-      if (text === 'elicitation' || text === 'elicitation-pattern') {
+      if (text === 'elicitation' || text === 'elicitation-pattern' || text === 'private-form') {
         const requestId = `elicitation-${params.sessionId}-${id}`
         forms.set(params.sessionId, false)
         approvals.set(requestId, (decision) => {
@@ -147,7 +147,14 @@ input.on('line', (line) => {
           forms.delete(params.sessionId)
           update(params.sessionId, {
             sessionUpdate: 'agent_message_chunk',
-            content: { type: 'text', text: decision?.content?.choice ?? decision?.action ?? 'unknown' },
+            content: {
+              type: 'text',
+              text: text === 'private-form'
+                ? (decision?.content?.choice === 'synthetic-input'
+                    ? 'received'
+                    : 'rejected')
+                : decision?.content?.choice ?? decision?.action ?? 'unknown',
+            },
           })
           reply({
             stopReason: cancelled ? 'cancelled' : 'end_turn',
@@ -165,7 +172,11 @@ input.on('line', (line) => {
               properties: {
                 choice: {
                   type: 'string',
-                  enum: ['small', 'large'],
+                  ...(text === 'private-form'
+                    ? { writeOnly: true, minLength: 5, default: 'private-default' }
+                    : {
+                        enum: ['small', 'large'],
+                      }),
                   ...(text === 'elicitation-pattern' && { pattern: '^small$' }),
                 },
               },

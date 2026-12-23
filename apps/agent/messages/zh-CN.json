@@ -123,6 +123,7 @@
   "backend_offline": "当前没有可用后端。请联系部署管理员。",
   "file_type": "文件格式不受支持，或超过大小上限。",
   "budget": "内容超过上下文上限，请缩短这次输入。",
+  "private_delivery_unavailable": "无法确认敏感表单已送达。请回到原执行节点或重新发起表单并填写。",
   "incompatible": "当前模式或权限无法使用此设置。",
   "retry": "重试",
   "older": "加载更早记录",

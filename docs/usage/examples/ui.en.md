@@ -2013,7 +2013,7 @@ Show an error preset for the route status and provide a recovery link through `h
 
 ### AI content and tool workspaces
 
-[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [ToolWorkspace](#component-toolworkspace)
+[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [PrototypePreview](#component-prototypepreview) · [ToolWorkspace](#component-toolworkspace)
 
 <a id="component-aidocumentdownloadmenu"></a>
 
@@ -2107,6 +2107,20 @@ Browse read-only source through a host-provided `source`. Implement `listChildre
 
 ```svelte
 <CodeWorkspace {source} initialFile={readme} height='24rem' />
+```
+
+<a id="component-prototypepreview"></a>
+
+#### PrototypePreview
+
+Preview a validated page with layouts, text, buttons and inputs. The host selects the page. Markup appears as plain text.
+
+```svelte
+<PrototypePreview input={{
+  version: 'ui/prototype/v1', catalog: 'hai-basic-1',
+  pages: [{ id: 'home', root: 'title' }],
+  nodes: [{ id: 'title', kind: 'text', text: 'Title' }],
+}} />
 ```
 
 <a id="component-toolworkspace"></a>

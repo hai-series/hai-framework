@@ -1212,6 +1212,48 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 `AcpPermission`、`AcpElicitation`、`AcpConfigOptions`、`AcpCommandMenu`、`AcpSessionList` 和 `AcpStopButton` 通过回调交给宿主处理授权、信息收集、配置、命令、切换会话和取消。宿主根据协商能力和实际收到的事件提供数据，按会话和请求 ID 校验操作，再用服务端回执更新界面。 [控件参数与示例](../../../packages/cli/templates/skills/hai-ui/reference.md#acp-交互控件) · [Agent 支持矩阵](../development/ai-acp.md#agent-compatibility)
 
+<a id="prototype"></a>
+
+### 只读预览原型 `ui.validatePrototype` / `PrototypePreview`
+
+宿主选择允许的组件和页面。保存、编辑、版本冲突与用户权限由宿主处理。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `ui.prototypeCatalog` | 读取清单 | 无 | 只读的 `DesignSystemCatalog`，含版本、组件属性和数量上限 | `ui.prototypeCatalog.components` |
+| `ui.validatePrototype(input, allowed?)` | 检查整份文档 | `input: unknown`，`allowed` 默认允许清单内全部组件 | 返回独立的 `UiPrototype` 快照，失败返回 `null` | `ui.validatePrototype(input, ['text'])` |
+| `<PrototypePreview {input} {allowed} pageId="home" />` | 显示静态页面 | `PrototypePreviewProps`，沿用相同的 `allowed`，省略 `pageId` 显示第一页 | 再次校验，失败或页面不存在时不显示 | `<PrototypePreview {input} />` |
+
+每个页面通过 `root` 引用一棵树。节点 ID 必须唯一，以小写字母开头，最多 64 个 ASCII 字母、数字、下划线或连字符。最多 8 页、128 个节点、12 层，每个布局最多 32 个子节点。布局方向为 `row` 或 `column`。正文最多 2000 字符，按钮文字和输入提示最多 120 字符。禁止共享、循环、悬空和不可达节点。标签只作文本显示，不接受额外属性、事件或导入。按钮和输入框禁用。
+
+#### 场景：在保存前预览两页草稿
+
+```svelte
+<script lang="ts">
+  import { PrototypePreview, ui } from '@h-ai/ui'
+
+  const allowed = ['stack', 'text', 'button', 'input'] as const
+  const draft = ui.validatePrototype({
+    version: ui.prototypeCatalog.version,
+    catalog: ui.prototypeCatalog.id,
+    pages: [{ id: 'home', root: 'form' }, { id: 'done', root: 'result' }],
+    nodes: [
+      { id: 'form', kind: 'stack', direction: 'column', children: ['name', 'send'] },
+      { id: 'name', kind: 'input', placeholder: '姓名' },
+      { id: 'send', kind: 'button', label: '提交' },
+      { id: 'result', kind: 'text', text: '已提交' },
+    ],
+  }, allowed)
+</script>
+
+{#if draft}
+  <PrototypePreview input={draft} {allowed} pageId="home" />
+  <PrototypePreview input={draft} {allowed} pageId="done" />
+{/if}
+```
+
 <a id="tool-workspaces"></a>
 
 ### 运行工具与编辑产物：工作台组件

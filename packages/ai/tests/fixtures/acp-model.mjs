@@ -15,9 +15,10 @@ createServer(async (request, response) => {
   // Codex 还会异步请求会话标题。只采集验收提示词对应的请求。
   if (!recordedPrompt && body.includes('Say native-agent-ok. Do not use tools.')) {
     writeFileSync('/workspace/upstream.json', JSON.stringify({
-      url: request.url,
-      model: input.model,
-      authorization: request.headers.authorization,
+      responses: request.url.includes('/responses'),
+      chat: request.url.includes('/chat/completions'),
+      expectedModel: input.model === 'fixture-model',
+      authorized: request.headers.authorization === 'Bearer fixture-key',
       repoInstructions: body.includes('hai-repo-instructions-v2'),
       repoSkill: body.includes('hai-repo-skill-v2'),
     }))

@@ -159,6 +159,7 @@ Tools Runner 只有两个入口，能力按下面 6 项来查：
 | 4 | 容器作业工具 | `toolsRunner.createJobTools(options)` | 把固定镜像里的文档/网页/视频能力接入同一目录 | 文档提取、Office 转换、网页预览、视频渲染 |
 | 5 | 嵌套编排 | 在工具处理函数里再 `invoke` | 一个外层工具协调多个容器作业 | `website_video` |
 | 6 | 部署与关闭 | `service.close()`、Runner 节点配置 | 注销处理器、滚动升级、任务保留 | 多节点部署 |
+| 7 | 浏览器会话 | [`toolsRunner.createBrowserSessionTools(options)`](#browser-session) | 跨动作复用隔离窗口 | 填写、截图和下载 |
 
 <a id="services"></a>
 
@@ -474,6 +475,51 @@ website_video（外层工具任务，普通额度，在宿主 Node 进程）
 输入 HTTPS `url`，可选 `goal`、6–30 秒 `durationSeconds`（默认 15）、画布 `width/height`（默认 1280×720，偶数，16:9/9:16/1:1，最多 1920×1080 总像素）、`language`（默认 zh-CN）、`voice/model/brandColor`。重试可传 `captureId` 复用采集；修改分镜 Markdown 后传 `storyboardId` 并用 `audioIds` 复用未改的配音；工程 ZIP 也可直接交 `video_render` 重渲染。
 
 宿主须确保 `web_capture` 与 `video_render` 在全局选择中实际启用（只选 video 组或只选 website_video 不够）。需要真实 LLM、TTS、web/video 环境和 `browserProxy`；较长流程可把服务 `runTimeoutMs` 设为 `1200000`。
+
+<a id="browser-session"></a>
+
+### 在一个窗口中连续操作 `toolsRunner.createBrowserSessionTools`
+
+`browser_navigate` 仍是单次截图。需要持续操作时，宿主为每个会话创建一次工具句柄，保存在原进程。
+
+#### 接口清单
+
+| API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
+| --- | --- | --- | --- | --- |
+| `toolsRunner.createBrowserSessionTools(options)` | 绑定浏览器策略 | `BrowserSessionOptions`，下文列出各字段 | `HaiResult<BrowserSessionTools>`，无效配置被拒绝 | `toolsRunner.createBrowserSessionTools(options)` |
+| `session.createTools(context)` | 生成工具 | `RunnerToolServiceContext`，执行时由 Runner 注入任务 | `RunnerToolSet`，其他主体或会话得到空目录 | `session.createTools(context)` |
+| `session.close()` | 释放窗口 | 无 | `Promise<HaiResult<void>>`，可重复关闭 | `await session.close()` |
+
+宿主注入认证主体 `scope`、会话 `sessionId`、节点及代次 `owner`、未来 24 小时内的 Unix 毫秒时间 `deadline`、可选取消信号 `signal`、允许的 HTTPS 源 `allowedOrigins` 以及单文件上限 `maxFileBytes`（最多 50 MiB）。在 `open(url, signal)` 中创建隔离的 `BrowserSessionDriver`，由驱动限制每次网络连接、重定向、弹窗和下载。每次业务动作经 `authorize` 复核。驱动实现 `url()`、`perform(action, signal)` 和 `close()`。文件交给宿主的 `publish`，其返回的 `id` 须为相对键。
+
+按序执行，最多 256 次。检查元素时只返回 `ref` 和 `role`。填写或选择只传一次性输入引用，宿主在原进程取值。不要把原值、临时链接或浏览器状态放到参数或事件中。截图使用 PNG，文件结果仅含 `key`、`size`、`mediaType` 和 `sha256`。
+
+| 工具 | 输入 |
+| --- | --- |
+| `browser_session_open`, `browser_session_navigate` | `{ url }` |
+| `browser_inspect`, `browser_screenshot`, `browser_session_close` | `{}` |
+| `browser_click`, `browser_wait`, `browser_download` | `{ ref }` |
+| `browser_type`, `browser_select` | `{ ref, inputRef }` |
+
+#### 场景：为已授权的业务配置工具服务
+
+```ts
+import { toolsRunner, type BrowserSessionOptions, type ToolServiceOptions } from '@h-ai/tools-runner'
+
+export async function bindSession(options: BrowserSessionOptions, host: Pick<ToolServiceOptions, 'runner' | 'id' | 'authorize'>) {
+  const created = toolsRunner.createBrowserSessionTools(options)
+  if (!created.success) return created
+  const session = created.data
+  const result = toolsRunner.createService({ ...host, createTools: session.createTools, enabled: { groups: ['browser_session'] } })
+  if (!result.success) {
+    const cleanup = await session.close()
+    return cleanup.success ? result : cleanup
+  }
+  return { success: true, service: result.data, session }
+}
+```
+
+为每次调用单独分配幂等键。断线先用原键 `service.find` 和 `service.inspect` 核对，结果不明时不自动点击或重提。到期、取消或驱动异常会使窗口失效。结束时调用 `service.close()`，再检查 `await session.close()` 的结果。重新打开前需新建句柄并重新授权。
 
 ## 错误处理
 

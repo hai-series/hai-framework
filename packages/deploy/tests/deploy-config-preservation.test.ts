@@ -103,9 +103,12 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
   }))
   let deployed: Record<string, string> = {}
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
-    const url = String(input)
+    const url = input instanceof Request
+      ? input.url
+      : String(input)
+    const { hostname } = new URL(url)
     const create = options?.method === 'POST'
-    if (url.includes('console.neon.tech')) {
+    if (hostname === 'console.neon.tech') {
       return Response.json(create
         ? {
             project: { id: 'new-neon' },
@@ -115,7 +118,7 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
           }
         : { projects: [] })
     }
-    if (url.includes('api.upstash.com')) {
+    if (hostname === 'api.upstash.com') {
       return Response.json(create
         ? {
             database_id: 'new-upstash',
@@ -125,7 +128,7 @@ it('云开通保留同后端业务配置，以新连接替换旧认证并完整�
           }
         : [])
     }
-    if (url.includes('api.cloudflare.com')) {
+    if (hostname === 'api.cloudflare.com') {
       return Response.json({
         success: true,
         result: create

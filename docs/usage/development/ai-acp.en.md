@@ -102,6 +102,8 @@ Operators and agents can generate reports through the same `toolsRunner.createSe
 
 Process tools, plans, and permission requests in order from `tasks.events`. When the host uses the default text delivery, the same event page also includes text fragments. Display slash commands and settings the agent advertises. Answer approvals through the current subject's `scoped.approvals.respond`. With `interactiveElicitation` enabled, answer forms and URL requests through `scoped.elicitations.respond`. Accepting the URL consents to opening it. Wait for a separate completion event to confirm the external step. Terminal output comes from the host's `acpPolicy.readTerminal`, which looks up output by subject, session, and terminal ID.
 
+Display a `delivery: "memory"` request only if the reply can reach the original process. Clear sensitive inputs on submission. Request a fresh form when delivery is uncertain.
+
 <a id="resume-response-text"></a>
 
 ### Recover response text after a disconnect

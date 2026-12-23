@@ -179,6 +179,7 @@
   "ai_acpTimeout": "ACP 操作超时。",
   "ai_acpOutput": "ACP 输出无效、存在歧义或超过限制。",
   "ai_acpConflict": "ACP 状态冲突，请检查工作目录和分支。",
+  "ai_acpDeliveryUnavailable": "无法确认敏感表单已送达。请回到原执行节点或重新发起表单并填写。",
   "ai_acpPartial": "部分仓库操作失败，请检查逐仓库结果。",
   "ai_acpClosed": "ACP 会话或模块已关闭。",
   "ai_acpRuntime": "没有可用的执行环境，请检查 Podman/Docker 或本机程序。",

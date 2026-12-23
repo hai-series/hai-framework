@@ -3,8 +3,10 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import process from 'node:process'
 import { promisify } from 'node:util'
+import { core } from '@h-ai/core'
+import { reldb } from '@h-ai/reldb'
 import { runner as frameworkRunner } from '@h-ai/runner'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ai, HaiAIError } from '../src/index.js'
 
 const engine = (process.env.HAI_ACP_E2E_ENGINE ?? process.env.HAI_TEST_CONTAINER_ENGINE) === 'docker'
@@ -493,6 +495,89 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         content: { choice: 'large' },
       }))).toEqual(formReceipt)
       expect(await alice.elicitations.respond(elicitationId!, { action: 'cancel' })).toMatchObject({ success: false })
+      const privateEvents: unknown[] = []
+      let privateId: string | undefined
+      const form = review.prompt('private-form', {
+        onEvent: (event) => {
+          privateEvents.push(event)
+          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && typeof event.id === 'string' && event.delivery === 'memory')
+            privateId = event.id
+        },
+      })
+      await expect.poll(() => privateId).toBeDefined()
+      const input = {
+        action: 'accept',
+        content: { choice: 'synthetic-input' },
+      } as const
+      expect((await bob.elicitations.respond(privateId!, input)).success).toBe(false)
+      expect((await alice.elicitations.respond(privateId!, {
+        action: 'accept',
+        content: { choice: 'bad' },
+      })).success).toBe(false)
+      const readTask = runner.getWithInput.bind(runner)
+      const changed = vi.spyOn(runner, 'getWithInput').mockImplementationOnce(async (...args) => {
+        const current = value(await readTask(...args))
+        return {
+          success: true,
+          data: {
+            ...current,
+            execution: {
+              ...current.execution,
+              owner: { nodeId: 'acp-e2e-node', generation: 'replacement' },
+            },
+          },
+        }
+      })
+      try {
+        expect(await alice.elicitations.respond(privateId!, input)).toMatchObject({
+          success: false,
+          error: { code: HaiAIError.ACP_DELIVERY_UNAVAILABLE.code },
+        })
+      }
+      finally {
+        changed.mockRestore()
+      }
+      const writes = vi.spyOn(reldb.sql, 'execute')
+      const diagnostics: unknown[] = []
+      const stopObserving = core.logger.observe(record => diagnostics.push(record))
+      try {
+        const privateReplies = await Promise.all([
+          alice.elicitations.respond(privateId!, input),
+          alice.elicitations.respond(privateId!, input),
+        ])
+        expect(privateReplies.filter(reply => reply.success)).toHaveLength(1)
+        expect(value(await form)).toMatchObject({
+          output: { text: 'received' },
+        })
+        expect((await alice.elicitations.respond(privateId!, input)).success).toBe(false)
+        const persisted = value(await reldb.sql.get<{ data: string }>('SELECT data FROM hai_ai_acp_managed_approvals WHERE id = ?', [privateId!]))
+        expect(JSON.parse(persisted!.data)).toMatchObject({
+          receipt: { type: 'private' },
+        })
+        expect(persisted!.data).not.toContain('digest')
+        const visible = JSON.stringify([privateEvents, privateReplies, persisted])
+        expect(visible).not.toContain(input.content.choice)
+        expect(visible).not.toContain('private-default')
+        // 检查中间写入，避免只看消费后的记录而漏掉短暂落库。
+        const updates = writes.mock.calls.filter(([sql]) => sql.includes('hai_ai_acp_managed_approvals'))
+        expect(updates.length).toBeGreaterThan(0)
+        expect(JSON.stringify([updates, diagnostics])).not.toContain(input.content.choice)
+      }
+      finally {
+        writes.mockRestore()
+        stopObserving()
+      }
+      let expiredId: string | undefined
+      const expired = value(await review.prompt('private-form', {
+        limits: { approvalTimeoutMs: 400 },
+        onEvent: (event) => {
+          if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'elicitation' && typeof event.id === 'string')
+            expiredId = event.id
+        },
+      }))
+      expect(expired.output.text).toBe('rejected')
+      expect(expiredId).toBeDefined()
+      expect((await alice.elicitations.respond(expiredId!, input)).success).toBe(false)
       for (const native of [false, true]) {
         const handle = native
           ? value(await alice.sessions.create({ agentId: 'guide' }))
@@ -536,22 +621,24 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         if (native)
           value(await handle.close())
       }
-      const cancelled = value(await review.submit({ prompt: 'elicitation', idempotencyKey: 'form-cancel' }))
-      let cancelledId: string | undefined
-      await expect.poll(async () => {
-        const pending = value(await alice.tasks.events(cancelled.taskId))
-        for (const { data } of pending) {
-          if (data && typeof data === 'object' && !Array.isArray(data) && data.type === 'elicitation' && typeof data.id === 'string')
-            cancelledId = data.id
-        }
-        return cancelledId
-      }).toBeDefined()
-      value(await alice.tasks.cancel(cancelled.taskId))
-      await expect.poll(async () => value(await alice.tasks.get(cancelled.taskId)).status).toBe('cancelled')
-      expect(await alice.elicitations.respond(cancelledId!, {
-        action: 'accept',
-        content: { choice: 'small' },
-      })).toMatchObject({ success: false })
+      for (const prompt of ['elicitation', 'private-form']) {
+        const cancelled = value(await review.submit({ prompt, idempotencyKey: `cancel-${prompt}` }))
+        let cancelledId: string | undefined
+        await expect.poll(async () => {
+          const pending = value(await alice.tasks.events(cancelled.taskId))
+          for (const { data } of pending) {
+            if (data && typeof data === 'object' && !Array.isArray(data) && data.type === 'elicitation' && typeof data.id === 'string')
+              cancelledId = data.id
+          }
+          return cancelledId
+        }).toBeDefined()
+        value(await alice.tasks.cancel(cancelled.taskId))
+        await expect.poll(async () => value(await alice.tasks.get(cancelled.taskId)).status).toBe('cancelled')
+        expect(await alice.elicitations.respond(cancelledId!, {
+          action: 'accept',
+          content: { choice: 'small' },
+        })).toMatchObject({ success: false })
+      }
       const urlEvents: unknown[] = []
       let urlId: string | undefined
       const external = review.prompt('elicitation-url', {

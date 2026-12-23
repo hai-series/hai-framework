@@ -148,6 +148,14 @@ describe('acp controls', () => {
       open.mockResolvedValueOnce(true)
       button.click()
       await vi.waitFor(() => expect(onrespond).toHaveBeenCalledWith({ action: 'accept' }))
+      const masked = target.querySelector('input')!
+      masked.value = 'synthetic-input'
+      masked.form!.requestSubmit()
+      expect(onrespond).toHaveBeenLastCalledWith({
+        action: 'accept',
+        content: { masked: 'synthetic-input' },
+      })
+      expect(masked.value).toBe('')
     }
     finally {
       await Promise.all([

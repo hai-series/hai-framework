@@ -30,10 +30,14 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -1147,14 +1151,30 @@ function weightSources(manifest) {
   return sources
 }
 
+/** 清单和分片索引只打开一次。Windows 不支持 O_NOFOLLOW，读取前也需核对目录项身份。 */
+function readWeightJson(path) {
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+  try {
+    const opened = fstatSync(fd, { bigint: true })
+    const entry = lstatSync(path, { bigint: true })
+    if (!opened.isFile() || !entry.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino)
+      throw new Error('Invalid model metadata file')
+    const content = readFileSync(fd, 'utf8')
+    const after = fstatSync(fd, { bigint: true })
+    if (opened.size !== after.size || opened.ctimeNs !== after.ctimeNs || opened.mtimeNs !== after.mtimeNs)
+      throw new Error('Model metadata changed during verification')
+    return JSON.parse(content)
+  }
+  finally {
+    closeSync(fd)
+  }
+}
+
 function readCompleteWeights(directory, name, source) {
   try {
     if (!lstatSync(directory).isDirectory())
       return false
-    const markerFile = join(directory, '.hai-model-weights.json')
-    if (!lstatSync(markerFile).isFile())
-      return false
-    const marker = JSON.parse(readFileSync(markerFile, 'utf8'))
+    const marker = readWeightJson(join(directory, '.hai-model-weights.json'))
     if (marker.version !== 1 || marker.model !== name
       || marker.source?.provider !== source.provider || marker.source.id !== source.id
       || marker.source.revision !== source.revision || !source.revision) {
@@ -1183,7 +1203,7 @@ function readCompleteWeights(directory, name, source) {
       if (existsSync(join(directory, index))) {
         if (!Object.hasOwn(marker.files, index))
           return false
-        const weights = JSON.parse(readFileSync(join(directory, index), 'utf8')).weight_map
+        const weights = readWeightJson(join(directory, index)).weight_map
         if (!weights || typeof weights !== 'object' || Array.isArray(weights))
           return false
         const shards = Object.values(weights)

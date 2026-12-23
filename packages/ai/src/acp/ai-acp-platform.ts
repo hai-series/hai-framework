@@ -164,7 +164,9 @@ interface ApprovalRecord {
   scope: RunnerScope
   sessionId: string
   deadline: number
-  receipt?: { digest: string, acceptedAt: number, type: 'approval' | 'elicitation' }
+  receipt?: { digest: string, acceptedAt: number, type: 'approval' | 'elicitation' } | { type: 'private', acceptedAt: number }
+  /** 仅作路由核验。敏感表单的定义和答复都不写入审批表。 */
+  delivery?: { taskId: string, generation: string }
   decision?: ACPApprovalDecision
   elicitation?: {
     mode: 'form' | 'url'
@@ -336,6 +338,14 @@ function json(value: unknown): RunnerJson {
   return JSON.parse(JSON.stringify(value))
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 function object(value: RunnerJson) {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     throw new ACPFailure('invalid')
@@ -447,6 +457,15 @@ export function createACPPlatform(deps: {
   const grants = deps.store.createRelStore<PermissionGrant>('hai_ai_acp_managed_grants', maintenanceIndex)
   const receipts = deps.store.createRelStore<{ scope: RunnerScope, workerScope: RunnerScope, sessionId?: string, workerId?: string }>('hai_ai_acp_managed_receipts', maintenanceIndex)
   const workers = new Map<string, WorkerConnection>()
+  const privateForms = new Map<string, {
+    sessionId: string
+    subject: string
+    deadline: number
+    context: RunnerContext
+    form: z.output<typeof elicitationFormSchema>
+    deliver: (decision: z.output<typeof elicitationDecisionSchema>) => Promise<boolean>
+  }>()
+  const privateShutdown = new AbortController()
   const localWorkers = new Map<string, Promise<void>>()
   const owned = new Map<string, RunnerScope>()
   const unregister: Array<() => void> = []
@@ -476,16 +495,68 @@ export function createACPPlatform(deps: {
     }
   }
 
+  async function answerPrivate(id: string, record: ApprovalRecord, version: string, decision: z.output<typeof elicitationDecisionSchema>) {
+    const waiter = privateForms.get(id)
+    if (!waiter || waiter.sessionId !== record.sessionId || waiter.subject !== permissionScopeKey(record.scope)
+      || waiter.deadline !== record.deadline || waiter.context.signal.aborted
+      || waiter.context.id !== record.delivery?.taskId || waiter.context.owner.generation !== record.delivery.generation) {
+      throw new ACPFailure('delivery')
+    }
+    if (decision.action === 'accept' && !validElicitationContent(waiter.form, decision.content ?? {}))
+      throw new ACPFailure('invalid')
+    const { context } = waiter
+    const [binding, current] = await Promise.all([
+      bindings.get(waiter.sessionId),
+      getRunner().getWithInput(context.scope, controlKind, context.id),
+    ])
+    if (!binding || binding.closed || binding.workerId !== context.parentId
+      || permissionScopeKey(binding.scope) !== waiter.subject || permissionScopeKey(binding.workerScope) !== permissionScopeKey(context.scope)
+      || !current.success || current.data.execution.id !== context.id || current.data.executionToken !== context.executionToken
+      || current.data.execution.status !== 'running' || current.data.execution.owner?.generation !== context.owner.generation
+      || current.data.execution.owner.nodeId !== context.owner.nodeId || object(current.data.input).sessionId !== waiter.sessionId) {
+      throw new ACPFailure('delivery')
+    }
+
+    // 先用数据库时钟和版本确认仍在等待，绝不把内容或内容摘要交给 Store。
+    const reserved = await approvals.compareAndSwap(id, { expectedVersion: version, data: record, notAfter: record.deadline })
+    if (!reserved || closed || context.signal.aborted || privateForms.get(id) !== waiter)
+      throw new ACPFailure('delivery')
+    privateForms.delete(id)
+    if (!await waiter.deliver(decision))
+      throw new ACPFailure('delivery')
+    const acceptedAt = await approvals.currentTime()
+    const confirmed = await approvals.compareAndSwap(id, {
+      expectedVersion: reserved,
+      data: {
+        sessionId: record.sessionId,
+        scope: record.scope,
+        deadline: acceptedAt + 86_400_000,
+        receipt: { type: 'private', acceptedAt },
+      },
+    })
+    if (!confirmed)
+      throw new ACPFailure('delivery')
+    return { id, acceptedAt }
+  }
+
   async function answer(subject: RunnerScope, id: string, decision: ACPApprovalDecision | z.output<typeof elicitationDecisionSchema>) {
     const type = typeof decision === 'string'
       ? 'approval'
       : 'elicitation'
-    const digest = hash(canonicalJson([id, type, decision]))
     for (let attempt = 0; attempt < 3; attempt++) {
       const previous = await approvals.readVersioned(id)
       if (!previous || permissionScopeKey(previous.data.scope) !== permissionScopeKey(subject))
         throw new ACPFailure('missing')
       const { receipt, elicitation, deadline } = previous.data
+      if (receipt?.type === 'private')
+        throw new ACPFailure('conflict')
+      // 旧版本留下的敏感表单也不能回退到持久化路径，请宿主重新发起。
+      if (previous.data.delivery || Object.values(elicitation?.form?.properties ?? {}).some(field => field.type === 'string' && field.writeOnly)) {
+        if (typeof decision === 'string')
+          throw new ACPFailure('missing')
+        return answerPrivate(id, previous.data, previous.version, decision)
+      }
+      const digest = hash(canonicalJson([id, type, decision]))
       const acceptedAt = await approvals.currentTime()
       if (receipt) {
         if (receipt.type !== type || acceptedAt >= receipt.acceptedAt + 86_400_000)
@@ -1148,16 +1219,50 @@ export function createACPPlatform(deps: {
       : undefined
     const id = randomUUID()
     const deadline = await approvals.currentTime() + timeout
+    const privateForm = form?.success && Object.values(form.data.properties).some(field => field.type === 'string' && field.writeOnly)
+      ? form.data
+      : undefined
     await approvals.save(id, {
       scope: binding.scope,
       sessionId,
       deadline,
-      elicitation: {
-        mode,
-        ...(form?.success && { form: form.data }),
-      },
+      ...(privateForm
+        ? {
+            delivery: { taskId: context.id, generation: context.owner.generation },
+            elicitation: { mode: 'form' as const },
+          }
+        : {
+            elicitation: {
+              mode,
+              ...(form?.success && { form: form.data }),
+            },
+          }),
     })
+    const response = deferred<z.output<typeof elicitationDecisionSchema> | undefined>()
+    const received = deferred<boolean>()
+    const cancel = () => response.resolve(undefined)
+    const signal = privateForm && AbortSignal.any([
+      context.signal,
+      privateShutdown.signal,
+      AbortSignal.timeout(timeout),
+    ])
     try {
+      if (privateForm && signal) {
+        if (signal.aborted)
+          return { action: 'cancel' }
+        signal.addEventListener('abort', cancel, { once: true })
+        privateForms.set(id, {
+          context,
+          sessionId,
+          deadline,
+          subject: permissionScopeKey(binding.scope),
+          form: privateForm,
+          deliver: (decision) => {
+            response.resolve(decision)
+            return received.promise
+          },
+        })
+      }
       unwrap(await context.emit(json({
         type: 'elicitation',
         id,
@@ -1166,8 +1271,22 @@ export function createACPPlatform(deps: {
         deadline,
         ...(toolCallId && { toolCallId }),
         ...(form?.success && { schema: form.data }),
+        ...(privateForm && { delivery: 'memory' }),
         ...(url && { url }),
       })))
+      if (signal) {
+        const decision = await response.promise
+        if (!decision || await approvals.currentTime() >= deadline || signal.aborted) {
+          if (!context.signal.aborted)
+            unwrap(await context.emit({ type: 'elicitation-resolved', id, action: 'cancel' }))
+          return { action: 'cancel' }
+        }
+        unwrap(await context.emit({ type: 'elicitation-resolved', id, action: decision.action }))
+        if (await approvals.currentTime() >= deadline || signal.aborted)
+          return { action: 'cancel' }
+        received.resolve(true)
+        return decision
+      }
       let interval = initialPollMs
       while (!context.signal.aborted && await approvals.currentTime() < deadline) {
         const decision = (await approvals.get(id))?.elicitation?.decision
@@ -1185,7 +1304,14 @@ export function createACPPlatform(deps: {
       return { action: 'cancel' }
     }
     finally {
-      await releaseInteraction(id)
+      if (signal) {
+        signal.removeEventListener('abort', cancel)
+        privateForms.delete(id)
+        received.resolve(false)
+      }
+      else {
+        await releaseInteraction(id)
+      }
     }
   }
 
@@ -2332,7 +2458,7 @@ export function createACPPlatform(deps: {
       },
       elicitations: {
         /**
-         * 回答当前主体的待处理询问。表单值在服务端按公布的 Schema 验证。
+         * 回答当前主体的待处理询问。含 writeOnly 的表单只在原执行进程交付一次，不可自动重试。
          * @example
          * ```ts
          * import { ai } from '@h-ai/ai'
@@ -2531,6 +2657,7 @@ export function createACPPlatform(deps: {
 
   async function close() {
     closed = true
+    privateShutdown.abort()
     clearInterval(maintenanceTimer)
     await maintenancePending
     for (const remove of unregister.splice(0)) remove()

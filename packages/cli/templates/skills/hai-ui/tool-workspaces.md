@@ -52,3 +52,7 @@ const acceptedSubmission: ToolRun = { id: 'opaque-run-receipt', status: 'unknown
 HTML 宿主还需配置父页面 CSP frame-src:[self]（实际响应为 frame-src 'self'），阻止脚本设置 iframe 自身 location.href 访问外部来源。Chrome 可能把被阻止的子框架换成错误页；主应用保持可用，可切源码再预览恢复。不能只依赖子框架的资源 CSP，也不使用实验 iframe.csp。
 
 `onartifact` 由宿主打开产物；`onerror` 可用于诊断。组件内置中英日文错误通知，不要在宿主重复弹出同一个错误。
+
+## 只读原型预览
+
+从 `@h-ai/ui` 读取 `ui.prototypeCatalog`。宿主按权限选择 `allowed`，用 `ui.validatePrototype(input, allowed)` 校验整份文档，返回 `null` 时保留原版本。将通过的快照交给 `<PrototypePreview input={snapshot} {allowed} pageId="home" />`。仅支持布局、文本、禁用按钮和禁用输入框。禁止额外属性、脚本、资源和动态组件。宿主负责编辑、保存、版本冲突和切页。见[原型格式](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/ui.md#prototype)。

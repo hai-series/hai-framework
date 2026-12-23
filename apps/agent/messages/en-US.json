@@ -123,6 +123,7 @@
   "backend_offline": "No agent backend is configured. Contact your administrator.",
   "file_type": "Unsupported file type or file size.",
   "budget": "The message exceeds the context limit. Shorten it and try again.",
+  "private_delivery_unavailable": "Delivery of this private form could not be confirmed. Return to the original worker or request a new form.",
   "incompatible": "These settings are unavailable with the selected mode or permissions.",
   "retry": "Retry",
   "older": "Load earlier messages",

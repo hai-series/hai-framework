@@ -2013,7 +2013,7 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 ### AI コンテンツとツールワークスペース
 
-[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [ToolWorkspace](#component-toolworkspace)
+[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [PrototypePreview](#component-prototypepreview) · [ToolWorkspace](#component-toolworkspace)
 
 <a id="component-aidocumentdownloadmenu"></a>
 
@@ -2107,6 +2107,20 @@ Markdown 文書を目次付きで読み、ツールバーからコピーやダ�
 
 ```svelte
 <CodeWorkspace {source} initialFile={readme} height='24rem' />
+```
+
+<a id="component-prototypepreview"></a>
+
+#### PrototypePreview
+
+検証済みのレイアウト、テキスト、ボタンと入力欄を表示します。ページはホストが選択し、タグは文字列として表示します。
+
+```svelte
+<PrototypePreview input={{
+  version: 'ui/prototype/v1', catalog: 'hai-basic-1',
+  pages: [{ id: 'home', root: 'title' }],
+  nodes: [{ id: 'title', kind: 'text', text: 'タイトル' }],
+}} />
 ```
 
 <a id="component-toolworkspace"></a>

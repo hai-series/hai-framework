@@ -920,7 +920,7 @@ fingerprint 是请求摘要占位，不是用户文字或模型回复；内容�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 否 | — | `scope`、`sessionId`、`deadline` 确定归属和期限。受理后增加 `receipt`，消费前可有 `decision` 或 `elicitation.decision`。 | [业务数据示例](#哪项操作还在等人批准) |
+| `data` | `JSON` | 否 | — | `scope`、`sessionId`、`deadline` 确定归属和期限。受理后增加 `receipt`，普通请求消费前可有 `decision` 或 `elicitation.decision`。 | [业务数据示例](#哪项操作还在等人批准) |
 | `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
 
@@ -943,9 +943,11 @@ acp-session-42 的审批还没有 decision；deadline 到期后不能继续把�
 
 ##### 节点授权与重复回复
 
-可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。审批和表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
+可选的 `execution.nodeId` 只用于顶层 Worker。部署端必须用 `acpPolicy.allowNode(scope, agentId, nodeId)` 批准，默认拒绝，共享模式还要允许共享主体。普通审批和非敏感表单通过 `approvals.respond`、`elicitations.respond` 提交。以数据库时间计，同一主体对同一编号、同一内容在 24 小时内重试得到原 `{ id, acceptedAt }`，不同内容返回 `ACP_CONFLICT`。接收不代表授权生效，执行端还会重新检查权限。消费后只保留归属、摘要和回执时间，过期分批清理。
 
-消费后 `data.receipt` 节选如下。时间是数据库 Unix 毫秒，摘要已省略。 [提交回复](../function/ai.md#acp-replies)
+只要一个字符串字段带有 `writeOnly: true`，事件就标注 `delivery: "memory"`。整份答复只交给原执行进程一次。宿主须在展示前确认能将答复送回该进程。服务端重新核对主体、会话、任务、执行代次、截止时间和字段约束。等待记录只含归属及交付信息，成功后保留 24 小时的无内容回执，不保存答案或答案摘要。重复提交返回 `ACP_CONFLICT`。其他节点、原进程重启或无法确认送达时返回 `ACP_DELIVERY_UNAVAILABLE`（`hai:ai:085`，409）。请返回原节点或重新发起表单，禁止自动重发。
+
+普通表单答复消费后 `data.receipt` 节选如下。时间是数据库 Unix 毫秒，摘要已省略。 [提交回复](../function/ai.md#acp-replies)
 
 ```json
 {"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}

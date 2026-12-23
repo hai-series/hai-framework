@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/scheduler.en.md
 
 ## Features
 
+A rejected concurrent manual run returns `TASK_ALREADY_RUNNING`. A completed request with the same key returns the original receipt.
+
 | Task                  | Entry point                     | Guide                                                               |
 | --------------------- | ------------------------------- | ------------------------------------------------------------------- |
 | Register a daily job  | `scheduler.register`            | [Usage](../../docs/usage/function/scheduler.en.md#task-definitions) |

@@ -27,6 +27,7 @@ const SchedulerErrorInfo = {
   JS_COMPILE_FAILED: '030:500',
   HOOK_EXECUTION_FAILED: '031:500',
   LOG_PERSIST_FAILED: '032:500',
+  TASK_ALREADY_RUNNING: '033:409',
 } as const satisfies ErrorInfo
 
 /**
@@ -739,7 +740,7 @@ export interface SchedulerFunctions {
   /** 停止调度 */
   stop: () => HaiResult<void>
 
-  /** 手动触发任务 */
+  /** 手动触发任务。优先复用同键回执，运行中冲突返回 TASK_ALREADY_RUNNING，执行结果见日志 status。 */
   trigger: (taskId: string, options?: TriggerTaskInput) => Promise<HaiResult<TaskExecutionLog>>
 
   /** 查询执行日志 */

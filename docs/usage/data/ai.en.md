@@ -916,7 +916,7 @@ fingerprint is a digest placeholder, not prompt or response text. A mismatch mus
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Primary key of this record. | `approval-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | No | — | `scope`, `sessionId` and `deadline` identify ownership and expiry. Acceptance adds `receipt`. A pending decision lives in `decision` or `elicitation.decision` until consumption. | [Business data example](#an-operation-awaiting-human-approval) |
+| `data` | `JSON` | No | — | `scope`, `sessionId` and `deadline` identify ownership and expiry. Acceptance adds `receipt`. An ordinary pending decision lives in `decision` or `elicitation.decision` until consumption. | [Business data example](#an-operation-awaiting-human-approval) |
 | `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
 | `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
 
@@ -939,9 +939,11 @@ The session has no decision yet. Passing deadline does not approve anything; wai
 
 ##### Node authorization and reply retries
 
-Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. For ordinary requests, `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
 
-Excerpt from `data.receipt` after consumption. The timestamp is database time in Unix milliseconds. The digest is abbreviated. [Submit a reply](../function/ai.en.md#acp-replies)
+When any string field has `writeOnly: true`, the event carries `delivery: "memory"`. Route the entire reply to the original process once. Check that routing is available before displaying the form. The server verifies the subject, session, task, execution generation, deadline and field constraints. Pending records contain only ownership and delivery metadata. After acceptance the server retains a receipt for 24 hours without an answer or answer digest. A repeated submission returns `ACP_CONFLICT`. Another node, a restart or uncertain delivery returns `ACP_DELIVERY_UNAVAILABLE` (`hai:ai:085`, 409). Return to the original node or request a new form. Never replay the reply automatically.
+
+Excerpt from `data.receipt` after an ordinary form reply is consumed. The timestamp is database time in Unix milliseconds. The digest is abbreviated. [Submit a reply](../function/ai.en.md#acp-replies)
 
 ```json
 {"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}

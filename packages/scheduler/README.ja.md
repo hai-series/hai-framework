@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/scheduler
 
 ## 機能
 
+手動実行の重複を拒否した場合は `TASK_ALREADY_RUNNING` を返します。完了済みの同一キーでは元の受領記録を取得できます。
+
 | 操作           | 入口                            | 詳細                                                                 |
 | -------------- | ------------------------------- | -------------------------------------------------------------------- |
 | 日次処理を登録 | `scheduler.register`            | [使い方](../../docs/usage/function/scheduler.ja.md#task-definitions) |

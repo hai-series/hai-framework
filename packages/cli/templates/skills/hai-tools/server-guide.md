@@ -85,3 +85,9 @@ export async function runSum(runner: RunnerFunctions, scope: ToolServiceContext[
 多个节点使用同一服务 ID、工具配置、Runner 数据库和文件存储。只接收请求的节点可用 `executor: false`，执行节点登记相同服务并提供独立稳定的节点 ID。区分本机临时目录和应用的共享产物存储。
 
 宿主工具使用 Runner 的 `hostToolMaxRunning` 独立额度，容器作业仍使用 `toolMaxRunning`。升级时先更新全部执行节点，再更新会提交宿主工具任务的 API 和 Broker。
+
+## 在同一个浏览器窗口连续操作
+
+使用 `toolsRunner.createBrowserSessionTools(options)`，检查 `success` 后把 `data.createTools` 注册到 `createService` 并启用 `browser_session` 组。每个会话只创建一次。宿主绑定主体、会话、Runner 节点和代次、期限、允许的 HTTPS 源与文件限额，提供隔离的 `open`、逐次 `authorize` 和文件 `publish`。宿主拦截每次连接、跳转和下载。旧的 `browser_navigate` 仍是单次截图。
+
+填写和选择只传 `ref`、`inputRef`，由宿主在原进程取值。不要把值、状态或临时链接写进任务。每个动作使用独立幂等键，回执丢失时先用 `find` 和 `inspect` 核对，结果未知时不自动重做。释放会话时检查 `await data.close()`。见[受管浏览器](https://github.com/hai-series/hai-framework/blob/main/docs/usage/function/tools-runner.md#browser-session)。

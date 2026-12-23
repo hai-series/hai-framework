@@ -112,6 +112,38 @@ describe('managed ACP planning', () => {
     expect(form.properties.code).toMatchObject({ writeOnly: true })
     expect(JSON.stringify(form)).not.toContain('ignored')
   })
+  it('重启后、其他节点和旧版的敏感表单没有本地等待方时均拒绝提交', async () => {
+    const store = createMemoryStoreProvider()
+    await initialize(undefined, store)
+    const interactions = store.createRelStore('hai_ai_acp_managed_approvals')
+    const record = { scope, sessionId: 'session', deadline: Date.now() + 60000 }
+    await interactions.save('legacy', {
+      ...record,
+      elicitation: {
+        mode: 'form',
+        form: {
+          properties: {
+            code: { type: 'string', writeOnly: true },
+          },
+        },
+      },
+    })
+    await interactions.save('private', {
+      ...record,
+      delivery: { taskId: 'task', generation: 'old' },
+    })
+    for (const id of ['legacy', 'private']) {
+      const original = await interactions.readVersioned(id)
+      expect(await ai.acp.scoped(scope).elicitations.respond(id, {
+        action: 'accept',
+        content: { code: 'synthetic-input' },
+      })).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.ACP_DELIVERY_UNAVAILABLE.code },
+      })
+      expect(await interactions.readVersioned(id)).toEqual(original)
+    }
+  })
   it('默认禁止指定 Worker，只有策略批准的节点才会透传给顶层任务', async () => {
     const runner = await initialize({
       allowNode: (subject, agentId, node) => subject.userId === 'alice' && agentId === 'assistant' && node === 'east',

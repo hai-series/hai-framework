@@ -44,7 +44,10 @@ export function feedbackRequestBytes(maxTotalFileBytes: number): number {
  * ```
  */
 export function feedbackTransportRoutes(apiPrefix = '/api', maxTotalFileBytes: number = feedbackLimits.maxTotalFileBytes): Record<string, number> {
-  const base = `${apiPrefix.replace(/\/+$/, '')}/feedback/reports`
+  let end = apiPrefix.length
+  while (end > 0 && apiPrefix[end - 1] === '/')
+    end--
+  const base = `${apiPrefix.slice(0, end)}/feedback/reports`
   const bytes = feedbackRequestBytes(maxTotalFileBytes)
   return {
     [base]: bytes,

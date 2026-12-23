@@ -918,7 +918,7 @@ fingerprint は内容の摘要で、入力文や応答本文ではありませ�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `approval-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 不可 | — | `scope`、`sessionId`、`deadline` が所有者と期限を指定します。受け付けると `receipt` が加わります。消費前は `decision` または `elicitation.decision` に応答が入ります。 | [業務データの例](#人の承認を待つ操作) |
+| `data` | `JSON` | 不可 | — | `scope`、`sessionId`、`deadline` が所有者と期限を指定します。受け付けると `receipt` が加わります。通常の応答では消費前は `decision` または `elicitation.decision` に応答が入ります。 | [業務データの例](#人の承認を待つ操作) |
 | `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
 
@@ -941,9 +941,11 @@ decision がないので未承認で、期限経過も同意を意味しませ�
 
 ##### ノードの認可と応答の再送
 
-任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
+任意の `execution.nodeId` は親 Worker のみを指定します。`acpPolicy.allowNode(scope, agentId, nodeId)` の許可が必須で、共有時は共有主体も確認します。通常の承認と機密項目のないフォームでは、`approvals.respond` と `elicitations.respond` は、同じ主体が同じ内容をデータベース時刻で 24 時間以内に再送すると元の `{ id, acceptedAt }` を返します。内容が異なると `ACP_CONFLICT` です。実行時に権限を再確認し、消費後は所有者、ダイジェスト、時刻のみを期限まで保持します。
 
-消費後の `data.receipt` の抜粋です。時刻は DB の Unix ミリ秒です。ダイジェストは省略しています。 [応答を送る](../function/ai.ja.md#acp-replies)
+文字列項目の一つでも `writeOnly: true` ならイベントに `delivery: "memory"` が付きます。回答全体は元の実行プロセスで一度だけ受け取ります。表示前にそのプロセスへ送信できることを確認してください。サーバーが主体、セッション、タスク、実行世代、期限と各項目の制約を再確認します。待機中は所有者と配送情報のみを記録し、受理後は回答やそのダイジェストを含まない受領記録を 24 時間保持します。二重送信は `ACP_CONFLICT`、別ノード、再起動後や配送未確認の場合は `ACP_DELIVERY_UNAVAILABLE`（`hai:ai:085`、409）を返します。元のノードに戻るか新しいフォームを要求し、自動再送は避けてください。
+
+通常のフォーム回答を消費した後の `data.receipt` の抜粋です。時刻は DB の Unix ミリ秒です。ダイジェストは省略しています。 [応答を送る](../function/ai.ja.md#acp-replies)
 
 ```json
 {"type":"elicitation","acceptedAt":1794873600000,"digest":"…"}

@@ -143,6 +143,9 @@
         [field.name, value],
       ]
     }))
+    // 等待回执或交付失败时，控件不再保留已提交的敏感值。
+    for (const control of form.querySelectorAll<HTMLInputElement>('input[type="password"]'))
+      control.value = ''
     onrespond({ action: 'accept', content })
   }
 

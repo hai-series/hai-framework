@@ -195,8 +195,10 @@ const result = run.data.result
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | Manually run a task or retrieve its existing receipt | Task ID, optional `source` and `idempotencyKey` of 1–128 characters | `Promise<HaiResult<TaskExecutionLog>>` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | Manually run a task or retrieve its existing receipt | Task ID, optional `source` and `idempotencyKey` of 1–128 characters | `Promise<HaiResult<TaskExecutionLog>>` returns an existing receipt for the same key first. A concurrent run that was refused returns `HaiSchedulerError.TASK_ALREADY_RUNNING`. | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | Page through execution history | Filter by task, status, trigger type, source, and Unix millisecond range. Defaults to page 1 with 20 entries | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
+
+A second click refused while the task was running returns `hai:scheduler:033` (409), even if the first run finishes before the follow-up read. Reconcile an `unknown` execution or expired lease separately. Storage errors retain their own code. A handler failure appears as `data.status === "failed"` in a successful receipt.
 
 <a id="scheduler-trigger-query-fields"></a>
 

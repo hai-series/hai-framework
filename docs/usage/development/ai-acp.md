@@ -104,6 +104,8 @@ export function previewPolicyTask(
 
 在 `tasks.events` 中按顺序处理工具、计划和授权消息。宿主沿用默认正文通道时，同一事件页也会包含文本片段。组件仅显示 Agent 已公布的斜杠命令及配置选项。审批使用当前主体的 `scoped.approvals.respond`。若启用 `interactiveElicitation`，表单和 URL 请求用 `scoped.elicitations.respond` 回复。接受 URL 仅表示同意打开，外部步骤完成须等完成事件。终端日志来自服务端提供的 `acpPolicy.readTerminal`，服务端按主体、会话与终端编号查记录。
 
+对 `delivery: "memory"` 的询问，确认可以路由回原进程再展示。提交后清空敏感输入，交付未确认时让用户重新发起。
+
 <a id="resume-response-text"></a>
 
 ### 连接中断后恢复正文

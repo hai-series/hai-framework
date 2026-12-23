@@ -196,8 +196,10 @@ const result = run.data.result
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `scheduler.trigger(taskId, options?)` | 手动运行或取回已有回执 | 任务 ID。可填 `source`（日志来源）及 `idempotencyKey`（1–128 字符） | `Promise<HaiResult<TaskExecutionLog>>` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
+| `scheduler.trigger(taskId, options?)` | 手动运行或取回已有回执 | 任务 ID。可填 `source`（日志来源）及 `idempotencyKey`（1–128 字符） | `Promise<HaiResult<TaskExecutionLog>>`。已有同键回执优先返回。重复运行被拒绝时返回 `HaiSchedulerError.TASK_ALREADY_RUNNING` | `await scheduler.trigger('carrier-health', { idempotencyKey: 'verify-42' })` |
 | `scheduler.getLogs(options?)` | 分页读取历史 | 支持按任务、状态、触发类型、来源和 Unix 毫秒范围筛选。默认第 1 页、每页 20 条 | `Promise<HaiResult<PaginatedResult<TaskExecutionLog>>>` | `await scheduler.getLogs({ taskId: 'carrier-health' })` |
+
+两次点击发生冲突时，第二次返回 `hai:scheduler:033`（409）。即使第一次恰好在复查前结束，第二次也不会显示成功。若仍能查到 `unknown` 或租约已过期，请核对执行记录。存储错误单独返回。处理器已执行但业务失败时，查看成功回执中的 `data.status === "failed"`。
 
 <a id="scheduler-trigger-query-fields"></a>
 

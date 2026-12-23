@@ -28,6 +28,8 @@ pnpm add @h-ai/ui
 
 ## 機能
 
+[プロトタイプのプレビュー](../../docs/usage/function/ui.ja.md#prototype)は `ui.validatePrototype` で検証し、`PrototypePreview` で読み取り専用表示します。
+
 | 操作 | 入口 | 詳細 |
 | --- | --- | --- |
 | フォームの値をバインド | `Input` | [使い方](../../docs/usage/function/ui.ja.md#forms) |

@@ -174,7 +174,12 @@ function checkDocumentationPaths(
 
   const underApi = new Set(mounted
     .filter(path => path.startsWith(`${apiPrefix}/`))
-    .map(path => path.replace(/\/+$/, '')))
+    .map((path) => {
+      let end = path.length
+      while (end > 0 && path[end - 1] === '/')
+        end--
+      return path.slice(0, end)
+    }))
   if (underApi.size === 0)
     return
 

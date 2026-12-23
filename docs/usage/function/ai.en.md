@@ -2350,7 +2350,9 @@ async function maintain_acp_agents(definition: Parameters<typeof ai.acp.agents.r
 
 #### Node authorization and reply retries
 
-Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. Both `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+Optional `execution.nodeId` targets the top-level worker. The deployment must authorize it with `acpPolicy.allowNode(scope, agentId, nodeId)`, including the shared identity when applicable. For ordinary requests, `approvals.respond` and `elicitations.respond` return the original `{ id, acceptedAt }` for identical retries by the same subject within 24 hours of database time. A different reply returns `ACP_CONFLICT`. The worker rechecks authorization. After consumption only ownership, digest and timing metadata remain until expiry.
+
+When any string field has `writeOnly: true`, the event carries `delivery: "memory"`. Route the entire reply to the original process once. Check that routing is available before displaying the form. The server verifies the subject, session, task, execution generation, deadline and field constraints. Pending records contain only ownership and delivery metadata. After acceptance the server retains a receipt for 24 hours without an answer or answer digest. A repeated submission returns `ACP_CONFLICT`. Another node, a restart or uncertain delivery returns `ACP_DELIVERY_UNAVAILABLE` (`hai:ai:085`, 409). Return to the original node or request a new form. Never replay the reply automatically.
 
 An accepted form validates `content`. Omit it when accepting a URL. A receipt confirms acceptance of the reply only. [Receipt storage](../data/ai.en.md#table-hai-ai-acp-managed-approvals)
 

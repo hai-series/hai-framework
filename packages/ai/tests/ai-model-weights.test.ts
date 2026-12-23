@@ -1,7 +1,7 @@
 /** 通过 Python 权重准备入口验证缓存，下载由本地合成文件替代。 */
 import { Buffer } from 'node:buffer'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -190,6 +190,14 @@ it('打包检查拒绝坏凭证、未登记分片、删文件和截断权重', a
 
     await writeFile(marker, JSON.stringify(saved))
     expect(stderr()).toContain('Invalid --engine: invalid')
+    if (process.platform !== 'win32') {
+      const other = join(temporary, 'other.json')
+      await copyFile(marker, other)
+      await unlink(marker)
+      await symlink(other, marker)
+      expect(stderr()).toContain('requires verified model weights')
+      await unlink(marker)
+    }
     await writeFile(marker, 'invalid inventory')
     expect(stderr()).toContain('requires verified model weights')
     await writeFile(marker, JSON.stringify({

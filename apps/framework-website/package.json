@@ -49,7 +49,8 @@
     "@h-ai/ui": "workspace:*",
     "sm-crypto": "catalog:",
     "zod": "catalog:",
-    "marked": "catalog:"
+    "marked": "catalog:",
+    "parse5": "catalog:"
   },
   "devDependencies": {
     "@h-ai/cli": "workspace:*",

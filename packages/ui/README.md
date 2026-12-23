@@ -28,6 +28,8 @@ pnpm add @h-ai/ui
 
 ## 功能说明
 
+[原型预览](../../docs/usage/function/ui.md#prototype)先用 `ui.validatePrototype` 校验，再用 `PrototypePreview` 显示只读页面。
+
 | 任务 | 调用入口 | 专节 |
 | --- | --- | --- |
 | 绑定表单字段 | `Input` | [用法](../../docs/usage/function/ui.md#forms) |

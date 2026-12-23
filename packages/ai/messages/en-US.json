@@ -179,6 +179,7 @@
   "ai_acpTimeout": "ACP operation timed out.",
   "ai_acpOutput": "ACP output is invalid, ambiguous or exceeds limits.",
   "ai_acpConflict": "ACP state conflict. Check working directories and branches.",
+  "ai_acpDeliveryUnavailable": "Delivery of this private form could not be confirmed. Return to the original worker or request a new form.",
   "ai_acpPartial": "Some repository operations failed. Inspect individual results.",
   "ai_acpClosed": "ACP session or module is closed.",
   "ai_acpRuntime": "Runtime unavailable. Check Podman/Docker or local executables.",

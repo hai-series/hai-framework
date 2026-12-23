@@ -22,6 +22,8 @@ Settings come in two layers: the service ID, tool set, enabled range, and author
 
 ## Features
 
+[Browser sessions](../../docs/usage/function/tools-runner.en.md#browser-session) use `toolsRunner.createBrowserSessionTools` with an isolated browser supplied by the host.
+
 With an explicit idempotency key, cancelling a wait leaves the shared job active. Use the receipt to inspect or cancel it.
 
 | Task                        | Entry point                 | Guide                                                          |

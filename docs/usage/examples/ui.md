@@ -2013,7 +2013,7 @@
 
 ### AI 内容与工具工作台
 
-[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [ToolWorkspace](#component-toolworkspace)
+[AiDocumentDownloadMenu](#component-aidocumentdownloadmenu) · [AiDocumentEditor](#component-aidocumenteditor) · [AiMindMapEditor](#component-aimindmapeditor) · [AiTableEditor](#component-aitableeditor) · [MarkdownRenderer](#component-markdownrenderer) · [ArtifactWorkspace](#component-artifactworkspace) · [CodeWorkspace](#component-codeworkspace) · [PrototypePreview](#component-prototypepreview) · [ToolWorkspace](#component-toolworkspace)
 
 <a id="component-aidocumentdownloadmenu"></a>
 
@@ -2107,6 +2107,20 @@
 
 ```svelte
 <CodeWorkspace {source} initialFile={readme} height='24rem' />
+```
+
+<a id="component-prototypepreview"></a>
+
+#### PrototypePreview
+
+只预览经过校验的布局、文本、按钮和输入框。页面由宿主选择，原型中的标签按纯文本显示。
+
+```svelte
+<PrototypePreview input={{
+  version: 'ui/prototype/v1', catalog: 'hai-basic-1',
+  pages: [{ id: 'home', root: 'title' }],
+  nodes: [{ id: 'title', kind: 'text', text: '标题' }],
+}} />
 ```
 
 <a id="component-toolworkspace"></a>
