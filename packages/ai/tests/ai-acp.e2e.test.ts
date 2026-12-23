@@ -759,26 +759,32 @@ describe('aCP managed session E2E', () => {
     value(await ai.acp.workspaces.remove('project'))
   })
 
-  it('重新初始化的持续清理失败仍返回 HaiResult，并保留旧资源供重试', async () => {
-    const previous = ai.acp
-    const llm = ai.llm
+  it('重新初始化时清理失败返回 HaiResult，停止接单并保留旧资源供重试', async () => {
     const failure = new Error('Controlled ACP cleanup failure')
-    const cleanup = vi.spyOn(previous, 'close').mockRejectedValue(failure)
+    const cleanup = vi.spyOn(ai.acp, 'close').mockRejectedValueOnce(failure).mockRejectedValueOnce(failure)
     try {
-      const initialized = await ai.init()
-      expect(initialized.success).toBe(false)
-      if (!initialized.success)
-        expect(initialized.error.code).toBe('hai:ai:011')
+      expect(await ai.init()).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.CONFIGURATION_ERROR.code },
+      })
       expect(cleanup).toHaveBeenCalledTimes(1)
-      expect(ai.acp).toBe(previous)
-      expect(ai.llm).toBe(llm)
-      expect(ai.isInitialized).toBe(true)
+      expect(ai.isInitialized).toBe(false)
+      expect(ai.config).toBeNull()
+      // 部分关闭的实例只能用于重试清理，公开入口不得再向它转发请求。
+      const unavailable = {
+        success: false,
+        error: { code: HaiAIError.NOT_INITIALIZED.code },
+      }
+      expect(await ai.acp.sessions.list()).toMatchObject(unavailable)
+      expect(await ai.llm.ask('closed')).toMatchObject(unavailable)
+      await expect(ai.close()).rejects.toBe(failure)
+      await ai.close()
+      expect(cleanup).toHaveBeenCalledTimes(3)
+      expect(ai.isInitialized).toBe(false)
     }
     finally {
       cleanup.mockRestore()
     }
-    await ai.close()
-    expect(ai.isInitialized).toBe(false)
   })
 
   it.skipIf(process.platform === 'win32')('恢复时拒绝原生配置文件的悬空符号链接', async () => {
