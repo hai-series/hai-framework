@@ -157,7 +157,8 @@ it('准备私有环境文件失败时恢复已写入的忽略规则', () => {
   let protectedWhileStaging = false
   fsHooks.beforeOpen = (path) => {
     const name = basename(String(path))
-    if (name.startsWith('.env.test.') && name.endsWith('.local')) {
+    // 只在打开带随机标识的暂存文件时注入故障，允许先读取 .env.test.local。
+    if (/^\.env\.test\.[^.]+\.local$/.test(name)) {
       protectedWhileStaging = readFileSync(ignorePath, 'utf8').includes('.env.*.local')
       throw new Error('Injected private staging failure')
     }
