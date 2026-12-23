@@ -1,0 +1,12 @@
+import { fileURLToPath } from 'node:url'
+import { mergeConfig } from 'vitest/config'
+import { baseTestConfig } from '../vitest.base.ts'
+
+export default mergeConfig(baseTestConfig, {
+  resolve: {
+    alias: {
+      '@h-ai/core': fileURLToPath(new URL('../core/src/index.ts', import.meta.url)),
+      '@h-ai/reldb': fileURLToPath(new URL('../reldb/src/index.ts', import.meta.url)),
+    },
+  },
+})
