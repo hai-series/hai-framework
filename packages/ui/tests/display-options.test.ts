@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import Breadcrumb from '../src/lib/components/compounds/Breadcrumb.svelte'
 import Avatar from '../src/lib/components/primitives/Avatar.svelte'
 import Progress from '../src/lib/components/primitives/Progress.svelte'
+import Range from '../src/lib/components/primitives/Range.svelte'
 
 it.each([
   {
@@ -86,5 +87,29 @@ it('自定义分隔符只出现在相邻面包屑之间，按纯文本呈现', a
   }
   finally {
     await unmount(component)
+  }
+})
+
+it.each([
+  { step: 0, effective: 1, ticks: 0 },
+  { step: -1, effective: 1, ticks: 0 },
+  { step: Number.NaN, effective: 1, ticks: 0 },
+  { step: Number.POSITIVE_INFINITY, effective: 1, ticks: 0 },
+  { step: 0.01, effective: 0.01, ticks: 0 },
+  { step: 10, effective: 10, ticks: 11 },
+])('步长 $step 时滑块保持可用，过密或非法的刻度不渲染', async ({ step, effective, ticks }) => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const component = mount(Range, {
+    target,
+    props: { step, showSteps: true },
+  })
+  try {
+    flushSync()
+    expect(target.querySelector('input')?.step).toBe(String(effective))
+    expect(target.querySelectorAll('span')).toHaveLength(ticks)
+  }
+  finally {
+    await unmount(component)
+    target.remove()
   }
 })

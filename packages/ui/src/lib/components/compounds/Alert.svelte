@@ -34,7 +34,7 @@
   const alertClass = $derived(
     cn(
       'alert alert-soft shadow-none',
-      'flex items-start gap-3',
+      'flex items-start gap-3 px-4 py-3',
       getAlertVariantClass(variant),
       className,
     ),
@@ -54,21 +54,23 @@
 
 {#if visible}
   <div {...dataAttributes} class={alertClass} role='status'>
-    <span class='{iconMap[variant] ?? iconMap.info} mt-0.5 size-5 shrink-0' aria-hidden='true'></span>
+    <span class='mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-current/10' aria-hidden='true'>
+      <span class='{iconMap[variant] ?? iconMap.info} size-5'></span>
+    </span>
 
-    <div class='min-w-0 flex-1 [overflow-wrap:anywhere]'>
+    <div class='min-w-0 flex-1 space-y-0.5 text-start text-base-content [overflow-wrap:anywhere]'>
       {#if title}
         <h3 class='font-semibold text-sm'>{title}</h3>
       {/if}
       {#if children}
-        <div class='text-sm leading-relaxed'>
+        <div class='text-sm leading-relaxed text-base-content/80'>
           {@render children()}
         </div>
       {/if}
     </div>
 
     {#if dismissible}
-      <IconButton size='sm' variant='ghost' class='shrink-0' label={uiM('common_close')} onclick={handleClose}>
+      <IconButton size='sm' variant='ghost' class='-mr-1 shrink-0 text-base-content/70' label={uiM('common_close')} onclick={handleClose}>
         <span class='icon-[tabler--x] size-4'></span>
       </IconButton>
     {/if}

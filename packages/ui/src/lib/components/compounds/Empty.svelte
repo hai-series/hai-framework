@@ -48,10 +48,10 @@
 
   const iconSize = $derived(
     size === 'sm'
-      ? 'w-12 h-12'
+      ? 'size-12'
       : size === 'lg'
-      ? 'w-24 h-24'
-      : 'w-16 h-16',
+      ? 'size-20'
+      : 'size-16',
   )
 
   const titleSize = $derived(
@@ -65,7 +65,7 @@
 
 <div {...dataAttributes} class={containerClass}>
   <!-- 图标区域 -->
-  <div class='text-base-content/40 mb-4 shrink-0 {iconSize}' aria-hidden='true'>
+  <div class={cn('mb-4 grid shrink-0 place-items-center text-base-content/60', iconSize, !children && 'rounded-full bg-base-content/5 p-3')} aria-hidden='true'>
     {#if children}
       {@render children()}
     {:else if icon === 'inbox'}
@@ -88,7 +88,7 @@
   </div>
 
   <!-- 标题 -->
-  <h3 class='max-w-full font-medium text-base-content/80 [overflow-wrap:anywhere] {titleSize}'>{displayTitle}</h3>
+  <h3 class='max-w-full font-semibold text-base-content [overflow-wrap:anywhere] {titleSize}'>{displayTitle}</h3>
 
   <!-- 描述 -->
   {#if description}

@@ -44,13 +44,13 @@
     min?: number
     /** 最大值 */
     max?: number
-    /** 步长 */
+    /** 有限正数，默认 1。无效值回退到 1 并隐藏刻度。 */
     step?: number
     /** 尺寸 */
     size?: 'xs' | 'sm' | 'md' | 'lg'
     /** 颜色变体 */
     variant?: 'default' | 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'error' | 'info'
-    /** 是否显示步长刻度 */
+    /** 是否显示步长刻度，超过 101 个刻度时保留滑动精度并隐藏刻度。 */
     showSteps?: boolean
     /** 是否禁用 */
     disabled?: boolean
@@ -98,15 +98,16 @@
 
   const rangeClass = $derived(
     cn(
-      'range',
+      'range w-full',
       sizeClass,
       variantClass,
       className,
     ),
   )
 
-  // 计算步长数量
-  const stepCount = $derived(showSteps
+  // 默认 0～100 共 101 个刻度。更密的刻度不影响实际可选的数值。
+  const validStep = $derived(Number.isFinite(step) && step > 0)
+  const stepCount = $derived(showSteps && validStep
     ? Math.floor((max - min) / step) + 1
     : 0)
 
@@ -129,17 +130,17 @@
     class={rangeClass}
     {min}
     {max}
-    {step}
+    step={validStep ? step : 1}
     value={`${value}`}
     {disabled}
     oninput={handleInput}
     onchange={handleChange}
   />
 
-  {#if showSteps && stepCount > 0}
-    <div class='flex w-full justify-between px-2 text-xs text-base-content/60'>
+  {#if stepCount > 0 && stepCount <= 101}
+    <div class='mt-1.5 flex w-full justify-between px-2 text-base-content/40' aria-hidden='true'>
       {#each Array.from({ length: stepCount }) as _, index (index)}
-        <span>|</span>
+        <span class='h-1.5 w-px rounded-full bg-current'></span>
       {/each}
     </div>
   {/if}

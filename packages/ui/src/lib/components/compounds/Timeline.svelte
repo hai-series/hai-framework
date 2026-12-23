@@ -76,11 +76,11 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const timelineClass = $derived(
     cn(
-      'timeline',
+      'timeline max-w-full text-sm [overflow-wrap:anywhere]',
       direction === 'vertical' && 'timeline-vertical',
       direction === 'horizontal' && 'timeline-horizontal',
       responsive && 'timeline-vertical lg:timeline-horizontal',
-      compact && 'timeline-compact',
+      compact ? 'timeline-compact' : '[&>li]:min-h-12',
       snapIcon && 'timeline-snap-icon',
       className,
     ),
@@ -96,15 +96,14 @@
       error: 'bg-error text-error-content',
       info: 'bg-info text-info-content',
     }
-    return colorMap[color || 'default'] || 'bg-base-content'
+    return colorMap[color || 'default'] || 'bg-base-content text-base-100'
   }
 
-  function getLineColorClass(item: TimelineItem, isAfter: boolean): string {
-    if (!item.completed && isAfter)
-      return ''
-    return item.color
-      ? `bg-${item.color}`
-      : 'bg-primary'
+  function getLineColorClass(item: TimelineItem): string {
+    // 共用静态颜色类，确保构建时能扫描到非默认连线颜色。
+    return item.completed
+      ? getColorClass(item.color ?? 'primary')
+      : ''
   }
 
   function shouldShowStart(index: number): boolean {
@@ -129,7 +128,7 @@
     <li>
       <!-- 前置连线 -->
       {#if index > 0}
-        <hr class={cn(items[index - 1].completed && getLineColorClass(items[index - 1], true))} />
+        <hr class={getLineColorClass(items[index - 1])} />
       {/if}
 
       <!-- 开始位置内容 -->
@@ -139,22 +138,22 @@
             {@render children(item, index)}
           {:else}
             {#if item.time}
-              <time class='text-xs text-base-content/60'>{item.time}</time>
+              <time class='text-xs tabular-nums text-base-content/70'>{item.time}</time>
             {/if}
             <div class='font-semibold'>{item.title}</div>
             {#if item.description}
-              <p class='text-sm text-base-content/70'>{item.description}</p>
+              <p class='mt-1 text-sm leading-relaxed text-base-content/70'>{item.description}</p>
             {/if}
           {/if}
         </div>
       {:else if item.time && position === 'end'}
-        <div class='timeline-start text-xs text-base-content/60'>
+        <div class='timeline-start text-xs tabular-nums text-base-content/70'>
           {item.time}
         </div>
       {/if}
 
       <!-- 中间图标 -->
-      <div class='timeline-middle'>
+      <div class='timeline-middle mx-1.5'>
         {#if item.icon}
           <span class={cn(
             'flex h-6 w-6 items-center justify-center rounded-full text-sm',
@@ -164,10 +163,10 @@
           </span>
         {:else}
           <span class={cn(
-            'flex h-4 w-4 rounded-full',
+            'flex size-3 rounded-full ring-2 ring-base-100',
             item.completed
               ? getColorClass(item.color)
-              : 'bg-base-300',
+              : 'border-2 border-base-content/35 bg-base-100',
           )}></span>
         {/if}
       </div>
@@ -179,11 +178,11 @@
             {@render children(item, index)}
           {:else}
             {#if item.time && position === 'alternate'}
-              <time class='text-xs text-base-content/60'>{item.time}</time>
+              <time class='text-xs tabular-nums text-base-content/70'>{item.time}</time>
             {/if}
             <div class='font-semibold'>{item.title}</div>
             {#if item.description}
-              <p class='text-sm text-base-content/70'>{item.description}</p>
+              <p class='mt-1 text-sm leading-relaxed text-base-content/70'>{item.description}</p>
             {/if}
           {/if}
         </div>
@@ -191,7 +190,7 @@
 
       <!-- 后置连线 -->
       {#if index < items.length - 1}
-        <hr class={cn(item.completed && getLineColorClass(item, true))} />
+        <hr class={getLineColorClass(item)} />
       {/if}
     </li>
   {/each}

@@ -102,18 +102,15 @@
     }
   }
 
-  // 统一 table 风格：首/上/下/末 导航按钮样式（等比例缩小）
-  const navBtnClass = $derived(
+  const navBtnClass = $derived(cn(
+    'inline-flex items-center justify-center rounded-lg border border-base-content/15 text-base-content/75 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-40',
     size === 'xs'
-      ? 'inline-flex h-6 w-6 items-center justify-center rounded-md border border-base-content/12 text-base-content/55 transition-colors hover:bg-base-content/5 hover:text-base-content disabled:pointer-events-none disabled:opacity-40'
-      : 'inline-flex h-7 w-7 items-center justify-center rounded-md border border-base-content/12 text-base-content/55 transition-colors hover:bg-base-content/5 hover:text-base-content disabled:pointer-events-none disabled:opacity-40',
-  )
-  const navIconClass = $derived(size === 'xs'
-    ? 'size-3.5'
-    : 'size-3.5')
+      ? 'size-6'
+      : 'size-7',
+  ))
   const tableTextClass = $derived(size === 'xs'
-    ? 'text-xs text-base-content/60'
-    : 'text-sm text-base-content/60')
+    ? 'text-xs tabular-nums text-base-content/70'
+    : 'text-sm tabular-nums text-base-content/70')
   const rowGapClass = $derived(size === 'xs'
     ? 'flex flex-wrap items-center gap-3 sm:gap-4'
     : 'flex flex-wrap items-center gap-4 sm:gap-6')
@@ -124,7 +121,7 @@
   )
 </script>
 
-<div {...dataAttributes} class={cn('flex flex-wrap items-center justify-between gap-4', className)}>
+<div {...dataAttributes} class={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
   {#if showTotal}
     <span class={tableTextClass}>
       {(labels.total ?? uiM('pagination_total')).replace('{count}', String(total))}
@@ -156,18 +153,18 @@
     <div class='hai-pagination__navigation flex items-center gap-1'>
       {#if showFirstLast}
         <BareButton class={navBtnClass} disabled={page === 1} onclick={() => goToPage(1)} ariaLabel={uiM('pagination_first')}>
-          <span class={cn('icon-[tabler--chevrons-left]', navIconClass)}></span>
+          <span class='icon-[tabler--chevrons-left] size-4'></span>
         </BareButton>
       {/if}
       <BareButton class={navBtnClass} disabled={page === 1} onclick={() => goToPage(page - 1)} ariaLabel={uiM('pagination_previous')}>
-        <span class={cn('icon-[tabler--chevron-left]', navIconClass)}></span>
+        <span class='icon-[tabler--chevron-left] size-4'></span>
       </BareButton>
       <BareButton class={navBtnClass} disabled={page === totalPages} onclick={() => goToPage(page + 1)} ariaLabel={uiM('pagination_next')}>
-        <span class={cn('icon-[tabler--chevron-right]', navIconClass)}></span>
+        <span class='icon-[tabler--chevron-right] size-4'></span>
       </BareButton>
       {#if showFirstLast}
         <BareButton class={navBtnClass} disabled={page === totalPages} onclick={() => goToPage(totalPages)} ariaLabel={uiM('pagination_last')}>
-          <span class={cn('icon-[tabler--chevrons-right]', navIconClass)}></span>
+          <span class='icon-[tabler--chevrons-right] size-4'></span>
         </BareButton>
       {/if}
     </div>

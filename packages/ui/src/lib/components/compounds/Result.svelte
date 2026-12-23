@@ -36,7 +36,7 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const containerClass = $derived(
     cn(
-      'flex flex-col items-center justify-center py-12 text-center',
+      'flex min-w-0 flex-col items-center justify-center px-4 py-8 text-center [overflow-wrap:anywhere]',
       className,
     ),
   )
@@ -51,7 +51,7 @@
 
 <div {...dataAttributes} class={containerClass}>
   <!-- 图标区域 -->
-  <div class='w-20 h-20 mb-6 {iconColor}'>
+  <div class={cn('mb-4 grid shrink-0 place-items-center', iconColor, icon ? 'size-20' : 'size-16 rounded-full bg-current/10 p-3')}>
     {#if icon}
       {@render icon()}
     {:else if status === 'success'}
@@ -74,23 +74,23 @@
   </div>
 
   <!-- 标题 -->
-  <h2 class='text-2xl font-semibold text-base-content'>{title}</h2>
+  <h2 class='max-w-full text-xl font-semibold text-base-content'>{title}</h2>
 
   <!-- 描述 -->
   {#if description}
-    <p class='mt-2 text-base-content/70 max-w-md'>{description}</p>
+    <p class='mt-2 max-w-md text-sm leading-relaxed text-base-content/70'>{description}</p>
   {/if}
 
   <!-- 自定义内容 -->
   {#if children}
-    <div class='mt-4'>
+    <div class='mt-4 max-w-full'>
       {@render children()}
     </div>
   {/if}
 
   <!-- 操作按钮区域 -->
   {#if actions}
-    <div class='mt-6 flex gap-3'>
+    <div class='mt-5 flex max-w-full flex-wrap justify-center gap-2'>
       {@render actions()}
     </div>
   {/if}

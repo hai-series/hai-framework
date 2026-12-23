@@ -38,6 +38,7 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const containerClass = $derived(
     cn(
+      'max-w-full',
       direction === 'vertical' && 'steps-vertical',
       className,
     ),
@@ -78,7 +79,7 @@
       data-content={item.icon || symbol}
     >
       {#snippet content()}
-        <span class='font-medium'>{item.title}</span>
+        <span class='text-sm font-semibold'>{item.title}</span>
         {#if item.status}
           <span class={cn('text-xs', status === 'failed'
             ? 'text-error'
@@ -87,7 +88,7 @@
             : 'text-base-content/70')}>{labels[status]}</span>
         {/if}
         {#if item.description}
-          <span class='text-xs text-base-content/60'>{item.description}</span>
+          <span class='text-xs leading-relaxed text-base-content/70'>{item.description}</span>
         {/if}
       {/snippet}
       {#if clickable}
@@ -120,13 +121,29 @@
   .step-content {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    text-align: left;
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--hai-spacing-xs, 4px);
+    overflow-wrap: anywhere;
   }
   .steps:not(.steps-vertical) .step-content {
     align-self: start;
+    align-items: center;
+    margin-top: var(--hai-spacing-xs, 4px);
+    text-align: center;
+    text-wrap: balance;
   }
   .steps-vertical .step-content {
-    margin-left: 0.5rem;
+    align-items: flex-start;
+    text-align: start;
+  }
+  .steps:not(.steps-vertical) .step::before {
+    height: 2px;
+  }
+  .steps-vertical .step::before {
+    width: 2px;
+  }
+  .step:has([aria-current='step'])::after {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent);
   }
 </style>
