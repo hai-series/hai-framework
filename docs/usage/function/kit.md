@@ -445,6 +445,8 @@ curl -i http://localhost:5173/api/v1/orders/preview \
 | `kit.validate.IdParamSchema` | 通用资源编号 | 非空 `id: string`。根入口也具名导出 `IdParamSchema`。 | `Zod parsed ID object` | `kit.validate.IdParamSchema.parse({ id: "o1" })` |
 | `kit.validate.PaginationQuerySchema` | 分页输入 | `page` 默认 1，`pageSize` 默认 20、最大 100，两者均为正整数。`search` 可省略。根入口也具名导出 `PaginationQuerySchema`。 | `normalized pagination object` | `kit.validate.PaginationQuerySchema.parse({ page: "1" })` |
 
+`kit.validate.body` 支持异步 Zod 规则。查询和路由参数使用同步规则。校验失败抛出的 HTTP 400 响应保留 `error.cause` 中的 `field` 和 `message`。规则自身抛出的异常交给处理器，正文读取失败才提示解析错误。
+
 #### 场景：校验订单标题、分页与资源编号
 
 在 Node 服务端测试校验订单数据。在编辑页提交标题 `Office supplies` 前，先从列表解析页码和订单编号，再验证写入请求的标题。下例模拟 HTTP 请求，实际路由写法见[订单预览](#validation-example)。

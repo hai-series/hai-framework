@@ -95,7 +95,7 @@ export function localizeZodError(zodError: unknown, locale: string): ValidationF
 }
 
 /**
- * 在 procedure handler 内显式校验数据。
+ * 在 procedure handler 内显式校验数据。仅接受同步 Schema，异步规则在 handler 内 await schema.safeParseAsync(input)。
  *
  * 与 oRPC contract 自动校验不同，本函数用于业务层二次校验（例如对从数据库读到的对象再校验）。
  * 失败时返回 `HaiResult` 错误分支，错误的 `cause` 字段携带 `ValidationFormError[]`。

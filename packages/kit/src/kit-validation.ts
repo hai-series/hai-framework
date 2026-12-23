@@ -5,6 +5,7 @@
  * Zod 默认错误消息的本地化规则委托给 `core.zodValidation`，避免 kit / serv
  * 等模块重复维护同一套 issue 解析与消息映射逻辑；模块前缀映射也统一交给
  * `core.zodValidation.createPrefixedZodMessageGetter()` 处理。
+ * 表单正文支持异步校验；查询及路由参数仅支持同步 Schema，异步规则在 handler 中执行。
  * 每种数据源都提供两类 API：
  * - 安全返回：`FormValidationResult`
  * - 失败抛出：`OrFail`（抛出 `Response`，由 kit.handler 作为 API 控制流处理）
@@ -13,10 +14,10 @@
 
 import type { z } from 'zod'
 import type { FormValidationResult } from './kit-types.js'
-import { core } from '@h-ai/core'
+import { core, HaiCommonError } from '@h-ai/core'
 import { z as zod } from 'zod'
 import { kitM } from './kit-i18n.js'
-import { badRequest } from './kit-response.js'
+import { fromError } from './kit-response.js'
 
 // ─── 内部工具 ───
 
@@ -31,11 +32,7 @@ const getKitZodMessage = core.zodValidation.createPrefixedZodMessageGetter<Param
   (messageKey, params) => kitM(messageKey, { params }),
 )
 
-function validateParsedData<T extends z.ZodType>(
-  data: unknown,
-  schema: T,
-): FormValidationResult<z.infer<T>> {
-  const result = schema.safeParse(data)
+function validationResult<T>(result: z.ZodSafeParseResult<T>): FormValidationResult<T> {
   if (result.success)
     return { valid: true, data: result.data, errors: [] }
   return {
@@ -45,14 +42,17 @@ function validateParsedData<T extends z.ZodType>(
 }
 
 function unwrapValidationResultOrThrow<T>(result: FormValidationResult<T>): T {
-  if (result.valid && result.data !== undefined)
-    return result.data
+  // 成功分支始终写入 data，转换器可有意返回 undefined。
+  if (result.valid)
+    return result.data!
 
-  throw badRequest(
-    result.errors[0]?.message ?? kitM('kit_validationFailed'),
-    undefined,
-    { errors: result.errors },
-  )
+  // 由公共错误边界筛选 field/message，确保客户端校验响应后仍能展示字段错误。
+  throw fromError({
+    ...HaiCommonError.INVALID_REQUEST,
+    httpStatus: 400,
+    message: result.errors[0]?.message ?? kitM('kit_validationFailed'),
+    cause: result.errors,
+  })
 }
 
 // ─── 公共验证函数 ───
@@ -78,10 +78,9 @@ export async function validateForm<T extends z.ZodType>(
   request: Request,
   schema: T,
 ): Promise<FormValidationResult<z.infer<T>>> {
+  let data: unknown
   try {
     const contentType = request.headers.get('content-type') ?? ''
-
-    let data: unknown
 
     if (contentType.includes('application/json')) {
       data = await request.json()
@@ -101,8 +100,6 @@ export async function validateForm<T extends z.ZodType>(
         ],
       }
     }
-
-    return validateParsedData(data, schema)
   }
   catch {
     return {
@@ -115,6 +112,8 @@ export async function validateForm<T extends z.ZodType>(
       ],
     }
   }
+  // 解析异常只覆盖读取请求体。异步规则抛出的程序异常交由 handler 处理。
+  return validationResult(await schema.safeParseAsync(data))
 }
 
 /**
@@ -139,7 +138,7 @@ export function validateQuery<T extends z.ZodType>(
   schema: T,
 ): FormValidationResult<z.infer<T>> {
   const data = Object.fromEntries(url.searchParams)
-  return validateParsedData(data, schema)
+  return validationResult(schema.safeParse(data))
 }
 
 /**
@@ -162,7 +161,7 @@ export function validateParams<T extends z.ZodType>(
   params: Record<string, string>,
   schema: T,
 ): FormValidationResult<z.infer<T>> {
-  return validateParsedData(params, schema)
+  return validationResult(schema.safeParse(params))
 }
 
 // ─── OrFail 变体 — 校验失败时抛出 Response（SvelteKit 控制流） ───

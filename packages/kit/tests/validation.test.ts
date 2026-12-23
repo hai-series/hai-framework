@@ -4,6 +4,7 @@
  * =============================================================================
  */
 
+import { HaiErrorSchema } from '@h-ai/api-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { setAllModulesLocale } from '../src/kit-i18n.js'
@@ -14,6 +15,32 @@ afterEach(() => {
 })
 
 describe('validateForm', () => {
+  it('异步校验支持成功与字段错误，规则自身抛错不误报正文错误', async () => {
+    const request = () => new Request('https://test.invalid', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name":"Lisa"}',
+    })
+    expect(await validateForm(request(), z.object({
+      name: z.string().refine(async () => true),
+    }))).toMatchObject({
+      valid: true,
+      data: { name: 'Lisa' },
+    })
+    expect(await validateForm(request(), z.object({
+      name: z.string().refine(async () => false, 'taken'),
+    }))).toMatchObject({
+      valid: false,
+      errors: [
+        { field: 'name', message: 'taken' },
+      ],
+    })
+    const unavailable = new Error('unavailable')
+    await expect(validateForm(request(), z.object({
+      name: z.string().refine(async () => { throw unavailable }),
+    }))).rejects.toBe(unavailable)
+  })
+
   it.each([
     ['zh-CN', '提交的数据包含当前操作不支持的内容，请刷新页面后重试。'],
     ['en-US', 'The submitted data contains unsupported fields. Refresh the page and try again.'],
@@ -244,6 +271,16 @@ describe('validateParams', () => {
 // =============================================================================
 
 describe('validateFormOrFail', () => {
+  it('允许校验器有意将成功结果转换为 undefined', async () => {
+    const request = new Request('https://test.invalid', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    const schema = z.object({}).transform(async () => undefined)
+    await expect(validateFormOrFail(request, schema)).resolves.toBeUndefined()
+  })
+
   const schema = z.object({
     name: z.string().min(1),
     email: z.string().email(),
@@ -274,6 +311,19 @@ describe('validateFormOrFail', () => {
     catch (error) {
       expect(error).toBeInstanceOf(Response)
       expect((error as Response).status).toBe(400)
+      if (error instanceof Response) {
+        const body = await error.json()
+        expect(HaiErrorSchema.parse(body.error).cause).toEqual([
+          {
+            field: 'name',
+            message: expect.any(String),
+          },
+          {
+            field: 'email',
+            message: expect.any(String),
+          },
+        ])
+      }
     }
   })
 })

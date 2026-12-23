@@ -915,6 +915,8 @@ bitmap.close()
 | --- | --- | --- | --- | --- |
 | `serv.validateInputOrFail(schema, input, locale?)` | 在处理函数内校验数据 | 必填 Zod `schema` 和数据 `input`；`locale: string` 默认 `zh-CN`。 | `HaiResult<TOutput>`；成功为解析值，失败的 `error.cause` 为本地化字段列表。 | `serv.validateInputOrFail(schema, input, context.locale)` |
 
+`validateInputOrFail` 使用同步 Schema。需要异步校验时，在异步处理器内调用 `await schema.safeParseAsync(input)` 并检查 `success`。
+
 <a id="validation-example"></a>
 
 #### 场景：检查订单标题缺失和空白的区别

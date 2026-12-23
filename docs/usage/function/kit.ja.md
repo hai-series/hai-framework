@@ -431,6 +431,8 @@ Zod で JSON、フォーム、クエリ、パス引数を検証します。無�
 | `kit.validate.IdParamSchema` | リソース ID | 空でない `id: string` が必須。`IdParamSchema` はルートの名前付きエクスポートにもある。 | `Zod parsed ID object` | `kit.validate.IdParamSchema.parse({ id: "o1" })` |
 | `kit.validate.PaginationQuerySchema` | ページネーション | 正の整数 `page` は既定 1、`pageSize` は既定 20・最大 100。`search` は任意。`PaginationQuerySchema` はルートの名前付きエクスポートにもある。 | `normalized pagination object` | `kit.validate.PaginationQuerySchema.parse({ page: "1" })` |
 
+`kit.validate.body` は非同期の Zod ルールに対応します。クエリとルート引数には同期ルールを使います。検証失敗時の HTTP 400 応答は `error.cause` に `field` と `message` を含みます。ルールの例外はハンドラーへ伝わり、本文の読み込み失敗時だけ解析エラーになります。
+
 #### 利用例：注文タイトル、ページ指定、注文 ID を検証する
 
 注文の入力を Node で検証します。編集画面はタイトル `Office supplies` を送信し、注文 ID やページ指定は一覧から受け取ります。以下は HTTP リクエストを直接作るテストで、実際のルートは[注文プレビュー](#validation-example)を参照してください。

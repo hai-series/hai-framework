@@ -425,6 +425,8 @@ Use Zod to parse request JSON, forms, query strings, or route parameters. Invali
 | `kit.validate.IdParamSchema` | Resource identifier | Requires a non-empty `id: string`. `IdParamSchema` is also a named root export. | `Zod parsed ID object` | `kit.validate.IdParamSchema.parse({ id: "o1" })` |
 | `kit.validate.PaginationQuerySchema` | Pagination query | Positive integer `page` defaults to 1 and `pageSize` to 20, with a maximum of 100. `search` is optional. `PaginationQuerySchema` is also a named root export. | `normalized pagination object` | `kit.validate.PaginationQuerySchema.parse({ page: "1" })` |
 
+`kit.validate.body` awaits asynchronous Zod rules. Use synchronous rules for query and route parameters. A validation failure throws an HTTP 400 response with `field` and `message` in `error.cause`. Exceptions from rules reach the handler. Only body read failures produce a parse error.
+
 #### Scenario: Validate order titles, pagination, and IDs
 
 Test order inputs in Node. Before submitting `Office supplies` from the editor, the page has an order ID and pagination from the list. The test creates an HTTP request directly. For the real route, see the [order preview](#validation-example).

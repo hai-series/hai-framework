@@ -911,6 +911,8 @@ After basic contract validation, check product-specific rules and return field e
 | --- | --- | --- | --- | --- |
 | `serv.validateInputOrFail(schema, input, locale?)` | Validate data inside a handler | Requires a Zod `schema` and `input` value. `locale: string` defaults to `zh-CN`. | `HaiResult<TOutput>`. Success contains parsed data; failure includes localized fields in `error.cause`. | `serv.validateInputOrFail(schema, input, context.locale)` |
 
+Use synchronous schemas with `validateInputOrFail`. For asynchronous rules, call `await schema.safeParseAsync(input)` in the async handler and check `success`.
+
 <a id="validation-example"></a>
 
 #### Scenario: Check the difference between a missing title and a blank title

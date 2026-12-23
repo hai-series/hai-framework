@@ -32,6 +32,8 @@ With transport enabled, Kit encrypts the mounted contract API by default. When u
 
 ## Features
 
+Request bodies support asynchronous validation. Read field names and messages from `error.cause` in HTTP 400 validation responses.
+
 | Task                                | Entry point                 | Guide                                                    |
 | ----------------------------------- | --------------------------- | -------------------------------------------------------- |
 | Resolve the session in server hooks | `kit.createHandle`          | [Usage](../../docs/usage/function/kit.en.md#hooks)       |

@@ -913,6 +913,8 @@ bitmap.close()
 | --- | --- | --- | --- | --- |
 | `serv.validateInputOrFail(schema, input, locale?)` | ハンドラー内でデータを検証 | Zod の `schema` と `input` が必須。`locale: string` の既定は `zh-CN`。 | `HaiResult<TOutput>`。成功は解析済みデータ、失敗は `error.cause` に翻訳済みフィールド一覧。 | `serv.validateInputOrFail(schema, input, context.locale)` |
 
+`validateInputOrFail` には同期スキーマを渡します。非同期の検証はハンドラー内で `await schema.safeParseAsync(input)` を実行し `success` を確認します。
+
 <a id="validation-example"></a>
 
 #### 利用例：注文タイトルが未指定の場合と空白の場合を確認する

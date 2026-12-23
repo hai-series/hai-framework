@@ -504,6 +504,8 @@ await apiClient.init({
 | `serv.resolveRequestLocale(headers)`                 | 从 `x-hai-locale` / `Accept-Language` 解析并规范化 locale                                |
 | `serv.m(key, { locale, params })`                    | 读取 serv 自身 i18n 消息（请求级本地化）                                                 |
 
+`serv.validateInputOrFail` 仅使用同步 Schema。异步规则在 handler 内执行 `await schema.safeParseAsync(input)` 并检查 `success`。
+
 ```typescript
 import { serv } from '@h-ai/serv'
 
