@@ -98,6 +98,7 @@
   "vision_type_unsupported": "Only JPG, PNG, WEBP are supported",
   "vision_upload_failed": "Image upload failed",
   "vision_analysis_failed": "AI analysis failed",
+  "vision_history_failed": "Unable to load image recognition history.",
   "vision_save_failed": "Record save failed",
   "vision_system_prompt": "You are an image recognition assistant. Return strict JSON only with keys: summary(string), details(string[]), tags(string[]), confidence(number 0..1).",
   "vision_user_prompt": "Analyze this image and describe key content. Extra request: {prompt}",

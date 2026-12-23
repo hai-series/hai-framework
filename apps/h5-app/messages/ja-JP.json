@@ -98,6 +98,7 @@
   "vision_type_unsupported": "JPG、PNG、WEBPのみに対応しています",
   "vision_upload_failed": "画像のアップロードに失敗しました",
   "vision_analysis_failed": "AIによる分析に失敗しました",
+  "vision_history_failed": "画像認識の履歴を読み込めませんでした。",
   "vision_save_failed": "履歴の保存に失敗しました",
   "vision_system_prompt": "あなたは画像認識アシスタントです。日本語で回答し、summary（文字列）、details（文字列配列）、tags（文字列配列）、confidence（0～1の数値）のキーを持つ厳密なJSONのみを返してください。",
   "vision_user_prompt": "この画像を認識し、主な内容を説明してください。追加の要望: {prompt}",

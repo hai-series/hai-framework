@@ -63,6 +63,30 @@ pnpm exec hai upgrade "$target_version"
 
 Check `releaseComplete`, `releases`, and your customizations in the report. Apply one verification plan to dependency and configuration changes. Migrate a copy of the data and verify sign-in, existing orders, and audit logs. Keep the previous image and pre-release backup for recovery where the rollback plan permits it. [CLI preflight reference](../function/cli.en.md)
 
+<a id="stored-text-and-time"></a>
+
+### Upgrade existing text and timestamp columns
+
+Apply only the changes relevant to your tables. Stop writers and queue consumers, back up the data, index definitions and matching app version, and rehearse on a copy. `IF NOT EXISTS` leaves existing columns unchanged. H5 requires a nullable `vision_records.user_id`. Add it first if missing and leave unknown owners NULL. Check that each `created_at` is a valid, nonnegative epoch millisecond value within the safe integer range. Numeric text may have an all-zero fractional part. Investigate other formats before converting.
+
+For MySQL, run only the statements for tables present in this database. The example uses the sample names and nullability. Column changes commit implicitly.
+
+```sql
+ALTER TABLE partner_leads MODIFY message LONGTEXT NOT NULL;
+ALTER TABLE hai_reach_template MODIFY body LONGTEXT NOT NULL;
+ALTER TABLE hai_reach_send_log
+  MODIFY body LONGTEXT NULL, MODIFY vars_json LONGTEXT NULL, MODIFY extra_json LONGTEXT NULL;
+UPDATE vision_records SET created_at = SUBSTRING_INDEX(created_at, '.', 1)
+  WHERE created_at REGEXP '^[0-9]+[.]0+$';
+ALTER TABLE vision_records
+  MODIFY prompt LONGTEXT NULL, MODIFY analysis LONGTEXT NOT NULL,
+  MODIFY tags_json LONGTEXT NOT NULL, MODIFY created_at BIGINT NOT NULL;
+```
+
+PostgreSQL and SQLite keep long text in `TEXT`. On PostgreSQL, run `ALTER TABLE vision_records ALTER COLUMN created_at TYPE BIGINT USING created_at::numeric::bigint`. In a SQLite transaction, create a replacement table using the new definition, copy named columns with `CAST(created_at AS INTEGER)`, compare counts and values, replace the table and recreate `idx_vision_records_user_created(user_id, created_at)` and any custom indexes and triggers.
+
+Before resuming writes, check owners, row counts, history order, long text and pending notifications. If verification fails, keep writers stopped and restore the backup and matching app version. Export and reconcile any newer long values before rollback to avoid truncation.
+
 <a id="native-builds"></a>
 <a id="原生和离线条件"></a>
 

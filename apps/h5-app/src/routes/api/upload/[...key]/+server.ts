@@ -10,6 +10,7 @@
 import { kit } from '@h-ai/kit'
 import { storage } from '@h-ai/storage'
 import * as m from '#lib/paraglide/messages.js'
+import { baseLocale, isLocale } from '#lib/paraglide/runtime.js'
 import { canReadOwnedImage } from '#lib/server/storage-access.js'
 
 function isSafeStorageKey(key: string): boolean {
@@ -20,11 +21,9 @@ function isSafeStorageKey(key: string): boolean {
 }
 
 export const GET = kit.handler(async ({ params, locals }) => {
-  const locale = locals.locale === 'en-US'
-    ? 'en-US'
-    : locals.locale === 'ja-JP'
-      ? 'ja-JP'
-      : 'zh-CN'
+  const locale = isLocale(locals.locale)
+    ? locals.locale
+    : baseLocale
   const key = params.key
   const userId = locals.session?.userId
   if (!userId)

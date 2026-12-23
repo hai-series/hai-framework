@@ -63,6 +63,30 @@ pnpm exec hai upgrade "$target_version"
 
 从版本报告看 `releaseComplete`、`releases` 和本项目自定义项。依赖与配置改动走同一份验证清单。用数据副本验证迁移后仍能查询既有订单、登录和审计。保留旧镜像及上线前备份，以便在满足回退条件时恢复。 [CLI 预检说明](../function/cli.md)
 
+<a id="stored-text-and-time"></a>
+
+### 升级已有的长文本和时间列
+
+仅处理当前应用使用的表。停止写入和队列消费者，备份数据库、索引定义和对应的应用版本，先在副本演练。建表时的 `IF NOT EXISTS` 不会扩展旧列。H5 的 `vision_records` 必须有可空的 `user_id`。缺列时先由部署者补列，未知归属保留 NULL。检查 `created_at` 为非负、可安全表示的有效整数毫秒，旧数字文本允许全零小数部分。发现其他格式先停止并核对来源。
+
+MySQL 只执行适用于本库的语句。下例采用示例工程的表名和可空性。列变更会隐式提交，不能依赖事务回滚。
+
+```sql
+ALTER TABLE partner_leads MODIFY message LONGTEXT NOT NULL;
+ALTER TABLE hai_reach_template MODIFY body LONGTEXT NOT NULL;
+ALTER TABLE hai_reach_send_log
+  MODIFY body LONGTEXT NULL, MODIFY vars_json LONGTEXT NULL, MODIFY extra_json LONGTEXT NULL;
+UPDATE vision_records SET created_at = SUBSTRING_INDEX(created_at, '.', 1)
+  WHERE created_at REGEXP '^[0-9]+[.]0+$';
+ALTER TABLE vision_records
+  MODIFY prompt LONGTEXT NULL, MODIFY analysis LONGTEXT NOT NULL,
+  MODIFY tags_json LONGTEXT NOT NULL, MODIFY created_at BIGINT NOT NULL;
+```
+
+PostgreSQL 和 SQLite 的长正文沿用 `TEXT`。PostgreSQL 使用 `ALTER TABLE vision_records ALTER COLUMN created_at TYPE BIGINT USING created_at::numeric::bigint`。SQLite 在事务中按新表定义建立临时替代表，显式列名复制数据并对时间使用 `CAST(created_at AS INTEGER)`，核对行数与字段后换表，重建 `idx_vision_records_user_created(user_id, created_at)` 及其他自定义索引、触发器。
+
+恢复写入前核对所有者、记录数、历史排序、长正文回读和待投递队列。校验失败时保持停写，恢复备份与匹配的应用版本。若已有新增长数据，先导出并对账，直接缩列会截断内容。
+
 <a id="native-builds"></a>
 <a id="原生和离线条件"></a>
 

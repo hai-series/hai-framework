@@ -9,11 +9,11 @@ export async function ensureVisionTable(): Promise<void> {
     storage_key: { type: 'TEXT', notNull: true },
     file_name: { type: 'TEXT', notNull: true },
     mime_type: { type: 'TEXT', notNull: true },
-    prompt: { type: 'TEXT' },
-    analysis: { type: 'TEXT', notNull: true },
-    tags_json: { type: 'TEXT', notNull: true },
+    prompt: { type: 'LONGTEXT' },
+    analysis: { type: 'LONGTEXT', notNull: true },
+    tags_json: { type: 'LONGTEXT', notNull: true },
     confidence: { type: 'REAL', notNull: true },
-    created_at: { type: 'TEXT', notNull: true },
+    created_at: { type: 'BIGINT', notNull: true },
   } satisfies ReldbTableDef
   const created = await reldb.ddl.createTable('vision_records', definition)
   if (!created.success)
@@ -42,4 +42,14 @@ export async function ensureVisionTable(): Promise<void> {
   // MySQL 没有 CREATE INDEX IF NOT EXISTS。并发初始化时复核其他进程刚创建的索引。
   if (!indexed.success && !(mysql && await hasMysqlIndex()))
     throw new Error(`Vision ownership index initialization failed: ${indexed.error.message}`)
+}
+
+/** 兼容驱动返回的 BIGINT 和旧 SQLite 文本列的整数毫秒（可能带 .0），拒绝精度丢失及无效日期。 */
+export function visionTimestamp(value: number | bigint | string): number | undefined {
+  if (typeof value === 'string' && !/^\d+(?:\.0+)?$/.test(value))
+    return undefined
+  const timestamp = Number(value)
+  return Number.isSafeInteger(timestamp) && timestamp >= 0 && Number.isFinite(new Date(timestamp).getTime())
+    ? timestamp
+    : undefined
 }

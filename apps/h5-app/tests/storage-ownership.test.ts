@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { reldb } from '@h-ai/reldb'
@@ -12,26 +12,33 @@ import { GET as history } from '../src/routes/api/vision/history/+server.js'
 import { POST as recognize } from '../src/routes/api/vision/recognize/+server.js'
 
 // 只替换外部模型；会话边界、文件和数据库写入使用实际应用实现。
+const model = vi.hoisted(() => ({ available: true }))
 vi.mock('@h-ai/ai', () => ({
   ai: {
     isInitialized: true,
     llm: {
-      chat: async () => ({
-        success: true,
-        data: {
-          choices: [
-            {
-              message: { content: '{"summary":"fixture","tags":[],"confidence":1}' },
+      chat: async () => model.available
+        ? {
+            success: true,
+            data: {
+              choices: [
+                {
+                  message: { content: '{"summary":"fixture","tags":[],"confidence":1}' },
+                },
+              ],
             },
-          ],
-        },
-      }),
+          }
+        : {
+            success: false,
+            error: { code: 'fixture', message: 'Model unavailable' },
+          },
     },
   },
 }))
 
 let directory: string
 beforeEach(async () => {
+  model.available = true
   directory = await mkdtemp(join(tmpdir(), 'hai-h5-owned-files-'))
   expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
   expect((await storage.init({ type: 'local', root: directory })).success).toBe(true)
@@ -56,15 +63,67 @@ function event(userId?: string, key = ''): RequestEvent {
   } as RequestEvent
 }
 
-it('上传与识图写入绑定可信会话，不允许匿名制造文件或记录', async () => {
-  function input(userId?: string): RequestEvent {
-    const form = new FormData()
-    form.set('file', new File(['fixture-image'], 'photo.png', { type: 'image/png' }))
-    return {
-      ...event(userId),
-      request: new Request('https://app.test/api/upload', { method: 'POST', body: form }),
-    }
+function input(userId?: string): RequestEvent {
+  const form = new FormData()
+  form.set('file', new File(['fixture-image'], 'photo.png', { type: 'image/png' }))
+  return {
+    ...event(userId),
+    request: new Request('https://app.test/api/upload', { method: 'POST', body: form }),
   }
+}
+
+it.each(['模型失败', '插入失败', '已写入但回执异常'])('识图%s时仅保留有记录的图片', async (scenario) => {
+  model.available = scenario !== '模型失败'
+  if (scenario !== '模型失败') {
+    // SQLite 的 FAIL 保留触发错误前的变更，模拟已有记录但调用方收到失败。
+    const trigger = scenario === '插入失败'
+      ? 'CREATE TRIGGER fail_write BEFORE INSERT ON vision_records BEGIN SELECT RAISE(ABORT, \'fixture\'); END'
+      : 'CREATE TRIGGER fail_ack AFTER INSERT ON vision_records BEGIN SELECT RAISE(FAIL, \'fixture\'); END'
+    expect((await reldb.ddl.raw(trigger)).success).toBe(true)
+  }
+  const response = await recognize(input('member-a'))
+  expect(response.status).toBe(500)
+  const images = (await readdir(directory, { recursive: true })).filter(key => key.endsWith('.png'))
+  const persisted = scenario === '已写入但回执异常'
+  expect(images).toHaveLength(persisted ? 1 : 0)
+  expect(await reldb.sql.get('SELECT COUNT(*) AS total FROM vision_records')).toMatchObject({
+    success: true,
+    data: {
+      total: persisted ? 1 : 0,
+    },
+  })
+})
+
+it('识图历史把旧表带小数后缀的毫秒文本转换为数字，拒绝无效值', async () => {
+  expect((await reldb.ddl.raw('ALTER TABLE vision_records RENAME COLUMN created_at TO original_time')).success).toBe(true)
+  expect((await reldb.ddl.addColumn('vision_records', 'created_at', { type: 'TEXT' })).success).toBe(true)
+  const saved = await reldb.sql.execute(
+    'INSERT INTO vision_records (id,user_id,storage_key,file_name,mime_type,analysis,tags_json,confidence,original_time,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    [
+      'legacy',
+      'member-a',
+      'vision/member-a/example.png',
+      'example.png',
+      'image/png',
+      'ok',
+      '[]',
+      1,
+      1,
+      '1798031226594.0',
+    ],
+  )
+  expect(saved.success).toBe(true)
+  const read = await history(event('member-a'))
+  expect(await read.json()).toMatchObject({
+    data: [
+      { createdAt: 1798031226594 },
+    ],
+  })
+  expect((await reldb.sql.execute('UPDATE vision_records SET created_at=?', ['9007199254740993'])).success).toBe(true)
+  expect((await history(event('member-a'))).status).toBe(500)
+})
+
+it('上传与识图写入绑定可信会话，不允许匿名制造文件或记录', async () => {
   expect((await upload(input())).status).toBe(401)
   expect((await recognize(input())).status).toBe(401)
   const uploaded = await upload(input('member-a'))
@@ -76,7 +135,14 @@ it('上传与识图写入绑定可信会话，不允许匿名制造文件或记�
   })
   const recognized = await recognize(input('member-a'))
   expect(recognized.status).toBe(200)
-  const body = await recognized.json() as { data: { id: string, key: string, imageUrl: string } }
+  const body = await recognized.json() as { data: { id: string, key: string, imageUrl: string, createdAt: number } }
+  expect(Number.isSafeInteger(body.data.createdAt)).toBe(true)
+  const records = await history(event('member-a'))
+  expect(await records.json()).toMatchObject({
+    data: [
+      { id: body.data.id, createdAt: body.data.createdAt },
+    ],
+  })
   expect(body.data.key).toMatch(/^vision\/member-a\/[\w-]+\.png$/)
   expect(body.data.imageUrl).toBe(`/api/upload/${body.data.key}`)
   expect(await reldb.sql.get('SELECT user_id FROM vision_records WHERE id=?', [body.data.id])).toMatchObject({
