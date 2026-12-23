@@ -550,7 +550,7 @@ export class ManagementStore {
 
   async changePassword(data: ChangePasswordFormData): Promise<void> {
     await this.mutate(async () => {
-      if (!data.oldPassword) {
+      if (!this.user?.localPasswordPending && !data.oldPassword) {
         this.error = m.password_current_required()
         return
       }
@@ -558,7 +558,7 @@ export class ManagementStore {
         this.error = m.password_confirmation_mismatch()
         return
       }
-      const oldPassword = data.oldPassword
+      const oldPassword = data.oldPassword ?? ''
       const result = await this.request(() => managementApi.iam.auth.changePassword({ oldPassword, newPassword: data.newPassword }))
       if (!result?.success) {
         if (result)

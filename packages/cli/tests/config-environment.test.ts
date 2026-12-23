@@ -35,13 +35,14 @@ describe('environment configuration', () => {
       const path = join(directory, 'config/_iam.yml')
       const connection = {
         url: 'ldaps://directory.example.test:636',
-        bindDn: 'cn=service,dc=example,dc=test',
-        bindPassword: 'fixture-only',
+        kind: 'ldap',
+        label: 'Staff',
+        credentialRef: 'staff-bind',
         searchBase: 'ou=users,dc=example,dc=test',
       }
-      writeFileSync(path, `${generateConfigFile('iam')}\n${source === 'yaml'
-        ? `ldap: ${JSON.stringify(connection)}\n`
-        : ''}`)
+      writeFileSync(path, source === 'yaml'
+        ? `externalProviders: ${JSON.stringify({ staff: connection })}\n`
+        : generateConfigFile('iam'))
       writeFileSync(join(directory, '.env.test'), '')
       const environment = deploy.loadDeploymentEnvironment({ environment: 'test', envDir: directory })
       expect(environment.success).toBe(true)
@@ -55,8 +56,8 @@ describe('environment configuration', () => {
             backend: 'disabled',
             source: 'iam',
             configName: 'iam',
-            configPath: ['ldap'],
-            envPrefix: 'HAI_IAM_LDAP',
+            configPath: ['externalProviders', 'staff'],
+            envPrefix: 'HAI_IAM_EXTERNALPROVIDERS_STAFF',
             config: {},
           },
           backend: 'ldap',
@@ -71,8 +72,8 @@ describe('environment configuration', () => {
           backend: 'disabled',
           source: 'iam',
           configName: 'iam',
-          configPath: ['ldap'],
-          envPrefix: 'HAI_IAM_LDAP',
+          configPath: ['externalProviders', 'staff'],
+          envPrefix: 'HAI_IAM_EXTERNALPROVIDERS_STAFF',
           config: source === 'unset'
             ? {}
             : connection,
@@ -96,10 +97,9 @@ describe('environment configuration', () => {
       if (!resolved.success)
         throw new Error(resolved.error.message)
       const result = IamConfigSchema.parse(resolved.data)
-      expect(result.login.ldap).toBe(false)
-      expect(result.ldap).toEqual(source === 'unset'
+      expect(result.externalProviders.staff).toEqual(source === 'unset'
         ? undefined
-        : expect.objectContaining(connection))
+        : expect.objectContaining({ ...connection, enabled: false }))
     }
     finally {
       // directory 由本用例 mkdtempSync 返回，仅删除本用例拥有的临时工程。

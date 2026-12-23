@@ -149,6 +149,8 @@ const previewPath = '/api/v1' + apiContract.pathOf(widgetContract.preview)
 
 <a id="response-schemas"></a>
 
+`apiContract.iam.auth` 中的 `loginWithLdap` 和 `loginWithOAuth2` 用 `IamExternalLoginSchema` 区分会话和待绑定结果。出现 `bindingRequired` 时，使用 `ticket` 和本地密码调用 `bindExternal`。用户列表按 `authSource` 筛选，传 `include: ['authSource']` 后从 `authSources` 读取绑定类型。
+
 ### 选用 HTTP 扩展契约
 
 由宿主从 `apiContract.extensions` 选择端点，挂载相同形状的 Serv procedures，客户端通过 `apiClient.create(contract)` 生成调用入口。若同时选用基础与扩展端点，逐组展开 `chats`、`memories`、`roles`、`files` 或 `orders`，再将结果传给 `apiContract.create()`。

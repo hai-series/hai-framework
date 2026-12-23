@@ -56,7 +56,7 @@ initializeManagementApi接受baseUrl、fetchFn、clientName、terminalType、tok
 
 ### IAM与通知
 
-Serv的config/_iam.yml控制登录/注册/重置、协议与ui品牌，AuthPanel只使用安全公开配置。密码、验证码、LDAP及发送回调的完整配置见[生成应用IAM技能](../../.agents/skills/hai-iam/reference.md)。协议正文Markdown优先于URL并安全渲染；邮件/短信投递未知需查回执，不能自动重复发送。
+`AuthPanel` 从 Serv 读取登录、注册、重置、协议和品牌的公开配置。LDAP 和 OAuth2 需要绑定同名账号时，验证本地密码后才进入应用。详见[外部登录](../../.agents/skills/hai-iam/reference.md#外部登录)。协议正文Markdown优先于URL并安全渲染；邮件/短信投递未知需查回执，不能自动重复发送。
 
 页面离开撤销为可选且尽力而为；生产仍用共享数据库/Redis、闲置与绝对期限。管理写入路由和最后管理员边界按根README的实际部署方案执行。
 

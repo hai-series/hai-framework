@@ -382,7 +382,9 @@ it('fullstack 应保留完整配置文件、用户选择和未启用模块的注
       expect(loaded.data).toBeNull()
   }
   const iamContent = await readGenerated(projectPath, `${configDir}/_iam.yml`)
-  expect(iamContent).toContain('searchFilter:')
+  expect(iamContent).toContain('externalProviders:')
+  expect(iamContent).toContain('credentialRef:')
+  expect(iamContent).not.toContain('bindPassword:')
   expect(iamContent).toContain('expirationDays:')
   expect(iamContent).toContain('superAdminRole:')
   // 用户整文件去掉一层注释后，应直接得到合法配置，而非残留说明文字导致 YAML 解析失败。
@@ -683,6 +685,13 @@ describe('admin 应用类型生成', () => {
   describe('feature 路由', () => {
     it('应包含 iam 的 API 路由', async () => {
       expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
+      for (const route of [
+        'ldap',
+        'oauth2/start',
+        'oauth2/callback',
+        'bind',
+      ])
+        expect(await fileExists(projectPath, `src/routes/api/auth/login/${route}/+server.ts`)).toBe(true)
     })
 
     it('应包含 iam 的 admin 专用页面路由', async () => {
@@ -884,6 +893,13 @@ describe('h5 应用类型生成', () => {
 
     it('应包含 iam 的共享 API 路由', async () => {
       expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
+      for (const route of [
+        'ldap',
+        'oauth2/start',
+        'oauth2/callback',
+        'bind',
+      ])
+        expect(await fileExists(projectPath, `src/routes/api/auth/login/${route}/+server.ts`)).toBe(true)
     })
   })
 })

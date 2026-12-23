@@ -3280,6 +3280,30 @@
     "constraint": "字符串"
   },
   {
+    "name": "HAI_CREDENTIAL",
+    "module": "credential",
+    "path": "credential",
+    "description": "外部服务凭证密钥环，仅限服务端，切换主密钥时保留历史解密密钥",
+    "value": "",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
+    "name": "HAI_CREDENTIAL_ACTIVEKEYID",
+    "module": "credential",
+    "path": "credential.activeKeyId",
+    "description": "新写入凭证使用的密钥编号",
+    "value": "",
+    "constraint": "字符串；正则 ^[a-z0-9][a-z0-9._-]{0,95}$"
+  },
+  {
+    "name": "HAI_CREDENTIAL_KEYS",
+    "module": "credential",
+    "path": "credential.keys",
+    "description": "密钥编号到 32 字节随机密钥标准 Base64 的映射，仅在服务端部署环境提供",
+    "value": "",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
     "name": "HAI_CRYPTO",
     "module": "crypto",
     "path": "crypto",
@@ -4424,6 +4448,14 @@
     "constraint": "整数；>= 1；<= 600"
   },
   {
+    "name": "HAI_IAM_EXTERNALPROVIDERS",
+    "module": "iam",
+    "path": "iam.externalProviders",
+    "description": "外部提供方，数据库按相同的 ID 覆盖文件字段。",
+    "value": "{}",
+    "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
     "name": "HAI_IAM_INITIALCREDENTIALS",
     "module": "iam",
     "path": "iam.initialCredentials",
@@ -4440,115 +4472,11 @@
     "constraint": "true | false"
   },
   {
-    "name": "HAI_IAM_LDAP",
-    "module": "iam",
-    "path": "iam.ldap",
-    "description": "LDAP 配置",
-    "value": "",
-    "constraint": "JSON 对象；整体覆盖时替换该节点"
-  },
-  {
-    "name": "HAI_IAM_LDAP_BINDDN",
-    "module": "iam",
-    "path": "iam.ldap.bindDn",
-    "description": "绑定 DN",
-    "value": "",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_BINDPASSWORD",
-    "module": "iam",
-    "path": "iam.ldap.bindPassword",
-    "description": "绑定密码",
-    "value": "",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_CONNECTTIMEOUT",
-    "module": "iam",
-    "path": "iam.ldap.connectTimeout",
-    "description": "连接超时（毫秒）",
-    "value": "5000",
-    "constraint": "整数；>= 1000；<= 9007199254740991"
-  },
-  {
-    "name": "HAI_IAM_LDAP_DIRECTORYID",
-    "module": "iam",
-    "path": "iam.ldap.directoryId",
-    "description": "启用 LDAP 时必填。对同一目录的所有节点应使用同一个稳定的命名空间。",
-    "value": "",
-    "constraint": "字符串；正则 ^[a-z0-9][a-z0-9._-]{0,95}$"
-  },
-  {
-    "name": "HAI_IAM_LDAP_DISPLAYNAMEATTRIBUTE",
-    "module": "iam",
-    "path": "iam.ldap.displayNameAttribute",
-    "description": "显示名称属性",
-    "value": "cn",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_EMAILATTRIBUTE",
-    "module": "iam",
-    "path": "iam.ldap.emailAttribute",
-    "description": "邮箱属性",
-    "value": "mail",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_IDENTITYATTRIBUTE",
-    "module": "iam",
-    "path": "iam.ldap.identityAttribute",
-    "description": "由目录分配且在重命名时保持不变的条目标识。",
-    "value": "entryUUID",
-    "constraint": "字符串；取值：entryUUID | objectGUID"
-  },
-  {
-    "name": "HAI_IAM_LDAP_SEARCHBASE",
-    "module": "iam",
-    "path": "iam.ldap.searchBase",
-    "description": "搜索基础 DN",
-    "value": "",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_SEARCHFILTER",
-    "module": "iam",
-    "path": "iam.ldap.searchFilter",
-    "description": "搜索过滤器（默认使用 uid）",
-    "value": "(uid={{username}})",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_URL",
-    "module": "iam",
-    "path": "iam.ldap.url",
-    "description": "LDAP 服务器 URL",
-    "value": "",
-    "constraint": "字符串；格式 uri"
-  },
-  {
-    "name": "HAI_IAM_LDAP_USERNAMEATTRIBUTE",
-    "module": "iam",
-    "path": "iam.ldap.usernameAttribute",
-    "description": "用户名属性",
-    "value": "uid",
-    "constraint": "字符串"
-  },
-  {
-    "name": "HAI_IAM_LDAP_USETLS",
-    "module": "iam",
-    "path": "iam.ldap.useTls",
-    "description": "启用 TLS",
-    "value": "false",
-    "constraint": "true | false"
-  },
-  {
     "name": "HAI_IAM_LOGIN",
     "module": "iam",
     "path": "iam.login",
     "description": "登录启用配置",
-    "value": "{\"password\":true,\"otp\":true,\"ldap\":false,\"apikey\":false}",
+    "value": "{\"password\":true,\"otp\":true,\"apikey\":false}",
     "constraint": "JSON 对象；整体覆盖时替换该节点"
   },
   {
@@ -4556,14 +4484,6 @@
     "module": "iam",
     "path": "iam.login.apikey",
     "description": "是否启用 API Key 登录",
-    "value": "false",
-    "constraint": "true | false"
-  },
-  {
-    "name": "HAI_IAM_LOGIN_LDAP",
-    "module": "iam",
-    "path": "iam.login.ldap",
-    "description": "是否启用 LDAP 登录；需要显式开启并提供 ldap 配置。",
     "value": "false",
     "constraint": "true | false"
   },

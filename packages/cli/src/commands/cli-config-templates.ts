@@ -43,6 +43,8 @@ function generateLiteralConfigFile(moduleKey: string, configs?: ModuleConfigs): 
       return generateDbConfig(configs?.db)
     case 'cache':
       return generateCacheConfig(configs?.cache)
+    case 'credential':
+      return '# 私有环境通过 HAI_CREDENTIAL_KEYS 提供密钥环，空对象保持凭证功能关闭。\nactiveKeyId: v1\nkeys: {}\n'
     case 'iam':
       return generateIamConfig(configs?.iam)
     case 'storage':
@@ -284,7 +286,6 @@ function generateIamConfig(cfg?: IamModuleConfig): string {
 login:
   password: ${loginPassword}
   otp: ${loginOtp}
-  ldap: false
   apikey: false
 
 # 注册与登录安全
@@ -304,20 +305,27 @@ captcha:
   cost: 5000
   maxCounter: 100
 
-# LDAP 可选：安装 ldapts 后开启 login.ldap；也可在 iam.init 中注入 ldapClientFactory。
-# ldap:
-#   url: ldaps://ldap.example.com:636
-#   bindDn: cn=service,dc=example,dc=com
-#   bindPassword: \${HAI_IAM_LDAP_BINDPASSWORD}
-#   searchBase: ou=users,dc=example,dc=com
-#   directoryId: company-directory # 启用 LDAP 时必填，同一目录各节点取值一致
-#   identityAttribute: entryUUID # Active Directory 使用 objectGUID
-#   searchFilter: '(uid={{username}})'
-#   usernameAttribute: uid
-#   emailAttribute: mail
-#   displayNameAttribute: cn
-#   useTls: false # ldap:// 连接可开启 STARTTLS；ldaps:// 已使用 TLS
-#   connectTimeout: 5000
+# 启用时移除下一项的 {}，取消所需目录或授权服务的注释，替换示例地址并先授权对应的凭证 ID。
+externalProviders: {}
+#  staff:
+#    kind: ldap
+#    label: Staff
+#    url: ldaps://directory.example.org
+#    searchBase: ou=people,dc=example,dc=org
+#    credentialRef: staff-bind
+#  git:
+#    kind: oauth2
+#    label: GitLab
+#    credentialRef: git-client
+#    issuer: https://git.example.org
+#    authorizationEndpoint: https://git.example.org/oauth/authorize
+#    tokenEndpoint: https://git.example.org/oauth/token
+#    userInfoEndpoint: https://git.example.org/api/v4/user
+#    clientAuth: post
+#    scope: read_user
+#    subjectAttribute: id
+#    usernameAttribute: username
+#    redirectUri: https://app.example.org/auth/login
 # API Key 登录可选；密钥管理入口由应用按权限接入。
 # apikey:
 #   maxKeysPerUser: 10
@@ -715,6 +723,8 @@ export function generateEnvExample(features: FeatureId[], configs?: ModuleConfig
       'tools',
     ].includes(feature)),
   ])
+  if (keys.has('iam'))
+    keys.add('credential')
   const allKeys = [
     'core',
     'serv',
@@ -723,6 +733,7 @@ export function generateEnvExample(features: FeatureId[], configs?: ModuleConfig
     'db',
     'cache',
     'iam',
+    'credential',
     'storage',
     'ai',
     'vecdb',

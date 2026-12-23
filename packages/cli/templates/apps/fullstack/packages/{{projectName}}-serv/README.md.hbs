@@ -74,7 +74,10 @@ CLI 将本地开发和测试的示例密钥环写入根目录的 `.env.dev`、`.
 
 服务端 `config/_iam.yml` 统一控制登录、注册、重置、协议与 `ui` 品牌。邮件/短信可用 `_reach.yml` 中的 Provider/标准模板或自定义发送回调。`AuthPanel` 使用安全公开配置及框架认证动作；无需在页面适配 Token、验证码倒计时和错误提示。Memory 仅用于本地开发和显式测试；生产环境即使只有一个实例，也须使用框架支持的共享数据库与 Redis，并按工程根 README 配置写入路由和传输会话。
 
-LDAP/Reach 均可选：基础认证无需安装。默认 LDAP 客户端需在 IAM 服务端 workspace 安装 ldapts，再配置 login.ldap 与连接信息。自定义 onOtpSendEmail/onOtpSendSms/onPasswordResetRequest 回调可独立于 Reach 使用，投递失败须拒绝 Promise；回调第三参数 context 提供 expiresAt/idempotencyKey，发送服务按稳定键持久化去重，异常/超时为结果未知且不自动重发。协议在 Modal 显示；LoginForm/RegisterForm 提供 header/extraFields/footer，AuthPanel 透传 loginHeader/loginFields/loginFooter 和 registerHeader/registerFields/registerFooter。配置及例子见生成项目的 hai-iam/hai-ui skills。
+在服务端 `config/_credential.yml` 指定写入密钥编号，通过私有环境变量 `HAI_CREDENTIAL_KEYS` 提供密钥环。空映射会跳过自动初始化。若要管理第三方凭证，在服务端 workspace 安装 `@h-ai/credential`，按 `hai-credential` skill 使用 `credential.list({ page: 1, pageSize: 20, authorized: false })` 获取待审批的元数据。检查 `success` 后读取 `data.items` 和 `data.total`。退役旧密钥前，用 `credential.keyUsage()` 查看每个密钥编号的凭证数与版本数。确认所有节点已切换写入编号，再按[重加密示例](../../.agents/skills/hai-credential/SKILL.md#更换凭证库加密密钥)分批执行 `credential.reencrypt`，用 `expected` 核对目标和剩余版本数。用户本地密码的验证与重置由 IAM 处理。
+
+- 在 `_iam.yml` 的 `externalProviders` 下配置 LDAP 或 OAuth2，通过 `credentialRef` 引用服务凭证。使用默认 LDAP 客户端时在服务端安装 `ldapts`。登录和绑定步骤见 [IAM 接入](../../.agents/skills/hai-iam/reference.md#外部登录)。
+- 通知可用 Reach 或自定义 `onOtpSendEmail`、`onOtpSendSms`、`onPasswordResetRequest` 回调。发送服务按 `context.idempotencyKey` 持久化去重，投递失败时拒绝 Promise。超时后先核对投递结果。
 
 协议支持配置中的 userAgreementMarkdown/privacyPolicyMarkdown 正文及 URL；同主题优先 Markdown，由安全渲染器在弹窗显示。
 

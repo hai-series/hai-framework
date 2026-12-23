@@ -8,7 +8,7 @@
 
 管理界面自动创建角色时使用 `role_${core.id.generate()}` 生成 code，显示名称独立保存；不要通过移除中文、表情或折叠大小写生成标识。重命名不重建 code。
 
-> `@h-ai/iam` 是统一的身份与访问管理模块，支持多种认证策略（密码/OTP/LDAP/API Key）、Bearer Token 管理和 RBAC 授权。
+> `@h-ai/iam` 是统一的身份与访问管理模块，支持多种认证策略（密码/OTP/LDAP/OAuth2/API Key）、Bearer Token 管理和 RBAC 授权。
 
 ## 运行环境
 
@@ -22,6 +22,7 @@
 | `@h-ai/cache` | 管理会话、一次性验证码和票据。 | 必需。 | 在 `iam.init()` 前初始化。 |
 | `@h-ai/core`、`zod` | 提供日志和上下文，校验配置和输入。 | 随 IAM 安装。 | 应用使用自定义日志或共享配置时先配置 Core。 |
 | `@h-ai/crypto` | 提供密码哈希等加密能力。 | 随 IAM 安装。 | `iam.init()` 复用已就绪的 Crypto，并在需要时自行初始化。 |
+| `@h-ai/credential` | 读取 LDAP 绑定账号或 OAuth2 客户端凭证。 | 随 IAM 安装，使用 `credentialRef` 时配置[服务端密钥环](../hai-credential/SKILL.md)。 | IAM 可复用已初始化的模块，或在密钥环非空时自行初始化和关闭。 |
 | `@h-ai/audit` | 采集 IAM 安全事件。 | 随 IAM 安装。应用启用审计采集时使用。 | 先启动 Audit 并启用 `capture`，再启动 IAM。关闭时先停 IAM。 |
 | `@h-ai/reach` | 用标准模板发送验证码和密码通知。 | 使用 Reach 发送时安装。应用也可提供发送回调。 | 先初始化 Reach，再传给 `iam.init({ ...config, reach })`。 |
 | LDAP 目录与 `ldapts` | 连接目录以执行 LDAP 登录。 | 开启 LDAP 登录时需要目录。选用默认客户端时安装 `ldapts`。 | 向 IAM 提供目录配置。自定义客户端通过 `ldapClientFactory` 注入。 |
@@ -29,7 +30,7 @@
 
 ## 适用场景
 
-- 用户注册与登录（密码/OTP/LDAP/API Key）
+- 用户注册与登录（密码/OTP/LDAP/OAuth2/API Key）
 - Bearer Token 认证与管理（TokenPair: accessToken + refreshToken）
 - Token 刷新（rotation 策略）与吊销
 - RBAC 角色/权限的创建、分配与检查
@@ -114,9 +115,9 @@ finally {
 }
 ```
 
-`iam.config` 返回的是脱敏后的配置快照；LDAP `url` / `bindPassword` 等敏感值会自动隐藏。
+用服务端 iam.providers.list() 读取配置，浏览器只消费 await iam.getPublicConfig() 的白名单。
 
-基础初始化创建用户/RBAC 五张表；启用 API Key 登录时另创建 `hai_iam_api_keys`。
+`iam.init` 创建五张账号与授权表、外部身份绑定表 `hai_iam_external_identities` 和提供方配置表 `hai_iam_auth_providers`。启用 API Key 登录时另建 `hai_iam_api_keys`。
 
 Token 和 OTP 存储在 cache 中（不落库）。session/refresh/index 位于同一用户分区版本文档，通过单键 CAS 提交。
 
@@ -124,7 +125,7 @@ Token 和 OTP 存储在 cache 中（不落库）。session/refresh/index 位于�
 
 LDAP 默认关闭，Reach 不属于 IAM 的启动前置依赖。`ldapts` 和 `@h-ai/reach` 是可选 peer dependency，基础密码/RBAC 无需安装这两个包。
 
-- 默认 LDAP 客户端：在服务端 workspace 执行 `pnpm add ldapts`，配置 `login.ldap: true` 与 `ldap.directoryId/url/bindDn/bindPassword/searchBase`。同一目录的各个应用节点使用同一个 `directoryId`。`searchFilter` 默认 `(uid={{username}})`。AD 可配置 `(sAMAccountName={{username}})`、对应的 `usernameAttribute` 和 `identityAttribute: objectGUID`。`ldaps://` 使用 TLS，`ldap://` + `useTls: true` 使用 StartTLS。`ldapClientFactory` 可注入返回 `bind/search/unbind` 和 HaiResult 的客户端，此时无需安装 ldapts。
+- 使用默认 LDAP 客户端时，在服务端安装 `ldapts`。按目录 ID 在 `externalProviders` 下设置 `kind`、`label`、`url`、`searchBase` 和 `credentialRef`。`searchFilter` 默认 `(uid={{username}})`。AD 可配置 `(sAMAccountName={{username}})`、对应的 `usernameAttribute` 和 `identityAttribute: objectGUID`。`ldaps://` 使用 TLS，`ldap://` + `useTls: true` 使用 StartTLS。`ldapClientFactory` 可注入返回 `bind/search/unbind` 和 HaiResult 的客户端，此时无需安装 `ldapts`。
 - Reach 自动发送。先初始化 `@h-ai/reach`，在 `iam.init({ ...settings, reach })` 中注入。`otp_email` 和 `otp_sms` 使用 `{code}`。`password_reset` 和 `password_reset_sms` 使用 `{token}`、`{expiresAt}`、`{resetUrl}`，也用于初始设密邀请。这几类通知均传 `ignoreDnd: true` 和 `sensitive: true`，让历史只保留投递元数据。`passwordReset.mode` 选择 `email` 或 `phone`。直连阿里云时用 `templateCodes` 关联审核通过的编码。
 - 自定义发送：直接传 `onOtpSendEmail(email, code, context)`、`onOtpSendSms(phone, code, context)`、`onPasswordResetRequest(user, token, context)`，均返回 `Promise<void>`；context 包含 expiresAt/idempotencyKey，发送服务按该稳定键持久化去重，异常表示结果未知，不自动重发。可以只实现选用通道或与 Reach 混用，显式回调优先。检查发送服务结果，投递失败在回调内抛错；IAM 捕获并返回业务错误，不要吞掉发送失败。
 - `otp` 必须有配置并开启所需通道；缺少回调或标准模板时 `iam.publicConfig` 不公布该入口。Reach 由应用管理生命周期，IAM 不负责初始化或关闭。Console 仅记录元数据。
@@ -144,7 +145,10 @@ LDAP 默认关闭，Reach 不属于 IAM 的启动前置依赖。`ldapts` 和 `@h
 | ------------------ | -------------------------------------------------------------- | ------------------------------------------------ |
 | `login`            | `({ identifier, password }) => Promise<HaiResult<AuthResult>>` | 密码登录（用户名/邮箱/手机号）                   |
 | `loginWithOtp`     | `({ identifier, code }) => Promise<HaiResult<AuthResult>>`     | OTP 验证码登录                                   |
-| `loginWithLdap`    | `({ username, password }) => Promise<HaiResult<AuthResult>>`   | LDAP 登录                                        |
+| `loginWithLdap` | `({ providerId?, username, password }) => Promise<HaiResult<ExternalLoginResult>>` | 多目录时指定提供方，返回会话或待绑定结果 |
+| `startOAuth2` | `({ providerId }) => Promise<HaiResult<{ url, verifier }>>` | 发起 OAuth2 授权 |
+| `loginWithOAuth2` | `({ code, state, verifier, iss? }) => Promise<HaiResult<ExternalLoginResult>>` | 处理回调，返回会话或待绑定结果 |
+| `bindExternal` | `({ ticket, password }) => Promise<HaiResult<AuthResult>>` | 校验同名账号的本地密码并绑定 |
 | `loginWithApiKey`  | `({ key }) => Promise<HaiResult<AuthResult>>`                  | API Key 登录                                     |
 | `sendOtp`          | `(identifier) => Promise<HaiResult<{ expiresAt }>>`            | 发送 OTP 验证码                                  |
 | `verifyToken`      | `(token) => Promise<HaiResult<Session>>`                       | 验证会话并读取当前用户状态及授权；必要状态读取失败拒绝 |
@@ -169,6 +173,24 @@ interface TokenPair {
   tokenType: 'Bearer'
 }
 ```
+
+### 外部登录
+
+在 `_iam.yml` 的 `externalProviders` 下按 ID 配置入口，服务账号按[服务凭证](../hai-credential/SKILL.md)设置。向 `iam.init` 传入 Core 加载的 `externalProviders` 原对象即可监听文件更新。校验失败时保留上次有效配置。
+
+| 调用入口 | 作用 |
+| --- | --- |
+| `iam.providers.list()` | 获取文件与数据库合并后的配置，管理端使用。登录页读取 `iam.getPublicConfig()`。 |
+| `iam.providers.save('staff', { enabled: false })` | 替换数据库中的覆盖对象，停用文件定义的 `staff`。各节点下次读取时生效。 |
+| `iam.providers.remove('staff')` | 删除数据库设置。有文件配置时恢复文件值，否则移除入口。 |
+
+管理端保存时先核对现有 `override`。只改启停时，将 `enabled` 合入现有覆盖对象再调用 `save`，避免覆盖其余改动。数据库的 `kind`、`label`、`enabled` 和 `credential_ref` 是独立列，`settings` 只存协议参数。`enabled` 为 `NULL` 时继承文件，`0` 禁用，`1` 启用。禁用后拒绝新登录、回调和绑定，保留已有会话和绑定。管理查询返回 `createdAt`、`createdBy`、`updatedAt`、`updatedBy`，纯文件配置的四项均为 `null`。
+
+OAuth2 使用授权码与 PKCE。OIDC 配置 `jwksUri`，普通 OAuth2 指定 `userInfoEndpoint` 和稳定的 `subjectAttribute`。在当前标签页暂存 `verifier`，回调时取出并清除它和授权参数。
+
+先检查 `success`，再区分会话和 `bindingRequired`。按提供方 ID、身份域摘要和稳定主体匹配绑定，无重名时创建本地账号。并发首登只复用完全匹配的已提交绑定。同名未绑定时，用五分钟内有效的单次 `ticket` 和原账号的本地密码调用 `iam.auth.bindExternal`。收到完整会话后才写入 Cookie 或令牌。同一提供方下已有的绑定不能被其他身份覆盖。
+
+`User.localPasswordPending` 为 `true` 时，用户在绑定的外部登录后五分钟内可首次设置本地密码。后续改密验证本地旧密码。设置与重置只更新本地账号。
 
 ### 会话管理 — `iam.session`
 
@@ -223,7 +245,7 @@ const consumed = await iam.ticket.consume(issued.data.ticket, { purpose: 'ai-aud
 | `getCurrentUser`            | `(token) => Promise<HaiResult<User>>`                                       | 通过令牌获取当前用户                                              |
 | `updateCurrentUser`         | `(token, data: UpdateCurrentUserInput) => Promise<HaiResult<User>>`         | 当前用户修改个人资料（白名单字段）                                |
 | `getUsers`                  | `(ids, options?) => Promise<HaiResult<User[]>>`                             | 批量公开用户，上限 1000；去重输入顺序、缺失省略、可 include roles |
-| `listUsers`                 | `(options?: ListUsersOptions) => Promise<HaiResult<PaginatedResult<User>>>` | 用户列表（分页 + 搜索 + roleCode 分页前筛选 + 白名单排序）        |
+| `listUsers`                 | `(options?: ListUsersOptions) => Promise<HaiResult<PaginatedResult<User>>>` | 用户列表（搜索、角色与认证来源筛选、白名单排序、分页）        |
 | `updateUser`                | `(id, data) => Promise<HaiResult<User>>`                                    | 更新用户信息                                                      |
 | `updateUserWithRoles`       | `(id, { profile?, roleIds? }) => Promise<HaiResult<User>>`                  | 同一事务提交账号和角色。省略 roleIds 保留角色，[] 清空 |
 | `deleteUser`                | `(id) => Promise<HaiResult<void>>`                                          | 删除用户（自动清除会话）                                          |
@@ -233,6 +255,8 @@ const consumed = await iam.ticket.consume(issued.data.ticket, { purpose: 'ai-aud
 | `confirmPasswordReset`      | `(token, newPassword) => Promise<HaiResult<void>>`                          | 确认密码重置（自动清除会话）                                      |
 | `adminResetPassword`        | `(userId, newPassword) => Promise<HaiResult<void>>`                         | 管理员直接重置密码                                                |
 | `validatePassword`          | `(password) => HaiResult<void>`                                             | 验证密码强度（**同步方法**）                                      |
+
+`iam.user.listUsers({ authSource: 'ldap', include: ['authSource'] })` 先按绑定、角色和状态筛选，再分页。`authSource` 可选 `ldap`、`oauth2` 或 `local`，其中 `local` 表示无外部绑定。成功后从 `data.items` 各行读取 `authSources`，同一类型只出现一次。
 
 管理员先校验目标角色的分配权限，再向 `createUser` 或 `inviteUser` 的第二个参数传入完整角色 ID 集合。省略时用 `rbac.defaultRole`，`[]` 表示不分配角色。角色写入失败时账号一并回滚。邀请投递结果未知时保留已提交的账号和角色。
 
@@ -521,7 +545,7 @@ agreements:
 
 | 配置                                                                                 | 用途                                                  |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------- |
-| `login.password / otp / ldap`                                                        | 独立启用密码、验证码、企业账号                        |
+| `login.password / otp`、`externalProviders` | 本地方式由开关控制，外部方式由已启用的提供方决定 |
 | `otp.email / sms`                                                                    | 独立启用邮件、短信                                    |
 | `register.enabled / defaultAccountStatus`                                                  | 自助注册及新账户状态                                  |
 | `passwordReset.enabled / mode / resetUrl`                                            | 启用重置、选择 email/phone 渠道、配置重置页面绝对地址 |
@@ -538,9 +562,9 @@ SvelteKit 使用 `kit.auth.createApi(iam)` 导出标准 handler，匿名端点�
 
 所有节点共享同一数据库和 Redis；Memory 仅用于单进程测试。OTP 的验证码、尝试次数和冷却期保存在同一身份 key，通过 CAS 发布和消费；冲突拒绝旧代，消费/耗尽保留冷却期。密码重置的摘要、有效期、尝试次数和 resetVersion 保存在用户数据库行，策略失败计次，最终一条条件 SQL 同时改密、消费令牌并推进 credentialVersion；新令牌、后续尝试、停用或到期都会阻止迟到提交。发送重置请求只推进 resetVersion，不撤销现有会话；成功改密才推进 credentialVersion。认证策略保存已验证的凭据代际，建立会话/认证/刷新均校验共享代际缓存或安全回源的当前状态；缓存批量清理失败也不能使旧会话有效。通知只在成功发布后调用，第三参数为 { expiresAt, idempotencyKey }，应用及 Reach Provider 必须用该稳定键持久化去重。异常/超时可能已送达，返回结果未知，不自动重发或回滚已发布凭据；没有接收端幂等保障时不能承诺外部副作用恰好一次。
 
-可选字段（如 `ldap`）若尚未写入 YAML，请先声明该字段，或通过 `HAI_IAM` 的 JSON 值整体覆盖模块配置；已有字段支持 `HAI_IAM_LOGIN_OTP` 等环境变量覆盖。
+可选字段（如 `externalProviders`）若尚未写入 YAML，请先声明该字段，或通过 `HAI_IAM` 的 JSON 值整体覆盖模块配置；已有字段支持 `HAI_IAM_LOGIN_OTP` 等环境变量覆盖。
 
-标准 HTTP 入口：`GET /auth/config`、`POST /auth/login/ldap`、`POST /auth/password-reset/request`、`POST /auth/password-reset/confirm`；验证码继续使用 `/auth/otp/send` 与 `/auth/login/otp`。安全错误：`SECURITY_BUSY (hai:iam:023)`、`PASSWORD_RESET_DISABLED (hai:iam:024)`。
+标准 HTTP 入口：`GET /auth/config`、`POST /auth/login/ldap`、`POST /auth/login/oauth2/start`、`POST /auth/login/oauth2/callback`、`POST /auth/login/bind`、`POST /auth/password-reset/request`、`POST /auth/password-reset/confirm`；验证码继续使用 `/auth/otp/send` 与 `/auth/login/otp`。安全错误：`SECURITY_BUSY (hai:iam:023)`、`PASSWORD_RESET_DISABLED (hai:iam:024)`。
 
 密码与 API Key 的 SM3 计算共用 Crypto 的后台线程池，已保存的哈希可继续使用。等待队列满时返回 `SECURITY_BUSY`（HTTP 429），登录不累计密码错误次数。
 
@@ -576,8 +600,6 @@ Access 与 refresh 各自到期。验票发现 access 过期时，仍可用有�
 
 
 会话仓库将缓存读取/提交失败返回为失败 HaiResult，不解释为会话不存在或过期，也不执行清理补偿。用户会话及索引共用一个文档，批量授权更新不再逐 token 调用 get/ttl 或维护第二份索引；只按已确认的绝对期限清理。故障恢复后可重新读取并重试更新/退出，logoutAll 仍覆盖原有全部记录。结构损坏同样失败关闭并保留原值，交由运维处理，禁止用空文档覆盖未知授权状态。
-
-启用 LDAP 时配置 `ldap.directoryId`。`ldap.identityAttribute` 默认 `entryUUID`，Active Directory 选择 `objectGUID`，定制客户端返回 LDAP 16 字节原序的 32 位十六进制字符串。登录依据已有的目录标识和不可变条目标识绑定。`ldapSyncUser: false` 只接受可登录的预绑定账号。升级时由管理员核验目录条目与本地 ID，执行随 `@h-ai/iam` 发布的 `dist/ldap-bindings.js --database <RelDB JSON> --manifest <绑定清单>`。预检通过后加 `--apply` 事务写入。
 
 Session.credentialVersion 绑定创建时的数据库凭据代际；CreateSessionOptions.expectedCredentialVersion 仅供已验证策略传入，旧代拒绝。省略它的受信低层 create 仍读取真实、激活且未到期的本地用户并绑定当前代，不能伪造缺少数据库记录的身份。
 

@@ -1,6 +1,6 @@
 ---
 name: hai-iam
-description: "使用 @h-ai/iam 接入登录、注册、会话、OTP、LDAP、API Key 或 RBAC。"
+description: "使用 @h-ai/iam 接入登录、注册、会话、OTP、LDAP、OAuth2、API Key 或 RBAC。"
 ---
 
 # hai-iam
@@ -9,9 +9,11 @@ description: "使用 @h-ai/iam 接入登录、注册、会话、OTP、LDAP、API
 
 | 任务 | 参考 |
 | --- | --- |
-| 配置登录、注册、密码、OTP 或 LDAP | [初始化与配置](reference.md#使用步骤)、[认证 API](reference.md#认证--iamauth) |
+| 配置登录、注册、密码、OTP 及 LDAP、OAuth2 | [初始化与配置](reference.md#使用步骤)、[认证 API](reference.md#认证--iamauth) |
 | 刷新、登出、终端上限和共享会话 | [会话 API](reference.md#会话管理--iamsession)、[分布式安全](reference.md#分布式安全与边界) |
 | 管理用户、角色权限、再认证与一次性票据 | [IAM API](reference.md#核心-api) |
 | Serv/Kit HTTP 与登录页面 | [HTTP 契约](reference.md#http-api-契约)、[认证页面配置](reference.md#配置驱动认证页面) |
+
+LDAP 与 OAuth2 的凭证按 [服务凭证](../hai-credential/SKILL.md) 配置，按 [外部登录](reference.md#外部登录) 区分绑定和会话。
 
 认证和权限结果先判断 `success`。登出区分本地凭据清理与服务端撤销，失败时按原令牌安全重试。验证跨实例会话、过期/重放、未授权资源、通知结果和密码修改后的失效。

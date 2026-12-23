@@ -112,6 +112,8 @@ Serv/Kit 对已经验证绑定、签名和 MAC 但超过时窗的请求返回加
 
 ## 配置驱动认证页面
 
-初始化时提供 `auth: {}` 启用默认 Cookie 适配器，或显式选择安全适配器。 `apiClient.createAuthActions(client)` 绑定该实例的标准 IAM 路由，然后可把动作交给 `AuthPanel` 或自定义表单。页面先通过 `publicConfig()` 取得允许的登录方式，再发起登录或注册；成功时动作已提交本地凭据。登录输入使用 `identifier` 和 `password`，`method` 默认为 `password`，也可为 `ldap`、`email` 或 `sms`。验证码模式传 `code`，类型所需的 `password` 可填空字符串。需要交互挑战时先按用途调用 `createCaptcha({ operation })`，再提交求解所得的 `captcha`。敏感操作通过 `reauthenticate(password, operation)` 取得 `data.ticket`。
+初始化时提供 `auth: {}` 启用默认 Cookie 适配器，或显式选择安全适配器。 `apiClient.createAuthActions(client)` 绑定该实例的标准 IAM 路由，然后可把动作交给 `AuthPanel` 或自定义表单。页面先通过 `publicConfig()` 取得允许的登录方式，再发起登录或注册；取得完整会话时动作已提交本地凭据。登录输入使用 `identifier` 和 `password`，`method` 默认为 `password`，也可为 `ldap`、`email` 或 `sms`。验证码模式传 `code`，类型所需的 `password` 可填空字符串。需要交互挑战时先按用途调用 `createCaptcha({ operation })`，再提交求解所得的 `captcha`。敏感操作通过 `reauthenticate(password, operation)` 取得 `data.ticket`。
+
+LDAP 登录用 `actions.login({ method: 'ldap', providerId, identifier, password })`。OAuth2 用 `actions.startOAuth2({ providerId })` 发起授权，回调时用 `actions.loginWithOAuth2` 提交 `code`、`state`、`verifier` 和可选的 `iss`。若返回 `bindingRequired`，用 `actions.bindExternal({ ticket, password })` 提交单次票据和原账号密码。
 
 用 `client.iam.auth.currentUser()` 的 `roles` 和 `permissions` 控制页面显示。Serv 或 Kit 在每次请求按已验证的身份核对路由权限及目标资源。业务调用的 401 需要结合错误码判断会话或再次验证状态，403 提示权限不足并保留登录状态。对敏感操作把用途票据传给该次调用的 `context.reauthentication`。自定义业务继续使用与宿主共享的路由树，例如 `client.reports.exports.create({ reportId, format: 'pdf' })`。此名称和参数取决于应用的契约。

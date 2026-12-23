@@ -63,6 +63,7 @@ it.each([
     'db',
     'cache',
     'iam',
+    'credential',
     'storage',
     'audit',
     'reach',
@@ -80,7 +81,8 @@ it.each([
     'HAI_AI_LLM_APIKEY',
     'HAI_VECDB_TYPE',
     'HAI_PAYMENT_WECHAT_APPID',
-    'HAI_IAM_LDAP_URL',
+    'HAI_IAM_EXTERNALPROVIDERS',
+    'HAI_CREDENTIAL_KEYS',
     'HAI_KIT_TRANSPORT_KEYEXCHANGEPATH',
     'HAI_SERV_HTTP_APIPREFIX',
   ])

@@ -60,7 +60,7 @@ async function expectProfiles(envRoot: string, configRoot: string): Promise<void
 }
 
 describe('generated environment profiles', () => {
-  it.each(['admin', 'api', 'fullstack'] as const)('%s 克隆公共开发与测试文件后可读取独立密钥环，生产密钥只在私有文件', async (appType) => {
+  it.each(['admin', 'h5', 'api', 'fullstack'] as const)('%s 克隆公共开发与测试文件后可读取独立密钥环，生产密钥只在私有文件', async (appType) => {
     const root = await fixture()
     const name = `public-ring-${appType}`
     await createProject({
@@ -78,6 +78,21 @@ describe('generated environment profiles', () => {
     const envRoot = appType === 'api'
       ? path.join(root, name, 'apps', `${name}-serv`)
       : path.join(root, name)
+    // 传输密钥和凭证库密钥用途不同。后者由部署者持久化，生成项目不得自动填入密钥。
+    const service = appType === 'fullstack'
+      ? path.join(root, name, 'packages', `${name}-serv`)
+      : envRoot
+    vi.stubEnv('HAI_CREDENTIAL_ACTIVEKEYID', undefined)
+    vi.stubEnv('HAI_CREDENTIAL_KEYS', undefined)
+    const ring = loadConfigText('credential', await readFile(path.join(service, 'config/_credential.yml'), 'utf8'))
+    expect(ring).toEqual({ activeKeyId: 'v1', keys: {} })
+    const skill = await readFile(path.join(root, name, '.agents/skills/hai-credential/SKILL.md'), 'utf8')
+    expect(skill).toContain('credential.list(')
+    expect(skill).toContain('HAI_CREDENTIAL_KEYS')
+    const readme = await readFile(path.join(root, name, 'README.md'), 'utf8')
+    expect(readme).toContain('.agents/skills/hai-credential/SKILL.md')
+    expect(readme).toContain('HAI_CREDENTIAL_KEYS')
+    expect(readme).toContain('key_id')
     const clone = path.join(root, 'public-clone')
     await mkdir(clone)
     for (const file of [
@@ -85,8 +100,11 @@ describe('generated environment profiles', () => {
       '.env.dev',
       '.env.test',
       '.env.prod',
-    ])
-      await copyFile(path.join(envRoot, file), path.join(clone, file))
+    ]) {
+      const filePath = path.join(envRoot, file)
+      expect(parseEnv(await readFile(filePath, 'utf8')).HAI_CREDENTIAL_KEYS).toBeUndefined()
+      await copyFile(filePath, path.join(clone, file))
+    }
     vi.stubEnv('HAI_CRYPTO_TRANSPORT_SERVERKEYRING', undefined)
     const rings: string[] = []
     for (const mode of ['dev', 'test']) {

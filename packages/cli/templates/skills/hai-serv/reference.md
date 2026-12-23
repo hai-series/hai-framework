@@ -896,6 +896,8 @@ route 实现器内置以下错误：
 
 ## httpOnly Cookie 认证
 
+`serv.createIamProcedures({ iam })` 在 `/auth/login` 下提供 `ldap`、`oauth2/start`、`oauth2/callback` 和 `bind`。浏览器回调指向应用登录页。待绑定时返回 `ticket` 等挑战字段，收到完整会话后再更新刷新 Cookie。
+
 将 refresh token 存储在 `HttpOnly` cookie 中，避免 XSS 风险（浏览器 JS 无法读取）。
 
 先区分两个 token：

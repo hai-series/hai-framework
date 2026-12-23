@@ -46,6 +46,8 @@ export const handle: Handle = kit.createHandle({
 
 将 `kit.auth.createApi(iam)` 的登录和注册处理器导出到应用路由。登录成功应设置会话 Cookie，匿名访问 `/api/auth/me` 应返回 401。
 
+通过 `kit.auth.createApi(iam)` 在 `/api/auth/login` 下挂载 `ldap`、`oauth2/start`、`oauth2/callback` 和 `bind`，用 `kit.auth.publicPaths` 配置匿名路径。OAuth2 回调地址指向 `AuthPanel` 登录页。待绑定时保持匿名，收到完整会话后再写入 Cookie。
+
 <a id="rate-limit-example"></a>
 
 #### 验证固定窗口限流

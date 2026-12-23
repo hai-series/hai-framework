@@ -447,6 +447,8 @@ export async function createProject(options: CreateProjectOptions): Promise<void
         enabledConfigs.add('serv')
       else if (!context.isSvelteOnlyApp)
         enabledConfigs.add('kit')
+      if (enabledConfigs.has('iam'))
+        enabledConfigs.add('credential')
       for (const configKey of [
         'core',
         'serv',
@@ -454,6 +456,7 @@ export async function createProject(options: CreateProjectOptions): Promise<void
         'db',
         'cache',
         'iam',
+        'credential',
         'storage',
         'audit',
         'reach',
@@ -1410,7 +1413,11 @@ function generateEnvironmentReadme(pm: 'pnpm' | 'npm' | 'yarn', appType: AppType
 ${appType === 'mobile-app'
   ? '移动端只读取客户端所需的公开配置。将服务端凭据保留在 API 工程的私有环境中。'
   : '配置目录提供未启用模块的注释示例。接入新模块时，安装依赖、启用所需配置，再实现初始化、反序关闭和业务调用。生产环境按已启用模块接入共享服务，连接凭据通过私有环境注入。'}
-
+${appType !== 'mobile-app' && TEMPLATE_FEATURES[appType].includes('iam')
+  ? `
+接入 [LDAP 或 OAuth2](.agents/skills/hai-iam/reference.md#外部登录) 时，可在服务端 \`_iam.yml\` 中用 \`credentialRef\` 引用已授权的[服务凭证](.agents/skills/hai-credential/SKILL.md)。例如在 \`_credential.yml\` 保留 \`activeKeyId: v1\`，通过私有环境变量 \`HAI_CREDENTIAL_KEYS\` 提供密钥映射。保存凭证时用 \`keys.v1\` 加密，读取时按版本记录的 \`key_id\` 取密钥解密。直接管理凭证时在服务端项目安装 \`@h-ai/credential\`。移除旧密钥前，先用 \`credential.keyUsage()\` 统计各编号的引用，再按[重加密示例](.agents/skills/hai-credential/SKILL.md#更换凭证库加密密钥)处理历史版本并复查引用。
+`
+  : ''}
 | 用途 | 命令 |
 | --- | --- |
 | 开发启动 | \`${getRunCommand(pm, 'dev')}\` |
@@ -1695,7 +1702,7 @@ Web、App 和 Desktop 共用 [管理界面](packages/${name}-shared/README.md)�
 
 ### 配置扩展
 
-服务端 \`packages/${name}-serv/config/\` 始终保留 core、serv、kit、db、cache、iam、storage、audit、reach、ai、vecdb、payment、scheduler、feedback 共 14 份 YAML；构建部署配置统一位于项目根 hai.json。只安装管理后台实际使用的模块；已用模块保留工作默认值，未启用模块整份注释，可选字段和替代 Provider 按块注释；根 \`.env.example\` 也保留未启用模块的凭据示例。新增功能时安装依赖并接入初始化、关闭及业务代码。Reach 默认为开发控制台通知，feedback 使用 email 别名；生产按 \`_reach.yml\` 注释替换为 SMTP、短信或 API Provider，并保持名称唯一。
+服务端 \`packages/${name}-serv/config/\` 始终保留 core、serv、kit、db、cache、iam、credential、storage、audit、reach、ai、vecdb、payment、scheduler、feedback 共 15 份 YAML；构建部署配置统一位于项目根 hai.json。只安装管理后台实际使用的模块；已用模块保留工作默认值，未启用模块整份注释，可选字段和替代 Provider 按块注释；根 \`.env.example\` 也保留未启用模块的凭据示例。新增功能时安装依赖并接入初始化、关闭及业务代码。Reach 默认为开发控制台通知，feedback 使用 email 别名；生产按 \`_reach.yml\` 注释替换为 SMTP、短信或 API Provider，并保持名称唯一。
 
 自动生成的 \`.env\` 包含已启用模块的环境参数；YAML 显式引用相同变量并保留本地回退。编辑环境参数优先修改对应 \`.env\`；未启用模块仍保留注释。
 

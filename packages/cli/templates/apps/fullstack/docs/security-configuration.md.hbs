@@ -6,7 +6,8 @@
 
 | 文件                                                         | 用途                                               |
 | ------------------------------------------------------------ | -------------------------------------------------- |
-| `packages/{{projectName}}-serv/config/_iam.yml`              | 账号、密码、验证码、锁定、敏感操作、登录限制、会话 |
+| `packages/{{projectName}}-serv/config/_iam.yml`              | 账号、密码、外部登录、验证码、锁定、敏感操作、会话 |
+| `packages/{{projectName}}-serv/config/_credential.yml`       | 第三方服务凭证的加密密钥编号和密钥环                |
 | `packages/{{projectName}}-serv/config/_serv.yml`              | 可信代理、访问规则、固定窗口限流和 API 传输加密     |
 | `packages/{{projectName}}-serv/config/_audit.yml`            | 审计采集、脱敏、保留、备份、告警                   |
 | `packages/{{projectName}}-serv/config/_reach.yml`            | 邮件、短信或通知 API 及通知模板                    |
@@ -15,9 +16,11 @@
 | `packages/{{projectName}}-serv/src/server/security-roles.ts` | 本项目的职责角色与权限映射                         |
 | `.env.example`、`.env.dev/.env.test/.env.prod`、`.env.local` | 环境覆盖说明、所选环境配置、本机私有覆盖           |
 
-按功能把下面的配置段合并进已有 YAML，不要整文件覆盖掉登录方式、RBAC、品牌等其他配置。保存后重启服务端；多节点保持一致。客户端刷新页面以重新读取公开认证配置，不在前端放服务端秘密或完整安全策略。
+按功能把下面的配置段合并进已有 YAML，不要整文件覆盖掉登录方式、RBAC、品牌等其他配置。多节点保持一致。`externalProviders` 允许热更新，数据库覆盖同名文件字段。用 `iam.providers.save('staff', { enabled: false })` 可停用文件中定义的入口，调用前先检查管理员权限。此调用会替换整份数据库覆盖。刷新登录页读取公开配置，已签发会话继续按原策略校验。
 
-生成的 YAML 标量通常使用 `${HAI_…:默认值}`；环境覆盖优先于这里的默认值。普通应用加载顺序为进程环境 > `.env.local` > 所选环境文件 > `.env`。例如：
+密钥环变更需要重新初始化服务。将 `HAI_CREDENTIAL_KEYS` 放入服务端私有环境，多节点先共同加载新旧密钥，再切换写入编号。等旧写入结束后，用 `credential.keyUsage()` 统计全库引用，按[重加密步骤](../.agents/skills/hai-credential/SKILL.md#更换凭证库加密密钥)分批处理历史版本，发生 `CONFLICT` 时重新预览。复查旧编号引用为零、读副本已同步并验证连接后再从在线配置移除旧密钥。保留旧备份时，按恢复策略另行保管原密钥。其他配置按各模块要求重启。详见[服务凭证](../.agents/skills/hai-credential/SKILL.md)和[外部登录](../.agents/skills/hai-iam/reference.md#外部登录)。
+
+生成的 YAML 标量通常使用 `${HAI_…:默认值}`；环境覆盖优先于这里的默认值。普通应用加载顺序为进程环境 > `.env.<mode>.local` > `.env.local` > `.env.<mode>` > `.env`。例如：
 
 ```dotenv
 HAI_IAM_SESSION_IDLETIMEOUT=1800

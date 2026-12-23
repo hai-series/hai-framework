@@ -20,6 +20,7 @@ const MODULE_SKILL_MAP: Record<string, string> = {
   'reldb': 'hai-reldb',
   'cache': 'hai-cache',
   'iam': 'hai-iam',
+  'credential': 'hai-credential',
   'storage': 'hai-storage',
   'ai': 'hai-ai',
   'tools': 'hai-tools',
@@ -102,6 +103,7 @@ const PACKAGE_SKILL_MAP: Record<string, string> = {
   '@h-ai/reldb': 'hai-reldb',
   '@h-ai/cache': 'hai-cache',
   '@h-ai/iam': 'hai-iam',
+  '@h-ai/credential': 'hai-credential',
   '@h-ai/storage': 'hai-storage',
   '@h-ai/ai': 'hai-ai',
   '@h-ai/tools': 'hai-tools',
@@ -485,7 +487,9 @@ export async function generateModuleSkillFile(
     return null
   }
 
-  const copiedFiles = await generateProjectAiSupport(projectPath, [skillName], {
+  const copiedFiles = await generateProjectAiSupport(projectPath, skillName === 'hai-iam'
+    ? [skillName, 'hai-credential']
+    : [skillName], {
     overwriteSkills: false,
     overwriteBridgeFiles: false,
   })
@@ -513,6 +517,8 @@ export function resolveSkillNamesForPackages(packageNames: string[]): string[] {
     }
   }
 
+  if (skillNames.includes('hai-iam'))
+    skillNames.push('hai-credential')
   if (skillNames.includes('hai-ui'))
     skillNames.push('hai-ui-design', 'hai-ui-review')
 

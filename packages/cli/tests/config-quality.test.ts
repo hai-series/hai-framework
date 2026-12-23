@@ -34,6 +34,7 @@ it.each([
   'cache',
   'storage',
   'iam',
+  'credential',
   'ai',
   'vecdb',
   'reach',
@@ -68,8 +69,8 @@ it.each([
   [
     'iam',
     [
-      'HAI_IAM_LDAP_URL',
-      'HAI_IAM_LDAP_SEARCHBASE',
+      'externalProviders',
+      'credentialRef',
       'terminalLimits',
       'windows',
     ],
@@ -100,16 +101,29 @@ it('env 示例保留细项和必要开关，不重复列出父 JSON 对象', () 
   expect(content).toContain('HAI_AI_LLM_MODELS_0_PROTOCOL=')
 })
 
-it('启用 LDAP 可选块后，公开 Core 加载入口实际消费环境地址和 DN', () => {
-  const generated = generateConfigFile('iam')
-  const block = generated.slice(generated.indexOf('# ldap:'), generated.indexOf('# API Key 登录'))
-  const yaml = block.replace(/^(\s*)# (?=\s*(?:[A-Z][\w-]*:|-\s))/gim, '$1')
-  vi.stubEnv('HAI_IAM_LDAP_URL', 'ldaps://directory.test:636')
-  vi.stubEnv('HAI_IAM_LDAP_BINDDN', 'cn=app,dc=test')
-  vi.stubEnv('HAI_IAM_LDAP_BINDPASSWORD', 'fixture-only')
-  vi.stubEnv('HAI_IAM_LDAP_SEARCHBASE', 'ou=people,dc=test')
-  const config = IamConfigSchema.parse(loadConfigText('iam', yaml))
-  expect(config.ldap).toMatchObject({ url: 'ldaps://directory.test:636', bindDn: 'cn=app,dc=test', searchBase: 'ou=people,dc=test' })
+it('iAM 配置中的 LDAP 和 OAuth2 示例可以同时启用，默认不启用外部登录', () => {
+  vi.stubEnv('HAI_IAM_EXTERNALPROVIDERS', undefined)
+  const yaml = generateConfigFile('iam')
+  expect(IamConfigSchema.parse(loadConfigText('iam', yaml)).externalProviders).toEqual({})
+  const example = yaml.replace(/externalProviders: \{\}\n((?:# {2}.+\n)+)/, (_, block: string) =>
+    `externalProviders:\n${block.replace(/^#/gm, '')}`)
+  const providers = IamConfigSchema.parse(loadConfigText('iam', example)).externalProviders
+  expect(providers.staff).toMatchObject({ kind: 'ldap', credentialRef: 'staff-bind' })
+  expect(providers.git).toMatchObject({ kind: 'oauth2', credentialRef: 'git-client', scope: 'read_user' })
+})
+
+it('iAM 环境覆盖提供方时只传凭证引用', () => {
+  const directory = {
+    kind: 'ldap',
+    label: 'Staff',
+    url: 'ldaps://directory.test:636',
+    credentialRef: 'staff-bind',
+    searchBase: 'ou=people,dc=test',
+  }
+  vi.stubEnv('HAI_IAM_EXTERNALPROVIDERS', JSON.stringify({ staff: directory }))
+  const config = IamConfigSchema.parse(loadConfigText('iam', generateConfigFile('iam')))
+  expect(config.externalProviders.staff).toMatchObject(directory)
+  expect(generateConfigFile('iam')).not.toContain('bindPassword')
 })
 
 it.each(['common', 'fullstack'])('%s Reach 示例中的实际数组索引与环境入口一致', (template) => {
