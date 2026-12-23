@@ -35,6 +35,8 @@
 - 🤝 合作登记：公开合作申请表单（`/partners`）
 - 🔐 合作管理后台：登录后分页查看、筛选和排序登记记录（`/partners/admin`）
 
+合作留言允许 10 至 3,000 个字符。MySQL 使用 `LONGTEXT` 保存 `partner_leads.message`，已有表请先[备份并扩列](../../docs/usage/getting-started/build.md#stored-text-and-time)。
+
 合作管理列表支持搜索、筛选、排序与分页。查询和按 Enter 提交当前条件，翻页与排序沿用已提交的条件。列表从数据库分页读取，再次查询时立即显示匹配的新登记。记录接口的 `sortBy` 只接受 `created_at`、`company_name`、`contact_name`、`cooperation_type`、`budget_range` 或 `status`，`sortDirection` 可选 `asc` 或 `desc`。
 
 #### 合作管理后台账号
@@ -97,20 +99,25 @@ pnpm --filter corporate-website preview --mode test
 
 配置 `HAI_AI_LLM_APIKEY`（或模型条目的 API Key）才启用 AI；未配置时跳过 AI 与向量连接。启用后顺序为关系库 → 向量库 → AI，向量配置/连接或 AI 初始化失败会中止启动并逆序释放本次创建的资源，保留调用方已有实例；清理失败在下次启动前继续重试。生产 AI 要求共享 PostgreSQL/MySQL 与 Qdrant/pgvector/远端 Chroma，不能使用 SQLite/本地 LanceDB 或临时内存 Store。默认 `.env.prod` 使用 PostgreSQL、Redis 和 Qdrant；启动前配置服务端连接及私有 Key。
 
+默认模型服务地址由 `config/_ai.yml` 提供，使用 `https://api.openai.com/v1` 时只需私有注入 `HAI_AI_LLM_APIKEY`。使用自建服务时，在 `apps/corporate-website/.env.dev.local` 将 `HAI_AI_LLM_BASEURL` 设为实际地址（例如 `https://model.example.com/v1`），同时使用该服务的密钥和模型名。重启 `pnpm --filter corporate-website dev` 后生效。要恢复默认地址，删除该变量。空字符串会导致地址校验失败。
+
 - `HAI_VECDB_TYPE`：开发默认 `lancedb`，生产默认 `qdrant`。
 - `HAI_VECDB_PATH`：开发 LanceDB 目录，默认 `./data/vecdb`。
 - `HAI_VECDB_URL`：共享向量服务地址（Qdrant 示例 `http://qdrant:6333`）。
 - `HAI_VECDB_APIKEY`：向量服务私有凭据，不能使用 PUBLIC_/VITE_ 前缀。
 
-| 变量名                  | 说明                                     | 默认值                        |
-| ----------------------- | ---------------------------------------- | ----------------------------- |
-| `HAI_DB_TYPE`           | 数据库类型                               | `sqlite`                      |
-| `HAI_DB_DATABASE`       | 数据库路径/地址                          | `./data/corporate-website.db` |
-| `HAI_CACHE_TYPE`        | 缓存类型                                 | `memory`                      |
-| `HAI_STORAGE_TYPE`      | 存储类型                                 | `local`                       |
-| `HAI_PARTNER_USERNAME`  | 合作管理后台用户名                       | `partner-admin`               |
-| `HAI_PARTNER_PASSWORD`  | 合作管理后台密码                         | 开发见 `.env.dev`，生产必填   |
-| `HAI_CONTACT_RECIPIENT` | 联系表单邮件接收地址（未配置则跳过发送） | _（无）_                      |
+| 变量名                          | 说明                                           | 默认值                          |
+| ------------------------------- | ---------------------------------------------- | ------------------------------- |
+| `HAI_DB_TYPE`                   | 数据库类型                                     | `sqlite`                        |
+| `HAI_DB_DATABASE`               | 数据库路径/地址                                | `./data/corporate-website.db`   |
+| `HAI_CACHE_TYPE`                | 缓存类型                                       | `memory`                        |
+| `HAI_STORAGE_TYPE`              | 存储类型                                       | `local`                         |
+| `HAI_PARTNER_USERNAME`          | 合作管理后台用户名                             | `partner-admin`                 |
+| `HAI_PARTNER_PASSWORD`          | 合作管理后台密码                               | 开发见 `.env.dev`，生产必填     |
+| `HAI_PARTNER_SESSIONTTLSECONDS` | 后台会话有效期，600 至 86,400 秒               | 14,400 秒                       |
+| `HAI_AI_LLM_APIKEY`             | 客服模型的服务端凭据                           | 未设置时跳过默认模型初始化      |
+| `HAI_AI_LLM_BASEURL`            | 客服模型服务地址，使用自有服务时与密钥一起设置 | 见 `config/_ai.yml`，不能填空串 |
+| `HAI_CONTACT_RECIPIENT`         | 联系表单邮件接收地址（未配置则跳过发送）       | _（无）_                        |
 
 ### 🌍 国际化 (i18n)
 

@@ -1,14 +1,46 @@
 /** 环境示例的默认值必须匹配消费者公开 schema，而不是复用子 schema 的独立默认值。 */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { KnowledgeConfigSchema } from '@h-ai/ai'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import { AIConfigSchema, KnowledgeConfigSchema } from '@h-ai/ai'
+import { core } from '@h-ai/core'
 import { ChunkOptionsSchema } from '@h-ai/datapipe'
 import { IamConfigSchema } from '@h-ai/iam'
 import { KitConfigSchema } from '@h-ai/kit'
 import { ServConfigSchema } from '@h-ai/serv'
-import { it } from 'vitest'
+import { it, vi } from 'vitest'
 
-it('aI Knowledge 的父级默认覆盖 datapipe 默认，环境目录与实际解析一致', async () => {
+it('企业站使用公开配置时只填模型密钥即可解析，私有服务地址仍优先', async () => {
+  const app = new URL('../../apps/corporate-website/', import.meta.url)
+  const defaults = core.config.parseEnv(await readFile(new URL('.env', app), 'utf8'))
+  const yaml = fileURLToPath(new URL('config/_ai.yml', app))
+  try {
+    // 仅使用公共文件和本用例的输入，避免本机环境遮住空地址。
+    for (const name of new Set([
+      ...Object.keys(process.env),
+      ...Object.keys(defaults),
+    ])) {
+      if (name === 'HAI_AI' || name.startsWith('HAI_AI_'))
+        vi.stubEnv(name, defaults[name])
+    }
+    vi.stubEnv('HAI_AI_LLM_APIKEY', 'fixture-only')
+    const basic = core.config.load('ai', yaml, AIConfigSchema)
+    assert.ok(basic.success)
+    assert.equal(basic.data.llm.baseUrl, 'https://api.openai.com/v1')
+
+    vi.stubEnv('HAI_AI_LLM_BASEURL', 'https://model.example.com/v1')
+    const custom = core.config.load('ai', yaml, AIConfigSchema)
+    assert.ok(custom.success)
+    assert.equal(custom.data.llm.baseUrl, 'https://model.example.com/v1')
+  }
+  finally {
+    core.config.clear('ai')
+    vi.unstubAllEnvs()
+  }
+})
+
+it('知识库分块采用 AI 父级默认值，环境目录与实际解析一致', async () => {
   const catalog = JSON.parse(await readFile(new URL('../../packages/cli/src/commands/cli-config-catalog.json', import.meta.url), 'utf8'))
   const standalone = ChunkOptionsSchema.parse({ mode: 'paragraph' })
   const consumed = KnowledgeConfigSchema.parse({}).chunkOptions
