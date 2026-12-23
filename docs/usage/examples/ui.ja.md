@@ -1130,32 +1130,49 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 #### TableToolbar
 
-`FilterBar` と同様に `filterSummary` と `resultCount` を指定します。`selectedCount` が正の場合、検索フォーム外に全ページの選択件数、`batchActions`、任意の `onclearselection` を表示します。実行前にアプリで権限、状態、対象範囲を確認します。
+次のページへ移動し、条件で `postgresql` を選び、`reports` と入力して Enter を押します。先頭に戻り `reports` と `reports-backup` が表示されます。リセットするとサンプル 5 件に戻ります。
 
-表の検索と開閉可能な絞り込みをまとめます。`searchValue` の変更は下書きに反映され、Enter または検索ボタンを押すと `onsearch` が呼ばれます。
+架空の ID を使います。`searchValue` と `filterValues` は下書きで、`onsearch` で確定して `resultCount` を更新します。実際の検索は [credential.list](../function/credential.ja.md#list) に条件を渡し、返された `items` を直接表示します。適用条件は `filterSummary`、ページをまたぐ選択数は `selectedCount`、一括操作は `batchActions`、選択解除は `onclearselection` で扱います。送信前に権限、状態、範囲を確認します。
 
-![TableToolbar プレビュー](../images/ui-component-tabletoolbar.png)
+![TableToolbar プレビュー](../images/ui-component-tabletoolbar.ja.png)
 
 ```svelte
 <script lang='ts'>
-  import { TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination, TableToolbar } from '@h-ai/ui'
 
-  let searchValue = $state('ORD-42')
-  let filterValues = $state<Record<string, unknown>>({ status: 'packed' })
-  let query = $state('')
+  const rows = [
+    { id: 'office', service: 'ldap' },
+    { id: 'reports', service: 'postgresql' },
+    { id: 'reports-backup', service: 'postgresql' },
+    { id: 'reports-ci', service: 'gitlab' },
+    { id: 'staff', service: 'ldap' },
+  ]
+  const columns = [{ key: 'id', label: '認証情報 ID' }, { key: 'service', label: 'サービス' }]
   const filterFields = [{
-    id: 'status', label: 'Status', type: 'select',
-    options: [{ value: 'packed', label: 'Packed' }, { value: 'shipped', label: 'Shipped' }],
+    id: 'service', type: 'select', label: 'サービス',
+    options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
-  function submitQuery(text: string) {
-    query = `${text} / ${String(filterValues.status ?? 'all')}`
+  const pageSize = 2
+  let page = $state(1)
+  let searchValue = $state('')
+  let filterValues = $state<Record<string, unknown>>({})
+  let results = $state(rows)
+  function submit(text: string) {
+    const keyword = text.trim().toLowerCase()
+    const service = filterValues.service
+    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    page = 1
+  }
+  function reset() {
+    results = rows
+    page = 1
   }
 </script>
 
-<TableToolbar bind:searchValue bind:filterValues expanded
-  searchPlaceholder='Search orders' searchLabel='Search'
-  {filterFields} onsearch={submitQuery} />
-{#if query}<p class='mt-3 text-sm'>Query: {query}</p>{/if}
+<TableToolbar bind:searchValue bind:filterValues {filterFields} searchPlaceholder='認証情報 ID を検索'
+              resultCount={results.length} onsearch={submit} onclearfilters={reset} />
+<DataTable {columns} keyField='id' data={results.slice((page - 1) * pageSize, page * pageSize)} density='compact' />
+<Pagination {page} {pageSize} total={results.length} size='xs' showTotal={false} onchange={next => page = next} />
 ```
 
 <a id="component-tabs"></a>
@@ -1586,6 +1603,8 @@ header、children、footer を個別に置き換え、mobile でアプリ用の�
 #### AuthPanel
 
 IAM の公開エンドポイントから取得した `publicConfig` と、Kit または API クライアントが作成した `actions` を使って、ログイン・登録・パスワード復旧を切り替えます。
+
+[操作例](https://framework.hai-infra.com/ui/ja/auth-panel/)で「組織アカウント」を選び、「社員ディレクトリ」から「取引先ディレクトリ」に切り替えます。`alex` と架空のパスワードを入力すると連携の確認画面が表示されます。キャンセルすると入力が消え、ログイン画面に戻ります。もう一度試して連携を確定すると、操作履歴に `bindExternal`、続いて `onauthenticated` が記録されます。ローカルのデモなので実際のパスワードは入力しないでください。
 
 ![AuthPanel プレビュー](../images/ui-component-authpanel.png)
 

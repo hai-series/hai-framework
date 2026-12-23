@@ -33,6 +33,7 @@ pnpm add @h-ai/ui
 | フォームの値をバインド | `Input` | [使い方](../../docs/usage/function/ui.ja.md#forms) |
 | 並べ替えと列の設定を保存 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#tables) |
 | 初回検索で並べ替えを復元し、列設定を保って解除 | `ui.readTableSort`, `ui.clearTableSort` | [使い方](../../docs/usage/function/ui.ja.md#table-sort-storage) |
+| 外部ログイン方式の選択とアカウント連携 | `AuthPanel` | [使い方](../../docs/usage/function/ui.ja.md#external-login) |
 | 管理画面の指標、権限と監査ログを組み合わせる | `MetricCard`, `TreeView`, `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#admin-workflows) |
 | ページをまたぐ選択と一括操作 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-selection) |
 | 一覧と詳細 | `MasterDetail` | [使い方](https://framework.hai-infra.com/ui/ja/master-detail/) |

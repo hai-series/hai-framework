@@ -167,6 +167,18 @@ export function exampleValues(name: string): Values {
     },
     SettingsModal: { open: false, currentTheme: 'light' },
     FilterBar: { activeCount: 1 },
+    TableToolbar: {
+      searchable: true,
+      searchPlaceholder: m.ui_credential_search(),
+      filterFields: [
+        {
+          id: 'service',
+          type: 'select',
+          label: m.ui_credential_service(),
+          options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
+        },
+      ],
+    },
     AuthShell: {
       title: m.ui_welcome(),
       variant: 'split',
@@ -175,7 +187,22 @@ export function exampleValues(name: string): Values {
       class: 'min-h-96',
     },
     AuthPanel: {
-      config: demoConfig,
+      config: {
+        ...demoConfig,
+        login: { ...demoConfig.login, ldap: true },
+        externalProviders: [
+          {
+            id: 'staff',
+            kind: 'ldap',
+            label: m.ui_directory_staff(),
+          },
+          {
+            id: 'partners',
+            kind: 'ldap',
+            label: m.ui_directory_partners(),
+          },
+        ],
+      },
       embedded: true,
       initialMode: 'login',
     },

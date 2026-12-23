@@ -1130,32 +1130,49 @@ Show checkout progress. `current=1` starts at the second step, and `onchange` re
 
 #### TableToolbar
 
-Pass `filterSummary` and `resultCount` as for `FilterBar`. A positive `selectedCount` shows the cross-page count, `batchActions` and optional `onclearselection` outside the query form. Check permissions, state and scope in the host before submitting.
+Go to the next page, select `postgresql` in the filters, enter `reports` and press Enter. Page one now shows `reports` and `reports-backup`. Reset restores all five sample records.
 
-Group table search and collapsible filters in one toolbar. Changes to `searchValue` stay in the draft until Enter or the search button calls `onsearch`.
+These IDs are fictional. Changes to `searchValue` and `filterValues` remain drafts until `onsearch` updates `resultCount`. In production, pass the filters to [credential.list](../function/credential.en.md#list) and display the returned `items` directly. Use `filterSummary` for applied criteria, `selectedCount` for cross-page selections, `batchActions` for bulk operations and `onclearselection` to clear selection. The host checks permissions, state and scope before submitting.
 
-![TableToolbar Preview](../images/ui-component-tabletoolbar.png)
+![TableToolbar Preview](../images/ui-component-tabletoolbar.en.png)
 
 ```svelte
 <script lang='ts'>
-  import { TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination, TableToolbar } from '@h-ai/ui'
 
-  let searchValue = $state('ORD-42')
-  let filterValues = $state<Record<string, unknown>>({ status: 'packed' })
-  let query = $state('')
+  const rows = [
+    { id: 'office', service: 'ldap' },
+    { id: 'reports', service: 'postgresql' },
+    { id: 'reports-backup', service: 'postgresql' },
+    { id: 'reports-ci', service: 'gitlab' },
+    { id: 'staff', service: 'ldap' },
+  ]
+  const columns = [{ key: 'id', label: 'Credential ID' }, { key: 'service', label: 'Service' }]
   const filterFields = [{
-    id: 'status', label: 'Status', type: 'select',
-    options: [{ value: 'packed', label: 'Packed' }, { value: 'shipped', label: 'Shipped' }],
+    id: 'service', type: 'select', label: 'Service',
+    options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
-  function submitQuery(text: string) {
-    query = `${text} / ${String(filterValues.status ?? 'all')}`
+  const pageSize = 2
+  let page = $state(1)
+  let searchValue = $state('')
+  let filterValues = $state<Record<string, unknown>>({})
+  let results = $state(rows)
+  function submit(text: string) {
+    const keyword = text.trim().toLowerCase()
+    const service = filterValues.service
+    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    page = 1
+  }
+  function reset() {
+    results = rows
+    page = 1
   }
 </script>
 
-<TableToolbar bind:searchValue bind:filterValues expanded
-  searchPlaceholder='Search orders' searchLabel='Search'
-  {filterFields} onsearch={submitQuery} />
-{#if query}<p class='mt-3 text-sm'>Query: {query}</p>{/if}
+<TableToolbar bind:searchValue bind:filterValues {filterFields} searchPlaceholder='Search credential IDs'
+              resultCount={results.length} onsearch={submit} onclearfilters={reset} />
+<DataTable {columns} keyField='id' data={results.slice((page - 1) * pageSize, page * pageSize)} density='compact' />
+<Pagination {page} {pageSize} total={results.length} size='xs' showTotal={false} onchange={next => page = next} />
 ```
 
 <a id="component-tabs"></a>
@@ -1586,6 +1603,8 @@ Use this layout in a container with a bounded height to keep the title and actio
 #### AuthPanel
 
 Switch between sign-in, registration, and recovery using `publicConfig` from the IAM public endpoint and `actions` created by Kit or the API client.
+
+In the [interactive example](https://framework.hai-infra.com/ui/en/auth-panel/), choose Organization and switch from Staff directory to Partner directory. Enter `alex` and a fictional password to see the linking prompt. Cancel to clear the input and return to sign-in. Repeat and confirm to see `bindExternal` followed by `onauthenticated` in the event log. The demo runs locally. Use fictional credentials only.
 
 ![AuthPanel Preview](../images/ui-component-authpanel.png)
 

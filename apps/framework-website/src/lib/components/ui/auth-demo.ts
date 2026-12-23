@@ -30,7 +30,14 @@ export function demoActions(report: (event: string) => void): AuthPanelActions {
     return core.ok(undefined)
   }
   return {
-    login: action('login'),
+    async login({ method, providerId, identifier }) {
+      report('login')
+      // 只有合作方目录的 alex 与本地账号同名。固定示例票据仅在预览内使用。
+      if (method === 'ldap' && providerId === 'partners' && identifier === 'alex')
+        return core.ok({ bindingRequired: true, username: 'alex', ticket: 'demo' })
+      return core.ok(undefined)
+    },
+    bindExternal: action('bindExternal'),
     register: action('register'),
     sendOtp: action('sendOtp'),
     requestPasswordReset: action('requestPasswordReset'),

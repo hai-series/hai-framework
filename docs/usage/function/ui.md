@@ -202,6 +202,12 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 | `ui.isCronExpressionValid(expression)` | 检查 Cron 语法 | `expression` 为待校验字符串。 | `boolean`，业务字段可另外约束为五段 | `ui.isCronExpressionValid('0 10 * * *')` |
 | `CRON_BUILDER_WEEKDAY_ORDER` | 读取编辑器的星期顺序 | 无参数。 | 周一到周日的数字字符串列表，周日为 `'0'` | `[...CRON_BUILDER_WEEKDAY_ORDER]` |
 
+#### 场景：展示分批任务的进度
+
+打开 [Progress 交互示例](https://framework.hai-infra.com/ui/progress/)，选择「预览重加密」并确认。示例在浏览器中模拟 230 个版本，分 100、100、30 个提交。首批完成时将 `value` 设为 100，`max` 设为 230，`showLabel` 显示 43%。可以停止、重新预览或重置演示。
+
+实际接入[凭证管理页](credential.md#console-keys)时，`max` 取本次确认的版本数，`value` 累加成功批次返回的 `processed`。请求中断时重新查询剩余量。
+
 <a id="choice-options"></a>
 
 #### 选择项字段
@@ -845,6 +851,16 @@ const accepted = await ui.messageBox.confirm({
 | `ui.createSensitiveActions(options)` | 敏感操作确认 | `options` 提供处理二次验证的 `reauthenticate` 和可选的 `publicConfig`，后者读取公开安全策略。 | `SensitiveActions: configure/authorize/submit/cancel` | `ui.createSensitiveActions(actions)` |
 | `ui.createSessionRecovery()` | 原地恢复会话 | `none; configure public config and current user afterward` | `SessionRecovery controller` | `ui.createSessionRecovery()` |
 
+<a id="external-login"></a>
+
+只启用 OAuth2 时也会显示登录失败提示。混合登录时由登录表单统一提示。可在 [AuthPanel 交互示例](https://framework.hai-infra.com/ui/auth-panel/)中用虚构账号试用选目录、绑定与取消。
+
+#### 场景：在登录面板选择公司目录或 GitLab
+
+将 [IAM 公开配置](../data/iam.md#response-public-config)和 [API Client 认证动作](api-client.md#auth-actions)传给 `AuthPanel`。面板从 `config.externalProviders` 读取名称和 ID。选择公司目录时，`actions.login` 收到 `method: 'ldap'` 和所选的 `providerId`。点击 GitLab 时，`actions.startOAuth2` 返回跳转地址，面板在当前标签页暂存校验值。回调页读取并清除校验值，再调用 `actions.loginWithOAuth2`。
+
+若收到 `bindingRequired`，面板显示同名账号的本地密码输入框。提交时由 `actions.bindExternal` 完成验证，成功后再触发登录回调。 [外部登录和同名绑定](iam.md#external-login)
+
 #### 场景：把公开策略和认证动作接入页面
 
 下文给出实际输入及页面变化。表格中的数据和回调由应用按公开 Props 提供；组件不会隐式加载业务数据。
@@ -878,7 +894,7 @@ agreements:
   # privacyPolicyUrl: https://example.com/privacy
 ```
 
-AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。
+AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。
 
 认证错误统一使用 `ui.authErrorMessage(error)`（从 `@h-ai/ui/components/scenes/iam/index` 导入）：按公开错误码显示当前 UI 语言，凭据错误统一为“用户名或密码不正确”，未知错误及服务异常不显示原文，保留有效 `traceId`。AuthPanel、验证码发送、敏感操作确认与 fullstack 改密共用此映射。首次改密、密码过期、当前密码复用（`hai:iam:034`）和会话上限各有操作指引；操作成功和错误均使用统一 Toast。确认密码与服务端一样逐字符比较，不归一化 Unicode 或裁剪空白，输入不一致时由 Toast 提示，并保留字段关联。Kit 和 API Client 确认的时间窗口错误会在认证提示中显示服务器 UTC 时间及校时建议。
 

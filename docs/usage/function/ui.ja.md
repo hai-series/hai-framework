@@ -175,6 +175,12 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 | `ui.isCronExpressionValid(expression)` | Cron 構文を検証 | `expression` に検証する文字列を渡します。ホストはフィールド数を制限できます。 | `boolean` | `ui.isCronExpressionValid('0 10 * * *')` |
 | `CRON_BUILDER_WEEKDAY_ORDER` | 曜日の並びを取得 | 引数なし。 | 月曜から日曜の数字文字列。日曜は `'0'` | `[...CRON_BUILDER_WEEKDAY_ORDER]` |
 
+#### 利用例：バッチの進捗を表示する
+
+[Progress のデモ](https://framework.hai-infra.com/ui/ja/progress/)で再暗号化をプレビューし、確定します。デモでは、ブラウザ内で 230 件の版を 100 件、100 件、30 件に分けて処理します。最初の確定後は `value` が 100、`max` が 230 になり、`showLabel` で 43% と表示されます。停止、再プレビュー、リセットも試せます。
+
+[認証情報の管理画面](credential.ja.md#console-keys)では、確定時の対象件数を `max` に設定し、成功した各バッチの `processed` を `value` に加算します。通信が中断した場合は残り件数を再取得します。
+
 <a id="choice-options"></a>
 
 #### 選択肢のフィールド
@@ -731,6 +737,16 @@ const accepted = await ui.messageBox.confirm({
 | `ui.usePermission()` | 現在の権限コンテキストを取得 | `none; component initialization only` | `PermissionContext with hasPerm/hasAnyPerm/hasAllPerms` | `ui.usePermission()` |
 | `ui.createSensitiveActions(options)` | 指定した重要操作の再認証を要求 | `options` には追加認証を行う `reauthenticate` と、公開ポリシーを読み取る任意の `publicConfig` を渡します。 | `SensitiveActions: configure/authorize/submit/cancel` | `ui.createSensitiveActions(actions)` |
 | `ui.createSessionRecovery()` | 同じ利用者の再ログインを管理 | `none; configure public config and current user afterward` | `SessionRecovery controller` | `ui.createSessionRecovery()` |
+
+<a id="external-login"></a>
+
+OAuth2 のみでもログイン失敗を通知します。複数方式の場合はログインフォームが通知を担当します。[AuthPanel の操作例](https://framework.hai-infra.com/ui/ja/auth-panel/)で架空のアカウントを使い、ディレクトリの選択、連携、キャンセルを試せます。
+
+#### 利用例：ログイン画面で社内ディレクトリまたは GitLab を選ぶ
+
+[IAM 公開設定](../data/iam.ja.md#response-public-config)と [API Client の認証操作](api-client.ja.md#auth-actions)を `AuthPanel` に渡します。`config.externalProviders` から名前と ID を取得します。ディレクトリを選ぶと `actions.login` に `method: 'ldap'` と `providerId` を渡します。GitLab では `actions.startOAuth2` を呼び、検証値を現在のタブに保存して移動します。戻ったら検証値を読み取って削除し、`actions.loginWithOAuth2` を呼びます。
+
+`bindingRequired` が返ると同名アカウントのパスワード入力欄を表示します。`actions.bindExternal` の成功後にログイン完了を通知します。 [外部ログインと同名アカウント連携](iam.ja.md#external-login)
 
 #### 利用例：公開ポリシーと認証処理をページに接続する
 

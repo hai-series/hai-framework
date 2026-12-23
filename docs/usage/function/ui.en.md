@@ -171,6 +171,12 @@ Keep field values in page state and update them through bindings. The applicatio
 | `ui.isCronExpressionValid(expression)` | Check cron syntax | `expression` supplies the string to validate. The host can also require five fields. | `boolean` | `ui.isCronExpressionValid('0 10 * * *')` |
 | `CRON_BUILDER_WEEKDAY_ORDER` | Read the editor weekday order | No arguments. | Numeric strings in Monday-to-Sunday order, with `'0'` for Sunday | `[...CRON_BUILDER_WEEKDAY_ORDER]` |
 
+#### Scenario: Show batch progress
+
+Open the [Progress demo](https://framework.hai-infra.com/ui/en/progress/), preview re-encryption and confirm. The demo runs locally with 230 versions in batches of 100, 100 and 30. After the first batch, `value` is 100 and `max` is 230, so `showLabel` displays 43%. You can stop, preview again or reset the demo.
+
+In the [credentials console](credential.en.md#console-keys), set `max` to the confirmed version count. Add `processed` from each successful batch to `value`. Query the remaining count again after an interrupted request.
+
 <a id="choice-options"></a>
 
 #### Choice fields
@@ -727,6 +733,16 @@ Forms collect credentials and call host authentication actions. Public policy co
 | `ui.usePermission()` | Read the current permission context | `none; component initialization only` | `PermissionContext with hasPerm/hasAnyPerm/hasAllPerms` | `ui.usePermission()` |
 | `ui.createSensitiveActions(options)` | Request proof for one sensitive operation | `options` provides the `reauthenticate` callback for step-up verification and an optional `publicConfig` callback for reading public policy. | `SensitiveActions: configure/authorize/submit/cancel` | `ui.createSensitiveActions(actions)` |
 | `ui.createSessionRecovery()` | Coordinate signing the same user back in | `none; configure public config and current user afterward` | `SessionRecovery controller` | `ui.createSessionRecovery()` |
+
+<a id="external-login"></a>
+
+Sign-in errors remain visible with OAuth2 as the only option. With mixed methods the login form handles the notification. Use the [AuthPanel playground](https://framework.hai-infra.com/ui/en/auth-panel/) to try directory selection, linking and cancellation with a fictional account.
+
+#### Scenario: Choose the company directory or GitLab in the sign-in panel
+
+Pass [public IAM settings](../data/iam.en.md#response-public-config) and [API Client actions](api-client.en.md#auth-actions) to `AuthPanel`. It reads each name and ID from `config.externalProviders`. Choosing the directory sends `method: 'ldap'` and `providerId` to `actions.login`. GitLab starts with `actions.startOAuth2`. The panel saves the verifier in the current tab, redirects, then reads and removes the verifier before calling `actions.loginWithOAuth2`.
+
+When `bindingRequired` is present, the panel asks for the existing account’s local password. It calls `actions.bindExternal` before reporting successful sign-in. [External sign-in and linking](iam.en.md#external-login)
 
 #### Scenario: Connect public policy and authentication actions
 

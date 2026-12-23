@@ -1130,32 +1130,49 @@
 
 #### TableToolbar
 
-透传 `filterSummary` 和 `resultCount`。`selectedCount` 大于零时显示跨页已选数、`batchActions` 和可选的 `onclearselection`。批量操作独立于查询表单。提交前由宿主检查权限、状态及筛选范围。
+点击下一页，在筛选里选择 `postgresql`，输入 `reports` 并按 Enter。结果回到第一页，显示 `reports` 和 `reports-backup`。重置后恢复全部五条演示记录。
 
-集中呈现表格查询和可折叠筛选。修改 `searchValue` 只改变草稿，按 Enter 或点击查询后才调用 `onsearch`。
+这里只用虚构 ID 演示交互。修改 `searchValue` 或 `filterValues` 是草稿，`onsearch` 提交后更新 `resultCount`。生产环境将条件传给 [credential.list](../function/credential.md#list)，直接显示当页 `items`。`filterSummary` 可展示已提交条件，跨页已选数由 `selectedCount` 提供。批量操作放入 `batchActions`，通过 `onclearselection` 清空选择。提交前由宿主检查权限、状态和范围。
 
 ![TableToolbar 示例截图](../images/ui-component-tabletoolbar.png)
 
 ```svelte
 <script lang='ts'>
-  import { TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination, TableToolbar } from '@h-ai/ui'
 
-  let searchValue = $state('ORD-42')
-  let filterValues = $state<Record<string, unknown>>({ status: 'packed' })
-  let query = $state('')
+  const rows = [
+    { id: 'office', service: 'ldap' },
+    { id: 'reports', service: 'postgresql' },
+    { id: 'reports-backup', service: 'postgresql' },
+    { id: 'reports-ci', service: 'gitlab' },
+    { id: 'staff', service: 'ldap' },
+  ]
+  const columns = [{ key: 'id', label: '凭证 ID' }, { key: 'service', label: '服务类型' }]
   const filterFields = [{
-    id: 'status', label: 'Status', type: 'select',
-    options: [{ value: 'packed', label: 'Packed' }, { value: 'shipped', label: 'Shipped' }],
+    id: 'service', type: 'select', label: '服务类型',
+    options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
-  function submitQuery(text: string) {
-    query = `${text} / ${String(filterValues.status ?? 'all')}`
+  const pageSize = 2
+  let page = $state(1)
+  let searchValue = $state('')
+  let filterValues = $state<Record<string, unknown>>({})
+  let results = $state(rows)
+  function submit(text: string) {
+    const keyword = text.trim().toLowerCase()
+    const service = filterValues.service
+    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    page = 1
+  }
+  function reset() {
+    results = rows
+    page = 1
   }
 </script>
 
-<TableToolbar bind:searchValue bind:filterValues expanded
-  searchPlaceholder='Search orders' searchLabel='Search'
-  {filterFields} onsearch={submitQuery} />
-{#if query}<p class='mt-3 text-sm'>Query: {query}</p>{/if}
+<TableToolbar bind:searchValue bind:filterValues {filterFields} searchPlaceholder='搜索凭证 ID'
+              resultCount={results.length} onsearch={submit} onclearfilters={reset} />
+<DataTable {columns} keyField='id' data={results.slice((page - 1) * pageSize, page * pageSize)} density='compact' />
+<Pagination {page} {pageSize} total={results.length} size='xs' showTotal={false} onchange={next => page = next} />
 ```
 
 <a id="component-tabs"></a>
@@ -1586,6 +1603,8 @@
 #### AuthPanel
 
 按 IAM 公开配置切换登录、注册和密码恢复，`publicConfig` 来自公开配置接口，`actions` 由 Kit 或 API client 创建。
+
+在[交互示例](https://framework.hai-infra.com/ui/auth-panel/)选择「企业账号」，将目录从「员工目录」切换为「合作方目录」。输入 `alex` 和任意虚构密码，提交后会出现同名账号确认。取消会清空输入并返回登录页。再次提交并确认绑定，可在操作记录看到 `bindExternal`，随后是 `onauthenticated`。演示只使用本地数据，请勿输入真实密码。
 
 ![AuthPanel 示例截图](../images/ui-component-authpanel.png)
 

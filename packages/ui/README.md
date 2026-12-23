@@ -33,6 +33,7 @@ pnpm add @h-ai/ui
 | 绑定表单字段 | `Input` | [用法](../../docs/usage/function/ui.md#forms) |
 | 排序、调整列并记住表格设置 | `DataTable` | [用法](../../docs/usage/function/ui.md#tables) |
 | 首次查询时恢复排序，重置时保留列布局 | `ui.readTableSort`, `ui.clearTableSort` | [用法](../../docs/usage/function/ui.md#table-sort-storage) |
+| 选择外部登录方式和绑定账号 | `AuthPanel` | [用法](../../docs/usage/function/ui.md#external-login) |
 | 组合后台指标、角色权限和审计阅读 | `MetricCard`, `TreeView`, `LogViewer` | [用法](../../docs/usage/function/ui.md#admin-workflows) |
 | 跨页勾选与批量操作 | `DataTable` | [用法](../../docs/usage/function/ui.md#table-selection) |
 | 主从分栏 | `MasterDetail` | [用法](https://framework.hai-infra.com/ui/master-detail/) |

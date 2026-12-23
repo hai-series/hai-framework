@@ -33,6 +33,7 @@ This module has no standalone runtime configuration file. See [file ownership](.
 | Bind a field | `Input` | [Usage](../../docs/usage/function/ui.en.md#forms) |
 | Sort rows and remember column layouts | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#tables) |
 | Restore the first query’s sort and reset it independently | `ui.readTableSort`, `ui.clearTableSort` | [Usage](../../docs/usage/function/ui.en.md#table-sort-storage) |
+| Choose an external provider and link an account | `AuthPanel` | [Usage](../../docs/usage/function/ui.en.md#external-login) |
 | Combine dashboards, role details and audit logs | `MetricCard`, `TreeView`, `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#admin-workflows) |
 | Select rows across pages | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-selection) |
 | List and detail | `MasterDetail` | [Usage](https://framework.hai-infra.com/ui/en/master-detail/) |

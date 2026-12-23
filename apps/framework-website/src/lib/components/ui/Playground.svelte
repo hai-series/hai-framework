@@ -141,6 +141,7 @@
     {#if /Auth|Login|Register|Password|Recovery|Feedback|Upload/.test(name)}
       <p class='px-5 pb-3 text-sm text-base-content/60'>
         {m.ui_local()}
+        {#if name === 'AuthPanel'}{m.ui_directory_hint()}{/if}
       </p>
     {/if}
     {#if controls.length || text}

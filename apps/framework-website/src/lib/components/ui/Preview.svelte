@@ -10,6 +10,9 @@
   import * as m from '#lib/paraglide/messages.js'
   import { demoActions, demoConfig } from './auth-demo.js'
 
+  import CredentialProgressExample from './CredentialProgressExample.svelte'
+  import CredentialTableExample from './CredentialTableExample.svelte'
+
   const { Demo, ui, name, fields, values, content, update, report }: {
     Demo: Component<Values>
     ui?: typeof import('@h-ai/ui').ui
@@ -201,7 +204,7 @@
       if (field.kind === 'event' && (field.required || /^(?:onclick|onchange|oninput|onselect|onsubmit|onclose|oncancel|onconfirm|onrefresh|onstop|onback|onhome|onopen|onrowclick|onrespond|onPrimaryAction|onsearch|onreset)$/.test(key)))
         props[key] = (value: unknown) => handle(key, value)
     }
-    if (fields.some(field => field.name === 'children'))
+    if (name !== 'TableToolbar' && fields.some(field => field.name === 'children'))
       props.children = block
     if (name === 'MessageBoxDialog') {
       props.item = {
@@ -331,6 +334,10 @@
   {/if}
   {#if name === 'SplitPane'}
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
+  {:else if name === 'Progress'}
+    <CredentialProgressExample {properties} {report} />
+  {:else if name === 'TableToolbar'}
+    <CredentialTableExample {properties} {report} />
   {:else if name !== 'MessageBoxDialog' || visible}
     <Demo {...properties} />
   {/if}
