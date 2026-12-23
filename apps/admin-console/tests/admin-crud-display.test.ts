@@ -51,3 +51,16 @@ it('用户和审计列表按当前语言显示枚举并保留未知值', () => {
   expect(logs.find(col => col.key === 'outcome')?.render?.({ ...log })).toBe(m.audit_denied())
   expect(logs.find(col => col.key === 'severity')?.render?.({ ...log })).toBe(m.audit_critical())
 })
+
+it('认证来源可显示和筛选，不能在新建或编辑用户时指定', () => {
+  const users = createUserCrud([])
+  const column = users.toTableColumns().find(col => col.key === 'authSource')
+  expect(column).toBeDefined()
+  expect(column?.render?.({ authSource: 'local' })).toBe(m.iam_users_source_local())
+  expect(column?.render?.({ authSource: 'ldap' })).toBe('LDAP')
+  expect(users.getFilterFields()).toContainEqual(expect.objectContaining({ id: 'authSource' }))
+  expect([
+    ...users.getCreateFields(),
+    ...users.getEditFields(),
+  ].some(field => field.id === 'authSource')).toBe(false)
+})

@@ -33,6 +33,7 @@ export { IdParamSchema }
 /** 用户列表查询参数 Schema（扩展通用分页参数） */
 export const ListUsersQuerySchema = PaginationQuerySchema.extend({
   roleCode: z.string().trim().min(1).max(100).optional(),
+  authSource: z.enum(['local', 'ldap', 'oauth2']).optional(),
   accountStatus: z.enum(['active', 'dormant', 'closed']).optional(),
   /** IAM 用户列表允许排序的领域字段。 */
   sortBy: z.enum([
@@ -98,7 +99,7 @@ export function createChangeCurrentPasswordSchema() {
   const minLen = getPasswordMinLength()
   return z
     .object({
-      old_password: z.string().min(1, m.api_common_required_fields()),
+      old_password: z.string().default(''),
       new_password: z.string().min(minLen, m.api_auth_password_too_short()),
       confirm_password: z.string().min(1, m.api_common_required_fields()),
     })

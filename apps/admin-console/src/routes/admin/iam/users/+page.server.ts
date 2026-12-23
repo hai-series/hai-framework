@@ -4,16 +4,18 @@
  * =============================================================================
  */
 
-import type { UserSortDirection, UserSortField } from '@h-ai/iam'
+import type { User, UserSortDirection, UserSortField } from '@h-ai/iam'
 import type { PageServerLoad } from './$types'
 import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import { error } from '@sveltejs/kit'
 import { listAdminRoles, requireAdminData } from '#lib/server/iam-admin.js'
+import { ListUsersQuerySchema } from '#lib/server/schemas/index.js'
 
 interface UserData {
   id: string
   username: string
+  authSource: User['authSources']
   email: string
   display_name: string | null
   avatar: string | null
@@ -106,6 +108,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
   const page = parsePositiveInt(url.searchParams.get('page'), 1)
   const pageSize = Math.min(parsePositiveInt(url.searchParams.get('pageSize'), 20), 100)
   const search = url.searchParams.get('search') || undefined
+  const authSource = ListUsersQuerySchema.shape.authSource.safeParse(url.searchParams.get('authSource')).data
   const statusParam = url.searchParams.get('accountStatus')
   const accountStatus = statusParam === 'active' || statusParam === 'dormant' || statusParam === 'closed'
     ? statusParam
@@ -121,9 +124,10 @@ export const load: PageServerLoad = async ({ url, locals }) => {
       page,
       pageSize,
       search,
+      authSource,
       accountStatus,
       roleCode: roleFilter || undefined,
-      include: ['roles'],
+      include: ['roles', 'authSource'],
       sortBy: userSort.sortBy,
       sortDirection: userSort.sortDirection,
     }),
@@ -138,6 +142,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     return {
       id: user.id,
       username: user.username,
+      authSource: user.authSources,
       email: user.email ?? '',
       display_name: user.displayName ?? null,
       avatar: user.avatarUrl ?? null,
@@ -159,6 +164,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
     pageSize,
     roles: roles.filter(role => role.code !== iam.config?.rbac.superAdminRole),
     search: search ?? '',
+    authSource: authSource ?? '',
     accountStatus: accountStatus ?? '',
     role: roleFilter ?? '',
     sortBy: userSort.pageSortBy,

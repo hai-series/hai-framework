@@ -208,7 +208,7 @@
     passwordLoading = true
     passwordErrors = {}
 
-    if (!formData.oldPassword) {
+    if (!data.profile.localPasswordPending && !formData.oldPassword) {
       passwordErrors = {
         oldPassword: m.api_common_required_fields(),
       }
@@ -234,7 +234,7 @@
 
     try {
       const result = await changeProfilePassword({
-        old_password: formData.oldPassword,
+        old_password: formData.oldPassword ?? '',
         new_password: formData.newPassword,
         confirm_password: formData.confirmPassword,
       })
@@ -365,6 +365,7 @@
 
       <div class='lg:col-span-8 p-6 lg:p-8'>
         <ChangePasswordForm
+          requireOldPassword={!data.profile.localPasswordPending}
           passwordPolicy={data.iamPublicConfig?.password}
           class='w-full'
           loading={passwordLoading}

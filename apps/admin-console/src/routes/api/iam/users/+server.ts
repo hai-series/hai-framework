@@ -17,13 +17,14 @@ import { requireAssignableRoles } from '#lib/server/security-roles.js'
  *
  * 需要权限：user:list
  *
- * 支持分页、搜索关键字、账号状态过滤和白名单字段排序。
+ * 支持分页、搜索关键字、认证来源和账号状态过滤、白名单字段排序。
  *
  * 查询参数：
  * - page: 页码（默认 1）
  * - pageSize: 每页数量（默认 20）
  * - search: 搜索关键字（模糊匹配用户名/邮箱）
  * - accountStatus: active/dormant/closed，不传则返回全部
+ * - authSource: local/ldap/oauth2，依据外部 身份绑定在分页前筛选
  * - roleCode: 角色代码过滤（在数据库分页前执行）
  * - sortBy: 排序字段（username/email/displayName/accountStatus/createdAt）
  * - sortDirection: 排序方向（asc/desc）
@@ -31,15 +32,16 @@ import { requireAssignableRoles } from '#lib/server/security-roles.js'
 export const GET = kit.handler(async ({ url, locals }) => {
   kit.guard.require(locals.session, 'user:list')
 
-  const { page, pageSize, search, accountStatus, roleCode, sortBy, sortDirection } = kit.validate.query(url, ListUsersQuerySchema)
+  const { page, pageSize, search, authSource, accountStatus, roleCode, sortBy, sortDirection } = kit.validate.query(url, ListUsersQuerySchema)
 
   const usersResult = await iam.user.listUsers({
     page,
     pageSize,
     search,
+    authSource,
     accountStatus,
     roleCode,
-    include: ['roles'],
+    include: ['roles', 'authSource'],
     sortBy,
     sortDirection,
   })
@@ -53,6 +55,7 @@ export const GET = kit.handler(async ({ url, locals }) => {
   const users = items.map(user => ({
     id: user.id,
     username: user.username,
+    authSources: user.authSources,
     email: user.email,
     display_name: user.displayName,
     avatar: user.avatarUrl,

@@ -3,6 +3,7 @@ import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 
 interface ProfileData {
+  localPasswordPending?: boolean
   id: string
   username: string
   email: string
@@ -40,6 +41,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     return {
       profile: {
         id: userResult.data.id,
+        localPasswordPending: userResult.data.localPasswordPending,
         username: userResult.data.username,
         email: userResult.data.email ?? '',
         display_name: userResult.data.displayName ?? '',

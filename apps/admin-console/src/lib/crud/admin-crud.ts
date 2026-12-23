@@ -172,6 +172,23 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
       order: 2,
     },
     {
+      id: 'authSource',
+      label: () => m.iam_users_col_auth_source(),
+      type: 'select',
+      filterable: true,
+      inCreate: false,
+      inEdit: false,
+      ...selectLabels({ local: m.iam_users_source_local, ldap: m.iam_users_source_ldap, oauth2: m.iam_users_source_oauth2 }),
+      render: (value: unknown) => (Array.isArray(value)
+        ? value
+        : [value]).map(item => item === 'ldap'
+        ? m.iam_users_source_ldap()
+        : item === 'oauth2'
+          ? m.iam_users_source_oauth2()
+          : m.iam_users_source_local()).join(' / '),
+      order: 3,
+    },
+    {
       id: 'display_name',
       label: () => m.iam_users_form_display_name(),
       type: 'string',

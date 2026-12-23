@@ -71,6 +71,7 @@
     pageSize: data.pageSize,
     filters: {
       search: data.search || undefined,
+      authSource: data.authSource || undefined,
       accountStatus: data.accountStatus || undefined,
       role: data.role || undefined,
       sortBy: data.sortBy || undefined,
