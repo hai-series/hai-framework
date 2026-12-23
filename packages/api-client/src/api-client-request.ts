@@ -260,7 +260,9 @@ async function fetchWithTimeout(
   const fetchFn = transport?.encryptedFetch ?? config.fetch ?? globalThis.fetch.bind(globalThis)
   const timeout = config.timeout ?? DEFAULT_TIMEOUT
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), timeout)
+  // fetch 和正文读取都可能只抛 AbortError，以控制器第一次收到的原因区分超时和调用方中止。
+  const timeoutReason = new DOMException('Request timed out', 'TimeoutError')
+  const timeoutId = setTimeout(() => controller.abort(timeoutReason), timeout)
   const userSignal = request.signal
   const abort = () => controller.abort(userSignal.reason)
   if (userSignal.aborted)
@@ -268,23 +270,40 @@ async function fetchWithTimeout(
   else
     userSignal.addEventListener('abort', abort, { once: true })
   try {
-    const response = await fetchFn(new Request(request, { signal: controller.signal }), init)
-    const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
-    const json = contentType.endsWith('/json') || contentType.endsWith('+json')
-    // JSON 与错误响应正文都纳入同一预算，避免非 JSON 401 在刷新/协议解析时无限等待。
-    // 成功的非 JSON 正文按需消费，取消须继续传到实际 fetch 的信号。
-    const body = response.body === null
-      ? null
-      : json || !response.ok
-        ? await response.arrayBuffer()
-        : relayResponseBody(response.body, controller, responseSignal
-            ? AbortSignal.any([userSignal, responseSignal])
-            : userSignal)
-    return new Response(body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers: response.headers,
+    // 自定义 fetch 可能忽略 signal。独立停止等待，并在响应迟到时释放未消费的正文。
+    return await waitForRequest(controller.signal, async () => {
+      const response = await fetchFn(new Request(request, { signal: controller.signal }), init)
+      if (controller.signal.aborted) {
+        void response.body?.cancel(controller.signal.reason).catch(() => {})
+        controller.signal.throwIfAborted()
+      }
+      if (response.body === null)
+        return response
+      const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+      const buffered = !response.ok || contentType.endsWith('/json') || contentType.endsWith('+json')
+      // JSON 和错误正文沿用响应头的期限。成功的自定义流交付后只跟随调用方及客户端关闭。
+      const signal = buffered
+        ? controller.signal
+        : responseSignal
+          ? AbortSignal.any([userSignal, responseSignal])
+          : userSignal
+      const stream = relayResponseBody(response.body, controller, signal)
+      const body = buffered
+        ? await new Response(stream).arrayBuffer()
+        : stream
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      })
     })
+  }
+  catch (error) {
+    if (controller.signal.reason === timeoutReason)
+      throw timeoutReason
+    if (userSignal.aborted)
+      throw new DOMException('Request cancelled', 'AbortError')
+    throw error
   }
   finally {
     clearTimeout(timeoutId)

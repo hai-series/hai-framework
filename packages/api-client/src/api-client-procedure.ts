@@ -197,6 +197,13 @@ async function callProcedure(
       : core.err(HaiApiClientError.VALIDATION_FAILED, apiClientM('apiClient_responseValidationFailed'))
   }
   catch (error) {
+    // 准备请求头或等待共享刷新时也可能被自定义原因中止，不对外暴露该原因。
+    const options = args[1]
+    const signal = options && typeof options === 'object' && 'signal' in options
+      ? options.signal
+      : undefined
+    if (signal instanceof AbortSignal && signal.aborted && signal.reason === error)
+      return core.err(HaiApiClientError.CANCELLED, apiClientM('apiClient_cancelled'))
     return mapClientError(error)
   }
 }

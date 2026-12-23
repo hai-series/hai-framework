@@ -1,6 +1,7 @@
 {
   "apiClient_networkError": "网络请求失败",
   "apiClient_sseLimit": "事件流单帧超过接收上限",
+  "apiClient_cancelled": "请求已取消",
   "apiClient_timeout": "请求超时",
   "apiClient_serverError": "服务器错误（{status}）",
   "apiClient_unauthorized": "未授权，请重新登录",

@@ -45,7 +45,7 @@ export async function loadAuthPolicy(baseUrl: string) {
 
 标准业务结果先判断 `success`。自定义裸 JSON 或 SSE 成功时返回值或异步迭代器，调用或建立流失败时返回 `HaiResult<never>` 的失败分支。数字用 `typeof result === 'number'` 区分，流用 `Symbol.asyncIterator in result` 判断。流建立后的错误通过迭代抛出。可转换为 JSON Schema 的 Zod 输出按线上 JSON 校验，失败返回 `VALIDATION_FAILED`。
 
-`timeout` 默认 30000 毫秒，覆盖等待响应头、完整 JSON 和失败响应正文。用调用方的 `signal` 停止读取已经建立的流。超时发生在写入操作时，先查询服务端结果再决定是否重试。
+`timeout` 默认 30000 毫秒，覆盖等待响应头、完整 JSON 和失败响应正文。请求期限到达时返回 `TIMEOUT`，调用方中止时返回 `CANCELLED`。观察器用 `errorCode` 区分。自定义 `fetch` 仍应响应信号以释放资源，客户端停止等待后底层操作可能仍在执行。用调用方的 `signal` 停止读取已经建立的流。超时发生在写入操作时，先查询服务端结果再决定是否重试。
 
 ### 调用按需发布的契约
 

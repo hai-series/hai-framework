@@ -24,6 +24,8 @@ pnpm add @h-ai/api-client
 
 ## 功能说明
 
+调用方主动中止返回 `CANCELLED`，请求超时返回 `TIMEOUT`。请求观察器可通过 `errorCode` 区分两者。
+
 | 任务                   | 调用入口                      | 专节                                                             |
 | ---------------------- | ----------------------------- | ---------------------------------------------------------------- |
 | 绑定共享契约           | `apiClient.create`            | [用法](../../docs/usage/function/api-client.md#client-lifecycle) |

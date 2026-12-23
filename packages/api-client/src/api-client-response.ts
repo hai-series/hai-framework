@@ -119,8 +119,9 @@ export function mapClientError(error: unknown) {
       return core.err(HaiApiClientError.NOT_FOUND, error.message, detail)
     return core.err(HaiApiClientError.SERVER_ERROR, error.message, detail)
   }
-  if (error instanceof DOMException && error.name === 'AbortError') {
+  if (error instanceof DOMException && error.name === 'TimeoutError')
     return core.err(HaiApiClientError.TIMEOUT, apiClientM('apiClient_timeout'), error)
-  }
+  if (error instanceof DOMException && error.name === 'AbortError')
+    return core.err(HaiApiClientError.CANCELLED, apiClientM('apiClient_cancelled'), error)
   return core.err(HaiApiClientError.NETWORK_ERROR, apiClientM('apiClient_networkError'), error)
 }

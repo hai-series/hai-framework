@@ -211,7 +211,7 @@ describe('认证凭据与请求生命周期', () => {
       controller.abort()
       expect(await first).toMatchObject({
         success: false,
-        error: { code: HaiApiClientError.TIMEOUT.code },
+        error: { code: HaiApiClientError.CANCELLED.code },
       })
       expect(refreshSignal?.aborted).toBe(false)
       expect(recoverSession).not.toHaveBeenCalled()
@@ -263,7 +263,7 @@ describe('认证凭据与请求生命周期', () => {
       controller.abort()
       expect(await request).toMatchObject({
         success: false,
-        error: { code: HaiApiClientError.TIMEOUT.code },
+        error: { code: HaiApiClientError.CANCELLED.code },
       })
       expect(fetch).toHaveBeenCalledOnce()
     }

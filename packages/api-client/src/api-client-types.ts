@@ -24,6 +24,7 @@ const ApiClientErrorInfo = {
   NOT_FOUND: '006:404',
   VALIDATION_FAILED: '007:400',
   TOKEN_REFRESH_FAILED: '008:401',
+  CANCELLED: '009:499',
   PAYLOAD_TOO_LARGE: '020:413',
   NOT_INITIALIZED: '010:500',
   CONFIG_ERROR: '011:500',
@@ -223,7 +224,7 @@ export interface ApiClientConfig {
   readonly baseUrl: string
   /** 认证配置；不传则不启用 Token 注入与自动刷新。 */
   readonly auth?: AuthConfig
-  /** 响应头及完整 JSON 正文期限（ms），默认 30000；自定义流正文由调用方 signal 取消。 */
+  /** 响应头及完整 JSON 正文期限（ms），默认 30000；到期返回 TIMEOUT，调用方中止返回 CANCELLED。自定义流正文由调用方 signal 取消。 */
   readonly timeout?: number
   /** 客户端标识，写入 `x-request-client` 请求头，默认 `hai-api-client`。 */
   readonly clientName?: string

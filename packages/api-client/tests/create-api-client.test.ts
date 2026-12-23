@@ -321,6 +321,76 @@ describe('apiClient.create', () => {
     await client.close()
   })
 
+  it('调用方先中止，底层延迟抛 AbortError 时仍向观察器报告取消', async () => {
+    const client = apiClient.create(testContract)
+    const controller = new AbortController()
+    const started = Promise.withResolvers<void>()
+    const observer = vi.fn()
+    expect((await client.init({
+      baseUrl: 'https://api.test.com/api/v1',
+      timeout: 100,
+      fetch: async () => {
+        started.resolve()
+        await new Promise(resolve => setTimeout(resolve, 150))
+        throw new DOMException('aborted', 'AbortError')
+      },
+    })).success).toBe(true)
+    const stop = client.observeRequests(observer)
+    try {
+      const request = client.health(undefined, { signal: controller.signal })
+      await started.promise
+      controller.abort(new Error('navigation'))
+      expect(await request).toMatchObject({
+        success: false,
+        error: { code: HaiApiClientError.CANCELLED.code },
+      })
+      expect(observer).toHaveBeenCalledWith(expect.objectContaining({ errorCode: HaiApiClientError.CANCELLED.code }))
+    }
+    finally {
+      stop()
+      await client.close()
+    }
+  })
+
+  it.each(['headers', 'body'])('自定义 fetch 未响应中止时仍按时结束等待并释放迟到的正文（%s）', async (stage) => {
+    const client = apiClient.create(testContract)
+    const headers = Promise.withResolvers<void>()
+    const cancelled = vi.fn()
+    const response = new Response(new ReadableStream({
+      cancel: cancelled,
+    }), {
+      headers: { 'content-type': 'application/json' },
+    })
+    const controller = new AbortController()
+    try {
+      expect((await client.init({
+        baseUrl: 'https://service.test',
+        timeout: 20,
+        fetch: async () => {
+          if (stage === 'headers')
+            await headers.promise
+          return response
+        },
+      })).success).toBe(true)
+      const result = client.health(undefined, { signal: controller.signal })
+      const observed = vi.fn()
+      void result.then(observed)
+      await vi.waitFor(() => expect(observed).toHaveBeenCalledOnce(), { timeout: 500 })
+      controller.abort()
+      expect(await result).toMatchObject({
+        success: false,
+        error: { code: HaiApiClientError.TIMEOUT.code },
+      })
+      headers.resolve()
+      await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce())
+    }
+    finally {
+      headers.resolve()
+      controller.abort()
+      await client.close()
+    }
+  })
+
   it('请求超时返回 TIMEOUT 错误', async () => {
     const fetch = vi.fn().mockImplementation((request: Request) => {
       return new Promise<Response>((_resolve, reject) => {

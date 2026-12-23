@@ -103,7 +103,7 @@ SSR では認証情報とストレージをリクエストごとに用意しま�
 | `config` の項目 | 型と既定値 | 効果 |
 | --- | --- | --- |
 | `baseUrl` | 必須の `string` | API の接頭辞を含む HTTP(S) アドレス。ブラウザーでは `/api/v1` のような同一オリジンのルート相対パスも使用可 |
-| `timeout` | `number`、既定 30,000 ミリ秒 | 送信後の応答ヘッダー、JSON 本文、非成功応答本文を待つ期限。カスタムストリーム本文は呼び出し側の `signal` で中断 |
+| `timeout` | `number`、既定 30,000 ミリ秒 | 送信後の応答ヘッダー、JSON 本文、非成功応答本文を待つ期限。カスタムストリーム本文は呼び出し側の `signal` で中断します。カスタム `fetch` が中断シグナルを無視してもクライアントは期限で待機を終了します。 |
 | `clientName` | `string`、既定 `hai-api-client` | `x-request-client` ヘッダーに設定するアプリ識別名 |
 | `headers` | `Record<string, string>` または同期・非同期関数、省略可 | リクエストごとの追加ヘッダー。アプリの言語は通常 `core.i18n` から `Accept-Language` に設定 |
 | `fetch` | `typeof globalThis.fetch`、既定は実行環境の Fetch | テストやプラットフォームの通信アダプター。中断や Cookie を扱う場合も Fetch の動作を維持 |
@@ -1416,13 +1416,14 @@ export async function runReportProgressDemo() {
 | `HaiApiClientError` | コード | 既定の HTTP ステータス | 用途 |
 | --- | --- | --- | --- |
 | `NETWORK_ERROR` | `hai:api-client:001` | 502 | サーバーへの到達や通信に失敗 |
-| `TIMEOUT` | `hai:api-client:002` | 504 | リクエストの待機期限、または `AbortError` としての中断 |
+| `TIMEOUT` | `hai:api-client:002` | 504 | リクエストの待機期限を超えた |
 | `SERVER_ERROR` | `hai:api-client:003` | 502 | 業務エラーとして解釈できない上流障害 |
 | `UNAUTHORIZED` | `hai:api-client:004` | 401 | 認証に失敗、または開始時の認証状態が変更済み |
 | `FORBIDDEN` | `hai:api-client:005` | 403 | 操作が許可されていない |
 | `NOT_FOUND` | `hai:api-client:006` | 404 | 対象の HTTP リソースが見つからない |
 | `VALIDATION_FAILED` | `hai:api-client:007` | 400 | 契約の検証や通信形式で失敗 |
 | `TOKEN_REFRESH_FAILED` | `hai:api-client:008` | 401 | トークン更新失敗を表す定義。自動更新後も元のエラーが返ることがある |
+| `CANCELLED` | `hai:api-client:009` | 499 | 呼び出し側が要求を中断。再試行前に書き込み結果を確認する。 |
 | `NOT_INITIALIZED` | `hai:api-client:010` | 500 | `init` 完了前、または終了後に呼び出した |
 | `CONFIG_ERROR` | `hai:api-client:011` | 500 | 初期化設定、またはインスタンスの状態に問題がある |
 | `PAYLOAD_TOO_LARGE` | `hai:api-client:020` | 413 | 送信または受信データが上限を超えた |

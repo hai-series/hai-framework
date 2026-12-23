@@ -122,7 +122,7 @@ Use `apiClient.init` for the default client, as in the browser example. A separa
 | Field in `ApiClientConfig` | Type, requirement, or default | Effect |
 | --- | --- | --- |
 | `baseUrl` | Required string. Use an absolute HTTP(S) address or a browser same-origin root path. | Includes the server's mounted API prefix. Requests, refresh, and key exchange use this resolved address. |
-| `timeout` | Optional number in milliseconds. Default `30000`. | Caps each Fetch attempt through receipt of response headers and the complete JSON or error body. A successful custom stream uses the caller's signal while the body is read. |
+| `timeout` | Optional number in milliseconds. Default `30000`. | Caps each Fetch attempt through receipt of response headers and the complete JSON or error body. A successful custom stream uses the caller's signal while the body is read. Even if a custom `fetch` ignores cancellation, the client stops waiting at the deadline. |
 | `clientName` | Optional string. Default `hai-api-client`. | Sets `X-Request-Client` on requests and refresh. |
 | `headers` | Optional `Record<string, string>` or a sync or async function returning one. | Supplies request headers, for example an application channel. The active Core locale supplies `Accept-Language` unless explicitly set. |
 | `fetch` | Optional `typeof globalThis.fetch`. Defaults to the runtime Fetch. | Supply a compatible native bridge or test double that respects cancellation and credentials. |
@@ -1381,13 +1381,14 @@ Check `success` before reading `data` from a `HaiResult`. The client's error cod
 | Error constant | Code | Typical cause |
 | --- | --- | --- |
 | `NETWORK_ERROR` | `hai:api-client:001` | Fetch or the underlying transport failed. |
-| `TIMEOUT` | `hai:api-client:002` | The request exceeded its deadline or aborted with `AbortError`. |
+| `TIMEOUT` | `hai:api-client:002` | The request exceeded its deadline. |
 | `SERVER_ERROR` | `hai:api-client:003` | An unmapped HTTP or protocol error. |
 | `UNAUTHORIZED` | `hai:api-client:004` | HTTP 401 without a recognized business error. |
 | `FORBIDDEN` | `hai:api-client:005` | HTTP 403 without a recognized business error. |
 | `NOT_FOUND` | `hai:api-client:006` | HTTP 404 without a recognized business error. |
 | `VALIDATION_FAILED` | `hai:api-client:007` | HTTP 400 or 422 without a recognized business error, invalid response shape, or a client transport timestamp error. |
 | `TOKEN_REFRESH_FAILED` | `hai:api-client:008` | Declared refresh error code. Automatic recovery generally returns the original request failure when it cannot retry. |
+| `CANCELLED` | `hai:api-client:009` | The caller cancelled the request (499). Verify any pending writes before retrying. |
 | `NOT_INITIALIZED` | `hai:api-client:010` | A procedure was called outside an initialized client lifetime. |
 | `CONFIG_ERROR` | `hai:api-client:011` | Initialization failed or the instance was already ready. |
 | `PAYLOAD_TOO_LARGE` | `hai:api-client:020` | HTTP 413 without a recognized business error, or a crypto plaintext limit was exceeded. |

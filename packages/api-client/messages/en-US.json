@@ -1,6 +1,7 @@
 {
   "apiClient_networkError": "Network request failed",
   "apiClient_sseLimit": "An event exceeds the receive limit",
+  "apiClient_cancelled": "Request cancelled",
   "apiClient_timeout": "Request timeout",
   "apiClient_serverError": "Server error ({status})",
   "apiClient_unauthorized": "Unauthorized, please log in again",

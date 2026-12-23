@@ -24,6 +24,8 @@ The application reads runtime settings and passes the API address and options to
 
 ## Features
 
+Caller cancellation returns `CANCELLED`. A request deadline returns `TIMEOUT`. Observers can distinguish them by `errorCode`.
+
 | Task                                    | Entry point                   | Guide                                                                |
 | --------------------------------------- | ----------------------------- | -------------------------------------------------------------------- |
 | Bind the shared contract                | `apiClient.create`            | [Usage](../../docs/usage/function/api-client.en.md#client-lifecycle) |

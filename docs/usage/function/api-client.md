@@ -129,7 +129,7 @@ export function stopAccountApi() {
 | 字段 | 怎么填 |
 | --- | --- |
 | `baseUrl` | 必填字符串。传实际提供 API 的地址，包含宿主挂载前缀。配置 `/api/v1` 后，公开认证路径 `/auth/config` 最终请求 `/api/v1/auth/config`。省略 URL 中的用户信息、查询和片段。 |
-| `timeout` | 默认 `30000` 毫秒，涵盖响应头、完整 JSON 及错误正文。已经建立的流用调用方的 `signal` 取消。 |
+| `timeout` | 默认 `30000` 毫秒，涵盖响应头、完整 JSON 及错误正文。已经建立的流用调用方的 `signal` 取消。自定义 `fetch` 即使忽略中止信号，客户端也会按时结束等待。 |
 | `clientName` | 默认 `hai-api-client`，通过 `x-request-client` 发送，便于服务端区别请求来源。 |
 | `headers` | 可传字符串键值对象，也可传返回该对象的同步或异步函数。省略时，客户端使用 Core 的当前语言。 |
 | `fetch` | 默认平台的全局 Fetch。注入原生网络层或测试替身时，使其支持请求体、取消信号以及场景所需的 Cookie 行为。 |
@@ -1331,6 +1331,7 @@ export async function runReportProgressDemo() {
 | `NOT_FOUND` | `006` | 404 | 服务端未找到匹配资源或路由。 |
 | `VALIDATION_FAILED` | `007` | 400 | 参数或可校验的响应与契约不符，也用于加密请求时钟校验失败。 |
 | `TOKEN_REFRESH_FAILED` | `008` | 401 | 公开的刷新错误定义。处理最终结果时也要考虑服务端自己的认证错误码。 |
+| `CANCELLED` | `009` | 499 | 调用方中止请求。按需忽略页面离开引起的取消，写入结果仍需核对。 |
 | `NOT_INITIALIZED` | `010` | 500 | 调用时客户端还未就绪。 |
 | `CONFIG_ERROR` | `011` | 500 | 配置非法，或当前运行期拒绝重新初始化。 |
 | `PAYLOAD_TOO_LARGE` | `020` | 413 | 超出加密传输限制。 |
