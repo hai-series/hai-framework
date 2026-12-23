@@ -12,9 +12,15 @@ LLM 请求协议使用 `llm.protocol`、`llm.models[].protocol` 和 `tempModel.p
 2. `core.init({ configDir })` 扫描运行时 YAML；构建部署配置独立放在项目根 `hai.json`，Core 不为特定 YAML 文件名设置例外。只有 `_core.yml` 自动用 Core Schema 校验，其它运行时 YAML 先进入配置缓存；单项加载返回失败时记日志并继续，目录扫描等异常仍可能传播。应用必须 validate 必需配置并检查 success，再交给对应模块 `init` 或工厂/适配器，不能把“文件已加载”等同于“模块已初始化”。
 3. 约定变量为 `HAI_<配置名>_<路径>`，camelCase 不拆词；数据库配置名是 `db`，所以是 `HAI_DB_*`。同来源父 JSON 为基础，细项继续覆盖，与行序无关；高来源整体替换先清掉低来源细项。宿主显式提供模块 Schema 时可识别 YAML 缺少的合法路径，无 Schema 则按已有结构。数组 JSON 保留，索引只更新已有元素，越界报错；不能把索引当作固定 Provider。
 4. 初始化 Schema 填充默认值并检查字段；后端连接/资源就绪成功后才发布实例。关闭按依赖反序执行并检查结果。纯函数、客户端工厂、serv 和 kit 按自身公开契约使用，不能套用服务端生命周期。
-5. `pnpm generate:env` 在依赖包 fresh build 后更新总表与应用示例，`pnpm check:env` 检查生成一致性；`check:skills` 检查 skill 契约。它们不证明字段已传入 SDK、共享状态正确或真实投递成功，仍须验证对应消费者及真实后端行为。
+5. 先按[项目目录与文件对照](../../../docs/usage/configuration/README.md#file-map)确认启动命令从哪里读取环境文件。构建受影响的包后运行 `pnpm generate:env` 更新示例，执行 `pnpm check:env`、`pnpm check:skills`。按下文[双向核对](#环境清单的双向核对)，用隔离的 dev、test、prod 配置验证[启用条件](../../../docs/usage/configuration/runtime.md#required-values)。
 
 入口扫描按 TypeScript AST 边界排除 JS/TS 与 Svelte script 中的真实 JSDoc，不删除字符串、正则或插值模板正文；Schema 字段说明仍从原始注释读取，YAML/生成模板的可选字段引用继续收集。
+
+## 环境清单的双向核对
+
+- 从入口查清单。按模块比对公开 Schema、宿主注册的应用私有 Schema、YAML 占位符、代码直接读取的变量和 CLI 模板。注意非 `HAI_` 的厂商变量、可选块及整体 JSON。用首项代表重复索引，区分上层对象与子字段，避免重复列举。
+- 从清单查入口。对照根目录和各应用的 `.env.example`、已跟踪的公共模式文件及生成工程，找不到消费者的旧名追到当前实现再判断。单列构建参数、部署注入、浏览器公开项和内部测试开关，避免把它们都当成应用运行变量。
+- `pnpm check:env` 验证生成结果与生成器一致。再按[实际生效值](../../../packages/cli/templates/skills/hai-app-create/development.md#核对实际生效值)独立检查消费者，尤其是生成器未登记的新模块。对发现的遗漏或旧名，报告读写位置和影响，改变配置契约前按确认流程处理。
 
 ## 有 YAML Schema 的模块
 

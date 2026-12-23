@@ -11,7 +11,7 @@ description: "在 hai 应用中新增、修改或修复页面、API、服务及�
 
 ## 按任务读取
 
-- 脚手架、新模块、配置补齐或生成文件，读 [CLI 安装与命令](development.md#cli-安装与命令)。
+- 脚手架、新模块或生成文件，读 [CLI 安装与命令](development.md#cli-安装与命令)。修改配置时[核对实际生效值](development.md#核对实际生效值)。
 - 从需求或设计文档统筹规划、执行或返修，进入 [hai-spec-implement](../hai-spec-implement/SKILL.md)。仅审查规格是否可生成时用 [hai-spec-review](../hai-spec-review/SKILL.md)。
 - 页面、端点、服务与数据模型示例，见 [实现参考](reference.md#目录结构约定)。多模块启动与回滚用 [初始化顺序](reference.md#初始化顺序)。
 - 新页面或明显改版按「设计 → 组件实现 → 真实页面走查」选择已交付的 `hai-ui-design`、`hai-ui`、`hai-ui-review`。局部修复沿用现有设计。引导与帮助的宿主约定见 [应用开发决策](development.md#先确认应用与版本)。

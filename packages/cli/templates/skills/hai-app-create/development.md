@@ -112,6 +112,12 @@ SDK 的 SvelteKit SSR 在 HTTP/HTTPS 下均通过独立 gateway，后端不公�
 
 Fullstack 的环境文件在工程根；service 脚本通过 `../../.env*` 加载，Web/App/Desktop 的 Vite 自动 dotenv 加载关闭（`envDir: false`），开发和预览由 `core.config.loadEnvFiles` 从工程根读取，构建不读取部署环境文件。API workspace 的环境文件在 `apps/<name>-serv/`。独立应用在各自根目录加载。静态 Web 通过 `runtime-config.js` 获取公开地址，部署环境覆盖无需重建镜像；原生包在复制静态资源前配置该入口。修改编译进客户端的默认值时仍需重新构建；fullstack 的公开应用元数据由 service `app.info` 返回。
 
+#### 核对实际生效值
+
+1. 从实际启动命令找到工作目录、模式、环境文件和 YAML。多包工程的服务端配置目录与环境文件可能分开。区分示例建议值、模板已写入的值、字段默认值和部署必填值。注明单位、取值范围、启用条件以及重启或重新构建的时机。
+2. 在隔离副本里先只加载公共配置，再加入场景所需的测试值。分别试省略、空字符串和显式覆盖。例如模型服务地址留空会覆盖 YAML 的合法回退地址。核实只提供必要字段能否启用，指定自定义地址时是否真正采用它。核对字段和值的来源，日志只记录变量名和校验结论。
+3. 对有整体默认值的对象试一次只填子项，检查其余必填字段是否仍存在。数组先提供完整列表再修改已有索引。涉及配置更新时，让运行中的消费者再读一次，确认更新确实到达，校验失败后原状态符合约定。默认启动验收仍走[真实启动流程](../hai-app-tests/validation.md#验证命令与测试是否生效)。
+
 #### 迁移已有项目
 
 原生名称复用 `_core.yml` 的 `name` 和 `HAI_CORE_NAME`。Capacitor 通过生成的 `scripts/native-name.mjs` 加载；Desktop 的 `pnpm tauri` / `tauri:dev` / `tauri:build` 入口同时覆盖 `productName` 和主窗口初始标题，保留其他 Tauri 设置，不回写 JSON。Fullstack 使用工程根环境文件和 serv YAML，根开发依赖需要 `@h-ai/core`。原生打包默认 `prod`，Tauri dev 默认 `dev`，进程 `HAI_CORE_ENV` 可切换模式；源码/镜像编译仍不加载部署环境文件。已有 Capacitor 平台工程还需同步 Android `app_name` / `title_activity_main` 和 iOS `CFBundleDisplayName` 后重新打包。
