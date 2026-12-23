@@ -107,7 +107,7 @@ GitHub Release 保持 `prerelease: false`，包含版本名带 `-alpha`、`-beta
 
 只需要调整默认安装版本时，先查询 `pnpm view @h-ai/cli dist-tags`，再使用 **Promote npm latest → Run workflow** 填写已存在的目标版本。该人工入口显式传入 `--allow-downgrade`，允许操作者选择回退；自动入口使用 `--automatic`，创建 GitHub Release 前的判定使用 `--check-automatic`。脚本从不可变的 `v<版本>` 标签读取公开包名单，先确认所有目标包版本已存在、所有当前标签可查询，再逐包更新并复核。该流程不安装依赖、不构建、不发布 tarball、不移动 Git 标签；与自动发布共用写入互斥组。npm 标签更新没有跨包事务，中途失败时可以重跑，已完成项不会重复写入。原始发布来源和同版包的内容保持不变。
 
-npm 会在包可安装前进行扫描，发布回执可能先于版本查询可见；[官方说明](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)指出通常约五分钟，高峰期可能超过十五分钟。推进 `latest` 的预检只对明确的 HTTP 404 每十秒重查一次，最多等待三十分钟；期间不改标签、不重发包。发布任务保留四十五分钟预算，覆盖安装、扫描等待及标签核验。认证、网络或服务错误继续立即报错。
+npm 会在包可安装前进行扫描，发布回执可能先于版本查询可见；[官方说明](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)指出通常约五分钟，高峰期可能超过十五分钟。GitHub Latest 判定和 npm 标签更新使用同一套预检。目标版本返回 404，或新包的 npm `latest` 仍是[临时占位版本](https://docs.npmjs.com/staged-publishing/) `0.0.0-stage` 时，每十秒复查，单次预检总共最多等待三十分钟。等待期间不改标签、不重发包。超时会列出受影响的包并让发布失败，注册表就绪后才重新读取 GitHub Latest 和 Git 标签并核对来源。发布任务保留四十五分钟预算，覆盖安装、扫描等待及标签核验。认证、网络或服务错误继续立即报错。
 
 等待超过上限时先核对注册表。即使版本暂时查不到，重新发布也可能返回 `409 Cannot publish over previously staged version`，这不能当作发布完成。应等待目标版本可查询，再从原始发布提交重跑失败阶段；只有全部目标版本可确认后才开始修改标签。已发布版本的内容和来源标签保持原样。
 

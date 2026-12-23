@@ -31,28 +31,81 @@ function canAdvanceDefaults(root, version, defaults) {
   }
 }
 
+// 首次发包时，npm 可能先把 latest 指向占位版本。版本可见与标签刷新共用同一个等待期限。
+async function waitForRegistry(packages, fetcher) {
+  const deadline = Date.now() + 30 * 60_000
+  for (;;) {
+    const missing = await missingPackages(packages, fetcher)
+    let pending = missing.map(pkg => pkg.name)
+    if (!missing.length) {
+      const tags = await readLatest(packages, fetcher)
+      pending = []
+      for (const [name, version] of tags) {
+        if (version === '0.0.0-stage')
+          pending.push(`${name} (${version})`)
+      }
+      if (!pending.length)
+        return tags
+    }
+    if (Date.now() >= deadline)
+      throw new Error(`Release is incomplete: ${pending.join(', ')}`)
+    process.stdout.write(`Waiting for npm registry: ${pending.join(', ')}\n`)
+    await new Promise(resolve => setTimeout(resolve, Math.min(10_000, deadline - Date.now())))
+  }
+}
+
+async function githubDefaults(root) {
+  const repository = process.env.GITHUB_REPOSITORY
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? ''))
+    throw new Error('GITHUB_REPOSITORY is required for automatic default promotion')
+  // 另一个 CI 可能在本 job checkout 后完成发布；读取当前远端 tag，不能使用旧 checkout 的 tag 集合。
+  execFileSync('git', ['fetch', '--tags', 'origin'], {
+    cwd: root,
+    stdio: 'pipe',
+    windowsHide: true,
+    timeout: 60000,
+  })
+  const response = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repository}/releases/latest`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      ...(process.env.GITHUB_TOKEN
+        ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+        : {}),
+    },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok && response.status !== 404)
+    throw new Error(`Unable to verify GitHub Latest: HTTP ${response.status}`)
+  const latest = response.status === 404
+    ? undefined
+    : (await response.json()).tag_name
+  if (latest === undefined)
+    return []
+  return [
+    typeof latest === 'string' && latest.startsWith('v')
+      ? latest.slice(1)
+      : 'unverified-release-source',
+  ]
+}
+
 export async function promoteLatest(packages, options = {}) {
   if (packages.length === 0 || packages.some(pkg => !/^@h-ai\/[a-z0-9-]+$/.test(pkg.name) || pkg.version !== packages[0].version))
     throw new Error('Expected public framework packages from one release')
   const fetcher = options.fetcher ?? fetch
-  // 所有目标版本与当前标签均可查询后才开始写入，避免已知缺包时部分推进。
-  const deadline = Date.now() + 30 * 60_000
-  let missing = await missingPackages(packages, fetcher)
-  // npm 安装前扫描可能超过十五分钟；只等待明确 404，其他服务/认证/网络错误仍立即失败。
-  for (let attempt = 1; missing.length && Date.now() < deadline; attempt++) {
-    process.stdout.write(`Waiting for npm version metadata (attempt ${attempt}, up to 30 minutes)\n`)
-    await new Promise(resolve => setTimeout(resolve, Math.min(10_000, deadline - Date.now())))
-    missing = await missingPackages(packages, fetcher)
+  const before = await waitForRegistry(packages, fetcher)
+  if (options.automatic) {
+    const { root, additionalDefaults } = options.automatic
+    const github = additionalDefaults ?? await githubDefaults(root)
+    if (!canAdvanceDefaults(root, packages[0].version, [
+      ...before.values(),
+      ...github,
+    ])) {
+      return 0
+    }
   }
-  if (missing.length)
-    throw new Error(`Release is incomplete: ${missing.map(pkg => pkg.name).join(', ')}`)
-  const before = await readLatest(packages, fetcher)
-  if (options.automatic && !canAdvanceDefaults(options.automatic.root, packages[0].version, [
-    ...before.values(),
-    ...options.automatic.additionalDefaults,
-  ])) {
-    return 0
-  }
+  if (options.checkOnly)
+    return packages.length
   const addTag = options.addTag ?? ((pkg) => {
     execFileSync('npm', [
       'dist-tag',
@@ -79,59 +132,21 @@ async function main() {
   if (flags.length !== 1 || !['--automatic', '--check-automatic', '--allow-downgrade'].includes(flags[0]))
     throw new Error('Choose --automatic, --check-automatic or explicit --allow-downgrade')
   const packages = releasePackages(root, version)
-  let automatic
-  if (flags[0] !== '--allow-downgrade') {
-    const repository = process.env.GITHUB_REPOSITORY
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? ''))
-      throw new Error('GITHUB_REPOSITORY is required for automatic default promotion')
-    // 另一个 CI 可能在本 job checkout 后完成发布；读取当前远端 tag，不能使用旧 checkout 的 tag 集合。
-    execFileSync('git', ['fetch', '--tags', 'origin'], {
-      cwd: root,
-      stdio: 'pipe',
-      windowsHide: true,
-      timeout: 60000,
-    })
-    const response = await fetch(`${process.env.GITHUB_API_URL ?? 'https://api.github.com'}/repos/${repository}/releases/latest`, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        ...(process.env.GITHUB_TOKEN
-          ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
-          : {}),
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15000),
-    })
-    if (!response.ok && response.status !== 404)
-      throw new Error(`Unable to verify GitHub Latest: HTTP ${response.status}`)
-    const latest = response.status === 404
+  const checkOnly = flags[0] === '--check-automatic'
+  if (checkOnly && !process.env.GITHUB_OUTPUT)
+    throw new Error('GITHUB_OUTPUT is required for the automatic promotion decision')
+  const count = await promoteLatest(packages, {
+    automatic: flags[0] === '--allow-downgrade'
       ? undefined
-      : (await response.json()).tag_name
-    automatic = {
-      root,
-      additionalDefaults: latest === undefined
-        ? []
-        : [
-            typeof latest === 'string' && latest.startsWith('v')
-              ? latest.slice(1)
-              : 'unverified-release-source',
-          ],
-    }
-    if (flags[0] === '--check-automatic') {
-      if (!process.env.GITHUB_OUTPUT)
-        throw new Error('GITHUB_OUTPUT is required for the automatic promotion decision')
-      const defaults = await readLatest(packages)
-      const promote = canAdvanceDefaults(root, version, [
-        ...defaults.values(),
-        ...automatic.additionalDefaults,
-      ])
-      appendFileSync(process.env.GITHUB_OUTPUT, `promote=${promote}\n`)
-      process.stdout.write(promote ? 'Verified default release source ordering.\n' : 'Preserving default tags: current defaults are not verified ancestors of this release.\n')
-      return
-    }
+      : { root },
+    checkOnly,
+  })
+  if (checkOnly) {
+    const promote = count > 0
+    appendFileSync(process.env.GITHUB_OUTPUT, `promote=${promote}\n`)
+    process.stdout.write(promote ? 'Verified default release source ordering.\n' : 'Preserving default tags: current defaults are not verified ancestors of this release.\n')
+    return
   }
-  const count = await promoteLatest(packages, automatic
-    ? { automatic }
-    : {})
   if (count === 0) {
     process.stdout.write('Preserved newer or unverified default release tags.\n')
     return

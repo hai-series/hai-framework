@@ -31,6 +31,60 @@ function registry(initial = {}) {
 }
 
 describe('npm latest promotion', () => {
+  it('waits for both the new package version and its temporary npm default before deciding GitHub Latest', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'hai-release-wait-'))
+    const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
+    vi.useFakeTimers()
+    try {
+      git('init', '--quiet')
+      git('-c', 'user.name=Release fixture', '-c', 'user.email=release@example.invalid', 'commit', '--allow-empty', '--quiet', '-m', 'release')
+      git('tag', 'v0.1.0')
+      git('tag', `v${packages[0].version}`)
+      const fixture = registry()
+      const start = Date.now()
+      fixture.tags.get('@h-ai/b').latest = '0.0.0-stage'
+      const fetcher = vi.fn(async (url) => {
+        if (url.endsWith('%2fb/1.0.0-beta.1') && Date.now() - start < 10000)
+          return new Response('', { status: 404 })
+        if (Date.now() - start >= 20000)
+          fixture.tags.get('@h-ai/b').latest = packages[0].version
+        return fixture.fetcher(url)
+      })
+      const result = promoteLatest(packages, {
+        ...fixture,
+        fetcher,
+        automatic: {
+          root,
+          additionalDefaults: ['0.1.0'],
+        },
+        checkOnly: true,
+      })
+      await vi.runAllTimersAsync()
+      expect(await result).toBe(2)
+      expect(Date.now() - start).toBe(20000)
+      expect(fixture.writes).toEqual([])
+    }
+    finally {
+      vi.useRealTimers()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('fails with the affected package if the registry keeps returning a staging placeholder', async () => {
+    vi.useFakeTimers()
+    const fixture = registry()
+    try {
+      const start = Date.now()
+      fixture.tags.get('@h-ai/b').latest = '0.0.0-stage'
+      const assertion = expect(promoteLatest(packages, fixture)).rejects.toThrow(/@h-ai\/b.*0\.0\.0-stage/)
+      await vi.runAllTimersAsync()
+      await assertion
+      expect(Date.now() - start).toBe(30 * 60_000)
+      expect(fixture.writes).toEqual([])
+    }
+    finally { vi.useRealTimers() }
+  })
+
   it.each(['npm', 'github'])('automatic promotion preserves a newer %s default by Git ancestry, while explicit promotion can roll back', async (source) => {
     const root = mkdtempSync(join(tmpdir(), 'hai-release-order-'))
     const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
