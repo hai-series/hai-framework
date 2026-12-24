@@ -119,7 +119,7 @@
 
 #### IconButton
 
-アイコンだけで操作を表示します。アイコンを子要素で渡し、label でアクセシブルな名前を指定します。必要に応じて tooltip を追加します。
+`ariaLabel` または `tooltip` で操作名を指定します。ホバー時やキーボードでフォーカスしたときはスクロール領域の外にもヒントが表示されます。Esc で閉じます。
 
 ![IconButton プレビュー](../images/ui-component-iconbutton.png)
 
@@ -438,18 +438,18 @@
 
 #### CronExpressionBuilder
 
-モードパネルまたはテキストで定期実行を設定します。入力欄をフォーカスしてプリセットを選ぶと、対応する Cron 文字列が `expression` に入ります。
+入力欄でプリセットや周期を選ぶか、Cron 式を直接入力します。平日の 09:00 を選ぶと `expression` がすぐに更新されます。Esc でパネルを閉じ、入力欄に戻れます。
 
-![CronExpressionBuilder プレビュー](../images/ui-component-cronexpressionbuilder.png)
+![CronExpressionBuilder プレビュー](../images/ui-component-cronexpressionbuilder.ja.png)
 
 ```svelte
 <script lang='ts'>
   import { CronExpressionBuilder } from '@h-ai/ui'
 
-  let expression = $state('0 10 * * *')
+  let expression = $state('0 9 * * 1-5')
   const presets = [
-    { label: 'Every day at 10:00', expression: '0 10 * * *' },
-    { label: 'Every Monday at 09:00', expression: '0 9 * * 1' },
+    { label: 'デザインレビュー', expression: '0 9 * * 1-5' },
+    { label: 'リリース確認', expression: '0 18 * * 5' },
   ]
 </script>
 
@@ -506,6 +506,8 @@
 
 #### FormField
 
+インライン表示では入力欄の下に規則が表示され、修正後に説明が戻ります。
+
 入力欄に関連付けられたラベルと補足を付けます。フィールドの `required` は必須マークを表示し、`Input` の `required` はブラウザーの検証を有効にします。
 
 ![FormField プレビュー](../images/ui-component-formfield.png)
@@ -515,7 +517,7 @@
   import { FormField, Input } from '@h-ai/ui'
 </script>
 
-<FormField name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
+<FormField errorDisplay='inline' name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
   <Input value='ORD-42' required />
 </FormField>
 ```
@@ -547,18 +549,21 @@
 
 タスクの実行日時を入力します。既定のタイムゾーンは北京時間で、将来の日時を選ぶとオフセット付きの分精度の文字列が得られ、`valid` が送信可否を示します。
 
-![ScheduleInput プレビュー](../images/ui-component-scheduleinput.png)
+この例では `allowCron` を有効にしています。Cron に切り替えて入力欄を押すと曜日や時刻を設定できます。Esc でパネルを閉じます。
+
+![ScheduleInput プレビュー](../images/ui-component-scheduleinput.ja.png)
 
 ```svelte
 <script lang='ts'>
   import { ScheduleInput } from '@h-ai/ui'
 
-  let schedule = $state('2032-06-15T10:30:00+08:00')
+  const config = { kind: 'schedule', timezone: 'Asia/Shanghai', precision: 'minute', allowCron: true } as const
+  let schedule = $state('0 9 * * 1-5')
   let valid = $state(false)
 </script>
 
-<ScheduleInput name='dispatchAt' required bind:value={schedule} bind:valid />
-<p class='mt-2 text-sm'>{valid ? schedule : 'Choose a future time'}</p>
+<ScheduleInput {config} name='dispatchAt' required bind:value={schedule} bind:valid />
+<p class='mt-2 text-sm'>{valid ? schedule : '将来の時刻または有効な Cron 式を入力してください'}</p>
 ```
 
 <a id="component-taginput"></a>
@@ -657,6 +662,8 @@
 
 #### Drawer
 
+「固定フッター」でウィンドウを低くすると、本文だけがスクロールします。`safeArea` は初期状態で有効です。
+
 一覧の横に注文の詳細を表示します。`open` をバインドして表示を制御し、`position='right'` で右側から開きます。
 
 ![Drawer プレビュー](../images/ui-component-drawer.png)
@@ -671,6 +678,9 @@
 <Button onclick={() => open = true}>Show details</Button>
 <Drawer bind:open position='right' title='Order #42' width='18rem'>
   <p>Two items are ready to ship.</p>
+  {#snippet footer()}
+    <Button onclick={() => open = false}>Close</Button>
+  {/snippet}
 </Drawer>
 ```
 
@@ -829,6 +839,8 @@
 
 #### ToastContainer
 
+上部中央で通知を表示すると、下部の保存ボタンを操作できます。個別の `position` がコンテナの設定より優先されます。
+
 ルートレイアウトに 1 回配置し、`ui.toast` のキューに入った通知を表示します。保存の完了後に成功メッセージを出すと、本文の上に重なって表示されます。
 
 ![ToastContainer プレビュー](../images/ui-component-toastcontainer.png)
@@ -838,7 +850,7 @@
   import { ToastContainer, Button, ui } from '@h-ai/ui'
 </script>
 
-<ToastContainer />
+<ToastContainer position='top-center' />
 <Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
 ```
 
@@ -963,6 +975,10 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 再読み込みすると Status、Customer の順に表示され、先頭行は Delivered、Katherine Johnson になります。データ列は最低1列残り、操作列は右端に固定されます。「列を初期設定に戻す」で並べ替えを維持したまま、すべての列を元の順序で表示できます。
 
 ![列の設定で Order を非表示にし、Status を Customer の前に移動](../images/ui-component-datatable-columns.ja.png)
+
+「親子テーブル」で担当者を開き、タスクを個別に並べ替えたりページ移動したりできます。完了操作は親行に反映されます。「全ページ選択」でページ内から全 6 件に広げると工数合計が 18 から 84 になります。「列の集計」では 5 種類の集計を確認できます。「1 万件のデータ」ではヘッダーで行間、下部で表示件数を変更できます。
+
+![親行と独立して操作できるタスクの子テーブル](../images/ui-table-details.ja.png)
 
 <a id="component-empty"></a>
 
@@ -1132,6 +1148,8 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 #### TableToolbar
 
+「複数選択フィルター」で `ldap` と `gitlab` を指定すると 3 件に絞り込まれます。ページを移動しても条件を保持します。「カスタム絞り込み」ではボタンで切り替えられます。
+
 次のページへ移動し、条件で `postgresql` を選び、`reports` と入力して Enter を押します。先頭に戻り `reports` と `reports-backup` が表示されます。リセットするとサンプル 5 件に戻ります。
 
 架空の ID を使います。`searchValue` と `filterValues` は下書きで、`onsearch` で確定して `resultCount` を更新します。実際の検索は [credential.list](../function/credential.ja.md#list) に条件を渡し、返された `items` を直接表示します。適用条件は `filterSummary`、ページをまたぐ選択数は `selectedCount`、一括操作は `batchActions`、選択解除は `onclearselection` で扱います。送信前に権限、状態、範囲を確認します。
@@ -1151,7 +1169,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
   ]
   const columns = [{ key: 'id', label: '認証情報 ID' }, { key: 'service', label: 'サービス' }]
   const filterFields = [{
-    id: 'service', type: 'select', label: 'サービス',
+    id: 'service', type: 'select', filterMultiple: true, label: 'サービス',
     options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
   const pageSize = 2
@@ -1161,8 +1179,8 @@ Customer を2回クリックして降順にします。見出し右端の「列�
   let results = $state(rows)
   function submit(text: string) {
     const keyword = text.trim().toLowerCase()
-    const service = filterValues.service
-    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    const services = Array.isArray(filterValues.service) ? filterValues.service.map(String) : []
+    results = rows.filter(row => row.id.includes(keyword) && (!services.length || services.includes(row.service)))
     page = 1
   }
   function reset() {
@@ -1256,7 +1274,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 #### TreeView
 
-各 `TreeNode` にツリー内で一意の `id` を指定します。矢印で開閉し、名前で親または子を選択します。↑↓ で移動、←→ で開閉、Enter または Space で選択できます。`label` と `description` を検索し、検索を解除すると展開状態が戻ります。`item` で表示を変更できます。
+`TreeNode.icon` にアイコンのクラス名、または選択・展開状態を受け取る Svelte スニペットを指定できます。アイコンと名前で選択し、矢印で開閉します。方向キーで移動し、Enter または Space で選択します。名前と説明を検索でき、解除すると展開状態が戻ります。`id` はツリー内で一意にし、本文は `item` で変更できます。
 
 ![TreeView 階層ツリー](../images/ui-component-treeview.ja.png)
 
@@ -1265,9 +1283,9 @@ Customer を2回クリックして降順にします。見出し右端の「列�
   import { TreeView } from '@h-ai/ui'
   let selected = $state('orders')
   let expanded = $state(['src'])
-  const nodes = [{ id: 'src', label: 'src', children: [
-    { id: 'orders', label: 'orders.ts' },
-    { id: 'refund', label: 'refund.ts' },
+  const nodes = [{ id: 'src', label: 'src', icon: 'icon-[tabler--folder]', children: [
+    { id: 'orders', label: 'orders.ts', icon: 'icon-[tabler--file-code]' },
+    { id: 'refund', label: 'refund.ts', icon: 'icon-[tabler--file-text]' },
   ] }]
 </script>
 
@@ -1904,9 +1922,17 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### CrudEditPanel
 
-リソース定義の `editFields` でフォームを表示し、アプリの下書き `draft` から書き込み可能な値を `saveReport` に渡します。
+「アカウントのルール」で短いユーザー名、不完全なメールアドレス、短いパスワードを入力します。フォーカスを移すと項目ごとに規則が表示され、修正後は説明に戻ります。サンプルはローカルデータを使います。
 
-![CrudEditPanel プレビュー](../images/ui-component-crudeditpanel.png)
+![CrudEditPanel プレビュー](../images/ui-component-crudeditpanel.ja.png)
+
+`hint` で入力例を示し、`validation.message` で制約を説明します。項目間の条件は `validation.validate(value, values)` で編集値を確認し、エラー文または `undefined` を返します。`form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` を渡すと、フォーカス移動時や送信時に現在のパスワード規則を表示します。`CrudEditPanel` 単体では `errorDisplay` と `passwordPolicy` を直接指定します。サーバー側でも送信値を検証してください。
+
+```svelte
+<CrudEditPanel open variant="drawer" mode="create" title={title}
+  fields={fields} bind:formData={draft} onsubmit={saveAccount}
+  errorDisplay="inline" passwordPolicy={iamPublicConfig.password} />
+```
 
 ```svelte
 <CrudEditPanel open variant='modal' mode='edit' title='Edit report'
@@ -1917,13 +1943,19 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### CrudFilterBar
 
+「カスタム絞り込み」では名前欄をそのまま使い、複数の状態を選択できます。リセットで全条件を消去できます。
+
 検索語とフィルターの下書きをまとめ、送信時にアプリの `runQuery` で検索語とバインドした `filters` を読み取ります。
 
-![CrudFilterBar プレビュー](../images/ui-component-crudfilterbar.png)
+![CrudFilterBar プレビュー](../images/ui-component-crudfilterbar.ja.png)
 
 ```svelte
 <CrudFilterBar bind:filterValues={filters}
-  filterFields={[{ id: 'owner', label: 'Owner', type: 'text' }]}
+  filterFields={[
+    { id: 'owner', label: 'Owner', type: 'text' },
+    { id: 'status', label: 'Status', type: 'select', filterMultiple: true,
+      options: ['active', 'pending'].map(value => ({ label: value, value })) },
+  ]}
   onsearch={runQuery} />
 ```
 
@@ -1931,16 +1963,52 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### CrudPage
 
+絞り込みを開いて複数の状態を選ぶか、独自の入力例を試せます。検索、リセット、絞り込みの切り替えは右側に並びます。「日時と操作のヒント」で Tab を押し、先頭行の編集ボタンに移動します。
+
 表形式は `selection`、`bind:selectedKeys`、`isRowSelectable`、`onselectionchange`、`batchActions` に対応します。`showResultCount` で件数を表示し、`filterSummary` で検索条件を示します。条件変更時に選択キーを保持するかはページ側で決めます。
 
 `ui.defineCrud` で定義した `crud` から一覧、追加、編集、削除を表示します。検索とページ分割は `ui.createCrudController(crud)` で作成した `controller` が担当します。
 
-![CrudPage プレビュー](../images/ui-component-crudpage.png)
+![CrudPage プレビュー](../images/ui-component-crudpage.ja.png)
+
+全画面の一覧では外枠を省き、広い画面では左右に 24px の余白を設けます。新規作成と検索欄を左に、検索、リセット、絞り込みを右にそろえます。件数が少ないときは最終行の直下にページ操作を置き、件数が多いときはヘッダーとページ操作を残して表内をスクロールします。既定では 2 ページ以上でページ入力、3 ページ以上で先頭と末尾のボタンが表示されます。`pagination.showJumper` と `pagination.showFirstLast` で個別に指定できます。
+
+![CrudPage · 全画面の一覧](../images/ui-crud-full.ja.png)
+
+「ダイアログで作成・編集」または「ドロワーで作成・編集」を選び、新規作成や各行の編集を試せます。見出し、項目の間隔、固定操作欄を共通化しています。長いフォームでは本文だけがスクロールし、入力エラーは各項目の下に表示されます。`form.variant` で `modal` または `drawer` を指定します。
+
+![CrudPage · 作成ダイアログ](../images/ui-crud-create-modal.ja.png)
+
+![CrudPage · 編集ドロワー](../images/ui-crud-edit-drawer.ja.png)
+
+`CrudPage` で幅を指定しない `date` と `datetime` 列は 1 行で表示します。`DataTable` 単体の場合は列に `width: "max-content"` を設定します。狭い画面では表内を横にスクロールできます。先頭行の編集ボタンにマウスを合わせるか Tab で移動するとヒントが表示され、Esc で閉じます。
+
+![入力規則と日時列](../images/ui-crud-time.ja.png)
 
 ```svelte
 <CrudPage {crud} data={controller.data} nav={controller.nav}
+  title={false} filtersExpanded showDelete={false}
   loading={controller.loading} loaded={controller.loaded}
   error={controller.error} onRetry={controller.reload} />
+```
+
+![ステータスの複数選択](../images/ui-crud-filter.ja.png)
+
+`CrudPage`、`CrudFilterBar`、`TableToolbar` は `filterControl` を共有します。`field.id` で対象を選び、入力に `controlId` を設定します。`value` と `values` を参照し、単一の下書きは `setValue`、日付範囲などは `setValues` でまとめて変更します。検索時に適用します。リモート候補はアプリで取得します。他の項目は `{@render defaultControl()}` を使います。独立したツールバーでは `bind:expanded`、`bind:filterValues`、`onsearch` を使います。
+
+![絞り込みとページ操作のカスタマイズ](../images/ui-crud-custom.ja.png)
+
+```svelte
+<CrudPage {crud} data={controller.data} nav={controller.nav} filtersExpanded>
+  {#snippet filterControl({ field, controlId, value, setValue, defaultControl })}
+    {#if field.id === 'owner'}
+      <input id={controlId} value={String(value ?? '')}
+        oninput={event => setValue(event.currentTarget.value)} />
+    {:else}
+      {@render defaultControl()}
+    {/if}
+  {/snippet}
+</CrudPage>
 ```
 
 <a id="component-chart"></a>
@@ -2036,16 +2104,24 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 #### AiDocumentEditor
 
-初期状態では本文と目次は閲覧専用です。「ビジュアル編集」を選ぶと見出しと段落を直接編集できます。`onpreviewinput` で本文要素を取得し、`onpreviewblur` で下書きを同期します。保存はアプリ側で行います。ソース表示や保存は [ArtifactWorkspace](#component-artifactworkspace) で試せます。
+「ビジュアル編集」で行頭に `##` と半角スペースを入力すると見出し 2、`**重要**` と入力すると太字になります。「表を編集」では表の挿入、セル編集、行や列の追加と削除を試せます。`bind:content` で Markdown の下書きを随時同期します。初期状態は閲覧専用で、保存はアプリ側が行います。
 
 ツールバーから原文をコピーまたはダウンロードできます。`remoteImages={false}` でネットワーク画像の読み込みを止めます。[解析オプション](#markdown-parse-options)で原文を変更せずに JSON のインデントや長い行の折り返しを設定できます。
 
-![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.png)
+![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.ja.png)
+
+「コードと図」で「ソースを編集」を選び、Mermaid の `-->` を `-.->` に変えると矢印が点線になります。コードの言語を変更したり、原文をコピーしたりできます。`remoteImages={false}` では図のソースのみ表示します。
+
+![Mermaid の編集とプレビュー、コードの構文強調表示](../images/ui-document-blocks.ja.png)
 
 ```svelte
-<AiDocumentEditor content={markdown} title='チーム週報' sourceKind='document'
-  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
-  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
+<script lang="ts">
+  import { AiDocumentEditor } from '@h-ai/ui'
+  let markdown = $state('# チーム週報\n\n## デザインレビュー')
+</script>
+
+<AiDocumentEditor editable bind:content={markdown} sourceKind="document"
+  showOutline showOutlineNumbering showToolbar remoteImages={false} />
 ```
 
 <a id="component-aimindmapeditor"></a>
@@ -2193,6 +2269,8 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 <a id="component-guidehost"></a>
 
 #### GuideHost
+
+「アカウントの進捗」はメモリ内でユーザー設定を再現します。自動案内の前に `loadProgress`、完了、スキップ、延期、リセットで `onProgressChange` を呼びます。`scope` と `tourId` ごとに保存し、アカウント変更時に `scope` も切り替えます。
 
 `ui.createGuide` で作成した `guide` を取り付け、対象ユーザーに `autoStart` のツアーを案内します。各ステップの対象名は `data-guide` と一致させます。
 

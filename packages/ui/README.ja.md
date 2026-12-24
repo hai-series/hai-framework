@@ -32,20 +32,24 @@ pnpm add @h-ai/ui
 
 ## 機能
 
+[CrudPage](../../docs/usage/function/ui.ja.md#crud-filters) で見出しや操作を選択できます。`filterControl` で個別の入力、`errorDisplay="inline"` で項目ごとのエラー、`Drawer.footer` で固定ボタンを設定できます。[GuideHost](../../docs/usage/function/ui.ja.md#guide) はアカウントごとの進捗同期に対応します。
+
+[入力規則と日時列](../../docs/usage/function/ui.ja.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.ja.md#component-crudeditpanel)
+
 [プロトタイプの編集とプレビュー](../../docs/usage/function/ui.ja.md#prototype)では `ui.validatePrototype` で検証し、`ui.patchPrototype` で ID ごとに変更し、`PrototypePreview` で読み取り専用表示します。
 
 | 操作 | 入口 | 詳細 |
 | --- | --- | --- |
 | フォームの値をバインド | `Input` | [使い方](../../docs/usage/function/ui.ja.md#forms) |
-| 並べ替えと列の設定を保存 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#tables) |
+| 子テーブル、縞模様、行間とヘッダー・集計行の固定 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-details) |
 | 初回検索で並べ替えを復元し、列設定を保って解除 | `ui.readTableSort`, `ui.clearTableSort` | [使い方](../../docs/usage/function/ui.ja.md#table-sort-storage) |
 | 外部ログイン方式の選択とアカウント連携 | `AuthPanel` | [使い方](../../docs/usage/function/ui.ja.md#external-login) |
 | 管理画面の指標、権限と監査ログを組み合わせる | `MetricCard`, `TreeView`, `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#admin-workflows) |
-| ページをまたぐ選択と一括操作 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-selection) |
+| 全ページ選択と非同期集計 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-selection) |
 | 一覧と詳細 | `MasterDetail` | [使い方](https://framework.hai-infra.com/ui/ja/master-detail/) |
-| 階層ツリー | `TreeView` | [使い方](https://framework.hai-infra.com/ui/ja/tree-view/) |
+| ツリーの項目にアイコンを指定 | `TreeView` | [使い方](https://framework.hai-infra.com/ui/ja/tree-view/) |
 | 構造化ログ | `LogViewer` | [使い方](https://framework.hai-infra.com/ui/ja/log-viewer/) |
-| Markdown を表示 | `MarkdownRenderer` | [使い方](../../docs/usage/function/ui.ja.md#documents) |
+| Markdown、表、コード、図を編集 | `MarkdownRenderer`, `AiDocumentEditor` | [使い方](../../docs/usage/function/ui.ja.md#documents) |
 | コンポーネントの例を探す | `Button` | [使い方](../../docs/usage/function/ui.ja.md#component-catalog) |
 
 [全 API・引数・利用例](../../docs/usage/function/ui.ja.md#api-reference)

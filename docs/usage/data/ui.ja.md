@@ -22,6 +22,8 @@
 | `Drawer.widthStorageKey` または `hai-ui:crud:<resource.name>:drawer-width` | localStorage に格納された幅のピクセル数。十進の文字列です。 | 横から開くドロワーで幅変更を有効にすると読み込み、ドラッグ終了時やキー操作による変更時に保存します。CrudPage は同一リソースの詳細と編集でキーを共有します。自動失効はありません。 |
 | `hai-ui:table:<preferencesKey>` | localStorage の JSON オブジェクト。任意項目は `order: string[]`、`hidden: string[]`、`sort: { key, dir }` | `DataTable` のマウント時とキー変更時に読み込み、利用者の操作で保存します。`CrudPage` の既定値は `crud:<resource.name>` で、`tablePreferencesKey` で変更できます。自動失効はありません。 |
 
+`ui.createGuide` の `loadProgress({ scope, tourId, version, signal })` は初回案内前にアカウントの `GuideProgress` または `null` を返します。`onProgressChange({ scope, tourId, progress })` で完了、非表示、後で見る状態を保存します。リセット時は `null` です。`GuideHost` はアカウント切り替え時に前の要求を取り消します。取得失敗時はローカルの記録を使い、書き込みの再試行はアプリが担当します。手動確認は `await guide.startIfNeeded(id)` を使います。
+
 ブラウザーが保存を拒否しても、テーマ、ドロワーの幅、表の設定は開いているページで変更できます。ガイドの進捗はメモリーに保持されます。SSR ではリクエストまたはレイアウトごとに言語とガイドの状態を作り、ブラウザーの設定はクライアントで復元します。
 
 <a id="example-data"></a>

@@ -158,6 +158,8 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 
 ### Enter and submit data: form components
 
+Use `errorDisplay="inline"` or the default `"toast"` on `Form`, `FormLayout` or `FormField`. Field settings take precedence. CRUD accepts `form={{ errorDisplay: "inline" }}`. Inline errors appear below the control and remain associated with it for screen readers. Correcting input restores its hint. Set `<ToastContainer position="top-right" />` in the root layout to keep save buttons clear. Individual toast positions override it.
+
 Keep field values in page state and update them through bindings. The application handles validated submissions.
 
 #### Interface list
@@ -234,6 +236,8 @@ Selecting Done displays `done`. Archived is disabled and leaves `status` unchang
 <a id="schedule-input"></a>
 
 #### Scenario: Choose a time or edit cron
+
+Focus the field to pick a preset or frequency, or enter a Cron expression. Selecting weekdays at 09:00 updates `schedule` immediately. Escape closes the panel and returns focus to the field.
 
 Read the `x-hai-input` metadata from the host schema and normalize it before passing it to the control. The default component uses Beijing time and minute precision. Omitted `allowCron` becomes `false`. Choose hours (00–23) and minutes (00–59) from the dropdowns. This example enables date-time and five-field cron in Los Angeles time.
 
@@ -321,6 +325,8 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 #### Interface list
 
 [Modal](https://framework.hai-infra.com/ui/en/modal/) · [Drawer](https://framework.hai-infra.com/ui/en/drawer/) · [Confirm](https://framework.hai-infra.com/ui/en/confirm/) · [Popover](https://framework.hai-infra.com/ui/en/popover/) · [Dropdown](https://framework.hai-infra.com/ui/en/dropdown/) · [Tooltip](https://framework.hai-infra.com/ui/en/tooltip/)
+
+`Drawer` scrolls `children` independently and keeps the `footer` snippet visible. Use the submit button’s `form` attribute to link it to the form ID in the body. `safeArea` defaults to true. Set it to false when an outer layout already handles insets.
 
 #### Scenario: Open and close order details
 
@@ -447,35 +453,92 @@ export function resetQuery() {
 
 On reset, reload page one with the returned parameters and update the controlled header. The current query can still use the default sort if storage is unavailable. Clearing the sort keeps column order and visibility. Resetting columns keeps the sort. See [stored table preferences](../data/ui.en.md#table-preferences).
 
+<a id="table-details"></a>
+
+#### Row details and column summaries
+
+Place a child table and a pager in `rowDetail(row)`. Give each parent a unique number or string key. Store page, sort and loading state by parent key so each child table works independently. Use `bind:expandedKeys` to control expansion, `isRowExpandable` to skip empty details, and `onexpandedchange` to receive the complete list of expanded keys. You can load newly expanded rows in this callback.
+
+```svelte
+<script lang='ts'>
+  import { Button, DataTable, Pagination } from '@h-ai/ui'
+  const { onview }: { onview: (sku: string) => void } = $props()
+  const orders = [
+    { id: 'ORD-42', items: [{ sku: 'A', qty: 2 }, { sku: 'B', qty: 4 }, { sku: 'C', qty: 1 }] },
+    { id: 'ORD-43', items: [{ sku: 'D', qty: 3 }] },
+  ]
+  let pages = $state<Record<string, number>>({})
+  let expandedKeys = $state<(string | number)[]>(['ORD-42'])
+</script>
+
+<DataTable keyField="id" data={orders} bind:expandedKeys striped
+  columns={[{ key: 'id', label: 'Order', aggregate: 'count' }]}
+  isRowExpandable={order => order.items.length > 0}>
+  {#snippet rowDetail(order)}
+    {@const page = pages[order.id] ?? 1}
+    <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
+      columns={[{ key: 'sku', label: 'Product' },
+        { key: 'qty', label: 'Quantity', sortable: true, aggregate: ['sum', 'avg'] }]}>
+      {#snippet actions(item)}
+        <Button onclick={() => onview(item.sku)}>View</Button>
+      {/snippet}
+    </DataTable>
+    <Pagination {page} pageSize={2} total={order.items.length}
+      onchange={next => pages[order.id] = next} />
+  {/snippet}
+</DataTable>
+```
+
+Stripes are on by default. Only parent records determine the alternating backgrounds. Detail rows, child tables and footers do not affect the sequence. Use `striped={false}` to turn stripes off.
+
+Set `columns[].aggregate` to one method or an array. In `page` scope, summaries follow visible columns and read raw values from `data`. `count` skips nulls, undefined values, blank strings and nonfinite numbers. Zero and booleans count. `sum`, `avg`, `min` and `max` use finite numbers only and show “—” if none exist.
+
+![Page statistics for hours and points](../images/ui-table-aggregates.en.png)
+
+For long tables, set `maxHeight="23rem"` to keep the header and totals visible during scrolling. Enable `showDensity` for the header menu and use `bind:density` to read `compact`, `normal` or `comfortable`. Use `Pagination` to control page and page size. Return to page one when the size changes. Pass only the current page to `data`.
+
+![25 rows per page from 10,000 records](../images/ui-table-large.en.png)
+
 <a id="table-selection"></a>
 
 #### Select rows across pages
 
-The header covers eligible rows on this page. Select ORD-42 and then toggle the header. Archived rows remain disabled. Replace `data` on page changes and keep `selectedKeys`. Count selected matches by intersecting results with the keys. With server pagination, let the application query compute this count. Supply batch controls through `batchActions`.
+The header selects or deselects the current page by default. Pass all eligible keys in the filtered results as `allSelectableKeys`. After selecting one page, choose “Select all 6 results”. The header menu also offers page, all and clear actions. Deselecting one page keeps the other page checked. Clearing selection removes only keys in the filtered results.
 
-![Select rows across pages](../images/ui-component-table-selection.en.png)
+For server pagination, replace `data` on page changes and keep `selectedKeys`. Update the list of eligible keys when filters or permissions change. Exclude disabled records on other pages. `isRowSelectable` checks the supplied rows. Use page scope if only a total is available. All-page selection requires the full list of keys. The host supplies batch actions and checks permissions.
+
+![Six selected records across two pages](../images/ui-component-table-selection.en.png)
+
+The header and footer share `bind:selectionScope`. Switching in the footer keeps checked rows. Summaries cover the current page (`page`) or all filtered results (`all`) regardless of individual checkboxes. You can use `loadAggregates` without enabling selection.
+
+In `all` scope, `loadAggregates({ columns, signal })` receives visible summary columns such as `[{ key: "hours", methods: ["sum", "avg"] }]`. Forward the filters, columns and cancellation signal to the application endpoint. Use the same access rules and filters as the list, omit pagination and return a result such as `{ hours: { sum: 84, avg: 14 } }`. Change `aggregateKey` when filters, account or data change and keep it stable across pages. Refreshing or returning to the page cancels stale requests. Failed requests can be retried. An absent loader displays a notice and missing values appear as “—”. Six local records simulate the async service below.
 
 ```svelte
 <script lang='ts'>
-  import { DataTable, TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination } from '@h-ai/ui'
+  const rows = [4, 6, 8, 12, 24, 30].map((hours, id) => ({ id, hours }))
+  let page = $state(1)
   let selectedKeys = $state<(number | string)[]>([])
-  const data = [
-    { id: 'ORD-42', status: 'Open' },
-    { id: 'ORD-43', status: 'Open' },
-    { id: 'ORD-44', status: 'Archived' },
-  ]
-  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+  let selectionScope = $state<'page' | 'all'>('page')
 </script>
 
-<TableToolbar searchable={false} selectedCount={selectedKeys.length}
-  resultCount={data.length} onclearselection={() => selectedKeys = []} />
-<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
-  isRowSelectable={row => row.status !== 'Archived'} />
+<DataTable data={rows.slice((page - 1) * 3, page * 3)} keyField="id"
+  columns={[{ key: 'id', label: 'ID' }, { key: 'hours', label: 'Hours', align: 'right', aggregate: ['sum', 'avg'] }]}
+  selection="multiple" bind:selectedKeys bind:selectionScope
+  allSelectableKeys={rows.map(row => row.id)} aggregateKey="team-week"
+  loadAggregates={async ({ signal }) => {
+    signal.throwIfAborted()
+    const sum = rows.reduce((value, row) => value + row.hours, 0)
+    return { hours: { sum, avg: sum / rows.length } }
+  }} />
+<Pagination bind:page total={rows.length} pageSize={3} />
 ```
 
 <a id="admin-workflows"></a>
 
 #### Combine components in an admin workspace
+
+Set `TreeNode.icon` to an icon class or a Svelte snippet that receives the selected and expanded states. Click the icon or label to select, and the chevron to expand. Navigate with arrows, then press Enter or Space. Search covers names and descriptions. Clearing it restores expansion. Use unique IDs and customize row content with `item`.
 
 - **Dashboard and permission counts** Dashboard cards use `MetricCard` and link to lists when access is granted. On the permissions page, distinguish total matches from page counts. Use `Popover` for the breakdown by resource and action on this page.
 - **Roles and permissions** In a role’s details, search the permission directory with `TreeView`. `MasterDetail` lists the permissions in the current group. Switching groups leaves access grants unchanged.
@@ -727,6 +790,8 @@ Forms collect credentials and call host authentication actions. Public policy co
 #### Interface list
 
 [AuthPanel](https://framework.hai-infra.com/ui/en/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/en/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/en/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/en/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/en/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/en/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/en/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/en/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/en/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/en/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/en/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/en/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/en/sensitive-operations-form/)
+
+Use `ui.authErrorMessage(error)` from `@h-ai/ui/i18n` for localized sign-in errors. Missing users, invalid credentials and disabled accounts share the message “Username or password is incorrect, or the account is unavailable.”
 
 `UserProfile` calls `onavatarchange(file)` when an image is selected. With `avatarUploadUrl`, it calls `onavatarchange(file, avatarUploadUrl)`. The app validates the file and destination and performs the upload.
 
@@ -999,9 +1064,17 @@ Set `remoteImages={false}` on private documents to keep the rich text layout and
 
 The rewrite callback receives a `sourceRange` when the selection can be verified against the current `content` prop. Its offsets are half-open UTF-16 positions. The second word in `**repeat** / **repeat**` maps to `[15, 21)` with text `repeat`. Recheck the current revision and source slice before editing.
 
+<a id="visual-document-edit"></a>
+
 #### Scenario: Display Markdown and edit a document
 
-Set `editable` to edit text in the document. Read the document element in `onpreviewinput` and handle `onpreviewblur` when focus leaves the document. The host converts and saves edited content.
+Enable `editable` and use `bind:content` for live Markdown updates. Composition preserves the caret. `onpreviewinput` and `onpreviewblur` still report input and blur. Use source view for raw HTML, fences with extra metadata and complex structures. Unsupported changes leave the last valid source intact. The app handles saving. Switch between source and preview in [ArtifactWorkspace](#tool-workspaces).
+
+Use the toolbar for undo, redo, paragraph styles, bold, italic, strikethrough, inline code, lists, quotes and links. Choose Insert table and select a size on the grid or enter the dimensions. The row count includes the header. Select a cell to insert rows above or below and columns to the left or right. Use Tab and Shift+Tab to move between cells, and Esc to return to the document. On narrow screens, choose lists and quotes from the paragraph menu and open the trash menu for deletion options. The header and last column are protected. Removing the entire table requires confirmation. Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z to redo.
+
+Select a cell to open the row menu on the left or the column menu above the table. The plus signs at the bottom and right append a row and a column respectively.
+
+Use “Insert code or diagram” to add a block, or select “Edit source” on an existing standard fence. Select a language and copy the original code. Syntax highlighting returns when editing ends. The editor never runs your code. The Mermaid preview updates as you type and preserves your input on syntax errors. Press Esc to finish editing. Changes are already in the draft. With `remoteImages={false}` you can edit diagram source without rendering it.
 
 ```svelte
 
@@ -1009,10 +1082,8 @@ Set `editable` to edit text in the document. Read the document element in `onpre
 
 <AiDocumentEditor
   title='Proposal'
-  content={documentMarkdown}
   editable
-  onpreviewinput={handleInput}
-  onpreviewblur={syncDraft}
+  bind:content={documentMarkdown}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1243,6 +1314,28 @@ Resource definitions connect list, create, update and delete callbacks; controll
 | `ui.mapPaginated(result, map)` | Map page items while retaining pagination metadata | `result` is the original page. `map` receives each item and its index and transforms only `items`. | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | Connect CRUD state to browser navigation | No arguments. | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="crud-filters"></a>
+
+#### Custom filters and page actions
+
+`title` defaults to the resource label. Pass `false` to hide it and omit `description` to skip the subtitle. Set `showCreate`, `showEdit`, `showDelete` and `rowClickDetail` to choose actions. Write actions also require permission and the matching API. Standalone header actions move to the toolbar. Empty headers and action columns disappear. Column settings remain available from the last data column.
+
+Set `filterable: true, filterMultiple: true` for searchable multiple values while keeping a single-select edit field. Use `bind:filtersExpanded` to control the panel. Submitting starts at page one. Sorting and paging use applied filters. Reset clears drafts. Read `?status=open&status=closed` with `getAll("status")` and validate the array on the server. The controller restores declared types, including 0, false and values with commas. Without options it returns strings.
+
+`CrudPage`, `CrudFilterBar` and `TableToolbar` share `filterControl`. Match `field.id`, give the actual input its `controlId` and read `value` or `values`. Use `setValue` for one draft or `setValues` for related keys such as dates. Draft changes wait for submission. The host loads remote options. Render `{@render defaultControl()}` for other fields. A standalone toolbar uses `bind:expanded`, `bind:filterValues` and `onsearch`.
+
+Full-page lists use an open layout with 24 px side margins on wide workspaces. Create and search stay on the left, and query, reset and filter actions align to the right. Pagination follows short lists. Long lists scroll inside the table while the header and pagination stay visible. The jump input appears above one page and the first and last buttons above two pages. Override them with `pagination.showJumper` and `pagination.showFirstLast`.
+
+Choose “Create and edit in a dialog” or “Create and edit in a drawer”, then create a member or edit a row. Both use the same header, field spacing and fixed action area. Only the form body scrolls. Validation messages appear beneath each field. Set `form.variant` to `modal` or `drawer`.
+
+<a id="crud-field-rules"></a>
+
+#### Field rules and timestamps
+
+Use `hint` to explain the expected format and `validation.message` to describe a failed constraint. For cross-field checks, `validation.validate(value, values)` reads the draft and returns a message or `undefined`. Set `form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` to show the current password rules on blur or submit. Pass `errorDisplay` and `passwordPolicy` directly to a standalone `CrudEditPanel`. Validate submitted values on the server as well.
+
+`CrudPage` keeps `date` and `datetime` values on one line by default. For a standalone `DataTable`, set the column width to `width: "max-content"`. On small screens, scroll horizontally inside the table. Hover over the first edit button or focus it with Tab to see its tooltip. Press Escape to dismiss it.
+
 <a id="crud-resource-options"></a>
 
 #### Resource definition fields
@@ -1392,6 +1485,8 @@ Display source with a file list and lazy read callback. The host controls file a
 <a id="guide"></a>
 
 ### Provide tours and help: `ui.createGuide`
+
+Set `loadProgress({ scope, tourId, version, signal })` on `ui.createGuide` to load account progress before the first invitation. Return a `GuideProgress` or `null`. Persist completion, dismissal and deferral with `onProgressChange({ scope, tourId, progress })`. Reset sends `null`. `GuideHost` cancels pending requests on account changes. Read failures use local progress. The host handles write retries. Call `await guide.startIfNeeded(id)` for manual checks.
 
 Define tour steps, targets and articles; the controller starts, advances and ends tours and records completion.
 

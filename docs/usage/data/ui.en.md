@@ -20,6 +20,8 @@ When a user returns to a page, the browser can restore the theme, language, guid
 | `Drawer.widthStorageKey` or `hai-ui:crud:<resource.name>:drawer-width` | Pixel width as a decimal string in localStorage | Read when side or detail drawer resizing is enabled and written after drag and keyboard resizing. CrudPage shares a key between the edit and detail drawers for the same resource. The value has no automatic expiry. |
 | `hai-ui:table:<preferencesKey>` | JSON object in localStorage with optional `order: string[]`, `hidden: string[]` and `sort: { key, dir }` | `DataTable` reads on mount and key changes, and writes on user changes. `CrudPage` defaults to `crud:<resource.name>` unless overridden by `tablePreferencesKey`. No automatic expiry. |
 
+Set `loadProgress({ scope, tourId, version, signal })` on `ui.createGuide` to load account progress before the first invitation. Return a `GuideProgress` or `null`. Persist completion, dismissal and deferral with `onProgressChange({ scope, tourId, progress })`. Reset sends `null`. `GuideHost` cancels pending requests on account changes. Read failures use local progress. The host handles write retries. Call `await guide.startIfNeeded(id)` for manual checks.
+
 When the browser blocks storage, theme, drawer and table changes can still apply to the current page. The guide controller keeps progress in memory. For SSR, create request-local or layout-local locale and guide state. Restore browser preferences on the client.
 
 <a id="example-data"></a>

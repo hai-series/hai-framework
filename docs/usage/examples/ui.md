@@ -119,7 +119,7 @@
 
 #### IconButton
 
-用图标触发操作。用子内容绘制图标，通过 label 提供可访问名称，并按需用 tooltip 补充悬停说明。
+通过 `ariaLabel` 或 `tooltip` 提供操作名称。悬停或键盘聚焦时，文字提示会避开滚动区裁切。按 Esc 关闭。
 
 ![IconButton 示例截图](../images/ui-component-iconbutton.png)
 
@@ -438,7 +438,7 @@
 
 #### CronExpressionBuilder
 
-通过模式面板或文本编辑定时规则，聚焦输入框可选预设，选择后 `expression` 写回相应的 Cron 字符串。
+点击输入框选择预设或周期，也可以直接输入 Cron 表达式。选择工作日和 09:00，`expression` 会立即更新。按 Esc 收起面板，焦点回到输入框。
 
 ![CronExpressionBuilder 示例截图](../images/ui-component-cronexpressionbuilder.png)
 
@@ -446,10 +446,10 @@
 <script lang='ts'>
   import { CronExpressionBuilder } from '@h-ai/ui'
 
-  let expression = $state('0 10 * * *')
+  let expression = $state('0 9 * * 1-5')
   const presets = [
-    { label: 'Every day at 10:00', expression: '0 10 * * *' },
-    { label: 'Every Monday at 09:00', expression: '0 9 * * 1' },
+    { label: '设计评审', expression: '0 9 * * 1-5' },
+    { label: '发布检查', expression: '0 18 * * 5' },
   ]
 </script>
 
@@ -506,6 +506,8 @@
 
 #### FormField
 
+选择行内错误可在输入框下查看具体要求。更正后恢复填写说明。
+
 为输入框提供关联标签和说明。这里定义的 `required` 显示必填标记，传给 `Input` 的 `required` 启用原生校验。
 
 ![FormField 示例截图](../images/ui-component-formfield.png)
@@ -515,7 +517,7 @@
   import { FormField, Input } from '@h-ai/ui'
 </script>
 
-<FormField name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
+<FormField errorDisplay='inline' name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
   <Input value='ORD-42' required />
 </FormField>
 ```
@@ -547,18 +549,21 @@
 
 可用 `modeLabels={{ datetime: '单次', cron: '多次' }}` 覆盖业务模式文案；它只改变显示；`cronHint` 可替换 Cron 的业务执行提示。编辑已执行记录时可传 `allowPast` 保留历史时间，新建或重新启用时仍应由服务端校验未来性。
 
+本例开启了 `allowCron`。切换至 Cron 后，点击输入框即可配置工作日和时间，按 Esc 收起面板。
+
 ![ScheduleInput 示例截图](../images/ui-component-scheduleinput.png)
 
 ```svelte
 <script lang='ts'>
   import { ScheduleInput } from '@h-ai/ui'
 
-  let schedule = $state('2032-06-15T10:30:00+08:00')
+  const config = { kind: 'schedule', timezone: 'Asia/Shanghai', precision: 'minute', allowCron: true } as const
+  let schedule = $state('0 9 * * 1-5')
   let valid = $state(false)
 </script>
 
-<ScheduleInput name='dispatchAt' required bind:value={schedule} bind:valid />
-<p class='mt-2 text-sm'>{valid ? schedule : 'Choose a future time'}</p>
+<ScheduleInput {config} name='dispatchAt' required bind:value={schedule} bind:valid />
+<p class='mt-2 text-sm'>{valid ? schedule : '请选择将来的时间或输入有效的 Cron 表达式'}</p>
 ```
 
 <a id="component-taginput"></a>
@@ -657,6 +662,8 @@
 
 #### Drawer
 
+在「固定底栏」里缩短窗口并滚动正文，底部操作始终可见。`safeArea` 默认开启。
+
 在列表旁显示订单详情。绑定 `open` 控制显隐，`position='right'` 从右侧打开。
 
 ![Drawer 示例截图](../images/ui-component-drawer.png)
@@ -671,6 +678,9 @@
 <Button onclick={() => open = true}>Show details</Button>
 <Drawer bind:open position='right' title='Order #42' width='18rem'>
   <p>Two items are ready to ship.</p>
+  {#snippet footer()}
+    <Button onclick={() => open = false}>Close</Button>
+  {/snippet}
 </Drawer>
 ```
 
@@ -829,6 +839,8 @@
 
 #### ToastContainer
 
+试用「顶部居中」，让消息避开底部保存操作。单条消息的 `position` 优先于容器默认位置。
+
 在根布局挂载一次，按队列显示 `ui.toast` 发出的浮动提示。确认保存完成后触发成功消息，提示不会占用正文布局。
 
 ![ToastContainer 示例截图](../images/ui-component-toastcontainer.png)
@@ -838,7 +850,7 @@
   import { ToastContainer, Button, ui } from '@h-ai/ui'
 </script>
 
-<ToastContainer />
+<ToastContainer position='top-center' />
 <Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
 ```
 
@@ -963,6 +975,10 @@
 刷新后表格依次显示 Status、Customer，第一行是 Delivered、Katherine Johnson。至少保留一个数据列，操作列始终固定在右侧。「恢复默认列」会还原列顺序并显示全部列，保留当前排序。
 
 ![列设置中隐藏 Order，Status 已移到 Customer 前面](../images/ui-component-datatable-columns.png)
+
+展开「主从表」的成员，子表可以独立排序、翻页和处理任务，主行同步显示完成进度。「跨页全选」勾满本页后选择全部六条，工时合计从 18 变成 84。「列统计」演示五种统计方法。「一万条记录」可在表头调整行距，在底部修改每页条数。
+
+![主表与可独立操作的任务子表](../images/ui-table-details.png)
 
 <a id="component-empty"></a>
 
@@ -1132,6 +1148,8 @@
 
 #### TableToolbar
 
+在「多选筛选」中选 `ldap` 和 `gitlab`，查询后共 3 条。翻页仍保留这两个条件。切换到「自定义筛选」可以用按钮切换服务类型。
+
 点击下一页，在筛选里选择 `postgresql`，输入 `reports` 并按 Enter。结果回到第一页，显示 `reports` 和 `reports-backup`。重置后恢复全部五条演示记录。
 
 这里只用虚构 ID 演示交互。修改 `searchValue` 或 `filterValues` 是草稿，`onsearch` 提交后更新 `resultCount`。生产环境将条件传给 [credential.list](../function/credential.md#list)，直接显示当页 `items`。`filterSummary` 可展示已提交条件，跨页已选数由 `selectedCount` 提供。批量操作放入 `batchActions`，通过 `onclearselection` 清空选择。提交前由宿主检查权限、状态和范围。
@@ -1151,7 +1169,7 @@
   ]
   const columns = [{ key: 'id', label: '凭证 ID' }, { key: 'service', label: '服务类型' }]
   const filterFields = [{
-    id: 'service', type: 'select', label: '服务类型',
+    id: 'service', type: 'select', filterMultiple: true, label: '服务类型',
     options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
   const pageSize = 2
@@ -1161,8 +1179,8 @@
   let results = $state(rows)
   function submit(text: string) {
     const keyword = text.trim().toLowerCase()
-    const service = filterValues.service
-    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    const services = Array.isArray(filterValues.service) ? filterValues.service.map(String) : []
+    results = rows.filter(row => row.id.includes(keyword) && (!services.length || services.includes(row.service)))
     page = 1
   }
   function reset() {
@@ -1256,7 +1274,7 @@
 
 #### TreeView
 
-每个 `TreeNode` 用全树唯一的 `id`。单击箭头切换展开，单击名称选择父项或叶项。↑↓ 移动，←→ 收起或展开，回车或空格选择。搜索 `label` 和 `description`，清空搜索后恢复原展开状态。`item` 可自定义节点内容。
+用 `TreeNode.icon` 指定图标类名或接收选中、展开状态的 Svelte 片段。点击图标或名称选择节点，点击箭头展开或收起。方向键移动，回车或空格选择。搜索名称和说明，清空后恢复展开状态。每个 `id` 在全树唯一，`item` 可自定义节点正文。
 
 ![TreeView 层级目录](../images/ui-component-treeview.png)
 
@@ -1265,9 +1283,9 @@
   import { TreeView } from '@h-ai/ui'
   let selected = $state('orders')
   let expanded = $state(['src'])
-  const nodes = [{ id: 'src', label: 'src', children: [
-    { id: 'orders', label: 'orders.ts' },
-    { id: 'refund', label: 'refund.ts' },
+  const nodes = [{ id: 'src', label: 'src', icon: 'icon-[tabler--folder]', children: [
+    { id: 'orders', label: 'orders.ts', icon: 'icon-[tabler--file-code]' },
+    { id: 'refund', label: 'refund.ts', icon: 'icon-[tabler--file-text]' },
   ] }]
 </script>
 
@@ -1904,9 +1922,17 @@
 
 #### CrudEditPanel
 
-按资源定义提供的 `editFields` 渲染表单，把草稿 `draft` 中的可写字段交给宿主的 `saveReport`。
+在「账号规则」里输入短用户名、不完整的邮箱和短密码，移出输入框即可查看每项的要求。修改正确后，错误会恢复为填写说明。示例只使用本地数据。
 
 ![CrudEditPanel 示例截图](../images/ui-component-crudeditpanel.png)
+
+用 `hint` 提前说明格式，`validation.message` 解释字段规则。需要关联字段时，`validation.validate(value, values)` 可读取当前草稿，返回具体错误文字或 `undefined`。设置 `form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` 后，失焦或提交会显示当前密码策略的要求。单独用 `CrudEditPanel` 时直接传 `errorDisplay` 和 `passwordPolicy`。服务端仍须校验提交值。
+
+```svelte
+<CrudEditPanel open variant="drawer" mode="create" title={title}
+  fields={fields} bind:formData={draft} onsubmit={saveAccount}
+  errorDisplay="inline" passwordPolicy={iamPublicConfig.password} />
+```
 
 ```svelte
 <CrudEditPanel open variant='modal' mode='edit' title='Edit report'
@@ -1917,13 +1943,19 @@
 
 #### CrudFilterBar
 
+在「自定义筛选」里可同时选多个状态，姓名仍使用默认输入框。重置一次清空全部条件。
+
 汇总搜索词和筛选草稿，提交时由宿主的 `runQuery` 读取搜索参数及绑定的 `filters` 状态查询。
 
 ![CrudFilterBar 示例截图](../images/ui-component-crudfilterbar.png)
 
 ```svelte
 <CrudFilterBar bind:filterValues={filters}
-  filterFields={[{ id: 'owner', label: 'Owner', type: 'text' }]}
+  filterFields={[
+    { id: 'owner', label: 'Owner', type: 'text' },
+    { id: 'status', label: 'Status', type: 'select', filterMultiple: true,
+      options: ['active', 'pending'].map(value => ({ label: value, value })) },
+  ]}
   onsearch={runQuery} />
 ```
 
@@ -1931,16 +1963,52 @@
 
 #### CrudPage
 
+展开筛选可同时选择多个状态，也可切换到自定义筛选。查询、重置和筛选开关靠右排列。切换到「时间列与操作提示」，用 Tab 聚焦首行的编辑按钮。
+
 表格视图支持 `selection`、`bind:selectedKeys`、`isRowSelectable`、`onselectionchange` 和 `batchActions`。用 `showResultCount` 显示总数，用 `filterSummary` 提供查询上下文。切换筛选条件时由页面决定保留或清除选中键。
 
 按 `ui.defineCrud` 创建的 `crud` 渲染列表与增删改面板，示例的 `controller` 由 `ui.createCrudController(crud)` 创建并负责查询和分页。
 
 ![CrudPage 示例截图](../images/ui-component-crudpage.png)
 
+全页列表省去外围卡片。宽屏工作区左右各留 24px，新建与搜索靠左，查询、重置和筛选开关靠右。数据较少时分页紧跟最后一行。数据超出可用高度时表体独立滚动，表头与分页保持可见。默认多于一页显示跳页输入，多于两页显示首页和末页按钮。`pagination.showJumper` 和 `pagination.showFirstLast` 可分别覆盖默认值。
+
+![CrudPage · 全页列表](../images/ui-crud-full.png)
+
+在「弹窗新建与编辑」或「抽屉新建与编辑」中点新建或行内编辑按钮。两种面板使用相同的标题栏、字段间距和固定操作区。长表单滚动正文时仍可取消或保存，错误显示在对应字段下方。可通过 `form.variant` 选择 `modal` 或 `drawer`。
+
+![CrudPage · 新建弹窗](../images/ui-crud-create-modal.png)
+
+![CrudPage · 编辑抽屉](../images/ui-crud-edit-drawer.png)
+
+`CrudPage` 中未指定宽度的 `date` 和 `datetime` 列按内容保持单行。单独用 `DataTable` 时可为列设置 `width: "max-content"`。窄屏可在表格内横向滚动。将鼠标移到首行编辑按钮，或按 Tab 聚焦，可查看完整提示。按 Esc 关闭。
+
+![字段规则与时间列](../images/ui-crud-time.png)
+
 ```svelte
 <CrudPage {crud} data={controller.data} nav={controller.nav}
+  title={false} filtersExpanded showDelete={false}
   loading={controller.loading} loaded={controller.loaded}
   error={controller.error} onRetry={controller.reload} />
+```
+
+![按状态多选后查询](../images/ui-crud-filter.png)
+
+`CrudPage`、`CrudFilterBar` 和 `TableToolbar` 共用 `filterControl`。按 `field.id` 替换个别控件，给实际输入设置 `controlId`。读取 `value` 和 `values`，用 `setValue` 更新当前字段或用 `setValues` 同时更新起止日期。只改草稿，查询时才提交。远程选项由应用加载。其他字段调用 `{@render defaultControl()}`。独立工具栏用 `bind:expanded`、`bind:filterValues` 和 `onsearch`。
+
+![自定义筛选和页面操作](../images/ui-crud-custom.png)
+
+```svelte
+<CrudPage {crud} data={controller.data} nav={controller.nav} filtersExpanded>
+  {#snippet filterControl({ field, controlId, value, setValue, defaultControl })}
+    {#if field.id === 'owner'}
+      <input id={controlId} value={String(value ?? '')}
+        oninput={event => setValue(event.currentTarget.value)} />
+    {:else}
+      {@render defaultControl()}
+    {/if}
+  {/snippet}
+</CrudPage>
 ```
 
 <a id="component-chart"></a>
@@ -2036,16 +2104,24 @@
 
 #### AiDocumentEditor
 
-默认展示只读正文和大纲。选择「可视化编辑」可直接修改标题和段落。应用用 `onpreviewinput` 读取正文元素，在 `onpreviewblur` 时同步草稿。组件不会自动保存文档。需要切换源码和保存时，可试用 [ArtifactWorkspace](#component-artifactworkspace)。
+选择「可视化编辑」，在行首输入 `##` 和空格即可创建二级标题，输入 `**重点**` 即可加粗。「编辑表格」演示如何插表、编辑单元格和增删行列。`bind:content` 实时同步 Markdown 草稿。文档默认只读，保存由应用负责。
 
 工具栏可复制或下载原文。`remoteImages={false}` 可阻止加载网络图片。根据[解析选项](#markdown-parse-options)，单行 JSON 可缩进展示，长行可自动折行，原始代码保持不变。
 
 ![AiDocumentEditor 示例截图](../images/ui-component-aidocumenteditor.png)
 
+在「代码与图表」中点「编辑源码」，把 Mermaid 的箭头从 `-->` 改成 `-.->`，预览会变为虚线。代码块可切换语言并复制。设置 `remoteImages={false}` 时只显示图源。
+
+![编辑 Mermaid 并查看图表和代码高亮](../images/ui-document-blocks.png)
+
 ```svelte
-<AiDocumentEditor content={markdown} title='团队周报' sourceKind='document'
-  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
-  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
+<script lang="ts">
+  import { AiDocumentEditor } from '@h-ai/ui'
+  let markdown = $state('# 团队周报\n\n## 设计评审')
+</script>
+
+<AiDocumentEditor editable bind:content={markdown} sourceKind="document"
+  showOutline showOutlineNumbering showToolbar remoteImages={false} />
 ```
 
 <a id="component-aimindmapeditor"></a>
@@ -2193,6 +2269,8 @@
 <a id="component-guidehost"></a>
 
 #### GuideHost
+
+「账号进度」用内存模拟用户资料。自动邀请前调用 `loadProgress`，完成、忽略、稍后提醒或重置后调用 `onProgressChange`。实际应用按 `scope` 与 `tourId` 隔离进度，切换账号时同步切换 `scope`。
 
 挂载宿主用 `ui.createGuide` 创建的 `guide`，当 `autoStart` 的引导匹配当前用户时显示首次邀请，步骤使用与 `data-guide` 一致的目标名。
 

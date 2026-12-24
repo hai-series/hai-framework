@@ -162,6 +162,8 @@ pnpm add -D @iconify/tailwind4 @iconify-json/tabler
 
 ### 入力と送信：フォーム部品
 
+`Form`、`FormLayout`、`FormField` は `errorDisplay="inline"` と既定の `"toast"` に対応し、項目の指定を優先します。CRUD は `form={{ errorDisplay: "inline" }}` で設定します。項目の下にエラーを表示して読み上げ対象にし、修正するとヒントに戻します。保存ボタンを隠さないようにルートに `<ToastContainer position="top-right" />` を配置できます。個別の通知の位置指定を優先します。
+
 値をページの状態に保存し、バインディングで更新します。検証後の送信はアプリのコールバックが処理します。
 
 #### インターフェース一覧
@@ -238,6 +240,8 @@ Done を選ぶと `done` が表示されます。Archived は選択不可で、`
 <a id="schedule-input"></a>
 
 #### シナリオ：実行日時を選択して Cron を編集する
+
+入力欄でプリセットや周期を選ぶか、Cron 式を直接入力します。平日の 09:00 を選ぶと `schedule` がすぐに更新されます。Esc でパネルを閉じ、入力欄に戻れます。
 
 ホストのスキーマから `x-hai-input` を取得し、正規化した設定をコントロールへ渡します。コンポーネントの既定値は北京時間と分精度です。`allowCron` を省略すると `false` になります。時（00–23）と分（00–59）はドロップダウンで選択します。この例ではロサンゼルス時間の日時と5フィールドの Cron を選べます。
 
@@ -325,6 +329,8 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 #### インターフェース一覧
 
 [Modal](https://framework.hai-infra.com/ui/ja/modal/) · [Drawer](https://framework.hai-infra.com/ui/ja/drawer/) · [Confirm](https://framework.hai-infra.com/ui/ja/confirm/) · [Popover](https://framework.hai-infra.com/ui/ja/popover/) · [Dropdown](https://framework.hai-infra.com/ui/ja/dropdown/) · [Tooltip](https://framework.hai-infra.com/ui/ja/tooltip/)
+
+`Drawer` の `children` は独立してスクロールし、`footer` は下部に固定されます。送信ボタンの `form` 属性には本文内のフォーム ID を指定します。`safeArea` は既定で有効です。外側で余白を確保する場合は `false` にできます。
 
 #### 利用例：注文詳細を開いて閉じる
 
@@ -451,35 +457,92 @@ export function resetQuery() {
 
 リセット時は戻り値で先頭ページを再取得し、表の見出しも更新します。保存できない場合も現在の検索には既定の並べ替えを適用できます。並べ替えを解除しても列順と表示設定は残ります。列の初期化では並べ替えが残ります。[保存例](../data/ui.ja.md#table-preferences)も参照してください。
 
+<a id="table-details"></a>
+
+#### 親子テーブルと列の集計
+
+`rowDetail(row)` に子テーブルとページ送りを配置します。親行ごとに一意の文字列または数値キーを使い、子テーブルのページ、並べ替え、読み込み状態をキー別に保持します。`bind:expandedKeys` で展開行を指定し、`isRowExpandable` で明細のない行を除外します。`onexpandedchange` は展開中の全キーを返すので、新しく開いた行のデータを取得できます。
+
+```svelte
+<script lang='ts'>
+  import { Button, DataTable, Pagination } from '@h-ai/ui'
+  const { onview }: { onview: (sku: string) => void } = $props()
+  const orders = [
+    { id: 'ORD-42', items: [{ sku: 'A', qty: 2 }, { sku: 'B', qty: 4 }, { sku: 'C', qty: 1 }] },
+    { id: 'ORD-43', items: [{ sku: 'D', qty: 3 }] },
+  ]
+  let pages = $state<Record<string, number>>({})
+  let expandedKeys = $state<(string | number)[]>(['ORD-42'])
+</script>
+
+<DataTable keyField="id" data={orders} bind:expandedKeys striped
+  columns={[{ key: 'id', label: '注文', aggregate: 'count' }]}
+  isRowExpandable={order => order.items.length > 0}>
+  {#snippet rowDetail(order)}
+    {@const page = pages[order.id] ?? 1}
+    <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
+      columns={[{ key: 'sku', label: '商品' },
+        { key: 'qty', label: '数量', sortable: true, aggregate: ['sum', 'avg'] }]}>
+      {#snippet actions(item)}
+        <Button onclick={() => onview(item.sku)}>表示</Button>
+      {/snippet}
+    </DataTable>
+    <Pagination {page} pageSize={2} total={order.items.length}
+      onchange={next => pages[order.id] = next} />
+  {/snippet}
+</DataTable>
+```
+
+`striped` は既定で有効です。交互の背景色は親行だけで決まり、明細、子テーブル、集計行の影響を受けません。`striped={false}` で無効にできます。
+
+`columns[].aggregate` には集計方法を一つまたは配列で指定できます。`page` では `data` の表示列の元の値を集計します。`count` は null、undefined、空白文字列、非有限数を除き、ゼロと真偽値も数えます。`sum`、`avg`、`min`、`max` は有限数のみを対象とし、該当する数値がなければ「—」を表示します。
+
+![工数とポイントのページ集計](../images/ui-table-aggregates.ja.png)
+
+大きなテーブルは `maxHeight="23rem"` で高さを制限すると、スクロール中もヘッダーと集計行を確認できます。`showDensity` でヘッダーに行間メニューを表示し、`bind:density` で `compact`、`normal`、`comfortable` を取得します。`Pagination` でページと件数を管理し、件数変更時は先頭ページに戻します。`data` には現在のページ分だけを渡します。
+
+![1 万件のうち 25 件ずつ表示](../images/ui-table-large.ja.png)
+
 <a id="table-selection"></a>
 
 #### ページをまたぐ選択と一括操作
 
-ORD-42 を選び、表の見出しで現在のページの残りの行を選びます。アーカイブ済みの行は選択できません。ページを切り替えるときは `data` だけを更新し、`selectedKeys` を維持します。絞り込み結果と選択キーの共通部分から対象件数を計算します。サーバーでページ分割する場合はアプリのクエリで求めます。一括操作は `batchActions` に渡します。
+ヘッダーの既定の選択範囲は現在のページです。絞り込み結果の選択可能な全キーを `allSelectableKeys` に渡します。1 ページを全選択して「全 6 件を選択」を押すか、ヘッダーメニューで操作できます。「このページを解除」では他のページの選択が残ります。全解除は現在の検索結果のキーだけが対象です。
 
-![ページをまたぐ選択と一括操作](../images/ui-component-table-selection.ja.png)
+サーバーでページ分割する場合、ページ変更時は `data` を更新して `selectedKeys` を保持します。条件や権限の変更時は対象キーを更新し、他のページの選択不可の行も除外します。`isRowSelectable` は渡された行を確認します。全キーが取得できない場合は現在のページだけを対象にします。一括操作と権限の確認はアプリ側で行います。
+
+![2 ページにわたる 6 件の選択](../images/ui-component-table-selection.ja.png)
+
+ヘッダーと集計行は `bind:selectionScope` を共有します。集計行で範囲を変更しても選択行は変わりません。個々のチェックに関係なく、現在のページ（`page`）か検索結果全体（`all`）を集計します。選択機能を使わず `loadAggregates` のみを指定することもできます。
+
+`all` では `loadAggregates({ columns, signal })` に表示中の集計列（例 `[{ key: "hours", methods: ["sum", "avg"] }]`）が渡されます。条件、列、中止シグナルをアプリの API に渡します。一覧と同じ権限と検索条件でページ指定なしで集計し、`{ hours: { sum: 84, avg: 14 } }` の形で返します。条件、アカウント、データの変更時は `aggregateKey` を更新し、ページ移動時は維持します。再取得やページ内への切り替えで古いリクエストを中止します。失敗時は再試行でき、未設定時は案内、欠損値は「—」を表示します。次の例では 6 件のデータで非同期 API を再現します。
 
 ```svelte
 <script lang='ts'>
-  import { DataTable, TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination } from '@h-ai/ui'
+  const rows = [4, 6, 8, 12, 24, 30].map((hours, id) => ({ id, hours }))
+  let page = $state(1)
   let selectedKeys = $state<(number | string)[]>([])
-  const data = [
-    { id: 'ORD-42', status: 'Open' },
-    { id: 'ORD-43', status: 'Open' },
-    { id: 'ORD-44', status: 'Archived' },
-  ]
-  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+  let selectionScope = $state<'page' | 'all'>('page')
 </script>
 
-<TableToolbar searchable={false} selectedCount={selectedKeys.length}
-  resultCount={data.length} onclearselection={() => selectedKeys = []} />
-<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
-  isRowSelectable={row => row.status !== 'Archived'} />
+<DataTable data={rows.slice((page - 1) * 3, page * 3)} keyField="id"
+  columns={[{ key: 'id', label: 'ID' }, { key: 'hours', label: '工数', align: 'right', aggregate: ['sum', 'avg'] }]}
+  selection="multiple" bind:selectedKeys bind:selectionScope
+  allSelectableKeys={rows.map(row => row.id)} aggregateKey="team-week"
+  loadAggregates={async ({ signal }) => {
+    signal.throwIfAborted()
+    const sum = rows.reduce((value, row) => value + row.hours, 0)
+    return { hours: { sum, avg: sum / rows.length } }
+  }} />
+<Pagination bind:page total={rows.length} pageSize={3} />
 ```
 
 <a id="admin-workflows"></a>
 
 #### 管理画面でのコンポーネントの組み合わせ
+
+`TreeNode.icon` にアイコンのクラス名、または選択・展開状態を受け取る Svelte スニペットを指定できます。アイコンと名前で選択し、矢印で開閉します。方向キーで移動し、Enter または Space で選択します。名前と説明を検索でき、解除すると展開状態が戻ります。`id` はツリー内で一意にし、本文は `item` で変更できます。
 
 - **ダッシュボードと権限の集計** ダッシュボードの `MetricCard` には件数を表示し、権限があれば一覧へのリンクを付けます。権限画面では該当総数とページ内の件数を分け、`Popover` に現在のページのリソース別、操作別の内訳を表示します。
 - **ロールと権限** ロールの詳細で `TreeView` を使って権限を検索します。`MasterDetail` には選んだグループの権限が表示されます。グループを切り替えても付与済みの権限は変わりません。
@@ -731,6 +794,8 @@ const accepted = await ui.messageBox.confirm({
 #### インターフェース一覧
 
 [AuthPanel](https://framework.hai-infra.com/ui/ja/auth-panel/) · [AuthShell](https://framework.hai-infra.com/ui/ja/auth-shell/) · [LoginForm](https://framework.hai-infra.com/ui/ja/login-form/) · [RegisterForm](https://framework.hai-infra.com/ui/ja/register-form/) · [ForgotPasswordForm](https://framework.hai-infra.com/ui/ja/forgot-password-form/) · [ResetPasswordForm](https://framework.hai-infra.com/ui/ja/reset-password-form/) · [ChangePasswordForm](https://framework.hai-infra.com/ui/ja/change-password-form/) · [PasswordInput](https://framework.hai-infra.com/ui/ja/password-input/) · [ReauthenticationDialog](https://framework.hai-infra.com/ui/ja/reauthentication-dialog/) · [PermGuard](https://framework.hai-infra.com/ui/ja/perm-guard/) · [UserProfile](https://framework.hai-infra.com/ui/ja/user-profile/) · [SessionRecoveryDialog](https://framework.hai-infra.com/ui/ja/session-recovery-dialog/) · [SensitiveOperationsForm](https://framework.hai-infra.com/ui/ja/sensitive-operations-form/)
+
+ログインエラーは `@h-ai/ui/i18n` の `ui.authErrorMessage(error)` で表示します。未登録、認証情報の誤り、無効なアカウントには共通で「ユーザー名またはパスワードが正しくないか、アカウントを利用できません。」と表示します。
 
 `UserProfile` は画像選択時に `onavatarchange(file)` を呼びます。`avatarUploadUrl` を指定すると `onavatarchange(file, avatarUploadUrl)` を呼びます。ファイルと送信先の検証、アップロードはアプリが担当します。
 
@@ -1005,9 +1070,17 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 書き換えコールバックの `sourceRange` は現在の `content` で確認できる選択範囲です。UTF-16 の開始位置と終了位置、および元テキストを含みます。`**同じ** / **同じ**` の二つ目の語は `[11, 13)` です。アプリは書き換え前に版と元の文字列を再確認します。
 
+<a id="visual-document-edit"></a>
+
 #### 利用例：Markdown を表示し文書を編集する
 
-`editable` を有効にすると本文を直接編集できます。`onpreviewinput` で本文要素を取得し、フォーカスが外れたときに `onpreviewblur` で変更を反映します。変換と保存はホスト側で実装します。
+`editable` を有効にすると `bind:content` で Markdown を随時同期し、文字入力の変換中もカーソルを保持します。`onpreviewinput` と `onpreviewblur` で入力とフォーカス移動を取得できます。生の HTML、追加のメタデータを含むコードフェンス、複雑な構造はソースで編集します。安全に変換できない場合は原文を保持します。保存はアプリ側で行い、[ArtifactWorkspace](#tool-workspaces) でソースとプレビューを切り替えられます。
+
+ツールバーで元に戻す、やり直し、段落の書式、太字、斜体、取り消し線、インラインコード、リスト、引用、リンクを操作できます。「表を挿入」でグリッドから選ぶか、見出しを含む行数と列数を入力します。セルを選ぶと上下に行、左右に列を追加できます。Tab と Shift+Tab でセルを移動し、Esc で本文に戻ります。狭い画面では段落メニューでリストと引用を選び、ごみ箱アイコンから削除メニューを開きます。見出し行と最後の列は保護され、表全体の削除には確認が必要です。Ctrl/Cmd+Z で元に戻し、Ctrl/Cmd+Shift+Z でやり直します。
+
+セルを選んで表の左のメニューから行を、上のメニューから列を操作します。下の「+」で末尾に行を、右の「+」で末尾に列を追加できます。
+
+「コードまたは図を挿入」でブロックを追加するか、既存の標準コードフェンスで「ソースを編集」を選びます。言語の選択と原文のコピーができ、編集を終えると構文が強調表示されます。コードは実行されません。Mermaid のプレビューは入力に合わせて更新され、構文エラーでもソースを保持します。Esc で編集を終了します。変更は下書きに反映されています。`remoteImages={false}` では図を描画せずにソースを編集できます。
 
 ```svelte
 
@@ -1015,10 +1088,8 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 <AiDocumentEditor
   title='提案書'
-  content={documentMarkdown}
   editable
-  onpreviewinput={handleInput}
-  onpreviewblur={syncDraft}
+  bind:content={documentMarkdown}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1249,6 +1320,28 @@ const acceptedSubmission: ToolRun = {
 | `ui.mapPaginated(result, map)` | ページ情報を保って各要素を変換 | `result` は元のページです。`map` は各項目とその位置を受け取り、`items` を変換します。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | CRUD の状態をブラウザー移動に接続 | 引数はありません。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="crud-filters"></a>
+
+#### 絞り込みとページ操作のカスタマイズ
+
+`title` の既定値はリソース名です。`false` で非表示にできます。`description` を省略すると説明行は表示されません。`showCreate`、`showEdit`、`showDelete`、`rowClickDetail` で操作を選びます。更新系操作には権限と対応 API が必要です。操作だけならツールバーに移し、空のヘッダーや操作列は省略します。列設定は最後のデータ列から開けます。
+
+`filterable: true, filterMultiple: true` を指定すると編集時の単一選択を保ちながら検索時に複数選択できます。開閉は `bind:filtersExpanded` で制御します。検索は先頭ページから開始し、並べ替えやページ移動には適用済み条件を使います。リセットで下書きを消去します。サーバーでは `?status=open&status=closed` を `getAll("status")` で読み、配列を検証します。コントローラーは選択肢の型に合わせて 0、false、カンマを含む値も復元し、選択肢がない場合は文字列の配列で返します。
+
+`CrudPage`、`CrudFilterBar`、`TableToolbar` は `filterControl` を共有します。`field.id` で対象を選び、入力に `controlId` を設定します。`value` と `values` を参照し、単一の下書きは `setValue`、日付範囲などは `setValues` でまとめて変更します。検索時に適用します。リモート候補はアプリで取得します。他の項目は `{@render defaultControl()}` を使います。独立したツールバーでは `bind:expanded`、`bind:filterValues`、`onsearch` を使います。
+
+全画面の一覧では外枠を省き、広い画面では左右に 24px の余白を設けます。新規作成と検索欄を左に、検索、リセット、絞り込みを右にそろえます。件数が少ないときは最終行の直下にページ操作を置き、件数が多いときはヘッダーとページ操作を残して表内をスクロールします。既定では 2 ページ以上でページ入力、3 ページ以上で先頭と末尾のボタンが表示されます。`pagination.showJumper` と `pagination.showFirstLast` で個別に指定できます。
+
+「ダイアログで作成・編集」または「ドロワーで作成・編集」を選び、新規作成や各行の編集を試せます。見出し、項目の間隔、固定操作欄を共通化しています。長いフォームでは本文だけがスクロールし、入力エラーは各項目の下に表示されます。`form.variant` で `modal` または `drawer` を指定します。
+
+<a id="crud-field-rules"></a>
+
+#### 入力規則と日時列
+
+`hint` で入力例を示し、`validation.message` で制約を説明します。項目間の条件は `validation.validate(value, values)` で編集値を確認し、エラー文または `undefined` を返します。`form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` を渡すと、フォーカス移動時や送信時に現在のパスワード規則を表示します。`CrudEditPanel` 単体では `errorDisplay` と `passwordPolicy` を直接指定します。サーバー側でも送信値を検証してください。
+
+`CrudPage` で幅を指定しない `date` と `datetime` 列は 1 行で表示します。`DataTable` 単体の場合は列に `width: "max-content"` を設定します。狭い画面では表内を横にスクロールできます。先頭行の編集ボタンにマウスを合わせるか Tab で移動するとヒントが表示され、Esc で閉じます。
+
 <a id="crud-resource-options"></a>
 
 #### リソース定義のフィールド
@@ -1398,6 +1491,8 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 <a id="guide"></a>
 
 ### ガイドとヘルプ：`ui.createGuide`
+
+`ui.createGuide` の `loadProgress({ scope, tourId, version, signal })` は初回案内前にアカウントの `GuideProgress` または `null` を返します。`onProgressChange({ scope, tourId, progress })` で完了、非表示、後で見る状態を保存します。リセット時は `null` です。`GuideHost` はアカウント切り替え時に前の要求を取り消します。取得失敗時はローカルの記録を使い、書き込みの再試行はアプリが担当します。手動確認は `await guide.startIfNeeded(id)` を使います。
 
 手順、対象、記事をアプリで定義し、コントローラーで開始、次の手順、終了、完了記録を管理します。
 

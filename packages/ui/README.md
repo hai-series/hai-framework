@@ -32,20 +32,24 @@ pnpm add @h-ai/ui
 
 ## 功能说明
 
+用 [CrudPage](../../docs/usage/function/ui.md#crud-filters) 控制标题、说明和操作。用 `filterControl` 定制单个筛选项，`errorDisplay="inline"` 把校验提示放在字段旁，`Drawer.footer` 固定保存按钮。[GuideHost](../../docs/usage/function/ui.md#guide) 可按账号加载和回写导览进度。
+
+[字段规则与时间列](../../docs/usage/function/ui.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.md#component-crudeditpanel)
+
 [原型编辑与预览](../../docs/usage/function/ui.md#prototype)用 `ui.validatePrototype` 校验、`ui.patchPrototype` 按 ID 修改，再用 `PrototypePreview` 显示只读页面。
 
 | 任务 | 调用入口 | 专节 |
 | --- | --- | --- |
 | 绑定表单字段 | `Input` | [用法](../../docs/usage/function/ui.md#forms) |
-| 排序、调整列并记住表格设置 | `DataTable` | [用法](../../docs/usage/function/ui.md#tables) |
+| 展开子表、切换条纹与行距、固定表头和统计行 | `DataTable` | [用法](../../docs/usage/function/ui.md#table-details) |
 | 首次查询时恢复排序，重置时保留列布局 | `ui.readTableSort`, `ui.clearTableSort` | [用法](../../docs/usage/function/ui.md#table-sort-storage) |
 | 选择外部登录方式和绑定账号 | `AuthPanel` | [用法](../../docs/usage/function/ui.md#external-login) |
 | 组合后台指标、角色权限和审计阅读 | `MetricCard`, `TreeView`, `LogViewer` | [用法](../../docs/usage/function/ui.md#admin-workflows) |
-| 跨页勾选与批量操作 | `DataTable` | [用法](../../docs/usage/function/ui.md#table-selection) |
+| 跨页全选与异步统计 | `DataTable` | [用法](../../docs/usage/function/ui.md#table-selection) |
 | 主从分栏 | `MasterDetail` | [用法](https://framework.hai-infra.com/ui/master-detail/) |
-| 层级目录 | `TreeView` | [用法](https://framework.hai-infra.com/ui/tree-view/) |
+| 为目录节点指定内容图标 | `TreeView` | [用法](https://framework.hai-infra.com/ui/tree-view/) |
 | 结构化日志 | `LogViewer` | [用法](https://framework.hai-infra.com/ui/log-viewer/) |
-| 显示 Markdown | `MarkdownRenderer` | [用法](../../docs/usage/function/ui.md#documents) |
+| 实时编辑 Markdown、表格、代码和图表 | `MarkdownRenderer`, `AiDocumentEditor` | [用法](../../docs/usage/function/ui.md#documents) |
 | 查组件用法与示例 | `Button` | [用法](../../docs/usage/function/ui.md#component-catalog) |
 
 [全部接口、参数与示例](../../docs/usage/function/ui.md#api-reference)

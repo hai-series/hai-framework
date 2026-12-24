@@ -185,6 +185,8 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 ### 输入与提交表单：基础组件
 
+`Form`、`FormLayout` 和 `FormField` 支持 `errorDisplay="inline"` 或默认的 `"toast"`。字段配置优先。CRUD 可用 `form={{ errorDisplay: "inline" }}`。行内错误显示在字段下方，关联读屏说明，修正后恢复辅助文字。在根布局挂载 `<ToastContainer position="top-right" />` 可避开保存按钮。单条提示的 `position` 优先。
+
 把输入值保存在页面状态中，控件通过绑定更新它；表单提交交给应用回调。
 
 #### 接口清单
@@ -272,7 +274,7 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 `Input`、`Textarea`、`Select` 和 `PasswordInput` 的原生校验使用内置中英日文提示；`validationMessage` 只覆盖失败提示，不让有效输入一直无效。应用通过 UI 的 `ui.setGlobalLocale` / `ui.createLocaleStore` 同步语言，已显示的校验错误即时更新。`Textarea` 支持 `minlength` / `maxlength`，`Select` 支持 `name`、必填校验和 FormData 序列化。
 
-字段错误统一通过 Toast 展示。即使上一条提示已关闭或自动消失，再次提交相同的无效输入仍会重新提示；修正输入后清除过期通知。控件保留错误边框、`aria-invalid` 和读屏关联说明。
+默认用 Toast 展示字段错误。即使上一条提示已关闭或自动消失，再次提交相同的无效输入仍会重新提示；修正输入后清除过期通知。控件保留错误边框、`aria-invalid` 和读屏关联说明。
 
 文本控件输入后失焦显示前端校验错误，修正输入时即时更新；未输入的空字段留到提交时校验，避免默认焦点离开时挤动操作。CRUD 新增/编辑同样在输入后失焦或提交时校验，支持自定义校验文案，关闭重开清空校验状态。`Select` 在焦点离开触发器和选项后校验。`PasswordInput.minLength` 同时约束长度并用于强度计算；省略时不限制登录密码长度，强度计算仍以 8 位为基准。
 
@@ -350,6 +352,8 @@ npm install -D @iconify/tailwind4 @iconify-json/tabler
 
 #### 场景：选择调度时间或编辑 Cron
 
+点击输入框选择预设或周期，也可以直接输入 Cron 表达式。选择工作日和 09:00，`schedule` 会立即更新。按 Esc 收起面板，焦点回到输入框。
+
 从业务 schema 读取 `x-hai-input` 元数据，再把归一化的配置传给控件。组件省略配置时使用北京时间和分钟精度，`allowCron` 缺省为 `false`。时分通过下拉框选择，小时范围为 00–23，分钟范围为 00–59。下面指定洛杉矶时区，接受日期时间和五段 Cron。
 
 ```svelte
@@ -391,6 +395,8 @@ Node 端可通过 `@h-ai/ui/components/compounds/schedule-input` 导入归一化
 #### 接口清单
 
 [Modal](https://framework.hai-infra.com/ui/modal/) · [Drawer](https://framework.hai-infra.com/ui/drawer/) · [Confirm](https://framework.hai-infra.com/ui/confirm/) · [Popover](https://framework.hai-infra.com/ui/popover/) · [Dropdown](https://framework.hai-infra.com/ui/dropdown/) · [Tooltip](https://framework.hai-infra.com/ui/tooltip/)
+
+`Drawer` 的 `children` 放在独立滚动的正文区，`footer` 片段保留在下方。底栏里的提交按钮用 `form` 属性关联正文中的表单 ID。`safeArea` 默认开启，外层已处理安全区时可传 `false`。
 
 #### 场景：打开订单详情并关闭弹窗
 
@@ -484,35 +490,92 @@ export function resetQuery() {
 
 重置时使用返回的查询参数重新加载第一页，同时更新受控表头。即使无法持久化，当前查询仍可恢复默认排序。清除排序会保留列顺序和显隐。「恢复默认列」保留排序。参见[表格偏好示例](../data/ui.md#table-preferences)。
 
+<a id="table-details"></a>
+
+#### 主从表与列统计
+
+在 `rowDetail(row)` 中放入子表和分页器。每条主记录使用唯一的字符串或数字主键，同一个键跟随排序和翻页。按主键保存子表页码、排序条件和加载状态，避免一张子表翻页时带动其他子表。通过 `bind:expandedKeys` 设置展开行，`isRowExpandable` 跳过无明细的记录，`onexpandedchange` 接收最新主键列表。需要按需加载时，可在此回调中请求新展开行的数据。
+
+```svelte
+<script lang='ts'>
+  import { Button, DataTable, Pagination } from '@h-ai/ui'
+  const { onview }: { onview: (sku: string) => void } = $props()
+  const orders = [
+    { id: 'ORD-42', items: [{ sku: 'A', qty: 2 }, { sku: 'B', qty: 4 }, { sku: 'C', qty: 1 }] },
+    { id: 'ORD-43', items: [{ sku: 'D', qty: 3 }] },
+  ]
+  let pages = $state<Record<string, number>>({})
+  let expandedKeys = $state<(string | number)[]>(['ORD-42'])
+</script>
+
+<DataTable keyField="id" data={orders} bind:expandedKeys striped
+  columns={[{ key: 'id', label: '订单', aggregate: 'count' }]}
+  isRowExpandable={order => order.items.length > 0}>
+  {#snippet rowDetail(order)}
+    {@const page = pages[order.id] ?? 1}
+    <DataTable keyField="sku" data={order.items.slice((page - 1) * 2, page * 2)}
+      columns={[{ key: 'sku', label: '商品' },
+        { key: 'qty', label: '数量', sortable: true, aggregate: ['sum', 'avg'] }]}>
+      {#snippet actions(item)}
+        <Button onclick={() => onview(item.sku)}>查看</Button>
+      {/snippet}
+    </DataTable>
+    <Pagination {page} pageSize={2} total={order.items.length}
+      onchange={next => pages[order.id] = next} />
+  {/snippet}
+</DataTable>
+```
+
+`striped` 默认开启。交替底色只计主记录，展开行、表尾和子表不改变父表的条纹顺序。设置 `striped={false}` 可以关闭。
+
+`columns[].aggregate` 可指定一项或多项。在 `page` 范围，统计读取传入 `data` 的原始字段。隐藏列也会隐藏该列的统计。计数 `count` 忽略空值、空白字符串和非有限数字，零和布尔值会计入。合计 `sum`、平均 `avg`、最小值 `min`、最大值 `max` 只使用有限数字。没有有效数字时显示「—」。
+
+![工时与积分的本页统计](../images/ui-table-aggregates.png)
+
+大表使用 `maxHeight="23rem"` 限制滚动区域。表头和统计行在滚动时保持可见。设置 `showDensity` 后，可在表头切换紧凑、标准和宽松三档行距，用 `bind:density` 获取 `compact`、`normal` 或 `comfortable`。让 `Pagination` 控制当前页和每页条数，切换条数时回到第一页。只把本页记录传给 `data`。
+
+![一万条记录中每页展示 25 行](../images/ui-table-large.png)
+
 <a id="table-selection"></a>
 
 #### 跨页勾选与批量操作
 
-表头仅勾选本页可选记录。先勾选 ORD-42，再用表头勾选其余可选行，归档行保持禁用。翻页时只替换 `data`，保留 `selectedKeys`。筛选内已选数取结果与已选键的交集，服务端分页时由业务查询计算。批量按钮通过 `batchActions` 提供。
+表头默认选择或取消本页。传入筛选结果中所有可选行的 `allSelectableKeys` 后，勾满一页即可点击「选择全部 6 条」。表头箭头提供本页、全部和取消操作。选中两页后点「取消本页选择」，另一页仍勾选。清空选择只移除当前筛选范围内的键。
 
-![跨页勾选与批量操作](../images/ui-component-table-selection.png)
+服务端分页时，换页更新 `data` 并保留 `selectedKeys`。筛选或权限变化后更新全量可选键，排除其他页的禁选记录。`isRowSelectable` 负责检查传入的行。仅有记录总数时使用本页模式，缺少键列表时跨页全选不可用。批量操作由宿主提供并核对权限。
+
+![跨页选中两页共六项](../images/ui-component-table-selection.png)
+
+表头和统计行共用 `bind:selectionScope`。在表尾切换范围会保留已选行。统计针对当前页（`page`）或全部筛选结果（`all`），逐行勾选不影响统计。只需要跨页统计时可以单独传 `loadAggregates`。
+
+在 `all` 范围，`loadAggregates({ columns, signal })` 收到可见统计列，例如 `[{ key: "hours", methods: ["sum", "avg"] }]`。把查询条件和列传给应用的统计接口，并转发取消信号。接口应按列表相同的权限和筛选条件计算，不传页码，返回如 `{ hours: { sum: 84, avg: 14 } }`。切换条件、账号或修改数据后更新 `aggregateKey`，翻页时保持不变。切回本页或重新请求会中止旧请求。失败后可重试，未接入时有提示，缺失的值显示「—」。下面用六条本地记录模拟异步接口。
 
 ```svelte
 <script lang='ts'>
-  import { DataTable, TableToolbar } from '@h-ai/ui'
+  import { DataTable, Pagination } from '@h-ai/ui'
+  const rows = [4, 6, 8, 12, 24, 30].map((hours, id) => ({ id, hours }))
+  let page = $state(1)
   let selectedKeys = $state<(number | string)[]>([])
-  const data = [
-    { id: 'ORD-42', status: 'Open' },
-    { id: 'ORD-43', status: 'Open' },
-    { id: 'ORD-44', status: 'Archived' },
-  ]
-  const columns = [{ key: 'id', label: 'Order' }, { key: 'status', label: 'Status' }]
+  let selectionScope = $state<'page' | 'all'>('page')
 </script>
 
-<TableToolbar searchable={false} selectedCount={selectedKeys.length}
-  resultCount={data.length} onclearselection={() => selectedKeys = []} />
-<DataTable {data} {columns} keyField='id' selection='multiple' bind:selectedKeys
-  isRowSelectable={row => row.status !== 'Archived'} />
+<DataTable data={rows.slice((page - 1) * 3, page * 3)} keyField="id"
+  columns={[{ key: 'id', label: 'ID' }, { key: 'hours', label: '工时', align: 'right', aggregate: ['sum', 'avg'] }]}
+  selection="multiple" bind:selectedKeys bind:selectionScope
+  allSelectableKeys={rows.map(row => row.id)} aggregateKey="team-week"
+  loadAggregates={async ({ signal }) => {
+    signal.throwIfAborted()
+    const sum = rows.reduce((value, row) => value + row.hours, 0)
+    return { hours: { sum, avg: sum / rows.length } }
+  }} />
+<Pagination bind:page total={rows.length} pageSize={3} />
 ```
 
 <a id="admin-workflows"></a>
 
 #### 后台业务页如何组合组件
+
+用 `TreeNode.icon` 指定图标类名或接收选中、展开状态的 Svelte 片段。点击图标或名称选择节点，点击箭头展开或收起。方向键移动，回车或空格选择。搜索名称和说明，清空后恢复展开状态。每个 `id` 在全树唯一，`item` 可自定义节点正文。
 
 - **仪表盘与权限分布** 仪表盘用 `MetricCard` 显示数量，有访问权限时可点击进入对应列表。权限页区分匹配总数和本页统计，`Popover` 展示本页资源和操作的数量分布。
 - **角色与权限** 打开角色详情，用 `TreeView` 搜索权限目录。`MasterDetail` 在旁边列出当前分组的权限。切换分组只改变查看范围，不会修改授权。
@@ -904,7 +967,7 @@ agreements:
 
 AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。
 
-认证错误统一使用 `ui.authErrorMessage(error)`（从 `@h-ai/ui/components/scenes/iam/index` 导入）：按公开错误码显示当前 UI 语言，凭据错误统一为“用户名或密码不正确”，未知错误及服务异常不显示原文，保留有效 `traceId`。AuthPanel、验证码发送、敏感操作确认与 fullstack 改密共用此映射。首次改密、密码过期、当前密码复用（`hai:iam:034`）和会话上限各有操作指引；操作成功和错误均使用统一 Toast。确认密码与服务端一样逐字符比较，不归一化 Unicode 或裁剪空白，输入不一致时由 Toast 提示，并保留字段关联。Kit 和 API Client 确认的时间窗口错误会在认证提示中显示服务器 UTC 时间及校时建议。
+认证错误统一使用 `ui.authErrorMessage(error)`（从 `@h-ai/ui/components/scenes/iam/index` 导入）：按公开错误码显示当前 UI 语言，用户名不存在、凭据错误和账号停用统一提示“用户名或密码不正确，或账号状态异常。”，未知错误及服务异常不显示原文，保留有效 `traceId`。AuthPanel、验证码发送、敏感操作确认与 fullstack 改密共用此映射。首次改密、密码过期、当前密码复用（`hai:iam:034`）和会话上限各有操作指引；操作成功和错误均使用统一 Toast。确认密码与服务端一样逐字符比较，不归一化 Unicode 或裁剪空白，输入不一致时由 Toast 提示，并保留字段关联。Kit 和 API Client 确认的时间窗口错误会在认证提示中显示服务器 UTC 时间及校时建议。
 
 AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事件后自动开放输入，避免接管时丢失早到的输入。应用无需额外的就绪适配；E2E 等待控件可编辑，并覆盖客户端脚本延迟加载的场景。
 
@@ -1150,7 +1213,17 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 > - HTML 中的 `<pre><code class="language-yaml">` 等代码块也会安全重建高亮和复制按钮，不保留输入的任意样式或事件。支持 YAML、TypeScript、Shell、PowerShell、dotenv、Nginx、Dockerfile 和 Svelte 等常用语言。
 > - 原始 `<img>` 可保留 `width` / `height`（1–99999 的正整数像素值），用于在图片延迟加载前预留空间，减少文档布局和锚点位置跳变；百分比、负数、小数、事件及任意 `style` 不保留。
 
-启用 `editable` 后可在正文中直接修改文字。输入时通过 `onpreviewinput` 获取正文元素，失去焦点时由宿主处理 `onpreviewblur`。请在应用里实现内容转换和保存。
+<a id="visual-document-edit"></a>
+
+#### 可视化编辑文档和表格
+
+`editable` 允许编辑正文，`bind:content` 在可还原的修改后更新 Markdown，输入法组字期间保留光标。`onpreviewinput` 和 `onpreviewblur` 仍报告输入和失焦。原始 HTML、带扩展元数据的围栏和复杂结构可通过源码修改。无法可靠还原时保留原文。应用负责保存，可在 [ArtifactWorkspace](#tool-workspaces) 切换源码和预览。
+
+工具栏支持撤销、重做、段落样式、粗体、斜体、删除线、行内代码、列表、引用和链接。选择「插入表格」后点击网格选择尺寸，或填写行列数。总行数包含表头。点击单元格可在上下插行、左右插列，Tab 和 Shift+Tab 在单元格之间移动，Esc 回到正文。窄屏下从段落样式菜单选择列表和引用，从垃圾桶图标打开删除菜单。表头和最后一列受保护，删除整表需要确认。按 Ctrl/Cmd+Z 可撤销，Ctrl/Cmd+Shift+Z 可重做。
+
+点选单元格后，表格左侧的菜单操作当前行，上方的菜单操作当前列。下方和右侧的「+」分别在末尾追加一行或一列。
+
+从「插入代码或图表」添加代码块或 Mermaid，也可以在已有的标准围栏上点「编辑源码」。代码块支持选择语言、复制原文和完成编辑后高亮显示，不执行输入的代码。Mermaid 随输入更新预览，语法有误时保留源码并提示。按 Esc 结束编辑，修改已同步到草稿。`remoteImages={false}` 时仍可编辑图源，但不渲染图表。
 
 ```svelte
 <!-- Render the supplied Markdown at 1.125rem. Supported raw HTML still goes through sanitization. -->
@@ -1158,10 +1231,8 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 
 <AiDocumentEditor
   title='方案文档'
-  content={documentMarkdown}
   editable
-  onpreviewinput={handleInput}
-  onpreviewblur={syncDraft}
+  bind:content={documentMarkdown}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -1337,7 +1408,7 @@ const preview = result.success ? result.data.document : null
 <ArtifactWorkspace artifacts={[report]} onread={readArtifact} onsave={saveArtifact} />
 ```
 
-Markdown 复用 `AiDocumentEditor`。普通段落和标题支持可视编辑，代码、Mermaid、表格、HTML 和无法可靠还原的扩展保留原始块，通过源码页签修改；未修改块逐字保留。结构变化无法安全回写时不覆盖原文，保留当前编辑 DOM，提供复制文字与重新读取动作。历史查看为只读；以历史版本创建草稿时先读取最新基线，保存再生成新版本。版本冲突保留本地草稿，不能自动重试覆盖。
+Markdown 复用 `AiDocumentEditor`。普通段落、标题、列表、引用、常规表格和标准代码围栏支持可视编辑。Mermaid 可在原处编辑和预览。通过源码页签修改原始 HTML 和无法可靠还原的扩展。未修改块逐字保留。结构变化无法安全回写时不覆盖原文，保留当前编辑 DOM，提供复制文字与重新读取动作。历史查看为只读；以历史版本创建草稿时先读取最新基线，保存再生成新版本。版本冲突保留本地草稿，不能自动重试覆盖。
 
 表格 `content` 使用现成 `AiTableData` 的 JSON：`table_columns` 和 `table_rows`；单元格变更回写 JSON 草稿。图表 JSON 使用 `type/data/x/y`，仅支持既有五种基本图形，不透传未知回调或属性。图片、音频和视频使用宿主提供的授权 `mediaUrl`，视频读取由宿主支持 Range。文本下载与版本历史仍归业务服务管理。
 
@@ -1463,6 +1534,28 @@ const acceptedSubmission: ToolRun = {
 | `ui.mapPaginated(result, map)` | 映射分页条目 | `result` 是原始分页结果；`map` 接收每条数据和下标，仅转换 `items`。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | 接入普通浏览器导航 | 无参数。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="crud-filters"></a>
+
+#### 自定义筛选和页面操作
+
+`title` 默认为资源名，传 `false` 可隐藏标题。省略 `description` 时不留空行。用 `showCreate`、`showEdit`、`showDelete` 和 `rowClickDetail` 选择入口。写操作同时受权限和 API 能力限制。只有新建等操作时合并到工具栏，没有操作时省略该列和空页头。列设置仍可从最后一个数据列打开。
+
+在字段上设置 `filterable: true, filterMultiple: true` 可搜索并选择多个值。表单编辑仍可用单选。`bind:filtersExpanded` 控制展开状态。查询从第一页开始，排序和翻页沿用已提交条件，重置清空草稿。多值按 `?status=open&status=closed` 传输。服务端用 `getAll("status")` 读取并校验数组。控制器按已声明选项还原类型，保留 0、false 和含逗号的值。未提供选项时返回字符串数组。
+
+`CrudPage`、`CrudFilterBar` 和 `TableToolbar` 共用 `filterControl`。按 `field.id` 替换个别控件，给实际输入设置 `controlId`。读取 `value` 和 `values`，用 `setValue` 更新当前字段或用 `setValues` 同时更新起止日期。只改草稿，查询时才提交。远程选项由应用加载。其他字段调用 `{@render defaultControl()}`。独立工具栏用 `bind:expanded`、`bind:filterValues` 和 `onsearch`。
+
+全页列表省去外围卡片。宽屏工作区左右各留 24px，新建与搜索靠左，查询、重置和筛选开关靠右。数据较少时分页紧跟最后一行。数据超出可用高度时表体独立滚动，表头与分页保持可见。默认多于一页显示跳页输入，多于两页显示首页和末页按钮。`pagination.showJumper` 和 `pagination.showFirstLast` 可分别覆盖默认值。
+
+在「弹窗新建与编辑」或「抽屉新建与编辑」中点新建或行内编辑按钮。两种面板使用相同的标题栏、字段间距和固定操作区。长表单滚动正文时仍可取消或保存，错误显示在对应字段下方。可通过 `form.variant` 选择 `modal` 或 `drawer`。
+
+<a id="crud-field-rules"></a>
+
+#### 字段规则与时间列
+
+用 `hint` 提前说明格式，`validation.message` 解释字段规则。需要关联字段时，`validation.validate(value, values)` 可读取当前草稿，返回具体错误文字或 `undefined`。设置 `form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` 后，失焦或提交会显示当前密码策略的要求。单独用 `CrudEditPanel` 时直接传 `errorDisplay` 和 `passwordPolicy`。服务端仍须校验提交值。
+
+`CrudPage` 中未指定宽度的 `date` 和 `datetime` 列按内容保持单行。单独用 `DataTable` 时可为列设置 `width: "max-content"`。窄屏可在表格内横向滚动。将鼠标移到首行编辑按钮，或按 Tab 聚焦，可查看完整提示。按 Esc 关闭。
+
 <a id="crud-resource-options"></a>
 
 #### 资源定义字段
@@ -1519,7 +1612,7 @@ await controller.load()
 
 编辑筛选值不会自动查询，点击查询/Enter 才提交；翻页与排序使用已提交条件。controller 只接受最新请求结果，迟到响应不会覆盖新列表。首次失败显示错误和重试；刷新失败默认保留旧数据，只有 loaded 且 total=0 才显示空状态。
 
-> `CrudPage`、`FeedbackList` 统一使用卡片内的查询栏、独立滚动表格和底部分页。搜索、查询、重置始终可见，扩展筛选默认收起且保留输入；点击查询或 Enter 一次提交全部条件，修改字段不自动查询。翻页和排序沿用已提交条件；重置清空搜索、筛选和排序并回到第一页。排序按钮只在支持排序的列头显示，`sortableColumns` 应只列出后端支持的字段。`detailColumns` 配置详情入口，`toolbarLeading` / `toolbarActions` 配置卡片上方的说明和业务操作；`card` 与 `tableCell` 保留自定义内容。过滤字段支持 `select`、`boolean`、`number`、`date`、`date-range`、`text`。 未提供 `sortableColumns` 时不显示排序按钮，避免把当前页排序当成服务端排序。
+> `CrudPage` 按资源配置显示搜索和筛选。扩展筛选默认收起且保留输入。点击查询或 Enter 一次提交全部条件，修改字段不自动查询。翻页和排序沿用已提交条件；重置清空搜索、筛选和排序并回到第一页。排序按钮只在支持排序的列头显示，`sortableColumns` 应只列出后端支持的字段。`detailColumns` 配置详情入口，`toolbarLeading` / `toolbarActions` 配置列表上方的说明和业务操作。`card` 与 `tableCell` 保留自定义内容。过滤字段支持 `select`、`boolean`、`number`、`date`、`date-range`、`text`。 未提供 `sortableColumns` 时不显示排序按钮，避免把当前页排序当成服务端排序。
 >
 > 页面根容器会占满父级可用高度。表格无论是否有数据都会撑满剩余空间，仅数据区域滚动；表头固定在数据区顶部，分页栏固定在列表卡片底部。
 > 从视口外层容器到表格内容区之间的每层容器都需要使用可分配的剩余高度（例如 `flex flex-1 min-h-0 flex-col`），中间包装层不能仅按内容自动计算高度。空表、少量数据和长列表均沿用底部分页。
@@ -1531,7 +1624,7 @@ await controller.load()
 > - 抽屉：`form.drawerSize` 选预设尺寸，`form.drawerWidth` 传任意 CSS 宽度（优先级更高）；默认可拖动左侧边缘调整宽度，并按资源记忆，`form.drawerResizable=false` 可关闭。
 > - 弹窗：`form.modalSize` 选预设尺寸，`form.modalWidth` / `form.modalHeight` 传任意 CSS 尺寸。
 >
-> `pagination` 配置分页栏（始终显示）：`showSizeChanger`、`pageSizeOptions`、`showJumper`、`showTotal` 默认开启；紧凑视图可用 `showPageInfo` 关闭页码文案、`showFirstLast` 关闭首页 / 末页按钮。
+> 分页默认显示总数、页码和每页条数，可通过 `pagination.showTotal`、`showPageInfo`、`showSizeChanger` 和 `pageSizeOptions` 调整。
 >
 > `density` 配置列表密度：`'normal'`（默认）或 `'compact'`（紧凑）。它只影响列表行、行内操作、分页与创建/编辑/详情表单元素，不影响页头与筛选栏。
 >
@@ -1647,6 +1740,8 @@ Monaco 和同源 worker 由 Vite 在浏览器按需加载。主题默认跟随 H
 
 ### 提供导览与帮助：`ui.createGuide`
 
+给 `ui.createGuide` 配置 `loadProgress({ scope, tourId, version, signal })`，在首次邀请前读取账号的 `GuideProgress`，无记录返回 `null`。用 `onProgressChange({ scope, tourId, progress })` 回写完成、忽略和稍后，重置时 `progress` 为 `null`。`GuideHost` 切换账号时取消旧请求。读取失败沿用本地进度，写入失败的重试由宿主负责。手动调用时使用 `await guide.startIfNeeded(id)`。
+
 应用定义导览步骤、定位目标和帮助文章，控制器负责开始、前进、结束与完成记录。
 
 #### 接口清单
@@ -1709,7 +1804,7 @@ Monaco 和同源 worker 由 Vite 在浏览器按需加载。主题默认跟随 H
 <Button data-guide='users-create' onclick={createUser}>{m.create_user()}</Button>
 ```
 
-- `start(id)` 返回 `Promise<boolean>`，允许手动重看；失败返回 false 并设置 `error`。`startIfNeeded(id)` 返回 boolean 并显示首次邀请，通常由 autoStart 处理。
+- `start(id)` 返回 `Promise<boolean>`，允许手动重看；失败返回 false 并设置 `error`。`startIfNeeded(id)` 返回 boolean，配置异步进度加载后也可能返回 Promise<boolean>，决定是否显示首次邀请，通常由 autoStart 处理。
 - `openHelp(articleId?)` 打开帮助，`stop()` 取消导览，`reset(id)` 删除当前用户的偏好。完成、稍后和不再提醒分别记录；稍后暂缓一天，Cookie 默认保存一年。
 - 关闭按钮、Escape 和遮罩点击在首帧定位期间也会取消等待、清除 `busy`；启动中的 `start()` 返回 false，不记录完成。
 - `persistence` 支持 cookie（默认）、localStorage、memory；受限存储回退到实例内存。scope 使用非敏感用户标识，version 变化会重新提示。

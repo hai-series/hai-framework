@@ -119,7 +119,7 @@ Represent an independent yes-or-no choice. Keep its value with bind:checked and 
 
 #### IconButton
 
-Present an icon-only action. Render the icon as child content, supply an accessible label, and add tooltip text when useful.
+Supply an action name with `ariaLabel` or `tooltip`. Hover or focus the button to show its tooltip outside the scroll area. Press Escape to close it.
 
 ![IconButton Preview](../images/ui-component-iconbutton.png)
 
@@ -438,18 +438,18 @@ Search a list and pick one or more matching options. With `multiple` enabled, `c
 
 #### CronExpressionBuilder
 
-Edit a recurring schedule in the mode panel or as text. Focus the input to open presets and select one to write its Cron string to `expression`.
+Focus the field to pick a preset or frequency, or enter a Cron expression. Selecting weekdays at 09:00 updates `expression` immediately. Escape closes the panel and returns focus to the field.
 
-![CronExpressionBuilder Preview](../images/ui-component-cronexpressionbuilder.png)
+![CronExpressionBuilder Preview](../images/ui-component-cronexpressionbuilder.en.png)
 
 ```svelte
 <script lang='ts'>
   import { CronExpressionBuilder } from '@h-ai/ui'
 
-  let expression = $state('0 10 * * *')
+  let expression = $state('0 9 * * 1-5')
   const presets = [
-    { label: 'Every day at 10:00', expression: '0 10 * * *' },
-    { label: 'Every Monday at 09:00', expression: '0 9 * * 1' },
+    { label: 'Design review', expression: '0 9 * * 1-5' },
+    { label: 'Release checklist', expression: '0 18 * * 5' },
   ]
 </script>
 
@@ -506,6 +506,8 @@ Group form controls and collect the named fields. After browser validation passe
 
 #### FormField
 
+Choose inline errors to see the rule beneath the input. Correct the value to restore the hint.
+
 Give an input an associated label and hint. The field's `required` shows the marker, and the input's `required` enables native validation.
 
 ![FormField Preview](../images/ui-component-formfield.png)
@@ -515,7 +517,7 @@ Give an input an associated label and hint. The field's `required` shows the mar
   import { FormField, Input } from '@h-ai/ui'
 </script>
 
-<FormField name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
+<FormField errorDisplay='inline' name='reference' label='Order reference' hint='Use the number shown on your receipt.' required>
   <Input value='ORD-42' required />
 </FormField>
 ```
@@ -547,18 +549,21 @@ Use `modeLabels={{ datetime: 'Once', cron: 'Recurring' }}` to override mode labe
 
 Capture a date and time for a scheduled task. The default zone is Beijing time; a future selection yields a minute-precision string with its offset and updates `valid` for submission.
 
-![ScheduleInput Preview](../images/ui-component-scheduleinput.png)
+This example enables `allowCron`. Switch to Cron and focus the field to select weekdays and a time. Press Escape to close the panel.
+
+![ScheduleInput Preview](../images/ui-component-scheduleinput.en.png)
 
 ```svelte
 <script lang='ts'>
   import { ScheduleInput } from '@h-ai/ui'
 
-  let schedule = $state('2032-06-15T10:30:00+08:00')
+  const config = { kind: 'schedule', timezone: 'Asia/Shanghai', precision: 'minute', allowCron: true } as const
+  let schedule = $state('0 9 * * 1-5')
   let valid = $state(false)
 </script>
 
-<ScheduleInput name='dispatchAt' required bind:value={schedule} bind:valid />
-<p class='mt-2 text-sm'>{valid ? schedule : 'Choose a future time'}</p>
+<ScheduleInput {config} name='dispatchAt' required bind:value={schedule} bind:valid />
+<p class='mt-2 text-sm'>{valid ? schedule : 'Choose a future time or enter a valid Cron expression'}</p>
 ```
 
 <a id="component-taginput"></a>
@@ -657,6 +662,8 @@ Ask for confirmation before a destructive operation. Returning `false` keeps the
 
 #### Drawer
 
+Try “Fixed footer” in a short window. The body scrolls independently while the footer stays visible. Safe area padding is on by default.
+
 Show order details alongside a list. Bind `open` for visibility and use `position='right'` to slide the panel in from the right.
 
 ![Drawer Preview](../images/ui-component-drawer.png)
@@ -671,6 +678,9 @@ Show order details alongside a list. Bind `open` for visibility and use `positio
 <Button onclick={() => open = true}>Show details</Button>
 <Drawer bind:open position='right' title='Order #42' width='18rem'>
   <p>Two items are ready to ship.</p>
+  {#snippet footer()}
+    <Button onclick={() => open = false}>Close</Button>
+  {/snippet}
 </Drawer>
 ```
 
@@ -829,6 +839,8 @@ Show a short explanation next to its trigger. Click the button to open it, and p
 
 #### ToastContainer
 
+Try the top center position to keep the Save button accessible. A per-message `position` overrides the container default.
+
 Mount once in the root layout to display messages queued by `ui.toast`. Trigger the success message after saving completes. It floats above the content.
 
 ![ToastContainer Preview](../images/ui-component-toastcontainer.png)
@@ -838,7 +850,7 @@ Mount once in the root layout to display messages queued by `ui.toast`. Trigger 
   import { ToastContainer, Button, ui } from '@h-ai/ui'
 </script>
 
-<ToastContainer />
+<ToastContainer position='top-center' />
 <Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
 ```
 
@@ -963,6 +975,10 @@ Click Customer twice to sort in descending order. Click Column settings on the r
 Reload the page. The columns now read Status, Customer and the first row shows Delivered, Katherine Johnson. At least one data column stays visible. The actions column stays fixed on the right. Reset columns shows all columns in their original order and keeps the current sort.
 
 ![Order hidden and Status moved above Customer in Column settings](../images/ui-component-datatable-columns.en.png)
+
+Expand a member in Row details. Sort and page through their tasks independently and mark a task done to update the parent row. In Select across pages, select a page and extend to all six records. Total hours change from 18 to 84. Column summaries shows five methods. In 10,000 rows, change density in the header and page size below.
+
+![Parent rows with an independently paginated task table](../images/ui-table-details.en.png)
 
 <a id="component-empty"></a>
 
@@ -1132,6 +1148,8 @@ Show checkout progress. `current=1` starts at the second step, and `onchange` re
 
 #### TableToolbar
 
+Select `ldap` and `gitlab` in “Multi-value filters” to see three records. Both filters stay active across pages. Try “Custom filter” to switch services with buttons.
+
 Go to the next page, select `postgresql` in the filters, enter `reports` and press Enter. Page one now shows `reports` and `reports-backup`. Reset restores all five sample records.
 
 These IDs are fictional. Changes to `searchValue` and `filterValues` remain drafts until `onsearch` updates `resultCount`. In production, pass the filters to [credential.list](../function/credential.en.md#list) and display the returned `items` directly. Use `filterSummary` for applied criteria, `selectedCount` for cross-page selections, `batchActions` for bulk operations and `onclearselection` to clear selection. The host checks permissions, state and scope before submitting.
@@ -1151,7 +1169,7 @@ These IDs are fictional. Changes to `searchValue` and `filterValues` remain draf
   ]
   const columns = [{ key: 'id', label: 'Credential ID' }, { key: 'service', label: 'Service' }]
   const filterFields = [{
-    id: 'service', type: 'select', label: 'Service',
+    id: 'service', type: 'select', filterMultiple: true, label: 'Service',
     options: ['ldap', 'postgresql', 'gitlab'].map(value => ({ value, label: value })),
   }]
   const pageSize = 2
@@ -1161,8 +1179,8 @@ These IDs are fictional. Changes to `searchValue` and `filterValues` remain draf
   let results = $state(rows)
   function submit(text: string) {
     const keyword = text.trim().toLowerCase()
-    const service = filterValues.service
-    results = rows.filter(row => row.id.includes(keyword) && (!service || row.service === service))
+    const services = Array.isArray(filterValues.service) ? filterValues.service.map(String) : []
+    results = rows.filter(row => row.id.includes(keyword) && (!services.length || services.includes(row.service)))
     page = 1
   }
   function reset() {
@@ -1256,7 +1274,7 @@ Set `active` while the current record is in the results. Below 680 px of contain
 
 #### TreeView
 
-Give each `TreeNode` a unique `id`. Click the chevron to expand or the label to select a branch or leaf. Use ↑↓ to move, ←→ to collapse or expand, and Enter or Space to select. Search covers `label` and `description`. Clearing it restores expansion. Customize rows with `item`.
+Set `TreeNode.icon` to an icon class or a Svelte snippet that receives the selected and expanded states. Click the icon or label to select, and the chevron to expand. Navigate with arrows, then press Enter or Space. Search covers names and descriptions. Clearing it restores expansion. Use unique IDs and customize row content with `item`.
 
 ![TreeView Tree navigation](../images/ui-component-treeview.en.png)
 
@@ -1265,9 +1283,9 @@ Give each `TreeNode` a unique `id`. Click the chevron to expand or the label to 
   import { TreeView } from '@h-ai/ui'
   let selected = $state('orders')
   let expanded = $state(['src'])
-  const nodes = [{ id: 'src', label: 'src', children: [
-    { id: 'orders', label: 'orders.ts' },
-    { id: 'refund', label: 'refund.ts' },
+  const nodes = [{ id: 'src', label: 'src', icon: 'icon-[tabler--folder]', children: [
+    { id: 'orders', label: 'orders.ts', icon: 'icon-[tabler--file-code]' },
+    { id: 'refund', label: 'refund.ts', icon: 'icon-[tabler--file-text]' },
   ] }]
 </script>
 
@@ -1904,9 +1922,17 @@ Show a read-only view of `report` using `detailFields` from the selected record�
 
 #### CrudEditPanel
 
-Render the resource’s `editFields` and pass writable values in the app’s `draft` to `saveReport`.
+Choose “Account rules” and try a short username, an incomplete email address and a short password. Leave each field to see its requirements. Correct the value to restore the hint. This example uses local data.
 
-![CrudEditPanel Preview](../images/ui-component-crudeditpanel.png)
+![CrudEditPanel Preview](../images/ui-component-crudeditpanel.en.png)
+
+Use `hint` to explain the expected format and `validation.message` to describe a failed constraint. For cross-field checks, `validation.validate(value, values)` reads the draft and returns a message or `undefined`. Set `form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` to show the current password rules on blur or submit. Pass `errorDisplay` and `passwordPolicy` directly to a standalone `CrudEditPanel`. Validate submitted values on the server as well.
+
+```svelte
+<CrudEditPanel open variant="drawer" mode="create" title={title}
+  fields={fields} bind:formData={draft} onsubmit={saveAccount}
+  errorDisplay="inline" passwordPolicy={iamPublicConfig.password} />
+```
 
 ```svelte
 <CrudEditPanel open variant='modal' mode='edit' title='Edit report'
@@ -1917,13 +1943,19 @@ Render the resource’s `editFields` and pass writable values in the app’s `dr
 
 #### CrudFilterBar
 
+Try “Custom filter” to pick multiple statuses while keeping the default name input. Reset clears every condition.
+
 Collect a search term and draft filters, then let the app’s `runQuery` read the submitted term and bound `filters` state.
 
-![CrudFilterBar Preview](../images/ui-component-crudfilterbar.png)
+![CrudFilterBar Preview](../images/ui-component-crudfilterbar.en.png)
 
 ```svelte
 <CrudFilterBar bind:filterValues={filters}
-  filterFields={[{ id: 'owner', label: 'Owner', type: 'text' }]}
+  filterFields={[
+    { id: 'owner', label: 'Owner', type: 'text' },
+    { id: 'status', label: 'Status', type: 'select', filterMultiple: true,
+      options: ['active', 'pending'].map(value => ({ label: value, value })) },
+  ]}
   onsearch={runQuery} />
 ```
 
@@ -1931,16 +1963,52 @@ Collect a search term and draft filters, then let the app’s `runQuery` read th
 
 #### CrudPage
 
+Expand filters to select multiple statuses or try a custom filter. Search, reset and filter controls stay on the right. Choose “Timestamps and tooltips” and press Tab to focus the first edit button.
+
 The table view supports `selection`, `bind:selectedKeys`, `isRowSelectable`, `onselectionchange` and `batchActions`. Enable `showResultCount` for totals and supply `filterSummary` for context. The page decides whether to clear selected keys when filters change.
 
 Render a resource list and its create, edit, and delete flows from `crud` defined by `ui.defineCrud`, with the `controller` from `ui.createCrudController(crud)` handling queries and pagination.
 
-![CrudPage Preview](../images/ui-component-crudpage.png)
+![CrudPage Preview](../images/ui-component-crudpage.en.png)
+
+Full-page lists use an open layout with 24 px side margins on wide workspaces. Create and search stay on the left, and query, reset and filter actions align to the right. Pagination follows short lists. Long lists scroll inside the table while the header and pagination stay visible. The jump input appears above one page and the first and last buttons above two pages. Override them with `pagination.showJumper` and `pagination.showFirstLast`.
+
+![CrudPage · Full-page list](../images/ui-crud-full.en.png)
+
+Choose “Create and edit in a dialog” or “Create and edit in a drawer”, then create a member or edit a row. Both use the same header, field spacing and fixed action area. Only the form body scrolls. Validation messages appear beneath each field. Set `form.variant` to `modal` or `drawer`.
+
+![CrudPage · Create dialog](../images/ui-crud-create-modal.en.png)
+
+![CrudPage · Edit drawer](../images/ui-crud-edit-drawer.en.png)
+
+`CrudPage` keeps `date` and `datetime` values on one line by default. For a standalone `DataTable`, set the column width to `width: "max-content"`. On small screens, scroll horizontally inside the table. Hover over the first edit button or focus it with Tab to see its tooltip. Press Escape to dismiss it.
+
+![Field rules and timestamps](../images/ui-crud-time.en.png)
 
 ```svelte
 <CrudPage {crud} data={controller.data} nav={controller.nav}
+  title={false} filtersExpanded showDelete={false}
   loading={controller.loading} loaded={controller.loaded}
   error={controller.error} onRetry={controller.reload} />
+```
+
+![Filter by multiple statuses](../images/ui-crud-filter.en.png)
+
+`CrudPage`, `CrudFilterBar` and `TableToolbar` share `filterControl`. Match `field.id`, give the actual input its `controlId` and read `value` or `values`. Use `setValue` for one draft or `setValues` for related keys such as dates. Draft changes wait for submission. The host loads remote options. Render `{@render defaultControl()}` for other fields. A standalone toolbar uses `bind:expanded`, `bind:filterValues` and `onsearch`.
+
+![Custom filters and page actions](../images/ui-crud-custom.en.png)
+
+```svelte
+<CrudPage {crud} data={controller.data} nav={controller.nav} filtersExpanded>
+  {#snippet filterControl({ field, controlId, value, setValue, defaultControl })}
+    {#if field.id === 'owner'}
+      <input id={controlId} value={String(value ?? '')}
+        oninput={event => setValue(event.currentTarget.value)} />
+    {:else}
+      {@render defaultControl()}
+    {/if}
+  {/snippet}
+</CrudPage>
 ```
 
 <a id="component-chart"></a>
@@ -2036,16 +2104,24 @@ Offer Word, PDF, and Markdown exports from the same Markdown document. Pass the 
 
 #### AiDocumentEditor
 
-The document and outline are read-only by default. Choose Visual editing to change headings and paragraphs directly. Use `onpreviewinput` to read the document element and `onpreviewblur` to sync the draft. The app handles saving. Try [ArtifactWorkspace](#component-artifactworkspace) to switch to source view and save changes.
+Choose Visual editing and type `##` followed by a space at the start of a line for a heading or `**important**` for bold text. Choose “Edit a table” to insert tables, edit cells and add or delete rows and columns. `bind:content` updates the Markdown draft immediately. Documents start read-only. The app handles saving.
 
 Use the toolbar to copy or download the source. Set `remoteImages={false}` to block network images. The [parse options](#markdown-parse-options) control JSON indentation and line wrapping without changing the source.
 
-![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.png)
+![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.en.png)
+
+In “Code and diagrams”, select “Edit source” and replace `-->` with `-.->` to see a dotted arrow in the Mermaid preview. You can change the code language and copy the code. With `remoteImages={false}`, the editor shows only the diagram source.
+
+![Editing Mermaid with a live preview and highlighted code](../images/ui-document-blocks.en.png)
 
 ```svelte
-<AiDocumentEditor content={markdown} title='Weekly review' sourceKind='document'
-  editable showOutline showOutlineNumbering showToolbar remoteImages={false}
-  onpreviewinput={handleInput} onpreviewblur={syncDraft} />
+<script lang="ts">
+  import { AiDocumentEditor } from '@h-ai/ui'
+  let markdown = $state('# Weekly review\n\n## Design review')
+</script>
+
+<AiDocumentEditor editable bind:content={markdown} sourceKind="document"
+  showOutline showOutlineNumbering showToolbar remoteImages={false} />
 ```
 
 <a id="component-aimindmapeditor"></a>
@@ -2193,6 +2269,8 @@ Open the first-post dialog with `open` and submit via `onsubmit`. Pass the signe
 <a id="component-guidehost"></a>
 
 #### GuideHost
+
+“Account progress” simulates a profile in memory. The guide calls `loadProgress` before offering a tour and `onProgressChange` on completion, dismissal, deferral or reset. Store progress by `scope` and `tourId`, and switch `scope` when the account changes.
 
 Mount the app’s `guide` from `ui.createGuide` to offer the `autoStart` tour to eligible users, using step targets that match their `data-guide` attributes.
 

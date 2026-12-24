@@ -32,20 +32,24 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 ## Features
 
+[CrudPage](../../docs/usage/function/ui.en.md#crud-filters) lets you choose the heading and actions. Use `filterControl` for individual filters, `errorDisplay="inline"` for field errors and `Drawer.footer` for fixed actions. [GuideHost](../../docs/usage/function/ui.en.md#guide) supports account progress hooks.
+
+[Field rules and timestamps](../../docs/usage/function/ui.en.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.en.md#component-crudeditpanel)
+
 [Edit and preview prototypes](../../docs/usage/function/ui.en.md#prototype) with `ui.validatePrototype`, `ui.patchPrototype` for edits by ID, and `PrototypePreview` for read-only rendering.
 
 | Task | Entry point | Guide |
 | --- | --- | --- |
 | Bind a field | `Input` | [Usage](../../docs/usage/function/ui.en.md#forms) |
-| Sort rows and remember column layouts | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#tables) |
+| Expand rows, adjust stripes and density, and pin headers and totals | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-details) |
 | Restore the first query’s sort and reset it independently | `ui.readTableSort`, `ui.clearTableSort` | [Usage](../../docs/usage/function/ui.en.md#table-sort-storage) |
 | Choose an external provider and link an account | `AuthPanel` | [Usage](../../docs/usage/function/ui.en.md#external-login) |
 | Combine dashboards, role details and audit logs | `MetricCard`, `TreeView`, `LogViewer` | [Usage](../../docs/usage/function/ui.en.md#admin-workflows) |
-| Select rows across pages | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-selection) |
+| Select across pages and load filtered totals | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-selection) |
 | List and detail | `MasterDetail` | [Usage](https://framework.hai-infra.com/ui/en/master-detail/) |
-| Tree navigation | `TreeView` | [Usage](https://framework.hai-infra.com/ui/en/tree-view/) |
+| Set icons for tree nodes | `TreeView` | [Usage](https://framework.hai-infra.com/ui/en/tree-view/) |
 | Structured logs | `LogViewer` | [Usage](https://framework.hai-infra.com/ui/en/log-viewer/) |
-| Render Markdown | `MarkdownRenderer` | [Usage](../../docs/usage/function/ui.en.md#documents) |
+| Edit Markdown, tables, code and diagrams | `MarkdownRenderer`, `AiDocumentEditor` | [Usage](../../docs/usage/function/ui.en.md#documents) |
 | Browse component examples | `Button` | [Usage](../../docs/usage/function/ui.en.md#component-catalog) |
 
 [All APIs, parameters and examples](../../docs/usage/function/ui.en.md#api-reference)

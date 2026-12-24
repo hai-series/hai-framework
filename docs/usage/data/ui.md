@@ -24,6 +24,8 @@
 | `Drawer.widthStorageKey` 或 `hai-ui:crud:<resource.name>:drawer-width` | localStorage 中以十进制字符串存储的像素宽度 | 启用侧边抽屉调整时读，拖动结束或键盘改变宽度时写入。CrudPage 同一资源的详情和编辑共享键。没有自动过期。 |
 | `hai-ui:table:<preferencesKey>` | localStorage 中的 JSON 对象。可选字段有 `order: string[]`、`hidden: string[]`、`sort: { key, dir }` | `DataTable` 挂载或换键时读，用户调整时写。`CrudPage` 默认使用 `crud:<resource.name>`，可传 `tablePreferencesKey` 覆盖。无自动过期。 |
 
+给 `ui.createGuide` 配置 `loadProgress({ scope, tourId, version, signal })`，在首次邀请前读取账号的 `GuideProgress`，无记录返回 `null`。用 `onProgressChange({ scope, tourId, progress })` 回写完成、忽略和稍后，重置时 `progress` 为 `null`。`GuideHost` 切换账号时取消旧请求。读取失败沿用本地进度，写入失败的重试由宿主负责。手动调用时使用 `await guide.startIfNeeded(id)`。
+
 浏览器阻止持久化时，主题、抽屉和表格仍可在当前页面操作，导览控制器保留内存进度。服务端渲染时，为请求或布局创建独立语言和导览状态，浏览器偏好在客户端恢复。
 
 <a id="example-data"></a>
