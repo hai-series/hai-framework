@@ -214,7 +214,7 @@
     <BareInput
       type={showPassword ? 'text' : 'password'}
       {id}
-      class={cn('flex-1 min-w-0 h-full bg-transparent border-none outline-none placeholder:text-base-content/35', sizeClasses.spacing)}
+      class={cn('flex-1 min-w-0 h-full bg-transparent border-none outline-none placeholder:text-base-content/80', sizeClasses.spacing)}
       bind:value
       bind:inputRef={inputRef}
       {placeholder}

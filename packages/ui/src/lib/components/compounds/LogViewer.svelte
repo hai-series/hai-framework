@@ -41,7 +41,7 @@
     warning: uiM('log_warning'),
     error: uiM('log_error'),
   })
-  const tones = { info: 'text-info', warning: 'text-warning', error: 'text-error' }
+  const tones = { info: 'hai-fg-info', warning: 'hai-fg-warning', error: 'hai-fg-error' }
   const filtered = $derived.by(() => {
     const term = query.trim().toLocaleLowerCase()
     return entries.filter(entry => (!level || entry.level === level)
@@ -118,15 +118,15 @@
         ? ''
         : undefined} tabindex='-1'
            class='flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-field px-2 py-2 font-mono text-xs leading-relaxed focus:bg-error/10 focus:outline-error'>
-        {#if entry.time}<span class='text-base-content/65'>{entry.time}</span>{/if}
+        {#if entry.time}<span class='text-base-content/80'>{entry.time}</span>{/if}
         <span class={cn('min-w-12 font-semibold', tones[entry.level])}>{labels[entry.level]}</span>
         <span class='min-w-0 flex-[1_1_14rem] @max-md:order-last @max-md:basis-full whitespace-pre-wrap wrap-anywhere'>{entry.message}</span>
-        {#if entry.source}<span class='ml-auto wrap-anywhere text-base-content/65'>{entry.source}</span>{/if}
-        {#if entry.attempt !== undefined}<span class='text-base-content/65'>{uiM('log_attempt', { count: entry.attempt })}</span>{/if}
+        {#if entry.source}<span class='ml-auto wrap-anywhere text-base-content/80'>{entry.source}</span>{/if}
+        {#if entry.attempt !== undefined}<span class='text-base-content/80'>{uiM('log_attempt', { count: entry.attempt })}</span>{/if}
       </div>
     {:else}
       {#if state !== 'failed' || entries.length}
-        <p role='status' class='p-6 text-center text-base-content/65'>{emptyMessage}</p>
+        <p role='status' class='p-6 text-center text-base-content/80'>{emptyMessage}</p>
       {/if}
     {/each}
   </div>

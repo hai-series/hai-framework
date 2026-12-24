@@ -93,7 +93,7 @@
         {:else if empty}
           {@render empty()}
         {:else}
-          <div class='m-auto p-6 text-center text-sm text-base-content/65'>{uiM('master_empty')}</div>
+          <div class='m-auto p-6 text-center text-sm text-base-content/80'>{uiM('master_empty')}</div>
         {/if}
       </div>
     {/if}

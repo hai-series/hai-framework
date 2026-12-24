@@ -146,7 +146,7 @@
           <div class='card-body p-3'>
             <h3 class='truncate text-sm font-medium' title={file.name}>{file.name}</h3>
             {#if showSize}
-              <p class='text-xs tabular-nums text-base-content/70'>{formatSize(file.size)}</p>
+              <p class='text-xs tabular-nums text-base-content/80'>{formatSize(file.size)}</p>
             {/if}
             <div class='card-actions mt-1 justify-end gap-1 pointer-coarse:[&_button]:min-h-[var(--hai-touch-target-min,44px)] pointer-coarse:[&_button]:min-w-[var(--hai-touch-target-min,44px)]'>
               {#if showPreview && canPreview(file)}
@@ -182,7 +182,7 @@
           <!-- 文件信息 -->
           <div class='min-w-0 flex-[1_1_5rem]'>
             <h3 class='truncate text-sm font-medium' title={file.name}>{file.name}</h3>
-            <div class='mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-base-content/70'>
+            <div class='mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-base-content/80'>
               {#if showSize}
                 <span>{formatSize(file.size)}</span>
               {/if}

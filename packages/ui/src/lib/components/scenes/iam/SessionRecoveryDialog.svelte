@@ -53,7 +53,7 @@
 <Modal {...dataAttributes} open={recovery.open} title={uiM('session_recovery_title')} onclose={() => recovery.cancel()} closeOnBackdrop={!authenticating} closeOnEscape={!authenticating} showClose={!authenticating} size='md'>
   {#if recovery.open}
     <div data-testid='session-recovery-dialog'>
-      <p class='mb-4 text-sm text-base-content/60'>{uiM('session_recovery_hint')}</p>
+      <p class='mb-4 text-sm text-base-content/80'>{uiM('session_recovery_hint')}</p>
       {#if recovery.user?.username}<p class='mb-4 text-sm font-medium'>{recovery.user.username}</p>{/if}
       {#if recovery.config}
         <AuthPanel embedded initialIdentifier={recovery.user?.username} config={{

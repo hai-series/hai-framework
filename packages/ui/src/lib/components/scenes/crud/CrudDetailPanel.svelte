@@ -144,7 +144,7 @@
 
   const isCompact = $derived(density === 'compact')
   const contentClass = $derived(isCompact ? 'space-y-3' : 'space-y-4')
-  const labelClass = $derived(isCompact ? 'text-[11px] font-medium text-base-content/50 mb-1' : 'text-xs font-medium text-base-content/50 mb-1')
+  const labelClass = $derived(isCompact ? 'text-[11px] font-medium text-base-content/80 mb-1' : 'text-xs font-medium text-base-content/80 mb-1')
   const valueClass = $derived(isCompact ? 'text-[13px] text-base-content' : 'text-sm text-base-content')
   const badgeSize = $derived(isCompact ? 'xs' : 'sm')
   const detailExtraClass = $derived(isCompact ? 'border-t border-base-content/5 pt-3' : 'border-t border-base-content/5 pt-4')

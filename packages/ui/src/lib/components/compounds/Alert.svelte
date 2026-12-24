@@ -63,7 +63,7 @@
         <h3 class='font-semibold text-sm'>{title}</h3>
       {/if}
       {#if children}
-        <div class='text-sm leading-relaxed text-base-content/80'>
+        <div class='text-sm leading-relaxed text-base-content/85'>
           {@render children()}
         </div>
       {/if}

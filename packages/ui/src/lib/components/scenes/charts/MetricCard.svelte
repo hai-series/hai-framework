@@ -25,9 +25,9 @@
     : 'flat')
   const trendText = $derived(new Intl.NumberFormat(getUILocale(), { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format((trend ?? 0) / 100))
   const toneClass = {
-    success: 'text-success',
-    warning: 'text-warning',
-    error: 'text-error',
+    success: 'hai-fg-success',
+    warning: 'hai-fg-warning',
+    error: 'hai-fg-error',
     neutral: 'text-base-content',
   }
 </script>

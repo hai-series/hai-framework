@@ -321,10 +321,10 @@
     </label>
   </div>
   {#if selected}
-    <p class='text-sm leading-relaxed text-base-content/70'>{selected.description}</p>
+    <p class='text-sm leading-relaxed text-base-content/80'>{selected.description}</p>
     {#if selected.examples?.length}
       <div class='flex flex-wrap items-center gap-2' aria-label={uiM('tool_examples')}>
-        <span class='text-xs text-base-content/60'>{uiM('tool_examples')}</span>
+        <span class='text-xs text-base-content/80'>{uiM('tool_examples')}</span>
         {#each selected.examples as example (example.label)}
           <Button size='sm' variant='ghost' disabled={inputLocked} onclick={() => {
             values = { ...example.input }
@@ -345,7 +345,7 @@
                           ? chosen
                           : String(values[field.name] ?? '')} disabled={inputLocked}
                         placeholder={uiM('tool_resource_choose')} onchange={value => setValue(field.name, value)} />
-              <details class='mt-2 text-xs text-base-content/60'>
+              <details class='mt-2 text-xs text-base-content/80'>
                 <summary class='cursor-pointer'>{uiM('tool_resource_manual')}</summary>
                 <p class='mt-2'>{uiM('tool_resource_manual_hint')}</p>
                 <textarea class='textarea mt-2 w-full font-mono text-xs' rows={multiple ? 3 : 1}
@@ -410,12 +410,12 @@
       </div>
     </form>
   {:else}
-    <div class='rounded-lg border border-dashed border-base-300 p-6 text-sm text-base-content/60'>{uiM('tool_empty')}</div>
+    <div class='rounded-lg border border-dashed border-base-300 p-6 text-sm text-base-content/80'>{uiM('tool_empty')}</div>
   {/if}
   {#if run}
     <section class='grid min-w-0 gap-3 rounded-lg border border-base-300 p-4' aria-label={uiM('tool_result')}>
       <div class='flex flex-wrap items-center gap-2' role='status'><span class='text-sm font-medium'>{uiM(`tool_status_${run.status}`)}</span>
-        {#if run.message}<span class='min-w-0 text-sm break-words text-base-content/70'>{run.message}</span>{/if}
+        {#if run.message}<span class='min-w-0 text-sm break-words text-base-content/80'>{run.message}</span>{/if}
         {#if (disconnected || run.status === 'unknown') && onstatus}<Button size='sm' disabled={restoring || cancelling} loading={restoring} onclick={() => refresh()}>{uiM('tool_resume')}</Button>{/if}
         {#if run.status === 'unknown' && !restoring}<Button size='sm' variant='ghost' onclick={() => { confirmNewOperation = true }}>{uiM('tool_new_operation')}</Button>{/if}
       </div>

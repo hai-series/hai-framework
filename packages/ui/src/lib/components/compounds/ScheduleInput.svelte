@@ -454,7 +454,7 @@
           />
         </div>
       </div>
-      <p class='text-xs text-base-content/55'>
+      <p class='text-xs text-base-content/80'>
         {effectiveConfig.timezone === 'Asia/Shanghai'
           ? uiM('schedule_input_timezone_hint')
           : uiM('schedule_input_timezone_explicit', { timezone: effectiveConfig.timezone })}
@@ -472,7 +472,7 @@
           : cronError ? messageId : undefined}
         onchange={handleCronChange}
       />
-      <p class='text-xs text-base-content/55'>{cronHint ?? uiM('schedule_input_cron_hint')}</p>
+      <p class='text-xs text-base-content/80'>{cronHint ?? uiM('schedule_input_cron_hint')}</p>
     {/if}
   </div>
 

@@ -414,7 +414,7 @@
     </label>
     {#if oncreate}<Button size='sm' disabled={busy || saving || creating} onclick={() => { createOpen = !createOpen }}>{uiM('artifact_new')}</Button>{/if}
     {#if loaded && !busy && !readFailed}
-      <span class='text-sm text-base-content/60'>{uiM('artifact_version', { version: loaded.version })}{dirty
+      <span class='text-sm text-base-content/80'>{uiM('artifact_version', { version: loaded.version })}{dirty
         ? ` · ${uiM('artifact_unsaved')}`
         : ''}</span>
       {#if downloadUrl}<a class='btn btn-ghost btn-sm' href={downloadUrl} download>{uiM('artifact_download')}</a>{/if}
@@ -435,7 +435,7 @@
     </form>
   {/if}
   {#if busy}
-    <div class='grid min-h-48 place-items-center text-base-content/60' role='status'>{uiM('common_loading')}</div>
+    <div class='grid min-h-48 place-items-center text-base-content/80' role='status'>{uiM('common_loading')}</div>
   {:else if readFailed}
     <Button onclick={() => load(activeId)}>{uiM('artifact_retry')}</Button>
   {:else if loaded}
@@ -467,12 +467,10 @@
     {/if}
     {#if loaded.content !== undefined}
       <div class='flex flex-wrap items-center gap-2'>
-        <button type='button' class={mode === 'preview'
-          ? 'btn btn-sm btn-primary'
-          : 'btn btn-sm btn-ghost'} onclick={() => changeMode('preview')} aria-pressed={mode === 'preview'}>{uiM('artifact_preview')}</button>
-        <button type='button' class={mode === 'source'
-          ? 'btn btn-sm btn-primary'
-          : 'btn btn-sm btn-ghost'} onclick={() => changeMode('source')} aria-pressed={mode === 'source'}>{uiM('artifact_source')}</button>
+        <button type='button' class='btn btn-sm btn-ghost aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-base-content'
+                onclick={() => changeMode('preview')} aria-pressed={mode === 'preview'}>{uiM('artifact_preview')}</button>
+        <button type='button' class='btn btn-sm btn-ghost aria-pressed:bg-primary/10 aria-pressed:font-semibold aria-pressed:text-base-content'
+                onclick={() => changeMode('source')} aria-pressed={mode === 'source'}>{uiM('artifact_source')}</button>
         {#if onrewrite && canEdit && loaded.kind === 'markdown'}
           <input class='input input-sm w-full min-w-0 flex-none sm:w-auto sm:flex-1' aria-label={uiM('artifact_rewrite_instruction')} placeholder={uiM('artifact_rewrite_instruction')} bind:value={rewriteInstruction} />
           {#if mode === 'source'}
@@ -507,7 +505,7 @@
                   onselect={selectSource} oninput={() => { sourceSelection = '' }} spellcheck='false'></textarea>
       </label>
     {:else if loaded.kind === 'markdown'}
-      <p class='text-xs text-base-content/60'>{uiM('artifact_markdown_hint')}</p>
+      <p class='text-xs text-base-content/80'>{uiM('artifact_markdown_hint')}</p>
       {#key epoch}
         <AiDocumentEditor bind:content={draft} title={loaded.title} sourceKind='document' showOutline initialOutlineCollapsed showToolbar
                           editable={canEdit && !saving && !rewriting} bind:previewHost onpreviewinput={readVisual}
@@ -524,7 +522,7 @@
     {:else if loaded.kind === 'chart' && chart}
       <Chart {...chart} title={loaded.title} />
     {:else if loaded.kind === 'html'}
-      <p class='text-xs text-base-content/60'>{uiM('artifact_html_hint')}</p>
+      <p class='text-xs text-base-content/80'>{uiM('artifact_html_hint')}</p>
       <iframe class='min-h-96 w-full flex-1 rounded-lg border border-base-300 bg-white' title={loaded.title}
               srcdoc={html} sandbox='allow-scripts' referrerpolicy='no-referrer'
               allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'"></iframe>
@@ -535,10 +533,10 @@
     {:else if loaded.kind === 'video' && mediaUrl}
       <video controls preload='metadata' src={mediaUrl} class='max-h-[70vh] w-full rounded-lg'><track kind='captions' /></video>
     {:else}
-      <div class='rounded-lg border border-dashed border-base-300 p-6 text-sm text-base-content/60'>{uiM('artifact_download_only')}</div>
+      <div class='rounded-lg border border-dashed border-base-300 p-6 text-sm text-base-content/80'>{uiM('artifact_download_only')}</div>
     {/if}
   {:else}
-    <div class='grid min-h-48 place-items-center text-sm text-base-content/60'>{uiM('artifact_empty')}</div>
+    <div class='grid min-h-48 place-items-center text-sm text-base-content/80'>{uiM('artifact_empty')}</div>
   {/if}
   {#if confirmDiscard}
     <Confirm bind:open={confirmDiscard} title={uiM('artifact_unsaved')} message={uiM('artifact_discard_confirm')}

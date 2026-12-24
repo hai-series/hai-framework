@@ -822,7 +822,7 @@
       </div>
     {/if}
     {#if filterSummary || (showResultCount && loaded)}
-      <div class='flex min-w-0 shrink-0 flex-wrap items-center gap-2 text-sm text-base-content/75 has-[>*]:pb-3 [overflow-wrap:anywhere]'>
+      <div class='flex min-w-0 shrink-0 flex-wrap items-center gap-2 text-sm text-base-content/80 has-[>*]:pb-3 [overflow-wrap:anywhere]'>
         {@render filterSummary?.()}
         {#if showResultCount && loaded}
           <span role='status' class='ml-auto tabular-nums'>{uiM('pagination_total', { count: data.total })}</span>
@@ -831,7 +831,7 @@
     {/if}
     {#if showQuerying}
       <!-- 首次查询：展示查询中占位，避免请求未回时误显示“暂无数据” -->
-      <div class='flex min-h-40 flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-sm text-base-content/55'>
+      <div class='flex min-h-40 flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-sm text-base-content/80'>
         <span class='loading loading-spinner loading-md text-base-content/40'></span>
         <span>{uiM('crud_loading')}</span>
       </div>
@@ -839,7 +839,7 @@
       <!-- 空数据区域保留可恢复状态，具体失败原因由 Toast 展示。 -->
       <div class='flex min-h-40 flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-sm'>
         <span class='icon-[tabler--alert-triangle] size-8 text-error/70'></span>
-        <p class='max-w-md text-center text-base-content/70'>{uiM('crud_load_failed')}</p>
+        <p class='max-w-md text-center text-base-content/80'>{uiM('crud_load_failed')}</p>
         {#if onRetry}
           <Button size={actionButtonSize} onclick={() => onRetry?.()}>
             <span class='icon-[tabler--refresh] mr-1 size-4'></span>
@@ -872,7 +872,7 @@
               {/each}
             </div>
           {:else if loaded}
-            <div class='flex min-h-full items-center justify-center px-4 text-sm text-base-content/55'>
+            <div class='flex min-h-full items-center justify-center px-4 text-sm text-base-content/80'>
               {uiM('data_table_empty')}
             </div>
           {:else}

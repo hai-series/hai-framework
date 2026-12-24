@@ -56,7 +56,7 @@
     {#if showTitle || description}<div class='min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]'>
       {#if showTitle}<h1 class='text-xl font-semibold tracking-tight'>{title}</h1>{/if}
       {#if description}
-        <p class='text-sm text-base-content/65' class:mt-0.5={showTitle}>{description}</p>
+        <p class='text-sm text-base-content/80' class:mt-0.5={showTitle}>{description}</p>
       {/if}
     </div>{/if}
     {#if actions}

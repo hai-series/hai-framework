@@ -137,12 +137,12 @@
         <BareButton
           type='button'
           class='flex items-center gap-2 w-full px-3 py-2 rounded-lg text-left transition-colors whitespace-nowrap {lang.value === currentLanguage
-            ? 'bg-primary/10 text-primary'
+            ? 'bg-primary/10 hai-fg-primary'
             : 'hover:bg-base-200'}'
           onclick={() => selectLanguage(lang.value)}
         >
           {#if lang.flag}
-            <span class='shrink-0 text-xs font-medium text-base-content/60'>{lang.flag}</span>
+            <span class='shrink-0 text-xs font-medium text-base-content/80'>{lang.flag}</span>
           {/if}
           <span class='whitespace-nowrap'>{lang.label}</span>
           {#if lang.value === currentLanguage}

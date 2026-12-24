@@ -81,7 +81,7 @@
       'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
       id === active
         ? 'bg-base-content/8 text-base-content'
-        : 'text-base-content/60 hover:bg-base-content/5 hover:text-base-content',
+        : 'text-base-content/80 hover:bg-base-content/5 hover:text-base-content',
     )
   }
 </script>

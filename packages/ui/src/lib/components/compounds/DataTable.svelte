@@ -630,8 +630,8 @@
   /** 表头字号样式；分隔线由每个表头单元格独立绘制，避免 sticky 列形成不同的层叠效果。 */
   const headerRowClass = $derived(
     density === 'compact'
-      ? 'text-[11px] text-base-content/55'
-      : 'text-[12px] text-base-content/55',
+      ? 'text-[11px] text-base-content/80'
+      : 'text-[12px] text-base-content/80',
   )
 
   /** 所有表头单元格共用同一条分隔线，确保普通列与 sticky 操作列的颜色和位置完全一致。 */
@@ -698,8 +698,8 @@
     : 'inline-flex flex-nowrap items-center justify-center gap-1')
   /** 加载和空数据占位单元格样式。 */
   const placeholderCellClass = $derived(density === 'compact'
-    ? 'text-center py-6 text-base-content/40'
-    : 'text-center py-8 text-base-content/40')
+    ? 'text-center py-6 text-base-content/80'
+    : 'text-center py-8 text-base-content/80')
   /** 未声明宽度的文本列最多占用的空间，保留其他列与操作列的可见区域。 */
   const defaultContentMaxWidth = 'min(24rem, 40vw)'
 
@@ -761,7 +761,7 @@
 
 {#snippet settingsButton()}
   {#if showDensity}
-    <Dropdown items={densityItems} align='end' triggerClass='hai-table-density btn btn-ghost btn-xs btn-square text-base-content/65'
+    <Dropdown items={densityItems} align='end' triggerClass='hai-table-density btn btn-ghost btn-xs btn-square text-base-content/80'
               onselect={key => ownDensity = key === 'compact' || key === 'comfortable'
                 ? key
                 : 'normal'}>
@@ -773,7 +773,7 @@
     <button
       bind:this={settingsTrigger}
       type='button'
-      class='hai-table-settings btn btn-ghost btn-xs btn-square text-base-content/65 hover:text-base-content'
+      class='hai-table-settings btn btn-ghost btn-xs btn-square text-base-content/80 hover:text-base-content'
       aria-label={uiM('data_table_columns')}
       title={uiM('data_table_columns')}
       aria-haspopup='dialog'
@@ -816,7 +816,7 @@
           <th scope='col' class='detail-cell relative text-center {headerCellDividerClass}'>
             {#if showExpandAll}
               {@const label = uiM(allExpanded ? 'table_collapse_all' : 'table_expand_all')}
-              <button type='button' class='details-toggle' aria-label={label} aria-expanded={allExpanded}
+              <button type='button' class='details-toggle hai-fg-primary' aria-label={label} aria-expanded={allExpanded}
                       use:floatingTooltip={{ content: label, delay: 250 }}
                       disabled={loading || !expandableKeys.length} onclick={() => toggleDetails(expandableKeys, allExpanded)}>
                 <span class='icon-[tabler--chevrons-down] size-4' aria-hidden='true'></span>
@@ -887,14 +887,14 @@
             <div class='selection-summary'>
               {#if missingKeys}
                 <span role='status'>{uiM('table_scope_missing')}</span>
-                <button type='button' onclick={() => selectionScope = 'page'}>{uiM('table_scope_page')}</button>
+                <button type='button' class='hai-fg-primary' onclick={() => selectionScope = 'page'}>{uiM('table_scope_page')}</button>
               {:else}
                 <span role='status'>{selectionNote}</span>
                 {#if pageFull && !allFull}
-                  <button type='button' disabled={loading} onclick={() => selectScope('all')}>{selectAllLabel}</button>
+                  <button type='button' class='hai-fg-primary' disabled={loading} onclick={() => selectScope('all')}>{selectAllLabel}</button>
                 {/if}
                 {#if pageCount && allCount > pageCount}
-                  <button type='button' disabled={loading} onclick={() => selectScope('clear-page')}>{uiM('table_clear_page')}</button>
+                  <button type='button' class='hai-fg-primary' disabled={loading} onclick={() => selectScope('clear-page')}>{uiM('table_clear_page')}</button>
                 {/if}
                 <button type='button' class='clear-scope' class:page-only={pageFull && !allFull && allCount === pageCount}
                         disabled={loading} onclick={() => selectScope('clear-all')}>{uiM('table_clear')}</button>
@@ -918,7 +918,7 @@
         <tr>
           <td colspan={columnCount} class={placeholderCellClass}>
             <span role='alert'>{uiM('crud_load_failed')}</span>
-            <button type='button' class='btn btn-ghost btn-sm text-primary' onclick={() => pageRetries++}>{uiM('crud_retry')}</button>
+            <button type='button' class='btn btn-ghost btn-sm hai-fg-primary' onclick={() => pageRetries++}>{uiM('crud_retry')}</button>
           </td>
         </tr>
       {:else if data.length === 0}
@@ -1076,7 +1076,7 @@
                 {uiM('table_summary_missing')}
               {:else if remote === 'error'}
                 {uiM('table_summary_failed')}
-                <button type='button' onclick={() => retries++}>{uiM('crud_retry')}</button>
+                <button type='button' class='hai-fg-primary' onclick={() => retries++}>{uiM('crud_retry')}</button>
               {:else}
                 {uiM('common_loading')}
               {/if}
@@ -1120,10 +1120,10 @@
           <div class='mb-1 border-b border-base-content/10 pb-1'>
             <div class='flex items-center justify-between gap-1 pl-1.5'>
               <span class='text-sm font-medium'>{uiM('data_table_columns')}</span>
-              <Button variant='ghost' size='xs' class='font-normal text-base-content/70' onclick={() => updatePreferences({ order: undefined, hidden: undefined })}>{uiM('data_table_reset_columns')}</Button>
+              <Button variant='ghost' size='xs' class='font-normal text-base-content/80' onclick={() => updatePreferences({ order: undefined, hidden: undefined })}>{uiM('data_table_reset_columns')}</Button>
             </div>
             {#if sortedColumn && activeSortDir}
-              <p class='truncate px-1.5 py-0.5 text-xs text-base-content/65'>
+              <p class='truncate px-1.5 py-0.5 text-xs text-base-content/80'>
                 {uiM('toolbar_sort_summary', {
                   label: sortedColumn.label,
                   direction: uiM(activeSortDir === 'asc'
@@ -1171,7 +1171,7 @@
     font-size: .8125rem;
     --table-header: color-mix(in oklab, var(--color-base-200) 82%, var(--color-base-100));
     --table-divider: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    --table-muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --table-muted: color-mix(in oklab, var(--color-base-content) 82%, var(--color-base-100));
     font-variant-numeric: tabular-nums;
   }
   @media (pointer: fine) {
@@ -1252,7 +1252,6 @@
   }
   .selection-summary button, .summary-state button {
     min-height: 2rem;
-    color: var(--color-primary);
     cursor: pointer;
     font-weight: 500;
   }
@@ -1281,7 +1280,6 @@
     padding-inline: .375rem;
     font: inherit;
     white-space: nowrap;
-    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
     border-radius: var(--radius-field);
     cursor: pointer;
   }
@@ -1332,7 +1330,7 @@
     padding-block: .25rem;
   }
   .summary-state button { margin-inline-start: .75rem; }
-  .aggregate, .summary-label { color: color-mix(in oklab, var(--color-base-content) 70%, transparent); line-height: 1.75; }
+  .aggregate, .summary-label { color: color-mix(in oklab, var(--color-base-content) 82%, transparent); line-height: 1.75; }
   .aggregate strong { color: var(--color-base-content); margin-inline-start: .5rem; font-variant-numeric: tabular-nums; }
   .summary-label { font-weight: 600; }
 

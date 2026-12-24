@@ -73,7 +73,7 @@
                     onchange={value => onchange(option.id, value)} />
           {/key}
           {#if option.description}
-            <p class='text-xs text-base-content/70'>{option.description}</p>
+            <p class='text-xs text-base-content/80'>{option.description}</p>
           {/if}
         </div>
       {:else}

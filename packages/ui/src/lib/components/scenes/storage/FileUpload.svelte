@@ -380,7 +380,7 @@
           {/if}
           <span class='font-semibold text-base-content underline decoration-primary/70 underline-offset-4 group-hover:decoration-2'>{uiM('file_upload_click_to_select')}</span>
         </div>
-        <div class='flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs leading-relaxed text-base-content/70'>
+        <div class='flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs leading-relaxed text-base-content/80'>
           {#if accept !== '*'}
             <span>{uiM('file_upload_supported_formats')} {accept}</span>
           {/if}
@@ -407,18 +407,18 @@
           <div class='min-w-0 flex-[1_1_5rem]'>
             <div class='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
               <span class='truncate text-sm font-medium' title={file.name}>{file.name}</span>
-              <span class='text-xs tabular-nums text-base-content/70'>{formatSize(file.size)}</span>
+              <span class='text-xs tabular-nums text-base-content/80'>{formatSize(file.size)}</span>
             </div>
 
             {#if file.state === 'uploading'}
               <div class='mt-1'>
                 <Progress value={file.progress} max={100} size='xs' />
-                <span class='text-xs tabular-nums text-base-content/70'>{file.progress}%</span>
+                <span class='text-xs tabular-nums text-base-content/80'>{file.progress}%</span>
               </div>
             {:else if file.state === 'error'}
-              <div class='text-xs text-base-content/60 mt-1'>{uiM('file_upload_failed')}</div>
+              <div class='text-xs text-base-content/80 mt-1'>{uiM('file_upload_failed')}</div>
             {:else if file.state === 'success'}
-              <div class='mt-1 flex items-center gap-1 text-xs text-base-content/75'>
+              <div class='mt-1 flex items-center gap-1 text-xs text-base-content/80'>
                 <span class='icon-[tabler--circle-check] size-4 text-success' aria-hidden='true'></span>
                 {uiM('file_upload_success')}
               </div>

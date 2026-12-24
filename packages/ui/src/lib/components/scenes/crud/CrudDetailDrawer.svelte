@@ -142,7 +142,7 @@
       {#each detailFields as field (field.id)}
         {@const value = item[field.id]}
         <div>
-          <div class='text-xs font-medium text-base-content/50 mb-1'>
+          <div class='text-xs font-medium text-base-content/80 mb-1'>
             {resolveText(field.label)}
           </div>
           <div class='text-sm text-base-content'>

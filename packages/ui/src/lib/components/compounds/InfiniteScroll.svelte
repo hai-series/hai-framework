@@ -130,7 +130,7 @@
   {@render children()}
 
   <!-- 底部状态 -->
-  <div class='flex items-center justify-center py-4 text-sm text-base-content/50'>
+  <div class='flex items-center justify-center py-4 text-sm text-base-content/80'>
     {#if loading}
       <span class='loading loading-spinner loading-sm mr-2'></span>
       {loadingText}

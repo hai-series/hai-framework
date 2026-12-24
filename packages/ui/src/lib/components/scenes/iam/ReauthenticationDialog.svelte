@@ -47,7 +47,7 @@
 <div {...dataAttributes} class='reauthentication-layer'>
   <Modal {open} title={uiM('reauthentication_title')} onclose={close} closeOnBackdrop={!loading} closeOnEscape={!loading} showClose={!loading} size='sm'>
     <form class='space-y-4' onsubmit={submit} data-testid='reauthentication-form'>
-      <p class='text-sm text-base-content/60'>{uiM('reauthentication_hint')}</p>
+      <p class='text-sm text-base-content/80'>{uiM('reauthentication_hint')}</p>
       <FormField label={uiM('reauthentication_password')} for={fieldId}>
         <PasswordInput id={fieldId} bind:value={password} autocomplete='current-password' disabled={loading} required data-testid='reauthentication-password' />
       </FormField>

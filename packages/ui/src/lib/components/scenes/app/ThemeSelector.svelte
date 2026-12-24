@@ -204,7 +204,7 @@
         <!-- 分组显示 -->
         {#each availableGroups as group (group.nameKey)}
           <div class='mb-4 last:mb-0'>
-            <div class='text-xs font-semibold text-base-content/50 uppercase tracking-wider px-2 mb-2'>
+            <div class='text-xs font-semibold text-base-content/80 uppercase tracking-wider px-2 mb-2'>
               {uiM(group.nameKey)}
             </div>
             <div class='flex flex-wrap gap-2'>
@@ -214,7 +214,7 @@
                   class={cn(
                     'flex min-w-28 max-w-full items-center gap-2 px-3 py-1.5 rounded-lg text-left transition-colors',
                     theme.id === currentTheme
-                      ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+                      ? 'bg-primary/10 hai-fg-primary ring-1 ring-primary/30'
                       : 'hover:bg-base-200',
                   )}
                   onclick={() => selectTheme(theme.id)}
@@ -231,7 +231,7 @@
                   <span class='text-sm'>{themeName(theme)}</span>
                   <!-- 选中标记 -->
                   {#if theme.id === currentTheme}
-                    <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 text-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
+                    <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 hai-fg-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
                       <path stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7' />
                     </svg>
                   {/if}
@@ -249,7 +249,7 @@
               class={cn(
                 'flex min-w-28 max-w-full items-center gap-2 px-3 py-1.5 rounded-lg text-left transition-colors',
                 theme.id === currentTheme
-                  ? 'bg-primary/10 text-primary ring-1 ring-primary/30'
+                  ? 'bg-primary/10 hai-fg-primary ring-1 ring-primary/30'
                   : 'hover:bg-base-200',
               )}
               onclick={() => selectTheme(theme.id)}
@@ -263,7 +263,7 @@
               ></div>
               <span class='text-sm'>{themeName(theme)}</span>
               {#if theme.id === currentTheme}
-                <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 text-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
+                <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 hai-fg-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
                   <path stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7' />
                 </svg>
               {/if}

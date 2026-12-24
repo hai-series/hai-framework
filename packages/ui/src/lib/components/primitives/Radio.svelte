@@ -63,7 +63,7 @@
 
 <div {...dataAttributes} class={containerClass} role='radiogroup'>
   {#each options as option (option.value)}
-    <label class='label cursor-pointer gap-2 justify-start'>
+    <label class='label text-base-content/80 cursor-pointer gap-2 justify-start'>
       <input
         type='radio'
         name={name ?? field?.name ?? ''}

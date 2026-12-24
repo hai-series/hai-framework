@@ -51,7 +51,7 @@
 <figure aria-label={uiM('acp_terminal')} class='min-w-0 overflow-hidden rounded-box border border-base-300 text-sm' {...dataAttributes}>
   <pre class='max-h-72 overflow-auto bg-base-200 p-3 whitespace-pre-wrap break-words'>{visibleOutput}</pre>
   {#if exitCode != null || signal || truncated}
-    <figcaption class='flex flex-wrap gap-x-3 gap-y-1 p-2 text-xs text-base-content/70'>
+    <figcaption class='flex flex-wrap gap-x-3 gap-y-1 p-2 text-xs text-base-content/80'>
       {#if exitCode != null}<span>{uiM('acp_terminal_exit', { code: exitCode })}</span>{/if}
       {#if signal}<span>{uiM('acp_terminal_signal', { signal })}</span>{/if}
       {#if truncated}<span>{uiM('acp_terminal_truncated')}</span>{/if}

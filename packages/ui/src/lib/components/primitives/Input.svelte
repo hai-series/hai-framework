@@ -158,7 +158,7 @@
       inputmode={inputmode}
       autocomplete={autocomplete as HTMLInputElement['autocomplete']}
       class={cn(
-        'flex-1 min-w-0 h-full bg-transparent border-none outline-none placeholder:text-base-content/35',
+        'flex-1 min-w-0 h-full bg-transparent border-none outline-none placeholder:text-base-content/80',
         sizeClasses.spacing,
         inputTypeClass,
       )}

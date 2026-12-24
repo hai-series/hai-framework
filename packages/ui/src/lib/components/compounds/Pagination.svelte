@@ -104,11 +104,11 @@
   }
 
   const navBtnClass = $derived(cn(
-    'inline-flex items-center justify-center rounded-lg border border-base-content/15 text-base-content/75 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-40',
+    'inline-flex items-center justify-center rounded-lg border border-base-content/15 text-base-content/80 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-40',
     'aspect-square',
     controlHeight,
   ))
-  const tableTextClass = $derived(cn('tabular-nums text-base-content/70', {
+  const tableTextClass = $derived(cn('tabular-nums text-base-content/80', {
     xs: 'text-xs',
     sm: 'text-sm',
     md: 'text-base',

@@ -64,17 +64,17 @@
     return name.slice(0, 2).toUpperCase()
   })
 
-  /* 根据名称 hash 生成渐变色 */
+  /* 姓名决定渐变组合，底色和缩写文字随主题变化。 */
   const gradientPairs = [
-    ['from-blue-400 to-indigo-500', 'text-white'],
-    ['from-emerald-400 to-teal-500', 'text-white'],
-    ['from-amber-400 to-orange-500', 'text-white'],
-    ['from-rose-400 to-pink-500', 'text-white'],
-    ['from-violet-400 to-purple-500', 'text-white'],
-    ['from-cyan-400 to-sky-500', 'text-white'],
+    'from-info/20 to-primary/10',
+    'from-success/20 to-accent/10',
+    'from-warning/20 to-secondary/10',
+    'from-error/20 to-secondary/10',
+    'from-primary/20 to-secondary/10',
+    'from-accent/20 to-info/10',
   ] as const
 
-  const colorPair = $derived(() => {
+  const colorPair = $derived.by(() => {
     if (!name)
       return gradientPairs[0]
     const hash = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
@@ -100,7 +100,8 @@
         ? 'rounded-full'
         : 'rounded-lg',
       ring && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100',
-      !src && `bg-gradient-to-br ${colorPair()[0]} ${colorPair()[1]}`,
+      !src && 'bg-base-100 bg-linear-to-br text-base-content',
+      !src && colorPair,
       className,
     ),
   )

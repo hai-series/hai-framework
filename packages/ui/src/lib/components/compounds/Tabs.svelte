@@ -137,7 +137,9 @@
       tabindex={active === item.key
         ? 0
         : -1}
-      class={cn('tab shrink-0', active === item.key && 'tab-active')}
+      class={cn('tab shrink-0', active === item.key
+        ? 'tab-active'
+        : 'text-base-content/80')}
       disabled={item.disabled}
       onclick={() => handleSelect(item.key)}
       onkeydown={event => handleKeydown(event, item.key)}

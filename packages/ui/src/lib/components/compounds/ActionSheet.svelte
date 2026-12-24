@@ -98,7 +98,7 @@
     )}
   >
     {#if title}
-      <div class='text-center text-sm text-base-content/60 py-3 border-b border-base-200'>
+      <div class='text-center text-sm text-base-content/80 py-3 border-b border-base-200'>
         {title}
       </div>
     {/if}

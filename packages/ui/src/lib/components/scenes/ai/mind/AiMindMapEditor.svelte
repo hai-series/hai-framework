@@ -1278,7 +1278,7 @@
   .mind-actions-scroll { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: .25rem; overflow-x: auto; scrollbar-width: none; }
   .mind-actions-scroll::-webkit-scrollbar { display: none; }
   .mind-actions-tail { position: sticky; right: 0; display: flex; flex: 0 0 auto; align-items: center; gap: .25rem; background: color-mix(in oklab, var(--color-base-100, #fff) 92%, transparent); }
-  .mind-actions :global(.mind-toolbar-button), .mind-actions button { border: 0; border-radius: var(--chat-viewer-icon-radius, .6rem); padding: .25rem .5rem; background: transparent; color: color-mix(in oklab, var(--color-base-content, #111827) 72%, transparent); font-size: var(--chat-viewer-subtitle-size, .6875rem); font-weight: 600; }
+  .mind-actions :global(.mind-toolbar-button), .mind-actions button { border: 0; border-radius: var(--chat-viewer-icon-radius, .6rem); padding: .25rem .5rem; background: transparent; color: color-mix(in oklab, var(--color-base-content, #111827) 82%, transparent); font-size: var(--chat-viewer-subtitle-size, .6875rem); font-weight: 600; }
   /* 布局下拉是表单控件而非图标按钮：保留细边框，避免失去可操作性提示。 */
   .mind-actions select { border: 1px solid color-mix(in oklab, var(--color-base-content, #111827) 14%, transparent); border-radius: var(--chat-viewer-icon-radius, .6rem); padding: .25rem .5rem; background: var(--color-base-100, #fff); color: color-mix(in oklab, var(--color-base-content, #111827) 78%, transparent); font-size: var(--chat-viewer-subtitle-size, .6875rem); font-weight: 600; }
   /* 窄容器里按钮不能被压扁导致文字换行：按钮固定尺寸，超出部分由主区横向滚动承接。 */
@@ -1292,10 +1292,10 @@
   .mind-actions :global(.mind-download-trigger) { width: var(--chat-viewer-icon-size, 2rem); height: var(--chat-viewer-icon-size, 2rem); min-height: var(--chat-viewer-icon-size, 2rem); border-radius: var(--chat-viewer-icon-radius, .6rem); padding: 0; }
   .mind-actions :global(.mind-toolbar-button svg) { width: 1rem; height: 1rem; fill: currentColor; }
   .mind-actions :global(.mind-download-menu) { top: calc(100% + .8rem); right: 0; }
-  .mind-close-button { color: color-mix(in oklab, var(--color-base-content, #111827) 72%, transparent); }
+  .mind-close-button { color: color-mix(in oklab, var(--color-base-content, #111827) 82%, transparent); }
   /* 关闭图标与共享头部一致：1.75 描边的 X，而不是实心字形。 */
   .mind-close-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  .mind-save-state { align-self: center; padding-inline: .25rem; color: color-mix(in oklab, var(--color-base-content, #111827) 48%, transparent); font-size: var(--chat-viewer-subtitle-size, .6875rem); }
+  .mind-save-state { align-self: center; padding-inline: .25rem; color: color-mix(in oklab, var(--color-base-content, #111827) 82%, transparent); font-size: var(--chat-viewer-subtitle-size, .6875rem); }
   .mind-icon-button svg { width: 1rem; height: 1rem; fill: currentColor; }
   .mind-import-input { display: none; }
   .mind-error { padding: 1rem; color: var(--color-error, #b42318); }

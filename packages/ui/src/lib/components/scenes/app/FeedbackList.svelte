@@ -107,17 +107,17 @@
       <Button size='sm' variant='ghost' disabled={loading} onclick={() => void load(page)}>{uiM('feedback_refresh')}</Button>
     </div>
     {#if !loading && !items.length && !error}
-      <p class='py-4 text-sm text-base-content/70'>{uiM('feedback_empty')}</p>
+      <p class='py-4 text-sm text-base-content/80'>{uiM('feedback_empty')}</p>
     {/if}
     {#if loading}
-      <p role='status' class='text-sm text-base-content/70'>{uiM('feedback_loading')}</p>
+      <p role='status' class='text-sm text-base-content/80'>{uiM('feedback_loading')}</p>
     {/if}
     <ul class='divide-y divide-base-content/10 rounded-xl border border-base-content/15'>
       {#each items as report (report.id)}
         <li class='flex min-w-0 items-start gap-3 p-3'>
           <button type='button' class='min-w-0 flex-1 cursor-pointer text-left hover:text-primary' onclick={() => { selected = report.id }}>
             <span class='line-clamp-2 break-words'>{report.body || uiM('feedback_attachments')}</span>
-            <time datetime={new Date(report.updatedAt).toISOString()} class='text-xs text-base-content/70'>{new Date(report.updatedAt).toLocaleString()}</time>
+            <time datetime={new Date(report.updatedAt).toISOString()} class='text-xs text-base-content/80'>{new Date(report.updatedAt).toLocaleString()}</time>
           </button>
           <span class='badge badge-outline'>{statusLabel(report.status)}</span>
         </li>

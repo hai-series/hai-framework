@@ -199,7 +199,7 @@
       </div>
     {/if}
 
-    {#if passwordPolicy}<p class='text-xs text-base-content/60'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
+    {#if passwordPolicy}<p class='text-xs text-base-content/80'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
 
     <!-- 动态字段 -->
     {#each fields as field (field)}
@@ -281,7 +281,7 @@
         {@render footer()}
       </div>
     {:else if showLoginLink}
-      <div class='text-center mt-4 text-sm text-base-content/60'>
+      <div class='text-center mt-4 text-sm text-base-content/80'>
         <span>{uiM('register_has_account')}</span>
         <a href={loginUrl} class='link link-primary ml-1'>{uiM('register_login_now')}</a>
       </div>

@@ -145,7 +145,7 @@
   <div class='space-y-1'>
     <label for={`${formId}-files`} class='block text-sm font-medium'>{uiM('feedback_attachments')}</label>
     <input id={`${formId}-files`} class='file-input file-input-sm w-full' type='file' multiple onchange={selectFiles} disabled={busy} aria-describedby={`${formId}-limits`}>
-    <p id={`${formId}-limits`} class='text-xs text-base-content/70'>{fileLimitText}</p>
+    <p id={`${formId}-limits`} class='text-xs text-base-content/80'>{fileLimitText}</p>
     {#if files.length}
       <ul class='space-y-1'>
         {#each files as file, index (file)}

@@ -122,7 +122,7 @@
       <BareInput
         type='text'
         name=''
-        class='flex-1 min-w-[min(100%,7rem)] bg-transparent border-none outline-none'
+        class='flex-1 min-w-[min(100%,7rem)] bg-transparent border-none outline-none placeholder:text-base-content/80'
         bind:value={inputValue}
         bind:inputRef={inputElement}
         placeholder={displayPlaceholder}

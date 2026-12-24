@@ -62,9 +62,9 @@
       {#if actions}{@render actions()}{/if}
       {#if onreset}<Button type='button' variant='ghost' size='sm' class='min-h-9' onclick={onreset}>{uiM('crud_reset')}</Button>{/if}
       {#if children}
-        <button type='button' class='hai-filter-bar__toggle inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-base-content/65 hover:bg-base-content/5 hover:text-base-content' aria-expanded={expanded} aria-controls={panelId} onclick={() => { expanded = !expanded }}>
+        <button type='button' class='hai-filter-bar__toggle inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-base-content/80 hover:bg-base-content/5 hover:text-base-content' aria-expanded={expanded} aria-controls={panelId} onclick={() => { expanded = !expanded }}>
           <span>{toggleLabel}</span>
-          {#if activeCount > 0 && !expanded}<span class='rounded bg-primary/10 px-1.5 text-xs text-primary' aria-label={uiM('filter_bar_active').replace('{count}', String(activeCount))}>{activeCount}</span>{/if}
+          {#if activeCount > 0 && !expanded}<span class='rounded bg-primary/10 px-1.5 text-xs hai-fg-primary' aria-label={uiM('filter_bar_active').replace('{count}', String(activeCount))}>{activeCount}</span>{/if}
           <span class='icon-[tabler--chevron-down] size-4 transition-transform' class:rotate-180={expanded} aria-hidden='true'></span>
         </button>
       {/if}

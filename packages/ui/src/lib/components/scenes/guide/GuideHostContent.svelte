@@ -118,9 +118,9 @@
 
   {#if offered}
     <aside class='hai-guide-offer fixed bottom-4 right-4 z-[1150] w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-base-content/10 bg-base-100 p-5 text-base-content shadow-(--shadow-overlay)' aria-label={text.welcome} data-testid='guide-offer'>
-      <p class='text-xs font-medium text-primary'>{text.welcome}</p>
+      <p class='text-xs font-medium hai-fg-primary'>{text.welcome}</p>
       <h2 class='mt-2 text-base font-semibold'>{offered.title}</h2>
-      <p class='mt-2 text-sm leading-6 text-base-content/65'>{offered.description}</p>
+      <p class='mt-2 text-sm leading-6 text-base-content/80'>{offered.description}</p>
       <div class='mt-4 flex flex-wrap gap-2'>
         <Button variant='primary' size='sm' onclick={() => offered && void guide.start(offered.id)} data-testid='guide-start'>{text.start}</Button>
         <Button variant='ghost' size='sm' onclick={() => guide.defer()} data-testid='guide-later'>{text.later}</Button>

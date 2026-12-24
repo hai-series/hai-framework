@@ -78,7 +78,7 @@
 
   <!-- 描述 -->
   {#if description}
-    <p class='mt-2 max-w-md text-sm leading-relaxed text-base-content/70'>{description}</p>
+    <p class='mt-2 max-w-md text-sm leading-relaxed text-base-content/80'>{description}</p>
   {/if}
 
   <!-- 自定义内容 -->

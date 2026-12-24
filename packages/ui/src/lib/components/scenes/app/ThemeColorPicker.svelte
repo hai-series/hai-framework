@@ -139,7 +139,7 @@
         class={cn(
           'inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors',
           preset.value === currentColor
-            ? 'border-primary bg-primary/10 text-primary shadow-sm'
+            ? 'border-primary bg-primary/10 hai-fg-primary shadow-sm'
             : 'border-base-content/12 bg-base-100 text-base-content hover:border-primary/25 hover:bg-base-200/80',
           disabled && 'cursor-not-allowed opacity-60',
         )}
@@ -162,7 +162,7 @@
         'group inline-flex items-center gap-2 rounded-full border px-3 py-2 text-left text-sm transition-colors',
         activePreset
           ? 'border-base-content/12 bg-base-100 text-base-content hover:border-primary/25 hover:bg-base-200/80'
-          : 'border-primary bg-primary/10 text-primary shadow-sm',
+          : 'border-primary bg-primary/10 hai-fg-primary shadow-sm',
         disabled && 'cursor-not-allowed opacity-60',
       )}
       aria-label={displayPickerLabel}
@@ -223,7 +223,7 @@
       var(--color-primary) 10%,
       var(--soft-surface, var(--color-base-100)) 90%
     );
-    color: var(--color-primary);
+    color: var(--hai-fg-text, var(--color-primary));
   }
 
   .theme-color-picker button:focus,

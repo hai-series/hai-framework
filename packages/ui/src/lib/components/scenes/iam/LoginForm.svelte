@@ -204,7 +204,7 @@
         {#each methods as value (value)}
           <button type='button' class={cn('flex-1 rounded-md px-2 py-2 text-sm transition-colors', method === value
             ? 'bg-base-100 font-medium shadow-sm'
-            : 'text-base-content/60')} aria-pressed={method === value} disabled={loading || disabled} onclick={() => {
+            : 'text-base-content/80')} aria-pressed={method === value} disabled={loading || disabled} onclick={() => {
             selectedMethod = value
             password = ''
             code = ''
@@ -225,7 +225,7 @@
         </select>
       </FormField>
     {/if}
-    {#if method === 'ldap'}<p class='text-sm text-base-content/70'>{uiM('login_method_ldap_hint')}</p>{/if}
+    {#if method === 'ldap'}<p class='text-sm text-base-content/80'>{uiM('login_method_ldap_hint')}</p>{/if}
     {#if method}
       <FormField for='login-username' label={method === 'email'
         ? uiM('register_email')
@@ -326,7 +326,7 @@
         {@render footer()}
       </div>
     {:else if showRegisterLink}
-      <div class='text-center mt-4 text-sm text-base-content/60'>
+      <div class='text-center mt-4 text-sm text-base-content/80'>
         <span>{uiM('login_no_account')}</span>
         <a href={registerUrl} class='link link-primary ml-1'>{uiM('login_register_now')}</a>
       </div>

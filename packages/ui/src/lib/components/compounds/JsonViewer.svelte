@@ -119,12 +119,12 @@
 
   function typeClass(v: unknown): string {
     if (v === null)
-      return 'text-base-content/50'
+      return 'text-base-content/80'
     switch (typeof v) {
-      case 'string': return 'text-success'
-      case 'number': return 'text-info'
-      case 'boolean': return 'text-warning'
-      case 'undefined': return 'text-base-content/50'
+      case 'string': return 'hai-fg-success'
+      case 'number': return 'hai-fg-info'
+      case 'boolean': return 'hai-fg-warning'
+      case 'undefined': return 'text-base-content/80'
       default: return 'text-base-content'
     }
   }
@@ -162,7 +162,7 @@
             <span class='text-base-content/40 group-open:hidden transition-transform' aria-hidden='true'>▶</span>
             <span class='text-base-content/40 hidden group-open:inline transition-transform' aria-hidden='true'>▼</span>
             <span class='font-mono text-xs font-medium'>{key}:</span>
-            <span class='font-mono text-xs text-base-content/50'>
+            <span class='font-mono text-xs text-base-content/80'>
               {Array.isArray(child)
                 ? `Array(${containerSize(child)})`
                 : `Object(${containerSize(child)})`}
@@ -198,7 +198,7 @@
     <div class='flex justify-end'>
       <button
         type='button'
-        class='btn btn-ghost btn-xs gap-1 font-normal text-base-content/60'
+        class='btn btn-ghost btn-xs gap-1 font-normal text-base-content/80'
         data-testid='json-viewer-copy'
         onclick={copyValue}
       >

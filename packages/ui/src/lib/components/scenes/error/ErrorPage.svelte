@@ -104,7 +104,7 @@
   <h1 class='mt-4 text-xl font-semibold text-base-content sm:text-2xl'>{displayTitle}</h1>
 
   <!-- 描述 -->
-  <p class='mt-2 max-w-md text-sm text-base-content/55'>{displayDesc}</p>
+  <p class='mt-2 max-w-md text-sm text-base-content/80'>{displayDesc}</p>
 
   <!-- 操作区 -->
   <div class='mt-8 flex flex-wrap items-center justify-center gap-3'>

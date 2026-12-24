@@ -84,11 +84,11 @@
           <span class={cn('text-xs', status === 'failed'
             ? 'text-error'
             : status === 'current'
-            ? 'text-primary'
-            : 'text-base-content/70')}>{labels[status]}</span>
+            ? 'hai-fg-primary'
+            : 'text-base-content/80')}>{labels[status]}</span>
         {/if}
         {#if item.description}
-          <span class='text-xs leading-relaxed text-base-content/70'>{item.description}</span>
+          <span class='text-xs leading-relaxed text-base-content/80'>{item.description}</span>
         {/if}
       {/snippet}
       {#if clickable}

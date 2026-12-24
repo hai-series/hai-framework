@@ -271,7 +271,7 @@
           <span class='icon-[tabler--photo-plus] size-6'></span>
         </span>
         <span class='text-sm font-semibold text-base-content [overflow-wrap:anywhere]'>{placeholder || uiM('image_upload_placeholder')}</span>
-        <span class='mt-1.5 text-xs text-base-content/70'>{uiM('image_upload_max_size_hint')} {formatSize(maxSize)}</span>
+        <span class='mt-1.5 text-xs text-base-content/80'>{uiM('image_upload_max_size_hint')} {formatSize(maxSize)}</span>
       {/if}
     </div>
   {/if}

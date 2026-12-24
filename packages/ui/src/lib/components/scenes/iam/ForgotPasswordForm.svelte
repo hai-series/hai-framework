@@ -100,7 +100,7 @@
 
     <!-- 描述 -->
     {#if showDescription}
-      <p class='text-center text-base-content/60 text-sm mb-6'>
+      <p class='text-center text-base-content/80 text-sm mb-6'>
         {uiM('forgot_password_desc')}
       </p>
     {/if}
@@ -142,7 +142,7 @@
     {/if}
 
     <!-- 提示信息 -->
-    <p class='text-sm text-base-content/60'>
+    <p class='text-sm text-base-content/80'>
       {#if mode === 'email'}
         {uiM('forgot_password_email_hint')}
       {:else}

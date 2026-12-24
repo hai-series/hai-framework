@@ -290,7 +290,7 @@
             {@render summary(selectedOptions)}
           {:else}
             {#each visibleTags as opt (opt.value)}
-              <span class='inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-sm text-primary'>
+              <span class='inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-sm hai-fg-primary'>
                 <span class='truncate max-w-32'>{opt.label}</span>
                 {#if !disabled}
                   <BareButton
@@ -328,7 +328,7 @@
                 : '',
             ].filter(Boolean).join(' ') || undefined}
             bind:ref={inputRef}
-            class={cn('flex-1 min-w-20 bg-transparent py-0.5 outline-none placeholder:text-base-content/40', sizeClasses.spacing)}
+            class={cn('flex-1 min-w-20 bg-transparent py-0.5 outline-none placeholder:text-base-content/80', sizeClasses.spacing)}
             placeholder={selectedOptions.length === 0
               ? placeholder
               : ''}
@@ -359,7 +359,7 @@
           sideOffset={4}
         >
           {#if filteredOptions.length === 0}
-            <div class='px-3 py-2.5 text-sm text-base-content/50'>
+            <div class='px-3 py-2.5 text-sm text-base-content/80'>
               {uiM('combobox_no_match')}
             </div>
           {:else}
@@ -382,7 +382,7 @@
                     {:else}
                       <span>{opt.label}</span>
                       {#if opt.description}
-                        <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                        <div class='truncate text-xs text-base-content/80'>{opt.description}</div>
                       {/if}
                     {/if}
                   </div>
@@ -418,7 +418,7 @@
           ].filter(Boolean).join(' ') || undefined}
           bind:ref={inputRef}
           class={cn(
-            'hai-control-surface w-full rounded-lg border bg-base-100 pr-9 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-base-content/40',
+            'hai-control-surface w-full rounded-lg border bg-base-100 pr-9 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-base-content/80',
             sizeClasses.control,
             controlStateClass,
             disabled && 'opacity-50 cursor-not-allowed',
@@ -444,7 +444,7 @@
           sideOffset={4}
         >
           {#if filteredOptions.length === 0}
-            <div class='px-3 py-2.5 text-sm text-base-content/50'>
+            <div class='px-3 py-2.5 text-sm text-base-content/80'>
               {uiM('combobox_no_match')}
             </div>
           {:else}
@@ -458,7 +458,7 @@
                 {#snippet children({ selected })}
                   <span class='size-4 shrink-0'>
                     {#if selected}
-                      <span class='icon-[tabler--check] size-4 text-primary'></span>
+                      <span class='icon-[tabler--check] size-4 hai-fg-primary'></span>
                     {/if}
                   </span>
                   <div class='flex-1 min-w-0'>
@@ -467,7 +467,7 @@
                     {:else}
                       <span>{opt.label}</span>
                       {#if opt.description}
-                        <div class='truncate text-xs text-base-content/50'>{opt.description}</div>
+                        <div class='truncate text-xs text-base-content/80'>{opt.description}</div>
                       {/if}
                     {/if}
                   </div>

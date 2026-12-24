@@ -98,13 +98,13 @@
       <h1 class='text-center text-2xl font-semibold tracking-tight text-base-content'>{title}</h1>
     {/if}
     {#if subtitle}
-      <p class='mt-2 text-center text-sm text-base-content/55'>{subtitle}</p>
+      <p class='mt-2 text-center text-sm text-base-content/80'>{subtitle}</p>
     {/if}
     <div class='mt-7'>
       {#if children}{@render children()}{/if}
     </div>
     {#if footer}
-      <div class='mt-6 text-center text-sm text-base-content/60'>{@render footer()}</div>
+      <div class='mt-6 text-center text-sm text-base-content/80'>{@render footer()}</div>
     {/if}
   </div>
 {/snippet}
@@ -141,16 +141,16 @@
                 <h2 class='text-3xl font-semibold leading-snug'>{brandTitle}</h2>
               {/if}
               {#if description}
-                <div class='max-w-xl text-sm text-primary-content/85'>
+                <div class='max-w-xl text-sm text-primary-content'>
                   {@render description()}
                 </div>
               {:else if brandText}
-                <p class='max-w-xl text-sm text-primary-content/80'>{brandText}</p>
+                <p class='max-w-xl text-sm text-primary-content'>{brandText}</p>
               {/if}
             </div>
 
             {#if highlights}
-              <div class='max-w-xl text-sm text-primary-content/90'>
+              <div class='max-w-xl text-sm text-primary-content'>
                 {@render highlights()}
               </div>
             {/if}

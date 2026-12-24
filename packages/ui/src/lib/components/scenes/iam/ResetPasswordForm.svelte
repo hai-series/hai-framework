@@ -147,7 +147,7 @@
 
     <!-- 通用错误 -->
 
-    {#if passwordPolicy}<p class='text-xs text-base-content/60'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
+    {#if passwordPolicy}<p class='text-xs text-base-content/80'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
 
     <!-- 提交按钮 -->
     <Button

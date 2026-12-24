@@ -113,15 +113,15 @@
     <div class='mt-3 max-h-40 space-y-1 overflow-y-auto md:max-h-[50dvh]'>
       {#each visible as article (article.id)}
         <BareButton class={`w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-base-content/5 ${selected?.id === article.id
-          ? 'bg-primary/10 font-semibold text-primary'
+          ? 'bg-primary/10 font-semibold hai-fg-primary'
           : ''}`} onclick={() => currentId = article.id} data-testid={`guide-article-${article.id}`}>
-          {#if article.category}<span class='mb-1 block text-xs text-base-content/50'>{article.category}</span>{/if}
+          {#if article.category}<span class='mb-1 block text-xs text-base-content/80'>{article.category}</span>{/if}
           <span class='block'>{article.title}</span>
         </BareButton>
       {/each}
     </div>
     {#if onstart && availableTours.length}
-      <p class='mt-5 text-xs font-medium text-base-content/50'>{text.tours}</p>
+      <p class='mt-5 text-xs font-medium text-base-content/80'>{text.tours}</p>
       <div class='mt-2 flex flex-wrap gap-2 md:flex-col'>
         {#each availableTours as tour (tour.id)}
           <Button variant='ghost' size='sm' onclick={() => onstart?.(tour.id)} data-testid={`guide-tour-${tour.id}`}>{tour.title}</Button>
@@ -132,23 +132,23 @@
   <article class='min-w-0 flex-1 p-5 md:p-7' data-testid='guide-article-content'>
     {#if selected}
       <h2 class='text-xl font-semibold'>{selected.title}</h2>
-      {#if selected.description}<p class='mt-2 text-sm text-base-content/60'>{selected.description}</p>{/if}
+      {#if selected.description}<p class='mt-2 text-sm text-base-content/80'>{selected.description}</p>{/if}
       {#if selected.tourId && availableTours.some(tour => tour.id === selected.tourId) && onstart}
         <Button variant='primary' size='sm' class='mt-4' onclick={() => onstart?.(selected!.tourId!)} data-testid='guide-article-start'>{text.start}</Button>
       {/if}
       <div class='mt-5'>
         {#await markdown}
-          <p class='text-sm text-base-content/50' role='status'>{text.loading}</p>
+          <p class='text-sm text-base-content/80' role='status'>{text.loading}</p>
         {:then component}
           {#if component}
             <component.default content={selected.content} allowHtmlTags={false} showCopyButton={false} />
           {/if}
         {:catch}
-          <p class='text-sm text-base-content/60'>{text.failed}</p>
+          <p class='text-sm text-base-content/80'>{text.failed}</p>
         {/await}
       </div>
     {:else}
-      <p class='py-8 text-center text-sm text-base-content/50'>{text.empty}</p>
+      <p class='py-8 text-center text-sm text-base-content/80'>{text.empty}</p>
     {/if}
   </article>
 </div>

@@ -57,7 +57,7 @@
 </script>
 
 <div {...dataAttributes} class='inline-flex'>
-  <label class='label cursor-pointer gap-2' for={id}>
+  <label class='label text-base-content/80 cursor-pointer gap-2' for={id}>
     <input
       {id}
       name={field?.name}

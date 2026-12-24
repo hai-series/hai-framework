@@ -1068,7 +1068,7 @@
 
   function resolveCellInputClass(type: AiTableColumnType): string {
     if (type === 'tag') {
-      return 'hai-ai-table-cell-input hai-ai-table-cell-input--tag'
+      return 'hai-ai-table-cell-input hai-ai-table-cell-input--tag hai-fg-primary'
     }
 
     if (type === 'number') {
@@ -1110,7 +1110,7 @@
 
     <div class='hai-ai-table-toolbar'>
       {#if saveState}
-        <span class='hai-ai-table-save-state'>{saveState}</span>
+        <span class='hai-ai-table-save-state hai-fg-primary'>{saveState}</span>
       {/if}
 
       <button
@@ -1241,7 +1241,7 @@
             <td colspan={tableColumns.length + 1}>
               <button
                 type='button'
-                class='hai-ai-table-add-btn'
+                class='hai-ai-table-add-btn hai-fg-primary'
                 title={uiM('table_add_row')}
                 aria-label={uiM('table_add_row')}
                 onclick={handleAddRow}
@@ -1298,7 +1298,7 @@
   .hai-ai-table-eyebrow {
     font-size: 0.73rem;
     font-weight: 600;
-    color: color-mix(in srgb, var(--hai-ai-table-fg) 58%, transparent);
+    color: color-mix(in srgb, var(--hai-ai-table-fg) 82%, transparent);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -1318,7 +1318,7 @@
   .hai-ai-table-status {
     margin: 0.2rem 0 0;
     font-size: 0.78rem;
-    color: color-mix(in srgb, var(--hai-ai-table-fg) 58%, transparent);
+    color: color-mix(in srgb, var(--hai-ai-table-fg) 82%, transparent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1339,7 +1339,7 @@
     border-radius: 9999px;
     border: 1px solid color-mix(in srgb, var(--hai-ai-table-primary) 16%, var(--hai-ai-table-bg) 84%);
     background: color-mix(in srgb, var(--hai-ai-table-primary) 10%, var(--hai-ai-table-bg) 90%);
-    color: var(--hai-ai-table-primary);
+    color: var(--hai-fg-text, var(--hai-ai-table-primary));
     font-size: 0.78rem;
     font-weight: 600;
     white-space: nowrap;
@@ -1458,7 +1458,7 @@
     text-align: left;
     font-size: 0.82rem;
     font-weight: 700;
-    color: color-mix(in srgb, var(--hai-ai-table-fg) 84%, transparent);
+    color: var(--hai-ai-table-fg);
     background: var(--hai-ai-table-bg-soft);
     background: color-mix(in srgb, var(--hai-ai-table-primary) 14%, var(--hai-ai-table-bg-soft) 86%);
     padding: 0.76rem 0.78rem;
@@ -1522,7 +1522,7 @@
 
   .hai-ai-table-cell-input--tag {
     background: color-mix(in srgb, var(--hai-ai-table-primary) 10%, var(--hai-ai-table-bg) 90%);
-    color: var(--hai-ai-table-primary);
+    color: var(--hai-fg-text, var(--hai-ai-table-primary));
     font-weight: 600;
   }
 
@@ -1571,7 +1571,7 @@
     justify-content: center;
     border-radius: 9999px;
     border: 1px solid color-mix(in srgb, var(--hai-ai-table-fg) 18%, var(--hai-ai-table-bg) 82%);
-    color: color-mix(in srgb, var(--hai-ai-table-fg) 66%, transparent);
+    color: color-mix(in srgb, var(--hai-ai-table-fg) 82%, transparent);
     background: color-mix(in srgb, var(--hai-ai-table-bg) 80%, var(--hai-ai-table-bg-soft) 20%);
     cursor: pointer;
     transition:
@@ -1644,7 +1644,7 @@
 
   .hai-ai-table-empty {
     text-align: center;
-    color: color-mix(in srgb, var(--hai-ai-table-fg) 52%, transparent);
+    color: color-mix(in srgb, var(--hai-ai-table-fg) 82%, transparent);
     font-size: 0.84rem;
     padding: 1.15rem 0.75rem;
     background: color-mix(in srgb, var(--hai-ai-table-bg-soft) 52%, var(--hai-ai-table-bg) 48%);
@@ -1664,7 +1664,7 @@
     gap: 0.45rem;
     border: 1px dashed color-mix(in srgb, var(--hai-ai-table-primary) 35%, var(--hai-ai-table-bg) 65%);
     border-radius: 0.66rem;
-    color: var(--hai-ai-table-primary);
+    color: var(--hai-fg-text, var(--hai-ai-table-primary));
     font-size: 0.82rem;
     font-weight: 600;
     background: color-mix(in srgb, var(--hai-ai-table-primary) 7%, var(--hai-ai-table-bg) 93%);

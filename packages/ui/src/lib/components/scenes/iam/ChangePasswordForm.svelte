@@ -140,11 +140,11 @@
       />
     </FormField>
 
-    <div class='rounded-lg bg-base-content/3 px-3.5 py-2.5 text-xs text-base-content/50'>
+    <div class='rounded-lg bg-base-content/3 px-3.5 py-2.5 text-xs text-base-content/80'>
       {uiM('change_password_relogin_hint')}
     </div>
 
-    {#if passwordPolicy}<p class='text-xs text-base-content/60'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
+    {#if passwordPolicy}<p class='text-xs text-base-content/80'>{passwordPolicyHint(passwordPolicy)}</p>{/if}
 
     <Button
       type='submit'

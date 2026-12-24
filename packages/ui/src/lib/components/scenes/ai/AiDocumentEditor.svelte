@@ -2945,7 +2945,7 @@
                 <button
                   type='button'
                   class:active={activeHeadingId === item.id}
-                  class='hai-ai-doc-outline-item'
+                  class='hai-ai-doc-outline-item hai-fg-primary'
                   style={`padding-left:${0.65 + (item.level - 1) * 0.56}rem`}
                   onclick={() => scrollToHeading(item.id)}
                 >
@@ -3894,7 +3894,7 @@
   .hai-ai-doc-outline-item {
     width: 100%;
     text-align: left;
-    color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    color: color-mix(in oklab, var(--color-base-content) 84%, transparent);
     line-height: 1.5;
     padding-top: 0.3rem;
     padding-right: 0.25rem;
@@ -3912,7 +3912,7 @@
   }
 
   .hai-ai-doc-outline-item.active {
-    color: var(--color-primary);
+    color: var(--hai-fg-text, var(--color-primary));
     font-weight: 700;
     background: color-mix(in oklab, var(--color-primary) 12%, transparent);
   }
@@ -3920,7 +3920,7 @@
   .hai-ai-doc-outline-empty {
     margin: 0;
     padding: 0.25rem 0.25rem 0;
-    color: color-mix(in oklab, var(--color-base-content) 58%, transparent);
+    color: color-mix(in oklab, var(--color-base-content) 84%, transparent);
     font-size: 0.875rem;
   }
 

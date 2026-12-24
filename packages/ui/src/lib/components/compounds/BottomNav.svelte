@@ -116,8 +116,8 @@
           'flex flex-col items-center justify-center flex-1 h-full relative transition-colors',
           'hai-no-select',
           item.id === active
-            ? 'text-primary'
-            : 'text-base-content/60',
+            ? 'hai-fg-primary'
+            : 'text-base-content/80',
         )}
         onclick={() => onchange?.(item.id)}
       >

@@ -73,6 +73,6 @@
     <span>{uiM('sensitive_operations_label')}</span>
     <Textarea bind:value rows={6} disabled={loading} error={fieldError} />
   </label>
-  <p class='text-sm text-base-content/60'>{uiM('sensitive_operations_hint')}</p>
+  <p class='text-sm text-base-content/80'>{uiM('sensitive_operations_hint')}</p>
   <div class='flex justify-end'><Button type='submit' variant='primary' {loading}>{uiM('crud_save')}</Button></div>
 </form>

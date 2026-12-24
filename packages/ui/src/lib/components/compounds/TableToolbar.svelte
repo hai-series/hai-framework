@@ -294,7 +294,7 @@
     <div class='mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2'>
       <div class='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
         {@render leading?.()}
-        {#if resultCount != null}<span role='status' class='text-sm tabular-nums text-base-content/65'>{uiM('pagination_total', { count: resultCount })}</span>{/if}
+        {#if resultCount != null}<span role='status' class='text-sm tabular-nums text-base-content/80'>{uiM('pagination_total', { count: resultCount })}</span>{/if}
         {@render filterSummary?.()}
       </div>
       <div class='flex max-w-full flex-wrap items-center gap-2'>

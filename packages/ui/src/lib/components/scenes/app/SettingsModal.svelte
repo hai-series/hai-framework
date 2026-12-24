@@ -123,7 +123,7 @@
       <div class='overflow-y-auto p-6' style='max-height: calc(85vh - 4rem);'>
         <!-- 语言设置 -->
         <section class='mb-8'>
-          <h4 class='mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-base-content/60'>
+          <h4 class='mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-base-content/80'>
             <span class='icon-[tabler--world] size-4'></span>
             {uiM('settings_language')}
           </h4>
@@ -134,7 +134,7 @@
                 class='group flex flex-1 items-center justify-center gap-3 rounded-xl border-2 px-6 py-4 text-base font-medium transition-all duration-200
                   hover:border-primary/60 hover:bg-primary/5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40
                   {currentLanguage === lang.value
-                    ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                    ? 'border-primary bg-primary/10 hai-fg-primary shadow-sm'
                     : 'border-base-content/15 bg-base-100 text-base-content/80'}'
                 onclick={() => onlanguagechange?.(lang.value)}
                 role='option'
@@ -145,7 +145,7 @@
                 {/if}
                 <span>{lang.label}</span>
                 {#if currentLanguage === lang.value}
-                  <span class='icon-[tabler--check] size-5 text-primary'></span>
+                  <span class='icon-[tabler--check] size-5 hai-fg-primary'></span>
                 {/if}
               </BareButton>
             {/each}
@@ -154,7 +154,7 @@
 
         <!-- 主题设置 -->
         <section>
-          <h4 class='mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-base-content/60'>
+          <h4 class='mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-base-content/80'>
             <span class='icon-[tabler--sun] size-4'></span>
             {uiM('settings_theme')}
           </h4>

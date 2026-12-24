@@ -94,7 +94,7 @@
 
 <div {...dataAttributes} class={fieldClass} data-col-span={colSpan} data-label-position={position} style:--hai-form-label-width={width}>
   {#if resolvedLabel}
-    <label id={labelId} for={controlId} class='field-label text-sm font-medium text-base-content/70'>
+    <label id={labelId} for={controlId} class='field-label text-sm font-medium text-base-content/80'>
       {resolvedLabel}
       {#if required}
         <span class='text-error'>*</span>
@@ -115,7 +115,7 @@
       {#if resolvedError}
         <span class='text-error'>{resolvedError}</span>
       {:else if resolvedHint}
-        <span class='text-base-content/60'>{resolvedHint}</span>
+        <span class='text-base-content/80'>{resolvedHint}</span>
       {/if}
     </div>
   {/if}

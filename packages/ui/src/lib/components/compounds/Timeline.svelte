@@ -138,16 +138,16 @@
             {@render children(item, index)}
           {:else}
             {#if item.time}
-              <time class='text-xs tabular-nums text-base-content/70'>{item.time}</time>
+              <time class='text-xs tabular-nums text-base-content/80'>{item.time}</time>
             {/if}
             <div class='font-semibold'>{item.title}</div>
             {#if item.description}
-              <p class='mt-1 text-sm leading-relaxed text-base-content/70'>{item.description}</p>
+              <p class='mt-1 text-sm leading-relaxed text-base-content/80'>{item.description}</p>
             {/if}
           {/if}
         </div>
       {:else if item.time && position === 'end'}
-        <div class='timeline-start text-xs tabular-nums text-base-content/70'>
+        <div class='timeline-start text-xs tabular-nums text-base-content/80'>
           {item.time}
         </div>
       {/if}
@@ -178,11 +178,11 @@
             {@render children(item, index)}
           {:else}
             {#if item.time && position === 'alternate'}
-              <time class='text-xs tabular-nums text-base-content/70'>{item.time}</time>
+              <time class='text-xs tabular-nums text-base-content/80'>{item.time}</time>
             {/if}
             <div class='font-semibold'>{item.title}</div>
             {#if item.description}
-              <p class='mt-1 text-sm leading-relaxed text-base-content/70'>{item.description}</p>
+              <p class='mt-1 text-sm leading-relaxed text-base-content/80'>{item.description}</p>
             {/if}
           {/if}
         </div>
