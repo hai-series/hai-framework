@@ -425,8 +425,11 @@
 
   /* 一项筛选与搜索、提交同排。容器变窄时恢复完整筛选行。 */
   @container hai-list-query (min-width: 48rem) {
+    /* 操作在视觉上靠右，展开按钮之后按 Tab 仍能进入筛选字段。 */
+    .hai-table-toolbar :global(.hai-list-single .hai-filter-bar__actions) {
+      order: 1;
+    }
     .hai-table-toolbar :global(.hai-list-single .hai-filter-bar__panel) {
-      order: initial;
       flex: 1 1 17rem;
       max-width: 24rem;
       margin: 0;

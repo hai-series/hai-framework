@@ -58,11 +58,6 @@
   {/if}
   <div class='flex min-w-0 flex-wrap items-center gap-2'>
     {#if leading}<div class='hai-filter-bar__leading flex min-w-0 max-w-full flex-[1_1_14rem] flex-wrap items-center gap-2'>{@render leading()}</div>{/if}
-    {#if children}
-      <div id={panelId} hidden={!expanded} class={expanded ? 'hai-filter-bar__panel order-last mt-1 flex min-w-0 basis-full flex-wrap items-start gap-4 border-t border-base-content/8 pt-3 pb-1' : 'hidden'}>
-        {@render children()}
-      </div>
-    {/if}
     <div class='hai-filter-bar__actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2'>
       {#if actions}{@render actions()}{/if}
       {#if onreset}<Button type='button' variant='ghost' size='sm' class='min-h-9' onclick={onreset}>{uiM('crud_reset')}</Button>{/if}
@@ -74,6 +69,11 @@
         </button>
       {/if}
     </div>
+    {#if children}
+      <div id={panelId} hidden={!expanded} class={expanded ? 'hai-filter-bar__panel mt-1 flex min-w-0 basis-full flex-wrap items-start gap-4 border-t border-base-content/8 pt-3 pb-1' : 'hidden'}>
+        {@render children()}
+      </div>
+    {/if}
   </div>
 </div>
 
