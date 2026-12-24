@@ -48,7 +48,7 @@
 <div class='space-y-3 text-sm'>
   {#if phase === 'idle'}
     <Progress {...properties} value={Number(properties.value)} />
-    <p class='text-base-content/70'>{m.ui_reencrypt_demo()}</p>
+    <p class='text-base-content/80'>{m.ui_reencrypt_demo()}</p>
   {:else}
     <div class='flex flex-wrap items-center gap-2'>
       <strong class='font-mono'>v1 → v2</strong>

@@ -7,7 +7,7 @@
   import type { DemoMode } from './scenarios.js'
   import { core } from '@h-ai/core'
   import { DataTable, FormField, Pagination, SplitPane } from '@h-ai/ui/components/compounds/index'
-  import { Button, Input } from '@h-ai/ui/components/primitives/index'
+  import { Badge, Button, Input } from '@h-ai/ui/components/primitives/index'
   import { MetricCard } from '@h-ai/ui/components/scenes/charts/index'
   import { isWeekend, parseDate } from '@internationalized/date'
   import { onDestroy, untrack } from 'svelte'
@@ -497,18 +497,15 @@
 
 {#snippet memberCell(item: Record<string, unknown>, key: string)}
   {#if key === 'status'}
-    <span class='inline-flex items-center gap-2'>
-      <span aria-hidden='true' class="size-1.5 rounded-full {item.status === statuses[0]
-        ? 'bg-success'
-        : item.status === statuses[1]
-        ? 'bg-warning'
-        : 'bg-base-content/35'}"></span>
-      {String(item.status)}
-    </span>
+    <Badge size='sm' variant={item.status === statuses[0]
+      ? 'success'
+      : item.status === statuses[1]
+      ? 'warning'
+      : 'ghost'}>{String(item.status)}</Badge>
   {:else}
     <span class={key === 'name'
       ? 'font-medium whitespace-nowrap'
-      : 'whitespace-nowrap text-base-content/70'}>{String(item[key] ?? '')}</span>
+      : 'whitespace-nowrap text-base-content/80'}>{String(item[key] ?? '')}</span>
   {/if}
 {/snippet}
 

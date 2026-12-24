@@ -332,6 +332,63 @@ test('原型目录展示只读表单，切换不存在的页面时移除旧内�
   await expect(preview.locator('input')).toBeDisabled()
 })
 
+test('主题切换后状态标签、输入提示和日志级别在实际背景上保持可读', async ({ page }) => {
+  for (const slug of ['crud-page', 'tag', 'log-viewer']) {
+    await page.goto(`/ui/${slug}/`)
+    const demo = page.locator('[data-preview]')
+    const labels = slug === 'log-viewer'
+      ? demo.getByRole('region').getByText(/^(警告|信息|错误)$/)
+      : demo.locator('.badge')
+    await expect(labels.first()).toBeVisible()
+    const fills = new Set<string>()
+    for (const theme of ['light', 'dark']) {
+      await page.getByRole('button', { name: '选择主题' }).click()
+      await page.locator(`[data-theme-option="${theme}"]`).click()
+      await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
+      const samples = await labels.or(demo.locator('input:placeholder-shown')).evaluateAll((elements) => {
+        // 让浏览器解析相对颜色与透明度，再合成从页面到元素的各层背景。
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 1
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+        function paint(color: string) {
+          ctx.fillStyle = color
+          ctx.fillRect(0, 0, 1, 1)
+        }
+        function luminance() {
+          const channels = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => channel / 255)
+            .map(value => value <= 0.04045
+              ? value / 12.92
+              : ((value + 0.055) / 1.055) ** 2.4)
+          return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
+        }
+        return elements.map((element) => {
+          const layers = []
+          for (let parent: Element | null = element; parent; parent = parent.parentElement)
+            layers.push(getComputedStyle(parent).backgroundColor)
+          ctx.clearRect(0, 0, 1, 1)
+          layers.reverse().forEach(paint)
+          const background = luminance()
+          const hint = element instanceof HTMLInputElement
+          paint(getComputedStyle(element, hint ? '::placeholder' : null).color)
+          const foreground = luminance()
+          return {
+            hint,
+            ratio: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
+          }
+        })
+      })
+      if (slug === 'crud-page')
+        expect(samples.some(sample => sample.hint)).toBe(true)
+      for (const sample of samples)
+        expect(sample.ratio, `${slug} / ${theme}`).toBeGreaterThanOrEqual(4.5)
+      if (slug !== 'log-viewer')
+        fills.add(await labels.first().evaluate(element => getComputedStyle(element).backgroundColor))
+    }
+    if (slug !== 'log-viewer')
+      expect(fills.size).toBeGreaterThan(1)
+  }
+})
+
 test('自定义主题可跨组件恢复，离开 UI 目录时还原全站样式', async ({ page }) => {
   await page.goto('/ui/')
   await page.getByRole('button', { name: '自定义主题' }).click()
@@ -1219,7 +1276,9 @@ test('数据表展开全部和收起全部按钮响应主题，可隐藏且保�
   const panels = demo.locator('.detail-panel')
   const colors = new Set<string>()
   for (const theme of ['light', 'dark']) {
-    await page.locator('html').evaluate((el, theme) => el.setAttribute('data-theme', theme), theme)
+    await page.getByRole('button', { name: '选择主题' }).click()
+    await page.locator(`[data-theme-option="${theme}"]`).click()
+    await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
     await expect(toggle).toBeEnabled()
     await expect(toggle).toHaveText('展开全部')
     await page.mouse.move(0, 0)

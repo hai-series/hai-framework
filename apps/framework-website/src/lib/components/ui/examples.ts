@@ -933,19 +933,16 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   const handled = new Set<string>()
   const include = (raw: string) => script.push(raw.trim().replace('export function ', 'function ').replace(/^/gm, '  '))
   if (name === 'CrudPage') {
-    script.push('  import { ui } from \'@h-ai/ui\'')
+    script.push('  import { Badge, ui } from \'@h-ai/ui\'')
     include(memberSource)
     script.push(`  const { crud, controller } = createMemberList(ui, ${literal(memberLabels())}, ${mode === 'minimal'}, ${mode === 'timestamps'})`)
     attrs.push('{crud}', 'nav={controller.nav}', 'data={controller.data}')
     script.push(`  const statuses = ${literal(memberLabels().statuses)}`)
     snippets.push(`  {#snippet tableCell(item, key)}
     {#if key === 'status'}
-      <span class='inline-flex items-center gap-2'>
-        <span aria-hidden='true' class="size-1.5 rounded-full {item.status === statuses[0] ? 'bg-success' : item.status === statuses[1] ? 'bg-warning' : 'bg-base-content/35'}"></span>
-        {String(item.status)}
-      </span>
+      <Badge size='sm' variant={item.status === statuses[0] ? 'success' : item.status === statuses[1] ? 'warning' : 'ghost'}>{String(item.status)}</Badge>
     {:else}
-      <span class={key === 'name' ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap text-base-content/70'}>{String(item[key] ?? '')}</span>
+      <span class={key === 'name' ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap text-base-content/80'}>{String(item[key] ?? '')}</span>
     {/if}
   {/snippet}`)
     handled.add('filterControl')
