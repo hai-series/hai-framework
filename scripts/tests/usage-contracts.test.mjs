@@ -138,11 +138,14 @@ it('runner 三语数据库总览与字段表覆盖共享库中的实际表、列
         for (const name of names) {
           const columns = checked(await reldb.sql.query('SELECT * FROM pragma_table_info(?)', [name]))
           const section = text.split(`### \`${name}\``)[1].split('\n###')[0]
+          // SQLite 把两种文本类型都映射成 TEXT，MySQL 需要 LONGTEXT 才能保存完整信封。
+          if (name === 'hai_runner_event_delivery')
+            expect(section).toContain('| `pending_json` | `LONGTEXT` |')
           const fields = [
             ...section.matchAll(/^\| `(\w+)` \| `(\w+)` \| ([^|]+) \| ([^|]+) \|/gm),
           ].map(([, field, type, nullable, defaultValue]) => ({
             field,
-            type: ({ BIGINT: 'INTEGER', JSON: 'TEXT' })[type] ?? type,
+            type: ({ BIGINT: 'INTEGER', JSON: 'TEXT', LONGTEXT: 'TEXT' })[type] ?? type,
             nullable: ['是', 'Yes', '可'].includes(nullable),
             defaultValue: defaultValue === '—'
               ? null

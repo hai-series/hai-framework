@@ -198,9 +198,10 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | --- | --- | --- | --- | --- |
 | `runner.create()` | 在同一进程再建一个生命周期独立的实例，例如把 API 角色和执行角色分开管理 | 无参数。与默认的 `runner` 共用本进程已初始化的 RelDB | `RunnerFunctions`，仍需调用 `init` | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | 校验宿主读取的配置 | 从 YAML 或程序取得的配置对象 | Zod 校验结果。成功的 `data` 含默认值，失败的 `error.issues` 指向字段 | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
-| `runner.init(config, options?)` | 初始化持久表和任务节点 | `config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
+| `runner.init(config, options?)` | 初始化持久表和任务节点 | [宿主交付](#event-delivery)通过 `options.eventSink` 注入。`config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | 确定本实例是否正在承担执行角色 | 只读属性 | `boolean`。未初始化、关闭中或仅提交时为 `false` | `const canExecute = runner.isExecutor` |
 | `runner.register(kind, handler, options?)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 节点不执行处理器。显式传入 `options.events` 时仍登记路由。 | `runner.register('report.v1', async input => input)` |
+| `runner.eventMode(kind)` | 查询新提交任务的事件保存和回读方式 | `kind: string`，必填，使用注册时的任务类型 | 同步返回 `internal`（内置存储）、`external`（宿主保存，支持回读源事件）或 `projection`（宿主只保存投影）。已受理任务沿用受理时的方式 | `runner.eventMode('report.v1')` |
 | `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。重试暂时性终态写入失败。期限内无法确认本地清理或待写终态时返回 `CLEANUP_UNCONFIRMED`。保留数据库连接以重试关闭或核验 `unknown` 任务 | `await runner.close()` |
 
 本地执行已排空后，注销节点心跳失败会记录 `nodeId`、错误码和追踪编号。旧心跳到期后自然失效。资源清理仍未确认时，继续按 `CLEANUP_UNCONFIRMED` 处理。
@@ -514,6 +515,8 @@ async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEven
 | `runner.getWithInput(scope, kind, id)` | 读取回执和提交输入 | 可信主体、任务类型和执行 ID | `Promise<HaiResult<{ execution: RunnerExecution, input: RunnerJson, executionToken: string }>>` | `await runner.getWithInput(scope, kind, id)` |
 | `runner.listInputs(scope, kind, page)` | 分页枚举输入 | `page: { limit: number, cursor?: string }`，每页 1–32 条 | `Promise<HaiResult<{ items: RunnerStoredInput[], nextCursor?: string }>>` | `await runner.listInputs(scope, kind, { limit: 16 })` |
 | `runner.purge(scope, kind, target)` | 删除手动保留的已结算任务 | `target: { id: string, executionToken: string }` | `Promise<HaiResult<{ removed: boolean }>>` | `await runner.purge(scope, kind, { id, executionToken })` |
+| `runner.eventStatus(scope, id)` | 不读取正文，查询已受理任务的事件交付状态 | `scope: RunnerScope` 取自服务端授权主体。`id: string` 是执行 ID | `Promise<HaiResult<RunnerEventStatus>>`。成功时返回执行状态、执行代次、保存方式、连续确认序号及是否待发或阻塞 | `await runner.eventStatus(scope, id)` |
+| `runner.retryDelivery(scope, id, executionToken)` | 宿主核验接纳记录后恢复阻塞的事件交付 | 使用同一主体和执行 ID。`executionToken: string` 取自核验过的 `eventStatus` 成功结果 | `Promise<HaiResult<void>>`。成功时仅重新开放待发记录。没有匹配的阻塞记录时返回 `CONFLICT` | `await runner.retryDelivery(scope, id, executionToken)` |
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 判断断线后能否续读 | 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | 持久记录取消请求 | 原主体和执行编号。可选参数 `executionToken` 来自授权时的读取，代次不符返回 `CONFLICT`。省略时取消该编号当前的执行 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |

@@ -193,6 +193,8 @@ The handler reads the locale saved on the first submission from `RunnerContext.l
 
 ### `hai_runner_event_delivery`
 
+`pending_json` uses the RelDB `LONGTEXT` type to hold a complete event envelope. MySQL stores it in a `LONGTEXT` column. SQLite and PostgreSQL use `TEXT`.
+
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Execution primary key | `<report-id>` |

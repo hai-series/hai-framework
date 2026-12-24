@@ -195,6 +195,8 @@ Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置
 
 ### `hai_runner_event_delivery`
 
+`pending_json` 使用 RelDB 的 `LONGTEXT` 保存完整事件信封。MySQL 使用 `LONGTEXT` 列，SQLite 和 PostgreSQL 使用 `TEXT` 列。
+
 | 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 执行主键 | `<report-id>` |

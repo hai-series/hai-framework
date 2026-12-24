@@ -193,6 +193,8 @@ Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状
 
 ### `hai_runner_event_delivery`
 
+`pending_json` にはイベントのエンベロープ全体を保存するため、RelDB の `LONGTEXT` を指定します。MySQL の列型は `LONGTEXT`、SQLite と PostgreSQL の列型は `TEXT` です。
+
 | 項目 | 型 | NULL 可 | DB の既定値 | 用途 | 例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | 実行主キー | `<report-id>` |
