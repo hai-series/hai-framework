@@ -242,6 +242,7 @@ Use the same filters for event pages and outcome counts. Run `audit.cleanup()` i
 | `outcome` | `'success' \| 'failure' \| 'denied'` | Optional | Retain only the specified outcome. |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical'` | Optional | Retain only the specified severity. |
 | `startDate / endDate` | `Date` | Optional | Inclusive event timestamps. If both are supplied, start must not be after end. |
+| `search` | `string` | Optional | Literal substring in any of `resource`, `action` or `outcome`, up to 256 characters. Scope and exact filters still apply. `%`, `_` and `!` are literal. |
 | `sortBy` | `'createdAt' \| 'action' \| 'resource' \| 'category' \| 'outcome' \| 'severity'` | `createdAt` | Select the sort key. |
 | `sortDirection` | `'asc' \| 'desc'` | `desc` | Set the sort direction. |
 | `page / pageSize` | `number` | Page 1, 20 rows | Set the page and rows per page. |

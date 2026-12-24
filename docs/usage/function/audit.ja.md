@@ -246,6 +246,7 @@ if (!recorded.success) return recorded
 | `outcome` | `'success' \| 'failure' \| 'denied'` | 任意 | 指定した結果だけを取得。 |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical'` | 任意 | 指定した重大度だけを取得。 |
 | `startDate / endDate` | `Date` | 任意 | イベント作成時刻の両端を含む範囲。両方指定する場合は開始が終了以下。 |
+| `search` | `string` | 任意 | `resource`、`action`、`outcome` のいずれかに含まれる文字列を最大 256 文字で指定します。`%`、`_`、`!` も文字として扱い、スコープと完全一致の条件を併用します。 |
 | `sortBy` | `'createdAt' \| 'action' \| 'resource' \| 'category' \| 'outcome' \| 'severity'` | `createdAt` | ソート項目を選択。 |
 | `sortDirection` | `'asc' \| 'desc'` | `desc` | ソート方向を指定。 |
 | `page / pageSize` | `number` | 1 ページ目、20 件 | ページ番号とページごとの件数。 |

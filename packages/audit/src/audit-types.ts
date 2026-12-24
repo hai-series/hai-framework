@@ -182,6 +182,8 @@ export interface CreateAuditLogInput extends AuditEventFields {
  * ```
  */
 export interface ListAuditLogsOptions extends PaginationOptionsInput {
+  /** 在资源类型、动作和结果代码中按字面值包含匹配，最长 256 个字符。 */
+  search?: string
   /** 按可信入口生成或校验的请求/追踪编号定位关联事件。 */
   requestId?: string
   traceId?: string

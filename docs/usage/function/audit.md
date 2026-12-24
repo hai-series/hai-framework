@@ -249,6 +249,7 @@ if (!recorded.success) return recorded
 | `outcome` | `'success' \| 'failure' \| 'denied'` | 可省略 | 仅保留指定结果。 |
 | `severity` | `'info' \| 'warning' \| 'error' \| 'critical'` | 可省略 | 仅保留指定等级。 |
 | `startDate / endDate` | `Date` | 可省略 | 事件创建时间的含端点范围。两值同时传入时起点不能晚于终点。 |
+| `search` | `string` | 可省略 | 在 `resource`、`action`、`outcome` 中任选一项包含关键词。最长 256 个字符，`%`、`_` 和 `!` 按字面匹配。范围与精确条件仍然生效。 |
 | `sortBy` | `'createdAt' \| 'action' \| 'resource' \| 'category' \| 'outcome' \| 'severity'` | `createdAt` | 选择排序字段。 |
 | `sortDirection` | `'asc' \| 'desc'` | `desc` | 指定排序方向。 |
 | `page / pageSize` | `number` | 第 1 页，每页 20 条 | 设置查询页码和每页数量。 |

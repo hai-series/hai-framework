@@ -400,6 +400,13 @@ export class AuditLogRepository extends BaseReldbCrudRepository<AuditReadRow> {
         params.push(options[field])
       }
     }
+    const search = options.search?.trim()
+    if (search) {
+      // 三个字段共享同一组括号，范围、时间和精确条件对所有命中项都生效。
+      const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
+      conditions.push('(LOWER(a.resource) LIKE LOWER(?) ESCAPE \'!\' OR LOWER(a.action) LIKE LOWER(?) ESCAPE \'!\' OR LOWER(a.outcome) LIKE LOWER(?) ESCAPE \'!\')')
+      params.push(pattern, pattern, pattern)
+    }
     if (options.startDate) {
       conditions.push('a.created_at >= ?')
       params.push(options.startDate.getTime())

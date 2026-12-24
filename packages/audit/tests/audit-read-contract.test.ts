@@ -152,6 +152,83 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
     }
   })
 
+  it('关键词覆盖对象、动作和结果，按范围与精确条件过滤后再计数和分页', async () => {
+    const scopeId = 'lookup'
+    const entries = [
+      {
+        scopeId,
+        action: 'mark!%_A',
+        resource: 'orders',
+        outcome: 'success',
+      },
+      {
+        scopeId,
+        action: 'view',
+        resource: 'Mark!%_A',
+        outcome: 'denied',
+      },
+      {
+        scopeId,
+        action: 'mark!xxxA',
+        resource: 'orders',
+        outcome: 'failure',
+      },
+      {
+        scopeId: 'other',
+        action: 'mark!%_A',
+        resource: 'orders',
+        outcome: 'denied',
+      },
+    ] as const
+    for (const input of entries)
+      expect((await audit.log(input)).success).toBe(true)
+    const options = { scopeId, search: ' MARK!%_a ' }
+    const result = await audit.list({ ...options, page: 2, pageSize: 1 })
+    expect(result).toMatchObject({
+      success: true,
+      data: { total: 2, page: 2 },
+    })
+    if (result.success)
+      expect(result.data.items).toHaveLength(1)
+    expect(await audit.countByOutcome(options)).toMatchObject({
+      success: true,
+      data: {
+        total: 2,
+        success: 1,
+        failure: 0,
+        denied: 1,
+      },
+    })
+    expect(await audit.list({ ...options, action: 'view' })).toMatchObject({
+      success: true,
+      data: {
+        total: 1,
+        items: [
+          { outcome: 'denied' },
+        ],
+      },
+    })
+    expect(await audit.list({ scopeId, search: 'DENI' })).toMatchObject({
+      success: true,
+      data: {
+        total: 1,
+        items: [
+          { action: 'view' },
+        ],
+      },
+    })
+    expect(await audit.list({
+      ...options,
+      endDate: new Date(0),
+    })).toMatchObject({
+      success: true,
+      data: { total: 0 },
+    })
+    expect(await audit.list({
+      search: 'a'.repeat(257),
+    })).toMatchObject({ success: false })
+  })
+
   it('查询标识精确区分大小写、重音及末尾空格', async () => {
     for (const userId of [
       'Scope-A',

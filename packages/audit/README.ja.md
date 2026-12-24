@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 
 ## 機能
 
+`audit.list({ search })` と `audit.countByOutcome({ search })` はデータベースでリソース名、操作、結果コードを横断検索します。スコープや日時、完全一致の条件も併用できます。
+
 | 操作               | 入口                  | 詳細                                                    |
 | ------------------ | --------------------- | ------------------------------------------------------- |
 | 注文イベントを記録 | `audit.log`           | [使い方](../../docs/usage/function/audit.ja.md#events)  |

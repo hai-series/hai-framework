@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/audit @h-ai/reldb
 
 ## 功能说明
 
+`audit.list({ search })` 与 `audit.countByOutcome({ search })` 在数据库内检索资源名、动作和结果代码。关键词与范围、时间及其他精确条件同时生效。
+
 | 任务         | 调用入口              | 专节                                               |
 | ------------ | --------------------- | -------------------------------------------------- |
 | 写入订单事件 | `audit.log`           | [用法](../../docs/usage/function/audit.md#events)  |

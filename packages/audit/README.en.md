@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/audit.en.md) fo
 
 ## Features
 
+`audit.list({ search })` and `audit.countByOutcome({ search })` search resource names, actions and outcome codes in the database. Scope, time and exact filters still apply.
+
 | Task                  | Entry point           | Guide                                                  |
 | --------------------- | --------------------- | ------------------------------------------------------ |
 | Record an order event | `audit.log`           | [Usage](../../docs/usage/function/audit.en.md#events)  |

@@ -34,6 +34,7 @@ const inputSchema = z.object({
   details: detailsSchema.nullable().optional(),
 })
 const querySchema = z.object({
+  search: z.string().trim().max(256).optional(),
   requestId: z.string().min(1).max(256).optional(),
   traceId: z.string().min(1).max(256).optional(),
   userId: z.string().min(1).max(256).optional(),
