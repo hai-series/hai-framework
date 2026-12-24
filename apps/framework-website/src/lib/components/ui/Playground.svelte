@@ -29,7 +29,7 @@
   let revision = $state(0)
   let error = $state('')
   let history = $state<string[]>([])
-  const controls = $derived(editable(fields, values))
+  const controls = $derived(editable(fields, values, name))
   const integrations = $derived(fields.filter(field => !fieldControl(field) && fieldPreset(field.name) < 0))
   let selected = $state('')
   const integration = $derived(integrations.find(field => field.name === selected) ?? integrations[0])
@@ -134,6 +134,10 @@
       return presets.findIndex(item => item.props.editable)
     if (key === 'onhistory' || key === 'onavatarchange')
       return presets.findIndex(item => usesHostAction(name, key, item.props))
+    if (name === 'DataTable' && (key === 'loadAggregates' || key === 'aggregateKey'))
+      return presets.findIndex(item => item.mode === 'pages')
+    if (name === 'DataTable' && (key === 'rowDetail' || key === 'onexpandedchange'))
+      return presets.findIndex(item => item.mode === 'details')
     if (key === 'isDateUnavailable')
       return presets.findIndex(item => item.mode === 'weekdays')
     if (key === 'onsave')
@@ -242,8 +246,8 @@
     <h1 class='ui-title'>{name}</h1>
     <p class='mt-3 leading-7 text-base-content/75'>{item.description}</p>
   </div>
-  <div class='overflow-clip rounded-xl border border-base-300'>
-    <div class='flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3'>
+  <div class='overflow-clip rounded-box border border-base-300 bg-base-100 shadow-xs'>
+    <div class='flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3 sm:px-5'>
       <h2 class='font-semibold'>{m.ui_preview()}</h2>
       <div class='flex flex-wrap items-center gap-2'>
         <button class='btn btn-sm btn-ghost' type='button' aria-pressed={narrow} onclick={() => narrow = !narrow}>
@@ -286,6 +290,10 @@
     </div>
     {#if name === 'AiDocumentEditor'}
       <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_document_hint()}</p>
+    {:else if name === 'CrudPage'}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_crud_tip()}</p>
+    {:else if name === 'DataTable'}
+      <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_table_tip()}</p>
     {:else if name === 'UserProfile' && values.avatarUploadUrl}
       <p class='px-5 pb-3 text-sm text-base-content/70'>{m.ui_avatar_local()}</p>
     {:else if name === 'ArtifactWorkspace'}
@@ -300,8 +308,8 @@
       </p>
     {/if}
     {#if controls.length || text}
-      <div bind:this={panel} class='border-t border-base-300 p-4'>
-        <h2 class='mb-3 font-semibold'>{name === 'CodeWorkspace'
+      <div bind:this={panel} class='border-t border-base-300 p-4 sm:p-5'>
+        <h2 class='mb-4 font-semibold'>{name === 'CodeWorkspace'
           ? m.ui_display_options()
           : m.ui_props()}</h2>
         <div class='controls'>
@@ -436,25 +444,63 @@
 
 <style>
   .presets {
-    display: flex; gap: .35rem; flex-wrap: wrap; align-items: center; padding: .65rem 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    padding: .75rem 1.25rem;
     border-bottom: 1px solid var(--color-base-300);
   }
-  .presets span { margin-inline-end: .4rem; }
-  .presets button { padding: .35rem .65rem; border-radius: var(--radius-field); font-size: .8rem; line-height: 1.4; cursor: pointer; }
-  .presets button:hover { background: var(--color-base-200); }
-  .presets button[aria-pressed='true'] { color: var(--color-primary-content); background: var(--color-primary); }
-  .canvas {
-    padding: clamp(.65rem, 3vw, 2rem);
-    background: radial-gradient(color-mix(in oklab, var(--color-base-content) 12%, transparent) .8px, transparent .8px) 0 0 / 15px 15px;
-    max-height: 42rem; overflow: auto;
+  .presets span { margin-inline-end: .5rem; }
+  .presets button {
+    max-width: 100%;
+    min-height: 2rem;
+    padding: .375rem .75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-field);
+    color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
+    font-size: .8125rem;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    cursor: pointer;
   }
-  .controls { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .presets button:hover { background: var(--color-base-200); }
+  .presets button[aria-pressed='true'] {
+    color: var(--color-primary);
+    background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+    border-color: color-mix(in oklab, var(--color-primary) 22%, transparent);
+    font-weight: 600;
+  }
+  .presets button:focus-visible { outline: 2px solid var(--hai-focus-color); outline-offset: 2px; }
+  .canvas {
+    padding: clamp(.75rem, 3vw, 2rem);
+    background-color: color-mix(in oklab, var(--color-base-200) 36%, var(--color-base-100));
+    background-image: radial-gradient(color-mix(in oklab, var(--color-base-content) 10%, transparent) .8px, transparent .8px);
+    background-size: 18px 18px;
+    max-height: 42rem;
+    overflow: auto;
+  }
+  /* 打开面板时固定输入框的起点，避免光标下的控件跳动。 */
+  .canvas > div:has(:global([data-preview='CronExpressionBuilder']), :global([data-preview='ScheduleInput'])) {
+    min-height: 0;
+    padding-block: .75rem;
+  }
+  .controls { display: grid; gap: 1rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
   .control { display: grid; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
   /* 长译名换行时，同一行的控件仍共用输入框起点。 */
   .control:not(:has(textarea)) { grid-row: span 2; grid-template-rows: subgrid; align-items: start; }
   .control :is(.input,.select) { width: 100%; }
   .control .toggle { margin-top: .3rem; justify-self: start; }
   .control:has(textarea) { grid-column: 1 / -1; }
+  @media (pointer: coarse) {
+    .presets button { min-height: var(--hai-touch-target-min); }
+  }
+  @media (max-width: 639px) {
+    .presets { padding: .625rem 1rem; gap: .25rem; }
+    .presets span { margin-inline-end: .25rem; }
+    .presets button { padding-inline: .5rem; }
+  }
   @media (max-width: 520px) {
     .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .control:has(.input:not([type='number'])) { grid-column: 1 / -1; }

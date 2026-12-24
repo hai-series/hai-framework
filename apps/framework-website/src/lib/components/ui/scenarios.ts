@@ -4,7 +4,7 @@ import * as m from '#lib/paraglide/messages.js'
 import { optionLabel, parameterText } from '../../ui-catalog.js'
 import { createProject } from './code-project.js'
 
-export type DemoMode = 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
+export type DemoMode = 'footer' | 'accountProgress' | 'timestamps' | 'customFilter' | 'minimal' | 'details' | 'pages' | 'large' | 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
 
 // 回调由宿主提供。预览只记录事件名，复制的代码显式接收同一回调。
 export function usesHostAction(name: string, key: string, values: Values) {
@@ -28,6 +28,31 @@ export const fileLimits = {
     maxReplayEvents: 500,
     maxRecordingSeconds: 30,
   },
+}
+
+export function memberLabels() {
+  return {
+    title: m.ui_members(),
+    name: m.ui_name(),
+    email: m.ui_crud_email(),
+    created: m.ui_crud_created(),
+    updated: m.ui_crud_updated(),
+    status: m.ui_status(),
+    statuses: [
+      m.ui_active(),
+      m.ui_pending_review(),
+      m.ui_disabled(),
+    ],
+  }
+}
+
+export function taskLabels() {
+  return [
+    m.ui_design(),
+    m.ui_release(),
+    m.ui_team(),
+    m.ui_members(),
+  ]
 }
 
 export function sampleDocuments() {
@@ -299,8 +324,37 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
           editable: true,
           sourceKind: 'document',
           showToolbar: true,
-          showOutline: false,
+          showOutline: true,
+          initialOutlineCollapsed: true,
           content,
+        }),
+        preset(m.ui_document_table(), {
+          editable: true,
+          sourceKind: 'document',
+          showToolbar: true,
+          showOutline: false,
+          eyebrow: m.ui_visual_edit(),
+          content: `## ${m.ui_team()}\n\n| ${m.ui_tasks()} | ${m.ui_status()} |\n| --- | --- |\n| ${m.ui_design()} | ${m.ui_active()} |\n| ${m.ui_release()} | ${m.ui_pending_review()} |\n\n${m.ui_team_text()}`,
+        }),
+        preset(m.ui_document_blocks(), {
+          editable: true,
+          sourceKind: 'document',
+          showToolbar: true,
+          showOutline: false,
+          remoteImages: true,
+          eyebrow: m.ui_document_blocks(),
+          content: [
+            `## ${m.ui_design()}`,
+            '',
+            '```mermaid',
+            'flowchart LR',
+            `  A["${m.ui_design()}"] --> B["${m.ui_release()}"]`,
+            '```',
+            '',
+            '```typescript',
+            'const progress = (done: number, total: number) => done / total',
+            '```',
+          ].join('\n'),
         }),
         preset(m.ui_document_status(), {
           showToolbar: true,
@@ -641,6 +695,52 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
         }),
         ...(name === 'CrudEditPanel'
           ? [
+              preset(m.ui_account_rules(), {
+                title: m.ui_account_sample(),
+                open: true,
+                mode: 'create',
+                variant: 'drawer',
+                drawerWidth: '30rem',
+                errorDisplay: 'inline',
+                formData: {},
+                passwordPolicy: {
+                  minLength: 8,
+                  maxLength: 128,
+                  requireNumber: true,
+                  requireLowercase: true,
+                  requireUppercase: false,
+                  requireSpecialChar: false,
+                },
+                fields: [
+                  {
+                    id: 'username',
+                    label: m.ui_account_id(),
+                    type: 'text',
+                    hint: m.ui_account_hint(),
+                    validation: {
+                      required: true,
+                      pattern: '^[A-Za-z0-9_]{3,20}$',
+                      message: m.ui_account_hint(),
+                    },
+                  },
+                  {
+                    id: 'email',
+                    label: m.ui_crud_email(),
+                    type: 'email',
+                    hint: m.ui_account_mail(),
+                    validation: {
+                      required: true,
+                      message: m.ui_account_mail(),
+                    },
+                  },
+                  {
+                    id: 'password',
+                    label: m.ui_account_password(),
+                    type: 'password',
+                    validation: { required: true },
+                  },
+                ],
+              }),
               preset(m.ui_edit_mode(), {
                 open: true,
                 mode: 'edit',
@@ -653,8 +753,30 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
               preset(m.ui_edit_mode(), { open: true, canEdit: true }),
             ]),
       ]
-    case 'CrudFilterBar':
+    case 'CrudFilterBar': {
+      const filterFields = [
+        {
+          id: 'name',
+          label: m.ui_name(),
+          type: 'text',
+        },
+        {
+          id: 'status',
+          label: m.ui_status(),
+          type: 'select',
+          filterMultiple: true,
+          options: memberLabels().statuses.map(value => ({ label: value, value })),
+        },
+      ]
       return [
+        preset(m.ui_crud_filters(), {
+          expanded: true,
+          filterFields,
+          filterValues: {
+            status: memberLabels().statuses.slice(0, 2),
+          },
+        }),
+        preset(m.ui_crud_custom(), { expanded: true, filterFields }, undefined, 'customFilter'),
         preset(m.ui_entry_filter(), {
           expanded: true,
           filterValues: { status: '1' },
@@ -664,6 +786,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
         preset(m.ui_collapsed(), { expanded: false }),
         preset(m.ui_batch(), { selectedCount: 2 }),
       ]
+    }
     case 'DashboardGrid':
       return [
         preset(m.ui_stacked(), { columns: 1 }),
@@ -688,6 +811,97 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
         }),
         ...(name === 'DataTable'
           ? [
+              preset(m.ui_table_detail(), {
+                expandedKeys: [0],
+                columns: [
+                  {
+                    key: 'name',
+                    label: m.ui_name(),
+                    sortable: true,
+                  },
+                  {
+                    key: 'progress',
+                    label: m.ui_table_progress(),
+                    align: 'right',
+                  },
+                  {
+                    key: 'hours',
+                    label: m.ui_table_hours(),
+                    align: 'right',
+                    sortable: true,
+                  },
+                ],
+              }, undefined, 'details'),
+              preset(m.ui_table_pages(), {
+                selection: 'multiple',
+                selectionScope: 'page',
+                allSelectableKeys: [0, 1, 2, 3, 4, 5],
+                columns: [
+                  {
+                    key: 'name',
+                    label: m.ui_name(),
+                    aggregate: 'count',
+                  },
+                  {
+                    key: 'hours',
+                    label: m.ui_table_hours(),
+                    align: 'right',
+                    aggregate: ['sum', 'avg'],
+                  },
+                ],
+              }, undefined, 'pages'),
+              preset(m.ui_table_large(), {
+                density: 'compact',
+                maxHeight: '23rem',
+                showDensity: true,
+                selectionScope: 'page',
+                columns: [
+                  { key: 'id', label: 'ID' },
+                  {
+                    key: 'name',
+                    label: m.ui_name(),
+                    aggregate: 'count',
+                  },
+                  {
+                    key: 'hours',
+                    label: m.ui_table_hours(),
+                    align: 'right',
+                    aggregate: ['sum', 'avg'],
+                  },
+                  {
+                    key: 'points',
+                    label: m.ui_table_points(),
+                    align: 'right',
+                    aggregate: ['min', 'max'],
+                  },
+                ],
+              }, undefined, 'large'),
+              preset(m.ui_table_totals(), {
+                data: (original.data as Values[]).map((row, index) => ({ ...row, hours: 4 + index * 2, points: 82 + 5 * index })),
+                columns: [
+                  {
+                    key: 'name',
+                    label: m.ui_name(),
+                    sortable: true,
+                    aggregate: 'count',
+                  },
+                  {
+                    key: 'hours',
+                    label: m.ui_table_hours(),
+                    align: 'right',
+                    sortable: true,
+                    aggregate: ['sum', 'avg'],
+                  },
+                  {
+                    key: 'points',
+                    label: m.ui_table_points(),
+                    align: 'right',
+                    sortable: true,
+                    aggregate: ['min', 'max'],
+                  },
+                ],
+              }),
+              preset(m.ui_table_plain(), { striped: false }),
               preset(m.ui_table_sort(), {
                 sortKey: 'name',
                 sortDir: 'desc',
@@ -696,7 +910,38 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
               preset(m.ui_no_data(), { data: [] }),
             ]
           : [
+              preset(m.ui_crud_full(), { title: false, description: '' }, undefined, 'timestamps'),
+              preset(m.ui_crud_modal(), {
+                form: {
+                  variant: 'modal',
+                  modalWidth: 'min(32rem, 100%)',
+                  columns: 1,
+                  errorDisplay: 'inline',
+                },
+              }),
+              preset(m.ui_crud_drawer(), {
+                form: {
+                  variant: 'drawer',
+                  drawerWidth: '30rem',
+                  columns: 1,
+                  errorDisplay: 'inline',
+                },
+              }),
+              preset(m.ui_crud_dates(), {}, undefined, 'timestamps'),
+              preset(m.ui_crud_filters(), { filtersExpanded: true }),
+              preset(m.ui_crud_custom(), { filtersExpanded: true }, undefined, 'customFilter'),
+              preset(m.ui_crud_actions(), { title: false, description: '' }),
+              preset(m.ui_crud_minimal(), {
+                title: false,
+                description: '',
+                showCreate: false,
+                showEdit: false,
+                showDelete: false,
+                rowClickDetail: false,
+                detailColumns: [],
+              }, undefined, 'minimal'),
               preset(m.ui_read_only(), {
+                rowClickDetail: false,
                 permissions: { create: false, update: false, delete: false },
                 showResultCount: true,
               }),
@@ -710,6 +955,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'Drawer':
       return [
+        preset(m.ui_drawer_footer(), { open: true, safeArea: true, width: '28rem' }, undefined, 'footer'),
         preset(optionLabel('position', 'left'), {
           open: true,
           position: 'left',
@@ -803,6 +1049,10 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'FormField':
       return [
+        preset(m.ui_crud_inline(), {
+          errorDisplay: 'inline',
+          error: m.ui_validation_text(),
+        }),
         preset(label('name'), {
           name: 'displayName',
           hint: m.ui_field_name_hint(),
@@ -815,6 +1065,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'GuideHost':
       return [
+        preset(m.ui_guide_account(), { autoStart: 'demo', scope: 'example' }, undefined, 'accountProgress'),
         preset(m.ui_tour(), { autoStart: 'demo' }),
         preset(m.ui_more_choices(), { autoStart: 'demo' }, undefined, 'steps'),
       ]
@@ -920,6 +1171,11 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
     case 'MessageBoxContainer':
     case 'MessageBoxDialog':
       return [
+        ...(name === 'ToastContainer'
+          ? [
+              preset(optionLabel('position', 'top-center'), { position: 'top-center' }),
+            ]
+          : []),
         preset(m.ui_long_message(), {}, `${m.ui_release_text()} ${m.ui_team_text()}`),
         ...name.startsWith('MessageBox')
           ? [
@@ -1238,6 +1494,17 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'TableToolbar':
       return [
+        preset(m.ui_crud_custom(), {
+          expanded: true,
+          filterFields: (original.filterFields as Values[]).map(field => ({ ...field, filterMultiple: true })),
+        }, undefined, 'customFilter'),
+        preset(m.ui_crud_filters(), {
+          expanded: true,
+          filterFields: (original.filterFields as Values[]).map(field => ({ ...field, filterMultiple: true })),
+          filterValues: {
+            service: ['ldap', 'gitlab'],
+          },
+        }),
         preset(m.ui_expanded(), { expanded: true }),
         preset(m.ui_entry_filter(), {
           expanded: true,

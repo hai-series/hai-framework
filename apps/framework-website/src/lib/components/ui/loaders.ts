@@ -21,6 +21,7 @@ const groups: Record<string, () => Promise<Record<string, unknown>>> = {
 
 export async function loadExample(entry: string, name: string) {
   const needsHost = [
+    'CrudPage',
     'GuideHost',
     'HelpCenter',
     'SessionRecoveryDialog',

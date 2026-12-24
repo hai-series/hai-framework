@@ -1,25 +1,29 @@
 <script lang='ts'>
-  import type { AiMindMapChangePayload, AiTableEditorChangePayload, ArtifactSummary } from '@h-ai/ui'
+  import type { AiMindMapChangePayload, AiTableEditorChangePayload, ArtifactSummary, FilterControlContext, GuideProgress } from '@h-ai/ui'
   import type { CodeWorkspaceActionContext, CodeWorkspaceInspectorContext } from '@h-ai/ui/components/scenes/code/index'
   import type { Component } from 'svelte'
   import type { UiField } from '../../ui-catalog.js'
   import type { Values } from './examples.js'
   import type { DemoMode } from './scenarios.js'
   import { core } from '@h-ai/core'
-  import { FormField, SplitPane } from '@h-ai/ui/components/compounds/index'
+  import { DataTable, FormField, Pagination, SplitPane } from '@h-ai/ui/components/compounds/index'
   import { Button, Input } from '@h-ai/ui/components/primitives/index'
   import { MetricCard } from '@h-ai/ui/components/scenes/charts/index'
   import { isWeekend, parseDate } from '@internationalized/date'
   import { onDestroy, untrack } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
   import * as m from '#lib/paraglide/messages.js'
   import { createArtifacts } from './artifact-example.js'
   import { demoActions, demoConfig } from './auth-demo.js'
   import { createProject } from './code-project.js'
   import CredentialProgressExample from './CredentialProgressExample.svelte'
   import CredentialTableExample from './CredentialTableExample.svelte'
+  import { createMemberList } from './crud-example.js'
 
-  import { documentInput } from './document-example.js'
-  import { fileLimits, guideOptions, sampleDocuments, usesHostAction } from './scenarios.js'
+  import { fileLimits, guideOptions, memberLabels, sampleDocuments, taskLabels, usesHostAction } from './scenarios.js'
+
+  import { createTaskTables } from './table-example.svelte.js'
+  import { createWorkReport } from './table-report.js'
 
   const { Demo, ui, name, fields, values, content, mode, update, report }: {
     mode?: DemoMode
@@ -35,9 +39,42 @@
 
   const title = m.ui_title()
   const body = m.ui_design_text()
-  const guide = untrack(() => name === 'GuideHost'
-    ? ui?.createGuide(guideOptions(mode))
+  let tablePage = $state(1)
+  let tablePageSize = $state(untrack(() => mode === 'large'
+    ? 25
+    : 3))
+  const work = untrack(() => mode === 'pages' || mode === 'large'
+    ? createWorkReport(mode === 'large'
+      ? 10000
+      : 6)
     : undefined)
+  const tasks = untrack(() => mode === 'details'
+    ? createTaskTables(taskLabels())
+    : undefined)
+  const guide = untrack(() => {
+    if (name !== 'GuideHost' || !ui)
+      return
+    const options = guideOptions(mode)
+    if (mode !== 'accountProgress')
+      return ui.createGuide(options)
+    // 本地模拟用户资料，只记录回调名称。
+    const records = new SvelteMap<string, GuideProgress>()
+    return ui.createGuide({
+      ...options,
+      async loadProgress({ scope, tourId }) {
+        report('loadProgress')
+        return records.get(JSON.stringify([scope, tourId])) ?? null
+      },
+      onProgressChange({ scope, tourId, progress }) {
+        report('onProgressChange')
+        const key = JSON.stringify([scope, tourId])
+        if (progress)
+          records.set(key, progress)
+        else
+          records.delete(key)
+      },
+    })
+  })
   const helpGuide = untrack(() => name === 'HelpCenter' && values.tours
     ? ui?.createGuide({ tours: values.tours as import('@h-ai/ui').GuideTour[], persistence: 'memory' })
     : undefined)
@@ -58,8 +95,6 @@
     const timer = setTimeout(update, 1800, 'loading', false)
     return () => clearTimeout(timer)
   })
-  let unsupported = $state(false)
-  const editor = documentInput(text => update('content', text), value => unsupported = value)
   const documents = untrack(() => name === 'ArtifactWorkspace'
     ? createArtifacts(values.artifacts as ArtifactSummary[], sampleDocuments())
     : undefined)
@@ -121,16 +156,10 @@
   }
 
   const actions = demoActions(event => report(event))
-  const columns = [
-    {
-      key: 'name',
-      label: m.ui_name(),
-    },
-    {
-      key: 'status',
-      label: m.ui_status(),
-    },
-  ]
+  const statuses = memberLabels().statuses
+  const members = untrack(() => name === 'CrudPage' && ui
+    ? createMemberList(ui, memberLabels(), mode === 'minimal', mode === 'timestamps')
+    : undefined)
   const record = {
     id: '1',
     body,
@@ -267,26 +296,6 @@
         update('page', 1)
       },
     },
-    CrudPage: {
-      crud: {
-        resource: {
-          name: 'preview',
-          label: title,
-          searchable: false,
-          fields: columns,
-          api: {},
-        },
-        api: {},
-        getListFields: () => columns,
-        getFilterFields: () => [],
-        getDetailFields: () => columns.map(column => ({ id: column.key, label: column.label, type: 'text' })),
-        getEditFields: () => [],
-        getCreateFields: () => [],
-        toTableColumns: () => columns,
-        getDefaultValues: () => ({}),
-      },
-    },
-
   }
 
   const properties = $derived.by(() => {
@@ -300,16 +309,6 @@
       props.children = block
     if (mode === 'weekdays')
       props.isDateUnavailable = (date: ReturnType<typeof parseDate>) => isWeekend(date, 'en-US')
-    if (name === 'AiDocumentEditor' && values.editable) {
-      props.onpreviewinput = (event: Event) => {
-        report('onpreviewinput')
-        editor.onpreviewinput(event)
-      }
-      props.onpreviewblur = () => {
-        report('onpreviewblur')
-        editor.onpreviewblur()
-      }
-    }
     if (name === 'MessageBoxDialog') {
       props.item = {
         id: 'demo',
@@ -328,6 +327,10 @@
     }
     if (name === 'Popover')
       props.triggerContent = trigger
+    if (mode === 'footer')
+      Object.assign(props, { children: drawerContent, footer: drawerFooter })
+    if (mode === 'customFilter' && name !== 'CrudPage')
+      props.filterControl = customFilter
     if (name === 'PageLayout')
       Object.assign(props, { header: first, footer: last })
     if (name === 'MasterDetail')
@@ -445,6 +448,70 @@
   {/if}
 {/snippet}
 
+{#snippet drawerContent()}
+  <div class='space-y-4 text-sm leading-6'>
+    {#each [
+      m.ui_design(),
+      m.ui_release(),
+      m.ui_team(),
+    ] as heading, i (heading)}
+      <section>
+        <h4 class='mb-1 font-semibold'>{heading}</h4>
+        <p>{[
+          m.ui_design_text(),
+          m.ui_release_text(),
+          m.ui_team_text(),
+        ][i]}</p>
+      </section>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet drawerFooter()}
+  <Button variant='primary' onclick={() => handle('onclose')}>{m.ui_demo_close()}</Button>
+{/snippet}
+
+{#snippet customFilter({ field, controlId, value, setValue, defaultControl }: FilterControlContext)}
+  {#if (field.id === 'status' || field.id === 'service') && Array.isArray(field.options)}
+    {@const selected = Array.isArray(value)
+      ? value.map(String)
+      : []}
+    <div class='inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-base-content/15 bg-base-100 p-0.5'>
+      {#each field.options as option, i (option.value)}
+        {@const status = String(option.value)}
+        <button type='button' id={i === 0
+          ? controlId
+          : undefined} aria-label={status} aria-pressed={selected.includes(status)}
+                class='min-h-8 flex-1 whitespace-nowrap rounded-md px-2 text-[13px] text-base-content/75 hover:bg-base-200 aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary pointer-coarse:min-h-11'
+                onclick={() => setValue(selected.includes(status)
+                  ? selected.filter(item => item !== status)
+                  : [...selected, status])}>
+          {status}
+        </button>
+      {/each}
+    </div>
+  {:else}
+    {@render defaultControl()}
+  {/if}
+{/snippet}
+
+{#snippet memberCell(item: Record<string, unknown>, key: string)}
+  {#if key === 'status'}
+    <span class='inline-flex items-center gap-2'>
+      <span aria-hidden='true' class="size-1.5 rounded-full {item.status === statuses[0]
+        ? 'bg-success'
+        : item.status === statuses[1]
+        ? 'bg-warning'
+        : 'bg-base-content/35'}"></span>
+      {String(item.status)}
+    </span>
+  {:else}
+    <span class={key === 'name'
+      ? 'font-medium whitespace-nowrap'
+      : 'whitespace-nowrap text-base-content/70'}>{String(item[key] ?? '')}</span>
+  {/if}
+{/snippet}
+
 <div class='demo-host' data-preview={name} class:wide={[
   'SplitPane',
   'SettingsLayout',
@@ -467,7 +534,6 @@
   'Tabs',
   'Timeline',
   'Accordion',
-  'TreeView',
 ].includes(name)}
      onpointerdowncapture={() => report('pointerdown')} onkeydowncapture={() => report('keydown')}>
   {#if ('open' in values && !['AcpThought', 'Popover', 'AcpToolCard'].includes(name)) || guide || recovery || [
@@ -491,13 +557,76 @@
     {/await}
   {:else if name === 'SplitPane'}
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
+  {:else if name === 'CrudPage' && members}
+    <Demo {...properties} crud={members.crud} data={members.controller.data} nav={members.controller.nav}
+          tableCell={memberCell} filterControl={mode === 'customFilter'
+            ? customFilter
+            : undefined}
+          bind:filtersExpanded={() => values.filtersExpanded, expanded => update('filtersExpanded', expanded)} />
+  {:else if name === 'DataTable' && tasks}
+    <Demo {...properties} data={tasks.summary(values.data as { id: number, name: string }[])} onexpandedchange={(keys: (string | number)[]) => {
+      update('expandedKeys', keys)
+      report('onexpandedchange')
+    }}>
+      {#snippet rowDetail(item: { id: number, name: string })}
+        {@const id = item.id}
+        <h3 class='sr-only'>{m.ui_table_detail_title({ name: item.name })}</h3>
+        <DataTable keyField='id' density='compact' data={tasks.rows(id)} striped={false}
+                   columns={[
+                     {
+                       key: 'name',
+                       label: m.ui_tasks(),
+                     },
+                     {
+                       key: 'hours',
+                       label: m.ui_table_hours(),
+                       align: 'right',
+                       sortable: true,
+                     },
+                   ]}
+                   sortKey='hours' sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.sort(id, dir)}>
+          {#snippet actions(task)}
+            <Button size='sm' variant='ghost' class='font-medium text-primary' ariaLabel={task.completed
+              ? m.ui_table_undo()
+              : m.ui_table_done()} onclick={() => tasks.toggle(id, task.id)}>
+              <span class={task.completed ? 'icon-[tabler--rotate-2] size-4' : 'icon-[tabler--circle-check] size-4'} aria-hidden='true'></span>
+              <span class='task-label'>
+                {task.completed
+                  ? m.ui_table_undo()
+                  : m.ui_table_done()}
+              </span>
+            </Button>
+          {/snippet}
+        </DataTable>
+        <Pagination class='mt-2 px-3' size='sm' total={tasks.total} pageSize={tasks.pageSize} page={tasks.pages[id] ?? 1}
+                    showFirstLast={false} showPageInfo={false} onchange={page => tasks.pages[id] = page} />
+      {/snippet}
+    </Demo>
+  {:else if name === 'DataTable' && work}
+    <Demo {...properties} data={work.page(tablePage, tablePageSize)} loadAggregates={work.loadAggregates}
+          bind:density={() => values.density ?? 'normal', value => update('density', value)}
+          bind:selectionScope={() => values.selectionScope, value => update('selectionScope', value)} />
+    <Pagination class='px-4 py-3' size='sm' total={work.total} pageSize={tablePageSize} bind:page={tablePage}
+                showFirstLast={false} showPageInfo={mode === 'large'} showSizeChanger={mode === 'large'}
+                pageSizeOptions={[10, 25, 50, 100]} onpagesizechange={(size) => {
+                  tablePageSize = size
+                  tablePage = 1
+                }} />
+  {:else if name === 'TreeView'}
+    <Demo {...properties} bind:expanded={() => values.expanded, value => update('expanded', value)}
+          bind:query={() => values.query ?? '', value => update('query', value)} />
+  {:else if name === 'AiDocumentEditor' && values.editable}
+    <Demo {...properties} bind:content={() => values.content, value => update('content', value)}
+          onpreviewinput={() => report('onpreviewinput')} onpreviewblur={() => report('onpreviewblur')} />
   {:else if name === 'Progress'}
     <CredentialProgressExample {properties} {report} />
+  {:else if name === 'CrudFilterBar'}
+    <Demo {...properties} bind:filterValues={() => values.filterValues, value => update('filterValues', value)}
+          bind:expanded={() => values.expanded, expanded => update('expanded', expanded)} />
   {:else if name === 'TableToolbar'}
     <CredentialTableExample {properties} {report} {update} />
   {:else if name !== 'MessageBoxDialog' || visible}
     <Demo {...properties} />
-    {#if unsupported}<p class='mt-2 text-sm text-warning' role='status'>{m.ui_document_unsupported()}</p>{/if}
   {/if}
 </div>
 
@@ -507,6 +636,38 @@
   [data-preview$='Form'], [data-preview='FormLayout'], [data-preview='UserProfile'], [data-preview='Skeleton'] { width: min(100%, 26rem); }
   [data-preview='BottomNav'], [data-preview='AppBar'] { transform: translateZ(0); min-height: 6rem; width: 100%; }
   [data-preview='AuthPanel'] { width: min(100%, 24rem); }
+  [data-preview='Input'], [data-preview='BareInput'], [data-preview='Textarea'],
+  [data-preview='PasswordInput'], [data-preview='EncryptedInput'], [data-preview='Combobox'],
+  [data-preview='Select'], [data-preview='DatePicker'] { width: min(100%, 22rem); }
+  [data-preview='CronExpressionBuilder'], [data-preview='ScheduleInput'] { width: min(100%, 32rem); }
+  [data-preview='Breadcrumb'] :global(.breadcrumbs > ul) {
+    flex-wrap: wrap;
+    gap: .5rem 0;
+    white-space: normal;
+    padding-inline: 0;
+  }
+  [data-preview='Tabs'] :global([role='tablist']) { flex-wrap: wrap; }
+  [data-preview='Tabs'] :global([role='tab']) { flex: 1 1 0; padding-inline: .375rem; min-width: 0; height: auto; min-height: 2.75rem; overflow-wrap: anywhere; text-align: center; }
+  @container (max-width: 20rem) {
+    .task-label { display: none; }
+  }
+  [data-preview='CrudPage'] {
+    background: var(--color-base-100);
+    padding: clamp(.75rem, 1.7vw, 1.5rem);
+  }
+  [data-preview='DataTable'] {
+    background: var(--color-base-100);
+    padding-block: .75rem;
+  }
+  [data-preview='TreeView'] {
+    width: min(100%, 28rem);
+    padding: clamp(.75rem, 2vw, 1.25rem);
+    background: var(--color-base-100);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    border-radius: var(--radius-box);
+    box-shadow: var(--shadow-soft);
+  }
+  [data-preview='AiDocumentEditor'] { height: clamp(24rem, 60svh, 35rem); }
   [data-preview='Alert'], [data-preview='FileList'], [data-preview='FileUpload'],
   [data-preview='TagInput'], [data-preview='Range'] { width: min(100%, 26rem); }
   [data-preview='Steps'] { width: min(100%, 42rem); }

@@ -4,8 +4,10 @@ import * as m from '#lib/paraglide/messages.js'
 import artifactSource from './artifact-example.ts?raw'
 import { demoConfig } from './auth-demo.js'
 import projectSource from './code-project.ts?raw'
-import documentSource from './document-example.ts?raw'
-import { fileLimits, guideOptions, sampleDocuments, usesHostAction } from './scenarios.js'
+import memberSource from './crud-example.ts?raw'
+import { fileLimits, guideOptions, memberLabels, sampleDocuments, taskLabels, usesHostAction } from './scenarios.js'
+import taskSource from './table-example.svelte.ts?raw'
+import reportSource from './table-report.ts?raw'
 
 export type Values = Record<string, unknown>
 
@@ -138,7 +140,16 @@ export function exampleValues(name: string): Values {
     },
     TreeView: {
       nodes: [
-        { id: 'root', label: title, children: items },
+        {
+          id: 'root',
+          label: title,
+          icon: 'icon-[tabler--folder] text-primary',
+          children: [
+            { ...items[0], icon: 'icon-[tabler--palette]' },
+            { ...items[1], icon: 'icon-[tabler--list-check]' },
+            { ...items[2], icon: 'icon-[tabler--file-text]' },
+          ],
+        },
       ],
       searchable: true,
       expanded: ['root'],
@@ -543,6 +554,12 @@ export function exampleValues(name: string): Values {
       trendTone: 'success',
     },
     CrudPage: {
+      title: m.ui_members(),
+      description: m.ui_crud_subtitle(),
+      filtersExpanded: false,
+      showCreate: true,
+      showEdit: true,
+      showDelete: true,
       selectedKeys: [],
       detailColumns: ['name', 'status'],
       sortableColumns: [
@@ -552,17 +569,13 @@ export function exampleValues(name: string): Values {
         },
       ],
       pagination: {
+        showFirstLast: false,
+        showJumper: false,
         showTotal: true,
         showSizeChanger: true,
         pageSizeOptions: [10, 20, 50],
       },
-      form: { variant: 'drawer', columns: 1 },
-      data: {
-        items: data,
-        total: data.length,
-        page: 1,
-        pageSize: 10,
-      },
+      form: { variant: 'drawer', columns: 1, errorDisplay: 'inline' },
     },
     CrudFilterBar: {
       searchable: true,
@@ -675,7 +688,7 @@ export function exampleValues(name: string): Values {
 }
 
 /** 只开放展示用数据，导航地址、宿主节点、权限开关与持久化键不可从预览注入。 */
-export function editable(fields: UiField[], values: Values) {
+export function editable(fields: UiField[], values: Values, name?: string) {
   const controls: UiField[] = []
   for (const field of fields) {
     if (['snippet', 'event'].includes(field.kind)
@@ -723,6 +736,9 @@ export function editable(fields: UiField[], values: Values) {
     ].includes(field.name)) {
       return 0
     }
+    // 文档源码和可视编辑联动，紧跟编辑选项展示。
+    if (name === 'AiDocumentEditor' && field.name === 'content')
+      return 0.5
     if (field.name === 'content' || (field.kind === 'object' && typeof values[field.name] === 'object'))
       return 2
     return 1
@@ -845,8 +861,43 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   import { Button, ${name}, ui } from '@h-ai/ui'
 </script>
 
-<${name} />
+<${name}${name === 'ToastContainer' && values.position
+  ? ` position={${literal(values.position)}}`
+  : ''} />
 <Button onclick={() => { void ui.${method}(${literal(content)}) }}>{${literal(m.ui_open())}}</Button>`
+  }
+  if (name === 'Drawer' && mode === 'footer') {
+    const sections = [
+      [
+        m.ui_design(),
+        m.ui_design_text(),
+      ],
+      [
+        m.ui_release(),
+        m.ui_release_text(),
+      ],
+      [
+        m.ui_team(),
+        m.ui_team_text(),
+      ],
+    ]
+    return `<script lang="ts">
+  import { Button, Drawer } from '@h-ai/ui'
+  let open = $state(${Boolean(values.open)})
+  const sections = ${literal(sections)}
+</script>
+
+<Button onclick={() => open = true}>{${literal(m.ui_open())}}</Button>
+<Drawer bind:open {...${literal(Object.fromEntries(Object.entries(values).filter(([key]) => key !== 'open')))}}>
+  <div class="space-y-4 text-sm leading-6">
+    {#each sections as [heading, text]}
+      <section><h4 class="mb-1 font-semibold">{heading}</h4><p>{text}</p></section>
+    {/each}
+  </div>
+  {#snippet footer()}
+    <Button variant="primary" onclick={() => open = false}>{${literal(m.ui_demo_close())}}</Button>
+  {/snippet}
+</Drawer>`
   }
   if (name === 'SessionRecoveryDialog') {
     return `<script lang="ts">
@@ -881,8 +932,118 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   const script = [`  import { ${name} } from '${source}'`]
   const handled = new Set<string>()
   const include = (raw: string) => script.push(raw.trim().replace('export function ', 'function ').replace(/^/gm, '  '))
+  if (name === 'CrudPage') {
+    script.push('  import { ui } from \'@h-ai/ui\'')
+    include(memberSource)
+    script.push(`  const { crud, controller } = createMemberList(ui, ${literal(memberLabels())}, ${mode === 'minimal'}, ${mode === 'timestamps'})`)
+    attrs.push('{crud}', 'nav={controller.nav}', 'data={controller.data}')
+    script.push(`  const statuses = ${literal(memberLabels().statuses)}`)
+    snippets.push(`  {#snippet tableCell(item, key)}
+    {#if key === 'status'}
+      <span class='inline-flex items-center gap-2'>
+        <span aria-hidden='true' class="size-1.5 rounded-full {item.status === statuses[0] ? 'bg-success' : item.status === statuses[1] ? 'bg-warning' : 'bg-base-content/35'}"></span>
+        {String(item.status)}
+      </span>
+    {:else}
+      <span class={key === 'name' ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap text-base-content/70'}>{String(item[key] ?? '')}</span>
+    {/if}
+  {/snippet}`)
+    handled.add('filterControl')
+    handled.add('tableCell')
+    handled.add('crud')
+    handled.add('data')
+  }
+  if (mode === 'customFilter') {
+    snippets.push(`  {#snippet filterControl({ field, controlId, value, setValue, defaultControl })}
+    {#if (field.id === 'status' || field.id === 'service') && Array.isArray(field.options)}
+      {@const selected = Array.isArray(value) ? value.map(String) : []}
+      <div class='inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-base-content/15 bg-base-100 p-0.5'>
+        {#each field.options as option, i (option.value)}
+          {@const status = String(option.value)}
+          <button type='button' id={i === 0 ? controlId : undefined} aria-label={status} aria-pressed={selected.includes(status)}
+                  class='min-h-8 flex-1 whitespace-nowrap rounded-md px-2 text-[13px] text-base-content/75 hover:bg-base-200 aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary pointer-coarse:min-h-11'
+                  onclick={() => setValue(selected.includes(status) ? selected.filter(item => item !== status) : [...selected, status])}>
+            {status}
+          </button>
+        {/each}
+      </div>
+    {:else}
+      {@render defaultControl()}
+    {/if}
+  {/snippet}`)
+  }
+  if (name === 'TableToolbar' || name === 'CrudFilterBar') {
+    script.push(`  let filterValues = $state<Record<string, unknown>>(${literal(values.filterValues ?? {})})`)
+    attrs.push('bind:filterValues')
+    handled.add('filterValues')
+    handled.add('filterControl')
+  }
+  if (name === 'DataTable' && mode === 'details') {
+    script.push('  import { Pagination, Button } from \'@h-ai/ui\'')
+    include(taskSource)
+    handled.add('data')
+    attrs.push(`data={tasks.summary(${literal(values.data)})}`)
+    script.push(`  const tasks = createTaskTables(${literal(taskLabels())})`)
+    snippets.push(`  {#snippet rowDetail(item)}
+    {@const id = item.id}
+    <h3 class="sr-only">{item.name}</h3>
+    <DataTable keyField="id" density="compact" data={tasks.rows(id)} striped={false}
+      columns={[{ key: 'name', label: ${literal(m.ui_tasks())} }, { key: 'hours', label: ${literal(m.ui_table_hours())}, align: 'right', sortable: true }]}
+      sortKey="hours" sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.sort(id, dir)}>
+      {#snippet actions(task)}
+        <Button size="sm" variant="ghost" onclick={() => tasks.toggle(id, task.id)}>
+          {task.completed ? ${literal(m.ui_table_undo())} : ${literal(m.ui_table_done())}}
+        </Button>
+      {/snippet}
+    </DataTable>
+    <Pagination size="sm" total={tasks.total} pageSize={tasks.pageSize} page={tasks.pages[id] ?? 1}
+      showFirstLast={false} showPageInfo={false} onchange={page => tasks.pages[id] = page} />
+  {/snippet}`)
+  }
+  if (name === 'DataTable' && (mode === 'pages' || mode === 'large')) {
+    script.push('  import { Pagination } from \'@h-ai/ui\'')
+    include(reportSource)
+    script.push(`  const work = createWorkReport(${mode === 'large'
+      ? 10000
+      : 6})`, '  let page = $state(1)', `  let selectionScope = $state<'page' | 'all'>(${literal(values.selectionScope)})`)
+    if (mode === 'large')
+      script.push('  let size = $state(25)')
+    else
+      script.push('  const size = 3')
+    attrs.push('data={work.page(page, size)}', 'loadAggregates={work.loadAggregates}', 'bind:selectionScope')
+    for (const key of [
+      'data',
+      'selectedKeys',
+      'selectionScope',
+      'loadAggregates',
+    ])
+      handled.add(key)
+    if (values.selection) {
+      script.push(`  let selectedKeys = $state<(string | number)[]>(${literal(values.selectedKeys)})`)
+      attrs.push('bind:selectedKeys')
+    }
+  }
   if (name === 'GuideHost') {
-    script.push('  import { ui } from \'@h-ai/ui\'', `  const guide = ui.createGuide(${literal(guideOptions(mode))})`)
+    script.push('  import { ui } from \'@h-ai/ui\'')
+    if (mode === 'accountProgress') {
+      script.push(`  import type { GuideProgress } from '@h-ai/ui'
+  const records = new Map<string, GuideProgress>()
+  const guide = ui.createGuide({
+    ...${literal(guideOptions(mode))},
+    persistence: 'memory',
+    async loadProgress({ scope, tourId }) {
+      return records.get(JSON.stringify([scope, tourId])) ?? null
+    },
+    onProgressChange({ scope, tourId, progress }) {
+      const key = JSON.stringify([scope, tourId])
+      if (progress) records.set(key, progress)
+      else records.delete(key)
+    },
+  })`)
+    }
+    else {
+      script.push(`  const guide = ui.createGuide(${literal(guideOptions(mode))})`)
+    }
     attrs.push('{guide}')
     handled.add('guide')
   }
@@ -912,9 +1073,8 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     handled.add('onread')
   }
   if (name === 'AiDocumentEditor' && values.editable) {
-    include(documentSource)
-    script.push(`  let content = $state(${literal(values.content)})`, '  let unsupported = $state(false)', '  const { onpreviewinput, onpreviewblur } = documentInput(text => content = text, value => unsupported = value)')
-    attrs.push('{content}', '{onpreviewinput}', '{onpreviewblur}')
+    script.push(`  let content = $state(${literal(values.content)})`)
+    attrs.push('bind:content')
     handled.add('content')
   }
   if (name === 'AiTableEditor' || name === 'AiMindMapEditor' || name === 'AcpConfigOptions') {
@@ -1040,12 +1200,14 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
   const body = snippets.length
     ? `>\n${snippets.join('\n')}\n</${name}>`
     : ' />'
-  const after = name === 'HelpCenter' && values.tours
-    ? '\n<GuideHost {guide} />'
-    : name === 'GuideHost'
-      ? `\n<button type="button" data-guide="ui-help" onclick={() => guide.openHelp()}>{${literal(m.ui_open())}}</button>`
-      : name === 'AiDocumentEditor' && values.editable
-        ? `\n{#if unsupported}<p role="status">{${literal(m.ui_document_unsupported())}}</p>{/if}`
-        : ''
+  const after = name === 'DataTable' && mode === 'pages'
+    ? '\n<Pagination total={work.total} pageSize={size} size="sm" bind:page showFirstLast={false} showPageInfo={false} />'
+    : name === 'DataTable' && mode === 'large'
+      ? '\n<Pagination total={work.total} pageSize={size} size="sm" bind:page showFirstLast={false} showSizeChanger pageSizeOptions={[10, 25, 50, 100]} onpagesizechange={value => { size = value; page = 1 }} />'
+      : name === 'HelpCenter' && values.tours
+        ? '\n<GuideHost {guide} />'
+        : name === 'GuideHost'
+          ? `\n<button type="button" data-guide="ui-help" onclick={() => guide.openHelp()}>{${literal(m.ui_open())}}</button>`
+          : ''
   return `<script lang="ts">\n${script.join('\n')}\n</script>\n\n${opening}${body}${after}`
 }

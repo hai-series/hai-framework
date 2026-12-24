@@ -31,24 +31,34 @@
   const pageSize = 2
   let page = $state(1)
   const filterValues = $derived(properties.filterValues as Values)
+  function selectedServices() {
+    const value = filterValues.service
+    return Array.isArray(value)
+      ? value.map(String)
+      : value
+      ? [
+        String(value),
+      ]
+      : []
+  }
   let applied = $state({
     keyword: '',
-    service: untrack(() => String(filterValues.service ?? '')),
+    services: untrack(selectedServices),
   })
   const matches = $derived(records.filter((row) => {
-    const serviceMatches = !applied.service || row.service === applied.service
+    const serviceMatches = !applied.services.length || applied.services.includes(row.service)
     return serviceMatches && row.id.includes(applied.keyword)
   }))
   function search(keyword: string) {
     applied = {
       keyword: keyword.trim().toLowerCase(),
-      service: String(filterValues.service ?? ''),
+      services: selectedServices(),
     }
     page = 1
     report('onsearch')
   }
   function reset() {
-    applied = { keyword: '', service: '' }
+    applied = { keyword: '', services: [] }
     page = 1
     report('onclearfilters')
   }

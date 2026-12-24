@@ -909,6 +909,20 @@ body:has(.home-shell) .header-inner {
     justify-content: flex-start;
   }
 }
+@media (min-width: 901px) and (max-width: 64rem) {
+  .header-inner,
+  body:has(.home-shell) .header-inner {
+    padding-inline: 1rem;
+    gap: .75rem;
+  }
+  .main-nav { gap: .75rem; }
+  .header-actions { gap: .25rem; }
+}
+@media (max-width: 64rem) {
+  .search-trigger span:last-child {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   :root {
     scroll-padding-top: 7.5rem;
@@ -923,9 +937,6 @@ body:has(.home-shell) .header-inner {
     gap: 0.45rem 0.8rem;
     width: 100%;
     justify-content: center;
-  }
-  .search-trigger span:last-child {
-    display: none;
   }
   .home-hero,
   .feature-story,
