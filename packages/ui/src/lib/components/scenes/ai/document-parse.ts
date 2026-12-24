@@ -177,8 +177,12 @@ function readHtmlTokenSource(token: Tokens.HTML | Tokens.Tag): string {
  *
  * marked 在流式半截内容里也会把未闭合 fence 识别成 code token；如果此时提前
  * 调用 Mermaid，会把临时语法错误渲染成错误 SVG 并残留在界面上。
+ * @example 模块内部上下文
+ * ```ts
+ * const closed = isClosedFencedCodeBlock({ type: 'code', raw: '~~~ts\n42\n~~~', lang: 'ts', text: '42' })
+ * ```
  */
-function isClosedFencedCodeBlock(token: Tokens.Code): boolean {
+export function isClosedFencedCodeBlock(token: Tokens.Code): boolean {
   const firstLineEnd = token.raw.indexOf('\n')
   const firstLine = firstLineEnd === -1
     ? token.raw
@@ -247,9 +251,13 @@ function createHeadingId(state: MarkdownRenderState, text: string): string {
 }
 
 /**
- * 为目录条目添加 1、1.1 等层级编号。
+ * 为渲染和编辑中的目录条目添加 1、1.1 等层级编号。
+ * @example 模块内部上下文
+ * ```ts
+ * const outline = createNumberedOutline([{ level: 1, id: 'title', text: '标题' }])
+ * ```
  */
-function createNumberedOutline(
+export function createNumberedOutline(
   outline: Array<Omit<MarkdownOutlineItem, 'numberedTitle'>>,
 ): MarkdownOutlineItem[] {
   // counters track the current numbering state per heading depth.

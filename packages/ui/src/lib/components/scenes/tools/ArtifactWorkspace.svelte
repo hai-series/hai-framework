@@ -13,7 +13,6 @@
 -->
 <script lang='ts'>
   import type { MarkdownRewriteRequest } from '../ai/document-types.js'
-  import type { MarkdownEditSession } from './artifact-markdown.js'
   import type { ArtifactCreateRequest, ArtifactDocument, ArtifactSummary, ArtifactWorkspaceProps } from './workspace-types.js'
   import { onDestroy, untrack } from 'svelte'
   import { writeTextToClipboard } from '../../../internal/browser-safety.js'
@@ -23,10 +22,10 @@
   import Confirm from '../../compounds/Confirm.svelte'
   import Button from '../../primitives/Button.svelte'
   import AiDocumentEditor from '../ai/AiDocumentEditor.svelte'
+  import { readMarkdownSelection } from '../ai/document-edit.js'
   import AiTableEditor from '../ai/table/AiTableEditor.svelte'
   import Chart from '../charts/Chart.svelte'
   import { artifactMediaUrl, newArtifactContent, readArtifactChart, readArtifactTable } from './artifact-data.js'
-  import { captureMarkdownEdit, readMarkdownSelection } from './artifact-markdown.js'
   import { prepareHtmlPreview } from './artifact-preview.js'
 
   const { artifacts, selectedId, onread, oncreate, onsave, onhistory, onrewrite, onselect, onerror, onleaveguard, class: className, ...rest }: ArtifactWorkspaceProps = $props()
@@ -34,7 +33,6 @@
   let loaded = $state<ArtifactDocument>()
   let activeId = $state('')
   let draft = $state('')
-  let renderedContent = $state('')
   let mode = $state<'preview' | 'source'>('preview')
   let busy = $state(false)
   let saving = $state(false)
@@ -54,14 +52,12 @@
   let sourceSelection = $state('')
   let previewHost = $state<HTMLElement | null>(null)
   let tableEditor = $state<ReturnType<typeof AiTableEditor>>()
-  let visualEditable = $state(false)
   let confirmDiscard = $state(false)
   let nextSelection: { id: string, version?: number } | undefined
   let leaveDecision: Promise<boolean> | undefined
   let leaveResolve: ((allowed: boolean) => void) | undefined
   let request: AbortController | undefined
   let action: AbortController | undefined
-  let editing: MarkdownEditSession | undefined
   let epoch = $state(0)
   const dirty = $derived(!!loaded && draft !== (loaded.content ?? ''))
   const canEdit = $derived(!!loaded?.editable && !!onsave && !historical && !creating && ['markdown', 'html', 'table', 'chart'].includes(loaded.kind))
@@ -95,7 +91,6 @@
   function accept(document: ArtifactDocument) {
     loaded = document
     draft = document.content ?? ''
-    renderedContent = draft
     conflict = undefined
     proposal = undefined
     history = []
@@ -172,7 +167,6 @@
       // 用户已确认丢弃，随后原生提交或导航不应重复弹出硬离开提示。
       if (loaded) {
         draft = loaded.content ?? ''
-        renderedContent = draft
         structureChanged = false
         epoch++
       }
@@ -208,23 +202,10 @@
       untrack(() => select(id))
   })
 
-  $effect(() => {
-    const host = previewHost
-    const source = renderedContent
-    if (host && loaded?.kind === 'markdown' && mode === 'preview') {
-      editing = untrack(() => captureMarkdownEdit(source, host))
-      visualEditable = editing.enabled
-    }
-  })
-
   function readVisual() {
-    if (!editing)
-      return
-    const result = editing.read()
-    structureChanged = !result.success
-    if (result.success)
-      draft = result.content
-    else notifyWarning(uiM('artifact_structure_changed'))
+    structureChanged = previewHost?.getAttribute('aria-invalid') === 'true'
+    if (structureChanged)
+      notifyWarning(uiM('artifact_structure_changed'))
   }
 
   function changeMode(next: 'preview' | 'source') {
@@ -233,7 +214,6 @@
       notifyWarning(uiM('artifact_structure_changed'))
       return
     }
-    renderedContent = draft
     sourceSelection = ''
     mode = next
     epoch++
@@ -359,7 +339,6 @@
     const accepted = await load(id)
     if (accepted && !accepted.aborted) {
       draft = source
-      renderedContent = source
       epoch++
     }
   }
@@ -513,7 +492,6 @@
               return
             draft = proposal.content
             sourceSelection = ''
-            renderedContent = draft
             proposal = undefined
             epoch++
           }}>{uiM('artifact_apply')}</Button>
@@ -531,8 +509,8 @@
     {:else if loaded.kind === 'markdown'}
       <p class='text-xs text-base-content/60'>{uiM('artifact_markdown_hint')}</p>
       {#key epoch}
-        <AiDocumentEditor content={renderedContent} title={loaded.title} sourceKind='document' showOutline initialOutlineCollapsed showToolbar
-                          editable={canEdit && visualEditable && !saving && !rewriting} bind:previewHost onpreviewinput={readVisual}
+        <AiDocumentEditor bind:content={draft} title={loaded.title} sourceKind='document' showOutline initialOutlineCollapsed showToolbar
+                          editable={canEdit && !saving && !rewriting} bind:previewHost onpreviewinput={readVisual}
                           onrewrite={onrewrite && canEdit
                             ? rewrite
                             : undefined} {rewriteActions} rewritePending={rewriting}

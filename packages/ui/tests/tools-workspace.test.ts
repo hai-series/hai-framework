@@ -1,8 +1,9 @@
-import { ui } from '@h-ai/ui'
 // @vitest-environment jsdom
+import type { DocumentFenceValue } from '../src/lib/components/scenes/ai/document-edit.js'
+import { ui } from '@h-ai/ui'
 import { describe, expect, it } from 'vitest'
+import { captureMarkdownEdit } from '../src/lib/components/scenes/ai/document-edit.js'
 import { readArtifactTable } from '../src/lib/components/scenes/tools/artifact-data.js'
-import { captureMarkdownEdit } from '../src/lib/components/scenes/tools/artifact-markdown.js'
 import { prepareHtmlPreview } from '../src/lib/components/scenes/tools/artifact-preview.js'
 import { buildToolInput, describeToolFields, toolResourceOptions } from '../src/lib/components/scenes/tools/tool-form.js'
 
@@ -211,4 +212,70 @@ describe('工具参数表单', () => {
     }).success).toBe(false)
     expect(buildToolInput(schema, { ids: 'a,b,c' }).success).toBe(false)
   })
+})
+
+describe('可视编辑新增的 Markdown 结构', () => {
+  it('表格中的链接仍可编辑，嵌套列表和多段引用保持原样', () => {
+    const markdown = '| [Docs](<https://example.com/>) |\n| --- |\n| 1 < 2 |\n\n- first\n  - nested\n\n> before\n>\n> after'
+    const host = document.createElement('article')
+    host.innerHTML = ui.renderMarkdownDocument(markdown).blocks.filter(block => block.kind === 'html').map(block => block.html).join('')
+    const session = captureMarkdownEdit(markdown, host)
+    expect(session.enabled).toBe(true)
+    expect(host.querySelector('ul')?.getAttribute('contenteditable')).toBe('false')
+    expect(host.querySelector('blockquote')?.getAttribute('contenteditable')).toBe('false')
+    host.querySelector('td')!.textContent = 'updated'
+    expect(session.read()).toEqual({
+      success: true,
+      content: markdown.replace('1 < 2', 'updated'),
+    })
+  })
+
+  it('回写标题、格式、列表、引用和表格，保留未编辑的源码与 CRLF', () => {
+    const code = '\x60\x60\x60txt\r\nunchanged\r\n\x60\x60\x60\r\n'
+    const content = `Start\r\n\r\n| Left | Right |\r\n| :--- | ---: |\r\n| A | B |\r\n\r\n${code}`
+    const host = document.createElement('article')
+    host.innerHTML = ui.renderMarkdownDocument(content).blocks.filter(block => block.kind === 'html').map(block => block.html).join('')
+    const editing = captureMarkdownEdit(content, host)
+    host.querySelector('p')!.insertAdjacentHTML('afterend', '<h2>Next</h2><p><strong>Bold</strong> <em>Text</em></p><ul><li>One</li></ul><blockquote>Quote</blockquote>')
+    const row = host.querySelector('tbody')!.insertRow()
+    row.insertCell().textContent = 'A|B'
+    row.insertCell().textContent = 'Text'
+    const result = editing.read()
+    expect(result.success).toBe(true)
+    if (!result.success)
+      return
+    expect(result.content).toContain('## Next\r\n\r\n**Bold** *Text*')
+    expect(result.content).toContain('- One\r\n\r\n> Quote')
+    expect(result.content).toContain('| A\\|B | Text |')
+    expect(result.content.endsWith(code)).toBe(true)
+    const restored = document.createElement('article')
+    restored.innerHTML = ui.renderMarkdownDocument(result.content).blocks.filter(block => block.kind === 'html').map(block => block.html).join('')
+    expect(restored.querySelectorAll('tr')).toHaveLength(3)
+    expect(restored.querySelector('tr:last-child td')?.textContent).toBe('A|B')
+    expect(restored.querySelectorAll('th')[1]?.style.textAlign).toBe('right')
+    host.querySelector('.hai-md-code-block')!.remove()
+    expect(editing.read().success).toBe(false)
+  })
+})
+
+it('编辑独立围栏时按需增加围栏长度，保留相邻代码、Mermaid 和 CRLF', () => {
+  const content = '~~~ts\r\nconst n = 1\r\n~~~\r\n\r\n```mermaid\r\nflowchart LR\r\nA-->B\r\n```\r\n'
+  const host = document.createElement('article')
+  host.innerHTML = ui.renderMarkdownDocument(content).blocks.map(block => block.kind === 'html'
+    ? block.html
+    : '<div class="hai-md-mermaid"></div>').join('')
+  const fences = new Map<HTMLElement, DocumentFenceValue>()
+  const session = captureMarkdownEdit(content, host, fences)
+  expect(fences.size).toBe(2)
+  expect(session.read()).toEqual({ success: true, content })
+  const [first, second] = fences.values()
+  first!.code = '~~~\nx'
+  first!.language = 'markdown'
+  expect(session.read()).toEqual({
+    success: true,
+    content: content.replace('~~~ts\r\nconst n = 1\r\n~~~', '~~~~markdown\r\n~~~\r\nx\r\n~~~~'),
+  })
+  second!.code = 'flowchart TD\nB-->C'
+  const result = session.read()
+  expect(result.success && result.content).toContain('flowchart TD\r\nB-->C')
 })

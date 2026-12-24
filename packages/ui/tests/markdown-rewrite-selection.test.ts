@@ -4,7 +4,7 @@ import { ui } from '@h-ai/ui'
 import { flushSync, mount, unmount } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
 import AiDocumentEditor from '../src/lib/components/scenes/ai/AiDocumentEditor.svelte'
-import { readMarkdownSelection } from '../src/lib/components/scenes/tools/artifact-markdown.js'
+import { readMarkdownSelection } from '../src/lib/components/scenes/ai/document-edit.js'
 
 function render(content: string) {
   const host = document.createElement('article')
@@ -143,5 +143,38 @@ it.each([undefined, '查看记录'])('文档工具栏显示辅助信息，历史
   }
   finally {
     await unmount(component)
+  }
+})
+
+it('可视编辑在输入法确认后转换标题和行内格式，更新大纲且不重建正在编辑的正文', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const onpreviewinput = vi.fn()
+  const component = mount(AiDocumentEditor, {
+    target,
+    props: { content: 'Start', editable: true, onpreviewinput },
+  })
+  try {
+    flushSync()
+    const host = target.querySelector('article')!
+    const block = host.querySelector('p')!
+    block.textContent = '## 周报'
+    window.getSelection()!.collapse(block.firstChild, 5)
+    flushSync(() => host.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true })))
+    expect(host.querySelector('h2')).toBeNull()
+    flushSync(() => host.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })))
+    expect(host.querySelector('h2')?.textContent).toBe('周报')
+    expect(target.querySelector('aside')?.textContent).toContain('周报')
+    const text = host.appendChild(document.createElement('p'))
+    text.textContent = '**进度**'
+    window.getSelection()!.collapse(text.firstChild, 6)
+    flushSync(() => host.dispatchEvent(new InputEvent('input', { bubbles: true })))
+    expect(text.querySelector('strong')?.textContent).toBe('进度')
+    expect(onpreviewinput).toHaveBeenCalledTimes(2)
+    expect(host).toBe(target.querySelector('article'))
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+    window.getSelection()?.removeAllRanges()
   }
 })

@@ -3,8 +3,8 @@
   =============================================================================
   @h-ai/ui - AiDocumentEditor 组件
   =============================================================================
-  通用 Markdown 渲染器，支持两种模式：
-  - document：带目录、工具栏、代码运行预览的文档面板
+  文档和 Markdown 默认只读。设置 editable 可编辑标题、段落、表格、代码块和 Mermaid 图源，bind:content 同步草稿。
+  - document / markdown：带目录、工具栏、代码运行预览的文档面板
   - code: 仅渲染代码块，适用于 AI 代码产物的展示和交互。
 
   适用于 AI 输出显示、文档预览、代码说明面板等场景。
@@ -33,6 +33,7 @@
     MarkdownCodeRunResult,
     MarkdownColorFormatRequest,
     MarkdownInlineFormatKind,
+    MarkdownOutlineItem,
     MarkdownRewriteAction,
     MarkdownSelectionSnapshot,
     MarkdownTextAlignKind,
@@ -48,9 +49,10 @@
     resolvePreviewSandbox,
   } from './code-preview.js'
   import { resolveDocumentMarkdownContent } from './document-download.js'
-  import { renderMarkdownDocument } from './document-parse.js'
+  import { createNumberedOutline, renderMarkdownDocument } from './document-parse.js'
   import { documentRenderPool, useDocumentRenderWorker } from './document-render-pool.js'
   import { resolveMarkdownSourceRange } from './document-source-range.js'
+  import DocumentToolbar from './DocumentToolbar.svelte'
   import { parseMarkdown } from './markdown-parse.js'
   import {
     createMermaidSourceSignature,
@@ -333,7 +335,7 @@
     // 暴露给外层的正文容器引用，contenteditable 时用于读取 DOM。
     previewHost = $bindable<HTMLElement | null>(null),
     // 文档原始 Markdown 内容。
-    content = '',
+    content = $bindable(''),
     // 文档标题展示文案。
     title = '',
     // 内容来源类型，决定 document/code 渲染分支。
@@ -368,7 +370,7 @@
     // 是否显示顶部工具栏。
     showToolbar = true,
     // 目录面板初始是否折叠。
-    initialOutlineCollapsed = false,
+    initialOutlineCollapsed,
     // 是否处于改写中状态。
     rewritePending = false,
     // 改写动作列表。
@@ -507,18 +509,13 @@
   // 鼠标从正文移动到悬停浮层时给一小段缓冲，避免浮层闪烁。
   let hoveredLinkHideTimer: number | undefined
 
-  // code 类型产物通常只有裸代码文本，这里统一包成 fenced block 进入同一条渲染链路。
-  const documentContent = $derived(
-    resolveDocumentMarkdownContent(content, sourceKind, codeLanguage),
-  )
   // 渲染结果同时提供 HTML、目录和代码块元数据，供顶部目录与代码预览共用。
   const codePreviewToggleEnabled = $derived(
     showCodePreviewToggle && sourceKind === 'code',
   )
   // hint 文案统一做 trim，避免只传空格时仍把占位区域撑开。
   const normalizedCodePreviewHint = $derived(codePreviewHint.trim())
-  const renderJob = $derived({
-    content: documentContent,
+  const renderSettings = $derived({
     locale: getUILocale(),
     options: {
       enableHighlight,
@@ -532,7 +529,61 @@
       allowHtmlTags,
       remoteImages,
     },
-  } satisfies DocumentRenderJob)
+  })
+  const settingsKey = $derived(JSON.stringify(renderSettings))
+
+  // 本地编辑不重建正文。只有外部换稿、撤销和重做才重新解析，以保留选区、输入法和滚动位置。
+  const writing = $derived(editable && sourceKind !== 'code')
+  let draft = $state.raw<{ base: string, value: string, settings: string, outline: MarkdownOutlineItem[] }>()
+  let revision = $state(0)
+  let headingSequence = 0
+  const currentDraft = $derived(writing && draft?.value === content && draft.settings === settingsKey
+    ? draft
+    : undefined)
+  // 退出编辑、切换文档或渲染选项时，旧 DOM 对应的快照不再可用。
+  $effect.pre(() => {
+    if (draft && !currentDraft)
+      draft = undefined
+  })
+  // code 类型产物通常只有裸代码文本，这里统一包成 fenced block 进入同一条渲染链路。
+  const documentContent = $derived(
+    resolveDocumentMarkdownContent(currentDraft?.base ?? content, sourceKind, codeLanguage),
+  )
+  function commitDocument(value: string) {
+    if (!previewHost)
+      return
+    const headings = [
+      ...previewHost.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6'),
+    ]
+      .filter(el => !el.closest('.hai-md-code-block,[data-document-fence]'))
+      .map((el) => {
+        if (!el.dataset.headingId) {
+          const id = `hai-edit-heading-${++headingSequence}`
+          el.dataset.headingId = id
+          el.id = id
+        }
+        return {
+          id: el.dataset.headingId,
+          text: el.textContent?.replaceAll('\u200B', '').trim() ?? '',
+          level: Number(el.tagName[1]),
+        }
+      })
+    draft = {
+      base: documentContent,
+      settings: settingsKey,
+      value,
+      outline: createNumberedOutline(headings),
+    }
+    content = value
+  }
+
+  function restoreDocument(value: string) {
+    draft = undefined
+    content = value
+    revision++
+  }
+
+  const renderJob = $derived({ ...renderSettings, content: documentContent } satisfies DocumentRenderJob)
   let useBackgroundRender = $state(false)
   let lastRender = $state.raw<{ job: DocumentRenderJob, result: MarkdownRenderResult }>()
   const renderInWorker = $derived(useBackgroundRender && useDocumentRenderWorker(renderJob.content))
@@ -597,7 +648,11 @@
       .join('\n'),
   )
   // outline 是左侧目录的原始数据源。
-  const outline = $derived(renderResult.outline)
+  const outline = $derived(currentDraft?.outline ?? renderResult.outline)
+  // 使用值稳定的键。宿主通过展开参数回写时，渲染结果对象可能更新，但编辑节点必须保留。
+  const articleKey = $derived(writing
+    ? `${revision}:${settingsKey}:${documentContent}`
+    : undefined)
   // outlineHasContent 用来区分“目录被收起”和“正文确实没有标题”。
   const outlineHasContent = $derived(outline.length > 0)
   // 未显式传入动作时，按内置动作列表补齐 AI 改写菜单。
@@ -637,7 +692,7 @@
       sourceKind === 'code'
         ? 'hai-markdown-code-only'
         : '',
-      editable ? 'hai-markdown-editable' : '',
+      writing ? 'hai-markdown-editable' : '',
     ),
   )
   const normalizedFontSize = $derived(resolveFontSize(fontSize))
@@ -724,7 +779,7 @@
       return
     }
 
-    outlineCollapsed = initialOutlineCollapsed
+    outlineCollapsed = initialOutlineCollapsed ?? floatingOutline()
     outlineCollapsedInitialized = true
   })
 
@@ -2401,6 +2456,10 @@
     ondocumentscroll?.(event)
   }
 
+  function floatingOutline() {
+    return showToolbar && !!outlinePanelEl && getComputedStyle(outlinePanelEl).position === 'absolute'
+  }
+
   function scrollToHeading(id: string): void {
     if (!editorScrollHost || !previewHost) {
       return
@@ -2412,6 +2471,8 @@
     }
 
     activeHeadingId = id
+    if (floatingOutline())
+      outlineCollapsed = true
     const offsetTop = Math.max(0, target.offsetTop - 16)
     editorScrollHost.scrollTo({ top: offsetTop, behavior: 'smooth' })
   }
@@ -2850,6 +2911,10 @@
       </header>
     {/if}
 
+    {#if writing}
+      <DocumentToolbar host={renderPending ? null : previewHost} source={documentContent} visible={showToolbar} {remoteImages} {enableHighlight} {showCopyButton}
+                       commit={commitDocument} restore={restoreDocument} {onundo} {onredo} {undoDisabled} {redoDisabled} />
+    {/if}
     <div
       class:hai-ai-doc-layout-collapsed={!showOutline || outlineCollapsed}
       class='hai-ai-doc-layout'
@@ -3475,33 +3540,35 @@
             </div>
           {/if}
 
-          <article
-            bind:this={previewHost}
-            class={readerDocumentClass}
-            style={documentStyle}
-            contenteditable={editable && !renderPending}
-            aria-busy={renderPending}
-            inert={renderPending}
-            role='document'
-            onmousemove={handlePreviewMouseMove}
-            onmouseleave={handlePreviewMouseLeave}
-            onmouseup={handlePreviewMouseUp}
-            oninput={handlePreviewInput}
-            onblur={handlePreviewBlur}
-          >
-            {#each renderResult.blocks as block (block.id)}
-              {#if block.kind === 'html'}
-                <!-- eslint-disable-next-line svelte/no-at-html-tags -- Markdown HTML 块渲染 -->
-                {@html block.html}
-              {:else}
-                <div
-                  class='hai-md-mermaid'
-                  contenteditable='false'
-                  data-mermaid-host={block.codeBlockId}
-                ></div>
-              {/if}
-            {/each}
-          </article>
+          {#key articleKey}
+            <article
+              bind:this={previewHost}
+              class={readerDocumentClass}
+              style={documentStyle}
+              contenteditable={writing && !renderPending}
+              aria-busy={renderPending}
+              inert={renderPending}
+              role='document'
+              onmousemove={handlePreviewMouseMove}
+              onmouseleave={handlePreviewMouseLeave}
+              onmouseup={handlePreviewMouseUp}
+              oninput={handlePreviewInput}
+              onblur={handlePreviewBlur}
+            >
+              {#each renderResult.blocks as block (block.id)}
+                {#if block.kind === 'html'}
+                  <!-- eslint-disable-next-line svelte/no-at-html-tags -- Markdown HTML 块渲染 -->
+                  {@html block.html}
+                {:else}
+                  <div
+                    class='hai-md-mermaid'
+                    contenteditable='false'
+                    data-mermaid-host={block.codeBlockId}
+                  ></div>
+                {/if}
+              {/each}
+            </article>
+          {/key}
         </div>
       </section>
     </div>
@@ -3525,7 +3592,7 @@
     container-name: ai-doc-editor;
     flex-direction: column;
     border: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
-    border-radius: 1.5rem;
+    border-radius: var(--radius-box, 1rem);
     background: linear-gradient(
       180deg,
       var(--color-base-100) 0%,
@@ -3536,6 +3603,7 @@
   }
 
   .hai-ai-doc-shell {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -3545,7 +3613,7 @@
   }
 
   .hai-ai-doc-topbar {
-    padding: 1rem 1.5rem 0.5rem;
+    padding: 0 1.25rem;
   }
 
   .hai-ai-doc-meta-bar,
@@ -3570,7 +3638,12 @@
     min-width: 0;
   }
 
+  .hai-ai-doc-toolbar-heading:empty {
+    display: none;
+  }
+
   .hai-ai-doc-toolbar {
+    margin-inline-start: auto;
     display: flex;
     align-items: center;
     gap: 0.55rem;
@@ -4343,7 +4416,7 @@
   }
 
   .hai-markdown {
-    line-height: 1.9;
+    line-height: 1.8;
     color: inherit;
     word-wrap: break-word;
     overflow-wrap: break-word;
@@ -4355,7 +4428,7 @@
     min-width: 0;
     max-width: 52.5rem;
     margin: 0 auto;
-    padding: 1.25rem 2rem 6rem;
+    padding: 1.25rem clamp(1rem, 5cqi, 2.5rem) 3rem;
     outline: none;
   }
 
@@ -4403,13 +4476,13 @@
   }
 
   .hai-markdown :global(h1) {
-    font-size: 2.2em;
+    font-size: 1.875em;
     padding-bottom: 0.45em;
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
   }
 
   .hai-markdown :global(h2) {
-    font-size: 1.48em;
+    font-size: 1.4em;
   }
 
   .hai-markdown :global(h3) {
@@ -4781,6 +4854,29 @@
     border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
   }
 
+  .hai-markdown-editable :global(.hai-md-table-wrap) {
+    margin: 2.125rem max(0px, calc(2.25rem - 5cqi));
+  }
+
+  .hai-markdown-editable :global([data-document-fence]) {
+    margin: 1.125rem 0;
+    min-width: 0;
+  }
+
+  .hai-markdown-editable :global(:is(td, th)) {
+    min-width: clamp(5rem, 30cqi, 6rem);
+    scroll-margin-block: 2.125rem;
+    overflow-wrap: anywhere;
+    border-inline-end: 1px solid var(--color-base-300);
+    cursor: text;
+  }
+
+  .hai-markdown-editable :global([data-edit-cell]) {
+    outline: 2px solid var(--hai-focus-color);
+    outline-offset: -2px;
+    background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  }
+
   .hai-markdown :global(table) {
     width: 100%;
     border-collapse: collapse;
@@ -5029,26 +5125,29 @@
     }
   }
 
-  @media (max-width: 960px) {
+  @container ai-doc-editor (max-width: 960px) {
     .hai-ai-doc-topbar {
       padding-left: 1rem;
       padding-right: 1rem;
     }
   }
 
-  @media (max-width: 640px) {
+  @container ai-doc-editor (max-width: 640px) {
     .hai-ai-doc-meta-bar {
-      align-items: flex-start;
-      flex-direction: column;
-    }
-
-    .hai-ai-doc-toolbar,
-    .hai-ai-doc-toolbar-heading {
-      width: 100%;
+      gap: .5rem;
+      padding-block: .5rem;
     }
 
     .hai-ai-doc-toolbar {
-      justify-content: flex-start;
+      gap: .375rem;
+    }
+
+    .hai-ai-doc-toolbar :global(.hai-ai-doc-toolbar-pill) {
+      padding-inline: .65rem;
+    }
+
+    .hai-ai-doc-toolbar :global(.hai-ai-doc-toolbar-pill span) {
+      display: none;
     }
 
     .hai-ai-doc-scroll {

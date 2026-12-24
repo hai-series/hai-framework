@@ -47,6 +47,7 @@ async function loadMermaid(): Promise<MermaidApi> {
       const mermaid = module.default
       mermaid.initialize({
         startOnLoad: false,
+        suppressErrorRendering: true,
         securityLevel: 'strict',
         theme: 'default',
         // 不允许文档指令修改安全策略、消毒规则或注入页面级 CSS。

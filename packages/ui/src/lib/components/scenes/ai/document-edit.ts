@@ -1,9 +1,9 @@
-import type { Token } from 'marked'
-import type { MarkdownSelectionSnapshot } from '../ai/document-types.js'
+import type { Token, Tokens } from 'marked'
+import type { MarkdownSelectionSnapshot } from './document-types.js'
 import { Marked } from 'marked'
-import { renderMarkdownDocument } from '../ai/document-parse.js'
-import { createEditorMarkdownExtensions } from '../ai/editor-markdown-extensions.js'
-import { sanitizeLinkHref } from '../ai/safe-html.js'
+import { isClosedFencedCodeBlock, renderMarkdownDocument } from './document-parse.js'
+import { createEditorMarkdownExtensions } from './editor-markdown-extensions.js'
+import { sanitizeLinkHref } from './safe-html.js'
 
 /**
  * 保留复杂源码的可视编辑快照；结构变化失败时不能覆盖原文。
@@ -33,9 +33,45 @@ function nodes(host: Node): Node[] {
     && (node.nodeType !== Node.TEXT_NODE || !!node.textContent?.trim()))
 }
 
+/**
+ * 文档内的独立源码编辑区。原始围栏只在源码或语言修改后重建。
+ * @example 模块内部上下文
+ * ```ts
+ * const block: DocumentFenceValue = { marker: '~~~', language: 'ts', code: 'const n = 1' }
+ * ```
+ */
+export interface DocumentFenceValue {
+  marker: string
+  language: string
+  code: string
+}
+
+function readFence(token: Token): DocumentFenceValue | undefined {
+  if (token.type !== 'code')
+    return
+  const start = /^(`{3,}|~{3,})[ \t]*([\w+.#-]*)$/.exec(token.raw.split('\n', 1)[0]!.trimEnd())
+  const code = token as Tokens.Code
+  if (!start || !isClosedFencedCodeBlock(code))
+    return
+  return { marker: start[1]!, language: start[2]!, code: code.text }
+}
+
+/** 源码内的同类围栏不能截断外层块，代码原文不做 HTML 或 Markdown 转义。 */
+function writeFence(value: DocumentFenceValue): string {
+  const char = value.marker[0]!
+  let width = value.marker.length
+  for (const line of value.code.split('\n')) {
+    const text = line.trim()
+    if (text.length >= width && [...text].every(item => item === char))
+      width = text.length + 1
+  }
+  const marker = char.repeat(width)
+  return `${marker}${value.language}\n${value.code}\n${marker}`
+}
+
 /** 保留现有转义语义，避免输入被重新解释为 Markdown 结构。 */
 function escapeText(text: string): string {
-  return text.replaceAll('&', '&amp;').replace(/([\\`*_[\]<>~#])/g, '\\$1')
+  return text.replaceAll('\u200B', '').replaceAll('\u00A0', ' ').replaceAll('&', '&amp;').replace(/([\\`*_[\]<>~#])/g, '\\$1')
 }
 
 /** 支持的行内结构不包含原始 HTML、图像和私有扩展。 */
@@ -55,25 +91,49 @@ function supported(token: Token): boolean {
   return !('tokens' in token) || !Array.isArray(token.tokens) || token.tokens.every(supported)
 }
 
+// 只有标准的单层块能从编辑后的 DOM 无损还原。用词法记号区分原始 HTML 与链接中的尖括号。
+function supportedBlock(token: Token): boolean {
+  if (token.type === 'table') {
+    const table = token as Tokens.Table
+    return [table.header, ...table.rows].every(row => row.every(cell => cell.tokens.every(supported)))
+  }
+  if (token.type === 'list') {
+    const list = token as Tokens.List
+    return list.items.every(item => !item.task && item.tokens.every(supported))
+  }
+  if (token.type === 'blockquote') {
+    const quote = token as Tokens.Blockquote
+    return quote.tokens.length === 1 && quote.tokens[0]?.type === 'paragraph'
+      && (quote.tokens[0] as Tokens.Paragraph).tokens.every(supported)
+  }
+  return false
+}
+
 /** 已编辑普通块的受限行内序列化；未知结构显式失败。 */
 function inline(node: Node): string | undefined {
   if (node.nodeType === Node.TEXT_NODE)
     return escapeText(node.textContent ?? '')
   if (!(node instanceof HTMLElement))
     return undefined
-  if (node.tagName === 'BR')
-    return '  \n'
+  if (node.tagName === 'BR') {
+    return node.nextSibling || node.previousSibling
+      ? '  \n'
+      : ''
+  }
   const parts = [...node.childNodes].map(inline)
   if (parts.includes(undefined))
     return undefined
   const text = parts.join('')
+  if (!text)
+    return ''
   switch (node.tagName) {
+    case 'DIV': case 'LI': case 'BLOCKQUOTE': case 'TH': case 'TD':
     case 'P': case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': return text
     case 'STRONG': case 'B': return `**${text}**`
     case 'EM': case 'I': return `*${text}*`
     case 'DEL': case 'S': return `~~${text}~~`
     case 'CODE': {
-      const code = node.textContent ?? ''
+      const code = node.textContent?.replaceAll('\u200B', '') ?? ''
       const width = Math.max(1, ...[
         ...code.matchAll(/`+/g),
       ].map(match => match[0].length + 1))
@@ -96,8 +156,76 @@ function inline(node: Node): string | undefined {
   }
 }
 
+/** 可视化操作只接受可无损转回普通 Markdown 的块。 */
+function serializeBlock(node: Node): string | undefined {
+  if (node.nodeType === Node.TEXT_NODE)
+    return escapeText(node.textContent ?? '')
+  if (!(node instanceof HTMLElement))
+    return undefined
+  if (node.matches('.hai-md-table-wrap')) {
+    const table = node.firstElementChild
+    if (!(table instanceof HTMLTableElement) || node.children.length !== 1 || !table.tHead?.rows[0]?.cells.length)
+      return undefined
+    const headers = [...table.tHead.rows[0].cells]
+    const alignment = headers.map(({ style }) => {
+      switch (style.textAlign) {
+        case 'left': return ':---'
+        case 'right': return '---:'
+        case 'center': return ':---:'
+        default: return '---'
+      }
+    })
+    const rows: string[] = []
+    for (const row of table.rows) {
+      if (row.cells.length !== headers.length)
+        return undefined
+      const cells: string[] = []
+      for (const cell of row.cells) {
+        const value = inline(cell)
+        if (value === undefined || cell.colSpan !== 1 || cell.rowSpan !== 1)
+          return undefined
+        cells.push(value.trim().replaceAll('|', '\\|').replace(/\s*\n/g, ' '))
+      }
+      rows.push(`| ${cells.join(' | ')} |`)
+    }
+    rows.splice(1, 0, `| ${alignment.join(' | ')} |`)
+    return rows.join('\n')
+  }
+  if (node.matches('ul,ol')) {
+    const items: string[] = []
+    for (const item of nodes(node)) {
+      if (!(item instanceof HTMLLIElement))
+        return undefined
+      const value = inline(item)
+      if (value === undefined)
+        return undefined
+      const prefix = node instanceof HTMLOListElement
+        ? `${node.start + items.length}. `
+        : '- '
+      items.push(prefix + value.trimEnd().replaceAll('\n', `\n${' '.repeat(prefix.length)}`))
+    }
+    return items.join('\n')
+  }
+  if (!node.matches('p,div,h1,h2,h3,h4,h5,h6,blockquote,br'))
+    return undefined
+  if (node.tagName === 'BR')
+    return ''
+  const value = inline(node)
+  if (value === undefined)
+    return undefined
+  const text = value.replace(/ {2}\n$/, '')
+  if (node.tagName.startsWith('H'))
+    return `${'#'.repeat(Number(node.tagName[1]))} ${text}`
+  if (node.tagName === 'BLOCKQUOTE')
+    return text.trim().replace(/^/gm, '> ')
+  // 通过明确的块操作创建列表，普通段落内的数字和连字符仍然是正文。
+  return text.replace(/^(\s*)([-+])(?=\s)/gm, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s)/gm, '$1\\$2')
+}
+
 /** 复杂块只比较业务内容，忽略 Mermaid 渲染和代码复制按钮的显示状态。 */
 function signature(node: Node, editable: boolean): string {
+  if (editable && node instanceof HTMLElement && node.matches('.hai-md-table-wrap'))
+    return serializeBlock(node) ?? node.outerHTML
   if (node instanceof HTMLElement && !editable) {
     if (node.classList.contains('hai-md-mermaid'))
       return ''
@@ -123,7 +251,7 @@ export function readMarkdownSelection(content: string, host: HTMLElement, snapsh
 }
 
 /**
- * 将普通段落/标题绑定到源码位置，其他块锁定并逐字保留。
+ * 将普通段落、标题、列表、引用和表格绑定到源码位置，复杂块锁定并逐字保留。
  * 不使用 innerText 回写全文；无法可靠对齐的文档降级为源码编辑。
  * @example 模块内部上下文
  * ```ts
@@ -133,7 +261,7 @@ export function readMarkdownSelection(content: string, host: HTMLElement, snapsh
  * const result = session.read()
  * ```
  */
-export function captureMarkdownEdit(content: string, host: HTMLElement): MarkdownEditSession {
+export function captureMarkdownEdit(content: string, host: HTMLElement, fences?: Map<HTMLElement, DocumentFenceValue>): MarkdownEditSession {
   const normalized = content.replace(/\r\n?/g, '\n')
   const sourceOffsets = [0]
   for (let index = 0; index < content.length; index++) {
@@ -178,8 +306,15 @@ export function captureMarkdownEdit(content: string, host: HTMLElement): Markdow
         readSelection: () => ({ success: false }),
       }
     }
-    const editable = (token.type === 'paragraph' || token.type === 'heading') && 'tokens' in token
-      && Array.isArray(token.tokens) && token.tokens.every(supported) && dom.length === 1 && dom[0] instanceof HTMLElement
+    const simpleText = (token.type === 'paragraph' || token.type === 'heading') && 'tokens' in token
+      && Array.isArray(token.tokens) && token.tokens.every(supported)
+    const simpleBlock = supportedBlock(token) && dom[0] && serializeBlock(dom[0]) !== undefined
+    const fence = fences && dom.length === 1 && dom[0] instanceof HTMLElement
+      ? readFence(token)
+      : undefined
+    if (fence && dom[0] instanceof HTMLElement)
+      fences?.set(dom[0], fence)
+    const editable = !!(simpleText || simpleBlock || fence) && dom.length === 1 && dom[0] instanceof HTMLElement
     if (!editable) {
       for (const node of dom) {
         if (node instanceof HTMLElement)
@@ -193,10 +328,14 @@ export function captureMarkdownEdit(content: string, host: HTMLElement): Markdow
       token,
       dom,
       editable,
-      sourceInline: editable
+      sourceInline: editable && simpleText
         ? inline(expected[0]!)
         : undefined,
-      snapshot: dom.map(node => signature(node, editable)),
+      snapshot: fence
+        ? [
+            writeFence(fence),
+          ]
+        : dom.map(node => signature(node, editable)),
     })
   }
   if (cursor !== normalized.length || domCursor !== actual.length) {
@@ -206,8 +345,17 @@ export function captureMarkdownEdit(content: string, host: HTMLElement): Markdow
       readSelection: () => ({ success: false }),
     }
   }
+  const blocks = entries.filter(entry => entry.dom.length)
+  const originals = new Map<Node, number>()
+  for (const [index, block] of blocks.entries()) {
+    originals.set(block.dom[0]!, index)
+    // 分隔空白随相邻的原始块保留，新增块用空行分隔。
+    while (block.end > block.start && /[\r\n]/.test(content.charAt(block.end - 1)))
+      block.end--
+  }
+  const locked = blocks.filter(entry => !entry.editable)
   return {
-    enabled: entries.some(entry => entry.editable),
+    enabled: !blocks.length || blocks.some(entry => entry.editable),
     readSelection(snapshot) {
       const text = host.textContent ?? ''
       if (!Number.isSafeInteger(snapshot.start) || !Number.isSafeInteger(snapshot.end)
@@ -295,38 +443,63 @@ export function captureMarkdownEdit(content: string, host: HTMLElement): Markdow
     },
     read() {
       const current = nodes(host)
-      if (current.length !== actual.length || current.some((node, index) => node !== actual[index]))
-        return { success: false }
-      let result = ''
-      let copied = 0
-      for (const entry of entries) {
-        result += content.slice(copied, entry.start)
-        const unchanged = entry.dom.every((node, index) => signature(node, entry.editable) === entry.snapshot[index])
-        if (!entry.editable && !unchanged)
-          return { success: false }
-        if (!entry.editable || unchanged) {
-          result += content.slice(entry.start, entry.end)
+      const newline = content.includes('\r\n')
+        ? '\r\n'
+        : '\n'
+      const parts: string[] = []
+      let last = -1
+      let protectedIndex = 0
+      for (let index = 0; index < current.length; index++) {
+        const node = current[index]!
+        const original = originals.get(node)
+        const entry = original === undefined
+          ? undefined
+          : blocks[original]
+        const fence = node instanceof HTMLElement
+          ? fences?.get(node)
+          : undefined
+        let text: string
+        if (fence) {
+          const value = writeFence(fence)
+          text = entry && value === entry.snapshot[0]
+            ? content.slice(entry.start, entry.end)
+            : value.replaceAll('\n', newline)
+        }
+        else if (entry && !entry.editable) {
+          // 复杂块即使由多个 DOM 节点组成，也必须原样保留且顺序不变。
+          if (entry !== locked[protectedIndex++] || entry.dom.some((old, i) =>
+            old !== current[index + i] || signature(old, false) !== entry.snapshot[i])) {
+            return { success: false }
+          }
+          index += entry.dom.length - 1
+          text = content.slice(entry.start, entry.end)
+        }
+        else if (entry && signature(node, true) === entry.snapshot[0]) {
+          text = content.slice(entry.start, entry.end)
         }
         else {
-          const value = inline(entry.dom[0]!)
+          const value = serializeBlock(node)
           if (value === undefined)
             return { success: false }
-          const prefix = entry.token.type === 'heading' && 'depth' in entry.token
-            ? `${'#'.repeat(Number(entry.token.depth))} `
-            : ''
-          let suffixStart = entry.end
-          while (suffixStart > entry.start && /[\r\n]/.test(content.charAt(suffixStart - 1)))
-            suffixStart--
-          const suffix = content.slice(suffixStart, entry.end)
-          const newline = content.includes('\r\n')
-            ? '\r\n'
-            : '\n'
-          const safeValue = value.replace(/^(\s*)([-+])(?=\s)/gm, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s)/gm, '$1\\$2')
-          result += prefix + safeValue.replaceAll('\n', newline) + suffix
+          text = value.replaceAll('\n', newline)
         }
-        copied = entry.end
+        const adjacent = entry && original === last + 1
+        const gap = adjacent
+          ? content.slice(blocks[last]?.end ?? 0, entry.start)
+          : newline + newline
+        if (parts.length || adjacent)
+          parts.push(gap)
+        parts.push(text)
+        last = original ?? -2
       }
-      return { success: true, content: result + content.slice(copied) }
+      if (protectedIndex !== locked.length)
+        return { success: false }
+      if (last >= 0 && last === blocks.length - 1)
+        parts.push(content.slice(blocks[last]!.end))
+      return {
+        success: true,
+        content: parts.join(''),
+      }
     },
   }
 }

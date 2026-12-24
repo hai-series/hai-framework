@@ -303,7 +303,7 @@ type BivariantCallback<Args extends unknown[], Return = void> = {
  * ```
  */
 export interface AiDocumentEditorProps extends DataAttributes {
-  /** Markdown 原始正文。 */
+  /** Markdown 原始正文。可视编辑时通过 bind:content 实时接收可还原的草稿，保存由宿主负责。 */
   content?: string
   /** 头部展示的文档标题。 */
   title?: string
@@ -323,7 +323,7 @@ export interface AiDocumentEditorProps extends DataAttributes {
   showCodePreviewToggle?: boolean
   /** 是否按安全白名单解析原始 HTML。 */
   allowHtmlTags?: boolean
-  /** 默认允许网络图片。设为 false 时 Markdown 图片使用替代文本，HTML 运行预览显示源码。 */
+  /** 默认允许网络图片。设为 false 时 Markdown 图片使用替代文本，HTML 运行预览和 Mermaid 只显示源码。 */
   remoteImages?: boolean
   /**
    * 是否启用内置的高风险代码预览。
@@ -344,7 +344,7 @@ export interface AiDocumentEditorProps extends DataAttributes {
   showOutlineNumbering?: boolean
   /** 是否显示顶部工具栏。 */
   showToolbar?: boolean
-  /** 目录的初始折叠状态。 */
+  /** 目录的初始折叠状态。开启工具栏时，窄屏浮动目录默认收起。 */
   initialOutlineCollapsed?: boolean
   /** 头部或工具栏显示的状态文案。 */
   statusText?: string
@@ -380,7 +380,7 @@ export interface AiDocumentEditorProps extends DataAttributes {
   metaText?: string
   /** 标题附近的状态标签。 */
   saveState?: string
-  /** 正文是否允许 contenteditable 编辑。 */
+  /** 开启正文、表格及标准代码和 Mermaid 围栏的可视编辑。默认只读，纯代码模式不显示编辑工具。 */
   editable?: boolean
   /** 下载菜单项，空列表使用内置动作。 */
   downloadActions?: MarkdownToolbarDownloadAction[]
