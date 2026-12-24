@@ -20,7 +20,7 @@
 | 源码、网站、镜像或原生构建 | [hai-build](packages/cli/templates/skills/hai-build/SKILL.md)、[网站挂载目录](packages/cli/templates/skills/hai-build/paths.md) |
 | UI 设计与组件实现 | [hai-ui-design](.agents/skills/hai-ui-design/SKILL.md)、[hai-ui](.agents/skills/hai-ui/SKILL.md)、[仓库设计约定](.agents/instructions/ui-design.md) |
 | Tools 与 Agent 成果工作台 | [工具定义与授权](docs/usage/function/tools.md) · [受管任务与多节点](docs/usage/function/tools-runner.md) · [工作台文件与产物](docs/usage/function/agent.md) |
-| 版本升级、差异与技能同步 | [hai-framework-sync](packages/cli/templates/skills/hai-framework-sync/SKILL.md)；在线固定目标及各包实际发布产物，不预填“当前最新版本” |
+| 框架升级、版本差异与技能同步 | [hai-framework-sync](packages/cli/templates/skills/hai-framework-sync/SKILL.md) · [精确版本与只读预检](packages/cli/templates/skills/hai-framework-sync/versions.md) · [hai 命令、依赖、配置、代码、文档与升级复核](packages/cli/templates/skills/hai-framework-sync/migration.md) |
 | 配置、功能及输入输出、核心逻辑、表或缓存结构、类型或模块边界变更 | [hai-change-plan](.agents/skills/hai-change-plan/SKILL.md)，实施前取得人工确认 |
 
 ## 模块导航

@@ -1671,6 +1671,8 @@ describe('ai 支持交付与回填', () => {
     for (const resource of [
       'hai-framework-sync/SKILL.md',
       'hai-framework-sync/sync.md',
+      'hai-framework-sync/versions.md',
+      'hai-framework-sync/migration.md',
       'hai-ci/SKILL.md',
       'hai-pr-review/SKILL.md',
     ]) {
