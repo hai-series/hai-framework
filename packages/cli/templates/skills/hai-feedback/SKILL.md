@@ -5,6 +5,12 @@ description: "接入 @h-ai/feedback 首帖现场、反馈对话、补充请求�
 
 # hai-feedback
 
+## 选择列表与查询
+
+- 个人查看接 `reports.listMine`，后台接 `reports.list`，分别对应服务端 `feedback.listMine` 和 `feedback.list`。沿用 Fullstack 的个人与处理人员两套 actions，按角色区分读取、回复与处理权限。接口以实际安装版本为准。
+- `FeedbackList` 支持状态、分页和对话，适合个人查看或简单处理队列。需要与其他管理页一致的正文、日期筛选和列设置时，按已交付的 `hai-ui` 核对 `CrudPage`、控制器和 `FeedbackDetail`，复用会话与附件操作。不要在 `FeedbackList` 外另挂一套查询和分页。
+- Kit 与 Serv 使用同一 `FeedbackListInputSchema`。列表支持 `search`（首帖正文，去掉两端空格后最多 256 个字符）、`startTime`（含）与 `endTime`（不含），时间为首帖提交的 Unix 毫秒。应用负责业务时区与条件映射。权限、状态和筛选先于分页和计数，禁止逐页读取再筛。旧版缺字段时按[公共缺口](../hai-app-create/framework-reuse.md#公共缺口)记录。
+
 ## 接入
 
 在服务端先初始化 RelDB。校验 `_feedback.yml`，提供同库内区分应用的稳定 `appId`，再调用 `feedback.init` 并检查结果。关闭时先等待 `feedback.close`，再关闭 RelDB。

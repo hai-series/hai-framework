@@ -244,6 +244,10 @@ export function load() {
 
 ## 声明式 CRUD 表单字段
 
+多选筛选字段声明 `filterable: true, filterMultiple: true`。用 `url.searchParams.getAll(field.id)` 读取所有值，再按业务接口校验。独立筛选字段可关闭列表、新建、编辑与详情显示。
+
+字段可用 `hint` 和 `validation.message` 提供本地化的规则说明。关联校验用 `validation.validate(value, values)` 读取表单草稿，返回错误文字或 `undefined`。服务端独立校验。
+
 `kit.crud.define` 的字段支持 `colSpan: 'auto' | 1 | 2`，以及 `validation.message: string | (() => string)`。布局通过 UI 的 `CrudPage.form` 配置；客户端校验用于交互提示，服务端仍使用 Zod 验证和现有权限守卫。使用 `@h-ai/ui` 时按其安装版本 Props 和已交付的 `hai-ui` 核对。
 
 订单报告页由布局传入已验证会话的权限数组。页面判断是否显示报告链接，并在渲染表单时计算状态字段的文案和选项。读取报告时，服务端从 `event.locals.session` 取得已验证会话，将 `userId`、`roles` 和 `permissions` 组成对象作为 `kit.guard.require` 的第一个参数，第二个参数为 `reports:read`。会话缺失时将空值传入守卫。

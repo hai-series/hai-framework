@@ -27,7 +27,7 @@
 
 - `EncryptedInput` 的 `onencrypt` 必须接入真实加密服务；`algorithm` 仅标注算法。缺少回调时显示不可用，不生成密文，不允许用编码代替加密。
 
-- **优先复用 `@h-ai/ui` 现有组件**，不要在 app 中重复实现同类按钮、表格、表单、弹层或场景页面。
+- **适用的 `@h-ai/ui` 组件及内置行为必须复用**，检查场景的配置、事件、插槽和配套状态管理。
 - **页面级文案与业务逻辑放在应用层**；`@h-ai/ui` 负责展示与交互，不承接业务服务、数据库访问或页面级 i18n 管理。
 - **场景组件自带内置中英日文文案**（如 IAM / CRUD / AI / Storage 场景），除非组件显式提供覆盖 prop，否则不要把页面翻译样板再传进去。
 - `Range` 与 DOM 的同名构造器冲突，须显式导入。类型用 `import type`。提示操作从 `@h-ai/ui/toast` 导入 `ui`，使用 `ui.toast` 或 `ui.notifyError`。
@@ -45,22 +45,13 @@
 
 ### 2. 再选组件层级
 
-按复杂度从低到高选：
-
-- **primitives**：单个交互单元，例如 `Button`、`Input`、`Select`、`Badge`。
-- **compounds**：通用业务骨架，例如 `Form`、`Modal`、`Drawer`、`DataTable`、`Pagination`。
-- **scenes**：完整业务流，例如 `LoginForm`、`FileUpload`、`CrudPage`、`AiDocumentEditor`。
-经验法则：
-
-- 只是做一个输入控件或按钮行 → 先看 primitives。
-- 需要通用弹层/表格/分页/表单布局 → 先看 compounds。
-- 已经是“登录页 / CRUD 页 / 文件上传页 / AI 文档页”这类完整场景 → 先看 scenes，**不要手搓一遍**。
+按[前端选择顺序](../hai-app-create/framework-reuse.md#前端选择顺序)选择覆盖目标流程的最高层组件。登录、文件上传、管理列表和文档编辑分别先查 `LoginForm`、`FileUpload`、`CrudPage` 和 `AiDocumentEditor`。需要一个特殊字段时，先找场景的字段配置和插槽，在插槽内使用适用的组合或基础控件。
 
 ### 3. 常见任务 → 首选组件
 
 | 任务 | 首选组件 | 使用要点 |
 | --- | --- | --- |
-| 后台列表页 | `WorkspaceLayout` + `CrudPage`，自定义列表用 `FilterBar` / `TableToolbar` + `DataTable` + `Pagination` | 导航标题只出现一次；紧凑留白、条件可收起并保留值，分页固定在数据区外 |
+| 后台列表页 | `WorkspaceLayout` + `CrudPage` | 先做 [CRUD 复用检查](#crud-复用检查)。标题、查询操作和同口径总数各出现一次 |
 | 表单页/弹层表单 | `Form` + `FormField` + `Input/Select/...` | 表单字段布局统一交给 `FormField` |
 | 简单确认/详情弹层 | `Modal` / `Drawer` / `Confirm` | 根据桌面/移动端交互选择弹窗或抽屉 |
 | 完整 CRUD 页面 | `CrudPage` | 优先通过 `form` / `pagination` / `density` 配置，不要拆开重写；仅显式配置后端支持的排序列、筛选栏自带「重置」 |
@@ -78,8 +69,7 @@
 ### 4. 最后再决定是否自定义样式
 
 - 优先通过组件已有 props（`variant` / `size` / `outline` / `class` / snippet slot）调整。
-- 需要统一视觉规范时，优先改 `theme.css` / `design-tokens.css` 对应 token，而不是在页面里散落 magic class。
-- 只有当 `@h-ai/ui` 现有抽象确实不覆盖时，才在应用层补专属组件。
+- 在应用主题中使用公开 token 定义品牌样式。公共组件遮挡、裁切或焦点异常按[公共缺口](../hai-app-create/framework-reuse.md#公共缺口)反馈，不在业务 CSS 中依赖内部选择器或覆盖修补。
 
 ## 项目配置（从 npm 安装）
 
@@ -256,9 +246,9 @@ const p = ui.usePlatform()
 | ------------ | ------------------------------------------------------------------ | ------------- |
 | `Form`       | `columns`, `labelPosition`, `labelWidth`, `loading`, `disabled`, `onsubmit`                                  | 表单容器      |
 | `Breadcrumb` | `items`, `separator` | 自定义相邻层级的分隔文字 |
-| `FormField`  | `name`, `label`, `for`, `colSpan`, `labelPosition`, `error`, `hint`, `required`                       | 表单字段      |
+| `FormField`  | `name`, `label`, `for`, `colSpan`, `labelPosition`, `errorDisplay`, `error`, `hint`, `required`                       | 表单字段      |
 | `Modal`      | `open`, `title`, `size`, `closeOnBackdrop`                         | 模态框，内置对话框语义、焦点约束和关闭后焦点恢复 |
-| `Drawer`     | `open`, `position`, `size`, `width`, `resizable`, `widthStorageKey` | 可选拖动并记忆宽度的抽屉 |
+| `Drawer`     | `open`, `position`, `size`, `width`, `resizable`, `widthStorageKey`, `footer`, `safeArea` | 正文独立滚动，底栏固定，默认避开安全区 |
 | `DataTable`  | `data`, `columns`, `keyField`, `selection`, `selectedKeys`, `isRowSelectable`, `preferencesKey`, `sortKey`, `sortDir`, `onsort`, snippet slots | `sortable` 开启表头排序。指定稳定的 `preferencesKey` 可记住列设置与排序。 |
 | `Combobox` | `options`, `value`, `multiple`, `option`, `summary`, `maxVisibleTags`, `onchange` | 自定义选项和多选摘要，折叠标签时仍可清空 |
 | `TableToolbar` / `FilterBar` | `filterSummary`, `resultCount` | 展示已提交的来源、条件和结果数 |
@@ -269,7 +259,7 @@ const p = ui.usePlatform()
 | `Calendar`   | `value`, `minValue`, `maxValue`                                    | 独立日历      |
 | `DatePicker` | `value`, `minValue`, `maxValue`, `error`, `ariaLabel`                           | 日期输入+弹出 |
 | `ScheduleInput` | `config`, `value`, `valid`, `name`, `required`, `disabled` | IANA 时区的分钟调度输入，可选五段 Cron |
-| `CronExpressionBuilder` | `name`, `value`, `presets`, `labels`, `error`, `disabled` | 可视化或手工编辑 Cron |
+| `CronExpressionBuilder` | `name`, `value`, `presets`, `labels`, `error`, `disabled` | 预设、周期和星期自适应换行，Esc 收起，默认语言跟随 UI |
 | `TagInput` | `tags`, `maxTags`, `allowDuplicates`, `disabled` | 编辑标签 |
 | `Tabs`       | `items: TabItem[]`, `active`, `type`                               | 标签页        |
 | `Pagination` | `page`, `total`, `pageSize`, `showTotal`, `showJumper`, `showSizeChanger`, `showPageInfo`, `showFirstLast`, `onchange` | 分页（统一为 shadcn table 风格） |
@@ -292,7 +282,13 @@ const p = ui.usePlatform()
 
 #### 列表选择与详情
 
-`DataTable` 和 `CrudPage` 表格模式可传 `selection='single'` 或 `selection='multiple'`，用 `bind:selectedKeys` 保存跨页键，或通过 `onselectionchange` 接收完整集合。行键使用稳定、唯一的字符串或数字。表头只控制本页可选行，`isRowSelectable` 返回 false 时禁用。行选择不写入浏览器。应用决定换条件时是否清空、筛选内勾选数量和批量操作权限。
+`DataTable` 和 `CrudPage` 表格模式可传 `selection='single'` 或 `selection='multiple'`，用 `bind:selectedKeys` 保存跨页键，或通过 `onselectionchange` 接收完整集合。行键使用稳定、唯一的字符串或数字。表头默认控制本页可选行，`isRowSelectable` 返回 false 时禁用。行选择不写入浏览器。应用决定换条件时是否清空、筛选内勾选数量和批量操作权限。
+
+多选 `DataTable` 传当前筛选条件下所有页的可选主键 `allSelectableKeys`，排除其他页的禁选键。表头默认控制本页，勾满一页可选择全部筛选结果。可从表头菜单仅取消本页或清空当前筛选结果的选择。仅有总数时无法跨页全选。
+
+`DataTable` 的 `rowDetail(row)` 可嵌套独立的表格、`Pagination` 和行操作，按父键管理子表状态。用 `bind:expandedKeys` 控制展开，`isRowExpandable` 限制展开，`onexpandedchange` 监听展开键。默认 `striped` 只按主记录交替着色。用 `columns[].aggregate` 指定 `count`、`sum`、`avg`、`min`、`max` 或数组。
+
+表头和表尾共用 `bind:selectionScope`。表尾切换范围保留勾选。`page` 读取当前 `data` 的原始字段，数值运算只接受有限数字。`all` 由 `loadAggregates({ columns, signal })` 按相同权限和筛选条件汇总全部匹配记录，接收 `[{ key: "hours", methods: ["sum", "avg"] }]` 并返回如 `{ hours: { sum: 84, avg: 14 } }`。向接口转发取消信号。条件或数据改变时更新 `aggregateKey`，翻页保持不变。大表只传当前页，用 `Pagination` 控制每页条数，用 `maxHeight` 限高滚动，`showDensity` 与 `bind:density` 支持 `compact`、`normal`、`comfortable`。
 
 `TableToolbar` 传 `selectedCount`、`batchActions`、`onclearselection`。使用 `CrudPage` 时传 `batchActions`，计数和清空已接入，可开启 `showResultCount`。用 `filterSummary` 展示已提交条件，清除来源时保留手动条件。导出范围可在 `Dropdown` 的 `items[].suffix` 中分别显示数量。
 
@@ -300,7 +296,7 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 列表与详情共用 `MasterDetail`，限制容器高度后两侧独立滚动。当前键与勾选键分开维护，结果中找不到当前项时关闭详情。历史版本先用 `Drawer`、`DataTable` 和 `Timeline` 组合，选择历史值只更新草稿。多列跨页添加用抽屉与分页。
 
-`TreeView` 的 `TreeNode.id` 在整棵树中唯一。搜索名称和描述时临时展开匹配路径。字段选择可组合 `Popover`、`Tabs` 和搜索框或目录，传 `align='end'`、`panelClass`、`ariaLabel`。启用 `nativeTrigger` 时 `triggerContent` 只放图标或文字，按钮样式用 `triggerClass`。
+`TreeView` 的 `TreeNode.id` 在整棵树中唯一。`TreeNode.icon` 可传图标类名或接收 `(selected, expanded)` 的 Svelte 片段。图标与 `item` 正文均可选中节点，展开箭头独立。搜索名称和描述时临时展开匹配路径。字段选择可组合 `Popover`、`Tabs` 和搜索框或目录，传 `align='end'`、`panelClass`、`ariaLabel`。启用 `nativeTrigger` 时 `triggerContent` 只放图标或文字，按钮样式用 `triggerClass`。
 
 执行日志用 `Steps.current` 标记运行位置，`selected` 控制查看位置。按时间顺序提供已脱敏的 `LogEntry[]`，级别用 `info`、`warning`、`error`。等待执行、等待日志、就绪和加载失败分别使用 `pending`、`waiting`、`ready`、`failed`。应用负责订阅、保留条数、取消和重试。
 
@@ -471,6 +467,8 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 > - 原始 `<img>` 的 `width` / `height` 仅接受 1–99999 的正整数像素值；为延迟加载图片预留空间，避免文档锚点和布局跳变。百分比、负数、小数、事件属性及任意 `style` 仍被移除。
 > - 代码块：单行 `json` 围栏展示层展开为两空格缩进多行（输入超过 65,536 个 UTF-16 码元、嵌套超过 64 层、输出超过 262,144 个码元或字面量会被改写时保持原文），长行折行显示；复制按钮取展示文本，`codeBlocks`、源码页签与改写映射仍用原文。
 
+文档模式用 `<AiDocumentEditor editable bind:content={documentMarkdown} />` 原位编辑并同步 Markdown。工具栏支持标题、行内格式、列表、引用、链接和插表。选择单元格后通过工具栏或表格边缘菜单增删行列，Tab 移动，整表删除须确认。可插入并编辑标准代码围栏和 Mermaid，支持语言切换、复制与图表实时预览。`remoteImages={false}` 时仅编辑图源。原始 HTML 和复杂块通过源码修改，保存由宿主负责。
+
 `AiDocumentEditor` 的 `eyebrow`、`metaText`、`statusText` 和 `saveState` 显示在工具栏。设置 `onhistory` 显示历史按钮，`historyActionLabel` 优先于 `versionActionLabel`。
 
 私有文档可以设置 `AiDocumentEditor remoteImages={false}`，网络图片显示替代文字，任意 HTML 运行预览和 Mermaid 显示源码。`onrewrite` 可拿到经核对的可选 `sourceRange`，位置相对于传入的 `content`。应用提交前应检查当前版本和原文片段。
@@ -482,7 +480,8 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 <!-- 以 18px 编辑传入的方案文档，显示工具栏，隐藏大纲。 -->
 <AiDocumentEditor
   title="方案文档"
-  content={documentMarkdown}
+  editable
+  bind:content={documentMarkdown}
   fontSize={18}
   allowHtmlTags
   showToolbar
@@ -558,6 +557,12 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 #### CRUD 场景组件
 
+- `CrudPage` 的 `title` 默认使用资源名，传 `false` 可隐藏。`description` 可省略。按需设置 `showCreate`、`showEdit`、`showDelete` 和 `rowClickDetail`。权限与实际接口仍约束写操作。空页头、空操作列会省略，剩余页头操作并入工具栏。
+- 字段用 `filterable: true`，多选用 `filterMultiple: true` 或 `type: 'multi-select'`。`bind:filtersExpanded` 控制面板。多值逐项写入同名查询参数，在服务端用 `getAll` 读取并按接口校验，避免丢失 0、false 或包含逗号的值。没有静态选项时自定义多选回显字符串数组。
+- `CrudPage`、`CrudFilterBar` 和 `TableToolbar` 的 `filterControl` 接收 `FilterControlContext`。根据 `field.id` 选择控件，实际输入使用 `controlId`。读 `value` 和 `values`，调用 `setValue` 或 `setValues` 更新筛选草稿，其余项通过 `{@render defaultControl()}` 呈现。提交查询回到第一页，翻页沿用已提交条件，应用负责加载远程选项。
+- 用 `hint` 提前说明格式，`validation.message` 解释字段规则。需要关联字段时，`validation.validate(value, values)` 可读取当前草稿，返回具体错误文字或 `undefined`。设置 `form={{ errorDisplay: "inline", passwordPolicy: iamPublicConfig.password }}` 后，失焦或提交会显示当前密码策略的要求。单独用 `CrudEditPanel` 时直接传 `errorDisplay` 和 `passwordPolicy`。服务端仍须校验提交值。
+- `CrudPage` 中未指定宽度的 `date` 和 `datetime` 列按内容保持单行。单独用 `DataTable` 时可为列设置 `width: "max-content"`。窄屏可在表格内横向滚动。将鼠标移到首行编辑按钮，或按 Tab 聚焦，可查看完整提示。按 Esc 关闭。 表格操作用 `IconButton tooltip={label}` 或 `Tooltip`，避免把提示写在可滚动的单元格里。
+
 | 组件                | 说明 |
 | ------------------- | ---- |
 | `CrudPage`          | CRUD 主页面 |
@@ -566,11 +571,30 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `CrudEditPanel`     | 编辑面板（抽屉/弹窗） |
 | `CrudDeleteConfirm` | 删除确认框 |
 
-`WorkspaceLayout` 的 title 为导航标题，leading/actions/footer 为 snippet；data-* 透传 main，没有页脚时不占位。PageHeader/SettingsLayout 自动省略同名标题；CrudPage 默认跟随工作区，showHeader 可覆盖，headerActions 不因隐藏标题而丢失。FilterBar 的 leading/actions 常驻、children 默认收起，支持 bind:expanded、activeCount 和 onreset；重置须由宿主清空所有查询条件并重新查询。TableToolbar / CrudFilterBar 修改草稿不自动请求，Query 或 Enter 一次提交当前绑定搜索与全部条件；onfilterchange 仅通知草稿变化。CrudPage 与 FeedbackList 将查询栏、数据区、底部分页放入同一卡片；排序通过支持的 DataTable 列头触发，翻页/排序不提交未查询草稿。扩展筛选横向间距 20px、纵向间距 16px，标签和等高控件分别对齐；根据容器宽度切换列数，窄屏单列。
+`WorkspaceLayout` 的 `title` 为导航标题，`leading` / `actions` / `footer` 为 snippet，`data-*` 透传 main。`PageHeader` / `SettingsLayout` 自动省略同名标题。`CrudPage` 默认跟随工作区，`showHeader` 可覆盖，隐藏标题仍可显示 `headerActions`。
 
-`CrudPage` 是首选入口；只有在你明确要自定义组合方式时，才直接使用 `CrudFilterBar` / `CrudDetailPanel` / `CrudEditPanel`。
+### CRUD 复用检查
+
+后台管理列表默认使用 `CrudPage`。逐项对照已安装版本的公开类型和实际调用。记录由哪一层执行，业务确实不需要的项可省略。不得再加等效筛选弹窗、分页器、查询或刷新按钮、重复总数和第二套查询状态。
+
+| 用户操作 | 先查内置能力 | 应用边界 |
+| --- | --- | --- |
+| 搜索、筛选、查询与重置 | 资源 `searchable`，字段 `filterable`、`filterMultiple`、`date-range` 的 `startKey` / `endKey`，`filtersExpanded`、`filterControl` | 仅替换专属输入。查询或 Enter 提交，翻页和排序使用已提交条件。应用转换业务时区、校验服务端参数 |
+| 排序、分页与列设置 | `sortableColumns`、`pagination`、`tablePreferencesKey` | 仅开放后端支持的排序。表格按资源隔离偏好。启用 `showResultCount` 时用 `pagination.showTotal: false` 避免重复显示 |
+| 选择、批量与行操作 | `selection`、`selectedKeys`、`isRowSelectable`、`batchActions`、`listItemActions` | 按稳定行键处理，服务端重新校验每个目标。业务列用 `tableCell`，业务命令用 `toolbarActions` |
+| 创建、编辑、详情和删除 | `form`、字段布局与校验、`editFormExtra`、`detailColumns`、`detailExtra`、内置删除确认 | 应用提供写入接口、权限及专属字段。先用内置 `CrudEditPanel`，独立编辑场景再核对单独使用该面板，不能直接手拼 `Drawer` 和表单 |
+| 加载、空态、失败与重试 | `loading`、`loaded`、`error`、`onRetry`、`keepPreviousData` | 连接同一查询来源。核对首次加载、空结果、刷新失败、重试与迟到响应 |
+| 移动端卡片 | `card` 插槽替代表格，沿用查询与分页 | 按业务决定何时切换和展示哪些操作。卡片不会自动继承表格的列设置和选择列 |
+
+只有上层公开入口无法表达目标流程时才组合 `CrudFilterBar`、`CrudDetailPanel`、`CrudEditPanel` 或 `TableToolbar`、`DataTable`、`Pagination`。例如必须展开独立分页子表时，先查 `CrudPage` 是否透传 `rowDetail`，再决定是否使用 `DataTable`。独立 `FilterBar` 的 `onreset` 由宿主清空条件并查询。`TableToolbar` / `CrudFilterBar` 的 `onfilterchange` 只通知草稿变化。
+
+个人反馈和只需要状态、分页与对话的处理队列可用 `FeedbackList`。管理端要求与其他资源页一致的多条件查询和列设置时，先评估 `CrudPage` 配合 `FeedbackDetail`，复用授权后的反馈操作和服务端过滤，避免另写对话或叠加两个列表。
 
 ### CrudPage 配置重点
+
+全页列表省去外围卡片。宽屏工作区左右各留 24px，新建与搜索靠左，查询、重置和筛选开关靠右。数据较少时分页紧跟最后一行。数据超出可用高度时表体独立滚动，表头与分页保持可见。默认多于一页显示跳页输入，多于两页显示首页和末页按钮。`pagination.showJumper` 和 `pagination.showFirstLast` 可分别覆盖默认值。
+
+新建与编辑共用 `form.variant`。短表单可选 `modal`，长表单可选 `drawer`。主体独立滚动，固定底栏显示取消与提交。使用 `form.errorDisplay: "inline"` 让校验信息靠近字段。
 
 | 配置项 | 说明 |
 | --- | --- |
@@ -579,18 +603,16 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `form.modalSize` / `form.modalWidth` / `form.modalHeight` | 弹窗尺寸预设 / 自定义宽高 |
 | `pagination.showSizeChanger` | 每页条数选择器（默认开启） |
 | `pagination.pageSizeOptions` | 每页条数候选项（默认 `[10, 20, 50, 100]`） |
-| `pagination.showJumper` / `pagination.showTotal` | 跳页输入 / 总数（默认开启） |
-| `pagination.showPageInfo` / `pagination.showFirstLast` | 页码文案 / 首页末页按钮（默认开启；紧凑视图可关闭） |
+| `pagination.showJumper` / `pagination.showTotal` | 多于一页时默认显示跳页输入，总数默认显示 |
+| `pagination.showPageInfo` / `pagination.showFirstLast` | 页码文案默认显示，多于两页时默认显示首页和末页按钮 |
 | `density` | 列表密度：`'normal'`（默认）或 `'compact'`；仅影响列表行、行内操作、分页与创建/编辑/详情表单 |
-| `showHeader` / `toolbarLeading` | 关闭默认页头并在卡片上方放置标题或说明 |
+| `showHeader` / `toolbarLeading` | 关闭默认页头并在列表上方放置标题或说明 |
 | `toolbarActions` | 工具栏业务操作 snippet |
 | `card` | 卡片列表项渲染 snippet；仍复用分页和独立滚动容器 |
 | `detailColumns` | 点击后打开详情抽屉的列 key，例如 `['title']` |
 | `sortableColumns` | 只声明后端支持的排序字段。为空时不显示排序按钮。 |
 | `tablePreferencesKey` | 表格视图默认按 `crud.resource.name` 记忆选择。可传独立键，传空串关闭。查询重置清除记住的排序，保留列布局。 |
 | `loading` / `loaded` / `error` / `onRetry` / `keepPreviousData` | 受控加载态：仅 `loaded && total===0` 显示空状态；首次显示查询中；失败显示错误+重试；`keepPreviousData`（默认 true）失败保留旧数据 |
-
-注意：`CrudPage` 会占满父级可用高度；表格无论是否有数据都会撑满剩余空间，仅数据区滚动，表头和分页栏固定。
 
 ### CrudPage 推荐用法
 
@@ -619,8 +641,12 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 ### 纯客户端控制器与惰性页签
 
-- 无 SvelteKit SSR 时用 `kit.crud.define` + `ui.createCrudController` 托管 `data` / `nav`：latest-wins（seq + AbortSignal）、失败保留旧数据、并发去重、查询串回填地址栏。成功查询回填日期范围和排序，客户端未配置 `defaultPageSize` 时每页 10 条。删除前检查随本次确认取消而失效，删除请求失败时保留确认框。`<CrudPage data={c.data} nav={c.nav} loading={c.loading} loaded={c.loaded} error={c.error} onRetry={c.reload} />`。
+- 纯客户端管理列表默认用 `@h-ai/ui` 的 `ui.defineCrud` 声明资源，`const c = ui.createCrudController(crud)` 管理请求。把同一个实例接给 `<CrudPage {crud} data={c.data} nav={c.nav} loading={c.loading} loaded={c.loaded} error={c.error} onRetry={c.reload} />`。不要另写分页、请求序号、加载标记或挂载时重复拉取。
+- 控制器合并相同参数的在途请求，仅最新响应可回写，失败默认保留旧数据。成功后回显筛选与排序，资源未配置 `defaultPageSize` 时每页 10 条。默认同步地址查询串，路由另有约定时核对 `syncUrl`。删除前检查随本次确认取消而失效，删除请求失败时保留确认框。
+- `api.list(params, options)` 按后端能力转交 `options?.signal`。若服务返回 `HaiResult`，适配器先判断 `success`，成功才返回 `PaginatedResult`，失败沿列表加载的错误路径处理，不能返回空页掩盖失败。只需转换行数据时用 `ui.mapPaginated` 保留页码和总数。
+- SvelteKit 已由 `load` 提供数据时，可沿用 `kit.crud.define`、页面 `data` 和导航适配器。Fullstack 已有跨端 `ManagementStore` 时，先评估控制器能否承接通用查询，写清须由共享状态保留的职责。每张列表只由一处驱动查询，不能并挂两套加载流程。
 - `Tabs` 传 `lazy` 后未激活页签不渲染（`children` 提供 `isActivated(key)`），`onactivate(key)` 首次激活触发一次；配合 `ui.createCrudController(crud, { autoLoad: false })` 在页签首次可见时才 `load()`。
+
 ## Toast 反馈
 
 应用从轻量 `@h-ai/ui/toast` 导入 `ui`，根布局只挂载一次 `ToastContainer` 或复用它的 `MessageContainer`。即时操作结果用 `ui.notifySuccess`、`ui.notifyError`、`ui.notifyInfo` 或 `ui.notifyWarning`。字段旁保留错误标记、读屏关联和恢复动作，持续性的 info/success 可用 Alert。
@@ -737,7 +763,7 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 
 配置同时提供协议 Markdown 正文和 URL 时，弹窗先显示正文，链接提供另一个查看入口。使用安全 MarkdownRenderer，关闭原始 HTML、脚本和代码复制。仅有 URL 时使用隔离 iframe。协议字段可从安装版本的公开 IAM 配置或已交付的 `hai-iam` 核对。
 
-AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。登录凭据错误、安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
+AuthPanel 直接接收 IAM 白名单配置和 actions，内置登录（密码/LDAP/OAuth2/邮件/短信）、注册、找回、重置及协议展示。使用 `config.ui` 配置卡片/分栏、标题、品牌、Logo 和配图。`LoginForm` 提供 methods、onsendotp、otpLength、resendInterval；密码表单接受 passwordPolicy。组件只渲染与交互，网络和 Token 存储通过 actions 注入。认证提示复用 `ui.authErrorMessage`，状态层从 `@h-ai/ui/i18n` 导入。账号不存在、密码错误和账号停用共用提示。其他安全错误码和服务端校时走内置映射。自定义业务提示先转为安全本地化文案。
 
 `AuthPanel` 根据 `config.externalProviders` 显示 LDAP 目录和 OAuth2 按钮。回调地址指向同源登录页。仅启用 OAuth2 时同时提供 `startOAuth2` 和 `loginWithOAuth2`，由面板显示失败提示。收到 `bindingRequired` 时通过 `bindExternal` 验证本地密码，取消后清空表单，绑定完成前不触发 `onauthenticated`。个人中心将 `requireOldPassword` 设为 `!user.localPasswordPending`，由服务端验证首次设密资格。
 
@@ -804,6 +830,8 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 - `hai-api-client`：客户端数据获取
 
 ## 表单布局与错误提示
+
+`Form`、`FormLayout` 和 `FormField` 可设 `errorDisplay="inline"`，字段配置优先，默认 `toast`。CRUD 的 `form.errorDisplay` 同样适用。根布局可设 `<ToastContainer position="top-right" />` 避开保存操作，单条通知可单独指定位置。长表单放入 `Drawer` 正文，`footer` 内的提交按钮通过 `form` 属性关联表单 ID，外层已有安全区时设 `safeArea={false}`。
 
 `FormField.name` 提供内部 UI 控件的默认提交名，控件自身的 `name` 优先。原生输入元素需直接指定 `name`。`Radio`、`Rating` 提交选中的值，禁用的 `CronExpressionBuilder` 不参与提交。将 `TagInput` 放在 `<FormField name="tags">` 内，用 `new FormData(form).getAll('tags')` 读取已确认的标签，草稿不参与提交。
 

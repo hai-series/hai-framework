@@ -6,8 +6,9 @@ description: "在 hai 应用中新增、修改或修复页面、API、服务及�
 # hai-app-create
 
 1. 读取 [项目共同规则](project.md)、当前需求、应用入口和依赖。按 [应用开发决策](development.md#先确认应用与版本) 确认 SvelteKit、独立 API、Fullstack 或 Vite/原生布局。业务以用户当前要求与指定文档为准，差异按 [需求与模板的关系](development.md#需求与模板的关系) 处理。
-2. 从实际调用点核对 [可复用能力](development.md#将需求映射到现有能力)、当前包的 exports 和公开类型，只读所选模块的 skill。补齐业务组合或框架缺口前，明确缺失的行为。需要落地配置、功能或其他触发项时，按 [hai-change-plan](../hai-change-plan/SKILL.md) 取得对具体方案和影响的确认，再改动对应部分。
-3. 从现有路由、契约或服务层扩展。新增或改变行为时用目标用例验证，保留仍适用的回归。按 [分轮验证](../hai-app-tests/validation.md) 选择门禁，按 [应用审查](../hai-app-review/SKILL.md) 复核受影响的输入、权限、失败路径和行为，记录实际结果及同步项。
+2. 按[框架能力应用尽用](framework-reuse.md)逐项匹配需求，跨模块填写匹配表，按[能力表](development.md#将需求映射到现有能力)核对所选模块。适用能力必须复用，模板裁剪和自定义实现须有依据，公共缺口单列反馈。
+3. 按 [hai-change-plan](../hai-change-plan/SKILL.md) 核对方案和影响的确认范围。从现有路由、契约或服务扩展业务。新增或改变行为时用目标用例验证，保留仍适用的回归。
+4. 按[分轮验证](../hai-app-tests/validation.md)选择门禁，按[应用审查](../hai-app-review/SKILL.md)复核输入、权限和失败路径。完成[交付前复用审查](framework-reuse.md#交付前复用审查)，记录实际结果及同步项。
 
 ## 按任务读取
 

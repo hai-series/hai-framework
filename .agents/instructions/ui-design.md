@@ -16,8 +16,8 @@
 ## 后台布局与筛选
 
 - 后台与工作台优先使用 WorkspaceLayout 统一紧凑顶栏、内容内边距和可选页脚，不叠加大段上下 padding。导航已显示页面标题时，内容区不再重复；PageHeader 与 SettingsLayout 保留说明/操作，CrudPage 将操作放入工具栏。独立页面或真实子区域保留必要标题。
-- 列表统一使用卡片内查询栏、独立滚动表格和底部分页。多条件筛选使用 FilterBar / TableToolbar / CrudFilterBar，默认收起扩展条件，搜索/查询/重置保持可用；Query 或 Enter 一次提交搜索和全部条件，草稿变化不自动请求，折叠保留值。翻页和排序沿用已提交条件，重置清空条件并回第一页。TableToolbar 与 CrudFilterBar 共用原生查询表单，onfilterchange 仅通知草稿变化，onsearch 读取绑定草稿并提交；实际 onreset/onclearfilters 必须重新查询。排序只在后端支持的 DataTable 列头提供，不新增图标筛选/排序弹层或页面私有折叠状态机。 扩展筛选使用自适应网格，字段横向间距 20px、纵向间距 16px，标签与控件分别对齐且控件等高；窄屏改为单列，避免定宽输入框贴边挤压。
-
+- 管理列表按 [CRUD 复用检查](../../packages/cli/templates/skills/hai-ui/reference.md#crud-复用检查)选择组件，布局沿用[后台页面默认约束](../../packages/cli/templates/skills/hai-ui-design/patterns.md#后台页面默认约束)。全页列表省去外围卡片。窄屏筛选按可用宽度换行，标签和控件分别对齐，不能遮挡右侧查询操作。
+- 查询或 Enter 一次提交搜索和全部条件，草稿变化不自动请求，折叠保留值。翻页和排序沿用已提交条件，重置清空条件并回第一页。只在后端支持的列头提供排序。禁止另加同功能弹层或页面私有折叠状态机。
 - 外壳、页面容器、表格逐层传递剩余高度和 min-height: 0；分页保留在数据滚动区外。列表页不使用营销式的大段上下留白，窄屏仍保留可触达的操作。
 - 验收导航标题唯一、展开/收起、保留条件、重置所有条件、键盘以及手机/宽屏；紧凑布局不得遮挡或缩小可操作区域。
 - 放大文字或窄容器下允许顶栏换行，不能让标题/关键按钮缩到不可见。提供 high-contrast 高对比和 formal 直角商务外观；按实际文字/背景验收对比度，不能仅凭主题名称判定无障碍通过。
@@ -27,11 +27,11 @@
 
 | 用户任务 | 首选能力 | 必查场景 |
 | --- | --- | --- |
-| 查找与管理记录 | CrudPage；必要时 DataTable + TableToolbar + Pagination | 排序、筛选无结果、查询失败、分页同步、键盘与返回位置 |
+| 查找与管理记录 | CrudPage 及配套控制器或现有路由加载，编辑用 CrudEditPanel | 排序、筛选无结果、查询失败、分页同步、键盘与返回位置 |
 | 填写与修改数据 | Form/FormLayout + FormField + 原有输入组件 | 输入后失焦/提交、修正、中文输入法、窄容器、语言变化、失败保留输入 |
 | 详情与确认 | Modal、Drawer、Confirm、Steps | 进入/关闭焦点、正文滚动、操作区域、长内容和危险操作 |
 | 导航与移动 | Tabs、Breadcrumb、AppBar、BottomNav、SafeArea | 禁用项、方向键/Home/End、返回、深链、安全区域与触摸 |
-| 提示与恢复 | ToastContainer（警告/错误）、Empty、Skeleton、Result、Alert（info/success） | 区分无数据、无匹配、失败、无权限；失败经Toast提示，原区域保留恢复操作，不新增行内警告/错误框 |
+| 提示与恢复 | 内置字段提示、ToastContainer、Empty、Skeleton、Result、Alert（info/success） | 区分无数据、无匹配、失败、无权限。字段错误按场景使用行内提示或 Toast，避免重复，原区域保留恢复操作 |
 | 文件、AI、图表、引导 | 现有 storage/AI/charts/guide 场景组件 | 进度、取消/重试、真实完成状态、不可信内容、内部滚动、图例/单位和帮助入口 |
 
 通用组件负责展示与交互，应用服务负责数据、授权和外部副作用。控件前端限制不能替代服务端校验；成功提示必须对应真实结果。

@@ -95,6 +95,8 @@ backup.schedule 配置开关、五字段 cron、IANA timezone；audit.schedulerP
 
 alerts.schedule 控制定时开关/cron/timezone；audit.schedulerPlan 统一备份和告警计划，没有自动任务时才为 null。宿主显式装配 Scheduler，失败或 report.failed>0 必须失败；先关闭 Scheduler，再关闭 Audit/Reach，Audit 排空自有操作但不关闭 Reach。业务返回 HaiResult 失败须检查；成功检查报告仍须查看 failed。规则无需引入通用策略引擎。
 
+在 `audit.list` 与 `audit.countByOutcome` 传相同的 `search`。数据库按资源名、动作或结果代码做包含匹配，最长 256 个字符，与原有范围和精确条件同时生效。避免逐页获取日志后在前端过滤。
+
 ## 核心 API
 
 ### 生命周期

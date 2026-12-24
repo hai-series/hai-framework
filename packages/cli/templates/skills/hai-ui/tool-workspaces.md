@@ -14,7 +14,7 @@
 
 ## 内容类型和边界
 
-- Markdown 复用现有 `AiDocumentEditor`。普通段落/标题可视修改，复杂块保留原文并提供源码编辑。结构无法还原时先保留现场，不用 innerText 覆盖整篇 Markdown。
+- Markdown 复用现有 `AiDocumentEditor`。通过 `editable bind:content` 同步普通段落、标题、列表、引用、常规表格和标准代码围栏。可在表格边缘增删行列，编辑代码或 Mermaid 图源。复杂块保留原文并提供源码编辑。结构无法还原时先保留现场，不用 innerText 覆盖整篇 Markdown。
 - table 的 content 为 `AiTableData` JSON；chart 为 type/data/x/y 的 JSON，复用现成表格和图表组件。
 - image/audio/video 的 URL 由服务端核验归属后提供，视频支持 Range。不可把任意字符串放入可执行地址。
 - HTML 通过仅 allow-scripts 的 iframe 交互预览，无 same-origin。离线资源 CSP 限制资源加载；宿主仍负责独立来源、父页面 frame-src 和实际网络隔离，不能把客户端预览当作完整执行沙箱。

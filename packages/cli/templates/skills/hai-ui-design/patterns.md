@@ -4,11 +4,11 @@
 
 | 场景 | 优先组件 | 设计决策与验收 |
 | --- | --- | --- |
-| 列表、搜索、详情和编辑 | CrudPage；需要自定义编排时 DataTable、TableToolbar、Pagination | 标题/统计与搜索/操作分组；明确筛选后的空态和请求失败；窄屏允许表格内部滚动；排序状态、分页、返回位置可感知 |
+| 列表、搜索、详情和编辑 | 先做 [CRUD 复用检查](../hai-ui/reference.md#crud-复用检查)，沿用 CrudPage 和编辑面板 | 同类管理页统一查询、列设置、操作与分页位置。确认空态、失败恢复、窄屏滚动和返回位置 |
 | 数据录入、设置、资料 | Form 或原生 form + FormLayout、FormField、现有输入组件 | 关联字段分组，明确必填和单位；输入后失焦/提交显示错误，修正更新；自动/显式跨列；失败保留输入，重复提交策略按真实业务 |
 | 详情、确认、短流程 | Drawer、Modal、Confirm、Steps | 根据内容长度与前后文选择；标题、正文、操作区清楚；正文独立滚动，确认操作可见；焦点进入与关闭返回；保留输入与危险操作规则明确 |
 | 多区域导航、移动端 | PageHeader、Breadcrumb、Tabs、AppBar、BottomNav、SafeArea | 导航名称对应真实任务；页签与路由导航分清；方向键和禁用项处理；移动端安全区域、触摸、返回与深链符合当前宿主 |
-| 加载、无结果、失败和完成 | Skeleton、Empty、Result、ToastContainer，Alert仅用于info/success | 区分“没有数据”“筛选无匹配”“请求失败”“无权限”；警告和错误经Toast提示，页面保留恢复动作与状态占位，不另放行内错误段落或Alert |
+| 加载、无结果、失败和完成 | 场景内置状态、Skeleton、Empty、Result、ToastContainer | 区分没有数据、无匹配、失败和无权限。字段规则用内置行内提示或 Toast，同一错误避免重复播报。保留可操作的重试入口 |
 | 上传与长任务 | 现有 storage 场景组件、进度与状态组件 | 大小/类型限制与服务端一致；区分上传、处理、完成和失败；取消/重试按幂等契约；真实外部效果未知时不能显示完成 |
 | AI 对话、Markdown、代码和图表 | 已导出的 AI/图表场景组件 | 控制正文阅读宽度，代码/表格内部滚动；明确流式/加载/失败；渲染不可信内容走安全边界；图表图例、单位、色彩外的信息和文本摘要可读 |
 | 官网与帮助 | 现有布局、内容与 guide 能力 | 官网按内容与行动组织层级，帮助按问题和步骤组织；使用真实文案/素材，语言展开和阅读宽度适合目标端 |
@@ -20,7 +20,8 @@
 ## 后台页面默认约束
 
 - 后台与工作台优先使用 WorkspaceLayout 统一紧凑顶栏、内容内边距和可选页脚，不叠加大段上下 padding。导航已显示页面标题时，内容区不再重复；PageHeader 与 SettingsLayout 保留说明/操作，CrudPage 将操作放入工具栏。独立页面或真实子区域保留必要标题。
-- 多条件筛选使用 FilterBar 或 CrudFilterBar，默认收起扩展条件，搜索/查询/重置保持可用；提供 activeCount 和实际 onreset，收起不能丢值或隐式清空查询。复用组件状态及三语文案，不在页面复制折叠状态机。用 filterSummary 和 resultCount 展示成功返回的查询。移除单项时保留其他草稿，避免分页重复显示总数。
+- 管理列表沿用 CrudPage 的查询栏和表单。新建、搜索在左，查询、重置和筛选开关靠右。先用字段配置和 `filterControl`，收起保留值。短表单选 `form.variant` 的 `modal`，长表单选 `drawer`，沿用固定底栏与独立滚动正文。
+- 只展示已提交条件和对应总数。CrudPage 用 `filterSummary` 和 `showResultCount`，独立 FilterBar 用 `filterSummary`、`resultCount`、`activeCount` 和实际 `onreset`。已显示同口径总数时关闭分页总数。
 
 ## 视觉约定如何落到实现
 

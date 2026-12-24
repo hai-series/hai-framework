@@ -558,6 +558,8 @@ agreements:
 
 SvelteKit 使用 `kit.auth.createApi(iam)` 导出标准 handler，匿名端点白名单使用 `kit.auth.publicPaths`。客户端通过 `kit.client.createAuthActions()` 连接 Cookie 端点；独立 HTTP 客户端通过 `apiClient.createAuthActions(client)` 连接 IAM contract 并自动保存 Token 到已配置安全存储。将配置及动作直接传入 `AuthPanel`，完成登录、注册、找回及重置；单独使用 `LoginForm` 可传 `methods`、`onsendotp`、`resendInterval`，密码表单可传完整 `passwordPolicy`。
 
+界面用 `@h-ai/ui/i18n` 的 `ui.authErrorMessage(error)` 显示登录错误。账号不存在、口令错误和账号停用共用提示。创建账号时传入 IAM 公开配置的 `password` 作为 `passwordPolicy`，将规则和具体错误显示在字段旁。
+
 管理员使用 `iam.user.createUser()` 建用户，调用端必须校验管理员权限；关闭自助注册不影响管理端。注册与密码登录开关独立，`registerAndLogin` 在注册完成后创建会话；默认休眠账号不会创建会话；`defaultAccountStatus` 默认 active，可设为 dormant 等待管理员激活。
 
 ### 分布式安全与边界

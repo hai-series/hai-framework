@@ -2,7 +2,7 @@
 
 README 编辑先读章节，把功能说明与示例合并到对应章节；新增功能章节放在开发测试之前，不能机械堆到许可证上方。许可证只能保留一节且位于最后，正文只放声明或链接，禁止在其后追加功能段落。已有中英日版本同步内容和章节位置，模板文档同步核对；交付前通读顺序并执行项目已有的文档门禁。
 
-日常新增、修改和修复功能时读取本文件；专项模块 API 只读取下表匹配的 skill。这里的“应用尽用”是让每项真实需求优先使用适用框架能力，并检查已有 feature、配置和扩展点；不要求所有项目安装或启用全部模块。
+日常新增、修改和修复功能时读取本文件。执行[框架能力应用尽用](framework-reuse.md)，按下表选择需要核对的模块和公开入口。
 
 ## 需求与模板的关系
 
@@ -202,7 +202,7 @@ CLI 用户消息通过现有中英日字典输出。初始语言按非空的 `HA
 
 应用元信息只有一份配置来源：名称、版本、环境、默认语言与日志设置来自 `_core.yml`，使用 `core.config` 与 `core.logger`；Node 启动时不通过固定 `logging` 覆盖 YAML。SvelteKit 服务端 layout 和 fullstack `app.info` 仅公开必要元信息，不能下发整个 core 或模块配置。独立 Vite 客户端经 Node/core 加载 YAML 默认值，Web 部署通过 `runtime-config.js` 应用公开白名单覆盖；只修改部署覆盖无需重建，修改构建默认值则须重新构建。环境覆盖使用 `HAI_CORE_NAME`、`HAI_CORE_VERSION`、`HAI_CORE_ENV`、`HAI_CORE_LOGGING_LEVEL` 等既有规则；容器明确配置生产环境，不能用另一个状态来源代替 `core.env`。
 
-开发前，对本次涉及的需求简述“需求 → 现有应用实现/框架能力 → 已安装版本与公开契约依据 → 最小业务补充/修改位置 → 成功、权限与失败验收”。简单任务可用几句话；跨模块任务用表格。查找顺序：已有应用实现 → 框架公开能力和配置 → 最小业务补充。
+按[匹配表](framework-reuse.md#开发前逐项匹配)从已有调用追到框架能力和公开扩展点。服务端同时核对[契约、过程和业务边界](framework-reuse.md#服务端选择顺序)。以下推荐入口须与项目实际版本相符。
 
 下表技能名用于能力导航；先确认 `.agents/skills/<name>/SKILL.md` 存在再读取。CLI 按应用类型/已选模块交付技能，缺目录不代表框架没有该能力：继续查已安装包的公开 exports/types；确需补充模块/技能时按当前 CLI 帮助和项目依赖策略处理，不能跳过需求匹配或猜测不存在的 API。
 
@@ -216,7 +216,7 @@ CLI 用户消息通过现有中英日字典输出。初始语言按非空的 `HA
 | 共享输入输出和 HTTP contract | `hai-api-contract` | 扩展已有 contract 与 schema，不维护第二份业务路径 |
 | API 运行时、内置 feature、route guard | `hai-serv` | 先检查内置 procedures/features 与 route auth/permission；不另写平行服务器 |
 | 浏览器/原生 API、刷新会话 | `hai-api-client` | 已支持接口复用 typed client、认证与 transport；额外 fetch/刷新封装需有缺口依据 |
-| 页面、表单、表格、弹窗、移动 UI | `hai-ui` | 按实际导出选择场景/组合/原子组件；应用补业务交互 |
+| 页面、表单、表格、弹窗、移动 UI | `hai-ui` | 先核对完整场景和扩展点。管理列表检查 CrudPage、配套控制器和 CrudEditPanel，应用只补业务交互 |
 | 文件上传、下载、元数据、预签名 URL | `hai-storage` | 检查已有 storage feature；大文件用流式读写，checksum 按实际字节计算，ifNoneMatch 拒覆盖；资源授权、大小/类型/路径限制不可省略 |
 | 加密、签名、哈希 | `hai-crypto` | 复用公开 API 与密钥配置，不自创加密或硬编码密钥 |
 | LLM、流式、Embedding、RAG、Agent/MCP | `hai-ai` | 先检查内置能力与 provider 配置，再补应用编排 |
@@ -225,13 +225,15 @@ CLI 用户消息通过现有中英日字典输出。初始语言按非空的 `HA
 | 向量集合与检索 | `hai-vecdb` | 后端、维度与过滤条件使用实际契约 |
 | 邮件/短信/通知触达 | `hai-reach` | 模板已绑定 provider 时只传 template/to/vars；直接发送才指定 provider；投递状态不等于 HTTP 成功 |
 | 支付、订单、订阅、回调 | `hai-payment` | 验签、金额/订单绑定、幂等与状态迁移仍需业务验收 |
-| 操作审计 | `hai-audit` | 复用审计记录/查询与 PaginatedResult 元数据；应用决定脱敏、保留期及失败策略 |
+| 反馈提交、个人记录与后台处理 | `hai-feedback` | 区分 listMine 和 list，沿用首帖搜索、提交时间过滤和会话组件。应用确定访问范围和处理权限 |
+| 操作审计 | `hai-audit` | 复用审计记录、list 和 countByOutcome，列表与统计传相同筛选。应用负责授权范围、脱敏、保留期及失败策略 |
+| 第三方服务凭证 | `hai-credential` | 列表用 credential.list，使用时按目标与用途调用 credential.use。业务只保存引用并校验访问权 |
 | cron、持久任务、重试、手工触发 | `hai-scheduler` | 复用任务模型；明确取消、幂等、共享锁及可信代码边界 |
 | 原生设备与安全 token 存储 | `hai-capacitor` | 仅在适用平台启用；桌面/小程序依当前项目适配 |
 
-已有能力满足需求时使用它；已导入模块但仍手写其已有认证、缓存、上传、分页或 UI 功能，需要修正。确有缺口时记录缺失的具体能力、当前版本和最小补充方案，按需求增加依赖或应用代码；不为凑模块覆盖率增加服务和抽象。
+确有[公共缺口](framework-reuse.md#公共缺口)时按版本记录并反馈。业务专属扩展说明作用范围，不能用应用代码长期代替框架查询或其他通用能力。
 
-独立 fullstack 默认后台的 Web/App/Desktop 共用管理组件、状态与 typed client。通过 `@h-ai/serv` 的 `serv.createIamProcedures` 选用与 contract 一致的默认 procedures，业务需要时可覆写相应路由。主题的 DOM 更新和安全缓存使用 `@h-ai/ui/theme`（`ui.applyTheme` / `ui.getSavedTheme`），应用保留响应式状态与已编译主题白名单。初始职责账号、管理员自我保护、头像限额、分页和审计策略都是应用示例，可按需求替换，实际权限、资源范围和写入一致性按目标业务落实。
+独立 Fullstack 默认后台的 Web/App/Desktop 共用管理组件、状态与 typed client。通过 `@h-ai/serv` 的 `serv.createIamProcedures` 选用与 contract 一致的默认 procedures，仅按业务差异覆写相应路由。主题的 DOM 更新和安全缓存使用 `@h-ai/ui/theme`（`ui.applyTheme` / `ui.getSavedTheme`），应用保留响应式状态与已编译主题白名单。按[模板继承](framework-reuse.md#模板继承)核对初始职责账号、管理员自我保护、审计等适用流程，调整策略时保留相应权限和写入一致性验收。
 
 Fullstack 创建时为 `admin`、`audit_admin`、`config_admin` 和 `business_operator` 分别生成初始密码，按模式独立写入根目录的 `.env.dev.local`、`.env.test.local` 和 `.env.prod.local`。变量名和用例所需角色见[登录验证规则](../hai-app-tests/validation.md#4-先定向回归再扩大验收)。私有文件不提交 Git，克隆后通过受保护配置共享，`.env.example` 保留空占位。`dev` / `start` 自动读取；已有用户不重设密码。启动边界保留模块错误的具体说明与错误码，失败后反序清理。不能把环境凭据复制到前端配置、日志、源码或镜像。
 

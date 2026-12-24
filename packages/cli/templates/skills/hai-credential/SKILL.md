@@ -5,9 +5,11 @@ description: "使用 @h-ai/credential 管理第三方服务凭证、密钥环、
 
 # hai-credential
 
-在服务端保存 LDAP、OAuth2、PostgreSQL、GitLab 等共享凭证。`CredentialValueSchema` 对应 `hai_credential_versions.payload` 加密前的 `value`。IAM 本地密码摘要留在 `hai_iam_users.password_hash`。业务表只关联第三方凭证 ID 和使用范围。
+在服务端保存 LDAP、OAuth2、PostgreSQL、GitLab 等共享凭证。管理列表用 `credential.list` 查询元数据，连接服务时用 `credential.use` 限定目标和用途。应用校验引用和管理权限，业务表只关联第三方凭证 ID 和使用范围。IAM 本地密码由 IAM 管理，不直接读写内部表。
 
 ## 接入
+
+`CredentialValueSchema` 描述加密前的 `value`。凭证写入、版本选择和解密交给模块，应用不需要了解存储格式。
 
 1. 在直接调用凭证 API 的服务端项目安装 `@h-ai/credential`，先连接 RelDB。服务端 `config/_credential.yml` 声明 `activeKeyId: v1` 与 `keys: {}`。私有环境的 `HAI_CREDENTIAL_KEYS` 为编号到 32 字节随机密钥标准 Base64 的 JSON 对象。也可在 YAML 中用 `keys.v1` 引用 `${HAI_CREDENTIAL_KEYS_V1}`。写入时按 `activeKeyId` 加密，使用时按版本的 `key_id` 取原密钥解密。多节点共享，保留仍有密文使用的旧编号和密钥。禁止将密钥放入公开环境、前端、日志和数据库。
 2. 从 core 配置读取密钥环，检查 `credential.init(config)` 的 `success`。先关闭调用方，再关闭凭证模块，最后关闭 RelDB。IAM 从非空密钥环自动启动尚未初始化的凭证模块，只会关闭自己启动的实例。
