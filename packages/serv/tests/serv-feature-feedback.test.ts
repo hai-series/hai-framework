@@ -26,6 +26,12 @@ function setup(resolved: FeedbackContext = actor) {
     createdAt: 1,
     attachments: [],
   }))
+  const listMine = vi.fn<FeedbackHttpOperations['listMine']>(async input => core.ok({
+    items: [],
+    total: 0,
+    page: input.page ?? 1,
+    pageSize: 20,
+  }))
   const feedback: FeedbackHttpOperations = {
     isInitialized: true,
     getLimits: async () => core.ok(FeedbackLimitsSchema.parse({
@@ -33,7 +39,7 @@ function setup(resolved: FeedbackContext = actor) {
     })),
     submit: unused,
     list: unused,
-    listMine: unused,
+    listMine,
     get: unused,
     listMessages: unused,
     addMessage,
@@ -62,10 +68,19 @@ function setup(resolved: FeedbackContext = actor) {
       body: JSON.stringify(body),
     })
   }
-  return { send, addMessage, app }
+  return { send, addMessage, app, listMine }
 }
 
 describe('serv 反馈路由', () => {
+  it('本人列表把首帖检索和提交时间交给当前账号', async () => {
+    const { app, listMine } = setup()
+    const response = await app.request('/api/v1/feedback/my-reports?search=order&startTime=0&endTime=86400000', {
+      headers: { authorization: 'Bearer test-token' },
+    })
+    expect(response.status).toBe(200)
+    expect(listMine).toHaveBeenCalledWith({ search: 'order', startTime: 0, endTime: 86400000 }, actor)
+  })
+
   it('仅向已认证会话公开当前限额', async () => {
     const { app } = setup()
     const response = await app.request('/api/v1/feedback/limits', {

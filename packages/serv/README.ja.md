@@ -30,6 +30,8 @@ pnpm add @h-ai/serv @h-ai/api-contract
 
 ## 機能
 
+フィードバックの管理一覧と個人一覧で同じ条件を使えます。`FeedbackListInputSchema` は `search` と Unix ミリ秒の `startTime`、`endTime` を受け付けます。両方を指定するときは開始を終了より前にします。
+
 | 操作               | 入口                         | 詳細                                                                 |
 | ------------------ | ---------------------------- | -------------------------------------------------------------------- |
 | HTTP アプリを構成  | `serv.createApp`             | [使い方](../../docs/usage/function/serv.ja.md#http-app)              |

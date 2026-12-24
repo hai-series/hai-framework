@@ -22,6 +22,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 功能说明
 
+`FeedbackListInputSchema` 接受 `search` 与可选的 Unix 毫秒边界 `startTime`、`endTime`。同时传入时起点必须早于终点。
+
 | 任务             | 调用入口                           | 专节                                                              |
 | ---------------- | ---------------------------------- | ----------------------------------------------------------------- |
 | 定义请求与响应   | `apiContract.route`                | [用法](../../docs/usage/function/api-contract.md#declare-routes)  |

@@ -1,12 +1,31 @@
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { apiContract, FeedbackAddMessageInputSchema, FeedbackLimitsSchema, FeedbackSetStatusInputSchema, FeedbackSubmitInputSchema } from '../src/index.js'
+import { apiContract, FeedbackAddMessageInputSchema, FeedbackLimitsSchema, FeedbackListInputSchema, FeedbackSetStatusInputSchema, FeedbackSubmitInputSchema } from '../src/index.js'
 
 describe('反馈契约', () => {
   const id = randomUUID()
   const file = { name: 'instructions.txt', contentType: 'text/plain', dataBase64: 'YQ==' }
   const defaultWrites = apiContract.createFeedbackWriteSchemas(FeedbackLimitsSchema.parse({}))
+
+  it('反馈检索校验提交时间半开区间及关键词，拒绝伪造身份和无效边界', () => {
+    expect(FeedbackListInputSchema.parse({ search: '  交付  ', startTime: '0', endTime: '120' }))
+      .toEqual({ search: '交付', startTime: 0, endTime: 120 })
+    for (const input of [
+      { startTime: 1, endTime: 1 },
+      { startTime: 2, endTime: 1 },
+      { startTime: false },
+      { endTime: '' },
+      { startTime: -1 },
+      { endTime: '9007199254740992' },
+      {
+        search: 'a'.repeat(257),
+      },
+      { userId: 'other' },
+    ]) {
+      expect(FeedbackListInputSchema.safeParse(input).success).toBe(false)
+    }
+  })
 
   it('允许纯文件的提交和双向消息，身份字段由服务端决定', () => {
     expect(FeedbackSubmitInputSchema.parse({

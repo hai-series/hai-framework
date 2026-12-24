@@ -98,13 +98,15 @@ SvelteKit 用 `kit.createFeedbackHandler({ feedback, resolveContext })` 挂载 G
 | `feedback.close()` | 停止接受新调用，等待正在执行的请求 | 无 | `HaiResult<void>` | `await feedback.close()` |
 | `feedback.getLimits(context)` | 读取前端使用的发送和采集配置 | 可信会话上下文 | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
 | `feedback.submit(input, context)` | 提交新的反馈 | UUID `id`、`body`、可选 `attachments` 和 `capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | 列出自己的反馈 | `status?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.listMine(query, context)` | 列出自己的反馈 | `status?`、`search?`、`startTime?`、`endTime?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
 | `feedback.list(query, context)` | 按权限列出同范围反馈 | 与 `listMine` 相同 | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
 | `feedback.get(id, context)` | 获取反馈正文和首帖附件元数据 | 反馈 UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
 | `feedback.listMessages(query, context)` | 读取反馈对话，最新消息在前 | 反馈 `id`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
 | `feedback.addMessage(input, context)` | 回复或请求补充 | 反馈 `id`、本次操作 UUID `messageId`、`kind: 'reply' \| 'request_info'`、`body`、可选 `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
 | `feedback.setStatus(input, context)` | 标记待处理或已处理 | 反馈 `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | 读取单个附件 | 反馈 `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+用 `feedback.list` 和 `feedback.listMine` 的 `search` 搜索首帖正文，用 `startTime` 和 `endTime` 限定首帖提交时间。传入 Unix 毫秒，包含起点，排除终点。服务端在当前账号可读范围内按相同条件分页和计数。 关键词去除首尾空白后最长 256 个字符。%、`_` 和 ! 按原字符匹配。按日期筛选时，先按业务时区换算当天零点和次日零点。回复时间不会改变提交日期。
 
 首帖 `id` 和消息 `messageId` 分别标识一次操作。响应丢失时用同一份请求重试。修改正文、消息类型或所选附件后生成新编号，否则返回 `CONFLICT`。服务端临时采集的日志不参与比对。
 

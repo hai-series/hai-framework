@@ -97,13 +97,15 @@ SvelteKit は `kit.createFeedbackHandler({ feedback, resolveContext })` を GET�
 | `feedback.close()` | 新規受付を止め、実行中の呼び出しを待つ | なし | `HaiResult<void>` | `await feedback.close()` |
 | `feedback.getLimits(context)` | 画面で使う送信と収集の上限を取得 | 信頼できるセッションのコンテキスト | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
 | `feedback.submit(input, context)` | 新規投稿 | UUID の `id`、`body`、省略可能な `attachments`、`capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | 自分の投稿一覧 | `status?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.listMine(query, context)` | 自分の投稿一覧 | `status?`、`search?`、`startTime?`、`endTime?`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
 | `feedback.list(query, context)` | 業務スコープ内の共通一覧 | `listMine` と同じ | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
 | `feedback.get(id, context)` | 初回投稿と添付のメタデータ | 投稿の UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
 | `feedback.listMessages(query, context)` | 新しい順に会話を取得 | 投稿の `id`、`page?`、`pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
 | `feedback.addMessage(input, context)` | 返信や情報追加の依頼 | 投稿の `id`、UUID の `messageId`、`kind: 'reply' \| 'request_info'`、`body`、省略可能な `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.ja.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
 | `feedback.setStatus(input, context)` | 未処理または処理済みにする | `id`、`status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | 個別の添付を読む | 投稿の `id`、`attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+`feedback.list` と `feedback.listMine` の `search` は最初の投稿の本文を検索します。投稿日時には Unix ミリ秒で `startTime` 以上、`endTime` 未満を指定します。閲覧できる範囲内でページと件数に同じ条件を適用します。 キーワードは前後の空白を除いて最大 256 文字です。%、`_`、! はそのまま検索します。日付で絞る場合は業務タイムゾーンで当日と翌日の午前 0 時を指定します。返信しても投稿日時は変わりません。
 
 初回投稿の `id` とメッセージの `messageId` は操作ごとに発行します。応答を受け取れなかった場合は同じ内容で再試行します。本文、種別、選択ファイルを変更した場合は新しい ID を発行してください。同じ ID では `CONFLICT` になります。サーバーが採取したログは比較から除外します。
 

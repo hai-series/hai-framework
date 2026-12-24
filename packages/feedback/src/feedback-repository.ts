@@ -374,6 +374,19 @@ export class FeedbackReportRepository extends BaseReldbCrudRepository<ReportRow>
       params.push(query.status)
       conditions.push('status = ?')
     }
+    if (query.search) {
+      conditions.push('LOWER(body) LIKE LOWER(?) ESCAPE \'!\'')
+      params.push(`%${query.search.replace(/[!%_]/g, '!$&')}%`)
+    }
+    // 只查首帖的创建时间，后续回复影响排序，不改变提交日期。
+    if (query.startTime !== undefined) {
+      conditions.push('created_at >= ?')
+      params.push(query.startTime)
+    }
+    if (query.endTime !== undefined) {
+      conditions.push('created_at < ?')
+      params.push(query.endTime)
+    }
     conditions.push(this.retentionFilter(params))
     return reldb.sql.queryPage<ReportRow>({
       sql: `SELECT ${reportColumns.join(', ')} FROM ${reports} WHERE ${conditions.join(' AND ')} ORDER BY updated_at DESC, id DESC`,

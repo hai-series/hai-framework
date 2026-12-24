@@ -22,6 +22,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 ## 機能
 
+`FeedbackListInputSchema` は `search` と Unix ミリ秒の `startTime`、`endTime` を受け付けます。両方を指定するときは開始を終了より前にします。
+
 | 操作                       | 入口                               | 詳細                                                                   |
 | -------------------------- | ---------------------------------- | ---------------------------------------------------------------------- |
 | リクエストと応答を定義     | `apiContract.route`                | [使い方](../../docs/usage/function/api-contract.ja.md#declare-routes)  |

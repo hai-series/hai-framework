@@ -72,6 +72,11 @@ function bodySchema(maxLength: number) {
 const body = bodySchema(maxSubmission.maxBodyLength)
 const identity = z.string().min(1).max(128)
 const timestamps = z.number().int().nonnegative().safe()
+// URL 查询参数允许十进制字符串，拒绝布尔值、空串和非安全整数。
+const queryTime = z.union([
+  timestamps,
+  z.string().regex(/^\d+$/),
+]).pipe(z.coerce.number<number | string>().int().nonnegative().safe())
 const page = {
   page: z.coerce.number<number | string>().int().min(1).max(1_000_000).optional(),
   pageSize: z.coerce.number<number | string>().int().min(1).max(20).optional(),
@@ -253,6 +258,11 @@ export const FeedbackIdInputSchema = z.strictObject({ id })
 export const FeedbackListInputSchema = z.strictObject({
   ...page,
   status: FeedbackStatusSchema.optional(),
+  search: z.string().trim().max(256).optional().describe('首帖正文包含的关键词，忽略首尾空格'),
+  startTime: queryTime.optional().describe('首帖提交时间下限，含该 Unix 毫秒'),
+  endTime: queryTime.optional().describe('首帖提交时间上限，不含该 Unix 毫秒'),
+}).refine(input => input.startTime === undefined || input.endTime === undefined || input.startTime < input.endTime, {
+  path: ['endTime'],
 })
 const wireWrites = createFeedbackWriteSchemas(wireLimits)
 

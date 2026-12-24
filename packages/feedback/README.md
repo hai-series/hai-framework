@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/feedback @h-ai/reldb
 
 ## 功能说明
 
+用 `feedback.list` 和 `feedback.listMine` 的 `search` 搜索首帖正文，用 `startTime` 和 `endTime` 限定首帖提交时间。传入 Unix 毫秒，包含起点，排除终点。服务端在当前账号可读范围内按相同条件分页和计数。
+
 编辑后使用新 UUID。只有原请求才能用同一 UUID 重试。保留期从数据库记录的最后活动算起。
 
 | 任务               | 调用入口              | 专节                                                  |

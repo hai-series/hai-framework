@@ -22,6 +22,8 @@ RelDB に接続し、`config/_feedback.yml` のアプリ ID、送信と収集の
 
 ## 機能
 
+`feedback.list` と `feedback.listMine` の `search` は最初の投稿の本文を検索します。投稿日時には Unix ミリ秒で `startTime` 以上、`endTime` 未満を指定します。閲覧できる範囲内でページと件数に同じ条件を適用します。
+
 同じ要求の再試行には元の UUID を使い、編集後は新しく発行します。保存期間はデータベースに記録された最終更新時刻から数えます。
 
 | 操作               | 入口                  | 詳細                                                       |

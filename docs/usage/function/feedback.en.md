@@ -95,13 +95,15 @@ In SvelteKit, mount `kit.createFeedbackHandler({ feedback, resolveContext })` as
 | `feedback.close()` | Stop accepting calls and wait for in-flight requests | None | `HaiResult<void>` | `await feedback.close()` |
 | `feedback.getLimits(context)` | Read submission and capture limits for the UI | Trusted session context | `HaiResult<FeedbackLimits>` | `await feedback.getLimits(author)` |
 | `feedback.submit(input, context)` | File a report | UUID `id`, `body`, optional `attachments` and `capture` | `HaiResult<FeedbackReport>` | `await feedback.submit({ id, body }, author)` |
-| `feedback.listMine(query, context)` | List the author's reports | `status?`, `page?`, `pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
+| `feedback.listMine(query, context)` | List the author's reports | `status?`, `search?`, `startTime?`, `endTime?`, `page?`, `pageSize?` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.listMine({}, author)` |
 | `feedback.list(query, context)` | List reports in the staff member's scope | Same as `listMine` | `HaiResult<PaginatedResult<FeedbackReport>>` | `await feedback.list({ status: 'pending' }, staff)` |
 | `feedback.get(id, context)` | Get a report and original file metadata | Report UUID | `HaiResult<FeedbackDetail>` | `await feedback.get(id, author)` |
 | `feedback.listMessages(query, context)` | Read the conversation, newest first | `id`, `page?`, `pageSize?` | `HaiResult<PaginatedResult<FeedbackMessage>>` | `await feedback.listMessages({ id }, staff)` |
 | `feedback.addMessage(input, context)` | Reply or request information | Report `id`, UUID `messageId`, `kind: 'reply' \| 'request_info'`, `body`, optional `attachments` | [`HaiResult<FeedbackMessage>`](../data/feedback.en.md#message-result) | `await feedback.addMessage({ id, messageId, kind: 'reply', body }, author)` |
 | `feedback.setStatus(input, context)` | Mark Pending or Handled | `id`, `status: 'pending' \| 'handled'` | `HaiResult<FeedbackReport>` | `await feedback.setStatus({ id, status: 'handled' }, staff)` |
 | `feedback.getAttachment(input, context)` | Read a single attachment | Report `id`, `attachmentId` | `HaiResult<FeedbackAttachmentData>` | `await feedback.getAttachment({ id, attachmentId }, author)` |
+
+Use `search` in `feedback.list` and `feedback.listMine` to match the original report body. Pass `startTime` (inclusive) and `endTime` (exclusive) as Unix milliseconds for the submission time. Pages and counts use the same filters within the caller’s access scope. Keywords are trimmed and limited to 256 characters. The characters %, `_` and ! match literally. For a calendar day, use midnight and the next midnight in the business time zone. Replies leave the submission time unchanged.
 
 Use one `id` per report and one `messageId` per message. Retry the same request if the response is lost. Generate a new ID after editing the text, message kind or selected files to avoid `CONFLICT`. The comparison excludes logs captured on the server.
 

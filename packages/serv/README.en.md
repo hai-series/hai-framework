@@ -30,6 +30,8 @@ Set request access, trusted proxies, and rate limiting under `http`. Supply a co
 
 ## Features
 
+Both feedback list procedures use the same filter contract. `FeedbackListInputSchema` accepts `search` and optional Unix millisecond bounds `startTime` and `endTime`. When supplied together, the start must precede the end.
+
 | Task                  | Entry point                  | Guide                                                               |
 | --------------------- | ---------------------------- | ------------------------------------------------------------------- |
 | Assemble the HTTP app | `serv.createApp`             | [Usage](../../docs/usage/function/serv.en.md#http-app)              |

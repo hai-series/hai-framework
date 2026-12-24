@@ -85,8 +85,14 @@ describe('kit 反馈路由', () => {
 
   it('读取本人列表，不能从查询参数传入其他用户', async () => {
     const { request, listMine } = setup()
-    expect((await request('/api/feedback/my-reports?page=2')).status).toBe(200)
-    expect(listMine).toHaveBeenCalledExactlyOnceWith({ page: 2 }, actor)
+    expect((await request('/api/feedback/my-reports?page=2&search=order&startTime=10&endTime=20')).status).toBe(200)
+    expect(listMine).toHaveBeenCalledExactlyOnceWith({
+      page: 2,
+      search: 'order',
+      startTime: 10,
+      endTime: 20,
+    }, actor)
+    expect((await request('/api/feedback/my-reports?startTime=10&endTime=5')).status).toBe(400)
     expect((await request('/api/feedback/my-reports?userId=other')).status).toBe(400)
   })
 

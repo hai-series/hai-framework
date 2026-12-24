@@ -94,6 +94,61 @@ describe.each([
     })
   })
 
+  it('按首帖字面关键词与提交时间筛选后分页，权限与总数使用相同范围', async () => {
+    const author = { ...owner, scopeId: 'search' }
+    const reader = { ...staff, scopeId: author.scopeId }
+    const submit = async (body: string, created: number, context = author) => {
+      const id = randomUUID()
+      expect((await feedback.submit({ id, body }, context)).success).toBe(true)
+      expect((await reldb.sql.execute('UPDATE hai_feedback_reports SET created_at = ? WHERE id = ?', [created, id])).success).toBe(true)
+      return id
+    }
+    const id = await submit('订单 A!%_b', 1000)
+    await submit('订单 a!%_B', 1999, { ...author, userId: 'second' })
+    await submit('订单 A!%_b', 2000)
+    await submit('订单 A!xxb', 1500)
+    await submit('订单 A!%_b', 1500, owner)
+    const replyOnly = await submit('其他', 1500)
+    expect((await feedback.addMessage({
+      id: replyOnly,
+      messageId: randomUUID(),
+      kind: 'reply',
+      body: '订单 A!%_b',
+    }, author)).success).toBe(true)
+    const filter = {
+      search: '  a!%_b ',
+      startTime: 1000,
+      endTime: 2000,
+      status: 'pending' as const,
+    }
+    expect(await feedback.listMine(filter, author)).toMatchObject({
+      success: true,
+      data: {
+        total: 1,
+        items: [
+          { id },
+        ],
+      },
+    })
+    expect(await feedback.list(filter, author)).toMatchObject({ success: false })
+    const page = await feedback.list({ ...filter, page: 2, pageSize: 1 }, reader)
+    expect(page).toMatchObject({
+      success: true,
+      data: { total: 2, page: 2 },
+    })
+    if (page.success)
+      expect(page.data.items).toHaveLength(1)
+    expect(await feedback.list({ ...filter, page: 3, pageSize: 1 }, reader)).toMatchObject({
+      success: true,
+      data: { total: 2, items: [] },
+    })
+    expect(await feedback.list({ ...filter, status: 'handled' }, reader)).toMatchObject({
+      success: true,
+      data: { total: 0 },
+    })
+    expect(await feedback.list({ startTime: 2000, endTime: 1000 }, reader)).toMatchObject({ success: false })
+  })
+
   it('写入和清理节点的时钟偏差不会提前隐藏或清理反馈', async () => {
     const id = randomUUID()
     const now = Date.now()

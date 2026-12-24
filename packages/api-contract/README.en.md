@@ -22,6 +22,8 @@ The application declares its contracts in code. The host reads the HTTP prefix a
 
 ## Features
 
+`FeedbackListInputSchema` accepts `search` and optional Unix millisecond bounds `startTime` and `endTime`. When supplied together, the start must precede the end.
+
 | Task                          | Entry point                        | Guide                                                                 |
 | ----------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
 | Define requests and responses | `apiContract.route`                | [Usage](../../docs/usage/function/api-contract.en.md#declare-routes)  |
