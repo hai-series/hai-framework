@@ -14,39 +14,16 @@
     CronExpressionBuilderWeekdayOption,
     CronWeekdayValue,
   } from './cron-expression-builder-types.js'
+  import { tick } from 'svelte'
   import { getFormFieldContext } from '../../internal/form-context.js'
+  import { getUILocale, uiM } from '../../messages.js'
   import { getDataAttributes } from '../../utils.js'
   import {
     createDefaultCronBuilderState,
+    CRON_BUILDER_WEEKDAY_ORDER,
     cronBuilderStateToExpression,
     cronExpressionToBuilderState,
   } from './cron-expression-builder.js'
-
-  const DEFAULT_LABELS: CronExpressionBuilderLabels = {
-    presets: 'Presets',
-    modeMinute: 'Every few minutes',
-    modeHour: 'Hourly',
-    modeDay: 'Daily',
-    modeWeek: 'Weekly',
-    modeMonth: 'Monthly',
-    modeCustom: 'Custom',
-    fieldInterval: 'Interval (minutes)',
-    fieldMinute: 'Minute',
-    fieldTime: 'Time',
-    fieldWeekdays: 'Weekdays',
-    fieldMonthDay: 'Day of month',
-    fieldExpression: 'Cron expression',
-  }
-
-  const DEFAULT_WEEKDAY_OPTIONS: CronExpressionBuilderWeekdayOption[] = [
-    { value: '1', label: 'Mon' },
-    { value: '2', label: 'Tue' },
-    { value: '3', label: 'Wed' },
-    { value: '4', label: 'Thu' },
-    { value: '5', label: 'Fri' },
-    { value: '6', label: 'Sat' },
-    { value: '0', label: 'Sun' },
-  ]
 
   /**
    * CronExpressionBuilder 组件的属性契约；通过公开组件配置使用。
@@ -77,8 +54,9 @@
     onchange?: (value: string) => void
   }
 
+  const uniqueId = $props.id()
   let {
-    id = 'cron-expression',
+    id = uniqueId,
     name,
     value = $bindable(''),
     disabled = false,
@@ -87,7 +65,7 @@
     describedBy,
     presets = [],
     labels: labelOverrides = {},
-    weekdayOptions = DEFAULT_WEEKDAY_OPTIONS,
+    weekdayOptions: customWeekdays,
     onchange,
     ...restProps
   }: Props & DataAttributes = $props()
@@ -97,10 +75,34 @@
   let builderState = $state<CronBuilderState>(createDefaultCronBuilderState())
   let lastSyncedValue = $state('')
   let panelOpen = $state(false)
-  let rootElement = $state<HTMLDivElement | null>(null)
+  let rootElement: HTMLDivElement
+  let manualInput: HTMLInputElement
+  const panelId = `${uniqueId}-panel`
+  const weekdayOptions = $derived.by(() => {
+    if (customWeekdays)
+      return customWeekdays
+    const weekday = new Intl.DateTimeFormat(getUILocale(), { weekday: 'short', timeZone: 'UTC' })
+    // 2024-01-07 是星期日，按 Cron 的星期值计算，避免受本机时区影响。
+    return CRON_BUILDER_WEEKDAY_ORDER.map(value => ({
+      value,
+      label: weekday.format(Date.UTC(2024, 0, 7 + Number(value))),
+    }))
+  })
 
   const labels = $derived<CronExpressionBuilderLabels>({
-    ...DEFAULT_LABELS,
+    presets: uiM('schedule_input_cron_presets'),
+    modeMinute: uiM('schedule_input_cron_mode_minute'),
+    modeHour: uiM('schedule_input_cron_mode_hour'),
+    modeDay: uiM('schedule_input_cron_mode_day'),
+    modeWeek: uiM('schedule_input_cron_mode_week'),
+    modeMonth: uiM('schedule_input_cron_mode_month'),
+    modeCustom: uiM('schedule_input_cron_mode_custom'),
+    fieldInterval: uiM('schedule_input_cron_field_interval'),
+    fieldMinute: uiM('schedule_input_cron_field_minute'),
+    fieldTime: uiM('schedule_input_cron_field_time'),
+    fieldWeekdays: uiM('schedule_input_cron_field_weekdays'),
+    fieldMonthDay: uiM('schedule_input_cron_field_month_day'),
+    fieldExpression: uiM('schedule_input_cron_field_expression'),
     ...labelOverrides,
   })
 
@@ -156,39 +158,56 @@
     panelOpen = true
   }
 
-  function handleDocumentPointerDown(event: PointerEvent): void {
-    if (!panelOpen || !rootElement) {
-      return
-    }
-
-    const target = event.target
-    if (!(target instanceof Node)) {
-      return
-    }
-
-    if (rootElement.contains(target)) {
-      return
-    }
-
-    panelOpen = false
+  function closeOutside(event: Event): void {
+    if (panelOpen && event.target instanceof Node && !rootElement.contains(event.target))
+      panelOpen = false
   }
 
-  function handleDocumentFocusIn(event: FocusEvent): void {
-    if (!panelOpen || !rootElement) {
+  function handleKeydown(event: KeyboardEvent): void {
+    if (event.isComposing || !(event.target instanceof Node) || !rootElement.contains(event.target))
       return
-    }
-
-    const target = event.target
-    if (!(target instanceof Node)) {
+    if (panelOpen && event.key === 'Escape') {
+      event.preventDefault()
+      manualInput.focus({ preventScroll: true })
       panelOpen = false
-      return
     }
-
-    if (rootElement.contains(target)) {
-      return
+    else if (event.key === 'ArrowDown' && event.target === manualInput) {
+      event.preventDefault()
+      openConfigPanel()
+      void tick().then(() => rootElement?.querySelector<HTMLButtonElement>('[data-cron-mode][aria-pressed=true]')?.focus())
     }
+  }
 
-    panelOpen = false
+  /** 原生顶层保留表单归属和 Tab 顺序，同时避开祖先滚动区的裁剪。 */
+  function positionPanel(panel: HTMLElement) {
+    panel.showPopover?.()
+    function position() {
+      const rect = manualInput.getBoundingClientRect()
+      const gap = 8
+      const below = window.innerHeight - rect.bottom - gap * 2
+      const above = rect.top - gap * 2
+      const openUp = below < panel.scrollHeight + 2 && above > below
+      panel.style.maxHeight = `${Math.max(0, openUp ? above : below)}px`
+      panel.style.top = `${openUp
+        ? rect.top - gap - panel.offsetHeight
+        : rect.bottom + gap}px`
+      panel.style.left = `${Math.max(gap, Math.min(rect.left, window.innerWidth - panel.offsetWidth - gap))}px`
+    }
+    position()
+    const observer = typeof ResizeObserver === 'undefined'
+      ? undefined
+      : new ResizeObserver(position)
+    observer?.observe(manualInput)
+    observer?.observe(panel)
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position, true)
+    return {
+      destroy() {
+        observer?.disconnect()
+        window.removeEventListener('resize', position)
+        window.removeEventListener('scroll', position, true)
+      },
+    }
   }
 
   function applyPreset(expression: string): void {
@@ -302,8 +321,9 @@
 </script>
 
 <svelte:document
-  onpointerdown={handleDocumentPointerDown}
-  onfocusin={handleDocumentFocusIn}
+  onpointerdown={closeOutside}
+  onfocusin={closeOutside}
+  onkeydown={handleKeydown}
 />
 
 <div {...dataAttributes} bind:this={rootElement} class='task-cron-builder'>
@@ -312,7 +332,14 @@
   <div class='task-cron-builder__dropdown'>
     <div class='task-cron-builder__field'>
       <input
-        id={id}
+        bind:this={manualInput}
+        {id}
+        role='combobox'
+        aria-expanded={panelOpen && !disabled}
+        aria-haspopup='dialog'
+        aria-controls={panelOpen && !disabled
+          ? panelId
+          : undefined}
         type='text'
         class='task-cron-builder__input'
         class:has-error={Boolean(error)}
@@ -325,12 +352,14 @@
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
         onfocus={openConfigPanel}
+        onclick={openConfigPanel}
         oninput={handleManualInput}
       />
     </div>
 
-    {#if panelOpen}
-      <div class='task-cron-builder__config-panel' data-cron-config-panel>
+    {#if panelOpen && !disabled}
+      <div use:positionPanel id={panelId} class='task-cron-builder__config-panel hai-floating-surface'
+           popover='manual' role='dialog' aria-label={labels.fieldExpression} data-cron-config-panel>
         {#if presets.length > 0}
           <section class='task-cron-builder__section'>
             <span class='task-cron-builder__caption'>{labels.presets}</span>
@@ -354,15 +383,14 @@
         {/if}
 
         <section class='task-cron-builder__section'>
-          <div class='task-cron-builder__mode-list' role='tablist' aria-label={labels.fieldExpression}>
+          <div class='task-cron-builder__mode-list' role='group' aria-label={labels.fieldExpression}>
             {#each modeOptions as option (option.value)}
               <button
                 type='button'
                 class='task-cron-builder__mode'
                 class:is-active={builderState.mode === option.value}
                 data-cron-mode={option.value}
-                role='tab'
-                aria-selected={builderState.mode === option.value}
+                aria-pressed={builderState.mode === option.value}
                 disabled={disabled}
                 onclick={() => activateMode(option.value)}
               >
@@ -417,7 +445,7 @@
                   min='0'
                   max='59'
                   class='task-cron-builder__input'
-                  value={builderState.minute}
+                  value={String(builderState.minute).padStart(2, '0')}
                   disabled={disabled}
                   onchange={event => updateMinute((event.currentTarget as HTMLInputElement).value, 'hour')}
                 />
@@ -446,12 +474,13 @@
                   <label class='task-cron-builder__label' for={`${id}-hour`}>{labels.fieldTime}</label>
                   <div class='task-cron-builder__time-grid'>
                     <input
+                      aria-label={uiM('schedule_input_hour')}
                       id={`${id}-hour`}
                       type='number'
                       min='0'
                       max='23'
                       class='task-cron-builder__input'
-                      value={builderState.hour}
+                      value={String(builderState.hour).padStart(2, '0')}
                       disabled={disabled}
                       onchange={event => updateHour(
                         (event.currentTarget as HTMLInputElement).value,
@@ -464,12 +493,13 @@
                     />
                     <span class='task-cron-builder__time-separator'>:</span>
                     <input
+                      aria-label={labels.fieldMinute}
                       id={`${id}-minute`}
                       type='number'
                       min='0'
                       max='59'
                       class='task-cron-builder__input'
-                      value={builderState.minute}
+                      value={String(builderState.minute).padStart(2, '0')}
                       disabled={disabled}
                       onchange={event => updateMinute(
                         (event.currentTarget as HTMLInputElement).value,
@@ -492,12 +522,10 @@
 </div>
 
 <style>
-  .task-cron-builder {
-    position: relative;
-  }
-
+  .task-cron-builder,
   .task-cron-builder__dropdown {
     position: relative;
+    min-width: 0;
   }
 
   .task-cron-builder__field,
@@ -505,153 +533,211 @@
   .task-cron-builder__controls,
   .task-cron-builder__config-panel {
     display: grid;
-    gap: 8px;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--hai-spacing-sm, .5rem);
+    overflow-wrap: anywhere;
   }
 
   .task-cron-builder__label,
   .task-cron-builder__caption {
-    color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
-    font-size: 12px;
+    color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
+    font-size: .8125rem;
     font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: 0.02em;
+    line-height: 1.5;
   }
 
   .task-cron-builder__input {
     width: 100%;
-    min-height: 32px;
-    padding: 0 10px;
-    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
-    border-radius: 8px;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding-inline: .75rem;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 17%, transparent);
+    border-radius: var(--radius-field, .5rem);
     background: var(--color-base-100);
     color: var(--color-base-content);
-    font-size: 13px;
-    line-height: 1.4;
-    transition:
-      border-color 0.18s ease,
-      box-shadow 0.18s ease;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+
+  [data-cron-manual-input] {
+    font-family: var(--font-mono, monospace);
   }
 
   .task-cron-builder__input:focus {
     outline: none;
-    border-color: color-mix(in oklab, var(--color-primary) 72%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 14%, transparent);
+    border-color: var(--hai-focus-color, var(--color-primary));
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--hai-focus-color, var(--color-primary)) 14%, transparent);
   }
 
   .task-cron-builder__input.has-error {
-    border-color: color-mix(in oklab, var(--color-error) 64%, transparent);
+    border-color: var(--color-error);
+  }
+
+  .task-cron-builder__input:disabled {
+    cursor: not-allowed;
+    background: var(--color-base-200);
+    opacity: .65;
   }
 
   .task-cron-builder__config-panel {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    left: 0;
-    z-index: 30;
-    padding: 10px 12px 12px;
-    border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    border-radius: 10px;
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in oklab, var(--color-base-100) 94%, white) 0%,
-        var(--color-base-100) 100%
-      );
-    box-shadow: 0 10px 28px color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: min(32rem, calc(100vw - 1rem));
+    z-index: var(--hai-z-dropdown, 1000);
+    container: cron-panel / inline-size;
+    gap: 1rem;
+    padding: clamp(.75rem, 2vw, 1.25rem);
+    overflow-y: auto;
+    color: var(--color-base-content);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    border-radius: var(--radius-box, .875rem);
+    background: var(--color-base-100);
+    box-shadow: var(--shadow-float, 0 8px 28px color-mix(in oklab, var(--color-base-content) 10%, transparent));
   }
 
-  .task-cron-builder__preset-list,
+  .task-cron-builder__section + .task-cron-builder__section {
+    border-top: 1px solid var(--color-base-300);
+    padding-top: 1rem;
+  }
+
+  .task-cron-builder__controls:not(:empty) {
+    margin-top: .5rem;
+    gap: 1rem;
+  }
+
+  .task-cron-builder__preset-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+  }
+
   .task-cron-builder__mode-list,
   .task-cron-builder__weekday-list {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    display: grid;
+    gap: .375rem;
+  }
+
+  .task-cron-builder__mode-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: .25rem;
+    background: var(--color-base-200);
+    border-radius: calc(var(--radius-field, .5rem) + .25rem);
+  }
+
+  .task-cron-builder__weekday-list {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
   .task-cron-builder__preset,
   .task-cron-builder__mode,
   .task-cron-builder__weekday {
-    flex: 0 0 auto;
-    appearance: none;
-    border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--color-base-100) 92%, white);
-    color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
-    transition:
-      border-color 0.18s ease,
-      background-color 0.18s ease,
-      color 0.18s ease;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.25rem;
+    padding: .375rem .625rem;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    border-radius: var(--radius-field, .5rem);
+    color: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+    font-size: .8125rem;
+    line-height: 1.4;
+    font-weight: 500;
+    cursor: pointer;
   }
 
-  .task-cron-builder__preset,
   .task-cron-builder__mode {
-    padding: 5px 10px;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
+    border-color: transparent;
+    padding-inline: .375rem;
+  }
+
+  .task-cron-builder__weekday {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    padding-inline: .125rem;
+  }
+
+  .task-cron-builder__weekday input {
+    flex: none;
+    margin: 0;
+    accent-color: var(--color-primary);
   }
 
   .task-cron-builder__preset:hover,
   .task-cron-builder__mode:hover,
   .task-cron-builder__weekday:hover {
-    border-color: color-mix(in oklab, var(--color-primary) 42%, transparent);
-    background: color-mix(in oklab, var(--color-primary) 7%, transparent);
-    color: var(--color-primary);
+    background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
   }
 
   .task-cron-builder__preset.is-active,
+  .task-cron-builder__weekday:has(:checked) {
+    border-color: color-mix(in oklab, var(--color-primary) 44%, transparent);
+    background: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+  }
+
   .task-cron-builder__mode.is-active {
-    border-color: color-mix(in oklab, var(--color-primary) 58%, transparent);
-    background: color-mix(in oklab, var(--color-primary) 11%, transparent);
-    color: var(--color-primary);
+    background: var(--color-base-100);
+    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+    font-weight: 600;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .task-cron-builder__preset:focus-visible,
+  .task-cron-builder__mode:focus-visible,
+  .task-cron-builder__weekday:has(:focus-visible) {
+    outline: 2px solid var(--hai-focus-color, var(--color-primary));
+    outline-offset: 1px;
   }
 
   .task-cron-builder__field-grid {
     display: grid;
-    gap: 10px;
-    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
-  }
-
-  .task-cron-builder__field--compact,
-  .task-cron-builder__field--stacked {
-    gap: 6px;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   }
 
   .task-cron-builder__time-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 6px;
+    gap: .5rem;
     align-items: center;
+    max-width: 15rem;
+  }
+
+  .task-cron-builder__time-grid input {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 
   .task-cron-builder__time-separator {
-    color: color-mix(in oklab, var(--color-base-content) 54%, transparent);
+    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
     font-weight: 600;
   }
 
-  .task-cron-builder__weekday-list {
-    width: 100%;
+  @container cron-panel (max-width: 26rem) {
+    .task-cron-builder__weekday-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
 
-  .task-cron-builder__weekday {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 24px;
-    padding: 0 7px;
-    cursor: pointer;
-    white-space: nowrap;
-    font-size: 11px;
-    line-height: 1;
+  @container cron-panel (max-width: 20rem) {
+    .task-cron-builder__mode-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .task-cron-builder__weekday-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr)); }
   }
 
-  .task-cron-builder__weekday input {
-    margin: 0;
-    inline-size: 11px;
-    block-size: 11px;
+  @container cron-panel (max-width: 13rem) {
+    .task-cron-builder__mode-list { grid-template-columns: minmax(0, 1fr); }
+    .task-cron-builder__input { padding-inline: .375rem; }
+  }
+
+  @media (pointer: coarse) {
+    .task-cron-builder__input,
+    .task-cron-builder__mode,
+    .task-cron-builder__preset,
+    .task-cron-builder__weekday {
+      min-height: var(--hai-touch-target-min, 44px);
+    }
   }
 </style>

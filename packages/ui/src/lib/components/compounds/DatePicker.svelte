@@ -96,6 +96,7 @@
   const sizeClasses = $derived(getFormControlSizeClasses(size))
   let open = $state(false)
   let input = $state<HTMLDivElement | null>(null)
+  let calendar: HTMLElement | null = $state(null)
   let openedFromSegment = $state(false)
   let skipFocusReturn = false
 
@@ -186,12 +187,18 @@
     </BitsDatePicker.Input>
 
     <BitsDatePicker.Content
-      class='hai-floating-surface z-50 mt-1 rounded-xl border border-base-content/10 bg-base-100 p-3 shadow-lg'
-      sideOffset={4}
+      bind:ref={calendar}
+      collisionPadding={8}
+      class='hai-floating-surface z-50 max-h-[var(--bits-floating-available-height)] overflow-y-auto rounded-xl border border-base-content/10 bg-base-100 p-3 shadow-lg'
+      sideOffset={10}
       trapFocus={!openedFromSegment}
       onOpenAutoFocus={(event) => {
-        if (openedFromSegment)
+        // 浮层定位前的默认聚焦会把长页面滚回顶部。只在当前日历内移动焦点。
+        const day = calendar?.querySelector<HTMLElement>('[data-bits-day][data-focused]')
+        if (openedFromSegment || day)
           event.preventDefault()
+        if (!openedFromSegment)
+          day?.focus({ preventScroll: true })
       }}
       onInteractOutside={(event) => {
         if (event.target instanceof Node && input?.contains(event.target)) {

@@ -150,21 +150,6 @@
       label: modeLabels?.cron ?? uiM('schedule_input_mode_cron'),
     },
   ])
-  const cronLabels = $derived({
-    presets: uiM('schedule_input_cron_presets'),
-    modeMinute: uiM('schedule_input_cron_mode_minute'),
-    modeHour: uiM('schedule_input_cron_mode_hour'),
-    modeDay: uiM('schedule_input_cron_mode_day'),
-    modeWeek: uiM('schedule_input_cron_mode_week'),
-    modeMonth: uiM('schedule_input_cron_mode_month'),
-    modeCustom: uiM('schedule_input_cron_mode_custom'),
-    fieldInterval: uiM('schedule_input_cron_field_interval'),
-    fieldMinute: uiM('schedule_input_cron_field_minute'),
-    fieldTime: uiM('schedule_input_cron_field_time'),
-    fieldWeekdays: uiM('schedule_input_cron_field_weekdays'),
-    fieldMonthDay: uiM('schedule_input_cron_field_month_day'),
-    fieldExpression: uiM('schedule_input_cron_field_expression'),
-  })
   const dateTimeStatus = $derived(inspectScheduleDateTimeDraft(dateDraft, new Date(validationClock), effectiveConfig.timezone, dateTimeOffset))
   const dateTimeDraftValue = $derived(serializeScheduleDateTime(dateDraft, effectiveConfig.timezone, dateTimeOffset) ?? '')
   const draftMatchesValue = $derived(mode === 'datetime'
@@ -401,7 +386,7 @@
   }
 </script>
 
-<div {...dataAttributes} class={cn('fieldset w-full min-w-0', className)}>
+<div {...dataAttributes} class={cn('fieldset @container w-full min-w-0', className)}>
   <input
     bind:this={nativeInput}
     type='text'
@@ -436,7 +421,7 @@
     {/if}
 
     {#if mode === 'datetime'}
-      <div class='grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,0.75fr)]'>
+      <div class='grid min-w-0 gap-3 @sm:grid-cols-[minmax(0,1fr)_minmax(9rem,0.75fr)]'>
         <DatePicker
           value={calendarDate}
           size={size}
@@ -485,7 +470,6 @@
         describedBy={field?.error
           ? field.messageId
           : cronError ? messageId : undefined}
-        labels={cronLabels}
         onchange={handleCronChange}
       />
       <p class='text-xs text-base-content/55'>{cronHint ?? uiM('schedule_input_cron_hint')}</p>
