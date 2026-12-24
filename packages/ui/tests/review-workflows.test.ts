@@ -201,6 +201,42 @@ it('轻浮层支持原生按钮、可命名面板和末端对齐', async () => {
   expect(node('[role=dialog][aria-label=Versions]').classList.contains('compact')).toBe(true)
 })
 
+it('目录节点支持图标类名和片段，点击内容图标只选中，不展开目录', () => {
+  const select = vi.fn()
+  instance = mount(TreeView, {
+    target,
+    props: {
+      nodes: [
+        {
+          id: 'project',
+          label: 'Project',
+          icon: 'project-icon',
+          children: [
+            {
+              id: 'draft',
+              label: 'Draft',
+              description: 'New',
+              icon: content,
+            },
+          ],
+        },
+      ],
+      onselect: select,
+    },
+  })
+  flushSync()
+  expect(node('.project-icon').closest('[aria-hidden=true]')).toBeTruthy()
+  click('.project-icon')
+  expect(select).toHaveBeenCalledWith('project')
+  expect(node('[role=treeitem]').getAttribute('aria-expanded')).toBe('false')
+  click('[data-tree-toggle]')
+  const child = node('[aria-level="2"]')
+  expect(child.querySelector('[data-tree-icon]')?.textContent).toBe('Demo')
+  expect(child.textContent).toContain('Draft')
+  expect(child.textContent).toContain('New')
+  expect(select).toHaveBeenCalledOnce()
+})
+
 it('目录查找保留祖先，展开和选中独立，方向键进入子级', async () => {
   const select = vi.fn()
   instance = mount(TreeView, {

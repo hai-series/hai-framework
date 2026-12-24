@@ -216,7 +216,8 @@
   }
   [role='separator'][tabindex]:is(:hover, :focus-visible, :active)::before { width: 3px; opacity: 1; background: var(--color-primary); }
   .tools {
-    position: sticky; top: 1rem; display: grid; flex: none;
+    /* 按钮宽于分隔轨，保持伸入侧栏的边缘可点击。与侧栏同层，后挂载的抽屉仍可覆盖。 */
+    position: sticky; top: 1rem; z-index: 50; display: grid; flex: none;
     border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
     border-radius: 999px; background: var(--color-base-100);
     box-shadow: 0 1px 4px color-mix(in srgb, currentColor 8%, transparent);

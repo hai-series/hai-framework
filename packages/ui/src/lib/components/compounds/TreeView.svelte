@@ -5,7 +5,7 @@
   ```ts
   import type { ComponentProps } from 'svelte'
   import { TreeView } from '@h-ai/ui'
-  const props: ComponentProps<typeof TreeView> = { nodes: [{ id: 'src', label: 'src' }], searchable: true }
+  const props: ComponentProps<typeof TreeView> = { nodes: [{ id: 'src', label: 'src', icon: 'icon-[tabler--folder]' }], searchable: true }
   ```
 -->
 <script lang='ts'>
@@ -147,9 +147,12 @@
   }
 </script>
 
-<div {...dataAttributes} class={cn('min-w-0 space-y-2 text-sm', className)}>
+<div {...dataAttributes} class={cn('min-w-0 space-y-3 text-sm', className)}>
   {#if searchable}
-    <input class='input input-sm w-full' type='search' bind:value={query} aria-label={uiM('tree_search')} placeholder={uiM('tree_search')} />
+    <div class='relative'>
+      <span class='icon-[tabler--search] pointer-events-none absolute start-3 top-1/2 z-1 size-4 -translate-y-1/2 text-base-content/55' aria-hidden='true'></span>
+      <input class='input w-full ps-9 text-sm' type='search' bind:value={query} aria-label={uiM('tree_search')} placeholder={uiM('tree_search')} />
+    </div>
   {/if}
   <div bind:this={tree} role='tree' aria-label={ariaLabel ?? uiM('tree_name')}>
     {#each rows as row, index (row.node.id)}
@@ -159,7 +162,7 @@
            tabindex={tabStop?.node.id === node.id
              ? 0
              : -1}
-           class='flex min-h-9 cursor-pointer items-center gap-1 rounded-field py-1 pr-2 hover:bg-base-200 focus-visible:outline-primary aria-selected:bg-primary/10 aria-selected:text-primary'
+           class='flex min-h-10 cursor-pointer items-center gap-1.5 rounded-field py-1.5 pr-2 hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--hai-focus-color) aria-selected:bg-primary/10 aria-selected:font-medium pointer-coarse:min-h-11'
            style:padding-left={`${level - 1}rem`}
            onfocus={() => focused = node.id}
            onkeydown={event => keydown(event, index)}
@@ -170,17 +173,26 @@
              else
                select(node.id)
            }}>
-        <span data-tree-toggle aria-hidden='true' class='grid size-6 shrink-0 place-items-center'>
+        <span data-tree-toggle aria-hidden='true' class='grid size-7 shrink-0 place-items-center rounded-field text-base-content/60'>
           {#if branch}
             <span class={cn('icon-[tabler--chevron-right] size-4', open && 'rotate-90')}></span>
           {/if}
         </span>
+        {#if node.icon}
+          <span data-tree-icon aria-hidden='true' class='grid size-5 shrink-0 place-items-center'>
+            {#if typeof node.icon === 'string'}
+              <span class={cn('size-[1.125rem]', node.icon)}></span>
+            {:else if typeof node.icon === 'function'}
+              {@render node.icon(node.id === selected, open)}
+            {/if}
+          </span>
+        {/if}
         {#if item}
           {@render item(node, node.id === selected)}
         {:else}
           <span class='min-w-0 wrap-anywhere'>
             {node.label}
-            {#if node.description}<span class='block text-xs text-base-content/60'>{node.description}</span>{/if}
+            {#if node.description}<span class='mt-0.5 block text-xs font-normal text-base-content/65'>{node.description}</span>{/if}
           </span>
         {/if}
       </div>
@@ -188,3 +200,9 @@
   </div>
   {#if !rows.length}<p role='status' class='p-4 text-center text-base-content/65'>{uiM(term ? 'tree_no_match' : 'tree_empty')}</p>{/if}
 </div>
+
+<style>
+  [role='treeitem'][aria-selected='true'] {
+    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+  }
+</style>
