@@ -332,6 +332,39 @@ test('原型目录展示只读表单，切换不存在的页面时移除旧内�
   await expect(preview.locator('input')).toBeDisabled()
 })
 
+function textContrast(elements: Element[]) {
+  // 让浏览器解析相对颜色与透明度，再合成从页面到元素的各层背景。
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  function paint(color: string) {
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 1, 1)
+  }
+  function luminance() {
+    const channels = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => channel / 255)
+      .map(value => value <= 0.04045
+        ? value / 12.92
+        : ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
+  }
+  return elements.map((element) => {
+    const layers = []
+    for (let parent: Element | null = element; parent; parent = parent.parentElement)
+      layers.push(getComputedStyle(parent).backgroundColor)
+    ctx.clearRect(0, 0, 1, 1)
+    layers.reverse().forEach(paint)
+    const background = luminance()
+    const hint = element instanceof HTMLInputElement
+    paint(getComputedStyle(element, hint ? '::placeholder' : null).color)
+    const foreground = luminance()
+    return {
+      hint,
+      ratio: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
+    }
+  })
+}
+
 test('主题切换后状态标签、输入提示和日志级别在实际背景上保持可读', async ({ page }) => {
   for (const slug of ['crud-page', 'tag', 'log-viewer']) {
     await page.goto(`/ui/${slug}/`)
@@ -345,38 +378,7 @@ test('主题切换后状态标签、输入提示和日志级别在实际背景�
       await page.getByRole('button', { name: '选择主题' }).click()
       await page.locator(`[data-theme-option="${theme}"]`).click()
       await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
-      const samples = await labels.or(demo.locator('input:placeholder-shown')).evaluateAll((elements) => {
-        // 让浏览器解析相对颜色与透明度，再合成从页面到元素的各层背景。
-        const canvas = document.createElement('canvas')
-        canvas.width = canvas.height = 1
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-        function paint(color: string) {
-          ctx.fillStyle = color
-          ctx.fillRect(0, 0, 1, 1)
-        }
-        function luminance() {
-          const channels = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => channel / 255)
-            .map(value => value <= 0.04045
-              ? value / 12.92
-              : ((value + 0.055) / 1.055) ** 2.4)
-          return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
-        }
-        return elements.map((element) => {
-          const layers = []
-          for (let parent: Element | null = element; parent; parent = parent.parentElement)
-            layers.push(getComputedStyle(parent).backgroundColor)
-          ctx.clearRect(0, 0, 1, 1)
-          layers.reverse().forEach(paint)
-          const background = luminance()
-          const hint = element instanceof HTMLInputElement
-          paint(getComputedStyle(element, hint ? '::placeholder' : null).color)
-          const foreground = luminance()
-          return {
-            hint,
-            ratio: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
-          }
-        })
-      })
+      const samples = await labels.or(demo.locator('input:placeholder-shown')).evaluateAll(textContrast)
       if (slug === 'crud-page')
         expect(samples.some(sample => sample.hint)).toBe(true)
       for (const sample of samples)
@@ -386,6 +388,27 @@ test('主题切换后状态标签、输入提示和日志级别在实际背景�
     }
     if (slug !== 'log-viewer')
       expect(fills.size).toBeGreaterThan(1)
+  }
+})
+
+test('液态玻璃主题的登录主按钮在悬停和按下时保持可读', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const slug of ['auth-panel', 'login-form']) {
+    await page.goto(`/ui/${slug}/`)
+    await page.getByRole('button', { name: '选择主题' }).click()
+    await page.locator('[data-theme-option="liquid-glass"]').click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'liquid-glass')
+    const login = page.locator('[data-preview]').getByRole('button', { name: '登录', exact: true })
+    await login.hover()
+    for (const state of ['hover', 'active']) {
+      if (state === 'active')
+        await page.mouse.down()
+      await expect.poll(async () => (await login.evaluateAll(textContrast))[0]?.ratio, {
+        message: `${slug} / ${state}`,
+      }).toBeGreaterThanOrEqual(4.5)
+    }
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
   }
 })
 

@@ -154,6 +154,8 @@
 
   &:where(.btn-primary) {
     --hai-glass-button-tint: 21%;
+    /* 透光底色在悬停和按下时变深，文字单独混入正文色。 */
+    color: color-mix(in srgb, var(--hai-glass-button-color) 55%, var(--color-base-content));
   }
 
   &:where(.btn-outline, .btn-dash) {
