@@ -391,3 +391,214 @@ it('多选自定义摘要接收完整选项，清空后隐藏', () => {
   click('button[aria-label="清空选择"]')
   expect(target.querySelector('strong')).toBeNull()
 })
+
+it('主行展开与选择独立，排序后明细跟随主键，禁用行没有展开按钮', () => {
+  const expanded = vi.fn()
+  const row = vi.fn()
+  const rowDetail = createRawSnippet<[typeof data[number]]>(item => ({
+    render: () => `<p>${item().id}</p>`,
+  }))
+  instance = mount(DataTable<typeof data[number]>, {
+    target,
+    props: {
+      data,
+      columns,
+      keyField: 'id',
+      rowDetail,
+      selection: 'multiple',
+      isRowExpandable: item => item.id !== 2,
+      onexpandedchange: expanded,
+      onrowclick: row,
+    },
+  })
+  flushSync()
+  expect(target.querySelectorAll('button[aria-expanded]')).toHaveLength(2)
+  click('button[aria-label="展开 1 的明细"]')
+  expect(expanded).toHaveBeenCalledWith([1])
+  expect(node<HTMLTableCellElement>('.detail-row td').colSpan).toBe(3)
+  expect(node('.detail-panel').textContent).toBe('1')
+  expect(row).not.toHaveBeenCalled()
+  expect(node<HTMLInputElement>('tbody input').checked).toBe(false)
+  click('button[aria-label="展开 3 的明细"]')
+  expect(expanded).toHaveBeenLastCalledWith([1, 3])
+  expect(node('.striped td:last-child').textContent?.trim()).toBe('2')
+  click('th[aria-sort] button')
+  click('th[aria-sort] button')
+  expect(node('.detail-panel').textContent).toBe('3')
+  click('button[aria-label="收起 1 的明细"]')
+  expect(expanded).toHaveBeenLastCalledWith([3])
+})
+
+it('按需显示跨页选择提示，去重、跳过禁选键并保留筛选结果以外的选择', () => {
+  const changed = vi.fn()
+  instance = mount(DataTable<typeof data[number]>, {
+    target,
+    props: {
+      data,
+      columns,
+      keyField: 'id',
+      selection: 'multiple',
+      selectedKeys: [8],
+      allSelectableKeys: [1, 2, 3, 4, 4, '4'],
+      isRowSelectable: item => item.id !== 2,
+      onselectionchange: changed,
+    },
+  })
+  flushSync()
+  click('thead input')
+  expect(changed).toHaveBeenLastCalledWith([8, 1, 3])
+  expect(node('[role=status]').textContent).toContain('已选本页 2 条')
+  expect(node('.selection-summary button').textContent).toContain('选择全部 4 条')
+  click('.selection-summary button')
+  expect(changed).toHaveBeenLastCalledWith([8, 1, 3, 4, '4'])
+  expect(node('[role=status]').textContent).toContain('已选全部 4 条')
+  click('.selection-summary button')
+  expect(changed).toHaveBeenLastCalledWith([8, 4, '4'])
+  click('.clear-scope')
+  expect(target.querySelector('.selection-summary')).toBeNull()
+  expect(changed).toHaveBeenLastCalledWith([8])
+})
+
+it('跨页选择缺少当前结果键时提示且禁用整页操作', () => {
+  instance = mount(DataTable<typeof data[number]>, {
+    target,
+    props: {
+      data,
+      columns,
+      keyField: 'id',
+      selection: 'multiple',
+      selectionScope: 'all',
+    },
+  })
+  flushSync()
+  expect(node<HTMLInputElement>('thead input').disabled).toBe(true)
+  expect(node('[role=status]').textContent).toContain('无法跨页全选')
+})
+
+it('跨页统计按筛选条件重查，结束旧请求，忽略迟到响应且不随翻页重复请求', async () => {
+  const key = writable('a')
+  const page = writable(data)
+  const filter = fromStore(key)
+  const rows = fromStore(page)
+  const pending: { signal: AbortSignal, resolve: (sum: number) => void }[] = []
+  const loadAggregates = vi.fn(({ signal }: { signal: AbortSignal }) =>
+    new Promise<{ id: { sum: number } }>((resolve) => {
+      pending.push({
+        signal,
+        resolve: sum => resolve({
+          id: { sum },
+        }),
+      })
+    }))
+  instance = mount(DataTable<typeof data[number]>, {
+    target,
+    props: {
+      get data() { return rows.current },
+      columns: [
+        {
+          key: 'id',
+          label: 'ID',
+          aggregate: ['sum', 'sum'],
+        },
+      ],
+      keyField: 'id',
+      selectionScope: 'all',
+      get aggregateKey() { return filter.current },
+      loadAggregates,
+    },
+  })
+  flushSync()
+  expect(loadAggregates).toHaveBeenCalledWith({
+    columns: [
+      {
+        key: 'id',
+        methods: ['sum'],
+      },
+    ],
+    signal: pending[0]!.signal,
+  })
+  expect(node('tfoot').getAttribute('aria-busy')).toBe('true')
+  expect(node('tfoot strong').textContent).toBe('—')
+  flushSync(() => key.set('b'))
+  expect(pending[0]!.signal.aborted).toBe(true)
+  pending[1]!.resolve(84)
+  await tick()
+  pending[0]!.resolve(42)
+  await tick()
+  flushSync(() => page.set([
+    { id: 5 },
+  ]))
+  expect(node('tfoot strong').textContent).toBe('84')
+  expect(loadAggregates).toHaveBeenCalledTimes(2)
+  await unmount(instance!)
+  instance = undefined
+  expect(pending[1]!.signal.aborted).toBe(true)
+})
+
+it('统计失败后可重试，零值、缺失值及未接入统计不回退到本页', async () => {
+  const loadAggregates = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({
+    id: { sum: 0, avg: null },
+  })
+  const Table = DataTable<typeof data[number]>
+  const props = {
+    data,
+    keyField: 'id' as const,
+    columns: [
+      {
+        key: 'id',
+        label: 'ID',
+        aggregate: ['sum', 'avg'] as const,
+      },
+    ],
+    selectionScope: 'all' as const,
+  }
+  instance = mount(Table, {
+    target,
+    props: { ...props, loadAggregates },
+  })
+  flushSync()
+  await tick()
+  await vi.waitFor(() => expect(target.querySelector('.summary-state button')).toBeTruthy())
+  click('.summary-state button')
+  await vi.waitFor(() => expect(node('tfoot strong').textContent).toBe('0'))
+  expect(Array.from(target.querySelectorAll('tfoot strong'), entry => entry.textContent)).toEqual(['0', '—'])
+  await unmount(instance)
+  instance = mount(Table, { target, props })
+  flushSync()
+  expect(node('tfoot strong').textContent).toBe('—')
+  expect(node('tfoot').textContent).toContain('未接入全部统计')
+})
+
+it('切回本页会取消跨页请求，并在迟到响应抵达时保留本页统计', async () => {
+  let finish: ((sum: number) => void) | undefined
+  const loadAggregates = vi.fn(({ signal }: { signal: AbortSignal }) =>
+    new Promise<{ id: { sum: number } }>((resolve) => {
+      finish = sum => resolve({
+        id: { sum },
+      })
+      expect(signal.aborted).toBe(false)
+    }))
+  instance = mount(DataTable<typeof data[number]>, {
+    target,
+    props: {
+      data,
+      columns: [
+        { key: 'id', label: 'ID', aggregate: 'sum' },
+      ],
+      keyField: 'id',
+      selection: 'multiple',
+      allSelectableKeys: [1, 2, 3, 4],
+      loadAggregates,
+    },
+  })
+  flushSync()
+  expect(loadAggregates).not.toHaveBeenCalled()
+  click('thead input')
+  click('.selection-summary button')
+  expect(node('tfoot strong').textContent).toBe('—')
+  click('.selection-summary button')
+  expect(loadAggregates.mock.calls[0]![0].signal.aborted).toBe(true)
+  finish?.(99)
+  await tick()
+  expect(node('tfoot strong').textContent).toBe('6')
+})

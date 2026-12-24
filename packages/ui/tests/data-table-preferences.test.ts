@@ -223,3 +223,25 @@ it('缓存损坏或读写被阻止时仍能在本次使用列设置和排序', a
   click('button[aria-label="下移姓名"]')
   expect(texts('tbody tr:first-child td')).toEqual(['Editor', 'Alpha', '10'])
 })
+
+it('本页统计读取原值，隐藏和重排列时跟随字段，显式关闭斑马纹', async () => {
+  await show({
+    striped: false,
+    columns: [
+      { key: 'name', label: '姓名', aggregate: 'count' },
+      {
+        key: 'score',
+        label: '分数',
+        aggregate: ['sum', 'avg', 'min', 'max'],
+        render: row => String(row.score * 10),
+      },
+    ],
+  })
+  expect(texts('tfoot strong')).toEqual(['2', '30', '15', '10', '20'])
+  expect(texts('.striped')).toEqual([])
+  click(settings)
+  click('button[aria-label="上移分数"]')
+  expect(texts('tfoot strong')).toEqual(['30', '15', '10', '20', '2'])
+  click(checkboxes)
+  expect(texts('tfoot strong')).toEqual(['2'])
+})
