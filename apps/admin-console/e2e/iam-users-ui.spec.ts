@@ -23,7 +23,7 @@ test.describe('IAM Users UI', () => {
       }
     }
 
-    const drawer = usernameInput.locator('xpath=ancestor::*[contains(@class, "menu")]').first()
+    const drawer = usernameInput.locator('xpath=ancestor::*[@role="dialog"]').first()
     return drawer
   }
 
@@ -39,7 +39,7 @@ test.describe('IAM Users UI', () => {
       await editButton.click()
       try {
         await expect(heading).toBeVisible({ timeout: 3_000 })
-        return page.locator('.drawer-side .menu').filter({ has: heading }).last()
+        return page.getByRole('dialog').filter({ has: heading }).last()
       }
       catch (error) {
         if (attempt === 1) {
@@ -48,7 +48,7 @@ test.describe('IAM Users UI', () => {
       }
     }
 
-    return page.locator('.drawer-side .menu').filter({ has: heading }).last()
+    return page.getByRole('dialog').filter({ has: heading }).last()
   }
 
   test('用户列表重访时恢复排序和隐藏列，查询重置后仅保留列设置', async ({ page, request }) => {
@@ -217,7 +217,7 @@ test.describe('IAM Users UI', () => {
     await usernameCellButton.click()
 
     const detailHeading = page.getByRole('heading', { name: /用户.*详情/ }).last()
-    const drawer = page.locator('.drawer-side .menu').filter({ has: detailHeading }).last()
+    const drawer = page.getByRole('dialog').filter({ has: detailHeading }).last()
     const resizeHandle = drawer.locator('[data-drawer-resize-handle]')
     await expect(detailHeading).toBeVisible()
     await expect(resizeHandle).toBeVisible()
@@ -254,7 +254,7 @@ test.describe('IAM Users UI', () => {
 
     const reloadedRow = page.locator('table tbody tr').filter({ hasText: user.username }).first()
     await reloadedRow.locator('td').first().getByRole('button').click()
-    const restoredDrawer = page.locator('.drawer-side .menu').filter({
+    const restoredDrawer = page.getByRole('dialog').filter({
       has: page.getByRole('heading', { name: /用户.*详情/ }).last(),
     }).last()
     await expect(restoredDrawer).toBeVisible()
@@ -333,6 +333,33 @@ test.describe('IAM Users UI', () => {
     await page.screenshot({
       path: testInfo.outputPath('iam-role-pagination.png'),
       fullPage: true,
+    })
+  })
+
+  test('新建账号逐字段展示实际规则，短密码无法提交，首行操作提示完整', async ({ page, request }, info) => {
+    await registerAndLogin(page, request, 'hints')
+    await page.goto('/admin/iam/users')
+    await waitForHydration(page)
+    const row = page.locator('tbody tr').first()
+    await row.getByRole('button', { name: '编辑', exact: true }).hover()
+    const tip = page.getByRole('tooltip').filter({ hasText: '编辑' })
+    await expect(tip).toBeInViewport()
+    expect(await tip.evaluate(el => el.matches(':popover-open'))).toBe(true)
+    await page.keyboard.press('Escape')
+    const dialog = await openCreateDrawer(page)
+    const username = dialog.locator('input[name="username"]')
+    await username.fill('ab')
+    await dialog.locator('input[name="email"]').fill('name@host')
+    const password = dialog.locator('input[name="password"]')
+    await password.fill('123456')
+    await dialog.getByRole('button', { name: /保存|创建|提交|新建/ }).last().click()
+    await expect(dialog.locator('[data-field="username"] .text-error').last()).toContainText('3–20')
+    await expect(dialog.locator('[data-field="email"] .text-error').last()).toContainText('name@example.com')
+    await expect(dialog.locator('[data-field="password"] .text-error').last()).toContainText(/密码长度为 \d+–\d+/)
+    await expect(username).toBeFocused()
+    await dialog.screenshot({
+      path: info.outputPath('user-field-rules.png'),
+      animations: 'disabled',
     })
   })
 

@@ -21,7 +21,7 @@ test.describe('IAM Permissions UI', () => {
       }
     }
 
-    const panel = resourceInput.locator('xpath=ancestor::*[contains(@class, "menu")]').first()
+    const panel = resourceInput.locator('xpath=ancestor::*[@role="dialog"]').first()
     return panel
   }
 

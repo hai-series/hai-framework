@@ -212,3 +212,36 @@ test('业务页面 · 权限统计与筛选在英文和日文窄屏下使用对�
     await capture(page, info, `permissions-${locale}`)
   }
 })
+
+test('侧栏分隔条的左右边缘均可点击，收起和恢复后不被侧栏覆盖', async ({ page, request }, info) => {
+  await registerAndLogin(page, request, 'sidebar')
+  await waitForHydration(page)
+  const rail = page.locator('.hai-split > .rail:visible').first()
+  const button = rail.locator('[data-toggle-pane="first"]')
+  await expect(button).toBeVisible()
+  const edgeVisible = () => button.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    return [rect.left + 1, rect.right - 1].every(x => el.contains(document.elementFromPoint(x, rect.top + rect.height / 2)))
+  })
+  await expect.poll(edgeVisible).toBe(true)
+  await capture(page, info, 'sidebar-expanded')
+  const box = (await rail.boundingBox())!
+  await page.screenshot({
+    path: info.outputPath('sidebar-control.png'),
+    clip: {
+      x: 0,
+      y: 56,
+      width: box.x + box.width + 225,
+      height: box.height - 72,
+    },
+    animations: 'disabled',
+  })
+  await button.click({
+    position: { x: 1, y: 12 },
+  })
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await expect.poll(edgeVisible).toBe(true)
+  await button.click()
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await expect.poll(edgeVisible).toBe(true)
+})

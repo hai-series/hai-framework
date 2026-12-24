@@ -49,21 +49,20 @@
 </svelte:head>
 
 <CrudPage
+  title={m.iam_roles_title()}
   crud={roleCrud}
   data={crudData}
   permissions={{ create: canCreate, update: canUpdate, delete: canDelete }}
   form={{
+    errorDisplay: 'inline',
     variant: 'modal',
     modalWidth: 'min(60rem, calc(100vw - 2rem))',
     columns: 2,
     labelPosition: 'top',
   }}
   density='compact'
-  showResultCount
   pagination={{
-    showTotal: false,
     showSizeChanger: true,
-    showJumper: true,
     pageSizeOptions: [10, 20, 50],
   }}
   onbeforedelete={handleBeforeDelete}

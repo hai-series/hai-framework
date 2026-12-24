@@ -447,12 +447,12 @@ describe('authentication form extensions and agreements', () => {
     try {
       flushSync()
       target.querySelector('form')!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
-      await vi.waitFor(() => expect(ui.toast.items.some(item => item.message.includes('Username or password is incorrect.'))).toBe(true))
+      await vi.waitFor(() => expect(ui.toast.items.some(item => item.message.includes('Username or password is incorrect, or the account is unavailable.'))).toBe(true))
       expect(target.querySelector('.hai-form-grid')?.getAttribute('data-columns')).toBe('2')
       expect(target.querySelector('.hai-form-field')?.getAttribute('data-label-position')).toBe('left')
       setUILocale('zh-CN')
       flushSync()
-      expect(ui.toast.items.some(item => item.message.includes('用户名或密码不正确'))).toBe(true)
+      expect(ui.toast.items.some(item => item.message.includes('用户名或密码不正确，或账号状态异常。'))).toBe(true)
       expect(target.textContent).not.toContain('Server language')
     }
     finally {

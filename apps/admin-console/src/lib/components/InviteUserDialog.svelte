@@ -1,6 +1,7 @@
 <script lang='ts'>
   import { Button, FormField, FormLayout, Input, Modal, Select, ui } from '@h-ai/ui'
 
+  import { EMAIL_REGEX, USERNAME_REGEX } from '#lib/crud/account-rules.js'
   import * as m from '#lib/paraglide/messages.js'
   import { inviteUser } from '#lib/services/invitation.js'
 
@@ -61,10 +62,10 @@
   <form class='space-y-4' onsubmit={submit} data-testid='invite-user-form'>
     <p class='text-sm text-base-content/60'>{m.invitation_hint()}</p>
     <FormLayout columns={2}>
-      <FormField label={m.iam_users_col_username()} required><Input bind:value={username} required minlength={3} maxlength={20} pattern='[A-Za-z0-9_]+' data-testid='invite-username' /></FormField>
-      <FormField label={m.iam_users_col_email()} required={mode === 'email'}><Input type='email' bind:value={email} required={mode === 'email'} data-testid='invite-email' /></FormField>
-      {#if mode === 'phone'}<FormField label={m.invitation_phone()} required><Input type='tel' bind:value={phone} required maxlength={32} data-testid='invite-phone' /></FormField>{/if}
-      <FormField label={m.iam_users_col_roles()}><Select bind:value={role} options={roleOptions} data-testid='invite-role' /></FormField>
+      <FormField errorDisplay='inline' hint={m.iam_rule_username()} label={m.iam_users_col_username()} required><Input bind:value={username} required pattern={USERNAME_REGEX.source} validationMessage={m.iam_rule_username} data-testid='invite-username' /></FormField>
+      <FormField errorDisplay='inline' hint={m.iam_rule_email()} label={m.iam_users_col_email()} required={mode === 'email'}><Input type='email' bind:value={email} pattern={EMAIL_REGEX.source} validationMessage={m.iam_rule_email} required={mode === 'email'} data-testid='invite-email' /></FormField>
+      {#if mode === 'phone'}<FormField errorDisplay='inline' hint={m.iam_rule_phone()} label={m.invitation_phone()} required><Input type='tel' bind:value={phone} required maxlength={32} validationMessage={m.iam_rule_phone} data-testid='invite-phone' /></FormField>{/if}
+      <FormField errorDisplay='inline' hint={m.iam_rule_role()} label={m.iam_users_col_roles()}><Select bind:value={role} options={roleOptions} data-testid='invite-role' /></FormField>
     </FormLayout>
     <div class='flex justify-end gap-2'><Button variant='ghost' disabled={loading} onclick={onclose}>{m.action_cancel()}</Button><Button type='submit' {loading}>{m.invitation_send()}</Button></div>
   </form>

@@ -143,7 +143,9 @@
 </div>
 
 <CrudPage
+  title={m.iam_permissions_title()}
   crud={permissionCrud}
+  form={{ errorDisplay: 'inline' }}
   data={crudData}
   pagination={{ showTotal: false }}
   permissions={{ create: canCreate, update: false, delete: canDelete }}

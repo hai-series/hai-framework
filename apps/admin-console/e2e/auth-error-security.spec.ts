@@ -52,7 +52,7 @@ test('登录、首次改密和个人改密共用友好安全提示，完成改�
   for (const username of ['missing-config-admin', dutyAccounts.config.username]) {
     await submitLogin(page, username, 'Incorrect-example123!')
     const error = page.locator('.hai-toast-item[data-variant=error]')
-    await expect(error).toContainText('用户名或密码不正确')
+    await expect(error).toContainText('用户名或密码不正确，或账号状态异常。')
     await expect(error).not.toContainText('traceId:')
     await expect(error.getByRole('button', { name: '查看排查信息', exact: true })).toBeVisible()
     await expect(error).not.toContainText(/用户不存在|原密码错误|账户未设置密码/)
@@ -105,7 +105,7 @@ test('登录、首次改密和个人改密共用友好安全提示，完成改�
   await form.locator('#new-password').fill(next)
   await form.locator('#confirm-password').fill(next)
   await form.locator('button[type=submit]').click()
-  await expect(page.locator('.hai-toast-item[data-variant=error]')).toContainText('用户名或密码不正确')
+  await expect(page.locator('.hai-toast-item[data-variant=error]')).toContainText('用户名或密码不正确，或账号状态异常。')
   await expect(page.getByTestId('session-recovery-dialog')).toHaveCount(0)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 960 })

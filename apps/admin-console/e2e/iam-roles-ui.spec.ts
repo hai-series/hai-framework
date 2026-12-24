@@ -5,7 +5,7 @@ test.describe('IAM Roles UI', () => {
   const editPanelHeading = /编辑角色管理|编辑角色/
 
   function getPanelShell(target: import('@playwright/test').Locator) {
-    return target.locator('xpath=ancestor::*[contains(@class, "hai-modal__panel") or contains(@class, "menu")]').first()
+    return target.locator('xpath=ancestor::*[contains(@class, "hai-modal__panel") or @role="dialog"]').first()
   }
 
   async function openCreatePanel(page: import('@playwright/test').Page) {

@@ -64,3 +64,19 @@ it('认证来源可显示和筛选，不能在新建或编辑用户时指定', (
     ...users.getEditFields(),
   ].some(field => field.id === 'authSource')).toBe(false)
 })
+
+it('用户字段提供输入提示，区分创建和可选重置，临时账号关联校验到期时间', () => {
+  const users = createUserCrud([])
+  expect(users.getCreateFields().every(field => field.hint)).toBe(true)
+  const field = (id: string) => users.getCreateFields().find(f => f.id === id)!
+  expect(field('password').validation?.required).toBe(true)
+  expect(users.getEditFields().find(f => f.id === 'password')?.validation?.required).toBe(false)
+  const userPattern = new RegExp(field('username').validation!.pattern!)
+  expect(userPattern.test('user_01')).toBe(true)
+  expect(userPattern.test('aa')).toBe(false)
+  expect(userPattern.test('user-01')).toBe(false)
+  const validate = field('accountExpiresAt').validation!.validate!
+  expect(validate('', { accountType: 'permanent' })).toBeUndefined()
+  expect(validate('', { accountType: 'temporary' })).toBe(m.iam_rule_expires_error())
+  expect(validate('2027-12-01T10:00', { accountType: 'temporary' })).toBeUndefined()
+})

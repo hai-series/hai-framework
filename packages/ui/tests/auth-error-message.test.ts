@@ -9,9 +9,9 @@ afterEach(() => setUILocale('zh-CN'))
 describe('authentication error localization', () => {
   it('使用 UI 语言而不是服务端返回语言，并支持切换', () => {
     setUILocale('en-US')
-    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误' })).toBe('Username or password is incorrect.')
+    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误' })).toBe('Username or password is incorrect, or the account is unavailable.')
     setUILocale('zh-CN')
-    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: 'Incorrect password' })).toBe('用户名或密码不正确')
+    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: 'Incorrect password' })).toBe('用户名或密码不正确，或账号状态异常。')
   })
 
   it('验证码、重置和目录错误同样本地化，不显示内部目录详情', () => {
@@ -35,9 +35,10 @@ describe('authentication error localization', () => {
     'hai:iam:001',
     'hai:iam:002',
     'hai:iam:003',
+    'hai:iam:004',
     'hai:iam:302',
   ])('凭据错误不能说明用户名或密码哪个错误：%s', (code) => {
-    expect(ui.authErrorMessage({ code, message: 'This account has no password' })).toBe('用户名或密码不正确')
+    expect(ui.authErrorMessage({ code, message: 'This account has no password' })).toBe('用户名或密码不正确，或账号状态异常。')
   })
 
   it('新旧密码相同、首次改密和会话上限提供可操作的提示', () => {
@@ -78,6 +79,6 @@ describe('authentication error localization', () => {
 
   it('重新本地化认证错误后仍在末尾保留 traceId', () => {
     setUILocale('en-US')
-    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误', traceId: 'req-login' })).toBe('Username or password is incorrect. (traceId: req-login)')
+    expect(ui.authErrorMessage({ code: 'hai:iam:002', message: '密码错误', traceId: 'req-login' })).toBe('Username or password is incorrect, or the account is unavailable. (traceId: req-login)')
   })
 })

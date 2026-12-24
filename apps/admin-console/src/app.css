@@ -42,8 +42,3 @@
   ) {
   color: var(--hai-glass-muted);
 }
-
-/* 单列表单保持连续排列，避免菜单的换行规则把操作栏推到首屏以外。 */
-:where([data-theme='liquid-glass']) .admin-shell .drawer-side > .menu[role='dialog']:has(> form) {
-  flex-wrap: nowrap;
-}

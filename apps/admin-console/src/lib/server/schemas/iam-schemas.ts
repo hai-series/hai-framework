@@ -11,10 +11,8 @@
 import { iam } from '@h-ai/iam'
 import { IdParamSchema, PaginationQuerySchema } from '@h-ai/kit'
 import { z } from 'zod'
+import { EMAIL_REGEX, SAFE_IDENTIFIER, USERNAME_REGEX } from '#lib/crud/account-rules.js'
 import * as m from '#lib/paraglide/messages.js'
-
-const USERNAME_REGEX = /^\w{3,20}$/
-const EMAIL_REGEX = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/
 
 /**
  * 从 IAM 配置获取密码最小长度，回退到默认值 8。
@@ -127,14 +125,6 @@ export const UpdateRoleSchema = z.object({
 export const ListPermissionsQuerySchema = PaginationQuerySchema.extend({
   type: z.enum(['menu', 'api', 'button']).optional(),
 })
-
-/**
- * 权限 resource / action 字段格式校验
- *
- * 仅允许小写字母、数字、下划线，禁止 `*` 等通配符字符，
- * 防止通过创建 `resource:*` 等通配权限进行权限提升。
- */
-const SAFE_IDENTIFIER = /^[a-z][a-z0-9_]*$/
 
 /** 创建权限请求 Schema */
 export const CreatePermissionSchema = z.object({

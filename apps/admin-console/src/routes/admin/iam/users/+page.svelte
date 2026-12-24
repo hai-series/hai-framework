@@ -112,21 +112,21 @@
 </svelte:head>
 
 <CrudPage
+  title={m.iam_users_title()}
   crud={userCrud}
   data={crudData}
   permissions={{ create: canCreate, update: canUpdate, delete: canDelete }}
   form={{
+    errorDisplay: 'inline',
+    passwordPolicy: data.iamPublicConfig.password,
     variant: 'drawer',
     drawerWidth: '44rem',
     columns: 2,
-    labelPosition: 'left',
-    labelWidth: '5.5rem',
+    labelPosition: 'top',
   }}
   density='compact'
   detailColumns={['username']}
   sortableColumns={userSortableColumns}
-  showResultCount
-  pagination={{ showTotal: false, showSizeChanger: true, showJumper: true }}
   onaftersubmit={handleAfterSubmit}
   {nav}
 >

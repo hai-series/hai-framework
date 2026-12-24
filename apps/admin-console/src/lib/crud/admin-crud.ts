@@ -2,6 +2,7 @@ import type { AuditLog } from '@h-ai/audit'
 import type { CrudFieldDef, CrudResourceDef } from '@h-ai/kit'
 import type { LogEntry } from '@h-ai/ui'
 import { kit } from '@h-ai/kit'
+import { EMAIL_REGEX, SAFE_IDENTIFIER, USERNAME_REGEX } from '#lib/crud/account-rules.js'
 import * as m from '#lib/paraglide/messages.js'
 import { getLocale } from '#lib/paraglide/runtime.js'
 import { sensitiveFetch } from '#lib/services/sensitive-actions.svelte.js'
@@ -92,9 +93,13 @@ function translateAuditAction(action: string): string {
 }
 
 function normalizeAccountInput(data: Record<string, unknown>): Record<string, unknown> {
+  const { password, ...fields } = data
   const value = data.accountExpiresAt
   return {
-    ...data,
+    ...fields,
+    ...(password
+      ? { password }
+      : {}),
     accountExpiresAt: value instanceof Date
       ? value.toISOString()
       : typeof value === 'string' && value
@@ -126,6 +131,8 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
   const fields: CrudFieldDef[] = [
     {
       id: 'accountType',
+      hint: m.iam_rule_type,
+      validation: { required: true },
       label: () => m.account_type(),
       type: 'select',
       defaultValue: 'permanent',
@@ -134,6 +141,8 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'accountStatus',
+      hint: m.iam_rule_status,
+      validation: { required: true },
       label: () => m.account_state(),
       type: 'select',
       filterable: true,
@@ -143,12 +152,24 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'accountExpiresAt',
+      render: value => value
+        ? formatDateTime(value as string | Date)
+        : '—',
+      hint: m.iam_rule_expires,
+      validation: {
+        validate: (value, values) => values.accountType === 'temporary' && !value
+          ? m.iam_rule_expires_error()
+          : undefined,
+      },
       label: () => m.account_expires(),
       type: 'datetime',
       order: 6,
     },
     {
       id: 'lastLoginAt',
+      render: value => value
+        ? formatDateTime(value as string | Date)
+        : '—',
       label: () => m.account_last_login(),
       type: 'datetime',
       inCreate: false,
@@ -157,17 +178,19 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'username',
+      hint: m.iam_rule_username,
       label: () => m.iam_users_col_username(),
       type: 'string',
-      validation: { required: true, pattern: '^[a-zA-Z0-9_]{3,20}$' },
+      validation: { required: true, pattern: USERNAME_REGEX.source, message: m.iam_rule_username },
       placeholder: () => m.iam_users_form_username_placeholder(),
       order: 1,
     },
     {
       id: 'email',
+      hint: m.iam_rule_email,
       label: () => m.iam_users_col_email(),
       type: 'email',
-      validation: { required: true },
+      validation: { required: true, pattern: EMAIL_REGEX.source, message: m.iam_rule_email },
       placeholder: () => m.iam_users_form_email_placeholder(),
       order: 2,
     },
@@ -190,6 +213,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'display_name',
+      hint: m.iam_rule_display_name,
       label: () => m.iam_users_form_display_name(),
       type: 'string',
       inList: false,
@@ -198,6 +222,8 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'password',
+      hint: m.iam_rule_password,
+      validation: { required: true },
       label: () => m.iam_users_form_password(),
       type: 'password',
       inList: false,
@@ -207,6 +233,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
     {
       id: 'roles',
+      hint: m.iam_rule_roles,
       label: () => m.iam_users_col_roles(),
       type: 'multi-select',
       options: roleOptions,
@@ -245,7 +272,7 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
 
   const resource: CrudResourceDef = {
     name: 'user',
-    label: () => m.iam_users_title(),
+    label: m.iam_users_resource,
     keyField: 'id',
     fields,
     searchable: true,
@@ -259,7 +286,18 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
     },
   }
 
-  return kit.crud.define(resource)
+  const crud = kit.crud.define(resource)
+  // 初始密码仅在新建时必填。编辑时不带回密码，留空不发起重置。
+  return {
+    ...crud,
+    getEditFields: () => crud.getEditFields().map(field => field.id === 'password'
+      ? {
+          ...field,
+          hint: m.iam_rule_password_edit,
+          validation: { required: false },
+        }
+      : field),
+  }
 }
 
 /** 创建角色管理 CRUD 定义。 */
@@ -269,14 +307,16 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
   const fields: CrudFieldDef[] = [
     {
       id: 'name',
+      hint: m.iam_rule_role_name,
       label: () => m.iam_roles_form_name(),
       type: 'string',
-      validation: { required: true },
+      validation: { required: true, message: m.iam_rule_role_name },
       placeholder: () => m.iam_roles_form_name_placeholder(),
       order: 1,
     },
     {
       id: 'description',
+      hint: m.iam_rule_role_description,
       label: () => m.iam_roles_form_description(),
       type: 'textarea',
       placeholder: () => m.iam_roles_form_description_placeholder(),
@@ -297,6 +337,7 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
     },
     {
       id: 'permissions',
+      hint: m.iam_rule_permissions,
       label: () => m.iam_roles_form_permissions(),
       type: 'multi-select',
       inList: true,
@@ -329,7 +370,7 @@ export function createRoleCrud(permissions: PermissionsByResource = {}) {
 
   const resource: CrudResourceDef = {
     name: 'role',
-    label: () => m.iam_roles_title(),
+    label: m.iam_roles_resource,
     keyField: 'id',
     fields,
     searchable: true,
@@ -351,6 +392,7 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
   const fields: CrudFieldDef[] = [
     {
       id: 'name',
+      hint: m.iam_rule_permission_name,
       label: () => m.iam_permissions_col_name(),
       type: 'string',
       // 名称由提交接口按 resource:action 生成，不在生成前做必填校验。
@@ -368,9 +410,10 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
     },
     {
       id: 'action',
+      hint: m.iam_rule_permission_identifier,
       label: () => m.iam_permissions_form_action(),
       type: 'string',
-      validation: { required: true },
+      validation: { required: true, pattern: SAFE_IDENTIFIER.source, message: m.iam_rule_permission_identifier },
       placeholder: () => m.iam_permissions_form_action_placeholder(),
       inList: true,
       render: value => value
@@ -380,6 +423,7 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
     },
     {
       id: 'description',
+      hint: m.iam_rule_permission_description,
       label: () => m.iam_permissions_col_description(),
       type: 'string',
       width: '200px',
@@ -390,6 +434,8 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
     },
     {
       id: 'type',
+      hint: m.iam_rule_permission_type,
+      validation: { required: true },
       label: () => m.iam_permissions_col_type(),
       type: 'select',
       filterable: true,
@@ -417,10 +463,11 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
     },
     {
       id: 'resource',
+      hint: m.iam_rule_permission_identifier,
       label: () => m.iam_permissions_form_resource(),
       type: 'string',
       inList: false,
-      validation: { required: true },
+      validation: { required: true, pattern: SAFE_IDENTIFIER.source, message: m.iam_rule_permission_identifier },
       placeholder: () => m.iam_permissions_form_resource_placeholder(),
       order: 10,
     },
@@ -428,7 +475,7 @@ export function createPermissionCrud(permissionRolesMap: Record<string, string[]
 
   const resource: CrudResourceDef = {
     name: 'permission',
-    label: () => m.iam_permissions_title(),
+    label: m.iam_permissions_resource,
     keyField: 'id',
     fields,
     searchable: true,

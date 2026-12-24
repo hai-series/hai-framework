@@ -95,7 +95,7 @@ test('CRUD 新建和编辑失焦后提示，关闭重开清除错误', async ({ 
   await capture(page, 'admin-create-blur-error.png', testInfo)
   await username.fill('corrected_user')
   await expect(username).not.toHaveAttribute('aria-invalid')
-  const drawer = page.locator('.drawer-side .menu').filter({ has: username }).last()
+  const drawer = page.getByRole('dialog').filter({ has: username }).last()
   await drawer.getByRole('button', { name: /取消|Cancel/, exact: true }).click()
   await page.locator('main').getByRole('button', { name: /新建|创建|添加/ }).first().click()
   await expect(drawer.locator('[aria-invalid="true"]')).toHaveCount(0)
