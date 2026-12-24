@@ -369,10 +369,10 @@
 
 <Drawer open={!!mode} title={current
   ? `${m.credential_rotate()} · ${current.name}`
-  : m.credential_create()} width='44rem' class='h-dvh flex-nowrap overflow-hidden'
+  : m.credential_create()} width='44rem'
         closeOnBackdrop={false} closeOnEscape={!saving} showClose={!saving} onclose={() => mode = undefined}>
   {#if mode}
-    <form id='credentials-edit' class='min-h-0 flex-1 space-y-5 overflow-y-auto p-1' onsubmit={submit} autocomplete='off'>
+    <form id='credentials-edit' class='space-y-5' onsubmit={submit} autocomplete='off'>
       <p class='text-sm text-base-content/70'>{current
         ? current.target
         : m.credential_hint()}</p>
@@ -405,12 +405,13 @@
         <FormField label={m.credential_expiry()} for='cred-end'><Input id='cred-end' type='datetime-local' name='expiresAt' /></FormField>
       </div>
     </form>
-    <!-- 仅表单内容滚动。在窄屏或字段较多时，操作栏仍跟随抽屉显示。 -->
-    <div class='hai-drawer-actions flex shrink-0 justify-end gap-2 border-t border-base-content/10 pt-3'>
+  {/if}
+  {#snippet footer()}
+    {#if mode}
       <Button size='sm' variant='ghost' type='button' onclick={() => mode = undefined} disabled={saving}>{m.action_cancel()}</Button>
       <Button size='sm' type='submit' form='credentials-edit' submitHint variant='primary' loading={saving}>{m.action_save()}</Button>
-    </div>
-  {/if}
+    {/if}
+  {/snippet}
 </Drawer>
 
 <Drawer open={!!history} title={m.credential_versions()} width='36rem' onclose={() => versionId = ''}>

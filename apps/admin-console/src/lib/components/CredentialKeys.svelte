@@ -169,9 +169,9 @@
 
 <!-- 工具栏只给按钮分配宽度，抽屉使用组件自带的视口定位。 -->
 <div class='absolute size-0'>
-  <Drawer {open} title={m.credential_keys()} width='40rem' class='h-dvh flex-nowrap overflow-hidden' onclose={() => open = false}>
+  <Drawer {open} title={m.credential_keys()} width='40rem' onclose={() => open = false}>
     {#if open}
-      <div class='min-h-0 flex-1 space-y-4 overflow-y-auto p-1 text-sm'>
+      <div class='space-y-4 text-sm'>
         <p class='text-base-content/70'>{m.credential_keys_scope()}</p>
         {#if plan}
           <section class='space-y-2 rounded-xl border border-base-content/10 bg-base-100 p-4' aria-live='polite'>
@@ -227,7 +227,9 @@
           </div>
         {/if}
       </div>
-      <div class='hai-drawer-actions flex shrink-0 flex-wrap justify-end gap-2 border-t border-base-content/10 pt-3'>
+    {/if}
+    {#snippet footer()}
+      {#if open}
         {#if running}
           <Button size='sm' variant='ghost' onclick={() => open = false}>{m.credential_keys_hide()}</Button>
           <Button size='sm' disabled={stopping} onclick={() => phase = 'stopping'}>{m.credential_keys_stop()}</Button>
@@ -238,7 +240,7 @@
           <Button size='sm' variant='ghost' disabled={busy} onclick={show}>{m.action_refresh()}</Button>
           <Button size='sm' onclick={() => open = false}>{m.action_close()}</Button>
         {/if}
-      </div>
-    {/if}
+      {/if}
+    {/snippet}
   </Drawer>
 </div>

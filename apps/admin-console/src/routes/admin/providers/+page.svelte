@@ -278,10 +278,10 @@
 
 <Drawer open={editing} title={current
   ? m.provider_edit()
-  : m.provider_create()} width='44rem' class='h-dvh flex-nowrap overflow-hidden'
+  : m.provider_create()} width='44rem'
         closeOnBackdrop={false} closeOnEscape={!saving} showClose={!saving} onclose={() => editing = false}>
   {#if editing}
-    <form id='providers-edit' class='min-h-0 flex-1 space-y-5 overflow-y-auto p-1' onsubmit={submit}>
+    <form id='providers-edit' class='space-y-5' onsubmit={submit}>
       <div class='space-y-1'>
         <p class='text-sm text-base-content/70'>{m.provider_hint()}</p>
         {#if current}<ExternalSettingsUpdate record={current} />{/if}
@@ -318,10 +318,11 @@
       </div>
       <label class='flex items-center gap-2 text-sm'><input class='checkbox checkbox-sm' type='checkbox' bind:checked={enabled} />{m.provider_enabled()}</label>
     </form>
-    <!-- 仅表单内容滚动。在窄屏或字段较多时，操作栏仍跟随抽屉显示。 -->
-    <div class='hai-drawer-actions flex shrink-0 justify-end gap-2 border-t border-base-content/10 pt-3'>
+  {/if}
+  {#snippet footer()}
+    {#if editing}
       <Button size='sm' variant='ghost' type='button' disabled={saving} onclick={() => editing = false}>{m.action_cancel()}</Button>
       <Button size='sm' variant='primary' type='submit' form='providers-edit' submitHint loading={saving}>{m.action_save()}</Button>
-    </div>
-  {/if}
+    {/if}
+  {/snippet}
 </Drawer>
