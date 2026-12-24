@@ -41,7 +41,7 @@ pnpm add @h-ai/ui
 | 操作 | 入口 | 詳細 |
 | --- | --- | --- |
 | フォームの値をバインド | `Input` | [使い方](../../docs/usage/function/ui.ja.md#forms) |
-| 子テーブル、縞模様、行間とヘッダー・集計行の固定 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-details) |
+| 親子表の非同期ページング、一括開閉、行間と集計 | `DataTable` | [使い方](../../docs/usage/function/ui.ja.md#table-details) |
 | 初回検索で並べ替えを復元し、列設定を保って解除 | `ui.readTableSort`, `ui.clearTableSort` | [使い方](../../docs/usage/function/ui.ja.md#table-sort-storage) |
 | 外部ログイン方式の選択とアカウント連携 | `AuthPanel` | [使い方](../../docs/usage/function/ui.ja.md#external-login) |
 | 管理画面の指標、権限と監査ログを組み合わせる | `MetricCard`, `TreeView`, `LogViewer` | [使い方](../../docs/usage/function/ui.ja.md#admin-workflows) |

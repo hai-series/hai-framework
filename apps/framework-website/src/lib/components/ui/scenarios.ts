@@ -4,7 +4,7 @@ import * as m from '#lib/paraglide/messages.js'
 import { optionLabel, parameterText } from '../../ui-catalog.js'
 import { createProject } from './code-project.js'
 
-export type DemoMode = 'footer' | 'accountProgress' | 'timestamps' | 'customFilter' | 'minimal' | 'details' | 'pages' | 'large' | 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
+export type DemoMode = 'footer' | 'accountProgress' | 'timestamps' | 'customFilter' | 'minimal' | 'details' | 'asyncDetails' | 'pages' | 'large' | 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
 
 // 回调由宿主提供。预览只记录事件名，复制的代码显式接收同一回调。
 export function usesHostAction(name: string, key: string, values: Values) {
@@ -98,6 +98,27 @@ interface Scenario {
   label: string
   props: Values
   content?: string
+}
+
+function detailColumns() {
+  return [
+    {
+      key: 'name',
+      label: m.ui_name(),
+      sortable: true,
+    },
+    {
+      key: 'progress',
+      label: m.ui_table_progress(),
+      align: 'right',
+    },
+    {
+      key: 'hours',
+      label: m.ui_table_hours(),
+      align: 'right',
+      sortable: true,
+    },
+  ]
 }
 
 function preset(label: string, props: Values, content?: string, mode?: DemoMode): Scenario {
@@ -813,25 +834,29 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
           ? [
               preset(m.ui_table_detail(), {
                 expandedKeys: [0],
-                columns: [
-                  {
-                    key: 'name',
-                    label: m.ui_name(),
-                    sortable: true,
-                  },
-                  {
-                    key: 'progress',
-                    label: m.ui_table_progress(),
-                    align: 'right',
-                  },
-                  {
-                    key: 'hours',
-                    label: m.ui_table_hours(),
-                    align: 'right',
-                    sortable: true,
-                  },
-                ],
+                showExpandAll: true,
+                columns: detailColumns(),
               }, undefined, 'details'),
+              preset(m.ui_table_async(), {
+                data: [
+                  'Yuki',
+                  'Lin',
+                  'Sam',
+                  'Aya',
+                  'Leo',
+                  'Mei',
+                ].map((name, id) => ({ name, id })),
+                defaultExpanded: true,
+                showExpandAll: true,
+                showDensity: true,
+                pageSize: 2,
+                pagination: {
+                  showJumper: true,
+                  showSizeChanger: true,
+                  pageSizeOptions: [2, 4, 6],
+                },
+                columns: detailColumns(),
+              }, undefined, 'asyncDetails'),
               preset(m.ui_table_pages(), {
                 selection: 'multiple',
                 selectionScope: 'page',

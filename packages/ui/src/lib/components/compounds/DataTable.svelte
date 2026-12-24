@@ -2,7 +2,13 @@
   @component DataTable
   通用数据表格组件，支持主从表、排序、列设置、跨页选择和按列统计。
 
-  @prop {T[]} data - 表格数据
+  @prop {T[]} data - 静态表格数据
+  @prop {Function} loadPage - 按页异步加载，返回 items 与 total
+  @prop {boolean | object} pagination - 内置分页，异步模式默认开启
+  @prop {number} page - 当前页，从 1 开始
+  @prop {number} pageSize - 每页条数
+  @prop {boolean} defaultExpanded - 默认展开首次出现的可展开行
+  @prop {boolean} showExpandAll - 显示本页展开或收起全部明细的按钮
   @prop {Column<T>[]} columns - 列配置
   @prop {keyof T} keyField - 用于唯一标识行的字段
   @prop {string} preferencesKey - 非空时启用列设置和浏览器偏好，按表隔离
@@ -30,15 +36,19 @@
   await unmount(component)
   ```
 -->
+<script module lang='ts'>
+  const densityKey = Symbol('DataTable.density')
+</script>
+
 <script lang='ts' generics='T'>
   import type { Snippet } from 'svelte'
-  import type { DataAttributes } from '../../types.js'
+  import type { DataAttributes, PaginationProps } from '../../types.js'
   import type { TableAggregate } from './data-table-aggregate.js'
   import type { TablePreferences } from './data-table-preferences.js'
   import { Popover } from 'bits-ui'
-  import { setContext, untrack } from 'svelte'
+  import { getContext, setContext, untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { tableTooltipKey } from '../../internal/floating-tooltip.js'
+  import { floatingTooltip, tableTooltipKey } from '../../internal/floating-tooltip.js'
   import { getUILocale, uiM } from '../../messages.js'
   import { getDataAttributes } from '../../utils.js'
   import Button from '../primitives/Button.svelte'
@@ -48,17 +58,26 @@
   import { readTablePreferences, resolveTableColumns, saveTablePreferences } from './data-table-preferences.js'
   import Dropdown from './Dropdown.svelte'
 
+  import Pagination from './Pagination.svelte'
+
   setContext(tableTooltipKey, true)
+  const parentDensity = getContext<() => 'normal' | 'compact' | 'comfortable'>(densityKey)
 
   let {
-    data,
+    data: inputData = [],
+    loadPage,
+    pagination,
+    page = $bindable(1),
+    pageSize = $bindable(10),
     selection,
     selectionScope = $bindable('page'),
     allSelectableKeys,
     loadAggregates,
     aggregateKey,
     rowDetail,
-    expandedKeys = $bindable([]),
+    expandedKeys = $bindable(),
+    defaultExpanded = false,
+    showExpandAll = false,
     isRowExpandable,
     onexpandedchange,
     selectedKeys = $bindable([]),
@@ -71,10 +90,10 @@
     actions,
     onrowclick,
     empty,
-    loading = false,
+    loading: busy = false,
     striped = true,
     hoverable = true,
-    density = $bindable('normal'),
+    density: ownDensity = $bindable(),
     showDensity = false,
     maxHeight,
     sortKey,
@@ -97,6 +116,10 @@
     rowDetail?: Snippet<[T]>
     /** 已展开的稳定主键，随排序和翻页保留。 */
     expandedKeys?: (string | number)[]
+    /** 首次出现时展开允许展开的行，显式 expandedKeys 优先。 */
+    defaultExpanded?: boolean
+    /** 在表头显示仅控制本页明细的展开或收起按钮。 */
+    showExpandAll?: boolean
     /** 返回 false 时不提供该行的展开操作。 */
     isRowExpandable?: (item: T) => boolean
     /** 展开或收起后返回完整的展开键集合。 */
@@ -107,7 +130,16 @@
     isRowSelectable?: (item: T) => boolean
     /** 行选择变化时返回完整键集合。 */
     onselectionchange?: (keys: (string | number)[]) => void
-    data: T[]
+    /** 静态行，提供 loadPage 时优先使用异步结果。 */
+    data?: T[]
+    /** 加载当前页，服务端执行排序；翻页、重试或卸载会中止旧请求。 */
+    loadPage?: (request: { page: number, pageSize: number, sortKey?: string, sortDir?: 'asc' | 'desc' | null, signal: AbortSignal }) => Promise<{ items: T[], total: number }>
+    /** 内置分页，异步模式默认开启。可直接配置分页栏控件。 */
+    pagination?: boolean | Pick<PaginationProps, 'showTotal' | 'showJumper' | 'showSizeChanger' | 'showPageInfo' | 'showFirstLast' | 'pageSizeOptions' | 'labels'>
+    /** 当前页，从 1 开始，可双向绑定。 */
+    page?: number
+    /** 每页条数，与表格密度无关。 */
+    pageSize?: number
     /** 字段、显示、排序、点击和统计配置。 */
     columns: Column[]
     keyField: keyof T
@@ -136,6 +168,10 @@
     onsort?: (key: string, dir: 'asc' | 'desc') => void
     class?: string
   } & DataAttributes = $props()
+
+  const density = $derived(ownDensity ?? parentDensity?.() ?? 'normal')
+  setContext(densityKey, () => density)
+  const pagerSize = $derived(({ compact: 'xs', normal: 'sm', comfortable: 'md' } as const)[density])
 
   /** 透传到根节点的 data-* 属性。 */
   const dataAttributes = $derived(getDataAttributes(restProps))
@@ -190,7 +226,178 @@
 
   const { orderedColumns, hiddenKeys, visibleColumns } = $derived(resolveTableColumns(columns, preferences))
   const columnCount = $derived(visibleColumns.length + Number(!!actions) + Number(!!selection) + Number(!!rowDetail))
-  const expanded = $derived(new Set(expandedKeys))
+
+  /** 交互总是立即生效，浏览器拒绝存储时保留内存状态。 */
+  function updatePreferences(changes: TablePreferences) {
+    preferences = {
+      ...preferences,
+      ...changes,
+    }
+    saveTablePreferences(preferenceId, changes)
+  }
+
+  function setColumnVisible(key: string, visible: boolean) {
+    if (!visible && visibleColumns.length <= 1)
+      return
+    const hidden = visible
+      ? [...hiddenKeys].filter(item => item !== key)
+      : [...hiddenKeys, key]
+    updatePreferences({ hidden })
+  }
+
+  /** 位置始终相对于全部列，重新显示时仍处于设置的位置。 */
+  function moveColumn(index: number, offset: -1 | 1) {
+    const order = orderedColumns.map(col => String(col.key))
+    const next = index + offset
+    if (next < 0 || next >= order.length)
+      return
+    const [moved] = order.splice(index, 1)
+    order.splice(next, 0, moved)
+    updatePreferences({ order })
+  }
+
+  /** 缓存字段必须仍在当前可排序列内，不能用浏览器存储扩展服务端排序范围。 */
+  const selectedSort = $derived.by(() => {
+    const sort = preferences.sort
+    return sort && columns.some(col => col.sortable && String(col.key) === sort.key)
+      ? sort
+      : undefined
+  })
+  const controlled = $derived(typeof onsort === 'function')
+  const activeSortKey = $derived(controlled ? sortKey : selectedSort?.key)
+  const activeSortDir = $derived(controlled ? sortDir : selectedSort?.dir)
+  const sortedColumn = $derived(columns.find(col => String(col.key) === activeSortKey))
+
+  // 允许异步传入列。只在首次拿到列时请求恢复，外部排序或之后的重置始终优先。
+  $effect(() => {
+    if (!restorePending || !columns.length)
+      return
+    restorePending = false
+    const saved = selectedSort
+    if (onsort && !sortKey && saved)
+      untrack(() => onsort?.(saved.key, saved.dir))
+  })
+
+  /** 切换列排序，并在受控模式下通知父组件。 */
+  function toggleSort(col: Column) {
+    if (!col.sortable)
+      return
+    /** 统一为字符串的列 key，用于和受控排序字段比较。 */
+    const key = String(col.key)
+    /** 同一列再次点击时切换方向，否则从升序开始。 */
+    const nextDir: 'asc' | 'desc' = activeSortKey === key && activeSortDir === 'asc'
+      ? 'desc'
+      : 'asc'
+    updatePreferences({
+      sort: { key, dir: nextDir },
+    })
+    if (loadPage || pagination)
+      page = 1
+    onsort?.(key, nextDir)
+  }
+
+  // 每个表格实例独立管理请求，收起明细会销毁子表并中止请求。
+  const showPager = $derived(pagination ?? !!loadPage)
+  let result = $state.raw<{ items: T[], total: number }>()
+  let pageState = $state<'loading' | 'error' | 'ready'>('loading')
+  let pageRetries = $state(0)
+  const loading = $derived(busy || (!!loadPage && pageState === 'loading'))
+  const total = $derived(loadPage
+    ? result?.total ?? 0
+    : inputData.length)
+  const limit = $derived(Number.isSafeInteger(pageSize) && pageSize > 0
+    ? pageSize
+    : 10)
+  const currentPage = $derived(Number.isSafeInteger(page) && page > 0
+    ? page
+    : 1)
+
+  $effect(() => {
+    const load = loadPage
+    if (!load) {
+      result = undefined
+      pageState = 'loading'
+      if (showPager && currentPage > Math.max(1, Math.ceil(total / limit)))
+        page = Math.max(1, Math.ceil(total / limit))
+      return
+    }
+    void pageRetries
+    const controller = new AbortController()
+    const params = {
+      page: currentPage,
+      pageSize: limit,
+      sortKey: activeSortKey,
+      sortDir: activeSortDir,
+      signal: controller.signal,
+    }
+    pageState = 'loading'
+    untrack(async () => {
+      try {
+        const value = await load(params)
+        if (params.signal.aborted)
+          return
+        if (!Array.isArray(value.items) || !Number.isSafeInteger(value.total) || value.total < 0) {
+          pageState = 'error'
+          return
+        }
+        const last = Math.max(1, Math.ceil(value.total / params.pageSize))
+        if (params.page > last) {
+          page = last
+          return
+        }
+        result = value
+        pageState = 'ready'
+      }
+      catch {
+        if (!params.signal.aborted)
+          pageState = 'error'
+      }
+    })
+    return () => controller.abort()
+  })
+
+  // 静态数据先排序再切页，异步结果已由服务端排序和分页。
+  const orderedData = $derived.by(() => {
+    if (loadPage) {
+      return pageState === 'ready' && result
+        ? result.items
+        : []
+    }
+    if (controlled || !selectedSort)
+      return inputData
+    /** 已确定的排序字段和方向。 */
+    const { key, dir } = selectedSort
+    /** 复制输入数组，避免客户端排序改变父组件数据。 */
+    const copy = [...inputData]
+    copy.sort((a, b) => {
+      /** 两条记录的待比较值。 */
+      const av = (a as Record<string, unknown>)[key]
+      const bv = (b as Record<string, unknown>)[key]
+      if (av === bv)
+        return 0
+      if (av === null || av === undefined)
+        return 1
+      if (bv === null || bv === undefined)
+        return -1
+      /** 兼容数值和字符串字段的比较结果。 */
+      let cmp: number
+      if (typeof av === 'number' && typeof bv === 'number') {
+        cmp = av - bv
+      }
+      else {
+        cmp = String(av).localeCompare(String(bv), undefined, { numeric: true })
+      }
+      return dir === 'asc'
+        ? cmp
+        : -cmp
+    })
+    return copy
+  })
+
+  const data = $derived(showPager && !loadPage
+    ? orderedData.slice((currentPage - 1) * limit, currentPage * limit)
+    : orderedData)
+
   const summaryColumns = $derived(visibleColumns.map(({ key, aggregate }) => ({
     key: String(key),
     methods: Array.from(new Set(typeof aggregate === 'string'
@@ -253,10 +460,55 @@
   }))
   const numberFormat = $derived(new Intl.NumberFormat(getUILocale(), { maximumFractionDigits: 6 }))
 
-  function toggleDetail(key: string | number) {
-    expandedKeys = expanded.has(key)
-      ? expandedKeys.filter(item => item !== key)
-      : [...expandedKeys, key]
+  // 显式传入展开键时，初始状态完全由调用方决定。
+  const useDefaults = untrack(() => expandedKeys === undefined)
+  // 展开键未传入时，即使父级重建展开属性对象也保留已访问页的选择。
+  let localExpanded = $state.raw<(string | number)[]>([])
+  const seen = new SvelteSet<string | number>()
+  const expandableKeys = $derived(rowDetail
+    ? data.flatMap((item) => {
+      const key = rowKey(item)
+      return key === undefined || isRowExpandable?.(item) === false
+        ? []
+        : [key]
+    })
+    : [])
+  const expanded = $derived.by(() => {
+    const keys = new SvelteSet(expandedKeys ?? localExpanded)
+    if (useDefaults && defaultExpanded) {
+      for (const key of expandableKeys) {
+        if (!seen.has(key))
+          keys.add(key)
+      }
+    }
+    return keys
+  })
+  const allExpanded = $derived(expandableKeys.length > 0 && expandableKeys.every(key => expanded.has(key)))
+
+  $effect(() => {
+    if (!useDefaults || !defaultExpanded)
+      return
+    const keys = expandableKeys
+    untrack(() => {
+      if (keys.some(key => !seen.has(key))) {
+        localExpanded = [...expanded]
+        expandedKeys = localExpanded
+        for (const key of keys)
+          seen.add(key)
+      }
+    })
+  })
+
+  function toggleDetails(keys: (string | number)[], close: boolean) {
+    const next = new SvelteSet(expanded)
+    for (const key of keys) {
+      if (close)
+        next.delete(key)
+      else
+        next.add(key)
+    }
+    localExpanded = [...next]
+    expandedKeys = localExpanded
     onexpandedchange?.(expandedKeys)
   }
 
@@ -354,107 +606,6 @@
     selectedKeys = [...next]
     onselectionchange?.(selectedKeys)
   }
-
-  /** 交互总是立即生效，浏览器拒绝存储时保留内存状态。 */
-  function updatePreferences(changes: TablePreferences) {
-    preferences = {
-      ...preferences,
-      ...changes,
-    }
-    saveTablePreferences(preferenceId, changes)
-  }
-
-  function setColumnVisible(key: string, visible: boolean) {
-    if (!visible && visibleColumns.length <= 1)
-      return
-    const hidden = visible
-      ? [...hiddenKeys].filter(item => item !== key)
-      : [...hiddenKeys, key]
-    updatePreferences({ hidden })
-  }
-
-  /** 位置始终相对于全部列，重新显示时仍处于设置的位置。 */
-  function moveColumn(index: number, offset: -1 | 1) {
-    const order = orderedColumns.map(col => String(col.key))
-    const next = index + offset
-    if (next < 0 || next >= order.length)
-      return
-    const [moved] = order.splice(index, 1)
-    order.splice(next, 0, moved)
-    updatePreferences({ order })
-  }
-
-  /** 缓存字段必须仍在当前可排序列内，不能用浏览器存储扩展服务端排序范围。 */
-  const selectedSort = $derived.by(() => {
-    const sort = preferences.sort
-    return sort && columns.some(col => col.sortable && String(col.key) === sort.key)
-      ? sort
-      : undefined
-  })
-  const controlled = $derived(typeof onsort === 'function')
-  const activeSortKey = $derived(controlled ? sortKey : selectedSort?.key)
-  const activeSortDir = $derived(controlled ? sortDir : selectedSort?.dir)
-  const sortedColumn = $derived(columns.find(col => String(col.key) === activeSortKey))
-
-  // 允许异步传入列。只在首次拿到列时请求恢复，外部排序或之后的重置始终优先。
-  $effect(() => {
-    if (!restorePending || !columns.length)
-      return
-    restorePending = false
-    const saved = selectedSort
-    if (onsort && !sortKey && saved)
-      untrack(() => onsort?.(saved.key, saved.dir))
-  })
-
-  /** 切换列排序，并在受控模式下通知父组件。 */
-  function toggleSort(col: Column) {
-    if (!col.sortable)
-      return
-    /** 统一为字符串的列 key，用于和受控排序字段比较。 */
-    const key = String(col.key)
-    /** 同一列再次点击时切换方向，否则从升序开始。 */
-    const nextDir: 'asc' | 'desc' = activeSortKey === key && activeSortDir === 'asc'
-      ? 'desc'
-      : 'asc'
-    updatePreferences({
-      sort: { key, dir: nextDir },
-    })
-    onsort?.(key, nextDir)
-  }
-
-  // 非受控模式：对当前数据做客户端排序（受控模式直接使用外部已排序数据）
-  /** 非受控模式的当前页客户端排序结果。 */
-  const sortedData = $derived.by(() => {
-    if (controlled || !selectedSort)
-      return data
-    /** 已确定的排序字段和方向。 */
-    const { key, dir } = selectedSort
-    /** 复制输入数组，避免客户端排序改变父组件数据。 */
-    const copy = [...data]
-    copy.sort((a, b) => {
-      /** 两条记录的待比较值。 */
-      const av = (a as Record<string, unknown>)[key]
-      const bv = (b as Record<string, unknown>)[key]
-      if (av === bv)
-        return 0
-      if (av === null || av === undefined)
-        return 1
-      if (bv === null || bv === undefined)
-        return -1
-      /** 兼容数值和字符串字段的比较结果。 */
-      let cmp: number
-      if (typeof av === 'number' && typeof bv === 'number') {
-        cmp = av - bv
-      }
-      else {
-        cmp = String(av).localeCompare(String(bv), undefined, { numeric: true })
-      }
-      return dir === 'asc'
-        ? cmp
-        : -cmp
-    })
-    return copy
-  })
 
   const densityItems = $derived([
     {
@@ -611,7 +762,7 @@
 {#snippet settingsButton()}
   {#if showDensity}
     <Dropdown items={densityItems} align='end' triggerClass='hai-table-density btn btn-ghost btn-xs btn-square text-base-content/65'
-              onselect={key => density = key === 'compact' || key === 'comfortable'
+              onselect={key => ownDensity = key === 'compact' || key === 'comfortable'
                 ? key
                 : 'normal'}>
       <span class='icon-[tabler--line-height] size-4' aria-hidden='true'></span>
@@ -662,7 +813,19 @@
           </th>
         {/if}
         {#if rowDetail}
-          <th scope='col' class='detail-cell relative {headerCellDividerClass}'><span class='sr-only'>{uiM('table_details')}</span></th>
+          <th scope='col' class='detail-cell relative text-center {headerCellDividerClass}'>
+            {#if showExpandAll}
+              {@const label = uiM(allExpanded ? 'table_collapse_all' : 'table_expand_all')}
+              <button type='button' class='details-toggle' aria-label={label} aria-expanded={allExpanded}
+                      use:floatingTooltip={{ content: label, delay: 250 }}
+                      disabled={loading || !expandableKeys.length} onclick={() => toggleDetails(expandableKeys, allExpanded)}>
+                <span class='icon-[tabler--chevrons-down] size-4' aria-hidden='true'></span>
+                <span class='toggle-text'>{uiM(allExpanded ? 'table_collapse_all_short' : 'table_expand_all_short')}</span>
+              </button>
+            {:else}
+              <span class='sr-only'>{uiM('table_details')}</span>
+            {/if}
+          </th>
         {/if}
         {#each visibleColumns as col, index (String(col.key))}
           {@const withSettings = (preferenceId || showDensity) && !actions && index === visibleColumns.length - 1}
@@ -751,6 +914,13 @@
             </span>
           </td>
         </tr>
+      {:else if loadPage && pageState === 'error'}
+        <tr>
+          <td colspan={columnCount} class={placeholderCellClass}>
+            <span role='alert'>{uiM('crud_load_failed')}</span>
+            <button type='button' class='btn btn-ghost btn-sm text-primary' onclick={() => pageRetries++}>{uiM('crud_retry')}</button>
+          </td>
+        </tr>
       {:else if data.length === 0}
         <tr>
           <td colspan={columnCount} class={placeholderCellClass}>
@@ -762,7 +932,7 @@
           </td>
         </tr>
       {:else}
-        {#each sortedData as item, index (item[keyField])}
+        {#each data as item, index (item[keyField])}
           {@const key = rowKey(item)}
           {@const expandable = rowDetail && key !== undefined && isRowExpandable?.(item) !== false}
           {@const open = expandable && expanded.has(key)}
@@ -804,7 +974,7 @@
                   })}
                   <button type='button' class='detail-button' aria-label={label} title={label}
                           aria-expanded={!!open} aria-controls={open ? detailId : undefined}
-                          onclick={() => toggleDetail(key)}>
+                          onclick={() => toggleDetails([key], !!open)}>
                     <span class='icon-[tabler--chevron-right] size-4' aria-hidden='true'></span>
                   </button>
                 {/if}
@@ -917,6 +1087,16 @@
     {/if}
   </table>
 </div>
+{#if showPager && (!loadPage || result)}
+  <Pagination {...typeof pagination === 'object'
+    ? pagination
+    : {}}
+              class='px-3 pt-3' size={pagerSize} {total} pageSize={limit} page={currentPage}
+              onchange={value => page = value} onpagesizechange={(value) => {
+                pageSize = value
+                page = 1
+              }} />
+{/if}
 
 <!-- 无操作列时，隐藏或移动末列会换掉表头按钮。浮层独立挂载，跟随新的按钮定位。 -->
 {#if settingsOpen && columns.length}
@@ -1053,7 +1233,7 @@
     background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
   }
   .selection-control :global(.table-scope:focus-visible), tfoot :global(.summary-trigger:focus-visible),
-  .selection-summary button:focus-visible, .detail-button:focus-visible {
+  .selection-summary button:focus-visible, .details-toggle:focus-visible, .detail-button:focus-visible {
     outline: 2px solid var(--hai-focus-color);
     outline-offset: 1px;
   }
@@ -1091,6 +1271,25 @@
     padding: 0;
     color: var(--table-muted);
   }
+  .details-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-height: 1.75rem;
+    min-width: 1.75rem;
+    padding-inline: .375rem;
+    font: inherit;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+    border-radius: var(--radius-field);
+    cursor: pointer;
+  }
+  .details-toggle:is(:hover, :focus-visible):enabled {
+    background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+  }
+  .details-toggle:disabled { color: var(--table-muted); opacity: .5; cursor: default; }
+  .details-toggle[aria-expanded='true'] > [aria-hidden] { transform: rotate(180deg); }
   .detail-button[aria-expanded='true'] { color: var(--color-base-content); }
   .detail-button[aria-expanded='true'] span { transform: rotate(90deg); }
   .detail-row > td {
@@ -1180,6 +1379,7 @@
     .selection-summary .clear-scope.page-only { display: none; }
     .aggregate { white-space: normal; word-break: normal; overflow-wrap: normal; }
     .detail-cell { padding-inline: .125rem !important; }
+    .details-toggle .toggle-text { display: none; }
     .full-scope { display: none; }
     .short-scope { display: inline; }
     tfoot :global(.summary-trigger) { gap: .125rem; white-space: nowrap; }
@@ -1206,6 +1406,7 @@
     tfoot :global(.summary-trigger),
     thead :global(.hai-table-density),
     .detail-button,
+    .details-toggle,
     .selection-summary button,
     .hai-table-settings,
     .hai-table-columns :global(button),

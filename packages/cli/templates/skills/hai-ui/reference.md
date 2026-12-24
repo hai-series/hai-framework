@@ -286,6 +286,10 @@ const p = ui.usePlatform()
 
 多选 `DataTable` 传当前筛选条件下所有页的可选主键 `allSelectableKeys`，排除其他页的禁选键。表头默认控制本页，勾满一页可选择全部筛选结果。可从表头菜单仅取消本页或清空当前筛选结果的选择。仅有总数时无法跨页全选。
 
+父表和 `rowDetail` 内每级 `DataTable` 分别选择 `data` 或 `loadPage({ page, pageSize, sortKey, sortDir, signal })`。异步返回 `{ items, total }`，服务端先排序再分页，向请求传递 `signal`。保持加载函数引用稳定。异步默认启用内置分页，静态全量数据可传 `pagination`，也可传 `pagination={{ showSizeChanger: true, showJumper: true, pageSizeOptions: [10, 20] }}`。外置分页时传 `pagination={false}`，避免二次切片。每张表独立绑定 `page` 和 `pageSize`。子表继承最近父表的 `density`，显式指定可覆盖。内置分页随 `compact / normal / comfortable` 使用 `xs / sm / md`，每页条数不变。
+
+`defaultExpanded` 和 `showExpandAll` 均默认关闭。前者仅在可展开的键首次出现时自动展开，手动收起后翻页和排序不重开，显式 `expandedKeys` 优先。后者只操作当前页的可展开行。收起后子表卸载，需跨收起保留的状态交给父级按稳定主键保存。
+
 `DataTable` 的 `rowDetail(row)` 可嵌套独立的表格、`Pagination` 和行操作，按父键管理子表状态。用 `bind:expandedKeys` 控制展开，`isRowExpandable` 限制展开，`onexpandedchange` 监听展开键。默认 `striped` 只按主记录交替着色。用 `columns[].aggregate` 指定 `count`、`sum`、`avg`、`min`、`max` 或数组。
 
 表头和表尾共用 `bind:selectionScope`。表尾切换范围保留勾选。`page` 读取当前 `data` 的原始字段，数值运算只接受有限数字。`all` 由 `loadAggregates({ columns, signal })` 按相同权限和筛选条件汇总全部匹配记录，接收 `[{ key: "hours", methods: ["sum", "avg"] }]` 并返回如 `{ hours: { sum: 84, avg: 14 } }`。向接口转发取消信号。条件或数据改变时更新 `aggregateKey`，翻页保持不变。大表只传当前页，用 `Pagination` 控制每页条数，用 `maxHeight` 限高滚动，`showDensity` 与 `bind:density` 支持 `compact`、`normal`、`comfortable`。

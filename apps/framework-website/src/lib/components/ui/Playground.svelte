@@ -29,7 +29,8 @@
   let revision = $state(0)
   let error = $state('')
   let history = $state<string[]>([])
-  const controls = $derived(editable(fields, values, name))
+  const controls = $derived(editable(fields, values, name).filter(field => name !== 'DataTable'
+    || !['defaultExpanded', 'showExpandAll'].includes(field.name)))
   const integrations = $derived(fields.filter(field => !fieldControl(field) && fieldPreset(field.name) < 0))
   let selected = $state('')
   const integration = $derived(integrations.find(field => field.name === selected) ?? integrations[0])
@@ -89,6 +90,11 @@
     revision++
   }
   function update(key: string, value: unknown) {
+    if (name === 'DataTable' && key === 'defaultExpanded') {
+      // 初始选项需要用一张未指定展开键的新表演示。
+      delete values.expandedKeys
+      revision++
+    }
     if ([
       'initialMode',
       'initialIdentifier',
@@ -136,6 +142,16 @@
       return presets.findIndex(item => usesHostAction(name, key, item.props))
     if (name === 'DataTable' && (key === 'loadAggregates' || key === 'aggregateKey'))
       return presets.findIndex(item => item.mode === 'pages')
+    if (name === 'DataTable' && [
+      'loadPage',
+      'page',
+      'pageSize',
+      'pagination',
+      'defaultExpanded',
+      'showExpandAll',
+    ].includes(key)) {
+      return presets.findIndex(item => item.mode === 'asyncDetails')
+    }
     if (name === 'DataTable' && (key === 'rowDetail' || key === 'onexpandedchange'))
       return presets.findIndex(item => item.mode === 'details')
     if (key === 'isDateUnavailable')
@@ -271,6 +287,19 @@
       </div>
     {/if}
     <div class='canvas' bind:this={canvas} tabindex='-1'>
+      {#if name === 'DataTable' && (mode === 'details' || mode === 'asyncDetails')}
+        <div class='flex flex-wrap items-center gap-x-8 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-3'>
+          {#each ['defaultExpanded', 'showExpandAll'] as key (key)}
+            {@const info = parameterText(name, key)}
+            <label class='inline-flex cursor-pointer items-center gap-2 text-sm font-medium' title={info.description}>
+              <input type='checkbox' class='toggle toggle-primary toggle-sm' aria-label={key} checked={Boolean(values[key])}
+                     onchange={event => update(key, event.currentTarget.checked)} />
+              {info.label}
+              <code class='text-xs font-normal text-base-content/60'>{key}</code>
+            </label>
+          {/each}
+        </div>
+      {/if}
       <div class='mx-auto grid min-h-56 w-full min-w-0 place-items-center' class:max-w-sm={narrow}>
         {#key revision}
           <svelte:boundary>
@@ -480,6 +509,9 @@
     background-size: 18px 18px;
     max-height: 42rem;
     overflow: auto;
+  }
+  .canvas:has(:global([data-preview='DataTable'] .detail-panel)) {
+    max-height: none;
   }
   /* 打开面板时固定输入框的起点，避免光标下的控件跳动。 */
   .canvas > div:has(:global([data-preview='CronExpressionBuilder']), :global([data-preview='ScheduleInput'])) {

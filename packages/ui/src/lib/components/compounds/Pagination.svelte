@@ -22,6 +22,7 @@
   import type { DataAttributes, PaginationProps } from '../../types.js'
   import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
+  import { getFormControlSizeClasses } from '../control-size.js'
   import BareButton from '../primitives/BareButton.svelte'
 
   import Input from '../primitives/Input.svelte'
@@ -52,14 +53,14 @@
   // 计算总页数（至少 1 页，保证分页栏在空数据时仍可渲染）
   const totalPages = $derived(Math.max(1, Math.ceil(total / pageSize)))
 
-  const controlSize = $derived(size === 'xs'
-    ? 'xs'
-    : 'sm')
-  const jumperControlSize = 'xs'
+  const controlSize = $derived(size === 'xs' || size === 'sm'
+    ? size
+    : 'md')
+  const controlHeight = $derived(getFormControlSizeClasses(controlSize).height)
   const sizeChangerClass = $derived(size === 'xs'
     ? 'w-17 shrink-0'
     : 'w-18 shrink-0')
-  const pageSizeSelectOptions = $derived(pageSizeOptions.map(opt => ({
+  const pageSizeSelectOptions = $derived(Array.from(new Set([...pageSizeOptions, pageSize])).map(opt => ({
     value: String(opt),
     label: String(opt),
   })))
@@ -68,8 +69,8 @@
     : 'flex min-w-fit items-center gap-2 whitespace-nowrap')
   const jumperInputClass = $derived(
     size === 'xs'
-      ? 'w-[2.25rem] shrink-0 [&>.fieldset]:m-0 [&>.fieldset]:min-w-0'
-      : 'w-[2.5rem] shrink-0 [&>.fieldset]:m-0 [&>.fieldset]:min-w-0',
+      ? 'w-12 shrink-0 [&>.fieldset]:m-0 [&>.fieldset]:min-w-0'
+      : 'w-14 shrink-0 [&>.fieldset]:m-0 [&>.fieldset]:min-w-0',
   )
 
   // 可写派生值保留编辑草稿，父级页码变化时自动恢复实际值。
@@ -104,13 +105,14 @@
 
   const navBtnClass = $derived(cn(
     'inline-flex items-center justify-center rounded-lg border border-base-content/15 text-base-content/75 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:pointer-events-none disabled:opacity-40',
-    size === 'xs'
-      ? 'size-6'
-      : 'size-7',
+    'aspect-square',
+    controlHeight,
   ))
-  const tableTextClass = $derived(size === 'xs'
-    ? 'text-xs tabular-nums text-base-content/70'
-    : 'text-sm tabular-nums text-base-content/70')
+  const tableTextClass = $derived(cn('tabular-nums text-base-content/70', {
+    xs: 'text-xs',
+    sm: 'text-sm',
+    md: 'text-base',
+  }[controlSize]))
   const rowGapClass = $derived(size === 'xs'
     ? 'flex flex-wrap items-center gap-3 sm:gap-4'
     : 'flex flex-wrap items-center gap-4 sm:gap-6')
@@ -121,7 +123,7 @@
   )
 </script>
 
-<div {...dataAttributes} class={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
+<div {...dataAttributes} data-pagination-size={controlSize} class={cn('flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
   {#if showTotal}
     <span class={tableTextClass}>
       {(labels.total ?? uiM('pagination_total')).replace('{count}', String(total))}
@@ -177,8 +179,8 @@
           <Input
             id={`${controlId}-jump`}
             type='number'
-            size={jumperControlSize}
-            class='h-7 w-full rounded-md [&_input]:px-1.5 [&_input]:text-center [&_input]:text-[12px]'
+            size={controlSize}
+            class='w-full rounded-md [&_input]:px-1 [&_input]:text-center [&_input]:[appearance:textfield] [&_input::-webkit-inner-spin-button]:appearance-none'
             min={1}
             max={totalPages}
             bind:value={jumperValue}
@@ -195,7 +197,9 @@
 <style>
   /* 桌面保持紧凑；触摸设备扩大真实命中区域。 */
   @media (pointer: coarse) {
-    .hai-pagination__navigation :global(button) {
+    [data-pagination-size] :global(button),
+    [data-pagination-size] :global(.fieldset > div),
+    [data-pagination-size] :global(input) {
       min-width: var(--hai-touch-target-min, 44px);
       min-height: var(--hai-touch-target-min, 44px);
     }

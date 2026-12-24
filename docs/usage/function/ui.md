@@ -494,6 +494,34 @@ export function resetQuery() {
 
 #### 主从表与列统计
 
+父表和每个子表独立选择 `data` 或 `loadPage`。静态全量数组传 `pagination` 时先排序再分页。异步模式优先使用 `loadPage({ page, pageSize, sortKey, sortDir, signal })`，返回 `Promise<{ items, total }>`，总数按筛选后的全部记录计算。加载函数应保持引用稳定，把 `signal` 传给请求，并在服务端校验排序字段与权限。子表展开时才挂载，收起后中止请求。失败可在原表重试，旧响应会被忽略。
+
+异步默认显示内置分页。`bind:page` 从 1 开始，`bind:pageSize` 默认 10，切换排序或条数回到第 1 页。`pagination` 可配置 `showTotal`、`showPageInfo`、`showFirstLast`、`showJumper`、`showSizeChanger`、`pageSizeOptions` 和 `labels`。保留外置分页时传 `pagination={false}`。子表默认继承父表 `density`，可显式覆盖。紧凑、标准、宽松的内置分页对应 `xs`、`sm`、`md`，按钮、文字、条数选择和跳页框同步变化，每页条数保持不变。
+
+`defaultExpanded` 和 `showExpandAll` 默认均为 `false`。前者展开首次出现的可展开行，显式传入的 `expandedKeys`（包括空数组）优先。后者在表头显示双箭头，展开或收起本页可展开行，跳过 `isRowExpandable` 返回 false 的行，保留其他页的展开键。手动收起的行在同一表实例内排序、翻页后保持收起。需要跨卸载保留子表状态时，按父键绑定子表页码和排序。
+
+```svelte
+<script lang="ts">
+  import { DataTable } from '@h-ai/ui'
+
+  type Row = { id: string, name: string }
+  type Query = { page: number, pageSize: number, sortKey?: string, sortDir?: 'asc' | 'desc' | null, signal: AbortSignal }
+  type Page = { items: Row[], total: number }
+  let { loadOrders, loadLines }: {
+    loadOrders: (query: Query) => Promise<Page>
+    loadLines: (id: string, query: Query) => Promise<Page>
+  } = $props()
+  const columns = [{ key: 'name', label: 'Name', sortable: true }]
+</script>
+
+<DataTable keyField="id" {columns} loadPage={loadOrders} pageSize={10} showDensity
+  showExpandAll pagination={{ showJumper: true, showSizeChanger: true }}>
+  {#snippet rowDetail(order)}
+    <DataTable keyField="id" {columns} loadPage={query => loadLines(order.id, query)} pageSize={5} />
+  {/snippet}
+</DataTable>
+```
+
 在 `rowDetail(row)` 中放入子表和分页器。每条主记录使用唯一的字符串或数字主键，同一个键跟随排序和翻页。按主键保存子表页码、排序条件和加载状态，避免一张子表翻页时带动其他子表。通过 `bind:expandedKeys` 设置展开行，`isRowExpandable` 跳过无明细的记录，`onexpandedchange` 接收最新主键列表。需要按需加载时，可在此回调中请求新展开行的数据。
 
 ```svelte

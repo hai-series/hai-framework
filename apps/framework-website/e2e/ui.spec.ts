@@ -1209,6 +1209,83 @@ test('数据表主从行各自排序和分页，子表操作保留在当前记�
   await expect.poll(async () => new Set(await backgrounds()).size).toBe(1)
 })
 
+test('数据表展开全部和收起全部按钮响应主题，可隐藏且保留单行操作', async ({ page }) => {
+  await page.goto('/ui/data-table/')
+  const demo = page.locator('[data-preview=DataTable]')
+  await expect(demo).toBeVisible()
+  await page.locator('.presets').getByText('异步明细').click()
+  await page.getByRole('checkbox', { name: 'defaultExpanded' }).uncheck()
+  const toggle = demo.locator('.details-toggle')
+  const panels = demo.locator('.detail-panel')
+  const colors = new Set<string>()
+  for (const theme of ['light', 'dark']) {
+    await page.locator('html').evaluate((el, theme) => el.setAttribute('data-theme', theme), theme)
+    await expect(toggle).toBeEnabled()
+    await expect(toggle).toHaveText('展开全部')
+    await page.mouse.move(0, 0)
+    await toggle.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('展开本页全部明细')
+    colors.add(await toggle.evaluate(el => getComputedStyle(el).color))
+    await toggle.click()
+    await expect(panels).toHaveCount(2)
+    await expect(toggle).toHaveText('收起全部')
+    await toggle.press('Enter')
+    await expect(panels).toHaveCount(0)
+  }
+  expect(colors.size).toBe(2)
+  await page.getByRole('checkbox', { name: 'showExpandAll' }).uncheck()
+  await expect(toggle).toHaveCount(0)
+  await demo.getByRole('button', { name: '展开 0 的明细' }).click()
+  await expect(panels).toHaveCount(1)
+})
+
+test('数据表异步明细逐页展开，记住收起操作，分页尺寸跟随各级行距', async ({ page }) => {
+  await page.goto('/ui/data-table/')
+  const demo = page.locator('[data-preview=DataTable]')
+  await expect(demo).toBeVisible()
+  await page.locator('.presets').getByText('异步明细').click()
+  const panels = demo.locator('.detail-panel')
+  await expect(panels).toHaveCount(2)
+  const child = panels.first()
+  const pager = demo.locator(':scope > [data-pagination-size]')
+  await child.getByRole('button', { name: '下一页' }).click()
+  await expect(child.locator('tbody')).toContainText('团队周报')
+  await expect(panels.last()).toContainText('第 1 / 2 页')
+  await expect(pager).toContainText('第 1 / 3 页')
+  for (const [label, size, height] of [
+    ['紧凑', 'xs', 32],
+    ['标准', 'sm', 36],
+    ['宽松', 'md', 40],
+  ] as const) {
+    await demo.getByRole('button', { name: /行距/ }).click()
+    await page.getByRole('menuitem', { name: label }).click()
+    const pagers = demo.locator(`[data-pagination-size=${size}]`)
+    await expect(pagers).toHaveCount(3)
+    expect(await pagers.evaluateAll(elements => elements.map(element => [
+      element.querySelector('button')?.getBoundingClientRect().height,
+      element.querySelector('[role="combobox"]')?.parentElement?.getBoundingClientRect().height,
+      element.querySelector('input[type="number"]')?.parentElement?.getBoundingClientRect().height,
+    ]))).toEqual(Array.from({ length: 3 }, () => [height, height, height]))
+    await expect(child).toContainText('第 2 / 2 页')
+    await expect(pager).toContainText('第 1 / 3 页')
+  }
+  await demo.getByRole('button', { name: '收起本页全部明细' }).click()
+  await expect(panels).toHaveCount(0)
+  await pager.getByRole('button', { name: '下一页' }).click()
+  await expect(panels).toHaveCount(2)
+  await expect(child).toContainText('Sam 的任务')
+  await pager.getByRole('button', { name: '上一页' }).click()
+  await expect(demo.getByRole('button', { name: '展开 0 的明细' })).toBeVisible()
+  await expect(panels).toHaveCount(0)
+  await demo.getByRole('button', { name: '展开本页全部明细' }).click()
+  await expect(panels).toHaveCount(2)
+  await child.getByRole('combobox').click()
+  await page.getByRole('option', { name: '4', exact: true }).click()
+  await expect(child.locator('tbody tr')).toHaveCount(4)
+  await expect(panels.last().locator('tbody tr')).toHaveCount(2)
+  await expect(pager).toContainText('第 1 / 3 页')
+})
+
 test('数据表跨页全选、仅取消本页、清空跨页与列统计', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/ui/data-table/')

@@ -978,26 +978,28 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     handled.add('filterValues')
     handled.add('filterControl')
   }
-  if (name === 'DataTable' && mode === 'details') {
-    script.push('  import { Pagination, Button } from \'@h-ai/ui\'')
+  if (name === 'DataTable' && (mode === 'details' || mode === 'asyncDetails')) {
+    script.push('  import { Button } from \'@h-ai/ui\'')
     include(taskSource)
     handled.add('data')
-    attrs.push(`data={tasks.summary(${literal(values.data)})}`)
-    script.push(`  const tasks = createTaskTables(${literal(taskLabels())})`)
+    const asyncDetails = mode === 'asyncDetails'
+    attrs.push(asyncDetails ? 'loadPage={tasks.loadPeople}' : 'data={tasks.rows}')
+    script.push(`  const tasks = createTaskTables(${literal(taskLabels())}, ${literal(values.data)})`)
+    const childProps = asyncDetails
+      ? 'loadPage={item.loadTasks} pagination={{ showFirstLast: false, showJumper: true, showSizeChanger: true, pageSizeOptions: [2, 4] }}'
+      : 'data={tasks.directions[id] === \'desc\' ? [...item.tasks].reverse() : item.tasks} pagination={{ showFirstLast: false, showPageInfo: false }}'
     snippets.push(`  {#snippet rowDetail(item)}
     {@const id = item.id}
     <h3 class="sr-only">{item.name}</h3>
-    <DataTable keyField="id" density="compact" data={tasks.rows(id)} striped={false}
+    <DataTable keyField="id" ${childProps} pageSize={2} striped={false}
       columns={[{ key: 'name', label: ${literal(m.ui_tasks())} }, { key: 'hours', label: ${literal(m.ui_table_hours())}, align: 'right', sortable: true }]}
-      sortKey="hours" sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.sort(id, dir)}>
+      sortKey="hours" sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.directions[id] = dir}>
       {#snippet actions(task)}
         <Button size="sm" variant="ghost" onclick={() => tasks.toggle(id, task.id)}>
           {task.completed ? ${literal(m.ui_table_undo())} : ${literal(m.ui_table_done())}}
         </Button>
       {/snippet}
     </DataTable>
-    <Pagination size="sm" total={tasks.total} pageSize={tasks.pageSize} page={tasks.pages[id] ?? 1}
-      showFirstLast={false} showPageInfo={false} onchange={page => tasks.pages[id] = page} />
   {/snippet}`)
   }
   if (name === 'DataTable' && (mode === 'pages' || mode === 'large')) {
@@ -1010,7 +1012,9 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       script.push('  let size = $state(25)')
     else
       script.push('  const size = 3')
-    attrs.push('data={work.page(page, size)}', 'loadAggregates={work.loadAggregates}', 'bind:selectionScope')
+    script.push(`  let density = $state<'compact' | 'normal' | 'comfortable'>(${literal(values.density ?? 'normal')})`, '  const pagerSize = $derived(density === \'compact\' ? \'xs\' : density === \'comfortable\' ? \'md\' : \'sm\')')
+    handled.add('density')
+    attrs.push('bind:density', 'data={work.page(page, size)}', 'loadAggregates={work.loadAggregates}', 'bind:selectionScope')
     for (const key of [
       'data',
       'selectedKeys',
@@ -1201,9 +1205,9 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     ? `>\n${snippets.join('\n')}\n</${name}>`
     : ' />'
   const after = name === 'DataTable' && mode === 'pages'
-    ? '\n<Pagination total={work.total} pageSize={size} size="sm" bind:page showFirstLast={false} showPageInfo={false} />'
+    ? '\n<Pagination total={work.total} pageSize={size} size={pagerSize} bind:page showFirstLast={false} showPageInfo={false} />'
     : name === 'DataTable' && mode === 'large'
-      ? '\n<Pagination total={work.total} pageSize={size} size="sm" bind:page showFirstLast={false} showSizeChanger pageSizeOptions={[10, 25, 50, 100]} onpagesizechange={value => { size = value; page = 1 }} />'
+      ? '\n<Pagination total={work.total} pageSize={size} size={pagerSize} bind:page showFirstLast={false} showSizeChanger pageSizeOptions={[10, 25, 50, 100]} onpagesizechange={value => { size = value; page = 1 }} />'
       : name === 'HelpCenter' && values.tours
         ? '\n<GuideHost {guide} />'
         : name === 'GuideHost'

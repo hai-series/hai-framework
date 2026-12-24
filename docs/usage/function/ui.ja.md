@@ -461,6 +461,34 @@ export function resetQuery() {
 
 #### 親子テーブルと列の集計
 
+親表と各子表で `data` と `loadPage` を個別に選べます。配列と `pagination` を渡すとソート後にページを切り出します。`loadPage({ page, pageSize, sortKey, sortDir, signal })` を指定するとこちらが優先され、`Promise<{ items, total }>` を返します。`total` は絞り込み後の総件数です。関数の参照を固定し、要求に `signal` を渡し、サーバー側で権限とソート項目を検証します。展開時に子表をマウントし、閉じると要求を中止します。失敗時は表ごとに再試行でき、古い応答は無視されます。
+
+非同期では内蔵ページャーが既定で有効です。`bind:page` は 1 から始まり、`bind:pageSize` は既定で 10 件です。並び順または件数の変更で先頭に戻ります。`pagination` には `showTotal`、`showPageInfo`、`showFirstLast`、`showJumper`、`showSizeChanger`、`pageSizeOptions`、`labels` を指定できます。外部分頁の場合は `pagination={false}` にします。子表は明示的に指定しない限り親の `density` を継承します。`compact / normal / comfortable` に応じてボタン、文字、件数選択、ページ入力が `xs / sm / md` となり、件数は変わりません。
+
+`defaultExpanded` と `showExpandAll` の既定値は `false` です。前者は初めて表示する対象行を開きます。空配列を含む明示的な `expandedKeys` を優先します。後者の二重矢印は `isRowExpandable` を尊重し、現在のページの対象行だけを開閉します。同じ表では手動で閉じた状態を並べ替えやページ移動後も維持します。子表の破棄後もページや並び順を保つには親キーごとに値を保持します。
+
+```svelte
+<script lang="ts">
+  import { DataTable } from '@h-ai/ui'
+
+  type Row = { id: string, name: string }
+  type Query = { page: number, pageSize: number, sortKey?: string, sortDir?: 'asc' | 'desc' | null, signal: AbortSignal }
+  type Page = { items: Row[], total: number }
+  let { loadOrders, loadLines }: {
+    loadOrders: (query: Query) => Promise<Page>
+    loadLines: (id: string, query: Query) => Promise<Page>
+  } = $props()
+  const columns = [{ key: 'name', label: 'Name', sortable: true }]
+</script>
+
+<DataTable keyField="id" {columns} loadPage={loadOrders} pageSize={10} showDensity
+  showExpandAll pagination={{ showJumper: true, showSizeChanger: true }}>
+  {#snippet rowDetail(order)}
+    <DataTable keyField="id" {columns} loadPage={query => loadLines(order.id, query)} pageSize={5} />
+  {/snippet}
+</DataTable>
+```
+
 `rowDetail(row)` に子テーブルとページ送りを配置します。親行ごとに一意の文字列または数値キーを使い、子テーブルのページ、並べ替え、読み込み状態をキー別に保持します。`bind:expandedKeys` で展開行を指定し、`isRowExpandable` で明細のない行を除外します。`onexpandedchange` は展開中の全キーを返すので、新しく開いた行のデータを取得できます。
 
 ```svelte

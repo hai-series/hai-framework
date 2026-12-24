@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'svelte'
-import { flushSync, mount, unmount } from 'svelte'
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DataTable, Pagination, TableToolbar, Tabs } from '../src/lib/components/compounds/index.js'
 import { setUILocale } from '../src/lib/messages.js'
@@ -18,6 +18,111 @@ function host() {
 }
 
 describe('shared interaction accessibility', () => {
+  it('异步排序中止旧请求，迟到的结果不覆盖重试后的当前页', async () => {
+    const target = host()
+    const Table = DataTable<{ id: number, name: string }>
+    const previous = Promise.withResolvers<{ items: { id: number, name: string }[], total: number }>()
+    const loadPage = vi.fn<NonNullable<ComponentProps<typeof Table>['loadPage']>>()
+      .mockReturnValueOnce(previous.promise)
+      .mockRejectedValueOnce(new Error('Transient failure'))
+      .mockResolvedValue({
+        items: [
+          { id: 1, name: 'fresh' },
+        ],
+        total: 5,
+      })
+    const component = mount(Table, {
+      target,
+      props: {
+        keyField: 'id',
+        columns: [
+          { key: 'name', label: 'Name', sortable: true },
+        ],
+        page: 2,
+        pageSize: 2,
+        loadPage,
+      },
+    })
+    try {
+      flushSync()
+      expect(target.querySelector('table')?.getAttribute('aria-busy')).toBe('true')
+      expect(loadPage.mock.calls[0][0]).toMatchObject({ page: 2, pageSize: 2 })
+      target.querySelector<HTMLButtonElement>('thead button')!.click()
+      flushSync()
+      expect(loadPage.mock.calls[0][0].signal.aborted).toBe(true)
+      await expect.poll(() => target.querySelector('[role="alert"]')?.textContent).toBe('加载失败')
+      target.querySelector<HTMLButtonElement>('tbody button')!.click()
+      await expect.poll(() => target.querySelector('tbody')?.textContent).toContain('fresh')
+      expect(loadPage.mock.calls[2][0]).toMatchObject({
+        page: 1,
+        pageSize: 2,
+        sortKey: 'name',
+        sortDir: 'asc',
+      })
+      previous.resolve({
+        items: [
+          { id: 2, name: 'stale' },
+        ],
+        total: 2,
+      })
+      await previous.promise
+      flushSync()
+      expect(target.querySelector('tbody')?.textContent).toContain('fresh')
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+    expect(loadPage.mock.calls[2][0].signal.aborted).toBe(true)
+  })
+
+  it('显式展开键优先，整页切换跳过禁用行并保留其他页的键', async () => {
+    const target = host()
+    const Table = DataTable<{ id: number }>
+    const change = vi.fn()
+    const component = mount(Table, {
+      target,
+      props: {
+        keyField: 'id',
+        columns: [
+          { key: 'id', label: 'ID' },
+        ],
+        data: [
+          { id: 0 },
+          { id: 1 },
+          { id: 2 },
+        ],
+        pageSize: 2,
+        pagination: true,
+        rowDetail: createRawSnippet(item => ({
+          render: () => `<span>${item().id}</span>`,
+        })),
+        expandedKeys: [2],
+        isRowExpandable: item => item.id !== 1,
+        defaultExpanded: true,
+        showExpandAll: true,
+        onexpandedchange: change,
+      },
+    })
+    try {
+      flushSync()
+      expect(target.querySelectorAll('.detail-panel')).toHaveLength(0)
+      target.querySelector<HTMLButtonElement>('[aria-label="展开本页全部明细"]')!.click()
+      flushSync()
+      expect(change).toHaveBeenLastCalledWith([2, 0])
+      target.querySelector<HTMLButtonElement>('[aria-label="收起本页全部明细"]')!.click()
+      flushSync()
+      expect(change).toHaveBeenLastCalledWith([2])
+      target.querySelector<HTMLButtonElement>('[aria-label="下一页"]')!.click()
+      flushSync()
+      expect(target.querySelector('.detail-panel')?.textContent).toContain('2')
+    }
+    finally {
+      await unmount(component)
+      target.remove()
+    }
+  })
+
   it('页签默认跳过禁用项，方向键、Home/End 和单一 Tab 入口一致', async () => {
     const target = host()
     const onchange = vi.fn()

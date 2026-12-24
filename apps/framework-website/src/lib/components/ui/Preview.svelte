@@ -48,8 +48,8 @@
       ? 10000
       : 6)
     : undefined)
-  const tasks = untrack(() => mode === 'details'
-    ? createTaskTables(taskLabels())
+  const tasks = untrack(() => mode === 'details' || mode === 'asyncDetails'
+    ? createTaskTables(taskLabels(), values.data as { id: number, name: string }[])
     : undefined)
   const guide = untrack(() => {
     if (name !== 'GuideHost' || !ui)
@@ -564,14 +564,34 @@
             : undefined}
           bind:filtersExpanded={() => values.filtersExpanded, expanded => update('filtersExpanded', expanded)} />
   {:else if name === 'DataTable' && tasks}
-    <Demo {...properties} data={tasks.summary(values.data as { id: number, name: string }[])} onexpandedchange={(keys: (string | number)[]) => {
-      update('expandedKeys', keys)
-      report('onexpandedchange')
-    }}>
-      {#snippet rowDetail(item: { id: number, name: string })}
+    <Demo {...properties} data={mode === 'details'
+      ? tasks.rows
+      : undefined} loadPage={mode === 'asyncDetails'
+      ? tasks.loadPeople
+      : undefined}
+          bind:density={() => values.density ?? 'normal', value => update('density', value)} onexpandedchange={(keys: (string | number)[]) => {
+            update('expandedKeys', keys)
+            report('onexpandedchange')
+          }}>
+      {#snippet rowDetail(item: (typeof tasks.rows)[number])}
         {@const id = item.id}
         <h3 class='sr-only'>{m.ui_table_detail_title({ name: item.name })}</h3>
-        <DataTable keyField='id' density='compact' data={tasks.rows(id)} striped={false}
+        <DataTable keyField='id' data={mode === 'details'
+          ? (tasks.directions[id] === 'desc'
+            ? [...item.tasks].reverse()
+            : item.tasks)
+          : undefined} striped={false}
+                   loadPage={mode === 'asyncDetails'
+                     ? item.loadTasks
+                     : undefined} pageSize={2}
+                   pagination={mode === 'details'
+                     ? { showFirstLast: false, showPageInfo: false }
+                     : {
+                       showFirstLast: false,
+                       showJumper: true,
+                       showSizeChanger: true,
+                       pageSizeOptions: [2, 4],
+                     }}
                    columns={[
                      {
                        key: 'name',
@@ -584,9 +604,9 @@
                        sortable: true,
                      },
                    ]}
-                   sortKey='hours' sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.sort(id, dir)}>
+                   sortKey='hours' sortDir={tasks.directions[id] ?? 'asc'} onsort={(_, dir) => tasks.directions[id] = dir}>
           {#snippet actions(task)}
-            <Button size='sm' variant='ghost' class='font-medium text-primary' ariaLabel={task.completed
+            <Button size='sm' variant='ghost' class='font-medium text-[color-mix(in_oklab,var(--color-primary)_65%,var(--color-base-content))]' ariaLabel={task.completed
               ? m.ui_table_undo()
               : m.ui_table_done()} onclick={() => tasks.toggle(id, task.id)}>
               <span class={task.completed ? 'icon-[tabler--rotate-2] size-4' : 'icon-[tabler--circle-check] size-4'} aria-hidden='true'></span>
@@ -598,15 +618,17 @@
             </Button>
           {/snippet}
         </DataTable>
-        <Pagination class='mt-2 px-3' size='sm' total={tasks.total} pageSize={tasks.pageSize} page={tasks.pages[id] ?? 1}
-                    showFirstLast={false} showPageInfo={false} onchange={page => tasks.pages[id] = page} />
       {/snippet}
     </Demo>
   {:else if name === 'DataTable' && work}
     <Demo {...properties} data={work.page(tablePage, tablePageSize)} loadAggregates={work.loadAggregates}
           bind:density={() => values.density ?? 'normal', value => update('density', value)}
           bind:selectionScope={() => values.selectionScope, value => update('selectionScope', value)} />
-    <Pagination class='px-4 py-3' size='sm' total={work.total} pageSize={tablePageSize} bind:page={tablePage}
+    <Pagination class='px-4 py-3' size={values.density === 'compact'
+      ? 'xs'
+      : values.density === 'comfortable'
+      ? 'md'
+      : 'sm'} total={work.total} pageSize={tablePageSize} bind:page={tablePage}
                 showFirstLast={false} showPageInfo={mode === 'large'} showSizeChanger={mode === 'large'}
                 pageSizeOptions={[10, 25, 50, 100]} onpagesizechange={(size) => {
                   tablePageSize = size

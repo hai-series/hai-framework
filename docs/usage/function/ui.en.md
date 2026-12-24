@@ -457,6 +457,34 @@ On reset, reload page one with the returned parameters and update the controlled
 
 #### Row details and column summaries
 
+Choose `data` or `loadPage` independently on each table. With `pagination`, a static array is sorted before slicing. When supplied, `loadPage({ page, pageSize, sortKey, sortDir, signal })` takes precedence and returns `Promise<{ items, total }>`. Count all matching rows in `total`. Keep the loader stable, pass the signal to the request and validate access and sort fields on the server. Expanding mounts the child and collapsing aborts its request. Each table offers retry and ignores stale responses.
+
+The built-in pager is on by default for loaders. `bind:page` starts at 1 and `bind:pageSize` defaults to 10. Sorting or changing the page size resets the page to 1. The `pagination` object accepts `showTotal`, `showPageInfo`, `showFirstLast`, `showJumper`, `showSizeChanger`, `pageSizeOptions` and `labels`. Use `pagination={false}` for an external pager. Children inherit `density` unless overridden. Compact, normal and comfortable map to `xs`, `sm` and `md` for navigation, text, size selector and jump field. Density preserves the row count.
+
+`defaultExpanded` and `showExpandAll` both default to `false`. The former opens eligible rows when first seen. Explicit `expandedKeys`, including an empty array, take priority. The double chevron in the header toggles eligible rows on this page only, respecting `isRowExpandable`. Manual collapses survive sorting and page changes in the same table instance. Bind a child's page and sort by parent key to persist them across unmounts.
+
+```svelte
+<script lang="ts">
+  import { DataTable } from '@h-ai/ui'
+
+  type Row = { id: string, name: string }
+  type Query = { page: number, pageSize: number, sortKey?: string, sortDir?: 'asc' | 'desc' | null, signal: AbortSignal }
+  type Page = { items: Row[], total: number }
+  let { loadOrders, loadLines }: {
+    loadOrders: (query: Query) => Promise<Page>
+    loadLines: (id: string, query: Query) => Promise<Page>
+  } = $props()
+  const columns = [{ key: 'name', label: 'Name', sortable: true }]
+</script>
+
+<DataTable keyField="id" {columns} loadPage={loadOrders} pageSize={10} showDensity
+  showExpandAll pagination={{ showJumper: true, showSizeChanger: true }}>
+  {#snippet rowDetail(order)}
+    <DataTable keyField="id" {columns} loadPage={query => loadLines(order.id, query)} pageSize={5} />
+  {/snippet}
+</DataTable>
+```
+
 Place a child table and a pager in `rowDetail(row)`. Give each parent a unique number or string key. Store page, sort and loading state by parent key so each child table works independently. Use `bind:expandedKeys` to control expansion, `isRowExpandable` to skip empty details, and `onexpandedchange` to receive the complete list of expanded keys. You can load newly expanded rows in this callback.
 
 ```svelte
