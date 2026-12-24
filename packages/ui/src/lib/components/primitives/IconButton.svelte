@@ -20,6 +20,7 @@
 -->
 <script lang='ts'>
   import type { DataAttributes, IconButtonProps } from '../../types.js'
+  import { floatingTooltip } from '../../internal/floating-tooltip.js'
   import { attachGlassPointer } from '../../internal/glass-pointer.js'
   import { sanitizeInlineSvg } from '../../internal/icon-safety.js'
   import { cn, getDataAttributes, getSizeClass, getVariantClass } from '../../utils.js'
@@ -86,32 +87,9 @@
 
 </script>
 
-{#if tooltip}
-  <div {...dataAttributes} class='tooltip' data-tip={tooltip}>
-    <button
-      use:attachGlassPointer
-      type='button'
-      class={buttonClass}
-      {disabled}
-      aria-label={computedAriaLabel}
-      onclick={handleClick}
-    >
-      {#if loading}
-        <span class='loading loading-spinner'></span>
-      {:else if children}
-        {@render children()}
-      {:else if typeof icon === 'function'}
-        {@render icon()}
-      {:else if sanitizedIcon}
-        <span class={iconSize}>
-          <!-- eslint-disable-next-line svelte/no-at-html-tags -- 字符串图标只渲染经过白名单校验的内联 SVG -->
-          {@html sanitizedIcon}
-        </span>
-      {/if}
-    </button>
-  </div>
-{:else}
+{#snippet control()}
   <button
+    {...dataAttributes}
     use:attachGlassPointer
     type='button'
     class={buttonClass}
@@ -132,4 +110,12 @@
       </span>
     {/if}
   </button>
+{/snippet}
+
+{#if tooltip}
+  <span class='inline-flex' use:floatingTooltip={{ content: tooltip }}>
+    {@render control()}
+  </span>
+{:else}
+  {@render control()}
 {/if}
