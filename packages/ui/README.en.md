@@ -41,6 +41,7 @@ This module has no standalone runtime configuration file. See [file ownership](.
 | Task | Entry point | Guide |
 | --- | --- | --- |
 | Bind a field | `Input` | [Usage](../../docs/usage/function/ui.en.md#forms) |
+| Show themed status and removable labels | `Badge`, `Tag` | [Usage](../../docs/usage/function/ui.en.md#status-labels) |
 | Independent async paging, page-wide expansion, density and totals | `DataTable` | [Usage](../../docs/usage/function/ui.en.md#table-details) |
 | Restore the first query’s sort and reset it independently | `ui.readTableSort`, `ui.clearTableSort` | [Usage](../../docs/usage/function/ui.en.md#table-sort-storage) |
 | Choose an external provider and link an account | `AuthPanel` | [Usage](../../docs/usage/function/ui.en.md#external-login) |

@@ -40,7 +40,7 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const tagClass = $derived(
     cn(
-      'badge h-auto min-h-[var(--size)] min-w-0 max-w-full gap-1',
+      'badge hai-badge h-auto min-h-[var(--size)] min-w-0 max-w-full gap-1',
       getVariantClass(variant, 'badge'),
       getSizeClass(size, 'badge'),
       outline && 'badge-outline',

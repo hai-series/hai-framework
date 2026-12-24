@@ -226,9 +226,11 @@ const p = ui.usePlatform()
 | `Rating`     | `name`, `value`, `max`, `half` | 评分 |
 | `Badge`      | `variant`, `size`, `outline`                                  | 徽标     |
 | `Avatar`     | `src`, `name`, `placeholder`, `ring`, `size`, `shape`                                | 头像     |
-| `Tag`        | `text`, `variant`, `closable`                                 | 标签     |
+| `Tag`        | `text`, `variant`, `size`, `outline`, `closable` | 标签 |
 | `Spinner`    | `size`, `variant`                                             | 加载动画 |
 | `Progress`   | `value`, `max`, `step`, `striped`, `animated`, `showLabel`, `variant`, `size`                   | 进度条   |
+
+状态列用 `Badge`，可移除的筛选条件用 `Tag`。随 `theme.css` 使用语义色浅底和高对比文字，`outline` 保持轮廓。用本地化文字区分状态。自定义背景和前景须成对设置，切换主题后检查标签、提示和日志文字。
 
 设置正数 `step` 时，`Progress` 按步长向下取整显示，完成时显示满格。`animated` 使用移动条纹并响应减少动效设置。
 

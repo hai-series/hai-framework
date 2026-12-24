@@ -28,7 +28,7 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const badgeClass = $derived(
     cn(
-      'badge',
+      'badge hai-badge',
       getBadgeVariantClass(variant),
       getBadgeSizeClass(size),
       outline && 'badge-outline',

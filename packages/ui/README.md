@@ -41,6 +41,7 @@ pnpm add @h-ai/ui
 | 任务 | 调用入口 | 专节 |
 | --- | --- | --- |
 | 绑定表单字段 | `Input` | [用法](../../docs/usage/function/ui.md#forms) |
+| 按主题显示状态与可移除标签 | `Badge`, `Tag` | [用法](../../docs/usage/function/ui.md#status-labels) |
 | 父子表独立异步分页、按页展开、行距与列统计 | `DataTable` | [用法](../../docs/usage/function/ui.md#table-details) |
 | 首次查询时恢复排序，重置时保留列布局 | `ui.readTableSort`, `ui.clearTableSort` | [用法](../../docs/usage/function/ui.md#table-sort-storage) |
 | 选择外部登录方式和绑定账号 | `AuthPanel` | [用法](../../docs/usage/function/ui.md#external-login) |

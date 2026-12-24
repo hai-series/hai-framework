@@ -17,6 +17,61 @@
 @import './eye-care.css';
 @import './liquid-glass.css';
 
+/* 仅校正内置主题中实底按钮和色块上的低对比前景。宿主设置的主题色对优先。 */
+:where([data-theme='dark'], [data-theme='winter']) {
+  --color-primary-content: white;
+}
+:where([data-theme='light'], [data-theme='dark'], [data-theme='emerald']) {
+  --color-secondary-content: black;
+}
+:where([data-theme='corporate']) {
+  --color-primary-content: black;
+  --color-info-content: black;
+  --color-success-content: black;
+}
+:where([data-theme='cupcake']) {
+  --color-error-content: black;
+}
+:where([data-theme='business']) {
+  --color-error-content: white;
+}
+
+/* 跟随当前元素的主题色，避免在根节点提前解析后丢失局部配色。 */
+@layer utilities {
+  :where(.hai-fg-primary, .link-primary, .btn-link) { --hai-fg: var(--color-primary); }
+  .hai-fg-success { --hai-fg: var(--color-success); }
+  .hai-fg-info { --hai-fg: var(--color-info); }
+  .hai-fg-warning { --hai-fg: var(--color-warning); }
+  .hai-fg-error { --hai-fg: var(--color-error); }
+
+  /* Badge 和 Tag 共用语义色，保留显式背景、轮廓、虚线和透明变体。 */
+  :where(.hai-badge:not(.badge-ghost, .badge-soft, [class*='bg-'])) {
+    --hai-fg: var(--badge-color, var(--color-base-content));
+  }
+  :where(.hai-badge:not(.badge-ghost, .badge-soft, .badge-outline, .badge-dash, [class*='bg-'])) {
+    --badge-bg: color-mix(in oklab, var(--hai-fg) 11%, var(--color-base-100));
+    border-color: color-mix(in oklab, var(--hai-fg) 28%, var(--color-base-100));
+    background-image: none;
+  }
+
+  /* 普通工具类可覆盖组件的配色。链接式按钮的主色文字按浅底文字处理。 */
+  .btn-link.text-primary,
+  :where(.hai-fg-primary, .link-primary, .btn-link, .hai-fg-info, .hai-fg-success, .hai-fg-warning, .hai-fg-error,
+         .hai-badge:not(.badge-ghost, .badge-soft, [class*='bg-'])) {
+    --hai-fg-text: color-mix(in oklab, var(--hai-fg) 38%, var(--color-base-content));
+    color: var(--hai-fg-text);
+    /* 在明暗表面分别限制文字亮度，保留状态色相。 */
+    @supports (color: light-dark(oklch(from red min(l, .46) c h), white)) {
+      --hai-fg-text: light-dark(oklch(from var(--hai-fg) min(l, .46) min(c, .16) h),
+                                oklch(from var(--hai-fg) max(l, .81) min(c, .14) h));
+    }
+  }
+  :where(.input, .textarea, .hai-control-surface input, .hai-control-surface textarea)::placeholder {
+    color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+    opacity: 1;
+  }
+}
+
 :root {
   --hai-theme-color-default: #5765f0;
   --hai-theme-color-tech-purple: #5765f0;
