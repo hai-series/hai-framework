@@ -79,13 +79,15 @@
   $effect(() => {
     const currentScope = scope
     const tourId = autoStart
-    if (ready) {
-      untrack(() => {
-        guide.setScope(currentScope)
-        if (tourId)
-          guide.startIfNeeded(tourId)
-      })
-    }
+    if (!ready)
+      return
+    const controller = new AbortController()
+    untrack(() => {
+      guide.setScope(currentScope)
+      if (tourId)
+        void guide.startIfNeeded(tourId, controller.signal)
+    })
+    return () => controller.abort()
   })
   $effect(() => {
     const pathname = guide.pathname

@@ -101,6 +101,10 @@ export interface GuideOptions {
   tours: readonly GuideTour[]
   articles?: readonly GuideArticle[]
   persistence?: 'cookie' | 'localStorage' | 'memory'
+  /** 自动提示前加载当前账号和导览的进度。返回 null 表示未看过，失败则使用本地记录。 */
+  loadProgress?: (request: { scope: string, tourId: string, version: number, signal: AbortSignal }) => Promise<GuideProgress | null>
+  /** 完成、忽略、稍后提醒和重置后通知宿主，重置时 progress 为 null。 */
+  onProgressChange?: (event: { scope: string, tourId: string, progress: GuideProgress | null }) => void | Promise<void>
   /** 同源多个应用应使用不同前缀。 */
   persistKey?: string
   nav?: NavAdapter
@@ -133,7 +137,8 @@ export interface GuideController {
   readonly helpOpen: boolean
   readonly articleId: string | null
   start: (id: string) => Promise<boolean>
-  startIfNeeded: (id: string) => boolean
+  /** 配置远程加载时异步决定是否显示提示，可统一使用 await。 */
+  startIfNeeded: (id: string, signal?: AbortSignal) => boolean | Promise<boolean>
   defer: () => void
   dismiss: () => void
   stop: () => void

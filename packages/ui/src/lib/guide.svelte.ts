@@ -118,7 +118,7 @@ function waitForTarget(step: GuideStep, signal: AbortSignal, timeout: number, re
  * ```ts
  * import { ui } from '@h-ai/ui'
  * const guide = ui.createGuide({ tours: [{ id: 'intro', title: '入门', steps: [{ target: 'save', title: '保存', description: '提交当前资料' }] }], persistence: 'memory' })
- * const offered = guide.startIfNeeded('intro')
+ * const offered = await guide.startIfNeeded('intro')
  * if (offered) guide.openHelp()
  * guide.stop()
  * ```
@@ -138,6 +138,7 @@ export function createGuide(options: GuideOptions): GuideController {
   let articleId = $state<string | null>(null)
   let driver: Driver | undefined
   let abort: AbortController | undefined
+  let progressLoad: AbortController | undefined
   let generation = 0
   let expectedPath: string | undefined
   let navigating = false
@@ -162,7 +163,13 @@ export function createGuide(options: GuideOptions): GuideController {
     }
   }
 
+  function cancelProgressLoad() {
+    progressLoad?.abort()
+    progressLoad = undefined
+  }
+
   function stop(): void {
+    cancelProgressLoad()
     generation++
     abort?.abort()
     abort = undefined
@@ -184,8 +191,25 @@ export function createGuide(options: GuideOptions): GuideController {
     focusBefore = null
   }
 
+  // 先保存本地偏好。宿主写回失败时本地进度仍有效，避免未处理的异步异常。
+  function saveProgress(tourId: string, progress: GuideProgress | null) {
+    cancelProgressLoad()
+    storage.set(progressKey(tourId), progress)
+    if (options.onProgressChange) {
+      const event = { scope, tourId, progress }
+      try {
+        void Promise.resolve(options.onProgressChange(event)).catch(() => {
+          // 离线时保留本地记录。
+        })
+      }
+      catch {
+        // 同步回调失败同样不打断导览。
+      }
+    }
+  }
+
   function mark(tour: GuideTour, status: GuideProgress['status']): void {
-    storage.set(progressKey(tour.id), {
+    saveProgress(tour.id, {
       version: tour.version ?? 1,
       status,
       updatedAt: Date.now(),
@@ -194,6 +218,49 @@ export function createGuide(options: GuideOptions): GuideController {
 
   function getProgress(id: string): GuideProgress | null {
     return storage.get(progressKey(id))
+  }
+
+  function offer(tour: GuideTour) {
+    if (!tourFor(tour.id) || activeTourId || offeredId || helpOpen)
+      return false
+    const progress = getProgress(tour.id)
+    if (progress?.version === (tour.version ?? 1)
+      && (progress.status !== 'deferred' || Date.now() - progress.updatedAt < 86400000)) {
+      return false
+    }
+    offeredId = tour.id
+    return true
+  }
+
+  async function restoreAndOffer(tour: GuideTour, load: NonNullable<GuideOptions['loadProgress']>, hostSignal?: AbortSignal) {
+    const controller = new AbortController()
+    progressLoad = controller
+    const cancel = () => controller.abort()
+    hostSignal?.addEventListener('abort', cancel, { once: true })
+    const key = progressKey(tour.id)
+    const version = tour.version ?? 1
+    try {
+      const progress = await load({
+        scope,
+        tourId: tour.id,
+        version,
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted)
+        return false
+      const local = storage.get(key)
+      if (progress === null || (progress.version === version && (local?.version !== version || local.updatedAt <= progress.updatedAt)))
+        storage.set(key, progress)
+    }
+    catch {
+      // 远程查询不可用时沿用当前账号的本地记录。
+    }
+    finally {
+      hostSignal?.removeEventListener('abort', cancel)
+      if (progressLoad === controller)
+        progressLoad = undefined
+    }
+    return !controller.signal.aborted && offer(tour)
   }
 
   function driverSteps(tour: GuideTour): DriveStep[] {
@@ -460,17 +527,14 @@ export function createGuide(options: GuideOptions): GuideController {
     get helpOpen() { return helpOpen },
     get articleId() { return articleId },
     start,
-    startIfNeeded(id) {
+    startIfNeeded(id, signal) {
       const tour = tourFor(id)
-      if (!tour || activeTourId || offeredId || typeof document === 'undefined')
+      if (!tour || activeTourId || offeredId || signal?.aborted || typeof document === 'undefined')
         return false
-      const progress = getProgress(id)
-      if (progress?.version === (tour.version ?? 1)
-        && (progress.status !== 'deferred' || Date.now() - progress.updatedAt < 86400000)) {
-        return false
-      }
-      offeredId = id
-      return true
+      cancelProgressLoad()
+      return options.loadProgress
+        ? restoreAndOffer(tour, options.loadProgress, signal)
+        : offer(tour)
     },
     defer() {
       const tour = offeredId
@@ -489,7 +553,7 @@ export function createGuide(options: GuideOptions): GuideController {
       offeredId = null
     },
     stop,
-    reset(id) { storage.set(progressKey(id), null) },
+    reset(id) { saveProgress(id, null) },
     getProgress,
     openHelp(id) {
       stop()
@@ -521,6 +585,7 @@ export function createGuide(options: GuideOptions): GuideController {
     },
     setScope(value) {
       if (scope !== value) {
+        cancelProgressLoad()
         // 首次装配 scope 时保留上一页面的待启动记录，账号切换才取消当前交互。
         if (activeTourId || offeredId || helpOpen) {
           navigating = false
