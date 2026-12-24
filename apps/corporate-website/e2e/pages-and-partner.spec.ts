@@ -75,7 +75,7 @@ test.describe('Corporate pages and partner flow', () => {
       await page.locator('#admin-password').fill('Incorrect-test-password!')
       await page.locator('button[type=submit]').click()
       const notification = page.locator('.hai-toast-item[data-variant=error]')
-      await expect(notification.locator('.hai-toast-message')).toHaveText('用户名或密码不正确')
+      await expect(notification.locator('.hai-toast-message')).toHaveText('用户名或密码不正确，或账号状态异常。')
       await expect(notification.locator('code')).toHaveCount(0)
       await expect(notification).not.toContainText('partner-login-request')
       await expect(notification).not.toContainText('AUTH_FAILED')
