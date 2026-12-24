@@ -149,8 +149,6 @@
   const badgeSize = $derived(isCompact ? 'xs' : 'sm')
   const detailExtraClass = $derived(isCompact ? 'border-t border-base-content/5 pt-3' : 'border-t border-base-content/5 pt-4')
   const iconClass = $derived(isCompact ? 'size-3.5 mr-1' : 'size-4 mr-1')
-  const drawerBodyClass = $derived(isCompact ? 'pb-16' : 'pb-20')
-  const drawerFooterClass = $derived(isCompact ? 'absolute bottom-0 left-0 right-0 p-3 bg-base-200 border-t border-base-content/10 flex justify-end gap-2' : 'absolute bottom-0 left-0 right-0 p-4 bg-base-200 border-t border-base-content/10 flex justify-end gap-2')
 
   function handleClose() {
     open = false
@@ -232,15 +230,9 @@
     widthStorageKey={drawerWidthStorageKey}
     onclose={handleClose}
   >
-    {#if item}
-      <div class={drawerBodyClass}>
-        {@render detailBody()}
-      </div>
-
-      <!-- 底部操作栏 -->
-      <div class={drawerFooterClass}>
-        {@render footerActions()}
-      </div>
-    {/if}
+    {#if item}{@render detailBody()}{/if}
+    {#snippet footer()}
+      {#if item}{@render footerActions()}{/if}
+    {/snippet}
   </Drawer>
 {/if}

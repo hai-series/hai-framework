@@ -49,7 +49,7 @@
   const toggleLabel = $derived(uiM(expanded ? 'filter_bar_collapse' : 'filter_bar_expand'))
 </script>
 
-<div {...dataAttributes} class={cn('hai-filter-bar min-w-0 space-y-3 [&_.fieldset]:m-0 [&_.fieldset]:p-0 [&_.fieldset]:min-w-0', className)}>
+<div {...dataAttributes} class={cn('hai-filter-bar flex min-w-0 flex-col gap-3 [&_.fieldset]:m-0 [&_.fieldset]:p-0 [&_.fieldset]:min-w-0', className)}>
   {#if filterSummary || resultCount != null}
     <div class='flex min-w-0 flex-wrap items-center gap-2 text-sm text-base-content/80 [overflow-wrap:anywhere]'>
       {@render filterSummary?.()}
@@ -57,24 +57,24 @@
     </div>
   {/if}
   <div class='flex min-w-0 flex-wrap items-center gap-2'>
-    {#if leading}<div class='flex min-w-0 max-w-full flex-[1_1_14rem] flex-wrap items-center gap-2'>{@render leading()}</div>{/if}
-    <div class='ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-2'>
+    {#if leading}<div class='hai-filter-bar__leading flex min-w-0 max-w-full flex-[1_1_14rem] flex-wrap items-center gap-2'>{@render leading()}</div>{/if}
+    {#if children}
+      <div id={panelId} hidden={!expanded} class={expanded ? 'hai-filter-bar__panel order-last mt-1 flex min-w-0 basis-full flex-wrap items-start gap-4 border-t border-base-content/8 pt-3 pb-1' : 'hidden'}>
+        {@render children()}
+      </div>
+    {/if}
+    <div class='hai-filter-bar__actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2'>
       {#if actions}{@render actions()}{/if}
-      {#if onreset}<Button type='button' variant='ghost' size='sm' onclick={onreset}>{uiM('crud_reset')}</Button>{/if}
+      {#if onreset}<Button type='button' variant='ghost' size='sm' class='min-h-9' onclick={onreset}>{uiM('crud_reset')}</Button>{/if}
       {#if children}
-        <button type='button' class='hai-filter-bar__toggle inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-base-content/65 hover:bg-base-content/5 hover:text-base-content' aria-expanded={expanded} aria-controls={panelId} onclick={() => { expanded = !expanded }}>
+        <button type='button' class='hai-filter-bar__toggle inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-base-content/65 hover:bg-base-content/5 hover:text-base-content' aria-expanded={expanded} aria-controls={panelId} onclick={() => { expanded = !expanded }}>
           <span>{toggleLabel}</span>
-          {#if activeCount > 0}<span class='rounded bg-primary/10 px-1.5 text-xs text-primary' aria-label={uiM('filter_bar_active').replace('{count}', String(activeCount))}>{activeCount}</span>{/if}
+          {#if activeCount > 0 && !expanded}<span class='rounded bg-primary/10 px-1.5 text-xs text-primary' aria-label={uiM('filter_bar_active').replace('{count}', String(activeCount))}>{activeCount}</span>{/if}
           <span class='icon-[tabler--chevron-down] size-4 transition-transform' class:rotate-180={expanded} aria-hidden='true'></span>
         </button>
       {/if}
     </div>
   </div>
-  {#if children}
-    <div id={panelId} hidden={!expanded} class={expanded ? 'hai-filter-bar__panel flex min-w-0 flex-wrap items-start gap-4 border-t border-base-content/8 pt-3 pb-1' : 'hidden'}>
-      {@render children()}
-    </div>
-  {/if}
 </div>
 
 <style>

@@ -200,15 +200,9 @@
   </Modal>
 {:else}
   <Drawer bind:open {title} class={className} position='right' {size} width={drawerWidth} onclose={handleClose}>
-    {#if item}
-      <div class='pb-20'>
-        {@render detailBody()}
-      </div>
-
-      <!-- 底部操作栏 -->
-      <div class='absolute bottom-0 left-0 right-0 p-4 bg-base-200 border-t border-base-content/10 flex justify-end gap-2'>
-        {@render footerActions()}
-      </div>
-    {/if}
+    {#if item}{@render detailBody()}{/if}
+    {#snippet footer()}
+      {#if item}{@render footerActions()}{/if}
+    {/snippet}
   </Drawer>
 {/if}

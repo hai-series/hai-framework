@@ -32,6 +32,10 @@ With transport enabled, Kit encrypts the mounted contract API by default. When u
 
 ## Features
 
+Set `filterable: true, filterMultiple: true` on a `kit.crud.define` field for multiple selections. Read repeated keys with `URLSearchParams.getAll()` on the server.
+
+Use `hint` to explain the expected format and `validation.message` to describe a failed constraint. For cross-field checks, `validation.validate(value, values)` reads the draft and returns a message or `undefined`. [Field rules and timestamps](../../docs/usage/function/ui.en.md#crud-field-rules)
+
 Request bodies support asynchronous validation. Read field names and messages from `error.cause` in HTTP 400 validation responses.
 
 | Task                                | Entry point                 | Guide                                                    |

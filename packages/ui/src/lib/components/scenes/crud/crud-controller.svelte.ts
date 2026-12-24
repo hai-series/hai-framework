@@ -16,7 +16,7 @@
 import type { PaginatedResult } from '@h-ai/core'
 import type { FormColSpan } from '../../../types.js'
 import type { NavAdapter } from './nav-adapter.js'
-import { SvelteURLSearchParams } from 'svelte/reactivity'
+import { SvelteMap, SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity'
 
 /**
  * 字段展示形式；与 `CrudEditPanel` / `CrudFilterBar` 支持的类型对齐，保留 `string` 以兼容 `@h-ai/kit`。
@@ -91,6 +91,8 @@ export interface CrudFieldDef {
   inList?: boolean
   /** 是否可过滤（默认 false）。 */
   filterable?: boolean
+  /** 枚举筛选使用可搜索多选，默认跟随 multi-select，独立于表单编辑方式。 */
+  filterMultiple?: boolean
   /** 是否只读（编辑态禁用）。 */
   readonly?: boolean
   /** 是否在新建表单出现（默认 true）。 */
@@ -102,7 +104,17 @@ export interface CrudFieldDef {
   /** 选项（select / radio / multi-select），支持工厂函数。 */
   options?: CrudOption[] | (() => CrudOption[])
   /** 校验规则。 */
-  validation?: { required?: boolean, min?: number, max?: number, pattern?: string, message?: CrudText }
+  validation?: {
+    required?: boolean
+    min?: number
+    max?: number
+    pattern?: string
+    message?: CrudText
+    /** 内置约束通过后检查关联值，返回本地化提示或空值。 */
+    validate?: (value: unknown, values: Readonly<Record<string, unknown>>) => string | undefined
+  }
+  /** 输入前显示的具体填写要求。 */
+  hint?: CrudText
   /** 表单占用列数，默认 auto；多行文本、多选等自动占两列。 */
   colSpan?: FormColSpan
   /** 列宽（CSS）。 */
@@ -413,10 +425,14 @@ export function createCrudController<T extends Record<string, unknown>>(
   const defaultPageSize = crud.resource.defaultPageSize ?? 10
   const keepPreviousData = options.keepPreviousData !== false
   const syncUrl = options.syncUrl !== false
+  const filterFields = crud.getFilterFields()
+  const multiFilters = new SvelteMap(filterFields
+    .filter(field => field.filterMultiple ?? field.type === 'multi-select')
+    .map(field => [field.id, field]))
   const queryKeys = [
     'sortBy',
     'sortDirection',
-    ...crud.getFilterFields().flatMap(field => field.type.trim().toLowerCase() === 'date-range'
+    ...filterFields.flatMap(field => field.type.trim().toLowerCase() === 'date-range'
       ? [field.id, field.startKey ?? `${field.id}Start`, field.endKey ?? `${field.id}End`]
       : [field.id]),
   ]
@@ -543,6 +559,28 @@ export function createCrudController<T extends Record<string, unknown>>(
         : defaultPageSize,
     }
     for (const key of queryKeys) {
+      const field = multiFilters.get(key)
+      if (field) {
+        const options = typeof field.options === 'function'
+          ? field.options()
+          : field.options
+        const tokens = Array.from(new SvelteSet(sp.getAll(key)))
+        // 远程或自定义选择器可能没有静态选项，此时保留原始字符串键。
+        const choices = new SvelteMap<string, CrudOption['value']>()
+        for (const option of options ?? [])
+          choices.set(String(option.value), option.value)
+        const values = choices.size
+          ? tokens.flatMap((token) => {
+              const value = choices.get(token)
+              return value === undefined
+                ? []
+                : [value]
+            })
+          : tokens
+        if (values.length)
+          params[key] = values
+        continue
+      }
       const v = sp.get(key)
       if (v !== null && v !== '')
         params[key] = v
@@ -580,6 +618,8 @@ export function createCrudController<T extends Record<string, unknown>>(
   }
 
   // 默认立即加载；惰性页签显式关闭，避免挂载时抢占后端资源，在首次激活时调用 load()。
+  if (syncUrl && globalThis.location?.search)
+    pending = parseParams(globalThis.location.search)
   if (options.autoLoad !== false)
     void fetchList(pending)
 

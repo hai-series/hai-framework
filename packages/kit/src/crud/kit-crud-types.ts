@@ -58,6 +58,8 @@ export interface CrudFieldValidation {
   pattern?: string
   /** 自定义错误提示 */
   message?: CrudText
+  /** 内置约束通过后检查关联值，返回本地化提示或空值。 */
+  validate?: (value: unknown, values: Readonly<Record<string, unknown>>) => string | undefined
 }
 
 // ─── 选项 ───
@@ -124,6 +126,8 @@ export interface CrudFieldDef {
   inList?: boolean
   /** 是否是过滤项（默认 false） */
   filterable?: boolean
+  /** 枚举筛选使用可搜索多选，默认跟随 multi-select，独立于表单编辑方式。 */
+  filterMultiple?: boolean
   /** 是否只读（编辑时不可修改，默认 false） */
   readonly?: boolean
   /** 是否在新建表单中显示（默认 true） */
@@ -136,6 +140,8 @@ export interface CrudFieldDef {
   options?: CrudFieldOptions
   /** 校验规则 */
   validation?: CrudFieldValidation
+  /** 输入前显示的具体填写要求。 */
+  hint?: CrudText
   /** 双列表单中的占用列数；auto 按控件类型判断，默认 auto。 */
   colSpan?: 'auto' | 1 | 2
   /** 列宽（列表模式） */

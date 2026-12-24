@@ -7,6 +7,7 @@
 
 import type { Snippet } from 'svelte'
 import type { DataAttributes, FormLayoutOptions, Size } from '../../../types.js'
+import type { PasswordPolicy } from '../types.js'
 import type { CrudFieldDef } from './crud-controller.svelte.js'
 
 // 从 @h-ai/kit 导入的类型在使用处通过泛型约束，此处仅定义 UI 层特有类型
@@ -61,6 +62,8 @@ export type CrudDensity = 'normal' | 'compact'
  * ```
  */
 export interface CrudFormConfig extends FormLayoutOptions {
+  /** 密码字段复用 IAM 公开策略的提示和校验。 */
+  passwordPolicy?: PasswordPolicy
   /** 展示形式：'drawer'（抽屉，默认）或 'modal'（弹出窗口） */
   variant?: CrudFormVariant
   /** 抽屉尺寸预设（variant='drawer'，默认 '2xl'） */
@@ -91,13 +94,13 @@ export interface CrudPaginationConfig {
   showSizeChanger?: boolean
   /** 每页条数候选项（默认 [10, 20, 50, 100]） */
   pageSizeOptions?: number[]
-  /** 是否显示跳页输入（默认 true） */
+  /** 是否显示跳页输入，默认多于一页时显示。 */
   showJumper?: boolean
   /** 是否显示总数（默认 true） */
   showTotal?: boolean
   /** 是否显示页码信息文案（默认 true；紧凑视图可关闭） */
   showPageInfo?: boolean
-  /** 是否显示首页 / 末页跳转按钮（默认 true；紧凑视图可仅保留上一页 / 下一页） */
+  /** 是否显示首页和末页按钮，默认多于两页时显示。 */
   showFirstLast?: boolean
 }
 

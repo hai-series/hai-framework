@@ -37422,6 +37422,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "FilterControlContext",
+              "kind": "type",
+              "declaration": "FilterControlContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "FilterFieldDef",
+              "kind": "type",
+              "declaration": "FilterFieldDef",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ForgotPasswordForm",
               "kind": "value+type",
               "declaration": "ForgotPasswordForm",
@@ -39730,6 +39742,18 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "FilterControlContext",
+              "kind": "type",
+              "declaration": "FilterControlContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "FilterFieldDef",
+              "kind": "type",
+              "declaration": "FilterFieldDef",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "ForgotPasswordForm",
               "kind": "value+type",
               "declaration": "ForgotPasswordForm",
@@ -42036,6 +42060,18 @@
               "kind": "value+type",
               "declaration": "FilterBar",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "FilterControlContext",
+              "kind": "type",
+              "declaration": "FilterControlContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "FilterFieldDef",
+              "kind": "type",
+              "declaration": "FilterFieldDef",
+              "declarationKind": "InterfaceDeclaration"
             },
             {
               "name": "ForgotPasswordForm",

@@ -12,7 +12,7 @@ beforeEach(() => {
       this.open = false
     },
   })
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 })
 
 afterEach(() => {
@@ -111,7 +111,8 @@ it('cRUD 默认复用卡片内查询栏，服务端排序与翻页只使用已�
     flushSync()
     const form = target.querySelector('form')!
     expect(form).not.toBeNull()
-    expect(form.closest('.card')?.querySelector('table')).not.toBeNull()
+    expect(form.closest('.card')).toBeNull()
+    expect(form.closest('.hai-crud-list')?.querySelector('table')).toBe(target.querySelector('table'))
     input(target.querySelector('input')!, 'draft')
     target.querySelector<HTMLButtonElement>('[aria-label="下一页"]')!.click()
     flushSync()
@@ -302,6 +303,81 @@ it('cRUD 本页全选保留其他页键，清空选择不发查询', async () =>
     expect(navigate).not.toHaveBeenCalled()
   }
   finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
+it('可搜索多选按重复键提交，保留 0、false 和包含逗号的选项，关闭操作不占位', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const navigate = vi.fn()
+  const values = [0, false, 'x,y']
+  const data = {
+    items: [
+      { id: 'u1', status: 0 },
+    ],
+    page: 2,
+    total: 32,
+    pageSize: 10,
+    filters: { status: values },
+  }
+  const crud = ui.defineCrud({
+    name: 'results',
+    label: 'Results',
+    fields: [
+      {
+        id: 'status',
+        label: 'Status',
+        type: 'select',
+        filterable: true,
+        filterMultiple: true,
+        options: values.map(value => ({
+          label: String(value),
+          value,
+        })),
+      },
+    ],
+    api: {
+      list: async () => data,
+      create: async () => data.items[0]!,
+      update: async () => data.items[0]!,
+      remove: async () => {},
+    },
+  })
+  const component = mount(CrudPage, {
+    target,
+    props: {
+      crud,
+      data,
+      nav: { pathname: '/results', navigate },
+      title: false,
+      showCreate: false,
+      showEdit: false,
+      showDelete: false,
+      rowClickDetail: false,
+      filtersExpanded: true,
+    },
+  })
+  const params = () => new URL(navigate.mock.calls.at(-1)![0], 'https://example.org').searchParams
+  try {
+    flushSync()
+    expect(target.querySelector('h1, .action-cell, [aria-label="操作"]')).toBeNull()
+    expect(target.textContent).not.toContain('新建')
+    expect(target.querySelector('.hai-filter-bar__panel[hidden]')).toBeNull()
+    expect(target.querySelector('[role="combobox"]')).not.toBeNull()
+    target.querySelector<HTMLButtonElement>('[aria-label="下一页"]')!.click()
+    expect(params().get('page')).toBe('3')
+    expect(params().getAll('status')).toEqual(values.map(String))
+    target.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    expect(params().has('page')).toBe(false)
+    expect(params().getAll('status')).toEqual(values.map(String))
+    Array.from(target.querySelectorAll('form button')).find(button => button.textContent?.includes('重置'))!.click()
+    flushSync()
+    expect(params().getAll('status')).toEqual([])
+    expect(target.querySelector('.selection-text')).toBeNull()
+  }
+  finally {
+    localStorage.removeItem('hai-ui:table:crud:results')
     await unmount(component)
     target.remove()
   }

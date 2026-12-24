@@ -319,3 +319,57 @@ describe('mapPaginated', () => {
     })
   })
 })
+
+it('声明多选的字段按选项还原重复参数，过滤未声明选项，返回空查询时重置', async () => {
+  const values = [0, false, 'a,b']
+  const crud = ui.defineCrud<Row>({
+    name: 'audit',
+    label: 'Audit',
+    fields: [
+      {
+        id: 'result',
+        label: 'Result',
+        type: 'select',
+        filterable: true,
+        filterMultiple: true,
+        options: () => values.map(value => ({
+          label: String(value),
+          value,
+        })),
+      },
+    ],
+    api: {
+      list: async () => page([], 0),
+    },
+  })
+  const controller = ui.createCrudController(crud, { autoLoad: false, syncUrl: false })
+  const url = '?result=0&result=false&result=a%2Cb&result=0&result=other'
+  for (const query of [url, '', url]) {
+    controller.nav.navigate(`/audit${query}`)
+    await controller.nav.refresh!()
+    expect(controller.data.filters?.result).toEqual(query ? values : undefined)
+  }
+})
+
+it('自定义多选未提供选项时保留远程键和逗号，去除重复值', async () => {
+  const crud = ui.defineCrud<Row>({
+    name: 'teams',
+    label: 'Teams',
+    fields: [
+      {
+        id: 'owner',
+        label: 'Owner',
+        type: 'custom',
+        filterable: true,
+        filterMultiple: true,
+      },
+    ],
+    api: {
+      list: async () => page([], 0),
+    },
+  })
+  const controller = ui.createCrudController(crud, { autoLoad: false, syncUrl: false })
+  controller.nav.navigate('?owner=a%2Cb&owner=10&owner=10')
+  await controller.load()
+  expect(controller.data.filters?.owner).toEqual(['a,b', '10'])
+})

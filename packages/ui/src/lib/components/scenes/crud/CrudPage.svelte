@@ -5,7 +5,7 @@
   基于声明式资源定义，自动生成列表 + 搜索过滤 + 分页 + 详情查看 + 编辑/新建面板 + 删除确认。
 
   使用 Svelte 5 Runes ($props, $state, $derived, $effect)
-  使用 compounds 组件：Card, DataTable, PageHeader, Pagination, Drawer, Modal
+  使用 compounds 组件：DataTable, PageHeader, Pagination, Drawer, Modal
 
   @example
   ```svelte
@@ -20,7 +20,7 @@
 -->
 <script lang='ts'>
   import type { Snippet } from 'svelte'
-  import type { DataAttributes } from '../../../types.js'
+  import type { DataAttributes, FilterControlContext } from '../../../types.js'
   import type { WorkspaceContext } from '../../../workspace-context.js'
   import type { CrudFieldDef } from './crud-controller.svelte.js'
   import type { CrudDensity, CrudFormConfig, CrudPaginationConfig } from './crud-types.js'
@@ -31,7 +31,6 @@
   import { errorMessage as operationErrorMessage, toast, useToastFeedback } from '../../../toast.svelte.js'
   import { getDataAttributes } from '../../../utils.js'
   import { workspaceContextKey } from '../../../workspace-context.js'
-  import Card from '../../compounds/Card.svelte'
   import { clearTableSort } from '../../compounds/data-table-preferences.js'
   import DataTable from '../../compounds/DataTable.svelte'
   import PageHeader from '../../compounds/PageHeader.svelte'
@@ -139,6 +138,13 @@
     rowClickDetail = true,
     detailColumns = [],
     showHeader,
+    title,
+    description,
+    showCreate = true,
+    showEdit = true,
+    showDelete = true,
+    filtersExpanded = $bindable(false),
+    filterControl,
     listItemActions,
     tableCell,
     onrowclick,
@@ -189,6 +195,20 @@
     detailColumns?: string[]
     /** 工作区导航已有标题时默认隐藏；可显式开启，独立使用时默认显示。 */
     showHeader?: boolean
+    /** 页面标题，省略使用资源名，传 false 隐藏。 */
+    title?: string | false
+    /** 标题下的说明，允许单独显示。 */
+    description?: string
+    /** 是否展示默认新建按钮，仍受权限和 API 限制。 */
+    showCreate?: boolean
+    /** 是否展示列表和详情中的默认编辑按钮。 */
+    showEdit?: boolean
+    /** 是否展示默认删除按钮。 */
+    showDelete?: boolean
+    /** 筛选区是否展开，可双向绑定。 */
+    filtersExpanded?: boolean
+    /** 自定义指定字段的筛选输入，其余项可沿用默认控件。 */
+    filterControl?: Snippet<[FilterControlContext]>
     /** 每行额外操作按钮插槽。 */
     listItemActions?: Snippet<[Record<string, unknown>]>
     /** 自定义表格单元格；参数依次为行记录和列 key。 */
@@ -284,37 +304,28 @@
   /** 当前资源的本地化标题。 */
   const resourceLabel = $derived(resolveText(crud.resource.label))
   /** 同名导航已显示标题时，将页面操作并入筛选工具栏。 */
-  const effectiveShowHeader = $derived(showHeader ?? !workspace?.title)
+  const headerTitle = $derived(title === false
+    ? ''
+    : (title ?? resourceLabel).trim())
+  const effectiveShowHeader = $derived((showHeader ?? (!workspace?.title || title !== undefined || !!description?.trim()))
+    && (!!description?.trim() || (!!headerTitle && headerTitle !== workspace?.title)))
   /** 根据权限和 API 能力判断是否显示新建入口。 */
-  const canCreate = $derived(permissions.create !== false && Boolean(crud.api.create))
+  const canCreate = $derived(showCreate && permissions.create !== false && Boolean(crud.api.create))
   /** 根据权限和 API 能力判断是否显示编辑入口。 */
-  const canUpdate = $derived(permissions.update !== false && Boolean(crud.api.update))
+  const canUpdate = $derived(showEdit && permissions.update !== false && Boolean(crud.api.update))
   /** 根据权限和 API 能力判断是否显示删除入口。 */
-  const canDelete = $derived(permissions.delete !== false && Boolean(crud.api.remove))
+  const canDelete = $derived(showDelete && permissions.delete !== false && Boolean(crud.api.remove))
+  const hasRowActions = $derived(rowClickDetail || canUpdate || canDelete || !!listItemActions)
   /** 当前资源是否支持关键字搜索。 */
   const searchable = $derived(crud.resource.searchable !== false)
   /** 是否使用紧凑列表密度。 */
   const isCompact = $derived(density === 'compact')
-  /** 页面主体垂直间距；列表卡片会占满其余可用高度。 */
-  const pageGapClass = 'flex min-h-0 h-full min-w-0 flex-1 flex-col gap-3'
   /** 行内操作按钮尺寸。 */
   const actionButtonSize = $derived(isCompact ? 'xs' : 'sm')
   /** 行内操作图标尺寸。 */
   const actionIconClass = $derived(isCompact ? 'size-3.5' : 'size-4')
   /** 分页组件尺寸。 */
   const paginationSize = $derived(isCompact ? 'xs' : 'sm')
-  /**
-   * 列表承载容器样式；表格模式使用有边框的 Card，卡片模式移除该外壳以保留业务卡片的原始视觉层级。
-   * 两种模式均保留 flex 约束，避免数据区把底部分页推出父容器。
-   */
-  const listCardClass = $derived(
-    card
-      ? 'flex min-h-0 flex-1 flex-col overflow-hidden !rounded-none !border-0 !bg-transparent !shadow-none [&>.card-body]:min-h-0 [&>.card-body]:flex-1'
-      : 'flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border-base-content/8 !shadow-none [&>.card-body]:min-h-0 [&>.card-body]:flex-1 [&>.card-body]:gap-0',
-  )
-  /** 分页栏样式；shrink-0 保证它始终贴在卡片底部。 */
-  const paginationBarClass = 'mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'
-
   // 表单展示配置（抽屉 / 弹窗）
   /** 编辑/新建面板类型。 */
   const formVariant = $derived(form.variant ?? 'drawer')
@@ -336,14 +347,14 @@
   // 分页栏配置
   /** 是否显示每页条数选择器。 */
   const paginationShowSizeChanger = $derived(pagination.showSizeChanger !== false)
-  /** 是否显示跳页输入框。 */
-  const paginationShowJumper = $derived(pagination.showJumper !== false)
+  /** 分页多于一页时默认显示跳页输入框。 */
+  const paginationShowJumper = $derived(pagination.showJumper ?? (data.total > data.pageSize))
   /** 是否显示记录总数。 */
   const paginationShowTotal = $derived(pagination.showTotal !== false)
   /** 是否显示当前页 / 总页数文案。 */
   const paginationShowPageInfo = $derived(pagination.showPageInfo !== false)
-  /** 是否显示首页和末页按钮。 */
-  const paginationShowFirstLast = $derived(pagination.showFirstLast !== false)
+  /** 超过两页时默认显示首页和末页按钮。 */
+  const paginationShowFirstLast = $derived(pagination.showFirstLast ?? (data.total > data.pageSize * 2))
   /** 每页条数候选项。 */
   const paginationPageSizeOptions = $derived(pagination.pageSizeOptions ?? [10, 20, 50, 100])
 
@@ -442,30 +453,24 @@
     /** 只包含有效值的查询参数容器。 */
     const params = new SvelteURLSearchParams()
     /** 当前状态与本次覆盖值合并后的完整查询对象。 */
-    const merged: Record<string, string | number> = {
-      search: String(data.filters?.search ?? ''),
+    const merged: Record<string, unknown> = {
+      ...conditions,
+      search: data.filters?.search ?? '',
       page: data.page,
       pageSize: data.pageSize,
       sortBy,
       sortDirection,
-      ...Object.fromEntries(
-        Object.entries(conditions).filter(([key]) => ![
-          'search',
-          'sortBy',
-          'sortDirection',
-          'page',
-          'pageSize',
-        ].includes(key))
-          .filter(([, v]) => v !== undefined && v !== '')
-          .map(([k, v]) => [
-            k,
-            String(v),
-          ]),
-      ),
       ...overrides,
     }
 
     for (const [key, val] of Object.entries(merged)) {
+      if (val == null)
+        continue
+      if (Array.isArray(val)) {
+        for (const token of new Set(val.map(String)))
+          params.append(key, token)
+        continue
+      }
       /** 统一转换后的查询值。 */
       const strVal = String(val)
       const isDefaultPageSize = key === 'pageSize' && val === crud.resource.defaultPageSize
@@ -688,14 +693,17 @@
   /** 工具栏筛选字段。 */
   const filterFields = $derived(crud.getFilterFields() as FieldDef[])
 
-  // 抽屉标题
+  /** 新建操作与查询共享首行，工具栏补充操作仍可独立渲染。 */
+  const hasQuery = $derived(searchable || filterFields.length > 0 || selectedCount > 0)
+  const showToolbarActions = $derived(!!toolbarActions && !toolbarLeading)
+
   /** 当前详情/编辑面板标题。 */
   const panelTitle = $derived(
     panelMode === 'create'
-      ? `${uiM('crud_create')}${resourceLabel}`
+      ? uiM('crud_create_title', { resource: resourceLabel })
       : panelMode === 'edit'
-      ? `${uiM('crud_edit')}${resourceLabel}`
-      : `${resourceLabel}${uiM('crud_detail')}`,
+      ? uiM('crud_edit_title', { resource: resourceLabel })
+      : uiM('crud_detail_title', { resource: resourceLabel }),
   )
 
   // 面板 open 状态
@@ -706,11 +714,15 @@
 
   // 用于 DataTable 的 columns（含自定义渲染）
   /** DataTable 列定义，补充受控排序所需的列元数据。 */
+  const timeKeys = $derived(new Set(crud.getListFields().filter(field =>
+    field.type === 'date' || field.type === 'datetime').map(field => field.id)))
   const dtColumns = $derived(
     tableColumns.map(col => ({
       key: col.key,
       label: col.label,
-      width: col.width,
+      width: col.width ?? (timeKeys.has(col.key)
+        ? 'max-content'
+        : undefined),
       align: col.align as 'left' | 'center' | 'right' | undefined,
       sortable: sortableColumns.some(column => column.key === col.key),
       render: col.render
@@ -729,43 +741,93 @@
   useToastFeedback(() => deleteError)
 </script>
 
-<div {...dataAttributes} class='{pageGapClass} {className}'>
-  <!-- 页面标题；toolbarLeading 承载标题时由调用方关闭，避免重复占用垂直空间。 -->
+{#snippet rowActions(item: Record<string, unknown>)}
+  {#if rowClickDetail}
+    <IconButton
+      variant='ghost'
+      size={actionButtonSize}
+      tooltip={uiM('crud_detail')}
+      onclick={(event) => {
+        event.stopPropagation()
+        openDetail(item)
+      }}
+    >
+      <span class='icon-[tabler--eye] {actionIconClass}'></span>
+    </IconButton>
+  {/if}
+  {#if canUpdate}
+    <IconButton
+      variant='ghost'
+      size={actionButtonSize}
+      tooltip={uiM('crud_edit')}
+      onclick={(event) => {
+        event.stopPropagation()
+        openEdit(item)
+      }}
+    >
+      <span class='icon-[tabler--edit] {actionIconClass}'></span>
+    </IconButton>
+  {/if}
+  {#if canDelete}
+    <IconButton
+      variant='ghost'
+      size={actionButtonSize}
+      tooltip={uiM('crud_delete')}
+      onclick={(event) => {
+        event.stopPropagation()
+        requestDelete(item)
+      }}
+      class='text-error/85 hover:bg-error/8 hover:text-error'
+    >
+      <span class='icon-[tabler--trash] {actionIconClass}'></span>
+    </IconButton>
+  {/if}
+  {#if listItemActions}
+    {@render listItemActions(item)}
+  {/if}
+{/snippet}
+
+<div {...dataAttributes} class='hai-crud-page flex h-full min-h-0 min-w-0 flex-1 flex-col gap-4 {className}'>
   {#if effectiveShowHeader}
-    <PageHeader title={resourceLabel} class='mb-0 shrink-0'>
-      {#snippet actions()}
-        {#if headerActions}
-          {@render headerActions()}
-        {/if}
-        {#if canCreate}
-          <Button variant='primary' size='sm' onclick={openCreate} class='shadow-sm'>
-            <span class='icon-[tabler--plus] size-4.5 mr-1.5'></span>
-            {uiM('crud_create')}
-          </Button>
-        {/if}
-      {/snippet}
-    </PageHeader>
+    <PageHeader title={headerTitle} description={description?.trim()} actions={headerActions} class='mb-0 shrink-0' />
   {/if}
 
-  {#if toolbarLeading || toolbarActions || (!effectiveShowHeader && (canCreate || headerActions))}
-    <div class='flex shrink-0 min-w-0 flex-wrap items-center justify-between gap-2'>
-      <div class='min-w-0 flex-1'>{#if toolbarLeading}{@render toolbarLeading()}{/if}</div>
-      <div class='flex max-w-full flex-wrap items-center gap-2'>
-        {#if !effectiveShowHeader && headerActions}{@render headerActions()}{/if}
-        {#if toolbarActions}{@render toolbarActions()}{/if}
-        {#if !effectiveShowHeader && canCreate}<Button variant='primary' size='sm' onclick={openCreate}><span class='icon-[tabler--plus] size-4' aria-hidden='true'></span>{uiM('crud_create')}</Button>{/if}
-      </div>
+  {#if toolbarLeading}
+    <div class='flex min-w-0 shrink-0 flex-wrap items-center gap-2'>
+      <div class='min-w-0 flex-1'>{@render toolbarLeading()}</div>
+      {#if toolbarActions}<div class='ml-auto flex max-w-full flex-wrap items-center gap-2'>{@render toolbarActions()}</div>{/if}
     </div>
   {/if}
 
-  <!-- 查询、数据区与分页共用卡片；数据区独立滚动。 -->
-  <Card padding='none' class={listCardClass}>
-    {#if searchable || filterFields.length > 0 || filterSummary || showResultCount || selectedCount}
-      <CrudFilterBar class='shrink-0 border-b border-base-content/8 p-3'
-                     {selectedCount} {batchActions} onclearselection={() => updateSelection([])}
-                     {filterSummary} resultCount={showResultCount && loaded
-                       ? data.total
-                       : undefined} {searchable} searchPlaceholder={searchPlaceholderText} bind:searchValue {filterFields} bind:filterValues onsearch={handleSearch} onreset={handleResetFilters} />
+  <!-- 列表与工作区共用一个平面。短列表自然收尾，长列表仅在数据区滚动。 -->
+  <div class='hai-crud-list flex min-h-0 min-w-0 flex-1 flex-col'>
+    {#if hasQuery || canCreate || showToolbarActions || (!effectiveShowHeader && headerActions)}
+      <div class='hai-crud-query flex min-w-0 shrink-0 flex-wrap items-start gap-3 pb-4'>
+        {#if canCreate || showToolbarActions || (!effectiveShowHeader && headerActions)}
+          <div class='flex max-w-full flex-wrap items-center gap-2'>
+            {#if canCreate}
+              <Button variant='primary' size='sm' class='min-h-9 shadow-none' onclick={openCreate}>
+                <span class='icon-[tabler--plus] size-4' aria-hidden='true'></span>{uiM('crud_create')}
+              </Button>
+            {/if}
+            {#if !effectiveShowHeader}{@render headerActions?.()}{/if}
+            {#if showToolbarActions}{@render toolbarActions?.()}{/if}
+          </div>
+        {/if}
+        {#if hasQuery}
+          <CrudFilterBar {filterControl} bind:expanded={filtersExpanded} class='min-w-0 flex-[1_1_28rem]'
+                         {selectedCount} {batchActions} onclearselection={() => updateSelection([])}
+                         {searchable} searchPlaceholder={searchPlaceholderText} bind:searchValue {filterFields} bind:filterValues onsearch={handleSearch} onreset={handleResetFilters} />
+        {/if}
+      </div>
+    {/if}
+    {#if filterSummary || (showResultCount && loaded)}
+      <div class='flex min-w-0 shrink-0 flex-wrap items-center gap-2 text-sm text-base-content/75 has-[>*]:pb-3 [overflow-wrap:anywhere]'>
+        {@render filterSummary?.()}
+        {#if showResultCount && loaded}
+          <span role='status' class='ml-auto tabular-nums'>{uiM('pagination_total', { count: data.total })}</span>
+        {/if}
+      </div>
     {/if}
     {#if showQuerying}
       <!-- 首次查询：展示查询中占位，避免请求未回时误显示“暂无数据” -->
@@ -802,7 +864,7 @@
       {/if}
       {#if card}
         <!-- 卡片视图使用独立滚动容器，分页栏始终保留在容器外。 -->
-        <div class='min-h-0 flex-1 overflow-auto pt-2'>
+        <div class='min-h-0 flex-initial overflow-auto pb-3'>
           {#if hasItems}
             <div class='grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] content-start gap-3'>
               {#each data.items as item (String(item[keyField]))}
@@ -831,64 +893,18 @@
           sortKey={sortBy || undefined}
           sortDir={sortBy ? sortDirection : null}
           onsort={handleSort}
-          class='min-h-0 min-w-0 flex-1 overflow-auto'
+          class='hai-crud-scroll min-h-0 min-w-0 flex-initial overflow-auto'
           {density}
           cell={tableCell}
           {onrowclick}
-        >
-          {#snippet actions(item)}
-            {#if rowClickDetail}
-              <IconButton
-                variant='ghost'
-                size={actionButtonSize}
-                ariaLabel={uiM('crud_detail')}
-                onclick={(event) => {
-                  event.stopPropagation()
-                  openDetail(item)
-                }}
-              >
-                <span class='icon-[tabler--eye] {actionIconClass}'></span>
-              </IconButton>
-            {/if}
-            {#if canUpdate}
-              <IconButton
-                variant='ghost'
-                size={actionButtonSize}
-                ariaLabel={uiM('crud_edit')}
-                onclick={(event) => {
-                  event.stopPropagation()
-                  openEdit(item)
-                }}
-              >
-                <span class='icon-[tabler--edit] {actionIconClass}'></span>
-              </IconButton>
-            {/if}
-            {#if canDelete}
-              <IconButton
-                variant='ghost'
-                size={actionButtonSize}
-                ariaLabel={uiM('crud_delete')}
-                onclick={(event) => {
-                  event.stopPropagation()
-                  requestDelete(item)
-                }}
-                class='hover:text-error'
-              >
-                <span class='icon-[tabler--trash] {actionIconClass}'></span>
-              </IconButton>
-            {/if}
-            {#if listItemActions}
-              {@render listItemActions(item)}
-            {/if}
-          {/snippet}
-        </DataTable>
+          actions={hasRowActions ? rowActions : undefined}
+        />
       {:else}
         <!-- 惰性页签未激活：既未加载也无数据，留白不显示空状态 -->
         <div class='min-h-40 flex-1'></div>
       {/if}
 
-      <!-- 分页栏：始终显示，支持每页条数选择与跳页（shadcn table 风格） -->
-      <div class={paginationBarClass}>
+      <div class='hai-crud-pagination shrink-0 border-t border-base-content/10 pt-3'>
         <Pagination
           page={data.page}
           total={data.total}
@@ -905,7 +921,7 @@
         />
       </div>
     {/if}
-  </Card>
+  </div>
 </div>
 
 <!-- 详情：抽屉或弹窗 -->
@@ -954,6 +970,8 @@
   columns={form?.columns}
   labelPosition={form?.labelPosition}
   labelWidth={form?.labelWidth}
+  errorDisplay={form?.errorDisplay}
+  passwordPolicy={form?.passwordPolicy}
   onsubmit={handleSubmit}
   onclose={closePanel}
   {editFormExtra}

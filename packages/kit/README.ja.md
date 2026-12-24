@@ -32,6 +32,10 @@ pnpm add @h-ai/kit
 
 ## 機能
 
+`kit.crud.define` の項目に `filterable: true, filterMultiple: true` を指定すると複数選択になります。サーバーでは同名の値を `URLSearchParams.getAll()` で読み取ります。
+
+`hint` で入力例を示し、`validation.message` で制約を説明します。項目間の条件は `validation.validate(value, values)` で編集値を確認し、エラー文または `undefined` を返します。 [入力規則と日時列](../../docs/usage/function/ui.ja.md#crud-field-rules)
+
 リクエスト本文は非同期検証に対応します。検証失敗時は HTTP 400 応答の `error.cause` からフィールド名とメッセージを取得できます。
 
 | 操作                       | 入口                        | 詳細                                                      |

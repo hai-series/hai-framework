@@ -62,3 +62,15 @@
   </main>
   {#if footer}<footer class='shrink-0 border-t border-base-content/8 px-3 py-1 text-center text-xs text-base-content/45 sm:px-4'>{@render footer()}</footer>{/if}
 </div>
+
+<style>
+  /* 统一同一页标题、查询栏与列表的左右边线。小屏仍按工作区原有窄边距布局。 */
+  .hai-workspace:has(:global(.hai-crud-page)) {
+    background-color: var(--color-base-100);
+  }
+  @media (min-width: 64rem) {
+    .hai-workspace:has(:global(.hai-crud-page)) > :is(header, main, footer) {
+      padding-inline: 1.5rem;
+    }
+  }
+</style>

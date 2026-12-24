@@ -257,7 +257,7 @@
   }
 </script>
 
-<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full {className}' data-form-wide={multiple ? '' : undefined}>
+<div {...dataAttributes} use:attachGlassPointer class='fieldset w-full min-w-0 grid-cols-1 {className}' data-form-wide={multiple ? '' : undefined}>
   {#if fieldLabel}
     <legend class='fieldset-legend font-medium'>{fieldLabel}</legend>
   {/if}
@@ -275,7 +275,7 @@
       onOpenChange={handleOpenChange}
       onValueChange={handleMultiValueChange}
     >
-      <div class='relative'>
+      <div class='relative min-w-0'>
         <div
           bind:this={fieldEl}
           bind:clientWidth={triggerWidth}
@@ -406,7 +406,7 @@
       onOpenChange={handleOpenChange}
       onValueChange={handleSingleValueChange}
     >
-      <div class='relative'>
+      <div class='relative min-w-0'>
         <Combobox.Input
           id={field?.controlId}
           aria-invalid={effectiveError ? true : undefined}

@@ -21,7 +21,7 @@
   import type { DataAttributes } from '../../types.js'
   import type { WorkspaceContext } from '../../workspace-context.js'
   import { getContext } from 'svelte'
-  import { getDataAttributes } from '../../utils.js'
+  import { cn, getDataAttributes } from '../../utils.js'
   import { workspaceContextKey } from '../../workspace-context.js'
 
   /**
@@ -52,15 +52,15 @@
 </script>
 
 {#if showTitle || description || actions}
-  <div {...dataAttributes} class='flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 {className}'>
-    {#if showTitle || description}<div class='min-w-0'>
+  <div {...dataAttributes} class={cn('flex flex-wrap items-center justify-between gap-2 mb-3', className)}>
+    {#if showTitle || description}<div class='min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]'>
       {#if showTitle}<h1 class='text-xl font-semibold tracking-tight'>{title}</h1>{/if}
       {#if description}
-        <p class='text-sm text-base-content/45' class:mt-0.5={showTitle}>{description}</p>
+        <p class='text-sm text-base-content/65' class:mt-0.5={showTitle}>{description}</p>
       {/if}
     </div>{/if}
     {#if actions}
-      <div class='flex items-center gap-2'>
+      <div class='ml-auto flex max-w-full flex-wrap items-center justify-end gap-2'>
         {@render actions()}
       </div>
     {/if}

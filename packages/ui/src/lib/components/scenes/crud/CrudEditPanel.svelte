@@ -18,13 +18,14 @@
 <script lang='ts'>
   import type { Snippet } from 'svelte'
   import type { DataAttributes, FormLayoutOptions, Size } from '../../../types.js'
+  import type { PasswordPolicy } from '../types.js'
   import type { CrudFieldDef } from './crud-controller.svelte.js'
   import type { CrudDensity, CrudFormVariant } from './crud-types.js'
   import { tick } from 'svelte'
   import { resolveFormText as resolveText } from '../../../internal/form-validation.svelte.js'
   import { uiM } from '../../../messages.js'
   import { useToastFeedback } from '../../../toast.svelte.js'
-  import { cn, getDataAttributes } from '../../../utils.js'
+  import { getDataAttributes } from '../../../utils.js'
   import Drawer from '../../compounds/Drawer.svelte'
   import FormField from '../../compounds/FormField.svelte'
   import FormLayout from '../../compounds/FormLayout.svelte'
@@ -34,6 +35,7 @@
   import Input from '../../primitives/Input.svelte'
   import Select from '../../primitives/Select.svelte'
   import Textarea from '../../primitives/Textarea.svelte'
+  import { passwordPolicyError, passwordPolicyHint } from '../iam/password-utils.js'
   import { getCrudValidationIssue } from './crud-form-validation.js'
 
   let {
@@ -55,6 +57,8 @@
     columns = 1,
     labelPosition = 'top',
     labelWidth = '8rem',
+    errorDisplay,
+    passwordPolicy,
     error = '',
     onsubmit,
     onclose,
@@ -69,6 +73,8 @@
     formData?: Record<string, unknown>
     density?: CrudDensity
     title?: string
+    /** 密码输入的公开策略，空值由 required 控制。 */
+    passwordPolicy?: PasswordPolicy
     variant?: CrudFormVariant
     size?: Size
     drawerWidth?: string
@@ -116,12 +122,20 @@
     for (const field of sortedFields) {
       if ((!attempted && !touched[field.id]) || (mode === 'edit' && field.readonly))
         continue
-      const issue = getCrudValidationIssue(field, formData[field.id])
+      const value = formData[field.id]
+      const issue = getCrudValidationIssue(field, value)
       if (issue) {
         errors[field.id] = field.validation?.message
           ? resolveText(field.validation.message)
           : uiM(issue.key, issue.params)
+        continue
       }
+      const policyIssue = field.type === 'password' && passwordPolicy && typeof value === 'string' && value.length
+        ? passwordPolicyError(value, passwordPolicy)
+        : ''
+      const message = policyIssue || field.validation?.validate?.(value, formData)
+      if (message)
+        errors[field.id] = message
     }
     return errors
   })
@@ -129,14 +143,19 @@
   const isCompact = $derived(density === 'compact')
   const controlSize = $derived(isCompact ? 'xs' : 'sm')
   const extraClass = $derived(isCompact ? 'border-t border-base-content/5 pt-3' : 'border-t border-base-content/5 pt-4')
-  const multiSelectWrapClass = $derived(isCompact ? 'flex flex-wrap gap-2 p-2.5 bg-base-200 rounded-lg max-h-48 overflow-y-auto' : 'flex flex-wrap gap-3 p-3 bg-base-200 rounded-lg max-h-48 overflow-y-auto')
-  const multiSelectLabelClass = $derived(isCompact ? 'inline-flex items-center gap-1.5 cursor-pointer' : 'inline-flex items-center gap-2 cursor-pointer')
   const multiSelectTextClass = $derived(isCompact ? 'text-xs text-base-content' : 'text-sm text-base-content')
-  const drawerFormClass = $derived(isCompact ? 'pb-16' : 'pb-20')
-  const drawerFooterClass = $derived(cn(
-    'hai-drawer-actions absolute bottom-0 left-0 right-0 bg-base-200 border-t border-base-content/10 flex justify-end gap-2',
-    isCompact ? 'p-3' : 'p-4',
-  ))
+  function fieldHint(field: CrudFieldDef) {
+    const hint = field.hint
+      ? resolveText(field.hint)
+      : ''
+    if (passwordPolicy && field.type === 'password') {
+      return [
+        hint,
+        passwordPolicyHint(passwordPolicy),
+      ].filter(Boolean).join(' · ')
+    }
+    return hint
+  }
 
   function handleClose() {
     open = false
@@ -163,13 +182,27 @@
     await onsubmit?.(data)
   }
 
-  function getInputType(fieldType: string): 'email' | 'url' | 'tel' | 'password' | 'number' | 'text' {
+  function inputText(field: CrudFieldDef, value: unknown) {
+    if (field.type !== 'datetime' || !value)
+      return String(value ?? '')
+    if (typeof value === 'string' && !value.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(value))
+      return value
+    const date = value instanceof Date
+      ? value
+      : new Date(String(value))
+    if (Number.isNaN(date.getTime()))
+      return ''
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  }
+
+  function getInputType(fieldType: string): 'email' | 'url' | 'tel' | 'password' | 'number' | 'datetime-local' | 'text' {
     switch (fieldType) {
       case 'email': return 'email'
       case 'url': return 'url'
       case 'tel': return 'tel'
       case 'password': return 'password'
       case 'number': return 'number'
+      case 'datetime': return 'datetime-local'
       default: return 'text'
     }
   }
@@ -207,7 +240,7 @@
 </script>
 
 {#snippet formFields()}
-  <FormLayout {columns} {labelPosition} {labelWidth} class={isCompact ? '[--hai-form-gap:0.75rem]' : ''}>
+  <FormLayout {errorDisplay} {columns} {labelPosition} {labelWidth} class={isCompact ? '[--hai-form-gap:1rem]' : '[--hai-form-gap:1.125rem]'}>
     {#each sortedFields as field (field.id)}
       {@const isReadonly = field.readonly && mode === 'edit'}
       {@const isRequired = field.validation?.required}
@@ -221,6 +254,7 @@
         label={resolveText(field.label)}
         required={isRequired}
         error={fieldErrors[field.id]}
+        hint={fieldHint(field)}
         colSpan={field.colSpan ?? ([
           'textarea',
           'multi-select',
@@ -256,7 +290,11 @@
             value={String(fieldValue ?? '')}
             disabled={submitting || isReadonly}
             options={[
-              { value: '', label: placeholder || uiM('crud_filter_all') },
+              ...(isRequired
+                ? []
+                : [
+                  { value: '', label: placeholder || uiM('crud_filter_all') },
+                ]),
               ...opts.map(opt => ({
                 value: String(opt.value),
                 label: opt.label,
@@ -268,11 +306,12 @@
         {:else if field.type === 'multi-select'}
           {@const opts = resolveOptions(field.options)}
           {@const selectedValues = ((fieldValue ?? []) as Array<string | number | boolean>).map(String)}
-          <div id={controlId} role='group' tabindex='-1' aria-label={resolveText(field.label)} class={multiSelectWrapClass} data-form-wide>
+          <div id={controlId} role='group' tabindex='-1' aria-label={resolveText(field.label)} class='hai-crud-options' data-form-wide>
             {#each opts as opt (String(opt.value))}
-              <div class={multiSelectLabelClass}>
+              <div class='flex min-w-0 items-center'>
                 <Checkbox
                   label={opt.label}
+                  class='size-4 shrink-0 rounded'
                   size={controlSize}
                   checked={selectedValues.includes(String(opt.value))}
                   onchange={() => toggleMultiSelect(field.id, opt.value)}
@@ -300,7 +339,7 @@
             name={field.id}
             type={getInputType(field.type)}
             size={controlSize}
-            value={String(fieldValue ?? '')}
+            value={inputText(field, fieldValue)}
             {placeholder}
             disabled={submitting || isReadonly}
             required={isRequired}
@@ -334,10 +373,10 @@
 {/snippet}
 
 {#snippet footerActions()}
-  <Button variant='ghost' size='sm' onclick={handleClose} disabled={submitting}>
+  <Button variant='outline' class='min-h-9 min-w-18 border-base-content/15 shadow-none' size='sm' onclick={handleClose} disabled={submitting}>
     {uiM('crud_cancel')}
   </Button>
-  <Button variant='primary' size='sm' type='submit' form={panelId} submitHint disabled={submitting}>
+  <Button variant='primary' class='min-h-9 min-w-18 shadow-none' size='sm' type='submit' form={panelId} submitHint disabled={submitting}>
     {#if submitting}
       <span class='loading loading-spinner loading-xs mr-2'></span>
     {/if}
@@ -351,8 +390,9 @@
   <Modal
     {...dataAttributes}
     bind:open
-    class={className}
+    class='hai-crud-editor {className}'
     {title}
+    bodyClass='hai-crud-editor-body'
     size={modalSize}
     width={modalWidth}
     height={modalHeight}
@@ -374,7 +414,7 @@
     {...dataAttributes}
     bind:open
     {title}
-    class={className}
+    class='hai-crud-editor {className}'
     position='right'
     {size}
     width={drawerWidth}
@@ -385,13 +425,99 @@
     closeOnEscape={!submitting}
     showClose={!submitting}
   >
-    <form id={panelId} bind:this={formElement} novalidate onsubmit={handleSubmit} onfocusout={handleFieldBlur} class={drawerFormClass}>
+    <form id={panelId} bind:this={formElement} novalidate onsubmit={handleSubmit} onfocusout={handleFieldBlur}>
       {@render formFields()}
     </form>
 
-    <!-- 底部操作栏 -->
-    <div class={drawerFooterClass}>
+    {#snippet footer()}
       {@render footerActions()}
-    </div>
+    {/snippet}
   </Drawer>
 {/if}
+
+<style>
+  /* 弹窗和抽屉共用侧边距、分隔线和操作区高度。仅调整 CRUD 表单。 */
+  :global(.hai-crud-editor) {
+    --crud-gutter: clamp(1rem, 4vw, 1.5rem);
+    --crud-rule: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    --hai-modal-radius: .75rem;
+    background-color: var(--color-base-100);
+  }
+
+  :global(.hai-crud-editor.hai-drawer-panel[data-safe-area='true']) {
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  }
+
+  :global(.hai-crud-editor > :is(.hai-modal__header, .hai-drawer-header)) {
+    margin: 0;
+    align-items: center;
+    padding: .875rem var(--crud-gutter);
+    border-bottom: 1px solid var(--crud-rule);
+    box-shadow: none;
+  }
+
+  :global(.hai-crud-editor > .hai-modal__header .hai-modal__close) {
+    width: 2rem;
+    height: 2rem;
+    color: var(--color-base-content);
+    background: transparent;
+  }
+  :global(.hai-crud-editor > .hai-modal__header .hai-modal__close:hover) {
+    background: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    transform: none;
+  }
+  :global(.hai-crud-editor > .hai-modal__header .hai-modal__close-icon) { width: 1.25rem; height: 1.25rem; }
+  @media (pointer: coarse) {
+    :global(.hai-crud-editor > .hai-modal__header .hai-modal__close) {
+      width: var(--hai-touch-target-min, 44px);
+      height: var(--hai-touch-target-min, 44px);
+    }
+  }
+
+  :global(.hai-crud-editor > :is(.hai-modal__header, .hai-drawer-header) h3) {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  :global(.hai-crud-editor > :is(.hai-crud-editor-body, .hai-drawer-body)) {
+    margin: 0;
+    padding: 1.25rem var(--crud-gutter);
+    scroll-padding-block: 1rem;
+  }
+
+  :global(.hai-crud-editor > :is(.hai-modal__footer, .hai-drawer-actions)) {
+    margin: 0;
+    padding: .875rem var(--crud-gutter);
+    border-top: 1px solid var(--crud-rule);
+    box-shadow: none;
+    background: transparent;
+  }
+
+  :global(.hai-crud-editor > .hai-modal__footer > div) { gap: .5rem; flex-wrap: wrap; }
+
+  .hai-crud-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    max-height: 12rem;
+    overflow-y: auto;
+    gap: .25rem .875rem;
+    padding-block: .125rem;
+  }
+  .hai-crud-options :global(label) {
+    font-size: .8125rem;
+    color: var(--color-base-content);
+    min-height: 1.75rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .hai-crud-options :global(label) { min-height: var(--hai-touch-target-min, 44px); }
+  }
+  @media (max-height: 30rem) {
+    :global(.hai-crud-editor > :is(.hai-modal__header, .hai-drawer-header, .hai-modal__footer, .hai-drawer-actions)) {
+      padding-block: .5rem;
+    }
+  }
+</style>

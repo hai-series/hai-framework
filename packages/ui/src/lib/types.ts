@@ -35,6 +35,58 @@ export interface DataAttributes {
 export type { ChartDataItem, ChartPreset, ChartProps, ChartSeries, ChartSize, ChartType } from './components/scenes/charts/chart-types.js'
 
 /**
+ * 工具栏及 CRUD 筛选控件使用的字段描述。
+ *
+ * @example
+ * ```ts
+ * import type { FilterFieldDef } from '@h-ai/ui'
+ * const field: FilterFieldDef = { id: 'status', label: '状态', type: 'select', filterMultiple: true }
+ * ```
+ */
+export interface FilterFieldDef {
+  id: string
+  label: string | (() => string)
+  type: string
+  /** 可搜索的多选筛选，开启后 filterValues 中对应字段为选项值数组。 */
+  filterMultiple?: boolean
+  placeholder?: string | (() => string)
+  startKey?: string
+  endKey?: string
+  min?: number
+  max?: number
+  step?: number
+  options?: Array<{ label: string, value: string | number | boolean }> | (() => Array<{ label: string, value: string | number | boolean }>)
+}
+
+/**
+ * 自定义一个字段的筛选输入。框架负责标签和提交，未定制的字段可渲染 defaultControl。
+ *
+ * @example
+ * ```ts
+ * import type { FilterControlContext } from '@h-ai/ui'
+ * function selectTeam({ setValue }: FilterControlContext) {
+ *   setValue(['design', 'dev'])
+ * }
+ * ```
+ */
+export interface FilterControlContext {
+  /** 当前字段定义。 */
+  field: FilterFieldDef
+  /** 用在自定义控件上的 id，使外层标签能聚焦该控件。 */
+  controlId: string
+  /** 当前字段的草稿值，清空后为 undefined。 */
+  value: unknown
+  /** 当前所有筛选草稿，供联动筛选读取。 */
+  values: Readonly<Record<string, unknown>>
+  /** 更新当前草稿，不触发查询。 */
+  setValue: (value: unknown) => void
+  /** 一次更新多个草稿，例如日期范围的起止值。 */
+  setValues: (changes: Record<string, unknown>) => void
+  /** 渲染该字段的内置输入控件。 */
+  defaultControl: Snippet
+}
+
+/**
  * 基础变体类型
  *
  * @example
@@ -1751,6 +1803,8 @@ export interface TreeNode {
   label: string
   /** 参与搜索的辅助说明。 */
   description?: string
+  /** 内容图标的 CSS 类，或接收选中、展开状态的装饰性片段。 */
+  icon?: string | Snippet<[boolean, boolean]>
   /** 下级目录。 */
   children?: TreeNode[]
 }
