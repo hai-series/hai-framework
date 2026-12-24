@@ -39,6 +39,7 @@ async function initialize(acpPolicy?: ACPPlatformPolicy, storeProvider?: ReturnT
           capabilities: [...environment.capabilities],
         })
       : core.err('fixture:not-found', 'fixture'),
+    eventMode: () => 'internal',
     register: () => core.ok(() => {}),
     registerWarmPool: () => core.ok(() => {}),
     getWithInput: unavailable,
@@ -49,7 +50,9 @@ async function initialize(acpPolicy?: ACPPlatformPolicy, storeProvider?: ReturnT
     get: unavailable,
     events: unavailable,
     stats: unavailable,
+    eventStatus: unavailable,
     eventsPage: unavailable,
+    retryDelivery: unavailable,
     cancel: unavailable,
     reconcileUnknown: unavailable,
   }

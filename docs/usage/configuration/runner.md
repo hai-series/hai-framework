@@ -106,9 +106,19 @@ executor: true
 
 | 路径 | 类型与取值 | 默认值或必填条件 | 用途 |
 | --- | --- | --- | --- |
+| `eventStorage.mode` | `internal` / `external` | `internal` | `eventStorage.mode` 默认 `internal`。外置事件需要在 API 和 Worker 同时注入 `eventSink`。 `HAI_RUNNER_EVENTSTORAGE_MODE` · [事件交付与恢复](../function/runner.md#event-delivery) |
 | `maxEventBytes` | 整数，1–524288 | `524288` | 单条事件的 UTF-8 JSON 字节数。超限返回 `EVENT_LIMIT`，可改发摘要和引用。 |
 | `maxEvents` | 整数，1–100000 | `10000` | 每次执行可写入的事件数。事件还受单次写入和累计字节限制 |
 | `retentionMs` | 整数，3600000–31536000000 毫秒 | `604800000`（7 天） | 由执行节点清理已结算任务、事件及附加幂等键。未核验的 `unknown` 继续保留 |
+
+```yaml schema=@h-ai/runner:RunnerConfigSchema
+nodeId: reports-api
+executor: false
+eventStorage:
+  mode: external
+```
+
+`eventStorage.mode` 默认 `internal`。外置事件需要在 API 和 Worker 同时注入 `eventSink`。 [runner.init(config, { eventSink })](../function/runner.md#event-delivery)
 
 `retentionMs` 只控制 `auto` 执行的保留期。需要自行决定清理时间时，在 `runner.submit` 传入 `retentionMode`，并安排[手动清理](../function/runner.md#stored-inputs)。
 

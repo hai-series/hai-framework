@@ -2181,6 +2181,7 @@ const event = ai.AgentEvent.message(message)
 | `managed.close()` | 管理セッションを終了 | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 受理済みターンの受領情報を復元 | `sessionId: string, idempotencyKey: string`。元のセッションと、送信時に使った冪等キーを指定します。 | `HaiResult<{ taskId, status }\|null>`。実行記録が見つからない場合は `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
 | `scoped.tasks.get(id)` | 状態と所有者を確認 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventStatus(id)` | 実行識別子と配信状態の取得 | `id: string` | `HaiResult<RunnerEventStatus>` | `await scoped.tasks.eventStatus(taskId)` |
 | `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | 再開してカーソルを確認 | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
 | `scoped.tasks.events(id, after?, limit?)` | イベントのみ取得 | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
 | `scoped.tasks.cancel(id)` | 取消を要求 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
@@ -2268,6 +2269,12 @@ submit は再読込可能な受付情報、run は今回の結果を待ちます
 <a id="acp-live-text"></a>
 
 #### 管理セッションのリアルタイム本文
+
+<a id="acp-event-storage"></a>
+
+管理 ACP は [Runner のイベント配信](runner.ja.md#event-delivery) を使用します。`external` では本文、思考、計画、ツール、対話通知、成果物参照を同じ順序で配信し、本文は `eventSink` に送り `acpPolicy.publishText` を呼びません。`ready`、セッション、権限、非公開回答、成果物本体、最終結果はフレームワークが管理します。認可した管理タスクの受領記録から `taskId` を取得します。業務ジョブ ID や共有 Worker のスコープだけで利用者を認可しないでください。
+
+`scoped.tasks.eventStatus(taskId)` は `HaiResult<RunnerEventStatus>` を返します。`read` があれば `tasks.events/eventsPage`、`session.stream`、`onEvent` を利用できます。表示用データのみを保存する場合、これらは `ACP_UNSUPPORTED` またはストリームエラーになります。`session.submit`、ホストのカーソル、`tasks.get` を使用し、`eventStatus` の `executionToken` と `tasks.get` の `owner.generation` を `session.steer` に渡します。配信失敗は `ACP_DELIVERY_UNAVAILABLE` です。回答は `approvals.respond` または `elicitations.respond` で行います。再接続時に期限とタスクの終了状態を確認し、解決通知が届く前でも期限切れやキャンセル済みの操作を無効にします。
 
 `ai.init(config, { runner, acpPolicy })` の `acpPolicy.publishText(fragment, signal)` で、専用コールバックに本文を受け取れます。`fragment` には `executionId`、`generation`、`1` から始まる `sequence`、本文の `text` が含まれます。追加に成功したら `true` を返します。`false` や例外が返ると現在のターンのリアルタイム配信を終了します。ハンドラーによる最終出力の生成は Runner の実行制限内で続きます。キャンセル時や終了時は `signal` に応答します。
 
@@ -2378,7 +2385,7 @@ export async function decline(scope: RunnerScope, id: string) {
 
 #### 実行中に指示を追加する
 
-tasks.get から owner.generation、tasks.eventsPage から executionToken を取得し、`session.steer({ taskId, generation, executionToken, commandId, text })` を呼びます。同じコマンドを再送して配信状態を確認します。内容が違うと競合します。返された taskId で制御タスクを追跡します。コマンドは Runner の保持期間に従います。検索索引は 7 日後に Runner から実行が削除されたことを確認してから消去します。
+tasks.get から owner.generation、tasks.eventStatus から executionToken を取得し、`session.steer({ taskId, generation, executionToken, commandId, text })` を呼びます。同じコマンドを再送して配信状態を確認します。内容が違うと競合します。返された taskId で制御タスクを追跡します。コマンドは Runner の保持期間に従います。検索索引は 7 日後に Runner から実行が削除されたことを確認してから消去します。
 
 ネイティブの steer を持つアダプターは配信確認後のみ true を返します。空き制御枠が必要で、`pending_worker_ack` から `injected_native` になります。未対応なら `queued_next_turn` として元の処理の成功後に続行します。取消や通信断の際は続行しません。単一ターンでは予約できません。
 

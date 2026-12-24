@@ -38,6 +38,8 @@ Shutdown stops new work first. If cleanup fails, `ai.close()` rejects. Call it a
 | Expose registered tools     | `ai.tools.adapt`        | [Usage](../../docs/usage/function/ai.en.md#model-tools) |
 | Resume a scoped session     | `ai.acp.scoped`         | [Usage](../../docs/usage/function/ai.en.md#acp)         |
 
+[Managed ACP event delivery and replay](../../docs/usage/function/ai.en.md#acp-event-storage)
+
 [MCP](../../docs/usage/function/ai.en.md#mcp) · [A2A](../../docs/usage/function/ai.en.md#a2a) · [ACP](../../docs/usage/function/ai.en.md#acp-resume) · [Audio](../../docs/usage/function/ai.en.md#audio) · [Image](../../docs/usage/function/ai.en.md#images)
 
 [All APIs, parameters and examples](../../docs/usage/function/ai.en.md#api-reference)

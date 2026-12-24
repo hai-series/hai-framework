@@ -2382,6 +2382,7 @@ Task 与事件一次 CAS 持久化，任意节点可订阅；相同 message ID/�
 | `managed.close()` | 关闭受管会话 | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | 核对原轮次的受理回执 | `sessionId: string, idempotencyKey: string`。传原会话和当时提交使用的幂等键 | `HaiResult<{ taskId, status }\|null>`，无记录时返回 `null` | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
 | `scoped.tasks.get(id)` | 核对状态和执行归属 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventStatus(id)` | 查询执行标识和交付状态 | `id: string` | `HaiResult<RunnerEventStatus>` | `await scoped.tasks.eventStatus(taskId)` |
 | `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | 断线续读并检查游标 | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
 | `scoped.tasks.events(id, after?, limit?)` | 仅读事件 | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
 | `scoped.tasks.cancel(id)` | 请求取消 | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
@@ -2566,6 +2567,12 @@ async function continueWork(identity: RunnerScope) {
 
 #### 受管会话的实时正文
 
+<a id="acp-event-storage"></a>
+
+受管 ACP 使用 [Runner 事件交付](runner.md#event-delivery)。`external` 下，对外正文、思考、计划、工具进度、交互通知和制品引用共用一条源事件流，正文优先走 `eventSink`，跳过 `acpPolicy.publishText`。内部 `ready`、会话、授权、私密回答、制品实体和最终结果仍由框架管理。使用已授权的任务回执关联会话，不能用业务作业编号替代 `taskId`。共享 Worker 的作用域不能代替用户鉴权。
+
+`scoped.tasks.eventStatus(taskId)` 返回 `HaiResult<RunnerEventStatus>`。有 `read` 时沿用 `tasks.events/eventsPage`、`session.stream` 和 `onEvent`。仅存产品投影时这些入口返回 `ACP_UNSUPPORTED` 或在流中报错。改用 `session.submit`、宿主游标和 `tasks.get`，以 `eventStatus` 的 `executionToken` 和 `tasks.get` 的 `owner.generation` 调用 `session.steer`。交付失败对应 `ACP_DELIVERY_UNAVAILABLE`。宿主确认保存通知后，用户仍须通过 `approvals.respond` 或 `elicitations.respond` 回复。重连时检查截止时间和任务终态，撤销过期或已取消的操作，即使尚未收到解决通知。
+
 在 `ai.init(config, { runner, acpPolicy })` 中可提供 `acpPolicy.publishText(fragment, signal)`。`fragment` 包含 `executionId`、`generation`、从 `1` 开始的 `sequence` 和 `text`。回调成功追加后返回 `true`。返回 `false` 或抛错时，本轮停止向实时通道发布，处理器仍按 Runner 的执行预算生成最终输出。应用关闭连接或收到取消时应响应 `signal`。
 
 省略回调时，本轮正文出现在 Runner 的文本事件中。提供回调后，计划、工具、审批等控制事件继续写入 Runner，正文由宿主读取自己的短期存储。先用 [Cache 回放示例](cache.md#redis-replay) 验证序号和裁剪，再按 [Agent 工作区的恢复流程](../development/ai-acp.md#resume-response-text) 接到页面。
@@ -2677,7 +2684,7 @@ export async function decline(scope: RunnerScope, id: string) {
 
 #### 给运行中的会话追加指令
 
-从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
+从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventStatus(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
 
 有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。
 

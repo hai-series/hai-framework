@@ -80,7 +80,7 @@ export interface ACPPlatformPolicy {
   allowTools?: (scope: RunnerScope, agentId: string, toolIds: readonly string[]) => boolean | Promise<boolean>
   /** 创建应用控制的 HTTP MCP 入口。传入 Worker 生命周期，返回 signal 通知绑定到期或撤销。 */
   bindTools?: (scope: RunnerScope, sessionId: string, toolIds: readonly string[], signal: AbortSignal) => Promise<{ servers: McpServer[], revoke: () => void | Promise<void>, signal?: AbortSignal }>
-  /** 可选的实时正文出口。配置后正文片段不再写 Runner 事件表，失败只影响当前轮次的实时展示。 */
+  /** 内置事件模式下可选的实时正文出口。外置时正文只走 Runner 宿主交付。内置模式配置后正文片段不再写 Runner 事件表，失败只影响当前轮次的实时展示。 */
   publishText?: (input: {
     executionId: string
     generation: string
@@ -245,7 +245,7 @@ export type ACPTurnOptions = ACPRunObserver & Pick<ACPPlatformRequest, 'context'
 export type ACPSubmitTurn = z.input<typeof submitTurnSchema>
 
 /**
- * 追加到指定执行的一条指令。执行标识来自 eventsPage，代次来自 tasks.get 的 owner。
+ * 追加到指定执行的一条指令。执行标识来自 tasks.eventStatus 或 eventsPage，代次来自 tasks.get 的 owner。
  * @example
  * ```ts
  * import type { ACPSteerCommand } from '@h-ai/ai'
@@ -355,6 +355,10 @@ function object(value: RunnerJson) {
 function unwrap<T>(result: HaiResult<T>): T {
   if (result.success)
     return result.data
+  if (result.error.code === 'hai:runner:029')
+    throw new ACPFailure('unsupported', { parameter: 'events' })
+  if (result.error.code === 'hai:runner:030')
+    throw new ACPFailure('delivery')
   const category = String(result.error.code).split(':').at(-1)
   throw new ACPFailure(category === '022'
     ? 'conflict'
@@ -1143,6 +1147,9 @@ export function createACPPlatform(deps: {
         approvalId,
         sessionId,
         summary: authorized.summary,
+        ...(context.externalEvents && {
+          toolCallId: request.toolCall.toolCallId.slice(0, 200),
+        }),
         deadline,
       }))
       let interval = initialPollMs
@@ -1185,7 +1192,9 @@ export function createACPPlatform(deps: {
       await releaseInteraction(approvalId)
       if (context.signal.aborted)
         status = 'cancelled'
-      await context.emit({ type: 'approval-resolved', approvalId, status })
+      const resolved = await context.emit({ type: 'approval-resolved', approvalId, status })
+      if (context.externalEvents && !context.signal.aborted)
+        unwrap(resolved)
     }
   }
 
@@ -1335,7 +1344,7 @@ export function createACPPlatform(deps: {
         throw new ACPFailure('missing')
       const { agent } = await plan(state.scope, state.request)
       const adapter = deps.adapters[agent.adapter]
-      const original = unwrap(await getRunner().eventsPage(context.scope, target.taskId, 0, 1, target.executionToken))
+      const original = unwrap(await getRunner().eventStatus(context.scope, target.taskId))
       if (original.executionToken !== target.executionToken)
         throw new ACPFailure('conflict')
       if (command.native) {
@@ -1364,7 +1373,7 @@ export function createACPPlatform(deps: {
         if (task.owner?.generation !== target.generation || (task.status !== 'running' && task.status !== 'succeeded'))
           throw new ACPFailure('closed')
         if (task.status === 'succeeded' && !worker.busy.has(id)) {
-          const latest = unwrap(await getRunner().eventsPage(context.scope, target.taskId, 0, 1, target.executionToken))
+          const latest = unwrap(await getRunner().eventStatus(context.scope, target.taskId))
           if (latest.executionToken !== target.executionToken || latest.state !== 'succeeded')
             throw new ACPFailure('conflict')
           if (!worker.busy.has(id))
@@ -1609,7 +1618,7 @@ export function createACPPlatform(deps: {
     let replayAvailable = true
     let replayPending = ''
     let replayWriting: Promise<void> | undefined
-    const publishText = policy?.publishText
+    const publishText = context.externalEvents ? undefined : policy?.publishText
     function reserveDisplay(event: RunnerJson) {
       const bytes = Buffer.byteLength(JSON.stringify(event))
       if (interactionBytes + bytes > 2 * 1024 * 1024)
@@ -1828,6 +1837,10 @@ export function createACPPlatform(deps: {
         name: explicit.name ?? fromEvent?.name,
         title: explicit.title ?? fromEvent?.title,
         rawInput: explicit.rawInput ?? fromEvent?.rawInput,
+      }
+      if (context.externalEvents) {
+        flush()
+        return writes.then(() => decidePermission(binding, id, permissionContext, { ...request, toolCall }, { ...resolved, effective }))
       }
       return decidePermission(binding, id, permissionContext, { ...request, toolCall }, { ...resolved, effective })
     })
@@ -2144,6 +2157,9 @@ export function createACPPlatform(deps: {
       }
     }
     async function submit(state: SessionBinding, id: string, op: string, input?: RunnerJson, key?: string, observer?: ACPTurnOptions) {
+      // 只保存产品投影时先拒绝依赖源回读的调用，不能提交成功后才向调用方报告能力缺失。
+      if (observer?.onEvent && getRunner().eventMode(controlKind) === 'projection')
+        throw new ACPFailure('unsupported', { parameter: 'onEvent' })
       const accepted = await enqueue(state, id, op, input, key, observer)
       try {
         observer?.onEvent?.({ type: 'accepted', taskId: accepted.taskId, sessionId: id })
@@ -2241,7 +2257,7 @@ export function createACPPlatform(deps: {
           const previous = unwrap(await service.find(state.workerScope, controlKind, key))
           if (!previous) {
             const task = unwrap(await service.get(state.workerScope, target.taskId))
-            const page = unwrap(await service.eventsPage(state.workerScope, target.taskId, 0, 1))
+            const page = unwrap(await service.eventStatus(state.workerScope, target.taskId))
             if (state.closed || task.status !== 'running' || page.state !== 'running' || task.owner?.generation !== target.generation || page.executionToken !== target.executionToken)
               throw new ACPFailure('conflict')
           }
@@ -2500,6 +2516,8 @@ export function createACPPlatform(deps: {
         }),
         /** 按任务 ID 查询当前主体已提交的执行状态。 */
         get: (id: string) => protectedCall(async () => unwrap(await getRunner().get(await receipt(id), id))),
+        /** 核对本轮执行实例和交付进度。只保存产品投影时仍可用于 steer。 */
+        eventStatus: (id: string) => protectedCall(async () => unwrap(await getRunner().eventStatus(await receipt(id), id))),
         /** 在任务归属校验后读取事件范围和可跨节点使用的执行标识。 */
         eventsPage: (id: string, after?: number, limit?: number, executionToken?: string) =>
           protectedCall(async () => unwrap(await getRunner().eventsPage(await receipt(id), id, after, limit, executionToken))),
@@ -2576,6 +2594,8 @@ export function createACPPlatform(deps: {
        */
       run: (raw: ACPRunRequest, observer?: ACPRunObserver) => protectedCall(async () => {
         const { prompt, idempotencyKey, ...request } = platformRunSchema.parse(raw)
+        if (observer?.onEvent && getRunner().eventMode(controlKind) === 'projection')
+          throw new ACPFailure('unsupported', { parameter: 'onEvent' })
         if (observer?.signal?.aborted)
           throw new ACPFailure('cancelled')
         const subject = scope()
@@ -2633,8 +2653,8 @@ export function createACPPlatform(deps: {
           localWorkers.delete(context.id)
           owned.delete(context.id)
         })
-      })))
-      unregister.push(unwrap(runner.register(controlKind, control)))
+      }, { events: 'internal' })))
+      unregister.push(unwrap(runner.register(controlKind, control, { events: 'external' })))
       if (runner.isExecutor) {
         const maintainPersistence = createACPMaintenance(runner, { bindings, intents, receipts })
         maintenanceTimer = setInterval(() => {

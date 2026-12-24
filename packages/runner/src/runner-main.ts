@@ -2,10 +2,10 @@ import type { HaiResult } from '@h-ai/core'
 import type { RunnerConfig, RunnerConfigInput } from './runner-config.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerStore } from './runner-store.js'
-import type { RunnerFunctions, RunnerOwner } from './runner-types.js'
+import type { RunnerEventSink, RunnerFunctions, RunnerOwner } from './runner-types.js'
 import { randomUUID } from 'node:crypto'
 import { core } from '@h-ai/core'
-import { RunnerConfigSchema } from './runner-config.js'
+import { RunnerConfigSchema, runnerKind } from './runner-config.js'
 import { createRunnerExecution, invalidRunnerInput } from './runner-execution.js'
 import { runnerM } from './runner-i18n.js'
 import { admitNestedPodman } from './runner-podman.js'
@@ -50,12 +50,17 @@ export function createRunner(): RunnerFunctions {
    * 配置校验失败返回 INVALID；数据库不可用由 readyStore 返回 UNAVAILABLE。
    * 每次成功初始化生成新的 owner 代次，用于区分同一 nodeId 的多次进程启动。
    */
-  async function init(input: RunnerConfigInput): Promise<HaiResult<void>> {
+  async function init(input: RunnerConfigInput, options?: { eventSink?: RunnerEventSink }): Promise<HaiResult<void>> {
     if (initializing || config || closing)
       return core.err(HaiRunnerError.ALREADY_INITIALIZED, runnerM('runner_alreadyInitialized'))
     const parsed = RunnerConfigSchema.safeParse(input)
-    if (!parsed.success)
+    const sink = options?.eventSink
+    if (!parsed.success || (parsed.data.eventStorage.mode === 'external' && !sink)
+      || (sink !== undefined && (!sink || !runnerKind.safeParse(sink.id).success || typeof sink.publish !== 'function'
+        || (sink.read !== undefined && typeof sink.read !== 'function') || (sink.kinds !== undefined
+          && (!Array.isArray(sink.kinds) || !sink.kinds.every(kind => runnerKind.safeParse(kind).success)))))) {
       return invalidRunnerInput()
+    }
     initializing = true
     try {
       const ready = await readyStore()
@@ -69,7 +74,7 @@ export function createRunner(): RunnerFunctions {
       config = parsed.data
       store = makeStore(config, owner, podmanAdmission, config.executor
         ? await readRunnerProcess()
-        : undefined)
+        : undefined, sink)
       if (config.executor) {
         const published = await store.publishNode(false)
         if (!published.success) {

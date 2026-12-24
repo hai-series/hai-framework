@@ -22,6 +22,8 @@ At startup, use `runner.init(options)` to decide whether this node executes task
 
 See the [configuration reference](../../docs/usage/configuration/runner.en.md) for configuration entry points, defaults, accepted values and when changes take effect.
 
+`eventStorage.mode` defaults to `internal`. Inject `eventSink` on API and Worker nodes for external events. [Delivery and recovery](../../docs/usage/function/runner.en.md#event-delivery)
+
 `maxEventBytes` (512 KiB) UTF-8 JSON bytes per event. On `EVENT_LIMIT`, send a summary and reference.
 
 ## Features

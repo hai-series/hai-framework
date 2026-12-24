@@ -198,9 +198,9 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | --- | --- | --- | --- | --- |
 | `runner.create()` | 在同一进程再建一个生命周期独立的实例，例如把 API 角色和执行角色分开管理 | 无参数。与默认的 `runner` 共用本进程已初始化的 RelDB | `RunnerFunctions`，仍需调用 `init` | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | 校验宿主读取的配置 | 从 YAML 或程序取得的配置对象 | Zod 校验结果。成功的 `data` 含默认值，失败的 `error.issues` 指向字段 | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
-| `runner.init(config)` | 初始化持久表和任务节点 | `config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
+| `runner.init(config, options?)` | 初始化持久表和任务节点 | `config: RunnerConfigInput`。`nodeId` 必填，`executor` 默认为 `true`。完整字段见[配置清单](../configuration/runner.md#configuration-fields) | `Promise<HaiResult<void>>`。配置、数据库或重复启动错误时中止启动 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | 确定本实例是否正在承担执行角色 | 只读属性 | `boolean`。未初始化、关闭中或仅提交时为 `false` | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 的节点调用会成功但不会生效，返回的注销函数什么也不做 | `runner.register('report.v1', async input => input)` |
+| `runner.register(kind, handler, options?)` | 绑定一种任务与可信处理器 | `kind` 为 1–100 字符的任务类型。`handler(input, context)` 校验输入并异步返回 JSON | `HaiResult<() => void>`。同一实例重复登记同一类型返回 `CONFLICT`，每个实例最多登记 100 个类型。`executor: false` 节点不执行处理器。显式传入 `options.events` 时仍登记路由。 | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | 停止领取，取消本节点正在运行的任务并等待清理 | 无参数。关闭期限由 `closeTimeoutMs` 控制 | `Promise<HaiResult<void>>`。重试暂时性终态写入失败。期限内无法确认本地清理或待写终态时返回 `CLEANUP_UNCONFIRMED`。保留数据库连接以重试关闭或核验 `unknown` 任务 | `await runner.close()` |
 
 本地执行已排空后，注销节点心跳失败会记录 `nodeId`、错误码和追踪编号。旧心跳到期后自然失效。资源清理仍未确认时，继续按 `CLEANUP_UNCONFIRMED` 处理。
@@ -217,6 +217,7 @@ Runner 的能力按下面 8 项来查。每项先说明解决什么问题、什�
 | `context.owner` | `{ nodeId, generation }`，当前执行节点和它的启动代次。节点重启后 `generation` 会变 |
 | `context.parentId` | 只有控制子任务才有，值是父任务的执行编号 |
 | `context.locale` | 首次提交保存的语言标签。提交时没给就是 `undefined`，由宿主决定用哪种默认语言 |
+| `context.externalEvents` | 本次执行的对外事件交给宿主时为 `true`。 |
 | `context.maxResultBytes` | 返回值允许的 JSON 字节数，当前为 512 KiB（524288 字节）。超出时任务以 `handler-failed` 结束 |
 | `context.signal` | 取消、超期或失租时触发的中止信号。耗时查询和 I/O 应响应它 |
 
@@ -430,6 +431,42 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 
 接到 Web API 时，可以把这两个命令映射到 `POST /reports` 和 `GET /reports/{id}`。创建接口从已认证身份取得 `scope`，将请求中的报表月份放入 `input`，成功提交后返回 HTTP 202 和 `{ id, status }`。查询接口从当前认证身份重新取得 `scope`，用路径中的 `id` 查询状态和事件。执行端沿用同样的常驻脚本，通过 PostgreSQL 领取任务。
 
+<a id="event-delivery"></a>
+
+### 把对外事件交给宿主保存
+
+默认 `internal` 只写 `hai_runner_events`。采用 `external` 前先升级全部节点，初始化共享 RelDB。API 与 Worker 使用相同的 `RunnerEventSink.id`、`kinds` 和回读能力。`id` 标识一个持久目标和协议版本，使用 1–100 个字母、数字、下划线、点或连字符。端口由可信服务注入。下面的 `archive` 由应用实现，进程关闭时调用 `runner.close()`。
+
+```ts
+import type { RunnerEventSink } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEventSink, 'publish' | 'read'>) {
+  const eventSink: RunnerEventSink = {
+    id: 'reports.v1',
+    kinds: ['report.v1'],
+    publish: (event, signal) => archive.publish(event, signal),
+    read: archive.read?.bind(archive),
+  }
+  const started = await runner.init({ nodeId, executor, eventStorage: { mode: 'external' } }, { eventSink })
+  if (!started.success || !executor)
+    return started
+  const registered = runner.register('report.v1', async (_, context) => {
+    const sent = await context.emit({ type: 'progress', step: 1 })
+    return { recorded: sent.success }
+  })
+  if (!registered.success)
+    await runner.close()
+  return registered
+}
+```
+
+- **选择范围**　`kinds` 列出允许外置的自注册作业。也可在两端用 `runner.register(kind, handler, { events: 'external' })` 或 `{ events: 'internal' }` 覆盖列表。`runner.eventMode(kind)` 显示新提交的路由。`context.externalEvents` 对应当前执行，`context.emit(data, { internal: true })` 只写内部记录，不占外置源序号。`type` 仅用于展示，禁止据此授权。外置目标在受理时固定，执行端不兼容时失败原因是 `event-storage`。滚动切回默认时继续注入原端口、保留作业声明和回读能力，直到旧记录过期。
+- **持久确认**　`publish(event, signal)` 接收 `RunnerDelivery`，含 `scope`、`kind`、`executionId`、`executionToken`、`generation`、`sequence`、`type`、`createdAt` 和 `data`。每次执行从 1 开始。宿主校验主体和代次，用执行实例与源序号做唯一键，在同一事务写入去重凭据及产品投影。核实相同内容已提交后返回 `committed`，暂不可用返回 `retry`，相同键内容不符返回 `conflict`。允许重复投递，产品序号独立。仅向端口发送已授权的数据，宿主承担保留、删除和访问控制。
+- **读取**　`read(request, signal)` 限定相同主体、任务和执行实例，按 `after < sequence <= through` 连续返回 `{ items, minRetainedSequence }`，最多 `limit` 条。`through` 为已确认位置，全部过期时最小保留序号为该值加一。`eventsPage` 校验归属和缺号，游标过期时重建快照。仅存产品投影时省略 `read`，模式为 `projection`，`events/eventsPage` 明确报错，使用宿主游标。
+- **恢复**　`emit` 在事务内复验租约、父任务和限额，提交一个待发槽后在锁外投递。每次最多等 5 秒，前台约 60 秒，每执行最多排队 32 次发布。重试间隔从 100 毫秒增至 5 秒。Worker 重启只补交已受理事件。冲突或连续 64 次失败后暂停，待发槽阻止清理。`runner.eventStatus(scope, id)` 返回 `HaiResult<RunnerEventStatus>`，含 `mode`、`state`、`executionToken`、`latestSequence`、`pending` 和 `blocked`。核实宿主接纳记录后调用 `runner.retryDelivery(scope, id, executionToken)` 恢复该槽，返回 `HaiResult<void>`。交付恢复不会重跑作业或改变终态。
+- **成本**　检查 `runner.stats()` 的 `delivery.pending/bytes/blocked`，目标积压达到 `maxQueued` 时拒绝新外置作业。`eventBytes` 是累计预算，已确认的外置正文不占 Runner 事件行。评估时同时计入宿主存储和每条确认的等待时间。跨进程测试 `ai-acp-distributed.e2e.test.ts` 用同样的六条事件报告两端行数、JSON 字节数、用时和 30 秒离线后的恢复时间。
+
 <a id="tasks"></a>
 <a id="恢复任务读取事件和取消"></a>
 
@@ -480,7 +517,7 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 判断断线后能否续读 | 保存 executionToken 和最后序号。cursorExpired 时清空旧进度，从 0 重读。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 续读任务的持久事件 | 主体和执行编号。`after` 是默认 0 的非负安全整数，只读其后的事件。`limit` 默认为 100，范围 1–100 | `Promise<HaiResult<RunnerEvent[]>>`。成功的空页表示目前没有更多事件 | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | 持久记录取消请求 | 原主体和执行编号。可选参数 `executionToken` 来自授权时的读取，代次不符返回 `CONFLICT`。省略时取消该编号当前的执行 | `Promise<HaiResult<RunnerExecution>>`。排队中的直接变为 `cancelled`，运行中的通常先返回 `cancelling`；已结束的任务保持原状态，调用仍成功。取消父任务时，它的控制子任务也会停：排队中的变为 `cancelled`，运行中的转为 `cancelling`，原因记为 `parent-ended` | `await runner.cancel(scope, id)` |
-| `context.emit(data)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB (`maxEventBytes`)，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；单条超限返回 `EVENT_LIMIT`，失租或超期返回 `LEASE_LOST`，事件条数或累计载荷超限返回 `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
+| `context.emit(data, options?)` | 在处理器中写入进度事件 | `data: RunnerJson`。单条最多 512 KiB (`maxEventBytes`)，且受事件条数和单任务累计 16 MiB 持久载荷限制 | `Promise<HaiResult<void>>`。成功后可用 `events` 按序号读取；单条超限返回 `EVENT_LIMIT`，失租或超期返回 `LEASE_LOST`，事件条数或累计载荷超限返回 `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
 
 ##### 提交字段
 
@@ -801,7 +838,7 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 | 命令打印的文字、日志 | `child.stdout`、`child.stderr` | 流式读，命令运行中就能读 |
 | `/output` 里的一份普通文件 | `child.artifact(name, maxBytes)` | 启动时提供 `inputs`（空对象即可）才会分配 `/output`；必须在 `child.close()` 之前读，单文件上限 50 MiB |
 | `/workspace` 里的多个文件 | `child.snapshot(maxBytes)` | 启动时用 `workspace` 初始化工作区，镜像要有 Node.js；返回相对路径 → Base64 的映射，最多 512 个文件，单次上限为工作区预算（50 MiB 与临时空间的较小值）；跳过 `.git`、符号链接和特殊文件 |
-| 给前端的进度 | `context.emit(data)` | 写入持久事件，客户端断线后可按序号续读 |
+| 给前端的进度 | `context.emit(data, options?)` | 写入持久事件，客户端断线后可按序号续读 |
 
 `child.snapshot` 适合“程序改了一堆文件，我要把结果整体取回来”的场景：例如 agent 在一个项目副本里改完代码，抓取整个工作区再和原始快照比对，生成补丁。单个产物用 `artifact` 更直接；只要日志就用标准流。快照必须在容器还在运行时调用，容器关闭后就取不到了；预热池启动的容器不接受 `workspace`，因此不能用于快照。
 
@@ -1233,6 +1270,8 @@ i7-12700K，20 逻辑核，32 GB，Node 26.13.1，Docker PostgreSQL 16.15。独�
 | `UNAVAILABLE` | 依赖、执行引擎或持久存储不可用。排查原因后按原幂等键恢复 |
 | `CAPACITY` | 队列已满或请求资源超出允许上限 |
 | `LEASE_LOST` | 执行权失效或超过运行期限。检查任务状态；执行权失效时停止提交外部结果 |
+| `EVENT_REPLAY_UNSUPPORTED` (`hai:runner:029`) | 宿主只保存投影，使用产品游标续读。 |
+| `EVENT_DELIVERY_FAILED` (`hai:runner:030`) | 检查宿主确认、内容冲突和回读连续性。 |
 | `EVENT_LIMIT` | 单条事件大小、事件数量或累计载荷达到上限。按业务需要停止发送事件或结束处理器 |
 | `STORED_REQUEST_INVALID` | 存储的执行请求损坏或主体不一致。单条或整页读取失败，暂停回收并检查数据 |
 | `CLEANUP_UNCONFIRMED` | 清理期限已到或无法确认资源停止。查任务状态，必要时在原节点核验 |

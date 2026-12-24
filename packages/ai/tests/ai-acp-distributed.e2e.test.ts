@@ -91,7 +91,7 @@ async function stop(child: ChildProcess) {
 }
 
 describe.skipIf(!image)('independent ACP API and executor processes', () => {
-  it('resumes and cancels across nodes and persists scoped approval rules in PostgreSQL', async () => {
+  it.each(['internal', 'external'] as const)('resumes and cancels across nodes and persists scoped approval rules in PostgreSQL (%s)', async (mode) => {
     const directory = await mkdtemp(join(tmpdir(), 'hai-acp-distributed-'))
     const children: ChildProcess[] = []
     let release: (() => Promise<void>) | undefined
@@ -117,6 +117,7 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
         children.push(child)
         expect(await call(child, 'init', {
           database: config,
+          mode,
           vectorDirectory: join(directory, nodeId),
           engine,
           nodeId,
@@ -129,6 +130,97 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
       const executor = await start('executor', true)
       const left = await start('api-left', false)
       const right = await start('api-right', false)
+      const id = await call<string>(left, 'submitJob')
+      const job = () => call<{ output?: { elapsed: number }, types: string[] }>(right, 'job', { id })
+      await expect.poll(job).toMatchObject({
+        output: {
+          elapsed: expect.any(Number),
+        },
+        types: [
+          'text',
+          'tool',
+          'approval',
+          'approval-resolved',
+          'tool',
+          'artifact',
+        ],
+      })
+      const measure = await call<Record<string, number>>(executor, 'measure', { id })
+      expect(measure).toMatchObject({
+        internal: mode === 'internal'
+          ? 6
+          : 0,
+        archived: mode === 'external'
+          ? 6
+          : 0,
+        pending: 0,
+      })
+      process.stdout.write(`Runner storage ${mode} ${JSON.stringify({
+        ...measure,
+        ...((await job()).output),
+      })}\n`)
+      if (mode === 'external') {
+        // 宿主离线期间没有浏览器读取，API 只依据执行身份和连续确认位置恢复。
+        const approvalSession = await call<string>(left, 'open')
+        await call(executor, 'disconnect')
+        const taskId = await call<string>(left, 'submitTurn', { sessionId: approvalSession, idempotencyKey: 'approval-once' })
+        await expect.poll(() => call(right, 'status', { taskId }), { timeout: 8000 })
+          .toMatchObject({ pending: true, latestSequence: 2 })
+        await expect.poll(() => call(right, 'status', { taskId }), { timeout: 42000, interval: 500 })
+          .toMatchObject({ pending: false, latestSequence: 3 })
+        const replay = await call<{ data: { data: { type: string, approvalId?: string } }[] }>(right, 'events', { taskId, cursor: 0 })
+        const approvals = replay.data.filter(item => item.data.type === 'approval')
+        expect(approvals).toHaveLength(1)
+        expect(await call(right, 'approve', { approvalId: approvals[0]!.data.approvalId, decision: 'allow-once' })).toMatchObject({ success: true })
+        await expect.poll(() => call(right, 'status', { taskId })).toMatchObject({ state: 'succeeded' })
+        expect(await call(right, 'events', { taskId, cursor: 3 })).toMatchObject({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              data: expect.objectContaining({ type: 'approval-resolved', status: 'approved' }),
+            }),
+          ]),
+        })
+        const delivery = await call<Record<string, number>>(executor, 'measure', { id: taskId })
+        expect(delivery).toMatchObject({ pending: 0, internal: 0, textCalls: 0 })
+        expect(delivery.recoveredAfter).toBeGreaterThanOrEqual(0)
+        process.stdout.write(`ACP recovery after 30s offline ${JSON.stringify(delivery)}\n`)
+        for (const status of ['denied', 'expired']) {
+          const taskId = await call<string>(left, 'submitTurn', {
+            sessionId: approvalSession,
+            idempotencyKey: status,
+            ...(status === 'expired' && {
+              limits: { approvalTimeoutMs: 400 },
+            }),
+          })
+          const events = () => call<{ data: { data: { type: string, approvalId?: string, status?: string } }[] }>(right, 'events', { taskId })
+          const approval = async () => (await events()).data.find(item => item.data.type === 'approval')?.data.approvalId
+          await expect.poll(approval).toBeDefined()
+          const approvalId = await approval()
+          if (status === 'denied')
+            expect(await call(right, 'approve', { approvalId, decision: 'deny' })).toMatchObject({ success: true })
+          await expect.poll(async () => (await events()).data.find(item => item.data.type === 'approval-resolved')?.data.status).toBe(status)
+          expect(await call(right, 'approve', { approvalId, decision: 'allow-once' })).toMatchObject({ success: false })
+          await expect.poll(() => call(right, 'status', { taskId })).toMatchObject({ state: 'succeeded' })
+        }
+        const timeline = await call<string>(left, 'submitTurn', {
+          sessionId: approvalSession,
+          idempotencyKey: 'timeline',
+          prompt: 'timeline',
+        })
+        await expect.poll(() => call(right, 'status', { taskId: timeline })).toMatchObject({ state: 'succeeded' })
+        const history = await call<{ data: { data: { type: string } }[] }>(right, 'events', { taskId: timeline })
+        expect(history.data.map(event => event.data.type).slice(-6)).toEqual([
+          'thought',
+          'plan',
+          'tool',
+          'tool',
+          'text',
+          'usage',
+        ])
+        expect(JSON.stringify(history)).not.toContain('fixture-secret')
+        expect(await call(executor, 'measure', { id: timeline })).toMatchObject({ internal: 0, pending: 0, textCalls: 0 })
+        await call(left, 'end', { sessionId: approvalSession })
+      }
       const first = await call<{ success: true, data: { taskId: string } }>(left, 'run')
       expect(first).toMatchObject({
         success: true,
@@ -239,6 +331,7 @@ describe.skipIf(!image)('independent ACP API and executor processes', () => {
           output: { text: 'received' },
         },
       })
+      expect(await call(executor, 'hasPrivateAnswer')).toBe(false)
       let approvalId: string | undefined
       const permission = call(right, 'prompt', { sessionId: review, prompt: 'approval' }, (event) => {
         if (event && typeof event === 'object' && !Array.isArray(event) && event.type === 'approval' && typeof event.approvalId === 'string')

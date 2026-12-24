@@ -60,17 +60,18 @@ const id = accepted.data.id
 
 ## データベース
 
-Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、ロック、心拍を保存します。初期化時に不足するテーブルとインデックスを作成し、既存テーブルに必須列が揃っているか確認します。必須列が欠けると初期化に失敗します。時刻と期限はデータベースの時計に基づく Unix ミリ秒で、`—` はデータベース既定値が宣言されていないことを表します。 [RelDB のデータ構造](reldb.ja.md)
+Runner は共有 RelDB の 6 テーブルにジョブ、イベント、配信状態、別名、ロック、心拍を保存します。初期化時に不足するテーブルとインデックスを作成し、既存テーブルに必須列が揃っているか確認します。必須列が欠けると初期化に失敗します。時刻と期限はデータベースの時計に基づく Unix ミリ秒で、`—` はデータベース既定値が宣言されていないことを表します。 [RelDB のデータ構造](reldb.ja.md)
 
 | テーブル | 何を記録するか（一言） | 誰が書くか | いつ削除するか |
 | --- | --- | --- | --- |
 | [`hai_runner_executions`](#table-hai-runner-executions) | ジョブごとの票：入力、状態、担当ノード、確保した資源、結果、失敗理由 | 投入・取得・更新・決済を行う Runner ノード | 期限による自動削除または `purge` による手動削除 |
+| [`hai_runner_event_delivery`](#table-hai-runner-event-delivery) | 外部配信の状態と未確定の 1 件 | Runner の投入側と実行側 | 未確定分がなくなった後に実行とともに削除 |
 | [`hai_runner_events`](#table-hai-runner-events) | 実行中に書き込まれた進捗。ジョブと連番で並ぶ | 実行ノードのハンドラー（`context.emit`） | 所属ジョブと一緒に削除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 別名索引：ある業務冪等キーがどのジョブ票を指すか | `reuseKey` で既存実行を再利用したとき、投入ノードが追記 | 元のジョブと一緒に削除（外部キー連動） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | データベース共通の待機ロック：「先に確認してから書く」操作を 1 つずつ通す | 全ノードの投入・取得・キャンセル・決済・照合 | 削除しない。データベースごとに常に 1 行 |
 | [`hai_runner_nodes`](#table-hai-runner-nodes) | 世代ごとの心拍、ドレイン状態、上限 | 実行プロセス | 正常終了または期限切れの削除 |
 
-月次レポートを例にすると、5 テーブルの役割は次のとおりです。
+月次レポートを例にすると、内部モードの 5 テーブルの役割は次のとおりです。
 
 1. 投入（`idempotencyKey` 付き）→ `executions` に `queued` の行を 1 つ書き、実行 ID はスコープ、`kind`、キーから生成する。
 2. 実行ノードが取得 → 同じ行に `owner_node`、`owner_generation`、リース、`run_until` を書き、状態を `running` にする。
@@ -187,6 +188,26 @@ Runner は共有 RelDB の 5 テーブルにジョブ、イベント、別名、
 ```
 
 ハンドラーは `RunnerContext.locale` から初回の送信時に保存された言語を取得します。別の言語で再試行しても既存の実行を取得します。保存済みの要求に `locale` がなければ、ハンドラーには `undefined` が渡り、ホスト側で既定言語を選びます。実行 ID と追加キーの照会にはサーバーが取得したスコープを使います。
+
+<a id="table-hai-runner-event-delivery"></a>
+
+### `hai_runner_event_delivery`
+
+| 項目 | 型 | NULL 可 | DB の既定値 | 用途 | 例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `TEXT` | 不可 | — | 実行主キー | `<report-id>` |
+| `execution_token` | `TEXT` | 不可 | — | 実行インスタンス | `<token>` |
+| `sink_id` | `TEXT` | 不可 | — | 固定した配信先 | `reports.v1` |
+| `replay` | `BIGINT` | 不可 | 0 | 再読可能なら 1 | `1` |
+| `acknowledged` | `BIGINT` | 不可 | 0 | 連続確定した元の連番 | `3` |
+| `pending_json` | `LONGTEXT` | 可 | — | 未確定の 1 件。確定後は空 | `NULL` |
+| `pending_at` | `BIGINT` | 不可 | 0 | 受付時刻 | `0` |
+| `pending_bytes` | `BIGINT` | 不可 | 0 | 計上したバイト数 | `0` |
+| `retry_at` | `BIGINT` | 不可 | 0 | 次回取得可能時刻 | `0` |
+| `attempts` | `BIGINT` | 不可 | 0 | 現在の試行回数 | `0` |
+| `blocked` | `BIGINT` | 不可 | 0 | 競合または試行上限で 1 | `0` |
+
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 時刻はデータベースのミリ秒です。障害中は未確定本文を保持し、自動削除と手動削除を保留します。外部配信分は `hai_runner_events` に保存しません。元の連番と製品の連番は独立です。 [ホストによるイベント保存](../function/runner.ja.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>

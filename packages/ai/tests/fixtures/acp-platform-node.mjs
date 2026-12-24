@@ -21,11 +21,48 @@ function take(result) {
   return result.data
 }
 
+// 测试宿主独立提交，主键使用执行实例和源序号。重投比较整个持久信封。
+const progress = 'fixture.progress'
+const scope = { tenantId: 'studio', userId: 'alice' }
+let offlineUntil = 0
+let recoveredAfter = 0
+let textCalls = 0
+const sink = {
+  id: 'fixture.archive',
+  kinds: [progress],
+  async publish(event) {
+    if (event.type === 'approval' && Date.now() < offlineUntil)
+      return 'retry'
+    const payload = JSON.stringify(event)
+    const key = [event.executionToken, event.sequence]
+    take(await reldb.sql.execute(`INSERT INTO fixture_events (token, seq, job, payload)
+      VALUES (?, ?, ?, ?) ON CONFLICT (token, seq) DO NOTHING`, [...key, event.executionId, payload]))
+    const saved = take(await reldb.sql.get('SELECT payload FROM fixture_events WHERE token = ? AND seq = ?', key))
+    if (saved.payload !== payload)
+      return 'conflict'
+    if (event.type === 'approval' && offlineUntil) {
+      recoveredAfter = Date.now() - offlineUntil
+      offlineUntil = 0
+    }
+    return 'committed'
+  },
+  async read({ executionToken, after, through, limit }) {
+    const rows = take(await reldb.sql.query(`SELECT payload FROM fixture_events
+      WHERE token = ? AND seq > ? AND seq <= ? ORDER BY seq LIMIT ?`, [executionToken, after, through, limit]))
+    return {
+      items: rows.map(row => JSON.parse(row.payload)),
+      minRetainedSequence: 1,
+    }
+  },
+}
 const methods = {
-  async init({ database, vectorDirectory, engine, nodeId, executor, image, script }) {
+  async init({ database, vectorDirectory, engine, nodeId, executor, image, script, mode }) {
     take(await reldb.init(database))
     take(await vecdb.init({ type: 'lancedb', path: vectorDirectory }))
+    take(await reldb.sql.execute(`CREATE TABLE IF NOT EXISTS fixture_events (
+      token TEXT, seq BIGINT, job TEXT, payload TEXT NOT NULL, PRIMARY KEY (token, seq))`))
     take(await runner.init({
+      eventStorage: { mode },
       engine,
       nodeId,
       executor,
@@ -41,7 +78,26 @@ const methods = {
           },
         },
       ],
-    }))
+    }, { eventSink: sink }))
+    if (executor) {
+      take(runner.register(progress, async (_, context) => {
+        const start = performance.now()
+        for (const type of [
+          'text',
+          'tool',
+          'approval',
+          'approval-resolved',
+          'tool',
+          'artifact',
+        ]) {
+          take(await context.emit({
+            type,
+            data: 'x'.repeat(4096),
+          }))
+        }
+        return { elapsed: performance.now() - start }
+      }))
+    }
     take(await ai.init({
       acp: {
         agents: [
@@ -68,12 +124,54 @@ const methods = {
       },
       acpPolicy: {
         interactiveElicitation: true,
+        ...(mode === 'external' && {
+          publishText: async () => { textCalls++ },
+        }),
         resolvePermission: (_scope, _session, tool) => tool.kind === 'read'
           ? { key: 'read:fixture', summary: 'Read fixture' }
           : undefined,
       },
     }))
     return { isExecutor: runner.isExecutor }
+  },
+  async submitJob() {
+    return take(await runner.submit({ scope, kind: progress, input: null })).id
+  },
+  async job({ id }) {
+    const execution = take(await runner.get(scope, id))
+    return {
+      output: execution.output,
+      types: take(await runner.events(scope, id)).map(row => row.data.type),
+    }
+  },
+  async measure({ id }) {
+    const counts = take(await reldb.sql.get(`SELECT
+      (SELECT COUNT(*) FROM hai_runner_events WHERE execution_id = ?) AS internal,
+      (SELECT COALESCE(SUM(octet_length(event_json::text)),0) FROM hai_runner_events WHERE execution_id = ?) AS local_bytes,
+      (SELECT COUNT(*) FROM fixture_events WHERE job = ?) AS archived,
+      (SELECT COALESCE(SUM(octet_length(payload)),0) FROM fixture_events WHERE job = ?) AS archive_bytes,
+      (SELECT COUNT(*) FROM hai_runner_event_delivery WHERE id = ? AND pending_json IS NOT NULL) AS pending`, [id, id, id, id, id]))
+    return {
+      ...Object.fromEntries(Object.entries(counts).map(([k, value]) => [
+        k,
+        Number(value),
+      ])),
+      textCalls,
+      recoveredAfter,
+    }
+  },
+  async disconnect() {
+    offlineUntil = Date.now() + 30_000
+  },
+  async submitTurn({ sessionId, idempotencyKey, prompt = 'approval', limits }) {
+    return take(await sessions.get(sessionId).submit({ prompt, idempotencyKey, limits })).taskId
+  },
+  async hasPrivateAnswer() {
+    const leaked = take(await reldb.sql.get('SELECT 1 AS found FROM fixture_events WHERE payload LIKE ? LIMIT 1', ['%synthetic-input%']))
+    return !!leaked
+  },
+  async status({ taskId }) {
+    return take(await alice().tasks.eventStatus(taskId))
   },
   async run() {
     return alice().run({ ...request, prompt: 'cross-node', idempotencyKey: 'stable' })
@@ -129,8 +227,8 @@ const methods = {
   async cancel({ taskId }) {
     return alice().tasks.cancel(taskId)
   },
-  async approve({ approvalId }) {
-    return alice().approvals.respond(approvalId, 'always-allow')
+  async approve({ approvalId, decision = 'always-allow' }) {
+    return alice().approvals.respond(approvalId, decision)
   },
   async answerPrivate({ id }) {
     return alice().elicitations.respond(id, {

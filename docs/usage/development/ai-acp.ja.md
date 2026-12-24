@@ -108,6 +108,8 @@ export function previewPolicyTask(
 
 ### 接続が切れた後で本文を復元する
 
+管理 ACP は [Runner のイベント配信](../function/runner.ja.md#event-delivery) を使用します。`external` では本文、思考、計画、ツール、対話通知、成果物参照を同じ順序で配信し、本文は `eventSink` に送り `acpPolicy.publishText` を呼びません。`ready`、セッション、権限、非公開回答、成果物本体、最終結果はフレームワークが管理します。認可した管理タスクの受領記録から `taskId` を取得します。業務ジョブ ID や共有 Worker のスコープだけで利用者を認可しないでください。 [管理 ACP のイベント配信と再開](../function/ai.ja.md#acp-event-storage)
+
 管理タスクの受領 ID を取得したら、Runner の `sequence` を使って永続化されたイベントの続きを読みます。ホストで `acpPolicy.publishText` を設定すると、本文の断片は専用コールバックに届き、実行世代内の独立した `sequence` で並びます。クライアントは受領 ID と実行世代ごとに 2 つのカーソルを記録します。
 
 Hai Agent は Redis Streams から本文を再生します。EventSource の再接続時に `Last-Event-ID` が送られ、サーバーは残っている断片を再送します。`reset` を受け取ったら RelDB に最終応答が保存されるのを待って、表示中の断片を全文で置き換えます。一時的な読み取りエラーでは、表示済みの本文を保持したまま再試行できます。 [ワークスペースの SSE](../function/agent.ja.md#acp-workspace) · [本文の再生例](../function/cache.ja.md#redis-replay)

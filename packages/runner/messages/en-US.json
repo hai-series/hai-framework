@@ -9,5 +9,7 @@
   "runner_leaseLost": "The execution lease expired",
   "runner_cleanupUnconfirmed": "Unable to verify release of all execution resources",
   "runner_eventLimit": "The individual event size, event count or cumulative payload limit has been reached",
-  "runner_storedRequestInvalid": "The stored execution request is invalid"
+  "runner_storedRequestInvalid": "The stored execution request is invalid",
+  "runner_eventReplayUnsupported": "Source events cannot be replayed. Resume through the host.",
+  "runner_eventDeliveryFailed": "Event delivery is unconfirmed. Check the host receipt."
 }

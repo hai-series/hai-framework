@@ -195,9 +195,9 @@ Runner の機能は次の 8 項目で引けます。各項目は、解決する�
 | --- | --- | --- | --- | --- |
 | `runner.create()` | 同じプロセスにライフサイクルの独立したインスタンスをもう 1 つ作る。API の役割と実行の役割を 1 プロセスで分けて管理する場合などに使う | 引数なし。既定の `runner` と同じく、このプロセスで初期化済みの RelDB 接続を共有 | `RunnerFunctions`。起動には `init` を呼び出す | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | ホストが読み込んだ設定を検証 | YAML またはアプリケーションコードから取得した設定オブジェクト | Zod の結果。成功時の `data` に既定値を補い、失敗時の `error.issues` に該当する項目を表示 | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
-| `runner.init(config)` | 永続テーブルを初期化してノードを起動 | `config: RunnerConfigInput`。`nodeId` は必須、`executor` の既定値は `true`。[設定一覧](../configuration/runner.ja.md#configuration-fields) | `Promise<HaiResult<void>>`。設定、データベース、重複起動によるエラーでは初期化を中止 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
+| `runner.init(config, options?)` | 永続テーブルを初期化してノードを起動 | `config: RunnerConfigInput`。`nodeId` は必須、`executor` の既定値は `true`。[設定一覧](../configuration/runner.ja.md#configuration-fields) | `Promise<HaiResult<void>>`。設定、データベース、重複起動によるエラーでは初期化を中止 | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | このインスタンスが実行を担当しているかを確認 | 読み取り専用プロパティ | `boolean`。未初期化、終了処理中、または投入のみのノードでは `false` | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。同じインスタンスで同じ種別を二重登録すると `CONFLICT`。1 インスタンスで登録できる種別は最大 100 件。`executor: false` のノードでは呼び出しは成功するが効果はなく、返る解除関数は何もしない | `runner.register('report.v1', async input => input)` |
+| `runner.register(kind, handler, options?)` | ジョブ種別に信頼済みハンドラーを割り当てる | `kind` は 1～100 文字。`handler(input, context)` が入力を検証し、非同期で JSON を返す | `HaiResult<() => void>`。同じインスタンスで同じ種別を二重登録すると `CONFLICT`。1 インスタンスで登録できる種別は最大 100 件。`executor: false` では処理を実行せず、明示した `options.events` の経路を登録します。 | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | 取得を停止し、このノードで実行中のジョブをキャンセルして後処理を待つ | 引数なし。終了処理の期限は `closeTimeoutMs` | `Promise<HaiResult<void>>`。一時的な終状態の書き込み失敗は再試行。期限内にローカルの後処理や終状態を確認できない場合は `CLEANUP_UNCONFIRMED`。終了処理の再試行や `unknown` の照合に備え、データベース接続は開いたままにする | `await runner.close()` |
 
 ローカル処理の終了後にハートビートを削除できなかった場合、`nodeId`、エラーコード、追跡番号を記録します。古いハートビートは期限切れになります。リソース解放が未確認の場合は `CLEANUP_UNCONFIRMED` に従います。
@@ -214,6 +214,7 @@ Runner の機能は次の 8 項目で引けます。各項目は、解決する�
 | `context.owner` | 実行ノードと起動世代を表す `{ nodeId, generation }`。再起動すると `generation` が変わる |
 | `context.parentId` | 制御子ジョブだけに存在し、値は親ジョブの実行 ID |
 | `context.locale` | 最初の投入で保存した言語タグ。投入時に省略していれば `undefined` で、既定の言語はホストが決める |
+| `context.externalEvents` | この実行の外向けイベントをホストへ送る場合は `true` です。 |
 | `context.maxResultBytes` | 戻り値に使える JSON のバイト数。現在は 512 KiB（524288 バイト）で、超えるとジョブは `handler-failed` で終了する |
 | `context.signal` | キャンセル、期限切れ、リース喪失で発火する中止シグナル。時間のかかる処理や I/O はこれに従う |
 
@@ -427,6 +428,42 @@ node --env-file=.env.local report-api.mjs status "<ID>"
 
 Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` に対応させます。作成ルートは認証済みの呼び出し元から `scope` を取得し、指定されたレポート対象月を `input` に渡して、投入成功時に HTTP 202 と `{ id, status }` を返します。照会ルートは現在の認証済みユーザーから `scope` を取得し直し、パスの `id` で状態とイベントを読み取ります。実行側は同じ常駐スクリプトで PostgreSQL からジョブを取得します。
 
+<a id="event-delivery"></a>
+
+### 外向けイベントをホストに保存する
+
+既定の `internal` は `hai_runner_events` に保存します。すべてのノードを更新し、共有 RelDB を初期化します。`external` では API と Worker に `id`、`kinds`、再読機能が一致する信頼済み `RunnerEventSink` を注入します。ID は保存先とプロトコル版を表し、英数字、下線、ピリオド、ハイフンの 1～100 文字です。以下の `archive` はアプリで実装し、終了時は `runner.close()` を呼びます。
+
+```ts
+import type { RunnerEventSink } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEventSink, 'publish' | 'read'>) {
+  const eventSink: RunnerEventSink = {
+    id: 'reports.v1',
+    kinds: ['report.v1'],
+    publish: (event, signal) => archive.publish(event, signal),
+    read: archive.read?.bind(archive),
+  }
+  const started = await runner.init({ nodeId, executor, eventStorage: { mode: 'external' } }, { eventSink })
+  if (!started.success || !executor)
+    return started
+  const registered = runner.register('report.v1', async (_, context) => {
+    const sent = await context.emit({ type: 'progress', step: 1 })
+    return { recorded: sent.success }
+  })
+  if (!registered.success)
+    await runner.close()
+  return registered
+}
+```
+
+- **対象**　`kinds` に独自ジョブを列挙します。両端の `runner.register(kind, handler, { events: 'external' })` または `{ events: 'internal' }` で上書きできます。`runner.eventMode(kind)` は新規投入時、`context.externalEvents` は実行中の設定です。`context.emit(data, { internal: true })` は内部記録だけを書き込みます。`type` で認可しないでください。受付時に配信先が固定され、互換性がない場合は `event-storage` で失敗します。切り戻し時も既存記録の期限まで元のポート、ジョブ宣言、再読機能を維持します。
+- **確定**　`publish(event, signal)` は `scope`、`kind`、`executionId`、`executionToken`、`generation`、1 から始まる `sequence`、`type`、`createdAt`、`data` を含む `RunnerDelivery` を受け取ります。主体と世代を確認し、実行インスタンスと元の連番を一意キーとして重複排除記録と表示データを同時に保存します。同一内容の永続化を確認したら `committed`、一時障害は `retry`、同じキーで内容が異なれば `conflict` を返します。再配信される場合があります。製品側の連番は独立です。認可したデータのみを送り、ホスト側で保持、削除、アクセスを管理します。
+- **再読**　`read(request, signal)` は同じ主体、ジョブ、実行の `after < sequence <= through` を連続して最大 `limit` 件、`{ items, minRetainedSequence }` で返します。`through` は確定位置で、全件期限切れの場合はその次を最小値にします。`eventsPage` は所有者の不一致や欠番を拒否します。カーソル失効時はスナップショットを再作成します。`read` を省くと `projection` になり、`events/eventsPage` はエラーを返すためホストのカーソルを使用します。
+- **復旧**　`emit` はリース、親、上限を確認して未確定の 1 件をコミットし、ロック解放後に配信します。試行は各 5 秒、前景の待機は約 60 秒、実行ごとの待ち行列は 32 件までです。再試行間隔は 100 ミリ秒から 5 秒まで増加します。再起動後は未確定分だけを再配信します。競合または 64 回の失敗で停止し、未確定の間は削除を保留します。`runner.eventStatus(scope, id)` は `mode`、`state`、`executionToken`、`latestSequence`、`pending`、`blocked` を含む `HaiResult<RunnerEventStatus>` を返します。保存記録を照合して `runner.retryDelivery(scope, id, executionToken)` を呼び、`HaiResult<void>` を確認します。再配信でジョブの実行や終了状態は変わりません。
+- **コスト**　`runner.stats()` の `delivery.pending/bytes/blocked` を確認します。滞留が `maxQueued` に達すると新規の外部配信ジョブを拒否します。`eventBytes` は累積量です。確定した外部本文は Runner のイベント行を使いません。ホスト側の保存量と確認時間を含めます。`ai-acp-distributed.e2e.test.ts` は同じ 6 件の行数、JSON バイト数、経過時間、30 秒停止後の復旧時間を出力します。
+
 <a id="tasks"></a>
 
 ### ジョブを投入し、進捗を再開してキャンセルする
@@ -476,7 +513,7 @@ Web API では 2 つのコマンドを `POST /reports` と `GET /reports/{id}` �
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | 切断後の再開 | executionToken と連番を保存し、cursorExpired の場合は進捗を破棄して 0 から再取得します。 | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | 永続化したイベントの続きから取得 | スコープと実行 ID。`after` は 0 以上の安全な整数で既定値は `0`。その連番より後を取得。`limit` は 1～100 で既定値は `100` | `Promise<HaiResult<RunnerEvent[]>>`。成功時に空のページが返れば、現在は追加のイベントなし | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | キャンセル要求を永続化 | 元のスコープと実行 ID。認可時の `executionToken` を指定すると、再作成時は `CONFLICT` を返します。省略時は現在の実行が対象です | `Promise<HaiResult<RunnerExecution>>`。待機中のジョブは直接 `cancelled` になり、実行中のジョブは通常まず `cancelling` になる。終了済みのジョブは状態を変えず、呼び出しは成功する。親ジョブをキャンセルすると制御子ジョブも停止し、待機中は `cancelled`、実行中は理由 `parent-ended` で `cancelling` になる | `await runner.cancel(scope, id)` |
-| `context.emit(data)` | ハンドラーから進捗イベントを保存 | `data: RunnerJson`。各イベントは最大 512 KiB (`maxEventBytes`) で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは `events` で連番順に取得可能。単一イベントの超過は `EVENT_LIMIT`、リース喪失または期限切れは `LEASE_LOST`、件数または累計ペイロードの上限超過は `EVENT_LIMIT` で失敗 | `await context.emit({ phase: 'reading' })` |
+| `context.emit(data, options?)` | ハンドラーから進捗イベントを保存 | `data: RunnerJson`。各イベントは最大 512 KiB (`maxEventBytes`) で、件数制限とジョブあたり合計 16 MiB の上限を適用 | `Promise<HaiResult<void>>`。成功したイベントは `events` で連番順に取得可能。単一イベントの超過は `EVENT_LIMIT`、リース喪失または期限切れは `LEASE_LOST`、件数または累計ペイロードの上限超過は `EVENT_LIMIT` で失敗 | `await context.emit({ phase: 'reading' })` |
 
 ##### 投入時の項目
 
@@ -796,7 +833,7 @@ async function submitSessionMessage(scope: RunnerScope, parentId: string, messag
 | コマンドが出力する文字列やログ | `child.stdout`、`child.stderr` | コマンド実行中にストリームで読む |
 | `/output` の通常ファイル 1 件 | `child.artifact(name, maxBytes)` | 起動時に `inputs`（空のオブジェクトでも可）を渡したときだけ `/output` ができる。`child.close()` より前に読む。1 ファイル 50 MiB まで |
 | `/workspace` の複数ファイル | `child.snapshot(maxBytes)` | 起動時に `workspace` で初期化し、イメージに Node.js が必要。相対パス → Base64 のマップを返す。最大 512 ファイル、1 回の上限は作業領域の予算（50 MiB と一時領域の小さい方）。`.git`、シンボリックリンク、特殊ファイルは除外 |
-| クライアント向けの進捗 | `context.emit(data)` | 永続イベント。再接続後も連番で続きを読める |
+| クライアント向けの進捗 | `context.emit(data, options?)` | 永続イベント。再接続後も連番で続きを読める |
 
 `child.snapshot` は「プログラムが多数のファイルを変更したので、結果をまとめて取り戻したい」場合に使います。例えば agent がプロジェクトの複製を編集し、作業領域全体を取得して元のスナップショットと比較し、パッチを公開する流れです。単一の成果物には `artifact`、ログだけなら標準ストリームが適します。スナップショットはコンテナーの実行中に呼び出してください。終了後は取得できません。事前起動プールのコンテナーは `workspace` を受け付けないため、スナップショットには使えません。
 
@@ -1224,6 +1261,8 @@ i7-12700K、20 論理コア、32 GB、Node 26.13.1、Docker PostgreSQL 16.15。�
 | `UNAVAILABLE` | 依存先、実行エンジン、永続ストレージが利用不可。原因を解消し、元の冪等キーから復元 |
 | `CAPACITY` | キューが満杯か、要求したリソースが許容上限を超過 |
 | `LEASE_LOST` | 実行リースが無効か、実行期限を超過。ジョブの状態を確認し、リース喪失時は外部への結果の公開を停止 |
+| `EVENT_REPLAY_UNSUPPORTED` (`hai:runner:029`) | 表示用データはホストのカーソルで再開します。 |
+| `EVENT_DELIVERY_FAILED` (`hai:runner:030`) | ホストの確認、内容の競合、連番の欠落を調べます。 |
 | `EVENT_LIMIT` | イベント単体のサイズ、件数または累計ペイロードの上限に到達。必要に応じてイベント送信を停止するかハンドラーを終了 |
 | `STORED_REQUEST_INVALID` | 保存したリクエストの破損またはスコープの不一致。単件またはページ全体の取得に失敗するため、削除を止めてデータを確認します |
 | `CLEANUP_UNCONFIRMED` | 後処理の期限を超過したか、リソース停止を確認できない。ジョブの状態を確認し、必要なら元のノードで照合 |

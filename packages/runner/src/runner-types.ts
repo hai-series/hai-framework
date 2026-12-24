@@ -24,6 +24,8 @@ export const HaiRunnerError = core.error.buildHaiErrorsDef('runner', {
   CLEANUP_UNCONFIRMED: '026:503',
   EVENT_LIMIT: '027:413',
   STORED_REQUEST_INVALID: '028:500',
+  EVENT_REPLAY_UNSUPPORTED: '029:501',
+  EVENT_DELIVERY_FAILED: '030:503',
 })
 
 /**
@@ -91,7 +93,7 @@ export interface RunnerExecution {
   owner?: RunnerOwner
   environmentId?: string
   output?: RunnerJson
-  failure?: 'queue-timeout' | 'run-timeout' | 'handler-failed' | 'owner-lost' | 'parent-ended' | 'cleanup-unconfirmed'
+  failure?: 'queue-timeout' | 'run-timeout' | 'handler-failed' | 'owner-lost' | 'parent-ended' | 'cleanup-unconfirmed' | 'event-storage'
   createdAt: number
   updatedAt: number
   /** 运维核验容器和本地暂存已清理的时间；未知业务副作用仍保留。 */
@@ -162,6 +164,61 @@ export interface RunnerEvent {
   sequence: number
   data: RunnerJson
   createdAt: number
+}
+
+/**
+ * 提交给可信宿主的最小事件。sequence 从 1 开始，createdAt 为数据库 Unix 毫秒。
+ * 同一 executionToken 和 sequence 重试必须原子去重，不得重复产生业务效果。
+ * @example
+ * ```ts
+ * import type { RunnerDelivery } from '@h-ai/runner'
+ * function key(event: RunnerDelivery) { return [event.executionId, event.executionToken, event.sequence] }
+ * ```
+ */
+export interface RunnerDelivery extends RunnerEvent {
+  scope: RunnerScope
+  kind: string
+  executionId: string
+  executionToken: string
+  generation: string
+  /** 展示分类，不参与授权或决定投递目标。 */
+  type: string
+}
+
+/**
+ * API 和执行端共同声明的宿主交付契约。id 标识同一持久目标及协议版本。
+ * kinds 列出自行注册并选用外置的任务。受管服务在注册时声明本身的路由。
+ * publish 必须在持久提交或核实同一记录后返回 committed，内容冲突返回 conflict。
+ * read 只读取已确认的连续源事件。仅保存产品投影时省略 read。
+ * @example
+ * ```ts
+ * import type { RunnerEventSink } from '@h-ai/runner'
+ * function replayable(sink: RunnerEventSink) { return !!sink.read }
+ * ```
+ */
+export interface RunnerEventSink {
+  id: string
+  kinds?: readonly string[]
+  publish: (event: RunnerDelivery, signal: AbortSignal) => Promise<'committed' | 'retry' | 'conflict'>
+  read?: (request: Pick<RunnerDelivery, 'scope' | 'kind' | 'executionId' | 'executionToken'> & {
+    after: number
+    limit: number
+    through: number
+  }, signal: AbortSignal) => Promise<{ items: RunnerDelivery[], minRetainedSequence: number }>
+}
+
+/**
+ * 单次执行的事件元数据。latestSequence 只包含连续确认的事件，pending 和 blocked 仅用于外置执行。
+ * @example
+ * ```ts
+ * import type { RunnerEventStatus } from '@h-ai/runner'
+ * function caughtUp(status: RunnerEventStatus) { return !status.pending && !status.blocked }
+ * ```
+ */
+export interface RunnerEventStatus extends Pick<RunnerEventPage, 'state' | 'executionToken' | 'latestSequence'> {
+  mode: 'internal' | 'external' | 'projection'
+  pending: boolean
+  blocked: boolean
 }
 
 /**
@@ -252,7 +309,9 @@ export interface RunnerContext {
   /** 持久任务结果序列化为 JSON 后的 UTF-8 字节预算。 */
   maxResultBytes?: number
   signal: AbortSignal
-  emit: (data: RunnerJson) => Promise<HaiResult<void>>
+  /** 本次执行已固定使用宿主交付。内部事件始终留在 Runner，不占宿主源序号。 */
+  readonly externalEvents?: boolean
+  emit: (data: RunnerJson, options?: { internal?: true }) => Promise<HaiResult<void>>
   start: (launch: RunnerLaunch) => Promise<HaiResult<RunnerProcess>>
 }
 
@@ -287,13 +346,15 @@ export interface RunnerFunctions {
   /** 查询心跳仍有效的执行进程及共享节点额度。 */
   nodes: () => Promise<HaiResult<RunnerNode[]>>
   /** 启动前应先初始化 reldb。 */
-  init: (config: RunnerConfigInput) => Promise<HaiResult<void>>
+  init: (config: RunnerConfigInput, options?: { eventSink?: RunnerEventSink }) => Promise<HaiResult<void>>
   /** 停止领取，取消本节点执行并核验清理。 */
   close: () => Promise<HaiResult<void>>
   /** 当前环境快照。 */
   environment: (id: string) => HaiResult<RunnerEnvironment>
   /** 注册处理器。注销时回收尚未交给任务的本地预热资源。 */
-  register: (kind: string, handler: RunnerHandler) => HaiResult<() => void>
+  register: (kind: string, handler: RunnerHandler, options?: { events: 'internal' | 'external' }) => HaiResult<() => void>
+  /** 新提交的任务是否可以通过 Runner 回读源事件。 */
+  eventMode: (kind: string) => 'internal' | 'external' | 'projection'
   /** API 和执行节点的环境及容量边界须一致。只有执行节点会预热。 */
   registerWarmPool: (pool: RunnerWarmPool) => HaiResult<() => void>
   /** 持久化接收，在可用节点领取。 */
@@ -312,6 +373,10 @@ export interface RunnerFunctions {
   cancel: (scope: RunnerScope, id: string, executionToken?: string) => Promise<HaiResult<RunnerExecution>>
   /** 原执行节点管理入口；核验环境或原宿主进程已释放并审计，仍保留未知业务结果。 */
   reconcileUnknown: (scope: RunnerScope, id: string, review: RunnerReconciliation) => Promise<HaiResult<RunnerExecution>>
+  /** 不读取事件正文即可核实执行身份、连续确认位置与宿主交付状态。 */
+  eventStatus: (scope: RunnerScope, id: string) => Promise<HaiResult<RunnerEventStatus>>
+  /** 可信宿主完成冲突核验后恢复同一执行的待发记录，不重新执行作业。 */
+  retryDelivery: (scope: RunnerScope, id: string, executionToken: string) => Promise<HaiResult<void>>
   /** 保存执行标识，重连时一并传回，避免同一幂等键重建后误用旧进度。 */
   eventsPage: (scope: RunnerScope, id: string, after?: number, limit?: number, executionToken?: string) => Promise<HaiResult<RunnerEventPage>>
   /** 分页读取保序事件。 */
@@ -330,6 +395,8 @@ export interface RunnerStats {
   executions: number
   events: number
   eventBytes: number
+  /** 等待宿主确认的执行数、正文大小及停止自动重试的执行数。 */
+  delivery: { pending: number, bytes: number, blocked: number }
   idempotencyKeys: number
   unresolved: number
   oldestDueAt: number | null

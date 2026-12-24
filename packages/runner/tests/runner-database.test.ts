@@ -100,6 +100,51 @@ for (const [backend, setup] of [
 
     it('keeps manually retained jobs until a matching purge', () => verifyRetention(first, second), 20_000)
 
+    it('外置事件提交后可从独立连接查询，确认后清空待发正文', async () => {
+      const worker = runner.create()
+      const kind = 'progress.external'
+      const observed: number[] = []
+      try {
+        expect((await worker.init({
+          nodeId: 'publisher',
+          eventStorage: { mode: 'external' },
+        }, {
+          eventSink: {
+            id: 'host',
+            kinds: [kind],
+            async publish(event) {
+              const pending = await reldb.sql.get<{ pending_json: string }>(
+                'SELECT pending_json FROM hai_runner_event_delivery WHERE id = ? AND execution_token = ?',
+                [event.executionId, event.executionToken],
+              )
+              if (!pending.success || !pending.data?.pending_json)
+                return 'conflict'
+              observed.push(event.sequence)
+              return 'committed'
+            },
+          },
+        })).success).toBe(true)
+        expect(worker.register(kind, async (_, context) => {
+          for (const step of [1, 2])
+            expect((await context.emit({ step })).success).toBe(true)
+          return 'ok'
+        }).success).toBe(true)
+        const job = await worker.submit({ scope, kind, input: null })
+        if (!job.success)
+          throw new Error(job.error.message)
+        await expect.poll(() => worker.eventStatus(scope, job.data.id)).toMatchObject({
+          success: true,
+          data: { state: 'succeeded', latestSequence: 2, pending: false },
+        })
+        expect(observed).toEqual([1, 2])
+        expect(await reldb.sql.query('SELECT event_json FROM hai_runner_events WHERE execution_id = ?', [job.data.id]))
+          .toMatchObject({ success: true, data: [] })
+      }
+      finally {
+        await worker.close()
+      }
+    })
+
     it('排空不抢新单，保留续租、事件和控制消息，关闭后移除心跳', async () => {
       const worker = runner.create()
       const hold = Promise.withResolvers<void>()

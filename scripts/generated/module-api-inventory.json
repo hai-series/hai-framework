@@ -31412,6 +31412,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "RunnerDelivery",
+              "kind": "type",
+              "declaration": "RunnerDelivery",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "RunnerEnvironment",
               "kind": "type",
               "declaration": "RunnerEnvironment",
@@ -31427,6 +31433,18 @@
               "name": "RunnerEventPage",
               "kind": "type",
               "declaration": "RunnerEventPage",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventSink",
+              "kind": "type",
+              "declaration": "RunnerEventSink",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventStatus",
+              "kind": "type",
+              "declaration": "RunnerEventStatus",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -31560,6 +31578,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "RunnerDelivery",
+              "kind": "type",
+              "declaration": "RunnerDelivery",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "RunnerEnvironment",
               "kind": "type",
               "declaration": "RunnerEnvironment",
@@ -31575,6 +31599,18 @@
               "name": "RunnerEventPage",
               "kind": "type",
               "declaration": "RunnerEventPage",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventSink",
+              "kind": "type",
+              "declaration": "RunnerEventSink",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventStatus",
+              "kind": "type",
+              "declaration": "RunnerEventStatus",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -31708,6 +31744,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "RunnerDelivery",
+              "kind": "type",
+              "declaration": "RunnerDelivery",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "RunnerEnvironment",
               "kind": "type",
               "declaration": "RunnerEnvironment",
@@ -31723,6 +31765,18 @@
               "name": "RunnerEventPage",
               "kind": "type",
               "declaration": "RunnerEventPage",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventSink",
+              "kind": "type",
+              "declaration": "RunnerEventSink",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "RunnerEventStatus",
+              "kind": "type",
+              "declaration": "RunnerEventStatus",
               "declarationKind": "InterfaceDeclaration"
             },
             {

@@ -328,26 +328,41 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
 
     async function execute(): Promise<void> {
+      let sending: Promise<HaiResult<void>> = Promise.resolve(core.ok(undefined))
+      let queuedEvents = 0
       const context: RunnerContext = {
         id: claim.id,
         executionToken: claim.executionToken,
         parentId: claim.parentId,
-        scope: claim.request.scope,
+        scope: { ...claim.request.scope },
         ...(claim.request.locale !== undefined && { locale: claim.request.locale }),
         maxResultBytes: MAX_PAYLOAD_BYTES,
-        owner: holder,
+        owner: { ...holder },
         signal: abort.signal,
         start,
-        emit: async (value) => {
+        externalEvents: !!claim.request.eventTarget,
+        emit: async (value, options) => {
           if (abort.signal.aborted)
             return invalidRunnerInput()
           try {
             if (Buffer.byteLength(JSON.stringify(value)) > settings.maxEventBytes)
               return core.err(HaiRunnerError.EVENT_LIMIT, runnerM('runner_eventLimit'))
             const parsed = json.safeParse(value)
-            return parsed.success
-              ? await current.emit(claim, parsed.data)
-              : invalidRunnerInput()
+            if (!parsed.success)
+              return invalidRunnerInput()
+            if (!claim.request.eventTarget || options?.internal)
+              return await current.emit(claim, parsed.data, abort.signal, options?.internal)
+            // 限制并发发布者占用的内存。每个执行只允许一条未确认的外置事件进入持久层。
+            if (queuedEvents >= 32)
+              return core.err(HaiRunnerError.CAPACITY, runnerM('runner_capacity'))
+            queuedEvents++
+            sending = sending.then(previous => previous.success && !abort.signal.aborted
+              ? current.emit(claim, parsed.data, abort.signal)
+              : previous.success
+                ? invalidRunnerInput()
+                : previous)
+              .finally(() => { queuedEvents-- })
+            return await sending
           }
           catch {
             return invalidRunnerInput()
@@ -363,6 +378,8 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         const lease = await current.renew(claim)
         if (lease.success && lease.data === 'running' && !abort.signal.aborted) {
           const value = await handler(claim.request.input, context)
+          if (!(await sending).success)
+            throw new Error('Unconfirmed event delivery')
           if (!bounded(value))
             throw new Error('Runner handler output exceeded its bound')
           const parsed = json.safeParse(value)
@@ -597,8 +614,11 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     if (config.executor) {
       timer = setInterval(() => {
         const current = runtime.store
-        if (current)
+        if (current) {
           heartbeat(current, config)
+          if (!runtime.closingRequested)
+            current.delivery.recover()
+        }
         poll()
       }, config.pollMs)
       timer.unref()
@@ -668,6 +688,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     }
     if (pendingCleanup.size || pendingFinalizations.size)
       return false
+    await runtime.store?.delivery.close()
     // 心跳注销也受关闭期限约束。数据库异常时旧心跳仍会自然过期。
     if (runtime.config?.executor && runtime.store) {
       const nodeId = runtime.config.nodeId
@@ -753,22 +774,31 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         ? core.ok(structuredClone(found))
         : notFound()
     },
-    register(kind, handler) {
+    eventMode(kind) {
+      const target = runtime.store?.delivery.target(kind)
+      return !target
+        ? 'internal'
+        : target.replay ? 'external' : 'projection'
+    },
+    register(kind, handler, options) {
       const { config, store } = runtime
       if (!config || !store || runtime.closingRequested)
         return inactive()
-      if (!runnerKind.safeParse(kind).success || typeof handler !== 'function')
+      if (!runnerKind.safeParse(kind).success || typeof handler !== 'function' || (options && !['internal', 'external'].includes(options.events)))
         return invalidRunnerInput()
-      if (!config.executor)
+      if (!config.executor && !options)
         return core.ok(() => {})
       if (handlers.has(kind) || handlers.size >= 100)
         return core.err(HaiRunnerError.CONFLICT, runnerM('runner_conflict'))
       const registration = { handler }
       handlers.set(kind, registration)
+      if (options)
+        store.delivery.routes.set(kind, options.events)
       return core.ok(() => {
         if (handlers.get(kind) !== registration)
           return
         handlers.delete(kind)
+        store.delivery.routes.delete(kind)
         stopWarmReservations(store, pool => pool.kind === kind)
       })
     },
@@ -906,6 +936,22 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         logger.info('Unknown execution resources reconciled', { executionId: id, operatorId: review.operatorId })
       }
       return reconciled
+    },
+    async eventStatus(scope, id) {
+      const { store } = runtime
+      if (!store)
+        return inactive()
+      return validAddress(scope, id)
+        ? store.eventStatus(scope, id)
+        : invalidRunnerInput()
+    },
+    async retryDelivery(scope, id, executionToken) {
+      const { store } = runtime
+      if (!store || runtime.closingRequested)
+        return inactive()
+      return validAddress(scope, id) && executionToken && validToken(executionToken)
+        ? store.retryDelivery(scope, id, executionToken)
+        : invalidRunnerInput()
     },
     async events(scope, id, after, limit) {
       const result = await operations.eventsPage(scope, id, after, limit)

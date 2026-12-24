@@ -221,7 +221,7 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 可信宿主可用 `ACPPlatformPolicy.openToolDisplay` 在已授权的独占文字轮次发布应用界面事件。使用回调提供的会话、执行编号和信号绑定工具投递。等 `publish(tool, content)` 成功后再确认工具结果。运行时以 Runner 的正文顺序提交 `tool-display`，结束后关闭本轮投递。
 
-从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventsPage(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
+从 `tasks.get(taskId)` 取 `owner.generation`，从 `tasks.eventStatus(taskId)` 取 `executionToken`。调用 `session.steer({ taskId, generation, executionToken, commandId, text })`。同一执行用相同命令号和内容重试即可查询送达状态，改内容会冲突。新回执中的 taskId 对应控制任务，按原主体用 tasks.get 跟踪。执行记录和指纹按 Runner 保留期清理。追加指令的查询索引沿用任务回执策略，满七天后仅在 Runner 确认执行记录已删除时清理。
 
 有原生通道的适配器实现 `steer`，只有确认当前轮已接收才能返回 true。等待时是 `pending_worker_ack`，确认后是 `injected_native`。原生注入需要可用的额外控制槽。未实现该能力的适配器返回 `queued_next_turn`，原轮成功后以新一轮执行；取消或失联会阻止续轮。独占单轮不允许排队追加。
 
@@ -231,7 +231,7 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 受管工作台通过 `scoped.tasks.events(taskId, after, limit)` 按序号读取展示事件。原有流式文本、工具摘要和审批之上，Agent 提供内容时可出现 `thought`、`plan`、`commands`、`config` 和带 `content` 的工具更新。按工具 ID 合并更新。终端日志由可信服务端的 `acpPolicy.readTerminal` 提供，回调需核验当前主体、会话及已存在终端的归属。
 
-需要短期正文续传的可信宿主可设置 `acpPolicy.publishText`。回调收到 `executionId`、Worker `generation`、正整数 `sequence`、正文及取消信号。配置后从专用展示通道读取正文，Runner 仍保存工具、权限和最终结果。返回 `false` 或抛错会停止本轮的展示写入，正文出口不参与结算。内嵌展示使用 `tool-display.textOffset` 指明在完整正文中的字符位置。示例见 [Agent 双 Worker 部署](https://github.com/hai-series/hai-framework/blob/main/apps/agent/deploy/README.md)。
+内置模式下，需要短期正文续传的可信宿主可设置 `acpPolicy.publishText`。回调收到 `executionId`、Worker `generation`、正整数 `sequence`、正文及取消信号。配置后从专用展示通道读取正文，Runner 仍保存工具、权限和最终结果。返回 `false` 或抛错会停止本轮的展示写入，正文出口不参与结算。内嵌展示使用 `tool-display.textOffset` 指明在完整正文中的字符位置。示例见 [Agent 双 Worker 部署](https://github.com/hai-series/hai-framework/blob/main/apps/agent/deploy/README.md)。
 
 提供响应入口的应用可设置 `acpPolicy.interactiveElicitation: true`。将 `elicitation` 显示为结构化表单或需用户确认的 HTTPS 地址，通过同一认证主体的 `scoped.elicitations.respond(id, response)` 返回接受、拒绝或取消。表单接收受限结构，服务端在转交前重新校验。响应、期限达到或取消后停止接收该请求的输入。
 
@@ -260,6 +260,13 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 错误码：070 Git 缺失；071 普通操作失败；072 参数；073 未登记；074 占用；075 不支持；076 取消；077 超时；078 输出无效/超限；079 状态冲突；080 多工程部分失败；081 已关闭；082 运行环境不可用；083 模型不兼容；084 清理失败。统一前缀 `hai:ai:`。错误不包含原始 stderr、凭据或完整命令行。
 
 ## 事件与恢复边界
+
+### 外置 Runner 事件
+
+- 默认 `eventStorage.mode: internal`。启用 `external` 前，API 和 Worker 均调用 `runner.init(config, { eventSink })`。`RunnerEventSink.id` 标识同一存储和协议，`kinds` 显式列出自注册作业。受管 ACP 自动选择对外通知，内部 `ready` 保留在 Runner。外置时正文只走宿主端口，跳过 `acpPolicy.publishText`。作业可用 `context.emit(value, { internal: true })` 保留内部记录。禁止按载荷里的 `type` 推断权限。
+- `publish(event, signal)` 按 `executionToken + sequence` 去重，复核作用域、执行编号和归属代次。宿主原子提交后返回 `committed`，暂不可用返回 `retry`，同键内容不一致返回 `conflict`。受理和回复分开，审批及表单仍走原接口，重连时复查截止时间和任务状态。私密回答不得进入事件。不要把产品序号当成源序号。
+- 可按源序号回读时实现 `read`，严格限定 `after < sequence <= through` 和 `limit`。省略时只可按宿主游标续读，`events`、`eventsPage`、`session.stream` 和 `onEvent` 不可用。用 `scoped.tasks.eventStatus(taskId)` 取得执行标识，结合 `tasks.get` 的归属代次调用 `steer`。仅使用已授权任务回执。
+- 查看 `runner.stats()` 的 `delivery` 和 `runner.eventStatus(scope, id)`。挂起后核实宿主记录，按原 `executionToken` 调用 `runner.retryDelivery(scope, id, executionToken)`，只补交事件。切回内置时保留原端口和作业声明，直到旧任务交付、回读和保留期结束。
 
 事件保留原生内容。智能体提供 messageId 时，prompt.text 使用最后一条消息；没有 messageId 时合并本轮收到的文本。HTTP 的 session/new 响应与会话事件是独立通道，早期事件可能稍晚到达；需要严格结果时使用 promptStructured，混入说明或不完整 JSON 会返回失败，不自动截取一个看似合法的对象。
 

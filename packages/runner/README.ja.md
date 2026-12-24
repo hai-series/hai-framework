@@ -22,6 +22,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 設定の入口、既定値、指定できる値、反映の条件は[設定一覧](../../docs/usage/configuration/runner.ja.md)を参照してください。
 
+`eventStorage.mode` の既定値は `internal` です。外部配信時は API と Worker の双方に `eventSink` を注入します。 [配信と復旧](../../docs/usage/function/runner.ja.md#event-delivery)
+
 `maxEventBytes` (512 KiB) 1 件の UTF-8 JSON バイト数。`EVENT_LIMIT` なら概要と参照先を送ります。
 
 ## 機能

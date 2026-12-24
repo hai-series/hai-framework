@@ -25,7 +25,7 @@ function value<T>(result: HaiResult<T>) {
 }
 
 describe.skipIf(!image)('managed ACP on the real container runner', () => {
-  it('releases an inactive worker even when the browser left its conversation open', async () => {
+  it.each(['internal', 'projection'] as const)('releases an inactive worker and keeps scoped execution identity (%s)', async (mode) => {
     const inspect = await shell(engine, [
       'image',
       'inspect',
@@ -35,8 +35,14 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
     ])
     const fixture = await readFile(new URL('./fixtures/acp-multiplex.mjs', import.meta.url), 'utf8')
     const runner = frameworkRunner.create()
+    const notices = new Map<string, string>()
     value(await runner.init({
       engine,
+      eventStorage: {
+        mode: mode === 'projection'
+          ? 'external'
+          : 'internal',
+      },
       nodeId: 'idle-node',
       environments: [
         {
@@ -50,7 +56,18 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           },
         },
       ],
-    }))
+    }, mode === 'projection'
+      ? {
+          eventSink: {
+            id: 'product',
+            async publish(event) {
+              if (event.data && typeof event.data === 'object' && !Array.isArray(event.data) && event.type === 'elicitation' && typeof event.data.id === 'string')
+                notices.set(event.executionId, event.data.id)
+              return 'committed'
+            },
+          },
+        }
+      : undefined))
     try {
       value(await ai.init({
         acp: {
@@ -67,6 +84,7 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
         },
       }, {
         runner,
+        acpPolicy: { interactiveElicitation: true },
         acpAdapters: {
           fixture: {
             configure: () => ({
@@ -78,7 +96,7 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           },
         },
       }))
-      const scoped = ai.acp.scoped({ tenantId: 'test', userId: 'owner' })
+      const scoped = ai.acp.scoped({ tenantId: 'test', userId: `owner-${mode}` })
       const request = {
         agentId: 'fixture',
         execution: { mode: 'task' },
@@ -97,6 +115,35 @@ describe.skipIf(!image)('managed ACP on the real container runner', () => {
           'inspect-history',
         ],
       })
+      if (mode === 'projection') {
+        const unsupported = {
+          success: false,
+          error: { code: HaiAIError.ACP_UNSUPPORTED.code },
+        }
+        const observer = {
+          onEvent: vi.fn(),
+        }
+        expect(await replacement.prompt('no replay', observer)).toMatchObject(unsupported)
+        expect(observer.onEvent).not.toHaveBeenCalled()
+        await expect(replacement.stream('no replay').next()).rejects.toThrow()
+        const { taskId } = value(await replacement.submit({ prompt: 'elicitation', idempotencyKey: 'question' }))
+        await expect.poll(() => notices.get(taskId)).toBeDefined()
+        expect(await scoped.tasks.events(taskId)).toMatchObject(unsupported)
+        expect(await scoped.tasks.eventsPage(taskId)).toMatchObject(unsupported)
+        const status = value(await scoped.tasks.eventStatus(taskId))
+        expect(status).toMatchObject({ mode, state: 'running' })
+        const command = {
+          taskId,
+          generation: value(await scoped.tasks.get(taskId)).owner!.generation,
+          executionToken: status.executionToken,
+          commandId: 'follow-up',
+          text: 'follow-up',
+        }
+        const next = value(await replacement.steer(command))
+        expect(next.mode).toBe('queued_next_turn')
+        value(await scoped.elicitations.respond(notices.get(taskId)!, { action: 'decline' }))
+        await expect.poll(async () => value(await scoped.tasks.get(next.taskId)).status).toBe('succeeded')
+      }
       value(await replacement.close())
 
       const options = { singleTurn: true, idempotencyKey: 'single-turn' }

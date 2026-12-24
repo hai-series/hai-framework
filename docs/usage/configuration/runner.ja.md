@@ -104,9 +104,19 @@ executor: true
 
 | パス | 型と指定可能な値 | 既定値または必須条件 | 用途 |
 | --- | --- | --- | --- |
+| `eventStorage.mode` | `internal` / `external` | `internal` | `eventStorage.mode` の既定値は `internal` です。外部配信時は API と Worker の双方に `eventSink` を注入します。 `HAI_RUNNER_EVENTSTORAGE_MODE` · [配信と復旧](../function/runner.ja.md#event-delivery) |
 | `maxEventBytes` | 1～524288 の整数 | `524288` | 1 件の UTF-8 JSON バイト数。`EVENT_LIMIT` なら概要と参照先を送ります。 |
 | `maxEvents` | 1～100000 の整数 | `10000` | 1 回の実行で書き込めるイベント数。書き込みごとのバイト数と累積バイト数にも上限があります |
 | `retentionMs` | 3600000～31536000000 ミリ秒の整数 | `604800000`（7 日） | 実行ノードが確定済みジョブ、イベント、追加の冪等キーを削除するまでの保持期間。未照合の `unknown` は保持します |
+
+```yaml schema=@h-ai/runner:RunnerConfigSchema
+nodeId: reports-api
+executor: false
+eventStorage:
+  mode: external
+```
+
+`eventStorage.mode` の既定値は `internal` です。外部配信時は API と Worker の双方に `eventSink` を注入します。 [runner.init(config, { eventSink })](../function/runner.ja.md#event-delivery)
 
 `retentionMs` は `auto` のジョブだけに適用します。削除時期を個別に決めるには、`runner.submit` で `retentionMode` を指定し、[手動削除](../function/runner.ja.md#stored-inputs)を計画します。
 

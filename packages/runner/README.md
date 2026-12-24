@@ -24,6 +24,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 在[模块配置清单](../../docs/usage/configuration/runner.md)中查阅配置入口、默认值、取值限制和生效条件。
 
+`eventStorage.mode` 默认 `internal`。外置事件需要在 API 和 Worker 同时注入 `eventSink`。 [事件交付与恢复](../../docs/usage/function/runner.md#event-delivery)
+
 `maxEventBytes` (512 KiB) 单条事件的 UTF-8 JSON 字节数。超限返回 `EVENT_LIMIT`，可改发摘要和引用。
 
 ## 功能说明

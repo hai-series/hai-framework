@@ -62,17 +62,18 @@ const id = accepted.data.id
 
 ## 数据库
 
-Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名、排队锁和节点心跳。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
+Runner 在共享 RelDB 中使用六张表，分别保存任务、事件、外置交付状态、别名、排队锁和节点心跳。初始化创建缺失的表和索引，并检查已有表包含所有必需列；列缺失时初始化失败。时间与截止点统一使用数据库时钟和 Unix 毫秒，字段表中的 `—` 表示未声明数据库默认值。 [RelDB 数据结构](reldb.md)
 
 | 表名 | 记什么（一句话） | 谁写入 | 什么时候删 |
 | --- | --- | --- | --- |
 | [`hai_runner_executions`](#table-hai-runner-executions) | 每个任务一张单：输入、状态、被谁领走、预留了多少资源、结果和失败原因 | 提交、领取、续租和结算的 Runner 节点 | 自动到期或显式调用 `purge` 时删除 |
+| [`hai_runner_event_delivery`](#table-hai-runner-event-delivery) | 外置执行的交付状态和一个待发槽 | Runner 提交端和执行端 | 无待发事件时随执行清理 |
 | [`hai_runner_events`](#table-hai-runner-events) | 任务执行中的进度消息，按任务和序号排队 | 执行节点的处理器（`context.emit`） | 跟随所属任务一起删除 |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | 别名索引：某个业务幂等键指向哪张任务单 | 用 `reuseKey` 复用已有执行时，提交节点补记 | 跟随原任务一起删除（外键级联） |
 | [`hai_runner_gate`](#table-hai-runner-gate) | 一把库内排队锁：让“先查后写”的操作一次只进一个 | 所有节点的提交、领取、取消、结算和核验 | 永不删除，每个库固定一行 |
 | [`hai_runner_nodes`](#table-hai-runner-nodes) | 当前代次的心跳、排空标记及并发上限 | 执行进程 | 正常关闭或清理过期心跳 |
 
-以月报为例，五张表在一次任务里的分工是：
+以月报为例，内置模式下五张表在一次任务里的分工是：
 
 1. 提交（带 `idempotencyKey`）→ `executions` 写入一行 `queued`，执行 ID 由主体、`kind` 和该键算出。
 2. 执行节点领取 → 同一行补上 `owner_node`、`owner_generation`、租约和 `run_until`，状态变 `running`。
@@ -189,6 +190,26 @@ Runner 在共享 RelDB 中使用五张表，分别保存任务、事件、别名
 ```
 
 处理器从 `RunnerContext.locale` 读取首次提交保存的语言。重试改用其他语言仍取得已有执行。读取缺少 `locale` 的记录时，处理器上下文中的语言为 `undefined`，宿主自行选择默认语言。执行 ID 和附加幂等键的查询始终使用服务端提供的主体。
+
+<a id="table-hai-runner-event-delivery"></a>
+
+### `hai_runner_event_delivery`
+
+| 字段 | 类型 | 可空 | 数据库默认值 | 用途 | 示例 |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `TEXT` | 否 | — | 执行主键 | `<report-id>` |
+| `execution_token` | `TEXT` | 否 | — | 执行实例 | `<token>` |
+| `sink_id` | `TEXT` | 否 | — | 固定宿主目标 | `reports.v1` |
+| `replay` | `BIGINT` | 否 | 0 | 支持回读时为 1 | `1` |
+| `acknowledged` | `BIGINT` | 否 | 0 | 已连续确认的源序号 | `3` |
+| `pending_json` | `LONGTEXT` | 是 | — | 单条待交付信封，确认后清空 | `NULL` |
+| `pending_at` | `BIGINT` | 否 | 0 | 受理时间 | `0` |
+| `pending_bytes` | `BIGINT` | 否 | 0 | 计入预算的载荷字节 | `0` |
+| `retry_at` | `BIGINT` | 否 | 0 | 下次可领取时间 | `0` |
+| `attempts` | `BIGINT` | 否 | 0 | 当前记录的尝试次数 | `0` |
+| `blocked` | `BIGINT` | 否 | 0 | 冲突或耗尽重试时为 1 | `0` |
+
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. 时间为数据库毫秒。待发正文可能在故障期间保留，未确认时阻止过期删除和手工清理。已外置的事件不写入 `hai_runner_events`。源序号与产品序号分开计数。 [由宿主保存事件](../function/runner.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>

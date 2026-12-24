@@ -59,17 +59,18 @@ Use `runner.get(scope, id)` for the latest receipt. On success, read `data.statu
 
 ## Database
 
-Runner uses five shared RelDB tables for jobs, events, aliases, the queue lock and heartbeats. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
+Runner uses six shared RelDB tables for jobs, events, delivery state, aliases, the queue lock and heartbeats. Initialization creates missing tables and indexes and checks that existing tables contain every required column; a missing column fails initialization. Timestamps and deadlines use the database clock and Unix milliseconds. `—` means the column has no declared database default. [RelDB data structures](reldb.en.md)
 
 | Table | What it records (one line) | Who writes | When it is deleted |
 | --- | --- | --- | --- |
 | [`hai_runner_executions`](#table-hai-runner-executions) | One sheet per job: input, status, owner, reserved resources, result, and failure reason | Runner nodes that submit, claim, renew, and settle | Automatic expiry or explicit `purge` |
+| [`hai_runner_event_delivery`](#table-hai-runner-event-delivery) | Delivery state and one pending slot per external job | Runner submitter and executor | With the execution once the slot is empty |
 | [`hai_runner_events`](#table-hai-runner-events) | Progress messages written during a run, ordered by job and sequence | The handler on an execution node (`context.emit`) | Together with its job |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | An alias index: which job sheet a business idempotency key points to | The submitting node when `reuseKey` reuses an existing execution | Together with the original job (foreign-key cascade) |
 | [`hai_runner_gate`](#table-hai-runner-gate) | A database-wide queue lock: lets "check first, then write" operations in one at a time | Every node during submit, claim, cancel, settle, and reconcile | Never; exactly one row per database |
 | [`hai_runner_nodes`](#table-hai-runner-nodes) | Heartbeat, drain flag and limits per generation | Executor | Graceful shutdown or expired heartbeat cleanup |
 
-Using the monthly report as an example, the five tables divide the work like this:
+Using the monthly report as an example, the five internal-mode tables divide the work like this:
 
 1. Submit with an `idempotencyKey` → `executions` gets one `queued` row; the execution ID is derived from the scope, `kind`, and that key.
 2. An execution node claims it → the same row gets `owner_node`, `owner_generation`, the lease, and `run_until`; the status becomes `running`.
@@ -187,6 +188,26 @@ This excerpt corresponds to the receipt above. `<report-id>` refers to this exec
 ```
 
 The handler reads the locale saved on the first submission from `RunnerContext.locale`. A retry in another locale still returns the existing execution. When a saved request omits `locale`, the handler sees `undefined` and the host chooses a default. Execution ID and additional-key lookups use the scope supplied by the server.
+
+<a id="table-hai-runner-event-delivery"></a>
+
+### `hai_runner_event_delivery`
+
+| Field | Type | Nullable | Database default | Purpose | Example |
+| --- | --- | --- | --- | --- | --- |
+| `id` | `TEXT` | No | — | Execution primary key | `<report-id>` |
+| `execution_token` | `TEXT` | No | — | Execution instance | `<token>` |
+| `sink_id` | `TEXT` | No | — | Pinned host target | `reports.v1` |
+| `replay` | `BIGINT` | No | 0 | 1 for source replay | `1` |
+| `acknowledged` | `BIGINT` | No | 0 | Last contiguous acknowledgement | `3` |
+| `pending_json` | `LONGTEXT` | Yes | — | One pending envelope, cleared on commit | `NULL` |
+| `pending_at` | `BIGINT` | No | 0 | Acceptance time | `0` |
+| `pending_bytes` | `BIGINT` | No | 0 | Payload bytes charged | `0` |
+| `retry_at` | `BIGINT` | No | 0 | Next claim time | `0` |
+| `attempts` | `BIGINT` | No | 0 | Attempts for this record | `0` |
+| `blocked` | `BIGINT` | No | 0 | 1 on conflict or exhaustion | `0` |
+
+`hai_runner_delivery_due_idx (sink_id, replay, blocked, retry_at)`. Times use database milliseconds. Pending bodies can survive outages and block automatic and manual deletion. External events bypass `hai_runner_events`. Source and product cursors are independent. [Store events in the host](../function/runner.en.md#event-delivery)
 
 <a id="events"></a>
 <a id="table-hai-runner-events"></a>

@@ -4,8 +4,11 @@ export { runner } from './runner-main.js'
 export { HaiRunnerError } from './runner-types.js'
 export type {
   RunnerContext,
+  RunnerDelivery,
   RunnerEvent,
   RunnerEventPage,
+  RunnerEventSink,
+  RunnerEventStatus,
   RunnerExecution,
   RunnerFunctions,
   RunnerHandler,

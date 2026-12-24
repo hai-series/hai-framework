@@ -4,13 +4,14 @@ import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } f
 import type { RunnerContainerIdentity } from './runner-container.js'
 import type { PodmanAdmission } from './runner-podman.js'
 import type { RunnerProcessIdentity } from './runner-process.js'
-import type { RunnerContext, RunnerEventPage, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerStoredInput, RunnerWarmPool } from './runner-types.js'
+import type { RunnerContext, RunnerEventPage, RunnerEventSink, RunnerEventStatus, RunnerExecution, RunnerJson, RunnerNode, RunnerOwner, RunnerReconciliation, RunnerScope, RunnerStats, RunnerStoredInput, RunnerWarmPool } from './runner-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import process from 'node:process'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { storedRequestSchema } from './runner-config.js'
+import { createEventDelivery, DELIVERY, deliveryColumns } from './runner-delivery.js'
 import { runnerM } from './runner-i18n.js'
 import { HaiRunnerError } from './runner-types.js'
 
@@ -417,6 +418,7 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       },
     ],
     [EXECUTIONS, executions],
+    [DELIVERY, deliveryColumns],
     [
       IDEMPOTENCY,
       {
@@ -509,6 +511,16 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
       ['state', 'run_until'],
     ],
     [
+      DELIVERY,
+      'hai_runner_delivery_due_idx',
+      [
+        'sink_id',
+        'replay',
+        'blocked',
+        'retry_at',
+      ],
+    ],
+    [
       EVENTS,
       'hai_runner_event_cursor_idx',
       ['execution_id', 'sequence_number'],
@@ -549,7 +561,7 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
  * function controller(config: RunnerConfig, owner: RunnerOwner) { return makeStore(config, owner, new Map()) }
  * ```
  */
-export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmission: PodmanAdmission, ownerProcess?: RunnerProcessIdentity) {
+export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmission: PodmanAdmission, ownerProcess?: RunnerProcessIdentity, eventSink?: RunnerEventSink) {
   const envById = new Map(config.environments.map(item => [item.id, item]))
   const localEnvironments = config.environments.filter(item => !item.architecture || item.architecture === process.arch)
   const envKeys = localEnvironments.filter(item => !item.runtimeProfile).map(item => hash(item))
@@ -570,6 +582,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     ? 'kind = CAST(? AS BINARY)'
     : 'kind = ?'
   const now = clock()
+  const delivery = createEventDelivery(config, owner, now, eventSink)
   const resultValue = databaseType === 'postgresql'
     ? 'CAST(? AS JSONB)'
     : databaseType === 'mysql'
@@ -680,6 +693,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           ? 'IS NOT NULL'
           : 'IS NULL'}
           AND ${endedAt} <= ${statementTime} - ?
+          AND NOT EXISTS (SELECT 1 FROM ${DELIVERY} pending WHERE pending.id = q.id AND pending.pending_json IS NOT NULL)
           AND NOT EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id)
         ORDER BY ${endedAt}, q.updated_at, q.id LIMIT ?
       ) AS ${state}_candidates`
@@ -693,6 +707,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
   /** 调用方已在协调事务内核对状态和子记录。删除行数异常须抛错回滚事件与级联删除的幂等映射。 */
   async function removeExecutions(sql: DmlOperations, ids: string[], manual?: { scopeKey: string, kind: string, executionToken: string }) {
     const keys = ids.map(() => '?').join(', ')
+    data(await sql.execute(`DELETE FROM ${DELIVERY} WHERE id IN (${keys}) AND pending_json IS NULL`, ids))
     data(await sql.execute(`DELETE FROM ${EVENTS} WHERE execution_id IN (${keys})`, ids))
     const guard = manual
       ? 'manual_retention = 1 AND scope_key = ? AND kind = ? AND execution_token = ?'
@@ -713,6 +728,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
 
   const cleanup = { removed: 0, failures: 0, elapsedMs: 0 }
   return {
+    delivery,
     /** 用数据库时间记录独立代次，进程重启不会覆盖上一代的状态。 */
     async publishNode(draining: boolean): Promise<HaiResult<void>> {
       const update = databaseType === 'mysql'
@@ -803,11 +819,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           FROM ${EXECUTIONS}`))
         if (!counts)
           return unavailable()
+        const backlog = data(await reldb.sql.get<{ pending: number, bytes: number, blocked: number }>(`
+          SELECT COUNT(*) AS pending, SUM(pending_bytes) AS bytes, SUM(blocked) AS blocked
+          FROM ${DELIVERY} WHERE pending_json IS NOT NULL`))
         const oldest = (await expired(reldb.sql, 1))[0]
         const storage = databaseType === 'postgresql'
           ? data(await reldb.sql.query<{ name: string, allocated: string, indexes: string, dead: string }>(`
             SELECT relname AS name, pg_table_size(relid) AS allocated, pg_indexes_size(relid) AS indexes, n_dead_tup AS dead
-            FROM pg_catalog.pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN (?, ?, ?, ?, ?) ORDER BY relname`, [
+            FROM pg_catalog.pg_stat_user_tables WHERE schemaname=current_schema() AND relname IN (?, ?, ?, ?, ?, ?) ORDER BY relname`, [
+              DELIVERY,
               EXECUTIONS,
               EVENTS,
               IDEMPOTENCY,
@@ -824,6 +844,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           executions: Number(counts.jobs),
           events: Number(counts.events_count),
           eventBytes: Number(counts.bytes_used),
+          delivery: {
+            pending: Number(backlog?.pending ?? 0),
+            bytes: Number(backlog?.bytes ?? 0),
+            blocked: Number(backlog?.blocked ?? 0),
+          },
           idempotencyKeys: Number(counts.keys_count),
           unresolved: Number(counts.unresolved),
           oldestDueAt: oldest
@@ -893,7 +918,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       return serialized<{ removed: boolean }>(async (sql) => {
         const row = data(await sql.get<Pick<ExecutionRow, 'kind' | 'execution_token' | 'manual_retention' | 'state' | 'reconciled_at'> & { has_children: number | boolean }>(`
           SELECT q.kind, q.execution_token, q.manual_retention, q.state, q.reconciled_at,
-            EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id) AS has_children
+            (EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id)
+             OR EXISTS (SELECT 1 FROM ${DELIVERY} d WHERE d.id = q.id AND d.pending_json IS NOT NULL)) AS has_children
           FROM ${EXECUTIONS} q WHERE q.id = ? AND q.scope_key = ? AND q.kind = ?`, [id, scopeKey, kind]))
         if (!row || row.kind !== kind)
           return core.ok({ removed: false })
@@ -994,7 +1020,16 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (Number(queued?.total) >= config.maxQueued)
           return overflow()
 
+        const eventTarget = delivery.target(request.kind)
+        if (eventTarget) {
+          // 已停止的执行也可能仍有待发事件。宿主持续不可用时拒绝新工作，保留核验依据。
+          const backlog = data(await sql.get<{ total: number | string }>(`SELECT COUNT(*) AS total FROM ${DELIVERY}
+            WHERE sink_id = ? AND pending_json IS NOT NULL`, [eventTarget.id]))
+          if (Number(backlog?.total) >= config.maxQueued)
+            return overflow()
+        }
         const saved: StoredRequest = {
+          eventTarget,
           scope: request.scope,
           input: request.input,
           locale: request.locale,
@@ -1036,6 +1071,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         const row = await find(sql, id, scopeKey)
         if (!row)
           throw new Error('Newly inserted execution could not be read')
+        if (eventTarget) {
+          data(await sql.execute(`INSERT INTO ${DELIVERY} (id, execution_token, sink_id, replay)
+            VALUES (?, ?, ?, ?)`, [
+            id,
+            row.execution_token,
+            eventTarget.id,
+            Number(eventTarget.replay),
+          ]))
+        }
         return core.ok(projectRequest(row))
       })
     },
@@ -1459,6 +1503,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             : null)
         }
         const request = databaseValue<StoredRequest>(row.request_json)
+        if (request.eventTarget && !delivery.compatible(row.kind, request.eventTarget)) {
+          data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'failed', reason = 'event-storage', reuse_key = NULL, updated_at = ${now}
+            WHERE id = ? AND execution_token = ? AND state = 'queued'`, [row.id, row.execution_token]))
+          return core.ok(null)
+        }
         const standby = row.pool_fingerprint && warmIds.length
           ? data(await sql.get<ExecutionRow>(`
           SELECT w.id, w.container_json FROM ${EXECUTIONS} w JOIN ${EXECUTIONS} q ON q.id = ?
@@ -1674,7 +1723,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 且事件序号与累计字节都不超限；租约失效返回 LEASE_LOST，触及额度返回 EVENT_LIMIT。
      * 事件插入与执行行的计数更新在同一事务，读取端不会看到缺号。
      */
-    async emit({ id, executionToken }: RunnerLease, value: RunnerJson): Promise<HaiResult<void>> {
+    async emit(claim: RunnerClaim, value: RunnerJson, signal: AbortSignal, internal?: true): Promise<HaiResult<void>> {
+      const { id, executionToken } = claim
       const encoded = JSON.stringify({ value })
       const bytes = Buffer.byteLength(encoded)
       const result = await reldb.tx.wrap(async (sql) => {
@@ -1699,6 +1749,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             ? eventLimit()
             : lost()
         }
+        if (claim.request.eventTarget && !internal)
+          return core.ok(await delivery.stage(sql, claim, value, bytes))
         const row = data(await sql.get<{ event_sequence: number | string }>(`SELECT event_sequence FROM ${EXECUTIONS} WHERE id = ?`, [id]))
         const sequence = Number(row?.event_sequence)
         const published = data(await sql.execute(`INSERT INTO ${EVENTS} (id, execution_id, sequence_number, event_json, created_at)
@@ -1716,9 +1768,70 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           throw new Error('Event owner lost')
         return core.ok(undefined)
       })
-      return result.success
-        ? result.data
-        : unavailable()
+      if (!result.success)
+        return unavailable()
+      if (!result.data.success)
+        return result.data
+      return result.data.data === undefined
+        ? core.ok(undefined)
+        : delivery.confirm(claim, result.data.data, signal)
+    },
+
+    /** 无需访问宿主即可核验身份和回读能力。 */
+    async eventStatus(scope: RunnerScope, id: string): Promise<HaiResult<RunnerEventStatus>> {
+      const result = await reldb.sql.get<{
+        state: RunnerExecution['status']
+        token: string
+        latest: number | string
+        replay: number | string | null
+        pending: number | string
+        blocked: number | string
+      }>(`SELECT q.state, q.execution_token AS token, COALESCE(d.acknowledged, q.event_sequence) AS latest,
+          d.replay, d.pending_bytes AS pending, d.blocked
+        FROM ${EXECUTIONS} q LEFT JOIN ${DELIVERY} d ON d.id=q.id AND d.execution_token=q.execution_token
+        WHERE q.id = ? AND q.scope_key = ?`, [
+        id,
+        hash([scope.tenantId, scope.userId]),
+      ])
+      if (!result.success)
+        return unavailable()
+      if (!result.data)
+        return missing()
+      const row = result.data
+      return core.ok({
+        state: row.state,
+        executionToken: row.token,
+        latestSequence: Number(row.latest),
+        mode: row.replay === null
+          ? 'internal'
+          : Number(row.replay)
+            ? 'external'
+            : 'projection',
+        pending: Number(row.pending) > 0,
+        blocked: Number(row.blocked) > 0,
+      })
+    },
+
+    /** 仅在宿主核对接纳结果后重新开放同一待发槽。 */
+    async retryDelivery(scope: RunnerScope, id: string, executionToken: string): Promise<HaiResult<void>> {
+      if (!eventSink)
+        return unavailable()
+      const result = await reldb.sql.execute(`UPDATE ${DELIVERY} SET blocked = 0, attempts = 0, retry_at = ${now}
+        WHERE id = ? AND execution_token = ? AND blocked = 1 AND pending_json IS NOT NULL AND sink_id = ? AND replay = ?
+        AND EXISTS (SELECT 1 FROM ${EXECUTIONS} q WHERE q.id = ? AND q.scope_key = ? AND q.execution_token = ?)`, [
+        id,
+        executionToken,
+        eventSink.id,
+        Number(!!eventSink.read),
+        id,
+        hash([scope.tenantId, scope.userId]),
+        executionToken,
+      ])
+      if (!result.success)
+        return unavailable()
+      return result.data.changes === 1
+        ? core.ok(undefined)
+        : conflict()
     },
 
     /** 单个语句读取归属、执行标识和事件，避免两次读之间发生清理或重建。 */
@@ -1726,16 +1839,22 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       const page = await reldb.sql.query<{
         state: RunnerExecution['status']
         token: string
+        sink_id: string | null
+        generation: string | null
+        kind: string
+        replay: number | string
         latest: number | string
         earliest: number | string | null
         sequence_number: number | string | null
         event_json: { value: RunnerJson } | string
         created_at: number | string
       }>(
-        `SELECT q.state, q.event_sequence AS latest, q.execution_token AS token,
+        `SELECT q.state, COALESCE(d.acknowledged, q.event_sequence) AS latest, q.execution_token AS token,
+          q.kind, q.owner_generation AS generation, d.sink_id, d.replay,
           (SELECT MIN(h.sequence_number) FROM ${EVENTS} h WHERE h.execution_id=q.id) AS earliest,
           e.sequence_number, e.event_json, e.created_at
-          FROM ${EXECUTIONS} q LEFT JOIN ${EVENTS} e ON e.execution_id=q.id AND e.sequence_number > ?
+          FROM ${EXECUTIONS} q LEFT JOIN ${DELIVERY} d ON d.id=q.id AND d.execution_token=q.execution_token
+          LEFT JOIN ${EVENTS} e ON d.id IS NULL AND e.execution_id=q.id AND e.sequence_number > ?
           WHERE q.id = ? AND q.scope_key = ? ORDER BY e.sequence_number ASC LIMIT ?`,
         [
           after,
@@ -1752,6 +1871,22 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       try {
         const executionToken = first.token
         const latestSequence = Number(first.latest)
+        if (first.sink_id !== null) {
+          return delivery.page({
+            scope,
+            id,
+            token: executionToken,
+            latest: latestSequence,
+            generation: first.generation,
+            kind: first.kind,
+            state: first.state,
+            sinkId: first.sink_id,
+            replay: !!Number(first.replay),
+            after,
+            limit,
+            expected,
+          })
+        }
         const minRetainedSequence = Number(first.earliest ?? latestSequence + 1)
         const changed = expected !== undefined && expected !== executionToken
         return core.ok({

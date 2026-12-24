@@ -20,6 +20,7 @@ afterEach(async () => {
   for (const name of [
     'hai_runner_nodes',
     'hai_runner_events',
+    'hai_runner_event_delivery',
     'hai_runner_idempotency',
     'hai_runner_executions',
     'hai_runner_gate',

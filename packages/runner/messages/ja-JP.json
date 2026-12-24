@@ -9,5 +9,7 @@
   "runner_leaseLost": "実行のリースが期限切れです",
   "runner_cleanupUnconfirmed": "実行リソースの解放を確認できません",
   "runner_eventLimit": "イベント単体のサイズ、件数または累計ペイロードの上限に達しました",
-  "runner_storedRequestInvalid": "保存された実行リクエストの形式が正しくありません"
+  "runner_storedRequestInvalid": "保存された実行リクエストの形式が正しくありません",
+  "runner_eventReplayUnsupported": "元のイベントを読み戻せません。ホストから再開してください。",
+  "runner_eventDeliveryFailed": "イベントの配信が未確認です。ホストの受領状況を確認してください。"
 }

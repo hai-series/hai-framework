@@ -195,9 +195,9 @@ Every process must start Runner before it can submit or query; processes that on
 | --- | --- | --- | --- | --- |
 | `runner.create()` | Create another instance with an independent lifecycle in the same process, for example to manage an API role and an execution role separately | No arguments. Shares the RelDB connection already initialized by the process, just like the default `runner` | `RunnerFunctions`. Call `init` to start it | `const api = runner.create()` |
 | `RunnerConfigSchema.safeParse(input)` | Validate the settings read by the host | Configuration object supplied by YAML or application code | Zod result. Success data includes defaults. On failure, `error.issues` identifies the fields | `RunnerConfigSchema.safeParse({ nodeId: 'reports-api' })` |
-| `runner.init(config)` | Initialize the durable tables and start a node | `config: RunnerConfigInput`. `nodeId` is required and `executor` defaults to `true`. [Configuration fields](../configuration/runner.en.md#configuration-fields) | `Promise<HaiResult<void>>`. Configuration, database, or duplicate startup errors stop initialization | `await runner.init({ nodeId: 'reports-api', executor: false })` |
+| `runner.init(config, options?)` | Initialize the durable tables and start a node | `config: RunnerConfigInput`. `nodeId` is required and `executor` defaults to `true`. [Configuration fields](../configuration/runner.en.md#configuration-fields) | `Promise<HaiResult<void>>`. Configuration, database, or duplicate startup errors stop initialization | `await runner.init({ nodeId: 'reports-api', executor: false })` |
 | `runner.isExecutor` | Check whether the instance is active in the execution role | Read-only property | `boolean`. Returns `false` before initialization, during shutdown, or on API-only nodes | `const canExecute = runner.isExecutor` |
-| `runner.register(kind, handler)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Registering the same kind twice on one instance returns `CONFLICT`, and an instance holds at most 100 kinds. On an `executor: false` node the call succeeds but has no effect, and the returned unregister function does nothing | `runner.register('report.v1', async input => input)` |
+| `runner.register(kind, handler, options?)` | Bind a job kind to a trusted handler | `kind` is a 1–100 character identifier. `handler(input, context)` validates the input and returns JSON asynchronously | `HaiResult<() => void>`. Registering the same kind twice on one instance returns `CONFLICT`, and an instance holds at most 100 kinds. API-only nodes skip execution and retain any explicit `options.events` route. | `runner.register('report.v1', async input => input)` |
 | `runner.close()` | Stop claiming, cancel the node's running jobs, and wait for cleanup | No arguments. `closeTimeoutMs` controls the shutdown deadline | `Promise<HaiResult<void>>`. Retries temporary failures when writing final states. Returns `CLEANUP_UNCONFIRMED` if local cleanup or outstanding finalization cannot be confirmed within the deadline. Keep the database open to retry shutdown or reconcile `unknown` jobs | `await runner.close()` |
 
 After local work drains, a failed heartbeat removal logs the `nodeId`, error code and trace ID. The old heartbeat expires naturally. Handle unconfirmed resource cleanup separately through `CLEANUP_UNCONFIRMED`.
@@ -214,6 +214,7 @@ The second argument of `handler(input, context)` describes this execution. `emit
 | `context.owner` | `{ nodeId, generation }` of the current executor and its start generation. `generation` changes after a restart |
 | `context.parentId` | Present for control child jobs only; the parent's execution ID |
 | `context.locale` | Language tag saved at first submission. `undefined` when the submission omitted it, and the host picks the default language |
+| `context.externalEvents` | True when outgoing events for this execution go to the host. |
 | `context.maxResultBytes` | JSON byte budget for the return value, currently 512 KiB (524288 bytes). Exceeding it ends the job as `handler-failed` |
 | `context.signal` | Abort signal fired on cancellation, timeout, or lease loss. Slow queries and I/O should honor it |
 
@@ -427,6 +428,42 @@ The `owner` field confirms that the node in terminal B ran the report. Running `
 
 Map the commands to `POST /reports` and `GET /reports/{id}` to integrate with a web API. In the create route, derive `scope` from the authenticated caller, pass the requested report month in `input`, and return HTTP 202 with `{ id, status }` after submission succeeds. In the query route, derive `scope` from the current authenticated caller and use the path `id` to read status and events. The same long-running execution script claims jobs through PostgreSQL.
 
+<a id="event-delivery"></a>
+
+### Store outgoing events in the host
+
+`internal` writes to `hai_runner_events` by default. Upgrade all nodes and initialize the shared RelDB first. For `external`, inject a trusted `RunnerEventSink` with matching `id`, `kinds` and replay support on API and Worker nodes. The ID names a durable target and protocol version using 1–100 letters, digits, underscores, dots or hyphens. The application implements `archive` below. Call `runner.close()` on shutdown.
+
+```ts
+import type { RunnerEventSink } from '@h-ai/runner'
+import { runner } from '@h-ai/runner'
+
+async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEventSink, 'publish' | 'read'>) {
+  const eventSink: RunnerEventSink = {
+    id: 'reports.v1',
+    kinds: ['report.v1'],
+    publish: (event, signal) => archive.publish(event, signal),
+    read: archive.read?.bind(archive),
+  }
+  const started = await runner.init({ nodeId, executor, eventStorage: { mode: 'external' } }, { eventSink })
+  if (!started.success || !executor)
+    return started
+  const registered = runner.register('report.v1', async (_, context) => {
+    const sent = await context.emit({ type: 'progress', step: 1 })
+    return { recorded: sent.success }
+  })
+  if (!registered.success)
+    await runner.close()
+  return registered
+}
+```
+
+- **Routing**. List custom jobs in `kinds` or override the list on both nodes with `runner.register(kind, handler, { events: 'external' })` or `{ events: 'internal' }`. `runner.eventMode(kind)` describes new submissions. `context.externalEvents` describes the current execution. `context.emit(data, { internal: true })` keeps an internal record outside the external source sequence. Never authorize by `type`. Submission pins the route. An incompatible worker fails with reason `event-storage`. On rollback retain the port, job declarations and replay support until existing records expire.
+- **Commit**. `publish(event, signal)` receives a `RunnerDelivery` with `scope`, `kind`, `executionId`, `executionToken`, `generation`, `sequence` starting at 1, `type`, `createdAt` and `data`. Check identity and generation. Atomically store the deduplication record and product projection keyed by execution instance and source sequence. Return `committed` after durable commit or verification of an identical record, `retry` for a temporary failure or `conflict` for different content at the same key. Delivery is at least once. Product cursors are independent. Send only authorized data. The host manages retention, deletion and access.
+- **Read**. `read(request, signal)` returns `{ items, minRetainedSequence }` for the authorized scope, job and instance. Return contiguous records with `after < sequence <= through` up to `limit`. The confirmed watermark is `through`. If everything expired, return its successor as the minimum. `eventsPage` rejects gaps and mismatched ownership. Rebuild snapshots on cursor expiry. Omit `read` for `projection` mode. In that mode `events/eventsPage` report an error and clients resume through the host.
+- **Recovery**. `emit` checks lease, parent and quotas, commits a single pending slot and publishes outside the database lock. Allow 5 seconds per attempt, about 60 seconds in the foreground and up to 32 queued calls per execution. Retries back off from 100 ms to 5 seconds. A restarted Worker delivers the pending record only. A conflict or 64 failed attempts suspends delivery and pending records prevent cleanup. `runner.eventStatus(scope, id)` returns `HaiResult<RunnerEventStatus>` with `mode`, `state`, `executionToken`, `latestSequence`, `pending` and `blocked`. Verify the host receipt before `runner.retryDelivery(scope, id, executionToken)`, which returns `HaiResult<void>`. Resuming leaves the job and its final state untouched.
+- **Cost**. Monitor `runner.stats()` and `delivery.pending/bytes/blocked`. Backlog at `maxQueued` rejects new external jobs. `eventBytes` tracks cumulative usage. Confirmed external bodies occupy zero Runner event rows. Include host storage and acknowledgement time. The cross-process test `ai-acp-distributed.e2e.test.ts` reports rows, JSON bytes, elapsed time for six identical events and recovery time after a 30-second outage.
+
 <a id="tasks"></a>
 
 ### Submit jobs, resume progress, and cancel
@@ -476,7 +513,7 @@ Containers are a separate choice. Supply an `environmentId` when the job needs p
 | `runner.eventsPage(scope, id, after?, limit?, executionToken?)` | Resume after a disconnect | Save executionToken and the last sequence. On cursorExpired clear local state and restart at 0. | `Promise<HaiResult<RunnerEventPage>>` / `items, state, minRetainedSequence, latestSequence, cursorExpired, executionToken` | `await runner.eventsPage(scope, id, 1, 20)` |
 | `runner.events(scope, id, after?, limit?)` | Continue reading persisted job events | Scope and execution ID. `after` is a nonnegative safe integer and defaults to `0`. Reads events after that sequence. `limit` defaults to `100` and accepts 1–100 | `Promise<HaiResult<RunnerEvent[]>>`. A successful empty page means no more events are currently available | `await runner.events(scope, id, 1, 20)` |
 | `runner.cancel(scope, id, executionToken?)` | Save a cancellation request | Original scope and execution ID. Pass the optional `executionToken` observed at authorization to reject a replacement with `CONFLICT`. Omitting it targets the current execution | `Promise<HaiResult<RunnerExecution>>`. A queued job changes directly to `cancelled`, and a running job usually returns `cancelling` first. A settled job keeps its state and the call still succeeds. Cancelling a parent also stops its control child jobs: queued children become `cancelled`, running ones move to `cancelling` with reason `parent-ended` | `await runner.cancel(scope, id)` |
-| `context.emit(data)` | Save a progress event from a handler | `data: RunnerJson`. Up to 512 KiB (`maxEventBytes`) per event, subject to the event count and total persisted payload limit of 16 MiB per job | `Promise<HaiResult<void>>`. Successful writes are readable through `events` by sequence. An oversized individual event returns `EVENT_LIMIT`; a lost lease or exceeded deadline returns `LEASE_LOST`; an event count or cumulative payload limit returns `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
+| `context.emit(data, options?)` | Save a progress event from a handler | `data: RunnerJson`. Up to 512 KiB (`maxEventBytes`) per event, subject to the event count and total persisted payload limit of 16 MiB per job | `Promise<HaiResult<void>>`. Successful writes are readable through `events` by sequence. An oversized individual event returns `EVENT_LIMIT`; a lost lease or exceeded deadline returns `LEASE_LOST`; an event count or cumulative payload limit returns `EVENT_LIMIT` | `await context.emit({ phase: 'reading' })` |
 
 ##### Submission fields
 
@@ -796,7 +833,7 @@ Container data leaves through three exits; do not mix them up:
 | Text and logs the command prints | `child.stdout`, `child.stderr` | Streamed while the command runs |
 | One regular file in `/output` | `child.artifact(name, maxBytes)` | `/output` exists only when the launch supplies `inputs` (an empty object is enough); read before `child.close()`, up to 50 MiB per file |
 | Multiple files in `/workspace` | `child.snapshot(maxBytes)` | Seed the workspace with `workspace` and use an image with Node.js; returns relative path → Base64, up to 512 files, bounded by the workspace budget (the smaller of 50 MiB and scratch space); skips `.git`, symlinks, and special files |
-| Progress for a client | `context.emit(data)` | Persisted events; clients can resume by sequence after a reconnect |
+| Progress for a client | `context.emit(data, options?)` | Persisted events; clients can resume by sequence after a reconnect |
 
 `child.snapshot` fits "the program changed a pile of files and I need all of them back": for example, an agent edits a project copy, the platform captures the whole workspace, and diffs it against the original snapshot to publish a patch. Use `artifact` for a single output and streams for logs. Call the snapshot while the container is still running; it is gone after close. Warm-pool containers reject a `workspace` seed, so they cannot be used for snapshots.
 
@@ -1224,6 +1261,8 @@ Latency triples are p50 / p95 / p99. Gate includes SQL round trips, pool include
 | `UNAVAILABLE` | A dependency, execution engine, or durable store is unavailable. Resolve the cause and recover using the original idempotency key |
 | `CAPACITY` | The queue is full or requested resources exceed an allowed limit |
 | `LEASE_LOST` | The execution lease is no longer valid or the deadline passed. Check the job status and stop publishing external results after losing the lease |
+| `EVENT_REPLAY_UNSUPPORTED` (`hai:runner:029`) | Resume projection-only data through the host cursor. |
+| `EVENT_DELIVERY_FAILED` (`hai:runner:030`) | Check host acknowledgements, conflicting content and sequence gaps. |
 | `EVENT_LIMIT` | The individual event size, event count or cumulative payload limit was reached. Stop emitting events or end the handler as appropriate |
 | `STORED_REQUEST_INVALID` | The stored request is malformed or its scope is inconsistent. The read or entire page fails. Suspend cleanup and inspect the record |
 | `CLEANUP_UNCONFIRMED` | The cleanup deadline passed or resource shutdown could not be verified. Check the job and reconcile on the original node if needed |

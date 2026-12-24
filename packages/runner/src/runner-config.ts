@@ -102,6 +102,10 @@ export const RunnerConfigSchema = z.strictObject({
     /^[\w./-]+$/u.test(path) && isAbsolute(path) && normalize(path) === path && !path.endsWith('/'))).max(32).default([]),
   /** 单条事件序列化为 UTF-8 JSON 后的字节上限，不影响输入和结果。 */
   maxEventBytes: z.number().int().min(1).max(524_288).default(524_288),
+  /** 控制新执行的对外事件。外置时必须同时注入可信宿主端口。 */
+  eventStorage: z.strictObject({
+    mode: z.enum(['internal', 'external']).default('internal'),
+  }).default({ mode: 'internal' }),
   maxEvents: z.number().int().min(1).max(100_000).default(10_000),
   /** 已结算任务、事件和幂等键的保留期限。未核验的 unknown 不受该期限影响。 */
   retentionMs: z.number().int().min(3_600_000).max(365 * 86_400_000).default(7 * 86_400_000),
@@ -195,6 +199,10 @@ export const submitSchema = z.strictObject({
  */
 export const storedRequestSchema = z.object({
   scope: submitSchema.shape.scope,
+  eventTarget: z.strictObject({
+    id,
+    replay: z.boolean(),
+  }).optional(),
   input: json,
   locale: submitSchema.shape.locale,
   environment: environment.optional(),

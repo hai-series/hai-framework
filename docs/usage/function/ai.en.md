@@ -2179,6 +2179,7 @@ Bind trusted identity, register agents/workspaces and create sessions. Verify ap
 | `managed.close()` | Close this session | — | `HaiResult<void>` | `await managed.close()` |
 | `scoped.tasks.findSubmission(sessionId, idempotencyKey)` | Recover an accepted turn receipt | `sessionId: string, idempotencyKey: string`. Use the original session and the idempotency key from the submission. | `HaiResult<{ taskId, status }\|null>` with `null` when no execution is found | `await scoped.tasks.findSubmission(sessionId, turnKey)` |
 | `scoped.tasks.get(id)` | Inspect status and owner | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.get(taskId)` |
+| `scoped.tasks.eventStatus(id)` | Read execution identity and delivery state | `id: string` | `HaiResult<RunnerEventStatus>` | `await scoped.tasks.eventStatus(taskId)` |
 | `scoped.tasks.eventsPage(id, after?, limit?, executionToken?)` | Resume and validate a cursor | `id: string, after = 0, limit = 100, executionToken?: string` | `HaiResult<RunnerEventPage>` | `await scoped.tasks.eventsPage(taskId, last, 100, token)` |
 | `scoped.tasks.events(id, after?, limit?)` | Read events only | `id: string, after = 0, limit = 100` | `HaiResult<RunnerEvent[]>` | `await scoped.tasks.events(taskId)` |
 | `scoped.tasks.cancel(id)` | Request cancellation | `id: string` | `HaiResult<RunnerExecution>` | `await scoped.tasks.cancel(taskId)` |
@@ -2266,6 +2267,12 @@ Use `ai.acp.sessions.resume(id)` to recover the original native history. Agent d
 <a id="acp-live-text"></a>
 
 #### Live text for managed sessions
+
+<a id="acp-event-storage"></a>
+
+Managed ACP uses [Runner event delivery](runner.en.md#event-delivery). In `external` mode, text, thoughts, plans, tools, interaction notices and artifact references use one ordered source stream. Text goes to `eventSink` and skips `acpPolicy.publishText`. The framework retains `ready`, sessions, permissions, private answers, artifact bodies and results. Authorize the managed receipt and use its `taskId`. A business job ID or a shared Worker scope cannot establish user access.
+
+`scoped.tasks.eventStatus(taskId)` returns `HaiResult<RunnerEventStatus>`. With `read`, use `tasks.events/eventsPage`, `session.stream` and `onEvent` as usual. Projection-only storage makes these operations fail with `ACP_UNSUPPORTED` or a stream error. Use `session.submit`, the host cursor and `tasks.get`. Pass `executionToken` from `eventStatus` and `owner.generation` from `tasks.get` to `session.steer`. Delivery failures map to `ACP_DELIVERY_UNAVAILABLE`. Users still respond via `approvals.respond` or `elicitations.respond`. Check deadlines and terminal task state on reconnect to disable expired or cancelled requests even before a resolution arrives.
 
 Supply `acpPolicy.publishText(fragment, signal)` to `ai.init(config, { runner, acpPolicy })` to receive text through a dedicated callback. The fragment contains `executionId`, `generation`, `sequence` starting at `1`, and `text`. Return `true` when the host has appended it. Returning `false` or throwing stops live delivery for that turn. The handler still produces its final output within Runner's execution limits. Honor `signal` on cancellation or shutdown.
 
@@ -2376,7 +2383,7 @@ export async function decline(scope: RunnerScope, id: string) {
 
 #### Steering a running session
 
-Read owner.generation with tasks.get and executionToken with tasks.eventsPage. Retry `session.steer({ taskId, generation, executionToken, commandId, text })` unchanged to check delivery. A different payload conflicts. The returned taskId tracks a separate control task. Runner retention governs commands. After seven days the lookup index is eligible for cleanup once Runner confirms the task has been removed.
+Read owner.generation with tasks.get and executionToken with tasks.eventStatus. Retry `session.steer({ taskId, generation, executionToken, commandId, text })` unchanged to check delivery. A different payload conflicts. The returned taskId tracks a separate control task. Runner retention governs commands. After seven days the lookup index is eligible for cleanup once Runner confirms the task has been removed.
 
 An adapter with a native steer hook must return true only after delivery. The mode advances from `pending_worker_ack` to `injected_native`. This requires a spare control slot. Without the hook, `queued_next_turn` runs a new prompt after success. Cancellation or worker loss prevents continuation. Single-turn sessions reject queueing.
 

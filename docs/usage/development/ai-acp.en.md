@@ -108,6 +108,8 @@ Display a `delivery: "memory"` request only if the reply can reach the original 
 
 ### Recover response text after a disconnect
 
+Managed ACP uses [Runner event delivery](../function/runner.en.md#event-delivery). In `external` mode, text, thoughts, plans, tools, interaction notices and artifact references use one ordered source stream. Text goes to `eventSink` and skips `acpPolicy.publishText`. The framework retains `ready`, sessions, permissions, private answers, artifact bodies and results. Authorize the managed receipt and use its `taskId`. A business job ID or a shared Worker scope cannot establish user access. [Managed ACP event delivery and replay](../function/ai.en.md#acp-event-storage)
+
 Once you have a managed task receipt, resume durable control events with Runner's `sequence`. When the host sets `acpPolicy.publishText`, a separate callback receives text fragments ordered by their own `sequence` within each execution generation. The client tracks both cursors for the current receipt and generation.
 
 Hai Agent uses Redis Streams for text replay. On reconnect, EventSource sends `Last-Event-ID` and the server replays fragments that are still available. On `reset`, wait for the final reply in RelDB and replace the partial text with the archived reply. A transient read error lets the server retry while preserving the text already shown. [Workspace SSE](../function/agent.en.md#acp-workspace) · [Text replay example](../function/cache.en.md#redis-replay)

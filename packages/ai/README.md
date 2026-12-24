@@ -38,6 +38,8 @@ pnpm add @h-ai/ai
 | 让模型使用已注册工具 | `ai.tools.adapt`        | [用法](../../docs/usage/function/ai.md#model-tools) |
 | 以当前主体恢复会话   | `ai.acp.scoped`         | [用法](../../docs/usage/function/ai.md#acp)         |
 
+[受管 ACP 事件交付与续读](../../docs/usage/function/ai.md#acp-event-storage)
+
 [MCP](../../docs/usage/function/ai.md#mcp) · [A2A](../../docs/usage/function/ai.md#a2a) · [ACP](../../docs/usage/function/ai.md#acp-resume) · [Audio](../../docs/usage/function/ai.md#audio) · [Image](../../docs/usage/function/ai.md#images)
 
 [全部接口、参数与示例](../../docs/usage/function/ai.md#api-reference)

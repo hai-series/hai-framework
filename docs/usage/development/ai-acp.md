@@ -110,6 +110,8 @@ export function previewPolicyTask(
 
 ### 连接中断后恢复正文
 
+受管 ACP 使用 [Runner 事件交付](../function/runner.md#event-delivery)。`external` 下，对外正文、思考、计划、工具进度、交互通知和制品引用共用一条源事件流，正文优先走 `eventSink`，跳过 `acpPolicy.publishText`。内部 `ready`、会话、授权、私密回答、制品实体和最终结果仍由框架管理。使用已授权的任务回执关联会话，不能用业务作业编号替代 `taskId`。共享 Worker 的作用域不能代替用户鉴权。 [受管 ACP 事件交付与续读](../function/ai.md#acp-event-storage)
+
 从受管任务取得回执后，持久化控制事件按 Runner 的 `sequence` 续读。宿主设置 `acpPolicy.publishText` 时，正文片段通过独立回调发送，按执行代次内的另一个 `sequence` 排序。客户端以回执和执行代次为范围，分别记录两个游标。
 
 Hai Agent 使用 Redis Streams 回放正文。浏览器重连时 EventSource 发送 `Last-Event-ID`，服务端据此补发仍在保留期内的片段。收到 `reset` 时，等 RelDB 中的最终回复归档，再用完整回复替换当前片段。一次 Redis 读取错误会保留已显示的正文，服务端可继续读取。[工作台 SSE 接口](../function/agent.md#acp-workspace) · [正文回放配置与例子](../function/cache.md#redis-replay)

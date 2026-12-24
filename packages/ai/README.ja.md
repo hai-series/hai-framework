@@ -38,6 +38,8 @@ pnpm add @h-ai/ai
 | 登録したツールをモデルに提供 | `ai.tools.adapt`        | [使い方](../../docs/usage/function/ai.ja.md#model-tools) |
 | 利用者ごとにセッションを再開 | `ai.acp.scoped`         | [使い方](../../docs/usage/function/ai.ja.md#acp)         |
 
+[管理 ACP のイベント配信と再開](../../docs/usage/function/ai.ja.md#acp-event-storage)
+
 [MCP](../../docs/usage/function/ai.ja.md#mcp) · [A2A](../../docs/usage/function/ai.ja.md#a2a) · [ACP](../../docs/usage/function/ai.ja.md#acp-resume) · [Audio](../../docs/usage/function/ai.ja.md#audio) · [Image](../../docs/usage/function/ai.ja.md#images)
 
 [全 API・引数・利用例](../../docs/usage/function/ai.ja.md#api-reference)

@@ -102,9 +102,19 @@ executor: true
 
 | Path | Type and accepted values | Default or requirement | Purpose |
 | --- | --- | --- | --- |
+| `eventStorage.mode` | `internal` / `external` | `internal` | `eventStorage.mode` defaults to `internal`. Inject `eventSink` on API and Worker nodes for external events. `HAI_RUNNER_EVENTSTORAGE_MODE` · [Delivery and recovery](../function/runner.en.md#event-delivery) |
 | `maxEventBytes` | Integer, 1–524288 | `524288` | UTF-8 JSON bytes per event. On `EVENT_LIMIT`, send a summary and reference. |
 | `maxEvents` | Integer, 1–100000 | `10000` | Maximum number of events written for one execution. Individual and cumulative byte limits also apply |
 | `retentionMs` | Integer, 3600000–31536000000 milliseconds | `604800000` (7 days) | Executors prune settled jobs, events, and additional idempotency keys. Unreconciled `unknown` jobs remain in the database |
+
+```yaml schema=@h-ai/runner:RunnerConfigSchema
+nodeId: reports-api
+executor: false
+eventStorage:
+  mode: external
+```
+
+`eventStorage.mode` defaults to `internal`. Inject `eventSink` on API and Worker nodes for external events. [runner.init(config, { eventSink })](../function/runner.en.md#event-delivery)
 
 `retentionMs` applies only to `auto` jobs. To choose the deletion time per job, set `retentionMode` in `runner.submit` and schedule [manual cleanup](../function/runner.en.md#stored-inputs).
 
