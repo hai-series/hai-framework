@@ -94,9 +94,11 @@ describe('toastState', () => {
     expect(toast.items.length).toBe(0) // 现在应该关闭了
   })
 
-  it('应该设置默认位置', () => {
+  it('由容器选择默认位置，单条指定的位置原样保留', () => {
     toast.add({ message: '测试', variant: 'info' })
-    expect(toast.items[0].position).toBe('bottom-right')
+    toast.add({ message: '提醒', variant: 'info', position: 'top-center' })
+    expect(toast.items[0].position).toBeUndefined()
+    expect(toast.items[1].position).toBe('top-center')
   })
 
   it('应该设置默认 dismissible', () => {

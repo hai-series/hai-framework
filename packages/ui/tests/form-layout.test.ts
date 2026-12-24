@@ -723,3 +723,28 @@ it('标签编辑中只提交已确认的值，达到上限和删除后仍能读�
     element.remove()
   }
 })
+
+it('表单启用行内错误时显示字段与原生校验信息，输入有效后恢复提示，不再弹出 Toast', async () => {
+  const element = target()
+  const component = mount(FormLayoutHarness, {
+    target: element,
+    props: { errorDisplay: 'inline', error: 'Invalid email' },
+  })
+  try {
+    flushSync()
+    expect(element.querySelector('[data-field="email"] .field-message')?.textContent).toContain('Invalid email')
+    const name = element.querySelector<HTMLInputElement>('[data-field="name"] input')!
+    name.checkValidity()
+    flushSync()
+    expect(name.getAttribute('aria-invalid')).toBe('true')
+    expect(element.querySelector('[data-field="name"] .field-message .text-error')?.textContent).toBeTruthy()
+    expect(ui.toast.items).toHaveLength(0)
+    input(name, 'Alice')
+    expect(name.hasAttribute('aria-invalid')).toBe(false)
+    expect(element.querySelector('[data-field="name"] .field-message')?.textContent).toContain('Your display name')
+  }
+  finally {
+    await unmount(component)
+    element.remove()
+  }
+})

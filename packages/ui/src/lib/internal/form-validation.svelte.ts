@@ -19,9 +19,16 @@ import { getFormFieldContext, getFormVisibilityContext } from './form-context.js
 export function useControlFeedback(message: () => string, label?: () => string | undefined): void {
   const field = getFormFieldContext()
   const visibility = getFormVisibilityContext()
+  const control = Symbol('validation')
+  $effect(() => {
+    if (!field?.inline)
+      return
+    field.setControlError?.(control, message())
+    return () => field.setControlError?.(control, '')
+  })
   useToastFeedback(() => {
     const value = message()
-    if (!value || field?.error || visibility?.open === false)
+    if (!value || field?.inline || field?.error || visibility?.open === false)
       return ''
     const name = label?.() || field?.label
     return name

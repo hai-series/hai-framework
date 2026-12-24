@@ -31,6 +31,7 @@
     columns = 1,
     labelPosition = 'top',
     labelWidth = '8rem',
+    errorDisplay,
     onsubmit,
     onreset,
     onerror,
@@ -131,7 +132,7 @@
       onsubmit={handleSubmit}
       onreset={handleReset}
 >
-  <FormLayout {columns} {labelPosition} {labelWidth}>
+  <FormLayout {columns} {labelPosition} {labelWidth} {errorDisplay}>
     {#if children}
       {@render children()}
     {/if}

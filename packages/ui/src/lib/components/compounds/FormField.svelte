@@ -21,6 +21,7 @@
 <script lang='ts'>
   import type { DataAttributes, FormFieldProps } from '../../types.js'
   import { setContext } from 'svelte'
+  import { SvelteMap } from 'svelte/reactivity'
   import { FORM_FIELD_CONTEXT, getFormLayoutContext, getFormVisibilityContext } from '../../internal/form-context.js'
   import { resolveFormText } from '../../internal/form-validation.svelte.js'
   import { uiM } from '../../messages.js'
@@ -31,6 +32,7 @@
     name,
     label = '',
     error = '',
+    errorDisplay,
     hint = '',
     required = false,
     for: providedControlId,
@@ -50,9 +52,13 @@
   const messageId = `${uniqueId}-message`
   const labelId = `${uniqueId}-label`
   const resolvedLabel = $derived(resolveFormText(label))
-  const resolvedError = $derived(resolveFormText(error))
+  const inline = $derived((errorDisplay ?? layout?.errorDisplay) === 'inline')
+  const controlErrors = new SvelteMap<symbol, string>()
+  const resolvedError = $derived(resolveFormText(error) || (inline
+    ? controlErrors.values().next().value ?? ''
+    : ''))
   const resolvedHint = $derived(resolveFormText(hint))
-  useToastFeedback(() => resolvedError && visibility?.open !== false
+  useToastFeedback(() => !inline && resolvedError && visibility?.open !== false
     ? (resolvedLabel
       ? uiM('form_field_error', { label: resolvedLabel, message: resolvedError })
       : resolvedError)
@@ -70,6 +76,13 @@
         : undefined
     },
     get error() { return resolvedError },
+    get inline() { return inline },
+    setControlError(control: symbol, message: string) {
+      if (message)
+        controlErrors.set(control, message)
+      else
+        controlErrors.delete(control)
+    },
   })
   const fieldClass = $derived(
     cn(
@@ -96,7 +109,9 @@
   </div>
 
   {#if resolvedError || resolvedHint}
-    <div id={messageId} class={resolvedError ? 'sr-only' : 'field-message text-xs leading-relaxed break-words'}>
+    <div id={messageId} aria-live={inline ? 'polite' : undefined} class={resolvedError && !inline
+      ? 'sr-only'
+      : 'field-message text-xs leading-relaxed break-words'}>
       {#if resolvedError}
         <span class='text-error'>{resolvedError}</span>
       {:else if resolvedHint}

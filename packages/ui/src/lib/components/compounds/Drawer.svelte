@@ -43,6 +43,8 @@
     class: className = '',
     onclose,
     children,
+    footer,
+    safeArea = true,
     ...restProps
   }: DrawerProps & DataAttributes = $props()
 
@@ -112,7 +114,7 @@
 
   const contentClass = $derived(
     cn(
-      'menu relative z-10 bg-base-200 text-base-content min-h-full p-4',
+      'hai-drawer-panel relative z-10 flex flex-col flex-nowrap overflow-hidden bg-base-200 text-base-content p-4',
       !hasCustomWidth && sizeMap[size],
       className,
     ),
@@ -239,7 +241,7 @@
       onclick={handleBackdropClick}
     ></button>
 
-    <div bind:this={panel} class={contentClass} style={widthStyle} role='dialog' aria-modal={open ? 'true' : undefined} aria-labelledby={title ? titleId : undefined} aria-label={title
+    <div bind:this={panel} class={contentClass} data-safe-area={safeArea} style={widthStyle} role='dialog' aria-modal={open ? 'true' : undefined} aria-labelledby={title ? titleId : undefined} aria-label={title
       ? undefined
       : uiM('common_dialog')} tabindex='-1'>
       {#if canResize}
@@ -255,25 +257,52 @@
         ></button>
       {/if}
 
-      <div class='flex items-center justify-between mb-4'>
-        {#if title}
-          <h3 id={titleId} class='text-lg font-bold'>{title}</h3>
-        {:else}
-          <div></div>
-        {/if}
+      {#if title || showClose}
+        <div class='hai-drawer-header flex shrink-0 items-center justify-between mb-4'>
+          {#if title}
+            <h3 id={titleId} class='text-lg font-bold'>{title}</h3>
+          {:else}
+            <div></div>
+          {/if}
 
-        {#if showClose}
-          <IconButton size='sm' variant='ghost' label={uiM('common_close')} onclick={handleClose}>
-            <svg xmlns='http://www.w3.org/2000/svg' class='h-5 w-5' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
-              <path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 18L18 6M6 6l12 12' />
-            </svg>
-          </IconButton>
-        {/if}
+          {#if showClose}
+            <IconButton size='sm' variant='ghost' label={uiM('common_close')} onclick={handleClose}>
+              <svg xmlns='http://www.w3.org/2000/svg' class='h-5 w-5' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
+                <path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 18L18 6M6 6l12 12' />
+              </svg>
+            </IconButton>
+          {/if}
+        </div>
+      {/if}
+      <div class='hai-drawer-body min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain'>
+        {#if children}{@render children()}{/if}
       </div>
-
-      {#if children}
-        {@render children()}
+      {#if footer}
+        <div class='hai-drawer-actions flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-base-content/10 pt-4'>
+          {@render footer()}
+        </div>
       {/if}
     </div>
   </div>
 </div>
+
+<style>
+  .hai-drawer-panel {
+    height: 100dvh;
+    max-height: 100%;
+    max-width: 100vw;
+  }
+  .hai-drawer-panel[data-safe-area='true'] {
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+    padding-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(1rem, env(safe-area-inset-right, 0px));
+  }
+  .hai-drawer-body {
+    padding: .25rem;
+    margin: -.25rem;
+    scroll-padding-block: 1rem;
+  }
+  .hai-drawer-actions { margin-top: 1rem; }
+  .hai-drawer-actions:empty { display: none; }
+</style>

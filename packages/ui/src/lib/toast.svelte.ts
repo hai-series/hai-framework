@@ -118,7 +118,6 @@ class ToastState {
       ...normalizeMessage(props.message, props.traceId),
       id,
       duration: props.duration ?? 3000,
-      position: props.position ?? 'bottom-right',
       dismissible: props.dismissible ?? true,
     }
 

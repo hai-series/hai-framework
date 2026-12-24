@@ -74,6 +74,8 @@ export interface FormFieldContext {
   readonly labelId: string
   readonly messageId: string | undefined
   readonly error: string
+  readonly inline?: boolean
+  readonly setControlError?: (control: symbol, message: string) => void
 }
 
 /**

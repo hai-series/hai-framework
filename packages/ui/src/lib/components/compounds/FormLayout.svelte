@@ -14,20 +14,23 @@
 <script lang='ts'>
   import type { FormLayoutProps } from '../../types.js'
   import { setContext } from 'svelte'
-  import { FORM_LAYOUT_CONTEXT } from '../../internal/form-context.js'
+  import { FORM_LAYOUT_CONTEXT, getFormLayoutContext } from '../../internal/form-context.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   const {
     columns = 1,
     labelPosition = 'top',
     labelWidth = '8rem',
+    errorDisplay,
     class: className = '',
     children,
     ...restProps
   }: FormLayoutProps = $props()
 
   const dataAttributes = $derived(getDataAttributes(restProps))
+  const parent = getFormLayoutContext()
   setContext(FORM_LAYOUT_CONTEXT, {
+    get errorDisplay() { return errorDisplay ?? parent?.errorDisplay },
     get labelPosition() { return labelPosition },
     get labelWidth() { return labelWidth },
   })

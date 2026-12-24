@@ -8,14 +8,14 @@
     onsubmit?: (data: Record<string, unknown>) => void
     onreset?: () => void
   }
-  const { columns = 1, labelPosition = 'top', labelWidth, error, onsubmit, onreset }: Props = $props()
+  const { columns = 1, labelPosition = 'top', labelWidth, errorDisplay, error, onsubmit, onreset }: Props = $props()
   let name = $state('')
   let email = $state('')
   let notes = $state('')
   let role = $state<string>()
 </script>
 
-<Form {columns} {labelPosition} {labelWidth} {onsubmit} {onreset}>
+<Form {columns} {labelPosition} {labelWidth} {errorDisplay} {onsubmit} {onreset}>
   <FormField label='Name' required hint='Your display name' name='name' data-field='name'>
     <Input bind:value={name} required />
   </FormField>

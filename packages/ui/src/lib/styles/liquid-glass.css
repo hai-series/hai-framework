@@ -338,6 +338,11 @@
   }
 }
 
+/* 长表单下的列表文字容易干扰字段说明，增强正文和底栏的底色。 */
+:where([data-theme='liquid-glass']) .drawer-side > .hai-drawer-panel:has(.hai-drawer-body form) {
+  --hai-glass-drawer-fill: color-mix(in srgb, var(--color-base-100) 82%, var(--hai-glass-overlay-control-fill));
+}
+
 /* 输入内容需要稳定的底色，局部加强表单面即可。 */
 :where([data-theme='liquid-glass']) :is(.hai-modal__panel, .drawer-side > [role='dialog']) .hai-control-surface {
   --hai-glass-control-fill: var(--hai-glass-overlay-control-fill);

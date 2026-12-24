@@ -195,3 +195,29 @@ describe('浮动操作提示', () => {
     expect(document.querySelector('.hai-toast-layer')).toBeNull()
   })
 })
+
+it('默认位置由容器决定，单条提示可以覆盖', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const component = mount(ToastContainer, {
+    target,
+    props: { position: 'top-center' },
+  })
+  try {
+    const id = ui.toast.success('Saved', 0)
+    flushSync()
+    expect(document.querySelector('[data-position="top-center"]')?.textContent).toContain('Saved')
+    ui.toast.remove(id)
+    ui.toast.add({
+      variant: 'info',
+      message: 'Updated',
+      position: 'top-left',
+      duration: 0,
+    })
+    flushSync()
+    expect(document.querySelector('[data-position="top-left"]')?.textContent).toContain('Updated')
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})

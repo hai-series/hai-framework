@@ -25,7 +25,7 @@
   ```
 -->
 <script lang='ts'>
-  import type { DataAttributes } from '../../types.js'
+  import type { DataAttributes, ToastProps } from '../../types.js'
   import { onMount, untrack } from 'svelte'
   import { writeTextToClipboard } from '../../internal/browser-safety.js'
   import { uiM } from '../../messages.js'
@@ -33,7 +33,10 @@
   import { cn, getDataAttributes } from '../../utils.js'
   import IconButton from '../primitives/IconButton.svelte'
 
-  const { ...restProps }: DataAttributes = $props()
+  const { position = 'bottom-right', ...restProps }: DataAttributes & {
+    /** 只对未显式指定位置的提示生效。 */
+    position?: ToastProps['position']
+  } = $props()
   const dataAttributes = $derived(getDataAttributes(restProps))
 
   const iconMap = {
@@ -247,7 +250,7 @@
 
 <div {...dataAttributes} bind:this={layerElement} popover='manual' class='hai-toast-layer'>
   {#each currentItems as item (item.id)}
-    <div class='hai-toast-position' data-position={item.position ?? 'bottom-right'}>
+    <div class='hai-toast-position' data-position={item.position ?? position}>
       <div {...getDataAttributes(item)} class='hai-toast-item text-base-content' role={item.variant === 'error'
         ? 'alert'
         : 'status'} aria-live={item.variant === 'error'

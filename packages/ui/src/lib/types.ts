@@ -700,6 +700,10 @@ export interface ModalProps extends DataAttributes {
  * ```
  */
 export interface DrawerProps extends DataAttributes {
+  /** 固定在独立滚动正文下方的操作区。 */
+  footer?: Snippet
+  /** 为标题和操作区避开设备安全区，默认开启。 */
+  safeArea?: boolean
   /** 是否打开 */
   open?: boolean
   /** 标题 */
@@ -1178,6 +1182,8 @@ export type FormText = string | (() => string)
  * ```
  */
 export interface FormLayoutOptions {
+  /** 字段错误默认使用 Toast，inline 在字段下展示。 */
+  errorDisplay?: 'inline' | 'toast'
   /** 字段列数，默认 1。 */
   columns?: 1 | 2
   /** 标签位置，默认 top。 */
@@ -1250,6 +1256,8 @@ export interface FormProps extends FormLayoutOptions, DataAttributes {
  * ```
  */
 export interface FormFieldProps extends DataAttributes {
+  /** 覆盖所属 Form 或 FormLayout 的字段错误展示方式。 */
+  errorDisplay?: 'inline' | 'toast'
   /** 标签 */
   label?: FormText
   /** 关联控件 ID；省略时为内部控件自动提供唯一 ID。 */
