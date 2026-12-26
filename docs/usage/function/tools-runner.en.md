@@ -103,7 +103,7 @@ try {
         process.stdout.write(`sum: ${total}\n`)
       }
       else {
-        // Submit the same request. Acceptance yields a queued status and a receipt with id and key; invalid input or rejection fails.
+        // Submit the same request. Acceptance yields a queued status and a receipt with id, key and revision; invalid input or rejection fails.
         const submitted = value(await service.submit(request, context))
         // Recover the existing ToolRun with the same scope and key; it is still queued. A missing task yields undefined.
         // A malformed key or storage failure returns an error, and value() throws.
@@ -200,9 +200,11 @@ After acceptance, pass `error.ext.receipt` from a cancelled `invoke` to `inspect
 | --- | --- | --- |
 | `ToolServiceContext` | `scope`, `sessionId?`, `signal?` | `scope` must come from an authenticated identity; `sessionId` is a business session ID persisted with the job and passed to the handler; `signal` abandons waiting. The service ignores a caller-supplied `execution` |
 | `ToolSubmitRequest` | `name`, `input`, `idempotencyKey?` | The name must be in the enabled catalog and the input must match the tool schema. Without a key the service generates a UUID; supply a stable key if you need to recover the operation |
-| `ToolReceipt` | `id`, `key` | `inspect`/`cancel` require the full receipt; it binds the scope, service, and execution ID. `find` takes only the key |
+| `ToolReceipt` | `id`, `key`, `revision` | `inspect`/`cancel` require the full receipt; it binds the scope, service, and execution ID. `find` takes only the key |
 | `ToolRun` | `receipt`, `status`, `output?`, `failure?`, `events`, `next` | A projection of Runner state. `next` is the next event cursor; submit returns no events and `0` |
 | `inspect` `options.after` | Integer 0–100000 | Reads one page after the cursor, up to 100 events, and returns a new `next` |
+
+After cleanup the same key can identify a new run. Persist `revision` with the receipt. Stale or incomplete receipts cannot inspect or cancel a run. Use `find` and verify the current run before acting. In projection-only mode, inspection and cancellation report the actual state with `eventsAvailable: false` and no events.
 
 #### Service factory options
 

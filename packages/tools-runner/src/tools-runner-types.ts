@@ -63,6 +63,8 @@ export type DocumentJobResult = { text: string } | { artifact: { name: string, b
  */
 export interface ToolReceipt {
   id: string
+  /** 同键重建后改变，必须与 id 和 key 一并保存。 */
+  revision: string
   key: string
 }
 
@@ -79,6 +81,8 @@ export interface ToolRun {
   status: RunnerExecution['status']
   output?: RunnerJson
   failure?: RunnerExecution['failure']
+  /** 仅投递至外部投影时为 false，提交时尚未读取事件。 */
+  eventsAvailable?: boolean
   events: RunnerEvent[]
   next: number
 }

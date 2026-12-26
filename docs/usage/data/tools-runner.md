@@ -6,7 +6,7 @@
 
 Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工具调用变成一条 **Runner 任务**，数据全部落在 Runner 的四张表里；自己只维护两类运行时对象：
 
-- `ToolReceipt`：`{ id, key }`，由 Runner 执行编号和业务幂等键组成，不单独存储；
+- `ToolReceipt` (`{ id, key, revision }`) 每次执行的公开标识，同键重建时改变。内部执行令牌始终留在服务端。
 - `ToolRun`：读取 Runner 执行记录和事件后投影出来的回执对象，不落库。
 
 产物字节由宿主的文件接口保存，Runner 只保存产物引用。任务正文、事件和结果的字段与限制见 [Runner 数据结构](runner.md) 和 [产物契约](tools.md#artifact-access)。
@@ -32,6 +32,7 @@ Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工�
 | --- | --- | --- |
 | `ToolReceipt` | `id` | Runner 生成的 64 位十六进制执行编号 |
 | `ToolReceipt` | `key` | 提交时的幂等键；调用方省略时由服务生成 UUID |
+| `ToolReceipt` | `revision` | 每次执行的公开标识，同键重建时改变。内部执行令牌始终留在服务端。 |
 | `ToolRun` | `receipt` | 上面的完整回执 |
 | `ToolRun` | `status` | `queued`、`running`、`cancelling`、`succeeded`、`failed`、`cancelled`、`unknown` |
 | `ToolRun` | `output?` | 成功时工具返回的 JSON；无返回值时为 `null` |
@@ -60,7 +61,8 @@ Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工�
 {
   "receipt": {
     "id": "263f23b73db46ef9b8f3c891120f39d541a55d2b9d8b99116ec66def48fff51d",
-    "key": "sum-2-plus-3"
+    "key": "sum-2-plus-3",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "status": "queued",
   "events": [],
@@ -74,7 +76,8 @@ Tools Runner 不建自己的表，也没有自己的缓存键。它把每次工�
 {
   "receipt": {
     "id": "263f23b73db46ef9b8f3c891120f39d541a55d2b9d8b99116ec66def48fff51d",
-    "key": "sum-2-plus-3"
+    "key": "sum-2-plus-3",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "status": "succeeded",
   "output": 5,

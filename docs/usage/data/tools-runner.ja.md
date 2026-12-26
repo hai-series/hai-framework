@@ -6,7 +6,7 @@
 
 Tools Runner は独自のテーブルもキャッシュキーも作りません。各ツール呼び出しを **Runner ジョブ**に変換するため、データはすべて Runner の 4 テーブルに入ります。独自に持つのは次の 2 つの実行時オブジェクトだけです:
 
-- `ToolReceipt`: `{ id, key }`。Runner の実行 ID と業務冪等キーから成り、単独では保存しません。
+- `ToolReceipt` (`{ id, key, revision }`) 同じキーで再作成すると変わる実行識別子。内部トークンはサーバーでのみ扱います。
 - `ToolRun`: Runner の実行記録とイベントから投影した受領情報オブジェクトで、保存しません。
 
 成果物のバイトはホストのファイルインターフェースが保存し、Runner は参照だけを持ちます。項目と制限は [Runner データ構造](runner.ja.md) と[成果物の契約](tools.ja.md#artifact-access)を参照してください。
@@ -32,6 +32,7 @@ Tools Runner は独自のテーブルもキャッシュキーも作りません�
 | --- | --- | --- |
 | `ToolReceipt` | `id` | Runner が生成する 64 桁の十六進数の実行 ID |
 | `ToolReceipt` | `key` | 投入時の冪等キー。省略時はサービスが UUID を生成 |
+| `ToolReceipt` | `revision` | 同じキーで再作成すると変わる実行識別子。内部トークンはサーバーでのみ扱います。 |
 | `ToolRun` | `receipt` | 上記の完全な受領情報 |
 | `ToolRun` | `status` | `queued`、`running`、`cancelling`、`succeeded`、`failed`、`cancelled`、`unknown` |
 | `ToolRun` | `output?` | 成功時の JSON 結果。戻り値がないツールは `null` |
@@ -60,7 +61,8 @@ Tools Runner は独自のテーブルもキャッシュキーも作りません�
 {
   "receipt": {
     "id": "263f23b73db46ef9b8f3c891120f39d541a55d2b9d8b99116ec66def48fff51d",
-    "key": "sum-2-plus-3"
+    "key": "sum-2-plus-3",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "status": "queued",
   "events": [],
@@ -74,7 +76,8 @@ Tools Runner は独自のテーブルもキャッシュキーも作りません�
 {
   "receipt": {
     "id": "263f23b73db46ef9b8f3c891120f39d541a55d2b9d8b99116ec66def48fff51d",
-    "key": "sum-2-plus-3"
+    "key": "sum-2-plus-3",
+    "revision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "status": "succeeded",
   "output": 5,

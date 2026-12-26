@@ -164,7 +164,7 @@ interface ExecutionRow {
  * function status(row: ExecutionSummary) { return row.state }
  * ```
  */
-type ExecutionSummary = Pick<ExecutionRow, 'id' | 'state' | 'reason' | 'owner_node' | 'owner_generation' | 'result_json' | 'created_at' | 'updated_at' | 'reconciled_at'>
+type ExecutionSummary = Pick<ExecutionRow, 'id' | 'execution_token' | 'state' | 'reason' | 'owner_node' | 'owner_generation' | 'result_json' | 'created_at' | 'updated_at' | 'reconciled_at'>
 
 /**
  * 输入枚举所需列。只在按 ID 查询时另外取结果和执行者。
@@ -279,6 +279,7 @@ function invalidStoredRequest() {
 function project(row: ExecutionSummary, environmentId?: string): RunnerExecution {
   return {
     id: row.id,
+    revision: hash(['revision', row.execution_token]),
     status: row.state,
     owner: row.owner_node && row.owner_generation
       ? { nodeId: row.owner_node, generation: row.owner_generation }
@@ -640,7 +641,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       ? `(SELECT execution_id FROM ${IDEMPOTENCY} WHERE id = ?)`
       : '?'
     const row = data(await reldb.sql.get<ExecutionSummary & { environment_id: string | null }>(`
-      SELECT id, state, reason, owner_node, owner_generation, result_json, created_at, updated_at, reconciled_at,
+      SELECT id, execution_token, state, reason, owner_node, owner_generation, result_json, created_at, updated_at, reconciled_at,
         ${environmentProjection} AS environment_id
       FROM ${EXECUTIONS} WHERE id = ${executionId} AND scope_key = ?`, [...environmentPath.params, id, scopeKey]))
     return row
@@ -1801,6 +1802,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       return core.ok({
         state: row.state,
         executionToken: row.token,
+        revision: hash(['revision', row.token]),
         latestSequence: Number(row.latest),
         mode: row.replay === null
           ? 'internal'

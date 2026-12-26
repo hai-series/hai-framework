@@ -89,6 +89,8 @@ export interface RunnerOwner {
  */
 export interface RunnerExecution {
   id: string
+  /** 此次执行的公开标识，同一幂等键被清理后重建时改变。 */
+  revision: string
   status: 'queued' | 'running' | 'cancelling' | 'cancelled' | 'succeeded' | 'failed' | 'unknown'
   owner?: RunnerOwner
   environmentId?: string
@@ -216,6 +218,8 @@ export interface RunnerEventSink {
  * ```
  */
 export interface RunnerEventStatus extends Pick<RunnerEventPage, 'state' | 'executionToken' | 'latestSequence'> {
+  /** 与回执对应的执行标识，不授予任何操作权限。 */
+  revision: string
   mode: 'internal' | 'external' | 'projection'
   pending: boolean
   blocked: boolean

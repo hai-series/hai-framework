@@ -210,7 +210,7 @@ describe('toolsRunner.createService', () => {
     })
     const get = vi.spyOn(runner, 'get')
     const find = vi.spyOn(runner, 'find')
-    const events = vi.spyOn(runner, 'events')
+    const events = vi.spyOn(runner, 'eventsPage')
     try {
       const pending = service.invoke({ name: 'waiting', input: {} }, { scope })
       await entered.promise
@@ -249,13 +249,13 @@ describe('toolsRunner.createService', () => {
         ],
       }),
     })
-    const originalEvents = runner.events
-    const events = vi.spyOn(runner, 'events').mockImplementation(async (scope, id, after, limit) => {
+    const originalEvents = runner.eventsPage
+    const events = vi.spyOn(runner, 'eventsPage').mockImplementation(async (scope, id, after, limit, token) => {
       expect(await runner.get(scope, id)).toMatchObject({
         success: true,
         data: { status: 'failed' },
       })
-      return originalEvents(scope, id, after, limit)
+      return originalEvents(scope, id, after, limit, token)
     })
     try {
       expect(await service.invoke({ name: 'failure', input: {} }, { scope })).toMatchObject({
@@ -1064,6 +1064,7 @@ describe('toolsRunner.createService', () => {
       const receipt = z.object({
         id: z.string(),
         key: z.string(),
+        revision: z.string(),
       }).parse(result.error.ext?.receipt)
       const found = await service.find(receipt.key, { scope })
       expect(found.success).toBe(true)
@@ -1076,7 +1077,7 @@ describe('toolsRunner.createService', () => {
           expect(['queued', 'running']).toContain(found.data?.status)
       }
       else {
-        expect(cancel).toHaveBeenCalledExactlyOnceWith(scope, receipt.id)
+        expect(cancel).toHaveBeenCalledExactlyOnceWith(scope, receipt.id, expect.any(String))
         if (found.success)
           expect(['cancelling', 'cancelled']).toContain(found.data?.status)
       }
@@ -1109,6 +1110,7 @@ describe('toolsRunner.createService', () => {
       const receipt = z.object({
         id: z.string(),
         key: z.string(),
+        revision: z.string(),
       }).parse(result.error.ext?.receipt)
       expect((await service.inspect(receipt, { scope })).success).toBe(true)
     }
@@ -1213,6 +1215,7 @@ describe('toolsRunner.createService', () => {
     const receipt = z.object({
       id: z.string(),
       key: z.string(),
+      revision: z.string(),
     }).parse(result.error.ext?.receipt)
     if (shared) {
       expect(await created.data.inspect(receipt, { scope })).toMatchObject({
@@ -1235,7 +1238,7 @@ describe('toolsRunner.createService', () => {
     }
     expect(status).toBe('cancelled')
     // 已知取消终态后无需再次读取事件，事件存储故障也不能覆盖回执。
-    const events = vi.spyOn(runner, 'events').mockResolvedValue(core.err(HaiRunnerError.NOT_INITIALIZED, 'offline'))
+    const events = vi.spyOn(runner, 'eventsPage').mockResolvedValue(core.err(HaiRunnerError.NOT_INITIALIZED, 'offline'))
     try {
       expect(await created.data.invoke({ ...request, idempotencyKey: receipt.key }, { scope })).toMatchObject({
         success: false,
@@ -1249,5 +1252,71 @@ describe('toolsRunner.createService', () => {
     finally {
       events.mockRestore()
     }
+  })
+})
+
+it('清理后复用幂等键，旧回执不能读取或取消新一代任务', async () => {
+  await runner.close()
+  expect((await runner.init({ nodeId: 'generation', executor: false })).success).toBe(true)
+  const service = createService()
+  const request = {
+    name: 'echo',
+    input: { value: 'first' },
+    idempotencyKey: 'repeat',
+  }
+  const first = await service.submit(request, { scope })
+  if (!first.success)
+    throw new Error(first.error.message)
+  const receipt = first.data.receipt
+  expect((await service.cancel(receipt, { scope })).success).toBe(true)
+  expect((await reldb.sql.execute('DELETE FROM hai_runner_executions WHERE id = ?', [receipt.id])).success).toBe(true)
+  const next = await service.submit({
+    ...request,
+    input: { value: 'next' },
+  }, { scope })
+  if (!next.success)
+    throw new Error(next.error.message)
+  expect(next.data.receipt.id).toBe(receipt.id)
+  expect((await service.cancel(receipt, { scope })).success).toBe(false)
+  expect((await service.inspect(receipt, { scope })).success).toBe(false)
+  expect(await service.find(request.idempotencyKey, { scope })).toMatchObject({
+    success: true,
+    data: { receipt: next.data.receipt, status: 'queued' },
+  })
+  expect(next.data.receipt).not.toEqual(receipt)
+  expect(JSON.stringify(next.data.receipt)).not.toContain('executionToken')
+})
+
+it('仅投递事件时仍可查询和取消，并明确告知不能回放', async () => {
+  await runner.close()
+  const initialized = await runner.init({
+    nodeId: 'projection',
+    executor: false,
+    eventStorage: { mode: 'external' },
+  }, {
+    eventSink: {
+      id: 'test',
+      kinds: ['hai.tools.test.v1'],
+      publish: async () => 'committed',
+    },
+  })
+  expect(initialized.success).toBe(true)
+  const service = createService()
+  const run = await service.submit({
+    name: 'echo',
+    input: { value: 'test' },
+    idempotencyKey: 'one',
+  }, { scope })
+  if (!run.success)
+    throw new Error(run.error.message)
+  const expected = { events: [], eventsAvailable: false }
+  expect(await service.inspect(run.data.receipt, { scope })).toMatchObject({ success: true, data: expected })
+  expect(await service.cancel(run.data.receipt, { scope })).toMatchObject({
+    success: true,
+    data: { ...expected, status: 'cancelled' },
+  })
+  expect(await service.find('one', { scope })).toMatchObject({
+    success: true,
+    data: { ...expected, status: 'cancelled' },
   })
 })

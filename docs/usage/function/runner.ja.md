@@ -540,6 +540,8 @@ async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEven
 
 <a id="stored-inputs"></a>
 
+`RunnerExecution.revision` / `RunnerEventStatus.revision` — 同じキーで再作成すると変わる実行識別子。内部トークンはサーバーでのみ扱います。
+
 #### サーバーで元の入力を読み、手動保持したジョブを削除する
 
 帳票の再開に元のファイル一覧が必要なら、投入時に `retentionMode: 'manual'` を指定します。既定値は `auto` です。再送や既存実行の再利用でモードを変えると、別名を追加せずに `CONFLICT` を返します。手動保持で停止するのは期限による削除だけです。待機・実行のタイムアウト、キャンセル、リース更新、資源解放、照合は続きます。アプリ側で削除を計画し、滞留を監視してください。

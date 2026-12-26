@@ -106,7 +106,7 @@ try {
         process.stdout.write(`sum: ${total}\n`)
       }
       else {
-        // 提交同样的求和请求。受理后得到 queued 状态和包含 id、key 的回执，校验或授权失败则返回错误。
+        // 提交同样的求和请求。受理后得到 queued 状态和包含 id、key、revision 的回执，校验或授权失败则返回错误。
         const submitted = value(await service.submit(request, context))
         // 以同一主体和幂等键查回已有的 ToolRun，本例仍为 queued。找不到时成功返回 undefined。
         // 键格式无效或存储查询失败时返回失败结果，value() 会抛出错误。
@@ -205,9 +205,11 @@ tools-runner 处理器        ← 复核目录、授权、环境后执行；写�
 | --- | --- | --- |
 | `ToolServiceContext` | `scope`、`sessionId?`、`signal?` | `scope` 必须来自已认证身份；`sessionId` 是业务会话标识，会随任务保存并传给处理函数；`signal` 用于放弃等待。任务服务忽略调用方传入的 `execution` |
 | `ToolSubmitRequest` | `name`、`input`、`idempotencyKey?` | 名称须在启用目录中，输入须通过该工具 Schema；键省略时自动生成 UUID，要断线找回同一操作就自己给稳定键 |
-| `ToolReceipt` | `id`、`key` | `inspect`/`cancel` 必须传完整回执；服务用它核对主体、服务和执行编号。`find` 只收幂等键 |
+| `ToolReceipt` | `id`, `key`, `revision` | `inspect`/`cancel` 必须传完整回执；服务用它核对主体、服务和执行编号。`find` 只收幂等键 |
 | `ToolRun` | `receipt`、`status`、`output?`、`failure?`、`events`、`next` | Runner 状态的投影。`next` 是下一页事件游标；提交返回空事件和 `0` |
 | `inspect` 的 `options.after` | 整数 0–100000 | 读取序号大于游标的一页，最多 100 条，返回新的 `next` |
+
+同一幂等键在清理后可生成新任务。完整保存 `revision`，旧回执或缺少该字段的回执不能续查、取消。需要恢复时，用 `find` 找回并核对当前任务。仅外部投影模式下，查询和取消返回真实状态及 `eventsAvailable: false`，事件列表为空。
 
 #### 服务工厂参数
 

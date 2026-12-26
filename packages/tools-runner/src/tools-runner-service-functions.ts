@@ -24,6 +24,7 @@ const invocationSchema = z.strictObject({
 const receiptSchema = z.strictObject({
   id: z.string().regex(/^[a-f\d]{64}$/i),
   key: keySchema,
+  revision: z.string().regex(/^[a-f\d]{64}$/),
 })
 const timeoutSchema = z.number().int().min(1).max(86_400_000)
 const live = new Set(['queued', 'running', 'cancelling'])
@@ -252,13 +253,43 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
     const found = await options.runner.find(current.scope, kind, receipt.key)
     if (!found.success)
       return found
-    return found.data?.id === receipt.id
+    return found.data?.id === receipt.id && found.data.revision === receipt.revision
       ? core.ok(found.data)
       : core.err(HaiToolsError.NOT_FOUND, toolsRunnerM('tools_notFound'))
   }
 
+  // 事件通道和取消操作都绑定受理时的那次执行，内部令牌不进入客户端回执。
+  async function eventStatus(scope: ToolServiceContext['scope'], receipt: ToolReceipt) {
+    const status = await options.runner.eventStatus(scope, receipt.id)
+    if (status.success && status.data.revision !== receipt.revision)
+      return core.err(HaiToolsError.NOT_FOUND, toolsRunnerM('tools_notFound'))
+    return status
+  }
+
+  async function readEvents(scope: ToolServiceContext['scope'], receipt: ToolReceipt, after: number) {
+    const status = await eventStatus(scope, receipt)
+    if (!status.success)
+      return status
+    if (status.data.mode === 'projection')
+      return core.ok({ eventsAvailable: false, items: [] })
+    const { executionToken } = status.data
+    const page = await options.runner.eventsPage(scope, receipt.id, after, eventPageSize, executionToken)
+    if (!page.success)
+      return page
+    if (page.data.executionToken !== executionToken)
+      return core.err(HaiToolsError.NOT_FOUND, toolsRunnerM('tools_notFound'))
+    return core.ok({ eventsAvailable: true, items: page.data.items })
+  }
+
+  async function cancelExecution(scope: ToolServiceContext['scope'], receipt: ToolReceipt) {
+    const status = await eventStatus(scope, receipt)
+    if (!status.success)
+      return status
+    return options.runner.cancel(scope, receipt.id, status.data.executionToken)
+  }
+
   async function project(execution: RunnerExecution, receipt: ToolReceipt, current: ToolServiceContext, after = 0): Promise<HaiResult<ToolRun>> {
-    const events = await options.runner.events(current.scope, execution.id, after, eventPageSize)
+    const events = await readEvents(current.scope, receipt, after)
     if (!events.success)
       return events
     return core.ok({
@@ -270,15 +301,17 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       ...(execution.failure
         ? { failure: execution.failure }
         : {}),
-      events: events.data,
-      next: events.data.at(-1)?.sequence ?? after,
+      eventsAvailable: events.data.eventsAvailable,
+      events: events.data.items,
+      next: events.data.items.at(-1)?.sequence ?? after,
     })
   }
 
-  async function requestCancellation(scope: ToolServiceContext['scope'], executionId: string): Promise<void> {
+  async function requestCancellation(scope: ToolServiceContext['scope'], receipt: ToolReceipt): Promise<void> {
+    const executionId = receipt.id
     // 任务已经受理，即使底层撤销请求失败也要把回执交还给调用方。
     try {
-      const stopped = await options.runner.cancel(scope, executionId)
+      const stopped = await cancelExecution(scope, receipt)
       if (!stopped.success)
         logger.warn('Tool cancellation could not be requested', { executionId, errorCode: stopped.error.code, traceId: stopped.error.traceId })
     }
@@ -296,7 +329,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       if (!found.success)
         return found
       return found.data
-        ? project(found.data, { id: found.data.id, key: key.data }, current)
+        ? project(found.data, { id: found.data.id, key: key.data, revision: found.data.revision }, current)
         : core.ok(undefined)
     }),
     catalog: input => guarded(input, async (current) => {
@@ -384,7 +417,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
         if (!accepted.success)
           return accepted
         return core.ok({
-          receipt: { id: accepted.data.id, key: submission.idempotencyKey },
+          receipt: { id: accepted.data.id, key: submission.idempotencyKey, revision: accepted.data.revision },
           status: accepted.data.status,
           ...(accepted.data.output === undefined
             ? {}
@@ -413,7 +446,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       const found = await find(receipt, current)
       if (!found.success)
         return found
-      const cancelled = await options.runner.cancel(current.scope, found.data.id)
+      const cancelled = await cancelExecution(current.scope, receipt)
       return cancelled.success
         ? project(cancelled.data, receipt, current)
         : cancelled
@@ -428,7 +461,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       const ownsExecution = request.idempotencyKey === undefined
       if (input.signal?.aborted) {
         if (ownsExecution && live.has(current.status))
-          await requestCancellation(input.scope, receipt.id)
+          await requestCancellation(input.scope, receipt)
         return cancelled(input.signal.reason, receipt)
       }
       const signal = input.signal
@@ -444,6 +477,8 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
           const observed = await interrupted(() => options.runner.get(input.scope, receipt.id), signal)
           if (!observed.success)
             return observed
+          if (observed.data.revision !== receipt.revision)
+            return core.err(HaiToolsError.NOT_FOUND, toolsRunnerM('tools_notFound'))
           pause = current.status === observed.data.status
             ? Math.min(pause * 2, 250)
             : 40
@@ -458,17 +493,17 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
         let lastError: HaiError | undefined
         let after = 0
         for (;;) {
-          const events = await interrupted(() => options.runner.events(input.scope, receipt.id, after, eventPageSize), signal)
+          const events = await interrupted(() => readEvents(input.scope, receipt, after), signal)
           if (!events.success)
             return events
-          for (const event of events.data) {
+          for (const event of events.data.items) {
             const parsed = errorEvent.safeParse(event.data)
             if (parsed.success)
               lastError = parsed.data.error
           }
-          if (events.data.length < eventPageSize)
+          if (events.data.items.length < eventPageSize)
             break
-          after = events.data.at(-1)!.sequence
+          after = events.data.items.at(-1)!.sequence
         }
         if (lastError?.code === HaiToolsError.CANCELLED.code) {
           return core.err({
@@ -491,7 +526,7 @@ export function createToolService(options: ToolServiceOptions): HaiResult<ToolSe
       }
       finally {
         if (ownsExecution && signal.aborted && live.has(current.status))
-          await requestCancellation(input.scope, receipt.id)
+          await requestCancellation(input.scope, receipt)
       }
     },
     close() {

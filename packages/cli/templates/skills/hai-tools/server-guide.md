@@ -62,7 +62,7 @@ export async function runSum(runner: RunnerFunctions, scope: ToolServiceContext[
 ## 选用等待结果或保存回执
 
 - 请求需要结果时用 `service.invoke(request, context)`。成功后从 `data` 读取 JSON 结果。
-- 请求可以先返回时用 `service.submit(request, context)`。成功的 `data` 有 `receipt: { id, key }` 和当前 `status`。保存完整回执。
+- 请求可以先返回时用 `service.submit(request, context)`。成功的 `data` 有 `receipt: { id, key, revision }` 和当前 `status`。保存完整回执。同键重建后旧回执会被拒绝，缺少 revision 时用 `find` 找回并核对当前任务。仅投影模式下 `eventsAvailable: false` 表示无法回放，查询和取消仍返回任务状态。
 - 响应中断时，用原键调用 `service.find(key, context)`。同一主体和服务下有记录就返回现有任务，未找到时 `data` 为 `undefined`。
 - 用 `service.inspect(receipt, context, { after })` 查看状态，以返回的 `next` 继续读事件。`queued`、`running`、`cancelling` 都需继续观察。成功看 `output`，失败看 `failure` 和错误事件。
 - 用 `service.cancel(receipt, context)` 发出停止请求，再查最终状态。写入 Runner 已开始时，`submit()` 等实际受理结果。受理后 `invoke()` 的所有取消结果都带 `error.ext.receipt`。有显式幂等键时中止仅结束本次等待，停止共享任务需调用 `cancel()`。自动生成键时也会请求取消任务。

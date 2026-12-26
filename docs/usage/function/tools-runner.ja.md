@@ -105,7 +105,7 @@ try {
         process.stdout.write(`sum: ${total}\n`)
       }
       else {
-        // 同じリクエストを投入します。受理されると queued と id/key を含む受領情報が返ります。入力不正や拒否は失敗です。
+        // 同じリクエストを投入します。受理されると queued と id/key/revision を含む受領情報が返ります。入力不正や拒否は失敗です。
         const submitted = value(await service.submit(request, context))
         // 同じスコープとキーで既存の ToolRun を取得します。この例ではまだ queued です。見つからなければ undefined です。
         // キー形式や保存の失敗はエラーになり、value() が例外を投げます。
@@ -202,9 +202,11 @@ tools-runner ハンドラー       ← 一覧、認可、環境を再確認し�
 | --- | --- | --- |
 | `ToolServiceContext` | `scope`、`sessionId?`、`signal?` | `scope` は認証済み身元から取得。`sessionId` は業務セッション ID でジョブと一緒に保存されハンドラーへ渡る。`signal` は待機を諦める。呼び出し側の `execution` は無視する |
 | `ToolSubmitRequest` | `name`、`input`、`idempotencyKey?` | 名前は有効なカタログ内、入力はツール Schema に一致する必要がある。キー省略時は UUID を生成。再取得するなら安定したキーを渡す |
-| `ToolReceipt` | `id`、`key` | `inspect`/`cancel` は完全な受領情報が必要。スコープ、サービス、実行 ID を照合する。`find` はキーだけ |
+| `ToolReceipt` | `id`, `key`, `revision` | `inspect`/`cancel` は完全な受領情報が必要。スコープ、サービス、実行 ID を照合する。`find` はキーだけ |
 | `ToolRun` | `receipt`、`status`、`output?`、`failure?`、`events`、`next` | Runner 状態の投影。`next` は次のイベントカーソル。投入時はイベントなしで `0` |
 | `inspect` の `options.after` | 0〜100000 の整数 | カーソルより後の 1 ページ（最大 100 件）を読み、新しい `next` を返す |
+
+保持期限後に同じキーで別の実行が始まる場合があります。`revision` を含む受領情報を保存します。古い受領情報や項目が不足した情報では照会・取消ができません。`find` で現在の実行を確認してください。外部投影のみの場合、照会と取消では実際の状態と `eventsAvailable: false`、空のイベント配列が返ります。
 
 #### サービスファクトリの項目
 

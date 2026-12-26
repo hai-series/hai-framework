@@ -544,6 +544,8 @@ async function start(nodeId: string, executor: boolean, archive: Pick<RunnerEven
 
 <a id="stored-inputs"></a>
 
+`RunnerExecution.revision` / `RunnerEventStatus.revision` — 每次执行的公开标识，同键重建时改变。内部执行令牌始终留在服务端。
+
 #### 服务端读取原始输入与手动清理
 
 如果报表续跑依赖原任务的文件清单，提交时选 `retentionMode: 'manual'`。这是单次提交选项。省略时按 `auto` 处理。重发或复用已有执行时须沿用原模式，否则返回 `CONFLICT`，也不会补记别名。手动保留只停用到期删除，排队和运行超时、取消、续租、资源释放与失联核验仍然生效。服务端需安排回收并监控积压。

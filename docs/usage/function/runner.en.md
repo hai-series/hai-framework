@@ -540,6 +540,8 @@ Containers are a separate choice. Supply an `environmentId` when the job needs p
 
 <a id="stored-inputs"></a>
 
+`RunnerExecution.revision` / `RunnerEventStatus.revision` — Public identifier for a single execution. Recreating a run changes it. Keep the internal token on the server.
+
 #### Read stored input and remove retained jobs on the server
 
 For a report that needs the original file manifest on resume, submit with `retentionMode: 'manual'`. The default is `auto`. Retries and reuse must keep the original mode. A mismatch returns `CONFLICT` without recording an alias. Manual retention stops expiry only. Deadlines, cancellation, renewal, resource release and reconciliation still apply. Schedule cleanup and monitor the backlog.
