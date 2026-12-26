@@ -601,7 +601,24 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
     profile: Partial<User>,
     roleIds?: string[],
     expectedCredentialVersion?: string,
+    resetPassword?: string,
   ): Promise<HaiResult<User>> {
+    // 密码验证与哈希在锁外完成。事务内核对凭据版本，避免覆盖并发改密。
+    let replacement: { version: string, hash: string } | undefined
+    if (resetPassword !== undefined) {
+      const snapshot = await userRepository.findById(userId)
+      if (!snapshot.success)
+        return snapshot
+      if (!snapshot.data)
+        return core.err(HaiIamError.USER_NOT_FOUND, iamM('iam_userNotExist'))
+      const valid = await validatePasswordReplacement(ctx, snapshot.data, resetPassword)
+      if (!valid.success)
+        return valid
+      const hashed = await ctx.hashPassword(resetPassword)
+      if (!hashed.success)
+        return hashed
+      replacement = { version: snapshot.data.credentialVersion ?? '', hash: hashed.data }
+    }
     const changesProfile = hasUpdateFields(profile)
     const committed = await reldb.tx.wrapResult(async (tx): Promise<HaiResult<{ user: User, revokedVersion?: string }>> => {
       const locked = await lockIamUser(tx, userId)
@@ -621,11 +638,26 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
       if (!accountPolicy.success)
         return accountPolicy
       let revokedVersion: string | undefined
+      if (replacement) {
+        if (credentialVersion !== replacement.version)
+          return core.err(HaiIamError.CONFLICT, iamM('iam_securityStateFailed'))
+        const written = await userRepository.setPassword({
+          userId,
+          expectedVersion: replacement.version,
+          passwordHash: replacement.hash,
+          mustChangePassword: ctx.config.password?.requireInitialChange === true,
+        }, tx)
+        if (!written.success)
+          return written
+        if (!written.data)
+          return core.err(HaiIamError.CONFLICT, iamM('iam_securityStateFailed'))
+        revokedVersion = credentialVersion
+      }
       if (changesProfile) {
         const unique = await validateUniqueFieldsForUpdate(userRepository, current.data, profile, tx)
         if (!unique.success)
           return unique
-        const updated = await updateIamUserProfile(userRepository, tx, current.data, profile)
+        const updated = await updateIamUserProfile(userRepository, tx, current.data, profile, replacement !== undefined)
         if (!updated.success) {
           return updated.error.code === HaiReldbError.DUPLICATE_ENTRY.code
             ? mapUpdateErrorAsDomainError(updated.error)
@@ -642,7 +674,7 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
       }
 
       // 在提交前读取回复，避免已提交后因读失败向调用方报告写入失败。
-      const updated = changesProfile
+      const updated = changesProfile || replacement
         ? await userRepository.findById(userId, tx)
         : current
       if (!updated.success)
@@ -692,7 +724,7 @@ function buildUserMutationOps(ctx: UserFnContext): Pick<UserOperations, 'updateC
     },
 
     updateUser: (userId, data) => updateAccount(userId, data),
-    updateUserWithRoles: (userId, { profile = {}, roleIds }) => updateAccount(userId, profile, roleIds),
+    updateUserWithRoles: (userId, { profile = {}, roleIds, resetPassword }) => updateAccount(userId, profile, roleIds, undefined, resetPassword),
 
     async deleteUser(userId: string): Promise<HaiResult<void>> {
       logger.debug('Deleting user', { userId })

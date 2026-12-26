@@ -1,4 +1,5 @@
 /** 已配置存储失败不得将应用标记为成功；未配置仍保留可选语义。 */
+import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
@@ -103,7 +104,14 @@ vi.mock('@h-ai/iam', () => ({
   iam: {
     init: state.iamInit,
     close: vi.fn(),
+    authz: {
+      getRoleByCode: vi.fn(async () => ({
+        success: true,
+        data: { id: 'system-role' },
+      })),
+    },
     user: {
+      createUser: vi.fn(),
       listUsers: vi.fn(async () => ({
         success: true,
         data: { total: 1 },
@@ -204,5 +212,34 @@ it('反馈授权失败不启动反馈服务，业务仍可就绪', async () => {
   }
   finally {
     await closeApp()
+  }
+})
+
+it('初始角色与用户必须一起提交，创建失败不能报告就绪', async () => {
+  const { iam } = await import('@h-ai/iam')
+  const { initApp, isAppInitialized } = await import('../src/lib/server/init.js')
+  vi.stubEnv('HAI_ADMIN_DEFAULT_PASSWORD', randomUUID())
+  try {
+    vi.mocked(iam.user.listUsers).mockResolvedValueOnce({
+      success: true,
+      data: {
+        total: 0,
+        page: 1,
+        pageSize: 1,
+        items: [],
+      },
+    })
+    vi.mocked(iam.user.createUser).mockResolvedValueOnce({
+      success: false,
+      error: { code: 'test:role', message: 'Failed' },
+    })
+    await expect(initApp()).rejects.toThrow()
+    expect(isAppInitialized()).toBe(false)
+    expect(iam.user.createUser).toHaveBeenCalledWith(expect.objectContaining({ username: 'admin' }), {
+      roleIds: ['system-role'],
+    })
+  }
+  finally {
+    vi.unstubAllEnvs()
   }
 })

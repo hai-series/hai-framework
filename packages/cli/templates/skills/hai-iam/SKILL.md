@@ -14,7 +14,7 @@ description: "使用 @h-ai/iam 接入登录、注册、会话、OTP、LDAP、OAu
 | 管理用户、角色权限、再认证与一次性票据 | [IAM API](reference.md#核心-api) |
 | Serv/Kit HTTP 与登录页面 | [HTTP 契约](reference.md#http-api-契约)、[认证页面配置](reference.md#配置驱动认证页面) |
 
-管理后台按[模板继承](../hai-app-create/framework-reuse.md#模板继承)核对初始职责账号、管理员自我保护和权限拒绝。账号分页用 `iam.user.listUsers`，批量显示用 `iam.user.getUsers`，角色人数用 `iam.authz.getRoleUserCounts`，同时修改资料与角色用 `iam.user.updateUserWithRoles`。应用校验可管理的账号和可分配的角色，不能直接操作 IAM 表。
+管理后台按[模板继承](../hai-app-create/framework-reuse.md#模板继承)核对初始职责账号、管理员自我保护和权限拒绝。账号分页用 `iam.user.listUsers`，批量显示用 `iam.user.getUsers`，角色人数用 `iam.authz.getRoleUserCounts`，同时修改资料、角色与密码用 `iam.user.updateUserWithRoles`，需要重置密码时传 `resetPassword`。应用校验可管理的账号和可分配的角色，不能直接操作 IAM 表。
 
 LDAP 与 OAuth2 的凭证按 [服务凭证](../hai-credential/SKILL.md) 配置，按 [外部登录](reference.md#外部登录) 区分绑定和会话。
 

@@ -34,6 +34,7 @@
  */
 
 import type { CacheConfigInput } from '@h-ai/cache'
+import type { HaiResult } from '@h-ai/core'
 import type { FeedbackConfigInput } from '@h-ai/feedback'
 import type { IamConfigSettingsInput } from '@h-ai/iam'
 import type { ReachConfigInput } from '@h-ai/reach'
@@ -43,7 +44,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { audit, AuditInitConfigSchema } from '@h-ai/audit'
 import { cache, CacheConfigSchema } from '@h-ai/cache'
-import { core } from '@h-ai/core'
+import { core, HaiCommonError } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { feedback, FeedbackConfigSchema } from '@h-ai/feedback'
 import { iam, IamConfigSchema } from '@h-ai/iam'
@@ -161,7 +162,9 @@ const runtime = core.module.createRuntime([
       })
       if (!duties.success)
         return duties
-      await ensureDefaultAdmin()
+      const admin = await ensureDefaultAdmin()
+      if (!admin.success)
+        return admin
       for (const [username, password] of [
         ['audit_admin', process.env.HAI_AUDIT_ADMIN_PASSWORD],
         ['config_admin', process.env.HAI_CONFIG_ADMIN_PASSWORD],
@@ -206,43 +209,33 @@ export async function closeApp(): Promise<void> {
  *
  * 仅在首次启动（无任何用户）时触发，后续启动跳过。
  */
-async function ensureDefaultAdmin(): Promise<void> {
-  const usersResult = await iam.user.listUsers({ page: 1, pageSize: 1 })
-  if (!usersResult.success) {
-    core.logger.warn('Default administrator lookup failed', { error: usersResult.error })
-    return
-  }
-
-  // 已有用户，跳过
-  if (usersResult.data.total > 0) {
-    return
-  }
+async function ensureDefaultAdmin(): Promise<HaiResult<void>> {
+  const users = await iam.user.listUsers({ page: 1, pageSize: 1 })
+  if (!users.success)
+    return users
+  if (users.data.total > 0)
+    return core.ok(undefined)
 
   const password = process.env.HAI_ADMIN_DEFAULT_PASSWORD?.trim()
   if (!password) {
     core.logger.warn('Default admin account was not created because HAI_ADMIN_DEFAULT_PASSWORD is not configured')
-    return
+    return core.ok(undefined)
   }
 
-  // 注册管理员用户
-  const registerResult = await iam.user.createUser({
+  const role = await iam.authz.getRoleByCode('admin')
+  if (!role.success)
+    return role
+  if (!role.data)
+    return core.err(HaiCommonError.INTERNAL_ERROR)
+  const created = await iam.user.createUser({
     username: 'admin',
     email: 'admin@localhost',
     password,
+  }, {
+    roleIds: [role.data.id],
   })
-
-  if (!registerResult.success) {
-    core.logger.warn('Default administrator creation failed', { error: registerResult.error })
-    return
-  }
-
-  const adminUser = registerResult.data.user
-
-  // 查找 admin 角色并分配
-  const adminRoleResult = await iam.authz.getRoleByCode('admin')
-  if (adminRoleResult.success && adminRoleResult.data) {
-    await iam.authz.assignRole(adminUser.id, adminRoleResult.data.id)
-  }
+  if (!created.success)
+    return created
 
   const credentialLogContext = {
     username: 'admin',
@@ -251,6 +244,7 @@ async function ensureDefaultAdmin(): Promise<void> {
   }
 
   core.logger.info('Default administrator created', credentialLogContext)
+  return core.ok(undefined)
 }
 
 /**

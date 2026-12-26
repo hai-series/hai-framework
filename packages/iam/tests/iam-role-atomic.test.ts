@@ -349,6 +349,44 @@ describe('iam atomic role permission replacement', () => {
     expect(await iam.authz.getRolePermissions(role.data.id)).toEqual(snapshot)
   })
 
+  it('密码复用、角色失败均不提交部分账号变更，成功时仅撤销旧会话', async () => {
+    await iam.close()
+    expect((await iam.init({
+      password: { preventSamePassword: true },
+    })).success).toBe(true)
+    const input = { username: 'combined-role', password: TEST_PASSWORD, displayName: 'before' }
+    const created = await iam.user.createUser(input)
+    const login = await iam.auth.login({ identifier: input.username, password: input.password })
+    expect(created.success && login.success).toBe(true)
+    if (!created.success || !login.success)
+      return
+    const id = created.data.user.id
+    const roles = await iam.authz.getUserRoles(id)
+    const change = {
+      profile: { displayName: 'after', email: 'updated@example.test' },
+      roleIds: [],
+    }
+    expect(await iam.user.updateUserWithRoles(id, { ...change, resetPassword: input.password })).toMatchObject({
+      success: false,
+      error: { code: HaiIamError.PASSWORD_REUSE_NOT_ALLOWED.code },
+    })
+    const resetPassword = `${input.password}2`
+    expect((await iam.user.updateUserWithRoles(id, {
+      ...change,
+      roleIds: ['missing'],
+      resetPassword,
+    })).success).toBe(false)
+    expect(await iam.authz.getUserRoles(id)).toEqual(roles)
+    expect(await iam.user.getUser(id)).toMatchObject({
+      data: { displayName: 'before' },
+    })
+    expect((await iam.auth.verifyToken(login.data.tokens.accessToken)).success).toBe(true)
+    expect(await iam.user.updateUserWithRoles(id, { ...change, resetPassword })).toMatchObject({ success: true, data: change.profile })
+    expect((await iam.auth.verifyToken(login.data.tokens.accessToken)).success).toBe(false)
+    expect((await iam.auth.login({ identifier: input.username, password: resetPassword })).success).toBe(true)
+    expect(await iam.authz.getUserRoles(id)).toMatchObject({ success: true, data: [] })
+  })
+
   it('commits profile, lifecycle and roles together and revokes the old credential generation only on success', async () => {
     const created = await iam.user.createUser({ username: 'atomic-account', password: TEST_PASSWORD, displayName: 'before' })
     const login = await iam.auth.login({ identifier: 'atomic-account', password: TEST_PASSWORD })

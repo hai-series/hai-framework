@@ -39,7 +39,7 @@ export interface UserRepository extends ReldbCrudRepository<StoredUser> {
   /** 按最后成功登录/创建时间原子休眠并推进凭据代际。 */
   suspendInactive: (cutoff: Date) => Promise<HaiResult<number>>
   /** 按读取到的凭据代际改密并撤销重置令牌；旧版本不能覆盖较新密码。 */
-  setPassword: (input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }) => Promise<HaiResult<boolean>>
+  setPassword: (input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }, tx?: DmlWithTxOperations) => Promise<HaiResult<boolean>>
   /** 按用户快照发布新重置令牌；不使用 Redis/数据库之间的伪事务。 */
   publishPasswordReset: (input: { user: StoredUser, tokenHash: string, expiresAt: Date }) => Promise<HaiResult<boolean>>
   /** 按当前重置代际计次并颁发提交快照；新发布/尝试使旧快照失效。 */
@@ -121,7 +121,7 @@ export async function lockIamUser(tx: DmlWithTxOperations, userId: string): Prom
  * }
  * ```
  */
-export async function updateIamUserProfile(repository: UserRepository, tx: DmlWithTxOperations, current: StoredUser, data: Partial<User>): Promise<HaiResult<boolean>> {
+export async function updateIamUserProfile(repository: UserRepository, tx: DmlWithTxOperations, current: StoredUser, data: Partial<User>, credentialsRotated = false): Promise<HaiResult<boolean>> {
   const emailChanged = data.email !== undefined && normalizeIamContact('email', data.email) !== normalizeIamContact('email', current.email)
   const phoneChanged = data.phone !== undefined && normalizeIamContact('phone', data.phone) !== normalizeIamContact('phone', current.phone)
   const profile = { ...data }
@@ -137,7 +137,7 @@ export async function updateIamUserProfile(repository: UserRepository, tx: DmlWi
     || (data.accountStatus !== undefined && data.accountStatus !== current.accountStatus)
     || (data.accountType !== undefined && data.accountType !== current.accountType)
     || (data.accountExpiresAt !== undefined && (data.accountExpiresAt?.getTime() ?? null) !== (current.accountExpiresAt?.getTime() ?? null))
-  if (!securityChanged)
+  if (!securityChanged || credentialsRotated)
     return core.ok(false)
 
   const advanced = await tx.execute(
@@ -477,8 +477,8 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
   }
 
   /** 改密推进凭据代际；会话存储清理失败也不能让旧凭据恢复授权。 */
-  async setPassword(input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }): Promise<HaiResult<boolean>> {
-    const result = await reldb.sql.execute(
+  async setPassword(input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }, tx?: DmlWithTxOperations): Promise<HaiResult<boolean>> {
+    const result = await (tx ?? reldb.sql).execute(
       `UPDATE ${TABLE_NAME} SET password_hash = ?, local_password_pending = FALSE, password_updated_at = ?, credential_version = ?, reset_version = ?, must_change_password = ?, reset_hash = NULL, reset_expires_at = NULL, reset_attempts = 0 WHERE id = ? AND credential_version = ?`,
       [
         input.passwordHash,

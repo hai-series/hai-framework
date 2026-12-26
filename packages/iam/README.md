@@ -49,7 +49,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 数据结构
 
-RelDB 保存账号、角色、权限和锁定版本。共享 Redis 保存会话、登录失败计数和一次性凭据。[查看数据结构](../../docs/usage/data/iam.md)
+管理用户时，`iam.user.updateUserWithRoles` 可将资料、角色和可选的 `resetPassword` 一次提交。RelDB 保存账号、角色、权限和锁定版本。共享 Redis 保存会话、登录失败计数和一次性凭据。[查看数据结构](../../docs/usage/data/iam.md)
 
 ## 开发测试
 

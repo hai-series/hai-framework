@@ -118,6 +118,8 @@ export interface User {
  * ```
  */
 export interface UpdateUserWithRolesInput {
+  /** 管理员重置的新密码。省略时保留现有密码，提供时与资料及角色一起提交。 */
+  resetPassword?: string
   /** 局部资料更新，省略字段保留旧值。长期账号可传 null 显式清除到期时间。 */
   profile?: Partial<User>
   /** 最终角色 ID 集合，省略时保留原分配，空数组清除分配。 */

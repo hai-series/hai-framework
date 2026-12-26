@@ -86,19 +86,14 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
   if (accountExpiresAt !== undefined)
     updateData.accountExpiresAt = accountExpiresAt
 
-  if (Object.keys(updateData).length > 0 || roles !== undefined) {
-    const updateResult = await iam.user.updateUserWithRoles(userId, { profile: updateData, roleIds: roles })
-    if (!updateResult.success) {
-      return kit.response.fromError(updateResult.error)
-    }
-  }
-
-  // 更新密码（如果提供，管理员直接重置）
-  if (password) {
-    const resetResult = await iam.user.adminResetPassword(userId, password)
-    if (!resetResult.success) {
-      return kit.response.fromError(resetResult.error)
-    }
+  if (Object.keys(updateData).length > 0 || roles !== undefined || password) {
+    const updated = await iam.user.updateUserWithRoles(userId, {
+      profile: updateData,
+      roleIds: roles,
+      resetPassword: password || undefined,
+    })
+    if (!updated.success)
+      return kit.response.fromError(updated.error)
   }
 
   // 记录审计日志（包含密码重置标记）
