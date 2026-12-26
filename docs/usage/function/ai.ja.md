@@ -241,7 +241,7 @@ Anthropic と Responses のストリームには、ツール呼び出し、終�
 | `ai.llm.askStream(question, options?)` | テキストをストリームで取得 | `question: string, options?: AskOptions` | `AsyncIterable<string>` | `ai.llm.askStream("共有状態を説明してください")` |
 | `ai.llm.generateObject(request)` | スキーマで検証した回答を生成 | `request: GenerateObjectRequest<T>` | スキーマから推論された `T` | `ai.llm.generateObject({ schema: AnswerSchema, messages })` |
 | `ai.llm.listModels()` | 利用可能なモデルを一覧表示 | 引数なし | モデル ID の配列 | `ai.llm.listModels()` |
-| `ai.llm.getHistory(scope, options?)` | 会話履歴を取得 | `scope: InteractionScope, options?: ChatHistoryOptions`。セッション ID を省略すると、主体の履歴をセッション横断で取得します。 | `ChatRecord[]` | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
+| `ai.llm.getHistory(scope, options?)` | 会話履歴を取得 | `scope: InteractionScope, options?: ChatHistoryOptions`。セッション ID を省略すると、主体の履歴をセッション横断で取得します。 | `ChatRecord[]` limit は 0 以上の安全な整数です。0 は空の一覧を返し、省略時は制限しません。 | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
 | `ai.llm.listSessions(objectId)` | 主体のセッションを一覧表示 | `objectId: string` | `SessionInfo[]` | `ai.llm.listSessions("u1")` |
 | `ai.llm.models.list()` | 設定とストアのモデルを一覧表示 | 引数なし | `HaiResult<AIResourceEntry[]>`。設定を優先し、一覧にはデータベースの版を含みません。 | `ai.llm.models.list()` |
 | `ai.llm.models.get(id)` | 登録元と版を取得 | `id: string` | `HaiResult<AIResourceEntry>`。値、登録元と版（該当する場合）を返します。 | `ai.llm.models.get("coding")` |

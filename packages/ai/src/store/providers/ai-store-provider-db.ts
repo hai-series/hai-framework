@@ -633,9 +633,9 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
       sql += ` ORDER BY created_at DESC`
     }
 
-    if (filter.limit) {
+    if (filter.limit !== undefined) {
       sql += ` LIMIT ?`
-      params.push(filter.limit)
+      params.push(Math.max(0, filter.limit))
     }
     return { sql, params }
   }

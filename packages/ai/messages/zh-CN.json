@@ -12,6 +12,7 @@
   "ai_initFailed": "AI 服务初始化失败：{error}",
   "ai_initInProgress": "AI 服务正在初始化中，请勿重复调用。",
   "ai_requestTimeout": "请求超时",
+  "ai_historyLimitInvalid": "历史记录条数必须是非负整数",
   "ai_objectIdRequired": "必须提供非空的主体 ID。",
   "ai_contextToolRoundsInvalid": "工具调用最大轮次必须是非负整数。",
   "ai_llmStreamIncomplete": "模型响应流在完成前中断。",

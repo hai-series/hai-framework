@@ -269,7 +269,7 @@ Anthropic 和 Responses 流会报告工具调用、完成原因和供应商提�
 | `ai.llm.askStream(question, options?)` | 纯文本流 | `question: string, options?: AskOptions` | `AsyncIterable<string>` | `ai.llm.askStream("解释共享状态")` |
 | `ai.llm.generateObject(request)` | 受 Schema 约束的答案 | `request: GenerateObjectRequest<T>` | `schema-inferred T` | `ai.llm.generateObject({ schema: AnswerSchema, messages })` |
 | `ai.llm.listModels()` | 查询模型 | 无参数 | `string[] model IDs` | `ai.llm.listModels()` |
-| `ai.llm.getHistory(scope, options?)` | 读取对话历史 | `scope: InteractionScope, options?: ChatHistoryOptions`。省略会话 ID 时查询该主体的历史 | `ChatRecord[]` | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
+| `ai.llm.getHistory(scope, options?)` | 读取对话历史 | `scope: InteractionScope, options?: ChatHistoryOptions`。省略会话 ID 时查询该主体的历史 | `ChatRecord[]` limit 只接受非负安全整数，0 返回空列表，省略时不限制。 | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
 | `ai.llm.listSessions(objectId)` | 列出主体会话 | `objectId: string` | `SessionInfo[]` | `ai.llm.listSessions("u1")` |
 | `ai.llm.models.list()` | 列出合并清单 | 无参数 | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.llm.models.list()` |
 | `ai.llm.models.get(id)` | 读取来源和版本 | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.llm.models.get("coding")` |

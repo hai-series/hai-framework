@@ -334,7 +334,10 @@ export function createAILLMFunctions(
   ): Promise<HaiResult<ChatRecord[]>> {
     if (typeof scope?.objectId !== 'string' || !scope.objectId.trim())
       return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_objectIdRequired'))
-    if (!recordStore) {
+    const limit = options?.limit
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0))
+      return core.err(HaiAIError.INVALID_REQUEST, aiM('ai_historyLimitInvalid'))
+    if (!recordStore || limit === 0) {
       return core.ok([])
     }
     try {

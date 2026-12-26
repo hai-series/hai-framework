@@ -12,6 +12,7 @@
   "ai_initFailed": "Failed to initialize AI service: {error}",
   "ai_initInProgress": "AI service initialization is already in progress.",
   "ai_requestTimeout": "Request timeout",
+  "ai_historyLimitInvalid": "History limit must be a non-negative integer.",
   "ai_objectIdRequired": "A non-blank subject ID is required.",
   "ai_contextToolRoundsInvalid": "The maximum number of tool rounds must be a nonnegative integer.",
   "ai_llmStreamIncomplete": "The model response stream ended before completion.",

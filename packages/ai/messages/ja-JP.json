@@ -12,6 +12,7 @@
   "ai_initFailed": "AIサービスの初期化に失敗しました: {error}",
   "ai_initInProgress": "AIサービスの初期化は既に実行中です。",
   "ai_requestTimeout": "リクエストがタイムアウトしました",
+  "ai_historyLimitInvalid": "履歴の件数には 0 以上の整数を指定してください。",
   "ai_objectIdRequired": "空白以外の主体 ID を指定してください。",
   "ai_contextToolRoundsInvalid": "ツール呼び出しの最大回数は 0 以上の整数で指定してください。",
   "ai_llmStreamIncomplete": "モデルの応答ストリームが完了前に終了しました。",

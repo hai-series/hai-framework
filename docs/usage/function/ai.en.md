@@ -239,7 +239,7 @@ Anthropic and Responses streams report tool calls, finish reasons, and usage sup
 | `ai.llm.askStream(question, options?)` | Stream plain text | `question: string, options?: AskOptions` | `AsyncIterable<string>` | `ai.llm.askStream("Explain shared state")` |
 | `ai.llm.generateObject(request)` | Generate a schema-validated answer | `request: GenerateObjectRequest<T>` | `schema-inferred T` | `ai.llm.generateObject({ schema: AnswerSchema, messages })` |
 | `ai.llm.listModels()` | List available models | No arguments | `string[] model IDs` | `ai.llm.listModels()` |
-| `ai.llm.getHistory(scope, options?)` | Read conversation history | `scope: InteractionScope, options?: ChatHistoryOptions`. Omit the session ID to read history for the subject across sessions. | `ChatRecord[]` | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
+| `ai.llm.getHistory(scope, options?)` | Read conversation history | `scope: InteractionScope, options?: ChatHistoryOptions`. Omit the session ID to read history for the subject across sessions. | `ChatRecord[]` limit must be a nonnegative safe integer. Zero returns no records. Omission means no limit. | `ai.llm.getHistory({ objectId: "u1", sessionId: "s1" })` |
 | `ai.llm.listSessions(objectId)` | List sessions for a subject | `objectId: string` | `SessionInfo[]` | `ai.llm.listSessions("u1")` |
 | `ai.llm.models.list()` | List configured and stored models | No arguments | `HaiResult<AIResourceEntry[]>; config wins, list has no database version` | `ai.llm.models.list()` |
 | `ai.llm.models.get(id)` | Read the source and version | `id: string` | `HaiResult<AIResourceEntry> with value/source/version?` | `ai.llm.models.get("coding")` |

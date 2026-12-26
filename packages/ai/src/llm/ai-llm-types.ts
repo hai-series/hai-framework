@@ -523,7 +523,7 @@ export interface ToolsOperations {
  * ```
  */
 export interface ChatHistoryOptions {
-  /** 返回数量限制 */
+  /** 非负安全整数，0 返回空列表，省略时不限制。 */
   limit?: number
   /** 排序方向（默认 `'desc'` 最新在前） */
   order?: 'asc' | 'desc'

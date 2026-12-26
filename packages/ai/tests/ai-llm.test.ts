@@ -1262,8 +1262,16 @@ describe('ai.llm — chat recording', () => {
       })
     }
 
+    const scope = { objectId: 'user-1', sessionId: 's1' }
+    expect(await ai.llm.getHistory(scope, { limit: 0 })).toMatchObject({ success: true, data: [] })
+    for (const limit of [-1, 0.5, Number.NaN, Infinity]) {
+      expect(await ai.llm.getHistory(scope, { limit })).toMatchObject({
+        success: false,
+        error: { code: HaiAIError.INVALID_REQUEST.code },
+      })
+    }
     const historyResult = await ai.llm.getHistory(
-      { objectId: 'user-1', sessionId: 's1' },
+      scope,
       { limit: 2 },
     )
     expect(historyResult.success).toBe(true)
