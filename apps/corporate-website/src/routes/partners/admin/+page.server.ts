@@ -1,4 +1,6 @@
 import type { PageServerLoad } from './$types'
+import { core } from '@h-ai/core'
+import * as m from '#lib/paraglide/messages.js'
 import { listPartnerLeads, PartnerLeadQuerySchema } from '#lib/server/partner-service.js'
 
 export const load: PageServerLoad = async ({ url, locals }) => {
@@ -36,7 +38,10 @@ export const load: PageServerLoad = async ({ url, locals }) => {
       status: query.status ?? '',
       sortBy: query.sortBy,
       sortDirection: query.sortDirection,
-      loadError: result.error.message,
+      loadError: core.error.formatMessage({
+        message: m.admin_list_failed(),
+        traceId: result.error.traceId,
+      }),
     }
   }
 

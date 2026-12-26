@@ -287,5 +287,12 @@
   "guide_asr_panel_config": "audio.transcribeModel selects the default recognizer.",
   "guide_mic_panel_params": "snapshot is a complete WAV snapshot of the current recording, and audio.format is wav.",
   "guide_mic_panel_output": "Success returns the transcript for that snapshot. The page updates about every two seconds.",
-  "guide_mic_panel_config": "Requires a secure context, microphone permission, and audio.transcribeModel. Snapshots use ordinary transcription."
+  "guide_mic_panel_config": "Requires a secure context, microphone permission, and audio.transcribeModel. Snapshots use ordinary transcription.",
+  "handbook_unavailable": "Playground handbook preparation failed",
+  "manual_unavailable": "Playground document is unavailable",
+  "manual_no_artifacts": "Playground document extraction does not publish artifacts",
+  "agent_example_failed": "A2A example failed",
+  "acp_unavailable": "Playground ACP agent is unavailable",
+  "manual_job_unavailable": "Playground document job is unavailable",
+  "mcp_unavailable": "Playground MCP service is unavailable"
 }

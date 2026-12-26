@@ -287,5 +287,12 @@
   "guide_asr_panel_config": "audio.transcribeModel 选择默认识别模型。",
   "guide_mic_panel_params": "snapshot 是当前录音的完整 WAV 快照，audio.format 指定 wav。",
   "guide_mic_panel_output": "成功返回本次快照的识别文字。页面约每两秒刷新一次。",
-  "guide_mic_panel_config": "需要安全上下文、麦克风权限和 audio.transcribeModel；快照使用普通识别。"
+  "guide_mic_panel_config": "需要安全上下文、麦克风权限和 audio.transcribeModel；快照使用普通识别。",
+  "handbook_unavailable": "演示手册准备失败",
+  "manual_unavailable": "演示文档不可用",
+  "manual_no_artifacts": "演示文档提取不发布产物",
+  "agent_example_failed": "A2A 示例执行失败",
+  "acp_unavailable": "演示 ACP 智能体不可用",
+  "manual_job_unavailable": "演示文档任务不可用",
+  "mcp_unavailable": "演示 MCP 服务不可用"
 }

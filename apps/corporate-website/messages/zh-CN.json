@@ -164,6 +164,7 @@
   "admin_login_failed": "登录失败，请重试。",
   "admin_network_error": "网络错误，请稍后重试。",
   "admin_logout": "退出登录",
+  "admin_list_failed": "合作申请加载失败，请重试。",
   "admin_logout_failed": "退出登录失败，请重试",
   "admin_records_total": "共 {total} 条记录",
   "admin_records_page_info": "第 {page} / {totalPages} 页",

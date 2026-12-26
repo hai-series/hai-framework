@@ -7,6 +7,7 @@ import { core } from '@h-ai/core'
 import { runner } from '@h-ai/runner'
 import { tools } from '@h-ai/tools'
 import { z } from 'zod'
+import * as m from '#lib/paraglide/messages.js'
 
 const manualService = 'playground-manuals'
 const manualTool = 'search_manual'
@@ -24,11 +25,11 @@ export const playgroundJobFiles: MCPJobFiles = {
     principal.tenantId === 'ai-playground' && serviceId === documentService && tool === documentTool && fileId === sampleFile && !signal.aborted,
   async read({ fileId, signal }) {
     if (fileId !== sampleFile || signal.aborted)
-      return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Playground document is unavailable')
+      return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, m.manual_unavailable())
     return core.ok({ name: sampleFile, base64: 'SGFpIFBsYXlncm91bmQgaGFuZGJvb2sK' })
   },
   async publish() {
-    return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Playground document extraction does not publish artifacts')
+    return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, m.manual_no_artifacts())
   },
 }
 
@@ -198,7 +199,7 @@ async function runA2A(input: string, userId: string) {
     },
   }, { agentId: userId })
   if (response.streaming || !response.body || typeof response.body !== 'object' || !('result' in response.body))
-    return core.err(HaiAIError.A2A_HANDLE_FAILED, 'A2A example failed')
+    return core.err(HaiAIError.A2A_HANDLE_FAILED, m.agent_example_failed())
   return core.ok({
     card: { name: card.data.name, capabilities: card.data.capabilities },
     response: response.body,
@@ -207,7 +208,7 @@ async function runA2A(input: string, userId: string) {
 
 async function runAcp(prompt: string, signal: AbortSignal, userId: string) {
   if (!await configuredAgent())
-    return core.err(HaiAIError.ACP_UNSUPPORTED, 'Playground ACP agent is unavailable')
+    return core.err(HaiAIError.ACP_UNSUPPORTED, m.acp_unavailable())
   const scoped = ai.acp.scoped({ tenantId: 'ai-playground', userId })
   const request = {
     agentId,
@@ -281,7 +282,7 @@ export async function runIntegrationDemo(id: IntegrationDemoId, input: string, s
     case 'acp': return runAcp(input, signal, browserId)
     case 'mcp-job':
       if (input !== sampleFile || !await configuredDocumentJob())
-        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Playground document job is unavailable')
+        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, m.manual_job_unavailable())
       return ai.mcp.services.invoke({
         serviceId: documentService,
         tool: documentTool,
@@ -293,7 +294,7 @@ export async function runIntegrationDemo(id: IntegrationDemoId, input: string, s
       })
     case 'mcp-remote':
       if (!await configuredRemote())
-        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, 'Playground MCP service is unavailable')
+        return core.err(HaiAIError.MCP_TOOL_FORBIDDEN, m.mcp_unavailable())
       return ai.mcp.services.invoke({
         serviceId: manualService,
         tool: manualTool,

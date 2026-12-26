@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { ai, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
+import * as m from '#lib/paraglide/messages.js'
 
 const demoSourceId = 'playground-handbook'
 const demoCollection = 'hai_playground_demo_knowledge'
@@ -140,7 +141,7 @@ export async function runBasicDemo(id: BasicDemoId, input: string, signal: Abort
         return result
       }, () => {
         handbookPreparation = undefined
-        return core.err(HaiAIError.RESOURCE_OPERATION_FAILED, 'Playground handbook preparation failed')
+        return core.err(HaiAIError.RESOURCE_OPERATION_FAILED, m.handbook_unavailable())
       })
       const ready = await handbookPreparation
       if (!ready.success)

@@ -287,5 +287,12 @@
   "guide_asr_panel_config": "audio.transcribeModel で既定の認識モデルを選びます。",
   "guide_mic_panel_params": "snapshot は録音開始から現在までの完全な WAV です。audio.format に wav を指定します。",
   "guide_mic_panel_output": "成功するとスナップショットの文字起こしを返します。画面は約 2 秒ごとに更新します。",
-  "guide_mic_panel_config": "安全なコンテキスト、マイク権限、audio.transcribeModel が必要です。スナップショットは通常の文字起こしを使用します。"
+  "guide_mic_panel_config": "安全なコンテキスト、マイク権限、audio.transcribeModel が必要です。スナップショットは通常の文字起こしを使用します。",
+  "handbook_unavailable": "デモ用ハンドブックの準備に失敗しました",
+  "manual_unavailable": "デモ文書を利用できません",
+  "manual_no_artifacts": "デモ文書の抽出では成果物を公開しません",
+  "agent_example_failed": "A2A の実行に失敗しました",
+  "acp_unavailable": "デモの ACP エージェントを利用できません",
+  "manual_job_unavailable": "デモ文書のタスクを利用できません",
+  "mcp_unavailable": "デモの MCP サービスを利用できません"
 }

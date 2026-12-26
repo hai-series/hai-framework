@@ -99,7 +99,7 @@ apps/desktop-app/
 
 ### 设计要点
 
-用户列表使用卡片内查询栏、独立滚动表格与底部分页。查询/Enter 一次提交草稿，重置清空条件；用户名、邮箱和状态的列头排序交由服务端在分页前执行，翻页与排序保留已提交搜索条件。
+用户列表使用 `CrudPage` 和 `ui.createCrudController`。字段、排序白名单和接口适配放在 [users.ts](src/lib/users.ts)，[UsersView.svelte](src/views/UsersView.svelte) 只连接页面与控制器。查询/Enter 一次提交草稿，重置清空条件；用户名、邮箱和状态的列头排序交由服务端在分页前执行，翻页与排序保留已提交搜索条件。
 
 - **原生 Token 默认仅存内存**：Tauri webview 与 api-service 跨域时无法直接复用 httpOnly cookie；示例选择安全的内存存储，应用重启后需重新登录。生产应用如需持久会话，应实现基于操作系统密钥库（如 [`tauri-plugin-stronghold`](https://v2.tauri.app/plugin/stronghold/)）的 `TokenStorage`，禁止把 access/refresh token 写入 localStorage。
 - **浏览器预览**：access token 在内存中，refresh token 使用 httpOnly Cookie；跨端来源及正文刷新通道见 [API 认证说明](../api-service/README.md#原生与浏览器认证)。
