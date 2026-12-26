@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import ts from 'typescript'
@@ -7,6 +7,7 @@ import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli
 
 it('生成的公开目录 helper 在 checkJs 严格检查下满足 Kit 路径类型', async () => {
   const workspace = fileURLToPath(new URL('../../../', import.meta.url))
+  await mkdir(path.join(workspace, 'tmp'), { recursive: true })
   const root = await mkdtemp(path.join(workspace, 'tmp', 'hai-base-path-types-'))
   try {
     await generateFromTemplates(root, buildTemplateContext({
@@ -53,7 +54,9 @@ it('生成的公开目录 helper 在 checkJs 严格检查下满足 Kit 路径类
 }, 30_000)
 
 it.each(['admin', 'h5', 'website'] as const)('svelteKit %s使用同一公开挂载前缀校验，支持多级目录并拒绝非法地址', async (appType) => {
-  const root = await mkdtemp(path.join(fileURLToPath(new URL('../../../tmp/', import.meta.url)), 'hai-base-path-'))
+  const parent = fileURLToPath(new URL('../../../tmp/', import.meta.url))
+  await mkdir(parent, { recursive: true })
+  const root = await mkdtemp(path.join(parent, 'hai-base-path-'))
   try {
     await generateFromTemplates(root, buildTemplateContext({
       name: 'prefix-app',

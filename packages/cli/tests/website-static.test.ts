@@ -5,19 +5,21 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { core } from '@h-ai/core'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../src/commands/cli-create.js'
 import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli-template-engine.js'
 
 let root: string
 beforeEach(async () => {
-  root = await mkdtemp(path.join(fileURLToPath(new URL('../../../tmp/', import.meta.url)), 'hai-static-template-'))
+  const parent = fileURLToPath(new URL('../../../tmp/', import.meta.url))
+  await mkdir(parent, { recursive: true })
+  root = await mkdtemp(path.join(parent, 'hai-static-template-'))
   vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
-})
-afterEach(async () => {
-  vi.restoreAllMocks()
-  await rm(root, { recursive: true, force: true })
+  return async () => {
+    vi.restoreAllMocks()
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 describe('网站创建默认', () => {
