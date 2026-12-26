@@ -55,21 +55,40 @@ test.describe('UI Gallery Charts', () => {
     await expect(charts).toHaveCount(4)
     for (const chart of await charts.all())
       await expect(chart.getByRole('figure').first()).toBeVisible()
-    for (const width of [390, 1440, 1920, 2560, 3840]) {
+    // 看板按内容区宽度分栏。1440px 下两级菜单占用的空间使看板处于 40rem 到 64rem 之间。
+    for (const [width, expectedColumns] of [
+      [390, 1],
+      [1440, 2],
+      [1920, 4],
+      [2560, 4],
+      [3840, 4],
+    ] as const) {
       await page.setViewportSize({ width, height: 1100 })
-      // 等待侧栏断点动画结束，并复位实际滚动容器，避免把中间帧当作截图验收。
-      await expect.poll(() => page.locator('aside').evaluate(element => element.getBoundingClientRect().right)).toBe(width === 390
-        ? 0
-        : 240)
+      const primary = page.getByTestId('admin-primary')
+      const secondary = page.getByTestId('admin-secondary')
+      if (width === 390) {
+        await expect(page.getByTestId('admin-open-menu')).toBeVisible()
+        await expect(primary).toBeHidden()
+        await expect(secondary).toBeHidden()
+      }
+      else {
+        await expect(primary).toBeInViewport()
+        await expect(secondary).toBeInViewport()
+        const [left, middle, content] = await Promise.all([
+          primary,
+          secondary,
+          page.getByRole('main'),
+        ].map(item => item.boundingBox()))
+        expect(left!.x + left!.width).toBeLessThanOrEqual(middle!.x)
+        expect(middle!.x + middle!.width).toBeLessThanOrEqual(content!.x)
+      }
       await page.getByRole('main').evaluate((element) => {
         element.scrollTop = 0
       })
       await expect(page.getByTestId('revenue-metric')).toBeInViewport()
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       const columns = await page.getByTestId('dashboard-metrics').locator('.hai-dashboard-grid__items').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length)
-      expect(columns).toBe(width === 390
-        ? 1
-        : 4)
+      expect(columns).toBe(expectedColumns)
       const cardBounds = await page.locator('.hai-metric-card, .hai-report-card').evaluateAll(elements => elements.map((element) => {
         const rect = element.getBoundingClientRect()
         return { left: rect.left, right: rect.right }

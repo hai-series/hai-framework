@@ -13,7 +13,8 @@ test('登录和查询可按 Enter 执行，直角主题与弹窗可全程用键�
   await expect(login.locator('button[type="submit"]')).toHaveAttribute('aria-keyshortcuts', 'Enter')
   await password.press('Enter')
   await expect(page).toHaveURL(/\/admin(?:\/|$)/)
-  await page.goto('/admin/iam/users')
+  // 其他用例也会注册用户，目标账号不一定还在第一页。
+  await page.goto('/admin/iam/users?search=business_operator')
   await waitForHydration(page)
   if (await page.getByTestId('guide-later').isVisible())
     await page.getByTestId('guide-later').click()
