@@ -10,7 +10,7 @@ HTTP/UI 边界只对明确的有效 4xx 状态公开业务提示；错误缺少 
 
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 
-分栏布局可用 `handlePosition` 设置手柄位置，用 `resizable={false}` 固定宽度。
+分栏布局可用 `handlePosition` 设置手柄位置，用 `resizable={false}` 固定宽度。分栏模式的 `AuthShell` 默认隐藏手柄，`SplitPane`、`MasterDetail` 和 `SettingsLayout` 默认居中。
 
 `FormField.name` 提供默认提交名。用 `FormData.getAll()` 读取已确认的标签。文件选择和上传结果通过回调交给应用，`onupload` 失败后不会重传文件。 `UserProfile` 通过 `onavatarchange` 把文件和可选上传地址交给应用。
 

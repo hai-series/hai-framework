@@ -1,4 +1,7 @@
 {
+  "site_link_chinese": "简体中文",
+  "site_link_english": "English",
+  "site_link_japanese": "日本語",
   "site_skip": "Skip to content",
   "site_package_api": "Setup and API",
   "site_chapter_overview": "Chapter overview",

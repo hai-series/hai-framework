@@ -361,17 +361,19 @@ open 状態でダイアログ、ドロワー、確認操作を制御し、ペー
 
 送信中に Modal/Drawer 内のフォーカス中の操作要素が無効化、非表示、削除された場合、利用可能な操作要素へフォーカスを移します。操作要素がなければパネルに保持し、Tab と Shift+Tab は背景へ移動しません。操作要素が復帰するとキーボードで再び操作できます。入れ子では最前面のダイアログだけがフォーカスを修復し、F8 で Toast へ移動して戻る操作も利用できます。
 
-#### 利用例：ツールチップの位置を指定する
+#### 利用例：通知の表示位置を統一する
+
+通知コンテナはアプリごとに一つだけ有効にします。既定は右下です。位置を変更する場合はルートで統一し、message には翻訳済みの文言を渡します。
 
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
 export function showSaved(message: string) {
-  return ui.toast.add({ message, variant: 'success', position: 'top-right' })
+  return ui.toast.add({ message, variant: 'success' })
 }
 
 export function showNotice(message: string) {
-  return ui.toast.add({ message, position: 'bottom-center' })
+  return ui.toast.add({ message })
 }
 ```
 
@@ -797,10 +799,12 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
-ui.toast.add({ message: '未確認の項目が 2 件あります', variant: 'warning', duration: 0, position: 'top-right' })
+export function warn(message: string) {
+  return ui.toast.add({ message, variant: 'warning', duration: 0 })
+}
 ```
 
-右上に警告が表示され、手動で閉じるまで残ります。
+警告はアプリで指定した位置に表示され、手動で閉じるまで残ります。
 
 #### 利用例：保存後に短い通知を表示する
 
@@ -1775,13 +1779,19 @@ import { ui } from '@h-ai/ui'
 
 [UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/)
 
+<a id="admin-layout"></a>
+
+[管理画面のレイアウト例を開く](https://framework.hai-infra.com/ui/ja/layouts/#admin)。広い画面で設定を選ぶと、左からメインメニュー、サブメニュー、残りの幅を使うコンテンツが並びます。チームメンバーに切り替えるとサブメニューが消え、`CrudPage` でメンバーを検索できます。スマートフォンでは両方のメニューを `Drawer` にまとめます。
+
+CLI で生成した `admin` では `/admin/settings?section=language` から言語を設定できます。`fullstack` の ID 管理には権限のあるユーザー画面とロール画面だけが表示されます。`#/settings` のプロフィールから `#/settings?section=preferences` や `#/settings?section=password` に切り替えても未送信の入力が残ります。
+
 各パラメーターには、ページの言語に合わせた名前とコード上の名前が並びます。設定一覧で各項目の用途を確認できます。オブジェクトを展開すると、子項目の説明も読めます。
 
 表示例を選ぶか、設定一覧で調整アイコンの付いた項目をクリックすると、プレビューとコードが連動します。テーマの変更はこのブラウザーの UI カタログだけに適用され、個別にリセットできます。
 
 選択肢はページの言語で表示され、コピーしたコードには元の値と型が残ります。設定一覧の再生アイコンで表示例を試し、コードアイコンでパラメーターの組み込み例を確認できます。
 
-`SplitPane`、`MasterDetail`、`SettingsLayout`、分割表示の `AuthShell` では、次の 2 つのオプションが使えます。`handlePosition` は `top`、`center`（既定）、`bottom`、`hidden` から選べます。ハンドルを隠しても幅を調整でき、閉じた列には復元用の矢印が残ります。`resizable` の既定値は `true` です。`false` にするとドラッグ、キー操作による幅調整とダブルクリックによるリセットが無効になります。折りたたみと狭い画面での表示は変わりません。
+`SplitPane`、`MasterDetail`、`SettingsLayout`、分割表示の `AuthShell` では、次の 2 つのオプションが使えます。`handlePosition` は `top`、`center`、`bottom`、`hidden` から選べます。分割表示の `AuthShell` は既定でハンドルを隠し、ほかの 3 つは中央に表示します。ハンドルを隠しても幅を調整でき、閉じた列には復元用の矢印が残ります。`resizable` の既定値は `true` です。`false` にするとドラッグ、キー操作による幅調整とダブルクリックによるリセットが無効になります。折りたたみと狭い画面での表示は変わりません。
 
 <a id="call-options"></a>
 

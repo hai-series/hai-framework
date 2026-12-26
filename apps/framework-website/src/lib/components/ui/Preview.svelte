@@ -573,6 +573,7 @@
       {#snippet rowDetail(item: (typeof tasks.rows)[number])}
         {@const id = item.id}
         <h3 class='sr-only'>{m.ui_table_detail_title({ name: item.name })}</h3>
+        <!-- hai-allow CRUD001 -- 官网按所选组件动态切换预览，独立演示 DataTable 的展开行等能力 -->
         <DataTable keyField='id' data={mode === 'details'
           ? (tasks.directions[id] === 'desc'
             ? [...item.tasks].reverse()

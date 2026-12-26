@@ -10,7 +10,7 @@ HTTP/UI boundaries expose business messages only for explicit valid 4xx statuses
 
 [UI components](https://framework.hai-infra.com/ui/en/) · [Layouts](https://framework.hai-infra.com/ui/en/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/en/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/en/page-layout/)
 
-Set `handlePosition` to move the split handle and `resizable={false}` to disable manual resizing.
+Set `handlePosition` to move the split handle and `resizable={false}` to disable manual resizing. In split mode, `AuthShell` hides the handle by default. `SplitPane`, `MasterDetail` and `SettingsLayout` center it.
 
 `FormField.name` supplies the default field name. Read confirmed tags with `FormData.getAll()`. File selection and upload results use callbacks. A failed `onupload` does not trigger another transfer. `UserProfile` passes the file and optional upload URL to the app through `onavatarchange`.
 

@@ -19,7 +19,12 @@
       id: 'admin',
       label: m.ui_admin(),
       file: 'Admin',
-      components: ['SplitPane', 'WorkspaceLayout', 'DataTable'],
+      components: [
+        'SplitPane',
+        'WorkspaceLayout',
+        'CrudPage',
+        'Drawer',
+      ],
     },
     {
       id: 'settings',
@@ -121,6 +126,9 @@
   }
   i { background: currentColor; opacity: .14; border-radius: 2px; }
   i:first-child { grid-row: span 2; opacity: .65; }
+  .admin { grid-template-columns: 1fr 1fr 2fr; grid-template-rows: 1fr; }
+  .admin i:first-child { grid-row: auto; }
+  .admin i:nth-child(2) { opacity: .4; }
   .auth { grid-template-columns: 1fr 1fr; }
   .auth i:nth-child(2), .inbox i:nth-child(2) { grid-row: span 2; }
   .auth i:last-child, .inbox i:last-child { display: none; }

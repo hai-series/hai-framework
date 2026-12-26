@@ -839,7 +839,7 @@ ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这
 <ToastContainer />
 ```
 
-默认在右下角浮动显示，不占页面布局；由 UI 模块统一使用提示蓝、成功绿、警告黄、错误红等主题语义色，以浅色底、细色边和对应图标区分，并保留轻阴影，支持手工关闭。多个提示进入同一 FIFO 队列，逐条展示，每条从展示时开始计时（默认 3 秒，`duration: 0` 等待手工关闭）。根布局只挂载一次 `<ToastContainer />`。用 `ui.toast.add({ message: m.saved(), variant: 'success', position: 'bottom-center' })` 指定方位；`m.saved()` 是应用自身的翻译函数。可选 `bottom-right`（默认）、`top-right`、`bottom-center`、`top-center`、`bottom-left`、`top-left`。登录、改密、保存、删除、上传等操作成功或失败均使用 Toast；所有警告和错误（包括字段校验）统一由 ToastContainer 展示。字段保留错误标记与读屏关联，持续业务状态和恢复操作留在原位；`Alert` 只支持 info/success。
+默认在右下角浮动显示，不占页面布局；由 UI 模块统一使用提示蓝、成功绿、警告黄、错误红等主题语义色，以浅色底、细色边和对应图标区分，并保留轻阴影，支持手工关闭。多个提示进入同一 FIFO 队列，逐条展示，每条从展示时开始计时（默认 3 秒，`duration: 0` 等待手工关闭）。根布局只挂载一次 `<ToastContainer />`。用 `ui.notifySuccess(m.saved())` 复用统一位置；`m.saved()` 是应用自身的翻译函数。可选 `bottom-right`（默认）、`top-right`、`bottom-center`、`top-center`、`bottom-left`、`top-left`。登录、改密、保存、删除、上传等操作成功或失败均使用 Toast；字段校验可选择就地显示，避免重复通知。字段保留错误标记与读屏关联，持续业务状态和恢复操作留在原位；`Alert` 只支持 info/success。
 
 按 F8 聚焦当前提示，再按 F8 返回原控件；提示获得焦点后，Escape 关闭可关闭的提示并恢复焦点，Enter 激活关闭按钮。Modal 内同样可用，关闭提示不会关闭弹窗。不可关闭的提示仍可聚焦阅读并返回；自动消失也会恢复焦点。
 
@@ -853,21 +853,21 @@ ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这
 
 默认不显示 traceId。可以传 `ui.toast.add({ message: m.retry(), variant: 'warning', traceId })`；已有安全文案中的 `(traceId: …)` 也会自动分离。小图标展开“问题追踪编号”、复制按钮及联系客户支持或开发人员时提供编号的说明。复制失败时可手动选择编号。悬停、聚焦或展开时暂停计时，结束后继续剩余时间；也可调用 `ui.toast.pause(id)` / `ui.toast.resume(id)`。warning/error 使用 Toast；字段的可见错误文案也由 Toast 统一展示，保留 aria-invalid、读屏描述和原位恢复操作。
 
-#### 场景：指定提示方位
+#### 场景：统一操作提示的位置
 
-应用先取得翻译文案，再调用 `showSaved(m.saved())`。成功提示显示在右上角，普通提示显示在底部中央。两者共用一个队列，按顺序展示。
+应用先取得翻译文案，再调用 `showSaved(m.saved())`。成功提示和普通提示共用应用入口设置的位置（默认右下角），按队列顺序展示。
+
+每个应用只挂载一个有效提示容器，默认使用右下角。有产品级位置要求时统一设置根容器。下面的参数 message 来自应用语言资源。
 
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
 export function showSaved(message: string) {
-  // Queue the caller's success message at the top right. Returns the toast ID.
-  return ui.toast.add({ message, variant: 'success', position: 'top-right' })
+  return ui.toast.add({ message, variant: 'success' })
 }
 
 export function showNotice(message: string) {
-  // Queue the caller's message at the bottom center using the default variant. Returns the toast ID.
-  return ui.toast.add({ message, position: 'bottom-center' })
+  return ui.toast.add({ message })
 }
 ```
 
@@ -909,10 +909,12 @@ const fallback = ui.resolveErrorPreset(undefined) // 输入缺省状态，返回
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
-ui.toast.add({ message: '还有 2 项未审核', variant: 'warning', duration: 0, position: 'top-right' })
+export function warn(message: string) {
+  return ui.toast.add({ message, variant: 'warning', duration: 0 })
+}
 ```
 
-页面右上角显示警告，并一直保留到用户手动关闭。
+警告继承应用的位置，手动关闭前持续显示。
 
 ![默认正文不显示编号](../images/feedback-conflict.png)
 
@@ -2102,11 +2104,17 @@ import { ui } from '@h-ai/ui'
 
 [UI 组件](https://framework.hai-infra.com/ui/) · [布局模板](https://framework.hai-infra.com/ui/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/page-layout/)
 
+<a id="admin-layout"></a>
+
+[打开后台布局示例](https://framework.hai-infra.com/ui/layouts/#admin)。在宽屏选择“设置”，从左到右分别是一级菜单、二级菜单和占满剩余宽度的内容页。切到“团队成员”后收起第二栏，在 `CrudPage` 里搜索成员。手机上用 `Drawer` 切换两级菜单。
+
+在 CLI 生成的 `admin` 应用中，打开 `/admin/settings?section=language` 进入语言设置。`fullstack` 的身份管理仅列出有权限的用户或角色页。个人设置从 `#/settings` 进入资料页，通过 `#/settings?section=preferences` 或 `#/settings?section=password` 切换偏好和密码，切换时保留未提交的输入。
+
 选择演示场景或点击完整配置中带调节图标的参数，预览与「当前用法」会一起更新。自定义主题只在当前浏览器的组件目录生效，可单独恢复默认。
 
 选项按页面语言显示，复制代码保留原始值和类型。点击配置表的播放图标可以切换场景，代码图标则打开对应的参数接入示例。
 
-`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
+`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`、`bottom` 或 `hidden`。分栏模式的 `AuthShell` 默认隐藏手柄，其他三种组件默认居中。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
 
 <a id="call-options"></a>
 

@@ -723,20 +723,23 @@ Mount once in the app layout to show dialogs created by `ui.messageBox.confirm`.
 <script lang='ts'>
   import { MessageBoxContainer, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, cancel: string, action: string, accepted: string }
+  } = $props()
   let accepted = $state(false)
   async function confirmExport() {
     accepted = await ui.messageBox.confirm({
-      title: 'Export orders?',
-      message: 'A CSV file will include the current list.',
-      confirmText: 'Export',
-      cancelText: 'Cancel',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
+      cancelText: labels.cancel,
     })
   }
 </script>
 
 <MessageBoxContainer />
-<Button onclick={confirmExport}>Export order list</Button>
-{#if accepted}<p>Export confirmed.</p>{/if}
+<Button onclick={confirmExport}>{labels.action}</Button>
+{#if accepted}<p>{labels.accepted}</p>{/if}
 ```
 
 <a id="component-messageboxdialog"></a>
@@ -751,18 +754,21 @@ Render one imperative dialog in a custom host. Create an item with `ui.messageBo
 <script lang='ts'>
   import { MessageBoxDialog, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, action: string }
+  } = $props()
   const item = $derived(ui.messageBox.items[0])
   function showReceipt() {
     void ui.messageBox.alert({
-      title: 'Receipt ready',
-      message: 'The receipt is available in order details.',
-      confirmText: 'Done',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
       showClose: false,
     })
   }
 </script>
 
-<Button onclick={showReceipt}>Show receipt notice</Button>
+<Button onclick={showReceipt}>{labels.action}</Button>
 {#if item}
   <MessageBoxDialog {item} />
 {/if}
@@ -778,11 +784,12 @@ Provide a global display host for `ui.message`. Mount it once in the app layout,
 
 ```svelte
 <script lang='ts'>
-  import { MessageContainer, Button, ui } from '@h-ai/ui'
+  import { Button, MessageContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
 <MessageContainer />
-<Button onclick={() => ui.message.success('Order saved', 3500)}>Save order</Button>
+<Button onclick={() => ui.message.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-modal"></a>
@@ -839,7 +846,7 @@ Show a short explanation next to its trigger. Click the button to open it, and p
 
 #### ToastContainer
 
-Try the top center position to keep the Save button accessible. A per-message `position` overrides the container default.
+Mount one container at the application root. Toasts appear at the bottom right by default. The caller supplies translated labels and messages. Position changes are for the component demo. Keep the same position across business actions.
 
 Mount once in the root layout to display messages queued by `ui.toast`. Trigger the success message after saving completes. It floats above the content.
 
@@ -847,11 +854,12 @@ Mount once in the root layout to display messages queued by `ui.toast`. Trigger 
 
 ```svelte
 <script lang='ts'>
-  import { ToastContainer, Button, ui } from '@h-ai/ui'
+  import { Button, ToastContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
-<ToastContainer position='top-center' />
-<Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
+<ToastContainer />
+<Button onclick={() => ui.toast.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-tooltip"></a>
@@ -1638,12 +1646,12 @@ In the [interactive example](https://framework.hai-infra.com/ui/en/auth-panel/),
 
 #### AuthShell
 
-Wrap an authentication form in a branded split layout or centered card, with `submitLogin` supplied by the app to handle sign-in. In a split layout, set `handlePosition` to place the handle or `resizable={false}` to disable manual resizing.
+Wrap an authentication form in a branded split layout or centered card, with `submitLogin` supplied by the app to handle sign-in. In a split layout, set `handlePosition` to place the handle or `resizable={false}` to disable manual resizing. The split variant hides the handle by default. Set `handlePosition='center'` to show collapse buttons as in the layout demo. Brand text alone renders a card. To show the split layout, pass a brand, illustration, description or highlights snippet, or supply an image URL from your app as below.
 
 ![AuthShell Preview](../images/ui-component-authshell.png)
 
 ```svelte
-<AuthShell variant='split' brandTitle='Atlas' title='Sign in'>
+<AuthShell variant='split' illustrationUrl='/images/welcome.webp' handlePosition='center' brandTitle='Atlas' title='Sign in'>
   <LoginForm onsubmit={submitLogin} />
 </AuthShell>
 ```

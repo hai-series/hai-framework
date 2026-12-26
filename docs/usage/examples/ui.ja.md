@@ -723,20 +723,23 @@
 <script lang='ts'>
   import { MessageBoxContainer, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, cancel: string, action: string, accepted: string }
+  } = $props()
   let accepted = $state(false)
   async function confirmExport() {
     accepted = await ui.messageBox.confirm({
-      title: 'Export orders?',
-      message: 'A CSV file will include the current list.',
-      confirmText: 'Export',
-      cancelText: 'Cancel',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
+      cancelText: labels.cancel,
     })
   }
 </script>
 
 <MessageBoxContainer />
-<Button onclick={confirmExport}>Export order list</Button>
-{#if accepted}<p>Export confirmed.</p>{/if}
+<Button onclick={confirmExport}>{labels.action}</Button>
+{#if accepted}<p>{labels.accepted}</p>{/if}
 ```
 
 <a id="component-messageboxdialog"></a>
@@ -751,18 +754,21 @@
 <script lang='ts'>
   import { MessageBoxDialog, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, action: string }
+  } = $props()
   const item = $derived(ui.messageBox.items[0])
   function showReceipt() {
     void ui.messageBox.alert({
-      title: 'Receipt ready',
-      message: 'The receipt is available in order details.',
-      confirmText: 'Done',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
       showClose: false,
     })
   }
 </script>
 
-<Button onclick={showReceipt}>Show receipt notice</Button>
+<Button onclick={showReceipt}>{labels.action}</Button>
 {#if item}
   <MessageBoxDialog {item} />
 {/if}
@@ -778,11 +784,12 @@
 
 ```svelte
 <script lang='ts'>
-  import { MessageContainer, Button, ui } from '@h-ai/ui'
+  import { Button, MessageContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
 <MessageContainer />
-<Button onclick={() => ui.message.success('Order saved', 3500)}>Save order</Button>
+<Button onclick={() => ui.message.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-modal"></a>
@@ -839,7 +846,7 @@
 
 #### ToastContainer
 
-上部中央で通知を表示すると、下部の保存ボタンを操作できます。個別の `position` がコンテナの設定より優先されます。
+アプリのルートにコンテナを一つ配置します。既定の表示位置は右下です。ボタンと通知の文言には、呼び出し元から翻訳済みの値を渡します。位置の切り替えはデモ用で、通常の操作ではアプリ共通の位置を使います。
 
 ルートレイアウトに 1 回配置し、`ui.toast` のキューに入った通知を表示します。保存の完了後に成功メッセージを出すと、本文の上に重なって表示されます。
 
@@ -847,11 +854,12 @@
 
 ```svelte
 <script lang='ts'>
-  import { ToastContainer, Button, ui } from '@h-ai/ui'
+  import { Button, ToastContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
-<ToastContainer position='top-center' />
-<Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
+<ToastContainer />
+<Button onclick={() => ui.toast.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-tooltip"></a>
@@ -1638,12 +1646,12 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 
 #### AuthShell
 
-認証フォームをブランド付きの分割レイアウトまたは中央のカードに配置します。`submitLogin` はアプリが用意するログイン処理です。分割時は `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
+認証フォームをブランド付きの分割レイアウトまたは中央のカードに配置します。`submitLogin` はアプリが用意するログイン処理です。分割時は `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。分割表示では既定でハンドルが非表示です。レイアウト例と同じように折りたたみボタンを表示するには `handlePosition='center'` を指定します。ブランド名と説明文のみの場合はカード表示になります。分割表示にはブランド、イラスト、説明、ハイライトのいずれかのスニペットを渡すか、次のようにアプリの画像 URL を指定します。
 
 ![AuthShell プレビュー](../images/ui-component-authshell.png)
 
 ```svelte
-<AuthShell variant='split' brandTitle='Atlas' title='Sign in'>
+<AuthShell variant='split' illustrationUrl='/images/welcome.webp' handlePosition='center' brandTitle='Atlas' title='Sign in'>
   <LoginForm onsubmit={submitLogin} />
 </AuthShell>
 ```

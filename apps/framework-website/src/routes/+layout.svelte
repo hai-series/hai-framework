@@ -136,7 +136,7 @@
   </main>
   <footer class='site-footer'>
     <div><a class='brand' href={resolve('/')}>hai<span class='brand-light'>framework</span></a><p>{m.site_footer()}</p></div>
-    <nav aria-label={m.site_resources()}><a href={resolve('/docs/[...slug]', { slug: '' })} lang='zh-CN'>简体中文</a><a href={resolve('/docs/[...slug]', { slug: 'en' })} lang='en-US'>English</a><a href={resolve('/docs/[...slug]', { slug: 'ja' })} lang='ja-JP'>日本語</a><a href='https://github.com/hai-series/hai-framework/blob/main/LICENSE'>Apache-2.0</a></nav>
+    <nav aria-label={m.site_resources()}><a href={resolve('/docs/[...slug]', { slug: '' })} lang='zh-CN'>{m.site_link_chinese()}</a><a href={resolve('/docs/[...slug]', { slug: 'en' })} lang='en-US'>{m.site_link_english()}</a><a href={resolve('/docs/[...slug]', { slug: 'ja' })} lang='ja-JP'>{m.site_link_japanese()}</a><a href='https://github.com/hai-series/hai-framework/blob/main/LICENSE'>Apache-2.0</a></nav>
   </footer>
   {#if browser}<SearchDialog bind:open={searchOpen} {locale} />{/if}
   {#if componentPage?.slug !== 'toast-container' && componentPage?.slug !== 'message-container'}

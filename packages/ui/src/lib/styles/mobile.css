@@ -33,7 +33,10 @@
     min-height: var(--hai-touch-target-min, 44px);
   }
 
-  .btn.btn-xs, .btn.btn-sm, .btn.btn-square, .btn.btn-circle {
+  .btn.btn-xs,
+  .btn.btn-sm,
+  .btn.btn-square,
+  .btn.btn-circle {
     min-height: var(--hai-touch-target-min, 44px);
     min-width: var(--hai-touch-target-min, 44px);
   }

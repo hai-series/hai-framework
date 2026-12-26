@@ -357,17 +357,19 @@ Control dialogs, drawers and confirmation with open state; attach menus and hint
 
 If the focused control in a Modal/Drawer becomes disabled, hidden, or removed during submission, focus moves to an available control or stays on the panel when none remain. Tab and Shift+Tab stay within the dialog, and restored controls become keyboard accessible again. Only the topmost nested dialog repairs focus; F8 can still move to a Toast and back.
 
-#### Scenario: Place a tooltip
+#### Scenario: Use the application toast position
+
+Mount one active Toast container per app. Keep the default bottom right or configure the root once. Pass translated text as message.
 
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
 export function showSaved(message: string) {
-  return ui.toast.add({ message, variant: 'success', position: 'top-right' })
+  return ui.toast.add({ message, variant: 'success' })
 }
 
 export function showNotice(message: string) {
-  return ui.toast.add({ message, position: 'bottom-center' })
+  return ui.toast.add({ message })
 }
 ```
 
@@ -793,10 +795,12 @@ Send results, errors and confirmation to shared hosts; use returned IDs to remov
 ```ts
 import { ui } from '@h-ai/ui/toast'
 
-ui.toast.add({ message: '2 items still need review', variant: 'warning', duration: 0, position: 'top-right' })
+export function warn(message: string) {
+  return ui.toast.add({ message, variant: 'warning', duration: 0 })
+}
 ```
 
-The warning appears in the top right and stays until dismissed.
+The warning uses the app position and stays visible until dismissed.
 
 #### Scenario: Show a brief message after saving
 
@@ -1769,13 +1773,19 @@ Edit props, inspect events and view the full configuration. Layout examples cove
 
 [UI components](https://framework.hai-infra.com/ui/en/) · [Layouts](https://framework.hai-infra.com/ui/en/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/en/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/en/page-layout/)
 
+<a id="admin-layout"></a>
+
+[Open the admin layout](https://framework.hai-infra.com/ui/en/layouts/#admin). On wide screens, select Settings to see the primary menu, submenu and content from left to right. The content fills the remaining width. Select Team members to remove the submenu and search in `CrudPage`. On phones, `Drawer` holds both menus.
+
+In a generated `admin` app, open `/admin/settings?section=language` for language settings. A `fullstack` app shows only authorized user and role pages under identity management. Open `#/settings` for the profile and switch to `#/settings?section=preferences` or `#/settings?section=password` without losing unsaved input.
+
 Each parameter shows a localized label alongside its code name. The full configuration table explains what each parameter does. Expand an object to read about its fields.
 
 Choose an example or click a parameter with the controls icon in the full configuration table. The preview and code update together. Theme overrides apply only to this browser’s UI catalog and can be reset separately.
 
 Options use the page language. Copied code keeps the original values and types. In the configuration table, use the play icon to try a scenario or the code icon for a prop example.
 
-`SplitPane`, `MasterDetail`, `SettingsLayout`, and `AuthShell` in split mode share two options. Set `handlePosition` to `top`, `center` (default), `bottom`, or `hidden`. Hiding the handle still allows resizing and keeps a restore arrow for a collapsed pane. `resizable` defaults to `true`. Set it to `false` to disable dragging, keyboard resizing, and double-click reset. Collapse and narrow layouts still work.
+`SplitPane`, `MasterDetail`, `SettingsLayout`, and `AuthShell` in split mode share two options. Set `handlePosition` to `top`, `center`, `bottom`, or `hidden`. The split variant of `AuthShell` hides the handle by default. The other three components center it. Hiding the handle still allows resizing and keeps a restore arrow for a collapsed pane. `resizable` defaults to `true`. Set it to `false` to disable dragging, keyboard resizing, and double-click reset. Collapse and narrow layouts still work.
 
 <a id="call-options"></a>
 

@@ -10,7 +10,7 @@ HTTP/UI 境界で業務メッセージを公開するのは、明示された有
 
 [UI コンポーネント](https://framework.hai-infra.com/ui/ja/) · [レイアウト](https://framework.hai-infra.com/ui/ja/layouts/) · [SplitPane](https://framework.hai-infra.com/ui/ja/split-pane/) · [PageLayout](https://framework.hai-infra.com/ui/ja/page-layout/)
 
-分割レイアウトでは `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。
+分割レイアウトでは `handlePosition` でハンドルの位置を変更し、`resizable={false}` で手動の幅調整を無効にできます。分割表示の `AuthShell` は既定でハンドルを隠し、`SplitPane`、`MasterDetail`、`SettingsLayout` は中央に表示します。
 
 `FormField.name` は送信名の既定値です。確定済みのタグは `FormData.getAll()` で取得します。選択したファイルと転送結果はコールバックで受け取ります。`onupload` が失敗しても再転送は行いません。`UserProfile` は `onavatarchange` でファイルと任意のアップロード先をアプリに渡します。
 

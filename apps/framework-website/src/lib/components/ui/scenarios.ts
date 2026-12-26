@@ -473,7 +473,7 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
     case 'AuthShell':
       return [
         preset(m.ui_card(), { variant: 'card' }),
-        preset(m.ui_hide_handle(), { handlePosition: 'hidden', embedded: true }),
+        preset(m.ui_hide_handle(), { handlePosition: 'hidden' }),
         preset(m.ui_fixed_width(), { resizable: false, handlePosition: 'bottom' }),
       ]
     case 'Avatar':

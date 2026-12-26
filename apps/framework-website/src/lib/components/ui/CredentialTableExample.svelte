@@ -66,5 +66,6 @@
 
 <TableToolbar {...properties} bind:filterValues={() => filterValues, value => update('filterValues', value)} resultCount={matches.length}
               onsearch={search} onclearfilters={reset} onfilterchange={() => report('onfilterchange')} />
+<!-- hai-allow CRUD001 -- 官网演示 DataTable 与凭证操作插槽的独立用法，数据来自内存样例 -->
 <DataTable class='my-3' {columns} keyField='id' data={matches.slice((page - 1) * pageSize, page * pageSize)} density='compact' />
 <Pagination {page} {pageSize} total={matches.length} size='xs' showTotal={false} onchange={next => page = next} />

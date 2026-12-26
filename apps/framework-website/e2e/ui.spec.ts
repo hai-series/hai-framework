@@ -1,5 +1,20 @@
+import type { Page } from '@playwright/test'
 import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
+
+async function chooseScenario(page: Page, label?: string) {
+  const select = page.getByRole('combobox', { name: /^(演示场景|Examples|表示例)$/ })
+  if (await select.isVisible()) {
+    await select.selectOption(label
+      ? { label }
+      : { index: 0 })
+    return
+  }
+  const group = page.locator('.presets')
+  await (label
+    ? group.getByRole('button', { name: label, exact: true })
+    : group.getByRole('button').first()).click()
+}
 
 test('UI 一级菜单、参数、事件、配置与多语言链接使用同一组件', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -150,8 +165,40 @@ test('分栏支持指针、键盘、分别收起两侧和恢复草稿', async ({
   await demo.getByRole('button', { name: '重置密码', exact: true }).click()
   await expect(demo.locator('input[type="password"]')).toHaveCount(2)
   await page.locator('#admin').click()
-  await page.locator('[data-layout-example="admin"]').getByRole('button', { name: '设置' }).click()
-  await expect(page.locator('[data-layout-example="admin"]').getByRole('button', { name: '通知' })).toBeVisible()
+  await expect(page.locator('[data-layout-example="admin"]').getByTestId('layout-secondary')).toBeVisible()
+})
+
+test('后台按一级、二级和内容顺序分栏，无子菜单时内容扩展，窄屏用抽屉', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/ui/layouts/#admin')
+  const demo = page.locator('[data-layout-example="admin"]')
+  const primary = demo.getByTestId('layout-primary')
+  const secondary = demo.getByTestId('layout-secondary')
+  const content = demo.getByTestId('layout-content')
+  await expect(secondary).toBeVisible()
+  const left = (await primary.boundingBox())!
+  const middle = (await secondary.boundingBox())!
+  const right = (await content.boundingBox())!
+  expect(left.x + left.width).toBeLessThanOrEqual(middle.x + 1)
+  expect(middle.x + middle.width).toBeLessThanOrEqual(right.x + 1)
+  await secondary.getByRole('button', { name: '通知' }).click()
+  await expect(content.getByRole('checkbox')).toBeVisible()
+  await primary.getByRole('button', { name: '团队成员' }).click()
+  await expect(secondary).toHaveCount(0)
+  await expect.poll(async () => (await content.boundingBox())!.width).toBeGreaterThan(right.width + 80)
+  await expect(content.getByText('Lin', { exact: true })).toBeVisible()
+  const search = content.getByRole('searchbox')
+  await search.fill('Mina')
+  await search.press('Enter')
+  await expect(content.getByText('Lin', { exact: true })).toHaveCount(0)
+  await expect(content.getByText('Mina', { exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toggle = demo.getByRole('button', { name: '打开面板' })
+  await toggle.click()
+  await page.getByTestId('layout-primary').getByRole('button', { name: '我的账户' }).click()
+  await expect(content.getByRole('textbox')).toHaveValue('Yuki')
+  await expect(toggle).toBeFocused()
+  expect(await demo.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
 })
 
 test('设置页切换长短表单时分隔线始终抵达底部，窄屏时隐藏', async ({ page }) => {
@@ -789,7 +836,7 @@ test('调度面板在桌面和手机避开边缘，星期可见，Esc 收起再�
       const preview = page.locator('[data-preview]')
       await expect(preview).toBeVisible()
       if (slug === 'schedule-input')
-        await page.locator('.presets').getByText('Cron', { exact: true }).click()
+        await chooseScenario(page, 'Cron')
       const input = preview.locator('[data-cron-manual-input]')
       await input.click()
       const panel = page.locator('[data-cron-config-panel]')
@@ -813,7 +860,7 @@ test('调度面板在桌面和手机避开边缘，星期可见，Esc 收起再�
       await input.click()
       await panel.locator('[data-cron-mode="day"]').click()
       await expect(input).toHaveValue('0 9 * * *')
-      await page.locator('.presets button').first().click()
+      await chooseScenario(page)
       await expect(panel).toHaveCount(0)
     }
   }
@@ -919,7 +966,7 @@ test('手机可编辑已有表格，工作区切换源码和保存保留表格�
   await page.goto('/ui/ai-document-editor/')
   const demo = page.locator('[data-preview=AiDocumentEditor]')
   await expect(demo).toBeVisible()
-  await page.locator('.presets').getByText('编辑表格').click()
+  await chooseScenario(page, '编辑表格')
   await demo.locator('td').first().click()
   await demo.getByRole('button', { name: '左侧插入列' }).click()
   await page.keyboard.insertText('ID')
@@ -933,7 +980,7 @@ test('手机可编辑已有表格，工作区切换源码和保存保留表格�
   await page.goto('/ui/artifact-workspace/')
   const workspace = page.locator('[data-preview=ArtifactWorkspace]')
   await expect(workspace).toBeVisible()
-  await page.locator('.presets').getByText('本页编辑与保存').click()
+  await chooseScenario(page, '本页编辑与保存')
   await workspace.getByRole('button', { name: '源码', exact: true }).click()
   await workspace.locator('textarea').fill('# 文档\n\n| 项目 | 状态 |\n| --- | --- |\n| 设计 | 完成 |')
   await workspace.getByRole('button', { name: '预览', exact: true }).click()
@@ -989,7 +1036,7 @@ test('文档表头和最后一列受保护，Tab 跨行，Esc 可以退出表格
   await page.goto('/ui/ai-document-editor/')
   const demo = page.locator('[data-preview=AiDocumentEditor]')
   await expect(demo).toBeVisible()
-  await page.locator('.presets').getByText('可视化编辑').click()
+  await chooseScenario(page, '可视化编辑')
   await demo.locator('article p').first().click()
   await demo.getByRole('button', { name: '插入表格', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: '2 行 × 1 列' }).click()
@@ -1144,7 +1191,7 @@ test('文档工具栏能插入代码和图表，禁用远程图片时只编辑 M
   await page.goto('/ui/ai-document-editor/')
   const demo = page.locator('[data-preview=AiDocumentEditor]')
   await expect(demo).toBeVisible()
-  await page.locator('.presets').getByText('可视化编辑').click()
+  await chooseScenario(page, '可视化编辑')
   const source = page.locator('textarea[aria-label=content]')
   const insert = async (name: string) => {
     await demo.getByRole('button', { name: '插入代码或图表' }).click()
@@ -1176,7 +1223,7 @@ test('文档触屏追加行列后边缘控件不挡住单元格', async ({ brows
     await page.goto('/ui/ai-document-editor/')
     const demo = page.locator('[data-preview=AiDocumentEditor]')
     await expect(demo).toBeVisible()
-    await page.locator('.presets').getByText('编辑表格').tap()
+    await chooseScenario(page, '编辑表格')
     await demo.locator('td').first().tap()
     await demo.getByRole('button', { name: '行操作', exact: true }).tap()
     await page.getByRole('dialog').getByRole('button', { name: '下方插入行' }).tap()
@@ -1232,7 +1279,7 @@ test('窄屏文档源码自动折行，长代码复制与回写仍为原文', as
   await page.goto('/ui/en/ai-document-editor/')
   const demo = page.locator('[data-preview=AiDocumentEditor]')
   await expect(demo).toBeVisible()
-  await page.locator('.presets').getByText('Code and diagrams').click()
+  await chooseScenario(page, 'Code and diagrams')
   const fences = demo.locator('[data-document-fence]')
   const diagram = fences.first()
   await diagram.getByRole('button', { name: 'Edit source' }).click()
@@ -1373,7 +1420,7 @@ test('数据表跨页全选、仅取消本页、清空跨页与列统计', async
   await page.goto('/ui/data-table/')
   const demo = page.locator('[data-preview=DataTable]')
   await expect(demo).toBeVisible()
-  await page.locator('.presets').getByText('跨页全选').click()
+  await chooseScenario(page, '跨页全选')
   await expect(demo.locator('.selection-summary')).toHaveCount(0)
   await expect(demo.locator('tfoot strong')).toHaveText(['3', '18', '6'])
   await demo.locator('thead input').check()
@@ -1398,7 +1445,7 @@ test('数据表跨页全选、仅取消本页、清空跨页与列统计', async
   await expect(demo.getByRole('status')).toContainText('已选全部 6 条')
   await demo.locator('thead input').uncheck()
   await expect(demo.getByRole('status')).toContainText('已选 3 项')
-  await page.locator('.presets').getByText('列统计').click()
+  await chooseScenario(page, '列统计')
   await expect(demo.locator('tfoot strong')).toHaveText(['3', '18', '6', '82', '92'])
   await demo.getByRole('button', { name: '工时' }).click()
   await expect(demo.locator('tfoot strong')).toHaveText(['3', '18', '6', '82', '92'])
@@ -1421,7 +1468,7 @@ test('数据表窄屏可见子表、列统计和跨页范围，触摸操作保�
       'Select across pages',
       '10,000 rows',
     ]) {
-      await page.locator('.presets').getByText(label, { exact: true }).tap()
+      await chooseScenario(page, label)
       if (label === 'Row details') {
         const tasks = demo.locator('.detail-panel')
         await tasks.getByRole('button', { name: 'Mark done' }).first().tap()
@@ -1480,7 +1527,7 @@ test('CRUD 操作组始终靠右，搜索多选、单独定制、归零和纯列
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto('/ui/crud-page/')
   const demo = page.locator('[data-preview="CrudPage"]')
-  const choose = (name: string) => page.locator('.presets').getByText(name, { exact: true }).click()
+  const choose = (name: string) => chooseScenario(page, name)
   const rows = demo.locator('tbody tr')
   const actions = demo.locator('.hai-filter-bar__actions')
   const checkBounds = async () => {

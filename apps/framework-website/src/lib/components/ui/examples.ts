@@ -279,6 +279,8 @@ export function exampleValues(name: string): Values {
     AuthShell: {
       title: m.ui_welcome(),
       variant: 'split',
+      handlePosition: 'center',
+      illustrationUrl: '/hai-coast.webp',
       brandTitle: title,
       brandText: description,
       class: 'min-h-96',

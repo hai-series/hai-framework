@@ -37,7 +37,7 @@
       : m.ui_card()}
   </button>
 </div>
-<AuthShell {variant} class='min-h-[31rem]'>
+<AuthShell {variant} handlePosition='center' class='min-h-[31rem]'>
   {#snippet brand()}
     <img alt='' class='absolute inset-0 size-full object-cover' src={coast} />
     <div class='relative flex flex-1 flex-col justify-between text-slate-950'>

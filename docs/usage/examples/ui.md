@@ -723,20 +723,23 @@
 <script lang='ts'>
   import { MessageBoxContainer, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, cancel: string, action: string, accepted: string }
+  } = $props()
   let accepted = $state(false)
   async function confirmExport() {
     accepted = await ui.messageBox.confirm({
-      title: 'Export orders?',
-      message: 'A CSV file will include the current list.',
-      confirmText: 'Export',
-      cancelText: 'Cancel',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
+      cancelText: labels.cancel,
     })
   }
 </script>
 
 <MessageBoxContainer />
-<Button onclick={confirmExport}>Export order list</Button>
-{#if accepted}<p>Export confirmed.</p>{/if}
+<Button onclick={confirmExport}>{labels.action}</Button>
+{#if accepted}<p>{labels.accepted}</p>{/if}
 ```
 
 <a id="component-messageboxdialog"></a>
@@ -751,18 +754,21 @@
 <script lang='ts'>
   import { MessageBoxDialog, Button, ui } from '@h-ai/ui'
 
+  const { labels }: {
+    labels: { title: string, message: string, confirm: string, action: string }
+  } = $props()
   const item = $derived(ui.messageBox.items[0])
   function showReceipt() {
     void ui.messageBox.alert({
-      title: 'Receipt ready',
-      message: 'The receipt is available in order details.',
-      confirmText: 'Done',
+      title: labels.title,
+      message: labels.message,
+      confirmText: labels.confirm,
       showClose: false,
     })
   }
 </script>
 
-<Button onclick={showReceipt}>Show receipt notice</Button>
+<Button onclick={showReceipt}>{labels.action}</Button>
 {#if item}
   <MessageBoxDialog {item} />
 {/if}
@@ -778,11 +784,12 @@
 
 ```svelte
 <script lang='ts'>
-  import { MessageContainer, Button, ui } from '@h-ai/ui'
+  import { Button, MessageContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
 <MessageContainer />
-<Button onclick={() => ui.message.success('Order saved', 3500)}>Save order</Button>
+<Button onclick={() => ui.message.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-modal"></a>
@@ -839,7 +846,7 @@
 
 #### ToastContainer
 
-试用「顶部居中」，让消息避开底部保存操作。单条消息的 `position` 优先于容器默认位置。
+在应用入口挂载一个容器，默认在右下角显示。示例的按钮和消息从上层接收已翻译文案。切换位置只用于组件演示，业务操作沿用同一位置。
 
 在根布局挂载一次，按队列显示 `ui.toast` 发出的浮动提示。确认保存完成后触发成功消息，提示不会占用正文布局。
 
@@ -847,11 +854,12 @@
 
 ```svelte
 <script lang='ts'>
-  import { ToastContainer, Button, ui } from '@h-ai/ui'
+  import { Button, ToastContainer, ui } from '@h-ai/ui'
+  const { label, savedMessage }: { label: string, savedMessage: string } = $props()
 </script>
 
-<ToastContainer position='top-center' />
-<Button onclick={() => ui.toast.success('Order #42 saved', 3500)}>Save order</Button>
+<ToastContainer />
+<Button onclick={() => ui.toast.success(savedMessage, 3500)}>{label}</Button>
 ```
 
 <a id="component-tooltip"></a>
@@ -1638,12 +1646,12 @@
 
 #### AuthShell
 
-用品牌分栏或居中卡片包裹认证表单，示例中的 `submitLogin` 是宿主提供的登录提交回调。分栏时可用 `handlePosition` 调整手柄位置，`resizable={false}` 禁止手动调宽。
+用品牌分栏或居中卡片包裹认证表单，示例中的 `submitLogin` 是宿主提供的登录提交回调。分栏时可用 `handlePosition` 调整手柄位置，`resizable={false}` 禁止手动调宽。分栏默认隐藏手柄。要像布局示例一样显示收起按钮，显式设置 `handlePosition='center'`。只有品牌标题和文字时显示卡片。要显示分栏，提供品牌、插图、说明或亮点插槽，也可以像下面这样传入宿主提供的插图地址。
 
 ![AuthShell 示例截图](../images/ui-component-authshell.png)
 
 ```svelte
-<AuthShell variant='split' brandTitle='Atlas' title='Sign in'>
+<AuthShell variant='split' illustrationUrl='/images/welcome.webp' handlePosition='center' brandTitle='Atlas' title='Sign in'>
   <LoginForm onsubmit={submitLogin} />
 </AuthShell>
 ```
