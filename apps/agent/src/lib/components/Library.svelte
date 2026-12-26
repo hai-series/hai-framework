@@ -145,7 +145,7 @@
     selection = base.id
     docId = ''
     saved = false
-    if (!base.knowledgeState || base.knowledgeState === 'ready')
+    if (base.knowledgeState === 'ready')
       void loadDocuments(base.id)
     else
       docRequest?.abort()
@@ -355,11 +355,11 @@
       {#each knowledge as item (item.id)}
         <button class:btn-active={item.id === selection} class='btn btn-sm' onclick={() => selectBase(item)}>
           {item.title}
-          <span class='text-xs'>{item.knowledgeState === 'failed'
-            ? m.failed()
+          <span class='text-xs'>{item.knowledgeState === 'ready'
+            ? m.ready()
             : item.knowledgeState === 'initializing'
             ? m.loading()
-            : m.ready()}</span>
+            : m.failed()}</span>
         </button>
       {:else}
         {#if !baseLoading && !baseError}<p class='agent-muted text-sm'>{m.empty_list()}</p>{/if}
@@ -371,10 +371,10 @@
           : m.load_more()}</button>
       {/if}
     </div>
-    {#if chosenBase && (chosenBase.knowledgeState === 'failed' || chosenBase.knowledgeState === 'initializing')}
-      <p role='status'>{chosenBase.knowledgeState === 'failed'
-        ? m.knowledge_setup_failed()
-        : m.loading()}</p>
+    {#if chosenBase && chosenBase.knowledgeState !== 'ready'}
+      <p role='status'>{chosenBase.knowledgeState === 'initializing'
+        ? m.loading()
+        : m.knowledge_setup_failed()}</p>
       <button class='btn btn-sm' disabled={pending} onclick={() => chosenBase && run({ type: 'knowledge-add', id: chosenBase.id, title: chosenBase.title })}>{m.retry()}</button>
     {:else if chosenBase}
       <form class='mb-6 grid gap-2 rounded-xl border agent-divider p-4' onsubmit={addDocument}>

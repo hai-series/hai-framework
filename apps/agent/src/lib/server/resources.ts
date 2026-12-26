@@ -226,13 +226,8 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
     async publishProject(input, signal) {
       signal.throwIfAborted()
       const user = owner(input.scope)
-      // 保留旧补丁链接。旧版先写入建议时，另用独立编号登记补丁。
-      const legacy = sameArtifact(input.turnId)
-      const proposalFirst = (await findResource(user, legacy))?.kind === 'memory-proposal' || await memoryDecision(user, legacy)
       const ref = await saveFile(user, {
-        id: proposalFirst
-          ? sameArtifact(createHash('sha256').update(JSON.stringify([user, 'patch', input.turnId])).digest('hex'))
-          : legacy,
+        id: sameArtifact(createHash('sha256').update(JSON.stringify([user, 'patch', input.turnId])).digest('hex')),
         kind: 'artifact',
         title: 'workspace.patch',
         project: input.workspaceId,
@@ -323,11 +318,7 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
         return
       const user = owner(scope)
       const draft = text.slice(0, 3500)
-      const source = sameArtifact(createHash('sha256').update(JSON.stringify([user, 'memory', turnId])).digest('hex'))
-      const legacy = sameArtifact(turnId)
-      const proposalId = (await findResource(user, legacy))?.kind === 'memory-proposal' || await memoryDecision(user, legacy)
-        ? legacy
-        : source
+      const proposalId = sameArtifact(createHash('sha256').update(JSON.stringify([user, 'memory', turnId])).digest('hex'))
       if (context.memory?.write === 'on-success') {
         await decideMemory(scope, proposalId, draft, turnId)
         return
@@ -372,10 +363,10 @@ export async function upload(user: string, file: File) {
   }, new Uint8Array(await file.arrayBuffer()))
 }
 
-/** 旧库无状态字段，按原流程读取，避免重建或清空既有索引。 */
+/** 只有完成初始化的知识库可以读取或写入文档。 */
 export async function readyKnowledge(user: string, id: string) {
   const entry = await resource(user, id, 'knowledge')
-  if (entry.knowledgeState && entry.knowledgeState !== 'ready')
+  if (entry.knowledgeState !== 'ready')
     throw new WorkspaceError(409, 'busy')
   return entry
 }
@@ -437,13 +428,13 @@ export async function knowledgeDocuments(user: string, base: string, cursor?: st
   }
 }
 
-/** 历史版本只在自动记忆中保存了 turnId。完整核对分页面，不能依赖最近 N 条。 */
-async function recordedMemory(scope: RunnerScope, proposalId: string, turnId?: string) {
+/** 接管中断写入时按提议编号逐页查重，避免重复写入。 */
+async function recordedMemory(scope: RunnerScope, proposalId: string) {
   let offset = 0
   const store = memory(scope)
   for (;;) {
     const page = value(await store.listPage({ offset, limit: 100 }))
-    if (page.items.some(entry => entry.metadata?.proposalId === proposalId || (turnId && entry.metadata?.turnId === turnId)))
+    if (page.items.some(entry => entry.metadata?.proposalId === proposalId))
       return true
     offset += page.items.length
     if (!page.items.length || offset >= page.total)
@@ -456,7 +447,7 @@ async function decideMemory(scope: RunnerScope, id: string, content?: string, tu
   const attempt = randomUUID()
   if (await claimMemory(user, id, attempt, content !== undefined) && content !== undefined) {
     try {
-      if (!await recordedMemory(scope, id, turnId)) {
+      if (!await recordedMemory(scope, id)) {
         const result = await memory(scope).add({
           type: 'fact',
           content,
@@ -464,7 +455,7 @@ async function decideMemory(scope: RunnerScope, id: string, content?: string, tu
             ? { turnId, proposalId: id }
             : { proposalId: id },
         })
-        if (!result.success && !await recordedMemory(scope, id, turnId))
+        if (!result.success && !await recordedMemory(scope, id))
           value(result)
       }
     }

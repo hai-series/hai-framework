@@ -106,13 +106,15 @@ it('并发确认、重复回调只能生成一条记忆，已经丢弃的建议�
   expect(value(await memory(scope).listPage()).total).toBe(1)
 })
 
-it('自动写入兼容超过 40 条后的历史来源，并发重放保持一条', async () => {
+it('接管中断写入时按提议编号跨页查重，并发重放保持一条', async () => {
+  await propose('confirm')
+  const [proposal] = (await listResources(user, 'memory-proposal')).items
   value(await memory(scope).add({
     type: 'fact',
-    content: 'legacy',
-    metadata: { turnId },
+    content: 'one memory',
+    metadata: { proposalId: proposal!.id, turnId },
   }))
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 102; i++) {
     value(await memory(scope).add({
       type: 'fact',
       content: String(i),
@@ -122,7 +124,7 @@ it('自动写入兼容超过 40 条后的历史来源，并发重放保持一条
     propose('on-success'),
     propose('on-success'),
   ])
-  expect(value(await memory(scope).listPage()).total).toBe(43)
+  expect(value(await memory(scope).listPage()).total).toBe(103)
 })
 
 it('知识库初始化失败后可按原编号重试，文档读取失败不能冒充空库', async () => {
@@ -154,6 +156,7 @@ it('101 个库和 41 份文档按需续页且不交叉读取其他用户的库',
   for (let i = 0; i < 101; i++) {
     await addResource(user, {
       kind: 'knowledge',
+      knowledgeState: 'ready',
       id: randomUUID(),
       title: String(i),
     })
@@ -188,9 +191,10 @@ it('允许的最长中文幂等键生成的回执可用于取消', () => {
   expect(actionSchema.safeParse({ type: 'tool-cancel', id }).success).toBe(true)
 })
 
-it('旧建议占用原编号时，补丁链接保持稳定，丢弃建议不会切换编号', async () => {
-  const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-  await addResource(user, { kind: 'memory-proposal', id, title: 'old' })
+it('先生成建议时，补丁独立编号，丢弃建议不会切换补丁编号', async () => {
+  await propose('confirm')
+  const [proposal] = (await listResources(user, 'memory-proposal')).items
+  const id = proposal!.id
   const patch = await publish('initial')
   expect(patch.id).not.toBe(id)
   await action(scope, { type: 'memory-confirm', id, save: false })

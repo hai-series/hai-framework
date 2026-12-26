@@ -650,7 +650,7 @@
       knowledge = (cursor
         ? mergePageItems(knowledge, page.items)
         : page.items)
-        .filter(item => !item.knowledgeState || item.knowledgeState === 'ready')
+        .filter(item => item.knowledgeState === 'ready')
       knowledgeCursor = page.nextCursor
     }
     catch (error) {

@@ -20,6 +20,8 @@ Open the local URL printed by the dev server. Set `HAI_IAM_REGISTER_ENABLED=true
 
 ## Usage
 
+Knowledge documents can be read or written only when `knowledgeState` is `ready`. A patch and a memory proposal from the same turn have separate IDs. After an interrupted write, the service checks every page for the same `proposalId` before adding a memory again.
+
 After signing in, choose Liquid glass from the theme menu in the workspace toolbar. The app restores your selection on reload.
 
 Task search covers the current account’s active or archived tasks on the server, including older records. Use **Load more** in task, file, and artifact lists, the knowledge file picker, and the manual tool resource picker.
