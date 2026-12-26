@@ -159,5 +159,7 @@ describe('scheduler across real processes', () => {
       expect(logs.data.items.filter(log => log.status === 'success')).toHaveLength(1)
       expect(logs.data.items.some(log => log.status === 'interrupted')).toBe(true)
     }, { timeout: 3000 })
+    expect(await call(nodeA, 'unregister', ['contended'])).toMatchObject({ success: true })
+    expect(await call(nodeA, 'tasks')).toEqual([])
   }, 20000)
 })
