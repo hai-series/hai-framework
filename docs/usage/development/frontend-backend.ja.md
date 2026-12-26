@@ -92,6 +92,8 @@ export function readOrderStatus(orderId: string) {
 
 一覧では `CrudPage` で条件、ページ送り、データ状態を扱います。条件を入力しているうちは下書きとし、Enter または検索ボタンで送信します。ページを変えても前回送信した条件を使います。失敗時は条件と再試行をその場に残し、ルートレイアウトの `ToastContainer` で通知します。公開可能な業務エラーを `ui.notifyError(error)` に渡すと追跡 ID を保持できます。
 
+SvelteKit ではルートの load に任せます。クライアント単体では `ui.createCrudController` か既存の共有状態に統一し、マウント時の二重取得を防ぎます。業務サービスは `src/server/modules/<分野>` に配置し、入力検証と認可を経て呼び出します。`pnpm check:app` を実行し、初回表示、絞り込み、ページ移動のリクエスト件数と内容、3 言語の通知を確認します。
+
 ![管理画面のコンポーネント例。検索失敗と再試行ボタンが見える](../images/ui-list-error.png)
 
 <a id="code-workspace"></a>

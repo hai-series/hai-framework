@@ -13,3 +13,7 @@ description: "审查 hai 应用实现的路由、服务、框架复用、安全�
 4. 从现有单元、集成或 E2E 证据核对实际行为。涉及页面时检查完整业务与服务端权限，界面布局和交互交给已交付的 `hai-ui-review`，共享运行证据。typecheck 和 lint 提供静态证据，权限、状态、资源释放和恢复须有相应运行证据；缺口明确记录。
 
 用 [差异审查](differential.md) 固定 Git 比较并复核直接调用方。按 [报告与影响评估](../hai-app-create/collaboration.md#审查报告与变更影响评估) 提交有位置、触发条件、用户影响和验收办法的发现。已有授权的修复按 [分轮验证](../hai-app-tests/validation.md) 记录当前验证和同步结果。
+
+## 复核本轮差异
+
+从最终差异反推实际涉及的层，重新核对 [目录](../hai-app-create/architecture.md)、[文案](../hai-app-create/i18n.md) 和实际复用。定位每项自定义实现，核实公开接口不足的证据。 按 [交付检查](../hai-app-create/coding.md) 核对报告、例外和缺失的运行证据。

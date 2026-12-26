@@ -36,6 +36,8 @@ pnpm add -g @h-ai/cli@latest
 
 [全部接口、参数与示例](../../docs/usage/function/cli.md#api-reference)
 
+生成工程的 `lint` 包含 `check:app`。在项目根执行 `pnpm check:app --base origin/main` 可检查发生改动的应用（含未跟踪源码），资源或公共配置变化会扩大检查范围。完整检查省略基线。修复 ERROR 并逐一处理 REVIEW，核对 ALLOWED 的单行例外理由。代码检查覆盖列表组合、文案、提示与依赖方向，动态引用和实际交互仍需运行验证。
+
 ## 数据结构
 
 模块没有自建数据库表。

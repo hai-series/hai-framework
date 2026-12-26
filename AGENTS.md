@@ -33,6 +33,10 @@ hai-framework monorepo：`packages/*` 为框架包，`apps/*` 为应用，`packa
 - 详细规范正文只在 `.agents/instructions/` 维护。`.github/copilot-instructions.md` 和 `.github/instructions/*.instructions.md` 仅桥接共享入口与对应规范，保留 Copilot 的路径匹配。
 - Claude Code 通过根 `CLAUDE.md` 的 `@AGENTS.md` 复用规则，并按导航读取共享 skills；OpenCode 的 `opencode.json` 直接引用 `AGENTS.md`。不为各工具复制 skill 正文。
 
+## 应用实施和验收
+
+示例与模板按 [架构](packages/cli/templates/skills/hai-app-create/architecture.md)、[文案](packages/cli/templates/skills/hai-app-create/i18n.md) 和 [交付检查](packages/cli/templates/skills/hai-app-create/coding.md) 执行。管理列表先完整核对 [CRUD](packages/cli/templates/skills/hai-ui/crud.md) 和 [交互](packages/cli/templates/skills/hai-ui/interaction.md)。交付前复核最终差异、例外和真实操作。
+
 ## 硬约束
 
 - 框架、应用及 CLI 模板的改动，只要涉及配置项、功能点或功能输入输出（含 `<模块名>.xxx`）、核心实现逻辑、数据表或缓存结构、类型或模块边界，实施前都须说明具体方案和影响，等用户明确确认后再改。已确认的同一方案沿用原决定，超出范围的部分先补确认。按 [hai-change-plan](.agents/skills/hai-change-plan/SKILL.md) 核对触发项、确认依据及同步范围。

@@ -57,7 +57,7 @@
 执行多项门禁必须先读 [分轮验证与集中修复](../../packages/cli/templates/skills/hai-app-tests/validation.md)。先在所选相关范围内收集可执行结果，再归并根因、集中修复；先定向确认失败和直接受影响项，不因局部修复从头重跑。下列顺序应用于已选范围，未要求全量时给命令添加 workspace/文件过滤，不是默认执行全部根命令或遇错即停的链条：
 
 1. `pnpm typecheck`
-2. `pnpm lint`（根命令包含 `pnpm check:skills`）
+2. `pnpm lint`（根命令包含 `pnpm check:skills`、`pnpm check:readme` 和 `pnpm check:app`）
 3. `pnpm build`（涉及构建、模板、发布或跨包契约）
 4. `pnpm test`
 5. `pnpm --filter <workspace> test:e2e` 或根 `pnpm e2e`（UI、路由、端到端流程）；CLI 模板交付用 `pnpm --filter @h-ai/cli test:scaffold-gates`。

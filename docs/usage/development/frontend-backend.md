@@ -93,6 +93,8 @@ export function readOrderStatus(orderId: string) {
 
 增加列表后使用 `CrudPage` 统一筛选、分页和数据状态。用户改筛选条件时先保留草稿，按 Enter 或点查询时提交。翻页沿用上次提交的筛选条件。返回失败时保留条件和重试入口，通过根布局已有的 `ToastContainer` 显示请求结果。可把原始安全业务错误交给 `ui.notifyError(error)`，便于保留追踪编号。
 
+SvelteKit 由路由加载数据。纯客户端用 `ui.createCrudController`，已有共享查询状态的工程沿用同一来源。不要给同一页面再加挂载查询。业务服务放在 `src/server/modules/<领域>`，接口负责校验、授权和委托。运行 `pnpm check:app`，再核对首次加载、筛选、翻页各自的请求次数、参数和三语反馈。
+
 ![管理台组件示例中的失败状态和重试按钮](../images/ui-list-error.png)
 
 <a id="代码工作区"></a>

@@ -71,7 +71,7 @@ return core.ok({ url: link.data })
   type: console
 ```
 
-`packages/order-console-serv/src/server/runtime.ts` で既存の `audit-jobs` の項目を `bootstrap` の後ろへ移し、`enabled` の判定を削除します。`start` と `close` は残します。注文テーブルができてから Scheduler が起動し、監査のスケジュールを無効にしていても集計できます。
+`packages/order-console-serv/src/server/infrastructure/runtime.ts` で既存の `audit-jobs` の項目を `bootstrap` の後ろへ移し、`enabled` の判定を削除します。`start` と `close` は残します。注文テーブルができてから Scheduler が起動し、監査のスケジュールを無効にしていても集計できます。
 
 同じディレクトリの `audit-jobs.ts` を以下に置き換えます。UTC の前日 0 時から当日 0 時までを集計し、前日 0 時を含め、当日 0 時を除きます。
 

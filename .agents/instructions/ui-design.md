@@ -15,8 +15,9 @@
 
 ## 后台布局与筛选
 
+- 修改后台导航时，对照 `admin-console`、CLI 的 `admin` 与 `fullstack` 模板及 [Pages 布局示例](https://framework.hai-infra.com/ui/layouts/#admin)检查[分栏约定](../../packages/cli/templates/skills/hai-ui/reference.md#页面布局与分栏)。
 - 后台与工作台优先使用 WorkspaceLayout 统一紧凑顶栏、内容内边距和可选页脚，不叠加大段上下 padding。导航已显示页面标题时，内容区不再重复；PageHeader 与 SettingsLayout 保留说明/操作，CrudPage 将操作放入工具栏。独立页面或真实子区域保留必要标题。
-- 管理列表按 [CRUD 复用检查](../../packages/cli/templates/skills/hai-ui/reference.md#crud-复用检查)选择组件，布局沿用[后台页面默认约束](../../packages/cli/templates/skills/hai-ui-design/patterns.md#后台页面默认约束)。全页列表省去外围卡片。窄屏筛选按可用宽度换行，标签和控件分别对齐，不能遮挡右侧查询操作。
+- 管理列表按 [CRUD 复用检查](../../packages/cli/templates/skills/hai-ui/crud.md)选择组件，布局沿用[后台页面默认约束](../../packages/cli/templates/skills/hai-ui-design/patterns.md#后台页面默认约束)。全页列表省去外围卡片。窄屏筛选按可用宽度换行，标签和控件分别对齐，不能遮挡右侧查询操作。
 - 查询或 Enter 一次提交搜索和全部条件，草稿变化不自动请求，折叠保留值。翻页和排序沿用已提交条件，重置清空条件并回第一页。只在后端支持的列头提供排序。禁止另加同功能弹层或页面私有折叠状态机。
 - 外壳、页面容器、表格逐层传递剩余高度和 min-height: 0；分页保留在数据滚动区外。列表页不使用营销式的大段上下留白，窄屏仍保留可触达的操作。
 - 验收导航标题唯一、展开/收起、保留条件、重置所有条件、键盘以及手机/宽屏；紧凑布局不得遮挡或缩小可操作区域。

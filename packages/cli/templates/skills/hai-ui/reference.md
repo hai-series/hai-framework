@@ -51,13 +51,13 @@
 
 | 任务 | 首选组件 | 使用要点 |
 | --- | --- | --- |
-| 后台列表页 | `WorkspaceLayout` + `CrudPage` | 先做 [CRUD 复用检查](#crud-复用检查)。标题、查询操作和同口径总数各出现一次 |
+| 后台列表页 | `WorkspaceLayout` + `CrudPage` | 先做 [CRUD 复用检查](crud.md)。标题、查询操作和同口径总数各出现一次 |
 | 表单页/弹层表单 | `Form` + `FormField` + `Input/Select/...` | 表单字段布局统一交给 `FormField` |
 | 简单确认/详情弹层 | `Modal` / `Drawer` / `Confirm` | 根据桌面/移动端交互选择弹窗或抽屉 |
 | 完整 CRUD 页面 | `CrudPage` | 优先通过 `form` / `pagination` / `density` 配置，不要拆开重写；仅显式配置后端支持的排序列、筛选栏自带「重置」 |
 | 错误页（401/403/404/500/503） | `ErrorPage` | SvelteKit `+error.svelte` 中按 `page.status` 使用，`onhome`/`onback` 接管跳转 |
 | 设置页 | `SettingsLayout` | 分区导航 + 内容区；`sections` + `active` + `onselect`，内容放入 children |
-| 登录/注册页布局 | `AuthShell` + `LoginForm` / `RegisterForm` | `variant='card'` 或 `'split'`；split 可通过 `illustration`/`description`/`highlights` 放大图与重点说明 |
+| 登录/注册页布局 | `AuthShell` + `LoginForm` / `RegisterForm` | `variant='card'` 或 `'split'`；split 需提供 `brand`、`illustration`、`illustrationUrl`、`description` 或 `highlights`。只给品牌标题和文字时显示卡片 |
 | 登录/注册/资料页 | `LoginForm` / `RegisterForm` / `UserProfile` | 页面只负责路由和提交逻辑 |
 | 文件/图片上传 | `FileUpload` / `ImageUpload` / `AvatarUpload` | 上传 URL、限制和业务状态由应用层提供 |
 | 在线代码浏览与检查 | `CodeWorkspace` | 两个读取回调接入文件树与多标签，按需添加工作区搜索、检查面板和选区操作 |
@@ -579,22 +579,7 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 `WorkspaceLayout` 的 `title` 为导航标题，`leading` / `actions` / `footer` 为 snippet，`data-*` 透传 main。`PageHeader` / `SettingsLayout` 自动省略同名标题。`CrudPage` 默认跟随工作区，`showHeader` 可覆盖，隐藏标题仍可显示 `headerActions`。
 
-### CRUD 复用检查
-
-后台管理列表默认使用 `CrudPage`。逐项对照已安装版本的公开类型和实际调用。记录由哪一层执行，业务确实不需要的项可省略。不得再加等效筛选弹窗、分页器、查询或刷新按钮、重复总数和第二套查询状态。
-
-| 用户操作 | 先查内置能力 | 应用边界 |
-| --- | --- | --- |
-| 搜索、筛选、查询与重置 | 资源 `searchable`，字段 `filterable`、`filterMultiple`、`date-range` 的 `startKey` / `endKey`，`filtersExpanded`、`filterControl` | 仅替换专属输入。查询或 Enter 提交，翻页和排序使用已提交条件。应用转换业务时区、校验服务端参数 |
-| 排序、分页与列设置 | `sortableColumns`、`pagination`、`tablePreferencesKey` | 仅开放后端支持的排序。表格按资源隔离偏好。启用 `showResultCount` 时用 `pagination.showTotal: false` 避免重复显示 |
-| 选择、批量与行操作 | `selection`、`selectedKeys`、`isRowSelectable`、`batchActions`、`listItemActions` | 按稳定行键处理，服务端重新校验每个目标。业务列用 `tableCell`，业务命令用 `toolbarActions` |
-| 创建、编辑、详情和删除 | `form`、字段布局与校验、`editFormExtra`、`detailColumns`、`detailExtra`、内置删除确认 | 应用提供写入接口、权限及专属字段。先用内置 `CrudEditPanel`，独立编辑场景再核对单独使用该面板，不能直接手拼 `Drawer` 和表单 |
-| 加载、空态、失败与重试 | `loading`、`loaded`、`error`、`onRetry`、`keepPreviousData` | 连接同一查询来源。核对首次加载、空结果、刷新失败、重试与迟到响应 |
-| 移动端卡片 | `card` 插槽替代表格，沿用查询与分页 | 按业务决定何时切换和展示哪些操作。卡片不会自动继承表格的列设置和选择列 |
-
-只有上层公开入口无法表达目标流程时才组合 `CrudFilterBar`、`CrudDetailPanel`、`CrudEditPanel` 或 `TableToolbar`、`DataTable`、`Pagination`。例如必须展开独立分页子表时，先查 `CrudPage` 是否透传 `rowDetail`，再决定是否使用 `DataTable`。独立 `FilterBar` 的 `onreset` 由宿主清空条件并查询。`TableToolbar` / `CrudFilterBar` 的 `onfilterchange` 只通知草稿变化。
-
-个人反馈和只需要状态、分页与对话的处理队列可用 `FeedbackList`。管理端要求与其他资源页一致的多条件查询和列设置时，先评估 `CrudPage` 配合 `FeedbackDetail`，复用授权后的反馈操作和服务端过滤，避免另写对话或叠加两个列表。
+详见 [CRUD 复用检查](crud.md)。
 
 ### CrudPage 配置重点
 
@@ -653,13 +638,7 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 - SvelteKit 已由 `load` 提供数据时，可沿用 `kit.crud.define`、页面 `data` 和导航适配器。Fullstack 已有跨端 `ManagementStore` 时，先评估控制器能否承接通用查询，写清须由共享状态保留的职责。每张列表只由一处驱动查询，不能并挂两套加载流程。
 - `Tabs` 传 `lazy` 后未激活页签不渲染（`children` 提供 `isActivated(key)`），`onactivate(key)` 首次激活触发一次；配合 `ui.createCrudController(crud, { autoLoad: false })` 在页签首次可见时才 `load()`。
 
-## Toast 反馈
-
-应用从轻量 `@h-ai/ui/toast` 导入 `ui`，根布局只挂载一次 `ToastContainer` 或复用它的 `MessageContainer`。即时操作结果用 `ui.notifySuccess`、`ui.notifyError`、`ui.notifyInfo` 或 `ui.notifyWarning`。字段旁保留错误标记、读屏关联和恢复动作，持续性的 info/success 可用 Alert。
-
-Toast 默认右下角，FIFO 队列逐条展示并从展示时计时。默认 3 秒，notifyError 和 notifyWarning 默认 5 秒。`ui.toast.add` 支持六个位置，`duration: 0` 需手动关闭。悬停、聚焦或展开时暂停。验证 F8 聚焦或返回、Escape 关闭后焦点恢复，包含从 Modal 触发的提示。
-
-向 `ui.notifyError` 传原始错误对象或安全本地化文案。包装领域错误时用 Error 的 cause 保留关联，普通 Error 和 5xx 仍使用兜底。有效 traceId 在排查图标展开后查看和复制。不要把编号直接拼进正文或只传 `error.message`。需要本地化时，用 `core.error.formatMessage({ message, traceId })` 交给 Toast，确保 Tailwind 已启用 Tabler 图标。响应式提示用 `ui.useToastFeedback` 去重，同一来源更新或清空时替换或移除旧通知。
+提示位置、队列及错误恢复见 [操作与提示](interaction.md)。
 
 ## Design Token 系统
 
@@ -753,7 +732,7 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 | 任务 | 组合与扩展点 |
 | --- | --- |
 | 登录、注册、找回与重置密码 | `AuthPanel` 使用现有 config 和 actions。自定义外壳用 `AuthShell` 包裹 embedded 面板，按需替换 brand、children、footer。 |
-| 后台与多栏工作区 | `SplitPane` 的 first 放侧栏，children 放 `WorkspaceLayout`。leading、actions、footer 各自可省略。 |
+| 后台与多栏工作区 | [后台布局](https://framework.hai-infra.com/ui/layouts/#admin)用两层 `SplitPane` 依次放一级菜单、二级菜单和 `WorkspaceLayout`。没有可访问的子项时省略内层 `first`。窄屏将两级导航放入同一 `Drawer`。leading、actions、footer 可省略。 |
 | 分区设置 | `SettingsLayout` 使用 sections、active、onselect 或替换 navigation，表单放 children，操作放 headerActions。 |
 | 手机 App | `PageLayout mobile` 配合移动样式、AppBar、SafeArea 和 BottomNav。详情页提供返回入口，按路由省略底栏。 |
 | 列表详情 | `MasterDetail` 替换 list、detail 和 empty，通过 bind:active 切换窄屏视图。 |
@@ -761,7 +740,7 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 
 `SplitPane` 可嵌套。首栏默认占可用宽度的 32%，或用 `bind:width` 指定像素。`minFirst`、`minSecond` 限制两栏宽度。`bind:collapsed` 取 `none`、`first`、`second`，隐藏后内容仍挂载。容器低于 breakpoint（默认 680px）或放不下两栏时改用 compact 的 stack、first、second 或 inline。inline 适合由宿主管理移动抽屉。拖动和方向键调整，Home/End 到边界，双击重置。宽度不自动持久化。
 
-`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`（默认）、`bottom` 或 `hidden`。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
+`SplitPane`、`MasterDetail`、`SettingsLayout` 和分栏模式的 `AuthShell` 共用两个选项。用 `handlePosition` 选择 `top`、`center`、`bottom` 或 `hidden`。分栏模式的 `AuthShell` 默认隐藏手柄，其他三种组件默认居中。隐藏手柄时仍能调宽，已收起的栏保留一个恢复箭头。`resizable` 默认为 `true`，设为 `false` 后停止拖动调宽、键盘调宽和双击复位，仍可收起两栏中的任意一栏，窄屏布局不变。
 
 ## 配置驱动认证页面
 
@@ -837,7 +816,7 @@ AuthPanel 在 SSR 阶段禁用原生表单控件，客户端挂载并绑定事�
 
 ## 表单布局与错误提示
 
-`Form`、`FormLayout` 和 `FormField` 可设 `errorDisplay="inline"`，字段配置优先，默认 `toast`。CRUD 的 `form.errorDisplay` 同样适用。根布局可设 `<ToastContainer position="top-right" />` 避开保存操作，单条通知可单独指定位置。长表单放入 `Drawer` 正文，`footer` 内的提交按钮通过 `form` 属性关联表单 ID，外层已有安全区时设 `safeArea={false}`。
+`Form`、`FormLayout` 和 `FormField` 可设 `errorDisplay="inline"`，字段配置优先，默认 `toast`。CRUD 的 `form.errorDisplay` 同样适用。普通提示沿用根布局统一位置，默认右下角。产品有特殊要求时统一调整根容器。长表单放入 `Drawer` 正文，`footer` 内的提交按钮通过 `form` 属性关联表单 ID，外层已有安全区时设 `safeArea={false}`。
 
 `FormField.name` 提供内部 UI 控件的默认提交名，控件自身的 `name` 优先。原生输入元素需直接指定 `name`。`Radio`、`Rating` 提交选中的值，禁用的 `CronExpressionBuilder` 不参与提交。将 `TagInput` 放在 `<FormField name="tags">` 内，用 `new FormData(form).getAll('tags')` 读取已确认的标签，草稿不参与提交。
 

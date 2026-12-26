@@ -102,7 +102,7 @@ export function createOrdersProcedures() {
 }
 ```
 
-同じディレクトリの `index.ts` で `createOrdersProcedures` をインポートします。`createServerProcedures(options)` の戻り値に `orders: createOrdersProcedures(),` を追加します。次に `src/server/security-roles.ts` の `APP_DUTIES` を開き、既存権限に表の権限を追加します。
+同じディレクトリの `index.ts` で `createOrdersProcedures` をインポートします。`createServerProcedures(options)` の戻り値に `orders: createOrdersProcedures(),` を追加します。次に `src/server/modules/users/security-roles.ts` の `APP_DUTIES` を開き、既存権限に表の権限を追加します。
 
 | テンプレートのアカウント・ロール | 追加する権限 |
 | --- | --- |

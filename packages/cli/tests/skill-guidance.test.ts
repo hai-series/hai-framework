@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 it('fullstack 登录只检查用例指定的账号，逐一匹配生成服务的凭据来源', async () => {
-  const source = await readFile(new URL('../templates/apps/fullstack/packages/{{projectName}}-serv/src/server/runtime.ts.hbs', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../templates/apps/fullstack/packages/{{projectName}}-serv/src/server/infrastructure/runtime.ts.hbs', import.meta.url), 'utf8')
   const entries = [
     ...source.matchAll(/\['(\w+)', process\.env\.(HAI_\w+_PASSWORD)\]/g),
   ].map(match => [match[1], match[2]])

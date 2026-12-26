@@ -71,7 +71,7 @@ return core.ok({ url: link.data })
   type: console
 ```
 
-在 `packages/order-console-serv/src/server/runtime.ts` 中，把现有的 `audit-jobs` 整个条目移到 `bootstrap` 之后，并删掉它的 `enabled` 判断。这样应用先建订单表，再启动调度器，即使审计计划未启用也能跑汇总。保留原来的 `start` 和 `close`。
+在 `packages/order-console-serv/src/server/infrastructure/runtime.ts` 中，把现有的 `audit-jobs` 整个条目移到 `bootstrap` 之后，并删掉它的 `enabled` 判断。这样应用先建订单表，再启动调度器，即使审计计划未启用也能跑汇总。保留原来的 `start` 和 `close`。
 
 把同目录的 `audit-jobs.ts` 替换为以下代码。汇总统计 UTC 昨天零点到今天零点间的订单，包含起点，排除终点。
 

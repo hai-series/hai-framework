@@ -102,7 +102,7 @@ export function createOrdersProcedures() {
 }
 ```
 
-Import `createOrdersProcedures` in `index.ts` in the same directory. Add `orders: createOrdersProcedures(),` to the object returned by `createServerProcedures(options)`. In `src/server/security-roles.ts`, keep the existing permissions in `APP_DUTIES` and add those in the table.
+Import `createOrdersProcedures` in `index.ts` in the same directory. Add `orders: createOrdersProcedures(),` to the object returned by `createServerProcedures(options)`. In `src/server/modules/users/security-roles.ts`, keep the existing permissions in `APP_DUTIES` and add those in the table.
 
 | Built-in account / role | Permissions to add |
 | --- | --- |

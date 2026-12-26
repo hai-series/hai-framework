@@ -72,7 +72,7 @@ return registered.data.execute('order_amount', { id: orderId })
 ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
-在服务包的 `config/_ai.yml` 选择实际可用的 `llm.model` 和对应 `llm.baseUrl`。把 `HAI_AI_LLM_APIKEY` 放在工程根目录的 `.env.dev.local`。添加模块只会准备依赖和配置，下面的接线要加到服务包的 `src/server/runtime.ts`。
+在服务包的 `config/_ai.yml` 选择实际可用的 `llm.model` 和对应 `llm.baseUrl`。把 `HAI_AI_LLM_APIKEY` 放在工程根目录的 `.env.dev.local`。添加模块只会准备依赖和配置，下面的接线要加到服务包的 `src/server/infrastructure/runtime.ts`。
 
 导入 `ai` 和 `AIConfigSchema`（`@h-ai/ai`），在 `core.init` 的 `configSchemas` 中加入 `ai: AIConfigSchema`。把下面一项放进 `core.module.createRuntime` 的数组中，放在 RelDB 初始化项之后、启动 HTTP 服务之前。运行时会处理初始化失败和关闭顺序。
 

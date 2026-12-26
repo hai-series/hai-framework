@@ -5,6 +5,8 @@ description: "在 hai 应用中新增、修改或修复页面、API、服务及�
 
 # hai-app-create
 
+先按 [架构](architecture.md) 与 [代码及交付检查](coding.md) 确认适用边界。用户可见文案读 [i18n](i18n.md)。涉及管理列表、表单或提示时，完整核对随前端交付的 hai-ui/crud.md、hai-ui/interaction.md 中相关动作。涉及接口、服务和存储时，在写代码前查相应的 contract、serv、reldb 等实际使用的 Skill 和公开类型。
+
 1. 读取 [项目共同规则](project.md)、当前需求、应用入口和依赖。按 [应用开发决策](development.md#先确认应用与版本) 确认 SvelteKit、独立 API、Fullstack 或 Vite/原生布局。业务以用户当前要求与指定文档为准，差异按 [需求与模板的关系](development.md#需求与模板的关系) 处理。
 2. 按[框架能力应用尽用](framework-reuse.md)逐项匹配需求，跨模块填写匹配表，按[能力表](development.md#将需求映射到现有能力)核对所选模块。适用能力必须复用，模板裁剪和自定义实现须有依据，公共缺口单列反馈。
 3. 按 [hai-change-plan](../hai-change-plan/SKILL.md) 核对方案和影响的确认范围。从现有路由、契约或服务扩展业务。新增或改变行为时用目标用例验证，保留仍适用的回归。

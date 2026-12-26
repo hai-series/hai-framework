@@ -9,4 +9,4 @@ description: "使用 @h-ai/ui 实现 Svelte 5 界面的表单、列表、看板�
 
 新增公开组件时，核对[官网组件目录](../../../docs/usage/examples/ui.md)及英日文条目、在线预览和类型提取。布局选型见[页面布局与分栏](../../../packages/cli/templates/skills/hai-ui/reference.md#页面布局与分栏)。
 
-仓库内示例见 [用户列表](../../../apps/admin-console/src/routes/admin/iam/users/+page.svelte)、[审计阅读](../../../apps/admin-console/src/routes/admin/logs/+page.svelte) 和 [表格偏好](../../../docs/usage/function/ui.md#table-sort-storage)。改动受控排序时核对 fullstack 共享页面的首次请求与重置。
+纯客户端参考 [桌面用户](../../../apps/desktop-app/src/views/UsersView.svelte)，多端工程查 packages/cli/templates/apps/fullstack 下 shared 的 users.svelte.hbs 和 audit.svelte.hbs。SvelteKit 仓库内示例见 [用户列表](../../../apps/admin-console/src/routes/admin/iam/users/+page.svelte)、[审计阅读](../../../apps/admin-console/src/routes/admin/logs/+page.svelte) 和 [表格偏好](../../../docs/usage/function/ui.md#table-sort-storage)。改动受控排序时核对 fullstack 共享页面的首次请求与重置。

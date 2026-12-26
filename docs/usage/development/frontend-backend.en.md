@@ -92,6 +92,8 @@ Save this as `OrderQuery.svelte`. The page supplies translated `fieldLabel` and 
 
 For a list, use `CrudPage` for filters, pagination, and display states. Keep filter changes as drafts until the user presses Enter or clicks Search. Pagination keeps the submitted filters. On failure, keep those filters and the retry action in place. Use the root layout's `ToastContainer` for feedback. Passing the safe application error to `ui.notifyError(error)` preserves its trace ID.
 
+Let SvelteKit load route data. Standalone clients can use `ui.createCrudController` or keep their existing shared query state. Avoid a second query on mount. Put business services under `src/server/modules/<domain>` and delegate from the validated, authorized procedure. Run `pnpm check:app`, then verify the requests for initial load, filters and pagination and the feedback in all three languages.
+
 ![Admin component example showing a failed query and retry button](../images/ui-list-error.png)
 
 <a id="code-workspace"></a>

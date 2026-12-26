@@ -43,7 +43,7 @@
 
 ## 目录结构约定
 
-以下为 SvelteKit 示例；其它架构沿当前项目目录，不生成这些文件。
+以下为 SvelteKit 示例；其他架构按 [各端职责](architecture.md) 定位，不生成这些文件。
 
 ```
 src/
@@ -371,7 +371,7 @@ CLI 项目统一忽略 `**/data/`，含根目录、workspace 子目录及 `.gitk
 
 H5 所有页面继承根布局的 header/footer；认证页隐藏底部导航，业务页面使用 `@h-ai/ui` 的 `BottomNav` 与移动端壳样式，导航启用 centered/maxWidth/safeArea，与页面同宽。
 
-扩展这些配置前先核对当前安装版本及模块公开 Schema。在服务端 workspace 安装需要的依赖，在 `src/server/runtime.ts` 按依赖顺序校验/初始化、失败清理并反序关闭，再接入 contract/procedure。整份注释文件先去掉一层外层注释，可选块只开启需要的字段；切换 Provider 时替换旧连接块并保持名称唯一。配置文件存在不代表模块已启用。crypto.init() 无配置参数，datapipe 无生命周期，不增加虚构的 YAML。
+扩展这些配置前先核对当前安装版本及模块公开 Schema。在服务端 workspace 安装需要的依赖，在 `src/server/infrastructure/runtime.ts` 按依赖顺序校验/初始化、失败清理并反序关闭，再接入 contract/procedure。整份注释文件先去掉一层外层注释，可选块只开启需要的字段；切换 Provider 时替换旧连接块并保持名称唯一。配置文件存在不代表模块已启用。crypto.init() 无配置参数，datapipe 无生命周期，不增加虚构的 YAML。
 
 宿主在 `core.init({ configDir, configSchemas })` 提供模块 Schema 后，环境变量可以补入 YAML 省略的合法字段。没有 Schema 或其他结构声明时，叶子覆盖只沿已有结构解析。数组索引只能更新已有元素。camelCase 不拆词，例如 `connectTimeout` 对应 `HAI_CACHE_CONNECTTIMEOUT`。
 

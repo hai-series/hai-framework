@@ -1,5 +1,7 @@
 # 应用升级清单
 
+升级时比对脚手架 scripts/check-app.mjs、eslint-rules.js、根 check:app 与 lint 入口及工作区依赖。按实际架构合并，保留私有规则。核查 Fullstack 的 server/common、infrastructure、modules 目录，迁移引用和服务端 messages 资源，保留 procedures 注册点。不要直接覆盖存量工程或假设 hai init 会升级已有文件。
+
 评估时用这份清单定位差异。实施时在同一份记录里注明已迁移、已核对无需改动、不适用或待处理及原因。即使应用依赖已是目标版本，也要核对命令、配置、文档和技能。
 
 ## 对照相同架构的模板

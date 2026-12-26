@@ -102,7 +102,7 @@ export function createOrdersProcedures() {
 }
 ```
 
-在同目录的 `index.ts` 导入 `createOrdersProcedures`，在 `createServerProcedures(options)` 返回的对象里增加 `orders: createOrdersProcedures(),`。然后找到 `src/server/security-roles.ts` 的 `APP_DUTIES`，保留现有权限并追加下表中的权限。
+在同目录的 `index.ts` 导入 `createOrdersProcedures`，在 `createServerProcedures(options)` 返回的对象里增加 `orders: createOrdersProcedures(),`。然后找到 `src/server/modules/users/security-roles.ts` 的 `APP_DUTIES`，保留现有权限并追加下表中的权限。
 
 | 模板自带账户 / 角色 | 追加权限 |
 | --- | --- |

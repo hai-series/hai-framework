@@ -72,7 +72,7 @@ return registered.data.execute('order_amount', { id: orderId })
 ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
-API パッケージの `config/_ai.yml` に利用可能な `llm.model` と `llm.baseUrl` を設定します。`HAI_AI_LLM_APIKEY` はルートの `.env.dev.local` に入れます。モジュールの追加で準備されるのは依存関係と設定です。API パッケージの `src/server/runtime.ts` にモジュールを接続します。
+API パッケージの `config/_ai.yml` に利用可能な `llm.model` と `llm.baseUrl` を設定します。`HAI_AI_LLM_APIKEY` はルートの `.env.dev.local` に入れます。モジュールの追加で準備されるのは依存関係と設定です。API パッケージの `src/server/infrastructure/runtime.ts` にモジュールを接続します。
 
 `@h-ai/ai` から `ai` と `AIConfigSchema` をインポートし、`core.init` の `configSchemas` に `ai: AIConfigSchema` を加えます。`core.module.createRuntime` の配列で、RelDB の初期化後、HTTP サーバーの起動前に次の項目を追加します。ランタイムが初期化の結果と終了順序を管理します。
 

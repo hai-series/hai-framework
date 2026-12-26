@@ -71,7 +71,7 @@ Append this provider to the existing `providers` list in `packages/order-console
   type: console
 ```
 
-In `packages/order-console-serv/src/server/runtime.ts`, move the existing `audit-jobs` entry after `bootstrap` and remove its `enabled` predicate. Keep its existing `start` and `close`. This starts Scheduler after the order table exists and runs the summary even when audit scheduling is off.
+In `packages/order-console-serv/src/server/infrastructure/runtime.ts`, move the existing `audit-jobs` entry after `bootstrap` and remove its `enabled` predicate. Keep its existing `start` and `close`. This starts Scheduler after the order table exists and runs the summary even when audit scheduling is off.
 
 Replace `audit-jobs.ts` in the same directory with the code below. The summary includes orders from midnight yesterday up to, but excluding, midnight today in UTC.
 

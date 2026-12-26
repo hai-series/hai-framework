@@ -2,6 +2,8 @@
 
 > 适用于 apps/ 下的文件的修改。适用于 SvelteKit 应用、纯 Svelte/Vite 客户端与 API service workspace；其中 SvelteKit 专属规则仅在使用 Kit 的应用中生效。
 
+按 [应用架构](../../packages/cli/templates/skills/hai-app-create/architecture.md) 选择目录，按 [i18n](../../packages/cli/templates/skills/hai-app-create/i18n.md) 和 [规范检查](../../packages/cli/templates/skills/hai-app-create/coding.md) 核对最终实现。
+
 ## 分层约束
 
 - **禁止在 UI 层写业务逻辑**：组件只负责渲染和用户交互，业务逻辑放在 services / stores

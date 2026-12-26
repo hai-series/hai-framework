@@ -72,7 +72,7 @@ This example uses a remote test model that supports tool calls. Install AI from 
 ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-console-serv
 ```
 
-Set `llm.model` and `llm.baseUrl` to an available model and its endpoint in the API package’s `config/_ai.yml`. Put `HAI_AI_LLM_APIKEY` in the project root’s `.env.dev.local`. Adding AI prepares dependencies and configuration. Wire the module into `src/server/runtime.ts` in the API package.
+Set `llm.model` and `llm.baseUrl` to an available model and its endpoint in the API package’s `config/_ai.yml`. Put `HAI_AI_LLM_APIKEY` in the project root’s `.env.dev.local`. Adding AI prepares dependencies and configuration. Wire the module into `src/server/infrastructure/runtime.ts` in the API package.
 
 Import `ai` and `AIConfigSchema` from `@h-ai/ai`. Add `ai: AIConfigSchema` to `core.init`’s `configSchemas`. Add the entry below to the `core.module.createRuntime` array after RelDB and before the HTTP server starts. The runtime checks initialization and handles shutdown order.
 

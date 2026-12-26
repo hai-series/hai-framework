@@ -56,9 +56,11 @@ SvelteKit 服务端加载 `_kit.yml`，根布局只投影公开传输设置。�
 
 独立 API 和 Fullstack 的 Serv 从 `_serv.yml` 读取 HTTP 策略。三个宿主都在 `http` 下设置 `trustedProxies`、`access` 和 `rateLimit`。生成项目默认关闭固定窗口限流。启用时由应用使用已初始化的 Cache 装配计数存储。 [请求访问与可信代理](skills/hai-app-create/request-access.md)
 
-A2A 在生成项目中默认关闭。要向合作方发布订单助手，先配置 AI Agent Card 和 IAM API Key，然后在服务端启动代码的 `createA2AExecutor` 接入应用的执行器。独立 API 和 SvelteKit 项目在 `src/lib/server/init.ts` 配置，Fullstack 后端在 `src/server/runtime.ts` 配置。执行器就绪后启用 `_serv.yml.a2a` 或 `_kit.yml.a2a`。使用自建网关时，将 Card 与 RPC 的实际路径转发给同一后端，并在 Agent Card 公布含网关或子目录前缀的完整 RPC 地址。 [执行器鉴权](skills/hai-ai/reference.md#a2a)
+A2A 在生成项目中默认关闭。要向合作方发布订单助手，先配置 AI Agent Card 和 IAM API Key，然后在服务端启动代码的 `createA2AExecutor` 接入应用的执行器。独立 API 和 SvelteKit 项目在 `src/lib/server/init.ts` 配置，Fullstack 后端在 `src/server/infrastructure/runtime.ts` 配置。执行器就绪后启用 `_serv.yml.a2a` 或 `_kit.yml.a2a`。使用自建网关时，将 Card 与 RPC 的实际路径转发给同一后端，并在 Agent Card 公布含网关或子目录前缀的完整 RPC 地址。 [执行器鉴权](skills/hai-ai/reference.md#a2a)
 
 页面文字走应用messages，认证复用AuthPanel及公开IAM配置，表单使用Form/FormLayout/FormField。输入无效表单时保留草稿、显示安全Toast和可访问错误关联；默认角色、流程和限额由业务决定，并在服务端授权。宽屏工作区可扩展，窄屏表格内部滚动，阅读内容保留合适宽度。
+
+`admin` 和 `fullstack` 宽屏从左到右为一级菜单、二级菜单和内容页。进入无子菜单的页面时，内容占满剩余宽度。窄屏使用一个抽屉切换两级菜单。`admin` 在 `/admin/settings` 选择主题，通过 `?section=language` 进入语言设置。`fullstack` 按权限显示用户、角色入口，个人设置可在资料、偏好和密码之间切换。
 
 admin 显示应用版本、运行环境和显示设置。启用 IAM 后，登录可查看当前账号并退出。website 首页链接到联系页，未开通留言时直接说明。h5 和 mobile-app 提供示例任务，可以查看详情、标记完成并筛选待办。页面切换保留进度，刷新后重置。
 

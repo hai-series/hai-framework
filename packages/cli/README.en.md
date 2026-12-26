@@ -36,6 +36,8 @@ See the [configuration reference](../../docs/usage/configuration/cli.en.md) for 
 
 [All APIs, parameters and examples](../../docs/usage/function/cli.en.md#api-reference)
 
+Generated projects run `check:app` during `lint`. Run `pnpm check:app --base origin/main` from the project root to check affected apps including untracked source files. Changes to resources or shared settings expand coverage. Omit the base for a full scan. Fix ERROR findings, resolve each REVIEW and verify the local reason for each ALLOWED finding. Check dynamic translations and interactions in a running app.
+
 ## Data Structures
 
 The module creates no database tables of its own.
