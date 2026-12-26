@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { testGroups } from '../run-tests.mjs'
+import { selectTestGroups, testGroups } from '../run-tests.mjs'
 
 it('应用和包均只执行一次；容器依赖进入串行组，其他目录和无测试入口的包不参与', () => {
   const directory = mkdtempSync(join(tmpdir(), 'hai-test-plan-'))
@@ -70,4 +70,32 @@ it.each(['--continue=always', '--continue'])('根测试拒绝可能越过失败�
   })
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('Root tests must skip tasks with failed dependencies')
+})
+
+it('cI 分组精确覆盖本地全部工作区，容器不混进普通并行组，工具镜像由夹具组使用', () => {
+  const groups = testGroups(fileURLToPath(new URL('../../', import.meta.url)))
+  const all = groups.flatMap(group => group.names)
+  const assigned = [
+    'unit',
+    'unit-cli',
+    'unit-data',
+    'unit-core',
+  ].flatMap((stage) => {
+    const parts = selectTestGroups(groups, stage)
+    for (const part of parts) {
+      for (const name of part.names)
+        expect(part.concurrency).toBe(groups.find(group => group.names.includes(name)).concurrency)
+    }
+    return parts.flatMap(part => part.names)
+  })
+  expect(assigned.sort()).toEqual(all.sort())
+  expect(new Set(assigned).size).toBe(assigned.length)
+  expect(selectTestGroups(groups, 'unit').flatMap(group => group.names).sort()).toEqual([
+    '@h-ai/ai',
+    '@h-ai/runner',
+    '@h-ai/storage',
+    '@h-ai/tools',
+  ])
+  expect(() => selectTestGroups(groups, 'typo')).toThrow()
+  expect(() => selectTestGroups([], 'unit')).toThrow()
 })

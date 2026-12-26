@@ -159,7 +159,10 @@ export async function runACPContainerTests(run = execute, environment = process.
   }
   await run('pnpm', ['--filter', '@h-ai/tools', 'test:jobs'], fixtureTestEnvironment)
   await run('node', ['packages/tools/jobs/tests/image-smoke.mjs'], fixtureTestEnvironment)
-  await run('pnpm', ['test', '--output-logs=errors-only'], fixtureTestEnvironment)
+  const partition = environment.CI_STAGE === 'unit'
+    ? ['--ci-group=unit']
+    : []
+  await run('pnpm', ['test', ...partition, '--output-logs=errors-only'], fixtureTestEnvironment)
   if (!trustedMain)
     return
   if (!apiKey || !environment.HAI_ACP_E2E_MODEL || !environment.HAI_ACP_E2E_CAPABILITIES)

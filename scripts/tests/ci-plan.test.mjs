@@ -321,6 +321,7 @@ describe('ci 最终汇总守卫', () => {
     'typecheck',
     'contracts',
     'unit',
+    'unit_suites',
     'scaffold',
     'sdk',
     'deploy',
@@ -543,4 +544,28 @@ describe('native delivery 触发范围', () => {
       '.github/workflows/native.yml',
     ]))
   })
+})
+
+it('分组矩阵保持独立复用凭证和必需结果，单项失败不取消同组其他检查', () => {
+  const { jobs } = parse(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'))
+  for (const [name, prefix] of Object.entries({ unit_suites: 'unit', scaffold: 'scaffold', deploy: 'deploy' })) {
+    const job = jobs[name]
+    const expected = stageIds.filter(id => id.startsWith(`${prefix}-`) || (prefix !== 'unit' && id === prefix))
+    expect(job.strategy.matrix.stage.toSorted()).toEqual(expected.toSorted())
+    expect(job.strategy['fail-fast']).toBe(false)
+    const expression = '$' + '{{ matrix.stage }}'
+    expect(job.with.command).toContain(`--ci-group=${expression}`)
+    expect(job.with.fingerprint).toContain('[matrix.stage]')
+    expect(job.with.stage).toBe(expression)
+    expect(jobs.quality.needs).toContain(name)
+    const results = Object.fromEntries(jobs.quality.needs.map(id => [
+      id,
+      {
+        result: id === name
+          ? 'failure'
+          : 'success',
+      },
+    ]))
+    expect(() => assertChecksPassed(results)).toThrow(name)
+  }
 })

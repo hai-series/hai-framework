@@ -12,6 +12,10 @@ const nodeEntry = /\.(?:c|m)?js$/i.test(pnpmEntry)
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDirectory, '../../..')
 const vitestArgs = process.argv.slice(2)
+const partitionIndex = vitestArgs.findIndex(arg => arg.startsWith('--ci-group='))
+const partition = partitionIndex < 0
+  ? undefined
+  : vitestArgs.splice(partitionIndex, 1)[0].slice('--ci-group='.length)
 const deployGate = vitestArgs.includes('--deploy')
 const generateGate = vitestArgs.includes('--generate')
 const i18nGate = vitestArgs.includes('--i18n')
@@ -50,16 +54,57 @@ const testFiles = deployGate
         ]
 // 两个重型文件同窗会争抢构建与安装资源；轻型进程门禁仍与 runtime 使用最多两个 worker。
 // list 保持一次完整发现，便于直接消费 JSON，并覆盖所有默认门禁。
-const batches = !deployGate && !generateGate && !i18nGate && !listGate
+let batches = !deployGate && !generateGate && !i18nGate && !listGate
   ? [
       ['tests/generate-runtime.e2e.test.ts', 'tests/build-downloads.e2e.test.ts', ...lightTestFiles],
       ['tests/scaffold-gates.e2e.test.ts'],
     ]
   : [testFiles]
 // 真实生成门禁统一放在名称含 gates 的 suite 中；新增同族用例自动纳入，避免重跑文件内普通单测。
-const namePattern = !deployGate && !vitestArgs.some(argument => /^(?:-t(?:=|$)|--testNamePattern(?:=|$))/.test(argument))
+let namePattern = !deployGate && !vitestArgs.some(argument => /^(?:-t(?:=|$)|--testNamePattern(?:=|$))/.test(argument))
   ? ['--testNamePattern', '\\bgates\\b']
   : []
+// 专项和其余场景互为补集，新增用例默认执行。不要拆开复用同一部署环境的前后步骤。
+if (partition !== undefined) {
+  if (generateGate || i18nGate || vitestArgs.some(arg => /^(?:-t|--testNamePattern|--ci-group)/.test(arg)))
+    throw new Error('CI partitions cannot be combined with another test filter')
+  const scenario = deployGate ? 'tests/deploy-docker-ssh.e2e.test.ts' : 'tests/scaffold-gates.e2e.test.ts'
+  const rest = testFiles.filter(file => file !== scenario)
+  const groups = deployGate
+    ? {
+        'deploy': [rest, ''],
+        'deploy-fullstack': [
+          [scenario],
+          'fullstack',
+        ],
+        'deploy-apps': [
+          [scenario],
+          '^(?!.*fullstack)',
+        ],
+      }
+    : {
+        'scaffold': [rest, '\\bgates\\b'],
+        'scaffold-fullstack': [
+          [scenario],
+          'fullstack(?:-feedback)? scaffold',
+        ],
+        'scaffold-mobile': [
+          [scenario],
+          '(?:mobile-app|h5|api-feedback) scaffold',
+        ],
+        'scaffold-web': [
+          [scenario],
+          '^(?!.*(?:fullstack(?:-feedback)?|mobile-app|h5|api-feedback) scaffold)',
+        ],
+      }
+  if (!Object.hasOwn(groups, partition))
+    throw new Error(`Unknown gate partition: ${partition}`)
+  const [files, pattern] = groups[partition]
+  batches = [files]
+  namePattern = pattern
+    ? ['--testNamePattern', pattern]
+    : []
+}
 // 与 CI 的 CPU 安装一致，避免在生成工程的安装阶段额外下载 CUDA 运行库。
 const skipCuda = process.platform === 'linux'
   && process.env.ONNXRUNTIME_NODE_INSTALL_CUDA === undefined

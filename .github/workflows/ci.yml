@@ -179,14 +179,35 @@ jobs:
       browser: true
       force: ${{ inputs.full == true }}
 
+  unit_suites:
+    name: Workspace tests (${{ matrix.stage }})
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [unit-core, unit-data, unit-cli]
+    uses: ./.github/workflows/ci-stage.yml
+    with:
+      stage: ${{ matrix.stage }}
+      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[matrix.stage] }}
+      command: node scripts/run-tests.mjs --ci-group=${{ matrix.stage }} --output-logs=errors-only
+      baseline: ${{ needs.plan.outputs.baseline }}
+      build_artifact: ${{ needs.build.outputs.artifact }}
+      browser: true
+      force: ${{ inputs.full == true }}
+
   scaffold:
-    name: CLI scaffold gates
+    name: CLI scaffold gates (${{ matrix.stage }})
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [scaffold, scaffold-fullstack, scaffold-mobile, scaffold-web]
     needs: &e2e_prerequisites [plan, build, lint, typecheck, contracts]
     uses: ./.github/workflows/ci-stage.yml
     with:
-      stage: scaffold
-      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).scaffold }}
-      command: pnpm --filter @h-ai/cli test:scaffold-gates
+      stage: ${{ matrix.stage }}
+      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[matrix.stage] }}
+      command: pnpm --filter @h-ai/cli test:scaffold-gates --ci-group=${{ matrix.stage }}
       baseline: ${{ needs.plan.outputs.baseline }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
@@ -206,13 +227,17 @@ jobs:
       force: ${{ inputs.full == true }}
 
   deploy:
-    name: CLI deployment integration E2E
+    name: CLI deployment integration E2E (${{ matrix.stage }})
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [deploy, deploy-fullstack, deploy-apps]
     needs: *e2e_prerequisites
     uses: ./.github/workflows/ci-stage.yml
     with:
-      stage: deploy
-      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).deploy }}
-      command: pnpm --filter @h-ai/cli test:deploy-gates
+      stage: ${{ matrix.stage }}
+      fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[matrix.stage] }}
+      command: pnpm --filter @h-ai/cli test:deploy-gates --ci-group=${{ matrix.stage }}
       baseline: ${{ needs.plan.outputs.baseline }}
       build_artifact: ${{ needs.build.outputs.artifact }}
       browser: true
@@ -291,7 +316,7 @@ jobs:
     # 保留原必需检查名称，避免已有分支保护因拆分阶段而失去汇总检查。
     name: Typecheck, Lint, Build, Test and E2E
     if: always()
-    needs: [plan, build, lint, typecheck, contracts, unit, scaffold, sdk, deploy, browsers, startup, windows]
+    needs: [plan, build, lint, typecheck, contracts, unit, unit_suites, scaffold, sdk, deploy, browsers, startup, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

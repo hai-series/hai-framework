@@ -138,6 +138,11 @@ jobs:
           "$RUNNER_TEMP/hai-tools-test-python/bin/python" -m pip install --disable-pip-version-check \
             -r packages/tools/jobs/tests/requirements.txt
           echo "$RUNNER_TEMP/hai-tools-test-python/bin" >> "$GITHUB_PATH"
+      - name: Compare actual test inventory with matrix partitions
+        if: steps.proof.outputs.run == 'true' && inputs.stage == 'scaffold'
+        run: pnpm exec node scripts/check-ci-gates.mjs
+        env:
+          HAI_TEST_CONTAINER_ENGINE: docker
       - name: Execute verification
         if: steps.proof.outputs.run == 'true'
         run: ${{ inputs.command }}

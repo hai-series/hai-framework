@@ -44,8 +44,48 @@ export function testGroups(directory) {
   ]
 }
 
+/** 各组在独立 runner 执行。需要本地镜像、浏览器或工具链的包留在原夹具进程中。 */
+export function selectTestGroups(groups, partition) {
+  if (!partition)
+    return groups
+  if (![
+    'unit',
+    'unit-core',
+    'unit-data',
+    'unit-cli',
+  ].includes(partition)) {
+    throw new Error(`Unknown test partition: ${partition}`)
+  }
+  const fixtures = new Set([
+    '@h-ai/ai',
+    '@h-ai/runner',
+    '@h-ai/tools',
+    '@h-ai/storage',
+  ])
+  const selected = groups.map(({ names, concurrency }) => ({
+    concurrency,
+    names: names.filter((name) => {
+      if (fixtures.has(name))
+        return partition === 'unit'
+      if (name === '@h-ai/cli')
+        return partition === 'unit-cli'
+      return partition === (concurrency === 1
+        ? 'unit-data'
+        : 'unit-core')
+    }),
+  }))
+  if (!selected.some(group => group.names.length))
+    throw new Error(`Empty test partition: ${partition}`)
+  return selected
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const turboArgs = process.argv.slice(2)
+  const partition = turboArgs[0]?.startsWith('--ci-group=')
+    ? turboArgs.shift().slice('--ci-group='.length)
+    : undefined
+  if (partition === '')
+    throw new Error('Missing CI group')
   if (turboArgs.some(argument => /^(?:--(?:filter|concurrency)(?:=|$)|-[Fc])/.test(argument)))
     throw new Error('Use pnpm --filter <workspace> test for a scoped run; root test owns workspace selection and concurrency')
   const separator = turboArgs.indexOf('--')
@@ -75,7 +115,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   process.once('SIGTERM', stop)
   try {
     // 两组顺序启动，构建依赖不会在不同 Turbo 图中同时重写同一份 dist。
-    for (const { names, concurrency } of testGroups(root)) {
+    for (const { names, concurrency } of selectTestGroups(testGroups(root), partition)) {
       if (interrupted)
         break
       if (!names.length)
