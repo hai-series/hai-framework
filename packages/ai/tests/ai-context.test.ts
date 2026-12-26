@@ -719,7 +719,7 @@ describe('context conversation commit layer', () => {
       compress: { maxTokens: 8000 },
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
@@ -753,7 +753,7 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
@@ -792,12 +792,12 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
     if (!result.success)
-      return
+      throw new Error(`Expected result to succeed, got ${result.error.code}`)
 
     // 主持人在播放到「本想说」处打断
     const spoken = '本想说'
@@ -826,12 +826,12 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
     if (!result.success)
-      return
+      throw new Error(`Expected result to succeed, got ${result.error.code}`)
 
     const interrupt = await manager.interruptTurn(result.data.turnId)
     expect(interrupt.success).toBe(true)
@@ -851,7 +851,7 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
 
     const commit = await managerResult.data.commitTurn('turn_does_not_exist')
     expect(commit.success).toBe(false)
@@ -869,12 +869,12 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
     if (!result.success)
-      return
+      throw new Error(`Expected result to succeed, got ${result.error.code}`)
 
     await manager.commitTurn(result.data.turnId)
     const second = await manager.commitTurn(result.data.turnId)
@@ -895,12 +895,12 @@ describe('context conversation commit layer', () => {
       turnCommit: 'manual',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const result = await manager.chat('问题')
     if (!result.success)
-      return
+      throw new Error(`Expected result to succeed, got ${result.error.code}`)
 
     const mark = await manager.markTurnSpeaking(result.data.turnId)
     expect(mark.success).toBe(true)
@@ -959,7 +959,7 @@ describe('context consolidate (memory lifecycle)', () => {
       },
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     await manager.chat('聊点什么')
@@ -995,7 +995,7 @@ describe('context consolidate (memory lifecycle)', () => {
       compress: { maxTokens: 8000 },
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
 
     const result = await managerResult.data.consolidate()
     expect(result.success).toBe(false)
@@ -1768,7 +1768,7 @@ describe('context concurrency + reset', () => {
       compress: { maxTokens: 8000 },
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const first = manager.chat('第一轮')
@@ -1797,7 +1797,7 @@ describe('context concurrency + reset', () => {
       concurrency: 'queue',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const first = manager.chat('第一轮')
@@ -1818,6 +1818,7 @@ describe('context concurrency + reset', () => {
 
     // 顺序正确：user1 → assistant1 → user2 → assistant2
     const msgs = manager.getMessages()
+    expect(msgs.success).toBe(true)
     if (msgs.success) {
       expect(msgs.data.map(m => m.role)).toEqual([
         'user',
@@ -1840,11 +1841,12 @@ describe('context concurrency + reset', () => {
       systemPrompt: '你是助手',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     await manager.chat('你好')
     const before = manager.getMessages()
+    expect(before.success).toBe(true)
     if (before.success)
       expect(before.data.length).toBeGreaterThan(1)
 
@@ -1852,6 +1854,7 @@ describe('context concurrency + reset', () => {
     expect(resetResult.success).toBe(true)
 
     const after = manager.getMessages()
+    expect(after.success).toBe(true)
     if (after.success) {
       // 仅保留系统提示词
       expect(after.data).toHaveLength(1)
@@ -1860,6 +1863,7 @@ describe('context concurrency + reset', () => {
     }
     // 轮次已清空
     const turns = manager.getTurns()
+    expect(turns.success).toBe(true)
     if (turns.success)
       expect(turns.data).toHaveLength(0)
   })
@@ -1874,13 +1878,14 @@ describe('context concurrency + reset', () => {
       systemPrompt: '你是助手',
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     await manager.chat('你好')
     await manager.reset({ preserveSystemPrompt: false })
 
     const after = manager.getMessages()
+    expect(after.success).toBe(true)
     if (after.success)
       expect(after.data).toHaveLength(0)
   })
@@ -1892,7 +1897,7 @@ describe('context concurrency + reset', () => {
       compress: { maxTokens: 8000 },
     })
     if (!managerResult.success)
-      return
+      throw new Error(`Expected managerResult to succeed, got ${managerResult.error.code}`)
     const manager = managerResult.data
 
     const first = manager.chat('第一轮')

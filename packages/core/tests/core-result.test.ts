@@ -30,6 +30,7 @@ describe('core.result', () => {
       items: [1, 2],
     }
     const result = core.ok(obj)
+    expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data).toBe(obj) // 同引用
       expect(result.data.name).toBe('test')
@@ -62,9 +63,11 @@ describe('core.result', () => {
     const failure = core.err(HaiCommonError.UNKNOWN_ERROR, 'error')
 
     // 类型窄化验证
+    expect(success.success).toBe(true)
     if (success.success) {
       expect(success.data).toBe('data')
     }
+    expect(failure.success).toBe(false)
     if (!failure.success) {
       expect(failure.error.message).toBe('error')
     }

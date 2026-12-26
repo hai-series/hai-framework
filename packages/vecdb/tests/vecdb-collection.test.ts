@@ -91,6 +91,7 @@ describe('vecdb.collection', () => {
       expect(result.success).toBe(true)
 
       const exists = await vecdb.collection.exists('drop-coll')
+      expect(exists.success).toBe(true)
       if (exists.success) {
         expect(exists.data).toBe(false)
       }

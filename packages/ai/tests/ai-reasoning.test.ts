@@ -359,13 +359,20 @@ describe('reasoning runStream', () => {
     const deltaEvents = events.filter(e => e.type === 'delta')
     const doneEvents = events.filter(e => e.type === 'done')
 
-    expect(stepEvents.length).toBeGreaterThanOrEqual(0)
+    expect(stepEvents.length).toBeGreaterThan(0)
+    expect(events.map(event => event.type)).toEqual([
+      ...stepEvents.map(() => 'step'),
+      ...deltaEvents.map(() => 'delta'),
+      'done',
+    ])
     expect(deltaEvents.length).toBeGreaterThanOrEqual(1)
     expect(doneEvents).toHaveLength(1)
 
     // done 事件包含完整结果
     const doneEvent = doneEvents[0] as Extract<ReasoningStreamEvent, { type: 'done' }>
     expect(doneEvent.result).toBeDefined()
-    expect(doneEvent.result.answer).toBeTruthy()
+    expect(doneEvent.result.answer).toContain('42')
+    expect(deltaEvents.map(event => event.text).join('')).toBe(doneEvent.result.answer)
+    expect(stepEvents.map(event => event.step)).toEqual(doneEvent.result.steps.filter(step => step.type !== 'answer'))
   })
 })

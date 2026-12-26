@@ -218,7 +218,7 @@ describe('iam.workflow', () => {
         // ④ 注册并分配角色
         const reg = await iam.user.register({ username: 'wf_reviewer_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         // ⑤ 用户登录
@@ -227,7 +227,7 @@ describe('iam.workflow', () => {
           password: TEST_PASSWORD,
         })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ⑥ 检查权限：应有 view，不应有 approve
         const hasView = await iam.authz.checkPermission(
@@ -288,7 +288,7 @@ describe('iam.workflow', () => {
         // ③ 注册用户 → 分配角色 → 登录
         const reg = await iam.user.register({ username: 'wf_sync_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         const login = await iam.auth.login({ identifier: 'wf_sync_user', password: TEST_PASSWORD })
@@ -347,12 +347,12 @@ describe('iam.workflow', () => {
         // ③ 注册用户 → 分配角色 → 登录
         const reg = await iam.user.register({ username: 'wf_delperm_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         const login = await iam.auth.login({ identifier: 'wf_delperm_user', password: TEST_PASSWORD })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ④ 登录后会话应包含两个权限
         const session1 = await iam.auth.verifyToken(login.data.tokens.accessToken)
@@ -392,12 +392,12 @@ describe('iam.workflow', () => {
         // ② 注册用户 → 分配角色 → 登录
         const reg = await iam.user.register({ username: 'wf_delrole_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         const login = await iam.auth.login({ identifier: 'wf_delrole_user', password: TEST_PASSWORD })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ③ 登录后会话应包含权限
         const session1 = await iam.auth.verifyToken(login.data.tokens.accessToken)
@@ -437,11 +437,11 @@ describe('iam.workflow', () => {
         // ② 注册用户并登录（无角色）
         const reg = await iam.user.register({ username: 'wf_assign_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
 
         const login = await iam.auth.login({ identifier: 'wf_assign_user', password: TEST_PASSWORD })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ③ 登录后无角色无权限
         const session1 = await iam.auth.verifyToken(login.data.tokens.accessToken)
@@ -481,12 +481,12 @@ describe('iam.workflow', () => {
         // ② 注册用户 → 分配角色 → 登录
         const reg = await iam.user.register({ username: 'wf_rmrole_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         const login = await iam.auth.login({ identifier: 'wf_rmrole_user', password: TEST_PASSWORD })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ③ 登录后有角色有权限
         const session1 = await iam.auth.verifyToken(login.data.tokens.accessToken)
@@ -519,12 +519,12 @@ describe('iam.workflow', () => {
         // ② 注册用户 → 分配角色 → 登录
         const reg = await iam.user.register({ username: 'wf_updrole_user', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, role.data.id)
 
         const login = await iam.auth.login({ identifier: 'wf_updrole_user', password: TEST_PASSWORD })
         if (!login.success)
-          return
+          throw new Error(`Expected login to succeed, got ${login.error.code}`)
 
         // ③ 登录后应有旧 code
         const session1 = await iam.auth.verifyToken(login.data.tokens.accessToken)
@@ -792,7 +792,7 @@ describe('iam.workflow', () => {
         // ② 注册用户并分配两个角色
         const reg = await iam.user.register({ username: 'wf_multi_role', password: TEST_PASSWORD })
         if (!reg.success)
-          return
+          throw new Error(`Expected reg to succeed, got ${reg.error.code}`)
         await iam.authz.assignRole(reg.data.user.id, roleA.data.id)
         await iam.authz.assignRole(reg.data.user.id, roleB.data.id)
 

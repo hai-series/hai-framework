@@ -136,6 +136,7 @@ describe('vecdb.vector CRUD', () => {
       expect(result.success).toBe(true)
 
       const count = await vecdb.vector.count(COLLECTION)
+      expect(count.success).toBe(true)
       if (count.success) {
         expect(count.data).toBe(1)
       }
@@ -157,6 +158,7 @@ describe('vecdb.vector CRUD', () => {
 
       // 数量不变（仍为 1）
       const count = await vecdb.vector.count(COLLECTION)
+      expect(count.success).toBe(true)
       if (count.success) {
         expect(count.data).toBe(1)
       }
@@ -182,6 +184,7 @@ describe('vecdb.vector CRUD', () => {
       expect(result.success).toBe(true)
 
       const count = await vecdb.vector.count(COLLECTION)
+      expect(count.success).toBe(true)
       if (count.success) {
         expect(count.data).toBe(1)
       }
@@ -232,6 +235,7 @@ describe('vecdb.vector CRUD', () => {
       expect(result.success).toBe(true)
 
       const count = await vecdb.vector.count(COLLECTION)
+      expect(count.success).toBe(true)
       if (count.success) {
         expect(count.data).toBe(20)
       }

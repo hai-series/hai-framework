@@ -332,7 +332,7 @@ describe('iam.authz', () => {
       it('assignPermissionToRole 角色不存在应返回 ROLE_NOT_FOUND', async () => {
         const perm = await getIam().authz.createPermission({ code: 'rp:noexist_role', name: '测试' })
         if (!perm.success)
-          return
+          throw new Error(`Expected perm to succeed, got ${perm.error.code}`)
 
         const result = await getIam().authz.assignPermissionToRole('bad-role-id', perm.data.id)
         expect(result.success).toBe(false)
@@ -344,7 +344,7 @@ describe('iam.authz', () => {
       it('assignPermissionToRole 权限不存在应返回 PERMISSION_NOT_FOUND', async () => {
         const role = await getIam().authz.createRole({ code: 'rp_no_perm', name: '无权限角色' })
         if (!role.success)
-          return
+          throw new Error(`Expected role to succeed, got ${role.error.code}`)
 
         const result = await getIam().authz.assignPermissionToRole(role.data.id, 'bad-perm-id')
         expect(result.success).toBe(false)
@@ -375,7 +375,7 @@ describe('iam.authz', () => {
       it('removePermissionFromRole 权限不存在应返回 PERMISSION_NOT_FOUND', async () => {
         const role = await getIam().authz.createRole({ code: 'rp_remove_bad_perm', name: '测试角色' })
         if (!role.success)
-          return
+          throw new Error(`Expected role to succeed, got ${role.error.code}`)
 
         const result = await getIam().authz.removePermissionFromRole(role.data.id, 'nonexistent-perm-id')
         expect(result.success).toBe(false)
@@ -397,7 +397,7 @@ describe('iam.authz', () => {
       it('removePermissionFromRole 角色不存在应返回 ROLE_NOT_FOUND', async () => {
         const perm = await getIam().authz.createPermission({ code: 'rp:remove_bad_role', name: '测试权限' })
         if (!perm.success)
-          return
+          throw new Error(`Expected perm to succeed, got ${perm.error.code}`)
 
         const result = await getIam().authz.removePermissionFromRole('nonexistent-role-id', perm.data.id)
         expect(result.success).toBe(false)
@@ -501,7 +501,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         const result = await getIam().authz.assignRole(regResult.data.user.id, 'bad-role')
         expect(result.success).toBe(false)
@@ -558,7 +558,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         expect((await getIam().authz.syncRoles(regResult.data.user.id, [])).success).toBe(true)
 
@@ -588,7 +588,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         expect((await getIam().authz.syncRoles(regResult.data.user.id, [])).success).toBe(true)
 
@@ -631,7 +631,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
@@ -648,14 +648,14 @@ describe('iam.authz', () => {
       it('不拥有权限时应返回 false', async () => {
         const role = await getIam().authz.createRole({ code: 'no_perm_role', name: '无权限角色' })
         if (!role.success)
-          return
+          throw new Error(`Expected role to succeed, got ${role.error.code}`)
 
         const regResult = await getIam().user.register({
           username: 'authz_no_perm_user',
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
@@ -675,7 +675,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().authz.assignRole(regResult.data.user.id, superAdminRoleId)
 
@@ -702,7 +702,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
@@ -738,7 +738,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
         await getIam().authz.checkPermission(
           regResult.data.user.id,
@@ -768,7 +768,7 @@ describe('iam.authz', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
         // 首次检查填充缓存

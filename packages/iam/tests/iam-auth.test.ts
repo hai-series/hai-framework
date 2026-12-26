@@ -182,7 +182,7 @@ describe('iam.auth', () => {
           password: TEST_PASSWORD,
         })
         if (!loginResult.success)
-          return
+          throw new Error(`Expected loginResult to succeed, got ${loginResult.error.code}`)
 
         const result = await getIam().auth.verifyToken(loginResult.data.tokens.accessToken)
         expect(result.success).toBe(true)

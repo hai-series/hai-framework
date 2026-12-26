@@ -51,7 +51,7 @@ describe('ai.persona', () => {
     const persona = ai.persona
     const saved = await persona.save({ id: 'xiaoq', systemPrompt: '经济学家' })
     if (!saved.success)
-      return
+      throw new Error(`Expected saved to succeed, got ${saved.error.code}`)
 
     const updated = await persona.update('xiaoq', {
       traits: ['数据驱动'],

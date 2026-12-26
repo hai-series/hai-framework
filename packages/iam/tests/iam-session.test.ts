@@ -99,7 +99,7 @@ describe('iam.session', () => {
           roles: ['admin'],
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         const result = await getIam().session.verifyToken(createResult.data.accessToken)
         expect(result.success).toBe(true)
@@ -135,7 +135,7 @@ describe('iam.session', () => {
           userId: 'session-update-user',
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         const updateResult = await getIam().session.update(
           createResult.data.accessToken,
@@ -178,7 +178,7 @@ describe('iam.session', () => {
           userId: 'session-del-user',
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         const delResult = await getIam().session.delete(createResult.data.accessToken)
         expect(delResult.success).toBe(true)
@@ -297,7 +297,7 @@ describe('iam.session', () => {
           userId: 'sliding-user',
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         const originalLastActive = createResult.data.lastActiveAt.getTime()
 
@@ -325,7 +325,7 @@ describe('iam.session', () => {
           maxAge: 1,
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         // access 到期由持久记录判定；真实 Redis TTL 另有集成回归。
         vi.useFakeTimers({
@@ -346,7 +346,7 @@ describe('iam.session', () => {
           maxAge: 1,
         })
         if (!createResult.success)
-          return
+          throw new Error(`Expected createResult to succeed, got ${createResult.error.code}`)
 
         vi.useFakeTimers({
           toFake: ['Date'],
@@ -416,14 +416,14 @@ describe('iam.session', () => {
       it('登录创建的会话应包含用户角色', async () => {
         const role = await getIam().authz.createRole({ code: 'session_role', name: '会话角色' })
         if (!role.success)
-          return
+          throw new Error(`Expected role to succeed, got ${role.error.code}`)
 
         const regResult = await getIam().user.register({
           username: 'session_role_user',
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
@@ -448,18 +448,18 @@ describe('iam.session', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         const loginResult = await getIam().auth.login({
           identifier: 'session_sync_user',
           password: TEST_PASSWORD,
         })
         if (!loginResult.success)
-          return
+          throw new Error(`Expected loginResult to succeed, got ${loginResult.error.code}`)
 
         const role = await getIam().authz.createRole({ code: 'sync_new_role', name: '同步角色' })
         if (!role.success)
-          return
+          throw new Error(`Expected role to succeed, got ${role.error.code}`)
         await getIam().authz.assignRole(regResult.data.user.id, role.data.id)
 
         const session = await getIam().auth.verifyToken(loginResult.data.tokens.accessToken)

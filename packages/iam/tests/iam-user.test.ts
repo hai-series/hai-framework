@@ -507,7 +507,7 @@ describe('iam.user', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         const result = await getIam().user.updateUser(regResult.data.user.id, {})
         expect(result.success).toBe(true)
@@ -522,7 +522,7 @@ describe('iam.user', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         const result = await getIam().user.updateUser(regResult.data.user.id, {
           displayName: '多字段更新',
@@ -570,7 +570,7 @@ describe('iam.user', () => {
           password: TEST_PASSWORD,
         })
         if (!regResult.success)
-          return
+          throw new Error(`Expected regResult to succeed, got ${regResult.error.code}`)
 
         await getIam().user.changePassword(
           regResult.data.user.id,

@@ -169,6 +169,7 @@ describe('rerank operations', () => {
 
       const callBody = JSON.parse(mockFetch.mock.calls[0][1].body)
       expect(callBody.return_documents).toBe(true)
+      expect(result.success).toBe(true)
       if (result.success) {
         expect(result.data.results[0].document).toBe('文档 A')
       }
@@ -338,6 +339,7 @@ describe('rerank operations', () => {
 
       const callBody = JSON.parse(mockFetch.mock.calls[0][1].body)
       expect(callBody.model).toBe('rerank-multilingual-v3.0')
+      expect(result.success).toBe(true)
       if (result.success) {
         expect(result.data.model).toBe('rerank-multilingual-v3.0')
       }
