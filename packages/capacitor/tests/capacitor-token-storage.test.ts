@@ -188,10 +188,14 @@ describe('capacitor.createTokenStorage', () => {
         expiresIn: 3600,
         tokenType: 'Bearer',
       })).rejects.toThrow('refresh write failed')
-      expect(secureStore.get('hai_access_token')).toBe('partial-access')
+      expect(SecureStorage.setItem).toHaveBeenCalledWith('hai_access_token', 'partial-access')
+      expect(secureStore.has('hai_access_token')).toBe(false)
+      expect(secureStore.has('hai_refresh_token')).toBe(false)
       expect(await storage.getAccessToken()).toBeNull()
       expect(await storage.getRefreshToken()).toBeNull()
 
+      // 写失败已触发清理。另模拟原生存储残留，验证删除失败后仍不会读出残留凭据。
+      secureStore.set('hai_access_token', 'partial-access')
       vi.mocked(SecureStorage.removeItem).mockRejectedValue(new Error('native remove failed'))
       await expect(client.auth.clear()).rejects.toThrow()
       expect(secureStore.get('hai_access_token')).toBe('partial-access')

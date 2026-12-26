@@ -169,7 +169,10 @@ describe('website静态构建边界', () => {
     const layout = await readFile(path.join(project, 'src/routes/+layout.svelte'), 'utf8')
     expect(layout).toMatch(/import \{[^}]*ToastContainer[^}]*\} from '@h-ai\/ui'/)
     const contact = await readFile(path.join(project, 'src/routes/contact/+page.svelte'), 'utf8')
-    expect(contact).toContain('notifyWarning(')
+    expect(contact).toContain('role=\'status\'')
+    expect(contact).toContain('m.page_contact_unavailable()')
+    expect(contact).toContain('resolve(\'services\')')
+    expect(contact).not.toContain('<form')
     expect(contact).not.toContain('notifySuccess(')
   })
 
