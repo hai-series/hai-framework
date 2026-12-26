@@ -311,7 +311,7 @@
           <FormField for='provider-identity' label={m.provider_subject()}>
             <Select id='provider-identity' bind:value={fields.identityAttribute} placeholder='entryUUID' options={['entryUUID', 'objectGUID'].map(value => ({ value, label: value }))} />
           </FormField>
-          <label class='flex items-center gap-2 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:checked={useTls} />StartTLS</label>
+          <label class='flex items-center gap-2 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:checked={useTls} /> <code>StartTLS</code></label>
         {:else}
           <FormField for='provider-auth' label={m.provider_auth()}><Select id='provider-auth' placeholder='client_secret_basic' bind:value={fields.clientAuth} options={['basic', 'post'].map(value => ({ value, label: `client_secret_${value}` }))} /></FormField>
         {/if}

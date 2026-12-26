@@ -9,6 +9,8 @@ test('弹窗中的提示可通过键盘关闭并恢复操作焦点', async ({ pa
   const trigger = dialog.getByRole('button', { name: '成功 Toast', exact: true })
   await trigger.click()
   const notification = page.locator('.hai-toast-item')
+  await expect(notification).toHaveCount(1)
+  await expect(page.locator('.hai-toast-position')).toHaveAttribute('data-position', 'bottom-right')
   await page.keyboard.press('F8')
   await expect(notification.getByRole('button', { name: '关闭', exact: true })).toBeFocused()
   await page.screenshot({

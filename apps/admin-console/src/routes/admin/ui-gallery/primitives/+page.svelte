@@ -42,14 +42,14 @@
   ]
 
   // === 示例源码 ===
-  const codeButton = `<Button variant='primary'>primary</Button>
-<Button variant='secondary'>secondary</Button>
-<Button variant='success'>success</Button>
-<Button variant='ghost'>ghost</Button>
+  const codeButton = `<Button variant='primary'><code>primary</code></Button>
+<Button variant='secondary'><code>secondary</code></Button>
+<Button variant='success'><code>success</code></Button>
+<Button variant='ghost'><code>ghost</code></Button>
 
 <!-- 轮廓 / 尺寸 / 状态 -->
 <Button variant='primary' outline>outline</Button>
-<Button variant='primary' size='lg'>lg</Button>
+<Button variant='primary' size='lg'><code>lg</code></Button>
 <Button variant='primary' loading>加载中</Button>
 <Button variant='primary' disabled>禁用</Button>`
 
@@ -139,26 +139,26 @@
         <div>
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_variants()}</p>
           <div class='flex flex-wrap items-center gap-3'>
-            <Button variant='primary' onclick={() => ui.toast.success('primary')}>primary</Button>
-            <Button variant='secondary'>secondary</Button>
-            <Button variant='info'>info</Button>
-            <Button variant='success'>success</Button>
-            <Button variant='warning'>warning</Button>
-            <Button variant='error'>error</Button>
-            <Button variant='ghost'>ghost</Button>
-            <Button variant='link'>link</Button>
-            <Button>default</Button>
+            <Button variant='primary' onclick={() => ui.toast.success(m.common_success())}><code>primary</code></Button>
+            <Button variant='secondary'><code>secondary</code></Button>
+            <Button variant='info'><code>info</code></Button>
+            <Button variant='success'><code>success</code></Button>
+            <Button variant='warning'><code>warning</code></Button>
+            <Button variant='error'><code>error</code></Button>
+            <Button variant='ghost'><code>ghost</code></Button>
+            <Button variant='link'><code>link</code></Button>
+            <Button><code>default</code></Button>
           </div>
         </div>
         <div>
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_outline_style_outline()}</p>
           <div class='flex flex-wrap items-center gap-3'>
-            <Button variant='primary' outline>primary</Button>
-            <Button variant='secondary' outline>secondary</Button>
-            <Button variant='success' outline>success</Button>
-            <Button variant='warning' outline>warning</Button>
-            <Button variant='error' outline>error</Button>
-            <Button variant='info' outline>info</Button>
+            <Button variant='primary' outline><code>primary</code></Button>
+            <Button variant='secondary' outline><code>secondary</code></Button>
+            <Button variant='success' outline><code>success</code></Button>
+            <Button variant='warning' outline><code>warning</code></Button>
+            <Button variant='error' outline><code>error</code></Button>
+            <Button variant='info' outline><code>info</code></Button>
           </div>
         </div>
         <div>
@@ -339,15 +339,15 @@
     <DemoCard title={m.gallery_demo_select_sizes_and_states()} description={m.gallery_demo_xs_sm_lg_and_error_states()} code={codeSelectSize}>
       <div class='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-xs'>xs</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-xs'><code>xs</code></label>
           <Select id='g-sel-xs' options={selectOpts} placeholder={m.gallery_demo_extra_small()} size='xs' />
         </div>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-sm'>sm</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-sm'><code>sm</code></label>
           <Select id='g-sel-sm' options={selectOpts} placeholder={m.gallery_demo_small()} size='sm' />
         </div>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-lg'>lg</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-lg'><code>lg</code></label>
           <Select id='g-sel-lg' options={selectOpts} placeholder={m.gallery_demo_large()} size='lg' />
         </div>
         <div>
@@ -365,15 +365,15 @@
     <DemoCard title='Select clearable & filterable' description={m.gallery_demo_clearable_and_searchable_select()} code={codeSelectClearFilter}>
       <div class='grid grid-cols-1 md:grid-cols-3 gap-4'>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-clear'>clearable</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-clear'><code>clearable</code></label>
           <Select id='g-sel-clear' bind:value={selectClearVal} options={selectOpts} placeholder={m.gallery_demo_clearable()} clearable />
         </div>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-filter'>filterable</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-filter'><code>filterable</code></label>
           <Select id='g-sel-filter' bind:value={selectFilterVal} options={selectOpts} placeholder={m.gallery_demo_searchable()} filterable />
         </div>
         <div>
-          <label class='text-sm font-medium mb-1 block' for='g-sel-both'>clearable + filterable</label>
+          <label class='text-sm font-medium mb-1 block' for='g-sel-both'><code>clearable + filterable</code></label>
           <Select id='g-sel-both' bind:value={selectBothVal} options={selectOpts} placeholder={m.gallery_demo_clearable_and_searchable()} clearable filterable />
         </div>
       </div>

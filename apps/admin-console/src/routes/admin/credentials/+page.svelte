@@ -89,12 +89,12 @@
       label: m.credential_purpose(),
     },
     {
-      key: 'status',
+      key: 'enabled',
       width: 'clamp(6rem, 9%, 9rem)',
       label: m.user_status(),
     },
     {
-      key: 'authorization',
+      key: 'authorized',
       width: 'clamp(6rem, 11%, 10rem)',
       label: m.credential_authorization(),
     },
@@ -329,12 +329,12 @@
         {item.purpose}
       {:else if key === 'target'}
         <span class='block truncate' title={item.target}>{item.target}</span>
-      {:else if key === 'status'}
+      {:else if key === 'enabled'}
         <span class='inline-flex items-center gap-1.5'><span class='size-1.5 rounded-full {item.enabled ? 'bg-success' : 'bg-base-content/35'}'></span>
           {item.enabled
             ? m.user_enabled()
             : m.user_disabled()}</span>
-      {:else if key === 'authorization'}
+      {:else if key === 'authorized'}
         {item.authorized
           ? m.credential_allowed()
           : m.credential_pending()}

@@ -730,6 +730,7 @@
       <div class='space-y-6'>
         <div>
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_with_row_actions()}</p>
+          <!-- hai-allow CRUD001 -- 组件图库展示 DataTable 的独立行操作、空态及加载 API -->
           <DataTable
             data={tableData}
             preferencesKey='gallery.people'
@@ -760,6 +761,7 @@
         </div>
         <div>
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_empty_state()}</p>
+          <!-- hai-allow CRUD001 -- 组件图库展示 DataTable 的独立行操作、空态及加载 API -->
           <DataTable
             data={[]}
             columns={[
@@ -777,6 +779,7 @@
         </div>
         <div>
           <p class='text-sm font-medium mb-2'>{m.gallery_demo_loading()}</p>
+          <!-- hai-allow CRUD001 -- 组件图库展示 DataTable 的独立行操作、空态及加载 API -->
           <DataTable
             data={[]}
             columns={[

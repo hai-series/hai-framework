@@ -1,4 +1,4 @@
-/** 存量 JPEG 兼容两种后缀，新上传统一生成 .jpg。 */
+/** 头像格式与对象键后缀一一对应。 */
 export const avatarExtensions = new Map([
   ['image/png', '.png'],
   ['image/jpeg', '.jpg'],

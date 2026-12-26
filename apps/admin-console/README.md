@@ -15,7 +15,7 @@
 ### 后台能力
 
 - 管理用户时，资料、角色和可选的新密码同时保存。初始账号只在对应角色存在时创建，已有同名账号不会自动获得新权限。
-- 个人资料支持 JPG、PNG、WebP、GIF 头像，最大 2 MB。上传成功即绑定账号，本地存储保留旧 GIF 地址。保存失败时先回查引用，读取失败则保留文件待核实。
+- 个人资料支持 JPG、PNG、WebP、GIF 头像，最大 2 MB。上传成功即绑定账号。JPEG 使用 `.jpg` 存储键，其他格式分别使用 `.png`、`.webp` 和 `.gif`。保存失败时先回查引用，读取失败则保留文件待核实。
 
 - 🎨 **现代化 UI** — Svelte 5 Runes + TailwindCSS v4 + DaisyUI，主题切换
 - 🔒 **API 传输加密** — 浏览器与 `/api/*` 默认通过 `@h-ai/crypto` 做密钥协商与请求/响应加解密
@@ -211,7 +211,7 @@ HAI_ADMIN_DEFAULT_PASSWORD=<change-me-to-a-strong-local-password>
 1. 在 `src/routes/admin/` 下创建目录和 `+page.svelte`
 2. 页面可直接使用 @h-ai/ui 组件（自动导入）
 3. 如需服务端数据，添加 `+page.server.ts` 配合 load 函数
-4. 在 Sidebar 导航配置中添加菜单项
+4. 在 `src/routes/admin/+layout.svelte` 的 `allMenuItems` 中声明一级分组、子页、权限与三语标题。核对直达链接、首个有权访问的页面和手机抽屉。
 5. 在 `messages/` 下的中英日三个语言文件中添加相关翻译 key
 
 #### 添加新 API 端点

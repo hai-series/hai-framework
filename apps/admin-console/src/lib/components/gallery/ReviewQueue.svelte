@@ -250,6 +250,7 @@
       {/snippet}
     </MasterDetail>
   {:else}
+    <!-- hai-allow CRUD001 -- 同一组示例数据切换 MasterDetail、选择队列和卡片，需展示 DataTable 的独立选择能力 -->
     <DataTable data={visible} class={compact ? '[&_td>div]:max-w-full!' : ''} keyField='id' selection='multiple' bind:selectedKeys={selected}
                isRowSelectable={row => row.status !== 'archived'}
                {sortKey} {sortDir} onsort={(key, dir) => {

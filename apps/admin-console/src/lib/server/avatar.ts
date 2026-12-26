@@ -4,9 +4,9 @@ import { avatarExtensions } from '#lib/avatar.js'
 
 export function isAvatarKey(key: string): boolean {
   const extension = /^avatars\/[\w-]+\/[\w-]+(\.[a-z]+)$/.exec(key)?.[1]
-  return !!extension && (extension === '.jpeg' || [
+  return !!extension && [
     ...avatarExtensions.values(),
-  ].includes(extension))
+  ].includes(extension)
 }
 
 /** 校验声明的格式与文件头、尺寸或结尾，禁止把任意文本作为图片上传。 */

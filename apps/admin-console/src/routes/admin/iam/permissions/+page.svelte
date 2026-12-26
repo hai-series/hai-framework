@@ -165,6 +165,7 @@
   {/snippet}
 </CrudPage>
 
+<!-- hai-allow CRUD003 -- 敏感操作绑定使用独立 SensitiveOperationsForm，非普通资源编辑 -->
 <Modal open={!!editing} title={m.security_sensitive_operations()} onclose={() => { editing = null }}>
   {#if editing}
     {#key editing.id}

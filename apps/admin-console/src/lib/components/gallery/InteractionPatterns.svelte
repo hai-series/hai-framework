@@ -94,6 +94,7 @@
         </Empty>
       {:else}
         {#if viewMode === 'table' || viewState !== 'ready' || !visible.length}
+          <!-- hai-allow CRUD001 -- 这里演示 TableToolbar 与 DataTable 的独立组合，操作反馈可单独触发 -->
           <DataTable keyField='id' columns={[
             {
               key: 'name',

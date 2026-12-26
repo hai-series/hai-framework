@@ -108,22 +108,22 @@
   title='确认删除'
   message='确定要永久删除此项目吗？此操作不可恢复。'
   variant='error'
-  onconfirm={async () => { ui.toast.success('已永久删除'); open = false }}
+  onconfirm={async () => { ui.toast.success(m.gallery_demo_permanently_deleted()); open = false }}
   oncancel={() => open = false}
 />`
 
-  const codeToast = `<Button variant='info' onclick={() => ui.toast.info('这是一条信息通知')}>信息</Button>
-<Button variant='success' onclick={() => ui.toast.success('操作成功完成！')}>成功</Button>
-<Button variant='warning' onclick={() => ui.toast.warning('请注意检查配置项')}>警告</Button>
-<Button variant='error' onclick={() => ui.toast.error('操作失败，请稍后重试')}>错误</Button>
+  const codeToast = `<Button variant='info' onclick={() => ui.toast.info(m.gallery_toast_type_info())}>信息</Button>
+<Button variant='success' onclick={() => ui.toast.success(m.gallery_toast_type_success())}>成功</Button>
+<Button variant='warning' onclick={() => ui.toast.warning(m.gallery_toast_type_warning())}>警告</Button>
+<Button variant='error' onclick={() => ui.toast.error(m.gallery_toast_type_error())}>错误</Button>
 
 <!-- 自定义持续时间（毫秒） -->
-<Button onclick={() => ui.toast.info('1 秒后消失', 1000)}>1 秒</Button>`
+<Button onclick={() => ui.toast.info(m.gallery_toast_type_info(), 1000)}>1 秒</Button>`
 
   const codeToastModal = `<!-- ToastContainer 使用 Popover API 进入 top-layer，
      可稳定叠加在 Modal（原生 dialog）之上，不被遮挡。 -->
 <Modal {open} title='在弹窗中触发 Toast' onclose={() => open = false}>
-  <Button variant='success' onclick={() => ui.toast.success('Toast 显示在弹窗之上！')}>
+  <Button variant='success' onclick={() => ui.toast.success(m.common_success())}>
     触发成功 Toast
   </Button>
 </Modal>`
@@ -391,6 +391,7 @@ await ui.messageBox.alert('这是一条提示信息')
     <DemoCard title={m.gallery_toast_positions_title()} description={m.gallery_toast_positions_description()} code={codeMessage}>
       <div class='flex flex-wrap gap-3'>
         {#each toastPositions as position (position.value)}
+          <!-- hai-allow UI002 -- 组件图库在此按用户选择演示 Toast 全部位置，普通调用继承根位置 -->
           <Button outline data-testid={`toast-position-${position.value}`} onclick={() => ui.toast.add({ message: position.label, position: position.value })}>{position.label}</Button>
         {/each}
         <Button variant='primary' data-testid='toast-queue' onclick={showToastQueue}>{m.gallery_toast_queue()}</Button>
