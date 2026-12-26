@@ -260,20 +260,15 @@ async function ensureInitialSystemAdmin(): Promise<void> {
       },
     })
   }
-  const registered = requireInitialized(await iam.user.createUser({
-    username: 'admin',
-    password,
-    displayName: serverM('admin'),
-  }), 'iam-bootstrap')
   const adminRole = requireInitialized(await iam.authz.getRoleByCode('admin'), 'iam-role')
   if (!adminRole)
     throw new Error('Administrator role is missing')
-  const assigned = await iam.authz.syncRoles(registered.user.id, [adminRole.id])
-  if (!assigned.success) {
-    const removed = await iam.user.deleteUser(registered.user.id)
-    if (!removed.success)
-      core.logger.error('Failed to clean up administrator bootstrap', { error: removed.error.code })
-    requireInitialized(assigned, 'iam-bootstrap-role')
-  }
+  requireInitialized(await iam.user.createUser({
+    username: 'admin',
+    password,
+    displayName: serverM('admin'),
+  }, {
+    roleIds: [adminRole.id],
+  }), 'iam-bootstrap')
   core.logger.info('Initial administrator created', { username: 'admin', passwordSource: 'HAI_ADMIN_DEFAULT_PASSWORD' })
 }

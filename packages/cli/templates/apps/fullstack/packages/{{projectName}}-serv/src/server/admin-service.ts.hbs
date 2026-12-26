@@ -11,6 +11,8 @@ import { storage } from '@h-ai/storage'
 import { SUPPORTED_LOCALES } from '{{fullstack.contractPackageName}}'
 import { serverM } from './messages.js'
 
+export const policyPermission = 'app.roles.manage'
+
 const ROLE_CODES = new Set<AdminRoleCode>([
   'admin',
   'audit_admin',
@@ -68,8 +70,8 @@ export async function withAdminMutation<T>(context: ServContext, operation: stri
     const actor = await getAdminUser(context.session?.userId ?? '')
     if (!actor.success)
       return actor
-    const permitted = await iam.authz.checkPermission(actor.data.id, operation.startsWith('iam.roles.')
-      ? 'app.roles.manage'
+    const permitted = await iam.authz.checkPermission(actor.data.id, operation.startsWith('iam.roles.') || operation === 'iam.permissions.sensitiveOperations'
+      ? policyPermission
       : 'app.users.manage')
     if (!permitted.success)
       return permitted
@@ -277,9 +279,16 @@ export async function uploadAvatar(userId: string, input: AvatarUpload, context:
   const avatarUrl = `${apiPrefix}/assets/${key}`
   const updated = await iam.user.updateUser(userId, { avatarUrl })
   if (!updated.success) {
-    const cleaned = await storage.file.delete(key)
-    if (!cleaned.success)
-      core.logger.warn('Failed to clean up rejected avatar', { error: cleaned.error.code })
+    // 提交结果不明时先回读引用，无法核实时保留新文件。
+    const latest = await iam.user.getUser(userId)
+    if (latest.success && latest.data?.avatarUrl !== avatarUrl) {
+      const cleaned = await storage.file.delete(key)
+      if (!cleaned.success)
+        core.logger.warn('Failed to clean up rejected avatar', { error: cleaned.error.code })
+    }
+    else if (!latest.success) {
+      core.logger.warn('Avatar cleanup deferred after read failure', { error: latest.error.code })
+    }
     return updated
   }
   // 更新成功后删除旧头像；只清理此用户且符合服务端生成规则的资源。

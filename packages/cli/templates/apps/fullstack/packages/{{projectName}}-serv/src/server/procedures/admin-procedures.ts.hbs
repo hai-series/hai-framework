@@ -9,6 +9,7 @@ import {
   getAdminRoles,
   inviteAdminUser,
   isRoleCode,
+  policyPermission,
   recordAudit,
   toAdminUser,
   updateAdminUser,
@@ -38,7 +39,7 @@ export function createAdminProcedures() {
           })),
         })
       : result
-  }).route('permissions.update').permission('app.roles.manage').handle(({ input, context }) => withAdminMutation(context, 'iam.permissions.sensitiveOperations', async () => {
+  }).route('permissions.update').permission(policyPermission).handle(({ input, context }) => withAdminMutation(context, 'iam.permissions.sensitiveOperations', async () => {
     const result = await iam.authz.setPermissionSensitiveOperations(input.id, input.sensitiveOperations)
     return result.success
       ? core.ok({ saved: true as const })

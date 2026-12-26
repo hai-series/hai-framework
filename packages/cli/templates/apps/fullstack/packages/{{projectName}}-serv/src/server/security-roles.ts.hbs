@@ -80,23 +80,19 @@ export async function bootstrapDutyAccount(username: 'audit_admin' | 'config_adm
   const password = providedPassword?.trim()
   if (!password)
     return core.ok(undefined)
-  const created = await iam.user.createUser({ username, password })
-  if (!created.success) {
-    return created.error.code === HaiIamError.USER_ALREADY_EXISTS.code
-      ? core.ok(undefined)
-      : created
-  }
   const role = await iam.authz.getRoleByCode(username)
   if (!role.success || !role.data) {
     return role.success
       ? core.err(HaiCommonError.INTERNAL_ERROR)
       : role
   }
-  const assigned = await iam.authz.syncRoles(created.data.user.id, [role.data.id])
-  if (!assigned.success) {
-    const removed = await iam.user.deleteUser(created.data.user.id)
-    if (!removed.success)
-      core.logger.error('Failed to roll back duty account bootstrap', { userId: created.data.user.id, errorCode: removed.error.code })
+  const created = await iam.user.createUser({ username, password }, {
+    roleIds: [role.data.id],
+  })
+  if (!created.success) {
+    return created.error.code === HaiIamError.USER_ALREADY_EXISTS.code
+      ? core.ok(undefined)
+      : created
   }
-  return assigned
+  return core.ok(undefined)
 }

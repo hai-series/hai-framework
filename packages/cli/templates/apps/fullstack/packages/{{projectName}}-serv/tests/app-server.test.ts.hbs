@@ -11,6 +11,7 @@ import { core, HaiCommonError } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { iam } from '@h-ai/iam'
 import { ServConfigSchema } from '@h-ai/serv'
+import { storage } from '@h-ai/storage'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createServerApp } from '../src/app-server.js'
 import { closeModules, initializeModules } from '../src/server/runtime.js'
@@ -377,6 +378,58 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
     expect(anonymous.success).toBe(false)
     if (!anonymous.success)
       expect(anonymous.error.httpStatus).toBe(401)
+  })
+
+  it.each([
+    { roles: true, users: false },
+    { roles: false, users: true },
+    { roles: true, users: true },
+    { roles: false, users: false },
+  ])('uses role management permission for policy updates with %o', async ({ roles, users }) => {
+    const check = vi.spyOn(iam.authz, 'checkPermission').mockImplementation(async (_id, code) => core.ok(code === 'app.roles.manage'
+      ? roles
+      : users))
+    const update = vi.spyOn(iam.authz, 'setPermissionSensitiveOperations').mockResolvedValueOnce(core.ok(undefined))
+    try {
+      const input = {
+        id: core.id.uuid(),
+        sensitiveOperations: [],
+      }
+      expect((await call('/admin/permissions/update', input, adminToken)).success).toBe(roles)
+      expect(check).toHaveBeenCalledWith(adminId, 'app.roles.manage')
+      expect(update).toHaveBeenCalledTimes(Number(roles))
+    }
+    finally {
+      update.mockRestore()
+      check.mockRestore()
+    }
+  })
+
+  it.each(['rollback', 'committed', 'unavailable'])('checks avatar references after an uncertain update: %s', async (scenario) => {
+    const save = iam.user.updateUser
+    const update = vi.spyOn(iam.user, 'updateUser')
+    const read = vi.spyOn(iam.user, 'getUser')
+    const remove = vi.spyOn(storage.file, 'delete')
+    try {
+      update.mockImplementationOnce(async (id, patch) => {
+        if (scenario === 'committed')
+          expect((await save(id, patch)).success).toBe(true)
+        if (scenario === 'unavailable')
+          read.mockResolvedValueOnce(core.err(HaiCommonError.INTERNAL_ERROR))
+        return core.err(HaiCommonError.INTERNAL_ERROR)
+      })
+      const result = await call('/profile/avatar', { contentType: 'image/png', base64: PNG }, userToken)
+      expect(result.success).toBe(false)
+      expect(update).toHaveBeenCalledOnce()
+      expect(remove).toHaveBeenCalledTimes(scenario === 'rollback'
+        ? 1
+        : 0)
+    }
+    finally {
+      remove.mockRestore()
+      read.mockRestore()
+      update.mockRestore()
+    }
   })
 
   it('serves only uploaded avatar resources and restricts profile fields', async () => {
