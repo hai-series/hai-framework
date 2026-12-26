@@ -189,11 +189,11 @@
       </Drawer>
     </div>
   {/if}
-  <SplitPane bind:width={() => collapsed ? 68 : primaryWidth, resize} minFirst={collapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
+  <SplitPane handlePosition='hidden' bind:width={() => collapsed ? 68 : primaryWidth, resize} minFirst={collapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
     {#snippet first()}
       {#if wide.current}{@render navigation()}{/if}
     {/snippet}
-    <SplitPane first={wide.current && (inIdentity || inSettings)
+    <SplitPane handlePosition='hidden' first={wide.current && (inIdentity || inSettings)
               ? secondary
               : undefined} width={176} minFirst={144} minSecond={480} breakpoint={0} class='flex-1'>
     <WorkspaceLayout title={title ?? store.info?.name ?? ''} class={inSettings ? 'bg-base-100' : ''} data-guide='admin-content'>

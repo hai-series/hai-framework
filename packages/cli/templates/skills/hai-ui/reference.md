@@ -732,7 +732,7 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 | 任务 | 组合与扩展点 |
 | --- | --- |
 | 登录、注册、找回与重置密码 | `AuthPanel` 使用现有 config 和 actions。自定义外壳用 `AuthShell` 包裹 embedded 面板，按需替换 brand、children、footer。 |
-| 后台与多栏工作区 | [后台布局](https://framework.hai-infra.com/ui/layouts/#admin)用两层 `SplitPane` 依次放一级菜单、二级菜单和 `WorkspaceLayout`。没有可访问的子项时省略内层 `first`。窄屏将两级导航放入同一 `Drawer`。leading、actions、footer 可省略。 |
+| 后台与多栏工作区 | [后台布局](https://framework.hai-infra.com/ui/layouts/#admin)用两层 `SplitPane` 依次放一级菜单、二级菜单和 `WorkspaceLayout`。已有菜单收起按钮时，两层均设为 `handlePosition="hidden"`，保留调宽功能。没有可访问的子项时省略内层 `first`。窄屏将两级导航放入同一 `Drawer`。leading、actions、footer 可省略。 |
 | 分区设置 | `SettingsLayout` 使用 sections、active、onselect 或替换 navigation，表单放 children，操作放 headerActions。 |
 | 手机 App | `PageLayout mobile` 配合移动样式、AppBar、SafeArea 和 BottomNav。详情页提供返回入口，按路由省略底栏。 |
 | 列表详情 | `MasterDetail` 替换 list、detail 和 empty，通过 bind:active 切换窄屏视图。 |

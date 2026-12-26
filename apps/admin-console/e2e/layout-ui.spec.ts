@@ -85,6 +85,13 @@ test('两级导航跟随内容页，切换资料与密码时保留草稿，手�
   await expect(password).toBeHidden()
   await expect(secondary.locator('[aria-current=page]')).toHaveAttribute('href', '/admin/profile')
 
+  const dividers = page.getByRole('separator', { name: /.+/ })
+  await expect(dividers).toHaveCount(2)
+  await expect(dividers.locator('..').getByRole('button')).toHaveCount(0)
+  await primary.getByRole('button', { name: '收起菜单' }).click()
+  await expect(secondary).toBeVisible()
+  await primary.getByRole('button', { name: '展开菜单' }).click()
+  await expect(primary.getByRole('button', { name: '收起菜单' })).toBeVisible()
   await expectFullWidth(profile)
   const columns = await Promise.all([primary, secondary, profile].map(item => item.boundingBox()))
   expect(columns[0]!.x + columns[0]!.width).toBeLessThanOrEqual(columns[1]!.x)

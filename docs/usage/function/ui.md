@@ -2106,7 +2106,7 @@ import { ui } from '@h-ai/ui'
 
 <a id="admin-layout"></a>
 
-[打开后台布局示例](https://framework.hai-infra.com/ui/layouts/#admin)。在宽屏选择“设置”，从左到右分别是一级菜单、二级菜单和占满剩余宽度的内容页。切到“团队成员”后收起第二栏，在 `CrudPage` 里搜索成员。手机上用 `Drawer` 切换两级菜单。
+[打开后台布局示例](https://framework.hai-infra.com/ui/layouts/#admin)。在宽屏选择“设置”，从左到右分别是一级菜单、二级菜单和占满剩余宽度的内容页。两条分隔线只用于调宽，不显示折叠箭头。切到“团队成员”后收起第二栏，在 `CrudPage` 里搜索成员。手机上用 `Drawer` 切换两级菜单。
 
 在 CLI 生成的 `admin` 应用中，打开 `/admin/settings?section=language` 进入语言设置。`fullstack` 的身份管理仅列出有权限的用户或角色页。个人设置从 `#/settings` 进入资料页，通过 `#/settings?section=preferences` 或 `#/settings?section=password` 切换偏好和密码，切换时保留未提交的输入。
 

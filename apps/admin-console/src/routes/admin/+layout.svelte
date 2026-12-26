@@ -427,12 +427,12 @@
     </div>
   {/if}
   <!-- 侧边栏 -->
-  <SplitPane bind:width={() => sidebarCollapsed ? 68 : sidebarWidth, resizeSidebar} minFirst={sidebarCollapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
+  <SplitPane handlePosition='hidden' bind:width={() => sidebarCollapsed ? 68 : sidebarWidth, resizeSidebar} minFirst={sidebarCollapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
     {#snippet first()}
       {#if desktop.current}{@render navigation()}{/if}
     {/snippet}
 
-    <SplitPane first={desktop.current && activeGroup
+    <SplitPane handlePosition='hidden' first={desktop.current && activeGroup
       ? secondary
       : undefined} width={176} minFirst={144} minSecond={480} breakpoint={0} class='flex-1'>
       <WorkspaceLayout title={pageTitle} class={activeGroup?.path === adminProfilePath || currentPath === adminSettingsPath

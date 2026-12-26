@@ -176,6 +176,9 @@ test('后台按一级、二级和内容顺序分栏，无子菜单时内容扩�
   const secondary = demo.getByTestId('layout-secondary')
   const content = demo.getByTestId('layout-content')
   await expect(secondary).toBeVisible()
+  const dividers = demo.getByRole('separator', { name: /.+/ })
+  await expect(dividers).toHaveCount(2)
+  await expect(dividers.locator('..').getByRole('button')).toHaveCount(0)
   const left = (await primary.boundingBox())!
   const middle = (await secondary.boundingBox())!
   const right = (await content.boundingBox())!

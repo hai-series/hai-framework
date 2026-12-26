@@ -1781,7 +1781,7 @@ import { ui } from '@h-ai/ui'
 
 <a id="admin-layout"></a>
 
-[管理画面のレイアウト例を開く](https://framework.hai-infra.com/ui/ja/layouts/#admin)。広い画面で設定を選ぶと、左からメインメニュー、サブメニュー、残りの幅を使うコンテンツが並びます。チームメンバーに切り替えるとサブメニューが消え、`CrudPage` でメンバーを検索できます。スマートフォンでは両方のメニューを `Drawer` にまとめます。
+[管理画面のレイアウト例を開く](https://framework.hai-infra.com/ui/ja/layouts/#admin)。広い画面で設定を選ぶと、左からメインメニュー、サブメニュー、残りの幅を使うコンテンツが並びます。2 本の境界線は幅の調整専用で、折りたたみ用の矢印は表示しません。チームメンバーに切り替えるとサブメニューが消え、`CrudPage` でメンバーを検索できます。スマートフォンでは両方のメニューを `Drawer` にまとめます。
 
 CLI で生成した `admin` では `/admin/settings?section=language` から言語を設定できます。`fullstack` の ID 管理には権限のあるユーザー画面とロール画面だけが表示されます。`#/settings` のプロフィールから `#/settings?section=preferences` や `#/settings?section=password` に切り替えても未送信の入力が残ります。
 

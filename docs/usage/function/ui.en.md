@@ -1775,7 +1775,7 @@ Edit props, inspect events and view the full configuration. Layout examples cove
 
 <a id="admin-layout"></a>
 
-[Open the admin layout](https://framework.hai-infra.com/ui/en/layouts/#admin). On wide screens, select Settings to see the primary menu, submenu and content from left to right. The content fills the remaining width. Select Team members to remove the submenu and search in `CrudPage`. On phones, `Drawer` holds both menus.
+[Open the admin layout](https://framework.hai-infra.com/ui/en/layouts/#admin). On wide screens, select Settings to see the primary menu, submenu and content from left to right. The content fills the remaining width. Both dividers allow resizing and hide the collapse arrows. Select Team members to remove the submenu and search in `CrudPage`. On phones, `Drawer` holds both menus.
 
 In a generated `admin` app, open `/admin/settings?section=language` for language settings. A `fullstack` app shows only authorized user and role pages under identity management. Open `#/settings` for the profile and switch to `#/settings?section=preferences` or `#/settings?section=password` without losing unsaved input.
 

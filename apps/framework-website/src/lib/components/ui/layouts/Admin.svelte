@@ -102,8 +102,8 @@
 {/snippet}
 
 <div class='flex h-[31rem] min-w-0' bind:clientWidth={width}>
-  <SplitPane class='flex-1' first={wide ? navigation : undefined} width={162} minFirst={128} minSecond={460} breakpoint={0}>
-    <SplitPane class='flex-1' first={wide && section === 2
+  <SplitPane handlePosition='hidden' class='flex-1' first={wide ? navigation : undefined} width={162} minFirst={128} minSecond={460} breakpoint={0}>
+    <SplitPane handlePosition='hidden' class='flex-1' first={wide && section === 2
       ? secondary
       : undefined} width={144} minFirst={112} minSecond={288} breakpoint={0}>
       <WorkspaceLayout {title} class='bg-base-100' data-testid='layout-content'>
