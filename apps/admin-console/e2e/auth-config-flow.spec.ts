@@ -207,7 +207,7 @@ test('企业账号登录后，用户列表按认证来源筛选并保留其他�
     data: { total: 0, users: [] },
   })
   expect((await page.request.get('/api/iam/users?authSource=invalid')).status()).toBe(400)
-  await open(page, '/admin/profile')
+  await open(page, '/admin/profile#password')
   const form = page.getByTestId('profile-password-card')
   await expect(form.locator('input[type=password]')).toHaveCount(2)
   for (const input of await form.locator('input[type=password]').all()) await input.fill('LocalDirectoryPass345')

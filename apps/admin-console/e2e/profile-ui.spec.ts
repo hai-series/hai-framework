@@ -65,7 +65,7 @@ test.describe('Profile UI', () => {
 
     await loginOnPage(page, user.username, user.password)
     await page.goto('/admin/profile')
-    await expect(page.getByTestId('profile-email')).toContainText(newEmail)
+    await expect(page.locator('.user-profile input[name="email"]')).toHaveValue(newEmail)
   })
 
   test('通过 UI 表单修改密码', async ({ page, request }) => {
@@ -75,6 +75,7 @@ test.describe('Profile UI', () => {
     await waitForHydration(page)
 
     const newPassword = 'NewUIPass789!'
+    await page.getByTestId('admin-secondary').locator('a[href$="#password"]').click()
     const passwordCard = page.locator('[data-testid="profile-password-card"]')
     await expect(passwordCard).toBeVisible()
 
@@ -111,6 +112,7 @@ test.describe('Profile UI', () => {
     await page.waitForLoadState('domcontentloaded')
     await waitForHydration(page)
 
+    await page.getByTestId('admin-secondary').locator('a[href$="#password"]').click()
     const passwordCard = page.locator('[data-testid="profile-password-card"]')
     const pwdInputs = passwordCard.locator('input[type="password"]')
     await expect(pwdInputs.first()).toBeVisible()
@@ -136,11 +138,9 @@ test.describe('Profile UI', () => {
       await registerAndLogin(page, request, 'profile')
       await page.goto('/admin/profile')
       await waitForHydration(page)
-      await expect(page.locator('[data-testid="profile-username"]')).toBeVisible()
+      await expect(page.locator('.user-profile input[name="username"]')).toBeVisible()
 
-      const summaryAvatar = page.locator('aside.card').filter({
-        has: page.locator('[data-testid="profile-username"]'),
-      }).locator('.avatar img')
+      const summaryAvatar = page.locator('.user-menu-container .avatar img')
       const formAvatar = page.locator('.user-profile .avatar img')
 
       await expect(summaryAvatar).toHaveCount(0)

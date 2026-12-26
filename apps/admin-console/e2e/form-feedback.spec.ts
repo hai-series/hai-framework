@@ -63,6 +63,8 @@ test('个人资料失焦校验与响应式布局', async ({ page, request }, tes
     }
     await capture(page, `admin-profile-${width}.png`, testInfo)
   }
+  await page.goto('/admin/profile#password')
+  await waitForHydration(page)
   await expect(page.locator('#old-password')).toHaveAttribute('autocomplete', 'current-password')
   await page.locator('#old-password').scrollIntoViewIfNeeded()
   await capture(page, 'admin-password-mobile.png', testInfo)

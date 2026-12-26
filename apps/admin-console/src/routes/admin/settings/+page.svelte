@@ -40,6 +40,24 @@
 
   // ========== 分区导航 ==========
   let activeSection = $state('business')
+  const sections = $derived([
+    {
+      key: 'business',
+      label: m.business_settings_title(),
+    },
+    {
+      key: 'appearance',
+      label: m.settings_appearance(),
+    },
+    {
+      key: 'region',
+      label: m.settings_region(),
+    },
+    {
+      key: 'about',
+      label: m.settings_about(),
+    },
+  ])
 
   // ========== 主题设置 ==========
   const theme = getAdminTheme()
@@ -67,37 +85,10 @@
   <title>{m.settings_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<SettingsLayout
-  class='w-full min-w-0'
-  title={m.settings_title()}
-  description={m.settings_subtitle()}
-  sections={[
-    {
-      id: 'business',
-      label: m.business_settings_title(),
-      icon: 'icon-[tabler--message]',
-    },
-    {
-      id: 'appearance',
-      label: m.settings_appearance(),
-      icon: 'icon-[tabler--palette]',
-    },
-    {
-      id: 'region',
-      label: m.settings_region(),
-      icon: 'icon-[tabler--language]',
-    },
-    {
-      id: 'about',
-      label: m.settings_about(),
-      icon: 'icon-[tabler--info-circle]',
-    },
-  ]}
-  active={activeSection}
-  onselect={id => (activeSection = id)}
->
+<div class='w-full min-w-0 space-y-5'>
+  <Tabs items={sections} bind:active={activeSection} type='pills' />
   {#if activeSection === 'business'}
-    <form class='max-w-xl space-y-4' onsubmit={save}>
+    <form class='w-full min-w-0 space-y-4' onsubmit={save}>
       <FormField label={m.business_notice_label()} for='business-notice'>
         <Textarea id='business-notice' bind:value={notice} maxlength={200} rows={4} data-testid='business-notice-input' />
       </FormField>
@@ -161,4 +152,4 @@
       </dl>
     </section>
   {/if}
-</SettingsLayout>
+</div>

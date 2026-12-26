@@ -3,7 +3,8 @@
   import type { ChangePasswordFormData, UserProfileSubmitData } from '@h-ai/ui'
   import type { PageData } from './$types'
   import { refreshAll } from '$app/navigation'
-  import { SplitPane, ui } from '@h-ai/ui'
+  import { page } from '$app/state'
+  import { ui } from '@h-ai/ui'
 
   import { avatarAccept } from '#lib/avatar.js'
   import * as m from '#lib/paraglide/messages.js'
@@ -14,6 +15,7 @@
   }
 
   const { data }: Props = $props()
+  const passwordSection = $derived(page.url.hash === '#password')
 
   // 从 IAM 配置读取密码最小长度（通过 layout server data 传递）
   const MIN_PASSWORD_LENGTH = $derived(data.iamPublicConfig?.password?.minLength ?? 8)
@@ -251,121 +253,62 @@
 </script>
 
 <svelte:head>
-  <title>{m.nav_profile()} - {m.app_title()}</title>
+  <title>{passwordSection
+    ? m.guide_password_title()
+    : m.nav_profile()} - {m.app_title()}</title>
 </svelte:head>
 
-<div class='w-full min-w-0 space-y-4'>
-  <PageHeader title={m.nav_profile()} description={m.settings_subtitle()} class='mb-0'>
-    {#snippet actions()}
-      <div class='badge badge-outline h-7 px-2.5 text-xs' data-testid='profile-roles'>
-        {data.profile.roles.join(', ') || '-'}
-      </div>
-    {/snippet}
-  </PageHeader>
+<!-- 两个菜单项共享页面，切换时保留尚未提交的草稿。 -->
+<section class='w-full min-w-0' hidden={passwordSection} data-guide='admin-profile-form'>
+  <UserProfile
+    columns={2}
+    user={profileUser}
+    editable
+    alwaysEditable
+    fields={[
+      'avatar',
+      'username',
+      'email',
+      'displayName',
+      'phone',
+    ]}
+    fieldConstraints={{
+      username: {
+        pattern: '\\w{3,20}',
+        validationMessage: () => m.api_auth_username_format_invalid(),
+      },
+      email: {
+        pattern: '[^\\s@]+@[^\\s@][^\\s.@]*\\.[^\\s@]+',
+        validationMessage: () => m.api_auth_email_invalid(),
+      },
+    }}
+    errors={profileErrors}
+    loading={profileLoading}
+    onsubmit={handleProfileSubmit}
+    {avatarAccept}
+    avatarHint={m.profile_avatar_formats()}
+    onavatarchange={handleAvatarChange}
+  />
+</section>
 
-  <SplitPane width={256} minFirst={206} minSecond={420} breakpoint={840} compact='second'>
-    {#snippet first()}
-      <aside class='card bg-base-100 border border-base-content/6 rounded-xl'>
-        <div class='card-body gap-4'>
-          <div class='flex items-center gap-3 pb-2 border-b border-base-content/6'>
-            <Avatar
-              name={profileUser.displayName || profileUser.username || 'Admin'}
-              src={profileUser.avatarUrl}
-              size='lg'
-              ring
-            />
-            <div class='min-w-0'>
-              <p class='text-sm font-semibold text-base-content truncate'>{profileUser.displayName || profileUser.username || '-'}</p>
-              <p class='text-xs text-base-content/45 truncate'>@{profileUser.username || '-'}</p>
-            </div>
-          </div>
-          <div class='space-y-1'>
-            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_username()}</p>
-            <p class='text-base font-semibold text-base-content' data-testid='profile-username'>{profileUser.username || '-'}</p>
-          </div>
-          <div class='space-y-1'>
-            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_display_name()}</p>
-            <p class='text-sm text-base-content'>{profileUser.displayName || '-'}</p>
-          </div>
-          <div class='space-y-1'>
-            <p class='text-xs uppercase tracking-wider text-base-content/40'>{m.iam_users_form_email()}</p>
-            <p class='text-sm text-base-content/70 break-all' data-testid='profile-email'>{profileUser.email || '-'}</p>
-          </div>
-        </div>
-      </aside>
-    {/snippet}
-
-    <section class='card min-w-0 bg-base-100 border border-base-content/6 rounded-xl' data-guide='admin-profile-form'>
-      <div class='card-body gap-4'>
-        <div class='flex items-center justify-between'>
-          <h2 class='text-sm font-semibold text-base-content'>{m.nav_profile()}</h2>
-        </div>
-
-        <UserProfile
-          columns={2}
-          user={profileUser}
-          editable
-          alwaysEditable
-          fields={[
-            'avatar',
-            'username',
-            'email',
-            'displayName',
-            'phone',
-          ]}
-          fieldConstraints={{
-            username: {
-              pattern: '\\w{3,20}',
-              validationMessage: () => m.api_auth_username_format_invalid(),
-            },
-            email: {
-              pattern: '[^\\s@]+@[^\\s@][^\\s.@]*\\.[^\\s@]+',
-              validationMessage: () => m.api_auth_email_invalid(),
-            },
-          }}
-          errors={profileErrors}
-          loading={profileLoading}
-          onsubmit={handleProfileSubmit}
-          {avatarAccept}
-          avatarHint={m.profile_avatar_formats()}
-          onavatarchange={handleAvatarChange}
-        />
-      </div>
-    </section>
-  </SplitPane>
-
-  <section class='card bg-base-100 border border-base-content/6 rounded-xl overflow-hidden' data-testid='profile-password-card' data-guide='admin-password'>
-    <SplitPane minFirst={224} minSecond={384} breakpoint={760}>
-      {#snippet first()}
-        <aside class='flex-1 bg-base-content/2 border-b lg:border-b-0 lg:border-r border-base-content/6 p-5 space-y-4'>
-          <div>
-            <h2 class='text-sm font-semibold text-base-content'>{m.iam_users_form_password()}</h2>
-            <p class='text-xs text-base-content/50 mt-1.5'>
-              {m.profile_password_security_desc()}
-            </p>
-          </div>
-          <div class='rounded-lg bg-base-100 px-4 py-3'>
-            <p class='text-xs font-medium text-base-content/70 mb-2'>{m.profile_password_rules_title()}</p>
-            <ul class='text-xs text-base-content/70 space-y-1'>
-              <li>{m.profile_password_rule_min_length({ minLength: MIN_PASSWORD_LENGTH })}</li>
-              <li>{m.profile_password_rule_not_same()}</li>
-              <li>{m.profile_password_rule_confirm_match()}</li>
-            </ul>
-          </div>
-        </aside>
-      {/snippet}
-
-      <div class='p-6 lg:p-8'>
-        <ChangePasswordForm
-          requireOldPassword={!data.profile.localPasswordPending}
-          passwordPolicy={data.iamPublicConfig?.password}
-          class='w-full'
-          loading={passwordLoading}
-          errors={passwordErrors}
-          minPasswordLength={MIN_PASSWORD_LENGTH}
-          onsubmit={handlePasswordSubmit}
-        />
-      </div>
-    </SplitPane>
-  </section>
-</div>
+<section class='w-full min-w-0' hidden={!passwordSection} data-testid='profile-password-card' data-guide='admin-password'>
+  <div class='mb-5 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-base-content/8 pb-4 text-sm text-base-content/70'>
+    <span class='font-medium text-base-content'>{m.profile_password_rules_title()}</span>
+    {#if !data.iamPublicConfig?.password}
+      <span>{m.profile_password_rule_min_length({ minLength: MIN_PASSWORD_LENGTH })}</span>
+    {/if}
+    {#if !data.profile.localPasswordPending}
+      <span>{m.profile_password_rule_not_same()}</span>
+    {/if}
+    <span>{m.profile_password_rule_confirm_match()}</span>
+  </div>
+  <ChangePasswordForm
+    requireOldPassword={!data.profile.localPasswordPending}
+    passwordPolicy={data.iamPublicConfig?.password}
+    class='w-full sm:[&_button[type=submit]]:justify-self-start'
+    loading={passwordLoading}
+    errors={passwordErrors}
+    minPasswordLength={MIN_PASSWORD_LENGTH}
+    onsubmit={handlePasswordSubmit}
+  />
+</section>

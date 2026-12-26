@@ -44,11 +44,17 @@ export function createAdminGuide(nav: NavAdapter) {
         steps: [
           {
             target: 'admin-profile-form',
+            before: () => location.hash === '#password'
+              ? nav.navigate('/admin/profile')
+              : undefined,
             title: () => m.guide_profile_title(),
             description: () => m.guide_profile_form_description(),
           },
           {
             target: 'admin-password',
+            before: () => location.hash !== '#password'
+              ? nav.navigate('/admin/profile#password')
+              : undefined,
             title: () => m.guide_password_title(),
             description: () => m.guide_password_description(),
           },

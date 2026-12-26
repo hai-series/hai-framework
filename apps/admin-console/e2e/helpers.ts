@@ -4,10 +4,11 @@
  * =============================================================================
  */
 
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 import { core } from '@h-ai/core'
+import { expect } from '@playwright/test'
 
 const loaded = core.config.loadEnvFiles({
   mode: 'test',
@@ -209,4 +210,20 @@ export async function registerAndLoginViaApi(request: APIRequestContext, prefix 
   }
 
   return user
+}
+
+/** 核对内容区左右边线，扣除实际内边距，允许一像素的取整误差。 */
+export async function expectFullWidth(target: Locator) {
+  const offsets = await target.evaluate((element) => {
+    const main = element.closest('main')!
+    const rect = element.getBoundingClientRect()
+    const container = main.getBoundingClientRect()
+    const style = getComputedStyle(main)
+    return [
+      rect.left - container.left - Number.parseFloat(style.paddingLeft),
+      container.left + main.clientWidth - rect.right - Number.parseFloat(style.paddingRight),
+    ]
+  })
+  for (const offset of offsets)
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1)
 }

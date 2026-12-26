@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { dutyAccounts, loginOnPage, registerAndLogin, waitForHydration } from './helpers'
+import { dutyAccounts, expectFullWidth, loginOnPage, registerAndLogin, waitForHydration } from './helpers'
 
 test('键盘打开弹出面板后可以关闭并返回触发按钮', async ({ page, request }) => {
   await registerAndLogin(page, request, 'popoverkeyboard')
@@ -150,7 +150,7 @@ test.describe('触摸、主题、语言和减少动态效果', () => {
         if (locale.choice) {
           await page.goto('/admin/settings')
           await waitForHydration(page)
-          await page.getByRole('button', { name: /区域|Region/ }).click()
+          await page.getByRole('tab', { name: /区域|Region/ }).click()
           await page.getByRole('button', { name: /切换语言|Switch language/ }).last().click()
           await page.locator('.dropdown-content').getByRole('button', {
             name: new RegExp(locale.choice),
@@ -167,8 +167,7 @@ test.describe('触摸、主题、语言和减少动态效果', () => {
           await page.evaluate(themeName => document.documentElement.setAttribute('data-theme', themeName), theme)
           await demo.getByRole('tab', { name: locale.empty, exact: true }).click()
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-          if (width >= 1920)
-            expect((await demo.boundingBox())!.width).toBeGreaterThan(width - 400)
+          await expectFullWidth(demo)
           await demo.screenshot({
             path: testInfo.outputPath(`interaction-${locale.id}-${theme}-${width}.png`),
             animations: 'disabled',

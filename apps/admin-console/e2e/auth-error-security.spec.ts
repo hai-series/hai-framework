@@ -85,7 +85,7 @@ test('登录、首次改密和个人改密共用友好安全提示，完成改�
   await expect(page).toHaveURL(/\/admin/)
   if (await page.getByTestId('guide-later').isVisible())
     await page.getByTestId('guide-later').click()
-  await page.goto('/admin/profile')
+  await page.goto('/admin/profile#password')
   await waitForHydration(page)
   const form = page.locator('[data-testid=profile-password-card] form')
   await expect(form).toBeVisible()
