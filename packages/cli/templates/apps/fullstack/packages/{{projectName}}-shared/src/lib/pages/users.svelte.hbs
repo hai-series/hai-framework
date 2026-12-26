@@ -160,7 +160,12 @@
   const byId = $derived(new Map(store.users.map(user => [user.id, user])))
   const nav = {
     pathname: '',
-    navigate: (url: string) => store.navigateUsers(url),
+    navigate: (url: string) => {
+      // 卡片视图不操作表格偏好。重置回空路径时，同步清除本页面宽屏列表的排序。
+      if (compact.current && url === '')
+        ui.clearTableSort(store.usersPreferencesKey)
+      return store.navigateUsers(url)
+    },
   }
   const pagination = { showTotal: false, showSizeChanger: false }
   const data = {

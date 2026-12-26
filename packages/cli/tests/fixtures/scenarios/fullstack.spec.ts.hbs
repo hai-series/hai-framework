@@ -435,6 +435,11 @@ for (const frontend of additionalFrontends) {
           await capture(page, mobile, testInfo.outputPath(mobile))
         }
         await page.getByTestId(`${resource}-filters`).getByRole('button', { name: /^(重置|Reset|リセット)$/ }).click()
+        if (frontend.target === 'app') {
+          if (resource === 'users')
+            await expect(list.getByTestId('user-cards').first()).toBeVisible()
+          await page.setViewportSize({ width: 1280, height: 900 })
+        }
         await expect(initial).toHaveCount(1)
         await page.reload()
         await expect(initial).toHaveCount(1)
