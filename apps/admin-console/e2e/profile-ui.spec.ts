@@ -128,76 +128,71 @@ test.describe('Profile UI', () => {
     await expect(passwordCard.getByText(/不一致/)).toBeVisible()
   })
 
-  test('通过文件选择框上传头像并在刷新后保留', async ({ page, request }) => {
-    await registerAndLogin(page, request, 'profile')
-    await page.goto('/admin/profile')
-    await waitForHydration(page)
-    await expect(page.locator('[data-testid="profile-username"]')).toBeVisible()
+  for (const [extension, content] of [
+    ['png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO5n0q8AAAAASUVORK5CYII='],
+    ['gif', 'R0lGODlhAQABAIAAABufwxufwywAAAAAAQABAAACAUwAOw=='],
+  ] as const) {
+    test(`通过文件选择框上传头像并在刷新后保留 ${extension}`, async ({ page, request }) => {
+      await registerAndLogin(page, request, 'profile')
+      await page.goto('/admin/profile')
+      await waitForHydration(page)
+      await expect(page.locator('[data-testid="profile-username"]')).toBeVisible()
 
-    // 准备一个 1x1 透明 PNG
-    const pngBuffer = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO5n0q8AAAAASUVORK5CYII=',
-      'base64',
-    )
+      const summaryAvatar = page.locator('aside.card').filter({
+        has: page.locator('[data-testid="profile-username"]'),
+      }).locator('.avatar img')
+      const formAvatar = page.locator('.user-profile .avatar img')
 
-    const summaryAvatar = page.locator('aside.card').filter({
-      has: page.locator('[data-testid="profile-username"]'),
-    }).locator('.avatar img')
-    const formAvatar = page.locator('.user-profile .avatar img')
+      await expect(summaryAvatar).toHaveCount(0)
+      await expect(formAvatar).toHaveCount(0)
 
-    await expect(summaryAvatar).toHaveCount(0)
-    await expect(formAvatar).toHaveCount(0)
+      // 限定资料表单，避免误选全局反馈组件的附件入口。
+      const fileInput = page.locator('.user-profile input[type="file"][accept*="image"]')
+      await expect(fileInput).toHaveCount(1)
+      await expect(fileInput).toHaveAttribute('accept', /image\/gif/u)
+      await expect(page.getByText(/WebP.*GIF/u)).toBeVisible()
 
-    // 限定资料表单，避免误选全局反馈组件的附件入口。
-    const fileInput = page.locator('.user-profile input[type="file"][accept*="image"]')
-    await expect(fileInput).toHaveCount(1)
+      const uploadResponsePromise = page.waitForResponse(response =>
+        response.url().includes('/api/auth/profile/avatar')
+        && response.request().method() === 'POST',
+      )
+      // 走真实 UI 上传链路（apiFetch + 解密 + 持久化）。
+      await fileInput.setInputFiles({
+        name: `avatar.${extension}`,
+        mimeType: `image/${extension}`,
+        buffer: Buffer.from(content, 'base64'),
+      })
 
-    const uploadResponsePromise = page.waitForResponse(response =>
-      response.url().includes('/api/auth/profile/avatar')
-      && response.request().method() === 'POST',
-    )
-    const saveResponsePromise = page.waitForResponse(response =>
-      response.url().endsWith('/api/auth/profile')
-      && response.request().method() === 'PUT',
-    )
+      const uploadResponse = await uploadResponsePromise
+      expect(uploadResponse.ok(), `avatar upload status=${uploadResponse.status()}`).toBeTruthy()
 
-    // 走真实 UI 上传链路（apiFetch + 解密 + 持久化）。
-    await fileInput.setInputFiles({
-      name: 'avatar.png',
-      mimeType: 'image/png',
-      buffer: pngBuffer,
+      await expect(page.locator('.hai-toast-item[data-variant="success"]')).toBeVisible({ timeout: 10_000 })
+      await expect(summaryAvatar).toHaveCount(1)
+      await expect(formAvatar).toHaveCount(1)
+
+      const summarySrc = await summaryAvatar.first().getAttribute('src')
+      const formSrc = await formAvatar.first().getAttribute('src')
+      expect(summarySrc).toBeTruthy()
+      expect(formSrc).toBe(summarySrc)
+      expect(String(summarySrc)).toMatch(/^https?:\/\//)
+
+      const meResponse = await page.request.get('/api/auth/profile')
+      const meBody = await meResponse.json()
+      expect(meResponse.ok()).toBeTruthy()
+      expect(meBody.success).toBeTruthy()
+      const meUser = meBody.data?.user
+      expect(meUser?.avatar).toBe(summarySrc)
+
+      const avatarAssetResponse = await page.request.get(String(summarySrc))
+      expect(avatarAssetResponse.ok()).toBeTruthy()
+      expect(avatarAssetResponse.headers()['content-type']).toBe(`image/${extension}`)
+
+      await page.reload()
+      await expect(summaryAvatar).toHaveCount(1)
+      await expect(formAvatar).toHaveCount(1)
+      await expect(summaryAvatar.first()).toHaveAttribute('src', String(summarySrc))
+      await expect(formAvatar.first()).toHaveAttribute('src', String(summarySrc))
+      await expect.poll(() => summaryAvatar.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
     })
-
-    const uploadResponse = await uploadResponsePromise
-    const saveResponse = await saveResponsePromise
-    expect(uploadResponse.ok(), `avatar upload status=${uploadResponse.status()}`).toBeTruthy()
-    expect(saveResponse.ok(), `profile save status=${saveResponse.status()}`).toBeTruthy()
-
-    await expect(page.locator('.hai-toast-item[data-variant="success"]')).toBeVisible({ timeout: 10_000 })
-    await expect(summaryAvatar).toHaveCount(1)
-    await expect(formAvatar).toHaveCount(1)
-
-    const summarySrc = await summaryAvatar.first().getAttribute('src')
-    const formSrc = await formAvatar.first().getAttribute('src')
-    expect(summarySrc).toBeTruthy()
-    expect(formSrc).toBe(summarySrc)
-    expect(String(summarySrc)).toMatch(/^https?:\/\//)
-
-    const meResponse = await page.request.get('/api/auth/profile')
-    const meBody = await meResponse.json()
-    expect(meResponse.ok()).toBeTruthy()
-    expect(meBody.success).toBeTruthy()
-    const meUser = meBody.data?.user
-    expect(meUser?.avatar).toBe(summarySrc)
-
-    const avatarAssetResponse = await page.request.get(String(summarySrc))
-    expect(avatarAssetResponse.ok()).toBeTruthy()
-    expect(avatarAssetResponse.headers()['content-type']).toMatch(/^image\//)
-
-    await page.reload()
-    await expect(summaryAvatar).toHaveCount(1)
-    await expect(formAvatar).toHaveCount(1)
-    await expect(summaryAvatar.first()).toHaveAttribute('src', String(summarySrc))
-    await expect(formAvatar.first()).toHaveAttribute('src', String(summarySrc))
-  })
+  }
 })

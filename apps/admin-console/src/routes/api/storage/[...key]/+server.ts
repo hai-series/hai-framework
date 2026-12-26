@@ -8,9 +8,12 @@
  * =============================================================================
  */
 
+import { arrayBuffer } from 'node:stream/consumers'
 import { kit } from '@h-ai/kit'
 import { storage } from '@h-ai/storage'
 import * as m from '#lib/paraglide/messages.js'
+
+import { isAvatarKey } from '#lib/server/avatar.js'
 
 function isSafeStorageKey(key: string): boolean {
   return key.length > 0
@@ -19,7 +22,7 @@ function isSafeStorageKey(key: string): boolean {
     && !key.split('/').some(segment => segment === '..' || segment.length === 0)
 }
 
-export const GET = kit.handler(async ({ params, locals }) => {
+export const GET = kit.handler(async ({ params, locals, request }) => {
   const locale = locals.locale === 'en-US'
     ? 'en-US'
     : locals.locale === 'ja-JP'
@@ -32,30 +35,29 @@ export const GET = kit.handler(async ({ params, locals }) => {
   }
 
   // 只开放服务器生成的规范头像键，避免 Windows 大小写/尾点别名绕过私有文件边界。
-  if (!/^avatars\/[\w-]+\/[\w-]+\.(?:png|jpe?g|webp)$/.test(key))
+  if (!isAvatarKey(key))
     return kit.response.notFound(m.common_error({}, { locale }))
 
-  const [headResult, fileResult] = await Promise.all([
-    storage.file.head(key),
-    storage.file.get(key),
-  ])
-
-  if (!headResult.success || !fileResult.success) {
+  const opened = await storage.file.getStreamWithMetadata(key, { signal: request.signal })
+  if (!opened.success)
     return kit.response.notFound(m.common_error({}, { locale }))
+
+  try {
+    const { metadata, stream } = opened.data
+    const bytes = await arrayBuffer(stream)
+    return new Response(bytes, {
+      headers: {
+        'cache-control': 'public, max-age=300',
+        'content-length': String(bytes.byteLength),
+        'content-type': metadata.contentType || 'application/octet-stream',
+        'x-content-type-options': 'nosniff',
+        ...(metadata.etag
+          ? { etag: metadata.etag }
+          : {}),
+      },
+    })
   }
-
-  // Node Buffer 在最新 @types/node 下不再直接被 BodyInit 接受，转为标准 Uint8Array<ArrayBuffer> 视图
-  const bytes = new Uint8Array(fileResult.data.byteLength)
-  bytes.set(fileResult.data)
-  return new Response(bytes, {
-    headers: {
-      'cache-control': 'public, max-age=300',
-      'content-length': String(headResult.data.size),
-      'content-type': headResult.data.contentType || 'application/octet-stream',
-      ...(headResult.data.etag
-        ? { etag: headResult.data.etag }
-        : {}),
-    },
-    status: 200,
-  })
+  finally {
+    await opened.data.close()
+  }
 })

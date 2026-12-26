@@ -7,6 +7,7 @@
  * =============================================================================
  */
 
+import { arrayBuffer } from 'node:stream/consumers'
 import { kit } from '@h-ai/kit'
 import { storage } from '@h-ai/storage'
 import * as m from '#lib/paraglide/messages.js'
@@ -20,7 +21,7 @@ function isSafeStorageKey(key: string): boolean {
     && !key.split('/').some(segment => segment === '..' || segment.length === 0)
 }
 
-export const GET = kit.handler(async ({ params, locals }) => {
+export const GET = kit.handler(async ({ params, locals, request }) => {
   const locale = isLocale(locals.locale)
     ? locals.locale
     : baseLocale
@@ -39,28 +40,26 @@ export const GET = kit.handler(async ({ params, locals }) => {
     return kit.response.error('STORAGE_UNAVAILABLE', m.api_upload_storage_unavailable({}, { locale }), 503)
   }
 
-  const [headResult, fileResult] = await Promise.all([
-    storage.file.head(key),
-    storage.file.get(key),
-  ])
-
-  if (!headResult.success || !fileResult.success) {
+  const opened = await storage.file.getStreamWithMetadata(key, { signal: request.signal })
+  if (!opened.success)
     return kit.response.notFound(m.api_upload_file_not_found({}, { locale }))
+
+  try {
+    const { metadata, stream } = opened.data
+    const bytes = await arrayBuffer(stream)
+    return new Response(bytes, {
+      headers: {
+        'cache-control': 'private, no-store',
+        'content-length': String(bytes.byteLength),
+        'content-type': metadata.contentType || 'application/octet-stream',
+        'x-content-type-options': 'nosniff',
+        ...(metadata.etag
+          ? { etag: metadata.etag }
+          : {}),
+      },
+    })
   }
-
-  const bytes = new Uint8Array(fileResult.data.byteLength)
-  bytes.set(fileResult.data)
-
-  return new Response(bytes, {
-    headers: {
-      'cache-control': 'private, no-store',
-      'content-length': String(headResult.data.size),
-      'content-type': headResult.data.contentType || 'application/octet-stream',
-      'x-content-type-options': 'nosniff',
-      ...(headResult.data.etag
-        ? { etag: headResult.data.etag }
-        : {}),
-    },
-    status: 200,
-  })
+  finally {
+    await opened.data.close()
+  }
 })

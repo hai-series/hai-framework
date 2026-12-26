@@ -1,0 +1,124 @@
+import { Buffer } from 'node:buffer'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { core, HaiCommonError } from '@h-ai/core'
+import { storage } from '@h-ai/storage'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { POST } from '../src/routes/api/auth/profile/avatar/+server.js'
+import { GET } from '../src/routes/api/storage/[...key]/+server.js'
+import { createRequestEvent } from './fixtures/request-event.js'
+
+const account = vi.hoisted(() => ({
+  update: vi.fn(),
+  read: vi.fn(),
+}))
+vi.mock('@h-ai/iam', () => ({
+  iam: {
+    user: {
+      getCurrentUser: async () => core.ok({ id: 'member' }),
+      updateCurrentUser: account.update,
+      getUser: account.read,
+    },
+  },
+}))
+
+let root: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'hai-avatar-'))
+  expect((await storage.init({ type: 'local', root })).success).toBe(true)
+  account.update.mockResolvedValue(core.ok({ id: 'member' }))
+})
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
+  await storage.close()
+  await rm(root, { recursive: true, force: true })
+})
+
+function upload(content: string, type = 'image/gif') {
+  const data = new FormData()
+  data.set('file', new File([
+    new Uint8Array(Buffer.from(content, 'base64')),
+  ], 'fixture', { type }))
+  return POST(createRequestEvent({
+    request: new Request('https://app.test/api/auth/profile/avatar', { method: 'POST', body: data }),
+    locals: { accessToken: 'test-token', locale: 'zh-CN' },
+  }))
+}
+
+const gif = 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+it('本地 GIF 一次上传并绑定，读取元数据与正文使用同一对象', async () => {
+  expect((await upload(gif, 'image/png')).status).toBe(400)
+  const response = await upload(gif)
+  expect(response.status).toBe(200)
+  const avatar = (await response.json()).data.avatar
+  expect(account.update).toHaveBeenCalledWith('test-token', { avatarUrl: avatar })
+  const head = vi.spyOn(storage.file, 'head')
+  const key = new URL(avatar).pathname.slice('/api/storage/'.length)
+  const read = await GET(createRequestEvent({
+    params: { key },
+  }))
+  expect(read.status).toBe(200)
+  expect(read.headers.get('content-type')).toBe('image/gif')
+  expect(Buffer.from(await read.arrayBuffer()).toString('base64')).toBe(gif)
+  expect(head).not.toHaveBeenCalled()
+})
+
+it.each(['committed', 'rollback', 'unavailable'])('头像更新失败时先核对实际引用 %s', async (scenario) => {
+  const failure = core.err(HaiCommonError.INTERNAL_ERROR)
+  account.update.mockImplementationOnce(async (_token: string, patch: { avatarUrl: string }) => {
+    account.read.mockResolvedValueOnce(scenario === 'unavailable'
+      ? failure
+      : core.ok({
+          id: 'member',
+          avatarUrl: scenario === 'committed'
+            ? patch.avatarUrl
+            : undefined,
+        }))
+    return failure
+  })
+  const remove = vi.spyOn(storage.file, 'delete')
+  expect((await upload(gif)).status).toBe(500)
+  expect(account.read).toHaveBeenCalledWith('member')
+  expect(remove).toHaveBeenCalledTimes(scenario === 'rollback'
+    ? 1
+    : 0)
+})
+
+// 2 × 2 的浏览器 Canvas 导出样本。逐一核对格式、绑定、下载与原始字节。
+it.each([
+  ['image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4AWIS6l71H4SZGKAAAAAA///W7TGJAAAABklEQVQDADrEBJFcNivhAAAAAElFTkSuQmCC'],
+  ['image/jpeg', '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABwj/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCEAMCV3//Z'],
+  ['image/webp', 'UklGRhwCAABXRUJQVlA4WAoAAAAgAAAAAQAAAQAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggLgAAANABAJ0BKgIAAgABQCYloAJ0ugH4AAOwAP7r3i/8bu3Mu1uf/Xo/no/no/zgAAA='],
+] as const)('头像支持 %s，内容与下载头保持一致', async (type, bytes) => {
+  const response = await upload(bytes, type)
+  expect(response.status).toBe(200)
+  const { data } = await response.json()
+  const key = new URL(data.avatar).pathname.slice('/api/storage/'.length)
+  const read = await GET(createRequestEvent({
+    params: { key },
+  }))
+  expect(read.headers.get('content-type')).toBe(type)
+  const content = Buffer.from(await read.arrayBuffer())
+  expect(read.headers.get('content-length')).toBe(String(content.byteLength))
+  expect(content.toString('base64')).toBe(bytes)
+})
+
+it('拒绝非图片、缺失对象及中止请求', async () => {
+  expect((await upload(gif, 'text/plain')).status).toBe(400)
+  const key = 'avatars/member/no-file.png'
+  expect((await GET(createRequestEvent({
+    params: { key },
+  }))).status).toBe(404)
+  const opened = vi.spyOn(storage.file, 'getStreamWithMetadata')
+  const request = new Request(`https://app.test/api/storage/${key}`, {
+    signal: AbortSignal.abort(),
+  })
+  const result = await GET(createRequestEvent({
+    request,
+    params: { key },
+  }))
+  expect(result.ok).toBe(false)
+  expect(opened.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
+})

@@ -514,6 +514,7 @@
   "profile_password_rule_min_length": "长度不少于 {minLength} 位",
   "profile_password_rule_not_same": "新密码不能与旧密码相同",
   "profile_password_rule_confirm_match": "确认密码必须与新密码一致",
+  "profile_avatar_formats": "支持 JPG、PNG、WebP、GIF，最大 2 MB",
   "api_auth_avatar_invalid_type": "仅支持 PNG/JPEG/WEBP/GIF 图片文件",
   "api_auth_avatar_size_exceeded": "头像文件大小必须小于 2MB",
   "logs_title": "审计日志",

@@ -1,9 +1,10 @@
 import { apiContract } from '@h-ai/api-contract'
 import { core, HaiCommonError } from '@h-ai/core'
 import { z } from 'zod'
+import * as m from '#lib/paraglide/messages.js'
 /** 个人资料请求复用统一鉴别动作，页面只处理表单与显示。 */
 import { apiFetch } from '#lib/utils/api.js'
-import { sensitiveFetch } from './sensitive-actions.svelte.js'
+import { sensitiveActions, sensitiveFetch } from './sensitive-actions.svelte.js'
 
 const passwordResultSchema = apiContract.haiResultSchema(z.object({
   reloginRequired: z.boolean(),
@@ -17,10 +18,19 @@ export function updateProfile(payload: Record<string, unknown>): Promise<Respons
   })
 }
 
-export function uploadProfileAvatar(file: File): Promise<Response> {
+export async function uploadProfileAvatar(file: File): Promise<Response> {
+  const proof = await sensitiveActions.authorize('iam.profile.update')
+  if (proof === null)
+    throw new Error(m.security_action_cancelled())
   const form = new FormData()
   form.set('file', file)
-  return sensitiveFetch('iam.profile.avatar', '/api/auth/profile/avatar', { method: 'POST', body: form })
+  return sensitiveFetch('iam.profile.avatar', '/api/auth/profile/avatar', {
+    method: 'POST',
+    headers: proof
+      ? { 'x-hai-profile-reauthentication': proof }
+      : {},
+    body: form,
+  })
 }
 
 /** 改密只接受标准结果包络；异常响应不能被当作成功并清理会话。 */

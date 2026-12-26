@@ -487,6 +487,7 @@
   "api_auth_password_reset_success": "Password reset successful, please login with your new password",
   "api_auth_reset_password_failed": "Password reset failed, please try again later",
   "api_auth_password_too_short": "Password must be at least 8 characters",
+  "profile_avatar_formats": "JPG, PNG, WebP or GIF, up to 2 MB",
   "api_auth_avatar_invalid_type": "Only PNG/JPEG/WEBP/GIF image files are supported",
   "api_auth_avatar_size_exceeded": "Avatar file size must be less than 2MB",
   "api_iam_users_list_failed": "Failed to list users",

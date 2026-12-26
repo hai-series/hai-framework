@@ -5,6 +5,7 @@
   import { refreshAll } from '$app/navigation'
   import { SplitPane, ui } from '@h-ai/ui'
 
+  import { avatarAccept } from '#lib/avatar.js'
   import * as m from '#lib/paraglide/messages.js'
   import { changeProfilePassword, updateProfile, uploadProfileAvatar } from '#lib/services/profile-api.js'
 
@@ -79,7 +80,6 @@
     display_name?: string
     email?: string
     phone?: string
-    avatar?: string
   }) {
     const response = await updateProfile(payload)
     const body = await response.json()
@@ -87,7 +87,7 @@
   }
 
   /**
-   * 先上传头像文件，再将返回的头像地址保存到资料信息。
+   * 服务端完成头像上传与绑定后刷新页面。
    *
    * @param file 用户选择的头像文件
    * @returns 无返回值
@@ -110,20 +110,7 @@
         return
       }
 
-      const { response, body } = await saveProfile({
-        avatar: uploadBody.data?.avatar,
-      })
-      if (!response.ok || !body.success) {
-        profileErrors = {
-          general: ui.errorMessage(body.error, m.common_error()),
-        }
-        return
-      }
-
-      profileUser = {
-        ...profileUser,
-        avatarUrl: body.data?.user?.avatar ?? uploadBody.data?.avatar,
-      }
+      profileUser = { ...profileUser, avatarUrl: uploadBody.data.avatar }
       await refreshAll()
       ui.toast.success(m.common_success())
     }
@@ -160,7 +147,6 @@
         display_name: formData.displayName?.trim() || undefined,
         email,
         phone: formData.phone?.trim() || undefined,
-        avatar: profileUser.avatarUrl?.trim() || undefined,
       })
 
       if (!response.ok || !body.success) {
@@ -340,6 +326,8 @@
           errors={profileErrors}
           loading={profileLoading}
           onsubmit={handleProfileSubmit}
+          {avatarAccept}
+          avatarHint={m.profile_avatar_formats()}
           onavatarchange={handleAvatarChange}
         />
       </div>

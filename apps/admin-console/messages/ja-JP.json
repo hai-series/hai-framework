@@ -487,6 +487,7 @@
   "api_auth_password_reset_success": "パスワードをリセットしました。新しいパスワードでログインしてください",
   "api_auth_reset_password_failed": "パスワードのリセットに失敗しました。しばらくしてから再試行してください",
   "api_auth_password_too_short": "パスワードは8文字以上で入力してください",
+  "profile_avatar_formats": "JPG、PNG、WebP、GIF 対応、最大 2 MB",
   "api_auth_avatar_invalid_type": "PNG/JPEG/WEBP/GIF形式の画像ファイルのみに対応しています",
   "api_auth_avatar_size_exceeded": "アバターファイルは2MB未満にしてください",
   "api_iam_users_list_failed": "ユーザー一覧の取得に失敗しました",
