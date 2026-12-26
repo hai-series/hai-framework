@@ -35,7 +35,7 @@ function resolveTransport() {
   }
 }
 
-export async function initApi(): Promise<void> {
+export async function initApi(onSessionExpired?: () => void): Promise<void> {
   if (initialized)
     return
 
@@ -60,6 +60,7 @@ export async function initApi(): Promise<void> {
           ? capacitor.createTokenStorage()
           : apiClient.tokenStorage.httpOnlyCookie(),
         onRefreshFailed: () => {
+          onSessionExpired?.()
           navigateToLogin()
         },
       },

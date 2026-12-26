@@ -6,7 +6,7 @@
   import type { UserProfileSubmitData } from '@h-ai/ui'
   import { PageHeader, ui, UserProfile } from '@h-ai/ui'
   import { desktopApiClient } from '../lib/api.js'
-  import { currentUser, refreshCurrentUser } from '../lib/auth-store.svelte.js'
+  import { currentSessionVersion, currentUser, refreshCurrentUser } from '../lib/auth-store.svelte.js'
   import { desktopM as m } from '../lib/messages.svelte.js'
 
   const me = $derived(currentUser())
@@ -15,6 +15,7 @@
 
   /** 保存用户资料；只有服务端确认成功才返回 true，失败保留编辑草稿。 */
   async function handleSave(data: UserProfileSubmitData): Promise<boolean> {
+    const version = currentSessionVersion()
     saving = true
     errors = {}
     try {
@@ -22,6 +23,8 @@
         username: data.username,
         email: data.email,
       })
+      if (version !== currentSessionVersion())
+        return false
       if (result.success) {
         ui.toast.success(m('profile_updated'))
         await refreshCurrentUser()

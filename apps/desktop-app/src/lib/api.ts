@@ -34,7 +34,7 @@ function resolveApiTransport() {
 }
 
 /** 幂等初始化 api 客户端；可在 `main.ts` 中 `await` 调用。 */
-export async function initApi(): Promise<void> {
+export async function initApi(onSessionExpired?: () => void): Promise<void> {
   if (initialized)
     return
 
@@ -61,6 +61,7 @@ export async function initApi(): Promise<void> {
           ? apiClient.tokenStorage.memory()
           : apiClient.tokenStorage.httpOnlyCookie(),
         onRefreshFailed: () => {
+          onSessionExpired?.()
           // refresh token 失效 → 强制回登录页
           navigate('/login')
         },

@@ -29,6 +29,21 @@ let initialized = $state(false)
 let roles = $state<string[]>([])
 let permissions = $state<string[]>([])
 
+// 身份切换后，之前发出的读写请求都不能再改写当前用户。
+let sessionVersion = 0
+
+export function invalidateSession(): void {
+  sessionVersion++
+  user = null
+  clearAccessScope()
+  initialized = true
+  loading = false
+}
+
+export function currentSessionVersion(): number {
+  return sessionVersion
+}
+
 function resolveHaiResultFailure(
   result: unknown,
   fallback: string,
@@ -126,9 +141,12 @@ export function hasPermission(permission: string): boolean {
  * @returns 错误码（成功为 null）；可用于 UI 直接展示错误。
  */
 export async function login(input: IamLoginInput): Promise<string | null> {
+  const version = ++sessionVersion
   loading = true
   try {
     const result = await desktopApiClient.iam.auth.login(input)
+    if (version !== sessionVersion)
+      return authMessage('auth_login_request_failed')
     const failure = resolveHaiResultFailure(result, authMessage('auth_login_response_invalid'))
     if (!failure.success)
       return failure.message
@@ -143,6 +161,8 @@ export async function login(input: IamLoginInput): Promise<string | null> {
       ? result.data.permissions
       : []
     await desktopApiClient.auth.setTokens(result.data.tokens)
+    if (version !== sessionVersion)
+      return authMessage('auth_login_request_failed')
     user = result.data.user
     setAccessScope(nextRoles, nextPermissions)
     return null
@@ -151,15 +171,19 @@ export async function login(input: IamLoginInput): Promise<string | null> {
     return authMessage('auth_login_request_failed')
   }
   finally {
-    loading = false
+    if (version === sessionVersion)
+      loading = false
   }
 }
 
 /** 注册并自动登录。 */
 export async function register(input: IamRegisterInput): Promise<string | null> {
+  const version = ++sessionVersion
   loading = true
   try {
     const result = await desktopApiClient.iam.auth.register(input)
+    if (version !== sessionVersion)
+      return authMessage('auth_register_request_failed')
     const failure = resolveHaiResultFailure(result, authMessage('auth_register_response_invalid'))
     if (!failure.success)
       return failure.message
@@ -174,6 +198,8 @@ export async function register(input: IamRegisterInput): Promise<string | null> 
       ? result.data.permissions
       : []
     await desktopApiClient.auth.setTokens(result.data.tokens)
+    if (version !== sessionVersion)
+      return authMessage('auth_register_request_failed')
     user = result.data.user
     setAccessScope(nextRoles, nextPermissions)
     return null
@@ -182,12 +208,14 @@ export async function register(input: IamRegisterInput): Promise<string | null> 
     return authMessage('auth_register_request_failed')
   }
   finally {
-    loading = false
+    if (version === sessionVersion)
+      loading = false
   }
 }
 
 /** 登出当前会话并清理本地状态；返回可展示的失败说明，null 表示服务端撤销和本地清理均确认成功。 */
 export async function logout(): Promise<string | null> {
+  const version = ++sessionVersion
   loading = true
   let error: string | null = null
   try {
@@ -200,40 +228,41 @@ export async function logout(): Promise<string | null> {
     error = authMessage('logoutUnconfirmed')
   }
   try {
-    await desktopApiClient.auth.clear()
+    if (version === sessionVersion)
+      await desktopApiClient.auth.clear()
   }
   catch {
     error = authMessage('logoutLocalClearFailed')
   }
   finally {
-    user = null
-    clearAccessScope()
-    loading = false
+    if (version === sessionVersion)
+      invalidateSession()
   }
   return error
 }
 
 /** 拉取当前用户与服务端重新校验后的角色/权限。 */
 export async function refreshCurrentUser(): Promise<void> {
+  const version = sessionVersion
   loading = true
   try {
     const result = await desktopApiClient.iam.auth.currentUser()
+    if (version !== sessionVersion)
+      return
     if (result.success) {
       const { roles: nextRoles, permissions: nextPermissions, ...currentUser } = result.data
       user = currentUser
       setAccessScope(nextRoles, nextPermissions)
     }
-    else {
-      user = null
-      clearAccessScope()
-    }
+    // 会话失效由刷新回调处理，暂时性网络失败不应抹除已有身份。
   }
   catch {
-    user = null
-    clearAccessScope()
+    // 启动时没有已确认的身份，保持未登录；运行中的账号可以重试。
   }
   finally {
-    loading = false
-    initialized = true
+    if (version === sessionVersion) {
+      loading = false
+      initialized = true
+    }
   }
 }

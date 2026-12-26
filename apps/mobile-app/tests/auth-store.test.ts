@@ -44,6 +44,36 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('auth store persistence failures', () => {
+  it.each(['logout', 'expire'])('旧的用户信息不得覆盖 %s 后的状态', async (reason) => {
+    const store = await import('../src/lib/stores/auth-store.svelte.js')
+    const source = {
+      success: true,
+      data: {
+        id: 'old-user',
+        roles: ['admin'],
+        permissions: ['user:list'],
+      },
+    }
+    const pending = Promise.withResolvers<typeof source>()
+    mocks.currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending.promise)
+    await store.refreshCurrentUser()
+    expect(store.isAuthenticated()).toBe(true)
+    const late = store.refreshCurrentUser()
+    if (reason === 'logout') {
+      mocks.logout.mockResolvedValueOnce({ success: true })
+      await store.logout()
+    }
+    else {
+      store.invalidateSession()
+    }
+    pending.resolve(source)
+    await late
+    expect(store.currentUser()).toBeNull()
+    expect(store.currentRoles()).toEqual([])
+    expect(store.hasPermission('user:list')).toBe(false)
+    expect(store.isLoading()).toBe(false)
+  })
+
   it.each(['login', 'register'] as const)('%s 使用安全认证提示，不显示原始字段或数据库错误', async (method) => {
     const store = await import('../src/lib/stores/auth-store.svelte.js')
     const action = mocks[method]

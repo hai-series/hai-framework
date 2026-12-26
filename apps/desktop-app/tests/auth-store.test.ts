@@ -43,6 +43,36 @@ describe('auth-store', () => {
     locale.current = 'en-US'
   })
 
+  it.each(['logout', 'expire'])('旧的用户信息不得覆盖 %s 后的状态', async (reason) => {
+    const store = await import('../src/lib/auth-store.svelte.js')
+    const source = {
+      success: true,
+      data: {
+        id: 'old-user',
+        roles: ['admin'],
+        permissions: ['user:list'],
+      },
+    }
+    const pending = Promise.withResolvers<typeof source>()
+    currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending.promise)
+    await store.refreshCurrentUser()
+    expect(store.isAuthenticated()).toBe(true)
+    const late = store.refreshCurrentUser()
+    if (reason === 'logout') {
+      logout.mockResolvedValueOnce({ success: true })
+      await store.logout()
+    }
+    else {
+      store.invalidateSession()
+    }
+    pending.resolve(source)
+    await late
+    expect(store.currentUser()).toBeNull()
+    expect(store.currentRoles()).toEqual([])
+    expect(store.hasPermission('user:list')).toBe(false)
+    expect(store.isLoading()).toBe(false)
+  })
+
   it('login 成功后写入 token 并更新当前用户', async () => {
     login.mockResolvedValueOnce({
       success: true,

@@ -22,6 +22,17 @@ let initialized = $state(false)
 let roles = $state<string[]>([])
 let permissions = $state<string[]>([])
 
+// 身份切换后，之前发出的读写请求都不能再改写当前用户。
+let sessionVersion = 0
+
+export function invalidateSession(): void {
+  sessionVersion++
+  user = null
+  clearAccessScope()
+  initialized = true
+  loading = false
+}
+
 function resolveHaiResultFailure(
   result: unknown,
   fallback: string,
@@ -120,9 +131,12 @@ async function clearFailedAuthentication(): Promise<string> {
 }
 
 export async function login(input: IamLoginInput): Promise<string | null> {
+  const version = ++sessionVersion
   loading = true
   try {
     const result = await mobileApiClient.iam.auth.login(input)
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     const failure = resolveHaiResultFailure(result, m.common_unknown_error())
     if (!failure.success)
       return failure.message
@@ -130,22 +144,30 @@ export async function login(input: IamLoginInput): Promise<string | null> {
       return m.common_unknown_error()
 
     await mobileApiClient.auth.setTokens(result.data.tokens)
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     user = result.data.user
     setAccessScope(result.data.roles, result.data.permissions)
     return null
   }
   catch {
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     return await clearFailedAuthentication()
   }
   finally {
-    loading = false
+    if (version === sessionVersion)
+      loading = false
   }
 }
 
 export async function register(input: IamRegisterInput): Promise<string | null> {
+  const version = ++sessionVersion
   loading = true
   try {
     const result = await mobileApiClient.iam.auth.register(input)
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     const failure = resolveHaiResultFailure(result, m.common_unknown_error())
     if (!failure.success)
       return failure.message
@@ -153,19 +175,25 @@ export async function register(input: IamRegisterInput): Promise<string | null> 
       return m.common_unknown_error()
 
     await mobileApiClient.auth.setTokens(result.data.tokens)
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     user = result.data.user
     setAccessScope(result.data.roles, result.data.permissions)
     return null
   }
   catch {
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
     return await clearFailedAuthentication()
   }
   finally {
-    loading = false
+    if (version === sessionVersion)
+      loading = false
   }
 }
 
 export async function logout(): Promise<void> {
+  const version = ++sessionVersion
   loading = true
   try {
     const result = await mobileApiClient.iam.auth.logout({})
@@ -176,47 +204,58 @@ export async function logout(): Promise<void> {
   finally {
     // 服务端退出失败时仍屏蔽并清理本地凭据；删除失败交由界面明确提示。
     try {
-      await mobileApiClient.auth.clear()
+      if (version === sessionVersion)
+        await mobileApiClient.auth.clear()
     }
     finally {
-      user = null
-      clearAccessScope()
-      loading = false
+      if (version === sessionVersion)
+        invalidateSession()
     }
   }
 }
 
 export async function updateProfile(input: IamUpdateCurrentUserInput): Promise<string | null> {
+  const version = sessionVersion
   loading = true
-  const result = await mobileApiClient.iam.auth.updateCurrentUser(input)
-  const failure = resolveHaiResultFailure(result, 'Unexpected profile response from server')
-  if (!failure.success) {
-    loading = false
-    return failure.message
+  try {
+    const result = await mobileApiClient.iam.auth.updateCurrentUser(input)
+    if (version !== sessionVersion)
+      return m.common_unknown_error()
+    const failure = resolveHaiResultFailure(result, m.common_unknown_error())
+    if (!failure.success)
+      return failure.message
+    if (!isSuccessResult<IamUser>(result))
+      return m.common_unknown_error()
+    user = result.data
+    return null
   }
-
-  if (!isSuccessResult<IamUser>(result)) {
-    loading = false
-    return 'Unexpected profile response from server'
+  finally {
+    if (version === sessionVersion)
+      loading = false
   }
-
-  user = result.data
-  loading = false
-  return null
 }
 
 export async function refreshCurrentUser(): Promise<void> {
+  const version = sessionVersion
   loading = true
-  const result = await mobileApiClient.iam.auth.currentUser()
-  if (result.success) {
-    const { roles: nextRoles, permissions: nextPermissions, ...currentUser } = result.data
-    user = currentUser
-    setAccessScope(nextRoles, nextPermissions)
+  try {
+    const result = await mobileApiClient.iam.auth.currentUser()
+    if (version !== sessionVersion)
+      return
+    if (result.success) {
+      const { roles: nextRoles, permissions: nextPermissions, ...currentUser } = result.data
+      user = currentUser
+      setAccessScope(nextRoles, nextPermissions)
+    }
+    // 会话失效由刷新回调处理，暂时性网络失败不应抹除已有身份。
   }
-  else {
-    user = null
-    clearAccessScope()
+  catch {
+    // 启动时没有已确认的身份，保持未登录；运行中的账号可以重试。
   }
-  loading = false
-  initialized = true
+  finally {
+    if (version === sessionVersion) {
+      loading = false
+      initialized = true
+    }
+  }
 }

@@ -11,6 +11,7 @@
   import * as m from '#lib/paraglide/messages.js'
   import {
     hasPermission,
+    invalidateSession,
     isAuthenticated,
     isInitialized,
     refreshCurrentUser,
@@ -85,7 +86,7 @@
       changeLocale(localeStore.current)
 
       await initCapacitor()
-      await initApi()
+      await initApi(invalidateSession)
       await refreshCurrentUser()
     }
     catch (error) {

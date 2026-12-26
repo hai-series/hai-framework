@@ -8,11 +8,12 @@ import { ui } from '@h-ai/ui/theme'
 import { mount } from 'svelte'
 import App from './App.svelte'
 import { initApi } from './lib/api.js'
+import { invalidateSession } from './lib/auth-store.svelte.js'
 import './app.css'
 
 async function bootstrap() {
   ui.applyTheme(ui.getSavedTheme(), false)
-  await initApi()
+  await initApi(invalidateSession)
   const target = document.getElementById('app')
   if (!target) {
     throw new Error('Root element #app not found')
