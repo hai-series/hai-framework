@@ -9,7 +9,7 @@ import { core, HaiCommonError } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 import { storage } from '@h-ai/storage'
 import { SUPPORTED_LOCALES } from '{{fullstack.contractPackageName}}'
-import { serverM } from './messages.js'
+import { serverM } from '../../common/messages.js'
 
 export const policyPermission = 'app.roles.manage'
 
@@ -67,7 +67,7 @@ export async function withAdminMutation<T>(context: ServContext, operation: stri
       })
     }, 100_000)
     renewalTimer.unref()
-    const actor = await getAdminUser(context.session?.userId ?? '')
+    const actor = await getAdminUser(context.session?.userId ?? '', context.locale)
     if (!actor.success)
       return actor
     const permitted = await iam.authz.checkPermission(actor.data.id, operation.startsWith('iam.roles.') || operation === 'iam.permissions.sensitiveOperations'
@@ -105,12 +105,12 @@ export async function withAdminMutation<T>(context: ServContext, operation: stri
 }
 
 /** 用户与角色读取失败直接透传，不能把角色查询失败当作普通用户。 */
-export async function getAdminUser(id: string): Promise<HaiResult<AdminUser>> {
+export async function getAdminUser(id: string, locale: ServContext['locale']): Promise<HaiResult<AdminUser>> {
   const user = await iam.user.getUser(id)
   if (!user.success)
     return user
   if (!user.data)
-    return core.err(HaiCommonError.NOT_FOUND, serverM('notFound'))
+    return core.err(HaiCommonError.NOT_FOUND, serverM('notFound', { locale }))
   const roles = await iam.authz.getUserRoles(id)
   if (!roles.success)
     return roles
@@ -156,7 +156,7 @@ export async function createAdminUser(input: AdminCreateUser, context: ServConte
     return registered
   const userId = registered.data.user.id
   await recordAudit(context, 'create', 'users', userId, { role: input.role, accountStatus: input.accountStatus })
-  return getAdminUser(userId)
+  return getAdminUser(userId, context.locale)
 }
 
 /** 安全通知发送后发生未知结果时保留账号，不自动重试或删除已发出的邀请。 */
@@ -178,7 +178,7 @@ export async function inviteAdminUser(input: AdminInviteUser, context: ServConte
   if (!created.success)
     return created
   await recordAudit(context, 'invite', 'users', created.data.user.id, { role: input.role })
-  return getAdminUser(created.data.user.id)
+  return getAdminUser(created.data.user.id, context.locale)
 }
 
 export async function updateAdminUser(input: AdminUpdateUser, context: ServContext): Promise<HaiResult<AdminUser>> {
@@ -216,7 +216,7 @@ export async function updateAdminUser(input: AdminUpdateUser, context: ServConte
     fields: Object.keys(profile),
     role: input.role,
   })
-  return getAdminUser(id)
+  return getAdminUser(id, context.locale)
 }
 
 export async function getAdminRoles(): Promise<HaiResult<{ items: AdminRole[] }>> {
@@ -256,7 +256,7 @@ export async function updateProfile(input: ProfileUpdate, context: ServContext):
   await recordAudit(context, 'update', 'profile', current.data.id, {
     fields: Object.keys(input),
   })
-  return getAdminUser(current.data.id)
+  return getAdminUser(current.data.id, context.locale)
 }
 
 /** 上传路径由服务端生成，禁止客户端写入任意 storage key。 */

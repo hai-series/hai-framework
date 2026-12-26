@@ -13,7 +13,7 @@
 | `packages/{{projectName}}-serv/config/_reach.yml`            | 邮件、短信或通知 API 及通知模板                    |
 | `packages/{{projectName}}-serv/config/_scheduler.yml`        | 已有 Scheduler 的持久化及调度参数                  |
 | `packages/{{projectName}}-serv/config/_storage.yml`          | 备份实际使用的存储；生产归档必须私有               |
-| `packages/{{projectName}}-serv/src/server/security-roles.ts` | 本项目的职责角色与权限映射                         |
+| `packages/{{projectName}}-serv/src/server/modules/users/security-roles.ts` | 本项目的职责角色与权限映射                         |
 | `.env.example`、`.env.dev/.env.test/.env.prod`、`.env.local` | 环境覆盖说明、所选环境配置、本机私有覆盖           |
 
 按功能把下面的配置段合并进已有 YAML，不要整文件覆盖掉登录方式、RBAC、品牌等其他配置。多节点保持一致。`externalProviders` 允许热更新，数据库覆盖同名文件字段。用 `iam.providers.save('staff', { enabled: false })` 可停用文件中定义的入口，调用前先检查管理员权限。此调用会替换整份数据库覆盖。刷新登录页读取公开配置，已签发会话继续按原策略校验。
@@ -196,7 +196,7 @@ reauthentication:
 
 这部分已经启用，不需要一个“角色分离=true”。系统管理员统一管理全部职责账号的资料、状态、角色和密码，可在创建或编辑账号时选择全部五种职责；审计查询和业务配置仍按职责独立授权。重置密码不会激活休眠或注销账号，且会使目标账号已有会话失效。配置管理员的配置页不提供修改密码策略、审计保护等服务端安全配置的权限。
 
-角色名称及权限由 `src/server/security-roles.ts` 的 `APP_DUTIES` 维护，启动时按这个映射同步角色权限。项目改变职责时同步服务端守卫、UI 菜单和测试，不要只改菜单或临时改数据库。不把这些职责角色设成框架的 `rbac.superAdminRole`，模板会拒绝绕过职责分离的设置。这些是示例应用规则，可以按实际业务替换，不是框架对所有项目写死的角色。
+角色名称及权限由 `src/server/modules/users/security-roles.ts` 的 `APP_DUTIES` 维护，启动时按这个映射同步角色权限。项目改变职责时同步服务端守卫、UI 菜单和测试，不要只改菜单或临时改数据库。不把这些职责角色设成框架的 `rbac.superAdminRole`，模板会拒绝绕过职责分离的设置。这些是示例应用规则，可以按实际业务替换，不是框架对所有项目写死的角色。
 
 ## 登录时间和客户端地址
 

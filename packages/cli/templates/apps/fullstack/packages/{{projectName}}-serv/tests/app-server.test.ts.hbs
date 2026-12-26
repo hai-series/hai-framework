@@ -14,7 +14,7 @@ import { ServConfigSchema } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createServerApp } from '../src/app-server.js'
-import { closeModules, initializeModules } from '../src/server/runtime.js'
+import { closeModules, initializeModules } from '../src/server/infrastructure/runtime.js'
 
 const PREFIX = '/api/v1'
 const TEST_PASSWORD = 'TemplateTest123!'

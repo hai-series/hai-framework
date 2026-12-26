@@ -28,14 +28,14 @@
 - `config/_core.yml`：应用元信息（名称 / 版本 / 环境 / 语言），启动时由 `core.config` 加载。
 - `config/_serv.yml`：监听、可信代理、访问规则、固定窗口限流、CORS 和传输加密。限流默认关闭，生产开启后通过共享 Redis 计数。启用与验证见根目录的 [安全配置指南](../../docs/security-configuration.md#配置请求来源限流与密钥交换)。
 - `config/_db.yml` / `_cache.yml` / `_iam.yml` / `_storage.yml` / `_audit.yml` / `_reach.yml`：管理及开发通知配置，初始化前使用模块公开 Schema 验证。Reach 默认控制台 Provider，生产按注释替换为 SMTP/短信/API。
-- `config/_ai.yml` / `_vecdb.yml` / `_payment.yml` / `_kit.yml`：保留未启用模块的完整注释示例；配置文件存在不代表模块已接入。先在本 workspace 安装对应依赖，再在 `src/server/runtime.ts` 按公开 Schema 校验、初始化并反序关闭，接入实际业务后按需取消注释。整份注释先去掉一层外层注释，可选字段继续按需开启。scheduler 已用于审计任务，配置位于 `_scheduler.yml`。
-- `src/index.ts`：进程入口，通过 `src/server/runtime.ts` 先向 Core 注册各模块公开 Schema 并加载配置，再初始化 reldb → cache → crypto → storage → reach（有配置时）→ audit → iam → scheduler（有任务时）；YAML 未声明的合法可选字段同样支持细项环境变量，启动失败及退出反序释放。
+- `config/_ai.yml` / `_vecdb.yml` / `_payment.yml` / `_kit.yml`：保留未启用模块的完整注释示例；配置文件存在不代表模块已接入。先在本 workspace 安装对应依赖，再在 `src/server/infrastructure/runtime.ts` 按公开 Schema 校验、初始化并反序关闭，接入实际业务后按需取消注释。整份注释先去掉一层外层注释，可选字段继续按需开启。scheduler 已用于审计任务，配置位于 `_scheduler.yml`。
+- `src/index.ts`：进程入口，通过 `src/server/infrastructure/runtime.ts` 先向 Core 注册各模块公开 Schema 并加载配置，再初始化 reldb → cache → crypto → storage → reach（有配置时）→ audit → iam → scheduler（有任务时）；YAML 未声明的合法可选字段同样支持细项环境变量，启动失败及退出反序释放。
 - 默认不安装 AI、vecdb、payment 和 datapipe。后续接入 AI 时安装对应依赖，在 reldb/cache 之后初始化 vecdb、在其余依赖之后初始化 AI；关闭时先释放 AI，最后释放 vecdb/关系库。生产环境必须使用共享后端，根 `.env.prod` 默认连接 Compose `db/cache/storage`，新增 vecdb 后补充共享向量库配置；凭据和真实 Reach Provider JSON 私有注入。
 - `src/app-server.ts`：服务装配入口，挂载健康检查、OpenAPI、docs 与 procedures；应用名称 / 版本与 CORS 来源均取自上述配置。
 - `src/server/procedures/app-procedures.ts`：app 领域 procedures，对应 contract 中的 `app.info` / `app.echo` 路由。
 - `src/server/procedures/admin-procedures.ts`：认证、管理员用户/角色/审计管理和个人设置，使用 `.auth()` / `.permission(...)` 守卫。每个请求读取用户最新启用状态、角色和权限。
 - 标准认证 procedures 复用 `@h-ai/serv` 的 `serv.createIamProcedures`。注册、登录方式、重置与协议由 `_iam.yml` 控制。登录、退出、修改密码追加业务审计。HTTP App 类型复用公开 `ServHttpApp`。
-- `src/server/admin-service.ts`：角色分配、头像上传和审计编排，全部底层操作复用 hai 模块。初始使用 admin、audit_admin、config_admin、business_operator 和 user 五种角色，四类职责及基础成员权限由 security-roles.ts 配置；锁内重新鉴权，默认禁止管理员自删、自禁用、自降级，并补偿用户更新失败后的角色变更。业务规则可按需求替换，保留的不变量需验证并发与失败路径。
+- `src/server/modules/users/admin-service.ts`：角色分配、头像上传和审计编排，全部底层操作复用 hai 模块。初始使用 admin、audit_admin、config_admin、business_operator 和 user 五种角色，四类职责及基础成员权限由 security-roles.ts 配置；锁内重新鉴权，默认禁止管理员自删、自禁用、自降级，并补偿用户更新失败后的角色变更。业务规则可按需求替换，保留的不变量需验证并发与失败路径。
 - `tests/app-server.test.ts`：真实加密 HTTP 测试，覆盖 Cookie/受信原生刷新、RBAC、旧会话权限、并发管理操作、补偿、头像安全、偏好、审计及会话失效。
 
 CLI 已在根目录 `.env.dev.local/.env.test.local/.env.prod.local` 为每个环境的 admin、audit_admin、config_admin、business_operator 分别生成独立随机强密码，对应 `HAI_ADMIN_DEFAULT_PASSWORD`、`HAI_AUDIT_ADMIN_PASSWORD`、`HAI_CONFIG_ADMIN_PASSWORD`、`HAI_BUSINESS_OPERATOR_PASSWORD`。已有账号不改密或重新分配职责；未配置密码的独立职责账号不创建；`dev`/`start` 自动读取，首次登录使用用户名 `admin` 和该密码。仅在没有用户时创建管理员，不重设已有用户密码。密码不符合 `_iam.yml` 策略时，启动日志显示具体原因及错误码。这些私有文件不提交 Git，克隆后通过受保护配置分发对应环境秘密；私有文件或进程变量可覆盖，`.env.example` 不含真实密码。所有业务 JSON 请求和响应强制加密；健康检查和随机路径的只读头像图片可直接访问。头像支持 PNG/JPEG/WebP，最大 512 KiB，校验内容特征和大小后由服务端生成 key，不能指定任意文件路径。
@@ -88,6 +88,10 @@ CLI 将本地开发和测试的示例密钥环写入根目录的 `.env.dev`、`.
 ## 用户反馈
 
 启用反馈时，在 `config/_feedback.yml` 设置 `appId`，并按需填写 `limits`、`capture` 和 `retention.days`。服务端初始化 RelDB 后挂载反馈契约。反馈正文、回复、补充请求与附件通过关系库事务保存。详情从本人列表或处理列表查看。权限、容量和验证步骤见生成应用的 `.agents/skills/hai-feedback/SKILL.md`。
+
+## 模块与语言资源
+
+`src/server/procedures` 聚合接口，`modules/users`、`modules/settings` 和 `modules/audit` 分别维护账号、配置和审计，`infrastructure/runtime.ts` 管理初始化和关闭。公共消息入口 `src/server/common/messages.ts` 读取服务包 `messages/*.json`。请求分支传入当前上下文的 locale。
 
 ## 开发测试
 

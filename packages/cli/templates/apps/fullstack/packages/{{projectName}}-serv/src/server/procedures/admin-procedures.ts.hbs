@@ -4,6 +4,8 @@ import { core, HaiCommonError } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 import { serv } from '@h-ai/serv'
 import { adminContract, profileContract } from '{{fullstack.contractPackageName}}'
+import { serverM } from '../common/messages.js'
+import { readBusinessSettings, saveBusinessSettings } from '../modules/settings/business-settings.js'
 import {
   createAdminUser,
   getAdminRoles,
@@ -16,9 +18,7 @@ import {
   updateProfile,
   uploadAvatar,
   withAdminMutation,
-} from '../admin-service.js'
-import { readBusinessSettings, saveBusinessSettings } from '../business-settings.js'
-import { serverM } from '../messages.js'
+} from '../modules/users/admin-service.js'
 
 /** 身份认证沿用框架公共契约与 refresh-cookie 传输。 */
 export function createAuthProcedures() {

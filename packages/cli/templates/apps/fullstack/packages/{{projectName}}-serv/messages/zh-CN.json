@@ -1,0 +1,15 @@
+{
+  "admin": "系统管理员",
+  "audit_admin": "审计管理员",
+  "config_admin": "配置管理员",
+  "dutyProtected": "不能通过此入口修改其他职责的权限定义。",
+  "user": "普通用户",
+  "business_operator": "业务操作员",
+  "notFound": "用户或角色不存在",
+  "unauthorized": "请提供要撤销的访问令牌",
+  "selfProtection": "不能删除当前管理员或修改其职责、有效期和账号状态",
+  "invalidAvatar": "请选择不超过 512 KB 的有效 PNG、JPEG 或 WebP 图片",
+  "busy": "系统繁忙，请稍后重试",
+  "unsupportedPreference": "不支持此语言或主题",
+  "invalidDateRange": "结束时间不能早于开始时间"
+}

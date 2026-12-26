@@ -2,8 +2,9 @@
   import type { ChangePasswordFormData } from '@h-ai/ui'
   import type { AdminRoleCode, AdminUser } from '{{fullstack.contractPackageName}}'
   import type { ManagementStore } from '../stores/management-store.svelte.js'
-  import { Avatar, Badge, BareInput, Button, Card, ChangePasswordForm, DataTable, FilterBar, FormField, FormLayout, Input, Modal, PageHeader, Pagination, PasswordInput, Select, Skeleton, Tag, ui } from '@h-ai/ui'
+  import { Avatar, Badge, BareInput, Button, Card, ChangePasswordForm, CrudPage, FormField, FormLayout, Input, Modal, PasswordInput, Select, Tag, ui } from '@h-ai/ui'
   import { AdminRoleCodeSchema } from '{{fullstack.contractPackageName}}'
+  import { MediaQuery } from 'svelte/reactivity'
   import * as m from '../paraglide/messages.js'
   import { roleLabel } from '../security/role-label.js'
 
@@ -55,10 +56,6 @@
     label: roleLabel(value),
   })))
   const statusOptions = $derived([
-    {
-      value: 'all',
-      label: m.all_statuses(),
-    },
     {
       value: 'active',
       label: m.account_active(),
@@ -159,65 +156,88 @@
       void store.uploadAvatar(file, user.id)
     event.currentTarget.value = ''
   }
+  const compact = new MediaQuery('(max-width: 767px)')
+  const byId = $derived(new Map(store.users.map(user => [user.id, user])))
+  const nav = {
+    pathname: '',
+    navigate: (url: string) => store.navigateUsers(url),
+  }
+  const pagination = { showTotal: false, showSizeChanger: false }
+  const data = {
+    get items() { return store.users },
+    get page() { return store.usersPage },
+    get pageSize() { return store.pageSize },
+    get total() { return store.usersTotal },
+    filters: {
+      get search() { return applied.search },
+      get accountStatus() { return applied.accountStatus },
+      get sortBy() { return store.usersSortBy },
+      get sortDirection() { return store.usersSortDirection },
+    },
+  }
+  const crud = $derived(ui.defineCrud({
+    name: 'users',
+    label: m.nav_users,
+    searchPlaceholder: m.users_search,
+    fields: columns.map(c => c.key === 'accountStatus'
+      ? {
+        id: c.key,
+        label: c.label,
+        type: 'select' as const,
+        filterable: true,
+        options: statusOptions,
+      }
+      : { id: c.key, label: c.label, type: 'text' as const }),
+    api: {
+      list: async () => data,
+    },
+  }))
 </script>
 
 <section class='flex min-h-0 flex-1 flex-col gap-3' data-testid='users-page'>
-  <PageHeader title={m.nav_users()} description={m.users_description()} class='mb-0 shrink-0'>
-    {#snippet actions()}
-      {#if !failed}
-        {#if store.authConfig?.initialCredentials?.enabled}<Button variant='outline' size='sm' onclick={() => openEditor(null, true)} data-testid='invite-user'>{m.invitation_title()}</Button>{/if}
-        <Button variant='primary' size='sm' onclick={() => openEditor(null)} data-testid='create-user'>{m.user_create()}</Button>
-      {/if}
-    {/snippet}
-  </PageHeader>
-  <div class='flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-base-content/8 bg-base-100'>
-    <form class='shrink-0 border-b border-base-content/8 p-3' onsubmit={(event) => {
-      event.preventDefault()
-      void store.queryUsers()
-    }}>
-      <FilterBar resultCount={store.usersTotal} activeCount={filters.filter(filter => filter.value).length} onreset={() => {
-        ui.clearTableSort(store.usersPreferencesKey)
-        store.usersSearch = ''
-        store.usersStatus = 'all'
-        store.usersSortBy = 'createdAt'
-        store.usersSortDirection = 'desc'
-        void store.queryUsers()
-      }} data-testid='users-filters'>
-        {#snippet filterSummary()}
-          {#each filters as filter (filter.key)}
-            {#if filter.value}
-              {@const text = `${filter.label} · ${filter.value}`}
-              <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => void store.removeUserFilter(filter.key)}>
-                <span class='truncate' title={text}>{text}</span>
-              </Tag>
-            {/if}
-          {/each}
-        {/snippet}
-        {#snippet leading()}<div class='min-w-0 flex-1'><Input type='search' size='sm' bind:value={store.usersSearch} placeholder={m.users_search()} data-testid='users-search' /></div>{/snippet}
-        {#snippet actions()}<Button type='submit' submitHint size='sm' variant='outline' disabled={store.loading}>{m.search()}</Button>{/snippet}
-        <div class='w-full sm:w-40'><Select size='sm' bind:value={store.usersStatus} options={statusOptions} /></div>
-      </FilterBar>
-    </form>
-    {#if failed}
-      <div role='alert' data-testid='users-query-error' class='flex shrink-0 flex-wrap items-start gap-3 border-b border-base-content/10 bg-warning/10 px-4 py-3 text-sm'>
-        <div class='min-w-0 flex-1 basis-48 wrap-anywhere'>
-          {#if store.users.length}
-            <p class='font-medium'>{m.users_previous({ page: store.usersPage })}</p>
-            <details class='mt-1 text-xs text-base-content/80'>
-              <summary class='cursor-pointer py-1'>{m.details()}</summary>
-              <p class='max-h-24 overflow-auto py-1'>{failed.message}</p>
-            </details>
-          {:else}
-            <p>{failed.message}</p>
-          {/if}
-        </div>
-        <Button variant='outline' size='sm' disabled={store.loading} onclick={() => failed && store.loadUsers(failed.page, failed.filters)}>{m.users_retry()}</Button>
+  {#if failed}
+    <div role='alert' data-testid='users-query-error' class='flex shrink-0 flex-wrap items-start gap-3 border-b border-base-content/10 bg-warning/10 px-4 py-3 text-sm'>
+      <div class='min-w-0 flex-1 basis-48 wrap-anywhere'>
+        {#if store.users.length}
+          <p class='font-medium'>{m.users_previous({ page: store.usersPage })}</p>
+          <details class='mt-1 text-xs text-base-content/80'>
+            <summary class='cursor-pointer py-1'>{m.details()}</summary>
+            <p class='max-h-24 overflow-auto py-1'>{failed.message}</p>
+          </details>
+        {:else}
+          <p>{failed.message}</p>
+        {/if}
       </div>
-    {/if}
-    {#if !failed || store.users.length}
-    <div inert={!!failed} class='hidden min-h-0 flex-1 overflow-auto md:flex md:flex-col'>
-      <DataTable data={store.users} preferencesKey={store.usersPreferencesKey} {columns} keyField='id' loading={store.loading} striped={false} sortKey={store.usersSortBy} sortDir={store.usersSortDirection} onsort={(key, direction) => void store.sortUsers(key, direction)} class='min-h-0 flex-1 overflow-auto'>
-        {#snippet cell(user, key)}
+      <Button variant='outline' size='sm' disabled={store.loading} onclick={() => failed && store.loadUsers(failed.page, failed.filters)}>{m.users_retry()}</Button>
+    </div>
+  {/if}
+  <div class='min-h-0 flex-1 flex-col' class:flex={!failed || store.users.length > 0} class:hidden={!!failed && !store.users.length} inert={!!failed}>
+    <CrudPage {crud} {data} {nav} {pagination} showResultCount rowClickDetail={false}
+      showHeader={false} loading={store.loading}
+      tablePreferencesKey={store.usersPreferencesKey} sortableColumns={columns.filter(c => c.sortable)}
+      card={compact.current ? userCard : undefined} data-testid='users-filters'>
+      {#snippet toolbarLeading()}
+        <p class='text-sm text-base-content/80'>{m.users_description()}</p>
+      {/snippet}
+      {#snippet toolbarActions()}
+        {#if !failed}
+          {#if store.authConfig?.initialCredentials?.enabled}<Button variant='outline' size='sm' onclick={() => openEditor(null, true)} data-testid='invite-user'>{m.invitation_title()}</Button>{/if}
+          <Button variant='primary' size='sm' onclick={() => openEditor(null)} data-testid='create-user'>{m.user_create()}</Button>
+        {/if}
+      {/snippet}
+      {#snippet filterSummary()}
+        {#each filters as filter (filter.key)}
+          {#if filter.value}
+            {@const text = `${filter.label} · ${filter.value}`}
+            <Tag closable class='max-w-full' removeLabel={m.remove_filter({ filter: text })} onclose={() => void store.removeUserFilter(filter.key)}>
+              <span class='truncate' title={text}>{text}</span>
+            </Tag>
+          {/if}
+        {/each}
+      {/snippet}
+      {#snippet tableCell(row, key)}
+        {@const user = byId.get(String(row.id))}
+        {#if user}
           {#if key === 'username'}
             <div class='flex items-center gap-3'>
               <Avatar name={user.displayName || user.username} src={user.avatarUrl} size='sm' />
@@ -225,73 +245,69 @@
             </div>
           {:else if key === 'roles'}
             <Badge variant={user.roles.includes('admin')
-? 'primary'
-: 'ghost'}>{user.roles.map(roleLabel).join(', ')}</Badge>
+              ? 'primary'
+              : 'ghost'}>{user.roles.map(roleLabel).join(', ')}</Badge>
           {:else if key === 'accountStatus'}
             <Badge variant={user.accountStatus === 'active'
-? 'success'
-: user.accountStatus === 'dormant'
-? 'warning'
-: 'ghost'}>{user.accountStatus === 'active'
-? m.account_active()
-: user.accountStatus === 'dormant'
-? m.account_dormant()
-: m.account_closed()}</Badge>
+              ? 'success'
+              : user.accountStatus === 'dormant'
+              ? 'warning'
+              : 'ghost'}>{user.accountStatus === 'active'
+              ? m.account_active()
+              : user.accountStatus === 'dormant'
+              ? m.account_dormant()
+              : m.account_closed()}</Badge>
           {:else if key === 'createdAt'}
             <span class='whitespace-nowrap text-xs text-base-content/80'>{store.formatDate(user.createdAt)}</span>
           {:else if key === 'email'}
             {user.email || '—'}
           {/if}
-        {/snippet}
-        {#snippet actions(user)}
-          {#if !failed}{@render userActions(user)}{:else}—{/if}
-        {/snippet}
-      </DataTable>
-    </div>
-    <div inert={!!failed} class='min-h-0 flex-1 space-y-3 overflow-auto p-4 md:hidden' data-testid='user-cards'>
-      {#if store.loading}
-        <Skeleton count={3} />
-      {:else if store.users.length === 0}
-        <p class='py-8 text-center text-sm text-base-content/80'>{m.users_empty()}</p>
-      {:else}
-        {#each store.users as user (user.id)}
-          <Card bordered shadow={false}>
-            <div class='flex items-center gap-3'>
-              <Avatar name={user.displayName || user.username} src={user.avatarUrl} size='sm' />
-              <div class='min-w-0 flex-1'><p class='truncate font-medium'>{user.displayName || user.username}</p><p class='truncate text-xs text-base-content/80'>@{user.username}</p></div>
-              <Badge size='sm' variant={user.accountStatus === 'active'
-? 'success'
-: user.accountStatus === 'dormant'
-? 'warning'
-: 'ghost'}>{user.accountStatus === 'active'
-? m.account_active()
-: user.accountStatus === 'dormant'
-? m.account_dormant()
-: m.account_closed()}</Badge>
-            </div>
-            <p class='mt-3 truncate text-xs text-base-content/80' title={user.email}>{user.email || '—'}</p>
-            <div class='mt-3 flex flex-wrap items-center justify-between gap-2'>
-              <Badge size='sm' variant={user.roles.includes('admin')
-? 'primary'
-: 'ghost'}>{user.roles.map(roleLabel).join(', ')}</Badge>
-              {#if !failed}{@render userActions(user)}{/if}
-            </div>
-          </Card>
-        {/each}
-      {/if}
-    </div>
-    <div inert={!!failed} class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'>
-      <Pagination showTotal={false} page={store.usersPage} total={store.usersTotal} pageSize={store.pageSize} onchange={page => void store.loadUsers(page)} />
-    </div>
-    {/if}
+        {/if}
+      {/snippet}
+      {#snippet listItemActions(row)}
+        {@const user = byId.get(String(row.id))}
+        {#if user && !failed}{@render userActions(user)}{/if}
+      {/snippet}
+    </CrudPage>
   </div>
 </section>
 
+{#snippet userCard(row: Record<string, unknown>)}
+  {@const user = byId.get(String(row.id))}
+  {#if user}
+    <div data-testid='user-cards'>
+      <Card bordered shadow={false}>
+        <div class='flex items-center gap-3'>
+          <Avatar name={user.displayName || user.username} src={user.avatarUrl} size='sm' />
+          <div class='min-w-0 flex-1'><p class='truncate font-medium'>{user.displayName || user.username}</p><p class='truncate text-xs text-base-content/80'>@{user.username}</p></div>
+          <Badge size='sm' variant={user.accountStatus === 'active'
+            ? 'success'
+            : user.accountStatus === 'dormant'
+            ? 'warning'
+            : 'ghost'}>{user.accountStatus === 'active'
+            ? m.account_active()
+            : user.accountStatus === 'dormant'
+            ? m.account_dormant()
+            : m.account_closed()}</Badge>
+        </div>
+        <p class='mt-3 truncate text-xs text-base-content/80' title={user.email}>{user.email || '—'}</p>
+        <div class='mt-3 flex flex-wrap items-center justify-between gap-2'>
+          <Badge size='sm' variant={user.roles.includes('admin')
+            ? 'primary'
+            : 'ghost'}>{user.roles.map(roleLabel).join(', ')}</Badge>
+          {#if !failed}{@render userActions(user)}{/if}
+        </div>
+      </Card>
+    </div>
+  {/if}
+{/snippet}
+
+<!-- hai-allow CRUD003 -- CrudEditPanel 无法在同一表单切换邀请、临时期限及本人角色保护，复用 FormLayout 和校验控件 -->
 <Modal bind:open={editorOpen} title={editing
-? m.user_edit()
-: invitation
-? m.invitation_title()
-: m.user_create()} closeOnBackdrop={!store.saving} closeOnEscape={!store.saving} size='3xl' data-testid='user-editor'>
+  ? m.user_edit()
+  : invitation
+  ? m.invitation_title()
+  : m.user_create()} closeOnBackdrop={!store.saving} closeOnEscape={!store.saving} size='3xl' data-testid='user-editor'>
   <form onsubmit={submit}>
     {#if invitation}<p class='mb-4 text-sm text-base-content/80'>{m.invitation_hint()}</p>{/if}
     <FormLayout columns={2} labelPosition='left' labelWidth='6rem'>
@@ -305,29 +321,29 @@
       {/if}
       {#if invitation && store.authConfig?.passwordReset.mode === 'phone'}<FormField label={m.invitation_phone()} required><Input type='tel' bind:value={phone} required maxlength={32} data-testid='invite-phone' /></FormField>{/if}
       <FormField label={m.account_type()}><Select bind:value={accountType} options={[
-{
-value: 'permanent',
-label: m.account_permanent(),
-},
-{
-value: 'temporary',
-label: m.account_temporary(),
-},
-]} data-testid='account-type' /></FormField>
+        {
+          value: 'permanent',
+          label: m.account_permanent(),
+        },
+        {
+          value: 'temporary',
+          label: m.account_temporary(),
+        },
+      ]} data-testid='account-type' /></FormField>
       <FormField label={m.account_state()}><Select bind:value={accountStatus} disabled={invitation || editing?.id === store.user?.id} options={[
-{
-value: 'active',
-label: m.account_active(),
-},
-{
-value: 'dormant',
-label: m.account_dormant(),
-},
-{
-value: 'closed',
-label: m.account_closed(),
-},
-]} data-testid='account-state' /></FormField>
+        {
+          value: 'active',
+          label: m.account_active(),
+        },
+        {
+          value: 'dormant',
+          label: m.account_dormant(),
+        },
+        {
+          value: 'closed',
+          label: m.account_closed(),
+        },
+      ]} data-testid='account-state' /></FormField>
       <FormField label={m.account_expires()} required={accountType === 'temporary'}><Input type='datetime-local' bind:value={expiresAt} required={accountType === 'temporary'} data-testid='account-expires' /></FormField>
       <FormField label={m.user_role()}><Select bind:value={role} options={roleOptions} disabled={editing?.id === store.user?.id} data-testid='user-role' /></FormField>
       <div class='flex justify-end gap-2 border-t border-base-content/8 pt-4'>

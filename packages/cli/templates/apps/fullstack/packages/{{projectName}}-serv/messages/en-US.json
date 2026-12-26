@@ -1,0 +1,15 @@
+{
+  "admin": "System administrator",
+  "audit_admin": "Audit administrator",
+  "config_admin": "Configuration administrator",
+  "dutyProtected": "This operation cannot change permission definitions for other duties.",
+  "user": "User",
+  "business_operator": "Business operator",
+  "notFound": "User or role does not exist",
+  "unauthorized": "Provide the access token to revoke",
+  "selfProtection": "Ask another administrator to change your duty, expiry or account status",
+  "invalidAvatar": "Choose a valid PNG, JPEG or WebP image up to 512 KB",
+  "busy": "The system is busy. Please try again",
+  "unsupportedPreference": "This language or theme is not supported",
+  "invalidDateRange": "End date must not precede start date"
+}

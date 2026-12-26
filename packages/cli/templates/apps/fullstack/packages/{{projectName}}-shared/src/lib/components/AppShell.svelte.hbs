@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import type { ManagementPage, ManagementStore } from '../stores/management-store.svelte.js'
+  import type { ManagementStore } from '../stores/management-store.svelte.js'
   import { MediaQuery } from 'svelte/reactivity'
   import { Avatar, Badge, BareButton, Button, Drawer, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, WorkspaceLayout } from '@h-ai/ui'
   import { sessionRecovery } from '../api/session-recovery.svelte.js'
@@ -33,16 +33,37 @@
     if (wide.current)
       menuOpen = false
   })
-  const items = $derived([
+  const identity = $derived([
     {
       id: 'users',
       label: m.nav_users(),
-      icon: 'icon-[tabler--users]',
     },
     {
       id: 'roles',
       label: m.nav_roles(),
-      icon: 'icon-[tabler--shield-lock]',
+    },
+  ].filter(item => store.canOpenPage(item.id)))
+  const personal = $derived([
+    {
+      id: 'profile',
+      label: m.profile_title(),
+    },
+    {
+      id: 'preferences',
+      label: m.preferences_title(),
+    },
+    {
+      id: 'password',
+      label: m.password_title(),
+    },
+  ] as const)
+  const inIdentity = $derived(identity.some(item => item.id === store.page))
+  const inSettings = $derived(store.page === 'settings')
+  const primary = $derived([
+    {
+      id: 'identity',
+      label: m.nav_identity(),
+      icon: 'icon-[tabler--users]',
     },
     {
       id: 'configuration',
@@ -66,12 +87,26 @@
       label: m.settings_title(),
       icon: 'icon-[tabler--settings]',
     },
-  ].filter(item => store.canOpenPage(item.id)))
-  const title = $derived(items.find(item => item.id === store.page)?.label ?? store.info?.name ?? '')
+  ].filter(item => item.id === 'identity'
+    ? identity.length > 0
+    : store.canOpenPage(item.id)))
+  const active = $derived(inIdentity ? 'identity' : store.page)
+  const title = $derived(inSettings
+    ? personal.find(item => item.id === store.settingsSection)?.label
+    : [
+        ...identity,
+        ...primary,
+      ].find(item => item.id === store.page)?.label)
+  let collapsed = $state(false)
+  let primaryWidth = $state(208)
 
-  function navigate(page: ManagementPage) {
+  function resize(value: number | undefined) {
+    if (value !== undefined && !collapsed)
+      primaryWidth = value
+  }
+
+  function closeMenu() {
     menuOpen = false
-    void store.navigate(page)
   }
 </script>
 
@@ -79,22 +114,72 @@
 <ReauthenticationDialog open={sensitiveActions.open} loading={sensitiveActions.loading} error={sensitiveActions.error} onsubmit={password => sensitiveActions.submit(password)} onclose={() => sensitiveActions.cancel()} />
 
 <div class="flex h-dvh overflow-hidden bg-base-200/50 text-base-content" class:hai-safe-area={platform === 'app'}>
+  {#snippet subitems(group: string)}
+    <div class="flex flex-col gap-1 p-2">
+      {#if group === 'identity'}
+        {#each identity as item (item.id)}
+          <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {item.id === store.page
+              ? 'bg-primary/10 font-medium text-primary'
+              : 'text-base-content/80 hover:bg-base-content/5'}"
+            aria-current={item.id === store.page
+              ? 'page'
+              : undefined} data-testid="nav-{item.id}" href={`#/${item.id}`} onclick={closeMenu}>{item.label}</a>
+        {/each}
+      {:else if group === 'settings'}
+        {#each personal as item (item.id)}
+          {@const selected = inSettings && item.id === store.settingsSection}
+          <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {selected ? 'bg-primary/10 font-medium text-primary' : 'text-base-content/80 hover:bg-base-content/5'}"
+            aria-current={selected ? 'page' : undefined} data-testid="nav-{item.id}" href={item.id === 'profile'
+              ? '#/settings'
+              : `#/settings?section=${item.id}`} onclick={closeMenu}>{item.label}</a>
+        {/each}
+      {/if}
+    </div>
+  {/snippet}
+
+  {#snippet secondary()}
+    <aside data-testid="admin-secondary" class="flex h-full min-h-0 flex-col border-r border-base-content/10 bg-base-100">
+      <p class="flex min-h-12 items-center px-5 text-sm font-medium">{inSettings
+              ? m.settings_title()
+              : m.nav_identity()}</p>
+      <nav aria-label={m.nav_secondary()} class="min-h-0 flex-1 overflow-y-auto">{@render subitems(active)}</nav>
+    </aside>
+  {/snippet}
+
   {#snippet navigation()}
-    <aside class="flex h-full w-full flex-col border-r border-base-content/8 bg-base-100">
-        <div class="flex h-12 items-center gap-3 border-b border-base-content/8 px-5">
-          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-content"><span class="icon-[tabler--hexagon-letter-h] size-5"></span></span>
-          <span class="truncate text-sm font-semibold" data-testid="app-name">{store.info?.name}</span>
-        </div>
-        <nav class="flex-1 space-y-1 p-3" aria-label={m.navigation()}>
-          {#each items as item (item.id)}
-            <BareButton class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors {store.page === item.id
-    ? 'bg-primary/10 font-medium text-primary'
-    : 'text-base-content/60 hover:bg-base-content/4'}" onclick={() => navigate(item.id)} data-testid="nav-{item.id}">
-              <span class="{item.icon} size-4.5"></span>{item.label}
-            </BareButton>
-          {/each}
-        </nav>
-        <div class="border-t border-base-content/8 px-3 py-2 text-xs text-base-content/40"><span data-testid="app-version">v{store.info?.version}</span></div>
+    {@const small = wide.current && collapsed}
+    <aside data-testid="admin-primary" class="flex h-full min-h-0 w-full flex-col border-r border-base-content/10 bg-base-100">
+      <div class="flex min-h-12 items-center gap-3 border-b border-base-content/8 px-4">
+        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-content"><span class="icon-[tabler--hexagon-letter-h] size-5"></span></span>
+        <span class="truncate text-sm font-semibold" class:sr-only={small} data-testid="app-name">{store.info?.name}</span>
+      </div>
+      <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2" aria-label={m.nav_primary()}>
+        {#each primary as item (item.id)}
+          <a class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors {active === item.id
+            ? 'bg-primary/10 font-medium text-primary'
+            : 'text-base-content/80 hover:bg-base-content/5'}" aria-label={item.label}
+            title={small ? item.label : undefined} aria-current={active === item.id
+              ? 'true'
+              : undefined}
+            href={`#/${item.id === 'identity'
+              ? identity[0].id
+              : item.id}`} onclick={closeMenu} data-testid="nav-{item.id}">
+            <span class="{item.icon} size-5 shrink-0"></span><span class:sr-only={small}>{item.label}</span>
+          </a>
+          {#if !wide.current && (item.id === 'identity' || item.id === 'settings')}
+            <div class="pl-5">{@render subitems(item.id)}</div>
+          {/if}
+        {/each}
+      </nav>
+      {#if wide.current}
+        <BareButton class="flex min-h-11 items-center gap-2 px-5" ariaLabel={small
+              ? m.nav_expand()
+              : m.nav_collapse()} ariaExpanded={!small} onclick={() => collapsed = !collapsed} data-testid="admin-collapse">
+          <span class="icon-[tabler--layout-sidebar-left-collapse] size-5" class:rotate-180={small}></span>
+          {#if !small}{m.nav_collapse()}{/if}
+        </BareButton>
+      {/if}
+      <div class="border-t border-base-content/8 px-3 py-2 text-xs text-base-content/80" class:sr-only={small}><span data-testid="app-version">v{store.info?.version}</span></div>
     </aside>
   {/snippet}
   {#if !wide.current && menuOpen}
@@ -104,20 +189,23 @@
       </Drawer>
     </div>
   {/if}
-  <SplitPane width={240} minFirst={192} minSecond={480} breakpoint={1024} compact='inline' class='flex-1'>
+  <SplitPane bind:width={() => collapsed ? 68 : primaryWidth, resize} minFirst={collapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
     {#snippet first()}
       {#if wide.current}{@render navigation()}{/if}
     {/snippet}
-    <WorkspaceLayout {title} data-guide='admin-content'>
+    <SplitPane first={wide.current && (inIdentity || inSettings)
+              ? secondary
+              : undefined} width={176} minFirst={144} minSecond={480} breakpoint={0} class='flex-1'>
+    <WorkspaceLayout title={title ?? store.info?.name ?? ''} class={inSettings ? 'bg-base-100' : ''} data-guide='admin-content'>
       {#snippet leading()}<BareButton class="min-h-11 min-w-11 rounded-lg p-2 hover:bg-base-content/5 lg:hidden" ariaLabel={m.open_menu()} ariaExpanded={menuOpen} onclick={() => { menuOpen = !menuOpen }} data-testid="mobile-menu"><span class="icon-[tabler--menu-2] size-5"></span></BareButton>{/snippet}
       {#snippet actions()}
           <Button variant="ghost" size="sm" onclick={onhelp} data-guide="admin-help" data-testid="admin-help" ariaLabel={m.guide_help_title()}><span class="icon-[tabler--help-circle] size-4"></span><span class="hidden sm:inline">{m.guide_help_title()}</span></Button>
-  {{#if features.feedback}}
+{{#if features.feedback}}
           <FeedbackEntry canSubmit={store.hasPermission('feedback:create')} captureKey={store.user?.id} />
-  {{/if}}
+{{/if}}
           <Badge variant="ghost" size="sm" data-testid="app-environment">{store.info?.env}</Badge>
           {#if store.user}
-            <BareButton class="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-base-content/5 sm:px-2" ariaLabel={m.settings_title()} onclick={() => navigate('settings')} data-guide="admin-profile">
+            <BareButton class="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-base-content/5 sm:px-2" ariaLabel={m.settings_title()} onclick={() => store.openSettings('profile')} data-guide="admin-profile">
               <Avatar name={store.user.displayName || store.user.username} src={store.user.avatarUrl} size="sm" />
               <span class="hidden max-w-36 truncate text-sm sm:block">{store.user.displayName || store.user.username}</span>
             </BareButton>
@@ -127,5 +215,6 @@
       {#if store.info?.notice}<p class='mb-2 rounded-lg bg-info/10 p-2 text-sm' data-testid='business-notice'>{store.info.notice}</p>{/if}{@render children()}
       {#snippet footer()}{store.info?.name} · v{store.info?.version}{/snippet}
     </WorkspaceLayout>
+    </SplitPane>
   </SplitPane>
 </div>

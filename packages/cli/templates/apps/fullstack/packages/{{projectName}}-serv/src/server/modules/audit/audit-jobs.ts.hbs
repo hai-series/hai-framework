@@ -3,7 +3,7 @@ import type { HaiResult } from '@h-ai/core'
 import { audit } from '@h-ai/audit'
 import { core } from '@h-ai/core'
 import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
-import { serverM } from './messages.js'
+import { serverM } from '../../common/messages.js'
 
 /** 仅启用自动备份时启动现有调度器；手动备份不需要启动它。 */
 export async function startAuditJobs(): Promise<HaiResult<void>> {

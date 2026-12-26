@@ -601,7 +601,10 @@ describe('createProject — admin 类型 + iam', () => {
   it('应生成从页面发起的 E2E 测试', async () => {
     const spec = await readText(projectPath, 'e2e/app.spec.ts')
     expect(spec).toContain('page.goto')
-    expect(spec).toContain('application opens')
+    expect(spec).toContain('session-account')
+    expect(spec).toContain('admin-secondary')
+    expect(spec).toContain('nav-language')
+    expect(spec).toContain('setting-language')
   })
 
   it('不应再生成 .github/skills 目录', async () => {
@@ -1454,8 +1457,16 @@ describe('createProject — fullstack 类型', () => {
     const sharedStore = await readText(projectPath, 'packages/proj-fullstack-shared/src/lib/stores/management-store.svelte.ts')
     for (const resource of ['users', 'audit']) {
       const page = await readText(projectPath, `packages/proj-fullstack-shared/src/lib/pages/${resource}.svelte`)
-      expect(page).toContain(`preferencesKey={store.${resource}PreferencesKey}`)
-      expect(page).toContain(`ui.clearTableSort(store.${resource}PreferencesKey)`)
+      expect(page).toContain('<CrudPage')
+      expect(page).toContain(`tablePreferencesKey={store.${resource}PreferencesKey}`)
+      // 普通列表由 CrudPage 负责重置。审计页需保留未提交条件，单独绑定查询栏。
+      if (resource === 'audit') {
+        expect(page).toContain('ui.clearTableSort(store.auditPreferencesKey)')
+        expect(page).toContain('onreset={resetFilters}')
+      }
+      else {
+        expect(page).not.toContain('<CrudFilterBar')
+      }
       expect(page).toContain('{#snippet filterSummary()}')
       expect(sharedStore).toContain(`'proj-fullstack:${resource}'`)
       expect(sharedStore).toContain(`ui.readTableSort(this.${resource}PreferencesKey,`)

@@ -1,0 +1,11 @@
+import { core } from '@h-ai/core'
+import enUS from '../../../messages/en-US.json' with { type: 'json' }
+import jaJP from '../../../messages/ja-JP.json' with { type: 'json' }
+import zhCN from '../../../messages/zh-CN.json' with { type: 'json' }
+
+/** 请求处理传入 context.locale，后台初始化沿用默认语言。 */
+export const serverM = core.i18n.createMessageGetter({
+  'zh-CN': zhCN,
+  'en-US': enUS,
+  'ja-JP': jaJP,
+})

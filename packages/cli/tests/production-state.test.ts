@@ -94,23 +94,23 @@ function runtimeHarness(source: string) {
     require: (name: string) => {
       if (name.startsWith('node:'))
         return nativeRequire(name)
-      if (name === './business-settings.js') {
+      if (name === '../modules/settings/business-settings.js') {
         return {
           initBusinessSettings: async () => ({ success: true, data: undefined }),
         }
       }
-      if (name === './security-roles.js') {
+      if (name === '../modules/users/security-roles.js') {
         return {
           seedAppDuties: async () => ({ success: true, data: undefined }),
           bootstrapDutyAccount: async () => ({ success: true, data: undefined }),
         }
       }
-      if (name === './audit-jobs.js') {
+      if (name === '../modules/audit/audit-jobs.js') {
         return {
           startAuditJobs: async () => ({ success: true, data: undefined }),
         }
       }
-      if (name === './messages.js') {
+      if (name === '../common/messages.js') {
         return {
           serverM: () => 'test',
         }
@@ -328,7 +328,7 @@ describe('shared production configuration', () => {
     expect(context.features).toMatchObject({ ai: true, db: true, vecdb: true })
     expect(context.haiCatalogPackages).toHaveProperty('@h-ai/vecdb')
     const runtimeFile = appType === 'fullstack'
-      ? 'src/server/runtime.ts'
+      ? 'src/server/infrastructure/runtime.ts'
       : 'src/lib/server/init.ts'
     const workspace = path.resolve('..', '..')
     const compileFiles = [

@@ -4,7 +4,7 @@ import process from 'node:process'
 import { core } from '@h-ai/core'
 import { serv, ServConfigSchema } from '@h-ai/serv'
 import { createServerApp } from './app-server.js'
-import { closeModules, initializeModules } from './server/runtime.js'
+import { closeModules, initializeModules } from './server/infrastructure/runtime.js'
 
 async function startServer(): Promise<void> {
   // 运行时先注册模块 Schema 并加载配置，再按依赖顺序初始化；日志设置沿用 _core.yml。

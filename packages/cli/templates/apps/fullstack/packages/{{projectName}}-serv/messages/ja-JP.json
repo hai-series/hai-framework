@@ -1,0 +1,15 @@
+{
+  "admin": "システム管理者",
+  "audit_admin": "監査管理者",
+  "config_admin": "設定管理者",
+  "dutyProtected": "この操作では他の職務の権限定義を変更できません。",
+  "user": "一般ユーザー",
+  "business_operator": "業務担当者",
+  "notFound": "ユーザーまたはロールが存在しません",
+  "unauthorized": "取り消すアクセストークンを指定してください",
+  "selfProtection": "自分の管理者アカウントの削除や職務、有効期限、状態の変更はできません",
+  "invalidAvatar": "512KB以下の有効なPNG、JPEG、WebP画像を選択してください",
+  "busy": "システムが混雑しています。再試行してください",
+  "unsupportedPreference": "この言語またはテーマには対応していません",
+  "invalidDateRange": "終了日は開始日以降にしてください"
+}

@@ -15,9 +15,9 @@ import { serv } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 import { AdminUserSchema, {{fullstack.contractExportName}} } from '{{fullstack.contractPackageName}}'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { initBusinessSettings } from '../src/server/business-settings.js'
+import { initBusinessSettings } from '../src/server/modules/settings/business-settings.js'
+import { APP_DUTIES, seedAppDuties } from '../src/server/modules/users/security-roles.js'
 import { createServerProcedures } from '../src/server/procedures/index.js'
-import { APP_DUTIES, seedAppDuties } from '../src/server/security-roles.js'
 
 type Duty = keyof typeof APP_DUTIES
 const actors = new Map<Duty, { token: string, password: string }>()

@@ -32,10 +32,14 @@ test('the main action reaches an operable destination', async ({ page }) => {
 {{/if}}
   await expect(page.locator('.hai-metric-card')).toHaveCount(0)
   await page.getByTestId('open-settings').click()
+  await expect(page.getByTestId('admin-primary')).toBeVisible()
+  await expect(page.getByTestId('admin-secondary')).toBeVisible()
   await page.getByTestId('setting-theme').getByRole('button').first().click()
-  await expect(page.getByTestId('setting-language')).toBeVisible()
-{{#if features.iam}}
   await page.keyboard.press('Escape')
+  await page.getByTestId('nav-language').click()
+  await expect(page.getByTestId('setting-language')).toBeVisible()
+  await expect(page.getByTestId('setting-theme')).toHaveCount(0)
+{{#if features.iam}}
   await page.route('**/api/auth/logout', route => route.fulfill({
     status: 503,
     json: { success: false },

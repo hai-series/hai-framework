@@ -360,6 +360,11 @@ export default defineConfig({
   },
 })
 `)
+    const titles = await Promise.all(['zh-CN', 'en-US', 'ja-JP'].map(async (locale) => {
+      const messages = JSON.parse(await readFile(path.join(projectPath, 'messages', `${locale}.json`), 'utf8'))
+      expect(messages.app_title).toEqual(expect.any(String))
+      return messages.app_title
+    }))
     await writeFile(path.join(projectPath, 'e2e/static-website.spec.ts'), `import { expect, test } from '@playwright/test'
 
 test('static hosting artifacts: Pages deep links, assets and honest contact feedback', async ({ page, request }, testInfo) => {
@@ -383,8 +388,11 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
     await expect(page.locator('footer')).toBeVisible()
     expect((await page.reload())?.status()).toBe(200)
     await expect(page).toHaveURL(\`${jsTemplateFragment(baseUrl)}\${route}\`)
-    if (route === 'pricing/')
-      await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible()
+    if (route === 'pricing/') {
+      const heading = page.locator('[data-page="Pricing"]').getByRole('heading', { level: 1 })
+      await expect(heading).toBeVisible()
+      expect(${JSON.stringify(titles)}).toContain(await heading.innerText())
+    }
   }
   const home = await (await request.get(${jsStringLiteral(baseUrl)})).text()
   const assets = [

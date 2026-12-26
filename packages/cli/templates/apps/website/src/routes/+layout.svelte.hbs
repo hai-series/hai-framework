@@ -19,11 +19,11 @@
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
-  import * as m from '#lib/paraglide/messages.js'
-  import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
 {{#if features.iam}}
   import SessionAccount from '#lib/components/SessionAccount.svelte'
 {{/if}}
+  import * as m from '#lib/paraglide/messages.js'
+  import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import '../app.css'
 
   interface Props {

@@ -26,10 +26,10 @@ import { storage, StorageConfigSchema } from '@h-ai/storage'
 {{#if features.vecdb}}
 import { vecdb, VecdbConfigSchema } from '@h-ai/vecdb'
 {{/if}}
-import { startAuditJobs } from './audit-jobs.js'
-import { initBusinessSettings } from './business-settings.js'
-import { serverM } from './messages.js'
-import { bootstrapDutyAccount, seedAppDuties } from './security-roles.js'
+import { serverM } from '../common/messages.js'
+import { startAuditJobs } from '../modules/audit/audit-jobs.js'
+import { initBusinessSettings } from '../modules/settings/business-settings.js'
+import { bootstrapDutyAccount, seedAppDuties } from '../modules/users/security-roles.js'
 
 {{#if features.ai}}
 /** 启用 serv.a2a 前，在此接入应用自己的执行器并检查调用方权限。 */

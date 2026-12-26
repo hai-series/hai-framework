@@ -73,7 +73,7 @@ describe('feedback 生成工程', () => {
         : [
             'e2e',
             'packages/feedback-sample-serv/src/app-server.ts',
-            'packages/feedback-sample-serv/src/server/runtime.ts',
+            'packages/feedback-sample-serv/src/server/infrastructure/runtime.ts',
             'packages/feedback-sample-serv/src/server/procedures/index.ts',
             'packages/feedback-sample-contract/src/feedback-sample-contract.ts',
             'packages/feedback-sample-shared/src/lib/api/feedback-client.ts',

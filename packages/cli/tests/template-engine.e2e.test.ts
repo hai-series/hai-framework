@@ -669,6 +669,10 @@ describe('admin 应用类型生成', () => {
       const content = await readGenerated(projectPath, 'src/routes/admin/+layout.svelte')
       expect(content).toContain('{page.data.appConfig.name}')
       expect(content).toContain('m.nav_dashboard()')
+      expect(content).toContain('data-testid=\'admin-primary\'')
+      expect(content).toContain('data-testid=\'admin-secondary\'')
+      expect(content).toContain('desktop.current && inSettings')
+      expect(content).toContain('<WorkspaceLayout {title}')
     })
 
     it('应生成 admin 仪表盘', async () => {
@@ -681,6 +685,8 @@ describe('admin 应用类型生成', () => {
     it('应生成 admin 设置页', async () => {
       const content = await readGenerated(projectPath, 'src/routes/admin/settings/+page.svelte')
       expect(content).toContain('{m.page_settings_title()}')
+      expect(content).toContain('page.url.searchParams.get(\'section\')')
+      expect(content).not.toContain('max-w-4xl')
     })
   })
 
@@ -1301,7 +1307,7 @@ describe('japanese scaffolds', () => {
     }
     const schemaSource = await readGenerated(project, 'packages/japanese-fullstack-contract/src/admin-schemas.ts')
     expect(schemaSource).toContain('locale: z.enum([\'ja-JP\', \'zh-CN\', \'en-US\']).optional()')
-    expect(await readGenerated(project, 'packages/japanese-fullstack-serv/src/server/messages.ts')).toContain('\'ja-JP\':')
+    expect(await readGenerated(project, 'packages/japanese-fullstack-serv/src/server/common/messages.ts')).toContain('\'ja-JP\':')
   })
 
   it('fullstack preference validation follows an explicitly restricted locale list', async () => {

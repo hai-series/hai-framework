@@ -325,14 +325,10 @@ it('user paging and header sorting keep applied filters until Query submits draf
   })
   const store = createStore()
   store.user = administrator
-  store.usersSearch = 'applied'
-  store.usersStatus = 'active'
-  await store.queryUsers()
-  store.usersSearch = 'draft'
-  store.usersStatus = 'dormant'
+  await store.navigateUsers('?search=applied&accountStatus=active')
   await store.loadUsers(2)
   expect(api.admin.users.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, search: 'applied', accountStatus: 'active' }))
-  await store.sortUsers('username', 'asc')
+  await store.navigateUsers('?sortBy=username&sortDirection=asc&search=applied&accountStatus=active')
   expect(api.admin.users.list).toHaveBeenLastCalledWith(expect.objectContaining({
     page: 1,
     search: 'applied',
@@ -340,7 +336,7 @@ it('user paging and header sorting keep applied filters until Query submits draf
     sortBy: 'username',
     sortDirection: 'asc',
   }))
-  await store.queryUsers()
+  await store.navigateUsers('?search=draft&accountStatus=dormant')
   expect(api.admin.users.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'draft', accountStatus: 'dormant' }))
 })
 
@@ -358,19 +354,17 @@ it('audit paging and header sorting do not submit unfinished filter drafts', asy
   })
   const store = createStore()
   store.user = administrator
-  store.auditResource = 'applied'
-  await store.queryAudit()
-  store.auditResource = 'draft'
+  await store.navigateAudit('?resource=applied')
   await store.loadAudit(2)
   expect(api.admin.audit.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, resource: 'applied' }))
-  await store.sortAudit('action', 'asc')
+  await store.navigateAudit('?resource=applied&sortBy=action&sortDirection=asc')
   expect(api.admin.audit.list).toHaveBeenLastCalledWith(expect.objectContaining({
     page: 1,
     resource: 'applied',
     sortBy: 'action',
     sortDirection: 'asc',
   }))
-  await store.queryAudit()
+  await store.navigateAudit('?resource=draft')
   expect(api.admin.audit.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, resource: 'draft' }))
 })
 
@@ -386,16 +380,13 @@ it('failed searches retain the last successful rows and a separate retry query',
       pageSize: 20,
     },
   })
-  store.usersSearch = 'old'
-  await store.queryUsers()
+  await store.navigateUsers('?search=old')
   api.admin.users.list.mockRejectedValueOnce(new Error('offline'))
-  store.usersSearch = 'new'
-  await store.queryUsers()
+  await store.navigateUsers('?search=new')
   expect(store.users).toHaveLength(1)
   expect(store.appliedUsersQuery.search).toBe('old')
   expect(store.failedUsersQuery?.filters.search).toBe('new')
   const failed = store.failedUsersQuery!
-  store.usersSearch = 'draft'
   api.admin.users.list.mockResolvedValueOnce({
     success: true,
     data: {
@@ -408,6 +399,6 @@ it('failed searches retain the last successful rows and a separate retry query',
   await store.loadUsers(failed.page, failed.filters)
   expect(store.failedUsersQuery).toBeNull()
   expect(store.appliedUsersQuery.search).toBe('new')
-  expect(store.usersSearch).toBe('draft')
+  expect(api.admin.users.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'new', page: 1 }))
   expect(store.users).toHaveLength(0)
 })

@@ -1,25 +1,46 @@
 <script lang='ts'>
-  /**
-   * 后台管理布局（侧边栏 + 内容区）
-   */
   import type { Snippet } from 'svelte'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import { Drawer, SplitPane, WorkspaceLayout } from '@h-ai/ui'
+  import { BareButton, Drawer, SplitPane, WorkspaceLayout } from '@h-ai/ui'
   import { MediaQuery } from 'svelte/reactivity'
-
 {{#if features.iam}}
   import SessionAccount from '#lib/components/SessionAccount.svelte'
 {{/if}}
   import * as m from '#lib/paraglide/messages.js'
 
-  interface Props {
-    children: Snippet
-  }
-
-  const { children }: Props = $props()
-  let drawerOpen = $state(false)
+  const { children }: { children: Snippet } = $props()
   const desktop = new MediaQuery('(min-width: 64rem)')
+  let drawerOpen = $state(false)
+  let collapsed = $state(false)
+  let primaryWidth = $state(208)
+  const settings = resolve('admin/settings')
+  const inSettings = $derived(page.url.pathname === settings)
+  const language = $derived(page.url.searchParams.get('section') === 'language')
+  const title = $derived(inSettings
+    ? language
+      ? m.setting_language()
+      : m.setting_theme()
+    : m.nav_dashboard())
+  const sections = $derived([
+    {
+      id: 'theme',
+      path: settings,
+      label: m.setting_theme(),
+      active: !language,
+    },
+    {
+      id: 'language',
+      path: `${settings}?section=language`,
+      label: m.setting_language(),
+      active: language,
+    },
+  ])
+
+  function resize(value: number | undefined) {
+    if (value !== undefined && !collapsed)
+      primaryWidth = value
+  }
 
   function closeDrawer() {
     drawerOpen = false
@@ -29,58 +50,92 @@
     if (desktop.current)
       drawerOpen = false
   })
-
-  const navItems = $derived([
-    {
-      path: resolve('admin'),
-      label: m.nav_dashboard(),
-      icon: 'icon-[tabler--layout-dashboard]',
-    },
-    {
-      path: resolve('admin/settings'),
-      label: m.nav_settings(),
-      icon: 'icon-[tabler--settings]',
-    },
-  ] as const)
 </script>
 
-{#snippet navigation()}
-  <nav id='admin-sidebar' class='menu relative w-full p-4 min-h-full gap-1 bg-base-100 text-base-content border-r border-base-300/60'>
-    <div class='flex items-center gap-2 px-2 mb-6 text-xl font-bold'>
-      <span class='icon-[tabler--cube] size-6 text-primary'></span>
-      {page.data.appConfig.name}
-    </div>
-    <ul class='gap-1'>
-      {#each navItems as item (item.path)}
-        <li>
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-          <a href={item.path} aria-current={page.url.pathname === item.path
-            ? 'page'
-            : undefined} class:menu-active={page.url.pathname === item.path} onclick={closeDrawer}>
-            <span class='{item.icon} size-5'></span>
-            {item.label}
-          </a>
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        </li>
-      {/each}
-    </ul>
-{{#if features.iam}}
-    <SessionAccount />
-{{/if}}
+{#snippet subitems()}
+  <nav aria-label={m.nav_secondary()} class='flex flex-col gap-1 p-2'>
+    {#each sections as item (item.id)}
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 路径已通过 resolve 生成，保留应用前缀。 -->
+      <a href={item.path} aria-current={inSettings && item.active
+        ? 'page'
+        : undefined}
+         data-testid='nav-{item.id}' class='flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-base-content/5 aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary' onclick={closeDrawer}>
+        {item.label}
+      </a>
+    {/each}
   </nav>
 {/snippet}
 
-<SplitPane width={256} minFirst={188} minSecond={420} breakpoint={1024} compact='inline' class='flex-1'>
+{#snippet secondary()}
+  <aside data-testid='admin-secondary' class='h-full overflow-y-auto border-r border-base-content/10 bg-base-100'>
+    <p class='flex min-h-12 items-center px-5 text-sm font-medium'>{m.nav_settings()}</p>
+    {@render subitems()}
+  </aside>
+{/snippet}
+
+{#snippet navigation()}
+  {@const small = desktop.current && collapsed}
+  <aside id='admin-sidebar' data-testid='admin-primary' class='flex h-full min-h-0 w-full flex-col border-r border-base-content/10 bg-base-100'>
+    <div class='flex min-h-12 items-center gap-2 px-4 font-semibold'>
+      <span class='icon-[tabler--cube] size-6 shrink-0 text-primary'></span>
+      <span class='truncate' class:sr-only={small}>{page.data.appConfig.name}</span>
+    </div>
+    <div class='min-h-0 flex-1 overflow-y-auto'>
+      <nav aria-label={m.nav_primary()} class='flex flex-col gap-1 p-2'>
+        <a href={resolve('admin')} data-testid='nav-dashboard' aria-current={!inSettings
+          ? 'page'
+          : undefined}
+           title={small
+             ? m.nav_dashboard()
+             : undefined} onclick={closeDrawer}
+           class='flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-base-content/5 aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary'>
+          <span class='icon-[tabler--layout-dashboard] size-5'></span>
+          <span class:sr-only={small}>{m.nav_dashboard()}</span>
+        </a>
+        <a href={resolve('admin/settings')} data-testid='nav-settings' aria-current={inSettings ? 'true' : undefined}
+           title={small
+             ? m.nav_settings()
+             : undefined} onclick={closeDrawer}
+           class='flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-base-content/5 aria-[current=true]:bg-primary/10 aria-[current=true]:text-primary'>
+          <span class='icon-[tabler--settings] size-5'></span>
+          <span class:sr-only={small}>{m.nav_settings()}</span>
+        </a>
+      </nav>
+      {#if !desktop.current}<div class='pl-6'>{@render subitems()}</div>{/if}
+    </div>
+    {#if desktop.current}
+      <BareButton class='flex min-h-11 items-center gap-2 px-5' ariaLabel={small
+        ? m.nav_expand()
+        : m.nav_collapse()} ariaExpanded={!small} onclick={() => collapsed = !collapsed} data-testid='admin-collapse'>
+        <span class='icon-[tabler--layout-sidebar-left-collapse] size-5' class:rotate-180={small}></span>
+        {#if !small}{m.nav_collapse()}{/if}
+      </BareButton>
+    {/if}
+  </aside>
+{/snippet}
+
+<SplitPane bind:width={() => collapsed ? 68 : primaryWidth, resize} minFirst={collapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
   {#snippet first()}
     {#if desktop.current}{@render navigation()}{/if}
   {/snippet}
-  <button type='button' class='btn btn-ghost min-h-11 min-w-11 m-1 shrink-0 self-start lg:hidden' aria-label={m.nav_open_sidebar()} aria-expanded={drawerOpen} onclick={() => drawerOpen = true}>
-    <span class='icon-[tabler--menu-2] size-5'></span>
-  </button>
-  <WorkspaceLayout>{@render children()}</WorkspaceLayout>
+  <SplitPane first={desktop.current && inSettings
+    ? secondary
+    : undefined} width={176} minFirst={144} minSecond={480} breakpoint={0} class='flex-1'>
+    <WorkspaceLayout {title} class='bg-base-100' data-testid='admin-content'>
+      {#snippet leading()}
+        <BareButton class='min-h-11 min-w-11 rounded-lg lg:hidden' ariaLabel={m.nav_open_sidebar()} ariaExpanded={drawerOpen} data-testid='mobile-menu' onclick={() => drawerOpen = true}>
+          <span class='icon-[tabler--menu-2] size-5'></span>
+        </BareButton>
+      {/snippet}
+{{#if features.iam}}
+      {#snippet actions()}<SessionAccount />{/snippet}
+{{/if}}
+      {@render children()}
+    </WorkspaceLayout>
+  </SplitPane>
 </SplitPane>
-{#if !desktop.current}
-  <Drawer bind:open={drawerOpen} position='left' title={m.nav_admin()} width='min(20rem, 90vw)'>
+{#if !desktop.current && drawerOpen}
+  <Drawer open onclose={closeDrawer} position='left' title={m.nav_primary()} width='min(20rem, 90vw)'>
     {@render navigation()}
   </Drawer>
 {/if}

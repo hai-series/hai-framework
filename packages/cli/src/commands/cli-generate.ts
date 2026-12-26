@@ -306,14 +306,17 @@ async function generatePage(
 
   // +page.svelte
   const pageContent = `<!-- ${context.pascalCase} 页面 -->
+<script lang='ts'>
+  import * as m from '#lib/paraglide/messages.js'
+</script>
+
 <svelte:head>
-  <title>${context.pascalCase}</title>
+  <title>{m.app_title()}</title>
 </svelte:head>
 
-<div class='container mx-auto p-4'>
-  <h1 class='text-2xl font-bold mb-4'>${context.pascalCase}</h1>
-
-  <!-- 页面内容 -->
+<div class='container mx-auto p-4' data-page='${context.pascalCase}'>
+  <!-- 添加业务标题时同步维护 messages 下的全部语言资源。 -->
+  <h1 class='text-2xl font-bold mb-4'>{m.app_title()}</h1>
 </div>
 `
 

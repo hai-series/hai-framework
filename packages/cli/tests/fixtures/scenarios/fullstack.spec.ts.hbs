@@ -45,6 +45,11 @@ async function capture(page: Page, name: string, fallback: string) {
 }
 
 async function selectLiquidGlass(page: Page) {
+  if (!await page.getByTestId('profile-theme').isVisible()) {
+    if (await page.getByTestId('mobile-menu').isVisible())
+      await page.getByTestId('mobile-menu').click()
+    await page.getByTestId('nav-preferences').click()
+  }
   await page.getByTestId('profile-theme').click()
   await page.getByRole('option', { name: /^(液态玻璃|Liquid glass|リキッドガラス)$/ }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'liquid-glass')
@@ -73,7 +78,7 @@ async function login(page: Page, username: string, password: string, keepGuide =
 }
 
 async function userEditor(page: Page, username: string) {
-  await page.getByTestId('users-search').locator('input').fill(username)
+  await page.getByTestId('users-page').getByRole('searchbox').fill(username)
   await page.getByTestId('users-page').getByRole('button', { name: /查询|Search/ }).click()
   const row = page.getByRole('row').filter({
     has: page.getByText(`@${username}`, { exact: true }),
@@ -164,6 +169,13 @@ test('hash routing and responsive workspace preserve usable content width', asyn
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.getByTestId('nav-settings').click()
   await expect(page).toHaveURL(/#\/settings$/)
+  const primary = page.getByTestId('admin-primary')
+  const secondary = page.getByTestId('admin-secondary')
+  await expect(primary).toBeVisible()
+  await expect(secondary).toBeVisible()
+  await page.getByTestId('admin-collapse').click()
+  await expect(page.getByTestId('nav-profile')).toBeVisible()
+  await page.getByTestId('admin-collapse').click()
   await page.goBack()
   await expect(page.getByTestId('roles-page')).toBeVisible()
   await page.goForward()
@@ -187,12 +199,18 @@ test('hash routing and responsive workspace preserve usable content width', asyn
   await expectRestoredSort(page, 'users')
   await expect(usersPage.locator('tbody')).toContainText('admin')
   await expect(usersPage.locator('th')).toHaveCount(5)
-  const search = usersPage.getByTestId('users-search').locator('input')
+  const search = usersPage.getByRole('searchbox')
   await search.fill('unsubmitted-query-draft')
+  const queries: string[] = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/admin/users/list'))
+      queries.push(request.url())
+  })
   const sorted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/users/list'))
   await accountHeader.getByRole('button').click()
   await sorted
   await expect(usersPage.locator('tbody')).toContainText('admin')
+  expect(queries).toHaveLength(1)
   // 临时中断一次查询，旧行必须明确标识并停止接受操作。
   await page.route('**/admin/users/list**', route => route.fulfill({
     status: 503,
@@ -204,16 +222,19 @@ test('hash routing and responsive workspace preserve usable content width', asyn
   await expect(usersPage.locator('[inert] tbody')).toContainText('admin')
   await expect(usersPage.getByTestId('create-user')).toHaveCount(0)
   await expect(usersPage.getByTestId('user-actions')).toHaveCount(0)
-  await expect(search).toHaveValue('unsubmitted-query-draft')
+  await expect(usersPage.locator('input[type=search]')).toHaveValue('unsubmitted-query-draft')
+  expect(queries).toHaveLength(2)
   await failure.locator('summary').click()
   await expect(failure.locator('details p')).toHaveText(/\S/)
   await failure.locator('button').click()
   await expect(failure).toHaveCount(0)
+  expect(queries).toHaveLength(3)
   await expect(usersPage.locator('tbody')).not.toContainText('admin')
   await expect(usersPage.getByTestId('users-filters').getByRole('button', { name: /unsubmitted-query-draft/ })).toBeVisible()
   const reset = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/users/list'))
   await usersPage.getByTestId('users-filters').getByRole('button', { name: /^(重置|Reset|リセット)$/ }).click()
   await reset
+  expect(queries).toHaveLength(4)
   await expect(search).toHaveValue('')
   await expect(usersPage.locator('tbody')).toContainText('admin')
   await page.reload()
@@ -236,8 +257,8 @@ test('branded authentication, profile layout and blur validation work across scr
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: configuredName, exact: true })).toBeVisible()
-  await expect(page.locator('header')).toBeVisible()
+  await expect(page.getByRole('banner')).toContainText(configuredName)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(/登录|Sign in|Login|ログイン/)
   await expect(page.locator('footer')).toBeVisible()
   await capture(page, '{{projectName}}-login-desktop.png', testInfo.outputPath('login-desktop.png'))
   await page.getByRole('button', { name: /立即注册|Register now/, exact: true }).click()
@@ -255,6 +276,22 @@ test('branded authentication, profile layout and blur validation work across scr
   const profile = page.getByTestId('profile-form')
   await expect(profile).toBeVisible()
   const email = profile.locator('input[name="email"]')
+  await email.fill('profile-draft@example.com')
+  for (const section of ['profile', 'preferences', 'password']) {
+    await page.getByTestId('nav-' + section).click()
+    const body = page.getByTestId('settings-page')
+    await expect(body.locator(':scope > div:visible')).toHaveCount(1)
+    const gap = await body.evaluate((node) => {
+      const main = node.closest('main')!
+      const contentWidth = main.clientWidth - Number.parseFloat(getComputedStyle(main).paddingInlineStart) - Number.parseFloat(getComputedStyle(main).paddingInlineEnd)
+      return Math.abs(contentWidth - node.getBoundingClientRect().width)
+    })
+    expect(gap).toBeLessThanOrEqual(1)
+  }
+  await page.goBack()
+  await expect(page.getByTestId('profile-language')).toBeVisible()
+  await page.goBack()
+  await expect(email).toHaveValue('profile-draft@example.com')
   await email.fill('invalid-email')
   await email.press('Tab')
   await expect(email).toHaveAttribute('aria-invalid', 'true')
@@ -276,10 +313,12 @@ test('branded authentication, profile layout and blur validation work across scr
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await capture(page, `{{projectName}}-settings-${width}.png`, testInfo.outputPath(`settings-${width}.png`))
   }
-  await page.getByTestId('password-form').scrollIntoViewIfNeeded()
+  await page.getByTestId('mobile-menu').click()
+  await page.getByTestId('nav-password').click()
+  await expect(page.getByTestId('password-form')).toBeVisible()
   await capture(page, '{{projectName}}-password-mobile.png', testInfo.outputPath('password-mobile.png'))
   await page.setViewportSize({ width: 1440, height: 960 })
-  await page.getByTestId('nav-users').click()
+  await page.getByTestId('nav-identity').click()
   await page.getByTestId('create-user').click()
   const username = page.getByTestId('user-username').locator('input')
   await username.focus()
@@ -662,11 +701,11 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await expect(timeHeader).toHaveAttribute('aria-sort', 'ascending')
   await expectRestoredSort(page, 'audit')
   const filters = page.getByTestId('audit-filters')
-  const toggle = filters.locator('button[aria-controls]')
+  const toggle = filters.locator('form button[aria-controls]').first()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByTestId('audit-resource')).toBeHidden()
+  await expect(page.getByTestId('audit-filters').getByPlaceholder(/资源|Resource|resource|リソース/).first()).toBeHidden()
   await toggle.click()
-  const resource = page.getByTestId('audit-resource').locator('input')
+  const resource = page.getByTestId('audit-filters').getByPlaceholder(/资源|Resource|resource|リソース/).first()
   await resource.fill('retained-filter')
   await toggle.click()
   await expect(resource).toBeHidden()
@@ -692,7 +731,7 @@ test('audit filters collapse without losing values and fit compact workspaces', 
         await expect(trigger).toBeFocused()
       }
     }
-    const controls = await page.getByTestId('audit-advanced').evaluate(panel => [
+    const controls = await filters.locator('.hai-table-toolbar__filters').evaluate(panel => [
       ...panel.querySelectorAll('input'),
     ].map((element) => {
       // 复合控件的点击框包含边框和留白，内部文字输入区不等于完整控件高度。
@@ -728,13 +767,12 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await reset
   await expect(resource).toHaveValue('')
   await expect(timeHeader).toHaveAttribute('aria-sort', 'descending')
-  await page.getByTestId('audit-category').getByRole('combobox').click()
-  await page.getByRole('option', { name: /系统|System|システム/ }).click()
+  await filters.locator('select').filter({ has: page.locator('option[value=system]') }).selectOption('system')
   const filtered = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/audit/list')).then(async (response) => {
     expect(response.status()).toBe(200)
     await response.body()
   })
-  await page.getByTestId('audit-action').locator('input').press('Enter')
+  await page.getByTestId('audit-filters').getByRole('searchbox').press('Enter')
   await filtered
   const rows = auditPage.locator('tbody tr')
   await expect(rows.first().locator('[data-audit-category]')).toHaveText(/系统事件|System|システム/)
@@ -777,7 +815,7 @@ test('audit filters collapse without losing values and fit compact workspaces', 
   await expect(reader).toBeHidden()
   await rows.first().getByRole('checkbox').check()
   await capture(page, '{{projectName}}-audit-summary.png', testInfo.outputPath('audit-summary.png'))
-  const action = page.getByTestId('audit-action').locator('input')
+  const action = page.getByTestId('audit-filters').getByRole('searchbox')
   await action.fill('pending-draft')
   await removeCategory.click()
   await expect(removeCategory).toBeHidden()
@@ -867,7 +905,7 @@ test('administrator manages every duty through one lifecycle and the shared pass
   finally { await context.close() }
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.getByTestId('user-cards')).toBeVisible()
+  await expect(page.getByTestId('user-cards').first()).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await capture(page, 'account-lifecycle-mobile.png', testInfo.outputPath('account-lifecycle-mobile.png'))
   await page.setViewportSize({ width: 1440, height: 960 })
@@ -946,6 +984,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await expect(userPage.getByTestId('notice')).toBeVisible()
     await userPage.getByTestId('profile-form').locator('input[type="file"]').setInputFiles({ name: 'personal.png', mimeType: 'image/png', buffer: avatar })
     await expect(userPage.getByTestId('notice')).toHaveText(/头像已更新|Avatar updated/)
+    await userPage.getByTestId('nav-preferences').click()
     await userPage.getByTestId('profile-language').click()
     await userPage.getByRole('option', { name: 'English', exact: true }).click()
     await expect(userPage.getByTestId('nav-settings')).toHaveText('Personal settings')
@@ -985,9 +1024,11 @@ test('administrator and user complete account, avatar, preference, password and 
       await expect(userPage.locator('html')).toHaveAttribute('data-theme', 'liquid-glass')
       await capture(userPage, '{{projectName}}-liquid-glass.png', testInfo.outputPath('fullstack-liquid-glass.png'))
     }
+    await userPage.getByTestId('nav-profile').click()
     await expect(userPage.getByTestId('profile-form').locator('input[name="displayName"]')).toHaveValue('Updated member')
     await expect(userPage.getByTestId('profile-form').locator('input[name="email"]')).toHaveValue('')
     await expect.poll(() => userPage.getByTestId('profile-form').locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+    await userPage.getByTestId('nav-preferences').click()
     await userPage.getByTestId('profile-language').click()
     await userPage.getByRole('option', { name: '日本語', exact: true }).click()
     await expect(userPage.getByTestId('nav-settings')).toHaveText('個人設定')
@@ -1002,7 +1043,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await expect.poll(() => userPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await userPage.getByTestId('mobile-menu').click()
     await expect(userPage.getByTestId('nav-settings')).toBeVisible()
-    await userPage.getByTestId('nav-settings').click()
+    await userPage.getByTestId('nav-password').click()
     const passwordInputs = userPage.getByTestId('password-form').locator('input[type="password"]')
     await passwordInputs.nth(0).fill(password)
     await passwordInputs.nth(1).fill(password)
@@ -1027,6 +1068,8 @@ test('administrator and user complete account, avatar, preference, password and 
     await page.getByRole('option', { name: /^(休眠|Dormant|休止)$/ }).click()
     await page.getByTestId('user-save').click()
     await expect(page.getByTestId('user-editor')).not.toBeVisible()
+    await userPage.getByTestId('mobile-menu').click()
+    await userPage.getByTestId('nav-profile').click()
     await userPage.getByTestId('profile-form').getByRole('button', { name: 'Save', exact: true }).click()
     const recovery = userPage.getByTestId('session-recovery-dialog')
     await expect(recovery).toBeVisible()
@@ -1049,11 +1092,13 @@ test('administrator and user complete account, avatar, preference, password and 
   await page.getByTestId('logout').click()
   await login(page, 'audit_admin', auditAdminPassword)
   await page.getByTestId('nav-audit').click()
-  await page.getByTestId('audit-filters').locator('button[aria-controls]').click()
-  await page.getByTestId('audit-resource').locator('input').fill('users')
+  await page.getByTestId('audit-filters').locator('form button[aria-controls]').first().click()
+  await page.getByTestId('audit-filters').getByPlaceholder(/资源|Resource|resource|リソース/).first().fill('users')
+  const usersAudit = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/audit/list'))
   await page.getByTestId('audit-page').locator('form').getByRole('button', { name: /查询|Search/ }).click()
-  await expect(page.getByTestId('audit-page')).toContainText('delete')
-  await page.getByTestId('audit-page').getByRole('button', { name: /详情|Details/ }).first().click()
+  await usersAudit
+  const deletion = page.getByTestId('audit-page').getByRole('row').filter({ hasText: 'users' }).filter({ hasText: 'delete' }).first()
+  await deletion.getByRole('button', { name: /详情|Details/ }).click()
   await expect(page.getByRole('dialog')).toContainText(/users/)
   expect(encryptedRequests.length).toBeGreaterThan(5)
   expect(encryptedResponses.length).toBeGreaterThan(5)

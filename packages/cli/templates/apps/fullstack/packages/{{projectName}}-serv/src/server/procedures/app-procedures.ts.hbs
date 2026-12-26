@@ -3,7 +3,7 @@ import type { AppEchoOutputData, AppFrontendTarget, AppInfoOutputData } from '{{
 import { core } from '@h-ai/core'
 import { serv } from '@h-ai/serv'
 import { appContract } from '{{fullstack.contractPackageName}}'
-import { readBusinessSettings } from '../business-settings.js'
+import { readBusinessSettings } from '../modules/settings/business-settings.js'
 
 export interface CreateAppProceduresOptions {
   readonly name: string

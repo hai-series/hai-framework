@@ -6,6 +6,20 @@ test('application opens', async ({ page }) => {
   expect(response?.ok()).toBe(true)
   await expect(page.getByTestId('login-form')).toBeVisible()
 })
+
+test('login failure shows one localized toast at the application position', async ({ page }) => {
+  await page.goto('./')
+  const login = page.getByTestId('login-form')
+  await page.locator('#login-username').fill(`missing-${Date.now()}`)
+  await login.locator('input[type="password"]').fill('Wrong-example-123!')
+  await login.locator('button[type="submit"]').click()
+  const toast = page.locator('.hai-toast-item[data-variant=error]')
+  await expect(toast).toHaveCount(1)
+  await expect(toast).toContainText(/用户名或密码不正确|Username or password is incorrect|ユーザー名またはパスワード/i)
+  await expect(page.locator('.hai-toast-position')).toHaveAttribute('data-position', 'bottom-right')
+  await expect(toast).toBeInViewport({ ratio: 1 })
+  await expect(login).toBeVisible()
+})
 {{else}}
 test('service is ready', async ({ request }) => {
   expect((await request.get('/health')).ok()).toBe(true)
