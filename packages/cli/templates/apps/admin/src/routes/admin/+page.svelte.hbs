@@ -1,51 +1,20 @@
-{{!-- 仪表盘页面 --}}
 <script lang='ts'>
-  /**
-   * 仪表盘页面
-   */
-  import { MetricCard, PageHeader } from '@h-ai/ui'
+  import { resolve } from '$app/paths'
+  import { page } from '$app/state'
+  import { PageHeader } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
-
-  const stats = $derived([
-    {
-      label: m.page_dashboard_total_users(),
-      value: '0',
-      icon: 'icon-[tabler--users]',
-      accent: 'text-primary',
-    },
-    {
-      label: m.page_dashboard_today_active(),
-      value: '0',
-      icon: 'icon-[tabler--activity]',
-      accent: 'text-success',
-    },
-    {
-      label: m.page_dashboard_revenue(),
-      value: '¥0',
-      icon: 'icon-[tabler--coin]',
-      accent: 'text-warning',
-    },
-    {
-      label: m.page_dashboard_orders(),
-      value: '0',
-      icon: 'icon-[tabler--shopping-cart]',
-      accent: 'text-info',
-    },
-  ])
 </script>
 
-<svelte:head>
-  <title>{m.page_dashboard_title()}</title>
-</svelte:head>
+<svelte:head><title>{m.page_dashboard_title()}</title></svelte:head>
 
-<PageHeader title={m.page_dashboard_title()} description={m.page_dashboard_subtitle()} />
-
-<div class='grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4'>
-  {#each stats as stat (stat.label)}
-    <MetricCard title={stat.label} value={stat.value}>
-      {#snippet actions()}
-        <span class='{stat.icon} {stat.accent} size-6 shrink-0' aria-hidden='true'></span>
-      {/snippet}
-    </MetricCard>
-  {/each}
-</div>
+<section class='mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-6'>
+  <PageHeader title={m.page_dashboard_title()} description={page.data.appConfig.name} />
+  <dl class='divide-y divide-base-300'>
+{{#if features.iam}}
+    <div class='flex flex-wrap justify-between gap-3 py-4'><dt>{m.auth_label_username()}</dt><dd>{page.data.sessionUsername}</dd></div>
+{{/if}}
+    <div class='flex justify-between gap-3 py-4'><dt>{m.app_version()}</dt><dd>{page.data.appConfig.version}</dd></div>
+    <div class='flex justify-between gap-3 py-4'><dt>{m.app_env()}</dt><dd>{page.data.appConfig.env}</dd></div>
+  </dl>
+  <a class='btn btn-primary' data-testid='open-settings' href={resolve('admin/settings')}>{m.nav_settings()}</a>
+</section>

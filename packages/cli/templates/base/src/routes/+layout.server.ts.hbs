@@ -30,13 +30,14 @@ export async function load() {
   const sessionFingerprint = publicConfig.data.session.endOnPageHide
     ? kit.auth.sessionFingerprint(locals.accessToken)
     : undefined
-  if (sessionFingerprint)
+  if (sessionFingerprint || locals.session)
     setHeaders({ 'cache-control': 'private, no-store' })
 {{/if}}
   return {
     kitConfig: { transport: getKitConfig().transport } satisfies KitPublicConfig,
 {{#if features.iam}}
     iamPublicConfig: publicConfig.data,
+    sessionUsername: locals.session?.username,
     sessionFingerprint,
 {{/if}}
     appConfig: {

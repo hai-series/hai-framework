@@ -74,6 +74,7 @@
   ])
 
   const applied = $derived(store.appliedUsersQuery)
+  const failed = $derived(store.failedUsersQuery)
   const filters = $derived([
     {
       key: 'search',
@@ -163,8 +164,10 @@
 <section class='flex min-h-0 flex-1 flex-col gap-3' data-testid='users-page'>
   <PageHeader title={m.nav_users()} description={m.users_description()} class='mb-0 shrink-0'>
     {#snippet actions()}
-      {#if store.authConfig?.initialCredentials?.enabled}<Button variant='outline' size='sm' onclick={() => openEditor(null, true)} data-testid='invite-user'>{m.invitation_title()}</Button>{/if}
-      <Button variant='primary' size='sm' onclick={() => openEditor(null)} data-testid='create-user'>{m.user_create()}</Button>
+      {#if !failed}
+        {#if store.authConfig?.initialCredentials?.enabled}<Button variant='outline' size='sm' onclick={() => openEditor(null, true)} data-testid='invite-user'>{m.invitation_title()}</Button>{/if}
+        <Button variant='primary' size='sm' onclick={() => openEditor(null)} data-testid='create-user'>{m.user_create()}</Button>
+      {/if}
     {/snippet}
   </PageHeader>
   <div class='flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-base-content/8 bg-base-100'>
@@ -195,13 +198,30 @@
         <div class='w-full sm:w-40'><Select size='sm' bind:value={store.usersStatus} options={statusOptions} /></div>
       </FilterBar>
     </form>
-    <div class='hidden min-h-0 flex-1 overflow-auto md:flex md:flex-col'>
+    {#if failed}
+      <div role='alert' data-testid='users-query-error' class='flex shrink-0 flex-wrap items-start gap-3 border-b border-base-content/10 bg-warning/10 px-4 py-3 text-sm'>
+        <div class='min-w-0 flex-1 basis-48 wrap-anywhere'>
+          {#if store.users.length}
+            <p class='font-medium'>{m.users_previous({ page: store.usersPage })}</p>
+            <details class='mt-1 text-xs text-base-content/80'>
+              <summary class='cursor-pointer py-1'>{m.details()}</summary>
+              <p class='max-h-24 overflow-auto py-1'>{failed.message}</p>
+            </details>
+          {:else}
+            <p>{failed.message}</p>
+          {/if}
+        </div>
+        <Button variant='outline' size='sm' disabled={store.loading} onclick={() => failed && store.loadUsers(failed.page, failed.filters)}>{m.users_retry()}</Button>
+      </div>
+    {/if}
+    {#if !failed || store.users.length}
+    <div inert={!!failed} class='hidden min-h-0 flex-1 overflow-auto md:flex md:flex-col'>
       <DataTable data={store.users} preferencesKey={store.usersPreferencesKey} {columns} keyField='id' loading={store.loading} striped={false} sortKey={store.usersSortBy} sortDir={store.usersSortDirection} onsort={(key, direction) => void store.sortUsers(key, direction)} class='min-h-0 flex-1 overflow-auto'>
         {#snippet cell(user, key)}
           {#if key === 'username'}
             <div class='flex items-center gap-3'>
               <Avatar name={user.displayName || user.username} src={user.avatarUrl} size='sm' />
-              <div><p class='font-medium'>{user.displayName || user.username}</p><p class='text-xs text-base-content/45'>@{user.username}</p></div>
+              <div><p class='font-medium'>{user.displayName || user.username}</p><p class='text-xs text-base-content/80'>@{user.username}</p></div>
             </div>
           {:else if key === 'roles'}
             <Badge variant={user.roles.includes('admin')
@@ -218,27 +238,27 @@
 ? m.account_dormant()
 : m.account_closed()}</Badge>
           {:else if key === 'createdAt'}
-            <span class='whitespace-nowrap text-xs text-base-content/60'>{store.formatDate(user.createdAt)}</span>
+            <span class='whitespace-nowrap text-xs text-base-content/80'>{store.formatDate(user.createdAt)}</span>
           {:else if key === 'email'}
             {user.email || '—'}
           {/if}
         {/snippet}
         {#snippet actions(user)}
-          {@render userActions(user)}
+          {#if !failed}{@render userActions(user)}{:else}—{/if}
         {/snippet}
       </DataTable>
     </div>
-    <div class='min-h-0 flex-1 space-y-3 overflow-auto p-4 md:hidden' data-testid='user-cards'>
+    <div inert={!!failed} class='min-h-0 flex-1 space-y-3 overflow-auto p-4 md:hidden' data-testid='user-cards'>
       {#if store.loading}
         <Skeleton count={3} />
       {:else if store.users.length === 0}
-        <p class='py-8 text-center text-sm text-base-content/50'>{m.users_empty()}</p>
+        <p class='py-8 text-center text-sm text-base-content/80'>{m.users_empty()}</p>
       {:else}
         {#each store.users as user (user.id)}
           <Card bordered shadow={false}>
             <div class='flex items-center gap-3'>
               <Avatar name={user.displayName || user.username} src={user.avatarUrl} size='sm' />
-              <div class='min-w-0 flex-1'><p class='truncate font-medium'>{user.displayName || user.username}</p><p class='truncate text-xs text-base-content/45'>@{user.username}</p></div>
+              <div class='min-w-0 flex-1'><p class='truncate font-medium'>{user.displayName || user.username}</p><p class='truncate text-xs text-base-content/80'>@{user.username}</p></div>
               <Badge size='sm' variant={user.accountStatus === 'active'
 ? 'success'
 : user.accountStatus === 'dormant'
@@ -249,20 +269,21 @@
 ? m.account_dormant()
 : m.account_closed()}</Badge>
             </div>
-            <p class='mt-3 truncate text-xs text-base-content/60' title={user.email}>{user.email || '—'}</p>
+            <p class='mt-3 truncate text-xs text-base-content/80' title={user.email}>{user.email || '—'}</p>
             <div class='mt-3 flex flex-wrap items-center justify-between gap-2'>
               <Badge size='sm' variant={user.roles.includes('admin')
 ? 'primary'
 : 'ghost'}>{user.roles.map(roleLabel).join(', ')}</Badge>
-              {@render userActions(user)}
+              {#if !failed}{@render userActions(user)}{/if}
             </div>
           </Card>
         {/each}
       {/if}
     </div>
-    <div class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'>
+    <div inert={!!failed} class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'>
       <Pagination showTotal={false} page={store.usersPage} total={store.usersTotal} pageSize={store.pageSize} onchange={page => void store.loadUsers(page)} />
     </div>
+    {/if}
   </div>
 </section>
 
@@ -272,7 +293,7 @@
 ? m.invitation_title()
 : m.user_create()} closeOnBackdrop={!store.saving} closeOnEscape={!store.saving} size='3xl' data-testid='user-editor'>
   <form onsubmit={submit}>
-    {#if invitation}<p class='mb-4 text-sm text-base-content/60'>{m.invitation_hint()}</p>{/if}
+    {#if invitation}<p class='mb-4 text-sm text-base-content/80'>{m.invitation_hint()}</p>{/if}
     <FormLayout columns={2} labelPosition='left' labelWidth='6rem'>
       <FormField label={m.user_username()} required>
         <Input bind:value={username} name='username' readonly={!!editing} required minlength={3} maxlength={64} pattern='[\w\-]+' autocomplete='off' data-testid='user-username' />

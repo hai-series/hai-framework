@@ -39,7 +39,7 @@
 }
 ```
 
-ルートレイアウトでスタイルをインポートすると、初期テーマは `light` になります。`dark` を選ぶとページと標準フォームの配色が変わります。`ThemeSelector.themeIds` で候補を絞る場合は、候補の CSS もビルドに含めてください。モバイルでは必要に応じて `@h-ai/ui/styles/design-tokens.css` と `@h-ai/ui/styles/mobile.css` を読み込みます。[スタイルと自動インポート](../function/ui.ja.md#styles) · [テーマ切替の利用例](../function/ui.ja.md#theme)
+ルートレイアウトでスタイルをインポートすると、初期テーマは `light` になります。`dark` を選ぶとページと標準フォームの配色が変わります。`ThemeSelector.themeIds` で候補を絞る場合は、候補の CSS もビルドに含めてください。モバイルでは必要に応じて `@h-ai/ui/styles/mobile.css` を読み込みます。[スタイルと自動インポート](../function/ui.ja.md#styles) · [テーマ切替の利用例](../function/ui.ja.md#theme)
 
 Fullstack テンプレートは生成時に `fullstack.theme.defaultTheme` と `fullstack.theme.themes` を読み込みます。既定のテーマは `light` です。リストを省略すると `light`、`dark`、`high-contrast`、`formal`、`eye-care`、`liquid-glass` が採用されます。既定テーマは選択肢にも含まれます。生成後は各フロントエンドの `src/app.css` がテーマをビルドし、共有のテーマストアが選択肢とフォールバックを管理します。[CLI での生成](../function/cli.ja.md)
 

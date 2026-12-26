@@ -112,11 +112,14 @@
       <button
         type='button'
         disabled={!ready}
+        aria-current={item.id === active
+          ? 'page'
+          : undefined}
         class={cn(
           'flex flex-col items-center justify-center flex-1 h-full relative transition-colors',
           'hai-no-select',
           item.id === active
-            ? 'hai-fg-primary'
+            ? 'hai-fg-primary font-semibold before:absolute before:top-0 before:h-0.5 before:w-8 before:rounded-full before:bg-current'
             : 'text-base-content/80',
         )}
         onclick={() => onchange?.(item.id)}

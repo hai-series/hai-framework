@@ -25,7 +25,7 @@
     open = $bindable(false),
     title = '',
     size = 'md',
-    radius = '1rem',
+    radius,
     closeOnBackdrop = true,
     closeOnEscape = true,
     showClose = true,
@@ -275,7 +275,7 @@
     height: var(--hai-modal-height, auto);
     max-height: calc(100vh - clamp(2rem, 5.2vw, 4rem));
     max-height: calc(100dvh - clamp(2rem, 5.2vw, 4rem));
-    border-radius: var(--hai-modal-radius, 1rem);
+    border-radius: var(--hai-modal-radius, var(--hai-radius-lg, var(--radius-box, 1rem)));
     overflow: var(--hai-modal-panel-overflow, hidden);
     color: var(--color-base-content);
     outline: none;
@@ -297,7 +297,7 @@
     border-bottom-right-radius: inherit;
     border-bottom-left-radius: inherit;
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-base-content) 6%, transparent);
-    border-radius: 0 0 var(--hai-modal-radius, 1rem) var(--hai-modal-radius, 1rem);
+    border-radius: 0 0 var(--hai-modal-radius, var(--hai-radius-lg, var(--radius-box, 1rem))) var(--hai-modal-radius, var(--hai-radius-lg, var(--radius-box, 1rem)));
   }
 
   .hai-modal__close {
@@ -399,7 +399,7 @@
       max-width: 100%;
       max-height: calc(100vh - 1.7rem);
       max-height: calc(100dvh - 1.7rem);
-      border-radius: min(var(--hai-modal-radius, 1rem), 1rem);
+      border-radius: min(var(--hai-modal-radius, var(--hai-radius-lg, var(--radius-box, 1rem))), 1rem);
     }
   }
 </style>

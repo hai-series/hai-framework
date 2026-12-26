@@ -1,4 +1,6 @@
 {
+  "dashboard_details": "Integration notes",
+  "dashboard_demo": "Developer demo · Authenticated echo",
   "app_title": "hai Mobile",
   "nav_dashboard": "Dashboard",
   "nav_users": "Users",

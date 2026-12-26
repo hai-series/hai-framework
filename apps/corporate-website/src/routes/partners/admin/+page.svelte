@@ -161,7 +161,7 @@
     })} class='mb-0' />
     <Button variant='default' size='sm' outline loading={loggingOut} onclick={handleLogout}><span class='icon-[tabler--logout] size-4'></span>{m.admin_logout()}</Button>
   </div>
-  <Card padding='none' shadow={false} class='flex min-h-0 flex-1 flex-col overflow-hidden [&>.card-body]:min-h-0 [&>.card-body]:flex-1 [&>.card-body]:gap-0'>
+  <Card padding='none' shadow={false} class='flex min-h-0 flex-1 flex-col overflow-hidden'>
     <form class='shrink-0 border-b border-base-content/8 p-3' onsubmit={handleFilter}>
       <FilterBar activeCount={status ? 1 : 0} onreset={() => {
         search = ''

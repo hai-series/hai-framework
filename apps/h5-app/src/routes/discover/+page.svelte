@@ -1,76 +1,40 @@
 <script lang='ts'>
+  import type { VisionAnalysis } from '#lib/services/photos.js'
+  import { resolve } from '$app/paths'
+  import { Button, Card, Progress, Tag, Textarea } from '@h-ai/ui'
   import { ui } from '@h-ai/ui/toast'
-  import { onDestroy, onMount } from 'svelte'
+  import { onDestroy } from 'svelte'
+  import PhotoHistory from '#lib/components/PhotoHistory.svelte'
   import * as m from '#lib/paraglide/messages.js'
+  import { recognize } from '#lib/services/photos.js'
 
-  interface VisionAnalysis {
-    summary: string
-    details: string[]
-    tags: string[]
-    confidence: number | null
-  }
-
-  interface VisionRecord {
-    id: string
-    key: string
-    imageUrl: string | null
-    fileName: string
-    mimeType: string
-    prompt: string | null
-    analysis: string
-    tags: string[]
-    confidence: number | null
-    createdAt: number
-  }
-
+  let camera: HTMLInputElement
+  let album: HTMLInputElement
+  let history: PhotoHistory
+  let revision = 0
+  let guest = $state(false)
   let file = $state<File | null>(null)
   let previewUrl = $state<string>('')
   let prompt = $state('')
   let loading = $state(false)
   let errorMessage = $state('')
   let result = $state<VisionAnalysis | null>(null)
-  let history = $state<VisionRecord[]>([])
-
-  let selection = 0
-  let historyRequest = 0
-  let historyFailed = $state(false)
-
-  onMount(() => {
-    void loadHistory()
-  })
-
   onDestroy(() => {
-    selection++
-    historyRequest++
+    revision++
     if (previewUrl)
       URL.revokeObjectURL(previewUrl)
   })
 
-  async function loadHistory() {
-    const request = ++historyRequest
-    historyFailed = false
-    try {
-      const res = await fetch('/api/vision/history')
-      const json = await res.json()
-      if (request !== historyRequest)
-        return
-      if (json.success)
-        history = json.data
-      else
-        historyFailed = true
-    }
-    catch {
-      if (request === historyRequest)
-        historyFailed = true
-    }
-  }
-
   function onFileChange(event: Event) {
     const input = event.target as HTMLInputElement
     const selected = input.files?.[0] ?? null
-    selection++
-    loading = false
+    if (!selected)
+      return
+    input.value = ''
+    revision++
     result = null
+    guest = false
+    loading = false
     file = selected
     errorMessage = ''
 
@@ -79,9 +43,7 @@
       previewUrl = ''
     }
 
-    if (selected) {
-      previewUrl = URL.createObjectURL(selected)
-    }
+    previewUrl = URL.createObjectURL(selected)
   }
 
   async function analyze() {
@@ -90,83 +52,58 @@
       return
     }
 
-    const request = ++selection
+    if (loading)
+      return
+    const current = ++revision
     loading = true
     result = null
+    guest = false
     errorMessage = ''
-
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('prompt', prompt)
-
-      const res = await fetch('/api/vision/recognize', {
-        method: 'POST',
-        body: formData,
-      })
-      const json = await res.json()
-
-      if (request !== selection)
-        return
-      if (!json.success) {
-        errorMessage = m.discover_error_failed()
-        return
-      }
-
-      result = json.data.analysis
-      void loadHistory()
+    const response = await recognize(file, prompt)
+    if (current !== revision)
+      return
+    loading = false
+    if (response.status === 'ok') {
+      result = response.data.analysis
+      void history.reload()
     }
-    catch {
-      if (request === selection)
-        errorMessage = m.discover_error_failed()
+    else if (response.status === 'guest') {
+      guest = true
     }
-    finally {
-      if (request === selection)
-        loading = false
+    else {
+      errorMessage = m.discover_error_failed()
     }
   }
-
-  ui.useToastFeedback(() => errorMessage)
-  ui.useToastFeedback(() => historyFailed
-    ? m.discover_history_failed()
-    : '')
 </script>
 
 <svelte:head>
   <title>{m.discover_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<div class='p-4 space-y-4'>
-  <!-- 标题横幅 -->
-  <section class='rounded-2xl bg-linear-to-r from-primary to-secondary text-primary-content p-4 shadow-lg'>
-    <h1 class='text-xl font-bold'>{m.discover_title()}</h1>
-    <p class='text-sm opacity-90 mt-1'>{m.discover_subtitle()}</p>
-  </section>
-
-  <!-- 拍照 / 选择照片 -->
+<div class='mx-auto max-w-2xl p-4 space-y-5'>
+  <h1 class='text-xl font-semibold'>{m.discover_title()}</h1>
   <Card shadow='sm'>
     <div class='space-y-3'>
-      <div class='flex items-center gap-2'>
-        <Button variant='primary' size='sm'>
-          <label class='cursor-pointer flex items-center gap-1'>
-            <span class='icon-[tabler--camera] text-lg'></span>
-            {m.discover_take_photo()}
-            <input type='file' class='hidden' accept='image/*' capture='environment' onchange={onFileChange} />
-          </label>
+      <div class='flex flex-wrap items-center gap-2'>
+        <Button variant='primary' onclick={() => camera.click()}>
+          <span class='icon-[tabler--camera] text-lg'></span>{m.discover_take_photo()}
         </Button>
-        <Button variant='outline' size='sm'>
-          <label class='cursor-pointer flex items-center gap-1'>
-            <span class='icon-[tabler--photo] text-lg'></span>
-            {m.discover_select_photo()}
-            <input type='file' class='hidden' accept='image/*' onchange={onFileChange} />
-          </label>
+        <input bind:this={camera} type='file' hidden accept='image/*' capture='environment' onchange={onFileChange} />
+        <Button variant='outline' onclick={() => album.click()}>
+          <span class='icon-[tabler--photo] text-lg'></span>{m.discover_select_photo()}
         </Button>
+        <input bind:this={album} type='file' hidden accept='image/*' onchange={onFileChange} />
       </div>
-      <p class='text-xs text-base-content/60'>{m.discover_upload_hint()}</p>
+      {#if guest}
+        <a class='link' href={resolve('auth/login')}>{m.profile_guest_login_hint()}</a>
+      {:else if errorMessage}
+        <p role='alert' class='text-error'>{errorMessage}</p>
+      {/if}
+      <p class='text-xs text-base-content/80'>{m.discover_upload_hint()}</p>
 
       {#if previewUrl}
         <div class='rounded-xl overflow-hidden border border-base-300 bg-base-200'>
-          <img src={previewUrl} alt={m.discover_preview_alt()} class='w-full object-cover max-h-72' />
+          <img src={previewUrl} alt={m.discover_preview_alt()} class='w-full object-contain max-h-72' />
         </div>
       {/if}
 
@@ -213,50 +150,15 @@
           {/each}
         </div>
 
-        {#if result.confidence !== null}
-          <Progress value={Math.round(result.confidence * 100)} max={100} variant='primary' showLabel />
+        {#if result.confidence == null}
+          <p class='text-sm text-base-content/80'>{m.discover_confidence()} · {m.discover_confidence_unknown()}</p>
+        {:else}
+          <p class='text-sm text-base-content/80'>{m.discover_confidence()} · {Math.round(result.confidence * 100)}%</p>
+          <Progress value={Math.round(result.confidence * 100)} max={100} variant='primary' />
         {/if}
-        <p class='text-xs text-base-content/70'>
-          {m.discover_confidence()}: {result.confidence === null
-            ? m.discover_confidence_unknown()
-            : `${Math.round(result.confidence * 100)}%`}
-        </p>
       </div>
     </Card>
   {/if}
 
-  <!-- 历史记录 -->
-  <section class='space-y-2'>
-    <h2 class='font-semibold text-base'>{m.discover_history()}</h2>
-
-    {#if historyFailed}
-      <Button variant='outline' size='sm' onclick={loadHistory}>{m.discover_history_retry()}</Button>
-    {/if}
-    {#if history.length === 0 && !historyFailed}
-      <Card shadow='sm' bordered>
-        <Empty title={m.discover_empty()} icon='search' size='sm' />
-      </Card>
-    {:else}
-      {#each history as item (item.id)}
-        <Card shadow='sm' padding='sm'>
-          <div class='flex items-start justify-between gap-3'>
-            <div>
-              <p class='font-medium text-sm line-clamp-2'>{item.analysis}</p>
-              <p class='text-xs text-base-content/60 mt-1'>{new Date(item.createdAt).toLocaleString()}</p>
-            </div>
-            <Badge variant='ghost'>{item.confidence === null
-              ? m.discover_confidence_unknown()
-              : `${Math.round(item.confidence * 100)}%`}</Badge>
-          </div>
-          {#if item.tags.length > 0}
-            <div class='flex flex-wrap gap-1 mt-2'>
-              {#each item.tags as tag, tagIndex (`${item.id}:${tagIndex}:${tag}`)}
-                <Tag text={tag} size='sm' outline />
-              {/each}
-            </div>
-          {/if}
-        </Card>
-      {/each}
-    {/if}
-  </section>
+  <PhotoHistory bind:this={history} />
 </div>

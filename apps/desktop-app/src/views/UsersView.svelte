@@ -4,7 +4,7 @@
 -->
 <script lang='ts'>
   import { core, HaiCommonError } from '@h-ai/core'
-  import { Card, DataTable, PageHeader, Pagination, TableToolbar, ui } from '@h-ai/ui'
+  import { Button, Card, DataTable, PageHeader, Pagination, TableToolbar, ui } from '@h-ai/ui'
 
   import { desktopApiClient } from '../lib/api.js'
   import { desktopM as m } from '../lib/messages.svelte.js'
@@ -66,6 +66,8 @@
       total = result.data.total
     }
     else {
+      users = []
+      total = 0
       error = result.error.code === HaiCommonError.REQUEST_ACCESS_DENIED.code
         ? ui.authErrorMessage(result.error)
         : core.error.formatMessage({
@@ -95,13 +97,15 @@
     sortDir = direction
     page = 1
   }
-  ui.useToastFeedback(() => error)
+
 </script>
 
 <div class='flex min-h-0 flex-1 flex-col gap-4'>
-  <PageHeader title={m('nav_users')} description={m('users_total', { total })} class='mb-0 shrink-0' />
+  <PageHeader title={m('nav_users')} description={loading || error
+    ? undefined
+    : m('users_total', { total })} class='mb-0 shrink-0' />
 
-  <Card padding='none' class='min-h-0 flex-1 overflow-hidden !shadow-none [&>.card-body]:min-h-0 [&>.card-body]:flex-1 [&>.card-body]:gap-0'>
+  <Card padding='none' shadow={false} class='min-h-0 flex-1 overflow-hidden'>
     <TableToolbar class='shrink-0 border-b border-base-content/8 p-3' bind:searchValue={search} searchPlaceholder={m('users_search')} onsearch={(value) => {
       appliedSearch = value.trim()
       page = 1
@@ -113,17 +117,33 @@
       page = 1
       queryRevision++
     }} />
-    <DataTable
-      data={users}
-      {columns}
-      keyField='id'
-      {loading}
-      striped={false}
-      {sortKey}
-      {sortDir}
-      onsort={sort}
-      class='min-h-0 flex-1 overflow-auto'
-    />
-    <div class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'><Pagination bind:page {total} {pageSize} showJumper /></div>
+    {#if error}
+      <div class='flex items-center gap-3 p-4'>
+        <p role='alert' class='text-error'>{error}</p>
+        <Button variant='outline' onclick={() => queryRevision++}>{m('users_retry')}</Button>
+      </div>
+    {:else if !loading && users.length === 0 && appliedSearch}
+      <div class='flex items-center gap-3 p-4'>
+        <p role='status'>{m('users_no_match')}</p>
+        <Button variant='outline' onclick={() => {
+          search = ''
+          appliedSearch = ''
+          page = 1
+        }}>{m('users_clear')}</Button>
+      </div>
+    {:else}
+      <DataTable
+        data={users}
+        {columns}
+        keyField='id'
+        {loading}
+        striped={false}
+        {sortKey}
+        {sortDir}
+        onsort={sort}
+        class='min-h-0 flex-1 overflow-auto'
+      />
+      <div class='mt-auto shrink-0 border-t border-base-content/8 px-3 py-2'><Pagination bind:page {total} {pageSize} showJumper /></div>
+    {/if}
   </Card>
 </div>

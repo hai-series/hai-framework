@@ -1,22 +1,36 @@
-{{!-- 发现页面 --}}
 <script lang='ts'>
-  /**
-   * 发现页面
-   */
-  import { Card } from '@h-ai/ui'
+  import { getProgress, tasks } from '#lib/demo-progress.js'
   import * as m from '#lib/paraglide/messages.js'
+
+  const completed = getProgress()
+  let pendingOnly = $state(false)
+  const visible = $derived(tasks.map((task, index) => ({ ...task, index })).filter(task => !pendingOnly || !completed[task.index]))
 </script>
 
-<svelte:head>
-  <title>{m.page_discover_title()}</title>
-</svelte:head>
-
-<section class='p-4 space-y-4'>
-  <h1 class='text-2xl font-black tracking-tight'>{m.page_discover_title()}</h1>
-  <Card shadow='sm' class='bg-base-100'>
-    <div class='flex items-center gap-3'>
-      <span class='icon-[tabler--compass] size-8 text-primary'></span>
-      <p class='text-base-content/70'>{m.page_discover_desc()}</p>
-    </div>
-  </Card>
+<section class='mx-auto max-w-2xl space-y-4 p-4'>
+  <h1 class='text-xl font-semibold'>{m.tasks_title()}</h1>
+  <div class='flex flex-wrap items-center justify-between gap-3'>
+    <span role='status'>{m.task_count({ count: completed.filter(Boolean).length, total: tasks.length })}</span>
+    <label class='flex min-h-11 items-center gap-2'>
+      <input type='checkbox' class='toggle' data-testid='pending-only' bind:checked={pendingOnly} />
+      {m.task_pending()}
+    </label>
+  </div>
+  <div class='divide-y divide-base-300'>
+    {#each visible as task (task.index)}
+      <details data-testid='demo-task' class='py-2'>
+        <summary class='min-h-11 cursor-pointer py-2 font-medium'>
+          <span class:line-through={completed[task.index]}>{task.title()}</span>
+        </summary>
+        <p class='py-2 text-sm text-base-content/80'>{task.detail()}</p>
+        <label class='flex min-h-11 items-center gap-3'>
+          <input type='checkbox' class='checkbox checkbox-primary' bind:checked={completed[task.index]} />
+          {m.task_done()}
+        </label>
+      </details>
+    {:else}
+      <p class='py-5'>{m.task_empty()}</p>
+      <button type='button' class='btn btn-outline' onclick={() => pendingOnly = false}>{m.task_all()}</button>
+    {/each}
+  </div>
 </section>

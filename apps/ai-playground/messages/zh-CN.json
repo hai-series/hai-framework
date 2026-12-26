@@ -1,4 +1,7 @@
 {
+  "demo_check_failed": "暂时无法获取示例列表。",
+  "status_check": "检查连接",
+  "demo_retry": "重试",
   "app_name": "AI 实验台",
   "app_tagline": "hai-framework 真实能力示例",
   "page_title": "AI 实验台 | hai-framework",

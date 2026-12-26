@@ -8,10 +8,13 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { AppBar, BottomNav, LanguageSwitch, PageLayout, ThemeSelector, ui } from '@h-ai/ui'
+  import { createCart, setCart } from '#lib/demo-cart.svelte.js'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import { authActions } from '#lib/services/auth.js'
   import '../app.css'
+
+  setCart(createCart())
 
   interface Props {
     data: LayoutData
@@ -130,7 +133,7 @@
           safeArea
           centered
           maxWidth='none'
-          class='border-base-content/8 shadow-[0_-12px_32px_rgba(15,23,42,0.08)]'
+          class='border-base-content/15'
         />
       {/snippet}
     </PageLayout>

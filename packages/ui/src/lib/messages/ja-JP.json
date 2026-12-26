@@ -1,4 +1,10 @@
 {
+  "crud_previous": "前回読み込んだ結果を表示しています",
+  "crud_clear_search": "フィルターをクリア",
+  "crud_no_match": "条件に一致するデータはありません",
+  "feed_failed": "読み込めませんでした。再試行してください。",
+  "feed_end": "すべて読み込みました",
+  "feed_more": "さらに読み込む",
   "table_select": "選択",
   "table_select_row": "{key} を選択",
   "table_scope": "全選択の範囲",

@@ -113,7 +113,6 @@ export default {
 @import '@h-ai/ui/styles/global.css';
 @import '@h-ai/ui/styles/theme.css';
 
-@import '@h-ai/ui/styles/design-tokens.css';
 @import '@h-ai/ui/styles/mobile.css';
 
 @source '../node_modules/@h-ai/ui/dist';
@@ -130,6 +129,17 @@ export default {
     night;
 }
 ```
+
+<a id="interaction-defaults"></a>
+
+#### テーマと操作の既定値
+
+`theme.css` は `design-tokens.css` を含みます。モバイルでは `mobile.css` を追加し、`@source` でインストール先の `@h-ai/ui/dist` を走査します。
+
+- ボタンと入力欄は `--radius-field` を使います。Card は `--hai-radius-lg`、`--hai-font-size-md`、`--hai-shadow-sm` を使います。bordered で枠線を追加し、`shadow={false}` で影を消せます。Modal の角丸は radius で個別に指定できます。
+- ActionSheet と InfiniteScroll の既定の文言は UI 言語に従います。指定した文言が優先されます。Tab でシート内を移動し、Escape で閉じて元のボタンに戻ります。SwipeCell の操作はキーボードでも開き、フォーカスが離れると閉じます。スクロールできない場合は追加読み込みボタンを使い、失敗した場合は再試行します。
+- CrudPage の並べ替えとページ移動は確定済みの条件を使い、入力途中の検索語を保持します。該当なしの場合は絞り込みを解除できます。同期の `nav.navigate` の後は refresh を呼びます。Promise を返す場合、読み込みや移動の中止はホストが処理します。
+
 
 ```svelte
 <div class='hai-mobile-viewport'>

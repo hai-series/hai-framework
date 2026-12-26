@@ -53,7 +53,7 @@
           </div>
           <div>
             <h2 class='text-lg font-semibold text-base-content mb-2'>{m.about_vision_title()}</h2>
-            <p class='text-sm text-base-content/60 leading-relaxed'>{m.about_vision_content()}</p>
+            <p class='text-sm text-base-content/80 leading-relaxed'>{m.about_vision_content()}</p>
           </div>
         </div>
       </Card>
@@ -65,7 +65,7 @@
           </div>
           <div>
             <h2 class='text-lg font-semibold text-base-content mb-2'>{m.about_mission_title()}</h2>
-            <p class='text-sm text-base-content/60 leading-relaxed'>{m.about_mission_content()}</p>
+            <p class='text-sm text-base-content/80 leading-relaxed'>{m.about_mission_content()}</p>
           </div>
         </div>
       </Card>

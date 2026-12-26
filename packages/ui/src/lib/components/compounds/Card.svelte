@@ -1,6 +1,6 @@
 <!--
   @component Card
-  卡片组件，默认使用 border 而非 shadow，更现代克制。
+  卡片组件，默认使用轻阴影，可选边框。
 
   @example
   ```ts
@@ -43,17 +43,17 @@
   }
 
   const shadowMap = {
-    true: 'shadow-md',
+    true: 'shadow-(--hai-shadow-md)',
     false: '',
-    sm: 'shadow-sm',
-    md: 'shadow-md',
-    lg: 'shadow-lg',
+    sm: 'shadow-(--hai-shadow-sm)',
+    md: 'shadow-(--hai-shadow-md)',
+    lg: 'shadow-(--hai-shadow-lg)',
   }
 
   const cardClass = $derived(
     cn(
-      'card bg-base-100 rounded-xl border border-base-content/6',
-      bordered && 'border-base-300',
+      'card bg-base-100 rounded-(--hai-radius-lg) text-(length:--hai-font-size-md)',
+      bordered && 'border border-base-300',
       typeof shadow === 'boolean'
         ? shadowMap[String(shadow) as 'true' | 'false']
         : shadowMap[shadow],
@@ -63,7 +63,8 @@
 
   const bodyClass = $derived(
     cn(
-      'card-body',
+      'card-body min-h-0 text-(length:--hai-font-size-md)',
+      padding === 'none' && 'gap-0',
       paddingMap[padding],
     ),
   )

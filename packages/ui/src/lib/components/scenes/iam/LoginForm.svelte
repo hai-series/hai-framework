@@ -200,9 +200,9 @@
 
     <!-- 用户名 -->
     {#if methods.length > 1}
-      <div class='grid grid-cols-2 gap-1 rounded-lg bg-base-200 p-1 sm:flex' aria-label={uiM('login_methods')}>
+      <div class='flex flex-wrap gap-1 rounded-lg bg-base-200 p-1' aria-label={uiM('login_methods')}>
         {#each methods as value (value)}
-          <button type='button' class={cn('flex-1 rounded-md px-2 py-2 text-sm transition-colors', method === value
+          <button type='button' class={cn('min-h-11 flex-1 rounded-md px-1 py-2 text-sm transition-colors', method === value
             ? 'bg-base-100 font-medium shadow-sm'
             : 'text-base-content/80')} aria-pressed={method === value} disabled={loading || disabled} onclick={() => {
             selectedMethod = value

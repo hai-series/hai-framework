@@ -373,3 +373,41 @@ it('audit paging and header sorting do not submit unfinished filter drafts', asy
   await store.queryAudit()
   expect(api.admin.audit.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, resource: 'draft' }))
 })
+
+it('failed searches retain the last successful rows and a separate retry query', async () => {
+  const store = createStore()
+  store.user = administrator
+  api.admin.users.list.mockResolvedValueOnce({
+    success: true,
+    data: {
+      items: [administrator],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    },
+  })
+  store.usersSearch = 'old'
+  await store.queryUsers()
+  api.admin.users.list.mockRejectedValueOnce(new Error('offline'))
+  store.usersSearch = 'new'
+  await store.queryUsers()
+  expect(store.users).toHaveLength(1)
+  expect(store.appliedUsersQuery.search).toBe('old')
+  expect(store.failedUsersQuery?.filters.search).toBe('new')
+  const failed = store.failedUsersQuery!
+  store.usersSearch = 'draft'
+  api.admin.users.list.mockResolvedValueOnce({
+    success: true,
+    data: {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    },
+  })
+  await store.loadUsers(failed.page, failed.filters)
+  expect(store.failedUsersQuery).toBeNull()
+  expect(store.appliedUsersQuery.search).toBe('new')
+  expect(store.usersSearch).toBe('draft')
+  expect(store.users).toHaveLength(0)
+})

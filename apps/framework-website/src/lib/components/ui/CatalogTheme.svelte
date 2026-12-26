@@ -77,7 +77,14 @@
       apply('--color-primary-content', foreground(color))
     }
     if (radius !== null) {
-      for (const key of ['--radius-field', '--radius-box', '--radius-selector'])
+      for (const key of [
+        '--radius-field',
+        '--radius-box',
+        '--radius-selector',
+        '--hai-radius-lg',
+        '--hai-radius-md',
+        '--hai-radius-sm',
+      ])
         apply(key, `${radius}px`)
     }
     return () => {

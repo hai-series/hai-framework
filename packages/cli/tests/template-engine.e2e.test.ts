@@ -674,6 +674,8 @@ describe('admin 应用类型生成', () => {
     it('应生成 admin 仪表盘', async () => {
       const content = await readGenerated(projectPath, 'src/routes/admin/+page.svelte')
       expect(content).toContain('{m.page_dashboard_title()}')
+      expect(content).not.toContain('MetricCard')
+      expect(content).toContain('open-settings')
     })
 
     it('应生成 admin 设置页', async () => {
@@ -685,6 +687,9 @@ describe('admin 应用类型生成', () => {
   describe('feature 路由', () => {
     it('应包含 iam 的 API 路由', async () => {
       expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
+      const logout = await readGenerated(projectPath, 'src/routes/api/auth/logout/+server.ts')
+      expect(logout).toContain('kit.auth.logout(cookies, locals.accessToken)')
+      expect(logout).not.toContain('session_token')
       for (const route of [
         'ldap',
         'oauth2/start',
@@ -808,7 +813,8 @@ describe('website 应用类型生成', () => {
     it('应生成联系页', async () => {
       const content = await readGenerated(projectPath, 'src/routes/contact/+page.svelte')
       expect(content).toContain('{m.page_contact_title()}')
-      expect(content).toContain('{m.page_contact_submit()}')
+      expect(content).toContain('{m.page_contact_unavailable()}')
+      expect(content).not.toContain('<form')
     })
   })
 
@@ -863,7 +869,8 @@ describe('h5 应用类型生成', () => {
 
     it('应生成发现页', async () => {
       const content = await readGenerated(projectPath, 'src/routes/discover/+page.svelte')
-      expect(content).toContain('{m.page_discover_title()}')
+      expect(content).toContain('{m.tasks_title()}')
+      expect(content).toContain('bind:checked={completed[task.index]}')
     })
 
     it('应生成个人中心页', async () => {
@@ -893,6 +900,9 @@ describe('h5 应用类型生成', () => {
 
     it('应包含 iam 的共享 API 路由', async () => {
       expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
+      const logout = await readGenerated(projectPath, 'src/routes/api/auth/logout/+server.ts')
+      expect(logout).toContain('kit.auth.logout(cookies, locals.accessToken)')
+      expect(logout).not.toContain('session_token')
       for (const route of [
         'ldap',
         'oauth2/start',

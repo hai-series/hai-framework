@@ -7,7 +7,7 @@ test('匿名访问后台进入登录页', async ({ page }) => {
   await expect(page.locator('#login-username')).toBeVisible()
 })
 
-test('根路径进入仪表盘，统计、快速入口和审计导航可用', async ({ page, request }) => {
+test('根路径进入仪表盘，统计入口不重复，按权限进入审计记录', async ({ page, request }) => {
   await registerAndLogin(page, request, 'dashboard')
   await page.goto('/')
   await expect(page).toHaveURL(/\/admin\/?$/)
@@ -19,7 +19,7 @@ test('根路径进入仪表盘，统计、快速入口和审计导航可用', as
   expect((await page.request.get('/admin/logs')).status()).toBe(403)
   for (const target of ['users', 'roles', 'permissions']) {
     await expect(page.getByTestId(`dashboard-stat-${target}`).getByRole('link', { name: /^打开/ })).toHaveAttribute('href', `/admin/iam/${target}`)
-    await expect(page.locator(`main a[href="/admin/iam/${target}"]`)).toHaveCount(2)
+    await expect(page.locator(`main a[href="/admin/iam/${target}"]`)).toHaveCount(1)
   }
   await page.getByTestId('dashboard-stat-users').getByRole('link', { name: '打开用户管理' }).click()
   await expect(page).toHaveURL(/\/admin\/iam\/users/)

@@ -1,3 +1,6 @@
+import { core, HaiCommonError } from '@h-ai/core'
+import { ui } from '@h-ai/ui/i18n'
+import * as m from '#lib/paraglide/messages.js'
 import { mobileApiClient } from '../api.js'
 
 type UsersPage = Extract<
@@ -17,20 +20,30 @@ let error = $state<string | null>(null)
 
 const hasMore = $derived(users.length < total || page === 0)
 
-function resolveResultError(result: { error?: { code?: unknown, message?: unknown } }): string {
-  if (typeof result.error?.message === 'string' && result.error.message.trim())
-    return result.error.message
-  if (result.error?.code !== undefined)
-    return String(result.error.code)
-  return 'unknown'
-}
+let revision = 0
 
 async function fetchUsers(nextPage: number, append: boolean): Promise<void> {
+  const version = ++revision
+  if (!append) {
+    users = []
+    total = 0
+    page = 0
+  }
   loading = true
   error = null
   const result = await mobileApiClient.iam.users.list({ page: nextPage, pageSize: PAGE_SIZE })
+  if (version !== revision)
+    return
   if (!result.success) {
-    error = resolveResultError(result)
+    users = []
+    total = 0
+    page = 0
+    error = result.error.code === HaiCommonError.REQUEST_ACCESS_DENIED.code
+      ? ui.authErrorMessage(result.error)
+      : core.error.formatMessage({
+          message: m.users_error_title(),
+          traceId: result.error.traceId,
+        })
     loading = false
     return
   }

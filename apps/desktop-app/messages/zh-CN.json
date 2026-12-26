@@ -1,4 +1,9 @@
 {
+  "users_no_match": "没有匹配的账户",
+  "users_clear": "清除搜索",
+  "users_retry": "重试",
+  "dashboard_details": "接入说明",
+  "dashboard_demo": "开发演示 · 认证回显",
   "desktop_update_about": "关于",
   "desktop_update_version": "桌面应用版本",
   "desktop_update_check": "检查更新",

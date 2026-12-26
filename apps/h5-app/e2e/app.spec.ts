@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 
 test.describe('h5-app core flows', () => {
@@ -143,4 +144,190 @@ test.describe('h5-app core flows', () => {
     expect(historyBody.success).toBe(true)
     expect(Array.isArray(historyBody.data)).toBe(true)
   })
+})
+
+test('识图按当前图片展示结果，历史失败可独立恢复', async ({ page }) => {
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  let failed = false
+  await page.route('**/api/vision/history', route => route.fulfill(failed
+    ? {
+        status: 503,
+        json: { success: false },
+      }
+    : {
+        json: {
+          success: true,
+          data: [
+            {
+              id: 'known',
+              analysis: 'Known score',
+              confidence: 0,
+              tags: [],
+              createdAt: 0,
+            },
+            {
+              id: 'unknown',
+              analysis: 'No score',
+              confidence: null,
+              tags: [],
+              createdAt: 1,
+            },
+          ],
+        },
+      }))
+  await page.route('**/api/vision/recognize', route => route.fulfill({
+    json: {
+      success: true,
+      data: {
+        analysis: {
+          summary: 'Image A',
+          details: [],
+          tags: [],
+          confidence: null,
+        },
+      },
+    },
+  }))
+  await page.goto('/discover')
+  await expect(page.getByRole('navigation').getByRole('button').first()).toBeEnabled()
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /从相册选择|Choose from|Select photo/i }).click({
+      position: { x: 4, y: 8 },
+    }),
+  ])
+  await picker.setFiles({ name: 'first.png', mimeType: 'image/png', buffer: pixel })
+  failed = true
+  await page.getByRole('button', { name: /开始识别|Analyze/ }).click()
+  await expect(page.getByText('Image A')).toBeVisible()
+  const retry = page.getByRole('button', { name: /重新加载历史记录|Reload history/ })
+  await expect(retry).toBeVisible()
+  await expect(page.getByText(/未提供|Not provided/)).toBeVisible()
+  await expect(page.getByText(/0%/)).toHaveCount(0)
+  failed = false
+  await retry.click()
+  await expect(retry).toHaveCount(0)
+  await expect(page.locator('#history').getByText('0%', { exact: true })).toBeVisible()
+  await expect(page.locator('#history').getByText(/未提供|Not provided/)).toBeVisible()
+  await page.locator('input[type=file]').last().setInputFiles({ name: 'second.png', mimeType: 'image/png', buffer: pixel })
+  await expect(page.getByText('Image A')).toHaveCount(0)
+})
+
+test('换图后迟到的识别响应不覆盖新图失败，键盘能重新选择同一文件', async ({ page }) => {
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  const image = { name: 'sample.png', mimeType: 'image/png', buffer: pixel }
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  let calls = 0
+  await page.route('**/api/vision/history', route => route.fulfill({
+    json: { success: true, data: [] },
+  }))
+  await page.route('**/api/vision/recognize', async (route) => {
+    calls++
+    if (calls === 1) {
+      await pending
+      await route.fulfill({
+        json: {
+          success: true,
+          data: {
+            analysis: {
+              summary: 'Previous image',
+              details: [],
+              tags: [],
+              confidence: 0.9,
+            },
+          },
+        },
+      })
+      return
+    }
+    await route.fulfill({
+      status: 503,
+      json: { success: false },
+    })
+  })
+  const ready = page.waitForResponse('**/api/vision/history')
+  await page.goto('/discover')
+  await ready
+  const album = page.getByRole('button', { name: /从相册选择|Choose from|Select photo/i })
+  const analyze = page.getByRole('button', { name: /开始识别|Analyze/ })
+  let opened = 0
+  page.on('filechooser', () => {
+    opened++
+  })
+  try {
+    for (const key of ['Enter', 'Space']) {
+      const picker = page.waitForEvent('filechooser')
+      await album.press(key)
+      await (await picker).setFiles(image)
+      const request = page.waitForRequest('**/api/vision/recognize')
+      await analyze.click()
+      await request
+    }
+    await expect(page.getByRole('alert')).toBeVisible()
+    const late = page.waitForResponse(response => response.url().endsWith('/api/vision/recognize') && response.ok())
+    release()
+    await (await late).finished()
+    await expect(page.getByText('Previous image')).toHaveCount(0)
+    await expect(page.getByRole('alert')).toBeVisible()
+    expect(opened).toBe(2)
+    expect(calls).toBe(2)
+  }
+  finally {
+    release()
+  }
+})
+
+test('退出失败保留身份，刷新后可重试，成功后资料接口返回未登录', async ({ page }) => {
+  const username = `demo${Date.now()}`
+  const password = `Test-${crypto.randomUUID()}`
+  const registration = await page.request.post('/api/auth/register', {
+    data: { username, password, email: `${username}@example.com` },
+  })
+  expect(registration.ok()).toBe(true)
+  const login = await page.request.post('/api/auth/login', {
+    data: { identifier: username, password },
+  })
+  expect(login.ok()).toBe(true)
+  await page.goto('/profile')
+  const logout = page.getByRole('button', { name: /退出登录|Sign out|Log out/i })
+  const name = page.getByText(username, { exact: true })
+  await expect(name).toBeVisible()
+  await page.route('**/api/auth/logout', route => route.fulfill({
+    status: 503,
+    json: { success: false },
+  }), { times: 1 })
+  await logout.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(name).toBeVisible()
+  expect((await page.request.get('/api/user/profile')).status()).toBe(200)
+  await page.reload()
+  await expect(name).toBeVisible()
+  await page.route('**/api/auth/logout', route => route.abort('failed'), { times: 1 })
+  await logout.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(name).toBeVisible()
+  await logout.click()
+  await expect(name).toHaveCount(0)
+  expect((await page.request.get('/api/user/profile')).status()).toBe(401)
+  await page.reload()
+  await expect(page.getByRole('link', { name: /登录|Sign in|Log in/i })).toBeVisible()
+  await expect(name).toHaveCount(0)
+})
+
+test('宽屏商品演示可加载全部记录、筛选并跨页保留购物车', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/')
+  await expect(page.getByRole('navigation').getByRole('button').first()).toBeEnabled()
+  await page.getByRole('button', { name: /加载更多|Load more/i }).click()
+  const rows = page.getByRole('feed').locator('h3')
+  await expect(rows).toHaveCount(6)
+  await page.locator('#product-search').fill('no-match')
+  await expect(rows).toHaveCount(0)
+  await page.getByRole('button', { name: /清除搜索|Clear search/i }).click()
+  await page.getByRole('feed').getByRole('button').first().click()
+  await page.getByRole('navigation').getByRole('button', { name: /购物车|Cart/ }).click()
+  await expect(page.getByText('¥856')).toBeVisible()
 })

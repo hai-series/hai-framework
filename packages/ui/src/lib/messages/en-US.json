@@ -1,4 +1,10 @@
 {
+  "crud_previous": "Showing the last successful results",
+  "crud_clear_search": "Clear filters",
+  "crud_no_match": "No records match your filters",
+  "feed_failed": "Could not load more. Try again.",
+  "feed_end": "No more data",
+  "feed_more": "Load more",
   "table_select": "Select",
   "table_select_row": "Select {key}",
   "table_scope": "Select all scope",

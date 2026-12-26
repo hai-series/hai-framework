@@ -21,7 +21,9 @@
   let profileId = $state('demo-user')
   let status = $state<LabStatus>()
   let statusError = $state('')
-  let demoError = $state(false)
+  let demoState = $state<'loading' | 'failed' | 'ready'>('loading')
+  let retry = $state(0)
+  let retryStatus = $state(0)
   let unavailable = $state<Record<string, string>>({})
   let memoryRefreshToken = $state(0)
   const setup = [
@@ -50,6 +52,8 @@
   ])
 
   $effect(() => {
+    void retryStatus
+    statusError = ''
     const controller = new AbortController()
     void loadStatus().then((value) => {
       if (!controller.signal.aborted)
@@ -61,16 +65,39 @@
         })
       }
     })
+    return () => controller.abort()
+  })
+  $effect(() => {
+    void retry
+    demoState = 'loading'
+    const controller = new AbortController()
     void loadDemoAvailability(controller.signal).then((value) => {
-      unavailable = value
+      if (!controller.signal.aborted) {
+        unavailable = value
+        demoState = 'ready'
+      }
     }).catch(() => {
       if (!controller.signal.aborted)
-        demoError = true
+        demoState = 'failed'
     })
     return () => controller.abort()
   })
-  ui.useToastFeedback(() => statusError)
 </script>
+
+{#snippet demos()}
+  {#if demoState === 'failed'}
+    <div class='flex flex-wrap items-center gap-3 py-2'>
+      <p class='text-sm text-error' role='alert'>{m.demo_check_failed()}</p>
+      <button type='button' class='btn btn-outline' onclick={() => retry++}>{m.demo_retry()}</button>
+    </div>
+  {:else if demoState === 'loading'}
+    <p role='status'>{m.status_loading()}</p>
+  {:else}
+    {#key active.id}
+      <DemoWorkbench section={active.id} {unavailable} />
+    {/key}
+  {/if}
+{/snippet}
 
 <svelte:head>
   <title>{m.page_title()}</title>
@@ -108,14 +135,17 @@
               ? m.status_ready()
               : m.status_loading()}
           </span>
+          {#if statusError}
+            <button type='button' class='btn btn-sm btn-outline' onclick={() => retryStatus++}>{m.status_check()}</button>
+          {/if}
         </div>
       </aside>
     {/snippet}
 
-    <section class='lab-content min-w-0 px-4 py-6 sm:px-7 lg:px-10 lg:py-9' aria-labelledby='lab-section-title'>
-      <header class='mb-6 max-w-4xl'>
+    <section class='lab-content min-w-0 px-4 py-3 sm:py-6 sm:px-7 lg:px-10 lg:py-9' aria-labelledby='lab-section-title'>
+      <header class='mb-3 sm:mb-6 max-w-4xl'>
         <h1 id='lab-section-title' class='text-2xl font-bold tracking-tight sm:text-3xl'>{active.title()}</h1>
-        <p class='mt-2 text-sm leading-6 text-base-content/70 sm:text-base'>{active.description()}</p>
+        <p class='mt-2 hidden sm:block text-sm leading-6 text-base-content/80 sm:text-base'>{active.description()}</p>
       </header>
 
       {#if active.id === 'setup'}
@@ -148,25 +178,23 @@
           <AsrPanel />
           <MicAsrPanel />
         </div>
-        <div class='mt-5'><DemoWorkbench section='media' {unavailable} /></div>
+        <div class='mt-5'>{@render demos()}</div>
       {:else}
         {#if active.id === 'models' || active.id === 'context'}
-          <div class='mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-base-content/10 bg-base-100 px-4 py-3'>
-            <label class='text-sm font-medium' for='profile-id'>{m.profile_label()}</label>
-            <input id='profile-id' class='input input-bordered input-sm max-w-full bg-base-100 sm:w-44' bind:value={profileId} maxlength='64' />
-            <p class='text-xs leading-5 text-base-content/65'>{m.profile_hint()} {status?.memoryMode === 'persistent'
-              ? m.memory_persistent_hint()
-              : status?.memoryMode === 'ephemeral'
-              ? m.memory_ephemeral_hint()
-              : ''}</p>
-          </div>
+          <details class='mb-3'>
+            <summary class='cursor-pointer py-2 text-sm font-medium'>{m.profile_label()} · {profileId}</summary>
+            <div class='flex flex-wrap items-center gap-3 py-2'>
+              <label class='text-sm font-medium' for='profile-id'>{m.profile_label()}</label>
+              <input id='profile-id' class='input input-bordered input-sm max-w-full bg-base-100 sm:w-44' bind:value={profileId} maxlength='64' />
+              <p class='text-xs leading-5 text-base-content/65'>{m.profile_hint()} {status?.memoryMode === 'persistent'
+                ? m.memory_persistent_hint()
+                : status?.memoryMode === 'ephemeral'
+                ? m.memory_ephemeral_hint()
+                : ''}</p>
+            </div>
+          </details>
         {/if}
-        {#if demoError}
-          <p class='mb-4 text-sm text-error' role='alert'>{m.demo_request_failed()}</p>
-        {/if}
-        {#key active.id}
-          <DemoWorkbench section={active.id} {unavailable} />
-        {/key}
+        {@render demos()}
         {#if active.id === 'models'}
           <div class='mt-5'><ChatPanel {profileId} onmemorychange={() => memoryRefreshToken += 1} /></div>
         {:else if active.id === 'context'}

@@ -1,4 +1,9 @@
 {
+  "users_no_match": "該当するアカウントはありません",
+  "users_clear": "検索をクリア",
+  "users_retry": "再試行",
+  "dashboard_details": "連携について",
+  "dashboard_demo": "開発デモ · 認証付きエコー",
   "desktop_update_about": "アプリについて",
   "desktop_update_version": "デスクトップアプリのバージョン",
   "desktop_update_check": "更新を確認",

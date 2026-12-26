@@ -6,8 +6,12 @@
 /* ─── @h-ai/ui 共享样式 ─── */
 @import '@h-ai/ui/styles/global.css';
 @import '@h-ai/ui/styles/theme.css';
-@import '@h-ai/ui/styles/design-tokens.css';
+{{#if_eq appType 'h5'}}
 @import '@h-ai/ui/styles/mobile.css';
+{{/if_eq}}
+{{#if_eq appType 'mobile-app'}}
+@import '@h-ai/ui/styles/mobile.css';
+{{/if_eq}}
 
 /* ─── 扫描 @h-ai/ui 组件中使用的 Tailwind 类名 ─── */
 @source "../node_modules/@h-ai/ui/dist/**/*.{svelte,js,ts}";

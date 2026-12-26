@@ -39,7 +39,7 @@
 }
 ```
 
-在根布局导入这个 CSS 文件后，`light` 作为初始主题，选择 `dark` 后页面和原生表单控件切换配色。应用通过 `ThemeSelector` 的 `themeIds` 限定可选主题，列表应和已编译的主题一致。移动端还可按需引入 `@h-ai/ui/styles/design-tokens.css` 和 `@h-ai/ui/styles/mobile.css`。[样式与自动导入](../function/ui.md#styles) · [主题切换示例](../function/ui.md#theme)
+在根布局导入这个 CSS 文件后，`light` 作为初始主题，选择 `dark` 后页面和原生表单控件切换配色。应用通过 `ThemeSelector` 的 `themeIds` 限定可选主题，列表应和已编译的主题一致。移动端还可按需引入 `@h-ai/ui/styles/mobile.css`。[样式与自动导入](../function/ui.md#styles) · [主题切换示例](../function/ui.md#theme)
 
 Fullstack 模板在生成阶段从模块选项的 `fullstack.theme.defaultTheme` 读取默认主题，从 `fullstack.theme.themes` 读取主题列表。默认是 `light`，未指定列表时模板提供 `light`、`dark`、`high-contrast`、`formal`、`eye-care` 和 `liquid-glass`。默认主题会加入列表。项目生成后，各端的 `src/app.css` 决定编译的主题，共享主题 store 决定可选主题与回退值。[CLI 生成入口](../function/cli.md)
 

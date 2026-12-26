@@ -1,0 +1,44 @@
+{{! @skipIfEmpty }}
+{{#if hasUi}}
+{{#if features.iam}}
+{{#unless isSvelteOnlyApp}}
+<script lang='ts'>
+  import { goto } from '$app/navigation'
+  import { resolve } from '$app/paths'
+  import { page } from '$app/state'
+  import * as m from '#lib/paraglide/messages.js'
+  import { signOut } from '#lib/services/sign-out.js'
+
+  let leaving = $state(false)
+  let failed = $state(false)
+
+  async function logout() {
+    if (leaving)
+      return
+    leaving = true
+    failed = !await signOut()
+    if (!failed) {
+      await goto(resolve('auth/login'), {
+        invalidate: ['hai:session'],
+        replaceState: true,
+      })
+    }
+    leaving = false
+  }
+</script>
+
+{#if page.data.sessionUsername}
+  <div class='flex flex-wrap items-center gap-3' data-testid='session-account'>
+    <span class='min-w-0 wrap-anywhere'>{page.data.sessionUsername}</span>
+    <button class='btn btn-outline btn-sm' type='button' onclick={logout} disabled={leaving} data-testid='sign-out'>{m.session_sign_out()}</button>
+  </div>
+  {#if failed}
+    <p role='alert' class='mt-2 text-sm text-error'>{m.session_failed()}</p>
+    <a class='link' href={resolve('auth/login')}>{m.auth_login_title()}</a>
+  {/if}
+{:else}
+  <a class='btn btn-primary' href={resolve('auth/login')} data-testid='sign-in'>{m.auth_login_title()}</a>
+{/if}
+{{/unless}}
+{{/if}}
+{{/if}}

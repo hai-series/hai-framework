@@ -256,11 +256,11 @@
   </label>
 {/snippet}
 
-<div class='space-y-5'>
+<div class='space-y-3 sm:space-y-5'>
   <div>
-    <div class='mb-2 text-sm text-primary'>{item.group}</div>
+    <div class='hidden sm:block mb-2 text-sm text-primary'>{item.group}</div>
     <h1 class='ui-title'>{name}</h1>
-    <p class='mt-3 leading-7 text-base-content/75'>{item.description}</p>
+    <p class='mt-1 text-sm leading-5 sm:mt-3 sm:text-base sm:leading-7 text-base-content/80'>{item.description}</p>
   </div>
   <div class='overflow-clip rounded-box border border-base-300 bg-base-100 shadow-xs'>
     <div class='flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-4 py-3 sm:px-5'>
@@ -278,6 +278,15 @@
       </div>
     </div>
     {#if presets.length}
+      <label class='flex items-center gap-3 border-b border-base-300 px-4 py-2 sm:hidden'>
+        <span class='text-sm font-medium'>{m.ui_scenarios()}</span>
+        <select class='select select-sm min-w-0 flex-1' value={active} onchange={event => reset(Number(event.currentTarget.value))}>
+          <option value={0}>{m.ui_baseline()}</option>
+          {#each presets as preset, i (preset.label)}
+            <option value={i + 1}>{preset.label}</option>
+          {/each}
+        </select>
+      </label>
       <div class='presets' role='group' aria-label={m.ui_scenarios()}>
         <span class='text-xs font-medium opacity-65'>{m.ui_scenarios()}</span>
         <button type='button' aria-pressed={active === 0} onclick={() => reset()}>{m.ui_baseline()}</button>
@@ -529,9 +538,8 @@
     .presets button { min-height: var(--hai-touch-target-min); }
   }
   @media (max-width: 639px) {
-    .presets { padding: .625rem 1rem; gap: .25rem; }
-    .presets span { margin-inline-end: .25rem; }
-    .presets button { padding-inline: .5rem; }
+    .presets { display: none; }
+    .canvas { padding: .75rem; }
   }
   @media (max-width: 520px) {
     .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }

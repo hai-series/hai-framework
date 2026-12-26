@@ -143,7 +143,7 @@
 </div>
 
 <CrudPage
-  title={m.iam_permissions_title()}
+  title={false}
   crud={permissionCrud}
   form={{ errorDisplay: 'inline' }}
   data={crudData}

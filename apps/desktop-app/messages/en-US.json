@@ -1,4 +1,9 @@
 {
+  "users_no_match": "No matching accounts",
+  "users_clear": "Clear search",
+  "users_retry": "Retry",
+  "dashboard_details": "Integration notes",
+  "dashboard_demo": "Developer demo · Authenticated echo",
   "desktop_update_about": "About",
   "desktop_update_version": "Desktop app version",
   "desktop_update_check": "Check for updates",

@@ -124,7 +124,6 @@ export default {
 @import '@h-ai/ui/styles/theme.css'; /* Tailwind v4 @theme Token（品牌色/阴影/动效） */
 
 /* 移动端项目追加（可选） */
-@import '@h-ai/ui/styles/design-tokens.css'; /* CSS 自定义属性 */
 @import '@h-ai/ui/styles/mobile.css'; /* 安全区域/触摸优化 */
 
 @source '../node_modules/@h-ai/ui/dist';
@@ -143,9 +142,19 @@ export default {
 }
 ```
 
+<a id="interaction-defaults"></a>
+
+#### 主题与交互约定
+
+`theme.css` 已引入 `design-tokens.css`。移动端追加 `mobile.css`。用 `@source` 扫描实际安装的 `@h-ai/ui/dist`。
+
+- 按钮和输入框使用 `--radius-field`。Card 默认取 `--hai-radius-lg`、`--hai-font-size-md` 和 `--hai-shadow-sm`，传入 bordered 添加边框，`shadow={false}` 关闭阴影。Modal 默认取容器圆角，单个弹窗可传 radius。
+- ActionSheet 和 InfiniteScroll 的内置文案跟随 UI 语言，传入文案优先。操作面板支持 Tab 循环、Escape 关闭和焦点归还。SwipeCell 可用键盘展开操作，离开时收起。列表未铺满时可点击“加载更多”，加载失败后可重试。
+- CrudPage 排序和翻页沿用已提交的条件，保留未提交的搜索词。无匹配时可清除筛选。同步 `nav.navigate` 只更新参数，由组件调用 refresh 取数。返回 Promise 的宿主负责加载数据或取消跳转。
+
+
 - `global.css`：基础 HTML 重置、滚动条美化、表单焦点环
 - `theme.css`：Tailwind v4 `@theme` 块，包含品牌色、阴影层级、动效曲线、字体特性
-- `design-tokens.css`：CSS 自定义属性（间距/圆角/z-index/过渡），移动端推荐
 - `mobile.css`：安全区域 padding、momentum 滚动、虚拟键盘适配、移动端 App 壳布局工具（`hai-mobile-viewport` / `hai-mobile-shell` / `hai-mobile-main`）
 
 移动端页面推荐让 `BottomNav` 与页面壳宽度一致，避免桌面预览时底栏横跨整个视口：

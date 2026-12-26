@@ -1,42 +1,13 @@
-{{!-- 联系页面 --}}
 <script lang='ts'>
-  /**
-   * 联系我们页面
-   */
-  import { Button, Card, FormField, FormLayout, Input, PageHeader, Textarea, ui } from '@h-ai/ui'
+  import { resolve } from '$app/paths'
+  import { PageHeader } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
-
-  let name = $state('')
-  let email = $state('')
-  let message = $state('')
-
-  function handleSubmit(event: SubmitEvent) {
-    event.preventDefault()
-    ui.notifyWarning(m.page_contact_unavailable())
-  }
 </script>
 
-<svelte:head>
-  <title>{m.page_contact_title()}</title>
-</svelte:head>
+<svelte:head><title>{m.page_contact_title()}</title></svelte:head>
 
-<section class='py-16 px-4 max-w-2xl mx-auto'>
-  <PageHeader title={m.page_contact_title()} description={m.page_contact_desc()} />
-
-  <Card shadow='sm' class='bg-base-100'>
-    <form onsubmit={handleSubmit}>
-      <FormLayout columns={2} labelPosition='top'>
-        <FormField for='name' label={m.page_contact_name()} required>
-          <Input id='name' type='text' bind:value={name} required />
-        </FormField>
-        <FormField for='email' label={m.page_contact_email()} required>
-          <Input id='email' type='email' bind:value={email} required />
-        </FormField>
-        <FormField for='message' label={m.page_contact_message()} required>
-          <Textarea id='message' rows={4} bind:value={message} required />
-        </FormField>
-        <Button type='submit' variant='primary' class='w-full'>{m.page_contact_submit()}</Button>
-      </FormLayout>
-    </form>
-  </Card>
+<section class='mx-auto max-w-2xl space-y-5 px-4 py-12'>
+  <PageHeader title={m.page_contact_title()} />
+  <p role='status' data-testid='contact-unavailable'>{m.page_contact_unavailable()}</p>
+  <a class='btn btn-outline' href={resolve('services')}>{m.nav_services()}</a>
 </section>

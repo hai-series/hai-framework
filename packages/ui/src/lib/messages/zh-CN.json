@@ -1,4 +1,10 @@
 {
+  "crud_previous": "当前显示上次成功加载的结果",
+  "crud_clear_search": "清除筛选条件",
+  "crud_no_match": "没有符合当前条件的记录",
+  "feed_failed": "加载未完成，请重试",
+  "feed_end": "没有更多数据了",
+  "feed_more": "加载更多",
   "table_select": "选择",
   "table_select_row": "选择 {key}",
   "table_scope": "全选范围",

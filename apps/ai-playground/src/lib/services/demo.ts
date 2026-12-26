@@ -14,7 +14,10 @@ async function requestDemo<T>(init?: RequestInit): Promise<T> {
 }
 
 export async function loadDemoAvailability(signal: AbortSignal): Promise<Record<string, string>> {
-  return (await requestDemo<{ unavailable: Record<string, string> }>({ signal })).unavailable
+  const { unavailable } = await requestDemo<{ unavailable: Record<string, string> }>({ signal })
+  if (!unavailable || typeof unavailable !== 'object' || Array.isArray(unavailable) || Object.values(unavailable).some(value => typeof value !== 'string'))
+    throw new Error('Invalid playground demo availability')
+  return unavailable
 }
 
 export async function runDemo(id: string, input: string, signal: AbortSignal): Promise<unknown> {

@@ -1,0 +1,22 @@
+{{! @skipIfEmpty }}
+{{#if hasUi}}
+{{#if features.iam}}
+{{#unless isSvelteOnlyApp}}
+import { resolve } from '$app/paths'
+
+/** 核实服务端撤销回执，网络错误时由账户入口提示重新登录。 */
+export async function signOut(): Promise<boolean> {
+  try {
+    const response = await fetch(resolve('/api/auth/logout'), { method: 'POST' })
+    if (!response.ok)
+      return false
+    const result: { success: boolean, data?: { authenticated: boolean } } = await response.json()
+    return result.success === true && result.data?.authenticated === false
+  }
+  catch {
+    return false
+  }
+}
+{{/unless}}
+{{/if}}
+{{/if}}

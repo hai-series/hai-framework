@@ -399,6 +399,8 @@ Key 登录会话绑定 Key ID。刷新使用普通 `iam.session.refresh`，不�
 
 ## HTTP API 契约
 
+通过 Kit 登录的页面在服务端使用 `kit.auth.logout(cookies, locals.accessToken)` 撤销会话并清理当前配置的 Cookie。检查返回值的 `success`，失败时给出重试或重新登录入口。验收时重新访问受限页面，确认旧身份无法继续进入。
+
 IAM HTTP API 由 `@h-ai/api-contract` 的 `apiContract.iam` 定义，通过 `@h-ai/serv` 的 `serv.createIamProcedures` 绑定到本模块。
 
 ```typescript
@@ -615,4 +617,3 @@ Session.credentialVersion 绑定创建时的数据库凭据代际；CreateSessio
 `session.endOnPageHide` 默认关闭。SvelteKit 服务端布局从已验证的 `locals.accessToken` 调用 `kit.auth.sessionFingerprint(token)`，只把指纹传给页面，再调用 `kit.client.createAuthActions().bindPageExit({ enabled, sessionFingerprint })`。使用 Bearer 的 typed client 调用 `bindPageExit({ enabled })`。宿主卸载时执行返回的清理函数。
 
 POST `/auth/session/close` 沿用 CSRF 和传输加密。Kit 只在指纹匹配当前 Cookie 令牌时撤销会话，响应不清 Cookie。刷新或整页导航也会触发，BFCache 会跳过。浏览器离开时只能尽力提交，服务端需配置闲置或绝对期限。用户主动退出时调用常规 logout。
-

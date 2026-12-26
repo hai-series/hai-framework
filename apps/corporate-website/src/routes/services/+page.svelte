@@ -65,7 +65,7 @@
   <div class='w-full max-w-[120rem] mx-auto'>
     <div class='text-center mb-12'>
       <h1 class='text-4xl font-bold tracking-tight text-base-content'>{m.services_page_title()}</h1>
-      <p class='text-base-content/50 mt-2 max-w-2xl mx-auto'>{m.services_page_subtitle()}</p>
+      <p class='text-base-content/80 mt-2 max-w-2xl mx-auto'>{m.services_page_subtitle()}</p>
     </div>
 
     <div class='grid grid-cols-1 md:grid-cols-2 gap-6'>
@@ -77,10 +77,10 @@
             </div>
             <div class='flex-1 min-w-0'>
               <h2 class='text-lg font-semibold text-base-content mb-1'>{service.title}</h2>
-              <p class='text-sm text-base-content/60 mb-3'>{service.desc}</p>
+              <p class='text-sm text-base-content/80 mb-3'>{service.desc}</p>
               <ul class='space-y-1.5'>
                 {#each service.points as point (point)}
-                  <li class='flex items-center gap-2 text-sm text-base-content/50'>
+                  <li class='flex items-center gap-2 text-sm text-base-content/80'>
                     <span class='icon-[tabler--check] size-4 text-success shrink-0'></span>
                     {point}
                   </li>

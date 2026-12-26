@@ -33,13 +33,9 @@
     min-height: var(--hai-touch-target-min, 44px);
   }
 
-  /* DaisyUI btn 尺寸覆盖 */
-  .btn-sm {
-    min-height: 36px;
-  }
-
-  .btn-xs {
-    min-height: 32px;
+  .btn.btn-xs, .btn.btn-sm, .btn.btn-square, .btn.btn-circle {
+    min-height: var(--hai-touch-target-min, 44px);
+    min-width: var(--hai-touch-target-min, 44px);
   }
 }
 
@@ -108,8 +104,8 @@
 .hai-mobile-viewport {
   min-height: 100dvh;
   background:
-    radial-gradient(circle at top left, color-mix(in srgb, hsl(var(--p)) 12%, transparent), transparent 32rem),
-    hsl(var(--b2));
+    radial-gradient(circle at top left, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 32rem),
+    var(--color-base-200);
 }
 
 .hai-mobile-shell {
@@ -118,7 +114,7 @@
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  background: hsl(var(--b1));
+  background: var(--color-base-100);
   box-shadow:
     0 0 0 1px color-mix(in srgb, currentColor 6%, transparent),
     0 24px 72px rgb(15 23 42 / 10%);

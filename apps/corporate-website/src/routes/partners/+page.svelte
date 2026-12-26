@@ -143,7 +143,7 @@
   <div class='mx-auto max-w-5xl'>
     <div class='text-center mb-8'>
       <h1 class='text-4xl font-bold tracking-tight text-base-content'>{m.nav_partner()}</h1>
-      <p class='text-base-content/50 mt-2'>{m.partner_form_intro()}</p>
+      <p class='text-base-content/80 mt-2'>{m.partner_form_intro()}</p>
     </div>
 
     <div class='grid gap-6 lg:grid-cols-[1.1fr_0.9fr]'>
@@ -227,10 +227,8 @@
             </div>
             <div>
               <h2 class='font-semibold text-base-content mb-2'>{m.partner_admin_entry_title()}</h2>
-              <p class='text-sm text-base-content/60 mb-3'>{m.partner_admin_entry_desc()}</p>
-              <a href={resolve('partners/admin/login')}>
-                <Button variant='default' size='sm' outline>{m.partner_admin_entry_cta()}</Button>
-              </a>
+              <p class='text-sm text-base-content/80 mb-3'>{m.partner_admin_entry_desc()}</p>
+              <a class='btn btn-sm btn-outline' href={resolve('partners/admin/login')}>{m.partner_admin_entry_cta()}</a>
             </div>
           </div>
         </Card>

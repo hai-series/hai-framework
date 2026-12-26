@@ -22,6 +22,7 @@
 <script lang='ts'>
   import type { Snippet } from 'svelte'
   import type { DataAttributes } from '../../types.js'
+  import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   /**
@@ -61,8 +62,8 @@
     hasMore = true,
     threshold = 100,
     disabled = false,
-    loadingText = 'Loading...',
-    noMoreText = 'No more data',
+    loadingText,
+    noMoreText,
     class: className,
     children,
     ...restProps
@@ -71,6 +72,8 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   let loading = $state(false)
   let containerRef: HTMLDivElement | undefined = $state()
+
+  let failed = $state(false)
 
   async function checkAndLoad(event: Event) {
     if (loading || disabled || !hasMore || !containerRef || !onloadmore)
@@ -102,9 +105,21 @@
         return
     }
 
+    if (!failed)
+      await loadNext()
+  }
+
+  // 无可滚动空间时用同一个入口手动加载。失败后只接受主动重试。
+  async function loadNext() {
+    if (loading || disabled || !hasMore || !onloadmore)
+      return
     loading = true
+    failed = false
     try {
       await onloadmore()
+    }
+    catch {
+      failed = true
     }
     finally {
       loading = false
@@ -126,6 +141,7 @@
      bind:this={containerRef}
      class={cn('overflow-y-auto', className)}
      role='feed'
+     aria-busy={loading}
 >
   {@render children()}
 
@@ -133,9 +149,16 @@
   <div class='flex items-center justify-center py-4 text-sm text-base-content/80'>
     {#if loading}
       <span class='loading loading-spinner loading-sm mr-2'></span>
-      {loadingText}
+      {loadingText ?? uiM('common_loading')}
     {:else if !hasMore}
-      {noMoreText}
+      {noMoreText ?? uiM('feed_end')}
+    {:else if onloadmore && !disabled}
+      {#if failed}<span role='alert'>{uiM('feed_failed')}</span>{/if}
+      <button class='btn btn-ghost hai-fg-primary' type='button' onclick={loadNext}>
+        {failed
+          ? uiM('crud_retry')
+          : uiM('feed_more')}
+      </button>
     {/if}
   </div>
 </div>

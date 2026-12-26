@@ -88,7 +88,9 @@ Use `create` to choose a project layout. In an existing Hai project, `add` adds 
 
 #### Admin interface templates
 
-`admin` uses `MetricCard` for placeholder dashboard values. In `fullstack`, Web, App and Desktop share the user and audit pages. After a successful search, users can check the match count and remove individual filters. The audit page shows seven-day statistics and a chronological reader for the current page or selected events. Detail and backup permissions still apply.
+`admin` shows the app version and environment and provides theme and language settings. With authentication enabled, users can check their account and sign out. The `website` contact page indicates that messaging is unavailable. In `h5` and `mobile-app`, expand a sample task, mark it complete and filter pending tasks. Reloading resets progress. When a `fullstack` user search fails, previous results are labeled and actions are disabled. Retry repeats the failed query.
+
+In `fullstack`, Web, App and Desktop share the user and audit pages. After a successful search, users can check the match count and remove individual filters. The audit page shows seven-day statistics and a chronological reader for the current page or selected events. Detail and backup permissions still apply.
 
 Each client stores column settings and sort order per origin, project and resource. The shared store [checks the saved sort](ui.en.md#table-sort-storage) before the first request. Reset restores newest-first order and keeps the column layout. Preferences exclude row data and selections and stay on that client.
 

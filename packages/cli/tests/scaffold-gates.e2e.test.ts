@@ -401,14 +401,11 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
   expect(await (await request.get(${jsStringLiteral(`${baseUrl}public-probe.svg`)})).text()).toContain('Public static asset')
   for (const route of ['api/health', 'api/not-present', 'not-a-page/'])
     expect((await request.get(\`${jsTemplateFragment(baseUrl)}\${route}\`)).status()).toBe(404)
-  await page.locator('#name').fill('Static visitor')
-  await page.locator('#email').fill('visitor@example.invalid')
-  await page.locator('#message').fill('Contact input should remain available.')
-  await page.getByRole('button', { name: /发送|Send|送信/, exact: true }).click()
-  await expect(page.locator('.hai-toast-item[data-variant=warning]').filter({ hasText: /在线留言尚未开通|Online messages are not available yet|オンラインメッセージは未対応/ })).toBeVisible()
-  await expect(page.locator('#name')).toHaveValue('Static visitor')
-  await expect(page.locator('#email')).toHaveValue('visitor@example.invalid')
-  await expect(page.locator('#message')).toHaveValue('Contact input should remain available.')
+  await expect(page.getByTestId('contact-unavailable')).toBeVisible()
+  await expect(page.locator('form')).toHaveCount(0)
+  await page.goto(${jsStringLiteral(baseUrl)})
+  await page.getByTestId('contact-cta').click()
+  await expect(page.getByTestId('contact-unavailable')).toBeVisible()
   await page.screenshot({
     path: testInfo.outputPath('static-website-contact-warning.png'),
     fullPage: true,

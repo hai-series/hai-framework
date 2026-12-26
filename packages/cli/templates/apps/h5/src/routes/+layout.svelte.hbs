@@ -21,9 +21,19 @@
 {{#if features.crypto}}
   import { untrack } from 'svelte'
 {{/if}}
+  import { setProgress, tasks } from '#lib/demo-progress.js'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import '../app.css'
+
+  const completed = $state(tasks.map(() => false))
+  setProgress(completed)
+{{#if features.iam}}
+  $effect(() => {
+    void page.data.sessionUsername
+    completed.fill(false)
+  })
+{{/if}}
 
   interface Props {
     children: Snippet
@@ -119,7 +129,7 @@
     {/snippet}
     {@render children()}
     {#snippet footer()}
-      <footer class='border-t border-base-300 bg-base-100 p-2 text-center text-xs text-base-content/60'>
+      <footer class='border-t border-base-300 bg-base-100 p-2 text-center text-xs text-base-content/80'>
         {page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}
       </footer>
       {#if !isAuthPage}

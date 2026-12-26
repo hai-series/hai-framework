@@ -40,7 +40,14 @@ test('new page is discovered without changing routes and survives refresh and hi
   await expect(page.getByTestId('route-probe')).toBeVisible()
   await expect(page).toHaveURL(/#\/auto-discovered\?source=probe$/)
   await expect(page.locator('header')).toBeVisible()
-  await expect(page.locator('footer')).toBeVisible()
+  if (mobile) {
+    const nav = page.getByRole('navigation')
+    await expect(nav).toBeInViewport()
+    await expect(nav.getByRole('button')).toHaveCount(3)
+  }
+  else {
+    await expect(page.locator('footer')).toBeVisible()
+  }
   await page.evaluate((target) => {
     location.hash = target
   }, mobile ? '/home' : '/settings')
@@ -63,4 +70,21 @@ test('new page is discovered without changing routes and survives refresh and hi
     fullPage: true,
     animations: 'disabled',
   })
+  if (mobile) {
+    // 从动态页面通过真实导航回到首页，验证任务、当前账号和退出。
+    const tabs = page.getByRole('navigation').getByRole('button')
+    await tabs.first().click()
+    await expect(page.getByTestId('task-overview').locator('li')).toHaveCount(3)
+    await page.getByTestId('open-tasks').click()
+    const task = page.getByTestId('demo-task').first()
+    await task.locator('summary').click()
+    await task.getByRole('checkbox').check()
+    await tabs.first().click()
+    await expect(page.getByTestId('task-progress')).toContainText('1')
+    await expect(page.getByTestId('task-overview').locator('li').first().locator('.line-through')).toBeVisible()
+    await tabs.last().click()
+    await expect(page.getByTestId('session-account')).toContainText(username)
+    await page.getByTestId('sign-out').click()
+    await expect(page.locator('#login-username')).toBeVisible()
+  }
 })

@@ -88,7 +88,7 @@
       {/if}
     </div>
   {/if}
-  <Card padding='none' class='flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl border-base-content/8 !shadow-none [&>.card-body]:min-h-0 [&>.card-body]:flex-1 [&>.card-body]:gap-0'>
+  <Card padding='none' shadow={false} class='flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl border-base-content/8'>
     <TableToolbar class='max-h-[55%] shrink-0 overflow-y-auto border-b border-base-content/8 p-3' {searchPlaceholder}
                   bind:searchValue bind:filterValues filterFields={remote?.fields}
                   resultCount={total} onsearch={search} onclearfilters={() => search('')} />

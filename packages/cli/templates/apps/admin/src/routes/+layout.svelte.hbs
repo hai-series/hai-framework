@@ -5,6 +5,7 @@
    */
   import type { Snippet } from 'svelte'
   import { browser } from '$app/env'
+  import { afterNavigate } from '$app/navigation'
 {{#if features.iam}}
   import { resolve } from '$app/paths'
 {{else}}
@@ -47,10 +48,20 @@
   let currentTheme = $state(initialTheme)
   if (browser)
     ui.applyTheme(initialTheme, false)
+  afterNavigate(() => {
+    currentTheme = ui.getSavedTheme()
+  })
+
   function handleThemeChange(theme: string) {
     currentTheme = theme
     ui.applyTheme(theme)
   }
+
+  function handleLanguageChange(language: string) {
+    ui.setGlobalLocale(language)
+    setLocale(language as Parameters<typeof setLocale>[0])
+  }
+
 {{#if features.iam}}
   const authActions = kit.client.createAuthActions({ basePath: `${resolve('/').replace(/\/$/, '')}/api/auth` })
   $effect(() => authActions.bindPageExit({
@@ -58,11 +69,6 @@
     sessionFingerprint: page.data.sessionFingerprint,
   }))
 {{/if}}
-
-  function handleLanguageChange(language: string) {
-    ui.setGlobalLocale(language)
-    setLocale(language as Parameters<typeof setLocale>[0])
-  }
 
   if (browser) {
     const paraglideLocale = getLocale()
@@ -76,11 +82,14 @@
 
 <div class='admin-shell h-dvh flex flex-col overflow-hidden bg-base-200'>
   <header class='navbar h-12 min-h-12 shrink-0 border-b border-base-300 bg-base-100 px-3 sm:px-4'>
-    <span class='flex-1 text-lg font-semibold'>{page.data.appConfig.name}</span>
-    <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
-    <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} />
+    <span class='min-w-0 flex-1 truncate text-lg font-semibold'>{page.data.appConfig.name}</span>
+    {#if !page.route.id?.startsWith('/admin')}
+      <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
+      <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} compact />
+    {/if}
+
   </header>
   <div class='flex min-h-0 flex-1 flex-col overflow-auto'>{@render children()}</div>
-  <footer class='shrink-0 border-t border-base-300 bg-base-100 px-3 py-1 text-center text-xs text-base-content/60'>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</footer>
+  <footer class='shrink-0 border-t border-base-300 bg-base-100 px-3 py-1 text-center text-xs text-base-content/80'>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</footer>
 </div>
 <ToastContainer />

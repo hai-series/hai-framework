@@ -195,6 +195,7 @@
   const tools = $derived([
     ...activity.values(),
   ].flatMap(turn => turn.tools))
+  const hasResults = $derived(Boolean(tools.length || sources.length || artifacts.length || preview))
   const resolvedApprovals = $derived(new Set(entries.filter(item => item.type === 'approval-resolved').map(item => item.approvalId)))
   const approvals = $derived(running
     ? entries.filter(item => item.type === 'approval' && item.approvalId && !acknowledged.includes(item.approvalId) && !resolvedApprovals.has(item.approvalId))
@@ -294,8 +295,7 @@
 
   function openResults(next = tab) {
     tab = next
-    if (!desktopResults)
-      showResults = true
+    showResults = true
   }
 
   const logout: NonNullable<Parameters<typeof enhance>[1]> = async ({ cancel }) => {
@@ -366,6 +366,7 @@
     observer = new AbortController()
     if (selection !== id) {
       tab = 'activity'
+      showResults = false
       draft = ''
       attachments = []
       chosenKnowledge = []
@@ -537,8 +538,7 @@
     const layout = window.matchMedia('(min-width: 80rem)')
     const updateResultsLayout = () => {
       desktopResults = layout.matches
-      if (layout.matches)
-        showResults = false
+      showResults = false
     }
     updateResultsLayout()
     layout.addEventListener('change', updateResultsLayout)
@@ -892,7 +892,7 @@
             <span class='text-base font-semibold tracking-tight'>{m.app_name()}</span>
           </div>
           <div class='px-3 pb-3'>
-            <button class='agent-new-task btn btn-sm w-full justify-start' disabled={!home} onclick={newTask}><span class='icon-[tabler--plus] agent-icon' aria-hidden='true'></span>{m.new_task()}</button>
+            {#if task || pane !== 'workspace'}<button class='agent-new-task btn btn-sm w-full justify-start' disabled={!home} onclick={newTask}><span class='icon-[tabler--plus] agent-icon' aria-hidden='true'></span>{m.new_task()}</button>{/if}
           </div>
           <nav class='grid gap-0.5 px-3 pb-4 text-sm' aria-label={m.workspace()}>
             {#each [
@@ -943,7 +943,7 @@
       <SplitPane class='flex-1' ratio={tab === 'changes' && preview
         ? 0.54
         : 0.66} minFirst={360} minSecond={280} breakpoint={0}
-                 children={pane === 'workspace' && desktopResults
+                 children={pane === 'workspace' && desktopResults && (hasResults || showResults)
                    ? results
                    : undefined}>
         {#snippet first()}
@@ -969,9 +969,11 @@
               {/if}
               <LanguageSwitch currentLanguage={getLocale()} onchange={(value) => { void setLocale(value as ReturnType<typeof getLocale>) }} compact />
               <ThemeSelector {currentTheme} {themeIds} onchange={changeTheme} compact grouped={false} />
-              {#if pane === 'workspace' && !desktopResults}
-                <button type='button' class='btn btn-square btn-ghost btn-sm xl:hidden' onclick={() => openResults()}
-                        aria-label={m.show_results()} aria-haspopup='dialog' aria-expanded={showResults}><span class='icon-[tabler--layout-sidebar-right] agent-icon'></span></button>
+              {#if pane === 'workspace' && task && (!desktopResults || (!hasResults && !showResults))}
+                <button type='button' class='btn btn-square btn-ghost btn-sm' onclick={() => openResults()}
+                        aria-label={m.show_results()} aria-haspopup={desktopResults
+                          ? undefined
+                          : 'dialog'} aria-expanded={showResults}><span class='icon-[tabler--layout-sidebar-right] agent-icon'></span></button>
               {/if}
             {/snippet}
             {@render logoutFailure()}
@@ -1007,7 +1009,7 @@
                       <span class='agent-mark mx-auto mb-4' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
                       <h2 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.compose_title()}</h2>
                       <p class='agent-muted mt-2 text-sm'>{m.compose_hint()}</p>
-                      {#if !task}<button class='btn btn-primary btn-sm mt-5 lg:hidden' onclick={newTask}>{m.new_task()}</button>{/if}
+                      {#if !task}<button class='btn btn-primary mt-5' disabled={!home} onclick={newTask}>{m.new_task()}</button>{/if}
                     </div>
                   {:else}
                     {#if turns.length >= 40}<button class='btn btn-ghost btn-xs self-center' onclick={() => { void older().catch(problem) }}>{m.older()}</button>{/if}

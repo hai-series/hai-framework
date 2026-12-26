@@ -131,7 +131,7 @@ test('两级导航跟随内容页，切换资料与密码时保留草稿，手�
   })
   await mobileLink.click()
   await expect(password).toBeVisible()
-  await expect(primary).toHaveAttribute('inert', '')
+  await expect(primary).toHaveCount(0)
   await page.reload()
   await expect(password).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

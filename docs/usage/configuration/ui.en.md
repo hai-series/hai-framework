@@ -37,7 +37,7 @@ Load the UI styles in the frontend stylesheet. For an application with `src/app.
 }
 ```
 
-After the root layout imports this stylesheet, `light` is the initial theme. Selecting `dark` changes the page and native form controls. Limit the choices with `ThemeSelector.themeIds` and include the listed themes in the compiled stylesheet. For mobile layouts, add `@h-ai/ui/styles/design-tokens.css` and `@h-ai/ui/styles/mobile.css` as needed. [Styles and auto-imports](../function/ui.en.md#styles) · [Theme examples](../function/ui.en.md#theme)
+After the root layout imports this stylesheet, `light` is the initial theme. Selecting `dark` changes the page and native form controls. Limit the choices with `ThemeSelector.themeIds` and include the listed themes in the compiled stylesheet. For mobile layouts, add `@h-ai/ui/styles/mobile.css` as needed. [Styles and auto-imports](../function/ui.en.md#styles) · [Theme examples](../function/ui.en.md#theme)
 
 The Fullstack template reads `fullstack.theme.defaultTheme` and `fullstack.theme.themes` from the module options at generation time. The default is `light`. Without a list, the template supplies `light`, `dark`, `high-contrast`, `formal`, `eye-care` and `liquid-glass`. The default theme is included in the list. In a generated project, each frontend's `src/app.css` controls the compiled themes, and the shared theme store controls selectable themes and the fallback. [CLI generation](../function/cli.en.md)
 

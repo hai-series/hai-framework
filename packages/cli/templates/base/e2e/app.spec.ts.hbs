@@ -1,7 +1,96 @@
 import { expect, test } from '@playwright/test'
 
-test('application opens', async ({ page }) => {
+test('the main action reaches an operable destination', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
   const response = await page.goto('./')
   expect(response?.ok()).toBe(true)
-  await expect(page.locator('body')).not.toBeEmpty()
+{{#if_eq appType 'website'}}
+  await page.getByTestId('contact-cta').click()
+  await expect(page).toHaveURL(/\/contact\/?$/)
+  await expect(page.getByTestId('contact-unavailable')).toBeVisible()
+  await expect(page.locator('form')).toHaveCount(0)
+{{/if_eq}}
+{{#if_eq appType 'admin'}}
+{{#if features.iam}}
+  await page.getByTestId('sign-in').click()
+  await expect(page.locator('#login-username')).toBeVisible()
+  await page.goto('./auth/register')
+  const username = `demo${Date.now()}`
+  const password = `Aa1!${crypto.randomUUID()}`
+  await page.locator('#register-username').fill(username)
+  await page.locator('#register-email').fill(`${username}@example.com`)
+  await page.locator('#register-password').fill(password)
+  await page.locator('#register-confirm-password').fill(password)
+  await page.locator('.register-form button[type="submit"]').click()
+  await expect(page.getByTestId('session-account')).toContainText(username)
+  await page.reload()
+  await expect(page.getByTestId('session-account')).toContainText(username)
+{{else}}
+  await page.locator('a[href$="/admin"]').click()
+{{/if}}
+  await expect(page.locator('.hai-metric-card')).toHaveCount(0)
+  await page.getByTestId('open-settings').click()
+  await page.getByTestId('setting-theme').getByRole('button').first().click()
+  await expect(page.getByTestId('setting-language')).toBeVisible()
+{{#if features.iam}}
+  await page.keyboard.press('Escape')
+  await page.route('**/api/auth/logout', route => route.fulfill({
+    status: 503,
+    json: { success: false },
+  }), { times: 1 })
+  await page.getByTestId('sign-out').click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByTestId('session-account')).toContainText(username)
+  await page.getByTestId('sign-out').click()
+  await expect(page.locator('#login-username')).toBeVisible()
+  await page.goto('./admin/settings')
+  await expect(page.locator('#login-username')).toBeVisible()
+{{/if}}
+{{/if_eq}}
+{{#if_eq appType 'h5'}}
+  await expect(page.getByTestId('open-tasks')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByTestId('task-overview').locator('li')).toHaveCount(3)
+  await page.getByTestId('open-tasks').click()
+  await expect(page).toHaveURL(/\/discover\/?$/)
+  const first = page.getByTestId('demo-task').first()
+  await first.locator('summary').click()
+  await first.getByRole('checkbox').check()
+  await page.locator('nav button').first().click()
+  await expect(page.getByTestId('task-progress')).toContainText('1')
+  await expect(page.getByTestId('task-overview').locator('li').first().locator('.line-through')).toBeVisible()
+  await page.locator('nav button').last().click()
+  await page.getByTestId('app-details').locator('summary').click()
+  await expect(page.getByTestId('app-details').locator('p')).toBeVisible()
+{{#if features.iam}}
+  await page.getByTestId('sign-in').click()
+  await expect(page.locator('#login-username')).toBeVisible()
+{{/if}}
+{{/if_eq}}
+{{#if_eq appType 'mobile-app'}}
+{{#if features.iam}}
+  // 独立预览可能未启动 API。验证不可用状态提供恢复操作。
+  const login = page.locator('#login-username')
+  const retry = page.getByTestId('boot-retry')
+  await expect(login.or(retry)).toBeVisible({ timeout: 15000 })
+  if (await retry.isVisible()) {
+    await retry.click()
+    await expect(login.or(retry)).toBeVisible({ timeout: 15000 })
+  }
+  else {
+    await expect(login).toBeEditable()
+  }
+{{else}}
+  await expect(page.getByTestId('task-overview').locator('li')).toHaveCount(3)
+  await page.getByTestId('open-tasks').click()
+  const first = page.getByTestId('demo-task').first()
+  await first.locator('summary').click()
+  await first.getByRole('checkbox').check()
+  await page.locator('nav button').first().click()
+  await expect(page.getByTestId('task-progress')).toContainText('1')
+  await expect(page.getByTestId('task-overview').locator('li').first().locator('.line-through')).toBeVisible()
+{{/if}}
+{{/if_eq}}
+  expect(errors).toEqual([])
 })

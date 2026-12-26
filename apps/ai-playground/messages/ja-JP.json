@@ -1,4 +1,7 @@
 {
+  "demo_check_failed": "サンプル一覧を取得できません。",
+  "status_check": "接続を確認",
+  "demo_retry": "再試行",
   "app_name": "AI Playground",
   "app_tagline": "hai-frameworkの機能を実際に体験",
   "page_title": "AI Playground | hai-framework",

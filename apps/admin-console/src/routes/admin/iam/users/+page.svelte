@@ -112,7 +112,7 @@
 </svelte:head>
 
 <CrudPage
-  title={m.iam_users_title()}
+  title={false}
   crud={userCrud}
   data={crudData}
   permissions={{ create: canCreate, update: canUpdate, delete: canDelete }}

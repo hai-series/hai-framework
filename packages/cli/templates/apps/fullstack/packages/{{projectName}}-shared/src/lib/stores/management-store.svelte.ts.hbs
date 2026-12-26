@@ -79,6 +79,7 @@ export class ManagementStore {
   usersSortDirection = $state<'asc' | 'desc'>('desc')
   // 摘要跟随最后成功的请求，编辑中的条件独立保留。
   appliedUsersQuery = $state.raw<UserFilters>({})
+  failedUsersQuery = $state.raw<{ page: number, filters: UserFilters, message: string } | null>(null)
   appliedAuditQuery = $state.raw<AuditFilters>({})
   roles = $state<AdminRole[]>([])
   permissionPolicies = $state<AdminPermissionPolicy[]>([])
@@ -291,6 +292,7 @@ export class ManagementStore {
         sortDirection: this.usersSortDirection,
       }), version)
       if (result?.success && version === this.requestVersion) {
+        this.failedUsersQuery = null
         this.appliedUsersQuery = filters
         this.users = result.data.items.map(user => ({
           ...user,
@@ -298,6 +300,13 @@ export class ManagementStore {
         }))
         this.usersTotal = result.data.total
         this.usersPage = result.data.page
+      }
+      else if (version === this.requestVersion) {
+        if (result && !result.success && (result.error.httpStatus === 401 || result.error.httpStatus === 403)) {
+          this.users = []
+          this.usersTotal = 0
+        }
+        this.failedUsersQuery = { page, filters, message: this.error || m.operation_failed() }
       }
     })
   }
@@ -631,6 +640,7 @@ export class ManagementStore {
       this.usersTotal = 0
       this.usersPage = 1
       this.appliedUsersQuery = {}
+      this.failedUsersQuery = null
     }
     if (!this.hasPermission('app.roles.manage'))
       this.roles = []
@@ -672,6 +682,12 @@ export class ManagementStore {
     this.sessionEpoch++
     this.loading = false
     this.user = null
+    this.failedUsersQuery = null
+    this.appliedUsersQuery = {}
+    this.usersSearch = ''
+    this.usersStatus = 'all'
+    this.usersPage = 1
+    this.usersTotal = 0
     this.users = []
     this.roles = []
     this.audit = []

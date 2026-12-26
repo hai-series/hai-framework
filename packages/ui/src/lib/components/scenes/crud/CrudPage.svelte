@@ -25,7 +25,7 @@
   import type { CrudFieldDef } from './crud-controller.svelte.js'
   import type { CrudDensity, CrudFormConfig, CrudPaginationConfig } from './crud-types.js'
   import type { NavAdapter } from './nav-adapter.js'
-  import { getContext, onDestroy } from 'svelte'
+  import { getContext, onDestroy, untrack } from 'svelte'
   import { SvelteURLSearchParams } from 'svelte/reactivity'
   import { uiM } from '../../../messages.js'
   import { errorMessage as operationErrorMessage, toast, useToastFeedback } from '../../../toast.svelte.js'
@@ -386,7 +386,8 @@
 
   // 过滤状态
   /** 搜索框当前值；提交时才同步到路由。 */
-  let searchValue = $state('')
+  const appliedSearch = $derived(String(data.filters?.search ?? ''))
+  let searchValue = $derived(appliedSearch)
   /** 筛选字段的当前草稿；查询时才提交。 */
   let filterValues = $state<Record<string, unknown>>({})
 
@@ -421,12 +422,33 @@
       : text
   }
 
-  // 同步 data.filters → 本地过滤状态；没有 filters 时也要清空旧状态。
+  // 仅在已提交条件改变时覆盖草稿，翻页和排序不能清掉尚未提交的输入。
+  const hasAppliedFilters = $derived(!!appliedSearch.trim() || Object.entries(data.filters ?? {}).some(([key, val]) =>
+    ![
+      'page',
+      'pageSize',
+      'sortBy',
+      'sortDirection',
+      'search',
+    ].includes(key) && val != null && String(val).trim() !== '',
+  ))
+
+  // 排序与分页更新不会替换正在编辑的筛选草稿。
+  let lastApplied = ''
   $effect(() => {
     const filters = data.filters ?? {}
-    searchValue = String(filters.search ?? '')
+    const key = JSON.stringify(Object.entries(filters).filter(([name]) => ![
+      'search',
+      'page',
+      'pageSize',
+      'sortBy',
+      'sortDirection',
+    ].includes(name)))
+    if (key === lastApplied)
+      return
+    lastApplied = key
     const fv: Record<string, unknown> = {}
-    for (const f of crud.getFilterFields()) {
+    for (const f of untrack(() => crud.getFilterFields())) {
       if (filters[f.id] !== undefined) {
         fv[f.id] = filters[f.id]
       }
@@ -447,6 +469,17 @@
   /** 资源定义生成的基础列表列。 */
   const tableColumns = $derived(crud.toTableColumns())
   // ─── 导航 ───
+
+  // 路由导航已交付新列表时不再重复取数；内存控制器仍通过 refresh 执行查询。
+  async function navigateList(url: string) {
+    // 路由导航可能被会话检查暂时拦截。异步宿主负责加载，
+    // 同步控制器只更新查询参数，需要显式取数。
+    const navigation = nav.navigate(url)
+    if (navigation === undefined)
+      await nav.refresh?.()
+    else
+      await navigation
+  }
 
   /** 合并搜索、筛选、排序和分页状态，并交给宿主导航器刷新列表。 */
   function navigateWithParams(overrides: Record<string, string | number>, conditions: Record<string, unknown> = data.filters ?? {}) {
@@ -485,7 +518,7 @@
     const url = `${currentBasePath}${qs
       ? `?${qs}`
       : ''}`
-    void Promise.resolve(nav.navigate(url)).then(() => nav.refresh?.())
+    void navigateList(url)
   }
 
   /** 提交关键字搜索并回到第一页。 */
@@ -511,7 +544,7 @@
     sortDirection = 'desc'
     if (!card)
       clearTableSort(preferenceId)
-    void Promise.resolve(nav.navigate(currentBasePath)).then(() => nav.refresh?.())
+    void navigateList(currentBasePath)
   }
 
   /** 提交服务端排序条件。 */
@@ -744,6 +777,7 @@
 {#snippet rowActions(item: Record<string, unknown>)}
   {#if rowClickDetail}
     <IconButton
+      class='max-sm:min-h-11 max-sm:min-w-11'
       variant='ghost'
       size={actionButtonSize}
       tooltip={uiM('crud_detail')}
@@ -759,6 +793,7 @@
     <IconButton
       variant='ghost'
       size={actionButtonSize}
+      class='max-sm:min-h-11 max-sm:min-w-11'
       tooltip={uiM('crud_edit')}
       onclick={(event) => {
         event.stopPropagation()
@@ -777,13 +812,27 @@
         event.stopPropagation()
         requestDelete(item)
       }}
-      class='text-error/85 hover:bg-error/8 hover:text-error'
+      class='max-sm:min-h-11 max-sm:min-w-11 text-error/85 hover:bg-error/8 hover:text-error'
     >
       <span class='icon-[tabler--trash] {actionIconClass}'></span>
     </IconButton>
   {/if}
   {#if listItemActions}
     {@render listItemActions(item)}
+  {/if}
+{/snippet}
+
+{#snippet listEmpty()}
+  {#if hasAppliedFilters}
+    <div class='flex flex-wrap items-center justify-center gap-2'>
+      <span>{uiM('crud_no_match')}</span>
+      <button type='button' class='btn btn-ghost btn-sm hai-fg-primary' onclick={handleResetFilters}>{uiM('crud_clear_search')}</button>
+    </div>
+  {:else}
+    <div class='flex flex-wrap items-center justify-center gap-2'>
+      <span>{uiM('data_table_empty')}</span>
+      {#if canCreate}<Button variant='outline' size='sm' onclick={openCreate}>{uiM('crud_create_title', { resource: resourceLabel })}</Button>{/if}
+    </div>
   {/if}
 {/snippet}
 
@@ -850,7 +899,8 @@
     {:else}
       {#if showErrorBanner}
         <!-- 保留旧数据时仍提供原地重试入口。 -->
-        <div class='flex justify-end border-b border-base-content/8 px-3 py-2 text-xs'>
+        <div role='status' class='flex items-center justify-between gap-3 border-b border-base-content/8 px-3 py-2 text-sm'>
+          <span>{uiM('crud_previous')}</span>
           {#if onRetry}
             <button type='button' class='shrink-0 font-medium underline underline-offset-2' onclick={() => onRetry?.()}>{uiM('crud_retry')}</button>
           {/if}
@@ -873,7 +923,7 @@
             </div>
           {:else if loaded}
             <div class='flex min-h-full items-center justify-center px-4 text-sm text-base-content/80'>
-              {uiM('data_table_empty')}
+              {@render listEmpty()}
             </div>
           {:else}
             <!-- 惰性页签尚未激活：既未加载也无数据，留白不显示空状态 -->
@@ -896,6 +946,7 @@
           class='hai-crud-scroll min-h-0 min-w-0 flex-initial overflow-auto'
           {density}
           cell={tableCell}
+          empty={listEmpty}
           {onrowclick}
           actions={hasRowActions ? rowActions : undefined}
         />

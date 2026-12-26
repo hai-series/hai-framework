@@ -26,6 +26,7 @@
   import type { Snippet } from 'svelte'
   import type { DataAttributes } from '../../types.js'
   import type { SwipeCellAction } from './swipe-cell-types.js'
+  import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   // eslint-disable-next-line no-import-assign -- type re-export
@@ -70,6 +71,8 @@
   let offsetX = $state(0)
   let startX = 0
   let swiping = false
+  let toggle = $state<HTMLButtonElement>()
+  let startOffset = 0
 
   const totalActionWidth = $derived(actions.reduce((sum, a) => sum + (a.width ?? 72), 0))
 
@@ -77,13 +80,14 @@
     if (disabled)
       return
     startX = e.touches[0].clientX
+    startOffset = offsetX
     swiping = true
   }
 
   function handleTouchMove(e: TouchEvent) {
     if (!swiping || disabled)
       return
-    const diff = startX - e.touches[0].clientX
+    const diff = startOffset + startX - e.touches[0].clientX
     // 只允许左滑
     offsetX = Math.max(0, Math.min(diff, totalActionWidth))
   }
@@ -96,6 +100,15 @@
     offsetX = offsetX > totalActionWidth / 2
       ? totalActionWidth
       : 0
+  }
+
+  function collapse(event: FocusEvent) {
+    const root = event.currentTarget
+    if (root instanceof HTMLElement && !root.contains(event.relatedTarget instanceof Node
+      ? event.relatedTarget
+      : null)) {
+      offsetX = 0
+    }
   }
 
   function handleAction(id: string) {
@@ -111,7 +124,7 @@
   }
 </script>
 
-<div {...dataAttributes} class={cn('relative overflow-hidden', className)}>
+<div {...dataAttributes} class={cn('relative overflow-clip', className)} onfocusout={collapse}>
   <!-- 内容层 -->
   <div
     class='relative transition-transform'
@@ -120,13 +133,24 @@
     ontouchmove={handleTouchMove}
     ontouchend={handleTouchEnd}
     role='row'
-    tabindex='0'
+    tabindex='-1'
+    ontouchcancel={() => {
+      swiping = false
+      offsetX = 0
+    }}
   >
     {@render children()}
   </div>
 
   <!-- 操作按钮层 -->
-  <div class='absolute top-0 right-0 h-full flex' style='transform: translateX({totalActionWidth - offsetX}px)'>
+  {#if !disabled && actions.length > 0}
+    <button bind:this={toggle} type='button' class='sr-only focus:not-sr-only focus:absolute focus:left-1 focus:top-1 focus:z-10 focus:bg-base-100 focus:p-2'
+            aria-expanded={offsetX === totalActionWidth} onclick={() => offsetX = offsetX ? 0 : totalActionWidth}>
+      {uiM('data_table_actions')}
+    </button>
+  {/if}
+  <div role='group' aria-label={uiM('data_table_actions')} class='absolute top-0 right-0 h-full flex' inert={disabled || offsetX !== totalActionWidth}
+       style='transform: translateX({totalActionWidth - offsetX}px)'>
     {#each actions as action (action.id)}
       <button
         type='button'
@@ -135,6 +159,13 @@
           variantBg[action.variant ?? 'primary'],
         )}
         style='width: {action.width ?? 72}px'
+        onkeydown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            offsetX = 0
+            toggle?.focus()
+          }
+        }}
         onclick={() => handleAction(action.id)}
       >
         {action.label}

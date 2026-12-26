@@ -24,7 +24,7 @@ pnpm add @h-ai/ui
 
 在已有的 Svelte 5 项目中使用。样式配置见接入示例。
 
-[依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies) · [在 Svelte 5 页面使用组件和主题](../../docs/usage/function/ui.md#quick-start)
+[依赖与接入顺序](../../docs/usage/function/ui.md#module-dependencies) · [在 Svelte 5 页面使用组件和主题](../../docs/usage/function/ui.md#quick-start) · [主题、键盘、加载和查询行为](../../docs/usage/function/ui.md#interaction-defaults)
 
 ## 配置清单
 

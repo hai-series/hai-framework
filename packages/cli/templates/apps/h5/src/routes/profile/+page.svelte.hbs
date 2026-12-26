@@ -1,22 +1,20 @@
-{{!-- 个人中心页面 --}}
 <script lang='ts'>
-  /**
-   * 个人中心页面
-   */
-  import { Card } from '@h-ai/ui'
+  import { resolve } from '$app/paths'
+  import { page } from '$app/state'
+{{#if features.iam}}
+  import SessionAccount from '#lib/components/SessionAccount.svelte'
+{{/if}}
   import * as m from '#lib/paraglide/messages.js'
 </script>
 
-<svelte:head>
-  <title>{m.page_profile_title()}</title>
-</svelte:head>
-
-<section class='p-4 space-y-4'>
-  <h1 class='text-2xl font-black tracking-tight'>{m.page_profile_title()}</h1>
-  <Card shadow='sm' class='bg-base-100'>
-    <div class='flex items-center gap-3'>
-      <span class='icon-[tabler--user] size-8 text-primary'></span>
-      <p class='text-base-content/70'>{m.page_profile_desc()}</p>
-    </div>
-  </Card>
+<section class='mx-auto max-w-2xl space-y-4 p-5'>
+  <h1 class='text-xl font-semibold'>{m.page_profile_title()}</h1>
+{{#if features.iam}}
+  <SessionAccount />
+{{/if}}
+  <details class='py-2' data-testid='app-details'>
+    <summary class='cursor-pointer py-3'>{m.page_profile_about()}</summary>
+    <p class='py-2'>{page.data.appConfig.name} · {page.data.appConfig.version} · {page.data.appConfig.env}</p>
+  </details>
+  <a class='btn btn-outline' href={resolve('discover')}>{m.nav_discover()}</a>
 </section>

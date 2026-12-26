@@ -1,5 +1,5 @@
 <script lang='ts'>
-  import { ui } from '@h-ai/ui/toast'
+  import { Button } from '@h-ai/ui'
   import { onMount } from 'svelte'
   import * as m from '#lib/paraglide/messages.js'
   import {
@@ -15,7 +15,7 @@
   onMount(() => {
     void refreshUsers()
   })
-  ui.useToastFeedback(() => currentUsersError())
+
 </script>
 
 <svelte:head>
@@ -26,47 +26,54 @@
   <div class='space-y-4 p-4 pb-6'>
     <section>
       <h1 class='text-2xl font-bold'>{m.users_title()}</h1>
-      <p class='text-base-content/60 mt-1 text-sm'>{m.users_subtitle({
-        total: currentUsersTotal(),
-      })}</p>
+      {#if !currentUsersError() && !isUsersLoading()}
+        <p class='text-base-content/80 mt-1 text-sm'>{m.users_subtitle({
+          total: currentUsersTotal(),
+        })}</p>
+      {/if}
     </section>
 
-    <InfiniteScroll
-      onloadmore={loadMoreUsers}
-      hasMore={hasMoreUsers()}
-      loadingText={m.common_loading()}
-      noMoreText={m.common_no_more()}
-    >
-      <div class='space-y-3'>
-        {#each currentUsers() as user (user.id)}
-          <Card padding='sm' shadow='sm'>
-            <div class='flex items-center gap-3'>
-              <div class='bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-full font-bold'>
-                {user.username.slice(0, 1).toUpperCase()}
-              </div>
-              <div class='min-w-0 flex-1'>
-                <div class='flex items-center gap-2'>
-                  <p class='truncate font-medium'>{user.username}</p>
-                  <Badge variant={user.accountStatus === 'active'
-                    ? 'success'
-                    : 'warning'} size='sm'>
-                    {user.accountStatus === 'active'
-                      ? m.account_active()
-                      : user.accountStatus === 'dormant'
-                      ? m.account_dormant()
-                      : m.account_closed()}
-                  </Badge>
+    {#if currentUsersError()}
+      <p role='alert' class='text-error'>{currentUsersError()}</p>
+      <Button variant='outline' onclick={refreshUsers}>{m.common_retry()}</Button>
+    {:else if !currentUsers().length}
+      <p role='status' class='py-12 text-center text-sm'>{isUsersLoading()
+        ? m.common_loading()
+        : m.users_empty()}</p>
+    {:else}
+      <InfiniteScroll
+        onloadmore={loadMoreUsers}
+        hasMore={hasMoreUsers()}
+        loadingText={m.common_loading()}
+        noMoreText={m.common_no_more()}
+      >
+        <div class='space-y-3'>
+          {#each currentUsers() as user (user.id)}
+            <Card padding='sm' shadow='sm'>
+              <div class='flex items-center gap-3'>
+                <div class='bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-full font-bold'>
+                  {user.username.slice(0, 1).toUpperCase()}
                 </div>
-                <p class='text-base-content/50 truncate text-sm'>{user.email ?? m.users_email_empty()}</p>
+                <div class='min-w-0 flex-1'>
+                  <div class='flex items-center gap-2'>
+                    <p class='truncate font-medium'>{user.username}</p>
+                    <Badge variant={user.accountStatus === 'active'
+                      ? 'success'
+                      : 'warning'} size='sm'>
+                      {user.accountStatus === 'active'
+                        ? m.account_active()
+                        : user.accountStatus === 'dormant'
+                        ? m.account_dormant()
+                        : m.account_closed()}
+                    </Badge>
+                  </div>
+                  <p class='text-base-content/80 truncate text-sm'>{user.email ?? m.users_email_empty()}</p>
+                </div>
               </div>
-            </div>
-          </Card>
-        {:else}
-          {#if !isUsersLoading()}
-            <div class='text-base-content/50 py-12 text-center text-sm'>{m.users_empty()}</div>
-          {/if}
-        {/each}
-      </div>
-    </InfiniteScroll>
+            </Card>
+          {/each}
+        </div>
+      </InfiniteScroll>
+    {/if}
   </div>
 </PullRefresh>

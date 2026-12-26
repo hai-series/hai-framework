@@ -12,27 +12,13 @@
   import { closeApi, initApi, usesNativeTokenStorage } from './lib/api.js'
   import { appConfig, initClientCore } from './lib/app-config.js'
   import { initCapacitor, isNativeApp } from './lib/capacitor.js'
+  import { setProgress, tasks } from './lib/demo-progress.js'
   import { HashRouter } from './lib/navigation/hash-router.svelte.js'
   import * as m from './lib/paraglide/messages.js'
   import { getLocale, setLocale } from './lib/paraglide/runtime.js'
 
-{{#if features.iam}}
-  const authActions = apiClient.createAuthActions(apiClient)
-  let authConfig = $state<IamPublicConfig | null>(null)
-  let authenticated = $state(false)
-  let resetToken = $state('')
-
-  function handleAuthenticated() {
-    if (resetToken) {
-      const url = new URL(location.href)
-      url.searchParams.delete('token')
-      history.replaceState(history.state, '', url)
-    }
-    resetToken = ''
-    authenticated = true
-  }
-{{/if}}
-
+  const completed = $state(tasks.map(() => false))
+  setProgress(completed)
   const pages = import.meta.glob<{ default: Component<{ nativeRuntime: boolean, nativeTokenStorage: boolean }> }>('./lib/pages/**/*.svelte')
   const router = new HashRouter(Object.keys(pages), '/home')
   const pageComponent = $derived(pages[router.file]())
@@ -41,6 +27,61 @@
   let bootError = $state<string | null>(null)
   let nativeRuntime = $state(false)
   let nativeTokenStorage = $state(false)
+
+{{#if features.iam}}
+  const authActions = apiClient.createAuthActions(apiClient)
+  let authConfig = $state<IamPublicConfig | null>(null)
+  let authenticated = $state(false)
+  let resetToken = $state('')
+
+  let username = $state('')
+  let leaving = $state(false)
+  let signOutError = $state(false)
+
+  async function logout() {
+    if (leaving)
+      return
+    leaving = true
+    signOutError = false
+    try {
+      const result = await apiClient.iam.auth.logout({})
+      signOutError = !result.success
+    }
+    catch {
+      signOutError = true
+    }
+    finally {
+      try {
+        await apiClient.auth.clear()
+      }
+      catch {
+        signOutError = true
+      }
+      username = ''
+      authenticated = false
+      completed.fill(false)
+      leaving = false
+      router.navigate('/home')
+    }
+  }
+
+  async function handleAuthenticated() {
+    if (resetToken) {
+      const url = new URL(location.href)
+      url.searchParams.delete('token')
+      history.replaceState(history.state, '', url)
+    }
+    resetToken = ''
+    signOutError = false
+    const me = await apiClient.iam.auth.currentUser()
+    if (!me.success) {
+      bootError = ui.authErrorMessage(me.error)
+      return
+    }
+    username = me.data.username
+    authenticated = true
+  }
+{{/if}}
 
   const navItems = $derived([
     {
@@ -81,6 +122,7 @@
         throw new Error(m.boot_failed_title())
       const me = await apiClient.iam.auth.currentUser()
       authenticated = !resetToken && me.success
+      username = me.success ? me.data.username : ''
 {{/if}}
       nativeRuntime = await isNativeApp()
       nativeTokenStorage = await usesNativeTokenStorage()
@@ -132,13 +174,22 @@
     {:else if bootError}
       <section class='flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center'>
         <h1 class='text-lg font-bold'>{m.boot_failed_title()}</h1>
-        <Button variant='primary' size='sm' onclick={() => location.reload()}>{m.common_retry()}</Button>
+        <Button variant='primary' size='sm' onclick={() => location.reload()} data-testid='boot-retry'>{m.common_retry()}</Button>
       </section>
     {{#if features.iam}}
     {:else if !authenticated}
+      {#if signOutError}<p role='alert' class='p-4 text-error'>{m.session_failed()}</p>{/if}
       <AuthPanel config={authConfig} actions={authActions} {resetToken} initialMode={resetToken ? 'reset' : 'login'} onauthenticated={handleAuthenticated} />
     {{/if}}
     {:else}
+{{#if features.iam}}
+      {#if router.path === '/profile'}
+        <div class='flex flex-wrap items-center justify-between gap-2 px-4 pt-4' data-testid='session-account'>
+          <span class='wrap-anywhere'>{username}</span>
+          <button type='button' class='btn btn-outline' disabled={leaving} onclick={logout} data-testid='sign-out'>{m.session_sign_out()}</button>
+        </div>
+      {/if}
+{{/if}}
       {#await pageComponent}
         <div class='grid min-h-64 place-items-center'><span class='loading loading-spinner'></span></div>
       {:then { default: Page }}
@@ -146,9 +197,6 @@
       {/await}
     {/if}
     {#snippet footer()}
-      <footer class='border-t border-base-content/8 bg-base-100 p-2 text-center text-xs text-base-content/50'>
-        {appConfig.name} · {appConfig.version} · {appConfig.env}
-      </footer>
       {{#if features.iam}}
       {#if authenticated && !booting && !bootError}
         <BottomNav items={navItems} active={router.path.slice(1)} onchange={handleTabChange} safeArea centered maxWidth='none' />

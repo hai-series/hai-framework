@@ -25,7 +25,7 @@
 export interface NavAdapter {
   /** 当前页面路径（不含 query / hash），用于推导 `basePath`。 */
   readonly pathname: string
-  /** 跳转到指定 URL（可带 query），通常用于更新 URL 上的搜索/分页参数。 */
+  /** 同步跳转只更新参数，CrudPage 随后调用 refresh。返回 Promise 的路由负责加载数据或取消跳转。 */
   readonly navigate: (url: string) => void | Promise<void>
   /** 写操作完成后触发列表刷新；未提供时由调用方自行通过 `onaftersubmit` / `onafterdelete` 处理。 */
   readonly refresh?: () => void | Promise<void>

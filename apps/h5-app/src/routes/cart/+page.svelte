@@ -3,30 +3,18 @@
    * 购物车页 — 使用 SwipeCell 滑动删除
    */
   import { resolve } from '$app/paths'
-  import { Button, Card, Empty, IconButton, SwipeCell } from '@h-ai/ui'
+  import { Card, Empty, IconButton, SwipeCell } from '@h-ai/ui'
+  import { getCart } from '#lib/demo-cart.svelte.js'
+
   import * as m from '#lib/paraglide/messages.js'
 
-  let items = $state([
-    {
-      id: 1,
-      name: m.home_rec_watch(),
-      price: 299,
-      qty: 1,
-      icon: '⌚',
-    },
-    {
-      id: 2,
-      name: m.home_rec_earbuds(),
-      price: 129,
-      qty: 2,
-      icon: '🎧',
-    },
-  ])
-
+  const { items } = getCart()
   const total = $derived(items.reduce((sum, item) => sum + item.price * item.qty, 0))
 
   function removeItem(id: number) {
-    items = items.filter(item => item.id !== id)
+    const index = items.findIndex(item => item.id === id)
+    if (index >= 0)
+      items.splice(index, 1)
   }
 
 </script>
@@ -40,16 +28,12 @@
     <span class='icon-[tabler--shopping-cart] text-primary text-2xl'></span>
     {m.cart_title()}
   </h1>
+  <p class='mb-4 text-sm text-base-content/80'>{m.demo_note()}</p>
 
   {#if items.length === 0}
     <Empty title={m.cart_empty()} icon='inbox'>
       {#snippet action()}
-        <a href={resolve('/')}>
-          <Button variant='primary' size='sm'>
-            <span class='icon-[tabler--arrow-left] text-base'></span>
-            {m.cart_go_shopping()}
-          </Button>
-        </a>
+        <a class='btn btn-primary' href={resolve('/#demo')}>{m.cart_go_shopping()}</a>
       {/snippet}
     </Empty>
   {:else}
@@ -68,13 +52,13 @@
           <Card padding='sm' shadow='sm'>
             <div class='flex items-center gap-3'>
               <div class='w-14 h-14 rounded-lg bg-base-200 flex items-center justify-center text-2xl shrink-0'>
-                {item.icon}
+                <span class={item.icon}></span>
               </div>
               <div class='flex-1 min-w-0'>
-                <h3 class='font-medium text-sm truncate'>{item.name}</h3>
+                <h3 class='font-medium text-sm truncate'>{item.name()}</h3>
                 <p class='text-primary font-bold text-sm mt-0.5'>¥{item.price}</p>
                 <div class='flex items-center gap-1.5 mt-1.5'>
-                  <IconButton variant='outline' size='xs' ariaLabel={m.cart_decrease_qty()} onclick={() => {
+                  <IconButton variant='outline' size='xs' disabled={item.qty <= 1} ariaLabel={m.cart_decrease_qty()} onclick={() => {
                     if (item.qty > 1)
                       item.qty--
                   }}>
@@ -86,7 +70,7 @@
                   </IconButton>
                 </div>
               </div>
-              <IconButton variant='ghost' size='xs' ariaLabel={m.cart_remove_item()} class='text-base-content/30 hover:text-error' onclick={() => removeItem(item.id)}>
+              <IconButton variant='ghost' size='xs' ariaLabel={m.cart_remove_item()} class='text-base-content/80 hover:text-error' onclick={() => removeItem(item.id)}>
                 <span class='icon-[tabler--trash] text-lg'></span>
               </IconButton>
             </div>

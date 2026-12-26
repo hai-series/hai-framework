@@ -35,7 +35,6 @@
     await sendEcho(trimmed)
   }
   ui.useToastFeedback(() => currentServiceInfoError())
-  ui.useToastFeedback(() => currentEchoError())
 </script>
 
 <svelte:head>
@@ -44,33 +43,32 @@
 
 <PullRefresh onrefresh={handleRefresh}>
   <div class='grid gap-4 p-4 pb-6 lg:grid-cols-2'>
-    <section class='lg:col-span-2 bg-primary text-primary-content rounded-2xl p-5 shadow-sm'>
-      <div class='flex items-start justify-between gap-4'>
-        <div>
-          <p class='text-sm opacity-75'>{m.dashboard_welcome_prefix()}</p>
-          <h1 class='mt-1 text-2xl font-bold'>{me?.username ?? m.dashboard_guest()}</h1>
-          <p class='mt-2 text-sm opacity-80'>{m.dashboard_subtitle()}</p>
-        </div>
-        <span class='icon-[tabler--device-mobile-code] text-4xl opacity-80'></span>
-      </div>
-    </section>
+    <header class='lg:col-span-2'>
+      <h1 class='text-xl font-semibold'>{m.dashboard_demo()}</h1>
+      <p class='mt-1 text-sm text-base-content/80'>{me?.username ?? m.dashboard_guest()}</p>
+    </header>
+    <Card title={m.echo_card_title()} shadow='sm'>
+      <div class='space-y-3'>
+        <label class='fieldset w-full'>
+          <span class='fieldset-legend font-medium'>{m.echo_message_label()}</span>
+          <Input bind:value={message} maxlength={2000} />
+        </label>
+        <Button variant='primary' size='sm' disabled={!message.trim()} loading={isEchoLoading()} class='w-full' onclick={handleEcho}>
+          {m.echo_send()}
+        </Button>
 
-    <div class='grid grid-cols-2 gap-3 lg:col-span-2'>
-      <Card padding='sm' shadow='sm'>
-        <div class='flex flex-col gap-2'>
-          <span class='icon-[tabler--shield-lock] text-primary text-2xl'></span>
-          <span class='text-sm font-medium'>{m.dashboard_secure_token_title()}</span>
-          <span class='text-base-content/60 text-xs'>{m.dashboard_secure_token_desc()}</span>
-        </div>
-      </Card>
-      <Card padding='sm' shadow='sm'>
-        <div class='flex flex-col gap-2'>
-          <span class='icon-[tabler--api-app] text-primary text-2xl'></span>
-          <span class='text-sm font-medium'>{m.dashboard_contract_title()}</span>
-          <span class='text-base-content/60 text-xs'>{m.dashboard_contract_desc()}</span>
-        </div>
-      </Card>
-    </div>
+        {#if currentEchoError()}
+          <p role='alert' class='text-error'>{currentEchoError()}</p>
+        {:else if currentEchoResult()}
+          <div class='bg-base-200 rounded-xl p-3 text-sm'>
+            <p class='text-base-content/80'>{m.echo_result_label()}</p>
+            <p class='mt-1 font-medium break-all'>{currentEchoResult()?.message}</p>
+            <p class='text-base-content/80 mt-3'>{m.echo_request_label()}</p>
+            <p class='mt-1 break-all'>{currentEchoResult()?.requestId}</p>
+          </div>
+        {/if}
+      </div>
+    </Card>
 
     <Card title={m.service_card_title()} shadow='sm'>
       {#if isServiceInfoLoading()}
@@ -79,19 +77,19 @@
           {m.common_loading()}
         </div>
       {:else if currentServiceInfoError()}
-        <p class='text-sm text-base-content/60'>{m.service_error_title()}</p>
+        <p class='text-sm text-base-content/80'>{m.service_error_title()}</p>
       {:else if currentServiceInfo()}
         <div class='grid grid-cols-2 gap-3 text-sm'>
           <div>
-            <p class='text-base-content/50'>{m.service_name_label()}</p>
+            <p class='text-base-content/80'>{m.service_name_label()}</p>
             <p class='font-medium'>{currentServiceInfo()?.name}</p>
           </div>
           <div>
-            <p class='text-base-content/50'>{m.service_version_label()}</p>
+            <p class='text-base-content/80'>{m.service_version_label()}</p>
             <p class='font-medium'>{currentServiceInfo()?.version}</p>
           </div>
           <div>
-            <p class='text-base-content/50'>{m.service_transport_label()}</p>
+            <p class='text-base-content/80'>{m.service_transport_label()}</p>
             <Badge variant={currentServiceInfo()?.transportEnabled
               ? 'success'
               : 'warning'} size='sm'>
@@ -101,7 +99,7 @@
             </Badge>
           </div>
           <div>
-            <p class='text-base-content/50'>{m.service_uptime_label()}</p>
+            <p class='text-base-content/80'>{m.service_uptime_label()}</p>
             <p class='font-medium'>{Math.round((currentServiceInfo()?.uptimeMs ?? 0) / 1000)}s</p>
           </div>
         </div>
@@ -114,27 +112,26 @@
       {/snippet}
     </Card>
 
-    <Card title={m.echo_card_title()} shadow='sm'>
-      <div class='space-y-3'>
-        <label class='fieldset w-full'>
-          <span class='fieldset-legend font-medium'>{m.echo_message_label()}</span>
-          <Input bind:value={message} maxlength={2000} />
-        </label>
-        <Button variant='primary' size='sm' loading={isEchoLoading()} class='w-full' onclick={handleEcho}>
-          {m.echo_send()}
-        </Button>
-
-        {#if currentEchoResult()}
-          <div class='bg-base-200 rounded-xl p-3 text-sm'>
-            <p class='text-base-content/50'>{m.echo_result_label()}</p>
-            <p class='mt-1 font-medium break-all'>{currentEchoResult()?.message}</p>
-            <p class='text-base-content/50 mt-3'>{m.echo_request_label()}</p>
-            <p class='mt-1 break-all'>{currentEchoResult()?.requestId}</p>
+    <details class='lg:col-span-2'>
+      <summary class='py-3 cursor-pointer font-medium'>{m.dashboard_details()}</summary>
+      <div class='grid grid-cols-2 gap-3 lg:col-span-2'>
+        <Card padding='sm' shadow='sm'>
+          <div class='flex flex-col gap-2'>
+            <span class='icon-[tabler--shield-lock] text-primary text-2xl'></span>
+            <span class='text-sm font-medium'>{m.dashboard_secure_token_title()}</span>
+            <span class='text-base-content/80 text-xs'>{m.dashboard_secure_token_desc()}</span>
           </div>
-        {/if}
+        </Card>
+        <Card padding='sm' shadow='sm'>
+          <div class='flex flex-col gap-2'>
+            <span class='icon-[tabler--api-app] text-primary text-2xl'></span>
+            <span class='text-sm font-medium'>{m.dashboard_contract_title()}</span>
+            <span class='text-base-content/80 text-xs'>{m.dashboard_contract_desc()}</span>
+          </div>
+        </Card>
       </div>
-    </Card>
 
+    </details>
     {#if hasPermission('user:list')}
       <Button variant='primary' outline class='w-full' onclick={() => goto(resolve('users'))}>
         <span class='icon-[tabler--users] text-lg'></span>

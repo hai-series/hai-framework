@@ -1,22 +1,30 @@
-{{!-- 设置页面 --}}
 <script lang='ts'>
-  /**
-   * 设置页面
-   */
-  import { Card, SettingsLayout } from '@h-ai/ui'
+  import { browser } from '$app/env'
+  import { LanguageSwitch, PageHeader, ThemeSelector, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
+  import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
+
+  let currentTheme = $state(browser
+    ? ui.getSavedTheme()
+    : 'light')
 </script>
 
-<svelte:head>
-  <title>{m.page_settings_title()}</title>
-</svelte:head>
+<svelte:head><title>{m.page_settings_title()}</title></svelte:head>
 
-<SettingsLayout title={m.page_settings_title()} description={m.page_settings_subtitle()}>
-  <Card shadow='sm' class='bg-base-100'>
-    <div class='flex items-center gap-2'>
-      <span class='icon-[tabler--adjustments] size-5 text-primary'></span>
-      <h2 class='text-base font-semibold'>{m.page_settings_basic()}</h2>
-    </div>
-    <p class='mt-2 text-sm text-base-content/60'>{m.page_settings_desc()}</p>
-  </Card>
-</SettingsLayout>
+<section class='mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6'>
+  <PageHeader title={m.page_settings_title()} description={m.page_settings_desc()} />
+  <div class='flex flex-wrap items-center justify-between gap-3 border-b border-base-300 py-3' data-testid='setting-theme'>
+    <span>{m.setting_theme()}</span>
+    <ThemeSelector {currentTheme} onchange={(theme) => {
+      currentTheme = theme
+      ui.applyTheme(theme)
+    }} />
+  </div>
+  <div class='flex flex-wrap items-center justify-between gap-3 py-3' data-testid='setting-language'>
+    <span>{m.setting_language()}</span>
+    <LanguageSwitch currentLanguage={getLocale()} onchange={(language) => {
+      ui.setGlobalLocale(language)
+      setLocale(language as Parameters<typeof setLocale>[0])
+    }} />
+  </div>
+</section>

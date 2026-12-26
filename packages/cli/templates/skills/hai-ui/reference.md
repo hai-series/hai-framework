@@ -137,7 +137,7 @@ export default defineConfig({
 @import '@h-ai/ui/styles/theme.css';    /* Tailwind v4 @theme Token（品牌色/阴影/动效） */
 
 /* ─── 移动端项目追加（可选） ─── */
-@import '@h-ai/ui/styles/design-tokens.css'; /* CSS 自定义属性：间距/圆角/z-index */
+/* theme.css 已加载 design-tokens.css。仅移动端追加以下入口。 */
 @import '@h-ai/ui/styles/mobile.css';        /* 安全区域/触摸优化/键盘适配 */
 
 /* ─── 扫描 @h-ai/ui 组件中使用的 Tailwind 类名 ─── */
@@ -878,3 +878,9 @@ IAM 表单、AuthPanel、UserProfile、FeedbackModal 直接接收同组参数；
 新页面/较大改版由 [hai-ui-design](../hai-ui-design/SKILL.md) 记录任务、信息结构、状态与组件映射；本参考负责公开用法；[hai-ui-review](../hai-ui-review/SKILL.md) 查看真实页面。theme.css 已引入 design-tokens.css；--hai-focus-color 缺省跟随主题 primary。
 
 Tabs 提供单一 Tab 入口、方向键/Home/End、跳过禁用项和 children 内容关联。DataTable 提供 aria-sort、aria-busy、加载文字及行键盘激活。Pagination 导航与输入名称走 UI i18n，外部 page 同步跳页草稿，触摸设备扩大按钮。TableToolbar 与 CrudFilterBar 共用原生查询表单，查询/重置常驻，展开条件遵循文档焦点顺序，视图按钮带 aria-pressed。查询或 Enter 提交搜索及全部筛选值，编辑草稿和折叠保留输入。分页与排序沿用上次已提交的条件，重置时重新查第一页。应用实现实际的数据和视图更新。Empty/Alert 可容纳长内容与恢复操作；全局样式响应减少动态效果。
+
+### 默认交互验收
+
+- Card 的圆角、字号与阴影由 --hai-radius-lg、--hai-font-size-md 和 --hai-shadow-sm 控制。检查计算样式和主题切换，显式传入的 Modal radius 优先。
+- ActionSheet 和 InfiniteScroll 省略可选文案时跟随当前语言。切换语言后再次核对，再验证显式覆盖。无滚动条时仍可手动加载，失败后可重试。
+- CrudPage 对同步导航器调用 refresh。返回 Promise 的宿主路由自行加载，取消导航时保留当前结果。排序、换页沿用已提交条件并保留搜索草稿。

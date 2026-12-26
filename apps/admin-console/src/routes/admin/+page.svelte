@@ -4,7 +4,7 @@
 <script lang='ts'>
   import type { PageData } from './$types'
   import { resolve } from '$app/paths'
-  import { Badge, MetricCard, PageHeader, ui } from '@h-ai/ui'
+  import { Badge, MetricCard, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale } from '#lib/paraglide/runtime.js'
 
@@ -76,7 +76,7 @@
     }
   }
 
-  // 统计可见性与列表访问权限分开判断，入口复用快速导航的路由和权限。
+  // 统计可见性与列表访问权限分开判断。
   const statCards = $derived([
     {
       key: 'users',
@@ -134,7 +134,6 @@
   const visibleCards = $derived(statCards.filter(card => card.visible))
 
   const quickLinks = $derived([
-    ...statCards.map(card => ({ ...card, label: card.name })),
     {
       permission: 'profile:read',
       href: resolve('admin/ui-gallery'),
@@ -157,8 +156,6 @@
 </svelte:head>
 
 <div class='space-y-3'>
-  <!-- 页面标题 -->
-  <PageHeader title={m.nav_dashboard()} description={m.dashboard_subtitle()} class='mb-0' />
 
   {#if visibleCards.length}
     <div class={['grid grid-cols-2 gap-3', visibleCards.length === 3 && 'lg:grid-cols-3 max-lg:[&>*:last-child]:col-span-2', visibleCards.length === 4 && 'lg:grid-cols-4']}>
@@ -171,7 +168,7 @@
           {#snippet actions()}
             {#if hasPerm(card.permission)}
               {@const title = m.admin_open_list({ name: card.name })}
-              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 统计卡沿用快速入口已解析的地址。 -->
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 统计卡使用已解析的列表地址。 -->
               <a href={card.href} aria-label={title} {title} class='group flex items-center gap-1.5 after:absolute after:inset-0 after:rounded-box focus-visible:after:ring-2 focus-visible:after:ring-primary'>
                 <span class='grid size-8 place-items-center rounded-lg {card.accent} {card.color}'>
                   <span class='{card.icon} size-4.5' aria-hidden='true'></span>
@@ -183,7 +180,7 @@
             {/if}
           {/snippet}
           {#if showActiveUsers}
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 从已解析的用户列表地址进入激活账号筛选。 -->
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 从已解析的用户列表地址进入已启用账户筛选。 -->
             <a href={`${card.href}?accountStatus=active`} class='relative inline-flex items-center gap-1 self-start text-xs text-primary hover:underline'>
               {card.sub}<span class='icon-[tabler--arrow-right] size-3.5' aria-hidden='true'></span>
             </a>
@@ -193,15 +190,14 @@
     </div>
   {/if}
 
-  <!-- 内容区 -->
-  <div class={['grid gap-4', data.canReadAudit && 'lg:grid-cols-3']}>
+  {#if !visibleCards.length && !data.canReadAudit && quickLinks.length}
     <!-- 快速入口 -->
     <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/6 p-4'>
       <div class='flex items-center gap-2 mb-3'>
-        <span class='icon-[tabler--rocket] size-4 text-base-content/40'></span>
+        <span class='icon-[tabler--arrow-up-right] size-4 text-base-content/40'></span>
         <h2 class='text-sm font-semibold text-base-content'>{m.dashboard_quick_actions()}</h2>
       </div>
-      <div class={['grid grid-cols-2 gap-1', !data.canReadAudit && 'md:grid-cols-4']}>
+      <div class='grid grid-cols-2 gap-1 md:grid-cols-4'>
         {#each quickLinks as link (link.href)}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
           <a href={link.href} class='flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150 group'>
@@ -213,54 +209,51 @@
       </div>
     </div>
 
-    {#if data.canReadAudit}
-      <!-- 最近活动 -->
-      <div class='lg:col-span-2'>
-        <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/6 p-4'>
-          <div class='flex items-center justify-between mb-3'>
-            <div class='flex items-center gap-2'>
-              <span class='icon-[tabler--activity] size-4 text-base-content/40'></span>
-              <h2 class='text-sm font-semibold text-base-content'>{m.dashboard_recent_activity()}</h2>
-            </div>
-            <a href={logsPath} class='text-xs text-primary/70 hover:text-primary font-medium flex items-center gap-0.5 transition-colors'>
-              {m.action_view_all()}
-              <span class='icon-[tabler--arrow-right] size-3.5'></span>
-            </a>
-          </div>
-
-          <div class='divide-y divide-base-content/5'>
-            {#each data.recentActivity as activity (activity.id)}
-              <div class='flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0'>
-                <div class='shrink-0 w-7 h-7 rounded-full bg-base-content/5 flex items-center justify-center mt-0.5'>
-                  <span class='icon-[tabler--user] size-3.5 text-base-content/40'></span>
-                </div>
-                <div class='flex-1 min-w-0'>
-                  <div class='flex items-center gap-1.5 flex-wrap'>
-                    <span class='text-[13px] font-medium text-base-content'>{activity.username ?? m.common_unknown_user()}</span>
-                    <Badge variant={getActivityBadgeVariant(activity.action)} size='sm'>
-                      {translateAction(activity.action)}
-                    </Badge>
-                    <span class='admin-dashboard-note text-base-content/45 text-xs'>{activity.resource}</span>
-                  </div>
-                  {#if activity.details}
-                    <p class='admin-dashboard-note text-xs text-base-content/35 truncate mt-0.5'>{activity.details}</p>
-                  {/if}
-                </div>
-                <div class='admin-dashboard-note text-2xs text-base-content/30 whitespace-nowrap tabular-nums shrink-0'>
-                  {formatTime(activity.createdAt)}
-                </div>
-              </div>
-            {:else}
-              <div class='admin-dashboard-note py-8 text-center text-sm text-base-content/30'>
-                {m.common_no_activity()}
-              </div>
-            {/each}
-          </div>
+  {/if}
+  {#if data.canReadAudit}
+    <!-- 最近活动 -->
+    <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/6 p-4'>
+      <div class='flex items-center justify-between mb-3'>
+        <div class='flex items-center gap-2'>
+          <span class='icon-[tabler--activity] size-4 text-base-content/40'></span>
+          <h2 class='text-sm font-semibold text-base-content'>{m.dashboard_recent_activity()}</h2>
         </div>
+        <a href={logsPath} class='text-xs text-primary/70 hover:text-primary font-medium flex items-center gap-0.5 transition-colors'>
+          {m.action_view_all()}
+          <span class='icon-[tabler--arrow-right] size-3.5'></span>
+        </a>
       </div>
-    {/if}
-  </div>
 
+      <div class='divide-y divide-base-content/5'>
+        {#each data.recentActivity as activity (activity.id)}
+          <div class='flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0'>
+            <div class='shrink-0 w-7 h-7 rounded-full bg-base-content/5 flex items-center justify-center mt-0.5'>
+              <span class='icon-[tabler--user] size-3.5 text-base-content/40'></span>
+            </div>
+            <div class='flex-1 min-w-0'>
+              <div class='flex items-center gap-1.5 flex-wrap'>
+                <span class='text-[13px] font-medium text-base-content'>{activity.username ?? m.common_unknown_user()}</span>
+                <Badge variant={getActivityBadgeVariant(activity.action)} size='sm'>
+                  {translateAction(activity.action)}
+                </Badge>
+                <span class='admin-dashboard-note text-base-content/45 text-xs'>{activity.resource}</span>
+              </div>
+              {#if activity.details}
+                <p class='admin-dashboard-note text-xs text-base-content/35 truncate mt-0.5'>{activity.details}</p>
+              {/if}
+            </div>
+            <div class='admin-dashboard-note text-2xs text-base-content/30 whitespace-nowrap tabular-nums shrink-0'>
+              {formatTime(activity.createdAt)}
+            </div>
+          </div>
+        {:else}
+          <div class='admin-dashboard-note py-8 text-center text-sm text-base-content/30'>
+            {m.common_no_activity()}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
   <!-- 活动统计 -->
   {#if data.auditStats.length > 0}
     <div data-hai-glass-surface class='bg-base-100 rounded-xl border border-base-content/6 p-4'>

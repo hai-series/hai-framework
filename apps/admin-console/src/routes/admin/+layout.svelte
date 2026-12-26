@@ -10,7 +10,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { kit } from '@h-ai/kit/client'
-  import { FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout } from '@h-ai/ui'
+  import { Drawer, FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout } from '@h-ai/ui'
 
   import { MediaQuery } from 'svelte/reactivity'
   import { createAdminGuide } from '#lib/guide/admin-guide.js'
@@ -79,6 +79,10 @@
   let sidebarWidth = $state(208)
   let sidebarCollapsed = $state(false)
   let mobileMenuOpen = $state(false)
+  $effect(() => {
+    if (desktop.current)
+      mobileMenuOpen = false
+  })
   let userMenuOpen = $state(false)
   let feedbackOpen = $state(false)
   let myFeedbackOpen = $state(false)
@@ -323,7 +327,7 @@
         <a href={child.path} aria-current={currentPath === child.path
           ? 'page'
           : undefined}
-           class="block rounded-lg px-3 py-2.5 text-[13px] transition-colors {currentPath === child.path
+           class="block min-h-11 rounded-lg px-3 py-2.5 text-[13px] transition-colors {currentPath === child.path
              ? 'bg-primary/10 font-semibold text-primary'
              : 'text-base-content/75 hover:bg-base-content/5'}"
            onclick={closeMobileMenu}>
@@ -353,84 +357,79 @@
 {/snippet}
 
 <div class='admin-shell flex h-screen bg-base-200/60'>
-  <!-- 移动端菜单遮罩 -->
-  {#if mobileMenuOpen && !desktop.current}
-    <BareButton
-      type='button'
-      class='fixed inset-0 z-40 bg-black/20 backdrop-blur-sm lg:hidden'
-      onclick={closeMobileMenu}
-      ariaLabel={m.action_close()}
-    />
-  {/if}
+  {#snippet navigation()}
+    <aside data-testid='admin-primary' class='flex h-full min-h-0 w-full flex-col border-r border-base-content/6 bg-base-100'>
+      <!-- Logo -->
+      <div class='h-12 flex items-center gap-2.5 px-4 shrink-0 border-b border-base-content/6'>
+        <div class='w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0'>
+          <span class='text-primary-content font-bold text-sm'>h</span>
+        </div>
+        {#if !desktop.current || !sidebarCollapsed}
+          <div class='flex flex-col overflow-hidden'>
+            <span title={appName} class='text-sm font-semibold text-base-content truncate leading-tight'>{appName}</span>
+            <span class='text-2xs text-base-content/40 leading-tight'>v{appVersion}</span>
+          </div>
+        {/if}
+      </div>
 
+      <nav aria-label={m.nav_primary()} class='min-h-0 flex-1 overflow-y-auto p-2'>
+        {#each menuItems as item (item.path)}
+          {@const selected = item.path === activeGroup?.path}
+          {#if desktop.current}
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- 目标为已按权限筛选的实际页面地址。 -->
+            <a href={item.children?.[0]?.path ?? item.path}
+               aria-label={item.title} aria-current={selected ? 'true' : undefined}
+               title={sidebarCollapsed ? item.title : undefined}
+               class="mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors
+                 {sidebarCollapsed ? 'justify-center' : ''}
+                 {selected ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-content/5'}">
+              <span class='{item.icon} size-4.5 shrink-0'></span>
+              {#if !sidebarCollapsed}
+                <span>{item.title}</span>
+              {/if}
+            </a>
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
+          {:else}
+            <details open={selected} class='mb-1'>
+              <summary class='min-h-11 cursor-pointer rounded-lg px-2 py-3 text-sm font-semibold'>{item.title}</summary>
+              <div class='ml-4 border-l border-base-content/10 pl-2'>
+                {@render links(item)}
+              </div>
+            </details>
+          {/if}
+        {/each}
+      </nav>
+
+      <div class='hidden shrink-0 border-t border-base-content/6 p-2 lg:block'>
+        <BareButton
+          type='button'
+          class='flex min-h-11 items-center w-full rounded-lg px-2.5 py-2 text-base-content/70 hover:bg-base-content/4 hover:text-base-content transition-colors duration-150'
+          ariaLabel={sidebarCollapsed
+            ? m.nav_expand()
+            : m.nav_collapse()}
+          onclick={toggleSidebar}
+        >
+          <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
+            {sidebarCollapsed ? 'rotate-180' : ''}"></span>
+          {#if !sidebarCollapsed}
+            <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
+          {/if}
+        </BareButton>
+      </div>
+    </aside>
+  {/snippet}
+
+  {#if !desktop.current && mobileMenuOpen}
+    <div class='absolute size-0'>
+      <Drawer open position='left' width='18rem' title={m.nav_expand()} onclose={closeMobileMenu}>
+        {@render navigation()}
+      </Drawer>
+    </div>
+  {/if}
   <!-- 侧边栏 -->
   <SplitPane bind:width={() => sidebarCollapsed ? 68 : sidebarWidth, resizeSidebar} minFirst={sidebarCollapsed ? 68 : 168} minSecond={660} breakpoint={1024} compact='inline' class='flex-1'>
     {#snippet first()}
-      <aside data-testid='admin-primary' inert={!desktop.current && !mobileMenuOpen}
-             class="fixed lg:static lg:w-full top-0 left-0 z-50 h-full flex flex-col
-               bg-base-100 border-r border-base-content/6
-               transition-transform duration-300 ease-out-expo
-               w-68 max-w-full
-               {mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}"
-      >
-        <!-- Logo -->
-        <div class='h-12 flex items-center gap-2.5 px-4 shrink-0 border-b border-base-content/6'>
-          <div class='w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0'>
-            <span class='text-primary-content font-bold text-sm'>h</span>
-          </div>
-          {#if !desktop.current || !sidebarCollapsed}
-            <div class='flex flex-col overflow-hidden'>
-              <span title={appName} class='text-sm font-semibold text-base-content truncate leading-tight'>{appName}</span>
-              <span class='text-2xs text-base-content/40 leading-tight'>v{appVersion}</span>
-            </div>
-          {/if}
-        </div>
-
-        <nav aria-label={m.nav_primary()} class='min-h-0 flex-1 overflow-y-auto p-2'>
-          {#each menuItems as item (item.path)}
-            {@const selected = item.path === activeGroup?.path}
-            {#if desktop.current}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- 目标为已按权限筛选的实际页面地址。 -->
-              <a href={item.children?.[0]?.path ?? item.path}
-                 aria-label={item.title} aria-current={selected ? 'true' : undefined}
-                 title={sidebarCollapsed ? item.title : undefined}
-                 class="mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors
-                   {sidebarCollapsed ? 'justify-center' : ''}
-                   {selected ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-content/5'}">
-                <span class='{item.icon} size-4.5 shrink-0'></span>
-                {#if !sidebarCollapsed}
-                  <span>{item.title}</span>
-                {/if}
-              </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
-            {:else}
-              <details open={selected} class='mb-1'>
-                <summary class='cursor-pointer rounded-lg px-2 py-3 text-sm font-semibold'>{item.title}</summary>
-                <div class='ml-4 border-l border-base-content/10 pl-2'>
-                  {@render links(item)}
-                </div>
-              </details>
-            {/if}
-          {/each}
-        </nav>
-
-        <div class='hidden shrink-0 border-t border-base-content/6 p-2 lg:block'>
-          <BareButton
-            type='button'
-            class='flex items-center w-full rounded-lg px-2.5 py-2 text-base-content/40 hover:bg-base-content/4 hover:text-base-content/60 transition-colors duration-150'
-            ariaLabel={sidebarCollapsed
-              ? m.nav_expand()
-              : m.nav_collapse()}
-            onclick={toggleSidebar}
-          >
-            <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
-              {sidebarCollapsed ? 'rotate-180' : ''}"></span>
-            {#if !sidebarCollapsed}
-              <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
-            {/if}
-          </BareButton>
-        </div>
-      </aside>
+      {#if desktop.current}{@render navigation()}{/if}
     {/snippet}
 
     <SplitPane first={desktop.current && activeGroup
@@ -440,7 +439,7 @@
         ? 'bg-base-100'
         : ''} data-guide='admin-content'>
         {#snippet leading()}
-          <BareButton type='button' data-testid='admin-open-menu' class='rounded-lg p-1.5 text-base-content/50 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
+          <BareButton type='button' data-testid='admin-open-menu' class='min-h-11 min-w-11 rounded-lg p-1.5 text-base-content/80 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
           <a href={adminHomePath} class='hidden whitespace-nowrap text-sm text-base-content/40 transition-colors hover:text-base-content/60 sm:inline'>{m.nav_home()}</a>
           <span class='hidden text-base-content/20 sm:inline'>/</span>
         {/snippet}

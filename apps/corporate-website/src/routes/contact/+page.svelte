@@ -56,7 +56,7 @@
   <div class='max-w-5xl mx-auto'>
     <div class='text-center mb-12'>
       <h1 class='text-4xl font-bold tracking-tight text-base-content'>{m.contact_page_title()}</h1>
-      <p class='text-base-content/50 mt-2'>{m.contact_page_subtitle()}</p>
+      <p class='text-base-content/80 mt-2'>{m.contact_page_subtitle()}</p>
     </div>
 
     <div class='grid grid-cols-1 md:grid-cols-2 gap-8'>
@@ -115,17 +115,17 @@
             </div>
             <div>
               <h3 class='font-semibold text-base-content mb-3'>{m.contact_info_title()}</h3>
-              <div class='space-y-2 text-sm text-base-content/60'>
+              <div class='space-y-2 text-sm text-base-content/80'>
                 <div class='flex items-center gap-2'>
-                  <span class='icon-[tabler--mail] size-4 text-base-content/40'></span>
+                  <span class='icon-[tabler--mail] size-4 text-base-content/80'></span>
                   {m.contact_info_email_value()}
                 </div>
                 <div class='flex items-center gap-2'>
-                  <span class='icon-[tabler--phone] size-4 text-base-content/40'></span>
+                  <span class='icon-[tabler--phone] size-4 text-base-content/80'></span>
                   {m.contact_info_phone_value()}
                 </div>
                 <div class='flex items-center gap-2'>
-                  <span class='icon-[tabler--map-pin] size-4 text-base-content/40'></span>
+                  <span class='icon-[tabler--map-pin] size-4 text-base-content/80'></span>
                   {m.contact_info_address_value()}
                 </div>
               </div>
@@ -140,7 +140,7 @@
             </div>
             <div>
               <h3 class='font-semibold text-base-content mb-3'>{m.contact_hours_title()}</h3>
-              <div class='space-y-1 text-sm text-base-content/60'>
+              <div class='space-y-1 text-sm text-base-content/80'>
                 <p>{m.contact_hours_weekdays()}</p>
                 <p>{m.contact_hours_saturday()}</p>
                 <p>{m.contact_hours_holiday()}</p>

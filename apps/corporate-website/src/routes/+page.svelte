@@ -66,28 +66,31 @@
     }
   }
 
-  const advantages = $derived([
-    {
-      icon: 'icon-[tabler--trophy]',
-      color: 'text-primary',
-      accent: 'bg-primary/8',
-      title: m.home_advantage_team_title(),
-      desc: m.home_advantage_team_desc(),
-    },
-    {
-      icon: 'icon-[tabler--bolt]',
-      color: 'text-secondary',
-      accent: 'bg-secondary/8',
-      title: m.home_advantage_delivery_title(),
-      desc: m.home_advantage_delivery_desc(),
-    },
-    {
-      icon: 'icon-[tabler--shield-check]',
-      color: 'text-accent',
-      accent: 'bg-accent/8',
-      title: m.home_advantage_security_title(),
-      desc: m.home_advantage_security_desc(),
-    },
+  const services = $derived([
+    [
+      m.services_item_software_title(),
+      m.services_item_software_point_1(),
+      m.services_item_software_point_2(),
+      m.services_item_software_point_3(),
+    ],
+    [
+      m.services_item_cloud_title(),
+      m.services_item_cloud_point_1(),
+      m.services_item_cloud_point_2(),
+      m.services_item_cloud_point_3(),
+    ],
+    [
+      m.services_item_security_title(),
+      m.services_item_security_point_1(),
+      m.services_item_security_point_2(),
+      m.services_item_security_point_3(),
+    ],
+    [
+      m.services_item_data_title(),
+      m.services_item_data_point_1(),
+      m.services_item_data_point_2(),
+      m.services_item_data_point_3(),
+    ],
   ])
 </script>
 
@@ -100,71 +103,38 @@
   <meta property='og:type' content='website' />
 </svelte:head>
 
-<!-- Hero 区域 -->
-<section class='relative min-h-[70vh] flex items-center justify-center overflow-hidden'>
-  <div class='absolute inset-0 bg-linear-to-br from-primary/5 via-base-100 to-secondary/5'></div>
-  <div class='relative z-10 text-center px-4 max-w-3xl mx-auto hai-fade-in'>
-    <h1 class='text-5xl lg:text-6xl font-bold mb-6 leading-tight tracking-tight text-base-content'>
-      {m.home_title()}
-    </h1>
-    <p class='text-lg text-base-content/60 mb-10 max-w-xl mx-auto leading-relaxed'>
-      {m.home_subtitle()}
-    </p>
-    <div class='flex flex-wrap gap-4 justify-center'>
-      <a href={resolve('partners')}>
-        <Button variant='primary' size='lg'>{m.home_partner_cta()}</Button>
-      </a>
-      <a href={resolve('services')}>
-        <Button variant='default' size='lg' outline>{m.home_service_cta()}</Button>
-      </a>
+<section class='mx-auto grid max-w-6xl gap-8 px-5 py-9 md:grid-cols-[3fr_2fr] md:items-center md:gap-16 md:py-16'>
+  <div>
+    <h1 class='text-3xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-tight'>{m.home_title()}</h1>
+    <p class='mt-4 max-w-xl leading-7 text-base-content/85'>{m.home_subtitle()}</p>
+    <div class='mt-6 flex flex-wrap gap-3'>
+      <a class='btn btn-primary' href={resolve('partners')}>{m.home_partner_cta()}</a>
+      <a class='btn btn-outline' href={resolve('services')}>{m.home_service_cta()}</a>
     </div>
+  </div>
+  <div class='border-s-2 border-primary ps-5 sm:ps-8'>
+    <h2 class='text-xl font-semibold'>{m.partner_process_title()}</h2>
+    <ol class='mt-3 list-inside list-decimal space-y-2 text-base-content/85 marker:font-medium'>
+      <li>{m.partner_process_step_1()}</li>
+      <li>{m.partner_process_step_2()}</li>
+      <li>{m.partner_process_step_3()}</li>
+      <li>{m.partner_process_step_4()}</li>
+    </ol>
+    <p class='mt-4 text-sm font-medium'>{m.partner_form_intro()}</p>
   </div>
 </section>
 
-<!-- 核心优势 -->
-<section class='py-20 px-4 lg:px-8'>
-  <div class='w-full max-w-[120rem] mx-auto'>
-    <div class='text-center mb-12'>
-      <h2 class='text-3xl font-bold tracking-tight text-base-content'>{m.home_why_title()}</h2>
-      <p class='text-base-content/50 mt-2 max-w-2xl mx-auto'>{m.home_why_subtitle()}</p>
-    </div>
-    <div class='grid grid-cols-1 md:grid-cols-3 gap-6'>
-      {#each advantages as item (item.icon)}
-        <Card shadow='sm' class='hover:-translate-y-1 hover:shadow-(--shadow-lifted) transition-all duration-200'>
-          <div class='flex flex-col items-center text-center'>
-            <div class='w-14 h-14 rounded-2xl {item.accent} flex items-center justify-center mb-4'>
-              <span class='{item.icon} size-7 {item.color}'></span>
-            </div>
-            <h3 class='text-lg font-semibold text-base-content mb-2'>{item.title}</h3>
-            <p class='text-sm text-base-content/60 leading-relaxed'>{item.desc}</p>
-          </div>
-        </Card>
-      {/each}
-    </div>
-  </div>
-</section>
-
-<!-- 数据统计 -->
-<section class='py-16 px-4 bg-primary text-primary-content'>
-  <div class='w-full max-w-[120rem] mx-auto'>
-    <div class='grid grid-cols-2 lg:grid-cols-4 gap-6'>
-      <div class='text-center'>
-        <div class='text-4xl font-bold tabular-nums'>500+</div>
-        <div class='text-primary-content/70 text-sm mt-1'>{m.home_stat_clients()}</div>
+<section class='mx-auto max-w-6xl px-5 pb-8'>
+  <h2 class='mb-5 text-2xl font-semibold'>{m.services_page_title()}</h2>
+  <div class='grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4'>
+    {#each services as service (service[0])}
+      <div class='border-t border-base-300 pt-4'>
+        <h3 class='font-semibold'>{service[0]}</h3>
+        <ul class='mt-2 space-y-1 text-sm leading-6 text-base-content/85'>
+          {#each service.slice(1) as step (step)}<li>{step}</li>{/each}
+        </ul>
       </div>
-      <div class='text-center'>
-        <div class='text-4xl font-bold tabular-nums'>10+</div>
-        <div class='text-primary-content/70 text-sm mt-1'>{m.home_stat_experience()}</div>
-      </div>
-      <div class='text-center'>
-        <div class='text-4xl font-bold tabular-nums'>99.9%</div>
-        <div class='text-primary-content/70 text-sm mt-1'>{m.home_stat_uptime()}</div>
-      </div>
-      <div class='text-center'>
-        <div class='text-4xl font-bold tabular-nums'>24/7</div>
-        <div class='text-primary-content/70 text-sm mt-1'>{m.home_stat_support()}</div>
-      </div>
-    </div>
+    {/each}
   </div>
 </section>
 
@@ -173,7 +143,7 @@
   <div class='max-w-3xl mx-auto'>
     <div class='text-center mb-8'>
       <h2 class='text-3xl font-bold tracking-tight text-base-content'>{m.home_ai_title()}</h2>
-      <p class='text-base-content/50 mt-2'>{m.home_ai_subtitle()}</p>
+      <p class='text-base-content/80 mt-2'>{m.home_ai_subtitle()}</p>
     </div>
 
     <Card shadow='md' padding='lg'>
@@ -218,9 +188,7 @@
 <section class='py-20 px-4 bg-base-200/50'>
   <div class='max-w-3xl mx-auto text-center'>
     <h2 class='text-3xl font-bold tracking-tight text-base-content mb-4'>{m.home_cta_title()}</h2>
-    <p class='text-base-content/60 mb-8'>{m.home_cta_subtitle()}</p>
-    <a href={resolve('contact')}>
-      <Button variant='primary' size='lg'>{m.home_cta_button()}</Button>
-    </a>
+    <p class='text-base-content/80 mb-8'>{m.home_cta_subtitle()}</p>
+    <a class='btn btn-primary' href={resolve('contact')}>{m.home_cta_button()}</a>
   </div>
 </section>

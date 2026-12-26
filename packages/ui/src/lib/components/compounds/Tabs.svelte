@@ -59,7 +59,7 @@
   const typeMap = {
     line: 'tabs-border',
     card: 'tabs-box',
-    pills: 'tabs-box',
+    pills: 'hai-pills gap-1',
   }
 
   const sizeMap = {
@@ -167,5 +167,14 @@
     pointer-events: auto;
     cursor: not-allowed;
     color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  }
+
+  .hai-pills .tab {
+    border-radius: var(--hai-radius-full, 9999px);
+    padding-inline: 1em;
+  }
+  .hai-pills .tab[aria-selected='true'] {
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
   }
 </style>

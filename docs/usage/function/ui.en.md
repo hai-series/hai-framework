@@ -109,7 +109,6 @@ export default {
 @import '@h-ai/ui/styles/global.css';
 @import '@h-ai/ui/styles/theme.css';
 
-@import '@h-ai/ui/styles/design-tokens.css';
 @import '@h-ai/ui/styles/mobile.css';
 
 @source '../node_modules/@h-ai/ui/dist';
@@ -126,6 +125,17 @@ export default {
     night;
 }
 ```
+
+<a id="interaction-defaults"></a>
+
+#### Theme and interaction defaults
+
+`theme.css` includes `design-tokens.css`. Add `mobile.css` for mobile apps. Point `@source` at the installed `@h-ai/ui/dist`.
+
+- Buttons and inputs use `--radius-field`. Card uses `--hai-radius-lg`, `--hai-font-size-md` and `--hai-shadow-sm`. Set bordered to add a border or `shadow={false}` to remove the shadow. Modal uses the container radius unless you pass radius.
+- ActionSheet and InfiniteScroll use the current UI locale by default. Explicit labels take precedence. Tab stays inside the sheet. Escape closes it and restores focus. SwipeCell actions can be opened with the keyboard and close on focus departure. Use Load more when the list fits in the viewport and Retry after a failed request.
+- CrudPage sorts and pages using submitted filters and preserves the draft search. Clear filters to recover from an empty search. After synchronous `nav.navigate`, the component calls refresh. A host returning a Promise handles loading or cancellation.
+
 
 ```svelte
 <div class='hai-mobile-viewport'>

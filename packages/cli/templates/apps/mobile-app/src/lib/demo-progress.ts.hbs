@@ -1,0 +1,11 @@
+import { createContext } from 'svelte'
+import * as m from './paraglide/messages.js'
+
+export const tasks = [
+  { title: m.tasks_sync, detail: m.task_sync_detail },
+  { title: m.tasks_polish, detail: m.task_polish_detail },
+  { title: m.tasks_release, detail: m.task_release_detail },
+]
+
+/** 示例进度仅在当前应用实例有效。 */
+export const [getProgress, setProgress] = createContext<boolean[]>()

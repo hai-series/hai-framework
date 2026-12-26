@@ -1,4 +1,7 @@
 {
+  "demo_check_failed": "Unable to load the list of demos.",
+  "status_check": "Check connection",
+  "demo_retry": "Retry",
   "app_name": "AI Playground",
   "app_tagline": "Real hai-framework capability demo",
   "page_title": "AI Playground | hai-framework",

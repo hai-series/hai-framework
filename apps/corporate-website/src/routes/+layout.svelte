@@ -127,9 +127,9 @@
                   <!-- eslint-enable svelte/no-navigation-without-resolve --></li>
               {/each}
               <li><a href={resolve('partners/admin/login')}>{m.nav_partner_admin()}</a></li>
-              <li class='mt-1 px-3 py-2 text-xs text-base-content/50'>{m.layout_theme()}</li>
+              <li class='mt-1 px-3 py-2 text-xs text-base-content/80'>{m.layout_theme()}</li>
               <li class='px-3'><ThemeSelector currentTheme={currentTheme} onchange={handleThemeChange} showPreview={false} grouped /></li>
-              <li class='mt-1 px-3 py-2 text-xs text-base-content/50'>{m.layout_language()}</li>
+              <li class='mt-1 px-3 py-2 text-xs text-base-content/80'>{m.layout_language()}</li>
               <li class='px-3'><LanguageSwitch currentLanguage={currentLocale} onchange={handleLanguageChange} /></li>
             </ul>
           </div>

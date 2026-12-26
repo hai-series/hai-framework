@@ -39,7 +39,7 @@
     brand,
     footer,
     children,
-    handlePosition = 'center',
+    handlePosition = 'hidden',
     resizable = true,
     class: className = '',
     ...restProps
@@ -81,7 +81,7 @@
   } & DataAttributes = $props()
 
   const dataAttributes = $derived(getDataAttributes(restProps))
-  const isSplit = $derived(variant === 'split')
+  const isSplit = $derived(variant === 'split' && !!(brand || illustration || illustrationUrl || description || highlights))
   // split 模式下品牌区已展示 Logo，表单区仅在小屏展示，避免桌面端重复
   let collapsed = $state<'first' | 'second' | 'none'>('none')
   const logoWrapClass = $derived(isSplit && collapsed !== 'first'
@@ -91,11 +91,17 @@
 
 {#snippet formPanel()}
   <div {...dataAttributes} class='flex w-full max-w-sm flex-col'>
+    {#if !logo && !logoUrl && brandTitle && brandTitle !== title}
+      <p class={`${logoWrapClass} text-sm font-medium text-base-content/80`}>{brandTitle}</p>
+    {/if}
     {#if logo || logoUrl}
       <div class={logoWrapClass}>{#if logo}{@render logo()}{:else}<img src={logoUrl} alt={brandTitle || title} class='h-12 max-w-full object-contain' />{/if}</div>
     {/if}
     {#if title}
       <h1 class='text-center text-2xl font-semibold tracking-tight text-base-content'>{title}</h1>
+    {/if}
+    {#if !isSplit && brandText && brandText !== subtitle}
+      <p class='mt-2 text-center text-sm text-base-content/80'>{brandText}</p>
     {/if}
     {#if subtitle}
       <p class='mt-2 text-center text-sm text-base-content/80'>{subtitle}</p>
@@ -164,8 +170,8 @@
     </div>
   </SplitPane>
 {:else}
-  <div class={cn('flex min-h-screen items-center justify-center bg-base-200/40 p-6', className)}>
-    <div class='w-full max-w-md rounded-2xl border border-base-content/8 bg-base-100 p-8 shadow-sm sm:p-10'>
+  <div class={cn('flex min-h-screen items-center justify-center bg-base-200/40 p-3 sm:p-6', className)}>
+    <div class='w-full max-w-md rounded-2xl border border-base-content/8 bg-base-100 p-5 shadow-sm sm:p-10'>
       {@render formPanel()}
     </div>
   </div>

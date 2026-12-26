@@ -21,6 +21,9 @@
 {{/if}}
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
+{{#if features.iam}}
+  import SessionAccount from '#lib/components/SessionAccount.svelte'
+{{/if}}
   import '../app.css'
 
   interface Props {
@@ -93,7 +96,7 @@
   {#snippet header()}
     <header class='navbar flex-wrap bg-base-100 shadow-sm'>
       <div class='flex-1'>
-        <a href={resolve('/')} class='btn btn-ghost text-xl font-black tracking-tight'>{page.data.appConfig.name}</a>
+        <a href={resolve('/')} class='btn btn-ghost text-lg font-semibold'>{page.data.appConfig.name}</a>
       </div>
       <nav class='w-full flex-none sm:w-auto'>
         <ul class='menu menu-horizontal flex-wrap px-1'>
@@ -106,6 +109,9 @@
       </nav>
       <LanguageSwitch currentLanguage={getLocale()} onchange={handleLanguageChange} />
       <ThemeSelector {currentTheme} onchange={handleThemeChange} compact />
+{{#if features.iam}}
+      <SessionAccount />
+{{/if}}
     </header>
   {/snippet}
   {@render children()}

@@ -657,12 +657,17 @@
    * 固定列在滚动起点和终点都处于自然位置，不应产生视觉分割；
    * 仅在横向滚动的中间区间覆盖其他列时才显示阴影，避免静态表格多出竖线。
    */
+  let wideActions = $state(false)
+
   function syncActionColumnShadow() {
     if (!scrollContainer || !actions) {
       showActionColumnShadow = false
       return
     }
 
+    // 仅当操作区会遮住半屏以上时，才让它跟随内容滚动。
+    const actionsWidth = tableElement?.querySelector('.action-heading')?.getBoundingClientRect().width ?? 0
+    wideActions = actionsWidth > scrollContainer.clientWidth / 2
     const maxScrollLeft = scrollContainer.scrollWidth - scrollContainer.clientWidth
     showActionColumnShadow = scrollContainer.scrollLeft > 1 && scrollContainer.scrollLeft < maxScrollLeft - 1
   }
@@ -787,7 +792,7 @@
 {/snippet}
 
 <div {...dataAttributes} bind:this={scrollContainer} class='overflow-x-auto {className}' style:max-height={maxHeight} onscroll={syncActionColumnShadow}>
-  <table bind:this={tableElement} class='table w-full table-auto' class:wide-actions={actions && visibleColumns.length >= 3} data-density={density} aria-busy={loading}>
+  <table bind:this={tableElement} class='table w-full table-auto' class:wide-actions={actions && visibleColumns.length >= 3} class:oversized-actions={actions && wideActions} data-density={density} aria-busy={loading}>
     <thead>
       <tr class={headerRowClass}>
         {#if selection}
@@ -1365,7 +1370,7 @@
       white-space: nowrap;
       overflow-wrap: normal;
     }
-    .wide-actions :is(.action-heading, .action-cell) { inset-inline-end: auto; position: relative; box-shadow: none; }
+    .oversized-actions :is(.action-heading, .action-cell) { inset-inline-end: auto; position: relative; box-shadow: none; }
     .selection-cell { padding-inline: .125rem !important; }
     .detail-row > td { padding: 0 .5rem .75rem .875rem !important; }
     .detail-panel { padding-inline-start: .5rem; }

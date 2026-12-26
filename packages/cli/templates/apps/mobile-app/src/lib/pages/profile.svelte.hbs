@@ -10,15 +10,10 @@
   }
 </script>
 
-<section class='space-y-4 p-4 pb-6'>
-  <Card title={m.profile_title()} shadow='sm'>
-    <div class='space-y-3 text-sm'>
-      <div class='bg-base-200 rounded-xl p-3'>{m.profile_language()}</div>
-      <div class='flex flex-wrap items-center justify-between gap-3 bg-base-200 rounded-xl p-3' data-testid='profile-theme'>
-        <span>{m.profile_theme()}</span>
-        <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped={false} />
-      </div>
-      <div class='bg-base-200 rounded-xl p-3'>{m.profile_secure()}</div>
-    </div>
-  </Card>
+<section class='mx-auto max-w-2xl space-y-4 p-4'>
+  <h1 class='text-xl font-semibold'>{m.profile_title()}</h1>
+  <div class='flex flex-wrap items-center justify-between gap-3 border-b border-base-300 py-3' data-testid='profile-theme'>
+    <span>{m.profile_theme()}</span>
+    <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped={false} />
+  </div>
 </section>

@@ -26,6 +26,8 @@
 <script lang='ts'>
   import type { DataAttributes } from '../../types.js'
   import type { ActionSheetItem } from './action-sheet-types.js'
+  import { focusDialog, handleDialogKeydown } from '../../internal/dialog-focus.js'
+  import { uiM } from '../../messages.js'
   import { cn, getDataAttributes } from '../../utils.js'
 
   // eslint-disable-next-line no-import-assign -- type re-export
@@ -65,7 +67,7 @@
     open = false,
     items,
     title,
-    cancelText = 'Cancel',
+    cancelText,
     onselect,
     onclose,
     class: className,
@@ -73,6 +75,13 @@
   }: Props & DataAttributes = $props()
 
   const dataAttributes = $derived(getDataAttributes(restProps))
+  let panel = $state<HTMLDivElement>()
+
+  $effect(() => {
+    if (open && panel)
+      return focusDialog(panel)
+  })
+
   function handleSelect(id: string) {
     onselect?.(id)
     onclose?.()
@@ -91,8 +100,14 @@
 
   <!-- 操作面板 -->
   <div
+    bind:this={panel}
+    role='dialog'
+    aria-modal='true'
+    aria-label={title || uiM('data_table_actions')}
+    tabindex='-1'
+    onkeydown={event => panel && handleDialogKeydown(event, panel, onclose)}
     class={cn(
-      'fixed bottom-0 left-0 right-0 z-50 bg-base-100 rounded-t-2xl hai-safe-bottom',
+      'fixed bottom-0 left-0 right-0 z-50 flex max-h-[90dvh] flex-col bg-base-100 rounded-t-2xl hai-safe-bottom',
       'animate-[slideUp_0.25s_ease-out]',
       className,
     )}
@@ -103,7 +118,7 @@
       </div>
     {/if}
 
-    <div class='py-1'>
+    <div class='min-h-0 overflow-y-auto overscroll-contain py-1'>
       {#each items as item (item.id)}
         <button
           type='button'
@@ -123,13 +138,13 @@
     </div>
 
     <!-- 取消按钮 -->
-    <div class='border-t-4 border-base-200'>
+    <div class='shrink-0 border-t-4 border-base-200'>
       <button
         type='button'
         class='w-full py-3.5 text-center text-base font-medium text-base-content active:bg-base-200'
         onclick={onclose}
       >
-        {cancelText}
+        {cancelText ?? uiM('confirm_cancel')}
       </button>
     </div>
   </div>

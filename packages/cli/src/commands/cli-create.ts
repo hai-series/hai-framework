@@ -1470,6 +1470,13 @@ function generateReadme(name: string, appTypeLabel: string, pm: 'pnpm' | 'npm' |
     ? ' --'
     : ''} --mode test`
   const mobile = appType === 'mobile-app'
+  const firstTask = appType === 'admin'
+    ? '进入后台查看应用版本和运行环境，在设置中切换主题和语言。'
+    : appType === 'h5' || mobile
+      ? '打开示例任务，展开详情并勾选完成。切换页面保留进度，整页刷新后重置。'
+      : appType === 'website'
+        ? '从首页查看服务范围或打开联系页。'
+        : ''
   const staticWebsite = appType === 'website'
     ? `### 静态网站与 GitHub Pages
 
@@ -1490,7 +1497,7 @@ ${pm === 'pnpm'
 
 构建完成后，检查 \`build/index.html\`、各页面目录、\`_app/\` 和 \`.nojekyll\`，并在项目站子路径刷新一个页面。静态站只公开页面和资产。将 GitHub Pages 发布源设为 Actions，上传 \`build/\` 时设置 \`include-hidden-files: true\`，以保留 \`.nojekyll\`。恢复 SSR 构建时清除 \`HAI_BUILD_STATIC\`。 [源码与静态网站构建](.agents/skills/hai-build/reference.md#源码与静态网站)
 
-联系表单是界面示例。提交时会提示在线留言尚未开通，并保留已输入内容。
+首页的“联系我们”打开联系页。模板未接入留言服务，页面直接说明状态。接入可处理提交的服务后再提供表单。
 
 `
     : ''
@@ -1498,7 +1505,7 @@ ${pm === 'pnpm'
 
 ## 简介
 
-项目类型为${appTypeLabel}，使用 hai Agent Framework 构建。
+项目类型为${appTypeLabel}，使用 hai Agent Framework 构建。${firstTask}
 
 ## 核心功能清单
 

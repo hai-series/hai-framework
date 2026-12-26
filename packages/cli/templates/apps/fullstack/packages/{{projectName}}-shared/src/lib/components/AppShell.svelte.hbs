@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { ManagementPage, ManagementStore } from '../stores/management-store.svelte.js'
-  import { Avatar, Badge, BareButton, Button, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, WorkspaceLayout } from '@h-ai/ui'
+  import { MediaQuery } from 'svelte/reactivity'
+  import { Avatar, Badge, BareButton, Button, Drawer, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, WorkspaceLayout } from '@h-ai/ui'
   import { sessionRecovery } from '../api/session-recovery.svelte.js'
   import { sensitiveActions } from '../api/sensitive-actions.svelte.js'
   import { managementAuthActions } from '../api/api-client.js'
@@ -26,7 +27,12 @@
     sensitiveActions.configure(store.authConfig?.reauthentication ?? { enabled: false, operations: [] })
     return () => sensitiveActions.cancel()
   })
+  const wide = new MediaQuery('(min-width: 64rem)')
   let menuOpen = $state(false)
+  $effect(() => {
+    if (wide.current)
+      menuOpen = false
+  })
   const items = $derived([
     {
       id: 'users',
@@ -73,12 +79,8 @@
 <ReauthenticationDialog open={sensitiveActions.open} loading={sensitiveActions.loading} error={sensitiveActions.error} onsubmit={password => sensitiveActions.submit(password)} onclose={() => sensitiveActions.cancel()} />
 
 <div class="flex h-dvh overflow-hidden bg-base-200/50 text-base-content" class:hai-safe-area={platform === 'app'}>
-  {#if menuOpen}
-    <BareButton class="fixed inset-0 z-30 bg-black/30 lg:hidden" ariaLabel={m.close_menu()} onclick={() => { menuOpen = false }} />
-  {/if}
-  <SplitPane width={240} minFirst={192} minSecond={480} breakpoint={1024} compact='inline' class='flex-1'>
-    {#snippet first()}
-      <aside class="fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col border-r border-base-content/8 bg-base-100 transition-transform duration-200 lg:w-full lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 {menuOpen ? 'translate-x-0' : '-translate-x-full'}">
+  {#snippet navigation()}
+    <aside class="flex h-full w-full flex-col border-r border-base-content/8 bg-base-100">
         <div class="flex h-12 items-center gap-3 border-b border-base-content/8 px-5">
           <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-content"><span class="icon-[tabler--hexagon-letter-h] size-5"></span></span>
           <span class="truncate text-sm font-semibold" data-testid="app-name">{store.info?.name}</span>
@@ -93,10 +95,21 @@
           {/each}
         </nav>
         <div class="border-t border-base-content/8 px-3 py-2 text-xs text-base-content/40"><span data-testid="app-version">v{store.info?.version}</span></div>
-      </aside>
+    </aside>
+  {/snippet}
+  {#if !wide.current && menuOpen}
+    <div class='absolute size-0'>
+      <Drawer open title={m.navigation()} position="left" width="18rem" onclose={() => { menuOpen = false }}>
+        {@render navigation()}
+      </Drawer>
+    </div>
+  {/if}
+  <SplitPane width={240} minFirst={192} minSecond={480} breakpoint={1024} compact='inline' class='flex-1'>
+    {#snippet first()}
+      {#if wide.current}{@render navigation()}{/if}
     {/snippet}
     <WorkspaceLayout {title} data-guide='admin-content'>
-      {#snippet leading()}<BareButton class="rounded-lg p-2 hover:bg-base-content/5 lg:hidden" ariaLabel={m.open_menu()} onclick={() => { menuOpen = !menuOpen }} data-testid="mobile-menu"><span class="icon-[tabler--menu-2] size-5"></span></BareButton>{/snippet}
+      {#snippet leading()}<BareButton class="min-h-11 min-w-11 rounded-lg p-2 hover:bg-base-content/5 lg:hidden" ariaLabel={m.open_menu()} ariaExpanded={menuOpen} onclick={() => { menuOpen = !menuOpen }} data-testid="mobile-menu"><span class="icon-[tabler--menu-2] size-5"></span></BareButton>{/snippet}
       {#snippet actions()}
           <Button variant="ghost" size="sm" onclick={onhelp} data-guide="admin-help" data-testid="admin-help" ariaLabel={m.guide_help_title()}><span class="icon-[tabler--help-circle] size-4"></span><span class="hidden sm:inline">{m.guide_help_title()}</span></Button>
   {{#if features.feedback}}

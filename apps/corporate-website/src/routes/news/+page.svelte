@@ -2,7 +2,7 @@
   /**
    * 新闻动态页面
    */
-  import { Badge, Button } from '@h-ai/ui'
+  import { Badge } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
 
   const tagVariantMap: Record<string, 'primary' | 'secondary' | 'success' | 'info'> = {
@@ -53,21 +53,18 @@
   <div class='max-w-4xl mx-auto'>
     <div class='text-center mb-12'>
       <h1 class='text-4xl font-bold tracking-tight text-base-content'>{m.news_page_title()}</h1>
-      <p class='text-base-content/50 mt-2'>{m.news_page_subtitle()}</p>
+      <p class='text-base-content/80 mt-2'>{m.news_page_subtitle()}</p>
     </div>
 
     <div class='space-y-4'>
       {#each articles as article (`${article.date}:${article.tagKey}`)}
-        <Card shadow='sm' class='hover:-translate-y-0.5 hover:shadow-(--shadow-soft) transition-all duration-200'>
+        <Card bordered shadow={false}>
           <div class='flex items-start gap-3 mb-2'>
             <Badge variant={tagVariantMap[article.tagKey] ?? 'primary'} size='sm'>{article.tag}</Badge>
-            <time class='text-xs text-base-content/40 tabular-nums'>{article.date}</time>
+            <time class='text-xs text-base-content/80 tabular-nums'>{article.date}</time>
           </div>
           <h2 class='text-base font-semibold text-base-content mb-1'>{article.title}</h2>
-          <p class='text-sm text-base-content/60 leading-relaxed'>{article.summary}</p>
-          <div class='mt-3'>
-            <Button variant='ghost' size='sm'>{m.news_read_more()}</Button>
-          </div>
+          <p class='text-sm text-base-content/80 leading-relaxed'>{article.summary}</p>
         </Card>
       {/each}
     </div>

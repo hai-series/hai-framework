@@ -52,7 +52,12 @@
     if (store.info)
       document.title = store.info.name
   })
-  ui.useToastFeedback(() => store.error)
+  // 查询失败已在用户列表中给出原因和重试入口，避免相同错误再弹出一次。
+  ui.useToastFeedback(() => {
+    if (store.page === 'users' && (store.loading || store.failedUsersQuery?.message === store.error))
+      return ''
+    return store.error
+  })
 </script>
 
 {#key store.locale}

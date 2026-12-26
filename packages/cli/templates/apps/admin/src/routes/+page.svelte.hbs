@@ -5,7 +5,6 @@
    */
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
-  import { Badge, Card } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
 </script>
 
@@ -13,21 +12,19 @@
   <title>{page.data.appConfig.name}</title>
 </svelte:head>
 
-<main class='min-h-screen flex items-center justify-center p-6'>
-  <Card shadow='lg' padding='xl' class='w-full max-w-xl bg-base-100 text-center'>
-    <div class='flex justify-center'>
-      <Badge variant='primary'>
-        <span class='icon-[tabler--sparkles] size-4'></span>
-        {m.page_home_badge()}
-      </Badge>
-    </div>
-    <h1 class='mt-4 text-4xl font-black tracking-tight'>{page.data.appConfig.name}</h1>
-    <p class='mt-3 text-base-content/60'>{m.page_home_subtitle()}</p>
-    <div class='mt-8 flex flex-wrap gap-3 justify-center'>
-      <a href={resolve('admin')} class='btn btn-primary'>
-        <span class='icon-[tabler--layout-dashboard] size-5'></span>
-        {m.nav_admin()}
-      </a>
-    </div>
-  </Card>
+<main class='mx-auto my-auto w-full max-w-lg p-6'>
+  <h1 class='text-3xl font-semibold tracking-tight'>{page.data.appConfig.name}</h1>
+  <p class='mt-3 text-base-content/80'>{m.page_home_subtitle()}</p>
+  <div class='mt-6 flex flex-wrap items-center gap-3'>
+{{#if features.iam}}
+    {#if !page.data.sessionUsername}
+      <a class='btn btn-primary' data-testid='sign-in' href={resolve('auth/login')}>{m.auth_login_title()}</a>
+    {:else}
+      <span>{page.data.sessionUsername}</span>
+      <a class='btn btn-primary' href={resolve('admin')}>{m.nav_admin()}</a>
+    {/if}
+{{else}}
+    <a class='btn btn-primary' href={resolve('admin')}>{m.nav_admin()}</a>
+{{/if}}
+  </div>
 </main>
