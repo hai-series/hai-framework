@@ -485,12 +485,13 @@ export function createCrudController<T extends Record<string, unknown>>(
    *   旧请求被 abort 且其结果被丢弃；失败时按 keepPreviousData 决定是否保留旧列表。
    *
    * @param params - 搜索、过滤与分页参数。
+   * @param force - 保存后强制发起新查询，丢弃写入前的快照。
    * @returns 最新请求结算后完成；错误被保存在控制器中，避免未处理 Promise 拒绝。
    */
-  function fetchList(params: Record<string, unknown>): Promise<void> {
+  function fetchList(params: Record<string, unknown>, force = false): Promise<void> {
     const key = paramsKey(params)
     // 并发去重：同参数请求在途时直接复用，避免重复打后端。
-    if (inFlightPromise && inFlightKey === key)
+    if (!force && inFlightPromise && inFlightKey === key)
       return inFlightPromise
 
     const requestSeq = ++listRequestSeq
@@ -614,7 +615,7 @@ export function createCrudController<T extends Record<string, unknown>>(
       pending = parseParams(url)
       writeUrl(url)
     },
-    refresh: () => fetchList(pending),
+    refresh: () => fetchList(pending, true),
   }
 
   // 默认立即加载；惰性页签显式关闭，避免挂载时抢占后端资源，在首次激活时调用 load()。

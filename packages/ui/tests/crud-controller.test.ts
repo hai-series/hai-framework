@@ -215,6 +215,23 @@ describe('createCrudController', () => {
     expect(controller.loaded).toBe(true)
   })
 
+  it('保存后的刷新不复用写入前的同条件请求', async () => {
+    const controller = ui.createCrudController(makeCrud(), { autoLoad: false })
+    const previous = controller.load()
+    const refreshed = controller.nav.refresh!()
+    expect(calls).toHaveLength(2)
+    expect(calls[0].signal?.aborted).toBe(true)
+    calls[1].deferred.resolve(page([
+      { id: '1', name: 'updated' },
+    ], 1))
+    await refreshed
+    calls[0].deferred.resolve(page([
+      { id: '1', name: 'original' },
+    ], 1))
+    await previous
+    expect(controller.data.items[0]?.name).toBe('updated')
+  })
+
   it('并发相同参数去重：只发起一次请求', async () => {
     const controller = ui.createCrudController(makeCrud(), { autoLoad: false })
     const p1 = controller.load()
