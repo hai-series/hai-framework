@@ -1423,6 +1423,7 @@ ${appType !== 'mobile-app' && TEMPLATE_FEATURES[appType].includes('iam')
 | 开发启动 | \`${getRunCommand(pm, 'dev')}\` |
 | 使用测试 / 生产配置开发 | \`${getRunCommand(pm, 'dev:test')}\` / \`${getRunCommand(pm, 'dev:prod')}\` |
 | 类型检查（check 为别名） | \`${getRunCommand(pm, 'typecheck')}\` |
+| 应用规范（含待复核项） | \`${getRunCommand(pm, 'check:app')}\` |
 | 检查 / 自动修复格式 | \`${getRunCommand(pm, 'lint')}\` / \`${getRunCommand(pm, 'lint:fix')}\` |
 | 源码构建 | \`${getRunCommand(pm, 'build')}\` |
 | 单元测试 / 监听 / 端到端测试 | \`${getRunCommand(pm, 'test')}\` / \`${getRunCommand(pm, 'test:watch')}\` / \`${getRunCommand(pm, 'test:e2e')}\` |
@@ -1713,7 +1714,7 @@ Web、App 和 Desktop 共用 [管理界面](packages/${name}-shared/README.md)�
 
 自动生成的 \`.env\` 包含已启用模块的环境参数；YAML 显式引用相同变量并保留本地回退。编辑环境参数优先修改对应 \`.env\`；未启用模块仍保留注释。
 
-扩展时先在服务端 workspace 安装需要的包，在 \`src/server/runtime.ts\` 按模块公开 Schema 校验配置、初始化并反序关闭，再接入 contract/procedure 和界面。整份注释文件先去掉一层外层注释，可选块继续按需开启；配置文件存在不代表业务功能已接入。\`crypto.init()\` 无配置参数，datapipe 为纯函数，不生成虚构 YAML。
+扩展时先在服务端 workspace 安装需要的包，在 \`src/server/infrastructure/runtime.ts\` 按模块公开 Schema 校验配置、初始化并反序关闭，再接入 contract/procedure 和界面。整份注释文件先去掉一层外层注释，可选块继续按需开启；配置文件存在不代表业务功能已接入。\`crypto.init()\` 无配置参数，datapipe 为纯函数，不生成虚构 YAML。
 
 环境变量只覆盖 YAML 已有路径，注释键须先启用，或用 \`HAI_DB\` / \`HAI_CACHE\` 等整体对象覆盖。camelCase 不拆词，例如 \`connectTimeout\` 对应 \`HAI_CACHE_CONNECTTIMEOUT\`。修改配置后重启服务；语言列表在各前端/shared 的 \`project.inlang/settings.json\` 中同步。\`**/data/\` 忽略任意层级的数据目录及 \`.gitkeep\`，运行数据不入 Git，运行时自动创建目录。
 

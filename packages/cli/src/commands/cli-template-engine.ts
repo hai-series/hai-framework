@@ -1281,6 +1281,7 @@ export async function generateFromTemplates(
   await renderDynamicFiles(root, projectPath, context)
 
   // 仅复制应用真实运行所需的工具；专项验收脚本留在框架仓库测试目录。
+  await fse.copy(path.join(root, 'shared', 'check-app.mjs'), path.join(projectPath, 'scripts', 'check-app.mjs'))
   await fse.copy(path.join(root, 'shared', 'run-node.mjs'), path.join(projectPath, 'scripts', 'run-node.mjs'))
   await fse.copy(path.join(root, 'shared', 'build-metadata.ts'), path.join(projectPath, 'scripts', 'build-metadata.ts'))
   if (context.isCapacitorApp || context.fullstack?.frontends.app || context.fullstack?.frontends.desktop) {

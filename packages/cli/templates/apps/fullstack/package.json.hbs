@@ -22,7 +22,8 @@
 {{/if}}
     "check": "pnpm typecheck",
     "typecheck": "pnpm --filter {{fullstack.contractPackageName}} build && pnpm i18n:compile && pnpm -r --if-present typecheck",
-    "lint": "eslint *.js *.ts e2e && pnpm -r --if-present lint",
+    "check:app": "node scripts/check-app.mjs",
+    "lint": "node scripts/check-app.mjs && eslint *.js *.ts e2e && pnpm -r --if-present lint",
     "lint:fix": "eslint *.js *.ts e2e --fix && pnpm -r --if-present lint:fix",
     "test": "pnpm --filter {{fullstack.contractPackageName}} build && pnpm i18n:compile && pnpm -r --if-present test",
     "test:watch": "pnpm -r --parallel --if-present test:watch",

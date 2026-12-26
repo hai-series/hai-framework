@@ -1,5 +1,6 @@
 import type { Linter } from 'eslint'
 import type { AppType } from '../src/cli-types.js'
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -148,6 +149,30 @@ async function lintFiles(name: string, patterns: string[]): Promise<Linter.LintM
   const results = await eslint.lintFiles(patterns)
   return results.flatMap(result => result.messages.filter(message => message.severity === 2))
 }
+
+describe('应用规范实际运行', () => {
+  it.each(projectTypes)('%s 原样生成项目执行共享检查，新增违规文件应拦截', async (appType) => {
+    const cwd = path.join(tmpRoot, `quality-${appType}`)
+    const check = () => spawnSync(process.execPath, ['scripts/check-app.mjs'], { cwd, encoding: 'utf8' })
+    const ok = check()
+    expect(ok.status, ok.stderr + ok.stdout).toBe(0)
+    const base = appType === 'fullstack'
+      ? 'packages/quality-fullstack-serv'
+      : appType === 'api'
+        ? 'apps/quality-api-serv'
+        : '.'
+    const file = path.join(cwd, base, 'src', 'invalid-i18n.ts')
+    try {
+      await writeFile(file, 'ui.toast.error(\'Invalid request\')\n')
+      const bad = check()
+      expect(bad.status, bad.stderr).toBe(1)
+      expect(bad.stdout).toContain('ERROR I18N001')
+    }
+    finally {
+      await rm(file, { force: true })
+    }
+  })
+})
 
 describe('增量 Serv 路由', () => {
   it.each(['api', 'fullstack'] as const)('%s 的新增 contract、procedure 与聚合入口直接通过实际项目 lint', async (appType) => {
