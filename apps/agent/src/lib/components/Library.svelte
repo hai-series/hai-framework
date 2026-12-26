@@ -1,6 +1,6 @@
 <script lang='ts'>
-  import type { HomeView, KnowledgeView, MemoryView } from '#lib/client.js'
-  import type { AgentPreferences, AgentResource, WorkspaceAction } from '#lib/workspace.js'
+  import type { HomeView, KnowledgeDocument, MemoryView } from '#lib/client.js'
+  import type { AgentPreferences, AgentResource, WorkspaceAction, WorkspacePage } from '#lib/workspace.js'
   import { resolve } from '$app/paths'
   import { untrack } from 'svelte'
   import { mergePageItems, read, readResourcePage, send, upload } from '#lib/client.js'
@@ -15,7 +15,16 @@
   const { pane, home, onpreferences, onerror }: Props = $props()
   let prefs = $state<AgentPreferences>()
   let memories = $state<MemoryView>({ entries: [], proposals: [] })
-  let knowledge = $state<KnowledgeView[]>([])
+  let knowledge = $state<AgentResource[]>([])
+  let documents = $state<KnowledgeDocument[]>([])
+  let nextBase = $state<string>()
+  let nextDoc = $state<string>()
+  let baseLoading = $state(false)
+  let documentLoading = $state(false)
+  let baseError = $state(false)
+  let documentError = $state(false)
+  let baseRequest: AbortController | undefined
+  let docRequest: AbortController | undefined
   let files = $state<AgentResource[]>([])
   let nextFileCursor = $state<string>()
   let filesLoading = $state(false)
@@ -65,17 +74,95 @@
     }
   }
 
+  async function loadBases(cursor?: string) {
+    baseRequest?.abort()
+    const request = new AbortController()
+    baseRequest = request
+    baseLoading = true
+    baseError = false
+    try {
+      const page = await readResourcePage('knowledge', cursor, request.signal)
+      if (request.signal.aborted)
+        return
+      knowledge = cursor
+        ? mergePageItems(knowledge, page.items)
+        : page.items
+      nextBase = page.nextCursor
+    }
+    catch (error) {
+      if (!request.signal.aborted) {
+        baseError = true
+        onerror(error)
+      }
+    }
+    finally {
+      if (!request.signal.aborted)
+        baseLoading = false
+    }
+  }
+
+  async function loadDocuments(base: string, cursor?: string) {
+    docRequest?.abort()
+    const request = new AbortController()
+    docRequest = request
+    documentLoading = true
+    documentError = false
+    if (!cursor) {
+      documents = []
+      nextDoc = undefined
+    }
+    try {
+      const page = await read<WorkspacePage<KnowledgeDocument>>({
+        pane: 'documents',
+        query: base,
+        ...(cursor
+          ? { cursor }
+          : {}),
+      }, request.signal)
+      if (!request.signal.aborted && selection === base) {
+        documents = [
+          ...new Map([
+            ...documents,
+            ...page.items,
+          ].map(doc => [doc.documentId, doc])).values(),
+        ]
+        nextDoc = page.nextCursor
+      }
+    }
+    catch (error) {
+      if (!request.signal.aborted) {
+        documentError = true
+        onerror(error)
+      }
+    }
+    finally {
+      if (!request.signal.aborted)
+        documentLoading = false
+    }
+  }
+
+  function selectBase(base: AgentResource) {
+    selection = base.id
+    docId = ''
+    saved = false
+    if (!base.knowledgeState || base.knowledgeState === 'ready')
+      void loadDocuments(base.id)
+    else
+      docRequest?.abort()
+  }
+
   async function load(target: Props['pane'], query = '') {
     try {
       if (target === 'memory') {
         memories = await read<MemoryView>({ pane: target, query })
       }
       else if (target === 'knowledge') {
-        const [items] = await Promise.all([
-          read<KnowledgeView[]>({ pane: target }),
+        await Promise.all([
+          loadBases(),
           loadFiles(),
         ])
-        knowledge = items
+        if (chosenBase)
+          selectBase(chosenBase)
       }
       else if (target === 'files') {
         await loadFiles()
@@ -92,7 +179,11 @@
     prefs = untrack(() => ({ ...home.preferences }))
     saved = false
     void load(target)
-    return () => fileRequest?.abort()
+    return () => {
+      fileRequest?.abort()
+      baseRequest?.abort()
+      docRequest?.abort()
+    }
   })
 
   async function run(command: WorkspaceAction, onDone?: () => void) {
@@ -101,10 +192,19 @@
     try {
       await send(command)
       onDone?.()
-      await load(pane)
-      saved = true
+      if (command.type === 'knowledge-index' || command.type === 'knowledge-remove')
+        await loadDocuments(command.id)
+      else
+        await load(pane)
+      saved = command.type !== 'knowledge-add'
     }
-    catch (error) { onerror(error) }
+    catch (error) {
+      if (command.type === 'knowledge-add') {
+        selection = command.id
+        await loadBases()
+      }
+      onerror(error)
+    }
     finally { pending = false }
   }
 
@@ -253,13 +353,30 @@
     </form>
     <div class='mb-5 flex flex-wrap gap-2'>
       {#each knowledge as item (item.id)}
-        <button class:btn-active={item.id === selection} class='btn btn-sm' onclick={() => {
-          selection = item.id
-          docId = ''
-        }}>{item.title}</button>
-      {:else}<p class='agent-muted text-sm'>{m.empty_list()}</p>{/each}
+        <button class:btn-active={item.id === selection} class='btn btn-sm' onclick={() => selectBase(item)}>
+          {item.title}
+          <span class='text-xs'>{item.knowledgeState === 'failed'
+            ? m.failed()
+            : item.knowledgeState === 'initializing'
+            ? m.loading()
+            : m.ready()}</span>
+        </button>
+      {:else}
+        {#if !baseLoading && !baseError}<p class='agent-muted text-sm'>{m.empty_list()}</p>{/if}
+      {/each}
+      {#if baseLoading}<span role='status'>{m.loading()}</span>
+      {:else if baseError || nextBase}
+        <button class='btn btn-ghost btn-sm' onclick={() => loadBases(nextBase)}>{baseError
+          ? m.retry()
+          : m.load_more()}</button>
+      {/if}
     </div>
-    {#if chosenBase}
+    {#if chosenBase && (chosenBase.knowledgeState === 'failed' || chosenBase.knowledgeState === 'initializing')}
+      <p role='status'>{chosenBase.knowledgeState === 'failed'
+        ? m.knowledge_setup_failed()
+        : m.loading()}</p>
+      <button class='btn btn-sm' disabled={pending} onclick={() => chosenBase && run({ type: 'knowledge-add', id: chosenBase.id, title: chosenBase.title })}>{m.retry()}</button>
+    {:else if chosenBase}
       <form class='mb-6 grid gap-2 rounded-xl border agent-divider p-4' onsubmit={addDocument}>
         <label class='grid gap-1 text-sm font-medium'>{m.doc_title()}<input required class='input w-full' bind:value={docTitle} maxlength='160' /></label>
         <label class='grid gap-1 text-sm font-medium'>{m.select_file()}
@@ -280,12 +397,21 @@
           {#if saved}<span class='text-sm text-success' role='status'>{m.indexed()}</span>{/if}
         </div>
       </form>
-      {#each chosenBase.documents as doc (doc.documentId)}
+      {#each documents as doc (doc.documentId)}
         <div class='mb-1 flex items-center justify-between rounded-lg border agent-divider p-2 text-sm'>
           <span>{doc.title || doc.documentId}</span>
           <button class='btn btn-ghost btn-xs' onclick={() => chosenBase && run({ type: 'knowledge-remove', id: chosenBase.id, document: doc.documentId })}>{m.delete()}</button>
         </div>
       {/each}
+      {#if documentLoading}<p role='status'>{m.loading()}</p>
+      {:else if documentError}
+        <p role='alert'>{m.knowledge_read_failed()}</p>
+        <button class='btn btn-sm' onclick={() => loadDocuments(selection, nextDoc)}>{m.retry()}</button>
+      {:else if nextDoc}
+        <button class='btn btn-sm' onclick={() => loadDocuments(selection, nextDoc)}>{m.load_more()}</button>
+      {:else if !documents.length}
+        <p class='agent-muted text-sm'>{m.empty_list()}</p>
+      {/if}
       <button class='btn btn-ghost btn-sm mt-3 text-error' onclick={() => chosenBase && run({ type: 'knowledge-delete', id: chosenBase.id }, () => { selection = '' })}>{m.delete()} {m.knowledge()}</button>
     {/if}
   {:else if pane === 'files'}

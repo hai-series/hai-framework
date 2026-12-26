@@ -10,13 +10,14 @@ Reopening a task uses the task ID to load conversation history, the turn ID to r
 
 ## Database
 
-The application creates five tables at startup. Development defaults to SQLite. Production uses shared PostgreSQL or MySQL. The versions table is initialized even when the artifact workbench is disabled. The first values below are written by the application. Nullable columns may use the database's implicit `NULL`.
+The application creates six tables at startup. Development defaults to SQLite. Production uses shared PostgreSQL or MySQL. The versions table is initialized even when the artifact workbench is disabled. The first values below are written by the application. Nullable columns may use the database's implicit `NULL`.
 
 | Table | Records |
 | --- | --- |
 | `hai_agent_tasks` | Task titles, execution settings, and links to managed sessions. |
 | `hai_agent_turns` | User messages, submission states, receipts, final replies, and event summaries. |
 | `hai_agent_resources` | Attachments, knowledge bases, artifacts, and pending memory proposals. |
+| `hai_agent_memory_decisions` | Records a decision for each owner and source to prevent duplicate memory writes. |
 | `hai_agent_resource_versions` | Immutable version metadata, object keys, and checksums. |
 | `hai_agent_preferences` | The account's default agent, mode, voice, and memory settings. |
 
@@ -56,6 +57,18 @@ The index covers `(task_id, created_at)`. A transaction on the task row serializ
 | `data` | JSON | No | `id/kind/title` and, depending on the kind, size, MIME type, current version, project, Git revision, or changed paths. | `{"kind":"artifact","title":"workspace.patch","project":"release"}` (excerpt) |
 
 The index covers `(owner, kind, created_at)`. Resource pages hold up to 100 items, with a cursor based on the last record's time and ID. Confirming or discarding a memory proposal removes its resource row. Deleting a knowledge base deletes its Knowledge collection and resource record.
+
+### `hai_agent_memory_decisions`
+
+| Column | Type | Nullable | Initial value and purpose | Example |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT primary key | No | Proposal ID or an ID derived from the owner and turn. | `33333333-3333-4333-8333-333333333333` |
+| `owner` | TEXT | No | Owner of the decision. | `df28…` |
+| `state` | TEXT | No | Initially `saving` or `discarded`. Changes to `saved` after a successful write. | `saved` |
+| `attempt` | TEXT | No | UUID of the active attempt. | `11111111-1111-4111-8111-111111111111` |
+| `started_at` | BIGINT | No | Database start time in Unix milliseconds. | `1796000000000` |
+
+A failed write releases the claim. After a 15-minute interruption, a retry checks memory by source before writing. Completed decisions persist so replay cannot restore a deleted memory.
 
 ### `hai_agent_resource_versions`
 

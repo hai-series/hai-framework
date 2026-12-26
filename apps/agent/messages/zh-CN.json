@@ -111,6 +111,8 @@
   "doc_title": "文档标题",
   "doc_body": "文档内容",
   "index_doc": "添加并索引",
+  "knowledge_setup_failed": "知识库初始化失败，请重试。",
+  "knowledge_read_failed": "文档读取失败，请重试。",
   "retry_index": "重试索引",
   "indexed": "已完成索引",
   "select_file": "选择已上传文件",

@@ -115,13 +115,15 @@ Hai Agent 是登录后创建任务、与受管 Agent 对话、审核工具操作
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |
 | --- | --- | --- | --- | --- |
-| `GET /api/workspace?pane=…` | 读取资源或授权规则 | `pane=knowledge/memory/files/artifacts/permissions`。文件与产物可传 `cursor`，记忆可传 `query`。 | 分页资源、知识库及文档、记忆或规则列表。 | `GET /api/workspace?pane=artifacts` |
+| `GET /api/workspace?pane=…` | 读取资源或授权规则 | `pane=knowledge/documents/memory/files/artifacts/permissions`。文件、产物、知识库和文档可传 `cursor`，记忆可传 `query`。 | 分页资源、知识库及文档、记忆或规则列表。 | `GET /api/workspace?pane=artifacts` |
 | `POST /api/workspace`，multipart `file` | 上传私有附件 | 非空文件，最多 8 MiB，文件名最多 128 字符。 | 资源 ID 和元数据。无效文件返回 `file-type`。 | 从输入栏选择文件。 |
 | `POST /api/workspace`，`knowledge-add/index/remove/delete` | 建库、导入、删除文档与整库 | `id` 为知识库 UUID。建库带 `title`（1～120）；导入带文档 UUID `document`、`title`（1～160）与 `text`（最多 400,000 字符）或附件 `file`；删除文档带 `document`。 | 返回 Knowledge 操作结果。读取附件和库前核对归属。 | `{type:'knowledge-remove',id:baseId,document:docId}` |
 | `GET /api/workspace?download=…`、`?preview=…`；`POST` `publish` | 下载、预览并确认发布项目补丁 | 参数为资源 UUID。发布要求当前主体有项目发布权，且项目登记了远端。 | 下载返回文件；预览返回 `title/patch/files/project/partial`；发布返回独立任务分支信息。 | 「产物」选 `workspace.patch` →「预览」→核对差异→「发布」。 |
 | `POST /api/workspace`，`artifact-create/save/rewrite` | 新建、保存版本、生成改写草稿 | 新建传 `title`（1～160 字符）、`kind=markdown/html/table/chart`，可传资源 UUID `id`。三项均传 `content`，可编辑正文最多 1 MiB。保存和改写传资源 `id` 及整数 `baseVersion`（1～999,999）。改写另传 `selectedText`（1～64,000 字符）和 `instruction`（1～4,000 字符）。 | 创建返回文档；保存返回 `{status:'saved',document}`，版本冲突保留当前草稿；改写返回 `{content}` 供确认。 | `{type:'artifact-save',id:artifactId,baseVersion:1,content:'# Release'}` |
 | `GET/HEAD /api/workspace?artifact=…`、`?artifactHistory=…`、`?media=…` | 读取产物正文、版本历史和媒体 | 资源 UUID。`artifact/media` 可带 `version`（省略取当前版），媒体可带 `attachment=1`，支持 Range 读取。 | 授权后返回文档、历史或文件流。 | `GET /api/workspace?artifact=<UUID>&version=2` |
-| `GET /api/workspace?catalog=1`、`?toolRun=…`、`?toolKey=…`；`POST` `tool-run/tool-cancel` | 读取目录、跟踪及停止手动工具 | 提交传工具目录 `name`（最多 64 字符）、参数对象 `input`、调用方生成的 `idempotencyKey`（1～128 字符）和可选任务 UUID `task`。`toolRun` 和取消用回执 ID（最多 512 字符）。`toolKey` 用原提交键查找丢失的回执。 | 目录、作业状态、产物引用或明确失败。 | 在「工具工作台」选工具、填参数、运行并查看产物。 |
+| `GET /api/workspace?catalog=1`、`?toolRun=…`、`?toolKey=…`；`POST` `tool-run/tool-cancel` | 读取目录、跟踪及停止手动工具 | 提交传工具目录 `name`（最多 64 字符）、参数对象 `input`、调用方生成的 `idempotencyKey`（1～128 字符）和可选任务 UUID `task`。`toolRun` 和取消用回执 ID（最多 2048 字符）。`toolKey` 用原提交键查找丢失的回执。 | 目录、作业状态、产物引用或明确失败。 | 在「工具工作台」选工具、填参数、运行并查看产物。 |
+
+用 `pane=knowledge` 每页取至多 100 个库，选中后用 `pane=documents&query=<知识库 UUID>` 每页取至多 40 份文档。分别传回 `nextCursor` 作为 `cursor`。`knowledgeState` 支持 `initializing`、`ready` 和 `failed`，旧库省略状态仍可读取。初始化失败后用相同编号重试 `knowledge-add`。文档查询失败时可单独重试。
 
 #### 场景：检查后保存一份产物
 

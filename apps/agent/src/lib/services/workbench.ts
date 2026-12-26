@@ -14,6 +14,7 @@ import type { AgentResource, WorkspacePage } from '#lib/workspace.js'
 import { replaceState } from '$app/navigation'
 import { page } from '$app/state'
 import { AgentClientError, mutate, read, readResourcePage, url } from '#lib/client.js'
+import { toolReceiptLimit } from '#lib/workspace.js'
 
 /** 工具资源来自独立的文件与产物列表，各自保存续页位置。 */
 export interface ToolResourceCursors {
@@ -103,7 +104,7 @@ export const workbench = {
       const id = query.get('toolRun')
       if (key && key.length <= 200)
         return { id: `pending.${key}`, idempotencyKey: key, status: 'unknown' }
-      return id && id.length <= 1024
+      return id && id.length <= toolReceiptLimit
         ? { id, status: 'unknown' }
         : undefined
     },

@@ -9,6 +9,7 @@ import { id, prefsSchema } from '#lib/workspace.js'
 const tasks = 'hai_agent_tasks'
 const turns = 'hai_agent_turns'
 const resources = 'hai_agent_resources'
+const memoryDecisions = 'hai_agent_memory_decisions'
 const preferences = 'hai_agent_preferences'
 const text = { type: 'TEXT', notNull: true } as const
 const json = { type: 'JSON', notNull: true } as const
@@ -130,6 +131,16 @@ export function initWorkspace() {
           kind: text,
           created_at: integer,
           data: json,
+        },
+      ],
+      [
+        memoryDecisions,
+        {
+          id: pk,
+          owner: text,
+          state: text,
+          attempt: text,
+          started_at: integer,
         },
       ],
       [
@@ -427,6 +438,61 @@ export async function listResources(user: string, kind: AgentResource['kind'], c
     ],
   ))
   return listPage(rows)
+}
+
+export function findResource(user: string, id: string) {
+  return one<AgentResource>(resources, user, id)
+}
+
+export async function memoryDecision(user: string, id: string) {
+  return value(await reldb.sql.get<{ state: string, attempt: string, started_at: number }>(
+    `SELECT state, attempt, started_at FROM ${memoryDecisions} WHERE id = ? AND owner = ?`,
+    [id, user],
+  ))
+}
+
+/** 不跨 AI 存储调用持有数据库事务。并发确认、放弃、自动保存竞争同一条来源记录。 */
+export async function claimMemory(user: string, id: string, attempt: string, save: boolean) {
+  const now = await workspaceTime()
+  if (await insertOnce(reldb.sql, `INSERT INTO ${memoryDecisions} (id, owner, state, attempt, started_at) VALUES (?, ?, ?, ?, ?)`, [
+    id,
+    user,
+    save ? 'saving' : 'discarded',
+    attempt,
+    now,
+  ])) {
+    return true
+  }
+  const previous = await memoryDecision(user, id)
+  if (!previous)
+    return missing()
+  if (previous.state !== 'saving')
+    return false
+  // 接管中断的写入后，调用方必须先按来源核对历史。放弃不能抢占已经开始的保存。
+  if (save && now - Number(previous.started_at) > prepareTurnTimeoutMs) {
+    const changed = value(await reldb.sql.execute(
+      `UPDATE ${memoryDecisions} SET attempt = ?, started_at = ? WHERE id = ? AND owner = ? AND attempt = ? AND state = 'saving'`,
+      [
+        attempt,
+        now,
+        id,
+        user,
+        previous.attempt,
+      ],
+    ))
+    if (changed.changes === 1)
+      return true
+  }
+  throw new WorkspaceError(409, 'busy')
+}
+
+export async function finishMemory(user: string, id: string, attempt: string, saved: boolean) {
+  const update = saved
+    ? `UPDATE ${memoryDecisions} SET state = 'saved'`
+    : `DELETE FROM ${memoryDecisions}`
+  const changed = value(await reldb.sql.execute(`${update} WHERE id = ? AND owner = ? AND attempt = ? AND state = 'saving'`, [id, user, attempt]))
+  if (changed.changes !== 1)
+    throw new WorkspaceError(409, 'busy')
 }
 
 export async function resource(user: string, id: string, kind?: AgentResource['kind'], sql: DmlOperations = reldb.sql) {

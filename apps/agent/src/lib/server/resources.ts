@@ -2,15 +2,15 @@ import type { ACPPlatformPolicy, MCPJobFileContext, MCPJobFiles } from '@h-ai/ai
 import type { RunnerScope } from '@h-ai/runner'
 import type { AgentResource } from '#lib/workspace.js'
 import { Buffer } from 'node:buffer'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { ai, HaiAIError } from '@h-ai/ai'
 import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
-import { storage } from '@h-ai/storage'
+import { HaiStorageError, storage } from '@h-ai/storage'
 import { canAdjustAcpOption, id } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
-import { addResource, listResources, missing, owner, resource, taskBySession, value, WorkspaceError } from './data.js'
+import { addResource, claimMemory, findResource, finishMemory, memoryDecision, missing, owner, removeResource, resource, taskBySession, value, withResource, WorkspaceError, writeResource } from './data.js'
 import { openChartTurn } from './genui.js'
 import { toolHost } from './tool-host.js'
 
@@ -25,12 +25,41 @@ const key = (user: string, id: string) => `agent/${user}/${id}`
 export const collection = (id: string) => `agent_k_${id.replaceAll('-', '')}`
 
 export async function saveFile(user: string, ref: AgentResource, bytes: Uint8Array) {
-  value(await storage.file.put(key(user, ref.id), Buffer.from(bytes)))
-  return addResource(user, {
-    ...ref,
-    size: bytes.byteLength,
-    createdAt: Date.now(),
-  })
+  const path = key(user, ref.id)
+  const content = Buffer.from(bytes)
+  const recorded = await findResource(user, ref.id)
+  if (recorded) {
+    if (recorded.kind !== ref.kind || recorded.artifactKind || recorded.title !== ref.title || recorded.project !== ref.project
+      || recorded.revision !== ref.revision || recorded.mediaType !== ref.mediaType || recorded.size !== bytes.byteLength
+      || JSON.stringify(recorded.files) !== JSON.stringify(ref.files) || !value(await storage.file.get(path)).equals(content)) {
+      throw new WorkspaceError(409, 'conflict')
+    }
+    return recorded
+  }
+
+  const stored = await storage.file.put(path, content, { ifNoneMatch: '*' })
+  if (!stored.success && stored.error.code === HaiStorageError.ALREADY_EXISTS.code)
+    throw new WorkspaceError(409, 'conflict')
+  value(stored)
+  try {
+    const added = await addResource(user, {
+      ...ref,
+      size: bytes.byteLength,
+      createdAt: Date.now(),
+    })
+    if (added.artifactKind || added.title !== ref.title || added.size !== bytes.byteLength)
+      throw new WorkspaceError(409, 'conflict')
+    return added
+  }
+  catch (error) {
+    // 只回收本次独占写入、且已确认没有登记的对象。读取失败保留文件。
+    if (!await findResource(user, ref.id)) {
+      const removed = await storage.file.delete(path)
+      if (!removed.success)
+        core.logger.warn('Failed to remove unreferenced agent file', { errorCode: removed.error.code })
+    }
+    throw error
+  }
 }
 
 export async function readFile(user: string, id: string) {
@@ -197,8 +226,13 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
     async publishProject(input, signal) {
       signal.throwIfAborted()
       const user = owner(input.scope)
+      // 保留旧补丁链接。旧版先写入建议时，另用独立编号登记补丁。
+      const legacy = sameArtifact(input.turnId)
+      const proposalFirst = (await findResource(user, legacy))?.kind === 'memory-proposal' || await memoryDecision(user, legacy)
       const ref = await saveFile(user, {
-        id: sameArtifact(input.turnId),
+        id: proposalFirst
+          ? sameArtifact(createHash('sha256').update(JSON.stringify([user, 'patch', input.turnId])).digest('hex'))
+          : legacy,
         kind: 'artifact',
         title: 'workspace.patch',
         project: input.workspaceId,
@@ -235,7 +269,7 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
         const user = owner(scope)
         await Promise.all([
           ...(context.fileIds ?? []).map(id => resource(user, id, 'file')),
-          ...(context.knowledgeBaseIds ?? []).map(id => resource(user, id, 'knowledge')),
+          ...(context.knowledgeBaseIds ?? []).map(id => readyKnowledge(user, id)),
         ])
         return (context.skillIds ?? []).every(id => config().skills.some(skill => skill.id === id))
       }
@@ -259,7 +293,7 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
       const citations: Array<{ id: string, title: string, excerpt: string }> = []
       for (const id of request.context?.knowledgeBaseIds ?? []) {
         signal.throwIfAborted()
-        const base = await resource(user, id, 'knowledge')
+        const base = await readyKnowledge(user, id)
         const retrieved = value(await ai.knowledge.retrieve(query, {
           collection: collection(id),
           topK: 3,
@@ -289,22 +323,26 @@ export function createPolicy(broker: () => import('@h-ai/ai').BuiltinToolBroker 
         return
       const user = owner(scope)
       const draft = text.slice(0, 3500)
+      const source = sameArtifact(createHash('sha256').update(JSON.stringify([user, 'memory', turnId])).digest('hex'))
+      const legacy = sameArtifact(turnId)
+      const proposalId = (await findResource(user, legacy))?.kind === 'memory-proposal' || await memoryDecision(user, legacy)
+        ? legacy
+        : source
       if (context.memory?.write === 'on-success') {
-        const recorded = value(await memory(scope).list({ limit: 40 }))
-        if (!recorded.some(item => item.metadata?.turnId === turnId)) {
-          value(await memory(scope).add({
-            type: 'fact',
-            content: draft,
-            metadata: { turnId },
-          }))
-        }
+        await decideMemory(scope, proposalId, draft, turnId)
         return
       }
+      if (await memoryDecision(user, proposalId))
+        return
       await addResource(user, {
-        id: sameArtifact(turnId),
+        id: proposalId,
         kind: 'memory-proposal',
         title: draft,
       })
+      // 回调和用户决定交错时不能重新展示已处理的建议。
+      const decision = await memoryDecision(user, proposalId)
+      if (decision && decision.state !== 'saving')
+        await removeResource(user, proposalId)
     },
     async resolvePermission(scope, sessionId, tool) {
       const task = await taskBySession(owner(scope), sessionId)
@@ -334,17 +372,117 @@ export async function upload(user: string, file: File) {
   }, new Uint8Array(await file.arrayBuffer()))
 }
 
-export async function knowledgeLists(user: string) {
-  return Promise.all((await listResources(user, 'knowledge')).items.map(async (entry) => {
-    const docs = await ai.knowledge.listDocuments({
-      collection: collection(entry.id),
-      limit: 40,
+/** 旧库无状态字段，按原流程读取，避免重建或清空既有索引。 */
+export async function readyKnowledge(user: string, id: string) {
+  const entry = await resource(user, id, 'knowledge')
+  if (entry.knowledgeState && entry.knowledgeState !== 'ready')
+    throw new WorkspaceError(409, 'busy')
+  return entry
+}
+
+export async function setupKnowledge(user: string, base: { id: string, title: string }) {
+  const attempt = randomUUID()
+  const entry: AgentResource = {
+    kind: 'knowledge',
+    id: base.id,
+    title: base.title,
+    knowledgeState: 'initializing',
+    setupAttempt: attempt,
+  }
+  const current = await addResource(user, entry)
+  if (current.title !== base.title)
+    throw new WorkspaceError(409, 'conflict')
+  if (current.setupAttempt !== attempt) {
+    if (current.knowledgeState === 'ready')
+      return
+    await withResource(user, base.id, async (locked, sql) => {
+      if (locked.kind !== 'knowledge' || locked.setupAttempt !== current.setupAttempt)
+        throw new WorkspaceError(409, 'busy')
+      await writeResource(user, entry, sql)
     })
-    return {
-      ...entry,
-      documents: docs.success
-        ? docs.data
-        : [],
-    }
+  }
+
+  const result = await ai.knowledge.setup({
+    collection: collection(base.id),
+  })
+  await withResource(user, base.id, async (locked, sql) => {
+    if (locked.setupAttempt !== attempt)
+      throw new WorkspaceError(409, 'busy')
+    await writeResource(user, {
+      kind: 'knowledge',
+      id: base.id,
+      title: base.title,
+      knowledgeState: result.success ? 'ready' : 'failed',
+    }, sql)
+  })
+  return value(result)
+}
+
+export async function knowledgeDocuments(user: string, base: string, cursor?: string) {
+  if (!id.safeParse(base).success || (cursor !== undefined && !/^(?:0|[1-9]\d{0,8})$/u.test(cursor)))
+    throw new WorkspaceError(400, 'invalid')
+  await readyKnowledge(user, base)
+  const offset = Number(cursor ?? 0)
+  const limit = 40
+  const docs = value(await ai.knowledge.listDocuments({
+    collection: collection(base),
+    offset,
+    limit: limit + 1,
   }))
+  return {
+    items: docs.slice(0, limit).map(({ documentId, title }) => ({ documentId, title })),
+    nextCursor: docs.length > limit
+      ? String(offset + limit)
+      : undefined,
+  }
+}
+
+/** 历史版本只在自动记忆中保存了 turnId。完整核对分页面，不能依赖最近 N 条。 */
+async function recordedMemory(scope: RunnerScope, proposalId: string, turnId?: string) {
+  let offset = 0
+  const store = memory(scope)
+  for (;;) {
+    const page = value(await store.listPage({ offset, limit: 100 }))
+    if (page.items.some(entry => entry.metadata?.proposalId === proposalId || (turnId && entry.metadata?.turnId === turnId)))
+      return true
+    offset += page.items.length
+    if (!page.items.length || offset >= page.total)
+      return false
+  }
+}
+
+async function decideMemory(scope: RunnerScope, id: string, content?: string, turnId?: string) {
+  const user = owner(scope)
+  const attempt = randomUUID()
+  if (await claimMemory(user, id, attempt, content !== undefined) && content !== undefined) {
+    try {
+      if (!await recordedMemory(scope, id, turnId)) {
+        const result = await memory(scope).add({
+          type: 'fact',
+          content,
+          metadata: turnId
+            ? { turnId, proposalId: id }
+            : { proposalId: id },
+        })
+        if (!result.success && !await recordedMemory(scope, id, turnId))
+          value(result)
+      }
+    }
+    catch (error) {
+      await finishMemory(user, id, attempt, false)
+      throw error
+    }
+    await finishMemory(user, id, attempt, true)
+  }
+}
+
+export async function confirmMemory(scope: RunnerScope, id: string, save: boolean) {
+  const user = owner(scope)
+  const proposal = await findResource(user, id)
+  if (!proposal && await memoryDecision(user, id))
+    return
+  if (proposal?.kind !== 'memory-proposal')
+    return missing()
+  await decideMemory(scope, id, save ? proposal.title : undefined)
+  await removeResource(user, id)
 }

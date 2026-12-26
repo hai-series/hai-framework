@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { chartSnapshotSchema } from './genui.js'
 
 export const id = z.uuid()
+// 回执含两个 64 位标识及最多 128 个 UTF-16 单元的键，预留 JSON 转义和 base64url 开销。
+export const toolReceiptLimit = 2048
 export const mode = z.enum(['auto', 'shared', 'user', 'task'])
 export const profile = z.enum(['read-only', 'workspace', 'full-access'])
 export const decision = z.enum([
@@ -193,7 +195,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('tool-cancel'),
-    id: z.string().min(1).max(512),
+    id: z.string().min(1).max(toolReceiptLimit),
   }),
 ])
 
@@ -334,6 +336,8 @@ export function canAdjustAcpOption(category: string | null | undefined) {
 export interface AgentResource {
   id: string
   kind: 'file' | 'knowledge' | 'artifact' | 'memory-proposal'
+  knowledgeState?: 'initializing' | 'failed' | 'ready'
+  setupAttempt?: string
   title: string
   detail?: string
   project?: string

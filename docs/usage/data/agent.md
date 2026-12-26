@@ -12,13 +12,14 @@
 
 ## 数据库
 
-应用启动时在 RelDB 创建以下 5 张表。开发默认使用 SQLite，生产使用共享 PostgreSQL 或 MySQL。即使关闭产物入口，版本表也会随应用初始化。字段表中的初始值由应用写入。数据库本身只对可空字段使用隐式 `NULL`。
+应用启动时在 RelDB 创建以下 6 张表。开发默认使用 SQLite，生产使用共享 PostgreSQL 或 MySQL。即使关闭产物入口，版本表也会随应用初始化。字段表中的初始值由应用写入。数据库本身只对可空字段使用隐式 `NULL`。
 
 | 表 | 记录 |
 | --- | --- |
 | `hai_agent_tasks` | 任务标题、执行设置及当前受管会话关联。 |
 | `hai_agent_turns` | 用户消息、提交状态、执行回执、最终回复和事件摘要。 |
 | `hai_agent_resources` | 附件、知识库、产物和待确认的记忆建议。 |
+| `hai_agent_memory_decisions` | 按所属主体和来源记录保存或舍弃决定，避免重放时重复写入。 |
 | `hai_agent_resource_versions` | 工作台产物不可变版本的元数据、对象键及校验和。 |
 | `hai_agent_preferences` | 当前账号的默认 Agent、模式、语音和记忆选择。 |
 
@@ -58,6 +59,18 @@
 | `data` | JSON | 否 | `id/kind/title`，按类型保存大小、MIME 类型、当前版本、项目、Git revision 或改动文件等附加字段。 | `{"kind":"artifact","title":"workspace.patch","project":"release"}`（节选） |
 
 索引为 `(owner, kind, created_at)`。文件资源、知识库和产物列表每页最多 100 条，游标是末条记录的时间与 ID。记忆建议确认或舍弃后删除建议记录。知识库删除时清理对应的 Knowledge 集合并删除资源记录。
+
+### `hai_agent_memory_decisions`
+
+| 字段 | 类型 | 可空 | 初始值与用途 | 示例 |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT 主键 | 否 | 建议编号或由所属主体和轮次派生的编号。 | `33333333-3333-4333-8333-333333333333` |
+| `owner` | TEXT | 否 | 所属主体。 | `df28…` |
+| `state` | TEXT | 否 | 首次决定为 `saving` 或 `discarded`。成功保存后为 `saved`。 | `saved` |
+| `attempt` | TEXT | 否 | 本次处理的 UUID。 | `11111111-1111-4111-8111-111111111111` |
+| `started_at` | BIGINT | 否 | 数据库记录的开始时间，单位为 Unix 毫秒。 | `1796000000000` |
+
+保存失败时释放本次占用。中断超过 15 分钟后，重试会先按来源核对已有记忆。已处理的来源保留，删除记忆后重放不会自动恢复它。
 
 ### `hai_agent_resource_versions`
 

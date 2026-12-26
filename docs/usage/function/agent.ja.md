@@ -113,13 +113,15 @@ Hai Agent は、サインインしたユーザーがタスクを作り、管理�
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `GET /api/workspace?pane=…` | リソースまたはルールの取得 | `pane=knowledge/memory/files/artifacts/permissions`。添付と成果物は `cursor`、記憶は `query` を使用できます。 | リソースのページ、ナレッジと文書、記憶、またはルール。 | `GET /api/workspace?pane=artifacts` |
+| `GET /api/workspace?pane=…` | リソースまたはルールの取得 | `pane=knowledge/documents/memory/files/artifacts/permissions`。添付、成果物、ナレッジベースと文書は `cursor`、記憶は `query` を使用できます。 | リソースのページ、ナレッジと文書、記憶、またはルール。 | `GET /api/workspace?pane=artifacts` |
 | `POST /api/workspace`、multipart `file` | 非公開の添付をアップロード | 空でないファイル、最大 8 MiB、名前は最大 128 文字。 | リソース ID とメタデータ。無効なファイルは `file-type`。 | 入力欄からファイルを選びます。 |
 | `POST /api/workspace`、`knowledge-add/index/remove/delete` | 作成、取り込み、文書削除、ナレッジ削除 | コレクションのリソース UUID `id`。作成は `title` 1～120 文字。取り込みは UUID `document`、`title` 1～160 文字、`text` 最大 400,000 文字または添付 `file`。文書削除は `document`。 | リソースの所有者を確認し、Knowledge の結果を返します。 | `{type:'knowledge-remove',id:baseId,document:docId}` |
 | `GET /api/workspace?download=…`、`?preview=…` と `POST` `publish` | プロジェクトのパッチを取得、確認、公開 | リソース UUID。公開にはプロジェクト権限と登録済みリモートが必要です。 | ファイル、`title/patch/files/project/partial`、またはタスクブランチ情報。 | 成果物で `workspace.patch` を開き、差分を確認して公開します。 |
 | `POST /api/workspace`、`artifact-create/save/rewrite` | 成果物作成、版の保存、書き換え案 | 作成は `title`（1～160 文字）、`kind=markdown/html/table/chart`、任意のリソース UUID `id`。いずれも `content` を使用し、編集可能な本文は最大 1 MiB。保存と書き換えは `id` と整数の `baseVersion`（1～999,999）。書き換えは `selectedText`（1～64,000 文字）と `instruction`（1～4,000 文字）も指定します。 | 文書、`{status:'saved',document}`、または確認用の `{content}`。競合時は下書きを保持できます。 | `{type:'artifact-save',id:artifactId,baseVersion:1,content:'# Release'}` |
 | `GET/HEAD /api/workspace?artifact=…`、`?artifactHistory=…`、`?media=…` | 成果物本文、版の履歴、メディア参照 | リソース UUID。`artifact/media` は任意の `version`、省略時は最新版。メディアは `attachment=1` と Range に対応。 | 権限のある文書、履歴、ファイルストリーム。 | `GET /api/workspace?artifact=<UUID>&version=2` |
-| `GET /api/workspace?catalog=1`、`?toolRun=…`、`?toolKey=…` と `POST` `tool-run/tool-cancel` | 手動ツールの一覧、実行、停止 | カタログの `name`（最大 64 文字）、引数オブジェクト `input`、呼び出し元で生成する `idempotencyKey`（1～128 文字）、任意のタスク UUID `task`。`toolRun` と停止には受領 ID（最大 512 文字）を使用します。失われた応答を照合するには元のキーを `toolKey` で渡します。 | カタログ、ジョブ状態、成果物参照、またはエラー。 | ツール画面で選択、入力、実行し、成果物を開きます。 |
+| `GET /api/workspace?catalog=1`、`?toolRun=…`、`?toolKey=…` と `POST` `tool-run/tool-cancel` | 手動ツールの一覧、実行、停止 | カタログの `name`（最大 64 文字）、引数オブジェクト `input`、呼び出し元で生成する `idempotencyKey`（1～128 文字）、任意のタスク UUID `task`。`toolRun` と停止には受領 ID（最大 2048 文字）を使用します。失われた応答を照合するには元のキーを `toolKey` で渡します。 | カタログ、ジョブ状態、成果物参照、またはエラー。 | ツール画面で選択、入力、実行し、成果物を開きます。 |
+
+`pane=knowledge` で最大 100 件のナレッジベースを取得し、選択後に `pane=documents&query=<ベース UUID>` で文書を最大 40 件取得します。一覧ごとに `nextCursor` を `cursor` として渡します。`knowledgeState` は `initializing`、`ready`、`failed` のいずれかです。状態がない既存のベースも読み取れます。初期化に失敗した場合は同じ ID で `knowledge-add` を再試行できます。文書の読み込みも個別に再試行できます。
 
 #### 利用例：成果物を確認して保存する
 

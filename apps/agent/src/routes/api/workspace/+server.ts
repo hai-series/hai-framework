@@ -12,7 +12,7 @@ import { forwardWorkspace } from '#lib/server/runner-api.js'
 import { toolHost } from '#lib/server/tool-host.js'
 import { workspaceCursor, workspaceStream } from '#lib/server/workspace-stream.js'
 import { action, library, view } from '#lib/server/workspace.js'
-import { actionSchema, id } from '#lib/workspace.js'
+import { actionSchema, id, toolReceiptLimit } from '#lib/workspace.js'
 
 const pageQuery = z.object({
   task: id.optional(),
@@ -24,11 +24,12 @@ const pageQuery = z.object({
   version: z.coerce.number().int().positive().max(999_999).optional(),
   attachment: z.literal('1').optional(),
   catalog: z.literal('1').optional(),
-  toolRun: z.string().min(1).max(512).optional(),
+  toolRun: z.string().min(1).max(toolReceiptLimit).optional(),
   toolKey: z.string().min(1).max(200).optional(),
   pane: z.enum([
     'tasks',
     'knowledge',
+    'documents',
     'memory',
     'files',
     'artifacts',

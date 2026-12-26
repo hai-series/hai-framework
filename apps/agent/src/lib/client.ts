@@ -22,9 +22,7 @@ export interface TaskView {
   events: { sequence: number, data: WorkspaceEntry, createdAt: number }[]
 }
 
-export interface KnowledgeView extends AgentResource {
-  documents: { documentId: string, title?: string }[]
-}
+export interface KnowledgeDocument { documentId: string, title?: string }
 
 export interface MemoryView {
   entries: { id: string, content: string }[]
@@ -95,7 +93,7 @@ export function readTaskPage(query: string, archived: boolean, cursor?: string, 
   }, signal)
 }
 
-export function readResourcePage(pane: 'files' | 'artifacts', cursor?: string, signal?: AbortSignal) {
+export function readResourcePage(pane: 'files' | 'artifacts' | 'knowledge', cursor?: string, signal?: AbortSignal) {
   return read<WorkspacePage<AgentResource>>({
     pane,
     ...(cursor

@@ -2,7 +2,7 @@
 
   import type { WorkspaceLeaveGuard } from '@h-ai/ui'
   import type { AcpElicitationResponse } from '@h-ai/ui/acp'
-  import type { HomeView, KnowledgeView, TaskView } from '#lib/client.js'
+  import type { HomeView, TaskView } from '#lib/client.js'
   import type { AgentResource, AgentTask, AgentTurn, WorkspaceAction, WorkspaceEntry } from '#lib/workspace.js'
   import type { PageProps } from './$types'
   import { enhance } from '$app/forms'
@@ -14,7 +14,7 @@
 
   import { onDestroy, onMount } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { AgentClientError, mergePageItems, observeTask, read, readTaskPage, record, send, speak, transcribe, upload } from '#lib/client.js'
+  import { AgentClientError, mergePageItems, observeTask, read, readResourcePage, readTaskPage, record, send, speak, transcribe, upload } from '#lib/client.js'
   import AgentWorkbench from '#lib/components/AgentWorkbench.svelte'
   import InlineChart from '#lib/components/InlineChart.svelte'
   import Library from '#lib/components/Library.svelte'
@@ -121,7 +121,10 @@
   let entries = $state<WorkspaceEntry[]>([])
   let streamedText = $state('')
   let attachments = $state<AgentResource[]>([])
-  let knowledge = $state<KnowledgeView[]>([])
+  let knowledge = $state<AgentResource[]>([])
+  let knowledgeCursor = $state<string>()
+  let knowledgeLoading = $state(false)
+  let knowledgeError = $state(false)
   let chosenKnowledge = $state<string[]>([])
   let chosenSkills = $state<string[]>([])
   let useMemory = $state(false)
@@ -637,11 +640,24 @@
     catch (error) { problem(error) }
   }
 
-  async function showKnowledge() {
+  async function showKnowledge(cursor?: string) {
+    if (knowledgeLoading)
+      return
+    knowledgeLoading = true
+    knowledgeError = false
     try {
-      knowledge = await read<KnowledgeView[]>({ pane: 'knowledge' })
+      const page = await readResourcePage('knowledge', cursor)
+      knowledge = (cursor
+        ? mergePageItems(knowledge, page.items)
+        : page.items)
+        .filter(item => !item.knowledgeState || item.knowledgeState === 'ready')
+      knowledgeCursor = page.nextCursor
     }
-    catch (error) { problem(error) }
+    catch (error) {
+      knowledgeError = true
+      problem(error)
+    }
+    finally { knowledgeLoading = false }
   }
 
   async function attach(event: Event) {
@@ -1115,13 +1131,21 @@
                           <button type='button' class='btn btn-ghost btn-square btn-sm' aria-label={m.audio_file()} title={m.audio_file()} onclick={() => audioInput?.click()}><span class='icon-[tabler--wave-sine] agent-icon'></span></button>
                         {/if}
                         <details class='dropdown dropdown-top'>
-                          <summary class='btn btn-ghost btn-sm' onclick={showKnowledge}><span class='icon-[tabler--books] agent-icon'></span>{m.choose_knowledge()}{chosenKnowledge.length
+                          <summary class='btn btn-ghost btn-sm' onclick={() => showKnowledge()}><span class='icon-[tabler--books] agent-icon'></span>{m.choose_knowledge()}{chosenKnowledge.length
                             ? ` · ${chosenKnowledge.length}`
                             : ''}</summary>
                           <div class='dropdown-content z-30 mb-2 max-h-52 w-56 overflow-auto rounded-lg border agent-divider bg-base-100 p-2 shadow'>
                             {#each knowledge as base (base.id)}
                               <label class='flex gap-2 p-1 text-sm'><input type='checkbox' class='checkbox checkbox-sm' bind:group={chosenKnowledge} value={base.id} />{base.title}</label>
-                            {:else}<p class='agent-muted p-2 text-xs'>{m.empty_list()}</p>{/each}
+                            {/each}
+                            {#if knowledgeLoading}<span role='status'>{m.loading()}</span>
+                            {:else if knowledgeCursor || knowledgeError}
+                              <button type='button' class='btn btn-ghost btn-xs' onclick={() => showKnowledge(knowledgeCursor)}>{knowledgeError
+                                ? m.retry()
+                                : m.load_more()}</button>
+                            {:else if !knowledge.length}
+                              <p class='agent-muted p-2 text-xs'>{m.empty_list()}</p>
+                            {/if}
                           </div>
                         </details>
                         {#if home.skills.length}

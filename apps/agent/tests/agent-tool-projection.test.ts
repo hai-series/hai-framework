@@ -16,7 +16,8 @@ import { toolHost } from '#lib/server/tool-host.js'
 const scope = { tenantId: 'agent', userId: 'alice' }
 const receipt = {
   id: 'a'.repeat(64),
-  key: 'projection-test',
+  key: '测'.repeat(128),
+  revision: 'b'.repeat(64),
 }
 const opaqueReceipt = Buffer.from(JSON.stringify(receipt)).toString('base64url')
 let directory: string
@@ -137,4 +138,12 @@ it.each([
   }
   vi.spyOn(artifactStore, 'describe').mockRejectedValueOnce(failure)
   await expect(inspect(output)).rejects.toBe(failure)
+})
+
+it('拒绝恢复或取消没有执行标识的旧回执', async () => {
+  const legacy = Buffer.from(JSON.stringify({ id: receipt.id, key: receipt.key })).toString('base64url')
+  const cancel = vi.spyOn(toolHost.service(), 'cancel')
+  await expect(toolHost.inspect(scope, legacy)).rejects.toMatchObject({ status: 400 })
+  await expect(toolHost.cancel(scope, legacy)).rejects.toMatchObject({ status: 400 })
+  expect(cancel).not.toHaveBeenCalled()
 })

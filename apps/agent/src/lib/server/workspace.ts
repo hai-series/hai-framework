@@ -13,8 +13,8 @@ import { chartSnapshotSchema, chartTool, responseMessages } from '#lib/genui.js'
 import { settingsSchema, workspaceEventSchema } from '#lib/workspace.js'
 import { artifactStore } from './artifacts.js'
 import { config } from './config.js'
-import { activeTurn, addResource, findTask, getPrefs, insertTask, listResources, listTurns, missing, owner, pendingTurns, publicTurn, removeResource, reserveTurn, resource, turnById, value, withTask, WorkspaceError, workspaceTime, writePrefs, writeTask, writeTurn } from './data.js'
-import { collection, knowledgeLists, memory, projects, readFile, readText } from './resources.js'
+import { activeTurn, findTask, getPrefs, insertTask, listResources, listTurns, missing, owner, pendingTurns, publicTurn, removeResource, reserveTurn, resource, turnById, value, withTask, WorkspaceError, workspaceTime, writePrefs, writeTask, writeTurn } from './data.js'
+import { collection, confirmMemory, knowledgeDocuments, memory, projects, readFile, readText, readyKnowledge, setupKnowledge } from './resources.js'
 import { toolHost } from './tool-host.js'
 
 const aiConfig = (): AIConfig => AIConfigSchema.parse(core.config.get('ai'))
@@ -342,7 +342,9 @@ export async function view(scope: RunnerScope, task?: string, after = 0, offset 
 export async function library(scope: RunnerScope, pane: string, query: string, cursor?: string) {
   const user = owner(scope)
   if (pane === 'knowledge')
-    return knowledgeLists(user)
+    return listResources(user, 'knowledge', cursor)
+  if (pane === 'documents')
+    return knowledgeDocuments(user, query, cursor)
   if (pane === 'files' || pane === 'artifacts') {
     return listResources(user, pane === 'files'
       ? 'file'
@@ -628,20 +630,10 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
     case 'memory-add': return value(await memory(scope).add({ type: 'fact', content: input.text }))
     case 'memory-edit': return value(await memory(scope).update(input.id, { content: input.text }))
     case 'memory-remove': return value(await memory(scope).remove(input.id))
-    case 'memory-confirm': {
-      const proposal = await resource(user, input.id, 'memory-proposal')
-      if (input.save)
-        value(await memory(scope).add({ type: 'fact', content: proposal.title }))
-      await removeResource(user, proposal.id)
-      return undefined
-    }
-    case 'knowledge-add':
-      await addResource(user, { kind: 'knowledge', id: input.id, title: input.title })
-      return value(await ai.knowledge.setup({
-        collection: collection(input.id),
-      }))
+    case 'memory-confirm': return confirmMemory(scope, input.id, input.save)
+    case 'knowledge-add': return setupKnowledge(user, input)
     case 'knowledge-index': {
-      await resource(user, input.id, 'knowledge')
+      await readyKnowledge(user, input.id)
       const content = input.file
         ? (await readText(user, input.file, 400_000)).text
         : input.text
@@ -659,7 +651,7 @@ export async function action(scope: RunnerScope, input: z.output<typeof actionSc
       }))
     }
     case 'knowledge-remove':
-      await resource(user, input.id, 'knowledge')
+      await readyKnowledge(user, input.id)
       return value(await ai.knowledge.removeDocument(input.document, {
         collection: collection(input.id),
       }))

@@ -34,6 +34,7 @@ const kinds = z.enum([
 const receiptSchema = z.strictObject({
   id: z.string().regex(/^[a-f\d]{64}$/iu),
   key: z.string().min(1).max(200),
+  revision: z.string().regex(/^[a-f\d]{64}$/u),
 })
 const referenceSchema = z.object({
   id: z.uuid(),
