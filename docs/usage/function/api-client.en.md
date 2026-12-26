@@ -174,9 +174,9 @@ Only the client created in this example is affected. A separate request can use 
 | --- | --- | --- | --- | --- |
 | `apiClient.tokenStorage.httpOnlyCookie()` | Create browser-oriented storage. | No arguments. This adapter is selected when `auth.storage` is omitted. | `TokenStorage`. Fetch includes the server-managed cookie. | `apiClient.tokenStorage.httpOnlyCookie()` |
 | `apiClient.tokenStorage.memory()` | Create independent in-memory storage. | No arguments. Both token values start empty. | `TokenStorage`. Values are held by that instance only. | `apiClient.tokenStorage.memory()` |
-| `apiClient.auth.setTokens(tokens)` | Commit credentials issued by the server. | Required `TokenPair`. `expiresIn` uses seconds. `refreshToken` is optional for cookie mode. | `Promise<void>`. Storage failure rejects. | `await apiClient.auth.setTokens(result.data.tokens)` |
+| `apiClient.auth.setTokens(tokens)` | Commit credentials issued by the server. | Required `TokenPair`. `expiresIn` uses seconds. `refreshToken` is optional for cookie mode. | `Promise<void>`. Storage failure rejects. A failed write triggers cleanup. Requests never use a partially stored pair. | `await apiClient.auth.setTokens(result.data.tokens)` |
 | `apiClient.auth.clear()` | Clear local credentials and invalidate old refresh work. | No arguments. | `Promise<void>`. Storage failure rejects. Server logout remains a separate call. | `await apiClient.auth.clear()` |
-| `apiClient.auth.onTokenRefreshed(callback)` | Subscribe to completed refresh writes. | Required synchronous `callback(tokens)`. | Unsubscribe function. Without `auth` the returned function is a no-op. | `apiClient.auth.onTokenRefreshed(tokens => updateLifetime(tokens.expiresIn))` |
+| `apiClient.auth.onTokenRefreshed(callback)` | Subscribe to completed refresh writes. | Required synchronous `callback(tokens)`. | Unsubscribe function. Without `auth` the returned function is a no-op. Notification uses a snapshot. Unsubscribing does not skip other listeners and a thrown listener does not interrupt request retries. | `apiClient.auth.onTokenRefreshed(tokens => updateLifetime(tokens.expiresIn))` |
 
 <a id="storage-modes"></a>
 ##### Choose where the two tokens live
@@ -1427,7 +1427,7 @@ export async function readPolicyStatus(client: ApiClient<{ iam: typeof apiContra
 
 `apiClient.sse(url, options)` is a standalone async iterator. Pass explicit headers and signal for trusted endpoints. It neither supplies session tokens nor refreshes them. Redirects are disabled. Save id as cursor. Last-Event-ID is the default. Use cursorParam for a query parameter, keeping credentials out of the URL. Data is text.
 
-A 45-second gap without a frame or comment, network loss, EOF and 5xx trigger up to three retries in total with jittered exponential backoff from 500 ms up to 30 s. Abort, break and 204 end normally. A 4xx including 410, invalid content, oversized frames or exhausted retries throw an error with code and optional status. Reload the snapshot for 410. Configure heartbeatTimeoutMs, maxRetries, retryDelayMs and maxFrameBytes (default 256 KiB). Existing typed streams are unchanged.
+A 45-second gap without a frame or comment, network loss, EOF and 5xx trigger up to three retries in total with jittered exponential backoff from 500 ms up to 30 s. Abort, break and 204 end normally. A 4xx including 410, invalid content, oversized frames or exhausted retries throw an error with code and optional status. Reload the snapshot for 410. Configure heartbeatTimeoutMs, maxRetries, retryDelayMs and maxFrameBytes (default 256 KiB). Existing typed streams are unchanged. Timeout and iterator cancellation stop waiting even if a custom fetch ignores cancellation. Late response bodies are released.
 
 ```ts
 import { apiClient } from '@h-ai/api-client'

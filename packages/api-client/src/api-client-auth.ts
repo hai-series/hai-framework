@@ -181,6 +181,7 @@ export function createTokenManager(
   let generation = 0
   let disposed = false
   let sessionInvalid = false
+  let storageBlocked = false
   let committedGeneration: number | undefined
   let storageMutation: Promise<void> = Promise.resolve()
 
@@ -200,6 +201,50 @@ export function createTokenManager(
     const pending = storageMutation.then(operation)
     storageMutation = pending.then(() => {}, () => {})
     return pending
+  }
+
+  // 同一个队列内完成整对写入和失败清理，不能清掉下一次登录已经保存的身份。
+  async function persistTokens(version: number, tokens: TokenPair, replace: boolean): Promise<boolean> {
+    return mutateStorage(async () => {
+      if (version !== generation)
+        return false
+      storageBlocked = true
+      try {
+        if (replace)
+          await storage.clear()
+        if (version === generation)
+          await storage.setAccessToken(tokens.accessToken)
+        if (tokens.refreshToken && version === generation)
+          await storage.setRefreshToken(tokens.refreshToken)
+        if (version !== generation) {
+          await storage.clear()
+          return false
+        }
+        storageBlocked = false
+        if (replace)
+          committedGeneration = version
+        return true
+      }
+      catch (cause) {
+        try {
+          await storage.clear()
+        }
+        catch (cleanup) {
+          logger.warn('Credential cleanup failed', {
+            causeName: cleanup instanceof Error
+              ? cleanup.name
+              : undefined,
+          })
+        }
+        if (version === generation) {
+          committedGeneration = undefined
+          sessionInvalid = true
+          if (!replace)
+            onRefreshFailed?.()
+        }
+        throw cause
+      }
+    })
   }
 
   /**
@@ -236,10 +281,15 @@ export function createTokenManager(
     await mutateStorage(async () => {
       if (refreshGeneration !== generation)
         return
-      await storage.clear()
-      if (refreshGeneration === generation) {
-        sessionInvalid = true
-        onRefreshFailed?.()
+      storageBlocked = true
+      try {
+        await storage.clear()
+      }
+      finally {
+        if (refreshGeneration === generation) {
+          sessionInvalid = true
+          onRefreshFailed?.()
+        }
       }
     })
   }
@@ -293,7 +343,7 @@ export function createTokenManager(
   async function doRefresh(refreshGeneration: number, controller: AbortController): Promise<TokenPair | null> {
     // 登录/退出可能正在异步落盘，刷新只能读取其完成后的凭据。
     await storageMutation
-    if (refreshGeneration !== generation)
+    if (refreshGeneration !== generation || storageBlocked)
       return null
     const refreshToken = await storage.getRefreshToken()
     if (refreshGeneration !== generation)
@@ -374,23 +424,22 @@ export function createTokenManager(
         expiresIn: parsed.data.expiresIn ?? 3600,
         tokenType: 'Bearer',
       }
-      const committed = await mutateStorage(async () => {
-        if (refreshGeneration !== generation)
-          return false
-        await storage.setAccessToken(tokens.accessToken)
-        if (refreshGeneration !== generation)
-          return false
-        await storage.setRefreshToken(refreshTokenForStorage)
-        return refreshGeneration === generation
-      })
+      const committed = await persistTokens(refreshGeneration, tokens, false)
       if (!committed || refreshGeneration !== generation)
         return null
       sessionInvalid = false
       logger.debug('Token refreshed successfully')
-      for (const cb of callbacks) {
+      for (const cb of [...callbacks]) {
         if (refreshGeneration !== generation)
           return null
-        cb(tokens)
+        try {
+          const result: unknown = cb(tokens)
+          if (result instanceof Promise)
+            void result.catch(() => logger.warn('Token refresh listener rejected'))
+        }
+        catch {
+          logger.warn('Token refresh listener failed')
+        }
       }
       return refreshGeneration === generation
         ? tokens
@@ -399,6 +448,10 @@ export function createTokenManager(
     catch (error) {
       if (refreshGeneration !== generation)
         return null
+      if (storageBlocked) {
+        logger.warn('Token storage unavailable after refresh')
+        return null
+      }
       // 网络或 fetch 本身抛异常（超时、断网、CORS）视为可重试的暂时性错误，
       // 不清除 Token，仅记录日志。调用方可在下次请求时重试。
       logger.warn('Token refresh failed (transient)', {
@@ -430,8 +483,10 @@ export function createTokenManager(
       await storageMutation
       if (disposed || generation !== expectedGeneration)
         return undefined
+      if (storageBlocked)
+        return null
       const token = await storage.getAccessToken()
-      return !disposed && generation === expectedGeneration
+      return !disposed && !storageBlocked && generation === expectedGeneration
         ? token
         : undefined
     },
@@ -442,24 +497,7 @@ export function createTokenManager(
       const previousController = invalidateRefresh()
       sessionInvalid = false
       const mutationGeneration = generation
-      const pending = mutateStorage(async () => {
-        if (mutationGeneration !== generation)
-          return false
-        // 替换完整凭据：新账号未提供 refresh token 时不能继续使用旧账号的值。
-        await storage.clear()
-        if (mutationGeneration !== generation)
-          return false
-        await storage.setAccessToken(tokens.accessToken)
-        if (tokens.refreshToken && mutationGeneration === generation)
-          await storage.setRefreshToken(tokens.refreshToken)
-        if (mutationGeneration !== generation) {
-          // 本次写入中途作废时，先清除半对凭据，再让队列提交较新的身份。
-          await storage.clear()
-          return false
-        }
-        committedGeneration = mutationGeneration
-        return true
-      })
+      const pending = persistTokens(mutationGeneration, tokens, true)
       // 先排好新身份写入，再触发 abort 事件；可重入的监听器只能读取新操作后的存储。
       previousController?.abort()
       return await pending && mutationGeneration === generation
@@ -467,7 +505,11 @@ export function createTokenManager(
     async clear() {
       const previousController = invalidateRefresh()
       sessionInvalid = false
-      const pending = mutateStorage(() => storage.clear())
+      const pending = mutateStorage(async () => {
+        storageBlocked = true
+        await storage.clear()
+        storageBlocked = false
+      })
       previousController?.abort()
       await pending
     },

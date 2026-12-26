@@ -171,3 +171,33 @@ describe('apiClient.sse', () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 })
+
+it.each(['timeout', 'return'])('忽略信号的请求也应及时完成 %s 并释放迟到的响应', async (mode) => {
+  vi.useFakeTimers()
+  const pending = Promise.withResolvers<Response>()
+  const cancel = vi.fn()
+  const stream = apiClient.sse(url, {
+    fetch: () => pending.promise,
+    maxRetries: 0,
+    heartbeatTimeoutMs: 15,
+  })
+  const result = vi.fn()
+  const reading = stream.next().then(item => result(item.done), (error: Error) => result(error))
+  await vi.advanceTimersByTimeAsync(1)
+  const stopped = mode === 'return'
+    ? stream.return?.()
+    : undefined
+  await vi.advanceTimersByTimeAsync(30)
+  const calls = result.mock.calls.slice()
+  pending.resolve(new Response(new ReadableStream({ cancel })))
+  await Promise.allSettled([reading, stopped])
+  await vi.advanceTimersByTimeAsync(0)
+  expect(calls).toEqual([
+    [
+      mode === 'return'
+        ? true
+        : expect.objectContaining({ code: 'timeout' }),
+    ],
+  ])
+  expect(cancel).toHaveBeenCalledOnce()
+})

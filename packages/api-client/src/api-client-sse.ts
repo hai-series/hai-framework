@@ -1,4 +1,5 @@
 import { apiClientM } from './api-client-i18n.js'
+import { waitForRequest } from './api-client-request.js'
 
 /**
  * 独立 SSE 连接。认证头由调用方提供，不读取默认客户端的登录状态。
@@ -192,11 +193,19 @@ async function* stream(input: string | URL, options: SseOptions, stopped: AbortS
     let failure = new StreamFailure('disconnected')
     try {
       heartbeat()
-      const response = await (options.fetch ?? globalThis.fetch)(url.href, {
-        headers: new Headers(headers),
-        signal,
-        cache: 'no-store',
-        redirect: 'error',
+      const response = await waitForRequest(signal, async () => {
+        const incoming = await (options.fetch ?? globalThis.fetch)(url.href, {
+          headers: new Headers(headers),
+          signal,
+          cache: 'no-store',
+          redirect: 'error',
+        })
+        // 非标准适配器可能在超时或退出后才交回响应。
+        if (signal.aborted) {
+          void incoming.body?.cancel(signal.reason).catch(() => {})
+          signal.throwIfAborted()
+        }
+        return incoming
       })
       reader = response.body?.getReader()
       if (response.status === 204)

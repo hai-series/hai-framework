@@ -185,9 +185,9 @@ export async function checkApiAddress(baseUrl: string) {
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |
 | --- | --- | --- | --- | --- |
-| `apiClient.auth.setTokens(tokens)` | 信頼できる認証結果を保存 | 認証応答の `TokenPair` | `Promise<void>`。認証未設定なら何もしない。書き込み失敗は拒否 | `await apiClient.auth.setTokens(login.data.tokens)` |
+| `apiClient.auth.setTokens(tokens)` | 信頼できる認証結果を保存 | 認証応答の `TokenPair` | `Promise<void>`。認証未設定なら何もしない。書き込み失敗は拒否 保存に失敗した場合は削除を試み、不完全な認証情報をリクエストに使用しません。 | `await apiClient.auth.setTokens(login.data.tokens)` |
 | `apiClient.auth.clear()` | ローカルの資格情報を消去し、旧世代の更新を無効化 | 引数なし | `Promise<void>`。認証未設定なら何もしない。保存先の消去失敗は拒否 | `await apiClient.auth.clear()` |
-| `apiClient.auth.onTokenRefreshed(callback)` | 書き込み完了後の更新を購読 | `TokenPair` を受け取る同期関数 | 購読解除関数。認証を有効にしていなければ空の処理 | `const stop = apiClient.auth.onTokenRefreshed(updateExpiry)` |
+| `apiClient.auth.onTokenRefreshed(callback)` | 書き込み完了後の更新を購読 | `TokenPair` を受け取る同期関数 | 購読解除関数。認証を有効にしていなければ空の処理 通知開始時の購読者に順に通知します。購読解除や例外は他の購読者と再試行に影響しません。 | `const stop = apiClient.auth.onTokenRefreshed(updateExpiry)` |
 | `apiClient.tokenStorage.httpOnlyCookie()` | ブラウザー向けアダプター | 引数なし。認証を有効にした場合の既定 | `TokenStorage`。アクセストークンはインスタンスのメモリーに保存 | `const storage = apiClient.tokenStorage.httpOnlyCookie()` |
 | `apiClient.tokenStorage.memory()` | 独立したメモリーアダプター | 引数なし | `TokenStorage`。アダプターの存続中、両トークンを保存 | `const storage = apiClient.tokenStorage.memory()` |
 
@@ -1461,7 +1461,7 @@ export async function readProfile(client: ApiClient<{ iam: typeof apiContract.ia
 
 `apiClient.sse(url, options)` は独立した非同期イテレーターです。信頼できる接続先に headers と signal を渡します。認証の自動付与、更新、リダイレクトは行いません。id を cursor に保存し、既定の Last-Event-ID または cursorParam のクエリ名で再開します。URL に認証情報を含めないでください。data は文字列です。
 
-フレームまたはコメントが 45 秒間届かない場合、切断、EOF、5xx では最大 3 回再接続します。間隔は 500 ms から最大 30 秒の指数バックオフでランダムに分散します。中止、break、204 は正常終了です。410 を含む 4xx、形式違反、上限超過、再試行終了は例外で code と status を確認できます。410 はスナップショットを再取得します。heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes（既定 256 KiB）を指定できます。既存の契約ストリームは変更ありません。
+フレームまたはコメントが 45 秒間届かない場合、切断、EOF、5xx では最大 3 回再接続します。間隔は 500 ms から最大 30 秒の指数バックオフでランダムに分散します。中止、break、204 は正常終了です。410 を含む 4xx、形式違反、上限超過、再試行終了は例外で code と status を確認できます。410 はスナップショットを再取得します。heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes（既定 256 KiB）を指定できます。既存の契約ストリームは変更ありません。 独自の fetch が中止を無視しても、タイムアウト時や反復終了時に待機をやめ、遅れて届いた応答の本文を解放します。
 
 ```ts
 import { apiClient } from '@h-ai/api-client'

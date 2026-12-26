@@ -169,9 +169,9 @@ export function stopAccountApi() {
 | --- | --- | --- | --- | --- |
 | `apiClient.tokenStorage.httpOnlyCookie()` | 创建访问令牌内存、刷新 Cookie 模式的适配器 | 无参数。启用 `auth` 时的默认适配器。 | `TokenStorage`。 | `auth: { storage: apiClient.tokenStorage.httpOnlyCookie() }` |
 | `apiClient.tokenStorage.memory()` | 创建两种令牌都放在内存的独立适配器 | 无参数，新对象为空。 | `TokenStorage`。 | `auth: { storage: apiClient.tokenStorage.memory() }` |
-| `apiClient.auth.setTokens(tokens)` | 保存服务端颁发的整组凭据 | 传登录等成功响应的 `data.tokens`。用 `actions.login(form)` 时，动作已完成这一步。 | `Promise<void>`，存储失败时拒绝。 | `await apiClient.auth.setTokens(tokens)` |
+| `apiClient.auth.setTokens(tokens)` | 保存服务端颁发的整组凭据 | 传登录等成功响应的 `data.tokens`。用 `actions.login(form)` 时，动作已完成这一步。 | `Promise<void>`，存储失败时拒绝。 写入失败时会尝试清理，本次未完整保存的凭据不会用于请求。 | `await apiClient.auth.setTokens(tokens)` |
 | `apiClient.auth.clear()` | 退出或换账号时清理本地凭据 | 无参数。 | `Promise<void>`。Cookie 模式在这一步只清访问令牌的内存。 | `await apiClient.auth.clear()` |
-| `apiClient.auth.onTokenRefreshed(callback)` | 在自动刷新成功后更新页面状态 | 接收 `TokenPair` 的同步回调。 | 取消订阅函数。 | `const stop = apiClient.auth.onTokenRefreshed(({ expiresIn }) => updateExpiry(expiresIn))` |
+| `apiClient.auth.onTokenRefreshed(callback)` | 在自动刷新成功后更新页面状态 | 接收 `TokenPair` 的同步回调。 | 取消订阅函数。 回调按通知开始时的快照执行。自行退订不影响其他订阅者，单个回调异常不影响原请求重试。 | `const stop = apiClient.auth.onTokenRefreshed(({ expiresIn }) => updateExpiry(expiresIn))` |
 
 #### 凭据更新、退出与关闭
 
@@ -1366,7 +1366,7 @@ export async function loadProfileForDisplay() {
 
 `apiClient.sse(url, options)` 可独立使用，返回异步迭代器。认证和取消由调用方通过 headers 和 signal 提供，不自动读登录状态、刷新令牌或跟随重定向。只连接可信地址。按事件的 id 保存进度，用 cursor 恢复。默认发送 Last-Event-ID，cursorParam 指定查询参数名，勿把凭据放进游标。data 始终为文本。
 
-默认 45 秒无完整帧或注释心跳会断开重试。网络中断、提前结束和 5xx 默认最多额外尝试 3 次，从 500 毫秒开始指数退避并加随机抖动，最长 30 秒。204、取消或退出循环正常结束。4xx（包括 410）、格式错误、单帧超限或耗尽次数会抛错。可检查 code 和 HTTP status。410 时先重新读取快照。用 heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes 调整，单帧上限默认 256 KiB。原有契约流调用不变。
+默认 45 秒无完整帧或注释心跳会断开重试。网络中断、提前结束和 5xx 默认最多额外尝试 3 次，从 500 毫秒开始指数退避并加随机抖动，最长 30 秒。204、取消或退出循环正常结束。4xx（包括 410）、格式错误、单帧超限或耗尽次数会抛错。可检查 code 和 HTTP status。410 时先重新读取快照。用 heartbeatTimeoutMs、maxRetries、retryDelayMs、maxFrameBytes 调整，单帧上限默认 256 KiB。原有契约流调用不变。 自定义 fetch 即使忽略取消信号，超时或退出也会停止等待，并释放迟到的响应体。
 
 ```ts
 import { apiClient } from '@h-ai/api-client'

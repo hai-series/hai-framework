@@ -531,3 +531,50 @@ describe('apiClient.tokenStorage.httpOnlyCookie', () => {
     expect(capturedRequest?.credentials).toBe('include')
   })
 })
+
+describe('凭据提交与订阅隔离', () => {
+  it.each(['login', 'refresh'])('%s 第二步写入失败时不使用残留凭据', async (mode) => {
+    const storage = apiClient.tokenStorage.memory()
+    const tokens = tokenPair('next')
+    const fetch = vi.fn(async () => Response.json({ data: tokens }))
+    const manager = createTokenManager(storage, 'https://app.test/refresh', fetch)
+    await manager.setTokens(tokenPair('previous'))
+    vi.spyOn(storage, 'setRefreshToken').mockRejectedValueOnce(new Error('write failed'))
+    if (mode === 'login')
+      await expect(manager.setTokens(tokens)).rejects.toThrow('write failed')
+    else
+      expect(await manager.refresh()).toBeNull()
+    expect(await manager.readAccessToken(manager.generation)).toBeNull()
+    expect(await storage.getRefreshToken()).toBeNull()
+    expect(await manager.setTokens(tokenPair('later'))).toBe(true)
+    expect(await manager.readAccessToken(manager.generation)).toBe('later-access')
+  })
+
+  it('清理失败时禁止从存储再读出未提交的新令牌', async () => {
+    const storage = apiClient.tokenStorage.memory()
+    const manager = createTokenManager(storage, 'https://app.test/refresh', vi.fn())
+    vi.spyOn(storage, 'setRefreshToken').mockRejectedValueOnce(new Error('write failed'))
+    vi.spyOn(storage, 'clear').mockResolvedValueOnce().mockRejectedValueOnce(new Error('clear failed'))
+    await expect(manager.setTokens(tokenPair('next'))).rejects.toThrow()
+    expect(await manager.readAccessToken(manager.generation)).toBeNull()
+    await manager.setTokens(tokenPair('later'))
+    expect(await manager.readAccessToken(manager.generation)).toBe('later-access')
+  })
+
+  it.each(['unsubscribe', 'throw'])('订阅者 %s 不影响令牌及其余回调', async (mode) => {
+    const storage = apiClient.tokenStorage.memory()
+    const tokens = tokenPair('next')
+    const manager = createTokenManager(storage, 'https://app.test/refresh', async () => Response.json({ data: tokens }))
+    await manager.setTokens(tokenPair('previous'))
+    const received = vi.fn()
+    const off = manager.onTokenRefreshed(() => {
+      if (mode === 'throw')
+        throw new Error('listener')
+      off()
+    })
+    manager.onTokenRefreshed(received)
+    expect(await manager.refresh()).toEqual(tokens)
+    expect(await manager.refresh()).toEqual(tokens)
+    expect(received).toHaveBeenCalledTimes(2)
+  })
+})
