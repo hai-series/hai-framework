@@ -6,10 +6,30 @@ import { scenarios } from '../src/lib/components/ui/scenarios.js'
 import { docLocales, siteLocale } from '../src/lib/doc-links.js'
 import { searchIndex } from '../src/lib/server/docs.js'
 import { uiApi } from '../src/lib/server/ui-api.js'
-import { uiCatalog } from '../src/lib/server/ui-catalog.js'
+import { parseUiCatalog, uiCatalog } from '../src/lib/server/ui-catalog.js'
 import { memberPath, optionLabel, parameterText } from '../src/lib/ui-catalog.js'
 
 describe('官网 UI 组件目录', () => {
+  it('不同平台的行尾不改变组件名、地址和示例', () => {
+    const lines = [
+      '### Group',
+      '',
+      '#### Avatar',
+      '',
+      'Example',
+      '',
+      '```svelte',
+      '<Avatar />',
+      '```',
+    ]
+    for (const sep of ['\n', '\r\n', '\r']) {
+      const [item] = parseUiCatalog(lines.join(sep))
+      expect(item).toMatchObject({ name: 'Avatar', slug: 'avatar', example: '<Avatar />' })
+    }
+    const mixed = lines.join('\r\n').replace('Avatar\r\n', 'Avatar\n')
+    expect(parseUiCatalog(mixed)).toEqual(parseUiCatalog(lines.join('\n')))
+  })
+
   let publicNames: string[]
   beforeAll(() => {
     // 解析整包声明是三种语言共用的准备工作，单独计时。

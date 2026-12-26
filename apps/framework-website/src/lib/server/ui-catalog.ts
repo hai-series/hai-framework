@@ -15,7 +15,14 @@ export function uiCatalog(locale: DocLocale) {
     ? ''
     : `.${locale.slice(0, 2)}`
   const source = readFileSync(resolve(`../../docs/usage/examples/ui${suffix}.md`), 'utf8')
-  const entries = source.split(/^### /m).slice(1).flatMap((section) => {
+  const entries = parseUiCatalog(source)
+  cache.set(locale, entries)
+  return entries
+}
+
+/** 标题和代码围栏按统一的行尾解析，兼容 Git 自动换行及混合来源文档。 */
+export function parseUiCatalog(source: string) {
+  return source.replace(/\r\n?/g, '\n').split(/^### /m).slice(1).flatMap((section) => {
     const [header, ...parts] = section.split(/^#### /m)
     const group = header.split('\n')[0].trim()
     return parts.map((part) => {
@@ -32,8 +39,6 @@ export function uiCatalog(locale: DocLocale) {
       }
     })
   })
-  cache.set(locale, entries)
-  return entries
 }
 
 export function uiIndex(locale: DocLocale): UiEntry[] {
