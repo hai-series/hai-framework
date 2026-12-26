@@ -152,6 +152,22 @@ jobs:
           OPENROUTER_APIKEY: ${{ secrets.OPENROUTER_APIKEY }}
           HAI_ACP_E2E_MODEL: ${{ inputs.openrouter_model }}
           HAI_ACP_E2E_CAPABILITIES: ${{ inputs.openrouter_capabilities }}
+      - name: Verify scheduler coordination on isolated PostgreSQL
+        if: steps.proof.outputs.run == 'true' && inputs.stage == 'unit-data'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          db=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_PASSWORD docker.io/library/postgres:16.15-alpine)
+          trap 'docker rm -f "$db" >/dev/null' EXIT
+          port=$(docker port "$db" 5432/tcp | cut -d: -f2)
+          for attempt in {1..60}; do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -q; then break; fi
+            sleep 1
+          done
+          docker exec "$db" pg_isready -h 127.0.0.1 -U postgres
+          export HAI_SCHEDULER_TEST_POSTGRES="postgresql://postgres:$POSTGRES_PASSWORD@127.0.0.1:$port/postgres"
+          pnpm --filter @h-ai/scheduler exec vitest run --silent --no-file-parallelism tests/scheduler-definition-postgres.test.ts tests/scheduler-multinode.test.ts
       - name: Render ACP acceptance evidence
         if: always() && inputs.stage == 'unit' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.proof.outputs.run == 'true'
         run: node scripts/render-acp-evidence.mjs --require-records

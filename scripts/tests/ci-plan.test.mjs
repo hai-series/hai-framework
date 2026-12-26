@@ -499,6 +499,20 @@ esac
     }
   })
 
+  it('调度器在独立 PostgreSQL 验证后才记录成功，桌面打包前执行 Rust 测试', () => {
+    const steps = stage.jobs.check.steps
+    const pg = steps.find(step => step.name === 'Verify scheduler coordination on isolated PostgreSQL')
+    expect(pg.if).toBe('steps.proof.outputs.run == \'true\' && inputs.stage == \'unit-data\'')
+    expect(pg.run).toContain('export HAI_SCHEDULER_TEST_POSTGRES=')
+    expect(pg.run).toContain('--no-file-parallelism tests/scheduler-definition-postgres.test.ts tests/scheduler-multinode.test.ts')
+    expect(steps.indexOf(pg)).toBeLessThan(steps.findIndex(step => step.name === 'Record verified stage result'))
+    const native = parse(readFileSync(new URL('../../.github/workflows/native.yml', import.meta.url), 'utf8')).jobs.package.steps
+    const rust = native.findIndex(step => step.run?.startsWith('cargo test '))
+    expect(rust).toBeGreaterThanOrEqual(0)
+    expect(native[rust].if).toBe('matrix.platform == \'windows\'')
+    expect(rust).toBeLessThan(native.findIndex(step => step.name === 'Package Windows NSIS installer'))
+  })
+
   it('浏览器验证先启动 Chrome，安装后仍须通过同一探测', () => {
     const steps = stage.jobs.check.steps
     const prepare = steps.find(step => step.name === 'Prepare Chrome for browser tests')

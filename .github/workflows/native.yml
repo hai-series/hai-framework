@@ -55,6 +55,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build framework dependencies
         run: pnpm exec turbo run build --filter=desktop-app^... --filter=mobile-app^...
+      - name: Test desktop runtime and updater
+        if: matrix.platform == 'windows'
+        run: cargo test --manifest-path apps/desktop-app/src-tauri/Cargo.toml --lib --locked
       - name: Package Windows NSIS installer
         if: matrix.platform == 'windows'
         shell: pwsh

@@ -4,7 +4,7 @@
 
 独立的 **Native delivery** 在相关 PR 和 `main` 推送时自动执行，也可从 GitHub Actions 手工运行。PR 和 `main` 推送共用一份路径筛选，覆盖原生示例、共享 API 契约、框架包、原生构建脚本、工作区依赖和构建配置，以及工作流文件本身。相关 PR 合并后，`main` 上的运行验证实际合并提交。具体范围见 [Native delivery 配置](../../.github/workflows/native.yml)。
 
-Windows、Android 和 iOS 在各自的 runner 上运行。Windows 和 Android 通过 CLI 构建并上传 `.hai/build` 中的统一命名批次，同时核验 Core 显示名与 SHA-256。Android 还执行 APK 验签。iOS 构建免签名的模拟器 App，并从产物的 `Info.plist` 验证显示名。安装、启动、认证、存储、网络与升级按制品中的验收边界记录。
+Windows、Android 和 iOS 在各自的 runner 上运行。Windows 打包前执行 Rust 库测试，验证运行地址、CSP、版本比较和更新源约束。Windows 和 Android 通过 CLI 构建并上传 `.hai/build` 中的统一命名批次，同时核验 Core 显示名与 SHA-256。Android 还执行 APK 验签。iOS 构建免签名的模拟器 App，并从产物的 `Info.plist` 验证显示名。安装、启动、认证、存储、网络与升级按制品中的验收边界记录。
 
 容器测试通过 `HAI_TEST_CONTAINER_ENGINE=docker|podman` 显式选择宿主引擎，CI 使用已准备的 Docker；指定的引擎不可达时失败，不自动换到另一个引擎。本地未设置时仍先探测 Podman、再探测 Docker。Turbo 的 test/test:e2e 同步传递该选择，并将其纳入测试缓存身份；这只控制仓库夹具，不改变应用构建或部署的默认引擎。
 
@@ -59,7 +59,7 @@ flowchart TD
 
 | 任务 | 独立执行范围 | 完整性检查 |
 | --- | --- | --- |
-| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具、根脚本及真实 ACP 验收。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
+| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具、根脚本及真实 ACP 验收。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
 | 脚手架 | scaffold 执行生成器、下载源和语言环境测试。scaffold-fullstack 执行两种全栈工程。scaffold-mobile 执行移动端、H5 与反馈 API。scaffold-web 执行其余生成工程 | 在 scaffold 任务执行 `pnpm exec node scripts/check-ci-gates.mjs`，用真实 Vitest 收集结果比对文件、名称和次数 |
 | 部署 | deploy 执行中间件、代理和夹具等测试。deploy-fullstack 保持首次部署、增量更新和回滚顺序。deploy-apps 执行 API、管理端与移动端的独立部署 | 同一脚本也比对部署用例。本地检查需安装工作区依赖并启动容器引擎 |
 
