@@ -81,10 +81,9 @@ jobs:
       # lint独立运行；Turbo仍按真实^build依赖恢复/构建，不使用失效dist绕过前置。
       - name: Build
         # Vite 应用同时打包时各自保留大型依赖图，控制总并行度以适配共享 runner。
-        run: pnpm exec turbo run build --concurrency=3
-      # 提交号不是普通源码输入；官网元数据必须来自本次SHA，不能沿用旧Turbo输出。
-      - name: Refresh website build identity
-        run: pnpm --filter framework-website build
+        run: pnpm exec turbo run build --concurrency=3 --summarize
+      - name: Verify website identity and select current build cache
+        run: node .github/scripts/ci-build-cache.mjs
       - name: Pack build state
         run: |
           shopt -s nullglob
@@ -93,6 +92,7 @@ jobs:
       - uses: actions/upload-artifact@v6.0.0
         with:
           name: *build_state_artifact
+          compression-level: 0
           path: ${{ runner.temp }}/build-state.tgz
           if-no-files-found: error
           retention-days: 3
@@ -129,7 +129,12 @@ jobs:
     with:
       stage: lint
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).lint }}
-      command: pnpm lint && pnpm exec eslint .github/scripts .github/workflows scripts/tests/ci-plan.test.mjs scripts/tests/ci-build-state.test.mjs scripts/tests/static-preview.test.mjs
+      command: |
+        status=0
+        pnpm exec vitest run --config scripts/vitest.config.ts scripts/tests/i18n-messages.test.mjs || status=1
+        pnpm lint || status=1
+        pnpm exec eslint .github/scripts .github/workflows scripts/tests/ci-plan.test.mjs scripts/tests/ci-build-state.test.mjs scripts/tests/static-preview.test.mjs || status=1
+        exit "$status"
       baseline: ${{ needs.plan.outputs.baseline }}
       force: ${{ inputs.full == true }}
 
@@ -154,6 +159,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).contracts }}
       command: |
         status=0
+        pnpm exec vitest run --config scripts/vitest.config.ts --exclude scripts/tests/i18n-messages.test.mjs || status=1
         for script in check:env check:usage-examples check:api check:jsdoc test:api; do
           pnpm "$script" || status=1
         done

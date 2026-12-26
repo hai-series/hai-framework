@@ -583,3 +583,13 @@ it('分组矩阵保持独立复用凭证和必需结果，单项失败不取消�
     expect(() => assertChecksPassed(results)).toThrow(name)
   }
 })
+
+it('三语测试不等构建，其余脚本在契约阶段执行，脚本失败须保留非零退出状态', () => {
+  const { jobs } = parse(readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8'))
+  const test = 'scripts/tests/i18n-messages.test.mjs'
+  expect(jobs.lint.with.command).toContain(`${test} || status=1`)
+  expect(jobs.lint.with.command).toContain('pnpm lint || status=1')
+  expect(jobs.lint.with.command).toContain('exit "$status"')
+  expect(jobs.contracts.with.command).toContain(`vitest run --config scripts/vitest.config.ts --exclude ${test} || status=1`)
+  expect(jobs.contracts.with.command).toContain('exit "$status"')
+})

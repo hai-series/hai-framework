@@ -265,12 +265,12 @@ describe('ci ACP 原生验收前置', () => {
 it('cI 仅在有夹具的单元任务执行受管包，执行失败时阻断后续验收', async () => {
   const tests = []
   await expect(runACPContainerTests(async (command, args) => {
-    if (command === 'pnpm' && args[0] === 'test') {
+    if (command === 'node' && args[0] === 'scripts/run-tests.mjs') {
       tests.push(args)
       throw new Error('fixture regression')
     }
   }, { CI_STAGE: 'unit' })).rejects.toThrow('fixture regression')
   expect(tests).toEqual([
-    ['test', '--ci-group=unit', '--output-logs=errors-only'],
+    ['scripts/run-tests.mjs', '--ci-group=unit', '--output-logs=errors-only'],
   ])
 })

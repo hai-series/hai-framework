@@ -2,6 +2,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "env": ["$TURBO_EXTENDS$", "GITHUB_SHA"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/usage/**", "$TURBO_ROOT$/package.json"],
       "outputs": ["build/**", ".svelte-kit/**"]
     }

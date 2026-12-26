@@ -59,7 +59,7 @@ flowchart TD
 
 | 任务 | 独立执行范围 | 完整性检查 |
 | --- | --- | --- |
-| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具、根脚本及真实 ACP 验收。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
+| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具及真实 ACP 验收。三语消息测试在 lint 前执行，其余根脚本测试由 contracts 在共享构建就绪后执行。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
 | 脚手架 | scaffold 执行生成器、下载源和语言环境测试。scaffold-fullstack 执行两种全栈工程。scaffold-mobile 执行移动端、H5 与反馈 API。scaffold-web 执行其余生成工程 | 在 scaffold 任务执行 `pnpm exec node scripts/check-ci-gates.mjs`，用真实 Vitest 收集结果比对文件、名称和次数 |
 | 部署 | deploy 执行中间件、代理和夹具等测试。deploy-fullstack 保持首次部署、增量更新和回滚顺序。deploy-apps 执行 API、管理端与移动端的独立部署 | 同一脚本也比对部署用例。本地检查需安装工作区依赖并启动容器引擎 |
 
@@ -75,7 +75,7 @@ Agent 浏览器测试使用 Playwright 的两个分片。每个分片在独立 r
 
 当前模型请求明确报告 OpenRouter `429` 且夹具清理成功时，用例等待 30 秒后以新会话和新工作区重新执行整组验收，最多重试两次。工作流在成功和失败后渲染各用例的最终 JSON 记录。已重试的记录保留在 `attempts/`，与最终 JSON、HTML 和 PNG 一起上传至 `acp-openrouter-<sha>-<attempt>` 制品，保留三天。证据需要脱敏。
 
-构建产物和 Turbo 内容缓存由同一轮构建准备，通过 `ci-build-state-<runId>-<attempt>` 传给检查。共享包同时包含 `packages/*/dist`、应用私有包的 `apps/*/dist`、静态站点 `apps/*/build`、SvelteKit/适配器输出和 Turbo 缓存，不只传框架包。启动器直接消费的应用产物必须实际存在；缓存中的压缩记录不能代替这些文件。依赖任务仍由 Turbo 校验输入并恢复必要输出；上游构建失败不启动依赖它的检查。官网额外直接构建一次，确保 `build-metadata.json` 中的提交号属于本次提交。
+构建产物和 Turbo 内容缓存由同一轮构建准备，通过 `ci-build-state-<runId>-<attempt>` 传给检查。共享包同时包含 `packages/*/dist`、应用私有包的 `apps/*/dist`、静态站点 `apps/*/build`、SvelteKit/适配器输出和 Turbo 缓存，不只传框架包。启动器直接消费的应用产物必须实际存在；缓存中的压缩记录不能代替这些文件。依赖任务仍由 Turbo 校验输入并恢复必要输出；上游构建失败不启动依赖它的检查。官网单独将 GITHUB_SHA 加入 Turbo 构建输入，上传前核对 build-metadata.json 的提交号。只打包本轮任务哈希对应的缓存，保留所有直接消费的输出目录，上传时不再二次压缩。
 
 可信 Linux runner 使用 Ubuntu 的 HTTPS 软件源安装 bubblewrap 和 AppArmor 工具。先检查主源是否可达，失败时依次尝试 kernel.org 和 Princeton 的镜像。各源沿用 runner 的发行版、组件和 Ubuntu 包签名配置。安装成功后加载发行版的 `bwrap-userns-restrict` profile。Codex 镜像将各自固定版 CLI 自带的 bubblewrap 安装到 `/usr/bin/bwrap`，与宿主 AppArmor 配置匹配，并使 CLI 能识别容器内的 `/proc` 挂载错误。容器预检在断网的一次性 Podman 容器中运行 `codex sandbox`，验证工作区内读写成功且工作区外写入被拒绝。宿主预检在独立临时工程及 `CODEX_HOME` 下验证工作区读写。两项预检均不接收上游密钥，失败即阻断真实验收。 [Codex 官方沙箱说明](https://learn.chatgpt.com/docs/sandboxing)
 
