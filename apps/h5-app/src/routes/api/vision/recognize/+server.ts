@@ -13,6 +13,7 @@ import { storage } from '@h-ai/storage'
 import * as m from '#lib/paraglide/messages.js'
 import { baseLocale, isLocale } from '#lib/paraglide/runtime.js'
 import { ownedImageKey, ownedImageUrl } from '#lib/server/storage-access.js'
+import { missingVisionConfidence } from '#lib/server/vision-records.js'
 import { parseVisionAnalysis } from '#lib/server/vision.js'
 
 const MAX_FILE_SIZE = 4 * 1024 * 1024
@@ -85,6 +86,10 @@ export const POST = kit.handler(async ({ request, locals }) => {
 
   const raw = aiResult.data.choices[0]?.message.content?.trim() ?? ''
   const analysis = parseVisionAnalysis(raw)
+  if (!analysis.summary.trim()) {
+    core.logger.warn('Vision analysis returned no usable description')
+    return kit.response.internalError(m.vision_analysis_failed({}, { locale }))
+  }
 
   // 模型只读取内存中的图片，分析成功后才持久化。
   const recordId = core.id.generate()
@@ -109,7 +114,7 @@ export const POST = kit.handler(async ({ request, locals }) => {
       prompt || null,
       analysis.summary,
       JSON.stringify(analysis.tags),
-      analysis.confidence,
+      analysis.confidence ?? missingVisionConfidence,
       createdAt,
     ],
   )

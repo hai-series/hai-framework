@@ -7,7 +7,7 @@
     summary: string
     details: string[]
     tags: string[]
-    confidence: number
+    confidence: number | null
   }
 
   interface VisionRecord {
@@ -19,7 +19,7 @@
     prompt: string | null
     analysis: string
     tags: string[]
-    confidence: number
+    confidence: number | null
     createdAt: number
   }
 
@@ -31,27 +31,46 @@
   let result = $state<VisionAnalysis | null>(null)
   let history = $state<VisionRecord[]>([])
 
+  let selection = 0
+  let historyRequest = 0
+  let historyFailed = $state(false)
+
   onMount(() => {
-    loadHistory()
+    void loadHistory()
   })
 
   onDestroy(() => {
-    if (previewUrl) {
+    selection++
+    historyRequest++
+    if (previewUrl)
       URL.revokeObjectURL(previewUrl)
-    }
   })
 
   async function loadHistory() {
-    const res = await fetch('/api/vision/history')
-    const json = await res.json()
-    if (json.success) {
-      history = json.data
+    const request = ++historyRequest
+    historyFailed = false
+    try {
+      const res = await fetch('/api/vision/history')
+      const json = await res.json()
+      if (request !== historyRequest)
+        return
+      if (json.success)
+        history = json.data
+      else
+        historyFailed = true
+    }
+    catch {
+      if (request === historyRequest)
+        historyFailed = true
     }
   }
 
   function onFileChange(event: Event) {
     const input = event.target as HTMLInputElement
     const selected = input.files?.[0] ?? null
+    selection++
+    loading = false
+    result = null
     file = selected
     errorMessage = ''
 
@@ -71,7 +90,9 @@
       return
     }
 
+    const request = ++selection
     loading = true
+    result = null
     errorMessage = ''
 
     try {
@@ -85,23 +106,30 @@
       })
       const json = await res.json()
 
+      if (request !== selection)
+        return
       if (!json.success) {
         errorMessage = m.discover_error_failed()
         return
       }
 
       result = json.data.analysis
-      await loadHistory()
+      void loadHistory()
     }
     catch {
-      errorMessage = m.discover_error_failed()
+      if (request === selection)
+        errorMessage = m.discover_error_failed()
     }
     finally {
-      loading = false
+      if (request === selection)
+        loading = false
     }
   }
 
   ui.useToastFeedback(() => errorMessage)
+  ui.useToastFeedback(() => historyFailed
+    ? m.discover_history_failed()
+    : '')
 </script>
 
 <svelte:head>
@@ -185,9 +213,13 @@
           {/each}
         </div>
 
-        <Progress value={Math.round(result.confidence * 100)} max={100} variant='primary' showLabel />
+        {#if result.confidence !== null}
+          <Progress value={Math.round(result.confidence * 100)} max={100} variant='primary' showLabel />
+        {/if}
         <p class='text-xs text-base-content/70'>
-          {m.discover_confidence()}: {Math.round(result.confidence * 100)}%
+          {m.discover_confidence()}: {result.confidence === null
+            ? m.discover_confidence_unknown()
+            : `${Math.round(result.confidence * 100)}%`}
         </p>
       </div>
     </Card>
@@ -197,7 +229,10 @@
   <section class='space-y-2'>
     <h2 class='font-semibold text-base'>{m.discover_history()}</h2>
 
-    {#if history.length === 0}
+    {#if historyFailed}
+      <Button variant='outline' size='sm' onclick={loadHistory}>{m.discover_history_retry()}</Button>
+    {/if}
+    {#if history.length === 0 && !historyFailed}
       <Card shadow='sm' bordered>
         <Empty title={m.discover_empty()} icon='search' size='sm' />
       </Card>
@@ -209,7 +244,9 @@
               <p class='font-medium text-sm line-clamp-2'>{item.analysis}</p>
               <p class='text-xs text-base-content/60 mt-1'>{new Date(item.createdAt).toLocaleString()}</p>
             </div>
-            <Badge variant='ghost'>{Math.round(item.confidence * 100)}%</Badge>
+            <Badge variant='ghost'>{item.confidence === null
+              ? m.discover_confidence_unknown()
+              : `${Math.round(item.confidence * 100)}%`}</Badge>
           </div>
           {#if item.tags.length > 0}
             <div class='flex flex-wrap gap-1 mt-2'>

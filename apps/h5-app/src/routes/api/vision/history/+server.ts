@@ -10,7 +10,7 @@ import { reldb } from '@h-ai/reldb'
 import * as m from '#lib/paraglide/messages.js'
 import { baseLocale, isLocale } from '#lib/paraglide/runtime.js'
 import { ownedImageUrl } from '#lib/server/storage-access.js'
-import { visionTimestamp } from '#lib/server/vision-records.js'
+import { missingVisionConfidence, visionTimestamp } from '#lib/server/vision-records.js'
 
 /** BIGINT 原样保留驱动类型，历史数据在返回浏览器前统一为毫秒数。 */
 interface VisionRow {
@@ -74,7 +74,9 @@ export const GET = kit.handler(async ({ locals }) => {
       prompt: row.prompt,
       analysis: row.analysis,
       tags: readTags(row.tags_json),
-      confidence: row.confidence,
+      confidence: Number(row.confidence) === missingVisionConfidence
+        ? null
+        : row.confidence,
       createdAt,
     })
   }

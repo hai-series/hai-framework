@@ -6,7 +6,7 @@ export interface VisionAnalysis {
   summary: string
   details: string[]
   tags: string[]
-  confidence: number
+  confidence: number | null
 }
 
 /**
@@ -17,7 +17,7 @@ export function parseVisionAnalysis(text: string): VisionAnalysis {
     summary: text,
     details: [],
     tags: [],
-    confidence: 0.6,
+    confidence: null,
   }
 
   try {
@@ -25,7 +25,7 @@ export function parseVisionAnalysis(text: string): VisionAnalysis {
     return {
       summary: typeof parsed.summary === 'string' && parsed.summary.length > 0
         ? parsed.summary
-        : fallback.summary,
+        : '',
       details: Array.isArray(parsed.details)
         ? parsed.details.filter(v => typeof v === 'string')
         : [],
@@ -34,7 +34,7 @@ export function parseVisionAnalysis(text: string): VisionAnalysis {
         : [],
       confidence: typeof parsed.confidence === 'number'
         ? Math.min(1, Math.max(0, parsed.confidence))
-        : 0.6,
+        : null,
     }
   }
   catch {

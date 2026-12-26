@@ -12,7 +12,7 @@ import { GET as history } from '../src/routes/api/vision/history/+server.js'
 import { POST as recognize } from '../src/routes/api/vision/recognize/+server.js'
 
 // 只替换外部模型；会话边界、文件和数据库写入使用实际应用实现。
-const model = vi.hoisted(() => ({ available: true }))
+const model = vi.hoisted(() => ({ available: true, content: '' }))
 vi.mock('@h-ai/ai', () => ({
   ai: {
     isInitialized: true,
@@ -23,7 +23,7 @@ vi.mock('@h-ai/ai', () => ({
             data: {
               choices: [
                 {
-                  message: { content: '{"summary":"fixture","tags":[],"confidence":1}' },
+                  message: { content: model.content },
                 },
               ],
             },
@@ -39,6 +39,7 @@ vi.mock('@h-ai/ai', () => ({
 let directory: string
 beforeEach(async () => {
   model.available = true
+  model.content = '{"summary":"fixture","tags":[],"confidence":1}'
   directory = await mkdtemp(join(tmpdir(), 'hai-h5-owned-files-'))
   expect((await reldb.init({ type: 'sqlite', database: ':memory:' })).success).toBe(true)
   expect((await storage.init({ type: 'local', root: directory })).success).toBe(true)
@@ -227,5 +228,48 @@ it('文件读取只开放当前用户的规范图片键，私有对象和旧无�
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(await response.text()).toBe('fixture')
+  }
+})
+
+it('识图没有内容时不上传也不写记录，缺少分数时在识别及历史中都保留空值', async () => {
+  model.content = '   '
+  expect((await recognize(input('member-a'))).status).toBe(500)
+  expect(await reldb.sql.get('SELECT COUNT(*) AS total FROM vision_records')).toMatchObject({
+    data: { total: 0 },
+  })
+  expect((await readdir(directory, { recursive: true })).filter(key => key.endsWith('.png'))).toHaveLength(0)
+  model.content = '{"summary":"fixture"}'
+  expect(await (await recognize(input('member-a'))).json()).toMatchObject({
+    data: {
+      analysis: { confidence: null },
+    },
+  })
+  expect(await (await history(event('member-a'))).json()).toMatchObject({
+    data: [
+      { confidence: null },
+    ],
+  })
+})
+
+it('打开私有图片后同键被替换，响应头只描述已打开的对象', async () => {
+  const key = 'vision/member-a/replaced.png'
+  const open = storage.file.getStreamWithMetadata
+  expect((await storage.file.put(key, 'original', { contentType: 'image/png' })).success).toBe(true)
+  const read = vi.spyOn(storage.file, 'getStreamWithMetadata').mockImplementationOnce(async (key, options) => {
+    const first = await open(key, options)
+    expect((await storage.file.put(key, 'replacement-content', { contentType: 'image/jpeg' })).success).toBe(true)
+    return first
+  })
+  try {
+    const response = await download(event('member-a', key))
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('content-length')).toBe('8')
+    expect(await response.text()).toBe('original')
+    const latest = await download(event('member-a', key))
+    expect(latest.headers.get('content-type')).toBe('image/jpeg')
+    expect(await latest.text()).toBe('replacement-content')
+  }
+  finally {
+    read.mockRestore()
   }
 })

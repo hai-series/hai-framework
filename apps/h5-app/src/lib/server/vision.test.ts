@@ -21,7 +21,9 @@ describe('parseVisionAnalysis', () => {
     expect(result.summary).toBe('这是一张普通文本回复')
     expect(result.details).toEqual([])
     expect(result.tags).toEqual([])
-    expect(result.confidence).toBe(0.6)
+    expect(result.confidence).toBeNull()
+    expect(parseVisionAnalysis('{"summary":"ok"}').confidence).toBeNull()
+    expect(parseVisionAnalysis('{"summary":"ok","confidence":0}').confidence).toBe(0)
   })
 
   it('clamps confidence into 0..1 range', () => {

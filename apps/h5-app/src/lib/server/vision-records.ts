@@ -1,6 +1,9 @@
 import type { ReldbTableDef } from '@h-ai/reldb'
 import { reldb } from '@h-ai/reldb'
 
+// 旧表的 REAL 列不允许 NULL，使用分数有效区间外的值表示未提供，保留旧记录的原始分数。
+export const missingVisionConfidence = -1
+
 /** 初始化识图记录表和所有者查询索引。 */
 export async function ensureVisionTable(): Promise<void> {
   const definition = {
