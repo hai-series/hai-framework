@@ -54,8 +54,11 @@ describe('auth store persistence failures', () => {
         permissions: ['user:list'],
       },
     }
-    const pending = Promise.withResolvers<typeof source>()
-    mocks.currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending.promise)
+    let complete!: (value: typeof source) => void
+    const pending = new Promise<typeof source>((resolve) => {
+      complete = resolve
+    })
+    mocks.currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending)
     await store.refreshCurrentUser()
     expect(store.isAuthenticated()).toBe(true)
     const late = store.refreshCurrentUser()
@@ -66,7 +69,7 @@ describe('auth store persistence failures', () => {
     else {
       store.invalidateSession()
     }
-    pending.resolve(source)
+    complete(source)
     await late
     expect(store.currentUser()).toBeNull()
     expect(store.currentRoles()).toEqual([])

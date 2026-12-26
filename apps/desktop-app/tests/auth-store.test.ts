@@ -53,8 +53,11 @@ describe('auth-store', () => {
         permissions: ['user:list'],
       },
     }
-    const pending = Promise.withResolvers<typeof source>()
-    currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending.promise)
+    let complete!: (value: typeof source) => void
+    const pending = new Promise<typeof source>((resolve) => {
+      complete = resolve
+    })
+    currentUser.mockResolvedValueOnce(source).mockReturnValueOnce(pending)
     await store.refreshCurrentUser()
     expect(store.isAuthenticated()).toBe(true)
     const late = store.refreshCurrentUser()
@@ -65,7 +68,7 @@ describe('auth-store', () => {
     else {
       store.invalidateSession()
     }
-    pending.resolve(source)
+    complete(source)
     await late
     expect(store.currentUser()).toBeNull()
     expect(store.currentRoles()).toEqual([])
