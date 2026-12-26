@@ -67,7 +67,9 @@ it('本地 GIF 一次上传并绑定，读取元数据与正文使用同一对�
 
 it.each(['committed', 'rollback', 'unavailable'])('头像更新失败时先核对实际引用 %s', async (scenario) => {
   const failure = core.err(HaiCommonError.INTERNAL_ERROR)
+  let firstKey = ''
   account.update.mockImplementationOnce(async (_token: string, patch: { avatarUrl: string }) => {
+    firstKey = new URL(patch.avatarUrl).pathname.slice('/api/storage/'.length)
     account.read.mockResolvedValueOnce(scenario === 'unavailable'
       ? failure
       : core.ok({
@@ -81,9 +83,30 @@ it.each(['committed', 'rollback', 'unavailable'])('头像更新失败时先核�
   const remove = vi.spyOn(storage.file, 'delete')
   expect((await upload(gif)).status).toBe(500)
   expect(account.read).toHaveBeenCalledWith('member')
-  expect(remove).toHaveBeenCalledTimes(scenario === 'rollback'
+  const rolledBack = scenario === 'rollback'
+  expect(remove).toHaveBeenCalledTimes(rolledBack
     ? 1
     : 0)
+
+  const retry = await upload(gif)
+  expect(retry.status).toBe(200)
+  const retryKey = new URL((await retry.json()).data.avatar).pathname.slice('/api/storage/'.length)
+  expect(firstKey.startsWith('avatars/member/')).toBe(true)
+  expect(retryKey).not.toBe(firstKey)
+  const current = await GET(createRequestEvent({
+    params: { key: retryKey },
+  }))
+  expect(current.status).toBe(200)
+  expect(Buffer.from(await current.arrayBuffer()).toString('base64')).toBe(gif)
+  // 真实读取首次写入的对象，防止把发起删除误判为清理成功。
+  const first = await GET(createRequestEvent({
+    params: { key: firstKey },
+  }))
+  expect(first.status).toBe(rolledBack
+    ? 404
+    : 200)
+  if (!rolledBack)
+    expect(Buffer.from(await first.arrayBuffer()).toString('base64')).toBe(gif)
 })
 
 // 2 × 2 的浏览器 Canvas 导出样本。逐一核对格式、绑定、下载与原始字节。

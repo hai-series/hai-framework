@@ -18,7 +18,7 @@ const MAX_AVATAR_SIZE = 2 * 1024 * 1024
  * 说明：
  * - 本地 `/api/storage/[...key]` 只公开服务器生成的规范头像路径
  * - 优先使用 `storage.presign.publicUrl(key)`，本地存储回退到该头像端点
- * - 若未配置公开 URL（返回 null），接口返回内部错误
+ * - 绑定失败时回查账号，只删除确认未绑定的新文件
  *
  * @returns 上传处理结果，成功时返回头像 URL
  */

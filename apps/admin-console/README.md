@@ -133,6 +133,8 @@ pnpm --filter admin-console preview --mode test
 
 敏感操作清单与 `reauthentication.operations` 对应，例如 `iam.users.create`、`iam.users.update`、`iam.users.delete`、`iam.users.invite`、`iam.roles.create`、`iam.roles.update`、`iam.roles.delete`、`iam.permissions.create`、`iam.permissions.delete`、`iam.apiKeys.create`、`iam.apiKeys.delete`、`iam.profile.update`、`iam.profile.avatar`、`business.settings.update`、`audit.backup`。界面按需弹出再认证框；凭据短期、单次且绑定当前会话与操作，不持久保存。
 
+头像上传和绑定在同一个请求内完成。如果启用了相应的再认证，客户端为 `iam.profile.update` 和 `iam.profile.avatar` 分别申请单次凭据。提交失败后可重新选择文件，服务端会为本次上传生成独立地址。
+
 `session.endOnPageHide` 默认关闭；启用后浏览器离开页面时尝试撤销当前会话，包含整页刷新与导航，BFCache 暂存除外。页面关闭通知只能最佳努力，需结合服务端闲置与绝对期限。显式退出始终请求服务端撤销。
 
 `_audit.yml` 控制采集、隐私脱敏、保留保护、备份与轻量告警。审计管理员可取得私有 JSONL 备份的 key、记录数和 SHA-256 回执，失败重试复用编号；`hai-private/audit-backups/` 不提供公开下载。自动任务复用 Scheduler，告警复用 Reach。归档不是数据库原子快照；严格时间点恢复须暂停写入/清理或使用数据库备份，并在独立环境核验、恢复。保留保护启用时清理不能突破最小保留时间；部署者仍须保护数据库和私有存储权限。
