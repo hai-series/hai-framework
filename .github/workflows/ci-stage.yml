@@ -123,10 +123,18 @@ jobs:
         if: steps.proof.outputs.run == 'true' && inputs.stage == 'browser-admin-console'
         run: docker image inspect docker.io/osixia/openldap:1.5.0 >/dev/null 2>&1 || docker pull docker.io/osixia/openldap:1.5.0
       - name: Prepare fixed external middleware images
-        if: steps.proof.outputs.run == 'true' && inputs.stage == 'deploy'
+        if: steps.proof.outputs.run == 'true' && (inputs.stage == 'deploy' || inputs.stage == 'unit-data')
+        shell: bash
         run: |
-          for image in docker.io/library/postgres:16.15-alpine docker.io/library/mysql:8.4.11 docker.io/library/redis:7.4.11-alpine ghcr.io/rustfs/rustfs:1.0.1; do
+          set -euo pipefail
+          images=(docker.io/library/postgres:16.15-alpine docker.io/library/mysql:8.4.11 docker.io/library/redis:7.4.11-alpine)
+          if [[ "$CI_STAGE" == deploy ]]; then
+            images+=(ghcr.io/rustfs/rustfs:1.0.1)
+          fi
+          for image in "${images[@]}"; do
+            echo "Checking $image"
             docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+            docker image inspect "$image" --format '{{.Id}}'
           done
       - name: Prepare preview compiler for Tools job unit tests
         if: steps.proof.outputs.run == 'true' && inputs.stage == 'unit'

@@ -501,6 +501,12 @@ esac
 
   it('调度器在独立 PostgreSQL 验证后才记录成功，桌面打包前执行 Rust 测试', () => {
     const steps = stage.jobs.check.steps
+    const images = steps.find(step => step.name === 'Prepare fixed external middleware images')
+    expect(images.if).toContain('inputs.stage == \'unit-data\'')
+    expect(images.if).toContain('inputs.stage == \'deploy\'')
+    expect(images.run).toContain('docker.io/library/postgres:16.15-alpine')
+    expect(images.run).toContain('docker pull "$image"')
+    expect(steps.indexOf(images)).toBeLessThan(steps.findIndex(step => step.name === 'Execute verification'))
     const pg = steps.find(step => step.name === 'Verify scheduler coordination on isolated PostgreSQL')
     expect(pg.if).toBe('steps.proof.outputs.run == \'true\' && inputs.stage == \'unit-data\'')
     expect(pg.run).toContain('export HAI_SCHEDULER_TEST_POSTGRES=')

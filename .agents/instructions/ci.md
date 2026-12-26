@@ -59,7 +59,7 @@ flowchart TD
 
 | 任务 | 独立执行范围 | 完整性检查 |
 | --- | --- | --- |
-| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具及真实 ACP 验收。三语消息测试在 lint 前执行，其余根脚本测试由 contracts 在共享构建就绪后执行。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
+| 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具及真实 ACP 验收。三语消息测试在 lint 前执行，其余根脚本测试由 contracts 在共享构建就绪后执行。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组先检查固定 PostgreSQL、MySQL 和 Redis 镜像，缺失则拉取并核验镜像 ID。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
 | 脚手架 | scaffold 执行生成器、下载源和语言环境测试。scaffold-fullstack 执行两种全栈工程。scaffold-mobile 执行移动端、H5 与反馈 API。scaffold-web 执行其余生成工程 | 在 scaffold 任务执行 `pnpm exec node scripts/check-ci-gates.mjs`，用真实 Vitest 收集结果比对文件、名称和次数 |
 | 部署 | deploy 执行中间件、代理和夹具等测试。deploy-fullstack 保持首次部署、增量更新和回滚顺序。deploy-apps 执行 API、管理端与移动端的独立部署 | 同一脚本也比对部署用例。本地检查需安装工作区依赖并启动容器引擎 |
 
