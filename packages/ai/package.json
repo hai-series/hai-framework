@@ -33,7 +33,7 @@
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node ../../scripts/mark-type-exports.mjs browser client/index",
     "dev": "tsup --watch",
     "typecheck": "node ../../scripts/typecheck.mjs --noEmit",
     "lint": "eslint .",

@@ -4,23 +4,23 @@
 
 | 包 | 公开子路径/条件 | 命名 API 数 |
 | --- | --- | --- |
-| @h-ai/ai | `. (browser/default)` | 335 |
-| @h-ai/ai | `. (browser/types)` | 335 |
+| @h-ai/ai | `. (browser/default)` | 344 |
+| @h-ai/ai | `. (browser/types)` | 344 |
 | @h-ai/ai | `. (default)` | 373 |
 | @h-ai/ai | `. (import)` | 373 |
 | @h-ai/ai | `. (types)` | 373 |
-| @h-ai/ai | `./client (import)` | 7 |
-| @h-ai/ai | `./client (types)` | 7 |
+| @h-ai/ai | `./client (import)` | 10 |
+| @h-ai/ai | `./client (types)` | 10 |
 | @h-ai/api-client | `. (default)` | 16 |
 | @h-ai/api-client | `. (import)` | 16 |
 | @h-ai/api-client | `. (types)` | 16 |
-| @h-ai/api-contract | `. (default)` | 219 |
-| @h-ai/api-contract | `. (import)` | 219 |
-| @h-ai/api-contract | `. (types)` | 219 |
+| @h-ai/api-contract | `. (default)` | 222 |
+| @h-ai/api-contract | `. (import)` | 222 |
+| @h-ai/api-contract | `. (types)` | 222 |
 | @h-ai/api-contract | `./ai (import)` | 48 |
 | @h-ai/api-contract | `./ai (types)` | 48 |
-| @h-ai/api-contract | `./feedback (import)` | 40 |
-| @h-ai/api-contract | `./feedback (types)` | 40 |
+| @h-ai/api-contract | `./feedback (import)` | 43 |
+| @h-ai/api-contract | `./feedback (types)` | 43 |
 | @h-ai/api-contract | `./iam (import)` | 74 |
 | @h-ai/api-contract | `./iam (types)` | 74 |
 | @h-ai/api-contract | `./payment (import)` | 18 |
@@ -67,8 +67,8 @@
 | @h-ai/kit | `. (types)` | 62 |
 | @h-ai/kit | `./adapter (import)` | 2 |
 | @h-ai/kit | `./adapter (types)` | 2 |
-| @h-ai/kit | `./client (import)` | 4 |
-| @h-ai/kit | `./client (types)` | 4 |
+| @h-ai/kit | `./client (import)` | 14 |
+| @h-ai/kit | `./client (types)` | 14 |
 | @h-ai/payment | `. (import)` | 22 |
 | @h-ai/payment | `. (types)` | 22 |
 | @h-ai/payment | `./client (import)` | 2 |
@@ -91,15 +91,15 @@
 | @h-ai/serv | `. (default)` | 72 |
 | @h-ai/serv | `. (import)` | 72 |
 | @h-ai/serv | `. (types)` | 72 |
-| @h-ai/storage | `. (browser/default)` | 46 |
-| @h-ai/storage | `. (browser/types)` | 46 |
+| @h-ai/storage | `. (browser/default)` | 47 |
+| @h-ai/storage | `. (browser/types)` | 47 |
 | @h-ai/storage | `. (default)` | 46 |
 | @h-ai/storage | `. (import)` | 46 |
 | @h-ai/storage | `. (types)` | 46 |
-| @h-ai/storage | `./client (import)` | 5 |
-| @h-ai/storage | `./client (types)` | 5 |
-| @h-ai/storage | `./schemas (import)` | 8 |
-| @h-ai/storage | `./schemas (types)` | 8 |
+| @h-ai/storage | `./client (import)` | 6 |
+| @h-ai/storage | `./client (types)` | 6 |
+| @h-ai/storage | `./schemas (import)` | 9 |
+| @h-ai/storage | `./schemas (types)` | 9 |
 | @h-ai/tools | `. (browser/default)` | 13 |
 | @h-ai/tools | `. (browser/types)` | 13 |
 | @h-ai/tools | `. (import)` | 13 |

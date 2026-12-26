@@ -1,3 +1,5 @@
+// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
+export type { getStorageKeyIssue } from '../storage-schemas.js'
 /**
  * @h-ai/storage/client — 前端存储客户端入口
  *
@@ -6,4 +8,5 @@
  * @module index
  */
 export type { ClientDownloadOptions, ClientOperations, ClientUploadOptions, UploadProgress } from '../storage-types.js'
+
 export { storage } from './storage-client.js'

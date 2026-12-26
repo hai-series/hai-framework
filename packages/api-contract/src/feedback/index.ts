@@ -3,6 +3,8 @@ import { feedbackContract } from './feedback-contract.js'
 import { createFeedbackWriteSchemas } from './feedback-schemas.js'
 
 export { feedbackLimits } from './feedback-budget.js'
+// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
+export type { feedbackRequestBytes, feedbackTransportRoutes } from './feedback-budget.js'
 export type { FeedbackContract } from './feedback-contract.js'
 export {
   FeedbackAddMessageInputSchema,
@@ -43,7 +45,6 @@ export type {
   FeedbackStatus,
   FeedbackSubmitInput,
 } from './feedback-schemas.js'
-export type { FeedbackContext, FeedbackHttpOperations } from './feedback-types.js'
 
 /**
  * 反馈子路径为客户端提供路由和文件传输预算，也供服务端创建部署限额校验器。
@@ -60,3 +61,6 @@ export const apiContract = {
   feedbackRequestBytes,
   createFeedbackWriteSchemas,
 }
+
+export type { createFeedbackWriteSchemas } from './feedback-schemas.js'
+export type { FeedbackContext, FeedbackHttpOperations } from './feedback-types.js'

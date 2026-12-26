@@ -589,6 +589,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "blobToWav",
+              "kind": "type",
+              "declaration": "blobToWav",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "CancelTaskRequest",
               "kind": "type",
               "declaration": "CancelTaskRequest",
@@ -763,6 +769,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "createAudioClient",
+              "kind": "type",
+              "declaration": "createAudioClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioRecorder",
+              "kind": "type",
+              "declaration": "createAudioRecorder",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "DeveloperMessage",
               "kind": "type",
               "declaration": "DeveloperMessage",
@@ -803,6 +821,12 @@
               "kind": "type",
               "declaration": "EmbeddingResponse",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "ensureAudioCredential",
+              "kind": "type",
+              "declaration": "ensureAudioCredential",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "EntityDocumentRelation",
@@ -1615,6 +1639,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "resolveAudioModel",
+              "kind": "type",
+              "declaration": "resolveAudioModel",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "ResolvedAudioModel",
               "kind": "type",
               "declaration": "ResolvedAudioModel",
@@ -1631,6 +1661,24 @@
               "kind": "type",
               "declaration": "ResolvedModelConfig",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "resolveImageModel",
+              "kind": "type",
+              "declaration": "resolveImageModel",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveModelApi",
+              "kind": "type",
+              "declaration": "resolveModelApi",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveModelEntry",
+              "kind": "type",
+              "declaration": "resolveModelEntry",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "ResolveRequiredModelEntryOptions",
@@ -1709,6 +1757,12 @@
               "kind": "type",
               "declaration": "SendMessageRequest",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "serializePlayableAudio",
+              "kind": "type",
+              "declaration": "serializePlayableAudio",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "SessionInfo",
@@ -2610,6 +2664,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "blobToWav",
+              "kind": "type",
+              "declaration": "blobToWav",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "CancelTaskRequest",
               "kind": "type",
               "declaration": "CancelTaskRequest",
@@ -2784,6 +2844,18 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "createAudioClient",
+              "kind": "type",
+              "declaration": "createAudioClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioRecorder",
+              "kind": "type",
+              "declaration": "createAudioRecorder",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "DeveloperMessage",
               "kind": "type",
               "declaration": "DeveloperMessage",
@@ -2824,6 +2896,12 @@
               "kind": "type",
               "declaration": "EmbeddingResponse",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "ensureAudioCredential",
+              "kind": "type",
+              "declaration": "ensureAudioCredential",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "EntityDocumentRelation",
@@ -3636,6 +3714,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "resolveAudioModel",
+              "kind": "type",
+              "declaration": "resolveAudioModel",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "ResolvedAudioModel",
               "kind": "type",
               "declaration": "ResolvedAudioModel",
@@ -3652,6 +3736,24 @@
               "kind": "type",
               "declaration": "ResolvedModelConfig",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "resolveImageModel",
+              "kind": "type",
+              "declaration": "resolveImageModel",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveModelApi",
+              "kind": "type",
+              "declaration": "resolveModelApi",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveModelEntry",
+              "kind": "type",
+              "declaration": "resolveModelEntry",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "ResolveRequiredModelEntryOptions",
@@ -3730,6 +3832,12 @@
               "kind": "type",
               "declaration": "SendMessageRequest",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "serializePlayableAudio",
+              "kind": "type",
+              "declaration": "serializePlayableAudio",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "SessionInfo",
@@ -10838,6 +10946,24 @@
               "kind": "type",
               "declaration": "AudioWavOptions",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "blobToWav",
+              "kind": "type",
+              "declaration": "blobToWav",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioClient",
+              "kind": "type",
+              "declaration": "createAudioClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioRecorder",
+              "kind": "type",
+              "declaration": "createAudioRecorder",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         },
@@ -10890,6 +11016,24 @@
               "kind": "type",
               "declaration": "AudioWavOptions",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "blobToWav",
+              "kind": "type",
+              "declaration": "blobToWav",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioClient",
+              "kind": "type",
+              "declaration": "createAudioClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createAudioRecorder",
+              "kind": "type",
+              "declaration": "createAudioRecorder",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         }
@@ -11614,6 +11758,12 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "createFeedbackWriteSchemas",
+              "kind": "type",
+              "declaration": "createFeedbackWriteSchemas",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackAddMessageInput",
               "kind": "type",
               "declaration": "FeedbackAddMessageInput",
@@ -11806,6 +11956,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "feedbackRequestBytes",
+              "kind": "type",
+              "declaration": "feedbackRequestBytes",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackSetStatusInput",
               "kind": "type",
               "declaration": "FeedbackSetStatusInput",
@@ -11846,6 +12002,12 @@
               "kind": "value",
               "declaration": "FeedbackSubmitInputSchema",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "feedbackTransportRoutes",
+              "kind": "type",
+              "declaration": "feedbackTransportRoutes",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "HaiErrorSchema",
@@ -12938,6 +13100,12 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "createFeedbackWriteSchemas",
+              "kind": "type",
+              "declaration": "createFeedbackWriteSchemas",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackAddMessageInput",
               "kind": "type",
               "declaration": "FeedbackAddMessageInput",
@@ -13130,6 +13298,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "feedbackRequestBytes",
+              "kind": "type",
+              "declaration": "feedbackRequestBytes",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackSetStatusInput",
               "kind": "type",
               "declaration": "FeedbackSetStatusInput",
@@ -13170,6 +13344,12 @@
               "kind": "value",
               "declaration": "FeedbackSubmitInputSchema",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "feedbackTransportRoutes",
+              "kind": "type",
+              "declaration": "feedbackTransportRoutes",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "HaiErrorSchema",
@@ -14262,6 +14442,12 @@
               "declarationKind": "TypeAliasDeclaration"
             },
             {
+              "name": "createFeedbackWriteSchemas",
+              "kind": "type",
+              "declaration": "createFeedbackWriteSchemas",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackAddMessageInput",
               "kind": "type",
               "declaration": "FeedbackAddMessageInput",
@@ -14454,6 +14640,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "feedbackRequestBytes",
+              "kind": "type",
+              "declaration": "feedbackRequestBytes",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackSetStatusInput",
               "kind": "type",
               "declaration": "FeedbackSetStatusInput",
@@ -14494,6 +14686,12 @@
               "kind": "value",
               "declaration": "FeedbackSubmitInputSchema",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "feedbackTransportRoutes",
+              "kind": "type",
+              "declaration": "feedbackTransportRoutes",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "HaiErrorSchema",
@@ -15804,6 +16002,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "createFeedbackWriteSchemas",
+              "kind": "type",
+              "declaration": "createFeedbackWriteSchemas",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackAddMessageInput",
               "kind": "type",
               "declaration": "FeedbackAddMessageInput",
@@ -15996,6 +16200,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "feedbackRequestBytes",
+              "kind": "type",
+              "declaration": "feedbackRequestBytes",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackSetStatusInput",
               "kind": "type",
               "declaration": "FeedbackSetStatusInput",
@@ -16036,6 +16246,12 @@
               "kind": "value",
               "declaration": "FeedbackSubmitInputSchema",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "feedbackTransportRoutes",
+              "kind": "type",
+              "declaration": "feedbackTransportRoutes",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         },
@@ -16054,6 +16270,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "createFeedbackWriteSchemas",
+              "kind": "type",
+              "declaration": "createFeedbackWriteSchemas",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackAddMessageInput",
               "kind": "type",
               "declaration": "FeedbackAddMessageInput",
@@ -16246,6 +16468,12 @@
               "declarationKind": "VariableDeclaration"
             },
             {
+              "name": "feedbackRequestBytes",
+              "kind": "type",
+              "declaration": "feedbackRequestBytes",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "FeedbackSetStatusInput",
               "kind": "type",
               "declaration": "FeedbackSetStatusInput",
@@ -16286,6 +16514,12 @@
               "kind": "value",
               "declaration": "FeedbackSubmitInputSchema",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "feedbackTransportRoutes",
+              "kind": "type",
+              "declaration": "feedbackTransportRoutes",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         },
@@ -28830,6 +29064,36 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "createKitAuthActions",
+              "kind": "type",
+              "declaration": "createKitAuthActions",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createKitClient",
+              "kind": "type",
+              "declaration": "createKitClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "defineCrud",
+              "kind": "type",
+              "declaration": "defineCrud",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "installBrowserTransport",
+              "kind": "type",
+              "declaration": "installBrowserTransport",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "installBrowserTransportFetch",
+              "kind": "type",
+              "declaration": "installBrowserTransportFetch",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "kit",
               "kind": "value",
               "declaration": "kit",
@@ -28846,6 +29110,36 @@
               "kind": "type",
               "declaration": "KitClientConfig",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "matchPermission",
+              "kind": "type",
+              "declaration": "matchPermission",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveKitConfig",
+              "kind": "type",
+              "declaration": "resolveKitConfig",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveKitTransportConfig",
+              "kind": "type",
+              "declaration": "resolveKitTransportConfig",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveOptions",
+              "kind": "type",
+              "declaration": "resolveOptions",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveText",
+              "kind": "type",
+              "declaration": "resolveText",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         },
@@ -28864,6 +29158,36 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "createKitAuthActions",
+              "kind": "type",
+              "declaration": "createKitAuthActions",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "createKitClient",
+              "kind": "type",
+              "declaration": "createKitClient",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "defineCrud",
+              "kind": "type",
+              "declaration": "defineCrud",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "installBrowserTransport",
+              "kind": "type",
+              "declaration": "installBrowserTransport",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "installBrowserTransportFetch",
+              "kind": "type",
+              "declaration": "installBrowserTransportFetch",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "kit",
               "kind": "value",
               "declaration": "kit",
@@ -28880,6 +29204,36 @@
               "kind": "type",
               "declaration": "KitClientConfig",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "matchPermission",
+              "kind": "type",
+              "declaration": "matchPermission",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveKitConfig",
+              "kind": "type",
+              "declaration": "resolveKitConfig",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveKitTransportConfig",
+              "kind": "type",
+              "declaration": "resolveKitTransportConfig",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveOptions",
+              "kind": "type",
+              "declaration": "resolveOptions",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
+              "name": "resolveText",
+              "kind": "type",
+              "declaration": "resolveText",
+              "declarationKind": "FunctionDeclaration"
             }
           ]
         }
@@ -33966,6 +34320,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "HaiStorageError",
               "kind": "value",
               "declaration": "HaiStorageError",
@@ -34251,6 +34611,12 @@
               "kind": "type",
               "declaration": "FileOperations",
               "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
             },
             {
               "name": "HaiStorageError",
@@ -35349,6 +35715,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "storage",
               "kind": "value",
               "declaration": "storage",
@@ -35389,6 +35761,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
+            },
+            {
               "name": "storage",
               "kind": "value",
               "declaration": "storage",
@@ -35410,6 +35788,12 @@
           "target": "./dist/schemas.js",
           "exists": true,
           "symbols": [
+            {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
+            },
             {
               "name": "storage",
               "kind": "value",
@@ -35468,6 +35852,12 @@
           "target": "./dist/schemas.d.ts",
           "exists": true,
           "symbols": [
+            {
+              "name": "getStorageKeyIssue",
+              "kind": "type",
+              "declaration": "getStorageKeyIssue",
+              "declarationKind": "FunctionDeclaration"
+            },
             {
               "name": "storage",
               "kind": "value",

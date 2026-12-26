@@ -379,6 +379,99 @@ function typeSmoke(directories, suffix, browser, generated, { nodeWithoutDom = f
   }
 }
 
+/** 在包外直接导出成员，验证生成的声明可移植，且不能在运行时单独导入这些函数。 */
+function checkConsumerDeclarations(directories, suffix, generated) {
+  const probes = [
+    [
+      'ai',
+      '/client',
+      'ai',
+      'createAudioRecorder',
+    ],
+    ['ai', '', 'ai', 'resolveAudioModel'],
+    [
+      'storage',
+      '/client',
+      'storage',
+      'getKeyIssue',
+      'getStorageKeyIssue',
+    ],
+    [
+      'storage',
+      '/schemas',
+      'storage',
+      'getKeyIssue',
+      'getStorageKeyIssue',
+    ],
+    [
+      'kit',
+      '/client',
+      'kit',
+      'client.create',
+      'createKitClient',
+    ],
+    [
+      'api-contract',
+      '',
+      'apiContract',
+      'createFeedbackWriteSchemas',
+    ],
+    [
+      'api-contract',
+      '/feedback',
+      'apiContract',
+      'feedbackRequestBytes',
+    ],
+  ]
+  const selected = new Set(directories.map(({ directory }) => directory))
+  const lines = []
+  const members = []
+  for (const [pkg, entry, namespace, member, name = member] of probes) {
+    if (!selected.has(pkg))
+      continue
+    const index = members.length
+    lines.push(
+      `import * as entry${index} from '@h-ai/${pkg}${entry}'`,
+      `export const member${index} = entry${index}.${namespace}.${member}`,
+      '// @ts-expect-error 仅允许从模块命名空间读取运行值',
+      `void entry${index}.${name}`,
+    )
+    members.push(`member${index}`)
+  }
+  if (!members.length)
+    return
+  const file = join(root, `${suffix}-consumer.ts`)
+  generated.push(file)
+  lines.push(`export const features = { ${members.join(', ')} }`)
+  writeFileSync(file, lines.join('\n'))
+  const program = ts.createProgram([file], {
+    strict: true,
+    skipLibCheck: true,
+    types: [],
+    declaration: true,
+    emitDeclarationOnly: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    customConditions: ['browser'],
+  })
+  let output = ''
+  const emitted = program.emit(undefined, (_name, text) => {
+    output = text
+  })
+  const diagnostics = [
+    ...ts.getPreEmitDiagnostics(program),
+    ...emitted.diagnostics,
+  ]
+  if (diagnostics.length || emitted.emitSkipped || !output || output.includes('/dist/')) {
+    throw new Error(`Invalid downstream declarations\n${ts.formatDiagnostics(diagnostics, {
+      getCanonicalFileName: value => value,
+      getCurrentDirectory: () => root,
+      getNewLine: () => '\n',
+    })}`)
+  }
+}
+
 /** 按 Node 条件顺序选取 import/default；browser/svelte 仅由对应构建器选择。 */
 function select(entries, subpath, browser = false) {
   return entries.find(entry => entry.subpath === subpath
@@ -473,6 +566,7 @@ try {
   }
   if (!directories.length)
     throw new Error(`No package found for ${packageFilter}`)
+  checkConsumerDeclarations(directories, basename(temporary), generated)
   for (const browser of [false, true]) {
     try {
       typeSmoke(directories, basename(temporary), browser, generated)

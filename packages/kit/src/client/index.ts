@@ -10,7 +10,8 @@ import { createKitAuthActions } from './kit-client-auth.js'
 import { createKitClient, installBrowserTransport, installBrowserTransportFetch } from './kit-client.js'
 import { createSvelteKitNavAdapter } from './kit-nav-adapter.js'
 
-export type { ClientTransportConfig, KitClient, KitClientConfig } from './kit-client.js'
+// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
+export type { defineCrud, resolveOptions, resolveText } from '../crud/kit-crud.js'
 
 /**
  * Kit client 子路径的统一入口。
@@ -33,3 +34,9 @@ export const kit = {
     createSvelteKitNavAdapter,
   },
 }
+
+export type { matchPermission } from '../guards/kit-permission.js'
+export type { resolveKitConfig, resolveKitTransportConfig } from '../kit-config.js'
+export type { createKitAuthActions } from './kit-client-auth.js'
+export type { ClientTransportConfig, KitClient, KitClientConfig } from './kit-client.js'
+export type { createKitClient, installBrowserTransport, installBrowserTransportFetch } from './kit-client.js'

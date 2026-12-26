@@ -15,3 +15,6 @@ export type { StorageKeyIssue } from './storage-schemas.js'
  * ```
  */
 export const storage = { getKeyIssue: getStorageKeyIssue }
+
+// 仅转发函数类型，保证下游导出命名空间成员时不引用构建产物中的私有分块。
+export type { getStorageKeyIssue } from './storage-schemas.js'

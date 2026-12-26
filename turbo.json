@@ -3,6 +3,7 @@
   "ui": "tui",
   "globalDependencies": [
     "scripts/typecheck.mjs",
+    "scripts/mark-type-exports.mjs",
     "scripts/vite-browser-startup.ts",
     "packages/cli/templates/shared/**",
     "packages/tsup.base.ts",
