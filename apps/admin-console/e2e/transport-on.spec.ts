@@ -41,7 +41,7 @@ test.describe('Transport enabled E2E', () => {
 
     // `waitForHydration` 的 transport 标记由根布局设置，会跨路由保留；这里再等待
     // 登录后侧边栏的实际业务入口，避免在 `/admin` 页面尚未完成客户端挂载时继续操作。
-    await page.locator('a[href="/admin/iam/roles"]').first().waitFor({ state: 'visible', timeout: 15_000 })
+    await page.getByTestId('admin-primary').locator('a[href="/admin/iam/users"]').waitFor({ state: 'visible', timeout: 15_000 })
   }
 
   async function expectEncrypted<T extends Response | APIResponse>(response: T, request: Request): Promise<T> {
@@ -99,7 +99,9 @@ test.describe('Transport enabled E2E', () => {
 
   test('renews transport before SvelteKit navigation after idle', async ({ page }) => {
     await loginViaUi(page)
-    await expect(page.locator('a[href="/admin/iam/roles"]').first()).toBeVisible()
+    await page.getByTestId('admin-primary').locator('a[href="/admin/iam/users"]').click()
+    const roles = page.getByTestId('admin-secondary').locator('a[href="/admin/iam/roles"]')
+    await expect(roles).toBeVisible()
 
     // 在收到响应时立即读取密文，避免页面跳转后 Chrome 已释放旧请求的响应体。
     const [networkMe, me] = await Promise.all([
@@ -133,7 +135,7 @@ test.describe('Transport enabled E2E', () => {
       const now = performance.now.bind(performance)
       performance.now = () => now() + 3600_000
     })
-    await page.locator('a[href="/admin/iam/roles"]').first().click()
+    await roles.click()
     const [exchange, navigation] = await Promise.all([exchangePromise, networkDataPromise])
     expect(exchange.clientKeyTtlSeconds).toBe(3600)
     expect(exchange.clientId).not.toBe(initialHeaders['x-client-id'])
