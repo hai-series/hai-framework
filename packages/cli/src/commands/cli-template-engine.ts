@@ -87,7 +87,7 @@ const VERSIONS = {
   capacitorAndroid: '8.6.0',
   capacitorApp: '8.1.2',
   capacitorCamera: '8.2.6',
-  capacitorCli: '8.6.0',
+  capacitorCli: '8.7.1',
   capacitorCore: '8.6.0',
   capacitorDevice: '8.0.3',
   capacitorIos: '8.6.0',
@@ -109,7 +109,7 @@ const VERSIONS = {
   svelteCheck: '4.7.8',
   sveltePlugin: '7.3.1',
   // Build / Test
-  vite: '8.3.6',
+  vite: '8.4.3',
   vitest: '5.1.0',
   tsup: '9.0.0',
   pinoPretty: '^13.2.0',

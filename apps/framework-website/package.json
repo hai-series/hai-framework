@@ -65,6 +65,7 @@
     "eslint-plugin-format": "catalog:",
     "eslint-plugin-svelte": "catalog:",
     "rimraf": "catalog:",
+    "sharp": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",
     "svelte-eslint-parser": "catalog:",
