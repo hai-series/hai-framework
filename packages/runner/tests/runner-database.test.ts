@@ -7,12 +7,17 @@ import { reldb } from '@h-ai/reldb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mysqlEnv, postgresEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
 import { HaiRunnerError, runner } from '../src/index.js'
-import { verifyRetention, verifyStoredInputs } from './helpers/runner-storage.js'
+import { observeEventFailure, value, verifyFinalization, verifyRetention, verifyStoredInputs } from './helpers/runner-storage.js'
 
 const warmImage = process.env.HAI_TEST_RUNNER_ARTIFACT_IMAGE
 const engine = (process.env.HAI_ACP_E2E_ENGINE ?? process.env.HAI_TEST_CONTAINER_ENGINE) === 'podman'
   ? 'podman'
   : 'docker'
+
+async function leaseEnd(id: string) {
+  const row = value(await reldb.sql.get<{ leased_until: string | number }>('SELECT leased_until FROM hai_runner_executions WHERE id = ?', [id]))
+  return Number(row?.leased_until)
+}
 
 for (const [backend, setup] of [
   ['postgresql', postgresEnv],
@@ -119,6 +124,11 @@ for (const [backend, setup] of [
               )
               if (!pending.success || !pending.data?.pending_json)
                 return 'conflict'
+              if (backend === 'postgresql' && event.sequence === 1) {
+                // 故意保持外置发布未确认，独立连接应能看到该执行续租。
+                const deadline = await leaseEnd(event.executionId)
+                await expect.poll(() => leaseEnd(event.executionId), { timeout: 3000 }).toBeGreaterThan(deadline)
+              }
               observed.push(event.sequence)
               return 'committed'
             },
@@ -132,7 +142,7 @@ for (const [backend, setup] of [
         const job = await worker.submit({ scope, kind, input: null })
         if (!job.success)
           throw new Error(job.error.message)
-        await expect.poll(() => worker.eventStatus(scope, job.data.id)).toMatchObject({
+        await expect.poll(() => worker.eventStatus(scope, job.data.id), { timeout: 5000 }).toMatchObject({
           success: true,
           data: { state: 'succeeded', latestSequence: 2, pending: false },
         })
@@ -353,6 +363,294 @@ for (const [backend, setup] of [
       })
     })
 
+    if (backend === 'postgresql') {
+      it('按主体占用公平领取，跨主体服从活动并发组最小上限，核验后释放未知任务名额', async () => {
+        const worker = runner.create()
+        const kind = 'capacity.root'
+        const nodeId = 'capacity'
+        const started: string[] = []
+        const submit = async (userId: string, input: string, limit?: number) => {
+          const subject = { tenantId: 'capacity', userId }
+          const { id } = value(await first.submit({
+            nodeId,
+            kind,
+            scope: subject,
+            input,
+            concurrency: limit
+              ? { key: 'shared', limit }
+              : undefined,
+          }))
+          return {
+            id,
+            status: async () => value(await second.get(subject, id)).status,
+          }
+        }
+        try {
+          value(await worker.init({ nodeId, maxRunning: 1, maxRunningPerScope: 2 }))
+          // 注册处理器前准备同一批候选。A 已满，B 仍有一个名额，B 的旧任务还占用跨主体的并发组。
+          const held = [
+            await submit('a', 'a1'),
+            await submit('a', 'a2'),
+            await submit('b', 'b1', 1),
+          ].map(row => row.id)
+          value(await reldb.sql.execute(`UPDATE hai_runner_executions SET state = 'unknown', reason = 'owner-lost'
+            WHERE id IN (?, ?, ?)`, held))
+          const full = await submit('a', 'full')
+          const group = await submit('c', 'group', 8)
+          const partial = await submit('b', 'partial')
+          const free = await submit('c', 'free')
+          // 显式确保 B 排在 C 之前，验证首要排序依据是占用数。
+          value(await reldb.sql.execute('UPDATE hai_runner_executions SET created_at = 1 WHERE id = ?', [partial.id]))
+          value(worker.register(kind, async (input) => {
+            started.push(String(input))
+            return input
+          }))
+          await expect.poll(partial.status, { timeout: 5000 }).toBe('succeeded')
+          expect(started).toEqual(['free', 'partial'])
+          expect(await free.status()).toBe('succeeded')
+          expect(await full.status()).toBe('queued')
+          expect(await group.status()).toBe('queued')
+          value(await reldb.sql.execute('UPDATE hai_runner_executions SET reconciled_at = updated_at WHERE id IN (?, ?, ?)', held))
+          await expect.poll(full.status, { timeout: 5000 }).toBe('succeeded')
+          await expect.poll(group.status, { timeout: 5000 }).toBe('succeeded')
+          expect(started.slice(2).sort()).toEqual(['full', 'group'])
+        }
+        finally {
+          await worker.close()
+        }
+      }, 20_000)
+
+      it('结算持有共享锁时，其他节点仍可领取并完成普通根任务', async () => {
+        const kind = 'settlement.parallel'
+        const unregister = value(second.register(kind, async () => 'done'))
+        const tx = value(await reldb.tx.begin())
+        try {
+          expect(value(await tx.get('SELECT id FROM hai_runner_gate WHERE id = 1 FOR KEY SHARE'))).toEqual({ id: '1' })
+          const { id } = value(await first.submit({
+            scope,
+            kind,
+            input: null,
+            nodeId: 'second',
+          }))
+          await expect.poll(() => first.get(scope, id), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { status: 'succeeded', output: 'done' },
+            })
+        }
+        finally {
+          value(await tx.rollback())
+          unregister()
+        }
+      })
+
+      it.each([
+        'claim',
+        'gate',
+        'execution',
+        'missing',
+        'failure',
+      ] as const)(
+        '区分结算锁竞争与存储故障，恢复后不重放处理器（%s）',
+        mode => verifyFinalization(first, second, mode),
+        15_000,
+      )
+
+      it('五路持续写事件跨越初始租期，续租和事件均能提交', async () => {
+        const worker = runner.create()
+        const nodeId = 'event-stream'
+        const kind = 'event-stream.v1'
+        const leaseMs = 1500
+        const stop = new AbortController()
+        let written = 0
+        try {
+          value(await worker.init({ nodeId, leaseMs, pollMs: 30 }))
+          value(worker.register(kind, async (_, ctx) => {
+            await Promise.all(Array.from({ length: 5 }, async (_, lane) => {
+              while (!stop.signal.aborted && !ctx.signal.aborted) {
+                value(await ctx.emit({ lane }))
+                written++
+              }
+            }))
+            return written
+          }))
+          const { id } = value(await first.submit({ scope, nodeId, kind, input: null }))
+          await expect.poll(() => written, { timeout: 5000 }).toBeGreaterThanOrEqual(5)
+          const deadline = await leaseEnd(id)
+          await expect.poll(() => leaseEnd(id), { timeout: 5000 }).toBeGreaterThan(deadline + leaseMs)
+          stop.abort()
+          await expect.poll(() => second.get(scope, id), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { status: 'succeeded' },
+            })
+          expect(value(await first.eventStatus(scope, id)).latestSequence).toBe(written)
+          expect(value(await first.get(scope, id)).output).toBe(written)
+        }
+        finally {
+          stop.abort()
+          await worker.close()
+        }
+      }, 20_000)
+
+      it('扫尾跳过被长事务锁住的过期执行，其他节点仍能领取任务并结算排队超时', async () => {
+        const worker = runner.create()
+        const nodeId = 'sweep-owner'
+        const kind = 'sweep.v1'
+        const hold = Promise.withResolvers<void>()
+        // 本用例故意保留未核验的 unknown，它仍占用主体名额。
+        const blocked = { ...scope, userId: 'sweep-blocked' }
+        const other = { ...scope, userId: 'independent' }
+        try {
+          value(await worker.init({ nodeId, leaseMs: 1200, pollMs: 30 }))
+          value(worker.register(kind, async (_, ctx) => {
+            value(await ctx.emit('started'))
+            await hold.promise
+            return 'late'
+          }))
+          value(second.register(kind, async () => 'ready'))
+          const { id } = value(await first.submit({
+            scope: blocked,
+            nodeId,
+            kind,
+            input: null,
+          }))
+          await expect.poll(() => first.events(blocked, id)).toMatchObject({
+            success: true,
+            data: [
+              { data: 'started' },
+            ],
+          })
+          const lock = value(await reldb.tx.begin())
+          try {
+            expect(value(await lock.get('SELECT id FROM hai_runner_executions WHERE id = ? FOR UPDATE', [id]))).toEqual({ id })
+            await expect.poll(() => lock.get(`SELECT leased_until <= EXTRACT(EPOCH FROM clock_timestamp()) * 1000 AS expired
+              FROM hai_runner_executions WHERE id = ?`, [id]), { timeout: 5000 })
+              .toMatchObject({
+                success: true,
+                data: { expired: true },
+              })
+            const queued = value(await first.submit({
+              scope: other,
+              kind: 'sweep.absent',
+              input: null,
+              queueTimeoutMs: 100,
+            }))
+            const healthy = value(await first.submit({
+              scope: other,
+              nodeId: 'second',
+              kind,
+              input: null,
+            }))
+            await expect.poll(() => first.get(other, queued.id), { timeout: 3000 })
+              .toMatchObject({
+                success: true,
+                data: { status: 'failed', failure: 'queue-timeout' },
+              })
+            await expect.poll(() => first.get(other, healthy.id), { timeout: 3000 })
+              .toMatchObject({
+                success: true,
+                data: { status: 'succeeded', output: 'ready' },
+              })
+            expect(value(await lock.get('SELECT state FROM hai_runner_executions WHERE id = ?', [id]))).toEqual({ state: 'running' })
+          }
+          finally {
+            value(await lock.rollback())
+          }
+          hold.resolve()
+          await expect.poll(() => second.get(blocked, id), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { status: 'unknown', failure: 'owner-lost', output: undefined },
+            })
+        }
+        finally {
+          hold.resolve()
+          await worker.close()
+        }
+      }, 20_000)
+
+      it('关联事件行锁超时与失败回执，重复请求保留已提交的写入且不重放', async () => {
+        const worker = runner.create()
+        const request = {
+          scope,
+          kind: 'event-lock.v1',
+          nodeId: 'event-lock',
+          input: null,
+          idempotencyKey: 'report-1',
+        }
+        const resume = Promise.withResolvers<void>()
+        const failed = Promise.withResolvers<string | number>()
+        const failure = observeEventFailure()
+        try {
+          // 租约与 Compose 一致，确保验证的是事件行锁超时而非失租。
+          expect((await worker.init({ nodeId: request.nodeId, leaseMs: 60_000 })).success).toBe(true)
+          expect((await reldb.sql.execute('CREATE TABLE report_effects (id TEXT NOT NULL)')).success).toBe(true)
+          expect(worker.register(request.kind, async (_input, ctx) => {
+            const saved = await reldb.sql.execute('INSERT INTO report_effects VALUES (?)', [ctx.id])
+            if (!saved.success)
+              throw new Error('Report write failed')
+            await resume.promise
+            const emitted = await ctx.emit({ type: 'report', text: 'private-event-body' })
+            if (!emitted.success) {
+              failed.resolve(emitted.error.code)
+              throw new Error('Report event failed')
+            }
+            return 'ok'
+          }).success).toBe(true)
+          const { id } = value(await first.submit(request))
+          const effects = async () => value(await reldb.sql.query<{ id: string }>('SELECT id FROM report_effects ORDER BY id')).map(row => row.id)
+          await expect.poll(effects, { timeout: 5000 }).toEqual([id])
+          const lock = value(await reldb.tx.begin())
+          try {
+            expect(await lock.get('SELECT id FROM hai_runner_executions WHERE id = ? FOR UPDATE', [id]))
+              .toMatchObject({
+                success: true,
+                data: { id },
+              })
+            resume.resolve()
+            expect(await failed.promise).toBe(HaiRunnerError.UNAVAILABLE.code)
+          }
+          finally {
+            value(await lock.rollback())
+          }
+
+          await expect.poll(() => second.get(scope, id), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { status: 'failed', failure: 'handler-failed' },
+            })
+          expect(await first.events(scope, id)).toMatchObject({ success: true, data: [] })
+          expect(await second.submit(request)).toMatchObject({
+            success: true,
+            data: { id },
+          })
+          expect(await effects()).toEqual([id])
+          failure.verify(id, 'lock')
+
+          const next = value(await second.submit({ ...request, idempotencyKey: 'report-2' }))
+          await expect.poll(() => first.get(scope, next.id), { timeout: 5000 })
+            .toMatchObject({
+              success: true,
+              data: { status: 'succeeded' },
+            })
+          expect(await second.events(scope, next.id)).toMatchObject({
+            success: true,
+            data: [
+              { sequence: 1 },
+            ],
+          })
+          expect(await effects()).toEqual([id, next.id].sort())
+        }
+        finally {
+          failure.stop()
+          resume.resolve()
+          await worker.close()
+          await reldb.ddl.dropTable('report_effects')
+        }
+      }, 30_000)
+    }
+
     it.each(['renewal', 'completion'] as const)(
       'keeps expired ownership fenced when %s waits for a database row lock',
       async (operation) => {
@@ -360,6 +658,7 @@ for (const [backend, setup] of [
         const release = Promise.withResolvers<void>()
         const nodeId = `lease-lock-${operation}`
         const kind = 'lease-lock.v1'
+        const lockScope = { ...scope, userId: nodeId }
         try {
           expect((await executor.init({ nodeId, leaseMs: 1000, pollMs: 20 })).success).toBe(true)
           expect(executor.register(kind, async (_input, context) => {
@@ -373,11 +672,16 @@ for (const [backend, setup] of [
             return 'completed'
           }).success).toBe(true)
 
-          const receipt = await first.submit({ scope, kind, nodeId, input: null })
+          const receipt = await first.submit({
+            scope: lockScope,
+            kind,
+            nodeId,
+            input: null,
+          })
           if (!receipt.success)
             throw new Error(receipt.error.message)
           const { id } = receipt.data
-          await expect.poll(() => second.events(scope, id)).toMatchObject({
+          await expect.poll(() => second.events(lockScope, id)).toMatchObject({
             success: true,
             data: [
               { data: 'started' },
@@ -408,7 +712,7 @@ for (const [backend, setup] of [
           finally {
             expect((await locked.data.commit()).success).toBe(true)
           }
-          await expect.poll(() => second.get(scope, id), { timeout: 5000 }).toMatchObject({
+          await expect.poll(() => second.get(lockScope, id), { timeout: 5000 }).toMatchObject({
             success: true,
             data: { status: 'unknown', failure: 'owner-lost', output: undefined },
           })
@@ -721,20 +1025,18 @@ for (const [backend, setup] of [
     }, 20_000)
 
     it('协调行缺失时拒绝取消，恢复后另一实例可以安全取消', async () => {
-      const task = await first.submit({ scope, kind: 'missing-gate', input: null })
-      if (!task.success)
-        throw new Error(task.error.code)
+      const { id } = value(await first.submit({ scope, kind: 'missing-gate', input: null }))
       const removed = await reldb.sql.execute('DELETE FROM hai_runner_gate WHERE id = 1')
       expect(removed).toMatchObject({
         success: true,
         data: { changes: 1 },
       })
       try {
-        expect(await second.cancel(scope, task.data.id)).toMatchObject({
+        expect(await second.cancel(scope, id)).toMatchObject({
           success: false,
           error: { code: HaiRunnerError.UNAVAILABLE.code },
         })
-        expect(await first.get(scope, task.data.id)).toMatchObject({
+        expect(await first.get(scope, id)).toMatchObject({
           success: true,
           data: { status: 'queued' },
         })
@@ -743,19 +1045,17 @@ for (const [backend, setup] of [
         const restored = await reldb.sql.execute('INSERT INTO hai_runner_gate (id, revision) VALUES (1, 0)')
         expect(restored.success).toBe(true)
       }
-      expect(await first.cancel(scope, task.data.id)).toMatchObject({
+      expect(await first.cancel(scope, id)).toMatchObject({
         success: true,
         data: { status: 'cancelled' },
       })
     })
 
     it('调度门被占用时独立租户仍可入队', async () => {
-      const tx = await reldb.tx.begin()
-      if (!tx.success)
-        throw new Error(tx.error.code)
+      const tx = value(await reldb.tx.begin())
       const ids: string[] = []
       try {
-        expect((await tx.data.get('SELECT id FROM hai_runner_gate WHERE id = 1 FOR UPDATE')).success).toBe(true)
+        expect(value(await tx.get('SELECT id FROM hai_runner_gate WHERE id = 1 FOR UPDATE'))).toBeTruthy()
         const submissions = Promise.all([first, second].map(async (node, index) => {
           const result = await node.submit({
             scope: { ...scope, tenantId: `gate-${index}` },
@@ -773,7 +1073,7 @@ for (const [backend, setup] of [
         ])).toEqual([true, true])
       }
       finally {
-        await tx.data.rollback()
+        value(await tx.rollback())
       }
       expect(ids).toHaveLength(2)
     })
@@ -781,9 +1081,7 @@ for (const [backend, setup] of [
     it('独立分片在全局容量边缘退回串行复核，不超卖也不重复受理', async () => {
       const queued = async () => {
         const result = await reldb.sql.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM hai_runner_executions WHERE state = \'queued\' AND parent_id IS NULL')
-        if (!result.success)
-          throw new Error(result.error.code)
-        return Number(result.data?.total)
+        return Number(value(result)?.total)
       }
       const initial = await queued()
       const nodes = [

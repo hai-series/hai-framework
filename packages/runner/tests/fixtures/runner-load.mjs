@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
+import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { runner } from '@h-ai/runner'
 
@@ -40,9 +41,11 @@ Client.prototype.query = function (...args) {
   const sql = args[0]?.text ?? args[0]
   if (!result?.then || typeof sql !== 'string')
     return result
-  if (/^(?:UPDATE hai_runner_gate|SELECT id FROM hai_runner_gate)/u.test(sql)) {
+  if (/^SELECT id FROM hai_runner_gate .* FOR /u.test(sql)) {
     return result.then((response) => {
       sample(response.rowCount ? 'gate' : 'skipped', start)
+      if (sql.includes('FOR KEY SHARE'))
+        sample(response.rowCount ? 'settlement' : 'settlementBusy', start)
       return response
     })
   }
@@ -61,6 +64,11 @@ async function work() {
   value(await reldb.init(database))
   value(await runner.init(config))
   const started = []
+  let failures = 0
+  const stop = core.logger.observe((record) => {
+    if (record.message === 'Managed execution final state could not be committed' || record.message === 'Runner event persistence failed')
+      failures++
+  })
   const before = process.cpuUsage()
   value(runner.register(kind, async (input, context) => {
     started.push(input)
@@ -76,7 +84,9 @@ async function work() {
   await once(process, 'message')
   value(await runner.close())
   value(await reldb.close())
+  stop()
   process.send({
+    failures,
     samples,
     started,
     cpu: process.cpuUsage(before),
@@ -158,6 +168,7 @@ async function run(count, total) {
       delete samples[key]
     const started = performance.now()
     const pending = Array.from({ length: total }, (_, i) => i)
+    const submitted = new Map()
     const submit = async () => {
       while (pending.length) {
         const i = pending.shift()
@@ -170,6 +181,8 @@ async function run(count, total) {
           concurrency: { key: 'shared', limit },
         }
         const task = await timed('submit', runner.submit(request))
+        assert.ok(!submitted.has(task.id))
+        submitted.set(task.id, i)
         if (i % 9 === 0)
           assert.equal((await timed('retry', runner.submit(request))).id, task.id)
         if (i % 13 === 0)
@@ -207,8 +220,30 @@ async function run(count, total) {
       ...Array.from({ length: 6 }, submit),
     ])
     const seconds = (performance.now() - started) / 1000
-    const durations = await sql('SELECT state, updated_at-created_at AS elapsed FROM hai_runner_executions WHERE kind=\'bench\'')
+    // 在压测计时结束后从另一侧核对真正落库的事件。仅检查序号连续会漏掉整段丢失或串到其他任务的事件。
+    const durations = await sql(`SELECT q.id, q.state, q.updated_at-q.created_at AS elapsed, q.event_sequence,
+      q.result_json::jsonb AS result,
+      (SELECT jsonb_agg(e.event_json::jsonb -> 'value' ORDER BY e.sequence_number)
+       FROM hai_runner_events e WHERE e.execution_id = q.id) AS events
+      FROM hai_runner_executions q WHERE q.kind='bench'`)
     assert.equal(durations.length, total)
+    for (const row of durations) {
+      assert.ok(submitted.has(row.id))
+      const input = submitted.get(row.id)
+      const events = [
+        { input },
+        { done: true },
+      ]
+      if (row.state === 'succeeded') {
+        assert.deepEqual(row.result, { value: input })
+        assert.deepEqual(row.events, events)
+      }
+      else {
+        assert.equal(row.state, 'cancelled')
+        assert.equal(input % 13, 0)
+        assert.deepEqual(row.events ?? [], events.slice(0, Number(row.event_sequence)))
+      }
+    }
     const broken = await sql('SELECT id FROM hai_runner_executions q LEFT JOIN (SELECT execution_id, COUNT(*) AS n, COUNT(DISTINCT sequence_number) AS unique_n, MIN(sequence_number) AS low, MAX(sequence_number) AS high FROM hai_runner_events GROUP BY execution_id) e ON q.id=e.execution_id WHERE event_sequence<>COALESCE(n,0) OR n<>unique_n OR low<>1 OR high<>n')
     assert.equal(broken.length, 0)
     const [io] = await sql('SELECT blks_read,blks_hit,tup_inserted,tup_deleted FROM pg_stat_database WHERE datname=current_database()')
@@ -219,9 +254,16 @@ async function run(count, total) {
       child.send('stop')
       return (await report)[0]
     }))
+    assert.equal(reports.reduce((sum, report) => sum + report.failures, 0), 0, 'Unexpected persistence failure')
     const starts = reports.flatMap(report => report.started)
-    assert.equal(new Set(starts).size, starts.length)
-    assert.ok(starts.length >= durations.filter(row => row.state === 'succeeded').length)
+    const unique = new Set(starts)
+    assert.equal(unique.size, starts.length)
+    for (const input of starts)
+      assert.ok(Number.isInteger(input) && input >= 0 && input < total)
+    for (const row of durations) {
+      if (row.state === 'succeeded' || Number(row.event_sequence) > 0)
+        assert.ok(unique.has(submitted.get(row.id)))
+    }
     for (const report of reports) {
       for (const [key, values] of Object.entries(report.samples)) {
         samples[key] = [

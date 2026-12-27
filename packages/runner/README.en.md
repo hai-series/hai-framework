@@ -30,6 +30,8 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 Independent root submissions use 16 subject-based partitions. Capacity boundaries, child tasks, reuse and external events retain shared coordination. Match queue limits and drain old writers before upgrading.
 
+On PostgreSQL, background renewals, event writes and settlement for a single execution commit in order. Different executions can settle in parallel with ordinary root job claims. Expiry checks skip locked rows, retain their slots and check database time again after the lock is available.
+
 | Task                               | Entry point               | Guide                                                          |
 | ---------------------------------- | ------------------------- | -------------------------------------------------------------- |
 | Submit a report                    | `runner.submit`           | [Usage](../../docs/usage/function/runner.en.md#tasks)          |
@@ -40,7 +42,7 @@ Independent root submissions use 16 subject-based partitions. Capacity boundarie
 
 Use `runner.getWithInput` on a trusted server for original inputs. Before upgrading, see [Drain a node](../../docs/usage/operations/nodes.en.md) · [Podman](../../docs/usage/development/ai-acp.en.md#nested-rootless-podman)
 
-[All APIs, parameters and examples](../../docs/usage/function/runner.en.md#api-reference)
+[All APIs, parameters and examples](../../docs/usage/function/runner.en.md#api-reference) · [Check for committed writes after a failed job](../../docs/usage/data/runner.en.md#event-write-failure)
 
 ## Data Structures
 

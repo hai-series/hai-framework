@@ -1,4 +1,4 @@
-import type { HaiResult } from '@h-ai/core'
+import type { HaiError, HaiResult } from '@h-ai/core'
 import type { DmlOperations, ReldbFunctions, ReldbTableDef } from '@h-ai/reldb'
 import type { RunnerConfig, RunnerEnvironment, RunnerResources, submitSchema } from './runner-config.js'
 import type { RunnerContainerIdentity } from './runner-container.js'
@@ -16,16 +16,22 @@ import { runnerM } from './runner-i18n.js'
 import { HaiRunnerError } from './runner-types.js'
 
 /**
- * 执行、事件与幂等键共用同一数据库。涉及调度、执行与清理的写入经 `serialized()`：
- * 先在同一事务递增 `hai_runner_gate` 的 id=1 行形成串行化点，再读写执行记录；
- * 独立入队走主体分片；SQLite 保留单写事务。
+ * 执行、事件与幂等键共用同一数据库。调度操作经 coordinated() 协调，
+ * 独立入队走主体分片。执行令牌、代次与数据库时钟约束每次条件写入。
  */
 const EXECUTIONS = 'hai_runner_executions'
 const EVENTS = 'hai_runner_events'
 const NODES = 'hai_runner_nodes'
 const GATE = 'hai_runner_gate'
+/** 根任务领取互斥但可与结算并行。其他调度操作独占，避免跨行状态变化与领取交错。 */
+const POSTGRES_GATE_LOCK = {
+  'exclusive': 'UPDATE',
+  'claim-root': 'NO KEY UPDATE',
+  'finish': 'KEY SHARE',
+} as const
 const ADMISSION_SHARDS = 16
 const IDEMPOTENCY = 'hai_runner_idempotency'
+const logger = core.logger.child({ module: 'runner', scope: 'store' })
 /** 仍占用执行额度、可续租或可取消的状态；未核验的 unknown 继续占位。 */
 const ACTIVE = '(state IN (\'running\', \'cancelling\') OR (state = \'unknown\' AND reconciled_at IS NULL))'
 const RETENTION_STATES: readonly RunnerExecution['status'][] = [
@@ -41,6 +47,45 @@ const MAX_EVENT_BYTES = 16 * 1024 * 1024
 /** 预热记录与任务必须属于同一环境、并发组和池上限，才能直接转交已启动的容器。 */
 const SAME_WARM_POOL = `w.pool_fingerprint IS NOT NULL AND w.kind = q.kind AND w.environment_key = q.environment_key
   AND w.concurrency_key = q.concurrency_key AND w.concurrency_limit = q.concurrency_limit AND w.pool_limit = q.pool_limit`
+
+/**
+ * PostgreSQL 普通根任务共享本条语句的占用快照。主体只计同类根任务，并发组跨主体和类别。
+ * 预热行参与公平排序和组上限计算，不消耗正在执行的名额。未核验的 unknown 仍按 ACTIVE 占位。
+ */
+const POSTGRES_ROOT_USAGE = {
+  prefix: `WITH occupied AS (
+    SELECT scope_key, capacity_class, parent_id, concurrency_key, concurrency_limit, warm_state
+    FROM ${EXECUTIONS} WHERE ${ACTIVE}
+  )`,
+  joins: `
+    LEFT JOIN (
+      SELECT scope_key, capacity_class, COUNT(*) AS total, COUNT(*) FILTER (WHERE warm_state IS NULL) AS running
+      FROM occupied WHERE parent_id IS NULL GROUP BY scope_key, capacity_class
+    ) scopes ON scopes.scope_key = q.scope_key AND scopes.capacity_class = q.capacity_class
+    LEFT JOIN (
+      SELECT concurrency_key, MIN(concurrency_limit) AS ceiling, COUNT(*) FILTER (WHERE warm_state IS NULL) AS running
+      FROM occupied WHERE concurrency_key IS NOT NULL GROUP BY concurrency_key
+    ) limits ON limits.concurrency_key = q.concurrency_key`,
+  scopeRunning: 'COALESCE(scopes.running, 0)',
+  scopeTotal: 'COALESCE(scopes.total, 0)',
+  groupRunning: 'COALESCE(limits.running, 0)',
+  groupLimit: 'limits.ceiling',
+}
+
+/** 其他领取路径按候选行核对同一组指标，父、子任务分别计算主体占用。 */
+function correlatedUsage(parentFilter: 'IS NULL' | 'IS NOT NULL') {
+  const scope = `FROM ${EXECUTIONS} a WHERE a.scope_key = q.scope_key AND ${ACTIVE}
+    AND a.capacity_class = q.capacity_class AND a.parent_id ${parentFilter}`
+  const group = `FROM ${EXECUTIONS} a WHERE a.concurrency_key = q.concurrency_key AND ${ACTIVE}`
+  return {
+    prefix: '',
+    joins: '',
+    scopeRunning: `(SELECT COUNT(*) ${scope} AND a.warm_state IS NULL)`,
+    scopeTotal: `(SELECT COUNT(*) ${scope})`,
+    groupRunning: `(SELECT COUNT(*) ${group} AND a.warm_state IS NULL)`,
+    groupLimit: `(SELECT MIN(a.concurrency_limit) ${group})`,
+  }
+}
 
 /**
  * 每轮先处理父任务控制消息，再领取容器工具、宿主工具和普通任务。
@@ -336,25 +381,72 @@ function data<T>(result: HaiResult<T>): T {
 }
 
 /**
- * 调度和清理操作先递增协调行形成串行化点，再在事务内执行动作。
- * 事务失败统一返回 UNAVAILABLE；动作内部的业务失败通过返回值表达，不抛出。
- * 后台操作竞争协调行时推迟到下一轮，避免阻塞连接而影响其他任务续租。
+ * tx.wrap 保留回调异常，data 和外置暂存把 RelDB 失败放在其 cause 中。
+ * 只取已知的错误码和追踪编号，事件正文、执行令牌和驱动异常不进入 Runner 日志。
  */
-async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T>>, whenBusy?: HaiResult<T>): Promise<HaiResult<T>> {
+function databaseDiagnostic(error: HaiError, phase = 'transaction') {
+  const failure = error.cause instanceof Error
+    ? error.cause.cause
+    : undefined
+  const database = failure && typeof failure === 'object' && 'code' in failure
+    && typeof failure.code === 'string' && /^hai:reldb:\d{3}$/.test(failure.code)
+    ? failure
+    : error
+  const traceId = 'traceId' in database
+    ? database.traceId
+    : undefined
+  return {
+    phase: database === error
+      ? 'transaction'
+      : phase,
+    databaseErrorCode: database.code,
+    traceId: typeof traceId === 'string' && /^[\w.:-]{1,128}$/.test(traceId)
+      ? traceId
+      : undefined,
+  }
+}
+
+/**
+ * PostgreSQL 只串行化需要核算同一份容量的领取。普通根任务结算只释放或保留占用，
+ * 因此可与根任务领取并行。子任务领取、关联受理和维护保持独占，避免父子状态越过提交边界。
+ * 所有路径先锁协调行，再锁执行行。遇到竞争的后台操作释放连接，交给原有调度周期处理。
+ */
+async function coordinated<T>(
+  action: (sql: DmlOperations) => Promise<HaiResult<T>>,
+  whenBusy?: HaiResult<T>,
+  operation: keyof typeof POSTGRES_GATE_LOCK = 'exclusive',
+): Promise<HaiResult<T>> {
+  const database = reldb.config?.type
   const response = await reldb.tx.wrap(async (tx) => {
-    if (whenBusy && reldb.config?.type !== 'sqlite') {
-      const locked = data(await tx.get(`SELECT id FROM ${GATE} WHERE id = 1 FOR UPDATE SKIP LOCKED`))
-      if (!locked)
+    if (database === 'postgresql' || (database === 'mysql' && whenBusy)) {
+      const strength = database === 'postgresql'
+        ? POSTGRES_GATE_LOCK[operation]
+        : 'UPDATE'
+      const gate = `SELECT id FROM ${GATE} WHERE id = 1`
+      const locked = data(await tx.get(`${gate} FOR ${strength}${whenBusy ? ' SKIP LOCKED' : ''}`))
+      if (!locked) {
+        if (!whenBusy || (database === 'postgresql' && operation === 'finish' && !data(await tx.get(gate))))
+          return unavailable()
         return whenBusy
+      }
     }
-    const gate = data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
-    if (gate.changes !== 1)
-      return unavailable()
+    // PostgreSQL 已持有所需行锁，额外更新 revision 会把共享结算重新升级为排他写入。
+    if (database !== 'postgresql') {
+      const gate = data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
+      if (gate.changes !== 1)
+        return unavailable()
+    }
     return action(tx)
   })
-  return response.success
-    ? response.data
-    : unavailable()
+  if (response.success)
+    return response.data
+  if (operation !== 'finish')
+    return unavailable()
+  return core.err({
+    ...HaiRunnerError.UNAVAILABLE,
+    message: runnerM('runner_unavailable'),
+    traceId: databaseDiagnostic(response.error).traceId,
+  })
 }
 
 /** 按执行 ID 和主体哈希读取整行；主体不匹配等价于记录不存在。 */
@@ -592,6 +684,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     : 'kind = ?'
   const now = clock()
   const delivery = createEventDelivery(config, owner, now, eventSink)
+  const executionWrites = new Map<string, Promise<unknown>>()
   const resultValue = databaseType === 'postgresql'
     ? 'CAST(? AS JSONB)'
     : databaseType === 'mysql'
@@ -612,6 +705,25 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     : databaseType === 'postgresql'
       ? 'request_json #>> ?::text[]'
       : environmentPath.sql
+
+  /**
+   * PostgreSQL 到 COMMIT 完成才释放执行行。同代的事件、心跳和结算先在本机按到达顺序排队，
+   * 避免等待自己的行锁，也让持续写事件的任务有机会续租。前一次失败不重放、不阻止后续检查。
+   * 排队不占用连接，外置发布在队列之外。跨节点归属仍由取锁后的数据库时钟和条件写入判定。
+   */
+  function inExecutionOrder<T>(token: string, write: () => Promise<T>): Promise<T> {
+    if (databaseType !== 'postgresql')
+      return write()
+    const previous = executionWrites.get(token)
+    const pending = previous
+      ? previous.then(write, write)
+      : write()
+    executionWrites.set(token, pending)
+    return pending.finally(() => {
+      if (executionWrites.get(token) === pending)
+        executionWrites.delete(token)
+    })
+  }
 
   async function lockExecutionRow(sql: DmlOperations, id: string, skipLocked = false) {
     // PostgreSQL 可能在等待行锁前已求值 WHERE；先取锁再执行带存储端时钟的条件写入。
@@ -679,12 +791,18 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
 
   /** 排队超时和旧租约都由数据库时钟判断。未知副作用保留原资源预留。 */
   async function sweep(sql: DmlOperations) {
-    data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'failed', reason = 'queue-timeout', reuse_key = NULL, updated_at = ${now}
-      WHERE state = 'queued' AND queue_until <= ${now}`))
-    data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'unknown', reason = 'owner-lost', updated_at = ${now}
-      WHERE state IN ('running', 'cancelling') AND leased_until <= ${now}`))
-    data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', reason = 'run-timeout', updated_at = ${now}
-      WHERE state = 'running' AND run_until <= ${now} AND leased_until > ${now}`))
+    async function updateDue(changes: string, due: (time: string) => string) {
+      // 持有调度协调行时不能等待某条执行的行锁。先锁定可处理的候选，再按实时时钟复核。
+      // 跳过的执行保持原状态和资源占用，后续轮询仍可结算。
+      const candidates = databaseType === 'postgresql'
+        ? `id IN (SELECT id FROM ${EXECUTIONS} WHERE ${due(statementTime)} FOR UPDATE SKIP LOCKED) AND `
+        : ''
+      data(await sql.execute(`UPDATE ${EXECUTIONS} SET ${changes}, updated_at = ${now}
+        WHERE ${candidates}${due(now)}`))
+    }
+    await updateDue('state = \'failed\', reason = \'queue-timeout\', reuse_key = NULL', time => `state = 'queued' AND queue_until <= ${time}`)
+    await updateDue('state = \'unknown\', reason = \'owner-lost\'', time => `state IN ('running', 'cancelling') AND leased_until <= ${time}`)
+    await updateDue('state = \'cancelling\', reason = \'run-timeout\'', time => `state = 'running' AND run_until <= ${time} AND leased_until > ${time}`)
   }
 
   /**
@@ -884,7 +1002,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         return unavailable()
       if (!due.data)
         return core.ok(undefined)
-      return serialized(async (sql) => {
+      return coordinated(async (sql) => {
         await sweep(sql)
         return core.ok(undefined)
       }, core.ok(undefined))
@@ -913,7 +1031,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       catch {
         return unavailable()
       }
-      return serialized(async (sql) => {
+      return coordinated(async (sql) => {
         const entries = await expired(sql, RETENTION_BATCH)
         if (!entries.length)
           return core.ok(0)
@@ -924,7 +1042,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
     /** 只接受已核验的 unknown 或普通终态。不存在与主体、类型不匹配均按已删除处理。 */
     async purge(scope: RunnerScope, kind: string, { id, executionToken }: RunnerLease) {
       const scopeKey = hash([scope.tenantId, scope.userId])
-      return serialized<{ removed: boolean }>(async (sql) => {
+      return coordinated<{ removed: boolean }>(async (sql) => {
         const row = data(await sql.get<Pick<ExecutionRow, 'kind' | 'execution_token' | 'manual_retention' | 'state' | 'reconciled_at'> & { has_children: number | boolean }>(`
           SELECT q.kind, q.execution_token, q.manual_retention, q.state, q.reconciled_at,
             (EXISTS (SELECT 1 FROM ${EXECUTIONS} child WHERE child.parent_id = q.id)
@@ -1096,7 +1214,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         return core.ok(projectRequest(row))
       }
       if (databaseType === 'sqlite')
-        return serialized(async sql => await accept(sql, false) ?? unavailable())
+        return coordinated(async sql => await accept(sql, false) ?? unavailable())
 
       // 父子、复用和外置投递还需和调度/清理互斥。普通根任务只锁主体分片。
       const coupled = !!(request.parentId || reuse || eventTarget)
@@ -1232,7 +1350,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 同时把该执行的排队中子任务置为 cancelled、运行中子任务转 cancelling，原因记为 parent-ended。
      */
     async cancel(scope: RunnerScope, id: string, executionToken?: string): Promise<HaiResult<RunnerExecution>> {
-      return serialized(async (sql) => {
+      return coordinated(async (sql) => {
         const row = await find(sql, id, hash([scope.tenantId, scope.userId]))
         if (!row)
           return missing()
@@ -1304,7 +1422,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       catch {
         return unavailable()
       }
-      return serialized(async (sql) => {
+      return coordinated(async (sql) => {
         if (!await canReserve(sql))
           return core.ok(null)
         const id = hash([
@@ -1399,6 +1517,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       const parentFilter = category === 'control'
         ? 'IS NOT NULL'
         : 'IS NULL'
+      // 无锁预检和加锁后的复核各自读取最新占用，不跨语句复用计数。
+      const usage = databaseType === 'postgresql' && category === 'default'
+        ? POSTGRES_ROOT_USAGE
+        : correlatedUsage(parentFilter)
       const maxRunning = {
         'control': config.maxControlRunning,
         'tool': config.toolMaxRunning,
@@ -1459,7 +1581,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           ? config.toolCapacity
           : config.capacity)
         return data(await sql.get<ExecutionRow>(`
+          ${usage.prefix}
           SELECT q.id${includeRequest ? ', q.execution_token, q.kind, q.request_json, q.parent_id, q.pool_fingerprint' : ''} FROM ${EXECUTIONS} q
+          ${usage.joins}
           WHERE q.state = 'queued' AND q.capacity_class = ? AND q.queue_until > ${now} AND q.parent_id ${parentFilter}
           AND (q.pinned_node IS NULL OR q.pinned_node = ?) AND (q.pinned_generation IS NULL OR q.pinned_generation = ?)
           AND q.kind IN (${kinds.map(() => '?').join(',')}) AND (q.environment_key IS NULL${eligibleEnvironment})
@@ -1477,14 +1601,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
                   WHERE a.concurrency_key = q.concurrency_key AND ${ACTIVE}), q.pool_limit))))))
           AND (q.parent_id IS NULL OR EXISTS (SELECT 1 FROM ${EXECUTIONS} p
             WHERE p.id = q.parent_id AND p.state = 'running' AND p.leased_until > ${now} AND p.run_until > ${now}))
-          AND (SELECT COUNT(*) FROM ${EXECUTIONS} a WHERE a.scope_key = q.scope_key AND a.warm_state IS NULL AND ${ACTIVE}
-            AND a.capacity_class = q.capacity_class AND a.parent_id ${parentFilter}) < ?
+          AND ${usage.scopeRunning} < ?
           AND (q.concurrency_key IS NULL OR (
-            (SELECT COUNT(*) FROM ${EXECUTIONS} a WHERE a.concurrency_key = q.concurrency_key AND a.warm_state IS NULL AND ${ACTIVE}) < q.concurrency_limit
-            AND (SELECT COUNT(*) FROM ${EXECUTIONS} a WHERE a.concurrency_key = q.concurrency_key AND a.warm_state IS NULL AND ${ACTIVE})
-              < COALESCE((SELECT MIN(a.concurrency_limit) FROM ${EXECUTIONS} a WHERE a.concurrency_key = q.concurrency_key AND ${ACTIVE}), q.concurrency_limit)))
-          ORDER BY (SELECT COUNT(*) FROM ${EXECUTIONS} a WHERE a.scope_key = q.scope_key
-            AND ${ACTIVE} AND a.capacity_class = q.capacity_class AND a.parent_id ${parentFilter}) ASC, q.created_at ASC, q.id ASC
+            ${usage.groupRunning} < q.concurrency_limit
+            AND ${usage.groupRunning} < COALESCE(${usage.groupLimit}, q.concurrency_limit)))
+          ORDER BY ${usage.scopeTotal} ASC, q.created_at ASC, q.id ASC
           LIMIT 1
         `, [
           capacityClass,
@@ -1527,7 +1648,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       catch {
         return unavailable()
       }
-      return serialized<RunnerClaim | { reclaimId: string } | null>(async (sql) => {
+      return coordinated<RunnerClaim | { reclaimId: string } | null>(async (sql) => {
         const row = await eligible(sql, true)
         if (!row) {
           const reclaimId = await reclaimable(sql)
@@ -1587,7 +1708,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
               request,
             }
           : null)
-      }, core.ok(null))
+      }, core.ok(null), category === 'default'
+        ? 'claim-root'
+        : 'exclusive')
     },
 
     /** 本节点主动停止一条已领取执行时使用；只对仍持有有效租约的 running 记录生效。 */
@@ -1678,7 +1801,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 成功后清空复用键并登记 reconciled_at，保留占用只有在这一步才真正释放。
      */
     async reconcile(scope: RunnerScope, { id, executionToken }: RunnerLease, generation: string, review: RunnerReconciliation, container?: RunnerContainerIdentity): Promise<HaiResult<RunnerExecution>> {
-      return serialized(async (sql) => {
+      return coordinated(async (sql) => {
         const scopeKey = hash([scope.tenantId, scope.userId])
         if (!container) {
           const row = await find(sql, id, scopeKey)
@@ -1718,7 +1841,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 超出 run_until 或父任务已停时返回 cancelling，让执行器停止实际工作并结算。
      */
     async renew({ id, executionToken }: RunnerLease, skipLocked = false): Promise<HaiResult<'running' | 'cancelling' | 'busy'>> {
-      const renewal = await withExecutionLock<void | 'busy'>(id, async (sql) => {
+      const write = () => withExecutionLock<void | 'busy'>(id, async (sql) => {
         const renewed = await sql.execute(`UPDATE ${EXECUTIONS} SET leased_until = ${now} + ?, updated_at = ${now}
           WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state IN ('running', 'cancelling') AND leased_until > ${now}`, [
           config.leaseMs,
@@ -1734,6 +1857,9 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       }, skipLocked
         ? core.ok('busy')
         : undefined)
+      const renewal = skipLocked
+        ? await inExecutionOrder(executionToken, write)
+        : await write()
       if (!renewal.success)
         return renewal
       if (renewal.data === 'busy')
@@ -1767,8 +1893,14 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
       const { id, executionToken } = claim
       const encoded = JSON.stringify({ value })
       const bytes = Buffer.byteLength(encoded)
-      const result = await reldb.tx.wrap(async (sql) => {
+      let phase = 'lock'
+      const result = await inExecutionOrder(executionToken, () => reldb.tx.wrap(async (sql) => {
+        if (databaseType === 'postgresql' && signal.aborted)
+          return lost()
         await lockExecutionRow(sql, id)
+        if (databaseType === 'postgresql' && signal.aborted)
+          return lost()
+        phase = 'reserve'
         const changed = data(await sql.execute(`UPDATE ${EXECUTIONS} SET event_sequence = event_sequence + 1, event_bytes = event_bytes + ?
           WHERE id = ? AND execution_token = ? AND owner_generation = ? AND state = 'running' AND leased_until > ${now}
             AND run_until > ${now} AND event_sequence < ? AND event_bytes <= ?`, [
@@ -1789,8 +1921,11 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
             ? eventLimit()
             : lost()
         }
-        if (claim.request.eventTarget && !internal)
+        if (claim.request.eventTarget && !internal) {
+          phase = 'stage'
           return core.ok(await delivery.stage(sql, claim, value, bytes))
+        }
+        phase = 'append'
         const row = data(await sql.get<{ event_sequence: number | string }>(`SELECT event_sequence FROM ${EXECUTIONS} WHERE id = ?`, [id]))
         const sequence = Number(row?.event_sequence)
         const published = data(await sql.execute(`INSERT INTO ${EVENTS} (id, execution_id, sequence_number, event_json, created_at)
@@ -1807,9 +1942,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (published.changes !== 1)
           throw new Error('Event owner lost')
         return core.ok(undefined)
-      })
-      if (!result.success)
+      }))
+      if (!result.success) {
+        logger.warn('Runner event persistence failed', {
+          executionId: id,
+          errorCode: HaiRunnerError.UNAVAILABLE.code,
+          ...databaseDiagnostic(result.error, phase),
+        })
         return unavailable()
+      }
       if (!result.data.success)
         return result.data
       return result.data.data === undefined
@@ -1956,12 +2097,15 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
      * 正常完成按是否有输出记 succeeded/failed。同一事务把该执行的排队子任务取消、
      * 运行子任务转为 cancelling（parent-ended），避免子任务在父任务消失后继续运行。
      */
-    async finish({ id, executionToken }: RunnerLease, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void>> {
-      return serialized(async (sql) => {
+    async finish({ id, executionToken }: RunnerLease, output: RunnerJson | undefined, stopped: boolean): Promise<HaiResult<void | 'busy'>> {
+      const busy: HaiResult<'busy'> = databaseType === 'postgresql'
+        ? core.ok('busy')
+        : unavailable()
+      async function commit(sql: DmlOperations) {
         if (!await lockExecutionRow(sql, id, true)) {
           const existing = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ? AND execution_token = ? AND owner_generation = ?`, [id, executionToken, owner.generation]))
           return existing
-            ? unavailable()
+            ? busy
             : lost()
         }
         if (!stopped) {
@@ -1986,7 +2130,7 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (child.parent_id && !await lockExecutionRow(sql, child.parent_id, true)) {
           const exists = data(await sql.get(`SELECT id FROM ${EXECUTIONS} WHERE id = ?`, [child.parent_id]))
           if (exists)
-            return unavailable()
+            return busy
         }
         const parent = child.parent_id
           ? data(await sql.get<ExecutionRow>(
@@ -2028,7 +2172,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelled', reason = 'parent-ended', updated_at = ${now} WHERE parent_id = ? AND state = 'queued'`, [id]))
         data(await sql.execute(`UPDATE ${EXECUTIONS} SET state = 'cancelling', reason = 'parent-ended', updated_at = ${now} WHERE parent_id = ? AND state = 'running'`, [id]))
         return core.ok(undefined)
-      }, unavailable())
+      }
+      return inExecutionOrder(executionToken, () => coordinated<void | 'busy'>(commit, busy, 'finish'))
     },
   }
 }

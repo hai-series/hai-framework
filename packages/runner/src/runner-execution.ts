@@ -41,11 +41,14 @@ interface LocalExecution extends RunnerLease {
  * ```
  */
 interface PendingFinalization {
-  commit: () => Promise<boolean>
+  id: string
+  commit: () => Promise<HaiResult<void | 'busy'>>
   retryMs: number
   nextAt: number
   renewUntil: number
-  operation?: Promise<boolean>
+  reportedBusy?: boolean
+  reportedFailure?: boolean
+  operation?: Promise<void>
 }
 
 /** 持久化提交、输出和单条事件共用的 JSON 字节上限。 */
@@ -160,18 +163,40 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
   const poolKey = (kind: string, key: string) => `${kind}:${key}`
   const stillUnconfirmed = async () => false
 
-  /** 终态写入与物理回收分别重试；同一任务最多执行一轮写入。 */
+  /** 已提交或已失租的代次不再写入。正常的短暂锁竞争只触发退避，存储故障首次就报告。 */
+  async function commitFinalState(token: string, pending: PendingFinalization) {
+    const result = await pending.commit().catch(() => core.err(HaiRunnerError.UNAVAILABLE, runnerM('runner_unavailable')))
+    if (pendingFinalizations.get(token) !== pending)
+      return
+    const finished = result.success
+      ? result.data !== 'busy'
+      : result.error.code === HaiRunnerError.LEASE_LOST.code
+    if (finished) {
+      pendingFinalizations.delete(token)
+      running.delete(token)
+      return
+    }
+    if (!result.success && !pending.reportedFailure) {
+      pending.reportedFailure = true
+      logger.warn('Managed execution final state could not be committed', {
+        executionId: pending.id,
+        errorCode: result.error.code,
+        traceId: result.error.traceId,
+      })
+    }
+    if (result.success && pending.retryMs === FINALIZATION_RETRY_MS && !pending.reportedBusy) {
+      pending.reportedBusy = true
+      logger.warn('Managed execution finalization still waiting for a lock', { executionId: pending.id })
+    }
+    pending.nextAt = performance.now() + Math.random() * pending.retryMs
+    pending.retryMs = Math.min(FINALIZATION_RETRY_MS, pending.retryMs * 2)
+  }
+
+  /** 心跳与关闭流程共用在途结算，保证同一代次只有一次写入正在执行。 */
   function finalize(token: string, pending: PendingFinalization) {
-    pending.operation ??= pending.commit().catch(() => false).then((committed) => {
-      if (committed && pendingFinalizations.get(token) === pending) {
-        pendingFinalizations.delete(token)
-        running.delete(token)
-      }
-      // 结算重试错开下一波领取，初次失败时尽早释放占用的额度。
-      pending.nextAt = performance.now() + Math.random() * Math.min(FINALIZATION_RETRY_MS, pending.retryMs)
-      pending.retryMs = Math.min(FINALIZATION_RETRY_MS, pending.retryMs * 2)
-      return committed
-    }).finally(() => { pending.operation = undefined })
+    pending.operation ??= commitFinalState(token, pending).finally(() => {
+      pending.operation = undefined
+    })
     return pending.operation
   }
 
@@ -187,6 +212,7 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
     const cancellation = await (requested ?? running.get(executionToken)?.cancellation)
     let needsCancellation = cancellation !== undefined && !cancellation.success
     const pending: PendingFinalization = {
+      id,
       retryMs: 50,
       nextAt: 0,
       renewUntil: performance.now() + runtime.config!.leaseMs,
@@ -194,16 +220,14 @@ export function createRunnerExecution(runtime: RunnerRuntime) {
         if (needsCancellation) {
           const recorded = await current.cancelOwned({ id, executionToken }, true)
           if (!recorded.success)
-            return recorded.error.code === HaiRunnerError.LEASE_LOST.code
+            return recorded
           needsCancellation = false
         }
-        const result = await current.finish({ id, executionToken }, output, stopped)
-        return result.success || result.error.code === HaiRunnerError.LEASE_LOST.code
+        return current.finish({ id, executionToken }, output, stopped)
       },
     }
     pendingFinalizations.set(executionToken, pending)
-    if (!await finalize(executionToken, pending))
-      logger.warn('Managed execution final state could not be committed', { executionId: id })
+    await finalize(executionToken, pending)
   }
 
   /**

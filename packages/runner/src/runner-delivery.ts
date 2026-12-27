@@ -142,11 +142,17 @@ export function createEventDelivery(config: RunnerConfig, owner: RunnerOwner, no
       claim.executionToken,
       owner.generation,
     ])
-    if (!stored.success || stored.data.changes !== 1)
-      throw new Error('Event could not be staged')
+    if (!stored.success || stored.data.changes !== 1) {
+      throw new Error('Event could not be staged', {
+        cause: stored.success ? undefined : stored.error,
+      })
+    }
     const saved = await sql.get<{ acknowledged: number | string }>(`SELECT acknowledged FROM ${DELIVERY} WHERE id = ?`, [claim.id])
-    if (!saved.success || !saved.data)
-      throw new Error('Missing delivery state')
+    if (!saved.success || !saved.data) {
+      throw new Error('Missing delivery state', {
+        cause: saved.success ? undefined : saved.error,
+      })
+    }
     return Number(saved.data.acknowledged) + 1
   }
 

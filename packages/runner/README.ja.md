@@ -30,6 +30,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 通常のルートタスクは主体別の 16 分割で受け付けます。上限付近、親子タスク、再利用、外部イベントは共有調整を続けます。全ノードで上限を統一し、更新前に旧ノードの書き込みを終えてください。
 
+PostgreSQL では、同じ実行のバックグラウンドのリース更新、イベント書き込み、終了処理を順にコミットします。別の実行の終了処理や通常の親なしジョブの取得は並行して進みます。期限の確認時にロック中の行はスキップし、枠を保持したままロック解放後にデータベース時刻で再確認します。
+
 | 操作                     | 入口                      | 詳細                                                            |
 | ------------------------ | ------------------------- | --------------------------------------------------------------- |
 | 月報を投入               | `runner.submit`           | [使い方](../../docs/usage/function/runner.ja.md#tasks)          |
@@ -40,7 +42,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 元の入力は信頼できるサーバーで `runner.getWithInput` を呼び出して取得します。更新前に確認します。 [ノードのドレイン](../../docs/usage/operations/nodes.ja.md) · [Podman](../../docs/usage/development/ai-acp.ja.md#nested-rootless-podman)
 
-[全 API・引数・利用例](../../docs/usage/function/runner.ja.md#api-reference)
+[全 API・引数・利用例](../../docs/usage/function/runner.ja.md#api-reference) · [タスク失敗時に確定済みの書き込みを確認する](../../docs/usage/data/runner.ja.md#event-write-failure)
 
 ## データ構造
 

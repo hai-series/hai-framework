@@ -3,6 +3,7 @@ import type { RunnerDelivery, RunnerEventSink } from '../src/index.js'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { HaiRunnerError, runner } from '../src/index.js'
+import { observeEventFailure, value as take } from './helpers/runner-storage.js'
 
 const scope = { tenantId: 'studio', userId: 'alice' }
 const other = { ...scope, userId: 'bob' }
@@ -19,13 +20,6 @@ const config = {
   eventStorage: { mode: 'external' },
 } as const
 const api = runner.create()
-
-function take<T>(result: HaiResult<T>) {
-  expect(result.success).toBe(true)
-  if (!result.success)
-    throw new Error(result.error.message)
-  return result.data
-}
 
 beforeEach(async () => {
   take(await reldb.init({ type: 'sqlite', database: ':memory:' }))
@@ -70,6 +64,49 @@ it.each([undefined, 'internal'] as const)('保留内置事件路径 %s', async (
   })
   expect(publish).not.toHaveBeenCalled()
   expect(take(await runner.eventStatus(scope, id)).mode).toBe('internal')
+})
+
+it.each([
+  ['reserve', 'UPDATE OF event_sequence ON hai_runner_executions WHEN NEW.event_sequence > OLD.event_sequence'],
+  ['append', 'INSERT ON hai_runner_events'],
+  ['stage', 'UPDATE OF pending_json ON hai_runner_event_delivery WHEN NEW.pending_json IS NOT NULL'],
+] as const)('事件持久化失败回滚并关联数据库日志，载荷和异常正文不进入 %s 告警', async (phase, trigger) => {
+  const publish = vi.fn<RunnerEventSink['publish']>()
+  const mode = phase === 'stage'
+    ? 'external'
+    : 'internal'
+  take(await runner.init({
+    ...config,
+    eventStorage: { mode },
+  }, {
+    eventSink: {
+      id: 'host',
+      kinds: [kind],
+      publish,
+    },
+  }))
+  take(await reldb.sql.execute(`CREATE TRIGGER fail_event BEFORE ${trigger}
+    BEGIN SELECT RAISE(ABORT, 'private-storage-details'); END`))
+  const failure = observeEventFailure()
+  try {
+    take(runner.register(kind, async (_input, ctx) => {
+      const emitted = await ctx.emit({ text: 'private-body' })
+      if (!emitted.success)
+        throw new Error('Report event failed')
+      return 'ok'
+    }))
+    const { id } = take(await runner.submit(request))
+    await expect.poll(() => runner.get(scope, id)).toMatchObject({
+      success: true,
+      data: { status: 'failed', failure: 'handler-failed' },
+    })
+    expect(publish).not.toHaveBeenCalled()
+    expect(take(await runner.eventStatus(scope, id))).toMatchObject({ pending: false, latestSequence: 0 })
+    failure.verify(id, phase)
+  }
+  finally {
+    failure.stop()
+  }
 })
 
 it('拒绝缺少端口、错误模式和不匹配的目标，不启动业务处理器', async () => {

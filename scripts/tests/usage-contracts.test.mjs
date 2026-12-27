@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { ACPAgentSchema } from '@h-ai/ai'
 import { reldb } from '@h-ai/reldb'
 import { runner } from '@h-ai/runner'
+import { marked } from 'marked'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
 
@@ -138,19 +139,24 @@ it('runner 三语数据库总览与字段表覆盖共享库中的实际表、列
         for (const name of names) {
           const columns = checked(await reldb.sql.query('SELECT * FROM pragma_table_info(?)', [name]))
           const section = text.split(`### \`${name}\``)[1].split('\n###')[0]
-          // SQLite 把两种文本类型都映射成 TEXT，MySQL 需要 LONGTEXT 才能保存完整信封。
-          if (name === 'hai_runner_event_delivery')
-            expect(section).toContain('| `pending_json` | `LONGTEXT` |')
-          const fields = [
-            ...section.matchAll(/^\| `(\w+)` \| `(\w+)` \| ([^|]+) \| ([^|]+) \|/gm),
-          ].map(([, field, type, nullable, defaultValue]) => ({
-            field,
-            type: ({ BIGINT: 'INTEGER', JSON: 'TEXT', LONGTEXT: 'TEXT' })[type] ?? type,
-            nullable: ['是', 'Yes', '可'].includes(nullable),
-            defaultValue: defaultValue === '—'
-              ? null
-              : defaultValue.replaceAll('`', ''),
-          }))
+          // 同一小节可能先介绍状态转换，按类型列表头识别字段表，忽略 Markdown 的对齐空格。
+          const schema = marked.lexer(section).find(token => token.type === 'table' && ['类型', 'Type', '型'].includes(token.header[1]?.text))
+          expect(schema, name).toBeDefined()
+          const fields = schema.rows.map((row) => {
+            const [field, type, nullable, defaultValue] = row.map(cell => cell.text.replaceAll('`', ''))
+            // SQLite 把两种文本类型都映射成 TEXT，MySQL 需要 LONGTEXT 才能保存完整信封。
+            if (name === 'hai_runner_event_delivery' && field === 'pending_json')
+              expect(type).toBe('LONGTEXT')
+            expect(['是', '否', 'Yes', 'No', '可', '不可']).toContain(nullable)
+            return {
+              field,
+              type: ({ BIGINT: 'INTEGER', JSON: 'TEXT', LONGTEXT: 'TEXT' })[type] ?? type,
+              nullable: ['是', 'Yes', '可'].includes(nullable),
+              defaultValue: defaultValue === '—'
+                ? null
+                : defaultValue,
+            }
+          })
           expect(fields, name).toEqual(columns.map(row => ({
             field: row.name,
             type: row.type,

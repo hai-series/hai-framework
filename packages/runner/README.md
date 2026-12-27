@@ -32,6 +32,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 普通根任务按主体进入 16 个受理分片。临近队列上限、父子任务、复用和外部事件仍统一协调。所有节点使用相同容量配置，升级前排空旧提交者。
 
+使用 PostgreSQL 时，同一执行的后台续租、事件写入和结算事务依次提交。不同执行可同时结算，普通根任务仍可领取。过期扫尾跳过已锁的执行，保留其名额，释放锁后再按数据库时间核对。
+
 | 任务               | 调用入口                  | 专节                                                       |
 | ------------------ | ------------------------- | ---------------------------------------------------------- |
 | 提交月报           | `runner.submit`           | [用法](../../docs/usage/function/runner.md#tasks)          |
@@ -42,7 +44,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/runner @h-ai/reldb
 
 需要原始输入时从可信服务端调用 `runner.getWithInput`。更新执行库前阅读 [节点排空](../../docs/usage/operations/nodes.md) · [Podman](../../docs/usage/development/ai-acp.md#nested-rootless-podman)
 
-[全部接口、参数与示例](../../docs/usage/function/runner.md#api-reference)
+[全部接口、参数与示例](../../docs/usage/function/runner.md#api-reference) · [排查任务失败但业务已经写入的情况](../../docs/usage/data/runner.md#event-write-failure)
 
 ## 数据结构
 

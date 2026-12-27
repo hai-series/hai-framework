@@ -55,6 +55,22 @@ Use `runner.get(scope, id)` for the latest receipt. On success, read `data.statu
 | `cancelled` | The task has ended. Previously committed events remain readable, and a control child may show `parent-ended`. | Stop polling and keep the record as needed. |
 | `unknown` | `owner-lost` or `cleanup-unconfirmed`. `reconciledAt` records when resource cleanup was verified. The business outcome still needs review. | Keep the ID and have an operator verify and release resources on the original execution node. |
 
+<a id="event-write-failure"></a>
+
+### A report exists but its completion event is missing
+
+A handler might commit a report before calling `context.emit()` to record completion. A PostgreSQL lock timeout on the execution row can prevent the event from being stored. If the handler checks that failure and throws, the receipt can show `failed` with `handler-failed`. The report may still exist.
+
+Look up the receipt and events by execution ID, then check the file by business ID. While the record is retained, submitting the same scope, kind and parameters with the same [idempotency key](../function/runner.en.md#keys) retrieves the original execution. Check for existing effects before deciding whether to submit a new job.
+
+Search the Runner log for `Runner event persistence failed` and the `executionId`. Use the `traceId`, when present, to find the RelDB error. For example, a PostgreSQL row lock timeout produces `errorCode=hai:runner:023` and `databaseErrorCode=hai:reldb:002` in Runner and `55P03` in RelDB.
+
+The `phase` identifies the failed step. Runner locks the execution row (`lock`), reserves an event sequence number and capacity (`reserve`), then stores the event internally (`append`) or stages it for external delivery (`stage`). The value `transaction` means only transaction-level details are available. After a staging failure, check `runner.eventStatus(scope, id)` before retrying delivery. Only pending events can be redelivered.
+
+Each worker processes background renewals, event writes and settlement transactions in arrival order for each execution. Waiting in that queue uses no database connection. External delivery runs after commit, so renewals can continue while the host acknowledges an event. Another transaction can still hold the row long enough to cause a timeout. Use `pg_blocking_pids` and `pg_stat_activity` to identify the blocker and its commit wait. Statement age alone cannot tell you how long a lock request has waited.
+
+Expiry checks use `FOR UPDATE SKIP LOCKED`. A locked execution retains its state and slot while other nodes can process unrelated work. A later poll acquires the lock and checks database time again. An execution that lost its lease becomes `unknown` without automatic replay.
+
 <a id="tables"></a>
 
 ## Database
@@ -285,16 +301,22 @@ Alias rows are deleted with the job sheet (foreign-key cascade). After the job i
 
 ### `hai_runner_gate`
 
+On PostgreSQL, an ordinary root claim locks row 1 with `FOR NO KEY UPDATE` before checking capacity. Two workers cannot allocate the last slot at once. Settlement takes `FOR KEY SHARE` on row 1, then locks the execution and, when needed, its parent. Settlements can run alongside each other and ordinary root claims. Child claims, coupled submissions and maintenance still take `FOR UPDATE` on row 1.
+
+The unlocked check and the check under the gate each aggregate current usage. Ordinary root jobs count slots by scope and capacity class. A concurrency group uses the lowest active limit across scopes. Unreconciled `unknown` jobs still occupy slots. Eligible jobs sort by scope usage, creation time and execution ID, in ascending order.
+
+When a lock is busy, the worker backs off and retries the same result. If contention persists at the backoff limit, it logs `Managed execution finalization still waiting for a lock` once. A missing gate row or database error triggers `Managed execution final state could not be committed` on the first failure. Match the execution ID and any trace ID with the database logs and check the stored outcome before repeating any business action.
+
 Row `id = 1` coordinates claims, cancellations, settlements, reconciliation, warm reservations and cleanup. SQLite also uses this row for submissions. PostgreSQL and MySQL seed 16 additional admission rows (`id = 2–17`).
 
 - An ordinary root job selects a shard by the tenant and user hash. One transaction locks the row with `FOR UPDATE`, checks idempotency and capacity, and inserts the job.
 - Each shard admits at most one uncommitted submission. With fewer than 16 free slots, the transaction releases the shard before retrying with all shards locked in ascending ID order and recounting. A `maxQueued` below 16 always takes this path.
 - Requests with a parent, reuse key or external event delivery lock row 1 before all shards. Use the same queue limit on every replica.
 
-| Field | Type | Nullable | Database default | Purpose | Example |
-| --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | No | — | Primary key. Row 1 coordinates scheduling. Rows 2 through 17 coordinate admission. | `1` |
-| `revision` | `BIGINT` | No | — | Starts at zero. Serialized scheduler transactions increment the counter on row 1. Admission using only row locks leaves it unchanged. | `2` |
+| Field      | Type     | Nullable | Database default | Purpose                                                                                                                                 | Example |
+| ---------- | -------- | -------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `id`       | `BIGINT` | No       | —                | Primary key. Row 1 coordinates scheduling. Rows 2 through 17 coordinate admission.                                                      | `1`     |
+| `revision` | `BIGINT` | No       | —                | Starts at zero. Serialized scheduling on SQLite and MySQL increments row 1. PostgreSQL uses row locks and leaves the counter unchanged. | `2`     |
 
 `get`, `events` and `find` are read-only. Lease renewal, event writes and container updates use conditional updates on execution rows.
 
@@ -306,7 +328,7 @@ Row `id = 1` coordinates claims, cancellations, settlements, reconciliation, war
 
 Two API nodes submit a report with the same scope, kind and idempotency key. A locks the shard and inserts the job. B waits on that shard and returns the same execution ID after A commits. Other shards can still accept work when capacity permits.
 
-Back up all coordination rows. If a required row is missing, admission or cancellation returns `UNAVAILABLE`. Background operations that skip busy locks defer work. Isolate writers and verify the data before reinitializing Runner. Drain old submitters before changing the locking protocol.
+Back up all coordination rows. If a required row is missing, admission or cancellation returns `UNAVAILABLE`. Isolate writers and verify the data before reinitializing Runner. Drain old submitters before changing the locking protocol.
 
 <a id="table-hai-runner-nodes"></a>
 

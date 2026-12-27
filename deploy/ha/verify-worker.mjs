@@ -81,6 +81,14 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
     const attempts = async () => value(await reldb.sql.query('SELECT * FROM attempts'))
     const starts = async () => value(await reldb.sql.query('SELECT * FROM starts'))
     const state = async id => value(await api.get(scope, id))
+    // 一旦写入失败或未知终态，继续轮询会掩盖真实失败原因。只保留执行标识和状态。
+    const completed = async (id) => {
+      const row = await state(id)
+      if (row.status === 'queued' || row.status === 'running' || row.status === 'cancelling')
+        return undefined
+      assert.equal(row.status, 'succeeded', `Execution ${id} ended as ${row.status} (${row.failure ?? 'no reason'})`)
+      return row.output
+    }
     async function ready(total) {
       await eventually(async () => {
         for (const [nodeId, worker] of workers) {
@@ -125,12 +133,37 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
           : { hold: false },
         nodeId,
       }))
-      await eventually(async () => (await state(job.id)).status === 'succeeded', 'healthy worker', 15000)
-      return (await state(job.id)).output
+      let output
+      await eventually(async () => {
+        output = await completed(job.id)
+        return output !== undefined
+      }, `worker result for ${job.id}`, 15000)
+      return output
     }
-    const survivor = await submit()
+    // 旧代次尚未核验时，由幸存节点处理并发流量。相同请求同时到达两次，副作用表不做去重。
+    const burst = Array.from({ length: 12 }, (_, index) => ({
+      ...request,
+      input: { hold: false },
+      idempotencyKey: `during-outage-${index}`,
+    }))
+    const [survivor, jobs] = await Promise.all([
+      submit(),
+      Promise.all(burst.map(async (job) => {
+        const [a, b] = await Promise.all([
+          api.submit(job),
+          api.submit(job),
+        ])
+        assert.equal(value(a).id, value(b).id)
+        return value(a).id
+      })),
+    ])
     assert.ok(workers.has(survivor.nodeId))
     assert.notEqual(survivor.nodeId, receipt.node_id)
+    assert.equal(new Set(jobs).size, burst.length)
+    await eventually(async () => {
+      const outputs = await Promise.all(jobs.map(completed))
+      return outputs.every(output => output?.nodeId === survivor.nodeId)
+    }, 'surviving worker completed the burst', 15000)
     await eventually(async () => (await state(id)).status === 'unknown', 'lost owner detection', 15000)
     assert.equal((await state(id)).failure, 'owner-lost')
     assert.equal(value(await api.submit(request)).id, id)
@@ -149,7 +182,12 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
     assert.equal((await state(id)).reconciledAt, undefined)
     const all = await attempts()
     assert.deepEqual(all.filter(row => row.id === id), [receipt])
-    assert.equal(all.length, 3)
+    for (const job of jobs) {
+      assert.deepEqual(all.filter(row => row.id === job), [
+        { id: job, node_id: survivor.nodeId, generation: survivor.generation },
+      ])
+    }
+    assert.equal(all.length, 3 + jobs.length)
     t.diagnostic(`节点重启至完成定向任务及跨宿主拒绝核验 ${Math.round(performance.now() - restart)} ms`)
 
     // 原宿主仍在时验证相反路径。没有额外容器或外部服务，处理器只写过一次测试表。
