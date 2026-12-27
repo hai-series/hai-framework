@@ -2114,7 +2114,7 @@
 
 选择「可视化编辑」，在行首输入 `##` 和空格即可创建二级标题，输入 `**重点**` 即可加粗。「编辑表格」演示如何插表、编辑单元格和增删行列。`bind:content` 实时同步 Markdown 草稿。文档默认只读，保存由应用负责。
 
-工具栏可复制或下载原文。`remoteImages={false}` 可阻止加载网络图片。根据[解析选项](#markdown-parse-options)，单行 JSON 可缩进展示，长行可自动折行，原始代码保持不变。
+工具栏可复制或下载原文。`remoteImages={false}` 可阻止加载网络图片。根据[解析选项](../function/ui.md#markdown-parse-options)，单行 JSON 可缩进展示，长行可自动折行，原始代码保持不变。
 
 ![AiDocumentEditor 示例截图](../images/ui-component-aidocumenteditor.png)
 
@@ -2166,7 +2166,7 @@
 
 #### MarkdownRenderer
 
-在消息、评论或帮助页面中呈现 Markdown。此例把标题、加粗和列表渲染为只读内容。代码块按[解析选项](#markdown-parse-options)展示：单行 JSON 展开缩进多行，长行折行。
+在消息、评论或帮助页面中呈现 Markdown。此例把标题、加粗和列表渲染为只读内容。代码块按[解析选项](../function/ui.md#markdown-parse-options)展示：单行 JSON 展开缩进多行，长行折行。
 
 ![MarkdownRenderer 示例截图](../images/ui-component-markdownrenderer.png)
 

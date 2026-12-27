@@ -16,7 +16,8 @@
 | 创建或审查框架模块 | [hai-module-create](.agents/skills/hai-module-create/SKILL.md)、[hai-module-review](.agents/skills/hai-module-review/SKILL.md)、[历次审查的复查路径](.agents/skills/hai-module-review/review.md#历次审查的复查路径) |
 | 撰写或审查框架模块文档 | [模块文档规范](.agents/instructions/module-documentation.md) |
 | 需求/设计审查与文档驱动实施 | [hai-spec-review](.agents/skills/hai-spec-review/SKILL.md)、[hai-spec-implement](.agents/skills/hai-spec-implement/SKILL.md) |
-| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[仓库 CI](.agents/instructions/ci.md)、[应用 CI 技能](packages/cli/templates/skills/hai-ci/SKILL.md) |
+| 测试、CI 与证据 | [hai-app-tests](.agents/skills/hai-app-tests/SKILL.md)、[仓库 CI](.agents/instructions/ci.md)、[部署集成与故障演练](docs/usage/governance/verification.md#repository-deployment-tests)、[应用 CI 技能](packages/cli/templates/skills/hai-ci/SKILL.md) |
+| 生产发布审查 | [发布检查](docs/usage/governance/verification.md#production-release)、[生产契约复查](.agents/skills/hai-module-review/review.md#生产契约复查)、[可访问性复测](packages/cli/templates/skills/hai-ui-review/checklist.md#可访问性复测) |
 | PR、提交或分支差异 | [hai-pr-review](.agents/skills/hai-pr-review/SKILL.md) |
 | 源码、网站、镜像或原生构建 | [hai-build](packages/cli/templates/skills/hai-build/SKILL.md)、[网站挂载目录](packages/cli/templates/skills/hai-build/paths.md) |
 | UI 设计与组件实现 | [hai-ui-design](.agents/skills/hai-ui-design/SKILL.md)、[hai-ui](.agents/skills/hai-ui/SKILL.md)、[仓库设计约定](.agents/instructions/ui-design.md) |
@@ -73,7 +74,7 @@
 
 多实例上线先核对[共享状态与恢复](.agents/instructions/distributed-state.md)和[多机部署与演练](deploy/ha/README.md)。IAM 初始管理账号用 iam.user.bootstrapAdministrator，受保护管理写入用 iam.user.runAdminMutation。外部依赖探测、数据库连接池与通知并发均需按集群峰值核算。
 
-- [模块文件与变量前缀](docs/usage/configuration/README.md#file-map)、[环境文件与运行配置](docs/usage/configuration/runtime.md)、[变量清单](.env.example)：Core 与部署同源先父 JSON 后细项，高来源父对象清除低来源细项；秘密不得进入公开变量或浏览器。
+- [模块文件与变量前缀](docs/usage/configuration/README.md#file-map)、[环境文件与运行配置](docs/usage/configuration/runtime.md)、[变量清单](.env.example)：Core 与部署同源先父 JSON 后细项，高来源父对象清除低来源细项；秘密不得进入公开变量或浏览器。生产移除 `HAI_E2E` 和 `HAI_E2E_MOCK`，见 [CLI 配置来源](docs/usage/configuration/cli.md)。
 - [模块参考索引](docs/usage/reference/README.md)：按模块定位配置、API 示例和数据结构。
 - [HTTP、Cookie 与访问控制](docs/usage/configuration/http.md)：Serv 和 Kit 共用 `http.access`、`http.trustedProxies`、`http.rateLimit` 及站点根绝对密钥交换路径。HTTP 手册还介绍刷新 Cookie、CORS 和文档授权。
 - [业务开发](docs/usage/development/README.md)、[ACP 接入与会话恢复](docs/usage/development/ai-acp.md)、[Codex Rootless Podman 测试任务](docs/usage/development/ai-acp.md#nested-rootless-podman)、[ACP Agent 支持矩阵](docs/usage/development/ai-acp.md#agent-compatibility)、[AI Playground](apps/ai-playground/README.md)：从对应能力的公开入口接入，授权与资源归属由可信服务端落实。

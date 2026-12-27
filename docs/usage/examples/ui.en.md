@@ -2114,7 +2114,7 @@ Offer Word, PDF, and Markdown exports from the same Markdown document. Pass the 
 
 Choose Visual editing and type `##` followed by a space at the start of a line for a heading or `**important**` for bold text. Choose “Edit a table” to insert tables, edit cells and add or delete rows and columns. `bind:content` updates the Markdown draft immediately. Documents start read-only. The app handles saving.
 
-Use the toolbar to copy or download the source. Set `remoteImages={false}` to block network images. The [parse options](#markdown-parse-options) control JSON indentation and line wrapping without changing the source.
+Use the toolbar to copy or download the source. Set `remoteImages={false}` to block network images. The [parse options](../function/ui.en.md#markdown-parse-options) control JSON indentation and line wrapping without changing the source.
 
 ![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.en.png)
 
@@ -2166,7 +2166,7 @@ Edit a structured table and receive updated snapshots. The host supplies `tableD
 
 #### MarkdownRenderer
 
-Display Markdown in messages, comments, or help pages. This example renders a heading, bold text, and a list as read-only content. Code blocks follow the [parse options](#markdown-parse-options): single-line JSON expands into indented lines and long lines wrap.
+Display Markdown in messages, comments, or help pages. This example renders a heading, bold text, and a list as read-only content. Code blocks follow the [parse options](../function/ui.en.md#markdown-parse-options): single-line JSON expands into indented lines and long lines wrap.
 
 ![MarkdownRenderer Preview](../images/ui-component-markdownrenderer.png)
 

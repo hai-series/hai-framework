@@ -18,6 +18,8 @@
 
 以调用方可观察的结果选择检查。比如改变反馈列表的默认分页大小，用同一批数据验证省略 `pageSize` 和显式指定两条路径，说明已有页面和模板是否需要调整。涉及权限、写入或外部操作时，覆盖拒绝和恢复路径。[验证与结果记录](verification.md) · [权限与恢复审查](security-review.md)
 
+[生产发布检查](verification.md#production-release)
+
 <a id="design-history"></a>
 
 ## 回溯设计和发布记录

@@ -2114,7 +2114,7 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 「ビジュアル編集」で行頭に `##` と半角スペースを入力すると見出し 2、`**重要**` と入力すると太字になります。「表を編集」では表の挿入、セル編集、行や列の追加と削除を試せます。`bind:content` で Markdown の下書きを随時同期します。初期状態は閲覧専用で、保存はアプリ側が行います。
 
-ツールバーから原文をコピーまたはダウンロードできます。`remoteImages={false}` でネットワーク画像の読み込みを止めます。[解析オプション](#markdown-parse-options)で原文を変更せずに JSON のインデントや長い行の折り返しを設定できます。
+ツールバーから原文をコピーまたはダウンロードできます。`remoteImages={false}` でネットワーク画像の読み込みを止めます。[解析オプション](../function/ui.ja.md#markdown-parse-options)で原文を変更せずに JSON のインデントや長い行の折り返しを設定できます。
 
 ![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.ja.png)
 
@@ -2166,7 +2166,7 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 #### MarkdownRenderer
 
-メッセージ、コメント、ヘルプで Markdown を表示します。この例では見出し、太字、リストを読み取り専用で表示します。コードブロックは[解析オプション](#markdown-parse-options)に従い、単一行の JSON はインデント付き複数行へ展開、長い行は折り返し表示されます。
+メッセージ、コメント、ヘルプで Markdown を表示します。この例では見出し、太字、リストを読み取り専用で表示します。コードブロックは[解析オプション](../function/ui.ja.md#markdown-parse-options)に従い、単一行の JSON はインデント付き複数行へ展開、長い行は折り返し表示されます。
 
 ![MarkdownRenderer プレビュー](../images/ui-component-markdownrenderer.png)
 

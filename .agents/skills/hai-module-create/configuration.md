@@ -20,6 +20,7 @@ LLM 请求协议使用 `llm.protocol`、`llm.models[].protocol` 和 `tempModel.p
 
 - 从入口查清单。按模块比对公开 Schema、宿主注册的应用私有 Schema、YAML 占位符、代码直接读取的变量和 CLI 模板。注意非 `HAI_` 的厂商变量、可选块及整体 JSON。用首项代表重复索引，区分上层对象与子字段，避免重复列举。
 - 从清单查入口。对照根目录和各应用的 `.env.example`、已跟踪的公共模式文件及生成工程，找不到消费者的旧名追到当前实现再判断。单列构建参数、部署注入、浏览器公开项和内部测试开关，避免把它们都当成应用运行变量。
+- 共用[源码扫描器](../../../packages/cli/src/commands/cli-config-references.ts)时，先从源码和 Schema 生成目录，再按目录生成示例。扫描器不能导入待生成的 JSON。改动生成路径时，在隔离副本移走目录文件，验证能够从头生成且再次执行无差异。
 - `pnpm check:env` 验证生成结果与生成器一致。再按[实际生效值](../../../packages/cli/templates/skills/hai-app-create/development.md#核对实际生效值)独立检查消费者，尤其是生成器未登记的新模块。对发现的遗漏或旧名，报告读写位置和影响，改变配置契约前按确认流程处理。
 
 ## 有 YAML Schema 的模块

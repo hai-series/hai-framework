@@ -13,6 +13,7 @@
 
 ## 公共契约
 
+- 生产验收按[发布检查](../../docs/usage/governance/verification.md#production-release)固定提交、锁文件、目标环境和真实业务输入。按[生产契约复查](../skills/hai-module-review/review.md#生产契约复查)对照实际打包结果、示例和生成工程，核对持久化效果与失败恢复。
 - 先区分生命周期模块、纯函数/工厂、客户端与框架适配器。不能给所有包套用 `init/close` 或 `HaiResult`；具体边界见 [模块规范](module-conventions.md)。
 - 有生命周期的模块按依赖顺序初始化，逐步检查结果，失败不继续启动；关闭时反序释放，覆盖并发初始化及失败清理。
 - 返回 `HaiResult` 的操作用 `if (!result.success) return result` 处理业务失败；不以 `try/catch` 代替结果判断。SDK 异常、流迭代、显式抛错 API 按各自契约处理。
@@ -60,7 +61,7 @@
 2. `pnpm lint`（根命令包含 `pnpm check:skills`、`pnpm check:readme` 和 `pnpm check:app`）
 3. `pnpm build`（涉及构建、模板、发布或跨包契约）
 4. `pnpm test`
-5. `pnpm --filter <workspace> test:e2e` 或根 `pnpm e2e`（UI、路由、端到端流程）；CLI 模板交付用 `pnpm --filter @h-ai/cli test:scaffold-gates`。
+5. `pnpm --filter <workspace> test:e2e` 或根 `pnpm e2e`（UI、路由、端到端流程）；CLI 模板交付用 `pnpm --filter @h-ai/cli test:scaffold-gates`。涉及 CLI 部署时按[独立部署集成说明](../../docs/usage/governance/verification.md#repository-deployment-tests)执行，根 `e2e` 只含部署 SDK 的部署测试。
 
 收集阶段使用一次脚本化调度，逐项保存退出码、耗时与日志，只读取汇总和必要失败片段。本仓库另须注意：
 

@@ -18,6 +18,8 @@ For changes to configuration, behavior or inputs and outputs, core logic, tables
 
 Choose checks according to what callers can observe. For a new default feedback page size, exercise calls that omit `pageSize` and calls that specify it, using the same dataset, and identify adjustments needed in existing screens and templates. Cover denial and recovery paths when changing permissions, writes, or external actions. [Verification and evidence](verification.en.md) · [Access and recovery review](security-review.en.md)
 
+[Production release checks](verification.en.md#production-release)
+
 <a id="design-history"></a>
 
 ## Trace design and release decisions
