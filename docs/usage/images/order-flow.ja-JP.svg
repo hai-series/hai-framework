@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="568" role="img" aria-labelledby="title description" xml:lang="ja-JP">
   <title id="title">注文を作成できるのは誰？</title>
-  <desc id="description">両者とも注文を閲覧できます。1250 セントの注文を送信すると、サーバーが入力内容と作成権限を確認します。業務担当者には注文 ID が返り、監査担当者には権限エラー 403 が返ります。</desc>
+  <desc id="description">両者とも注文を閲覧できます。12.50 元の注文を送信すると、サーバーが入力内容と作成権限を確認します。業務担当者には注文 ID が返り、監査担当者には権限エラー 403 が返ります。</desc>
   <style>
     :root {
       width: 100%;

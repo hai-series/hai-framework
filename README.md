@@ -47,9 +47,9 @@ CLI 会安装依赖、初始化 Git，并创建 Web 前端、独立的 Node.js �
 
 ## 在生成的应用中增加订单页
 
-[订单运营台教程](docs/usage/getting-started/tutorial.md)从 Fullstack 模板开始，用 [`CrudPage`](docs/usage/getting-started/kit.md#order-page) 搭建订单页。操作员点击“新建”，填入客户名和 `1250` 分。服务端返回订单号，刷新后仍能按客户名查到这笔订单。
+[订单运营台教程](docs/usage/getting-started/tutorial.md)从 Fullstack 模板开始，用 [`CrudPage`](docs/usage/getting-started/kit.md#order-page) 搭建订单页。给演示客户录入一本 12.50 元的方格笔记本。刷新后按订单尾号搜索，打开详情核对完整编号。
 
-![订单列表按时间倒序排列。首行是演示客户的 1250 分订单，表格上方可新建和搜索，下方可翻页。](docs/usage/images/fullstack-order.zh-CN.png)
+![订单号首列只显示末六位，随后是客户、商品、数量、订单金额和下单时间。第一笔是 12.50 元的方格笔记本。](docs/usage/images/fullstack-order.zh-CN.png)
 
 1. **定义一次输入和返回值。** 在[共享契约](docs/usage/getting-started/serv.md)中用 Zod 定义订单。`amountCents` 只能传正整数，12.50 元写成 `1250`。客户端得到调用类型，服务端按同一规则校验。
 2. **在服务端决定谁能写。** 业务操作员提交后得到订单号。审计管理员有查询权，尝试[直接调用创建接口](docs/usage/getting-started/kit.md)会得到 `success: false` 和 `error.httpStatus: 403`。

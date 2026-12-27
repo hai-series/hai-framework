@@ -47,11 +47,11 @@ In these browser previews, the user directory switches from a table to cards on 
 
 ## Add an orders page to the generated app
 
-The [order console tutorial](docs/usage/getting-started/tutorial.en.md) uses [`CrudPage`](docs/usage/getting-started/kit.en.md#order-page) to add orders to the Fullstack template. An operator selects Create and enters a customer name and `1250` cents. The server returns an order ID. After a reload, the operator can find the order by customer name.
+Follow the [order console tutorial](docs/usage/getting-started/tutorial.en.md) to build an orders page with [`CrudPage`](docs/usage/getting-started/kit.en.md#order-page) in the Fullstack template. Enter one grid notebook for CNY 12.50. Reload, search by the last six characters of the order ID, and open the details to check the full ID.
 
-![Orders sorted newest first, with Demo customer’s 1,250-cent order at the top, search and create controls above the table, and pagination below.](docs/usage/images/fullstack-order.en-US.png)
+![The first column shows the last six characters of each order ID, followed by customer, product, quantity, total and order time. A CNY 12.50 notebook appears first.](docs/usage/images/fullstack-order.en-US.png)
 
-1. **Define the input and result once.** Use Zod in the [shared contract](docs/usage/getting-started/serv.en.md). The field `amountCents` takes a positive integer, so the client sends $12.50 as `1250`. The client gets typed calls and the server validates each request against the same schema.
+1. **Define the input and result once.** Use Zod in the [shared contract](docs/usage/getting-started/serv.en.md). The field `amountCents` takes a positive integer, so the client sends CNY 12.50 as `1250`. The client gets typed calls and the server validates each request against the same schema.
 2. **Enforce permissions on the server.** A [business operator](docs/usage/getting-started/kit.en.md) can submit the order and receive its ID. An auditor can read it. A direct creation request from the auditor returns `success: false` and `error.httpStatus: 403`.
 3. **Make the same order available to the assistant.** Expose a [read-only lookup tool](docs/usage/getting-started/acp-tools.en.md#order-chat). The server checks access and the tool returns only the order ID and amount. The customer’s name stays on the server.
 

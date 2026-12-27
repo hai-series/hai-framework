@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="568" role="img" aria-labelledby="title description" xml:lang="en-US">
   <title id="title">Who can create an order?</title>
-  <desc id="description">Both roles can read orders. When a user submits an order for 1,250 cents, the server validates the input and checks the permission to create orders. The operator receives an order ID. The auditor receives a 403 error.</desc>
+  <desc id="description">Both roles can read orders. When a user submits an order for CNY 12.50, the server validates the input and checks the permission to create orders. The operator receives an order ID. The auditor receives a 403 error.</desc>
   <style>
     :root {
       width: 100%;

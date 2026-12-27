@@ -47,11 +47,11 @@ CLI が依存関係をインストールし、Git を初期化します。Web �
 
 ## 生成したアプリに注文画面を追加
 
-[注文管理チュートリアル](docs/usage/getting-started/tutorial.ja.md)では、Fullstack テンプレートに [`CrudPage`](docs/usage/getting-started/kit.ja.md#order-page) で注文画面を追加します。担当者が「作成」を選び、顧客名と `1250` セントを入力すると、サーバーが注文 ID を返します。再読み込み後も顧客名で注文を検索できます。
+[注文管理チュートリアル](docs/usage/getting-started/tutorial.ja.md)では、Fullstack テンプレートに [`CrudPage`](docs/usage/getting-started/kit.ja.md#order-page) で注文画面を追加します。12.50 元の方眼ノートを 1 冊登録します。再読み込み後、注文 ID の末尾で検索し、詳細で完全な ID を確認できます。
 
-![新着順の注文一覧。先頭にはデモ顧客の 1250 セントの注文があり、表の上に作成と検索、下にページ送りがあります。](docs/usage/images/fullstack-order.ja-JP.png)
+![先頭列は注文 ID の末尾 6 文字で、顧客名、商品、数量、注文金額、注文日時が続きます。先頭の注文は 12.50 元の方眼ノートです。](docs/usage/images/fullstack-order.ja-JP.png)
 
-1. **入力と戻り値を一度だけ定義する。** [共通の契約](docs/usage/getting-started/serv.ja.md)に Zod で注文を定義します。`amountCents` は正の整数で、12.50 ドルなら `1250` です。クライアントは型付きで呼び出せ、サーバーは同じスキーマで入力を検証します。
+1. **入力と戻り値を一度だけ定義する。** [共通の契約](docs/usage/getting-started/serv.ja.md)に Zod で注文を定義します。`amountCents` は正の整数で、12.50 元なら `1250` です。クライアントは型付きで呼び出せ、サーバーは同じスキーマで入力を検証します。
 2. **サーバーで権限を確認する。** [業務担当者](docs/usage/getting-started/kit.ja.md)が注文を登録すると注文 ID が返ります。監査管理者は参照できますが、登録 API を直接呼び出しても `success: false` と `error.httpStatus: 403` が返ります。
 3. **AI からも同じ注文を照会する。** 金額の照会を[読み取り専用ツール](docs/usage/getting-started/acp-tools.ja.md#order-chat)にします。サーバーで権限を確認し、ツールは注文 ID と金額だけを返します。顧客名はサーバーに残ります。
 

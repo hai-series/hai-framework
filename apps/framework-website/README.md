@@ -33,7 +33,7 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 - 使用文档截图和流程图由 Vite 从 `docs/usage/images` 输出，每次构建只包含当前图片。Kit 静态资源目录为 `public/`，包含网站图标与模板预览原图。PNG 与 SVG 的宽高在构建时读取，预留布局空间，保证文档锚点跳转稳定。
 - 文档路由在预渲染时用 `ui.parseMarkdown` 消毒并生成高亮和复制按钮。`StaticMarkdown` 接收已处理的 HTML，在浏览器中响应复制操作。`schema=...` 只用于示例校验。配置说明使用可复制的文字和代码，截图保留实际界面与操作状态。
 
-根 README、官网和手册的共用配图在 [docs/usage/images](../../docs/usage/images/) 维护。首页用可复制的命令启动 Web 与 API，命令和 Fullstack 预览共用同一条 CLI 指令。分享预览使用工作台原图。三语配图中，`fullstack-order` 取自[订单教程](../../docs/usage/getting-started/kit.md#order-page)生成的 Fullstack 工程。用 `business_operator` 在 `CrudPage` 新建一笔 1250 分的订单，重新加载后截取首屏（1360 × 650，像素比 2）。核对审计员只能查单。`runtime-agent` 是 Hai Agent 工作台使用示例订单和模拟工具回执的截图，`order-flow` 对应教程的权限分支，`terminals` 是同一 Fullstack 工程三个客户端的浏览器预览。替换原图时同步核对首页的宽高、替代文本和图注。
+根 README、官网和手册的共用配图在 [docs/usage/images](../../docs/usage/images/) 维护。首页用可复制的命令启动 Web 与 API，命令和 Fullstack 预览共用同一条 CLI 指令。分享预览使用工作台原图。三语配图中，`fullstack-order` 取自[订单教程](../../docs/usage/getting-started/kit.md#order-page)生成的 Fullstack 工程。用 `business_operator` 在 `CrudPage` 新建一笔 1250 分的方格笔记本订单，重新加载后截取首屏（1360 × 650，像素比 2）。核对订单号位于首列，桌面表格和手机卡片只显示末六位，审计员只能查单。`runtime-agent` 是 Hai Agent 工作台使用示例订单和模拟工具回执的截图，`order-flow` 对应教程的权限分支，`terminals` 是同一 Fullstack 工程三个客户端的浏览器预览。替换原图时同步核对首页的宽高、替代文本和图注。
 
 模板预览展示生成应用的 Fullstack 用户管理、Admin 登录、mobile-app 登录和静态 website 联系页。更新模板效果时运行对应真实生成场景，保留原始画面并检查展示内容。合成账号仅用于演示，移动画面展示浏览器布局。文档里的 website 图片直接复用，不重复保存。
 
