@@ -132,7 +132,12 @@ describe.skipIf(!enabled)('部署代理配置（真实 Nginx）', () => {
         expose: { hostPort: 18080 },
       },
     })).success).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
       .finally(() => deploy.close())
     expect(bundle.success, bundle.success ? undefined : bundle.error.message).toBe(true)
     if (!bundle.success || !bundle.data.bundlePath)
@@ -316,7 +321,12 @@ describe.skipIf(!enabled)('部署代理配置（真实 Nginx）', () => {
         expose: { hostPort: 18080 },
       },
     })).success).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
     expect(bundle.success, bundle.success ? undefined : bundle.error.message).toBe(true)
     if (!bundle.success || !bundle.data.bundlePath)
       throw new Error('Expected a DNS proxy deployment bundle')
@@ -511,7 +521,12 @@ describe.skipIf(!enabled)('部署代理配置（真实 Nginx）', () => {
         },
       },
     })).success).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
     expect(bundle.success, bundle.success ? undefined : bundle.error.message).toBe(true)
     if (!bundle.success || !bundle.data.bundlePath)
       throw new Error('Expected an HTTPS bundle')
@@ -713,6 +728,7 @@ describe.skipIf(!enabled)('部署代理配置（真实 Nginx）', () => {
       environment: 'test',
       bundleOnly: true,
       artifactDir: artifacts,
+      runtime,
       output: path.join(project, 'proxy.tar'),
     })
     expect(bundle.success, bundle.success ? undefined : bundle.error.message).toBe(true)
@@ -827,7 +843,12 @@ audio:
         expose: { hostPort: 18080 },
       },
     })).success).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
     if (!bundle.success || !bundle.data.bundlePath)
       throw new Error('Expected a route deployment bundle')
     const proxy = execFileSync('tar', ['-xOf', bundle.data.bundlePath, './.hai/web.conf'], { encoding: 'utf8', windowsHide: true })
@@ -948,7 +969,12 @@ audio:
           expose: { hostPort: 18080 },
         },
       })).success).toBe(true)
-      const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+      const bundle = await deploy.deployApp(project, {
+        environment: 'test',
+        bundleOnly: true,
+        artifactDir: artifacts,
+        runtime,
+      })
       if (!bundle.success)
         throw new Error(bundle.error.message)
       if (!bundle.data.bundlePath)
@@ -1079,7 +1105,12 @@ audio:
           : [],
       },
     })).success).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
     if (!bundle.success || !bundle.data.bundlePath)
       throw new Error('Expected an SSR origin deployment bundle')
     const proxy = execFileSync('tar', ['-xOf', bundle.data.bundlePath, './.hai/web.conf'], { encoding: 'utf8', windowsHide: true })
@@ -1181,7 +1212,12 @@ audio:
       },
     })
     expect(initialized.success, initialized.success ? undefined : initialized.error.message).toBe(true)
-    const bundle = await deploy.deployApp(project, { environment: 'test', bundleOnly: true, artifactDir: artifacts })
+    const bundle = await deploy.deployApp(project, {
+      environment: 'test',
+      bundleOnly: true,
+      artifactDir: artifacts,
+      runtime,
+    })
     if (!bundle.success || !bundle.data.bundlePath)
       throw new Error('Expected a request access deployment bundle')
     const proxy = execFileSync('tar', ['-xOf', bundle.data.bundlePath, './.hai/web.conf'], { encoding: 'utf8', windowsHide: true })

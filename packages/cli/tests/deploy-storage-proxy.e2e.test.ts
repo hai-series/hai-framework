@@ -12,6 +12,7 @@ import { storage } from '@h-ai/storage'
 import { GenericContainer, Network, Wait } from 'testcontainers'
 import { describe, expect, it } from 'vitest'
 import { stringify } from 'yaml'
+import { testContainerRuntimeCandidates } from './helpers/deploy-container-fixture.js'
 
 const enabled = process.env.HAI_DEPLOY_E2E === '1'
 
@@ -95,7 +96,7 @@ exec nginx -g 'daemon off;'`
           nginx: nginx.getId(),
           topology,
         }))
-        const runtime = (['docker', 'podman'] as const).find(command => spawnSync(command, [
+        const runtime = testContainerRuntimeCandidates().find(command => spawnSync(command, [
           'container',
           'inspect',
           nginx!.getId(),
@@ -191,7 +192,12 @@ exec nginx -g 'daemon off;'`
             expose: { hostPort: 18080 },
           },
         })).success).toBe(true)
-        const bundle = await deploy.deployApp(project, { environment: 'test', artifactDir: artifacts, bundleOnly: true })
+        const bundle = await deploy.deployApp(project, {
+          environment: 'test',
+          artifactDir: artifacts,
+          bundleOnly: true,
+          runtime,
+        })
         expect(bundle.success, bundle.success ? undefined : bundle.error.message).toBe(true)
         if (!bundle.success || !bundle.data.bundlePath)
           throw new Error('Expected a storage deployment bundle')
