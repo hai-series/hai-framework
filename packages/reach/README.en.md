@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/reach.en.md) fo
 
 ## Features
 
+`queue.concurrency` bounds delayed deliveries per node. A shared lock coordinates expiry maintenance. Workers claim individual rows. Budget for all replicas and reconcile uncertain deliveries before retrying.
+
 If a provider fails to close, `reach.close()` rejects. Call it again to retry only outstanding providers.
 
 | Task                            | Entry point                  | Guide                                                   |

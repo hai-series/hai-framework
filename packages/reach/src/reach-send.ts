@@ -221,7 +221,7 @@ const RECOVERY_INTERVAL_MS = 60 * 1000
  * @example 模块内部上下文
  * ```ts
  * function createContext(dndConfig: DndConfig, providers: Map<string, ReachProvider>, repo: SendLogRepository): SendSchedulerContext {
- *   return { dndConfig, providers, repo }
+ *   return { dndConfig, providers, repo, concurrency: 1 }
  * }
  * ```
  */
@@ -229,6 +229,7 @@ interface SendSchedulerContext {
   dndConfig: DndConfig
   providers: Map<string, ReachProvider>
   repo: SendLogRepository
+  concurrency: number
   timer?: ReturnType<typeof setTimeout>
   active?: Promise<void>
 }
@@ -249,13 +250,19 @@ export function startDndScheduler(
   dndConfig: DndConfig | undefined,
   providers: Map<string, ReachProvider>,
   repo: SendLogRepository | null,
+  concurrency = 1,
 ): void {
   const closing = schedulerContext
     ? stopDndScheduler()
     : undefined
   if (!repo || !dndConfig?.enabled || dndConfig.strategy !== 'delay')
     return
-  const context: SendSchedulerContext = { dndConfig, providers, repo }
+  const context: SendSchedulerContext = {
+    dndConfig,
+    providers,
+    repo,
+    concurrency,
+  }
   schedulerContext = context
   if (closing)
     void closing.then(() => runScheduledRecovery(context))
@@ -268,15 +275,11 @@ function runScheduledRecovery(context: SendSchedulerContext): void {
     return
   const { dndConfig, providers, repo } = context
   const mayStart = () => schedulerContext === context && !isDndBlocked(dndConfig)
+  let full = false
   context.active = (async () => {
-    // 仅维护一次，后续逐条领取不会重复扫过期状态和历史。
-    const recovered = await repo.recoverExpired()
-    if (!recovered.success) {
-      logger.warn('Failed to recover expired delivery records', { errorCode: recovered.error.code })
-      return
-    }
+    await recoverQueue(repo)
     if (mayStart())
-      await flushPendingMessages(providers, repo, mayStart)
+      full = await flushPendingMessages(providers, repo, mayStart, context.concurrency)
   })().catch((error: unknown) => {
     logger.warn('Failed to recover queued messages', { error })
   }).finally(() => {
@@ -284,7 +287,9 @@ function runScheduledRecovery(context: SendSchedulerContext): void {
       return
     const wait = isDndBlocked(dndConfig)
       ? Math.min(RECOVERY_INTERVAL_MS, msUntilDndEnd(dndConfig))
-      : RECOVERY_INTERVAL_MS
+      : full && context.concurrency > 1
+        ? 250
+        : RECOVERY_INTERVAL_MS
     context.timer = setTimeout(runScheduledRecovery, wait, context)
     context.timer.unref()
   })
@@ -304,39 +309,16 @@ export async function stopDndScheduler(): Promise<void> {
   await context?.active
 }
 
-/**
- * 一轮最多100次逐条领取，固定eligibleBefore让退避消息留给下轮，坏消息不在满批循环自旋。
- * 缓存锁只减少扫描；资格由数据库owner/租约/sending门闩决定，外部效果依赖幂等或unknown隔离。
- * @param providers - 当前已连接路由表。
- * @param repo - 持久队列。
- * @param mayStart - 同一生命周期仍有效且当前在免打扰时段外。
- *
- * @example 模块内部上下文
- * ```ts
- * async function flush(providers: Map<string, ReachProvider>, repository: SendLogRepository) {
- *   await flushPendingMessages(providers, repository, () => true)
- *   // 生命周期调度负责下一轮；不在此函数外无界while重试。
- * }
- * ```
- */
-async function flushPendingMessages(
-  providers: Map<string, ReachProvider>,
-  repo: SendLogRepository,
-  mayStart: () => boolean,
-): Promise<void> {
-  // 分布式锁：防止多节点同时 flush
-  // 注意：这里的锁主要用于减少惊群和重复扫描；真正的行级正确性由 repo.claimPendingBatch 的 claim 事务保证。
+/** 分布式锁只合并过期记录维护，慢速发送不会阻塞其他节点的行领取。 */
+async function recoverQueue(repo: SendLogRepository) {
   let lockOwner: string | null = null
-  // flushOwner 是本轮 flush 的短期 lease owner。
-  // 同一进程后续再次 flush 会生成新的 owner，避免旧批次在 lease 失效后误释放/误提交新批次的记录。
-  const flushOwner = `${reachNodeId}:${crypto.randomUUID()}`
   if (cache.isInitialized) {
     const lockResult = await cache.lock.acquire(FLUSH_LOCK_KEY, { ttl: FLUSH_LOCK_TTL })
     if (!lockResult.success) {
       logger.warn('Failed to acquire flush lock, continuing with row claims only', { error: lockResult.error.message })
     }
     else if (!lockResult.data) {
-      logger.info('Skipping flush, another node holds the lock')
+      logger.info('Skipping recovery sweep, another node holds the lock')
       return
     }
     else {
@@ -345,14 +327,63 @@ async function flushPendingMessages(
   }
 
   try {
-    // 固定本轮资格截止点，耗时发送期间到期的重试留到下一轮，避免毒消息重复占用预算。
-    const clock = await repo.currentTime()
-    if (!clock.success) {
-      logger.warn('Failed to read queue clock', { errorCode: clock.error.code })
-      return
+    const recovered = await repo.recoverExpired()
+    if (!recovered.success)
+      logger.warn('Failed to recover expired delivery records', { errorCode: recovered.error.code })
+  }
+  finally {
+    // 释放锁
+    if (lockOwner) {
+      try {
+        const released = await cache.lock.release(FLUSH_LOCK_KEY, lockOwner)
+        if (!released.success)
+          logger.warn('Failed to release flush lock', { errorCode: released.error.code, traceId: released.error.traceId })
+        else if (!released.data)
+          logger.debug('Flush lock ownership already expired')
+      }
+      catch {
+        logger.warn('Flush lock release threw')
+      }
     }
-    const eligibleBefore = clock.data
-    for (let processed = 0; processed < FLUSH_BATCH_SIZE && mayStart(); processed += 1) {
+  }
+}
+
+// ─── 发送入口 ───
+
+/**
+ * 一轮最多100次逐条领取，固定eligibleBefore让退避消息留给下轮，坏消息不在满批循环自旋。
+ * 缓存锁只减少扫描；资格由数据库owner/租约/sending门闩决定，外部效果依赖幂等或unknown隔离。
+ * @param providers - 当前已连接路由表。
+ * @param repo - 持久队列。
+ * @param mayStart - 同一生命周期仍有效且当前在免打扰时段外。
+ * @param concurrency - 节点的最大并行投递数。
+ *
+ * @example 模块内部上下文
+ * ```ts
+ * async function flush(providers: Map<string, ReachProvider>, repository: SendLogRepository) {
+ *   await flushPendingMessages(providers, repository, () => true, 1)
+ *   // 生命周期调度负责下一轮；不在此函数外无界while重试。
+ * }
+ * ```
+ */
+async function flushPendingMessages(
+  providers: Map<string, ReachProvider>,
+  repo: SendLogRepository,
+  mayStart: () => boolean,
+  concurrency: number,
+): Promise<boolean> {
+  const clock = await repo.currentTime()
+  if (!clock.success) {
+    logger.warn('Failed to read queue clock', { errorCode: clock.error.code })
+    return false
+  }
+  const eligibleBefore = clock.data
+  let budget = FLUSH_BATCH_SIZE
+  let claimed = 0
+  async function consume() {
+    const flushOwner = `${reachNodeId}:${crypto.randomUUID()}`
+    while (mayStart() && budget > 0) {
+      budget--
       // 按实际执行逐条领取，避免后排消息排队等待时耗尽租约；单轮处理数量有界。
       const claimResult = await repo.claimPendingBatch(flushOwner, {
         limit: 1,
@@ -368,6 +399,7 @@ async function flushPendingMessages(
       const row = claimResult.data[0]
       if (!row)
         return
+      claimed++
       if (!mayStart()) {
         const cancelled = await repo.cancelUnsentClaim(row, flushOwner)
         if (!cancelled.success) {
@@ -407,24 +439,13 @@ async function flushPendingMessages(
       }
     }
   }
-  finally {
-    // 释放锁
-    if (lockOwner) {
-      try {
-        const released = await cache.lock.release(FLUSH_LOCK_KEY, lockOwner)
-        if (!released.success)
-          logger.warn('Failed to release flush lock', { errorCode: released.error.code, traceId: released.error.traceId })
-        else if (!released.data)
-          logger.debug('Flush lock ownership already expired')
-      }
-      catch {
-        logger.warn('Flush lock release threw')
-      }
-    }
-  }
+  // 等待全部消费者收尾后才能关闭后端或启动下一轮。
+  const results = await Promise.allSettled(Array.from({ length: concurrency }, consume))
+  const failed = results.find(result => result.status === 'rejected')
+  if (failed)
+    throw failed.reason
+  return claimed === FLUSH_BATCH_SIZE
 }
-
-// ─── 发送入口 ───
 
 /**
  * 内部发送编排：模板/路由、DND、即时投递或持久pending入队。

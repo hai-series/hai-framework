@@ -328,3 +328,30 @@ describe('bounded durable retries', { concurrent: false }, () => {
     expect((await repo.markSent(row.id, 'first')).success).toBe(false)
   })
 })
+
+it('限并发领取，多条在途时每条只投递一次', async () => {
+  for (let i = 0; i < 8; i++)
+    await insert(`msg-${i}`, 2)
+  let active = 0
+  let peak = 0
+  const bodies = new Set<string>()
+  const provider: ReachProvider = {
+    ...createConsoleProvider(),
+    isConnected: () => true,
+    async send(message) {
+      peak = Math.max(peak, ++active)
+      bodies.add(message.body)
+      await new Promise(resolve => setTimeout(resolve, 50))
+      active--
+      return core.ok({ success: true })
+    },
+  }
+  vi.mocked(Date.prototype.getHours).mockReturnValue(9)
+  startDndScheduler(dnd, new Map([
+    ['job', provider],
+  ]), repo, 2)
+  await vi.waitFor(() => expect(bodies.size).toBe(8), { timeout: 3000 })
+  await reach.close()
+  expect(peak).toBe(2)
+  expect(active).toBe(0)
+})

@@ -88,6 +88,7 @@ These fields go inside a `providers[]` entry with `type: api`.
 | `dnd.start` | `HH:mm` string | `'00:00'` | Start time, included in quiet hours |
 | `dnd.end` | `HH:mm` string | `'00:00'` | End time, when sends are allowed again |
 | `queue` | Object | Uses the defaults below when omitted | Attempts and retry delays for queued messages |
+| `queue.concurrency` | Integer 1–32 | PostgreSQL / MySQL `4`, SQLite `1` | `queue.concurrency` bounds delayed deliveries per node. A shared lock coordinates expiry maintenance. Workers claim individual rows. Budget for all replicas and reconcile uncertain deliveries before retrying. |
 | `queue.maxAttempts` | Integer, 1–100 | `5` | Total attempts, including the first |
 | `queue.retryDelayMs` | Integer, 1000–86400000 milliseconds | `60000` | Wait after the first retryable failure |
 | `queue.maxRetryDelayMs` | Integer, 1000–86400000 milliseconds | `3600000` | Cap on doubling delays. Must be at least `retryDelayMs` |

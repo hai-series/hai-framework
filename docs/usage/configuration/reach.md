@@ -90,6 +90,7 @@
 | `dnd.start` | `HH:mm` 字符串 | `'00:00'` | 免打扰起点，包含这个时刻 |
 | `dnd.end` | `HH:mm` 字符串 | `'00:00'` | 免打扰终点，从这个时刻起允许发送 |
 | `queue` | 对象 | 省略时使用下列默认值 | 排队消息的尝试次数和失败后等待规则 |
+| `queue.concurrency` | 整数 1–32 | PostgreSQL / MySQL `4`, SQLite `1` | `queue.concurrency` 控制单节点延迟消息投递并发。共享锁只合并过期记录维护，数据库按行领取。按副本总数核算供应商配额，结果未知时先查回执。 |
 | `queue.maxAttempts` | 整数，1–100 | `5` | 含首次尝试的总次数 |
 | `queue.retryDelayMs` | 整数，1000–86400000 毫秒 | `60000` | 第一次可重试失败后等多久 |
 | `queue.maxRetryDelayMs` | 整数，1000–86400000 毫秒 | `3600000` | 等待时长翻倍时的上限，须不小于 `retryDelayMs` |

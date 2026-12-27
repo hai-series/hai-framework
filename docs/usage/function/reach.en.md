@@ -8,6 +8,8 @@
 
 Use Reach on the server to send a sign-in code or tell the warehouse about a new order. A sign-in code typically needs an immediate attempt, while an order notice can wait until morning. The examples show how to send and check both.
 
+`queue.concurrency` bounds delayed deliveries per node. A shared lock coordinates expiry maintenance. Workers claim individual rows. Budget for all replicas and reconcile uncertain deliveries before retrying.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

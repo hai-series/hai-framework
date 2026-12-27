@@ -223,6 +223,8 @@ export const ReachQueueIdSchema = z.string().uuid()
  * ```
  */
 export const ReachQueueConfigSchema = z.object({
+  /** 单节点最多同时投递的延迟消息数，网络库默认 4，SQLite 默认 1。 */
+  concurrency: z.number().int().min(1).max(32).optional(),
   /** 每条队列消息最多处理多少次，包含首次发送、失败重试和异常退出后的重新处理；默认 5，范围 1–100。 */
   maxAttempts: z.number().int().min(1).max(100).default(5),
   /** 第一次发送失败后，等待多少毫秒再试；默认 60000（1 分钟），范围 1000–86400000。 */

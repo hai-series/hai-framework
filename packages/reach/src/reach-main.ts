@@ -282,7 +282,9 @@ async function doInit(config: ReachConfigInput, options?: ReachInitOptions): Pro
     sendLogRepo = candidateSendLogRepo
     published = true
 
-    startDndScheduler(dndConfig, providers, sendLogRepo)
+    startDndScheduler(dndConfig, providers, sendLogRepo, parsed.queue.concurrency ?? (reldb.config?.type === 'sqlite'
+      ? 1
+      : 4))
 
     const providerNames = parsed.providers.map(p => p.name)
     logger.info('Reach module initialized', { providers: providerNames })

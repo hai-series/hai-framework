@@ -8,6 +8,8 @@
 
 Reach keeps messages that need to survive a restart, along with reusable templates, in the database. Applications can use the original receipt to check a queued message after a restart. When caching is available, a short-lived lock saves multiple processes from checking the same queue at the same time.
 
+`queue.concurrency` bounds delayed deliveries per node. A shared lock coordinates expiry maintenance. Workers claim individual rows. Budget for all replicas and reconcile uncertain deliveries before retrying.
+
 ## Database
 
 Reach uses the application's `@h-ai/reldb` connection and owns **two tables**. Connect the database before initializing Reach if you use templates or deferred delivery.
