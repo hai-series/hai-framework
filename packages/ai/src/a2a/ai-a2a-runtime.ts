@@ -4,7 +4,7 @@
  */
 import type { AgentCard, CancelTaskRequest, GetTaskRequest, Message, SendMessageRequest, StreamResponse, SubscribeToTaskRequest } from '@a2a-js/sdk'
 import type { A2ARequestHandler, AgentExecutionEvent, AgentExecutor, ExecutionEventBus, ServerCallContext } from '@a2a-js/sdk/server'
-import type { AIRelStore, AIVersionedRecord } from '../store/ai-store-types.js'
+import type { AIRelStore, AIRelStoreCompareAndSwap, AIVersionedRecord } from '../store/ai-store-types.js'
 import type { A2AMessageRecord } from './ai-a2a-types.js'
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
@@ -54,7 +54,10 @@ export interface A2AJournal {
   leasedUntil: number
   deadline: number
   task: Task
+  /** 旧执行和无跨表事务能力的存储仍保留内联事件。 */
   events: AgentExecutionEvent[]
+  eventCount?: number
+  eventBytes?: number
   receipts: Array<{ id: string, digest: string }>
   message: Message
   result?: Message | Task
@@ -129,6 +132,10 @@ function streamResponse(event: AgentExecutionEvent): StreamResponse {
 }
 
 /** 存储异常只输出固定协议错误，避免SDK把驱动连接串或SQL直接写入响应及流日志。 */
+function eventKey(executionId: string, sequence: number): string {
+  return `${executionId}:${String(sequence).padStart(6, '0')}`
+}
+
 function safeState<T>(store: AIRelStore<T>): Pick<AIRelStore<T>, 'readVersioned' | 'compareAndSwap' | 'currentTime'> {
   const guard = async <V>(operation: () => Promise<V>): Promise<V> => {
     try {
@@ -168,10 +175,12 @@ function principal(context: ServerCallContext): string {
 export class SharedA2ARequestHandler implements A2ARequestHandler {
   private readonly executions = new Map<string, { controller: AbortController, done: Promise<void> }>()
   private closed = false
+  private readonly transaction: AIRelStore<A2AJournal>['withRelatedTransaction']
   private readonly journal: ReturnType<typeof safeState<A2AJournal>>
   private readonly contexts: ReturnType<typeof safeState<{ owner: string }>>
 
-  constructor(private readonly card: AgentCard, private readonly executor: AgentExecutor, journal: AIRelStore<A2AJournal>, contexts: AIRelStore<{ owner: string }>, private readonly messages: AIRelStore<A2AMessageRecord>, private readonly options: A2ARuntimeOptions) {
+  constructor(private readonly card: AgentCard, private readonly executor: AgentExecutor, journal: AIRelStore<A2AJournal>, contexts: AIRelStore<{ owner: string }>, private readonly messages: AIRelStore<A2AMessageRecord>, private readonly options: A2ARuntimeOptions, private readonly eventStore?: AIRelStore<{ sequence: number, event: AgentExecutionEvent }>) {
+    this.transaction = journal.withRelatedTransaction?.bind(journal)
     this.journal = safeState(journal)
     this.contexts = safeState(contexts)
   }
@@ -255,6 +264,38 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
   }
 
   /** CAS变更从最新状态计算，生产不依赖本机时钟，活跃执行的写入还须通过数据库截止条件。 */
+  /** 快照版本条件成立后再追加，任一写失败均回滚，执行换代同时清理已失效的日志。 */
+  private async commit(id: string, input: AIRelStoreCompareAndSwap<A2AJournal>, events: AgentExecutionEvent[], previous?: string) {
+    const { executionId, eventCount } = input.data
+    if (eventCount === undefined || (!events.length && !previous))
+      return this.journal.compareAndSwap(id, input)
+    if (!this.transaction || !this.eventStore)
+      throw new A2AError(aiM('ai_a2aStateUnavailable'))
+    try {
+      return await this.transaction(this.eventStore, async (journal, log) => {
+        const version = await journal.compareAndSwap(id, input)
+        if (!version)
+          return undefined
+        if (previous)
+          await log.removeBy({ objectId: id, refId: previous })
+        if (events.length) {
+          await log.saveMany(events.map((event, offset) => {
+            const sequence = eventCount - events.length + offset + 1
+            return {
+              id: eventKey(executionId, sequence),
+              scope: { objectId: id, refId: executionId },
+              data: { sequence, event },
+            }
+          }))
+        }
+        return version
+      })
+    }
+    catch {
+      throw new A2AError(aiM('ai_a2aStateUnavailable'))
+    }
+  }
+
   private async mutate(id: string, owner: string, operation: (value: A2AJournal) => Promise<A2AJournal> | A2AJournal, executionId?: string): Promise<A2AJournal> {
     for (let attempt = 0;
       attempt < 32;
@@ -268,9 +309,17 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
         // 旧记录没有预留空间，只允许一次中断终态使用额外的有限开销。
         bytesLimit = MAX_JOURNAL_BYTES + (next.interrupted ? TERMINAL_JOURNAL_RESERVE_BYTES : 0)
       }
-      if (next.events.length > MAX_EVENTS || Buffer.byteLength(JSON.stringify(next)) > bytesLimit)
+      const appended = next.eventCount === undefined
+        ? []
+        : next.events
+      if (next.eventCount !== undefined && appended.length) {
+        next.events = []
+        next.eventBytes = (next.eventBytes ?? 0) + Buffer.byteLength(JSON.stringify(appended)) - 2 + (next.eventCount ? 1 : 0)
+        next.eventCount += appended.length
+      }
+      if ((next.eventCount ?? next.events.length) > MAX_EVENTS || Buffer.byteLength(JSON.stringify(next)) + (next.eventBytes ?? 0) > bytesLimit)
         throw new A2AError(aiM('ai_a2aJournalLimit'))
-      const version = await this.journal.compareAndSwap(id, {
+      const version = await this.commit(id, {
         expectedVersion: current.version,
         data: next,
         scope: { objectId: owner, refId: next.task.contextId },
@@ -279,7 +328,7 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
               notAfter: Math.min(current.data.leasedUntil, current.data.deadline),
             }
           : {}),
-      })
+      }, appended)
       if (version)
         return next
       if (executionId && await this.journal.currentTime() >= Math.min(current.data.leasedUntil, current.data.deadline))
@@ -301,7 +350,7 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
           const now = await this.journal.currentTime()
           if (now >= Math.min(value.leasedUntil, value.deadline)) {
             markInterrupted(value, new Date(now).toISOString())
-            if (value.events.length < MAX_EVENTS) {
+            if ((value.eventCount ?? value.events.length) < MAX_EVENTS) {
               value.events.push(AgentEvent.statusUpdate({
                 taskId: id,
                 contextId: value.task.contextId,
@@ -309,7 +358,7 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
                 metadata: undefined,
               }))
               // 满额记录由 watch 的中断快照反馈终态，无需再写一条事件。
-              if (Buffer.byteLength(JSON.stringify(value)) > MAX_JOURNAL_BYTES)
+              if (Buffer.byteLength(JSON.stringify(value)) + (value.eventBytes ?? 0) + 1 > MAX_JOURNAL_BYTES)
                 value.events.pop()
             }
           }
@@ -406,6 +455,9 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
         deadline: now + this.options.maxExecutionMs,
         task,
         events: [],
+        ...(this.transaction && this.eventStore
+          ? { eventCount: 0, eventBytes: 0 }
+          : {}),
         receipts: [
           ...current?.data.receipts ?? [],
           {
@@ -420,12 +472,12 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
       }
       if (Buffer.byteLength(JSON.stringify(next)) > MAX_JOURNAL_BYTES - TERMINAL_JOURNAL_RESERVE_BYTES)
         throw malformed(aiM('ai_a2aJournalLimit'))
-      const created = await this.journal.compareAndSwap(id, {
+      const created = await this.commit(id, {
         expectedVersion: current?.version,
         data: next,
         scope: { objectId: owner, refId: contextId },
         notAfter: Math.min(next.leasedUntil, next.deadline),
-      })
+      }, [], current?.data.eventCount ? current.data.executionId : undefined)
       if (!created)
         continue
       const request = new RequestContext(params, id, contextId, context, current?.data.task, referenceTasks)
@@ -615,7 +667,30 @@ export class SharedA2ARequestHandler implements A2ARequestHandler {
         return
       const value = await this.inspect(id, owner, executionId)
       executionId = value.executionId
-      while (cursor < value.events.length) yield structuredClone(value.events[cursor++]!)
+      if (value.eventCount === undefined) {
+        while (cursor < value.events.length) yield structuredClone(value.events[cursor++]!)
+      }
+      else {
+        while (cursor < value.eventCount) {
+          if (!this.eventStore)
+            throw new A2AError(aiM('ai_a2aStateUnavailable'))
+          const page = await this.eventStore.query({
+            objectId: id,
+            refId: executionId,
+            afterId: eventKey(executionId, cursor),
+            limit: Math.min(64, value.eventCount - cursor),
+          }).catch(() => { throw new A2AError(aiM('ai_a2aStateUnavailable')) })
+          if (!page.length)
+            throw new A2AError(aiM('ai_a2aStateUnavailable'))
+          for (const record of page) {
+            if (signal?.aborted)
+              return
+            if (record.sequence !== ++cursor)
+              throw new A2AError(aiM('ai_a2aStateUnavailable'))
+            yield structuredClone(record.event)
+          }
+        }
+      }
       if (value.finished) {
         // 执行器抛错或事件写失败可能没有最终事件；从同一权威快照明确交付失败Task，不能静默结束working流。
         if (value.interrupted)

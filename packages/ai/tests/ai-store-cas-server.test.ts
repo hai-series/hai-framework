@@ -27,7 +27,61 @@ describe.each(['postgresql', 'mysql'] as const)('server Store CAS %s', (backend)
       const sessions = provider.createRelStore<{ workerId: string, workerScope: typeof scope, updatedAt: number }>(`${table}_sessions`, { hasUpdatedAtIndex: true })
       const receipts = provider.createRelStore<{ workerScope: typeof scope, updatedAt: number }>(`${table}_receipts`, { hasUpdatedAtIndex: true })
       const intents = provider.createRelStore<{ updatedAt: number }>(`${table}_intents`, { hasUpdatedAtIndex: true })
+      const memories = provider.createRelStore<{ id: string, content: string, importance: number, scope: { tenant: string }, accessCount: number, createdAt: number }>(`${table}_mem`, { hasObjectId: true, hasMemoryVectorIndex: true, serializeWrites: true })
       await provider.initialize()
+      // 两个实例使用同一张代次表。旧代次写入和回滚都不能清掉接管者的记录。
+      await memories.withWriteLock!(async active => active.extractionGenerations!.save('profile', { generation: 'first' }))
+      await expect(memories.withWriteLock!(async (active) => {
+        await active.extractionGenerations!.save('profile', { generation: 'aborted' })
+        throw new Error('Rollback extraction')
+      })).rejects.toThrow()
+      expect(await memories.extractionGenerations!.get('profile')).toEqual({ generation: 'first' })
+      const recallTime = Date.now()
+      for (const [id, content, tenant, owner] of [
+        ['a', 'no', 'x', 'one'],
+        ['b', 'SAMPLE', 'x', 'one'],
+        ['c', 'sample', 'y', 'one'],
+        ['d', 'sample', 'x', 'two'],
+      ] as const) {
+        await memories.save(id, {
+          id,
+          content,
+          scope: { tenant },
+          importance: id === 'b'
+            ? 0.5
+            : 1,
+          accessCount: 0,
+          createdAt: recallTime,
+        }, { objectId: owner })
+      }
+      if (backend === 'postgresql') {
+        const ranked = await memories.rankMemory!({
+          objectId: 'one',
+          scope: { tenant: 'x' },
+          limit: 1,
+        }, {
+          query: 'sample',
+          now: recallTime,
+          maxAge: 10000,
+          recencyWeight: 0.1,
+        })
+        expect(ranked.map(row => row.id)).toEqual(['b'])
+      }
+      await Promise.all(Array.from({ length: 8 }, (_, i) => memories.updateExisting!(i % 2
+        ? ['a', 'b']
+        : ['b', 'a'], data => ({
+        data: { ...data, accessCount: data.accessCount + 1 },
+        scope: { objectId: 'one' },
+      }))))
+      expect((await memories.get('b'))?.accessCount).toBe(8)
+      expect((await memories.get('c'))?.accessCount).toBe(0)
+      await expect(a.withRelatedTransaction!(b, async (first, second) => {
+        await first.save('rollback', { value: 'one' })
+        await second.save('related', { value: 'two' })
+        throw new Error('rollback')
+      })).rejects.toThrow()
+      expect(await a.get('rollback')).toBeUndefined()
+      expect(await b.get('related')).toBeUndefined()
       const updates = Array.from({ length: 12 }, (_, index) => (index % 2
         ? quota1
         : quota2).withWriteLock!(async (store) => {

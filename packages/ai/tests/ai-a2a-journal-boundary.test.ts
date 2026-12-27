@@ -9,6 +9,7 @@ it('不再注册旧 tasks 表，未实现 RPC 保留 SDK 标准错误且不执�
   const createRelStore = vi.spyOn(provider, 'createRelStore')
   const stores = createA2AStores(provider)
   expect(createRelStore.mock.calls.map(([name]) => name)).toEqual([
+    'hai_ai_a2a_events',
     'hai_ai_a2a_journal',
     'hai_ai_a2a_contexts',
     'hai_ai_a2a_messages',

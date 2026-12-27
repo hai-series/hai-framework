@@ -7,7 +7,7 @@
  */
 
 import type { Task } from '@a2a-js/sdk'
-import type { AgentExecutor } from '@a2a-js/sdk/server'
+import type { AgentExecutionEvent, AgentExecutor } from '@a2a-js/sdk/server'
 
 import type { HaiResult } from '@h-ai/core'
 
@@ -198,6 +198,8 @@ async function executeRemoteAgentCall(
 export interface A2ADeps {
   /** Task和事件同文档CAS权威状态。 */
   journalStore: AIRelStore<A2AJournal>
+  /** 事务型后端按执行代次追加事件。 */
+  eventStore?: AIRelStore<{ sequence: number, event: AgentExecutionEvent }>
   /** context身份归属持久CAS登记。 */
   contextStore: AIRelStore<{ owner: string }>
   /** 初始化阶段已创建的消息存储 */
@@ -219,6 +221,7 @@ export interface A2ADeps {
  */
 export function createA2AStores(storeProvider: AIStoreProvider): A2ADeps {
   return {
+    eventStore: storeProvider.createRelStore<{ sequence: number, event: AgentExecutionEvent }>('hai_ai_a2a_events', { hasObjectId: true, hasRefId: true }),
     journalStore: storeProvider.createRelStore<A2AJournal>('hai_ai_a2a_journal', { hasObjectId: true, hasRefId: true }),
     contextStore: storeProvider.createRelStore<{ owner: string }>('hai_ai_a2a_contexts'),
     messageStore: storeProvider.createRelStore<A2AMessageRecord>('hai_ai_a2a_messages', { hasObjectId: true, hasStatus: true }),
@@ -294,7 +297,7 @@ export function createA2AOperations(
     pollIntervalMs: 250,
     maxExecutionMs: 300000,
     ...options.runtime,
-  })
+  }, deps.eventStore)
   const transportHandler = new JsonRpcTransportHandler(requestHandler)
 
   return {

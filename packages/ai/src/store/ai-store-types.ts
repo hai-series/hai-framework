@@ -257,6 +257,14 @@ export interface AIRelStoreCompareAndSwap<T> {
  * ```
  */
 export interface AIRelStore<T> {
+  /** 原生记忆提取代次，事务实例与主表复用同一连接，读写须持有主表写锁。 */
+  extractionGenerations?: AIRelStore<{ generation: string }>
+  /** 同库关联表在一个事务提交，不占用全表写入协调行。 */
+  withRelatedTransaction?: <U, R>(related: AIRelStore<U>, write: (store: AIRelStore<T>, related: AIRelStore<U>) => Promise<R>) => Promise<R>
+  /** 按固定顺序锁定最新行，原子批量更新，缺失行及回调拒绝的记录跳过。 */
+  updateExisting?: (ids: string[], update: (data: T) => { data: T, scope?: StoreScope } | undefined) => Promise<T[]>
+  /** 原生记忆的文本排序，先执行主体、作用域与字段过滤再截取。 */
+  rankMemory?: (filter: StoreFilter<T>, rank: { query: string, now: number, maxAge: number, recencyWeight: number }) => Promise<T[]>
   /** 在共享存储事务中串行执行配额读取和写入，回调使用事务内 Store。 */
   withWriteLock?: <R>(write: (store: AIRelStore<T>) => Promise<R>) => Promise<R>
   /** 持同一个写锁，在同一事务中提交当前和另一个关系 Store 的改动。 */

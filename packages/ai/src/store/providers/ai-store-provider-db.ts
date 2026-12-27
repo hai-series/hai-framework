@@ -98,6 +98,7 @@ function memoryVectorKey(type: DbType): string {
  * 表结构：id PK, object_id?, session_id?, status?, ref_id?, data JSON, created_at, updated_at
  */
 class ReldbAIRelStore<T> implements AIRelStore<T> {
+  private readonly options?: AIRelStoreOptions
   private readonly sql: DmlOperations
   private readonly connection: DmlOperations
   private readonly table: string
@@ -111,11 +112,16 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
   private readonly hasUpdatedAtIndex: boolean
   private readonly gate: string | undefined
   private readonly memoryVectorKey: string | undefined
+  readonly withRelatedTransaction?: AIRelStore<T>['withRelatedTransaction']
+  readonly updateExisting?: AIRelStore<T>['updateExisting']
+  readonly extractionGenerations?: ReldbAIRelStore<{ generation: string }>
+  readonly rankMemory?: AIRelStore<T>['rankMemory']
   readonly withWriteLock?: AIRelStore<T>['withWriteLock']
   readonly withRelatedWriteLock?: AIRelStore<T>['withRelatedWriteLock']
   readonly getMemoryVectorIds?: AIRelStore<T>['getMemoryVectorIds']
 
   constructor(sql: DmlOperations, table: string, jsonOps: ReldbJsonOps, dbType: DbType, options?: AIRelStoreOptions, tx?: TxManager) {
+    this.options = options
     this.connection = sql
     this.sql = {
       ...sql,
@@ -132,7 +138,82 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
     this.hasRefId = options?.hasRefId ?? false
     this.hasScopeIndex = options?.hasScopeIndex ?? false
     this.hasUpdatedAtIndex = options?.hasUpdatedAtIndex ?? false
+    if (tx) {
+      this.withRelatedTransaction = (related, write) => {
+        if (!(related instanceof ReldbAIRelStore) || related.connection !== sql || related.dbType !== dbType || related.jsonOps !== jsonOps)
+          throw new TypeError('Related AI stores must share a database')
+        return tx.wrap(connection => write(
+          new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options),
+          new ReldbAIRelStore(connection, related.table, jsonOps, dbType, related.options),
+        )).then(result => requireSqlSuccess(result).data)
+      }
+    }
     if (options?.hasMemoryVectorIndex) {
+      if (options.serializeWrites)
+        this.extractionGenerations = new ReldbAIRelStore(sql, `${table}_extractions`, jsonOps, dbType)
+      if (dbType === 'postgresql') {
+        this.rankMemory = async (filter, rank) => {
+          const params: unknown[] = []
+          const conditions = this.buildAllConditions(filter, params)
+          // JSONB 包含查询可以命中数组成员，再按标量等值检查，避免跨作用域挤占名额。
+          if (filter.scope) {
+            conditions.push('jsonb_typeof(data->\'scope\') = \'object\'')
+            for (const [field, value] of Object.entries(filter.scope)) {
+              conditions.push('(data->\'scope\'->(?::text)) = ?::jsonb')
+              params.push(field, JSON.stringify(value))
+            }
+          }
+          const where = conditions.length
+            ? `WHERE ${conditions.join(' AND ')}`
+            : ''
+          // 与原生记忆共用权重和毫秒时钟，浮点运算及同分时的创建时间顺序保持一致。
+          const result = requireSqlSuccess(await this.sql.query<{ data: unknown }>(`
+            SELECT data FROM ${table} ${where}
+            ORDER BY (
+              (CASE WHEN strpos(lower(data->>'content'), ?::text) > 0 THEN 0.8::float8 ELSE 0 END * 0.8
+                + (data->>'importance')::float8 * 0.2) * ?::float8
+              + greatest(0, 1 - (?::float8 - (data->>'createdAt')::float8) / ?::float8) * ?::float8
+            ) DESC, created_at DESC, id ASC LIMIT ?`, [
+            ...params,
+            rank.query.toLowerCase(),
+            1 - rank.recencyWeight,
+            rank.now,
+            rank.maxAge,
+            rank.recencyWeight,
+            filter.limit,
+          ]))
+          return result.data.map(row => this.decodeData(row.data))
+        }
+      }
+      if (tx && dbType !== 'sqlite') {
+        this.updateExisting = async (ids, update) => {
+          if (!ids.length)
+            return []
+          return requireSqlSuccess(await tx.wrap(async (connection) => {
+            const rows = requireSqlSuccess(await connection.query<{ id: string, data: unknown }>(
+              `SELECT id, data FROM ${table} WHERE id IN (${ids.map(() => '?').join(', ')}) ORDER BY id FOR UPDATE`,
+              ids,
+            ))
+            // 行锁有效期内重读、重新授权并换版本，不能用打分时的旧值覆盖更新或复活删除。
+            const changes = rows.data.flatMap(({ id, data }) => {
+              const updated = update(this.decodeData(data))
+              return updated
+                ? [
+                    { id, ...updated },
+                  ]
+                : []
+            })
+            const active = new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options)
+            await active.saveMany(changes)
+            const result = new Map(changes.map(item => [item.id, item.data]))
+            return ids.flatMap(id => result.has(id)
+              ? [
+                  result.get(id)!,
+                ]
+              : [])
+          })).data
+        }
+      }
       const key = memoryVectorKey(dbType)
       this.memoryVectorKey = key
       this.getMemoryVectorIds = async (ids) => {
@@ -166,14 +247,7 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
           throw new TypeError('Related AI stores must share a database')
         return lockedWrite(connection => write(
           new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options),
-          new ReldbAIRelStore(connection, related.table, jsonOps, dbType, {
-            hasObjectId: related.hasObjectId,
-            hasSessionId: related.hasSessionId,
-            hasStatus: related.hasStatus,
-            hasRefId: related.hasRefId,
-            hasScopeIndex: related.hasScopeIndex,
-            hasUpdatedAtIndex: related.hasUpdatedAtIndex,
-          }),
+          new ReldbAIRelStore(connection, related.table, jsonOps, dbType, related.options),
         ))
       }
     }
@@ -211,6 +285,7 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
       cols.push(this.mysqlMemoryVectorColumn(this.memoryVectorKey))
 
     await execute(`CREATE TABLE IF NOT EXISTS ${t} (${cols.join(', ')})`)
+    await this.extractionGenerations?.createTable(connection)
     if (this.gate) {
       await execute(`CREATE TABLE IF NOT EXISTS ${this.gate} (id INTEGER PRIMARY KEY, marker INTEGER NOT NULL)`)
       const conflict = db === 'mysql'

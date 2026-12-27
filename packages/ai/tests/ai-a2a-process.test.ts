@@ -163,6 +163,16 @@ it.each(['sqlite', 'postgresql', 'mysql'] as const)('真实双Node %s 跨节点�
     await b.wait(reply => reply.id === subscription && reply.done === true)
     const count = await reldb.sql.get<{ total: number }>('SELECT COUNT(*) AS total FROM a2a_test_cancels WHERE task_id = ?', [task.id])
     expect(count.success && Number(count.data?.total)).toBe(1)
+    const log = await reldb.sql.get<{ total: number }>('SELECT COUNT(*) AS total FROM hai_ai_a2a_events WHERE object_id = ?', [task.id])
+    expect(log.success && Number(log.data?.total)).toBeGreaterThan(0)
+    const snapshot = await reldb.sql.get<{ data: string | { events: unknown[], eventCount: number } }>('SELECT data FROM hai_ai_a2a_journal WHERE id = ?', [task.id])
+    if (!snapshot.success || !snapshot.data)
+      throw new Error('Missing task snapshot')
+    const row = typeof snapshot.data.data === 'string'
+      ? JSON.parse(snapshot.data.data)
+      : snapshot.data.data
+    expect(row.events).toEqual([])
+    expect(row.eventCount).toBe(log.success && Number(log.data?.total))
 
     const awaiting = await a.request('SendMessage', message('first', 'input'))
     expect(awaiting.result?.status.state).toBe(TaskState.TASK_STATE_INPUT_REQUIRED)
