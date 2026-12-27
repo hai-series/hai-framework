@@ -43,7 +43,7 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
       database: 'postgres',
       password,
     }))
-    value(await reldb.sql.execute('CREATE TABLE starts (node_id text, generation text PRIMARY KEY)'))
+    value(await reldb.sql.execute('CREATE TABLE starts (node_id text, generation text PRIMARY KEY, pid integer NOT NULL)'))
     // 不设唯一键，重复执行会在断言中显现，不能靠测试表去重。
     value(await reldb.sql.execute('CREATE TABLE attempts (id text, node_id text, generation text)'))
     value(await api.init({
@@ -74,7 +74,8 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
           `type=bind,src=${identity},dst=/etc/machine-id,readonly`,
           ...files.flatMap(path => ['--mount', `type=bind,src=${join(root, path)},dst=/app/${path},readonly`]),
         ],
-        command: ['node', 'deploy/ha/worker-fixture.mjs'],
+        // 同时覆盖容器退出和容器内进程退出。只对测试注入的 SIGKILL 恢复一次。
+        command: ['sh', '-c', 'node deploy/ha/worker-fixture.mjs; test "$?" = 137 && exec node deploy/ha/worker-fixture.mjs'],
       }))
     }
     const attempts = async () => value(await reldb.sql.query('SELECT * FROM attempts'))
@@ -115,11 +116,13 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
     const victim = workers.get(receipt.node_id)
     const start = performance.now()
     await victim.crash()
-    const submit = async (nodeId) => {
+    const submit = async (nodeId, reviewId) => {
       const job = value(await api.submit({
         scope,
-        kind: request.kind,
-        input: { hold: false },
+        kind: reviewId ? 'review.v1' : request.kind,
+        input: reviewId
+          ? { id: reviewId }
+          : { hold: false },
         nodeId,
       }))
       await eventually(async () => (await state(job.id)).status === 'succeeded', 'healthy worker', 15000)
@@ -133,17 +136,41 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
     assert.equal(value(await api.submit(request)).id, id)
     t.diagnostic(`故障至幸存节点完成新任务且旧任务标记结果未知 ${Math.round(performance.now() - start)} ms`)
     const restart = performance.now()
+    // 模拟同名节点迁移至新宿主。内核可以复用已回收的命名空间编号，不能依赖它必然变化。
+    await writeFile(join(directory, receipt.node_id), randomBytes(16).toString('hex'))
     await victim.start()
     await ready(3)
     const recovered = await submit(receipt.node_id)
     assert.equal(recovered.nodeId, receipt.node_id)
     assert.notEqual(recovered.generation, receipt.generation)
     assert.equal((await state(id)).status, 'unknown')
+    // 跨宿主时，仅凭相同的节点 ID 不能释放旧任务资源。
+    assert.equal((await submit(receipt.node_id, id)).accepted, false)
     assert.equal((await state(id)).reconciledAt, undefined)
     const all = await attempts()
     assert.deepEqual(all.filter(row => row.id === id), [receipt])
     assert.equal(all.length, 3)
-    t.diagnostic(`节点重启至完成定向任务 ${Math.round(performance.now() - restart)} ms`)
+    t.diagnostic(`节点重启至完成定向任务及跨宿主拒绝核验 ${Math.round(performance.now() - restart)} ms`)
+
+    // 原宿主仍在时验证相反路径。没有额外容器或外部服务，处理器只写过一次测试表。
+    const interrupted = { ...request, nodeId: survivor.nodeId, idempotencyKey: 'process-restart' }
+    const old = value(await api.submit(interrupted))
+    await eventually(async () => (await attempts()).some(row => row.id === old.id), 'second worker side effect')
+    const previous = (await starts()).find(row => row.generation === survivor.generation)
+    assert.equal(previous.node_id, survivor.nodeId)
+    assert.ok(Number.isSafeInteger(previous.pid) && previous.pid > 1)
+    const begin = performance.now()
+    await workers.get(previous.node_id).exec('sh', '-ec', 'kill -KILL "$1"', 'drill', String(previous.pid))
+    await ready(4)
+    await eventually(async () => (await state(old.id)).status === 'unknown', 'process lost', 15000)
+    assert.equal((await submit(survivor.nodeId, old.id)).accepted, true)
+    const reviewed = await state(old.id)
+    assert.ok(reviewed.reconciledAt)
+    assert.equal(reviewed.status, 'unknown')
+    assert.equal(value(await api.submit(interrupted)).id, old.id)
+    assert.equal((await attempts()).filter(row => row.id === old.id).length, 1)
+    assert.notEqual((await submit(survivor.nodeId)).generation, survivor.generation)
+    t.diagnostic(`同一宿主进程终止至核验资源并恢复接单 ${Math.round(performance.now() - begin)} ms`)
   }
   finally {
     await api.close()

@@ -34,7 +34,16 @@ async function run() {
       await new Promise(resolve => context.signal.addEventListener('abort', resolve, { once: true }))
     return { nodeId, generation }
   }))
-  value(await reldb.sql.execute('INSERT INTO starts VALUES (?, ?)', [nodeId, generation]))
+  // 仅供本地演练。测试进程在确认旧进程已终止且没有外部资源后才提交这项核验。
+  value(worker.register('review.v1', async (input, context) => {
+    const checked = await worker.reconcileUnknown(context.scope, input.id, {
+      operatorId: 'drill',
+      reason: 'Drill process terminated after the recorded insert',
+      hostResourcesStopped: true,
+    })
+    return { accepted: checked.success }
+  }))
+  value(await reldb.sql.execute('INSERT INTO starts VALUES (?, ?, ?)', [nodeId, generation, process.pid]))
 }
 
 run().catch((error) => {
