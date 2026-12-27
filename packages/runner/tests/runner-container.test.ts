@@ -973,7 +973,8 @@ describe('isolated artifact export', () => {
       const reservation = await ready()
       if (!reservation.success || !reservation.data)
         throw new Error('Original warm reservation is missing')
-      const container = JSON.parse(reservation.data.container_json) as { id: string }
+      const { id: reservationId, container_json: containerJson } = reservation.data
+      const container = JSON.parse(containerJson) as { id: string }
       expect((await peer.init({
         engine,
         nodeId: 'warm-peer',
@@ -993,6 +994,14 @@ describe('isolated artifact export', () => {
       })
       if (!receipt.success)
         throw new Error(receipt.error.message)
+      // 注销应取消原预留，不能把它转交给新任务。先核对回收，再等待另一节点启动并结算。
+      await expect.poll(() => reldb.sql.get(
+        'SELECT state, warm_state FROM hai_runner_executions WHERE id = ?',
+        [reservationId],
+      ), { timeout: 8000 }).toMatchObject({
+        success: true,
+        data: { state: 'cancelled', warm_state: 'ready' },
+      })
       await expect.poll(() => peer.get(scope, receipt.data.id), { timeout: 8000 }).toMatchObject({
         success: true,
         data: { status: 'succeeded', output: 'peer' },
