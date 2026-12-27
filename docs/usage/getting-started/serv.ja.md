@@ -78,7 +78,7 @@ export async function createOrder(input: OrderInput) {
 }
 ```
 
-同じディレクトリの `runtime.ts` で `initOrders` をインポートします。`bootstrap` の `start` で `initBusinessSettings()` の確認直後に `requireInitialized(await initOrders(), 'orders')` を加えます。テーブル作成に失敗すると起動時に分かります。本番環境の既存テーブルを変更する際は、バージョン管理されたマイグレーションを使います。
+`packages/order-console-serv/src/server/infrastructure/runtime.ts` に `import { initOrders } from '../orders.js'` を追加します。`bootstrap` の `start` で `initBusinessSettings()` の確認直後に `requireInitialized(await initOrders(), 'orders')` を加えます。テーブル作成に失敗すると起動時に分かります。本番環境の既存テーブルを変更する際は、バージョン管理されたマイグレーションを使います。
 
 <a id="orders-console-auth"></a>
 

@@ -11,7 +11,7 @@ The order API is ready. Add a browser page that uses the generated app’s login
 The following paths are relative to `packages/order-console-shared/`.
 
 - Add `orders: 'orders:read',` to the permission map inside `canOpenPage()` in `src/lib/stores/management-store.svelte.ts`.
-- Add `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },` to the `items` array in `src/lib/components/AppShell.svelte`. This gives operators and auditors a way to open the page.
+- Add `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },` to the `primary` array in `src/lib/components/AppShell.svelte`. This gives operators and auditors a way to open the page.
 - Merge the entries below into the existing message JSON. Use the same keys in all three locale files and translate the values in `messages/zh-CN.json` and `messages/ja-JP.json`. Switch the tutorial language to see the translations.
 
 `messages/en-US.json`
@@ -140,7 +140,7 @@ Read both role passwords in `.env.dev.local` at the project root. Use `HAI_BUSIN
 3. Sign in as `audit_admin`. You can see the order, and the create button is hidden. To verify server authorization, use the initialized `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` directly in an audit-user test session and expect `success: false` with `error.httpStatus === 403`.
 4. Open `/#/orders` in a clean browser session. The app asks you to sign in.
 
-![Operator view after entering a 1250-cent order with its generated ID (Chinese UI)](../images/fullstack-order.png)
+![Four saved orders with the latest 1,250-cent order at the top.](../images/fullstack-order.en-US.png)
 
 Check `success` first. The encrypted response can travel over HTTP 200 while `result.error.httpStatus` reports a permission failure. Call `managementApi` from test code that imports the initialized client.
 

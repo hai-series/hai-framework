@@ -11,7 +11,7 @@
 パスはすべて `packages/order-console-shared/` からの相対パスです。
 
 - `src/lib/stores/management-store.svelte.ts` の `canOpenPage()` の権限表に `orders: 'orders:read',` を加えます。
-- `src/lib/components/AppShell.svelte` の `items` 配列に `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },` を加えます。運用担当者と監査担当者が注文画面を開けるようになります。
+- `src/lib/components/AppShell.svelte` の `primary` 配列に `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },` を加えます。運用担当者と監査担当者が注文画面を開けるようになります。
 - 以下の項目を既存のメッセージ JSON に追加します。3 言語でキーを揃え、`messages/zh-CN.json` と `messages/en-US.json` には各言語の値を入れます。このチュートリアルの言語切り替えで訳文を確認できます。
 
 `messages/ja-JP.json`
@@ -140,7 +140,7 @@
 3. `audit_admin` に切り替えると、注文を確認できますが登録ボタンは表示されません。サーバー側も確認するには、監査担当者のテストセッションで初期化済みの `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` を直接呼び出して、`success: false` と `error.httpStatus === 403` を確認します。
 4. 別のブラウザーセッションで `/#/orders` を開くと、ログイン画面が表示されます。
 
-![担当者が 1250 セントの注文を登録し、注文 ID が表示された画面（中国語表示）](../images/fullstack-order.png)
+![保存した注文 4 件のうち、最後に登録した 1250 セントの注文が先頭に表示されています。](../images/fullstack-order.ja-JP.png)
 
 先に `success` を確認します。暗号化された応答が HTTP 200 でも、`result.error.httpStatus` が権限エラーを示す場合があります。初期化済みの `managementApi` をインポートしたテストコードから呼び出します。
 

@@ -78,7 +78,7 @@ export async function createOrder(input: OrderInput) {
 }
 ```
 
-Import `initOrders` in `runtime.ts` in the same directory. In the `bootstrap` step’s `start` function, add `requireInitialized(await initOrders(), 'orders')` after the `initBusinessSettings()` check. A table creation failure now stops startup. Use versioned migrations when you need to change tables in an existing deployment.
+In `packages/order-console-serv/src/server/infrastructure/runtime.ts`, add `import { initOrders } from '../orders.js'`. In the `bootstrap` step’s `start` function, add `requireInitialized(await initOrders(), 'orders')` after the `initBusinessSettings()` check. A table creation failure now stops startup. Use versioned migrations when you need to change tables in an existing deployment.
 
 <a id="orders-console-auth"></a>
 

@@ -78,7 +78,7 @@ export async function createOrder(input: OrderInput) {
 }
 ```
 
-在同目录的 `runtime.ts` 导入 `initOrders`。在 `bootstrap` 的 `start` 内，紧跟 `initBusinessSettings()` 的检查加上 `requireInitialized(await initOrders(), 'orders')`。建表异常时，进程启动就会报错。表结构开始变动后，用版本化迁移更新已有数据库。
+在 `packages/order-console-serv/src/server/infrastructure/runtime.ts` 添加 `import { initOrders } from '../orders.js'`。在 `bootstrap` 的 `start` 内，紧跟 `initBusinessSettings()` 的检查加上 `requireInitialized(await initOrders(), 'orders')`。建表异常时，进程启动就会报错。表结构开始变动后，用版本化迁移更新已有数据库。
 
 <a id="orders-console-auth"></a>
 

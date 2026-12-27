@@ -11,7 +11,7 @@
 下面说的文件均相对于 `packages/order-console-shared/`。
 
 - 在 `src/lib/stores/management-store.svelte.ts` 的 `canOpenPage()` 权限表加入 `orders: 'orders:read',`。
-- 在 `src/lib/components/AppShell.svelte` 的 `items` 数组加入 `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },`。需要这条菜单让运营和审计员找到订单页。
+- 在 `src/lib/components/AppShell.svelte` 的 `primary` 数组加入 `{ id: 'orders', label: m.nav_orders(), icon: 'icon-[tabler--list-details]' },`。需要这条菜单让运营和审计员找到订单页。
 - 把下列条目合并进已有消息 JSON。三个语言文件用相同的键，在 `messages/en-US.json` 和 `messages/ja-JP.json` 填对应语言（可切换本教程语言查看译文）。
 
 `messages/zh-CN.json`
@@ -140,7 +140,7 @@
 3. 换成 `audit_admin`，确认能找到记录，页面上没有录入按钮。要确认服务端权限，在同一测试会话里用已初始化的 `managementApi.orders.create({ customer: 'Demo', amountCents: 1250 })` 直接发请求，期望 `success: false` 且 `error.httpStatus === 403`。
 4. 用独立浏览器会话访问 `/#/orders`，应用会先显示登录。
 
-![操作员录入演示客户的第一笔订单，列表显示 1250 分和订单号](../images/fullstack-order.png)
+![订单运营台显示四笔订单，最近录入的 1250 分订单排在首位。](../images/fullstack-order.zh-CN.png)
 
 看客户端结果时，先检查 `success`。加密响应在网络面板里可能是 HTTP 200，此时仍要看 `result.error.httpStatus` 判断授权失败。`managementApi` 是应用导入的模块变量，在测试代码里调用它。
 
