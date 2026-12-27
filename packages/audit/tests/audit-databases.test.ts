@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { reldb } from '@h-ai/reldb'
 import { GenericContainer, Wait } from 'testcontainers'
 import { expect, it } from 'vitest'
+import { mysqlContainerTls } from '../../reldb/tests/helpers/mysql-container.js'
 
 /** 双进程同时完成数据库连接后才释放audit.init屏障。 */
 async function simultaneous(config: ReldbConfigInput) {
@@ -110,6 +111,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
           user: pg ? 'audit_test' : 'root',
           password: 'audit_test',
           database: 'audit_ready',
+          ...(!pg && { ssl: await mysqlContainerTls(container) }),
         }
       }
       expect((await reldb.init(config)).success).toBe(true)

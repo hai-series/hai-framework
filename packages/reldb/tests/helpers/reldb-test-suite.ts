@@ -104,6 +104,7 @@ export async function mysqlEnv(): Promise<DbTestEnv> {
   return {
     config: {
       type: 'mysql',
+      ssl: lease.ssl,
       host: lease.host,
       port: lease.port,
       database: lease.database,

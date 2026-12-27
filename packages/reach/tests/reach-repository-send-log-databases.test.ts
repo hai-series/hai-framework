@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { reldb } from '@h-ai/reldb'
 import { GenericContainer, Wait } from 'testcontainers'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { mysqlContainerTls } from '../../reldb/tests/helpers/mysql-container.js'
 import { HaiReachError, reach } from '../src/index.js'
 import { createSendLogRepository, resetSendLogRepoSingleton } from '../src/repositories/reach-repository-send-log.js'
 
@@ -37,6 +38,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
         config = {
           type,
           host: container.getHost(),
+          ...(!postgres && { ssl: await mysqlContainerTls(container) }),
           port: container.getMappedPort(port),
           database,
           user: postgres ? 'reach_test' : 'root',

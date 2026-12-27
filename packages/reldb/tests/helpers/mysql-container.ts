@@ -5,6 +5,7 @@
  */
 
 import type { StartedTestContainer } from 'testcontainers'
+import { randomUUID } from 'node:crypto'
 import { GenericContainer, Wait } from 'testcontainers'
 
 let containerPromise: Promise<StartedTestContainer> | null = null
@@ -16,12 +17,13 @@ export interface MysqlContainerLease {
   database: string
   user: string
   password: string
+  ssl: { ca: string, rejectUnauthorized: true, verifyIdentity: false }
   release: () => Promise<void>
 }
 
 const MYSQL_DATABASE = 'db_test'
 const MYSQL_USER = 'root'
-const MYSQL_PASSWORD = 'db_password'
+const MYSQL_PASSWORD = randomUUID()
 const CONTAINER_STOP_TIMEOUT_MS = 10_000
 
 export async function acquireMysqlContainer(): Promise<MysqlContainerLease> {
@@ -45,6 +47,7 @@ export async function acquireMysqlContainer(): Promise<MysqlContainerLease> {
   const port = container.getMappedPort(3306)
 
   return {
+    ssl: await mysqlContainerTls(container),
     host,
     port,
     database: MYSQL_DATABASE,
@@ -64,4 +67,13 @@ export async function acquireMysqlContainer(): Promise<MysqlContainerLease> {
       }
     },
   }
+}
+
+/** 从独立容器获取本轮信任根，绝不允许从未认证的数据库连接下载公钥。 */
+export async function mysqlContainerTls(container: StartedTestContainer): Promise<MysqlContainerLease['ssl']> {
+  // 每个测试容器独立生成 CA；经 Docker 控制面读取，映射到宿主的端口没有证书主机名。
+  const certificate = await container.exec(['cat', '/var/lib/mysql/ca.pem'])
+  if (certificate.exitCode !== 0 || !certificate.output.includes('BEGIN CERTIFICATE'))
+    throw new Error('Missing MySQL test container CA')
+  return { ca: certificate.output, rejectUnauthorized: true, verifyIdentity: false }
 }

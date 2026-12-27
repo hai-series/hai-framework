@@ -156,7 +156,11 @@ export async function createMysqlTlsFixture(serverName: string): Promise<MysqlTl
       password,
     }
     const ca = await readFile(join(directory, 'ca.crt'), 'utf8')
-    const client = mysql.createPool(connection)
+    const client = mysql.createPool({
+      ...connection,
+      // 错误 SAN 用例也需先建号。准备连接只信任本轮 CA，业务连接仍严格校验主机名。
+      ssl: { ca, rejectUnauthorized: true, verifyIdentity: serverName === connection.host },
+    })
     try {
       await client.query('CREATE USER \'hai_tls_client\'@\'%\' IDENTIFIED BY ? REQUIRE X509', [password])
       await client.query('GRANT SELECT ON db_test.* TO \'hai_tls_client\'@\'%\'')

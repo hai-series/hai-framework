@@ -62,3 +62,37 @@ it('initializes MySQL defaults and writes idempotent role permissions', async ()
     ],
   })
 }, 30_000)
+
+it('在 MySQL 跳过正在提交成功登录的账号，按数据库 UTC 时间复核休眠阈值', async () => {
+  await iam.close()
+  expect((await iam.init({
+    accounts: { dormantAfterDays: 1 },
+  })).success).toBe(true)
+  const password = `P-${crypto.randomUUID()}-9a`
+  const account = await iam.user.register({ username: 'mysql-active', password })
+  if (!account.success)
+    throw new Error(account.error.code)
+  const id = account.data.user.id
+  const expire = () => reldb.sql.execute('UPDATE hai_iam_users SET last_login_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 26 HOUR) WHERE id = ?', [id])
+  expect((await expire()).success).toBe(true)
+  const login = await reldb.tx.begin()
+  if (!login.success)
+    throw new Error(login.error.code)
+  try {
+    expect((await login.data.execute('UPDATE hai_iam_users SET last_login_at = UTC_TIMESTAMP() WHERE id = ?', [id])).success).toBe(true)
+    expect(await iam.user.scanInactiveAccounts()).toEqual({ success: true, data: 0 })
+    expect((await login.data.commit()).success).toBe(true)
+  }
+  catch (error) {
+    await login.data.rollback()
+    throw error
+  }
+  expect(await iam.user.scanInactiveAccounts()).toEqual({ success: true, data: 0 })
+  expect((await iam.auth.login({ identifier: 'mysql-active', password })).success).toBe(true)
+  expect((await expire()).success).toBe(true)
+  expect(await iam.user.scanInactiveAccounts()).toEqual({ success: true, data: 1 })
+  expect(await iam.user.getUser(id)).toMatchObject({
+    success: true,
+    data: { accountStatus: 'dormant' },
+  })
+}, 30_000)

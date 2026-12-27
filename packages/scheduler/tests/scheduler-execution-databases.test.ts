@@ -6,6 +6,7 @@ import { core } from '@h-ai/core'
 import { HaiReldbError, reldb } from '@h-ai/reldb'
 import { GenericContainer, Wait } from 'testcontainers'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mysqlContainerTls } from '../../reldb/tests/helpers/mysql-container.js'
 import { HaiSchedulerError, scheduler } from '../src/index.js'
 import { executionId, SchedulerExecutionRepository } from '../src/repositories/index.js'
 
@@ -67,6 +68,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
         config = {
           type,
           host: container.getHost(),
+          ...(!postgres && { ssl: await mysqlContainerTls(container) }),
           port: container.getMappedPort(port),
           database: 'scheduler_execution',
           user: postgres ? 'scheduler_test' : 'root',
@@ -176,7 +178,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
       expect((await repo.byOccurrence(id)).success).toBe(false)
     })
 
-    it.runIf(type === 'postgresql')('多实例同时领取只有一个 owner，其他触发等待同一个任务槽', async () => {
+    it.runIf(type !== 'sqlite')('多实例同时领取只有一个 owner，其他触发等待同一个任务槽', async () => {
       const id = executionId(task.id, 'manual', 'concurrent')
       const peer = new SchedulerExecutionRepository(reldb)
       const claims = await Promise.all([
@@ -195,12 +197,12 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
       expect(await repo.byOccurrence(nextId)).toEqual({ success: true, data: null })
     })
 
-    it.runIf(type === 'postgresql')('同一数据库分钟重启调度器，已完成的定时任务只执行一次', async () => {
+    it.runIf(type !== 'sqlite')('同一数据库分钟重启调度器，已完成的定时任务只执行一次', async () => {
       const slot = await repo.currentTime()
       if (!slot.success)
         throw new Error('Database time unavailable')
       const id = executionId(task.id, 'scheduled', String(Math.floor(slot.data / 60_000)))
-      // 固定扫描分钟，所有领取、执行和租约条件仍使用真实 PostgreSQL。
+      // 固定扫描分钟，所有领取、执行和租约条件仍使用真实数据库。
       const currentTime = vi.spyOn(SchedulerExecutionRepository.prototype, 'currentTime').mockResolvedValue(slot)
       const onTaskExecute = vi.fn(() => 'committed')
       const config = {
@@ -243,7 +245,7 @@ for (const type of ['sqlite', 'postgresql', 'mysql'] as const) {
       }
     })
 
-    it.runIf(type === 'postgresql')('已有执行时仍返回领取语句的实际数据库错误', async () => {
+    it.runIf(type !== 'sqlite')('已有执行时仍返回领取语句的实际数据库错误', async () => {
       const id = executionId(task.id, 'manual', 'sql-error')
       const claim = await repo.claim(task, id, trigger, 'a', 60_000)
       if (!claim.success || !claim.data)

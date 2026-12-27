@@ -10,6 +10,7 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { GenericContainer, Wait } from 'testcontainers'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mysqlContainerTls } from '../../reldb/tests/helpers/mysql-container.js'
 import { audit, HaiAuditError } from '../src/index.js'
 
 describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契约：%s', { concurrent: false }, (backend) => {
@@ -45,7 +46,12 @@ describe.each(['sqlite', 'postgresql', 'mysql'] as const)('audit 跨库读取契
       }
       sharedConnection = backend === 'postgresql'
         ? { type: 'postgresql', ...connection, user: 'db_user' }
-        : { type: 'mysql', ...connection, user: 'root' }
+        : {
+            type: 'mysql',
+            ...connection,
+            user: 'root',
+            ssl: await mysqlContainerTls(container),
+          }
       const initialized = await reldb.init(sharedConnection)
       expect(initialized.success, initialized.success ? undefined : initialized.error.message).toBe(true)
     }

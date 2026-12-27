@@ -32,6 +32,9 @@ describe.each(['postgresql', 'mysql'] as const)('%s pool lifecycle', (backend) =
       database: lease.database,
       user: lease.user,
       password: lease.password,
+      ...('ssl' in lease
+        ? { ssl: lease.ssl }
+        : {}),
     }
     const connection = {
       host: lease.host,
@@ -39,6 +42,9 @@ describe.each(['postgresql', 'mysql'] as const)('%s pool lifecycle', (backend) =
       database: lease.database,
       user: lease.user,
       password: lease.password,
+      ...('ssl' in lease
+        ? { ssl: lease.ssl }
+        : {}),
     }
     observer = backend === 'postgresql'
       ? new pg.Pool(connection)

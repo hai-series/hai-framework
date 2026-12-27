@@ -58,6 +58,7 @@ describe('mysql bounded acquisition', () => {
       database: lease.database,
       user: lease.user,
       password: lease.password,
+      ssl: lease.ssl,
     }
     config = {
       type: 'mysql',
@@ -89,13 +90,14 @@ describe('mysql bounded acquisition', () => {
   }
 
   it('uses the URL host and database even when split connection fields conflict, and keeps independent driver options', async () => {
-    expect((await reldb.init({ type: 'mysql', url })).success).toBe(true)
+    expect((await reldb.init({ type: 'mysql', url, ssl: config.ssl })).success).toBe(true)
     const selected = await reldb.sql.get<{ name: string }>('SELECT DATABASE() AS name')
     expect(selected.success && selected.data?.name).toBe('hai_pool_uri')
     expect((await reldb.close()).success).toBe(true)
     expect((await reldb.init({
       type: 'mysql',
       url,
+      ssl: config.ssl,
       host: '192.0.2.1',
       port: 1,
       database: 'ignored_database',
