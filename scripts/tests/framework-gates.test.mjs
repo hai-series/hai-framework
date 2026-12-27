@@ -15,6 +15,30 @@ it('the scaffold runner discovers each explicitly enabled generation and externa
   expect(runner).not.toContain('shell: true')
 })
 
+it('根任务在 Turbo 严格模式下只给 CLI E2E 传递下载网络，并保留根任务已有的部署变量', async () => {
+  const output = await runPnpmTestCommand([
+    'exec',
+    'turbo',
+    'run',
+    'test:e2e',
+    '--filter=@h-ai/cli',
+    '--filter=@h-ai/deploy',
+    '--env-mode=strict',
+    '--dry=json',
+  ], {
+    env: { HAI_CLI_DOWNLOAD_GATE_NETWORK: 'host', HAI_DEPLOY_E2E_NPM_MIRROR: 'https://registry.example.invalid' },
+    timeoutMs: 15_000,
+  })
+  const tasks = JSON.parse(output).tasks
+  const variables = (taskId) => {
+    const task = tasks.find(task => task.taskId === taskId)
+    expect(task?.envMode).toBe('strict')
+    return (task.environmentVariables.passthrough ?? []).map(entry => entry.split('=')[0])
+  }
+  expect(variables('@h-ai/cli#test:e2e')).toEqual(expect.arrayContaining(['HAI_CLI_DOWNLOAD_GATE_NETWORK', 'HAI_DEPLOY_E2E_NPM_MIRROR']))
+  expect(variables('@h-ai/deploy#test:e2e')).not.toContain('HAI_CLI_DOWNLOAD_GATE_NETWORK')
+}, 20_000)
+
 it('real Storage browser tests are enabled in CI and their switch changes the Turbo cache identity', () => {
   const workflow = readFileSync(new URL('../../.github/workflows/ci-stage.yml', import.meta.url), 'utf8')
   const turbo = parse(readFileSync(new URL('../../turbo.json', import.meta.url), 'utf8'))

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +27,11 @@ const base = [
     path: '.github/workflows/ci.yml',
     mode: '100644',
     object: 'd'.repeat(40),
+  },
+  {
+    path: 'packages/cli/tests/run-scaffold-gates.mjs',
+    mode: '100644',
+    object: 'e'.repeat(40),
   },
 ]
 function change(path) {
@@ -100,7 +105,11 @@ describe('ci 阶段输入与独立结果复用', () => {
     expect(stageFingerprint('unit', files)).toBe(fingerprint)
   })
 
-  it.each(['packages/ui/src/button.ts', '.github/workflows/ci.yml'])('公共实现或流水线变化使所有检查失效：%s', (path) => {
+  it.each([
+    'packages/ui/src/button.ts',
+    '.github/workflows/ci.yml',
+    'packages/cli/tests/run-scaffold-gates.mjs',
+  ])('公共实现或流水线变化使所有检查失效：%s', (path) => {
     for (const stage of stageIds)
       expect(stageFingerprint(stage, change(path))).not.toBe(stageFingerprint(stage, base))
   })
@@ -493,6 +502,64 @@ esac
         encoding: 'utf8',
       })
       expect(output.trim().split('\n')).toEqual(['probe', 'probe'])
+    }
+    finally {
+      rmSync(cwd, { recursive: true, force: true })
+    }
+  })
+
+  it.runIf(process.platform === 'linux')('固定镜像只在缺失时拉取，临时错误有限重试，最终检查失败仍阻断', () => {
+    const images = stage.jobs.check.steps.find(step => step.name === 'Prepare fixed external middleware images')
+    expect(images.if).toContain('browser-admin-console')
+    const cwd = mkdtempSync(join(tmpdir(), 'hai-ci-images-'))
+    try {
+      // 在隔离的 Bash 进程中执行工作流原命令，不访问镜像仓库或宿主 Docker。
+      writeFileSync(join(cwd, 'docker'), `#!/bin/sh
+echo "$*" >> calls
+if [ "$1" = image ]; then
+  if [ "$MODE" = cached ] || { [ -f pulled ] && [ "$MODE" != invalid ]; }; then
+    echo sha256:ready
+    exit 0
+  fi
+  if [ "$MODE" = offline ]; then echo 'Cannot connect to the Docker daemon' >&2; exit 1; fi
+  echo "Error response from daemon: No such image: $3" >&2
+  exit 1
+fi
+if [ "$MODE" = denied ]; then echo 'unauthorized: authentication required' >&2; exit 1; fi
+if [ "$MODE" = outage ] || { [ "$MODE" = recover ] && [ ! -f first ]; }; then
+  touch first
+  echo 'TLS handshake timeout' >&2
+  exit 1
+fi
+touch pulled
+`, { mode: 0o755 })
+      writeFileSync(join(cwd, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+      for (const [mode, pulls, success] of [
+        ['cached', 0, true],
+        ['offline', 0, false],
+        ['recover', 2, true],
+        ['outage', 3, false],
+        ['denied', 1, false],
+        ['invalid', 1, false],
+      ]) {
+        rmSync(join(cwd, 'pulled'), { force: true })
+        writeFileSync(join(cwd, 'calls'), '')
+        const result = spawnSync('bash', ['-e', '-c', images.run], {
+          cwd,
+          env: {
+            ...process.env,
+            PATH: `${cwd}:${process.env.PATH}`,
+            CI_STAGE: 'browser-admin-console',
+            MODE: mode,
+          },
+          timeout: 5000,
+        })
+        expect(result.status, mode).toBe(success ? 0 : 1)
+        const calls = readFileSync(join(cwd, 'calls'), 'utf8').trim().split('\n')
+        expect(calls.filter(line => line.startsWith('pull ')), mode).toEqual(Array.from({ length: pulls }).fill('pull docker.io/osixia/openldap:1.5.0'))
+        if (success || mode === 'invalid')
+          expect(calls.at(-1), mode).toContain('image inspect')
+      }
     }
     finally {
       rmSync(cwd, { recursive: true, force: true })

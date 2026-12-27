@@ -59,6 +59,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       artifact: &build_state_artifact ci-build-state-${{ github.run_id }}-${{ github.run_attempt }}
+      runtime: &runtime_artifact ci-runtime-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v6.1.0
       - uses: pnpm/action-setup@v6.1.0
@@ -87,13 +88,23 @@ jobs:
       - name: Pack build state
         run: |
           shopt -s nullglob
-          outputs=(packages/*/dist apps/*/dist apps/*/build apps/*/.svelte-kit apps/*/.vercel/output)
-          tar -czf "$RUNNER_TEMP/build-state.tgz" "${outputs[@]}" .turbo/cache
+          dist=(packages/*/dist apps/*/dist)
+          test -d packages/core/dist && test -d apps/api-service-contract/dist || exit 1
+          tar -I 'zstd -T2' -cf "$RUNNER_TEMP/build-state.tar.zst" "${dist[@]}" apps/*/build apps/*/.svelte-kit apps/*/.vercel/output .turbo/cache
+          mkdir -p "$RUNNER_TEMP/runtime"
+          tar -I 'zstd -T2' -cf "$RUNNER_TEMP/runtime/build-state.tar.zst" "${dist[@]}" -T .turbo/package-cache.txt
       - uses: actions/upload-artifact@v6.0.0
         with:
           name: *build_state_artifact
           compression-level: 0
-          path: ${{ runner.temp }}/build-state.tgz
+          path: ${{ runner.temp }}/build-state.tar.zst
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v6.0.0
+        with:
+          name: *runtime_artifact
+          compression-level: 0
+          path: ${{ runner.temp }}/runtime/build-state.tar.zst
           if-no-files-found: error
           retention-days: 3
       # 制品先准备，只有最终汇总和完整CI成功后才允许npm/Pages消费。
@@ -215,7 +226,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[matrix.stage] }}
       command: pnpm --filter @h-ai/cli test:scaffold-gates --ci-group=${{ matrix.stage }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      build_artifact: ${{ needs.build.outputs.artifact }}
+      build_artifact: &runtime_input ${{ needs.build.outputs.runtime }}
       browser: true
       timeout: 60
       force: ${{ inputs.full == true }}
@@ -229,7 +240,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints).sdk }}
       command: pnpm --filter @h-ai/deploy test:e2e
       baseline: ${{ needs.plan.outputs.baseline }}
-      build_artifact: ${{ needs.build.outputs.artifact }}
+      build_artifact: *runtime_input
       force: ${{ inputs.full == true }}
 
   deploy:
@@ -245,7 +256,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[matrix.stage] }}
       command: pnpm --filter @h-ai/cli test:deploy-gates --ci-group=${{ matrix.stage }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      build_artifact: ${{ needs.build.outputs.artifact }}
+      build_artifact: *runtime_input
       browser: true
       timeout: 75
       force: ${{ inputs.full == true }}
@@ -274,7 +285,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('browser-{0}', matrix.check || matrix.app)] }}
       command: pnpm --filter ${{ matrix.app }} test:e2e ${{ matrix.shard && format('--shard={0}', matrix.shard) || '' }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      build_artifact: ${{ needs.build.outputs.artifact }}
+      build_artifact: *runtime_input
       browser: true
       force: ${{ inputs.full == true }}
 
@@ -291,7 +302,7 @@ jobs:
       fingerprint: ${{ fromJSON(needs.plan.outputs.fingerprints)[format('startup-{0}', matrix.app)] }}
       command: pnpm exec node packages/cli/tests/helpers/startup-baseline.mjs --cwd apps/${{ matrix.app }}
       baseline: ${{ needs.plan.outputs.baseline }}
-      build_artifact: ${{ needs.build.outputs.artifact }}
+      build_artifact: *runtime_input
       browser: ${{ matrix.app != 'api-service' }}
       force: ${{ inputs.full == true }}
 

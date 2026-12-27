@@ -33,33 +33,34 @@ if ([generateGate, deployGate, i18nGate].filter(Boolean).length > 1)
 const focusedGate = generateGate || i18nGate || listGate
 const vitestCli = path.join(path.dirname(fileURLToPath(import.meta.resolve('vitest/package.json'))), 'vitest.mjs')
 const archiveRoot = mkdtempSync(path.join(tmpdir(), 'hai-cli-local-packages-'))
+const scenario = deployGate ? 'tests/deploy-docker-ssh.e2e.test.ts' : 'tests/scaffold-gates.e2e.test.ts'
+const generateTestFiles = ['tests/generate-runtime.e2e.test.ts', 'tests/build-downloads.e2e.test.ts']
 const lightTestFiles = ['tests/generate-i18n.test.ts', 'tests/command-locales.test.ts', 'tests/environment-output.test.ts']
+const generatorSuite = [
+  ...generateTestFiles,
+  ...lightTestFiles,
+]
 const testFiles = deployGate
   ? [
       'tests/deploy-fixture-ownership.e2e.test.ts',
       'tests/deploy-nginx.e2e.test.ts',
       'tests/deploy-storage-proxy.e2e.test.ts',
-      'tests/deploy-docker-ssh.e2e.test.ts',
+      scenario,
       'tests/deploy-external-middlewares.e2e.test.ts',
     ]
   : generateGate
-    ? ['tests/generate-runtime.e2e.test.ts', 'tests/build-downloads.e2e.test.ts']
+    ? generateTestFiles
     : i18nGate
       ? lightTestFiles
-      : [
-          'tests/scaffold-gates.e2e.test.ts',
-          'tests/generate-runtime.e2e.test.ts',
-          'tests/build-downloads.e2e.test.ts',
-          ...lightTestFiles,
-        ]
+      : [scenario, ...generatorSuite]
 // 两个重型文件同窗会争抢构建与安装资源；轻型进程门禁仍与 runtime 使用最多两个 worker。
 // list 保持一次完整发现，便于直接消费 JSON，并覆盖所有默认门禁。
-let batches = !deployGate && !generateGate && !i18nGate && !listGate
-  ? [
-      ['tests/generate-runtime.e2e.test.ts', 'tests/build-downloads.e2e.test.ts', ...lightTestFiles],
-      ['tests/scaffold-gates.e2e.test.ts'],
+let batches = deployGate || focusedGate
+  ? [testFiles]
+  : [
+      generatorSuite,
+      [scenario],
     ]
-  : [testFiles]
 // 真实生成门禁统一放在名称含 gates 的 suite 中；新增同族用例自动纳入，避免重跑文件内普通单测。
 let namePattern = !deployGate && !vitestArgs.some(argument => /^(?:-t(?:=|$)|--testNamePattern(?:=|$))/.test(argument))
   ? ['--testNamePattern', '\\bgates\\b']
@@ -68,8 +69,10 @@ let namePattern = !deployGate && !vitestArgs.some(argument => /^(?:-t(?:=|$)|--t
 if (partition !== undefined) {
   if (generateGate || i18nGate || vitestArgs.some(arg => /^(?:-t|--testNamePattern|--ci-group)/.test(arg)))
     throw new Error('CI partitions cannot be combined with another test filter')
-  const scenario = deployGate ? 'tests/deploy-docker-ssh.e2e.test.ts' : 'tests/scaffold-gates.e2e.test.ts'
   const rest = testFiles.filter(file => file !== scenario)
+  // 两个全栈工程分别与耗时较短的工程串行执行。其余场景取补集，避免维护第三份名单。
+  const feedback = '(?:fullstack|api)-feedback scaffold'
+  const mobileAndFullstack = '(?:mobile-app|h5|fullstack) scaffold'
   const groups = deployGate
     ? {
         'deploy': [rest, ''],
@@ -86,15 +89,15 @@ if (partition !== undefined) {
         'scaffold': [rest, '\\bgates\\b'],
         'scaffold-fullstack': [
           [scenario],
-          'fullstack(?:-feedback)? scaffold',
+          feedback,
         ],
         'scaffold-mobile': [
           [scenario],
-          '(?:mobile-app|h5|api-feedback) scaffold',
+          mobileAndFullstack,
         ],
         'scaffold-web': [
           [scenario],
-          '^(?!.*(?:fullstack(?:-feedback)?|mobile-app|h5|api-feedback) scaffold)',
+          `^(?!.*(?:${feedback}|${mobileAndFullstack}))`,
         ],
       }
   if (!Object.hasOwn(groups, partition))
@@ -124,21 +127,9 @@ try {
     ], repoRoot)
   }
   // 定向生成门禁复用仓库已安装依赖；不隐式升级为全模块构建与发布包安装验收。
-  const packageSpecifiers = focusedGate
-    ? {}
+  const { specifiers: packageSpecifiers, overrides: packageOverrides } = focusedGate
+    ? { specifiers: {}, overrides: {} }
     : packPublicPackages(path.join(repoRoot, 'packages'), archiveRoot)
-  // 仅覆盖实际依赖边；全局覆盖会把可选 peer 变成安装依赖，污染生成项目。
-  const packageOverrides = {}
-  for (const directory of readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true }).filter(entry => entry.isDirectory())) {
-    const manifest = JSON.parse(readFileSync(path.join(repoRoot, 'packages', directory.name, 'package.json'), 'utf8'))
-    for (const name of Object.keys({
-      ...manifest.dependencies,
-      ...manifest.optionalDependencies,
-    })) {
-      if (packageSpecifiers[name])
-        packageOverrides[`${manifest.name}>${name}`] = packageSpecifiers[name]
-    }
-  }
 
   for (const files of batches) {
     const result = spawnSync(
@@ -200,11 +191,11 @@ process.exit(exitCode)
 
 function packPublicPackages(packagesRoot, destination) {
   const specifiers = {}
-  const packageDirectories = readdirSync(packagesRoot, { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
-    .map(entry => path.join(packagesRoot, entry.name))
-
-  for (const packageDirectory of packageDirectories) {
+  const manifests = []
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory())
+      continue
+    const packageDirectory = path.join(packagesRoot, entry.name)
     const manifestPath = path.join(packageDirectory, 'package.json')
     let manifest
     try {
@@ -216,7 +207,10 @@ function packPublicPackages(packagesRoot, destination) {
       throw error
     }
 
-    if (manifest.private === true || typeof manifest.name !== 'string')
+    if (typeof manifest.name !== 'string')
+      continue
+    manifests.push(manifest)
+    if (manifest.private === true)
       continue
 
     const before = new Set(readdirSync(destination))
@@ -229,7 +223,18 @@ function packPublicPackages(packagesRoot, destination) {
     specifiers[manifest.name] = `file:${archivePath}`
   }
 
-  return specifiers
+  // 复用本轮清单，只覆盖实际依赖边，避免把可选 peer 变成安装依赖。
+  const overrides = {}
+  for (const manifest of manifests) {
+    for (const name of Object.keys({
+      ...manifest.dependencies,
+      ...manifest.optionalDependencies,
+    })) {
+      if (specifiers[name])
+        overrides[`${manifest.name}>${name}`] = specifiers[name]
+    }
+  }
+  return { specifiers, overrides }
 }
 
 function runPnpm(args, cwd, stdio = 'inherit') {

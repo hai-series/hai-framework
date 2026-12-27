@@ -85,7 +85,7 @@ jobs:
           path: ${{ runner.temp }}/ci-build
       - name: Restore build and task cache
         if: steps.proof.outputs.run == 'true' && inputs.build_artifact != ''
-        run: tar -xzf "$RUNNER_TEMP/ci-build/build-state.tgz"
+        run: tar --zstd -xf "$RUNNER_TEMP/ci-build/build-state.tar.zst"
       - name: Prepare Chrome for browser tests
         if: steps.proof.outputs.run == 'true' && inputs.browser
         run: |
@@ -119,21 +119,51 @@ jobs:
             printf 'Retrying browser installation after an interrupted attempt.\n'
             sleep 2
           done
-      - name: Prepare LDAP scenario image
-        if: steps.proof.outputs.run == 'true' && inputs.stage == 'browser-admin-console'
-        run: docker image inspect docker.io/osixia/openldap:1.5.0 >/dev/null 2>&1 || docker pull docker.io/osixia/openldap:1.5.0
       - name: Prepare fixed external middleware images
-        if: steps.proof.outputs.run == 'true' && (inputs.stage == 'deploy' || inputs.stage == 'unit-data')
+        if: steps.proof.outputs.run == 'true' && (inputs.stage == 'deploy' || inputs.stage == 'unit-data' || inputs.stage == 'browser-admin-console')
         shell: bash
         run: |
           set -euo pipefail
-          images=(docker.io/library/postgres:16.15-alpine docker.io/library/mysql:8.4.11 docker.io/library/redis:7.4.11-alpine)
-          if [[ "$CI_STAGE" == deploy ]]; then
-            images+=(ghcr.io/rustfs/rustfs:1.0.1)
+          if [[ "$CI_STAGE" == browser-admin-console ]]; then
+            images=(docker.io/osixia/openldap:1.5.0)
+          else
+            images=(docker.io/library/postgres:16.15-alpine docker.io/library/mysql:8.4.11 docker.io/library/redis:7.4.11-alpine)
+            if [[ "$CI_STAGE" == deploy ]]; then
+              images+=(ghcr.io/rustfs/rustfs:1.0.1)
+            fi
           fi
           for image in "${images[@]}"; do
             echo "Checking $image"
-            docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
+            if info=$(docker image inspect "$image" --format '{{.Id}}' 2>&1); then
+              echo "$info"
+              continue
+            fi
+            if [[ "$info" != *"No such image:"* && "$info" != *"No such object:"* ]]; then
+              echo "::error::Cannot inspect $image: $info"
+              exit 1
+            fi
+            # 仅重试下载超时、临时网络故障和网关错误。拉取成功后仍须确认本地镜像可用。
+            for attempt in 1 2 3; do
+              if output=$(timeout -k 10s 180s docker pull "$image" 2>&1); then
+                break
+              else
+                status=$?
+              fi
+              # 只提取错误类别，不输出注册表重定向地址和签名参数。
+              transient='timeout|timed out|context deadline exceeded|connection reset by peer|temporary failure in name resolution|unexpected EOF|502 Bad Gateway|503 Service Unavailable|504 Gateway Time'
+              shopt -s nocasematch
+              if [[ "$status" == 124 ]]; then
+                reason='pull deadline exceeded'
+              elif [[ "$output" =~ $transient ]]; then
+                reason=${BASH_REMATCH[0]}
+              else
+                echo "::error::Non-retryable pull failure for $image (exit $status)"
+                exit 1
+              fi
+              echo "Pull $attempt failed for $image: $reason"
+              if [[ "$attempt" == 3 ]]; then exit 1; fi
+              sleep $((attempt * 2))
+            done
             docker image inspect "$image" --format '{{.Id}}'
           done
       - name: Prepare preview compiler for Tools job unit tests

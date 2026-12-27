@@ -8,7 +8,7 @@ Windows、Android 和 iOS 在各自的 runner 上运行。Windows 打包前执�
 
 容器测试通过 `HAI_TEST_CONTAINER_ENGINE=docker|podman` 显式选择宿主引擎，CI 使用已准备的 Docker；指定的引擎不可达时失败，不自动换到另一个引擎。本地未设置时仍先探测 Podman、再探测 Docker。Turbo 的 test/test:e2e 同步传递该选择，并将其纳入测试缓存身份；这只控制仓库夹具，不改变应用构建或部署的默认引擎。
 
-下载源容器门禁在 CI 使用官方镜像和 npm 源，实际构建并运行生成的 Dockerfile，验证 Corepack、pnpm 和已配置的代理。未设置 `CI=true` 的本地门禁仍实测国内预设；国内和自定义源的映射与参数转发同时由单元测试覆盖。
+下载源容器门禁在 CI 使用官方镜像和 npm 源，实际构建并运行生成的 Dockerfile，验证 Corepack、pnpm 和已配置的代理。未设置 `CI=true` 的本地门禁仍实测国内预设；国内和自定义源的映射与参数转发同时由单元测试覆盖。根 `pnpm e2e` 在 Turbo 严格模式下只向 CLI 的无缓存 `test:e2e` 透传 `HAI_CLI_DOWNLOAD_GATE_NETWORK`，下载用例将其作为 `--network` 传给构建。保留根任务的部署变量，未传时沿用容器默认网络。
 
 ## 阶段与依赖
 
@@ -60,22 +60,35 @@ flowchart TD
 | 任务 | 独立执行范围 | 完整性检查 |
 | --- | --- | --- |
 | 单元与容器 | unit 保留 AI、Runner、Tools、Storage 的镜像和浏览器夹具及真实 ACP 验收。三语消息测试在 lint 前执行，其余根脚本测试由 contracts 在共享构建就绪后执行。unit-cli 单独运行 CLI。其余普通包进入 unit-core，其余声明 Testcontainers 的包进入 unit-data。该组先检查固定 PostgreSQL、MySQL 和 Redis 镜像，缺失则拉取并核验镜像 ID。该组另起临时 PostgreSQL，串行验证调度器的并发定义和多进程协调，保留默认 SQLite 验证 | 从工作区清单动态分组，回归测试比较全部包名、次数及并发上限。只有原 unit 任务接收 ACP 凭据 |
-| 脚手架 | scaffold 执行生成器、下载源和语言环境测试。scaffold-fullstack 执行两种全栈工程。scaffold-mobile 执行移动端、H5 与反馈 API。scaffold-web 执行其余生成工程 | 在 scaffold 任务执行 `pnpm exec node scripts/check-ci-gates.mjs`，用真实 Vitest 收集结果比对文件、名称和次数 |
+| 脚手架 | scaffold 执行生成器、下载源和语言环境测试。scaffold-fullstack 串行验收反馈全栈与反馈 API。scaffold-mobile 串行验收移动端、H5 和普通全栈。scaffold-web 执行其余生成工程 | 在 scaffold 任务执行 `pnpm exec node scripts/check-ci-gates.mjs`，查看各组数量，用真实 Vitest 收集结果比对文件、名称和次数 |
 | 部署 | deploy 执行中间件、代理和夹具等测试。deploy-fullstack 保持首次部署、增量更新和回滚顺序。deploy-apps 执行 API、管理端与移动端的独立部署 | 同一脚本也比对部署用例。本地检查需安装工作区依赖并启动容器引擎 |
 
-所有分组使用独立阶段标识、输入指纹和成功记录。每个矩阵关闭 fail-fast，任一组失败、跳过或取消都不得作为通过记录，最终汇总必须等待所有矩阵。工作区本地命令不传分组参数时仍执行全量。
+所有分组使用独立阶段标识、输入指纹和成功记录。每个矩阵关闭 fail-fast，任一组失败、跳过或取消都不得作为通过记录，最终汇总必须等待所有矩阵。本地分别运行 `pnpm --filter @h-ai/cli test:scaffold-gates` 和 `pnpm --filter @h-ai/cli test:deploy-gates`，不传过滤参数时各自执行整组。根 `pnpm e2e` 包含前者和部署 SDK，CLI 部署及[独立故障演练](../../docs/usage/governance/verification.md#repository-deployment-tests)另行执行。
 
 每个 runner 有自己的工作区、容器引擎、端口和测试数据。根单元入口内部仍遵守容器资源预算：普通包有界并发，容器包串行。CLI 在 Windows 使用单个文件 worker，避免生成工程时争抢磁盘。浏览器矩阵关闭全局 fail-fast，以保留其他应用的独立结果。`pnpm e2e` 的本地串行入口保留，避免在同一工作区同时重写产物。
 
 Agent 浏览器测试使用 Playwright 的两个分片。每个分片在独立 runner 上启动预览服务，使用各自的测试数据与限流计数。两个分片都纳入必需汇总，且共同受所有 Agent 浏览器用例的输入变化影响，因为用例变化可能重新分配分片。
 
-单元阶段固定使用 Ubuntu 24.04。脚本 `.github/scripts/ci-acp-test.mjs` 先检查中间件测试需要的 Docker，再构建 Codex、DSH、Goose 和四个独立工具镜像。可信 Linux `main` 推送用 rootless Podman，PR 的本地 HTTP 模型夹具用 Docker。两种引擎都显式构建 Codex 的 `standard` 阶段，使镜像内的版本与清单的默认版本一致。镜像构建和适用的沙箱预检通过后，脚本运行工具协议测试和四个镜像的启动检查，再执行不含真实模型凭据的 `pnpm test`。三个原生 Agent 的受管会话、工具作业以及已有的卷、会话恢复和 Git 测试随根测试启用。任一前置或测试失败均阻断发布。Turbo 将启用变量纳入测试缓存身份。用例回收本轮容器与卷，临时 runner 销毁时回收镜像。
+单元阶段固定使用 Ubuntu 24.04。脚本 `.github/scripts/ci-acp-test.mjs` 先检查中间件测试需要的 Docker，再构建 Codex、DSH、Goose 和四个独立工具镜像。可信 Linux `main` 推送用 rootless Podman，PR 的本地 HTTP 模型夹具用 Docker。两种引擎都显式构建 Codex 的 `standard` 阶段，使镜像内的版本与清单的默认版本一致。镜像构建和适用的沙箱预检通过后，脚本运行工具协议测试和四个镜像的启动检查，再执行不含真实模型凭据的 `node scripts/run-tests.mjs --ci-group=unit --output-logs=errors-only`。该组覆盖三个原生 Agent 的受管会话、工具作业、卷、会话恢复和 Git 测试。任一前置或测试失败均阻断发布。Turbo 将启用变量纳入测试缓存身份。用例回收本轮容器与卷，临时 runner 销毁时回收镜像。
 
 可信 `main` push 额外使用 Actions secret `OPENROUTER_APIKEY` 对接真实模型。调用方仅在该事件传递可选 secret，复用工作流只在执行验证步骤注入，安装依赖、Docker 构建和普通根测试均不接收它。夹具门禁通过后，脚本按 manifest 安装固定版本的宿主 Codex/dsh，定向运行 `ai-acp-openrouter.e2e.test.ts` 和 `ai-acp-goose.e2e.test.ts`，强制启用 Codex/dsh 的 embedded/builtin-service 四组及 Goose HTTP/WS 两组真实验收；缺密钥、模型配置或任何一组最终失败均阻断发布。每组在初始和恢复两轮分别执行固定的写入、独立工具读回请求，检查精确文件内容和完整的测试标记。Codex 与 dsh 的夹具使用每次生成的普通库存记录。写入确认可以是完成摘要，读回必须包含原样内容。当前模型为 `z-ai/glm-5.3-flash`，该模型在 OpenRouter 有多个供应商，已核对 Responses 和 Chat Completions 的工具调用与容量元数据。请求预算由测试单独限制。手工 dispatch 和 PR 继续只跑夹具，避免未授权分支触发真实调用。
 
 当前模型请求明确报告 OpenRouter `429` 且夹具清理成功时，用例等待 30 秒后以新会话和新工作区重新执行整组验收，最多重试两次。工作流在成功和失败后渲染各用例的最终 JSON 记录。已重试的记录保留在 `attempts/`，与最终 JSON、HTML 和 PNG 一起上传至 `acp-openrouter-<sha>-<attempt>` 制品，保留三天。证据需要脱敏。
 
-构建产物和 Turbo 内容缓存由同一轮构建准备，通过 `ci-build-state-<runId>-<attempt>` 传给检查。共享包同时包含 `packages/*/dist`、应用私有包的 `apps/*/dist`、静态站点 `apps/*/build`、SvelteKit/适配器输出和 Turbo 缓存，不只传框架包。启动器直接消费的应用产物必须实际存在；缓存中的压缩记录不能代替这些文件。依赖任务仍由 Turbo 校验输入并恢复必要输出；上游构建失败不启动依赖它的检查。官网单独将 GITHUB_SHA 加入 Turbo 构建输入，上传前核对 build-metadata.json 的提交号。只打包本轮任务哈希对应的缓存，保留所有直接消费的输出目录，上传时不再二次压缩。
+### 镜像准备与共享构建
+
+`browser-admin-console` 检查 LDAP 镜像，`unit-data` 和 `deploy` 检查数据库、Redis 镜像，`deploy` 还检查 RustFS。仅在本机明确缺失镜像时拉取。超时、连接重置、临时解析失败、传输中断或临时网关错误最多尝试三次，每次限时 180 秒，两次间隔分别为 2 和 4 秒。认证、镜像名、引擎或最终检查失败直接阻断。测试断言不参与下载重试。
+
+Linux 构建任务只从本轮 Turbo 摘要选缓存。两种制品都含 `packages/*/dist` 与 `apps/*/dist`，使用相同的 `build-state.tar.zst` 文件名、双线程 zstd 和零二次压缩。消费任务按本轮 run ID 与 attempt 精确下载，解压失败即停止。
+
+| 任务 | 制品 | 其余内容 |
+| --- | --- | --- |
+| 类型、契约、单元与容器 | `ci-build-state-<runId>-<attempt>` | 应用 build、SvelteKit、适配器输出和本轮完整任务缓存 |
+| 脚手架、部署、SDK、浏览器和默认启动 | `ci-runtime-<runId>-<attempt>` | 仅本轮 `@h-ai/*` 任务的缓存。CLI 仍按依赖图核对输入。浏览器按各应用自己的配置构建 |
+
+修改分组时在干净检出中安装锁定依赖，只解压该组拿到的制品。确认默认启动、生成项目、真实浏览器及 SDK 不借用其他目录的构建输出。npm 发布继续读取独立的 `build-artifacts.tgz`，Pages 使用单独的官网制品。
+
+官网构建输入包含 `GITHUB_SHA`，上传前核对 `build-metadata.json` 的提交号。官网 lint 复用 CLI 基础模板的 ESLint 规则，`apps/framework-website/turbo.json` 将共享文件纳入 lint 输入。用 `pnpm exec turbo run lint --filter=framework-website --dry=json` 检查共享文件和官网源码都在清单中。
 
 可信 Linux runner 使用 Ubuntu 的 HTTPS 软件源安装 bubblewrap 和 AppArmor 工具。先检查主源是否可达，失败时依次尝试 kernel.org 和 Princeton 的镜像。各源沿用 runner 的发行版、组件和 Ubuntu 包签名配置。安装成功后加载发行版的 `bwrap-userns-restrict` profile。Codex 镜像将各自固定版 CLI 自带的 bubblewrap 安装到 `/usr/bin/bwrap`，与宿主 AppArmor 配置匹配，并使 CLI 能识别容器内的 `/proc` 挂载错误。容器预检在断网的一次性 Podman 容器中运行 `codex sandbox`，验证工作区内读写成功且工作区外写入被拒绝。宿主预检在独立临时工程及 `CODEX_HOME` 下验证工作区读写。两项预检均不接收上游密钥，失败即阻断真实验收。 [Codex 官方沙箱说明](https://learn.chatgpt.com/docs/sandboxing)
 

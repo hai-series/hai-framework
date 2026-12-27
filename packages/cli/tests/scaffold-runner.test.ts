@@ -136,7 +136,7 @@ describe('scaffold runner 批次契约', () => {
     expect(result.exitCode).toBe(1)
   })
 
-  it('list 通过真实 Vitest 收集动态注册的工程，输出一份可解析的清单', async () => {
+  it('按真实清单核对两种全栈工程分开执行，其他工程各归属一组', async () => {
     const output = await runPnpmTestCommand([
       'exec',
       'node',
@@ -146,7 +146,22 @@ describe('scaffold runner 批次契约', () => {
     ], { timeoutMs: 15_000 })
     const tests: { file: string, name: string }[] = JSON.parse(output)
     expect(new Set(tests.map(test => test.file)).size).toBe(6)
-    expect(tests.some(test => test.name.includes('fullstack scaffold passes'))).toBe(true)
+    const scenarios = tests.filter(test => test.file.endsWith('scaffold-gates.e2e.test.ts'))
+    const partitions = ['scaffold-fullstack', 'scaffold-mobile', 'scaffold-web'].map((stage) => {
+      const { calls } = runRunner([], [`--ci-group=${stage}`])
+      expect(calls).toHaveLength(1)
+      const pattern = calls[0][calls[0].indexOf('--testNamePattern') + 1]
+      return new RegExp(pattern)
+    })
+    for (const { name } of scenarios)
+      expect(partitions.filter(pattern => pattern.test(name)), name).toHaveLength(1)
+    const projects = partitions.slice(0, 2).map(pattern => scenarios.filter(test => pattern.test(test.name))
+      .map(test => test.name.match(/(\S+) scaffold passes/)?.[1])
+      .sort())
+    expect(projects).toEqual([
+      ['api-feedback', 'fullstack-feedback'],
+      ['fullstack', 'h5', 'mobile-app'],
+    ])
   }, 20_000)
 
   it('pnpm JS 路径与带空格的测试正则作为独立参数传递，不经过 shell', () => {

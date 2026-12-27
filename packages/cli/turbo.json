@@ -1,6 +1,9 @@
 {
   "extends": ["//"],
   "tasks": {
+    "test:e2e": {
+      "passThroughEnv": ["$TURBO_EXTENDS$", "HAI_CLI_DOWNLOAD_GATE_NETWORK"]
+    },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",

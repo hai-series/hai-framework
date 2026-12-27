@@ -32,7 +32,11 @@ function collect(kind, stage) {
 for (const kind of ['scaffold', 'deploy']) {
   const expected = collect(kind).sort()
   const stages = jobs[kind].strategy.matrix.stage
-  const actual = stages.flatMap(stage => collect(kind, stage)).sort()
+  const actual = stages.flatMap((stage) => {
+    const cases = collect(kind, stage)
+    process.stdout.write(`${stage}: ${cases.length} cases\n`)
+    return cases
+  }).sort()
   if (JSON.stringify(expected) !== JSON.stringify(actual)) {
     const mismatch = actual.findIndex((entry, index) => entry !== expected[index])
     const position = mismatch < 0
