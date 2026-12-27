@@ -204,7 +204,7 @@ export async function getDocument(file: string, base: string, locale = docFileLo
       },
     },
   })
-  // 最终显示仍使用公共 MarkdownRenderer 的 HTML 消毒边界。
+  // 预渲染时由路由服务端使用公共 ui.parseMarkdown 完成最终 HTML 消毒。
   // Marked 会将独立锚点包在段落内。先去掉这层段落，避免拆分后浏览器补全标签，
   // 使静态 HTML 与客户端结构不同，刷新时丢失滚动位置。
   const html = (await parser.parse(content)).replace(/<p>((?:<a id="[^"]+"><\/a>\s*)+)<\/p>/g, '$1')

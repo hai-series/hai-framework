@@ -2,13 +2,13 @@
   import type { PageProps } from './$types'
   import { afterNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
-  import { MarkdownRenderer } from '@h-ai/ui'
   import DocTree from '#lib/components/DocTree.svelte'
+  import StaticMarkdown from '#lib/components/StaticMarkdown.svelte'
   import { docSlug, localizedDocSlug } from '#lib/doc-links.js'
   import * as m from '#lib/paraglide/messages.js'
 
   const { data }: PageProps = $props()
-  const hasScreenshots = $derived(data.document.sections.some(section => section.html.includes('<img ')))
+  const hasScreenshots = $derived(data.document.sections.some(section => section.sanitized.includes('<img ')))
   let mobileNavigation: HTMLDetailsElement
   afterNavigate(() => {
     const component = data.componentLinks?.[window.location.hash]
@@ -46,7 +46,7 @@
     <article class='documentation-content' class:documentation-home={docSlug(data.document.file, 'zh-CN') === ''} lang={data.document.sourceLocale}>
       {#each data.document.sections as section, index (index)}
         <section id={section.id}>
-          <MarkdownRenderer content={section.html} allowHtmlTags />
+          <StaticMarkdown sanitized={section.sanitized} />
         </section>
       {/each}
     </article>

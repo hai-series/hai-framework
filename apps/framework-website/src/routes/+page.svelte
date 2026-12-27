@@ -1,8 +1,8 @@
 <script lang='ts'>
   import type { PageProps } from './$types'
   import { asset, resolve } from '$app/paths'
-  import { MarkdownRenderer } from '@h-ai/ui'
   import { onMount } from 'svelte'
+  import StaticMarkdown from '#lib/components/StaticMarkdown.svelte'
   import { docSlug, docTitle, localizedDocSlug } from '#lib/doc-links.js'
   import * as m from '#lib/paraglide/messages.js'
   import { baseLocale, getLocale } from '#lib/paraglide/runtime.js'
@@ -19,15 +19,8 @@
     ['operations', 'icon-[tabler--cloud-upload]'],
     ['governance', 'icon-[tabler--git-pull-request]'],
   ])
-  const cli = 'pnpm dlx @h-ai/cli@latest'
-  const fullstackCommand = `${cli} create my-app --type fullstack --frontends web --defaults`
-  const install = [
-    '```sh',
-    fullstackCommand,
-    'cd my-app',
-    'pnpm dev',
-    '```',
-  ].join('\n')
+  const { cli, fullstackCommand } = $derived(data)
+  const heroSources = [480, 768, 1280, 1920].map(width => `${images}/hai-framework-${width}.webp ${width}w`).join(', ')
   // 静态首页按默认语言预渲染。Svelte 水合时会保留已有的 img.src，挂载后再同步用户选择的语言。
   let imageLocale = $state<typeof locale>(baseLocale)
   onMount(() => {
@@ -85,7 +78,7 @@
       ],
     },
   ])
-  const previews = [
+  const previews = $derived([
     {
       id: 'fullstack',
       title: m.site_preview_fullstack,
@@ -122,7 +115,7 @@
       height: 933,
       command: `${cli} create my-mobile --type mobile-app --defaults`,
     },
-  ]
+  ])
 </script>
 
 <svelte:head>
@@ -153,7 +146,7 @@
         })}/">{m.site_add_package()} <span aria-hidden='true'>→</span></a>
       </div>
     </div>
-    <img class='hero-art' src={`${images}/hai-framework.png`} alt={m.site_architecture()} width='1921' height='819' fetchpriority='high' />
+    <img class='hero-art' src={`${images}/hai-framework.png`} srcset={heroSources} sizes='(max-width: 900px) min(92vw, 624px), min(52vw, 700px)' alt={m.site_architecture()} width='1921' height='819' fetchpriority='high' />
   </section>
 
   <nav class='chapter-nav' id='paths' aria-label={m.site_paths()}>
@@ -206,7 +199,7 @@
         slug: localizedDocSlug('overview/environment', locale),
       })}/">{m.site_requirements()} <span aria-hidden='true'>→</span></a>
     </div>
-    <MarkdownRenderer content={install} />
+    <StaticMarkdown sanitized={data.install} />
   </section>
 
   <section class='home-section' aria-labelledby='template-previews'>

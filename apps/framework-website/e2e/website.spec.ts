@@ -9,6 +9,7 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(hero.getByRole('img')).toHaveAttribute('src', '/guide-images/hai-framework.png')
   await expect.poll(() => hero.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+  await expect.poll(() => hero.locator('img').evaluate(image => image.currentSrc)).toMatch(/hai-framework-(?:480|768|1280|1920)\.webp$/)
   await expect(hero.getByRole('link', { name: '创建应用' })).toHaveAttribute('href', /\/docs\/getting-started\/?$/)
   await expect(hero.getByRole('link', { name: '浏览文档' })).toHaveAttribute('href', /\/docs\/?$/)
   await expect(hero.getByRole('link', { name: '接入一个包' })).toHaveAttribute('href', '/docs/getting-started/package/')

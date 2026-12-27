@@ -1056,3 +1056,9 @@ body:has(.home-shell) .header-inner {
     scroll-padding-top: 9.25rem;
   }
 }
+
+/* 有锚点时按实际高度定位，避免刷新后的滚动还原落到占位区。普通长文只对离屏章节延迟布局。 */
+.documentation-content:not(.documentation-home):not(:has(:target)) > section:nth-child(n + 5) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 18rem;
+}

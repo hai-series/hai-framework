@@ -1,4 +1,5 @@
 import { resolve } from '$app/paths'
+import { ui } from '@h-ai/ui/components/scenes/ai/index'
 import { error } from '@sveltejs/kit'
 import { docLocales, docSlug, parseDocSlug } from '#lib/doc-links.js'
 import { getDocumentPage, routeDocuments } from '#lib/server/docs.js'
@@ -21,5 +22,13 @@ export async function load({ params }: { params: { slug?: string } }) {
   const componentLinks = chapter.slug === 'function/ui'
     ? Object.fromEntries(uiCatalog(chapter.locale).map(item => [`#component-${item.name.toLowerCase()}`, item.slug]))
     : undefined
-  return { document, componentLinks }
+  // 与 MarkdownRenderer 使用同一消毒、高亮与代码复制标记，仅在预渲染阶段解析。
+  const sections = document.sections.map(({ id, html }) => ({
+    id,
+    sanitized: ui.parseMarkdown(html, { allowHtmlTags: true }),
+  }))
+  return {
+    document: { ...document, sections },
+    componentLinks,
+  }
 }
