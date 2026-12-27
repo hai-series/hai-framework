@@ -10,17 +10,28 @@
 
 `packages/order-console-serv/src/server/orders.ts` で `@h-ai/audit` の `audit` をインポートし、`createOrder()` を以下に置き換えます。Audit はテンプレートが初期化します。
 
-登録ハンドラーで `({ input, context })` を受け取り、`createOrder(input, { userId: context.session.userId, requestId: context.requestId })` を呼びます。Serv の `.permission('orders:create')` ガードが主体を確認します。リクエストの入力は顧客名と金額のままです。
+登録ハンドラーで `({ input, context })` を受け取り、`createOrder(input, { userId: context.session.userId, requestId: context.requestId })` を呼びます。Serv の `.permission('orders:create')` ガードが主体を確認します。リクエストの入力は顧客名、商品、数量、合計金額のままです。
 
 `reldb.tx.wrapResult()` にトランザクションを任せます。コールバックが成功したときだけコミットし、挿入か監査の失敗を返すとロールバックします。コミットやロールバック自体が失敗するとその失敗が返ります。再試行する前にデータベースを確認します。
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
-      'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-      [order.id, order.customer, order.amountCents, new Date().toISOString()],
+      'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        order.id,
+        order.customer,
+        order.product,
+        order.quantity,
+        order.amountCents,
+        order.createdAt,
+      ],
     )
     if (!saved.success)
       return saved
@@ -73,7 +84,7 @@ return core.ok({ url: link.data })
 
 `packages/order-console-serv/src/server/infrastructure/runtime.ts` で既存の `audit-jobs` の項目を `bootstrap` の後ろへ移し、`enabled` の判定を削除します。`start` と `close` は残します。注文テーブルができてから Scheduler が起動し、監査のスケジュールを無効にしていても集計できます。
 
-同じディレクトリの `audit-jobs.ts` を以下に置き換えます。UTC の前日 0 時から当日 0 時までを集計し、前日 0 時を含め、当日 0 時を除きます。
+`packages/order-console-serv/src/server/modules/audit/audit-jobs.ts` を以下に置き換えます。UTC の前日 0 時から当日 0 時までを集計し、前日 0 時を含め、当日 0 時を除きます。
 
 ```ts
 import type { HaiResult } from '@h-ai/core'
@@ -82,7 +93,7 @@ import { core } from '@h-ai/core'
 import { reach } from '@h-ai/reach'
 import { reldb } from '@h-ai/reldb'
 import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
-import { serverM } from './messages.js'
+import { serverM } from '../../common/messages.js'
 
 const summaryId = 'orders-daily-summary'
 
@@ -125,7 +136,12 @@ export async function startAuditJobs(): Promise<HaiResult<void>> {
     ...config.data,
     tasks: [
       ...(schedule?.tasks ?? []),
-      { id: summaryId, name: 'Daily order summary', cron: '0 2 * * *', timezone: 'UTC' },
+      {
+        id: summaryId,
+        name: 'Daily order summary',
+        cron: '0 2 * * *',
+        timezone: 'UTC',
+      },
     ],
     hooks: {
       ...schedule?.hooks,

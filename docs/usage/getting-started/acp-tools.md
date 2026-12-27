@@ -24,8 +24,10 @@ import { z } from 'zod'
 
 export const orderAmount = tools.define({
   name: 'order_amount',
-  description: 'Look up the amount of a single order in cents',
-  parameters: z.object({ id: z.uuid() }).strict(),
+  description: 'Look up the amount of a single order in fen (1/100 of a yuan)',
+  parameters: z.object({
+    id: z.uuid(),
+  }).strict(),
   resultHandler: async ({ id }) => {
     // 模型只看到 ID 和金额。按订单 ID 查询，客户名不进入结果。
     const order = await reldb.sql.get<{ amountCents: number }>(
@@ -47,7 +49,9 @@ export function createOrderToolRegistry(session: ServSession) {
       && core.auth.matchPermission('orders:read', session.permissions),
   })
   const registered = registry.register(orderAmount)
-  return registered.success ? core.ok(registry) : registered
+  return registered.success
+    ? core.ok(registry)
+    : registered
 }
 ```
 
@@ -85,7 +89,7 @@ ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm exec hai add ai -C packages/order-consol
 },
 ```
 
-把下列函数放入同目录的 `order-chat.ts`。第一轮要求模型选择订单工具，第二轮只解释工具回执。接口只返回答案文本，浏览器按普通文本展示。
+把下列函数放入 `packages/order-console-serv/src/server/order-chat.ts`。第一轮要求模型选择订单工具，第二轮只解释工具回执。接口只返回答案文本，浏览器按普通文本展示。
 
 ```ts
 import type { ServSession } from '@h-ai/serv'
@@ -106,7 +110,10 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const answer = await ai.llm.chat({
     messages,
     tools: modelTools.getDefinitions(),
-    tool_choice: { type: 'function', function: { name: 'order_amount' } },
+    tool_choice: {
+      type: 'function',
+      function: { name: 'order_amount' },
+    },
   })
   if (!answer.success)
     return answer
@@ -119,11 +126,19 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const output = await modelTools.executeAll(reply.tool_calls)
   if (!output.success)
     return output
-  const explained = await ai.llm.chat({ messages: [...messages, reply, ...output.data] })
+  const explained = await ai.llm.chat({
+    messages: [
+      ...messages,
+      reply,
+      ...output.data,
+    ],
+  })
   if (!explained.success)
     return explained
   const text = explained.data.choices[0]?.message.content?.trim()
-  return text ? core.ok({ answer: text }) : core.err(HaiCommonError.INTERNAL_ERROR)
+  return text
+    ? core.ok({ answer: text })
+    : core.err(HaiCommonError.INTERNAL_ERROR)
 }
 ```
 
@@ -131,11 +146,12 @@ export async function answerOrderQuestion(session: ServSession, question: string
 
 ```ts
 // 只有通过 orders:read 检查的会话才能发起对话。
-.route('ask').permission('orders:read')
-  .handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
+.route('ask')
+.permission('orders:read')
+.handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
 ```
 
-重启后，在测试页面中用初始化好的 `managementApi.orders.ask({ question })` 调用接口。用可读订单的账号提问“订单 <刚才的 UUID> 金额是多少？”，核对工具返回数据库中的 1250 分。不存在的订单会产生工具错误回执；没有权限的账号应在接口入口收到 403。按请求 ID 核对服务端记录，或在集成测试观察注册器，确认真实调用发生。 [AI 模型配置](../configuration/ai.md) · [模型工具接口](../function/ai.md#model-tools)
+重启后，在测试页面中用初始化好的 `managementApi.orders.ask({ question })` 调用接口。用可读订单的账号提问“订单 <订单详情里的完整 UUID> 金额是多少？”，核对工具返回数据库中的 1250 分。不存在的订单会产生工具错误回执；没有权限的账号应在接口入口收到 403。按请求 ID 核对服务端记录，或在集成测试观察注册器，确认真实调用发生。 [AI 模型配置](../configuration/ai.md) · [模型工具接口](../function/ai.md#model-tools)
 
 <a id="order-agent"></a>
 

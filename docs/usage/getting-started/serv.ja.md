@@ -2,14 +2,14 @@
 
 [チュートリアル目次](tutorial.ja.md) · [前の章](create.ja.md)
 
-前章で生成したフルスタックプロジェクトに注文機能を追加します。ブラウザーとサーバー間のデータを定義し、DB に保存し、処理を Serv に接続します。作業は `order-console` のルートから行います。この例で保存するのは顧客の表示名と金額です。
+前章で生成したフルスタックプロジェクトに注文機能を追加します。ブラウザーとサーバー間のデータを定義し、DB に保存し、処理を Serv に接続します。作業は `order-console` のルートから行います。注文 1 件につき 1 商品とし、顧客名、商品、数量、合計金額を保存します。
 
 <a id="quick-start"></a>
 <a id="orders-console-validation"></a>
 
 ## 注文 API の契約を定義する
 
-`packages/order-console-contract/src/orders-contract.ts` を作成します。金額はセント単位で扱います。例えば 12.50 は `1250` として送信します。
+`packages/order-console-contract/src/orders-contract.ts` を作成します。合計金額は人民元の補助単位「分」で扱います。例えば 12.50 元は `1250` として送信します。
 
 ```ts
 import { apiContract } from '@h-ai/api-contract'
@@ -18,9 +18,14 @@ import { z } from 'zod'
 // 画面とサーバーで同じスキーマを共有し、サーバー側でも入力を検証する。
 export const OrderInputSchema = z.object({
   customer: z.string().trim().min(1).max(80),
+  product: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(1).max(10_000_000),
   amountCents: z.number().int().min(1).max(10_000_000),
 }).strict()
-export const OrderSchema = OrderInputSchema.extend({ id: z.uuid() })
+export const OrderSchema = OrderInputSchema.extend({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+})
 export type OrderInput = z.infer<typeof OrderInputSchema>
 export type Order = z.infer<typeof OrderSchema>
 
@@ -36,7 +41,7 @@ export const ordersContract = {
 
 同じディレクトリの `index.ts` に `export * from './orders-contract.js'` を追加します。`order-console-contract.ts` で `ordersContract` をインポートし、`orderConsoleContract` のトップレベルに `orders: ordersContract,` を追加すると、フロントエンドで `managementApi.orders.list()` と `managementApi.orders.create(input)` を呼べます。
 
-画面から `{ customer: "デモ顧客", amountCents: 1250 }` を送ります。顧客名は前後の空白を取り除き、空白だけの名前、0、小数、余分な項目は拒否します。登録成功時の `result.data` にはサーバーが発行した `id` が加わります。一覧取得時の `result.data` は配列で、初回は空です。
+`{ customer: "デモ顧客", product: "方眼ノート", quantity: 1, amountCents: 1250 }` を送信します。顧客名と商品名は前後の空白を除いても空にできません。数量と合計金額には正の整数を指定します。成功すると `result.data` にサーバーが発行した `id` と注文日時 `createdAt` が入ります。一覧の戻り値は配列で、初回は空です。
 
 <a id="orders-db"></a>
 
@@ -55,6 +60,8 @@ export function initOrders() {
   return reldb.ddl.createTable('orders', {
     id: { type: 'TEXT', primaryKey: true },
     customer: { type: 'TEXT', notNull: true },
+    product: { type: 'TEXT', notNull: true },
+    quantity: { type: 'INTEGER', notNull: true },
     amount_cents: { type: 'INTEGER', notNull: true },
     created_at: { type: 'TEXT', notNull: true },
   })
@@ -63,18 +70,32 @@ export function initOrders() {
 export function listOrders() {
   // 最新 20 件を取得し、同じ時刻の注文は ID で順序を決める。
   return reldb.sql.query<Order>(
-    'SELECT id, customer, amount_cents AS "amountCents" FROM orders ORDER BY created_at DESC, id DESC LIMIT 20',
+    `SELECT id, customer, product, quantity, amount_cents AS "amountCents", created_at AS "createdAt"
+     FROM orders ORDER BY created_at DESC, id DESC LIMIT 20`,
   )
 }
 
 export async function createOrder(input: OrderInput) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   // 担当者の入力はパラメーターで渡し、登録時刻はサーバーで記録する。
   const saved = await reldb.sql.execute(
-    'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-    [order.id, order.customer, order.amountCents, new Date().toISOString()],
+    'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [
+      order.id,
+      order.customer,
+      order.product,
+      order.quantity,
+      order.amountCents,
+      order.createdAt,
+    ],
   )
-  return saved.success ? core.ok(order) : saved
+  return saved.success
+    ? core.ok(order)
+    : saved
 }
 ```
 
@@ -96,8 +117,12 @@ export function createOrdersProcedures() {
   // API を直接呼び出した場合も、サーバーがリクエストごとに権限を検証する。
   return serv.implement(ordersContract)
     .context<ServContext>()
-    .route('list').permission('orders:read').handle(() => listOrders())
-    .route('create').permission('orders:create').handle(({ input }) => createOrder(input))
+    .route('list')
+    .permission('orders:read')
+    .handle(() => listOrders())
+    .route('create')
+    .permission('orders:create')
+    .handle(({ input }) => createOrder(input))
     .build()
 }
 ```
@@ -111,15 +136,18 @@ export function createOrdersProcedures() {
 
 起動時に `seedAppDuties()` が `APP_DUTIES` を IAM に反映します。ユーザー管理用の `admin` には注文権限を付与していません。権限を更新したらログインし直して確認します。
 
+相対パスのインポートは既存の相対パスの後に追加します。権限の配列は既存の形式に合わせ、複数行の配列では権限を 1 行に 1 件ずつ記述します。
+
 <a id="check-orders-api"></a>
 
 ## 変更を確認する
 
-実行中の `pnpm dev` を止めてから、型チェックと再起動を行います。起動時にテーブルが作成され、ロールが更新されます。テンプレートのプレフィックスは `/api/v1` で、二つの API は同じ `/api/v1/orders` で GET と POST に分かれます。次章では暗号化された型付きクライアントから両方の API と権限を確認します。
+実行中の `pnpm dev` を止めてから、型チェックと lint を実行し、アプリを再起動します。起動時にテーブルが作成され、ロールが更新されます。テンプレートのプレフィックスは `/api/v1` で、二つの API は同じ `/api/v1/orders` で GET と POST に分かれます。次章では暗号化された型付きクライアントから両方の API と権限を確認します。
 
 ```sh
 # 型チェックの前に共有契約が再ビルドされる。
 pnpm typecheck
+pnpm lint
 
 # 再起動してデータベースとロールに変更を適用する。
 pnpm dev

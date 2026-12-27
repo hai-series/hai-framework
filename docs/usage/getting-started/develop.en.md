@@ -10,17 +10,28 @@ Orders are already persisted. Add three everyday operations next. Record who cre
 
 In `packages/order-console-serv/src/server/orders.ts`, import `audit` from `@h-ai/audit`. Replace `createOrder()` with the implementation below. The generated app already initializes Audit.
 
-Change the create handler to accept `({ input, context })` and call `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`. The Serv `.permission('orders:create')` guard supplies the identity. The request input still contains the name and amount.
+Change the create handler to accept `({ input, context })` and call `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`. The Serv `.permission('orders:create')` guard supplies the identity. The request input still contains the customer, product, quantity and total.
 
 Let `reldb.tx.wrapResult()` own the transaction. It commits only when the callback succeeds. Returning a failed insert or audit result triggers rollback. If commit or rollback itself fails, the caller receives that transaction failure. Check the database before retrying.
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
-      'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-      [order.id, order.customer, order.amountCents, new Date().toISOString()],
+      'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        order.id,
+        order.customer,
+        order.product,
+        order.quantity,
+        order.amountCents,
+        order.createdAt,
+      ],
     )
     if (!saved.success)
       return saved
@@ -73,7 +84,7 @@ Append this provider to the existing `providers` list in `packages/order-console
 
 In `packages/order-console-serv/src/server/infrastructure/runtime.ts`, move the existing `audit-jobs` entry after `bootstrap` and remove its `enabled` predicate. Keep its existing `start` and `close`. This starts Scheduler after the order table exists and runs the summary even when audit scheduling is off.
 
-Replace `audit-jobs.ts` in the same directory with the code below. The summary includes orders from midnight yesterday up to, but excluding, midnight today in UTC.
+Replace `packages/order-console-serv/src/server/modules/audit/audit-jobs.ts` with the code below. The summary includes orders from midnight yesterday up to, but excluding, midnight today in UTC.
 
 ```ts
 import type { HaiResult } from '@h-ai/core'
@@ -82,7 +93,7 @@ import { core } from '@h-ai/core'
 import { reach } from '@h-ai/reach'
 import { reldb } from '@h-ai/reldb'
 import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
-import { serverM } from './messages.js'
+import { serverM } from '../../common/messages.js'
 
 const summaryId = 'orders-daily-summary'
 
@@ -125,7 +136,12 @@ export async function startAuditJobs(): Promise<HaiResult<void>> {
     ...config.data,
     tasks: [
       ...(schedule?.tasks ?? []),
-      { id: summaryId, name: 'Daily order summary', cron: '0 2 * * *', timezone: 'UTC' },
+      {
+        id: summaryId,
+        name: 'Daily order summary',
+        cron: '0 2 * * *',
+        timezone: 'UTC',
+      },
     ],
     hooks: {
       ...schedule?.hooks,

@@ -2,7 +2,7 @@
 
 [教程目录](tutorial.md) · [上一步](create.md)
 
-在上一章生成的 Fullstack 工程中添加一个订单领域。先约定浏览器和服务端传什么，再把数据落库，最后把接口交给 Serv。所有操作都在 `order-console` 根目录进行。示例只保存客户显示名和金额，不放支付凭据。
+在上一章生成的 Fullstack 工程中添加一个订单领域。先约定浏览器和服务端传什么，再把数据落库，最后把接口交给 Serv。所有操作都在 `order-console` 根目录进行。每笔订单只含一种商品，记录客户名称、商品、数量和订单总额。
 
 <a id="quick-start"></a>
 <a id="orders-console-validation"></a>
@@ -18,9 +18,14 @@ import { z } from 'zod'
 // 前端和后端共用一套字段约束，服务端会重新校验输入。
 export const OrderInputSchema = z.object({
   customer: z.string().trim().min(1).max(80),
+  product: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(1).max(10_000_000),
   amountCents: z.number().int().min(1).max(10_000_000),
 }).strict()
-export const OrderSchema = OrderInputSchema.extend({ id: z.uuid() })
+export const OrderSchema = OrderInputSchema.extend({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+})
 export type OrderInput = z.infer<typeof OrderInputSchema>
 export type Order = z.infer<typeof OrderSchema>
 
@@ -36,7 +41,7 @@ export const ordersContract = {
 
 在同目录的 `index.ts` 增加 `export * from './orders-contract.js'`。在 `order-console-contract.ts` 导入 `ordersContract`，再在 `orderConsoleContract` 的顶层对象加 `orders: ordersContract,`。这样前端会看到 `managementApi.orders.list()` 和 `managementApi.orders.create(input)`。
 
-用一笔订单对照契约。页面只传 `{ customer: "演示客户", amountCents: 1250 }`。`trim()` 去掉姓名两端的空白，空白姓名、0 分、小数或额外字段都会被拒绝。创建成功后 `result.data` 多出服务端生成的 `id`。查询成功时 `result.data` 是数组，第一单之前为空数组。
+试着提交 `{ customer: "演示客户", product: "方格笔记本", quantity: 1, amountCents: 1250 }`。客户名称和商品去掉首尾空白后不能为空，数量和总额都要填正整数。创建成功后，`result.data` 包含服务端生成的 `id` 和下单时间 `createdAt`。查询返回数组，创建第一单前为空数组。
 
 <a id="orders-db"></a>
 
@@ -55,6 +60,8 @@ export function initOrders() {
   return reldb.ddl.createTable('orders', {
     id: { type: 'TEXT', primaryKey: true },
     customer: { type: 'TEXT', notNull: true },
+    product: { type: 'TEXT', notNull: true },
+    quantity: { type: 'INTEGER', notNull: true },
     amount_cents: { type: 'INTEGER', notNull: true },
     created_at: { type: 'TEXT', notNull: true },
   })
@@ -63,18 +70,32 @@ export function initOrders() {
 export function listOrders() {
   // 只读最近 20 条。同一时间的订单按 ID 打破排序并列。
   return reldb.sql.query<Order>(
-    'SELECT id, customer, amount_cents AS "amountCents" FROM orders ORDER BY created_at DESC, id DESC LIMIT 20',
+    `SELECT id, customer, product, quantity, amount_cents AS "amountCents", created_at AS "createdAt"
+     FROM orders ORDER BY created_at DESC, id DESC LIMIT 20`,
   )
 }
 
 export async function createOrder(input: OrderInput) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   // 操作员输入通过参数绑定，创建时间由服务端提供。
   const saved = await reldb.sql.execute(
-    'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-    [order.id, order.customer, order.amountCents, new Date().toISOString()],
+    'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [
+      order.id,
+      order.customer,
+      order.product,
+      order.quantity,
+      order.amountCents,
+      order.createdAt,
+    ],
   )
-  return saved.success ? core.ok(order) : saved
+  return saved.success
+    ? core.ok(order)
+    : saved
 }
 ```
 
@@ -96,8 +117,12 @@ export function createOrdersProcedures() {
   // 每次请求都由服务端检查权限，包括直接调用 API 的请求。
   return serv.implement(ordersContract)
     .context<ServContext>()
-    .route('list').permission('orders:read').handle(() => listOrders())
-    .route('create').permission('orders:create').handle(({ input }) => createOrder(input))
+    .route('list')
+    .permission('orders:read')
+    .handle(() => listOrders())
+    .route('create')
+    .permission('orders:create')
+    .handle(({ input }) => createOrder(input))
     .build()
 }
 ```
@@ -111,15 +136,18 @@ export function createOrdersProcedures() {
 
 启动时 `seedAppDuties()` 会把 `APP_DUTIES` 同步到 IAM。用 `admin` 看到用户列表，不代表它有订单权限。新增权限后重新登录，使用当前角色的权限验证。
 
+在各文件现有的相对导入末尾添加新导入。保持权限数组原有的格式，每行一个权限时也将新增权限分行写。
+
 <a id="check-orders-api"></a>
 
 ## 检查改动
 
-结束之前的 `pnpm dev`，再跑类型检查并重新启动。启动时会建表并更新角色情况。配置以模板的 `/api/v1` 为前缀，两个接口都在 `/api/v1/orders`，分别接受 GET 和 POST。下一章通过已加密的类型化客户端验证这两个接口和读写权限。
+结束之前的 `pnpm dev`，再运行类型检查和代码检查，通过后重新启动。启动时会建表并更新角色情况。配置以模板的 `/api/v1` 为前缀，两个接口都在 `/api/v1/orders`，分别接受 GET 和 POST。下一章通过已加密的类型化客户端验证这两个接口和读写权限。
 
 ```sh
 # 跑类型检查会先重新构建共享契约。
 pnpm typecheck
+pnpm lint
 
 # 重启服务以更新数据库和角色。
 pnpm dev

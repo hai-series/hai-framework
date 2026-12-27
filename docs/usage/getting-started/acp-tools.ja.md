@@ -24,8 +24,10 @@ import { z } from 'zod'
 
 export const orderAmount = tools.define({
   name: 'order_amount',
-  description: 'Look up the amount of a single order in cents',
-  parameters: z.object({ id: z.uuid() }).strict(),
+  description: 'Look up the amount of a single order in fen (1/100 of a yuan)',
+  parameters: z.object({
+    id: z.uuid(),
+  }).strict(),
   resultHandler: async ({ id }) => {
     // モデルには注文 ID と金額を渡す。顧客名は結果に含めない。
     const order = await reldb.sql.get<{ amountCents: number }>(
@@ -47,7 +49,9 @@ export function createOrderToolRegistry(session: ServSession) {
       && core.auth.matchPermission('orders:read', session.permissions),
   })
   const registered = registry.register(orderAmount)
-  return registered.success ? core.ok(registry) : registered
+  return registered.success
+    ? core.ok(registry)
+    : registered
 }
 ```
 
@@ -85,7 +89,7 @@ API パッケージの `config/_ai.yml` に利用可能な `llm.model` と `llm.
 },
 ```
 
-同じディレクトリの `order-chat.ts` に次の関数を置きます。最初の呼び出しで注文ツールを必須にし、二回目でツールの結果を説明します。API は回答の文字列だけを返し、画面にはプレーンテキストで表示します。
+`packages/order-console-serv/src/server/order-chat.ts` に次の関数を置きます。最初の呼び出しで注文ツールを必須にし、二回目でツールの結果を説明します。API は回答の文字列だけを返し、画面にはプレーンテキストで表示します。
 
 ```ts
 import type { ServSession } from '@h-ai/serv'
@@ -106,7 +110,10 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const answer = await ai.llm.chat({
     messages,
     tools: modelTools.getDefinitions(),
-    tool_choice: { type: 'function', function: { name: 'order_amount' } },
+    tool_choice: {
+      type: 'function',
+      function: { name: 'order_amount' },
+    },
   })
   if (!answer.success)
     return answer
@@ -119,11 +126,19 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const output = await modelTools.executeAll(reply.tool_calls)
   if (!output.success)
     return output
-  const explained = await ai.llm.chat({ messages: [...messages, reply, ...output.data] })
+  const explained = await ai.llm.chat({
+    messages: [
+      ...messages,
+      reply,
+      ...output.data,
+    ],
+  })
   if (!explained.success)
     return explained
   const text = explained.data.choices[0]?.message.content?.trim()
-  return text ? core.ok({ answer: text }) : core.err(HaiCommonError.INTERNAL_ERROR)
+  return text
+    ? core.ok({ answer: text })
+    : core.err(HaiCommonError.INTERNAL_ERROR)
 }
 ```
 
@@ -131,11 +146,12 @@ export async function answerOrderQuestion(session: ServSession, question: string
 
 ```ts
 // orders:read の確認を通ったセッションだけに応答する。
-.route('ask').permission('orders:read')
-  .handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
+.route('ask')
+.permission('orders:read')
+.handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
 ```
 
-アプリを再起動し、テスト画面から初期化済みの `managementApi.orders.ask({ question })` を呼びます。注文を読めるアカウントで「注文 <先ほどの UUID> の金額は？」と尋ね、ツールがデータベースの 1250 セントを返したことを確認します。注文が見つからない場合はツールエラーになり、権限のないアカウントは API で 403 を受け取ります。リクエスト ID に対応する記録か結合テストで、ツールが実際に呼ばれたことを確認します。 [AI のモデル設定](../configuration/ai.ja.md) · [モデルツール API](../function/ai.ja.md#model-tools)
+アプリを再起動し、テスト画面から初期化済みの `managementApi.orders.ask({ question })` を呼びます。注文を読めるアカウントで「注文 <注文詳細の完全な UUID> の金額は？」と尋ね、ツールがデータベースの 1250 分（12.50 元）を返したことを確認します。注文が見つからない場合はツールエラーになり、権限のないアカウントは API で 403 を受け取ります。リクエスト ID に対応する記録か結合テストで、ツールが実際に呼ばれたことを確認します。 [AI のモデル設定](../configuration/ai.ja.md) · [モデルツール API](../function/ai.ja.md#model-tools)
 
 <a id="order-agent"></a>
 

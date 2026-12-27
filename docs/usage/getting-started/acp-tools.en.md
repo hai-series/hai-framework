@@ -24,8 +24,10 @@ import { z } from 'zod'
 
 export const orderAmount = tools.define({
   name: 'order_amount',
-  description: 'Look up the amount of a single order in cents',
-  parameters: z.object({ id: z.uuid() }).strict(),
+  description: 'Look up the amount of a single order in fen (1/100 of a yuan)',
+  parameters: z.object({
+    id: z.uuid(),
+  }).strict(),
   resultHandler: async ({ id }) => {
     // Return the ID and amount. Keep the customer name out of the tool result.
     const order = await reldb.sql.get<{ amountCents: number }>(
@@ -47,11 +49,13 @@ export function createOrderToolRegistry(session: ServSession) {
       && core.auth.matchPermission('orders:read', session.permissions),
   })
   const registered = registry.register(orderAmount)
-  return registered.success ? core.ok(registry) : registered
+  return registered.success
+    ? core.ok(registry)
+    : registered
 }
 ```
 
-Run the following in a protected handler or an integration test using a UUID from the orders page. Try a session without `orders:read` and expect an authorization failure. The HTTP boundary rejects unauthenticated requests.
+Run the following in a protected handler or an integration test using a full UUID from the order details. Try a session without `orders:read` and expect an authorization failure. The HTTP boundary rejects unauthenticated requests.
 
 ```ts
 // The server supplies the authenticated session. orderId identifies an existing order.
@@ -85,7 +89,7 @@ Import `ai` and `AIConfigSchema` from `@h-ai/ai`. Add `ai: AIConfigSchema` to `c
 },
 ```
 
-Put the function below in `order-chat.ts` in the same directory. The first round requires an order tool call. The second round explains the tool result. Return just the answer string and display it as plain text.
+Put the function below in `packages/order-console-serv/src/server/order-chat.ts`. The first round requires an order tool call. The second round explains the tool result. Return just the answer string and display it as plain text.
 
 ```ts
 import type { ServSession } from '@h-ai/serv'
@@ -106,7 +110,10 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const answer = await ai.llm.chat({
     messages,
     tools: modelTools.getDefinitions(),
-    tool_choice: { type: 'function', function: { name: 'order_amount' } },
+    tool_choice: {
+      type: 'function',
+      function: { name: 'order_amount' },
+    },
   })
   if (!answer.success)
     return answer
@@ -119,11 +126,19 @@ export async function answerOrderQuestion(session: ServSession, question: string
   const output = await modelTools.executeAll(reply.tool_calls)
   if (!output.success)
     return output
-  const explained = await ai.llm.chat({ messages: [...messages, reply, ...output.data] })
+  const explained = await ai.llm.chat({
+    messages: [
+      ...messages,
+      reply,
+      ...output.data,
+    ],
+  })
   if (!explained.success)
     return explained
   const text = explained.data.choices[0]?.message.content?.trim()
-  return text ? core.ok({ answer: text }) : core.err(HaiCommonError.INTERNAL_ERROR)
+  return text
+    ? core.ok({ answer: text })
+    : core.err(HaiCommonError.INTERNAL_ERROR)
 }
 ```
 
@@ -131,11 +146,12 @@ Add `ask` to `ordersContract` in `orders-contract.ts` with `POST /orders/ask`, i
 
 ```ts
 // Allow the conversation only for sessions with orders:read.
-.route('ask').permission('orders:read')
-  .handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
+.route('ask')
+.permission('orders:read')
+.handle(({ input, context }) => answerOrderQuestion(context.session, input.question))
 ```
 
-Restart the app and use the initialized `managementApi.orders.ask({ question })` from a test page. From an account with order read access, ask “How much was order <UUID from the orders page>?” Verify that the tool returns 1250 cents from the database. A missing order produces a tool error. An account without access should receive a 403 from the endpoint. Check server records by request ID or observe the registry in an integration test to confirm the call happened. [AI model configuration](../configuration/ai.en.md) · [Model tool API](../function/ai.en.md#model-tools)
+Restart the app and use the initialized `managementApi.orders.ask({ question })` from a test page. From an account with order read access, ask “How much was order <full UUID from the order details>?” Verify that the tool returns 1250 fen from the database. A missing order produces a tool error. An account without access should receive a 403 from the endpoint. Check server records by request ID or observe the registry in an integration test to confirm the call happened. [AI model configuration](../configuration/ai.en.md) · [Model tool API](../function/ai.en.md#model-tools)
 
 <a id="order-agent"></a>
 

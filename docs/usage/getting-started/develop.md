@@ -10,17 +10,28 @@
 
 在 `packages/order-console-serv/src/server/orders.ts` 导入 `audit`（`@h-ai/audit`），把原来的 `createOrder()` 替换为下方版本。生成项目已经初始化 Audit。
 
-把处理器签名改为 `({ input, context })`，调用 `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`。身份来自 Serv 的 `.permission('orders:create')` 守卫，业务输入仍是客户名和金额。
+把处理器签名改为 `({ input, context })`，调用 `createOrder(input, { userId: context.session.userId, requestId: context.requestId })`。身份来自 Serv 的 `.permission('orders:create')` 守卫，业务输入仍是客户名、商品、数量和总额。
 
 把事务交给 `reldb.tx.wrapResult()` 管理。回调返回成功才提交。插入或审计任一步失败就返回该失败，框架会回滚。提交或回滚本身失败时，调用方收到事务失败，需要先核对数据库中的实际结果，再决定是否重试。
 
 ```ts
 export async function createOrder(input: OrderInput, actor: { userId: string, requestId: string }) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   return reldb.tx.wrapResult(async (tx) => {
     const saved = await tx.execute(
-      'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-      [order.id, order.customer, order.amountCents, new Date().toISOString()],
+      'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        order.id,
+        order.customer,
+        order.product,
+        order.quantity,
+        order.amountCents,
+        order.createdAt,
+      ],
     )
     if (!saved.success)
       return saved
@@ -73,7 +84,7 @@ return core.ok({ url: link.data })
 
 在 `packages/order-console-serv/src/server/infrastructure/runtime.ts` 中，把现有的 `audit-jobs` 整个条目移到 `bootstrap` 之后，并删掉它的 `enabled` 判断。这样应用先建订单表，再启动调度器，即使审计计划未启用也能跑汇总。保留原来的 `start` 和 `close`。
 
-把同目录的 `audit-jobs.ts` 替换为以下代码。汇总统计 UTC 昨天零点到今天零点间的订单，包含起点，排除终点。
+把 `packages/order-console-serv/src/server/modules/audit/audit-jobs.ts` 替换为以下代码。汇总统计 UTC 昨天零点到今天零点间的订单，包含起点，排除终点。
 
 ```ts
 import type { HaiResult } from '@h-ai/core'
@@ -82,7 +93,7 @@ import { core } from '@h-ai/core'
 import { reach } from '@h-ai/reach'
 import { reldb } from '@h-ai/reldb'
 import { HaiSchedulerError, scheduler, SchedulerConfigSchema } from '@h-ai/scheduler'
-import { serverM } from './messages.js'
+import { serverM } from '../../common/messages.js'
 
 const summaryId = 'orders-daily-summary'
 
@@ -125,7 +136,12 @@ export async function startAuditJobs(): Promise<HaiResult<void>> {
     ...config.data,
     tasks: [
       ...(schedule?.tasks ?? []),
-      { id: summaryId, name: 'Daily order summary', cron: '0 2 * * *', timezone: 'UTC' },
+      {
+        id: summaryId,
+        name: 'Daily order summary',
+        cron: '0 2 * * *',
+        timezone: 'UTC',
+      },
     ],
     hooks: {
       ...schedule?.hooks,

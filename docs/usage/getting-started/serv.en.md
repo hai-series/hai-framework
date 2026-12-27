@@ -2,14 +2,14 @@
 
 [Tutorial contents](tutorial.en.md) · [Previous chapter](create.en.md)
 
-Add an orders feature to the full-stack project from the previous chapter. Define what the browser and server exchange, persist the data, and connect the handlers to Serv. Work from the `order-console` root. The example stores a customer display name and an amount.
+Add an orders feature to the full-stack project from the previous chapter. Define what the browser and server exchange, persist the data, and connect the handlers to Serv. Work from the `order-console` root. Each order covers one product and stores the customer, product, quantity and total.
 
 <a id="quick-start"></a>
 <a id="orders-console-validation"></a>
 
 ## Define the order contract
 
-Create `packages/order-console-contract/src/orders-contract.ts`. Express amounts in cents. For example, send `1250` for 12.50.
+Create `packages/order-console-contract/src/orders-contract.ts`. The API stores the order total in fen. Send `1250` for CNY 12.50.
 
 ```ts
 import { apiContract } from '@h-ai/api-contract'
@@ -18,9 +18,14 @@ import { z } from 'zod'
 // The client and server share the schema. The server validates every input.
 export const OrderInputSchema = z.object({
   customer: z.string().trim().min(1).max(80),
+  product: z.string().trim().min(1).max(80),
+  quantity: z.number().int().min(1).max(10_000_000),
   amountCents: z.number().int().min(1).max(10_000_000),
 }).strict()
-export const OrderSchema = OrderInputSchema.extend({ id: z.uuid() })
+export const OrderSchema = OrderInputSchema.extend({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+})
 export type OrderInput = z.infer<typeof OrderInputSchema>
 export type Order = z.infer<typeof OrderSchema>
 
@@ -36,7 +41,7 @@ export const ordersContract = {
 
 Add `export * from './orders-contract.js'` to `index.ts` in the same directory. In `order-console-contract.ts`, import `ordersContract` and add `orders: ordersContract,` to the top-level object in `orderConsoleContract`. The browser client now has `managementApi.orders.list()` and `managementApi.orders.create(input)`.
 
-Try `{ customer: "Demo customer", amountCents: 1250 }`. The schema trims the name and rejects blank names, zero, fractional cents and extra fields. After a successful create, `result.data` also has a server-generated `id`. A successful list returns an array in `result.data`, empty before the first order.
+Submit `{ customer: "Demo customer", product: "Grid notebook", quantity: 1, amountCents: 1250 }`. Both names must contain text after trimming. Quantity and total must be positive integers. On success, `result.data` includes the server-generated `id` and `createdAt`. The list returns an array, empty before the first order.
 
 <a id="orders-db"></a>
 
@@ -55,6 +60,8 @@ export function initOrders() {
   return reldb.ddl.createTable('orders', {
     id: { type: 'TEXT', primaryKey: true },
     customer: { type: 'TEXT', notNull: true },
+    product: { type: 'TEXT', notNull: true },
+    quantity: { type: 'INTEGER', notNull: true },
     amount_cents: { type: 'INTEGER', notNull: true },
     created_at: { type: 'TEXT', notNull: true },
   })
@@ -63,18 +70,32 @@ export function initOrders() {
 export function listOrders() {
   // Read the 20 newest orders and break timestamp ties with the order ID.
   return reldb.sql.query<Order>(
-    'SELECT id, customer, amount_cents AS "amountCents" FROM orders ORDER BY created_at DESC, id DESC LIMIT 20',
+    `SELECT id, customer, product, quantity, amount_cents AS "amountCents", created_at AS "createdAt"
+     FROM orders ORDER BY created_at DESC, id DESC LIMIT 20`,
   )
 }
 
 export async function createOrder(input: OrderInput) {
-  const order: Order = { ...input, id: randomUUID() }
+  const order: Order = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
   // Bind operator input as parameters and set the creation time on the server.
   const saved = await reldb.sql.execute(
-    'INSERT INTO orders (id, customer, amount_cents, created_at) VALUES (?, ?, ?, ?)',
-    [order.id, order.customer, order.amountCents, new Date().toISOString()],
+    'INSERT INTO orders (id, customer, product, quantity, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [
+      order.id,
+      order.customer,
+      order.product,
+      order.quantity,
+      order.amountCents,
+      order.createdAt,
+    ],
   )
-  return saved.success ? core.ok(order) : saved
+  return saved.success
+    ? core.ok(order)
+    : saved
 }
 ```
 
@@ -96,8 +117,12 @@ export function createOrdersProcedures() {
   // The server checks permissions on every request, including direct API calls.
   return serv.implement(ordersContract)
     .context<ServContext>()
-    .route('list').permission('orders:read').handle(() => listOrders())
-    .route('create').permission('orders:create').handle(({ input }) => createOrder(input))
+    .route('list')
+    .permission('orders:read')
+    .handle(() => listOrders())
+    .route('create')
+    .permission('orders:create')
+    .handle(({ input }) => createOrder(input))
     .build()
 }
 ```
@@ -111,15 +136,18 @@ Import `createOrdersProcedures` in `index.ts` in the same directory. Add `orders
 
 At startup, `seedAppDuties()` synchronizes `APP_DUTIES` with IAM. The `admin` account can manage users and has no order grants here. Sign in again after changing the role grants.
 
+Place the new relative imports after the existing ones. Match each permissions array’s layout and keep one permission per line in multiline arrays.
+
 <a id="check-orders-api"></a>
 
 ## Check your changes
 
-Stop the old `pnpm dev` process, type-check the project, and start it again. Startup creates the table and updates role permissions. With the template’s `/api/v1` prefix, both endpoints live at `/api/v1/orders`, with GET and POST respectively. The next chapter uses the encrypted, typed client to verify both endpoints and permissions.
+Stop the old `pnpm dev` process, run the type checker and linter, then restart the app. Startup creates the table and updates role permissions. With the template’s `/api/v1` prefix, both endpoints live at `/api/v1/orders`, with GET and POST respectively. The next chapter uses the encrypted, typed client to verify both endpoints and permissions.
 
 ```sh
 # Type-checking rebuilds the shared contract first.
 pnpm typecheck
+pnpm lint
 
 # Restart to apply changes to the database and roles.
 pnpm dev

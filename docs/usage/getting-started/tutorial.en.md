@@ -10,7 +10,7 @@ Use one full-stack project to build a feature from database and typed API throug
 
 ## Start with one order
 
-Complete the first three chapters to enter an order for 1250 cents and read it from a second account. The first section of chapter four adds an audit event to new orders. Attachments, notifications, AI and deployment are independent extensions.
+Complete the first three chapters to enter an order for CNY 12.50 and read it from a second account. The first section of chapter four adds an audit event to new orders. Attachments, notifications, AI and deployment are independent extensions.
 
 | What you can do after this chapter | Framework features |
 | --- | --- |
@@ -27,7 +27,7 @@ Complete the first three chapters to enter an order for 1250 cents and read it f
 
 Prepare Git, Node.js, pnpm, a browser and npm registry access as described in [Requirements](../overview/environment.en.md). Use the generated local settings. If you created `order-console` in the quick start, [check the two business accounts](create.en.md#first-run-check).
 
-The tutorial assumes one operations team. The server generates order IDs, and amounts are integers in cents. Before serving multiple merchants, resolve the merchant scope from the session and enforce that scope in order queries and attachment authorization. SQLite, in-memory caching, and test settings work locally. Use shared services before deploying multiple nodes.
+The tutorial assumes one operations team. The server generates order IDs, and amounts are integers in fen (1/100 of a yuan). Before serving multiple merchants, resolve the merchant scope from the session and enforce that scope in order queries and attachment authorization. SQLite, in-memory caching, and test settings work locally. Use shared services before deploying multiple nodes.
 
 If you have an existing project, start with the chapter you need. A SvelteKit app can use the same order service from a Kit server route. Each chapter links to the relevant configuration and API reference. [Framework overview](../overview/README.en.md) · [Module APIs](../function/README.en.md)
 
