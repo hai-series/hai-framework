@@ -67,7 +67,7 @@ Runner uses six shared RelDB tables for jobs, events, delivery state, aliases, t
 | [`hai_runner_event_delivery`](#table-hai-runner-event-delivery) | Delivery state and one pending slot per external job | Runner submitter and executor | With the execution once the slot is empty |
 | [`hai_runner_events`](#table-hai-runner-events) | Progress messages written during a run, ordered by job and sequence | The handler on an execution node (`context.emit`) | Together with its job |
 | [`hai_runner_idempotency`](#table-hai-runner-idempotency) | An alias index: which job sheet a business idempotency key points to | The submitting node when `reuseKey` reuses an existing execution | Together with the original job (foreign-key cascade) |
-| [`hai_runner_gate`](#table-hai-runner-gate) | A database-wide queue lock: lets "check first, then write" operations in one at a time | Every node during submit, claim, cancel, settle, and reconcile | Never; exactly one row per database |
+| [`hai_runner_gate`](#table-hai-runner-gate) | Transaction locks for scheduling and admission | Submit, claim, cancel, settle and reconcile | Persistent, 1 row on SQLite and 17 on PostgreSQL and MySQL |
 | [`hai_runner_nodes`](#table-hai-runner-nodes) | Heartbeat, drain flag and limits per generation | Executor | Graceful shutdown or expired heartbeat cleanup |
 
 Using the monthly report as an example, the five internal-mode tables divide the work like this:
@@ -78,7 +78,7 @@ Using the monthly report as an example, the five internal-mode tables divide the
 4. Retry with a different idempotency key and a `reuseKey` → `idempotency` gets one alias row pointing at the job sheet from step 1.
 5. Settlement → `executions` stores `state` and `result_json` or `reason`.
 6. Automatic cleanup or `purge` removes events, then the execution and its aliases by cascade, all in one transaction.
-7. Steps 1, 2, 4, and 5 all pass through the same `gate` row so two nodes cannot make contradictory decisions at the same time.
+7. Step 1 selects an admission shard by scope. Steps 2, 4 and 5 also coordinate scheduler state.
 8. During execution, `nodes` tracks heartbeats by generation. The execution’s `owner_generation` identifies the process that claimed it.
 
 <a id="table-hai-runner-executions"></a>
@@ -285,22 +285,18 @@ Alias rows are deleted with the job sheet (foreign-key cascade). After the job i
 
 ### `hai_runner_gate`
 
-It stores no jobs. The whole table is one database coordination row (`id = 1`) plus a counter. Its job: **any operation that must "check before deciding what to write" first queues on this row**, so only one such transaction at a time makes that decision in the database.
+Row `id = 1` coordinates claims, cancellations, settlements, reconciliation, warm reservations and cleanup. SQLite also uses this row for submissions. PostgreSQL and MySQL seed 16 additional admission rows (`id = 2–17`).
 
-Why it is needed:
-
-- Two API nodes submit with the same idempotency key: both check whether an execution exists, both see none, and both insert a job sheet.
-- Two execution nodes claim at once, both compute "one CPU core left", and each claims a job, overselling capacity.
-- Settlement or cancellation races a claim: status, capacity, and child-job handling must see the same data.
-
-The mechanism is plain: every serialized transaction starts with `UPDATE hai_runner_gate SET revision = revision + 1 WHERE id = 1`, which takes the row lock; it then checks capacity and keys and writes execution rows in the same transaction; committing releases the lock. SQLite, PostgreSQL, and MySQL all use this statement, so all three backends behave the same way.
+- An ordinary root job selects a shard by the tenant and user hash. One transaction locks the row with `FOR UPDATE`, checks idempotency and capacity, and inserts the job.
+- Each shard admits at most one uncommitted submission. With fewer than 16 free slots, the transaction releases the shard before retrying with all shards locked in ascending ID order and recounting. A `maxQueued` below 16 always takes this path.
+- Requests with a parent, reuse key or external event delivery lock row 1 before all shards. Use the same queue limit on every replica.
 
 | Field | Type | Nullable | Database default | Purpose | Example |
 | --- | --- | --- | --- | --- | --- |
-| `id` | `BIGINT` | No | — | Primary key, fixed at `1`. Seeded at initialization and shared by every node connected to the database. | `1` |
-| `revision` | `BIGINT` | No | — | Counter, initially `0`, incremented by every serialized transaction that passes the row. Used only to take the row lock and to observe activity; it is not a job version. | `2` |
+| `id` | `BIGINT` | No | — | Primary key. Row 1 coordinates scheduling. Rows 2 through 17 coordinate admission. | `1` |
+| `revision` | `BIGINT` | No | — | Starts at zero. Serialized scheduler transactions increment the counter on row 1. Admission using only row locks leaves it unchanged. | `2` |
 
-Which operations pass through it: submit (idempotency, capacity, and parent checks), claim (capacity, concurrency groups, and warm handover), cancel, settle, reconcile, warm reservation, and retention pruning or expiry settlement. Which do not: `get`, `events`, and `find` are read-only; renewals, event writes, and container records rely on conditional single-row updates and (on PostgreSQL) row locks, so they do not occupy the coordination row.
+`get`, `events` and `find` are read-only. Lease renewal, event writes and container updates use conditional updates on execution rows.
 
 <a id="coordinate-shared-capacity-checks"></a>
 <a id="example--coordinate-shared-capacity-checks"></a>
@@ -308,21 +304,9 @@ Which operations pass through it: submit (idempotency, capacity, and parent chec
 
 #### Example · Two nodes submit the same report at once
 
-Two API nodes receive the same report request with the same idempotency key. Without the coordination row, both would find no existing job and insert a separate job sheet. With it, the second transaction waits for the first to commit.
+Two API nodes submit a report with the same scope, kind and idempotency key. A locks the shard and inserts the job. B waits on that shard and returns the same execution ID after A commits. Other shards can still accept work when capacity permits.
 
-| Time | Node A | Node B | `gate.revision` | Result |
-| --- | --- | --- | --- | --- |
-| t1 | Begins the transaction and updates the coordination row | Has not started | 1 | A holds the row lock |
-| t2 | Looks up the key (none), inserts the job sheet | Begins the transaction and waits to update the row | 1 | B blocks |
-| t3 | Commits | Continues; `revision` becomes 2 | 2 | B reads A's job sheet and returns the same execution ID |
-
-Capacity checks behave the same way: the second transaction counts only after the first commits, so it sees the latest reservation and cannot double-book.
-
-Operational notes:
-
-- Every shared database has exactly one row with `id = 1`, seeded at initialization. Do not delete the row or change the ID. Dropping the whole table makes these transactions fail (`UNAVAILABLE`); deleting only the row does not fail, but serialization silently stops working, so concurrent submissions may duplicate or oversell. Restarting Runner seeds the row again.
-- Keep the transaction short: only the necessary reads and writes while holding the lock, and no business processing. Every node shares this one lock, so a long transaction slows submissions and claims everywhere.
-- Include the row in backups and restores; together with the execution table it is the minimum recoverable state.
+Back up all coordination rows. If a required row is missing, admission or cancellation returns `UNAVAILABLE`. Background operations that skip busy locks defer work. Isolate writers and verify the data before reinitializing Runner. Drain old submitters before changing the locking protocol.
 
 <a id="table-hai-runner-nodes"></a>
 

@@ -12,6 +12,8 @@ This repository already wires Runner in a few real places: `@h-ai/ai` uses it fo
 
 Start by [submitting and executing a report in one process](#quick-start). Then reuse the same handler with [separate API and execution nodes](#two-node-example). To see when `parentId`, `capacityClass`, or `warmPool` applies, read [the five job shapes used in this repository](#task-kinds).
 
+Independent root submissions use 16 subject-based partitions. Capacity boundaries, child tasks, reuse and external events retain shared coordination. Match queue limits and drain old writers before upgrading.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

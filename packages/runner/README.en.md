@@ -28,6 +28,8 @@ See the [configuration reference](../../docs/usage/configuration/runner.en.md) f
 
 ## Features
 
+Independent root submissions use 16 subject-based partitions. Capacity boundaries, child tasks, reuse and external events retain shared coordination. Match queue limits and drain old writers before upgrading.
+
 | Task                               | Entry point               | Guide                                                          |
 | ---------------------------------- | ------------------------- | -------------------------------------------------------------- |
 | Submit a report                    | `runner.submit`           | [Usage](../../docs/usage/function/runner.en.md#tasks)          |

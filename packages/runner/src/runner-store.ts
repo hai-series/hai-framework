@@ -16,14 +16,15 @@ import { runnerM } from './runner-i18n.js'
 import { HaiRunnerError } from './runner-types.js'
 
 /**
- * 执行、事件、幂等键和协调行共用一套表。需要一致读写的操作统一经 `serialized()`：
+ * 执行、事件与幂等键共用同一数据库。涉及调度、执行与清理的写入经 `serialized()`：
  * 先在同一事务递增 `hai_runner_gate` 的 id=1 行形成串行化点，再读写执行记录；
- * SQLite、PostgreSQL、MySQL 都走这一入口，不依赖进程内锁。
+ * 独立入队走主体分片；SQLite 保留单写事务。
  */
 const EXECUTIONS = 'hai_runner_executions'
 const EVENTS = 'hai_runner_events'
 const NODES = 'hai_runner_nodes'
 const GATE = 'hai_runner_gate'
+const ADMISSION_SHARDS = 16
 const IDEMPOTENCY = 'hai_runner_idempotency'
 /** 仍占用执行额度、可续租或可取消的状态；未核验的 unknown 继续占位。 */
 const ACTIVE = '(state IN (\'running\', \'cancelling\') OR (state = \'unknown\' AND reconciled_at IS NULL))'
@@ -335,7 +336,7 @@ function data<T>(result: HaiResult<T>): T {
 }
 
 /**
- * 跨行一致性操作的唯一入口：先递增协调行形成串行化点，再在事务内执行动作。
+ * 调度和清理操作先递增协调行形成串行化点，再在事务内执行动作。
  * 事务失败统一返回 UNAVAILABLE；动作内部的业务失败通过返回值表达，不抛出。
  * 后台操作竞争协调行时推迟到下一轮，避免阻塞连接而影响其他任务续租。
  */
@@ -346,7 +347,9 @@ async function serialized<T>(action: (sql: DmlOperations) => Promise<HaiResult<T
       if (!locked)
         return whenBusy
     }
-    data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
+    const gate = data(await tx.execute(`UPDATE ${GATE} SET revision = revision + 1 WHERE id = 1`))
+    if (gate.changes !== 1)
+      return unavailable()
     return action(tx)
   })
   return response.success
@@ -549,7 +552,12 @@ async function readySchema({ ddl, sql }: Pick<ReldbFunctions, 'ddl' | 'sql'>): P
   const syntax = type === 'mysql'
     ? ' ON DUPLICATE KEY UPDATE id = id'
     : ' ON CONFLICT (id) DO NOTHING'
-  const seed = await sql.execute(`INSERT INTO ${GATE} (id, revision) VALUES (1, 0)${syntax}`)
+  const seeds = Array.from({
+    length: type === 'sqlite'
+      ? 1
+      : ADMISSION_SHARDS + 1,
+  }, (_, index) => index + 1)
+  const seed = await sql.execute(`INSERT INTO ${GATE} (id, revision) VALUES ${seeds.map(() => '(?, 0)').join(', ')}${syntax}`, seeds)
   return seed.success
     ? core.ok(undefined)
     : unavailable()
@@ -963,7 +971,8 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         runTimeoutMs: request.runTimeoutMs,
       })
 
-      return serialized(async (sql) => {
+      const eventTarget = delivery.target(request.kind)
+      const accept = async (sql: DmlOperations, parallel: boolean): Promise<HaiResult<RunnerExecution> | undefined> => {
         const keyed = await find(sql, id, scopeKey)
           ?? (request.idempotencyKey
             ? data(await sql.get<ExecutionRow>(`SELECT e.* FROM ${EXECUTIONS} e JOIN ${IDEMPOTENCY} k ON k.execution_id = e.id
@@ -1021,7 +1030,10 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
         if (Number(queued?.total) >= config.maxQueued)
           return overflow()
 
-        const eventTarget = delivery.target(request.kind)
+        // 快路径每片最多有一个未提交受理。剩余名额不足以容纳全部分片时，
+        // 在首次写入前退出，释放分片后按统一顺序锁定全部受理行再做精确计数。
+        if (parallel && Number(queued?.total) + ADMISSION_SHARDS > config.maxQueued)
+          return undefined
         if (eventTarget) {
           // 已停止的执行也可能仍有待发事件。宿主持续不可用时拒绝新工作，保留核验依据。
           const backlog = data(await sql.get<{ total: number | string }>(`SELECT COUNT(*) AS total FROM ${DELIVERY}
@@ -1082,7 +1094,34 @@ export function makeStore(config: RunnerConfig, owner: RunnerOwner, podmanAdmiss
           ]))
         }
         return core.ok(projectRequest(row))
+      }
+      if (databaseType === 'sqlite')
+        return serialized(async sql => await accept(sql, false) ?? unavailable())
+
+      // 父子、复用和外置投递还需和调度/清理互斥。普通根任务只锁主体分片。
+      const coupled = !!(request.parentId || reuse || eventTarget)
+      if (!coupled && config.maxQueued >= ADMISSION_SHARDS) {
+        const attempted = await reldb.tx.wrap(async (tx) => {
+          const shard = 2 + Number.parseInt(scopeKey[0]!, 16)
+          if (!data(await tx.get(`SELECT id FROM ${GATE} WHERE id = ? FOR UPDATE`, [shard])))
+            return unavailable()
+          return accept(tx, true)
+        })
+        if (!attempted.success)
+          return unavailable()
+        if (attempted.data)
+          return attempted.data
+      }
+      const exclusive = await reldb.tx.wrap(async (tx) => {
+        const first = coupled ? 1 : 2
+        const rows = data(await tx.query(`SELECT id FROM ${GATE} WHERE id BETWEEN ? AND ? ORDER BY id FOR UPDATE`, [first, ADMISSION_SHARDS + 1]))
+        if (rows.length !== ADMISSION_SHARDS + 2 - first)
+          return unavailable()
+        return accept(tx, false)
       })
+      return exclusive.success && exclusive.data
+        ? exclusive.data
+        : unavailable()
     },
 
     /** 按业务幂等键找执行；先查主 ID 派生结果，再查复用键补记的别名。查不到返回 undefined。 */

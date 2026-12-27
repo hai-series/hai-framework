@@ -12,6 +12,8 @@ Runner 为 Node.js 服务提供持久任务队列。提交任务时得到执行�
 
 首次接入可以先在[一个进程提交并执行月报](#quick-start)，再用相同的处理器[拆成 API 节点和执行节点](#two-node-example)。想知道 `parentId`、`capacityClass`、`warmPool` 什么时候用，先看[工程里的五种任务形态](#task-kinds)。
 
+普通根任务按主体进入 16 个受理分片。临近队列上限、父子任务、复用和外部事件仍统一协调。所有节点使用相同容量配置，升级前排空旧提交者。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

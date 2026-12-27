@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { reldb } from '@h-ai/reldb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mysqlEnv, postgresEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
-import { runner } from '../src/index.js'
+import { HaiRunnerError, runner } from '../src/index.js'
 import { verifyRetention, verifyStoredInputs } from './helpers/runner-storage.js'
 
 const warmImage = process.env.HAI_TEST_RUNNER_ARTIFACT_IMAGE
@@ -353,7 +353,7 @@ for (const [backend, setup] of [
       })
     })
 
-    it.skipIf(backend !== 'postgresql').each(['renewal', 'completion'] as const)(
+    it.each(['renewal', 'completion'] as const)(
       'keeps expired ownership fenced when %s waits for a database row lock',
       async (operation) => {
         const executor = runner.create()
@@ -395,11 +395,14 @@ for (const [backend, setup] of [
               })
             if (operation === 'completion')
               release.resolve()
-            await expect.poll(() => locked.data.get(`SELECT leased_until <= FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000) AS expired
+            const clock = backend === 'postgresql'
+              ? 'FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)'
+              : 'CAST(UNIX_TIMESTAMP(SYSDATE(3)) * 1000 AS UNSIGNED)'
+            await expect.poll(() => locked.data.get(`SELECT CASE WHEN leased_until <= ${clock} THEN 1 ELSE 0 END AS expired
               FROM hai_runner_executions WHERE id = ?`, [id]), { timeout: 5000 })
               .toMatchObject({
                 success: true,
-                data: { expired: true },
+                data: { expired: 1 },
               })
           }
           finally {
@@ -716,5 +719,102 @@ for (const [backend, setup] of [
         await replacement.close()
       }
     }, 20_000)
+
+    it('协调行缺失时拒绝取消，恢复后另一实例可以安全取消', async () => {
+      const task = await first.submit({ scope, kind: 'missing-gate', input: null })
+      if (!task.success)
+        throw new Error(task.error.code)
+      const removed = await reldb.sql.execute('DELETE FROM hai_runner_gate WHERE id = 1')
+      expect(removed).toMatchObject({
+        success: true,
+        data: { changes: 1 },
+      })
+      try {
+        expect(await second.cancel(scope, task.data.id)).toMatchObject({
+          success: false,
+          error: { code: HaiRunnerError.UNAVAILABLE.code },
+        })
+        expect(await first.get(scope, task.data.id)).toMatchObject({
+          success: true,
+          data: { status: 'queued' },
+        })
+      }
+      finally {
+        const restored = await reldb.sql.execute('INSERT INTO hai_runner_gate (id, revision) VALUES (1, 0)')
+        expect(restored.success).toBe(true)
+      }
+      expect(await first.cancel(scope, task.data.id)).toMatchObject({
+        success: true,
+        data: { status: 'cancelled' },
+      })
+    })
+
+    it('调度门被占用时独立租户仍可入队', async () => {
+      const tx = await reldb.tx.begin()
+      if (!tx.success)
+        throw new Error(tx.error.code)
+      const ids: string[] = []
+      try {
+        expect((await tx.data.get('SELECT id FROM hai_runner_gate WHERE id = 1 FOR UPDATE')).success).toBe(true)
+        const submissions = Promise.all([first, second].map(async (node, index) => {
+          const result = await node.submit({
+            scope: { ...scope, tenantId: `gate-${index}` },
+            kind: 'independent',
+            input: null,
+          })
+          if (result.success)
+            ids.push(result.data.id)
+          return result.success
+        }))
+        const deadline = AbortSignal.timeout(1500)
+        expect(await Promise.race([
+          submissions,
+          new Promise(resolve => deadline.addEventListener('abort', () => resolve(null))),
+        ])).toEqual([true, true])
+      }
+      finally {
+        await tx.data.rollback()
+      }
+      expect(ids).toHaveLength(2)
+    })
+
+    it('独立分片在全局容量边缘退回串行复核，不超卖也不重复受理', async () => {
+      const queued = async () => {
+        const result = await reldb.sql.get<{ total: number | string }>('SELECT COUNT(*) AS total FROM hai_runner_executions WHERE state = \'queued\' AND parent_id IS NULL')
+        if (!result.success)
+          throw new Error(result.error.code)
+        return Number(result.data?.total)
+      }
+      const initial = await queued()
+      const nodes = [
+        runner.create(),
+        runner.create(),
+      ]
+      const maxQueued = initial + 17
+      try {
+        for (const [index, node] of nodes.entries())
+          expect((await node.init({ nodeId: `admit-${index}`, executor: false, maxQueued })).success).toBe(true)
+        const submit = (i: number) => nodes[i % 2]!.submit({
+          scope: { ...scope, tenantId: `cap-${i}` },
+          kind: 'capacity',
+          input: null,
+          idempotencyKey: 'one',
+        })
+        const results = await Promise.all(Array.from({ length: 30 }, (_, i) => submit(i)))
+        expect(results.filter(result => result.success)).toHaveLength(17)
+        const index = results.findIndex(result => result.success)
+        const accepted = results[index]!
+        if (accepted.success) {
+          expect(await submit(index)).toMatchObject({
+            success: true,
+            data: { id: accepted.data.id },
+          })
+        }
+        expect(await queued()).toBe(maxQueued)
+      }
+      finally {
+        await Promise.all(nodes.map(node => node.close()))
+      }
+    }, 30_000)
   })
 }
