@@ -92,12 +92,26 @@ function memoryVectorKey(type: DbType): string {
 // ─── ReldbAIRelStore 实现 ───
 
 /**
+ * 供后台维护任务尝试领取工作。协调行正忙时不执行回调，返回 undefined。
+ * @example
+ * ```ts
+ * // 模块内部上下文
+ * async function tryClock(store: MaintenanceStore<string>) {
+ *   return store.tryWithWriteLock?.(locked => locked.currentTime())
+ * }
+ * ```
+ */
+export interface MaintenanceStore<T> extends AIRelStore<T> {
+  tryWithWriteLock?: <R>(write: (store: AIRelStore<T>) => Promise<R>) => Promise<R | undefined>
+}
+
+/**
  * 基于 reldb 的持久化 AIRelStore 实现
  *
  * 将记录以 JSON 格式存储在 reldb 表中，支持 SQLite / PostgreSQL / MySQL。
  * 表结构：id PK, object_id?, session_id?, status?, ref_id?, data JSON, created_at, updated_at
  */
-class ReldbAIRelStore<T> implements AIRelStore<T> {
+class ReldbAIRelStore<T> implements MaintenanceStore<T> {
   private readonly options?: AIRelStoreOptions
   private readonly sql: DmlOperations
   private readonly connection: DmlOperations
@@ -117,6 +131,7 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
   readonly extractionGenerations?: ReldbAIRelStore<{ generation: string }>
   readonly rankMemory?: AIRelStore<T>['rankMemory']
   readonly withWriteLock?: AIRelStore<T>['withWriteLock']
+  readonly tryWithWriteLock?: MaintenanceStore<T>['tryWithWriteLock']
   readonly withRelatedWriteLock?: AIRelStore<T>['withRelatedWriteLock']
   readonly getMemoryVectorIds?: AIRelStore<T>['getMemoryVectorIds']
 
@@ -241,12 +256,25 @@ class ReldbAIRelStore<T> implements AIRelStore<T> {
           throw new Error('Missing AI store write gate')
         return write(connection)
       })).data
-      this.withWriteLock = write => lockedWrite(connection => write(new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options)))
+      const inTransaction = (connection: DmlOperations) => new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options)
+      this.withWriteLock = write => lockedWrite(connection => write(inTransaction(connection)))
+      if (dbType === 'postgresql') {
+        this.tryWithWriteLock = async write => requireSqlSuccess(await tx.wrap(async (connection) => {
+          const gateRow = `SELECT id FROM ${gate} WHERE id = 1`
+          const locked = requireSqlSuccess(await connection.get(`${gateRow} FOR UPDATE SKIP LOCKED`))
+          if (locked.data)
+            return write(inTransaction(connection))
+          // 跳过正在领取的节点，协调行缺失则必须暴露故障。
+          if (!requireSqlSuccess(await connection.get(gateRow)).data)
+            throw new Error('Missing AI store write gate')
+          return undefined
+        })).data
+      }
       this.withRelatedWriteLock = (related, write) => {
         if (!(related instanceof ReldbAIRelStore) || related.connection !== sql || related.dbType !== dbType || related.jsonOps !== jsonOps)
           throw new TypeError('Related AI stores must share a database')
         return lockedWrite(connection => write(
-          new ReldbAIRelStore<T>(connection, table, jsonOps, dbType, options),
+          inTransaction(connection),
           new ReldbAIRelStore(connection, related.table, jsonOps, dbType, related.options),
         ))
       }

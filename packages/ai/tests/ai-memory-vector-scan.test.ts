@@ -1,11 +1,21 @@
 import type { MemoryVectorScanState } from '../src/memory/ai-memory-vector-scan.js'
-/** 扫描器事务、调度与恢复回归，使用真实 SQLite 连接。 */
+/** 扫描器事务、调度与恢复回归，使用真实 SQLite 和 PostgreSQL 连接。 */
 import type { AIVectorStore } from '../src/store/ai-store-types.js'
 import { setImmediate } from 'node:timers/promises'
+import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { expect, it, vi } from 'vitest'
+import { postgresEnv } from '../../reldb/tests/helpers/reldb-test-suite.js'
 import { createMemoryVectorScan } from '../src/memory/ai-memory-vector-scan.js'
 import { createDbStoreProviderFromModules } from '../src/store/providers/ai-store-provider-db.js'
+
+async function beginTransaction() {
+  const result = await reldb.tx.begin()
+  expect(result.success).toBe(true)
+  if (!result.success)
+    throw new Error(result.error.message)
+  return result.data
+}
 
 function vectors(scan: NonNullable<AIVectorStore['scan']>, removeMany: NonNullable<AIVectorStore['removeMany']> = async () => {}): AIVectorStore {
   return {
@@ -106,33 +116,27 @@ it('waits for unrelated SQLite transactions before claiming and advancing a scan
   const worker = createMemoryVectorScan(memory, checkpoint, vectors(scan))!
 
   try {
-    const startTx = await reldb.tx.begin()
-    expect(startTx.success).toBe(true)
-    if (!startTx.success)
-      throw new Error(startTx.error.code)
+    const startTx = await beginTransaction()
     try {
       worker.start()
       // 等待 SQLite 同步执行器的 SQL Promise 队列完成一轮。
       await setImmediate()
       expect(scan).not.toHaveBeenCalled()
-      const pending = await startTx.data.get('SELECT version FROM hai_ai_memory_vector_scan WHERE id = ?', ['scan'])
+      const pending = await startTx.get('SELECT version FROM hai_ai_memory_vector_scan WHERE id = ?', ['scan'])
       expect(pending).toEqual({ success: true, data: null })
     }
     finally {
-      expect(await startTx.data.rollback()).toMatchObject({ success: true })
+      expect(await startTx.rollback()).toMatchObject({ success: true })
     }
     await expect.poll(() => scan.mock.calls.length).toBe(1)
     const claimed = await checkpoint.readVersioned('scan')
     expect(claimed).toBeDefined()
 
-    const endTx = await reldb.tx.begin()
-    expect(endTx.success).toBe(true)
-    if (!endTx.success)
-      throw new Error(endTx.error.code)
+    const endTx = await beginTransaction()
     try {
       page.resolve({ items: [], nextCursor: 'next' })
       await setImmediate()
-      const pending = await endTx.data.get<{ version: string, data: string }>(
+      const pending = await endTx.get<{ version: string, data: string }>(
         'SELECT version, data FROM hai_ai_memory_vector_scan WHERE id = ?',
         ['scan'],
       )
@@ -145,7 +149,7 @@ it('waits for unrelated SQLite transactions before claiming and advancing a scan
       }).toEqual(claimed)
     }
     finally {
-      expect(await endTx.data.commit()).toMatchObject({ success: true })
+      expect(await endTx.commit()).toMatchObject({ success: true })
     }
     await expect.poll(async () => (await checkpoint.readVersioned('scan'))?.data.cursor).toBe('next')
   }
@@ -156,3 +160,74 @@ it('waits for unrelated SQLite transactions before claiming and advancing a scan
     await provider.close?.()
   }
 })
+
+it('四个 PostgreSQL 扫描器跳过在途领取，释放锁后只扫描一次，缺失协调行仍报警', async () => {
+  const db = await postgresEnv()
+  const warnings: string[] = []
+  const stop = core.logger.observe((record) => {
+    if (record.message === 'Memory vector scan checkpoint unavailable')
+      warnings.push(record.message)
+  })
+  try {
+    expect((await reldb.close()).success).toBe(true)
+    if (db.config.type !== 'postgresql')
+      throw new Error('PostgreSQL fixture required')
+    expect((await reldb.init({
+      ...db.config,
+      pool: { max: 8, lockTimeout: 500 },
+    })).success).toBe(true)
+    const provider = createDbStoreProviderFromModules()
+    const memory = provider.createRelStore('hai_ai_memory', { hasMemoryVectorIndex: true })
+    const checkpoints = Array.from({ length: 4 }, () => provider.createRelStore<MemoryVectorScanState>('hai_ai_memory_vector_scan', { serializeWrites: true }))
+    const checkpoint = checkpoints[0]!
+    await provider.initialize()
+    const scan = vi.fn<NonNullable<AIVectorStore['scan']>>(async () => ({ items: [] }))
+    const workers = checkpoints.map(state => createMemoryVectorScan(memory, state, vectors(scan))!)
+    const start = () => workers.forEach(worker => worker.start())
+    const drain = () => Promise.all(workers.map(worker => worker.close()))
+    try {
+      const tx = await beginTransaction()
+      try {
+        expect(await tx.get('SELECT id FROM hai_ai_memory_vector_scan_write_gate WHERE id = 1 FOR UPDATE'))
+          .toMatchObject({
+            success: true,
+            data: { id: 1 },
+          })
+        start()
+        // 关闭等待已启动的领取事务结算。外部行锁一直持有，不能靠提前解锁或者吞掉锁超时通过。
+        await drain()
+        expect(warnings).toHaveLength(0)
+        expect(scan).not.toHaveBeenCalled()
+        expect(await checkpoint.readVersioned('scan')).toBeUndefined()
+      }
+      finally {
+        expect((await tx.rollback()).success).toBe(true)
+      }
+      start()
+      await expect.poll(() => scan.mock.calls.length, { timeout: 5000 }).toBe(1)
+      await drain()
+      expect(scan).toHaveBeenCalledTimes(1)
+      const progress = await checkpoint.readVersioned('scan')
+      expect(progress?.data.leased).toBeUndefined()
+      expect(progress?.data.updatedAt).toBeGreaterThan(0)
+      expect(warnings).toHaveLength(0)
+
+      expect((await reldb.sql.execute('DELETE FROM hai_ai_memory_vector_scan_write_gate')).success).toBe(true)
+      const next = createMemoryVectorScan(memory, checkpoint, vectors(scan), 'new-collection')!
+      next.start()
+      await next.close()
+      expect(warnings).toHaveLength(1)
+      expect(await checkpoint.readVersioned('scan')).toEqual(progress)
+      expect(scan).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      await drain()
+      await provider.close?.()
+    }
+  }
+  finally {
+    stop()
+    await reldb.close()
+    await db.release?.()
+  }
+}, 150_000)

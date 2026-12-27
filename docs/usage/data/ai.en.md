@@ -557,6 +557,8 @@ There is one id:1 row. marker:0 is an initial marker, not memory text or a proce
 
 #### `hai_ai_memory_vector_scan_write_gate`
 
+PostgreSQL workers claim a scan with `FOR UPDATE SKIP LOCKED`. If another worker holds the gate, the next poll checks again. A missing row triggers `Memory vector scan checkpoint unavailable`. After a claim, cursor updates and lease release still wait for the write lock and check the version and lease deadline.
+
 | Column | Type | Nullable | Default | Meaning | Example |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `INTEGER` | No | — | Fixed primary key for the row inserted at initialization. | `1` |
@@ -566,7 +568,7 @@ There is one id:1 row. marker:0 is an initial marker, not memory text or a proce
 
 ##### Example · Coordinate inspection progress
 
-Nodes lock this row when committing updates to the scan cursor.
+On PostgreSQL, claiming a scan locks the row. Saving progress toggles `marker`.
 
 ```json
 {

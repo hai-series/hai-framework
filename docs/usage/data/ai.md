@@ -561,6 +561,8 @@ collection 是正在检查的集合，cursor 指向继续位置；leased:true �
 
 #### `hai_ai_memory_vector_scan_write_gate`
 
+PostgreSQL 节点领取巡检任务时使用 `FOR UPDATE SKIP LOCKED`。若另一节点正持有协调行锁，本轮直接跳过，下轮重新检查。协调行缺失时记录 `Memory vector scan checkpoint unavailable`。领取后，保存游标和释放租约仍需等待写锁并核对版本与租约期限。
+
 | 字段 | 类型 | 可空 | 默认值 | 说明 | 示例 |
 | --- | --- | --- | --- | --- | --- |
 | `id` | `INTEGER` | 否 | — | 固定单行主键，初始化插入。 | `1` |
@@ -570,7 +572,7 @@ collection 是正在检查的集合，cursor 指向继续位置；leased:true �
 
 ##### 示例 · 协调巡检进度写入
 
-各节点通过锁定这一行协调巡检游标的写入。
+PostgreSQL 领取时只加锁，保存巡检进度时才切换 `marker`。
 
 ```json
 {

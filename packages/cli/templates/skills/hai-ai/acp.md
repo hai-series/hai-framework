@@ -261,6 +261,14 @@ Podman 不自动继承远程服务的代理变量。需要代理时，使用 Age
 
 ## 事件与恢复边界
 
+工具成功后，控制事件仍可能写入失败。按任务回执核对终态和已提交事件，再按业务编号查询工具实际写入。对自注册的 Runner 作业，逐次检查 `context.emit()` 的 `success`，缺少完成事件时不能推断业务写入已回滚。同一个幂等键只能在对应记录保留期间用于找回原任务。未确认实际结果前，不要改用新键重放。
+
+按 `executionId` 找到 `Runner event persistence failed`，核对 `phase`、`errorCode` 和 `databaseErrorCode`。有 `traceId` 时用它关联 RelDB 错误。`stage` 是外置事件暂存步骤，先查 `runner.eventStatus(scope, id)`，确认有待交付事件后再考虑补交。
+
+PostgreSQL 上，同一执行的后台续租、事件写入和结算事务按到达顺序写入。外置发布期间仍可续租。遇到 `55P03` 时，用 `pg_blocking_pids` 和 `pg_stat_activity` 核实阻塞方及其提交等待。其他事务持有的锁仍可能超时。扫尾会跳过锁住的执行并保留资源，后续轮询再核对期限。失租后先查 `unknown` 的实际业务结果。
+
+结算短暂遇锁时，Runner 只重试保存原结果。持续争用会记录 `Managed execution finalization still waiting for a lock`，请按执行 ID 排查阻塞事务。若收到 `Managed execution final state could not be committed`，核对协调行、数据库日志和已有追踪编号。先查持久化终态与业务回执，避免重复提交。
+
 ### 外置 Runner 事件
 
 - 默认 `eventStorage.mode: internal`。启用 `external` 前，API 和 Worker 均调用 `runner.init(config, { eventSink })`。`RunnerEventSink.id` 标识同一存储和协议，`kinds` 显式列出自注册作业。受管 ACP 自动选择对外通知，内部 `ready` 保留在 Runner。外置时正文只走宿主端口，跳过 `acpPolicy.publishText`。作业可用 `context.emit(value, { internal: true })` 保留内部记录。禁止按载荷里的 `type` 推断权限。

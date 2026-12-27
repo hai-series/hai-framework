@@ -1,4 +1,5 @@
 import type { AIRelStore, AIVectorStore } from '../store/ai-store-types.js'
+import type { MaintenanceStore } from '../store/providers/ai-store-provider-db.js'
 import { core } from '@h-ai/core'
 
 /**
@@ -39,7 +40,7 @@ const leaseMs = 90_000
  */
 export function createMemoryVectorScan<T>(
   memory: AIRelStore<T>,
-  state: AIRelStore<MemoryVectorScanState>,
+  state: MaintenanceStore<MemoryVectorScanState>,
   vectors: AIVectorStore,
   collection?: string,
 ) {
@@ -51,6 +52,8 @@ export function createMemoryVectorScan<T>(
 
   const lockedWrite = state.withWriteLock?.bind(state)
   const write = lockedWrite ?? (<R>(update: (store: AIRelStore<MemoryVectorScanState>) => Promise<R>) => update(state))
+  // 仅领取时允许让给其他节点。已领取的游标更新和归还仍须提交并复核租约。
+  const tryClaim = state.tryWithWriteLock?.bind(state) ?? write
   let timer: ReturnType<typeof setInterval> | undefined
   let active: Promise<void> | undefined
   let nextCheck = 0
@@ -62,7 +65,7 @@ export function createMemoryVectorScan<T>(
       nextCheck = performance.now() + Math.min(record.data.updatedAt - now, record.data.leased ? pollMs : roundPauseMs)
       return
     }
-    const claim = await write(async (checkpoint) => {
+    const claim = await tryClaim(async (checkpoint) => {
       // SQLite 共用连接，领取必须先结束本地事务，再向向量库发请求。
       const current = lockedWrite
         ? await checkpoint.readVersioned(checkpointId)
