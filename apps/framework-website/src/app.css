@@ -77,26 +77,19 @@ summary {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.45rem;
+  color-scheme: light;
   font-size: 1.15rem;
-  font-weight: 750;
+  font-weight: 500;
   letter-spacing: -0.04em;
-  white-space: nowrap;
   text-decoration: none;
 }
-.brand-light {
-  font-weight: 450;
-  margin-left: 0.25rem;
+:where([data-theme='dark']) .brand {
+  color-scheme: dark;
 }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border-radius: 0.5rem;
-  background: var(--color-primary);
-  color: var(--color-primary-content);
-  font-size: 1.3rem;
+.brand img {
+  width: 4rem;
+  height: auto;
 }
 .version-tag {
   font-size: 0.67rem;
@@ -1071,9 +1064,8 @@ body:has(.home-shell) .header-inner {
     right: 0;
     transform: translateY(var(--tt-offset));
   }
-  .brand {
-    gap: 0.35rem;
-    font-size: 1rem;
+  .brand span {
+    display: none;
   }
   .header-actions {
     gap: 0;

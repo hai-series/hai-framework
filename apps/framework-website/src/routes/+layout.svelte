@@ -1,6 +1,6 @@
 <script module lang='ts'>
   import { browser } from '$app/env'
-  import { resolve } from '$app/paths'
+  import { asset, resolve } from '$app/paths'
   import { docChapter, docLocaleStrategy, siteLocale } from '#lib/doc-links.js'
   import { defineCustomClientStrategy } from '#lib/paraglide/runtime.js'
 
@@ -103,11 +103,18 @@
   <meta name='theme-color' content={ui.getThemeInfo(theme)?.bgColor ?? '#ffffff'} />
 </svelte:head>
 
+{#snippet brand()}
+  <a class='brand' href={resolve('/')} aria-label='Hai Framework · {m.site_home()}'>
+    <img src={asset('hai.svg')} alt='Hai' width='64' height='32' />
+    <span>framework</span>
+  </a>
+{/snippet}
+
 {#key locale}
   <a class='skip-link' href='#main-content'>{m.site_skip()}</a>
   <header class='site-header'>
     <div class='header-inner'>
-      <a class='brand' href={resolve('/')} aria-label='hai-framework'><span class='brand-mark' aria-hidden='true'>h</span><span>hai<span class='brand-light'>framework</span></span></a>
+      {@render brand()}
       <span class='version-tag'>{data.version}</span>
       <nav class='main-nav' aria-label={m.site_navigation()}>
         <a href={resolve('/')} aria-current={!docsActive && !uiActive
@@ -135,7 +142,10 @@
     {@render children()}
   </main>
   <footer class='site-footer'>
-    <div><a class='brand' href={resolve('/')}>hai<span class='brand-light'>framework</span></a><p>{m.site_footer()}</p></div>
+    <div>
+      {@render brand()}
+      <p>{m.site_footer()}</p>
+    </div>
     <nav aria-label={m.site_resources()}><a href={resolve('/docs/[...slug]', { slug: '' })} lang='zh-CN'>{m.site_link_chinese()}</a><a href={resolve('/docs/[...slug]', { slug: 'en' })} lang='en-US'>{m.site_link_english()}</a><a href={resolve('/docs/[...slug]', { slug: 'ja' })} lang='ja-JP'>{m.site_link_japanese()}</a><a href='https://github.com/hai-series/hai-framework/blob/main/LICENSE'>Apache-2.0</a></nav>
   </footer>
   {#if browser}<SearchDialog bind:open={searchOpen} {locale} />{/if}

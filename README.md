@@ -1,11 +1,13 @@
-# Hai Framework
+<a id="hai-framework"></a>
+
+# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 [![npm 最新版](https://img.shields.io/npm/v/%40h-ai%2Fcli?label=npm%20latest)](https://www.npmjs.com/package/@h-ai/cli)
 [![CI](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml)
 
-**Hai 是面向 Web、移动端和桌面端的 TypeScript 全栈框架。** Svelte 页面和 Node.js 服务共用一份 API 契约。你可以先跑通登录和用户管理，再把经过授权的业务查询开放给 AI 助手。
+**Hai 是用 TypeScript 构建 AI 全栈应用的开源框架。** Web、移动端和桌面端共用 Svelte 页面，通过同一份 API 契约调用 Node.js 服务。你可以先在页面查询订单，再让 AI 助手通过授权工具调用同一条查询。
 
 [新建应用](#first-app) · [多端预览](#clients) · [订单教程](#fullstack) · [AI 工具](#ai-agent) · [接入一个包](docs/usage/getting-started/package.md) · [在线手册](https://framework.hai-infra.com/docs/)
 

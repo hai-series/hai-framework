@@ -1,11 +1,13 @@
-# Hai Framework
+<a id="hai-framework"></a>
+
+# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 [![npm latest](https://img.shields.io/npm/v/%40h-ai%2Fcli?label=npm%20latest)](https://www.npmjs.com/package/@h-ai/cli)
 [![CI](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml)
 
-**Hai is a TypeScript framework for web, mobile and desktop apps.** Svelte pages and a Node.js service share a typed API contract. Start with sign-in and user management, then give an AI assistant access to queries with the same permission checks.
+**Hai is an open-source TypeScript framework for full-stack AI apps.** Web, mobile and desktop clients share Svelte pages and a typed API contract with the Node.js service. Start with an order lookup in the UI, then let an AI assistant run the same query through a tool that checks permissions.
 
 [Quick start](#first-app) · [Client previews](#clients) · [Order tutorial](#fullstack) · [AI tools](#ai-agent) · [Use one package](docs/usage/getting-started/package.en.md) · [Documentation](https://framework.hai-infra.com/docs/en/)
 

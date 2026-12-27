@@ -10,7 +10,7 @@
   "site_quickstart": "Quick start",
   "site_docs": "Documentation",
   "site_resources": "Resources",
-  "site_footer": "An open-source framework for business applications. Built from the hai website template.",
+  "site_footer": "Build full-stack AI apps with TypeScript. This site uses the Hai website template.",
   "site_search_title": "Search docs",
   "site_search_placeholder": "Search a feature, setting or question, such as session…",
   "site_search_hint": "Search all usage documentation. Detailed guides are primarily in Chinese.",

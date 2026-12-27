@@ -10,7 +10,7 @@
   "site_quickstart": "クイックスタート",
   "site_docs": "ドキュメント",
   "site_resources": "関連情報",
-  "site_footer": "業務アプリ向けのオープンソースフレームワーク。hai website テンプレートで構築。",
+  "site_footer": "TypeScript で AI フルスタック開発。このサイトは Hai の website テンプレートを使っています。",
   "site_search_title": "文書を検索",
   "site_search_placeholder": "機能や設定を検索。例：session、回滚…",
   "site_search_hint": "利用文書全体を検索します。詳細な解説は主に中国語です。",

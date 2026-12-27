@@ -5,6 +5,17 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/')
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://framework.hai-infra.com/')
+  const brands = page.getByRole('link', { name: 'Hai Framework · 首页', exact: true })
+  await expect(brands).toHaveCount(2)
+  for (const brand of await brands.all()) {
+    await expect(brand).toHaveAttribute('href', '/')
+    const wordmark = brand.getByRole('img', { name: 'Hai' })
+    await expect(wordmark).toHaveAttribute('src', '/hai.svg')
+    await wordmark.evaluate(image => (image as HTMLImageElement).decode())
+  }
+  const icon = new URL('/favicon.svg', page.url()).href
+  await expect(page.locator('link[rel="icon"]')).toHaveJSProperty('href', icon)
+  expect((await request.get(icon)).headers()['content-type']).toContain('image/svg+xml')
   const hero = page.getByRole('region', { name: /构建 AI 全栈应用/ })
   await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
   const imagePath = '/guide-images/runtime-agent.zh-CN.png'
@@ -478,6 +489,9 @@ test('浏览器默认字号放大到 200% 后首页和三语手册可阅读，�
   await page.getByRole('button', { name: /English/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Build full-stack AI apps')
   await expect(page.locator('html')).toHaveCSS('font-size', '32px')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect(page.locator('.site-footer .brand img')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 

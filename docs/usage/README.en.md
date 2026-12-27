@@ -3,7 +3,7 @@
 
 # Hai Framework documentation
 
-Build full-stack AI apps in TypeScript. Web, mobile and desktop clients share pages and APIs. Agents query the same data through tools that check permissions.
+Build full-stack AI apps with Hai and TypeScript. Share pages and APIs across web, mobile and desktop. The order tutorial shows how to let an agent look up order totals through a tool that checks permissions.
 
 ![Web user table, mobile user cards and desktop role management side by side.](images/terminals.en-US.png)
 

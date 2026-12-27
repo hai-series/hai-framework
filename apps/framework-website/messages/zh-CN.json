@@ -10,7 +10,7 @@
   "site_quickstart": "快速开始",
   "site_docs": "使用文档",
   "site_resources": "相关资源",
-  "site_footer": "面向真实业务的开源应用框架。由 hai website 模板构建。",
+  "site_footer": "用 TypeScript 构建 AI 全栈应用。本站基于 Hai 的 website 模板构建。",
   "site_search_title": "搜索文档",
   "site_search_placeholder": "输入功能、配置项或问题，例如 session、回滚…",
   "site_search_hint": "搜索全部使用文档。详细指南以中文为主。",

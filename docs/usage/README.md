@@ -4,7 +4,7 @@
 
 # Hai Framework 文档
 
-用 TypeScript 构建 AI 全栈应用。Web、移动端和桌面端共享业务页面和 API，智能体通过授权工具查询同一份数据。
+用 Hai 和 TypeScript 构建 AI 全栈应用。Web、移动端和桌面端可以共用页面和 API。订单教程从 Web 端录单开始，带你把订单查询接入智能体，每次调用都要检查权限。
 
 ![三个客户端并排预览，Web 用户表格、手机用户卡片和桌面角色管理。](images/terminals.zh-CN.png)
 

@@ -1,11 +1,13 @@
-# Hai Framework
+<a id="hai-framework"></a>
+
+# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 [![npm 最新版](https://img.shields.io/npm/v/%40h-ai%2Fcli?label=npm%20latest)](https://www.npmjs.com/package/@h-ai/cli)
 [![CI](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/ci.yml)
 
-**Hai は Web、モバイル、デスクトップ向けの TypeScript フルスタックフレームワークです。** Svelte の画面と Node.js のサービスが API 契約を共有します。まずログインとユーザー管理を試し、次に権限を確認する業務検索を AI アシスタントから利用できます。
+**Hai は TypeScript で AI を組み込んだフルスタックアプリを開発するためのオープンソースフレームワークです。** Web、モバイル、デスクトップで Svelte の画面を共有し、共通の API 契約を通じて Node.js のサービスを呼び出します。画面から注文を検索できるようにしたら、権限を確認するツールを通じて AI アシスタントからも同じ検索を実行できます。
 
 [アプリを作成](#first-app) · [クライアントの比較](#clients) · [注文チュートリアル](#fullstack) · [AI ツール](#ai-agent) · [パッケージ単体で使う](docs/usage/getting-started/package.ja.md) · [オンラインマニュアル](https://framework.hai-infra.com/docs/ja/)
 
