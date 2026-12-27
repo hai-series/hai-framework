@@ -5,7 +5,7 @@
 
 Build full-stack AI apps in TypeScript. Web, mobile and desktop clients share pages and APIs. Agents query the same data through tools that check permissions.
 
-![Agents call tools and three clients share an API and data store.](images/hai-framework.png)
+![Web user table, mobile user cards and desktop role management side by side.](images/terminals.en-US.png)
 
 [Create an app](getting-started/README.en.md) [Add a package](getting-started/package.en.md) [Settings and APIs](reference/README.en.md) [Deploy and troubleshoot](operations/README.en.md)
 

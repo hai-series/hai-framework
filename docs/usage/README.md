@@ -6,7 +6,7 @@
 
 用 TypeScript 构建 AI 全栈应用。Web、移动端和桌面端共享业务页面和 API，智能体通过授权工具查询同一份数据。
 
-![Hai 的智能体通过工具访问服务，三个客户端共用 API 和数据。](images/hai-framework.png)
+![三个客户端并排预览，Web 用户表格、手机用户卡片和桌面角色管理。](images/terminals.zh-CN.png)
 
 [新建应用](getting-started/README.md) [接入一个包](getting-started/package.md) [查配置或 API](reference/README.md) [部署与排查](operations/README.md)
 

@@ -2,7 +2,7 @@
   import type { PageProps } from './$types'
   import { asset, resolve } from '$app/paths'
   import { onMount } from 'svelte'
-  import StaticMarkdown from '#lib/components/StaticMarkdown.svelte'
+  import CopyCode from '#lib/components/CopyCode.svelte'
   import { docSlug, docTitle, localizedDocSlug } from '#lib/doc-links.js'
   import * as m from '#lib/paraglide/messages.js'
   import { baseLocale, getLocale } from '#lib/paraglide/runtime.js'
@@ -19,14 +19,48 @@
     ['operations', 'icon-[tabler--cloud-upload]'],
     ['governance', 'icon-[tabler--git-pull-request]'],
   ])
-  const { cli, fullstackCommand } = $derived(data)
-  const heroSources = [480, 768, 1280, 1920].map(width => `${images}/hai-framework-${width}.webp ${width}w`).join(', ')
+  const cli = 'pnpm dlx @h-ai/cli@latest'
+  const fullstackCommand = `${cli} create my-app --type fullstack --frontends web --defaults`
+  const commands = [fullstackCommand, 'cd my-app', 'pnpm dev']
   // 静态首页按默认语言预渲染。Svelte 水合时会保留已有的 img.src，挂载后再同步用户选择的语言。
   let imageLocale = $state<typeof locale>(baseLocale)
   onMount(() => {
     imageLocale = locale
   })
   const features = $derived([
+    {
+      id: 'clients',
+      icon: 'icon-[tabler--devices]',
+      label: m.site_feature_clients,
+      title: m.site_clients_title,
+      body: m.site_feature_clients_body,
+      image: `${images}/terminals.${imageLocale}.png`,
+      alt: m.site_clients_image,
+      caption: m.site_clients_caption,
+      width: 2340,
+      height: 903,
+      links: [
+        { title: m.site_targets, slug: 'function/cli', hash: '#cli-projects-arguments' },
+        { title: m.site_build_native, slug: 'getting-started/build', hash: '#native-builds' },
+      ],
+    },
+    {
+      id: 'fullstack',
+      icon: 'icon-[tabler--stack-2]',
+      label: m.site_feature_contract,
+      title: m.site_contract_title,
+      body: m.site_feature_contract_body,
+      image: `${images}/fullstack-order.${imageLocale}.png`,
+      alt: m.site_contract_image,
+      caption: m.site_contract_caption,
+      width: 1200,
+      height: 420,
+      links: [
+        { title: m.site_order_tutorial, slug: 'getting-started/tutorial', hash: '' },
+        { title: m.site_api_guide, slug: 'development/frontend-backend', hash: '' },
+        { title: m.site_access_guide, slug: 'development/authentication', hash: '' },
+      ],
+    },
     {
       id: 'ai-agent',
       icon: 'icon-[tabler--sparkles]',
@@ -42,39 +76,6 @@
         { title: m.site_run_agent, slug: 'function/agent', hash: '#quick-start' },
         { title: m.site_add_tool, slug: 'getting-started/acp-tools', hash: '#order-tool' },
         { title: m.site_model_guide, slug: 'development/ai', hash: '' },
-      ],
-    },
-    {
-      id: 'fullstack',
-      icon: 'icon-[tabler--stack-2]',
-      label: m.site_feature_contract,
-      title: m.site_contract_title,
-      body: m.site_feature_contract_body,
-      image: `${images}/order-flow.${imageLocale}.svg`,
-      alt: m.site_contract_image,
-      caption: m.site_contract_caption,
-      width: 1120,
-      height: 334,
-      links: [
-        { title: m.site_order_tutorial, slug: 'getting-started/tutorial', hash: '' },
-        { title: m.site_api_guide, slug: 'development/frontend-backend', hash: '' },
-        { title: m.site_access_guide, slug: 'development/authentication', hash: '' },
-      ],
-    },
-    {
-      id: 'clients',
-      icon: 'icon-[tabler--devices]',
-      label: m.site_feature_clients,
-      title: m.site_clients_title,
-      body: m.site_feature_clients_body,
-      image: `${images}/terminals.${imageLocale}.png`,
-      alt: m.site_clients_image,
-      caption: m.site_clients_caption,
-      width: 2340,
-      height: 903,
-      links: [
-        { title: m.site_targets, slug: 'function/cli', hash: '#cli-projects-arguments' },
-        { title: m.site_build_native, slug: 'getting-started/build', hash: '#native-builds' },
       ],
     },
   ])
@@ -122,8 +123,8 @@
   <title>Hai Framework · {m.site_headline()} {m.site_platforms()}</title>
   <meta name='description' content={m.site_description()} />
   <meta property='og:title' content={`Hai Framework · ${m.site_headline()} ${m.site_platforms()}`} />
-  <meta property='og:image' content={`https://framework.hai-infra.com${images}/hai-framework.png`} />
-  <meta property='og:image:alt' content={m.site_architecture()} />
+  <meta property='og:image' content={`https://framework.hai-infra.com${images}/runtime-agent.${imageLocale}.png`} />
+  <meta property='og:image:alt' content={m.site_ai_image()} />
   <meta property='og:description' content={m.site_description()} />
   <link rel='canonical' href='https://framework.hai-infra.com/' />
 </svelte:head>
@@ -146,7 +147,27 @@
         })}/">{m.site_add_package()} <span aria-hidden='true'>→</span></a>
       </div>
     </div>
-    <img class='hero-art' src={`${images}/hai-framework.png`} srcset={heroSources} sizes='(max-width: 900px) min(92vw, 624px), min(52vw, 700px)' alt={m.site_architecture()} width='1921' height='819' fetchpriority='high' />
+    <section class='quickstart' aria-labelledby='install'>
+      <div class='terminal-bar'>
+        <h2 id='install'><span class='icon-[tabler--terminal-2] size-5' aria-hidden='true'></span>{m.site_terminal()}</h2>
+        <CopyCode code={commands.join('\n')} />
+      </div>
+      <pre>
+        {#each commands as command (command)}
+          <code>
+            {#each command.split(' ') as token, index (index)}
+              {index ? ' ' : ''}<span class:option={token.startsWith('--')}>{token}</span>
+            {/each}
+          </code>
+        {/each}
+      </pre>
+      <div class='terminal-note'>
+        <p>{m.site_install_note()}</p>
+        <a href="{resolve('/docs/[...slug]', {
+          slug: localizedDocSlug('overview/environment', locale),
+        })}/">{m.site_requirements()} <span aria-hidden='true'>→</span></a>
+      </div>
+    </section>
   </section>
 
   <nav class='chapter-nav' id='paths' aria-label={m.site_paths()}>
@@ -177,6 +198,9 @@
                 slug: localizedDocSlug(link.slug, locale),
               })}/{link.hash}">{link.title()} <span aria-hidden='true'>→</span></a>
             {/each}
+            {#if feature.id === 'fullstack'}
+              <a class='home-link' href={`${images}/order-flow.${imageLocale}.svg`} target='_blank' rel='external noopener noreferrer'>{m.site_order_flow()} <span aria-hidden='true'>↗</span></a>
+            {/if}
           </div>
         </div>
         <figure>
@@ -189,17 +213,6 @@
         </figure>
       </article>
     {/each}
-  </section>
-
-  <section class='home-section install-panel' aria-labelledby='install'>
-    <div class='section-intro'>
-      <h2 id='install'>{m.site_terminal()}</h2>
-      <p>{m.site_install_note()}</p>
-      <a class='home-link' href="{resolve('/docs/[...slug]', {
-        slug: localizedDocSlug('overview/environment', locale),
-      })}/">{m.site_requirements()} <span aria-hidden='true'>→</span></a>
-    </div>
-    <StaticMarkdown sanitized={data.install} />
   </section>
 
   <section class='home-section' aria-labelledby='template-previews'>

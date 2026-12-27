@@ -5,7 +5,7 @@
 
 TypeScript で AI を組み込んだフルスタックアプリを開発します。Web、モバイル、デスクトップで画面と API を共有し、エージェントは権限を確認するツールを通じて同じデータを参照します。
 
-![AI エージェントはツールを呼び出し、3 つのクライアントは API とデータを共有します。](images/hai-framework.png)
+![Web のユーザー表、スマートフォンのユーザーカード、デスクトップのロール管理。](images/terminals.ja-JP.png)
 
 [アプリを作る](getting-started/README.ja.md) [パッケージを追加](getting-started/package.ja.md) [設定と API](reference/README.ja.md) [デプロイと障害対応](operations/README.ja.md)
 

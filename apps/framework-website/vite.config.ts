@@ -14,7 +14,6 @@ import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
-import sharp from 'sharp'
 import { defineConfig } from 'vite'
 import { browserStartupAssets } from '../../scripts/vite-browser-startup.js'
 import { resolveBuildMetadata } from './scripts/build-metadata.js'
@@ -42,28 +41,13 @@ export default defineConfig(({ mode, command }) => {
       })
     },
   }
-  const imageDirectory = path.resolve('../../docs/usage/images')
-  const heroVariants = new Map([480, 768, 1280, 1920].map(width => [`guide-images/hai-framework-${width}.webp`, width]))
-  const hero = (width: number) => sharp(path.join(imageDirectory, 'hai-framework.png')).resize({ width }).webp({ quality: 88, smartSubsample: true }).toBuffer()
   const screenshotAssets: Plugin = {
     name: 'hai-public-documentation-assets',
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        const url = request.url?.split('?')[0] ?? ''
-        const width = heroVariants.get(url.slice(1))
-        if (!width)
-          return next()
-        response.setHeader('Content-Type', 'image/webp')
-        void hero(width).then(bytes => response.end(bytes), next)
-      })
-    },
     async generateBundle() {
       if (this.environment.config.build.ssr)
         return
-      for (const [fileName, width] of heroVariants)
-        this.emitFile({ type: 'asset', fileName, source: await hero(width) })
       // 从当前公开原图发射，Vite清理旧产物；不累积已从手册删除的图片。
-      const directory = imageDirectory
+      const directory = path.resolve('../../docs/usage/images')
       for (const entry of await readdir(directory, { withFileTypes: true })) {
         if (entry.isFile())
           this.emitFile({ type: 'asset', fileName: `guide-images/${entry.name}`, source: await readFile(path.join(directory, entry.name)) })

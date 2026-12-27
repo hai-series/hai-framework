@@ -7,13 +7,22 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://framework.hai-infra.com/')
   const hero = page.getByRole('region', { name: /构建 AI 全栈应用/ })
   await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(hero.getByRole('img')).toHaveAttribute('src', '/guide-images/hai-framework.png')
-  await expect.poll(() => hero.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
-  await expect.poll(() => hero.locator('img').evaluate(image => image.currentSrc)).toMatch(/hai-framework-(?:480|768|1280|1920)\.webp$/)
+  const imagePath = '/guide-images/runtime-agent.zh-CN.png'
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `https://framework.hai-infra.com${imagePath}`)
+  expect((await request.get(imagePath)).headers()['content-type']).toContain('image/png')
+  const commands = [
+    'pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults',
+    'cd my-app',
+    'pnpm dev',
+  ]
+  await expect(hero.locator('pre code')).toHaveText(commands)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await hero.getByRole('button', { name: '复制代码' }).click()
+  await expect(hero.getByRole('button', { name: '已复制' })).toBeVisible()
+  await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')).toBe(commands.join('\n'))
   await expect(hero.getByRole('link', { name: '创建应用' })).toHaveAttribute('href', /\/docs\/getting-started\/?$/)
   await expect(hero.getByRole('link', { name: '浏览文档' })).toHaveAttribute('href', /\/docs\/?$/)
   await expect(hero.getByRole('link', { name: '接入一个包' })).toHaveAttribute('href', '/docs/getting-started/package/')
-  await expect(page.locator('main pre code')).toContainText('pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults')
   const paths = page.getByRole('navigation', { name: '文档章节' }).getByRole('link')
   await expect(paths).toHaveCount(6)
   const chapters = [
@@ -134,7 +143,8 @@ test('三语首页和深色主题可切换并保留选择', async ({ page }, tes
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('link', { name: 'Quick start', exact: true })).toBeVisible()
   await expect(page.locator('#ai-agent img')).toHaveAttribute('src', '/guide-images/runtime-agent.en-US.png')
-  await expect(page.locator('#fullstack figure a')).toHaveAttribute('href', '/guide-images/order-flow.en-US.svg')
+  await expect(page.locator('#fullstack figure a')).toHaveAttribute('href', '/guide-images/fullstack-order.en-US.png')
+  await expect(page.getByRole('link', { name: 'Permission flow' })).toHaveAttribute('href', '/guide-images/order-flow.en-US.svg')
   await page.screenshot({
     path: testInfo.outputPath('website-home-dark-en.png'),
     fullPage: false,
@@ -437,6 +447,28 @@ test('配置流程图可加载、保留比例，手机端可以打开原图阅�
   await expect(page).toHaveURL('/guide-images/storage-private-download.svg')
 })
 
+test('浏览器默认字号放大到 200% 后三语手册可阅读，键盘搜索关闭后焦点返回', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 })
+  // 改浏览器首选字号才能同时触发媒体查询，给根元素写样式无法覆盖这个场景。
+  const session = await page.context().newCDPSession(page)
+  await session.send('Page.setFontSizes', {
+    fontSizes: { standard: 32 },
+  })
+  for (const prefix of ['', 'en/', 'ja/']) {
+    await page.goto(`/docs/${prefix}governance/verification/#production-release`)
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px')
+    await expect(page.locator('article #production-release')).toBeAttached()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    // 服务端先输出按钮，顶栏完成挂载、解除 inert 后才能接收键盘输入。
+    const search = page.locator('.header-actions:not([inert]) .search-trigger')
+    await expect(search).toBeInViewport({ ratio: 1 })
+    await search.press('Enter')
+    await expect(page.getByRole('searchbox')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(search).toBeFocused()
+  }
+})
+
 test('390像素官网预览和文档可操作，不出现整页横向溢出', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/docs/configuration/delivery/')
@@ -470,7 +502,7 @@ test('390像素官网预览和文档可操作，不出现整页横向溢出', as
   await page.getByRole('link', { name: '浏览文档' }).click()
   await expect(page).toHaveURL('/docs/')
   const manual = page.locator('article')
-  await expect(manual.getByRole('img')).toHaveAttribute('src', '/guide-images/hai-framework.png')
+  await expect(manual.getByRole('img')).toHaveAttribute('src', '/guide-images/terminals.zh-CN.png')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
   await manual.getByRole('link', { name: '查询订单金额' }).click()
   await expect(page).toHaveURL('/docs/getting-started/acp-tools/#order-chat')

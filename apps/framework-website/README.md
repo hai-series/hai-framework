@@ -7,6 +7,7 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 ## 页面与文档维护
 
 - 顶栏提供浅色、深色和液态玻璃主题。打开首页或手册深链接时会恢复已保存的选择。
+- 导航与文档栏的布局断点随浏览器首选字号调整。将默认字号从 16 像素调到 32 像素，在 1280 像素宽的窗口打开三语手册，检查页面无需横向滚动，并用键盘打开搜索、按 Escape 返回搜索按钮。
 - 官网首页展示 AI 智能体、全栈订单流程和多终端界面。架构图下的章节导航复用手册目录的顺序、标题与路径。每个场景提供配图、原图入口和对应的开发步骤。创建命令与四个模板预览保留在下方。
 - 一级菜单「UI 组件」位于 `/ui/`，英文和日文分别位于 `/ui/en/` 与 `/ui/ja/`。`/ui/layouts/` 提供认证、后台、设置、移动端、列表详情、门户的交互示例。页面和搜索共享[组件目录](../../docs/usage/examples/ui.md)及同目录英日文文件。按三级标题分组、四级标题匹配公开组件，正文首段描述用途，Svelte 代码块提供接入示例。
 - 侧栏、组件卡片和搜索结果同时显示本地化名称与代码名，两者相同时只显示一次。新增组件时在三种语言的 `messages/*.json` 中给 `ui_component_name` 补上对应的名称。
@@ -30,9 +31,9 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 - 相对文档和图片链接分别映射到 `/docs/` 和 `/guide-images/` 下的静态页面和截图。仓库源码和规范链接指向 GitHub。
 - 每种语言按导航生成小节索引，保留代码标识符中的下划线。搜索 `hai_runner_nodes` 应直接进入[节点心跳字段表](../../docs/usage/data/runner.md#table-hai-runner-nodes)。迁移后的旧入口继续提供静态页面，不重复收录。缺译文的搜索结果会标明中文来源，点开后仍使用当前语言的目录。索引加载失败通过公共 Toast 提示，用户可在搜索窗口重新加载。
 - 使用文档截图和流程图由 Vite 从 `docs/usage/images` 输出，每次构建只包含当前图片。Kit 静态资源目录为 `public/`，包含网站图标与模板预览原图。PNG 与 SVG 的宽高在构建时读取，预留布局空间，保证文档锚点跳转稳定。
-- 文档代码块保留语言标识，公共 `MarkdownRenderer` 安全重建高亮和复制按钮；`schema=...` 只用于示例校验。配置说明使用可复制的文字和代码，截图保留实际界面与操作状态，不发布终端结果表格图。
+- 文档路由在预渲染时用 `ui.parseMarkdown` 消毒并生成高亮和复制按钮。`StaticMarkdown` 接收已处理的 HTML，在浏览器中响应复制操作。`schema=...` 只用于示例校验。配置说明使用可复制的文字和代码，截图保留实际界面与操作状态。
 
-根 README、官网和手册的共用配图在 [docs/usage/images](../../docs/usage/images/) 维护。架构图 `hai-framework.png` 为示意图。按语言区分的 `runtime-agent` 是 Hai Agent 工作台使用示例订单和模拟工具回执的截图，`order-flow` 对应教程的权限分支，`terminals` 是同一 Fullstack 工程三个客户端的浏览器预览。替换原图时同步核对首页的宽高、替代文本和图注。
+根 README、官网和手册的共用配图在 [docs/usage/images](../../docs/usage/images/) 维护。首页用可复制的命令启动 Web 与 API，命令和 Fullstack 预览共用同一条 CLI 指令。分享预览使用工作台原图。三语配图中，`fullstack-order` 展示教程工程提交订单后重新加载的列表，`runtime-agent` 是 Hai Agent 工作台使用示例订单和模拟工具回执的截图，`order-flow` 对应教程的权限分支，`terminals` 是同一 Fullstack 工程三个客户端的浏览器预览。替换原图时同步核对首页的宽高、替代文本和图注。
 
 模板预览展示生成应用的 Fullstack 用户管理、Admin 登录、mobile-app 登录和静态 website 联系页。更新模板效果时运行对应真实生成场景，保留原始画面并检查展示内容。合成账号仅用于演示，移动画面展示浏览器布局。文档里的 website 图片直接复用，不重复保存。
 
@@ -57,11 +58,10 @@ pnpm --filter framework-website dev
 pnpm --filter framework-website typecheck
 pnpm --filter framework-website lint
 pnpm --filter framework-website test
-pnpm --filter framework-website compile
 pnpm --filter framework-website test:e2e
 ```
 
-本应用依赖工作区已构建的框架包。浏览器测试直接运行 `playwright test`，使用本机 Chrome 和单个 worker，通过实际 `pnpm build`、`pnpm start` 验证静态产物。截图写入 Playwright 的 `testInfo.outputPath`，测试服务器不提供 SPA 回退，深链接必须有真实 HTML。测试产物不提交仓库。
+本应用依赖工作区已构建的框架包。lint 直接引用 [CLI 模板的公共规则](../../packages/cli/templates/base/eslint-rules.js)。浏览器测试使用本机 Chrome 和单个 worker，Playwright 自动执行 `pnpm build` 和 `pnpm start`，无需提前编译。截图写入 Playwright 的 `testInfo.outputPath`，测试服务器不提供 SPA 回退，深链接必须有真实 HTML。测试产物不提交仓库。
 
 ## GitHub Pages 构建与预览
 
