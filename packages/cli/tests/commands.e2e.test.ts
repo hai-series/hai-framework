@@ -42,28 +42,18 @@ import { generateModuleSkillFile, generateProjectAiSupport } from '../src/comman
 const tmpRoot = mkdtempSync(path.join(tmpdir(), 'hai-cli-commands-e2e-'))
 const HAI_DEP_VERSION = fse.readJsonSync(fileURLToPath(new URL('../package.json', import.meta.url))).version
 const CATALOG_DEP_SPECIFIER = 'catalog:'
-const HAI_DEP_SPECIFIER = CATALOG_DEP_SPECIFIER
 const skillTemplatesDir = fileURLToPath(new URL('../templates/skills', import.meta.url))
 
+const kitExclusions = [
+  'hai-serv',
+  'hai-api-contract',
+  'hai-api-client',
+  'hai-capacitor',
+]
 const SKILL_EXCLUSIONS_BY_APP_TYPE: Record<AppType, string[]> = {
-  'admin': [
-    'hai-serv',
-    'hai-api-contract',
-    'hai-api-client',
-    'hai-capacitor',
-  ],
-  'website': [
-    'hai-serv',
-    'hai-api-contract',
-    'hai-api-client',
-    'hai-capacitor',
-  ],
-  'h5': [
-    'hai-serv',
-    'hai-api-contract',
-    'hai-api-client',
-    'hai-capacitor',
-  ],
+  'admin': kitExclusions,
+  'website': kitExclusions,
+  'h5': kitExclusions,
   'api': [
     'hai-ui',
     'hai-ui-design',
@@ -104,7 +94,7 @@ function expectQualityGateScripts(pkg: { scripts?: Record<string, string>, engin
 function expectHaiDepsUseCatalog(pkg: { dependencies?: Record<string, string> }) {
   for (const [name, version] of Object.entries(pkg.dependencies ?? {})) {
     if (name.startsWith('@h-ai/')) {
-      expect(version).toBe(HAI_DEP_SPECIFIER)
+      expect(version).toBe(CATALOG_DEP_SPECIFIER)
     }
   }
 }
@@ -134,6 +124,15 @@ function expectCatalogPackageNames(workspaceYaml: string, packageNames: readonly
   for (const packageName of packageNames) {
     expect(workspace.catalog?.[packageName]).toEqual(expect.any(String))
   }
+}
+
+async function expectDeliveryCommands(projectPath: string) {
+  const readme = await readText(projectPath, 'README.md')
+  expect(readme).toMatch(/^### 镜像构建$/m)
+  expect(readme).toContain('pnpm build --target image')
+  expect(readme).toMatch(/^### 部署$/m)
+  expect(readme).toContain('pnpm run deploy --env test --build')
+  expect(readme).toContain('pnpm run deploy --env prod --bundle-only')
 }
 
 async function listTemplateSkillNames() {
@@ -169,6 +168,9 @@ async function expectCompatibleSkills(projectPath: string, appType: AppType) {
   expect(await fse.readFile(rulesPath, 'utf8')).toBe(agents)
   const opencode = await readJson(projectPath, 'opencode.json')
   expect(opencode.instructions).toEqual(['AGENTS.md'])
+  expect(opencode.skills).toBeUndefined()
+  for (const directory of ['.github/skills', '.codex/skills', '.opencode/skills'])
+    expect(await exists(projectPath, directory), directory).toBe(false)
   const skillNames = await listTemplateSkillNames()
   const excludedSkills = new Set(SKILL_EXCLUSIONS_BY_APP_TYPE[appType])
 
@@ -235,6 +237,16 @@ describe('createProject — api 类型', () => {
     })
   })
 
+  it('api 项目应包含 eslint.config.js', async () => {
+    const content = await readText(projectPath, 'eslint.config.js')
+    expect(content).toContain('@antfu/eslint-config')
+  })
+
+  it('api 项目应为 contract/service 生成 vitest.config.ts', async () => {
+    expect(await exists(projectPath, 'apps/proj-api-contract/vitest.config.ts')).toBe(true)
+    expect(await exists(projectPath, 'apps/proj-api-serv/vitest.config.ts')).toBe(true)
+  })
+
   it('应创建项目目录', async () => {
     expect(await exists(projectPath, '.')).toBe(true)
   })
@@ -277,17 +289,17 @@ describe('createProject — api 类型', () => {
     const servicePkg = await readJson(projectPath, 'apps/proj-api-serv/package.json')
 
     expect(contractPkg.name).toBe('proj-api-contract')
-    expect(contractPkg.dependencies['@h-ai/api-contract']).toBe(HAI_DEP_SPECIFIER)
+    expect(contractPkg.dependencies['@h-ai/api-contract']).toBe(CATALOG_DEP_SPECIFIER)
     expect(contractPkg.dependencies.zod).toBe(CATALOG_DEP_SPECIFIER)
     expectNonWorkspaceDepsUseCatalog(contractPkg)
 
     expect(servicePkg.name).toBe('proj-api-serv')
-    expect(servicePkg.dependencies['@h-ai/core']).toBe(HAI_DEP_SPECIFIER)
-    expect(servicePkg.dependencies['@h-ai/serv']).toBe(HAI_DEP_SPECIFIER)
-    expect(servicePkg.dependencies['@h-ai/reldb']).toBe(HAI_DEP_SPECIFIER)
-    expect(servicePkg.dependencies['@h-ai/cache']).toBe(HAI_DEP_SPECIFIER)
+    expect(servicePkg.dependencies['@h-ai/core']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(servicePkg.dependencies['@h-ai/serv']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(servicePkg.dependencies['@h-ai/reldb']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(servicePkg.dependencies['@h-ai/cache']).toBe(CATALOG_DEP_SPECIFIER)
     expect(servicePkg.dependencies['proj-api-contract']).toBe('workspace:*')
-    expect(servicePkg.devDependencies['@h-ai/api-client']).toBe(HAI_DEP_SPECIFIER)
+    expect(servicePkg.devDependencies['@h-ai/api-client']).toBe(CATALOG_DEP_SPECIFIER)
     expectNonWorkspaceDepsUseCatalog(servicePkg)
 
     const workspace = await readText(projectPath, 'pnpm-workspace.yaml')
@@ -519,10 +531,14 @@ describe('createProject — admin 类型 + iam', () => {
     })
   })
 
+  it('admin 项目应包含 eslint.config.js', async () => {
+    expect(await exists(projectPath, 'eslint.config.js')).toBe(true)
+  })
+
   it('package.json 包含 @h-ai/iam', async () => {
     const pkg = await readJson(projectPath, 'package.json')
-    expect(pkg.dependencies['@h-ai/iam']).toBe(HAI_DEP_SPECIFIER)
-    expect(pkg.dependencies['@h-ai/crypto']).toBe(HAI_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/iam']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/crypto']).toBe(CATALOG_DEP_SPECIFIER)
     expectHaiDepsUseCatalog(pkg)
     expectQualityGateScripts(pkg)
 
@@ -590,12 +606,7 @@ describe('createProject — admin 类型 + iam', () => {
   })
 
   it('应在根 README 说明分离的构建、部署及手工交付命令', async () => {
-    const readme = await readText(projectPath, 'README.md')
-    expect(readme).toMatch(/^### 镜像构建$/m)
-    expect(readme).toContain('pnpm build --target image')
-    expect(readme).toMatch(/^### 部署$/m)
-    expect(readme).toContain('pnpm run deploy --env test --build')
-    expect(readme).toContain('pnpm run deploy --env prod --bundle-only')
+    await expectDeliveryCommands(projectPath)
   })
 
   it('应生成从页面发起的 E2E 测试', async () => {
@@ -607,31 +618,13 @@ describe('createProject — admin 类型 + iam', () => {
     expect(spec).toContain('setting-language')
   })
 
-  it('不应再生成 .github/skills 目录', async () => {
-    expect(await exists(projectPath, '.github/skills')).toBe(false)
-  })
-
-  it('应生成 opencode.json 并直接引用共享规则，Skill 由 .agents/skills 原生发现', async () => {
-    const opencode = await readJson(projectPath, 'opencode.json')
-    expect(opencode.instructions).toEqual(['AGENTS.md'])
-    expect(opencode.skills).toBeUndefined()
-  })
-
-  it('不应生成额外的 .codex/.opencode skill 树', async () => {
-    expect(await exists(projectPath, '.codex/skills')).toBe(false)
-    expect(await exists(projectPath, '.opencode/skills')).toBe(false)
-  })
-
   it('共享指引应保留管理后台架构与验收要求', async () => {
     const agents = await readText(projectPath, 'AGENTS.md')
-    const claude = await readText(projectPath, 'CLAUDE.md')
-
     expect(agents).toContain('.agents/skills/')
     expect(agents).toContain('管理后台')
     expect(agents).toContain('## 完成条件')
     expect(agents).toContain('pnpm typecheck')
     expect(agents).not.toContain('packages/<project>-serv')
-    expect(claude.trim()).toBe('@AGENTS.md')
   })
 })
 
@@ -666,29 +659,6 @@ describe('createProject — git remote', () => {
   it('应设置 git remote origin', () => {
     const url = execSync('git remote get-url origin', { cwd: projectPath, encoding: 'utf-8' }).trim()
     expect(url).toBe('https://github.com/test/test-repo.git')
-  })
-})
-
-// =============================================================================
-// 2.6. createProject — eslint.config.js 与 vitest.config.ts
-// =============================================================================
-
-describe('createProject — 基础配置文件', () => {
-  it('api 项目应包含 eslint.config.js', async () => {
-    const projectPath = path.join(tmpRoot, 'proj-api')
-    const content = await readText(projectPath, 'eslint.config.js')
-    expect(content).toContain('@antfu/eslint-config')
-  })
-
-  it('api 项目应为 contract/service 生成 vitest.config.ts', async () => {
-    const projectPath = path.join(tmpRoot, 'proj-api')
-    expect(await exists(projectPath, 'apps/proj-api-contract/vitest.config.ts')).toBe(true)
-    expect(await exists(projectPath, 'apps/proj-api-serv/vitest.config.ts')).toBe(true)
-  })
-
-  it('admin 项目应包含 eslint.config.js', async () => {
-    const projectPath = path.join(tmpRoot, 'proj-admin')
-    expect(await exists(projectPath, 'eslint.config.js')).toBe(true)
   })
 })
 
@@ -812,12 +782,7 @@ describe('createProject — h5 类型', () => {
   })
 
   it('应在根 README 说明分离的构建、部署及手工交付命令', async () => {
-    const readme = await readText(projectPath, 'README.md')
-    expect(readme).toMatch(/^### 镜像构建$/m)
-    expect(readme).toContain('pnpm build --target image')
-    expect(readme).toMatch(/^### 部署$/m)
-    expect(readme).toContain('pnpm run deploy --env test --build')
-    expect(readme).toContain('pnpm run deploy --env prod --bundle-only')
+    await expectDeliveryCommands(projectPath)
   })
 })
 
@@ -860,9 +825,9 @@ describe('createProject — mobile-app 类型', () => {
 
   it('package.json 不应包含 @h-ai/kit 或 SvelteKit 依赖', async () => {
     const pkg = await readJson(projectPath, 'package.json')
-    expect(pkg.dependencies['@h-ai/api-client']).toBe(HAI_DEP_SPECIFIER)
-    expect(pkg.dependencies['@h-ai/capacitor']).toBe(HAI_DEP_SPECIFIER)
-    expect(pkg.dependencies['@h-ai/ui']).toBe(HAI_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/api-client']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/capacitor']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/ui']).toBe(CATALOG_DEP_SPECIFIER)
     expect(pkg.dependencies['@h-ai/core']).toBeUndefined()
     expect(pkg.dependencies['@h-ai/kit']).toBeUndefined()
     expect(pkg.dependencies.zod).toBeUndefined()
@@ -911,7 +876,7 @@ describe('createProject — mobile-app 类型', () => {
 
   it('客户端只安装浏览器依赖，服务端配置以注释保留且不进入公共环境', async () => {
     const pkg = await readJson(projectPath, 'package.json')
-    expect(pkg.dependencies['@h-ai/crypto']).toBe(HAI_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/crypto']).toBe(CATALOG_DEP_SPECIFIER)
     for (const name of [
       'ai',
       'reldb',
@@ -1103,8 +1068,8 @@ describe('createProject — fullstack 类型', () => {
     const pkg = await readJson(projectPath, 'packages/proj-fullstack-contract/package.json')
     expectNonWorkspaceDepsUseCatalog(pkg)
     expect(pkg.name).toBe('proj-fullstack-contract')
-    expect(pkg.dependencies['@h-ai/api-contract']).toBe(HAI_DEP_SPECIFIER)
-    expect(pkg.dependencies['@h-ai/core']).toBe(HAI_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/api-contract']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/core']).toBe(CATALOG_DEP_SPECIFIER)
     expect(pkg.dependencies.zod).toBe(CATALOG_DEP_SPECIFIER)
     expect(await exists(projectPath, 'packages/proj-fullstack-contract/src/index.ts')).toBe(true)
     expect(await exists(projectPath, 'packages/proj-fullstack-contract/src/app-contract.ts')).toBe(true)
@@ -1124,8 +1089,8 @@ describe('createProject — fullstack 类型', () => {
     const pkg = await readJson(projectPath, 'packages/proj-fullstack-serv/package.json')
     expectNonWorkspaceDepsUseCatalog(pkg)
     expect(pkg.name).toBe('proj-fullstack-serv')
-    expect(pkg.dependencies['@h-ai/serv']).toBe(HAI_DEP_SPECIFIER)
-    expect(pkg.dependencies['@h-ai/core']).toBe(HAI_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/serv']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(pkg.dependencies['@h-ai/core']).toBe(CATALOG_DEP_SPECIFIER)
     expect(pkg.dependencies.hono).toBeUndefined()
     expect(pkg.dependencies['proj-fullstack-contract']).toBe('workspace:*')
     expect(pkg.scripts.start).toBe('node ../../scripts/run-node.mjs prod ../.. dist/index.js')
@@ -1218,7 +1183,7 @@ describe('createProject — fullstack 类型', () => {
       'storage',
       'audit',
     ]) {
-      expect(pkg.dependencies[`@h-ai/${moduleName}`]).toBe(HAI_DEP_SPECIFIER)
+      expect(pkg.dependencies[`@h-ai/${moduleName}`]).toBe(CATALOG_DEP_SPECIFIER)
     }
     for (const configKey of [
       'core',
@@ -1291,7 +1256,7 @@ describe('createProject — fullstack 类型', () => {
       expect(pkg.name).toBe(`proj-fullstack-${target}`)
       expect(pkg.dependencies['proj-fullstack-contract']).toBeUndefined()
       expect(pkg.dependencies['@h-ai/api-client']).toBeUndefined()
-      expect(pkg.dependencies['@h-ai/ui']).toBe(HAI_DEP_SPECIFIER)
+      expect(pkg.dependencies['@h-ai/ui']).toBe(CATALOG_DEP_SPECIFIER)
       expect(pkg.dependencies['@h-ai/kit']).toBeUndefined()
       expect(pkg.devDependencies['@tailwindcss/vite']).toBeDefined()
       expect(pkg.devDependencies.daisyui).toBeDefined()
@@ -1357,7 +1322,7 @@ describe('createProject — fullstack 类型', () => {
 
     const appPkg = await readJson(projectPath, 'apps/proj-fullstack-app/package.json')
     expectNonWorkspaceDepsUseCatalog(appPkg)
-    expect(appPkg.dependencies['@h-ai/capacitor']).toBe(HAI_DEP_SPECIFIER)
+    expect(appPkg.dependencies['@h-ai/capacitor']).toBe(CATALOG_DEP_SPECIFIER)
     expect(appPkg.devDependencies['@aparajita/capacitor-secure-storage']).toBe(CATALOG_DEP_SPECIFIER)
     expect(appPkg.devDependencies['@capacitor/android']).toBe(CATALOG_DEP_SPECIFIER)
     expect(appPkg.devDependencies['@capacitor/app']).toBe(CATALOG_DEP_SPECIFIER)
@@ -1387,8 +1352,8 @@ describe('createProject — fullstack 类型', () => {
     expect(desktopPkg.name).toBe('proj-fullstack-desktop')
     expect(desktopPkg.dependencies['proj-fullstack-contract']).toBeUndefined()
     expect(desktopPkg.dependencies['proj-fullstack-shared']).toBe('workspace:*')
-    expect(desktopPkg.dependencies['@h-ai/api-client']).toBe(HAI_DEP_SPECIFIER)
-    expect(desktopPkg.dependencies['@h-ai/ui']).toBe(HAI_DEP_SPECIFIER)
+    expect(desktopPkg.dependencies['@h-ai/api-client']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(desktopPkg.dependencies['@h-ai/ui']).toBe(CATALOG_DEP_SPECIFIER)
     expect(desktopPkg.dependencies['@tauri-apps/api']).toBe(CATALOG_DEP_SPECIFIER)
     expect(desktopPkg.dependencies['@tauri-apps/plugin-updater']).toBe(CATALOG_DEP_SPECIFIER)
     expect(desktopPkg.dependencies['@tauri-apps/plugin-shell']).toBeUndefined()
@@ -1427,10 +1392,10 @@ describe('createProject — fullstack 类型', () => {
     expectNonWorkspaceDepsUseCatalog(sharedPkg)
     expect(sharedPkg.name).toBe('proj-fullstack-shared')
     expect(sharedPkg.dependencies['proj-fullstack-contract']).toBe('workspace:*')
-    expect(sharedPkg.dependencies['@h-ai/api-client']).toBe(HAI_DEP_SPECIFIER)
-    expect(sharedPkg.dependencies['@h-ai/core']).toBe(HAI_DEP_SPECIFIER)
-    expect(sharedPkg.dependencies['@h-ai/crypto']).toBe(HAI_DEP_SPECIFIER)
-    expect(sharedPkg.dependencies['@h-ai/ui']).toBe(HAI_DEP_SPECIFIER)
+    expect(sharedPkg.dependencies['@h-ai/api-client']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(sharedPkg.dependencies['@h-ai/core']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(sharedPkg.dependencies['@h-ai/crypto']).toBe(CATALOG_DEP_SPECIFIER)
+    expect(sharedPkg.dependencies['@h-ai/ui']).toBe(CATALOG_DEP_SPECIFIER)
     expect(sharedPkg.devDependencies['@inlang/paraglide-js']).toBeDefined()
     expect(sharedPkg.devDependencies['@inlang/plugin-message-format']).toBeDefined()
     expect(sharedPkg.devDependencies.vite).toBe(CATALOG_DEP_SPECIFIER)

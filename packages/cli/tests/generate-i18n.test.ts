@@ -241,7 +241,7 @@ describe.skipIf(process.env.HAI_CLI_RUN_I18N_GATES !== '1')('built CLI locale en
       environment: { HAI_CORE_DEFAULTLOCALE: 'fr-FR', LANG: 'en_US.UTF-8' },
       locale: 'zh-CN',
     },
-  ])('真实进程的help/成功/失败按环境选择语言 $environment', async ({ environment, locale }) => {
+  ])('真实 CLI 的帮助、成功与失败文案匹配 %j', async ({ environment, locale }) => {
     const root = await project()
     const env = { ...process.env }
     for (const key of [

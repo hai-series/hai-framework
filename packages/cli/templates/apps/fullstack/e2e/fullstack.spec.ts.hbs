@@ -12,7 +12,13 @@ test('login failure shows one localized toast at the application position', asyn
   const login = page.getByTestId('login-form')
   await page.locator('#login-username').fill(`missing-${Date.now()}`)
   await login.locator('input[type="password"]').fill('Wrong-example-123!')
-  await login.locator('button[type="submit"]').click()
+  // 普通过程以 HTTP 200 返回加密的业务结果，收到响应后再检查登录失败提示。
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/auth/login')),
+    login.locator('button[type="submit"]').click(),
+  ])
+  expect(response.status()).toBe(200)
+  expect(response.headers()['x-encrypted']).toBe('true')
   const toast = page.locator('.hai-toast-item[data-variant=error]')
   await expect(toast).toHaveCount(1)
   await expect(toast).toContainText(/用户名或密码不正确|Username or password is incorrect|ユーザー名またはパスワード/i)

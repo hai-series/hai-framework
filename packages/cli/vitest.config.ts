@@ -13,8 +13,4 @@ export default mergeConfig(baseTestConfig, {
       fileURLToPath(new URL('../../scripts/test-image-cleanup-setup.mjs', import.meta.url)),
     ],
   },
-  resolve: {
-    alias: {
-    },
-  },
 })

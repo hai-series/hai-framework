@@ -487,19 +487,26 @@ function select(entries, subpath, browser = false) {
 
 /** Svelte 的组件和 Rune 模块先经真实编译器转换，不把内部模块外置来伪装浏览器兼容。 */
 function sveltePlugin(generate) {
+  // 多个公开子路径引用同一组件。只复用本次同一编译目标的转换，依赖解析与打包仍逐入口执行。
+  const compiled = new Map()
   return {
     name: 'svelte-api-smoke',
     setup(build) {
       build.onLoad({ filter: /\.svelte(?:\.js)?$/ }, ({ path }) => {
         const source = readFileSync(path, 'utf8')
+        const previous = compiled.get(path)
+        if (previous?.source === source)
+          return previous.output
         const result = path.endsWith('.svelte')
           ? compile(source, { filename: path, generate, css: 'injected' })
           : compileModule(source, { filename: path, generate })
-        return {
+        const output = {
           contents: result.js.code,
           loader: 'js',
           resolveDir: dirname(path),
         }
+        compiled.set(path, { source, output })
+        return output
       })
     },
   }
@@ -594,6 +601,7 @@ try {
       }
     }
   }
+  const browserPlugin = sveltePlugin('client')
   for (const { directory, manifest, base } of directories) {
     const entries = expandPackageExports(base, manifest.exports ?? {})
     try {
@@ -695,9 +703,7 @@ try {
           conditions: ['browser', 'svelte'],
           tsconfigRaw: {},
           metafile: true,
-          plugins: [
-            sveltePlugin('client'),
-          ],
+          plugins: [browserPlugin],
           logLevel: 'silent',
           // $app 由 SvelteKit 提供，不能当作 Node polyfill；全部普通依赖仍完整打包。
           external: ['$app/navigation', '$app/state'],

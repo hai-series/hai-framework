@@ -22,6 +22,8 @@ pnpm add -g @h-ai/cli@latest
 
 命令行选项控制本次执行，工程中的 `hai.json` 保存构建与发布配置。
 
+生成工程的 `.env.example` 列出运行入口。带缓存的 SvelteKit 工程还列出共享状态的测试开关，生产部署须移除这些开关。
+
 在[模块配置清单](../../docs/usage/configuration/cli.md)中查阅配置入口、默认值、取值限制和生效条件。
 
 ## 功能说明
@@ -71,7 +73,9 @@ bwrap --bind / / --dev-bind /dev /dev --proc /proc --tmpfs /opt \
   -- pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-如果 Linux 的容器桥接网络无法解析下载源，将 `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` 传给门禁。该选项将下载源用例的构建网络设为宿主网络。设置 `CI=true` 可让该用例使用官方源。
+如果 Linux 的容器桥接网络无法解析下载源，将 `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` 传给门禁。该选项将下载源用例的构建网络设为宿主网络。设置 `CI=true` 可让该用例使用官方源。根目录的 `pnpm e2e` 只向 CLI 脚手架测试透传这个网络选项，直接运行 `test:scaffold-gates` 时也可设置。
+
+在仓库运行 SSH 部署门禁时，可用 `HAI_DEPLOY_E2E_NPM_MIRROR` 指定宿主和构建容器都能访问的 npm 源。测试把它传给安装命令和 CLI 的 `--npm-registry`，覆盖首次构建、增量构建和离线包。省略时沿用默认源。
 
 `--generate` 和 `--i18n` 分别定向检查生成路由及终端语言。测试后端与用户配置隔离。生产数据、第三方服务和真实设备交互须在各自环境验证。Windows 原生门禁需要 Rust/MSVC，并显式设置 `HAI_CLI_NATIVE_BUILD=1`。
 

@@ -22,6 +22,8 @@ Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.11.2`. Run `hai --
 
 Command-line flags configure the current run. The project’s `hai.json` stores build and deployment settings.
 
+Generated projects list runtime inputs in `.env.example`. SvelteKit projects with caching also list the shared-state test flags. Unset these flags before deployment.
+
 See the [configuration reference](../../docs/usage/configuration/cli.en.md) for configuration entry points, defaults, accepted values and when changes take effect.
 
 ## Features
@@ -71,7 +73,9 @@ bwrap --bind / / --dev-bind /dev /dev --proc /proc --tmpfs /opt \
   -- pnpm --filter @h-ai/cli test:scaffold-gates
 ```
 
-If the Linux container bridge cannot resolve download hosts, set `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` to give the download-source build the host network. Set `CI=true` to use the official sources for this case.
+If the Linux container bridge cannot resolve download hosts, set `HAI_CLI_DOWNLOAD_GATE_NETWORK=host` to give the download-source build the host network. Set `CI=true` to use the official sources for this case. The root `pnpm e2e` command forwards this network option only to the CLI scaffold tests. You can also set it when running `test:scaffold-gates` directly.
+
+For the SSH deployment tests in this repository, set `HAI_DEPLOY_E2E_NPM_MIRROR` to an npm registry reachable from the host and the build containers. The tests pass it to the install command and to the CLI via `--npm-registry` for initial builds, incremental builds and offline bundles. Leave it unset to use the default registry.
 
 Use `--generate` and `--i18n` to focus on generated routes and terminal locale. The test backends are isolated from user configuration. Verify production data, external providers and real devices in their own environments. Windows native gates require Rust/MSVC and `HAI_CLI_NATIVE_BUILD=1`.
 

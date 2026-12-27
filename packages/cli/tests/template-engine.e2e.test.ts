@@ -244,6 +244,20 @@ async function fileExists(projectPath: string, relativePath: string): Promise<bo
   return fse.pathExists(path.join(projectPath, relativePath))
 }
 
+async function expectIamRoutes(projectPath: string) {
+  expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
+  const logout = await readGenerated(projectPath, 'src/routes/api/auth/logout/+server.ts')
+  expect(logout).toContain('kit.auth.logout(cookies, locals.accessToken)')
+  expect(logout).not.toContain('session_token')
+  for (const route of [
+    'ldap',
+    'oauth2/start',
+    'oauth2/callback',
+    'bind',
+  ])
+    expect(await fileExists(projectPath, `src/routes/api/auth/login/${route}/+server.ts`)).toBe(true)
+}
+
 // =============================================================================
 // 生命周期
 // =============================================================================
@@ -692,22 +706,7 @@ describe('admin 应用类型生成', () => {
 
   describe('feature 路由', () => {
     it('应包含 iam 的 API 路由', async () => {
-      expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
-      const logout = await readGenerated(projectPath, 'src/routes/api/auth/logout/+server.ts')
-      expect(logout).toContain('kit.auth.logout(cookies, locals.accessToken)')
-      expect(logout).not.toContain('session_token')
-      for (const route of [
-        'ldap',
-        'oauth2/start',
-        'oauth2/callback',
-        'bind',
-      ])
-        expect(await fileExists(projectPath, `src/routes/api/auth/login/${route}/+server.ts`)).toBe(true)
-    })
-
-    it('应包含 iam 的 admin 专用页面路由', async () => {
-      // iam admin 路由在 (auth)/auth/login/ 下
-      expect(await fileExists(projectPath, 'src/routes/(auth)/auth/login/+page.svelte')).toBe(true)
+      await expectIamRoutes(projectPath)
     })
 
     it('iam 登录页复用带 i18n 的配置认证场景', async () => {
@@ -886,10 +885,6 @@ describe('h5 应用类型生成', () => {
   })
 
   describe('iam feature 路由', () => {
-    it('应包含 iam 的 h5 专用路由', async () => {
-      expect(await fileExists(projectPath, 'src/routes/auth/login/+page.svelte')).toBe(true)
-    })
-
     it('h5 登录页复用带 i18n 的配置认证场景', async () => {
       const content = await readGenerated(projectPath, 'src/routes/auth/login/+page.svelte')
       expect(content).toContain('AuthPanel')
@@ -905,17 +900,7 @@ describe('h5 应用类型生成', () => {
     })
 
     it('应包含 iam 的共享 API 路由', async () => {
-      expect(await fileExists(projectPath, 'src/routes/api/auth/login/+server.ts')).toBe(true)
-      const logout = await readGenerated(projectPath, 'src/routes/api/auth/logout/+server.ts')
-      expect(logout).toContain('kit.auth.logout(cookies, locals.accessToken)')
-      expect(logout).not.toContain('session_token')
-      for (const route of [
-        'ldap',
-        'oauth2/start',
-        'oauth2/callback',
-        'bind',
-      ])
-        expect(await fileExists(projectPath, `src/routes/api/auth/login/${route}/+server.ts`)).toBe(true)
+      await expectIamRoutes(projectPath)
     })
   })
 })
@@ -1150,14 +1135,19 @@ describe('buildTemplateContext', () => {
 // =============================================================================
 
 describe('生成产物结构完整性', () => {
-  /** 所有应用类型都应有的基础文件 */
-  const BASE_FILES = [
+  /** 使用 SvelteKit 的三种模板共用的基础文件 */
+  const KIT_FILES = [
     'package.json',
     'tsconfig.json',
     'vite.config.ts',
     'vitest.config.ts',
     'eslint.config.js',
+    'src/app.css',
     'src/app.html',
+    'project.inlang/settings.json',
+    'messages/zh-CN.json',
+    'messages/en-US.json',
+    'messages/ja-JP.json',
     'src/app.d.ts',
     'src/hooks.server.ts',
     'src/lib/server/init.ts',
@@ -1177,71 +1167,18 @@ describe('生成产物结构完整性', () => {
     'apps/smoke-api-serv/src/lib/server/init.ts',
   ]
 
-  for (const appType of ['admin', 'website', 'h5'] as AppType[]) {
-    it(`${appType} 应包含所有基础文件`, async () => {
-      const projectPath = await generateProject({
-        name: `smoke-${appType}`,
-        appType,
-        features: [],
-      })
-
-      for (const file of BASE_FILES) {
-        expect(
-          await fileExists(projectPath, file),
-          `缺少文件: ${file} (appType=${appType})`,
-        ).toBe(true)
-      }
-    })
-  }
-
-  it('api 应包含 workspace 基础文件', async () => {
-    const projectPath = await generateProject({
-      name: 'smoke-api',
-      appType: 'api',
-      features: [],
-    })
-
-    for (const file of API_WORKSPACE_FILES) {
-      expect(
-        await fileExists(projectPath, file),
-        `缺少文件: ${file} (appType=api)`,
-      ).toBe(true)
-    }
+  it.each(['admin', 'website', 'h5'] as const)('%s 应包含基础文件、app.css 和三语资源', async (appType) => {
+    const projectPath = await generateProject({ name: `smoke-${appType}`, appType })
+    for (const file of KIT_FILES)
+      expect(await fileExists(projectPath, file), file).toBe(true)
   })
 
-  it('admin/website/h5 应有 app.css', async () => {
-    for (const appType of ['admin', 'website', 'h5'] as AppType[]) {
-      const projectPath = path.join(tmpRoot, `smoke-${appType}`)
-      expect(
-        await fileExists(projectPath, 'src/app.css'),
-        `缺少 app.css (${appType})`,
-      ).toBe(true)
-    }
-  })
-
-  it('api 不应生成空 app.css', async () => {
-    const projectPath = path.join(tmpRoot, 'smoke-api')
-    expect(await fileExists(projectPath, 'src/app.css')).toBe(false)
-  })
-
-  it('非 api 应有 i18n 脚手架', async () => {
-    for (const appType of ['admin', 'website', 'h5'] as AppType[]) {
-      const projectPath = path.join(tmpRoot, `smoke-${appType}`)
-      expect(
-        await fileExists(projectPath, 'project.inlang/settings.json'),
-        `缺少 project.inlang (${appType})`,
-      ).toBe(true)
-      expect(
-        await fileExists(projectPath, 'messages/zh-CN.json'),
-        `缺少 messages/zh-CN.json (${appType})`,
-      ).toBe(true)
-    }
-  })
-
-  it('api 不应有 i18n 脚手架', async () => {
-    const projectPath = path.join(tmpRoot, 'smoke-api')
-    expect(await fileExists(projectPath, 'project.inlang')).toBe(false)
-    expect(await fileExists(projectPath, 'messages')).toBe(false)
+  it('api 应包含 workspace 基础文件且不生成 app.css 和 i18n 目录', async () => {
+    const projectPath = await generateProject({ name: 'smoke-api', appType: 'api' })
+    for (const file of API_WORKSPACE_FILES)
+      expect(await fileExists(projectPath, file), file).toBe(true)
+    for (const file of ['src/app.css', 'project.inlang', 'messages'])
+      expect(await fileExists(projectPath, file), file).toBe(false)
   })
 })
 

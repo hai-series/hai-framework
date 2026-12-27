@@ -63,6 +63,9 @@ const enabled = process.env.HAI_DEPLOY_E2E === '1' && runtime !== null
 const REGISTRY_MIRROR = process.env.HAI_DEPLOY_E2E_MIRROR
 const APT_MIRROR = process.env.HAI_DEPLOY_E2E_APT_MIRROR
 const NPM_MIRROR = process.env.HAI_DEPLOY_E2E_NPM_MIRROR
+const INSTALL_REGISTRY = NPM_MIRROR
+  ? ['--registry', NPM_MIRROR]
+  : []
 // 容器可达的代理地址；Windows 的 localhost 代理可改用 host.containers.internal。
 const CONTAINER_PROXY = process.env.HAI_DEPLOY_E2E_CONTAINER_PROXY
 const CONTAINER_NETWORK = process.env.HAI_DEPLOY_E2E_CONTAINER_NETWORK
@@ -332,6 +335,33 @@ async function runPnpm(commands: DeployTestCommands, args: string[], cwd: string
       await diagnoseBackendHealth(commands)
     throw error
   }
+}
+
+/** 首次构建、增量和离线包统一走 CLI 下载源参数，直接验收未改写的生成模板。 */
+async function runImageBuild(commands: DeployTestCommands, cwd: string, target?: 'web' | 'serv' | 'bundle'): Promise<void> {
+  const args = target === 'bundle'
+    ? [
+        'run',
+        'deploy',
+        '--env',
+        'test',
+        '--yes',
+        '--build',
+        '--bundle-only',
+      ]
+    : ['run', 'build', '--target', 'image']
+  if (target === 'web' || target === 'serv')
+    args.push('--images', target)
+  args.push('--runtime', runtime!)
+  if (NPM_MIRROR)
+    args.push('--npm-registry', NPM_MIRROR)
+  if (CONTAINER_NETWORK)
+    args.push('--network', CONTAINER_NETWORK)
+  if (!CONTAINER_PROXY)
+    args.push('--no-http-proxy')
+  await runPnpm(commands, args, cwd, CONTAINER_PROXY
+    ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
+    : undefined)
 }
 
 /** 只读取本轮拥有的后端；不输出健康日志正文、环境或配置值。 */
@@ -923,8 +953,6 @@ done`
     beforeAll(() => withCommands(900_000, async (commands) => {
       const rt = runtime as 'podman' | 'docker'
       // 5. 用实际 fullstack 模板及本次源码包验证环境选择、配置写入、服务启动与重复部署。
-      if (NPM_MIRROR)
-        process.env.pnpm_config_registry = NPM_MIRROR
       await createProject({
         name: 'e2e-fullstack',
         appType: 'fullstack',
@@ -942,10 +970,6 @@ done`
         ...JSON.parse(readFileSync(applicationManifest, 'utf8')),
         version: APPLICATION_VERSION,
       }, null, 2)}\n`)
-      if (NPM_MIRROR) {
-        const npmrc = path.join(appDir, '.npmrc')
-        writeFileSync(npmrc, `${readFileSync(npmrc, 'utf8')}\nregistry=${NPM_MIRROR}\n`)
-      }
       // 容器构建时检查真实上下文，避免私有配置或上次部署归档被 COPY 到构建层。
       const guard = path.join(appDir, 'scripts/verify-deploy-context.mjs')
       mkdirSync(path.dirname(guard), { recursive: true })
@@ -954,23 +978,13 @@ done`
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { scripts: Record<string, string> }
       manifest.scripts.build = `node ../../scripts/verify-deploy-context.mjs && ${manifest.scripts.build}`
       writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-      await runPnpm(commands, ['install'], appDir)
+      await runPnpm(commands, ['install', ...INSTALL_REGISTRY], appDir)
       // 浏览器测试的 Node 侧导入应用 contract；只编译测试客户端契约，不启动本地 API/Web。
       await runPnpm(commands, ['--filter', 'e2e-fullstack-contract', 'build'], appDir)
       // 全栈预设只安装实际使用的模块，不因配置参考包含 AI 而安装其重型运行时。
       expect(readdirSync(path.join(appDir, 'node_modules', '@h-ai'))).not.toContain('ai')
       expect(readdirSync(path.join(appDir, 'node_modules', '@h-ai'))).toContain('deploy')
       expect(readdirSync(path.join(appDir, 'node_modules'))).not.toContain('onnxruntime-node')
-      // 受限网络：调整生成应用的 Dockerfile —— 去掉 syntax 指令（避免 BuildKit 从 docker.io
-      // 拉取前端镜像；内置 frontend 已支持 RUN --mount=type=cache），并在构建阶段注入 npm 镜像
-      // （.npmrc 在 pnpm fetch 前尚未 COPY，故用 ENV pnpm_config_registry）
-      for (const name of ['serv', 'web']) {
-        const dfPath = path.join(appDir, `images/${name}.Dockerfile`)
-        let dockerfile = readFileSync(dfPath, 'utf-8')
-        if (NPM_MIRROR)
-          dockerfile = dockerfile.replace(/(FROM [^\n]+ AS build\r?\n)/g, `$1ENV pnpm_config_registry=${NPM_MIRROR}\n`)
-        writeFileSync(dfPath, dockerfile)
-      }
       const serviceDir = path.join(appDir, 'packages/e2e-fullstack-serv')
       writeFileSync(path.join(serviceDir, 'config/_cache.yml'), 'type: redis\n')
       writeFileSync(path.join(serviceDir, 'config/_storage.yml'), 'type: s3\n')
@@ -1014,23 +1028,7 @@ done`
         ...JSON.parse(readFileSync(path.join(appDir, 'hai.json'), 'utf8')),
         deploy: deployConfig,
       }, null, 2))
-      await runPnpm(commands, [
-        'run',
-        'build',
-        '--target',
-        'image',
-        '--runtime',
-        runtime ?? 'auto',
-        ...(CONTAINER_NETWORK
-          ? ['--network', CONTAINER_NETWORK]
-          : []),
-        ...(CONTAINER_PROXY
-          ? []
-          : ['--no-http-proxy']),
-
-      ], appDir, CONTAINER_PROXY
-        ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
-        : undefined)
+      await runImageBuild(commands, appDir)
       const buildId = readFileSync(path.join(appDir, '.hai/build/docker/latest'), 'utf8').trim()
       const artifact = JSON.parse(readFileSync(path.join(appDir, '.hai/build/docker', buildId, 'manifest.json'), 'utf8')) as DeploymentArtifact
       expect(artifact).toMatchObject({
@@ -1349,24 +1347,7 @@ done`
         'hai-e2e-fullstack-test-serv',
       ])).trim()
       writeFileSync(path.join(appDir, 'apps/e2e-fullstack-web/public/deployment-marker.txt'), 'incremental-web')
-      await runPnpm(commands, [
-        'run',
-        'build',
-        '--target',
-        'image',
-        '--images',
-        'web',
-        '--runtime',
-        runtime!,
-        ...(CONTAINER_NETWORK
-          ? ['--network', CONTAINER_NETWORK]
-          : []),
-        ...(CONTAINER_PROXY
-          ? []
-          : ['--no-http-proxy']),
-      ], appDir, CONTAINER_PROXY
-        ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
-        : undefined)
+      await runImageBuild(commands, appDir, 'web')
       const buildId = readFileSync(path.join(appDir, '.hai/build/docker/latest'), 'utf8').trim()
       const artifacts = path.join(appDir, '.hai/build/docker', buildId)
       const manifest = JSON.parse(readFileSync(path.join(artifacts, 'manifest.json'), 'utf8')) as DeploymentArtifact
@@ -1462,25 +1443,7 @@ done`
         '{{.Id}}',
         'hai-e2e-fullstack-test-web',
       ])).trim()
-      await runPnpm(commands, [
-        'run',
-        'build',
-        '--target',
-        'image',
-        '--images',
-        'serv',
-        '--runtime',
-        runtime!,
-        ...(CONTAINER_NETWORK
-          ? ['--network', CONTAINER_NETWORK]
-          : []),
-        ...(CONTAINER_PROXY
-          ? []
-          : ['--no-http-proxy']),
-
-      ], appDir, CONTAINER_PROXY
-        ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
-        : undefined)
+      await runImageBuild(commands, appDir, 'serv')
       const apiBuildId = readFileSync(path.join(appDir, '.hai/build/docker/latest'), 'utf8').trim()
       const apiManifest = JSON.parse(readFileSync(path.join(appDir, '.hai/build/docker', apiBuildId, 'manifest.json'), 'utf8')) as DeploymentArtifact
       expect(apiManifest).toMatchObject({
@@ -1578,24 +1541,7 @@ done`
       ])).trim()
       const webDockerfile = path.join(appDir, 'images/web.Dockerfile')
       writeFileSync(webDockerfile, `${readFileSync(webDockerfile, 'utf8')}\nCMD ["sh", "-c", "exit 1"]\n`)
-      await runPnpm(commands, [
-        'run',
-        'build',
-        '--target',
-        'image',
-        '--images',
-        'web',
-        '--runtime',
-        runtime!,
-        ...(CONTAINER_NETWORK
-          ? ['--network', CONTAINER_NETWORK]
-          : []),
-        ...(CONTAINER_PROXY
-          ? []
-          : ['--no-http-proxy']),
-      ], appDir, CONTAINER_PROXY
-        ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
-        : undefined)
+      await runImageBuild(commands, appDir, 'web')
       const failedBuildId = readFileSync(path.join(appDir, '.hai/build/docker/latest'), 'utf8').trim()
       const failedManifest = JSON.parse(readFileSync(path.join(appDir, '.hai/build/docker', failedBuildId, 'manifest.json'), 'utf8')) as DeploymentArtifact
       expect(failedManifest).toMatchObject({
@@ -1688,35 +1634,9 @@ done`
       HAI_CACHE: '{"type":"memory"}',
       HAI_STORAGE: '{"type":"local","root":"/app/data/uploads"}',
     })
-    await runPnpm(commands, ['install', '--prefer-offline'], project)
-    const dockerfilePath = path.join(project, appType === 'api'
-      ? 'images/serv.Dockerfile'
-      : 'images/web.Dockerfile')
-    if (NPM_MIRROR)
-      writeFileSync(dockerfilePath, readFileSync(dockerfilePath, 'utf8').replace(/(FROM [^\n]+ AS build\r?\n)/g, `$1ENV pnpm_config_registry=${NPM_MIRROR}\n`))
-    await runPnpm(commands, [
-      ...(appType === 'api'
-        ? [
-            'run',
-            'deploy',
-            '--env',
-            'test',
-            '--yes',
-            '--build',
-            '--bundle-only',
-          ]
-        : ['run', 'build', '--target', 'image']),
-      '--runtime',
-      runtime!,
-      ...(CONTAINER_NETWORK
-        ? ['--network', CONTAINER_NETWORK]
-        : []),
-      ...(CONTAINER_PROXY
-        ? []
-        : ['--no-http-proxy']),
-
-    ], project, CONTAINER_PROXY
-      ? { HTTP_PROXY: CONTAINER_PROXY, HTTPS_PROXY: CONTAINER_PROXY }
+    await runPnpm(commands, ['install', '--prefer-offline', ...INSTALL_REGISTRY], project)
+    await runImageBuild(commands, project, appType === 'api'
+      ? 'bundle'
       : undefined)
     const buildId = readFileSync(path.join(project, '.hai/build/docker/latest'), 'utf8').trim()
     const artifactDir = path.join(project, '.hai/build/docker', buildId)
@@ -1755,45 +1675,27 @@ done`
     const service = appType === 'api'
       ? path.join(project, `apps/${name}-serv`)
       : project
-    try {
-      await runSdkDeployment(commands, {
-        config: {
-          provider: {
-            type: 'docker-ssh',
-            ssh: {
-              host: '127.0.0.1',
-              port: fixture().sshHostPort,
-              username: 'root',
-              identityFile: keyPath,
-              knownHostsFile: knownHostsPath,
-              strictHostKeyChecking: false,
-            },
-            remote: { baseDir: '/opt/hai/apps with spaces', runtime: 'podman' },
-            expose: { hostPort: remoteWebPort },
+    // SDK 可能在远端容器创建前失败，保留其原始错误和受管命令的终止状态。
+    await runSdkDeployment(commands, {
+      config: {
+        provider: {
+          type: 'docker-ssh',
+          ssh: {
+            host: '127.0.0.1',
+            port: fixture().sshHostPort,
+            username: 'root',
+            identityFile: keyPath,
+            knownHostsFile: knownHostsPath,
+            strictHostKeyChecking: false,
           },
+          remote: { baseDir: '/opt/hai/apps with spaces', runtime: 'podman' },
+          expose: { hostPort: remoteWebPort },
         },
-        service,
-        artifactDir,
-        project,
-      })
-    }
-    catch (error) {
-      commands.signal.throwIfAborted()
-      const diagnostics = await commands.run(runtime!, [
-        'exec',
-        fixture().containerId,
-        'podman',
-        'logs',
-        '--tail',
-        '80',
-        `hai-${name}-test-${appType === 'api'
-          ? 'serv'
-          : 'web'}`,
-      ])
-      throw new Error(`${error instanceof Error
-        ? error.message
-        : 'SDK deployment failed'}\nContainer diagnostics:\n${diagnostics}`)
-    }
+      },
+      service,
+      artifactDir,
+      project,
+    })
     const response = await commands.fetch(`http://127.0.0.1:${fixture().webHostPort}${appType === 'api'
       ? '/health'
       : '/'}`)
