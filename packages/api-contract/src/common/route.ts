@@ -10,7 +10,8 @@ import { oc } from '@orpc/contract'
 
 /**
  * 创建单个 HTTP 端点的 oRPC 契约构造器，供 `.input()` 和 `.output()` 添加 Schema。
- * @param route - HTTP 方法、业务路径及可选 OpenAPI 元数据。
+ * @param args - 传给 `oc.route` 的单个路由定义对象，包含 HTTP 方法、业务路径及可选 OpenAPI 元数据。
+ * @returns 可继续声明输入与输出 Schema 的端点构造器。
  * @example
  * ```ts
  * import { apiContract } from '@h-ai/api-contract'
