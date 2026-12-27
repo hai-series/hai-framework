@@ -1,57 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="334" viewBox="0 0 1120 334" role="img" aria-labelledby="title description" xml:lang="ja-JP">
-  <title id="title">注文登録の流れ</title>
-  <desc id="description">Svelte のフォームから 1250 を送信し、Node.js サービスが入力と作成権限を確認します。業務担当者には注文 ID を返し、監査管理者による登録は拒否します。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="568" role="img" aria-labelledby="title description" xml:lang="ja-JP">
+  <title id="title">注文を作成できるのは誰？</title>
+  <desc id="description">両者とも注文を閲覧できます。1250 セントの注文を送信すると、サーバーが入力内容と作成権限を確認します。業務担当者には注文 ID が返り、監査担当者には権限エラー 403 が返ります。</desc>
+  <style>
+    :root {
+      width: 100%;
+      height: 100%;
+      --page: #fbfbfe;
+      --paper: #fff;
+      --text: #1c2133;
+      --hint: #535e73;
+      --line: #dadde8;
+      --route: #959ab3;
+      --accent: #4530ce;
+      --tint: #eeebff;
+      background: var(--page);
+      fill: var(--text);
+      font: 18px system-ui, "Noto Sans CJK SC", "Noto Sans CJK JP", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #161823;
+        --paper: #202330;
+        --text: #f1f2fa;
+        --hint: #b7bfd3;
+        --line: #373c4e;
+        --route: #878ea7;
+        --accent: #b8adff;
+        --tint: #342f55;
+      }
+    }
+    .title { font-size: 30px; font-weight: 700 }
+    .label { font-size: 21px; font-weight: 650 }
+    .hint { fill: var(--hint); font-size: 16px }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Consolas, monospace }
+    .accent { fill: var(--accent) }
+    .card { fill: var(--paper); stroke: var(--line) }
+    .path, .icon { fill: none; stroke-linecap: round; stroke-linejoin: round }
+    .path { stroke: var(--route); stroke-width: 1.6 }
+    .icon { stroke: var(--accent); stroke-width: 2 }
+    .portrait { display: none }
+    @media (max-aspect-ratio: 4/5) {
+      .wide { display: none }
+      .portrait { display: inline }
+      .title { font-size: 26px }
+    }
+  </style>
   <defs>
-    <linearGradient id="background" x2="1" y2="0.5">
-      <stop stop-color="#22204e"/>
-      <stop offset="1" stop-color="#111831"/>
-    </linearGradient>
-    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
-      <circle cx="3" cy="3" r="1" fill="#d0ccff" opacity=".12"/>
-    </pattern>
+    <text id="heading" class="title">注文を作成できるのは誰？</text>
+    <text id="url" class="code"><tspan class="accent" font-weight="700">POST</tspan> /api/v1/orders</text>
+    <g id="request">
+      <circle r="24" fill="var(--tint)"/>
+      <path class="icon" d="M-9-10h18v20H-9zM-9-4H9M-4 1h8M-4 5h4"/>
+      <text x="44" y="-4" class="label">注文を送信</text>
+      <text x="44" y="22" class="hint">Svelte · CrudPage</text>
+    </g>
+    <text id="amount" class="code">amountCents: 1250</text>
+    <g id="permission">
+      <circle r="24" fill="var(--tint)"/>
+      <path class="icon" d="M0-12Q4-9 10-8V0Q9 8 0 12Q-9 8-10 0V-8Q-4-9 0-12ZM-4 0l3 3 6-6"/>
+      <text x="44" y="-4" class="label">入力内容と作成権限を確認</text>
+      <text x="44" y="22" class="hint">Node.js · Serv · Zod · IAM</text>
+    </g>
+    <text id="required" class="code accent">orders:create</text>
+    <g id="operator">
+      <circle r="13" class="icon"/>
+      <path class="icon" d="M-6 0l4 4 8-8"/>
+      <text x="28" y="7" class="label">業務担当者</text>
+      <text x="28" y="32" class="hint code">business_operator</text>
+      <text x="28" y="72">作成に成功し、注文 ID を取得</text>
+      <text x="28" y="99" class="code accent">result.data.id</text>
+    </g>
+    <g id="auditor">
+      <path class="icon" style="stroke:var(--hint)" d="M-10-2h20v13H-10zM-6-2v-5a6 6 0 0 1 12 0v5M0 3v3"/>
+      <text x="28" y="7" class="label">監査担当者</text>
+      <text x="28" y="32" class="hint code">audit_admin</text>
+      <text x="28" y="72">閲覧のみ。作成は拒否</text>
+      <text x="28" y="99" class="code hint">error.httpStatus: 403</text>
+    </g>
   </defs>
-  <rect width="1120" height="334" rx="22" fill="url(#background)"/>
-  <rect width="1120" height="334" rx="22" fill="url(#grid)"/>
-  <g font-family="Inter, Segoe UI, Helvetica, Arial, Microsoft YaHei, Hiragino Sans, sans-serif" fill="#fff">
-    <rect x="32" y="24" width="82" height="36" rx="9" fill="#d8d3ff"/>
-    <text x="73" y="49" font-size="20" font-weight="700" fill="#342574" text-anchor="middle">POST</text>
-    <text x="132" y="50" font-size="24" font-family="Consolas, monospace">/api/v1/orders</text>
-    <text x="1086" y="49" text-anchor="end" font-size="21" fill="#dddafa">共通の契約 · TypeScript + Zod</text>
-    <path d="M32 82H1088" stroke="#bcb8ff" stroke-opacity=".3"/>
-    <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3" fill="none">
-      <path d="M310 206H365m-9-8 9 8-9 8" stroke="#b5aaff"/>
-      <path d="M649 206H678Q692 206 692 192V163Q692 149 706 149H732m-9-8 9 8-9 8" stroke="#54e2c9"/>
-      <path d="M678 206Q692 206 692 220V249Q692 263 706 263H732m-9-8 9 8-9 8" stroke="#ffa79b"/>
-    </g>
-    <g fill="#2b2a59" stroke="#64639d">
-      <rect x="32" y="130" width="278" height="152" rx="16"/>
-      <rect x="373" y="130" width="276" height="152" rx="16"/>
-    </g>
-    <g font-size="19" fill="#c8c1ff" font-weight="600">
-      <text x="54" y="167">Svelte · API Client</text>
-      <text x="395" y="167">Node.js · Serv · IAM</text>
-    </g>
-    <g font-size="23" font-weight="600">
-      <text x="54" y="208">注文を送信</text>
-      <text x="395" y="208">入力と権限を確認</text>
-    </g>
-    <g font-family="Consolas, monospace" font-size="20" fill="#e7e6ff">
-      <text x="54" y="250">amountCents: 1250</text>
-      <text x="395" y="250">orders:create</text>
-    </g>
-    <rect x="740" y="104" width="348" height="90" rx="16" fill="#103e44" stroke="#328577"/>
-    <rect x="740" y="218" width="348" height="90" rx="16" fill="#402735" stroke="#965662"/>
-    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m761 139 6 6 12-14" stroke="#68f1cf"/>
-      <path d="m762 245 14 14m0-14-14 14" stroke="#ffb3a7"/>
-    </g>
-    <g font-family="Consolas, monospace" font-size="21" font-weight="600">
-      <text x="795" y="145" fill="#82ffe0">business_operator</text>
-      <text x="795" y="259" fill="#ffb6ab">audit_admin</text>
-    </g>
-    <g font-size="20">
-      <text x="795" y="175">保存して注文 ID を返す</text>
-      <text x="795" y="289" font-family="Consolas, monospace">error.httpStatus: 403</text>
-    </g>
-  </g>
+  <svg class="wide" viewBox="0 0 960 568">
+    <use href="#heading" x="44" y="66"/>
+    <use href="#url" x="916" y="62" text-anchor="end"/>
+    <rect class="card" x="44" y="100" width="872" height="210" rx="16"/>
+    <path class="path" d="M99 182v43m-5-6 5 6 5-6"/>
+    <use href="#request" x="99" y="151"/>
+    <use href="#amount" x="880" y="157" text-anchor="end"/>
+    <path d="M143 205H880" stroke="var(--line)"/>
+    <use href="#permission" x="99" y="258"/>
+    <use href="#required" x="880" y="264" text-anchor="end"/>
+    <path class="path" d="M480 310v25M256 353v-8q0-10 10-10h428q10 0 10 10v8M251 348l5 6 5-6M699 348l5 6 5-6"/>
+    <rect class="card" x="44" y="364" width="424" height="164" rx="16"/>
+    <rect class="card" x="492" y="364" width="424" height="164" rx="16"/>
+    <use href="#operator" x="84" y="404"/>
+    <use href="#auditor" x="532" y="404"/>
+  </svg>
+  <svg class="portrait" viewBox="0 0 420 792">
+    <use href="#heading" x="24" y="54"/>
+    <use href="#url" x="24" y="88"/>
+    <use href="#request" x="48" y="156"/>
+    <use href="#amount" x="92" y="208"/>
+    <path class="path" d="M48 188v62m-5-6 5 6 5-6"/>
+    <use href="#permission" x="48" y="284"/>
+    <use href="#required" x="92" y="336"/>
+    <path class="path" d="M48 316v343q0 10 10 10h8M48 478q0 10 10 10h8M61 483l6 5-6 5M61 664l6 5-6 5"/>
+    <rect class="card" x="78" y="405" width="322" height="164" rx="16"/>
+    <rect class="card" x="78" y="586" width="322" height="164" rx="16"/>
+    <use href="#operator" x="110" y="445"/>
+    <use href="#auditor" x="110" y="626"/>
+  </svg>
 </svg>
