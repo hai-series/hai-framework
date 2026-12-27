@@ -26,6 +26,8 @@ pnpm add @h-ai/ai
 
 ## 功能说明
 
+原生数据库记忆提取可用 `latestOnly` 限制同一主体的旧任务写入。PostgreSQL 无向量文本排序下推，网络库批量更新访问量。A2A 数据库快照与增量事件在同一事务提交，旧内联执行可继续读取。
+
 [敏感表单](../../docs/usage/function/ai.md#acp-replies)使用 `elicitations.respond`，仅在原进程交付一次，回执不含输入。
 
 关闭会先停止接单。若资源释放失败，`ai.close()` 会拒绝，再次调用会从失败步骤重试。

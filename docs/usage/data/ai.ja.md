@@ -8,6 +8,8 @@
 
 <a id="data-fields"></a>
 
+`hai_ai_a2a_events` にタスク、実行世代、連番ごとのイベントを保存し、`hai_ai_a2a_journal` は `eventCount` と `eventBytes` を保持します。世代交代時に旧イベントを削除し、旧形式は引き続き読み取れます。`hai_ai_memory_extractions` は主体のダイジェストごとに抽出世代を管理します。
+
 <a id="database"></a>
 
 ## データベース
@@ -27,6 +29,7 @@
 | [`hai_ai_image_models`](#table-hai-ai-image-models) | AI の初期化時 | 実行時に画像モデルを登録します。 |
 | [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | AI の初期化時 | 登録済みの外部ツールサービスを確認します。 |
 | [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | AI の初期化時 | 検索できる情報源を確認します。 |
+| [`hai_ai_memory_extractions`](#table-hai-ai-memory-extractions) | 組み込み記憶 | `latestOnly` の抽出世代を管理します。 |
 | [`hai_ai_memory`](#table-hai-ai-memory) | 組み込み記憶 | 会話をまたいで覚えておく情報を保存します。 |
 | [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | 組み込み記憶とトランザクションロック | 更新や削除が必要な記憶ベクトルを見つけます。 |
 | [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | 組み込み記憶 | アプリ専用の記憶ベクトルコレクションの所属を保存します。 |
@@ -36,6 +39,7 @@
 | [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | 組み込み記憶とトランザクションロック | ベクトル索引点検のカーソル更新を調整します。 |
 | [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | 初回のナレッジ初期化または汎用ベクトル検索 | ナレッジ文書の公開版を確認します。 |
 | [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | 初回のナレッジ初期化または汎用ベクトル検索 | ナレッジコレクションの次元、世代、公開状態を確認します。 |
+| [`hai_ai_a2a_events`](#table-hai-ai-a2a-events) | a2a 設定時 | 実行ごとにイベントを追記します。 |
 | [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | a2a 設定時 | エージェント作業の進捗、イベント、メッセージの受領記録を復元します。 |
 | [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | a2a 設定時 | エージェント会話の所有者を確認します。 |
 | [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | a2a 設定時 | 作業で送られたメッセージを取得します。 |
@@ -375,6 +379,12 @@ docs-source は信源 ID で、取得済み本文ではありません。接続�
 
 リレーショナルの書き込みを確定した後は、待機キューがベクトル索引に反映します。記憶の検索はリレーショナルの現在版を照合します。削除した記録は直ちに検索結果から外れ、残ったベクトルは同期と点検で取り除きます。書き込みロック用の表にはそれぞれ `id = 1` の調整行があり、ストアが `marker` を `0` で初期化し、トランザクション内で反転します。
 
+<a id="table-hai-ai-memory-extractions"></a>
+
+#### `hai_ai_memory_extractions`
+
+`id` は `objectId` のダイジェストで、`data.generation` が現在の抽出を表します。`version`、`created_at`、`updated_at` は記憶テーブルと同じ形式です。記憶の書き込みと終了時の削除ではロック中に世代を照合します。中断後は同じ主体の新しい抽出で引き継げます。
+
 <a id="table-hai-ai-memory"></a>
 
 #### `hai_ai_memory`
@@ -640,6 +650,12 @@ doc-42 の世代を特定する抜粋で、行があるだけで公開済みと�
 
 A2A が信頼済みの呼び出し元からメッセージを受け付けると、タスクの実行世代、応答の進捗、終了状態をジャーナルに記録します。コンテキストとメッセージの行には所属と受領情報を保存します。実行期限とジャーナルの上限がタスクの実行を制限し、保存したタスクの保持方針はホストが管理します。
 
+<a id="table-hai-ai-a2a-events"></a>
+
+#### `hai_ai_a2a_events`
+
+`object_id` はタスク ID、`ref_id` は実行 ID です。主キー `id` は実行 ID と 6 桁の連番で構成し、`data` に `sequence` と `event` を保存します。版と時刻はジャーナルと同じ形式です。イベントとスナップショットは同時にコミットします。購読は実行と連番でページを取得し、世代交代時に古いイベントを削除します。
+
 <a id="table-hai-ai-a2a-journal"></a>
 
 #### `hai_ai_a2a_journal`
@@ -648,7 +664,7 @@ A2A が信頼済みの呼び出し元からメッセージを受け付けると�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 不可 | — | このレコードの主キー。 | `task-42` |
 | `version` | `VARCHAR(36)` | 不可 | — | 今回の書き込み版。間に他の更新があったか確認します。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 不可 | — | `owner`、`executionId`、`leasedUntil`、`deadline` は担当と期限、タスク、イベント、受領記録、メッセージ、結果は進捗を記録します。 | [業務データの例](#エージェント作業の進捗) |
+| `data` | `JSON` | 不可 | — | `owner`、`executionId`、`leasedUntil`、`deadline` は担当と期限、タスク、`eventCount`、`eventBytes`、受領記録、メッセージ、結果は進捗を記録します。 | [業務データの例](#エージェント作業の進捗) |
 | `created_at` | `BIGINT` | 不可 | — | 作成時刻。Unix ミリ秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 不可 | — | 最終更新時刻。Unix ミリ秒。 | `1794873600000` |
 | `object_id` | `TEXT` | 可 | — | 所有主体。主体別の検索索引があります。 | `user-42` |

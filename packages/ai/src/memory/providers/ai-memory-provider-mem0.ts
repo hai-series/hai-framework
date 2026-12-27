@@ -290,6 +290,8 @@ function buildVectorStoreConfig(deps: Mem0Deps): HaiResult<Mem0VectorStoreResolu
 }
 
 async function extractMemories(context: Mem0Context, messages: ChatMessage[], options?: MemoryExtractOptions): Promise<HaiResult<MemoryEntry[]>> {
+  if (options?.latestOnly)
+    return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_memoryBackendUnsupported'))
   const objectId = options?.objectId ?? context.defaultObjectId
   const memoryIds: string[] = []
 

@@ -515,6 +515,57 @@ describe('extractMemories', () => {
 // ─── createNativeMemoryOperations 测试 ───
 
 describe('createNativeMemoryOperations', () => {
+  it('两实例同主体的旧提取在模型恢复后不能写回，新一代提交后清理令牌', async () => {
+    const store = createMockStore<MemoryEntry>()
+    store.extractionGenerations = createMockStore<{ generation: string }>()
+    store.withWriteLock = work => work(store)
+    const hold = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<void>()
+    const node = (text: string, block: boolean) => {
+      const llm = createMockLLM([
+        {
+          content: JSON.stringify([
+            { content: text, type: 'fact', importance: 0.8 },
+          ]),
+        },
+        {
+          content: JSON.stringify({
+            memory: [
+              {
+                text,
+                type: 'fact',
+                importance: 0.8,
+                event: 'ADD',
+              },
+            ],
+          }),
+        },
+      ])
+      if (block) {
+        const chat = llm.chat
+        llm.chat = async (params) => {
+          started.resolve()
+          await hold.promise
+          return chat(params)
+        }
+      }
+      return createNativeMemoryOperations(defaultConfig, llm, null, store, createMockVectorStore())
+    }
+    const opts = { objectId: 'alice', latestOnly: true }
+    const old = node('old', true).extract([
+      { role: 'user', content: 'old' },
+    ], opts)
+    await started.promise
+    const current = await node('new', false).extract([
+      { role: 'user', content: 'new' },
+    ], opts)
+    hold.resolve()
+    await old
+    expect(current.success).toBe(true)
+    expect((await store.query({})).map(item => item.content)).toEqual(['new'])
+    expect(await store.extractionGenerations.count()).toBe(0)
+  })
+
   it('add 手动添加记忆', async () => {
     const llm = createMockLLM([])
     const embedding = createMockEmbedding()

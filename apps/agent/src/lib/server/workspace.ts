@@ -6,6 +6,7 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ai, AIConfigSchema, HaiAIError } from '@h-ai/ai'
+import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
 import { RunnerConfigSchema } from '@h-ai/runner'
 import { z } from 'zod'
@@ -240,25 +241,52 @@ async function finalizeTurn(scope: RunnerScope, turn: StoredTurn, status: string
 export function startTurnFinalizer() {
   const controller = new AbortController()
   const { signal } = controller
+  const key = 'hai:agent:turn-finalizer'
+  const ttl = 8
   const loop = (async () => {
-    let boundary: StoredTurn | undefined
     while (!signal.aborted) {
+      let owner: string | undefined
       try {
-        const page = await pendingTurns(boundary)
-        const results = await Promise.allSettled(page.map((turn) => {
-          boundary = turn
-          return turn.subject && checkTurn(turn.subject, turn)
-        }))
-        const failures = results.filter(result => result.status === 'rejected').length
-        if (failures)
-          core.logger.warn('Agent could not settle pending turns', { module: 'agent', failures })
-        if (page.length === 16)
-          continue
-        boundary = undefined
+        const lock = await cache.lock.acquire(key, { ttl })
+        if (!lock.success)
+          throw new Error('Finalizer lease unavailable')
+        owner = lock.data ?? undefined
+        let boundary: StoredTurn | undefined
+        while (!signal.aborted) {
+          if (!owner)
+            break
+          if (boundary) {
+            const extended = await cache.lock.extend(key, ttl, owner)
+            if (!extended.success || !extended.data)
+              break
+          }
+          const page = await pendingTurns(boundary)
+          const results = await Promise.allSettled(page.map((turn) => {
+            boundary = turn
+            return turn.subject && checkTurn(turn.subject, turn)
+          }))
+          const failures = results.filter(result => result.status === 'rejected').length
+          if (failures)
+            core.logger.warn('Agent could not settle pending turns', { module: 'agent', failures })
+          if (page.length < 16)
+            break
+        }
       }
       catch {
         core.logger.warn('Agent could not read pending turns', { module: 'agent' })
       }
+      finally {
+        // 完整轮次结束后保留短租约，避免错峰的副本重复扫描同一页。
+        if (owner) {
+          if (!signal.aborted)
+            await delay(2000, undefined, { signal }).catch(() => {})
+          const released = await cache.lock.release(key, owner)
+          if (!released.success)
+            core.logger.warn('Agent could not release finalizer lease', { module: 'agent' })
+        }
+      }
+      if (owner)
+        continue
       await delay(2000, undefined, { signal }).catch(() => {})
     }
   })()

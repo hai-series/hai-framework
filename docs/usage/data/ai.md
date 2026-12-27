@@ -10,6 +10,8 @@
 
 <a id="data-fields"></a>
 
+`hai_ai_a2a_events` 按任务、执行代次和序号保存事件，`hai_ai_a2a_journal` 记录 `eventCount` 和 `eventBytes`。换代事务移除旧事件，内联旧快照仍可读取。`hai_ai_memory_extractions` 用主体摘要关联当前的提取代次，完成后按代次清理。
+
 <a id="database"></a>
 
 ## 数据库
@@ -29,6 +31,7 @@
 | [`hai_ai_image_models`](#table-hai-ai-image-models) | AI 初始化 | 运行时登记图片模型。 |
 | [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | AI 初始化 | 查允许连接的外部工具服务。 |
 | [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | AI 初始化 | 查可以从哪里检索资料。 |
+| [`hai_ai_memory_extractions`](#table-hai-ai-memory-extractions) | 内置记忆 | 管理 `latestOnly` 提取代次。 |
 | [`hai_ai_memory`](#table-hai-ai-memory) | 内置记忆 | 保存跨会话要记住的信息。 |
 | [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | 内置记忆 + 事务写锁 | 找出需要补写或清理的记忆向量。 |
 | [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | 内置记忆 | 保存当前应用的记忆向量集合归属。 |
@@ -38,6 +41,7 @@
 | [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | 内置记忆 + 事务写锁 | 协调索引巡检进度写入。 |
 | [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | 首次知识库设置或通用向量检索 | 找到知识文档的已发布版本。 |
 | [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | 首次知识库设置或通用向量检索 | 查知识集合的维度、代次和可见性。 |
+| [`hai_ai_a2a_events`](#table-hai-ai-a2a-events) | 配置 a2a | 按执行代次追加事件。 |
 | [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | 配置 a2a | 恢复智能体任务进度、事件和消息回执。 |
 | [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | 配置 a2a | 根据对话编号核对归属。 |
 | [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | 配置 a2a | 读取任务中提交的消息。 |
@@ -377,6 +381,12 @@ docs-source 是一项信源编号，不是已经检索到的正文；实际地�
 
 关系记录提交后，向量待办继续补写索引。召回会核对关系记录的当前版本。删除后的记录立即从召回结果移除，剩余向量由同步和巡检清理。写锁表各只有 `id = 1` 的协调行，`marker` 由应用初始化为 `0` 并在事务中翻转。
 
+<a id="table-hai-ai-memory-extractions"></a>
+
+#### `hai_ai_memory_extractions`
+
+`id` 是 `objectId` 的摘要，`data.generation` 标识当前提取。与记忆表共用 `version`、`created_at` 和 `updated_at` 格式。写记忆和完成清理时都要持锁核对代次。中断后，同一主体的新提取可接管旧记录。
+
 <a id="table-hai-ai-memory"></a>
 
 #### `hai_ai_memory`
@@ -642,6 +652,12 @@ hai_ai_knowledge 当前为 generation-42、维度3且未删除；同名集合换
 
 A2A 接收可信调用方的消息后，按任务记录执行代次、回复进度和结束状态。上下文与消息分别保存归属与回执所需的信息。执行期限和日志上限控制任务运行，已保存任务的保留策略由宿主负责。
 
+<a id="table-hai-ai-a2a-events"></a>
+
+#### `hai_ai_a2a_events`
+
+`object_id` 是任务 ID，`ref_id` 是执行 ID。主键 `id` 由执行 ID 和补齐六位的序号组成。`data` 保存 `sequence` 和 `event`。`version` 与创建、更新时间沿用日志表格式。事件和日志快照同事务提交。订阅者按执行代次与序号分页读取，换代时删除旧事件。
+
 <a id="table-hai-ai-a2a-journal"></a>
 
 #### `hai_ai_a2a_journal`
@@ -650,7 +666,7 @@ A2A 接收可信调用方的消息后，按任务记录执行代次、回复进�
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | 否 | — | 这条记录的主键。 | `task-42` |
 | `version` | `VARCHAR(36)` | 否 | — | 本次写入的版本，用于检查记录是否被别人改过。 | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | 否 | — | `owner`、`executionId`、`leasedUntil`、`deadline` 约束谁能继续处理及期限，`task`、`events`、`receipts`、`message`、`result` 保存过程与结果。 | [业务数据示例](#智能体任务已经处理到哪一步) |
+| `data` | `JSON` | 否 | — | `owner`、`executionId`、`leasedUntil`、`deadline` 约束谁能继续处理及期限，`task`、`eventCount`、`eventBytes`、`receipts`、`message`、`result` 保存过程与结果。 | [业务数据示例](#智能体任务已经处理到哪一步) |
 | `created_at` | `BIGINT` | 否 | — | 创建时间，Unix 毫秒。 | `1794873600000` |
 | `updated_at` | `BIGINT` | 否 | — | 更新时间，Unix 毫秒。 | `1794873600000` |
 | `object_id` | `TEXT` | 是 | — | 所属主体，用于按主体查询。 | `user-42` |

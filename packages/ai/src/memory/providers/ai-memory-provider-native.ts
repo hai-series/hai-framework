@@ -32,7 +32,8 @@ import type {
 import type { MemoryVectorScanState } from '../ai-memory-vector-scan.js'
 
 import type { MemoryVectorJob, StoredMemory } from '../ai-memory-vector-sync.js'
-import { randomUUID } from 'node:crypto'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { core } from '@h-ai/core'
 
@@ -280,9 +281,21 @@ export function assembleNativeMemory(
     return true
   }
 
+  // 网络调用不占 SQL 锁。每一次实际增删改都在共享写锁内重验代次。
+  const extraction = new AsyncLocalStorage<{ key: string, generation: string, signal: AbortSignal }>()
   let localWrites = Promise.resolve()
 
   async function writeMemory<T>(write: (activeStore: AIRelStore<StoredMemory>, pending?: AIRelStore<MemoryVectorJob>) => Promise<T>): Promise<T> {
+    const ticket = extraction.getStore()
+    if (ticket) {
+      const apply = write
+      write = async (active, pending) => {
+        const current = await active.extractionGenerations?.get(ticket.key)
+        if (ticket.signal.aborted || current?.generation !== ticket.generation)
+          throw new Error('Memory extraction superseded')
+        return apply(active, pending)
+      }
+    }
     if (sync) {
       const written = await sync.write(write)
       sync.kick()
@@ -445,13 +458,25 @@ export function assembleNativeMemory(
         where.importance = { $gte: options.minImportance }
       }
 
-      const allCandidates = await store.query({
+      const filter = {
         objectId: options?.objectId,
         scope: allowed ? undefined : options?.scope,
         where: Object.keys(where).length > 0
           ? where
           : undefined,
-      })
+      }
+      // 自定义授权、向量及复合作用域必须执行完整打分，不能在筛选前随意截断。
+      const ranked = !allowed && (!config.embeddingEnabled || !embedding) && store.rankMemory
+        && Number.isSafeInteger(topK) && topK > 0 && Number.isFinite(recencyWeight) && !query.includes('\0')
+        && Object.values(filter.scope ?? {}).every(value => value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value))
+      const allCandidates = ranked
+        ? await store.rankMemory!({ ...filter, limit: topK }, {
+            query,
+            now: Date.now(),
+            recencyWeight,
+            maxAge: EVICTION_MAX_AGE_MS,
+          })
+        : await store.query(filter)
 
       // scope 过滤在内存中完成：指定 scope 时 key-value 严格匹配，不纳入全局记忆（scope 为 null/undefined）
       const scope = options?.scope
@@ -518,8 +543,30 @@ export function assembleNativeMemory(
       })
 
       scored.sort((a, b) => b.score - a.score)
+      const hits = scored.slice(0, topK)
       const results: MemoryEntry[] = []
-      for (const { entry } of scored.slice(0, topK)) {
+      if (updateAccessStats && store.updateExisting) {
+        for (let offset = 0; offset < hits.length; offset += 128) {
+          const entries = await store.updateExisting(hits.slice(offset, offset + 128).map(hit => hit.entry.id), (entry) => {
+            if ((options?.objectId !== undefined && entry.objectId !== options.objectId)
+              || (scope && !matchScope(entry, scope)) || (options?.types?.length && !options.types.includes(entry.type))
+              || (allowed && !allowed(entry))) {
+              return undefined
+            }
+            return {
+              data: {
+                ...entry,
+                accessCount: entry.accessCount + 1,
+                lastAccessedAt: Date.now(),
+              },
+              scope: { objectId: entry.objectId },
+            }
+          })
+          results.push(...entries.map(publicEntry))
+        }
+        return core.ok(results)
+      }
+      for (const { entry } of hits) {
         if (updateAccessStats) {
           const updated = await touchEntry(entry.id, options?.objectId
             ? { objectId: options.objectId, scope: options.scope }
@@ -581,7 +628,7 @@ export function assembleNativeMemory(
       const scope = structuredClone(options?.scope)
       // 自动对账只比较与新事实同归属的记忆；公共召回的较宽筛选语义不适用于写入。
       const sameOwner = (entry: MemoryEntry) => entry.objectId === objectId && isDeepStrictEqual(entry.scope, scope)
-      return extractAndConsolidate({
+      const run = (signal?: AbortSignal) => extractAndConsolidate({
         llm,
         recall: (query, recallOptions) => recallEntries(query, recallOptions, false, sameOwner),
         add: entry => operations.add(entry),
@@ -589,7 +636,50 @@ export function assembleNativeMemory(
         remove: memoryId => protect(() => removeEntry(memoryId, sameOwner)),
         relatedTopK: config.writebackRelatedTopK,
         systemPrompt: config.systemPrompt,
-      }, messages, options && { ...options, objectId, scope })
+      }, messages, options && { ...options, objectId, scope, signal })
+      if (!options?.latestOnly)
+        return run(options?.signal)
+      if (!objectId || !store.extractionGenerations || !store.withWriteLock)
+        return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_memoryBackendUnsupported'))
+      const key = createHash('sha256').update(objectId).digest('hex')
+      const generation = randomUUID()
+      const controller = new AbortController()
+      const signal = options.signal
+        ? AbortSignal.any([options.signal, controller.signal])
+        : controller.signal
+      await store.withWriteLock(async (active) => {
+        signal.throwIfAborted()
+        await active.extractionGenerations!.save(key, { generation })
+      })
+      // 轮询只节省模型开销，暂停、超时或丢失取消通知仍由事务内的代次校验兜底。
+      let checking = false
+      const timer = setInterval(async () => {
+        if (checking || signal.aborted)
+          return
+        checking = true
+        try {
+          if ((await store.extractionGenerations!.get(key))?.generation !== generation)
+            controller.abort()
+        }
+        catch {
+          controller.abort()
+        }
+        finally {
+          checking = false
+        }
+      }, 1000)
+      try {
+        return await extraction.run({ key, generation, signal }, () => run(signal))
+      }
+      finally {
+        clearInterval(timer)
+        controller.abort()
+        await store.withWriteLock(async (active) => {
+          const generations = active.extractionGenerations!
+          if ((await generations.get(key))?.generation === generation)
+            await generations.remove(key)
+        })
+      }
     },
 
     /**
@@ -786,6 +876,8 @@ export function assembleNativeMemory(
       let afterId = ''
       while (true) {
         const batch = await writeMemory(async (active, pending) => {
+          if (!afterId && options?.objectId && !options.types?.length)
+            await active.extractionGenerations?.remove(createHash('sha256').update(options.objectId).digest('hex'))
           const rows = await active.query(sync
             ? { ...filter, afterId, limit: EVICTION_CANDIDATES }
             : filter)

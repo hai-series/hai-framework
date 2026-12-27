@@ -26,6 +26,8 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 
 ## Features
 
+Use `latestOnly` to fence older native database memory extractions per subject. PostgreSQL ranks text matches and network databases batch access counters. A2A commits snapshots and new events atomically and reads legacy inline journals.
+
 [Private forms](../../docs/usage/function/ai.en.md#acp-replies) use `elicitations.respond` for one-time delivery to the original process. Receipts omit the input.
 
 Shutdown stops new work first. If cleanup fails, `ai.close()` rejects. Call it again to resume at the failed step.

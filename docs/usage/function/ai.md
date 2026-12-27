@@ -10,6 +10,8 @@
 
 [应用接入](../development/ai.md)
 
+原生数据库记忆提取可用 `latestOnly` 限制同一主体的旧任务写入。PostgreSQL 无向量文本排序下推，网络库批量更新访问量。A2A 数据库快照与增量事件在同一事务提交，旧内联执行可继续读取。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

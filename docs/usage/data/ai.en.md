@@ -6,6 +6,8 @@
 
 When a shipping support app opens `session-42` for `user-42`, it gets the title from `ai.context.listSessions("user-42")` and displays the saved exchanges from `ai.llm.getHistory({ objectId: "user-42", sessionId: "session-42" })`. The next `ai.context` turn reads the session’s saved messages, summaries and turns. To restore that experience after a restart, retain the session catalog, the working context and the call history you display.
 
+`hai_ai_a2a_events` stores ordered events per task and execution. `hai_ai_a2a_journal` tracks `eventCount` and `eventBytes`. Starting a new execution removes prior events atomically. Inline journals remain readable. `hai_ai_memory_extractions` tracks the active extraction generation by subject digest.
+
 <a id="data-fields"></a>
 
 ## Database
@@ -25,6 +27,7 @@ With fresh SQLite and LanceDB stores, native memory, no `a2a` and no knowledge c
 | [`hai_ai_image_models`](#table-hai-ai-image-models) | AI initialization | Register image models at runtime. |
 | [`hai_ai_mcp_servers`](#table-hai-ai-mcp-servers) | AI initialization | Look up registered external tool servers. |
 | [`hai_ai_retrieval_sources`](#table-hai-ai-retrieval-sources) | AI initialization | Look up sources available for retrieval. |
+| [`hai_ai_memory_extractions`](#table-hai-ai-memory-extractions) | Native memory | Track `latestOnly` extraction. |
 | [`hai_ai_memory`](#table-hai-ai-memory) | Native memory | Keep information that should survive across conversations. |
 | [`hai_ai_memory_vector_outbox`](#table-hai-ai-memory-vector-outbox) | Native memory with transaction locking | Find memory vectors that need updates or cleanup. |
 | [`hai_ai_memory_vector_namespace`](#table-hai-ai-memory-vector-namespace) | Native memory | Record ownership of the app's dedicated memory vector collection. |
@@ -34,6 +37,7 @@ With fresh SQLite and LanceDB stores, native memory, no `a2a` and no knowledge c
 | [`hai_ai_memory_vector_scan_write_gate`](#table-hai-ai-memory-vector-scan-write-gate) | Native memory with transaction locking | Coordinate updates to the vector scan cursor. |
 | [`hai_ai_knowledge_documents`](#table-hai-ai-knowledge-documents) | First knowledge setup or generic vector search | Find the published version of a knowledge document. |
 | [`hai_ai_knowledge_collections`](#table-hai-ai-knowledge-collections) | First knowledge setup or generic vector search | Look up a knowledge collection's dimensions, generation and visibility. |
+| [`hai_ai_a2a_events`](#table-hai-ai-a2a-events) | When a2a is configured | Append events for each execution. |
 | [`hai_ai_a2a_journal`](#table-hai-ai-a2a-journal) | When a2a is configured | Recover agent task progress, events and message receipts. |
 | [`hai_ai_a2a_contexts`](#table-hai-ai-a2a-contexts) | When a2a is configured | Check who owns an agent conversation. |
 | [`hai_ai_a2a_messages`](#table-hai-ai-a2a-messages) | When a2a is configured | Read messages submitted as part of a task. |
@@ -373,6 +377,12 @@ docs-source identifies a source, not retrieved text. Its full record holds the a
 
 Once a relational write commits, the vector outbox updates the index. Recall checks the current relational version. Deleted records disappear from recall immediately, and synchronization and scans remove leftover vectors. Each write gate has one coordination row with `id = 1`. The store seeds `marker` with `0` and flips it inside the write transaction.
 
+<a id="table-hai-ai-memory-extractions"></a>
+
+#### `hai_ai_memory_extractions`
+
+`id` is the digest of `objectId`. `data.generation` identifies the current extraction. The formats of `version`, `created_at` and `updated_at` match the memory table. Memory writes and cleanup check the generation under lock. A later extraction for the same subject can replace an interrupted one.
+
 <a id="table-hai-ai-memory"></a>
 
 #### `hai_ai_memory`
@@ -638,6 +648,12 @@ hai_ai_knowledge is live at generation-42 with dimension 3. A new generation inv
 
 Once A2A accepts a message from a trusted caller, its task journal records the execution generation, reply progress and terminal state. Context and message rows retain ownership and receipt data. Execution deadlines and journal limits bound the task. The host owns retention of stored task data.
 
+<a id="table-hai-ai-a2a-events"></a>
+
+#### `hai_ai_a2a_events`
+
+`object_id` identifies the task and `ref_id` identifies the execution. The primary key `id` combines the execution ID and a six-digit sequence. `data` stores `sequence` and `event`. The version and timestamps follow the journal format. Events commit with the journal snapshot. Subscribers page by execution and sequence. A new execution removes the previous events.
+
 <a id="table-hai-ai-a2a-journal"></a>
 
 #### `hai_ai_a2a_journal`
@@ -646,7 +662,7 @@ Once A2A accepts a message from a trusted caller, its task journal records the e
 | --- | --- | --- | --- | --- | --- |
 | `id` | `TEXT` | No | — | Primary key of this record. | `task-42` |
 | `version` | `VARCHAR(36)` | No | — | Version assigned to this write. Compare it to detect intervening writes. | `6fdb3344-5197-490b-a36d-2d43ce7cc3ba` |
-| `data` | `JSON` | No | — | `owner`, `executionId`, `leasedUntil` and `deadline` track who can run and until when. Task data, events, receipts, message and result capture progress. | [Business data example](#progress-of-an-agent-task) |
+| `data` | `JSON` | No | — | `owner`, `executionId`, `leasedUntil` and `deadline` track who can run and until when. Task data, `eventCount`, `eventBytes`, receipts, message and result capture progress. | [Business data example](#progress-of-an-agent-task) |
 | `created_at` | `BIGINT` | No | — | Creation time in Unix milliseconds. | `1794873600000` |
 | `updated_at` | `BIGINT` | No | — | Last update time in Unix milliseconds. | `1794873600000` |
 | `object_id` | `TEXT` | Yes | — | Owning subject. Indexed for subject lookup. | `user-42` |

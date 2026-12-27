@@ -155,7 +155,7 @@ export async function rememberExchange(input: {
     const extracted = await scopedMemory(input.profileId).extract([
       { role: 'user', content: input.userMessage },
       { role: 'assistant', content: input.assistantMessage },
-    ], { minImportance: 0.45, signal: controller.signal })
+    ], { minImportance: 0.45, latestOnly: true, signal: controller.signal })
     if (!extracted.success) {
       if (!controller.signal.aborted)
         core.logger.warn('AI memory extraction failed', { code: extracted.error.code })

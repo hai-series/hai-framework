@@ -8,6 +8,8 @@
 
 On the server, answer a support question with `ai.llm`, resume a conversation with `ai.context`, or cite a published shipping policy with `ai.knowledge` and `ai.rag`. The browser calls the app’s HTTP API. Use `@h-ai/ai/client` for live recording and playback.
 
+Use `latestOnly` to fence older native database memory extractions per subject. PostgreSQL ranks text matches and network databases batch access counters. A2A commits snapshots and new events atomically and reads legacy inline journals.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

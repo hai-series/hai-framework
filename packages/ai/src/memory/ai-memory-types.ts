@@ -136,6 +136,8 @@ export interface MemoryEntry {
  * ```
  */
 export interface MemoryExtractOptions {
+  /** 仅允许同一 objectId 最新受理的提取继续写入，要求原生数据库 Store，已提交的事实不会回滚。 */
+  latestOnly?: boolean
   /** 只提取指定类型 */
   types?: MemoryType[]
   /** 指定提取用的模型 */
