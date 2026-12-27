@@ -66,6 +66,7 @@ function worker(input: object, workerSettings: IamConfigInput = settings): Promi
     ], {
       env: {
         ...process.env,
+        ...('tz' in input && typeof input.tz === 'string' && { TZ: input.tz }),
         IAM_SECURITY_WORKER_INPUT: JSON.stringify({
           db,
           cache: cacheConfig,
@@ -91,6 +92,43 @@ function worker(input: object, workerSettings: IamConfigInput = settings): Promi
     })
   })
 }
+
+it('独立节点并发引导只建一个管理员，重复引导不改密', async () => {
+  const password = `P-${crypto.randomUUID()}-9a`
+  const results = await Promise.all([
+    worker({ operation: 'bootstrap', password }),
+    worker({ operation: 'bootstrap', password }),
+  ])
+  expect(results.every(result => result.success)).toBe(true)
+  expect(await iam.user.bootstrapAdministrator({ password: `P-${crypto.randomUUID()}-9a` })).toEqual({ success: true, data: false })
+  expect((await iam.auth.login({ identifier: 'admin', password })).success).toBe(true)
+  expect(await iam.user.listUsers({ page: 1, pageSize: 10 })).toMatchObject({
+    success: true,
+    data: { total: 1 },
+  })
+})
+
+it('异时区扫描按数据库 UTC 时钟判定闲置，不会提前休眠', async () => {
+  const created = await iam.user.register({ username: 'utc-clock', password: `P-${crypto.randomUUID()}-9a` })
+  if (!created.success)
+    throw new Error(created.error.code)
+  const id = created.data.user.id
+  for (const hours of [20, 26]) {
+    expect((await reldb.sql.execute('UPDATE hai_iam_users SET last_login_at = (clock_timestamp() AT TIME ZONE \'UTC\') - ? * interval \'1 hour\' WHERE id = ?', [hours, id])).success).toBe(true)
+    expect(await worker({ operation: 'scan', tz: 'Asia/Shanghai' }, {
+      ...settings,
+      accounts: { dormantAfterDays: 1 },
+    })).toMatchObject({ success: true })
+    expect(await iam.user.getUser(id)).toMatchObject({
+      success: true,
+      data: {
+        accountStatus: hours === 20
+          ? 'active'
+          : 'dormant',
+      },
+    })
+  }
+})
 
 it('独立节点累计错误密码达到统一锁定阈值', async () => {
   expect((await iam.user.register({ username: 'distributed-password', password: 'Password123' })).success).toBe(true)
@@ -130,3 +168,61 @@ it('独立节点同时重置同一令牌只允许一次成功', async () => {
   expect(results.filter(result => result.success)).toHaveLength(1)
   expect((await iam.auth.login({ identifier: 'distributed-reset', password: 'NewPassword456' })).success).toBe(true)
 }, 60_000)
+
+it('两节点互相降级，旧代次恢复后不能提交，仍保留一个可用管理员', async () => {
+  const role = await iam.authz.getRoleByCode('admin')
+  const permission = await iam.authz.createPermission({ name: 'Admin test', code: 'test.admin.write' })
+  if (!role.success || !role.data || !permission.success)
+    throw new Error('Missing admin policies')
+  expect((await iam.authz.assignPermissionToRole(role.data.id, permission.data.id)).success).toBe(true)
+  const create = async (username: string) => {
+    const created = await iam.user.createUser({ username, password: `P-${crypto.randomUUID()}-9a` }, {
+      roleIds: [role.data!.id],
+    })
+    if (!created.success)
+      throw new Error(created.error.code)
+    return created.data.user.id
+  }
+  const a = await create('writer-a')
+  const b = await create('writer-b')
+  const action = 'test.admin.write'
+  const old = await iam.user.runAdminMutation(a, action, async () => {
+    expect(await worker({
+      operation: 'disable',
+      actor: b,
+      permission: action,
+      target: a,
+    })).toMatchObject({ success: true })
+    return iam.user.updateUserWithRoles(b, {
+      profile: { accountStatus: 'dormant' },
+    })
+  })
+  expect(old.success).toBe(false)
+  expect(await iam.user.getUser(a)).toMatchObject({
+    success: true,
+    data: { accountStatus: 'dormant' },
+  })
+  expect(await iam.user.getUser(b)).toMatchObject({
+    success: true,
+    data: { accountStatus: 'active' },
+  })
+  // 第三次核验发生在提交前，模拟执行期间失租且还没有接管者。
+  let checks = 0
+  const lost = await iam.user.runAdminMutation(b, action, () => iam.user.updateUserWithRoles(a, {
+    profile: { accountStatus: 'active' },
+  }), async () => ++checks < 3)
+  expect(lost.success).toBe(false)
+  expect(checks).toBe(3)
+  expect(await iam.user.getUser(a)).toMatchObject({
+    success: true,
+    data: { accountStatus: 'dormant' },
+  })
+  const self = await iam.user.runAdminMutation(b, action, () => iam.user.updateUserWithRoles(b, { roleIds: [] }))
+  expect(self.success).toBe(false)
+  expect(await iam.authz.getUserRoles(b)).toMatchObject({
+    success: true,
+    data: [
+      { code: 'admin' },
+    ],
+  })
+}, 30_000)

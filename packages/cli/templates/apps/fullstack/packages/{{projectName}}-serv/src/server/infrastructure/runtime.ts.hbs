@@ -260,15 +260,11 @@ async function ensureInitialSystemAdmin(): Promise<void> {
       },
     })
   }
-  const adminRole = requireInitialized(await iam.authz.getRoleByCode('admin'), 'iam-role')
-  if (!adminRole)
-    throw new Error('Administrator role is missing')
-  requireInitialized(await iam.user.createUser({
-    username: 'admin',
+  const created = requireInitialized(await iam.user.bootstrapAdministrator({
     password,
     displayName: serverM('admin'),
-  }, {
-    roleIds: [adminRole.id],
   }), 'iam-bootstrap')
+  if (!created)
+    return
   core.logger.info('Initial administrator created', { username: 'admin', passwordSource: 'HAI_ADMIN_DEFAULT_PASSWORD' })
 }

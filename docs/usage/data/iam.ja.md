@@ -6,6 +6,8 @@
 
 注文を閲覧する利用者 `user-42` を例にします。ログイン可否はアカウント行で、注文を読めるかはロールの割り当てで決まります。ログイン後、IAM は共有キャッシュにセッションを記録します。パスワード、連絡先の紐付け、アカウント状態が変わると認証情報のバージョンが進み、以前のセッションでは認証できなくなります。以下は同一の架空の利用者、ロール、権限を使った抜粋で、秘密値は伏せています。
 
+`hai_iam_admin_state` の行 1 に `generation` と `initial_user_id` を保存します。初期登録と同じトランザクションで確定し、ユーザー削除後も保持します。休眠判定を有効にする前に旧時刻を UTC に移行します。
+
 <a id="database"></a>
 
 ## データベース
@@ -16,6 +18,7 @@ IAM は初期化時に 7 テーブル、API Key 有効時にさらに 1 テー�
 
 | テーブル | 用途 |
 | --- | --- |
+| [`hai_iam_admin_state`](#table-hai-iam-admin-state) | 初期管理者と管理操作の世代を記録します。 |
 | [`hai_iam_users`](#table-hai-iam-users) | アカウントの情報、状態、認証情報のハッシュ、ログイン保護の状態を保存します。 |
 | [`hai_iam_roles`](#table-hai-iam-roles) | アカウントに付与できるロールを定義します。 |
 | [`hai_iam_permissions`](#table-hai-iam-permissions) | アプリが判定する個別の権限を定義します。 |
@@ -24,6 +27,12 @@ IAM は初期化時に 7 テーブル、API Key 有効時にさらに 1 テー�
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | プログラム用認証情報の所有者、ハッシュ、許可範囲を確認します。 |
 | [`hai_iam_external_identities`](#table-hai-iam-external-identities) | LDAP または OAuth2 の識別子をローカルアカウントに紐付けます。 |
 | [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | 外部認証プロバイダーの設定またはファイル設定の上書き分を保存します。 |
+
+<a id="table-hai-iam-admin-state"></a>
+
+### `hai_iam_admin_state`
+
+初期化時に主キー `id = 1` の行を作成します。必須の文字列 `generation` は管理操作ごとに更新し、コミット前に権限とともに再確認します。NULL 可の文字列 `initial_user_id` は空のデータベースで最初のアカウントと一緒に保存します。アカウント、ロールと同じ時点で復元し、手動で初期化しないでください。
 
 <a id="table-hai-iam-users"></a>
 

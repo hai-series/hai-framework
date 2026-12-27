@@ -8,6 +8,8 @@
 
 IAM は Node.js サーバーで認証し、セッションを発行して現在の権限を取得します。アプリケーションは認証済みの主体について、操作の権限と対象リソースへのアクセスを確認します。
 
+空のデータベースでは `iam.user.bootstrapAdministrator` で初期管理者を登録します。`iam.user.runAdminMutation` はコミット前に権限、世代、任意のリースを確認します。休眠判定には DB の UTC 時刻を使います。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

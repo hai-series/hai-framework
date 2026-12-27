@@ -26,6 +26,8 @@ Initialize the authorization cache revision in shared Redis before the first pro
 
 ## Features
 
+Initialize an empty database with `iam.user.bootstrapAdministrator`. Use `iam.user.runAdminMutation` to check the grant, generation and optional lease before a protected transaction commits. Inactivity uses UTC database time.
+
 For Core configuration updates, pass the validated settings to `iam.init` and preserve the `externalProviders` object reference.
 
 | Task                                           | Entry point                                      | Guide                                                            |

@@ -8,6 +8,8 @@
 
 IAM 在 Node.js 服务端验证身份、签发会话并读取当前授权。应用以认证结果为依据核对操作权限和资源归属。
 
+空库用 `iam.user.bootstrapAdministrator` 登记初始管理员。多节点管理写入通过 `iam.user.runAdminMutation` 核验授权、代次与可选租约，失效时回滚当前事务。休眠扫描按数据库 UTC 时间计算。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

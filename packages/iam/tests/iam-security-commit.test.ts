@@ -5,6 +5,7 @@ import { cache } from '@h-ai/cache'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, expect, it, vi } from 'vitest'
 import { HaiIamError } from '../src/index.js'
+import { createDbUserRepository } from '../src/user/iam-user-repository-user.js'
 import { defineIamSuite, initIam, sqliteMemoryEnv, TEST_PASSWORD } from './helpers/iam-test-suite.js'
 
 function deferred() {
@@ -186,15 +187,13 @@ defineIamSuite('security commits sqlite+memory', sqliteMemoryEnv(), () => {
     await iam.user.requestPasswordReset('password-takeover')
     const paused = deferred()
     const resume = deferred()
-    const original = reldb.sql.execute.bind(reldb.sql)
-    let first = true
-    vi.spyOn(reldb.sql, 'execute').mockImplementation(async (...args) => {
-      if (args[0].startsWith('UPDATE hai_iam_users SET password_hash') && first) {
-        first = false
-        paused.release()
-        await resume.promise
-      }
-      return original(...args)
+    // 写入已在事务内执行。在读取旧凭据后、打开写事务前暂停，避免占住 SQLite 写锁。
+    const users = await createDbUserRepository()
+    const write = users.setPassword.bind(users)
+    vi.spyOn(users, 'setPassword').mockImplementationOnce(async (...args) => {
+      paused.release()
+      await resume.promise
+      return write(...args)
     })
     const delayed = iam.user.adminResetPassword(userId, 'OldPassword234')
     await paused.promise

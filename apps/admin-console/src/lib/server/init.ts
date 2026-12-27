@@ -44,7 +44,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { audit, AuditInitConfigSchema } from '@h-ai/audit'
 import { cache, CacheConfigSchema } from '@h-ai/cache'
-import { core, HaiCommonError } from '@h-ai/core'
+import { core } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { feedback, FeedbackConfigSchema } from '@h-ai/feedback'
 import { iam, IamConfigSchema } from '@h-ai/iam'
@@ -222,20 +222,11 @@ async function ensureDefaultAdmin(): Promise<HaiResult<void>> {
     return core.ok(undefined)
   }
 
-  const role = await iam.authz.getRoleByCode('admin')
-  if (!role.success)
-    return role
-  if (!role.data)
-    return core.err(HaiCommonError.INTERNAL_ERROR)
-  const created = await iam.user.createUser({
-    username: 'admin',
-    email: 'admin@localhost',
-    password,
-  }, {
-    roleIds: [role.data.id],
-  })
+  const created = await iam.user.bootstrapAdministrator({ email: 'admin@localhost', password })
   if (!created.success)
     return created
+  if (!created.data)
+    return core.ok(undefined)
 
   const credentialLogContext = {
     username: 'admin',

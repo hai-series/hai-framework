@@ -6,6 +6,8 @@
 
 Take the order reader `user-42`. Their account row determines whether they can sign in, and their role assignments determine whether they can read orders. After sign-in, IAM writes a session to the shared cache. Changing a password, rebinding contact details, or changing account state advances the credential version, so the old session can no longer authenticate. The examples share one fictional account, role, and permission. Stored records are excerpts with secrets redacted.
 
+Row 1 of `hai_iam_admin_state` stores the write `generation` and `initial_user_id`. Bootstrap commits the marker with the account. Deleting the user does not reset it. Normalize legacy timestamps to UTC before enabling inactivity scans.
+
 ## Database
 
 [RelDB](reldb.en.md) is authoritative for accounts and authorization. Use IAM user and authorization operations for writes so IAM maintains associations and invalidates affected cached reads. The tables use RelDB logical types. A dash in the SQL default column means there is no explicit default. A nullable column is `NULL` when neither the application nor the database supplies a value.
@@ -14,6 +16,7 @@ IAM prepares seven tables at initialization and another when API keys are enable
 
 | Table | Purpose |
 | --- | --- |
+| [`hai_iam_admin_state`](#table-hai-iam-admin-state) | Record bootstrap identity and the current admin generation. |
 | [`hai_iam_users`](#table-hai-iam-users) | Store account details, status, credential hashes and login protection state. |
 | [`hai_iam_roles`](#table-hai-iam-roles) | Define roles that can be assigned to accounts. |
 | [`hai_iam_permissions`](#table-hai-iam-permissions) | Define individual permissions the application checks. |
@@ -22,6 +25,12 @@ IAM prepares seven tables at initialization and another when API keys are enable
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | Look up a programmatic credential's owner, hash and scopes. |
 | [`hai_iam_external_identities`](#table-hai-iam-external-identities) | Link a stable LDAP or OAuth2 identity to a local account. |
 | [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | Store standalone provider settings or overrides for file settings. |
+
+<a id="table-hai-iam-admin-state"></a>
+
+### `hai_iam_admin_state`
+
+Initialization seeds the row with primary key `id = 1`. Each administrative operation replaces the required text field `generation` and rechecks it with authorization before commit. The nullable text field `initial_user_id` is written with the first account in an empty database. Restore this row together with accounts and roles. Never reset the marker by hand.
 
 <a id="table-hai-iam-users"></a>
 

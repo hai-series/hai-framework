@@ -8,6 +8,8 @@
 
 IAM authenticates users, issues sessions and reads current grants on a Node.js server. The application uses the verified identity to authorize the operation and access to the target resource.
 
+Initialize an empty database with `iam.user.bootstrapAdministrator`. Use `iam.user.runAdminMutation` to check the grant, generation and optional lease before a protected transaction commits. Inactivity uses UTC database time.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

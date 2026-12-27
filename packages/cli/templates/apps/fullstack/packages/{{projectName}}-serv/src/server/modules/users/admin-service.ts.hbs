@@ -29,7 +29,7 @@ let adminMutationActive = false
 
 /** 管理写操作串行化，锁内重新鉴权，防止两个管理员同时互相删除或降级。 */
 export async function withAdminMutation<T>(context: ServContext, operation: string, work: () => Promise<HaiResult<T>>): Promise<HaiResult<T>> {
-  // mini 的管理写入仅支持单写实例；进程内保护无租期，慢请求不会在 TTL 到期后被并发穿透。
+  // 进程内快速拒绝重入。Redis 仅用于减少并发，最终授权与写入代次由数据库裁决。
   if (adminMutationActive)
     return core.err(HaiCommonError.CONFLICT, serverM('busy', { locale: context.locale }))
   adminMutationActive = true
@@ -82,7 +82,15 @@ export async function withAdminMutation<T>(context: ServContext, operation: stri
     const sensitive = await iam.auth.checkSensitiveOperation(context.accessToken ?? '', operation, context.request.headers.get('x-hai-reauthentication') ?? undefined)
     if (!sensitive.success)
       return sensitive
-    return await work()
+    const permission = operation.startsWith('iam.roles.') || operation === 'iam.permissions.sensitiveOperations'
+      ? policyPermission
+      : 'app.users.manage'
+    return await iam.user.runAdminMutation(actor.data.id, permission, work, async () => {
+      if (leaseLost)
+        return false
+      const verified = await cache.lock.extend(key, 300, owner)
+      return verified.success && verified.data && !leaseLost
+    })
   }
   finally {
     if (renewalTimer)

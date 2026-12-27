@@ -26,6 +26,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 功能说明
 
+空库用 `iam.user.bootstrapAdministrator` 登记初始管理员。多节点管理写入通过 `iam.user.runAdminMutation` 核验授权、代次与可选租约，失效时回滚当前事务。休眠扫描按数据库 UTC 时间计算。
+
 使用 Core 的配置热更新时，向 `iam.init` 传递已校验的配置，并保留 `externalProviders` 对象引用。
 
 | 任务                   | 调用入口                                         | 专节                                                         |

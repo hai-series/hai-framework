@@ -26,8 +26,8 @@ import type {
 import { core } from '@h-ai/core'
 import { crypto, HaiCryptoError } from '@h-ai/crypto'
 import { HaiReldbError, reldb } from '@h-ai/reldb'
-
 import { verifyIamCaptcha } from '../authn/iam-authn-captcha.js'
+
 import { EXTERNAL_IDENTITY_TABLE } from '../authn/iam-authn-external-repository.js'
 import { checkAccountLock, mapPasswordWorkError, recordLoginFailure, rejectMissingPasswordCredentials, resetLoginFailures } from '../authn/iam-authn-utils.js'
 import { buildAgreementDisplay } from '../iam-agreement.js'
@@ -35,6 +35,7 @@ import { AgreementConfigSchema, PasswordResetConfigSchema, RegisterConfigSchema,
 import { iamM } from '../iam-i18n.js'
 import { HaiIamError } from '../iam-types.js'
 import { generateToken } from '../session/iam-session-utils.js'
+import { bootstrapComplete, recordBootstrap, reserveBootstrap, runAdminMutation } from './iam-user-administration.js'
 import { createDbUserRepository, lockIamUser, updateIamUserProfile } from './iam-user-repository-user.js'
 import { isUserActive, toUser, validateAccountPolicy } from './iam-user-utils.js'
 
@@ -275,7 +276,7 @@ async function validatePasswordReplacement(ctx: UserFnContext, user: StoredUser,
 /**
  * 构建用户注册相关操作
  */
-function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'register' | 'createUser' | 'validatePassword'> {
+function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'register' | 'createUser' | 'bootstrapAdministrator' | 'runAdminMutation' | 'validatePassword'> {
   const { userRepository, authzFunctions, config, registerConfig, agreementConfig } = ctx
   const { validatePassword, hashPassword } = ctx
 
@@ -315,7 +316,7 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
     return core.ok(undefined)
   }
 
-  async function createUser(options: RegisterOptions, managed: boolean, roleIds?: string[]): Promise<HaiResult<RegisterResult>> {
+  async function createUser(options: RegisterOptions, managed: boolean, roleIds?: string[], bootstrap = false): Promise<HaiResult<RegisterResult>> {
     // 校验前置条件
     const preResult = await validateRegisterPreconditions(options)
     if (!preResult.success)
@@ -337,6 +338,11 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
     }
 
     const committed = await reldb.tx.wrapResult(async (tx) => {
+      if (bootstrap) {
+        const reserved = await reserveBootstrap(tx)
+        if (!reserved.success)
+          return reserved
+      }
       const created = await userRepository.create({
         username: options.username,
         email: options.email,
@@ -372,6 +378,11 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
           return assigned
       }
 
+      if (bootstrap) {
+        const recorded = await recordBootstrap(tx, user.data.id)
+        if (!recorded.success)
+          return recorded
+      }
       return core.ok(user.data)
     })
     if (!committed.success) {
@@ -388,6 +399,22 @@ function buildRegistrationOps(ctx: UserFnContext): Pick<UserOperations, 'registe
   }
 
   return {
+    runAdminMutation,
+    async bootstrapAdministrator(options) {
+      const role = await authzFunctions.getRoleByCode('admin')
+      if (!role.success)
+        return role
+      if (!role.data)
+        return core.err(HaiIamError.ROLE_NOT_FOUND, iamM('iam_roleNotExist'))
+      if (await bootstrapComplete())
+        return core.ok(false)
+      const result = await createUser({ ...options, username: 'admin' }, true, [role.data.id], true)
+      if (result.success)
+        return core.ok(true)
+      if ((result.error.code === HaiIamError.USER_ALREADY_EXISTS.code || result.error.code === HaiIamError.CONFLICT.code) && await bootstrapComplete())
+        return core.ok(false)
+      return result
+    },
     createUser: (options, management) => createUser(options, true, management?.roleIds),
     async register(options) {
       const captcha = await verifyIamCaptcha(ctx.config.captcha, 'register', options.captcha)
@@ -1127,7 +1154,7 @@ function buildUserFunctions(deps: UserBuilderDeps): UserOperations {
       const days = deps.config.accounts?.dormantAfterDays ?? 0
       if (days === 0)
         return core.ok(0)
-      return deps.userRepository.suspendInactive(new Date(Date.now() - days * 86400_000))
+      return deps.userRepository.suspendInactive(days)
     },
   }
 }

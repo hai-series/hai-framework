@@ -33,6 +33,17 @@ async function main() {
       if (!result.success)
         throw new Error(`Worker ${stage} initialization failed (${result.error.code})`)
     }
+    if (input.operation === 'bootstrap' || input.operation === 'scan' || input.operation === 'disable') {
+      const result = input.operation === 'bootstrap'
+        ? await iam.user.bootstrapAdministrator({ password: input.password })
+        : input.operation === 'scan'
+          ? await iam.user.scanInactiveAccounts()
+          : await iam.user.runAdminMutation(input.actor, input.permission, () => iam.user.updateUserWithRoles(input.target, {
+              profile: { accountStatus: 'dormant' },
+            }))
+      process.stdout.write(JSON.stringify({ success: result.success, code: result.error?.code }))
+      return
+    }
     const result = input.operation === 'password'
       ? await iam.auth.login(input.credentials)
       : input.operation === 'otp'

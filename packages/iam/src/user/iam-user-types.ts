@@ -279,6 +279,10 @@ export interface UpdateCurrentUserInput {
  * ```
  */
 export interface UserOperations {
+  /** 仅在空库引导系统管理员，返回是否由本次创建。 */
+  bootstrapAdministrator: (options: { password: string, displayName?: string, email?: string }) => Promise<HaiResult<boolean>>
+  /** 限定管理写入代次，要求操作者保有 admin 角色和指定的显式授权。可选的租约核验在登记、写前与提交前执行。 */
+  runAdminMutation: <T>(actor: string, permission: string, work: () => Promise<HaiResult<T>>, confirmLease?: () => Promise<boolean>) => Promise<HaiResult<T>>
   /**
    * 创建独立随机初始凭据并发送短期单次邀请；不返回或通知原始初始密码。
    * initialCredentials.enabled、passwordReset 与通知通道必须就绪；接收人使用现有重置页面设密。

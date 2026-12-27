@@ -36,12 +36,7 @@ async function bootstrapRunnerAdministrator() {
   const users = value(await iam.user.listUsers({ page: 1, pageSize: 1 }))
   if (users.total)
     return
-  const role = value(await iam.authz.getRoleByCode('admin'))
-  if (!role)
-    throw new Error('IAM administrator role is unavailable')
-  value(await iam.user.createUser({ username: 'admin', password: process.env.HAI_ADMIN_DEFAULT_PASSWORD }, {
-    roleIds: [role.id],
-  }))
+  value(await iam.user.bootstrapAdministrator({ password: process.env.HAI_ADMIN_DEFAULT_PASSWORD }))
 }
 
 export const runtime = core.module.createRuntime([

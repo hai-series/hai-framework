@@ -111,7 +111,7 @@ vi.mock('@h-ai/iam', () => ({
       })),
     },
     user: {
-      createUser: vi.fn(),
+      bootstrapAdministrator: vi.fn(),
       listUsers: vi.fn(async () => ({
         success: true,
         data: { total: 1 },
@@ -215,10 +215,11 @@ it('反馈授权失败不启动反馈服务，业务仍可就绪', async () => {
   }
 })
 
-it('初始角色与用户必须一起提交，创建失败不能报告就绪', async () => {
+it('调用原子管理员引导，创建失败不能报告就绪', async () => {
   const { iam } = await import('@h-ai/iam')
   const { initApp, isAppInitialized } = await import('../src/lib/server/init.js')
-  vi.stubEnv('HAI_ADMIN_DEFAULT_PASSWORD', randomUUID())
+  const password = randomUUID()
+  vi.stubEnv('HAI_ADMIN_DEFAULT_PASSWORD', password)
   try {
     vi.mocked(iam.user.listUsers).mockResolvedValueOnce({
       success: true,
@@ -229,15 +230,13 @@ it('初始角色与用户必须一起提交，创建失败不能报告就绪', a
         items: [],
       },
     })
-    vi.mocked(iam.user.createUser).mockResolvedValueOnce({
+    vi.mocked(iam.user.bootstrapAdministrator).mockResolvedValueOnce({
       success: false,
       error: { code: 'test:role', message: 'Failed' },
     })
     await expect(initApp()).rejects.toThrow()
     expect(isAppInitialized()).toBe(false)
-    expect(iam.user.createUser).toHaveBeenCalledWith(expect.objectContaining({ username: 'admin' }), {
-      roleIds: ['system-role'],
-    })
+    expect(iam.user.bootstrapAdministrator).toHaveBeenCalledWith({ email: 'admin@localhost', password })
   }
   finally {
     vi.unstubAllEnvs()

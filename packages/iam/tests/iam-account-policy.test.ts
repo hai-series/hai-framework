@@ -12,6 +12,19 @@ function tests() {
     vi.useRealTimers()
   })
 
+  it('引导不能接管同名普通账号或替换其登录密码', async () => {
+    const iam = await initIam()
+    const password = `P-${crypto.randomUUID()}-9a`
+    const existing = await iam.user.register({ username: 'admin', password })
+    if (!existing.success)
+      throw new Error(existing.error.code)
+    const roles = await iam.authz.getUserRoles(existing.data.user.id)
+    expect(roles.success && roles.data.every(role => role.code !== 'admin')).toBe(true)
+    expect((await iam.user.bootstrapAdministrator({ password: `P-${crypto.randomUUID()}-9a` })).success).toBe(false)
+    expect(await iam.authz.getUserRoles(existing.data.user.id)).toEqual(roles)
+    expect((await iam.auth.login({ identifier: 'admin', password })).success).toBe(true)
+  })
+
   it('默认长期账号激活，临时账号必须有有效的到期时间', async () => {
     const iam = await initIam()
     const permanent = await iam.user.createUser({ username: `permanent-${crypto.randomUUID()}`, password: TEST_PASSWORD })
@@ -261,6 +274,20 @@ function tests() {
     await initIam({
       accounts: { dormantAfterDays: 90, scanIntervalSeconds: 3600 },
     })
+    // 节点快 91 天不应误休眠。将持久化记录本身移到阈值之前后才能休眠。
+    expect((await iam.user.scanInactiveAccounts()).success).toBe(true)
+    expect(await iam.user.getUser(login.data.user.id)).toMatchObject({
+      success: true,
+      data: { accountStatus: 'active' },
+    })
+    vi.useRealTimers()
+    const old = Date.now() - 91 * 86400_000
+    expect((await reldb.sql.execute('UPDATE hai_iam_users SET last_login_at = ? WHERE id = ?', [
+      reldb.config?.type === 'sqlite'
+        ? old
+        : new Date(old),
+      login.data.user.id,
+    ])).success).toBe(true)
     const scanned = await iam.user.scanInactiveAccounts()
     expect(scanned.success && scanned.data).toBeGreaterThanOrEqual(1)
     expect(await iam.user.getUser(login.data.user.id)).toMatchObject({
@@ -355,7 +382,7 @@ function tests() {
     const login = await iam.auth.registerAndLogin({ username, password: TEST_PASSWORD })
     if (!login.success)
       throw new Error(login.error.message)
-    const past = new Date(Date.now() - 89 * 86400_000)
+    const past = new Date(Date.now() - 91 * 86400_000)
     expect((await reldb.sql.execute('UPDATE hai_iam_users SET last_login_at = ? WHERE id = ?', [
       reldb.config?.type === 'sqlite'
         ? past.getTime()
@@ -386,6 +413,13 @@ function tests() {
     const created = await iam.user.register({ username: `automatic-${crypto.randomUUID()}`, password: TEST_PASSWORD })
     if (!created.success)
       throw new Error(created.error.message)
+    const original = now - 91 * 86400_000
+    expect((await reldb.sql.execute('UPDATE hai_iam_users SET created_at = ? WHERE id = ?', [
+      reldb.config?.type === 'sqlite'
+        ? original
+        : new Date(original),
+      created.data.user.id,
+    ])).success).toBe(true)
     const scan = vi.spyOn(iam.user, 'scanInactiveAccounts')
     vi.setSystemTime(now)
     await vi.advanceTimersByTimeAsync(60_000)

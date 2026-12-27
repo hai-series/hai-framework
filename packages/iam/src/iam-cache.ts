@@ -10,6 +10,7 @@ import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { iamM } from './iam-i18n.js'
 import { HaiIamError } from './iam-types.js'
+import { checkAdminAuthority } from './user/iam-user-administration.js'
 
 /**
  * 缓存读取代际与尚未确认完成的写入数。
@@ -227,11 +228,25 @@ export function protectIamTransaction(tx: DmlWithTxOperations): Promise<HaiResul
   if (existing)
     return existing
   const id = randomUUID()
-  const pending = changeWriter(id, Date.now()).catch(() => failure())
+  const pending = checkAdminAuthority(tx).then(result => result.success
+    ? changeWriter(id, Date.now())
+    : result).catch(() => failure())
+  const cancel = tx.rollback.bind(tx)
   for (const action of ['commit', 'rollback'] as const) {
     const complete = tx[action].bind(tx)
     tx[action] = async () => {
       const registration = await pending
+      if (action === 'commit') {
+        const verified = registration.success
+          ? await checkAdminAuthority(tx).catch(() => failure())
+          : registration
+        if (!verified.success) {
+          const rolledBack = await cancel()
+          if (rolledBack.success && registration.success)
+            await finish(id)
+          return rolledBack.success ? verified : rolledBack
+        }
+      }
       const result = await complete()
       if (registration.success && result.success)
         await finish(id)

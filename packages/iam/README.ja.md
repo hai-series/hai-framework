@@ -26,6 +26,8 @@ pnpm add --allow-build=better-sqlite3 @h-ai/core @h-ai/reldb @h-ai/cache @h-ai/i
 
 ## 機能
 
+空のデータベースでは `iam.user.bootstrapAdministrator` で初期管理者を登録します。`iam.user.runAdminMutation` はコミット前に権限、世代、任意のリースを確認します。休眠判定には DB の UTC 時刻を使います。
+
 Core の設定更新を利用する場合は検証済みの設定を `iam.init` に渡し、`externalProviders` の参照を保持してください。
 
 | 操作                               | 入口                                             | 詳細                                                              |

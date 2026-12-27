@@ -627,7 +627,7 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
     expect((await call('/admin/users/update', { id: user.id, displayName: 'Unlocked' }, adminToken)).success).toBe(true)
   })
 
-  it('keeps single-writer protection after an expired lease and resumes after a slow mutation', async () => {
+  it('rejects a paused writer after lease expiry and permits a new owner', async () => {
     const other = await call<AdminUser>('/admin/users/create', { username: 'lease-admin', password: TEST_PASSWORD, role: 'admin' }, adminToken)
     expect(other.success).toBe(true)
     if (!other.success)
@@ -659,7 +659,11 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
       if (!conflicting.success)
         expect(conflicting.error.httpStatus).toBe(409)
       resume()
-      expect((await first).success).toBe(true)
+      expect((await first).success).toBe(false)
+      expect(await iam.user.getUser(other.data.id)).toMatchObject({
+        success: true,
+        data: { accountStatus: 'active' },
+      })
       const admin = await iam.user.getUser(adminId)
       expect(admin.success).toBe(true)
       if (admin.success)

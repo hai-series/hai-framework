@@ -8,6 +8,8 @@
 
 以订单查看员 `user-42` 为例，账号行决定该用户能否登录，角色关联决定其能否读取订单。登录成功后，IAM 在共享缓存写入会话。改密、联系方式换绑或账号状态变化会推进凭据代际，旧会话随后无法继续认证。下文使用同一组虚构账号、角色和权限。表和缓存示例是记录节选，秘密均已脱敏。
 
+`hai_iam_admin_state` 的 `id=1` 行记录管理写入代次 `generation` 和初始管理员 `initial_user_id`。该标记与首次创建同事务提交，删除用户不会重置。账号创建和活动时间统一按数据库 UTC 写入和比较，迁移历史无时区列前需核对原时区。
+
 <a id="database"></a>
 
 ## 数据库
@@ -18,6 +20,7 @@ IAM 初始化时准备七张表。启用 API Key 后另建一张表。
 
 | 表名 | 用途 |
 | --- | --- |
+| [`hai_iam_admin_state`](#table-hai-iam-admin-state) | 登记首次管理员身份和管理操作代次。 |
 | [`hai_iam_users`](#table-hai-iam-users) | 保存账号资料、状态、凭据摘要和登录保护信息。 |
 | [`hai_iam_roles`](#table-hai-iam-roles) | 登记可分配给账号的角色。 |
 | [`hai_iam_permissions`](#table-hai-iam-permissions) | 登记应用要检查的具体权限。 |
@@ -26,6 +29,12 @@ IAM 初始化时准备七张表。启用 API Key 后另建一张表。
 | [`hai_iam_api_keys`](#table-hai-iam-api-keys) | 查程序凭据的归属、摘要和可用范围。 |
 | [`hai_iam_external_identities`](#table-hai-iam-external-identities) | 将 LDAP 或 OAuth2 的稳定身份关联到本地账号。 |
 | [`hai_iam_auth_providers`](#table-hai-iam-auth-providers) | 保存外部认证提供方的独立配置或对文件配置的覆盖。 |
+
+<a id="table-hai-iam-admin-state"></a>
+
+### `hai_iam_admin_state`
+
+初始化保留一个主键 `id = 1` 的事务协调行。`generation` 为非空文本，每次管理操作开始时换代，事务提交前重新核对代次与授权。`initial_user_id` 为可空文本，在空库引导成功时和新账号一起写入。备份和恢复须与账号及角色保持一致，禁止手工清空标记。
 
 <a id="table-hai-iam-users"></a>
 

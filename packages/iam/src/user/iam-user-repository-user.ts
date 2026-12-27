@@ -11,9 +11,10 @@ import type { StoredUser, User } from './iam-user-types.js'
 import { core } from '@h-ai/core'
 import { BaseReldbCrudRepository, reldb } from '@h-ai/reldb'
 import { clearLoginFailures } from '../authn/iam-authn-lockout.js'
-import { guardIamMutation, guardIamStatement } from '../iam-cache.js'
+import { guardIamMutation, guardIamStatement, protectIamTransaction } from '../iam-cache.js'
 import { iamM } from '../iam-i18n.js'
 import { HaiIamError } from '../iam-types.js'
+import { prepareAdminState } from './iam-user-administration.js'
 import { isUserActive, normalizeIamContact } from './iam-user-utils.js'
 
 // ─── 用户存储接口 ───
@@ -37,7 +38,7 @@ export interface UserRepository extends ReldbCrudRepository<StoredUser> {
   /** 成功鉴别后记录登录时间；不修改角色或其他用户资料。 */
   recordSuccessfulLogin: (userId: string) => Promise<HaiResult<void>>
   /** 按最后成功登录/创建时间原子休眠并推进凭据代际。 */
-  suspendInactive: (cutoff: Date) => Promise<HaiResult<number>>
+  suspendInactive: (days: number) => Promise<HaiResult<number>>
   /** 按读取到的凭据代际改密并撤销重置令牌；旧版本不能覆盖较新密码。 */
   setPassword: (input: { userId: string, expectedVersion: string, passwordHash: string, mustChangePassword?: boolean }, tx?: DmlWithTxOperations) => Promise<HaiResult<boolean>>
   /** 按用户快照发布新重置令牌；不使用 Redis/数据库之间的伪事务。 */
@@ -409,15 +410,37 @@ export async function createDbUserRepository(): Promise<UserRepository> {
   const ready = await repo.ready()
   if (!ready.success)
     throw ready.error
-  repo.create = guardIamMutation(repo.create.bind(repo), 1)
+  const state = await prepareAdminState()
+  if (!state.success)
+    throw state.error
+  const create = repo.create.bind(repo)
+  repo.create = guardIamMutation(async (data, tx) => {
+    if (!tx)
+      return core.err(HaiIamError.REPOSITORY_ERROR, iamM('iam_securityStateFailed'))
+    const id = data.id ?? crypto.randomUUID()
+    const created = await create({ ...data, id }, tx)
+    if (!created.success)
+      return created
+    // 首次登录前也使用权威时钟，不能由创建节点的本地时区决定休眠。
+    const stamp = await tx.execute(`UPDATE ${TABLE_NAME} SET created_at = ${activityTime()} WHERE id = ?`, [id])
+    return stamp.success ? created : stamp
+  }, 1)
   repo.updateById = guardIamMutation(repo.updateById.bind(repo), 2)
   repo.deleteById = guardIamMutation(repo.deleteById.bind(repo), 1)
-  repo.suspendInactive = guardIamStatement(repo.suspendInactive.bind(repo))
-  repo.setPassword = guardIamStatement(repo.setPassword.bind(repo))
+  repo.setPassword = guardIamMutation(repo.setPassword.bind(repo), 1)
   repo.commitPasswordReset = guardIamStatement(repo.commitPasswordReset.bind(repo))
   userRepoInstance = repo
   userRepoSqlOps = reldb.sql
   return repo
+}
+
+// 无时区列按 UTC 写入；预算由数据库按实际执行时间计算。
+function activityTime(days = 0): string {
+  if (reldb.config?.type === 'postgresql')
+    return `(clock_timestamp() AT TIME ZONE 'UTC')${days ? ' - ? * interval \'1 day\'' : ''}`
+  if (reldb.config?.type === 'mysql')
+    return days ? 'DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? DAY)' : 'UTC_TIMESTAMP()'
+  return `CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)${days ? ' - ? * 86400000' : ''}`
 }
 
 /**
@@ -447,33 +470,50 @@ class DbUserRepository extends BaseReldbCrudRepository<StoredUser> implements Us
   }
 
   async recordSuccessfulLogin(userId: string): Promise<HaiResult<void>> {
-    const result = await reldb.sql.execute(`UPDATE ${TABLE_NAME} SET last_login_at = ? WHERE id = ?`, [
-      reldb.config?.type === 'sqlite'
-        ? Date.now()
-        : new Date(),
-      userId,
-    ])
+    const result = await reldb.sql.execute(`UPDATE ${TABLE_NAME} SET last_login_at = ${activityTime()} WHERE id = ?`, [userId])
     return result.success
       ? core.ok(undefined)
       : this.buildQueryError(result.error, result.error)
   }
 
-  async suspendInactive(cutoff: Date): Promise<HaiResult<number>> {
-    const result = await reldb.sql.execute(
-      `UPDATE ${TABLE_NAME} SET account_status = ?, credential_version = ?, reset_version = ?, reset_hash = NULL, reset_expires_at = NULL WHERE account_status = ? AND COALESCE(last_login_at, created_at) <= ?`,
-      [
-        'dormant',
-        crypto.randomUUID(),
-        crypto.randomUUID(),
-        'active',
-        reldb.config?.type === 'sqlite'
-          ? cutoff.getTime()
-          : cutoff,
-      ],
-    )
-    return result.success
-      ? core.ok(result.data.changes)
-      : this.buildQueryError(result.error, result.error)
+  async suspendInactive(days: number): Promise<HaiResult<number>> {
+    const condition = `account_status = 'active' AND COALESCE(last_login_at, created_at) <= ${activityTime(days)}`
+    const lock = reldb.config?.type === 'sqlite'
+      ? ''
+      : ' FOR UPDATE SKIP LOCKED'
+    let total = 0
+    // 按主键分批锁定，不同扫描进程跳过正在处理的行，提交时再次判断登录与状态。
+    for (;;) {
+      const batch = await reldb.tx.wrapResult(async (tx) => {
+        const found = await tx.query<{ id: string }>(`SELECT id FROM ${TABLE_NAME} WHERE ${condition} ORDER BY id LIMIT 200${lock}`, [days])
+        if (!found.success || !found.data.length) {
+          return found.success
+            ? core.ok(0)
+            : found
+        }
+        const guard = await protectIamTransaction(tx)
+        if (!guard.success)
+          return guard
+        const ids = found.data.map(row => row.id)
+        const result = await tx.execute(
+          `UPDATE ${TABLE_NAME} SET account_status = 'dormant', credential_version = ?, reset_version = ?, reset_hash = NULL, reset_expires_at = NULL WHERE ${condition} AND id IN (${ids.map(() => '?').join(',')})`,
+          [
+            crypto.randomUUID(),
+            crypto.randomUUID(),
+            days,
+            ...ids,
+          ],
+        )
+        return result.success
+          ? core.ok(result.data.changes)
+          : result
+      })
+      if (!batch.success)
+        return batch
+      total += batch.data
+      if (batch.data < 200)
+        return core.ok(total)
+    }
   }
 
   /** 改密推进凭据代际；会话存储清理失败也不能让旧凭据恢复授权。 */
