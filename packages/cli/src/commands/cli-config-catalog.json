@@ -3019,7 +3019,7 @@
     "name": "HAI_CACHE_MAXRETRIES",
     "module": "cache",
     "path": "cache.maxRetries",
-    "description": "最大重试次数；默认 3",
+    "description": "单请求重试预算与 Cluster 初连重试上限，默认 3",
     "value": "3",
     "constraint": "整数；>= 0；<= 9007199254740991"
   },
@@ -3051,7 +3051,7 @@
     "name": "HAI_CACHE_RETRYDELAY",
     "module": "cache",
     "path": "cache.retryDelay",
-    "description": "重试间隔基数（毫秒）；实际间隔 = retryDelay × 重试次数；默认 50",
+    "description": "后台重连退避基数，最少 50 毫秒，带抖动且上限 5 秒",
     "value": "50",
     "constraint": "整数；>= 0；<= 9007199254740991"
   },
@@ -3412,7 +3412,7 @@
     "module": "db",
     "path": "db.pool",
     "description": "连接池配置：PostgreSQL支持min/idleTimeout；MySQL仅max/acquireTimeout/queueLimit，拒绝其他字段",
-    "value": "",
+    "value": "{}",
     "constraint": "JSON 对象；整体覆盖时替换该节点"
   },
   {
@@ -3430,6 +3430,14 @@
     "description": "PostgreSQL 空闲连接超时，毫秒（默认 30000；0 禁用）",
     "value": "30000",
     "constraint": "整数；>= 0；<= 9007199254740991"
+  },
+  {
+    "name": "HAI_DB_POOL_LOCKTIMEOUT",
+    "module": "db",
+    "path": "db.pool.lockTimeout",
+    "description": "PostgreSQL 等待数据库锁的超时，单位毫秒。",
+    "value": "10000",
+    "constraint": "整数；>= 1；<= 2147483647"
   },
   {
     "name": "HAI_DB_POOL_MAX",
@@ -3453,7 +3461,15 @@
     "path": "db.pool.queueLimit",
     "description": "MySQL 等待队列最大请求数（默认 1000；正整数，不支持无限队列）",
     "value": "1000",
-    "constraint": "整数；>= 1；<= 9007199254740991"
+    "constraint": "整数；<= 9007199254740991；> 0；>= 1"
+  },
+  {
+    "name": "HAI_DB_POOL_STATEMENTTIMEOUT",
+    "module": "db",
+    "path": "db.pool.statementTimeout",
+    "description": "PostgreSQL 单条语句执行超时，单位毫秒。",
+    "value": "60000",
+    "constraint": "整数；>= 1；<= 2147483647"
   },
   {
     "name": "HAI_DB_PORT",
@@ -6246,6 +6262,14 @@
     "description": "可靠队列重试策略；每条消息入队时持久保存。",
     "value": "{}",
     "constraint": "JSON 对象；整体覆盖时替换该节点"
+  },
+  {
+    "name": "HAI_REACH_QUEUE_CONCURRENCY",
+    "module": "reach",
+    "path": "reach.queue.concurrency",
+    "description": "单节点最多同时投递的延迟消息数，网络库默认 4，SQLite 默认 1。",
+    "value": "",
+    "constraint": "整数；>= 1；<= 32"
   },
   {
     "name": "HAI_REACH_QUEUE_MAXATTEMPTS",

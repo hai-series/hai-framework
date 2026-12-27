@@ -12,3 +12,7 @@
 多业务服务端以 src/server 为根。以订单为例，procedures 注册并校验接口，modules/orders/order-service.ts 落实权限和业务规则，复杂数据访问拆到同目录 order-repository.ts。其他领域调用公开服务，不能跨领域访问 repository。common 放跨领域错误与纯工具，infrastructure 管理资源启动、关闭和回滚。简单功能保留一个文件即可。语言资源见 [i18n](i18n.md)。
 
 复查从路由跟到契约、procedure、服务和存储，记录本次触及的层与直接消费者。检查服务不引用组件、公共层不依赖具体业务、contract 不反向导入服务或客户端实现。
+
+### 多机接流
+
+使用具有独立实例 ID 的至少两个实例，数据库、Redis 与对象存储连接到具备切换能力的外部服务。Serv 用 `readiness` 探测依赖，遵守传入的取消信号。`/ready` 失败应摘流，`/health` 用于存活检查。Reach 延迟队列按 `queue.concurrency` 限制每个副本的在途投递数，按最大发布副本数和供应商配额分配预算。执行节点与入口、数据库分机部署，失去所有权的任务先核对外部效果。
