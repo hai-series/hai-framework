@@ -945,6 +945,8 @@ export function createS3Provider(): StorageProvider {
           region: cfg.region,
           endpoint: cfg.endpoint,
           forcePathStyle: cfg.forcePathStyle,
+          // 仅限制单次建连和套接字空闲时间，持续传输不受总时长限制，仍接受调用方提前取消。
+          requestHandler: { connectionTimeout: 5000, socketTimeout: 60_000 },
           // 不强制兼容服务实现 AWS checksum 扩展；校验工具按实际字节独立计算。
           requestChecksumCalculation: 'WHEN_REQUIRED',
           responseChecksumValidation: 'WHEN_REQUIRED',

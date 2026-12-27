@@ -22,6 +22,8 @@ Generated projects define the local directory or the connection settings for S3-
 
 See the [configuration reference](../../docs/usage/configuration/storage.en.md) for configuration entry points, defaults, accepted values and when changes take effect.
 
+Each S3 attempt allows 5 seconds to connect and 60 seconds of socket inactivity. Active transfers and SDK retries can take longer overall. For operations that accept `signal`, pass an `AbortSignal` to cancel sooner. Check the object state before retrying a timed-out write.
+
 ## Features
 
 If prefix deletion fails, `error.ext.deletePrefix` reports completed pages and confirmed deletions.

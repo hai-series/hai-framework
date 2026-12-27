@@ -32,6 +32,22 @@ describe('s3 lifecycle ownership', { concurrent: false }, () => {
     }
   }
 
+  it('普通和禁止自动重放的删除客户端均限制建连与套接字空闲时间', async () => {
+    const send = vi.spyOn(S3Client.prototype, 'send')
+    expect((await storage.init(config())).success).toBe(true)
+    expect((await storage.file.delete('timeout-probe')).success).toBe(true)
+    const clients = new Set(send.mock.contexts)
+    expect(clients.size).toBe(2)
+    for (const client of clients) {
+      if (!(client instanceof S3Client))
+        throw new TypeError('Expected S3 client')
+      expect(client.config.requestHandler.httpHandlerConfigs?.()).toMatchObject({
+        connectionTimeout: 5000,
+        socketTimeout: 60_000,
+      })
+    }
+  })
+
   it.each([false, true])('post-health failures release all clients and actual keepalive sockets, public endpoint=%s', async (publicAccess) => {
     const destroyed = new Set<S3Client>()
     const sockets = new Set<Socket>()

@@ -45,6 +45,8 @@ Local and S3 storage use the same logging settings. Storage logs write operation
 | `operationLog.write` | Boolean | `true` | Log write operations. |
 | `operationLog.maxLength` | Nonnegative integer | `1000` | Character limit for the diagnostic summary. `0` omits the summary. |
 
+Each S3 attempt allows 5 seconds to connect and 60 seconds of socket inactivity. Active transfers and SDK retries can take longer overall. For operations that accept `signal`, pass an `AbortSignal` to cancel sooner. Check the object state before retrying a timed-out write.
+
 ## Configuration examples
 
 ### Store files on the local disk

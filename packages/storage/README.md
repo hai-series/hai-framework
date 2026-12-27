@@ -22,6 +22,8 @@ pnpm add @h-ai/storage
 
 在[模块配置清单](../../docs/usage/configuration/storage.md)中查阅配置入口、默认值、取值限制和生效条件。
 
+S3 每次请求尝试的连接超时为 5 秒，套接字连续空闲 60 秒后超时。持续传输和 SDK 重试可能使总耗时更长。支持 `signal` 的操作可传入 `AbortSignal` 提前取消。写入超时后应先核对对象状态，再决定是否重试。
+
 ## 功能说明
 
 前缀删除失败时，`error.ext.deletePrefix` 记录已完成的页数和已确认的删除数量。
