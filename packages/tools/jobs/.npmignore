@@ -1,0 +1,4 @@
+# npm 进入 jobs 后重新匹配目录。pnpm 使用 package.json 的 files 排除项。
+node_modules/
+__pycache__/
+*.pyc

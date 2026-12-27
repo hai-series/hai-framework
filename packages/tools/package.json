@@ -21,6 +21,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
+    "!jobs/**/*.pyc",
+    "!jobs/**/__pycache__",
+    "!jobs/**/node_modules",
     "dist",
     "jobs"
   ],

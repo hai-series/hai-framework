@@ -2,6 +2,8 @@
 
 `preview_build` 将支持的静态前端项目 ZIP 编译成一个自包含 HTML 文件。比如开发人员上传包含 `index.html`、入口模块和 CSS 的小型页面，应用就能把预览交给已有的隔离网页查看器。 [Dockerfile](Dockerfile)
 
+预览编译器的依赖锁定在 [npm-shrinkwrap.json](npm-shrinkwrap.json)，源码目录和已安装包都可直接运行 `npm ci`。更新依赖后从打包副本复测，避免误用宿主已安装的编译器。
+
 ## 快速开始
 
 在 Linux 的 rootless Podman 环境中，从仓库根目录载入 `build_hai_job` 和 `run_hai_job`。将根目录含 `index.html` 的项目 ZIP 放在仓库根目录，命名为 `site.zip`。也可以用共享示例打包，得到 `$hai_job_work/input/site.zip` 后从 `run_hai_job` 开始。 [共享命令](../README.md#quick-start) · [生成示例项目](../README.md#构建多文件网页预览)

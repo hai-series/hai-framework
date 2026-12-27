@@ -32,6 +32,8 @@ pnpm add @h-ai/tools zod@^4
 
 [全部接口、参数与示例](../../docs/usage/function/tools.md#api-reference)
 
+使用已安装包的 [容器作业](jobs/README.md) 时，从 `jobs/` 构建镜像。`preview_build` 随包提供 `npm-shrinkwrap.json`，镜像内通过 `npm ci` 安装预览编译器。
+
 ## 数据结构
 
 定义和注册器留在当前进程。宿主保存产物字节、版本和业务归属。 [进程内数据与产物](../../docs/usage/data/tools.md)

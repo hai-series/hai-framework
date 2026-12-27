@@ -32,6 +32,8 @@ Pass options when defining tools or creating a registry. Supply authorized file 
 
 [All APIs, parameters and examples](../../docs/usage/function/tools.en.md#api-reference)
 
+Build [container jobs](jobs/README.md) from the installed package’s `jobs/` directory. The `preview_build` image installs its compiler with `npm ci` using the packaged `npm-shrinkwrap.json`.
+
 ## Data Structures
 
 The current process holds tool definitions and registrations. The host stores artifact bytes, versions, and ownership. [In-process data and artifacts](../../docs/usage/data/tools.en.md)

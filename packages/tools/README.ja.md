@@ -32,6 +32,8 @@ pnpm add @h-ai/tools zod@^4
 
 [全 API・引数・利用例](../../docs/usage/function/tools.ja.md#api-reference)
 
+インストール済みパッケージの `jobs/` から[コンテナージョブ](jobs/README.md)をビルドします。`preview_build` イメージは同梱の `npm-shrinkwrap.json` を使い、`npm ci` でコンパイラーをインストールします。
+
 ## データ構造
 
 現在のプロセスが定義と登録情報を保持します。成果物の内容、バージョン、所有者はホストが管理します。 [プロセス内データと成果物](../../docs/usage/data/tools.ja.md)
