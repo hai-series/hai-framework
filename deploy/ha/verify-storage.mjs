@@ -118,6 +118,20 @@ test('S3 未传截止时间的请求在套接字持续空闲后失败，外部�
   const requests = []
   const server = createServer((req, res) => {
     req.resume()
+    if (req.method === 'GET' && req.url.split('?')[0].endsWith('/active.bin')) {
+      // 持续有数据到达，传输总时长超过 60 秒仍应成功。
+      res.setHeader('Content-Length', '4')
+      res.write('a')
+      const chunks = ['b', 'c', 'd']
+      const timer = setInterval(() => {
+        if (chunks.length === 1)
+          res.end(chunks.shift())
+        else
+          res.write(chunks.shift())
+      }, 22000)
+      res.on('close', () => clearInterval(timer))
+      return
+    }
     if (req.method === 'GET') {
       res.setHeader('Content-Type', 'application/xml')
       res.end('<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>')
@@ -150,9 +164,12 @@ test('S3 未传截止时间的请求在套接字持续空闲后失败，外部�
   assert.ok(performance.now() - early < 5000)
   // 单次 DELETE 不自动重试，可直接验证空闲超时而不叠加 SDK 的退避时间。
   const start = performance.now()
+  const active = storage.file.get('active.bin')
   assert.equal((await storage.file.delete('idle.bin')).success, false)
   const elapsed = Math.round(performance.now() - start)
   t.diagnostic(`无调用方截止时间时空闲套接字在 ${elapsed} ms 后关闭`)
   assert.deepEqual(requests, ['PUT', 'DELETE'])
   assert.ok(elapsed >= 59000 && elapsed < 80000)
+  assert.equal(value(await active).toString(), 'abcd')
+  t.diagnostic(`持续传输成功，累计耗时 ${Math.round(performance.now() - start)} ms`)
 })

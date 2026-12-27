@@ -1,6 +1,6 @@
 /** 真实 MinIO 上核验健康检查失败、双客户端清理和关闭失败重试。 */
-import type { Socket } from 'node:net'
 import { Agent } from 'node:http'
+import { Socket } from 'node:net'
 import { S3Client } from '@aws-sdk/client-s3'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { storage } from '../src/index.js'
@@ -47,6 +47,31 @@ describe('s3 lifecycle ownership', { concurrent: false }, () => {
       })
     }
   })
+
+  it('建连停滞时按默认期限断开，不重放删除请求', async () => {
+    expect((await storage.init(config())).success).toBe(true)
+    const socket = new Socket()
+    // 挂起本地地址解析，使真实套接字持续处于 connecting，不向外部主机发包。
+    const connect = vi.spyOn(Agent.prototype, 'createConnection').mockImplementationOnce(() =>
+      socket.connect({
+        host: 'pending.invalid',
+        port: 80,
+        lookup: () => {},
+      }))
+    try {
+      const start = performance.now()
+      const removed = await storage.file.delete('connect-timeout-probe')
+      const elapsed = performance.now() - start
+      expect(removed.success).toBe(false)
+      expect(connect).toHaveBeenCalledOnce()
+      expect(socket.destroyed).toBe(true)
+      expect(elapsed).toBeGreaterThanOrEqual(4800)
+      expect(elapsed).toBeLessThan(10000)
+    }
+    finally {
+      socket.destroy()
+    }
+  }, 15000)
 
   it.each([false, true])('post-health failures release all clients and actual keepalive sockets, public endpoint=%s', async (publicAccess) => {
     const destroyed = new Set<S3Client>()
