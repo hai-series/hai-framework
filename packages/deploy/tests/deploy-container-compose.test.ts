@@ -890,3 +890,20 @@ describe('serializeEnvFile', () => {
     }
   })
 })
+
+it('通用 Redis 明确挂载稳定卷并持久化协调写入', () => {
+  const { sidecar } = buildRuntimeEnv(tmpDir, 'durable', makeScan(['cache']), {}, 3000)
+  expect(sidecar.composeServices.cache).toMatchObject({
+    volumes: ['durable-cache-data:/data'],
+    command: [
+      'redis-server',
+      '--appendonly',
+      'yes',
+      '--appendfsync',
+      'always',
+      '--maxmemory-policy',
+      'noeviction',
+    ],
+  })
+  expect(sidecar.volumes).toHaveProperty('durable-cache-data')
+})

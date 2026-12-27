@@ -1,0 +1,43 @@
+# 仅用于单租户的独立执行虚拟机，每台 VM 一个 Worker，无入站端口。
+services:
+  worker:
+    image: ${HAI_AGENT_WORKER_IMAGE:?}
+    restart: unless-stopped
+    privileged: true
+    cgroup: private
+    cpus: 3
+    mem_limit: 5g
+    pids_limit: 1400
+    stop_grace_period: 90s
+    env_file:
+      - path: ${HAI_WORKER_RUNTIME_FILE:?}
+        format: raw
+    environment:
+      HAI_CORE_ENV: production
+      HAI_AGENT_RUNNERAPI: '{"role":"worker"}'
+      HAI_RUNNER_NODEID: ${HAI_WORKER_VM_ID:?}
+      HAI_RUNNER_EXECUTOR: 'true'
+      HAI_RUNNER_ENGINE: podman
+      HAI_RUNNER_MAXRUNNING: '1'
+      HAI_RUNNER_CAPACITY: '{"cpu":2,"memoryMiB":4096,"pids":600,"scratchMiB":6600}'
+      HAI_RUNNER_PODMANSTORAGESLOTS: '["/task-slot"]'
+      HAI_WORKER_SUBID_START: ${HAI_WORKER_SUBID_START:?}
+      HAI_CODEX_IMAGE: ${HAI_CODEX_IMAGE:?}
+    volumes:
+      - images:/home/node/.local/share/containers
+      - slots:/var/lib/hai-slots
+      - type: bind
+        source: ${HAI_CODEX_ARCHIVE:?}
+        target: /opt/hai-agent/codex.tar
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/runner/ready',{signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 4m
+volumes:
+  images:
+  slots:

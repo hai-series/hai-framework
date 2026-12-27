@@ -205,6 +205,16 @@ function planRedisCache(plan: SidecarPlan, projectName: string, net: string[]): 
   plan.dependsOn.push('cache')
   plan.composeServices.cache = {
     image: IMAGES.redis,
+    volumes: [`${projectName}-cache-data:/data`],
+    command: [
+      'redis-server',
+      '--appendonly',
+      'yes',
+      '--appendfsync',
+      'always',
+      '--maxmemory-policy',
+      'noeviction',
+    ],
     container_name: `hai-${projectName}-cache`,
     restart: 'unless-stopped',
     healthcheck: {
@@ -215,6 +225,7 @@ function planRedisCache(plan: SidecarPlan, projectName: string, net: string[]): 
     },
     networks: net,
   }
+  plan.volumes[`${projectName}-cache-data`] = null
   plan.env.HAI_CACHE = JSON.stringify({ type: 'redis', url: 'redis://cache:6379' })
 }
 
@@ -675,7 +686,7 @@ export function generateComposeFile(options: {
         'CMD',
         'node',
         '-e',
-        '(async () => { try { const { core } = await import(\'@h-ai/core\'); const { ServConfigSchema } = await import(\'@h-ai/serv\'); core.init({ configDir: \'./config\', configSchemas: { serv: ServConfigSchema } }); const { server, http } = ServConfigSchema.parse(core.config.getOrThrow(\'serv\')); if (http.health === false) process.exit(0); const response = await fetch(\'http://127.0.0.1:\' + server.port + http.health.path, { signal: AbortSignal.timeout(4000) }); process.exit(response.ok ? 0 : 1); } catch { process.exit(1); } })()',
+        '(async () => { try { const { core } = await import(\'@h-ai/core\'); const { ServConfigSchema } = await import(\'@h-ai/serv\'); core.init({ configDir: \'./config\', configSchemas: { serv: ServConfigSchema } }); const { server, http } = ServConfigSchema.parse(core.config.getOrThrow(\'serv\')); if (http.health === false) process.exit(0); const signal = AbortSignal.timeout(4000); for (const path of new Set([http.health.path, http.health.readyPath].filter(Boolean))) { const response = await fetch(\'http://127.0.0.1:\' + server.port + path, { signal }); if (!response.ok) process.exit(1); } process.exit(0); } catch { process.exit(1); } })()',
       ],
       interval: '30s',
       timeout: '5s',

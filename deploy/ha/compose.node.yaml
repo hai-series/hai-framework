@@ -1,0 +1,29 @@
+# 每个故障域独立运行一份，Agent Web 与 API 各自使用独立的运行文件和地址。
+services:
+  app:
+    image: ${HAI_APP_IMAGE:?}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file:
+      - path: ${HAI_RUNTIME_FILE:?}
+        format: raw
+    environment:
+      HAI_CORE_ENV: production
+      HAI_RUNNER_NODEID: ${HAI_INSTANCE_ID:?}
+      HAI_RUNNER_EXECUTOR: 'false'
+      HOST: 0.0.0.0
+      PORT: '3000'
+      HAI_PROBE_PATH: ${HAI_PROBE_PATH:-/ready}
+    ports:
+      - '${HAI_PRIVATE_IP:?}:${HAI_APP_PORT:-3000}:3000'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000'+process.env.HAI_PROBE_PATH,{signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 45s

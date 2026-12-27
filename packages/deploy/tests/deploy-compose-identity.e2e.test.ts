@@ -6,9 +6,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { testContainerRuntimeCandidates } from '../../cli/tests/helpers/deploy-container-fixture.js'
 import { createComposeContainerLookupScript } from '../src/container/deploy-compose-identity.js'
+import { buildRuntimeEnv } from '../src/container/deploy-container-compose.js'
 
 const image = 'docker.io/library/node:24.22.1-bookworm-slim'
 const runId = randomUUID().replaceAll('-', '')
@@ -173,6 +174,56 @@ describe.skipIf(process.env.HAI_DEPLOY_E2E !== '1')('compose identity lookup on 
       })
     }, 60_000)
   }
+
+  it('按生成参数启动 Redis，确认写入后强杀并重建容器，命名卷仍保留带期限的记录', async (context) => {
+    const project = `recovery-${runId}`
+    const { sidecar } = buildRuntimeEnv(root!, project, {
+      appName: project,
+      isSvelteKit: true,
+      adapterInstalled: false,
+      nodeAdapterInstalled: true,
+      requiredServices: ['cache'],
+      serviceBackends: {},
+    }, {}, 3000)
+    const cache = sidecar.composeServices.cache as { image: string, command: string[], volumes: string[] }
+    const volume = `${project}-cache-data`
+    expect(cache.volumes).toEqual([`${volume}:/data`])
+    const run = async (...args: string[]) => {
+      const result = await command(runtime, args, context.signal, 60000)
+      expect(result.code, result.stderr).toBe(0)
+      return result.stdout.trim()
+    }
+    // 引擎分配匿名且唯一的测试卷；两次容器创建都绑定同一卷，结束时只清理本轮资源。
+    const owned = await run('volume', 'create', '--label', `hai-test=${runId}`)
+    if (!/^[a-z0-9][\w.-]+$/i.test(owned))
+      throw new Error('Missing isolated test volume')
+    let id = ''
+    try {
+      for (const phase of ['before', 'after']) {
+        id = await run('run', '-d', '--network', 'none', '-v', `${owned}:/data`, cache.image, ...cache.command)
+        if (!/^[a-f0-9]{64}$/.test(id))
+          throw new Error('Missing owned Redis ID')
+        const redis = (...args: string[]) => run('exec', id, 'redis-cli', ...args)
+        await vi.waitFor(async () => expect(await redis('ping')).toBe('PONG'), { timeout: 10000 })
+        if (phase === 'before') {
+          expect(await redis('SET', 'checkpoint', 'confirmed', 'EX', '180')).toBe('OK')
+          await run('kill', '--signal=KILL', id)
+        }
+        else {
+          expect(await redis('GET', 'checkpoint')).toBe('confirmed')
+          expect(Number(await redis('TTL', 'checkpoint'))).toBeGreaterThan(0)
+        }
+        await run('rm', '-f', id)
+        id = ''
+      }
+    }
+    finally {
+      if (/^[a-f0-9]{64}$/.test(id))
+        await command(runtime, ['rm', '-f', id])
+      const cleanup = await command(runtime, ['volume', 'rm', owned])
+      expect(cleanup.code, cleanup.stderr).toBe(0)
+    }
+  }, 150000)
 
   it('deduplicates one container that declares both matching namespaces', async (context) => {
     await withContainers(context, async (create) => {

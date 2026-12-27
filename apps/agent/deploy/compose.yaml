@@ -162,7 +162,7 @@ services:
     image: redis:7.4.11-alpine
     environment:
       REDISCLI_AUTH: ${HAI_AGENT_CACHE_PASSWORD:?}
-    command: [sh, -ec, 'exec redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    command: [sh, -ec, 'exec redis-server --appendonly yes --appendfsync always --maxmemory-policy noeviction --requirepass "$$REDISCLI_AUTH"']
     volumes:
       - cache:/data
     healthcheck:

@@ -14,7 +14,7 @@ it.each(['compose', 'api', 'fullstack'])('%s 探针使用应用的真实 Schema�
   const requests: string[] = []
   const server = createServer((request, response) => {
     requests.push(request.url ?? '')
-    response.statusCode = request.url === '/status' || request.url === '/parent-status'
+    response.statusCode = request.url === '/status' || request.url === '/parent-status' || request.url === '/ready'
       ? 200
       : 404
     response.end('ok')
@@ -83,9 +83,11 @@ it.each(['compose', 'api', 'fullstack'])('%s 探针使用应用的真实 Schema�
       child.once('exit', resolve)
     })
     expect(await run({})).toBe(0)
-    expect(requests.splice(0)).toEqual(['/status'])
+    expect(requests.splice(0)).toEqual(['/status', '/ready'])
     expect(await run({ HAI_SERV: '{"http":{"health":{"path":"/parent-status"}}}' })).toBe(0)
-    expect(requests.splice(0)).toEqual(['/parent-status'])
+    expect(requests.splice(0)).toEqual(['/parent-status', '/ready'])
+    expect(await run({ HAI_SERV_HTTP_HEALTH_READYPATH: '/not-ready' })).toBe(1)
+    expect(requests.splice(0)).toEqual(['/status', '/not-ready'])
     expect(await run({ HAI_SERV_HTTP_HEALTH: 'false' })).toBe(0)
     expect(requests).toEqual([])
   }

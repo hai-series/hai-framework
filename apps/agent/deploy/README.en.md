@@ -13,6 +13,8 @@ The Compose project runs the existing Agent workspace as A (Web), B (Runner API)
 
 Redis backs streamed text, sessions, and rate limits, Qdrant stores vectors, and RustFS provides S3 storage. The workspace backends are shared. The test PostgreSQL and Redis instances have a separate lifetime per task. With configured tool environments, the Tools workbench calls B through A, and a worker runs the resulting managed jobs.
 
+Keep the ingress, APIs and privileged workers in separate failure domains. See [multi-host deployment and failover](../../../deploy/ha/README.md).
+
 ## Start
 
 Use a Linux Docker host with cgroup v2, user namespaces, loop devices, and ext4. Run C/D on trusted execution nodes. Their outer Docker containers use `privileged` to delegate cgroups and mount task disks. Each worker has its own subuid/subgid range, image store, and 6 GiB ext4 task slot.

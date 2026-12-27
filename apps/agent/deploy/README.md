@@ -6,6 +6,8 @@
 
 <a id="deployment"></a>
 
+生产部署请将入口、API 与特权 Worker 分机运行，复制共享后端的实际连接配置。参见[多机部署与切换演练](../../../deploy/ha/README.md)。
+
 ## 部署图
 
 ```mermaid
