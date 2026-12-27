@@ -15,7 +15,11 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
     'cd my-app',
     'pnpm dev',
   ]
-  await expect(hero.locator('pre code')).toHaveText(commands)
+  const terminal = hero.locator('.terminal-commands')
+  await expect(terminal.locator('code')).toHaveText(commands)
+  // 禁用剪贴板时也能直接选中三条命令，不能混入提示符或缩进。
+  await terminal.selectText()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(commands.join('\n'))
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await hero.getByRole('button', { name: '复制代码' }).click()
   await expect(hero.getByRole('button', { name: '已复制' })).toBeVisible()
@@ -447,7 +451,7 @@ test('配置流程图可加载、保留比例，手机端可以打开原图阅�
   await expect(page).toHaveURL('/guide-images/storage-private-download.svg')
 })
 
-test('浏览器默认字号放大到 200% 后三语手册可阅读，键盘搜索关闭后焦点返回', async ({ page }) => {
+test('浏览器默认字号放大到 200% 后首页和三语手册可阅读，键盘搜索关闭后焦点返回', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 })
   // 改浏览器首选字号才能同时触发媒体查询，给根元素写样式无法覆盖这个场景。
   const session = await page.context().newCDPSession(page)
@@ -467,6 +471,14 @@ test('浏览器默认字号放大到 200% 后三语手册可阅读，键盘搜�
     await page.keyboard.press('Escape')
     await expect(search).toBeFocused()
   }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByRole('button', { name: /语言|language|言語/i }).click()
+  await page.getByRole('button', { name: /English/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Build full-stack AI apps')
+  await expect(page.locator('html')).toHaveCSS('font-size', '32px')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })
 
 test('390像素官网预览和文档可操作，不出现整页横向溢出', async ({ page }, testInfo) => {

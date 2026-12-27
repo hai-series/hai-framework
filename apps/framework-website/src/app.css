@@ -161,9 +161,8 @@ summary {
   --home-muted: color-mix(in oklab, var(--color-base-content) 73%, var(--color-base-100));
   --home-accent: #4530ce;
   --home-tint: color-mix(in oklab, var(--home-accent) 6%, var(--color-base-100));
-  max-width: 84rem;
   margin-inline: auto;
-  padding-inline: clamp(1.2rem, 4vw, 3.75rem);
+  overflow-wrap: anywhere;
 }
 :where([data-theme='dark']) .home-shell {
   --home-accent: #b8adff;
@@ -172,9 +171,10 @@ summary {
   outline: 2px solid var(--hai-focus-color, var(--home-accent));
   outline-offset: 3px;
 }
+.home-shell,
 body:has(.home-shell) .header-inner {
   max-width: 84rem;
-  padding-inline: clamp(1.2rem, 4vw, 3.75rem);
+  padding-inline: min(5vw, 3.75rem);
 }
 .home-hero {
   display: grid;
@@ -213,7 +213,7 @@ body:has(.home-shell) .header-inner {
   font-size: clamp(2.1rem, 3.15vw, 2.85rem);
 }
 .quickstart {
-  overflow-wrap: anywhere;
+  --terminal-padding: min(1.35rem, 5vw);
   border: 1px solid #393a57;
   border-radius: 1rem;
   color: #edefff;
@@ -228,7 +228,7 @@ body:has(.home-shell) .header-inner {
   align-items: center;
   justify-content: space-between;
   gap: 0.35rem 1rem;
-  padding: 0.65rem 1.35rem;
+  padding: 0.65rem var(--terminal-padding);
   font-size: 0.85rem;
 }
 .terminal-bar {
@@ -248,9 +248,8 @@ body:has(.home-shell) .header-inner {
   border: 1px solid #4a4b68;
   cursor: pointer;
 }
-.quickstart pre {
-  padding: clamp(1.2rem, 2vw, 1.9rem) 1.35rem;
-  white-space: normal;
+.terminal-commands {
+  padding: clamp(1.2rem, 2vw, 1.9rem) var(--terminal-padding);
   font-size: clamp(0.875rem, 1.15vw, 1rem);
   line-height: 1.75;
 }
@@ -303,12 +302,16 @@ body:has(.home-shell) .header-inner {
   gap: 0.25rem 1.2rem;
   margin-top: 1.3rem;
 }
-.hero-actions .btn {
+.home-shell .btn {
+  max-width: 100%;
+  height: auto;
   min-height: 3rem;
+  white-space: normal;
+}
+.hero-actions .btn {
   padding-inline: 1.05rem;
   border-radius: 0.65rem;
   background-image: none;
-  white-space: normal;
 }
 .hero-actions .hero-start {
   color: #fff;
@@ -493,7 +496,7 @@ body:has(.home-shell) .header-inner {
   border-color: currentColor;
 }
 .template-card-copy {
-  padding: 1.25rem;
+  padding: min(1.25rem, 5vw);
 }
 .template-card-copy p,
 .template-source-note {
@@ -520,7 +523,7 @@ body:has(.home-shell) .header-inner {
   justify-content: space-between;
   gap: 1.3rem;
   margin-bottom: clamp(2.75rem, 5.8vw, 5rem);
-  padding: clamp(1.25rem, 3.5vw, 2.65rem);
+  padding: min(5vw, 2.65rem);
   border: 1px solid var(--home-line);
   border-radius: 1.1rem;
   background: var(--home-tint);
@@ -1100,6 +1103,9 @@ body:has(.home-shell) .header-inner {
   }
 }
 @media (max-width: 22.5rem) {
+  .chapter-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .site-language-switch > button > :is(.text-sm, svg:last-child) {
     display: none;
   }

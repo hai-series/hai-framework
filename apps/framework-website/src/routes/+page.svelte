@@ -152,7 +152,7 @@
         <h2 id='install'><span class='icon-[tabler--terminal-2] size-5' aria-hidden='true'></span>{m.site_terminal()}</h2>
         <CopyCode code={commands.join('\n')} />
       </div>
-      <pre>
+      <div class='terminal-commands'>
         {#each commands as command (command)}
           <code>
             {#each command.split(' ') as token, index (index)}
@@ -160,7 +160,7 @@
             {/each}
           </code>
         {/each}
-      </pre>
+      </div>
       <div class='terminal-note'>
         <p>{m.site_install_note()}</p>
         <a href="{resolve('/docs/[...slug]', {
