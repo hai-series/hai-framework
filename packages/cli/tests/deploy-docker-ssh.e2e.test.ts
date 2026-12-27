@@ -81,6 +81,18 @@ const APT_SOURCES_FIX = APT_MIRROR
   ? `sed -i 's#deb.debian.org#${APT_MIRROR}#g' /etc/apt/sources.list.d/debian.sources && `
   : ''
 
+// 宿主可能并行执行多个部署门禁。仅约束安装阶段的 APT 及其子进程，
+// 避免下载异常时单个进程耗尽宿主内存，不影响之后的嵌套容器及被测服务。
+const APT_EXEC = `limit=$(ulimit -v)
+if [ "$limit" = unlimited ] || [ "$limit" -gt 1048576 ]; then ulimit -v 1048576; fi
+exec apt-get "$@"`
+const APT_NETWORK_OPTIONS = [
+  '-o',
+  'Acquire::Retries=3',
+  '-o',
+  'Acquire::https::Timeout=20',
+]
+
 let workDir: string
 let keyPath: string
 let knownHostsPath: string
@@ -763,13 +775,22 @@ describe.skipIf(!enabled)('docker-ssh 端到端部署（需 HAI_DEPLOY_E2E=1 + �
       timeoutMs: deadline - Date.now(),
       signal,
       prepare: async (fixture, signal) => {
-        await executeDeployTestFixture(rt, fixture, ['sh', '-ec', `${APT_SOURCES_FIX}sed -i 's#http://#https://#g' /etc/apt/sources.list.d/debian.sources; apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=20 -o APT::Update::Error-Mode=any update`], { timeoutMs: 180_000, signal, stage: 'apt-update' })
         await executeDeployTestFixture(rt, fixture, [
+          'sh',
+          '-ec',
+          `${APT_SOURCES_FIX}sed -i 's#http://#https://#g' /etc/apt/sources.list.d/debian.sources; ${APT_EXEC}`,
           'apt-get',
+          ...APT_NETWORK_OPTIONS,
           '-o',
-          'Acquire::Retries=3',
-          '-o',
-          'Acquire::https::Timeout=20',
+          'APT::Update::Error-Mode=any',
+          'update',
+        ], { timeoutMs: 180_000, signal, stage: 'apt-update' })
+        await executeDeployTestFixture(rt, fixture, [
+          'sh',
+          '-ec',
+          APT_EXEC,
+          'apt-get',
+          ...APT_NETWORK_OPTIONS,
           'install',
           '-y',
           '--no-install-recommends',
