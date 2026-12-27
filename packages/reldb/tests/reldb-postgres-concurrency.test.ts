@@ -416,31 +416,59 @@ it('池满时限制队列与获取时间，锁和语句独立超时后可以继�
       ...config,
       type: 'postgresql',
       pool: {
-        max: 1,
+        max: 2,
         queueLimit: 1,
         acquireTimeout: 400,
-        statementTimeout: 250,
+        statementTimeout: 500,
         lockTimeout: 100,
       },
     })).success).toBe(true)
+    expect((await reldb.sql.execute('CREATE TABLE tx_timeout (id INTEGER PRIMARY KEY)')).success).toBe(true)
+    expect((await reldb.sql.execute('INSERT INTO tx_timeout VALUES (1)')).success).toBe(true)
     const tx = await reldb.tx.begin()
     if (!tx.success)
       throw new Error('PostgreSQL transaction unavailable')
     try {
-      const queued = reldb.sql.get('SELECT 1')
-      const immediate = await reldb.tx.begin()
-      if (immediate.success)
-        await immediate.data.rollback()
-      expect(immediate.success).toBe(false)
-      expect((await queued).success).toBe(false)
+      expect((await tx.data.execute('UPDATE tx_timeout SET id = 2 WHERE id = 1')).success).toBe(true)
+      expect(await reldb.sql.execute('DELETE FROM tx_timeout WHERE id = 1')).toMatchObject({
+        success: false,
+        error: {
+          cause: { code: '55P03' },
+        },
+      })
+      const other = await reldb.tx.begin()
+      if (!other.success)
+        throw new Error(other.error.message)
+      try {
+        const queued = reldb.sql.get('SELECT 1')
+        const immediate = await reldb.tx.begin()
+        if (immediate.success)
+          await immediate.data.rollback()
+        expect(immediate.success).toBe(false)
+        expect((await queued).success).toBe(false)
+      }
+      finally {
+        await other.data.rollback()
+      }
+      expect(await tx.data.query('SELECT pg_sleep(2)')).toMatchObject({
+        success: false,
+        error: {
+          cause: { code: '57014' },
+        },
+      })
+      expect(await tx.data.commit()).toMatchObject({
+        success: false,
+        error: { code: HaiReldbError.TRANSACTION_FAILED.code },
+      })
     }
     finally {
       await tx.data.rollback()
     }
-    expect((await reldb.sql.get('SELECT pg_sleep(1)')).success).toBe(false)
-    expect(await reldb.sql.get('SELECT 1 AS n')).toMatchObject({
+    expect(await reldb.sql.query('SELECT id FROM tx_timeout')).toEqual({
       success: true,
-      data: { n: 1 },
+      data: [
+        { id: 1 },
+      ],
     })
   }
   finally {

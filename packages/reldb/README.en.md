@@ -33,6 +33,7 @@ PostgreSQL defaults apply when `pool` is omitted. Acquisition and lock waits def
 | Create an orders table        | `reldb.ddl.createTable` | [Usage](../../docs/usage/function/reldb.en.md#schema)       |
 | Read a page of rows           | `reldb.sql.queryPage`   | [Usage](../../docs/usage/function/reldb.en.md#sql)          |
 | Commit or roll back by result | `reldb.tx.wrapResult`   | [Usage](../../docs/usage/function/reldb.en.md#transactions) |
+| Merge a JSON object           | `reldb.json.merge`      | [Usage](../../docs/usage/function/reldb.en.md#json-fields)  |
 
 [All APIs, parameters and examples](../../docs/usage/function/reldb.en.md#api-reference)
 

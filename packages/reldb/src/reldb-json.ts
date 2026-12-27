@@ -12,7 +12,7 @@
  * | set     | json_set + json()     | jsonb_set + ::jsonb            | JSON_SET + CAST AS JSON      |
  * | insert  | json_insert + json()  | jsonb_insert + ::jsonb         | JSON_INSERT + CAST AS JSON   |
  * | remove  | json_remove           | #- (text[])                   | JSON_REMOVE                 |
- * | merge   | json_patch            | 参数化递归 CTE                 | JSON_MERGE_PATCH + CAST      |
+ * | merge   | json_patch            | 逐层合并 JSONB 对象            | JSON_MERGE_PATCH + CAST      |
  *
  * @module reldb-json
  */
@@ -144,12 +144,9 @@ export interface ReldbJsonOps {
   /**
    * JSON 合并/补丁表达式（RFC 7396 Merge Patch）
    *
-   * 将 patch 对象合并到 JSON 列：
-   * - patch 中存在的键：覆盖原值
-   * - patch 中值为 null 的键：删除原键
-   * - patch 中不存在的键：保持不变
-   *
-   * 返回合并后的完整 JSON 值，通常用于 `UPDATE SET col = ...`。
+   * 对象逐层合并，保留补丁未涉及的键。null 删除对应的键，数组和标量整体替换。
+   * 将表达式和全部参数一起用于同一条 UPDATE，按 SQL 中的占位符顺序合并参数。
+   * PostgreSQL 等待行锁后基于当前行合并，两个请求写入同一字段时仍需业务冲突策略。
    *
    * @param column - 列名（开发者负责安全性，禁止传入用户输入）
    * @param patch - 要合并的 JSON 对象
@@ -284,14 +281,13 @@ function createSqliteJsonOps(): ReldbJsonOps {
 }
 
 /**
- * 将对象 Merge Patch 编译为一次 PostgreSQL 表达式，逐步修改同一行版本。
+ * 将对象 Merge Patch 编译为逐行求值的 PostgreSQL JSONB 表达式。
  *
- * 不能先在应用读取再合并写回，否则跨节点并发更新会丢失。PostgreSQL 的 || 仅浅拼接，
- * 不删除 null，也不能保留未修改的嵌套兄弟字段；这里以参数化路径执行 RFC 7396 对象补丁。
- * 对象节点先建立或保留对象，随后应用子项；数组整体替换，null 只删除补丁所指向的键。
+ * 每层用同一行的原始子对象计算结果，先删除 null 指向的键，再替换标量和数组。
+ * 子对象合并完成后再用 || 替换父级对应的键，从而保留未改动的兄弟字段。
  * @param column - 开发者提供的静态 JSONB 列表达式，不接受外部输入。
  * @param patch - 可 JSON 序列化的对象补丁；与其他后端一致，undefined 字段被序列化忽略。
- * @returns SQL 片段及单个参数；无连接与初始化需求。
+ * @returns SQL 片段及按占位符顺序排列的参数。
  * @throws 非 JSON 对象、循环引用或 BigInt 等无法序列化的输入。
  * @example 模块内部上下文
  * ```ts
@@ -304,56 +300,42 @@ function buildPostgresMergePatch(column: string, patch: Record<string, unknown>)
   if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized))
     throw new TypeError(reldbM('reldb_jsonPatchObjectRequired'))
 
-  const steps: Array<{ path: string[], value: unknown, object: boolean }> = []
-  const pending: Array<{ path: string[], value: unknown }> = Object.entries(normalized).reverse().map(([key, value]) => ({
-    path: [key],
-    value,
-  }))
-  while (pending.length > 0) {
-    const entry = pending.pop()!
-    const object = entry.value !== null && typeof entry.value === 'object' && !Array.isArray(entry.value)
-    steps.push({
-      path: entry.path,
-      value: object
-        ? {}
-        : entry.value,
-      object,
-    })
-    if (object) {
-      for (const [key, value] of Object.entries(entry.value as Record<string, unknown>).reverse()) {
-        pending.push({
-          path: [...entry.path, key],
-          value,
-        })
-      }
+  // 每层只读取该行的对应对象。递归 CTE 在 UPDATE 等待行锁后可能仍给出旧行的结果。
+  // 同层的删除和替换可批量处理，只有对象子项需要基于已有值递归合并。
+  const params: unknown[] = []
+  function mergeObject(source: string, changes: object): string {
+    const removed: string[] = []
+    const replaced: Array<[string, unknown]> = []
+    const nested: Array<[string, object]> = []
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null)
+        removed.push(key)
+      else if (typeof value === 'object' && !Array.isArray(value))
+        nested.push([key, value])
+      else
+        replaced.push([key, value])
     }
-  }
 
+    let sql = 'CASE WHEN jsonb_typeof(target.doc) = \'object\' THEN target.doc ELSE \'{}\'::jsonb END'
+    if (removed.length) {
+      sql += ' - ?::text[]'
+      params.push(removed)
+    }
+    if (replaced.length) {
+      sql += ' || ?::jsonb'
+      params.push(JSON.stringify(Object.fromEntries(replaced)))
+    }
+    for (const [key, child] of nested) {
+      params.push(key)
+      sql += ` || jsonb_build_object(?::text, ${mergeObject('target.doc -> ?::text', child)})`
+      // 取原值的占位符位于子查询的 FROM 中，排在该子对象的全部补丁参数之后。
+      params.push(key)
+    }
+    return `(SELECT ${sql} FROM (VALUES (${source})) AS target(doc))`
+  }
   return {
-    sql: `(WITH RECURSIVE
-      patch_steps AS (
-        SELECT ordinality AS step,
-          ARRAY(SELECT jsonb_array_elements_text(item->'path')) AS path,
-          item->'value' AS value, (item->>'object')::boolean AS object
-        FROM jsonb_array_elements(?::jsonb) WITH ORDINALITY AS input(item, ordinality)
-      ),
-      merged(step, document) AS (
-        SELECT 0::bigint, CASE WHEN jsonb_typeof(${column}) = 'object' THEN ${column} ELSE '{}'::jsonb END
-        UNION ALL
-        SELECT patch_steps.step,
-          CASE
-            WHEN patch_steps.object THEN jsonb_set(merged.document, patch_steps.path,
-              CASE WHEN jsonb_typeof(merged.document #> patch_steps.path) = 'object'
-                THEN merged.document #> patch_steps.path ELSE '{}'::jsonb END, true)
-            WHEN patch_steps.value = 'null'::jsonb THEN merged.document #- patch_steps.path
-            ELSE jsonb_set(merged.document, patch_steps.path, patch_steps.value, true)
-          END
-        FROM merged JOIN patch_steps ON patch_steps.step = merged.step + 1
-      )
-      SELECT document FROM merged ORDER BY step DESC LIMIT 1)`,
-    params: [
-      JSON.stringify(steps),
-    ],
+    sql: mergeObject(column, normalized),
+    params,
   }
 }
 

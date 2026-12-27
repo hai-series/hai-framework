@@ -990,7 +990,9 @@ if (!dropTableResult.success)
   return dropTableResult
 ```
 
-set 创建或替换路径，insert 仅新增，remove 删除路径；merge 递归保留未改键，补丁 null 删除键，数组整体替换。补丁根必须是可序列化的对象。PostgreSQL 使用单条参数化递归 CTE，不要求预装函数，不在应用先读后写。路径格式支持 `$.key`、`$.key.subkey` 和 `$[0]`；列名来自可信代码，路径和值作为参数。
+set 创建或替换路径，insert 仅新增，remove 删除路径。路径支持 `$.key`、`$.key.subkey` 和 `$[0]`。列名来自可信代码，路径和值使用参数。
+
+`merge` 接受可序列化的对象补丁，保留未改动的键，用 `null` 删除指定键，整体替换数组。PostgreSQL 在一条 UPDATE 内基于当前行逐层合并 JSONB 对象，无需预装函数。按占位符顺序使用表达式的全部参数。例如初值是 `{"profile":{"keep":true}}`，两个事务分别合并 `profile.left` 和 `profile.right`，都成功提交后应能读到三个字段。
 
 #### 场景：在建立连接前构造 JSON 查询表达式
 

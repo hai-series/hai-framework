@@ -28,17 +28,16 @@ PostgreSQL `schema` — 预建的业务 schema，未指定时沿用连接默认�
 
 PostgreSQL 即使省略 `pool` 也限制排队数量与等待时间。默认连接获取和锁等待各 10 秒，单条语句 60 秒，排队上限 1,000。MySQL 新连接使用可信 CA 和主机名校验。
 
+<a id="事务"></a>
+
 | 任务                   | 调用入口                | 专节                                                    |
 | ---------------------- | ----------------------- | ------------------------------------------------------- |
 | 定义订单表             | `reldb.ddl.createTable` | [用法](../../docs/usage/function/reldb.md#schema)       |
 | 分页读取               | `reldb.sql.queryPage`   | [用法](../../docs/usage/function/reldb.md#sql)          |
 | 根据业务结果提交或回滚 | `reldb.tx.wrapResult`   | [用法](../../docs/usage/function/reldb.md#transactions) |
+| 合并 JSON 对象         | `reldb.json.merge`      | [用法](../../docs/usage/function/reldb.md#json-fields)  |
 
 [全部接口、参数与示例](../../docs/usage/function/reldb.md#api-reference)
-
-<a id="事务"></a>
-
-[事务用法](../../docs/usage/function/reldb.md#事务)
 
 ## 数据结构
 

@@ -1,6 +1,6 @@
 /** 三种真实数据库执行同一对象 Merge Patch，禁止把 PostgreSQL 浅拼接视为 RFC 7396。 */
 import type { HaiResult } from '@h-ai/core'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { reldb } from '../src/index.js'
 import { defineDbSuite, mysqlEnv, postgresEnv, sqliteMemoryEnv } from './helpers/reldb-test-suite.js'
 
@@ -138,34 +138,71 @@ for (const [label, setup] of [
         id: { type: 'INTEGER', primaryKey: true },
         document: { type: 'JSON' },
       }))
-      unwrap(await reldb.sql.execute('INSERT INTO json_merge_rows (id, document) VALUES (?, ?)', [
-        1,
-        JSON.stringify({
-          profile: { keep: true },
-        }),
-      ]))
-      const patches = [
-        {
+      try {
+        unwrap(await reldb.sql.execute('INSERT INTO json_merge_rows (id, document) VALUES (?, ?), (?, ?)', [
+          1,
+          JSON.stringify({
+            profile: { keep: true },
+          }),
+          2,
+          JSON.stringify({
+            profile: { other: true },
+          }),
+        ]))
+        const left = reldb.json.merge('document', {
           profile: { left: 1 },
-        },
-        {
+        })
+        const right = reldb.json.merge('document', {
           profile: { right: 2 },
-        },
-      ]
-      const results = await Promise.all(patches.map(async (patch) => {
-        const expression = reldb.json.merge('document', patch)
-        return reldb.sql.execute(`UPDATE json_merge_rows SET document = ${expression.sql} WHERE id = ?`, [...expression.params, 1])
-      }))
-      for (const result of results) expect(unwrap(result).changes).toBe(1)
-      const row = unwrap(await reldb.sql.get<{ document: unknown }>('SELECT document FROM json_merge_rows WHERE id = ?', [1]))
-      const decoded: unknown = typeof row?.document === 'string'
-        ? JSON.parse(row.document)
-        : row?.document
-      expect(decoded).toEqual({
-        profile: { keep: true, left: 1, right: 2 },
-      })
-      unwrap(await reldb.ddl.dropTable('json_merge_rows'))
-    })
+        })
+        const updateLeft = `UPDATE json_merge_rows SET document = ${left.sql} WHERE id = ?`
+        const updateBoth = () => reldb.sql.execute(`UPDATE json_merge_rows SET document = ${right.sql}`, right.params)
+        if (label === 'postgresql') {
+          // 确认第二条 UPDATE 已按旧行计算并等待首个事务，才能验证拿锁后的重新求值。
+          const tx = unwrap(await reldb.tx.begin())
+          let pending: ReturnType<typeof updateBoth> | undefined
+          try {
+            expect(unwrap(await tx.execute(updateLeft, [...left.params, 1])).changes).toBe(1)
+            pending = updateBoth()
+            await vi.waitFor(async () => {
+              const row = unwrap(await reldb.sql.get<{ waiting: boolean }>(
+                'SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = ? AND query LIKE ?) AS waiting',
+                ['Lock', 'UPDATE json_merge_rows%'],
+              ))
+              expect(row?.waiting).toBe(true)
+            }, { timeout: 5000 })
+            unwrap(await tx.commit())
+            expect(unwrap(await pending).changes).toBe(2)
+          }
+          finally {
+            await tx.rollback()
+            await pending
+          }
+        }
+        else {
+          const [one, both] = await Promise.all([
+            reldb.sql.execute(updateLeft, [...left.params, 1]),
+            updateBoth(),
+          ])
+          expect(unwrap(one).changes).toBe(1)
+          expect(unwrap(both).changes).toBe(2)
+        }
+        const rows = unwrap(await reldb.sql.query<{ document: unknown }>('SELECT document FROM json_merge_rows ORDER BY id'))
+        expect(rows.map(row => typeof row.document === 'string'
+          ? JSON.parse(row.document)
+          : row.document)).toEqual([
+          {
+            profile: { keep: true, left: 1, right: 2 },
+          },
+          {
+            profile: { other: true, right: 2 },
+          },
+        ])
+      }
+      finally {
+        unwrap(await reldb.ddl.dropTable('json_merge_rows'))
+      }
+    }, 15_000)
     for (const entry of cases) {
       it(entry.name, async () => {
         const expression = reldb.json.merge('document', entry.patch)

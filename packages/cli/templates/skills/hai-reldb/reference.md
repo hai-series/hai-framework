@@ -481,9 +481,9 @@ result.data // { items: [{ id: 'o3', itemCount: 2 }, { id: 'o4', itemCount: 0 }]
 | `set`     | `json_set`         | `jsonb_set`              | `JSON_SET`             |
 | `insert`  | `json_insert`      | `jsonb_insert`           | `JSON_INSERT`          |
 | `remove`  | `json_remove`      | `#-` (text[])            | `JSON_REMOVE`          |
-| `merge`   | `json_patch`       | 参数化递归 CTE           | `JSON_MERGE_PATCH`     |
+| `merge`   | `json_patch`       | 逐层合并 JSONB 对象      | `JSON_MERGE_PATCH`     |
 
-`merge` 的补丁根限于可 JSON 序列化对象：三种后端均按 RFC 7396 递归保留未变键、用 null 删除指定键、整体替换数组；PostgreSQL 使用参数化递归 CTE，在同一次 SQL 内更新当前行，不做应用先读再写。路径和值全部参数化，column 只能由开发者静态编写。路径解析只支持简单点号/方括号形式，不是完整 SQL/JSON Path 校验器；PostgreSQL set 要求父路径存在，insert 对已有对象键报错且数组按原生位置插入，不应把不同后端的原生路径行为视为完全相同。
+`merge` 的补丁根限于可 JSON 序列化对象：三种后端均按 RFC 7396 递归保留未变键、用 null 删除指定键、整体替换数组；PostgreSQL 用当前行的 JSONB 对象逐层合并。在同一条 UPDATE 中嵌入 `expression.sql`，按占位符顺序展开 `...expression.params`，再接 WHERE 的参数。并发更新不同子字段后，回读核对双方的值和原有字段。路径和值全部参数化，column 只能由开发者静态编写。路径解析只支持简单点号/方括号形式，不是完整 SQL/JSON Path 校验器；PostgreSQL set 要求父路径存在，insert 对已有对象键报错且数组按原生位置插入，不应把不同后端的原生路径行为视为完全相同。
 
 ```typescript
 import { type ReldbFunctions, reldb } from '@h-ai/reldb'
@@ -615,4 +615,4 @@ SQLite 的 sync 与 worker 执行方式都将唯一约束冲突报告为 `DUPLIC
 
 ## 多副本连接预算
 
-PostgreSQL 省略 `pool` 也会使用 `min=1`、`max=10`、`idleTimeout=30000`、`acquireTimeout=10000`、`queueLimit=1000`、`statementTimeout=60000` 和 `lockTimeout=10000`。超时单位为毫秒，获取、语句和锁超时必须为正。并发上限按滚动更新峰值副本数乘每进程池上限核算，保留运维与故障切换余量。MySQL 使用独立池配置，首次认证应使用可信 CA 和验证主机名的 TLS。
+PostgreSQL 省略 `pool` 也会使用 `min=1`、`max=10`、`idleTimeout=30000`、`acquireTimeout=10000`、`queueLimit=1000`、`statementTimeout=60000` 和 `lockTimeout=10000`。超时单位为毫秒，获取、语句和锁超时必须为正。单条语句计时独立于事务累计时长。遇到锁等待超时（`55P03`）或语句取消（`57014`）先结束失败事务，再从其他连接核对结果。并发上限按滚动更新峰值副本数乘每进程池上限核算，保留运维与故障切换余量。MySQL 使用独立池配置，首次认证应使用可信 CA 和验证主机名的 TLS。

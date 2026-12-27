@@ -893,6 +893,10 @@ if (!dropTableResult.success)
   return dropTableResult
 ```
 
+Use set to create or replace a path, insert to add a missing value and remove to delete a path. Paths support `$.key`, `$.key.subkey` and `$[0]`. Supply trusted column names and bind paths and values as parameters.
+
+`merge` accepts a serializable object patch. It preserves untouched keys, deletes keys set to `null` and replaces entire arrays. PostgreSQL merges JSONB objects recursively against the current row in a single UPDATE without installing functions. Bind all expression parameters in placeholder order. Starting from `{"profile":{"keep":true}}`, two transactions that independently merge `profile.left` and `profile.right` should leave all three fields after both commit.
+
 <a id="errors"></a>
 
 ## Error handling

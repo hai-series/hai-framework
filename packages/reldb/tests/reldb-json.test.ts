@@ -252,12 +252,13 @@ describe('createJsonOps(postgresql)', () => {
   })
 
   describe('merge', () => {
-    it('参数化对象补丁，不使用不符合递归/删除契约的浅拼接', () => {
-      const { sql, params } = json.merge('profile', { bio: 'new', avatar: null })
-      expect(sql).toContain('WITH RECURSIVE')
-      expect(sql).not.toContain('bio')
-      expect(sql).not.toContain('avatar')
-      expect(params).toHaveLength(1)
+    it('补丁按顺序绑定，嵌套键和数据不进入 SQL', () => {
+      const { sql, params } = json.merge('profile', {
+        personal: { bio: 'new', avatar: null },
+      })
+      expect(sql).not.toMatch(/personal|bio|avatar|new/)
+      expect(sql.match(/\?/g)).toHaveLength(params.length)
+      expect(JSON.stringify(params)).toContain('personal')
     })
   })
 })

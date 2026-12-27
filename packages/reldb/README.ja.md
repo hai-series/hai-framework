@@ -33,6 +33,7 @@ PostgreSQL は `pool` を省略しても接続取得とロック待ちを各 10 
 | 注文テーブルを作成                 | `reldb.ddl.createTable` | [使い方](../../docs/usage/function/reldb.ja.md#schema)       |
 | ページ単位で取得                   | `reldb.sql.queryPage`   | [使い方](../../docs/usage/function/reldb.ja.md#sql)          |
 | 結果に応じて確定またはロールバック | `reldb.tx.wrapResult`   | [使い方](../../docs/usage/function/reldb.ja.md#transactions) |
+| JSON オブジェクトをマージ          | `reldb.json.merge`      | [使い方](../../docs/usage/function/reldb.ja.md#json-fields)  |
 
 [全 API・引数・利用例](../../docs/usage/function/reldb.ja.md#api-reference)
 

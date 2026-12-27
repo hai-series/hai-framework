@@ -50,6 +50,8 @@ Wait for a successful database connection before starting modules that need it, 
 | `pool.statementTimeout` | 1–2147483647 | `60000` | Statement timeout in ms. |
 | `pool.lockTimeout` | 1–2147483647 | `10000` | Lock timeout in ms. |
 
+PostgreSQL limits pool acquisition, lock waits and individual statements separately. Six 9-second statements plus application work can take more than 60 seconds within one transaction. A single 64-second query is canceled with the defaults. After a lock timeout (`55P03`) or statement cancellation (`57014`), end the aborted transaction and verify the stored result. Manually committing an aborted transaction returns `hai:reldb:004`. [Transactions](../function/reldb.en.md#transactions)
+
 ### MySQL
 
 Configure a trusted CA and matching DNS name for full authentication with mysql2. Verify TLS when connections fail. Keep unauthenticated public key retrieval disabled.

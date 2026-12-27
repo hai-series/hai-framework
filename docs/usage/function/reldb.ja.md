@@ -897,6 +897,10 @@ if (!dropTableResult.success)
   return dropTableResult
 ```
 
+set はパスの作成と置換、insert は追加、remove は削除を行います。パスには `$.key`、`$.key.subkey`、`$[0]` が使えます。列名は信頼できるコードから渡し、パスと値はパラメーターにします。
+
+`merge` にはシリアライズ可能なオブジェクトを渡します。未変更のキーを残し、`null` を指定したキーを削除し、配列は全体を置換します。PostgreSQL では 1 回の UPDATE で現在の行の JSONB を階層ごとにマージします。関数の事前登録は不要です。式の全パラメーターをプレースホルダーの順で渡してください。初期値が `{"profile":{"keep":true}}` のとき、二つのトランザクションでそれぞれ `profile.left` と `profile.right` をマージしてコミットすると、三つの項目が残ります。
+
 <a id="errors"></a>
 
 ## エラー処理
