@@ -77,6 +77,9 @@ export async function network(t) {
       net,
       '--network-alias',
       alias,
+      // Docker 内置 DNS 解析演练节点。离线节点的名称无需再向宿主上游查询。
+      '--dns',
+      '127.0.0.1',
       '--name',
       `${owner}-${alias}`,
       '--label',

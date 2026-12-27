@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { core } from '@h-ai/core'
 import { storage } from '@h-ai/storage'
-import { eventually, network, route, value } from './cluster-fixture.mjs'
+import { docker, eventually, network, route, value } from './cluster-fixture.mjs'
 
 const image = 'ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z'
 
@@ -39,6 +39,15 @@ test('四节点对象存储在单节点突然退出时可读写，丢失写入�
     }))
   }
   const [first, second, third] = nodes
+  const addresses = () => Promise.all(nodes.map(node => docker([
+    'inspect',
+    '--format',
+    '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}',
+    node.id,
+  ])))
+  const original = await addresses()
+  assert.equal(new Set(original).size, nodes.length)
+  assert.ok(original.every(Boolean))
   await eventually(async () => (await Promise.all(nodes.map(node => healthy(node, true)))).every(Boolean), 'four S3 endpoints', 60000)
   const entry = await route(t, first)
   const objects = [
@@ -82,10 +91,10 @@ test('四节点对象存储在单节点突然退出时可读写，丢失写入�
     t.diagnostic(`失去写入仲裁后返回失败 ${Date.now() - lost} ms`)
     assert.equal(disputed.success, false)
     const restore = Date.now()
-    await Promise.all([
-      second.start(),
-      first.start(),
-    ])
+    // 并发重启可能交换地址。存活节点还会按之前的地址核对磁盘身份。
+    await first.start()
+    await second.start()
+    assert.deepEqual(await addresses(), original, 'MinIO 节点地址与磁盘身份必须保持一致')
     await eventually(async () => (await Promise.all(nodes.map(node => healthy(node, true)))).every(Boolean), 'storage quorum restoration')
     // 节点间心跳恢复时，写入仍可能被限流。只对明确的 503 SlowDownWrite 等待就绪，
     // 每次试写使用独立键，不重放前面结果未知的业务请求。
