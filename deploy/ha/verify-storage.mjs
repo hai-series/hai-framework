@@ -87,8 +87,29 @@ test('四节点对象存储在单节点突然退出时可读写，丢失写入�
       first.start(),
     ])
     await eventually(async () => (await Promise.all(nodes.map(node => healthy(node, true)))).every(Boolean), 'storage quorum restoration')
-    // 恢复后每个入口均已报告可以再少一个节点，避免只检查到部分仲裁。
+    // 节点间心跳恢复时，写入仍可能被限流。只对明确的 503 SlowDownWrite 等待就绪，
+    // 每次试写使用独立键，不重放前面结果未知的业务请求。
+    let throttled = 0
+    await eventually(async () => {
+      const key = `readiness/${randomBytes(12).toString('hex')}`
+      const body = randomBytes(32)
+      const probe = await storage.file.put(key, body, {
+        signal: AbortSignal.timeout(30000),
+      })
+      if (!probe.success) {
+        const reason = probe.error.cause
+        if (reason?.name === 'SlowDownWrite' && reason.$metadata?.httpStatusCode === 503) {
+          throttled++
+          return false
+        }
+        throw new Error(probe.error.code)
+      }
+      assert.equal(value(await storage.file.get(key)).equals(body), true)
+      return true
+    }, 'object write and read-back after quorum restoration', 60000)
+    t.diagnostic(`健康探针恢复后，试写仍遇到限流 ${throttled} 次`)
     await put(2)
+    const committed = value(await storage.file.exists('tenant/uncertain.bin'))
     for (const node of nodes) {
       // 节点恢复后分别直连核对，避免在健康连接尚未关闭时切换其上游。
       value(await storage.close())
@@ -101,6 +122,9 @@ test('四节点对象存储在单节点突然退出时可读写，丢失写入�
         accessKeyId,
         secretAccessKey,
       }))
+      assert.equal(value(await storage.file.exists('tenant/uncertain.bin')), committed)
+      if (committed)
+        assert.equal(value(await storage.file.get('tenant/uncertain.bin')).equals(objects[2]), true)
       for (const [index] of objects.entries())
         await check(index)
     }
