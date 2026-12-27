@@ -5,7 +5,7 @@
  */
 
 import antfu, { GLOB_SRC } from '@antfu/eslint-config'
-import { haiQualityConfig } from './eslint-rules.js'
+import { haiQualityConfig } from '../../packages/cli/templates/base/eslint-rules.js'
 
 export default antfu({
   // unused-imports 使用 TS 规则，JS 同样使用 TS parser 以保持 scope 契约一致。

@@ -1,6 +1,9 @@
 {
   "extends": ["//"],
   "tasks": {
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/cli/templates/base/eslint-rules.js"]
+    },
     "build": {
       "env": ["$TURBO_EXTENDS$", "GITHUB_SHA"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/usage/**", "$TURBO_ROOT$/package.json"],
