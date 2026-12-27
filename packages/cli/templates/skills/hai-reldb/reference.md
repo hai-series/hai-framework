@@ -612,3 +612,7 @@ if (!result.success)
 生产仅使用 PostgreSQL/MySQL；SQLite（含磁盘文件）只用于开发/明确测试，不能作为跨主机共享状态。 NODE_ENV 或 HAI_CORE_ENV 为 production 时在初始化成功前检查，只有 HAI_E2E=1/HAI_E2E_MOCK=1 明确测试豁免。不要将租约当作最终写入条件，外部未知效果须按稳定业务键核对。
 
 SQLite 的 sync 与 worker 执行方式都将唯一约束冲突报告为 `DUPLICATE_ENTRY`。应用可按错误码处理重复记录。
+
+## 多副本连接预算
+
+PostgreSQL 省略 `pool` 也会使用 `min=1`、`max=10`、`idleTimeout=30000`、`acquireTimeout=10000`、`queueLimit=1000`、`statementTimeout=60000` 和 `lockTimeout=10000`。超时单位为毫秒，获取、语句和锁超时必须为正。并发上限按滚动更新峰值副本数乘每进程池上限核算，保留运维与故障切换余量。MySQL 使用独立池配置，首次认证应使用可信 CA 和验证主机名的 TLS。

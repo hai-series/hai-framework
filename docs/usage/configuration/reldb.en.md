@@ -41,13 +41,18 @@ Wait for a successful database connection before starting modules that need it, 
 | `user` | String | Optional | Database username. |
 | `password` | String | Optional | Database password. Supply it through the private server environment. |
 | `ssl` | Boolean, `"require"`, `"prefer"`, `"allow"`, `"disable"`, or object | Optional | TLS setting passed to `pg`. TLS options in the URL can override this field. |
-| `pool` | Object | Optional | When an object is present, RelDB fills in the defaults below. Without the object, the pool holds at most 10 connections, retains a minimum of 0, reclaims idle connections after 10 seconds, and uses no acquisition timeout. |
+| `pool` | Object | Optional | These defaults also apply when omitted. |
 | `pool.min` | Nonnegative integer | `1` | Minimum number of established connections to retain. The pool opens connections on demand. |
 | `pool.max` | Positive integer | `10` | Maximum connections per pool. |
 | `pool.idleTimeout` | Nonnegative integer | `30000` | Idle timeout in milliseconds. `0` disables idle cleanup. |
-| `pool.acquireTimeout` | Nonnegative integer | `10000` | Connection acquisition timeout in milliseconds. `0` disables the pool acquisition timeout. |
+| `pool.acquireTimeout` | 1–2147483647 | `10000` | Connection acquisition deadline in ms. Zero is invalid. |
+| `pool.queueLimit` | Positive integer | `1000` | Maximum number of waiting requests. |
+| `pool.statementTimeout` | 1–2147483647 | `60000` | Statement timeout in ms. |
+| `pool.lockTimeout` | 1–2147483647 | `10000` | Lock timeout in ms. |
 
 ### MySQL
+
+Configure a trusted CA and matching DNS name for full authentication with mysql2. Verify TLS when connections fail. Keep unauthenticated public key retrieval disabled.
 
 | Field | Type | Requirement or default | Meaning |
 | --- | --- | --- | --- |

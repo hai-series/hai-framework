@@ -26,6 +26,8 @@ PostgreSQL `schema` — A provisioned schema. Omit to keep the connection defaul
 
 ## Features
 
+PostgreSQL defaults apply when `pool` is omitted. Acquisition and lock waits default to 10 seconds, statements to 60 seconds and the queue to 1,000 waiters. Use verified TLS for MySQL.
+
 | Task                          | Entry point             | Guide                                                       |
 | ----------------------------- | ----------------------- | ----------------------------------------------------------- |
 | Create an orders table        | `reldb.ddl.createTable` | [Usage](../../docs/usage/function/reldb.en.md#schema)       |

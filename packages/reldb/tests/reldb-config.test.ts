@@ -281,3 +281,14 @@ describe('reldb.pagination', () => {
     })
   })
 })
+
+it('未提供 PostgreSQL 池配置时也有排队、连接和 SQL 预算', () => {
+  expect(ReldbConfigSchema.parse({ type: 'postgresql', database: 'test' })).toMatchObject({
+    pool: {
+      acquireTimeout: 10000,
+      queueLimit: 1000,
+      statementTimeout: 60000,
+      lockTimeout: 10000,
+    },
+  })
+})

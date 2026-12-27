@@ -54,6 +54,7 @@ const PG_DOLLAR_TAG_REGEX = /^\$([A-Z_]\w*)?\$/i
  * ```
  */
 interface PgPool {
+  readonly waitingCount: number
   query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[], rowCount: number }>
   connect: () => Promise<PgClient>
   end: () => Promise<void>
@@ -90,6 +91,14 @@ interface PgClient {
 export function createPostgresProvider(): ReldbProvider {
   /** 连接池实例 */
   let pool: PgPool | null = null
+  let queueLimit = 1000
+
+  // pg 的 query 和事务入口均同步进入借用队列，入队前统一限制待处理数量。
+  function availablePool(): PgPool {
+    if (!pool || pool.waitingCount >= queueLimit)
+      throw new Error('PostgreSQL connection queue unavailable')
+    return pool
+  }
   /** 只有健康检查完成的连接才可供业务使用；清理失败仍保留底层资源。 */
   let ready = false
   // 关闭等待已借出的连接时，仍须使用原有路径。
@@ -332,7 +341,7 @@ export function createPostgresProvider(): ReldbProvider {
   /** 独立语句也需借用同一个连接执行路径设置和业务查询，保留驱动错误供上层分类。 */
   async function query(sql: string, params?: unknown[]) {
     if (!schema)
-      return pool!.query(sql, params)
+      return availablePool().query(sql, params)
     let original: unknown
     const result = await withPgTransaction(
       'BEGIN',
@@ -551,7 +560,7 @@ export function createPostgresProvider(): ReldbProvider {
 
     const releaseOwnership = retainTransaction()
     try {
-      client = await pool!.connect()
+      client = await availablePool().connect()
       await beginScoped(client, 'BEGIN')
     }
     catch (error) {
@@ -606,7 +615,7 @@ export function createPostgresProvider(): ReldbProvider {
     let client: PgClient | undefined
     let discard = false
     try {
-      client = await pool!.connect()
+      client = await availablePool().connect()
       const connection = client
       return await runPooledTransaction({
         begin: () => beginScoped(connection, begin),
@@ -666,6 +675,7 @@ export function createPostgresProvider(): ReldbProvider {
         const { Pool } = createRequire(import.meta.url)('pg')
 
         schema = config.schema
+        queueLimit = config.pool.queueLimit
         pool = new Pool({
           connectionString: config.url,
           host: config.host,
@@ -674,10 +684,12 @@ export function createPostgresProvider(): ReldbProvider {
           user: config.user,
           password: config.password,
           ssl: config.ssl,
-          min: config.pool?.min,
-          max: config.pool?.max ?? 10,
-          idleTimeoutMillis: config.pool?.idleTimeout,
-          connectionTimeoutMillis: config.pool?.acquireTimeout,
+          min: config.pool.min,
+          max: config.pool.max,
+          idleTimeoutMillis: config.pool.idleTimeout,
+          connectionTimeoutMillis: config.pool.acquireTimeout,
+          statement_timeout: config.pool.statementTimeout,
+          lock_timeout: config.pool.lockTimeout,
         }) as PgPool
 
         // pg-pool 会移除损坏的空闲连接；必须监听 error，避免 EventEmitter 使进程退出。

@@ -408,3 +408,43 @@ it('按事务绑定预建 schema，连接复用、普通查询、批处理和建
     await reldb.sql.execute('DROP TABLE public.review_items')
   }
 })
+
+it('池满时限制队列与获取时间，锁和语句独立超时后可以继续借用', async () => {
+  await reldb.close()
+  try {
+    expect((await reldb.init({
+      ...config,
+      type: 'postgresql',
+      pool: {
+        max: 1,
+        queueLimit: 1,
+        acquireTimeout: 400,
+        statementTimeout: 250,
+        lockTimeout: 100,
+      },
+    })).success).toBe(true)
+    const tx = await reldb.tx.begin()
+    if (!tx.success)
+      throw new Error('PostgreSQL transaction unavailable')
+    try {
+      const queued = reldb.sql.get('SELECT 1')
+      const immediate = await reldb.tx.begin()
+      if (immediate.success)
+        await immediate.data.rollback()
+      expect(immediate.success).toBe(false)
+      expect((await queued).success).toBe(false)
+    }
+    finally {
+      await tx.data.rollback()
+    }
+    expect((await reldb.sql.get('SELECT pg_sleep(1)')).success).toBe(false)
+    expect(await reldb.sql.get('SELECT 1 AS n')).toMatchObject({
+      success: true,
+      data: { n: 1 },
+    })
+  }
+  finally {
+    await reldb.close()
+    expect((await reldb.init(config)).success).toBe(true)
+  }
+})

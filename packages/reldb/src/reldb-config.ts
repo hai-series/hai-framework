@@ -92,8 +92,14 @@ export const PoolConfigSchema = z.object({
   max: z.number().int().min(1).default(10),
   /** PostgreSQL 空闲连接超时，毫秒（默认 30000；0 禁用） */
   idleTimeout: z.number().int().min(0).default(30000),
-  /** 获取连接超时，毫秒（默认10000）；PostgreSQL >=0，0禁用；MySQL排队+建连总期限为1–2147483647 */
-  acquireTimeout: z.number().int().min(0).default(10000),
+  /** 获取连接期限，毫秒，默认 10 秒，禁止无限等待。 */
+  acquireTimeout: z.number().int().min(1).max(2147483647).default(10000),
+  /** 等待连接的最大请求数，超过时立即失败。 */
+  queueLimit: z.number().int().positive().default(1000),
+  /** PostgreSQL 单条语句执行超时，单位毫秒。 */
+  statementTimeout: z.number().int().min(1).max(2147483647).default(60000),
+  /** PostgreSQL 等待数据库锁的超时，单位毫秒。 */
+  lockTimeout: z.number().int().min(1).max(2147483647).default(10000),
 })
 
 /**
@@ -285,7 +291,7 @@ const NetworkConfigSchema = z.object({
   ssl: SslConfigSchema.optional(),
 
   /** 连接池配置 */
-  pool: PoolConfigSchema.optional(),
+  pool: PoolConfigSchema.prefault({}),
 })
 
 // ─── 各数据库类型配置 Schema ───
