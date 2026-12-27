@@ -1,10 +1,10 @@
 import type { Actions, PageServerLoad } from './$types'
+import process from 'node:process'
 import { resolve } from '$app/paths'
 import { core } from '@h-ai/core'
 import { iam, IamConfigSchema } from '@h-ai/iam'
 import { fail, redirect } from '@sveltejs/kit'
 import { z } from 'zod'
-import { production } from '#lib/server/config.js'
 
 const login = z.object({
   username: z.string().trim().min(3).max(100),
@@ -48,7 +48,7 @@ export const actions = {
     cookies.set('agent_session', result.data.tokens.accessToken, {
       path: resolve('/'),
       httpOnly: true,
-      secure: production(),
+      secure: process.env.NODE_ENV === 'production' || process.env.HAI_CORE_ENV === 'production',
       sameSite: 'strict',
       maxAge: result.data.tokens.expiresIn,
     })

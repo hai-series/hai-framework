@@ -16,7 +16,7 @@ pnpm exec turbo run build --filter=agent^...
 pnpm --filter agent dev
 ```
 
-Open the local URL printed by the dev server. Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents. Browser tests create isolated accounts and data directories.
+Open the local URL printed by the dev server. Set `HAI_IAM_REGISTER_ENABLED=true` in `apps/agent/.env.local` for local registration. Register at least one backend and Runner environment for real agents.
 
 ## Usage
 
@@ -95,6 +95,8 @@ Retained outputs include script, design, editable storyboard Markdown, WAVs, sub
 For one-command startup, ports, runtime boundaries, and data flow, see [Docker Compose deployment](deploy/README.en.md).
 
 Keep private values in `.env.local`; process environment overrides matching fields. See [.env.example](.env.example) and [ACP configuration](../../docs/usage/configuration/ai.md#acp-接入与模型能力).
+
+Serve production traffic over HTTPS. If either `NODE_ENV` or `HAI_CORE_ENV` is `production`, the login cookie uses `Secure` and startup checks the shared backends. Unset `HAI_E2E` and `HAI_E2E_MOCK` before deployment.
 
 `config/_kit.yml` sets trusted proxies, access rules and fixed-window rate limiting. The app allows 360 requests per trusted client IP every 60 seconds by default. Production instances share counters in Redis. [Kit HTTP configuration](../../docs/usage/configuration/kit.en.md)
 
@@ -186,7 +188,7 @@ pnpm --filter agent test:e2e e2e/workbench.spec.ts
 pnpm --filter agent test:e2e e2e/tools-workbench.spec.ts
 ```
 
-The managed E2E entry allocates isolated data. The tools config enables the Runner executor; the default browser config does not claim jobs. Cross-node disabling additionally needs an API node sharing the test database/Storage with `selection: {}`, supplied as `AGENT_E2E_DISABLED_TOOLS_URL`; otherwise that case is explicitly skipped.
+Browser tests run `pnpm build` and `pnpm preview --mode test`. The default `.env.test` enables the Runner executor and reuses the database, uploads and vectors under `data/test/`. Use a dedicated test directory and [verify authentication on both nodes](../../docs/usage/getting-started/build.en.md#iam-readiness). For the cross-node tool test, both nodes must share the test database, Storage and Redis session cache. Give each node a distinct `HAI_RUNNER_NODEID`. Set `workbench.selection: {}` on the second node and pass its URL as `AGENT_E2E_DISABLED_TOOLS_URL`. The test skips if the URL is missing.
 
 Real model acceptance needs registered gateways, models and container environments. Use two accounts and two execution nodes to check isolation, resume, approvals, models, files and tool ownership. Keep browser evidence in test output directories.
 

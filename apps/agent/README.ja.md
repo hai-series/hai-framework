@@ -16,7 +16,7 @@ pnpm exec turbo run build --filter=agent^...
 pnpm --filter agent dev
 ```
 
-端末に表示されたローカル URL を開きます。ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。ブラウザーテストは独立したアカウント・データディレクトリを作ります。
+端末に表示されたローカル URL を開きます。ローカル登録は `apps/agent/.env.local` の `HAI_IAM_REGISTER_ENABLED=true` で有効にします。実エージェント用にバックエンドと Runner 環境を登録します。
 
 ## 使い方
 
@@ -95,6 +95,8 @@ LLM、既定 WAV TTS、web/video 環境、browserProxy を設定し、website_vi
 2 台の Worker の起動方法、ポート、実行環境とデータ通信については、[Docker Compose デプロイ](deploy/README.ja.md) を参照してください。
 
 非公開値は `.env.local` に保存し、同じ項目のプロセス環境変数で上書きします。[.env.example](.env.example) と [ACP 設定](../../docs/usage/configuration/ai.md) を参照してください。
+
+本番では HTTPS を使用します。`NODE_ENV` または `HAI_CORE_ENV` が `production` の場合、ログイン Cookie に `Secure` を設定し、起動時に共有バックエンドを確認します。デプロイ前に `HAI_E2E` と `HAI_E2E_MOCK` を解除してください。
 
 `config/_kit.yml` に信頼済みプロキシ、アクセス規則、固定ウィンドウ式のレート制限を設定します。既定では信頼できるクライアント IP ごとに 60 秒間で 360 回まで許可します。本番の複数インスタンスは Redis でカウンターを共有します。 [Kit の HTTP 設定](../../docs/usage/configuration/kit.ja.md)
 
@@ -186,7 +188,7 @@ pnpm --filter agent test:e2e e2e/workbench.spec.ts
 pnpm --filter agent test:e2e e2e/tools-workbench.spec.ts
 ```
 
-管理された E2E 入口が独立データを作成します。ツール専用設定は Runner executor を有効化し、既定のブラウザー設定はジョブを取得しません。ノード間の無効化テストには同じテスト DB・Storage を共有し `selection: {}` の別 API ノードが必要です。`AGENT_E2E_DISABLED_TOOLS_URL` で渡し、ない場合はその項目を明示的にスキップします。
+ブラウザーテストは `pnpm build` と `pnpm preview --mode test` を実行します。既定の `.env.test` では Runner executor が有効で、`data/test/` のデータベース、アップロードとベクトルを再利用します。専用のテストディレクトリを使い、[複数台での認証を確認](../../docs/usage/getting-started/build.ja.md#iam-readiness)してください。ノード間のツール無効化テストでは、両ノードでテスト用 DB、Storage、Redis のセッションキャッシュを共有し、`HAI_RUNNER_NODEID` には異なる値を設定します。2 台目に `workbench.selection: {}` を設定し、その URL を `AGENT_E2E_DISABLED_TOOLS_URL` に指定します。URL がなければこのテストはスキップされます。
 
 実モデルの受け入れにはゲートウェイ・モデル・コンテナ設定が必要です。2 アカウント・2 実行ノードで隔離、再開、承認、モデル、ファイル・ツールの帰属を確認し、ブラウザー証拠をテスト出力に保存します。
 

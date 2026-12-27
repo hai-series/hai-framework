@@ -12,8 +12,8 @@ import { ReldbConfigSchema } from '@h-ai/reldb'
 import { StorageConfigSchema } from '@h-ai/storage'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
-import { configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, parameterizeConfig, renderEnvironment, runtimeEnvironmentVariables } from '../src/commands/cli-config-environment.js'
-import { generateConfigFile, generateEnvExample } from '../src/commands/cli-config-templates.js'
+import { configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, parameterizeConfig, renderEnvironment } from '../src/commands/cli-config-environment.js'
+import { generateConfigFile, generateEnvExample, runtimeEnvironmentVariables } from '../src/commands/cli-config-templates.js'
 import { loadConfigText } from './helpers/config.js'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -176,6 +176,16 @@ describe('environment configuration', () => {
     expect(runtimeEnvironmentVariables('const ring = process.env.HAI_CRYPTO_TRANSPORT_SERVERKEYRING')).toMatchObject([
       { name: 'HAI_CRYPTO_TRANSPORT_SERVERKEYRING' },
     ])
+  })
+  it('共享状态判断只展开实际传入的进程环境，合并显式读取并排除 Vite 内置值', () => {
+    const source = 'core.module.requiresSharedState( process.env ) && process.env.NODE_ENV && import.meta.env.PROD'
+    expect(runtimeEnvironmentVariables(source).map(entry => entry.name)).toEqual([
+      'NODE_ENV',
+      'HAI_CORE_ENV',
+      'HAI_E2E',
+      'HAI_E2E_MOCK',
+    ])
+    expect(runtimeEnvironmentVariables('core.module.requiresSharedState(settings)')).toEqual([])
   })
   it('同一份数据库 YAML 仅通过环境变量即可切换三种 Provider，并拒绝非法类型/端口', () => {
     const yaml = generateConfigFile('db')

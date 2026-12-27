@@ -16,7 +16,7 @@ pnpm exec turbo run build --filter=agent^... # 输入应用名，构建所依赖
 pnpm --filter agent dev                      # 使用开发配置启动，终端显示访问地址。
 ```
 
-打开终端显示的本地地址。在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。纯浏览器测试会初始化独立账号与数据目录。
+打开终端显示的本地地址。在 `apps/agent/.env.local` 设置 `HAI_IAM_REGISTER_ENABLED=true` 允许本地创建账号。按下面的配置登记至少一个后端和 Runner 环境。
 
 ## 使用方式
 
@@ -95,6 +95,8 @@ HTML 预览允许脚本交互，使用没有 same-origin 权限的 iframe 和默
 双 Worker 的一键启动、端口、运行时边界和数据通讯图见 [Docker Compose 部署](deploy/README.md)。
 
 本机私有值放在 `.env.local`，相同字段的进程环境覆盖文件。完整参数见 [.env.example](.env.example) 和 [ACP 配置](../../docs/usage/configuration/ai.md#acp-接入与模型能力)。
+
+生产入口使用 HTTPS。`NODE_ENV` 或 `HAI_CORE_ENV` 任一为 `production` 时，登录 Cookie 启用 `Secure`，启动时检查共享后端。部署时移除 `HAI_E2E` 和 `HAI_E2E_MOCK`。
 
 `config/_kit.yml` 设置可信代理、访问规则和固定窗口限流。默认每个可信客户端 IP 每 60 秒最多请求 360 次，生产计数使用共享 Redis。 [Kit 入口配置](../../docs/usage/configuration/kit.md)
 
@@ -189,7 +191,7 @@ pnpm --filter agent test:e2e e2e/workbench.spec.ts # 产物编辑、历史、冲
 pnpm --filter agent test:e2e e2e/tools-workbench.spec.ts # Runner 真实工具提交、产物与权限。
 ```
 
-E2E 通过受管入口分配独立数据目录；工具专用配置启用 Runner executor，默认浏览器配置仍不领取作业。跨节点禁用用例另需同数据库与 Storage、`selection: {}` 的 API 节点，并将地址传为 `AGENT_E2E_DISABLED_TOOLS_URL`；缺少该前置时该项明确跳过。
+普通浏览器验收运行 `pnpm build` 和 `pnpm preview --mode test`。默认的 `.env.test` 启用 Runner executor 并复用 `data/test/` 内的数据库、上传和向量数据。使用独立测试目录，按[多实例认证验收](../../docs/usage/getting-started/build.md#iam-readiness)核对会话与权限。跨节点禁用测试需要两个节点共享测试数据库、Storage 和 Redis 会话缓存。为每个节点设置不同的 `HAI_RUNNER_NODEID`，在第二个节点配置 `workbench.selection: {}`，将其地址传给 `AGENT_E2E_DISABLED_TOOLS_URL`。未提供地址时跳过该项。
 
 真实模型验收需要另外登记网关、模型和容器环境。以两个账号、两个执行节点检查共享进程隔离、断线续看、审批、模型、文件与工具归属。浏览器证据放入测试输出目录。
 

@@ -6,8 +6,32 @@
  */
 
 import type { AiModuleConfig, CacheModuleConfig, CoreModuleConfig, DbModuleConfig, FeatureId, IamModuleConfig, ModuleConfigs, StorageModuleConfig } from '../cli-types.js'
+import type { ConfigEnvironmentVariable } from './cli-config-environment.js'
 import { stringify } from 'yaml'
-import { configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, parameterizeConfig, renderEnvironment } from './cli-config-environment.js'
+import { catalogByName, configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, parameterizeConfig, renderEnvironment } from './cli-config-environment.js'
+import { runtimeEnvironmentReferences } from './cli-config-references.js'
+
+/**
+ * 提取生成源码使用的环境入口，复用统一清单中的用途与约束。
+ * @param content - 生成后的 Vite、Playwright 或运行时源码
+ * @returns 已知入口的去重清单，供环境示例的可选部分使用
+ * @example 模块内部上下文
+ * ```ts
+ * const variables = runtimeEnvironmentVariables('const port = process.env.PORT')
+ * const name = variables[0]?.name // PORT（仅提取目录中已知变量）
+ * ```
+ */
+export function runtimeEnvironmentVariables(content: string): ConfigEnvironmentVariable[] {
+  const variables = new Map<string, ConfigEnvironmentVariable>()
+  for (const [name] of runtimeEnvironmentReferences(content)) {
+    const variable = catalogByName.get(name)
+    if (variable)
+      variables.set(name, variable)
+  }
+  return [
+    ...variables.values(),
+  ]
+}
 
 /**
  * 生成模块配置文件内容

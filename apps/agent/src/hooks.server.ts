@@ -6,7 +6,7 @@ import { core } from '@h-ai/core'
 import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import { paraglideMiddleware } from '#lib/paraglide/server.js'
-import { config, production } from '#lib/server/config.js'
+import { config } from '#lib/server/config.js'
 import { runtime } from '#lib/server/init.js'
 import { authenticRunnerRequest } from '#lib/server/runner-api.js'
 
@@ -37,7 +37,10 @@ const security: Handle = (input) => {
         ...http,
         rateLimit: http.rateLimit && {
           ...http.rateLimit,
-          store: core.access.createCacheRateLimitStore(cache, { namespace: 'agent', allowMemory: !production() }),
+          store: core.access.createCacheRateLimitStore(cache, {
+            namespace: 'agent',
+            allowMemory: !core.module.requiresSharedState(process.env),
+          }),
         },
       },
     })

@@ -29,6 +29,7 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
     const code = [
       '/** 示例变量不是运行配置：process.env.HAI_DOC02_DOCUMENTATION */',
       'export const actual = process.env.HAI_DOC02_RUNTIME',
+      'export const shared = core.module.requiresSharedState(process.env)',
       'export function read() {',
       '  /** 内部示例：process.env.HAI_DOC02_NESTED */',
       '  const actual = process.env["HAI_DOC02_BRACKET"]',
@@ -61,7 +62,16 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
         },
       },
     }))
+    // 生成器要能从空目录启动。隔离子进程的模块加载，防止仓库已有的 JSON 掩盖循环依赖。
+    const guard = `import { registerHooks } from 'node:module'
+      registerHooks({ resolve(id, context, next) {
+        if (id.endsWith('/cli-config-catalog.json'))
+          throw new Error('Cannot import the environment catalog before generating it')
+        return next(id, context)
+      } })`
     const result = spawnSync(process.execPath, [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(guard)}`,
       path.join(repository, 'scripts/generate-env-catalog.mjs'),
     ], {
       cwd: root,
@@ -78,6 +88,8 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
       expect(transport?.value).toBe('auto')
     }
     const variables = new Set(catalog.map(entry => entry.name))
+    expect(variables.has('HAI_E2E')).toBe(true)
+    expect(variables.has('HAI_E2E_MOCK')).toBe(true)
     expect(variables.has('HAI_DOC02_PROJECT_ROOT')).toBe(true)
     for (const suffix of [
       'DOCUMENTATION',
@@ -109,6 +121,8 @@ it('真实catalog排除JS/TS的JSDoc，保留运行入口、字符串生成代�
     expect(appResult.status, appResult.stdout + appResult.stderr).toBe(0)
     const application = await readFile(path.join(root, 'apps/fixture/.env.example'), 'utf8')
     expect(application).toContain('PORT=')
+    expect(application).toContain('# HAI_E2E=')
+    expect(application).toContain('# HAI_E2E_MOCK=')
     expect(application).not.toContain('HAI_CORE_NAME=')
     expect(application).toContain('HAI_DOC02_PROJECT_ROOT=\'/srv/fixture\'')
     expect(application).toContain('HAI_DEPLOY_PROVIDER_EXPOSE_HOSTPORT=\'18123\'')

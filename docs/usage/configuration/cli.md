@@ -40,6 +40,8 @@ orders/
 
 应用运行参数由所属宿主和模块读取。生成工程的覆盖优先级从高到低为进程变量、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML 或 `hai.json` 中的基础配置。私有值放在 `.env.<mode>.local` 或部署环境的秘密注入渠道。改完下次命令或启动时重新加载。 [环境文件与配置合并](runtime.md#配置从哪里来)
 
+启用缓存的 SvelteKit 工程通过 Core 选择限流存储。`.env.example` 中的 `HAI_E2E` 和 `HAI_E2E_MOCK` 只作说明。仅在隔离的测试环境中设为 `1`，这会允许本地后端和内存限流。生产部署移除两个开关。`NODE_ENV` 或 `HAI_CORE_ENV` 任一为 `production` 时，Kit 登录 Cookie 始终启用 `Secure`。
+
 <a id="configuration-fields"></a>
 
 ## 配置清单

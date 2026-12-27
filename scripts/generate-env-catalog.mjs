@@ -3,6 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import ts from 'typescript'
+import { runtimeEnvironmentReferences } from '../packages/cli/src/commands/cli-config-references.ts'
 import { environmentReferenceSource } from './env-reference-source.mjs'
 
 const root = process.cwd()
@@ -484,19 +485,8 @@ async function scan(directory) {
         })
       }
     }
-    for (const match of content.matchAll(/(?:process\.env|import\.meta\.env)(?:\?\.)?\.?(?:([A-Z][A-Z0-9_]+)|\[['"]([A-Z][A-Z0-9_]+)['"]\])|\$\{((?:HAI_|PUBLIC_|VITE_)[A-Z0-9_]+)(?::([^}]*))?\}/g)) {
-      const name = match[1] ?? match[2] ?? match[3]
-      if (name.endsWith('_') || (match[0].startsWith('import.meta.env') && [
-        'SSR',
-        'MODE',
-        'DEV',
-        'PROD',
-        'BASE_URL',
-      ].includes(name))) {
-        continue
-      }
+    for (const [name, value] of runtimeEnvironmentReferences(content)) {
       if (!explicit.has(name)) {
-        const value = match[4] ?? ''
         // Compose 的必填提示不提供默认值，`:-` 后才是示例可用的默认值。
         const fallback = !compose
           ? value
@@ -538,7 +528,7 @@ const extraDescriptions = {
   HAI_CONFIG_ADMIN_PASSWORD: ['首次创建配置管理员的独立密码', '满足 IAM 密码策略；仅在本地或目标进程注入；已有账号不改密'],
   HAI_ADMIN_DEFAULT_PASSWORD: ['首次创建管理员的密码', '满足 IAM 密码策略；敏感值仅在本地或目标进程注入'],
   HAI_DEPLOY_PRIVATE_PROXY: ['受管 Compose 私有代理拓扑的内部标志，由部署工具生成；应用用户不要手动设置', '仅后端无公开端口且存在入口代理时为 1；普通宿主不设置，使用显式 trustedProxies 配置自管入口'],
-  HAI_E2E: ['示例/模板端到端测试开关', '1 启用；其余值关闭'],
+  HAI_E2E: ['端到端测试允许使用本地后端和内存限流，生产部署须移除', '1 启用；其余值关闭'],
   CI: ['持续集成环境标记', 'true 或 1 启用；未设置为本地运行'],
   GITHUB_API_URL: ['发布检查使用的 GitHub API 基础地址', '有效 HTTP(S) URL；默认 https://api.github.com'],
   GITHUB_OUTPUT: ['GitHub Actions 步骤输出文件', '由工作流自动注入的可写文件路径'],
@@ -577,7 +567,7 @@ const extraDescriptions = {
   HF_HUB_OFFLINE: ['本地模型是否只使用已存在的离线权重', '1 启用；其余值关闭；离线权重缺失时启动失败'],
   HAI_E2E_DATA_ROOT: ['端到端测试的隔离运行数据目录', '目录路径'],
   HAI_E2E_LIVE: ['AI 示例启用真实厂商端到端测试', '1 启用；其余值关闭'],
-  HAI_E2E_MOCK: ['AI 示例使用确定性端到端测试服务', '1 启用；其余值关闭'],
+  HAI_E2E_MOCK: ['端到端测试允许使用本地后端和内存限流，AI 示例还启用模拟服务，生产部署须移除', '1 启用；其余值关闭'],
   HAI_KIT_COOKIE_KEY: ['kit Cookie 加密密钥', '满足 crypto SM4 密钥格式；敏感值仅本机或目标进程注入'],
   HAI_PARTNER_USERNAME: ['企业官网合作伙伴演示的登录用户名', '非空字符串'],
   HAI_PARTNER_PASSWORD: ['企业官网合作伙伴演示的登录密码', '敏感字符串，仅本机或目标进程注入'],

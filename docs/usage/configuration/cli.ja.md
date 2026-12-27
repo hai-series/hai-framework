@@ -38,6 +38,8 @@ orders/
 
 実行時設定は各ホストとモジュールが読みます。生成プロジェクトでの優先順位は、プロセス環境変数、`.env.<mode>.local`、`.env.local`、`.env.<mode>`、`.env`、YAML または `hai.json` の基礎設定の順です。秘密値は `.env.<mode>.local` または対象環境のシークレット機能で供給します。変更は次のコマンド実行またはアプリの起動時に読み込まれます。 [環境ファイルと設定のマージ](runtime.ja.md#sources)
 
+キャッシュを使う SvelteKit プロジェクトでは Core の判定に従ってレート制限の保存先を選びます。`.env.example` の `HAI_E2E` と `HAI_E2E_MOCK` はコメントです。分離したテスト環境でのみ、いずれかを `1` に設定するとローカルのバックエンドとメモリ内のレート制限を使用できます。本番へのデプロイ前に両方を解除してください。`NODE_ENV` または `HAI_CORE_ENV` が `production` なら、Kit のログイン Cookie には常に `Secure` が設定されます。
+
 <a id="configuration-fields"></a>
 
 ## 設定一覧

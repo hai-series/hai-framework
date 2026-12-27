@@ -241,6 +241,8 @@ Fullstack 创建时为 `admin`、`audit_admin`、`config_admin` 和 `business_op
 
 沿现有服务层按顺序落实 schema → 当前授权与操作权限 → 从资源 ID 查所有者/范围 → 需要时核验对应操作凭据 → 存储/通知等副作用 → HaiResult 与审计。框架身份授权不能替代业务资源范围，数据库实体/存储 key 不交给客户端决定。文件失败、checksum 不匹配、不可覆盖冲突及通知失败/延迟分别向调用方反馈，并按业务一致性要求事务回滚或补偿；不能静默返回成功。
 
+服务端进程的 `NODE_ENV` 或 `HAI_CORE_ENV` 任一为 `production` 时，登录 Cookie 启用 `Secure`，对外使用 HTTPS。共享后端和限流存储按 `core.module.requiresSharedState(process.env)` 判断。只有这里允许 `HAI_E2E=1` 或 `HAI_E2E_MOCK=1` 放宽共享要求，测试开关不改变 Cookie 安全属性。生产部署清除测试开关。
+
 按本次真实输入、资源和副作用选取下面检查，并把适用项变成可观察验收。不能用“已遵循安全规范”或 lint 通过替代行为证据。
 
 | 边界 | 实现要求 | 验收证据 |

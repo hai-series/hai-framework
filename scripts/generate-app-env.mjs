@@ -3,7 +3,8 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { parseEnv } from 'node:util'
-import { configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, renderEnvironment, runtimeEnvironmentVariables } from '../packages/cli/src/commands/cli-config-environment.ts'
+import { configEnvironmentVariables, documentConfig, moduleEnvironmentVariables, renderEnvironment } from '../packages/cli/src/commands/cli-config-environment.ts'
+import { runtimeEnvironmentReferences } from '../packages/cli/src/commands/cli-config-references.ts'
 import { environmentReferenceSource } from './env-reference-source.mjs'
 
 const catalog = JSON.parse(await readFile('packages/cli/src/commands/cli-config-catalog.json', 'utf8'))
@@ -36,8 +37,8 @@ async function runtimeVariables(directory, names = new Set()) {
       await runtimeVariables(file, names)
     }
     else if (/\.(?:ts|js|svelte)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
-      for (const variable of runtimeEnvironmentVariables(environmentReferenceSource(await readFile(file, 'utf8'), file)))
-        names.add(variable.name)
+      for (const [name] of runtimeEnvironmentReferences(environmentReferenceSource(await readFile(file, 'utf8'), file)))
+        names.add(name)
     }
   }
   return names

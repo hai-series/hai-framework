@@ -22,14 +22,14 @@ export const POST = kit.handler(async ({ request, cookies, locals }) => {
 
   const session = await createPartnerAdminSession(username)
   if (!session.success)
-    return kit.response.error('SESSION_UNAVAILABLE', m.admin_login_failed(), 503)
+    return kit.response.error('SESSION_UNAVAILABLE', m.admin_login_failed({}, { locale }), 503)
   const config = getPartnerAdminConfig()
 
   cookies.set('corp_partner_access_token', session.data, {
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: process.env.NODE_ENV === 'production' || process.env.HAI_CORE_ENV === 'production',
     maxAge: config.sessionTtlSeconds,
   })
 

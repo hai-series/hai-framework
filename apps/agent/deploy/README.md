@@ -130,7 +130,7 @@ docker compose -p hai-agent-mysql --env-file .env.agent-compose \
 
 B 在全新的 IAM 数据库上创建 Redis 缓存代次。已有 IAM 数据库丢失缓存标记时使用框架的离线修复。各 Worker 启动时从 Docker 网络解析模型上游的 IPv4 地址，上游换址后重启 C/D。 [IAM 缓存恢复](../../../docs/usage/data/iam.md#iam-read-cache-recovery)
 
-同一宿主并行导入和运行镜像时会产生磁盘争用。Compose 给常规 Redis 命令预留 30 秒、正文回放命令预留 400 毫秒，Runner 租约为 60 秒。先看 A/B 的缓存错误和 C/D 的租约日志，再核对数据库中的最终回执。
+同一主机并行导入镜像和运行测试时可能出现磁盘争用。Compose 将常规 Redis 命令超时设为 30 秒，Runner 租约设为 60 秒。正文回放客户端单独使用 400 毫秒的命令超时。先看 A/B 的缓存错误和 C/D 的租约日志，再[核对最终回执和数据库锁等待](../../../docs/usage/data/agent.md#events)。
 
 ## 存储和性能
 

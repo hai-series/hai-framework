@@ -119,6 +119,14 @@ describe('generated environment profiles', () => {
     }
     expect(parseEnv(await readFile(path.join(clone, '.env.test'), 'utf8')).HAI_DB_DATABASE).toBe('./data/test/app.db')
     const publicProduction = parseEnv(await readFile(path.join(clone, '.env.prod'), 'utf8'))
+    if (appType === 'admin' || appType === 'h5') {
+      const example = await readFile(path.join(envRoot, '.env.example'), 'utf8')
+      for (const flag of ['HAI_E2E', 'HAI_E2E_MOCK']) {
+        expect(example.split('\n').filter(line => line.startsWith(`# ${flag}=`))).toHaveLength(1)
+        expect(parseEnv(example)).not.toHaveProperty(flag)
+        expect(publicProduction).not.toHaveProperty(flag)
+      }
+    }
     expect(publicProduction.HAI_CRYPTO_TRANSPORT_SERVERKEYRING).toBeUndefined()
     const privateProduction = parseEnv(await readFile(path.join(envRoot, '.env.prod.local'), 'utf8'))
     const production = privateProduction.HAI_CRYPTO_TRANSPORT_SERVERKEYRING

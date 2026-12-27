@@ -43,6 +43,8 @@
 
 用户名默认是 `partner-admin`，开发示例密码见 `.env.dev` 的 `HAI_PARTNER_PASSWORD`，本机私有覆盖仍优先。测试模式读取 `.env.test`；生产使用独立私有密码。缺少密码时启动失败，凭据不写入日志。
 
+管理后台生产入口使用 HTTPS。`NODE_ENV` 或 `HAI_CORE_ENV` 任一为 `production` 时，会话 Cookie 启用 `Secure`。会话写入未确认时返回 503 和当前请求语言的通用提示，附带追踪编号，不签发 Cookie。
+
 ## 使用入门
 
 ### 🚀 快速开始

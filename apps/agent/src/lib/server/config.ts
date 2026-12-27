@@ -1,4 +1,3 @@
-import process from 'node:process'
 import { core } from '@h-ai/core'
 import { z } from 'zod'
 
@@ -82,8 +81,4 @@ export const agentConfigSchema = z.strictObject({
 })
 export function config() {
   return agentConfigSchema.parse(core.config.get('agent') ?? {})
-}
-
-export function production() {
-  return process.env.NODE_ENV === 'production' && process.env.HAI_E2E !== '1'
 }

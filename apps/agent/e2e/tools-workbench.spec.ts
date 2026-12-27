@@ -142,7 +142,7 @@ test('recovers a real accepted request after its HTTP response is lost and after
 
 test('rejects a previously available tool on a real node with its tool groups disabled', async ({ page }) => {
   const disabledOrigin = process.env.AGENT_E2E_DISABLED_TOOLS_URL
-  test.skip(!disabledOrigin, 'Requires a second API node sharing the test database and storage, with workbench.selection: {}.')
+  test.skip(!disabledOrigin, 'Requires a second API node sharing the test database, storage and Redis sessions, with a distinct Runner node ID and workbench.selection: {}.')
   await signupWorkbench(page)
   const catalog = await page.request.get('/api/workspace?catalog=1')
   expect(catalog.status()).toBe(200)

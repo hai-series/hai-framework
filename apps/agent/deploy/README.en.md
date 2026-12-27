@@ -47,7 +47,7 @@ Open `HAI_AGENT_ORIGIN`, which defaults to `http://127.0.0.1:3100`, sign in, and
 
 B initializes the Redis cache revision for a fresh IAM database. Use offline recovery if the revision is missing for an existing IAM database. Each worker resolves the model upstream's IPv4 address at startup. Restart C/D after the upstream address changes. [IAM cache recovery](../../../docs/usage/data/iam.en.md#iam-read-cache-recovery)
 
-Concurrent image imports and test runs can contend for disk I/O on a shared host. Compose uses a 30-second Redis command timeout and a 60-second Runner lease. Check cache diagnostics in A/B, lease diagnostics in C/D, and the final receipt in RelDB.
+Concurrent image imports and test runs can contend for disk I/O on a shared host. Compose sets a 30-second timeout for regular Redis commands and a 60-second Runner lease. The text replay client uses a separate 400 ms command timeout. Check cache errors in A/B and lease logs in C/D, then [verify the final receipt and inspect database lock waits](../../../docs/usage/data/agent.en.md#events).
 
 RelDB stores the workspace, queue, leases, controls, and final history. C/D publish text to Redis Streams. A forwards SSE and `Last-Event-ID`. B reads both cursors and independently archives completed turns. If fragments expire, the page clears the preview and displays the archived reply when it arrives.
 

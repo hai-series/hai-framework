@@ -99,7 +99,7 @@
 | キー | 値と保持期間 |
 | --- | --- |
 | `hai:kit:ratelimit:{<digest>}` | レート制限のキー族は 1 つです。正規化した信頼済みクライアントアドレスで `clientKey` を作り、`["agent", windowMs, clientKey]` の JSON を SHA-256 でハッシュ化します。初期値は `{count:1, resetAt:初回時刻+windowMs}`。時刻はミリ秒です。既定は 60 秒に 360 件で、加算しても TTL は維持します。超過は 429 を返します。本番は Redis を共有し、開発ではメモリを使用できます。 |
-| `agent_session` | IAM のアクセストークンを保持する HttpOnly、SameSite=Strict Cookie。本番では Secure です。有効期間は IAM の応答から取得し、ログアウト確認後に削除します。 |
+| `agent_session` | IAM のアクセストークンを保持する HttpOnly、SameSite=Strict Cookie。`NODE_ENV` または `HAI_CORE_ENV` が `production` なら、E2E テスト中も Secure が有効です。有効期間は IAM の応答から取得し、ログアウト確認後に削除します。 |
 | `agent-active-task` | タブの `sessionStorage` にあるタスク UUID。再読み込みで元のタスクを開き、サーバーは所有者を再確認します。 |
 
 既定の設定で、信頼済みアドレスからの初回要求が 1796000000000 ミリ秒に到着した場合の値を示します。
@@ -126,6 +126,10 @@
 ## ACP の受領情報とイベント
 
 本番では `hai:agent:response:<receipt>:<generation>` の Redis Stream に表示用テキストを保存します。レコードの連番は増加し、最後の書き込みから 1 時間で期限切れになります。1 ストリームにつき最大 1,024 件を保持し、この論理キーにも Redis の `keyPrefix` が適用されます。RelDB のスナップショットを取得し、受領 ID と実行世代、二つのカーソルで制御イベントと本文を再開します。本文は一度に最大 32 件取得します。Runner API は実行中ターンのインデックスを使い、最終回答、グラフ、最大 100 件のイベント要約を保存します。ターンのバージョンを照合するため安全に再試行でき、ブラウザーが切断しても保存が続きます。
+
+ツールのコマンドが終了コード 0 を返しても、ターン全体が失敗することがあります。受領 ID を使って Runner の最終状態、RelDB のアーカイブ、外部システムへの書き込み結果を照合してください。結果を確認するまで書き込みを繰り返さないでください。
+
+PostgreSQL の `55P03` が発生したら、ロックを待っている SQL 文を確認します。バックグラウンドのベクトルスキャンは、`hai_ai_memory_vector_scan_write_gate` のロックを取得できなければ後で再試行します。`hai_runner_executions` で待機している場合は、受領 ID で[タスクの状態と制御イベントを確認](runner.ja.md#event-write-failure)してください。
 
 | イベント | ブラウザーが利用する項目 |
 | --- | --- |

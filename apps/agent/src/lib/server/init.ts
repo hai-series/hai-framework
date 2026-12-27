@@ -17,7 +17,7 @@ import { runner, RunnerConfigSchema } from '@h-ai/runner'
 import { storage, StorageConfigSchema } from '@h-ai/storage'
 import { vecdb, VecdbConfigSchema } from '@h-ai/vecdb'
 import { artifactStore } from './artifacts.js'
-import { agentConfigSchema, config, production } from './config.js'
+import { agentConfigSchema, config } from './config.js'
 import { initWorkspace, value } from './data.js'
 import { bootstrapIamCache } from './iam-bootstrap.js'
 import { createPolicy, jobFiles } from './resources.js'
@@ -61,7 +61,7 @@ export const runtime = core.module.createRuntime([
       const api = config().runnerApi
       if (api && RunnerConfigSchema.parse(core.config.get('runner')).executor !== (api.role === 'worker'))
         throw new Error('Runner executor must be enabled only on the Worker role')
-      if (production()) {
+      if (core.module.requiresSharedState(process.env)) {
         const db = ReldbConfigSchema.parse(core.config.get('db'))
         const kv = CacheConfigSchema.parse(core.config.get('cache'))
         const vectors = VecdbConfigSchema.parse(core.config.get('vecdb'))

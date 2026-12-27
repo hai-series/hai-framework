@@ -38,6 +38,8 @@ Deployment uses the target package's directory when it contains `.env` and the l
 
 Each host and module reads its own runtime configuration. In generated projects, precedence runs from process variables to `.env.<mode>.local`, `.env.local`, `.env.<mode>`, `.env`, and finally the base values in YAML or `hai.json`. Keep private values in `.env.<mode>.local` or supply them through the target environment's secret configuration. The next command or application start reloads the files. [Environment files and configuration merging](runtime.en.md#sources)
 
+SvelteKit projects with caching use Core to select the rate limit store. The `HAI_E2E` and `HAI_E2E_MOCK` entries in `.env.example` are comments. Set either flag to `1` only in isolated tests to allow local backends and in-memory rate limiting. Unset both flags before deployment. Kit login cookies use `Secure` whenever either `NODE_ENV` or `HAI_CORE_ENV` is `production`.
+
 <a id="configuration-fields"></a>
 
 ## Configuration reference

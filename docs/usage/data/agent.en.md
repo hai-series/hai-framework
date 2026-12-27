@@ -97,7 +97,7 @@ A failed write releases the claim. After a 15-minute interruption, a retry check
 | Key or family | Value and lifecycle |
 | --- | --- |
 | `hai:kit:ratelimit:{<digest>}` | One rate-limit key family. The digest hashes the JSON array `["agent", windowMs, clientKey]`, where the key is based on the normalized, trusted client address. It starts at `{count:1, resetAt:firstRequestTime+windowMs}` in milliseconds. The default is 360 requests per 60 seconds. Increments keep the original TTL. Excess requests return 429. Production shares Redis, with in-memory counters available in development. |
-| `agent_session` | HttpOnly, SameSite=Strict IAM access-token cookie. Production enables Secure. IAM supplies its lifetime. The cookie is removed once logout is confirmed. |
+| `agent_session` | HttpOnly, SameSite=Strict IAM access-token cookie. Secure is enabled whenever either `NODE_ENV` or `HAI_CORE_ENV` is `production`, even during E2E tests. IAM supplies its lifetime. The cookie is removed once logout is confirmed. |
 | `agent-active-task` | Task UUID in per-tab `sessionStorage`. Reload uses it to open the original task and the server checks ownership again. |
 
 In the default configuration, a first request from one trusted address at 1796000000000 milliseconds creates this window.
@@ -124,6 +124,10 @@ The locale cookie `PARAGLIDE_LOCALE` and UI theme belong to their frameworks. To
 ## ACP receipts and events
 
 Production stores ephemeral text in Redis Streams at `hai:agent:response:<receipt>:<generation>`. Entries contain an increasing sequence and expire one hour after a new append. Each stream keeps up to 1,024 entries. The Redis `keyPrefix` still applies to this logical key. The workspace loads a RelDB snapshot and uses two cursors scoped to a receipt and execution generation to resume control events and text. A text page contains at most 32 entries. The Runner API scans indexed active turns and archives the final reply, chart, and up to 100 summary items. A turn version check protects the update. Archival continues after the browser disconnects.
+
+A tool command can exit with code 0 even if the turn fails. Use the receipt to check the final Runner status, the RelDB archive and any writes to external systems. Do not repeat a write until you know its outcome.
+
+For PostgreSQL `55P03`, identify the statement waiting for a lock. The background vector scanner schedules another attempt if it cannot lock `hai_ai_memory_vector_scan_write_gate`. If the wait involves `hai_runner_executions`, use the receipt to [check the task status and control events](runner.en.md#event-write-failure).
 
 | Event | Fields read by the browser |
 | --- | --- |

@@ -86,7 +86,7 @@ const haiHandle: Handle = async (input) => {
           ...http.rateLimit,
           store: core.access.createCacheRateLimitStore(cache, {
             namespace: 'corporate-website',
-            allowMemory: process.env.NODE_ENV !== 'production' || process.env.HAI_E2E === '1' || process.env.HAI_E2E_MOCK === '1',
+            allowMemory: !core.module.requiresSharedState(process.env),
           }),
         },
       },

@@ -63,6 +63,14 @@ pnpm exec hai upgrade "$target_version"
 
 从版本报告看 `releaseComplete`、`releases` 和本项目自定义项。依赖与配置改动走同一份验证清单。用数据副本验证迁移后仍能查询既有订单、登录和审计。保留旧镜像及上线前备份，以便在满足回退条件时恢复。 [CLI 预检说明](../function/cli.md)
 
+<a id="iam-readiness"></a>
+
+### 验证多实例登录和权限
+
+在隔离环境启动两个连接同一数据库和共享缓存的实例。用测试账号从 A 登录，在 B 查询有权访问的资源，再访问无权查看的资源并确认拒绝。通过 A 注销后，在 B 复用原凭据，确认已撤销的会话不能继续访问。
+
+停掉 A，通过 B 重新登录，记录写入和读取结果。A 恢复后核对用户编号、角色、锁定状态和会话。遇到初始化失败 `hai:iam:901` 时查看服务端根因。若同时出现 `hai:reldb:020`，先对照[账号表](../data/iam.md#table-hai-iam-users)检查实际结构。权限数据异常按[共享缓存恢复步骤](../data/iam.md#iam-read-cache-recovery)核对。
+
 <a id="stored-text-and-time"></a>
 
 ### 升级已有的长文本和时间列

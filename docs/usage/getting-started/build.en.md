@@ -63,6 +63,14 @@ pnpm exec hai upgrade "$target_version"
 
 Check `releaseComplete`, `releases`, and your customizations in the report. Apply one verification plan to dependency and configuration changes. Migrate a copy of the data and verify sign-in, existing orders, and audit logs. Keep the previous image and pre-release backup for recovery where the rollback plan permits it. [CLI preflight reference](../function/cli.en.md)
 
+<a id="iam-readiness"></a>
+
+### Verify authentication across instances
+
+Start two instances with the same isolated database and shared cache. Sign in on A with a test account. On B, read an allowed resource and check that a restricted resource is denied. Sign out on A and verify that the revoked session no longer grants access on B.
+
+Stop A and sign in again on B. Record a write and its read-back. After restarting A, compare user IDs, roles, lockout state and sessions. If startup reports `hai:iam:901`, inspect the server cause. For `hai:reldb:020`, check the actual schema against the [account table](../data/iam.en.md#table-hai-iam-users). See [shared cache recovery](../data/iam.en.md#iam-read-cache-recovery) for inconsistent permissions.
+
 <a id="stored-text-and-time"></a>
 
 ### Upgrade existing text and timestamp columns

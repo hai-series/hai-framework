@@ -5,7 +5,14 @@
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, Scalar } from 'yaml'
 import catalog from './cli-config-catalog.json' with { type: 'json' }
 
-const catalogByName = new Map(catalog.map(entry => [entry.name, entry]))
+/**
+ * CLI 生成配置和说明时共享只读索引，扫描源码本身无需加载目录。
+ * @example 模块内部上下文
+ * ```ts
+ * const port = catalogByName.get('PORT')
+ * ```
+ */
+export const catalogByName: ReadonlyMap<string, (typeof catalog)[number]> = new Map(catalog.map(entry => [entry.name, entry]))
 const catalogByPath = new Map(catalog.map(entry => [entry.path, entry]))
 
 /** YAML 使用配置块和列表表达结构；环境变量目录中的 JSON 覆盖说明不适合作为字段填写提示。 */
@@ -496,36 +503,4 @@ export function renderEnvironment(variables: ConfigEnvironmentVariable[]): strin
  */
 export function moduleEnvironmentVariables(module: string): ConfigEnvironmentVariable[] {
   return catalog.filter(entry => entry.module === module)
-}
-
-/**
- * 提取生成源码直接使用的环境入口，复用统一清单中的用途与约束。
- * @param content - 生成后的 Vite、Playwright 或运行时源码
- * @returns 已知入口的去重清单，供环境示例的可选部分使用
- * @example 模块内部上下文
- * ```ts
- * const variables = runtimeEnvironmentVariables('const port = process.env.PORT')
- * const name = variables[0]?.name // PORT（仅提取目录中已知变量）
- * ```
- */
-export function runtimeEnvironmentVariables(content: string): ConfigEnvironmentVariable[] {
-  const variables = new Map<string, ConfigEnvironmentVariable>()
-  for (const match of content.matchAll(/(?:process\.env|import\.meta\.env)(?:\?\.)?\.?(?:([A-Z][A-Z0-9_]+)|\[['"]([A-Z][A-Z0-9_]+)['"]\])|\$\{((?:HAI_|PUBLIC_|VITE_)[A-Z0-9_]+)(?::[^}]*)?\}/g)) {
-    const name = match[1] ?? match[2] ?? match[3]
-    if (match[0].startsWith('import.meta.env') && [
-      'SSR',
-      'MODE',
-      'DEV',
-      'PROD',
-      'BASE_URL',
-    ].includes(name)) {
-      continue
-    }
-    const variable = catalogByName.get(name)
-    if (variable)
-      variables.set(name, variable)
-  }
-  return [
-    ...variables.values(),
-  ]
 }

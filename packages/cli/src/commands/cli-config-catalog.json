@@ -4163,7 +4163,7 @@
     "name": "HAI_E2E",
     "module": "e2e",
     "path": "HAI_E2E",
-    "description": "示例/模板端到端测试开关",
+    "description": "端到端测试允许使用本地后端和内存限流，生产部署须移除",
     "value": "",
     "constraint": "1 启用；其余值关闭"
   },
@@ -4171,7 +4171,7 @@
     "name": "HAI_E2E_MOCK",
     "module": "e2e",
     "path": "HAI_E2E_MOCK",
-    "description": "AI 示例使用确定性端到端测试服务",
+    "description": "端到端测试允许使用本地后端和内存限流，AI 示例还启用模拟服务，生产部署须移除",
     "value": "",
     "constraint": "1 启用；其余值关闭"
   },

@@ -99,7 +99,7 @@
 | 键或键族 | 值与生命周期 |
 | --- | --- |
 | `hai:kit:ratelimit:{<digest>}` | 1 个限流键族。`digest` 对 `["agent", windowMs, clientKey]` 的 JSON 取 SHA-256，`clientKey` 来自规范化后的受信客户端地址。`{count:1, resetAt:首个请求时间+windowMs}` 开始计数，时间用毫秒。默认窗口 60 秒、360 次，续计保留原 TTL，超额返回 429。生产节点共用 Redis，本地开发可用内存。 |
-| `agent_session` | HttpOnly、SameSite=Strict 的 IAM 访问令牌 Cookie。生产启用 Secure，期限由 IAM 回执给出。退出确认后删除。 |
+| `agent_session` | HttpOnly、SameSite=Strict 的 IAM 访问令牌 Cookie。`NODE_ENV` 或 `HAI_CORE_ENV` 任一为 `production` 时启用 Secure，测试开关不豁免。期限由 IAM 回执给出。退出确认后删除。 |
 | `agent-active-task` | 当前标签页 `sessionStorage` 中的任务 UUID，刷新后用于重新打开原任务。服务端继续检查归属。 |
 
 默认设置下，受信地址的首个请求在 1796000000000 毫秒到达时，缓存写入以下值。
@@ -126,6 +126,10 @@
 ## ACP 回执与事件
 
 生产环境以 `hai:agent:response:<receipt>:<generation>` 保存 Redis Stream。每条记录携带递增序号和正文，每个流最多保留 1,024 条，最后一次新写入后保留 1 小时。Redis 配置的 `keyPrefix` 仍作用于这个逻辑键。工作区刷新时读取 RelDB 快照，SSE 用回执、执行代次和两个游标分别恢复控制事件与正文。每页最多 32 条片段。B 按活跃轮次索引发现已完成任务并归档最终回复、图表及最多 100 项事件摘要。归档使用轮次版本比较，浏览器断开后继续进行。
+
+工具命令的退出码为 0 时，整轮任务仍可能失败。按回执核对 Runner 终态、RelDB 归档和外部系统的实际写入。结果未确认前，不要重放写入。
+
+遇到 PostgreSQL `55P03` 时，先看等待锁的语句。后台向量扫描器未能取得 `hai_ai_memory_vector_scan_write_gate` 的锁时，会稍后重新申请。若阻塞的是 `hai_runner_executions`，请按回执[核对任务状态和控制事件](runner.md#event-write-failure)。
 
 | 事件 | 浏览器使用的字段 |
 | --- | --- |
