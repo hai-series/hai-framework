@@ -53,8 +53,8 @@
       image: `${images}/fullstack-order.${imageLocale}.png`,
       alt: m.site_contract_image,
       caption: m.site_contract_caption,
-      width: 1200,
-      height: 420,
+      width: 2720,
+      height: 1300,
       links: [
         { title: m.site_order_tutorial, slug: 'getting-started/tutorial', hash: '' },
         { title: m.site_api_guide, slug: 'development/frontend-backend', hash: '' },

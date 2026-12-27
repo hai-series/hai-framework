@@ -47,9 +47,9 @@ CLI が依存関係をインストールし、Git を初期化します。Web �
 
 ## 生成したアプリに注文画面を追加
 
-[注文管理チュートリアル](docs/usage/getting-started/tutorial.ja.md)では Fullstack テンプレートに注文機能を追加します。担当者が顧客名と `1250` セントを入力すると、サーバーから注文 ID が返ります。ページを再読み込みしても、その注文が一覧の先頭に残ります。
+[注文管理チュートリアル](docs/usage/getting-started/tutorial.ja.md)では、Fullstack テンプレートに [`CrudPage`](docs/usage/getting-started/kit.ja.md#order-page) で注文画面を追加します。担当者が「作成」を選び、顧客名と `1250` セントを入力すると、サーバーが注文 ID を返します。再読み込み後も顧客名で注文を検索できます。
 
-![保存した注文 4 件のうち、最後に登録した 1250 セントの注文が先頭に表示されています。](docs/usage/images/fullstack-order.ja-JP.png)
+![新着順の注文一覧。先頭にはデモ顧客の 1250 セントの注文があり、表の上に作成と検索、下にページ送りがあります。](docs/usage/images/fullstack-order.ja-JP.png)
 
 1. **入力と戻り値を一度だけ定義する。** [共通の契約](docs/usage/getting-started/serv.ja.md)に Zod で注文を定義します。`amountCents` は正の整数で、12.50 ドルなら `1250` です。クライアントは型付きで呼び出せ、サーバーは同じスキーマで入力を検証します。
 2. **サーバーで権限を確認する。** [業務担当者](docs/usage/getting-started/kit.ja.md)が注文を登録すると注文 ID が返ります。監査管理者は参照できますが、登録 API を直接呼び出しても `success: false` と `error.httpStatus: 403` が返ります。
