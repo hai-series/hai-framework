@@ -24,6 +24,9 @@ import { feedback } from '@h-ai/feedback'
 {{#if features.iam}}
 import { iam } from '@h-ai/iam'
 {{/if}}
+{{#if features.db}}
+import { reldb } from '@h-ai/reldb'
+{{/if}}
 import { serv } from '@h-ai/serv'
 import { {{api.contractExportName}} } from '{{api.contractPackageName}}'
 import { {{api.serviceProceduresFactoryName}} } from './server/procedures/index.js'
@@ -129,6 +132,9 @@ export function {{api.serviceAppFactoryName}}(_options: CreateApiServiceAppOptio
 {{/if}}
 
   const appOptions: Parameters<typeof serv.createApp>[0] = {
+{{#if features.db}}
+    readiness: async () => (await reldb.sql.get('SELECT 1 AS ready')).success,
+{{/if}}
 {{#if features.ai}}{{#if features.iam}}
     audio: audio.config,
 {{/if}}{{/if}}

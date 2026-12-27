@@ -34,6 +34,25 @@ describe('redis lifecycle ownership', { concurrent: false }, () => {
     }, { timeout: 10_000 })
   }
 
+  it('耗尽命令重试预算后连接仍能恢复，关闭后不再重连', async () => {
+    expect((await cache.init({
+      ...config(),
+      maxRetries: 0,
+      retryDelay: 100,
+    })).success).toBe(true)
+    expect((await cache.kv.set('recover', 'retained')).success).toBe(true)
+    await observer!.call('CLIENT', 'KILL', 'TYPE', 'normal', 'SKIPME', 'yes')
+    await vi.waitFor(() => expect(cache.isInitialized).toBe(false), { interval: 5 })
+    await vi.waitFor(async () => {
+      expect(await cache.kv.get('recover')).toMatchObject({ success: true, data: 'retained' })
+    }, { timeout: 5000 })
+    await observer!.call('CLIENT', 'KILL', 'TYPE', 'normal', 'SKIPME', 'yes')
+    await vi.waitFor(() => expect(cache.isInitialized).toBe(false), { interval: 5 })
+    await cache.close()
+    await new Promise(resolve => setTimeout(resolve, 300))
+    await expectOnlyObserver()
+  })
+
   async function expectBlockedClients(count: number) {
     await vi.waitFor(async () => {
       const clients = await observer!.info('clients')

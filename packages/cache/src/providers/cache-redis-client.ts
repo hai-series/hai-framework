@@ -18,9 +18,13 @@ export function createRedisClient(config: Extract<CacheConfig, { type: 'redis' }
     commandTimeout: config.commandTimeout,
     keyPrefix: config.keyPrefix,
     maxRetriesPerRequest: config.maxRetries,
-    retryStrategy: times => times > config.maxRetries
-      ? null
-      : config.retryDelay * times,
+    // 命令失败交给调用方核对，不能在新连接上重放结果未知的写入。
+    enableOfflineQueue: false,
+    autoResendUnfulfilledCommands: false,
+    retryStrategy: (times) => {
+      const ceiling = Math.min(5000, Math.max(50, config.retryDelay) * 2 ** Math.min(times - 1, 8))
+      return Math.ceil(ceiling * (0.5 + Math.random() / 2))
+    },
     lazyConnect: true,
     ...(config.tls && { tls: {} }),
     ...(config.readOnly && { readOnly: true }),
@@ -29,12 +33,20 @@ export function createRedisClient(config: Extract<CacheConfig, { type: 'redis' }
   if (config.url)
     return new Redis(config.url, options)
   if (config.cluster?.length) {
-    return new Redis.Cluster(config.cluster, {
+    let established = false
+    const cluster = new Redis.Cluster(config.cluster, {
       lazyConnect: true,
       ...(options.enableOfflineQueue !== undefined && { enableOfflineQueue: options.enableOfflineQueue }),
       redisOptions: options,
-      clusterRetryStrategy: options.retryStrategy,
+      // 首次建连仍有界；初始化成功后由实例持续恢复，disconnect 取消计时器。
+      clusterRetryStrategy: times => !established && times > config.maxRetries
+        ? null
+        : options.retryStrategy?.(times) ?? null,
     })
+    cluster.once('ready', () => {
+      established = true
+    })
+    return cluster
   }
   if (config.sentinel) {
     return new Redis({

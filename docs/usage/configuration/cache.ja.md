@@ -38,8 +38,8 @@ Core で `config/_cache.yml` を読み込み、キャッシュ設定を `cache.i
 | `commandTimeout` | 非負整数、ミリ秒 | `5000` | 通常のコマンド用。`blpop` と `brpop` の待機は呼び出し時の `timeout` で指定。 |
 | `keyPrefix` | 文字列 | 省略可 | キーの接頭辞。テンプレートは `hai:` を使用。 |
 | `tls` | 真偽値 | `false` | TLS を有効化。 |
-| `maxRetries` | 非負整数 | `3` | 要求の再試行と再接続の上限。 |
-| `retryDelay` | 非負整数、ミリ秒 | `50` | 再試行回数を掛けた時間だけ再接続を待機。 |
+| `maxRetries` | 非負整数 | `3` | 要求と Cluster 初回接続の再試行上限。確立後の再接続は継続します。 |
+| `retryDelay` | 非負整数、ミリ秒 | `50` | 基準値は最小 50 ミリ秒。揺らぎ付き指数バックオフの上限は 5 秒です。 |
 | `readOnly` | 真偽値 | `false` | 単体と Sentinel のデータ接続で `READONLY` を送信。Cluster は役割ごとに管理し、既定でプライマリから読み取ります。書き込み権限は Redis ACL で管理します。 |
 
 <a id="configuration-examples"></a>

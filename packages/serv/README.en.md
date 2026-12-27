@@ -30,6 +30,8 @@ Set request access, trusted proxies, and rate limiting under `http`. Supply a co
 
 ## Features
 
+Pass `readiness(signal)` to `serv.createApp`. `/health` reports liveness. `/ready` combines dependency and rate limit store probes, returns 503 on failure and recovers after two successes.
+
 Both feedback list procedures use the same filter contract. `FeedbackListInputSchema` accepts `search` and optional Unix millisecond bounds `startTime` and `endTime`. When supplied together, the start must precede the end.
 
 | Task                  | Entry point                  | Guide                                                               |

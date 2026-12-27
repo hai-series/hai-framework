@@ -109,9 +109,9 @@ export const RedisConfigSchema = z.object({
   keyPrefix: z.string().optional(),
   /** 是否开启 TLS；默认 false */
   tls: z.boolean().default(false),
-  /** 最大重试次数；默认 3 */
+  /** 单请求重试预算与 Cluster 初连重试上限，默认 3 */
   maxRetries: z.number().int().min(0).default(3),
-  /** 重试间隔基数（毫秒）；实际间隔 = retryDelay × 重试次数；默认 50 */
+  /** 后台重连退避基数，最少 50 毫秒，带抖动且上限 5 秒 */
   retryDelay: z.number().int().min(0).default(50),
   /** 非 Cluster 连接启用时发送 Redis READONLY；Cluster 按节点角色处理。写入权限由 Redis ACL 控制；默认 false。 */
   readOnly: z.boolean().default(false),

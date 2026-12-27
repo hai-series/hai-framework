@@ -43,6 +43,13 @@ export function createCacheRateLimitStore(backend: RateLimitCache, options: { na
     throw new TypeError('A rate limit namespace of 1-128 characters is required')
   return {
     scope: 'shared',
+    ...(backend.ping && {
+      ready: async () => {
+        const type = backend.config?.type
+        return (type === 'redis' || (type === 'memory' && !!options.allowMemory && permitsMemory()))
+          && (await backend.ping!()).success
+      },
+    }),
     async increment(key, windowMs) {
       if (!backend.config || (backend.config.type !== 'redis' && !(backend.config.type === 'memory' && options.allowMemory && permitsMemory())))
         throw new Error('Rate limiting requires a shared Redis cache')

@@ -8,6 +8,8 @@
 
 Serv 将共享 HTTP 契约与处理函数装配成 Node 应用。应用可挂载会话守卫、CORS、传输加密及 IAM、存储、AI、反馈、审计和支付的预置路由。
 
+宿主可在 `serv.createApp` 注入 `readiness(signal)`。`/health` 检查存活，`/ready` 合并依赖和限流存储探测，失败返回 503，连续两次成功后恢复。
+
 <a id="module-dependencies"></a>
 
 ## 依赖

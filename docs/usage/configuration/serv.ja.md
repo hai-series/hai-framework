@@ -57,7 +57,7 @@ server:
 | `http.docs` | `false` またはオブジェクト | `false` | オブジェクトを指定すると Scalar API ドキュメントを有効にする。 |
 | `http.docs.path` | `/` で始まる完全なパス | `"/docs"` | ドキュメントのパス。同じディレクトリの `_hai/scalar.js` でスクリプトを配信。 |
 | `http.docs.requireAuth` | 真偽値 | 省略時は認証不要 | `true` の場合、アプリが検証済みセッションを確立する。ドキュメントの応答には `Cache-Control: private, no-store` が付く。別途有効にした OpenAPI JSON は個別のアクセス制御に従う。 |
-| `http.health` | `false` またはオブジェクト | `{ path: "/health", readyPath: "/ready" }` | 稼働確認用と準備状況確認用のプローブを有効にする。どちらも HTTP アプリが応答できることを示す。 |
+| `http.health` | `false` またはオブジェクト | `{ path: "/health", readyPath: "/ready" }` | `serv.createApp` に `readiness(signal)` を渡せます。`/health` は生存確認、`/ready` は依存先とレート制限ストアの確認です。失敗時は 503 を返し、連続 2 回成功すると復帰します。 |
 | `http.health.path` | `/` で始まる完全なパス | `"/health"` | 稼働確認のパス。 |
 | `http.health.readyPath` | `/` で始まる完全なパス | `"/ready"` | 準備状況確認のパス。 |
 

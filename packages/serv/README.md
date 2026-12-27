@@ -30,6 +30,8 @@ Serv 的请求访问、可信代理与限流均通过 `http` 配置。启用 `ht
 
 ## 功能说明
 
+宿主可在 `serv.createApp` 注入 `readiness(signal)`。`/health` 检查存活，`/ready` 合并依赖和限流存储探测，失败返回 503，连续两次成功后恢复。
+
 反馈列表与个人反馈的过程使用同一筛选契约。`FeedbackListInputSchema` 接受 `search` 与可选的 Unix 毫秒边界 `startTime`、`endTime`。同时传入时起点必须早于终点。
 
 | 任务               | 调用入口                     | 专节                                                            |

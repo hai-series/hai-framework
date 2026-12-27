@@ -8,6 +8,8 @@
 
 Serv は共有 HTTP 契約とハンドラーを Node アプリにまとめます。ホストはセッションガード、CORS、トランスポート暗号化、IAM・Storage・AI・Feedback・Audit・Payment の組み込みルートを登録できます。
 
+`serv.createApp` に `readiness(signal)` を渡せます。`/health` は生存確認、`/ready` は依存先とレート制限ストアの確認です。失敗時は 503 を返し、連続 2 回成功すると復帰します。
+
 <a id="module-dependencies"></a>
 
 ## 依存関係

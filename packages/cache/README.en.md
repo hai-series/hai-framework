@@ -24,6 +24,8 @@ See the [configuration reference](../../docs/usage/configuration/cache.en.md) fo
 
 ## Features
 
+Redis reconnects with backoff. Offline requests fail promptly. Commands with unknown outcomes are never automatically replayed. Reconcile writes before retrying.
+
 | Task                    | Entry point               | Guide                                                       |
 | ----------------------- | ------------------------- | ----------------------------------------------------------- |
 | Set a value and its TTL | `cache.kv.set`            | [Usage](../../docs/usage/function/cache.en.md#values)       |

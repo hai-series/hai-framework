@@ -124,6 +124,8 @@ export interface CreateServAppOptions<
   TContract extends AnyContractRouter,
   TProcedures extends Router<AnyContractRouter, ServContext>,
 > {
+  /** 关键依赖就绪探测，返回 false、抛错或超过 1 秒均返回 503。 */
+  readonly readiness?: (signal: AbortSignal) => Promise<boolean>
   readonly contract: TContract
   readonly procedures: TProcedures
   readonly http?: Omit<ServHttpConfigInput, 'rateLimit'> & {
@@ -698,7 +700,7 @@ export function createApp<
 
   // Step 8：挂基础探活路由。健康检查放在业务路由之外，便于基础设施直接探测。
   if (http.health !== false)
-    mountHealthRoutes(app, http.health)
+    mountHealthRoutes(app, http.health, options.readiness, rateLimit ? rateLimit.store.ready : undefined)
 
   // Step 9：refresh-cookie 路由要抢在 oRPC 通配符之前注册，否则会被 `${apiPrefix}/*` 吞掉。
   // refresh-cookie 路由必须在 oRPC 通配符路由之前注册，Hono 按注册顺序匹配。
@@ -737,8 +739,57 @@ function mountCustomMiddlewares(app: Hono, middlewares: readonly ServMiddlewareM
     app.use(entry.path ?? '*', entry.middleware)
 }
 
-function mountHealthRoutes(app: Hono, config: ServHealthHttpConfig): void {
+function mountHealthRoutes(
+  app: Hono,
+  config: ServHealthHttpConfig,
+  readiness?: (signal: AbortSignal) => Promise<boolean>,
+  storeReady?: () => Promise<boolean>,
+): void {
   app.get(config.path, c => c.json({ status: 'ok' }))
-  if (config.readyPath)
-    app.get(config.readyPath, c => c.json({ status: 'ready' }))
+  if (!config.readyPath)
+    return
+  let pending: Promise<boolean> | undefined
+  let until = 0
+  let successes = 2
+  // 合并高频探测，超时主动取消。失败后连续成功两次再接流，避免抖动。
+  async function probe() {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const expired = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => {
+          controller.abort()
+          resolve(false)
+        }, 1000)
+      })
+      const checks = Promise.all([readiness?.(controller.signal) ?? true, storeReady?.() ?? true])
+      return await Promise.race([
+        checks.then(values => values.every(Boolean)),
+        expired,
+      ])
+    }
+    catch {
+      return false
+    }
+    finally {
+      clearTimeout(timer)
+    }
+  }
+  app.get(config.readyPath, async (c) => {
+    c.header('Cache-Control', 'no-store')
+    if ((readiness || storeReady) && Date.now() >= until) {
+      pending ??= probe().then((ok) => {
+        successes = ok
+          ? Math.min(2, successes + 1)
+          : 0
+        until = Date.now() + 500
+        pending = undefined
+        return successes === 2
+      })
+      await pending
+    }
+    return successes === 2
+      ? c.json({ status: 'ready' })
+      : c.json({ status: 'unavailable' }, 503)
+  })
 }

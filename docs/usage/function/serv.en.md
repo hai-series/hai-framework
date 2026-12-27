@@ -8,6 +8,8 @@
 
 Serv combines shared HTTP contracts and handlers into a Node application. The host can mount session guards, CORS, transport encryption, and predefined routes for IAM, Storage, AI, Feedback, Audit, and Payment.
 
+Pass `readiness(signal)` to `serv.createApp`. `/health` reports liveness. `/ready` combines dependency and rate limit store probes, returns 503 on failure and recovers after two successes.
+
 <a id="module-dependencies"></a>
 
 ## Dependencies

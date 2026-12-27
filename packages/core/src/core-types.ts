@@ -1312,6 +1312,8 @@ export interface RateLimitEntry {
  * ```
  */
 export interface RateLimitStore {
+  /** 可选的无副作用就绪探测，不增加额度计数。 */
+  ready?: () => Promise<boolean>
   /** 生产环境要求共享存储；内存仅限开发或测试。 */
   readonly scope: 'shared' | 'memory'
   /** 原子自增并保留窗口到期时间，返回提交后的计数和重置时间。 */
@@ -1330,6 +1332,8 @@ export interface RateLimitStore {
  * ```
  */
 export interface RateLimitCache {
+  /** 对具备健康检查的共享后端探测可用性。 */
+  ping?: () => Promise<HaiResult<string>>
   readonly config: { type: string } | null
   readonly kv: {
     get: <T>(key: string) => Promise<HaiResult<T | null>>

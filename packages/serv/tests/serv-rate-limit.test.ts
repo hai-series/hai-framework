@@ -162,3 +162,28 @@ it('自定义限流键按可信会话跨 IP 计数，保留标准超限状态和
   expect((await request('operator-token', '192.0.2.8')).status).toBe(200)
   expect(verifyToken).toHaveBeenCalledTimes(3)
 })
+
+it('就绪合并并发探测，依赖失败或超时停止接流，恢复后连续成功才放行', async () => {
+  vi.useFakeTimers()
+  const readiness = vi.fn(async () => true)
+  const app = serv.createApp({ contract, procedures, readiness })
+  const status = async (path = '/ready') => (await app.request(path)).status
+  expect(await Promise.all([
+    status(),
+    status(),
+  ])).toEqual([200, 200])
+  expect(readiness).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(600)
+  readiness.mockRejectedValueOnce(new Error('private detail'))
+  expect(await status()).toBe(503)
+  expect(await status('/health')).toBe(200)
+  vi.advanceTimersByTime(600)
+  readiness.mockImplementationOnce(() => new Promise<boolean>(() => {}))
+  const waiting = status()
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(await waiting).toBe(503)
+  vi.advanceTimersByTime(600)
+  expect(await status()).toBe(503)
+  vi.advanceTimersByTime(600)
+  expect(await status()).toBe(200)
+})

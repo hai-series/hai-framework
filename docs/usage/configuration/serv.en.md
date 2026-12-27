@@ -53,7 +53,7 @@ Start the application and open `http://127.0.0.1:4100/health`. Expect HTTP 200 a
 | `http.docs` | `false` or object | `false` | An object enables the Scalar API documentation page. |
 | `http.docs.path` | Full path starting with `/` | `"/docs"` | Documentation page address. The script is served at `_hai/scalar.js` in the same directory. |
 | `http.docs.requireAuth` | Boolean | Omit to allow access without authentication | With `true`, the application must establish a verified session. Documentation responses carry `Cache-Control: private, no-store`. A separately enabled OpenAPI JSON endpoint follows its own access policy. |
-| `http.health` | `false` or object | `{ path: "/health", readyPath: "/ready" }` | Enables health and readiness probes. Both show that the HTTP application can respond. |
+| `http.health` | `false` or object | `{ path: "/health", readyPath: "/ready" }` | Pass `readiness(signal)` to `serv.createApp`. `/health` reports liveness. `/ready` combines dependency and rate limit store probes, returns 503 on failure and recovers after two successes. |
 | `http.health.path` | Full path starting with `/` | `"/health"` | Health endpoint. |
 | `http.health.readyPath` | Full path starting with `/` | `"/ready"` | Readiness endpoint. |
 

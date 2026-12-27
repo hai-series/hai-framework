@@ -6,6 +6,7 @@ import { cache } from '@h-ai/cache'
 import { core } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { iam } from '@h-ai/iam'
+import { reldb } from '@h-ai/reldb'
 import { serv } from '@h-ai/serv'
 import pkg from '../package.json' with { type: 'json' }
 import { createApiServiceProcedures } from './server/procedures/index.js'
@@ -80,6 +81,10 @@ export function createApiServiceApp(options: CreateApiServiceAppOptions = {}) {
     permission: 'ai:audio:use',
   })
   return serv.createApp({
+    readiness: async () => {
+      const db = await reldb.sql.get('SELECT 1 AS ready')
+      return db.success && (!!rateLimit || (await cache.ping()).success)
+    },
     audio: audio.config,
     contract: apiServiceContract,
     procedures: createApiServiceProcedures({

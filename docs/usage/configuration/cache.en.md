@@ -36,8 +36,8 @@ Load `config/_cache.yml` through Core and pass the cache configuration to `cache
 | `commandTimeout` | Nonnegative integer, ms | `5000` | Ordinary command timeout. The call's `timeout` controls server waits for `blpop` and `brpop`. |
 | `keyPrefix` | String | Optional | Prefix for logical keys. The template uses `hai:`. |
 | `tls` | Boolean | `false` | Enable TLS. |
-| `maxRetries` | Nonnegative integer | `3` | Limit request retries and reconnection attempts. |
-| `retryDelay` | Nonnegative integer, ms | `50` | Multiply by the retry number for the reconnect delay. |
+| `maxRetries` | Nonnegative integer | `3` | Retry budget per request and initial cluster connection. Established clients keep reconnecting. |
+| `retryDelay` | Nonnegative integer, ms | `50` | Exponential backoff with jitter. The base is at least 50 ms and the cap is 5 s. |
 | `readOnly` | Boolean | `false` | Send `READONLY` on standalone or Sentinel data connections. Cluster manages roles and reads primaries by default. Redis ACLs control writes. |
 
 ## Configuration examples

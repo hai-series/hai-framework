@@ -30,10 +30,10 @@ commandTimeout: ${HAI_CACHE_COMMANDTIMEOUT:5000}
 # 说明：是否开启 TLS；默认 false
 # 取值：true | false
 tls: ${HAI_CACHE_TLS:false}
-# 说明：最大重试次数；默认 3
+# 说明：单请求重试预算与 Cluster 初连重试上限，默认 3
 # 取值：整数；>= 0
 maxRetries: ${HAI_CACHE_MAXRETRIES:3}
-# 说明：重试间隔基数（毫秒）；实际间隔 = retryDelay × 重试次数；默认 50
+# 说明：后台重连退避基数，最少 50 毫秒，带抖动且上限 5 秒
 # 取值：整数；>= 0
 retryDelay: ${HAI_CACHE_RETRYDELAY:50}
 # 说明：非 Cluster 连接启用时发送 Redis READONLY；Cluster 按节点角色处理。写入权限由 Redis ACL 控制；默认 false。

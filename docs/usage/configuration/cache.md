@@ -42,8 +42,8 @@
 | `commandTimeout` | 非负整数，毫秒 | `5000` | 普通命令超时。`blpop`、`brpop` 的服务端等待由调用时的 `timeout` 控制。 |
 | `keyPrefix` | 字符串 | 可省略 | 加在业务键前，模板选用 `hai:`。 |
 | `tls` | 布尔值 | `false` | 开启 TLS。 |
-| `maxRetries` | 非负整数 | `3` | 每次请求的最大重试次数，也限制重连次数。 |
-| `retryDelay` | 非负整数，毫秒 | `50` | 重新连接的等待时间为该值乘以重试序号。 |
+| `maxRetries` | 非负整数 | `3` | 单请求重试预算及 Cluster 初次连接上限。已建立连接在断开后持续重试。 |
+| `retryDelay` | 非负整数，毫秒 | `50` | 退避基数最小为 50 毫秒，指数退避加抖动，最多 5 秒。 |
 | `readOnly` | 布尔值 | `false` | 单机或 Sentinel 数据连接发送 `READONLY`。Cluster 按角色管理，默认读主节点。写权限由 Redis ACL 决定。 |
 
 <a id="configuration-examples"></a>

@@ -57,7 +57,7 @@ server:
 | `http.docs` | `false` 或对象 | `false` | 对象启用 Scalar API 文档页。 |
 | `http.docs.path` | 以 `/` 开头的完整路径 | `"/docs"` | 文档页地址。同目录下的 `_hai/scalar.js` 提供页面脚本。 |
 | `http.docs.requireAuth` | 布尔值 | 省略时不要求认证 | 为 `true` 时要求应用建立已验证的会话，文档响应带 `Cache-Control: private, no-store`。单独启用的 OpenAPI JSON 按自身的访问策略提供。 |
-| `http.health` | `false` 或对象 | `{ path: "/health", readyPath: "/ready" }` | 提供健康和就绪探针。两者只说明 HTTP 应用能响应。 |
+| `http.health` | `false` 或对象 | `{ path: "/health", readyPath: "/ready" }` | 宿主可在 `serv.createApp` 注入 `readiness(signal)`。`/health` 检查存活，`/ready` 合并依赖和限流存储探测，失败返回 503，连续两次成功后恢复。 |
 | `http.health.path` | 以 `/` 开头的完整路径 | `"/health"` | 健康检查地址。 |
 | `http.health.readyPath` | 以 `/` 开头的完整路径 | `"/ready"` | 就绪检查地址。 |
 

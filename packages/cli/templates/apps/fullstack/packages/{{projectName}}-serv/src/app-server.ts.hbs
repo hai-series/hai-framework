@@ -14,6 +14,7 @@ import { crypto } from '@h-ai/crypto'
 import { feedback } from '@h-ai/feedback'
 {{/if}}
 import { iam } from '@h-ai/iam'
+import { reldb } from '@h-ai/reldb'
 import { serv, ServConfigSchema } from '@h-ai/serv'
 import { storage } from '@h-ai/storage'
 import * as contracts from '{{fullstack.contractPackageName}}'
@@ -69,6 +70,10 @@ export function createServerApp(): ServHttpApp {
 {{/if}}
 
   return serv.createApp({
+    readiness: async () => {
+      const db = await reldb.sql.get('SELECT 1 AS ready')
+      return db.success && (!!rateLimit || (await cache.ping()).success)
+    },
 {{#if features.ai}}
     audio: audio.config,
 {{/if}}
