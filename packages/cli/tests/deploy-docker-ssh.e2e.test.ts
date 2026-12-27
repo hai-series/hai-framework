@@ -306,10 +306,14 @@ async function runPnpm(commands: DeployTestCommands, args: string[], cwd: string
   const entry = process.env.npm_execpath
   if (!entry)
     throw new Error('Run this test through pnpm')
+  // CLI 打包在本机执行，远端配置的 Podman 只负责接收并启动离线包。
+  const localArgs = runtime && args[0] === 'run' && args[1] === 'deploy' && !args.includes('--runtime')
+    ? [...args, '--runtime', runtime]
+    : args
   try {
     return await (/\.[cm]?js$/i.test(entry)
-      ? commands.run(process.execPath, [entry, ...args], cwd, env)
-      : commands.run(entry, args, cwd, env))
+      ? commands.run(process.execPath, [entry, ...localArgs], cwd, env)
+      : commands.run(entry, localArgs, cwd, env))
   }
   catch (error) {
     if (error instanceof DeployTestCommandError && /Service serv is unhealthy|HTTP check failed:/.test(error.message))
