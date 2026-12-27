@@ -38,7 +38,7 @@ See the [configuration reference](../../docs/usage/configuration/credential.en.m
 
 ## Data Structures
 
-RelDB stores metadata and encrypted versions. Lists omit ciphertext. Usernames and client IDs are encrypted as well. `CredentialValueSchema` describes the object encrypted in `hai_credential_versions.payload`. [Sample rows](../../docs/usage/data/credential.en.md#record-example) · [Payload layout](../../docs/usage/data/credential.en.md#payload)
+RelDB stores metadata and encrypted versions. Lists omit ciphertext. Usernames and client IDs are encrypted as well. `CredentialValueSchema` describes the object encrypted in `hai_credential_versions.payload`. [Sample rows](../../docs/usage/data/credential.en.md#record-example) · [Concurrent writes and lock waits](../../docs/usage/data/credential.en.md#write-locks) · [Payload layout](../../docs/usage/data/credential.en.md#payload)
 
 ## Development and Testing
 

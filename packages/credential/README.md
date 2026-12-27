@@ -38,7 +38,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/credential @h-ai/reldb @h-ai/core
 
 ## 数据结构
 
-RelDB 保存元数据和按版本加密的凭证。列表不查询密文，用户名和 Client ID 也在密文内。`CredentialValueSchema` 描述加密写入 `hai_credential_versions.payload` 的对象。[两张表的样例](../../docs/usage/data/credential.md#record-example) · [payload 字节布局](../../docs/usage/data/credential.md#payload)
+RelDB 保存元数据和按版本加密的凭证。列表不查询密文，用户名和 Client ID 也在密文内。`CredentialValueSchema` 描述加密写入 `hai_credential_versions.payload` 的对象。[两张表的样例](../../docs/usage/data/credential.md#record-example) · [并发写入与锁等待](../../docs/usage/data/credential.md#write-locks) · [payload 字节布局](../../docs/usage/data/credential.md#payload)
 
 ## 开发测试
 

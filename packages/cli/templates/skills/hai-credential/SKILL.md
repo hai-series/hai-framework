@@ -79,6 +79,8 @@ async function reencryptBatch() {
 
 ## 轮换第三方凭证和验证
 
+轮换、吊销和重加密由模块先取得写入权再读取版本。使用 SQLite 文件库时，用两个独立进程验证短暂写锁释放后操作只提交一次。锁等待失败先核对版本和密钥引用，再决定后续操作，避免重复轮换。
+
 密钥疑似泄露时还要在目标服务撤销或更换可能暴露的密码和令牌。
 
 用 `credential.rotate({ id, value, validFrom, expiresAt })` 预置同类型版本。新版本生效后过期或吊销都拒绝使用，禁止退回旧版本。用 `credential.setEnabled(id, false)` 暂停，用 `credential.revoke` 吊销。连接池根据回调第二个参数中的版本号更新连接。测试未授权、目标或用途不匹配、启停、生效边界、缺失旧密钥、吊销和日志脱敏。

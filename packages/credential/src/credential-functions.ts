@@ -155,11 +155,16 @@ function placeholders(ids: string[]) {
   return ids.map(() => '?').join(',')
 }
 
-/** 轮换、吊销和重加密都先按主键顺序锁定主记录。SQLite 由 RelDB 串行调度同一连接上的事务。 */
-function lockCredentials(tx: DmlWithTxOperations, ids: string[]) {
-  const lock = reldb.config?.type === 'sqlite'
-    ? ''
-    : ' FOR UPDATE'
+/** 轮换、吊销和重加密在读取版本前取得写入权，行锁按主键顺序获取。 */
+async function lockCredentials(tx: DmlWithTxOperations, ids: string[]) {
+  const sqlite = reldb.config?.type === 'sqlite'
+  if (sqlite) {
+    // SQLite 的延迟事务先读再写时可能无法升级旧快照。零行更新在读前等待写锁，不触碰凭证。
+    const reserved = await tx.execute('UPDATE hai_credentials SET updated_at=updated_at WHERE 0')
+    if (!reserved.success)
+      return reserved
+  }
+  const lock = sqlite ? '' : ' FOR UPDATE'
   return tx.query<CredentialScope & { kind: CredentialMetadata['type'] }>(
     `SELECT id,service,target,purpose,kind FROM hai_credentials WHERE id IN (${placeholders(ids)}) ORDER BY id${lock}`,
     ids,

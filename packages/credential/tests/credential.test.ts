@@ -1,6 +1,12 @@
 import type { HaiResult } from '@h-ai/core'
 import { Buffer } from 'node:buffer'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 import { core } from '@h-ai/core'
 import { reldb } from '@h-ai/reldb'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +18,88 @@ function data<T>(result: HaiResult<T>) {
     throw new Error(result.error.message)
   return result.data
 }
+
+/** 用独立进程占据 SQLite 写事务，确认拿锁后才发起凭证操作。 */
+async function withConcurrentWriter<T>(database: string, write: () => Promise<HaiResult<T>>) {
+  const child = spawn(process.execPath, [
+    '--input-type=module',
+    '--eval',
+    `
+      import { DatabaseSync } from 'node:sqlite'
+      const db = new DatabaseSync(process.argv[1])
+      db.exec('BEGIN IMMEDIATE; INSERT INTO other_writes DEFAULT VALUES')
+      process.stdout.write('locked')
+      setTimeout(() => {
+        db.exec('COMMIT')
+        db.close()
+      }, 160)
+    `,
+    database,
+  ], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    windowsHide: true,
+  })
+  const closed = once(child, 'close')
+  try {
+    const [signal] = await Promise.race([
+      once(child.stdout, 'data'),
+      closed,
+    ])
+    expect(String(signal)).toBe('locked')
+    const result = await write()
+    expect(await closed).toEqual([0, null])
+    return data(result)
+  }
+  finally {
+    if (child.exitCode === null)
+      child.kill()
+    await closed
+  }
+}
+
+it('当 SQLite 有其他进程写入时，轮换、吊销和重加密各提交一次', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hai-credential-'))
+  const database = join(directory, 'credentials.db')
+  const keys = {
+    a: randomBytes(32).toString('base64'),
+    b: randomBytes(32).toString('base64'),
+  }
+  const id = 'reports'
+  const value = {
+    type: 'token' as const,
+    token: randomBytes(24).toString('hex'),
+  }
+  try {
+    data(await reldb.init({ type: 'sqlite', database }))
+    data(await reldb.ddl.raw('CREATE TABLE other_writes (id INTEGER PRIMARY KEY)'))
+    data(await credential.init({ activeKeyId: 'a', keys }))
+    data(await credential.create({
+      id,
+      name: 'Reports',
+      service: 'gitlab',
+      target: 'https://git.example.org',
+      purpose: 'read',
+      value,
+    }))
+    await withConcurrentWriter(database, () => credential.rotate({ id, value }))
+    await withConcurrentWriter(database, () => credential.revoke(id, 1))
+    await credential.close()
+    data(await credential.init({ activeKeyId: 'b', keys }))
+    const batch = await withConcurrentWriter(database, () => credential.reencrypt({ fromKeyId: 'a' }))
+    expect(batch).toMatchObject({ processed: 2, remaining: 0 })
+    const { versions } = data(await credential.list({ id })).items[0]
+    expect(versions).toHaveLength(2)
+    expect(versions.every(version => version.keyId === 'b')).toBe(true)
+    expect(versions.find(version => version.version === 1)?.revokedAt).toEqual(expect.any(Number))
+    expect(data(await reldb.sql.query('SELECT id FROM other_writes'))).toHaveLength(3)
+  }
+  finally {
+    await credential.close()
+    await reldb.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 for (const [name, env] of [
   ['sqlite', sqliteMemoryEnv],
   ['postgres', postgresEnv],

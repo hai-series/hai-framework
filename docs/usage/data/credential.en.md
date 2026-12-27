@@ -42,6 +42,10 @@ Business records reference the stable `id`. The application sets the enabled and
 
 The module reads the operator from `core.context.get().userId`. Without a user context the operator is `NULL`. Enabling, disabling and approval update the parent row. Rotation inserts a version. Revocation and re-encryption update existing versions. All three operations update the parent in the same transaction. Listing and use leave these fields unchanged.
 
+<a id="write-locks"></a>
+
+Rotation, revocation and re-encryption acquire write access before reading versions. On SQLite, an update that matches no rows waits for the other writer before the first read. This avoids upgrading a stale snapshot. PostgreSQL and MySQL lock the affected credential rows in primary key order. A lock timeout still returns a failure. The module does not replay the write.
+
 <a id="record-example"></a>
 
 #### Example · Register a read-only reporting account

@@ -38,7 +38,7 @@ pnpm add --allow-build=better-sqlite3 @h-ai/credential @h-ai/reldb @h-ai/core
 
 ## データ構造
 
-RelDB はメタデータと暗号化済みの各バージョンを保存します。一覧は暗号文を読み取りません。ユーザー名やクライアント ID も暗号化します。`CredentialValueSchema` は `hai_credential_versions.payload` に暗号化して保存するオブジェクトを定義します。[保存例](../../docs/usage/data/credential.ja.md#record-example) · [payload のバイト配置](../../docs/usage/data/credential.ja.md#payload)
+RelDB はメタデータと暗号化済みの各バージョンを保存します。一覧は暗号文を読み取りません。ユーザー名やクライアント ID も暗号化します。`CredentialValueSchema` は `hai_credential_versions.payload` に暗号化して保存するオブジェクトを定義します。[保存例](../../docs/usage/data/credential.ja.md#record-example) · [同時書き込みとロック待ち](../../docs/usage/data/credential.ja.md#write-locks) · [payload のバイト配置](../../docs/usage/data/credential.ja.md#payload)
 
 ## 開発とテスト
 
