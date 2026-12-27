@@ -56,7 +56,10 @@ const PG_DOLLAR_TAG_REGEX = /^\$([A-Z_]\w*)?\$/i
 interface PgPool {
   readonly waitingCount: number
   query: (text: string, values?: unknown[]) => Promise<{ rows: unknown[], rowCount: number }>
-  connect: () => Promise<PgClient>
+  connect: () => Promise<PgClient & {
+    on: (event: 'error', listener: () => void) => void
+    off: (event: 'error', listener: () => void) => void
+  }>
   end: () => Promise<void>
   on: (event: 'error', listener: (error: unknown) => void) => void
 }
@@ -99,6 +102,35 @@ export function createPostgresProvider(): ReldbProvider {
       throw new Error('PostgreSQL connection queue unavailable')
     return pool
   }
+
+  // pg-pool 在借出期间移除空闲监听。事务两条语句之间也可能失去主库，
+  // 此时不能让客户端的 error 事件退出进程，后续命令也不能换连接重放。
+  async function borrowClient(): Promise<PgClient> {
+    const client = await availablePool().connect()
+    let disconnected = false
+    const onDisconnect = () => {
+      if (disconnected)
+        return
+      disconnected = true
+      logger.warn('PostgreSQL borrowed connection lost', {
+        errorCode: HaiReldbError.TRANSACTION_FAILED.code,
+        traceId: core.context.get().traceId ?? core.context.get().requestId ?? core.id.uuid(),
+      })
+    }
+    client.on('error', onDisconnect)
+    return {
+      query(text, values) {
+        if (disconnected)
+          return Promise.reject(new Error('PostgreSQL connection lost'))
+        return client.query(text, values)
+      },
+      release(destroy) {
+        client.off('error', onDisconnect)
+        client.release(disconnected || destroy)
+      },
+    }
+  }
+
   /** 只有健康检查完成的连接才可供业务使用；清理失败仍保留底层资源。 */
   let ready = false
   // 关闭等待已借出的连接时，仍须使用原有路径。
@@ -560,7 +592,7 @@ export function createPostgresProvider(): ReldbProvider {
 
     const releaseOwnership = retainTransaction()
     try {
-      client = await availablePool().connect()
+      client = await borrowClient()
       await beginScoped(client, 'BEGIN')
     }
     catch (error) {
@@ -615,7 +647,7 @@ export function createPostgresProvider(): ReldbProvider {
     let client: PgClient | undefined
     let discard = false
     try {
-      client = await availablePool().connect()
+      client = await borrowClient()
       const connection = client
       return await runPooledTransaction({
         begin: () => beginScoped(connection, begin),

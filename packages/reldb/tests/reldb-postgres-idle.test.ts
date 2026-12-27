@@ -1,4 +1,4 @@
-/** 独立 Node 进程持有真实 PG 空闲连接，服务端断开后进程和连接池必须继续工作。 */
+/** 独立 Node 进程持有真实 PG 空闲和事务连接，服务端断开后进程和连接池必须继续工作。 */
 import { fork } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -53,6 +53,20 @@ process.on('message', async message => {
   if (message.action === 'probe') {
     const result = await reldb.sql.get('SELECT pg_backend_pid()::INTEGER AS pid')
     process.send({ stage: 'probed', result })
+  }
+  else if (message.action === 'transaction' || message.action === 'schema') {
+    const hold = async sql => {
+      const pid = await sql.get('SELECT pg_backend_pid()::INTEGER AS pid')
+      if (!pid.success) throw new Error(pid.error.code)
+      const resume = new Promise(resolve => process.once('message', resolve))
+      process.send({ stage: message.action, backend: pid.data.pid })
+      await resume
+      return core.ok(undefined)
+    }
+    const result = message.action === 'transaction'
+      ? await reldb.tx.wrapResult(hold)
+      : await reldb.prepareSchema('lost-connection', ({ sql }) => hold(sql))
+    process.send({ stage: message.action + '-result', success: result.success })
   }
   else if (message.action === 'close') {
     const result = await reldb.close()
@@ -116,6 +130,22 @@ process.send({ stage: 'ready', pid: process.pid, backend: first.data.pid })
       success: true,
       data: { pid: oldBackend },
     })
+    for (const action of ['transaction', 'schema']) {
+      const before = output.split('PostgreSQL borrowed connection lost').length
+      child.send({ action })
+      await vi.waitFor(() => expect(reports.has(action), output).toBe(true), { timeout: 5000 })
+      const killed = await observer.query<{ terminated: boolean }>('SELECT pg_terminate_backend($1) AS terminated', [reports.get(action)!.backend])
+      expect(killed.rows[0].terminated).toBe(true)
+      await vi.waitFor(() => {
+        expect(exited, output).toBe(false)
+        expect(output.split('PostgreSQL borrowed connection lost')).toHaveLength(before + 1)
+      }, { timeout: 5000 })
+      child.send({ action: 'resume' })
+      await vi.waitFor(() => expect(reports.get(`${action}-result`)?.success, output).toBe(false), { timeout: 5000 })
+    }
+    reports.delete('probed')
+    child.send({ action: 'probe' })
+    await vi.waitFor(() => expect(reports.get('probed')?.result, output).toMatchObject({ success: true }), { timeout: 5000 })
     expect(output).not.toContain(lease.password)
     expect(output).not.toContain('terminating connection due to administrator command')
     child.send({ action: 'close' })
