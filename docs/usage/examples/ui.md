@@ -2114,6 +2114,18 @@
 
 选择「可视化编辑」，在行首输入 `##` 和空格即可创建二级标题，输入 `**重点**` 即可加粗。「编辑表格」演示如何插表、编辑单元格和增删行列。`bind:content` 实时同步 Markdown 草稿。文档默认只读，保存由应用负责。
 
+打开「斜杠命令」，在新行输入 `/表格` 后按 Enter。用 [工具栏与命令配置](../function/ui.md#editor-commands) 更换按钮或添加自定义命令。
+
+输入 `/` 后前三项是表格、代码块和 Mermaid 图表。输入 `/代码` 或 `/图表`，按 Enter 后直接编辑源码。也可以在空白行连续输入三个反引号创建代码块。
+
+在新行输入 `#`、`-`、`1.`、`>` 或 `---` 后按空格，分别创建标题、无序列表、有序列表、引用或分隔线。输入 `/图片` 插入图片，`/h1` 和 `/h3` 可筛选一级和三级标题。复制和下载位于同一操作栏。
+
+![精简操作栏和斜杠命令](../images/ui-document-slash.png)
+
+在「可视化编辑」中调节 `size`，比较按钮、表格和小地图。将较长的 Markdown 粘到内容框，拖动右侧小地图查看文档不同位置。
+
+![文档小地图标出当前视口](../images/ui-document-minimap.png)
+
 工具栏可复制或下载原文。`remoteImages={false}` 可阻止加载网络图片。根据[解析选项](../function/ui.md#markdown-parse-options)，单行 JSON 可缩进展示，长行可自动折行，原始代码保持不变。
 
 ![AiDocumentEditor 示例截图](../images/ui-component-aidocumenteditor.png)
@@ -2190,7 +2202,19 @@
 
 #### CodeWorkspace
 
-在文件树中切换标签，搜索 `pageSize`，再用「批注定位」查看选区。通过 `theme` 和 `options` 调整编辑器配色、行号、缩略图、面包屑与自动换行。
+在文件树中切换标签，搜索 `pageSize`，再用「批注定位」查看选区。通过 `theme` 和 `options` 调整编辑器配色、行号、小地图、面包屑与自动换行。
+
+选中代码可复制或查找。右击可复制位置或跳行。选择「在工作区编辑 Markdown」，点击「查看文档」后输入 `/table` 并回车，再切回源码检查草稿。[菜单与编辑回调](../function/ui.md#code-menus)
+
+![选中代码后就近复制或查找](../images/ui-code-selection.png)
+
+![右击选区外的位置，保留原选区并提供复制位置等操作](../images/ui-code-context.png)
+
+![在工作区编辑 README.md，复制和下载与格式按钮同栏](../images/ui-code-document.png)
+
+在新行输入 `/图片`，填写图片地址和替代文字。工作区默认禁用远程图片，切回源码可检查保留的地址。
+
+![在代码工作区用斜杠菜单插入图片、标题或列表](../images/ui-code-slash.png)
 
 将 `CodeWorkspaceSearchHit` 传给 `target`，用 `node`、`ancestors`、`range` 从外部打开文件并定位。重复定位传入新对象，保持 `source` 稳定。首次传入 `target` 优先于 `initialFile`。版本不一致时跳过旧范围。`onlocationchange(file, range)` 回传活动文件和范围，取消选区时范围为 `null`。关闭全部标签时文件也为 `null`。
 

@@ -50,7 +50,8 @@ pnpm add @h-ai/ui
 | 一覧と詳細 | `MasterDetail` | [使い方](https://framework.hai-infra.com/ui/ja/master-detail/) |
 | ツリーの項目にアイコンを指定 | `TreeView` | [使い方](https://framework.hai-infra.com/ui/ja/tree-view/) |
 | 構造化ログ | `LogViewer` | [使い方](https://framework.hai-infra.com/ui/ja/log-viewer/) |
-| Markdown、表、コード、図を編集 | `MarkdownRenderer`, `AiDocumentEditor` | [使い方](../../docs/usage/function/ui.ja.md#documents) |
+| ツールバー、メニュー、表、ミニマップの一括サイズ設定と、行頭のショートカットやスラッシュコマンドによる画像などの挿入 | `MarkdownRenderer`, `AiDocumentEditor` | [使い方](../../docs/usage/function/ui.ja.md#editor-commands) |
+| コードのメニューを使い Markdown のソースと文書を切り替える | `CodeWorkspace` | [使い方](../../docs/usage/function/ui.ja.md#code-menus) |
 | コンポーネントの例を探す | `Button` | [使い方](../../docs/usage/function/ui.ja.md#component-catalog) |
 
 [全 API・引数・利用例](../../docs/usage/function/ui.ja.md#api-reference)

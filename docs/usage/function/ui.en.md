@@ -1137,6 +1137,55 @@ Use “Insert code or diagram” to add a block, or select “Edit source” on 
 />
 ```
 
+<a id="editor-commands"></a>
+
+#### Scenario: Configure toolbars and slash commands
+
+Set `size="sm"` once to make toolbars, menus, tables and the minimap compact. Both components accept `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl` and `4xl`. Table text, padding and row heights scale together. Paragraph and code fonts stay the same. Omit the prop to keep the existing layout. Only use `toolbarSize`, `contextMenuSize` or `selectionMenuSize` to override an individual area.
+
+Standalone documents have the minimap off by default. Enable `minimap` to show an overview on the right when the document exceeds one screen. Click or drag to scroll. Focus the minimap to use arrow keys, Page Up, Page Down, Home and End. Its width is limited on narrow screens.
+
+While editing, Copy and Download appear as icons at the end of the formatting bar. The header shows the title, outline toggle and host actions as needed. Read-only documents keep file actions in the header. For a custom layout, place `copy` and `download` in `editToolbarActions` and hide the header with `toolbarActions={[]}`.
+
+Set `showToolbar={false}` to hide both bars. Supply `toolbarActions` or `editToolbarActions` to order the buttons, pass `[]` to hide one bar, or omit the prop for the default layout. The header accepts `undo`, `redo`, `copy`, `download`, `history` and `close`. Undo, redo, history and close require matching callbacks. The formatting bar accepts `undo`, `redo`, `copy`, `download`, `style`, `bold`, `italic`, `strike`, `code`, `link`, `bulletList`, `orderedList`, `quote`, `block` and `table`.
+
+Type `/` at the start of a line or after whitespace in editable text. Filter by name, ID or keyword. Use the arrow keys and Enter to choose, or Esc to keep your text. Type `/table` and press Enter for a three-column table with three rows including the header. Other defaults include `heading1` through `heading4`, `paragraph`, `bulletList`, `orderedList`, `quote`, `codeBlock`, `mermaid`, `image` and `divider`. Commands stay hidden in code, links, table cells and during IME composition. Set `slashActions={[]}` to disable them.
+
+Use `/h1` through `/h4` to find a heading level. Type `/image`, enter the image URL and alt text, then confirm to insert the image into the Markdown. Cancel to keep the command. With `remoteImages={false}`, the editor shows alt text for network images and keeps their URLs in the source.
+
+Start a paragraph with one of these markers and press Space. Ctrl/Cmd+Z restores the marker. Pasted text stays literal. IME input waits for composition to finish.
+
+| Marker | Result |
+| --- | --- |
+| `#` through `######` | Heading levels 1–6 |
+| `-`, `*`, `+` | Bulleted list |
+| `1.`, `7.` | Numbered list starting at the given number |
+| `>` | Block quote |
+| `---` | Divider with the cursor in the next paragraph |
+
+The menu starts with table, code block and Mermaid diagram. Type `/code` or `/mermaid` and press Enter to edit the source. Typing a third backtick on a blank line creates a code block and focuses its source editor. Select a language or press Ctrl/Cmd+Z to undo. The shortcut ignores inline text, tables, links, existing code blocks, pasted text and IME composition.
+
+Mix built-in IDs and `MarkdownEditorAction` objects in any of the three lists. Each item needs a unique ID within the list. Supply a CSS class or Svelte snippet for `icon` and a localized `label`. The callback receives the current Markdown, selected text and an optional `insertText` function. In this example the button and `/date` insert the date as plain text.
+
+```svelte
+<script lang="ts">
+  import { AiDocumentEditor, type MarkdownEditorAction } from '@h-ai/ui'
+  let content = $state('# README')
+  const date: MarkdownEditorAction = {
+    id: 'date',
+    label: 'Insert date',
+    icon: 'icon-[tabler--calendar]',
+    run: ({ insertText }) => insertText?.(new Date().toLocaleDateString()),
+  }
+</script>
+
+<AiDocumentEditor editable bind:content showOutline={false}
+  size="sm" minimap
+  toolbarActions={[]}
+  editToolbarActions={['undo', 'redo', 'bold', 'italic', 'table', date, 'copy', 'download']}
+  slashActions={['table', 'codeBlock', 'mermaid', 'image', 'heading1', 'heading2', 'heading3', 'divider', date]} />
+```
+
 <a id="ag-ui-messages"></a>
 
 ### AG-UI messages and validation
@@ -1526,6 +1575,44 @@ Display source with a file list and lazy read callback. The host controls file a
 
 <!-- Load the tree through the supplied source. Opening README.md reads its Markdown text into the workspace. -->
 <CodeWorkspace {source} />
+```
+
+<a id="code-menus"></a>
+
+#### Scenario: Act on code and edit Markdown in a tab
+
+The workspace enables the minimap by default. Toggle it in display settings or use `options={{ minimap: false }}` to start with it off. Code, plain text and embedded Markdown share this switch. Embedded editing places copy and download in the formatting bar and omits the duplicate title row by default. Explicit action lists take precedence.
+
+Use `size` for the [shared size](#editor-commands). Set `toolbarSize` for workspace and file actions, `contextMenuSize` for the right-click menu and `selectionMenuSize` for the built-in selection menu. The host sizes a custom `selectionActions` snippet. Embedded documents inherit workspace settings. The order of precedence is the document override for that area, `markdown.size`, the workspace override for that area, then workspace `size`.
+
+Select code to copy or find it. Configure `selectionMenu` or supply a `selectionActions` snippet, which takes precedence. Alt+Shift+Enter focuses the floating menu. Right-click or press Shift+F10 to open `contextMenu`. Defaults include `copy` (selection or current line), `copyPosition` (file ID, line and column), `find`, `goto` and `selectAll`. An empty array disables the corresponding custom menu. Custom items use a unique ID, icon, label and callback.
+
+Selection actions receive a nonempty `selection`. A context action receives one-based `position.line` and `position.column` (UTF-16), plus viewport coordinates `clientX` and `clientY` in CSS pixels. Even a click outside the selection preserves its `text` and `range`. With no selection the value is `null`. Both menus provide `file`, `reveal(range)` and `openInspector()`.
+
+Files ending in `.md` or `.markdown`, or with language `markdown`, open as read-only source. Choose Show document to switch views in the same tab. A line target returns to source. Set `markdown={false}` to disable switching. Embedded documents start read-only with remote images disabled. Configure `showOutline`, `remoteImages` and [editor actions](#editor-commands). Providing `markdown.onchange(file, content)` enables editing and sends the originally loaded file and latest Markdown to the host. Each file ID and version keeps its draft until the tab closes or the source changes. Source view shows the current draft and hides original annotations on changed drafts. The host controls persistence, access and indexing.
+
+Reuse the `source` above. Inspect the click and selection with the context menu or edit a document to see its draft below.
+
+```svelte
+<script lang="ts">
+  import { CodeWorkspace, type CodeWorkspaceSource, type CodeWorkspaceMenuAction } from '@h-ai/ui'
+  const { source }: { source: CodeWorkspaceSource } = $props()
+  let details = $state('')
+  const inspect: CodeWorkspaceMenuAction = {
+    id: 'inspect',
+    label: 'Inspect location',
+    icon: 'icon-[tabler--map-pin]',
+    run: ({ position, selection }) => {
+      details = `L${position.line}:${position.column} ${selection?.text ?? ''}`
+    },
+  }
+</script>
+
+<CodeWorkspace {source} size="sm"
+  selectionMenu={['copy', 'find']}
+  contextMenu={['copy', 'copyPosition', inspect, 'find', 'goto', 'selectAll']}
+  markdown={{ onchange: (file, text) => { details = file.node.name + '\n' + text } }} />
+<pre>{details}</pre>
 ```
 
 <a id="guide"></a>

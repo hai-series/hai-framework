@@ -1283,6 +1283,55 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 />
 ```
 
+<a id="editor-commands"></a>
+
+#### 场景：配置工具栏和斜杠命令
+
+只需给组件传一次 `size="sm"`，工具栏、菜单、表格和小地图都会采用紧凑尺寸。两个组件都接受 `xs`、`sm`、`md`、`lg`、`xl`、`2xl`、`3xl`、`4xl`。表格调整字号、内边距和行高，段落和代码字号保持不变。省略时保留原布局。仅在某个区域需要单独调整时，才传 `toolbarSize`、`contextMenuSize` 或 `selectionMenuSize` 覆盖操作栏、上下文菜单或选区浮层。
+
+独立文档默认关闭小地图。设置 `minimap` 后，超过一屏的文档会在右侧标出当前视口。点击或拖动可快速滚动，键盘聚焦后可用 ↑↓、Page Up、Page Down、Home、End。窄屏会限制小地图宽度。
+
+编辑时，复制全文和下载默认以图标显示在格式栏末尾。标题、目录入口和宿主操作按需显示。只读时全文操作留在顶部。自定义格式栏时，将 `copy` 和 `download` 放到需要的位置，用 `toolbarActions={[]}` 隐藏标题行。
+
+用 `showToolbar={false}` 同时隐藏顶部栏和格式栏。分别传 `toolbarActions` 和 `editToolbarActions` 可按数组顺序指定按钮，传 `[]` 隐藏对应栏。省略时使用默认布局。顶部支持 `undo`、`redo`、`copy`、`download`、`history`、`close`，其中撤销、重做、历史和关闭需要对应回调。格式栏支持 `undo`、`redo`、`copy`、`download`、`style`、`bold`、`italic`、`strike`、`code`、`link`、`bulletList`、`orderedList`、`quote`、`block` 和 `table`。
+
+在可编辑正文行首或空白后输入 `/`，继续输入名称、ID 或关键词筛选。用 ↑↓ 选择，Enter 执行，Esc 关闭并保留文字。输入 `/表格` 或 `/table` 后回车会插入含表头的 3 行 3 列表格。默认还支持 `heading1` 至 `heading4`、`paragraph`、`bulletList`、`orderedList`、`quote`、`codeBlock`、`mermaid`、`image` 和 `divider`。代码、链接、单元格和输入法组字期间不弹出菜单。设置 `slashActions={[]}` 可关闭菜单。
+
+输入 `/h1` 至 `/h4` 可直接筛选各级标题。`/图片` 或 `/image` 打开图片对话框，填写图片地址和替代文字后确认。编辑器将图片写入 Markdown，取消时保留命令。设置 `remoteImages={false}` 时只显示网络图片的替代文字，地址仍保留在源码中。
+
+在正文段落开头输入下列标记，再按空格。按 Ctrl/⌘+Z 可撤销转换并恢复标记。粘贴时保留原文字，输入法组字时等待确认。
+
+| 标记 | 结果 |
+| --- | --- |
+| `#` 到 `######` | 一级到六级标题 |
+| `-`、`*`、`+` | 无序列表 |
+| `1.`、`7.` | 从指定编号开始的有序列表 |
+| `>` | 引用 |
+| `---` | 分隔线，光标移到下一段 |
+
+默认菜单的前三项为表格、代码块和 Mermaid 图表。输入 `/代码` 或 `/图表` 后按 Enter 进入源码框。输入第三个反引号时，编辑器会把空白行转成代码块并聚焦源码框。可切换语言，按 Ctrl/⌘+Z 撤销。段落中间、表格、链接、已有代码块、粘贴和输入法组字不会触发转换。
+
+三个列表都能混用内置 ID 和 `MarkdownEditorAction`。同一列表中 ID 唯一，`icon` 可用 CSS 类名或 Svelte 片段，`label` 使用宿主译文。回调收到当前 Markdown、选中文字和可用时的 `insertText`。下例中点击日期按钮或输入 `/date` 后回车，均会在光标处插入纯文本日期。
+
+```svelte
+<script lang="ts">
+  import { AiDocumentEditor, type MarkdownEditorAction } from '@h-ai/ui'
+  let content = $state('# README')
+  const date: MarkdownEditorAction = {
+    id: 'date',
+    label: '插入日期',
+    icon: 'icon-[tabler--calendar]',
+    run: ({ insertText }) => insertText?.(new Date().toLocaleDateString()),
+  }
+</script>
+
+<AiDocumentEditor editable bind:content showOutline={false}
+  size="sm" minimap
+  toolbarActions={[]}
+  editToolbarActions={['undo', 'redo', 'bold', 'italic', 'table', date, 'copy', 'download']}
+  slashActions={['table', 'codeBlock', 'mermaid', 'image', 'heading1', 'heading2', 'heading3', 'divider', date]} />
+```
+
 <a id="edit-sales-table"></a>
 
 #### 场景：编辑销量表
@@ -1778,6 +1827,44 @@ await controller.load()
 Monaco 和同源 worker 由 Vite 在浏览器按需加载。主题默认跟随 Hai，可选预设或传自定义配色。同页 Monaco 编辑器共享主题。移动端和编辑器加载失败时提供纯文本浏览。
 
 行前图标由 `annotationIcon` Snippet 自定义。悬停时优先显示标注的 `hoverText`，否则使用 `annotationHover` Snippet，支持交互组件。按 Enter 可进入浮层，按 Escape 关闭。
+
+<a id="code-menus"></a>
+
+#### 场景：处理选区和右键操作，在工作区编辑 Markdown
+
+工作区默认开启小地图。在「显示选项」中切换，或用 `options={{ minimap: false }}` 初始关闭，代码、纯文本和内嵌 Markdown 共用此开关。内嵌编辑默认省去重复的标题行，将复制全文和下载合入格式栏。显式配置的操作列表优先。
+
+用 `size` 设置[统一尺寸](#editor-commands)。`toolbarSize` 覆盖工作区和文件操作栏，`contextMenuSize` 覆盖右键菜单，`selectionMenuSize` 覆盖内置选区菜单。自绘的 `selectionActions` 由宿主控制。内嵌文档继承工作区设置。优先级从高到低依次为文档分区尺寸、`markdown.size`、工作区分区尺寸、工作区 `size`。
+
+手动选择文字默认出现复制和查找。用 `selectionMenu` 调整顺序或添加操作；`selectionActions` 片段优先。按 Alt+Shift+Enter 聚焦浮层。右击源码或按 Shift+F10 打开 `contextMenu`，默认提供 `copy`（选区或当前行）、`copyPosition`（文件 ID、行、列）、`find`、`goto`、`selectAll`。空数组关闭对应自定义菜单。自定义项同样用唯一 ID、图标、名称和回调。
+
+选区菜单的 `selection` 一定有文本。右击时 `position.line` 和 `position.column` 是从 1 开始的行和 UTF-16 列，`clientX` 和 `clientY` 是相对视口的 CSS 像素坐标。即使右击选区外，也会传入原来的 `selection.text` 和 `selection.range`，无选区则为 `null`。两种菜单都能通过 `file`、`reveal(range)` 和 `openInspector()` 与宿主交互。
+
+`.md`、`.markdown` 或语言为 `markdown` 的文件默认看只读源码。点「查看文档」切换到同一标签内的文档，按行定位会返回源码。传 `markdown={false}` 关闭切换。内嵌文档默认只读并禁用远程图片，支持 `showOutline`、`remoteImages` 以及[编辑器操作配置](#editor-commands)。提供 `markdown.onchange(file, content)` 后才可编辑。回调接收载入时的文件和最新 Markdown。草稿按文件 ID 和版本保留至关闭标签或更换数据源。回到源码可查看草稿，原始行标注在草稿变化后隐藏。持久化、授权和索引更新由宿主负责。
+
+下例沿用上面的 `source`。右击后可查看点击位置和选区，切到文档编辑后可从下方查看最新草稿。
+
+```svelte
+<script lang="ts">
+  import { CodeWorkspace, type CodeWorkspaceSource, type CodeWorkspaceMenuAction } from '@h-ai/ui'
+  const { source }: { source: CodeWorkspaceSource } = $props()
+  let details = $state('')
+  const inspect: CodeWorkspaceMenuAction = {
+    id: 'inspect',
+    label: '检查位置',
+    icon: 'icon-[tabler--map-pin]',
+    run: ({ position, selection }) => {
+      details = `L${position.line}:${position.column} ${selection?.text ?? ''}`
+    },
+  }
+</script>
+
+<CodeWorkspace {source} size="sm"
+  selectionMenu={['copy', 'find']}
+  contextMenu={['copy', 'copyPosition', inspect, 'find', 'goto', 'selectAll']}
+  markdown={{ onchange: (file, text) => { details = file.node.name + '\n' + text } }} />
+<pre>{details}</pre>
+```
 
 <a id="guide"></a>
 

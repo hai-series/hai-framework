@@ -60,7 +60,7 @@
 | 登录/注册页布局 | `AuthShell` + `LoginForm` / `RegisterForm` | `variant='card'` 或 `'split'`；split 需提供 `brand`、`illustration`、`illustrationUrl`、`description` 或 `highlights`。只给品牌标题和文字时显示卡片 |
 | 登录/注册/资料页 | `LoginForm` / `RegisterForm` / `UserProfile` | 页面只负责路由和提交逻辑 |
 | 文件/图片上传 | `FileUpload` / `ImageUpload` / `AvatarUpload` | 上传 URL、限制和业务状态由应用层提供 |
-| 在线代码浏览与检查 | `CodeWorkspace` | 两个读取回调接入文件树与多标签，按需添加工作区搜索、检查面板和选区操作 |
+| 在线代码浏览与检查 | `CodeWorkspace` | 两个读取回调接入文件树与多标签，按需添加工作区搜索、检查面板、选区和右键菜单、Markdown 编辑 |
 | 移动端页面骨架 | `SafeArea` + `AppBar` + `BottomNav` | 原生壳页面优先这一套 |
 | AI 文档/Markdown 展示 | `MarkdownRenderer` / `AiDocumentEditor` | Mermaid、代码高亮、复制/下载已内置 |
 | ACP 会话交互 | [ACP 交互控件](#acp-交互控件) | 复用工具状态、计划、差异、终端和用户操作面板，宿主接入服务 |
@@ -399,7 +399,11 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 - 可选的 `search({ mode, query, cursor }, signal)` 接入宿主索引。`mode` 是 `files` 或 `content`。命中包含 `node`，可附带 `ancestors`、`range` 和 `preview`。返回 `nextCursor` 启用续页。把收到的 `signal` 传给实际请求，后端负责授权与索引范围。回调失败时可抛错或拒绝 Promise，组件会提供重试入口。
 - 节点的 `markers` 使用 `label` 提供可访问名称，按需附加 `text` 和 `tone`。`readFile` 返回的 `annotations` 使用 `range`、`label` 和可选的 `tone`、`display`，可在行前和对应范围内显示。搜索命中与标注应使用同一文件版本，行列从 1 开始，列按 UTF-16 计数，结束位置不含。
 - `inspector` snippet 收到 `{ file, selection, reveal }`，其中 `selection` 可以为 `null`。`selectionActions` 收到非空选区、同一 `file`、`reveal` 和 `openInspector`。`reveal(range)` 仅在对应文档仍激活时跳转，`openInspector()` 可打开已有右栏。解释、标记保存等宿主操作从这两个入口接入。
-- 工作区内 `Ctrl/⌘+P` 找文件，`Ctrl/⌘+Shift+F` 搜工作区内容；代码区 `Ctrl/⌘+F` 查找，`Ctrl/⌘+G` 跳行；`Alt+Shift+Enter` 聚焦可用的选区操作。通过 `options` 设置行号、缩略图、面包屑和换行的初始值，用户可在工具栏切换。
+- `size` 一次设置操作栏、菜单、表格和小地图的尺寸。用 `toolbarSize`、`contextMenuSize` 和 `selectionMenuSize` 分别覆盖操作栏、右键菜单和内置选区菜单，宿主自绘内容自行控制。内嵌文档优先采用自身分区尺寸，其次为 `markdown.size`、工作区分区尺寸和工作区 `size`。
+- `selectionMenu` 默认提供 `copy` 和 `find`，已有 `selectionActions` 片段优先。右击源码或 Shift+F10 打开 `contextMenu`，默认提供 `copy`、`copyPosition`、`find`、`goto`、`selectAll`。数组按顺序混用内置 ID 和 `{ id, icon, label, run }`，空数组关闭。右键回调收到 `file`、从 1 开始的 `position.line` 和 `position.column`、视口 CSS 像素坐标 `clientX/clientY` 及原始 `selection`（无选区时为 null），并可用 `reveal` 和 `openInspector`。
+- 工作区的 `options.minimap` 默认开启，代码、纯文本和内嵌文档共用显示开关。
+- 内嵌编辑默认将 `copy`、`download` 放在格式栏末尾并省去标题行。显式传入的操作列表优先。Markdown 默认打开源码，可切换到同一标签内的只读文档。传 `markdown={false}` 禁用切换。配置 `markdown.onchange(file, content)` 开启编辑，宿主接收初始文件和当前草稿，负责保存与更新索引。草稿按 ID 和版本保留，关闭标签或切换数据源即清除。文档默认禁用远程图片，`markdown` 可配置 `AiDocumentEditor` 的工具栏和斜杠命令。指定行列时返回源码。
+- 工作区内 `Ctrl/⌘+P` 找文件，`Ctrl/⌘+Shift+F` 搜工作区内容；代码区 `Ctrl/⌘+F` 查找，`Ctrl/⌘+G` 跳行；`Alt+Shift+Enter` 聚焦可用的选区操作。通过 `options` 设置行号、小地图、面包屑和换行的初始值，用户可在工具栏切换。
 - `theme` 默认 `inherit`，另有 `vs-light`、`vs-dark`、`hc-light`、`hc-dark` 和 `github-dark`。自定义主题传入 `{ base, colors, tokens }`，其中 `base` 是 VS 或高对比预设，`colors` 和 `tokens` 可省略。同页 Monaco 实例共享编辑器主题。工作区外壳可 SSR，Monaco 及默认同源 worker 由 Vite 在浏览器按需加载。移动端和编辑器加载失败时使用纯文本视图。
 
 行前图标和浮层可通过 `annotationIcon`、`annotationHover` Snippet 自定义，两者收到 `{ file, annotation }`。仅需提示文字时，在标注上传入 `hoverText`，它优先于浮层 Snippet。图标锚定标注起始行，支持悬停、键盘和点击。
@@ -474,6 +478,12 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 > - 代码块：单行 `json` 围栏展示层展开为两空格缩进多行（输入超过 65,536 个 UTF-16 码元、嵌套超过 64 层、输出超过 262,144 个码元或字面量会被改写时保持原文），长行折行显示；复制按钮取展示文本，`codeBlocks`、源码页签与改写映射仍用原文。
 
 文档模式用 `<AiDocumentEditor editable bind:content={documentMarkdown} />` 原位编辑并同步 Markdown。工具栏支持标题、行内格式、列表、引用、链接和插表。选择单元格后通过工具栏或表格边缘菜单增删行列，Tab 移动，整表删除须确认。可插入并编辑标准代码围栏和 Mermaid，支持语言切换、复制与图表实时预览。`remoteImages={false}` 时仅编辑图源。原始 HTML 和复杂块通过源码修改，保存由宿主负责。
+
+独立编辑器用 `minimap` 为超过一屏的文档启用小地图，默认关闭。设置 `size="sm"` 可让工具栏、菜单、表格和小地图一起变紧凑。文档和代码组件共用标准 `Size` 的八个值，从 `xs` 到 `4xl`。如 `size="sm" contextMenuSize="lg"` 会放大斜杠菜单，`toolbarSize` 和 `selectionMenuSize` 可单独调整操作栏和选区浮层。省略时沿用原布局，段落和代码字号保持不变。独立编辑和内嵌编辑默认都把 `copy` 和 `download` 放在格式栏末尾。需要精简为一行时，设置 `toolbarActions={[]}`，并将这两个操作列入 `editToolbarActions`。
+
+`showToolbar={false}` 隐藏两个工具栏。`toolbarActions`、`editToolbarActions`、`slashActions` 分别配置顶部、格式栏和斜杠命令，省略使用默认项，空数组关闭对应入口。列表可混用内置 ID 和 `MarkdownEditorAction`，如 `{ id: 'date', icon: 'icon-[tabler--calendar]', label: m.insertDate(), run: ({ insertText }) => insertText?.(new Date().toLocaleDateString()) }`，其中 `m.insertDate()` 由宿主提供译文。图标接受 CSS 类名或 Svelte 片段。在可编辑正文行首或空白后输入 `/table` 并回车即可插入 3 行 3 列表格，Esc 保留输入。默认前三项为表格、代码块与 Mermaid 图表，`/代码` 和 `/图表` 可直接筛选。空白正文行输入第三个反引号后自动创建代码块并聚焦源码。粘贴和输入法组字不会触发该转换。
+
+在段落开头输入 `#` 至 `######`、`-`、`*`、`+`、`1.`、`>` 或 `---` 后按空格，可转换成标题、列表、引用或分隔线。有序列表保留起始编号，Ctrl/⌘+Z 撤销转换。斜杠菜单的 `heading1` 至 `heading4` 可用 `/h1` 至 `/h4` 筛选。`divider` 插入分隔线，`image` 通过地址和替代文字插入图片。网络图片禁用时保留 Markdown 地址并仅显示替代文字。
 
 `AiDocumentEditor` 的 `eyebrow`、`metaText`、`statusText` 和 `saveState` 显示在工具栏。设置 `onhistory` 显示历史按钮，`historyActionLabel` 优先于 `versionActionLabel`。
 

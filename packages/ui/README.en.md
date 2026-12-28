@@ -50,7 +50,8 @@ This module has no standalone runtime configuration file. See [file ownership](.
 | List and detail | `MasterDetail` | [Usage](https://framework.hai-infra.com/ui/en/master-detail/) |
 | Set icons for tree nodes | `TreeView` | [Usage](https://framework.hai-infra.com/ui/en/tree-view/) |
 | Structured logs | `LogViewer` | [Usage](https://framework.hai-infra.com/ui/en/log-viewer/) |
-| Edit Markdown, tables, code and diagrams | `MarkdownRenderer`, `AiDocumentEditor` | [Usage](../../docs/usage/function/ui.en.md#documents) |
+| Size toolbars, menus, tables and the minimap together. Use Markdown shortcuts and slash commands to insert images and other blocks. | `MarkdownRenderer`, `AiDocumentEditor` | [Usage](../../docs/usage/function/ui.en.md#editor-commands) |
+| Use code menus and switch between Markdown source and document views | `CodeWorkspace` | [Usage](../../docs/usage/function/ui.en.md#code-menus) |
 | Browse component examples | `Button` | [Usage](../../docs/usage/function/ui.en.md#component-catalog) |
 
 [All APIs, parameters and examples](../../docs/usage/function/ui.en.md#api-reference)

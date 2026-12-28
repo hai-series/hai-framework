@@ -2114,6 +2114,18 @@ Offer Word, PDF, and Markdown exports from the same Markdown document. Pass the 
 
 Choose Visual editing and type `##` followed by a space at the start of a line for a heading or `**important**` for bold text. Choose “Edit a table” to insert tables, edit cells and add or delete rows and columns. `bind:content` updates the Markdown draft immediately. Documents start read-only. The app handles saving.
 
+Choose Slash commands, type `/table` on a new line and press Enter. [Configure toolbars and commands](../function/ui.en.md#editor-commands) to replace buttons or add an action.
+
+Type `/` for the three leading actions, table, code block and Mermaid diagram. Type `/code` or `/mermaid` and press Enter to edit the source. You can also type three backticks on an empty line to create a code block.
+
+Start a line with `#`, `-`, `1.`, `>` or `---` and press Space for a heading, bulleted list, numbered list, quote or divider. Use `/image` for images and `/h1` or `/h3` to find heading levels. Copy and Download share the formatting toolbar.
+
+![Compact toolbars and slash commands](../images/ui-document-slash.en.png)
+
+Change `size` in Visual editing to compare buttons, tables and the minimap. Paste a longer Markdown document into the content field and drag the minimap to navigate.
+
+![The document minimap highlights the current viewport](../images/ui-document-minimap.en.png)
+
 Use the toolbar to copy or download the source. Set `remoteImages={false}` to block network images. The [parse options](../function/ui.en.md#markdown-parse-options) control JSON indentation and line wrapping without changing the source.
 
 ![AiDocumentEditor Preview](../images/ui-component-aidocumenteditor.en.png)
@@ -2191,6 +2203,18 @@ Preview and edit a selected artifact. Supply the artifact list and the host’s 
 #### CodeWorkspace
 
 Open files, search for `pageSize`, and choose Code review to inspect the selected range. Adjust `theme` and `options` to try editor colors, line numbers, the minimap, breadcrumbs, and word wrap.
+
+Select code to copy or find it. Right-click to copy a location or jump to a line. Choose Edit Markdown in the workspace and Show document, enter `/table`, press Enter and switch to source to inspect your draft. [Menu and editing callbacks](../function/ui.en.md#code-menus)
+
+![Copy or find the selected code](../images/ui-code-selection.en.png)
+
+![Right-click outside the selection to copy the selection or the clicked position](../images/ui-code-context.en.png)
+
+![Editing README.md with copy and download in the formatting toolbar](../images/ui-code-document.en.png)
+
+Type `/image` and enter a URL and alt text. The workspace blocks network images by default. Switch back to the source to see the saved URL.
+
+![Insert an image, heading or list from the slash menu inside the code workspace](../images/ui-code-slash.en.png)
 
 Pass a `CodeWorkspaceSearchHit` to `target` with `node`, `ancestors` and `range` to navigate externally. Use a new object for repeated requests and keep `source` stable. An initial target takes precedence over `initialFile`. A version mismatch skips the obsolete range. `onlocationchange(file, range)` reports the active file and range, with `null` for a cleared selection. Closing all tabs also sets the file to `null`.
 

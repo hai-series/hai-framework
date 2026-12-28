@@ -2114,6 +2114,18 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 
 「ビジュアル編集」で行頭に `##` と半角スペースを入力すると見出し 2、`**重要**` と入力すると太字になります。「表を編集」では表の挿入、セル編集、行や列の追加と削除を試せます。`bind:content` で Markdown の下書きを随時同期します。初期状態は閲覧専用で、保存はアプリ側が行います。
 
+「スラッシュコマンド」を選択し、新しい行で `/table` と入力して Enter を押します。[操作の設定](../function/ui.ja.md#editor-commands)でボタンの変更や追加ができます。
+
+`/` を入力すると、先頭に表、コードブロック、Mermaid 図が並びます。`/code` または `/mermaid` と入力して Enter を押すと、ソースを編集できます。空の行でバッククォートを 3 つ入力してもコードブロックを作成できます。
+
+行頭で `#`、`-`、`1.`、`>`、`---` に続けてスペースを押すと、それぞれ見出し、箇条書き、番号付きリスト、引用、区切り線を作成できます。`/画像` で画像を挿入し、`/h1` や `/h3` で見出しを検索できます。コピーとダウンロードは書式バーにあります。
+
+![コンパクトなツールバーとスラッシュコマンド](../images/ui-document-slash.ja.png)
+
+「ビジュアル編集」で `size` を変えてボタン、表、ミニマップを比較できます。内容欄に長い Markdown を貼り付けて、ミニマップをドラッグしてみてください。
+
+![現在の表示範囲を示すミニマップ](../images/ui-document-minimap.ja.png)
+
 ツールバーから原文をコピーまたはダウンロードできます。`remoteImages={false}` でネットワーク画像の読み込みを止めます。[解析オプション](../function/ui.ja.md#markdown-parse-options)で原文を変更せずに JSON のインデントや長い行の折り返しを設定できます。
 
 ![AiDocumentEditor プレビュー](../images/ui-component-aidocumenteditor.ja.png)
@@ -2191,6 +2203,18 @@ Markdown 文書を Word、PDF、Markdown で書き出せます。本文とタイ
 #### CodeWorkspace
 
 ファイルを開いて `pageSize` を検索し、「注釈へ移動」で選択範囲を確認できます。`theme` と `options` で配色、行番号、ミニマップ、パンくず、折り返しを変更できます。
+
+選択したコードをコピー、検索できます。右クリックで位置をコピーし、行に移動できます。「ワークスペースで Markdown を編集」で「ドキュメントを表示」を押し、`/table` と Enter で表を挿入してからソースで下書きを確認します。[メニューと編集のコールバック](../function/ui.ja.md#code-menus)
+
+![選択したコードのコピーと検索](../images/ui-code-selection.ja.png)
+
+![選択範囲の外で右クリックしても選択テキストや位置をコピーできるメニュー](../images/ui-code-context.ja.png)
+
+![README.md の編集時はコピーとダウンロードを書式バーに表示](../images/ui-code-document.ja.png)
+
+新しい行で `/画像` を入力し、URL と代替テキストを指定します。標準では外部画像の読み込みが無効です。ソースに切り替えると保存された URL を確認できます。
+
+![コードワークスペースのスラッシュメニューから画像、見出し、リストを挿入](../images/ui-code-slash.ja.png)
 
 `target` に `CodeWorkspaceSearchHit` を渡し、`node`、`ancestors`、`range` で外部から移動します。同じ位置に再移動する場合は新しいオブジェクトを渡し、`source` は維持します。初回は `target` が `initialFile` より優先されます。バージョンが異なる場合は古い範囲を使いません。`onlocationchange(file, range)` は現在のファイルと範囲を返し、選択解除時は `null` を返します。すべてのタブを閉じるとファイルも `null` になります。
 

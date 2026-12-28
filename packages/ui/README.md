@@ -50,7 +50,8 @@ pnpm add @h-ai/ui
 | 主从分栏 | `MasterDetail` | [用法](https://framework.hai-infra.com/ui/master-detail/) |
 | 为目录节点指定内容图标 | `TreeView` | [用法](https://framework.hai-infra.com/ui/tree-view/) |
 | 结构化日志 | `LogViewer` | [用法](https://framework.hai-infra.com/ui/log-viewer/) |
-| 实时编辑 Markdown、表格、代码和图表 | `MarkdownRenderer`, `AiDocumentEditor` | [用法](../../docs/usage/function/ui.md#documents) |
+| 统一工具栏、菜单、表格和小地图尺寸，使用行首快捷输入和斜杠命令插入图片等内容 | `MarkdownRenderer`, `AiDocumentEditor` | [用法](../../docs/usage/function/ui.md#editor-commands) |
+| 选中或右击代码，切换 Markdown 源码和文档 | `CodeWorkspace` | [用法](../../docs/usage/function/ui.md#code-menus) |
 | 查组件用法与示例 | `Button` | [用法](../../docs/usage/function/ui.md#component-catalog) |
 
 [全部接口、参数与示例](../../docs/usage/function/ui.md#api-reference)

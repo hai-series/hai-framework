@@ -1143,6 +1143,55 @@ await ui.downloadAiDocument({ actionId: 'markdown', content: '# Hello', filename
 />
 ```
 
+<a id="editor-commands"></a>
+
+#### 利用例：ツールバーとスラッシュコマンドの設定
+
+コンポーネントに `size="sm"` を一度指定すると、ツールバー、メニュー、表、ミニマップがすべてコンパクトになります。両コンポーネントで `xs`、`sm`、`md`、`lg`、`xl`、`2xl`、`3xl`、`4xl` を使えます。表では文字サイズ、余白、行の高さが変わります。段落とコードの文字サイズは変わりません。省略時は従来の配置を維持します。ツールバー、コンテキストメニュー、選択メニューを個別に調整する場合は、それぞれ `toolbarSize`、`contextMenuSize`、`selectionMenuSize` を指定します。
+
+単独の文書ではミニマップは標準でオフです。`minimap` を指定すると、1 画面を超える文書の右側に表示範囲を示します。クリック、ドラッグのほか、フォーカス時は上下キー、Page Up、Page Down、Home、End で移動できます。狭い画面では幅を制限します。
+
+編集時は書式バーの末尾にコピーとダウンロードのアイコンが表示されます。タイトル、目次ボタン、ホストの操作は必要に応じて上部に表示されます。読み取り専用のときは上部からコピーやダウンロードができます。独自の配置では `editToolbarActions` に `copy` と `download` を指定し、`toolbarActions={[]}` でタイトル行を非表示にします。
+
+`showToolbar={false}` で両方のバーを非表示にします。`toolbarActions` と `editToolbarActions` でボタンを並べ替え、`[]` で個別に非表示にできます。省略すると標準の配置になります。ヘッダーは `undo`、`redo`、`copy`、`download`、`history`、`close` に対応します。元に戻す、やり直し、履歴、閉じるには対応するコールバックが必要です。書式バーでは `undo`、`redo`、`copy`、`download`、`style`、`bold`、`italic`、`strike`、`code`、`link`、`bulletList`、`orderedList`、`quote`、`block`、`table` を指定できます。
+
+編集可能な本文の行頭または空白の後で `/` を入力し、名前、ID、キーワードで絞り込みます。上下キーで選択し、Enter で実行、Esc で入力を残して閉じます。`/table` と Enter で見出しを含む 3 行 3 列の表を挿入します。標準で `heading1` から `heading4`、`paragraph`、`bulletList`、`orderedList`、`quote`、`codeBlock`、`mermaid`、`image`、`divider` も使えます。コード、リンク、セルの中や IME の変換中は表示しません。`slashActions={[]}` で無効になります。
+
+`/h1` から `/h4` で見出しのレベルを絞り込めます。`/画像` または `/image` で画像の URL と代替テキストを入力し、確定すると Markdown に挿入されます。キャンセルするとコマンドが残ります。`remoteImages={false}` の場合、外部画像は代替テキストで表示し、URL はソースに保持します。
+
+段落の先頭で次の記号を入力してスペースを押します。Ctrl/⌘+Z で記号に戻せます。貼り付けた文字列はそのまま残り、IME の変換中は確定を待ちます。
+
+| 記号 | 結果 |
+| --- | --- |
+| `#` から `######` | レベル 1 から 6 の見出し |
+| `-`、`*`、`+` | 箇条書き |
+| `1.`、`7.` | 指定番号から始まる番号付きリスト |
+| `>` | 引用 |
+| `---` | 区切り線を挿入し、次の段落にカーソルを移動 |
+
+標準メニューの先頭には表、コードブロック、Mermaid 図が並びます。`/code` または `/mermaid` と Enter でソースを編集できます。空の行でバッククォートを 3 つ入力すると、すぐにコードブロックが作成され、ソース欄にフォーカスが移ります。言語を選択でき、Ctrl/⌘+Z で元に戻せます。段落の途中、表、リンク、既存のコードブロック、貼り付け、IME の変換中には実行されません。
+
+どの配列でも組み込み ID と `MarkdownEditorAction` を併用できます。配列内で一意の ID、CSS クラスまたは Svelte スニペットの `icon`、翻訳済みの `label` を指定します。コールバックは現在の Markdown、選択したテキスト、利用可能な場合は `insertText` を受け取ります。次の例ではボタンまたは `/date` で日付をプレーンテキストとして挿入します。
+
+```svelte
+<script lang="ts">
+  import { AiDocumentEditor, type MarkdownEditorAction } from '@h-ai/ui'
+  let content = $state('# README')
+  const date: MarkdownEditorAction = {
+    id: 'date',
+    label: '日付を挿入',
+    icon: 'icon-[tabler--calendar]',
+    run: ({ insertText }) => insertText?.(new Date().toLocaleDateString()),
+  }
+</script>
+
+<AiDocumentEditor editable bind:content showOutline={false}
+  size="sm" minimap
+  toolbarActions={[]}
+  editToolbarActions={['undo', 'redo', 'bold', 'italic', 'table', date, 'copy', 'download']}
+  slashActions={['table', 'codeBlock', 'mermaid', 'image', 'heading1', 'heading2', 'heading3', 'divider', date]} />
+```
+
 <a id="ag-ui-messages"></a>
 
 ### AG-UI メッセージの検証
@@ -1532,6 +1581,44 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 <!-- Load the tree through the supplied source. Opening README.md reads its Markdown text into the workspace. -->
 <CodeWorkspace {source} />
+```
+
+<a id="code-menus"></a>
+
+#### 利用例：コードの操作とタブ内での Markdown 編集
+
+ワークスペースのミニマップは標準でオンです。表示設定で切り替えるか、`options={{ minimap: false }}` で最初からオフにできます。コード、プレーンテキスト、埋め込み Markdown でこの設定を共有します。埋め込み編集では重複するタイトル行を省き、全文コピーとダウンロードを書式バーにまとめます。明示した操作リストを優先します。
+
+`size` で[共通サイズ](#editor-commands)を設定します。`toolbarSize` はワークスペースとファイルの操作、`contextMenuSize` は右クリックメニュー、`selectionMenuSize` は標準の選択メニューに適用します。独自の `selectionActions` のサイズはホスト側で調整します。埋め込み文書はワークスペースの設定を継承します。文書の個別設定、`markdown.size`、ワークスペースの個別設定、ワークスペースの `size` の順に優先します。
+
+コードを選択するとコピーと検索が表示されます。`selectionMenu` で変更できます。`selectionActions` スニペットがある場合はそちらを優先します。Alt+Shift+Enter でメニューに移動します。右クリックまたは Shift+F10 で `contextMenu` を開きます。標準操作は `copy`（選択範囲または現在行）、`copyPosition`（ファイル ID、行、列）、`find`、`goto`、`selectAll` です。空配列で各メニューを無効にできます。独自項目には一意の ID、アイコン、名前、コールバックを指定します。
+
+選択メニューの `selection` は空になりません。右クリックの `position.line` と `position.column` は 1 始まりの行と UTF-16 の列です。`clientX` と `clientY` はビューポート内の CSS ピクセル座標です。選択範囲外を右クリックしても元の `selection.text` と `selection.range` を渡し、未選択時は `null` を渡します。どちらのメニューでも `file`、`reveal(range)`、`openInspector()` が使えます。
+
+拡張子が `.md`、`.markdown` または言語が `markdown` のファイルは読み取り専用のソースで開きます。「ドキュメントを表示」で同じタブ内で切り替え、行への移動時はソースに戻ります。`markdown={false}` で切り替えを無効にできます。文書の既定は読み取り専用で外部画像は無効です。`showOutline`、`remoteImages` と[編集操作](#editor-commands)を設定できます。`markdown.onchange(file, content)` を渡すと編集でき、読み込み時のファイルと最新の Markdown を受け取ります。下書きはファイル ID とバージョン別に保持し、タブを閉じるかデータソースを変更すると破棄します。ソースにも下書きが反映され、変更後は元の行注釈を非表示にします。保存、認可、検索インデックスはホストが管理します。
+
+上の `source` を使用します。右クリックで位置と選択範囲を確認でき、文書を編集すると下に最新の下書きが表示されます。
+
+```svelte
+<script lang="ts">
+  import { CodeWorkspace, type CodeWorkspaceSource, type CodeWorkspaceMenuAction } from '@h-ai/ui'
+  const { source }: { source: CodeWorkspaceSource } = $props()
+  let details = $state('')
+  const inspect: CodeWorkspaceMenuAction = {
+    id: 'inspect',
+    label: '位置を確認',
+    icon: 'icon-[tabler--map-pin]',
+    run: ({ position, selection }) => {
+      details = `L${position.line}:${position.column} ${selection?.text ?? ''}`
+    },
+  }
+</script>
+
+<CodeWorkspace {source} size="sm"
+  selectionMenu={['copy', 'find']}
+  contextMenu={['copy', 'copyPosition', inspect, 'find', 'goto', 'selectAll']}
+  markdown={{ onchange: (file, text) => { details = file.node.name + '\n' + text } }} />
+<pre>{details}</pre>
 ```
 
 <a id="guide"></a>
