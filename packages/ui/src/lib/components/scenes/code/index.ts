@@ -9,6 +9,8 @@ export type {
   CodeWorkspaceFolder,
   CodeWorkspaceInspectorContext,
   CodeWorkspaceMarker,
+  CodeWorkspaceMenuAction,
+  CodeWorkspaceMenuContext,
   CodeWorkspaceNode,
   CodeWorkspaceProps,
   CodeWorkspaceRange,

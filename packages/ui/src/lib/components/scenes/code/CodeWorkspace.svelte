@@ -1,6 +1,6 @@
 <!--
   @component CodeWorkspace
-  支持异步文件树、标签页、搜索和宿主检查面板的只读代码工作区。
+  支持异步文件树、选区和右键操作、Markdown 文档以及宿主检查面板的代码工作区。
 
   @example
   ```svelte
@@ -16,6 +16,7 @@
   ```
 -->
 <script lang='ts'>
+  import type { AiDocumentEditorProps } from '../ai/document-types.js'
   import type {
     CodeWorkspaceDisplay,
     CodeWorkspaceFile,
@@ -26,7 +27,6 @@
     CodeWorkspaceSearchHit,
     CodeWorkspaceSearchQuery,
     CodeWorkspaceSelection,
-    CodeWorkspaceSelectionContext,
     CodeWorkspaceSource,
     CodeWorkspaceTheme,
   } from './code-types.js'
@@ -37,6 +37,7 @@
   import { cn } from '../../../utils.js'
   import Button from '../../primitives/Button.svelte'
   import Spinner from '../../primitives/Spinner.svelte'
+  import { editorActionStyle } from '../editor-action.js'
   import CodeWorkspaceEditor from './CodeWorkspaceEditor.svelte'
   import CodeWorkspaceSearch from './CodeWorkspaceSearch.svelte'
   import CodeWorkspaceTree from './CodeWorkspaceTree.svelte'
@@ -82,6 +83,8 @@
     node: CodeWorkspaceFileNode
     ancestors: readonly CodeWorkspaceFolder[]
     file?: CodeWorkspaceFile
+    draft?: CodeWorkspaceFile
+    documentView?: boolean
     failed?: boolean
   }
 
@@ -118,13 +121,21 @@
     inspector,
     annotationIcon,
     annotationHover,
+    size: actionSize,
+    toolbarSize,
+    contextMenuSize,
+    selectionMenuSize,
     selectionActions,
+    selectionMenu,
+    contextMenu,
+    markdown = {},
     height = '38rem',
     label,
     class: className,
   }: CodeWorkspaceProps = $props()
 
   const id = $props.id()
+  const toolbarStyle = $derived(editorActionStyle(toolbarSize ?? actionSize))
   const presets = {
     'inherit': 'code_themeInherit',
     'vs-light': 'code_themeLight',
@@ -161,12 +172,38 @@
   let themeOverride = $state<Preset | 'custom'>()
   const reads = new SvelteMap<string, AbortController>()
   const active = $derived(tabs.find(tab => tab.key === activeKey))
-  const activeFile = $derived(active?.file)
-  const selection = $derived(selectionSnapshot?.file === activeFile
+  const activeFile = $derived(active?.draft ?? active?.file)
+  const documentOptions = $derived(markdown !== false && activeFile
+    && (activeFile.language?.toLowerCase() === 'markdown' || /\.(?:md|markdown)$/i.test(activeFile.node.name))
+    ? markdown
+    : undefined)
+  // 标签和路径已显示文件名，编辑时把全文操作收进格式栏，显式配置的两个列表优先。
+  const embeddedTools: AiDocumentEditorProps['editToolbarActions'] = [
+    'undo',
+    'redo',
+    'style',
+    'bold',
+    'italic',
+    'strike',
+    'code',
+    'link',
+    'bulletList',
+    'orderedList',
+    'quote',
+    'block',
+    'table',
+    'copy',
+    'download',
+  ]
+  const documentView = $derived(!!documentOptions && !!active?.documentView)
+  const selection = $derived(!documentView && selectionSnapshot?.file === activeFile
     ? selectionSnapshot?.selection ?? null
     : null)
   // 切换到正在读取的标签时保留编辑器实例和各标签的视图状态。
-  const editorFile = $derived(activeFile ?? tabs.find(tab => tab.file)?.file)
+  // 文档编辑期间不为每次按键重建隐藏的 Monaco 模型，回到源码时再载入当前草稿。
+  const editorFile = $derived(documentView
+    ? active?.file
+    : activeFile ?? tabs.find(tab => tab.file)?.file)
   const narrow = $derived(width > 0 && width < 710)
   const drawerPanel = $derived(narrow && drawer
     ? (drawer === 'left'
@@ -293,7 +330,9 @@
   $effect(() => {
     const file = activeFile
     // 编辑器已经处理本次定位后，清空选区也必须同步给宿主。
-    const range = selectionSnapshot?.file === file && selectionSnapshot?.request === navigation?.request
+    const range = documentView
+      ? null
+      : selectionSnapshot?.file === file && selectionSnapshot?.request === navigation?.request
       ? selection?.range ?? null
       : navigation?.range ?? null
     untrack(() => onlocationchange?.(file ?? null, range))
@@ -319,6 +358,8 @@
 
     activate(key)
     if (range) {
+      if (tab.documentView)
+        updateTab({ ...tab, documentView: false })
       location = {
         key,
         range,
@@ -401,8 +442,10 @@
   }
 
   function revealRange(file: CodeWorkspaceFile, range: CodeWorkspaceRange) {
-    if (active?.file !== file)
+    if (!active || activeFile !== file)
       return
+    if (documentView)
+      updateTab({ ...active, documentView: false })
     location = {
       key: active.key,
       range,
@@ -539,7 +582,38 @@
     }
   }
 
+  function toggleDocument() {
+    if (!active || !documentOptions)
+      return
+    location = undefined
+    selectionSnapshot = undefined
+    updateTab({ ...active, documentView: !documentView })
+  }
+
+  function editDocument(original: CodeWorkspaceFile, text: string) {
+    if (!documentView || !documentOptions?.onchange || active?.file !== original || text === activeFile?.text)
+      return
+    // 宿主标注绑定加载版本，不能把旧行号作为草稿中的精确标注。
+    const draft = text === original.text
+      ? undefined
+      : { ...original, text, annotations: undefined }
+    updateTab({ ...active, draft })
+    documentOptions.onchange(original, text)
+  }
+
+  function workspaceActions(file: CodeWorkspaceFile) {
+    return {
+      reveal: (range: CodeWorkspaceRange) => revealRange(file, range),
+      openInspector: () => {
+        if (inspector && activeFile === file)
+          showSide('right', true)
+      },
+    }
+  }
+
   function onSelection(next: CodeWorkspaceSelection | null) {
+    if (documentView)
+      return
     selectionSnapshot = editorFile
       ? { file: editorFile, selection: next, request: navigation?.request }
       : undefined
@@ -567,17 +641,6 @@
   ></div>
 {/snippet}
 
-{#snippet actions(context: CodeWorkspaceSelectionContext)}
-  {@render selectionActions?.({
-    ...context,
-    reveal: range => revealRange(context.file, range),
-    openInspector: () => {
-      if (inspector && context.file === activeFile)
-        showSide('right', true)
-    },
-  })}
-{/snippet}
-
 <section
   bind:clientWidth={width}
   class={cn('workspace', className)}
@@ -597,7 +660,7 @@
       </svg>
       <strong>{label ?? uiM('code_workspace')}</strong>
     </div>
-    <div class='top-actions'>
+    <div class='top-actions' style={toolbarStyle}>
       <button
         bind:this={treeToggle}
         class='tool'
@@ -684,7 +747,7 @@
         {/if}
       </div>
       {#if source.search}
-        <div class='modes' role='group' aria-label={uiM('code_explorer')}>
+        <div class='modes' style={toolbarStyle} role='group' aria-label={uiM('code_explorer')}>
           <button type='button' class='tool' aria-pressed={mode === null} onclick={() => setMode(null)}>{uiM('code_fileTree')}</button>
           <button type='button' class='tool' aria-pressed={mode === 'files'} onclick={() => setMode('files')}>{uiM('code_findFiles')}</button>
           <button type='button' class='tool' aria-pressed={mode === 'content'} onclick={() => setMode('content')}>{uiM('code_searchContent')}</button>
@@ -750,17 +813,26 @@
             <span class='crumb-file' aria-current='page' title={active.node.name}>{active.node.name}</span>
           </nav>
         {/if}
-        <div class='file-actions'>
-          <button type='button' class='tool' aria-label={uiM('code_find')} title={uiM('code_find')} disabled={!activeFile || !editorReady} onclick={() => editor?.find()}>
-            <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' aria-hidden='true'>
-              <circle cx='10.5' cy='10.5' r='5.5' /><path d='m15 15 4 4' />
-            </svg>
-          </button>
-          <button type='button' class='tool' aria-label={uiM('code_goto')} title={uiM('code_goto')} disabled={!activeFile || !editorReady} onclick={() => editor?.goToLine()}>
-            <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
-              <path d='M5 5v10h14m-5-5 5 5-5 5' />
-            </svg>
-          </button>
+        <div class='file-actions' style={toolbarStyle}>
+          {#if documentOptions}
+            {@const switchLabel = uiM(documentView ? 'code_showSource' : 'code_showDocument')}
+            <button type='button' class='tool view-toggle' aria-label={switchLabel} title={switchLabel} onclick={toggleDocument}>
+              <span class={documentView ? 'icon-[tabler--code]' : 'icon-[tabler--file-text]'} aria-hidden='true'></span>
+              <span class='view-label'>{switchLabel}</span>
+            </button>
+          {/if}
+          {#if !documentView}
+            <button type='button' class='tool' aria-label={uiM('code_find')} title={uiM('code_find')} disabled={!activeFile || !editorReady} onclick={() => editor?.find()}>
+              <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' aria-hidden='true'>
+                <circle cx='10.5' cy='10.5' r='5.5' /><path d='m15 15 4 4' />
+              </svg>
+            </button>
+            <button type='button' class='tool' aria-label={uiM('code_goto')} title={uiM('code_goto')} disabled={!activeFile || !editorReady} onclick={() => editor?.goToLine()}>
+              <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>
+                <path d='M5 5v10h14m-5-5 5 5-5 5' />
+              </svg>
+            </button>
+          {/if}
         </div>
       </div>
       <div
@@ -775,7 +847,7 @@
           <p class='file-message stale' role='status'>{uiM('code_staleLocation')}</p>
         {/if}
         {#if editorFile}
-          <div class='editor-slot' hidden={!activeFile}>
+          <div class='editor-slot' hidden={!activeFile || documentView}>
             {#key source}
               <CodeWorkspaceEditor
                 bind:this={editor}
@@ -785,10 +857,53 @@
                 {navigation}
                 {annotationIcon}
                 {annotationHover}
-                selectionActions={selectionActions ? actions : undefined}
+                size={actionSize}
+                toolbarSize={toolbarSize ?? actionSize}
+                selectionMenuSize={selectionMenuSize ?? actionSize}
+                contextMenuSize={contextMenuSize ?? actionSize}
+                {selectionActions}
+                {selectionMenu}
+                {contextMenu}
+                {workspaceActions}
+                hidden={!activeFile || documentView}
                 onselection={onSelection}
                 onready={ready => editorReady = ready}
               />
+            {/key}
+          </div>
+        {/if}
+        {#if documentView && documentOptions && active?.file && activeFile}
+          {@const original = active.file}
+          <div class='editor-slot'>
+            {#key original}
+              {#await import('../ai/AiDocumentEditor.svelte')}
+                <p class='file-message' role='status'><Spinner size='xs' /> {uiM('code_fileLoading')}</p>
+              {:then module}
+                <module.default
+                  sourceKind='document'
+                  title={original.node.name}
+                  bind:content={() => activeFile?.text ?? '', text => editDocument(original, text)}
+                  editable={!!documentOptions.onchange}
+                  showOutline={documentOptions.showOutline ?? false}
+                  size={documentOptions.size ?? actionSize}
+                  toolbarSize={documentOptions.toolbarSize ?? documentOptions.size ?? toolbarSize}
+                  contextMenuSize={documentOptions.contextMenuSize ?? documentOptions.size ?? contextMenuSize}
+                  selectionMenuSize={documentOptions.selectionMenuSize ?? documentOptions.size ?? selectionMenuSize}
+                  showToolbar={documentOptions.showToolbar}
+                  minimap={display.minimap}
+                  toolbarActions={documentOptions.toolbarActions ?? (documentOptions.onchange
+                    ? []
+                    : undefined)}
+                  editToolbarActions={documentOptions.editToolbarActions ?? (documentOptions.onchange && !documentOptions.toolbarActions
+                    ? embeddedTools
+                    : undefined)}
+                  slashActions={documentOptions.slashActions}
+                  remoteImages={documentOptions.remoteImages ?? false}
+                  showRunButton={false}
+                />
+              {:catch}
+                <p class='file-message' role='alert'>{uiM('code_fileFailed')}</p>
+              {/await}
             {/key}
           </div>
         {/if}
@@ -805,7 +920,9 @@
       </div>
       {#if activeFile}
         <footer class='statusbar'>
-          <span>{uiM('code_readOnly')}</span>
+          {#if !documentView || !documentOptions?.onchange}
+            <span>{uiM('code_readOnly')}</span>
+          {/if}
           <span>{activeFile.language ?? ''}</span>
         </footer>
       {/if}
@@ -882,7 +999,14 @@
   .topbar { position: relative; z-index: 5; flex: none; min-height: 2.6rem; background: var(--panel-surface); }
   .workspace-title, .top-actions, .file-actions { display: flex; align-items: center; min-width: 0; gap: .35rem; }
   .workspace-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .workspace-title svg, .tool svg { width: 1rem; height: 1rem; flex: none; }
+  .workspace-title svg, .tool svg, .view-toggle [aria-hidden] { width: var(--hai-editor-icon, 1rem); height: var(--hai-editor-icon, 1rem); flex: none; }
+  .top-actions, .file-actions { gap: var(--hai-editor-gap, .35rem); }
+  .top-actions .tool, .file-actions .tool {
+    font-size: var(--hai-editor-font, inherit);
+    min-width: var(--hai-editor-height, 0);
+    min-height: var(--hai-editor-height, 1.7rem);
+    padding-inline: var(--hai-editor-gap, .38rem);
+  }
   .workspace-title svg { color: var(--color-primary); }
   .tool, .close-tab, .tab-label { cursor: pointer; border-radius: .25rem; }
   .tool { display: inline-flex; min-height: 1.7rem; align-items: center; justify-content: center; padding: .18rem .38rem; }
@@ -907,7 +1031,7 @@
     background: var(--color-base-100);
     box-shadow: 0 .4rem 1.2rem color-mix(in srgb, var(--color-base-content) 16%, transparent);
   }
-  .settings-menu label { display: flex; gap: .35rem; align-items: center; }
+  .settings-menu label { display: flex; min-height: var(--hai-editor-height, 0px); font-size: var(--hai-editor-font, inherit); gap: var(--hai-editor-gap, .35rem); align-items: center; }
   .settings-menu .theme-label { align-items: stretch; flex-direction: column; }
   .workbench { position: relative; isolation: isolate; display: flex; flex: 1; min-width: 0; min-height: 0; }
   .dragging .workbench { user-select: none; }
@@ -916,7 +1040,7 @@
   .right { width: var(--right-width); }
   .side-header { flex: none; min-height: 2.35rem; }
   .modes { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem; padding: .3rem; font-size: .73rem; }
-  .modes .tool { padding-inline: .3rem; }
+  .modes .tool { min-height: var(--hai-editor-height, 1.7rem); font-size: var(--hai-editor-font, inherit); padding-inline: var(--hai-editor-gap, .3rem); }
   .tree-scroll, .inspector-content { min-height: 0; overflow: auto; }
   .tree-scroll { flex: 1; }
   .inspector-content { padding: .55rem; }
@@ -937,11 +1061,15 @@
   .file-tab.current { box-shadow: inset 0 2px var(--color-primary); background: var(--color-base-100); }
   .tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .25rem .4rem; }
   .close-tab { flex: none; padding: .12rem .36rem; font-size: 1.05rem; line-height: 1; }
-  .file-toolbar { flex: none; }
+  .file-toolbar { flex: none; container: file-toolbar / inline-size; }
   .crumbs { display: flex; min-width: 0; align-items: center; gap: .15rem; font-size: .8rem; }
   .crumbs .tool, .crumb-file { min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .crumbs .root-crumb { display: inline-flex; flex: none; }
   .crumb-file { padding-inline: .2rem; font-weight: 600; }
+  .view-toggle { gap: var(--hai-editor-gap, .35rem); white-space: nowrap; }
+  @container file-toolbar (max-width: 24rem) {
+    .view-label { display: none; }
+  }
   .file-actions { flex: none; margin-inline-start: auto; }
   .file-panel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
   .editor-slot { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; }
@@ -960,6 +1088,6 @@
   .narrow .right { inset-inline-end: 0; }
   .backdrop { position: absolute; z-index: 3; inset: 0; background: color-mix(in srgb, var(--color-base-content) 36%, transparent); }
   @media (pointer: coarse) {
-    .top-actions .tool, .file-actions .tool { min-width: 2.5rem; min-height: 2.5rem; }
+    .top-actions .tool, .file-actions .tool { min-width: max(2.5rem, var(--hai-editor-height, 0px)); min-height: max(2.5rem, var(--hai-editor-height, 0px)); }
   }
 </style>

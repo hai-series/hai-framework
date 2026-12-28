@@ -1,4 +1,6 @@
 import type { Snippet } from 'svelte'
+import type { Size } from '../../../types.js'
+import type { AiDocumentEditorProps } from '../ai/document-types.js'
 
 /**
  * 文件和目录旁的宿主标记。label 提供给辅助技术，text 用于显示简短标记。
@@ -227,6 +229,7 @@ export interface CodeWorkspaceSource {
  */
 export interface CodeWorkspaceDisplay {
   lineNumbers?: boolean | 'relative'
+  /** 代码、纯文本和内嵌 Markdown 共用小地图开关，默认开启。 */
   minimap?: boolean
   breadcrumbs?: boolean
   wordWrap?: boolean
@@ -330,6 +333,45 @@ export interface CodeWorkspaceActionContext extends CodeWorkspaceSelectionContex
 }
 
 /**
+ * 右键打开时的文件、点击位置与主选区。行、UTF-16 列从 1 起，视口坐标单位为 CSS 像素。
+ * 键盘打开时位置取自光标。选区与点击位置相互独立，未选择时为 null。
+ *
+ * @example
+ * ```ts
+ * import type { CodeWorkspaceMenuContext } from '@h-ai/ui'
+ * function describe({ file, position, selection }: CodeWorkspaceMenuContext) {
+ *   return [file.node.name, position.line, position.column, selection?.text]
+ * }
+ * ```
+ */
+export interface CodeWorkspaceMenuContext extends CodeWorkspaceInspectorContext {
+  position: { line: number, column: number }
+  clientX: number
+  clientY: number
+  openInspector: () => void
+}
+
+/**
+ * 自定义代码菜单项。icon 使用 CSS 类名或装饰性片段，label 由宿主本地化。
+ * 右键操作接收点击位置，选区操作使用非空选区上下文。
+ *
+ * @example
+ * ```ts
+ * import type { CodeWorkspaceMenuAction } from '@h-ai/ui'
+ * const inspect: CodeWorkspaceMenuAction = {
+ *   id: 'inspect', label: '检查', icon: 'icon-[tabler--info-circle]',
+ *   run: ({ openInspector }) => openInspector(),
+ * }
+ * ```
+ */
+export interface CodeWorkspaceMenuAction<Context = CodeWorkspaceMenuContext> {
+  id: string
+  label: string
+  icon?: string | Snippet
+  run: (context: Context) => void | Promise<void>
+}
+
+/**
  * CodeWorkspace 的参数。只需传入 source 即可浏览文件，按需接入搜索和自定义内容。
  *
  * @example
@@ -358,7 +400,24 @@ export interface CodeWorkspaceProps {
   annotationIcon?: Snippet<[CodeWorkspaceAnnotationContext]>
   /** 自定义行前浮层。可以包含按钮、链接或其他可交互组件。 */
   annotationHover?: Snippet<[CodeWorkspaceAnnotationContext]>
+  /** 操作区、小地图和内嵌 Markdown 表格的统一尺寸，省略时保留原有布局，不影响代码。 */
+  size?: Size
+  /** 工作区顶部和文件操作栏尺寸，优先于 size。 */
+  toolbarSize?: Size
+  /** 右键菜单尺寸，优先于 size。 */
+  contextMenuSize?: Size
+  /** 内置选区浮动菜单尺寸，优先于 size。自绘浮层自行控制尺寸。 */
+  selectionMenuSize?: Size
+  /** 完全自绘的选区浮层，提供时优先于 selectionMenu。 */
   selectionActions?: Snippet<[CodeWorkspaceActionContext]>
+  /** 选中代码时的浮动操作，默认复制和查找。传空数组关闭。 */
+  selectionMenu?: readonly ('copy' | 'find' | CodeWorkspaceMenuAction<CodeWorkspaceActionContext>)[]
+  /** 右键操作，默认复制选区或当前行、复制位置、查找、跳行和全选。空数组保留原生菜单。 */
+  contextMenu?: readonly ('copy' | 'copyPosition' | 'find' | 'goto' | 'selectAll' | CodeWorkspaceMenuAction)[]
+  /** Markdown 文件默认显示源码，可切换到文档。传 false 关闭切换，提供 onchange 时可视编辑并由宿主保存草稿，默认将复制和下载合并到格式栏。 */
+  markdown?: false | (Pick<AiDocumentEditorProps, 'size' | 'toolbarSize' | 'contextMenuSize' | 'selectionMenuSize' | 'showToolbar' | 'toolbarActions' | 'editToolbarActions' | 'slashActions' | 'remoteImages' | 'showOutline'> & {
+    onchange?: (file: CodeWorkspaceFile, content: string) => void
+  })
   /** 工作区容器高度，默认 38rem。 */
   height?: string
   label?: string

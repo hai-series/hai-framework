@@ -32,15 +32,22 @@
     CodeWorkspaceAnnotationContext,
     CodeWorkspaceDisplay,
     CodeWorkspaceFile,
+    CodeWorkspaceMenuContext,
+    CodeWorkspaceProps,
     CodeWorkspaceRange,
     CodeWorkspaceSelection,
-    CodeWorkspaceSelectionContext,
     CodeWorkspaceTheme,
   } from './code-types.js'
   import { onMount, tick, untrack } from 'svelte'
+  import { writeTextToClipboard } from '../../../internal/browser-safety.js'
   import { getUILocale, uiM } from '../../../messages.js'
+  import { notifySuccess, notifyWarning } from '../../../toast.svelte.js'
   import { isMobile } from '../../../utils/platform.svelte.js'
   import Button from '../../primitives/Button.svelte'
+  import { editorActionStyle, minimapWidth, runEditorAction } from '../editor-action.js'
+  import EditorActionIcon from '../EditorActionIcon.svelte'
+  import EditorMenu from '../EditorMenu.svelte'
+  import EditorMinimap from '../EditorMinimap.svelte'
   import CodeWorkspaceGutter from './CodeWorkspaceGutter.svelte'
 
   /**
@@ -52,6 +59,7 @@
    *   file: { node: { kind: 'file', id: 'readme', name: 'README.md' }, text: '# Hello' },
    *   options: { lineNumbers: true },
    *   theme: 'inherit',
+   *   workspaceActions: () => ({ reveal: () => {}, openInspector: () => {} }),
    *   onselection: selection => selection?.text,
    * }
    * ```
@@ -63,7 +71,15 @@
     navigation?: { range: CodeWorkspaceRange, request: number, focus?: boolean }
     annotationIcon?: Snippet<[CodeWorkspaceAnnotationContext]>
     annotationHover?: Snippet<[CodeWorkspaceAnnotationContext]>
-    selectionActions?: Snippet<[CodeWorkspaceSelectionContext]>
+    selectionActions?: CodeWorkspaceProps['selectionActions']
+    size?: CodeWorkspaceProps['size']
+    toolbarSize?: CodeWorkspaceProps['toolbarSize']
+    selectionMenuSize?: CodeWorkspaceProps['selectionMenuSize']
+    contextMenuSize?: CodeWorkspaceProps['contextMenuSize']
+    selectionMenu?: CodeWorkspaceProps['selectionMenu']
+    contextMenu?: CodeWorkspaceProps['contextMenu']
+    workspaceActions: (file: CodeWorkspaceFile) => Pick<CodeWorkspaceMenuContext, 'reveal' | 'openInspector'>
+    hidden?: boolean
     onselection: (selection: CodeWorkspaceSelection | null) => void
     onready?: (ready: boolean) => void
     locale?: string
@@ -77,6 +93,20 @@
     annotationIcon,
     annotationHover,
     selectionActions,
+    size,
+    toolbarSize,
+    selectionMenuSize,
+    contextMenuSize,
+    selectionMenu = ['copy', 'find'],
+    contextMenu = [
+      'copy',
+      'copyPosition',
+      'find',
+      'goto',
+      'selectAll',
+    ],
+    workspaceActions,
+    hidden,
     onselection,
     onready,
     locale = getUILocale(),
@@ -124,6 +154,7 @@
   let currentPlainKey: string | undefined
   let lastNavigation: number | undefined
   let changeFromWorkspace = false
+  let menu = $state.raw<CodeWorkspaceMenuContext>()
   let actionsDismissed = $state(false)
   let plainTool = $state<'find' | 'goto' | null>(null)
   let plainInput: HTMLInputElement | undefined = $state()
@@ -141,7 +172,8 @@
     return offsets
   })
 
-  const canShowActions = $derived(!!selectionActions && !!selection && !actionsDismissed && (mode === 'plain' || !!anchor))
+  const hasActions = $derived(!!selectionActions || !!selectionMenu.length)
+  const canShowActions = $derived(hasActions && !menu && !!selection && !actionsDismissed && (mode === 'plain' || !!anchor))
   const actionsLeft = $derived(anchor && host
     ? Math.max(4, Math.min(anchor.left, host.clientWidth - actionsWidth - 4))
     : undefined)
@@ -462,6 +494,230 @@
     }
   }
 
+  function focusEditor() {
+    if (editor)
+      editor.focus()
+    else
+      plain?.focus({ preventScroll: true })
+  }
+
+  function closeMenu(restoreFocus = false) {
+    menu = undefined
+    if (restoreFocus)
+      focusEditor()
+  }
+
+  /** 右键事件在捕获阶段取值，避免 Monaco 在选区外右击时先清空原选区。 */
+  function openMenu(event: MouseEvent | KeyboardEvent) {
+    if (!contextMenu.length || (!editor && !plain))
+      return
+    const keyboard = event instanceof KeyboardEvent
+    let clientX = keyboard ? 0 : event.clientX
+    let clientY = keyboard ? 0 : event.clientY
+    let position: CodeWorkspaceMenuContext['position']
+    if (plain) {
+      if (event.target !== plain)
+        return
+      const caret = plain.selectionDirection === 'backward'
+        ? plain.selectionStart
+        : plain.selectionEnd
+      position = positionAt(keyboard
+        ? caret
+        : plainOffset(plain, clientX, clientY) ?? caret)
+      if (keyboard) {
+        const rect = plain.getBoundingClientRect()
+        const lineHeight = Number.parseFloat(getComputedStyle(plain).lineHeight)
+        clientX = rect.left + 12
+        clientY = rect.top + Math.min(rect.height, Math.max(0, position.line * lineHeight - plain.scrollTop))
+      }
+      readPlainSelection()
+    }
+    else if (editor) {
+      if (!(event.target instanceof Element) || !editorHost.contains(event.target)
+        || event.target.closest('.overlayWidgets,.contentWidgets,.quick-input-widget,.find-widget')) {
+        return
+      }
+      const point = keyboard
+        ? editor.getPosition()
+        : editor.getTargetAtClientPoint(clientX, clientY)?.position
+      if (!point)
+        return
+      position = { line: point.lineNumber, column: point.column }
+      if (keyboard) {
+        const rect = editorHost.getBoundingClientRect()
+        const cursor = editor.getScrolledVisiblePosition(point)
+        clientX = rect.left + (cursor?.left ?? 0)
+        clientY = rect.top + (cursor
+          ? cursor.top + cursor.height
+          : 0)
+      }
+      readEditorSelection()
+    }
+    else {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    actionsDismissed = true
+    menu = {
+      file,
+      selection,
+      position,
+      clientX,
+      clientY,
+      ...workspaceActions(file),
+    }
+  }
+
+  /** textarea 不暴露鼠标对应的文本偏移。按同样的字体、折行和滚动位置测量，测完即移除。 */
+  function plainOffset(area: HTMLTextAreaElement, x: number, y: number) {
+    const rect = area.getBoundingClientRect()
+    if (!rect.width || !rect.height)
+      return
+    const style = getComputedStyle(area)
+    const mirror = document.createElement('div')
+    const text = document.createTextNode(`${area.value}\u200B`)
+    mirror.append(text)
+    mirror.setAttribute('aria-hidden', 'true')
+    Object.assign(mirror.style, {
+      position: 'fixed',
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      width: `${area.clientWidth}px`,
+      height: `${area.clientHeight}px`,
+      boxSizing: 'border-box',
+      overflow: 'hidden',
+      opacity: '0',
+      zIndex: '2147483647',
+      padding: style.padding,
+      font: style.font,
+      lineHeight: style.lineHeight,
+      letterSpacing: style.letterSpacing,
+      tabSize: style.tabSize,
+      direction: style.direction,
+      whiteSpace: style.whiteSpace,
+      overflowWrap: style.overflowWrap,
+      wordBreak: style.wordBreak,
+    })
+    document.body.append(mirror)
+    try {
+      mirror.scrollTop = area.scrollTop
+      mirror.scrollLeft = area.scrollLeft
+      const caret = document.caretPositionFromPoint?.(x, y)
+      if (caret?.offsetNode === text)
+        return Math.min(area.value.length, caret.offset)
+      const range = document.caretRangeFromPoint?.(x, y)
+      if (range?.startContainer === text)
+        return Math.min(area.value.length, range.startOffset)
+    }
+    finally {
+      mirror.remove()
+    }
+    return undefined
+  }
+
+  async function copyText(text: string) {
+    if (await writeTextToClipboard(text))
+      notifySuccess(uiM('markdown_copied', undefined, locale))
+    else
+      notifyWarning(uiM('markdown_copy_failed', undefined, locale))
+  }
+
+  function findSelection(selected: CodeWorkspaceSelection | null) {
+    focusEditor()
+    find()
+    if (plain && selected)
+      plainQuery = selected.text
+  }
+
+  function selectAll() {
+    focusEditor()
+    const model = editor?.getModel()
+    if (model) {
+      editor?.setSelection(model.getFullModelRange())
+    }
+    else if (plain) {
+      plain.select()
+      readPlainSelection()
+    }
+  }
+
+  const menuItems = $derived.by(() => {
+    const context = menu
+    if (!context)
+      return []
+    const { position, selection: selected } = context
+    const builtins = {
+      copy: {
+        label: uiM(selected ? 'code_copySelection' : 'code_copyLine', undefined, locale),
+        icon: 'icon-[tabler--copy]',
+        run: () => {
+          const text = selected?.text ?? editor?.getModel()?.getLineContent(position.line)
+            ?? plainText.slice(lineStarts[position.line - 1], offsetAt(position.line, Infinity))
+          void copyText(text)
+        },
+      },
+      copyPosition: {
+        label: uiM('code_copyPosition', undefined, locale),
+        icon: 'icon-[tabler--map-pin]',
+        run: () => void copyText(`${context.file.node.id}:${position.line}:${position.column}`),
+      },
+      find: {
+        label: uiM('code_find', undefined, locale),
+        icon: 'icon-[tabler--search]',
+        run: () => findSelection(selected),
+      },
+      goto: {
+        label: uiM('code_goto', undefined, locale),
+        icon: 'icon-[tabler--arrow-forward]',
+        run: goToLine,
+      },
+      selectAll: {
+        label: uiM('code_selectAll', undefined, locale),
+        icon: 'icon-[tabler--select-all]',
+        run: selectAll,
+      },
+    }
+    return contextMenu.map(item => typeof item === 'string'
+      ? { id: item, ...builtins[item] }
+      : {
+        ...item,
+        run: () => void runEditorAction(() => item.run(context)),
+      })
+  })
+
+  const selectionItems = $derived.by(() => {
+    if (!selection || selectionActions)
+      return []
+    const context = {
+      file,
+      selection,
+      ...workspaceActions(file),
+    }
+    return selectionMenu.map((item) => {
+      if (item === 'copy') {
+        return {
+          id: item,
+          label: uiM('code_copySelection', undefined, locale),
+          icon: 'icon-[tabler--copy]',
+          run: () => void copyText(context.selection.text),
+        }
+      }
+      if (item === 'find') {
+        return {
+          id: item,
+          label: uiM('code_find', undefined, locale),
+          icon: 'icon-[tabler--search]',
+          run: () => findSelection(context.selection),
+        }
+      }
+      return {
+        ...item,
+        run: () => void runEditorAction(() => item.run(context)),
+      }
+    })
+  })
+
   function focusActions(): void {
     actionsDismissed = false
     void tick().then(() => {
@@ -474,7 +730,10 @@
   }
 
   function handleKeyboard(event: KeyboardEvent): void {
-    if (event.altKey && event.shiftKey && event.key === 'Enter' && selectionActions && selection) {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      openMenu(event)
+    }
+    else if (event.altKey && event.shiftKey && event.key === 'Enter' && hasActions && selection) {
       event.preventDefault()
       event.stopPropagation()
       focusActions()
@@ -533,7 +792,10 @@
         const events: IDisposable[] = [
           created.onDidChangeCursorSelection(readEditorSelection),
           created.onDidLayoutChange(positionActions),
-          created.onDidScrollChange(positionActions),
+          created.onDidScrollChange(() => {
+            closeMenu()
+            positionActions()
+          }),
         ]
         const observer = new MutationObserver(() => {
           if (theme === 'inherit')
@@ -585,6 +847,11 @@
   })
 
   $effect(() => {
+    if (menu && (menu.file !== file || hidden || !contextMenu.length))
+      closeMenu()
+  })
+
+  $effect(() => {
     const next = file
     const key = fileKey
     if (editor) {
@@ -597,6 +864,12 @@
   $effect(() => {
     const label = editorLabel
     const { lineNumbers, minimap, wordWrap } = options
+    const width = minimapWidth(size)
+    const scale = !size || width <= 68
+      ? 1
+      : width <= 104
+      ? 2
+      : 3
     editor?.updateOptions({
       ariaLabel: label,
       lineNumbers: lineNumbers === 'relative'
@@ -604,7 +877,13 @@
         : lineNumbers === false
         ? 'off'
         : 'on',
-      minimap: { enabled: minimap !== false },
+      minimap: {
+        enabled: minimap !== false,
+        scale,
+        maxColumn: size
+          ? Math.round(width / scale)
+          : 120,
+      },
       glyphMargin: interactiveAnnotations.length > 0,
       wordWrap: wordWrap ? 'on' : 'off',
     })
@@ -631,7 +910,7 @@
   })
 </script>
 
-<div bind:this={host} class='hai-code-editor' onkeydowncapture={handleKeyboard}>
+<div bind:this={host} class='hai-code-editor' onkeydowncapture={handleKeyboard} oncontextmenucapture={openMenu}>
   <div class='hai-code-editor-surface' bind:this={editorHost} hidden={mode !== 'editor'}></div>
   {#if mode === 'loading'}
     <p class='hai-code-editor-message' role='status'>{uiM('code_editorLoading', undefined, locale)}</p>
@@ -669,38 +948,57 @@
             required
           />
         {/if}
-        <Button size='sm' type='submit' variant='ghost'>{uiM(plainTool === 'find'
+        <Button size={toolbarSize ?? 'sm'} type='submit' variant='ghost'>{uiM(plainTool === 'find'
           ? 'code_find'
           : 'code_goto', undefined, locale)}</Button>
-        <Button size='sm' variant='ghost' onclick={() => {
+        <Button size={toolbarSize ?? 'sm'} variant='ghost' onclick={() => {
           plainTool = null
           plain?.focus()
         }}>{uiM('code_close', undefined, locale)}</Button>
       </form>
     {/if}
-    <textarea
-      bind:this={plain}
-      aria-label={editorLabel}
-      class='hai-code-plain'
-      readonly
-      spellcheck='false'
-      wrap={options.wordWrap ? 'soft' : 'off'}
-      value={plainText}
-      onselect={readPlainSelection}
-      onpointerup={readPlainSelection}
-    ></textarea>
+    <div class='plain-view'>
+      <textarea
+        bind:this={plain}
+        aria-label={editorLabel}
+        class='hai-code-plain'
+        readonly
+        spellcheck='false'
+        wrap={options.wordWrap ? 'soft' : 'off'}
+        value={plainText}
+        onmousedown={(event) => {
+          // 原生文本框会在 contextmenu 之前把选区折叠到鼠标处。
+          if (event.button === 2 && contextMenu.length)
+            event.preventDefault()
+        }}
+        onselect={readPlainSelection}
+        onpointerup={readPlainSelection}
+      ></textarea>
+      {#if options.minimap !== false && plain && !hidden}
+        <EditorMinimap host={plain} text={plainText} {size} />
+      {/if}
+    </div>
   {/if}
   {#if editor && interactiveAnnotations.length}
     {#key fileKey}
       <CodeWorkspaceGutter {editor} {file} annotations={interactiveAnnotations} {annotationIcon} {annotationHover} />
     {/key}
   {/if}
-  {#if canShowActions && selection && selectionActions}
+  {#if menu && menuItems.length}
+    {#key menu}
+      <EditorMenu size={contextMenuSize} items={menuItems} label={uiM('code_contextMenu', undefined, locale)}
+                  anchor={{ left: menu.clientX, top: menu.clientY, bottom: menu.clientY }} onclose={closeMenu} />
+    {/key}
+  {/if}
+  {#if canShowActions && selection}
     <div
       bind:this={actions}
       bind:offsetWidth={actionsWidth}
       bind:offsetHeight={actionsHeight}
       class='hai-code-selection-actions'
+      style={selectionActions
+        ? undefined
+        : editorActionStyle(selectionMenuSize)}
       class:plain-actions={mode === 'plain'}
       style:top={actionsTop === undefined
         ? undefined
@@ -713,7 +1011,24 @@
       aria-keyshortcuts='Alt+Shift+Enter'
       tabindex='-1'
     >
-      {@render selectionActions({ file, selection })}
+      {#if selectionActions}
+        {@render selectionActions({
+          file,
+          selection,
+          ...workspaceActions(file),
+        })}
+      {:else}
+        {#each selectionItems as item (item.id)}
+          <button type='button' class='selection-tool' title={item.label} onmousedown={event => event.preventDefault()}
+                  onclick={() => {
+                    actionsDismissed = true
+                    focusEditor()
+                    item.run()
+                  }}>
+            <EditorActionIcon icon={item.icon} />{item.label}
+          </button>
+        {/each}
+      {/if}
     </div>
   {/if}
 </div>
@@ -722,10 +1037,26 @@
   .hai-code-editor { position: relative; min-block-size: 0; min-inline-size: 0; flex: 1; display: flex; flex-direction: column; }
   .hai-code-editor-surface { position: absolute; inset: 0; }
   .hai-code-editor-message { margin: 0; padding: 0.6rem 0.75rem; color: color-mix(in srgb, var(--color-base-content) 68%, transparent); font-size: 0.8125rem; }
-  .hai-code-plain { flex: 1; min-block-size: 8rem; resize: none; padding: 0.65rem 0.75rem; border: 0; background: var(--color-base-100); color: var(--color-base-content); font: 0.875rem/1.5 ui-monospace, monospace; tab-size: 2; }
+  .plain-view { display: flex; flex: 1; min-height: 0; }
+  .hai-code-plain { flex: 1; min-inline-size: 0; min-block-size: 8rem; resize: none; padding: 0.65rem 0.75rem; border: 0; background: var(--color-base-100); color: var(--color-base-content); font: 0.875rem/1.5 ui-monospace, monospace; tab-size: 2; }
   .hai-code-plain-tools { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; padding: 0.25rem 0.5rem; }
   .hai-code-plain-tools input { flex: 1 1 6rem; min-inline-size: 0; }
   .hai-code-selection-actions { position: absolute; z-index: 7; max-inline-size: calc(100% - 0.5rem); display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); color: var(--color-base-content); box-shadow: 0 3px 10px color-mix(in srgb, var(--color-base-content) 20%, transparent); }
+  .selection-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--hai-editor-gap, .375rem);
+    min-height: var(--hai-editor-height, 0);
+    font-size: var(--hai-editor-font, .8125rem);
+    padding: .35rem var(--hai-editor-gap, .5rem);
+    border-radius: var(--radius-field);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .selection-tool { min-height: max(var(--hai-touch-target-min), var(--hai-editor-height, 0px)); }
+  }
+  .selection-tool:hover, .selection-tool:focus-visible { background: var(--color-base-200); }
   .plain-actions { inset-block-start: 0.25rem; inset-inline-end: 0.25rem; }
   .hai-code-editor :global(.hai-code-neutral) { --hai-annotation-color: var(--color-base-content); }
   .hai-code-editor :global(.hai-code-info) { --hai-annotation-color: var(--color-info); }

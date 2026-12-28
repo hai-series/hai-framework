@@ -37362,6 +37362,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -38187,6 +38199,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -39682,6 +39700,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -40507,6 +40537,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -42002,6 +42038,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -42827,6 +42875,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -45922,6 +45976,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -46519,6 +46585,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -47666,6 +47738,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -48263,6 +48347,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -49410,6 +49500,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -50007,6 +50109,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -51370,6 +51478,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "MarkdownInlineFormatKind",
               "kind": "type",
               "declaration": "MarkdownInlineFormatKind",
@@ -51764,6 +51878,12 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "MarkdownInlineFormatKind",
               "kind": "type",
               "declaration": "MarkdownInlineFormatKind",
@@ -52155,6 +52275,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -52882,6 +53008,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -53018,6 +53156,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -53151,6 +53301,18 @@
               "name": "CodeWorkspaceMarker",
               "kind": "type",
               "declaration": "CodeWorkspaceMarker",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -54736,6 +54898,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -55189,6 +55363,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -56006,6 +56186,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -56459,6 +56651,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
@@ -57276,6 +57474,18 @@
               "declarationKind": "InterfaceDeclaration"
             },
             {
+              "name": "CodeWorkspaceMenuAction",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuAction",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "CodeWorkspaceMenuContext",
+              "kind": "type",
+              "declaration": "CodeWorkspaceMenuContext",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
               "name": "CodeWorkspaceNode",
               "kind": "type",
               "declaration": "CodeWorkspaceNode",
@@ -57729,6 +57939,12 @@
               "name": "MarkdownDocumentParseOptions",
               "kind": "type",
               "declaration": "MarkdownDocumentParseOptions",
+              "declarationKind": "InterfaceDeclaration"
+            },
+            {
+              "name": "MarkdownEditorAction",
+              "kind": "type",
+              "declaration": "MarkdownEditorAction",
               "declarationKind": "InterfaceDeclaration"
             },
             {
