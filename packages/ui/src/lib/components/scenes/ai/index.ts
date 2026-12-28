@@ -59,6 +59,7 @@ export type {
   MarkdownCodeRunRequest,
   MarkdownCodeRunResult,
   MarkdownColorFormatRequest,
+  MarkdownEditorAction,
   MarkdownInlineFormatKind,
   MarkdownOutlineItem,
   MarkdownRewriteAction,

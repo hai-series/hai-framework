@@ -3,7 +3,7 @@ import type { MarkdownSelectionSnapshot } from './document-types.js'
 import { Marked } from 'marked'
 import { isClosedFencedCodeBlock, renderMarkdownDocument } from './document-parse.js'
 import { createEditorMarkdownExtensions } from './editor-markdown-extensions.js'
-import { sanitizeLinkHref } from './safe-html.js'
+import { sanitizeImageSrc, sanitizeLinkHref } from './safe-html.js'
 
 /**
  * 保留复杂源码的可视编辑快照；结构变化失败时不能覆盖原文。
@@ -74,6 +74,33 @@ function escapeText(text: string): string {
   return text.replaceAll('\u200B', '').replaceAll('\u00A0', ' ').replaceAll('&', '&amp;').replace(/([\\`*_[\]<>~#])/g, '\\$1')
 }
 
+// 仅信任编辑器创建的图片。禁用网络加载时占位节点不含地址，仍能写回完整源码。
+const imageMarkdown = new WeakMap<HTMLElement, string>()
+
+/**
+ * 生成可单独移除的图片块，显示与重新打开文档使用同一套渲染和图片策略。
+ * @example 模块内部上下文
+ * ```ts
+ * const block = createMarkdownImage('/guide.png', '指南', false)
+ * ```
+ */
+export function createMarkdownImage(address: string, alt: string, remoteImages: boolean): HTMLElement | undefined {
+  const src = sanitizeImageSrc(address)
+  if (!src || /[<>\\\r\n]/.test(src) || !URL.canParse(src, document.baseURI))
+    return
+  const markdown = `![${escapeText(alt.replace(/[\r\n]+/g, ' '))}](<${src}>)`
+  const block = renderMarkdownDocument(markdown, { remoteImages }).blocks[0]
+  if (block?.kind !== 'html')
+    return
+  const template = document.createElement('template')
+  template.innerHTML = block.html
+  const image = template.content.firstElementChild
+  if (!(image instanceof HTMLParagraphElement) || !image.querySelector(':scope > :is(img,.hai-md-image-placeholder):only-child'))
+    return
+  imageMarkdown.set(image, markdown)
+  return image
+}
+
 /** 支持的行内结构不包含原始 HTML、图像和私有扩展。 */
 function supported(token: Token): boolean {
   if (![
@@ -103,8 +130,8 @@ function supportedBlock(token: Token): boolean {
   }
   if (token.type === 'blockquote') {
     const quote = token as Tokens.Blockquote
-    return quote.tokens.length === 1 && quote.tokens[0]?.type === 'paragraph'
-      && (quote.tokens[0] as Tokens.Paragraph).tokens.every(supported)
+    return !quote.tokens.length || (quote.tokens.length === 1 && quote.tokens[0]?.type === 'paragraph'
+      && (quote.tokens[0] as Tokens.Paragraph).tokens.every(supported))
   }
   return false
 }
@@ -162,6 +189,10 @@ function serializeBlock(node: Node): string | undefined {
     return escapeText(node.textContent ?? '')
   if (!(node instanceof HTMLElement))
     return undefined
+  if (node.tagName === 'HR')
+    return '---'
+  if (imageMarkdown.has(node))
+    return imageMarkdown.get(node)
   if (node.matches('.hai-md-table-wrap')) {
     const table = node.firstElementChild
     if (!(table instanceof HTMLTableElement) || node.children.length !== 1 || !table.tHead?.rows[0]?.cells.length)
@@ -204,7 +235,8 @@ function serializeBlock(node: Node): string | undefined {
         : '- '
       items.push(prefix + value.trimEnd().replaceAll('\n', `\n${' '.repeat(prefix.length)}`))
     }
-    return items.join('\n')
+    // 空列表项不留尾随空格，避免词法分析把空格归一为换行而无法恢复编辑快照。
+    return items.join('\n').trimEnd()
   }
   if (!node.matches('p,div,h1,h2,h3,h4,h5,h6,blockquote,br'))
     return undefined
@@ -219,7 +251,7 @@ function serializeBlock(node: Node): string | undefined {
   if (node.tagName === 'BLOCKQUOTE')
     return text.trim().replace(/^/gm, '> ')
   // 通过明确的块操作创建列表，普通段落内的数字和连字符仍然是正文。
-  return text.replace(/^(\s*)([-+])(?=\s)/gm, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s)/gm, '$1\\$2')
+  return text.replace(/^(\s*)(---|[-+])(?=\s|$)/gm, '$1\\$2').replace(/^(\s*\d+)([.)])(?=\s|$)/gm, '$1\\$2')
 }
 
 /** 复杂块只比较业务内容，忽略 Mermaid 渲染和代码复制按钮的显示状态。 */
@@ -289,13 +321,12 @@ export function captureMarkdownEdit(content: string, host: HTMLElement, fences?:
       }
     }
     cursor += token.raw.length
-    const fragment = document.createElement('div')
-    for (const block of renderMarkdownDocument(token.raw, { enableHighlight: false, showCopyButton: false }).blocks) {
-      if (block.kind === 'html')
-        fragment.insertAdjacentHTML('beforeend', block.html)
-      else fragment.append(document.createElement('div'))
-    }
-    const expected = nodes(fragment)
+    // 只比较源码和实际块结构，使用惰性模板避免在比对时额外加载网络图片。
+    const fragment = document.createElement('template')
+    fragment.innerHTML = renderMarkdownDocument(token.raw, { enableHighlight: false, showCopyButton: false }).blocks.map(block => block.kind === 'html'
+      ? block.html
+      : '<div></div>').join('')
+    const expected = nodes(fragment.content)
     const dom = actual.slice(domCursor, domCursor + expected.length)
     domCursor += expected.length
     if (dom.length !== expected.length || dom.some((node, index) => node.nodeType !== expected[index]!.nodeType
@@ -314,8 +345,9 @@ export function captureMarkdownEdit(content: string, host: HTMLElement, fences?:
       : undefined
     if (fence && dom[0] instanceof HTMLElement)
       fences?.set(dom[0], fence)
-    const editable = !!(simpleText || simpleBlock || fence) && dom.length === 1 && dom[0] instanceof HTMLElement
-    if (!editable) {
+    const standalone = token.type === 'hr' || (token.type === 'paragraph' && token.tokens?.length === 1 && token.tokens[0]?.type === 'image')
+    const editable = !!(simpleText || simpleBlock || fence || standalone) && dom.length === 1 && dom[0] instanceof HTMLElement
+    if (!editable || standalone) {
       for (const node of dom) {
         if (node instanceof HTMLElement)
           node.setAttribute('contenteditable', 'false')

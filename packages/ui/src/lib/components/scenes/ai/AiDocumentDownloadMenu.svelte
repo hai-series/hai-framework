@@ -121,6 +121,27 @@
     }
   })
 
+  // 下载可排在格式栏任意位置。按编辑器可用空间对齐，避免换行后在左侧被裁掉。
+  function fitEditor(panel: HTMLDivElement) {
+    const wrap = panel.parentElement
+    const editor = wrap?.closest('.hai-ai-doc-pane')
+    if (!editor || !wrap)
+      return
+    const align = () => {
+      const bounds = editor.getBoundingClientRect()
+      const trigger = wrap.getBoundingClientRect()
+      panel.style.right = `${Math.min(0, trigger.right - bounds.left - panel.offsetWidth - 6)}px`
+      panel.style.maxHeight = `${Math.max(0, bounds.bottom - trigger.bottom - 16)}px`
+    }
+    const observer = new ResizeObserver(align)
+    observer.observe(editor)
+    observer.observe(wrap)
+    align()
+    return {
+      destroy: () => observer.disconnect(),
+    }
+  }
+
   async function handleAction(actionId: string): Promise<void> {
     open = false
 
@@ -197,6 +218,7 @@
 
   {#if open && resolvedActions.length > 0}
     <div
+      use:fitEditor
       class={cn('hai-ai-download-menu__panel', menuClass)}
       role='menu'
       tabindex='-1'
@@ -247,10 +269,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: var(--hai-editor-gap, 0.45rem);
     flex-shrink: 0;
-    min-height: 2.35rem;
-    padding: 0 0.9rem;
+    min-height: var(--hai-editor-height, 2.35rem);
+    padding: 0 var(--hai-editor-gap, 0.9rem);
     border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
     border-radius: 9999px;
     background: color-mix(in srgb, var(--color-base-100) 82%, var(--color-base-100) 18%);
@@ -278,13 +300,13 @@
   }
 
   .hai-ai-download-menu__trigger--icon {
-    width: 2.5rem;
+    width: var(--hai-editor-height, 2.5rem);
     padding: 0;
     border-radius: 1rem;
   }
 
   .hai-ai-download-menu__trigger :global(span) {
-    font-size: 0.96rem;
+    font-size: var(--hai-editor-font, 0.96rem);
     font-weight: 600;
     letter-spacing: -0.01em;
   }
@@ -292,8 +314,8 @@
   .hai-ai-download-menu__trigger-icon,
   .hai-ai-download-menu__chevron,
   .hai-ai-download-menu__item-svg {
-    width: 1.05rem;
-    height: 1.05rem;
+    width: var(--hai-editor-icon, 1.05rem);
+    height: var(--hai-editor-icon, 1.05rem);
     fill: currentColor;
   }
 
@@ -312,6 +334,7 @@
     right: 0;
     z-index: 40;
     min-width: 16rem;
+    overflow: auto;
     display: grid;
     gap: 0.22rem;
     padding: 0.55rem;
@@ -332,7 +355,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     width: 100%;
-    padding: 0.9rem 0.92rem;
+    min-height: var(--hai-editor-height, 0px);
+    padding: var(--hai-editor-gap, 0.9rem) var(--hai-editor-gap, 0.92rem);
     border: 1px solid transparent;
     border-radius: 1rem;
     background: transparent;
@@ -355,7 +379,7 @@
     min-width: 0;
     display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: var(--hai-editor-gap, 0.65rem);
     white-space: nowrap;
   }
 
@@ -363,8 +387,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.9rem;
-    height: 1.9rem;
+    width: max(1.9rem, var(--hai-editor-icon, 0px));
+    height: max(1.9rem, var(--hai-editor-icon, 0px));
     border-radius: 0.75rem;
     background: linear-gradient(180deg, #eef3ff 0%, #dde8ff 100%);
     color: #2f63d8;
@@ -388,7 +412,7 @@
 
   .hai-ai-download-menu__item-label {
     min-width: 0;
-    font-size: 0.98rem;
+    font-size: var(--hai-editor-font, 0.98rem);
     font-weight: 600;
     color: var(--color-base-content);
     white-space: nowrap;

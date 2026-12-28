@@ -1,4 +1,5 @@
-import type { DataAttributes } from '../../../types.js'
+import type { Snippet } from 'svelte'
+import type { DataAttributes, Size } from '../../../types.js'
 
 /**
  * 内容来源种类，用于区分 Markdown 正文、文档面板和纯代码展示。
@@ -290,6 +291,31 @@ type BivariantCallback<Args extends unknown[], Return = void> = {
 }['bivarianceHack']
 
 /**
+ * 顶部栏、格式栏和斜杠菜单的自定义操作。图标为 CSS 类名或装饰性片段。
+ * insertText 只在可编辑正文中提供，替换当前选区或命令，按纯文本插入。
+ *
+ * @example
+ * ```ts
+ * import type { MarkdownEditorAction } from '@h-ai/ui'
+ * const stamp: MarkdownEditorAction = {
+ *   id: 'stamp', label: '日期', icon: 'icon-[tabler--calendar]', keywords: ['date'],
+ *   run: ({ insertText }) => insertText?.(new Date().toLocaleDateString()),
+ * }
+ * ```
+ */
+export interface MarkdownEditorAction {
+  id: string
+  label: string
+  icon?: string | Snippet
+  keywords?: readonly string[]
+  run: (context: {
+    content: string
+    selectedText: string
+    insertText?: (text: string) => void
+  }) => void | Promise<void>
+}
+
+/**
  * 文档编辑器的数据、预览安全策略和宿主交互回调；不在组件中实现 AI 业务请求。
  *
  * @example
@@ -342,8 +368,24 @@ export interface AiDocumentEditorProps extends DataAttributes {
   showOutline?: boolean
   /** 是否显示目录编号。 */
   showOutlineNumbering?: boolean
-  /** 是否显示顶部工具栏。 */
+  /** 顶部和格式工具栏的总开关，默认开启，不影响斜杠菜单。 */
   showToolbar?: boolean
+  /** 超过一屏时在文档右侧显示可跳转的小地图，默认关闭。 */
+  minimap?: boolean
+  /** 操作区、小地图和文档表格的统一尺寸，省略时保留原有布局，不影响段落文字。 */
+  size?: Size
+  /** 顶部和格式工具栏尺寸，优先于 size。 */
+  toolbarSize?: Size
+  /** 斜杠菜单尺寸，优先于 size。 */
+  contextMenuSize?: Size
+  /** 选区浮动工具栏尺寸，优先于 size。 */
+  selectionMenuSize?: Size
+  /** 顶部操作的显示顺序，空数组隐藏整个顶部栏。撤销、重做、历史和关闭需要相应的宿主回调。 */
+  toolbarActions?: readonly ('undo' | 'redo' | 'copy' | 'download' | 'history' | 'close' | MarkdownEditorAction)[]
+  /** 编辑工具栏的显示顺序，空数组隐藏格式栏。style 为段落选择，block 为代码及图表菜单。未配置两个操作列表时，编辑模式默认在此处显示 copy 与 download。 */
+  editToolbarActions?: readonly ('undo' | 'redo' | 'copy' | 'download' | 'style' | 'bold' | 'italic' | 'strike' | 'code' | 'link' | 'bulletList' | 'orderedList' | 'quote' | 'block' | 'table' | MarkdownEditorAction)[]
+  /** 可编辑正文的斜杠命令。默认提供表格、代码、图表、图片、标题、段落、列表、引用和分隔线，空数组关闭。 */
+  slashActions?: readonly (MarkdownBlockStyleKind | 'quote' | 'table' | 'codeBlock' | 'mermaid' | 'image' | 'divider' | MarkdownEditorAction)[]
   /** 目录的初始折叠状态。开启工具栏时，窄屏浮动目录默认收起。 */
   initialOutlineCollapsed?: boolean
   /** 头部或工具栏显示的状态文案。 */

@@ -43,6 +43,9 @@
   import { writeTextToClipboard } from '../../../internal/browser-safety.js'
   import { getUILocale, uiM } from '../../../messages.js'
   import { cn, getDataAttributes } from '../../../utils.js'
+  import { editorActionStyle, editorTableStyle, runEditorAction } from '../editor-action.js'
+  import EditorActionIcon from '../EditorActionIcon.svelte'
+  import EditorMinimap from '../EditorMinimap.svelte'
   import AiDocumentDownloadMenu from './AiDocumentDownloadMenu.svelte'
   import {
     createBuiltInCodePreview,
@@ -369,6 +372,14 @@
     showOutlineNumbering = false,
     // 是否显示顶部工具栏。
     showToolbar = true,
+    size,
+    toolbarSize,
+    contextMenuSize,
+    selectionMenuSize,
+    minimap = false,
+    toolbarActions: configuredToolbar,
+    editToolbarActions,
+    slashActions,
     // 目录面板初始是否折叠。
     initialOutlineCollapsed,
     // 是否处于改写中状态。
@@ -433,6 +444,7 @@
     ...restProps
   }: AiDocumentEditorProps & DataAttributes = $props()
 
+  let editBar = $state<ReturnType<typeof DocumentToolbar>>()
   const dataAttributes = $derived(getDataAttributes(restProps))
   // outlineCollapsedInitialized 用来把 `initialOutlineCollapsed` 只消费一次，避免用户手动展开后又被 props 回写覆盖。
   let outlineCollapsedInitialized = $state(false)
@@ -534,6 +546,23 @@
 
   // 本地编辑不重建正文。只有外部换稿、撤销和重做才重新解析，以保留选区、输入法和滚动位置。
   const writing = $derived(editable && sourceKind !== 'code')
+  const defaultToolbar = [
+    'undo',
+    'redo',
+    'copy',
+    'download',
+    'history',
+    'close',
+  ] as const
+  const mergeFileActions = $derived(writing && !configuredToolbar && !editToolbarActions)
+  const toolbarActions = $derived(configuredToolbar ?? defaultToolbar.filter(action =>
+    !writing || (action !== 'copy' && action !== 'download') || (!mergeFileActions && !editToolbarActions?.includes(action))))
+  const headingVisible = $derived((showPinnedTitle && title) || eyebrow || metaText || statusText || saveState)
+  // 全文操作移入格式栏后，只有标题、目录入口或实际可用的操作才占用顶部空间。
+  const headerVisible = $derived(showToolbar && toolbarActions.length > 0 && (headingVisible || (showOutline && outlineCollapsed)
+    || toolbarActions.some(action => typeof action !== 'string' || action === 'copy' || action === 'download'
+      || (action === 'undo' && onundo) || (action === 'redo' && onredo)
+      || (action === 'history' && onhistory) || (action === 'close' && onclose))))
   let draft = $state.raw<{ base: string, value: string, settings: string, outline: MarkdownOutlineItem[] }>()
   let revision = $state(0)
   let headingSequence = 0
@@ -696,12 +725,6 @@
     ),
   )
   const normalizedFontSize = $derived(resolveFontSize(fontSize))
-  const documentStyle = $derived(
-    normalizedFontSize
-      ? `--hai-markdown-font-size:${normalizedFontSize};`
-      : undefined,
-  )
-
   function resolveFontSize(value: AiDocumentEditorProps['fontSize']): string | undefined {
     if (typeof value === 'number' && Number.isFinite(value)) {
       return `${value}px`
@@ -2457,7 +2480,7 @@
   }
 
   function floatingOutline() {
-    return showToolbar && !!outlinePanelEl && getComputedStyle(outlinePanelEl).position === 'absolute'
+    return showToolbar && toolbarActions.length > 0 && !!outlinePanelEl && getComputedStyle(outlinePanelEl).position === 'absolute'
   }
 
   function scrollToHeading(id: string): void {
@@ -2508,7 +2531,7 @@
     const rect = range.getBoundingClientRect()
     const hostRect = editorScrollHost.getBoundingClientRect()
     // 浮层尺寸在首次渲染前拿不到精确高度，这里用稳定的经验值决定上下避让方向，避免直接盖住选中文本。
-    const estimatedToolbarHeight = 60
+    const estimatedToolbarHeight = selectionToolbarEl?.offsetHeight || 60
     const offset = 12
     const topSpace = rect.top - hostRect.top
     const bottomSpace = hostRect.bottom - rect.bottom
@@ -2764,16 +2787,47 @@
   }
 </script>
 
+{#snippet documentAction(action: 'copy' | 'download', compact: boolean)}
+  {#if action === 'copy'}
+    <button
+      type='button'
+      class={cn(
+        compact ? 'doc-tool file-tool' : 'hai-ai-doc-toolbar-pill',
+        documentCopied ? 'hai-ai-doc-toolbar-pill--success' : '',
+      )}
+      aria-label={uiM('markdown_copy_document')}
+      title={uiM('markdown_copy_document')}
+      onclick={handleCopyDocument}
+    >
+      <EditorActionIcon icon={documentCopied ? 'icon-[tabler--check]' : 'icon-[tabler--copy]'} />
+      {#if !compact}<span>{uiM('markdown_copy_document')}</span>{/if}
+    </button>
+  {:else}
+    <AiDocumentDownloadMenu
+      {content}
+      {title}
+      {sourceKind}
+      {codeLanguage}
+      actions={downloadActions}
+      {ondownload}
+      showLabel={!compact}
+      iconOnly={compact}
+      triggerTitle={uiM('markdown_download')}
+      triggerClass={compact ? 'doc-tool file-tool' : 'hai-ai-doc-toolbar-pill'}
+    />
+  {/if}
+{/snippet}
+
 <section {...dataAttributes} class={cn('hai-ai-doc-pane', className)}>
   <div class='hai-ai-doc-shell'>
-    {#if showToolbar}
+    {#if headerVisible}
       <header class='hai-ai-doc-topbar'>
         <div class='hai-ai-doc-meta-bar'>
           <div class='hai-ai-doc-toolbar-heading'>
             {#if showOutline && outlineCollapsed}
               <button
                 type='button'
-                class='hai-ai-doc-outline-open'
+                class='hai-ai-doc-outline-open' style={editorActionStyle(toolbarSize ?? size)}
                 aria-label={uiM('markdown_show_outline')}
                 title={uiM('markdown_show_outline')}
                 onclick={() => (outlineCollapsed = false)}
@@ -2786,7 +2840,7 @@
               </button>
             {/if}
 
-            {#if (showPinnedTitle && title) || eyebrow || metaText || statusText || saveState}
+            {#if headingVisible}
               <div class='hai-ai-doc-title-block'>
                 {#if eyebrow}<div class='text-xs font-medium text-primary'>{eyebrow}</div>{/if}
                 {#if showPinnedTitle && title}<h2>{title}</h2>{/if}
@@ -2801,118 +2855,87 @@
             {/if}
           </div>
 
-          <div class='hai-ai-doc-toolbar'>
-            {#if onundo}
-              <button
-                type='button'
-                class='hai-ai-doc-toolbar-icon'
-                aria-label={uiM('markdown_undo')}
-                title={`${uiM('markdown_undo')} (Ctrl/Cmd+Z)`}
-                disabled={undoDisabled}
-                onclick={onundo}
-              >
-                <svg viewBox='0 0 24 24' aria-hidden='true'>
-                  <path
-                    d='M10.2 6.05a7.25 7.25 0 1 1-4.82 6.83.75.75 0 0 1 1.5 0 5.75 5.75 0 1 0 3.82-5.42V10a.75.75 0 1 1-1.5 0V4a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H10.2v1.3Z'
-                  ></path>
-                </svg>
-              </button>
-            {/if}
-
-            {#if onredo}
-              <button
-                type='button'
-                class='hai-ai-doc-toolbar-icon'
-                aria-label={uiM('markdown_redo')}
-                title={`${uiM('markdown_redo')} (Ctrl/Cmd+Shift+Z)`}
-                disabled={redoDisabled}
-                onclick={onredo}
-              >
-                <svg viewBox='0 0 24 24' aria-hidden='true'>
-                  <path
-                    d='M13.8 6.05V4.75h-5.75a.75.75 0 0 1 0-1.5h6A.75.75 0 0 1 14.8 4v6a.75.75 0 1 1-1.5 0V7.46a5.75 5.75 0 1 0 3.82 5.42.75.75 0 0 1 1.5 0 7.25 7.25 0 1 1-4.82-6.83Z'
-                  ></path>
-                </svg>
-              </button>
-            {/if}
-
-            {#if onundo || onredo}
-              <span class='hai-ai-doc-toolbar-divider'></span>
-            {/if}
-
-            <button
-              type='button'
-              class={cn(
-                'hai-ai-doc-toolbar-pill',
-                documentCopied ? 'hai-ai-doc-toolbar-pill--success' : '',
-              )}
-              aria-label={uiM('markdown_copy_document')}
-              title={uiM('markdown_copy_document')}
-              onclick={handleCopyDocument}
-            >
-              {#if documentCopied}
-                <svg viewBox='0 0 24 24' aria-hidden='true'>
-                  <path
-                    d='M20.3 6.28a.75.75 0 0 1 .02 1.06l-8.06 8.38a.75.75 0 0 1-1.07.01L7.7 12.3a.75.75 0 1 1 1.06-1.06l2.9 2.9 7.58-7.88a.75.75 0 0 1 1.06.02Z'
-                  ></path>
-                </svg>
-              {:else}
-                <svg viewBox='0 0 24 24' aria-hidden='true'>
-                  <path
-                    d='M8.75 4.25A2.75 2.75 0 0 0 6 7v8.25A2.75 2.75 0 0 0 8.75 18h7.5A2.75 2.75 0 0 0 19 15.25V7a2.75 2.75 0 0 0-2.75-2.75h-7.5Zm-4 3A2.75 2.75 0 0 1 7.5 4.5a.75.75 0 0 0 0-1.5A4.25 4.25 0 0 0 3.25 7.25v8.5A4.25 4.25 0 0 0 7.5 20a.75.75 0 0 0 0-1.5 2.75 2.75 0 0 1-2.75-2.75v-8.5Z'
-                  ></path>
-                </svg>
+          <div class='hai-ai-doc-toolbar' style={editorActionStyle(toolbarSize ?? size)}>
+            {#each toolbarActions as action (typeof action === 'string'
+              ? action
+              : action.id)}
+              {#if typeof action !== 'string'}
+                <button type='button' class='hai-ai-doc-toolbar-pill' title={action.label} aria-label={action.label}
+                        onmousedown={event => event.preventDefault()}
+                        onclick={() => {
+                          if (editBar)
+                            editBar.runCustom(action)
+                          else
+                            void runEditorAction(() => action.run({ content, selectedText: readPreviewSelectionState()?.range.toString() ?? '' }))
+                        }}>
+                  <EditorActionIcon icon={action.icon} />
+                  <span class:label-only={!action.icon}>{action.label}</span>
+                </button>
+              {:else if action === 'undo' && onundo}
+                <button
+                  type='button'
+                  class='hai-ai-doc-toolbar-icon'
+                  aria-label={uiM('markdown_undo')}
+                  title={`${uiM('markdown_undo')} (Ctrl/Cmd+Z)`}
+                  disabled={undoDisabled}
+                  onclick={onundo}
+                >
+                  <svg viewBox='0 0 24 24' aria-hidden='true'>
+                    <path
+                      d='M10.2 6.05a7.25 7.25 0 1 1-4.82 6.83.75.75 0 0 1 1.5 0 5.75 5.75 0 1 0 3.82-5.42V10a.75.75 0 1 1-1.5 0V4a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 0 1.5H10.2v1.3Z'
+                    ></path>
+                  </svg>
+                </button>
+              {:else if action === 'redo' && onredo}
+                <button
+                  type='button'
+                  class='hai-ai-doc-toolbar-icon'
+                  aria-label={uiM('markdown_redo')}
+                  title={`${uiM('markdown_redo')} (Ctrl/Cmd+Shift+Z)`}
+                  disabled={redoDisabled}
+                  onclick={onredo}
+                >
+                  <svg viewBox='0 0 24 24' aria-hidden='true'>
+                    <path
+                      d='M13.8 6.05V4.75h-5.75a.75.75 0 0 1 0-1.5h6A.75.75 0 0 1 14.8 4v6a.75.75 0 1 1-1.5 0V7.46a5.75 5.75 0 1 0 3.82 5.42.75.75 0 0 1 1.5 0 7.25 7.25 0 1 1-4.82-6.83Z'
+                    ></path>
+                  </svg>
+                </button>
+              {:else if action === 'copy' || action === 'download'}
+                {@render documentAction(action, false)}
+              {:else if action === 'history' && onhistory}
+                <button
+                  type='button'
+                  class='hai-ai-doc-toolbar-action'
+                  onclick={onhistory}
+                >
+                  {historyActionLabel ?? versionActionLabel ?? uiM('markdown_history')}
+                </button>
+              {:else if action === 'close' && onclose}
+                <button
+                  type='button'
+                  class='hai-ai-doc-toolbar-close'
+                  aria-label={uiM('markdown_close')}
+                  disabled={closeDisabled}
+                  title={uiM('markdown_close')}
+                  onclick={onclose}
+                >
+                  <svg viewBox='0 0 24 24' aria-hidden='true'>
+                    <path
+                      d='M6.97 5.91a.75.75 0 0 1 1.06 0L12 9.88l3.97-3.97a.75.75 0 1 1 1.06 1.06L13.06 10.94l3.97 3.97a.75.75 0 1 1-1.06 1.06L12 12l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97-3.97-3.97a.75.75 0 0 1 0-1.06Z'
+                    ></path>
+                  </svg>
+                </button>
               {/if}
-              <span>{uiM('markdown_copy_document')}</span>
-            </button>
-
-            <AiDocumentDownloadMenu
-              {content}
-              {title}
-              {sourceKind}
-              {codeLanguage}
-              actions={downloadActions}
-              {ondownload}
-              showLabel={true}
-              iconOnly={false}
-              triggerTitle={uiM('markdown_download')}
-              triggerClass='hai-ai-doc-toolbar-pill'
-            />
-
-            {#if onhistory}
-              <span class='hai-ai-doc-toolbar-divider'></span>
-              <button
-                type='button'
-                class='hai-ai-doc-toolbar-action'
-                onclick={onhistory}
-              >
-                {historyActionLabel ?? versionActionLabel ?? uiM('markdown_history')}
-              </button>
-            {/if}
-
-            {#if onclose}
-              <button
-                type='button'
-                class='hai-ai-doc-toolbar-close'
-                aria-label={uiM('markdown_close')}
-                disabled={closeDisabled}
-                title={uiM('markdown_close')}
-                onclick={onclose}
-              >
-                <svg viewBox='0 0 24 24' aria-hidden='true'>
-                  <path
-                    d='M6.97 5.91a.75.75 0 0 1 1.06 0L12 9.88l3.97-3.97a.75.75 0 1 1 1.06 1.06L13.06 10.94l3.97 3.97a.75.75 0 1 1-1.06 1.06L12 12l-3.97 3.97a.75.75 0 1 1-1.06-1.06l3.97-3.97-3.97-3.97a.75.75 0 0 1 0-1.06Z'
-                  ></path>
-                </svg>
-              </button>
-            {/if}
+            {/each}
           </div>
         </div>
       </header>
     {/if}
 
     {#if writing}
-      <DocumentToolbar host={renderPending ? null : previewHost} source={documentContent} visible={showToolbar} {remoteImages} {enableHighlight} {showCopyButton}
+      <DocumentToolbar bind:this={editBar} {documentAction} {mergeFileActions} toolbarSize={toolbarSize ?? size} contextMenuSize={contextMenuSize ?? size}
+                       {editToolbarActions} {slashActions} host={renderPending ? null : previewHost} source={documentContent} visible={showToolbar} {remoteImages} {enableHighlight} {showCopyButton}
                        commit={commitDocument} restore={restoreDocument} {onundo} {onredo} {undoDisabled} {redoDisabled} />
     {/if}
     <div
@@ -2973,7 +2996,9 @@
               class='hai-ai-doc-selection-layer'
               data-alignment={toolbarPosition.alignment}
               data-placement={toolbarPosition.placement}
-              style={`top:${toolbarPosition.top}px; left:${toolbarPosition.left}px;`}
+              style={editorActionStyle(selectionMenuSize ?? size)}
+              style:top={`${toolbarPosition.top}px`}
+              style:left={`${toolbarPosition.left}px`}
             >
               <div
                 bind:this={selectionChromeEl}
@@ -3544,7 +3569,9 @@
             <article
               bind:this={previewHost}
               class={readerDocumentClass}
-              style={documentStyle}
+              class:sized-tables={!!size}
+              style={editorTableStyle(size)}
+              style:--hai-markdown-font-size={normalizedFontSize}
               contenteditable={writing && !renderPending}
               aria-busy={renderPending}
               inert={renderPending}
@@ -3570,6 +3597,9 @@
             </article>
           {/key}
         </div>
+        {#if minimap && editorScrollHost && previewHost}
+          <EditorMinimap host={editorScrollHost} article={previewHost} {size} />
+        {/if}
       </section>
     </div>
   </div>
@@ -3646,7 +3676,7 @@
     margin-inline-start: auto;
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: var(--hai-editor-gap, 0.55rem);
     flex-wrap: wrap;
     justify-content: flex-end;
   }
@@ -3665,8 +3695,8 @@
   .hai-ai-doc-toolbar-icon,
   :global(.hai-ai-doc-toolbar-icon),
   .hai-ai-doc-toolbar-close {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--hai-editor-height, 2.5rem);
+    height: var(--hai-editor-height, 2.5rem);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3687,11 +3717,11 @@
 
   .hai-ai-doc-toolbar-pill,
   :global(.hai-ai-doc-toolbar-pill) {
-    min-height: 2.5rem;
+    min-height: var(--hai-editor-height, 2.5rem);
     display: inline-flex;
     align-items: center;
-    gap: 0.58rem;
-    padding: 0 0.98rem;
+    gap: var(--hai-editor-gap, 0.58rem);
+    padding: 0 var(--hai-editor-gap, 0.98rem);
     border-radius: 9999px;
     border: 1px solid color-mix(in srgb, var(--color-base-content) 8%, var(--color-base-100) 92%);
     background: color-mix(in srgb, var(--color-base-100) 88%, var(--color-base-100) 12%);
@@ -3701,12 +3731,13 @@
       color 0.15s ease,
       box-shadow 0.15s ease,
       transform 0.15s ease;
-    white-space: nowrap;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .hai-ai-doc-toolbar-pill span,
   :global(.hai-ai-doc-toolbar-pill span) {
-    font-size: 0.95rem;
+    font-size: var(--hai-editor-font, 0.95rem);
     font-weight: 600;
     letter-spacing: -0.01em;
   }
@@ -3718,10 +3749,9 @@
   .hai-ai-doc-toolbar-icon svg,
   :global(.hai-ai-doc-toolbar-icon svg),
   .hai-ai-doc-toolbar-close svg,
-  .hai-ai-doc-toolbar-pill svg,
   :global(.hai-ai-doc-toolbar-pill svg) {
-    width: 1.08rem;
-    height: 1.08rem;
+    width: var(--hai-editor-icon, 1.08rem);
+    height: var(--hai-editor-icon, 1.08rem);
     fill: currentColor;
   }
 
@@ -3784,16 +3814,16 @@
     white-space: nowrap;
   }
 
+  .hai-ai-doc-toolbar-action {
+    font-size: var(--hai-editor-font, inherit);
+    min-height: var(--hai-editor-height, 0);
+    padding: var(--hai-editor-gap, 0.58rem) var(--hai-editor-gap, 0.92rem);
+  }
+
   .hai-ai-doc-toolbar-pill--success {
     color: var(--color-success, oklch(0.7 0.15 160));
     border-color: color-mix(in oklab, var(--color-success, oklch(0.7 0.15 160)) 18%, transparent);
     background: color-mix(in oklab, var(--color-success, oklch(0.7 0.15 160)) 8%, transparent);
-  }
-
-  .hai-ai-doc-toolbar-divider {
-    width: 1px;
-    height: 1.4rem;
-    background: color-mix(in oklab, var(--color-base-content) 12%, transparent);
   }
 
   .hai-ai-doc-title-block {
@@ -3856,8 +3886,8 @@
 
   .hai-ai-doc-outline-toggle,
   .hai-ai-doc-outline-open {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--hai-editor-height, 2.5rem);
+    height: var(--hai-editor-height, 2.5rem);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3878,8 +3908,8 @@
 
   .hai-ai-doc-outline-toggle svg,
   .hai-ai-doc-outline-open svg {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: var(--hai-editor-icon, 1.1rem);
+    height: var(--hai-editor-icon, 1.1rem);
     fill: currentColor;
   }
 
@@ -3933,7 +3963,6 @@
     z-index: 2;
     isolation: isolate;
     display: flex;
-    flex-direction: column;
   }
 
   .hai-ai-doc-scroll {
@@ -4032,8 +4061,9 @@
   .hai-ai-doc-selection-toolbar {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--hai-editor-gap, 0.25rem);
     flex-wrap: nowrap;
+    overflow-x: auto;
     width: fit-content;
     max-width: calc(100% - 0.75rem);
     white-space: nowrap;
@@ -4056,7 +4086,8 @@
   .hai-ai-doc-selection-chip,
   .hai-ai-doc-selection-btn,
   .hai-ai-doc-selection-trigger {
-    min-height: 2.25rem;
+    font-size: var(--hai-editor-font, inherit);
+    min-height: var(--hai-editor-height, 2.25rem);
     border-radius: 0.9rem;
     transition:
       background-color 0.14s ease,
@@ -4079,8 +4110,8 @@
   }
 
   .hai-ai-doc-selection-chip svg {
-    width: 0.95rem;
-    height: 0.95rem;
+    width: var(--hai-editor-icon, 0.95rem);
+    height: var(--hai-editor-icon, 0.95rem);
     fill: currentColor;
   }
 
@@ -4103,8 +4134,8 @@
   }
 
   .hai-ai-doc-selection-btn {
-    width: 2.25rem;
-    min-width: 2.25rem;
+    width: var(--hai-editor-height, 2.25rem);
+    min-width: var(--hai-editor-height, 2.25rem);
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -4149,15 +4180,10 @@
     color: var(--color-base-content);
   }
 
-  .hai-ai-doc-selection-btn svg {
-    width: 1rem;
-    height: 1rem;
-    fill: currentColor;
-  }
-
+  .hai-ai-doc-selection-btn svg,
   .hai-ai-doc-selection-trigger svg {
-    width: 1rem;
-    height: 1rem;
+    width: var(--hai-editor-icon, 1rem);
+    height: var(--hai-editor-icon, 1rem);
     fill: currentColor;
   }
 
@@ -4260,7 +4286,7 @@
   .hai-ai-doc-selection-menu-btn,
   .hai-ai-doc-selection-panel-btn,
   .hai-ai-doc-rewrite-menu-btn {
-    min-height: 2rem;
+    min-height: var(--hai-editor-height, 2rem);
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
@@ -4271,7 +4297,7 @@
     border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
     background: color-mix(in srgb, var(--color-base-100) 92%, var(--color-base-100) 8%);
     color: color-mix(in oklab, var(--color-base-content) 86%, transparent);
-    font-size: 0.82rem;
+    font-size: var(--hai-editor-font, 0.82rem);
     line-height: 1;
     cursor: pointer;
     transition:
@@ -4880,7 +4906,12 @@
   .hai-markdown :global(table) {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.9em;
+    font-size: var(--hai-table-font, 0.9em);
+  }
+
+  .hai-markdown.sized-tables :global(:is(td, th)) {
+    height: var(--hai-table-height);
+    line-height: 1.5;
   }
 
   .hai-markdown :global(thead) {
@@ -4890,12 +4921,12 @@
   .hai-markdown :global(th) {
     font-weight: 600;
     text-align: left;
-    padding: 0.75rem 1rem;
+    padding: var(--hai-table-padding, 0.75rem 1rem);
     border-bottom: 2px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
   }
 
   .hai-markdown :global(td) {
-    padding: 0.625rem 1rem;
+    padding: var(--hai-table-padding, 0.625rem 1rem);
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 6%, transparent);
   }
 
@@ -4919,6 +4950,28 @@
     height: auto;
     border-radius: 0.5rem;
     margin: 1em 0;
+  }
+
+  .hai-markdown :global(.hai-md-image-placeholder) {
+    display: inline-flex;
+    align-items: center;
+    gap: .5em;
+    padding: .35em .65em;
+    border: 1px dashed var(--color-base-300);
+    border-radius: var(--radius-field);
+    color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+    font-size: .875em;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
+  .hai-markdown :global(.hai-md-image-placeholder)::before {
+    content: '';
+    width: 1em;
+    height: 1em;
+    flex: none;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m3 16 5-5 4 4 3-3 6 6'/%3E%3Ccircle cx='15' cy='8' r='1'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 
   .hai-markdown :global(kbd) {
@@ -5143,10 +5196,12 @@
     }
 
     .hai-ai-doc-toolbar :global(.hai-ai-doc-toolbar-pill) {
-      padding-inline: .65rem;
+      min-width: var(--hai-editor-height, 2.5rem);
+      justify-content: center;
+      padding-inline: .375rem;
     }
 
-    .hai-ai-doc-toolbar :global(.hai-ai-doc-toolbar-pill span) {
+    .hai-ai-doc-toolbar :global(.hai-ai-doc-toolbar-pill > span:not(.label-only):not([aria-hidden])) {
       display: none;
     }
 
@@ -5160,8 +5215,7 @@
     }
 
     .hai-ai-doc-selection-toolbar {
-      max-width: calc(100vw - 2rem);
-      overflow: hidden;
+      max-width: 100%;
     }
   }
 </style>
