@@ -114,6 +114,22 @@ test('CodeWorkspace 通过文件树和搜索打开标签，并让选区联动宿
   await mark.press('Enter')
   await expect(inspector.getByText('Marked selection · L9')).toBeVisible()
 
+  // 特意在选区外右击，回调应同时收到点击坐标和此前选中的第九行。
+  const firstLine = editor.locator('.view-lines .view-line').first()
+  await firstLine.click({
+    button: 'right',
+    position: { x: 8, y: 8 },
+  })
+  const menu = page.getByRole('menu', { name: 'Code actions' })
+  const bounds = await firstLine.boundingBox()
+  await menu.getByRole('menuitem', { name: 'Inspect location' }).click()
+  const inspected = demo.getByTestId('code-inspected')
+  await expect(inspected.locator('p')).toHaveText(/^L1:\d+ · /)
+  const point = (await inspected.locator('p').textContent())!.match(/\((\d+), (\d+)\)/)!
+  expect(Math.abs(Number(point[1]) - (bounds!.x + 8))).toBeLessThan(2)
+  expect(Math.abs(Number(point[2]) - (bounds!.y + 8))).toBeLessThan(2)
+  await expect(inspected.locator('pre')).toContainText('console.debug(review.notes)')
+
   await demo.getByRole('button', { name: 'File tree', exact: true }).click()
   const splitter = demo.getByRole('separator', { name: 'Resize file explorer' })
   const width = Number(await splitter.getAttribute('aria-valuenow'))

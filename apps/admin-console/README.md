@@ -279,7 +279,7 @@ pnpm paraglide:compile # 编译 i18n 翻译文件
 
 `/admin/ui-gallery/compounds` 的列表状态示例展示加载、空态、错误恢复、筛选、排序、分页与键盘操作。页面沿 [共享设计约定](../../.agents/instructions/ui-design.md) 和 hai-ui-design → hai-ui → hai-ui-review 工作流维护；浏览器测试覆盖实际渲染与交互，外部服务和原生平台另行验收。
 
-`/admin/ui-gallery/scenes` 的 `CodeWorkspace` 示例展示异步目录、多标签和跨文件内容搜索。搜索 `confidential preview` 可打开尚未展开的文件并定位匹配内容。选中代码可体验宿主提供的标记操作与检查面板，展开示例源码可查看最小接入方式。
+`/admin/ui-gallery/scenes` 的 `CodeWorkspace` 示例展示异步目录、多标签和跨文件内容搜索。搜索 `confidential preview` 可打开尚未展开的文件并定位匹配内容。选中代码可标记选区，右击「检查此位置」可在右栏核对行列、视口坐标和原选区。打开 README.md 后点击「查看文档」，在新行输入 `/date` 插入日期，输入 `/h3` 可选三级标题。`/图片` 保留网络图片地址并显示替代文字。切换标签后仍可查看本地草稿。示例不写入文件。工作区用一个 `size="sm"` 调整操作、表格和小地图尺寸。
 
 ## 框架能力导航
 

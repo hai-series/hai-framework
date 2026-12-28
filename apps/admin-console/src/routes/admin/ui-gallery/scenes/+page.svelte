@@ -253,7 +253,8 @@
   }
 </${'script'}>
 
-<CodeWorkspace {source} initialFile={readme} />`
+<CodeWorkspace {source} initialFile={readme} size='sm'
+  selectionMenu={['copy', 'find']} options={{ minimap: true }} />`
 
   const codeErrorPage = `<ErrorPage status='404' showBack showHome />
 <!-- 内置 401 / 403 / 404 / 500 / 503 预设 -->`
