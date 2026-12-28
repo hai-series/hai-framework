@@ -4,7 +4,7 @@ import * as m from '#lib/paraglide/messages.js'
 import { optionLabel, parameterText } from '../../ui-catalog.js'
 import { createProject } from './code-project.js'
 
-export type DemoMode = 'footer' | 'accountProgress' | 'timestamps' | 'customFilter' | 'minimal' | 'details' | 'asyncDetails' | 'pages' | 'large' | 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save'
+export type DemoMode = 'footer' | 'accountProgress' | 'timestamps' | 'customFilter' | 'minimal' | 'details' | 'asyncDetails' | 'pages' | 'large' | 'weekdays' | 'confirm' | 'error' | 'steps' | 'limits' | 'phone' | 'save' | 'markdown'
 
 // 回调由宿主提供。预览只记录事件名，复制的代码显式接收同一回调。
 export function usesHostAction(name: string, key: string, values: Values) {
@@ -342,12 +342,32 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       const content = `# ${m.ui_team()}\n\n${m.ui_team_text()}\n\n## ${m.ui_design()}\n\n${m.ui_design_text()}\n\n## ${m.ui_release()}\n\n${m.ui_release_text()}`
       return [
         preset(m.ui_visual_edit(), {
+          size: 'sm',
+          minimap: true,
           editable: true,
           sourceKind: 'document',
           showToolbar: true,
           showOutline: true,
           initialOutlineCollapsed: true,
           content,
+        }),
+        preset(m.ui_slash_commands(), {
+          editable: true,
+          sourceKind: 'document',
+          showOutline: false,
+          remoteImages: true,
+          size: 'sm',
+          toolbarActions: [],
+          editToolbarActions: [
+            'undo',
+            'redo',
+            'bold',
+            'italic',
+            'table',
+            'copy',
+            'download',
+          ],
+          content: `# ${m.ui_team()}\n\n${m.ui_slash_hint()}`,
         }),
         preset(m.ui_document_table(), {
           editable: true,
@@ -653,6 +673,10 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
       ]
     case 'CodeWorkspace':
       return [
+        preset(m.ui_markdown_workspace(), {
+          height: '34rem',
+          size: 'sm',
+        }, undefined, 'markdown'),
         preset(m.ui_review(), {
           target: createProject(m.ui_code_note()).target,
           theme: 'github-dark',

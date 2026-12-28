@@ -1,13 +1,18 @@
 import type { CodeWorkspaceFile, CodeWorkspaceFolder, CodeWorkspaceSearchHit, CodeWorkspaceSource } from '@h-ai/ui/components/scenes/code/index'
 
 // 文件仅供工作区读取和检索，不运行其中的代码。
-export function createProject(note: string) {
+export function createProject(note: string, readme?: string) {
   const folder: CodeWorkspaceFolder = { kind: 'folder', id: 'src', name: 'src' }
   const range = {
     startLine: 6,
     startColumn: 14,
     endLine: 6,
     endColumn: 22,
+  }
+  const guide: CodeWorkspaceFile = {
+    node: { kind: 'file', id: 'README.md', name: 'README.md' },
+    language: 'markdown',
+    text: readme ?? `# README\n\n${note}`,
   }
   const files: CodeWorkspaceFile[] = [
     {
@@ -50,6 +55,7 @@ export function createProject(note: string) {
       language: 'json',
       text: '{\n  "pageSize": 20,\n  "sort": "name"\n}',
     },
+    guide,
   ]
   const ancestors = (id: string) => id.startsWith('src/')
     ? [folder]
@@ -57,7 +63,7 @@ export function createProject(note: string) {
   const source: CodeWorkspaceSource = {
     listChildren: parent => parent
       ? files.slice(0, 2).map(file => file.node)
-      : [folder, files[2].node],
+      : [folder, files[2].node, guide.node],
     readFile: node => files.find(file => file.node.id === node.id)!,
     search({ mode, query }) {
       const hits: CodeWorkspaceSearchHit[] = []
@@ -90,10 +96,20 @@ export function createProject(note: string) {
       return { hits }
     },
   }
-  const initialFile = files[0].node
-  const initialAncestors = [folder]
+  const initialFile = readme ? guide.node : files[0].node
+  const initialAncestors = ancestors(initialFile.id)
+  // 仅更新本页的示例文件，关闭重开和工作区搜索均可读到新内容。
+  const markdown = readme
+    ? {
+        onchange(file: CodeWorkspaceFile, text: string) {
+          if (file.node.id === guide.node.id)
+            guide.text = text
+        },
+      }
+    : undefined
   return {
     source,
+    markdown,
     initialFile,
     initialAncestors,
     target: { node: initialFile, ancestors: initialAncestors, range },

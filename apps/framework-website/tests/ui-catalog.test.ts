@@ -189,6 +189,15 @@ it('演示区可调编辑器显示选项、卡片阴影和表单提示，不开�
     'options.minimap',
     'options.breadcrumbs',
   ]))
+  for (const name of ['AiDocumentEditor', 'CodeWorkspace']) {
+    expect(keys(name)).toEqual(expect.arrayContaining([
+      'size',
+      'toolbarSize',
+      'contextMenuSize',
+      'selectionMenuSize',
+    ]))
+  }
+  expect(keys('AiDocumentEditor')).toContain('minimap')
   expect(keys('Card')).toContain('shadow')
   expect(keys('Input')).toContain('error')
   expect(keys('Calendar')).toContain('minValue')

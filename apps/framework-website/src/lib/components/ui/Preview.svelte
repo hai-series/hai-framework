@@ -189,7 +189,9 @@
   }
   // 改显示选项时保持数据源身份，保留用户打开的标签页。
   const project = untrack(() => name === 'CodeWorkspace'
-    ? createProject(m.ui_code_note())
+    ? createProject(m.ui_code_note(), mode === 'markdown'
+      ? `# ${m.ui_team()}\n\n${m.ui_slash_hint()}`
+      : undefined)
     : undefined)
   const local: Record<string, Values> = {
     AuthPanel: {
@@ -543,7 +545,8 @@
   {/if}
   {#if project}
     <!-- 单独传入稳定的 source，避免解构整个参数对象时重置文件树和标签页。 -->
-    <Demo source={project.source} initialFile={project.initialFile} initialAncestors={project.initialAncestors}
+    <Demo source={project.source} markdown={project.markdown} initialFile={project.initialFile} initialAncestors={project.initialAncestors}
+          size={values.size} toolbarSize={values.toolbarSize} contextMenuSize={values.contextMenuSize} selectionMenuSize={values.selectionMenuSize}
           target={values.target} options={values.options} theme={values.theme} height={values.height} label={values.label}
           inspector={values.target ? inspector : undefined} selectionActions={values.target ? selectionActions : undefined}
           onlocationchange={() => report('onlocationchange')} />

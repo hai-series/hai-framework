@@ -891,6 +891,477 @@ test('树节点图标独立于展开箭头，搜索与键盘选择仍有效', as
   await expect(nodes).toHaveCount(1)
 })
 
+test('正文输入第三个反引号立即进入代码块，支持撤销重做且不会转换粘贴', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-write'])
+  await page.goto('/ui/ai-document-editor/')
+  await chooseScenario(page, '可视化编辑')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  const article = demo.locator('article')
+  const source = page.getByLabel('content', { exact: true })
+  const marker = '`'.repeat(3)
+  await article.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(marker)
+  await expect(article.locator('[data-document-fence]')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await page.evaluate(text => navigator.clipboard.writeText(text), marker)
+  await page.keyboard.press('Control+v')
+  await expect(article).toContainText(marker)
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(marker.slice(0, 2))
+  await expect(article.locator('[data-document-fence]')).toHaveCount(0)
+  await page.keyboard.type(marker[2]!)
+  const code = demo.getByRole('textbox', { name: '代码块源码' })
+  await expect(code).toBeFocused()
+  await expect(code).toHaveValue('')
+  await expect.poll(() => source.inputValue()).toContain(`${marker}\n\n${marker}`)
+  await page.keyboard.press('Control+z')
+  await expect(article.locator('[data-document-fence]')).toHaveCount(0)
+  await page.keyboard.press('Control+Shift+z')
+  await expect(article.locator('[data-document-fence]')).toHaveCount(1)
+  await expect.poll(() => source.inputValue()).toContain(`${marker}\n\n${marker}`)
+})
+
+test('默认斜杠菜单直接展示表格、代码与图表，支持中文过滤和继续录入', async ({ page }) => {
+  await page.goto('/ui/ai-document-editor/')
+  await chooseScenario(page, '可视化编辑')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  const source = page.getByLabel('content', { exact: true })
+  const menu = page.getByRole('listbox', { name: '斜杠命令' })
+  for (const [keyword, label, field, text] of [
+    [
+      '代码',
+      '插入代码块',
+      '代码块源码',
+      'const value = 42',
+    ],
+    [
+      '图表',
+      '插入 Mermaid 图',
+      'Mermaid 图源码',
+      'flowchart LR\n  A --> C',
+    ],
+  ]) {
+    await demo.locator('article p').last().click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/')
+    const options = menu.getByRole('option')
+    await expect(options.nth(0)).toHaveText('插入表格')
+    await expect(options.nth(1)).toHaveText('插入代码块')
+    await expect(options.nth(2)).toHaveText('插入 Mermaid 图')
+    await page.keyboard.insertText(keyword)
+    await expect(options).toHaveCount(1)
+    await expect(options).toHaveText(label)
+    await page.keyboard.press('Enter')
+    await expect(menu).toBeHidden()
+    const editor = demo.getByRole('textbox', { name: field })
+    await expect(editor).toBeFocused()
+    await editor.fill(text)
+    await expect.poll(() => source.inputValue()).toContain(text)
+    expect(await source.inputValue()).not.toContain(`/${keyword}`)
+  }
+  await expect(source).toHaveValue(/`{3}mermaid/)
+})
+
+test('文档行首空格转换标题、列表、引用和分隔线，支持撤销与连续输入，粘贴保留文字', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-write'])
+  await page.goto('/ui/ai-document-editor/')
+  await chooseScenario(page, '可视化编辑')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  const article = demo.locator('article')
+  const source = page.getByLabel('content', { exact: true })
+  for (const [marker, element, markdown] of [
+    ['#', 'h1', '# Item'],
+    ['###', 'h3', '### Item'],
+    ['-', 'ul li', '- Item'],
+    ['1.', 'ol li', '1. Item'],
+    ['7.', 'ol[start="7"] li', '7. Item'],
+    ['>', 'blockquote', '> Item'],
+    ['---', 'hr + p', '---\n\nItem'],
+  ]) {
+    await source.fill('Intro')
+    await article.locator('p').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(marker)
+    await expect(article.locator(element)).toHaveCount(0)
+    await page.keyboard.press('Space')
+    await expect(article.locator(element)).toHaveCount(1)
+    await page.keyboard.press('Control+z')
+    await expect(article.locator('p').last()).toHaveText(marker)
+    await page.keyboard.press('Control+Shift+z')
+    await expect(article.locator(element)).toHaveCount(1)
+    await page.keyboard.type('Item')
+    await expect(article.locator(element)).toHaveText('Item')
+    await expect(source).toHaveValue(`Intro\n\n${markdown}`)
+  }
+  await source.fill('')
+  await article.click()
+  await page.evaluate(() => navigator.clipboard.writeText('# Paste'))
+  await page.keyboard.press('Control+v')
+  await page.keyboard.type(' here')
+  await expect(article.locator('h1')).toHaveCount(0)
+  await expect(article).toHaveText('# Paste here')
+  await expect(source).toHaveValue('\\# Paste here')
+})
+
+test('斜杠插入图片会校验地址、保留取消时的输入并支持重做，标题可用简写筛选', async ({ page }) => {
+  await page.goto('/ui/ai-document-editor/')
+  await chooseScenario(page, '斜杠命令')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  const article = demo.locator('article')
+  const source = page.getByLabel('content', { exact: true })
+  await article.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/h3')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('本周进展')
+  await expect(article.locator('h3')).toHaveText('本周进展')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('/图片')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '插入图片' })
+  const address = dialog.getByLabel('图片地址')
+  await expect(address).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(article).toBeFocused()
+  await expect(article).toContainText('/图片')
+  await page.keyboard.press('Backspace')
+  await page.getByRole('option', { name: '插入图片' }).click()
+  await address.fill('javascript:alert(1)')
+  await address.press('Enter')
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(article.locator('img')).toHaveCount(0)
+  await address.fill('/hai.svg')
+  await dialog.getByLabel('替代文字').fill('Hai [UI]')
+  await dialog.getByRole('button', { name: '插入图片' }).click()
+  const image = article.getByRole('img', { name: 'Hai [UI]' })
+  await expect(image).toHaveAttribute('src', '/hai.svg')
+  await expect.poll(() => image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(source).toHaveValue(/!\[Hai \\\[UI\\\]\]\(<\/hai.svg>\)/)
+  await page.keyboard.press('Control+z')
+  await expect(article.locator('img')).toHaveCount(0)
+  await page.keyboard.press('Control+Shift+z')
+  await expect(image).toBeVisible()
+})
+
+test('代码工作区内插入图片只显示替代文字，源码和重新打开的文档仍保留地址', async ({ page }) => {
+  const requests: string[] = []
+  await page.route('**/private-image.png', async (route) => {
+    requests.push(route.request().url())
+    await route.abort()
+  })
+  await page.goto('/ui/code-workspace/')
+  await chooseScenario(page, '在工作区编辑 Markdown')
+  const demo = page.locator('[data-code-workspace]')
+  await demo.getByRole('button', { name: '查看文档' }).click()
+  const article = demo.locator('article')
+  await article.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/image')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '插入图片' })
+  await dialog.getByLabel('图片地址').fill('/private-image.png')
+  await dialog.getByLabel('替代文字').fill('用户旅程图')
+  await dialog.getByRole('button', { name: '插入图片' }).click()
+  const placeholder = article.locator('.hai-md-image-placeholder')
+  await expect(placeholder).toHaveText('用户旅程图')
+  await page.keyboard.type('Next')
+  await expect(article).toContainText('Next')
+  await demo.getByRole('button', { name: '查看源码' }).click()
+  await expect(demo.locator('.monaco-editor .view-lines')).toContainText('![用户旅程图](</private-image.png>)')
+  await demo.getByRole('button', { name: '查看文档' }).click()
+  await expect(placeholder).toHaveText('用户旅程图')
+  await expect(article.locator('img')).toHaveCount(0)
+  expect(requests).toEqual([])
+})
+
+test('文档斜杠命令可筛选、键盘选择、取消，插入后继续填写表格', async ({ page }, testInfo) => {
+  await page.goto('/ui/ai-document-editor/')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  await page.locator('.presets').getByText('斜杠命令').click()
+  const article = demo.locator('article')
+  const source = page.locator('textarea[aria-label=content]')
+  await expect(demo.locator('.hai-ai-doc-topbar')).toHaveCount(0)
+  await article.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/')
+  const list = page.getByRole('listbox', { name: '斜杠命令' })
+  await expect(demo.locator('.edit-bar button').first()).toHaveCSS('height', '36px')
+  for (const name of ['复制全文', '下载'])
+    await expect(demo.locator('.edit-bar').getByRole('button', { name })).toHaveCSS('height', '36px')
+  await expect(list.getByRole('option').first()).toHaveCSS('height', '36px')
+  await expect(list.getByRole('option')).toHaveCount(13)
+  for (const name of ['插入图片', '一级标题', '三级标题', '引用', '插入分隔线'])
+    await expect(list.getByRole('option', { name })).toHaveCount(1)
+  await page.keyboard.press('ArrowDown')
+  await expect(list.getByRole('option', { selected: true })).toHaveText('插入代码块')
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(source).toHaveValue(/\/$/)
+  await page.keyboard.press('Backspace')
+  await page.keyboard.type('/table')
+  await expect(list.getByRole('option')).toHaveText('插入表格')
+  await page.keyboard.press('Enter')
+  await expect(list).toBeHidden()
+  await expect(article.locator('th')).toHaveCount(3)
+  await page.keyboard.insertText('项目')
+  await expect(source).toHaveValue(/\| 项目 \|/)
+  await expect(source).not.toHaveValue(/\/table/)
+  await page.keyboard.press('Escape')
+  await page.keyboard.type('/')
+  await expect(list).toBeVisible()
+  await page.screenshot({
+    path: testInfo.outputPath('slash.png'),
+  })
+  await list.getByRole('option', { name: '插入代码块' }).click()
+  const code = article.locator('textarea').last()
+  await code.fill('/table')
+  await expect(list).toBeHidden()
+  await expect(source).toHaveValue(/\/table/)
+})
+
+test('文档小地图随统一尺寸调整，支持点击、拖动、键盘与关闭，表格同步缩放', async ({ page }) => {
+  await page.setViewportSize({ width: 1480, height: 960 })
+  await page.goto('/ui/ai-document-editor/')
+  const demo = page.locator('[data-preview=AiDocumentEditor]')
+  await chooseScenario(page, '可视化编辑')
+  const content = page.getByLabel('content', { exact: true })
+  const source = [
+    '# Index',
+    '| Task | Status |\n| --- | --- |\n| A | OK |',
+    ...Array.from({ length: 36 }, (_, i) => `## ${i}\n\nParagraph ${i}`),
+  ].join('\n\n')
+  await content.fill(source)
+  const map = demo.getByRole('slider', { name: '小地图' })
+  const cell = demo.locator('td').first()
+  const paragraph = demo.locator('article p').first()
+  const font = await paragraph.evaluate(element => getComputedStyle(element).fontSize)
+  await expect(map).toHaveCSS('width', '56px')
+  await expect(map.locator('path').first()).toHaveAttribute('d', /M.+h/)
+  await expect(cell).toHaveCSS('font-size', '14px')
+  const height = await cell.evaluate(element => element.clientHeight)
+  await page.getByRole('button', { name: '调节 size', exact: true }).click()
+  await page.getByLabel('size', { exact: true }).selectOption('lg')
+  await expect(map).toHaveCSS('width', '80px')
+  await expect(cell).toHaveCSS('font-size', '16px')
+  expect(await cell.evaluate(element => element.clientHeight)).toBeGreaterThan(height)
+  await expect(paragraph).toHaveCSS('font-size', font)
+  for (const label of ['复制全文', '下载']) {
+    await expect(demo.getByRole('button', { name: label, exact: true })).toHaveCSS('height', '48px')
+  }
+  await map.scrollIntoViewIfNeeded()
+  const rect = (await map.boundingBox())!
+  await map.click({
+    position: { x: 8, y: rect.height - 4 },
+  })
+  await expect(map).toHaveAttribute('aria-valuenow', '100')
+  await map.press('Home')
+  await expect(map).toHaveAttribute('aria-valuenow', '0')
+  await page.mouse.move(rect.x + 12, rect.y + 4)
+  await page.mouse.down()
+  await page.mouse.move(rect.x + 12, rect.y + rect.height * 0.6)
+  await page.mouse.up()
+  await expect.poll(async () => Number(await map.getAttribute('aria-valuenow'))).toBeGreaterThan(40)
+  await page.getByRole('button', { name: '调节 minimap', exact: true }).click()
+  await page.getByLabel('minimap', { exact: true }).uncheck()
+  await expect(map).toHaveCount(0)
+  await expect(content).toHaveValue(source)
+})
+
+test('内嵌格式栏在英文和日文下紧凑排列，换行后下载菜单仍在编辑器内', async ({ page }) => {
+  for (const locale of ['en', 'ja']) {
+    await page.setViewportSize({ width: 1560, height: 1080 })
+    await page.goto(`/ui/${locale}/code-workspace/`)
+    await page.locator('.presets').getByText(/Markdown/).click()
+    const demo = page.locator('[data-code-workspace]')
+    await demo.locator('.view-toggle').click()
+    const download = demo.locator('.hai-ai-download-menu__trigger')
+    const toolbar = demo.locator('.edit-bar')
+    await expect(download).toBeVisible()
+    await expect.poll(async () => (await toolbar.boundingBox())!.height).toBeLessThan(60)
+    for (const width of [1560, 1440, 390]) {
+      await page.setViewportSize({ width, height: 960 })
+      await download.click()
+      const menu = demo.locator('.hai-ai-download-menu__panel')
+      await expect(menu).toBeVisible()
+      await expect.poll(() => menu.evaluate((panel) => {
+        const editor = panel.closest('.hai-ai-doc-pane')!.getBoundingClientRect()
+        const bounds = panel.getBoundingClientRect()
+        return bounds.left >= editor.left && bounds.right <= editor.right && bounds.bottom <= editor.bottom
+      })).toBe(true)
+      await download.click()
+    }
+  }
+})
+
+test('工作区小地图开关同时控制代码和内嵌文档', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/ui/code-workspace/')
+  await chooseScenario(page, '在工作区编辑 Markdown')
+  const demo = page.locator('[data-code-workspace]')
+  const codeMap = demo.locator('.monaco-editor .minimap')
+  await expect(codeMap).toBeVisible()
+  await expect(codeMap).toHaveCSS('width', '56px')
+  const settings = demo.locator('summary')
+  const toggle = demo.getByRole('checkbox', { name: '小地图' })
+  await demo.getByRole('button', { name: '查看文档' }).click()
+  await demo.locator('article p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('Markdown '.repeat(360))
+  const map = demo.getByRole('slider', { name: '小地图' })
+  await expect(map).toHaveCSS('width', '56px')
+  await settings.click()
+  await toggle.uncheck()
+  await expect(map).toHaveCount(0)
+  await settings.click()
+  await demo.getByRole('button', { name: '查看源码' }).click()
+  await expect(codeMap).toBeHidden()
+  await settings.click()
+  await toggle.check()
+  await expect(codeMap).toBeVisible()
+})
+
+test('移动端纯文本小地图可滚动，右击选区外仍能复制原选区和点击位置', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 10; Mobile)',
+    permissions: ['clipboard-read', 'clipboard-write'],
+  })
+  try {
+    await page.goto('/ui/code-workspace/')
+    const demo = page.locator('[data-code-workspace]')
+    const area = demo.locator('textarea')
+    const map = demo.getByRole('slider', { name: '小地图' })
+    await expect(map).toBeVisible()
+    await map.press('End')
+    await expect(map).toHaveAttribute('aria-valuenow', '100')
+    await map.press('Home')
+    await area.evaluate((element) => {
+      element.focus()
+      element.setSelectionRange(0, 6)
+    })
+    const point = { x: 35, y: 62 }
+    await area.click({ button: 'right', position: point })
+    await page.getByRole('menuitem', { name: '复制选区' }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('export')
+    await area.click({ button: 'right', position: point })
+    await page.getByRole('menuitem', { name: '复制位置' }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^src\/paging\.ts:3:\d+$/)
+  }
+  finally {
+    await page.close()
+  }
+})
+
+test('操作尺寸可单独覆盖，代码字号不随菜单改变', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/ui/code-workspace/')
+  const demo = page.locator('[data-code-workspace]')
+  const line = demo.locator('.view-lines .view-line').first()
+  await expect(line).toBeVisible()
+  // Monaco 在调整布局时替换可见行，在持久的行容器读取实际字号。
+  const lines = demo.locator('.view-lines')
+  await expect(lines).toHaveCSS('font-size', /px$/)
+  const font = await lines.evaluate(element => getComputedStyle(element).fontSize)
+  for (const [key, value] of [
+    ['size', 'xs'],
+    ['selectionMenuSize', 'lg'],
+    ['contextMenuSize', 'md'],
+  ] as const) {
+    await page.getByRole('button', { name: `调节 ${key}`, exact: true }).click()
+    await page.getByLabel(key, { exact: true }).selectOption(value)
+  }
+  await expect(demo.locator('.file-actions button').first()).toHaveCSS('height', '32px')
+  await expect(lines).toHaveCSS('font-size', font)
+  await expect(line).toHaveCSS('font-size', font)
+  await line.dblclick({
+    position: { x: 8, y: 8 },
+  })
+  const selection = demo.locator('.selection-tool').first()
+  await expect(selection).toHaveCSS('height', '48px')
+  await expect(selection.locator('[aria-hidden]')).toHaveCSS('width', '24px')
+  await line.click({
+    button: 'right',
+    position: { x: 8, y: 8 },
+  })
+  await expect(page.getByRole('menuitem').first()).toHaveCSS('height', '40px')
+})
+
+test('代码工作区默认菜单保留选中文本和右击行列，支持文档草稿与源码定位', async ({ page, context }, testInfo) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/ui/code-workspace/')
+  const demo = page.locator('[data-code-workspace]')
+  const editor = demo.locator('.monaco-editor')
+  const lines = editor.locator('.view-lines .view-line')
+  await lines.first().dblclick({
+    position: { x: 8, y: 8 },
+  })
+  const actions = demo.getByRole('group', { name: '选区操作' })
+  await expect(actions.getByRole('button')).toHaveCount(2)
+  const menu = page.getByRole('menu', { name: '代码操作' })
+  await lines.nth(2).click({
+    button: 'right',
+    position: { x: 18, y: 8 },
+  })
+  await expect(menu.getByRole('menuitem', { name: '复制选区' })).toBeVisible()
+  await expect(actions).toBeHidden()
+  await page.screenshot({
+    path: testInfo.outputPath('context.png'),
+  })
+  await menu.getByRole('menuitem', { name: '复制选区' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('export')
+  await lines.nth(2).click({
+    button: 'right',
+    position: { x: 18, y: 8 },
+  })
+  await menu.getByRole('menuitem', { name: '复制位置' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^src\/paging\.ts:3:\d+$/)
+  await lines.nth(2).click({
+    position: { x: 18, y: 8 },
+  })
+  await page.keyboard.press('Shift+F10')
+  await expect(menu.getByRole('menuitem', { name: '复制当前行' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await page.locator('.presets').getByText('在工作区编辑 Markdown').click()
+  await demo.getByRole('button', { name: '查看文档' }).click()
+  const article = demo.locator('article')
+  await article.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/table')
+  await expect(demo.locator('.hai-ai-doc-topbar')).toHaveCount(0)
+  for (const label of ['复制全文', '下载', '加粗']) {
+    const tool = demo.locator('.edit-bar').getByRole('button', { name: label, exact: true })
+    await expect(tool).toHaveCSS('height', '36px')
+    await expect(tool).toHaveCSS('width', '36px')
+  }
+  await expect(page.getByRole('option', { name: '插入表格' })).toHaveCSS('height', '36px')
+  await page.getByRole('option', { name: '插入表格' }).click()
+  await page.keyboard.insertText('DraftMarker')
+  await expect(article.locator('th').first()).toHaveCSS('font-size', '14px')
+  await demo.locator('.edit-bar').getByRole('button', { name: '复制全文' }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('DraftMarker')
+  await demo.locator('.edit-bar').getByRole('button', { name: '下载' }).click()
+  await expect(demo.locator('.hai-ai-download-menu__item').first()).toBeVisible()
+  await demo.getByRole('treeitem', { name: 'settings.json' }).click()
+  await demo.getByRole('tab', { name: /README\.md/ }).click()
+  await expect(article.locator('th').first()).toHaveText('DraftMarker')
+  await demo.getByText('搜内容', { exact: true }).click()
+  await demo.getByLabel('搜索工作区内容').fill('DraftMarker')
+  await demo.locator('.result.match').filter({ hasText: 'DraftMarker' }).click()
+  await expect(article).toBeHidden()
+  await expect(editor.locator('.view-lines')).toContainText('DraftMarker')
+  await expect(demo.getByRole('tab')).toHaveCount(2)
+})
+
 test('文档实时标题与行内格式不丢光标，支持大纲和工具栏', async ({ page }) => {
   await page.goto('/ui/ai-document-editor/')
   const demo = page.locator('[data-preview=AiDocumentEditor]')

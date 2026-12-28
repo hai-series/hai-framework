@@ -1117,7 +1117,14 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     attrs.push('isDateUnavailable={date => isWeekend(date, \'en-US\')}')
   if (name === 'CodeWorkspace') {
     include(projectSource)
-    script.push(`  const { source, initialFile, initialAncestors${values.target ? ', target' : ''} } = createProject(${literal(m.ui_code_note())})`)
+    const readme = mode === 'markdown'
+      ? `# ${m.ui_team()}\n\n${m.ui_slash_hint()}`
+      : undefined
+    script.push(`  const { source, initialFile, initialAncestors${values.target ? ', target' : ''}${readme ? ', markdown' : ''} } = createProject(${literal(m.ui_code_note())}${readme
+      ? `, ${literal(readme)}`
+      : ''})`)
+    if (readme)
+      attrs.push('{markdown}')
     handled.add('source')
     handled.add('target')
     attrs.push('{source}', '{initialFile}', '{initialAncestors}')
