@@ -3,7 +3,7 @@
    * 购物车页 — 使用 SwipeCell 滑动删除
    */
   import { resolve } from '$app/paths'
-  import { Card, Empty, IconButton, SwipeCell } from '@h-ai/ui'
+  import { Empty, IconButton, SwipeCell } from '@h-ai/ui'
   import { getCart } from '#lib/demo-cart.svelte.js'
 
   import * as m from '#lib/paraglide/messages.js'
@@ -23,12 +23,11 @@
   <title>{m.cart_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<div class='p-4'>
-  <h1 class='text-xl font-bold mb-4 flex items-center gap-2'>
-    <span class='icon-[tabler--shopping-cart] text-primary text-2xl'></span>
-    {m.cart_title()}
-  </h1>
-  <p class='mb-4 text-sm text-base-content/80'>{m.demo_note()}</p>
+<div class='mx-auto w-full max-w-3xl px-4 py-5 sm:px-8 sm:py-9'>
+  <header class='border-b border-base-content/15 pb-5'>
+    <h1 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.cart_title()}</h1>
+    <p class='mt-2 text-sm leading-relaxed text-pretty text-base-content/80'>{m.demo_note()}</p>
+  </header>
 
   {#if items.length === 0}
     <Empty title={m.cart_empty()} icon='inbox'>
@@ -37,7 +36,7 @@
       {/snippet}
     </Empty>
   {:else}
-    <div class='space-y-3'>
+    <div class='divide-y divide-base-content/10 [&_button]:scroll-mb-20'>
       {#each items as item (item.id)}
         <SwipeCell
           actions={[
@@ -49,38 +48,38 @@
           ]}
           onaction={() => removeItem(item.id)}
         >
-          <Card padding='sm' shadow='sm'>
-            <div class='flex items-center gap-3'>
-              <div class='w-14 h-14 rounded-lg bg-base-200 flex items-center justify-center text-2xl shrink-0'>
-                <span class={item.icon}></span>
+          <div class='grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 bg-base-100 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-6 sm:py-5'>
+            <span class='grid size-12 place-items-center rounded-box bg-primary/[.07] text-2xl hai-fg-primary sm:size-16' aria-hidden='true'>
+              <span class={item.icon}></span>
+            </span>
+            <div class='min-w-0'>
+              <h3 class='font-medium wrap-anywhere'>{item.name()}</h3>
+              <p class='mt-1 font-semibold tabular-nums'>¥{item.price}</p>
+            </div>
+            <div class='col-span-full flex flex-wrap items-center justify-between gap-3 px-1 sm:col-span-1 sm:gap-6'>
+              <div class='flex items-center rounded-field border border-base-content/20'>
+                <IconButton variant='ghost' size='sm' class='min-h-10 min-w-10 rounded-field' disabled={item.qty <= 1} ariaLabel={m.cart_decrease_qty()} onclick={() => {
+                  if (item.qty > 1)
+                    item.qty--
+                }}>
+                  <span class='icon-[tabler--minus] size-4'></span>
+                </IconButton>
+                <span class='min-w-8 text-center text-sm font-semibold tabular-nums'>{item.qty}</span>
+                <IconButton variant='ghost' size='sm' class='min-h-10 min-w-10 rounded-field' ariaLabel={m.cart_increase_qty()} onclick={() => item.qty++}>
+                  <span class='icon-[tabler--plus] size-4'></span>
+                </IconButton>
               </div>
-              <div class='flex-1 min-w-0'>
-                <h3 class='font-medium text-sm truncate'>{item.name()}</h3>
-                <p class='text-primary font-bold text-sm mt-0.5'>¥{item.price}</p>
-                <div class='flex items-center gap-1.5 mt-1.5'>
-                  <IconButton variant='outline' size='xs' disabled={item.qty <= 1} ariaLabel={m.cart_decrease_qty()} onclick={() => {
-                    if (item.qty > 1)
-                      item.qty--
-                  }}>
-                    <span class='icon-[tabler--minus] text-sm'></span>
-                  </IconButton>
-                  <span class='text-sm w-6 text-center font-medium'>{item.qty}</span>
-                  <IconButton variant='outline' size='xs' ariaLabel={m.cart_increase_qty()} onclick={() => item.qty++}>
-                    <span class='icon-[tabler--plus] text-sm'></span>
-                  </IconButton>
-                </div>
-              </div>
-              <IconButton variant='ghost' size='xs' ariaLabel={m.cart_remove_item()} class='text-base-content/80 hover:text-error' onclick={() => removeItem(item.id)}>
-                <span class='icon-[tabler--trash] text-lg'></span>
+              <IconButton variant='ghost' size='sm' ariaLabel={m.cart_remove_item()} class='min-h-10 min-w-10 text-base-content/75 hover:bg-error/10 hover:text-error' onclick={() => removeItem(item.id)}>
+                <span class='icon-[tabler--trash] size-5'></span>
               </IconButton>
             </div>
-          </Card>
+          </div>
         </SwipeCell>
       {/each}
     </div>
 
-    <div class='sticky bottom-0 bg-base-100 border-t border-base-200 p-3 mt-4 -mx-4 px-4 text-right'>
-      <span class='font-bold'>{m.cart_total_label()}: <span class='text-primary text-lg'>¥{total}</span></span>
+    <div class='sticky bottom-0 border-t border-base-content/15 bg-base-100 py-3'>
+      <span class='flex flex-wrap items-baseline justify-between gap-3 rounded-box bg-base-200 px-4 py-3 font-semibold'>{m.cart_total_label()}<span class='text-2xl tracking-tight tabular-nums hai-fg-primary'>¥{total}</span></span>
     </div>
   {/if}
 </div>

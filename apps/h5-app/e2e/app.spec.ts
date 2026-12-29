@@ -1,7 +1,41 @@
 import { Buffer } from 'node:buffer'
+import { THEMES } from '@h-ai/ui/theme'
 import { expect, test } from '@playwright/test'
 
 test.describe('h5-app core flows', () => {
+  test('主题选择器色样与浏览器加载的主色和底色一致', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: /^(选择主题|Select theme|テーマを選択)$/i }).click()
+    const choices = page.locator('[data-theme-option]')
+    await expect(choices).toHaveCount(THEMES.length)
+    const colors = await choices.evaluateAll((buttons) => {
+      const probe = document.createElement('div')
+      const ctx = document.createElement('canvas').getContext('2d')!
+      document.body.append(probe)
+      function readColor(key: string) {
+        const value = getComputedStyle(probe).getPropertyValue(key)
+        if (!CSS.supports('color', value))
+          throw new Error(`Missing ${key} for ${probe.dataset.theme}`)
+        ctx.fillStyle = value
+        ctx.fillRect(0, 0, 1, 1)
+        const rgb = ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)
+        return `#${Array.from(rgb, channel => channel.toString(16).padStart(2, '0')).join('')}`
+      }
+      const result = buttons.map((button) => {
+        const id = button.getAttribute('data-theme-option')!
+        probe.dataset.theme = id
+        return {
+          id,
+          primaryColor: readColor('--color-primary'),
+          bgColor: readColor('--color-base-100'),
+        }
+      })
+      probe.remove()
+      return result
+    })
+    expect(colors).toEqual(THEMES.map(({ id, primaryColor, bgColor }) => ({ id, primaryColor, bgColor })))
+  })
+
   test('theme menu stays clickable above the category bar on mobile', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')

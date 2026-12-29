@@ -72,6 +72,37 @@ for (const platform of ['mobile', 'desktop'] as const) {
     await registration.locator('button[type="submit"]').click()
     await expect(page).not.toHaveURL(/register/)
     await reloadAuthenticatedPage(page, username)
+    // 等首个回显请求真正发出后再重复按 Enter，避免依赖接口响应速度。
+    const input = page.getByRole('main').getByRole('textbox', { name: /^(消息|Message|メッセージ)$/ })
+    const message = `你好 ${username}`
+    await input.fill(message)
+    const composingPrevented = await input.evaluate(element => !element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ))
+    expect(composingPrevented).toBe(true)
+    let sentCount = 0
+    const held = Promise.withResolvers<void>()
+    await page.route('**/app/echo', async (route) => {
+      sentCount++
+      await held.promise
+      await route.continue()
+    })
+    try {
+      await input.press('Enter')
+      await expect.poll(() => sentCount).toBe(1)
+      await input.press('Enter')
+    }
+    finally {
+      held.resolve()
+    }
+    await expect(page.getByRole('main').getByText(message, { exact: true })).toBeVisible()
+    expect(sentCount).toBe(1)
+    await page.unroute('**/app/echo')
     // 后续场景使用新的匿名状态；页面重载不会撤销刷新 Cookie。
     await context.clearCookies()
     await page.reload()

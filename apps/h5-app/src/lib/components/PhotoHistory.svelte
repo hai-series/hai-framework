@@ -28,13 +28,17 @@
   })
 </script>
 
-<section class='space-y-2' id='history'>
+<section class={status === 'guest'
+  ? 'flex flex-wrap items-center justify-between gap-x-3 border-b border-base-content/10 pb-3'
+  : 'space-y-2'} id='history'>
   <h2 class='font-semibold text-base'>{m.discover_history()}</h2>
 
   {#if status === 'loading'}
     <p role='status'>{m.load_loading()}</p>
   {:else if status === 'guest'}
-    <a class='btn btn-outline' href={resolve('auth/login')}>{m.history_login()}</a>
+    <a class='flex min-h-11 items-center gap-1 text-sm font-medium hai-fg-primary hover:underline' href={resolve('auth/login')}>
+      {m.history_login()}<span class='icon-[tabler--chevron-right] size-4' aria-hidden='true'></span>
+    </a>
   {:else if status === 'failed'}
     <p role='alert'>{m.discover_history_failed()}</p>
     <Button variant='outline' onclick={reload}>{m.discover_history_retry()}</Button>

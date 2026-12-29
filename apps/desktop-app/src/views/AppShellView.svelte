@@ -59,14 +59,14 @@
   }
 </script>
 
-<div class='flex h-screen flex-col'>
+<div class='flex h-dvh min-w-0 flex-col'>
   <AppBar title={m('app_title')} fixed={false} safeArea={false}>
     {#snippet trailing()}
       <div class='flex min-w-0 max-w-full items-center gap-2'>
         <LanguageSwitch compact currentLanguage={localeStore.current} onchange={language => localeStore.set(language)} />
         <ThemeSelector {currentTheme} {themeIds} onchange={changeTheme} compact grouped={false} />
         {#if currentUser()}
-          <span class='hidden max-w-40 truncate text-sm opacity-70 md:inline'>{currentUser()?.username}</span>
+          <span class='hidden max-w-40 truncate border-s border-base-content/15 ps-3 text-sm text-base-content/80 md:inline'>{currentUser()?.username}</span>
         {/if}
         <Button variant='ghost' size='sm' onclick={handleLogout}>{m('action_logout')}</Button>
       </div>
@@ -75,14 +75,14 @@
 
   <SplitPane width={224} minFirst={164} minSecond={368} breakpoint={640} class='flex-1 overflow-hidden'>
     {#snippet first()}
-      <aside class='bg-base-200 border-base-300 flex w-full shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 sm:flex-1 sm:flex-col sm:border-r sm:border-b-0 sm:p-3'>
+      <aside class='bg-base-200/65 border-base-content/10 flex w-full shrink-0 flex-row gap-1 overflow-x-auto border-b p-2 sm:flex-1 sm:flex-col sm:border-r sm:border-b-0 sm:p-3'>
         {#each navItems as item (item.path)}
           <Button
             variant={currentPathname() === item.path
               ? 'primary'
               : 'ghost'}
             size='sm'
-            class='shrink-0 justify-start'
+            class='min-h-11 shrink-0 justify-start rounded-lg px-3 font-medium'
             onclick={() => navigate(item.path)}
           >
             {item.label}

@@ -8,6 +8,7 @@
   import * as m from '#lib/paraglide/messages.js'
   import { recognize } from '#lib/services/photos.js'
 
+  const photoActionClass = 'h-auto min-h-24 min-w-0 flex-col gap-2 border-base-content/25 bg-base-100 px-2 py-3 whitespace-normal wrap-anywhere hover:bg-base-200 hover:text-base-content'
   let camera: HTMLInputElement
   let album: HTMLInputElement
   let history: PhotoHistory
@@ -80,34 +81,36 @@
   <title>{m.discover_title()} - {m.app_title()}</title>
 </svelte:head>
 
-<div class='mx-auto max-w-2xl p-4 space-y-5'>
-  <h1 class='text-xl font-semibold'>{m.discover_title()}</h1>
-  <Card shadow='sm'>
-    <div class='space-y-3'>
-      <div class='flex flex-wrap items-center gap-2'>
-        <Button variant='primary' onclick={() => camera.click()}>
-          <span class='icon-[tabler--camera] text-lg'></span>{m.discover_take_photo()}
+<div class='mx-auto w-full max-w-2xl space-y-6 px-4 py-5 sm:px-8 sm:py-9'>
+  <div class='space-y-5'>
+    <h1 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.home_start()}</h1>
+    <div class='rounded-box border border-base-content/10 bg-base-200/60 p-4 sm:p-5'>
+      {#if previewUrl}
+        <div class='mb-4 overflow-hidden rounded-field bg-base-100'>
+          <img src={previewUrl} alt={m.discover_preview_alt()} class='max-h-72 w-full object-contain' />
+        </div>
+      {/if}
+      <div class='grid grid-cols-2 gap-3'>
+        <Button variant='outline' class={photoActionClass} onclick={() => camera.click()}>
+          <span class='icon-[tabler--camera] size-7 hai-fg-primary' aria-hidden='true'></span>{m.discover_take_photo()}
         </Button>
         <input bind:this={camera} type='file' hidden accept='image/*' capture='environment' onchange={onFileChange} />
-        <Button variant='outline' onclick={() => album.click()}>
-          <span class='icon-[tabler--photo] text-lg'></span>{m.discover_select_photo()}
+        <Button variant='outline' class={photoActionClass} onclick={() => album.click()}>
+          <span class='icon-[tabler--photo] size-7 hai-fg-primary' aria-hidden='true'></span>{m.discover_select_photo()}
         </Button>
         <input bind:this={album} type='file' hidden accept='image/*' onchange={onFileChange} />
       </div>
+      <p class='mt-3 text-center text-xs leading-5 text-pretty text-base-content/80'>{m.discover_upload_hint()}</p>
       {#if guest}
-        <a class='link' href={resolve('auth/login')}>{m.profile_guest_login_hint()}</a>
+        <a class='link mt-2 flex min-h-11 items-center justify-center text-sm hai-fg-primary' href={resolve('auth/login')}>{m.profile_guest_login_hint()}</a>
       {:else if errorMessage}
-        <p role='alert' class='text-error'>{errorMessage}</p>
+        <p role='alert' class='mt-3 flex items-start gap-2 text-sm wrap-anywhere hai-fg-error'>
+          <span class='icon-[tabler--alert-circle] mt-0.5 size-4 shrink-0' aria-hidden='true'></span>{errorMessage}
+        </p>
       {/if}
-      <p class='text-xs text-base-content/80'>{m.discover_upload_hint()}</p>
-
-      {#if previewUrl}
-        <div class='rounded-xl overflow-hidden border border-base-300 bg-base-200'>
-          <img src={previewUrl} alt={m.discover_preview_alt()} class='w-full object-contain max-h-72' />
-        </div>
-      {/if}
-
-      <label class='label pb-1 font-medium text-sm' for='vision-prompt'>
+    </div>
+    <div>
+      <label class='mb-1 block text-sm font-medium' for='vision-prompt'>
         {m.discover_prompt_label()}
       </label>
       <Textarea
@@ -116,17 +119,16 @@
         placeholder={m.discover_prompt_placeholder()}
         rows={3}
       />
-
-      <Button variant='primary' class='w-full' loading={loading} onclick={analyze}>
-        {#if loading}
-          {m.discover_analyzing()}
-        {:else}
-          <span class='icon-[tabler--sparkles] text-lg'></span>
-          {m.discover_analyze()}
-        {/if}
-      </Button>
     </div>
-  </Card>
+    <Button variant='primary' class='min-h-12 w-full' loading={loading} onclick={analyze}>
+      {#if loading}
+        {m.discover_analyzing()}
+      {:else}
+        <span class='icon-[tabler--sparkles] size-5' aria-hidden='true'></span>
+        {m.discover_analyze()}
+      {/if}
+    </Button>
+  </div>
 
   <!-- 识别结果 -->
   {#if result}

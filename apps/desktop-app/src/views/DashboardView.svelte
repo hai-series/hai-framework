@@ -3,7 +3,7 @@
   通过 @h-ai/ui 的 PageHeader / Card / Button 组装。
 -->
 <script lang='ts'>
-  import { Button, Card, PageHeader, ui } from '@h-ai/ui'
+  import { Button, Card, Input, PageHeader, ui } from '@h-ai/ui'
 
   import { onMount } from 'svelte'
   import { currentUser, hasPermission } from '../lib/auth-store.svelte.js'
@@ -27,33 +27,39 @@
     void refreshServiceInfo()
   })
 
-  async function handleEcho(): Promise<void> {
+  function handleMessageKey(event: KeyboardEvent) {
+    if (event.key === 'Enter' && event.isComposing)
+      event.preventDefault()
+  }
+
+  async function handleEcho(event: SubmitEvent): Promise<void> {
+    event.preventDefault()
     const trimmed = message.trim()
-    if (!trimmed)
+    if (!trimmed || isEchoLoading())
       return
     await sendEcho(trimmed)
   }
   ui.useToastFeedback(() => currentServiceInfoError())
 </script>
 
-<div class='flex flex-col gap-4'>
-  <PageHeader title={m('dashboard_demo')} description={me
+<div class='grid min-w-0 items-start gap-4 wrap-anywhere lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]'>
+  <PageHeader class='mb-0 lg:col-span-2' title={m('dashboard_demo')} description={me
     ? m('welcome', { name: me.username })
     : undefined} />
-  <Card title={m('echo_title')}>
-    <div class='flex flex-col gap-3'>
-      <label class='form-control w-full'>
-        <span class='label-text text-sm opacity-70'>{m('message')}</span>
-        <input
+  <Card title={m('echo_title')} bordered shadow={false}>
+    <form class='flex min-w-0 flex-col gap-4' onsubmit={handleEcho}>
+      <label class='grid min-w-0 gap-2'>
+        <span class='text-sm font-medium text-base-content/80'>{m('message')}</span>
+        <Input
           bind:value={message}
-          class='input input-bordered w-full'
-          maxlength='2000'
+          onkeydown={handleMessageKey}
+          maxlength={2000}
           placeholder={m('echo_placeholder')}
         />
       </label>
 
       <div class='flex justify-end'>
-        <Button variant='primary' size='sm' disabled={!message.trim()} loading={isEchoLoading()} onclick={handleEcho}>
+        <Button variant='primary' class='max-sm:w-full' disabled={!message.trim()} loading={isEchoLoading()} type='submit' submitHint>
           {m('echo_send')}
         </Button>
       </div>
@@ -68,11 +74,11 @@
           </div>
           <div>
             <p class='text-sm opacity-80'>{m('user_id')}</p>
-            <p class='font-medium break-all'>{currentEchoResult()?.userId}</p>
+            <p class='font-mono text-xs wrap-anywhere'>{currentEchoResult()?.userId}</p>
           </div>
           <div>
             <p class='text-sm opacity-80'>{m('request_id')}</p>
-            <p class='font-medium break-all'>{currentEchoResult()?.requestId}</p>
+            <p class='font-mono text-xs wrap-anywhere'>{currentEchoResult()?.requestId}</p>
           </div>
           <div>
             <p class='text-sm opacity-80'>{m('timestamp')}</p>
@@ -80,10 +86,10 @@
           </div>
         </div>
       {/if}
-    </div>
+    </form>
   </Card>
 
-  <Card title={m('service_status')}>
+  <Card title={m('service_status')} bordered shadow={false}>
     {#if isServiceInfoLoading()}
       <p class='text-sm opacity-70'>{m('service_loading')}</p>
     {:else if currentServiceInfoError()}
@@ -120,10 +126,10 @@
   </Card>
 
   {#if hasPermission('user:list')}
-    <Button variant='outline' onclick={() => navigate('/users')}>{m('browse_users')}</Button>
+    <Button class='justify-self-start' variant='outline' onclick={() => navigate('/users')}>{m('browse_users')}</Button>
   {/if}
-  <details>
-    <summary class='py-2 cursor-pointer'>{m('dashboard_details')}</summary>
+  <details class='border-t border-base-content/10 lg:col-span-2'>
+    <summary class='cursor-pointer py-3 font-medium'>{m('dashboard_details')}</summary>
     <p class='text-sm'>{m('dashboard_contract')}</p>
   </details>
 </div>

@@ -78,12 +78,12 @@
   <div class='space-y-4 p-4 pb-6'>
     <section class='bg-linear-to-br from-primary to-primary/80 text-primary-content rounded-2xl p-5 shadow-sm'>
       <div class='flex items-center gap-4'>
-        <div class='flex h-16 w-16 items-center justify-center rounded-full bg-primary-content/20 text-2xl font-bold'>
+        <div class='flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-content/20 text-2xl font-bold'>
           {me?.username?.slice(0, 1).toUpperCase() ?? '?'}
         </div>
         <div class='min-w-0'>
-          <h1 class='truncate text-xl font-bold'>{me?.displayName ?? me?.username}</h1>
-          <p class='truncate text-sm opacity-80'>{me?.email ?? m.profile_email_empty()}</p>
+          <h1 class='wrap-anywhere text-lg font-semibold'>{me?.displayName ?? me?.username}</h1>
+          <p class='wrap-anywhere text-sm opacity-95'>{me?.email ?? m.profile_email_empty()}</p>
         </div>
       </div>
     </section>
@@ -105,20 +105,20 @@
 
       <Card title={m.profile_settings_title()} shadow='sm' class='overflow-visible'>
         <div class='space-y-4'>
-          <div class='flex items-center justify-between gap-3'>
+          <div class='flex flex-wrap items-center justify-between gap-3'>
             <div class='min-w-0'>
               <p class='font-medium'>{m.profile_language_label()}</p>
-              <p class='text-base-content/50 text-xs'>{m.profile_language_desc()}</p>
+              <p class='text-base-content/75 text-xs'>{m.profile_language_desc()}</p>
             </div>
-            <LanguageSwitch currentLanguage={currentLanguage} onchange={handleLanguageChange} class='shrink-0' />
+            <LanguageSwitch currentLanguage={currentLanguage} onchange={handleLanguageChange} class='ms-auto shrink-0' />
           </div>
 
           <div class='divider my-0'></div>
 
-          <div class='flex items-center justify-between gap-3'>
+          <div class='flex flex-wrap items-center justify-between gap-3'>
             <div class='min-w-0'>
               <p class='font-medium'>{m.profile_theme_label()}</p>
-              <p class='text-base-content/50 text-xs'>{m.profile_theme_desc()}</p>
+              <p class='text-base-content/75 text-xs'>{m.profile_theme_desc()}</p>
             </div>
             <ThemeSelector
               currentTheme={currentTheme}
@@ -126,7 +126,7 @@
               showPreview
               compact
               grouped={false}
-              class='shrink-0'
+              class='ms-auto shrink-0'
             />
           </div>
         </div>
@@ -135,23 +135,23 @@
       <Card title={m.profile_scope_title()} shadow='sm'>
         <div class='space-y-3'>
           <div>
-            <p class='text-base-content/50 mb-2 text-sm'>{m.profile_roles_label()}</p>
+            <p class='text-base-content/75 mb-2 text-sm'>{m.profile_roles_label()}</p>
             <div class='flex flex-wrap gap-2'>
               {#each currentRoles() as role (role)}
                 <Badge variant='primary' size='sm'>{role}</Badge>
               {:else}
-                <span class='text-base-content/50 text-sm'>{m.common_empty()}</span>
+                <span class='text-base-content/75 text-sm'>{m.common_empty()}</span>
               {/each}
             </div>
           </div>
 
           <div>
-            <p class='text-base-content/50 mb-2 text-sm'>{m.profile_permissions_label()}</p>
+            <p class='text-base-content/75 mb-2 text-sm'>{m.profile_permissions_label()}</p>
             <div class='flex flex-wrap gap-2'>
               {#each currentPermissions() as permission (permission)}
                 <Badge variant='info' size='sm'>{permission}</Badge>
               {:else}
-                <span class='text-base-content/50 text-sm'>{m.common_empty()}</span>
+                <span class='text-base-content/75 text-sm'>{m.common_empty()}</span>
               {/each}
             </div>
           </div>

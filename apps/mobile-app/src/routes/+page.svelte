@@ -27,9 +27,15 @@
     await refreshServiceInfo()
   }
 
-  async function handleEcho(): Promise<void> {
+  function handleMessageKey(event: KeyboardEvent) {
+    if (event.key === 'Enter' && event.isComposing)
+      event.preventDefault()
+  }
+
+  async function handleEcho(event: SubmitEvent): Promise<void> {
+    event.preventDefault()
     const trimmed = message.trim()
-    if (!trimmed)
+    if (!trimmed || isEchoLoading())
       return
 
     await sendEcho(trimmed)
@@ -42,18 +48,18 @@
 </svelte:head>
 
 <PullRefresh onrefresh={handleRefresh}>
-  <div class='grid gap-4 p-4 pb-6 lg:grid-cols-2'>
-    <header class='lg:col-span-2'>
-      <h1 class='text-xl font-semibold'>{m.dashboard_demo()}</h1>
+  <div class='grid min-w-0 items-start gap-4 p-4 pb-6 sm:p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'>
+    <header class='min-w-0 wrap-anywhere lg:col-span-2'>
+      <h1 class='text-2xl font-semibold tracking-tight'>{m.dashboard_demo()}</h1>
       <p class='mt-1 text-sm text-base-content/80'>{me?.username ?? m.dashboard_guest()}</p>
     </header>
-    <Card title={m.echo_card_title()} shadow='sm'>
-      <div class='space-y-3'>
-        <label class='fieldset w-full'>
-          <span class='fieldset-legend font-medium'>{m.echo_message_label()}</span>
-          <Input bind:value={message} maxlength={2000} />
+    <Card title={m.echo_card_title()} bordered shadow={false}>
+      <form class='space-y-4' onsubmit={handleEcho}>
+        <label class='grid min-w-0 gap-2'>
+          <span class='text-sm font-medium text-base-content/80'>{m.echo_message_label()}</span>
+          <Input bind:value={message} onkeydown={handleMessageKey} maxlength={2000} />
         </label>
-        <Button variant='primary' size='sm' disabled={!message.trim()} loading={isEchoLoading()} class='w-full' onclick={handleEcho}>
+        <Button variant='primary' disabled={!message.trim()} loading={isEchoLoading()} class='min-h-11 w-full' type='submit' submitHint>
           {m.echo_send()}
         </Button>
 
@@ -62,15 +68,15 @@
         {:else if currentEchoResult()}
           <div class='bg-base-200 rounded-xl p-3 text-sm'>
             <p class='text-base-content/80'>{m.echo_result_label()}</p>
-            <p class='mt-1 font-medium break-all'>{currentEchoResult()?.message}</p>
+            <p class='mt-1 font-medium wrap-anywhere'>{currentEchoResult()?.message}</p>
             <p class='text-base-content/80 mt-3'>{m.echo_request_label()}</p>
-            <p class='mt-1 break-all'>{currentEchoResult()?.requestId}</p>
+            <p class='mt-1 font-mono text-xs wrap-anywhere'>{currentEchoResult()?.requestId}</p>
           </div>
         {/if}
-      </div>
+      </form>
     </Card>
 
-    <Card title={m.service_card_title()} shadow='sm'>
+    <Card title={m.service_card_title()} bordered shadow={false}>
       {#if isServiceInfoLoading()}
         <div class='flex items-center gap-2 text-sm opacity-70'>
           <span class='loading loading-spinner loading-sm'></span>
@@ -79,7 +85,7 @@
       {:else if currentServiceInfoError()}
         <p class='text-sm text-base-content/80'>{m.service_error_title()}</p>
       {:else if currentServiceInfo()}
-        <div class='grid grid-cols-2 gap-3 text-sm'>
+        <div class='grid grid-cols-2 gap-4 text-sm wrap-anywhere'>
           <div>
             <p class='text-base-content/80'>{m.service_name_label()}</p>
             <p class='font-medium'>{currentServiceInfo()?.name}</p>
@@ -112,7 +118,7 @@
       {/snippet}
     </Card>
 
-    <details class='lg:col-span-2'>
+    <details class='border-t border-base-content/10 lg:col-span-2'>
       <summary class='py-3 cursor-pointer font-medium'>{m.dashboard_details()}</summary>
       <div class='grid grid-cols-2 gap-3 lg:col-span-2'>
         <Card padding='sm' shadow='sm'>
