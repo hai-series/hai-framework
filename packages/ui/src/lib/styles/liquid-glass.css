@@ -190,14 +190,18 @@
 
 /* 主操作保留深色实底，反光限制在上沿，避免指针光斑冲淡按钮文字。 */
 :where([data-theme='liquid-glass'])
-  .btn.btn-primary:not(:where(.btn-ghost, .btn-link, .btn-outline, .btn-dash, .btn-soft, :disabled, .btn-disabled, [aria-disabled='true'])) {
+  .btn.btn-primary:not(
+    :where(.btn-ghost, .btn-link, .btn-outline, .btn-dash, .btn-soft, :disabled, .btn-disabled, [aria-disabled='true'])
+  ) {
   color: var(--color-primary-content);
   background-color: var(--color-primary);
   background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.13), transparent 55%);
   border-color: color-mix(in srgb, var(--color-primary) 85%, black);
 
   &:not(:focus-visible) {
-    box-shadow: inset 0 1px rgb(255 255 255 / 0.24), 0 2px 5px rgb(27 65 130 / 0.16);
+    box-shadow:
+      inset 0 1px rgb(255 255 255 / 0.24),
+      0 2px 5px rgb(27 65 130 / 0.16);
   }
   &:hover {
     background-color: color-mix(in srgb, var(--color-primary) 90%, black);
@@ -364,7 +368,8 @@
 
 /* 只有鼠标当前所在的一层表面显示光斑。 */
 @media (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :where([data-theme='liquid-glass']) [data-hai-glass-pointer]:is(.btn, .hai-control-surface):not(:where(.btn-primary)) {
+  :where([data-theme='liquid-glass'])
+    [data-hai-glass-pointer]:is(.btn, .hai-control-surface):not(:where(.btn-primary)) {
     background-image:
       radial-gradient(
         ellipse 3.5rem 2rem at var(--hai-glass-pointer-x) var(--hai-glass-pointer-y),

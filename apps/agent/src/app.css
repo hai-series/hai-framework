@@ -87,9 +87,8 @@ body {
 
 .agent-login-brand {
   color: var(--color-primary-content);
-  background:
-    radial-gradient(color-mix(in oklab, currentColor 14%, transparent) 1px, transparent 1px)
-      center / 20px 20px var(--color-primary);
+  background: radial-gradient(color-mix(in oklab, currentColor 14%, transparent) 1px, transparent 1px) center / 20px
+    20px var(--color-primary);
 }
 
 .agent-new-task {
