@@ -45,6 +45,7 @@ describe('generated scaffold', () => {
     expect(result.navigation.sections.map(section => section.id)).toEqual([
       'getting-started',
       'tutorials',
+      'design',
       'development',
       'reference',
       'operations',
