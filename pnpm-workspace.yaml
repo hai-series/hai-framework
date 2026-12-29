@@ -1,7 +1,4 @@
 minimumReleaseAgeExcludePrune: true
-minimumReleaseAgeExclude:
-  - eslint-plugin-svelte@3.24.1
-  - nodemailer@10.4.0
 
 trustPolicy: no-downgrade
 # 上游构建工具仍要求 4.x；4.0.3 tarball 已核对原 lockfile 的 SHA-512。
@@ -28,48 +25,41 @@ packages:
 
 overrides:
   # 上游仍锁定存在漏洞的间接依赖；只覆盖受影响范围，维持原有 API 与主版本。
-  '@ai-sdk/provider-utils@>=4.0.0 <4.0.33': 4.0.57
-  '@hono/node-server@>=2 <2.1.6': 2.1.6
-  '@types/node': ^26.6.6
-  axios@>=1 <1.22.0: 1.22.0
+  '@hono/node-server@>=2 <2.1.6': 2.2.0
+  '@modelcontextprotocol/sdk@1>hono@>=4 <4.13.28': 4.13.28
+  '@types/node': ^26.6.12
   body-parser@>=2 <2.4.0: 2.4.0
-  cookie@<0.7.0: 0.7.2
   cross-spawn@>=7 <7.1.1: 7.1.2
   css-select@6>css-what: 8.1.0
   css-select@6>domutils: 4.1.2
-  # d3-shape@3（layerchart 图表依赖）需要 d3-path@3 的 `Path` 导出；强制统一到 3.1.0，
+  # d3-shape@3（layerchart 图表依赖）需要 d3-path@3 的 `Path` 导出；强制统一到 3.1.1，
   # 消除 d3-shape@1.3.7 引入的 d3-path@1.0.9 嵌套冲突（否则应用打包报 MISSING_EXPORT "Path"）。
-  d3-path: 3.1.0
+  d3-path: 3.1.1
   dompurify@>=3 <3.5.0: 3.5.2
-  es-toolkit@>=1 <1.53.1: 1.53.1
+  es-toolkit@>=1 <1.53.1: 1.54.0
   esbuild@<0.28.1: 0.28.2
-  eslint-plugin-yml: 3.9.0
+  eslint-plugin-yml: 3.10.1
 
   fast-uri@>=3 <3.1.9: 3.1.9
-  follow-redirects@>=1.16.0 <1.16.2: 1.16.2
 
   glob@>=9 <14.0.6: 14.0.9
   hast-util-from-html@2>parse5: 8.1.1
   hast-util-raw@9>parse5: 8.1.1
-  hono@>=4 <4.13.28: 4.13.28
-  ip-address@<=10.7.3: 10.7.6
+  ip-address@<=10.7.3: 10.7.8
   katex@<0.18.2: 0.18.10
-  minimatch@>=7 <11.0.8: 11.0.21
-  mysql2@>=3 <3.25.0: 3.26.0
-  # 上游暂未支持安全版本，仅覆盖已验证的调用方。
-  onnxruntime-node@1.19.2>tar: 8.2.0
+  minimatch@>=7 <11.0.8: 11.0.28
+  mysql2@>=3 <3.25.0: 3.27.0
   # parser-stream 8.1 使用 parse5 8.1 的 tokenizer API，避免宽范围复用旧锁定版本。
   parse5@>=8 <8.1.1: 8.1.1
-  postcss-selector-parser@>=7 <7.1.8: 7.1.8
-  qs@>=6.7 <6.16.1: 6.17.1
+  postcss-selector-parser@>=7 <7.1.8: 7.2.1
+  qs@>=6.7 <6.16.1: 6.17.2
   # SvelteKit 3 对应的 runed 稳定版，统一 UI 依赖的宿主契约。
   runed@<0.38.0: 0.38.0
   semver@>=7 <7.8.6: 7.8.6
-  sharp@<0.35.5: 0.35.5
+  sharp@<0.35.5: 0.35.6
   svgo@4>css-what: 8.1.0
   tinypool@<2.1.2: 2.2.0
-  ws@>=8 <8.23.0: 8.23.2
-  xcode>uuid: 11.1.1
+  ws@>=8 <8.23.0: 8.23.4
 
 allowBuilds:
   core-js: false
@@ -92,35 +82,35 @@ catalog:
   # ---------------------------------------------------------------------------
 
   '@a2a-js/sdk': ^1.3.0
-  '@ag-ui/core': 1.0.5
-  '@agentclientprotocol/sdk': 2.4.0
+  '@ag-ui/core': 1.0.8
+  '@agentclientprotocol/sdk': 2.16.1
   '@antfu/eslint-config': ^10.0.0
   '@aparajita/capacitor-secure-storage': ^8.0.1
-  '@aws-sdk/client-s3': ^3.1164.0
-  '@aws-sdk/lib-storage': ^3.1164.0
-  '@aws-sdk/s3-request-presigner': ^3.1164.0
+  '@aws-sdk/client-s3': ^3.1197.0
+  '@aws-sdk/lib-storage': ^3.1197.0
+  '@aws-sdk/s3-request-presigner': ^3.1197.0
 
-  '@capacitor/android': ^8.6.0
-  '@capacitor/app': ^8.1.2
-  '@capacitor/camera': ^8.2.6
-  '@capacitor/cli': ^8.7.1
-  '@capacitor/core': ^8.6.0
-  '@capacitor/device': ^8.0.3
-  '@capacitor/ios': ^8.6.0
-  '@capacitor/preferences': ^8.0.1
-  '@capacitor/push-notifications': ^8.1.3
-  '@capacitor/status-bar': ^8.0.4
+  '@capacitor/android': ^8.7.2
+  '@capacitor/app': ^8.1.3
+  '@capacitor/camera': ^8.2.10
+  '@capacitor/cli': ^8.7.2
+  '@capacitor/core': ^8.7.2
+  '@capacitor/device': ^8.0.4
+  '@capacitor/ios': ^8.7.2
+  '@capacitor/preferences': ^8.0.2
+  '@capacitor/push-notifications': ^8.1.4
+  '@capacitor/status-bar': ^8.0.5
 
-  '@hono/node-server': ^2.1.6
+  '@hono/node-server': ^2.2.0
 
-  '@iconify-json/tabler': ^1.2.43
+  '@iconify-json/tabler': ^1.2.55
   '@iconify/tailwind4': ^1.2.3
 
   # ---------------------------------------------------------------------------
   # i18n
   # ---------------------------------------------------------------------------
-  '@inlang/paraglide-js': ^3.2.1
-  '@inlang/plugin-message-format': ^4.6.0
+  '@inlang/paraglide-js': ^3.5.1
+  '@inlang/plugin-message-format': ^4.6.4
 
   # ---------------------------------------------------------------------------
   # UI (Tailwind CSS / DaisyUI / Bits UI / Icons)
@@ -129,35 +119,35 @@ catalog:
   # ---------------------------------------------------------------------------
   # Vector DB
   # ---------------------------------------------------------------------------
-  '@lancedb/lancedb': ^0.41.0
-  '@modelcontextprotocol/sdk': ^1.32.2
-  '@orpc/client': ^1.16.2
-  '@orpc/contract': ^1.16.2
-  '@orpc/openapi': ^1.16.2
-  '@orpc/openapi-client': ^1.16.2
-  '@orpc/server': ^1.16.2
-  '@orpc/zod': ^1.16.2
-  '@playwright/test': ^1.65.0
-  '@rrweb/record': ^2.2.1
-  '@rrweb/replay': ^2.2.1
-  '@scalar/api-reference': ^1.77.0
+  '@lancedb/lancedb': ^0.42.1
+  '@modelcontextprotocol/sdk': ^1.32.3
+  '@orpc/client': ^1.17.4
+  '@orpc/contract': ^1.17.4
+  '@orpc/openapi': ^1.17.4
+  '@orpc/openapi-client': ^1.17.4
+  '@orpc/server': ^1.17.4
+  '@orpc/zod': ^1.17.4
+  '@playwright/test': ^1.66.1
+  '@rrweb/record': ^2.4.2
+  '@rrweb/replay': ^2.4.2
+  '@scalar/api-reference': ^1.89.0
 
   # ---------------------------------------------------------------------------
   # Markdown & Syntax Highlighting
   # ---------------------------------------------------------------------------
-  '@shikijs/langs': ^4.6.0
-  '@sveltejs/adapter-node': ^6.0.1
-  '@sveltejs/adapter-static': ^4.0.1
-  '@sveltejs/kit': ^3.1.1
-  '@sveltejs/package': ^3.0.2
-  '@sveltejs/vite-plugin-svelte': ^7.3.1
+  '@shikijs/langs': ^4.8.2
+  '@sveltejs/adapter-node': ^6.0.8
+  '@sveltejs/adapter-static': ^4.0.2
+  '@sveltejs/kit': ^3.7.0
+  '@sveltejs/package': ^3.0.3
+  '@sveltejs/vite-plugin-svelte': ^7.4.0
 
   '@tailwindcss/vite': ^4.3.5
   # ---------------------------------------------------------------------------
   # Tauri (桌面应用)
   # ---------------------------------------------------------------------------
-  '@tauri-apps/api': 2.12.4
-  '@tauri-apps/cli': ^2.12.4
+  '@tauri-apps/api': 2.13.0
+  '@tauri-apps/cli': ^2.13.1
 
   '@tauri-apps/plugin-updater': 2.14.1
   '@types/better-sqlite3': ^9.6.0
@@ -165,36 +155,36 @@ catalog:
   # ---------------------------------------------------------------------------
   # Node.js 类型
   # ---------------------------------------------------------------------------
-  '@types/node': ^26.6.6
+  '@types/node': ^26.6.12
   '@types/nodemailer': ^8.0.2
   '@types/pg': ^8.23.1
   '@types/prompts': ^2.4.9
   '@types/ws': ^8.18.2
   '@types/yauzl': 3.4.0
-  '@typescript/native': npm:typescript@^7.0.2
-  altcha: ^3.5.0
-  apache-arrow: 18.1.0
+  '@typescript/native': npm:typescript@^7.1.2
+  altcha: ^3.9.2
+  apache-arrow: 21.2.0
 
   # ---------------------------------------------------------------------------
   # 数据库
   # ---------------------------------------------------------------------------
-  better-sqlite3: ^13.0.3
-  bits-ui: ^2.20.6
+  better-sqlite3: ^13.2.0
+  bits-ui: ^2.24.4
   # ---------------------------------------------------------------------------
   # CLI 工具
   # ---------------------------------------------------------------------------
-  cac: ^7.1.0
+  cac: ^7.1.1
   chalk: ^6.0.1
   chromadb: ^3.5.0
-  cron-parser: 5.10.7
-  croner: ^11.0.0
+  cron-parser: 5.12.1
+  croner: ^11.2.1
   d3-shape: ^3.2.1
-  daisyui: ^5.8.1
-  driver.js: 1.10.2
+  daisyui: ^5.8.3
+  driver.js: 1.14.0
   # ---------------------------------------------------------------------------
   # ESLint (已内置代码格式化，无需 Prettier)
   # ---------------------------------------------------------------------------
-  eslint: ^10.14.0
+  eslint: ^10.17.0
   eslint-plugin-format: ^2.0.1
 
   # ---------------------------------------------------------------------------
@@ -202,12 +192,12 @@ catalog:
   # ---------------------------------------------------------------------------
   eslint-plugin-svelte: ^3.24.1
   fast-string-width: ^3.0.2
-  fast-wrap-ansi: ^0.2.2
-  fflate: ^0.8.3
+  fast-wrap-ansi: ^0.2.4
+  fflate: ^0.8.4
   fs-extra: ^11.4.1
   github-slugger: ^2.0.0
   handlebars: ^4.7.10
-  hono: ^4.13.28
+  hono: ^5.0.6
   # ---------------------------------------------------------------------------
   # 缓存
   # ---------------------------------------------------------------------------
@@ -216,22 +206,22 @@ catalog:
   # Git Hooks & 其他工具
   # ---------------------------------------------------------------------------
   husky: ^9.1.7
-  ioredis: ^6.0.0
+  ioredis: ^6.2.0
 
-  jsdom: ^31.0.0
+  jsdom: ^31.3.0
   jspdf: ^4.2.1
-  layerchart: 2.9.2
-  ldapts: ^9.2.0
-  lint-staged: ^17.6.0
+  layerchart: 2.17.2
+  ldapts: ^9.3.11
+  lint-staged: ^17.7.1
   loglevel: ^1.9.2
-  mammoth: 1.13.0
+  mammoth: 1.13.1
 
-  marked: ^18.1.3
-  mermaid: ^12.3.0
-  mind-elixir: 6.0.1
-  monaco-editor: 0.57.0
+  marked: ^18.4.4
+  mermaid: ^13.0.0
+  mind-elixir: 6.0.4
+  monaco-editor: 0.58.0
 
-  mysql2: ^3.26.0
+  mysql2: ^3.27.0
 
   # ---------------------------------------------------------------------------
   # ID 生成 & 验证 & 配置
@@ -240,11 +230,11 @@ catalog:
   # ---------------------------------------------------------------------------
   # 邮件
   # ---------------------------------------------------------------------------
-  nodemailer: ^10.4.0
+  nodemailer: ^11.4.1
   # ---------------------------------------------------------------------------
   # AI
   # ---------------------------------------------------------------------------
-  openai: ^7.53.0
+  openai: ^7.82.1
   openid-client: ^6.9.1
   ora: ^10.0.0
   parse5: ^8.1.1
@@ -256,39 +246,39 @@ catalog:
   pino: ^10.4.0
   pino-pretty: ^13.2.0
   prompts: ^2.4.2
-  rimraf: ^6.1.4
+  rimraf: ^6.1.6
 
   # ---------------------------------------------------------------------------
   # Svelte & SvelteKit
   # ---------------------------------------------------------------------------
-  shiki: ^4.6.0
+  shiki: ^4.8.2
 
   # ---------------------------------------------------------------------------
   # 加密
   # ---------------------------------------------------------------------------
   sm-crypto-v2: ^2.0.2
-  svelte: ^5.57.3
-  svelte-check: ^4.7.8
-  svelte-eslint-parser: ^1.10.1
-  tailwind-merge: ^3.7.0
+  svelte: ^5.63.0
+  svelte-check: ^4.8.2
+  svelte-eslint-parser: ^1.13.0
+  tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
-  testcontainers: ^12.2.1
+  testcontainers: ^12.2.4
 
   tsup: ^9.0.0
-  turbo: ^2.11.10
+  turbo: ^2.11.17
 
   # ---------------------------------------------------------------------------
   # TypeScript & 构建工具
   # ---------------------------------------------------------------------------
   # SvelteKit/tsup/ESLint 使用 JavaScript 编译器 API；类型检查另用 @typescript/native。
   typescript: ^6.0.3
-  undici: ^8.12.4
-  vite: ^8.4.3
+  undici: ^8.14.1
+  vite: ^8.4.6
   # ---------------------------------------------------------------------------
   # 测试
   # ---------------------------------------------------------------------------
-  vitest: ^5.1.0
-  ws: ^8.23.2
+  vitest: ^5.1.2
+  ws: ^8.23.4
   yaml: ^2.9.1
   yauzl: 3.4.0
   zod: ^4.6.7

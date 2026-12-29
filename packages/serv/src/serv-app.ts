@@ -35,6 +35,7 @@ import { core, HaiCommonError } from '@h-ai/core'
 import { crypto } from '@h-ai/crypto'
 import { upgradeWebSocket } from '@hono/node-server'
 import { Hono as HonoApp } from 'hono'
+import { routePath } from 'hono/route'
 import { WebSocketServer } from 'ws'
 import { registerAudioWsRoute } from './features/serv-feature-audio.js'
 import { buildHaiErrorBody } from './pipelines/serv-pipeline-helper.js'
@@ -441,7 +442,8 @@ export function createApp<
         const trusted = requestAuditContexts.get(c)
         const recorded = await audit.capture({
           action: 'http.reject',
-          resource: c.req.routePath || 'unmatched',
+          // Hono 5 在 next() 返回后恢复中间件索引，取最后匹配的路由模板，避免记录实际路径参数。
+          resource: routePath(c, -1) || 'unmatched',
           category: 'system',
           actorSnapshot: trusted?.actor ?? null,
           userId: trusted?.actor?.id ?? null,

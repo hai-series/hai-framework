@@ -44,6 +44,7 @@ beforeAll(async () => {
     },
     auth: { iam },
   })
+  app.get('/protected/:id', c => c.text('Forbidden', 403))
   server = serv.listen(app, { host: '127.0.0.1', port: 0 })
   await once(server.server, 'listening')
   const address = server.server.address()
@@ -142,6 +143,26 @@ it('真实 HTTP 拒绝事件携带已验证身份、可信连接地址和关联�
       expect(logs.data.items[0]!.details).not.toContain(password)
     }
   })
+})
+
+it('拒绝请求的审计资源保留路由模板，不包含路径参数', async () => {
+  const requestId = `audit-route-${crypto.randomUUID()}`
+  const response = await fetch(`${httpBaseUrl}/protected/Private-id`, {
+    headers: { 'x-request-id': requestId },
+  })
+  expect(response.status).toBe(403)
+  const logs = await audit.list({ requestId, action: 'http.reject' })
+  expect(logs).toMatchObject({
+    success: true,
+    data: {
+      total: 1,
+      items: [
+        { resource: '/protected/:id', outcome: 'denied' },
+      ],
+    },
+  })
+  if (logs.success)
+    expect(JSON.stringify(logs.data.items)).not.toContain('Private-id')
 })
 
 it('契约校验前失败与缺失路由也留下安全事件，不记录输入内容', async () => {
