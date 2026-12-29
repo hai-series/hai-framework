@@ -13,6 +13,7 @@ import ts from 'typescript'
 const require = createRequire(import.meta.url)
 const read = path => readFileSync(path, 'utf8')
 const locales = ['zh-CN', 'en-US', 'ja-JP']
+const localeFile = /^[a-z]{2}(?:-[A-Z]{2})?\.json$/
 const slash = name => name.replaceAll('\\', '/')
 
 function changedFiles(root, base) {
@@ -76,7 +77,7 @@ function checkResources(dir, report) {
   const files = [
     ...new Set([
       ...locales.map(l => `${l}.json`),
-      ...readdirSync(folder).filter(f => /^[a-z]{2}(?:-[A-Z]{2})?\.json$/.test(f)),
+      ...readdirSync(folder).filter(f => localeFile.test(f)),
     ]),
   ]
   for (const name of files) {
@@ -105,7 +106,62 @@ function checkResources(dir, report) {
   return keys
 }
 
-function checkSource(file, keys, report) {
+// 只绑定本包已解析的脚本。按声明辨认 getter，避免把同名参数或外部字典当成本包文案。
+function checkMessageGetters(dir, trees, calls) {
+  if (!calls.length || !Array.from(trees.values()).some(tree => tree.text.includes('createMessageGetter')))
+    return
+  const options = {
+    noLib: true,
+    noResolve: true,
+    types: [],
+    allowJs: true,
+    module: ts.ModuleKind.ESNext,
+  }
+  const host = ts.createCompilerHost(options)
+  host.getSourceFile = file => trees.get(file)
+  host.fileExists = file => trees.has(file)
+  const checker = ts.createProgram(Array.from(trees.keys()), options, host).getTypeChecker()
+  const declaration = node => checker.getSymbolAtLocation(node)?.declarations?.[0]
+  const messages = resolve(dir, 'messages')
+  function isLocalResource(property) {
+    if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.initializer))
+      return false
+    const binding = declaration(property.initializer)
+    if (!binding || !ts.isImportClause(binding))
+      return false
+    const path = binding.parent.moduleSpecifier.text
+    return path.startsWith('.') && localeFile.test(basename(path))
+      && dirname(resolve(dirname(binding.getSourceFile().fileName), path)) === messages
+  }
+  function isLocalGetter(binding) {
+    const init = binding?.initializer
+    if (!init || !ts.isCallExpression(init) || !ts.isPropertyAccessExpression(init.expression))
+      return false
+    const access = init.expression.expression
+    if (init.expression.name.text !== 'createMessageGetter' || !ts.isPropertyAccessExpression(access) || access.name.text !== 'i18n')
+      return false
+    const core = declaration(access.expression)
+    if (!core || !ts.isImportSpecifier(core) || (core.propertyName ?? core.name).text !== 'core'
+      || ts.findAncestor(core, ts.isImportDeclaration)?.moduleSpecifier.text !== '@h-ai/core') {
+      return false
+    }
+    const arg = init.arguments[0]
+    const dict = arg && ts.isIdentifier(arg)
+      ? declaration(arg)?.initializer
+      : arg
+    return dict && ts.isObjectLiteralExpression(dict) && dict.properties.length > 0 && dict.properties.every(isLocalResource)
+  }
+  for (const { callee, offset, key, reference } of calls) {
+    const symbol = checker.getSymbolAtLocation(callee)
+    const target = symbol && (symbol.flags & ts.SymbolFlags.Alias)
+      ? checker.getAliasedSymbol(symbol)
+      : symbol
+    if (isLocalGetter(target?.valueDeclaration))
+      reference(offset, key)
+  }
+}
+
+function checkSource(file, keys, report, trees, calls) {
   const text = read(file)
   const lines = text.split(/\r?\n/)
   const page = file.endsWith('.svelte')
@@ -130,6 +186,20 @@ function checkSource(file, keys, report) {
   function reference(offset, key) {
     if (!keys?.has(key))
       flag(offset, 'I18N004', `找不到语言键 ${key}`)
+  }
+  function dependency(offset, target) {
+    const normalized = target.startsWith('.')
+      ? slash(resolve(dirname(file), target))
+      : target
+    const domain = from.match(/\/modules\/([^/]+)\//)?.[1]
+    const other = normalized.match(/\/modules\/([^/]+)\//)?.[1]
+    if ((page && /\/server\/|\.server\.|^@h-ai\/(?:reldb|serv)$/.test(target))
+      || (/\/(?:services|server)\//.test(from) && target.endsWith('.svelte'))
+      || (/\/[^/]+-contract\/src\//.test(from) && /-serv(?:\/|$)|-shared(?:\/|$)/.test(target))
+      || (/\/server\/common\//.test(from) && other)
+      || (domain && other && domain !== other && /repository/.test(normalized))) {
+      flag(offset, 'ARCH001', '模块依赖方向错误，请通过公开服务或契约访问')
+    }
   }
   function template(node) {
     if (!node || typeof node !== 'object')
@@ -168,6 +238,8 @@ function checkSource(file, keys, report) {
         }
       }
     }
+    if (node.type === 'ImportExpression' && typeof node.source?.value === 'string')
+      dependency(node.start, node.source.value)
     if (node.type === 'CallExpression') {
       const callee = text.slice(node.callee.start, node.callee.end)
       refs.push({ callee, offset: node.start, value: node.arguments[0]?.value })
@@ -214,12 +286,20 @@ function checkSource(file, keys, report) {
   const translators = new Set(['serverM', 'desktopM', 'authMessage'])
   const aliases = new Map()
   for (const [start, source] of scripts) {
-    const tree = ts.createSourceFile(`${file}.ts`, source, ts.ScriptTarget.Latest, true, file.endsWith('x')
+    const scriptPath = page
+      ? `${file}.${start}.ts`
+      : file
+    const tree = ts.createSourceFile(scriptPath, source, ts.ScriptTarget.Latest, true, file.endsWith('x')
       ? ts.ScriptKind.TSX
       : ts.ScriptKind.TS)
+    trees.set(tree.fileName, tree)
     const collections = new Set()
     function visit(node) {
       const at = () => start + node.getStart(tree)
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier))
+        dependency(at(), node.moduleSpecifier.text)
+      if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal))
+        dependency(at(), node.argument.literal.text)
       if (ts.isImportDeclaration(node)) {
         const target = node.moduleSpecifier.text
         const bindings = node.importClause?.namedBindings
@@ -236,18 +316,6 @@ function checkSource(file, keys, report) {
         }
         if (bindings && ts.isNamedImports(bindings) && target.startsWith('@h-ai/ui')) {
           for (const e of bindings.elements) aliases.set(e.name.text, e.propertyName?.text ?? e.name.text)
-        }
-        const normalized = target.startsWith('.')
-          ? slash(resolve(dirname(file), target))
-          : target
-        const domain = from.match(/\/modules\/([^/]+)\//)?.[1]
-        const other = normalized.match(/\/modules\/([^/]+)\//)?.[1]
-        if ((page && /\/server\/|\.server\.|^@h-ai\/(?:reldb|serv)$/.test(target))
-          || (/\/(?:services|server)\//.test(from) && target.endsWith('.svelte'))
-          || (/\/[^/]+-contract\/src\//.test(from) && /-serv(?:\/|$)|-shared(?:\/|$)/.test(target))
-          || (/\/server\/common\//.test(from) && other)
-          || (domain && other && domain !== other && /repository/.test(normalized))) {
-          flag(at(), 'ARCH001', '模块依赖方向错误，请通过公开服务或契约访问')
         }
       }
       if (ts.isObjectLiteralExpression(node)) {
@@ -284,8 +352,22 @@ function checkSource(file, keys, report) {
         }
         if (namespaces.has(call.split('.')[0]) && call.includes('.'))
           reference(at(), call.split('.')[1])
-        if (translators.has(call) && first && ts.isStringLiteralLike(first))
-          reference(at(), first.text)
+        if (first && ts.isStringLiteralLike(first)) {
+          if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+            dependency(at(), first.text)
+          }
+          else if (translators.has(call)) {
+            reference(at(), first.text)
+          }
+          else if (ts.isIdentifier(node.expression)) {
+            calls.push({
+              callee: node.expression,
+              offset: at(),
+              key: first.text,
+              reference,
+            })
+          }
+        }
         if (call.endsWith('.slice') && second && (collections.has(call.split('.')[0]) || /\.(?:findAll|query|list|select)\(/.test(call)))
           flag(at(), 'DATA001', '核实全量读取后切片，优先按权限在数据源分页', true)
       }
@@ -353,7 +435,10 @@ export function checkApp(root, base) {
     if (!all && !changed.some(p => p.startsWith(slash(`${relative(root, join(dir, 'src'))}/`))))
       continue
     const keys = checkResources(dir, report)
-    for (const file of files) checkSource(file, keys, report)
+    const trees = new Map()
+    const calls = []
+    for (const file of files) checkSource(file, keys, report, trees, calls)
+    checkMessageGetters(dir, trees, calls)
   }
   return results.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
 }

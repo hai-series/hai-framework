@@ -75,6 +75,74 @@ it('客户端不加载服务器代码，跨业务不能导入 repository，服�
   expect(rules().filter(c => c.startsWith('ARCH'))).toHaveLength(3)
 })
 
+it('契约的导入、转出和字面量懒加载遵守同一依赖方向', () => {
+  const file = 'packages/demo-contract/src/index.ts'
+  put(file, `import { run } from 'demo-serv'
+export * from 'demo-serv'
+export { store } from 'demo-shared/state'
+const load = () => import('demo-serv')
+const preview = () => import(\`demo-shared\`)
+type Internal = import('demo-serv').Internal
+export { run }
+export * from '@h-ai/api-contract'
+const plugin = () => import(name)`)
+  expect(checkApp(root).map(item => [item.code, item.line])).toEqual(
+    [1, 2, 3, 4, 5, 6].map(line => ['ARCH001', line]),
+  )
+})
+
+it('页面和服务不能通过字面量懒加载或转出绕过分层', () => {
+  put('src/lib/services/order.ts', 'export { default as Form } from "./Form.svelte"')
+  put('src/views/X.svelte', '<script>const load = () => import("#lib/server/orders.js")</script>')
+  put('src/views/Y.svelte', '<button onclick={() => import("#lib/server/orders.js")}></button>')
+  put('src/lib/server/modules/a/service.ts', 'export * from "../b/b-repository.js"')
+  expect(checkApp(root).filter(item => item.code === 'ARCH001').map(item => item.file)).toEqual([
+    'src/lib/server/modules/a/service.ts',
+    'src/lib/services/order.ts',
+    'src/views/X.svelte',
+    'src/views/Y.svelte',
+  ])
+})
+
+it('按本包 JSON 绑定的 getter 校验静态键，区分同名参数、动态键和其他字典', () => {
+  put('src/messages.ts', `import { core as hai } from '@h-ai/core'
+import zhCN from '../messages/zh-CN.json'
+import enUS from '../messages/en-US.json'
+import jaJP from '../messages/ja-JP.json'
+const message = hai.i18n.createMessageGetter({ 'zh-CN': zhCN, 'en-US': enUS, 'ja-JP': jaJP })
+const other = hai.i18n.createMessageGetter(externalMessages)
+message('save')
+message('missing')
+message(dynamicKey)
+other('external')
+function send(message) { message('custom') }`)
+  expect(checkApp(root)).toEqual([
+    expect.objectContaining({
+      line: 8,
+      level: 'ERROR',
+      code: 'I18N004',
+      message: expect.stringContaining('missing'),
+    }),
+  ])
+  resources({})
+  expect(checkApp(root).map(item => item.line)).toEqual([7, 8])
+})
+
+it('同包其他文件使用导出的 getter 别名时，按调用位置报告缺键', () => {
+  put('src/common/text.ts', `import { core } from '@h-ai/core'
+import zhCN from '../../messages/zh-CN.json'
+import enUS from '../../messages/en-US.json'
+import jaJP from '../../messages/ja-JP.json'
+const dictionaries = { 'zh-CN': zhCN, 'en-US': enUS, 'ja-JP': jaJP }
+export const translate = core.i18n.createMessageGetter(dictionaries)`)
+  put('src/service.ts', `import { translate as text } from './common/text.js'
+text('save')
+text('missing')`)
+  expect(checkApp(root)).toEqual([
+    expect.objectContaining({ file: 'src/service.ts', line: 3, code: 'I18N004' }),
+  ])
+})
+
 it('本地数组切片不误报，未分页查询再切片需复核', () => {
   put('src/server/orders.ts', 'const rows = await repo.findAll(); return rows.slice(offset,offset+pageSize)')
   expect(rules()).toContain('DATA001')

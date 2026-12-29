@@ -172,6 +172,29 @@ describe('应用规范实际运行', () => {
       await rm(file, { force: true })
     }
   })
+
+  it('fullstack 生成的检查脚本同时拦截契约反向转出和服务端缺键', async () => {
+    const cwd = path.join(tmpRoot, 'quality-fullstack')
+    const contract = path.join(cwd, 'packages/quality-fullstack-contract/src/reexport.ts')
+    const service = path.join(cwd, 'packages/quality-fullstack-serv/src/message.ts')
+    try {
+      await writeFile(contract, `export * from 'quality-fullstack-serv'\n`)
+      await writeFile(service, `import { core } from '@h-ai/core'
+import zhCN from '../messages/zh-CN.json'
+import enUS from '../messages/en-US.json'
+import jaJP from '../messages/ja-JP.json'
+const message = core.i18n.createMessageGetter({ 'zh-CN': zhCN, 'en-US': enUS, 'ja-JP': jaJP })
+export const title = message('missingProbe')\n`)
+      const result = spawnSync(process.execPath, ['scripts/check-app.mjs'], { cwd, encoding: 'utf8' })
+      expect(result.status, result.stderr).toBe(1)
+      expect(result.stdout).toContain('ERROR ARCH001 packages/quality-fullstack-contract/src/reexport.ts:1')
+      expect(result.stdout).toContain('ERROR I18N004 packages/quality-fullstack-serv/src/message.ts:6')
+    }
+    finally {
+      await rm(contract, { force: true })
+      await rm(service, { force: true })
+    }
+  })
 })
 
 describe('增量 Serv 路由', () => {
