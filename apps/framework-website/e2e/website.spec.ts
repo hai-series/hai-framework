@@ -39,15 +39,16 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   await expect(hero.getByRole('link', { name: '浏览文档' })).toHaveAttribute('href', /\/docs\/?$/)
   await expect(hero.getByRole('link', { name: '接入一个包' })).toHaveAttribute('href', '/docs/getting-started/package/')
   const paths = page.getByRole('navigation', { name: '文档章节' }).getByRole('link')
-  await expect(paths).toHaveCount(6)
   const chapters = [
     'overview',
     'getting-started/tutorial',
+    'design',
     'development',
     'reference',
     'operations',
     'governance',
   ]
+  await expect(paths).toHaveCount(chapters.length)
   for (const [index, chapter] of chapters.entries()) {
     const href = `/docs/${chapter}/`
     await expect(paths.nth(index)).toHaveAttribute('href', href)
