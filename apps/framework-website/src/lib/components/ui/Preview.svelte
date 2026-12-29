@@ -1,7 +1,7 @@
 <script lang='ts'>
   import type { AiMindMapChangePayload, AiTableEditorChangePayload, ArtifactSummary, FilterControlContext, GuideProgress } from '@h-ai/ui'
   import type { CodeWorkspaceActionContext, CodeWorkspaceInspectorContext } from '@h-ai/ui/components/scenes/code/index'
-  import type { Component } from 'svelte'
+  import type { Component, Snippet } from 'svelte'
   import type { UiField } from '../../ui-catalog.js'
   import type { Values } from './examples.js'
   import type { DemoMode } from './scenarios.js'
@@ -19,6 +19,7 @@
   import CredentialProgressExample from './CredentialProgressExample.svelte'
   import CredentialTableExample from './CredentialTableExample.svelte'
   import { createMemberList } from './crud-example.js'
+  import NavigationExample from './NavigationExample.svelte'
 
   import { fileLimits, guideOptions, memberLabels, sampleDocuments, taskLabels, usesHostAction } from './scenarios.js'
 
@@ -333,6 +334,8 @@
       Object.assign(props, { children: drawerContent, footer: drawerFooter })
     if (mode === 'customFilter' && name !== 'CrudPage')
       props.filterControl = customFilter
+    if (name === 'WorkspaceSidebar')
+      props.header = sidebarTitle
     if (name === 'PageLayout')
       Object.assign(props, { header: first, footer: last })
     if (name === 'MasterDetail')
@@ -420,8 +423,14 @@
 {#snippet last()}<div class='border-t border-base-300 p-4 text-sm'>© hai / studio</div>{/snippet}
 {#snippet trigger()}<span class='btn btn-sm'>{m.ui_open()}</span>{/snippet}
 {#snippet list()}<div class='p-4'><Button onclick={() => update('active', true)}>{m.ui_design()}</Button></div>{/snippet}
+{#snippet sidebarTitle()}{m.ui_title()}{/snippet}
 {#snippet block()}
-  {#if name === 'IconButton'}
+  {#if name === 'WorkspaceSidebar'}
+    <nav aria-label={m.site_navigation()} class='space-y-1 p-3'>
+      <a href='#api' aria-current='page'>{content}</a>
+      <a href='#api'>{m.ui_settings()}</a>
+    </nav>
+  {:else if name === 'IconButton'}
     <span class='icon-[tabler--settings] size-5' title={content}></span>
   {:else if name === 'FormLayout' || name === 'Form'}
     <FormField label={m.ui_name()}><Input disabled={Boolean(values.disabled)} placeholder={content} /></FormField>
@@ -497,6 +506,13 @@
   {/if}
 {/snippet}
 
+{#snippet memberCard(item: Record<string, unknown>, actions: Snippet, openDetail: (() => void) | undefined)}
+  <article class='rounded-box border border-base-content/15 p-4'>
+    <button type='button' onclick={openDetail} class='font-semibold'>{String(item.name)}</button>
+    <p>{String(item.status)}</p>
+    <div class='flex justify-end'>{@render actions()}</div>
+  </article>
+{/snippet}
 {#snippet memberCell(item: Record<string, unknown>, key: string)}
   {#if key === 'status'}
     <Badge size='sm' variant={item.status === statuses[0]
@@ -516,6 +532,7 @@
   'SettingsLayout',
   'FormLayout',
   'WorkspaceLayout',
+  'WorkspaceNavigation',
   'MasterDetail',
   'AuthShell',
   'DataTable',
@@ -555,10 +572,13 @@
     {#await import('@h-ai/ui/components/scenes/guide/index') then module}
       <module.GuideHost guide={helpGuide} />
     {/await}
+  {:else if name === 'WorkspaceNavigation'}
+    <NavigationExample {values} {report} />
   {:else if name === 'SplitPane'}
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
   {:else if name === 'CrudPage' && members}
     <Demo {...properties} crud={members.crud} data={members.controller.data} nav={members.controller.nav}
+          card={values.responsiveCards ? memberCard : undefined}
           tableCell={memberCell} filterControl={mode === 'customFilter'
             ? customFilter
             : undefined}

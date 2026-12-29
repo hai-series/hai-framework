@@ -5,7 +5,7 @@ import artifactSource from './artifact-example.ts?raw'
 import { demoConfig } from './auth-demo.js'
 import projectSource from './code-project.ts?raw'
 import memberSource from './crud-example.ts?raw'
-import { fileLimits, guideOptions, memberLabels, sampleDocuments, taskLabels, usesHostAction } from './scenarios.js'
+import { fileLimits, guideOptions, memberLabels, navigationSample, sampleDocuments, taskLabels, usesHostAction } from './scenarios.js'
 import taskSource from './table-example.svelte.ts?raw'
 import reportSource from './table-report.ts?raw'
 
@@ -233,6 +233,13 @@ export function exampleValues(name: string): Values {
     PageLayout: { class: 'min-h-64 flex flex-col' },
     PageHeader: { title, description },
     WorkspaceLayout: { title },
+    WorkspaceNavigation: navigationSample(2),
+    WorkspaceSidebar: { class: 'h-56 w-56 rounded-box border border-base-content/10' },
+    WorkspaceLink: {
+      href: '#api',
+      label: m.ui_team(),
+      description: m.ui_team_text(),
+    },
     SettingsLayout: {
       sections: items,
       active: '0',
@@ -693,6 +700,8 @@ export function exampleValues(name: string): Values {
 export function editable(fields: UiField[], values: Values, name?: string) {
   const controls: UiField[] = []
   for (const field of fields) {
+    if (name === 'WorkspaceNavigation' && ['items', 'current'].includes(field.name))
+      continue
     if (['snippet', 'event'].includes(field.kind)
       || /Url|Href|Host|Ref|StorageKey|PreferencesKey|^preferencesKey|^src|^href|^class|^allowUnsafe|^allowHtml|^remoteImages|^autocomplete$|^id$|^target$|^captureKey$/.test(field.name)
       || (field.name === 'form' && typeof values.form !== 'object')) {
@@ -851,6 +860,21 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     ? '@h-ai/ui/acp'
     : '@h-ai/ui'
   const literal = (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c')
+  if (name === 'WorkspaceNavigation') {
+    return `<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+  const items = ${literal(values.items)}
+  let current = $state(${literal(values.current)})
+</script>
+
+<WorkspaceNavigation {items} {current} label={${literal(values.label)}} mode={${literal(values.mode)}} onselect={href => current = href}>
+  {#snippet children(navigation)}
+    <WorkspaceLayout {navigation} title={${literal(values.label)}}>
+      {current}
+    </WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>`
+  }
   if (messageCalls[name]) {
     const method = mode === 'confirm'
       ? 'messageBox.confirm'
@@ -947,6 +971,15 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       <span class={key === 'name' ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap text-base-content/80'}>{String(item[key] ?? '')}</span>
     {/if}
   {/snippet}`)
+    if (values.responsiveCards) {
+      snippets.push(`  {#snippet card(item, actions, openDetail)}
+    <article class="rounded-box border border-base-content/15 p-4">
+      <button type="button" onclick={openDetail} class="font-semibold">{String(item.name)}</button>
+      <p>{String(item.status)}</p>
+      <div class="flex justify-end">{@render actions()}</div>
+    </article>
+  {/snippet}`)
+    }
     handled.add('filterControl')
     handled.add('tableCell')
     handled.add('crud')
@@ -1200,6 +1233,13 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
       script.push('  import { Button } from \'@h-ai/ui\'')
       snippets.push(`  <Input placeholder={${literal(m.ui_name())}} /><Button variant="primary">{${literal(content)}}</Button>`)
     }
+  }
+  else if (name === 'WorkspaceSidebar') {
+    snippets.push(`  {#snippet header()}{${literal(m.ui_title())}}{/snippet}
+  <nav aria-label={${literal(m.site_navigation())}} class="space-y-1 p-3">
+    <a href="#api" aria-current="page">{${literal(content)}}</a>
+    <a href="#api">{${literal(m.ui_settings())}}</a>
+  </nav>`)
   }
   else if (name === 'IconButton') {
     snippets.push(`  <span class="icon-[tabler--settings] size-5" title={${literal(content)}}></span>`)

@@ -55,6 +55,49 @@ export function taskLabels() {
   ]
 }
 
+export function navigationProjects() {
+  return [
+    m.ui_nav_studio(),
+    m.ui_nav_insights(),
+    m.ui_nav_mobile(),
+    m.ui_nav_store(),
+    m.ui_nav_catalog(),
+    m.ui_nav_orders(),
+    m.ui_nav_stock(),
+    m.ui_nav_support(),
+    m.ui_nav_api(),
+    m.ui_nav_account(),
+    m.ui_nav_audit(),
+    m.ui_nav_alerts(),
+    m.ui_nav_handbook(),
+    m.ui_nav_migration(),
+    m.ui_nav_training(),
+    m.ui_nav_review(),
+  ].map((label, index) => ({ label, href: `#project-${index + 1}` }))
+}
+
+export function navigationSample(count: number, mode = 'auto') {
+  const pages = navigationProjects().slice(0, count)
+  const categories = [
+    m.ui_nav_product(),
+    m.ui_nav_operations(),
+    m.ui_nav_platform(),
+    m.ui_nav_delivery(),
+  ]
+  const items = count === 16
+    ? categories.map((label, index) => ({
+        label,
+        children: pages.slice(index * 4, index * 4 + 4),
+      }))
+    : pages
+  return {
+    label: m.ui_nav_projects(),
+    mode,
+    current: pages[0].href,
+    items,
+  }
+}
+
 export function sampleDocuments() {
   return { 1: `# ${m.ui_title()}\n\n${m.ui_design_text()}`, 2: `# ${m.ui_team()}\n\n${m.ui_team_text()}` }
 }
@@ -960,6 +1003,20 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
             ]
           : [
               preset(m.ui_crud_full(), { title: false, description: '' }, undefined, 'timestamps'),
+              preset(m.ui_crud_cards(), {
+                responsiveCards: true,
+                quickFilter: {
+                  key: 'status',
+                  label: m.ui_status(),
+                  options: [
+                    {
+                      label: m.ui_show_all(),
+                      value: '',
+                    },
+                    ...memberLabels().statuses.map(value => ({ label: value, value })),
+                  ],
+                },
+              }),
               preset(m.ui_crud_modal(), {
                 form: {
                   variant: 'modal',
@@ -1679,6 +1736,34 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
           },
         }),
         preset(label('loading'), { loading: true, editable: true, alwaysEditable: true }),
+      ]
+    case 'WorkspaceNavigation':
+      return [
+        preset(m.ui_nav_few(), navigationSample(3)),
+        preset(m.ui_nav_one(), navigationSample(1)),
+        preset(m.ui_nav_many(), navigationSample(8)),
+        preset(m.ui_nav_nested(), navigationSample(16)),
+        preset(m.ui_nav_row(), navigationSample(8, 'horizontal')),
+        preset(m.ui_nav_column(), navigationSample(3, 'vertical')),
+        preset(m.ui_nav_tree(), navigationSample(16, 'tree')),
+      ]
+    case 'WorkspaceSidebar':
+      return [
+        preset(m.ui_team(), {}, m.ui_team()),
+        preset(m.ui_inbox(), {}, m.ui_inbox()),
+      ]
+    case 'WorkspaceLink':
+      return [
+        preset(m.ui_design(), {
+          label: m.ui_design(),
+          description: m.ui_design_text(),
+          layout: 'tile',
+        }),
+        preset(m.ui_inbox(), {
+          label: m.ui_inbox(),
+          description: '',
+          layout: 'row',
+        }),
       ]
     case 'WorkspaceLayout':
     case 'AppBar':
