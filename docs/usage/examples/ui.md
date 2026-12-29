@@ -1486,7 +1486,7 @@
 
 ### 主题、语言和工作区布局
 
-[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout)
+[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout) · [WorkspaceSidebar](#component-workspacesidebar) · [WorkspaceLink](#component-workspacelink)
 
 <a id="component-languageswitch"></a>
 
@@ -1620,6 +1620,63 @@
   <p>Review stock totals by warehouse.</p>
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
+```
+
+<a id="component-workspacesidebar"></a>
+
+#### WorkspaceNavigation
+
+按可用空间切换二级导航。选 3、8、16 项体验顶栏、侧栏和分组搜索。勾选任务后缩窄窗口，从抽屉切换项目，再回来检查进度。
+
+![WorkspaceNavigation · 分组搜索](../images/ui-component-workspacenavigation.png)
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: '订单', href: '/orders' },
+    { label: '退货', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="交易" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="订单" {navigation}>订单</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
+
+#### WorkspaceSidebar
+
+把一级菜单放进 `WorkspaceSidebar`。品牌与底部操作固定，较长的菜单独立滚动。用 `aria-current="page"` 标记当前页面，分组可用 `aria-current="true"`。
+
+![WorkspaceSidebar 示例截图](../images/ui-component-workspacesidebar.png)
+
+```svelte
+<div class="h-64 w-56">
+  <WorkspaceSidebar>
+    {#snippet header()}工作区{/snippet}
+    <nav aria-label="工作区" class="space-y-1 p-3">
+      <a href="/orders" aria-current="page">订单</a>
+      <a href="/inventory">库存</a>
+    </nav>
+  </WorkspaceSidebar>
+</div>
+```
+
+<a id="component-workspacelink"></a>
+
+#### WorkspaceLink
+
+用 `WorkspaceLink` 把用户带到已有页面。传入由应用解析的 `href`、本地化 `label` 和可选的 `description`、`icon`。宽屏用 `layout="tile"` 将图标放在文字上方，窄屏自动横排。
+
+![WorkspaceLink 示例截图](../images/ui-component-workspacelink.png)
+
+```svelte
+<WorkspaceLink href="/orders" label="订单" description="查阅客户订单" layout="tile">
+  {#snippet icon()}<span class="icon-[tabler--receipt] size-6"></span>{/snippet}
+</WorkspaceLink>
 ```
 
 <a id="components-auth"></a>
@@ -1970,6 +2027,10 @@
 <a id="component-crudpage"></a>
 
 #### CrudPage
+
+选择「快捷筛选与名片」可试用 `quickFilter` 和 `responsiveCards`。切换状态后检查已提交的查询条件。选择名片或表格，打开同一条记录的详情、编辑和删除确认。
+
+![CrudPage 快捷筛选与名片](../images/ui-crud-responsive.png)
 
 展开筛选可同时选择多个状态，也可切换到自定义筛选。查询、重置和筛选开关靠右排列。切换到「时间列与操作提示」，用 Tab 聚焦首行的编辑按钮。
 

@@ -34,6 +34,10 @@ pnpm add @h-ai/ui
 
 [CrudPage](../../docs/usage/function/ui.ja.md#crud-filters) で見出しや操作を選択できます。`filterControl` で個別の入力、`errorDisplay="inline"` で項目ごとのエラー、`Drawer.footer` で固定ボタンを設定できます。[GuideHost](../../docs/usage/function/ui.ja.md#guide) はアカウントごとの進捗同期に対応します。
 
+[設計ガイド](../../docs/usage/design/README.ja.md) · [レイアウト例](../../docs/usage/design/layouts.ja.md) · [操作例](../../docs/usage/design/interactions.ja.md)
+
+[ワークスペースのナビゲーション](../../docs/usage/function/ui.ja.md#workspace-navigation) には `WorkspaceSidebar`、`WorkspaceNavigation` と `WorkspaceLink` を使用します。[レスポンシブな一覧](../../docs/usage/function/ui.ja.md#responsive-records) では `quickFilter`、`responsiveCards`、`card` で絞り込み、詳細、削除確認を共用できます。
+
 [入力規則と日時列](../../docs/usage/function/ui.ja.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.ja.md#component-crudeditpanel)
 
 [プロトタイプの編集とプレビュー](../../docs/usage/function/ui.ja.md#prototype)では `ui.validatePrototype` で検証し、`ui.patchPrototype` で ID ごとに変更し、`PrototypePreview` で読み取り専用表示します。

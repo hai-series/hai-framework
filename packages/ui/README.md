@@ -34,6 +34,10 @@ pnpm add @h-ai/ui
 
 用 [CrudPage](../../docs/usage/function/ui.md#crud-filters) 控制标题、说明和操作。用 `filterControl` 定制单个筛选项，`errorDisplay="inline"` 把校验提示放在字段旁，`Drawer.footer` 固定保存按钮。[GuideHost](../../docs/usage/function/ui.md#guide) 可按账号加载和回写导览进度。
 
+[设计规范](../../docs/usage/design/README.md) · [布局实例](../../docs/usage/design/layouts.md) · [交互实例](../../docs/usage/design/interactions.md)
+
+从 [工作区导航](../../docs/usage/function/ui.md#workspace-navigation) 接入 `WorkspaceSidebar`、`WorkspaceNavigation` 和 `WorkspaceLink`。在 [响应式列表](../../docs/usage/function/ui.md#responsive-records) 中用 `quickFilter`、`responsiveCards` 和 `card` 复用筛选、详情与删除确认。
+
 [字段规则与时间列](../../docs/usage/function/ui.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.md#component-crudeditpanel)
 
 [原型编辑与预览](../../docs/usage/function/ui.md#prototype)用 `ui.validatePrototype` 校验、`ui.patchPrototype` 按 ID 修改，再用 `PrototypePreview` 显示只读页面。

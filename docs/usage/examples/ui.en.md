@@ -1486,7 +1486,7 @@ Swipe an order row left on a touch device to reveal actions on the right. Tappin
 
 ### Themes, locales and workspace layouts
 
-[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout)
+[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout) · [WorkspaceSidebar](#component-workspacesidebar) · [WorkspaceLink](#component-workspacelink)
 
 <a id="component-languageswitch"></a>
 
@@ -1620,6 +1620,63 @@ Use this layout in a container with a bounded height to keep the title and actio
   <p>Review stock totals by warehouse.</p>
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
+```
+
+<a id="component-workspacesidebar"></a>
+
+#### WorkspaceNavigation
+
+Try 3, 8 and 16 pages to compare a top row, a side panel and searchable groups. Check a task, narrow the window, switch projects in the drawer and return to check your progress.
+
+![WorkspaceNavigation · Grouped search](../images/ui-component-workspacenavigation.en.png)
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: 'Orders', href: '/orders' },
+    { label: 'Returns', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="Sales" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="Orders" {navigation}>Orders</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
+
+#### WorkspaceSidebar
+
+Put the primary menu in `WorkspaceSidebar`. The brand and footer stay visible while a long menu scrolls. Use `aria-current="page"` for the current page or `aria-current="true"` for its group.
+
+![WorkspaceSidebar Preview](../images/ui-component-workspacesidebar.en.png)
+
+```svelte
+<div class="h-64 w-56">
+  <WorkspaceSidebar>
+    {#snippet header()}Workspace{/snippet}
+    <nav aria-label="Workspace" class="space-y-1 p-3">
+      <a href="/orders" aria-current="page">Orders</a>
+      <a href="/inventory">Inventory</a>
+    </nav>
+  </WorkspaceSidebar>
+</div>
+```
+
+<a id="component-workspacelink"></a>
+
+#### WorkspaceLink
+
+Use `WorkspaceLink` to open an existing page. Supply a resolved `href`, a localized `label` and optional `description` and `icon`. Set `layout="tile"` to place the icon above the label on wide screens. Narrow screens use a row.
+
+![WorkspaceLink Preview](../images/ui-component-workspacelink.en.png)
+
+```svelte
+<WorkspaceLink href="/orders" label="Orders" description="Review customer orders" layout="tile">
+  {#snippet icon()}<span class="icon-[tabler--receipt] size-6"></span>{/snippet}
+</WorkspaceLink>
 ```
 
 <a id="components-auth"></a>
@@ -1970,6 +2027,10 @@ Collect a search term and draft filters, then let the app’s `runQuery` read th
 <a id="component-crudpage"></a>
 
 #### CrudPage
+
+Choose “Quick filters and cards” to try `quickFilter` and `responsiveCards`. Check the applied query after changing status. Open details, edit and cancel deletion of the same record in both views.
+
+![CrudPage Quick filters and cards](../images/ui-crud-responsive.en.png)
 
 Expand filters to select multiple statuses or try a custom filter. Search, reset and filter controls stay on the right. Choose “Timestamps and tooltips” and press Tab to focus the first edit button.
 

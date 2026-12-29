@@ -1486,7 +1486,7 @@ Customer を2回クリックして降順にします。見出し右端の「列�
 
 ### テーマ・言語・ワークスペース
 
-[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout)
+[LanguageSwitch](#component-languageswitch) · [SettingsLayout](#component-settingslayout) · [SettingsModal](#component-settingsmodal) · [ThemeColorPicker](#component-themecolorpicker) · [ThemeSelector](#component-themeselector) · [ThemeToggle](#component-themetoggle) · [WorkspaceLayout](#component-workspacelayout) · [WorkspaceSidebar](#component-workspacesidebar) · [WorkspaceLink](#component-workspacelink)
 
 <a id="component-languageswitch"></a>
 
@@ -1620,6 +1620,63 @@ header、children、footer を個別に置き換え、mobile でアプリ用の�
   <p>Review stock totals by warehouse.</p>
   {#snippet footer()}Last updated today{/snippet}
 </WorkspaceLayout>
+```
+
+<a id="component-workspacesidebar"></a>
+
+#### WorkspaceNavigation
+
+3 件、8 件、16 件を切り替え、上部のリンク、サイドバー、グループ検索を試せます。タスクを選び、画面を狭くしてドロワーで別のプロジェクトに移動し、戻って進捗を確認します。
+
+![WorkspaceNavigation · グループ検索](../images/ui-component-workspacenavigation.ja.png)
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: '注文', href: '/orders' },
+    { label: '返品', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="取引" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="注文" {navigation}>注文</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
+
+#### WorkspaceSidebar
+
+`WorkspaceSidebar` にメインメニューを配置します。メニューをスクロールしてもブランドと下部の操作は表示されます。現在のページには `aria-current="page"`、所属グループには `aria-current="true"` を指定します。
+
+![WorkspaceSidebar プレビュー](../images/ui-component-workspacesidebar.ja.png)
+
+```svelte
+<div class="h-64 w-56">
+  <WorkspaceSidebar>
+    {#snippet header()}ワークスペース{/snippet}
+    <nav aria-label="ワークスペース" class="space-y-1 p-3">
+      <a href="/orders" aria-current="page">注文</a>
+      <a href="/inventory">在庫</a>
+    </nav>
+  </WorkspaceSidebar>
+</div>
+```
+
+<a id="component-workspacelink"></a>
+
+#### WorkspaceLink
+
+`WorkspaceLink` にアプリで解決した `href`、翻訳済みの `label`、必要に応じて `description` と `icon` を指定します。`layout="tile"` では広い画面でアイコンを上に、狭い画面で横に表示します。
+
+![WorkspaceLink プレビュー](../images/ui-component-workspacelink.ja.png)
+
+```svelte
+<WorkspaceLink href="/orders" label="注文" description="顧客からの注文を確認" layout="tile">
+  {#snippet icon()}<span class="icon-[tabler--receipt] size-6"></span>{/snippet}
+</WorkspaceLink>
 ```
 
 <a id="components-auth"></a>
@@ -1970,6 +2027,10 @@ IAM の公開エンドポイントから取得した `publicConfig` と、Kit �
 <a id="component-crudpage"></a>
 
 #### CrudPage
+
+「クイック絞り込みとカード」で `quickFilter` と `responsiveCards` を試せます。状態を変えて適用中の検索条件を確認し、表とカードの両方で同じレコードの詳細、編集、削除の確認を開きます。
+
+![CrudPage クイック絞り込みとカード](../images/ui-crud-responsive.ja.png)
 
 絞り込みを開いて複数の状態を選ぶか、独自の入力例を試せます。検索、リセット、絞り込みの切り替えは右側に並びます。「日時と操作のヒント」で Tab を押し、先頭行の編集ボタンに移動します。
 

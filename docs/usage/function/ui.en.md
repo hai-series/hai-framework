@@ -132,6 +132,7 @@ export default {
 
 `theme.css` includes `design-tokens.css`. Add `mobile.css` for mobile apps. Point `@source` at the installed `@h-ai/ui/dist`.
 
+- On touchscreens, tap the label to change a `Checkbox`, `Radio` or `Switch`. The default touch target is at least 44 × 44 CSS pixels. When customizing these controls, enlarge the associated `label` to preserve the shape of the control.
 - Buttons and inputs use `--radius-field`. Card uses `--hai-radius-lg`, `--hai-font-size-md` and `--hai-shadow-sm`. Set bordered to add a border or `shadow={false}` to remove the shadow. Modal uses the container radius unless you pass radius.
 - ActionSheet and InfiniteScroll use the current UI locale by default. Explicit labels take precedence. Tab stays inside the sheet. Escape closes it and restores focus. SwipeCell actions can be opened with the keyboard and close on focus departure. Use Load more when the list fits in the viewport and Retry after a failed request.
 - CrudPage sorts and pages using submitted filters and preserves the draft search. Clear filters to recover from an empty search. After synchronous `nav.navigate`, the component calls refresh. A host returning a Promise handles loading or cancellation.
@@ -660,7 +661,42 @@ Arrange headings, actions and content in a workspace while retaining query field
 
 #### Interface list
 
-[SettingsModal](https://framework.hai-infra.com/ui/en/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/en/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/en/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/en/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/en/table-toolbar/)
+[SettingsModal](https://framework.hai-infra.com/ui/en/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/en/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/en/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/en/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/en/table-toolbar/) · [WorkspaceSidebar](https://framework.hai-infra.com/ui/en/workspace-sidebar/) · [WorkspaceLink](https://framework.hai-infra.com/ui/en/workspace-link/) · [WorkspaceNavigation](https://framework.hai-infra.com/ui/en/workspace-navigation/)
+
+<a id="workspace-navigation"></a>
+
+#### Add workspace navigation to a business app
+
+Use `header`, `children` and `footer` in `WorkspaceSidebar` for the brand, links and fixed actions. Place links directly inside `nav`. Set `aria-current="page"` on the current page or `aria-current="true"` on its group. The app controls width and collapse with `SplitPane`. Reuse the menu in a `Drawer` on narrow screens.
+
+Wrap the content in `WorkspaceNavigation` and pass the argument of `children(navigation)` to `WorkspaceLayout`. Filter by permission and resolve URLs in the application. The primary link opens the first authorized page. Existing custom headers may still use `WorkspaceLayout.navigation` directly. `WorkspaceLink` accepts `href`, `label`, optional `description`, `icon` and `layout="tile"`.
+
+| Input | Usage |
+| --- | --- |
+| `items: readonly WorkspaceNavigationItem[]` | Pages use `{ label, href }`. Groups use `{ label, children }`. URLs must be unique, as must sibling group labels. Empty groups disappear. |
+| `label: string`, `current?: string` | Section name and exact active href, including any relevant query or fragment. No match leaves all links unmarked. |
+| `mode?` | `auto` uses visible pages, nesting and measured space. `horizontal` includes group paths, `vertical` lists pages, `tree` adds disclosure and search. [Choose a layout](../design/README.en.md#navigation) |
+| `children?`, `footer?` | With content, the side pane can collapse and resize. A drawer replaces it below 640 CSS px of container width. Without content only the menu appears. Use `vertical` or `tree` inside an existing mobile drawer. `footer` sits below the side menu. |
+| `onselect?: (href: string) => void` | Close an external drawer on selection. The anchor still handles navigation. `class` styles the wrapper, `data-*` goes to the navigation and page attributes go to links. |
+
+This example shows the orders page. In an app, derive `current` from the route and localize the labels.
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: 'Orders', href: '/orders' },
+    { label: 'Returns', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="Sales" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="Orders" {navigation}>Orders</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
 
 #### Scenario: Combine filters and records in a workspace
 
@@ -1409,6 +1445,49 @@ Resource definitions connect list, create, update and delete callbacks; controll
 | `ui.mapPaginated(result, map)` | Map page items while retaining pagination metadata | `result` is the original page. `map` receives each item and its index and transforms only `items`. | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | Connect CRUD state to browser navigation | No arguments. | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="responsive-records"></a>
+
+#### Reuse quick filters and card actions
+
+Pass `quickFilter` alongside the existing `crud`, `data`, `nav` and `permissions`. Set `key` to an applied field in `data.filters` and `label` to an accessible group name. Give each option in `options` a unique string `value` and a localized `label`. An empty string clears the field. Changing it keeps the submitted search, other filters, sorting and page size, then returns to page one. The host validates input and returns the applied filters and total.
+
+Supplying just `card(item)` always renders cards. With `responsiveCards`, the browser defaults to cards below 48rem and offers a manual switch. The choice lasts for this component instance. When `selection` is enabled, responsive mode keeps the table and batch actions. Column order and hidden columns apply to the table only.
+
+In `card(item, actions, openDetail)`, render `{@render actions()}` to reuse row actions, permissions, editing and delete confirmation. The component supplies `openDetail` when `rowClickDetail` or `detailColumns` enables details. The parent passes data and navigation to the following component.
+
+```svelte
+<script lang="ts">
+  import type { ComponentProps } from 'svelte'
+  import { CrudPage } from '@h-ai/ui'
+
+  const { crud, data, nav, permissions }: Pick<
+    ComponentProps<typeof CrudPage>, 'crud' | 'data' | 'nav' | 'permissions'
+  > = $props()
+  const quickFilter = {
+    key: 'status',
+    label: 'Status',
+    options: [
+      { value: '', label: 'All' },
+      { value: 'pending', label: 'Pending' },
+    ],
+  }
+</script>
+
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
+  {#snippet card(item, actions, openDetail)}
+    <article class="rounded-box border border-base-content/15 p-4">
+      {#if openDetail}
+        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+      {:else}
+        <h3>{String(item.name)}</h3>
+      {/if}
+      <p>{String(item.status)}</p>
+      <div class="flex justify-end">{@render actions()}</div>
+    </article>
+  {/snippet}
+</CrudPage>
+```
+
 <a id="crud-filters"></a>
 
 #### Custom filters and page actions
@@ -1702,6 +1781,10 @@ Apply a trusted default before first paint, then let theme controls read and upd
 
 #### Scenario: Read preferences and change theme
 
+With `@h-ai/ui/styles/theme.css` loaded, `light` pairs cool white with indigo and `dark` pairs navy with pale indigo. `ThemeSelector` draws two-color swatches from `THEMES`. Call `ui.getThemeInfo(id)` and check that it found a theme before reading `bgColor` and `primaryColor`. They match the built-in `--color-base-100` and `--color-primary` values. Local CSS overrides leave the swatches unchanged.
+
+Focus `ThemeSelector` or `LanguageSwitch` and press ↑ or ↓ to open the list at the current option. Press either arrow again to cycle through the options. Home and End jump to the first and last options. Press Enter or Space to select, or Esc to close and return focus to the trigger.
+
 The shared `@h-ai/ui/styles/theme.css` includes `liquid-glass`, a light theme with translucent surfaces. Dialogs and drawers soften the layer beneath them, and menus soften the area they cover. Foreground content stays sharp, with refraction at the edges. Highlights follow the mouse over controls and stay still with reduced motion enabled. Choose “Liquid glass” in the theme selector to keep using it after a reload. CLI projects with a UI offer Liquid glass by default. If a Fullstack project explicitly sets `fullstack.theme.themes`, include `liquid-glass` in that list to make it selectable. Pass `themeIds` to `ThemeSelector` to limit the built-in choices. Omit the prop to show every built-in theme.
 
 ```ts
@@ -1913,7 +1996,7 @@ Apply the initial theme before rendering. Create locale state per request for SS
 
 ## Design and interaction checks
 
-Test Tab, arrow keys, Home and End, including disabled tabs. Confirm sorting, loading state and keyboard access for table rows. Check that pagination follows external changes and that long alerts wrap. Use the [design guide](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md) and [components](#component-catalog).
+Choose a pattern in the [design guidelines](../design/README.en.md), try [layout examples](../design/layouts.en.md) and verify [interaction examples](../design/interactions.en.md). Generated applications carry the same rules in the [design skill](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md). Check keyboard access to tabs and table rows, external page changes and long alerts in the [component catalog](#component-catalog).
 
 <a id="errors"></a>
 

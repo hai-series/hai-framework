@@ -148,6 +148,7 @@ export default {
 
 `theme.css` 已引入 `design-tokens.css`。移动端追加 `mobile.css`。用 `@source` 扫描实际安装的 `@h-ai/ui/dist`。
 
+- 触屏上可点按 `Checkbox`、`Radio` 和 `Switch` 的文字切换状态。默认触控区至少为 44 × 44 CSS 像素。自定义样式时用关联的 `label` 扩大触控区，让勾选框、单选框和开关保持原有比例。
 - 按钮和输入框使用 `--radius-field`。Card 默认取 `--hai-radius-lg`、`--hai-font-size-md` 和 `--hai-shadow-sm`，传入 bordered 添加边框，`shadow={false}` 关闭阴影。Modal 默认取容器圆角，单个弹窗可传 radius。
 - ActionSheet 和 InfiniteScroll 的内置文案跟随 UI 语言，传入文案优先。操作面板支持 Tab 循环、Escape 关闭和焦点归还。SwipeCell 可用键盘展开操作，离开时收起。列表未铺满时可点击“加载更多”，加载失败后可重试。
 - CrudPage 排序和翻页沿用已提交的条件，保留未提交的搜索词。无匹配时可清除筛选。同步 `nav.navigate` 只更新参数，由组件调用 refresh 取数。返回 Promise 的宿主负责加载数据或取消跳转。
@@ -701,7 +702,42 @@ ACP 控件和反馈组件也支持直接传入 `data-*`。`AcpStopButton` 将这
 
 #### 接口清单
 
-[SettingsModal](https://framework.hai-infra.com/ui/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/table-toolbar/)
+[SettingsModal](https://framework.hai-infra.com/ui/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/table-toolbar/) · [WorkspaceSidebar](https://framework.hai-infra.com/ui/workspace-sidebar/) · [WorkspaceLink](https://framework.hai-infra.com/ui/workspace-link/) · [WorkspaceNavigation](https://framework.hai-infra.com/ui/workspace-navigation/)
+
+<a id="workspace-navigation"></a>
+
+#### 在业务应用中接入工作区导航
+
+`WorkspaceSidebar` 用 `header`、`children` 和 `footer` 放置品牌、导航与底部操作。导航使用 `nav > a`，链接用 `aria-current="page"` 标出当前页，用 `aria-current="true"` 标出当前分组。折叠与宽度由应用和 `SplitPane` 管理，窄屏可在 `Drawer` 里复用相同菜单。
+
+工作区有二级页面时，用 `WorkspaceNavigation` 包住内容，把 `children(navigation)` 的参数原样传给 `WorkspaceLayout`。组件不会请求数据、推断权限或改写路由。应用先过滤权限、生成地址，再让一级菜单指向首个可访问页面。仅需自定义顶栏时可以继续直接传 `WorkspaceLayout.navigation`。首页的 `WorkspaceLink` 接收 `href`、`label`、可选的 `description`、`icon` 和 `layout="tile"`。
+
+| 输入 | 用法 |
+| --- | --- |
+| `items: readonly WorkspaceNavigationItem[]` | 页面为 `{ label, href }`，分组为 `{ label, children }`。链接地址唯一，同级分组名称唯一，空组自动移除。 |
+| `label: string`、`current?: string` | 分区名与当前地址。使用与 `href` 一致的完整路径，包括用于定位的查询参数或锚点。未匹配时不标记当前页。 |
+| `mode?` | `auto` 默认按授权结果、结构和实测空间决定。`horizontal` 横排并保留分组路径，`vertical` 纵排，`tree` 提供折叠和搜索。[布局选择](../design/README.md#navigation) |
+| `children?`、`footer?` | 传入工作区时侧栏可收起、调宽。容器不足 640 CSS px 使用抽屉。省略 `children` 时仅渲染菜单，适合在已有移动抽屉中用 `vertical` 或 `tree`，此时不再创建抽屉。`footer` 放在侧栏底部。 |
+| `onselect?: (href: string) => void` | 供宿主关闭抽屉，原生链接继续导航。`class` 作用于外层，`data-*` 透传给导航，页面项的 `data-*` 透传给链接。 |
+
+下例对应订单页。业务项目把 `current` 绑定到实际路由，并提供本地化标签。
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: '订单', href: '/orders' },
+    { label: '退货', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="交易" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="订单" {navigation}>订单</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
 
 #### 场景：紧凑工作区与可收起筛选
 
@@ -1626,6 +1662,49 @@ const acceptedSubmission: ToolRun = {
 | `ui.mapPaginated(result, map)` | 映射分页条目 | `result` 是原始分页结果；`map` 接收每条数据和下标，仅转换 `items`。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | 接入普通浏览器导航 | 无参数。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="responsive-records"></a>
+
+#### 复用快捷筛选与名片操作
+
+在宿主已有的 `crud`、`data`、`nav` 和 `permissions` 上配置 `quickFilter`。`key` 对应 `data.filters` 中的单个已提交字段，`label` 为按钮组名称。`options` 使用唯一字符串 `value` 和本地化 `label`，空字符串移除该字段。点击后保留上次提交的搜索、其他筛选、排序及每页条数，返回第一页。宿主需校验参数，并在结果中回填已应用的条件和总数。
+
+只传 `card(item)` 时始终显示卡片。再传 `responsiveCards`，浏览器在视口小于 48rem 时默认显示卡片，并提供切换按钮。选择仅在当前组件内生效。启用 `selection` 时自适应视图保留表格和批量操作。卡片不使用表格的列顺序和隐藏设置。
+
+`card(item, actions, openDetail)` 的 `{@render actions()}` 复用已有行操作、权限、编辑面板和删除确认。启用 `rowClickDetail` 或设置 `detailColumns` 时提供 `openDetail`。下面的业务组件由父页传入列表数据和导航器。
+
+```svelte
+<script lang="ts">
+  import type { ComponentProps } from 'svelte'
+  import { CrudPage } from '@h-ai/ui'
+
+  const { crud, data, nav, permissions }: Pick<
+    ComponentProps<typeof CrudPage>, 'crud' | 'data' | 'nav' | 'permissions'
+  > = $props()
+  const quickFilter = {
+    key: 'status',
+    label: '状态',
+    options: [
+      { value: '', label: '全部' },
+      { value: 'pending', label: '待处理' },
+    ],
+  }
+</script>
+
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
+  {#snippet card(item, actions, openDetail)}
+    <article class="rounded-box border border-base-content/15 p-4">
+      {#if openDetail}
+        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+      {:else}
+        <h3>{String(item.name)}</h3>
+      {/if}
+      <p>{String(item.status)}</p>
+      <div class="flex justify-end">{@render actions()}</div>
+    </article>
+  {/snippet}
+</CrudPage>
+```
+
 <a id="crud-filters"></a>
 
 #### 自定义筛选和页面操作
@@ -1972,13 +2051,17 @@ admin-console 示例和 CLI fullstack Web/App/Desktop 默认包含帮助入口�
 
 使用内置的主题工具函数管理 15 个精选 DaisyUI 主题以及高对比、直角商务、护眼和液态玻璃主题。
 
+引入 `@h-ai/ui/styles/theme.css` 后，`light` 使用冷白底和靛蓝主色，`dark` 使用墨蓝底和浅靛主色。`ThemeSelector` 的双色色样来自 `THEMES`。调用 `ui.getThemeInfo(id)`，先确认找到了主题，再读取 `bgColor` 和 `primaryColor`。这两个字段对应内置主题的 `--color-base-100` 和 `--color-primary`。应用自行覆盖 CSS 变量时，内置色样仍显示原配色。
+
+聚焦 `ThemeSelector` 或 `LanguageSwitch` 后，按 ↑ 或 ↓ 展开并聚焦当前选项。继续按方向键可循环移动，Home 和 End 分别跳到首项和末项。按 Enter 或空格选择，按 Esc 关闭并将焦点移回触发按钮。
+
 `high-contrast` 随共享 theme.css 提供：黑底亮字、清晰边框/焦点、增强次要文字及占位符对比度。ThemeSelector 提供三语名称；示例与默认生成工程可选择，可在 fullstack 的主题配置中指定可选主题。配色按普通文字 7:1 的目标验收，不代表任意业务内容已通过整站无障碍认证。
 
 `eye-care` 随共享 theme.css 提供暖绿色背景、深色正文、可读占位符与清晰焦点。主题选择器显示“护眼”，示例及默认模板可直接选择，刷新后保留偏好；现有默认主题及 fullstack 显式 themes 白名单不变。
 
 `liquid-glass` 随共享 `@h-ai/ui/styles/theme.css` 提供浅色半透明表面。弹窗和抽屉打开时柔化下一层，菜单只柔化它覆盖的区域，前景保留清晰内容与边缘折光。鼠标经过控件时高光随位置移动。系统开启减少动态效果时，高光保持静态。在主题选择器中选择“液态玻璃”，刷新页面后仍使用该主题。有界面的默认 CLI 工程均提供液态玻璃选项。Fullstack 工程显式配置 `fullstack.theme.themes` 时，在名单中加入 `liquid-glass` 即可开放选择。使用 `ThemeSelector` 自建主题入口时，可通过 `themeIds` 限定显示的内置主题 ID，省略时显示所有内置主题。
 
-`formal` 提供直角的商务外观，按钮、输入框、卡片与弹窗不使用装饰性圆角；主题选择器提供三语名称，示例和默认模板可选择。Button 的 submitHint 仅在 type=submit 时显示原生 Enter 提示，不绑定全局快捷键；LoginForm 默认在桌面首次就绪且页面无焦点时聚焦标识，autoFocus=false 可关闭。筛选 Enter 即时查询且忽略输入法确认；主题菜单支持方向键/Home/End、Enter/Space 及 Esc 恢复焦点；确认框默认聚焦取消，Esc 同步取消状态。
+`formal` 提供直角的商务外观，按钮、输入框、卡片与弹窗不使用装饰性圆角；主题选择器提供三语名称，示例和默认模板可选择。Button 的 submitHint 仅在 type=submit 时显示原生 Enter 提示，不绑定全局快捷键；LoginForm 默认在桌面首次就绪且页面无焦点时聚焦标识，autoFocus=false 可关闭。筛选时按 Enter 即时查询，输入法确认时不会触发查询。确认框默认聚焦取消，Esc 同步取消状态。
 
 ```ts
 import { THEME_GROUPS, THEMES, ui } from '@h-ai/ui/theme'
@@ -2259,7 +2342,7 @@ const guide = ui.createGuide({ tours: [], persistence: 'memory' })
 
 ## 设计与交互验收
 
-页面设计使用 [hai-ui-design](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md)，组件实现使用 [hai-ui](../../../packages/cli/templates/skills/hai-ui/SKILL.md)，真实界面走查使用 [hai-ui-review](../../../packages/cli/templates/skills/hai-ui-review/SKILL.md)。[设计约定](../../../.agents/instructions/ui-design.md) 说明布局、状态和示例。
+从[设计规范](../design/README.md)选择布局和交互。对照[布局实例](../design/layouts.md)安排桌面与窄屏内容，再用[交互实例](../design/interactions.md)验收输入、权限和恢复流程。生成项目中的 [hai-ui-design](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md) 使用同一份规则，[hai-ui](../../../packages/cli/templates/skills/hai-ui/SKILL.md) 负责组件接入，[hai-ui-review](../../../packages/cli/templates/skills/hai-ui-review/SKILL.md) 负责走查。
 
 Tabs 支持方向键/Home/End、禁用项跳过和单一 Tab 入口；表格提供排序与加载状态和行键盘操作；分页导航/输入名称跟随语言，外部页码同步跳页输入；筛选展开遵循文档焦点顺序，视图按钮提供选中状态。Empty/Alert 支持长内容换行。theme.css 引入共享 tokens，焦点跟随当前主题，global.css 响应减少动态效果。应用仍需接入实际筛选、排序、分页与失败恢复。
 

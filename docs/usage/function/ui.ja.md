@@ -136,6 +136,7 @@ export default {
 
 `theme.css` は `design-tokens.css` を含みます。モバイルでは `mobile.css` を追加し、`@source` でインストール先の `@h-ai/ui/dist` を走査します。
 
+- タッチ画面では `Checkbox`、`Radio`、`Switch` のラベルをタップして状態を切り替えられます。既定のタップ領域は 44 × 44 CSS ピクセル以上です。スタイルを調整する際は、コントロールの形を保つため、対応する `label` の領域を広げてください。
 - ボタンと入力欄は `--radius-field` を使います。Card は `--hai-radius-lg`、`--hai-font-size-md`、`--hai-shadow-sm` を使います。bordered で枠線を追加し、`shadow={false}` で影を消せます。Modal の角丸は radius で個別に指定できます。
 - ActionSheet と InfiniteScroll の既定の文言は UI 言語に従います。指定した文言が優先されます。Tab でシート内を移動し、Escape で閉じて元のボタンに戻ります。SwipeCell の操作はキーボードでも開き、フォーカスが離れると閉じます。スクロールできない場合は追加読み込みボタンを使い、失敗した場合は再試行します。
 - CrudPage の並べ替えとページ移動は確定済みの条件を使い、入力途中の検索語を保持します。該当なしの場合は絞り込みを解除できます。同期の `nav.navigate` の後は refresh を呼びます。Promise を返す場合、読み込みや移動の中止はホストが処理します。
@@ -664,7 +665,42 @@ ACP コントロールとフィードバックコンポーネントにも `data-
 
 #### インターフェース一覧
 
-[SettingsModal](https://framework.hai-infra.com/ui/ja/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/ja/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/ja/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/ja/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/ja/table-toolbar/)
+[SettingsModal](https://framework.hai-infra.com/ui/ja/settings-modal/) · [SettingsLayout](https://framework.hai-infra.com/ui/ja/settings-layout/) · [WorkspaceLayout](https://framework.hai-infra.com/ui/ja/workspace-layout/) · [FilterBar](https://framework.hai-infra.com/ui/ja/filter-bar/) · [TableToolbar](https://framework.hai-infra.com/ui/ja/table-toolbar/) · [WorkspaceSidebar](https://framework.hai-infra.com/ui/ja/workspace-sidebar/) · [WorkspaceLink](https://framework.hai-infra.com/ui/ja/workspace-link/) · [WorkspaceNavigation](https://framework.hai-infra.com/ui/ja/workspace-navigation/)
+
+<a id="workspace-navigation"></a>
+
+#### 業務アプリにワークスペースのナビゲーションを追加する
+
+`WorkspaceSidebar` の `header`、`children`、`footer` にブランド、ナビゲーション、固定操作を配置します。`nav` 直下のリンクには現在のページを示す `aria-current="page"` または現在のグループを示す `aria-current="true"` を設定します。幅と折りたたみはアプリと `SplitPane` で管理します。狭い画面では同じメニューを `Drawer` で利用できます。
+
+コンテンツを `WorkspaceNavigation` で囲み、`children(navigation)` の引数を `WorkspaceLayout` に渡します。権限の確認と URL の解決はアプリで行い、上位リンクは最初の許可済みページに向けます。既存の `WorkspaceLayout.navigation` も利用できます。`WorkspaceLink` には `href`、`label`、任意の `description`、`icon`、`layout="tile"` を指定できます。
+
+| 入力 | 使い方 |
+| --- | --- |
+| `items: readonly WorkspaceNavigationItem[]` | ページは `{ label, href }`、グループは `{ label, children }` です。URL と同階層のグループ名は一意にします。空グループは除外されます。 |
+| `label: string`、`current?: string` | セクション名と現在の URL。必要なクエリやハッシュを含む `href` と一致した場合に現在地を示します。 |
+| `mode?` | 既定の `auto` は権限、階層、実測幅で決まります。`horizontal` はグループ名を含めて横並び、`vertical` は縦並び、`tree` は開閉と検索に対応します。[選び方](../design/README.ja.md#navigation) |
+| `children?`、`footer?` | コンテンツ付きの場合はサイドバーを開閉・リサイズでき、コンテナ幅が 640 CSS px 未満ならドロワーを使います。省略時はメニューのみです。既存ドロワー内で `vertical` または `tree` を使えます。`footer` はサイドバー下部に表示します。 |
+| `onselect?: (href: string) => void` | 外部ドロワーを閉じるときに使います。移動はリンクが担当します。`class` は外枠、`data-*` はナビゲーション、各ページの属性はリンクに渡します。 |
+
+例は注文ページです。実際にはルートから `current` を求め、ラベルを翻訳します。
+
+```svelte
+<script lang="ts">
+  import { WorkspaceLayout, WorkspaceNavigation } from '@h-ai/ui'
+
+  const items = [
+    { label: '注文', href: '/orders' },
+    { label: '返品', href: '/returns' },
+  ]
+</script>
+
+<WorkspaceNavigation label="取引" {items} current="/orders" mode="auto">
+  {#snippet children(navigation)}
+    <WorkspaceLayout title="注文" {navigation}>注文</WorkspaceLayout>
+  {/snippet}
+</WorkspaceNavigation>
+```
 
 #### 利用例：絞り込みと一覧をワークスペースに配置する
 
@@ -1415,6 +1451,49 @@ const acceptedSubmission: ToolRun = {
 | `ui.mapPaginated(result, map)` | ページ情報を保って各要素を変換 | `result` は元のページです。`map` は各項目とその位置を受け取り、`items` を変換します。 | `PaginatedResult<R> retaining total/page/pageSize` | `ui.mapPaginated(page, item => ({ ...item, selected: false }))` |
 | `ui.createBrowserNavAdapter()` | CRUD の状態をブラウザー移動に接続 | 引数はありません。 | `NavAdapter` | `ui.createBrowserNavAdapter()` |
 
+<a id="responsive-records"></a>
+
+#### クイック絞り込みとカードの操作を共用する
+
+既存の `crud`、`data`、`nav`、`permissions` と共に `quickFilter` を渡します。`key` は `data.filters` の適用済み項目、`label` はボタングループ名です。`options` の各項目に固有の文字列 `value` と翻訳した `label` を指定します。空文字列で条件を解除します。切り替えると適用済みの検索、他の条件、並び順、ページサイズを維持して先頭ページに戻ります。ホスト側で入力を検証し、適用済みの条件と件数を返します。
+
+`card(item)` のみを渡すと常にカードを表示します。`responsiveCards` を指定すると、ブラウザーは幅 48rem 未満でカードを初期表示し、表示の切り替えを提供します。選択はこのコンポーネント内でのみ維持されます。`selection` が有効な場合は表と一括操作を維持します。表の列順や非表示の設定はカードに影響しません。
+
+`card(item, actions, openDetail)` で `{@render actions()}` を呼ぶと、行操作、権限、編集、削除確認を共用できます。`rowClickDetail` または `detailColumns` で詳細を有効にすると `openDetail` が渡されます。次の例では親ページからデータとナビゲーションを受け取ります。
+
+```svelte
+<script lang="ts">
+  import type { ComponentProps } from 'svelte'
+  import { CrudPage } from '@h-ai/ui'
+
+  const { crud, data, nav, permissions }: Pick<
+    ComponentProps<typeof CrudPage>, 'crud' | 'data' | 'nav' | 'permissions'
+  > = $props()
+  const quickFilter = {
+    key: 'status',
+    label: '状態',
+    options: [
+      { value: '', label: 'すべて' },
+      { value: 'pending', label: '処理待ち' },
+    ],
+  }
+</script>
+
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
+  {#snippet card(item, actions, openDetail)}
+    <article class="rounded-box border border-base-content/15 p-4">
+      {#if openDetail}
+        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+      {:else}
+        <h3>{String(item.name)}</h3>
+      {/if}
+      <p>{String(item.status)}</p>
+      <div class="flex justify-end">{@render actions()}</div>
+    </article>
+  {/snippet}
+</CrudPage>
+```
+
 <a id="crud-filters"></a>
 
 #### 絞り込みとページ操作のカスタマイズ
@@ -1708,6 +1787,10 @@ CrudPage と createCrudController の検索です。コンポーネントが状�
 
 #### 利用例：設定を読み込んでテーマを切り替える
 
+`@h-ai/ui/styles/theme.css` を読み込むと、`light` では白地に藍色、`dark` では濃紺の背景に淡い藍色を使います。`ThemeSelector` の 2 色の見本は `THEMES` の値を使います。`ui.getThemeInfo(id)` の戻り値が `undefined` でないことを確認し、`bgColor` と `primaryColor` を参照してください。これらは組み込みテーマの `--color-base-100` と `--color-primary` に対応します。アプリ側で CSS 変数を上書きしても、見本には元の色が表示されます。
+
+`ThemeSelector` または `LanguageSwitch` にフォーカスを合わせ、↑ または ↓ を押すと、一覧が開いて現在の選択肢にフォーカスが移ります。上下キーで選択肢を循環し、Home で先頭、End で末尾に移動できます。Enter またはスペースキーで選択します。Esc を押すと一覧が閉じ、フォーカスが元のボタンに戻ります。
+
 共有スタイルの `@h-ai/ui/styles/theme.css` には、半透明の面を使った明るいテーマ `liquid-glass` が含まれます。ダイアログやドロワーは背後のレイヤーをぼかし、メニューは重なる領域だけをぼかします。前面のコンテンツはくっきりと表示され、縁では光が屈折します。コントロールのハイライトはマウスに追従し、モーションを減らす設定では静止します。テーマセレクターで「リキッドガラス」を選ぶと、再読み込み後も選択が維持されます。UI のある CLI プロジェクトでは、標準でリキッドガラスを選べます。Fullstack プロジェクトで `fullstack.theme.themes` を明示的に設定する場合は、一覧に `liquid-glass` を追加してください。`ThemeSelector` の `themeIds` で組み込みテーマの候補を絞り込めます。省略するとすべての組み込みテーマを表示します。
 
 ```ts
@@ -1919,7 +2002,7 @@ const guide = ui.createGuide({ tours: [], persistence: 'memory' })
 
 ## デザインと操作の確認
 
-Tab、矢印、Home、End と無効なタブのスキップを確認します。表のソート、読み込み中表示、行のキーボード操作、外部からのページ変更、長い警告の折り返しを試します。[設計ガイド](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md) · [図鑑](#component-catalog)
+[設計ガイド](../design/README.ja.md)で方針を選び、[レイアウト例](../design/layouts.ja.md)と[操作例](../design/interactions.ja.md)を使って検証します。生成したプロジェクトには同じ規範を含む[設計スキル](../../../packages/cli/templates/skills/hai-ui-design/SKILL.md)が入ります。[コンポーネント一覧](#component-catalog)でタブや行のキー操作、ページの外部変更、長い警告の折り返しを確認します。
 
 <a id="errors"></a>
 

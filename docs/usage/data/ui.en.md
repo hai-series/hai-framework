@@ -90,7 +90,7 @@ Before the first query, call [`ui.readTableSort`](../function/ui.en.md#table-sor
 
 | Public type | Producer and consumer | Lifetime |
 | --- | --- | --- |
-| `CrudData<T>` | The host query or `ui.createCrudController()` provides `CrudPage` with items, total, page, page size and submitted filters. | Component or controller lifetime. The host owns the server records and authorization. |
+| `CrudData<T>` | The host query or `ui.createCrudController()` provides `CrudPage` with items, total, page, page size and submitted filters. | Component or controller lifetime. The host owns the server records and authorization. Changing the view affects the current `CrudPage` instance only. `responsiveCards` adds no browser storage keys. |
 | `ArtifactDocument` and `ArtifactSaveRequest` | The host supplies a version and content, and the UI sends `id`, `baseVersion` and the draft back to save. | Drafts and conflict indicators live in the workspace. The host persists content and history and detects version conflicts. |
 | `ToolRun` | The host returns the run receipt and answers status requests. The UI displays progress, results and artifacts. | The current receipt, timer and cancellation signal belong to the workspace. The execution service owns persistent jobs, authorization and retry. |
 | `FeedbackViewActions` | The host provides list, conversation, and file actions. | The view holds the currently displayed data, and the service persists reports and messages. |

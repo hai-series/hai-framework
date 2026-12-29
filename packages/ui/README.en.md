@@ -34,6 +34,10 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 [CrudPage](../../docs/usage/function/ui.en.md#crud-filters) lets you choose the heading and actions. Use `filterControl` for individual filters, `errorDisplay="inline"` for field errors and `Drawer.footer` for fixed actions. [GuideHost](../../docs/usage/function/ui.en.md#guide) supports account progress hooks.
 
+[Design guidelines](../../docs/usage/design/README.en.md) · [Layout examples](../../docs/usage/design/layouts.en.md) · [Interaction examples](../../docs/usage/design/interactions.en.md)
+
+Use `WorkspaceSidebar`, `WorkspaceNavigation` and `WorkspaceLink` for [workspace navigation](../../docs/usage/function/ui.en.md#workspace-navigation). Combine `quickFilter`, `responsiveCards` and `card` to share filters, details and delete confirmation across [responsive lists](../../docs/usage/function/ui.en.md#responsive-records).
+
 [Field rules and timestamps](../../docs/usage/function/ui.en.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.en.md#component-crudeditpanel)
 
 [Edit and preview prototypes](../../docs/usage/function/ui.en.md#prototype) with `ui.validatePrototype`, `ui.patchPrototype` for edits by ID, and `PrototypePreview` for read-only rendering.
