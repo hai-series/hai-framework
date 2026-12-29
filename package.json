@@ -3,13 +3,13 @@
   "type": "module",
   "version": "1.0.0-rc.3",
   "private": true,
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.31.0",
   "description": "hai Agent Framework - AI-Native, Configuration-Driven, Security-First",
   "author": "hai-series",
   "license": "Apache-2.0",
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || ^26.12.1",
-    "pnpm": ">=12.11.2"
+    "pnpm": ">=12.31.0"
   },
   "scripts": {
     "build": "pnpm lint && turbo run build",

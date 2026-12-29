@@ -480,7 +480,7 @@ pnpm build --target app --platform android --runtime auto --debug
 
 CLI 按以下顺序执行：
 
-1. 定位包内 Dockerfile，准备或复用工具链镜像。当前定义包含 Node.js 24、pnpm 12.11.2、JDK 21、Android SDK 36，以及 Build Tools 35.0.0 / 36.0.0。
+1. 定位包内 Dockerfile，准备或复用工具链镜像。当前定义包含 Node.js 24、pnpm 12.31.0、JDK 21、Android SDK 36，以及 Build Tools 35.0.0 / 36.0.0。
 2. 从项目的锁文件所在目录创建临时工作副本，排除宿主的 `node_modules`、旧构建产物、`.env` 文件和签名材料。
 3. 在容器中按锁文件安装依赖，构建应用依赖的本地 workspace 包，再编译应用前端。
 4. 同步或创建 Android 工程，执行 Gradle 构建，并校验生成的 APK；发布包随后进入独立的签名步骤。

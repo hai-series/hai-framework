@@ -14,7 +14,7 @@ Install the CLI for local development.
 pnpm add -g @h-ai/cli@latest
 ```
 
-Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.11.2`. Run `hai --version` after installing or query the published tag with `pnpm view @h-ai/cli@latest version`. Use `pnpm.cmd` in PowerShell.
+Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.31.0`. Run `hai --version` after installing or query the published tag with `pnpm view @h-ai/cli@latest version`. Use `pnpm.cmd` in PowerShell.
 
 [Dependencies and setup order](../../docs/usage/function/cli.en.md#module-dependencies) · [Generate and run a website](../../docs/usage/function/cli.en.md#quick-start)
 

@@ -587,7 +587,7 @@ it.skipIf(process.platform !== 'win32')('windows 编译使用管道和追加式�
 })
 
 it.each([
-  ['npm@11.20.0', '/tools/npm-cli.js'],
+  ['npm@12.2.3', '/tools/npm-cli.js'],
   ['yarn@1.22.22', '/tools/yarn.js'],
 ])('compile 通过工程声明的 %s 调用脚本', async (packageManager, entry) => {
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'shop', version: '1.0.0', packageManager }))

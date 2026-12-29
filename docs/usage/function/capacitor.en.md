@@ -426,7 +426,7 @@ To select an engine explicitly, replace `--runtime auto` with `--runtime docker`
 
 The CLI performs these steps:
 
-1. Locate the packaged Dockerfile and prepare or reuse the toolchain image. The current definition contains Node.js 24, pnpm 12.11.2, JDK 21, Android SDK 36, and Build Tools 35.0.0 / 36.0.0.
+1. Locate the packaged Dockerfile and prepare or reuse the toolchain image. The current definition contains Node.js 24, pnpm 12.31.0, JDK 21, Android SDK 36, and Build Tools 35.0.0 / 36.0.0.
 2. Create a temporary working copy from the directory containing the project's lockfile, excluding host `node_modules`, old build outputs, `.env` files, and signing materials.
 3. Install dependencies from the lockfile inside the container, build local workspace dependencies, then compile the application frontend.
 4. Synchronize or create the Android project, run Gradle, and verify the APK. Release builds then use a separate signing step.

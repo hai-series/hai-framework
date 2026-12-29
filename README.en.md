@@ -15,7 +15,7 @@
 
 ## Create your first application
 
-Use Git, Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.11.2`. In Windows PowerShell, use `pnpm.cmd`.
+Use Git, Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm `>=12.31.0`. In Windows PowerShell, use `pnpm.cmd`.
 
 ```sh
 pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults

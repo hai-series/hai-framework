@@ -57,7 +57,7 @@ it.skipIf(!enabled)('download source gates use the generated Dockerfile, Corepac
     writeFileSync(join(directory, 'package.json'), JSON.stringify({
       name: project,
       version: '1.0.0',
-      packageManager: 'pnpm@12.11.2',
+      packageManager: 'pnpm@12.31.0',
       dependencies: { 'is-number': '7.0.0' },
     }))
     writeFileSync(join(directory, 'pnpm-workspace.yaml'), 'packages: []\n')

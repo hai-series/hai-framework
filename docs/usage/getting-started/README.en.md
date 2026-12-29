@@ -16,7 +16,7 @@ pnpm --version
 git --version
 ```
 
-Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm 12.11.2 or later. For example, if you use Node.js 24, choose 24.22.1 or newer in that series. [Requirements and versions](../overview/environment.en.md#development-tools)
+Use Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` and pnpm 12.31.0 or later. For example, if you use Node.js 24, choose 24.22.1 or newer in that series. [Requirements and versions](../overview/environment.en.md#development-tools)
 
 <a id="create-project"></a>
 

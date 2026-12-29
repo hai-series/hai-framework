@@ -5,7 +5,7 @@
   "name": "framework-website",
   "version": "1.0.0-rc.3",
   "private": true,
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.31.0",
   "description": "hai-framework public documentation website, generated from the website template",
   "keywords": [
     "hai",

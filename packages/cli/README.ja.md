@@ -14,7 +14,7 @@
 pnpm add -g @h-ai/cli@latest
 ```
 
-Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.11.2` を使います。インストール後に `hai --version`、公開タグの確認には `pnpm view @h-ai/cli@latest version` を実行します。PowerShell では `pnpm.cmd` を使います。
+Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.31.0` を使います。インストール後に `hai --version`、公開タグの確認には `pnpm view @h-ai/cli@latest version` を実行します。PowerShell では `pnpm.cmd` を使います。
 
 [依存関係と導入順序](../../docs/usage/function/cli.ja.md#module-dependencies) · [Web サイトを生成して起動する](../../docs/usage/function/cli.ja.md#quick-start)
 

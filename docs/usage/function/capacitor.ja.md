@@ -432,7 +432,7 @@ pnpm build --target app --platform android --runtime auto --debug
 
 CLI は次の順序で実行します。
 
-1. パッケージ内の Dockerfile を見つけ、ツールチェーンのイメージを準備または再利用します。現在の定義には Node.js 24、pnpm 12.11.2、JDK 21、Android SDK 36、Build Tools 35.0.0 / 36.0.0 が含まれます。
+1. パッケージ内の Dockerfile を見つけ、ツールチェーンのイメージを準備または再利用します。現在の定義には Node.js 24、pnpm 12.31.0、JDK 21、Android SDK 36、Build Tools 35.0.0 / 36.0.0 が含まれます。
 2. ロックファイルがあるディレクトリーから一時作業コピーを作成します。ホストの `node_modules`、古い成果物、`.env` ファイル、署名用ファイルは除外します。
 3. コンテナー内でロックファイルに従って依存関係をインストールし、ローカル workspace の依存パッケージとアプリのフロントエンドをビルドします。
 4. Android プロジェクトを同期または作成し、Gradle でビルドして APK を検証します。リリース版は続いて独立した署名手順に進みます。

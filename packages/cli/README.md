@@ -14,7 +14,7 @@
 pnpm add -g @h-ai/cli@latest
 ```
 
-使用符合 `engines` 的 Node.js（`^22.23.4 || ^24.22.1 || ^26.12.1`）和 pnpm `>=12.11.2`。安装后运行 `hai --version`，或用 `pnpm view @h-ai/cli@latest version` 查询当前发布标签。PowerShell 使用 `pnpm.cmd`。
+使用符合 `engines` 的 Node.js（`^22.23.4 || ^24.22.1 || ^26.12.1`）和 pnpm `>=12.31.0`。安装后运行 `hai --version`，或用 `pnpm view @h-ai/cli@latest version` 查询当前发布标签。PowerShell 使用 `pnpm.cmd`。
 
 [依赖与接入顺序](../../docs/usage/function/cli.md#module-dependencies) · [生成并启动一个网站](../../docs/usage/function/cli.md#quick-start)
 

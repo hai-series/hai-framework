@@ -16,7 +16,7 @@ pnpm --version
 git --version
 ```
 
-Node.js 选 `^22.23.4 || ^24.22.1 || ^26.12.1` 中的一条版本线，例如 24.x 至少用 24.22.1。pnpm 需要 12.11.2 或更高版本。[环境要求与版本选择](../overview/environment.md#development-tools)
+Node.js 选 `^22.23.4 || ^24.22.1 || ^26.12.1` 中的一条版本线，例如 24.x 至少用 24.22.1。pnpm 需要 12.31.0 或更高版本。[环境要求与版本选择](../overview/environment.md#development-tools)
 
 <a id="create-project"></a>
 

@@ -16,7 +16,7 @@ pnpm --version
 git --version
 ```
 
-Node.js は `^22.23.4 || ^24.22.1 || ^26.12.1` のいずれか、pnpm は 12.11.2 以上を使います。例えば Node.js 24 系なら 24.22.1 以上が必要です。[動作環境とバージョン選択](../overview/environment.ja.md#development-tools)
+Node.js は `^22.23.4 || ^24.22.1 || ^26.12.1` のいずれか、pnpm は 12.31.0 以上を使います。例えば Node.js 24 系なら 24.22.1 以上が必要です。[動作環境とバージョン選択](../overview/environment.ja.md#development-tools)
 
 <a id="create-project"></a>
 

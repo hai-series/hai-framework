@@ -4,7 +4,7 @@ ENV PATH=$PNPM_HOME:$PATH
 ENV CI=true
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 WORKDIR /workspace
-RUN corepack enable && corepack prepare pnpm@12.11.2 --activate && pnpm config set store-dir /pnpm/store
+RUN corepack enable && corepack prepare pnpm@12.31.0 --activate && pnpm config set store-dir /pnpm/store
 COPY . .
 RUN --mount=type=cache,id=hai-agent-compose-pnpm,target=/pnpm/store \
     --mount=type=cache,id=hai-agent-compose-pnpm-metadata,target=/root/.cache/pnpm \

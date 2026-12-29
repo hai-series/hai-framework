@@ -15,7 +15,7 @@
 | 依赖 | 用途 | 何时需要 | 接入顺序 |
 | --- | --- | --- | --- |
 | Node.js `^22.23.4 \|\| ^24.22.1 \|\| ^26.12.1` | 运行 CLI 和生成的项目脚本 | 所有命令 | 先准备符合范围的 Node.js |
-| pnpm 12.11.2 | 安装 CLI、管理 API 和 Fullstack workspace | 使用本页的安装方式、生成 workspace 或使用 `hai deploy` | Node.js 就绪后安装 pnpm。需要 `hai deploy` 时选用 pnpm 管理工程，部署前在工程根运行 `pnpm install`，让目标包进入 `pnpm-lock.yaml` |
+| pnpm 12.31.0 | 安装 CLI、管理 API 和 Fullstack workspace | 使用本页的安装方式、生成 workspace 或使用 `hai deploy` | Node.js 就绪后安装 pnpm。需要 `hai deploy` 时选用 pnpm 管理工程，部署前在工程根运行 `pnpm install`，让目标包进入 `pnpm-lock.yaml` |
 | npm 或 Yarn Classic | 管理选择对应包管理器的单包应用 | `create -p npm` 或 `create -p yarn` 的单包应用 | 创建前准备所选工具，之后使用生成的安装和脚本命令 |
 | 项目依赖与构建工具 | 运行目标包的 `compile`、装配已有路由框架 | 本地启动、编译、接入生成的源码 | 先安装项目依赖。生成器按目标包的依赖声明判断可用类型 |
 | Podman 或 Docker | 构建和导出镜像、准备离线包中的中间件镜像、按需在容器内打 Android 包 | 选择对应的容器工作流时 | 先启动本地引擎，再按需配置下载源与代理 |

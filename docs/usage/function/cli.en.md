@@ -15,7 +15,7 @@ Use `hai` to create a project, generate application code, build artifacts, and c
 | Dependency | Purpose | When required | Setup order |
 | --- | --- | --- | --- |
 | Node.js `^22.23.4 \|\| ^24.22.1 \|\| ^26.12.1` | Run the CLI and generated scripts | All commands | Prepare a Node.js version in the supported range first |
-| pnpm 12.11.2 | Install the CLI and manage API and Fullstack workspaces | To follow this installation guide, create a workspace, or run `hai deploy` | Install pnpm after Node.js. Choose pnpm for a project that will use `hai deploy`. Run `pnpm install` at the project root before deployment so the target package is in `pnpm-lock.yaml` |
+| pnpm 12.31.0 | Install the CLI and manage API and Fullstack workspaces | To follow this installation guide, create a workspace, or run `hai deploy` | Install pnpm after Node.js. Choose pnpm for a project that will use `hai deploy`. Run `pnpm install` at the project root before deployment so the target package is in `pnpm-lock.yaml` |
 | npm or Yarn Classic | Manage a single-package app that uses that package manager | For single-package apps created with `create -p npm` or `create -p yarn` | Install the selected tool first, then use the generated scripts |
 | Project dependencies and build tools | Run the target package's `compile` script and use its routing framework | For development, compilation and use of generated code | Install the project's dependencies. Generators check what the target package declares |
 | Podman or Docker | Build and export images, prepare middleware images for an offline bundle, or package Android in a container | For the corresponding container workflows | Start the local engine and configure download sources and proxy settings as needed |

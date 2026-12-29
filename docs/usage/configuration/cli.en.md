@@ -54,7 +54,7 @@ SvelteKit projects with caching use Core to select the rate limit store. The `HA
 {
   "name": "orders",
   "version": "1.2.3",
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.31.0"
 }
 ```
 
@@ -62,7 +62,7 @@ SvelteKit projects with caching use Core to select the rate limit store. The `HA
 | --- | --- |
 | `name` | The project name. Builds and deployment need a valid name. A scoped name such as `@shop/orders` also becomes `orders`. The image name contains `hai-orders-web` and the build directory starts with `build-orders-image-…` |
 | `version` | The app version, required for image and native builds. Use a semantic version up to 80 characters, such as `1.2.3` or `1.2.3-beta.1`. The resulting Web archive is `web-1.2.3.tar` |
-| `packageManager` | The tool for installing dependencies and running scripts. `pnpm@12.11.2` names pnpm and its tool version `12.11.2`. Single-package apps can also use `npm` or `yarn` |
+| `packageManager` | The tool for installing dependencies and running scripts. `pnpm@12.31.0` names pnpm and its tool version `12.31.0`. Single-package apps can also use `npm` or `yarn` |
 
 For example, `hai build` in `orders/` uses pnpm to run the `scripts.compile` entry in this file. The CLI looks for `pnpm-lock.yaml`, `yarn.lock`, then `package-lock.json` in the directory where it runs the script before consulting `packageManager`. If it finds none of those, `pnpm-workspace.yaml` indicates pnpm. The compile command also falls back to pnpm when nothing identifies a package manager.
 

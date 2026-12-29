@@ -23,7 +23,7 @@ CLI 从已安装的 `@h-ai/capacitor` 定位 `images/android.Dockerfile`，按�
 
 省略 `--debug` 构建发布 APK，需要已有 `android/` 工程，并通过进程或 CI 提供 `HAI_ANDROID_KEYSTORE`、`HAI_ANDROID_STORE_PASSWORD`、`HAI_ANDROID_KEY_ALIAS`、`HAI_ANDROID_KEY_PASSWORD`。密钥库路径相对于 Hai 工程根解析，只读挂载到独立签名容器。发布 APK 归档在 `.hai/build/app/android/release/<批次目录>/`。
 
-镜像提供 Node.js 24、pnpm 12.11.2、JDK 21、Android SDK 36 和 Build Tools 35.0.0 / 36.0.0。`auto` 依次尝试 Podman、Docker，也可显式指定；省略 `--runtime` 会选择本机原生构建。构建容器为 `linux/amd64`，APK 目标 ABI 由 Gradle 工程和原生插件决定。iOS 使用 macOS/Xcode。
+镜像提供 Node.js 24、pnpm 12.31.0、JDK 21、Android SDK 36 和 Build Tools 35.0.0 / 36.0.0。`auto` 依次尝试 Podman、Docker，也可显式指定；省略 `--runtime` 会选择本机原生构建。构建容器为 `linux/amd64`，APK 目标 ABI 由 Gradle 工程和原生插件决定。iOS 使用 macOS/Xcode。
 
 ## 适用场景
 

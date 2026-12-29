@@ -54,7 +54,7 @@ orders/
 {
   "name": "orders",
   "version": "1.2.3",
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.31.0"
 }
 ```
 
@@ -62,7 +62,7 @@ orders/
 | --- | --- |
 | `name` | プロジェクト名。ビルドとデプロイには有効な名前が必要。`@shop/orders` のような名前もスコープを外すと `orders` になり、イメージ名に `hai-orders-web`、ビルド先の名前に `build-orders-image-…` が付く |
 | `version` | アプリのバージョン。イメージとネイティブのビルドには必須。`1.2.3` や `1.2.3-beta.1` など最大 80 文字のセマンティックバージョンを指定すると、Web のアーカイブは `web-1.2.3.tar` になる |
-| `packageManager` | 依存関係の導入やスクリプトの実行に使うツール。`pnpm@12.11.2` は pnpm のバージョン `12.11.2` を指す。単一パッケージのアプリは `npm` や `yarn` も選択可能 |
+| `packageManager` | 依存関係の導入やスクリプトの実行に使うツール。`pnpm@12.31.0` は pnpm のバージョン `12.31.0` を指す。単一パッケージのアプリは `npm` や `yarn` も選択可能 |
 
 例えば `orders/` で `hai build` を実行すると、pnpm がこのファイルの `scripts.compile` を実行します。CLI はスクリプトを実行するディレクトリーで `pnpm-lock.yaml`、`yarn.lock`、`package-lock.json` の順で探し、その後で `packageManager` を確認します。該当する項目がなくても `pnpm-workspace.yaml` があれば pnpm を使用します。コンパイル時にどれも見つからない場合の既定値も pnpm です。
 

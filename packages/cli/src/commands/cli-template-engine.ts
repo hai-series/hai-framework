@@ -1007,8 +1007,8 @@ export function buildTemplateContext(options: {
     defaultLocale: options.moduleConfigs?.core?.defaultLocale ?? 'zh-CN',
     packageManager: options.packageManager,
     packageManagerVersion: {
-      pnpm: 'pnpm@12.11.2',
-      npm: 'npm@11.20.0',
+      pnpm: 'pnpm@12.31.0',
+      npm: 'npm@12.2.3',
       yarn: 'yarn@1.22.22',
     }[options.packageManager],
     scriptRunner: options.packageManager === 'npm'

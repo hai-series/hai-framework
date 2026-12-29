@@ -12,8 +12,8 @@ RUN test "$(uname -m)" = x86_64 \
     && echo 'eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c  /tmp/node.tar.gz' | sha256sum --check \
     && tar -xzf /tmp/node.tar.gz --strip-components=1 -C /usr/local \
     && rm /tmp/node.tar.gz \
-    && npm install --global --registry "$HAI_NPM_REGISTRY" --no-audit --no-fund --include=optional pnpm@12.11.2 \
-    && test "$(pnpm --version)" = 12.11.2 \
+    && npm install --global --registry "$HAI_NPM_REGISTRY" --no-audit --no-fund --include=optional pnpm@12.31.0 \
+    && test "$(pnpm --version)" = 12.31.0 \
     && npm cache clean --force
 
 # Capacitor 插件可能由 AGP 选择默认的 Build Tools 35.0.0。

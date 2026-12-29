@@ -56,7 +56,7 @@ orders/
 {
   "name": "orders",
   "version": "1.2.3",
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.31.0"
 }
 ```
 
@@ -64,7 +64,7 @@ orders/
 | --- | --- |
 | `name` | 工程名。构建和部署需要有效名称。比如 `@shop/orders` 去掉 `@shop/` 后得到 `orders`，用来组成镜像名 `hai-orders-web` 和构建目录名 `build-orders-image-…` |
 | `version` | 应用版本。镜像和原生打包必填，最长 80 字符，如 `1.2.3` 或 `1.2.3-beta.1`。构建后会看到 `web-1.2.3.tar` |
-| `packageManager` | 写明用哪种工具装依赖、跑项目脚本。`pnpm@12.11.2` 表示工具是 pnpm，工具版本是 `12.11.2`。单包应用也可选 `npm` 或 `yarn` |
+| `packageManager` | 写明用哪种工具装依赖、跑项目脚本。`pnpm@12.31.0` 表示工具是 pnpm，工具版本是 `12.31.0`。单包应用也可选 `npm` 或 `yarn` |
 
 例如在 `orders/` 运行 `hai build` 会用 pnpm 执行这个文件里的 `scripts.compile`。CLI 先在执行脚本的目录查锁文件，依次看 `pnpm-lock.yaml`、`yarn.lock`、`package-lock.json`，再看 `packageManager`。前面都找不到时，有 `pnpm-workspace.yaml` 就使用 pnpm，编译命令也以 pnpm 作为最后的默认值。
 

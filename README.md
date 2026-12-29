@@ -15,7 +15,7 @@
 
 ## 创建第一个应用
 
-准备 Git、Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` 和 pnpm `>=12.11.2`。在 Windows PowerShell 中使用 `pnpm.cmd`。
+准备 Git、Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` 和 pnpm `>=12.31.0`。在 Windows PowerShell 中使用 `pnpm.cmd`。
 
 ```sh
 pnpm dlx @h-ai/cli@latest create my-app --type fullstack --frontends web --defaults
