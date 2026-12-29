@@ -21,7 +21,7 @@ $env:HAI_ACP_E2E_REQUIRED = '1'
 $env:HAI_ACP_E2E_MODEL = 'z-ai/glm-5.3-flash'
 $env:HAI_ACP_E2E_BASEURL = 'https://openrouter.ai/api/v1'
 $env:HAI_ACP_E2E_CAPABILITIES = '{"contextWindow":1048576,"maxOutputTokens":131072,"inputModalities":["text","image"],"outputModalities":["text"],"toolCalling":true,"reasoning":{"supported":true,"efforts":["low","medium","high"]}}'
-$env:HAI_ACP_E2E_IMAGE = 'localhost/hai-ai/codex-acp:2.5.0'
+$env:HAI_ACP_E2E_IMAGE = 'localhost/hai-ai/codex-acp:2.18.0'
 $env:HAI_ACP_E2E_DSH_IMAGE = 'localhost/hai-ai/deepseek-harness:0.2.1-rc.5'
 pnpm.cmd --filter @h-ai/ai exec vitest run tests/ai-acp-openrouter.e2e.test.ts --maxWorkers=1
 ```

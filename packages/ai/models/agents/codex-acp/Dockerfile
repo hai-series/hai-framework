@@ -17,10 +17,10 @@ ENTRYPOINT ["codex-acp"]
 CMD []
 
 FROM base AS standard
-# 两个变体都使用各自固定版本的 Codex 自带的 bwrap，避免发行版升级改变 /proc 挂载错误的格式。
+# 两个变体都使用固定版本的 Codex 自带的 bwrap，避免发行版升级改变 /proc 挂载错误的格式。
 # 安装在 /usr/bin/bwrap，沿用宿主 AppArmor profile 匹配的路径。
 # 构建缓存单独清理，避免 Podman 把缓存复制到运行时容量受限的 /state。
-RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.5.0 @openai/codex@0.165.0 \
+RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.18.0 @openai/codex@0.180.0 \
     && install -m 0755 /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap /usr/bin/bwrap \
     && rm -rf /tmp/hai-codex-npm-cache
 USER node
@@ -37,8 +37,8 @@ RUN set -eu; \
     chmod u-s /usr/bin/newuidmap /usr/bin/newgidmap; \
     setcap cap_setuid=ep /usr/bin/newuidmap; \
     setcap cap_setgid=ep /usr/bin/newgidmap
-# 2.6.0 支持从 ACP 会话选择 Codex 命名权限配置。
-RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.6.0 @openai/codex@0.166.0 \
+# Podman 变体支持从 ACP 会话选择 Codex 命名权限配置。
+RUN npm install --global --cache /tmp/hai-codex-npm-cache @agentclientprotocol/codex-acp@2.18.0 @openai/codex@0.180.0 \
     && install -m 0755 /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap /usr/bin/bwrap \
     && rm -rf /tmp/hai-codex-npm-cache
 COPY --chmod=0755 hai-podman /usr/local/libexec/hai-podman

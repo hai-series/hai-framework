@@ -1,7 +1,7 @@
 {
   "name": "codex-acp",
   "package": "@agentclientprotocol/codex-acp",
-  "version": "2.5.0",
+  "version": "2.18.0",
   "image": "hai-ai/codex-acp",
   "transports": [
     "stdio"
@@ -10,15 +10,15 @@
   "args": [],
   "runtime": {
     "package": "@openai/codex",
-    "version": "0.165.0",
+    "version": "0.180.0",
     "command": "codex"
   },
   "variants": {
     "podman": {
-      "version": "2.6.0",
+      "version": "2.18.0",
       "runtime": {
         "package": "@openai/codex",
-        "version": "0.166.0",
+        "version": "0.180.0",
         "command": "codex"
       }
     }

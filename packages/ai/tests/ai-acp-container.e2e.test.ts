@@ -55,7 +55,7 @@ describe.skipIf(!image)('aCP container volume E2E', () => {
       ])
       expect(versions).toContain('git version')
       expect(versions).toContain('bubblewrap')
-      expect(versions).toContain('0.165.0')
+      expect(versions).toContain('0.180.0')
       const fixture = await readFile(
         resolve('tests/fixtures/acp-agent.mjs'),
         'utf8',

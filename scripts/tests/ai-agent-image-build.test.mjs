@@ -23,7 +23,7 @@ describe('aCP Agent image build', () => {
     expect(result).toEqual({
       engine: 'podman',
       variant: 'minimal',
-      image: `hai-ai/codex-acp:2.5.0-minimal-${'f'.repeat(64)}`,
+      image: `hai-ai/codex-acp:2.18.0-minimal-${'f'.repeat(64)}`,
       imageId: `sha256:${'f'.repeat(64)}`,
     })
     expect(calls[1]).toContain('HAI_AGENT_PACKAGES=')
@@ -70,7 +70,7 @@ describe('aCP Agent image build', () => {
   it('uses the dedicated Codex stage and version for the Podman agent image', async () => {
     const { calls, run } = driver()
     const result = await runAgentBuild(['codex-acp', '--engine=podman', '--variant=podman'], run)
-    expect(result.image).toMatch(/^hai-ai\/codex-acp:2\.6\.0-podman-f{64}$/u)
+    expect(result.image).toMatch(/^hai-ai\/codex-acp:2\.18\.0-podman-f{64}$/u)
     expect(calls[1].slice(calls[1].indexOf('--target'), calls[1].indexOf('--target') + 2))
       .toEqual(['--target', 'podman'])
     await expect(runAgentBuild(['goose', '--variant=podman'], run)).rejects.toThrow('requires codex-acp')
