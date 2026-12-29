@@ -15,6 +15,7 @@ import { core } from '@h-ai/core'
 import ts from 'typescript'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parse, stringify } from 'yaml'
+import { checkSkillContracts } from '../../../scripts/check-skill-contracts.mjs'
 import { createProject } from '../src/commands/cli-create.js'
 import { buildTemplateContext, generateFromTemplates } from '../src/commands/cli-template-engine.js'
 import { DeployTestCommandError, runDeployTestCommand, runPnpmTestCommand } from './helpers/deploy-test-command.js'
@@ -453,6 +454,18 @@ test('static hosting artifacts: Pages deep links, assets and honest contact feed
         scenario.projectName,
         ...scenario.createArgs,
       ])
+      // 从交付目录解析引用，防止链接只在未裁剪的模板树中有效。
+      const guidance = [
+        'README.md',
+        'AGENTS.md',
+        'CLAUDE.md',
+        '.github/copilot-instructions.md',
+        'opencode.json',
+      ].map(file => path.join(projectPath, file))
+      const { failures } = await checkSkillContracts(projectPath, [
+        path.join(projectPath, '.agents/skills'),
+      ], guidance)
+      expect(failures).toEqual([])
       if (scenario.title === 'website') {
         await runNode([
           cliBin,
