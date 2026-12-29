@@ -1,4 +1,14 @@
 import { expect, test } from '@playwright/test'
+{{#if_eq appType 'h5'}}
+
+test.use({
+  hasTouch: true,
+  viewport: {
+    width: 390,
+    height: 844,
+  },
+})
+{{/if_eq}}
 
 test('the main action reaches an operable destination', async ({ page }) => {
   test.setTimeout(90_000)
@@ -31,17 +41,34 @@ test('the main action reaches an operable destination', async ({ page }) => {
   await page.locator('a[href$="/admin"]').click()
 {{/if}}
   await expect(page.locator('.hai-metric-card')).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect(page.getByTestId('open-language')).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.getByTestId('open-language').click()
+  await expect(page.getByTestId('setting-language')).toBeVisible()
+  await expect(page.getByTestId('setting-theme')).toHaveCount(0)
+  await page.setViewportSize({ width: 1366, height: 820 })
+  await page.getByTestId('nav-dashboard').click()
   await page.getByTestId('open-settings').click()
   await expect(page.getByTestId('admin-primary')).toBeVisible()
   await expect(page.getByTestId('admin-secondary')).toBeVisible()
   const dividers = page.getByRole('separator', { name: /.+/ })
-  await expect(dividers).toHaveCount(2)
+  await expect(page.getByTestId('admin-secondary')).toHaveAttribute('data-mode', 'horizontal')
+  await expect(dividers).toHaveCount(1)
   await expect(dividers.locator('..').getByRole('button')).toHaveCount(0)
   await page.getByTestId('setting-theme').getByRole('button').first().click()
   await page.keyboard.press('Escape')
   await page.getByTestId('nav-language').click()
   await expect(page.getByTestId('setting-language')).toBeVisible()
   await expect(page.getByTestId('setting-theme')).toHaveCount(0)
+  await expect(page.getByTestId('nav-language')).toHaveAttribute('aria-current', 'page')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('admin-secondary')).toHaveCount(0)
+  await page.getByTestId('mobile-menu').click()
+  await page.getByRole('dialog').getByTestId('nav-theme').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByTestId('setting-theme')).toBeVisible()
+  await page.setViewportSize({ width: 1366, height: 820 })
 {{#if features.iam}}
   await page.route('**/api/auth/logout', route => route.fulfill({
     status: 503,
@@ -63,7 +90,24 @@ test('the main action reaches an operable destination', async ({ page }) => {
   await expect(page).toHaveURL(/\/discover\/?$/)
   const first = page.getByTestId('demo-task').first()
   await first.locator('summary').click()
-  await first.getByRole('checkbox').check()
+  // 点击区由标签提供，不能把勾选框和开关本身拉高。
+  const done = first.getByRole('checkbox')
+  const toggle = page.getByTestId('pending-only')
+  const box = await done.boundingBox()
+  const track = await toggle.boundingBox()
+  expect(box!.width).toBe(box!.height)
+  expect(track!.width).toBeGreaterThan(track!.height)
+  const label = first.locator('label')
+  expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await label.tap()
+  await expect(done).toBeChecked()
+  await toggle.tap()
+  await expect(page.getByTestId('demo-task')).toHaveCount(2)
+  await toggle.tap()
+  await expect(page.getByTestId('demo-task')).toHaveCount(3)
+  // 取消筛选后，重新插入的任务详情默认收起。
+  await first.locator('summary').tap()
+  await expect(done).toBeChecked()
   await page.locator('nav button').first().click()
   await expect(page.getByTestId('task-progress')).toContainText('1')
   await expect(page.getByTestId('task-overview').locator('li').first().locator('.line-through')).toBeVisible()

@@ -11,9 +11,9 @@
   <title>{m.page_about_title()}</title>
 </svelte:head>
 
-<section class='py-16 px-4 max-w-4xl mx-auto'>
+<section class='mx-auto max-w-4xl space-y-6 px-5 py-10 lg:py-16'>
   <PageHeader title={m.page_about_title()} />
   <Card shadow='sm' class='bg-base-100'>
-    <p class='text-lg text-base-content/70'>{m.page_about_desc()}</p>
+    <p class='text-lg leading-relaxed text-pretty text-base-content/80'>{m.page_about_desc()}</p>
   </Card>
 </section>

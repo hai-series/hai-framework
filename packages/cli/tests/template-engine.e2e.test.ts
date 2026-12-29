@@ -685,6 +685,7 @@ describe('admin 应用类型生成', () => {
       expect(content).toContain('m.nav_dashboard()')
       expect(content).toContain('data-testid=\'admin-primary\'')
       expect(content).toContain('data-testid=\'admin-secondary\'')
+      expect(content).toContain('<WorkspaceNavigation')
       expect(content).toContain('desktop.current && inSettings')
       expect(content).toContain('<WorkspaceLayout {title}')
     })

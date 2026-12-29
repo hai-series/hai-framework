@@ -6,17 +6,69 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import * as m from '#lib/paraglide/messages.js'
+
+  const services = $derived([
+    {
+      title: m.page_services_item1(),
+      detail: m.page_service_1(),
+      icon: 'icon-[tabler--message-circle]',
+    },
+    {
+      title: m.page_services_item2(),
+      detail: m.page_service_2(),
+      icon: 'icon-[tabler--code]',
+    },
+    {
+      title: m.page_services_item3(),
+      detail: m.page_service_3(),
+      icon: 'icon-[tabler--server-cog]',
+    },
+  ])
 </script>
 
 <svelte:head>
   <title>{page.data.appConfig.name}</title>
 </svelte:head>
 
-<section class='mx-auto w-full max-w-5xl px-5 py-12 sm:py-20'>
-  <h1 class='max-w-3xl text-3xl font-semibold tracking-tight sm:text-5xl'>{m.page_home_title()}</h1>
-  <p class='mt-4 max-w-xl leading-7 text-base-content/85'>{m.page_home_subtitle()}</p>
-  <div class='mt-6 flex flex-wrap gap-3'>
-    <a href={resolve('contact')} class='btn btn-primary' data-testid='contact-cta'>{m.page_home_cta()}</a>
-    <a href={resolve('services')} class='btn btn-outline'>{m.nav_services()}</a>
+<section class='bg-linear-to-br from-base-100 to-primary/8'>
+  <div class='mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr] lg:py-24'>
+    <div>
+      <h1 class='text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl'>{m.page_home_title()}</h1>
+      <p class='mt-5 max-w-lg leading-relaxed text-pretty text-base-content/80 sm:text-lg'>{m.page_home_subtitle()}</p>
+      <div class='mt-7 flex flex-wrap gap-3'>
+        <a href={resolve('contact')} class='btn btn-primary min-h-11' data-testid='contact-cta'>
+          {m.page_home_cta()}<span class='icon-[tabler--arrow-right] size-4' aria-hidden='true'></span>
+        </a>
+        <a href={resolve('services')} class='btn btn-outline min-h-11'>{m.nav_services()}</a>
+      </div>
+    </div>
+    <svg class='mx-auto hidden w-full max-w-sm text-primary md:block' viewBox='0 0 400 300' fill='none' aria-hidden='true'>
+      <defs>
+        <pattern id='grid' width='16' height='16' patternUnits='userSpaceOnUse'>
+          <circle cx='8' cy='8' r='1' fill='currentColor' opacity='.24' />
+        </pattern>
+      </defs>
+      <rect width='400' height='300' fill='url(#grid)' />
+      <g stroke='currentColor' stroke-linejoin='round' stroke-width='2'>
+        <path d='M48 182 200 98 352 182 352 198 200 282 48 198Z' fill='currentColor' />
+        <path d='M48 134 200 50 352 134 200 218Z' fill='var(--color-base-100)' />
+        <path d='M48 86 200 2 352 86 200 170Z' fill='currentColor' fill-opacity='.16' />
+        <path d='M48 86V182M352 86V182M200 170V282' stroke-dasharray='4 5' />
+        <path d='M144 86 200 55 256 86 200 117Z' fill='currentColor' />
+      </g>
+    </svg>
+  </div>
+</section>
+<section class='mx-auto max-w-6xl px-5 py-10 sm:px-6 lg:py-14'>
+  <h2 class='text-2xl font-semibold'>{m.page_services_title()}</h2>
+  <div class='mt-6 grid gap-7 md:grid-cols-3'>
+    {#each services as service (service.title)}
+      <div class='border-t border-base-content/15 pt-5'>
+        <h3 class='flex items-center gap-3 text-lg font-semibold'>
+          <span class='{service.icon} size-6 hai-fg-primary' aria-hidden='true'></span>{service.title}
+        </h3>
+        <p class='mt-2 leading-7 text-base-content/75'>{service.detail}</p>
+      </div>
+    {/each}
   </div>
 </section>

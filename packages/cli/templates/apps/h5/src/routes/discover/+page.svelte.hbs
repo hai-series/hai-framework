@@ -7,30 +7,42 @@
   const visible = $derived(tasks.map((task, index) => ({ ...task, index })).filter(task => !pendingOnly || !completed[task.index]))
 </script>
 
-<section class='mx-auto max-w-2xl space-y-4 p-4'>
-  <h1 class='text-xl font-semibold'>{m.tasks_title()}</h1>
-  <div class='flex flex-wrap items-center justify-between gap-3'>
-    <span role='status'>{m.task_count({ count: completed.filter(Boolean).length, total: tasks.length })}</span>
-    <label class='flex min-h-11 items-center gap-2'>
-      <input type='checkbox' class='toggle' data-testid='pending-only' bind:checked={pendingOnly} />
+<section class='mx-auto w-full max-w-2xl px-4 py-5 sm:px-8 sm:py-9'>
+  <h1 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.tasks_title()}</h1>
+  <div class='mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-base-content/15 pb-3 text-sm'>
+    <span role='status' class='font-medium tabular-nums hai-fg-primary'>{m.task_count({ count: completed.filter(Boolean).length, total: tasks.length })}</span>
+    <label class='flex min-h-11 cursor-pointer items-center gap-2'>
+      <input type='checkbox' class='toggle toggle-primary' data-testid='pending-only' bind:checked={pendingOnly} />
       {m.task_pending()}
     </label>
   </div>
-  <div class='divide-y divide-base-300'>
+  <div class='divide-y divide-base-content/10'>
     {#each visible as task (task.index)}
-      <details data-testid='demo-task' class='py-2'>
-        <summary class='min-h-11 cursor-pointer py-2 font-medium'>
-          <span class:line-through={completed[task.index]}>{task.title()}</span>
+      <details data-testid='demo-task' class='group py-1.5'>
+        <summary class='flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-field px-2 py-2 font-medium hover:bg-base-200 [&::-webkit-details-marker]:hidden'>
+          {#if completed[task.index]}
+            <span class='icon-[tabler--circle-check-filled] size-6 shrink-0 hai-fg-success' aria-hidden='true'></span>
+            <span class='sr-only'>{m.task_done()}</span>
+          {:else}
+            <span class='grid size-6 shrink-0 place-items-center rounded-full border border-base-content/20 text-xs font-semibold tabular-nums' aria-hidden='true'>{task.index + 1}</span>
+          {/if}
+          <span class='min-w-0 flex-1 wrap-anywhere' class:line-through={completed[task.index]}>{task.title()}</span>
+          <span class='icon-[tabler--chevron-down] size-5 shrink-0 text-base-content/75 group-open:rotate-180 motion-safe:transition-transform' aria-hidden='true'></span>
         </summary>
-        <p class='py-2 text-sm text-base-content/80'>{task.detail()}</p>
-        <label class='flex min-h-11 items-center gap-3'>
-          <input type='checkbox' class='checkbox checkbox-primary' bind:checked={completed[task.index]} />
-          {m.task_done()}
-        </label>
+        <div class='ps-11 pe-2 pb-2'>
+          <p class='text-sm leading-6 wrap-anywhere text-base-content/80'>{task.detail()}</p>
+          <label class='mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-field bg-base-200 px-3 py-2 text-sm font-medium has-checked:bg-primary/10'>
+            <input type='checkbox' class='checkbox checkbox-primary' bind:checked={completed[task.index]} />
+            {m.task_done()}
+          </label>
+        </div>
       </details>
     {:else}
-      <p class='py-5'>{m.task_empty()}</p>
-      <button type='button' class='btn btn-outline' onclick={() => pendingOnly = false}>{m.task_all()}</button>
+      <div class='flex flex-col items-center gap-3 py-10 text-center'>
+        <span class='icon-[tabler--circle-check] size-10 hai-fg-success' aria-hidden='true'></span>
+        <p class='font-semibold'>{m.task_empty()}</p>
+        <button type='button' class='btn btn-outline min-h-11' onclick={() => pendingOnly = false}>{m.task_all()}</button>
+      </div>
     {/each}
   </div>
 </section>

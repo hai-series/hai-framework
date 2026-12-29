@@ -1,19 +1,148 @@
 <script lang='ts'>
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
+  import { WorkspaceLink } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
+
+  const settings = resolve('admin/settings')
 </script>
 
 <svelte:head><title>{m.page_dashboard_title()}</title></svelte:head>
 
-<section class='w-full min-w-0 space-y-6'>
-  <p class='text-base-content/80'>{page.data.appConfig.name}</p>
-  <dl class='divide-y divide-base-300'>
+<div class='start min-w-0 space-y-6 pb-6 sm:space-y-8 lg:p-3'>
+  <section class='masthead relative isolate grid items-center overflow-hidden rounded-box bg-primary text-primary-content'>
+    <div class='min-w-0'>
+      <p class='mb-3 flex items-center gap-2 text-sm font-medium'>
+        <span class='icon-[tabler--cube] size-5 shrink-0' aria-hidden='true'></span>
+        {m.page_home_title()}
+      </p>
+      <h2 class='text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl'>{page.data.appConfig.name}</h2>
+      <p class='mt-3 max-w-md text-sm leading-6 text-pretty sm:text-base'>{m.page_home_subtitle()}</p>
+    </div>
+
+    <!-- 分层立方体与侧栏标志呼应，所有线条跟随主题前景色。 -->
+    <svg class='stack' viewBox='0 0 400 210' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linejoin='round' aria-hidden='true'>
+      <path d='M0 105 200 5l200 100-200 100ZM50 80l200 100m-150-125 200 100M150 30l200 100M50 130 250 30M100 155 300 55M150 180 350 80' opacity='.18' />
+      <path d='m70 74 55 27m150 0 64-32m-64 50 54 27M125 120l-54 27' stroke-dasharray='4 4' opacity='.75' />
+      <g fill='currentColor' stroke='none'>
+        <circle cx='70' cy='74' r='4' /><circle cx='339' cy='69' r='4' />
+        <circle cx='329' cy='146' r='4' /><circle cx='71' cy='147' r='4' />
+      </g>
+      {#each [115, 77, 39] as y (y)}
+        <g transform='translate(200 {y})' fill='var(--color-primary)'>
+          <path d='M-82 8 0-33 82 8v18L0 67-82 26Z' />
+          <path d='M-82 8 0 49l82-41v18L0 67-82 26Z' fill='currentColor' fill-opacity='.12' />
+          <path d='M-82 8 0-33 82 8 0 49Z' fill='currentColor' fill-opacity={y === 39
+            ? 1
+            : 0.22} />
+          <path d='M0 49v18M60 28l9-4' />
+        </g>
+      {/each}
+      <path d='m177 47 23-12 23 12-23 12ZM177 47v21l23 12 23-12V47m-23 12v21' stroke='var(--color-primary)' stroke-width='3' />
+    </svg>
+  </section>
+
+  <section>
+    <h2 class='mb-3 text-base font-semibold'>{m.page_settings_title()}</h2>
+    <div class='preferences grid gap-4'>
+      <WorkspaceLink data-testid='open-settings' href={settings} label={m.home_appearance()} description={m.home_theme_hint()}>
+        {#snippet icon()}
+          <span class='preview grid grid-cols-2 gap-1 rounded-field bg-primary/10 p-3'>
+            <span class='rounded-sm bg-primary'></span><span class='rounded-sm bg-base-content'></span>
+            <span class='rounded-sm bg-base-100 ring-1 ring-inset ring-base-content/20'></span><span class='rounded-sm bg-primary/40'></span>
+          </span>
+        {/snippet}
+      </WorkspaceLink>
+      <WorkspaceLink data-testid='open-language' href={`${settings}?section=language`} label={m.setting_language()} description={m.home_language_hint()}>
+        {#snippet icon()}
+          <span class='preview grid place-items-center rounded-field bg-success/10 hai-fg-success'>
+            <span class='icon-[tabler--language] size-8'></span>
+          </span>
+        {/snippet}
+      </WorkspaceLink>
+    </div>
+  </section>
+
+  <section>
+    <h2 class='mb-3 text-base font-semibold'>{m.home_info()}</h2>
+    <dl class='details grid gap-5 rounded-box bg-base-200/75 p-5 text-sm wrap-anywhere'>
 {{#if features.iam}}
-    <div class='flex flex-wrap justify-between gap-3 py-4'><dt>{m.auth_label_username()}</dt><dd>{page.data.sessionUsername}</dd></div>
+      <div>
+        <dt><span class='icon-[tabler--user]'></span>{m.auth_label_username()}</dt>
+        <dd>{page.data.sessionUsername}</dd>
+      </div>
 {{/if}}
-    <div class='flex justify-between gap-3 py-4'><dt>{m.app_version()}</dt><dd>{page.data.appConfig.version}</dd></div>
-    <div class='flex justify-between gap-3 py-4'><dt>{m.app_env()}</dt><dd>{page.data.appConfig.env}</dd></div>
-  </dl>
-  <a class='btn btn-primary' data-testid='open-settings' href={resolve('admin/settings')}>{m.nav_settings()}</a>
-</section>
+      <div>
+        <dt><span class='icon-[tabler--tag]'></span>{m.app_version()}</dt>
+        <dd class='tabular-nums'>{page.data.appConfig.version}</dd>
+      </div>
+      <div>
+        <dt><span class='icon-[tabler--server]'></span>{m.app_env()}</dt>
+        <dd>{page.data.appConfig.env}</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+
+<style>
+  .start {
+    container-type: inline-size;
+  }
+  .masthead {
+    grid-template-columns: minmax(0, 1fr) 42%;
+    padding: clamp(1.25rem, 3cqi, 2.5rem);
+    background-image: linear-gradient(115deg, transparent 30%, color-mix(in oklab, var(--color-base-content) 15%, transparent));
+  }
+  .stack {
+    width: 100%;
+    max-height: 13rem;
+    margin-block: -1rem;
+    justify-self: center;
+  }
+  .preferences {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  }
+  .preview {
+    width: 3.75rem;
+    aspect-ratio: 1;
+  }
+  .details {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+  dt {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: color-mix(in srgb, currentColor 78%, transparent);
+  }
+  dd {
+    margin-top: .5rem;
+    font-weight: 550;
+  }
+  @container (max-width: 36rem) {
+    .masthead {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stack {
+      position: absolute;
+      right: -4%;
+      top: 0;
+      margin: 0;
+      width: 44%;
+      opacity: .32;
+      z-index: -1;
+    }
+    .preview {
+      width: 3rem;
+    }
+    .details > div {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    dd {
+      margin: 0;
+    }
+  }
+</style>

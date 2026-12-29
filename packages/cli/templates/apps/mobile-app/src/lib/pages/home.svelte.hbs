@@ -13,10 +13,10 @@
   const { nativeRuntime, nativeTokenStorage }: Props = $props()
 </script>
 
-<section class='mx-auto max-w-2xl px-5 py-6'>
+<section class='mx-auto w-full max-w-2xl px-4 py-5 sm:px-8 sm:py-9'>
   <TaskOverview />
-  <a class='btn min-h-11 w-full btn-primary' data-testid='open-tasks' href='#/tasks'>{m.task_open()}</a>
-  <p class='mt-3 text-center text-sm text-base-content/75'>{m.task_intro()}</p>
+  <a class='btn min-h-12 w-full btn-primary' data-testid='open-tasks' href='#/tasks'>{m.task_open()} <span class='icon-[tabler--arrow-right] size-4' aria-hidden='true'></span></a>
+  <p class='mt-3 text-center text-sm leading-relaxed text-pretty text-base-content/75'>{m.task_intro()}</p>
   <details class='mt-6 border-t border-base-content/10'>
     <summary class='cursor-pointer py-3 font-medium'>{m.status_title()}</summary>
     <p class='mb-3 text-xs text-base-content/80'>{appConfig.name} · {appConfig.version} · {appConfig.env}</p>

@@ -32,15 +32,15 @@
   <title>{m.page_services_title()}</title>
 </svelte:head>
 
-<section class='mx-auto w-full max-w-[120rem] px-4 py-16 sm:px-6 lg:px-8'>
+<section class='mx-auto w-full max-w-6xl space-y-6 px-5 py-10 sm:px-6 lg:py-16'>
   <PageHeader title={m.page_services_title()} description={m.page_services_desc()} />
 
-  <div class='grid grid-cols-1 md:grid-cols-3 gap-6'>
+  <div class='grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6'>
     {#each services as service (service.id)}
-      <Card shadow='sm' class='bg-base-100'>
+      <Card shadow={false} class='border border-base-content/10 bg-base-100'>
         <span class='{service.icon} size-8 text-primary'></span>
         <h2 class='mt-3 text-lg font-semibold'>{service.title}</h2>
-        <p class='mt-1 text-sm text-base-content/80'>{service.desc}</p>
+        <p class='mt-2 text-sm leading-relaxed text-base-content/80'>{service.desc}</p>
       </Card>
     {/each}
   </div>

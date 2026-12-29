@@ -100,7 +100,7 @@ After editing source files, run `pnpm lint` at the project root. It runs `check:
 
 #### Admin interface templates
 
-`admin` shows the app version and environment and provides theme and language settings. With authentication enabled, users can check their account and sign out. The `website` contact page indicates that messaging is unavailable. In `h5` and `mobile-app`, expand a sample task, mark it complete and filter pending tasks. Reloading resets progress. When a `fullstack` user search fails, previous results are labeled and actions are disabled. Retry repeats the failed query.
+The `admin` dashboard displays the app version and environment. Its appearance and language links open `/admin/settings` and `/admin/settings?section=language` respectively. With authentication enabled, users can check their account and sign out. The `website` contact page indicates that messaging is unavailable. In `h5` and `mobile-app`, expand a sample task, mark it complete and filter pending tasks. Reloading resets progress. When a `fullstack` user search fails, previous results are labeled and actions are disabled. Retry repeats the failed query.
 
 In `fullstack`, Web, App and Desktop share the user and audit pages. After a successful search, users can check the match count and remove individual filters. The audit page shows seven-day statistics and a chronological reader for the current page or selected events. Detail and backup permissions still apply.
 

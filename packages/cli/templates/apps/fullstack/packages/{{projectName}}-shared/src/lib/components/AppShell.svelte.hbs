@@ -119,7 +119,7 @@
       {#if group === 'identity'}
         {#each identity as item (item.id)}
           <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {item.id === store.page
-              ? 'bg-primary/10 font-medium text-primary'
+              ? 'bg-primary/10 font-semibold hai-fg-primary'
               : 'text-base-content/80 hover:bg-base-content/5'}"
             aria-current={item.id === store.page
               ? 'page'
@@ -128,7 +128,7 @@
       {:else if group === 'settings'}
         {#each personal as item (item.id)}
           {@const selected = inSettings && item.id === store.settingsSection}
-          <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {selected ? 'bg-primary/10 font-medium text-primary' : 'text-base-content/80 hover:bg-base-content/5'}"
+          <a class="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm {selected ? 'bg-primary/10 font-semibold hai-fg-primary' : 'text-base-content/80 hover:bg-base-content/5'}"
             aria-current={selected ? 'page' : undefined} data-testid="nav-{item.id}" href={item.id === 'profile'
               ? '#/settings'
               : `#/settings?section=${item.id}`} onclick={closeMenu}>{item.label}</a>
@@ -156,7 +156,7 @@
       <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2" aria-label={m.nav_primary()}>
         {#each primary as item (item.id)}
           <a class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors {active === item.id
-            ? 'bg-primary/10 font-medium text-primary'
+            ? 'bg-primary font-medium text-primary-content shadow-sm'
             : 'text-base-content/80 hover:bg-base-content/5'}" aria-label={item.label}
             title={small ? item.label : undefined} aria-current={active === item.id
               ? 'true'
@@ -205,7 +205,7 @@
 {{/if}}
           <Badge variant="ghost" size="sm" data-testid="app-environment">{store.info?.env}</Badge>
           {#if store.user}
-            <BareButton class="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-base-content/5 sm:px-2" ariaLabel={m.settings_title()} onclick={() => store.openSettings('profile')} data-guide="admin-profile">
+            <BareButton class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-1 py-1 hover:bg-base-content/5 sm:px-2" ariaLabel={m.settings_title()} onclick={() => store.openSettings('profile')} data-guide="admin-profile">
               <Avatar name={store.user.displayName || store.user.username} src={store.user.avatarUrl} size="sm" />
               <span class="hidden max-w-36 truncate text-sm sm:block">{store.user.displayName || store.user.username}</span>
             </BareButton>
