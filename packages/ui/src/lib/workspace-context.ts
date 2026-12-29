@@ -19,3 +19,13 @@ export interface WorkspaceContext {
  * ```
  */
 export const workspaceContextKey = Symbol('hai-workspace')
+
+/**
+ * 向最近的二级导航报告顶栏已占用的宽度，单位为 CSS 像素。
+ * @example 模块内部上下文
+ * ```ts
+ * const key: symbol = workspaceNavigationKey
+ * void key
+ * ```
+ */
+export const workspaceNavigationKey = Symbol('hai-workspace-navigation')
