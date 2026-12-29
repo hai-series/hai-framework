@@ -865,20 +865,47 @@
 {/snippet}
 
 {#if !data.user}
-  <main class='agent-rail grid min-h-dvh place-items-center p-5'>
-    <section class='agent-shadow w-full max-w-sm rounded-2xl border agent-divider bg-base-100 p-7 sm:p-9'>
-      <div class='mb-6 flex items-center gap-3'>
-        <span class='agent-mark' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
-        <h1 class='text-2xl font-semibold tracking-tight'>{m.app_name()}</h1>
+  <main class='agent-login grid min-h-dvh grid-cols-1 place-items-center px-4 py-6 sm:p-8'>
+    <section class='agent-shadow grid w-full min-w-0 max-w-md grid-cols-1 overflow-hidden rounded-box border agent-divider bg-base-100 md:max-w-4xl md:grid-cols-2'>
+      <header class='agent-login-brand flex min-w-0 flex-col justify-between gap-5 p-6 sm:p-8 md:p-10'>
+        <div class='flex items-center gap-3'>
+          <span class='inline-grid size-10 place-items-center rounded-field bg-primary-content text-primary' aria-hidden='true'><span class='icon-[tabler--terminal-2] size-6'></span></span>
+          <h1 class='text-2xl font-semibold tracking-tight'>{m.app_name()}</h1>
+        </div>
+        <!-- 以任务分支、终端和输出文档表现工作台的用途。 -->
+        <svg viewBox='0 0 340 178' aria-hidden='true' class='hidden w-full md:block' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'>
+          <path d='M12 88h53c28 0 16-49 49-49h36m-85 49c28 0 16 49 49 49h36m-70-49h180c28 0 16-49 49-49h21m-70 49c28 0 16 49 49 49h21' opacity='.45' />
+          <path d='M158 39h80c28 0 16 49 49 49h43M158 137h80c28 0 16-49 49-49h43' opacity='.4' stroke-dasharray='3 6' />
+          <g fill='var(--color-primary)'>
+            <circle cx='45' cy='88' r='6' />
+            <circle cx='128' cy='39' r='6' />
+            <circle cx='128' cy='137' r='6' />
+            <circle cx='307' cy='88' r='6' />
+            <rect x='155' y='26' width='73' height='26' rx='7' />
+            <rect x='155' y='124' width='73' height='26' rx='7' />
+          </g>
+          <path d='M168 39h26m8 0h13m-47 98h9m8 0h30' opacity='.85' />
+          <rect x='101' y='64' width='97' height='48' rx='10' fill='currentColor' stroke='none' />
+          <path d='m117 78 11 10-11 10m18 0h15' stroke='var(--color-primary)' stroke-width='3' />
+          <path d='M226 83h22m-22 9h13' />
+        </svg>
+        <p class='text-sm leading-relaxed text-balance md:text-base'>{m.compose_hint()}</p>
+      </header>
+      <div class='min-w-0 self-center p-6 sm:p-8 md:px-10 md:py-12'>
+        <h2 class='mb-5 text-xl font-semibold tracking-tight sm:text-2xl'>{m.login()}</h2>
+        {@render logoutFailure()}
+        <form method='POST' action='?/login' class='grid gap-4'>
+          <label class='grid gap-1.5 text-sm font-medium'>{m.username()}<input name='username' class='input min-h-11 w-full min-w-0 border-base-content/45' autocomplete='username' required minlength='3' maxlength='100' /></label>
+          <label class='grid gap-1.5 text-sm font-medium'>{m.password()}<input type='password' name='password' class='input min-h-11 w-full min-w-0 border-base-content/45' autocomplete='current-password' required maxlength='128' /></label>
+          {#if form?.error === 'credentials'}
+            <p role='alert' class='flex gap-2 text-sm hai-fg-error'>
+              <span class='icon-[tabler--alert-circle] mt-0.5 size-4 shrink-0' aria-hidden='true'></span>{m.credentials()}
+            </p>
+          {/if}
+          <button class='btn btn-primary mt-2 min-h-11 w-full' name='operation' value='login'>{m.login()}<span class='icon-[tabler--arrow-right] size-4' aria-hidden='true'></span></button>
+          {#if data.registration}<button class='btn btn-outline min-h-11 w-full border-base-content/30' name='operation' value='signup'>{m.signup()}</button>{/if}
+        </form>
       </div>
-      {@render logoutFailure()}
-      <form method='POST' action='?/login' class='grid gap-4'>
-        <label class='grid gap-1.5 text-sm font-medium'>{m.username()}<input name='username' class='input w-full' autocomplete='username' required minlength='3' maxlength='100' /></label>
-        <label class='grid gap-1.5 text-sm font-medium'>{m.password()}<input type='password' name='password' class='input w-full' autocomplete='current-password' required maxlength='128' /></label>
-        {#if form?.error === 'credentials'}<p role='alert' class='text-sm text-error'>{m.credentials()}</p>{/if}
-        <button class='btn btn-primary w-full' name='operation' value='login'>{m.login()}</button>
-        {#if data.registration}<button class='btn btn-ghost w-full' name='operation' value='signup'>{m.signup()}</button>{/if}
-      </form>
     </section>
   </main>
 {:else}
@@ -894,7 +921,7 @@
           <div class='px-3 pb-3'>
             {#if task || pane !== 'workspace'}<button class='agent-new-task btn btn-sm w-full justify-start' disabled={!home} onclick={newTask}><span class='icon-[tabler--plus] agent-icon' aria-hidden='true'></span>{m.new_task()}</button>{/if}
           </div>
-          <nav class='grid gap-0.5 px-3 pb-4 text-sm' aria-label={m.workspace()}>
+          <nav class='grid gap-1 px-3 pb-4 text-sm' aria-label={m.workspace()}>
             {#each [
               { id: 'workspace', icon: 'icon-[tabler--layout-sidebar]' },
               ...(home?.workbench?.tools
@@ -913,7 +940,7 @@
               { id: 'personal', icon: 'icon-[tabler--adjustments]' },
               { id: 'permissions', icon: 'icon-[tabler--shield-check]' },
             ] as item (item.id)}
-              <button class:btn-active={pane === item.id} class='btn btn-ghost btn-sm justify-start' disabled={!home} onclick={() => {
+              <button class:btn-active={pane === item.id} class='btn btn-ghost btn-sm min-h-10 justify-start pointer-coarse:min-h-11' disabled={!home} onclick={() => {
                 void navigatePane(item.id as Pane)
               }}><span class={`${item.icon} agent-icon`}></span>{labels[item.id as keyof typeof labels]()}</button>
             {/each}
@@ -1008,7 +1035,7 @@
                     <div class='mx-auto my-auto max-w-xl pb-6 pt-8 text-center'>
                       <span class='agent-mark mx-auto mb-4' aria-hidden='true'><span class='icon-[tabler--terminal-2] text-lg'></span></span>
                       <h2 class='text-2xl font-semibold tracking-tight sm:text-3xl'>{m.compose_title()}</h2>
-                      <p class='agent-muted mt-2 text-sm'>{m.compose_hint()}</p>
+                      <p class='agent-muted mt-2 text-sm leading-relaxed text-pretty'>{m.compose_hint()}</p>
                       {#if !task}<button class='btn btn-primary mt-5' disabled={!home} onclick={newTask}>{m.new_task()}</button>{/if}
                     </div>
                   {:else}

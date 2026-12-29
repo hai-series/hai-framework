@@ -138,29 +138,29 @@
   ui.useToastFeedback(() => error)
 </script>
 
-<Card class='flex min-h-[42rem] flex-col border border-base-content/8 bg-base-100/88 shadow-xl shadow-base-content/5' padding='none'>
-  <div class='flex flex-wrap items-center justify-between gap-3 border-b border-base-content/8 px-5 py-4'>
+<Card class='min-w-0 border border-base-content/10 bg-base-100' padding='none'>
+  <div class='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-base-content/10 p-4 sm:px-6'>
     <div>
       <h2 class='flex items-center gap-2 text-lg font-semibold'>
         <span class='icon-[tabler--messages] size-5 text-primary'></span>
         {m.chat_title()}
       </h2>
-      <p class='mt-1 text-sm text-base-content/55'>{m.chat_description()}</p>
+      <p class='mt-1 text-sm leading-relaxed text-base-content/80'>{m.chat_description()}</p>
     </div>
-    <div class='flex items-center gap-3'>
-      <label class='flex cursor-pointer items-center gap-2 text-sm'>
+    <div class='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 max-sm:w-full'>
+      <label class='flex min-h-11 cursor-pointer items-center gap-2 text-sm'>
         <ToggleInput bind:checked={useMemory} class='toggle toggle-primary toggle-sm' />
         <span>{m.chat_memory_toggle()}</span>
       </label>
-      <Button size='sm' variant='ghost' onclick={resetConversation}>{m.chat_reset()}</Button>
+      <Button size='sm' class='min-h-11' variant='ghost' onclick={resetConversation}>{m.chat_reset()}</Button>
     </div>
   </div>
 
-  <div class='flex-1 space-y-4 overflow-y-auto px-5 py-5' data-testid='chat-messages' aria-live='polite'>
+  <div class='min-h-36 min-w-0 flex-1 space-y-4 overflow-y-auto p-4 sm:min-h-48 sm:p-6' data-testid='chat-messages' aria-live='polite'>
     {#each messages as message, index (`${message.role}-${index}`)}
       <div class:justify-end={message.role === 'user'} class='flex'>
         <div
-          class='max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-6 whitespace-pre-wrap'
+          class='min-w-0 max-w-[min(88%,48rem)] rounded-box px-4 py-3 text-sm leading-6 wrap-anywhere whitespace-pre-wrap'
           class:bg-primary={message.role === 'user'}
           class:text-primary-content={message.role === 'user'}
           class:bg-base-200={message.role === 'assistant'}
@@ -171,33 +171,33 @@
       </div>
     {/each}
     {#if busy}
-      <div class='flex items-center gap-2 text-sm text-base-content/55' data-testid='chat-loading'>
+      <div class='flex items-center gap-2 text-sm text-base-content/80' data-testid='chat-loading'>
         <span class='loading loading-dots loading-sm text-primary'></span>
         {m.chat_thinking()}
       </div>
     {/if}
   </div>
 
-  <form class='border-t border-base-content/8 p-4' onsubmit={submit}>
+  <form class='border-t border-base-content/10 px-4 pt-4 sm:px-6' onsubmit={submit}>
     {#if remembering}
-      <div class='mb-2 flex items-center gap-2 text-xs text-base-content/50'>
+      <div class='mb-2 flex items-center gap-2 text-sm text-base-content/80'>
         <span class='loading loading-dots loading-xs'></span>
         {m.chat_remembering()}
       </div>
     {/if}
-    <div class='flex items-end gap-3'>
+    <div class='grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]'>
       <textarea
-        class='textarea textarea-bordered min-h-24 flex-1 resize-none bg-base-100'
+        class='textarea min-h-24 w-full min-w-0 resize-none border-base-content/45 bg-base-100 leading-relaxed'
         bind:value={prompt}
         placeholder={m.chat_placeholder()}
         maxlength='4000'
         aria-label={m.chat_input_label()}
       ></textarea>
-      <Button type='submit' variant='primary' disabled={busy || !prompt.trim()} data-testid='chat-send'>
+      <Button type='submit' variant='primary' class='min-h-11' disabled={busy || !prompt.trim()} data-testid='chat-send'>
         <span class='icon-[tabler--send] size-4'></span>
         {m.chat_send()}
       </Button>
     </div>
   </form>
-  <div class='px-5 pb-5'><ApiGuide id='chat-panel' /></div>
+  <div class='px-4 pb-4 sm:px-6 sm:pb-6'><ApiGuide id='chat-panel' /></div>
 </Card>

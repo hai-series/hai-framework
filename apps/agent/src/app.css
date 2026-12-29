@@ -20,7 +20,7 @@
   font-family: Inter, 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
   --agent-rail: color-mix(in oklab, var(--color-base-200), var(--color-base-100) 40%);
   --agent-line: color-mix(in oklab, var(--color-base-content) 12%, transparent);
-  --agent-muted: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+  --agent-muted: color-mix(in oklab, var(--color-base-content) 74%, var(--color-base-100));
 }
 
 body {
@@ -64,10 +64,10 @@ body {
   place-items: center;
   inline-size: 36px;
   block-size: 36px;
-  color: white;
-  background: #3c5fe3;
-  border-radius: 11px;
-  box-shadow: 0 3px 10px rgb(28 55 185 / 24%);
+  color: var(--color-primary-content);
+  background: var(--color-primary);
+  border-radius: var(--radius-field);
+  box-shadow: var(--hai-shadow-sm);
 }
 
 .agent-shell {
@@ -80,10 +80,16 @@ body {
   --hai-focus-color: color-mix(in oklab, var(--color-base-content) 73%, var(--color-base-100));
 }
 
-.agent-shell .agent-mark {
-  color: var(--color-base-100);
-  background: var(--color-base-content);
-  box-shadow: none;
+/* 工作台连线图和网格仅出现在品牌区，表单使用纯色表面。 */
+.agent-login {
+  background: var(--agent-rail);
+}
+
+.agent-login-brand {
+  color: var(--color-primary-content);
+  background:
+    radial-gradient(color-mix(in oklab, currentColor 14%, transparent) 1px, transparent 1px)
+      center / 20px 20px var(--color-primary);
 }
 
 .agent-new-task {

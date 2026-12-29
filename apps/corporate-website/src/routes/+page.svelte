@@ -103,33 +103,48 @@
   <meta property='og:type' content='website' />
 </svelte:head>
 
-<section class='mx-auto grid max-w-6xl gap-8 px-5 py-9 md:grid-cols-[3fr_2fr] md:items-center md:gap-16 md:py-16'>
-  <div>
-    <h1 class='text-3xl font-semibold tracking-tight text-balance sm:text-5xl sm:leading-tight'>{m.home_title()}</h1>
-    <p class='mt-4 max-w-xl leading-7 text-base-content/85'>{m.home_subtitle()}</p>
-    <div class='mt-6 flex flex-wrap gap-3'>
-      <a class='btn btn-primary' href={resolve('partners')}>{m.home_partner_cta()}</a>
-      <a class='btn btn-outline' href={resolve('services')}>{m.home_service_cta()}</a>
+<section class='border-b border-base-content/10 bg-linear-to-br from-base-100 to-base-200'>
+  <div class='mx-auto grid max-w-6xl gap-8 px-5 py-10 md:grid-cols-[1.3fr_1fr] md:items-center md:gap-12 lg:py-18'>
+    <div>
+      <h1 class='headline max-w-[10em] text-4xl font-semibold tracking-tight text-balance leading-tight sm:text-5xl lg:text-6xl'>{m.home_title()}</h1>
+      <p class='mt-5 max-w-lg text-base leading-relaxed text-pretty text-base-content/80 sm:text-lg'>{m.home_subtitle()}</p>
+      <div class='mt-7 flex flex-wrap gap-3'>
+        <a class='btn btn-primary min-h-11' href={resolve('partners')}>{m.home_partner_cta()}<span class='icon-[tabler--arrow-right] size-4' aria-hidden='true'></span></a>
+        <a class='btn btn-outline min-h-11' href={resolve('services')}>{m.home_service_cta()}</a>
+      </div>
     </div>
-  </div>
-  <div class='border-s-2 border-primary ps-5 sm:ps-8'>
-    <h2 class='text-xl font-semibold'>{m.partner_process_title()}</h2>
-    <ol class='mt-3 list-inside list-decimal space-y-2 text-base-content/85 marker:font-medium'>
-      <li>{m.partner_process_step_1()}</li>
-      <li>{m.partner_process_step_2()}</li>
-      <li>{m.partner_process_step_3()}</li>
-      <li>{m.partner_process_step_4()}</li>
-    </ol>
-    <p class='mt-4 text-sm font-medium'>{m.partner_form_intro()}</p>
+    <div class='process relative isolate overflow-hidden rounded-box bg-neutral p-6 text-neutral-content sm:p-8'>
+      <h2 class='text-lg font-semibold'>{m.partner_process_title()}</h2>
+      <ol class='my-5 grid gap-3'>
+        {#each [
+          m.partner_process_step_1(),
+          m.partner_process_step_2(),
+          m.partner_process_step_3(),
+          m.partner_process_step_4(),
+        ] as step, i (step)}
+          <li class='group flex items-center gap-4'>
+            <span aria-hidden='true' class='relative grid size-8 shrink-0 place-items-center rounded-full border border-current/35 font-mono text-xs after:absolute after:top-full after:h-3.5 after:border-s after:border-current/35 group-last:after:hidden'>0{i + 1}</span>
+            {step}
+          </li>
+        {/each}
+      </ol>
+      <p class='border-t border-current/20 pt-4 text-sm leading-relaxed text-neutral-content/85'>{m.partner_form_intro()}</p>
+    </div>
   </div>
 </section>
 
-<section class='mx-auto max-w-6xl px-5 pb-8'>
+<section class='mx-auto max-w-6xl px-5 py-12 lg:py-16'>
   <h2 class='mb-5 text-2xl font-semibold'>{m.services_page_title()}</h2>
   <div class='grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4'>
-    {#each services as service (service[0])}
+    {#each services as service, i (service[0])}
       <div class='border-t border-base-300 pt-4'>
-        <h3 class='font-semibold'>{service[0]}</h3>
+        <span aria-hidden='true' class={['mb-3 size-6 hai-fg-primary', [
+          'icon-[tabler--code]',
+          'icon-[tabler--cloud]',
+          'icon-[tabler--shield-lock]',
+          'icon-[tabler--database]',
+        ][i]]}></span>
+        <h3 class='text-lg font-semibold'>{service[0]}</h3>
         <ul class='mt-2 space-y-1 text-sm leading-6 text-base-content/85'>
           {#each service.slice(1) as step (step)}<li>{step}</li>{/each}
         </ul>
@@ -139,16 +154,16 @@
 </section>
 
 <!-- AI 智能助手 -->
-<section class='py-20 px-4 lg:px-8'>
+<section class='bg-base-200/60 px-5 py-12 lg:py-16'>
   <div class='max-w-3xl mx-auto'>
     <div class='text-center mb-8'>
       <h2 class='text-3xl font-bold tracking-tight text-base-content'>{m.home_ai_title()}</h2>
       <p class='text-base-content/80 mt-2'>{m.home_ai_subtitle()}</p>
     </div>
 
-    <Card shadow='md' padding='lg'>
+    <Card shadow='sm' padding='md'>
       <!-- 聊天消息区域 -->
-      <div class='min-h-50 max-h-75 overflow-y-auto space-y-3 mb-4'>
+      <div class='min-h-32 max-h-75 overflow-y-auto space-y-3 mb-4'>
         {#each chatMessages as msg (msg.id)}
           <div class="chat {msg.role === 'user'
             ? 'chat-end'
@@ -170,7 +185,7 @@
       </div>
 
       <!-- 输入区域 -->
-      <form class='flex gap-2' onsubmit={handleChat}>
+      <form class='flex items-center gap-2 [&>.fieldset]:min-w-0' onsubmit={handleChat}>
         <Input
           placeholder={m.home_ai_placeholder()}
           bind:value={chatInput}
@@ -185,10 +200,31 @@
 </section>
 
 <!-- CTA 区域 -->
-<section class='py-20 px-4 bg-base-200/50'>
+<section class='py-16 px-5'>
   <div class='max-w-3xl mx-auto text-center'>
     <h2 class='text-3xl font-bold tracking-tight text-base-content mb-4'>{m.home_cta_title()}</h2>
     <p class='text-base-content/80 mb-8'>{m.home_cta_subtitle()}</p>
     <a class='btn btn-primary' href={resolve('contact')}>{m.home_cta_button()}</a>
   </div>
 </section>
+
+<style>
+  @media (width < 40rem) {
+    .headline:lang(zh) {
+      max-inline-size: 6em;
+      text-wrap: wrap;
+    }
+  }
+  .process {
+    background-image: linear-gradient(115deg, transparent 28%, color-mix(in oklab, var(--color-primary) 36%, transparent));
+  }
+  .process::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(currentColor 1px, transparent 1.25px) 0 0 / 14px 14px;
+    mask-image: linear-gradient(115deg, transparent 35%, black);
+    opacity: 0.23;
+  }
+</style>

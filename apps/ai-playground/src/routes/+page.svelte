@@ -118,16 +118,16 @@
               aria-current={section.id === active.id
                 ? 'page'
                 : undefined}
-              class='flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-base-content/75 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary'
+              class='flex min-h-11 min-w-0 items-center gap-2.5 rounded-field px-3 py-2.5 text-sm font-medium wrap-anywhere text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-content'
             >
-              <span class={`${section.icon} size-[1.1rem] shrink-0`} aria-hidden='true'></span>
+              <span class={`${section.icon} size-[1.1rem] shrink-0 max-md:hidden`} aria-hidden='true'></span>
               {section.title()}
             </a>
           {/each}
         </nav>
         <div class='lab-service'>
-          <span class='text-xs text-base-content/60'>{m.status_connection()}</span>
-          <span class='mt-1.5 flex items-center gap-2 text-sm font-semibold' data-testid='connection-status'>
+          <span class='text-xs text-base-content/75 max-[30rem]:sr-only'>{m.status_connection()}</span>
+          <span class='flex items-center gap-2 text-sm font-semibold' data-testid='connection-status'>
             <span class='size-2 rounded-full' class:bg-success={status?.ready} class:bg-error={statusError} class:bg-warning={!status?.ready && !statusError}></span>
             {statusError
               ? m.lab_service_failed()
@@ -136,7 +136,7 @@
               : m.status_loading()}
           </span>
           {#if statusError}
-            <button type='button' class='btn btn-sm btn-outline' onclick={() => retryStatus++}>{m.status_check()}</button>
+            <button type='button' class='btn btn-sm btn-outline border-base-content/30 pointer-coarse:min-h-11' onclick={() => retryStatus++}>{m.status_check()}</button>
           {/if}
         </div>
       </aside>
@@ -145,25 +145,28 @@
     <section class='lab-content min-w-0 px-4 py-3 sm:py-6 sm:px-7 lg:px-10 lg:py-9' aria-labelledby='lab-section-title'>
       <header class='mb-3 sm:mb-6 max-w-4xl'>
         <h1 id='lab-section-title' class='text-2xl font-bold tracking-tight sm:text-3xl'>{active.title()}</h1>
-        <p class='mt-2 hidden sm:block text-sm leading-6 text-base-content/80 sm:text-base'>{active.description()}</p>
+        <p class='mt-2 text-pretty text-sm leading-6 text-base-content/80 sm:text-base'>{active.description()}</p>
       </header>
 
       {#if active.id === 'setup'}
-        <div data-testid='setup-guide' class='grid gap-4 md:grid-cols-2'>
-          {#each setup as item (item.source)}
-            <section class='rounded-2xl border border-base-content/10 bg-base-100 p-5 sm:p-6'>
-              <h2 class='text-base font-semibold'>{item.title()}</h2>
-              <p class='mt-2 text-sm leading-6 text-base-content/70'>{item.description()}</p>
-              <p class='mt-3 font-mono text-xs wrap-anywhere text-primary'>{item.source}</p>
-            </section>
+        <ol data-testid='setup-guide' class='grid gap-px overflow-hidden rounded-box border border-base-content/10 bg-base-content/10 lg:grid-cols-2'>
+          {#each setup as item, index (item.source)}
+            <li class='flex min-w-0 items-start gap-3 bg-base-100 p-4 sm:gap-4 sm:p-6'>
+              <span class='grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-mono text-sm font-medium hai-fg-primary' aria-hidden='true'>0{index + 1}</span>
+              <div class='min-w-0'>
+                <h2 class='pt-1 text-base font-semibold'>{item.title()}</h2>
+                <p class='mt-1 text-sm leading-6 text-base-content/80'>{item.description()}</p>
+                <code class='mt-3 inline-block max-w-full rounded-md bg-base-200 px-2 py-1 text-xs leading-5 wrap-anywhere'>{item.source}</code>
+              </div>
+            </li>
           {/each}
-        </div>
+        </ol>
         <ApiGuide id='setup-panel' />
-        <section class='mt-5 rounded-2xl border border-base-content/10 bg-base-100 p-5 sm:p-6' aria-label={m.status_title()}>
+        <section class='mt-7 border-t border-base-content/15 pt-5' aria-label={m.status_title()}>
           <h2 class='text-base font-semibold'>{m.status_title()}</h2>
           <dl class='mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
             {#each modelStatus as model (model.title)}
-              <div class='min-w-0 rounded-lg bg-base-200 px-3 py-2.5'>
+              <div class='min-w-0 border-s-2 border-base-content/20 ps-3'>
                 <dt class='text-xs text-base-content/65'>{model.title}</dt>
                 <dd class='mt-1 font-mono text-sm wrap-anywhere'>{model.value ?? '—'}</dd>
               </div>
@@ -182,7 +185,7 @@
       {:else}
         {#if active.id === 'models' || active.id === 'context'}
           <details class='mb-3'>
-            <summary class='cursor-pointer py-2 text-sm font-medium'>{m.profile_label()} · {profileId}</summary>
+            <summary class='min-h-11 cursor-pointer py-3 text-sm font-medium wrap-anywhere'>{m.profile_label()} · {profileId}</summary>
             <div class='flex flex-wrap items-center gap-3 py-2'>
               <label class='text-sm font-medium' for='profile-id'>{m.profile_label()}</label>
               <input id='profile-id' class='input input-bordered input-sm max-w-full bg-base-100 sm:w-44' bind:value={profileId} maxlength='64' />

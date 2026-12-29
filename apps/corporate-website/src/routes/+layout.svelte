@@ -5,7 +5,8 @@
    */
   import { browser } from '$app/env'
   import { resolve } from '$app/paths'
-  import { LanguageSwitch, PageLayout, ThemeSelector, ui } from '@h-ai/ui'
+  import { page } from '$app/state'
+  import { LanguageSwitch, PageLayout, Popover, ThemeSelector, ui } from '@h-ai/ui'
   import * as m from '#lib/paraglide/messages.js'
   import { getLocale, setLocale } from '#lib/paraglide/runtime.js'
   import '../app.css'
@@ -16,6 +17,7 @@
 
   const { children }: Props = $props()
 
+  let menuOpen = $state(false)
   let currentTheme = $state('corporate')
   let currentLocale = $state<'zh-CN' | 'en-US' | 'ja-JP'>('zh-CN')
 
@@ -77,70 +79,55 @@
   })
 </script>
 
+{#snippet navigation()}
+  {#each navItems as item (item.href)}
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- 导航地址已通过 resolve 生成。 -->
+    <a
+      href={item.href}
+      aria-current={page.url.pathname === item.href
+        ? 'page'
+        : undefined}
+      class='flex min-h-11 items-center rounded-lg px-3 text-sm text-base-content/80 hover:bg-base-200 aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-base-content lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-2 lg:aria-[current=page]:border-primary lg:aria-[current=page]:bg-transparent'
+      onclick={() => menuOpen = false}
+    >{item.label}</a>
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
+  {/each}
+{/snippet}
+
 <PageLayout mainClass='bg-base-100'>
   {#snippet header()}
-    <header class='sticky top-0 z-50 border-b border-base-200/80 bg-base-100/90 backdrop-blur'>
-      <div class='navbar mx-auto w-full max-w-[120rem] px-4 lg:px-8'>
-        <div class='flex-1'>
-          <a href={resolve('/')} class='text-lg lg:text-xl font-semibold tracking-wide'>
-            {m.brand()}
-          </a>
+    <header class='sticky top-0 z-50 border-b border-base-content/10 bg-base-100/95 backdrop-blur'>
+      <div class='mx-auto flex min-h-16 w-full max-w-6xl items-center gap-1 px-4 sm:gap-3 sm:px-5'>
+        <a href={resolve('/')} class='me-auto flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight'>
+          <span class='icon-[tabler--layers-intersect] size-8 shrink-0 text-primary' aria-hidden='true'></span>
+          <span class='wrap-anywhere'>{m.brand()}</span>
+        </a>
+        <nav class='hidden gap-1 lg:flex xl:gap-3'>{@render navigation()}</nav>
+        <div class='flex shrink-0 items-center gap-1 sm:border-s sm:border-base-content/15 sm:ps-3'>
+          <span class='sr-only'>{m.layout_theme()}</span>
+          <ThemeSelector {currentTheme} onchange={handleThemeChange} compact grouped />
+          <span class='sr-only'>{m.layout_language()}</span>
+          <LanguageSwitch currentLanguage={currentLocale} onchange={handleLanguageChange} compact />
         </div>
-
-        <nav class='hidden lg:flex'>
-          <ul class='menu menu-horizontal px-1'>
-            {#each navItems as item (item.href)}
-              <li><!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-                <a href={item.href}>{item.label}</a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve --></li>
-            {/each}
-          </ul>
-        </nav>
-
-        <div class='flex items-center gap-2'>
-          <ThemeSelector
-            currentTheme={currentTheme}
-            onchange={handleThemeChange}
-            showPreview={false}
-            grouped
-            class='hidden md:block'
-          />
-
-          <LanguageSwitch
-            currentLanguage={currentLocale}
-            onchange={handleLanguageChange}
-            class='hidden sm:block'
-          />
-
-          <a href={resolve('partners/admin/login')} class='btn btn-sm btn-outline hidden md:inline-flex'>
-            {m.nav_partner_admin()}
-          </a>
-
-          <div class='dropdown dropdown-end lg:hidden'>
-            <button type='button' class='btn btn-ghost btn-square' aria-label={m.layout_menu()}>
-              <svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' class='inline-block w-5 h-5 stroke-current'><path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 6h16M4 12h16M4 18h16'></path></svg>
-            </button>
-            <ul class='menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-64 p-2 shadow border border-base-200'>
-              {#each navItems as item (item.href)}
-                <li><!-- eslint-disable svelte/no-navigation-without-resolve -- 菜单字段已由 resolve 生成完整挂载地址；规则无法追踪派生/筛选后的集合，不能二次添加前缀。 -->
-                  <a href={item.href}>{item.label}</a>
-                  <!-- eslint-enable svelte/no-navigation-without-resolve --></li>
-              {/each}
-              <li><a href={resolve('partners/admin/login')}>{m.nav_partner_admin()}</a></li>
-              <li class='mt-1 px-3 py-2 text-xs text-base-content/80'>{m.layout_theme()}</li>
-              <li class='px-3'><ThemeSelector currentTheme={currentTheme} onchange={handleThemeChange} showPreview={false} grouped /></li>
-              <li class='mt-1 px-3 py-2 text-xs text-base-content/80'>{m.layout_language()}</li>
-              <li class='px-3'><LanguageSwitch currentLanguage={currentLocale} onchange={handleLanguageChange} /></li>
-            </ul>
-          </div>
-        </div>
+        <a href={resolve('partners/admin/login')} class='btn btn-sm btn-outline hidden lg:inline-flex'>
+          {m.nav_partner_admin()}
+        </a>
+        <Popover bind:open={menuOpen} nativeTrigger align='end' ariaLabel={m.layout_menu()} class='lg:hidden'
+                 triggerClass='btn btn-ghost btn-square min-h-11 min-w-11' panelClass='w-64 max-h-[75dvh] overflow-y-auto p-2 lg:hidden'>
+          {#snippet triggerContent()}
+            <span class='sr-only'>{m.layout_menu()}</span>
+            <span class='icon-[tabler--menu-2] size-5' aria-hidden='true'></span>
+          {/snippet}
+          <nav>{@render navigation()}</nav>
+          <a class='btn btn-outline mt-2 w-full' href={resolve('partners/admin/login')} onclick={() => menuOpen = false}>{m.nav_partner_admin()}</a>
+        </Popover>
       </div>
     </header>
   {/snippet}
   {@render children()}
   {#snippet footer()}
     <footer class='bg-neutral text-neutral-content'>
-      <div class='footer md:footer-horizontal mx-auto w-full max-w-[120rem] p-10 md:justify-between gap-8'>
+      <div class='footer md:footer-horizontal mx-auto w-full max-w-6xl px-5 py-10 md:justify-between gap-8'>
         <nav class='gap-2'>
           <h6 class='footer-title'>{m.footer_about()}</h6>
           <a href={resolve('about')} class='link link-hover'>{m.nav_about()}</a>

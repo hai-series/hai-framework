@@ -26,6 +26,26 @@ interface ApiResponse<T = unknown> {
 }
 
 test.describe('Corporate pages and partner flow', () => {
+  test('手机菜单标识当前页面，Escape 关闭后焦点回到菜单按钮', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    const trigger = page.getByRole('button', { name: '菜单', exact: true })
+    await trigger.press('Enter')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const home = page.getByRole('link', { name: '首页', exact: true })
+    await expect(home).toHaveAttribute('aria-current', 'page')
+    await home.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await trigger.click()
+    await page.getByRole('dialog', { name: '菜单' }).getByRole('link', { name: '服务', exact: true }).click()
+    await expect(page).toHaveURL(/\/services$/)
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.locator('header nav a[aria-current="page"]')).toHaveAttribute('href', '/services')
+  })
+
   test('failed logout keeps the administrator signed in for a successful retry', async ({ page, baseURL }, testInfo) => {
     const login = await page.request.post('/api/partners/admin/login', {
       headers: { Origin: new URL(baseURL!).origin },

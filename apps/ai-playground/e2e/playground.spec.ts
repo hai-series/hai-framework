@@ -135,6 +135,7 @@ test('每项实验都显示可复制的 TypeScript 接入示例', async ({ page,
 test('接入说明跟随中英日语界面', async ({ page, context, baseURL }) => {
   if (!baseURL)
     throw new Error('The language test requires a base URL')
+  await page.setViewportSize({ width: 320, height: 844 })
   for (const [locale, labels] of [
     [
       'zh-CN',
@@ -154,6 +155,8 @@ test('接入说明跟随中英日语界面', async ({ page, context, baseURL }) 
     ])
     await page.goto('/?section=models')
     const guide = page.getByTestId('api-guide-llm')
+    await expect(page.getByTestId('lab-nav-media')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('demo-select-reasoning')).toBeInViewport({ ratio: 1 })
     await guide.locator('summary').click()
     for (const label of labels)
       await expect(guide.getByText(label, { exact: true })).toBeVisible()
