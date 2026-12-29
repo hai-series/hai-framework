@@ -569,7 +569,7 @@ The two sales values are 10 and 20, so `statistics` reports a sum of 30 and a me
 
 `packages/tools/jobs` provides seven images. Applications can call the tools below through `@h-ai/tools-runner`. Shell scripts can send a JSON request directly to `hai-tool` inside each image. [Job inputs, outputs, and terminal commands in Chinese](../../../packages/tools/jobs/README.md#job-operations)
 
-When building from an installed package, use `node_modules/@h-ai/tools/jobs` as the build context. Check that `preview_build/npm-shrinkwrap.json` and `package.json` came from the same package. The image build runs `npm ci` using the lockfile so the job can run offline. The package excludes host `node_modules` and Python caches.
+When building from an installed package, use `node_modules/@h-ai/tools/jobs` as the build context. Check that `preview_build/package-lock.json` and `package.json` came from the same package. The image build runs `npm ci` using the lockfile so the job can run offline. The package excludes host `node_modules` and Python caches.
 
 | Image | Use and result | Tool service name |
 | --- | --- | --- |

@@ -32,7 +32,7 @@ Pass options when defining tools or creating a registry. Supply authorized file 
 
 [All APIs, parameters and examples](../../docs/usage/function/tools.en.md#api-reference)
 
-Build [container jobs](jobs/README.md) from the installed package’s `jobs/` directory. The `preview_build` image installs its compiler with `npm ci` using the packaged `npm-shrinkwrap.json`.
+Build [container jobs](jobs/README.md) from the installed package’s `jobs/` directory. The `preview_build` image installs its compiler with `npm ci` using the packaged `package-lock.json`.
 
 ## Data Structures
 

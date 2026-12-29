@@ -39,7 +39,7 @@ it.each(['pnpm', 'npm'])('%s 打包保留预览镜像的安装输入，排除宿
       'build.mjs',
       'operation.py',
       'package.json',
-      'npm-shrinkwrap.json',
+      'package-lock.json',
     ]) {
       const file = join('jobs', 'preview_build', name)
       expect(readFileSync(join(root, file))).toEqual(readFileSync(file))

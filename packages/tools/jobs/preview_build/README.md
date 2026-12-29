@@ -2,7 +2,7 @@
 
 `preview_build` 将支持的静态前端项目 ZIP 编译成一个自包含 HTML 文件。比如开发人员上传包含 `index.html`、入口模块和 CSS 的小型页面，应用就能把预览交给已有的隔离网页查看器。 [Dockerfile](Dockerfile)
 
-预览编译器的依赖锁定在 [npm-shrinkwrap.json](npm-shrinkwrap.json)，源码目录和已安装包都可直接运行 `npm ci`。更新依赖后从打包副本复测，避免误用宿主已安装的编译器。
+预览编译器的依赖锁定在 [package-lock.json](package-lock.json)，源码目录和已安装包都可直接运行 `npm ci`。更新依赖后从打包副本复测，避免误用宿主已安装的编译器。
 
 ## 快速开始
 

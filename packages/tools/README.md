@@ -32,7 +32,7 @@ pnpm add @h-ai/tools zod@^4
 
 [全部接口、参数与示例](../../docs/usage/function/tools.md#api-reference)
 
-使用已安装包的 [容器作业](jobs/README.md) 时，从 `jobs/` 构建镜像。`preview_build` 随包提供 `npm-shrinkwrap.json`，镜像内通过 `npm ci` 安装预览编译器。
+使用已安装包的 [容器作业](jobs/README.md) 时，从 `jobs/` 构建镜像。`preview_build` 随包提供 `package-lock.json`，镜像内通过 `npm ci` 安装预览编译器。
 
 ## 数据结构
 

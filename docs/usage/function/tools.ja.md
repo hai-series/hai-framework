@@ -556,7 +556,7 @@ process.stdout.write(`${JSON.stringify(analysis.data)}\n`)
 
 `packages/tools/jobs` には 7 種類のイメージがあります。アプリは `@h-ai/tools-runner` から以下のツールを呼び出せます。シェルスクリプトからは、イメージ内の `hai-tool` に JSON リクエストを直接送れます。[ジョブの入力、出力、実行コマンド（中国語）](../../../packages/tools/jobs/README.md#job-operations)
 
-インストール済みパッケージの場合は `node_modules/@h-ai/tools/jobs` をビルドコンテキストにします。`preview_build/npm-shrinkwrap.json` と `package.json` が同じパッケージのものか確認します。イメージのビルド時にロックファイルを使って `npm ci` を実行し、ジョブはオフラインで動作します。ホストの `node_modules` と Python キャッシュは配布対象外です。
+インストール済みパッケージの場合は `node_modules/@h-ai/tools/jobs` をビルドコンテキストにします。`preview_build/package-lock.json` と `package.json` が同じパッケージのものか確認します。イメージのビルド時にロックファイルを使って `npm ci` を実行し、ジョブはオフラインで動作します。ホストの `node_modules` と Python キャッシュは配布対象外です。
 
 | イメージ | 用途と結果 | ツールサービスでの名前 |
 | --- | --- | --- |

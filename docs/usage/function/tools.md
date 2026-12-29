@@ -552,7 +552,7 @@ process.stdout.write(`${JSON.stringify(report.data)}\n`)
 
 `packages/tools/jobs` 提供七种镜像。应用可以通过 `@h-ai/tools-runner` 调用下表中的工具，终端脚本也可以把 JSON 请求直接交给镜像里的 `hai-tool`。 [各镜像的输入、输出与运行命令](../../../packages/tools/jobs/README.md#job-operations)
 
-从已安装的 `@h-ai/tools` 构建镜像时，以 `node_modules/@h-ai/tools/jobs` 为构建上下文。先核对 `preview_build/npm-shrinkwrap.json` 和 `package.json` 来自同一份包。构建阶段的 `npm ci` 按锁文件安装编译器，作业运行时可离线。宿主的 `node_modules` 和 Python 缓存不会随包分发。
+从已安装的 `@h-ai/tools` 构建镜像时，以 `node_modules/@h-ai/tools/jobs` 为构建上下文。先核对 `preview_build/package-lock.json` 和 `package.json` 来自同一份包。构建阶段的 `npm ci` 按锁文件安装编译器，作业运行时可离线。宿主的 `node_modules` 和 Python 缓存不会随包分发。
 
 | 镜像 | 业务用途和结果 | 工具服务中的名称 |
 | --- | --- | --- |
