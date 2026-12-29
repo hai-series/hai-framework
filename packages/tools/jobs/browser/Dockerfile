@@ -12,7 +12,7 @@ COPY tool.py /usr/local/bin/hai-tool
 COPY browser_policy.py /opt/hai-tools/browser_policy.py
 COPY browser/operation.py /opt/hai-tools/operation.py
 COPY browser/render.mjs /opt/hai-tools/render.mjs
-RUN npm install --prefix /opt/hai-tools --no-audit --no-fund --ignore-scripts playwright-core@1.65.0
+RUN npm install --prefix /opt/hai-tools --no-audit --no-fund --ignore-scripts playwright-core@1.66.1
 RUN chmod 0555 /usr/local/bin/hai-tool
 USER 1000:1000
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1

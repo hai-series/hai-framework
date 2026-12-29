@@ -3,9 +3,9 @@
   "type": "module",
   "private": true,
   "dependencies": {
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2",
-    "parse5": "8.1.0",
-    "svelte": "5.57.3"
+    "parse5": "8.1.1",
+    "svelte": "5.63.0"
   }
 }

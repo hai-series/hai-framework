@@ -12,7 +12,7 @@ COPY tool.py /usr/local/bin/hai-tool
 COPY browser_policy.py media_files.py hyperframes-runtime.mjs /opt/hai-tools/
 COPY web_capture /opt/hai-tools/web_capture
 RUN printf 'from web_capture.operation import commands\n' > /opt/hai-tools/operation.py
-RUN npm install --prefix /opt/hai-tools --save-exact --no-audit --no-fund hyperframes@0.9.56
+RUN npm install --prefix /opt/hai-tools --save-exact --no-audit --no-fund hyperframes@0.10.80
 RUN chmod 0555 /usr/local/bin/hai-tool
 USER 1000:1000
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1

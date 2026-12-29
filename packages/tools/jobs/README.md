@@ -17,8 +17,8 @@
 | [`ocr`](ocr/README.md)                                | `ocr.recognize`      | PNG、JPEG、TIFF → 文本。可选 `language` 为 `eng`、`chi_sim`、`jpn`、`eng+chi_sim` 或 `eng+jpn`              |
 | [`browser`](browser/README.md)                        | `browser.navigate`   | 访问受控代理允许的 HTTPS 地址，输出 1280 × 720 PNG。页面以禁用 JavaScript、下载和 Service Worker 的方式加载 |
 | [`preview_build`](preview_build/README.md)            | `preview.build`      | 受支持的本地 HTML/JS/TS/CSS/Svelte 项目 ZIP → 自包含 HTML。使用固定的离线工具链                             |
-| [`web_capture`](web_capture/README.md)                | `web.capture`        | HTTPS 网页 → 包含来源、正文、截图、品牌颜色与素材的 ZIP。固定 HyperFrames 0.9.56，支持动态页面              |
-| [`video_render`](video_render/README.md)              | `video.render`       | 自包含 HTML 动画项目 ZIP → H.264 MP4。固定 HyperFrames 0.9.56，离线逐帧渲染并用 FFprobe 校验                |
+| [`web_capture`](web_capture/README.md)                | `web.capture`        | HTTPS 网页 → 包含来源、正文、截图、品牌颜色与素材的 ZIP。固定 HyperFrames 0.10.80，支持动态页面             |
+| [`video_render`](video_render/README.md)              | `video.render`       | 自包含 HTML 动画项目 ZIP → H.264 MP4。固定 HyperFrames 0.10.80，离线逐帧渲染并用 FFprobe 校验               |
 
 <a id="quick-start"></a>
 
@@ -269,7 +269,7 @@ ls -l "$hai_job_work/preview/output/preview.html"
 
 ZIP 根目录必须有 `index.html`，允许一个模块入口及其本地 JS/TS/JSX/TSX/JSON、CSS 和 Svelte 浏览器组件。例如 HTML 使用 `<div id="app"></div><script type="module" src="/src/main.ts"></script>`，入口通过固定 `svelte` 运行时的 `mount` 加载本地 `App.svelte`。站点根引用映射到 ZIP 根，不能访问宿主路径。CSS 导入、图片/字体/音视频、本地组件静态 `src/poster` 会内联；动态组件资源先 import，再作为属性使用。组件 `srcset` 等不支持的资源形式明确失败，不发布缺少素材的预览。
 
-固定版本为 esbuild 0.28.2、Svelte 5.57.3、parse5 8.1.0、acorn 8.19.0，使用镜像内的 lockfile 安装并核验。用户项目的 package.json、Vite/Svelte/TypeScript 配置可存在，但一律不执行或采纳；不安装用户依赖，不支持 SvelteKit、任意 npm 裸导入、运行期动态 import 或远程构建素材。`import.meta.env` 只提供固定的生产字段，不支持 `import.meta.url`。归档不要包含 node_modules、Git、环境或凭据点文件。
+固定版本为 esbuild 0.28.2、Svelte 5.63.0、parse5 8.1.1、acorn 8.19.2，使用镜像内的 lockfile 安装并核验。用户项目的 package.json、Vite/Svelte/TypeScript 配置可存在，但一律不执行或采纳；不安装用户依赖，不支持 SvelteKit、任意 npm 裸导入、运行期动态 import 或远程构建素材。`import.meta.env` 只提供固定的生产字段，不支持 `import.meta.url`。归档不要包含 node_modules、Git、环境或凭据点文件。
 
 预览项目展开合计最多 8 MiB，单源码与最终 HTML 各最多 1 MiB，沿用最多 256 个安全归档条目的限制；编译最多 60 秒。建议从 CPU 1 核、内存 512 MiB、PID 128、临时盘 128 MiB 开始实测。成功返回真实 HTML 产物，应用发布为 `kind: html`、`mediaType: text/html`，直接交现有隔离工作台显示。作业结束即销毁构建容器；没有常驻开发服务器或预览网关。修改源码后重新构建得到新产物，构建失败不会发布旧输出；关闭预览卸载 iframe。
 
@@ -372,7 +372,7 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,heigh
 
 采集只对浏览器已启动、导航阶段明确返回 `net::ERR_NETWORK_CHANGED` 的只读请求重试一次；两次尝试及退避共用 170 秒内部截止时间。HTTP 403、沙箱启动失败和其他错误不重试。每次尝试使用独立临时目录，完整成功后原子发布；`capture-status.json` 的 `retries` 只记录固定阶段、错误码和次数，不包含 URL 或原始 stderr。再次导航失败返回 `NAVIGATION_RETRY_FAILED`，外层不会发布失败尝试残留的内容。
 
-`video_render` 使用离线 Runner 环境，其隔离边界是无网络、非 root、只读根文件系统及容器资源限制；不声称所有离线渲染都启用了 Chromium 自身的 sandbox。两者不接收用户指定的程序路径或环境变量；镜像内部校验 HyperFrames 精确版本为 `0.9.56`，关闭自动更新、可选依赖安装和项目 `.env` 读取。生产使用时记录最终镜像 digest，同时固定浏览器、字体与 FFmpeg 的实际版本。
+`video_render` 使用离线 Runner 环境，其隔离边界是无网络、非 root、只读根文件系统及容器资源限制；不声称所有离线渲染都启用了 Chromium 自身的 sandbox。两者不接收用户指定的程序路径或环境变量；镜像内部校验 HyperFrames 精确版本为 `0.10.80`，关闭自动更新、可选依赖安装和项目 `.env` 读取。生产使用时记录最终镜像 digest，同时固定浏览器、字体与 FFmpeg 的实际版本。
 
 本轮媒体验收采用以下有界起测预算；应在实际站点、画幅和宿主上复测后调整，不能当作所有部署的性能保证：
 
@@ -384,7 +384,7 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,heigh
 
 `toolMaxRunning: 1` 可用于先验证串行作业，host 编排使用独立的 default 容量；节点物理预算还须额外覆盖该 host 容量。PID 128 的浏览器起测已出现线程创建失败，不能沿用旧的轻量作业 PID 配额。采集子进程上限 180 秒，渲染子进程上限 300 秒，上层作业期限需要另外留出产物读取与清理时间。这些是工具预算，不会自动修改 Runner 默认配置。
 
-HyperFrames `0.9.56` 在渲染前要求临时目录和输出目录各至少有 1024 MiB 可用空间。含输入文件的 Runner 会把 `scratchMiB` 分给 state、workspace、output 和 tmp，tmp 仅占四分之一；因此视频的 6144 MiB 总临时盘给 tmp 1536 MiB，不等于进程已经占用这些内存。不能把总预算 512 MiB 当成可运行的视频配置，也不跳过工具原有磁盘检查；实际内存占用和输出大小仍须在目标视频上验收。
+HyperFrames `0.10.80` 在渲染前要求临时目录和输出目录各至少有 1024 MiB 可用空间。含输入文件的 Runner 会把 `scratchMiB` 分给 state、workspace、output 和 tmp，tmp 仅占四分之一；因此视频的 6144 MiB 总临时盘给 tmp 1536 MiB，不等于进程已经占用这些内存。不能把总预算 512 MiB 当成可运行的视频配置，也不跳过工具原有磁盘检查；实际内存占用和输出大小仍须在目标视频上验收。
 
 ## 错误处理
 

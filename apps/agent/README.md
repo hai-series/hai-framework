@@ -135,7 +135,7 @@ workbench:
 
 web/video 对应的 Runner 环境建议从 `resources.pids: 512` 起做真实验收；本轮在 128 PID 限制下观察到过 `EAGAIN`。节点的 `toolCapacity.pids` 也需覆盖该环境和预期并发。512 是起测建议，不保证所有网页、分辨率或并发均可运行；CPU、内存、临时盘和执行期限仍需按实测配置。
 
-视频 Runner 环境使用 `resources.scratchMiB: 6144`，节点使用 `toolCapacity.scratchMiB: 8192` 作为本轮起测预算。HyperFrames 0.9.56 要求 tmp 和 output 各至少有 1024 MiB 可用空间；Runner 在含输入时仅给 tmp 分配总临时盘的四分之一，旧的 512 MiB 总额会在渲染前失败。临时盘额度不等于内存已占用，节点还须覆盖 host 编排和并发，不能跳过磁盘检查。具体限制见 [作业配置](../../packages/tools/jobs/README.md#配置)，实际视频与完整流程仍需单独验收。
+视频 Runner 环境使用 `resources.scratchMiB: 6144`，节点使用 `toolCapacity.scratchMiB: 8192` 作为本轮起测预算。HyperFrames 0.10.80 要求 tmp 和 output 各至少有 1024 MiB 可用空间；Runner 在含输入时仅给 tmp 分配总临时盘的四分之一，旧的 512 MiB 总额会在渲染前失败。临时盘额度不等于内存已占用，节点还须覆盖 host 编排和并发，不能跳过磁盘检查。具体限制见 [作业配置](../../packages/tools/jobs/README.md#配置)，实际视频与完整流程仍需单独验收。
 
 浏览器和任务仅接触授权文件 ID，读取、最终发布和保存时复核当前账号。Broker 沿用短期令牌和撤销机制，媒体下载支持 Range 并保留归属验证。撤销启用组或任务工具权限后，执行节点不能凭旧目录继续调用。
 

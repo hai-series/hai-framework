@@ -12,10 +12,10 @@ import { compile, parse as parseComponent } from 'svelte/compiler'
 
 const LIMIT = 1024 * 1024
 const expectedVersions = {
-  acorn: '8.19.0',
+  acorn: '8.19.2',
   esbuild: '0.28.2',
-  parse5: '8.1.0',
-  svelte: '5.57.3',
+  parse5: '8.1.1',
+  svelte: '5.63.0',
 }
 const require = createRequire(import.meta.url)
 const toolDirectory = path.dirname(fileURLToPath(import.meta.url))
@@ -30,6 +30,7 @@ const runtimeImports = new Set([
   'svelte/transition',
   'svelte/internal/client',
   'svelte/internal/disclose-version',
+  'svelte/internal/init-operations',
   'svelte/internal/flags/legacy',
   'svelte/internal/flags/tracing',
 ])

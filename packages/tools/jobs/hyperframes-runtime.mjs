@@ -12,7 +12,7 @@ export async function runHyperframes(args, directory, extra = {}, timeout = 280_
   // 从镜像自身解析 CLI，不执行输入项目中的命令或依赖。
   const metadataPath = require.resolve('hyperframes/package.json')
   const metadata = JSON.parse(await readFile(metadataPath, 'utf8'))
-  if (metadata.version !== '0.9.56')
+  if (metadata.version !== '0.10.80')
     throw new Error('The pinned HyperFrames version is unavailable')
   const environment = {
     PATH: '/usr/local/bin:/usr/bin:/bin',

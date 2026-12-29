@@ -62,7 +62,7 @@ def capture(request, _source, artifact, workspace):
         'screenshots': screenshots,
         'materials': names,
     }
-    document = {**summary, 'renderer': {'name': 'hyperframes', 'version': '0.9.56'}}
+    document = {**summary, 'renderer': {'name': 'hyperframes', 'version': '0.10.80'}}
     try:
         encoded = json.dumps(document, ensure_ascii=False).encode('utf-8')
     except UnicodeEncodeError:
