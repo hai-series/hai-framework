@@ -23,10 +23,10 @@
   import type { DataAttributes, FilterControlContext } from '../../../types.js'
   import type { WorkspaceContext } from '../../../workspace-context.js'
   import type { CrudFieldDef } from './crud-controller.svelte.js'
-  import type { CrudDensity, CrudFormConfig, CrudPaginationConfig } from './crud-types.js'
+  import type { CrudDensity, CrudFormConfig, CrudPageProps, CrudPaginationConfig } from './crud-types.js'
   import type { NavAdapter } from './nav-adapter.js'
   import { getContext, onDestroy, untrack } from 'svelte'
-  import { SvelteURLSearchParams } from 'svelte/reactivity'
+  import { MediaQuery, SvelteURLSearchParams } from 'svelte/reactivity'
   import { uiM } from '../../../messages.js'
   import { errorMessage as operationErrorMessage, toast, useToastFeedback } from '../../../toast.svelte.js'
   import { getDataAttributes } from '../../../utils.js'
@@ -154,6 +154,8 @@
     toolbarLeading,
     toolbarActions,
     card,
+    responsiveCards = false,
+    quickFilter,
     sortableColumns = [],
     tablePreferencesKey,
     selection,
@@ -225,8 +227,12 @@
     toolbarLeading?: Snippet
     /** 页面右侧自定义操作插槽。 */
     toolbarActions?: Snippet
-    /** 卡片列表项渲染插槽；存在时替代 DataTable，仍复用工具栏、分页和独立滚动容器。 */
-    card?: Snippet<[Record<string, unknown>]>
+    /** 卡片内容可复用本行操作与详情入口。 */
+    card?: CrudPageProps['card']
+    /** 窄屏默认卡片，提供手动切换入口。 */
+    responsiveCards?: boolean
+    /** 切换单个已提交的筛选条件。 */
+    quickFilter?: CrudPageProps['quickFilter']
     /** 后端支持的可排序列；为空时不显示排序按钮。 */
     sortableColumns?: Array<{ key: string, label: string }>
     /** 表格偏好默认按资源名隔离，传空串关闭列设置和浏览器记忆。 */
@@ -403,7 +409,14 @@
     selectedKeys = keys
     onselectionchange?.(keys)
   }
-  const selectedCount = $derived(!card && selection
+  // 单独提供 card 时仍固定显示卡片。选择列仅在表格中可用，不能因屏幕变窄而丢失批量操作。
+  const switchable = $derived(!!card && responsiveCards && !selection)
+  const narrow = $derived(switchable && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? new MediaQuery('(max-width: 47.999rem)')
+    : undefined)
+  let preferCards = $state<boolean>()
+  const showCards = $derived(!!card && (!responsiveCards || (switchable && (preferCards ?? narrow?.current ?? false))))
+  const selectedCount = $derived(!showCards && selection
     ? selectedKeys.length
     : 0)
   /** 列设置与查询重置使用同一表格标识。 */
@@ -526,6 +539,15 @@
     navigateWithParams({ search, page: 1 }, filterValues)
   }
 
+  /** 不把查询表单中尚未提交的草稿合并到快捷筛选。 */
+  function handleQuickFilter(key: string, value: string) {
+    navigateWithParams({
+      [key]: value,
+      page: 1,
+      sortDirection: sortBy ? sortDirection : '',
+    })
+  }
+
   /** 切换页码。 */
   function handlePageChange(newPage: number) {
     navigateWithParams({ page: newPage })
@@ -542,7 +564,7 @@
     filterValues = {}
     sortBy = ''
     sortDirection = 'desc'
-    if (!card)
+    if (!card || responsiveCards)
       clearTableSort(preferenceId)
     void navigateList(currentBasePath)
   }
@@ -836,22 +858,41 @@
   {/if}
 {/snippet}
 
+{#snippet viewSwitch()}
+  <div class='hai-crud-view ml-auto flex shrink-0 rounded-field bg-base-200 p-1' role='group' aria-label={uiM('crud_view')}>
+    <button type='button' title={uiM('crud_table_view')} aria-label={uiM('crud_table_view')} aria-pressed={!showCards} onclick={() => preferCards = false}>
+      <span class='icon-[tabler--list] size-5' aria-hidden='true'></span>
+    </button>
+    <button type='button' title={uiM('crud_card_view')} aria-label={uiM('crud_card_view')} aria-pressed={showCards} onclick={() => preferCards = true}>
+      <span class='icon-[tabler--layout-grid] size-5' aria-hidden='true'></span>
+    </button>
+  </div>
+{/snippet}
+
+{#snippet headerWithView()}
+  {@render headerActions?.()}
+  {@render viewSwitch()}
+{/snippet}
+
 <div {...dataAttributes} class='hai-crud-page flex h-full min-h-0 min-w-0 flex-1 flex-col gap-4 {className}'>
   {#if effectiveShowHeader}
-    <PageHeader title={headerTitle} description={description?.trim()} actions={headerActions} class='mb-0 shrink-0' />
+    <PageHeader title={headerTitle} description={description?.trim()} actions={switchable && !toolbarLeading
+      ? headerWithView
+      : headerActions} class='mb-0 shrink-0' />
   {/if}
 
-  {#if toolbarLeading}
+  {#if toolbarLeading || (switchable && !effectiveShowHeader)}
     <div class='flex min-w-0 shrink-0 flex-wrap items-center gap-2'>
-      <div class='min-w-0 flex-1'>{@render toolbarLeading()}</div>
-      {#if toolbarActions}<div class='ml-auto flex max-w-full flex-wrap items-center gap-2'>{@render toolbarActions()}</div>{/if}
+      {#if toolbarLeading}<div class='min-w-0 flex-1'>{@render toolbarLeading()}</div>{/if}
+      {#if toolbarLeading && toolbarActions}<div class='flex max-w-full flex-wrap items-center gap-2'>{@render toolbarActions()}</div>{/if}
+      {#if switchable}{@render viewSwitch()}{/if}
     </div>
   {/if}
 
   <!-- 列表与工作区共用一个平面。短列表自然收尾，长列表仅在数据区滚动。 -->
   <div class='hai-crud-list flex min-h-0 min-w-0 flex-1 flex-col'>
     {#if hasQuery || canCreate || showToolbarActions || (!effectiveShowHeader && headerActions)}
-      <div class='hai-crud-query flex min-w-0 shrink-0 flex-wrap items-start gap-3 pb-4'>
+      <div class='hai-crud-query flex min-w-0 shrink-0 flex-wrap items-start gap-2 pb-3 sm:gap-3 sm:pb-4'>
         {#if canCreate || showToolbarActions || (!effectiveShowHeader && headerActions)}
           <div class='flex max-w-full flex-wrap items-center gap-2'>
             {#if canCreate}
@@ -864,10 +905,20 @@
           </div>
         {/if}
         {#if hasQuery}
-          <CrudFilterBar {filterControl} bind:expanded={filtersExpanded} class='min-w-0 flex-[1_1_28rem]'
+          <CrudFilterBar {filterControl} bind:expanded={filtersExpanded} class='min-w-0 flex-[1_1_13rem] sm:flex-[1_1_28rem]'
                          {selectedCount} {batchActions} onclearselection={() => updateSelection([])}
                          {searchable} searchPlaceholder={searchPlaceholderText} bind:searchValue {filterFields} bind:filterValues onsearch={handleSearch} onreset={handleResetFilters} />
         {/if}
+      </div>
+    {/if}
+    {#if quickFilter?.options.length}
+      <div role='group' aria-label={quickFilter.label} class='hai-crud-quick flex min-w-0 shrink-0 flex-wrap items-center gap-1.5 pb-3'>
+        {#each quickFilter.options as option (option.value)}
+          <button type='button' aria-pressed={String(data.filters?.[quickFilter.key] ?? '') === option.value}
+                  onclick={() => quickFilter && handleQuickFilter(quickFilter.key, option.value)}>
+            {option.label}
+          </button>
+        {/each}
       </div>
     {/if}
     {#if filterSummary || (showResultCount && loaded)}
@@ -912,13 +963,18 @@
           <div class='h-full w-1/3 animate-pulse rounded-full bg-primary/60'></div>
         </div>
       {/if}
-      {#if card}
+      {#if card && showCards}
         <!-- 卡片视图使用独立滚动容器，分页栏始终保留在容器外。 -->
-        <div class='min-h-0 flex-initial overflow-auto pb-3'>
+        <div class='hai-crud-cards min-h-0 flex-initial overflow-auto' class:pb-3={!responsiveCards}>
           {#if hasItems}
             <div class='grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] content-start gap-3'>
               {#each data.items as item (String(item[keyField]))}
-                {@render card(item)}
+                {#snippet itemActions()}
+                  {@render rowActions(item)}
+                {/snippet}
+                {@render card(item, itemActions, rowClickDetail || detailColumns.length
+                  ? () => openDetail(item)
+                  : undefined)}
               {/each}
             </div>
           {:else if loaded}
@@ -1036,3 +1092,53 @@
   onconfirm={confirmDelete}
   oncancel={cancelDelete}
 />
+
+<style>
+  .hai-crud-view button, .hai-crud-quick button {
+    display: grid;
+    place-items: center;
+    min-height: 2rem;
+    border-radius: var(--radius-field);
+    color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
+    cursor: pointer;
+  }
+  .hai-crud-view button {
+    width: 2.5rem;
+    border-radius: max(.125rem, calc(var(--radius-field) - .15rem));
+  }
+  .hai-crud-quick button {
+    min-width: 0;
+    padding: .5rem 1rem;
+    font-size: .875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .hai-crud-view button:hover, .hai-crud-quick button:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  }
+  .hai-crud-view button[aria-pressed='true'] {
+    background: var(--color-base-100);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+    color: var(--color-base-content);
+  }
+  .hai-crud-quick button[aria-pressed='true'] {
+    font-weight: 650;
+    color: var(--color-primary-content);
+    background-color: var(--color-primary);
+  }
+  @media (max-width: 40rem) {
+    .hai-crud-quick button {
+      flex: 1 1 auto;
+      padding-inline: .5rem;
+    }
+    .hai-crud-page:has(.hai-crud-view) {
+      gap: .5rem;
+    }
+  }
+  @media (pointer: coarse) {
+    .hai-crud-view button, .hai-crud-quick button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+</style>

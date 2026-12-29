@@ -203,8 +203,16 @@ export interface CrudPageProps<T = Record<string, unknown>> extends DataAttribut
   toolbarLeading?: Snippet
   /** 工具栏右侧自定义操作插槽。 */
   toolbarActions?: Snippet
-  /** 卡片列表项渲染插槽；存在时替代数据表格，分页和滚动容器保持一致。 */
-  card?: Snippet<[T]>
+  /** 自定义卡片。第二个参数是本行已有的操作按钮，第三个参数在允许查看详情时打开同一详情面板。 */
+  card?: Snippet<[T, Snippet, (() => void) | undefined]>
+  /** 与 card 一起使用时按视口选择初始视图并显示切换按钮。启用行选择时保留表格。 */
+  responsiveCards?: boolean
+  /** 针对一个已提交字段的快捷筛选。空字符串表示清除该字段，切换后回到第一页。 */
+  quickFilter?: {
+    key: string
+    label: string
+    options: ReadonlyArray<{ value: string, label: string }>
+  }
   /** 后端支持的可排序列；为空时不显示排序按钮。 */
   sortableColumns?: Array<{ key: string, label: string }>
   /** 表格偏好默认按资源名隔离，传空串关闭列设置和浏览器记忆。 */

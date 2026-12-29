@@ -382,3 +382,76 @@ it('可搜索多选按重复键提交，保留 0、false 和包含逗号的选�
     target.remove()
   }
 })
+
+it('快捷筛选只改已提交的单个字段，保留重复参数、排序和每页条数并返回第一页', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const navigate = vi.fn()
+  const data = {
+    items: [
+      { id: '1', status: 'active' },
+    ],
+    page: 2,
+    pageSize: 10,
+    total: 18,
+    filters: {
+      search: 'known',
+      status: 'active',
+      role: ['a', 'b'],
+      sortBy: 'name',
+      sortDirection: 'asc',
+    },
+  }
+  const crud = ui.defineCrud({
+    name: 'directory',
+    label: 'People',
+    fields: [
+      { id: 'name', label: 'Name', type: 'text' },
+    ],
+    api: {
+      list: async () => data,
+    },
+  })
+  const component = mount(CrudPage, {
+    target,
+    props: {
+      crud,
+      data,
+      nav: { pathname: '/people', navigate },
+      quickFilter: {
+        key: 'status',
+        label: 'State',
+        options: [
+          { value: '', label: 'All' },
+          { value: 'active', label: 'Active' },
+          { value: 'closed', label: 'Closed' },
+        ],
+      },
+    },
+  })
+  try {
+    flushSync()
+    const filter = target.querySelector('[role="group"][aria-label="State"]')
+    expect(filter?.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe('Active')
+    input(target.querySelector('input[type="search"]')!, 'draft')
+    const buttons = filter!.querySelectorAll('button')
+    buttons[2]!.click()
+    expect(navigate).toHaveBeenCalledTimes(1)
+    const url = new URL(navigate.mock.calls[0]![0], 'https://example.org')
+    expect(url.pathname).toBe('/people')
+    expect(url.searchParams.getAll('role')).toEqual(['a', 'b'])
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      search: 'known',
+      role: 'b',
+      status: 'closed',
+      sortBy: 'name',
+      sortDirection: 'asc',
+      pageSize: '10',
+    })
+    buttons[0]!.click()
+    expect(navigate.mock.calls[1]![0]).not.toContain('status=')
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})

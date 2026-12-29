@@ -176,3 +176,62 @@ it('声明式筛选默认可收起，已有条件在收起时仍保留', async (
     target.remove()
   }
 })
+
+it('工作区保留可访问标题，名片复用详情操作，切换后不为只读记录增加写入操作', async () => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const component = mount(WorkspaceLayoutHarness, {
+    target,
+    props: { mode: 'directory' },
+  })
+  try {
+    flushSync()
+    const sidebar = target.querySelector('[data-testid="primary"]')!
+    expect(sidebar.textContent).toContain('Console')
+    expect(sidebar.textContent).toContain('Account')
+    expect(sidebar.querySelector('a[aria-current=true]')?.textContent).toBe('Team')
+    expect(target.querySelector('header nav [aria-current=page]')?.textContent).toBe('Records')
+    expect(target.querySelector('h1')?.classList.contains('sr-only')).toBe(true)
+    expect(target.querySelector('main')?.getAttribute('aria-labelledby')).toBe(target.querySelector('h1')?.id)
+    expect(target.querySelector('main a[href="/profile"]')?.textContent).toContain('Edit account')
+    expect(target.querySelector('table')).not.toBeNull()
+    target.querySelector<HTMLButtonElement>('button[aria-label="名片视图"]')!.click()
+    flushSync()
+    const card = target.querySelector('article')!
+    expect(target.querySelector('table')).toBeNull()
+    expect(card.textContent).toContain('Aki')
+    expect(card.querySelector('button[aria-label="详情"]')).not.toBeNull()
+    expect(card.querySelector('[aria-label="编辑"], [aria-label="删除"]')).toBeNull()
+    target.querySelector<HTMLButtonElement>('button[aria-label="表格视图"]')!.click()
+    flushSync()
+    expect(target.querySelector('table')).not.toBeNull()
+    expect(target.querySelector('article')).toBeNull()
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})
+
+it.each(['legacy', 'selection'] as const)('%s 固定卡片和多选表格均保留原有操作，不展示不可用的切换入口', async (mode) => {
+  const target = document.body.appendChild(document.createElement('div'))
+  const component = mount(WorkspaceLayoutHarness, {
+    target,
+    props: { mode },
+  })
+  try {
+    flushSync()
+    expect(target.querySelector('[aria-label="显示方式"]')).toBeNull()
+    if (mode === 'legacy') {
+      expect(target.querySelector('.legacy')?.textContent).toBe('Aki')
+      expect(target.querySelector('table')).toBeNull()
+    }
+    else {
+      expect(target.querySelector('table input[type="checkbox"]')).not.toBeNull()
+      expect(target.querySelector('article')).toBeNull()
+    }
+  }
+  finally {
+    await unmount(component)
+    target.remove()
+  }
+})

@@ -39124,6 +39124,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -41462,6 +41486,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -43800,6 +43848,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -47234,6 +47306,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -48996,6 +49092,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -50758,6 +50878,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -52442,6 +52586,30 @@
               "kind": "value+type",
               "declaration": "WorkspaceLayout",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -52536,6 +52704,30 @@
               "kind": "value+type",
               "declaration": "WorkspaceLayout",
               "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -52629,6 +52821,30 @@
               "name": "WorkspaceLayout",
               "kind": "value+type",
               "declaration": "WorkspaceLayout",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
               "declarationKind": "VariableDeclaration"
             }
           ]
@@ -55784,6 +56000,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -57072,6 +57312,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
@@ -58360,6 +58624,30 @@
               "kind": "type",
               "declaration": "WorkspaceLeaveGuard",
               "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceLink",
+              "kind": "value+type",
+              "declaration": "WorkspaceLink",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigation",
+              "kind": "value+type",
+              "declaration": "WorkspaceNavigation",
+              "declarationKind": "VariableDeclaration"
+            },
+            {
+              "name": "WorkspaceNavigationItem",
+              "kind": "type",
+              "declaration": "WorkspaceNavigationItem",
+              "declarationKind": "TypeAliasDeclaration"
+            },
+            {
+              "name": "WorkspaceSidebar",
+              "kind": "value+type",
+              "declaration": "WorkspaceSidebar",
+              "declarationKind": "VariableDeclaration"
             }
           ]
         },
