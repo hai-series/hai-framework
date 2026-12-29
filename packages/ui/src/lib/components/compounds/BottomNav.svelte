@@ -100,14 +100,14 @@
 
 <nav {...dataAttributes}
      class={cn(
-       'fixed bottom-0 bg-base-100 border-t border-base-200 z-40',
+       'fixed bottom-0 bg-base-100 border-t border-base-content/10 z-40',
        constrained ? 'left-1/2 right-auto w-full -translate-x-1/2' : 'left-0 right-0',
        constrained && MAX_WIDTH_CLASS[maxWidth],
        safeArea && 'hai-safe-bottom',
        className,
      )}
 >
-  <div class='flex items-center justify-around h-14'>
+  <div class='flex h-16 items-center justify-around gap-1 px-1'>
     {#each items as item (item.id)}
       <button
         type='button'
@@ -116,23 +116,23 @@
           ? 'page'
           : undefined}
         class={cn(
-          'flex flex-col items-center justify-center flex-1 h-full relative transition-colors',
+          'relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg transition-colors focus-visible:-outline-offset-2',
           'hai-no-select',
           item.id === active
-            ? 'hai-fg-primary font-semibold before:absolute before:top-0 before:h-0.5 before:w-8 before:rounded-full before:bg-current'
-            : 'text-base-content/80',
+            ? 'hai-fg-primary font-semibold'
+            : 'text-base-content/75 hover:text-base-content',
         )}
         onclick={() => onchange?.(item.id)}
       >
         <!-- 图标 -->
-        <div class='relative w-6 h-6 mb-0.5'>
+        <div class={cn('relative grid h-8 w-14 max-w-full place-items-center rounded-full transition-colors', item.id === active && 'bg-primary/12')}>
           {#if item.icon}
             {@render item.icon()}
           {:else if item.iconClass}
             <span class='{item.iconClass} w-6 h-6'></span>
           {/if}
           {#if item.badge && item.badge > 0}
-            <span class='absolute -top-1 -right-2 badge badge-error badge-xs text-[10px] min-w-4 h-4'>
+            <span class='absolute top-0 right-0 badge badge-error badge-xs text-[10px] min-w-4 h-4'>
               {item.badge > 99
                 ? '99+'
                 : item.badge}
@@ -140,11 +140,11 @@
           {/if}
         </div>
         <!-- 文本 -->
-        <span class='text-xs leading-tight'>{item.label}</span>
+        <span class='max-w-full text-center text-xs leading-tight wrap-anywhere'>{item.label}</span>
       </button>
     {/each}
   </div>
 </nav>
 
 <!-- 占位（避免内容被遮挡） -->
-<div class={cn('h-14', safeArea && 'hai-safe-bottom')}></div>
+<div class={cn('box-content h-16 shrink-0 border-t border-transparent', safeArea && 'hai-safe-bottom')}></div>

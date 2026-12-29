@@ -202,11 +202,11 @@
 <div {...dataAttributes} class='fieldset w-full'>
   <!-- 输入框容器 -->
   <div class={cn(
-    'flex items-center w-full rounded-lg border bg-base-100 overflow-hidden',
+    'hai-control-surface flex w-full min-w-0 items-center overflow-hidden rounded-lg border bg-base-100',
     sizeClasses.height,
     effectiveError
       ? 'border-error/60 focus-within:ring-2 focus-within:ring-error/15'
-      : 'border-base-content/15 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10',
+      : 'border-base-content/45 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20',
     'transition-[border-color,box-shadow] duration-150',
     disabled && 'opacity-50 cursor-not-allowed',
     className,
@@ -246,7 +246,7 @@
       <!-- 切换按钮 -->
       <BareButton
         type='button'
-        class='flex items-center justify-center w-9 h-full text-base-content/35 hover:text-base-content/60 transition-colors'
+        class='flex items-center justify-center h-full w-10 shrink-0 text-base-content/70 hover:bg-base-content/5 hover:text-base-content pointer-coarse:w-11 transition-colors'
         onclick={togglePassword}
         tabindex={-1}
         {disabled}
@@ -276,7 +276,7 @@
           ? 'success'
           : 'primary'}
       />
-      <span class='text-xs text-base-content/40 mt-1 block'>
+      <span class='text-xs text-base-content/75 mt-1 block'>
         {uiM('password_strength_label')} {strength.label}
       </span>
     </div>

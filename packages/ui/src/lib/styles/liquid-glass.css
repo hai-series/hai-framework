@@ -56,11 +56,11 @@
   --hai-glass-depth: var(--hai-glass-rim), 0 5px 15px -11px rgb(39 68 119 / 0.37);
 
   @media not (prefers-reduced-transparency: reduce) {
-    --hai-glass-surface: rgb(248 251 255 / 0.24);
-    --hai-glass-control-fill: rgb(252 254 255 / 0.17);
-    --hai-glass-floating-fill: rgb(247 252 255 / 0.23);
-    --hai-glass-menu-fill: rgb(247 252 255 / 0.47);
-    --hai-glass-drawer-fill: rgb(245 250 255 / 0.34);
+    --hai-glass-surface: rgb(248 251 255 / 0.54);
+    --hai-glass-control-fill: rgb(252 254 255 / 0.52);
+    --hai-glass-floating-fill: rgb(247 252 255 / 0.84);
+    --hai-glass-menu-fill: rgb(247 252 255 / 0.9);
+    --hai-glass-drawer-fill: rgb(245 250 255 / 0.86);
     --hai-glass-chrome-fill: rgb(248 251 255 / 0.72);
     --hai-glass-overlay-control-fill: rgb(249 252 255 / 0.69);
     --hai-glass-scrim: rgb(240 247 255 / 0.24);
@@ -74,9 +74,9 @@
 
 :root[data-theme='liquid-glass'] {
   background-image:
-    radial-gradient(ellipse at 19% 5%, #c8e6f5, transparent 55%),
-    radial-gradient(ellipse at 96% 15%, #e4dcf8, transparent 58%),
-    radial-gradient(ellipse at 18% 100%, #dceaff, transparent 64%);
+    radial-gradient(ellipse at 12% 0%, #d2e8f6, transparent 55%),
+    radial-gradient(ellipse at 100% 0%, #e6e4f9, transparent 52%),
+    radial-gradient(ellipse at 20% 100%, #e2ecfc, transparent 65%);
 }
 
 /* 卡片不创建新的滤镜层。嵌套卡片、表格单元格和行操作沿用普通表面。 */
@@ -152,12 +152,6 @@
     100% 100%;
   border-color: color-mix(in srgb, var(--hai-glass-button-color) 50%, transparent);
 
-  &:where(.btn-primary) {
-    --hai-glass-button-tint: 21%;
-    /* 透光底色在悬停和按下时变深，文字单独混入正文色。 */
-    color: color-mix(in srgb, var(--hai-glass-button-color) 55%, var(--color-base-content));
-  }
-
   &:where(.btn-outline, .btn-dash) {
     --hai-glass-button-tint: 3%;
   }
@@ -191,6 +185,25 @@
       background-color 150ms,
       border-color 150ms,
       box-shadow 150ms;
+  }
+}
+
+/* 主操作保留深色实底，反光限制在上沿，避免指针光斑冲淡按钮文字。 */
+:where([data-theme='liquid-glass'])
+  .btn.btn-primary:not(:where(.btn-ghost, .btn-link, .btn-outline, .btn-dash, .btn-soft, :disabled, .btn-disabled, [aria-disabled='true'])) {
+  color: var(--color-primary-content);
+  background-color: var(--color-primary);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.13), transparent 55%);
+  border-color: color-mix(in srgb, var(--color-primary) 85%, black);
+
+  &:not(:focus-visible) {
+    box-shadow: inset 0 1px rgb(255 255 255 / 0.24), 0 2px 5px rgb(27 65 130 / 0.16);
+  }
+  &:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 90%, black);
+  }
+  &:active {
+    background-color: color-mix(in srgb, var(--color-primary) 80%, black);
   }
 }
 
@@ -273,10 +286,10 @@
 
   /* 先柔化菜单后方的局部内容，再在菜单边缘折光。 */
   @media not (prefers-reduced-transparency: reduce) {
-    backdrop-filter: blur(3px);
+    backdrop-filter: blur(12px);
 
     @supports (backdrop-filter: url('#lens')) {
-      backdrop-filter: blur(3px) var(--hai-glass-refraction) saturate(112%);
+      backdrop-filter: blur(12px) var(--hai-glass-refraction) saturate(112%);
     }
   }
 }
@@ -307,7 +320,6 @@
 
 /* 主题菜单给预览色块、三语名称和选中标记留出一行，长列表在面板内滚动。 */
 :where([data-theme='liquid-glass']) .dropdown-content:has([data-theme-option]) {
-  min-inline-size: min(14rem, calc(100vw - 2rem));
   max-block-size: min(28rem, 58dvh);
   overscroll-behavior: contain;
 }
@@ -352,7 +364,7 @@
 
 /* 只有鼠标当前所在的一层表面显示光斑。 */
 @media (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :where([data-theme='liquid-glass']) [data-hai-glass-pointer]:is(.btn, .hai-control-surface) {
+  :where([data-theme='liquid-glass']) [data-hai-glass-pointer]:is(.btn, .hai-control-surface):not(:where(.btn-primary)) {
     background-image:
       radial-gradient(
         ellipse 3.5rem 2rem at var(--hai-glass-pointer-x) var(--hai-glass-pointer-y),

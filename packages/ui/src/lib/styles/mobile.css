@@ -1,11 +1,11 @@
 /**
  * =============================================================================
- * @hai/ui - 移动端全局样式
+ * @h-ai/ui - 移动端全局样式
  * =============================================================================
  * 触摸优化、安全区域、点击区域增强。
  *
  * 在 app.css 中导入：
- * @import '@hai/ui/styles/mobile.css';
+ * @import '@h-ai/ui/styles/mobile.css';
  * =============================================================================
  */
 
@@ -25,20 +25,24 @@
 /* ─── 移动端最小点击区域（Apple HIG 44x44） ─── */
 @media (pointer: coarse) {
   .btn,
+  .hai-control-surface,
   .input,
-  .select,
-  .checkbox,
-  .radio,
-  .toggle {
+  .select {
     min-height: var(--hai-touch-target-min, 44px);
   }
 
+  /* 选择控件由关联标签扩大触区，保留勾选框的正方形与开关滑轨的宽高比。 */
+  label:has(> :is(.checkbox, .radio, .toggle)),
   .btn.btn-xs,
   .btn.btn-sm,
   .btn.btn-square,
   .btn.btn-circle {
     min-height: var(--hai-touch-target-min, 44px);
     min-width: var(--hai-touch-target-min, 44px);
+  }
+
+  label > :is(.checkbox, .radio, .toggle) {
+    flex-shrink: 0;
   }
 }
 

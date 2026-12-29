@@ -80,6 +80,7 @@
   $effect(() => {
     if (open && panel)
       return focusDialog(panel)
+    return undefined
   })
 
   function handleSelect(id: string) {
@@ -91,7 +92,7 @@
 {#if open}
   <!-- 遮罩层 -->
   <div {...dataAttributes}
-       class='fixed inset-0 bg-black/50 z-50 transition-opacity'
+       class='fixed inset-0 z-50 bg-black/40 transition-opacity'
        role='button'
        tabindex='-1'
        onclick={onclose}
@@ -107,25 +108,25 @@
     tabindex='-1'
     onkeydown={event => panel && handleDialogKeydown(event, panel, onclose)}
     class={cn(
-      'fixed bottom-0 left-0 right-0 z-50 flex max-h-[90dvh] flex-col bg-base-100 rounded-t-2xl hai-safe-bottom',
-      'animate-[slideUp_0.25s_ease-out]',
+      'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[90dvh] max-w-xl flex-col rounded-t-2xl bg-base-100 shadow-(--shadow-overlay) hai-safe-bottom',
+      'motion-safe:animate-[slideUp_0.2s_ease-out]',
       className,
     )}
   >
     {#if title}
-      <div class='text-center text-sm text-base-content/80 py-3 border-b border-base-200'>
+      <div class='border-b border-base-content/10 px-5 py-4 text-center text-sm font-semibold wrap-anywhere text-base-content/85'>
         {title}
       </div>
     {/if}
 
-    <div class='min-h-0 overflow-y-auto overscroll-contain py-1'>
+    <div class='min-h-0 overflow-y-auto overscroll-contain p-2'>
       {#each items as item (item.id)}
         <button
           type='button'
           class={cn(
-            'w-full py-3.5 text-center text-base transition-colors',
-            'active:bg-base-200',
-            item.destructive && 'text-error',
+            'min-h-12 w-full rounded-field px-3 py-3 text-center text-base wrap-anywhere transition-colors',
+            'enabled:cursor-pointer enabled:hover:bg-base-200 enabled:active:bg-base-300',
+            item.destructive && 'hai-fg-error',
             item.disabled && 'opacity-50 cursor-not-allowed',
             !item.destructive && !item.disabled && 'text-base-content',
           )}
@@ -138,10 +139,10 @@
     </div>
 
     <!-- 取消按钮 -->
-    <div class='shrink-0 border-t-4 border-base-200'>
+    <div class='shrink-0 border-t border-base-content/10 p-2'>
       <button
         type='button'
-        class='w-full py-3.5 text-center text-base font-medium text-base-content active:bg-base-200'
+        class='min-h-12 w-full cursor-pointer rounded-field bg-base-200 px-3 py-3 text-center text-base font-semibold wrap-anywhere text-base-content hover:bg-base-300 active:bg-base-300'
         onclick={onclose}
       >
         {cancelText ?? uiM('confirm_cancel')}

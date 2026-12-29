@@ -229,7 +229,7 @@
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
   button {
-    display: grid; place-items: center; width: 18px; height: 22px; cursor: pointer;
+    display: grid; place-items: center; width: 24px; height: 26px; cursor: pointer;
     border-radius: inherit; color: color-mix(in srgb, var(--color-base-content) 68%, transparent);
   }
   .tools[data-folded='none'] button:first-child { border-radius: 999px 999px 0 0; }

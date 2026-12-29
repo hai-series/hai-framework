@@ -223,9 +223,9 @@
           {@const startKey = field.startKey ?? `${field.id}Start`}
           {@const endKey = field.endKey ?? `${field.id}End`}
           <div class='grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2'>
-            <input id={controlId} type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/15 bg-base-100 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10' aria-label={fieldPlaceholder || uiM('crud_filter_from')} max={String(filterValues[endKey] ?? '') || undefined} value={String(filterValues[startKey] ?? '')} onchange={event => handleFilterPatch({ [startKey]: event.currentTarget.value })} />
+            <input id={controlId} type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/45 bg-base-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20' aria-label={fieldPlaceholder || uiM('crud_filter_from')} max={String(filterValues[endKey] ?? '') || undefined} value={String(filterValues[startKey] ?? '')} onchange={event => handleFilterPatch({ [startKey]: event.currentTarget.value })} />
             <span class='text-sm text-base-content/40' aria-hidden='true'>–</span>
-            <input type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/15 bg-base-100 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10' aria-label={uiM('crud_filter_to')} min={String(filterValues[startKey] ?? '') || undefined} value={String(filterValues[endKey] ?? '')} onchange={event => handleFilterPatch({ [endKey]: event.currentTarget.value })} />
+            <input type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/45 bg-base-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20' aria-label={uiM('crud_filter_to')} min={String(filterValues[startKey] ?? '') || undefined} value={String(filterValues[endKey] ?? '')} onchange={event => handleFilterPatch({ [endKey]: event.currentTarget.value })} />
           </div>
         {:else if multiple}
           <Combobox multiple size='sm' class='hai-list-select'
@@ -246,17 +246,17 @@
             {/snippet}
           </Combobox>
         {:else if isBooleanField(field)}
-          <select id={controlId} class='select select-sm {controlSize.control} min-w-0 w-full border-base-content/20 bg-base-100 shadow-none' value={String(filterValues[field.id] ?? '')} onchange={event => handleFilterChange(field.id, event.currentTarget.value)}>
+          <select id={controlId} class='select select-sm {controlSize.control} min-w-0 w-full border-base-content/45 bg-base-100 shadow-none' value={String(filterValues[field.id] ?? '')} onchange={event => handleFilterChange(field.id, event.currentTarget.value)}>
             <option value=''>{uiM('crud_filter_all')}</option>
             <option value='true'>{uiM('crud_filter_yes')}</option>
             <option value='false'>{uiM('crud_filter_no')}</option>
           </select>
         {:else if isDateField(field)}
-          <input id={controlId} onkeydown={preventComposingSubmit} type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/15 bg-base-100 outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10' aria-label={fieldPlaceholder || resolveText(field.label)} value={String(filterValues[field.id] ?? '')} oninput={event => handleFilterChange(field.id, event.currentTarget.value)} />
+          <input id={controlId} onkeydown={preventComposingSubmit} type='date' class='{controlSize.control} min-w-0 w-full rounded-lg border border-base-content/45 bg-base-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20' aria-label={fieldPlaceholder || resolveText(field.label)} value={String(filterValues[field.id] ?? '')} oninput={event => handleFilterChange(field.id, event.currentTarget.value)} />
         {:else if isNumberField(field)}
           <Input id={controlId} onkeydown={preventComposingSubmit} type='number' size='sm' min={field.min} max={field.max} step={field.step} class='min-w-0 shadow-none' placeholder={fieldPlaceholder || resolveText(field.label)} value={String(filterValues[field.id] ?? '')} oninput={event => handleFilterChange(field.id, event.currentTarget.value)} />
         {:else if opts.length > 0}
-          <select id={controlId} class='select select-sm {controlSize.control} min-w-0 w-full border-base-content/20 bg-base-100 shadow-none' value={String(filterValues[field.id] ?? '')} onchange={event => handleFilterChange(field.id, event.currentTarget.value)}>
+          <select id={controlId} class='select select-sm {controlSize.control} min-w-0 w-full border-base-content/45 bg-base-100 shadow-none' value={String(filterValues[field.id] ?? '')} onchange={event => handleFilterChange(field.id, event.currentTarget.value)}>
             <option value=''>{uiM('crud_filter_all')}</option>
             {#each opts as option (String(option.value))}<option value={String(option.value)}>{option.label}</option>{/each}
           </select>
@@ -286,7 +286,7 @@
 {/snippet}
 
 {#snippet buttons()}
-  <Button type='submit' variant='outline' size='sm' class='min-h-9 rounded-md border-base-content/15 shadow-none' submitHint>{uiM('crud_query')}</Button>
+  <Button type='submit' variant='outline' size='sm' class='min-h-9 rounded-md border-base-content/30 shadow-none' submitHint>{uiM('crud_query')}</Button>
 {/snippet}
 
 <div {...dataAttributes} class={`hai-table-toolbar min-w-0 ${className}`}>
@@ -347,6 +347,19 @@
 
   .hai-list-search :global(input[type='search']) {
     padding-inline-start: 2rem;
+  }
+
+  /* 搜索框与新建操作并排时，给下方的查询、重置和筛选留足一行。 */
+  @container hai-list-query (max-width: 17rem) {
+    .hai-table-toolbar :global(.hai-filter-bar__actions) {
+      column-gap: .25rem;
+    }
+    .hai-table-toolbar :global(.hai-filter-bar__actions > button) {
+      padding-inline: .375rem;
+    }
+    .hai-table-toolbar :global(.hai-filter-bar__toggle) {
+      gap: .25rem;
+    }
   }
 
   /* 所选项使用单行摘要，留出输入和清空操作的空间。 */

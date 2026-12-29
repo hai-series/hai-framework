@@ -258,15 +258,15 @@
       {/if}
 
       {#if title || showClose}
-        <div class='hai-drawer-header flex shrink-0 items-center justify-between mb-4'>
+        <div class='hai-drawer-header mb-4 flex shrink-0 items-center justify-between gap-3 border-b border-base-content/10 pb-3'>
           {#if title}
-            <h3 id={titleId} class='text-lg font-bold'>{title}</h3>
+            <h3 id={titleId} class='min-w-0 text-lg leading-snug font-semibold tracking-tight wrap-anywhere'>{title}</h3>
           {:else}
             <div></div>
           {/if}
 
           {#if showClose}
-            <IconButton size='sm' variant='ghost' label={uiM('common_close')} onclick={handleClose}>
+            <IconButton size='sm' variant='ghost' class='shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11' label={uiM('common_close')} onclick={handleClose}>
               <svg xmlns='http://www.w3.org/2000/svg' class='h-5 w-5' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
                 <path stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 18L18 6M6 6l12 12' />
               </svg>

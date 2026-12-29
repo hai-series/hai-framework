@@ -52,7 +52,7 @@
 
   const cardClass = $derived(
     cn(
-      'card bg-base-100 rounded-(--hai-radius-lg) text-(length:--hai-font-size-md)',
+      'card min-w-0 bg-base-100 rounded-(--hai-radius-lg) text-(length:--hai-font-size-md)',
       bordered && 'border border-base-300',
       typeof shadow === 'boolean'
         ? shadowMap[String(shadow) as 'true' | 'false']
@@ -63,7 +63,7 @@
 
   const bodyClass = $derived(
     cn(
-      'card-body min-h-0 text-(length:--hai-font-size-md)',
+      'card-body min-h-0 min-w-0 text-(length:--hai-font-size-md)',
       padding === 'none' && 'gap-0',
       paddingMap[padding],
     ),
@@ -73,11 +73,11 @@
 <div {...dataAttributes} use:attachGlassPointer class={cardClass}>
   <div class={bodyClass}>
     {#if header}
-      <div class='card-title text-sm font-semibold'>
+      <div class='card-title min-w-0 flex-wrap text-base font-semibold leading-snug wrap-anywhere'>
         {@render header()}
       </div>
     {:else if title}
-      <h2 class='card-title text-sm font-semibold'>{title}</h2>
+      <h2 class='card-title min-w-0 flex-wrap text-base font-semibold leading-snug wrap-anywhere'>{title}</h2>
     {/if}
 
     {#if children}
@@ -85,7 +85,7 @@
     {/if}
 
     {#if footer}
-      <div class='card-actions justify-end mt-4'>
+      <div class='card-actions mt-auto flex-wrap justify-end pt-3'>
         {@render footer()}
       </div>
     {/if}

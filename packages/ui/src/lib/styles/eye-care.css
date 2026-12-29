@@ -31,6 +31,8 @@
   --border: 1px;
   --depth: 0;
   --noise: 0;
+  --hai-shadow-sm: 0 1px 3px #25362a0d;
+  --hai-shadow-md: 0 3px 10px #25362a14;
   --hai-focus-color: #365e3d;
 }
 
@@ -40,7 +42,8 @@
   color: #4c5d47;
 }
 
-[data-theme='eye-care'] :is([class^='border-base-content/'], [class*=' border-base-content/']) {
+/* 布局分隔线沿用透明度，输入边界保留较深的绿色。 */
+[data-theme='eye-care'] .hai-control-surface:not(:focus-within, :has([aria-invalid='true'])) {
   border-color: #63785c;
 }
 

@@ -91,10 +91,10 @@
           handleCancel()
         }}
 >
-  <div class='modal-box'>
-    <h3 id={titleId} class='font-bold text-lg'>{displayTitle}</h3>
-    <p id={messageId} class='py-4'>{displayMessage}</p>
-    <div class='modal-action'>
+  <div class='modal-box max-w-md border border-base-content/10 p-5 wrap-anywhere sm:p-6'>
+    <h3 id={titleId} class='text-lg leading-snug font-semibold tracking-tight'>{displayTitle}</h3>
+    <p id={messageId} class='mt-2 leading-relaxed whitespace-pre-line text-base-content/85'>{displayMessage}</p>
+    <div class='modal-action mt-6 flex-wrap gap-2 [&>.btn]:ms-0 pointer-coarse:[&>.btn]:min-h-11'>
       <Button
         variant='ghost'
         onclick={handleCancel}

@@ -175,13 +175,13 @@
 
       {#if hasHeader}
         <!-- 顶部栏单独固定，保证滚动时标题和关闭操作始终可见。 -->
-        <div class='hai-modal__header flex flex-none items-start justify-between gap-4 px-6 py-5 sm:px-7'>
+        <div class='hai-modal__header flex flex-none items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4'>
           {#if header}
-            <div class='flex-1 font-semibold text-[1.05rem] text-base-content/92'>
+            <div class='min-w-0 flex-1 text-lg font-semibold wrap-anywhere'>
               {@render header()}
             </div>
           {:else if title}
-            <h3 id={titleId} class='flex-1 font-semibold text-[1.05rem] tracking-tight text-base-content/92'>
+            <h3 id={titleId} class='min-w-0 flex-1 text-lg leading-snug font-semibold tracking-tight wrap-anywhere'>
               {title}
             </h3>
           {:else}
@@ -210,7 +210,7 @@
       {/if}
 
       <!-- 主体区域独立滚动，避免长内容把头部和底部一起顶走。 -->
-      <div class={cn('min-h-0 flex-1 px-6 py-5 sm:px-7', bodyOverflowClass, bodyClass)}>
+      <div class={cn('min-h-0 min-w-0 flex-1 scroll-py-4 overscroll-contain px-4 py-5 sm:px-6', bodyOverflowClass, bodyClass)}>
         {#if children}
           {@render children()}
         {/if}
@@ -218,8 +218,8 @@
 
       {#if footer}
         <!-- 底栏固定在面板底部，用于承接确认/取消或状态摘要。 -->
-        <div class='hai-modal__footer flex flex-none items-center px-6 py-4 sm:px-7'>
-          <div class='flex w-full items-center justify-end gap-3'>
+        <div class='hai-modal__footer flex flex-none items-center px-4 py-3 sm:px-6 sm:py-4'>
+          <div class='flex w-full min-w-0 flex-wrap items-center justify-end gap-2'>
             {@render footer()}
           </div>
         </div>
@@ -251,6 +251,8 @@
     position: fixed;
     inset: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: clamp(1rem, 2.6vw, 2rem);
     pointer-events: auto;
@@ -263,8 +265,8 @@
     height: 100%;
     padding: 0;
     border: 0;
-    background: rgb(15 23 42 / 0.26);
-    background: color-mix(in srgb, var(--color-base-content) 15%, transparent);
+    background: rgb(15 23 42 / 0.32);
+    background: light-dark(rgb(15 23 42 / 0.32), rgb(0 0 0 / 0.58));
     backdrop-filter: blur(2px);
   }
 
@@ -310,7 +312,7 @@
     border: 0;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-base-content) 4%, transparent);
-    color: color-mix(in srgb, var(--color-base-content) 54%, transparent);
+    color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
     cursor: pointer;
     transition:
       background-color 160ms ease,
@@ -325,8 +327,18 @@
   }
 
   .hai-modal__close:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+    outline: 2px solid var(--hai-focus-color, var(--color-primary));
     outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    .hai-modal__close {
+      width: var(--hai-touch-target-min, 44px);
+      height: var(--hai-touch-target-min, 44px);
+    }
+    .hai-modal__footer :global(.btn) {
+      min-height: var(--hai-touch-target-min, 44px);
+    }
   }
 
   .hai-modal__close-icon {
@@ -391,14 +403,13 @@
   }
 
   @media (max-width: 768px) {
-    .hai-modal {
-      padding: 0.85rem;
+    .hai-modal__viewport {
+      padding: .875rem;
     }
 
     .hai-modal__panel {
       max-width: 100%;
-      max-height: calc(100vh - 1.7rem);
-      max-height: calc(100dvh - 1.7rem);
+      max-height: 100%;
       border-radius: min(var(--hai-modal-radius, var(--hai-radius-lg, var(--radius-box, 1rem))), 1rem);
     }
   }

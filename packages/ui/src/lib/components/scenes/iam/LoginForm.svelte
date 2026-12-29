@@ -154,7 +154,7 @@
 
   const formClass = $derived(
     cn(
-      'login-form space-y-4',
+      'login-form @container space-y-4',
       className,
     ),
   )
@@ -200,11 +200,16 @@
 
     <!-- 用户名 -->
     {#if methods.length > 1}
-      <div class='flex flex-wrap gap-1 rounded-lg bg-base-200 p-1' aria-label={uiM('login_methods')}>
+      <div class={[
+        'grid gap-1 rounded-xl bg-base-200 p-1',
+        methods.length === 4
+          ? 'grid-cols-2 @min-[23rem]:grid-cols-4'
+          : 'grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))]',
+      ]} aria-label={uiM('login_methods')}>
         {#each methods as value (value)}
-          <button type='button' class={cn('min-h-11 flex-1 rounded-md px-1 py-2 text-sm transition-colors', method === value
-            ? 'bg-base-100 font-medium shadow-sm'
-            : 'text-base-content/80')} aria-pressed={method === value} disabled={loading || disabled} onclick={() => {
+          <button type='button' class={cn('min-h-11 min-w-0 rounded-lg px-1 py-2 text-sm leading-snug wrap-anywhere transition-colors', method === value
+            ? 'bg-base-100 font-semibold hai-fg-primary shadow-sm ring-1 ring-base-content/10'
+            : 'text-base-content/80 hover:bg-base-100/60')} aria-pressed={method === value} disabled={loading || disabled} onclick={() => {
             selectedMethod = value
             password = ''
             code = ''
@@ -312,7 +317,7 @@
       variant='primary'
       {loading}
       disabled={loading || disabled || !method}
-      class='disabled:text-base-content/70 w-full'
+      class='min-h-11 w-full disabled:text-base-content/70'
     >
       {submitText || uiM('login_submit')}
     </Button>

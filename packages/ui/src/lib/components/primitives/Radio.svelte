@@ -63,7 +63,7 @@
 
 <div {...dataAttributes} class={containerClass} role='radiogroup'>
   {#each options as option (option.value)}
-    <label class='label text-base-content/80 cursor-pointer gap-2 justify-start'>
+    <label class='label min-w-0 max-w-full cursor-pointer justify-start gap-2 whitespace-normal text-base-content/80 has-disabled:cursor-not-allowed pointer-coarse:min-h-11 pointer-coarse:min-w-11'>
       <input
         type='radio'
         name={name ?? field?.name ?? ''}
@@ -73,7 +73,7 @@
         disabled={disabled || option.disabled}
         onchange={() => handleChange(option.value)}
       />
-      <span>{option.label}</span>
+      <span class='min-w-0 wrap-anywhere'>{option.label}</span>
     </label>
   {/each}
 </div>

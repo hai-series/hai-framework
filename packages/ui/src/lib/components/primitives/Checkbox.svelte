@@ -62,8 +62,8 @@
   }
 </script>
 
-<div {...dataAttributes} class='inline-flex'>
-  <label class='label text-base-content/80 cursor-pointer gap-2' for={id}>
+<div {...dataAttributes} class='inline-flex min-w-0 max-w-full'>
+  <label class='label min-w-0 cursor-pointer gap-2 whitespace-normal text-base-content/80 has-disabled:cursor-not-allowed pointer-coarse:min-h-11 pointer-coarse:min-w-11' for={id}>
     <input
       {id}
       aria-invalid={field?.error ? true : undefined}
@@ -77,7 +77,7 @@
       onchange={handleChange}
     />
     {#if label}
-      <span>{label}</span>
+      <span class='min-w-0 wrap-anywhere'>{label}</span>
     {/if}
   </label>
 </div>

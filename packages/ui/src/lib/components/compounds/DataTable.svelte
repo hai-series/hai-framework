@@ -856,7 +856,7 @@
             {#if col.sortable}
               <button
                 type='button'
-                class='group inline-flex max-w-full min-w-0 select-none items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 font-medium transition-colors hover:bg-base-content/5 {isSorted ? 'text-base-content' : ''}'
+                class='group inline-flex max-w-full min-w-0 select-none items-center gap-1 rounded-md px-1.5 py-0.5 -mx-1.5 font-semibold transition-colors hover:bg-base-content/5 {isSorted ? 'text-base-content' : ''}'
                 style={getContentStyle(col)}
                 onclick={() => toggleSort(col)}
               >
@@ -866,7 +866,7 @@
                 {:else if isSorted && activeSortDir === 'desc'}
                   <span class='icon-[tabler--arrow-narrow-down] size-3.5 text-base-content/70'></span>
                 {:else}
-                  <span class='icon-[tabler--arrows-sort] size-3.5 text-base-content/30 group-hover:text-base-content/50'></span>
+                  <span class='icon-[tabler--arrows-sort] size-3.5 text-base-content/60 group-hover:text-base-content'></span>
                 {/if}
               </button>
             {:else}
@@ -1201,7 +1201,7 @@
     background: var(--table-header);
     color: var(--table-muted);
     text-transform: none;
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: normal;
   }
   .data-row { --row-bg: var(--color-base-100); }
@@ -1210,7 +1210,7 @@
     --row-bg: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-100));
   }
   .data-row > td { background-color: var(--row-bg); }
-  .data-row.hoverable:hover > td {
+  .data-row.hoverable:hover > td, .data-row:has(:global(:focus-visible)) > td {
     background-color: color-mix(in oklab, var(--color-base-content) 4%, var(--row-bg));
   }
   .selection-cell {
@@ -1369,6 +1369,15 @@
     table.wide-actions .data-row > td.fluid > :global(div.truncate) {
       white-space: nowrap;
       overflow-wrap: normal;
+    }
+    /* 窄屏固定列被内容包围时，使用渐隐边界提示下方仍有可滚动的列。 */
+    .wide-actions:not(.oversized-actions) :is(.action-heading, .action-cell)::before {
+      content: '';
+      position: absolute;
+      inset: 0 100% 0 auto;
+      width: .75rem;
+      pointer-events: none;
+      background: linear-gradient(to right, transparent, color-mix(in srgb, var(--color-base-content) 9%, transparent));
     }
     .oversized-actions :is(.action-heading, .action-cell) { inset-inline-end: auto; position: relative; box-shadow: none; }
     .selection-cell { padding-inline: .125rem !important; }

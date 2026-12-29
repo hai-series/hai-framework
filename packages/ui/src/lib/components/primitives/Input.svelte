@@ -91,7 +91,7 @@
       sizeClasses.height,
       effectiveError
         ? 'border-error/60 focus-within:ring-2 focus-within:ring-error/15'
-        : 'border-base-content/15 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10',
+        : 'border-base-content/45 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20',
       'transition-[border-color,box-shadow] duration-150',
       disabled && 'opacity-50 cursor-not-allowed',
       className,

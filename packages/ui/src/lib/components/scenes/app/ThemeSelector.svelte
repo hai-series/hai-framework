@@ -21,10 +21,11 @@
 <script lang='ts'>
   import type { ThemeInfo } from '../../../theme-config.js'
   import type { DataAttributes } from '../../../types.js'
-  import { onMount, tick } from 'svelte'
+  import { onMount } from 'svelte'
   import { uiM } from '../../../messages.js'
   import { THEME_GROUPS, THEMES } from '../../../theme-config.js'
   import { cn, getDataAttributes } from '../../../utils.js'
+  import { createSelectorMenu } from './selector-menu.svelte.js'
 
   /**
    * ThemeSelector 组件的属性契约；通过公开组件配置使用。
@@ -77,8 +78,7 @@
   onMount(() => {
     ready = true
   })
-  let open = $state(false)
-  let containerRef = $state<HTMLDivElement | null>(null)
+  const menu = createSelectorMenu()
 
   const currentInfo = $derived(
     THEMES.find(t => t.id === currentTheme) ?? THEMES[0],
@@ -95,39 +95,7 @@
 
   function selectTheme(themeId: string) {
     onchange?.(themeId)
-    open = false
-    containerRef?.querySelector('button')?.focus()
-  }
-
-  async function handleKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open) {
-      event.preventDefault()
-      event.stopPropagation()
-      open = false
-      containerRef?.querySelector('button')?.focus()
-      return
-    }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key))
-      return
-    event.preventDefault()
-    const opening = !open
-    open = true
-    await tick()
-    const choices = [
-      ...containerRef?.querySelectorAll<HTMLButtonElement>('[data-theme-option]') ?? [],
-    ]
-    const current = choices.findIndex(button => button === document.activeElement)
-    const selected = choices.findIndex(button => button.dataset.themeOption === currentTheme)
-    const index = event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-      ? choices.length - 1
-      : opening
-      ? Math.max(0, selected)
-      : (current + (event.key === 'ArrowDown'
-        ? 1
-        : -1) + choices.length) % choices.length
-    choices[index]?.focus()
+    menu.close()
   }
 
   function themeName(theme: ThemeInfo): string {
@@ -141,52 +109,50 @@
       ? uiM('theme_liquid_glass')
       : theme.name
   }
-
-  function renderThemePreview(theme: ThemeInfo) {
-    return `
-      background: ${theme.bgColor};
-      border-color: ${theme.primaryColor};
-    `
-  }
-
-  function handleClickOutside(event: MouseEvent | FocusEvent) {
-    if (containerRef && !containerRef.contains(event.target as Node)) {
-      open = false
-    }
-  }
-
-  $effect(() => {
-    if (open) {
-      document.addEventListener('click', handleClickOutside)
-      document.addEventListener('focusin', handleClickOutside)
-      return () => {
-        document.removeEventListener('click', handleClickOutside)
-        document.removeEventListener('focusin', handleClickOutside)
-      }
-    }
-    return undefined
-  })
 </script>
 
-<div {...dataAttributes} bind:this={containerRef} class={cn('dropdown', align === 'end'
+{#snippet swatch(theme: ThemeInfo)}
+  <span aria-hidden='true' class='size-5 shrink-0 rounded-full ring-1 ring-inset ring-base-content/20'
+        style:background={`linear-gradient(135deg, ${theme.bgColor} 48%, ${theme.primaryColor} 50%)`}></span>
+{/snippet}
+
+{#snippet options(themes: ThemeInfo[])}
+  {#each themes as theme (theme.id)}
+    <button
+      type='button'
+      class='flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-base-200 aria-pressed:bg-primary/10 aria-pressed:font-semibold pointer-coarse:min-h-11'
+      onclick={() => selectTheme(theme.id)}
+      onkeydown={menu.keydown}
+      data-theme-option={theme.id}
+      aria-pressed={theme.id === currentTheme}
+    >
+      {@render swatch(theme)}
+      <span class='min-w-0 wrap-anywhere'>{themeName(theme)}</span>
+      {#if theme.id === currentTheme}
+        <span class='icon-[tabler--check] ml-auto size-4 shrink-0 hai-fg-primary' aria-hidden='true'></span>
+      {/if}
+    </button>
+  {/each}
+{/snippet}
+
+<div {...dataAttributes} bind:this={menu.container} class={cn('dropdown', align === 'end'
   ? 'dropdown-end'
-  : '', open ? 'dropdown-open' : '', className)}>
+  : '', menu.open ? 'dropdown-open' : '', className)}>
   <button
     type='button'
     disabled={!ready || availableThemes.length === 0}
     class='btn btn-ghost {compact ? 'btn-sm btn-square' : 'gap-2'}'
-    onclick={() => (open = !open)}
-    onkeydown={handleKeydown}
+    onclick={menu.toggle}
+    onkeydown={menu.keydown}
     aria-label={displaySelectLabel}
-    aria-expanded={open}
+    aria-expanded={menu.open}
     aria-controls={menuId}
   >
     <!-- 当前主题预览 -->
-    {#if showPreview}
-      <div
-        class='w-5 h-5 rounded-full border-2 shrink-0'
-        style={renderThemePreview(currentInfo)}
-      ></div>
+    {#if showPreview && currentInfo}
+      {@render swatch(currentInfo)}
+    {:else if compact}
+      <span class='icon-[tabler--palette] size-5' aria-hidden='true'></span>
     {/if}
     {#if !compact}
       <span class='text-sm'>{themeName(currentInfo)}</span>
@@ -197,79 +163,17 @@
     {/if}
   </button>
 
-  {#if open}
-    <!-- 主题列表 -->
-    <div id={menuId} class='dropdown-content bg-base-100 rounded-box shadow-xl border border-base-content/10 z-50 p-4 max-h-[80vh] overflow-y-auto {compact ? 'w-56 right-0' : ''}'>
+  {#if menu.open}
+    <div id={menuId} class='dropdown-content z-50 mt-1.5 max-h-[min(29rem,65dvh)] w-52 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-box border border-base-content/10 bg-base-100 p-2 shadow-(--shadow-float)'>
       {#if grouped}
-        <!-- 分组显示 -->
         {#each availableGroups as group (group.nameKey)}
-          <div class='mb-4 last:mb-0'>
-            <div class='text-xs font-semibold text-base-content/80 uppercase tracking-wider px-2 mb-2'>
-              {uiM(group.nameKey)}
-            </div>
-            <div class='flex flex-wrap gap-2'>
-              {#each group.themes as theme (theme.id)}
-                <button
-                  type='button'
-                  class={cn(
-                    'flex min-w-28 max-w-full items-center gap-2 px-3 py-1.5 rounded-lg text-left transition-colors',
-                    theme.id === currentTheme
-                      ? 'bg-primary/10 hai-fg-primary ring-1 ring-primary/30'
-                      : 'hover:bg-base-200',
-                  )}
-                  onclick={() => selectTheme(theme.id)}
-                  onkeydown={handleKeydown}
-                  data-theme-option={theme.id}
-                  aria-pressed={theme.id === currentTheme}
-                >
-                  <!-- 主题预览色块 -->
-                  <div
-                    class='w-4 h-4 rounded border shrink-0'
-                    style={renderThemePreview(theme)}
-                  ></div>
-                  <!-- 主题名称 -->
-                  <span class='text-sm'>{themeName(theme)}</span>
-                  <!-- 选中标记 -->
-                  {#if theme.id === currentTheme}
-                    <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 hai-fg-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
-                      <path stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7' />
-                    </svg>
-                  {/if}
-                </button>
-              {/each}
-            </div>
+          <div class='not-first:mt-2 not-first:border-t not-first:border-base-content/10 not-first:pt-2'>
+            <div class='px-2.5 py-1.5 text-xs font-semibold text-base-content/75'>{uiM(group.nameKey)}</div>
+            {@render options(group.themes)}
           </div>
         {/each}
       {:else}
-        <!-- 平铺显示 -->
-        <div class='flex flex-wrap gap-2'>
-          {#each availableThemes as theme (theme.id)}
-            <button
-              type='button'
-              class={cn(
-                'flex min-w-28 max-w-full items-center gap-2 px-3 py-1.5 rounded-lg text-left transition-colors',
-                theme.id === currentTheme
-                  ? 'bg-primary/10 hai-fg-primary ring-1 ring-primary/30'
-                  : 'hover:bg-base-200',
-              )}
-              onclick={() => selectTheme(theme.id)}
-              onkeydown={handleKeydown}
-              data-theme-option={theme.id}
-              aria-pressed={theme.id === currentTheme}
-            >
-              <div
-                class='w-4 h-4 rounded border shrink-0'
-                style={renderThemePreview(theme)}
-              ></div>
-              <span class='text-sm'>{themeName(theme)}</span>
-              {#if theme.id === currentTheme}
-                <svg xmlns='http://www.w3.org/2000/svg' class='h-4 w-4 hai-fg-primary shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>
-                  <path stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7' />
-                </svg>
-              {/if}
-            </button>
-          {/each}
-        </div>
+        {@render options(availableThemes)}
       {/if}
     </div>
   {/if}

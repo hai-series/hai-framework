@@ -31,6 +31,9 @@
   --border: 2px;
   --depth: 0;
   --noise: 0;
+  --hai-shadow-sm: 0 0 0 1px #b5c1cf;
+  --hai-shadow-md: 0 0 0 1px #b5c1cf;
+  --hai-shadow-lg: 0 0 0 2px #ffffff;
   --hai-focus-color: #ffe04d;
 }
 
@@ -49,6 +52,7 @@
   opacity: 1;
 }
 
+[data-theme='high-contrast'] .hai-control-surface:focus-within,
 [data-theme='high-contrast'] :focus-visible {
   outline: 3px solid #ffe04d;
   outline-offset: 3px;

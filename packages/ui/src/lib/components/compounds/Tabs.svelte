@@ -161,6 +161,21 @@
 {/if}
 
 <style>
+  /* 横向滚动会裁掉标签外侧的轮廓，键盘焦点保留在可见边界内。 */
+  .tab:focus-visible {
+    outline: 2px solid var(--hai-focus-color, var(--color-primary));
+    outline-offset: -3px;
+  }
+  .hai-pills .tab[aria-selected='true']:focus-visible {
+    outline-color: var(--color-primary-content);
+  }
+  @media (pointer: coarse) {
+    .tab {
+      min-block-size: var(--hai-touch-target-min, 44px);
+      min-inline-size: var(--hai-touch-target-min, 44px);
+    }
+  }
+
   /* 禁用 tab 需要显示不可用指针；DaisyUI 的 hover 会恢复文字颜色，这里保持禁用外观。 */
   button[disabled],
   button[disabled]:hover {

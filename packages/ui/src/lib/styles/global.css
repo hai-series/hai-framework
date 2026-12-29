@@ -79,7 +79,6 @@ input::-webkit-credentials-auto-fill-button {
 :focus-visible:not(input, select, textarea, .select, .radio, .checkbox, .toggle, .textarea) {
   outline: 2px solid var(--hai-focus-color, var(--color-primary));
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* ─── DaisyUI 组件微调 ─── */

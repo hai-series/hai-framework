@@ -69,21 +69,19 @@
 
 <header {...dataAttributes}
         class={cn(
-          'flex items-center h-14 px-4 bg-base-100 border-b border-base-200',
-          safeArea && 'hai-safe-top',
+          'flex min-w-0 shrink-0 items-center gap-2 h-14 px-3 bg-base-100 border-b border-base-content/10 sm:px-4',
+          safeArea && 'hai-safe-top h-[calc(3.5rem+var(--hai-safe-area-top,0px))]',
           fixed && 'fixed top-0 left-0 right-0 z-40',
           className,
         )}
 >
   <!-- 左侧 -->
-  <div class='flex items-center min-w-[48px]'>
-    {#if leading}
-      {@render leading()}
-    {/if}
-  </div>
+  {#if leading}
+    <div class='flex min-w-0 items-center'>{@render leading()}</div>
+  {/if}
 
   <!-- 标题区域 -->
-  <div class='flex-1 text-center font-semibold text-base truncate'>
+  <div class='min-w-0 flex-1 truncate text-start text-lg font-semibold tracking-tight only:text-center'>
     {#if children}
       {@render children()}
     {:else if title}
@@ -92,14 +90,12 @@
   </div>
 
   <!-- 右侧 -->
-  <div class='flex items-center min-w-[48px] justify-end'>
-    {#if trailing}
-      {@render trailing()}
-    {/if}
-  </div>
+  {#if trailing}
+    <div class='flex min-w-0 items-center justify-end'>{@render trailing()}</div>
+  {/if}
 </header>
 
 <!-- 占位区域（fixed 模式下避免内容被遮挡） -->
 {#if fixed}
-  <div class={cn('h-14', safeArea && 'hai-safe-top')}></div>
+  <div class={cn('h-14 shrink-0', safeArea && 'hai-safe-top h-[calc(3.5rem+var(--hai-safe-area-top,0px))]')}></div>
 {/if}

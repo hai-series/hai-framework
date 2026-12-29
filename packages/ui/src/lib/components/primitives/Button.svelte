@@ -38,15 +38,15 @@
   const dataAttributes = $derived(getDataAttributes(restProps))
   const buttonClass = $derived(
     cn(
-      'btn no-animation',
+      'btn no-animation min-w-0 whitespace-normal wrap-anywhere',
       getVariantClass(variant),
       getSizeClass(size),
       outline && 'btn-outline',
       circle && 'btn-circle',
       loading && 'opacity-70 pointer-events-none',
-      'font-medium tracking-[-0.01em]',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-base-100',
-      'active:scale-[0.97]',
+      'font-medium',
+      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--hai-focus-color)',
+      'motion-safe:active:scale-[0.98]',
       className,
     ),
   )

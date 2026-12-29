@@ -17,8 +17,32 @@
 @import './eye-care.css';
 @import './liquid-glass.css';
 
-/* 仅校正内置主题中实底按钮和色块上的低对比前景。宿主设置的主题色对优先。 */
-:where([data-theme='dark'], [data-theme='winter']) {
+/* 默认明暗主题使用同一组靛蓝色相。低优先级便于宿主覆盖，色样同步 theme-config。 */
+:where([data-theme='light'], [data-theme='dark']) {
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --depth: 0;
+  --noise: 0;
+}
+:where([data-theme='light']) {
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f6fb;
+  --color-base-300: #e1e6f0;
+  --color-base-content: #1b263b;
+  --color-primary: #4548bd;
+  --color-primary-content: #ffffff;
+}
+:where([data-theme='dark']) {
+  --color-base-100: #151c2b;
+  --color-base-200: #0e1522;
+  --color-base-300: #2d384c;
+  --color-base-content: #e8edf7;
+  --color-primary: #aab6ff;
+  --color-primary-content: #121a3b;
+}
+
+/* 内置主题中实底按钮和色块上的低对比前景。 */
+:where([data-theme='winter']) {
   --color-primary-content: white;
 }
 :where([data-theme='light'], [data-theme='dark'], [data-theme='emerald']) {

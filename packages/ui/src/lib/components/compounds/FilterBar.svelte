@@ -84,7 +84,7 @@
   }
 
   @media (pointer: coarse) {
-    .hai-filter-bar__toggle {
+    .hai-filter-bar__actions > :global(button) {
       min-height: var(--hai-touch-target-min, 44px);
       min-width: var(--hai-touch-target-min, 44px);
     }

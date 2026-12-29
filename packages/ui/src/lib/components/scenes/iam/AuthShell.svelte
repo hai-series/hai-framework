@@ -90,7 +90,7 @@
 </script>
 
 {#snippet formPanel()}
-  <div {...dataAttributes} class='flex w-full max-w-sm flex-col'>
+  <div {...dataAttributes} class='flex w-full min-w-0 max-w-sm flex-col wrap-anywhere'>
     {#if !logo && !logoUrl && brandTitle && brandTitle !== title}
       <p class={`${logoWrapClass} text-sm font-medium text-base-content/80`}>{brandTitle}</p>
     {/if}
@@ -118,15 +118,14 @@
 {#if embedded}
   <div {...dataAttributes} class={className}>{#if children}{@render children()}{/if}</div>
 {:else if isSplit}
-  <SplitPane {handlePosition} {resizable} class={cn('@container min-h-screen', className)} ratio={0.5} minFirst={280} minSecond={360} breakpoint={800} compact='second' bind:collapsed>
+  <SplitPane {handlePosition} {resizable} class={cn('hai-auth-split @container min-h-dvh', className)} ratio={0.5} minFirst={280} minSecond={360} breakpoint={800} compact='second' bind:collapsed>
     {#snippet first()}
       <!-- 品牌区 -->
-      <div class='relative flex flex-1 overflow-hidden bg-primary p-10 text-primary-content'>
-        <div class='pointer-events-none absolute inset-0 opacity-20' style='background-image: radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px); background-size: 28px 28px;'></div>
+      <div class='auth-brand relative flex min-w-0 flex-1 overflow-hidden bg-primary p-8 text-primary-content xl:p-14'>
         {#if brand}
           {@render brand()}
         {:else}
-          <div class='relative z-10 flex w-full flex-1 flex-col justify-between gap-10'>
+          <div class='relative mx-auto flex min-w-0 max-w-xl flex-1 flex-col justify-center gap-10 wrap-anywhere'>
             <div class='space-y-6'>
               {#if logo}
                 <div>{@render logo()}</div>
@@ -144,19 +143,19 @@
 
             <div class='space-y-4'>
               {#if brandTitle}
-                <h2 class='text-3xl font-semibold leading-snug'>{brandTitle}</h2>
+                <h2 class='text-3xl font-semibold leading-tight tracking-tight text-balance xl:text-4xl'>{brandTitle}</h2>
               {/if}
               {#if description}
-                <div class='max-w-xl text-sm text-primary-content'>
+                <div class='max-w-prose leading-relaxed text-primary-content'>
                   {@render description()}
                 </div>
               {:else if brandText}
-                <p class='max-w-xl text-sm text-primary-content'>{brandText}</p>
+                <p class='max-w-prose leading-relaxed text-primary-content'>{brandText}</p>
               {/if}
             </div>
 
             {#if highlights}
-              <div class='max-w-xl text-sm text-primary-content'>
+              <div class='max-w-prose leading-relaxed text-primary-content'>
                 {@render highlights()}
               </div>
             {/if}
@@ -165,14 +164,29 @@
       </div>
     {/snippet}
     <!-- 表单区 -->
-    <div class='flex flex-1 items-center justify-center p-6 sm:p-10'>
+    <div class='flex min-w-0 flex-1 items-center justify-center bg-base-100/65 px-5 py-8 sm:px-8 lg:p-12'>
       {@render formPanel()}
     </div>
   </SplitPane>
 {:else}
-  <div class={cn('flex min-h-screen items-center justify-center bg-base-200/40 p-3 sm:p-6', className)}>
-    <div class='w-full max-w-md rounded-2xl border border-base-content/8 bg-base-100 p-5 shadow-sm sm:p-10'>
+  <div class={cn('flex min-h-dvh items-center justify-center bg-base-200/65 px-3 py-16 sm:px-6', className)}>
+    <div class='flex w-full min-w-0 max-w-md justify-center rounded-2xl border border-base-content/10 bg-base-100 p-5 shadow-(--shadow-lifted) sm:p-8'>
       {@render formPanel()}
     </div>
   </div>
 {/if}
+
+<style>
+  /* 首屏还没有容器测量值，先按与 SplitPane 相同的断点留出完整表单宽度。 */
+  @container (width < 800px) {
+    :global(.hai-auth-split[data-layout='split'] > :not(:last-child)) { display: none; }
+    :global(.hai-auth-split[data-layout='split'] > :last-child) { grid-column: 1 / -1; }
+  }
+
+  .auth-brand {
+    background-image:
+      radial-gradient(ellipse at 100% 0%, color-mix(in oklab, currentColor 13%, transparent), transparent 64%),
+      radial-gradient(color-mix(in oklab, currentColor 12%, transparent) 1px, transparent 1px);
+    background-size: auto, 24px 24px;
+  }
+</style>
