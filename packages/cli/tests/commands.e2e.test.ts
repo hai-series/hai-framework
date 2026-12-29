@@ -61,12 +61,7 @@ const SKILL_EXCLUSIONS_BY_APP_TYPE: Record<AppType, string[]> = {
     'hai-kit',
     'hai-capacitor',
   ],
-  'mobile-app': [
-    'hai-core',
-    'hai-kit',
-    'hai-serv',
-    'hai-api-contract',
-  ],
+  'mobile-app': ['hai-kit', 'hai-serv'],
   'fullstack': ['hai-kit'],
 }
 
@@ -871,6 +866,12 @@ describe('createProject — mobile-app 类型', () => {
     expect(agents).toContain('Mobile/Capacitor')
     expect(agents).toContain('Svelte 5 + Vite')
     expect(agents).not.toContain('adapter-static')
+    // 构建时使用的浏览器配置和认证类型也需要对应指引。
+    const pkg = await readJson(projectPath, 'package.json')
+    for (const name of ['core', 'api-contract']) {
+      expect(pkg.devDependencies[`@h-ai/${name}`]).toBe(CATALOG_DEP_SPECIFIER)
+      expect(await exists(projectPath, `.agents/skills/hai-${name}/SKILL.md`), name).toBe(true)
+    }
     await expectCompatibleSkills(projectPath, 'mobile-app')
   })
 
@@ -1774,6 +1775,21 @@ describe('ai 支持交付与回填', () => {
 
     expect(await readText(dir, 'AGENTS.md')).toContain('管理后台')
     await expectCompatibleSkills(dir, 'admin')
+  })
+
+  it('移动端补齐配置与契约指引时保留项目自定义文件', async () => {
+    const dir = path.join(tmpRoot, 'skill-mobile-backfill')
+    await fse.outputJson(path.join(dir, 'package.json'), {
+      name: 'actual-mobile',
+      keywords: ['hai', 'mobile-app'],
+    })
+    const custom = '.agents/skills/hai-core/SKILL.md'
+    await fse.outputFile(path.join(dir, custom), '# Local config rules\n')
+    await generateProjectAiSupport(dir, [], { overwriteSkills: false, overwriteBridgeFiles: false })
+    expect(await readText(dir, custom)).toBe('# Local config rules\n')
+    expect(await exists(dir, '.agents/skills/hai-core/reference.md')).toBe(true)
+    expect(await exists(dir, '.agents/skills/hai-api-contract/SKILL.md')).toBe(true)
+    expect(await exists(dir, '.agents/skills/hai-serv')).toBe(false)
   })
 
   it('无法确认实际布局时应保留通用入口且仍交付普通开发工作流', async () => {

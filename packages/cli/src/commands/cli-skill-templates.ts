@@ -71,12 +71,8 @@ const SKILL_EXCLUSIONS_BY_APP_TYPE: Partial<Record<AppType, string[]>> = {
     'hai-kit',
     'hai-capacitor',
   ],
-  'mobile-app': [
-    'hai-core',
-    'hai-kit',
-    'hai-serv',
-    'hai-api-contract',
-  ],
+  // 客户端也使用 Core 的浏览器入口和 API Contract 的认证类型。
+  'mobile-app': ['hai-kit', 'hai-serv'],
   'fullstack': ['hai-kit'],
 }
 

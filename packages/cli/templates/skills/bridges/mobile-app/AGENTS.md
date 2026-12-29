@@ -31,7 +31,7 @@
 - API 调用使用 `@h-ai/api-client`，业务错误按 HaiResult 处理。
 - 页面文本走 i18n，同步中英日文 messages。
 - 原生桥接与设备调用放在 `src/lib/capacitor.ts` 或 service，避免散落在页面模板中。
-- `@h-ai/core` 用于配置与日志，`@h-ai/api-contract` 提供认证类型。HTTP 服务和私有配置归后端工程。
+- 在 `src/lib/app-config.ts` 使用 [Core 浏览器入口](.agents/skills/hai-core/SKILL.md) 读取公开配置并初始化日志。启用 IAM 时，`src/App.svelte` 从 [API Contract](.agents/skills/hai-api-contract/SKILL.md) 导入认证类型。两者列在开发依赖中。HTTP 服务和私有配置归后端工程。
 
 ## 常用命令
 
