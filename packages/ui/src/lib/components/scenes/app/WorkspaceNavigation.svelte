@@ -63,7 +63,7 @@
   let searchExpanded = $state<Record<string, boolean>>({})
   let host: HTMLDivElement
   let scroller = $state<HTMLElement>()
-  const attrs = $derived(getDataAttributes(restProps))
+  const dataAttributes = $derived(getDataAttributes(restProps))
   setContext(workspaceNavigationKey, (width: number) => reserved = width)
 
   // 不为无权访问的空组保留标题。命中分组名时保留该分组下的所有页面。
@@ -236,7 +236,7 @@
 {/snippet}
 
 {#snippet menu()}
-  <nav {...attrs} class='hai-section-nav' data-mode={layout} aria-label={label} onkeydown={step}>
+  <nav {...dataAttributes} class='hai-section-nav' data-mode={layout} aria-label={label} onkeydown={step}>
     {#if searchable}
       <label class='find'>
         <svg aria-hidden='true' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='currentColor' stroke-width='1.5'><circle cx='7' cy='7' r='5' /><path d='m11 11 4 4' /></svg>

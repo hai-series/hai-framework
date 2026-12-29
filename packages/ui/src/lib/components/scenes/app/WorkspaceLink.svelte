@@ -35,9 +35,10 @@
     layout?: 'row' | 'tile'
     class?: string
   } = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 </script>
 
-<a {href} {...getDataAttributes(restProps)} data-hai-glass-surface class:tile={layout === 'tile'}
+<a {href} {...dataAttributes} data-hai-glass-surface class:tile={layout === 'tile'}
    class={cn('hai-workspace-link group flex min-w-0 items-center gap-3 rounded-box border border-base-content/10 bg-base-100 p-4 transition-colors hover:border-primary/60 sm:gap-4 sm:p-5', className)}>
   {#if icon}<span class='shrink-0' aria-hidden='true'>{@render icon()}</span>{/if}
   <span class='copy min-w-0 flex-1 wrap-anywhere'>

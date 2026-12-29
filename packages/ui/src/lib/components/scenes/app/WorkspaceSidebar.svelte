@@ -34,9 +34,10 @@
     footer?: Snippet
     class?: string
   } = $props()
+  const dataAttributes = $derived(getDataAttributes(restProps))
 </script>
 
-<aside {id} {...getDataAttributes(restProps)} class={cn('hai-workspace-sidebar flex h-full min-h-0 w-full flex-col', className)}>
+<aside {id} {...dataAttributes} class={cn('hai-workspace-sidebar flex h-full min-h-0 w-full flex-col', className)}>
   {#if header}
     <div class='flex min-h-16 shrink-0 items-center gap-2.5 border-b border-current/10 px-4 text-sm font-semibold'>
       {@render header()}
