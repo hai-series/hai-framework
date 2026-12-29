@@ -23,3 +23,17 @@ export interface SearchEntry {
   sourceLocale: DocLocale
   partialTranslation: boolean
 }
+
+/** 仅设计规范的小节会附加实操示例。路径来自构建清单，源码只用于阅读和复制。 */
+export interface DesignExample {
+  name: string
+  path: string
+  count?: number
+  title: string
+  action: string
+  result: string
+  problem: string
+  fix: string
+  code: string
+  counterCode: string
+}

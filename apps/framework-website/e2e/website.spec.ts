@@ -555,3 +555,43 @@ test('搜索索引故障只提示一次，明确重试后恢复', async ({ page 
   await expect(dialog.locator('.search-results a').first()).toBeVisible()
   expect(requests).toBe(2)
 })
+
+test('设计规范的三语章节、布局与交互实例在窄屏可读，图片可解码', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const article = page.locator('article')
+  for (const locale of ['', 'en/', 'ja/']) {
+    const root = `/docs/${locale}design/`
+    await page.goto(root)
+    for (const id of [
+      'layout',
+      'visual',
+      'examples',
+      'navigation',
+      'lists',
+      'forms',
+      'feedback',
+      'review',
+    ])
+      await expect(article.locator(`#${id}`)).toBeAttached()
+    await expect(article.getByRole('link', { name: /Fluent 2/ }).first()).toBeAttached()
+    for (const slug of ['layouts', 'interactions']) {
+      const target = `${root}${slug}/`
+      await article.locator(`a[href="${target}"]`).first().click()
+      await expect(page).toHaveURL(target)
+      const count = slug === 'layouts'
+        ? 15
+        : 24
+      await expect(article.locator(`tbody a[href^="/ui/${locale}"]`)).toHaveCount(count)
+      for (const summary of await article.locator('details.design-reference > summary').all())
+        await summary.click()
+      const images = article.locator('.design-reference img')
+      await expect(images.first()).toBeAttached()
+      for (const image of await images.all()) {
+        await image.scrollIntoViewIfNeeded()
+        await image.evaluate(node => node.decode())
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+      await page.goto(root)
+    }
+  }
+})

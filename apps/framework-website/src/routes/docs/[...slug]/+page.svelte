@@ -2,6 +2,7 @@
   import type { PageProps } from './$types'
   import { afterNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
+  import DesignLab from '#lib/components/design/DesignLab.svelte'
   import DocTree from '#lib/components/DocTree.svelte'
   import StaticMarkdown from '#lib/components/StaticMarkdown.svelte'
   import { docSlug, localizedDocSlug } from '#lib/doc-links.js'
@@ -47,6 +48,16 @@
       {#each data.document.sections as section, index (index)}
         <section id={section.id}>
           <StaticMarkdown sanitized={section.sanitized} />
+          {#if section.lab}
+            {#key section.lab}
+              <DesignLab lab={section.lab} />
+              <details class='design-reference'>
+                <summary class='cursor-pointer py-3 text-sm font-semibold text-primary'>{m.design_reference()}</summary>
+                {#if section.lab.reference.includes('<img ')}<p class='document-image-hint'>{m.site_screenshot_hint()}</p>{/if}
+                <StaticMarkdown sanitized={section.lab.reference} />
+              </details>
+            {/key}
+          {/if}
         </section>
       {/each}
     </article>
