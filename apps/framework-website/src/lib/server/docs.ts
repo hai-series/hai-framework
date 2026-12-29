@@ -49,7 +49,7 @@ function escapeAttribute(value: string): string {
 }
 
 // 搜索和标题只读取文本节点，保留行内标记中的文字，不把解析结果当 HTML 输出。
-function plainText(value: string, separator = ''): string {
+export function plainText(value: string, separator = ''): string {
   const pending: DefaultTreeAdapterTypes.Node[] = [
     parseFragment(value),
   ]
@@ -162,7 +162,12 @@ export async function getDocument(file: string, base: string, locale = docFileLo
   const { files } = await documentCatalog()
   if (!files.has(file))
     return undefined
-  const content = await readFile(path.join(usageRoot, file), 'utf8')
+  let content = await readFile(path.join(usageRoot, file), 'utf8')
+  // 中文规范与生成项目离线使用的正文共用一份。不从 Markdown 解析或读取任意文件路径。
+  if (file === 'design/README.md') {
+    const rules = await readFile(path.resolve('../../packages/cli/templates/skills/hai-ui-design/patterns.md'), 'utf8')
+    content += `\n\n${rules.replace(/^# .+\n/, '')}`
+  }
   const dimensions = await imageDimensions()
   const headings: { id: string, title: string, depth: number }[] = []
   const used = new Map<string, number>()

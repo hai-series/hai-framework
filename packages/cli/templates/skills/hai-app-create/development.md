@@ -216,7 +216,7 @@ CLI 用户消息通过现有中英日字典输出。初始语言按非空的 `HA
 | 共享输入输出和 HTTP contract | `hai-api-contract` | 扩展已有 contract 与 schema，不维护第二份业务路径 |
 | API 运行时、内置 feature、route guard | `hai-serv` | 先检查内置 procedures/features 与 route auth/permission；不另写平行服务器 |
 | 浏览器/原生 API、刷新会话 | `hai-api-client` | 已支持接口复用 typed client、认证与 transport；额外 fetch/刷新封装需有缺口依据 |
-| 页面、表单、表格、弹窗、移动 UI | `hai-ui` | 先核对完整场景和扩展点。管理列表检查 CrudPage、配套控制器和 CrudEditPanel，应用只补业务交互 |
+| 页面、表单、表格、弹窗、移动 UI | `hai-ui-design` → `hai-ui` | 依据统一设计规范选择布局与交互，核对完整场景和扩展点。管理列表检查 CrudPage、配套控制器和 CrudEditPanel，应用只补业务交互 |
 | 文件上传、下载、元数据、预签名 URL | `hai-storage` | 检查已有 storage feature；大文件用流式读写，checksum 按实际字节计算，ifNoneMatch 拒覆盖；资源授权、大小/类型/路径限制不可省略 |
 | 加密、签名、哈希 | `hai-crypto` | 复用公开 API 与密钥配置，不自创加密或硬编码密钥 |
 | LLM、流式、Embedding、RAG、Agent/MCP | `hai-ai` | 先检查内置能力与 provider 配置，再补应用编排 |

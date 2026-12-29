@@ -5,15 +5,15 @@ description: "使用 @h-ai/ui 实现 Svelte 5 界面的表单、列表、看板�
 
 # hai-ui
 
-先检查安装版本的公开导出、Tailwind 扫描和主题 CSS。按[前端选择顺序](../hai-app-create/framework-reuse.md#前端选择顺序)核对场景、扩展点和控制器，记录需要降低复用层级的具体限制。新页面或明显改版用 [hai-ui-design](../hai-ui-design/SKILL.md) 规划，真实页面用 [hai-ui-review](../hai-ui-review/SKILL.md) 走查。
+界面布局、交互和样式先由 [hai-ui-design](../hai-ui-design/SKILL.md) 按[统一设计规范](../hai-ui-design/patterns.md)确定，本技能只维护组件用法。再检查安装版本的公开导出、Tailwind 扫描和主题 CSS。按[前端选择顺序](../hai-app-create/framework-reuse.md#前端选择顺序)核对场景、扩展点和控制器，记录需要降低复用层级的具体限制。真实页面用 [hai-ui-review](../hai-ui-review/SKILL.md) 走查。
 
 管理列表在编码前完整核对 [六项操作](crud.md)，涉及行操作、表单或反馈同时读 [交互规则](interaction.md)。复查按实际页面和请求重做。
 
 | 任务 | 按需读取 |
 | --- | --- |
 | Vite、Tailwind、主题和公开导入 | [项目配置](reference.md#项目配置从-npm-安装)、[主题系统](reference.md#主题系统) |
-| 认证、后台、设置、App、门户与可调整分栏 | [页面布局与分栏](reference.md#页面布局与分栏) |
-| 管理列表、查询状态、编辑或反馈处理 | 先做 [CRUD 复用检查](crud.md)，再查[页面配置](reference.md#crudpage-配置重点)和[客户端控制器](reference.md#纯客户端控制器与惰性页签) |
+| 工作区侧栏、横向导航、快捷入口、认证、设置与可调整分栏 | [页面布局与分栏](reference.md#页面布局与分栏) |
+| 管理列表、快捷筛选、表格与名片切换、编辑或反馈处理 | 先做 [CRUD 复用检查](crud.md)，再查[页面配置](reference.md#crudpage-配置重点)和[客户端控制器](reference.md#纯客户端控制器与惰性页签) |
 | 表单、校验或提交 | [表单与布局](reference.md#表单布局与错误提示)、[真实提交与恢复](../hai-ui-review/checklist.md#同类组件与真实提交) |
 | 列设置、排序与查询重置 | [表格偏好](reference.md#表格偏好) |
 | 表格选择、分栏、目录与执行日志 | [列表选择与详情](reference.md#列表选择与详情) |

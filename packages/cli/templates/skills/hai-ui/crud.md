@@ -1,15 +1,35 @@
 # CRUD 复用检查
 
-后台管理列表默认使用 `CrudPage`。逐项对照已安装版本的公开类型和实际调用。记录由哪一层执行，业务确实不需要的项可省略。不得再加等效筛选弹窗、分页器、查询或刷新按钮、重复总数和第二套查询状态。
+按[统一设计规范的列表流程](../hai-ui-design/patterns.md#后台页面默认约束)确定交互。下表核对 `CrudPage` 的接入点。逐项对照已安装版本的公开类型和实际调用。记录由哪一层执行，业务确实不需要的项可省略。不得再加等效筛选弹窗、分页器、查询或刷新按钮、重复总数和第二套查询状态。
 
 | 用户操作 | 先查内置能力 | 应用边界 |
 | --- | --- | --- |
-| 搜索、筛选、查询与重置 | 资源 `searchable`，字段 `filterable`、`filterMultiple`、`date-range` 的 `startKey` / `endKey`，`filtersExpanded`、`filterControl` | 仅替换专属输入。查询或 Enter 提交，翻页和排序使用已提交条件。应用转换业务时区、校验服务端参数 |
+| 搜索、筛选、查询与重置 | 资源 `searchable`，字段 `filterable`、`filterMultiple`、`date-range` 的 `startKey` / `endKey`，`filtersExpanded`、`filterControl`、`quickFilter` | 仅替换专属输入。查询或 Enter 提交，翻页和排序使用已提交条件。应用转换业务时区、校验服务端参数 |
 | 排序、分页与列设置 | `sortableColumns`、`pagination`、`tablePreferencesKey` | 仅开放后端支持的排序。表格按资源隔离偏好。启用 `showResultCount` 时用 `pagination.showTotal: false` 避免重复显示 |
 | 选择、批量与行操作 | `selection`、`selectedKeys`、`isRowSelectable`、`batchActions`、`listItemActions` | 按稳定行键处理，服务端重新校验每个目标。业务列用 `tableCell`，业务命令用 `toolbarActions` |
 | 创建、编辑、详情和删除 | `form`、字段布局与校验、`editFormExtra`、`detailColumns`、`detailExtra`、内置删除确认 | 应用提供写入接口、权限及专属字段。先用内置 `CrudEditPanel`，独立编辑场景再核对单独使用该面板，不能直接手拼 `Drawer` 和表单 |
 | 加载、空态、失败与重试 | `loading`、`loaded`、`error`、`onRetry`、`keepPreviousData` | 连接同一查询来源。核对首次加载、空结果、刷新失败、重试与迟到响应 |
-| 移动端卡片 | `card` 插槽替代表格，沿用查询与分页 | 按业务决定何时切换和展示哪些操作。卡片不会自动继承表格的列设置和选择列 |
+| 移动端卡片 | `card(item, actions, openDetail)`、`responsiveCards` | 用 `{@render actions()}` 复用各行权限和操作。有详情入口时用 `openDetail`。卡片独立于列设置，需要批量选择时使用表格 |
+
+需要一键切换状态时，让 `quickFilter.key` 对应列表已提交的字段。提供本地化的组名、选项名称和唯一的字符串值。用空字符串表示全部。宿主校验输入，在 `data.filters` 回填已提交的筛选、搜索和排序。切换只改变这个字段并返回第一页，保留其他已提交条件和每页条数。用同一份数据驱动两种视图。
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} responsiveCards
+  quickFilter={{ key: 'status', label: m.status(), options: statusOptions }}>
+  {#snippet card(item, actions, openDetail)}
+    <article class="rounded-box border border-base-content/15 p-4">
+      {#if openDetail}
+        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+      {:else}
+        <h3>{String(item.name)}</h3>
+      {/if}
+      <div class="flex justify-end">{@render actions()}</div>
+    </article>
+  {/snippet}
+</CrudPage>
+```
+
+示例中的 `statusOptions` 由业务枚举生成，`m.status()` 和 `item.name` 换成项目的翻译与显示字段。表格和卡片应打开同一份详情，复用同一组编辑、删除、取消与重试规则。已有只传 `card(item)` 的页面保持固定卡片。
 
 只有上层公开入口无法表达目标流程时才组合 `CrudFilterBar`、`CrudDetailPanel`、`CrudEditPanel` 或 `TableToolbar`、`DataTable`、`Pagination`。例如必须展开独立分页子表时，先查 `CrudPage` 是否透传 `rowDetail`，再决定是否使用 `DataTable`。独立 `FilterBar` 的 `onreset` 由宿主清空条件并查询。`TableToolbar` / `CrudFilterBar` 的 `onfilterchange` 只通知草稿变化。
 

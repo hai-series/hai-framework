@@ -320,6 +320,8 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 在应用根布局的样式入口引入 `@h-ai/ui/styles/mobile.css`。以下示例在点击导航时切换当前页签，下拉刷新完成后显示更新状态。实际业务可将这两个回调连接到导航和查询。
 
+在触屏上用 `Checkbox`、`Radio` 或 `Switch` 的标签扩大触控区。自定义原生控件时，用 `inline-flex` 标签直接包裹控件和文字，保留控件自身的宽高比。验收时检查标签默认至少为 44 × 44 CSS 像素，并实际点按文字确认选中状态。
+
 ```svelte
 <script lang='ts'>
   import { AppBar, BottomNav, PullRefresh, SafeArea } from '@h-ai/ui'
@@ -587,7 +589,7 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `CrudEditPanel`     | 编辑面板（抽屉/弹窗） |
 | `CrudDeleteConfirm` | 删除确认框 |
 
-`WorkspaceLayout` 的 `title` 为导航标题，`leading` / `actions` / `footer` 为 snippet，`data-*` 透传 main。`PageHeader` / `SettingsLayout` 自动省略同名标题。`CrudPage` 默认跟随工作区，`showHeader` 可覆盖，隐藏标题仍可显示 `headerActions`。
+`WorkspaceLayout` 的 `title` 为导航标题，`leading` / `navigation` / `actions` / `footer` 为 snippet，`data-*` 透传 main。`PageHeader` / `SettingsLayout` 自动省略同名标题。`CrudPage` 默认跟随工作区，`showHeader` 可覆盖，隐藏标题仍可显示 `headerActions`。
 
 详见 [CRUD 复用检查](crud.md)。
 
@@ -609,7 +611,9 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `density` | 列表密度：`'normal'`（默认）或 `'compact'`；仅影响列表行、行内操作、分页与创建/编辑/详情表单 |
 | `showHeader` / `toolbarLeading` | 关闭默认页头并在列表上方放置标题或说明 |
 | `toolbarActions` | 工具栏业务操作 snippet |
-| `card` | 卡片列表项渲染 snippet；仍复用分页和独立滚动容器 |
+| `quickFilter` | `{ key, label, options: [{ value, label }] }` 更改一个已提交字段并回到第一页，空字符串清除该字段 |
+| `card` | `card(item, actions, openDetail)` 可直接渲染行操作，详情未启用时 `openDetail` 为 `undefined` |
+| `responsiveCards` | 与 `card` 同用时小于 48rem 默认名片，提供手动切换。选择仅在当前实例有效。启用 `selection` 时保留表格 |
 | `detailColumns` | 点击后打开详情抽屉的列 key，例如 `['title']` |
 | `sortableColumns` | 只声明后端支持的排序字段。为空时不显示排序按钮。 |
 | `tablePreferencesKey` | 表格视图默认按 `crud.resource.name` 记忆选择。可传独立键，传空串关闭。查询重置清除记住的排序，保留列布局。 |
@@ -692,7 +696,11 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 
 ## 主题系统
 
-共享 `@h-ai/ui/styles/theme.css` 提供 `high-contrast` 高对比、`formal` 直角商务、`eye-care` 暖绿护眼和 `liquid-glass` 液态玻璃主题。fullstack 生成应用默认可选择液态玻璃。应用显式设置 `fullstack.theme.themes` 时，可在该名单添加 `liquid-glass`。`ThemeSelector` 的可选属性 `themeIds` 将选项限制在已注册且列入名单的主题，省略时显示已注册的所有主题。验收液态玻璃时，在同一控件内移动鼠标检查高光位置。检查叠层后的前景文字与折光，以及后景柔化、密集表格的可读性、键盘焦点、减少动态效果和减少透明度偏好。
+共享 `@h-ai/ui/styles/theme.css` 为 `light` 和 `dark` 提供冷白靛蓝与墨蓝浅靛两套配色。主题选择器的双色色样取自 `ui.getThemeInfo(id)` 的 `bgColor` 与 `primaryColor`，对应内置主题的 `--color-base-100` 与 `--color-primary`。修改内置色值时要同步这两个字段，并在编译后的页面里核对。应用覆盖的局部 CSS 变量不会反向更新内置色样。
+
+`ThemeSelector` 和 `LanguageSwitch` 支持方向键打开并移动焦点，Home 和 End 定位首尾选项，Enter 或空格选择，Esc 收起并返回触发按钮。验证窄屏时同时检查滚动后的选项和键盘焦点是否仍可见。
+
+共享样式还提供 `high-contrast` 高对比、`formal` 直角商务、`eye-care` 暖绿护眼和 `liquid-glass` 液态玻璃主题。fullstack 生成应用默认可选择液态玻璃。应用显式设置 `fullstack.theme.themes` 时，可在该名单添加 `liquid-glass`。`ThemeSelector` 的可选属性 `themeIds` 将选项限制在已注册且列入名单的主题，省略时显示已注册的所有主题。验收液态玻璃时，在同一控件内移动鼠标检查高光位置。检查叠层后的前景文字与折光，以及后景柔化、密集表格的可读性、键盘焦点、减少动态效果和减少透明度偏好。
 
 ```typescript
 import { THEMES, THEME_GROUPS, ui } from '@h-ai/ui/theme'
@@ -742,7 +750,9 @@ typescript, javascript, python, java, go, rust, c, cpp, csharp, ruby, php, swift
 | 任务 | 组合与扩展点 |
 | --- | --- |
 | 登录、注册、找回与重置密码 | `AuthPanel` 使用现有 config 和 actions。自定义外壳用 `AuthShell` 包裹 embedded 面板，按需替换 brand、children、footer。 |
-| 后台与多栏工作区 | [后台布局](https://framework.hai-infra.com/ui/layouts/#admin)用两层 `SplitPane` 依次放一级菜单、二级菜单和 `WorkspaceLayout`。已有菜单收起按钮时，两层均设为 `handlePosition="hidden"`，保留调宽功能。没有可访问的子项时省略内层 `first`。窄屏将两级导航放入同一 `Drawer`。leading、actions、footer 可省略。 |
+| 一级菜单和分区导航 | `WorkspaceSidebar` 固定 `header` 和 `footer`，中间渲染 `nav > a`。把已过滤的 `WorkspaceNavigationItem[]` 赋给 `WorkspaceNavigation.items`。传分区名 `label` 和当前地址 `current`，将 `children(navigation)` 参数传给 `WorkspaceLayout`。`mode` 取 `auto`、`horizontal`、`vertical`、`tree`，具体选型见[二级导航](../hai-ui-design/patterns.md#选择二级导航)。 |
+| 首页快捷入口 | `WorkspaceLink` 接收解析后的 `href`、`label`、可选 `description` 和 `icon` 插槽。默认 `layout="row"`，选 `tile` 在 64rem 及以上将图标置顶。按已授权的页面生成链接。 |
+| 后台与多栏工作区 | 一级栏用 `SplitPane` 调宽，二级栏由 [WorkspaceNavigation](https://framework.hai-infra.com/ui/workspace-navigation/) 管理。在已有移动抽屉中省略 `children`，用 `onselect` 关闭抽屉，并将内容外层的 `items` 设为空数组。独立的 [SplitPane 示例](https://framework.hai-infra.com/ui/layouts/#admin) 演示如何手动组合两栏。 |
 | 分区设置 | `SettingsLayout` 使用 sections、active、onselect 或替换 navigation，表单放 children，操作放 headerActions。 |
 | 手机 App | `PageLayout mobile` 配合移动样式、AppBar、SafeArea 和 BottomNav。详情页提供返回入口，按路由省略底栏。 |
 | 列表详情 | `MasterDetail` 替换 list、detail 和 empty，通过 bind:active 切换窄屏视图。 |
@@ -864,12 +874,12 @@ IAM 表单、AuthPanel、UserProfile、FeedbackModal 直接接收同组参数；
 
 ## 设计、实现与审查交接
 
-新页面/较大改版由 [hai-ui-design](../hai-ui-design/SKILL.md) 记录任务、信息结构、状态与组件映射；本参考负责公开用法；[hai-ui-review](../hai-ui-review/SKILL.md) 查看真实页面。theme.css 已引入 design-tokens.css；--hai-focus-color 缺省跟随主题 primary。
+设计或调整界面时，通过 [hai-ui-design](../hai-ui-design/SKILL.md) 查阅[统一设计规范](../hai-ui-design/patterns.md)。下文只列组件内置行为。实际操作由 [hai-ui-review](../hai-ui-review/SKILL.md) 走查。`theme.css` 已引入 `design-tokens.css`，`--hai-focus-color` 缺省跟随主题 `primary`。
 
 Tabs 提供单一 Tab 入口、方向键/Home/End、跳过禁用项和 children 内容关联。DataTable 提供 aria-sort、aria-busy、加载文字及行键盘激活。Pagination 导航与输入名称走 UI i18n，外部 page 同步跳页草稿，触摸设备扩大按钮。TableToolbar 与 CrudFilterBar 共用原生查询表单，查询/重置常驻，展开条件遵循文档焦点顺序，视图按钮带 aria-pressed。查询或 Enter 提交搜索及全部筛选值，编辑草稿和折叠保留输入。分页与排序沿用上次已提交的条件，重置时重新查第一页。应用实现实际的数据和视图更新。Empty/Alert 可容纳长内容与恢复操作；全局样式响应减少动态效果。
 
-### 默认交互验收
+### 组件默认行为与宿主职责
 
-- Card 的圆角、字号与阴影由 --hai-radius-lg、--hai-font-size-md 和 --hai-shadow-sm 控制。检查计算样式和主题切换，显式传入的 Modal radius 优先。
-- ActionSheet 和 InfiniteScroll 省略可选文案时跟随当前语言。切换语言后再次核对，再验证显式覆盖。无滚动条时仍可手动加载，失败后可重试。
+- Card 的圆角、字号与阴影由 --hai-radius-lg、--hai-font-size-md 和 --hai-shadow-sm 控制。显式传入的 Modal radius 优先。
+- ActionSheet 和 InfiniteScroll 省略可选文案时跟随当前语言。显式传入的文案优先。无滚动条时仍可手动加载，失败后可重试。
 - CrudPage 对同步导航器调用 refresh。返回 Promise 的宿主路由自行加载，取消导航时保留当前结果。排序、换页沿用已提交条件并保留搜索草稿。

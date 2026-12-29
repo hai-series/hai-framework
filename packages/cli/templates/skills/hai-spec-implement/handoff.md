@@ -9,7 +9,7 @@ SDD 的规划、实现、测试、应用审查和 PR 审查共享本契约。已
 | 分析、方案、文档审查 | hai-spec-review；需要拆分时进入 hai-spec-implement 的规划路径 | 给出问题、选择或可执行计划，保持分析范围 |
 | 已明确的小功能、缺陷修复 | hai-app-create → hai-app-tests → hai-app-review | 本次行为与受影响回归验证完成 |
 | 按文档实施、继续、返修或同步变更 | hai-spec-review → hai-spec-implement；任务内调用 hai-app-create、hai-app-tests、hai-app-review | 按用户指定交付方式完成任务和整体验收，随后推进基线 |
-| 页面设计或明显改变布局、信息结构 | hai-ui-design → hai-ui；实现仍由 hai-app-create 编排 | 设计规则映射到当前版本组件与界面验收 |
+| 页面设计或调整信息结构、布局、交互、样式 | hai-app-create 编排 hai-ui-design → hai-ui | 按统一设计规范选择当前版本组件和任务验收示例 |
 | 界面审查 | hai-ui-review；跨层业务再进入 hai-app-review | 界面问题有真实页面、触发操作和证据 |
 | PR、提交或分支审查 | hai-pr-review，代码规则复用 hai-app-review | 对固定差异给出可复核发现与交付条件 |
 

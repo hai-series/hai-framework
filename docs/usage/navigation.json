@@ -32,6 +32,16 @@
       ]
     },
     {
+      "id": "design",
+      "title": "设计规范",
+      "titles": { "en-US": "Design guidelines", "ja-JP": "設計ガイド" },
+      "path": "design/README.md",
+      "children": [
+        { "id": "design-layouts", "title": "布局实例", "titles": { "en-US": "Layout examples", "ja-JP": "レイアウト例" }, "path": "design/layouts.md" },
+        { "id": "design-interactions", "title": "交互实例", "titles": { "en-US": "Interaction examples", "ja-JP": "操作例" }, "path": "design/interactions.md" }
+      ]
+    },
+    {
       "id": "development",
       "title": "开发指南",
       "titles": { "en-US": "Development guides", "ja-JP": "開発ガイド" },
