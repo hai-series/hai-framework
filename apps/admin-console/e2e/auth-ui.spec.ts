@@ -8,6 +8,22 @@ async function gotoHydrated(page: Page, url: string): Promise<void> {
 }
 
 test.describe('Login Form UI', () => {
+  test('脚本接管前窄屏只展示登录表单，宽屏仍展示品牌区', async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, javaScriptEnabled: false })
+    try {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto('/auth/login')
+      await expect(page.locator('#login-username')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('separator')).toHaveCount(0)
+      await page.setViewportSize({ width: 800, height: 844 })
+      await expect(page.getByRole('heading', { name: 'IAM flow branding' })).toBeVisible()
+      await expect(page.getByRole('separator')).toBeVisible()
+    }
+    finally {
+      await page.close()
+    }
+  })
+
   test('通过 UI 表单提交错误密码显示错误提示', async ({ page, request }, testInfo) => {
     const user = uniqueUser('loginfail')
     await registerViaApi(request, user)

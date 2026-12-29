@@ -44,7 +44,7 @@
 </script>
 
 <svelte:head>
-  <meta name='theme-color' content='#570df8' />
+  <meta name='theme-color' content={ui.getThemeInfo('light')?.primaryColor} />
   <meta name='description' content={m.meta_description()} />
 </svelte:head>
 

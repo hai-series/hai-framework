@@ -20,13 +20,18 @@ for (const viewport of [
       const pagination = page.locator('.hai-crud-pagination')
       const navigation = pagination.locator('.hai-pagination__navigation')
       await expect(navigation).toBeVisible()
-      const scroll = page.locator('.hai-crud-scroll')
-      const table = scroll.locator('table')
-      await expect(table).toBeVisible()
-      if (state === 'empty')
-        await expect(table.locator('tbody td[colspan]')).toBeVisible()
-      else
-        expect(await table.locator('tbody tr').count()).toBeGreaterThan(0)
+      const cards = viewport.width === 390 && state !== 'overflow'
+      const scroll = page.locator(cards ? '.hai-crud-cards' : '.hai-crud-scroll')
+      const list = cards
+        ? scroll.locator(':scope > div')
+        : scroll.locator('table')
+      await expect(list).toBeVisible()
+      if (state === 'empty') {
+        await expect(list.getByText('没有符合当前条件的记录')).toBeVisible()
+      }
+      else {
+        expect(await list.locator(cards ? 'article' : 'tbody tr').count()).toBeGreaterThan(0)
+      }
 
       // 用实际几何位置验证可用高度传递，避免只验证样式类。
       const bounds = await pagination.evaluate((element) => {
@@ -51,12 +56,12 @@ for (const viewport of [
         expect(dimensions.content).toBeGreaterThan(dimensions.height)
         const before = await navigation.boundingBox()
         await scroll.evaluate(element => element.scrollTo(0, element.scrollHeight))
-        await expect(table.locator('tbody tr').last()).toBeInViewport()
+        await expect(list.locator('tbody tr').last()).toBeInViewport()
         expect((await navigation.boundingBox())!.y).toBe(before!.y)
       }
       else {
-        const tableBottom = await table.evaluate(element => element.getBoundingClientRect().bottom)
-        expect(Math.abs(bounds.paginationTop - tableBottom)).toBeLessThanOrEqual(2)
+        const listBottom = await list.evaluate(element => element.getBoundingClientRect().bottom)
+        expect(Math.abs(bounds.paginationTop - listBottom)).toBeLessThanOrEqual(2)
       }
       await page.screenshot({
         path: testInfo.outputPath(`pagination-${state}-${viewport.width}.png`),

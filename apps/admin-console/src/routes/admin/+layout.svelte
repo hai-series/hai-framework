@@ -3,14 +3,14 @@
   一级菜单、二级菜单和工作区。窄屏合并到同一抽屉。
 -->
 <script lang='ts'>
-  import type { Snippet } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import type { LayoutData } from './$types'
   import { browser } from '$app/env'
   import { beforeNavigate, goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { kit } from '@h-ai/kit/client'
-  import { Drawer, FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout } from '@h-ai/ui'
+  import { Drawer, FeedbackList, FeedbackModal, GuideHost, ReauthenticationDialog, SessionRecoveryDialog, SplitPane, ui, WorkspaceLayout, WorkspaceNavigation, WorkspaceSidebar } from '@h-ai/ui'
 
   import { MediaQuery } from 'svelte/reactivity'
   import { createAdminGuide } from '#lib/guide/admin-guide.js'
@@ -28,7 +28,7 @@
     children: Snippet
   }
 
-  const { data, children }: Props = $props()
+  const { data, children: content }: Props = $props()
   // 先确认会话再离开当前页面；失效时 API 客户端会原地登录，取消则保留草稿。
   let approvedNavigation = ''
   let checkingNavigation = false
@@ -83,6 +83,7 @@
     if (desktop.current)
       mobileMenuOpen = false
   })
+  let userMenuElement: HTMLDivElement
   let userMenuOpen = $state(false)
   let feedbackOpen = $state(false)
   let myFeedbackOpen = $state(false)
@@ -120,6 +121,7 @@
     title: string
     path: string
     requiredPermissions?: string[]
+    mode?: ComponentProps<typeof WorkspaceNavigation>['mode']
     children?: { title: string, path: string, requiredPermissions?: string[] }[]
   }
 
@@ -166,6 +168,7 @@
     {
       icon: 'icon-[tabler--components]',
       title: m.nav_ui_gallery(),
+      mode: 'vertical',
       path: resolve('admin/ui-gallery'),
       children: [
         {
@@ -225,6 +228,7 @@
     {
       icon: 'icon-[tabler--user]',
       title: m.nav_account(),
+      mode: 'vertical',
       path: adminProfilePath,
       children: [
         {
@@ -263,6 +267,13 @@
     ? `${adminProfilePath}#password`
     : page.url.pathname)
   const activeGroup = $derived(menuItems.find(item => item.children?.some(child => child.path === currentPath)))
+  function sectionItems(group: MenuItem | undefined) {
+    return group?.children?.map(child => ({
+      href: child.path,
+      label: child.title,
+    })) ?? []
+  }
+
   const pageTitle = $derived(activeGroup?.children?.find(child => child.path === currentPath)?.title ?? m.nav_page())
 
   function resizeSidebar(value: number | undefined) {
@@ -311,112 +322,89 @@
 <ReauthenticationDialog open={sensitiveActions.open} loading={sensitiveActions.loading} error={sensitiveActions.error} onsubmit={password => sensitiveActions.submit(password)} onclose={() => sensitiveActions.cancel()} />
 
 <svelte:document onclick={handleDocumentClick} onkeydown={(event) => {
-  if (event.key === 'Escape')
-    closeMobileMenu()
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented)
+    return
+  if (userMenuOpen) {
+    event.preventDefault()
+    userMenuOpen = false
+    userMenuElement.querySelector('button')?.focus({ preventScroll: true })
+    return
+  }
+  closeMobileMenu()
 }} />
 
 <svelte:head>
   <title>{appName}</title>
 </svelte:head>
 
-{#snippet links(group: MenuItem)}
-  <ul class='space-y-1'>
-    {#each group.children ?? [] as child (child.path)}
-      <li>
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- 由菜单定义中的 resolve 生成，避免重复添加前缀。 -->
-        <a href={child.path} aria-current={currentPath === child.path
-          ? 'page'
-          : undefined}
-           class="block min-h-11 rounded-lg px-3 py-2.5 text-[13px] transition-colors {currentPath === child.path
-             ? 'bg-primary/10 font-semibold text-primary'
-             : 'text-base-content/75 hover:bg-base-content/5'}"
-           onclick={closeMobileMenu}>
-          {child.title}
-        </a>
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      </li>
-    {/each}
-  </ul>
-{/snippet}
-
-{#snippet secondary()}
-  {#if activeGroup}
-    <aside class='flex h-full min-h-0 flex-col border-r border-base-content/6 bg-base-100/60' data-testid='admin-secondary'>
-      <div class='flex h-12 shrink-0 items-center border-b border-base-content/6 px-4 text-sm font-semibold'>{activeGroup.title}</div>
-      <nav aria-label={m.nav_secondary()} class='min-h-0 flex-1 overflow-y-auto p-2.5'>
-        {@render links(activeGroup)}
-      </nav>
-      {#if activeGroup.path === adminProfilePath && data.user?.roles?.length}
-        <div class='flex flex-wrap items-center gap-2 border-t border-base-content/8 px-4 py-3 text-xs text-base-content/65'>
-          <span>{m.iam_users_form_roles()}</span>
-          <span class='break-all font-medium text-base-content' data-testid='profile-roles'>{data.user.roles.join(', ')}</span>
-        </div>
+<div class='admin-shell flex h-dvh bg-base-200/70'>
+  {#snippet collapseControl()}
+    <BareButton
+      type='button'
+      ariaExpanded={!sidebarCollapsed}
+      class='flex min-h-11 w-full items-center rounded-field px-4 py-2 transition-colors hover:bg-current/10'
+      ariaLabel={sidebarCollapsed
+        ? m.nav_expand()
+        : m.nav_collapse()}
+      onclick={toggleSidebar}
+    >
+      <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
+        {sidebarCollapsed ? 'rotate-180' : ''}"></span>
+      {#if !sidebarCollapsed}
+        <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
       {/if}
-    </aside>
-  {/if}
-{/snippet}
+    </BareButton>
+  {/snippet}
 
-<div class='admin-shell flex h-screen bg-base-200/60'>
   {#snippet navigation()}
-    <aside data-testid='admin-primary' class='flex h-full min-h-0 w-full flex-col border-r border-base-content/6 bg-base-100'>
-      <!-- Logo -->
-      <div class='h-12 flex items-center gap-2.5 px-4 shrink-0 border-b border-base-content/6'>
-        <div class='w-8 h-8 rounded-lg bg-primary flex items-center justify-center shrink-0'>
-          <span class='text-primary-content font-bold text-sm'>h</span>
+    <WorkspaceSidebar data-testid='admin-primary' footer={desktop.current ? collapseControl : undefined}>
+      {#snippet header()}
+        <div class='grid size-9 shrink-0 place-items-center rounded-field bg-primary text-primary-content ring-1 ring-inset ring-current/20'>
+          <svg viewBox='0 0 32 32' class='size-7' fill='currentColor' aria-hidden='true'>
+            <path d='M6 5h5v9l5-4h5l-10 9v8H6zm12 10 5-4v16h-5zM23 5h4v4h-4z' />
+          </svg>
         </div>
         {#if !desktop.current || !sidebarCollapsed}
           <div class='flex flex-col overflow-hidden'>
-            <span title={appName} class='text-sm font-semibold text-base-content truncate leading-tight'>{appName}</span>
-            <span class='text-2xs text-base-content/40 leading-tight'>v{appVersion}</span>
+            <span title={appName} class='truncate text-sm font-semibold leading-tight'>{appName}</span>
+            <span class='mt-0.5 text-xs leading-tight opacity-75'>v{appVersion}</span>
           </div>
         {/if}
-      </div>
+      {/snippet}
 
-      <nav aria-label={m.nav_primary()} class='min-h-0 flex-1 overflow-y-auto p-2'>
+      <nav aria-label={m.nav_primary()} class='flex flex-col gap-1.5 px-3 py-5'>
         {#each menuItems as item (item.path)}
           {@const selected = item.path === activeGroup?.path}
-          {#if desktop.current}
+          {@const single = !desktop.current && item.children?.length === 1
+            ? item.children[0]
+            : undefined}
+          {#if desktop.current || single}
+            {@const title = single?.title ?? item.title}
             <!-- eslint-disable svelte/no-navigation-without-resolve -- 目标为已按权限筛选的实际页面地址。 -->
             <a href={item.children?.[0]?.path ?? item.path}
-               aria-label={item.title} aria-current={selected ? 'true' : undefined}
-               title={sidebarCollapsed ? item.title : undefined}
-               class="mb-1 flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors
-                 {sidebarCollapsed ? 'justify-center' : ''}
-                 {selected ? 'bg-primary/10 text-primary' : 'text-base-content/70 hover:bg-base-content/5'}">
-              <span class='{item.icon} size-4.5 shrink-0'></span>
-              {#if !sidebarCollapsed}
-                <span>{item.title}</span>
+               aria-label={title} aria-current={selected
+                 ? (single ? 'page' : 'true')
+                 : undefined}
+               title={desktop.current && sidebarCollapsed
+                 ? title
+                 : undefined}
+               class:justify-center={desktop.current && sidebarCollapsed} onclick={closeMobileMenu}>
+              <span class='{item.icon} size-5 shrink-0' aria-hidden='true'></span>
+              {#if !desktop.current || !sidebarCollapsed}
+                <span>{title}</span>
               {/if}
             </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
           {:else}
             <details open={selected} class='mb-1'>
-              <summary class='min-h-11 cursor-pointer rounded-lg px-2 py-3 text-sm font-semibold'>{item.title}</summary>
-              <div class='ml-4 border-l border-base-content/10 pl-2'>
-                {@render links(item)}
-              </div>
+              <summary class='min-h-11 cursor-pointer rounded-field px-2 py-3 text-sm font-semibold'>{item.title}</summary>
+              <WorkspaceNavigation label={item.title} items={sectionItems(item)} current={currentPath} mode='vertical'
+                                   class='ml-4 border-l border-current/20 pl-1' onselect={closeMobileMenu} />
             </details>
           {/if}
         {/each}
       </nav>
-
-      <div class='hidden shrink-0 border-t border-base-content/6 p-2 lg:block'>
-        <BareButton
-          type='button'
-          class='flex min-h-11 items-center w-full rounded-lg px-2.5 py-2 text-base-content/70 hover:bg-base-content/4 hover:text-base-content transition-colors duration-150'
-          ariaLabel={sidebarCollapsed
-            ? m.nav_expand()
-            : m.nav_collapse()}
-          onclick={toggleSidebar}
-        >
-          <span class="icon-[tabler--layout-sidebar-left-collapse] size-4.5 shrink-0 transition-transform duration-300
-            {sidebarCollapsed ? 'rotate-180' : ''}"></span>
-          {#if !sidebarCollapsed}
-            <span class='ml-2.5 text-[13px] font-medium'>{m.nav_collapse()}</span>
-          {/if}
-        </BareButton>
-      </div>
-    </aside>
+    </WorkspaceSidebar>
   {/snippet}
 
   {#if !desktop.current && mobileMenuOpen}
@@ -432,112 +420,127 @@
       {#if desktop.current}{@render navigation()}{/if}
     {/snippet}
 
-    <SplitPane handlePosition='hidden' first={desktop.current && activeGroup
-      ? secondary
-      : undefined} width={176} minFirst={144} minSecond={480} breakpoint={0} class='flex-1'>
-      <WorkspaceLayout title={pageTitle} class={activeGroup?.path === adminProfilePath || currentPath === adminSettingsPath
-        ? 'bg-base-100'
-        : ''} data-guide='admin-content'>
-        {#snippet leading()}
-          <BareButton type='button' data-testid='admin-open-menu' class='min-h-11 min-w-11 rounded-lg p-1.5 text-base-content/80 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
-          <a href={adminHomePath} class='hidden whitespace-nowrap text-sm text-base-content/40 transition-colors hover:text-base-content/60 sm:inline'>{m.nav_home()}</a>
-          <span class='hidden text-base-content/20 sm:inline'>/</span>
-        {/snippet}
-        {#snippet actions()}
-          {#if data.feedbackEnabled && hasPerm('feedback:create')}
-            <Button variant='ghost' size='sm' ariaLabel={m.feedback_open()} onclick={() => { feedbackOpen = true }} data-testid='feedback-open'>
-              <span class='icon-[tabler--message-report] size-4'></span><span class='hidden sm:inline'>{m.feedback_open()}</span>
-            </Button>
-          {/if}
-          {#if data.feedbackEnabled}
-            <Button variant='ghost' size='sm' ariaLabel={m.feedback_mine()} onclick={() => openMyFeedback()} data-testid='feedback-mine'>
-              <span aria-hidden='true' class='icon-[tabler--messages] size-4'></span><span class='hidden sm:inline'>{m.feedback_mine()}</span>
-            </Button>
-          {/if}
-          {#if data.appConfig?.env === 'development'}
-            <span data-testid='app-environment-badge' class='hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/15'>
-              {m.common_dev_env()}
-            </span>
-          {/if}
-
-          <!-- 主题快速切换 -->
-          <div data-guide='admin-theme'><ThemeSelector {currentTheme} onchange={handleThemeChange} compact /></div>
-
-          <Button variant='ghost' size='sm' ariaLabel={m.guide_help_title()} onclick={() => guide.openHelp()} data-guide='admin-help' data-testid='admin-help'>
-            <span class='icon-[tabler--help-circle] size-4'></span>
-            <span class='hidden sm:inline'>{m.guide_help_title()}</span>
-          </Button>
-
-          <!-- 用户菜单 -->
-          <div class='relative user-menu-container' data-guide='admin-profile'>
-            <BareButton
-              type='button'
-              class='flex items-center gap-2 px-2 py-1.5 -mr-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150'
-              onclick={toggleUserMenu}
-            >
-              <Avatar
-                name={data.user?.displayName || data.user?.username || 'Guest'}
-                src={data.user?.avatarUrl}
-                size='sm'
-              />
-              <span class='hidden sm:block text-[13px] font-medium text-base-content/80'>
-                {data.user?.displayName || data.user?.username || 'Guest'}
+    <WorkspaceNavigation items={desktop.current
+      ? sectionItems(activeGroup)
+      : []} current={currentPath}
+                         label={activeGroup?.title ?? m.nav_secondary()} mode={activeGroup?.mode} data-testid='admin-secondary'>
+      {#snippet footer()}
+        {#if activeGroup?.path === adminProfilePath && data.user?.roles?.length}
+          <div class='flex flex-wrap items-center gap-2 border-t border-base-content/8 px-4 py-3 text-xs text-base-content/65'>
+            <span>{m.iam_users_form_roles()}</span>
+            <span class='break-all font-medium text-base-content' data-testid='profile-roles'>{data.user.roles.join(', ')}</span>
+          </div>
+        {/if}
+      {/snippet}
+      {#snippet children(navigationSlot)}
+        <WorkspaceLayout title={pageTitle} navigation={navigationSlot} class={activeGroup?.path === adminProfilePath || currentPath === adminSettingsPath
+          ? 'bg-base-100'
+          : ''} data-guide='admin-content'>
+          {#snippet leading()}
+            <BareButton type='button' data-testid='admin-open-menu' class='min-h-11 min-w-11 rounded-lg p-1.5 text-base-content/80 hover:bg-base-content/4 lg:hidden' onclick={() => mobileMenuOpen = !mobileMenuOpen} ariaLabel={m.action_open()}><span class='icon-[tabler--menu-2] size-5'></span></BareButton>
+            {#if !desktop.current || activeGroup?.mode === 'vertical'}
+              <a href={adminHomePath} class='hidden whitespace-nowrap text-sm text-base-content/70 transition-colors hover:text-base-content sm:inline'>{m.nav_home()}</a>
+              <span class='hidden text-base-content/20 sm:inline'>/</span>
+            {/if}
+          {/snippet}
+          {#snippet actions()}
+            {#if data.feedbackEnabled && hasPerm('feedback:create')}
+              <Button variant='ghost' size='sm' ariaLabel={m.feedback_open()} onclick={() => { feedbackOpen = true }} data-testid='feedback-open'>
+                <span class='icon-[tabler--message-report] size-4'></span><span class='hidden sm:inline'>{m.feedback_open()}</span>
+              </Button>
+            {/if}
+            {#if data.feedbackEnabled}
+              <Button variant='ghost' size='sm' ariaLabel={m.feedback_mine()} onclick={() => openMyFeedback()} data-testid='feedback-mine'>
+                <span aria-hidden='true' class='icon-[tabler--messages] size-4'></span><span class='hidden sm:inline'>{m.feedback_mine()}</span>
+              </Button>
+            {/if}
+            {#if data.appConfig?.env === 'development'}
+              <span data-testid='app-environment-badge' class='hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-2xs font-medium bg-warning/10 hai-fg-warning border border-warning/25'>
+                {m.common_dev_env()}
               </span>
-              <span class='icon-[tabler--chevron-down] size-3.5 text-base-content/30 hidden sm:block'></span>
-            </BareButton>
+            {/if}
 
-            {#if userMenuOpen}
-              <div class='absolute right-0 top-full mt-1.5 w-52 bg-base-100 rounded-xl border border-base-content/8 shadow-(--shadow-float) py-1 z-50 hai-scale-in origin-top-right'>
-                <div class='px-3.5 py-2.5 border-b border-base-content/6'>
-                  <p class='text-sm font-medium text-base-content leading-tight'>{data.user?.displayName || data.user?.username || 'Guest'}</p>
-                  <p class='text-2xs text-base-content/40 mt-0.5'>@{data.user?.username ?? 'guest'}</p>
-                  <p class='text-2xs text-base-content/40 mt-0.5'>{data.user?.roles?.join(', ') ?? m.common_guest()}</p>
-                </div>
-                <div class='py-0.5'>
-                  <a
-                    href={adminProfilePath}
-                    class='flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
-                    onclick={() => { userMenuOpen = false }}
-                  >
-                    <span class='icon-[tabler--user] size-4'></span>
-                    {m.nav_profile()}
-                  </a>
-                  {#if hasPerm('system:settings')}
+            <!-- 主题快速切换 -->
+            <div data-guide='admin-theme'><ThemeSelector {currentTheme} onchange={handleThemeChange} compact /></div>
+
+            <Button variant='ghost' size='sm' ariaLabel={m.guide_help_title()} onclick={() => guide.openHelp()} data-guide='admin-help' data-testid='admin-help'>
+              <span class='icon-[tabler--help-circle] size-4'></span>
+              <span class='hidden sm:inline'>{m.guide_help_title()}</span>
+            </Button>
+
+            <!-- 用户菜单 -->
+            <div bind:this={userMenuElement} class='relative user-menu-container' data-guide='admin-profile'>
+              <BareButton
+                type='button'
+                class='flex min-h-11 min-w-11 items-center gap-2 px-2 py-1.5 -mr-2 rounded-lg hover:bg-base-content/4 transition-colors duration-150'
+                ariaExpanded={userMenuOpen}
+                ariaLabel={data.user?.displayName || data.user?.username || m.common_guest()}
+                onclick={toggleUserMenu}
+              >
+                <Avatar
+                  name={data.user?.displayName || data.user?.username || m.common_guest()}
+                  src={data.user?.avatarUrl}
+                  size='sm'
+                />
+                <span class='hidden sm:block max-w-36 truncate text-[13px] font-medium text-base-content/80'>
+                  {data.user?.displayName || data.user?.username || m.common_guest()}
+                </span>
+                <span class='icon-[tabler--chevron-down] size-3.5 text-base-content/70 hidden sm:block'></span>
+              </BareButton>
+
+              {#if userMenuOpen}
+                <div class='absolute right-0 top-full mt-1 w-60 max-w-[calc(100vw-2rem)] max-h-[80dvh] overflow-y-auto wrap-anywhere hai-floating-surface bg-base-100 rounded-xl border border-base-content/8 shadow-(--shadow-float) py-1 z-50 hai-scale-in origin-top-right'>
+                  <div class='px-3.5 py-2.5 border-b border-base-content/6'>
+                    <p class='text-sm font-medium text-base-content leading-tight'>{data.user?.displayName || data.user?.username || m.common_guest()}</p>
+                    <p class='text-2xs text-base-content/70 mt-0.5'>@{data.user?.username ?? m.common_guest()}</p>
+                    <p class='text-2xs text-base-content/70 mt-0.5'>{data.user?.roles?.join(', ') ?? m.common_guest()}</p>
+                  </div>
+                  <div class='py-0.5'>
                     <a
-                      href={adminSettingsPath}
-                      class='flex items-center gap-2.5 px-3.5 py-2 text-[13px] text-base-content/60 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
+                      href={adminProfilePath}
+                      class='flex items-center gap-2.5 min-h-11 px-3.5 py-2 text-sm text-base-content/80 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
                       onclick={() => { userMenuOpen = false }}
                     >
-                      <span class='icon-[tabler--settings] size-4'></span>
-                      {m.nav_settings()}
+                      <span class='icon-[tabler--user] size-4'></span>
+                      {m.nav_profile()}
                     </a>
-                  {/if}
+                    {#if hasPerm('system:settings')}
+                      <a
+                        href={adminSettingsPath}
+                        class='flex items-center gap-2.5 min-h-11 px-3.5 py-2 text-sm text-base-content/80 hover:bg-base-content/4 hover:text-base-content/80 transition-colors'
+                        onclick={() => { userMenuOpen = false }}
+                      >
+                        <span class='icon-[tabler--settings] size-4'></span>
+                        {m.nav_settings()}
+                      </a>
+                    {/if}
+                  </div>
+                  <div class='border-t border-base-content/6 py-0.5'>
+                    <Button
+                      variant='ghost'
+                      class='flex items-center gap-2.5 w-full min-h-11 justify-start text-error hover:bg-error/6 hover:text-error text-[13px] px-3.5'
+                      onclick={handleLogout}
+                    >
+                      <span class='icon-[tabler--logout] size-4'></span>
+                      {m.nav_logout()}
+                    </Button>
+                  </div>
                 </div>
-                <div class='border-t border-base-content/6 py-0.5'>
-                  <Button
-                    variant='ghost'
-                    class='flex items-center gap-2.5 w-full justify-start text-error/70 hover:bg-error/6 hover:text-error text-[13px] px-3.5'
-                    onclick={handleLogout}
-                  >
-                    <span class='icon-[tabler--logout] size-4'></span>
-                    {m.nav_logout()}
-                  </Button>
-                </div>
-              </div>
-            {/if}
+              {/if}
+            </div>
+          {/snippet}
+          <div class='flex min-h-0 w-full min-w-0 flex-1 flex-col'>
+            {#if data.appConfig.notice}<p class='mb-4 rounded-lg bg-info/10 p-3 text-sm' data-testid='business-notice'>{data.appConfig.notice}</p>{/if}
+            {@render content()}
           </div>
-        {/snippet}
-        <div class='flex min-h-0 w-full min-w-0 flex-1 flex-col'>
-          {#if data.appConfig.notice}<p class='mb-4 rounded-lg bg-info/10 p-3 text-sm' data-testid='business-notice'>{data.appConfig.notice}</p>{/if}
-          {@render children()}
-        </div>
-        {#snippet footer()}
-          <p class='text-2xs text-base-content/30 tracking-wide'>
-            {appName} v{appVersion}
-          </p>
-        {/snippet}
-      </WorkspaceLayout>
-    </SplitPane>
+          {#snippet footer()}
+            <p class='text-2xs text-base-content/70 tracking-wide'>
+              {appName} v{appVersion}
+            </p>
+          {/snippet}
+        </WorkspaceLayout>
+      {/snippet}
+    </WorkspaceNavigation>
   </SplitPane>
 </div>
 {#if data.feedbackEnabled && hasPerm('feedback:create')}

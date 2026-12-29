@@ -54,6 +54,58 @@ test('业务页面 · 用户列表仅展示已提交条件，单项移除保留�
   await expect(filters).toHaveCount(0)
 })
 
+test('业务页面 · 状态快捷筛选保留已提交条件，名片与表格共用详情和删除确认', async ({ page, request }, info) => {
+  await registerAndLogin(page, request, 'directory')
+  const filters = {
+    search: 'admin',
+    role: 'admin',
+    authSource: 'local',
+    sortBy: 'username',
+    sortDirection: 'asc',
+    pageSize: '10',
+  }
+  await page.goto(`/admin/iam/users?${new URLSearchParams(filters)}&page=2`)
+  await waitForHydration(page)
+  const states = page.getByRole('group', { name: '账号状态', exact: true })
+  const views = page.getByRole('group', { name: '显示方式' })
+  await expect(views.getByRole('button', { name: '表格视图' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('searchbox').fill('unsent')
+  await states.getByRole('button', { name: '休眠' }).press('Enter')
+  await expect(states.getByRole('button', { name: '休眠' })).toHaveAttribute('aria-pressed', 'true')
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ ...filters, accountStatus: 'dormant' })
+  await expect(page.getByText('没有符合当前条件的记录')).toBeVisible()
+  await states.getByRole('button', { name: '注销' }).click()
+  await expect(page).toHaveURL(/accountStatus=closed/)
+  await page.goBack()
+  await expect(states.getByRole('button', { name: '休眠' })).toHaveAttribute('aria-pressed', 'true')
+  await states.getByRole('button', { name: '全部' }).click()
+  await expect(states.getByRole('button', { name: '全部' })).toHaveAttribute('aria-pressed', 'true')
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(filters)
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect(views.getByRole('button', { name: '名片视图' })).toHaveAttribute('aria-pressed', 'true')
+  const card = page.getByRole('article').filter({
+    has: page.getByText('admin', { exact: true }),
+  })
+  await expect(card).toBeVisible()
+  expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await capture(page, info, 'user-card')
+  await card.getByRole('button', { name: 'admin', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /用户.*详情/ }).last()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await card.getByRole('button', { name: '删除', exact: true }).click()
+  const confirmation = page.locator('dialog[open]')
+  await expect(confirmation).toBeVisible()
+  await confirmation.getByRole('button', { name: '取消' }).click()
+  await expect(confirmation).toHaveCount(0)
+  await views.getByRole('button', { name: '表格视图' }).click()
+  await expect(page.getByRole('columnheader', { name: '用户名' })).toHaveAttribute('aria-sort', 'ascending')
+  await expect(page.getByRole('table')).toContainText('admin@localhost')
+  await views.getByRole('button', { name: '名片视图' }).click()
+  await expect(card).toBeVisible()
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(filters)
+})
+
 test('业务页面 · 角色详情按资源和代码检索权限，窄屏返回树后可查看对应成员', async ({ page, request }, info) => {
   const account = await registerAndLogin(page, request, 'roles')
   await page.goto('/admin/iam/roles')
@@ -90,7 +142,7 @@ test('业务页面 · 角色详情按资源和代码检索权限，窄屏返回�
   await panel.getByRole('link', { name: '查看成员' }).click()
   await expect(page).toHaveURL(/\/admin\/iam\/users\?role=admin/)
   await expect(page.getByTestId('applied-filters')).toContainText('系统管理员')
-  await expect(page.locator('tbody')).toContainText(account.username)
+  await expect(page.getByRole('article').filter({ hasText: account.username })).toBeVisible()
   await capture(page, info, 'members-mobile')
 })
 
@@ -218,7 +270,8 @@ test('侧栏分隔条只调宽，菜单底部可收起和恢复原宽度', async
   await waitForHydration(page)
   const primary = page.getByTestId('admin-primary')
   const bars = page.getByRole('separator', { name: /.+/ })
-  await expect(bars).toHaveCount(2)
+  await expect(bars).toHaveCount(1)
+  await expect(page.getByTestId('admin-secondary')).toHaveRole('navigation')
   await expect(bars.locator('..').getByRole('button')).toHaveCount(0)
   const width = () => primary.evaluate(element => element.clientWidth)
   const initial = await width()
@@ -256,7 +309,7 @@ test('业务页面 · 排序只请求已提交条件，保留草稿并可从无�
   await expect(page.locator('tbody')).toContainText('business_operator')
   expect(queries.map(url => url.searchParams.get('search'))).toEqual(['audit', 'no-matching-account-704', null])
   await page.setViewportSize(mobile)
-  await expect(page.locator('tbody tr').first().getByRole('button', { name: '编辑', exact: true })).toBeInViewport()
+  await expect(page.getByRole('article').first().getByRole('button', { name: '编辑', exact: true })).toBeInViewport()
 })
 
 test('业务页面 · 键盘展开折叠分组，移动菜单关闭后恢复焦点', async ({ page, request }) => {

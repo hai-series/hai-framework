@@ -33,7 +33,7 @@ test.describe('IAM Users UI', () => {
   ) {
     await waitForHydration(page)
     const heading = page.getByRole('heading', { name: editDrawerHeading }).last()
-    const editButton = row.getByRole('button', { name: /编辑|Edit/ })
+    const editButton = row.getByRole('button', { name: /^(编辑|Edit)$/ })
 
     for (let attempt = 0; attempt < 2; attempt++) {
       await editButton.click()
@@ -97,9 +97,15 @@ test.describe('IAM Users UI', () => {
     const count = await headers.count()
     // 至少有用户名、邮箱、角色、状态、创建时间、操作 6 列
     expect(count).toBeGreaterThanOrEqual(4)
-    for (const width of [1440, 1920, 2560, 3840, 390]) {
+    for (const width of [1440, 1920, 2560, 3840, 390, 320]) {
       await page.setViewportSize({ width, height: 960 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (width <= 390) {
+        const query = page.locator('main').getByRole('button', { name: '查询', exact: true })
+        const filters = page.getByRole('button', { name: '展开筛选', exact: true })
+        await expect(filters).toBeVisible()
+        expect(Math.abs((await query.boundingBox())!.y - (await filters.boundingBox())!.y)).toBeLessThan(5)
+      }
       if (width >= 1440) {
         const main = await page.locator('main').boundingBox()
         const content = await table.locator('..').boundingBox()
