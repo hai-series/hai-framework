@@ -72,7 +72,7 @@ export const haiPrebundledDeps = Object.freeze([
   // ─── 框架运行时（@h-ai/core / @h-ai/crypto / @h-ai/kit 在登录等路径引入） ───
   'nanoid',
   'process',
-  'sm-crypto',
+  'sm-crypto-v2',
   // ─── bits-ui 的纯 JS 传递依赖（bits-ui 自身因含 .svelte 仍需 exclude） ───
   'bits-ui > @floating-ui/dom',
   'bits-ui > @floating-ui/core',

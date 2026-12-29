@@ -95,8 +95,8 @@ export default defineConfig(({ mode, command }) => {
     },
     ssr: {
       noExternal: ['@h-ai/ui', '@h-ai/kit'],
-      // sm-crypto 同时列入生产依赖，避免 adapter-node 再次打包其动态 require。
-      external: ['@h-ai/core', 'sm-crypto'],
+      // 将 sm-crypto-v2 列为直接生产依赖，确保 adapter-node 构建后仍由 Node 加载。
+      external: ['@h-ai/core', 'sm-crypto-v2'],
     },
     server: {
       fs: {

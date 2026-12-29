@@ -30,9 +30,19 @@ describe('crypto.asymmetric', () => {
 
   // ─── 密钥格式校验 ───
 
+  // 公开测试标量 11 对应的无前缀公钥，X 坐标本身也以 04 开头。
+  const legacyPublicKey = '04b3cb10c9c6d8e27c1aab770f67f543125dcdd589c2ff82668c74d78ce20ace63516355287e39fe4918e5c02e2b0b930c94816e63c4bc72739a8fd805174a4b'
+
+  it.each([
+    { hash: true, signature: '99a8154b93774b561b7ea56838479a0c297de3acf4a2ad5d671add6a4bf3bc0be117b5b27da2f49fbf5a29e9f350e238d03638a122e275e30b9ce378dd62cdfa' },
+    { hash: false, signature: 'a01c096811c6888830de598ff9c2c08f1afe0e6a16d336a28b9b938bf21d6d09d478ef5594a4bdf5a4e138272ebd3e7c34e775d5d6eca095d1eca11937f7431c' },
+  ])('verifies a signature from the previous implementation with hash=$hash', ({ hash, signature }) => {
+    const result = crypto.asymmetric.verify('旧版签名 / 🔐', signature, legacyPublicKey, { hash, userId: 'orders-service' })
+    expect(result).toEqual({ success: true, data: true })
+  })
+
   it('handles an unprefixed public key whose X coordinate itself starts with 04', () => {
-    // 由 sm-crypto 使用测试标量 11 生成，专门覆盖坐标前缀与编码前缀的歧义。
-    const publicKey = '04b3cb10c9c6d8e27c1aab770f67f543125dcdd589c2ff82668c74d78ce20ace63516355287e39fe4918e5c02e2b0b930c94816e63c4bc72739a8fd805174a4b'
+    const publicKey = legacyPublicKey
     const privateKey = (11).toString(16).padStart(64, '0')
     expect(crypto.asymmetric.isValidPublicKey(publicKey)).toBe(true)
     const encrypted = crypto.asymmetric.encrypt('prefix-boundary', publicKey)

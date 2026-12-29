@@ -50,7 +50,7 @@
     "@h-ai/storage": "workspace:*",
     "@h-ai/ui": "workspace:*",
     "@h-ai/vecdb": "workspace:*",
-    "sm-crypto": "catalog:",
+    "sm-crypto-v2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

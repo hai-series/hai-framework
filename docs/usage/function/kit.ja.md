@@ -15,7 +15,7 @@
 | 依存先 | 用途 | 利用条件 | 初期化順序 |
 | --- | --- | --- | --- |
 | `svelte`、`@sveltejs/kit` | コンポーネントとリクエストフックの実行環境を提供 | Kit の利用時に必須 | Svelte 5 プロジェクトを用意してからフックとルートを登録 |
-| `@sveltejs/adapter-node` または `@sveltejs/adapter-static` | Node サービスまたは静的サイトを生成 | デプロイ先に応じて選択 | アダプターを導入してからビルド。Node SSR では `sm-crypto@0.5.8` をアプリの本番依存関係に追加 |
+| `@sveltejs/adapter-node` または `@sveltejs/adapter-static` | Node サービスまたは静的サイトを生成 | デプロイ先に応じて選択 | アダプターを導入してからビルド。Node SSR では `sm-crypto-v2@2.0.2` をアプリの本番依存関係に追加 |
 | `vite`、`@sveltejs/vite-plugin-svelte` | SvelteKit アプリのビルドとコンポーネントの前処理を実行 | 注文運用コンソールのチュートリアルで使用。アプリで Tailwind を使う場合は `@tailwindcss/vite` も導入 | ビルド用の依存関係を入れ、Vite と SvelteKit を設定してからビルド |
 | `@h-ai/core`、`@h-ai/api-contract` | リクエスト用の機能、結果型、API 契約を提供 | Kit とともにインストール | 契約はそのまま使用。Core の設定はアプリで読み込む |
 | `zod` | ルート入力の検証ルールを定義 | Kit とともにインストール。独自のスキーマを定義する場合は直接インポート | スキーマを定義して対応する `kit.validate` のメソッドに渡す |

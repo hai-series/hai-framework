@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@h-ai/core": "workspace:*",
-    "sm-crypto": "catalog:",
+    "sm-crypto-v2": "catalog:",
     "zod": "catalog:"
   },
   "optionalDependencies": {

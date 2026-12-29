@@ -8,16 +8,9 @@
 import type { HaiResult } from '@h-ai/core'
 import type { HashOperations, HashOptions } from './crypto-types.js'
 import { core } from '@h-ai/core'
-// @ts-expect-error sm-crypto 无类型定义
-import smCrypto from 'sm-crypto'
-
+import { sm3 } from 'sm-crypto-v2'
 import { cryptoM } from './crypto-i18n.js'
-import {
-  HaiCryptoError,
-
-} from './crypto-types.js'
-
-const { sm3 } = smCrypto
+import { HaiCryptoError } from './crypto-types.js'
 
 // ─── SM3 算法实现 ───
 
@@ -55,21 +48,11 @@ export function createSM3(): HashOperations {
           || (typeof data !== 'string' && !(data instanceof Uint8Array))) {
           return core.err(HaiCryptoError.INVALID_INPUT, cryptoM('crypto_inputInvalid'))
         }
-        let input: string | number[]
-
-        if (data instanceof Uint8Array) {
-          // Uint8Array 转为数字数组（sm-crypto 支持的格式）
-          input = Array.from(data)
-        }
-        else if (inputEncoding === 'hex') {
+        let input = data
+        if (typeof data === 'string' && inputEncoding === 'hex') {
           if (data.length % 2 !== 0 || /[^a-f0-9]/i.test(data))
             return core.err(HaiCryptoError.INVALID_INPUT, cryptoM('crypto_sm3HexInvalid'))
-          // 十六进制字符串转为数字数组
           input = hexToBytes(data)
-        }
-        else {
-          // UTF-8 字符串直接传入
-          input = data
         }
 
         const result = sm3(input)
@@ -109,36 +92,12 @@ export function createSM3(): HashOperations {
      */
     hmac(data: string, key: string): HaiResult<string> {
       try {
-        const blockSize = 64
-        const opad = 0x5C
-        const ipad = 0x36
-
-        // 处理密钥
-        let keyBytes = stringToBytes(key)
-        // RFC 2104 的块大小按字节计；多字节 UTF-8 密钥不能按 JS 字符数判断。
-        if (keyBytes.length > blockSize) {
-          const hashedKey = sm3(keyBytes)
-          keyBytes = hexToBytes(hashedKey)
-        }
-
-        // 填充密钥到块大小
-        while (keyBytes.length < blockSize) {
-          keyBytes.push(0)
-        }
-
-        // 计算 iKeyPad 和 oKeyPad
-        const iKeyPad = keyBytes.map(b => b ^ ipad)
-        const oKeyPad = keyBytes.map(b => b ^ opad)
-
-        // 计算内层哈希：H(iKeyPad || data)
-        const innerInput = iKeyPad.concat(stringToBytes(data))
-        const innerHash = sm3(innerInput)
-
-        // 计算外层哈希：H(oKeyPad || innerHash)
-        const outerInput = oKeyPad.concat(hexToBytes(innerHash))
-        const result = sm3(outerInput)
-
-        return core.ok(result)
+        // 底层按 Hex 解析字符串密钥，显式传入 UTF-8 字节以兼容已有认证码。
+        const encoder = new TextEncoder()
+        return core.ok(sm3(encoder.encode(data), {
+          mode: 'hmac',
+          key: encoder.encode(key),
+        }))
       }
       catch (error) {
         return core.err(
@@ -191,30 +150,16 @@ export function createSM3(): HashOperations {
 /**
  * 内部Hex字节转换，不执行输入校验；上游输入编码约束应在业务边界处理。
  * @param hex - 偶数长度Hex字节文本。
- * @returns 数字字节数组。
+ * @returns 字节数组。
  *
  * @example 模块内部上下文
  * ```ts
  * const bytes = hexToBytes('6869')
  * ```
  */
-function hexToBytes(hex: string): number[] {
-  const bytes: number[] = []
-  for (let i = 0; i < hex.length; i += 2) {
-    bytes.push(Number.parseInt(hex.slice(i, i + 2), 16))
-  }
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < bytes.length; i++)
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
   return bytes
-}
-
-/**
- * UTF-8 字符串转字节数组
- *
- * 使用 TextEncoder 进行编码转换。
- *
- * @param str - UTF-8 字符串
- * @returns 字节数组
- */
-function stringToBytes(str: string): number[] {
-  const encoder = new TextEncoder()
-  return Array.from(encoder.encode(str))
 }

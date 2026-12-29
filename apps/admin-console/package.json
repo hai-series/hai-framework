@@ -59,7 +59,7 @@
     "@h-ai/vecdb": "workspace:*",
     "d3-shape": "catalog:",
     "layerchart": "catalog:",
-    "sm-crypto": "catalog:",
+    "sm-crypto-v2": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

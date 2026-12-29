@@ -19,7 +19,7 @@ SvelteKit 的服务端和浏览器代码都可以导入 `kit`。请求校验和�
 | 依赖 | 用途 | 何时需要 | 接入顺序 |
 | --- | --- | --- | --- |
 | `svelte`、`@sveltejs/kit` | 提供组件和请求 Hook 宿主 | 接入 Kit 时必需 | 先准备 Svelte 5 项目，再注册 Hook 和路由 |
-| `@sveltejs/adapter-node` 或 `@sveltejs/adapter-static` | 生成 Node 服务或静态站点 | 按部署方式选择 | 安装所选适配器后再构建。使用 Node SSR 时，在应用生产依赖中保留 `sm-crypto@0.5.8` |
+| `@sveltejs/adapter-node` 或 `@sveltejs/adapter-static` | 生成 Node 服务或静态站点 | 按部署方式选择 | 安装所选适配器后再构建。使用 Node SSR 时，在应用生产依赖中保留 `sm-crypto-v2@2.0.2` |
 | `vite`、`@sveltejs/vite-plugin-svelte` | 构建 SvelteKit 应用并预处理组件 | 使用下面的 Vite 接入示例时。应用使用 Tailwind 时引入 `@tailwindcss/vite` | 安装构建依赖后配置 Vite 和 SvelteKit，再构建应用 |
 | `@h-ai/core`、`@h-ai/api-contract` | 提供请求工具、结果类型和接口契约 | 随 Kit 安装 | 契约可直接使用。由应用负责加载 Core 配置 |
 | `zod` | 编写路由输入校验规则 | 随 Kit 安装。应用手动编写 Schema 时可直接导入 | 定义 Schema 后传给 `kit.validate` 的对应方法 |

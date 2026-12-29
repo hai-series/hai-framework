@@ -88,7 +88,7 @@ export default defineConfig(({ mode, command }) => {
       noExternal: ['@h-ai/ui', '@h-ai/kit'],
       // 工作区链接的纯服务端包保留原生加载，避免日志、数据库等依赖被再次打包。
       external: [
-        'sm-crypto',
+        'sm-crypto-v2',
         ...Object.keys(appPackage.dependencies).filter(name => name.startsWith('@h-ai/') && name !== '@h-ai/ui' && name !== '@h-ai/kit'),
       ],
     },

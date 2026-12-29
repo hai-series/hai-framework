@@ -48,7 +48,7 @@
     "@h-ai/kit": "workspace:*",
     "@h-ai/ui": "workspace:*",
     "@internationalized/date": "catalog:",
-    "sm-crypto": "catalog:",
+    "sm-crypto-v2": "catalog:",
     "zod": "catalog:",
     "marked": "catalog:",
     "parse5": "catalog:"

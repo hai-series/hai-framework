@@ -9,19 +9,12 @@ import type { HaiResult } from '@h-ai/core'
 
 import type { AsymmetricEncryptOptions, AsymmetricOperations, KeyPair, SignOptions } from './crypto-types.js'
 import { core } from '@h-ai/core'
-// @ts-expect-error sm-crypto 无类型定义
-import smCrypto from 'sm-crypto'
-
+import { sm2 } from 'sm-crypto-v2'
 import { cryptoM } from './crypto-i18n.js'
 import { isValidSM2PublicKey } from './crypto-public-key.js'
-import {
-
-  HaiCryptoError,
-
-} from './crypto-types.js'
+import { HaiCryptoError } from './crypto-types.js'
 import { base64ToHex, hexToBase64 } from './crypto-utils.js'
 
-const { sm2 } = smCrypto
 const SM2_PRIVATE_KEY_REGEX = /^[0-9a-f]{64}$/i
 // SM2 签名要求 1 <= d <= n-2；n-1 会使 (1+d) 不可逆，底层签名循环无法结束。
 const SM2_PRIVATE_KEY_MAX = 0xFFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFF7203DF6B21C6052B53BBF40939D54121n
@@ -173,7 +166,7 @@ export function createSM2(): AsymmetricOperations {
         if (input.length <= 192 || input.length % 2 !== 0 || /[^a-f0-9]/i.test(input))
           return core.err(HaiCryptoError.DECRYPTION_FAILED, cryptoM('crypto_sm2DecryptFailed'))
 
-        const decrypted = sm2.doDecrypt(input, privateKey, cipherMode)
+        const decrypted = sm2.doDecrypt(input, privateKey, cipherMode, { output: 'string' })
 
         if (typeof decrypted !== 'string' || decrypted.length === 0) {
           return core.err(
@@ -275,7 +268,7 @@ export function createSM2(): AsymmetricOperations {
 
       try {
         const { hash = true, userId = '1234567812345678' } = options
-        // 依赖按整数解析 r/s，必须先拒绝超长、前导填充和非 Hex 的非规范签名。
+        // 只接受定长的 r 和 s，拒绝超长、前导填充和非 Hex 的非规范签名。
         if (typeof signature !== 'string' || signature.length !== 128 || !/^[a-f0-9]{128}$/i.test(signature))
           return core.ok(false)
         // 确保公钥带 04 前缀

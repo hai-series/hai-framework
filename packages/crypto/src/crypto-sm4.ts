@@ -16,18 +16,11 @@ import type {
   SymmetricOperations,
 } from './crypto-types.js'
 import { core } from '@h-ai/core'
-// @ts-expect-error sm-crypto 无类型定义
-import smCrypto from 'sm-crypto'
-
+import { sm4 } from 'sm-crypto-v2'
 import { cryptoM } from './crypto-i18n.js'
-import {
-
-  HaiCryptoError,
-
-} from './crypto-types.js'
+import { HaiCryptoError } from './crypto-types.js'
 import { base64ToHex, hexToBase64 } from './crypto-utils.js'
 
-const { sm4 } = smCrypto
 const SM4_HEX_32_REGEX = /^[0-9a-f]{32}$/i
 
 // ─── SM4 算法实现 ───
@@ -95,16 +88,7 @@ export function createSM4(): SymmetricOperations {
           : undefined
         if (mode === 'cbc' && (!actualIv || !this.isValidIV(actualIv)))
           return core.err(HaiCryptoError.INVALID_IV, cryptoM('crypto_sm4IvInvalid'))
-        const sm4Options: Record<string, unknown> = {
-          mode,
-          padding: 'pkcs#7',
-        }
-
-        if (mode === 'cbc' && actualIv) {
-          sm4Options.iv = actualIv
-        }
-
-        const encrypted = sm4.encrypt(data, key, sm4Options)
+        const encrypted = sm4.encrypt(data, key, { mode, iv: actualIv, padding: 'pkcs#7' })
 
         if (!encrypted) {
           return core.err(
@@ -171,21 +155,16 @@ export function createSM4(): SymmetricOperations {
         if (input.length === 0 || input.length % 32 !== 0 || /[^a-f0-9]/i.test(input))
           return core.err(HaiCryptoError.DECRYPTION_FAILED, cryptoM('crypto_sm4DecryptFailed'))
 
-        const sm4Options: Record<string, unknown> = {
+        // 读取原始字节，自行检查完整的 PKCS#7 填充和 UTF-8 编码。
+        const decrypted = sm4.decrypt(input, key, {
           mode,
-          // 自行检查完整 PKCS#7 范围，底层会接受 0 或大于分组长度的填充值。
+          iv,
           padding: 'none',
           output: 'array',
-        }
-
-        if (mode === 'cbc' && iv) {
-          sm4Options.iv = iv
-        }
-
-        const decrypted: number[] = sm4.decrypt(input, key, sm4Options)
+        })
         const padding = decrypted[decrypted.length - 1]
         if (padding < 1 || padding > 16
-          || !decrypted.slice(-padding).every(byte => byte === padding)) {
+          || !decrypted.subarray(-padding).every(byte => byte === padding)) {
           return core.err(
             HaiCryptoError.DECRYPTION_FAILED,
             cryptoM('crypto_sm4DecryptFailed'),
@@ -193,7 +172,7 @@ export function createSM4(): SymmetricOperations {
         }
 
         // 加密入口只接受文本，解密也须拒绝非法 UTF-8，不能静默替换损坏字节。
-        return core.ok(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(new Uint8Array(decrypted.slice(0, -padding))))
+        return core.ok(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(decrypted.subarray(0, -padding)))
       }
       catch (error) {
         return core.err(

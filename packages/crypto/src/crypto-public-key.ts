@@ -3,8 +3,7 @@
  * @module crypto-public-key
  */
 
-// @ts-expect-error sm-crypto 未提供类型声明。
-import smCrypto from 'sm-crypto'
+import { sm2 } from 'sm-crypto-v2'
 
 const SM2_PUBLIC_KEY_REGEX = /^(?:04)?[0-9a-f]{128}$/i
 
@@ -35,5 +34,11 @@ export function isValidSM2PublicKey(publicKey: unknown): publicKey is string {
   const encoded = publicKey.length === 128
     ? `04${publicKey}`
     : publicKey
-  return smCrypto.sm2.verifyPublicKey(encoded) === true
+  try {
+    return sm2.verifyPublicKey(encoded)
+  }
+  catch {
+    // 底层解析曲线外点时会抛错，校验入口对无效公钥统一返回 false。
+    return false
+  }
 }
