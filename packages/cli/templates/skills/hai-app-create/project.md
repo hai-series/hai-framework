@@ -1,6 +1,10 @@
 # 生成应用共同规则
 
-本文件随 hai-app-create 完整目录交付。AGENTS 保留当前工程架构，公共约束在这里维护；先读 README、package.json、相关实现与测试，按任务读取所需 skill，不预加载全部参考。
+从根目录 `AGENTS.md` 确认工程架构和项目专属约定。先读 README、相关包的 package.json、实现与测试，按任务选择指引。
+
+- 应用开发用 [hai-app-create](SKILL.md)，代码走查用 [hai-app-review](../hai-app-review/SKILL.md)，提交或分支差异用 [hai-pr-review](../hai-pr-review/SKILL.md)。
+- 编写和运行测试用 [hai-app-tests](../hai-app-tests/SKILL.md)，构建用 [hai-build](../hai-build/SKILL.md)，流水线用 [hai-ci](../hai-ci/SKILL.md)，升级或合并技能用 [hai-framework-sync](../hai-framework-sync/SKILL.md)。
+- 模块按所在包的依赖、开发依赖和实际调用选择。技能目录不代表模块已安装或已启用。新增本地技能时，目录名与 `SKILL.md` 的 `name` 保持一致，引用的文件和章节应在项目内可达。
 
 ## 需求与授权
 
@@ -10,15 +14,15 @@
 
 ## 实施与验收
 
-先按 [架构](architecture.md) 与 [代码及交付检查](coding.md) 确认适用边界。用户可见文案读 [i18n](i18n.md)。涉及管理列表、表单或提示时，完整核对随前端交付的 hai-ui/crud.md、hai-ui/interaction.md 中相关动作。涉及接口、服务和存储时，在写代码前查相应的 contract、serv、reldb 等实际使用的 Skill 和公开类型。
+先按 [架构](architecture.md) 确认文件位置与依赖方向。涉及用户可见文案时读 [i18n](i18n.md)，包括 API 返回的提示。管理列表、表单或提示需核对随前端交付的 `hai-ui/crud.md` 和 `hai-ui/interaction.md`。涉及接口、服务和存储时，先查实际使用模块的技能和公开类型。开发、审查和测试按同一份 [交付检查](coding.md) 核对项目根脚本、规则命中与实际结果。
 
 ## 实现与安全
 
 - 先用 rg 查实现、引用、测试与文档，保留已有改动。执行[框架能力应用尽用](framework-reuse.md)。适用能力必须复用，自定义须说明公开能力的具体限制，公共缺口须反馈框架。开发前匹配，交付前按实际行为复核。
-- 按实际安装版本的 exports/types 核验契约。生命周期模块按依赖顺序 init → use → close，每步检查结果、失败清理、关闭反序；core/serv/kit、工厂、纯函数和流按实际签名使用。HaiResult 先判断 success，tx.wrap 返回失败结果不会自动回滚。
+- 只从已安装包的公开入口导入，子路径按 `package.json.exports` 和公开类型核验。生命周期模块按依赖顺序 init → use → close，每步检查结果，失败清理，关闭反序。Core、Serv、Kit、工厂、纯函数和流按实际签名使用。HaiResult 先判断 success，tx.wrap 返回失败结果不会自动回滚。
 - 服务端校验输入、身份、权限及资源/租户归属；SQL 值参数化、标识符白名单、文件路径防逃逸。不把隐藏按钮当授权，不执行不可信 HTML/AI 内容。
 - 密钥不进入 PUBLIC_/VITE_、浏览器或日志，敏感 token 不写 localStorage；沿现有 Cookie/内存或原生安全存储流程。用户提示准确且脱敏，日志保留英文操作上下文及可关联错误，未知提交不自动重放。
-- 禁止 any、无说明的 as unknown as、console.log、硬编码密钥。注释中文，结构化日志英文且脱敏，用户文本沿现有 i18n 同步全部 locale。
+- 禁止 any、无说明的 as unknown as、console.log、硬编码密钥。注释中文，结构化日志英文且脱敏。用户文本同步中英日文和项目已有其他语言。
 - 实现或审查错误处理和日志时，核对 [日志与错误诊断](logging.md) 的业务返回、日志级别、字段白名单与追踪编号。
 
 ## 代码注释与示例

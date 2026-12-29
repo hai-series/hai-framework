@@ -43,7 +43,7 @@
 
 ## 目录结构约定
 
-以下为 SvelteKit 示例；其他架构按 [各端职责](architecture.md) 定位，不生成这些文件。
+以下以 SvelteKit 管理后台为例，包含可按业务新增的用户列表和详情页。其他架构按 [各端职责](architecture.md) 定位，保留已有目录。
 
 ```
 src/
@@ -62,8 +62,8 @@ src/
   routes/
     +layout.svelte               # 根布局
     +page.svelte                 # 首页
-    (auth)/                      # 认证分组路由
-      login/+page.svelte
+    (auth)/                      # admin 认证分组，访问路径为 /auth/login
+      auth/login/+page.svelte
     admin/                       # 管理区域
       users/
         +page.svelte             # 列表页
@@ -72,19 +72,19 @@ src/
           +page.svelte           # 详情页
           +page.server.ts
     api/                         # API 端点
-      auth/+server.ts
+      auth/login/+server.ts
       health/+server.ts
       iam/
         users/+server.ts
-  messages/                      # i18n 消息文件
-    en-US.json
-    ja-JP.json
-    zh-CN.json
-  config/                        # 模块配置文件
-    _core.yml
-    _db.yml
-    _cache.yml
-    _iam.yml
+messages/                        # 与 src 同级的 i18n 消息文件
+  en-US.json
+  ja-JP.json
+  zh-CN.json
+config/                          # 与 src 同级的模块配置文件
+  _core.yml
+  _db.yml
+  _cache.yml
+  _iam.yml
 ```
 
 ## 创建页面
@@ -105,14 +105,15 @@ src/
 ```svelte
 <!-- +page.svelte -->
 <script lang="ts">
-  // Svelte 5 Runes 语法
-  let { data } = $props()
+  import type { PageProps } from './$types'
+
+  let { data }: PageProps = $props()
   let loading = $state(false)
 
   async function handleAction() {
     loading = true
     try {
-      // 业务逻辑
+      // 调用应用已有的服务或 store，检查返回结果并更新页面状态。
     } finally {
       loading = false
     }
@@ -215,7 +216,7 @@ export const POST = kit.handler(async ({ request, locals }) => {
 
 ## 创建服务层
 
-服务层位于 `#lib/server/services/`，处理业务逻辑。
+SvelteKit 在 `src/lib/server/services/` 处理业务逻辑。独立 API 与 Fullstack 按[服务包目录](architecture.md)扩展对应领域。
 
 以下 SQLite 示例使用下文的[表结构](#schema-定义sql-ddl)和[类型定义](#类型定义)。先完成数据库初始化和建表。调用方校验标题、正文和权限，从已认证会话取得 `authorId`。创建和分页共用同一份行映射。
 
@@ -259,7 +260,7 @@ export async function createArticle(input: CreateArticleInput): Promise<HaiResul
     const parsed = ArticleSchema.safeParse(saved.data)
     return parsed.success
       ? core.ok(parsed.data)
-      : core.err(HaiCommonError.INTERNAL_ERROR, 'Invalid stored article', parsed.error)
+      : core.err(HaiCommonError.INTERNAL_ERROR, core.i18n.coreM('core_errorInternal'), parsed.error)
   })
 }
 
@@ -271,7 +272,7 @@ export async function listArticles(params: PaginationOptionsInput): Promise<HaiR
   const items = ArticleSchema.array().safeParse(page.data.items)
   return items.success
     ? core.ok({ ...page.data, items: items.data })
-    : core.err(HaiCommonError.INTERNAL_ERROR, 'Invalid stored article', items.error)
+    : core.err(HaiCommonError.INTERNAL_ERROR, core.i18n.coreM('core_errorInternal'), items.error)
 }
 ```
 
@@ -371,7 +372,7 @@ CLI 项目统一忽略 `**/data/`，含根目录、workspace 子目录及 `.gitk
 
 H5 所有页面继承根布局的 header/footer；认证页隐藏底部导航，业务页面使用 `@h-ai/ui` 的 `BottomNav` 与移动端壳样式，导航启用 centered/maxWidth/safeArea，与页面同宽。
 
-扩展这些配置前先核对当前安装版本及模块公开 Schema。在服务端 workspace 安装需要的依赖，在 `src/server/infrastructure/runtime.ts` 按依赖顺序校验/初始化、失败清理并反序关闭，再接入 contract/procedure。整份注释文件先去掉一层外层注释，可选块只开启需要的字段；切换 Provider 时替换旧连接块并保持名称唯一。配置文件存在不代表模块已启用。crypto.init() 无配置参数，datapipe 无生命周期，不增加虚构的 YAML。
+扩展配置前先核对安装版本及模块公开 Schema。在对应服务端包安装依赖，按[各架构已有入口](architecture.md)接入初始化、失败清理和反序关闭。SvelteKit 使用文件路由，Serv 扩展 contract/procedure。整份注释文件先去掉一层外层注释，可选块只开启需要的字段。切换 Provider 时替换旧连接块并保持名称唯一。配置文件存在不代表模块已启用。crypto.init() 无配置参数，datapipe 无生命周期，不增加虚构的 YAML。
 
 宿主在 `core.init({ configDir, configSchemas })` 提供模块 Schema 后，环境变量可以补入 YAML 省略的合法字段。没有 Schema 或其他结构声明时，叶子覆盖只沿已有结构解析。数组索引只能更新已有元素。camelCase 不拆词，例如 `connectTimeout` 对应 `HAI_CACHE_CONNECTTIMEOUT`。
 

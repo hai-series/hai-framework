@@ -38,7 +38,7 @@ Node.js `^22.23.4 || ^24.22.1 || ^26.12.1` と pnpm `>=12.11.2` を使います�
 
 [全 API・引数・利用例](../../docs/usage/function/cli.ja.md#api-reference)
 
-生成したプロジェクトの `lint` は `check:app` を実行します。ルートで `pnpm check:app --base origin/main` を実行すると、未追跡のソースを含めて変更対象を検査します。リソースや共通設定の変更時は検査範囲が広がります。全体を検査するには基準を省略します。ERROR を修正し、各 REVIEW に対処し、ALLOWED の理由を確認します。動的な翻訳や画面操作は実行して確認してください。
+生成したプロジェクトの開発規約は `AGENTS.md` から確認できます。ルートで `pnpm lint` を実行すると、ESLint の前に `check:app` が実行されます。子パッケージの lint だけではファイル間の検査が抜けます。`pnpm check:app --base origin/main` で未追跡のソースを含む対象パッケージを検査し、全体の検査では基準を省略します。[アプリの検査と指摘への対応](../../docs/usage/function/cli.ja.md#app-checks)も参照してください。
 
 ## データ構造
 

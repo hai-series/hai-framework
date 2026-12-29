@@ -89,6 +89,18 @@ pnpm dev
 | `mobile-app` | Svelte、Vite 与 Capacitor 客户端，接入独立 API |
 | `fullstack` | pnpm workspace，包含契约、Serv、共享 UI 和选中的 Web、App 或 Desktop 前端 |
 
+<a id="app-checks"></a>
+
+#### 应用检查与结果处理
+
+从工程根的 `AGENTS.md` 打开项目共同规则。CLI 按架构交付 `.agents/skills/` 下的指引。例如 `mobile-app` 包含 `hai-core` 和 `hai-api-contract`，分别用于浏览器公开配置和认证类型。以所属包实际声明的依赖、开发依赖和启用配置判断可用能力。
+
+修改源码后，在工程根运行 `pnpm lint`。它先用 `check:app` 检查依赖方向、文案、列表组合和提示，再运行 ESLint。只查改动时可先执行 `pnpm check:app --base origin/main`，将基线换成本地可解析的提交。资源或公共配置变动会扩大检查范围。
+
+- `ERROR` 和 `REVIEW` 都会使检查失败。契约包从服务包转出实现或用字面量 `import()` 加载它会触发 `ARCH001`。将实现留在服务包，让契约只声明共享类型和操作。
+- 用 `core.i18n.createMessageGetter` 绑定本包 `messages/` 下的语言 JSON 后，调用中写死的键缺失会触发 `I18N004`。核对三语资源和调用方。运行时拼接的路径、语言键及实际交互仍需运行验证。
+- 逐条处理 `REVIEW`，按 `.agents/skills/hai-app-create/coding.md` 核对 `ALLOWED` 的单行理由。修复后重跑根 lint。旧项目升级时按同版模板合并 `scripts/check-app.mjs` 和根脚本，`hai init` 会保留已有自定义指引。
+
 <a id="admin-templates"></a>
 
 #### 管理界面模板

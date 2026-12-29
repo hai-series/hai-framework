@@ -68,7 +68,9 @@ fullstack 的 Web、App、Desktop 复用 shared 中的用户和审计页。用�
 
 ### AI指引
 
-复制skill完整目录及其相对参考文件，并按应用架构排除不适用能力；引用不得回到框架私有目录。输入website或fullstack两种架构时，输出应各自形成可独立使用的引用闭包。Claude/Copilot/OpenCode仅引用AGENTS和共享规范，不复制长正文。调整公共契约时同步实现、配置、示例、调用方与skills。
+按架构复制完整技能目录与相对引用的资源。各模板的 AGENTS 说明本工程的入口和职责，共用[项目规则](skills/hai-app-create/project.md)与[应用检查](skills/hai-app-create/coding.md#执行应用检查)。Claude、Copilot、OpenCode 均指向 AGENTS。通用入口只链接必定交付的技能。
+
+筛选技能时同时核对运行依赖和开发依赖。例如 mobile-app 在构建时使用 Core 的浏览器入口与 API Contract 的认证类型，需要保留两份指引。脚手架门禁从六类实际生成目录检查 README、工具入口与技能的本地引用，再运行工程自身的质量检查。
 
 ## 配置
 

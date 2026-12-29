@@ -4,6 +4,8 @@
 
 按 [应用架构](../../packages/cli/templates/skills/hai-app-create/architecture.md) 选择目录，按 [i18n](../../packages/cli/templates/skills/hai-app-create/i18n.md) 和 [规范检查](../../packages/cli/templates/skills/hai-app-create/coding.md) 核对最终实现。
 
+仓库示例与生成工程共用 [应用检查脚本](../../packages/cli/templates/shared/check-app.mjs)。仓库根的 `pnpm check:app` 检查 `apps/*`，定向运行应用包的 lint 时按[应用检查](../../packages/cli/templates/skills/hai-app-create/coding.md#执行应用检查)补齐相关跨文件检查。CLI 模板在生成后验证，不能用仓库示例的结果代替。
+
 ## 分层约束
 
 - **禁止在 UI 层写业务逻辑**：组件只负责渲染和用户交互，业务逻辑放在 services / stores

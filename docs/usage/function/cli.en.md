@@ -84,6 +84,18 @@ Use `create` to choose a project layout. In an existing Hai project, `add` adds 
 | `mobile-app` | Svelte, Vite and Capacitor client for a standalone API |
 | `fullstack` | pnpm workspace with a contract, Serv, shared UI, and the selected Web, App or Desktop clients |
 
+<a id="app-checks"></a>
+
+#### Application checks and findings
+
+Open `AGENTS.md` at the project root for the shared rules. The CLI selects guides in `.agents/skills/` by architecture. For example, `mobile-app` includes `hai-core` for public browser settings and `hai-api-contract` for authentication types. Check the owning package's dependencies, development dependencies and active configuration to determine which features are available.
+
+After editing source files, run `pnpm lint` at the project root. It runs `check:app` for dependency direction, translations, list composition and notifications before ESLint. For a focused scan, run `pnpm check:app --base origin/main` with a locally available Git revision. Resource or shared configuration changes broaden the scan.
+
+- Both `ERROR` and `REVIEW` fail the check. Re-exporting a service implementation from a contract package or loading it with a literal `import()` triggers `ARCH001`. Keep the implementation in the service and declare shared types and operations in the contract.
+- When `core.i18n.createMessageGetter` uses locale JSON files from the package's own `messages/` directory, a missing literal key triggers `I18N004`. Check all three locales and their callers. Verify computed paths, dynamic keys and interactions in the running app.
+- Resolve each `REVIEW` and check the single-line reason for each `ALLOWED` finding against `.agents/skills/hai-app-create/coding.md`. Rerun root lint after fixes. When upgrading, merge `scripts/check-app.mjs` and root scripts from the matching template version. `hai init` preserves existing custom guidance.
+
 <a id="admin-templates"></a>
 
 #### Admin interface templates

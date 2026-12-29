@@ -9,6 +9,8 @@ description: "维护 hai 应用的 GitHub Actions、必需质量门禁、缓存�
 
 从该项目的 `package.json`、`packageManager`、`engines`、锁文件和分支保护确认实际命令与有效运行环境。使用 frozen lockfile 安装已发布框架依赖。本地框架映射只在明确的联动验证中启用。
 
+生成工程使用根目录的 `lint` 执行[应用检查](../hai-app-create/coding.md#执行应用检查)。拆分为子包任务时保留根 `check:app` 的失败阻断，确保依赖方向和多语言资源仍有覆盖。
+
 按真实依赖安排 typecheck、lint、适用 build、test 与 E2E。独立 job 可继续收集，依赖失败时阻断下游；必需检查的汇总和发布步骤以实际成功记录为准。配置 E2E 的镜像和环境开关，前置失败阻断关键用例；执行范围相关变量进入缓存身份，避免用跳过用例的缓存作为通过证据。应用本地排错见 [分轮验证](../hai-app-tests/validation.md)，测试行为设计见 [hai-app-tests](../hai-app-tests/SKILL.md)。
 
 ## 定位耗时与偶发失败

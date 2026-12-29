@@ -4,12 +4,12 @@
 
 | 工程 | 入口与责任 |
 | --- | --- |
-| SvelteKit | 见 [路由示例](reference.md#目录结构约定)。src/routes 处理路由、load 和端点，src/lib/server 放服务端模块。组件、stores 和客户端服务放 src/lib 下对应目录。浏览器不引入服务端实现 |
-| API | apps 下的 contract 放 schema、契约和类型，serv 下的 src/app.ts 装配应用，src/server/procedures 聚合接口。业务增长后在 src/server/modules 按领域扩展 |
-| Fullstack | packages 下的 contract 不依赖具体实现。serv 的 src/app-server.ts 装配服务。shared 的 src/lib/pages 放路由页面，components 放展示，stores 和 api 负责状态、请求及适配。apps 下各端只做宿主接入和专属界面 |
-| 纯客户端 | 入口 App.svelte 或既有路由。src/views 或 src/lib/pages 组织页面，复用组件和状态放 src/lib，平台适配隔离在宿主。仅通过公开客户端访问后端 |
+| SvelteKit（admin、website、h5） | `src/routes` 处理[路由、load 和端点](reference.md#目录结构约定)。服务端初始化在 `src/lib/server/init.ts`，业务服务放 `src/lib/server/services`。组件、stores 和客户端服务放 `src/lib` 下对应目录，浏览器不引入服务端实现。 |
+| 独立 API | `apps/*-contract` 放 schema、契约和类型。`apps/*-serv` 在 `src/app.ts` 装配应用，在 `src/lib/server/init.ts` 初始化，`src/server/procedures` 聚合接口。 |
+| Fullstack | `packages/*-contract` 保持独立。`packages/*-serv` 在 `src/app-server.ts` 装配服务，在 `src/server/infrastructure/runtime.ts` 管理资源。`packages/*-shared/src/lib` 下的 pages 放路由页面，components 放展示，stores 和 api 负责状态、请求及适配。`apps` 下各端只做宿主接入和专属界面。 |
+| 纯客户端（mobile-app） | 入口 `src/App.svelte`，页面放 `src/lib/pages`。沿用 `src/lib/app-config.ts` 的公开配置和 `src/lib/api.ts` 的请求及会话管理。平台适配隔离在宿主。 |
 
-多业务服务端以 src/server 为根。以订单为例，procedures 注册并校验接口，modules/orders/order-service.ts 落实权限和业务规则，复杂数据访问拆到同目录 order-repository.ts。其他领域调用公开服务，不能跨领域访问 repository。common 放跨领域错误与纯工具，infrastructure 管理资源启动、关闭和回滚。简单功能保留一个文件即可。语言资源见 [i18n](i18n.md)。
+使用 Serv 的工程可在 `src/server` 下按领域扩展。以订单为例，procedures 注册并校验接口，`modules/orders/order-service.ts` 落实权限和业务规则，复杂数据访问拆到同目录 `order-repository.ts`。其他领域调用公开服务，不能跨领域访问 repository。common 放跨领域错误与纯工具。沿用上表的资源启动、关闭和回滚入口。简单功能保留一个文件即可。语言资源见 [i18n](i18n.md)。
 
 复查从路由跟到契约、procedure、服务和存储，记录本次触及的层与直接消费者。检查服务不引用组件、公共层不依赖具体业务、contract 不反向导入服务或客户端实现。
 

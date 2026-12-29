@@ -88,6 +88,18 @@ pnpm dev
 | `mobile-app` | 独立した API と接続する Svelte、Vite、Capacitor クライアント |
 | `fullstack` | 契約、Serv、共有 UI、および選択した Web、App、Desktop を含む pnpm ワークスペース |
 
+<a id="app-checks"></a>
+
+#### アプリの検査と指摘への対応
+
+プロジェクトルートの `AGENTS.md` から共通規約を確認します。CLI は構成に応じて `.agents/skills/` にガイドを配置します。たとえば `mobile-app` にはブラウザーの公開設定を扱う `hai-core` と認証の型を扱う `hai-api-contract` が含まれます。利用できる機能は対象パッケージの依存関係、開発依存関係、有効な設定から判断します。
+
+ソースを変更したらルートで `pnpm lint` を実行します。ESLint の前に `check:app` が依存方向、翻訳、一覧の構成、通知を検査します。変更対象に絞る場合は `pnpm check:app --base origin/main` の基準にローカルで参照できるコミットを指定します。リソースや共通設定の変更時は検査範囲が広がります。
+
+- `ERROR` と `REVIEW` はどちらも検査失敗になります。契約パッケージからサービスの実装を再エクスポートしたり、文字列リテラルの `import()` で読み込んだりすると `ARCH001` が出ます。実装はサービスに置き、契約には共有する型と操作を宣言します。
+- `core.i18n.createMessageGetter` に同じパッケージの `messages/` の言語別 JSON を渡した場合、文字列リテラルで指定したキーが見つからないと `I18N004` が出ます。3 言語のリソースと呼び出し元を照合します。動的なパスや言語キー、画面操作は実行して確認します。
+- 各 `REVIEW` に対処し、`.agents/skills/hai-app-create/coding.md` に従って `ALLOWED` の理由を記した 1 行を確認します。修正後にルートの lint を再実行します。既存プロジェクトの更新時は同じバージョンのテンプレートから `scripts/check-app.mjs` とルートのスクリプトをマージします。`hai init` は既存のカスタムガイドを保持します。
+
 <a id="admin-templates"></a>
 
 #### 管理画面のテンプレート
