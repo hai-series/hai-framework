@@ -11,12 +11,13 @@ import { reldb } from '@h-ai/reldb'
 import { runner } from '@h-ai/runner'
 import { docker, eventually, network, value } from './cluster-fixture.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url))
+const root = fileURLToPath(new URL('../../../', import.meta.url))
 const scope = { tenantId: 'drill', userId: 'worker-owner' }
+const workerFixture = 'examples/deployment/ha/worker-fixture.mjs'
 const files = [
   'node_modules',
-  'deploy/ha/worker-fixture.mjs',
-  'deploy/ha/cluster-fixture.mjs',
+  workerFixture,
+  'examples/deployment/ha/cluster-fixture.mjs',
   ...['core', 'reldb', 'runner'].flatMap(pkg => [`packages/${pkg}/dist`, `packages/${pkg}/package.json`]),
 ]
 
@@ -75,7 +76,7 @@ test('Worker 被强杀后同一副作用不重放，幸存节点接单，原节�
           ...files.flatMap(path => ['--mount', `type=bind,src=${join(root, path)},dst=/app/${path},readonly`]),
         ],
         // 同时覆盖容器退出和容器内进程退出。只对测试注入的 SIGKILL 恢复一次。
-        command: ['sh', '-c', 'node deploy/ha/worker-fixture.mjs; test "$?" = 137 && exec node deploy/ha/worker-fixture.mjs'],
+        command: ['sh', '-c', `node ${workerFixture}; test "$?" = 137 && exec node ${workerFixture}`],
       }))
     }
     const attempts = async () => value(await reldb.sql.query('SELECT * FROM attempts'))

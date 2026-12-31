@@ -2,7 +2,12 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/cli/tests/helpers/startup-windows-job.ts", "$TURBO_ROOT$/scripts/test-process-identity.ts"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/deployment/ha/compose.*.yaml",
+        "$TURBO_ROOT$/packages/cli/tests/helpers/startup-windows-job.ts",
+        "$TURBO_ROOT$/scripts/test-process-identity.ts"
+      ]
     }
   }
 }

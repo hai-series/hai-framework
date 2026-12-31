@@ -50,7 +50,7 @@ If setup fails with `ENOSPC`, use `df -h` and `df -i` on the filesystem containi
 
 Check that each file and test name collected locally occurs exactly once across the CI groups. Check middleware and proxies, incremental full-stack deployments and rollback, and offline application bundles. Report empty inventories, skips and setup failures separately.
 
-[Multi-instance recovery drills](../../../deploy/ha/README.md#演练与验收) and [Agent tests with two workers](../../../apps/agent/deploy/README.en.md) have separate prerequisites. Use the [receipt and events](../data/agent.en.md#events) to compare stored results with external effects.
+[Multi-instance recovery drills](../../../examples/deployment/ha/README.md#演练与验收) and [Agent tests with two workers](../../../apps/agent/deploy/README.en.md) have separate prerequisites. Use the [receipt and events](../data/agent.en.md#events) to compare stored results with external effects.
 
 ## Example for documentation site changes
 

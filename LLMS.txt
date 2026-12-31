@@ -72,7 +72,7 @@
 
 ## 配置、运行与交付
 
-多实例上线先核对[共享状态与恢复](.agents/instructions/distributed-state.md)和[多机部署与演练](deploy/ha/README.md)。IAM 初始管理账号用 iam.user.bootstrapAdministrator，受保护管理写入用 iam.user.runAdminMutation。外部依赖探测、数据库连接池与通知并发均需按集群峰值核算。
+多实例上线先核对[共享状态与恢复](.agents/instructions/distributed-state.md)和[多机部署与演练](examples/deployment/ha/README.md)。IAM 初始管理账号用 iam.user.bootstrapAdministrator，受保护管理写入用 iam.user.runAdminMutation。外部依赖探测、数据库连接池与通知并发均需按集群峰值核算。
 
 - [模块文件与变量前缀](docs/usage/configuration/README.md#file-map)、[环境文件与运行配置](docs/usage/configuration/runtime.md)、[变量清单](.env.example)：Core 与部署同源先父 JSON 后细项，高来源父对象清除低来源细项；秘密不得进入公开变量或浏览器。生产移除 `HAI_E2E` 和 `HAI_E2E_MOCK`，见 [CLI 配置来源](docs/usage/configuration/cli.md)。
 - [模块参考索引](docs/usage/reference/README.md)：按模块定位配置、API 示例和数据结构。

@@ -112,7 +112,7 @@ pnpm build --target image
 pnpm run deploy --env prod --plan
 ```
 
-計画には配備先、サービス、復旧条件が表示されます。確認後に `pnpm run deploy --env prod` を実行します。`--services` で差分更新の対象を選び、`--bundle-only` でオフライン用バンドルを作成できます。データベース移行や決済などの外部操作には個別の復旧方法を用意します。 [ビルドと配備](docs/usage/operations/deployment.ja.md) · [リリースの流れ](docs/images/delivery-flow.ja-JP.svg)
+計画には配備先、サービス、復旧条件が表示されます。確認後に `pnpm run deploy --env prod` を実行します。`--services` で差分更新の対象を選び、`--bundle-only` でオフライン用バンドルを作成できます。データベース移行や決済などの外部操作には個別の復旧方法を用意します。 [ビルドと配備](docs/usage/operations/deployment.ja.md) · [高可用構成と復旧演習](examples/deployment/ha/README.md) · [リリースの流れ](docs/images/delivery-flow.ja-JP.svg)
 
 [フィードバックの調査](docs/usage/operations/feedback.ja.md) · [操作の再生](docs/images/runtime-feedback.ja-JP.png) · [貢献ガイド](docs/usage/governance/README.ja.md) · [本番リリース前の確認](docs/usage/governance/verification.ja.md#production-release) · [LLMS.txt](LLMS.txt)
 

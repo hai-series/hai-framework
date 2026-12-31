@@ -26,7 +26,7 @@ For an existing HTTPS gateway, configure Rootless Docker, the internal listener,
 
 ## Features
 
-Single-host Redis uses a named volume, synchronous AOF and `noeviction`. Migrate and verify existing data first. See the [multi-host deployment and recovery guide](../../deploy/ha/README.md).
+Single-host Redis uses a named volume, synchronous AOF and `noeviction`. Migrate and verify existing data first. See the [multi-host deployment and recovery guide](../../examples/deployment/ha/README.md).
 
 | Task                          | Entry point                   | Guide                                                          |
 | ----------------------------- | ----------------------------- | -------------------------------------------------------------- |

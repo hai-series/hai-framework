@@ -112,7 +112,7 @@ pnpm build --target image
 pnpm run deploy --env prod --plan
 ```
 
-计划列出目标、服务及恢复条件。确认后执行 `pnpm run deploy --env prod`。加 `--services` 可选择增量发布的服务，加 `--bundle-only` 可生成离线包。数据库迁移和支付等外部操作需单独准备恢复方案。 [构建与部署指南](docs/usage/operations/deployment.md) · [交付流程图](docs/images/delivery-flow.zh-CN.svg)
+计划列出目标、服务及恢复条件。确认后执行 `pnpm run deploy --env prod`。加 `--services` 可选择增量发布的服务，加 `--bundle-only` 可生成离线包。数据库迁移和支付等外部操作需单独准备恢复方案。 [构建与部署指南](docs/usage/operations/deployment.md) · [高可用部署与故障演练](examples/deployment/ha/README.md) · [交付流程图](docs/images/delivery-flow.zh-CN.svg)
 
 [反馈排查](docs/usage/operations/feedback.md) · [操作回放](docs/images/runtime-feedback.zh-CN.png) · [贡献指南](docs/usage/governance/README.md) · [生产发布检查](docs/usage/governance/verification.md#production-release) · [LLMS.txt](LLMS.txt)
 

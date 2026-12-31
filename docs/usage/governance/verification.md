@@ -50,7 +50,7 @@ Linux 上若容器无法解析下载源，可为 `pnpm e2e` 设置 `HAI_CLI_DOWN
 
 核对清单时，检查本地收集的每个文件和用例名在各 CI 分组中恰好出现一次。执行时，分别检查中间件与代理、全栈增量更新与回滚、应用离线包。空清单、跳过和准备失败都要单列。
 
-[多实例故障演练](../../../deploy/ha/README.md#演练与验收)和 [Agent 双 Worker 验证](../../../apps/agent/deploy/README.md)各自需要独立的环境。按任务回执对照持久化记录和外部效果，详见[回执与事件](../data/agent.md#events)。
+[多实例故障演练](../../../examples/deployment/ha/README.md#演练与验收)和 [Agent 双 Worker 验证](../../../apps/agent/deploy/README.md)各自需要独立的环境。按任务回执对照持久化记录和外部效果，详见[回执与事件](../data/agent.md#events)。
 
 ## 以官网文档为例
 

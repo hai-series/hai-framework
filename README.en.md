@@ -112,7 +112,7 @@ pnpm build --target image
 pnpm run deploy --env prod --plan
 ```
 
-The plan lists the target, services, and recovery conditions. Once checked, run `pnpm run deploy --env prod`. Add `--services` to select services for an incremental release or `--bundle-only` to create an offline bundle. Plan recovery separately for database migrations and external actions such as payments. [Build and deploy](docs/usage/operations/deployment.en.md) · [Delivery diagram](docs/images/delivery-flow.en-US.svg)
+The plan lists the target, services, and recovery conditions. Once checked, run `pnpm run deploy --env prod`. Add `--services` to select services for an incremental release or `--bundle-only` to create an offline bundle. Plan recovery separately for database migrations and external actions such as payments. [Build and deploy](docs/usage/operations/deployment.en.md) · [High availability and recovery drills](examples/deployment/ha/README.md) · [Delivery diagram](docs/images/delivery-flow.en-US.svg)
 
 [Diagnose feedback](docs/usage/operations/feedback.en.md) · [Session replay](docs/images/runtime-feedback.en-US.png) · [Contributing](docs/usage/governance/README.en.md) · [Production release checks](docs/usage/governance/verification.en.md#production-release) · [LLMS.txt](LLMS.txt)
 

@@ -14,7 +14,7 @@ function topology(role: 'worker' | 'node') {
       mem_limit?: string
       pids_limit?: number
     }>
-  } = parse(readFileSync(new URL(`../../../deploy/ha/compose.${role}.yaml`, import.meta.url), 'utf8'))
+  } = parse(readFileSync(new URL(`../../../examples/deployment/ha/compose.${role}.yaml`, import.meta.url), 'utf8'))
   return config.services
 }
 

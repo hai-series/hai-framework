@@ -1237,7 +1237,7 @@ for n in 1 2 10 50 100; do node packages/runner/tests/fixtures/runner-load.mjs "
 
 After timing ends, the script checks each task ID against its result and event payloads. A successful task must have both the event carrying its input and the completion event. A cancelled task may retain only an ordered prefix of these events. The script measures process count and peak running tasks separately and checks that duplicate submissions start at most one handler.
 
-The [isolated recovery drills](../../../deploy/ha/README.md) cover 12 pairs of concurrent submissions after a worker is killed, six writers waiting on one row, a transaction lasting over a minute, event writes by two workers while standby replay is paused, and PostgreSQL failover. Check each final receipt against the actual number of writes.
+The [isolated recovery drills](../../../examples/deployment/ha/README.md) cover 12 pairs of concurrent submissions after a worker is killed, six writers waiting on one row, a transaction lasting over a minute, event writes by two workers while standby replay is paused, and PostgreSQL failover. Check each final receipt against the actual number of writes.
 
 Image imports and PostgreSQL WAL flushes can contend for the same disk. Run recovery drills separately. If a surviving worker reports `unknown / owner-lost`, check lease commit times, storage latency and the business receipt before repeating any action.
 
