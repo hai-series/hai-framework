@@ -42,6 +42,7 @@ import { generateModuleSkillFile, generateProjectAiSupport } from '../src/comman
 const tmpRoot = mkdtempSync(path.join(tmpdir(), 'hai-cli-commands-e2e-'))
 const HAI_DEP_VERSION = fse.readJsonSync(fileURLToPath(new URL('../package.json', import.meta.url))).version
 const CATALOG_DEP_SPECIFIER = 'catalog:'
+const sourceWorkspace = parse(fse.readFileSync(path.resolve(import.meta.dirname, '../../../pnpm-workspace.yaml'), 'utf8')) as { catalog: Record<string, string> }
 const skillTemplatesDir = fileURLToPath(new URL('../templates/skills', import.meta.url))
 
 const kitExclusions = [
@@ -717,7 +718,7 @@ describe('createProject — website 类型', () => {
     const svelteConfig = await readText(projectPath, 'vite.config.ts')
     const dockerfile = await readText(projectPath, 'images/web.Dockerfile')
 
-    expect(pkg.devDependencies['@sveltejs/adapter-node']).toBe('6.0.1')
+    expect(pkg.devDependencies['@sveltejs/adapter-node']).toBe(sourceWorkspace.catalog['@sveltejs/adapter-node'].replace(/^[~^]/, ''))
     expect(pkg.devDependencies['@sveltejs/adapter-auto']).toBeUndefined()
     expect(svelteConfig).toContain('from \'@sveltejs/adapter-node\'')
     expect(dockerfile).toContain('CMD ["node", "build"]')
@@ -828,7 +829,6 @@ describe('createProject — mobile-app 类型', () => {
     expect(pkg.dependencies.zod).toBeUndefined()
     expect(pkg.devDependencies['@sveltejs/kit']).toBeUndefined()
     expect(pkg.devDependencies['@sveltejs/adapter-static']).toBeUndefined()
-    const sourceWorkspace = parse(await readText(path.resolve(import.meta.dirname, '../../..'), 'pnpm-workspace.yaml')) as { catalog: Record<string, string> }
     for (const dependency of [
       '@capacitor/app',
       '@capacitor/camera',
@@ -1370,7 +1370,15 @@ describe('createProject — fullstack 类型', () => {
     expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src/App.svelte')).toBe(true)
     expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src/routes/+page.svelte')).toBe(false)
     expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src-tauri/tauri.conf.json')).toBe(true)
-    expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src-tauri/Cargo.toml')).toBe(true)
+    const cargo = await readText(projectPath, 'apps/proj-fullstack-desktop/src-tauri/Cargo.toml')
+    const catalog = parse(await readText(projectPath, 'pnpm-workspace.yaml')).catalog
+    const tauriApi = sourceWorkspace.catalog['@tauri-apps/api']
+    expect(catalog['@tauri-apps/api']).toBe(tauriApi)
+    // Tauri 在打包前要求 Rust 和 JS API 的主、次版本相同。
+    const minor = tauriApi.split('.').slice(0, 2).join('.')
+    for (const manifest of [cargo, await readText(path.resolve(import.meta.dirname, '../../..'), 'apps/desktop-app/src-tauri/Cargo.toml')]) {
+      expect(manifest.match(/^tauri = \{ version = "[~=]?(\d+\.\d+)\./m)?.[1]).toBe(minor)
+    }
     expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src-tauri/icons/icon.ico')).toBe(true)
     expect(await exists(projectPath, 'apps/proj-fullstack-desktop/src-tauri/icons/icon.icns')).toBe(true)
     const tauriConfig = await readText(projectPath, 'apps/proj-fullstack-desktop/src-tauri/tauri.conf.json')

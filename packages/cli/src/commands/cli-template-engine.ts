@@ -73,7 +73,7 @@ const CAPACITOR_SKIPPED_SERVER_FILES = new Set([
 const VERSIONS = {
   tauriFs: '2.8.0',
   tauriDialog: '2.9.0',
-  tauriApi: '2.13.0',
+  tauriApi: '2.12.4',
   tauriUpdater: '2.14.1',
   capacitorShare: '8.0.4',
   capacitorFilesystem: '8.1.7',

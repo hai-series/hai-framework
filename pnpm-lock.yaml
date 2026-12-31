@@ -334,8 +334,8 @@ catalogs:
       specifier: ^4.3.5
       version: 4.3.5
     '@tauri-apps/api':
-      specifier: 2.13.0
-      version: 2.13.0
+      specifier: 2.12.4
+      version: 2.12.4
     '@tauri-apps/cli':
       specifier: ^2.13.1
       version: 2.13.1
@@ -1217,7 +1217,7 @@ importers:
         version: link:../../packages/ui
       '@tauri-apps/api':
         specifier: 'catalog:'
-        version: 2.13.0
+        version: 2.12.4
       '@tauri-apps/plugin-updater':
         specifier: 'catalog:'
         version: 2.14.1
@@ -5407,8 +5407,8 @@ packages:
     peerDependencies:
       vue: ^2.7.0 || ^3.0.0
 
-  '@tauri-apps/api@2.13.0':
-    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
+  '@tauri-apps/api@2.12.4':
+    resolution: {integrity: sha512-pVmfis+4zT8H0Qhp3xPZx9Ju7kpzvA6rr/PSJPyuwfvucTQ8sVt61NYU9KMkK703UFlYadFmjKA4HhybOtN0gg==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
@@ -12454,7 +12454,7 @@ snapshots:
       '@tanstack/virtual-core': 3.18.0
       vue: 3.5.48(typescript@6.0.3)
 
-  '@tauri-apps/api@2.13.0': {}
+  '@tauri-apps/api@2.12.4': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true
@@ -12505,7 +12505,7 @@ snapshots:
 
   '@tauri-apps/plugin-updater@2.14.1':
     dependencies:
-      '@tauri-apps/api': 2.13.0
+      '@tauri-apps/api': 2.12.4
 
   '@turbo/darwin-64@2.11.17':
     optional: true
