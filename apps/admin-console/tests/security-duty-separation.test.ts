@@ -250,7 +250,7 @@ it('账号管理与 API Key 委托分开，禁止混合职责及授予隐式超�
   if (!created.success || !role.success || !role.data)
     throw new Error('Missing audit fixture')
   expect((await iam.authz.syncRoles(created.data.user.id, [role.data.id])).success).toBe(true)
-  await expect(requireAssignableRoles(actor, [role.data.id])).resolves.toBeUndefined()
+  await expect(requireAssignableRoles(actor, [role.data.id])).resolves.toEqual(['audit_admin'])
   await expect(requireManageableApiKeyOwner(actor, created.data.user.id)).rejects.toMatchObject({ status: 403 })
   const systemRole = await iam.authz.getRoleByCode('admin')
   if (!systemRole.success || !systemRole.data)

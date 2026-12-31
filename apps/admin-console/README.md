@@ -15,6 +15,7 @@
 ### 后台能力
 
 - 管理用户时，资料、角色和可选的新密码同时保存。初始账号只在对应角色存在时创建，已有同名账号不会自动获得新权限。
+- 管理用户时仅提交相对打开表单时有变化的字段。新建用户必须填写邮箱，编辑时可留空。`PUT /api/iam/users/[id]` 省略 `email` 保留绑定，传空字符串解除绑定。删除用户会在同一事务内删除该账号的 API Key。
 - 个人资料支持 JPG、PNG、WebP、GIF 头像，最大 2 MB。上传成功即绑定账号。JPEG 使用 `.jpg` 存储键，其他格式分别使用 `.png`、`.webp` 和 `.gif`。保存失败时先回查引用，读取失败则保留文件待核实。
 
 - 🎨 **现代化 UI** — Svelte 5 Runes + TailwindCSS v4 + DaisyUI，主题切换
@@ -140,6 +141,10 @@ pnpm --filter admin-console preview --mode test
 
 头像上传和绑定在同一个请求内完成。如果启用了相应的再认证，客户端为 `iam.profile.update` 和 `iam.profile.avatar` 分别申请单次凭据。提交失败后可重新选择文件，服务端会为本次上传生成独立地址。
 
+旧客户端应从 `PUT /api/auth/profile` 的请求体中移除 `avatar`。包含该字段的请求会整笔拒绝，其他资料也不会写入。更换头像请用 `POST /api/auth/profile/avatar` 提交 `multipart/form-data` 的 `file` 字段。
+
+自助换图会在文件上传后重新核验本人会话。换图或删除账号成功后，管理台只删除该账号在本站或所配置存储中托管的原头像。删除失败会重试一次，仍失败时记录警告，需核实剩余文件。
+
 `session.endOnPageHide` 默认关闭；启用后浏览器离开页面时尝试撤销当前会话，包含整页刷新与导航，BFCache 暂存除外。页面关闭通知只能最佳努力，需结合服务端闲置与绝对期限。显式退出始终请求服务端撤销。
 
 `_audit.yml` 控制采集、隐私脱敏、保留保护、备份与轻量告警。审计管理员可取得私有 JSONL 备份的 key、记录数和 SHA-256 回执，失败重试复用编号；`hai-private/audit-backups/` 不提供公开下载。自动任务复用 Scheduler，告警复用 Reach。归档不是数据库原子快照；严格时间点恢复须暂停写入/清理或使用数据库备份，并在独立环境核验、恢复。保留保护启用时清理不能突破最小保留时间；部署者仍须保护数据库和私有存储权限。
@@ -177,6 +182,10 @@ HAI_ADMIN_DEFAULT_PASSWORD=<change-me-to-a-strong-local-password>
 `http.trustedProxies` 指定可信代理，`http.access` 设置访问规则。`http.rateLimit` 默认允许每个可信客户端 IP 在 60 秒内发起 100 次请求，可用 `HAI_KIT_HTTP_RATELIMIT_MAXREQUESTS` 修改次数，或设置 `HAI_KIT_HTTP_RATELIMIT=false` 关闭。超限时查看 HTTP 429 和 `Retry-After`。 [Kit 限流配置](../../docs/usage/configuration/kit.md#rate-limit-config-example)
 
 #### 认证页面
+
+首次引导使用占位邮箱 `admin@example.invalid`。个人资料和角色编辑只提交改动的字段。清空显示名称后保存会移除原值。更换或清空邮箱、手机号后需重新登录。上传头像会保留尚未保存的资料草稿。
+
+资料保存使用 IAM 提交结果和已校验的会话角色。页面刷新失败时保留保存结果。账号查询故障按原错误状态返回，注册冲突可按 `error.ext.field` 定位用户名、邮箱或手机号。
 
 协议支持配置中的 userAgreementMarkdown/privacyPolicyMarkdown 正文及 URL；同主题优先 Markdown，由安全渲染器在弹窗显示。
 

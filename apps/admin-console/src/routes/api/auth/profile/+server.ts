@@ -1,7 +1,7 @@
-import { HaiIamError, iam } from '@h-ai/iam'
+import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import * as m from '#lib/paraglide/messages.js'
-import { normalizeUniqueConstraintError, toIamProfileResponse } from '#lib/server/iam-admin.js'
+import { toIamProfileResponse } from '#lib/server/iam-admin.js'
 import { UpdateProfileSchema } from '#lib/server/schemas/index.js'
 
 export const GET = kit.handler(async ({ locals }) => {
@@ -15,11 +15,12 @@ export const GET = kit.handler(async ({ locals }) => {
   }
 
   const userResult = await iam.user.getCurrentUser(locals.accessToken)
-  if (!userResult.success) {
-    return kit.response.unauthorized(m.common_error({}, { locale }))
-  }
+  if (!userResult.success)
+    return kit.response.fromError(userResult.error)
 
-  return kit.response.ok({ user: await toIamProfileResponse(userResult.data) })
+  return kit.response.ok({
+    user: toIamProfileResponse(userResult.data, locals.session?.roles ?? []),
+  })
 })
 
 /**
@@ -43,19 +44,14 @@ export const PUT = kit.handler(async ({ request, locals, cookies }) => {
   const data = await kit.validate.body(request, UpdateProfileSchema)
   const updated = await iam.user.updateCurrentUser(locals.accessToken, {
     username: data.username?.trim() || undefined,
-    displayName: data.display_name?.trim() || undefined,
-    email: data.email?.trim() || undefined,
-    phone: data.phone?.trim() || undefined,
-    avatarUrl: data.avatar?.trim() || undefined,
+    displayName: data.display_name?.trim(),
+    email: data.email?.trim(),
+    phone: data.phone?.trim(),
   })
-  if (!updated.success) {
-    if (updated.error.code !== HaiIamError.USER_ALREADY_EXISTS.code)
-      return kit.response.fromError(updated.error)
-    const normalizedError = normalizeUniqueConstraintError(updated.error.message, m.common_error({}, { locale }))
-    return kit.response.badRequest(normalizedError, undefined, {
-      fieldErrors: { general: normalizedError },
-    })
-  }
+  if (!updated.success)
+    return kit.response.fromError(updated.error)
 
-  return kit.response.ok({ user: await toIamProfileResponse(updated.data) })
+  return kit.response.ok({
+    user: toIamProfileResponse(updated.data, locals.session?.roles ?? []),
+  })
 })

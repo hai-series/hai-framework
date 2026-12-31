@@ -77,12 +77,12 @@ test.describe('IAM Roles UI', () => {
     await expect(row.first()).toBeVisible({ timeout: 10_000 })
   })
 
-  test('通过面板编辑角色描述', async ({ page, request }) => {
+  test('编辑角色描述保留其他请求刚修改的名称和权限', async ({ page, request }) => {
     await registerAndLogin(page, request, 'roleui')
 
     // 先通过 API 创建一个角色
     const roleName = `edit_${Date.now().toString(36)}`
-    await request.post('/api/iam/roles', {
+    const created = await request.post('/api/iam/roles', {
       data: { name: roleName, description: 'original', permissions: [] },
     })
 
@@ -95,6 +95,13 @@ test.describe('IAM Roles UI', () => {
     const panel = await openEditPanel(page, row.first())
     await expect(panel.locator('[name="description"]')).toBeVisible()
 
+    const url = `/api/iam/roles/${(await created.json()).data.id}`
+    const name = `changed_${roleName}`
+    const permissions = ['user:read']
+    expect((await request.put(url, {
+      data: { name, permissions },
+    })).ok()).toBe(true)
+
     // 修改描述
     const newDesc = 'UI 编辑后的描述'
     await panel.locator('[name="description"]').fill(newDesc)
@@ -105,6 +112,8 @@ test.describe('IAM Roles UI', () => {
 
     // 面板应关闭
     await expect(page.getByRole('heading', { name: editPanelHeading })).toHaveCount(0, { timeout: 10_000 })
+    const current = await request.get(url)
+    expect((await current.json()).data).toMatchObject({ name, permissions, description: newDesc })
   })
 
   test('通过 UI 删除自定义角色', async ({ page, request }) => {

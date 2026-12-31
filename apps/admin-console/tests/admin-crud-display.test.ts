@@ -1,6 +1,7 @@
 import type { AuditLog } from '@h-ai/audit'
 import { expect, it, vi } from 'vitest'
 import * as m from '#lib/paraglide/messages.js'
+import { sensitiveFetch } from '#lib/services/sensitive-actions.svelte.js'
 import { auditLogCrud, createUserCrud, toAuditEntry } from '../src/lib/crud/admin-crud.js'
 
 // 展示层只读取字段定义，不加载依赖浏览器的二次验证面板。
@@ -70,6 +71,8 @@ it('用户字段提供输入提示，区分创建和可选重置，临时账号�
   expect(users.getCreateFields().every(field => field.hint)).toBe(true)
   const field = (id: string) => users.getCreateFields().find(f => f.id === id)!
   expect(field('password').validation?.required).toBe(true)
+  expect(field('email').validation?.required).toBe(true)
+  expect(users.getEditFields().find(f => f.id === 'email')?.validation?.required).toBe(false)
   expect(users.getEditFields().find(f => f.id === 'password')?.validation?.required).toBe(false)
   const userPattern = new RegExp(field('username').validation!.pattern!)
   expect(userPattern.test('user_01')).toBe(true)
@@ -79,4 +82,26 @@ it('用户字段提供输入提示，区分创建和可选重置，临时账号�
   expect(validate('', { accountType: 'permanent' })).toBeUndefined()
   expect(validate('', { accountType: 'temporary' })).toBe(m.iam_rule_expires_error())
   expect(validate('2027-12-01T10:00', { accountType: 'temporary' })).toBeUndefined()
+})
+
+it('用户局部更新保留字段缺省，清空到期时间和邮箱时才发送清空值', async () => {
+  const fetch = vi.mocked(sensitiveFetch)
+  fetch.mockImplementation(async () => Response.json({ success: true, data: {} }))
+  try {
+    const users = createUserCrud([])
+    await users.api.update!('target', { display_name: 'Renamed' })
+    await users.api.update!('target', {
+      email: '',
+      accountExpiresAt: '',
+      roles: [],
+      password: '',
+    })
+    expect(fetch.mock.calls.map(([, , init]) => JSON.parse(String(init?.body)))).toEqual([
+      { display_name: 'Renamed' },
+      { email: '', accountExpiresAt: null, roles: [] },
+    ])
+  }
+  finally {
+    fetch.mockReset()
+  }
 })

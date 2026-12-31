@@ -9,6 +9,7 @@ import { audit } from '@h-ai/audit'
 import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import * as m from '#lib/paraglide/messages.js'
+import { removeManagedAvatar } from '#lib/server/avatar.js'
 import { toIamUserResponse } from '#lib/server/iam-admin.js'
 import { createUpdateUserSchema, IdParamSchema } from '#lib/server/schemas/index.js'
 import { requireAssignableRoles, requireManageableAccount } from '#lib/server/security-roles.js'
@@ -28,12 +29,16 @@ export const GET = kit.handler(async ({ params, locals }) => {
 
   const { id } = kit.validate.params(params, IdParamSchema)
 
-  const userResult = await iam.user.getUser(id)
-  if (!userResult.success || !userResult.data) {
+  const userResult = await iam.user.getUser(id, {
+    include: ['roles'],
+  })
+  if (!userResult.success)
+    return kit.response.fromError(userResult.error)
+  if (!userResult.data) {
     return kit.response.notFound(m.api_iam_users_not_found({}, { locale }))
   }
 
-  return kit.response.ok(await toIamUserResponse(userResult.data))
+  return kit.response.ok(toIamUserResponse(userResult.data))
 })
 
 /**
@@ -51,9 +56,9 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
   await kit.guard.requireSensitive(iam, { request, cookies }, 'iam.users.update')
 
   const { id: userId } = kit.validate.params(params, IdParamSchema)
-  await requireManageableAccount(userId)
+  const currentRoles = await requireManageableAccount(userId)
   const { username, email, password, display_name, roles, accountType, accountStatus, accountExpiresAt } = await kit.validate.body(request, createUpdateUserSchema())
-  await requireAssignableRoles(locals.session, roles)
+  const roleCodes = await requireAssignableRoles(locals.session, roles, currentRoles)
 
   if (userId === locals.session!.userId) {
     const adminRole = roles !== undefined
@@ -67,7 +72,9 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
 
   // 检查用户是否存在
   const existingResult = await iam.user.getUser(userId)
-  if (!existingResult.success || !existingResult.data) {
+  if (!existingResult.success)
+    return kit.response.fromError(existingResult.error)
+  if (!existingResult.data) {
     return kit.response.notFound(m.api_iam_users_not_found({}, { locale }))
   }
 
@@ -75,7 +82,7 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
   const updateData: Partial<User> = {}
   if (username)
     updateData.username = username
-  if (email)
+  if (email !== undefined)
     updateData.email = email
   if (display_name !== undefined)
     updateData.displayName = display_name
@@ -86,6 +93,7 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
   if (accountExpiresAt !== undefined)
     updateData.accountExpiresAt = accountExpiresAt
 
+  let saved = existingResult.data
   if (Object.keys(updateData).length > 0 || roles !== undefined || password) {
     const updated = await iam.user.updateUserWithRoles(userId, {
       profile: updateData,
@@ -94,6 +102,7 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
     })
     if (!updated.success)
       return kit.response.fromError(updated.error)
+    saved = updated.data
   }
 
   // 记录审计日志（包含密码重置标记）
@@ -116,13 +125,7 @@ export const PUT = kit.handler(async ({ params, request, locals, getClientAddres
     ua,
   })
 
-  // 获取更新后的用户信息
-  const updatedResult = await iam.user.getUser(userId)
-  if (!updatedResult.success || !updatedResult.data) {
-    return kit.response.internalError(m.api_iam_users_get_updated_failed({}, { locale }))
-  }
-
-  return kit.response.ok(await toIamUserResponse(updatedResult.data))
+  return kit.response.ok(toIamUserResponse(saved, roleCodes))
 })
 
 /**
@@ -144,7 +147,9 @@ export const DELETE = kit.handler(async ({ params, locals, request, getClientAdd
   // 检查用户是否存在
   await requireManageableAccount(userId)
   const existingResult = await iam.user.getUser(userId)
-  if (!existingResult.success || !existingResult.data) {
+  if (!existingResult.success)
+    return kit.response.fromError(existingResult.error)
+  if (!existingResult.data) {
     return kit.response.notFound(m.api_iam_users_not_found({}, { locale }))
   }
 
@@ -157,11 +162,11 @@ export const DELETE = kit.handler(async ({ params, locals, request, getClientAdd
 
   const existing = existingResult.data
 
-  // 使用 iam.user.deleteUser（内部清理角色关联、会话等数据）
+  // 使用删除事务返回的头像，避免取到并发上传前的旧地址。
   const deleteResult = await iam.user.deleteUser(userId)
-  if (!deleteResult.success) {
-    return kit.response.internalError(m.api_iam_users_delete_failed({}, { locale }))
-  }
+  if (!deleteResult.success)
+    return kit.response.fromError(deleteResult.error)
+  await removeManagedAvatar(userId, deleteResult.data.previousAvatarUrl, new URL(request.url).origin)
 
   // 记录审计日志
   const ip = getClientAddress()

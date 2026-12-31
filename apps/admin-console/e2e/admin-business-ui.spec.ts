@@ -100,7 +100,7 @@ test('业务页面 · 状态快捷筛选保留已提交条件，名片与表格�
   await expect(confirmation).toHaveCount(0)
   await views.getByRole('button', { name: '表格视图' }).click()
   await expect(page.getByRole('columnheader', { name: '用户名' })).toHaveAttribute('aria-sort', 'ascending')
-  await expect(page.getByRole('table')).toContainText('admin@localhost')
+  await expect(page.getByRole('table')).toContainText('admin@example.invalid')
   await views.getByRole('button', { name: '名片视图' }).click()
   await expect(card).toBeVisible()
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(filters)

@@ -426,6 +426,62 @@ test.describe('IAM Users UI', () => {
     await expect(reopenedDrawer.locator('[name="display_name"]')).toHaveValue(newDisplayName)
   })
 
+  test('旧编辑表单只保存改动项，解绑邮箱后仍可编辑用户', async ({ page, request }) => {
+    await registerAndLogin(page, request, 'editowner')
+    const target = uniqueUser('partial')
+    const created = await request.post('/api/iam/users', {
+      data: {
+        username: target.username,
+        email: target.email,
+        password: target.password,
+        roles: [],
+      },
+    })
+    expect(created.ok()).toBe(true)
+    const path = `/api/iam/users/${(await created.json()).data.id}`
+    async function edit() {
+      await page.goto(`/admin/iam/users?search=${encodeURIComponent(target.username)}`)
+      const row = page.locator('table tbody tr').filter({ hasText: target.username }).first()
+      await expect(row).toBeVisible()
+      return openEditDrawer(page, row)
+    }
+    async function save(drawer: import('@playwright/test').Locator) {
+      await drawer.getByRole('button', { name: /保存|提交/ }).last().click()
+      await expect(drawer).toBeHidden()
+      return (await (await request.get(path)).json()).data
+    }
+    const first = await edit()
+    const concurrent = {
+      accountStatus: 'dormant',
+      accountType: 'temporary',
+      accountExpiresAt: '2099-02-21T10:30:42.555Z',
+      email: `changed-${target.email}`,
+    }
+    const changed = await request.put(path, { data: concurrent })
+    expect((await changed.json()).data).toMatchObject(concurrent)
+    await first.locator('[name="display_name"]').fill('Updated')
+    expect(await save(first)).toMatchObject({ ...concurrent, display_name: 'Updated' })
+
+    const second = await edit()
+    await second.locator('[name="email"]').fill('')
+    const cleared = await save(second)
+    const { accountStatus, accountType, accountExpiresAt } = concurrent
+    expect(cleared).toMatchObject({ accountStatus, accountType, accountExpiresAt })
+    expect(cleared).not.toHaveProperty('email')
+
+    const third = await edit()
+    await expect(third.locator('[name="email"]')).toHaveValue('')
+    await third.locator('[name="display_name"]').fill('No email')
+    const final = await save(third)
+    expect(final).toMatchObject({
+      accountStatus,
+      accountType,
+      accountExpiresAt,
+      display_name: 'No email',
+    })
+    expect(final).not.toHaveProperty('email')
+  })
+
   test('通过 UI 删除用户后从列表中消失', async ({ page, request }) => {
     await registerAndLogin(page, request, 'usrui')
 

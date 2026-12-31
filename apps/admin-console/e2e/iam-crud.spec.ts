@@ -8,6 +8,7 @@
  * =============================================================================
  */
 
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { registerAndLoginViaApi, uniqueUser } from './helpers'
 
@@ -19,7 +20,7 @@ function getUserPayload(body: { user?: unknown, data?: { user?: unknown } }) {
 // 用户 CRUD 全流程
 // =============================================================================
 test.describe('IAM Users CRUD', () => {
-  test('完整生命周期: 创建 → 获取 → 更新 → 列表 → 删除', async ({ request }) => {
+  test('完整生命周期: 创建 → 获取 → 更新 → 列表 → 删除', async ({ request, page }) => {
     await registerAndLoginViaApi(request, 'crud')
     const u = uniqueUser('crud_target')
 
@@ -63,6 +64,24 @@ test.describe('IAM Users CRUD', () => {
     expect(found).toBeTruthy()
     expect(found.email).toBe(newEmail)
 
+    // 目标账号使用独立 Cookie 上传头像，管理员保持原会话执行删除。
+    const login = await page.request.post('/api/auth/login', {
+      data: { identifier: u.username, password: u.password },
+    })
+    expect(login.ok()).toBe(true)
+    const avatar = await page.request.post('/api/auth/profile/avatar', {
+      multipart: {
+        file: {
+          name: 'profile.gif',
+          mimeType: 'image/gif',
+          buffer: Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64'),
+        },
+      },
+    })
+    expect(avatar.ok()).toBe(true)
+    const avatarUrl = (await avatar.json()).data.avatar
+    expect((await request.get(avatarUrl)).status()).toBe(200)
+
     // 5. 删除用户
     const deleteRes = await request.delete(`/api/iam/users/${userId}`)
     expect(deleteRes.ok()).toBe(true)
@@ -72,6 +91,7 @@ test.describe('IAM Users CRUD', () => {
     // 6. 验证已删除
     const getDeletedRes = await request.get(`/api/iam/users/${userId}`)
     expect(getDeletedRes.status()).toBe(404)
+    expect((await request.get(avatarUrl)).status()).toBe(404)
   })
 
   test('GET /api/iam/users 支持分页查询', async ({ request }) => {

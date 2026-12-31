@@ -5,7 +5,7 @@
  */
 
 import { audit } from '@h-ai/audit'
-import { HaiIamError, iam } from '@h-ai/iam'
+import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import * as m from '#lib/paraglide/messages.js'
 import { createRegisterSchema } from '#lib/server/schemas/index.js'
@@ -23,12 +23,8 @@ export const POST = kit.handler(async ({ request, cookies, getClientAddress, loc
   const { username, email, phone, password } = await kit.validate.body(request, createRegisterSchema())
 
   const result = await kit.auth.registerAndLogin(cookies, { username, email, phone, password })
-  if (!result.success) {
-    if (result.error.code === HaiIamError.USER_NOT_FOUND.code || result.error.code === HaiIamError.USER_ALREADY_EXISTS.code) {
-      return kit.response.conflict(m.api_auth_username_or_email_taken({}, { locale }))
-    }
+  if (!result.success)
     return kit.response.fromError(result.error)
-  }
 
   const { user, roles } = result.data
 

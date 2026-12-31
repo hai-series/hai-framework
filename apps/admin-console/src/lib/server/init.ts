@@ -227,7 +227,8 @@ async function ensureDefaultAdmin(): Promise<HaiResult<void>> {
     return core.ok(undefined)
   }
 
-  const created = await iam.user.bootstrapAdministrator({ email: 'admin@localhost', password })
+  const email = 'admin@example.invalid'
+  const created = await iam.user.bootstrapAdministrator({ email, password })
   if (!created.success)
     return created
   if (!created.data)
@@ -235,7 +236,7 @@ async function ensureDefaultAdmin(): Promise<HaiResult<void>> {
 
   const credentialLogContext = {
     username: 'admin',
-    email: 'admin@localhost',
+    email,
     passwordSource: 'HAI_ADMIN_DEFAULT_PASSWORD',
   }
 

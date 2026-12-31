@@ -62,6 +62,11 @@ for (const viewport of [
       else {
         const listBottom = await list.evaluate(element => element.getBoundingClientRect().bottom)
         expect(Math.abs(bounds.paginationTop - listBottom)).toBeLessThanOrEqual(2)
+        if (cards && state === 'few') {
+          // 网格包含底部留白，单独检查末张名片与分页分隔线的实际距离。
+          const cardBottom = await list.locator('article').last().evaluate(element => element.getBoundingClientRect().bottom)
+          expect(bounds.paginationTop - cardBottom).toBeGreaterThanOrEqual(12)
+        }
       }
       await page.screenshot({
         path: testInfo.outputPath(`pagination-${state}-${viewport.width}.png`),

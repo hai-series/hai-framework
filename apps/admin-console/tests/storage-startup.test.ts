@@ -236,7 +236,7 @@ it('调用原子管理员引导，创建失败不能报告就绪', async () => {
     })
     await expect(initApp()).rejects.toThrow()
     expect(isAppInitialized()).toBe(false)
-    expect(iam.user.bootstrapAdministrator).toHaveBeenCalledWith({ email: 'admin@localhost', password })
+    expect(iam.user.bootstrapAdministrator).toHaveBeenCalledWith({ email: 'admin@example.invalid', password })
   }
   finally {
     vi.unstubAllEnvs()

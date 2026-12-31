@@ -7,6 +7,7 @@
   import { ui } from '@h-ai/ui'
 
   import { avatarAccept } from '#lib/avatar.js'
+  import { EMAIL_REGEX, USERNAME_REGEX } from '#lib/crud/account-rules.js'
   import * as m from '#lib/paraglide/messages.js'
   import { changeProfilePassword, updateProfile, uploadProfileAvatar } from '#lib/services/profile-api.js'
 
@@ -37,32 +38,6 @@
     }
   }
 
-  /**
-   * 将服务端字段名映射到 UI 组件字段名。
-   *
-   * @param fieldErrors 服务端字段错误集合
-   * @returns 组件可直接消费的字段错误对象
-   */
-  function normalizeProfileFieldErrors(fieldErrors: Record<string, string> | undefined) {
-    if (!fieldErrors) {
-      return {}
-    }
-
-    const mapped: Record<string, string> = {}
-    for (const [field, message] of Object.entries(fieldErrors)) {
-      if (field === 'display_name') {
-        mapped.displayName = message
-      }
-      else if (field === 'avatar') {
-        mapped.avatar = message
-      }
-      else if (field === 'phone' || field === 'email' || field === 'username' || field === 'general') {
-        mapped[field] = message
-      }
-    }
-    return mapped
-  }
-
   let profileUser = $derived(toProfileUser(data.profile))
 
   let profileErrors = $state<Record<string, string>>({})
@@ -71,21 +46,15 @@
   let profileLoading = $state(false)
   let passwordLoading = $state(false)
 
-  /**
-   * 通过资料接口持久化保存个人信息。
-   *
-   * @param payload 需要更新的资料字段
-   * @returns 接口响应对象与响应体
-   */
-  async function saveProfile(payload: {
-    username?: string
-    display_name?: string
-    email?: string
-    phone?: string
-  }) {
-    const response = await updateProfile(payload)
-    const body = await response.json()
-    return { response, body }
+  /** 刷新布局和会话失败时，已提交的资料仍然有效。 */
+  async function refreshAfterSave() {
+    try {
+      await refreshAll()
+      ui.toast.success(m.common_success())
+    }
+    catch {
+      ui.toast.warning(m.profile_saved_refresh_failed())
+    }
   }
 
   /**
@@ -113,8 +82,7 @@
       }
 
       profileUser = { ...profileUser, avatarUrl: uploadBody.data.avatar }
-      await refreshAll()
-      ui.toast.success(m.common_success())
+      await refreshAfterSave()
     }
     catch {
       profileErrors = {
@@ -140,22 +108,21 @@
     profileLoading = true
     profileErrors = {}
 
-    const username = formData.username?.trim() || undefined
-    const email = formData.email?.trim() || undefined
-
     try {
-      const { response, body } = await saveProfile({
+      const { username, displayName, email, phone } = formData
+      const response = await updateProfile({
         username,
-        display_name: formData.displayName?.trim() || undefined,
+        display_name: displayName,
         email,
-        phone: formData.phone?.trim() || undefined,
+        phone,
       })
-
+      const body = await response.json()
       if (!response.ok || !body.success) {
-        profileErrors = {
-          ...normalizeProfileFieldErrors(body.error?.details?.fieldErrors),
-          general: ui.errorMessage(body.error, m.common_error()),
-        }
+        const field = body.error?.ext?.field
+        const message = ui.errorMessage(body.error, m.common_error())
+        profileErrors = field === 'username' || field === 'email' || field === 'phone'
+          ? { [field]: message }
+          : { general: message }
         return false
       }
 
@@ -167,8 +134,7 @@
         phone: body.data?.user?.phone ?? '',
         avatarUrl: body.data?.user?.avatar ?? '',
       }
-      await refreshAll()
-      ui.toast.success(m.common_success())
+      await refreshAfterSave()
       return true
     }
     catch {
@@ -274,11 +240,12 @@
     ]}
     fieldConstraints={{
       username: {
-        pattern: '\\w{3,20}',
+        required: true,
+        pattern: USERNAME_REGEX.source,
         validationMessage: () => m.api_auth_username_format_invalid(),
       },
       email: {
-        pattern: '[^\\s@]+@[^\\s@][^\\s.@]*\\.[^\\s@]+',
+        pattern: EMAIL_REGEX.source,
         validationMessage: () => m.api_auth_email_invalid(),
       },
     }}

@@ -94,18 +94,18 @@ function translateAuditAction(action: string): string {
 
 function normalizeAccountInput(data: Record<string, unknown>): Record<string, unknown> {
   const { password, ...fields } = data
-  const value = data.accountExpiresAt
-  return {
-    ...fields,
-    ...(password
-      ? { password }
-      : {}),
-    accountExpiresAt: value instanceof Date
+  if (password)
+    fields.password = password
+  // 缺省表示不更新；只有显式清空才传 null。
+  const value = fields.accountExpiresAt
+  if (value !== undefined) {
+    fields.accountExpiresAt = value instanceof Date
       ? value.toISOString()
       : typeof value === 'string' && value
         ? new Date(value).toISOString()
-        : null,
+        : null
   }
+  return fields
 }
 
 /** 下拉选项与表格、详情共用同一套显示名称，提交值仍然是原始枚举。 */
@@ -287,16 +287,20 @@ export function createUserCrud(roles: Array<{ id: string, code: string, name: st
   }
 
   const crud = kit.crud.define(resource)
-  // 初始密码仅在新建时必填。编辑时不带回密码，留空不发起重置。
+  // 创建时要求邮箱和初始密码。编辑时可解绑邮箱，密码留空不发起重置。
   return {
     ...crud,
-    getEditFields: () => crud.getEditFields().map(field => field.id === 'password'
-      ? {
-          ...field,
-          hint: m.iam_rule_password_edit,
-          validation: { required: false },
-        }
-      : field),
+    getEditFields: () => crud.getEditFields().map((field) => {
+      if (field.id !== 'password' && field.id !== 'email')
+        return field
+      return {
+        ...field,
+        hint: field.id === 'password'
+          ? m.iam_rule_password_edit
+          : m.iam_rule_email_edit,
+        validation: { ...field.validation, required: false },
+      }
+    }),
   }
 }
 

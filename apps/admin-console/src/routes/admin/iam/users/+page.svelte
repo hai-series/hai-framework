@@ -123,7 +123,7 @@
     },
   ])
 
-  // 提交前把 roles（显示名）替换为 roleIds（实际 ID）
+  // 刷新用户列表及角色关联。
   async function handleAfterSubmit() {
     await refreshAll()
   }

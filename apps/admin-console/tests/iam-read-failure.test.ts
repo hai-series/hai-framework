@@ -4,8 +4,9 @@ import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
 import { reldb } from '@h-ai/reldb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAdminRole, getAdminRole, listAdminPermissionsPage, listAdminRoles, normalizeUniqueConstraintError, resolvePermissionIds, updateAdminRole } from '../src/lib/server/iam-admin.js'
+import { createAdminRole, getAdminRole, listAdminPermissionsPage, listAdminRoles, resolvePermissionIds, updateAdminRole } from '../src/lib/server/iam-admin.js'
 import { load as loadDashboard } from '../src/routes/admin/+page.server.js'
+import { load as loadProfile } from '../src/routes/admin/profile/+page.server.js'
 import { createRequestEvent } from './fixtures/request-event.js'
 
 describe('admin read failures', () => {
@@ -22,10 +23,6 @@ describe('admin read failures', () => {
       expect(body).not.toContain('internal_role_table')
       expect(body).toContain('traceId')
     }
-  })
-
-  it('uses a stable fallback instead of forwarding unknown driver errors', () => {
-    expect(normalizeUniqueConstraintError('driver error: private_table', 'Operation failed')).toBe('Operation failed')
   })
 
   beforeEach(async () => {
@@ -81,6 +78,21 @@ describe('admin read failures', () => {
     await expect(resolvePermissionIds(['unknown:permission'])).rejects.toMatchObject({ status: 400 })
     await reldb.close()
     await expect(resolvePermissionIds(['unknown:permission'])).rejects.toMatchObject({ status: 503 })
+  })
+
+  it('distinguishes a missing profile from a read failure before showing an editable form', async () => {
+    // 页面仅使用布局传下来的会话，实际布局与登录重定向由 E2E 覆盖。
+    const event = Object.assign(createRequestEvent(), {
+      parent: async () => ({
+        user: {
+          id: 'missing',
+          roles: ['user'],
+        },
+      }),
+    }) as Parameters<typeof loadProfile>[0]
+    await expect(loadProfile(event)).rejects.toMatchObject({ status: 404 })
+    await reldb.close()
+    await expect(loadProfile(event)).rejects.toMatchObject({ status: 503 })
   })
 
   it('fails dashboard loading rather than displaying zero statistics during an outage', async () => {

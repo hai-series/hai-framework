@@ -186,12 +186,20 @@ export async function requireManageableRoles(actor: SessionLike | null | undefin
   }
 }
 
-/** 系统管理员可分配所有应用职责；一个账号不能同时承担多个管理职责。 */
-export async function requireAssignableRoles(actor: SessionLike | null | undefined, ids: string[] | undefined): Promise<void> {
-  if (!ids)
-    return
+/** 系统管理员可分配所有应用职责；一个账号不能同时承担多个管理职责。返回本次写入对应的角色代码。 */
+export async function requireAssignableRoles(actor: SessionLike | null | undefined, ids: string[] | undefined, current?: string[]): Promise<string[]> {
+  if (!ids) {
+    // 编辑省略角色时保留原分配，创建省略角色时由 IAM 分配默认角色。
+    if (current)
+      return current
+    const rbac = iam.config?.rbac
+    return rbac?.enabled && rbac.defaultRole
+      ? [rbac.defaultRole]
+      : []
+  }
   if (!kit.guard.check(actor, 'user:api:create') && !kit.guard.check(actor, 'user:api:update'))
     throw kit.response.forbidden()
+  const codes: string[] = []
   const duties = new Set<string>()
   for (const id of new Set(ids)) {
     const role = await iam.authz.getRole(id)
@@ -199,20 +207,23 @@ export async function requireAssignableRoles(actor: SessionLike | null | undefin
       throw kit.response.fromError(role.error)
     if (!role.data || role.data.code === iam.config?.rbac.superAdminRole)
       throw kit.response.forbidden()
+    codes.push(role.data.code)
     if (role.data.code !== 'user' && Object.hasOwn(ADMIN_DUTIES, role.data.code))
       duties.add(role.data.code)
   }
   if (duties.size > 1)
     throw kit.response.badRequest(m.security_duty_conflict())
+  return codes
 }
 
 /** 恢复用超级账号不由普通账号管理路由改密、改角色或删除，检查目标已有角色而非请求的新角色。 */
-export async function requireManageableAccount(id: string): Promise<void> {
+export async function requireManageableAccount(id: string): Promise<string[]> {
   const roles = await iam.authz.getUserRoles(id)
   if (!roles.success)
     throw kit.response.fromError(roles.error)
   if (roles.data.some(role => role.code === iam.config?.rbac.superAdminRole))
     throw kit.response.forbidden()
+  return roles.data.map(role => role.code)
 }
 
 /** 代发 API Key 会取得目标账号的业务访问能力，继续按权限子集校验。 */

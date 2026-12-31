@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { core, HaiCommonError } from '@h-ai/core'
 import { storage } from '@h-ai/storage'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { removeManagedAvatar } from '../src/lib/server/avatar.js'
 import { POST } from '../src/routes/api/auth/profile/avatar/+server.js'
 import { GET } from '../src/routes/api/storage/[...key]/+server.js'
 import { createRequestEvent } from './fixtures/request-event.js'
@@ -17,7 +18,7 @@ vi.mock('@h-ai/iam', () => ({
   iam: {
     user: {
       getCurrentUser: async () => core.ok({ id: 'member' }),
-      updateCurrentUser: account.update,
+      replaceAvatar: account.update,
       getUser: account.read,
     },
   },
@@ -27,7 +28,7 @@ let root: string
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'hai-avatar-'))
   expect((await storage.init({ type: 'local', root })).success).toBe(true)
-  account.update.mockResolvedValue(core.ok({ id: 'member' }))
+  account.update.mockResolvedValue(core.ok({}))
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -53,7 +54,7 @@ it('本地 GIF 一次上传并绑定，读取元数据与正文使用同一对�
   const response = await upload(gif)
   expect(response.status).toBe(200)
   const avatar = (await response.json()).data.avatar
-  expect(account.update).toHaveBeenCalledWith('test-token', { avatarUrl: avatar })
+  expect(account.update).toHaveBeenCalledWith('member', avatar, { accessToken: 'test-token' })
   const head = vi.spyOn(storage.file, 'head')
   const key = new URL(avatar).pathname.slice('/api/storage/'.length)
   const read = await GET(createRequestEvent({
@@ -65,17 +66,72 @@ it('本地 GIF 一次上传并绑定，读取元数据与正文使用同一对�
   expect(head).not.toHaveBeenCalled()
 })
 
+it('换图只删除事务返回的旧文件，临时失败后重试，当前头像仍可读取', async () => {
+  const first = (await (await upload(gif)).json()).data.avatar
+  account.update.mockResolvedValueOnce(core.ok({ previousAvatarUrl: first }))
+  const remove = vi.spyOn(storage.file, 'delete').mockResolvedValueOnce(core.err(HaiCommonError.INTERNAL_ERROR))
+  const current = (await (await upload(gif)).json()).data.avatar
+  expect(remove).toHaveBeenCalledTimes(2)
+  for (const [address, expected] of [
+    [first, 404],
+    [current, 200],
+  ] as const) {
+    const key = new URL(address).pathname.slice('/api/storage/'.length)
+    expect((await GET(createRequestEvent({
+      params: { key },
+    }))).status).toBe(expected)
+  }
+})
+
+it('只清理本账号在当前应用或已配置公开存储上的规范头像地址', async () => {
+  const remove = vi.spyOn(storage.file, 'delete')
+  const origin = 'https://app.test'
+  const key = 'avatars/member/old.png'
+  const hosted = `https://objects.test/prefix/${key}`
+  vi.spyOn(storage.presign, 'publicUrl').mockImplementation(candidate => `https://objects.test/prefix/${candidate}`)
+  for (const url of [
+    undefined,
+    'not-a-url',
+    'https://app.test/api/storage/avatars/another/file.gif',
+    'https://app.test/api/storage/avatars/member/private.txt',
+    `https://external.test/api/storage/${key}`,
+    `${origin}/api/storage/avatars/member/../member/old.png`,
+  ])
+    await removeManagedAvatar('member', url, origin)
+  expect(remove).not.toHaveBeenCalled()
+  await removeManagedAvatar('member', hosted, origin)
+  expect(remove).toHaveBeenCalledExactlyOnceWith(key)
+})
+
+it('旧文件持续清理失败时保持上传成功，记录错误码和追踪编号并隐藏地址', async () => {
+  const previousAvatarUrl = 'https://app.test/api/storage/avatars/member/private-avatar.png'
+  account.update.mockResolvedValueOnce(core.ok({ previousAvatarUrl }))
+  const failed = core.err(HaiCommonError.INTERNAL_ERROR, 'Private object path')
+  if (failed.success)
+    throw new Error('Expected a storage failure')
+  const remove = vi.spyOn(storage.file, 'delete').mockResolvedValue(failed)
+  const warn = vi.spyOn(core.logger, 'warn')
+  expect((await upload(gif)).status).toBe(200)
+  expect(remove).toHaveBeenCalledTimes(2)
+  expect(warn).toHaveBeenCalledWith('Failed to remove unbound avatar', {
+    userId: 'member',
+    errorCode: failed.error.code,
+    traceId: failed.error.traceId,
+  })
+  expect(JSON.stringify(warn.mock.calls)).not.toContain('private-avatar.png')
+})
+
 it.each(['committed', 'rollback', 'unavailable'])('头像更新失败时先核对实际引用 %s', async (scenario) => {
   const failure = core.err(HaiCommonError.INTERNAL_ERROR)
   let firstKey = ''
-  account.update.mockImplementationOnce(async (_token: string, patch: { avatarUrl: string }) => {
-    firstKey = new URL(patch.avatarUrl).pathname.slice('/api/storage/'.length)
+  account.update.mockImplementationOnce(async (_id: string, avatarUrl: string) => {
+    firstKey = new URL(avatarUrl).pathname.slice('/api/storage/'.length)
     account.read.mockResolvedValueOnce(scenario === 'unavailable'
       ? failure
       : core.ok({
           id: 'member',
           avatarUrl: scenario === 'committed'
-            ? patch.avatarUrl
+            ? avatarUrl
             : undefined,
         }))
     return failure

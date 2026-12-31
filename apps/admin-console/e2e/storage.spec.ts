@@ -50,6 +50,19 @@ test.describe('Avatar Upload API', () => {
     expect(avatarRes.ok(), `avatar fetch status=${avatarRes.status()} url=${String(avatarUrl)}`).toBeTruthy()
     expect(avatarRes.headers()['content-type']).toMatch(/^image\//)
     expect((await avatarRes.body()).byteLength).toBeGreaterThan(0)
+
+    // 普通资料接口拒绝整次请求，不允许直接换址后遗留托管文件。
+    const original = (await (await request.get('/api/auth/profile')).json()).data.user
+    for (const avatar of ['https://example.invalid/unmanaged.png', '']) {
+      const rejected = await request.put('/api/auth/profile', {
+        data: { avatar, display_name: 'Rejected' },
+      })
+      expect(rejected.status()).toBe(400)
+      expect((await rejected.json()).success).toBe(false)
+    }
+    const current = (await (await request.get('/api/auth/profile')).json()).data.user
+    expect(current).toMatchObject({ avatar: avatarUrl, display_name: original.display_name })
+    expect((await request.get(avatarUrl)).status()).toBe(200)
   })
 
   test('不支持的文件类型被拒绝', async ({ request }) => {

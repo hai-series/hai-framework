@@ -5,9 +5,8 @@ import { audit } from '@h-ai/audit'
  * =============================================================================
  */
 
-import { HaiIamError, iam } from '@h-ai/iam'
+import { iam } from '@h-ai/iam'
 import { kit } from '@h-ai/kit'
-import * as m from '#lib/paraglide/messages.js'
 import { toIamUserResponse } from '#lib/server/iam-admin.js'
 import { createCreateUserSchema, ListUsersQuerySchema } from '#lib/server/schemas/index.js'
 import { requireAssignableRoles } from '#lib/server/security-roles.js'
@@ -46,26 +45,15 @@ export const GET = kit.handler(async ({ url, locals }) => {
     sortDirection,
   })
   if (!usersResult.success) {
-    return kit.response.internalError(usersResult.error.message)
+    return kit.response.fromError(usersResult.error)
   }
 
   const { items, total } = usersResult.data
 
   // 角色已随 listUsers 返回，直接映射为前端格式
   const users = items.map(user => ({
-    id: user.id,
-    username: user.username,
+    ...toIamUserResponse(user),
     authSources: user.authSources,
-    email: user.email,
-    display_name: user.displayName,
-    avatar: user.avatarUrl,
-    accountType: user.accountType,
-    accountStatus: user.accountStatus,
-    accountExpiresAt: user.accountExpiresAt,
-    lastLoginAt: user.lastLoginAt,
-    roles: (user.roles ?? []).map(r => r.code),
-    created_at: user.createdAt,
-    updated_at: user.updatedAt,
   }))
 
   return kit.response.ok({ users, total, page, pageSize })
@@ -77,16 +65,11 @@ export const GET = kit.handler(async ({ url, locals }) => {
  * 需要权限：user:api:create
  */
 export const POST = kit.handler(async ({ request, locals, getClientAddress, cookies }) => {
-  const locale = locals.locale === 'en-US'
-    ? 'en-US'
-    : locals.locale === 'ja-JP'
-      ? 'ja-JP'
-      : 'zh-CN'
   kit.guard.require(locals.session, 'user:api:create')
   await kit.guard.requireSensitive(iam, { request, cookies }, 'iam.users.create')
 
   const { username, email, password, display_name, roles, accountType, accountStatus, accountExpiresAt } = await kit.validate.body(request, createCreateUserSchema())
-  await requireAssignableRoles(locals.session, roles)
+  const roleCodes = await requireAssignableRoles(locals.session, roles)
 
   // 管理员创建不受自助注册开关影响。
   const registerResult = await iam.user.createUser({
@@ -99,30 +82,19 @@ export const POST = kit.handler(async ({ request, locals, getClientAddress, cook
     accountExpiresAt,
   }, { roleIds: roles })
 
-  if (!registerResult.success) {
-    if (registerResult.error.code === HaiIamError.USER_NOT_FOUND.code || registerResult.error.code === HaiIamError.USER_ALREADY_EXISTS.code) {
-      return kit.response.conflict(m.api_auth_username_or_email_taken({}, { locale }))
-    }
+  if (!registerResult.success)
     return kit.response.fromError(registerResult.error)
-  }
 
   const { user } = registerResult.data
 
-  // 审计日志 + 用户信息并行获取
-  const ip = getClientAddress()
-  const ua = request.headers.get('user-agent') ?? undefined
-  const [, userResponse] = await Promise.all([
-    audit.helper.crud({
-      userId: locals.session!.userId,
-      action: 'create',
-      resource: 'user',
-      resourceId: user.id,
-      details: { username, email },
-      ip,
-      ua,
-    }),
-    toIamUserResponse(user),
-  ])
-
-  return kit.response.ok(userResponse)
+  await audit.helper.crud({
+    userId: locals.session!.userId,
+    action: 'create',
+    resource: 'user',
+    resourceId: user.id,
+    details: { username, email },
+    ip: getClientAddress(),
+    ua: request.headers.get('user-agent') ?? undefined,
+  })
+  return kit.response.ok(toIamUserResponse(user, roleCodes))
 })

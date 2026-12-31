@@ -69,12 +69,18 @@ export function createInviteUserSchema() {
   })
 }
 
+/** 资料更新时省略邮箱表示保留，空字符串表示解除绑定。 */
+const optionalEmail = z.union([
+  z.literal(''),
+  z.string().regex(EMAIL_REGEX, m.api_auth_email_invalid()),
+]).optional()
+
 /** 更新用户请求 Schema */
 export function createUpdateUserSchema() {
   const minLen = getPasswordMinLength()
   return z.strictObject({
     username: z.string().regex(USERNAME_REGEX, m.api_auth_username_format_invalid()).optional(),
-    email: z.string().regex(EMAIL_REGEX, m.api_auth_email_invalid()).optional(),
+    email: optionalEmail,
     password: z.string().min(minLen).optional(),
     display_name: z.string().optional(),
     roles: z.array(z.string()).optional(),
@@ -85,12 +91,11 @@ export function createUpdateUserSchema() {
 }
 
 /** 更新当前用户资料 Schema */
-export const UpdateProfileSchema = z.object({
+export const UpdateProfileSchema = z.strictObject({
   username: z.string().regex(USERNAME_REGEX, m.api_auth_username_format_invalid()).optional(),
   display_name: z.string().optional(),
-  email: z.string().regex(EMAIL_REGEX, m.api_auth_email_invalid()).optional(),
+  email: optionalEmail,
   phone: z.string().optional(),
-  avatar: z.string().optional(),
 })
 
 export function createChangeCurrentPasswordSchema() {

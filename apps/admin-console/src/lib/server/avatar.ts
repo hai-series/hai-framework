@@ -1,4 +1,6 @@
 import type { Buffer } from 'node:buffer'
+import { core } from '@h-ai/core'
+import { storage } from '@h-ai/storage'
 
 import { avatarExtensions } from '#lib/avatar.js'
 
@@ -7,6 +9,25 @@ export function isAvatarKey(key: string): boolean {
   return !!extension && [
     ...avatarExtensions.values(),
   ].includes(extension)
+}
+
+/** 仅接受原上传流程能为本账号生成的完整地址，不从第三方 URL 推断对象所有权。 */
+export async function removeManagedAvatar(userId: string, avatarUrl: string | undefined, origin: string): Promise<void> {
+  if (!avatarUrl || !URL.canParse(avatarUrl))
+    return
+  const key = new URL(avatarUrl).pathname.split('/').slice(-3).join('/')
+  if (!key.startsWith(`avatars/${userId}/`) || !isAvatarKey(key))
+    return
+  if (avatarUrl !== `${origin}/api/storage/${key}` && avatarUrl !== storage.presign.publicUrl(key))
+    return
+
+  // 上传使用独立对象键。事务已提交，清理失败只重试一次并记录诊断。
+  const removed = await storage.file.delete(key)
+  if (!removed.success) {
+    const retry = await storage.file.delete(key)
+    if (!retry.success)
+      core.logger.warn('Failed to remove unbound avatar', { userId, errorCode: retry.error.code, traceId: retry.error.traceId })
+  }
 }
 
 /** 校验声明的格式与文件头、尺寸或结尾，禁止把任意文本作为图片上传。 */

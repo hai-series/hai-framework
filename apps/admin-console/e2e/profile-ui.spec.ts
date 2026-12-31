@@ -3,21 +3,20 @@ import { expect, test } from '@playwright/test'
 import { loginOnPage, registerAndLogin, registerViaApi, uniqueUser, waitForHydration } from './helpers'
 
 test.describe('Profile UI', () => {
-  test('rejects duplicate username without leaking sqlite details', async ({ page, request }) => {
+  test('重复用户名和邮箱返回具体字段，不暴露数据库错误', async ({ page, request }) => {
     const existing = uniqueUser('exists')
-    const existingRegister = await registerViaApi(request, existing)
-    expect(existingRegister.ok()).toBeTruthy()
-
+    expect((await registerViaApi(request, existing)).ok()).toBeTruthy()
     await registerAndLogin(page, request, 'profile')
-    await page.goto('/admin/profile')
-
-    const response = await request.put('/api/auth/profile', {
-      data: { username: existing.username },
-    })
-    expect([400, 409]).toContain(response.status())
-
-    const body = await response.json()
-    expect(String(body.error ?? '')).not.toContain('UNIQUE constraint failed')
+    for (const field of ['username', 'email'] as const) {
+      const response = await request.put('/api/auth/profile', {
+        data: { [field]: existing[field] },
+      })
+      expect(response.status()).toBe(409)
+      const body = await response.json()
+      expect(body.error.ext).toMatchObject({ field })
+      expect(body.error.message).not.toContain('UNIQUE constraint failed')
+      expect(body.error.traceId).toBeTruthy()
+    }
   })
 
   test('通过 UI 表单修改显示名称并保存', async ({ page, request }) => {
@@ -66,6 +65,40 @@ test.describe('Profile UI', () => {
     await loginOnPage(page, user.username, user.password)
     await page.goto('/admin/profile')
     await expect(page.locator('.user-profile input[name="email"]')).toHaveValue(newEmail)
+  })
+
+  test('未修改的邮箱保持原值，显式清空邮箱和手机号后重新登录仍为空', async ({ page, request }) => {
+    const user = await registerAndLogin(page, request, 'contacts')
+    const profile = page.locator('.user-profile')
+    const email = profile.locator('input[name=email]')
+    const phone = profile.locator('input[name=phone]')
+    await page.goto('/admin/profile')
+    await waitForHydration(page)
+    await expect(email).toHaveValue(user.email)
+
+    for (const value of ['+12025550136', '']) {
+      await phone.fill(value)
+      if (!value)
+        await email.fill('')
+      const [saved] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/auth/profile') && response.request().method() === 'PUT'),
+        profile.locator('button[type=submit]').click(),
+      ])
+      expect(saved.ok()).toBe(true)
+      const expectedEmail = value ? user.email : ''
+      expect(await saved.json()).toMatchObject({
+        success: true,
+        data: {
+          user: { email: expectedEmail, phone: value },
+        },
+      })
+      await expect(page).toHaveURL(/\/auth\/login\?/)
+      await loginOnPage(page, user.username, user.password)
+      await page.goto('/admin/profile')
+      await waitForHydration(page)
+      await expect(phone).toHaveValue(value)
+      await expect(email).toHaveValue(expectedEmail)
+    }
   })
 
   test('通过 UI 表单修改密码', async ({ page, request }) => {
@@ -193,6 +226,20 @@ test.describe('Profile UI', () => {
       await expect(summaryAvatar.first()).toHaveAttribute('src', String(summarySrc))
       await expect(formAvatar.first()).toHaveAttribute('src', String(summarySrc))
       await expect.poll(() => summaryAvatar.first().evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+      const [replacement] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/api/auth/profile/avatar') && response.request().method() === 'POST'),
+        fileInput.setInputFiles({
+          name: `replacement.${extension}`,
+          mimeType: `image/${extension}`,
+          buffer: Buffer.from(content, 'base64'),
+        }),
+      ])
+      expect(replacement.ok()).toBe(true)
+      await expect(formAvatar).not.toHaveAttribute('src', String(summarySrc))
+      const nextSrc = await formAvatar.getAttribute('src')
+      expect(nextSrc).toBeTruthy()
+      expect((await page.request.get(String(nextSrc))).status()).toBe(200)
+      expect((await page.request.get(String(summarySrc))).status()).toBe(404)
     })
   }
 })
