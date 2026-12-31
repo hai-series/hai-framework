@@ -12,16 +12,22 @@ createServer(async (request, response) => {
   let body = ''
   for await (const chunk of request) body += chunk
   const input = JSON.parse(body || '{}')
-  // Codex 还会异步请求会话标题。只采集验收提示词对应的请求。
-  if (!recordedPrompt && body.includes('Say native-agent-ok. Do not use tools.')) {
+  // Codex 的标题请求也引用提示词。按最后一条用户消息的完整文本识别主请求，不能按模型名筛选。
+  const prompt = 'Say native-agent-ok. Do not use tools.'
+  const responses = request.url.includes('/responses')
+  const message = input.input?.at(-1)
+  const isPrompt = responses
+    ? message?.role === 'user' && Array.isArray(message.content) && message.content.some(part => part.type === 'input_text' && part.text === prompt)
+    : body.includes(prompt)
+  if (!recordedPrompt && isPrompt) {
     writeFileSync('/workspace/upstream.json', JSON.stringify({
-      responses: request.url.includes('/responses'),
+      responses,
       chat: request.url.includes('/chat/completions'),
       expectedModel: input.model === 'fixture-model',
       authorized: request.headers.authorization === 'Bearer fixture-key',
       repoInstructions: body.includes('hai-repo-instructions-v2'),
       // Codex 的技能目录列出名称和文件路径，DeepSeek 还会注入技能描述。
-      repoSkill: request.url.includes('/responses')
+      repoSkill: responses
         ? body.includes('preview-check/SKILL.md')
         : body.includes('hai-repo-skill-v2'),
     }))
@@ -29,7 +35,7 @@ createServer(async (request, response) => {
   }
   response.writeHead(200, { 'content-type': 'text/event-stream' })
   const send = event => response.write(`data: ${JSON.stringify(event)}\n\n`)
-  if (request.url.includes('/responses')) {
+  if (responses) {
     const item = {
       id: 'msg_fixture',
       type: 'message',

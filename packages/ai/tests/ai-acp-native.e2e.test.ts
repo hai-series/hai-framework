@@ -122,8 +122,34 @@ git('clone', '--bare', project, '/workspace/remote.git');
           '-e',
           '(async()=>{for(let i=0;i<100;i++){try{if((await fetch(\'http://127.0.0.1:19876/ready\')).ok)return}catch{}await new Promise(r=>setTimeout(r,50))}process.exit(1)})()',
         ])
+        const prompt = 'Say native-agent-ok. Do not use tools.'
+        if (agent.protocol === 'responses') {
+          // 让引用原文的标题请求先到，确保它不会占用主请求的验收记录。
+          const title = {
+            model: 'title-model',
+            input: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'input_text', text: `Generate a short title for this message: ${prompt}` },
+                ],
+              },
+            ],
+          }
+          await run([
+            'exec',
+            container,
+            'node',
+            '--input-type=module',
+            '-e',
+            `const res = await fetch('http://127.0.0.1:19876/v1/responses', { method: 'POST', body: process.argv[1] })
+if (!res.ok) throw new Error('Title request failed')
+await res.text()`,
+            JSON.stringify(title),
+          ])
+        }
         const response = value(await session.prompt([
-          { type: 'text', text: 'Say native-agent-ok. Do not use tools.' },
+          { type: 'text', text: prompt },
         ]))
         expect(response.stopReason).toBe('end_turn')
         expect(response.text).toContain('native-agent-ok')
