@@ -1,5 +1,5 @@
 import type { HaiResult } from '@h-ai/core'
-import type { Role, User } from '@h-ai/iam'
+import type { User } from '@h-ai/iam'
 import type { ServConfig, ServContext } from '@h-ai/serv'
 import type { AdminCreateUser, AdminInviteUser, AdminRole, AdminRoleCode, AdminUpdateUser, AdminUser, AvatarUpload, ProfileUpdate } from '{{fullstack.contractPackageName}}'
 import { Buffer } from 'node:buffer'
@@ -114,18 +114,17 @@ export async function withAdminMutation<T>(context: ServContext, operation: stri
 
 /** 用户与角色读取失败直接透传，不能把角色查询失败当作普通用户。 */
 export async function getAdminUser(id: string, locale: ServContext['locale']): Promise<HaiResult<AdminUser>> {
-  const user = await iam.user.getUser(id)
+  const user = await iam.user.getUser(id, {
+    include: ['roles'],
+  })
   if (!user.success)
     return user
   if (!user.data)
     return core.err(HaiCommonError.NOT_FOUND, serverM('notFound', { locale }))
-  const roles = await iam.authz.getUserRoles(id)
-  if (!roles.success)
-    return roles
-  return core.ok(toAdminUser(user.data, roles.data))
+  return core.ok(toAdminUser(user.data))
 }
 
-export function toAdminUser(user: User, roles: Role[]): AdminUser {
+export function toAdminUser(user: User, roles: string[] = user.roles?.map(role => role.code) ?? []): AdminUser {
   return {
     id: user.id,
     username: user.username,
@@ -136,7 +135,7 @@ export function toAdminUser(user: User, roles: Role[]): AdminUser {
     accountStatus: user.accountStatus,
     accountExpiresAt: user.accountExpiresAt?.toISOString() ?? null,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-    roles: roles.map(role => role.code).filter(isRoleCode),
+    roles: roles.filter(isRoleCode),
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   }
@@ -164,7 +163,7 @@ export async function createAdminUser(input: AdminCreateUser, context: ServConte
     return registered
   const userId = registered.data.user.id
   await recordAudit(context, 'create', 'users', userId, { role: input.role, accountStatus: input.accountStatus })
-  return getAdminUser(userId, context.locale)
+  return core.ok(toAdminUser(registered.data.user, [role.data.code]))
 }
 
 /** 安全通知发送后发生未知结果时保留账号，不自动重试或删除已发出的邀请。 */
@@ -186,17 +185,15 @@ export async function inviteAdminUser(input: AdminInviteUser, context: ServConte
   if (!created.success)
     return created
   await recordAudit(context, 'invite', 'users', created.data.user.id, { role: input.role })
-  return getAdminUser(created.data.user.id, context.locale)
+  return core.ok(toAdminUser(created.data.user, [role.data.code]))
 }
 
 export async function updateAdminUser(input: AdminUpdateUser, context: ServContext): Promise<HaiResult<AdminUser>> {
   if (input.id === context.session?.userId && ((input.role && input.role !== 'admin') || (input.accountStatus && input.accountStatus !== 'active') || input.accountType === 'temporary' || input.accountExpiresAt != null))
     return core.err(HaiCommonError.FORBIDDEN, serverM('selfProtection', { locale: context.locale }))
-  const existing = await iam.user.getUser(input.id)
+  const existing = await getAdminUser(input.id, context.locale)
   if (!existing.success)
     return existing
-  if (!existing.data)
-    return core.err(HaiCommonError.NOT_FOUND, serverM('notFound', { locale: context.locale }))
   const role = input.role
     ? await iam.authz.getRoleByCode(input.role)
     : undefined
@@ -224,7 +221,10 @@ export async function updateAdminUser(input: AdminUpdateUser, context: ServConte
     fields: Object.keys(profile),
     role: input.role,
   })
-  return getAdminUser(id, context.locale)
+  const roles = role?.data
+    ? [role.data.code]
+    : existing.data.roles
+  return core.ok(toAdminUser(updated.data, roles))
 }
 
 export async function getAdminRoles(): Promise<HaiResult<{ items: AdminRole[] }>> {
@@ -248,23 +248,41 @@ export async function getAdminRoles(): Promise<HaiResult<{ items: AdminRole[] }>
 
 export async function updateProfile(input: ProfileUpdate, context: ServContext): Promise<HaiResult<AdminUser>> {
   const token = context.accessToken ?? ''
-  const current = await iam.user.getCurrentUser(token)
-  if (!current.success)
-    return current
   if ((input.locale && !(SUPPORTED_LOCALES as readonly string[]).includes(input.locale)) || (input.theme && !SUPPORTED_THEMES.includes(input.theme)))
     return core.err(HaiCommonError.VALIDATION_ERROR, serverM('unsupportedPreference', { locale: context.locale }))
-  const metadata = { ...current.data.metadata }
-  if (input.locale)
-    metadata.locale = input.locale
-  if (input.theme)
-    metadata.theme = input.theme
-  const updated = await iam.user.updateCurrentUser(token, { displayName: input.displayName, email: input.email, metadata })
+  const updated = await iam.user.updateCurrentUser(token, {
+    displayName: input.displayName,
+    email: input.email,
+    metadata: input.locale || input.theme
+      ? { locale: input.locale, theme: input.theme }
+      : undefined,
+  })
   if (!updated.success)
     return updated
-  await recordAudit(context, 'update', 'profile', current.data.id, {
+  await recordAudit(context, 'update', 'profile', updated.data.id, {
     fields: Object.keys(input),
   })
-  return getAdminUser(current.data.id, context.locale)
+  return core.ok(toAdminUser(updated.data, context.session?.roles ?? []))
+}
+
+/** 只清理本应用为该账号生成的头像。外部地址、其他账号或非规范路径均不处理。 */
+export async function removeManagedAvatar(userId: string, avatarUrl?: string): Promise<void> {
+  if (!avatarUrl)
+    return
+  const prefix = `${core.config.getOrThrow<ServConfig>('serv').http.apiPrefix}/assets/`
+  if (!avatarUrl.startsWith(prefix))
+    return
+  const key = avatarUrl.slice(prefix.length)
+  if (!key.startsWith(`avatars/${userId}/`) || !/^avatars\/[\w-]+\/[\w-]+\.(?:png|jpg|webp)$/.test(key))
+    return
+
+  // 文件名每次独立生成，删除可安全重试。账号已提交，不因清理失败回滚业务结果。
+  const removed = await storage.file.delete(key)
+  if (!removed.success) {
+    const retry = await storage.file.delete(key)
+    if (!retry.success)
+      core.logger.warn('Failed to remove unbound avatar', { userId, errorCode: retry.error.code, traceId: retry.error.traceId })
+  }
 }
 
 /** 上传路径由服务端生成，禁止客户端写入任意 storage key。 */
@@ -285,7 +303,10 @@ export async function uploadAvatar(userId: string, input: AvatarUpload, context:
   const apiPrefix = core.config.getOrThrow<ServConfig>('serv').http.apiPrefix
   // 只保存生成资源路径，公开 Origin 由客户端已配置的 API 地址决定，禁止信任 Host。
   const avatarUrl = `${apiPrefix}/assets/${key}`
-  const updated = await iam.user.updateUser(userId, { avatarUrl })
+  // 本人上传在写完文件后复核当前会话。管理员代传已通过管理操作的权限检查。
+  const updated = await iam.user.replaceAvatar(userId, avatarUrl, context.session?.userId === userId
+    ? { accessToken: context.accessToken ?? '' }
+    : undefined)
   if (!updated.success) {
     // 提交结果不明时先回读引用，无法核实时保留新文件。
     const latest = await iam.user.getUser(userId)
@@ -299,13 +320,7 @@ export async function uploadAvatar(userId: string, input: AvatarUpload, context:
     }
     return updated
   }
-  // 更新成功后删除旧头像；只清理此用户且符合服务端生成规则的资源。
-  const oldKey = current.data.avatarUrl?.split('/assets/')[1]
-  if (oldKey && oldKey.startsWith(`avatars/${userId}/`) && /^avatars\/[\w-]+\/[\w-]+\.(?:png|jpg|webp)$/.test(oldKey)) {
-    const cleaned = await storage.file.delete(oldKey)
-    if (!cleaned.success)
-      core.logger.warn('Failed to clean up previous avatar', { error: cleaned.error.code })
-  }
+  await removeManagedAvatar(userId, updated.data.previousAvatarUrl)
   await recordAudit(context, 'update', 'avatars', userId)
   return core.ok({ avatarUrl })
 }

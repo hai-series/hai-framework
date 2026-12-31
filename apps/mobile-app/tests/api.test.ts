@@ -54,6 +54,7 @@ describe('mobile API bootstrap', () => {
     expect(mocks.clientInit).toHaveBeenCalledWith(expect.objectContaining({
       headers,
       auth: expect.objectContaining({
+        terminalType: native ? 'app' : 'web',
         storage: { kind: storage },
       }),
       transport: expect.objectContaining({ keyExchangePath: '/api/v1/_hai/key-exchange' }),

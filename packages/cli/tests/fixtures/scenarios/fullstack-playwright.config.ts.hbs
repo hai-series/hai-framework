@@ -21,6 +21,8 @@ const frontends = [
 
 export default defineConfig({
   testDir: './e2e',
+  // 只有本机托管的场景可向隔离数据库添加额外角色。
+  metadata: { localRoleFixture: true },
 {{#if fullstack.e2eFrontend}}
   ...(sessionClose ? { testMatch: '**/session-close.spec.ts' } : { testIgnore: '**/session-close.spec.ts' }),
 {{/if}}

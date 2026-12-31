@@ -64,6 +64,7 @@ describe('desktop api bootstrap', () => {
       clientName: 'hai-desktop-app',
       headers: { 'x-hai-token-transport': 'body' },
       auth: expect.objectContaining({
+        terminalType: 'desktop',
         storage: { kind: 'memory' },
       }),
     }))
@@ -94,6 +95,7 @@ describe('desktop api bootstrap', () => {
         keyExchangePath: '/api/v1/_hai/key-exchange',
       }),
       auth: expect.objectContaining({
+        terminalType: 'web',
         storage: { kind: 'cookie' },
       }),
     }))

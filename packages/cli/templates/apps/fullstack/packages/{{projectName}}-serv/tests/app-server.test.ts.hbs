@@ -312,6 +312,59 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
     }
   })
 
+  it('keeps both roles when editing a display name without choosing a role', async () => {
+    const roleIds = await Promise.all(['user', 'business_operator'].map(async (code) => {
+      const role = await iam.authz.getRoleByCode(code)
+      if (!role.success || !role.data)
+        throw new Error('Missing duty role')
+      return role.data.id
+    }))
+    const created = await iam.user.createUser({ username: 'multi-role-member', password: TEST_PASSWORD }, { roleIds })
+    if (!created.success)
+      throw new Error(created.error.message)
+    const id = created.data.user.id
+    try {
+      const result = await call<AdminUser>('/admin/users/update', { id, displayName: 'Edited' }, adminToken)
+      expect(result.success && result.data.roles.sort()).toEqual(['business_operator', 'user'])
+    }
+    finally {
+      expect((await iam.user.deleteUser(id)).success).toBe(true)
+    }
+  })
+
+  it('returns the committed profile and session roles without a second account lookup', async () => {
+    const read = vi.spyOn(iam.user, 'getUser').mockResolvedValue(core.err(HaiCommonError.API_ERROR))
+    try {
+      const result = await call<AdminUser>('/profile/update', { displayName: 'Saved once' }, userToken)
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          id: user.id,
+          displayName: 'Saved once',
+          roles: ['user'],
+        },
+      })
+      expect(read).not.toHaveBeenCalled()
+    }
+    finally {
+      read.mockRestore()
+    }
+  })
+
+  it('merges independent preference updates from concurrent clients', async () => {
+    const writes = await Promise.all([
+      call('/profile/update', { locale: 'en-US' }, userToken),
+      call('/profile/update', { theme: '{{fullstack.theme.defaultTheme}}' }, userToken),
+    ])
+    expect(writes.every(result => result.success)).toBe(true)
+    expect(await call('/auth/me', undefined, userToken, 'GET')).toMatchObject({
+      success: true,
+      data: {
+        metadata: { locale: 'en-US', theme: '{{fullstack.theme.defaultTheme}}' },
+      },
+    })
+  })
+
   it('updates personal preferences without invalidating the session', async () => {
     expect((await call('/profile/update', { displayName: 'Updated', locale: 'en-US', theme: '{{fullstack.theme.defaultTheme}}' }, userToken)).success).toBe(true)
     const current = await call<{ metadata: { locale: string, theme: string } }>('/auth/me', undefined, userToken, 'GET')
@@ -345,19 +398,25 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
       })
 
       const rebindToken = await signIn()
-      expect(await call<AdminUser>('/profile/update', { email: '' }, rebindToken)).toMatchObject({
+      const cleared = await call<AdminUser>('/profile/update', { email: '' }, rebindToken)
+      expect(cleared).toMatchObject({
         success: true,
-        data: { email: '' },
+        data: { username },
       })
+      if (cleared.success)
+        expect(cleared.data).not.toHaveProperty('email')
       expect(await call('/auth/me', undefined, rebindToken, 'GET')).toMatchObject({
         success: false,
         error: { httpStatus: 401 },
       })
       const clearedToken = await signIn()
-      expect(await call('/auth/me', undefined, clearedToken, 'GET')).toMatchObject({
+      const current = await call('/auth/me', undefined, clearedToken, 'GET')
+      expect(current).toMatchObject({
         success: true,
-        data: { email: '' },
+        data: { username },
       })
+      if (current.success)
+        expect(current.data).not.toHaveProperty('email')
     }
     finally {
       expect((await iam.user.deleteUser(created.data.user.id)).success).toBe(true)
@@ -405,15 +464,90 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
     }
   })
 
+  it('discards the uploaded file if the owner signs out before the avatar is bound', async () => {
+    const account = await iam.auth.registerAndLogin({ username: 'avatar-signout', password: TEST_PASSWORD })
+    if (!account.success)
+      throw new Error(account.error.message)
+    const { user: owner, tokens } = account.data
+    const put = storage.file.put
+    const upload = vi.spyOn(storage.file, 'put').mockImplementationOnce(async (...args) => {
+      const result = await put(...args)
+      expect(result.success).toBe(true)
+      expect((await iam.auth.logout(tokens.accessToken)).success).toBe(true)
+      return result
+    })
+    try {
+      const result = await call('/profile/avatar', { contentType: 'image/png', base64: PNG }, tokens.accessToken)
+      expect(upload).toHaveBeenCalledOnce()
+      expect(result.success).toBe(false)
+      const current = await iam.user.getUser(owner.id)
+      expect(current.success && current.data && !current.data.avatarUrl).toBe(true)
+      expect(await storage.file.exists(upload.mock.calls[0]![0])).toEqual({ success: true, data: false })
+    }
+    finally {
+      upload.mockRestore()
+      expect((await iam.user.deleteUser(owner.id)).success).toBe(true)
+    }
+  })
+
+  it('removes the superseded file when two uploads finish together', async () => {
+    const upload = () => call<{ avatarUrl: string }>('/profile/avatar', { contentType: 'image/png', base64: PNG }, userToken)
+    const initial = await upload()
+    if (!initial.success)
+      throw new Error(initial.error.message)
+    // 两次写文件都完成后才放行账号更新，保证上传请求在同一旧头像上交错。
+    let release!: () => void
+    const ready = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const put = storage.file.put
+    let completed = 0
+    const barrier = vi.spyOn(storage.file, 'put').mockImplementation(async (...args) => {
+      const result = await put(...args)
+      completed++
+      if (completed === 2)
+        release()
+      await ready
+      return result
+    })
+    try {
+      const writes = await Promise.all([
+        upload(),
+        upload(),
+      ])
+      const current = await iam.user.getUser(user.id)
+      if (!current.success || !current.data)
+        throw new Error('Expected the current user')
+      const urls = writes.map((result) => {
+        if (!result.success)
+          throw new Error(result.error.message)
+        return result.data.avatarUrl
+      })
+      expect(new Set(urls).size).toBe(2)
+      expect(urls).toContain(current.data.avatarUrl)
+      expect((await app.request(initial.data.avatarUrl)).status).toBe(404)
+      for (const url of urls) {
+        const expected = url === current.data.avatarUrl
+          ? 200
+          : 404
+        expect((await app.request(url)).status).toBe(expected)
+      }
+    }
+    finally {
+      release()
+      barrier.mockRestore()
+    }
+  })
+
   it.each(['rollback', 'committed', 'unavailable'])('checks avatar references after an uncertain update: %s', async (scenario) => {
-    const save = iam.user.updateUser
-    const update = vi.spyOn(iam.user, 'updateUser')
+    const save = iam.user.replaceAvatar
+    const update = vi.spyOn(iam.user, 'replaceAvatar')
     const read = vi.spyOn(iam.user, 'getUser')
     const remove = vi.spyOn(storage.file, 'delete')
     try {
-      update.mockImplementationOnce(async (id, patch) => {
+      update.mockImplementationOnce(async (id, avatarUrl) => {
         if (scenario === 'committed')
-          expect((await save(id, patch)).success).toBe(true)
+          expect((await save(id, avatarUrl)).success).toBe(true)
         if (scenario === 'unavailable')
           read.mockResolvedValueOnce(core.err(HaiCommonError.INTERNAL_ERROR))
         return core.err(HaiCommonError.INTERNAL_ERROR)
@@ -444,6 +578,12 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
     if (!uploaded.success)
       return
     expect(uploaded.data.avatarUrl).toMatch(/^\/api\/v1\/assets\/avatars\/[\w-]+\/[\w-]+\.png$/)
+    for (const key of ['avatar', 'avatarUrl']) {
+      const rejected = await call('/auth/me', { [key]: '' }, userToken, 'PUT')
+      expect(rejected.success).toBe(false)
+    }
+    const owner = await iam.user.getUser(user.id)
+    expect(owner.success && owner.data?.avatarUrl).toBe(uploaded.data.avatarUrl)
     const asset = await app.request(uploaded.data.avatarUrl)
     expect(asset.status).toBe(200)
     expect(asset.headers.get('content-type')).toBe('image/png')
@@ -727,7 +867,20 @@ describe('{{fullstack.servPackageName}} mini administration', () => {
       expect((await call('/auth/logout', {}, changedLogin.data.tokens.accessToken)).success).toBe(true)
       expect((await call('/auth/me', undefined, changedLogin.data.tokens.accessToken, 'GET')).success).toBe(false)
     }
-    expect((await call('/admin/users/delete', { id: user.id }, adminToken)).success).toBe(true)
+    const latest = await call<{ avatarUrl: string }>('/admin/users/avatar', { id: user.id, contentType: 'image/png', base64: PNG }, adminToken)
+    if (!latest.success)
+      throw new Error(latest.error.message)
+    expect((await app.request(latest.data.avatarUrl)).status).toBe(200)
+    // 用户删除已提交时，临时存储错误应能恢复，原地址不再提供文件。
+    const remove = vi.spyOn(storage.file, 'delete').mockResolvedValueOnce(core.err(HaiCommonError.INTERNAL_ERROR))
+    try {
+      expect((await call('/admin/users/delete', { id: user.id }, adminToken)).success).toBe(true)
+      expect(remove).toHaveBeenCalledTimes(2)
+    }
+    finally {
+      remove.mockRestore()
+    }
+    expect((await app.request(latest.data.avatarUrl)).status).toBe(404)
     const removed = await iam.user.getUser(user.id)
     expect(removed.success).toBe(true)
     if (removed.success)

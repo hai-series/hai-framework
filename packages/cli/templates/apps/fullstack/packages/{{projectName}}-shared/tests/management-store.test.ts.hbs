@@ -6,6 +6,9 @@ import { ManagementStore } from '../src/lib/stores/management-store.svelte.js'
 
 const api = vi.hoisted(() => ({
   initialize: vi.fn(),
+  profile: {
+    update: vi.fn(),
+  },
   app: {
     info: vi.fn(),
   },
@@ -85,6 +88,24 @@ function createStore() {
 }
 
 describe('management session and request ownership', () => {
+  it('saves only the changed profile fields, including deliberate clears', async () => {
+    const store = createStore()
+    const initial = { ...member, displayName: 'Original', email: 'before@example.com' }
+    store.user = initial
+    api.profile.update.mockResolvedValue({ success: true, data: initial })
+    api.iam.auth.currentUser.mockResolvedValue({ success: true, data: initial })
+    expect(await store.savePreferences({ email: 'new@example.com' })).toBe(true)
+    expect(await store.savePreferences({ displayName: 'New name' })).toBe(true)
+    expect(await store.savePreferences({ email: '' })).toBe(true)
+    expect(await store.savePreferences({ displayName: '' })).toBe(true)
+    expect(api.profile.update.mock.calls.map(([input]) => input)).toEqual([
+      { email: 'new@example.com' },
+      { displayName: 'New name' },
+      { email: '' },
+      { displayName: '' },
+    ])
+  })
+
   it('password validation explains missing current password and mismatched confirmation without a request', async () => {
     const store = createStore()
     store.user = member

@@ -57,6 +57,7 @@ export async function initApi(onSessionExpired?: () => void): Promise<void> {
         ? { 'x-hai-token-transport': 'body' }
         : {},
       auth: {
+        terminalType: native ? 'desktop' : 'web',
         storage: native
           ? apiClient.tokenStorage.memory()
           : apiClient.tokenStorage.httpOnlyCookie(),

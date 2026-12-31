@@ -13,6 +13,7 @@ import {
   isRoleCode,
   policyPermission,
   recordAudit,
+  removeManagedAvatar,
   toAdminUser,
   updateAdminUser,
   updateProfile,
@@ -50,15 +51,15 @@ export function createAdminProcedures() {
       ? saveBusinessSettings(input)
       : checked
   }).route('users.list').permission('app.users.manage').handle(async ({ input }) => {
-    const users = await iam.user.listUsers(input)
+    const users = await iam.user.listUsers({
+      ...input,
+      include: ['roles'],
+    })
     if (!users.success)
       return users
-    const roles = await iam.authz.getUserRolesForMany(users.data.items.map(user => user.id))
-    if (!roles.success)
-      return roles
     return core.ok({
       ...users.data,
-      items: users.data.items.map(user => toAdminUser(user, roles.data.get(user.id) ?? [])),
+      items: users.data.items.map(user => toAdminUser(user)),
     })
   }).route('users.resetPassword').permission('app.users.manage').handle(({ input, context }) => withAdminMutation(context, 'iam.users.resetPassword', async () => {
     const result = await iam.user.adminResetPassword(input.id, input.newPassword)
@@ -72,6 +73,7 @@ export function createAdminProcedures() {
     const result = await iam.user.deleteUser(input.id)
     if (!result.success)
       return result
+    await removeManagedAvatar(input.id, result.data.previousAvatarUrl)
     await recordAudit(context, 'delete', 'users', input.id)
     return core.ok({ deleted: true as const })
   })).route('users.avatar').permission('app.users.manage').handle(({ input, context }) => withAdminMutation(context, 'iam.users.avatar', () => uploadAvatar(input.id, input, context))).route('roles.list').permission('app.roles.manage').handle(() => getAdminRoles()).route('roles.update').permission('app.roles.manage').handle(({ input, context }) => withAdminMutation(context, 'iam.roles.update', async () => {

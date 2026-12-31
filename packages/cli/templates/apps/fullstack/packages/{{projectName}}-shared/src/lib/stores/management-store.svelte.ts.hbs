@@ -1,6 +1,6 @@
 import type { IamPublicConfig } from '@h-ai/api-contract'
 import type { HaiResult } from '@h-ai/core'
-import type { ChangePasswordFormData, UserProfileSubmitData } from '@h-ai/ui'
+import type { ChangePasswordFormData } from '@h-ai/ui'
 import type { AdminAuditLog, AdminCreateUser, AdminInviteUser, AdminPermissionPolicy, AdminRole, AdminUpdateUser, AdminUser, AuditBackupReceipt, AvatarUpload, ProfileUpdate } from '{{fullstack.contractPackageName}}'
 import type { AppInfo, ManagementApiOptions } from '../api/api-client.js'
 import type { HashRouter } from '../navigation/hash-router.svelte.js'
@@ -523,12 +523,7 @@ export class ManagementStore {
     return saved
   }
 
-  /** 提交资料表单；返回已确认的持久化结果供编辑器决定是否关闭。 */
-  async saveProfile(data: UserProfileSubmitData): Promise<boolean> {
-    return this.savePreferences({ displayName: data.displayName?.trim() ?? '', email: data.email?.trim() ?? '' })
-  }
-
-  /** 保存偏好并刷新当前用户；写入失败返回 false，不把失败当正常关闭。 */
+  /** 保存资料或偏好并刷新当前用户；写入失败返回 false，不把失败当正常关闭。 */
   async savePreferences(data: ProfileUpdate): Promise<boolean> {
     let saved = false
     await this.mutate(async () => {

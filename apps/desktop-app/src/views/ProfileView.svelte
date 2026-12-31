@@ -14,15 +14,12 @@
   let errors = $state<Record<string, string>>({})
 
   /** 保存用户资料；只有服务端确认成功才返回 true，失败保留编辑草稿。 */
-  async function handleSave(data: UserProfileSubmitData): Promise<boolean> {
+  async function handleSave(changes: UserProfileSubmitData): Promise<boolean> {
     const version = currentSessionVersion()
     saving = true
     errors = {}
     try {
-      const result = await desktopApiClient.iam.auth.updateCurrentUser({
-        username: data.username,
-        email: data.email,
-      })
+      const result = await desktopApiClient.iam.auth.updateCurrentUser(changes)
       if (version !== currentSessionVersion())
         return false
       if (result.success) {

@@ -11,7 +11,7 @@ hai Agent Framework 的桌面端示例 — **Tauri v2 + Svelte 5 + Vite**，通�
 - 宽屏下工作区随窗口扩展，列表在自身区域内滚动；手机端自动收拢，登录框和长篇正文保留阅读宽度。
 
 - 使用 Tauri 打包桌面应用，共用 typed API 与认证界面。
-- 支持运行时 API 地址、主题、个人设置和原生安装包验证。
+- 支持运行时 API 地址、主题、个人设置和原生安装包验证。Tauri 登录使用 `desktop` 会话限额，浏览器预览使用 `web`。
 - 原生应用的「关于」显示当前安装版本。发布方可为 Linux x64 AppImage 和 Windows x64 NSIS 正式包启用签名更新。
 
 ## 使用入门
@@ -34,6 +34,7 @@ hai Agent Framework 的桌面端示例 — **Tauri v2 + Svelte 5 + Vite**，通�
 这是一个**示例**应用，演示桌面端如何对接 hai api-service：
 
 - 注册 / 登录 / 当前会话恢复
+- 个人资料只提交改动过的用户名和邮箱。没有邮箱也能改名，清空已绑定的邮箱后需要重新登录。
 - Dashboard（`desktopApiClient.app.info` / `desktopApiClient.app.echo`）
 - 用户列表（`apiClient.iam.users.list`，需要 `user:list` 权限）
 - 个人信息维护

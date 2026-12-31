@@ -1,6 +1,6 @@
 <script lang='ts'>
   import type { ChangePasswordFormData } from '@h-ai/ui'
-  import type { AdminRoleCode, AdminUser } from '{{fullstack.contractPackageName}}'
+  import type { AdminRoleCode, AdminUpdateUser, AdminUser } from '{{fullstack.contractPackageName}}'
   import type { ManagementStore } from '../stores/management-store.svelte.js'
   import { Avatar, Badge, BareInput, Button, Card, ChangePasswordForm, CrudPage, FormField, FormLayout, Input, Modal, PasswordInput, Select, Tag, ui } from '@h-ai/ui'
   import { AdminRoleCodeSchema } from '{{fullstack.contractPackageName}}'
@@ -21,10 +21,13 @@
   let password = $state('')
   let invitation = $state(false)
   let phone = $state('')
-  let role = $state<AdminRoleCode>('user')
+  let role = $state<AdminRoleCode>()
   let accountType = $state<'permanent' | 'temporary'>('permanent')
   let accountStatus = $state<'active' | 'dormant' | 'closed'>('active')
   let expiresAt = $state('')
+  const initialExpiry = $derived(editing?.accountExpiresAt
+    ? store.localDateTime(editing.accountExpiresAt)
+    : '')
   const columns = $derived([
     {
       key: 'username',
@@ -93,47 +96,60 @@
     password = ''
     invitation = useInvitation
     phone = ''
-    role = user?.roles[0] ?? 'user'
+    // 多角色账号保留完整集合，只有明确选择新角色才提交替换。
+    role = user && user.roles.length !== 1
+      ? undefined
+      : user?.roles[0] ?? 'user'
     accountType = user?.accountType ?? 'permanent'
     accountStatus = user?.accountStatus ?? 'active'
-    expiresAt = user?.accountExpiresAt
-      ? store.localDateTime(user.accountExpiresAt)
-      : ''
+    expiresAt = initialExpiry
     store.error = ''
     editorOpen = true
   }
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
+    if (editing) {
+      // 用打开表单时的值判断改动，避免旧表单覆盖其他管理员已提交的字段。
+      const changes: AdminUpdateUser = { id: editing.id }
+      if (displayName.trim() !== (editing.displayName ?? '').trim())
+        changes.displayName = displayName.trim()
+      if (email.trim() !== (editing.email ?? '').trim())
+        changes.email = email.trim()
+      if (accountType !== editing.accountType)
+        changes.accountType = accountType
+      if (accountStatus !== editing.accountStatus)
+        changes.accountStatus = accountStatus
+      // 时间控件只显示到分钟，原样提交会丢失秒和毫秒。
+      if (expiresAt !== initialExpiry) {
+        changes.accountExpiresAt = expiresAt
+          ? new Date(expiresAt).toISOString()
+          : null
+      }
+      if (role && (editing.roles.length !== 1 || role !== editing.roles[0]))
+        changes.role = role
+      if (Object.keys(changes).length === 1 || await store.saveUser(changes))
+        editorOpen = false
+      return
+    }
+
     const fields = {
+      role: role ?? 'user',
+      username: username.trim(),
+      email: email.trim() || undefined,
       displayName: displayName.trim(),
-      role,
       accountType,
-      accountStatus,
       accountExpiresAt: expiresAt
         ? new Date(expiresAt).toISOString()
         : null,
     }
-    const saved = invitation && !editing
+    const saved = invitation
       ? await store.inviteUser({
-        username: username.trim(),
-        email: email.trim() || undefined,
-        phone: phone.trim() || undefined,
         ...fields,
+        phone: phone.trim() || undefined,
         accountStatus: 'active',
       })
-      : await store.saveUser(editing
-        ? {
-          id: editing.id,
-          email: email.trim(),
-          ...fields,
-        }
-        : {
-          username: username.trim(),
-          password,
-          email: email.trim() || undefined,
-          ...fields,
-        })
+      : await store.saveUser({ ...fields, password, accountStatus })
     if (saved) {
       editorOpen = false
       password = ''
@@ -350,7 +366,13 @@
         },
       ]} data-testid='account-state' /></FormField>
       <FormField label={m.account_expires()} required={accountType === 'temporary'}><Input type='datetime-local' bind:value={expiresAt} required={accountType === 'temporary'} data-testid='account-expires' /></FormField>
-      <FormField label={m.user_role()}><Select bind:value={role} options={roleOptions} disabled={editing?.id === store.user?.id} data-testid='user-role' /></FormField>
+      <FormField label={m.user_role()} hint={editing && editing.roles.length > 1
+        ? m.user_role_replace_hint({
+            roles: editing.roles.map(roleLabel).join(', '),
+          })
+        : undefined}>
+        <Select bind:value={role} options={roleOptions} placeholder={editing?.roles.map(roleLabel).join(', ')} disabled={editing?.id === store.user?.id} data-testid='user-role' />
+      </FormField>
       <div class='flex justify-end gap-2 border-t border-base-content/8 pt-4'>
         <Button variant='ghost' disabled={store.saving} onclick={() => { editorOpen = false }}>{m.cancel()}</Button>
         <Button type='submit' variant='primary' loading={store.saving} disabled={!editing && !invitation && password.length < (store.authConfig?.password.minLength ?? 8)} data-testid='user-save'>{m.save()}</Button>

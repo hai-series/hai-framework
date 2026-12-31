@@ -40,12 +40,9 @@
   }
 
   /** 保存用户资料；只有服务端确认成功才返回 true，失败保留编辑草稿。 */
-  async function handleSave(data: UserProfileSubmitData): Promise<boolean> {
+  async function handleSave(changes: UserProfileSubmitData): Promise<boolean> {
     errors = {}
-    const error = await updateProfile({
-      username: data.username,
-      email: data.email,
-    })
+    const error = await updateProfile(changes)
     if (error) {
       errors = {
         general: m.profile_update_failed({ message: error }),
@@ -54,6 +51,9 @@
     }
 
     ui.toast.success(m.profile_update_success())
+    // 邮箱实际变更时由现有会话回调处理失效，避免下一次编辑才发现需要重新登录。
+    if (changes.email !== undefined)
+      await refreshCurrentUser()
     return true
   }
 

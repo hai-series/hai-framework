@@ -41,7 +41,7 @@
           'user',
         ].includes(code)).map(roleLabel).join(', ')}</Badge>
       </div>
-      <UserProfile columns={2} user={store.user} editable alwaysEditable fields={['avatar', 'displayName', 'email']} avatarAccept='image/png,image/jpeg,image/webp' avatarHint={m.avatar_hint()} loading={store.saving} onsubmit={data => store.saveProfile(data)} onavatarchange={file => void store.uploadAvatar(file)} data-testid='profile-form' />
+      <UserProfile columns={2} user={store.user} editable alwaysEditable fields={['avatar', 'displayName', 'email']} avatarAccept='image/png,image/jpeg,image/webp' avatarHint={m.avatar_hint()} loading={store.saving} onsubmit={data => store.savePreferences(data)} onavatarchange={file => void store.uploadAvatar(file)} data-testid='profile-form' />
     </div>
     <div class='w-full min-w-0' hidden={store.settingsSection !== 'preferences'} data-guide='admin-preferences'>
       <p class='mb-5 text-sm text-base-content/80'>{m.preferences_description()}</p>

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir{{#if features.feedback}}, readFile{{/if}} } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
+import { DatabaseSync } from 'node:sqlite'
 import { apiContract } from '@h-ai/api-contract'
 import { expect, test } from '@playwright/test'
 import { configuredPassword } from '../scripts/test-server.js'
@@ -77,13 +78,15 @@ async function login(page: Page, username: string, password: string, keepGuide =
     await page.getByTestId('guide-later').click()
 }
 
-async function userEditor(page: Page, username: string) {
+async function userEditor(page: Page, username: string, expectedRole?: RegExp) {
   await page.getByTestId('users-page').getByRole('searchbox').fill(username)
   await page.getByTestId('users-page').getByRole('button', { name: /查询|Search/ }).click()
   const row = page.getByRole('row').filter({
     has: page.getByText(`@${username}`, { exact: true }),
   })
   await expect(row).toBeVisible()
+  if (expectedRole)
+    await expect(row).toContainText(expectedRole)
   await row.getByRole('button', { name: /编辑|Edit/, exact: true }).click()
   return row
 }
@@ -861,6 +864,74 @@ test('administrator manages every duty through one lifecycle and the shared pass
   await page.getByTestId('user-password').locator('input').fill(password)
   await page.getByTestId('user-save').click()
   await expect(page.getByTestId('user-editor')).not.toBeVisible()
+  if (testInfo.config.metadata.localRoleFixture) {
+    // 仅在本次隔离数据库内补充普通用户角色，模拟导入的多角色账号。
+    const dataRoot = process.env.HAI_E2E_DATA_ROOT
+    if (!dataRoot || !path.isAbsolute(dataRoot))
+      throw new Error('Expected an isolated database for the role fixture')
+    const database = new DatabaseSync(path.join(dataRoot, 'app.db'))
+    try {
+      const added = database.prepare(`INSERT INTO hai_iam_user_roles (user_id, role_id)
+        SELECT u.id, r.id FROM hai_iam_users u CROSS JOIN hai_iam_roles r WHERE u.username = ? AND r.code = ?`).run(username, 'user')
+      expect(added.changes).toBe(1)
+      // 模拟精确到毫秒的外部导入。只改显示名不应触发期限变更或撤销会话。
+      const deadline = Date.parse('2099-01-20T14:35:57.321Z')
+      const configured = database.prepare("UPDATE hai_iam_users SET account_type = 'temporary', account_expires_at = ? WHERE username = ?").run(deadline, username)
+      expect(configured.changes).toBe(1)
+      const policy = database.prepare('SELECT account_expires_at, credential_version FROM hai_iam_users WHERE username = ?')
+      const before = policy.get(username)
+      expect(before?.account_expires_at).toBe(deadline)
+      await userEditor(page, username, /普通用户|User|一般ユーザー/)
+      await expect(page.getByTestId('user-role').locator('input[role="combobox"]')).toHaveAttribute('placeholder', /.+, .+/)
+      await expect(page.getByTestId('user-editor')).toContainText(/替换全部现有角色|replaces all current roles|すべて置き換わります/)
+      await page.getByTestId('user-display-name').locator('input').fill('Updated account')
+      await page.getByTestId('user-save').click()
+      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      const saved = database.prepare(`SELECT r.code FROM hai_iam_user_roles ur JOIN hai_iam_roles r ON r.id = ur.role_id
+        JOIN hai_iam_users u ON u.id = ur.user_id WHERE u.username = ? ORDER BY r.code`).all(username)
+      expect(saved.map(row => row.code)).toEqual(['audit_admin', 'user'])
+      expect(policy.get(username)).toEqual(before)
+      await userEditor(page, username)
+      const expiry = page.getByTestId('account-expires').locator('input')
+      const next = '2099-02-20T12:25'
+      await expiry.fill(next)
+      const timestamp = await page.evaluate(value => new Date(value).getTime(), next)
+      await page.getByTestId('user-save').click()
+      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      expect(policy.get(username)?.account_expires_at).toBe(timestamp)
+      expect(policy.get(username)?.credential_version).not.toBe(before?.credential_version)
+
+      // 编辑器打开后另一位管理员停用账号并换绑邮箱，旧表单只改显示名。
+      await userEditor(page, username)
+      const otherEmail = `${username}@example.invalid`
+      const changed = database.prepare(`UPDATE hai_iam_users SET account_status = 'dormant', account_type = 'permanent',
+        account_expires_at = NULL, email = ? WHERE username = ?`).run(otherEmail, username)
+      expect(changed.changes).toBe(1)
+      await page.getByTestId('user-display-name').locator('input').fill('Renamed')
+      await page.getByTestId('user-save').click()
+      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      const profile = database.prepare('SELECT display_name, email, account_status, account_type, account_expires_at FROM hai_iam_users WHERE username = ?')
+      expect(profile.get(username)).toMatchObject({
+        display_name: 'Renamed',
+        email: otherEmail,
+        account_status: 'dormant',
+        account_type: 'permanent',
+        account_expires_at: null,
+      })
+      // 显式清空邮箱和重新激活仍生效，同时保留新近修改的显示名。
+      await userEditor(page, username)
+      database.prepare('UPDATE hai_iam_users SET display_name = ? WHERE username = ?').run('Changed elsewhere', username)
+      await page.getByTestId('user-email').locator('input').fill('')
+      await page.getByTestId('account-state').click()
+      await page.getByRole('option', { name: /^(激活|Active|有効)$/ }).click()
+      await page.getByTestId('user-save').click()
+      await expect(page.getByTestId('user-editor')).not.toBeVisible()
+      expect(profile.get(username)).toMatchObject({ display_name: 'Changed elsewhere', email: null, account_status: 'active' })
+    }
+    finally {
+      database.close()
+    }
+  }
   await userEditor(page, username)
   await page.getByTestId('user-role').click()
   await page.getByRole('option', { name: /配置管理员|Configuration administrator/ }).click()
@@ -982,7 +1053,15 @@ test('administrator and user complete account, avatar, preference, password and 
     await expect(userPage.getByTestId('nav-users')).toHaveCount(0)
     await expect(userPage.getByTestId('nav-roles')).toHaveCount(0)
     await expect(userPage.getByTestId('nav-audit')).toHaveCount(0)
-    await userPage.getByTestId('profile-form').locator('input[name="displayName"]').fill('Updated member')
+    // 本人保留旧表单，管理员同时改名。本次仅解绑邮箱，重新登录后应看到管理员的新值。
+    const profileName = userPage.getByTestId('profile-form').locator('input[name="displayName"]')
+    await expect(profileName).toHaveValue('Test member')
+    await page.getByTestId('nav-users').click()
+    await userEditor(page, username)
+    await page.getByTestId('user-display-name').locator('input').fill('Updated member')
+    await page.getByTestId('user-save').click()
+    await expect(page.getByTestId('user-editor')).not.toBeVisible()
+    await expect(profileName).toHaveValue('Test member')
     await userPage.getByTestId('profile-form').locator('input[name="email"]').fill('')
     await userPage.getByTestId('profile-form').getByRole('button', { name: /保存|Save/, exact: true }).click()
     const rebindRecovery = userPage.getByTestId('session-recovery-dialog')
@@ -991,6 +1070,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await rebindRecovery.locator('button[type="submit"]').click()
     await expect(rebindRecovery).not.toBeVisible()
     await expect(userPage.getByTestId('notice')).toBeVisible()
+    await expect(profileName).toHaveValue('Updated member')
     await userPage.getByTestId('profile-form').locator('input[type="file"]').setInputFiles({ name: 'personal.png', mimeType: 'image/png', buffer: avatar })
     await expect(userPage.getByTestId('notice')).toHaveText(/头像已更新|Avatar updated/)
     await userPage.getByTestId('nav-preferences').click()
@@ -1071,7 +1151,6 @@ test('administrator and user complete account, avatar, preference, password and 
     await login(userPage, username, newPassword)
     await expect(userPage.getByTestId('settings-page')).toBeVisible()
 
-    await page.getByTestId('nav-users').click()
     await userEditor(page, username)
     await page.getByTestId('account-state').click()
     await page.getByRole('option', { name: /^(休眠|Dormant|休止)$/ }).click()
@@ -1079,6 +1158,7 @@ test('administrator and user complete account, avatar, preference, password and 
     await expect(page.getByTestId('user-editor')).not.toBeVisible()
     await userPage.getByTestId('mobile-menu').click()
     await userPage.getByTestId('nav-profile').click()
+    await profileName.fill('Pending update')
     await userPage.getByTestId('profile-form').getByRole('button', { name: 'Save', exact: true }).click()
     const recovery = userPage.getByTestId('session-recovery-dialog')
     await expect(recovery).toBeVisible()

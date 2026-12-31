@@ -16,8 +16,9 @@
 - **偏好设置**：语言切换与主题切换放在“我的”tab，避免顶栏下拉在小屏中被遮挡。
 - **后端接入**：通过 `@h-ai/api-client.create(apiServiceContract)` 连接 `apps/api-service`。
 - **认证流程**：参考 `desktop-app`，支持登录、注册、自动拉取当前用户、退出登录。
+- 个人资料只提交修改过的用户名和邮箱。没有邮箱也能改名，清空已绑定的邮箱后需要重新登录。
 - **服务联调**：调用 `app.info` / `app.echo` 验证 contract、认证与 transport 加密链路。
-- **原生构建**：通过 Capacitor 同步 Android / iOS 工程，原生端 token 使用安全存储。
+- **原生构建**：通过 Capacitor 同步 Android / iOS 工程，原生端 token 使用安全存储。原生登录使用 `app` 会话限额，浏览器预览使用 `web`。
 
 ## 使用入门
 

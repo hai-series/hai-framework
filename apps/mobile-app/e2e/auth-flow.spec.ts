@@ -32,6 +32,57 @@ async function reloadAuthenticatedPage(page: Page, username: string) {
 }
 
 for (const platform of ['mobile', 'desktop'] as const) {
+  test(`${platform} 清空邮箱后重新登录，无邮箱账号可只改用户名`, async ({ page, baseURL }) => {
+    const root = platform === 'mobile'
+      ? `${baseURL}/auth`
+      : 'http://localhost:5176/#'
+    const profile = platform === 'mobile'
+      ? `${baseURL}/profile`
+      : `${root}/profile`
+    const username = `u${Date.now()}`
+    const email = `${username}@example.invalid`
+    const password = `Example-${Date.now()}-Aa`
+    await page.goto(`${root}/login`)
+    await page.getByRole('link', { name: /立即注册|Register now/i }).click()
+    const registration = page.locator('.register-form')
+    await registration.locator('#register-username').fill(username)
+    await registration.locator('input[name="email"]').fill(email)
+    await registration.locator('input[type="password"]').nth(0).fill(password)
+    await registration.locator('input[type="password"]').nth(1).fill(password)
+    await registration.locator('button[type="submit"]').click()
+    await expect(page).not.toHaveURL(/register/)
+
+    const editor = page.locator('.user-profile')
+    const address = editor.locator('input[name=email]')
+    const name = editor.locator('input[name=username]')
+    async function save() {
+      const [response] = await Promise.all([
+        page.waitForResponse(res => res.request().method() === 'PUT' && res.url().endsWith('/auth/me')),
+        editor.locator('button[type=submit]').click(),
+      ])
+      expect(response.ok()).toBe(true)
+    }
+    await page.goto(profile)
+    await expect(address).toHaveValue(email)
+    await address.fill('')
+    await save()
+    // 联系方式变更应自动结束原会话，不靠手动刷新或跳转触发登录。
+    await expect(page).toHaveURL(`${root}/login`)
+    const login = page.locator('.login-form')
+    await login.locator('#login-username').fill(username)
+    await login.locator('input[type=password]').fill(password)
+    await login.locator('button[type=submit]').click()
+    await expect(page).not.toHaveURL(/login/)
+    await page.goto(profile)
+    await expect(address).toHaveValue('')
+    const renamed = `${username}x`
+    await name.fill(renamed)
+    await save()
+    await page.reload()
+    await expect(name).toHaveValue(renamed)
+    await expect(address).toHaveValue('')
+  })
+
   test(`${platform} 注册、邮件验证码登录、密码重置与布局`, async ({ page, context, baseURL }) => {
     test.setTimeout(90_000)
     const url = platform === 'mobile'
