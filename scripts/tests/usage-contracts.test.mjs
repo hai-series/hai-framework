@@ -109,7 +109,7 @@ it('受管节点字段的约束和回复类型与示例一致', () => {
     const text = manual('function', 'ai', suffix)
     for (const entry of ['approvals', 'elicitations']) {
       const row = text.split('\n').find(line => line.startsWith(`| \`scoped.${entry}.respond(`))
-      expect(row).toContain('HaiResult<{ id: string, acceptedAt: number }>')
+      expect(row).toContain('HaiResult<{ id: string, acceptedAt: string }>')
     }
     expect(text).toContain('export async function decline(')
     expect(manual('function', 'runner', suffix)).toContain('export async function checkWorkerDrain(')

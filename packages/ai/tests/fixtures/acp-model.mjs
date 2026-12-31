@@ -20,7 +20,10 @@ createServer(async (request, response) => {
       expectedModel: input.model === 'fixture-model',
       authorized: request.headers.authorization === 'Bearer fixture-key',
       repoInstructions: body.includes('hai-repo-instructions-v2'),
-      repoSkill: body.includes('hai-repo-skill-v2'),
+      // Codex 的技能目录列出名称和文件路径，DeepSeek 还会注入技能描述。
+      repoSkill: request.url.includes('/responses')
+        ? body.includes('preview-check/SKILL.md')
+        : body.includes('hai-repo-skill-v2'),
     }))
     recordedPrompt = true
   }
