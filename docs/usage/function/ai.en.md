@@ -114,6 +114,8 @@ Prepare storage and host dependencies before initializing AI. Configuration and 
 
 Pure helpers under `ai.tools` and `ai.stream` can run directly. Local Node file parsing can run before initialization. Import the browser audio client from `@h-ai/ai/client`, and route chat and other HTTP calls through the app. [Browser HTTP operations](api-client.en.md#ai-requests)
 
+In browsers, `ai.resolveModelEntry`, `ai.resolveAudioModel` and `ai.resolveImageModel` use only the supplied configuration and arguments. Only the server falls back to environment variables.
+
 #### Interface list
 
 | API | Purpose | Parameters and defaults | Return value or failure | Call example |

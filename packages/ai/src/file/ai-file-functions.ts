@@ -23,8 +23,8 @@ import { Buffer } from 'node:buffer'
 import { Worker } from 'node:worker_threads'
 import { core } from '@h-ai/core'
 
-import { resolveModelEntry } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
+import { resolveModelEntry } from '../ai-model-env.js'
 import { HaiAIError } from '../ai-types.js'
 import { parseHtmlFile } from './ai-file-html.js'
 

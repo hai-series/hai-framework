@@ -6,7 +6,6 @@
  */
 
 import type { HaiError, HaiResult } from '@h-ai/core'
-import process from 'node:process'
 import { core } from '@h-ai/core'
 import { ChunkOptionsSchema, CleanOptionsSchema } from '@h-ai/datapipe'
 import { z } from 'zod'
@@ -288,7 +287,7 @@ export type LLMConfig = z.infer<typeof LLMConfigSchema>
 /**
  * 已解析的模型配置
  *
- * 由 `resolveModelEntry()` 返回，包含模型名称和完整的参数配置（已合并全局默认值和环境变量）。
+ * 由 `resolveModelEntry()` 返回，合并全局默认值。仅服务端入口使用环境变量回退。
  *
  * @example
  * ```ts
@@ -307,9 +306,9 @@ export interface ResolvedModelConfig {
   model: string
   /** API 协议（模型条目 > 全局配置 > `chat`） */
   protocol: ApiType
-  /** API Key（模型条目 > 全局配置 > 环境变量） */
+  /** API Key（模型条目 > 全局配置 > 服务端环境变量） */
   apiKey: string | undefined
-  /** API 基础 URL（模型条目 > 全局配置 > 环境变量 > 默认 OpenAI） */
+  /** API 基础 URL（模型条目 > 全局配置 > 服务端环境变量 > 默认 OpenAI） */
   baseUrl: string
   /** 最大 Token 数（模型条目 > 全局配置） */
   maxTokens: number
@@ -380,14 +379,29 @@ export function resolveModelEntry(
   explicit?: string,
   options?: ResolveRequiredModelEntryOptions,
 ): HaiResult<ResolvedModelConfig> {
+  return resolveModelEntryWithDefaults({}, llmConfig, scenario, explicit, options)
+}
+
+/**
+ * 按当前平台提供的默认值解析 LLM 配置。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * const result = resolveModelEntryWithDefaults({}, LLMConfigSchema.parse({}), 'chat')
+ * ```
+ */
+export function resolveModelEntryWithDefaults(
+  defaults: { apiKey?: string, baseUrl?: string },
+  ...[llmConfig, scenario, explicit, options]: Parameters<typeof resolveModelEntry>
+): HaiResult<ResolvedModelConfig> {
   const { entry, model } = selectLLMModel(llmConfig, scenario, explicit)
 
   const resolved: ResolvedModelConfig = {
     model,
     capabilities: entry?.capabilities,
     protocol: entry?.protocol ?? llmConfig.protocol ?? 'chat',
-    apiKey: entry?.apiKey ?? llmConfig.apiKey ?? (process.env.HAI_AI_LLM_APIKEY?.trim() || process.env.OPENAI_API_KEY),
-    baseUrl: entry?.baseUrl ?? llmConfig.baseUrl ?? (process.env.HAI_AI_LLM_BASEURL?.trim() || process.env.OPENAI_BASE_URL) ?? 'https://api.openai.com/v1',
+    apiKey: entry?.apiKey ?? llmConfig.apiKey ?? defaults.apiKey,
+    baseUrl: entry?.baseUrl ?? llmConfig.baseUrl ?? defaults.baseUrl ?? 'https://api.openai.com/v1',
     maxTokens: entry?.maxTokens ?? llmConfig.maxTokens ?? 4096,
     temperature: entry?.temperature === undefined
       ? llmConfig.temperature ?? 0.7
@@ -1266,7 +1280,7 @@ export const AudioOperationsSchema = z
 /**
  * 语音模型条目 Schema
  *
- * 定义单个语音模型：唯一 ID、所属平台、厂商模型名及凭据。凭据未提供时回退到对应平台的环境变量。
+ * 定义单个语音模型的唯一 ID、所属平台、厂商模型名及凭据。仅服务端在缺少凭据时回退到平台环境变量。
  *
  * @example
  * ```ts
@@ -1290,7 +1304,7 @@ export const AudioModelEntrySchema = z.object({
   model: z.string(),
   /** 模型允许执行的操作；解析模型时会在调用厂商前校验 */
   operations: AudioOperationsSchema,
-  /** API Key 覆盖（未提供时可按 Audio 配置继承 LLM 密钥，最后回退对应平台环境变量） */
+  /** 未提供时可按 Audio 配置继承 LLM 密钥。服务端还可回退到平台环境变量。 */
   apiKey: OptionalSecretSchema,
   /** HTTP / WebSocket 端点覆盖（`whisper` / `indextts` 无默认端点，必须显式配置） */
   baseUrl: z.string().optional(),
@@ -1368,8 +1382,8 @@ export type AudioConfig = z.infer<typeof AudioConfigSchema>
 /**
  * 已解析的语音模型配置
  *
- * 由 `resolveAudioModel()` 返回，凭据已按模型条目、显式 LLM 继承、平台环境变量的顺序解析，
- * 端点已应用平台默认值。
+ * `resolveAudioModel()` 优先使用模型条目的凭据，其次使用显式继承的 LLM 密钥。
+ * 只有服务端会继续查找平台环境变量。端点已应用平台默认值。
  *
  * @example
  * ```ts
@@ -1388,7 +1402,7 @@ export interface ResolvedAudioModel {
   provider: AudioProviderName
   /** 厂商模型名 */
   model: string
-  /** API Key（模型条目 > 显式启用的 LLM 密钥继承 > 平台环境变量） */
+  /** API Key（模型条目 > 显式启用的 LLM 密钥继承 > 服务端环境变量） */
   apiKey: string | undefined
   /** 端点（条目 > 平台默认） */
   baseUrl: string
@@ -1427,28 +1441,10 @@ function doubaoDefaultResourceId(operation: 'transcribe' | 'synthesize'): string
     : 'seed-tts-2.0'
 }
 
-/** 读取指定平台的 API Key 环境变量（凭据未在配置中提供时的回退） */
-function audioProviderEnvApiKey(provider: AudioProviderName): string | undefined {
-  switch (provider) {
-    case 'openai':
-      return (process.env.HAI_AI_AUDIO_OPENAI_APIKEY?.trim() || process.env.OPENAI_API_KEY)
-    case 'mimo':
-      return (process.env.HAI_AI_AUDIO_MIMO_APIKEY?.trim() || process.env.MIMO_API_KEY)
-    case 'qwen':
-      return (process.env.HAI_AI_AUDIO_QWEN_APIKEY?.trim() || process.env.DASHSCOPE_API_KEY)
-    case 'doubao':
-      return (process.env.HAI_AI_AUDIO_DOUBAO_APIKEY?.trim() || process.env.VOLC_API_KEY)
-    case 'whisper':
-      return process.env.HAI_AI_AUDIO_WHISPER_APIKEY
-    case 'indextts':
-      return process.env.HAI_AI_AUDIO_INDEXTTS_APIKEY
-  }
-}
-
 /**
  * 解析语音操作应使用的模型配置
  *
- * 解析优先级：请求显式 `model` > 场景默认（transcribe/synthesize）；凭据回退到平台环境变量。
+ * 请求显式 `model` 优先于场景默认值。仅服务端回退到平台环境变量。
  *
  * @param audioConfig - Audio 配置
  * @param operation - 操作类型（识别 / 合成），决定使用哪个默认模型
@@ -1472,6 +1468,21 @@ export function resolveAudioModel(
   operation: 'transcribe' | 'synthesize',
   explicit?: string,
   llmApiKey?: string,
+): HaiResult<ResolvedAudioModel> {
+  return resolveAudioModelWithDefaults({}, audioConfig, operation, explicit, llmApiKey)
+}
+
+/**
+ * 解析语音模型，显式继承的密钥优先于平台回退。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * const result = resolveAudioModelWithDefaults({}, AudioConfigSchema.parse({}), 'transcribe')
+ * ```
+ */
+export function resolveAudioModelWithDefaults(
+  defaults: { apiKey?: (provider: AudioProviderName) => string | undefined, appKey?: string, accessKey?: string },
+  ...[audioConfig, operation, explicit, llmApiKey]: Parameters<typeof resolveAudioModel>
 ): HaiResult<ResolvedAudioModel> {
   const targetId = explicit ?? (operation === 'transcribe'
     ? audioConfig.transcribeModel
@@ -1501,7 +1512,7 @@ export function resolveAudioModel(
 
   const apiKey = entry.apiKey
     ?? (audioConfig.inheritLlmApiKey ? llmApiKey : undefined)
-    ?? audioProviderEnvApiKey(entry.provider)
+    ?? defaults.apiKey?.(entry.provider)
 
   // 端点：模型条目优先，其次平台 canonical 默认；无 canonical 的自托管平台必须显式配置
   const baseUrl = entry.baseUrl ?? AUDIO_PROVIDER_DEFAULT_BASE_URL[entry.provider]
@@ -1517,8 +1528,8 @@ export function resolveAudioModel(
     model: entry.model,
     apiKey,
     baseUrl,
-    appKey: entry.appKey ?? process.env.VOLC_APP_KEY,
-    accessKey: entry.accessKey ?? process.env.VOLC_ACCESS_KEY,
+    appKey: entry.appKey ?? defaults.appKey,
+    accessKey: entry.accessKey ?? defaults.accessKey,
     resourceId: entry.resourceId ?? (entry.provider === 'doubao'
       ? doubaoDefaultResourceId(operation)
       : ''),
@@ -1630,7 +1641,7 @@ export const ImageModelEntrySchema = z.object({
   provider: ImageProviderSchema,
   /** 厂商模型名 */
   model: z.string(),
-  /** API Key 覆盖；未提供时回退厂商环境变量 */
+  /** API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。 */
   apiKey: OptionalSecretSchema,
   /** API 基础 URL 覆盖 */
   baseUrl: z.url().optional(),
@@ -1723,21 +1734,6 @@ const IMAGE_PROVIDER_DEFAULT_BASE_URL: Record<ImageProviderName, string> = {
   pollinations: 'https://gen.pollinations.ai',
 }
 
-function imageProviderEnvApiKey(provider: ImageProviderName): string | undefined {
-  switch (provider) {
-    case 'openai':
-      return (process.env.HAI_AI_IMAGE_OPENAI_APIKEY?.trim() || process.env.OPENAI_API_KEY)
-    case 'google':
-      return (process.env.HAI_AI_IMAGE_GOOGLE_APIKEY?.trim() || process.env.GEMINI_API_KEY)
-    case 'qwen':
-      return (process.env.HAI_AI_IMAGE_QWEN_APIKEY?.trim() || process.env.DASHSCOPE_API_KEY)
-    case 'seedream':
-      return (process.env.HAI_AI_IMAGE_SEEDREAM_APIKEY?.trim() || process.env.ARK_API_KEY) ?? process.env.VOLC_API_KEY
-    case 'pollinations':
-      return (process.env.HAI_AI_IMAGE_POLLINATIONS_APIKEY?.trim() || process.env.POLLINATIONS_API_KEY)
-  }
-}
-
 /**
  * 解析文生图模型配置
  *
@@ -1757,6 +1753,21 @@ function imageProviderEnvApiKey(provider: ImageProviderName): string | undefined
  * ```
  */
 export function resolveImageModel(imageConfig: ImageConfig, explicit?: string): HaiResult<ResolvedImageModel> {
+  return resolveImageModelWithDefaults(undefined, imageConfig, explicit)
+}
+
+/**
+ * 根据选中的文生图平台按需读取回退凭据。
+ * @internal
+ * @example 模块内部上下文
+ * ```ts
+ * const result = resolveImageModelWithDefaults(undefined, ImageConfigSchema.parse({}))
+ * ```
+ */
+export function resolveImageModelWithDefaults(
+  apiKeyFor: ((provider: ImageProviderName) => string | undefined) | undefined,
+  ...[imageConfig, explicit]: Parameters<typeof resolveImageModel>
+): HaiResult<ResolvedImageModel> {
   const target = explicit ?? imageConfig.generateModel
   if (!target) {
     return core.err(HaiAIError.IMAGE_MODEL_NOT_FOUND, aiM('ai_imageModelNotFound', {
@@ -1769,7 +1780,7 @@ export function resolveImageModel(imageConfig: ImageConfig, explicit?: string): 
       params: { model: target },
     }))
   }
-  const apiKey = entry.apiKey ?? imageProviderEnvApiKey(entry.provider)
+  const apiKey = entry.apiKey ?? apiKeyFor?.(entry.provider)
   if (!apiKey) {
     return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_imageMissingApiKey', {
       params: { provider: entry.provider },

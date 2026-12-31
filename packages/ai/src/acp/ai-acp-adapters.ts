@@ -3,7 +3,7 @@ import type { AIConfig, ApiType } from '../ai-config.js'
 import type { ACPAgentSchema } from './ai-acp-config.js'
 import type { ACPAgentAdapter } from './ai-acp-types.js'
 import process from 'node:process'
-import { resolveModelEntry } from '../ai-config.js'
+import { resolveModelEntry } from '../ai-model-env.js'
 import { ACPFailure } from './ai-acp-errors.js'
 
 // 中继保留官方模型名时，原生程序无法通过 URL 识别 DeepSeek Chat。

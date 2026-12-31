@@ -28,6 +28,8 @@ pnpm add @h-ai/ai
 
 PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。受管 ACP 的审批与表单事件 `deadline`、回执 `acceptedAt` 和授权 `expiresAt` 均为 UTC 字符串。
 
+浏览器中的 `ai.resolveModelEntry`、`ai.resolveAudioModel` 和 `ai.resolveImageModel` 只使用传入的配置和参数。只有服务端会在缺少配置时读取环境变量。
+
 原生数据库记忆提取可用 `latestOnly` 限制同一主体的旧任务写入。PostgreSQL 无向量文本排序下推，网络库批量更新访问量。PostgreSQL 后台向量巡检遇到其他节点正在领取时，下一轮再检查。A2A 数据库快照与增量事件在同一事务提交，旧内联执行可继续读取。
 
 [敏感表单](../../docs/usage/function/ai.md#acp-replies)使用 `elicitations.respond`，仅在原进程交付一次，回执不含输入。

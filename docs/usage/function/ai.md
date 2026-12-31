@@ -121,6 +121,8 @@ async function start() {
 
 `ai.tools`、`ai.stream` 是纯工具接口，可直接使用。Node 本地文件解析可在初始化前调用。浏览器客户端从 `@h-ai/ai/client` 导入。聊天等 HTTP 调用从应用挂载的接口进入。 [浏览器 HTTP 接入](api-client.md#ai-requests)
 
+浏览器中的 `ai.resolveModelEntry`、`ai.resolveAudioModel` 和 `ai.resolveImageModel` 只使用传入的配置和参数。只有服务端会在缺少配置时读取环境变量。
+
 #### 接口清单
 
 | API | 用途 | 参数与默认值 | 返回值或失败 | 调用示例 |

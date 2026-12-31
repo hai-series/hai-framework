@@ -20,8 +20,8 @@ import process from 'node:process'
 import { core } from '@h-ai/core'
 import OpenAI from 'openai'
 
-import { resolveModelEntry } from '../../ai-config.js'
 import { aiM } from '../../ai-i18n.js'
+import { resolveModelEntry } from '../../ai-model-env.js'
 import { HaiAIError } from '../../ai-types.js'
 import {
   responsesEventToChunk,

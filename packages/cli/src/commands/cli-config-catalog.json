@@ -1171,7 +1171,7 @@
     "name": "HAI_AI_AUDIO_MODELS_0_APIKEY",
     "module": "ai",
     "path": "ai.audio.models.0.apiKey",
-    "description": "API Key 覆盖（未提供时可按 Audio 配置继承 LLM 密钥，最后回退对应平台环境变量）",
+    "description": "未提供时可按 Audio 配置继承 LLM 密钥。服务端还可回退到平台环境变量。",
     "value": "",
     "constraint": "string,null"
   },
@@ -1459,7 +1459,7 @@
     "name": "HAI_AI_IMAGE_MODELS_0_APIKEY",
     "module": "ai",
     "path": "ai.image.models.0.apiKey",
-    "description": "API Key 覆盖；未提供时回退厂商环境变量",
+    "description": "API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。",
     "value": "",
     "constraint": "string,null"
   },

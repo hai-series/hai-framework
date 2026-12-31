@@ -28,6 +28,8 @@ See the [configuration reference](../../docs/usage/configuration/ai.en.md) for c
 
 Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL. Managed ACP uses UTC strings for approval and elicitation deadlines (`deadline`), receipt times (`acceptedAt`), and grant expiration times (`expiresAt`).
 
+In browsers, `ai.resolveModelEntry`, `ai.resolveAudioModel` and `ai.resolveImageModel` use only the supplied configuration and arguments. Only the server falls back to environment variables.
+
 Use `latestOnly` to fence older native database memory extractions per subject. PostgreSQL ranks text matches and network databases batch access counters. When a PostgreSQL worker is claiming a vector scan, other workers check again on the next poll. A2A commits snapshots and new events atomically and reads legacy inline journals.
 
 [Private forms](../../docs/usage/function/ai.en.md#acp-replies) use `elicitations.respond` for one-time delivery to the original process. Receipts omit the input.

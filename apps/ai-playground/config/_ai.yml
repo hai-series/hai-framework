@@ -113,7 +113,7 @@ image:
       # 取值：字符串
       model: ${HAI_AI_IMAGE_MODELS_0_MODEL:zimage}
       # 数组项通常用索引生成变量名；这里显式指定更稳定的厂商密钥名。
-      # 说明：API Key 覆盖；未提供时回退厂商环境变量
+      # 说明：API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。
       # 取值：字符串或空值
       apiKey: ${HAI_AI_IMAGE_POLLINATIONS_APIKEY:}
       # 说明：整次图片生成与下载超时（毫秒，1–2147483647，默认 120000）
@@ -123,20 +123,20 @@ image:
     # - id: openai-image # 说明：模型唯一标识（供请求选择）；取值：字符串
     #   provider: openai # 说明：所属文生图平台；取值：字符串；取值：openai | google | qwen | seedream | pollinations
     #   model: gpt-image-2 # 说明：厂商模型名；取值：字符串
-    #   apiKey: ${OPENAI_API_KEY:} # 说明：API Key 覆盖；未提供时回退厂商环境变量；取值：字符串或空值
+    #   apiKey: ${OPENAI_API_KEY:} # 说明：API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。；取值：字符串或空值
     # - id: google-image # 说明：模型唯一标识（供请求选择）；取值：字符串
     #   provider: google # 说明：所属文生图平台；取值：字符串；取值：openai | google | qwen | seedream | pollinations
     #   model: gemini-3.1-flash-image # 说明：厂商模型名；取值：字符串
-    #   apiKey: ${GEMINI_API_KEY:} # 说明：API Key 覆盖；未提供时回退厂商环境变量；取值：字符串或空值
+    #   apiKey: ${GEMINI_API_KEY:} # 说明：API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。；取值：字符串或空值
     # - id: qwen-image # 说明：模型唯一标识（供请求选择）；取值：字符串
     #   provider: qwen # 说明：所属文生图平台；取值：字符串；取值：openai | google | qwen | seedream | pollinations
     #   model: qwen-image-3.0-pro # 说明：厂商模型名；取值：字符串
-    #   apiKey: ${DASHSCOPE_API_KEY:} # 说明：API Key 覆盖；未提供时回退厂商环境变量；取值：字符串或空值
+    #   apiKey: ${DASHSCOPE_API_KEY:} # 说明：API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。；取值：字符串或空值
     #   workspaceId: ${DASHSCOPE_WORKSPACE_ID:} # 说明：阿里云百炼业务空间 ID（可选）；取值：字符串
     # - id: seedream-image # 说明：模型唯一标识（供请求选择）；取值：字符串
     #   provider: seedream # 说明：所属文生图平台；取值：字符串；取值：openai | google | qwen | seedream | pollinations
     #   model: doubao-seedream-5-0-lite # 说明：厂商模型名；取值：字符串
-    #   apiKey: ${ARK_API_KEY:} # 说明：API Key 覆盖；未提供时回退厂商环境变量；取值：字符串或空值
+    #   apiKey: ${ARK_API_KEY:} # 说明：API Key 覆盖。未提供时仅服务端可回退到厂商环境变量。；取值：字符串或空值
   # 说明：默认文生图模型 ID
   # 取值：字符串
   generateModel: ${HAI_AI_IMAGE_GENERATEMODEL:image}

@@ -28,6 +28,8 @@ pnpm add @h-ai/ai
 
 PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。管理対象 ACP の承認・入力要求イベントの期限 `deadline`、受理時刻 `acceptedAt`、権限の期限 `expiresAt` は UTC 文字列です。
 
+ブラウザーの `ai.resolveModelEntry`、`ai.resolveAudioModel`、`ai.resolveImageModel` は渡された設定と引数だけを使います。設定が足りない場合に環境変数を参照するのはサーバーだけです。
+
 DB 版のネイティブ記憶は `latestOnly` で同一主体の古い抽出を制限できます。PostgreSQL はテキストを順位付けし、ネットワーク DB は参照回数を一括更新します。PostgreSQL で他のノードがベクトルの点検を取得中の場合は、次回のポーリングで再確認します。A2A はスナップショットと追加イベントを同時に確定し、旧形式も読み取れます。
 
 [機密フォーム](../../docs/usage/function/ai.ja.md#acp-replies)は `elicitations.respond` で元のプロセスへ一度だけ送信し、入力値を受領記録に残しません。

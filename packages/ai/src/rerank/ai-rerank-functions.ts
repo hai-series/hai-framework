@@ -19,8 +19,8 @@ import type {
 import { core } from '@h-ai/core'
 import { z } from 'zod'
 
-import { resolveModelEntry } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
+import { resolveModelEntry } from '../ai-model-env.js'
 import { HaiAIError } from '../ai-types.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'rerank' })

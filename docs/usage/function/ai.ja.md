@@ -116,6 +116,8 @@ async function start() {
 
 `ai.tools` と `ai.stream` の純粋な操作は直接使えます。Node のローカルファイル解析も初期化前に使えます。ブラウザーの音声クライアントは `@h-ai/ai/client` からインポートし、会話などの HTTP 操作はアプリの入口を使います。 [ブラウザー用の HTTP 操作](api-client.ja.md#ai-requests)
 
+ブラウザーの `ai.resolveModelEntry`、`ai.resolveAudioModel`、`ai.resolveImageModel` は渡された設定と引数だけを使います。設定が足りない場合に環境変数を参照するのはサーバーだけです。
+
 #### インターフェース一覧
 
 | API | 用途 | 引数と既定値 | 戻り値・失敗 | 呼び出し例 |

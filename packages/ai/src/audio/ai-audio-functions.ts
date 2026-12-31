@@ -29,8 +29,9 @@ import type {
 
 import type { AudioProvider, AudioTranscriptionProvider, ProviderSynthesisRequest, ProviderTranscriptionStreamRequest } from './providers/ai-audio-provider.js'
 import { core } from '@h-ai/core'
-import { AudioConfigSchema, ensureAudioCredential, resolveAudioModel } from '../ai-config.js'
+import { AudioConfigSchema, ensureAudioCredential } from '../ai-config.js'
 import { aiM } from '../ai-i18n.js'
+import { resolveAudioModel } from '../ai-model-env.js'
 import { HaiAIError } from '../ai-types.js'
 import { readAudioInput } from './ai-audio-input.js'
 import { createDoubaoAudioProvider } from './providers/ai-audio-provider-doubao.js'

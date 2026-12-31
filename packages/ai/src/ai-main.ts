@@ -32,11 +32,12 @@ import { datapipe } from '@h-ai/datapipe'
 import { createA2ALazyProxy } from './a2a/ai-a2a-functions.js'
 import { AgentEvent, Message, Part, SendMessageRequest, Task, TaskArtifactUpdateEvent, TaskStatus, TaskStatusUpdateEvent } from './a2a/ai-a2a-types.js'
 
-import { AIConfigSchema, ensureAudioCredential, resolveAudioModel, resolveImageModel, resolveModelApi, resolveModelEntry } from './ai-config.js'
-
+import { AIConfigSchema, ensureAudioCredential, resolveModelApi } from './ai-config.js'
 import { createAISubsystems, prepareAIStoreSchema, selectAIStoreProvider } from './ai-functions.js'
 
 import { aiM } from './ai-i18n.js'
+
+import { resolveAudioModel, resolveImageModel, resolveModelEntry } from './ai-model-env.js'
 import { HaiAIError } from './ai-types.js'
 import { notInitializedOperations, notInitializedResult } from './ai-uninitialized.js'
 import { serializePlayableAudio } from './audio/ai-audio-serialization.js'
