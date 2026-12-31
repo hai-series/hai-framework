@@ -91,6 +91,32 @@ finally {
 
 ### 准备模型与存储：`ai`
 
+<a id="schema-setup"></a>
+
+#### 分开准备和校验关系表
+
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。
+
+在建表进程中先用所有者账号初始化 RelDB，再调用下例的 `provision()`。它可以重复运行，准备内置关系表、索引、写入协调记录、受管 ACP 与知识库目录，不需要模型或向量连接。完成后关闭 RelDB。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+async function provision() {
+  const prepared = await ai.prepareSchema()
+  if (!prepared.success)
+    throw new Error(prepared.error.message)
+}
+
+async function start() {
+  const ready = await ai.init({ llm: {} }, { schemaMode: 'validate' })
+  if (!ready.success)
+    throw new Error(ready.error.message)
+}
+```
+
+服务进程用运行账号连接同一 schema，初始化 RelDB、VecDB 和所需的 Runner 后调用 `start()`。PostgreSQL 运行账号只需目标 schema 的 `USAGE` 及相关表的 `SELECT, INSERT, UPDATE, DELETE`。校验模式不建表、补索引或回退内存。缺表、列不兼容、缺少协调行等情况返回失败，按错误中的对象名排查。默认 `auto` 可在开发库建表。两个入口均不会把旧毫秒列转换成 UTC。停机顺序为 AI、Runner、VecDB、RelDB。
+
 启动时依次准备存储和业务依赖，再创建 AI。配置和共享 Store 要求先通过校验，才会用新实例替换旧实例。关闭会等待已开始的初始化并合并并发关闭，关闭期间的新初始化返回 `INIT_IN_PROGRESS`。本机开发未初始化持久依赖时使用临时 Store。生产部署需要提供共享 Store。
 
 `ai.tools`、`ai.stream` 是纯工具接口，可直接使用。Node 本地文件解析可在初始化前调用。浏览器客户端从 `@h-ai/ai/client` 导入。聊天等 HTTP 调用从应用挂载的接口进入。 [浏览器 HTTP 接入](api-client.md#ai-requests)

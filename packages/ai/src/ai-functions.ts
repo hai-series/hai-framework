@@ -8,6 +8,7 @@ import type { ACPPlatformPolicy } from './acp/ai-acp-platform.js'
 import type { ACPAgentAdapter, ACPOperations } from './acp/ai-acp-types.js'
 
 import type { AIConfig } from './ai-config.js'
+import type { AIInitOptions } from './ai-types.js'
 import type { CompressOperations } from './compress/ai-compress-types.js'
 /**
  * @h-ai/ai — 子功能组装工厂
@@ -49,11 +50,13 @@ import type { SummaryOperations } from './summary/ai-summary-types.js'
 import type { TokenOperations } from './token/ai-token-types.js'
 import process from 'node:process'
 import { core } from '@h-ai/core'
+import { reldb } from '@h-ai/reldb'
 import { createA2AStores } from './a2a/ai-a2a-functions.js'
 import { resolveEnvironment } from './acp/ai-acp-adapters.js'
 
 import { createACPOperations } from './acp/ai-acp-functions.js'
 import {
+  AIConfigSchema,
   AudioConfigSchema,
   AudioModelEntrySchema,
   CompressConfigSchema,
@@ -153,34 +156,8 @@ export interface AISubsystems {
   image: ManagedImageOperations
 }
 
-/**
- * 组装所有 AI 子功能实例
- *
- * 根据 parsed config 和外部依赖创建所有子功能操作接口。
- * 与 main.ts 解耦——main 仅负责生命周期，本函数负责创建逻辑。
- *
- * @example
- * ```ts
- * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
- * async function assemble(config: AIConfig, dependencies: AISubsystemDeps) {
- *   // 生命周期与失败清理由 ai.init/close 管理，此工厂复用注入的真实依赖。
- *   const subsystems = await createAISubsystems(config, dependencies)
- *   const result = subsystems.context.createManager({ scope: { objectId: 'user-1', sessionId: 'session-1' } })
- *   if (!result.success) throw new Error(result.error.message)
- *   return subsystems
- * }
- * ```
- */
-export async function createAISubsystems(
-  config: AIConfig,
-  deps: AISubsystemDeps,
-): Promise<AISubsystems> {
-  const { storeProvider, datapipe: datapipeDep } = deps
-
-  // 记忆后端：Mem0 数据格式适配自管理存储，无需 hai 的 memoryStore / memoryVectorStore
-  const memoryParsed = MemoryConfigSchema.parse(config.memory ?? {})
-  const useMem0Oss = memoryParsed.provider === 'mem0'
-
+// 运行时按实际功能注册；迁移进程注册全部可选关系表，不初始化模型或向量连接。
+function createAIStores(storeProvider: AIStoreProvider, useMem0Oss: boolean, a2a: boolean) {
   // 通过 Provider 创建存储实例
   const chatRecordStore = storeProvider.createRelStore<ChatRecord>(
     'hai_ai_chat_records',
@@ -212,7 +189,7 @@ export async function createAISubsystems(
     'hai_ai_persona',
     { hasObjectId: true },
   )
-  const a2aStores = config.a2a
+  const a2aStores = a2a
     ? createA2AStores(storeProvider)
     : null
 
@@ -223,32 +200,122 @@ export async function createAISubsystems(
     ? storeProvider.createRelStore<MemoryVectorScanState>('hai_ai_memory_vector_scan', { serializeWrites: true })
     : undefined
 
+  const llmModelStore = storeProvider.createRelStore<ResourceRecord<z.output<typeof ModelEntrySchema>>>('hai_ai_llm_models')
+  const audioStore = storeProvider.createRelStore<
+    ResourceRecord<z.output<typeof AudioModelEntrySchema>>
+  >('hai_ai_audio_models')
+  const imageStore = storeProvider.createRelStore<
+    ResourceRecord<z.output<typeof ImageModelEntrySchema>>
+  >('hai_ai_image_models')
+  const mcpStore = storeProvider.createRelStore<
+    ResourceRecord<z.output<typeof MCPExternalServerSchema>>
+  >('hai_ai_mcp_servers')
+  return {
+    chatRecordStore,
+    sessionStore,
+    sourceStore,
+    memoryStore,
+    memoryVectorQueue,
+    contextStore,
+    personaStore,
+    a2aStores,
+    memoryNamespace,
+    memoryVectorScan,
+    llmModelStore,
+    audioStore,
+    imageStore,
+    mcpStore,
+  }
+}
+
+function supportsSchema() {
+  return reldb.isInitialized && (reldb.config?.type === 'postgresql' || reldb.config?.type === 'sqlite')
+}
+
+/**
+ * 迁移账号准备持久表，不发布 AI 运行实例。已存在的表只校验结构。
+ * @example 模块内部上下文
+ * ```ts
+ * async function migrate() { return prepareAIStoreSchema() }
+ * ```
+ */
+export async function prepareAIStoreSchema(): Promise<HaiResult<void>> {
+  if (!supportsSchema())
+    return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_storeSchemaUnavailable'))
+  const provider = createDbStoreProviderFromModules('prepare')
+  try {
+    createAIStores(provider, false, true)
+    // ACP 在组装时登记表，只有 registerManagedExecutors 才会启动执行器。
+    const acp = createACPOperations(provider, AIConfigSchema.parse({}))
+    await acp.close()
+    await provider.initialize()
+    return core.ok(undefined)
+  }
+  catch (cause) {
+    const failure = core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_initFailed', {
+      params: {
+        error: String(cause),
+      },
+    }), cause)
+    if (!failure.success)
+      core.logger.error('AI schema preparation failed', { code: failure.error.code, traceId: failure.error.traceId })
+    return failure
+  }
+  finally {
+    await provider.close?.()
+  }
+}
+
+/**
+ * 组装所有 AI 子功能实例
+ *
+ * 根据 parsed config 和外部依赖创建所有子功能操作接口。
+ * 与 main.ts 解耦——main 仅负责生命周期，本函数负责创建逻辑。
+ *
+ * @example
+ * ```ts
+ * // 模块内部上下文：示例复用当前声明所在模块的实际绑定。
+ * async function assemble(config: AIConfig, dependencies: AISubsystemDeps) {
+ *   // 生命周期与失败清理由 ai.init/close 管理，此工厂复用注入的真实依赖。
+ *   const subsystems = await createAISubsystems(config, dependencies)
+ *   const result = subsystems.context.createManager({ scope: { objectId: 'user-1', sessionId: 'session-1' } })
+ *   if (!result.success) throw new Error(result.error.message)
+ *   return subsystems
+ * }
+ * ```
+ */
+export async function createAISubsystems(
+  config: AIConfig,
+  deps: AISubsystemDeps,
+): Promise<AISubsystems> {
+  const { storeProvider, datapipe: datapipeDep } = deps
+
+  // 记忆后端：Mem0 数据格式适配自管理存储，无需 hai 的 memoryStore / memoryVectorStore
+  const memoryParsed = MemoryConfigSchema.parse(config.memory ?? {})
+  const useMem0Oss = memoryParsed.provider === 'mem0'
+
+  const { chatRecordStore, sessionStore, sourceStore, memoryStore, memoryVectorQueue, contextStore, personaStore, a2aStores, memoryNamespace, memoryVectorScan, llmModelStore, audioStore, imageStore, mcpStore }
+    = createAIStores(storeProvider, useMem0Oss, !!config.a2a)
+
   let registriesOpen = true
   const isOpen = () => registriesOpen
-  const llmModelStore = storeProvider.createRelStore<ResourceRecord<z.output<typeof ModelEntrySchema>>>('hai_ai_llm_models')
   const configuredModels = structuredClone(config.llm.models ?? [])
   const configuredModelIds = new Set(configuredModels.map(model => model.id))
   const llmModels = createResourceRegistry(llmModelStore, ModelEntrySchema, configuredModels, isOpen)
   const audioModels = createResourceRegistry(
-    storeProvider.createRelStore<
-      ResourceRecord<z.output<typeof AudioModelEntrySchema>>
-    >('hai_ai_audio_models'),
+    audioStore,
     AudioModelEntrySchema,
     config.audio?.models ?? [],
     isOpen,
   )
   const imageModels = createResourceRegistry(
-    storeProvider.createRelStore<
-      ResourceRecord<z.output<typeof ImageModelEntrySchema>>
-    >('hai_ai_image_models'),
+    imageStore,
     ImageModelEntrySchema,
     config.image?.models ?? [],
     isOpen,
   )
   const mcpServers = createResourceRegistry(
-    storeProvider.createRelStore<
-      ResourceRecord<z.output<typeof MCPExternalServerSchema>>
-    >('hai_ai_mcp_servers'),
+    mcpStore,
     MCPExternalServerSchema,
     config.mcp?.servers ?? [],
     isOpen,
@@ -582,7 +649,13 @@ export async function createAISubsystems(
  * }
  * ```
  */
-export function selectAIStoreProvider(provided: AIStoreProvider | undefined, logger: Logger): HaiResult<AIStoreProvider> {
+export function selectAIStoreProvider(provided: AIStoreProvider | undefined, logger: Logger, options?: AIInitOptions): HaiResult<AIStoreProvider> {
+  const { schemaMode } = options ?? {}
+  if ((schemaMode !== undefined && schemaMode !== 'auto' && schemaMode !== 'validate')
+    || (schemaMode === 'validate'
+      && (provided || !isDbStoreAvailable() || !supportsSchema()))) {
+    return core.err(HaiAIError.CONFIGURATION_ERROR, aiM('ai_storeSchemaUnavailable'))
+  }
   // 注入存储 Provider：外部 Provider > 已初始化的 DB Provider > 进程内临时 Provider。
   // 临时 Provider 让 LLM-only 场景零依赖启动；生产持久化仍应显式初始化 reldb + vecdb。
   let storeProvider: AIStoreProvider
@@ -590,7 +663,7 @@ export function selectAIStoreProvider(provided: AIStoreProvider | undefined, log
     storeProvider = provided
   }
   else if (isDbStoreAvailable()) {
-    storeProvider = createDbStoreProviderFromModules()
+    storeProvider = createDbStoreProviderFromModules(schemaMode)
   }
   else {
     storeProvider = createMemoryStoreProvider()

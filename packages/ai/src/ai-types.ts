@@ -226,6 +226,8 @@ export const HaiAIError = core.error.buildHaiErrorsDef('ai', AIErrorInfo)
  * ```
  */
 export interface AIInitOptions {
+  /** 内置 PostgreSQL/SQLite 存储的结构策略。validate 只检查已准备的库，缺少依赖也拒绝启动。 */
+  schemaMode?: 'auto' | 'validate'
   /** 由应用初始化和关闭的受管执行实例。 */
   runner?: RunnerFunctions
   /** 应用对受管 ACP 请求执行的可信授权。 */
@@ -308,6 +310,8 @@ export interface AIFunctions {
   serializePlayableAudio: typeof import('./audio/ai-audio-serialization.js').serializePlayableAudio
   /** createMcpServer 的公开工具入口；按原签名执行。 */
   createMcpServer: typeof import('./mcp/ai-mcp-server.js').createMcpServer
+  /** 迁移账号在 reldb 初始化后、ai.init 之前调用。核验已有表并创建缺失的对象。 */
+  prepareSchema: () => Promise<HaiResult<void>>
   /**
    * 初始化 AI 服务
    *

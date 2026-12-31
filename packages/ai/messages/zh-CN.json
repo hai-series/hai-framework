@@ -145,6 +145,8 @@
   "ai_a2aListMessagesFailed": "A2A 消息查询失败，请稍后重试",
   "ai_a2aMessageStoreFailed": "A2A 消息持久化失败，任务结果需要核对",
   "ai_contextMemoryTasksFailed": "{count} 个后台记忆提取任务失败，可能已部分执行；请核对实际状态，未自动重试",
+  "ai_storeSchemaMismatch": "AI 存储结构缺失或不兼容（{field}），请检查数据库版本并执行 ai.prepareSchema",
+  "ai_storeSchemaUnavailable": "该存储模式需要已初始化的 PostgreSQL 或 SQLite 和内置数据库存储",
   "ai_storeIndexMismatch": "AI 存储索引结构不匹配，请核对数据库结构后重试",
   "ai_storeTransactionRequired": "PostgreSQL AI Store 初始化需要事务管理器。",
   "ai_sharedBackendRequired": "生产AI必须使用共享状态Provider；请先初始化共享数据库和向量服务，或注入声明stateScope为shared的受信Provider。",

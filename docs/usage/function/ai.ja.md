@@ -86,6 +86,32 @@ finally {
 
 ### モデルと保存先の準備：`ai`
 
+<a id="schema-setup"></a>
+
+#### リレーショナル表の準備と検証を分ける
+
+PostgreSQL と SQLite の表は `ai.prepareSchema()` で準備します。実行時は `ai.init(config, { schemaMode: 'validate' })` で DDL を発行せずに検証します。
+
+準備用プロセスでは所有者のアカウントで RelDB を初期化し、下の `provision()` を呼びます。表、インデックス、書き込み調整行、管理対象 ACP、ナレッジ目録を繰り返し準備できます。モデルやベクトル接続は不要です。完了後に RelDB を閉じます。
+
+```ts
+import { ai } from '@h-ai/ai'
+
+async function provision() {
+  const prepared = await ai.prepareSchema()
+  if (!prepared.success)
+    throw new Error(prepared.error.message)
+}
+
+async function start() {
+  const ready = await ai.init({ llm: {} }, { schemaMode: 'validate' })
+  if (!ready.success)
+    throw new Error(ready.error.message)
+}
+```
+
+サービスでは実行用アカウントで同じスキーマを使い、RelDB、VecDB、必要な Runner を初期化してから `start()` を呼びます。PostgreSQL ではスキーマの `USAGE` と対象表の `SELECT, INSERT, UPDATE, DELETE` を付与します。検証では DDL の実行やメモリへの切り替えはありません。不足する表や調整行、互換性のない列をエラーで確認します。既定の `auto` は開発時に表を作成できます。旧ミリ秒列の自動変換はありません。終了時は AI、Runner、VecDB、RelDB の順に閉じます。
+
 ストレージとホストの依存先を準備してから AI を初期化します。設定と共有ストアの初期検証に通った後で動作中のインスタンスを置き換えます。終了は開始済みの初期化を待機し、並行する終了要求をまとめます。終了中の初期化要求は `INIT_IN_PROGRESS` になります。データベースを使わないローカル開発ではプロセス内のストアを使用します。本番デプロイには共有ストアが必要です。
 
 `ai.tools` と `ai.stream` の純粋な操作は直接使えます。Node のローカルファイル解析も初期化前に使えます。ブラウザーの音声クライアントは `@h-ai/ai/client` からインポートし、会話などの HTTP 操作はアプリの入口を使います。 [ブラウザー用の HTTP 操作](api-client.ja.md#ai-requests)

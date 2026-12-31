@@ -6,6 +6,8 @@
 
 <a id="ai知识会话记忆与向量配置"></a>
 
+PostgreSQL 和 SQLite 可用 `ai.prepareSchema()` 预建关系表。运行账号通过 `ai.init(config, { schemaMode: 'validate' })` 只校验结构。 [分开准备和校验关系表](../function/ai.md#schema-setup)
+
 <a id="configuration-entry"></a>
 
 ## 配置入口

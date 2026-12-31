@@ -4,6 +4,8 @@
 
 [Quick start](../function/ai.en.md#quick-start) · [API reference](../function/ai.en.md#api-reference) · [Data structures](../data/ai.en.md) · [Settings and owners](#configuration-fields)
 
+Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL. [Provision and validate relational tables separately](../function/ai.en.md#schema-setup)
+
 ## Configuration entry
 
 Put `_ai.yml` in the server’s `config/` directory. Load it through `core.init({ configDir: "./config", configSchemas: { ai: AIConfigSchema } })`, check startup, then pass `core.config.get("ai")` to `ai.init`. An app that builds its configuration in code can pass the same object directly to `ai.init(config)`.

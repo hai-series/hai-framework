@@ -18,6 +18,7 @@ import { reldb } from '@h-ai/reldb'
 import { HaiVecdbError, vecdb } from '@h-ai/vecdb'
 import { aiM } from '../../ai-i18n.js'
 import { createDbKnowledgeStore } from './ai-store-knowledge-db.js'
+import { ensureTable, schemaMismatch } from './ai-store-schema.js'
 
 const logger = core.logger.child({ module: 'ai', scope: 'store-provider-db' })
 
@@ -282,7 +283,7 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
   }
 
   /** 创建表及索引（幂等） */
-  async createTable(connection = this.connection): Promise<void> {
+  async createTable(connection = this.connection, mode: 'auto' | 'prepare' | 'validate' = 'auto'): Promise<void> {
     const t = this.table
     const db = this.dbType
     const execute = async (statement: string) => requireSqlSuccess(await connection.execute(statement))
@@ -312,14 +313,27 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     if (db === 'mysql' && this.memoryVectorKey)
       cols.push(this.mysqlMemoryVectorColumn(this.memoryVectorKey))
 
-    await execute(`CREATE TABLE IF NOT EXISTS ${t} (${cols.join(', ')})`)
-    await this.extractionGenerations?.createTable(connection)
+    const managed = t.startsWith('hai_ai_acp_managed_')
+    const inspect = db === 'postgresql' || (db === 'sqlite' && (mode !== 'auto' || managed))
+    if (inspect)
+      await ensureTable(connection, t, cols, db === 'postgresql', mode)
+    else
+      await execute(`CREATE TABLE IF NOT EXISTS ${t} (${cols.join(', ')})`)
+    await this.extractionGenerations?.createTable(connection, mode)
     if (this.gate) {
-      await execute(`CREATE TABLE IF NOT EXISTS ${this.gate} (id INTEGER PRIMARY KEY, marker INTEGER NOT NULL)`)
-      const conflict = db === 'mysql'
-        ? 'ON DUPLICATE KEY UPDATE id = id'
-        : 'ON CONFLICT(id) DO NOTHING'
-      await execute(`INSERT INTO ${this.gate} (id, marker) VALUES (1, 0) ${conflict}`)
+      if (inspect)
+        await ensureTable(connection, this.gate, ['id INTEGER PRIMARY KEY', 'marker INTEGER NOT NULL'], db === 'postgresql', mode)
+      else
+        await execute(`CREATE TABLE IF NOT EXISTS ${this.gate} (id INTEGER PRIMARY KEY, marker INTEGER NOT NULL)`)
+      const present = inspect && requireSqlSuccess(await connection.get(`SELECT 1 FROM ${this.gate} WHERE id=1 AND marker IN (0,1)`)).data
+      if (!present) {
+        if (mode === 'validate')
+          throw schemaMismatch(`${this.gate}.marker`)
+        const conflict = db === 'mysql'
+          ? 'ON DUPLICATE KEY UPDATE id = id'
+          : 'ON CONFLICT(id) DO NOTHING'
+        await execute(`INSERT INTO ${this.gate} (id, marker) VALUES (1, 0) ${conflict}`)
+      }
     }
 
     const indexes: Array<[suffix: string, columns: string, method?: 'GIN']> = []
@@ -344,23 +358,36 @@ class ReldbAIRelStore<T> implements MaintenanceStore<T> {
     // PostgreSQL 的 CREATE INDEX IF NOT EXISTS 即使跳过也会持有表的写入冲突锁。
     // 已存在的可用索引从目录确认，避免每个启动节点在已就绪的表上重复加锁。
     const existing = db === 'postgresql' && indexes.length > 0
-      ? requireSqlSuccess(await connection.query<{ name: string, valid: boolean }>(`
-          SELECT c.relname AS name, i.indisvalid AS valid FROM pg_catalog.pg_index AS i
-          JOIN pg_catalog.pg_class AS c ON c.oid = i.indexrelid
+      ? requireSqlSuccess(await connection.query<{ name: string, valid: boolean, method: string, keys: string }>(`
+          SELECT c.relname AS name, (i.indisvalid AND i.indisready AND NOT i.indisunique AND i.indpred IS NULL) AS valid,
+            am.amname AS method, pg_catalog.pg_get_indexdef(i.indexrelid) AS keys
+          FROM pg_catalog.pg_index AS i JOIN pg_catalog.pg_class AS c ON c.oid = i.indexrelid
+          JOIN pg_catalog.pg_am AS am ON am.oid = c.relam
           WHERE i.indrelid = pg_catalog.to_regclass(?)
         `, [t])).data
       : []
-    const existingIndexes = new Map(existing.map(row => [row.name, row.valid]))
+    const normalize = (value: string) => value.replace(/::text|[()\s"]/gu, '').replace('ELSENULLEND', 'END')
     for (const [suffix, columns, method] of indexes) {
       const name = `idx_${t}_${suffix}`
       if (db === 'mysql') {
         await this.createMysqlIndex(name, columns)
         continue
       }
-      if (existingIndexes.get(name) === false)
-        throw new Error(aiM('ai_storeIndexMismatch'))
-      if (existingIndexes.has(name))
+      const index = existing.find(row => row.name === name)
+      if (index) {
+        const keys = index.keys.slice(index.keys.indexOf(' ('))
+        if (!index.valid || index.method !== (method ?? 'btree').toLowerCase() || normalize(keys) !== normalize(columns))
+          throw schemaMismatch(name)
         continue
+      }
+      if (mode === 'validate') {
+        if (db === 'postgresql')
+          throw schemaMismatch(name)
+        const found = requireSqlSuccess(await connection.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE type=\'index\' AND tbl_name=? AND name=?', [t, name])).data
+        if (!found || normalize(found.sql.slice(found.sql.indexOf('('))) !== normalize(columns))
+          throw schemaMismatch(name)
+        continue
+      }
       const ifMissing = db === 'sqlite'
         ? 'IF NOT EXISTS '
         : ''
@@ -970,6 +997,7 @@ class VecdbAIVectorStore implements AIVectorStore {
  * ```
  */
 export interface DbStoreProviderDeps {
+  schemaMode?: 'auto' | 'prepare' | 'validate'
   sql: DmlOperations
   /** PostgreSQL 必须提供同一数据库的事务管理器。 */
   tx?: TxManager
@@ -1002,23 +1030,31 @@ export interface DbStoreProviderDeps {
 export function createDbStoreProvider(deps: DbStoreProviderDeps): AIStoreProvider {
   const { sql, tx, jsonOps, vecdb: vecdbDep } = deps
   const dbType = deps.dbType ?? 'sqlite'
+  const mode = deps.schemaMode ?? 'auto'
+  const documents = new ReldbAIRelStore<KnowledgeDocumentManifest>(sql, 'hai_ai_knowledge_documents', jsonOps, dbType, { hasObjectId: true, hasSessionId: true })
+  const collections = new ReldbAIRelStore<KnowledgeCollectionManifest>(sql, 'hai_ai_knowledge_collections', jsonOps, dbType)
 
   /** 同一张表的 Store 按登记顺序补齐各自的索引。 */
   const relStores = new Map<string, ReldbAIRelStore<unknown>[]>()
 
   async function prepareTables(groups: Iterable<Array<Pick<ReldbAIRelStore<unknown>, 'createTable'>>>): Promise<void> {
-    if (dbType === 'postgresql') {
+    if (dbType === 'postgresql' || mode !== 'auto') {
       if (!tx)
         throw new TypeError(aiM('ai_storeTransactionRequired'))
-      requireSqlSuccess(await tx.wrap(async (connection) => {
-        // 等待前一节点提交后，每条语句重新取得快照。事务结束自动释放锁。
-        requireSqlSuccess(await connection.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'))
-        requireSqlSuccess(await connection.execute('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(?, 0))', [POSTGRES_SCHEMA_LOCK]))
+      const prepared = await tx.wrap(async (connection) => {
+        // 同一事务持有结构锁，校验路径不发出 DDL 或补写协调行。
+        if (dbType === 'postgresql') {
+          requireSqlSuccess(await connection.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED'))
+          requireSqlSuccess(await connection.execute('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(?, 0))', [POSTGRES_SCHEMA_LOCK]))
+        }
         for (const stores of groups) {
           for (const store of stores)
-            await store.createTable(connection)
+            await store.createTable(connection, mode)
         }
-      }))
+      })
+      if (!prepared.success && prepared.error.cause instanceof Error)
+        throw prepared.error.cause
+      requireSqlSuccess(prepared)
       return
     }
 
@@ -1063,21 +1099,26 @@ export function createDbStoreProvider(deps: DbStoreProviderDeps): AIStoreProvide
     },
 
     createKnowledgeStore(): KnowledgeStore {
-      const documents = new ReldbAIRelStore<KnowledgeDocumentManifest>(sql, 'hai_ai_knowledge_documents', jsonOps, dbType, { hasObjectId: true, hasSessionId: true })
-      const collections = new ReldbAIRelStore<KnowledgeCollectionManifest>(sql, 'hai_ai_knowledge_collections', jsonOps, dbType)
       return createDbKnowledgeStore({
         documents,
         collections,
         vecdb: vecdbDep,
-        prepare: () => prepareTables([
-          [documents, collections],
-        ]),
+        prepare: () => mode === 'auto'
+          ? prepareTables([
+              [documents, collections],
+            ])
+          : Promise.resolve(),
       })
     },
 
     async initialize(): Promise<void> {
       if (relStores.size > 0) {
-        await prepareTables(relStores.values())
+        const groups: Array<Array<Pick<ReldbAIRelStore<unknown>, 'createTable'>>> = [
+          ...relStores.values(),
+        ]
+        if (mode !== 'auto')
+          groups.push([documents, collections])
+        await prepareTables(groups)
         logger.debug('DB store provider initialized', { tableCount: relStores.size })
       }
     },
@@ -1142,8 +1183,9 @@ export function getUnavailableDbDeps(): string[] {
  * await provider.close?.()
  * ```
  */
-export function createDbStoreProviderFromModules(): AIStoreProvider {
+export function createDbStoreProviderFromModules(schemaMode?: DbStoreProviderDeps['schemaMode']): AIStoreProvider {
   return createDbStoreProvider({
+    schemaMode,
     sql: reldb.sql,
     tx: reldb.tx,
     jsonOps: reldb.json,

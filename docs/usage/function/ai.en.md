@@ -84,6 +84,32 @@ Run server examples after `await ai.init` succeeds. Shorthand return types show 
 
 ### Prepare models and stores: `ai`
 
+<a id="schema-setup"></a>
+
+#### Provision and validate relational tables separately
+
+Use `ai.prepareSchema()` to provision PostgreSQL or SQLite tables. `ai.init(config, { schemaMode: 'validate' })` checks the schema without DDL.
+
+In the provisioning process initialize RelDB with the owner account, then call `provision()`. It can run repeatedly to prepare relational tables, indexes, write coordination records, managed ACP and the knowledge catalog. No model or vector connection is required. Close RelDB when done.
+
+```ts
+import { ai } from '@h-ai/ai'
+
+async function provision() {
+  const prepared = await ai.prepareSchema()
+  if (!prepared.success)
+    throw new Error(prepared.error.message)
+}
+
+async function start() {
+  const ready = await ai.init({ llm: {} }, { schemaMode: 'validate' })
+  if (!ready.success)
+    throw new Error(ready.error.message)
+}
+```
+
+For the service use the same schema with the runtime role. Initialize RelDB, VecDB and any required Runner before `start()`. Grant PostgreSQL schema `USAGE` and table `SELECT, INSERT, UPDATE, DELETE`. Validation performs no DDL or memory fallback. Failures name the missing object, incompatible column or missing coordination row. The default `auto` can create objects during development. Neither entry converts legacy millisecond columns to UTC. Close AI, Runner, VecDB and RelDB in that order.
+
 Prepare storage and host dependencies before initializing AI. Configuration and shared-store preflight pass before AI replaces the active instance. Close joins an initialization already in progress and coalesces concurrent closes. A new initialization during shutdown returns `INIT_IN_PROGRESS`. Local development without persistence uses an in-process store. Production deployments need a shared store.
 
 Pure helpers under `ai.tools` and `ai.stream` can run directly. Local Node file parsing can run before initialization. Import the browser audio client from `@h-ai/ai/client`, and route chat and other HTTP calls through the app. [Browser HTTP operations](api-client.en.md#ai-requests)

@@ -34,7 +34,7 @@ import { AgentEvent, Message, Part, SendMessageRequest, Task, TaskArtifactUpdate
 
 import { AIConfigSchema, ensureAudioCredential, resolveAudioModel, resolveImageModel, resolveModelApi, resolveModelEntry } from './ai-config.js'
 
-import { createAISubsystems, selectAIStoreProvider } from './ai-functions.js'
+import { createAISubsystems, prepareAIStoreSchema, selectAIStoreProvider } from './ai-functions.js'
 
 import { aiM } from './ai-i18n.js'
 import { HaiAIError } from './ai-types.js'
@@ -224,6 +224,20 @@ export const ai: AIFunctions = {
   resolveModelApi,
   resolveModelEntry,
   serializePlayableAudio,
+  async prepareSchema() {
+    if (initInProgress || closingPromise || currentConfig || currentStoreProvider)
+      return core.err(HaiAIError.INIT_IN_PROGRESS, aiM('ai_initInProgress'))
+    initInProgress = true
+    const ready = prepareAIStoreSchema()
+    initCompletion = ready.then(() => {})
+    try {
+      return await ready
+    }
+    finally {
+      initInProgress = false
+      initCompletion = null
+    }
+  },
   async init(config?: AIConfigInput, options?: AIInitOptions): Promise<HaiResult<void>> {
     // 并发初始化防护：避免多次 init 同时执行导致资源泄漏
     if (initInProgress || closingPromise) {
@@ -253,7 +267,7 @@ export const ai: AIFunctions = {
       }
       const parsed = parseResult.data
 
-      const selectedStore = selectAIStoreProvider(options?.storeProvider, logger)
+      const selectedStore = selectAIStoreProvider(options?.storeProvider, logger, options)
       if (!selectedStore.success)
         return selectedStore
       if (currentConfig || currentStoreProvider) {
