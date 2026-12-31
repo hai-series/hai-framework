@@ -32,7 +32,23 @@ Compare Horizontal and Vertical. Move with Left/Right across a row or Up/Down th
 | [Row details](https://framework.hai-infra.com/ui/en/data-table/) | Expand a member and finish one task | Only that member’s progress changes |
 | [Dashboard](https://framework.hai-infra.com/ui/en/dashboard-grid/) | Narrow the metric area | Cards reflow with each label beside its value |
 
+**Compare two card layouts.** [Member CRUD](workflows.en.md#members) generates cards from fields. The Quick filters and cards preview below also uses `tableCell` for a status badge. The Directory example in this section uses `card` to place the name, status and actions on one line. Check that clicking the name and the details button opens the same person. See [field mapping and custom cards](../function/ui.en.md#responsive-records).
+
 ![Member status and actions remain available on cards](../images/ui-crud-responsive.en.png)
+
+<a id="cards"></a>
+
+## Show 5 of 14 fields on a card
+
+Use the name, email, department, position and status to identify a member. Open details or switch to the table for the employee ID, project and last sign-in. Set `cardFields` to control the selection and order on cards.
+
+| Scenario and demo | Try it | Check |
+| --- | --- | --- |
+| [Choose card fields](https://framework.hai-infra.com/ui/en/crud-page/) | Switch to cards. Turn “Show all card fields” on and off. View Mina’s details and return to the table. | The card switches between 5 and 14 fields. Employee ID HA-0138 remains in the details and table when the card shows 5 fields. |
+
+**Choosing fields.** Start with the name, then contact information and facts that guide the next action. Usually 4–6 fields suffice. In the counterexample, setting `inList: false` also removes the ID column from the table. See the [directory](#work) to change the entire layout.
+
+![Member cards show five fields and keep all 14 in the table and details](../images/ui-crud-card-fields.en.png)
 
 <a id="entry"></a>
 

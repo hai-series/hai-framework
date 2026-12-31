@@ -257,7 +257,10 @@ export async function searchIndex(base: string, locale: DocLocale = 'zh-CN'): Pr
       ...collect(node.children ?? []),
     ])
   }
-  const nodes = new Map<string, string>(collect(navigation.sections).map(node => [
+  const nodes = new Map<string, string>(collect([
+    ...navigation.sections,
+    ...navigation.design,
+  ]).map(node => [
     docSlug(node.path, 'zh-CN'),
     docTitle(node, locale),
   ]))

@@ -1017,6 +1017,10 @@ export function scenarios(name: string, fields: UiField[], original: Values): Sc
                   ],
                 },
               }),
+              preset(m.ui_crud_card_fields(), {
+                responsiveCards: true,
+                cardFields: ['name', 'email', 'status'],
+              }, undefined, 'timestamps'),
               preset(m.ui_crud_modal(), {
                 form: {
                   variant: 'modal',

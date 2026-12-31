@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('设计规范直接试用数量校验，比较反例，复制当前源码并重置', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/docs/design/#examples')
+  await page.goto('/design/#examples')
   const group = page.locator('[data-design-lab="examples"]')
   await group.getByRole('button', { name: '字段错误', exact: true }).click()
   const example = group.locator('[data-design-live]')
@@ -51,7 +51,7 @@ test('设计规范直接试用数量校验，比较反例，复制当前源码�
 
 test('通过小节切换真实组件，筛选回到第一页，切换模式保留搜索条件', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 980 })
-  await page.goto('/docs/design/interactions/#query')
+  await page.goto('/design/interactions/#query')
   const group = page.locator('[data-design-lab="query"]')
   await group.getByRole('button', { name: '快捷筛选', exact: true }).click()
   const example = group.locator('[data-design-live]')
@@ -81,7 +81,7 @@ test('模拟提交和上传重试只有预期次数，局部主题不修改文�
     if (request.method() !== 'GET' && request.method() !== 'HEAD')
       writes.push(request.url())
   })
-  await page.goto('/docs/design/interactions/#editing')
+  await page.goto('/design/interactions/#editing')
   const editing = page.locator('[data-design-lab="editing"]')
   await editing.getByRole('button', { name: '重复提交' }).click()
   const form = editing.locator('[data-design-live]')
@@ -125,7 +125,7 @@ test('模拟提交和上传重试只有预期次数，局部主题不修改文�
 
 test('设计规范切换正反对比时保留宽屏导航、操作结果和章节地址', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 980 })
-  await page.goto('/docs/design/layouts/#navigation')
+  await page.goto('/design/layouts/#navigation')
   const group = page.locator('[data-design-lab="navigation"]')
   await group.getByRole('button', { name: /3 项/ }).click()
   const example = group.locator('[data-design-live]')
@@ -146,7 +146,7 @@ test('手机切换多语言示例，选择器、分组搜索、对照和源码�
     ['en/', 'Orders'],
     ['ja/', '受注'],
   ] as const) {
-    await page.goto(`/docs/${lang}design/layouts/#navigation`)
+    await page.goto(`/design/${lang}layouts/#navigation`)
     const group = page.locator('[data-design-lab="navigation"]')
     await group.locator(':scope > select').selectOption({ index: 3 })
     const example = group.locator('[data-design-live]')
@@ -174,7 +174,7 @@ test('手机切换多语言示例，选择器、分组搜索、对照和源码�
 
 test('设计规范表头排序保留草稿，窄屏抽屉校验后定位错误并可改正', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 980 })
-  await page.goto('/docs/design/interactions/#query')
+  await page.goto('/design/interactions/#query')
   const query = page.locator('[data-design-lab="query"]')
   await query.getByRole('button', { name: '排序前留草稿' }).click()
   const preview = query.locator('[data-design-live]')
@@ -211,7 +211,7 @@ test('设计规范表头排序保留草稿，窄屏抽屉校验后定位错误�
 
 test('设计规范反例重现筛选空页，焦点模拟不会把读者困在弹窗中', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 980 })
-  await page.goto('/docs/design/interactions/#query')
+  await page.goto('/design/interactions/#query')
   const group = page.locator('[data-design-lab="query"]')
   await group.getByRole('button', { name: '快捷筛选' }).click()
   await group.getByRole('button', { name: '正反对比' }).click()
@@ -239,4 +239,295 @@ test('设计规范反例重现筛选空页，焦点模拟不会把读者困在�
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
+})
+
+test('设计规范独立导航与搜索，三语旧书签保留查询和锚点', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/docs/')
+  const nav = page.locator('.main-nav')
+  const sidebar = page.locator('.documentation-sidebar')
+  await expect(sidebar.getByText('设计规范')).toHaveCount(0)
+  await nav.getByRole('link', { name: '设计规范' }).click()
+  await expect(page).toHaveURL('/design/')
+  await expect(nav.locator('[aria-current="page"]')).toHaveText('设计规范')
+  await expect(sidebar.getByRole('link')).toHaveCount(4)
+  await expect(page.locator('#generation')).toBeAttached()
+  await page.screenshot({
+    path: testInfo.outputPath('design.png'),
+  })
+  await sidebar.getByRole('link', { name: '完整流程示例' }).click()
+  await expect(page).toHaveURL('/design/workflows/')
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveText('完整流程示例')
+  await page.locator('.document-outline').getByRole('link', { name: /CRUD/ }).click()
+  await expect(page).toHaveURL('/design/workflows/#members')
+  await page.getByRole('button', { name: /语言|language|言語/i }).click()
+  await page.getByRole('button', { name: /English/ }).click()
+  await expect(page).toHaveURL('/design/en/workflows/#members')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+  await nav.getByRole('link', { name: 'Design guidelines' }).click()
+  await expect(page).toHaveURL('/design/en/')
+  await page.locator('.search-trigger').click()
+  const search = page.getByRole('dialog')
+  await search.getByRole('searchbox').fill('CRUD')
+  await search.getByRole('link', { name: /Create, read, update and delete team members/ }).click()
+  await expect(search).toHaveCount(0)
+  await expect(page).toHaveURL('/design/en/workflows/#members')
+  for (const [prefix, slug, anchor] of [
+    ['', '', 'examples'],
+    ['en/', 'layouts/', 'work'],
+    ['ja/', 'interactions/', 'editing'],
+  ]) {
+    const bookmark = `/docs/${prefix}design/${slug}`
+    expect((await request.get(bookmark)).status()).toBe(200)
+    await page.goto(`${bookmark}?from=old#${anchor}`)
+    await expect(page).toHaveURL(`/design/${prefix}${slug}?from=old#${anchor}`)
+    if (anchor === 'work') {
+      const login = page.locator('[data-design-lab="entry"] input[autocomplete=username]')
+      await expect(login).toBeVisible()
+      await expect(login).not.toBeFocused()
+    }
+    await expect(page.locator(`[data-design-lab="${anchor}"]`)).toBeInViewport()
+  }
+})
+
+test('成员 CRUD 使用同一条记录完成校验、查询、详情、改名、取消和确认删除', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 980 })
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (!['GET', 'HEAD'].includes(request.method()))
+      writes.push(request.url())
+  })
+  await page.goto('/design/workflows/#members')
+  const example = page.locator('[data-design-lab="members"] [data-design-live]')
+  const dialog = page.getByRole('dialog')
+  const submit = dialog.locator('[type=submit]')
+  await example.getByRole('button', { name: '新建', exact: true }).click()
+  await dialog.locator('[name=name]').fill('Lin')
+  await dialog.locator('[name=email]').fill('mina@example.com')
+  await submit.click()
+  await expect(dialog).toContainText('该邮箱已被使用')
+  await expect(dialog.locator('[name=name]')).toHaveValue('Lin')
+  await dialog.locator('[name=email]').fill('lin@example.com')
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(example).toContainText('共 4 条')
+  const search = example.getByPlaceholder('搜索姓名或邮箱')
+  await search.fill('Lin')
+  await search.press('Enter')
+  await expect(example).toContainText('共 1 条')
+  await example.getByRole('button', { name: '详情', exact: true }).click()
+  await expect(dialog).toContainText('lin@example.com')
+  await dialog.getByRole('button', { name: '编辑', exact: true }).click()
+  await dialog.locator('[name=name]').fill('Lin Chen')
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(search).toHaveValue('Lin')
+  await expect(example).toContainText('Lin Chen')
+  await page.screenshot({
+    path: testInfo.outputPath('member-crud.png'),
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(example.getByRole('button', { name: '名片视图' })).toHaveAttribute('aria-pressed', 'true')
+  const remove = example.getByLabel('删除', { exact: true })
+  await remove.click()
+  await expect(dialog).toContainText('Lin Chen')
+  await expect(dialog).toContainText('lin@example.com')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(remove).toBeFocused()
+  await expect(example).toContainText('Lin Chen')
+  await example.getByText('只读视角').click()
+  await expect(example.getByRole('button', { name: /^(新建|编辑|删除)$/ })).toHaveCount(0)
+  await example.getByRole('button', { name: '详情', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: '编辑' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await example.getByText('只读视角').click()
+  await remove.click()
+  await dialog.getByRole('button', { name: '删除', exact: true }).click()
+  await expect(example).toContainText('没有符合当前条件的记录')
+  await example.getByRole('button', { name: '清除筛选条件' }).click()
+  await expect(example).toContainText('共 3 条')
+  const list = example.locator('.hai-crud-list')
+  await expect(list).toContainText('Mina')
+  await expect(list).not.toContainText('Lin Chen')
+  expect(writes).toEqual([])
+})
+
+test('复制给 AI 始终包含当前语言的正例和验收步骤，不包含试填内容或反例源码', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  for (const [locale, label, check] of [
+    ['', '复制给 AI', '如何验证'],
+    ['en/', 'Copy for AI', 'What to verify'],
+    ['ja/', 'AI 用にコピー', '確認方法'],
+  ]) {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.goto(`/design/${locale}workflows/#members`)
+    const lab = page.locator('[data-design-lab="members"]')
+    await lab.locator('[data-design-live] input[type=search]').fill('private-draft')
+    await lab.locator('.switch button').last().click()
+    await lab.locator('[data-code-side="negative"]').click()
+    await expect(lab.locator('pre code')).toContainText('unstable-keys')
+    await lab.getByRole('button', { name: label }).click()
+    const reference = await page.evaluate(() => navigator.clipboard.readText())
+    expect(reference).toContain(check)
+    expect(reference).toContain('Lin Chen')
+    expect(reference).toContain('CrudDeleteConfirm')
+    expect(reference).toContain('responsiveCards')
+    expect(reference).not.toContain('{#snippet card(')
+    expect(reference).not.toMatch(/unstable-keys|private-draft|#lib\//)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  }
+})
+
+test('审核队列窄屏返回保留独立草稿，分步邀请退回后可改正并重试', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/design/workflows/#queue')
+  const queue = page.locator('[data-design-lab="queue"] [data-design-live]')
+  const first = queue.getByRole('button', { name: /R-41/ })
+  const second = queue.getByRole('button', { name: /R-42/ })
+  const back = queue.getByRole('button', { name: '返回列表' })
+  await first.click()
+  await queue.getByRole('textbox').fill('补充日期')
+  await back.click()
+  await expect(first).toBeFocused()
+  await second.click()
+  await expect(queue.getByRole('textbox')).toHaveValue('')
+  await queue.getByRole('textbox').fill('可以发布')
+  await queue.getByRole('button', { name: '保存审核意见' }).click()
+  await back.click()
+  await expect(second).toContainText('已审核')
+  await first.click()
+  await expect(queue.getByRole('textbox')).toHaveValue('补充日期')
+  const invite = page.locator('[data-design-lab="invite"] [data-design-live]')
+  const review = invite.getByRole('button', { name: '核对邀请' })
+  await invite.getByRole('textbox').fill('lin@example.com')
+  await review.click()
+  await invite.getByRole('button', { name: '返回' }).click()
+  await expect(invite.getByRole('textbox')).toHaveValue('lin@example.com')
+  await invite.getByRole('textbox').fill('sam@example.com')
+  await review.click()
+  await invite.getByRole('button', { name: '发送邀请' }).click()
+  await expect(invite.getByRole('alert')).toContainText('未发送')
+  await invite.getByRole('button', { name: '重试' }).click()
+  await expect(invite.getByRole('status')).toContainText('sam@example.com')
+  await expect(invite.getByRole('button')).toHaveCount(0)
+})
+
+test('批量审核跨页保留勾选，部分失败只重试 Sam', async ({ page }) => {
+  await page.goto('/design/workflows/#batch')
+  const batch = page.locator('[data-design-lab="batch"] [data-design-live]')
+  const mina = batch.getByRole('row').filter({ hasText: 'Mina' }).getByRole('checkbox')
+  const sam = batch.getByRole('row').filter({ hasText: 'Sam' }).getByRole('checkbox')
+  await mina.check()
+  await sam.check()
+  await batch.getByRole('button', { name: '下一页', exact: true }).click()
+  await expect(batch.getByText('Yuki')).toBeVisible()
+  await batch.getByRole('button', { name: '上一页', exact: true }).click()
+  await expect(mina).toBeChecked()
+  await expect(sam).toBeChecked()
+  const review = batch.getByRole('button', { name: '审核所选成员' })
+  await review.click()
+  await expect(batch.getByText('本次提交 · Mina · Sam', { exact: true })).toBeVisible()
+  await expect(mina).toBeDisabled()
+  await expect(sam).toBeChecked()
+  await review.click()
+  await expect(batch.getByText('本次提交 · Sam', { exact: true })).toBeVisible()
+  await expect(sam).toBeDisabled()
+  await expect(review).toHaveCount(0)
+})
+
+test('自动名片在桌面和手机保留操作与分页间距，长邮箱不挤出视口', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/design/workflows/#members')
+  const preview = page.locator('[data-design-lab="members"] [data-design-live]')
+  const cards = preview.getByRole('article')
+  const view = preview.getByRole('button', { name: '名片视图' })
+  await view.click()
+  await expect(cards).toHaveCount(3)
+  await expect(cards.first().getByRole('heading')).toHaveText('Mina')
+  await expect(cards.last()).toContainText('yuki@example.com')
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 940 })
+    await expect(view).toHaveAttribute('aria-pressed', 'true')
+    const first = await cards.first().boundingBox()
+    const second = await cards.nth(1).boundingBox()
+    expect(first!.y === second!.y).toBe(width === 1440)
+    const actionRows = await cards.last().getByRole('button').evaluateAll(buttons =>
+      buttons.map(button => button.getBoundingClientRect().top))
+    expect(actionRows).toHaveLength(3)
+    expect(new Set(actionRows).size).toBe(1)
+    const gap = await preview.evaluate((node) => {
+      const bottom = node.querySelector('article:last-child')!.getBoundingClientRect().bottom
+      return node.querySelector('.hai-crud-pagination')!.getBoundingClientRect().top - bottom
+    })
+    expect(gap).toBeGreaterThanOrEqual(12)
+    expect(gap).toBeLessThan(20)
+    await preview.screenshot({
+      path: testInfo.outputPath(`member-cards-${width}.png`),
+    })
+  }
+  await cards.first().getByRole('button', { name: '编辑', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const email = 'mina.with.a.long.account.name.for.a.narrow.screen@example.com'
+  await dialog.locator('[name=email]').fill(email)
+  await dialog.locator('[type=submit]').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(cards.first()).toContainText(email)
+  expect(await cards.first().evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await preview.getByRole('button', { name: '表格视图' }).click()
+  await expect(preview.getByRole('row').filter({ hasText: 'Mina' })).toContainText(email)
+})
+
+test('自选名片字段可在 5 项与 14 项之间切换，保留表格和详情', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/design/layouts/#cards')
+  const preview = page.locator('[data-design-lab="cards"] [data-design-live]')
+  const columns = preview.locator('thead th')
+  await expect(columns).toHaveCount(15)
+  await preview.getByRole('button', { name: '名片视图' }).click()
+  const member = preview.getByRole('article').first()
+  const toggle = preview.getByText('名片显示全部字段', { exact: true })
+  await expect(member.getByRole('heading')).toHaveText('Mina')
+  await expect(member).toContainText('mina@example.com')
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 940 })
+    await expect(member.locator('dt')).toHaveText(['部门', '职位', '状态'])
+    await expect(member).not.toContainText('HA-0138')
+    await toggle.click()
+    await expect(member.locator('dt')).toHaveCount(12)
+    await expect(member).toContainText('HA-0138')
+    expect(await member.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await toggle.click()
+  }
+  await expect(member.locator('dt')).toHaveCount(3)
+  await member.getByRole('button', { name: '详情', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('HA-0138')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await preview.getByRole('button', { name: '表格视图' }).click()
+  await expect(columns).toHaveCount(15)
+  await expect(preview.locator('tbody tr').first()).toContainText('HA-0138')
+})
+
+test('成员目录的自定义名片可以从姓名或行操作打开同一条详情', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/design/layouts/#work')
+  const section = page.locator('[data-design-lab="work"]')
+  await section.getByRole('button', { name: '成员目录', exact: true }).click()
+  const preview = section.locator('[data-design-live]')
+  await preview.getByRole('button', { name: '名片视图' }).click()
+  const member = preview.getByRole('article').first()
+  await expect(member).toContainText('已启用')
+  const dialog = page.getByRole('dialog')
+  for (const name of ['Lin 1', '详情']) {
+    await member.getByRole('button', { name, exact: true }).click()
+    await expect(dialog).toContainText('Lin 1')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
 })

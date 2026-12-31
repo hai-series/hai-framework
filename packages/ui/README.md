@@ -36,7 +36,7 @@ pnpm add @h-ai/ui
 
 [设计规范](../../docs/usage/design/README.md) · [布局实例](../../docs/usage/design/layouts.md) · [交互实例](../../docs/usage/design/interactions.md)
 
-从 [工作区导航](../../docs/usage/function/ui.md#workspace-navigation) 接入 `WorkspaceSidebar`、`WorkspaceNavigation` 和 `WorkspaceLink`。在 [响应式列表](../../docs/usage/function/ui.md#responsive-records) 中用 `quickFilter`、`responsiveCards` 和 `card` 复用筛选、详情与删除确认。
+从 [工作区导航](../../docs/usage/function/ui.md#workspace-navigation) 接入 `WorkspaceSidebar`、`WorkspaceNavigation` 和 `WorkspaceLink`。在[响应式列表](../../docs/usage/function/ui.md#responsive-records)中，`responsiveCards` 从列表字段生成名片，`quickFilter` 复用已提交的筛选。需要自定义布局时再提供 `card`。字段较多时，用 [`cardFields` 选择名片字段](../../docs/usage/design/layouts.md#cards)，保留表格与详情的完整信息。
 
 [字段规则与时间列](../../docs/usage/function/ui.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.md#component-crudeditpanel)
 

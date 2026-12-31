@@ -1,7 +1,7 @@
 <script lang='ts'>
   import type { AiMindMapChangePayload, AiTableEditorChangePayload, ArtifactSummary, FilterControlContext, GuideProgress } from '@h-ai/ui'
   import type { CodeWorkspaceActionContext, CodeWorkspaceInspectorContext } from '@h-ai/ui/components/scenes/code/index'
-  import type { Component, Snippet } from 'svelte'
+  import type { Component } from 'svelte'
   import type { UiField } from '../../ui-catalog.js'
   import type { Values } from './examples.js'
   import type { DemoMode } from './scenarios.js'
@@ -506,13 +506,6 @@
   {/if}
 {/snippet}
 
-{#snippet memberCard(item: Record<string, unknown>, actions: Snippet, openDetail: (() => void) | undefined)}
-  <article class='rounded-box border border-base-content/15 p-4'>
-    <button type='button' onclick={openDetail} class='font-semibold'>{String(item.name)}</button>
-    <p>{String(item.status)}</p>
-    <div class='flex justify-end'>{@render actions()}</div>
-  </article>
-{/snippet}
 {#snippet memberCell(item: Record<string, unknown>, key: string)}
   {#if key === 'status'}
     <Badge size='sm' variant={item.status === statuses[0]
@@ -520,6 +513,8 @@
       : item.status === statuses[1]
       ? 'warning'
       : 'ghost'}>{String(item.status)}</Badge>
+  {:else if values.responsiveCards}
+    {String(item[key] ?? '')}
   {:else}
     <span class={key === 'name'
       ? 'font-medium whitespace-nowrap'
@@ -578,7 +573,6 @@
     <SplitPane {...values} {first} children={block} bind:width={splitWidth, value => update('width', value)} bind:collapsed={splitState, changeState} />
   {:else if name === 'CrudPage' && members}
     <Demo {...properties} crud={members.crud} data={members.controller.data} nav={members.controller.nav}
-          card={values.responsiveCards ? memberCard : undefined}
           tableCell={memberCell} filterControl={mode === 'customFilter'
             ? customFilter
             : undefined}

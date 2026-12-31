@@ -54,7 +54,8 @@
       : 'zh-CN'
     if (next === locale)
       return
-    const chapter = docChapter(page.url.pathname, base)
+    const design = docChapter(page.url.pathname, base, 'design')
+    const chapter = design ?? docChapter(page.url.pathname, base)
     const component = docChapter(page.url.pathname, base, 'ui')
     if (component) {
       const href = resolve('/ui/[...slug]', {
@@ -68,12 +69,12 @@
       const params = {
         slug: localizedDocSlug(chapter.slug, next),
       }
-      const href = resolve('/docs/[...slug]', params)
+      const href = resolve(design ? '/design/[...slug]' : '/docs/[...slug]', params)
       const target = hash
         ? await preloadData(`${href}${search}`)
         : undefined
       const sections: { id?: string }[] = target?.type === 'loaded'
-        ? target.data.document?.sections ?? []
+        ? target.data.page?.document?.sections ?? []
         : []
       const anchor = sections.some(section => section.id && `#${encodeURIComponent(section.id)}` === hash)
         ? hash
@@ -96,6 +97,7 @@
   afterNavigate(() => applyLanguage(getLocale()))
   const componentPage = $derived(docChapter(page.url.pathname, base, 'ui'))
   const uiActive = $derived(Boolean(componentPage))
+  const designActive = $derived(Boolean(docChapter(page.url.pathname, base, 'design')))
   const docsActive = $derived(Boolean(docChapter(page.url.pathname, base)))
 </script>
 
@@ -117,7 +119,7 @@
       {@render brand()}
       <span class='version-tag'>{data.version}</span>
       <nav class='main-nav' aria-label={m.site_navigation()}>
-        <a href={resolve('/')} aria-current={!docsActive && !uiActive
+        <a href={resolve('/')} aria-current={!docsActive && !designActive && !uiActive
           ? 'page'
           : undefined}>{m.site_home()}</a>
         <a href={resolve('/docs/[...slug]', {
@@ -126,6 +128,9 @@
         <a href={resolve('/docs/[...slug]', {
           slug: localizedDocSlug('', locale),
         })} aria-current={docsActive ? 'page' : undefined}>{m.site_docs()}</a>
+        <a href={resolve('/design/[...slug]', {
+          slug: localizedDocSlug('', locale),
+        })} aria-current={designActive ? 'page' : undefined}>{m.site_design()}</a>
         <a href={resolve('/ui/[...slug]', {
           slug: localizedDocSlug('', locale),
         })} aria-current={uiActive ? 'page' : undefined}>{m.site_ui()}</a>
@@ -138,7 +143,7 @@
       </div>
     </div>
   </header>
-  <main id='main-content' tabindex='-1' class:docs-main={docsActive}>
+  <main id='main-content' tabindex='-1' class:docs-main={docsActive || designActive}>
     {@render children()}
   </main>
   <footer class='site-footer'>

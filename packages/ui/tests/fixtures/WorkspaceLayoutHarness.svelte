@@ -68,6 +68,7 @@
       card={mode === 'legacy'
         ? legacy
         : record}
+      cardFields={[]}
       responsiveCards={mode !== 'legacy'}
       selection={mode === 'selection'
         ? 'multiple'

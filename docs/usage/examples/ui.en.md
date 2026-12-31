@@ -2028,9 +2028,13 @@ Collect a search term and draft filters, then let the app’s `runQuery` read th
 
 #### CrudPage
 
-Choose “Quick filters and cards” to try `quickFilter` and `responsiveCards`. Check the applied query after changing status. Open details, edit and cancel deletion of the same record in both views.
+Choose “Quick filters and cards”. `responsiveCards` builds cards from list fields. This example uses `tableCell` for a status badge. Apply a `quickFilter` and switch views to check details, editing and delete confirmation for the same member. Supply `card` to change the whole layout. In “Choose card fields”, the table shows name, email, status, creation time and update time. `cardFields` selects only the first three for the cards.
 
 ![CrudPage Quick filters and cards](../images/ui-crud-responsive.en.png)
+
+[Compare cards with 5 and 14 fields](../design/layouts.en.md#cards) and open the same member’s details.
+
+Compare the [workflow with generated cards](../design/workflows.en.md#members) and the [custom directory](../design/layouts.en.md#work).
 
 Expand filters to select multiple statuses or try a custom filter. Search, reset and filter controls stay on the right. Choose “Timestamps and tooltips” and press Tab to focus the first edit button.
 

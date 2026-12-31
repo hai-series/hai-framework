@@ -134,7 +134,7 @@ export interface CrudPageData<T = Record<string, unknown>> {
  *   const crud = ui.defineCrud({ name: 'users', label: '用户', fields: [{ id: 'email', label: '邮箱', type: 'email', validation: { required: true } }], api: { list: async () => ({ items: [{ id: 'u1', email: 'ada@example.com' }], total: 1, page: 1, pageSize: 20 }) } })
  *   const props: CrudPageProps = { crud, data: { items: [{ id: 'u1', email: 'ada@example.com' }], total: 1, page: 1, pageSize: 20 }, permissions: { create: true, update: true, delete: false } }
  * </script>
- * <CrudPage {...props} />
+ * <CrudPage {...props} responsiveCards cardFields={['email']} />
  * ```
  */
 export interface CrudPageProps<T = Record<string, unknown>> extends DataAttributes {
@@ -189,7 +189,7 @@ export interface CrudPageProps<T = Record<string, unknown>> extends DataAttribut
   showHeader?: boolean
   /** 列表行操作按钮插槽 */
   listItemActions?: Snippet<[T]>
-  /** 自定义表格单元格插槽；参数依次为行记录和列 key。 */
+  /** 自定义表格与自动名片中的字段内容，参数依次为行记录和字段 id。 */
   tableCell?: Snippet<[T, string]>
   /** 点击表格行的回调。 */
   onrowclick?: (item: T) => void
@@ -203,10 +203,12 @@ export interface CrudPageProps<T = Record<string, unknown>> extends DataAttribut
   toolbarLeading?: Snippet
   /** 工具栏右侧自定义操作插槽。 */
   toolbarActions?: Snippet
-  /** 自定义卡片。第二个参数是本行已有的操作按钮，第三个参数在允许查看详情时打开同一详情面板。 */
+  /** 自定义卡片优先于自动名片。第二个参数复用行操作，第三个参数在允许查看详情时打开详情面板。单独传入时固定显示卡片。 */
   card?: Snippet<[T, Snippet, (() => void) | undefined]>
-  /** 与 card 一起使用时按视口选择初始视图并显示切换按钮。启用行选择时保留表格。 */
+  /** 默认按列表字段及其顺序生成名片，不展示密码。小于 48rem 默认名片，可切换。启用行选择时保留表格。 */
   responsiveCards?: boolean
+  /** 自动名片按此顺序取资源字段 id，独立于 inList。忽略密码、未知和重复项，无有效项时保留表格。自定义 card 优先。 */
+  cardFields?: readonly string[]
   /** 针对一个已提交字段的快捷筛选。空字符串表示清除该字段，切换后回到第一页。 */
   quickFilter?: {
     key: string

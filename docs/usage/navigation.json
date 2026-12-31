@@ -5,6 +5,12 @@
     "en-US": { "title": "Usage guide", "path": "README.en.md" },
     "ja-JP": { "title": "利用ガイド", "path": "README.ja.md" }
   },
+  "design": [
+    { "id": "design", "title": "设计原则与 AI 生成", "titles": { "en-US": "Principles and AI generation", "ja-JP": "設計原則と AI 生成" }, "path": "design/README.md" },
+    { "id": "design-workflows", "title": "完整流程示例", "titles": { "en-US": "End-to-end examples", "ja-JP": "一連の操作例" }, "path": "design/workflows.md" },
+    { "id": "design-layouts", "title": "布局实例", "titles": { "en-US": "Layout examples", "ja-JP": "レイアウト例" }, "path": "design/layouts.md" },
+    { "id": "design-interactions", "title": "交互实例", "titles": { "en-US": "Interaction examples", "ja-JP": "操作例" }, "path": "design/interactions.md" }
+  ],
   "sections": [
     {
       "id": "getting-started",
@@ -29,16 +35,6 @@
         { "id": "getting-started-develop", "title": "选做 · 添加附件、通知与后台任务", "titles": { "en-US": "Optional · Add attachments, notifications, and jobs", "ja-JP": "任意 · 添付ファイル・通知・ジョブを追加する" }, "path": "getting-started/develop.md" },
         { "id": "getting-started-acp-tools", "title": "选做 · 接入 AI 与可授权工具", "titles": { "en-US": "Optional · Add AI and permission-checked tools", "ja-JP": "任意 · AI と権限付きツールを追加する" }, "path": "getting-started/acp-tools.md" },
         { "id": "getting-started-build", "title": "选做 · 验证、发布与升级", "titles": { "en-US": "Optional · Verify, deploy, and upgrade", "ja-JP": "任意 · 検証・デプロイ・更新" }, "path": "getting-started/build.md" }
-      ]
-    },
-    {
-      "id": "design",
-      "title": "设计规范",
-      "titles": { "en-US": "Design guidelines", "ja-JP": "設計ガイド" },
-      "path": "design/README.md",
-      "children": [
-        { "id": "design-layouts", "title": "布局实例", "titles": { "en-US": "Layout examples", "ja-JP": "レイアウト例" }, "path": "design/layouts.md" },
-        { "id": "design-interactions", "title": "交互实例", "titles": { "en-US": "Interaction examples", "ja-JP": "操作例" }, "path": "design/interactions.md" }
       ]
     },
     {

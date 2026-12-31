@@ -1457,7 +1457,34 @@ const acceptedSubmission: ToolRun = {
 
 既存の `crud`、`data`、`nav`、`permissions` と共に `quickFilter` を渡します。`key` は `data.filters` の適用済み項目、`label` はボタングループ名です。`options` の各項目に固有の文字列 `value` と翻訳した `label` を指定します。空文字列で条件を解除します。切り替えると適用済みの検索、他の条件、並び順、ページサイズを維持して先頭ページに戻ります。ホスト側で入力を検証し、適用済みの条件と件数を返します。
 
-`card(item)` のみを渡すと常にカードを表示します。`responsiveCards` を指定すると、ブラウザーは幅 48rem 未満でカードを初期表示し、表示の切り替えを提供します。選択はこのコンポーネント内でのみ維持されます。`selection` が有効な場合は表と一括操作を維持します。表の列順や非表示の設定はカードに影響しません。
+**フィールドからカードを生成する**
+
+通常の一覧は表で表示します。`responsiveCards` を有効にすると表示を切り替えられます。幅 48rem 未満ではカードが初期表示となり、手動の選択は現在のインスタンス内で維持されます。検索条件、ページ送り、行操作、権限は両方で共通です。`selection` が有効な場合は表を維持します。
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards />
+```
+
+1. 標準では一覧のフィールドを `order` 順に読み、`inList: false` と `password` を除きます。表の列順や非表示の設定はカードに影響しません。表示できる項目がなければ表を維持します。サーバーからは閲覧を許可したデータだけを返します。
+2. 先頭はタイトルです。2 番目の型が `email`、`tel`、`url` のいずれかならタイトルの下に表示します。残りはラベルと値を並べます。メンバーの状態も表示するには名前、メール、状態の順に定義します。
+3. 個別の表示にはフィールドの `render` を使います。標準では選択肢、日付、真偽値、欠損値に詳細と共通の書式を使います。`tableCell` を指定すると表と自動生成カードの全項目で優先されます。`detailColumns` に含めた項目から詳細を開けます。
+
+**カードの項目だけを選択する**
+
+[メンバーのカード例](../design/layouts.ja.md#cards) は表と詳細に 14 項目を残し、カードには 5 項目を表示します。`cardFields` にフィールド ID の配列（`readonly string[]`）を表示順に渡します。名前とメールの下に部署、職種、状態が並びます。
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} responsiveCards
+  cardFields={['name', 'email', 'team', 'role', 'status']} />
+```
+
+- `cardFields` を省略すると一覧の項目を使用します。明示した場合は `inList: false` の定義済み項目も選べます。表には `inList`、詳細には `inDetail` が引き続き適用されます。閲覧権限はサーバー側で確認します。
+- パスワードと未定義の ID は除外し、重複した ID は最初のものだけを使います。空の配列や有効な項目がない場合は表を維持します。`card` がある場合はスニペットを優先します。
+- 「カードの項目を選択」で表の 5 項目とカードの 3 項目を試せます。項目が多い場合は 4～6 項目を目安にし、残りは詳細で確認できるようにします。
+
+**配置を変更する**
+
+カード全体の配置を変えるときは `card` で上書きします。`card` だけを渡すと常にカードを表示します。
 
 `card(item, actions, openDetail)` で `{@render actions()}` を呼ぶと、行操作、権限、編集、削除確認を共用できます。`rowClickDetail` または `detailColumns` で詳細を有効にすると `openDetail` が渡されます。次の例では親ページからデータとナビゲーションを受け取ります。
 
@@ -1481,14 +1508,14 @@ const acceptedSubmission: ToolRun = {
 
 <CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
   {#snippet card(item, actions, openDetail)}
-    <article class="rounded-box border border-base-content/15 p-4">
+    <article class="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-base-content/15 p-4">
       {#if openDetail}
-        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+        <button type="button" class="min-w-0 flex-1 text-start font-semibold wrap-anywhere hover:underline" onclick={openDetail}>{String(item.name)}</button>
       {:else}
-        <h3>{String(item.name)}</h3>
+        <h3 class="min-w-0 flex-1 wrap-anywhere">{String(item.name)}</h3>
       {/if}
-      <p>{String(item.status)}</p>
-      <div class="flex justify-end">{@render actions()}</div>
+      <span class="text-sm wrap-anywhere">{String(item.status)}</span>
+      <div class="flex flex-wrap items-center gap-1">{@render actions()}</div>
     </article>
   {/snippet}
 </CrudPage>

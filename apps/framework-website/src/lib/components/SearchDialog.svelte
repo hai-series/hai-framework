@@ -22,6 +22,14 @@
   let attempted = false
   const results = $derived(searchDocuments(query, entries))
 
+  function route(path: string) {
+    if (path.startsWith(`${base}/ui/`))
+      return '/ui/[...slug]'
+    if (path.startsWith(`${base}/design/`))
+      return '/design/[...slug]'
+    return '/docs/[...slug]'
+  }
+
   async function load() {
     if (entries.length || loading)
       return
@@ -66,13 +74,9 @@
       <ul>
         {#each results as result (result.href)}
           {@const [path, fragment] = result.href.split('#')}
-          <li><a href="{path.startsWith(`${base}/ui/`)
-            ? resolve('/ui/[...slug]', {
-              slug: path.slice(`${base}/ui/`.length).replace(/\/$/, ''),
-            })
-            : resolve('/docs/[...slug]', {
-              slug: path.slice(`${base}/docs/`.length).replace(/\/$/, ''),
-            })}{fragment
+          <li><a href="{resolve(route(path), {
+            slug: path.slice(base.length).replace(/^\/[^/]+\//, '').replace(/\/$/, ''),
+          })}{fragment
             ? `#${fragment}`
             : ''}" onclick={() => { open = false }}>
             <strong>{result.title}</strong>

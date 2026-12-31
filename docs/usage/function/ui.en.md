@@ -1451,7 +1451,34 @@ Resource definitions connect list, create, update and delete callbacks; controll
 
 Pass `quickFilter` alongside the existing `crud`, `data`, `nav` and `permissions`. Set `key` to an applied field in `data.filters` and `label` to an accessible group name. Give each option in `options` a unique string `value` and a localized `label`. An empty string clears the field. Changing it keeps the submitted search, other filters, sorting and page size, then returns to page one. The host validates input and returns the applied filters and total.
 
-Supplying just `card(item)` always renders cards. With `responsiveCards`, the browser defaults to cards below 48rem and offers a manual switch. The choice lasts for this component instance. When `selection` is enabled, responsive mode keeps the table and batch actions. Column order and hidden columns apply to the table only.
+**Generate cards from fields**
+
+Lists start as tables. Enable `responsiveCards` to offer a view switch. Cards are the default below 48rem. A manual choice lasts for the current instance. Both views share the query, pagination, row actions and permissions. With `selection` enabled, responsive mode keeps the table.
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards />
+```
+
+1. By default, read the list fields in `order`, skipping `inList: false` and `password`. Local column order and visibility preferences affect only the table. The table remains when no eligible fields exist. Only send data the current user may read.
+2. The first field is the title. If the second field is an `email`, `tel` or `url`, it appears below the title. Other fields appear as label and value pairs. For a member card with a status, declare the name, email and status in that order.
+3. Use `render` for a single field. Options, dates, booleans and missing values follow the detail view by default. If supplied, `tableCell` takes precedence for every field in both the table and generated cards. Fields in `detailColumns` can open details.
+
+**Choose fields for cards**
+
+The [member card example](../design/layouts.en.md#cards) keeps 14 fields in the table and details, with 5 on the card. Pass field IDs to `cardFields` (`readonly string[]`) in display order. This example puts name and email first, followed by department, position and status.
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} responsiveCards
+  cardFields={['name', 'email', 'team', 'role', 'status']} />
+```
+
+- Omit `cardFields` to use list fields. An explicit array may include declared fields with `inList: false`. The table still uses `inList` and details use `inDetail`. Enforce read access on the server.
+- Generated cards skip passwords and unknown IDs and keep only the first occurrence of each ID. An empty array or no valid fields leaves the table visible. A custom `card` takes precedence.
+- Try “Choose card fields” for a five-column table and three-field card. For longer records, aim for 4–6 key fields and keep the rest in details.
+
+**Customize the layout**
+
+Pass `card` to replace the entire card when its contents need a different arrangement. Supplying only `card` keeps the list in card view.
 
 In `card(item, actions, openDetail)`, render `{@render actions()}` to reuse row actions, permissions, editing and delete confirmation. The component supplies `openDetail` when `rowClickDetail` or `detailColumns` enables details. The parent passes data and navigation to the following component.
 
@@ -1475,14 +1502,14 @@ In `card(item, actions, openDetail)`, render `{@render actions()}` to reuse row 
 
 <CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
   {#snippet card(item, actions, openDetail)}
-    <article class="rounded-box border border-base-content/15 p-4">
+    <article class="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-base-content/15 p-4">
       {#if openDetail}
-        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+        <button type="button" class="min-w-0 flex-1 text-start font-semibold wrap-anywhere hover:underline" onclick={openDetail}>{String(item.name)}</button>
       {:else}
-        <h3>{String(item.name)}</h3>
+        <h3 class="min-w-0 flex-1 wrap-anywhere">{String(item.name)}</h3>
       {/if}
-      <p>{String(item.status)}</p>
-      <div class="flex justify-end">{@render actions()}</div>
+      <span class="text-sm wrap-anywhere">{String(item.status)}</span>
+      <div class="flex flex-wrap items-center gap-1">{@render actions()}</div>
     </article>
   {/snippet}
 </CrudPage>

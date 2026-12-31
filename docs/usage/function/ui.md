@@ -1668,7 +1668,34 @@ const acceptedSubmission: ToolRun = {
 
 在宿主已有的 `crud`、`data`、`nav` 和 `permissions` 上配置 `quickFilter`。`key` 对应 `data.filters` 中的单个已提交字段，`label` 为按钮组名称。`options` 使用唯一字符串 `value` 和本地化 `label`，空字符串移除该字段。点击后保留上次提交的搜索、其他筛选、排序及每页条数，返回第一页。宿主需校验参数，并在结果中回填已应用的条件和总数。
 
-只传 `card(item)` 时始终显示卡片。再传 `responsiveCards`，浏览器在视口小于 48rem 时默认显示卡片，并提供切换按钮。选择仅在当前组件内生效。启用 `selection` 时自适应视图保留表格和批量操作。卡片不使用表格的列顺序和隐藏设置。
+**按字段生成名片**
+
+普通列表默认显示表格。需要名片时启用 `responsiveCards`，即可切换视图。小于 48rem 时默认显示名片，手动选择只在当前组件实例中生效。两种视图共享查询、分页、行操作和权限。启用 `selection` 时自适应模式保留表格。
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards />
+```
+
+1. 默认按 `order` 读取列表字段，排除 `inList: false` 和 `password`。表格本地列顺序和隐藏设置不影响名片。没有可展示字段时保留表格。服务端只返回当前用户有权读取的数据。
+2. 首项是标题。第二项类型为 `email`、`tel` 或 `url` 时，作为联系方式放在标题下。其他字段按“标签和值”排列。比如依次配置姓名、邮箱和状态，就能得到一张带状态的成员名片。
+3. 单个字段用 `render` 定制。未定制时沿用详情的选项、日期、布尔值和空值格式。若提供 `tableCell`，它优先接管表格与自动名片的每个字段。`detailColumns` 对应的字段可以打开详情。
+
+**只精简名片**
+
+[成员名片示例](../design/layouts.md#cards)保留表格和详情的 14 项信息，名片只展示 5 项。用 `cardFields` 传资源字段 ID 数组（`readonly string[]`），顺序就是展示顺序。名片首项是姓名，第二项是邮箱，下方依次显示部门、职位和状态。
+
+```svelte
+<CrudPage {crud} {data} {nav} {permissions} responsiveCards
+  cardFields={['name', 'email', 'team', 'role', 'status']} />
+```
+
+- 省略 `cardFields` 时沿用列表字段。显式指定后可以选择资源中 `inList: false` 的字段。表格仍由 `inList` 控制，详情仍由 `inDetail` 控制。两种设置都不代替服务端授权。
+- 自动名片跳过密码和未声明的 ID，重复项只保留第一次。空数组或过滤后没有有效字段时保留表格。传入 `card` 后以插槽为准。
+- 选择「自选名片字段」可试用 5 列表格和 3 项名片。生成业务页面时，优先选 4～6 项关键信息，详情保留查阅所需的其他字段。
+
+**自定义布局**
+
+需要重排内容时，传入 `card` 覆盖整张名片。单独传入 `card` 会固定显示卡片。
 
 `card(item, actions, openDetail)` 的 `{@render actions()}` 复用已有行操作、权限、编辑面板和删除确认。启用 `rowClickDetail` 或设置 `detailColumns` 时提供 `openDetail`。下面的业务组件由父页传入列表数据和导航器。
 
@@ -1692,14 +1719,14 @@ const acceptedSubmission: ToolRun = {
 
 <CrudPage {crud} {data} {nav} {permissions} {quickFilter} responsiveCards>
   {#snippet card(item, actions, openDetail)}
-    <article class="rounded-box border border-base-content/15 p-4">
+    <article class="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-base-content/15 p-4">
       {#if openDetail}
-        <button type="button" onclick={openDetail}>{String(item.name)}</button>
+        <button type="button" class="min-w-0 flex-1 text-start font-semibold wrap-anywhere hover:underline" onclick={openDetail}>{String(item.name)}</button>
       {:else}
-        <h3>{String(item.name)}</h3>
+        <h3 class="min-w-0 flex-1 wrap-anywhere">{String(item.name)}</h3>
       {/if}
-      <p>{String(item.status)}</p>
-      <div class="flex justify-end">{@render actions()}</div>
+      <span class="text-sm wrap-anywhere">{String(item.status)}</span>
+      <div class="flex flex-wrap items-center gap-1">{@render actions()}</div>
     </article>
   {/snippet}
 </CrudPage>

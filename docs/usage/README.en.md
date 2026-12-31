@@ -26,7 +26,6 @@ Build full-stack AI apps with Hai and TypeScript. Share pages and APIs across we
 
 - **[Get started](overview/README.en.md)** Choose a project structure, create an app and sign in, or add a package to an existing project.
 - **[Order console tutorial](getting-started/tutorial.en.md)** Create and look up orders, verify permissions, then add auditing, notifications or AI.
-- **[Design guidelines](design/README.en.md)** Choose layouts, interactions and visual hierarchy by task. Test them with worked examples.
 - **[Development guides](development/README.en.md)** Connect pages to APIs and work with sign-in, transactions, files, models and agents.
 - **[Technical reference](reference/README.en.md)** Find examples, method signatures, settings and data structures by package.
 - **[Deployment and operations](operations/README.en.md)** Build and release an app, verify a deployment, investigate incidents or roll back.
@@ -38,6 +37,8 @@ Build full-stack AI apps with Hai and TypeScript. Share pages and APIs across we
 ## Technical reference
 
 [Module index](reference/README.en.md) · [APIs and examples](function/README.en.md) · [Configuration](configuration/README.en.md) · [Data structures](data/README.en.md)
+
+The [design guidelines](design/README.en.md) include an AI generation checklist and a [complete member CRUD example](design/workflows.en.md#members).
 
 ## Versions and examples
 

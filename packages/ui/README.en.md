@@ -36,7 +36,7 @@ This module has no standalone runtime configuration file. See [file ownership](.
 
 [Design guidelines](../../docs/usage/design/README.en.md) · [Layout examples](../../docs/usage/design/layouts.en.md) · [Interaction examples](../../docs/usage/design/interactions.en.md)
 
-Use `WorkspaceSidebar`, `WorkspaceNavigation` and `WorkspaceLink` for [workspace navigation](../../docs/usage/function/ui.en.md#workspace-navigation). Combine `quickFilter`, `responsiveCards` and `card` to share filters, details and delete confirmation across [responsive lists](../../docs/usage/function/ui.en.md#responsive-records).
+Use `WorkspaceSidebar`, `WorkspaceNavigation` and `WorkspaceLink` for [workspace navigation](../../docs/usage/function/ui.en.md#workspace-navigation). In [responsive lists](../../docs/usage/function/ui.en.md#responsive-records), enable `responsiveCards` to generate cards from list fields and use `quickFilter` to share applied filters. Supply `card` for a custom layout. For long records, [choose card fields with `cardFields`](../../docs/usage/design/layouts.en.md#cards) and keep all table and detail fields.
 
 [Field rules and timestamps](../../docs/usage/function/ui.en.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.en.md#component-crudeditpanel)
 

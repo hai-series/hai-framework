@@ -27,7 +27,6 @@ Hai と TypeScript で AI を組み込んだフルスタックアプリを開発
 
 - **[はじめに](overview/README.ja.md)** プロジェクト構成を選んでアプリにログインするか、既存のプロジェクトにパッケージを追加します。
 - **[注文管理チュートリアル](getting-started/tutorial.ja.md)** 注文を登録・検索し、権限を確認します。必要に応じて監査、通知、AI を追加します。
-- **[設計ガイド](design/README.ja.md)** 目的に応じてレイアウト、操作、視覚的な優先順位を決め、実例で確認します。
 - **[開発ガイド](development/README.ja.md)** 画面と API、認証、トランザクション、添付ファイル、モデル、エージェントの実装方法を調べます。
 - **[技術リファレンス](reference/README.ja.md)** パッケージ別に最小構成の例、メソッドの引数と戻り値、設定項目、データ構造を確認します。
 - **[デプロイと運用](operations/README.ja.md)** アプリをビルド・公開し、稼働確認、障害調査、ロールバックを行います。
@@ -39,6 +38,8 @@ Hai と TypeScript で AI を組み込んだフルスタックアプリを開発
 ## 技術リファレンス
 
 [モジュール索引](reference/README.ja.md) · [API と使用例](function/README.ja.md) · [設定項目](configuration/README.ja.md) · [データ構造](data/README.ja.md)
+
+[設計ガイド](design/README.ja.md)には AI 生成チェックリストと[メンバーの CRUD の操作例](design/workflows.ja.md#members)があります。
 
 <a id="versions-and-examples"></a>
 

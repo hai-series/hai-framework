@@ -63,15 +63,15 @@
   <CrudPage {crud} data={controller.data} nav={controller.nav} {quickFilter} responsiveCards tablePreferencesKey=''
             loaded={controller.loaded} loading={controller.loading} error={controller.error} onRetry={controller.reload}>
     {#snippet card(member, actions, openDetail)}
-      <div class='flex flex-wrap items-center justify-between gap-2 p-3'>
+      <article class='flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-base-content/15 px-4 py-3'>
         {#if openDetail}
-          <button type='button' class='link' onclick={openDetail}>{member.name}</button>
+          <button type='button' class='min-w-0 flex-1 text-start font-semibold wrap-anywhere hover:underline' onclick={openDetail}>{member.name}</button>
         {:else}
-          <span>{member.name}</span>
+          <span class='min-w-0 flex-1 font-semibold wrap-anywhere'>{member.name}</span>
         {/if}
-        <Badge>{member.status}</Badge>
+        <Badge size='sm' variant='ghost'>{member.status}</Badge>
         {@render actions()}
-      </div>
+      </article>
     {/snippet}
   </CrudPage>
 </div>

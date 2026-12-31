@@ -42,7 +42,6 @@ test('官网在根路径呈现，模板预览、导航、全文搜索与深链�
   const chapters = [
     'overview',
     'getting-started/tutorial',
-    'design',
     'development',
     'reference',
     'operations',
@@ -561,7 +560,7 @@ test('设计规范的三语章节、布局与交互实例在窄屏可读，图�
   await page.setViewportSize({ width: 390, height: 844 })
   const article = page.locator('article')
   for (const locale of ['', 'en/', 'ja/']) {
-    const root = `/docs/${locale}design/`
+    const root = `/design/${locale}`
     await page.goto(root)
     for (const id of [
       'layout',
@@ -580,7 +579,7 @@ test('设计规范的三语章节、布局与交互实例在窄屏可读，图�
       await article.locator(`a[href="${target}"]`).first().click()
       await expect(page).toHaveURL(target)
       const count = slug === 'layouts'
-        ? 15
+        ? 16
         : 24
       await expect(article.locator(`tbody a[href^="/ui/${locale}"]`)).toHaveCount(count)
       for (const summary of await article.locator('details.design-reference > summary').all())

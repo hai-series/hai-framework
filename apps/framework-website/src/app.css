@@ -736,6 +736,36 @@ body:has(.home-shell) .header-inner {
   word-break: normal;
   overflow-wrap: anywhere;
 }
+.design-guide .documentation-content > section:first-child h1 {
+  margin-top: 0.25rem;
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 0.5em;
+}
+.design-guide .documentation-content > section:first-child ul {
+  list-style: none;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0;
+  margin-block: 1.2rem;
+}
+.design-guide .documentation-content > section:first-child li a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--doc-accent-surface);
+}
+.design-guide .documentation-content > section:first-child li a:hover {
+  text-decoration: underline;
+}
+.design-guide .document-meta {
+  margin-top: 2rem;
+}
 .document-outline a {
   display: block;
   font-size: 0.79rem;
@@ -981,7 +1011,7 @@ body:has(.home-shell) .header-inner {
     gap: 0.25rem;
   }
 }
-@media (max-width: 64rem) {
+@media (max-width: 71rem) {
   .search-trigger span:last-child {
     display: none;
   }
@@ -1067,6 +1097,16 @@ body:has(.home-shell) .header-inner {
   }
 }
 @media (max-width: 32.5rem) {
+  .design-guide .documentation-content > section:first-child ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .design-guide .documentation-content > section:first-child li a {
+    width: 100%;
+    height: 100%;
+    justify-content: center;
+    text-align: center;
+  }
   .header-actions .tooltip::before {
     left: auto;
     right: 0;
@@ -1100,6 +1140,26 @@ body:has(.home-shell) .header-inner {
   }
   .main-nav {
     font-size: 0.8rem;
+    row-gap: 0;
+  }
+  .main-nav a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+}
+/* 六个入口在小屏上按两行排布，保留顶部导航和锚点之间的间距。 */
+@media (max-width: 37.5rem) {
+  :root:not(:lang(zh)) {
+    scroll-padding-top: 10.5rem;
+  }
+  .main-nav:not(:lang(zh)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 0.25rem;
+  }
+  .main-nav:not(:lang(zh)) a {
+    justify-content: center;
   }
 }
 @media (max-width: 22.5rem) {
@@ -1110,12 +1170,14 @@ body:has(.home-shell) .header-inner {
     display: none;
   }
   :root {
-    scroll-padding-top: 9.25rem;
+    scroll-padding-top: 10.5rem;
   }
 }
 
 /* 有锚点时按实际高度定位，避免刷新后的滚动还原落到占位区。普通长文只对离屏章节延迟布局。 */
-.documentation-content:not(.documentation-home):not(:has(:target)) > section:nth-child(n + 5) {
+.documentation-shell:not(.design-guide)
+  .documentation-content:not(.documentation-home):not(:has(:target))
+  > section:nth-child(n + 5) {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 18rem;
 }

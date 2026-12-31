@@ -36,7 +36,7 @@ pnpm add @h-ai/ui
 
 [設計ガイド](../../docs/usage/design/README.ja.md) · [レイアウト例](../../docs/usage/design/layouts.ja.md) · [操作例](../../docs/usage/design/interactions.ja.md)
 
-[ワークスペースのナビゲーション](../../docs/usage/function/ui.ja.md#workspace-navigation) には `WorkspaceSidebar`、`WorkspaceNavigation` と `WorkspaceLink` を使用します。[レスポンシブな一覧](../../docs/usage/function/ui.ja.md#responsive-records) では `quickFilter`、`responsiveCards`、`card` で絞り込み、詳細、削除確認を共用できます。
+[ワークスペースのナビゲーション](../../docs/usage/function/ui.ja.md#workspace-navigation) には `WorkspaceSidebar`、`WorkspaceNavigation` と `WorkspaceLink` を使用します。[レスポンシブな一覧](../../docs/usage/function/ui.ja.md#responsive-records) では `responsiveCards` で一覧の項目からカードを生成し、`quickFilter` で適用中の条件を共用します。配置を変えるときは `card` を指定します。項目が多い場合は [`cardFields` でカードの項目を選択](../../docs/usage/design/layouts.ja.md#cards)し、表と詳細には全項目を残せます。
 
 [入力規則と日時列](../../docs/usage/function/ui.ja.md#crud-field-rules) · [CrudEditPanel](../../docs/usage/examples/ui.ja.md#component-crudeditpanel)
 

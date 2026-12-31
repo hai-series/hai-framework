@@ -5,7 +5,7 @@
   import { resolve } from '$app/paths'
   import { page } from '$app/state'
   import { onMount } from 'svelte'
-  import { docChapter, docSlug, docTitle } from '#lib/doc-links.js'
+  import { chapterRoute, docLink, docSlug, docTitle } from '#lib/doc-links.js'
   import * as m from '#lib/paraglide/messages.js'
 
   // Vite 配置固定 paths.relative=false，HTTP 前缀不会随 SSR 页面深度改变。
@@ -13,9 +13,20 @@
 
   const { nodes, locale }: { nodes: DocNode[], locale: DocLocale } = $props()
   let chapterTree: HTMLDivElement
-  const current = $derived(docChapter(page.url.pathname, base)?.slug)
+  const current = $derived(page.url.pathname.replace(/\/$/, ''))
   function isCurrent(node: DocNode): boolean {
-    return current === docSlug(node.path, 'zh-CN')
+    return current === docLink(node.path, base, locale).replace(/\/$/, '')
+  }
+
+  function target(file: string) {
+    const { area, slug } = chapterRoute(docSlug(file, 'zh-CN'), locale)
+    const route = area === 'design'
+      ? '/design/[...slug]'
+      : '/docs/[...slug]'
+    return [
+      route,
+      { slug },
+    ] as const
   }
 
   function currentPath(items: DocNode[]): string[] {
@@ -57,9 +68,7 @@
 </script>
 
 {#snippet chapterLink(item: DocNode, label: string, topLevel = false)}
-  <a class:doc-active={isCurrent(item)} class:doc-section={topLevel} href={resolve('/docs/[...slug]', {
-    slug: docSlug(item.path, locale),
-  })} aria-current={isCurrent(item)
+  <a class:doc-active={isCurrent(item)} class:doc-section={topLevel} href={resolve(...target(item.path))} aria-current={isCurrent(item)
     ? 'page'
     : undefined}>{label}</a>
 {/snippet}

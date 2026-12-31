@@ -608,12 +608,14 @@ FilterBar 的 `filterSummary` 搭配可关闭的 Tag，摘要与 resultCount 在
 | `pagination.pageSizeOptions` | 每页条数候选项（默认 `[10, 20, 50, 100]`） |
 | `pagination.showJumper` / `pagination.showTotal` | 多于一页时默认显示跳页输入，总数默认显示 |
 | `pagination.showPageInfo` / `pagination.showFirstLast` | 页码文案默认显示，多于两页时默认显示首页和末页按钮 |
-| `density` | 列表密度：`'normal'`（默认）或 `'compact'`；仅影响列表行、行内操作、分页与创建/编辑/详情表单 |
+| `density` | 列表密度：`'normal'`（默认）或 `'compact'`；影响列表行、自动名片、行内操作、分页与创建/编辑/详情表单 |
 | `showHeader` / `toolbarLeading` | 关闭默认页头并在列表上方放置标题或说明 |
 | `toolbarActions` | 工具栏业务操作 snippet |
 | `quickFilter` | `{ key, label, options: [{ value, label }] }` 更改一个已提交字段并回到第一页，空字符串清除该字段 |
-| `card` | `card(item, actions, openDetail)` 可直接渲染行操作，详情未启用时 `openDetail` 为 `undefined` |
-| `responsiveCards` | 与 `card` 同用时小于 48rem 默认名片，提供手动切换。选择仅在当前实例有效。启用 `selection` 时保留表格 |
+| `tableCell` | 按行记录和字段 id 自定义表格与自动名片的字段内容，优先于字段 `render` 和内置格式化 |
+| `card` | `card(item, actions, openDetail)` 覆盖自动名片。单独提供时固定显示卡片。可直接渲染行操作，详情未启用时 `openDetail` 为 `undefined` |
+| `cardFields` | `readonly string[]`，在 `responsiveCards` 下按 ID 选取并排列自动名片字段，可包含 `inList: false` 的字段，独立于表格和详情。跳过密码和未知 ID，重复项取第一次。空数组回到表格。自定义 `card` 优先 |
+| `responsiveCards` | 默认按列表字段生成名片，排除 `inList: false` 和密码。小于 48rem 默认名片，手动切换仅对当前实例有效。启用 `selection` 或无可显示字段且未传 `card` 时保留表格 |
 | `detailColumns` | 点击后打开详情抽屉的列 key，例如 `['title']` |
 | `sortableColumns` | 只声明后端支持的排序字段。为空时不显示排序按钮。 |
 | `tablePreferencesKey` | 表格视图默认按 `crud.resource.name` 记忆选择。可传独立键，传空串关闭。查询重置清除记住的排序，保留列布局。 |

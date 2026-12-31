@@ -15,7 +15,7 @@
     const crud = ui.defineCrud({ name: 'users', label: '用户', fields: [{ id: 'email', label: '邮箱', type: 'email', validation: { required: true } }], api: { list: async () => ({ items: [{ id: 'u1', email: 'ada@example.com' }], total: 1, page: 1, pageSize: 20 }) } })
     const props: CrudPageProps = { crud, data: { items: [{ id: 'u1', email: 'ada@example.com' }], total: 1, page: 1, pageSize: 20 }, permissions: { create: true, update: true, delete: false } }
   </script>
-  <CrudPage {...props} />
+  <CrudPage {...props} responsiveCards cardFields={['email']} />
   ```
 -->
 <script lang='ts'>
@@ -37,6 +37,7 @@
   import Pagination from '../../compounds/Pagination.svelte'
   import Button from '../../primitives/Button.svelte'
   import IconButton from '../../primitives/IconButton.svelte'
+  import { formatCrudValue } from './crud-field-display.js'
   import CrudDeleteConfirm from './CrudDeleteConfirm.svelte'
   import CrudDetailPanel from './CrudDetailPanel.svelte'
   import CrudEditPanel from './CrudEditPanel.svelte'
@@ -155,6 +156,7 @@
     toolbarActions,
     card,
     responsiveCards = false,
+    cardFields: cardFieldIds,
     quickFilter,
     sortableColumns = [],
     tablePreferencesKey,
@@ -213,7 +215,7 @@
     filterControl?: Snippet<[FilterControlContext]>
     /** 每行额外操作按钮插槽。 */
     listItemActions?: Snippet<[Record<string, unknown>]>
-    /** 自定义表格单元格；参数依次为行记录和列 key。 */
+    /** 自定义表格与自动名片中的字段内容，参数依次为行记录和字段 id。 */
     tableCell?: Snippet<[Record<string, unknown>, string]>
     /** 点击表格行时的回调。 */
     onrowclick?: (item: Record<string, unknown>) => void
@@ -227,10 +229,12 @@
     toolbarLeading?: Snippet
     /** 页面右侧自定义操作插槽。 */
     toolbarActions?: Snippet
-    /** 卡片内容可复用本行操作与详情入口。 */
+    /** 覆盖自动名片，复用本行操作与详情入口。单独传入时固定显示卡片。 */
     card?: CrudPageProps['card']
-    /** 窄屏默认卡片，提供手动切换入口。 */
+    /** 按列表字段自动生成名片，排除密码。窄屏默认名片，支持手动切换。启用行选择时保留表格。 */
     responsiveCards?: boolean
+    /** 自动名片的字段 id 与顺序。默认沿用列表字段，显式配置时独立于 inList。 */
+    cardFields?: readonly string[]
     /** 切换单个已提交的筛选条件。 */
     quickFilter?: CrudPageProps['quickFilter']
     /** 后端支持的可排序列；为空时不显示排序按钮。 */
@@ -409,13 +413,32 @@
     selectedKeys = keys
     onselectionchange?.(keys)
   }
-  // 单独提供 card 时仍固定显示卡片。选择列仅在表格中可用，不能因屏幕变窄而丢失批量操作。
-  const switchable = $derived(!!card && responsiveCards && !selection)
+  const listFields = $derived(crud.getListFields())
+  // 显式选择只从资源声明中解析，不读取记录的任意键，也不继承表格的个人列偏好。
+  const cardFields = $derived.by(() => {
+    if (cardFieldIds === undefined)
+      return listFields.filter(field => field.inList !== false && field.type !== 'password')
+
+    const byId = new Map(crud.resource.fields.map(field => [field.id, field]))
+    return [
+      ...new Set(cardFieldIds),
+    ]
+      .map(id => byId.get(id))
+      .filter((field): field is FieldDef => !!field && field.type !== 'password')
+  })
+  const cardTitle = $derived(cardFields[0])
+  const cardContact = $derived(['email', 'tel', 'url'].includes(cardFields[1]?.type)
+    ? cardFields[1]
+    : undefined)
+  const cardAttributes = $derived(cardFields.slice(cardContact ? 2 : 1))
+  const switchable = $derived(responsiveCards && !selection && (!!card || !!cardTitle))
   const narrow = $derived(switchable && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? new MediaQuery('(max-width: 47.999rem)')
     : undefined)
   let preferCards = $state<boolean>()
-  const showCards = $derived(!!card && (!responsiveCards || (switchable && (preferCards ?? narrow?.current ?? false))))
+  const showCards = $derived(responsiveCards
+    ? switchable && (preferCards ?? narrow?.current ?? false)
+    : !!card)
   const selectedCount = $derived(!showCards && selection
     ? selectedKeys.length
     : 0)
@@ -769,7 +792,7 @@
 
   // 用于 DataTable 的 columns（含自定义渲染）
   /** DataTable 列定义，补充受控排序所需的列元数据。 */
-  const timeKeys = $derived(new Set(crud.getListFields().filter(field =>
+  const timeKeys = $derived(new Set(listFields.filter(field =>
     field.type === 'date' || field.type === 'datetime').map(field => field.id)))
   const dtColumns = $derived(
     tableColumns.map(col => ({
@@ -842,6 +865,50 @@
   {#if listItemActions}
     {@render listItemActions(item)}
   {/if}
+{/snippet}
+
+{#snippet cardValue(item: Record<string, unknown>, field: FieldDef)}
+  {#if tableCell}
+    {@render tableCell(item, field.id)}
+  {:else}
+    {field.render
+      ? field.render(item[field.id], item)
+      : formatCrudValue(field, item[field.id])}
+  {/if}
+{/snippet}
+
+{#snippet cardField(item: Record<string, unknown>, field: FieldDef)}
+  {#if detailColumns.includes(field.id)}
+    <button type='button' class='max-w-full cursor-pointer rounded-field text-start hover:underline'
+            onclick={() => openDetail(item)}>{@render cardValue(item, field)}</button>
+  {:else}
+    {@render cardValue(item, field)}
+  {/if}
+{/snippet}
+
+{#snippet defaultCard(item: Record<string, unknown>)}
+  <article class={[
+    'hai-crud-card',
+    { 'is-compact': isCompact },
+  ]}>
+    <div class='hai-crud-card-heading'>
+      <h3>{@render cardField(item, cardTitle)}</h3>
+      {#if cardContact}
+        <div class='hai-crud-contact'>{@render cardField(item, cardContact)}</div>
+      {/if}
+      {#if hasRowActions}
+        <div class='hai-crud-card-actions'>{@render rowActions(item)}</div>
+      {/if}
+    </div>
+    {#if cardAttributes.length}
+      <dl>
+        {#each cardAttributes as field (field.id)}
+          <dt>{resolveText(field.label)}</dt>
+          <dd>{@render cardField(item, field)}</dd>
+        {/each}
+      </dl>
+    {/if}
+  </article>
 {/snippet}
 
 {#snippet listEmpty()}
@@ -963,18 +1030,27 @@
           <div class='h-full w-1/3 animate-pulse rounded-full bg-primary/60'></div>
         </div>
       {/if}
-      {#if card && showCards}
+      {#if showCards}
         <!-- 卡片视图使用独立滚动容器，分页栏始终保留在容器外。 -->
-        <div class='hai-crud-cards min-h-0 flex-initial overflow-auto' class:pb-3={!responsiveCards}>
+        <div class='hai-crud-cards min-h-0 flex-initial overflow-auto'>
           {#if hasItems}
-            <div class='grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] content-start gap-3'>
+            <div class={[
+              'grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] content-start',
+              isCompact
+                ? 'gap-2 pb-3'
+                : 'gap-3 pb-4',
+            ]}>
               {#each data.items as item (String(item[keyField]))}
                 {#snippet itemActions()}
                   {@render rowActions(item)}
                 {/snippet}
-                {@render card(item, itemActions, rowClickDetail || detailColumns.length
-                  ? () => openDetail(item)
-                  : undefined)}
+                {#if card}
+                  {@render card(item, itemActions, rowClickDetail || detailColumns.length
+                    ? () => openDetail(item)
+                    : undefined)}
+                {:else}
+                  {@render defaultCard(item)}
+                {/if}
               {/each}
             </div>
           {:else if loaded}
@@ -1094,6 +1170,87 @@
 />
 
 <style>
+  .hai-crud-card {
+    container: crud-card / inline-size;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 14%, transparent);
+    border-radius: min(var(--radius-box), .625rem);
+    background: var(--color-base-100);
+    font-size: .875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .hai-crud-card.is-compact {
+    padding: .75rem;
+    font-size: .8125rem;
+  }
+  .hai-crud-card:focus-within {
+    border-color: var(--color-primary);
+  }
+  .hai-crud-card-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .25rem .75rem;
+  }
+  .hai-crud-card h3 {
+    font-size: 1.125em;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .hai-crud-contact {
+    grid-column: 1;
+  }
+  .hai-crud-contact, .hai-crud-card dt {
+    color: color-mix(in srgb, var(--color-base-content) 72%, transparent);
+  }
+  .hai-crud-card-actions {
+    grid-area: 1 / 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    align-items: center;
+    gap: .25rem;
+    /* 为三个触控按钮保留一行，额外操作可继续换行。 */
+    max-width: max(8.75rem, 45cqi);
+  }
+  .hai-crud-contact + .hai-crud-card-actions {
+    grid-row: 1 / span 2;
+  }
+  .hai-crud-card-actions:empty {
+    display: none;
+  }
+  .hai-crud-card dl {
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    gap: .5rem 1rem;
+    align-items: baseline;
+    margin-top: .875em;
+    border-top: 1px solid color-mix(in srgb, var(--color-base-content) 10%, transparent);
+    padding-top: .875em;
+  }
+  .hai-crud-card dd {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  @container crud-card (width < 20rem) {
+    .hai-crud-contact + .hai-crud-card-actions {
+      grid-row: 1;
+    }
+    .hai-crud-contact {
+      grid-column: 1 / -1;
+    }
+  }
+  @container crud-card (width < 12rem) {
+    .hai-crud-card-heading h3 {
+      grid-column: 1 / -1;
+    }
+    .hai-crud-card-heading .hai-crud-card-actions {
+      grid-area: auto / 1 / auto / -1;
+      max-width: 100%;
+    }
+  }
   .hai-crud-view button, .hai-crud-quick button {
     display: grid;
     place-items: center;

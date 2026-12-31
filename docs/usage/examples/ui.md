@@ -2028,9 +2028,13 @@
 
 #### CrudPage
 
-选择「快捷筛选与名片」可试用 `quickFilter` 和 `responsiveCards`。切换状态后检查已提交的查询条件。选择名片或表格，打开同一条记录的详情、编辑和删除确认。
+选择「快捷筛选与名片」。`responsiveCards` 从列表字段生成名片，`tableCell` 将状态显示成徽标。用 `quickFilter` 筛选后切换视图，核对同一成员的详情、编辑和删除确认。需要重排整张名片时再提供 `card`。选择「自选名片字段」，表格显示姓名、邮箱、状态、创建时间和更新时间，`cardFields` 让名片只显示前三项。
 
 ![CrudPage 快捷筛选与名片](../images/ui-crud-responsive.png)
+
+[用 14 个字段生成 5 项名片](../design/layouts.md#cards)中可切换完整与精简布局，再查看同一成员的详情。
+
+对照[自动名片的完整流程](../design/workflows.md#members)和[自定义成员目录](../design/layouts.md#work)。
 
 展开筛选可同时选择多个状态，也可切换到自定义筛选。查询、重置和筛选开关靠右排列。切换到「时间列与操作提示」，用 Tab 聚焦首行的编辑按钮。
 

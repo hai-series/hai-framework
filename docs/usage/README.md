@@ -28,7 +28,6 @@
 
 - **[开始使用](overview/README.md)** 选择工程结构，创建应用并登录，或在已有项目中接入一个包。
 - **[订单运营台教程](getting-started/tutorial.md)** 从空项目做到订单录入、查询与权限验证，再按需添加审计、通知和 AI。
-- **[设计规范](design/README.md)** 从用户任务选择布局、交互和视觉层级，按实例检查各端体验。
 - **[开发指南](development/README.md)** 查找页面与 API、认证、事务、附件、模型调用和智能体的实现方法。
 - **[技术参考](reference/README.md)** 按包名定位最小接入示例、方法签名、配置字段和数据结构。
 - **[部署与运维](operations/README.md)** 构建并发布应用，验收结果，排查故障或回退版本。
@@ -40,6 +39,8 @@
 ## 技术参考
 
 [模块索引](reference/README.md) · [API 和用法](function/README.md) · [配置项](configuration/README.md) · [数据结构](data/README.md)
+
+[界面设计规范](design/README.md)提供 AI 生成清单和[完整的成员 CRUD 示例](design/workflows.md#members)。
 
 <a id="版本示例与验证"></a>
 <a id="versions-and-examples"></a>

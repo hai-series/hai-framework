@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docChapter, docLink, docLocales, docSlug } from '../src/lib/doc-links.js'
+import { docChapter, docLink, docLocales, docSlug, parseDocSlug } from '../src/lib/doc-links.js'
 import { contentHref, getDocument, getDocumentPage, getNavigation, routeDocuments, searchIndex } from '../src/lib/server/docs.js'
 import { searchDocuments } from '../src/lib/services/search.js'
 
@@ -68,7 +68,7 @@ describe('公开手册的静态阅读契约', () => {
           throw new Error(`Missing document: ${source}`)
         targets.set(source, new Set(document.sections.map(part => part.id).filter(id => id !== undefined)))
         for (const part of document.sections) {
-          for (const match of part.html.matchAll(/href="((?:\/docs\/|#)[^"]*)"/g)) {
+          for (const match of part.html.matchAll(/href="((?:\/(?:docs|design)\/|#)[^"]*)"/g)) {
             const href = decodeURIComponent(match[1])
             links.push({
               source,
@@ -94,6 +94,16 @@ describe('公开手册的静态阅读契约', () => {
     expect(results.some(result => result.href === '/docs/configuration/identity/#session-limits')).toBe(true)
     expect(searchDocuments('maxAge 非存在关键词xyz', entries)).toEqual([])
     expect(new Set(entries.map(entry => entry.href)).size).toBe(entries.length)
+  })
+
+  it('设计规范链接按栏目和语言生成，保留挂载目录和跨栏目锚点', () => {
+    expect(parseDocSlug('getting-started/')).toEqual({ slug: 'getting-started', locale: 'zh-CN' })
+    expect(parseDocSlug('workflows/')).toEqual({ slug: 'workflows', locale: 'zh-CN' })
+    expect(docLink('design/README.md', '/preview')).toBe('/preview/design/')
+    expect(docLink('design/README.ja.md', base)).toBe('/design/ja/')
+    expect(contentHref('../design/layouts.md#work', 'function/ui.en.md', base)).toBe('/design/en/layouts/#work')
+    expect(contentHref('../function/ui.md#forms', 'design/README.ja.md', base)).toBe('/docs/ja/function/ui/#forms')
+    expect(docLink('design-system.md', base)).toBe('/docs/design-system/')
   })
 
   it('三语使用各自的章节地址，旧译文地址找不到文档', async () => {
@@ -132,6 +142,9 @@ describe('公开手册的静态阅读契约', () => {
 
   it.each(['zh-CN', 'en-US', 'ja-JP'] as const)('%s 按完整标识符定位到实际小节', async (locale) => {
     const entries = await searchIndex(base, locale)
+    expect(entries.some(entry => /\/docs\/(?:en\/|ja\/)?design\//.test(entry.href))).toBe(false)
+    const workflow = `${docLink('design/workflows.md', base, locale)}#members`
+    expect(searchDocuments('CRUD', entries).map(entry => entry.href)).toContain(workflow)
     expect(entries.every(entry => entry.sourceLocale === locale && !entry.partialTranslation)).toBe(true)
     expect(new Set(entries.map(entry => entry.href)).size).toBe(entries.length)
     for (const [term, file, anchor] of [

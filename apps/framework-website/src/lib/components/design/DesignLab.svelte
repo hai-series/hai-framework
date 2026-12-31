@@ -4,6 +4,7 @@
   import { browser } from '$app/env'
   import { on } from 'svelte/events'
   import * as m from '#lib/paraglide/messages.js'
+  import CopyCode from '../CopyCode.svelte'
   import Source from '../ui/Source.svelte'
 
   const { lab }: { lab: { anchor: string, examples: DesignExample[] } } = $props()
@@ -24,8 +25,9 @@
   let showCounterCode = $state(false)
   let narrow = $state(false)
   const item = $derived(lab.examples[index])
+  const single = $derived(lab.examples.length === 1)
   // 导航和布局在对比时也保留可用宽度，以免意外触发手机断点。
-  const wide = $derived(item.count !== undefined || lab.anchor === 'work' || lab.anchor === 'entry' || item.name === 'Quick' || item.name === 'Sort')
+  const wide = $derived(single || item.count !== undefined || lab.anchor === 'work' || lab.anchor === 'entry' || item.name === 'Quick' || item.name === 'Sort')
   const loaded = $derived(browser
     ? demos[item.path]()
     : undefined)
@@ -33,6 +35,21 @@
   const counter = $derived(browser && compared
     ? demos[`./counterexamples/${item.name}.svelte`]()
     : undefined)
+
+  // 复制固定的正例，排除当前试填数据和反例源码。
+  const reference = $derived([
+    `# ${item.title}`,
+    m.design_ai_goal(),
+    m.design_ai_check(),
+    `## ${m.design_how()}`,
+    item.fix,
+    `## ${m.design_verify()}`,
+    item.action,
+    item.result,
+    `## ${m.design_good_source()}`,
+    m.design_use(),
+    ['```svelte', item.code, '```'].join('\n'),
+  ].join('\n\n'))
 
   function select(next: number) {
     index = next
@@ -81,16 +98,18 @@
 {/snippet}
 
 <div class='lab' data-design-lab={lab.anchor}>
-  <div class='choices' role='group' aria-label={m.design_choose()}>
-    {#each lab.examples as example, i (example.name)}
-      <button type='button' aria-pressed={index === i} onclick={() => select(i)}>{example.title}</button>
-    {/each}
-  </div>
-  <select aria-label={m.design_choose()} class='select w-full' value={index} onchange={e => select(Number(e.currentTarget.value))}>
-    {#each lab.examples as example, i (example.name)}
-      <option value={i}>{i + 1} / {lab.examples.length} · {example.title}</option>
-    {/each}
-  </select>
+  {#if !single}
+    <div class='choices' role='group' aria-label={m.design_choose()}>
+      {#each lab.examples as example, i (example.name)}
+        <button type='button' aria-pressed={index === i} onclick={() => select(i)}>{example.title}</button>
+      {/each}
+    </div>
+    <select aria-label={m.design_choose()} class='select w-full' value={index} onchange={e => select(Number(e.currentTarget.value))}>
+      {#each lab.examples as example, i (example.name)}
+        <option value={i}>{i + 1} / {lab.examples.length} · {example.title}</option>
+      {/each}
+    </select>
+  {/if}
   <div class='stage' data-design-example={item.name}>
     <div class='controls'>
       <div class='switch' role='group' aria-label={m.design_mode()}>
@@ -99,6 +118,7 @@
         {/each}
       </div>
       <div class='actions'>
+        {#key item.name}<span class='text-primary'><CopyCode code={reference} label={m.design_copy_ai()} /></span>{/key}
         {#if view !== 2}
           <button class='size-switch' type='button' aria-pressed={narrow} onclick={() => narrow = !narrow}>
             <span class={narrow ? 'icon-[tabler--device-desktop]' : 'icon-[tabler--device-mobile]'} aria-hidden='true'></span>
@@ -119,6 +139,7 @@
       <div class='hint' aria-live='polite'>
         <span class='icon-[tabler--hand-click] mt-0.5 size-5 shrink-0 text-primary' aria-hidden='true'></span>
         <div>{item.action}
+          {#if single && view === 0}<p class='mt-2'><b>{m.design_verify()}</b> · {item.result}</p>{/if}
           {#if view === 1}<p class='mt-1 text-xs'>{m.design_both()}</p>{/if}
         </div>
       </div>
@@ -210,7 +231,7 @@
     .lab button { padding: .45rem .55rem; min-height: 2.75rem; }
     .controls { padding: .35rem; gap: .1rem; }
     .hint { padding: .7rem .8rem; }
-    .switch { flex: 1; flex-wrap: nowrap; }
+    .switch { flex: 1 0 100%; flex-wrap: nowrap; }
     .switch button { flex: auto; line-height: 1.3; padding-inline: .32rem; }
   }
 </style>

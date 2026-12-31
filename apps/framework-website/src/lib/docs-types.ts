@@ -14,6 +14,7 @@ export interface DocNavigation {
   version: number
   locales: Record<string, { title: string, path: string }>
   sections: DocNode[]
+  design: DocNode[]
 }
 
 export interface SearchEntry {
@@ -36,4 +37,25 @@ export interface DesignExample {
   fix: string
   code: string
   counterCode: string
+}
+
+/** 供手册和设计规范共同渲染的静态数据。只传递处理过的 HTML。 */
+export interface DocumentPageData {
+  design: boolean
+  componentLinks?: Record<string, string>
+  document: {
+    file: string
+    title: string
+    description: string
+    locale: DocLocale
+    sourceLocale: DocLocale
+    sourceUrl: string
+    partialTranslation: boolean
+    headings: { id: string, title: string, depth: number }[]
+    sections: {
+      id?: string
+      sanitized: string
+      lab?: { anchor: string, examples: DesignExample[], reference: string }
+    }[]
+  }
 }

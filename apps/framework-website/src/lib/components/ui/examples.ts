@@ -968,18 +968,11 @@ export function exampleCode(name: string, fields: UiField[], values: Values, con
     {#if key === 'status'}
       <Badge size='sm' variant={item.status === statuses[0] ? 'success' : item.status === statuses[1] ? 'warning' : 'ghost'}>{String(item.status)}</Badge>
     {:else}
-      <span class={key === 'name' ? 'font-medium whitespace-nowrap' : 'whitespace-nowrap text-base-content/80'}>{String(item[key] ?? '')}</span>
+      ${values.responsiveCards
+        ? '{String(item[key] ?? \'\')}'
+        : '<span class={key === \'name\' ? \'font-medium whitespace-nowrap\' : \'whitespace-nowrap text-base-content/80\'}>{String(item[key] ?? \'\')}</span>'}
     {/if}
   {/snippet}`)
-    if (values.responsiveCards) {
-      snippets.push(`  {#snippet card(item, actions, openDetail)}
-    <article class="rounded-box border border-base-content/15 p-4">
-      <button type="button" onclick={openDetail} class="font-semibold">{String(item.name)}</button>
-      <p>{String(item.status)}</p>
-      <div class="flex justify-end">{@render actions()}</div>
-    </article>
-  {/snippet}`)
-    }
     handled.add('filterControl')
     handled.add('tableCell')
     handled.add('crud')

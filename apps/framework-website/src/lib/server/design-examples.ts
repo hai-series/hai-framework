@@ -26,6 +26,12 @@ const groups: Record<string, Record<string, string[]>> = {
       'Refund',
     ],
   },
+  'design/workflows': {
+    members: ['MemberCrud'],
+    queue: ['ReviewQueue'],
+    invite: ['InviteSteps'],
+    batch: ['BatchReview'],
+  },
   'design/layouts': {
     navigation: ['Direct', 'Horizontal', 'Rail', 'Tree'],
     work: [
@@ -36,6 +42,7 @@ const groups: Record<string, Record<string, string[]>> = {
       'Tasks',
       'Dashboard',
     ],
+    cards: ['MemberCards'],
     entry: [
       'SignIn',
       'Mobile',

@@ -32,19 +32,30 @@ export function docSlug(file: string, locale = docFileLocale(file)): string {
     : chapter, locale)
 }
 
-export function docLink(file: string, base: string, locale = docFileLocale(file)): string {
-  return docChapterLink(docSlug(file, 'zh-CN'), base, locale)
+/** 文档源保留原相对路径，发布时把设计规范移到与组件并列的栏目。 */
+export function chapterRoute(chapter: string, locale: DocLocale) {
+  if (chapter === 'design' || chapter.startsWith('design/')) {
+    return {
+      area: 'design',
+      slug: localizedDocSlug(chapter.slice('design/'.length), locale),
+    } as const
+  }
+  return {
+    area: 'docs',
+    slug: localizedDocSlug(chapter, locale),
+  } as const
 }
 
-function docChapterLink(chapter: string, base: string, locale: DocLocale): string {
-  const slug = localizedDocSlug(chapter, locale)
-  return `${base}/docs/${slug
+export function docLink(file: string, base: string, locale = docFileLocale(file)): string {
+  const { area, slug } = chapterRoute(docSlug(file, 'zh-CN'), locale)
+  return `${base}/${area}/${slug
     ? `${slug}/`
     : ''}`
 }
 
-export function parseDocSlug(slug: string): DocChapter {
-  const [prefix, ...segments] = slug.replace(/\/$/, '').split('/')
+export function parseDocSlug(path: string): DocChapter {
+  const slug = path.replace(/\/$/, '')
+  const [prefix, ...segments] = slug.split('/')
   const locale = localeForPrefix(prefix)
   if (locale && locale !== 'zh-CN') {
     return {
@@ -55,16 +66,16 @@ export function parseDocSlug(slug: string): DocChapter {
   return { slug, locale: 'zh-CN' }
 }
 
-export function docChapter(pathname: string, base: string, area: 'docs' | 'ui' = 'docs'): DocChapter | undefined {
+export function docChapter(pathname: string, base: string, area: 'docs' | 'design' | 'ui' = 'docs'): DocChapter | undefined {
   const prefix = `${base}/${area}`
   if (pathname === prefix)
     return parseDocSlug('')
   if (pathname.startsWith(`${prefix}/`))
-    return parseDocSlug(pathname.slice(prefix.length + 1).replace(/\/$/, ''))
+    return parseDocSlug(pathname.slice(prefix.length + 1))
 }
 
 export function siteLocale(pathname: string, base: string) {
-  return (docChapter(pathname, base) ?? docChapter(pathname, base, 'ui'))?.locale
+  return (docChapter(pathname, base) ?? docChapter(pathname, base, 'design') ?? docChapter(pathname, base, 'ui'))?.locale
 }
 
 export function docTitle(node: DocNode, locale: DocLocale): string {
@@ -74,5 +85,5 @@ export function docTitle(node: DocNode, locale: DocLocale): string {
 export function searchIndexLink(base: string, locale: DocLocale): string {
   return locale === 'zh-CN'
     ? `${base}/search-index.json`
-    : `${docChapterLink('', base, locale)}search-index.json`
+    : `${docLink('README.md', base, locale)}search-index.json`
 }

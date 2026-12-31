@@ -26,6 +26,7 @@ vi.mock('node:fs/promises', () => ({
         locales: {
           'ja-JP': { title: '目次' },
         },
+        design: [],
         sections: [
           {
             id: 'missing',

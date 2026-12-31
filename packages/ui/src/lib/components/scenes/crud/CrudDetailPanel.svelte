@@ -25,6 +25,7 @@
   import Modal from '../../compounds/Modal.svelte'
   import Badge from '../../primitives/Badge.svelte'
   import Button from '../../primitives/Button.svelte'
+  import { formatCrudValue, resolveOptions } from './crud-field-display.js'
 
   /**
    * 详情/列表对字段定义的局部视图，不是独立的公开资源模型。
@@ -92,50 +93,6 @@
       : text
   }
 
-  function resolveOptions(options?: FieldDef['options']): Array<{ label: string, value: string | number | boolean }> {
-    if (!options)
-      return []
-    return typeof options === 'function'
-      ? options()
-      : options
-  }
-
-  function formatValue(field: FieldDef, value: unknown): string {
-    if (value === null || value === undefined)
-      return uiM('crud_detail_empty')
-
-    if (field.render && item) {
-      return field.render(value, item)
-    }
-
-    if (field.type === 'select' || field.type === 'radio') {
-      const opts = resolveOptions(field.options)
-      const found = opts.find(o => String(o.value) === String(value))
-      return found?.label ?? String(value)
-    }
-
-    if (field.type === 'multi-select' && Array.isArray(value)) {
-      const opts = resolveOptions(field.options)
-      return value.map((v) => {
-        const found = opts.find(o => String(o.value) === String(v))
-        return found?.label ?? String(v)
-      }).join(', ')
-    }
-
-    if (field.type === 'boolean' || field.type === 'checkbox') {
-      return value ? '✓' : '✗'
-    }
-
-    if (field.type === 'date' && (typeof value === 'string' || typeof value === 'number' || value instanceof Date)) {
-      return new Date(value as string | number).toLocaleDateString()
-    }
-    if (field.type === 'datetime' && (typeof value === 'string' || typeof value === 'number' || value instanceof Date)) {
-      return new Date(value as string | number).toLocaleString()
-    }
-
-    return String(value)
-  }
-
   const detailFields = $derived(
     [...fields]
       .filter(f => f.inDetail !== false)
@@ -175,7 +132,9 @@
                 {/each}
               </div>
             {:else}
-              {formatValue(field, value)}
+              {value != null && field.render
+                ? field.render(value, item)
+                : formatCrudValue(field, value)}
             {/if}
           </div>
         </div>
