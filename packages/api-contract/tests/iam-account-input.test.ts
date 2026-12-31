@@ -9,6 +9,7 @@ import {
   IamRegisterInputSchema,
   IamRoleSchema,
   IamSendOtpDataSchema,
+  IamUpdateCurrentUserInputSchema,
   IamUserSchema,
 } from '../src/index.js'
 
@@ -48,6 +49,23 @@ it('公开注册不能自行设置账号状态、期限或管理员启用标记'
   expect(input).not.toHaveProperty('accountType')
   expect(input).not.toHaveProperty('enabled')
   expect(input).not.toHaveProperty('accountExpiresAt')
+})
+
+it('普通更新只接受按键合并的 metadata，头像须走专用入口', () => {
+  const metadata = { locale: 'en-US', old: null }
+  expect(IamUpdateCurrentUserInputSchema.parse({ metadata })).toEqual({ metadata })
+  expect(IamAdminUpdateUserInputSchema.parse({ id: 'u', email: '' })).toEqual({ id: 'u', email: '' })
+  for (const key of ['avatar', 'avatarUrl', 'metadataPatch']) {
+    expect(IamUpdateCurrentUserInputSchema.safeParse({ [key]: 'obsolete' }).success).toBe(false)
+    expect(IamAdminUpdateUserInputSchema.safeParse({ id: 'u', [key]: 'obsolete' }).success).toBe(false)
+  }
+})
+
+it('当前用户可省略邮箱或用空字符串清空，仍拒绝错误地址和空邮箱注册', () => {
+  expect(IamUpdateCurrentUserInputSchema.parse({ username: 'renamed' })).toEqual({ username: 'renamed' })
+  expect(IamUpdateCurrentUserInputSchema.parse({ email: '' })).toEqual({ email: '' })
+  expect(IamUpdateCurrentUserInputSchema.safeParse({ email: 'invalid' }).success).toBe(false)
+  expect(IamRegisterInputSchema.safeParse({ username: 'member', password: 'ExampleOnly123!', email: '' }).success).toBe(false)
 })
 
 it('管理更新拒绝非法状态或无效时间，不能静默改变语义', () => {

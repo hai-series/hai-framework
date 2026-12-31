@@ -151,6 +151,8 @@ const previewPath = '/api/v1' + apiContract.pathOf(widgetContract.preview)
 
 <a id="response-schemas"></a>
 
+`apiContract.iam.auth.updateCurrentUser` 对应 `PUT /auth/me`。省略 `email` 保留原值，传 `email: ''` 清空邮箱。非空邮箱仍须符合格式要求。注册时没有邮箱就省略该字段。 `metadata` 按键合并，值为 `null` 的键删除。禁止传入 `avatar` 或 `avatarUrl`，请使用应用的专用上传入口。
+
 `apiContract.iam.auth` 中的 `loginWithLdap` 和 `loginWithOAuth2` 用 `IamExternalLoginSchema` 区分会话和待绑定结果。出现 `bindingRequired` 时，使用 `ticket` 和本地密码调用 `bindExternal`。用户列表按 `authSource` 筛选，传 `include: ['authSource']` 后从 `authSources` 读取绑定类型。
 
 ### 选用 HTTP 扩展契约

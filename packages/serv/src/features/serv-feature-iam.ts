@@ -130,24 +130,11 @@ export function createIamProcedures(deps: IamProcedureDeps) {
 
     .route('auth.updateCurrentUser')
     .auth()
-    .handle(async ({ input, context }) => {
+    .handle(({ input, context }) => {
       const token = context.accessToken
       if (!token)
         return core.err(HaiCommonError.UNAUTHORIZED, servM('serv_errorUnauthorized', { locale: context.locale }))
-      const policy = await iam.getPublicConfig()
-      if (!policy.success)
-        return policy
-      // 标准资料入口与独立资料/头像入口共用策略；混合更新优先使用资料用途。
-      const operations = [
-        ...(Object.keys(input).some(key => key !== 'avatarUrl')
-          ? ['iam.profile.update']
-          : []),
-        ...(input.avatarUrl !== undefined
-          ? ['iam.profile.avatar']
-          : []),
-      ]
-      const operation = operations.find(value => policy.data.reauthentication.operations.includes(value)) ?? operations[0] ?? 'iam.profile.update'
-      return sensitive(context, operation, () => iam.user.updateCurrentUser(token, input))
+      return sensitive(context, 'iam.profile.update', () => iam.user.updateCurrentUser(token, input))
     })
 
     .route('users.list')
@@ -178,7 +165,7 @@ export function createIamProcedures(deps: IamProcedureDeps) {
       // 防止自删：避免管理员误删自己的账号导致授权锁死。
       if (context.session.userId === input.id)
         return core.err(HaiCommonError.FORBIDDEN, servM('serv_iamCannotDeleteCurrentUser', { locale: context.locale }))
-      return sensitive(context, 'iam.users.delete', () => iam.user.deleteUser(input.id))
+      return sensitive(context, 'iam.users.delete', async () => mapHaiResult(await iam.user.deleteUser(input.id), () => undefined))
     })
 
     .route('users.resetPassword')

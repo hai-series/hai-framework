@@ -362,7 +362,8 @@ it('管理端更新拒绝无效角色时保留原资料、状态和会话', asyn
   expect(await iam.auth.verifyToken(login.data.tokens.accessToken)).toMatchObject({ success: true })
 })
 
-it.each(['iam.profile.update', 'iam.profile.avatar'])('标准资料入口也执行 %s 再认证，不能绕过独立资料入口', async (operation) => {
+it('标准资料更新仅接受资料字段并执行资料再认证', async () => {
+  const operation = 'iam.profile.update'
   await iam.close()
   expect((await iam.init({
     reauthentication: {
@@ -371,17 +372,7 @@ it.each(['iam.profile.update', 'iam.profile.avatar'])('标准资料入口也执�
     },
   })).success).toBe(true)
   await signInAdmin()
-  const input = operation.endsWith('avatar')
-    ? { avatarUrl: 'https://example.test/avatar.png' }
-    : { displayName: 'Updated profile' }
-  const unprotected = operation.endsWith('avatar')
-    ? { displayName: 'Unprotected profile' }
-    : { avatarUrl: 'https://example.test/unprotected-avatar.png' }
-  expect((await client.iam.auth.updateCurrentUser(unprotected)).success).toBe(true)
-  expect(await client.iam.auth.updateCurrentUser({ displayName: 'Mixed update', avatarUrl: 'https://example.test/mixed-avatar.png' })).toMatchObject({
-    success: false,
-    error: { code: HaiIamError.REAUTHENTICATION_REQUIRED.code },
-  })
+  const input = { displayName: 'Updated profile' }
   expect(await client.iam.auth.updateCurrentUser(input)).toMatchObject({
     success: false,
     error: { code: HaiIamError.REAUTHENTICATION_REQUIRED.code },

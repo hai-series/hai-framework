@@ -259,6 +259,8 @@ console.info(result.data.state) // ready
 
 #### 利用例：同じ Serv アプリに IAM を登録する
 
+`PUT /auth/me` には変更した項目だけを送ります。`email` を省略すると現在のアドレスを維持し、空文字列を送ると解除します。`IamUpdateCurrentUserInputSchema` は空でないメールアドレスの形式を検証します。アドレスなしで登録する場合は `email` を省略してください。 本人と管理者の更新では `metadata` をキーごとにマージします。`{ metadata: { theme: 'dark' } }` で他の設定を保持し、`{ metadata: { theme: null } }` でテーマを削除します。 プロフィール更新では `avatar` と `avatarUrl` を受け付けません。アバター専用のアップロード API を使ってください。
+
 ホストは IAM とその依存関係を先に初期化します。同じ IAM インスタンスをエンドポイント実装と Serv アプリの両方に渡します。Serv は保護されたリクエストの Bearer トークンを検証し、セッション情報を提供します。
 
 ```ts

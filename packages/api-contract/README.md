@@ -24,6 +24,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 Serv 和 Kit 在 `HttpContractContext` 中提供 `traceId` 和 `requestId`。公共错误的 `traceId` 可省略，填写时必须是 32 位小写十六进制数且不能全为零。一次 HTTP 请求的 `requestId` 不能替代它。
 
+通过 `PUT /auth/me` 保存个人资料时，只提交改动过的字段。省略 `email` 会保留原值，传空字符串会清空邮箱。 本人和管理员通过 `metadata` 按键合并扩展属性。传入 `{ metadata: { theme: 'dark' } }` 保留语言等其他设置。传入 `{ metadata: { theme: null } }` 删除主题。 普通资料更新拒绝 `avatar` 和 `avatarUrl`，更换头像请使用专用上传接口。
+
 `FeedbackListInputSchema` 接受 `search` 与可选的 Unix 毫秒边界 `startTime`、`endTime`。同时传入时起点必须早于终点。
 
 | 任务             | 调用入口                           | 专节                                                              |

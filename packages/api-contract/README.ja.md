@@ -24,6 +24,8 @@ pnpm add @h-ai/api-contract zod@^4
 
 Serv と Kit は `HttpContractContext` に `traceId` と `requestId` を設定します。公開エラーの `traceId` は省略できます。指定する場合は 32 桁の小文字の 16 進数で、全桁がゼロの値は使えません。`requestId` は HTTP リクエストごとに使います。
 
+`PUT /auth/me` には変更した項目だけを送ります。`email` を省略すると現在のアドレスを維持し、空文字列を送ると解除します。 本人と管理者の更新では `metadata` をキーごとにマージします。`{ metadata: { theme: 'dark' } }` で他の設定を保持し、`{ metadata: { theme: null } }` でテーマを削除します。 プロフィール更新では `avatar` と `avatarUrl` を受け付けません。アバター専用のアップロード API を使ってください。
+
 `FeedbackListInputSchema` は `search` と Unix ミリ秒の `startTime`、`endTime` を受け付けます。両方を指定するときは開始を終了より前にします。
 
 | 操作                       | 入口                               | 詳細                                                                   |

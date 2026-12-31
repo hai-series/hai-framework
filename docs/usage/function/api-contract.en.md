@@ -257,6 +257,8 @@ With `r-99`, the handler returns a failed `HaiResult`. A standard Serv contract 
 
 #### Scenario: Mount IAM in a Serv application
 
+Send only changed fields to `PUT /auth/me`. Omit `email` to keep the current address or send an empty string to clear it. `IamUpdateCurrentUserInputSchema` still validates nonempty addresses. Omit the email field when registering without an address. Profile updates by users and administrators merge `metadata` by key. Send `{ metadata: { theme: 'dark' } }` to keep other preferences or `{ metadata: { theme: null } }` to remove the theme. Profile updates reject `avatar` and `avatarUrl`. Use the dedicated upload endpoint for avatars.
+
 Initialize IAM and its dependencies in the host. Give the endpoint implementation and the Serv application the same IAM instance. Serv then verifies Bearer tokens and supplies a session on protected routes.
 
 ```ts

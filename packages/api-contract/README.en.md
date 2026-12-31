@@ -24,6 +24,8 @@ The application declares its contracts in code. The host reads the HTTP prefix a
 
 Serv and Kit provide `traceId` and `requestId` in `HttpContractContext`. When present, a public error’s `traceId` must contain 32 lowercase hexadecimal digits with at least one nonzero digit. Use `requestId` to identify a single HTTP request.
 
+Send only changed fields to `PUT /auth/me`. Omit `email` to keep the current address or send an empty string to clear it. Profile updates by users and administrators merge `metadata` by key. Send `{ metadata: { theme: 'dark' } }` to keep other preferences or `{ metadata: { theme: null } }` to remove the theme. Profile updates reject `avatar` and `avatarUrl`. Use the dedicated upload endpoint for avatars.
+
 `FeedbackListInputSchema` accepts `search` and optional Unix millisecond bounds `startTime` and `endTime`. When supplied together, the start must precede the end.
 
 | Task                          | Entry point                        | Guide                                                                 |

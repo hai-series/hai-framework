@@ -260,6 +260,8 @@ console.info(result.data.state) // ready
 
 #### 场景：在同一 Serv 应用挂载 IAM
 
+通过 `PUT /auth/me` 保存个人资料时，只提交改动过的字段。省略 `email` 会保留原值，传空字符串会清空邮箱。`IamUpdateCurrentUserInputSchema` 仍会校验非空邮箱的格式。注册时请省略未填写的邮箱。 本人和管理员通过 `metadata` 按键合并扩展属性。传入 `{ metadata: { theme: 'dark' } }` 保留语言等其他设置。传入 `{ metadata: { theme: null } }` 删除主题。 普通资料更新拒绝 `avatar` 和 `avatarUrl`，更换头像请使用专用上传接口。
+
 宿主先初始化 IAM 与其依赖。将同一个 IAM 实例交给端点实现和 Serv 应用，后者在受保护的请求中验证 Bearer 令牌并提供会话信息。
 
 ```ts

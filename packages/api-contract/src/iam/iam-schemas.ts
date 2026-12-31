@@ -593,7 +593,7 @@ export const IamChangePasswordInputSchema = z.object({
 })
 
 /**
- * 当前用户更新入参 Schema。
+ * 当前用户更新入参 Schema。省略邮箱保留原值，空字符串表示清空。
  * @example
  * ```ts
  * import { IamUpdateCurrentUserInputSchema } from '@h-ai/api-contract'
@@ -602,11 +602,13 @@ export const IamChangePasswordInputSchema = z.object({
  * void value
  * ```
  */
-export const IamUpdateCurrentUserInputSchema = z.object({
+export const IamUpdateCurrentUserInputSchema = z.strictObject({
   username: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  email: z.union([
+    z.literal(''),
+    z.email(),
+  ]).optional(),
   displayName: z.string().optional(),
-  avatarUrl: z.string().optional(),
   phone: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 })
@@ -703,10 +705,9 @@ export const IamAdminUpdateUserInputSchema = z.strictObject({
   accountExpiresAt: z.coerce.date().nullable().optional(),
   id: z.string().min(1),
   username: z.string().min(1).optional(),
-  email: z.string().email().optional(),
+  email: IamUpdateCurrentUserInputSchema.shape.email,
   phone: z.string().optional(),
   displayName: z.string().optional(),
-  avatarUrl: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   roleIds: z.array(z.string()).optional(),
 })
