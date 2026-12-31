@@ -1,6 +1,6 @@
 <a id="hai-framework"></a>
 
-# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
+# <img src="assets/brand/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -116,7 +116,7 @@ pnpm run deploy --env prod --plan
 
 [反馈排查](docs/usage/operations/feedback.md) · [操作回放](docs/images/runtime-feedback.zh-CN.png) · [贡献指南](docs/usage/governance/README.md) · [生产发布检查](docs/usage/governance/verification.md#production-release) · [LLMS.txt](LLMS.txt)
 
-[查看模板实景](https://framework.hai-infra.com/#template-previews) · [仓库手册](docs/usage/README.md) · [发布记录](https://github.com/hai-series/hai-framework/releases/latest)
+[查看模板实景](https://framework.hai-infra.com/#template-previews) · [仓库手册](docs/usage/README.md) · [品牌素材](assets/brand/) · [发布记录](https://github.com/hai-series/hai-framework/releases/latest)
 
 [![CodeQL](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml)
 [![Documentation website](https://github.com/hai-series/hai-framework/actions/workflows/pages.yml/badge.svg?branch=main)](https://framework.hai-infra.com/)

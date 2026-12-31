@@ -8,7 +8,7 @@ Hai Framework 的静态官网与使用手册，使用 `@h-ai/ui`、公共主题�
 
 - [设计规范](../../docs/usage/design/README.md)与 UI 组件并列，三语入口为 `/design/`、`/design/en/`、`/design/ja/`。原手册的三语设计章节保留静态入口，浏览器跳转时带上查询和锚点。独立目录使用 `navigation.json` 的 `design`，手册和首页章节使用 `sections`。两者共享搜索索引，结果只用新地址。构建时将[生成应用自带的规则原文](../../packages/cli/templates/skills/hai-ui-design/patterns.md)放入中文章节。规则只改这一份，并同步英日翻译。布局与交互示例在 `docs/usage/design/`，导航演示 `/ui/workspace-navigation/` 支持切换项数、形态、项目进度及手机抽屉。
 
-- 三语根 README、官网和手册的页眉与页脚共用 [Hai 字标](public/hai.svg)。紫色圆体 H 与橙色 ai 相接。a 中的对话气泡代表一声「嗨」，i 旁的两道光线表示 AI 的回应。[浏览器和应用图标](public/favicon.svg) 取 H 和两道橙色光线。两份 SVG 都适配深浅背景。更新时同步示例应用和 CLI 模板的图标，桌面端用 Tauri 的 `icon` 命令从浏览器图标导出 PNG、ICO 和 ICNS。
+- [品牌素材](../../assets/brand/)集中维护字标和图标。官网和手册的页眉与页脚使用 [Hai 字标](public/hai.svg)，浏览器标签页使用 [H 图标](public/favicon.svg)。更新时从素材目录同步这两份 SVG，保留现有文件名和访问路径。
 - 顶栏提供浅色、深色和液态玻璃主题。打开首页或手册深链接时会恢复已保存的选择。
 - 导航与文档栏的布局断点随浏览器首选字号调整。将默认字号从 16 像素调到 32 像素，在 1280 像素宽的窗口打开三语手册，检查页面无需横向滚动，并用键盘打开搜索、按 Escape 返回搜索按钮。
 - 官网首屏提供可复制的建项命令，章节导航复用手册目录的顺序、标题与路径。下方的 AI 智能体、订单流程和多终端场景均提供配图、原图入口与开发步骤，页面末尾提供四个模板预览。

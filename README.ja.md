@@ -1,6 +1,6 @@
 <a id="hai-framework"></a>
 
-# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
+# <img src="assets/brand/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -116,7 +116,7 @@ pnpm run deploy --env prod --plan
 
 [フィードバックの調査](docs/usage/operations/feedback.ja.md) · [操作の再生](docs/images/runtime-feedback.ja-JP.png) · [貢献ガイド](docs/usage/governance/README.ja.md) · [本番リリース前の確認](docs/usage/governance/verification.ja.md#production-release) · [LLMS.txt](LLMS.txt)
 
-[テンプレートの画面例](https://framework.hai-infra.com/#template-previews) · [リポジトリのガイド](docs/usage/README.ja.md) · [リリース](https://github.com/hai-series/hai-framework/releases/latest)
+[テンプレートの画面例](https://framework.hai-infra.com/#template-previews) · [リポジトリのガイド](docs/usage/README.ja.md) · [ブランド素材](assets/brand/) · [リリース](https://github.com/hai-series/hai-framework/releases/latest)
 
 [![CodeQL](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml)
 [![Documentation website](https://github.com/hai-series/hai-framework/actions/workflows/pages.yml/badge.svg?branch=main)](https://framework.hai-infra.com/)

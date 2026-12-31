@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="660" viewBox="-25 -13 660 660">
+  <title>Hai</title>
+  <path class="letter" fill="#C2B6FF" d="
+    M0 113A76 76 0 0 1 76 37H89C133 37 165 67 165 108
+    V260Q229 286 292 260V113C292 71 326 37 369 37H378A76 76 0 0 1 454 113V552A76 76 0 0 1 378 628H367A76 76 0 0 1 291 552
+    V383Q229 400 166 383V552C166 596 133 628 89 628H76A76 76 0 0 1 0 552Z"/>
+  <path class="rays" d="M495 87L545 32M515 152L585 132" stroke="#FF874D" stroke-width="40" stroke-linecap="round"/>
+</svg>

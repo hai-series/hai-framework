@@ -1,6 +1,6 @@
 <a id="hai-framework"></a>
 
-# <img src="apps/framework-website/public/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
+# <img src="assets/brand/hai.svg" width="80" height="40" align="middle" alt="Hai" /> Framework
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -116,7 +116,7 @@ The plan lists the target, services, and recovery conditions. Once checked, run 
 
 [Diagnose feedback](docs/usage/operations/feedback.en.md) · [Session replay](docs/images/runtime-feedback.en-US.png) · [Contributing](docs/usage/governance/README.en.md) · [Production release checks](docs/usage/governance/verification.en.md#production-release) · [LLMS.txt](LLMS.txt)
 
-[Template previews](https://framework.hai-infra.com/#template-previews) · [Guide in the repository](docs/usage/README.en.md) · [Releases](https://github.com/hai-series/hai-framework/releases/latest)
+[Template previews](https://framework.hai-infra.com/#template-previews) · [Guide in the repository](docs/usage/README.en.md) · [Brand assets](assets/brand/) · [Releases](https://github.com/hai-series/hai-framework/releases/latest)
 
 [![CodeQL](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/hai-series/hai-framework/actions/workflows/codeql.yml)
 [![Documentation website](https://github.com/hai-series/hai-framework/actions/workflows/pages.yml/badge.svg?branch=main)](https://framework.hai-infra.com/)
